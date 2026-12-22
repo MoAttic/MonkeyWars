@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include <stddef.h>
 #include <string.h>
 #include "include_asm.h"
@@ -30,8 +30,6 @@ extern void Scene_CopyLevelName(Shared_World *, s32, char *, s32);
 extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern void Stage_StartConfiguredMatch(void);
 
-extern void * g_currentStagePreset;
-#define g_currentStagePreset STORAGE_VIEW(g_currentStagePreset, unsigned char *)
 
 /* g_playerSettings_Achieve is the hub's SlotSelectionPlayerConfig array: eight 0x96-byte records at Game+0xD0.
    This unit reaches them only as settings->playerSettings and declares nothing here. */

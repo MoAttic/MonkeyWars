@@ -35,7 +35,7 @@ extern char g_profileQuantityFormat[];
 extern s32 Menu_CountLineChars(struct Field *);
 
 s32 CMenuProfile_FormatProfileQuantityLabel(struct Field *field, Shared_MenuHandle *holder) {
-    s32 value = ((struct Shared_Profile *)(((struct SharedPlayer *)(holder->owner))->views5D8.view5D8_9.profile))->quantity;
+    s32 value = ((struct Shared_Profile *)(((struct SharedPlayer *)(holder->owner))->record))->quantity;
 #line 39
     char *text;
 

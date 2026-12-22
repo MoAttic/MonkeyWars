@@ -32,16 +32,7 @@ struct MenuListWidget {
 extern s32 SmpButton_DispatchListEvent(void *actor, s32 event, s32 itemId, s32 value, s32 context);
 
 struct SequenceTicksPerQuarterView;
-struct Scroll;
-struct Scroll {
-    char pad[__builtin_offsetof(struct Element, defaultFocus)];
-    void *bar;
-#line 35
-    s32 length;
-    s32 count;
-    s32 item;
-};
-typedef struct Scroll Scroll;
+
 
 struct MenuSliderWidget;
 struct MenuSliderWidget {
@@ -67,7 +58,6 @@ struct MenuListWidget;
 typedef struct MenuListWidget MenuListWidget;
 
 
-struct Scroll;
 
 struct MenuSliderWidget;
 typedef struct MenuSliderWidget MenuSliderWidget;

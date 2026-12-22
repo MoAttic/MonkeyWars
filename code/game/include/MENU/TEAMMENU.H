@@ -213,31 +213,9 @@ extern float g_barrelApproachClearance;
 
 extern float g_teamWheelPlayerShieldDuration;
 
-struct TeamWeaponSelectionPlayerView;
-struct TeamWeaponSelectionPlayerView {
-    char pad0[0x38];
-    s32 flags;
-    char pad38[0x5D8 - 0x38 - sizeof(s32)];
-    void *options;
-#line 211
-    char pad5D8[0x62E - 0x5D8 - sizeof(void *)];
-#line 212
-    s16 selectedWeapon;
-    char pad62E[0x698 - 0x62E - sizeof(s16)];
-    void *controller;
-#line 215
-    char pad698[0x770 - 0x698 - sizeof(void *)];
-#line 216
-    s16 requestedWeapon;
-    char pad770[0xCC0 - 0x770 - sizeof(s16)];
-    s32 pendingWeapon;
-    char padCC0[0x11B4 - 0xCC0 - sizeof(s32)];
-    s32 locked;
-};
 
 
-struct TeamWeaponSelectionPlayerView;
-typedef struct TeamWeaponSelectionPlayerView TeamWeaponSelectionPlayerView;
+
 
 struct MenuCteamselectDrawTeamWheel;
 struct MenuCteamselectDrawTeamWheel {

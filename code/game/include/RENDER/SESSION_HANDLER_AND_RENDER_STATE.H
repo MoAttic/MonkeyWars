@@ -6,11 +6,7 @@
 #include "COMMON/RENDERSETTINGS.H"
 #include "COMMON/DISPLAY.H"
 /* One state-dispatch row in g_sessionUpdateHandlers, stride 0xC. */
-typedef struct SessionHandlerRow {
-    void *update;
-#line 9
-    char reserved4[8];
-} SessionHandlerRow;
+
 struct SessionPlayerItemResetView {
     char pad0[0x25580];
     char playerPool;

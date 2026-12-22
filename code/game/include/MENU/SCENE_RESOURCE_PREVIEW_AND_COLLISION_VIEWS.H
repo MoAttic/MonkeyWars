@@ -144,15 +144,7 @@ typedef union CollisionBuildMeshHandle {
 } CollisionBuildMeshHandle;
 typedef struct CollisionBuildVertexList { s32 kind,count; CollisionBuildVertex items[0]; } CollisionBuildVertexList;
 typedef struct CollisionBuildTriangleList { s32 kind,count; CollisionBuildTriangle items[0]; } CollisionBuildTriangleList;
-typedef struct CollisionBuildWorld {
-    char pad0[0x84];
-    void *tree;
-#line 134
-    char pad88[0x1B2FC - 0x88];
-    f32 minY;
-    char pad1B300[0x1B40C - 0x1B300];
-    s32 group;
-} CollisionBuildWorld;
+
 struct SceneLoadResourcesView {
     s32 reservedWord;
     s32 reservedWord1;

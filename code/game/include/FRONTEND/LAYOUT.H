@@ -17,33 +17,16 @@ typedef struct Layout Layout;
 
 
 
-struct GridList;
-struct GridList {
-    char pad0[0x48];
-    u8 columns;
-    u8 rows;
-};
 
-struct EntryFrontendSetGridCellValues;
+
 struct IntPair;
-struct EntryFrontendSetGridCellValues {
-    char pad_00[0x44];
-    void *cells;
-#line 30
-    u8 pad_48[3];
-    u8 width;
-};
+
 
 struct OwnedImage;
 
 
 
-struct ObjectFrontendDestroyGridList;
-struct ObjectFrontendDestroyGridList {
-    char pad[0x44];
-    void *child;
-#line 42
-};
+
 
 struct Layout;
 struct Layout {
@@ -93,47 +76,14 @@ struct t_dltext {
 };
 
 
-struct GridList;
-typedef struct GridList GridList;
-
-struct EntryFrontendSetGridDimensionArrays;
-struct EntryFrontendSetGridDimensionArrays {
-    char pad[0x58];
-    s32 first;
-    s32 second;
-};
-
-
-struct EntryFrontendSetGridCellValues;
-typedef struct EntryFrontendSetGridCellValues EntryFrontendSetGridCellValues;
 
 
 
-struct sm_dllistbox;
-struct sm_dllistbox {
-    Layout layout;
-    s32 pad2C[6];
-    void *contents;
-#line 111
-    char pad48[3];
-    u8 columns;
-    u8 selectedRow;
-    u8 selectedCol;
-    u8 rowScroll;
-    u8 colScroll;
-    u8 headerRows;
-    u8 headerCols;
-    u8 headerFg;
-    u8 headerBg;
-    u8 fg;
-    u8 bg;
-    u8 selectedFg;
-    u8 selectedBg;
-    void *widths;
-#line 126
-    void *heights;
-#line 127
-};
+
+
+
+
+
 
 
 struct OwnedImage;
@@ -141,11 +91,9 @@ typedef struct OwnedImage OwnedImage;
 
 
 
-struct sm_dllistbox;
-typedef struct sm_dllistbox sm_dllistbox;
 
 
-typedef struct ImageDescriptor { u8 format; char pad1[7]; s16 width; char padA[0xA]; void *pixels; void *palette; } ImageDescriptor;
+
 #line 140
 extern Format g_destinationPixelFormat;
 extern Format g_sourcePixelFormat;

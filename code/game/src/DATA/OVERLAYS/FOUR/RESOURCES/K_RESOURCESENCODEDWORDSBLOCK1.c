@@ -1,5 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
-
 #if defined(VERSION_US_REV1)
 extern char g_actorHandlerRun1_us_rev1[];
 extern char g_actorHandlerRun3_us_rev1[];
@@ -15,8 +13,6 @@ extern char g_ResourcesEncodedWordsBlock6[];
 extern char g_ResourcesEncodedWordsBlock73[];
 extern char g_ResourcesEncodedWordsBlock15[];
 extern char g_ResourcesEncodedWordsBlock51[];
-extern unsigned char g_supportingPlatformCollisionQuery[];
-#define g_supportingPlatformCollisionQuery STORAGE_VIEW(g_supportingPlatformCollisionQuery, char[])
 void *k_ResourcesEncodedWordsBlock1[37] = {
     { 0u }, { 0u }, { 0u }, { 0u }, { 0u }, { 0u }, { 0u }, { 0u },
     { 0u }, { 0u }, { 0u }, { 0u }, { 0u }, { 0x800CDBA0u }, { 0x800CDBF0u }, { 0x800CDC40u },

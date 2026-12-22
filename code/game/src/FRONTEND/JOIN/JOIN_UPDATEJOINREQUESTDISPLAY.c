@@ -1,5 +1,4 @@
 #include <string.h>
-#include "PORT/STORAGE_VIEW.H"
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
@@ -10,8 +9,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "TYPES.H"
 
-extern unsigned int g_rewardItemTiers[102];
-#define g_rewardItemTiers STORAGE_VIEW(g_rewardItemTiers, struct TextEntry [][17])
+#include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 struct JoinNameEntry { void *names; s32 pad; };
 extern struct JoinNameEntry g_joinPlayerNamesLocalized[];
@@ -75,8 +73,7 @@ void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count) {
         strcpy(g_joinRequestEntries[i].name,
                (const char *)((void **)g_joinPlayerNamesLocalized[tier * 17 + col].names)[g_gameSettings.language]);
 #else
-        strcpy(g_joinRequestEntries[i].name,
-               (const char *)((char *)(*((void **)(g_rewardItemTiers[tier][col].text)))));
+        strcpy(g_joinRequestEntries[i].name, g_rewardItemTiers[tier * 17 + col].text[g_languageIndex]);
 #endif
     }
 }

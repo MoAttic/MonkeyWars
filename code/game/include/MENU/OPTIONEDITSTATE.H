@@ -7,12 +7,7 @@
 #include "COMMON/TEXTLAYERMETRICS.H"
 #include "COMMON/SHAREDPLAYER.H"
 
-struct OptionsPakAdjustPackedButtonOption;
-struct OptionsPakAdjustPackedButtonOption {
-    s32 flags;
-    s32 pad4[3];
-    s32 value;
-};
+
 
 struct OptionEditState;
 struct OptionEditState {
@@ -30,16 +25,10 @@ struct OptionEditState {
 #line 26
 };
 
-struct OptionEditContext;
 struct ActorAnimationEventTable;
-struct OptionEditContext {
-    char pad0[0x8];
-    struct ActorAnimationEventTable modelRecords;
-};
 
 
-struct OptionEditContext;
-typedef struct OptionEditContext OptionEditContext;
+
 
 struct OptionEditState;
 typedef struct OptionEditState OptionEditState;

@@ -104,31 +104,15 @@ struct MenuItemCountView {
     s32 count;
 };
 
-struct MenuSpriteElement;
-typedef struct MenuSpriteElement MenuSpriteElement;
 
 struct Object1C8;
 
-struct MenuSpriteElement;
 struct Shared_HudView;
-struct MenuSpriteElement {
-    char pad0[0x40];
-    void *owner;
-#line 110
-    char pad44[0x184];
-    s32 frame;
-    s32 active;
-};
 
 
 
-struct Handlers;
-struct Handlers {
-    char pad[0xC];
-    void *callback;
-#line 121
-};
-struct Handlers;
+
+
 struct MenuResourceItemView;
 struct MenuItemInputStateView;
 struct MenuResourceItemView {

@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -120,8 +120,6 @@ static size_t sky_flare_build(const SkyFlareInput *in, SkyFlareQuad out[SKY_FLAR
 /* 80233920_10.CPP */
 /* Clears effect state and initializes its scalar, vector and resource defaults. */
 
-extern unsigned char g_defaultCameraSurfaceType[];
-#define g_defaultCameraSurfaceType STORAGE_VIEW(g_defaultCameraSurfaceType, s32 [])
 void Sky_InitializeLensFlareState(GameplayCamera *camera) {
     camera->bobSuppressed = 1;
     camera->lensFlareInputOne = camera->lensFlareInputTwo = 0;
@@ -132,7 +130,7 @@ void Sky_InitializeLensFlareState(GameplayCamera *camera) {
     camera->floorPoly = 0;
     camera->zoomBlend = 0;
     camera->zoomFov = 0.174532949924469f;
-    camera->floorSurface = *g_defaultCameraSurfaceType;
+    camera->floorSurface = g_defaultCameraSurfaceType;
 }
 
 /* 80238670.CPP */

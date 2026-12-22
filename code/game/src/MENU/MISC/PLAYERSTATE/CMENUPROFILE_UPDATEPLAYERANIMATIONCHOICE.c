@@ -24,14 +24,14 @@ extern void Menu_AllocateMenu(void *, MenuCMenuProfileUpdatePlayerAnimationChoic
 s32 CMenuProfile_UpdatePlayerAnimationChoice(void *previewWidget, MenuCMenuProfileUpdatePlayerAnimationChoice *menu, void *menuContext) {
     SharedPlayer *player = ((SharedPlayer *)(menu->player));
 #line 24
-    PlayerCharacterKindView *settings = ((PlayerCharacterKindView *)(player->views5D8.view5D8_7.settings));
+    PlayerCharacterKindView *settings = ((PlayerCharacterKindView *)(player->record));
 #line 25
 
     if (Control_IsAButtonPressed(((struct ControllerProfile *)(menu->input))) != 0) {
 #line 27
         Player_StartPlayerAnimation(player, settings->characterKind);
         const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};
-        const uint32_t cue = (uint32_t)g_profilePlayerAnimationChoices[player->views5DC.view5E0_10.slot].mode;
+        const uint32_t cue = (uint32_t)g_profilePlayerAnimationChoices[player->slot].mode;
         if (S_EventPlay(cue, &source, nullptr) != MOTECH_OK) {
             G_Fatal("CMenuProfile_UpdatePlayerAnimationChoice: cue %u failed", cue);
         }

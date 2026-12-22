@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/NUMBERPADSCREEN.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -8,9 +7,6 @@
 #include "TYPES.H"
 #include "PORT/CHEATS.H"
 #include "PORT/GAME_OPTIONS.H"
-
-extern struct Shared_Game g_gameSettings;
-#define g_gameSettings STORAGE_VIEW(g_gameSettings, struct MemoryUsageStats)
 
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileSlotIndices ProfilePlayerBytes()
@@ -32,7 +28,7 @@ static const s32 k_cheat_need[CHEAT_COUNT] = {6, 10, 12, 14};
 static int s_coded;
 
 int Cheat_IsOn(int i) {
-    return i >= 0 && i < CHEAT_COUNT && (g_gameSettings.value & k_cheat_bit[i]) != 0;
+    return i >= 0 && i < CHEAT_COUNT && (g_gameSettings.flags & k_cheat_bit[i]) != 0;
 }
 
 void Cheat_Set(int i, int on) {
@@ -40,9 +36,9 @@ void Cheat_Set(int i, int on) {
         return;
     }
     if (on) {
-        g_gameSettings.value |= k_cheat_bit[i];
+        g_gameSettings.flags |= k_cheat_bit[i];
     } else {
-        g_gameSettings.value &= ~k_cheat_bit[i];
+        g_gameSettings.flags &= ~k_cheat_bit[i];
     }
 }
 

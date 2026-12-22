@@ -1,5 +1,5 @@
 #include <string.h>
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "../../MENU/SELECTION/SELECT_EVENTS.H"
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -9,9 +9,6 @@
 #include "TYPES.H"
 #include "motech/status.h"
 #include "ui/screens/select_state.h"
-
-extern unsigned int g_rewardItemTiers[102];
-#define g_rewardItemTiers STORAGE_VIEW(g_rewardItemTiers, struct TextEntry [][17])
 
 /** Join requests a match setup seats. */
 static constexpr int JOIN_REQUEST_COUNT = 3;
@@ -30,16 +27,14 @@ static int join_edit_row(void) {
  * Seats the table entry of one tier and model into one join request.
  * @param row Join request index.
  * @param variant Tier row of the table.
- * @param id Table entry index of the model.
+ * @param model Table entry index of the model within the tier.
  */
-static void join_seat_model(int row, s32 variant, s32 id) {
+static void join_seat_model(int row, s32 variant, s32 model) {
+    const RewardTierRow *entry = &g_rewardItemTiers[variant * 17 + model];
+
     g_joinRequestEntries[row].variant = variant;
-    g_joinRequestEntries[row].id = id;
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-    strcpy(g_joinRequestEntries[row].name, (const char *)g_rewardItemTiers[variant][id].text[g_languageIndex]);
-#else
-    strcpy(g_joinRequestEntries[row].name, (const char *)((char *)(*((void **)(g_rewardItemTiers[variant][id].text)))));
-#endif
+    g_joinRequestEntries[row].id = entry->id;
+    strcpy(g_joinRequestEntries[row].name, entry->text[g_languageIndex]);
     g_joinRequestEntries[row].variantC = variant;
     Select_PlayCue(3713);
 }
@@ -72,9 +67,9 @@ s32 Frontend_SelectPreviousJoinModel(void *unused0, void *unused1, void *unused2
                 model = 16;
             }
         }
-        id = g_rewardItemTiers[variant][model].id;
+        id = g_rewardItemTiers[variant * 17 + model].id;
     } while (id == -1);
-    join_seat_model(row, variant, id);
+    join_seat_model(row, variant, model);
     return 0;
 }
 
@@ -106,8 +101,8 @@ s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unused2, s3
                 model = 0;
             }
         }
-        id = g_rewardItemTiers[variant][model].id;
+        id = g_rewardItemTiers[variant * 17 + model].id;
     } while (id == -1);
-    join_seat_model(row, variant, id);
+    join_seat_model(row, variant, model);
     return 0;
 }

@@ -110,7 +110,7 @@ s32 Join_FindJoinModelIndex(s32 row, s32 id) {
     s32 i;
 
     for (i = 0; i < 17; i++) {
-        if (g_rewardItemTiers[row][i].first == id) {
+        if (g_rewardItemTiers[row * 17 + i].id == id) {
             return i;
         }
     }

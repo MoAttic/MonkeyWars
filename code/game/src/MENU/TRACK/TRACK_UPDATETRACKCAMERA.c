@@ -1,4 +1,3 @@
-#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H"
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -45,8 +44,6 @@ f32 Track_EvaluateTrackScalar(f32 t) {
 
 #include "COMMON/WORLD.H"
 extern f32 g_trackCameraScaleAndYawOffset[];
-extern struct CollisionInfo g_defaultProbeMotionSettings;
-#define g_defaultProbeMotionSettings STORAGE_VIEW(g_defaultProbeMotionSettings, u8 [])
 extern void CCinema_DrawMessages(void);
 extern CVector3 Track_GetTrackEyePosition(f32);
 extern CVector3 Track_GetTrackTargetPosition(f32);
@@ -124,7 +121,7 @@ void Track_UpdateTrackCamera(SharedTrackCamera *camera) {
             saved = actor->prefix;
             actor->prefix.position = target;
             Scene_RequestVisibleGridSections(&g_world);
-            collisionHit = Unicol_MoveActorWithCollision(actor, eye, g_defaultProbeMotionSettings);
+            collisionHit = Unicol_MoveActorWithCollision(actor, eye, &g_defaultProbeMotionSettings);
 #line 121
             Scene_UnlockActiveSectionResources(&g_world);
             actor->prefix = saved;

@@ -319,7 +319,7 @@ void Camera_DrawViewportOverlays(View *entity) {
     if (owner == 0) {
         return;
     }
-    if (((LevelActor *)owner)->motionState & 0x1000) {
+    if (owner->actor.motionState & 0x1000) {
         color[0] = ((GameplayCamera *)entity)->color[0];
         color[1] = ((GameplayCamera *)entity)->color[1];
         color[2] = ((GameplayCamera *)entity)->color[2];
@@ -470,7 +470,7 @@ void Camera_BlendEnvironmentColors(GameplayCamera *self) {
     freeze = hold;
     for (node = ((SharedPlayer *)(g_gameSession.menu->m_ActiveList.head)); node != 0; node = ((SharedPlayer *)(((Shared_ActorView *)node)->next))) {
 #line 344
-        if (node->views5DC.view5DC_0.messageCamera== self) {
+        if (node->view == self) {
 #line 345
             ownerNode = node;
             goto found;
@@ -481,17 +481,17 @@ void Camera_BlendEnvironmentColors(GameplayCamera *self) {
 found:
     if (node != 0) {
         hold = 0;
-        if ((ownerNode->views5E8.view664_27.timer & 0x40) ||
-            (ownerNode->views1C.view38_3.flags & 0x1000)) {
+        if ((ownerNode->stateTimer & 0x40) ||
+            (ownerNode->actor.motionState & 0x1000)) {
             hold = 1;
         }
-        freeze = node->views1C.view38_3.flags & 0x20000;
+        freeze = node->actor.motionState & 0x20000;
         fadeA = 0;
-        if (node->views1C.view38_3.flags & 0x8000) {
+        if (node->actor.motionState & 0x8000) {
             fadeA = fadeA < hold;
         }
         fadeB = 0;
-        if (node->views1C.view38_3.flags & 0x10000) {
+        if (node->actor.motionState & 0x10000) {
             fadeB = fadeB < hold;
         }
     }
@@ -603,11 +603,7 @@ typedef struct TransformActor {
     Rotation rotation,combined;
     f32 matrix[16];
 } TransformActor;
-typedef struct TransformWorld {
-    s32 identifier;
-    char pad4[0x11AC-4];
-    void *effects;
-} TransformWorld;
+
 
 void Camera_BuildShakenViewTransform(void *cameraTransform) {
     TransformActor *actor=cameraTransform;

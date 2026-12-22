@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "include_asm.h"
 #include "COMMON/LEVEL_GOAL.H"
@@ -36,8 +36,6 @@ constexpr int STAGE_GAME_SCREEN = 2;
 
 
 
-extern unsigned char g_localPlayerProfiles[];
-#define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, struct PlayerNameProfileRecord [])
 /* The stage entry of the current match: seven opponent records from +5. */
 struct Stage {
     char pad0[5];
@@ -127,11 +125,11 @@ void Stage_StartConfiguredMatch(void) {
             } else {
                 status->team = 0xFF;
             }
-            status->profileFirst = g_localPlayerProfiles[i].profile[0];
-            status->profileSecond = g_localPlayerProfiles[i].profile[1];
-            status->profileThird = g_localPlayerProfiles[i].profile[2];
-            status->profileFourth = g_localPlayerProfiles[i].profile[3];
-            status->profileFifth = g_localPlayerProfiles[i].profile[4];
+            status->profileFirst = g_localPlayerProfiles[i].setting[0];
+            status->profileSecond = g_localPlayerProfiles[i].setting[1];
+            status->profileThird = g_localPlayerProfiles[i].setting[2];
+            status->profileFourth = g_localPlayerProfiles[i].setting[3];
+            status->profileFifth = g_localPlayerProfiles[i].setting[4];
         }
     }
     config = (u8 *)&g_gameSettings;

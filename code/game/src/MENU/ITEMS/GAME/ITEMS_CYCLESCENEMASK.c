@@ -1,4 +1,4 @@
-#include "PORT/STORAGE_VIEW.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "MENU/HOLDERRECAT1CV2.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -27,8 +27,6 @@ extern unsigned int Control_IsAButtonPressed(struct ControllerProfile *profile);
  /* extern */
  /* extern */
  /* extern */
-extern struct ControllerProfile g_combinedControllerProfile;
-#define g_combinedControllerProfile STORAGE_VIEW(g_combinedControllerProfile, char)
 
 
 
@@ -162,14 +160,14 @@ char *Items_GetPlayerSettingsText(struct PlayerSettingsTextHolder *actor) {
 }
 
 s32 Items_CycleSceneMask(void) {
- if(((s32 (*)(char *))Control_IsLeftPressed)(&g_combinedControllerProfile)) {
+ if(Control_IsLeftPressed(&g_combinedControllerProfile)) {
  switch(g_gameSettings.sceneMask) {
  case 8: g_gameSettings.sceneMask=32; break;
  case 16: g_gameSettings.sceneMask=8; break;
  case 32: g_gameSettings.sceneMask=16; break;
  }
  }
- if(((s32 (*)(char *))Control_IsRightPressed)(&g_combinedControllerProfile) || Control_IsAButtonPressed(&g_combinedControllerProfile)) {
+ if(Control_IsRightPressed(&g_combinedControllerProfile) || Control_IsAButtonPressed(&g_combinedControllerProfile)) {
  switch(g_gameSettings.sceneMask) {
  case 8: g_gameSettings.sceneMask=16; break;
  case 16: g_gameSettings.sceneMask=32; break;

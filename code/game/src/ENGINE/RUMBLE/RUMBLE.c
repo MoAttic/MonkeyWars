@@ -20,7 +20,7 @@
 #include "SYSTEM/LIST.H"
 #include "ENGINE/SCENE_DRAWTRANSITIONCOLOROVERLAY.H"
 
-static inline f32 distanceToNode(RumbleSpatialEffectNode *node, CVector3 from) {
+static inline f32 distanceToNode(RumbleEffectNode *node, CVector3 from) {
     f32 x = from.x - node->position.x;
     f32 y = from.y - node->position.y;
     f32 z = from.z - node->position.z;
@@ -28,30 +28,29 @@ static inline f32 distanceToNode(RumbleSpatialEffectNode *node, CVector3 from) {
 }
 /* Sums the strength of every source in the pool at the given position (inverse-distance falloff scaled by each
  * source's two curves), clamped to 0..1; the pool is read with interrupts disabled. */
-f32 Rumble_GetSpatialEffectLevel(RumbleSpatialPoolView *pool, CVector3 position) {
-    f32 value = pool->baseLevel;
-    RumbleSpatialEffectNode *node;
+f32 Rumble_GetSpatialEffectLevel(RumbleNodePoolView *pool, CVector3 position) {
+    f32 value;
+    RumbleEffectNode *node;
     f32 distance, amount, first, second, limit;
+    __builtin_memcpy(&value, &pool->baseLevel, sizeof(value));
     if (g_gameSettings.counters.transitionActive == 1 || Cinema_IsSequenceInWindow() != 0) {
         value = 0.0f;
     } else {
-        node = ((RumbleSpatialEffectNode *)(pool->activeEffects.head));
-#line 39
+        node = ((RumbleEffectNode *)(pool->active.head));
         while (node != 0) {
             distance = distanceToNode(node, position);
-            if (distance == 0.0f || node->radius == 0.0f) {
+            if (distance == 0.0f || node->value0 == 0.0f) {
                 amount = 1.0f;
-            } else if (distance < node->radius) {
-                amount = 1.0f - distance / node->radius;
+            } else if (distance < node->value0) {
+                amount = 1.0f - distance / node->value0;
             } else {
                 amount = 0.0f;
             }
-            amount *= node->strength;
-            first = Control_SampleEffectCurve(&node->amplitudeCurve);
-            second = Control_SampleEffectCurve(&node->lifetimeCurve);
+            amount *= node->value1;
+            first = Control_SampleEffectCurve(&node->amplitudeHandle);
+            second = Control_SampleEffectCurve(&node->lifetimeHandle);
             value += amount * first * second;
-            node = ((RumbleSpatialEffectNode *)(node->next));
-#line 53
+            node = ((RumbleEffectNode *)(node->next));
         }
     }
     limit = 1.0f;
@@ -82,8 +81,8 @@ static inline void init(RumbleEffectNode *node, Clip *key, CVector3 position, f3
     if (owner != 0) {
         ((*(void **)owner) = (node));
     }
-    bind(node, 32, key->mode);
-    bind(node, 44, key->frames);
+    bind(node, (s32)offsetof(RumbleEffectNode, amplitudeHandle), key->mode);
+    bind(node, (s32)offsetof(RumbleEffectNode, lifetimeHandle), key->frames);
 }
 
 static inline IntrusiveList *active_list(RumbleNodePoolView *pool) {

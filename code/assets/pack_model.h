@@ -72,7 +72,8 @@ typedef struct Pack_ModelPart {
     uint32_t index_count;
     uint32_t material;
     uint32_t bone;
-    uint32_t flags; /* primitive extras.flags: the part material mode word, 0 when the extras name none */
+    uint32_t flags; /* primitive extras.flags: the part material flag word, 0 when the extras name none */
+    uint32_t mode;  /* primitive extras.mode: the part material byte 6 mode selector, 0 when the extras name none */
 } Pack_ModelPart;
 
 /**
@@ -113,6 +114,16 @@ typedef struct Pack_Model {
  * argument, MOTECH_ERR_FORMAT for a file that is no valid GLB model, or MOTECH_ERR_NOMEM. The model is empty on failure.
  */
 int Pack_ModelLoad(MoTechVfs *vfs, uint32_t id, Pack_Model *out);
+
+/**
+ * Loads models/NNNN.glb (variant 0) or models/NNNN_VV.glb (variant > 0) from the mounted MoTech VFS.
+ * @param vfs Mounted MoTech virtual file system.
+ * @param id Numeric model identifier.
+ * @param variant 0 based variant index within the object.
+ * @param out Destination Pack_Model populated on success.
+ * @return The statuses of Pack_ModelLoad.
+ */
+int Pack_ModelLoadVariant(MoTechVfs *vfs, uint32_t id, uint32_t variant, Pack_Model *out);
 
 /**
  * Loads one GLB model from any pack path, the reader that Pack_ModelLoad and Pack_LevelOpen share.

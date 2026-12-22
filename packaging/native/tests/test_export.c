@@ -237,7 +237,7 @@ static size_t model_frame(uint8_t *out)
         r[12] = 1, r[13] = 2, r[14] = 3, r[15] = 255;
     }
     const uint8_t commands[] = {0x40, 0x01, 0x20, 0x03, 0x80, 0x22, 0x00};
-    const uint8_t material[24] = {0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0x05, 0x48, 0, 0, 0, 8};
+    const uint8_t material[24] = {0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0x05, 0x48, 0, 0, 8, 0};
     const uint8_t *part_sections[2] = {material, commands};
     const size_t part_sizes[2] = {24, sizeof commands};
     uint8_t part[64], meshes[128], parts[28], nodes[120], pad[8], tail[8];
@@ -752,7 +752,7 @@ static void hand_words(const InstCartWorld *world)
                    !inst_cart_section(mesh, mesh_size, 0, &material, &material_size),
                "the material of the first part is reachable in the native bundle");
     Test_Check(material_size == 24 && material[0] == 0xFF && material[3] == 0xFF && material[4] == 0x48 &&
-                   material[5] == 0x05 && material[6] == 0 && material[7] == 0 && material[10] == 0 && material[11] == 8,
+                   material[5] == 0x05 && material[6] == 0 && material[7] == 0 && material[10] == 8 && material[11] == 0,
                "the 24 byte material holds its flag word little endian and its mode byte in place");
     Test_Check(inst_cart_section_count(frames, frames_size) == 1, "the bundle has one frame");
     const uint8_t *clips;
@@ -855,6 +855,10 @@ static void synthetic_exports(void)
                "the model is written");
     free(json);
     free(glb);
+    size_t variants = 0;
+    Test_Check(!inst_model_variant_count(world, size, 0, &variants) && variants == 1, "object 0 reports one model variant");
+    Test_Check(inst_model_build_variant(world, size, 0, 1, &glb, &glb_size) == -1 && errno == ENOENT,
+               "an out-of-range variant is ENOENT");
     Test_Check(inst_model_build(world, size, 1, &glb, &glb_size) == -1 && errno == ENOENT, "an object with no model is ENOENT");
     Test_Check(inst_model_build(world, size, 9, &glb, &glb_size) == -1 && errno == ENOENT, "an object past the group is ENOENT");
 

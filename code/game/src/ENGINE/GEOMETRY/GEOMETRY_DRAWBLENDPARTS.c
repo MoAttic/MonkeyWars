@@ -18,10 +18,10 @@
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 
 /** Part filter of the tint and blend draws: only the parts whose mode bits are all set. */
-static bool blend_parts(uint32_t flags, uint32_t part, void *context) {
+static bool blend_parts(uint32_t mode, uint32_t part, void *context) {
     (void)part;
     (void)context;
-    return (flags & GEOMETRY_PART_MODE_MASK) == GEOMETRY_PART_MODE_MASK;
+    return (mode & GEOMETRY_PART_MODE_MASK) == GEOMETRY_PART_MODE_MASK;
 }
 
 /**

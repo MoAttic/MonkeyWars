@@ -75,6 +75,22 @@ static void test_joints(void)
     fx_tree(root, sizeof root);
     uint8_t file[2048];
     fx_write(root, "base", "models/0010.glb", file, fx_glb(file, json, bin, sizeof bin));
+    static const char *const json_mode =
+        "{\"asset\":{\"version\":\"2.0\"},"
+        "\"buffers\":[{\"byteLength\":184}],"
+        "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},"
+        "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":12},"
+        "{\"buffer\":0,\"byteOffset\":48,\"byteLength\":6},"
+        "{\"buffer\":0,\"byteOffset\":56,\"byteLength\":128}],"
+        "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
+        "{\"bufferView\":1,\"componentType\":5121,\"count\":3,\"type\":\"VEC4\"},"
+        "{\"bufferView\":2,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"},"
+        "{\"bufferView\":3,\"componentType\":5126,\"count\":2,\"type\":\"MAT4\"}],"
+        "\"skins\":[{\"joints\":[0,1],\"inverseBindMatrices\":3}],"
+        "\"materials\":[{}],"
+        "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"JOINTS_0\":1},\"indices\":2,"
+        "\"material\":0,\"extras\":{\"bone\":0,\"flags\":264,\"mode\":59}}]}]}";
+    fx_write(root, "base", "models/0010_02.glb", file, fx_glb(file, json_mode, bin, sizeof bin));
     bin[36 + 4] = 2; /* out-of-range bone index */
     fx_write(root, "base", "models/0011.glb", file, fx_glb(file, json, bin, sizeof bin));
 
@@ -82,9 +98,13 @@ static void test_joints(void)
     Pack_Model model;
     CHECK(Pack_ModelLoad(vfs, 10, &model) == MOTECH_OK);
     CHECK(model.vertex_bones != nullptr && model.vertex_bones[0] == 0 && model.vertex_bones[1] == 1 &&
-          model.vertex_bones[2] == 0);
+          model.vertex_bones[2] == 0 && model.parts[0].mode == 0);
     Pack_ModelFree(&model);
     CHECK(model.vertex_bones == nullptr);
+    CHECK(Pack_ModelLoadVariant(vfs, 10, 2, &model) == MOTECH_OK);
+    CHECK(model.parts[0].flags == 264 && model.parts[0].mode == 59);
+    Pack_ModelFree(&model);
+    CHECK(Pack_ModelLoadVariant(vfs, 10, 3, &model) == MOTECH_ERR_NOT_FOUND);
     CHECK(Pack_ModelLoad(vfs, 11, &model) == MOTECH_ERR_FORMAT);
     motech_vfs_destroy(vfs);
     fx_drop(root);

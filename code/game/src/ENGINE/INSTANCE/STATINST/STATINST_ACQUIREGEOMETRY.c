@@ -33,8 +33,9 @@ void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index) {
             allocation = Cache_RequestWordCountedResource(0,&table,key,s_statModelsIndexText,1);
             if (allocation != 0) {
                 entries = table;
-                owner->selected = LocatePackSection(table,key,index % *entries,&owner->size);
-                Geometry_ModelKeyRegisterIndexedResource((uint32_t)owner->selected, owner->owner);
+                const uint32_t variant = (uint32_t)(index % *entries);
+                owner->selected = LocatePackSection(table,key,(s32)variant,&owner->size);
+                Geometry_ModelKeyRegisterIndexedVariant((uint32_t)owner->selected, owner->owner, variant);
                 owner->index = index;
                 Cache_ReleaseResource(0,allocation);
             }

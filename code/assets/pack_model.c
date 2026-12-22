@@ -436,7 +436,10 @@ static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *pr
             if (accessor_joint(&joints, i, 0) >= model->bone_count) return MOTECH_ERR_FORMAT;
     }
     uint32_t flags = 0;
-    if (!get_uint_or(Com_JsonMember(primitive, "extras"), "flags", 0, &flags)) return MOTECH_ERR_FORMAT;
+    uint32_t part_mode = 0;
+    if (!get_uint_or(Com_JsonMember(primitive, "extras"), "flags", 0, &flags) ||
+        !get_uint_or(Com_JsonMember(primitive, "extras"), "mode", 0, &part_mode))
+        return MOTECH_ERR_FORMAT;
     for (uint32_t i = 0; i < indices.count; ++i)
         if (accessor_index(&indices, i) >= position.count) return MOTECH_ERR_FORMAT;
 
@@ -477,7 +480,8 @@ static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *pr
     }
     for (uint32_t i = 0; i < indices.count; ++i)
         model->indices[model->index_count + i] = (uint16_t)(model->vertex_count + accessor_index(&indices, i));
-    model->parts[model->part_count++] = (Pack_ModelPart){model->index_count, indices.count, material, bone, flags};
+    model->parts[model->part_count++] =
+        (Pack_ModelPart){model->index_count, indices.count, material, bone, flags, part_mode};
     model->vertex_count += position.count;
     model->index_count += indices.count;
     return MOTECH_OK;
@@ -576,12 +580,18 @@ int Pack_ModelLoadPath(MoTechVfs *vfs, const char *path, Pack_Model *out)
     return status;
 }
 
-int Pack_ModelLoad(MoTechVfs *vfs, uint32_t id, Pack_Model *out)
+int Pack_ModelLoadVariant(MoTechVfs *vfs, uint32_t id, uint32_t variant, Pack_Model *out)
 {
     char path[48];
-    const int length = snprintf(path, sizeof path, "models/%04" PRIu32 ".glb", id);
+    const int length = variant == 0 ? snprintf(path, sizeof path, "models/%04" PRIu32 ".glb", id)
+                                    : snprintf(path, sizeof path, "models/%04" PRIu32 "_%02" PRIu32 ".glb", id, variant);
     if (length < 0 || (size_t)length >= sizeof path) return MOTECH_ERR_INVALID;
     return Pack_ModelLoadPath(vfs, path, out);
+}
+
+int Pack_ModelLoad(MoTechVfs *vfs, uint32_t id, Pack_Model *out)
+{
+    return Pack_ModelLoadVariant(vfs, id, 0u, out);
 }
 
 void Pack_ModelFree(Pack_Model *model)

@@ -29,7 +29,32 @@
 int inst_model_count(const uint8_t *world, size_t size, size_t *count);
 
 /**
- * Decodes the model of one object into a GLB file.
+ * Counts the model variants of one object in root group 0.
+ *
+ * @param world The world slice, big endian.
+ * @param size Its length.
+ * @param object The portable 0 based index of the object in root group 0.
+ * @param count Receives the variant count in section 1 (0 when the object has no model pack).
+ * @return 0 on success, -1 with errno EINVAL on bad arguments or ENOENT when the object is missing.
+ */
+int inst_model_variant_count(const uint8_t *world, size_t size, size_t object, size_t *count);
+
+/**
+ * Decodes one model variant of an object into a GLB file.
+ *
+ * @param world The world slice.
+ * @param size Its length.
+ * @param object The portable 0 based index of the object in root group 0.
+ * @param variant The 0 based variant index in the object's section 1 pack.
+ * @param glb Receives a malloc'd file, freed by the caller.
+ * @param glb_size Receives its length.
+ * @return 0 on success. -1 with errno ENOENT for an object or variant that has no model and EILSEQ for bytes that do not decode.
+ */
+int inst_model_build_variant(const uint8_t *world, size_t size, size_t object, size_t variant, uint8_t **glb,
+                             size_t *glb_size);
+
+/**
+ * Decodes variant 0 of one object into a GLB file.
  *
  * @param world The world slice.
  * @param size Its length.

@@ -54,11 +54,13 @@ void **Gobjinst_RequestAnimatedModelVariant(LevelActor *actor, s32 variantIndex)
                                  actor->animationKey, actor->resourceAlignment,
                                  0, 0, 0, &s_animModelIndexText, 1);
         if (resource != 0) {
+            const s32 variantCount = *(s32 *)((void *)(*(void **)resource));
+            const uint32_t variant = (uint32_t)(variantIndex % variantCount);
             actor->resourceState = LocatePackSection(((void *)(((uintptr_t)(*(void **)resource)))),
                                                 actor->animationKey,
-                                                variantIndex % *(s32 *)((void *)(*(void **)resource)),
+                                                (s32)variant,
                                                 &actor->resourceWindow);
-            Geometry_ModelKeyRegister((uint32_t)actor->resourceState, (uint32_t)(u16)actor->modelIndex);
+            Geometry_ModelKeyRegisterVariant((uint32_t)actor->resourceState, (uint32_t)(u16)actor->modelIndex, variant);
 #line 58
             actor->resourceHandle = variantIndex;
             Cache_UnlockResource(0, resource);

@@ -28,6 +28,7 @@ enum { GEOMETRY_MATRIX_RECORD_BYTES = 64 };
 typedef struct GeometryEntry {
     uint32_t key;
     uint32_t object;
+    uint32_t variant;
     bool loaded;
     Pack_Model pack;
     R_ModelHandle handle;
@@ -37,9 +38,10 @@ typedef struct GeometryEntry {
     uint32_t attachment_bytes;
 } GeometryEntry;
 
-/** One load job: the object to read and where the result goes. */
+/** One load job: the object and variant to read and where the result goes. */
 typedef struct GeometryLoadJob {
     uint32_t object;
+    uint32_t variant;
     Pack_Model model;
     int status;
 } GeometryLoadJob;
@@ -88,14 +90,16 @@ static GeometryEntry *find_entry(uint32_t key) {
  * @param key Cartridge source key the cache requests the model by.
  * @param object_index Portable 0 based object index in root group 0.
  */
-void Geometry_ModelKeyRegister(uint32_t key, uint32_t object_index) {
+void Geometry_ModelKeyRegisterVariant(uint32_t key, uint32_t object_index, uint32_t variant_index) {
     pthread_mutex_lock(&s_lock);
     GeometryEntry *entry = find_entry(key);
     if (entry != NULL) {
-        const uint32_t known = entry->object;
+        const uint32_t known_obj = entry->object;
+        const uint32_t known_var = entry->variant;
         pthread_mutex_unlock(&s_lock);
-        if (known != object_index)
-            G_Fatal("Geometry_ModelKeyRegister: key %u names object %u and object %u", key, known, object_index);
+        if (known_obj != object_index || known_var != variant_index)
+            G_Fatal("Geometry_ModelKeyRegisterVariant: key %u names object %u:%u and object %u:%u", key, known_obj,
+                    known_var, object_index, variant_index);
         return;
     }
     if (s_count == s_capacity) {
@@ -103,7 +107,7 @@ void Geometry_ModelKeyRegister(uint32_t key, uint32_t object_index) {
         GeometryEntry **moved = realloc(s_entries, grown * sizeof *moved);
         if (moved == NULL) {
             pthread_mutex_unlock(&s_lock);
-            G_Fatal("Geometry_ModelKeyRegister: out of memory");
+            G_Fatal("Geometry_ModelKeyRegisterVariant: out of memory");
         }
         s_entries = moved;
         s_capacity = grown;
@@ -111,12 +115,17 @@ void Geometry_ModelKeyRegister(uint32_t key, uint32_t object_index) {
     entry = calloc(1, sizeof *entry);
     if (entry == NULL) {
         pthread_mutex_unlock(&s_lock);
-        G_Fatal("Geometry_ModelKeyRegister: out of memory");
+        G_Fatal("Geometry_ModelKeyRegisterVariant: out of memory");
     }
     entry->key = key;
     entry->object = object_index;
+    entry->variant = variant_index;
     s_entries[s_count++] = entry;
     pthread_mutex_unlock(&s_lock);
+}
+
+void Geometry_ModelKeyRegister(uint32_t key, uint32_t object_index) {
+    Geometry_ModelKeyRegisterVariant(key, object_index, 0u);
 }
 
 /**
@@ -125,11 +134,11 @@ void Geometry_ModelKeyRegister(uint32_t key, uint32_t object_index) {
  */
 static void load_run(void *context) {
     GeometryLoadJob *job = context;
-    job->status = Pack_ModelLoad(Geometry_ModelsVfs(), job->object, &job->model);
+    job->status = Pack_ModelLoadVariant(Geometry_ModelsVfs(), job->object, job->variant, &job->model);
 }
 
 /**
- * Loads the model of a registered key through Pack_ModelLoad as one Sys_Jobs job and waits for it.
+ * Loads the model of a registered key through Pack_ModelLoadVariant as one Sys_Jobs job and waits for it.
  * @param key Cartridge source key.
  */
 void Geometry_ModelLoad(uint32_t key) {
@@ -144,9 +153,10 @@ void Geometry_ModelLoad(uint32_t key) {
         return;
     }
     const uint32_t object = entry->object;
+    const uint32_t variant = entry->variant;
     pthread_mutex_unlock(&s_lock);
 
-    GeometryLoadJob job = {.object = object};
+    GeometryLoadJob job = {.object = object, .variant = variant};
     Sys_JobFence fence = {0};
     Sys_Jobs *jobs = Com_ThreadsJobs();
     if (jobs == NULL)
@@ -154,7 +164,7 @@ void Geometry_ModelLoad(uint32_t key) {
     Sys_JobsSubmitOrRun(jobs, load_run, &job, &fence);
     Sys_JobsWait(jobs, &fence);
     if (job.status != MOTECH_OK)
-        G_Fatal("Geometry_ModelLoad: models/%04u.glb failed with status %d", object, job.status);
+        G_Fatal("Geometry_ModelLoad: models/%04u (variant %u) failed with status %d", object, variant, job.status);
 
     pthread_mutex_lock(&s_lock);
     if (entry->loaded) {
@@ -228,6 +238,13 @@ uint32_t Geometry_ModelPartFlags(uint32_t key, uint32_t part) {
     if (part >= entry->pack.part_count)
         G_Fatal("Geometry: model key %u has no part %u", key, part);
     return entry->pack.parts[part].flags;
+}
+
+uint32_t Geometry_ModelPartMode(uint32_t key, uint32_t part) {
+    const GeometryEntry *entry = loaded_entry(key);
+    if (part >= entry->pack.part_count)
+        G_Fatal("Geometry: model key %u has no part %u", key, part);
+    return entry->pack.parts[part].mode;
 }
 
 void Geometry_ModelHitboxesSet(uint32_t key, const void *data, uint32_t bytes) {

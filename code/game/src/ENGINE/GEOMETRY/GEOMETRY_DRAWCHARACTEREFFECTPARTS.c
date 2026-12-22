@@ -26,9 +26,9 @@ void Geometry_DrawSharedMaterialModel(void **resource, void *matrix, s32 segment
 }
 
 /** Part filter of Geometry_DrawOwnerFilteredPass: the owner's flag 0x400 lets the fade parts through. */
-static bool owner_filter(uint32_t flags, uint32_t part, void *context) {
+static bool owner_filter(uint32_t mode, uint32_t part, void *context) {
     (void)part;
-    return (flags & GEOMETRY_PART_MODE_MASK) != GEOMETRY_PART_MODE_MASK || (((SharedPlayer *)context)->fxFlags & 0x400);
+    return (mode & GEOMETRY_PART_MODE_MASK) != GEOMETRY_PART_MODE_MASK || (((SharedPlayer *)context)->fxFlags & 0x400);
 }
 
 /* Draws every part of a model resource in the colours of g_geometryOverrideMaterial with the fill set to the first
@@ -60,9 +60,9 @@ typedef struct CharacterFilter {
  * @param context A CharacterFilter.
  * @return True to draw the part.
  */
-static bool character_filter(uint32_t flags, uint32_t part, void *context) {
+static bool character_filter(uint32_t mode, uint32_t part, void *context) {
     const CharacterFilter *c = context;
-    const uint32_t bits = flags & GEOMETRY_PART_MODE_MASK;
+    const uint32_t bits = mode & GEOMETRY_PART_MODE_MASK;
     (void)part;
     if (c->state->character == 18 && (g_matchRoundCounters.m_bFragTagOn == 0 || c->state->bonus == 0)) {
         if (c->effect) {

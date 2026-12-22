@@ -71,11 +71,15 @@ void Geometry_DrawMaterialGroups(void) {
     s_queue_count = 0;
 }
 
-void Geometry_ModelKeyRegisterIndexedResource(uint32_t key, int32_t resource_key) {
+void Geometry_ModelKeyRegisterIndexedVariant(uint32_t key, int32_t resource_key, uint32_t variant_index) {
     const s32 objectIndex = Scene_FindIndexedModelObject(&g_world, resource_key);
     if (objectIndex < 0)
-        G_Fatal("Geometry_ModelKeyRegisterIndexedResource: resource key %d has no world object index", resource_key);
-    Geometry_ModelKeyRegister(key, (uint32_t)objectIndex);
+        G_Fatal("Geometry_ModelKeyRegisterIndexedVariant: resource key %d has no world object index", resource_key);
+    Geometry_ModelKeyRegisterVariant(key, (uint32_t)objectIndex, variant_index);
+}
+
+void Geometry_ModelKeyRegisterIndexedResource(uint32_t key, int32_t resource_key) {
+    Geometry_ModelKeyRegisterIndexedVariant(key, resource_key, 0u);
 }
 
 /**
@@ -100,9 +104,10 @@ void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 tex
     if (modelIndexResource == 0)
         return;
     modelVariantCount = *modelVariantTable;
-    modelResourceKey = LocatePackSection(modelVariantTable, directoryEntryResult, textures % modelVariantCount, &modelResourceSize);
+    const uint32_t variantIndex = (uint32_t)(textures % modelVariantCount);
+    modelResourceKey = LocatePackSection(modelVariantTable, directoryEntryResult, (s32)variantIndex, &modelResourceSize);
     Cache_UnlockResource(0, modelIndexResource);
-    Geometry_ModelKeyRegisterIndexedResource((uint32_t)modelResourceKey, modelIndex);
+    Geometry_ModelKeyRegisterIndexedVariant((uint32_t)modelResourceKey, modelIndex, variantIndex);
     resource = Cache_RequestResource(0, modelResourceKey, modelResourceKey, modelResourceSize, 0, 0, &Geometry_ExpandModelWithSentinel, &s_simpModelText, direct);
     if (resource != 0) {
         Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, 0, lights);

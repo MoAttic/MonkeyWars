@@ -176,11 +176,12 @@ void Particle_DrawModel(Shared_Particle *particle, GameplayCamera *view) {
             found = Cache_RequestWordCountedResource(0, &modelTable, key, &g_simpPartModelsIndexText, 1);
 #line 187
             if (found != 0) {
+                const uint32_t variant = (uint32_t)(index % *(s32 *)modelTable);
                 particle->resource = LocatePackSection(
-                    modelTable, key, index % *(s32 *)modelTable,
+                    modelTable, key, (s32)variant,
                     &particle->resourceSize);
-                Geometry_ModelKeyRegisterIndexedResource((uint32_t)particle->resource,
-                                          ((EffectEntry *)(particle->desc))->rangeModeFlag);
+                Geometry_ModelKeyRegisterIndexedVariant((uint32_t)particle->resource,
+                                          ((EffectEntry *)(particle->desc))->rangeModeFlag, variant);
                 Cache_ReleaseResource(0, found);
 #line 192
             }

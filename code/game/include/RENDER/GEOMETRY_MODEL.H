@@ -59,12 +59,28 @@ MoTechVfs *Geometry_ModelsVfs(void);
 void Geometry_ModelKeyRegister(uint32_t key, uint32_t object_index);
 
 /**
+ * Tells the registry which object index and model variant a cache source key names. Idempotent for equal triples.
+ * @param key Cartridge source key the cache requests the model by.
+ * @param object_index Portable 0 based object index in root group 0.
+ * @param variant_index Portable 0 based variant index in section 1 of the object.
+ */
+void Geometry_ModelKeyRegisterVariant(uint32_t key, uint32_t object_index, uint32_t variant_index);
+
+/**
  * Resolves a cartridge object directory key through the world's indexed directory and registers the model key.
  * Stops the game when the object directory key is not present in the indexed directory.
  * @param key Cartridge source key the cache requests the model by.
  * @param resource_key Object directory key returned by Scene_GetIndexedModelResource.
  */
 void Geometry_ModelKeyRegisterIndexedResource(uint32_t key, int32_t resource_key);
+
+/**
+ * Resolves a cartridge object directory key through the world's indexed directory and registers the model key and variant.
+ * @param key Cartridge source key the cache requests the model by.
+ * @param resource_key Object directory key returned by Scene_GetIndexedModelResource.
+ * @param variant_index Portable 0 based variant index in section 1 of the object.
+ */
+void Geometry_ModelKeyRegisterIndexedVariant(uint32_t key, int32_t resource_key, uint32_t variant_index);
 
 /**
  * Loads the model of a registered key through Pack_ModelLoad as one Sys_Jobs job and waits for it. Stops the game
@@ -100,6 +116,14 @@ const struct Pack_Model *Geometry_ModelPack(uint32_t key);
  * @return Flag word of the part.
  */
 uint32_t Geometry_ModelPartFlags(uint32_t key, uint32_t part);
+
+/**
+ * Returns the byte 6 mode selector of one part: 0x38 fade/shield, 0x30 bonus/CTF flag, 0x10 glow, low bits owner flags.
+ * @param key Cartridge source key of a loaded model.
+ * @param part Part index.
+ * @return Mode byte of the part.
+ */
+uint32_t Geometry_ModelPartMode(uint32_t key, uint32_t part);
 
 /**
  * Draws one part of a loaded model through R_ModelDraw.

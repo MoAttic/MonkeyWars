@@ -36,8 +36,9 @@ void Simpinst_RegisterModelVariantResources(struct ObjB *object, s32 unused) {
             found = Cache_RequestWordCountedResource(0, &header, key, g_simpModelsIndexText, 1);
             if (found != 0) {
                 table = header;
-                obj->resourceName = LocatePackSection(table, key, index % table[0], &obj->resourceSize);
-                Geometry_ModelKeyRegisterIndexedResource((uint32_t)obj->resourceName, obj->model);
+                const uint32_t variant = (uint32_t)(index % table[0]);
+                obj->resourceName = LocatePackSection(table, key, (s32)variant, &obj->resourceSize);
+                Geometry_ModelKeyRegisterIndexedVariant((uint32_t)obj->resourceName, obj->model, variant);
                 obj->loadedType = index;
                 Cache_ReleaseResource(0, found);
             }

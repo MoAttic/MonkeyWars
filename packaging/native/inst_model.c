@@ -192,10 +192,10 @@ static int decode_part(Mesh *m, const uint8_t *in, size_t bytes, const uint8_t *
             const uint32_t value = be32(in + at + 1);
             const int16_t st[2] = {(int16_t)(value >> 16), (int16_t)(value & 0xFFFFu)};
             at += 5;
-            /* a changed coordinate is already scaled: it replaces s and t of a copy of the loaded vertex */
+            /* a changed coordinate is already scaled in s10.5 texels: divide by texture size without re-applying scale_s/scale_t */
             const InstGlbVertex old = m->vertices[slot[tag & 31]];
             const int32_t index =
-                add_vertex(m, (const uint8_t[RECORD_BYTES]){0}, old.joints[0], st, tex_w, tex_h, scale_s, scale_t, prim);
+                add_vertex(m, (const uint8_t[RECORD_BYTES]){0}, old.joints[0], st, tex_w, tex_h, 65536u, 65536u, prim);
             if (index < 0) goto nomem;
             InstGlbVertex *v = &m->vertices[index];
             const float uv[2] = {v->uv[0], v->uv[1]};
@@ -290,11 +290,13 @@ static int add_part(Mesh *m, const uint8_t *world, size_t size, const uint8_t *m
         errno = EILSEQ;
         return -1;
     }
+    const uint32_t eff_scale_s = (flags & 0x10u) && tex_w ? (tex_w << 6) : scale_s;
+    const uint32_t eff_scale_t = (flags & 0x10u) && tex_h ? (tex_h << 6) : scale_t;
     *p = (InstGlbPart){.first_index = (uint32_t)m->index_count, .material = m->part_count, .flags = flags,
-                       .mode = be16(material + 10)};
+                       .mode = material[10]};
     const size_t first_vertex = m->vertex_count;
     const uint8_t *prim = texture == TEXTURE_GROUP_NONE ? material + 12 : nullptr;
-    if (decode_part(m, commands, commands_size, records, record_count, tex_w, tex_h, scale_s, scale_t, prim))
+    if (decode_part(m, commands, commands_size, records, record_count, tex_w, tex_h, eff_scale_s, eff_scale_t, prim))
         return -1;
     p->index_count = (uint32_t)(m->index_count - p->first_index);
     if (m->vertex_count > first_vertex) p->bone = m->vertices[first_vertex].joints[0];
@@ -323,13 +325,14 @@ int inst_model_count(const uint8_t *world, size_t size, size_t *count)
  * @param pack_size Receives its length.
  * @return 0 on success, -1 with errno ENOENT when the object has no model pack and EILSEQ when it does not unpack.
  */
-static int model_pack(const uint8_t *entry, size_t entry_size, uint8_t **owned, const uint8_t **pack, size_t *pack_size)
+static int model_pack(const uint8_t *entry, size_t entry_size, size_t variant, uint8_t **owned, const uint8_t **pack,
+                      size_t *pack_size)
 {
     const uint8_t *resource, *stream;
     size_t resource_size, stream_size;
     *owned = nullptr;
     if (inst_world_pack_section(entry, entry_size, 1, &resource, &resource_size) ||
-        inst_world_pack_section(resource, resource_size, 0, &stream, &stream_size) || stream_size < 4 ||
+        inst_world_pack_section(resource, resource_size, variant, &stream, &stream_size) || stream_size < 4 ||
         memcmp(stream, "RNC", 3)) {
         errno = ENOENT;
         return -1;
@@ -351,16 +354,28 @@ static int model_pack(const uint8_t *entry, size_t entry_size, uint8_t **owned, 
     return 0;
 }
 
-/**
- * Decodes the model of one object into a GLB file.
- * @param world The world slice.
- * @param size Its length.
- * @param object The portable 0 based index of the object in root group 0.
- * @param glb Receives a malloc'd file, freed by the caller.
- * @param glb_size Receives its length.
- * @return 0 on success. -1 with errno ENOENT for an object that has no model and EILSEQ for bytes that do not decode.
- */
-int inst_model_build(const uint8_t *world, size_t size, size_t object, uint8_t **glb, size_t *glb_size)
+int inst_model_variant_count(const uint8_t *world, size_t size, size_t object, size_t *count)
+{
+    if (!world || !count) {
+        errno = EINVAL;
+        return -1;
+    }
+    *count = 0;
+    uint8_t *entry_owned = nullptr;
+    const uint8_t *entry = nullptr, *resource = nullptr;
+    size_t entry_size = 0, resource_size = 0;
+    if (inst_world_group_entry(world, size, INST_MODEL_GROUP, object, &entry_owned, &entry, &entry_size)) {
+        errno = ENOENT;
+        return -1;
+    }
+    if (!inst_world_pack_section(entry, entry_size, 1, &resource, &resource_size))
+        *count = inst_world_pack_count(resource, resource_size);
+    free(entry_owned);
+    return 0;
+}
+
+int inst_model_build_variant(const uint8_t *world, size_t size, size_t object, size_t variant, uint8_t **glb,
+                             size_t *glb_size)
 {
     uint8_t *entry_owned = nullptr, *pack_owned = nullptr;
     const uint8_t *entry, *pack, *vertex_section, *parts;
@@ -376,7 +391,7 @@ int inst_model_build(const uint8_t *world, size_t size, size_t object, uint8_t *
         errno = ENOENT;
         return -1;
     }
-    if (model_pack(entry, entry_size, &pack_owned, &pack, &pack_size)) goto done;
+    if (model_pack(entry, entry_size, variant, &pack_owned, &pack, &pack_size)) goto done;
     errno = EILSEQ;
     if (inst_world_pack_section(pack, pack_size, 0, &vertex_section, &vertex_bytes) || vertex_bytes < VERTEX_HEADER ||
         inst_world_pack_section(pack, pack_size, 2, &parts, &parts_size))
@@ -429,4 +444,9 @@ done:
     free(pack_owned);
     free(entry_owned);
     return result;
+}
+
+int inst_model_build(const uint8_t *world, size_t size, size_t object, uint8_t **glb, size_t *glb_size)
+{
+    return inst_model_build_variant(world, size, object, 0u, glb, glb_size);
 }

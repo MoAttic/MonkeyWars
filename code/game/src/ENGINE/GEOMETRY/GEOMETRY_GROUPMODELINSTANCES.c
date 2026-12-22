@@ -16,14 +16,14 @@ extern void Cache_MarkResourceInUse(s32 heap, void **resource);
  * @param context The owner, a struct Owner104.
  * @return True to draw the part.
  */
-static bool owner_visible(uint32_t flags, uint32_t part, void *context) {
+static bool owner_visible(uint32_t mode, uint32_t part, void *context) {
     const struct Owner104 *owner = context;
     (void)part;
-    switch (flags & 3) {
+    switch (mode & 3) {
     case 2:
-        return (flags & 4) ? (owner->flags & 2) != 0 : (owner->flags & 8) != 0;
+        return (mode & 4) ? (owner->flags & 2) != 0 : (owner->flags & 8) != 0;
     case 3:
-        return (flags & 4) ? (owner->flags & 0x20) != 0 : (owner->flags & 0x80) != 0;
+        return (mode & 4) ? (owner->flags & 0x20) != 0 : (owner->flags & 0x80) != 0;
     case 1:
         return (owner->flags & 0x100) != 0;
     default:

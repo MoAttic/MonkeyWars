@@ -101,7 +101,8 @@ void Geometry_DrawKeySweep(uint32_t key, const GeometryDraw *draw, int sweep, Ge
         const uint32_t flags = Geometry_ModelPartFlags(key, part);
         if (sweep_of(flags) != sweep)
             continue;
-        if (filter != NULL && !filter(flags, part, context))
+        const uint32_t mode = Geometry_ModelPartMode(key, part);
+        if (filter != NULL && !filter(mode, part, context))
             continue;
         if (Geometry_ModelDrawPart(key, part, &local) < 0)
             G_Fatal("Geometry: R_ModelDraw refused part %u of model key %u", part, key);

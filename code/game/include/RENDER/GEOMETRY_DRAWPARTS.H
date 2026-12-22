@@ -18,12 +18,12 @@ enum {
 
 /**
  * Chooses whether a part is drawn.
- * @param flags Flag word of the part.
+ * @param mode Byte 6 mode selector of the part.
  * @param part Part index.
  * @param context Caller context.
  * @return True to draw the part.
  */
-typedef bool (*GeometryPartFilter)(uint32_t flags, uint32_t part, void *context);
+typedef bool (*GeometryPartFilter)(uint32_t mode, uint32_t part, void *context);
 
 /**
  * Fills a draw with the look the global game state asks for: primitive colour and alpha overrides, the view effect

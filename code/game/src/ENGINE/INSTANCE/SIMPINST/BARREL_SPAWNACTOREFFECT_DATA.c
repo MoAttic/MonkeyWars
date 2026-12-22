@@ -149,12 +149,13 @@ void **Simpinst_RequestModelVariant(void *staticObject, s32 modelVariant) {
             found = ((s32)(Cache_RequestWordCountedResource(0, &modelIndexResource, key, g_simpModelsIndexText, 1)));
 #line 147
             if (found != 0) {
+                const uint32_t variant = (uint32_t)(modelVariant % *(s32 *)modelIndexResource);
                 ((StaticObject *)(staticObject))->resource = LocatePackSection(modelIndexResource, key,
 #line 149
-                                                    modelVariant % *(s32 *)modelIndexResource,
+                                                    (s32)variant,
                                                     &((Access_s32_5C *)(staticObject))->field);
-                Geometry_ModelKeyRegisterIndexedResource((uint32_t)((StaticObject *)(staticObject))->resource,
-                                          ((Access_s32_50 *)(staticObject))->field);
+                Geometry_ModelKeyRegisterIndexedVariant((uint32_t)((StaticObject *)(staticObject))->resource,
+                                          ((Access_s32_50 *)(staticObject))->field, variant);
                 ((SliderStepRecord *)(staticObject))->activeState = modelVariant;
                 Cache_ReleaseResource(0, ((void *)(found)));
 #line 153

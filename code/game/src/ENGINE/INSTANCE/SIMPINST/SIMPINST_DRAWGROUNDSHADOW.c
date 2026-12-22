@@ -136,11 +136,12 @@ void Simpinst_RefreshModelResourceUsage(StaticObject *staticObject) {
             found = ((s32)(Cache_RequestWordCountedResource(0, &variantDirectory, key, g_simpModelsIndexText, 1)));
 #line 137
             if (found != 0) {
+                const uint32_t variant = (uint32_t)(index % *(s32 *)variantDirectory);
                 staticObject->resource = LocatePackSection(variantDirectory, key,
 #line 139
-                                                    index % *(s32 *)variantDirectory,
+                                                    (s32)variant,
                                                     &staticObject->resourceSize);
-                Geometry_ModelKeyRegisterIndexedResource((uint32_t)staticObject->resource, staticObject->animationKey);
+                Geometry_ModelKeyRegisterIndexedVariant((uint32_t)staticObject->resource, staticObject->animationKey, variant);
                 staticObject->animation = index;
                 Cache_ReleaseResource(0, ((void *)(found)));
 #line 143

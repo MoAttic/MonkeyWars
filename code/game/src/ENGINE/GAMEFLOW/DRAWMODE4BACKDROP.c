@@ -1,4 +1,7 @@
 #include "PORT/SCREEN_SWITCH.H"
+#include "PORT/GAME_FAIL.H"
+#include "motech/status.h"
+#include "PORT/MENU_SEAM.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/BOOT_SEQUENCE.H"
 #include "COMMON/GAME_SESSION.H"
@@ -140,6 +143,11 @@ void Session_InitializeMode8Scene(void *owner) {
     if (!G_BootSkip()) G_SequenceEnd();
 #line 111
     G_ScreenSwitch(24);
+    if (G_BootSkip()) {
+        /* A skipped intro takes the title's press itself and lands on the main menu. */
+        const int status = G_MenuTitleSkip();
+        if (status != MOTECH_OK) G_Fatal("the skipped intro could not open the main menu: status %d", status);
+    }
     G_MusicPlay(MUSIC_TRACK_MENU);
 }
 

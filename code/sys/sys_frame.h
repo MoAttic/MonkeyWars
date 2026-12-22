@@ -122,6 +122,22 @@ bool Sys_FrameQuitRequested(void);
  */
 SysPresentation Sys_FramePresentation(void);
 
+/** The calls a rig makes into the frame loop. A nullptr member is a call the rig does not take. */
+typedef struct SysFrameHooks {
+    void (*live_open)(void);               /* the loop starts */
+    void (*live_close)(void);              /* the loop ends, on every path */
+    void (*interval)(void);                /* before each frame */
+    void (*picture)(int interpolated);     /* after each frame, interpolated is 1 when no simulation tick ran */
+    void (*simulated)(int live);           /* once per simulation tick of a frame, or once with 0 when none ran */
+    unsigned (*speed)(void);               /* 1 real time, 0 one tick a frame unpaced, more ticks a frame */
+} SysFrameHooks;
+
+/**
+ * Sets the rig calls of the frame loop.
+ * @param hooks The calls, copied. nullptr removes them.
+ */
+void Sys_FrameHooksSet(const SysFrameHooks *hooks);
+
 #ifdef __cplusplus
 }
 #endif

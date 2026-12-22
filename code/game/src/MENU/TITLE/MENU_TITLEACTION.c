@@ -107,6 +107,18 @@ static int title_press(const MwuiAction *action) {
 }
 
 /**
+ * Takes the press of the title when the intro is skipped: the press prompt closes and the main menu opens in its place.
+ * @return MOTECH_OK or the status of the screen change.
+ */
+int G_MenuTitleSkip(void) {
+    int status = UI_ScreenClose(TITLE_OWNER_PRESS);
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    return title_go(TITLE_OWNER_BACKDROP, TITLE_OWNER_MAIN);
+}
+
+/**
  * Answers an action on the main menu. While the whoosh sweeps, every action is ignored.
  * @param action The solved action.
  * @return MOTECH_OK or the status of the screen change.

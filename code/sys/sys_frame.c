@@ -22,6 +22,16 @@ static bool window_open;
 static bool window_offscreen;
 static SysPresentation present_now;
 static int aspect_now;
+static SysFrameHooks hooks;
+
+/**
+ * Sets the rig calls of the frame loop.
+ *
+ * @param set The calls, copied. nullptr removes them.
+ */
+void Sys_FrameHooksSet(const SysFrameHooks *set) {
+    hooks = set ? *set : (SysFrameHooks){0};
+}
 
 /**
  * The SDL event watch that turns a window close or an application quit into a quit request.
@@ -363,10 +373,16 @@ static uint64_t pace(uint64_t deadline, unsigned hz) {
  * @return MOTECH_OK after a quit, or a negative MoTechStatus when a frame failed.
  */
 int Sys_FrameRun(MoTechEngine *engine) {
-    const double fixed_hz = 1.0 / motech_engine_fixed_dt(engine);
+    const double fixed_dt = motech_engine_fixed_dt(engine);
+    const double fixed_hz = 1.0 / fixed_dt;
     uint64_t deadline = 0;
+    int result = MOTECH_OK;
     Sys_CrashSetActivity("running");
+    if (hooks.live_open)
+        hooks.live_open();
     while (!Sys_FrameQuitRequested()) {
+        if (hooks.interval)
+            hooks.interval();
         (void)motech_engine_pump_input(engine);
         Sys_DisplayInfo info;
         if (Sys_GetDisplayInfo(&info) && info.paused) {
@@ -375,13 +391,34 @@ int Sys_FrameRun(MoTechEngine *engine) {
             deadline = 0;
             continue;
         }
-        const int ticks = motech_engine_frame(engine);
+        const unsigned speed = hooks.speed ? hooks.speed() : 1u;
+        int ticks = 0;
+        if (speed == 1u) {
+            ticks = motech_engine_frame(engine);
+        } else {
+            /* A rig that sets the pace gives the engine exact steps: one tick a frame, or speed ticks a frame. */
+            for (unsigned step = 0; step < (speed ? speed : 1u) && ticks >= 0; ++step) {
+                const int ran = motech_engine_advance(engine, fixed_dt);
+                ticks = ran < 0 ? ran : ticks + ran;
+            }
+        }
         if (ticks < 0) {
             fprintf(stderr, "frame: the engine frame failed: %s\n", motech_status_name(ticks));
-            return ticks;
+            result = ticks;
+            break;
+        }
+        if (hooks.picture)
+            hooks.picture(ticks == 0);
+        if (hooks.simulated) {
+            for (int tick = 0; tick < ticks; ++tick)
+                hooks.simulated(1);
+            if (ticks == 0)
+                hooks.simulated(0);
         }
         Sys_CrashFrame();
-        deadline = pace(deadline, cap_hz(fixed_hz));
+        deadline = speed == 0u ? 0 : pace(deadline, cap_hz(fixed_hz));
     }
-    return MOTECH_OK;
+    if (hooks.live_close)
+        hooks.live_close();
+    return result;
 }

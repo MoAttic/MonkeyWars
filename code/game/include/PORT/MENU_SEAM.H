@@ -23,6 +23,8 @@ int G_MenuAction(int owner, const MwuiAction *action);
 
 /** Handles title, boot, legal, and main menu actions. */
 int G_MenuTitleAction(int owner, const MwuiAction *action);
+/** Takes the press of the title for the player when the intro is skipped: the main menu opens in its place. */
+int G_MenuTitleSkip(void);
 /** Handles pause, TAB, and confirmation actions. */
 int G_MenuPauseAction(int owner, const MwuiAction *action);
 /** Handles options, video, sound, game, cheats, and credits actions. */

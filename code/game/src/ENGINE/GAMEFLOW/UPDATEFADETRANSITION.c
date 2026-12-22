@@ -89,6 +89,11 @@ int IsModeThirteen(void) {
     return g_gameSession.mode == 13;
 }
 
+/** Tells the scenario runner whether a match is in play: the round session runs as mode 13 and resumes as mode 14. */
+int Runner_MatchInPlay(void) {
+    return g_gameSession.mode == 13 || g_gameSession.mode == 14;
+}
+
 /**
  * Writes the build version text shown on the debug overlay.
  */

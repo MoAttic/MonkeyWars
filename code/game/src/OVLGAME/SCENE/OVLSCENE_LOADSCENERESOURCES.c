@@ -140,6 +140,9 @@ void Scene_LoadSceneResources(SceneLoadResourcesView *sceneToLoad, s32 cartridge
     ((sceneToLoad->collisionStorage) = (&g_sceneCollisionStorage));
     sceneToLoad->sectionSevenAddress = Cache_SectionKey(root, ROOT_SECTION_SEVEN);
     sceneToLoad->sectionSevenSize = Cache_SectionSize(root, ROOT_SECTION_SEVEN);
+    /* Root sections six and seven are pack tables the scene reads in place: the level bit sets and the secondary levels. */
+    world->bitSections = root->root_data[ROOT_SECTION_SIX];
+    world->secondaryLevels = root->root_data[ROOT_SECTION_SEVEN];
     warpDestinationsResource = Cache_RequestSection(root, ROOT_WARP_DESTS, sceneToLoad, &CResource_UnpackRequest, &g_warpDests);
     ((sceneToLoad->warpDestinationsHandle) = (warpDestinationsResource));
     sceneToLoad->warpDestinations = ((uintptr_t)(*(void **)warpDestinationsResource));

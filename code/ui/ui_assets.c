@@ -234,6 +234,7 @@ static int load_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
             slot->image = (MoTechImage){slot->pixels.width, slot->pixels.height, slot->pixels.rgba};
     }
     if (status != MOTECH_OK) {
+        fprintf(stderr, "ui assets: image key %s refused, status %d, vfs %s\n", key, status, vfs ? "mounted" : "missing");
         Pack_ImageFree(&slot->pixels);
         free(slot->composed);
         return status;

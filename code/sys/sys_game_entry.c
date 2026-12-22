@@ -21,6 +21,8 @@
 #include "audio/s_plugin.h"
 #include "client/cl_runner.h"
 #include "client/cl_runner_match.h"
+#include "client/cl_runner_rig.h"
+#include "client/cl_update_check.h"
 #include "debug/dbg_public.h"
 #include "game/g_public.h"
 #include "game/include/PORT/AWARDS.H"
@@ -30,6 +32,7 @@
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
 #include "input/in_keymap.h"
 #include "input/in_plugin.h"
+#include "input/in_script.h"
 #include "motech/config.h"
 #include "motech/engine.h"
 #include "motech/fs.h"
@@ -64,6 +67,23 @@ enum { EXIT_RUNTIME = 1, EXIT_USAGE = 2, EXIT_USER = 3, EXIT_PROGRAM_TREE = 4 };
 static MoTechEngine *engine;
 static MoTechVfs *vfs;
 static char user_dir[INST_PATH];
+
+/**
+ * Registers every cvar the game names before config.cfg, default.cfg or a +set line is read: the options table and the
+ * update check pair.
+ *
+ * @param registry Registry owned by the engine.
+ * @return True when every cvar registered.
+ */
+static bool register_all_cvars(MoTechCvarRegistry *registry) {
+    if (Sys_CvarsRegister(registry) != MOTECH_OK)
+        return false;
+    if (!Update_Register(registry)) {
+        fprintf(stderr, "cvars: cannot register the update check cvars\n");
+        return false;
+    }
+    return true;
+}
 
 /**
  * Prints a message on stderr and, when dialogs are allowed, in a message box.
@@ -579,6 +599,17 @@ static void game_render(void *self, double alpha) {
     game_inner->render(self, alpha);
 }
 
+/**
+ * Runs the scenario script of the tick, which does nothing without a scenario, then the game's tick.
+ *
+ * @param self The game's own state.
+ * @param fixed_dt Length of the tick in seconds.
+ */
+static void game_tick(void *self, double fixed_dt) {
+    RageRunner_Poll();
+    game_inner->tick(self, fixed_dt);
+}
+
 /** The menu actions of the Input plugin and the menu input each one sends. */
 static const struct {
     const char *name;
@@ -589,6 +620,9 @@ static const struct {
 };
 enum { MENU_PAD_COUNT = sizeof menu_pad / sizeof menu_pad[0] };
 static bool menu_fired[MENU_PAD_COUNT];
+/* The scenario runner's scripted pad presses the game actions of player one. Each stands in for the menu action of the
+ * same row above while a scripted pad is present. */
+static const char *const scripted_pad_actions[MENU_PAD_COUNT] = {"p1_dup", "p1_ddown", "p1_dleft", "p1_dright", "p1_a", "p1_b"};
 
 /**
  * Sends one input to the open menu screen and names a refusal on stderr.
@@ -620,9 +654,13 @@ static void game_input(void *self, const MoTechInputEvent *event) {
         const int action = motech_input_find_action(map, menu_pad[i].name);
         if (action < 0)
             continue;
-        if (!motech_input_action_down(map, action))
+        const int scripted = IN_ScriptPresent(0) ? motech_input_find_action(map, scripted_pad_actions[i]) : -1;
+        const bool down = motech_input_action_down(map, action) || (scripted >= 0 && motech_input_action_down(map, scripted));
+        const bool pressed =
+            motech_input_action_pressed(map, action) || (scripted >= 0 && motech_input_action_pressed(map, scripted));
+        if (!down)
             menu_fired[i] = false;
-        else if (motech_input_action_pressed(map, action) && !menu_fired[i]) {
+        else if (pressed && !menu_fired[i]) {
             menu_fired[i] = true;
             menu_send(menu_pad[i].input, 0.0f, 0.0f);
         }
@@ -672,9 +710,12 @@ static int bind_assets(void) {
         return status;
     }
     status = UI_Boot(vfs);
-    if (status != MOTECH_OK)
+    if (status != MOTECH_OK) {
         fprintf(stderr, "plugins: the menu pictures did not load: %s\n", motech_status_name(status));
-    return status;
+        return status;
+    }
+    UI_ScreensRegisterAll(); /* a screen that is refused stops the process, so there is no status to carry */
+    return MOTECH_OK;
 }
 
 /**
@@ -712,6 +753,7 @@ static int register_plugins(const char *fs_game) {
     game_api = *game_inner;
     game_api.render = game_render;
     game_api.on_input = game_input;
+    game_api.tick = game_tick;
     game.api = &game_api;
     const struct {
         const char *name;
@@ -766,7 +808,7 @@ static int run_engine(const SysOptions *options) {
     MoTechConfig *settings = motech_engine_config(engine);
     motech_config_set_writer(settings, config_write, user_dir);
     motech_console_set_reader(motech_engine_console(engine), script_read, user_dir);
-    if (Sys_CvarsRegister(motech_engine_cvars(engine)) != MOTECH_OK || config_load() != MOTECH_OK)
+    if (!register_all_cvars(motech_engine_cvars(engine)) || config_load() != MOTECH_OK)
         goto done;
     if (!Sys_OptionsApply(engine, options, error, sizeof error)) {
         fprintf(stderr, "%s\n", error);
@@ -801,7 +843,16 @@ static int run_engine(const SysOptions *options) {
         goto done;
     }
     booted = true;
+    /* The scenario runner rig. Each call does nothing when no scenario runs. */
+    static const SysFrameHooks frame_hooks = {.live_open = RageRunner_LiveOpen,
+                                              .live_close = RageRunner_LiveClose,
+                                              .interval = RageRunner_Interval,
+                                              .picture = RageRunner_Picture,
+                                              .simulated = RageRunner_UnlockCheck,
+                                              .speed = RageRunner_Speed};
+    Sys_FrameHooksSet(&frame_hooks);
     result = Sys_FrameRun(engine) == MOTECH_OK ? 0 : EXIT_RUNTIME;
+    Sys_FrameHooksSet(nullptr);
 done:
     if (booted)
         motech_engine_shutdown(engine);
@@ -881,7 +932,7 @@ int Sys_Main(int argc, char **argv) {
         }
         engine = check_engine;
         motech_console_set_reader(motech_engine_console(check_engine), script_read, user_dir);
-        const bool ok = Sys_CvarsRegister(motech_engine_cvars(check_engine)) == MOTECH_OK &&
+        const bool ok = register_all_cvars(motech_engine_cvars(check_engine)) &&
                         Sys_OptionsApply(check_engine, &options, error, sizeof error);
         Sys_OptionsRelease(motech_engine_cvars(check_engine));
         engine = nullptr;

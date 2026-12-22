@@ -388,10 +388,11 @@ void RageRunner_Poll(void)
     if (!run.scenario) return;
     {
         RunnerView view = {RUNNER_OWNER_NONE, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
-        /* The menu layer's top screen is the owner. A held HUD layer means a match is on, and the seated level is its arena. */
+        /* The menu layer's top screen is the owner. The game says whether a match is in play, and the seated level is its
+         * arena. The HUD layer holds the title backdrop between matches, so it cannot say. */
         view.owner = UI_ScreenTop(UI_LAYER_MENU);
         atomic_store(&run.owner, view.owner);
-        view.match = UI_ScreenTop(UI_LAYER_HUD) >= 0;
+        view.match = Runner_MatchInPlay() != 0;
         view.level = view.match && run.seated_known ? run.seated.level : -1;
         if (run.seated_known) {
             view.seated_known = 1;

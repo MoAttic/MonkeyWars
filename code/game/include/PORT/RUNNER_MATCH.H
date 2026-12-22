@@ -18,6 +18,9 @@ int Runner_TakeRoundEnd(int kind);
         } \
     } while (0)
 
+/* Answers 1 while a match is in play, the round session of the cartridge (UPDATEFADETRANSITION.c). */
+int Runner_MatchInPlay(void);
+
 /* Stage_PlaceStageOpponents tells the runner each stage opponent it places: the preset's opponent kind (12 Bastille
  * shield, 13 Mantid, 14 boss, 15 Tal Set escort, 16 and others), the control mode it gave the slot and the Bastille
  * shield the match counters hold after it. The runner answers nothing: it records what the trial's boss encounter was. */

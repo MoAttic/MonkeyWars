@@ -25,6 +25,9 @@
 #include "PORT/GAME_LOOP.H"
 #include "PORT/LOAD_SOURCE.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/RUNNER_MATCH.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "ui/ui_screen.h"
 
 enum {
     G_VI_RETRACES_PER_SECOND = 60
@@ -104,6 +107,12 @@ void G_Tick(void *self, double fixed_dt) {
     Cache_PumpLoads();
     Game_Tick(&g_gameSession, module->retracesPerTick);
     G_MenuFrameTick();
+    /* A scenario runner's or a console command's match starts where the idle demo starts, without the idle wait: from
+     * the main menu or the press prompt, once no mode transition runs. */
+    const int owner = UI_ScreenTop(UI_LAYER_MENU);
+    if ((owner == 3 || owner == 24) && g_gameSettings.counters.transitionActive == 0) {
+        (void)Frontend_RunRunnerRequest(owner);
+    }
 }
 
 void G_Render(void *self, double alpha) {

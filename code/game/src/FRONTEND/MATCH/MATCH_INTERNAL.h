@@ -42,6 +42,13 @@ int PlayerCount_Step(int delta);
  */
 int PlayerCount_Confirm(void);
 
+/**
+ * Seats players local slots, initializes the character select state, and opens screen 7.
+ * @param players Number of local players from 1 to 4.
+ * @return MOTECH_OK or a negative MoTechStatus code.
+ */
+int PlayerCount_OpenCharacterSelect(int players);
+
 /** Forgets the arena catalogue sizes so the next visit prepares them again. */
 void Setup_Release(void);
 

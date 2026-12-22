@@ -17,6 +17,7 @@ extern s32 Graphu64_NextRandom(void);
 R_ModelState g_selectPreviewState;
 #include "TYPES.H"
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
+#include "ONSCRN/HUD_DRAW.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/SCREEN_SWITCH.H"
 
@@ -162,7 +163,13 @@ extern void Preview_SetPreviewTransformUpdate(void *, int);
 s32 Menu_RenderPlayerCharacterPreviews(void *unusedObject, void *unusedContext, s32 event)
 {
     s32 i;
-    if (event == 1 && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER && ((SelectionScreenState *)(g_characterSelectionMenu))->phase == 3) {
+    if (event == 1 && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER && g_characterSelectionMenu != 0 &&
+        ((SelectionScreenState *)(g_characterSelectionMenu))->phase == 3) {
+        uint32_t targetW = 0, targetH = 0;
+        Hud_TargetSize(&targetW, &targetH);
+        if (targetW == 0 || targetH == 0) {
+            return 0;
+        }
         g_menuModelFillEnabled = 0;
         g_menuModelFillColor[0] = 255.0f;
         g_menuModelFillColor[1] = 255.0f;
@@ -172,7 +179,7 @@ s32 Menu_RenderPlayerCharacterPreviews(void *unusedObject, void *unusedContext, 
             if (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].selectionState == 1 || ((SelectionScreenState *)(g_characterSelectionMenu))->players[i].selectionState == 3) {
                 if (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].kind != -1) {
                     MwuiRect box;
-                    if (UI_SelectViewportRect(UI_SELECT_OWNER_CHARACTER, UI_SELECT_ID_CHARACTER_VIEW + i, (float)SCREEN_WD, (float)SCREEN_HT, &box) != MOTECH_OK) {
+                    if (UI_SelectViewportRect(UI_SELECT_OWNER_CHARACTER, UI_SELECT_ID_CHARACTER_VIEW + i, (float)targetW, (float)targetH, &box) != MOTECH_OK) {
                         continue;
                     }
                     g_selectPreviewState.view = (R_Viewport){box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0, 0.0f, 1.0f, true};

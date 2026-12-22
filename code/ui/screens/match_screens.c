@@ -29,8 +29,10 @@ static const MwuiNode multiplayer_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(mult
 
 static const MwuiNode players_rows[] = {
     {.kind = MWUI_LABEL, .text_key = "match.players.title"},
-    {.kind = MWUI_CHOICE, .id = MATCH_ROW_PLAYERS, .text_key = "match.players.row", .value_key = "match.players.value"},
-    {.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .text_key = "match.confirm"},
+    {.kind = MWUI_BUTTON, .id = MATCH_ROW_PLAYERS_1, .text_key = "match.quickmatch.humans1"},
+    {.kind = MWUI_BUTTON, .id = MATCH_ROW_PLAYERS_2, .text_key = "match.quickmatch.humans2"},
+    {.kind = MWUI_BUTTON, .id = MATCH_ROW_PLAYERS_3, .text_key = "match.quickmatch.humans3"},
+    {.kind = MWUI_BUTTON, .id = MATCH_ROW_PLAYERS_4, .text_key = "match.quickmatch.humans4"},
     {.kind = MWUI_BUTTON, .id = MATCH_ROW_BACK, .text_key = "match.back"},
 };
 static const MwuiNode players_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(players_rows)};
@@ -82,7 +84,7 @@ static const MwuiNode *build_multiplayer(void *state, int *focus_id) {
  */
 static const MwuiNode *build_players(void *state, int *focus_id) {
     (void)state;
-    *focus_id = MATCH_ROW_PLAYERS;
+    *focus_id = MATCH_ROW_PLAYERS_1;
     return &players_root;
 }
 

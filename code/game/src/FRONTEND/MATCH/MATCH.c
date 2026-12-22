@@ -53,25 +53,13 @@ static int match_players(const MwuiAction *action) {
     if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_BACK)) {
         return UI_ScreenClose(MATCH_SCREEN_PLAYERS);
     }
-    if (action->kind == MWUI_ACT_ADJUST && action->id == MATCH_ROW_PLAYERS) {
-        return PlayerCount_Step(action->delta);
-    }
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
     }
-    switch (action->id) {
-    case MATCH_ROW_PLAYERS:
-        return PlayerCount_Step(0);
-    case MATCH_ROW_CONFIRM: {
-        int status = PlayerCount_Confirm();
-        if (status != MOTECH_OK) {
-            return status;
-        }
-        return UI_ScreenClose(MATCH_SCREEN_PLAYERS);
-    }
-    default:
+    if (action->id < MATCH_ROW_PLAYERS_1 || action->id > MATCH_ROW_PLAYERS_4) {
         return MOTECH_ERR_NOT_FOUND;
     }
+    return PlayerCount_OpenCharacterSelect(action->id - MATCH_ROW_PLAYERS_1 + 1);
 }
 
 /**

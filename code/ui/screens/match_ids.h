@@ -18,11 +18,14 @@ enum {
     MATCH_SCREEN_QUICKMATCH = 20027
 };
 
-/** Row identifiers the screens hand to G_MenuMatchAction. Humans rows run MATCH_ROW_HUMANS_1 to MATCH_ROW_HUMANS_4. */
+/** Row identifiers the screens hand to G_MenuMatchAction. Player and humans rows run 1 to 4. */
 enum {
     MATCH_ROW_BACK = 1,
     MATCH_ROW_CONFIRM,
-    MATCH_ROW_PLAYERS,
+    MATCH_ROW_PLAYERS_1,
+    MATCH_ROW_PLAYERS_2,
+    MATCH_ROW_PLAYERS_3,
+    MATCH_ROW_PLAYERS_4,
     MATCH_ROW_CATEGORY,
     MATCH_ROW_ARENA,
     MATCH_ROW_START,

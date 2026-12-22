@@ -3,11 +3,20 @@
  * @module Player count state of the multiplayer player count screen (screen 26).
  */
 #include "../MATCH/MATCH_INTERNAL.h"
+#include <stdio.h>
+#include <string.h>
+#include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "COMMON/PLAYERPROFILES.H"
+#include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/SELECTIONSCREENSTATE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "FRONTEND/JOIN_PLAYER_NAMES.H"
+#include "PORT/MENU_SEAM.H"
+#include "SCENE/CACHE_FREEMEMORY.H"
 #include "TYPES.H"
 #include "motech/status.h"
+#include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
 
 extern s32 Control_IsControllerConnected(s32);
@@ -59,4 +68,43 @@ int PlayerCount_Confirm(void) {
         }
     }
     return MOTECH_OK;
+}
+
+int PlayerCount_OpenCharacterSelect(int players) {
+    MatchState *match = Match_StateGet();
+    UI_SelectState *ui = UI_SelectStateGet();
+    SelectionScreenState *menu;
+
+    if (players < 1 || players > UI_SELECT_PLAYERS) {
+        return MOTECH_ERR_INVALID;
+    }
+    match->players = players;
+    int status = PlayerCount_Confirm();
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    if (g_characterSelectionMenu != 0) {
+        Cache_FreeMemory(g_characterSelectionMenu);
+        g_characterSelectionMenu = 0;
+    }
+    menu = Cache_AllocateMemory((s32)sizeof(SelectionScreenState));
+    if (!menu) {
+        return MOTECH_ERR_NOMEM;
+    }
+    memset(menu, 0, sizeof *menu);
+    menu->phase = 3;
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        const s32 kind = (s32)((u32 *)g_characterSelectionMenuEntries)[i * 9];
+        const s32 character = Key_GetCharacterPreviewModel(kind);
+        const u8 *name = joinTeamName(Key_FindKeyIndex(character));
+        menu->players[i].kind = kind;
+        menu->players[i].selectionState = i < players ? 1 : 0;
+        menu->players[i].choice = 0;
+        (void)snprintf(ui->character_name[i], UI_SELECT_TEXT, "%s", name ? (const char *)name : "");
+        (void)snprintf(ui->character_phase[i], UI_SELECT_TEXT, i < players ? "Choose" : "");
+        ui->ready[i] = 0.0f;
+    }
+    g_characterSelectionMenu = menu;
+    G_FrontendSetModeOne(1);
+    return UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER);
 }

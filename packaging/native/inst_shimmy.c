@@ -74,6 +74,7 @@ void inst_shimmy_describe(const InstGame *game, const char *version, ShimmyGameD
     desc->game_icon_png = desc->installer_icon_png;
     desc->game_icon_png_size = desc->installer_icon_png_size;
     desc->multi_media = true;
+    desc->roms_inbox = true;
 }
 
 void inst_shimmy_setup(ShimmyGameDescriptor *desc, const InstShimmyPayload *payload) {

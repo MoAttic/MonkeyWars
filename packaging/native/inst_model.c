@@ -69,11 +69,15 @@ static void mesh_free(Mesh *m)
  * @param record The 16 byte record.
  * @param bone The bone selected when the vertex loaded.
  * @param st Replacement s and t in s10.5, or nullptr for the record's own.
- * @param width The material's texture width in s10.5 units, 0 for none.
- * @param height Its height.
+ * @param tex_w The texture's width in pixels, 0 when untextured.
+ * @param tex_h Its height in pixels.
+ * @param scale_s The material's u0.16 s scale factor, 0 when unset.
+ * @param scale_t Its t scale factor.
+ * @param prim Untextured material RGBA primary color, or nullptr for textured white with record alpha.
  * @return The vertex index, -1 when memory is gone or the model has too many vertices.
  */
-static int32_t add_vertex(Mesh *m, const uint8_t *record, uint16_t bone, const int16_t *st, uint32_t width, uint32_t height)
+static int32_t add_vertex(Mesh *m, const uint8_t *record, uint16_t bone, const int16_t *st, uint32_t tex_w,
+                          uint32_t tex_h, uint32_t scale_s, uint32_t scale_t, const uint8_t *prim)
 {
     if (m->vertex_count >= 65535u) return -1;
     if (m->vertex_count == m->vertex_capacity) {
@@ -87,9 +91,16 @@ static int32_t add_vertex(Mesh *m, const uint8_t *record, uint16_t bone, const i
     *v = (InstGlbVertex){0};
     for (int k = 0; k < 3; ++k) v->position[k] = (float)(int16_t)be16(record + 2 * k);
     const int16_t s = st ? st[0] : (int16_t)be16(record + 8), t = st ? st[1] : (int16_t)be16(record + 10);
-    v->uv[0] = width ? (float)s / (float)width : (float)s / 32.0f;
-    v->uv[1] = height ? (float)t / (float)height : (float)t / 32.0f;
-    memcpy(v->color, record + 12, 4);
+    v->uv[0] = tex_w && scale_s ? ((float)s / 32.0f) * ((float)scale_s / 65536.0f) / (float)tex_w : (float)s / 32.0f;
+    v->uv[1] = tex_h && scale_t ? ((float)t / 32.0f) * ((float)scale_t / 65536.0f) / (float)tex_h : (float)t / 32.0f;
+    if (prim) {
+        memcpy(v->color, prim, 4);
+    } else {
+        v->color[0] = 255;
+        v->color[1] = 255;
+        v->color[2] = 255;
+        v->color[3] = record[15];
+    }
     for (int k = 0; k < 3; ++k) v->normal[k] = (float)(int8_t)record[12 + k] / 127.0f;
     v->joints[0] = bone;
     v->weights[0] = 1.0f;
@@ -122,12 +133,15 @@ static int add_index(Mesh *m, uint32_t index)
  * @param bytes Their length.
  * @param records The vertex records.
  * @param record_count Their count.
- * @param width The part's texture width in s10.5 units, 0 for none.
- * @param height Its height.
+ * @param tex_w The part texture's width in pixels, 0 when untextured.
+ * @param tex_h Its height in pixels.
+ * @param scale_s The material's u0.16 s scale factor, 0 when unset.
+ * @param scale_t Its t scale factor.
+ * @param prim Untextured material RGBA primary color, or nullptr for textured parts.
  * @return 0 on success, -1 with errno EILSEQ for a command that cannot run and ENOMEM when memory is gone.
  */
 static int decode_part(Mesh *m, const uint8_t *in, size_t bytes, const uint8_t *records, size_t record_count,
-                       uint32_t width, uint32_t height)
+                       uint32_t tex_w, uint32_t tex_h, uint32_t scale_s, uint32_t scale_t, const uint8_t *prim)
 {
     int32_t slot[SLOTS];
     uint16_t bone = 0;
@@ -159,7 +173,8 @@ static int decode_part(Mesh *m, const uint8_t *in, size_t bytes, const uint8_t *
             if (!n) n = 32;
             if (m->record + n > record_count) goto bad;
             for (uint32_t k = 0; k < n; ++k) {
-                const int32_t index = add_vertex(m, records + (m->record + k) * RECORD_BYTES, bone, nullptr, width, height);
+                const int32_t index =
+                    add_vertex(m, records + (m->record + k) * RECORD_BYTES, bone, nullptr, tex_w, tex_h, scale_s, scale_t, prim);
                 if (index < 0) goto nomem;
                 slot[(first + k) % SLOTS] = index;
             }
@@ -179,7 +194,8 @@ static int decode_part(Mesh *m, const uint8_t *in, size_t bytes, const uint8_t *
             at += 5;
             /* a changed coordinate is already scaled: it replaces s and t of a copy of the loaded vertex */
             const InstGlbVertex old = m->vertices[slot[tag & 31]];
-            const int32_t index = add_vertex(m, (const uint8_t[RECORD_BYTES]){0}, old.joints[0], st, width, height);
+            const int32_t index =
+                add_vertex(m, (const uint8_t[RECORD_BYTES]){0}, old.joints[0], st, tex_w, tex_h, scale_s, scale_t, prim);
             if (index < 0) goto nomem;
             InstGlbVertex *v = &m->vertices[index];
             const float uv[2] = {v->uv[0], v->uv[1]};
@@ -202,15 +218,18 @@ nomem:
 }
 
 /**
- * Names the image of a texture of the world's texture group: frame 0 in palette 0.
+ * Resolves the image path and pixel dimensions of a texture in the world's texture group: frame 0 in palette 0.
  * @param world The world slice.
  * @param size Its length.
  * @param id The entry of the texture group.
  * @param out Receives the pack relative path.
  * @param capacity Room in out.
+ * @param width Receives the texture width in pixels.
+ * @param height Receives the texture height in pixels.
  * @return 0 on success, -1 when the texture does not read.
  */
-static int texture_path(const uint8_t *world, size_t size, size_t id, char *out, size_t capacity)
+static int texture_info(const uint8_t *world, size_t size, size_t id, char *out, size_t capacity, uint32_t *width,
+                        uint32_t *height)
 {
     uint8_t *owned = nullptr;
     const uint8_t *block, *palette;
@@ -229,6 +248,8 @@ static int texture_path(const uint8_t *world, size_t size, size_t id, char *out,
     if (inst_images_name(name, sizeof name, frame_key, palette_key) ||
         snprintf(out, capacity, INST_IMAGES_DIR "/%s", name) >= (int)capacity)
         goto done;
+    *width = shape.width;
+    *height = shape.height;
     result = 0;
 done:
     free(owned);
@@ -252,7 +273,8 @@ static int add_part(Mesh *m, const uint8_t *world, size_t size, const uint8_t *m
 {
     const int32_t texture = (int32_t)be32(material);
     const uint32_t flags = be32(material + 4);
-    const uint32_t width = be16(material + 20), height = be16(material + 22);
+    const uint32_t scale_s = be16(material + 20), scale_t = be16(material + 22);
+    uint32_t tex_w = 0, tex_h = 0;
     InstGlbMaterial *a = &m->materials[m->part_count];
     InstGlbPart *p = &m->parts[m->part_count];
     *a = (InstGlbMaterial){.wrap_s = INST_GLB_REPEAT, .wrap_t = INST_GLB_REPEAT, .filter = INST_GLB_LINEAR,
@@ -263,15 +285,16 @@ static int add_part(Mesh *m, const uint8_t *world, size_t size, const uint8_t *m
         a->alpha = INST_GLB_BLEND;
         a->blend_mode = 1; /* R_BLEND_ALPHA */
     }
-    if (texture != TEXTURE_GROUP_NONE && texture_path(world, size, (size_t)texture, a->image, sizeof a->image)) {
+    if (texture != TEXTURE_GROUP_NONE &&
+        texture_info(world, size, (size_t)texture, a->image, sizeof a->image, &tex_w, &tex_h)) {
         errno = EILSEQ;
         return -1;
     }
     *p = (InstGlbPart){.first_index = (uint32_t)m->index_count, .material = m->part_count, .flags = flags,
                        .mode = be16(material + 10)};
     const size_t first_vertex = m->vertex_count;
-    if (decode_part(m, commands, commands_size, records, record_count, texture == TEXTURE_GROUP_NONE ? 0 : width,
-                    texture == TEXTURE_GROUP_NONE ? 0 : height))
+    const uint8_t *prim = texture == TEXTURE_GROUP_NONE ? material + 12 : nullptr;
+    if (decode_part(m, commands, commands_size, records, record_count, tex_w, tex_h, scale_s, scale_t, prim))
         return -1;
     p->index_count = (uint32_t)(m->index_count - p->first_index);
     if (m->vertex_count > first_vertex) p->bone = m->vertices[first_vertex].joints[0];

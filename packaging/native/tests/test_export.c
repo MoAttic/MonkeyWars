@@ -1170,6 +1170,30 @@ static void real_world(const uint8_t *world, size_t size)
             const uint8_t *bin;
             size_t bin_size;
             glb_open(glb, glb_size, &json, &bin, &bin_size);
+            if (i == 226) {
+                /* Verify Expansion Pak (oid 226): untextured part 0 keeps prim 0x171717ff, textured parts stay white RGB
+                 * (never signed normals) and UVs normalize into [0, 1] rather than 2x2 tiling. */
+                const char *count_pos = strstr(json, "\"count\":");
+                Test_Check(count_pos != nullptr, "expansion pak position accessor count");
+                const size_t vcount = (size_t)strtoul(count_pos + 8, nullptr, 10);
+                Test_Check(vcount > 40, "expansion pak has vertices");
+                const size_t uv_off = (size_t)(vcount * 24);
+                const size_t col_off = (size_t)(vcount * 32);
+                const float *uvs = (const float *)(bin + uv_off);
+                const uint8_t *cols = bin + col_off;
+                Test_Check(cols[0] == 0x17 && cols[1] == 0x17 && cols[2] == 0x17 && cols[3] == 0xFF,
+                           "untextured casing keeps its material primary color");
+                bool saw_textured = false;
+                for (size_t v = 22; v < vcount; ++v) {
+                    if (cols[v * 4] == 255 && cols[v * 4 + 1] == 255 && cols[v * 4 + 2] == 255) {
+                        saw_textured = true;
+                        Test_Check(uvs[v * 2] >= -0.01f && uvs[v * 2] <= 1.01f &&
+                                       uvs[v * 2 + 1] >= -0.01f && uvs[v * 2 + 1] <= 1.01f,
+                                   "expansion pak UVs fit [0, 1] without 2x2 tiling");
+                    }
+                }
+                Test_Check(saw_textured, "expansion pak textured vertices carry white RGB");
+            }
             free(json);
             free(glb);
             ++models;

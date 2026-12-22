@@ -78,17 +78,27 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
 #include "MENU/GFX/COMBINE_CONFIGUREPRIMITIVERENDERFLAGS.H"
 #include "TYPES.H"
 #include "renderer/r_model.h"
+#include "PORT/GAME_FAIL.H"
+#include "motech/status.h"
 
 /** Modelview of a menu preview: the model matrices already carry the camera, so the view is the identity. */
 static const float k_preview_modelview[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
                                               0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
 
+/** The model state the select screens publish for the panel being drawn: viewport, scissor and the owner key. */
+extern R_ModelState g_selectPreviewState;
+
 /**
- * Sets the projection of the menu preview view.
+ * Sets the projection of the menu preview view. A panel drawn inside the select screens owns the player view its
+ * g_selectPreviewState names, so four panels keep four views. Any other preview uses view zero.
  * @param projection Column-major 4x4 projection matrix of the preview camera.
  */
 static void Preview_SetView(const void *projection) {
-    (void)R_ViewSet(0, (const float *)projection, k_preview_modelview);
+    const int player = g_selectPreviewState.preview ? (int)g_selectPreviewState.owner - 1 : 0;
+    const int status = R_ViewSet(player, (const float *)projection, k_preview_modelview);
+    if (status != MOTECH_OK) {
+        G_Fatal("Preview_SetView: R_ViewSet refused player %d with status %d", player, status);
+    }
 }
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "ui/preview_idle.h"

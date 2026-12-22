@@ -13,7 +13,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
 #include "TYPES.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
+#include "audio/s_events.h"
 #include "PORT/MENU_WHOOSH_SOUND.H"
 #include "motech/status.h"
 #include "ui/screens/pause_ids.h"
@@ -66,7 +66,11 @@ int Menu_ResolveMatchExitScreen(int screen) {
  */
 int G_PauseOpenMatchStart(void) {
     if (s_quickmatch_start) {
-        SoundElement_PlayFlatSound(SOUND_MENU_WHOOSH);
+        const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};
+        const int played = S_EventPlay(SOUND_MENU_WHOOSH, &source, nullptr);
+        if (played != MOTECH_OK) {
+            return played;
+        }
     }
     return UI_ScreenOpen(PAUSE_SCREEN_START);
 }

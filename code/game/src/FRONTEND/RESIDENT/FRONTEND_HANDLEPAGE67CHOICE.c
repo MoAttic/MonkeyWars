@@ -8,7 +8,6 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
 #include "FRONTEND/FRONTEND_DISPATCHRESIDENTACTOREVENT.H"
-#include "PORT/UI_OPTIONS.H"
 
 /* 8042E080_91.CPP */
 /* Returns zero. Nothing in the cartridge image calls it or stores its address as a word, so it is
@@ -26,13 +25,12 @@ s32 Frontend_AcknowledgePage67Event(void) {
 }
 
 /* 8042E080_93.CPP */
-/* Handles the menu message Menu_GetFocusedElementId reports after MarkMenuEventHandled: 0x3D8 clears g_simpleObjectPauseState, calls Tsmos_DeactivateControllerState, then calls Frontend_StartMenuImageTransition on g_residentChoiceScreen when ScenarioSetup_StartRandomCupStage reports non-zero or else Frontend_RequestScreenMode_AchieveUpdateresultsscreen with zero and SmXlate_SwitchScreen with 0x14; 0x3D9 calls SmXlate_SwitchScreen with one. Returns zero.
-   Adapted from Frontend_ActivatePauseMenuAction with the message numbers and the arms changed. */
+/* Handles the menu message Menu_GetFocusedElementId reports after MarkMenuEventHandled: 0x3D8 clears g_simpleObjectPauseState, calls Tsmos_DeactivateControllerState, then calls Frontend_FinishPage67Exit when ScenarioSetup_StartRandomCupStage reports non-zero or else Frontend_RequestScreenMode_AchieveUpdateresultsscreen with zero and SmXlate_SwitchScreen with 0x14; 0x3D9 calls SmXlate_SwitchScreen with one. Returns zero. */
 extern void * g_residentChoiceScreen;
 extern void Tsmos_DeactivateControllerState(void);
 extern s32 ScenarioSetup_StartRandomCupStage(void);
 extern s32 ScenarioSetup_IsCupSelected(void);
-extern void Frontend_StartMenuImageTransition(s32 *record);
+extern s32 Frontend_FinishPage67Exit(void);
 extern void SmXlate_SwitchScreen(s32);
 
 #if defined(VERSION_DE)
@@ -59,7 +57,7 @@ s32 Frontend_HandlePage67Choice(void) {
             Frontend_RequestScreenMode(0);
             SmXlate_SwitchScreen(20);
         } else {
-            Frontend_StartMenuImageTransition(((s32 *)(g_residentChoiceScreen)));
+            Frontend_FinishPage67Exit();
 #line 58
         }
         return 0;

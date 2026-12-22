@@ -6,7 +6,6 @@
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/LONE/RESIDENT_CHOICE_SCREEN.H"
 #include "COMMON/WORLD.H"
-#include "FRONTEND/MENUIMAGE.H"
 
 /* 8042E080_89.CPP */
 /* Calls Tsmos_SetModeOneFlag with 2 and returns zero. */
@@ -17,15 +16,12 @@ s32 Frontend_ClearPage67ModeFlag(void) {
 }
 
 /* 8042E080_90.CPP */
-/* Event callback for screen g_residentChoiceScreen: on event 1 while Frontend_GetMenuImageState reports the screen in state
-   1 it advances the screen through Frontend_DrawMenuImage and Frontend_AdvanceMenuImageTransition, and when that leaves it in
-   state 2 it calls MarkMenuEventHandled, clears the pause word g_simpleObjectPauseState (0x180C past the match objects
-   at g_frontendScreenStatus), stops those objects and the ones 0x48 bytes before them, releases resource 0x24
-   of g_world_AchieveUpdateresultsscreen, restarts Cache_SetResourceActivityState when Cache_GetResourceActivityState reports it idle, and calls
-   restores the music gain through S_MusicFade and calls Stage_StartConfiguredMatch. Returns zero. */
+/* Leaves the page 67 choice for the next match: it calls MarkMenuEventHandled, clears the pause word
+   g_simpleObjectPauseState (0x180C past the match objects at g_frontendScreenStatus), stops those objects and the ones
+   0x48 bytes before them, releases resource 0x24 of g_world_AchieveUpdateresultsscreen, restarts
+   Cache_SetResourceActivityState when Cache_GetResourceActivityState reports it idle, restores the music gain through
+   S_MusicFade and calls Stage_StartConfiguredMatch. Returns zero. */
 
-extern s32 Frontend_GetMenuImageState(void *);
-extern void Frontend_DrawMenuImage(void *);
 extern void Pools_ResetActorPools(void *, s32);
 extern void Player_InitializePlayerPool(void *, s32, s32);
 extern void Scene_LoadLevelResources(void *, s32, s32);
@@ -34,17 +30,9 @@ extern void Cache_SetResourceActivityState(unsigned int);
 #include "audio/s_events.h"
 extern void Stage_StartConfiguredMatch(void);
 
-s32 Frontend_UpdatePage67Exit(s32 unused0, s32 unused1, s32 event) {
+s32 Frontend_FinishPage67Exit(void) {
     s32 *pause;
-    if (event == 1) {
-        if (Frontend_GetMenuImageState(((void *)(g_residentChoiceScreen))) != 1) {
-            return 0;
-        }
-        Frontend_DrawMenuImage(((void *)(g_residentChoiceScreen)));
-        Frontend_AdvanceMenuImageTransition(((void *)(g_residentChoiceScreen)));
-        if (Frontend_GetMenuImageState(((void *)(g_residentChoiceScreen))) != 2) {
-            return 0;
-        }
+    {
         MarkMenuEventHandled();
         pause = &g_frontendScreenStatus.status[7];
         *pause = 0;

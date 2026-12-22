@@ -8,7 +8,9 @@
 
 #include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
+#include "COMMON/REQUESTRECAT10.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
+#include "FRONTEND/JOIN_PLAYER_NAMES.H"
 #include "SELECT_EVENTS.H"
 #include "TYPES.H"
 #include "motech/status.h"
@@ -33,6 +35,9 @@ extern s32 Join_GetJoinRequestRank(void);
 extern s32 Join_RequestJoinOptionsExit(void);
 extern s32 Join_RequestJoinOptionsExitAlternate(void);
 
+/** Characters of one costume in the join name table, the stride joinTeamName indexes by costume. */
+static constexpr s32 SELECT_COSTUMES = 17;
+
 /** Packed message the rank cycler reads as a press: event kind 3 in the high half. */
 static constexpr u32 SELECT_JOIN_CYCLE_EVENT = 3u << 16;
 /** Cue played when a select row is accepted. */
@@ -53,7 +58,13 @@ static void select_sync_character(UI_SelectState *state) {
     }
     for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
         const SelectionScreenPlayer *slot = &menu->players[player];
-        (void)snprintf(state->character_name[player], UI_SELECT_TEXT, "Fighter %d", (int)slot->kind);
+        if (slot->kind < 0) {
+            state->character_name[player][0] = '\0';
+        } else {
+            const s32 character = Key_GetCharacterPreviewModel(slot->kind);
+            const u8 *name = joinTeamName((s32)slot->choice * SELECT_COSTUMES + Key_FindKeyIndex(character));
+            (void)snprintf(state->character_name[player], UI_SELECT_TEXT, "%s", (const char *)name);
+        }
         (void)snprintf(state->character_phase[player], UI_SELECT_TEXT, slot->selectionState >= 3 ? "Ready" : "Choose");
         state->ready[player] = slot->selectionState >= 3 ? 1.0f : 0.0f;
     }

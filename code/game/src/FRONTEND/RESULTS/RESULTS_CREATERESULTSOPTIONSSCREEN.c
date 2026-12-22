@@ -40,7 +40,6 @@ static inline s32 resultsRes(s32 id) {
 extern struct ResultsOptionEntry g_trialCatalogueStages[];
 void Defs_SetBitValue(u8 *bits, s32 bitIndex, s32 found);
 void Results_SelectSuggestedTrial(void);
-void Frontend_InitMenuImage(s32 *record, s32 first, s32 second, s32 third, s32 fourth);
 
 
 
@@ -72,13 +71,6 @@ s32 Results_CreateResultsOptionsScreen(MenuWidget *rootWidget) {
     screen = Cache_AllocateMemory(sizeof(*screen));
     ((g_trialCatalogueScreen) = (screen));
     ((screen->root) = (rootWidget));
-#line 68
-    ((((ResultsOptionsScreen *)(g_trialCatalogueScreen))->nodes) = (SmpOverlay_CreateOverlayNode(rootWidget, 4)));
-#line 69
-    SmpOverlay_ShowSlotById(rootWidget, 0, resultsRes(318));
-    SmpOverlay_ShowSlotById(rootWidget, 1, resultsRes(318));
-    SmpOverlay_ShowSlotById(rootWidget, 2, resultsRes(318));
-    SmpOverlay_ShowSlotById(rootWidget, 3, resultsRes(318));
     for (i = 0; i < 36; i++) {
         Defs_SetBitValue(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, i, 0);
         Defs_SetBitValue(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->pending, i, 0);
@@ -135,7 +127,6 @@ s32 Results_CreateResultsOptionsScreen(MenuWidget *rootWidget) {
     Results_RefreshTrialSelectionLabel();
     g_selectionMessageReply.ready = 0;
     g_selectionMessageReply.value = -1;
-    Frontend_InitMenuImage((s32 *)((ResultsOptionsScreen *)(g_trialCatalogueScreen)), 103, 0, 0, 0);
     wItem = Node_FindWidgetByResourceId(rootWidget, resultsRes(337));
     ((((ResultsOptionsScreen *)(g_trialCatalogueScreen))->item) = (wItem));
 #line 119

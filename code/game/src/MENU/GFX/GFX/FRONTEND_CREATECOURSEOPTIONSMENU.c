@@ -22,13 +22,6 @@ s32 Frontend_CreateCourseOptionsMenu(void *root) {
 
     { void *memory = Cache_AllocateMemory(sizeof(struct CourseOptionsScreen)); ((struct CourseOptionsScreen *)ptr_set_ret(&g_courseOptionsScreen, (void *)(memory))); }
     ((((struct CourseOptionsScreen *)(g_courseOptionsScreen))->handle) = (root));
-#line 24
-    ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->mode = SmpOverlay_CreateOverlayNode(root, 4);
-    SmpOverlay_ShowSlotById(((MenuMultiUserOwnerView *)(((uintptr_t)(root)))), 0, 905);
-    SmpOverlay_ShowSlotById(((MenuMultiUserOwnerView *)(((uintptr_t)(root)))), 1, 905);
-    SmpOverlay_ShowSlotById(((MenuMultiUserOwnerView *)(((uintptr_t)(root)))), 2, 905);
-    SmpOverlay_ShowSlotById(((MenuMultiUserOwnerView *)(((uintptr_t)(root)))), 3, 905);
-#line 29
 
     item = Node_FindWidgetByResourceId(root, 907);
     item->alpha = 140;

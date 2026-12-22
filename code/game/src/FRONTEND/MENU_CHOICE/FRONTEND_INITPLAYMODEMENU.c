@@ -91,7 +91,9 @@ void G_MenuTitleEnter(void) {
 }
 
 #include "PORT/QUICKMATCH.H"
+#include "client/cl_quick_match.h"
 extern void Menu_SetQuickmatchOptionsTransition(s32 active);
+void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup_in, int level);
 extern void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count);
 
 /* The entries of a match type's arena list the player can pick. Entry 0 is the list's own heading. */

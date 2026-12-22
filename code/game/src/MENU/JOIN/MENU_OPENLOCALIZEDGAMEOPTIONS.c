@@ -158,8 +158,6 @@ extern Shared_MenuReply g_selectionMessageReply;
 extern MenuWidget *Node_FindWidgetByResourceId(void *, s32);
 extern void Widget_SetWidgetFlag08(void *, s32);
 extern void Widget_SetWidgetFlag100(void *, s32);
-extern void Frontend_InitMenuImage(Shared_OptionsScreen *, s32, s32, s32, s32);
-extern void Frontend_StartMenuImageTransition(Shared_OptionsScreen *);
 /* PAL Options_OpenOptionsScreen: the list labels come from the per-language tables. */
 s32 Menu_OpenLocalizedGameOptions(void *node) {
     Shared_Game *settings;
@@ -264,8 +262,6 @@ s32 Menu_OpenLocalizedGameOptions(void *node) {
     SmpButton_WrapButtonWidget(MENU_RESOURCE_ID(895));
     ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->state = 0;
     Tsmos_DeactivateControllerState();
-    Frontend_InitMenuImage(((Shared_OptionsScreen *)(g_optionsShortcutScreen)), 103, 0, 0, 0);
-    Frontend_StartMenuImageTransition(((Shared_OptionsScreen *)(g_optionsShortcutScreen)));
     ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->cursor = 0;
     ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->selection = -1;
     Widget_SetWidgetFlag08(node, 0);

@@ -18,9 +18,10 @@
 #include "TYPES.H"
 #include "FRONTEND/FRONTEND_OPENGAMEPLAYFRONTEND.H"
 #include "FRONTEND/SCREEN.H"
-#include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 #include "PORT/MUSIC_TRACKS.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/GAME_FAIL.H"
+#include "audio/s_events.h"
 #include "motech/status.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
@@ -28,7 +29,6 @@
 extern void Tsmos_RequestFrontendShutdown(void);
 extern void Tsmos_ActivateControllerState(void);
 extern void Tsmos_DeactivateControllerState(void);
-extern void SoundElement_DisableMusicGainOverride(void);
 extern void Control_SaveControllerSetup(void);
 extern void Control_RestoreControllerSetup(void);
 extern void Pools_ResetActorPools(void *, s32);
@@ -46,6 +46,17 @@ enum { PAUSE_MATCH_LEVEL_RESOURCE = 36 };
 enum { PAUSE_MATCH_TORN_DOWN = 8 };
 
 /**
+ * Moves the music gain and stops the game when the audio layer refuses.
+ * @param gain Target linear gain from 0.0 to 1.0.
+ */
+static void pause_music_gain(float gain) {
+    const int status = S_MusicFade(gain, 0u);
+    if (status != MOTECH_OK) {
+        G_Fatal("pause: S_MusicFade to %.2f failed with status %d", (double)gain, status);
+    }
+}
+
+/**
  * Shows the pause bay root over the paused match.
  * @return The status of UI_ScreenOpen.
  */
@@ -59,7 +70,7 @@ int G_PauseShowRoot(void) {
  * @return MOTECH_OK or the status of UI_ScreenOpen.
  */
 int G_PauseOpen(void) {
-    SoundElement_StopAudioExceptKey(-1);
+    pause_music_gain(0.0f);
     Control_SaveControllerSetup();
     Tsmos_ActivateControllerState();
     return G_PauseShowRoot();
@@ -89,7 +100,7 @@ void G_PauseReleaseMatch(void) {
         Cache_SetResourceActivityState(1);
     }
     pause[-7] = PAUSE_MATCH_TORN_DOWN;
-    SoundElement_DisableMusicGainOverride();
+    pause_music_gain(1.0f);
 }
 
 /**
@@ -99,7 +110,7 @@ void G_PauseReleaseMatch(void) {
 static int pause_resume(void) {
     g_gameSession.clockPaused = 0;
     Tsmos_RequestFrontendShutdown();
-    SoundElement_DisableMusicGainOverride();
+    pause_music_gain(1.0f);
     Tsmos_SetModeOneFlag(2);
     Control_RestoreControllerSetup();
     return UI_ScreenClose(PAUSE_SCREEN_ROOT);
@@ -145,8 +156,9 @@ static int pause_close_all(void) {
  */
 static int pause_confirm_quit(void) {
     const int exit_screen = pause_exit_screen();
-    if (SoundElement_GetMusicPlaybackEnabled() != 0) {
-        SoundElement_SetMusicPlaybackEnabled(MUSIC_TRACK_MENU);
+    const int music = S_MusicTrack(MUSIC_TRACK_MENU, 1.0f, true);
+    if (music != MOTECH_OK) {
+        G_Fatal("pause: menu music track %d failed with status %d", (int)MUSIC_TRACK_MENU, music);
     }
     Tsmos_DeactivateControllerState();
     G_PauseReleaseMatch();

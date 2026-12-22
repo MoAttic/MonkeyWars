@@ -133,9 +133,6 @@ extern void *Scene_StartWorldEffect(void *world, s32 effectId, s32 flags, s32 ex
 
 extern void Text_DrawTileGridF(void *handle, s32 index, f32 initialX, f32 initialY, f32 scaleX, f32 scaleY, s32 scaled, u32, int, int);
 
-extern void Geometry_SetCombineMode(u32 mode);
-
-extern s32 Geometry_SetModePreset(s32);
 
 void OnScreen_UpdateMoverScript(COverlay *m) {
     s32 next;

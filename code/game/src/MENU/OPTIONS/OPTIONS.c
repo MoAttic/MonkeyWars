@@ -6,6 +6,7 @@
 
 #include "PORT/MENU_SEAM.H"
 #include "audio/s_events.h"
+#include "motech/audio.h"
 #include "motech/cvar.h"
 #include "motech/status.h"
 #include "ui/screens/options_rows.h"

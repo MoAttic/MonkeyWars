@@ -38,7 +38,7 @@ extern void Control_EnableControllerPak(s32 kind);
 
 
 /* Restarts a round for the player passed in menuContext: clears the world timer flag g_pakPlayerMessagePending via
-   Timer_ClearTimerFlag, cancels the active countdown sound through SoundElement_StopAudioExceptKey, then reallocates a
+   Timer_ClearTimerFlag, then reallocates a
    fresh scoreboard entry via Menu_OpenDialog using menuContext's fields at 0x1C and 0x20, and always
    reports success. */
 
@@ -118,7 +118,6 @@ s32 CMenuProfile_OpenTimedPlayerDialog(void *unused0, Arg1Struct *menuContext) {
 
     val1C = menuContext->player;
     Timer_ClearTimerFlag();
-    ((s32 (*)(s32))SoundElement_StopAudioExceptKey)(-1);
     Menu_OpenDialog(&g_matchEndingTeamWheelClose, &g_pakProfileActionDialogResource, val1C, menuContext->controller, 0);
     return 1;
 }

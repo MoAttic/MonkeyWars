@@ -105,12 +105,7 @@ static int title_press(const MwuiAction *action) {
     if (status != MOTECH_OK) {
         return status;
     }
-    status = title_go(TITLE_OWNER_BACKDROP, TITLE_OWNER_MAIN);
-    if (status != MOTECH_OK) {
-        return status;
-    }
-    G_MenuTitleEnter();
-    return MOTECH_OK;
+    return title_go(TITLE_OWNER_BACKDROP, TITLE_OWNER_MAIN);
 }
 
 /**

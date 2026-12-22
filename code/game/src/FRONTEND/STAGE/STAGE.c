@@ -1,6 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
 #include "include_asm.h"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/ACTIVE.H"

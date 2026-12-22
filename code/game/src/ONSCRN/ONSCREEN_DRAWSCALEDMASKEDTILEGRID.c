@@ -118,8 +118,6 @@ extern void * g_displayListCursor;
 
 extern void *Scene_StartWorldEffect(void *world, s32 id, s32 flags, s32 extra);
 extern void Cache_UnlockResource(void *cacheContext, void *resource);
-extern s32 Geometry_SetModePreset(s32);
-extern void Geometry_SetCombineMode(u32);
 
 #if defined(VERSION_EU_X)
 void OnScreen_GetImageDimensions(s32 resourceId, s32 frameIndex, s32 *widthOutput, s32 *heightOutput)
@@ -144,10 +142,8 @@ void OnScreen_GetImageDimensions(s32 resourceId, s32 frameIndex, s32 *widthOutpu
 #endif
 
 #if defined(VERSION_EU_X)
+/** Hud_Fill carries its own blend and colour state through R_HudFill, so a fill needs no mode setup. */
 void OnScreen_SetupFillMode(void) {
-
-    Geometry_SetModePreset(21);
-    Geometry_SetCombineMode(25);
 }
 #endif
 
@@ -192,9 +188,6 @@ void OnScreen_DrawTextWithShadow(u8 *text, f32 x, f32 y, f32 scaleX, f32 scaleY,
 
 #if !(defined(VERSION_EU_X))
 
-/* Appends a pipe synchronisation and an other-mode setting to the display list g_displayListCursor_SimpleDrawcachedmodel points
-   into, then calls Geometry_SetModePreset with 0x15 and Geometry_SetCombineMode_GeometryDrawcharactereffectparts with 0x19. */
-
 /* Emits pipe sync, primitive color and a rectangle with nonnegative coordinates. */
 
 extern void Text_DrawTileGrid(void *handle, s32 index, int initialX, s16 initialY, f32 scaleX, f32 scaleY, s32 scaled);
@@ -220,10 +213,8 @@ void OnScreen_GetImageDimensions(s32 resourceId, s32 frameIndex, s32 *outWidth, 
   }
 }
 
+/** Hud_Fill carries its own blend and colour state through R_HudFill, so a fill needs no mode setup. */
 void OnScreen_SetupFillMode(void) {
-
-    Geometry_SetModePreset(21);
-    Geometry_SetCombineMode(25);
 }
 
 void OnScreen_FillRectangle(s32 x0,s32 y0,s32 x1,s32 y1,u8 r,u8 g,u8 b,u8 a) {

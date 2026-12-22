@@ -11,7 +11,6 @@
 #include "FRONTEND/SCREEN.H"
 #include "acmd.h"
 #include "TYPES.H"
-#include "n64c_guest_os.h"
 #include "FRONTEND/SCREEN_VIDEO_MODE.H"
 
 /* 8040B45C_21.CPP */

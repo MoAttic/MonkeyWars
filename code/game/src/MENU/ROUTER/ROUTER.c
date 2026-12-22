@@ -3,8 +3,15 @@
  * @module Routes declarative UI menu actions by screen owner ID to the owning slice handler.
  */
 #include "PORT/MENU_SEAM.H"
+#include "ROUTER.h"
+#include "../../FRONTEND/RESULTS/RESULTS_ACTION.h"
 
 #include "motech/status.h"
+#include "ui/screens/pause_ids.h"
+#include "ui/screens/title_state.h"
+
+/** Screen owner of the main menu, whose opening clears the previous match. */
+static constexpr int ROUTER_OWNER_MAIN_MENU = 3;
 
 /**
  * Dispatches one declarative UI action to the slice that owns screen owner.
@@ -90,7 +97,19 @@ int G_MenuAction(int owner, const MwuiAction *action) {
  * @param owner Screen owner identifier.
  */
 void G_MenuOpened(int owner) {
-    (void)owner;
+    if (owner == ROUTER_OWNER_MAIN_MENU) {
+        G_MenuTitleEnter();
+    }
+}
+
+/**
+ * Steps every menu slice that runs on time. The game frame tick calls it once a frame.
+ * @param elapsed_ms Milliseconds the frame lasted.
+ */
+void G_MenuFrameTick(uint32_t elapsed_ms) {
+    G_MenuTitleTick();
+    G_PauseTabStep(elapsed_ms);
+    (void)G_ResultsCountdownTick(elapsed_ms);
 }
 
 /**

@@ -13,7 +13,6 @@
 #include "FRONTEND/MENU_IMAGE.H"
 
 extern void *g_equipmentAndResultsScreen;
-extern void SmpOverlay_SetSlotValue(struct MenuSlotValueArrayView *, s32, s32);
 extern void Preview_SetPreviewTransformUpdate(struct Object49C *, s32);
 s32 Frontend_ConfirmEquipmentSelection(void *unused0, void *unused1, s32 event) {
     s32 player;
@@ -27,7 +26,6 @@ s32 Frontend_ConfirmEquipmentSelection(void *unused0, void *unused1, s32 event) 
     if (((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[player].selection != 5) return 0;
     {
         ((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[player].state = 2;
-        SmpOverlay_SetSlotValue(((struct MenuSlotValueArrayView *)(((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[0].slots)), player, 1);
 #line 30
         for (i = 0; i < 6; i++) {
             Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(((void *)(((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[0].window)), g_equipmentOptionWidgetIds[player][i].value), 1);

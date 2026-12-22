@@ -20,6 +20,7 @@ void Sky_InitializeLensFlareState(GameplayCamera *);                            
 void Gsky_SetGameplayMode(void *, short);                         /* extern */
 void Gsky_ResetFadeState(void *);                            /* extern */
 void Gsky_InitializeMessageEntryPool(void *);                            /* extern */
+extern void Pool_InitEntryPool(void *storage);
 extern void Camera_UpdateViewProjectionAndEffects(void *);
 void Graphu64_IdentityMatrix(void *);                            /* extern */
 void Menu_InitMenuMessageList(void *);                    /* extern */

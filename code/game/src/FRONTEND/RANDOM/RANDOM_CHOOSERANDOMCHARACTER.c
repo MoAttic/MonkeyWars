@@ -1,5 +1,4 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
 #include "include_asm.h"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -10,7 +9,8 @@
 #include "TYPES.H"
 #include "FRONTEND/RANDOM_CHOOSERANDOMCHARACTER.H"
 #include "RESMGR/X_PLUS.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
+
+extern s32 Graphu64_NextRandom(void);
 
 /* Returns 0xBC2 plus ten times either the halfword at offset 2 of what Scene_GetBlLevelData finds for
    g_selectedLevelId in g_world_AchieveUpdateresultsscreen, when the option byte g_gameControllerMode is one, or g_selectedLevelId itself. */

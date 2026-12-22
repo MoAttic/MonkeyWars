@@ -15,7 +15,6 @@
 #include "COMMON/SETTINGSRECAT24.H"
 #include "COMMON/ACTIVE.H"
 #include "TYPES.H"
-#include "PORT/UI_OPTIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/RENDERCOUNTERS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
@@ -23,7 +22,11 @@
 #include "COMMON/MENULISTSCREEN.H"
 #include "ACHIEVE/ACHIEVE.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
-#include "FRONTEND/MENUIMAGE.H"
+#include "client/cl_quick_match.h"
+
+extern int Menu_IsQuickmatchMatch(void);
+extern int Menu_ResolveMatchExitScreen(int screen);
+extern void Frontend_StartNextQuickmatch(void);
 
 extern void *g_matchResultBadgeScreen;
 extern unsigned char g_playerSettings[];
@@ -126,29 +129,6 @@ enum { ITEM0 = 621, ITEM1 = 620, ITEM2 = 619, ITEM3 = 618 };
 #endif
 
 /* Releases the object g_matchResultBadgeScreen holds through Cache_FreeMemory, clears g_matchResultBadgeScreen and returns zero. */
-
-
-
-/* Handles event 1 on the screen g_matchResultBadgeScreen: unless Frontend_GetMenuImageState reports its menu in state 1 it
-   calls Frontend_DrawResultSelectionPreview; otherwise it advances the menu with Frontend_DrawMenuImage and Frontend_AdvanceMenuImageTransition and,
-   once Frontend_GetMenuImageState reports 2, acts on the choice at 0x1C: choice 0 hides the window argument,
-   calls MarkMenuEventHandled, clears g_resultReplayPending and g_resultExitPending and leaves for screen 0xF when option
-   g_gameControllerMode is set, otherwise through Stage_StartConfiguredMatch when ScenarioSetup_IsCupSelected_MatchReason and ScenarioSetup_StartRandomCupStage both
-   agree or for screen 0x14; choice 1 calls Frontend_RequestScreenMode_AchieveUpdateresultsscreen(0), shows the window, stops the objects
-   at g_frontendScreenStatus and 0x48 before it, releases g_world_AchieveUpdateresultsscreen through Scene_LoadLevelResources and sets the word at
-   0x17F0 of g_frontendScreenStatus to 8. Returns zero. */
-
-
-
-
-
-
-
-
-extern s32 Frontend_GetMenuImageState(void *);
-
-extern void Frontend_DrawMenuImage(void *);
-
 
 
 
@@ -416,84 +396,8 @@ void Frontend_HideResultBadgeGroup(s32 screenAddress) {
 
 s32 Frontend_DestroyMatchResults(void) {
     CL_QuickMatch_StopNextGameCountdown();
-    UI_Options_ReleaseQuickmatchResults();
     Cache_FreeMemory(((MatchScoreScreen *)(g_matchResultBadgeScreen)));
     ((g_matchResultBadgeScreen) = (0));
-    return 0;
-}
-
-/* One frame of the Quickmatch results screen's NEXT GAME countdown: the Next row shows the seconds left, and at 0 the
- * next match starts as the Next row starts it. Every other match has no countdown. */
-static void Frontend_StepQuickmatchNextGame(void) {
-    char label[NATIVE_QUICK_NEXT_GAME_LABEL_CAPACITY];
-    int step;
-
-    if (!Menu_IsQuickmatchMatch()) {
-        return;
-    }
-    step = CL_QuickMatch_NextGameStep(label, sizeof label);
-    if (step == CL_QUICK_COUNTDOWN_IDLE) {
-        return;
-    }
-    UI_Options_SetQuickmatchResultsLabel(label);
-    if (step == CL_QUICK_COUNTDOWN_LAUNCH) {
-        Frontend_StartNextQuickmatch();
-    }
-}
-
-s32 Frontend_UpdateMatchResultsTransition(void *window, void *unused1, s32 event) {
-    s32 state;
-    char *object;
-    s32 next;
-
-    if (event != 1) {
-        return 0;
-    }
-    state = Frontend_GetMenuImageState(((MatchScoreScreen *)(g_matchResultBadgeScreen)));
-    if (state == event) {
-        Frontend_DrawMenuImage(((MatchScoreScreen *)(g_matchResultBadgeScreen)));
-        Frontend_AdvanceMenuImageTransition(((MatchScoreScreen *)(g_matchResultBadgeScreen)));
-        if (Frontend_GetMenuImageState(((MatchScoreScreen *)(g_matchResultBadgeScreen))) != 2) {
-            return 0;
-        }
-        if (((MatchScoreScreen *)(g_matchResultBadgeScreen))->active != 0) {
-            if (((MatchScoreScreen *)(g_matchResultBadgeScreen))->active != state) {
-                return 0;
-            }
-            Frontend_RequestScreenMode(0);
-            Widget_SetWidgetFlag08(window, 1);
-            object = &g_frontendScreenStatus;
-            Pools_ResetActorPools(object, 0);
-            Player_InitializePlayerPool(object - ((ptrdiff_t)offsetof(Shared_MenuData, object)), 0, 0);
-            Scene_LoadLevelResources(&g_world, 0, 0);
-            ((MatchMenuObjects *)(object))->transition = 8;
-        } else {
-            Widget_SetWidgetFlag08(window, 0);
-            MarkMenuEventHandled();
-            if (g_gameSettings.controllerMode == 0) {
-                g_resultReplayPending = 0;
-                g_resultExitPending = 0;
-                if (Menu_IsQuickmatchMatch()) {
-                    Frontend_StartNextQuickmatch();
-                    return 0;
-                }
-                if (ScenarioSetup_IsCupSelected() != 0 && ScenarioSetup_StartRandomCupStage() != 0) {
-                    Stage_StartConfiguredMatch();
-                    return 0;
-                }
-                next = Menu_ResolveMatchExitScreen(20);
-            } else {
-                g_resultReplayPending = 0;
-                g_resultExitPending = 0;
-                next = 15;
-            }
-            SmXlate_SwitchScreen(next);
-            return 0;
-        }
-    } else {
-        Frontend_StepQuickmatchNextGame();
-        Frontend_DrawResultSelectionPreview();
-    }
     return 0;
 }
 

@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include "TYPES.H"
 extern s32 Graphu64_NextRandom(void);
 #include "include_asm.h"
 

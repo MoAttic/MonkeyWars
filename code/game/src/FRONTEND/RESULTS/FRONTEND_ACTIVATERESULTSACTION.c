@@ -17,7 +17,6 @@
 #include "FRONTEND/FRONTEND_DISPATCHRESULTSEVENT.H"
 #include "FRONTEND/PAKINTERFACE_SETSCREENPHASE.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
-#include "PORT/UI_OPTIONS.H"
 extern void *g_matchResultBadgeScreen;
 
 /* Handles the answer on the screen g_matchResultBadgeScreen. */
@@ -28,11 +27,13 @@ extern void *g_matchResultBadgeScreen;
 
 extern void MarkMenuEventHandled(void);
 
-extern s32 Frontend_GetMenuImageState(void *);
-
 extern s16 Menu_GetFocusedElementId(void);
 
-extern void Frontend_StartMenuImageTransition(void *);
+extern int Menu_IsQuickmatchMatch(void);
+extern int Menu_ResolveMatchExitScreen(int screen);
+extern void Frontend_StartNextQuickmatch(void);
+extern void Stage_StartConfiguredMatch(void);
+extern s32 ScenarioSetup_StartRandomCupStage(void);
 
 
 
@@ -65,9 +66,6 @@ extern unsigned char g_simpleObjectPauseState[];
 s32 Frontend_ActivateResultsAction(void) {
     s32 *paused;
     MarkMenuEventHandled();
-    if (Frontend_GetMenuImageState(((MatchScoreScreen *)(g_matchResultBadgeScreen))) == 1) {
-        return 0;
-    }
     paused = &g_simpleObjectPauseState;
     *paused = 0;
     switch (Menu_GetFocusedElementId()) {
@@ -78,12 +76,19 @@ s32 Frontend_ActivateResultsAction(void) {
 #elif defined(VERSION_EU_X)
     case 574 - 2:
 #endif
+        g_resultReplayPending = 0;
+        g_resultExitPending = 0;
         if (g_gameSettings.controllerMode == 0) {
-            Frontend_StartMenuImageTransition(((MatchScoreScreen *)(g_matchResultBadgeScreen)));
-            ((MatchScoreScreen *)(g_matchResultBadgeScreen))->active = 0;
+            if (Menu_IsQuickmatchMatch()) {
+                Frontend_StartNextQuickmatch();
+                return 0;
+            }
+            if (ScenarioSetup_IsCupSelected() != 0 && ScenarioSetup_StartRandomCupStage() != 0) {
+                Stage_StartConfiguredMatch();
+                return 0;
+            }
+            SmXlate_SwitchScreen(Menu_ResolveMatchExitScreen(20));
         } else {
-            g_resultReplayPending = 0;
-            g_resultExitPending = 0;
             SmXlate_SwitchScreen(15);
         }
         break;

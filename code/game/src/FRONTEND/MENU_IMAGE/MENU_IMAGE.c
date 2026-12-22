@@ -1,5 +1,7 @@
 #include "PORT/STORAGE_VIEW.H"
-extern int Geometry_SetModePreset(int);
+#include "audio/s_events.h"
+#include "motech/status.h"
+#include "PORT/GAME_FAIL.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "include_asm.h"
@@ -15,10 +17,21 @@ extern int Geometry_SetModePreset(int);
 #include "FRONTEND/MENU_IMAGE.H"
 #include "FRONTEND/EQUIP_ACTIVATEEQUIPMENTPANEL.H"
 #include "FRONTEND/WIDGET_FINDWIDGETATPOINT.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 
 extern void *g_equipmentAndResultsScreen;
+
+/**
+ * Plays one equipment screen cue as a flat event.
+ * @param cue Cue identifier from data/audio/cues.json.
+ */
+static void Equip_CuePlay(uint32_t cue) {
+    const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};
+
+    if (S_EventPlay(cue, &source, nullptr) != MOTECH_OK) {
+        G_Fatal("Equip_CuePlay: cue %u failed", cue);
+    }
+}
 
 /* Clears the 22 owned bytes at 0x4C of each of the 4 player records (150 bytes apart) in
    g_playerSettings_Achieve; for each active player (byte 0x78 == 1) it looks up the player's model kind (byte
@@ -82,25 +95,25 @@ extern void Tsmos_ActivateControllerState(void);
 
 
 
-/* Calls MarkMenuEventHandled and, when the fourth argument is one and the 0x4D0-byte entry of g_equipmentAndResultsScreen the third argument selects has a nonzero word at 0x4D4 (four bytes past the entry) with its word at 0x4B0 equal to one, plays sound 0xE7B through SoundElement_PlayFlatSound and calls Equip_MoveEquipmentColumn with the entry index and 1, returning zero. */
+/* Calls MarkMenuEventHandled and, when the fourth argument is one and the 0x4D0-byte entry of g_equipmentAndResultsScreen the third argument selects has a nonzero word at 0x4D4 (four bytes past the entry) with its word at 0x4B0 equal to one, plays sound 0xE7B through S_EventPlay and calls Equip_MoveEquipmentColumn with the entry index and 1, returning zero. */
 
 
 
 
 
-/* Calls MarkMenuEventHandled and, when the fourth argument is one and the 0x4D0-byte entry of g_equipmentAndResultsScreen the third argument selects has a nonzero word at 0x4D4 (four bytes past the entry) with its word at 0x4B0 equal to one, plays sound 0xE7B through SoundElement_PlayFlatSound and calls Equip_MoveEquipmentColumn with the entry index and -1, returning zero. Adapted from Frontend_SelectPreviousEquipmentColumn with the second Equip_MoveEquipmentColumn argument changed from 1 to -1. */
+/* Calls MarkMenuEventHandled and, when the fourth argument is one and the 0x4D0-byte entry of g_equipmentAndResultsScreen the third argument selects has a nonzero word at 0x4D4 (four bytes past the entry) with its word at 0x4B0 equal to one, plays sound 0xE7B through S_EventPlay and calls Equip_MoveEquipmentColumn with the entry index and -1, returning zero. Adapted from Frontend_SelectPreviousEquipmentColumn with the second Equip_MoveEquipmentColumn argument changed from 1 to -1. */
 
 
 
 
 
-/* Calls MarkMenuEventHandled and, when the fourth argument is one and the 0x4D0-byte entry of g_equipmentAndResultsScreen the third argument selects is in mode two (the word at 0x4D4, four bytes past the entry) with its word at 0x4B0 equal to one, plays sound 0xE7B through SoundElement_PlayFlatSound and calls Equip_CycleEquipmentChoice with the entry index and -1, returning zero. */
+/* Calls MarkMenuEventHandled and, when the fourth argument is one and the 0x4D0-byte entry of g_equipmentAndResultsScreen the third argument selects is in mode two (the word at 0x4D4, four bytes past the entry) with its word at 0x4B0 equal to one, plays sound 0xE7B through S_EventPlay and calls Equip_CycleEquipmentChoice with the entry index and -1, returning zero. */
 
 
 
 
 
-/* Calls MarkMenuEventHandled and, when the fourth argument is one and the 0x4D0-byte entry of g_equipmentAndResultsScreen the third argument selects is in mode two (the word at 0x4D4, four bytes past the entry) with its word at 0x4B0 equal to one, plays sound 0xE7B through SoundElement_PlayFlatSound and calls Equip_CycleEquipmentChoice with the entry index and 1, returning zero. Adapted from Frontend_SelectPreviousEquipmentChoice with the second Equip_CycleEquipmentChoice argument changed from -1 to 1. */
+/* Calls MarkMenuEventHandled and, when the fourth argument is one and the 0x4D0-byte entry of g_equipmentAndResultsScreen the third argument selects is in mode two (the word at 0x4D4, four bytes past the entry) with its word at 0x4B0 equal to one, plays sound 0xE7B through S_EventPlay and calls Equip_CycleEquipmentChoice with the entry index and 1, returning zero. Adapted from Frontend_SelectPreviousEquipmentChoice with the second Equip_CycleEquipmentChoice argument changed from -1 to 1. */
 
 
 
@@ -110,8 +123,6 @@ extern void Tsmos_ActivateControllerState(void);
 
 
 
-
-extern void SmpOverlay_SetSlotValue(void *, int, int);
 
 extern void Preview_SetPreviewTransformUpdate(void *, int);
 
@@ -208,7 +219,7 @@ s32 Frontend_RestoreEquipmentSelections(void *first, void *second, u32 event, s3
     }
     Equip_ShowEquipChoice(index, ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].selection,
                   ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].values[((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].selection]);
-    SoundElement_PlayFlatSound(3708);
+    Equip_CuePlay(3708);
     return 0;
 }
 
@@ -219,7 +230,7 @@ s32 Frontend_SelectPreviousEquipmentColumn(void *first, void *second, s32 slot, 
     if (active == 1) {
         index = slot;
         if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].mode != 0 && ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].state == active) {
-            SoundElement_PlayFlatSound(3707);
+            Equip_CuePlay(3707);
             Equip_MoveEquipmentColumn(index, 1);
             return 0;
         }
@@ -234,7 +245,7 @@ s32 Frontend_SelectNextEquipmentColumn(void *first, void *second, s32 slot, s32 
     if (active == 1) {
         index = slot;
         if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].mode != 0 && ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].state == active) {
-            SoundElement_PlayFlatSound(3707);
+            Equip_CuePlay(3707);
             Equip_MoveEquipmentColumn(index, -1);
             return 0;
         }
@@ -249,7 +260,7 @@ s32 Frontend_SelectPreviousEquipmentChoice(void *first, void *second, s32 slot, 
     if (active == 1) {
         index = slot;
         if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].mode == 2 && ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].state == active) {
-            SoundElement_PlayFlatSound(3707);
+            Equip_CuePlay(3707);
             Equip_CycleEquipmentChoice(index, -1);
             return 0;
         }
@@ -264,7 +275,7 @@ s32 Frontend_SelectNextEquipmentChoice(void *first, void *second, s32 slot, s32 
     if (active == 1) {
         index = slot;
         if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].mode == 2 && ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[index].state == active) {
-            SoundElement_PlayFlatSound(3707);
+            Equip_CuePlay(3707);
             Equip_CycleEquipmentChoice(index, 1);
             return 0;
         }
@@ -276,7 +287,7 @@ int Frontend_CancelEquipmentSelection(int a,int b,unsigned int player) {
  MarkMenuEventHandled();player &= 0xFFFF;
  switch(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].state) {
  case 1:((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->state=5;((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->timer=4;((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->next=7;break;
- case 2:((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].state=0;SmpOverlay_SetSlotValue(((void *)(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->menu)),player,0);Preview_SetPreviewTransformUpdate(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].pad0,1);Equip_ActivateEquipmentPanel(player);break;
+ case 2:((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].state=0;Preview_SetPreviewTransformUpdate(((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].pad0,1);Equip_ActivateEquipmentPanel(player);break;
 #line 276
  }
  return 0;

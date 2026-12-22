@@ -1,4 +1,6 @@
+#include <stdint.h>
 #include "include_asm.h"
+#include "RENDER/GEOMETRY_MODEL.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/OBJB.H"
@@ -32,6 +34,7 @@ void Scene_CopySimpleModelHeader(void *level, void *buffer, s32 name) {
             resource = Cache_RequestWordCountedResource(0, &table, key, g_constructMapSimpModelsIndex, 1);
             if (resource != 0) {
                 shapeKey = LocatePackSection(table, key, 0, &bytes);
+                Geometry_ModelKeyRegister((uint32_t)shapeKey, (uint32_t)size);
                 shape = Cache_RequestResource(0, shapeKey, shapeKey, bytes, 0, 0, &Geometry_ExpandModelWithSentinel, g_constructMapSimpleModel, 1);
                 if (shape != 0) {
                     first = GetPackSection(((void *)(*(void **)shape)), 2);

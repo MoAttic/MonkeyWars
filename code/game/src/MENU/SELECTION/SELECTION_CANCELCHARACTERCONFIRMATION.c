@@ -27,9 +27,6 @@ extern void Menu_CyclePlayerCharacterVariant(int);
 
 void MarkMenuEventHandled(void);
 
-                           /* extern */
-void SmpOverlay_SetSlotValue(void *, s32, s32);
-
          /* extern */
 void Preview_SetPreviewTransformUpdate(void *, s32);
 
@@ -42,12 +39,6 @@ void MarkMenuEventHandled(void);
 
                                   /* extern */
 s32 Widget_ListHasFlag100(void *);
-
-                             /* extern */
-void *SmpOverlay_GetSlotValue(void *, s32);
-
-                        /* extern */
-short SmpOverlay_GetSlotNodeId(void *, s32);
 
                         /* extern */
 void Menu_ApplySlotValueGfx(s32, s32);
@@ -133,7 +124,6 @@ s32 Selection_CancelCharacterConfirmation(s32 unused0, s32 unused1, s32 entryId)
         break;
     case 3:
         selectionEntry->selectionState = 1;
-        SmpOverlay_SetSlotValue(menu->slotOverlay, entryIndex, 0);
 #line 141
         Preview_SetPreviewTransformUpdate((void *)selectionEntry->model, 1);
 #line 142
@@ -150,13 +140,13 @@ s32 Selection_ReadSelectionSlot(s32 unusedFirst, s32 unusedSecond, s32 packedPla
     CharacterSelectionRoot *characterSelectionRoot;
 
     entryIndex = packedPlayer & 0xFFFF;
-    choice = SmpOverlay_GetSlotNodeId(((void *)(((uintptr_t)((uintptr_t)(((SelectionScreenState *)(g_characterSelectionMenu))->slotOverlay))))), entryIndex);
+    choice = ((SelectionScreenState *)(g_characterSelectionMenu))->players[entryIndex].kind;
 #line 156
     MarkMenuEventHandled();
     characterSelectionRoot = (CharacterSelectionRoot *)((char *)((SelectionScreenState *)(g_characterSelectionMenu)) + (entryIndex * sizeof(SelectionScreenPlayer)));
     if (characterSelectionRoot->phase == 1) {
         if (choice == SPECIAL_CHAR) Menu_ApplySlotValueGfx(entryIndex,characterSelectionRoot->choice);
-        else if (Widget_ListHasFlag100(SmpOverlay_GetSlotValue(((void *)(((uintptr_t)((uintptr_t)(((SelectionScreenState *)(g_characterSelectionMenu))->slotOverlay))))),entryIndex)) == 0) Menu_ApplySlotValueGfx(entryIndex,choice);
+        else if (choice != -1) Menu_ApplySlotValueGfx(entryIndex,choice);
 #line 161
     }
     return 0;

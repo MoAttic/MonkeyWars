@@ -3,7 +3,7 @@
 #include "TYPES.H"
 #include "COMMON/LONE/PARTICLE_PITCH_MATRIX_SCRATCH.H"
 
-extern void R_MtxIdent(s32 *);
+extern void Graphu64_IdentityMatrix(void *matrix);
 extern void List_InitializeIntrusive(void *list, s32 nextOffset, s32 prevOffset);
 extern void List_AppendIntrusive(void *list, void *node);
 extern void Playerai_InitializeCompactAnimationState(void *definition);
@@ -29,14 +29,14 @@ extern unsigned char g_particleSpriteVertices[];
 
 
 /* Sets up a batch of count 0x40-byte entries starting at entries: remembers the block and half its count, runs
- * R_MtxIdent on every entry, then hands the batch to Map_ResetFramePool. */
+ * Graphu64_IdentityMatrix on every entry, then hands the batch to Map_ResetFramePool. */
 void Batch_InitEntryBatch(EntryBlock *batch, s32 *entries, s32 count) {
     s32 i;
 
     ((batch->entries) = (entries));
     batch->half = count / 2;
     for (i = 0; i < count; i++) {
-        R_MtxIdent(&entries[i * 16]);
+        Graphu64_IdentityMatrix(&entries[i * 16]);
     }
     Map_ResetFramePool(batch);
 }

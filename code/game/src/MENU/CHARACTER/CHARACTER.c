@@ -31,13 +31,6 @@ s32 CCharacterSelection_OpenCharacterSelectionScreen(s32 screen)
   s32 rest;
   ((g_characterSelectionMenu) = (Cache_AllocateMemory(4952)));
   ((((SelectionScreenState *)(g_characterSelectionMenu))->screen) = (((void *)(screen))));
-#line 31
-  ((((SelectionScreenState *)(g_characterSelectionMenu))->slotOverlay) = (SmpOverlay_CreateOverlayNode(((MenuOverlayOwnerView *)(screen)), 4)));
-  SmpOverlay_ShowSlotById(((MenuMultiUserOwnerView *)(screen)), 0, 122);
-  SmpOverlay_ShowSlotById(((MenuMultiUserOwnerView *)(screen)), 1, 122);
-  SmpOverlay_ShowSlotById(((MenuMultiUserOwnerView *)(screen)), 2, 122);
-  SmpOverlay_ShowSlotById(((MenuMultiUserOwnerView *)(screen)), 3, 122);
-#line 36
   Random_SetSelectedStage(0, 0);
   ((SelectionScreenState *)(g_characterSelectionMenu))->clock = 0;
   scale.x = 1.0f;
@@ -143,11 +136,6 @@ s32 Character_CreateSelectionMenuUs(void *screen)
   s32 rest;
   ((g_characterSelectionMenu) = (Cache_AllocateMemory(4952)));
   ((SelectionScreenState *)(g_characterSelectionMenu))->screen = screen;
-  ((SelectionScreenState *)(g_characterSelectionMenu))->slotOverlay = SmpOverlay_CreateOverlayNode((s32) screen, 4);
-  SmpOverlay_ShowSlotById((s32) screen, 0, 122);
-  SmpOverlay_ShowSlotById((s32) screen, 1, 122);
-  SmpOverlay_ShowSlotById((s32) screen, 2, 122);
-  SmpOverlay_ShowSlotById((s32) screen, 3, 122);
   Random_SetSelectedStage(0, 0);
   ((SelectionScreenState *)(g_characterSelectionMenu))->clock = 0;
   scale.x = g_characterPreviewInitialScale;
@@ -236,11 +224,6 @@ s32 Character_CreateSelectionMenuEuropean(void *screen)
   s32 rest;
   ((g_characterSelectionMenu) = (Cache_AllocateMemory(4952)));
   ((SelectionScreenState *)(g_characterSelectionMenu))->screen = screen;
-  ((SelectionScreenState *)(g_characterSelectionMenu))->slotOverlay = SmpOverlay_CreateOverlayNode((s32) screen, 4);
-  SmpOverlay_ShowSlotById((s32) screen, 0, 122);
-  SmpOverlay_ShowSlotById((s32) screen, 1, 122);
-  SmpOverlay_ShowSlotById((s32) screen, 2, 122);
-  SmpOverlay_ShowSlotById((s32) screen, 3, 122);
   Random_SetSelectedStage(0, 0);
   ((SelectionScreenState *)(g_characterSelectionMenu))->clock = 0;
   scale.x = g_characterPreviewInitialScale;
@@ -329,11 +312,6 @@ s32 Character_CreateSelectionMenuEuropeanX(void *screen)
   s32 rest;
   ((g_characterSelectionMenu) = (Cache_AllocateMemory(4952)));
   ((SelectionScreenState *)(g_characterSelectionMenu))->screen = screen;
-  ((SelectionScreenState *)(g_characterSelectionMenu))->slotOverlay = SmpOverlay_CreateOverlayNode((s32) screen, 4);
-  SmpOverlay_ShowSlotById((s32) screen, 0, 126);
-  SmpOverlay_ShowSlotById((s32) screen, 1, 126);
-  SmpOverlay_ShowSlotById((s32) screen, 2, 126);
-  SmpOverlay_ShowSlotById((s32) screen, 3, 126);
   Random_SetSelectedStage(0, 0);
   ((SelectionScreenState *)(g_characterSelectionMenu))->clock = 0;
   scale.x = g_characterPreviewInitialScale;
@@ -422,11 +400,6 @@ s32 Character_CreateSelectionMenuGerman(void *screen)
   s32 rest;
   ((g_characterSelectionMenu) = (Cache_AllocateMemory(4952)));
   ((SelectionScreenState *)(g_characterSelectionMenu))->screen = screen;
-  ((SelectionScreenState *)(g_characterSelectionMenu))->slotOverlay = SmpOverlay_CreateOverlayNode((s32) screen, 4);
-  SmpOverlay_ShowSlotById((s32) screen, 0, 120);
-  SmpOverlay_ShowSlotById((s32) screen, 1, 120);
-  SmpOverlay_ShowSlotById((s32) screen, 2, 120);
-  SmpOverlay_ShowSlotById((s32) screen, 3, 120);
   Random_SetSelectedStage(0, 0);
   ((SelectionScreenState *)(g_characterSelectionMenu))->clock = 0;
   scale.x = g_characterPreviewInitialScale;
@@ -495,29 +468,21 @@ s32 Character_CreateSelectionMenuGerman(void *screen)
 
 /* 8041F1FC_2.CPP */
 extern s32 Widget_ListHasFlag100(struct WidgetNode *);
-extern struct WidgetNode *SmpOverlay_GetSlotValue(struct SmpOverlaySlotsView *, s32);
 
 /* Advances the selection panels, cursor highlight and character previews. */
 s32 Character_UpdateCharacterPreview(s32 unusedFirst,s32 unusedSecond,s32 elapsedTicks) {
-    CVector3 scale;
     f32 highlightAlpha;
-    s16 resource;
-    s32 previewModelOffset;
     s32 phase;
     s32 enterTicksRemaining;
     s32 exitTicksRemaining;
     s32 fadeTicksRemaining;
-    s32 entryIndex;
     s32 i;
-    s32 empty_slot;
     MenuWidget *highlight;
-    MenuWidget *highlightWidget;
     MenuWidget *headerWidget;
     MenuWidget *footerWidget;
     MenuWidget *pulse;
     MenuWidget *header;
     MenuWidget *footer;
-    struct WidgetNode *widgetNode;
 
     phase = ((SelectionScreenState *)(g_characterSelectionMenu))->phase;
     switch (phase) {
@@ -597,7 +562,6 @@ s32 Character_UpdateCharacterPreview(s32 unusedFirst,s32 unusedSecond,s32 elapse
     }
         if (((SelectionScreenState *)(g_characterSelectionMenu))->phase == 3) {
             i = 0;
-            empty_slot = CHARACTER_EMPTY_SLOT;
             ((SelectionScreenState *)(g_characterSelectionMenu))->clock = (s32) (((SelectionScreenState *)(g_characterSelectionMenu))->clock + elapsedTicks);
             do {
                 if (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].selectionState == 1) {
@@ -608,36 +572,6 @@ s32 Character_UpdateCharacterPreview(s32 unusedFirst,s32 unusedSecond,s32 elapse
 #line 572
                         highlight->alpha=(unsigned int)highlightAlpha;
                     }
-                    widgetNode = SmpOverlay_GetSlotValue(((struct SmpOverlaySlotsView *)(((SelectionScreenState *)(g_characterSelectionMenu))->slotOverlay)), i);
-#line 575
-                    highlightWidget = ((MenuWidget *)(((SelectionScreenState *)(g_characterSelectionMenu))->players[i].highlight));
-#line 576
-                    if ((highlightWidget->x != (widgetNode->x - 2)) || (highlightWidget->y != (widgetNode->y - 2))) {
-                        Select_PlayCue(3711);
-                        if (Widget_ListHasFlag100(widgetNode) == 0) {
-                            resource = widgetNode->resource;
-                            if (resource != empty_slot) {
-                                ((SelectionScreenState *)(g_characterSelectionMenu))->players[i].kind = (s32) resource;
-                                previewModelOffset = Key_GetCharacterPreviewModel(resource);
-                                entryIndex = Key_FindCharacterPreviewRow(((SelectionScreenState *)(g_characterSelectionMenu))->players[i].kind);
-                                scale.x = g_characterPortraitRecords[entryIndex].scale[i];
-                                scale.y = g_characterPortraitRecords[entryIndex].scale[i];
-                                scale.z = g_characterPortraitRecords[entryIndex].scale[i];
-                                Preview_InitModelPreview(((SelectionScreenState *)(g_characterSelectionMenu))->players[i].model, 9, previewModelOffset + 911, 75, 24000, scale, g_characterPortraitRecords[entryIndex].position[i], g_characterPortraitRecords[entryIndex].distance[i], g_characterPortraitRecords[entryIndex].light[i]);
-                            } else {
-                                Menu_RandomizeCharacterPreview(i);
-                            }
-                        } else {
-                            ((SelectionScreenState *)(g_characterSelectionMenu))->players[i].kind = -1;
-                        }
-                        Menu_RefreshPlayerCharacterVariants(i);
-                    } else if (widgetNode->resource == empty_slot) {
-                        Menu_RandomizeCharacterPreview(i);
-                    }
-                    ((SlotSelectionWidget *)(((SelectionScreenState *)(g_characterSelectionMenu))->players[i].highlight))->x = (s16) ((u16) widgetNode->x - 2);
-#line 599
-                    ((SlotSelectionWidget *)(((SelectionScreenState *)(g_characterSelectionMenu))->players[i].highlight))->y = (s16) ((u16) widgetNode->y - 2);
-#line 600
                 }
                 i += 1;
             } while (i < 4);

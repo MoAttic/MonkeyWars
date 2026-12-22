@@ -87,7 +87,7 @@ extern void Widget_SetWidgetFlag100(MenuWidget *record, int enable);
 
 
 /* Activates player p's panel on the screen g_characterSelectionMenu: passes p and the frame item id from p's
-   36-byte layout row g_characterSelectionMenuEntries to SmpOverlay_ShowSlotById_CharacterUnlocks, takes the row's cursor item into the word at 0x8
+   36-byte layout row g_characterSelectionMenuEntries, takes the row's cursor item into the word at 0x8
    of p's 0x4C8-byte entry, places it two units up and left of the frame item, shows it, sets the
    entry's state at 0x14 to one, redraws through Menu_RefreshPlayerCharacterVariants and hides the row's prompt item. */
 
@@ -141,7 +141,6 @@ extern CharacterScreenCell g_characterSelectionMenuOptionCells[][9];
 #define g_profileCharacterSelections ((unsigned char *)(ProfileStorage() + 0xf))
 
 
-extern void SmpOverlay_SetSlotValue(void *, int, int);
 
 extern void Preview_SetPreviewTransformUpdate(void *, int);
 
@@ -314,7 +313,6 @@ void Menu_SelectPlayerCharacterVariant(s32 player, s32 choice) {
 void Menu_ShowPlayerCharacterSelection(s32 player) {
     MenuWidget *frame;
 
-    SmpOverlay_ShowSlotById(((MenuMultiUserOwnerView *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), player, (s16)g_characterSelectionMenuEntries[player].kind);
 #line 270
     ((((SelectionScreenState *)(g_characterSelectionMenu))->players[player].highlight) = (Node_FindWidgetByResourceId(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->screen)), g_characterSelectionMenuEntries[player].cursor)));
 #line 271
@@ -381,7 +379,6 @@ void Menu_ApplySlotValueGfx(int player, int choice) {
     int kind;
 
     ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].selectionState = 3;
-    SmpOverlay_SetSlotValue(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->slotOverlay)), player, 1);
 #line 326
     ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].tintFramesLeft = 1;
     for (i = 0; i < 3; i++) {

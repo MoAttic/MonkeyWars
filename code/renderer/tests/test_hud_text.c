@@ -188,6 +188,40 @@ static void pass_checks(void) {
     Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count == 2,
                "both player 0 HUD segments survive to frame end");
     R_FramePacketFree(&packet);
+
+    /* Distinct textures drawn across separate HUD passes must keep their global registry handles. */
+    static const uint8_t red_px[4] = {255, 0, 0, 255};
+    static const uint8_t green_px[4] = {0, 255, 0, 255};
+    static const uint8_t blue_px[4] = {0, 0, 255, 255};
+    const R_TextureHandle t_red = R_RegisterTexture(1, 1, red_px);
+    const R_TextureHandle t_green = R_RegisterTexture(1, 1, green_px);
+    const R_TextureHandle t_blue = R_RegisterTexture(1, 1, blue_px);
+    const R_Quad q = {0.0f, 0.0f, 16.0f, 16.0f, 0.0f, 0.0f, 1.0f, 1.0f};
+    const uint8_t white[4] = {255, 255, 255, 255};
+    Test_Check(t_red != R_TEXTURE_NONE && t_green != R_TEXTURE_NONE && t_blue != R_TEXTURE_NONE &&
+                   t_red != t_blue && t_green != t_blue,
+               "three distinct HUD test textures register");
+    Test_Check(R_FrameBegin(640, 360) == MOTECH_OK, "multi-texture HUD frame opens");
+    Test_Check(R_HudBegin(0, &repeat_view) == MOTECH_OK &&
+                   R_HudImage(t_red, &q, white, R_BLEND_ALPHA) == MOTECH_OK && R_HudEnd() == MOTECH_OK,
+               "first pass draws red");
+    Test_Check(R_HudBegin(0, &repeat_view) == MOTECH_OK &&
+                   R_HudImage(t_blue, &q, white, R_BLEND_ALPHA) == MOTECH_OK && R_HudEnd() == MOTECH_OK,
+               "second pass draws blue");
+    Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count == 2, "two textured passes survive");
+    if (packet.list.pass_count == 2) {
+        const R_Pass *p0 = &packet.list.passes[0];
+        const R_Pass *p1 = &packet.list.passes[1];
+        const uint32_t i0 = p0->mesh.materials[0].texture_index;
+        const uint32_t i1 = p1->mesh.materials[0].texture_index;
+        Test_Check(i0 == t_red && i0 < p0->mesh.texture_count && p0->mesh.textures[i0].rgba8[0] == 255 &&
+                       p0->mesh.textures[i0].rgba8[2] == 0,
+                   "first pass indexes the red texture globally");
+        Test_Check(i1 == t_blue && i1 < p1->mesh.texture_count && p1->mesh.textures[i1].rgba8[0] == 0 &&
+                       p1->mesh.textures[i1].rgba8[2] == 255,
+                   "second pass indexes the blue texture globally");
+    }
+    R_FramePacketFree(&packet);
 }
 
 /**

@@ -22,14 +22,11 @@
 typedef struct Segment {
     R_Vertex *vertices;
     uint32_t *indices;
-    R_Texture *textures;
-    R_TextureHandle *handles; /* parallel to textures */
     R_Material *materials;
     R_DrawState *states;
     R_Batch *batches;
     size_t vertex_count, vertex_capacity;
     size_t index_count, index_capacity;
-    size_t texture_count, texture_capacity, handle_capacity;
     size_t material_count, material_capacity;
     size_t state_count, state_capacity;
     size_t batch_count, batch_capacity;
@@ -111,8 +108,6 @@ static void segment_free(Segment *segment) {
         return;
     free(segment->vertices);
     free(segment->indices);
-    free(segment->textures);
-    free(segment->handles);
     free(segment->materials);
     free(segment->states);
     free(segment->batches);
@@ -171,31 +166,11 @@ static size_t state_index(Segment *segment, R_BlendMode blend, R_CombinerMode co
  * @return The material index.
  */
 static size_t material_index(Segment *segment, R_TextureHandle texture, int *status) {
-    uint32_t slot = R_TEXTURE_NONE;
+    const uint32_t slot = (uint32_t)texture;
     *status = MOTECH_OK;
-    if (texture != R_TEXTURE_NONE) {
-        size_t found = SIZE_MAX;
-        for (size_t i = 0; i < segment->texture_count; ++i)
-            if (segment->handles[i] == texture)
-                found = i;
-        if (found == SIZE_MAX) {
-            const R_Texture *image = R_TextureFromHandle(texture);
-            if (!image) {
-                *status = fail(MOTECH_ERR_NOT_FOUND, "the HUD image names a texture the registry does not hold");
-                return 0;
-            }
-            if (!reserve((void **)&segment->textures, &segment->texture_capacity, segment->texture_count, 1,
-                         sizeof *segment->textures) ||
-                !reserve((void **)&segment->handles, &segment->handle_capacity, segment->texture_count, 1,
-                         sizeof *segment->handles)) {
-                *status = fail(MOTECH_ERR_NOMEM, "no memory for a HUD texture");
-                return 0;
-            }
-            segment->textures[segment->texture_count] = *image;
-            segment->handles[segment->texture_count] = texture;
-            found = segment->texture_count++;
-        }
-        slot = (uint32_t)found;
+    if (texture != R_TEXTURE_NONE && !R_TextureFromHandle(texture)) {
+        *status = fail(MOTECH_ERR_NOT_FOUND, "the HUD image names a texture the registry does not hold");
+        return 0;
     }
     for (size_t i = 0; i < segment->material_count; ++i)
         if (segment->materials[i].texture_index == slot)
@@ -305,6 +280,13 @@ static int segment_flush(void) {
         segment_free(seg);
         return MOTECH_OK;
     }
+    const R_Texture *table = NULL;
+    size_t table_count = 0;
+    const int status = R_FrameTextures(&table, &table_count);
+    if (status != MOTECH_OK) {
+        segment_free(seg);
+        return status;
+    }
     seg->next = hud.retired;
     hud.retired = seg;
     R_Pass pass;
@@ -316,8 +298,8 @@ static int segment_flush(void) {
                          .vertex_count = seg->vertex_count,
                          .indices = seg->indices,
                          .index_count = seg->index_count,
-                         .textures = seg->textures,
-                         .texture_count = seg->texture_count,
+                         .textures = table,
+                         .texture_count = table_count,
                          .materials = seg->materials,
                          .material_count = seg->material_count,
                          .batches = seg->batches,

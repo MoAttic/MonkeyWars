@@ -176,7 +176,7 @@ if(ANDROID OR BUILD_TESTING)
         COMMAND_ERROR_IS_FATAL ANY)
     rage_host_tool(RAGE_GLOW_ICON glow_icon cmake/tools/glow_icon.c
         ARGS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_icon.c" "${shimmy_SOURCE_DIR}/src/shimmy_png.c"
-        "${glow_icon_badge_c}"
+        "${shimmy_SOURCE_DIR}/src/shimmy_inflate.c" "${glow_icon_badge_c}"
         "-I${CMAKE_CURRENT_SOURCE_DIR}" "-I${shimmy_SOURCE_DIR}/include")
     set(RAGE_GLOW_ICON_PNG "${CMAKE_BINARY_DIR}/monkeywars_glow_icon.png")
     add_custom_command(OUTPUT "${RAGE_GLOW_ICON_PNG}"

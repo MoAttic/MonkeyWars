@@ -718,7 +718,7 @@ views-slice4 code/game/include/MENU/STATE.H
 views-slice4 code/game/include/MENU/TEAM/BARREL_CLEARTARGETINFO.H
 views-slice4 code/game/include/MENU/TEAM/PLAYER_RESETPLAYERFORROUND_DATA.H
 views-slice4 code/game/include/MENU/TEAMMENU.H
-views-slice4 code/game/include/MENU/TRACK_TYPES.H
+views-slice4 code/game/include/MENU/TRACK_CAMERA_POSE.H
 views-slice4 code/game/include/MENU/TRACK_UPDATETRACKCAMERA.H
 views-slice4 code/game/include/MENU/pak_menu_entries.H
 views-slice4 code/game/include/MULTI/INITIAL.H
@@ -1031,6 +1031,7 @@ video code/renderer/r_host_sys.c
 video packaging/android/*
 video tests/camera_split/*
 video tests/framerate/*
+video tests/track_camera/*
 
 renderer-hud code/renderer/r_hud.c
 renderer-hud code/renderer/r_console.*

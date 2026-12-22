@@ -6,6 +6,7 @@
 #include "COMMON/ENTRYRECAT8V4.H"
 #include "TYPES.H"
 #include "MENU/TRACK_UPDATETRACKCAMERA.H"
+#include "MENU/TRACK_CAMERA_POSE.H"
 #include "RENDER/GETPACKSECTION.H"
 
 /* Evaluates keyframe track 3 of the current record's resource at time t: before the first key or
@@ -56,7 +57,7 @@ extern s32 Unicol_MoveActorWithCollision(LevelActor *, CVector3, void *);
 #line 55
 extern f32 Graphu64_GetVerticalAngle(CVector3 *);
 /* Follow the keyframe camera and keep the collision result across world cleanup. */
-void Track_UpdateTrackCamera(SharedTrackCamera *camera) {
+void Track_UpdateTrackCamera(GameplayCamera *camera) {
     CVector3 eye;
     CVector3 target;
     CVector3 delta;
@@ -84,7 +85,6 @@ void Track_UpdateTrackCamera(SharedTrackCamera *camera) {
     scale = g_trackCameraScaleAndYawOffset[0];
     Graphu64_ScaleVector(&eye, &eye, scale);
     Graphu64_ScaleVector(&target, &target, scale);
-    camera->distance = 0.0f;
     Graphu64_SubtractVectors(&delta, &target, &eye);
     if (((((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 1) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!= 0) || (((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 2)) {
 #line 90
@@ -132,7 +132,5 @@ void Track_UpdateTrackCamera(SharedTrackCamera *camera) {
     }
     yaw = Graphu64_GetHorizontalAngle(&delta);
     pitch = Graphu64_GetVerticalAngle(&delta);
-    camera->distance += yaw;
-    camera->pitch = -pitch;
-    camera->position = eye;
+    Track_StoreCameraPose(camera, &eye, yaw, pitch);
 }

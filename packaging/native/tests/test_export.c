@@ -1019,7 +1019,7 @@ static void theme_table(void)
     char report[512];
     Test_Check(mwui_theme_audit(theme, report, sizeof report) == 0 && !report[0], "the shared theme audit is clean");
     Test_Check(theme->color[MWUI_COLOR_FADE] == 0xFF000000u, "the fade colour is opaque black");
-    Test_Check(theme->spacing.panel_min_w == 190.0f && theme->spacing.panel_max_w == 320.0f, "the panel width range");
+    Test_Check(theme->spacing.panel_min_w == 180.0f && theme->spacing.panel_max_w == 340.0f, "the panel width range");
     const MwuiSkinSpec *bar = mwui_theme_skin(theme, MWUI_SKIN_FOCUS_BAR);
     Test_Check(bar && !strcmp(bar->pack_path, "images/ui/focus_bar.png") && (bar->tile & MWUI_TILE_EDGES),
                "the focus bar skin tiles its edges");
@@ -1041,7 +1041,7 @@ static void theme_table(void)
                "a missing skin renders nothing");
 }
 
-/** The bars have a bevel, a gold trim and no flat one texel rim. */
+/** The resting button is clear, the focus bar is a soft amber glow and the focus differs from rest. */
 static void bar_pixels(void)
 {
     const MwuiTheme *theme = mwui_theme_shared();
@@ -1049,13 +1049,9 @@ static void bar_pixels(void)
     uint8_t px[W * H * 4];
     Test_Check(skin_pixels(theme, MWUI_SKIN_FOCUS_BAR, px, sizeof px) == sizeof px, "the focus bar renders");
 #define TEXEL(x, y) (px + ((y) * W + (x)) * 4)
-    Test_Check(TEXEL(0, 0)[3] == 0, "the corner texel is cut");
-    Test_Check(TEXEL(20, 0)[3] == 255 && TEXEL(20, 1)[3] == 255, "the bevel is two opaque texels");
-    Test_Check(memcmp(TEXEL(20, 0), TEXEL(20, 1), 3) == 0 && memcmp(TEXEL(20, 0), TEXEL(20, 2), 3) != 0,
-               "the bevel is two texels deep, then the trim");
-    Test_Check(memcmp(TEXEL(20, 0), TEXEL(20, H - 1), 3) != 0, "the bevel is light on top and dark below");
-    Test_Check(TEXEL(20, 2)[0] > TEXEL(20, 5)[0] && TEXEL(20, 2)[0] > TEXEL(20, 2)[2] * 2,
-               "the trim is gold and brighter than the body");
+    Test_Check(TEXEL(0, 0)[3] < TEXEL(20, H / 2)[3], "the focus glow fades softly toward the edge");
+    Test_Check(TEXEL(20, H / 2)[0] > TEXEL(20, H / 2)[2] * 2 && TEXEL(20, H / 2)[3] > 0 && TEXEL(20, H / 2)[3] < 128,
+               "the focus bar is a translucent warm amber glow");
 #undef TEXEL
     uint8_t other[W * H * 4];
     Test_Check(skin_pixels(theme, MWUI_SKIN_BUTTON, other, sizeof other) == 0, "the button is 48 by 24 and not 48 by 12");
@@ -1063,6 +1059,7 @@ static void bar_pixels(void)
     Test_Check(skin_pixels(theme, MWUI_SKIN_BUTTON, button, sizeof button) == sizeof button &&
                    skin_pixels(theme, MWUI_SKIN_BUTTON_FOCUS, focus, sizeof focus) == sizeof focus,
                "the button and the focused button render");
+    Test_Check(button[3] == 0 && button[(12 * 48 + 24) * 4 + 3] == 0, "the resting button draws no opaque box");
     Test_Check(memcmp(button, focus, sizeof button) != 0, "the focused button differs from the resting one");
 }
 

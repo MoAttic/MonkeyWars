@@ -41,6 +41,7 @@ typedef enum {
     MWUI_COLOR_TEXT_FOCUS,
     MWUI_COLOR_TEXT_DISABLED,
     MWUI_COLOR_TEXT_SHADOW,
+    MWUI_COLOR_TEXT_SUBTLE,
     MWUI_COLOR_BACKDROP_DIM,
     MWUI_COLOR_RIM,
     MWUI_COLOR_FADE, /* the cover the scene fades to and from, opaque black */

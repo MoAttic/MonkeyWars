@@ -194,8 +194,8 @@ static void skins_cut_into_nine(void)
         const MoTechRect outer = {big[0].rect.x0, big[0].rect.y0, big[0].rect.x1 - big[0].rect.x0,
                                   big[0].rect.y1 - big[0].rect.y0};
         motech_ui_nine_slice(outer, border_of(t, MWUI_SKIN_PANEL, s), cells);
-        Test_Check(near(cells[0].w, (float)rows * 16.0f * texel / 240.0f),
-                   "the frame corner is 24 px at 720 lines and 36 px at 1080");
+        Test_Check(near(cells[0].w, (float)rows * (float)t->skin[MWUI_SKIN_PANEL].inset_left * texel / 240.0f),
+                   "the frame corner scales proportionally with the window height");
     }
     Test_Check(mwui_node_skin(boxes[2].node) == MWUI_SKIN_BUTTON, "a button wears the button skin");
     Test_Check(mwui_node_skin(boxes[4].node) == MWUI_SKIN_NONE, "the spacer wears no skin");

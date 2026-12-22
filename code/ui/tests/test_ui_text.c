@@ -130,6 +130,8 @@ static void check_font(const MoTechImage *atlas, const uint8_t widths[UI_FONT_CO
     Test_Check(UI_FontInit(&font, atlas, widths) == MOTECH_OK, "the font binds again");
 
     Test_Check(UI_TextMeasure(&font, "ILL", CELL_H) < UI_TextMeasure(&font, "MMM", CELL_H), "ILL is narrower than MMM");
+    Test_Check(fabsf(UI_TextMeasure(&font, "I", CELL_H) - (6 + UI_FONT_TRACKING)) < 0.001f,
+               "I keeps its full inked width plus tracking");
     Test_Check(UI_TextMeasure(&font, "AT", CELL_H) < UI_TextMeasure(&font, "AB", CELL_H), "AT is kerned");
     Test_Check(fabsf(UI_TextMeasure(&font, "AT", CELL_H) - ((14 + 2) * 0.8f + (14 + 2))) < 0.001f,
                "AT is the A advance times 0.8 plus the T advance");
@@ -137,9 +139,12 @@ static void check_font(const MoTechImage *atlas, const uint8_t widths[UI_FONT_CO
                "LT is the L advance times 0.7 plus the T advance");
     Test_Check(UI_TextMeasure(&font, " ", CELL_H) == UI_FONT_SPACE && UI_FONT_SPACE < (float)CELL_W,
                "a space is narrower than a cell");
-    Test_Check(fabsf(UI_TextMeasure(&font, "..", CELL_H) - 2.0f * (0 + 14 + 2) * 0.4f) < 0.001f, "dots take 0.4");
-    Test_Check(fabsf(UI_TextMeasure(&font, "M", 2.0f * CELL_H) - 2.0f * (14 + 2) * 1.2f) < 0.001f,
-               "the measure scales with the glyph height");
+    Test_Check(fabsf(UI_TextMeasure(&font, "..", CELL_H) - 2.0f * (14 + UI_FONT_TRACKING)) < 0.001f,
+               "dots keep their full inked width plus tracking");
+    Test_Check(fabsf(UI_TextMeasure(&font, "!", CELL_H) - (14 + UI_FONT_TRACKING)) < 0.001f,
+               "exclamation keeps its full inked width plus tracking");
+    Test_Check(fabsf(UI_TextMeasure(&font, "M", 2.0f * CELL_H) - 2.0f * (14 + UI_FONT_TRACKING)) < 0.001f,
+               "the measure scales with the glyph height without inflating M");
     Test_Check(UI_TextMeasure(&font, "", CELL_H) == 0.0f, "an empty line is 0 wide");
     Test_Check(UI_TextMeasure(&font, "caf\xC3\xA9", CELL_H) < 0.0f, "a character outside the atlas cannot be measured");
     Test_Check(UI_TextMeasure(&font, "A", 0.0f) < 0.0f && UI_TextMeasure(nullptr, "A", 1.0f) < 0.0f &&
@@ -203,6 +208,16 @@ static void check_emit(const MoTechImage *atlas, const uint8_t widths[UI_FONT_CO
                    "quad origins are whole target pixels");
     Test_Check(rec.dst[1].x > rec.dst[0].x + rec.dst[0].w, "tracking leaves a gap between glyphs");
     Test_Check(rec.dst[2].x > rec.dst[1].x + rec.dst[1].w + 2.0f, "the space advances the pen");
+
+    /* Narrow I glyphs never collide with the glyph that follows in VIDEO or ANTIALIASING. */
+    const char *words_with_i[] = {"VIDEO", "ANTIALIASING"};
+    for (int w = 0; w < 2; w++) {
+        rec.quads = 0;
+        Test_Check(UI_TextEmit(&font, &api, words_with_i[w], box, UI_TEXT_LEFT, white) == MOTECH_OK, "word draws");
+        for (int i = 0; i + 1 < rec.quads; i++)
+            Test_Check(rec.dst[i + 1].x >= rec.dst[i].x + rec.dst[i].w - 0.5f,
+                       "consecutive glyphs including I never overlap");
+    }
 
     rec.quads = 0;
     Test_Check(UI_TextEmit(&font, &api, "caf\xC3\xA9", box, UI_TEXT_LEFT, white) == MOTECH_ERR_FORMAT && rec.quads == 0,
@@ -280,6 +295,40 @@ static void check_art(const MoTechImage *atlas, const uint8_t widths[UI_FONT_COU
     const UI_Font *font = UI_AssetsFont(assets);
     Test_Check(font && font->widths['I' - UI_FONT_FIRST] == 6, "the assets font carries the widths");
     UI_AssetsFree(assets);
+
+    /* Seam bridging: a bright green vertical stripe at x=18 on the rock edge is interpolated across the band. */
+    enum { RW = 284, RH = 183, IW = 67, IH = 73 };
+    uint8_t *big_rock = malloc((size_t)RW * RH * 4u);
+    uint8_t *big_inset = malloc((size_t)IW * IH * 4u);
+    Test_Check(big_rock && big_inset, "rock seam buffers allocate");
+    for (size_t i = 0; i < (size_t)RW * RH; i++) {
+        big_rock[i * 4 + 0] = 60;
+        big_rock[i * 4 + 1] = 48;
+        big_rock[i * 4 + 2] = 36;
+        big_rock[i * 4 + 3] = 255;
+    }
+    for (int y = 110; y < RH; y++) {
+        uint8_t *p = big_rock + ((size_t)y * RW + 17) * 4u;
+        p[0] = 0; p[1] = 255; p[2] = 0; p[3] = 255;
+    }
+    for (size_t i = 0; i < (size_t)IW * IH; i++) {
+        big_inset[i * 4 + 0] = 60;
+        big_inset[i * 4 + 1] = 48;
+        big_inset[i * 4 + 2] = 36;
+        big_inset[i * 4 + 3] = 255;
+    }
+    MoTechImage seam_art[UI_ART_COUNT] = {{RW, RH, big_rock}, {IW, IH, big_inset}};
+    UI_Assets *bridged = nullptr;
+    Test_Check(UI_AssetsBorrow(skins, atlas, widths, seam_art, &bridged) == MOTECH_OK && bridged, "bridged assets build");
+    const MoTechImage *rock_out = UI_AssetsRock(bridged);
+    const MoTechImage *vig_out = UI_AssetsVignette(bridged);
+    Test_Check(rock_out && rock_out->width == RW && rock_out->height == RH, "bridged rock keeps its size");
+    Test_Check(vig_out && vig_out->width == 256 && vig_out->height == 144, "smooth vignette texture builds");
+    const uint8_t *seam_px = rock_out->rgba + ((size_t)140 * RW + 17) * 4u;
+    Test_Check(seam_px[0] == 60 && seam_px[1] == 48 && seam_px[2] == 36, "green seam at x=17 is bridged cleanly");
+    UI_AssetsFree(bridged);
+    free(big_rock);
+    free(big_inset);
 
     art[UI_ART_ROCK_INSET].rgba = nullptr;
     UI_Assets *refused = nullptr;

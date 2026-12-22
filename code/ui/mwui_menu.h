@@ -55,6 +55,8 @@ struct MwuiNode {
     int columns;          /* a grid: the cells in a row, above zero. Any other kind keeps 0 */
     int stretch;          /* a panel in a box: 1 keeps the full cross size of the box, 0 takes its measured size, clamped and centred */
     MwuiFit fit;          /* an image: how it fills its box */
+    int plain;            /* 1 draws a borderless row with no skin or focus bar, in the subtle prompt color */
+    float pixel_aspect;   /* an image: display width per height of one source texel, 0 for 1 */
 };
 
 /* A text key that begins with '=' is literal text: the words after the '=' are drawn as they are and the scene's text

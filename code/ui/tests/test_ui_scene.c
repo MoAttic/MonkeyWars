@@ -323,8 +323,10 @@ static void check_panels_centred(const MwuiTheme *theme, const UI_Assets *assets
  * @param inset_px the pixels of the rock inset
  */
 static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api,
-                             const UI_Scene *scene, const uint8_t *rock_px, const uint8_t *inset_px)
+                             const UI_Scene *scene)
 {
+    const uint8_t *rock_px = UI_AssetsRock(assets)->rgba;
+    const uint8_t *vig_px = UI_AssetsVignette(assets)->rgba;
     static const float sizes[3][2] = {{1280, 720}, {2560, 1080}, {1024, 768}};
     for (int s = 0; s < 3; ++s) {
         const float tw = sizes[s][0], th = sizes[s][1];
@@ -334,11 +336,9 @@ static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, co
         Test_Check(open_scene(UI_LAYER_MENU, &paper), "a rock scene sets");
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the rock draws");
-        const Draw *rock = nullptr, *inset = nullptr;
-        for (int i = 0; i < rec.count; ++i) {
+        const Draw *rock = nullptr;
+        for (int i = 0; i < rec.count; ++i)
             rock = rec.log[i].pixels == rock_px && !rock ? &rec.log[i] : rock;
-            inset = rec.log[i].pixels == inset_px && !inset ? &rec.log[i] : inset;
-        }
         Test_Check(rock && near(rock->dst.x, 0.0f, 1e-3f) && near(rock->dst.y, 0.0f, 1e-3f) &&
                        near(rock->dst.w, tw, 1e-3f) && near(rock->dst.h, th, 1e-3f),
                    "the rock covers the whole target with no uncovered pixel");
@@ -350,10 +350,7 @@ static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, co
         Test_Check(rock && near(rock->src.x, ((float)ROCK_W - rock->src.w) * 0.5f, 1e-2f) &&
                        near(rock->src.y, ((float)ROCK_H - rock->src.h) * 0.85f, 1e-2f),
                    "the rock is centred across and biased down by 0.85");
-        Test_Check(inset && near(inset->dst.w / inset->src.w, rock->dst.w / rock->src.w, 1e-2f) &&
-                       near(inset->dst.h / inset->src.h, rock->dst.h / rock->src.h, 1e-2f) &&
-                       inset->dst.w < rock->dst.w,
-                   "the inset patch is placed at its cartridge coordinates under the rock's own zoom");
+        Test_Check(drawn(rock_px) == 1, "the bridged rock draws as one seamless quad");
     }
 
     UI_Scene paper = *scene;
@@ -373,17 +370,16 @@ static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, co
                        "black is one opaque black quad edge to edge");
         }
         if (b == UI_BACKDROP_TITLE) {
-            int cells = 0, min_alpha = 255, max_alpha = 0;
-            for (int i = 0; i < rec.count; ++i) {
-                const Draw *d = &rec.log[i];
-                if (d->pixels != nullptr || d->color[0] != 0 || d->color[1] != 0 || d->color[2] != 0)
-                    continue;
-                ++cells;
-                min_alpha = d->color[3] < min_alpha ? d->color[3] : min_alpha;
-                max_alpha = d->color[3] > max_alpha ? d->color[3] : max_alpha;
+            const MoTechImage *vig = UI_AssetsVignette(assets);
+            int min_alpha = 255, max_alpha = 0;
+            for (uint32_t i = 0; i < vig->width * vig->height; ++i) {
+                const int a = vig->rgba[i * 4u + 3u];
+                min_alpha = a < min_alpha ? a : min_alpha;
+                max_alpha = a > max_alpha ? a : max_alpha;
             }
-            Test_Check(drawn(rock_px) == 1 && drawn(inset_px) == 1, "the title plugs the rock with its inset under the vignette");
-            Test_Check(cells > 100 && max_alpha > 200 && min_alpha > 20 && min_alpha < 60,
+            Test_Check(drawn(rock_px) == 1 && drawn(vig_px) == 1,
+                       "the title draws the seamless rock under one smooth vignette texture");
+            Test_Check(max_alpha > 200 && min_alpha > 20 && min_alpha < 60,
                        "the title vignette is dark at the corners and leaves calm stone in the middle");
         }
         if (b == UI_BACKDROP_LOADOUT) {
@@ -393,9 +389,8 @@ static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, co
                        "a loadout bay draws its steel and its inset frame");
         }
     }
-    Test_Check(draws_by_backdrop[UI_BACKDROP_TITLE] > draws_by_backdrop[UI_BACKDROP_ROCK] &&
-                   draws_by_backdrop[UI_BACKDROP_ROCK] > draws_by_backdrop[UI_BACKDROP_BLACK],
-               "title adds its vignette cells over the rock and the rock adds its inset over black");
+    Test_Check(draws_by_backdrop[UI_BACKDROP_TITLE] == draws_by_backdrop[UI_BACKDROP_ROCK] + 1,
+               "title adds one smooth vignette quad over the seamless rock");
     Test_Check(draws_by_backdrop[UI_BACKDROP_LIVE] == draws_by_backdrop[UI_BACKDROP_ROCK],
                "a live scene with no world wears the rock");
     paper.backdrop = UI_BACKDROP_LIVE;
@@ -827,10 +822,40 @@ int main(void)
     UI_SceneClearAll();
 
     check_panels_centred(theme, assets, &api);
-    check_wallpapers(theme, assets, &api, &scene, rock_px, inset_px);
+    check_wallpapers(theme, assets, &api, &scene);
     check_lifecycle(theme, assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
     check_fade(theme, assets, &api, &scene);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
+
+    /* Plain prompt button draws no skin and no focus bar, in the subtle prompt color. */
+    static const MwuiNode plain_rows[] = {{.kind = MWUI_BUTTON, .id = 5, .text_key = "back", .plain = 1}};
+    static const MwuiNode plain_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(plain_rows)};
+    const UI_Scene plain_scene = {.root = &plain_root, .theme = theme, .design_w = theme->design_w,
+                                  .design_h = theme->design_h, .focus_id = 5, .text = words};
+    Test_Check(open_scene(UI_LAYER_MENU, &plain_scene), "a plain prompt scene sets");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the plain prompt draws");
+    Test_Check(drawn(skin_px[MWUI_SKIN_BUTTON]) == 0 && drawn(skin_px[MWUI_SKIN_BUTTON_FOCUS]) == 0 &&
+                   drawn(skin_px[MWUI_SKIN_FOCUS_BAR]) == 0,
+               "a plain prompt draws no button box or focus bar");
+    UI_SceneClearAll();
+
+    /* An image node with pixel_aspect scales its displayed width proportionally. */
+    static const MwuiNode aspect_rows[] = {
+        {.kind = MWUI_IMAGE, .id = 47, .text_key = "portrait", .min_w = 100, .min_h = 100, .pixel_aspect = 1.25f},
+    };
+    static const MwuiNode aspect_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(aspect_rows)};
+    const UI_Scene aspect_scene = {.root = &aspect_root, .theme = theme, .design_w = theme->design_w,
+                                   .design_h = theme->design_h, .text = words};
+    Test_Check(open_scene(UI_LAYER_MENU, &aspect_scene), "an aspect image scene sets");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the aspect image draws");
+    const Draw *aspect_draw = nullptr;
+    for (int i = 0; i < rec.count; ++i)
+        aspect_draw = rec.log[i].pixels == image_px ? &rec.log[i] : aspect_draw;
+    Test_Check(aspect_draw && near(aspect_draw->dst.w / aspect_draw->dst.h, 2.5f, 0.01f),
+               "pixel_aspect scales the displayed width of a contained image");
+    UI_SceneClearAll();
 
     UI_AssetsFree(assets);
     for (int i = 0; i < MWUI_SKIN_COUNT; i++)

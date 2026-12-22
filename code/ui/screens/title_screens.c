@@ -22,7 +22,6 @@ static const struct {
     {"continue", "Continue"},
     {"press_any_button", "Press Any Button"},
     {"press_hidden", " "},
-    {"menu_caption", "Main Menu"},
     {"arcade_mode", "Arcade Mode"},
     {"trials", "Enter Trials"},
     {"stats", "Player Stats"},
@@ -97,16 +96,20 @@ static const MwuiNode *legal_notice(void *state, int *focus_id) {
 }
 
 /*
- * Where the 1.0 title puts its art, as shares of the window height (kTitleLayout): the logo ink is 0.355 high and its
- * centre sits 0.435 down, the prompt centre sits 0.855 down. The weights below add up to one, so they are those shares.
+ * Title layout weights matching v1.0.40 kTitleLayout (logo height ~0.38 with centre 0.435, prompt centre 0.855),
+ * compensating for the theme row_h (15) and gap (2) inside VBOX on the 240-row design grid.
+ * Menu pixels display kTitlePixelAspect times as wide as tall (284x222 frame shown at 4:3).
  */
-#define TITLE_LOGO_TOP 0.2575f
-#define TITLE_LOGO_HEIGHT 0.355f
-#define TITLE_PROMPT_HEIGHT 0.06f
-#define TITLE_LOGO_TO_PROMPT 0.2125f
-#define TITLE_PROMPT_BOTTOM 0.115f
-#define TITLE_LOGO_BOTTOM 0.3875f
-#define TITLE_LOGO_NODE {.kind = MWUI_IMAGE, .text_key = "logo", .weight = TITLE_LOGO_HEIGHT, .fit = MWUI_FIT_CONTAIN}
+#define TITLE_PIXEL_ASPECT ((4.0f * 222.0f) / (3.0f * 284.0f))
+#define TITLE_LOGO_TOP 0.281f
+#define TITLE_LOGO_HEIGHT 0.377f
+#define TITLE_LOGO_TO_PROMPT 0.217f
+#define TITLE_PROMPT_BOTTOM 0.125f
+#define TITLE_BACKDROP_TOP 0.257f
+#define TITLE_BACKDROP_HEIGHT 0.345f
+#define TITLE_BACKDROP_BOTTOM 0.398f
+#define TITLE_LOGO_NODE(w) \
+    {.kind = MWUI_IMAGE, .text_key = "logo", .weight = (w), .fit = MWUI_FIT_CONTAIN, .pixel_aspect = TITLE_PIXEL_ASPECT}
 
 /**
  * Builds the title backdrop tree: the logo at the place of the 1.0 title. Nothing here takes focus.
@@ -116,9 +119,9 @@ static const MwuiNode *legal_notice(void *state, int *focus_id) {
  */
 static const MwuiNode *logo_screen(void *state, int *focus_id) {
     static const MwuiNode rows[] = {
-        {.kind = MWUI_SPACER, .weight = TITLE_LOGO_TOP},
-        TITLE_LOGO_NODE,
-        {.kind = MWUI_SPACER, .weight = TITLE_LOGO_BOTTOM},
+        {.kind = MWUI_SPACER, .weight = TITLE_BACKDROP_TOP},
+        TITLE_LOGO_NODE(TITLE_BACKDROP_HEIGHT),
+        {.kind = MWUI_SPACER, .weight = TITLE_BACKDROP_BOTTOM},
     };
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(rows)};
     (void)state;
@@ -127,9 +130,7 @@ static const MwuiNode *logo_screen(void *state, int *focus_id) {
 }
 
 /**
- * Builds the press any button tree: the logo and the prompt at the place of the 1.0 title. The prompt blinks: its words
- * show for TITLE_PROMPT_SHOWN_TICKS and blank for TITLE_PROMPT_HIDDEN_TICKS, and the row keeps its id so a press answers
- * in either half.
+ * Builds the press any button tree: the logo and borderless floating prompt at the place of the 1.0 title.
  * @param state Unused.
  * @param focus_id Receives the prompt row.
  * @return The root of the tree.
@@ -137,26 +138,26 @@ static const MwuiNode *logo_screen(void *state, int *focus_id) {
 static const MwuiNode *prompt_lines(void *state, int *focus_id) {
     static const MwuiNode prompt_row_shown[] = {
         TITLE_SPACER,
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_PRESS, .text_key = "press_any_button", .min_w = 136.0f},
+        {.kind = MWUI_BUTTON, .id = TITLE_ID_PRESS, .text_key = "press_any_button", .min_w = 136.0f, .plain = 1},
         TITLE_SPACER,
     };
     static const MwuiNode prompt_row_hidden[] = {
         TITLE_SPACER,
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_PRESS, .text_key = "press_hidden", .min_w = 136.0f},
+        {.kind = MWUI_BUTTON, .id = TITLE_ID_PRESS, .text_key = "press_hidden", .min_w = 136.0f, .plain = 1},
         TITLE_SPACER,
     };
     static const MwuiNode shown[] = {
         {.kind = MWUI_SPACER, .weight = TITLE_LOGO_TOP},
-        TITLE_LOGO_NODE,
+        TITLE_LOGO_NODE(TITLE_LOGO_HEIGHT),
         {.kind = MWUI_SPACER, .weight = TITLE_LOGO_TO_PROMPT},
-        {.kind = MWUI_HBOX, .weight = TITLE_PROMPT_HEIGHT, MWUI_CHILDREN(prompt_row_shown)},
+        {.kind = MWUI_HBOX, MWUI_CHILDREN(prompt_row_shown)},
         {.kind = MWUI_SPACER, .weight = TITLE_PROMPT_BOTTOM},
     };
     static const MwuiNode hidden[] = {
         {.kind = MWUI_SPACER, .weight = TITLE_LOGO_TOP},
-        TITLE_LOGO_NODE,
+        TITLE_LOGO_NODE(TITLE_LOGO_HEIGHT),
         {.kind = MWUI_SPACER, .weight = TITLE_LOGO_TO_PROMPT},
-        {.kind = MWUI_HBOX, .weight = TITLE_PROMPT_HEIGHT, MWUI_CHILDREN(prompt_row_hidden)},
+        {.kind = MWUI_HBOX, MWUI_CHILDREN(prompt_row_hidden)},
         {.kind = MWUI_SPACER, .weight = TITLE_PROMPT_BOTTOM},
     };
     static const MwuiNode root_shown = {.kind = MWUI_VBOX, MWUI_CHILDREN(shown)};
@@ -184,7 +185,6 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
 #undef WHOOSH_FRAME
     static MwuiNode cover;
     static const MwuiNode rows[] = {
-        {.kind = MWUI_LABEL, .text_key = "menu_caption"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_TRIALS, .text_key = "trials"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_ARCADE, .text_key = "arcade_mode"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_STATS, .text_key = "stats"},

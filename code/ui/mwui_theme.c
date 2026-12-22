@@ -11,9 +11,9 @@ static const MwuiTheme k_shared = {
     .design_h = 240.0f,
     .skin =
         {
-            /* The metallic frame every menu screen wears: 16 texel corners and edges, a 32 texel strip between them that
-             * tiles at one texel to one texel, a 64 texel square. */
-            [MWUI_SKIN_PANEL] = {"images/ui/frame.png", 64, 64, 16, 16, 16, 16, 0.5f, 0},
+            /* Translucent dark-to-amber CRT scanline glass with a soft right/bottom drop shadow. */
+            [MWUI_SKIN_PANEL] = {"images/ui/frame.png", 64, 64, 8, 8, 8, 8, 0.5f,
+                                  MWUI_TILE_EDGES | MWUI_TILE_CENTRE_Y},
             /* The console drawer: 14 texel side edges, a 15 texel lip, no top edge. */
             [MWUI_SKIN_CONSOLE] = {"images/ui/console.png", 36, 40, 14, 14, 0, 15, MWUI_FRAME_TEXEL, 0},
             [MWUI_SKIN_CONSOLE_GRIP] = {"images/ui/console_grip.png", 40, 3, 0, 0, 0, 0, MWUI_FRAME_TEXEL, 0},
@@ -28,30 +28,31 @@ static const MwuiTheme k_shared = {
             [MWUI_SKIN_BUTTON_FOCUS] = {"images/ui/button_focus.png", 48, 24, 8, 8, 4, 4, 0.5f, 0},
             /* The highlight bar under a focused row: a 12 texel strip, so one texel is half a design unit of the row. */
             [MWUI_SKIN_FOCUS_BAR] = {"images/ui/focus_bar.png", 48, 12, 8, 8, 4, 4, 0.5f, MWUI_TILE_EDGES},
-            [MWUI_SKIN_SLIDER_TRACK] = {"images/ui/slider_track.png", 68, 12, 2, 2, 0, 0, 0.5f, 0},
-            [MWUI_SKIN_SLIDER_FILL] = {"images/ui/slider_fill.png", 64, 12, 2, 2, 0, 0, 0.5f, 0},
+            [MWUI_SKIN_SLIDER_TRACK] = {"images/ui/slider_track.png", 68, 12, 2, 2, 2, 2, 0.5f, 0},
+            [MWUI_SKIN_SLIDER_FILL] = {"images/ui/slider_fill.png", 64, 12, 2, 2, 2, 2, 0.5f, 0},
             [MWUI_SKIN_SCROLL_TRACK] = {"images/ui/scroll_track.png", 12, 32, 0, 0, 6, 6, 0.5f, 0},
             [MWUI_SKIN_TAB] = {"images/ui/tab.png", 48, 24, 8, 8, 4, 0, 0.5f, 0},
         },
     .color =
         {
-            [MWUI_COLOR_TEXT] = 0xFFE8E0D0u,
-            [MWUI_COLOR_TEXT_FOCUS] = 0xFFFFD060u,
-            [MWUI_COLOR_TEXT_DISABLED] = 0xFF808080u,
-            [MWUI_COLOR_TEXT_SHADOW] = 0xC0000000u,
+            [MWUI_COLOR_TEXT] = 0xFFD08C26u,
+            [MWUI_COLOR_TEXT_FOCUS] = 0xFFFFD040u,
+            [MWUI_COLOR_TEXT_DISABLED] = 0xFF7A6848u,
+            [MWUI_COLOR_TEXT_SHADOW] = 0xD0000000u,
+            [MWUI_COLOR_TEXT_SUBTLE] = 0xFFB8B2A6u,
             [MWUI_COLOR_BACKDROP_DIM] = 0x80000000u,
-            [MWUI_COLOR_RIM] = 0xFFDA9822u, /* the Artist's inner trim gold */
+            [MWUI_COLOR_RIM] = 0xFFDA9822u,
             [MWUI_COLOR_FADE] = 0xFF000000u,
         },
     /* Spacing in design units of the page: panel padding, row slot, row gap, the slider frame width, the scroll bar and the
      * width range of a centred panel. */
-    .spacing = {.pad = 10.0f,
-                .gap = 4.0f,
-                .row_h = 18.0f,
-                .slider_w = 68.0f,
+    .spacing = {.pad = 8.0f,
+                .gap = 2.0f,
+                .row_h = 15.0f,
+                .slider_w = 78.0f,
                 .scroll_w = 8.0f,
-                .panel_min_w = 190.0f,
-                .panel_max_w = 320.0f},
+                .panel_min_w = 180.0f,
+                .panel_max_w = 340.0f},
 };
 
 const MwuiTheme *mwui_theme_shared(void)
@@ -88,7 +89,7 @@ static const char *const k_skin_names[MWUI_SKIN_COUNT] = {
     "scroll_track", "tab",     "console",     "console_grip", "frame_inset", "socket",     "sidebar",
     "backdrop", "scanlines"};
 static const char *const k_color_names[MWUI_COLOR_COUNT] = {"text", "text_focus", "text_disabled", "text_shadow",
-                                                            "backdrop_dim", "rim", "fade"};
+                                                            "text_subtle", "backdrop_dim", "rim", "fade"};
 
 int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
 {

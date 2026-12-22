@@ -5,6 +5,7 @@
  */
 #include "ui_assets.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +15,10 @@
 
 /** The integer scale a steel cap is composed at before the renderer fits it to its box. */
 enum { CAP_IMAGE_SCALE = 4 };
+/** Where the 67x73 rock inset sits inside the 284x183 rock, and the half-width of the linear seam bridge. */
+enum { ROCK_INSET_X = 18, ROCK_INSET_Y = 110, ROCK_SEAM_BAND = 2 };
+/** Size of the smooth continuous title vignette texture sampled with linear filtering. */
+enum { VIGNETTE_W = 256, VIGNETTE_H = 144 };
 
 typedef struct ImageSlot {
     char key[UI_ASSETS_KEY_MAX];
@@ -30,6 +35,10 @@ struct UI_Assets {
     UI_Font font;
     Pack_Image art_pixels[UI_ART_COUNT];
     MoTechImage art[UI_ART_COUNT];
+    uint8_t *rock_rgba;
+    MoTechImage rock_image;
+    uint8_t *vignette_rgba;
+    MoTechImage vignette_image;
     ImageSlot images[UI_ASSETS_MAX_IMAGES];
     int image_count;
 };
@@ -77,6 +86,173 @@ static ImageSlot *slot_take(UI_Assets *assets, const char *key, int *status)
 }
 
 /**
+ * Clamps a coordinate to [0, limit - 1] and reads one RGBA pixel as floats in [0, 1].
+ */
+static void sample_px(const uint8_t *src, int w, int h, int x, int y, float out[4])
+{
+    x = x < 0 ? 0 : (x >= w ? w - 1 : x);
+    y = y < 0 ? 0 : (y >= h ? h - 1 : y);
+    const uint8_t *p = src + ((size_t)y * (size_t)w + (size_t)x) * 4u;
+    out[0] = (float)p[0];
+    out[1] = (float)p[1];
+    out[2] = (float)p[2];
+    out[3] = (float)p[3];
+}
+
+/**
+ * Bridges every interior edge of the inset box by linear interpolation between the texels just outside the band,
+ * eliminating the seam line when the rock wallpaper is filtered on the GPU (MenuInsetSeam port).
+ */
+static void bridge_inset_seam(uint8_t *rgba, uint32_t w, uint32_t h, int x0, int y0, int x1, int y1, int band)
+{
+    if (!rgba || band <= 0 || w == 0 || h == 0)
+        return;
+    const size_t bytes = (size_t)w * (size_t)h * 4u;
+    uint8_t *src = malloc(bytes);
+    if (!src)
+        return;
+    memcpy(src, rgba, bytes);
+    const int iw = (int)w, ih = (int)h;
+    const bool bx0 = x0 > 0 && x0 < iw, bx1 = x1 > 0 && x1 < iw;
+    const bool by0 = y0 > 0 && y0 < ih, by1 = y1 > 0 && y1 < ih;
+    const float denom = (float)(2 * band + 1);
+    for (int py = 0; py < ih; ++py) {
+        const bool rows = py >= y0 - band && py < y1 + band;
+        for (int px = 0; px < iw; ++px) {
+            const bool cols = px >= x0 - band && px < x1 + band;
+            int ex = -1, ey = -1;
+            if (rows) {
+                if (bx0 && px >= x0 - band && px < x0 + band)
+                    ex = x0;
+                else if (bx1 && px >= x1 - band && px < x1 + band)
+                    ex = x1;
+            }
+            if (cols) {
+                if (by0 && py >= y0 - band && py < y0 + band)
+                    ey = y0;
+                else if (by1 && py >= y1 - band && py < y1 + band)
+                    ey = y1;
+            }
+            if (ex < 0 && ey < 0)
+                continue;
+            float res[4];
+            if (ex >= 0 && ey >= 0) {
+                const int lx = ex - band - 1, hx = ex + band;
+                const int ly = ey - band - 1, hy = ey + band;
+                const float tx = (float)(px - lx) / denom;
+                const float ty = (float)(py - ly) / denom;
+                float c00[4], c10[4], c01[4], c11[4];
+                sample_px(src, iw, ih, lx, ly, c00);
+                sample_px(src, iw, ih, hx, ly, c10);
+                sample_px(src, iw, ih, lx, hy, c01);
+                sample_px(src, iw, ih, hx, hy, c11);
+                for (int k = 0; k < 4; ++k) {
+                    const float top = c00[k] + (c10[k] - c00[k]) * tx;
+                    const float bot = c01[k] + (c11[k] - c01[k]) * tx;
+                    res[k] = top + (bot - top) * ty;
+                }
+            } else if (ex >= 0) {
+                const int lx = ex - band - 1, hx = ex + band;
+                const float tx = (float)(px - lx) / denom;
+                float c0[4], c1[4];
+                sample_px(src, iw, ih, lx, py, c0);
+                sample_px(src, iw, ih, hx, py, c1);
+                for (int k = 0; k < 4; ++k)
+                    res[k] = c0[k] + (c1[k] - c0[k]) * tx;
+            } else {
+                const int ly = ey - band - 1, hy = ey + band;
+                const float ty = (float)(py - ly) / denom;
+                float c0[4], c1[4];
+                sample_px(src, iw, ih, px, ly, c0);
+                sample_px(src, iw, ih, px, hy, c1);
+                for (int k = 0; k < 4; ++k)
+                    res[k] = c0[k] + (c1[k] - c0[k]) * ty;
+            }
+            uint8_t *dst = rgba + ((size_t)py * (size_t)w + (size_t)px) * 4u;
+            for (int k = 0; k < 4; ++k) {
+                long v = lroundf(res[k]);
+                dst[k] = (uint8_t)(v < 0 ? 0 : (v > 255 ? 255 : v));
+            }
+        }
+    }
+    free(src);
+}
+
+/**
+ * Generates the smooth continuous title vignette texture (top, bottom and radial smoothsteps over calm stone).
+ */
+static int build_vignette(UI_Assets *assets)
+{
+    const float top_end = 0.30f, top_max = 0.85f;
+    const float bottom_start = 0.60f, bottom_max = 0.88f;
+    const float radial_inner = 0.45f, radial_outer = 1.00f, radial_max = 0.28f;
+    const float stone_light = 0.86f;
+    const float fw = (float)VIGNETTE_W, fh = (float)VIGNETTE_H;
+    const float half_diag = 0.5f * hypotf(fw, fh);
+    uint8_t *rgba = calloc((size_t)VIGNETTE_W * (size_t)VIGNETTE_H, 4u);
+    if (!rgba)
+        return MOTECH_ERR_NOMEM;
+    for (int y = 0; y < VIGNETTE_H; ++y) {
+        const float fy = ((float)y + 0.5f) / fh;
+        const float top_t = fminf(fmaxf(fy / top_end, 0.0f), 1.0f);
+        const float top = 1.0f - top_max * (1.0f - top_t * top_t * (3.0f - 2.0f * top_t));
+        const float bot_t = fminf(fmaxf((fy - bottom_start) / (1.0f - bottom_start), 0.0f), 1.0f);
+        const float bottom = 1.0f - bottom_max * (bot_t * bot_t * (3.0f - 2.0f * bot_t));
+        for (int x = 0; x < VIGNETTE_W; ++x) {
+            const float fx = ((float)x + 0.5f) / fw;
+            const float d = hypotf((fx - 0.5f) * fw, (fy - 0.5f) * fh) / half_diag;
+            const float rad_t = fminf(fmaxf((d - radial_inner) / (radial_outer - radial_inner), 0.0f), 1.0f);
+            const float round = 1.0f - radial_max * (rad_t * rad_t * (3.0f - 2.0f * rad_t));
+            const float light = top * bottom * round * stone_light;
+            const long alpha = lroundf(255.0f * (1.0f - light));
+            rgba[((size_t)y * (size_t)VIGNETTE_W + (size_t)x) * 4u + 3u] =
+                (uint8_t)(alpha < 0 ? 0 : (alpha > 255 ? 255 : alpha));
+        }
+    }
+    assets->vignette_rgba = rgba;
+    assets->vignette_image = (MoTechImage){VIGNETTE_W, VIGNETTE_H, rgba};
+    return MOTECH_OK;
+}
+
+/**
+ * Composites the rock and its inset patch into a single seamless texture, then builds the smooth vignette texture.
+ */
+static int build_backdrops(UI_Assets *assets)
+{
+    const MoTechImage *rock = &assets->art[UI_ART_ROCK];
+    const MoTechImage *inset = &assets->art[UI_ART_ROCK_INSET];
+    const size_t bytes = (size_t)rock->width * (size_t)rock->height * 4u;
+    uint8_t *rgba = malloc(bytes);
+    if (!rgba)
+        return MOTECH_ERR_NOMEM;
+    memcpy(rgba, rock->rgba, bytes);
+    const bool subpatch = inset->width < rock->width || inset->height < rock->height;
+    const int ox = subpatch ? ROCK_INSET_X : 0;
+    const int oy = subpatch ? ROCK_INSET_Y : 0;
+    if (inset->width > 0 && inset->height > 0 && (uint32_t)ox < rock->width && (uint32_t)oy < rock->height) {
+        const uint32_t cw = inset->width < rock->width - (uint32_t)ox ? inset->width : rock->width - (uint32_t)ox;
+        const uint32_t ch = inset->height < rock->height - (uint32_t)oy ? inset->height : rock->height - (uint32_t)oy;
+        for (uint32_t y = 0; y < ch; ++y) {
+            for (uint32_t x = 0; x < cw; ++x) {
+                const uint8_t *sp = inset->rgba + ((size_t)y * inset->width + x) * 4u;
+                uint8_t *dp = rgba + ((size_t)((uint32_t)oy + y) * rock->width + ((uint32_t)ox + x)) * 4u;
+                if (sp[3]) {
+                    dp[0] = sp[0];
+                    dp[1] = sp[1];
+                    dp[2] = sp[2];
+                    dp[3] = 255;
+                }
+            }
+        }
+        if (subpatch)
+            bridge_inset_seam(rgba, rock->width, rock->height, ox, oy, ox + (int)cw, oy + (int)ch, ROCK_SEAM_BAND);
+    }
+    assets->rock_rgba = rgba;
+    assets->rock_image = (MoTechImage){rock->width, rock->height, rgba};
+    return build_vignette(assets);
+}
+
+/**
  * Frees every pixel buffer.
  * @param assets the assets
  */
@@ -89,6 +265,8 @@ void UI_AssetsFree(UI_Assets *assets)
     Pack_ImageFree(&assets->font_pixels);
     for (int i = 0; i < UI_ART_COUNT; i++)
         Pack_ImageFree(&assets->art_pixels[i]);
+    free(assets->rock_rgba);
+    free(assets->vignette_rgba);
     for (int i = 0; i < assets->image_count; i++) {
         Pack_ImageFree(&assets->images[i].pixels);
         free(assets->images[i].composed);
@@ -139,6 +317,8 @@ int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
             assets->art[i] = (MoTechImage){assets->art_pixels[i].width, assets->art_pixels[i].height,
                                            assets->art_pixels[i].rgba};
     }
+    if (status == MOTECH_OK)
+        status = build_backdrops(assets);
     if (status != MOTECH_OK) {
         UI_AssetsFree(assets);
         return status;
@@ -203,9 +383,11 @@ int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage 
         assets->art[i] = art[i];
     }
     assets->font_image = *font_atlas;
-    const int status = UI_FontInit(&assets->font, &assets->font_image, font_widths);
+    int status = UI_FontInit(&assets->font, &assets->font_image, font_widths);
+    if (status == MOTECH_OK)
+        status = build_backdrops(assets);
     if (status != MOTECH_OK) {
-        free(assets);
+        UI_AssetsFree(assets);
         return status;
     }
     *out = assets;
@@ -368,6 +550,16 @@ const MoTechImage *UI_AssetsBackdrop(const UI_Assets *assets, UI_AssetsArt which
     if (!assets || which < 0 || which >= UI_ART_COUNT)
         return nullptr;
     return &assets->art[which];
+}
+
+const MoTechImage *UI_AssetsRock(const UI_Assets *assets)
+{
+    return assets && assets->rock_rgba ? &assets->rock_image : nullptr;
+}
+
+const MoTechImage *UI_AssetsVignette(const UI_Assets *assets)
+{
+    return assets && assets->vignette_rgba ? &assets->vignette_image : nullptr;
 }
 
 /**

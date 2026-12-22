@@ -114,6 +114,20 @@ const MoTechImage *UI_AssetsImage(const UI_Assets *assets, const char *key);
 const MoTechImage *UI_AssetsBackdrop(const UI_Assets *assets, UI_AssetsArt which);
 
 /**
+ * The composited seamless rock image with the inset patched and seam-bridged.
+ * @behavior Returns the single rock image ready to sample with linear filtering without edge seams.
+ * @invariant The image lives as long as the assets. nullptr when assets is missing.
+ */
+const MoTechImage *UI_AssetsRock(const UI_Assets *assets);
+
+/**
+ * The smooth continuous title vignette texture.
+ * @behavior Returns the precomputed black-alpha vignette covering the title rock under linear filtering.
+ * @invariant The image lives as long as the assets. nullptr when assets is missing.
+ */
+const MoTechImage *UI_AssetsVignette(const UI_Assets *assets);
+
+/**
  * The font of the atlas.
  * @behavior Returns the font bound to the atlas.
  * @invariant The font lives as long as the assets.

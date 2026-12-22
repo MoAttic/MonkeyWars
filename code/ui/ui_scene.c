@@ -30,18 +30,8 @@ typedef struct Frame {
     bool have;
 } Frame;
 
-/** The vignette of the title rock, from the cartridge's kTitleVignette: fractions of the window height from the top. */
-typedef struct TitleVignette {
-    float top_end, top_max, bottom_start, bottom_max, radial_inner, radial_outer, radial_max;
-} TitleVignette;
-
-static const TitleVignette k_title_vignette = {0.30f, 0.85f, 0.60f, 0.88f, 0.45f, 1.00f, 0.28f};
-/** The rock is laid a little under its own brightness so the title wears calm stone. */
-static const float k_title_stone_light = 0.86f;
 /** The wallpaper keeps this share of the rock's height overflow above the window. */
 static const float k_wallpaper_bias = 0.85f;
-/** The title vignette is cut into this many cells. */
-enum { TITLE_VIGNETTE_COLS = 32, TITLE_VIGNETTE_ROWS = 18 };
 /** The menu ticks of one second of the focus pulse. */
 enum { PULSE_TICKS = 60 };
 
@@ -687,32 +677,7 @@ static int draw_part(const MoTechRendererApi *r, const MoTechImage *image, MoTec
 }
 
 /**
- * The light the title vignette leaves at a window position, the port of the cartridge's TitleVignetteShade.
- * @return the light, 0 to 1
- * @param x the x as a fraction from the left
- * @param y the y as a fraction from the top
- * @param w the target width
- * @param h the target height
- */
-static float title_shade(float x, float y, float w, float h)
-{
-    const TitleVignette *v = &k_title_vignette;
-    const float top_t = fminf(fmaxf(y / v->top_end, 0.0f), 1.0f);
-    const float top = 1.0f - v->top_max * (1.0f - top_t * top_t * (3.0f - 2.0f * top_t));
-    const float bot_t = fminf(fmaxf((y - v->bottom_start) / (1.0f - v->bottom_start), 0.0f), 1.0f);
-    const float bottom = 1.0f - v->bottom_max * (bot_t * bot_t * (3.0f - 2.0f * bot_t));
-    const float d = hypotf((x - 0.5f) * w, (y - 0.5f) * h) / (0.5f * hypotf(w, h));
-    const float rad_t = fminf(fmaxf((d - v->radial_inner) / (v->radial_outer - v->radial_inner), 0.0f), 1.0f);
-    const float round = 1.0f - v->radial_max * (rad_t * rad_t * (3.0f - 2.0f * rad_t));
-    return top * bottom * round;
-}
-
-/** Where the cartridge's 67x73 rock inset sits inside the 284x183 rock (cols 18..85, rows 128..201 of rows 18..201). */
-static const float k_rock_inset_x = 18.0f;
-static const float k_rock_inset_y = 110.0f;
-
-/**
- * Draws the rock zoomed to cover with its inset patch placed at its cartridge coordinates under the same zoom.
+ * Draws the seamless composited rock zoomed to cover the target with no inset seam.
  * @return a MoTechStatus
  * @param assets the assets
  * @param r the r
@@ -720,36 +685,16 @@ static const float k_rock_inset_y = 110.0f;
  */
 static int draw_rock(const UI_Assets *assets, const MoTechRendererApi *r, MwuiRect whole)
 {
-    const MoTechImage *rock = UI_AssetsBackdrop(assets, UI_ART_ROCK);
-    const MoTechImage *inset = UI_AssetsBackdrop(assets, UI_ART_ROCK_INSET);
+    const MoTechImage *rock = UI_AssetsRock(assets);
     if (!rock || rock->width == 0 || rock->height == 0)
         return MOTECH_ERR_NOT_FOUND;
     const float ww = whole.x1 - whole.x0, wh = whole.y1 - whole.y0;
-    const float rw = (float)rock->width, rh = (float)rock->height;
-    const MoTechRect part = cover_part(rw, rh, ww, wh, k_wallpaper_bias);
-    const int status = draw_part(r, rock, part, whole);
-    if (status != MOTECH_OK)
-        return status;
-    if (!inset || inset->width == 0 || inset->height == 0)
-        return MOTECH_ERR_NOT_FOUND;
-    const float src_x0 = part.x * rw, src_y0 = part.y * rh;
-    const float src_w = part.w * rw, src_h = part.h * rh;
-    const float ox = (inset->width < rock->width || inset->height < rock->height) ? k_rock_inset_x : 0.0f;
-    const float oy = (inset->width < rock->width || inset->height < rock->height) ? k_rock_inset_y : 0.0f;
-    const float ix0 = fmaxf(ox, src_x0), ix1 = fminf(ox + (float)inset->width, src_x0 + src_w);
-    const float iy0 = fmaxf(oy, src_y0), iy1 = fminf(oy + (float)inset->height, src_y0 + src_h);
-    if (!(ix1 > ix0) || !(iy1 > iy0))
-        return MOTECH_OK;
-    const MoTechQuad q = {.dst = {whole.x0 + (ix0 - src_x0) / src_w * ww, whole.y0 + (iy0 - src_y0) / src_h * wh,
-                                  (ix1 - ix0) / src_w * ww, (iy1 - iy0) / src_h * wh},
-                          .src = {ix0 - ox, iy0 - oy, ix1 - ix0, iy1 - iy0},
-                          .image = inset,
-                          .color = {255, 255, 255, 255}};
-    return r->draw_quad(r->self, &q);
+    const MoTechRect part = cover_part((float)rock->width, (float)rock->height, ww, wh, k_wallpaper_bias);
+    return draw_part(r, rock, part, whole);
 }
 
 /**
- * Draws the title: the plugged rock zoomed to cover under the vignette, a grid of black cells.
+ * Draws the title: the seamless rock zoomed to cover under the smooth linearly filtered vignette texture.
  * @return a MoTechStatus
  * @param assets the assets
  * @param r the r
@@ -757,24 +702,17 @@ static int draw_rock(const UI_Assets *assets, const MoTechRendererApi *r, MwuiRe
  */
 static int draw_title(const UI_Assets *assets, const MoTechRendererApi *r, MwuiRect whole)
 {
-    const float w = whole.x1 - whole.x0, h = whole.y1 - whole.y0;
     int status = draw_rock(assets, r, whole);
-    for (int row = 0; status == MOTECH_OK && row < TITLE_VIGNETTE_ROWS; ++row) {
-        for (int col = 0; status == MOTECH_OK && col < TITLE_VIGNETTE_COLS; ++col) {
-            const float fx = ((float)col + 0.5f) / (float)TITLE_VIGNETTE_COLS;
-            const float fy = ((float)row + 0.5f) / (float)TITLE_VIGNETTE_ROWS;
-            const float light = title_shade(fx, fy, w, h) * k_title_stone_light;
-            const uint8_t alpha = (uint8_t)lroundf(255.0f * (1.0f - light));
-            if (alpha == 0)
-                continue;
-            const MwuiRect cell = {whole.x0 + w * (float)col / (float)TITLE_VIGNETTE_COLS,
-                                   whole.y0 + h * (float)row / (float)TITLE_VIGNETTE_ROWS,
-                                   whole.x0 + w * (float)(col + 1) / (float)TITLE_VIGNETTE_COLS,
-                                   whole.y0 + h * (float)(row + 1) / (float)TITLE_VIGNETTE_ROWS};
-            status = draw_solid(r, cell, (MoTechColor){0, 0, 0, alpha});
-        }
-    }
-    return status;
+    if (status != MOTECH_OK)
+        return status;
+    const MoTechImage *vignette = UI_AssetsVignette(assets);
+    if (!vignette || vignette->width == 0 || vignette->height == 0)
+        return MOTECH_ERR_NOT_FOUND;
+    const MoTechQuad q = {.dst = {whole.x0, whole.y0, whole.x1 - whole.x0, whole.y1 - whole.y0},
+                          .src = {0.0f, 0.0f, (float)vignette->width, (float)vignette->height},
+                          .image = vignette,
+                          .color = {255, 255, 255, 255}};
+    return r->draw_quad(r->self, &q);
 }
 
 /**
@@ -849,7 +787,7 @@ static int draw_bars(const UI_Assets *assets, const MoTechRendererApi *r, const 
             return MOTECH_ERR_CONTRACT;
         float level = scene->level(scene->user, boxes[i].node->id);
         level = level < 0.0f ? 0.0f : level > 1.0f ? 1.0f : level;
-        const float bar_h = scene->theme->spacing.row_h * scale * 0.5f;
+        const float bar_h = scene->theme->spacing.row_h * scale * 0.62f;
         const float x1 = boxes[i].rect.x1 - pad, x0 = x1 - track_w;
         const float y0 = (boxes[i].rect.y0 + boxes[i].rect.y1 - bar_h) * 0.5f;
         if (!(x1 > x0))
@@ -889,8 +827,11 @@ static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, cons
         if (boxes[i].node->fit == MWUI_FIT_COVER) {
             status = draw_part(r, image, cover_part((float)image->width, (float)image->height, bw, bh, 0.5f), boxes[i].rect);
         } else {
-            const float fit = fminf(bw / (float)image->width, bh / (float)image->height);
-            const float w = (float)image->width * fit, h = (float)image->height * fit;
+            const float px_aspect = boxes[i].node->pixel_aspect > 0.0f ? boxes[i].node->pixel_aspect : 1.0f;
+            const float disp_w = (float)image->width * px_aspect;
+            const float disp_h = (float)image->height;
+            const float fit = fminf(bw / disp_w, bh / disp_h);
+            const float w = disp_w * fit, h = disp_h * fit;
             const MoTechQuad q = {.dst = {boxes[i].rect.x0 + (bw - w) * 0.5f, boxes[i].rect.y0 + (bh - h) * 0.5f, w, h},
                                   .src = {0.0f, 0.0f, (float)image->width, (float)image->height},
                                   .image = image,
@@ -958,25 +899,51 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         const bool row = node->kind == MWUI_CHOICE || node->kind == MWUI_TEXT_ENTRY || meter;
         const MwuiRect rc = boxes[i].rect;
         const bool skinned = mwui_node_skin(node) != MWUI_SKIN_NONE;
-        const float inset_y = skinned ? fminf(2.5f * scale, (rc.y1 - rc.y0) * 0.16f) : 0.0f;
+        const float inset_y = skinned ? fminf(1.5f * scale, (rc.y1 - rc.y0) * 0.10f) : 0.0f;
         const float y0 = rc.y0 + inset_y, y1 = rc.y1 - inset_y;
         const float x_left = row ? rc.x0 + pad : rc.x0, x_right = row ? rc.x1 - pad : rc.x1;
-        const float mid = row ? rc.x0 + (rc.x1 - rc.x0) * 0.55f : x_right;
-        const MoTechColor color = color_of(scene->theme->color[node->disabled ? MWUI_COLOR_TEXT_DISABLED
-                                                              : node->id != 0 && node->id == scene->focus_id
-                                                                  ? MWUI_COLOR_TEXT_FOCUS
-                                                                  : MWUI_COLOR_TEXT]);
+        const float gutter = row ? 4.0f * scale : 0.0f;
+        const char *label_line = node->text_key
+            ? (node->text_key[0] == MWUI_LITERAL_PREFIX ? node->text_key + 1 : scene->text(scene->user, node->text_key))
+            : nullptr;
+        const char *value_line = node->value_key
+            ? (node->value_key[0] == MWUI_LITERAL_PREFIX ? node->value_key + 1 : scene->text(scene->user, node->value_key))
+            : nullptr;
+        if (node->text_key && !label_line)
+            return MOTECH_ERR_NOT_FOUND;
+        if (node->value_key && !value_line)
+            return MOTECH_ERR_NOT_FOUND;
+        float mid = x_right;
+        if (meter) {
+            mid = x_right - track_w;
+        } else if (row && x_right > x_left) {
+            const float avail = x_right - x_left - 2.0f * gutter;
+            const float natural_h = (y1 - y0) * UI_TEXT_CAPITAL;
+            const float lw = label_line ? fmaxf(0.0f, UI_TextMeasure(UI_AssetsFont(assets), label_line, natural_h)) : 0.0f;
+            const float vw = value_line ? fmaxf(0.0f, UI_TextMeasure(UI_AssetsFont(assets), value_line, natural_h)) : 0.0f;
+            if (avail > 0.0f && lw + vw <= avail) {
+                mid = x_left + lw + (avail - lw - vw) * 0.5f + gutter;
+            } else if (lw + vw > 0.0f) {
+                const float share = fminf(fmaxf(lw / (lw + vw), 0.35f), 0.65f);
+                mid = x_left + (x_right - x_left) * share;
+            } else {
+                mid = (x_left + x_right) * 0.5f;
+            }
+        }
+        const MwuiColor text_col = node->disabled ? MWUI_COLOR_TEXT_DISABLED
+                                 : node->plain    ? MWUI_COLOR_TEXT_SUBTLE
+                                 : node->id != 0 && node->id == scene->focus_id ? MWUI_COLOR_TEXT_FOCUS
+                                                                                : MWUI_COLOR_TEXT;
+        const MoTechColor color = color_of(scene->theme->color[text_col]);
         for (int part = 0; part < 2; ++part) {
-            const char *key = part == 0 ? node->text_key : node->value_key;
-            if (!key)
-                continue;
-            const char *line = key[0] == MWUI_LITERAL_PREFIX ? key + 1 : scene->text(scene->user, key);
+            const char *line = part == 0 ? label_line : value_line;
             if (!line)
-                return MOTECH_ERR_NOT_FOUND;
+                continue;
             UI_TextBox box;
             UI_TextAlign align;
             if (part == 0) {
-                box = (UI_TextBox){x_left, y0, row ? mid : x_right, y1};
+                const float lx1 = row ? fmaxf(x_left + 1.0f, mid - gutter) : x_right;
+                box = (UI_TextBox){x_left, y0, lx1, y1};
                 align = !row && (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON || node->kind == MWUI_TABS)
                             ? UI_TEXT_CENTRE
                             : UI_TEXT_LEFT;
@@ -984,7 +951,8 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                 box = (UI_TextBox){x_right - track_w, y0, x_right, y1};
                 align = UI_TEXT_CENTRE;
             } else {
-                box = (UI_TextBox){mid, y0, x_right, y1};
+                const float rx0 = fminf(x_right - 1.0f, mid + gutter);
+                box = (UI_TextBox){rx0, y0, x_right, y1};
                 align = UI_TEXT_RIGHT;
             }
             const float sh = roundf(fmaxf(1.0f, 0.75f * scale));
@@ -1017,6 +985,8 @@ static int draw_skins(const UI_Assets *assets, const MoTechRendererApi *r, const
     for (int i = 0; i < n; ++i) {
         const MwuiRect rc = boxes[i].rect;
         if (!(rc.x1 > rc.x0) || !(rc.y1 > rc.y0))
+            continue;
+        if (boxes[i].node->plain)
             continue;
         const bool focused = boxes[i].focusable && scene->focus_id != 0 && boxes[i].node->id == scene->focus_id;
         MwuiSkin skin = mwui_node_skin(boxes[i].node);

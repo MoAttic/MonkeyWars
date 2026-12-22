@@ -7,7 +7,7 @@ enum { MAX_DEPTH = 32, MAX_CHILDREN = 128 };
 
 MwuiSkin mwui_node_skin(const MwuiNode *node)
 {
-    if (!node)
+    if (!node || node->plain)
         return MWUI_SKIN_NONE;
     if (node->skin != MWUI_SKIN_NONE)
         return node->skin;

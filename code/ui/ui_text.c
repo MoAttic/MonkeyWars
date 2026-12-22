@@ -19,7 +19,8 @@ static bool in_atlas(unsigned char c)
 }
 
 /**
- * The pair factor of the cartridge for a glyph and the one after it.
+ * Optical kerning factor for a glyph pair. The atlas already trims each glyph to its inked columns, so narrow glyphs
+ * (I, i, !, .) and wide glyphs (M, m) keep their natural inked width without double scaling.
  * @param c the glyph
  * @param next the next character, or 0 at the end of the line
  * @return the factor of the advance
@@ -27,15 +28,6 @@ static bool in_atlas(unsigned char c)
 static float pair_factor(char c, char next)
 {
     switch (c) {
-    case 'I':
-    case 'i':
-        return 0.5f;
-    case 'M':
-    case 'm':
-        return 1.2f;
-    case '!':
-    case '.':
-        return 0.4f;
     case 'A':
     case 'a':
         return next == 'T' || next == 't' ? 0.8f : 1.0f;

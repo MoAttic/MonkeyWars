@@ -67,9 +67,9 @@ int UI_FontInit(UI_Font *font, const MoTechImage *atlas, const uint8_t widths[UI
 
 /**
  * The width of a line.
- * @behavior Sums the glyph advances of the line, (width + UI_FONT_TRACKING) times the pair factor of the cartridge
- *           (I and i 0.5, M and m 1.2, ! and . 0.4, A before T 0.8, L before T 0.7), a space is UI_FONT_SPACE, and
- *           scales the sum from atlas pixels to a glyph of glyph_h target pixels.
+ * @behavior Sums the glyph advances of the line, (width + UI_FONT_TRACKING) with optical pair kerning
+ *           (A before T 0.8, L before T 0.7), a space is UI_FONT_SPACE, and scales the sum from atlas pixels to a glyph
+ *           of glyph_h target pixels. Trimmed glyph widths already encode narrow and wide characters.
  * @invariant Returns a negative value for a missing font, a glyph height that is not above zero, or a character outside
  *            the atlas. An empty line is 0.
  */

@@ -118,7 +118,26 @@ static Texel frame_texel(const FrameStyle *s, int x, int y, int w, int h)
     return solid(ramp_at(k_edge_ramp, 7, along(m - 2, E - 4), x, y), 255);
 }
 
-static const FrameStyle k_panel = {16, 0, 1, 0x0C1014u, 232};
+/* Translucent dark-to-amber CRT scanline glass panel with a soft right/bottom drop shadow, matching v1.0.40. */
+static Texel panel_texel(int x, int y, int w, int h)
+{
+    enum { SHADOW = 5, OFFSET = 4 };
+    const int in_glass = x < w - SHADOW && y < h - SHADOW;
+    if (!in_glass) {
+        if (x < OFFSET || y < OFFSET)
+            return (Texel){0, 0, 0, 0};
+        const int dx = x >= w - SHADOW ? x - (w - SHADOW) : 0;
+        const int dy = y >= h - SHADOW ? y - (h - SHADOW) : 0;
+        const int dist = dx > dy ? dx : dy;
+        const unsigned a = dist < SHADOW ? (unsigned)(SHADOW - dist) * 105u / (unsigned)SHADOW : 0u;
+        return (Texel){0, 0, 0, a};
+    }
+    /* Alternating CRT scanline rows: dark warm charcoal and translucent amber glow. */
+    if ((y & 1) == 0)
+        return (Texel){16, 11, 2, 168};
+    return (Texel){58, 38, 6, 162};
+}
+
 static const FrameStyle k_inset = {14, 0, 1, 0x0C1014u, 0}; /* the bay is clear: the backdrop shows through */
 static const FrameStyle k_socket = {10, 1, 0, 0x12181Eu, 255};
 
@@ -192,22 +211,65 @@ typedef struct {
     uint32_t trim;
 } BarStyle;
 
-static const uint32_t k_ramp_button[4] = {0x313131u, 0x292929u, 0x202020u, 0x181818u};
-static const uint32_t k_ramp_button_focus[4] = {0x524A4Au, 0x414141u, 0x393931u, 0x313131u};
-static const uint32_t k_ramp_gold[4] = {0x8A6418u, 0x6A4A14u, 0x4A3410u, 0x3A2A0Cu};
-static const uint32_t k_ramp_fill[3] = {0xF8CC58u, 0xDA9822u, 0xA87418u};
 static const uint32_t k_ramp_track[3] = {0x0C1014u, 0x12181Eu, 0x182028u};
 
 /* Indexed by skin, for the bar skins. */
 static const BarStyle k_bar[MWUI_SKIN_COUNT] = {
-    [MWUI_SKIN_BUTTON] = {k_ramp_button, 4, 0xE0, 0, 40, AMBER_INNER},
-    [MWUI_SKIN_BUTTON_FOCUS] = {k_ramp_button_focus, 4, 0xF0, 0, 90, AMBER_INNER},
-    [MWUI_SKIN_FOCUS_BAR] = {k_ramp_gold, 4, 0xD8, 0, 100, AMBER_OUTER},
-    [MWUI_SKIN_TAB] = {k_ramp_button, 4, 0xE0, 0, 70, AMBER_INNER},
-    [MWUI_SKIN_SLIDER_TRACK] = {k_ramp_track, 3, 0xE8, 1, 0, 0},
-    [MWUI_SKIN_SLIDER_FILL] = {k_ramp_fill, 3, 0xF0, 0, 0, 0},
     [MWUI_SKIN_SCROLL_TRACK] = {k_ramp_track, 3, 0xE8, 1, 0, 0},
 };
+
+/* Resting rows draw no box over the scanline glass. */
+static Texel clear_texel(void)
+{
+    return (Texel){0, 0, 0, 0};
+}
+
+/* Soft translucent warm amber glow bar under the focused row. */
+static Texel focus_glow_texel(int x, int y, int w, int h, unsigned peak_alpha)
+{
+    const int cx = imin(x, w - 1 - x);
+    const int cy = imin(y, h - 1 - y);
+    const unsigned vx = cx >= 6 ? 255u : (unsigned)(cx + 1) * 255u / 7u;
+    const unsigned vy = cy >= 2 ? 255u : (unsigned)(cy + 1) * 255u / 3u;
+    const unsigned a = (peak_alpha * vx * vy) / (255u * 255u);
+    return (Texel){218, 152, 34, a};
+}
+
+/* Thin amber-outlined slider track with a dark translucent interior. */
+static Texel slider_track_texel(int x, int y, int w, int h)
+{
+    if (x == 0 || y == 0 || x == w - 1 || y == h - 1)
+        return solid(AMBER_INNER, 230);
+    return (Texel){16, 10, 3, 150};
+}
+
+/* Smooth translucent amber fill that keeps a 1-texel clear margin inside the slider track border. */
+static Texel slider_fill_texel(int x, int y, int w, int h)
+{
+    if (x == 0 || y == 0 || x == w - 1 || y == h - 1)
+        return (Texel){0, 0, 0, 0};
+    const unsigned t = h > 3 ? (unsigned)(y - 1) * 255u / (unsigned)(h - 3) : 0u;
+    const unsigned r = (216u * (255u - t) + 143u * t) / 255u;
+    const unsigned g = (152u * (255u - t) + 90u * t) / 255u;
+    const unsigned b = (40u * (255u - t) + 16u * t) / 255u;
+    return (Texel){r, g, b, 192};
+}
+
+/* The tab selector: transparent body, filled amber left/right chevrons and a subtle bottom hairline. */
+static Texel tab_texel(int x, int y, int w, int h)
+{
+    const int mid_y = (h - 2) / 2;
+    const int dy = y > mid_y ? y - mid_y : mid_y - y;
+    const int from_left = x - 2;
+    const int from_right = (w - 3) - x;
+    if (from_left >= 0 && from_left <= 4 && dy <= from_left)
+        return solid(0xFFD040u, 255);
+    if (from_right >= 0 && from_right <= 4 && dy <= from_right)
+        return solid(0xFFD040u, 255);
+    if (y == h - 1)
+        return solid(AMBER_INNER, 130);
+    return (Texel){0, 0, 0, 0};
+}
 
 /* The brushed streak of a row: a fixed pseudo random shift of the ramp position, the same across the whole row. */
 static unsigned streak(int y)
@@ -235,17 +297,6 @@ static Texel bar_texel(const BarStyle *s, int x, int y, int w, int h)
     return body;
 }
 
-/* The tab selector's chevrons: a "<" in the left cap and a ">" in the right, in the gold trim, two texels thick. */
-static Texel tab_chevron(Texel under, int x, int y, int w)
-{
-    const int side = x < w / 2 ? x : w - 1 - x;
-    const int dy = y > 14 ? y - 14 : 14 - y;
-    const int arm = (side - 2) * 2;
-    if (side >= 2 && side <= 6 && y >= 4 && (dy == arm || dy == arm + 1))
-        return solid(AMBER_INNER, 255);
-    return under;
-}
-
 size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t capacity)
 {
     const MwuiSkinSpec *spec = mwui_theme_skin(theme, skin);
@@ -259,7 +310,7 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
             Texel t;
             switch (skin) {
             case MWUI_SKIN_PANEL:
-                t = frame_texel(&k_panel, x, y, spec->width, spec->height);
+                t = panel_texel(x, y, spec->width, spec->height);
                 break;
             case MWUI_SKIN_FRAME_INSET:
                 t = frame_texel(&k_inset, x, y, spec->width, spec->height);
@@ -283,13 +334,23 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
                 t = solid(CON_NOTCH, 153); /* the grip bar, 60 percent */
                 break;
             case MWUI_SKIN_TAB:
-                t = tab_chevron(bar_texel(&k_bar[skin], x, y, spec->width, spec->height), x, y, spec->width);
+                t = tab_texel(x, y, spec->width, spec->height);
                 break;
             case MWUI_SKIN_BUTTON:
+                t = clear_texel();
+                break;
             case MWUI_SKIN_BUTTON_FOCUS:
+                t = focus_glow_texel(x, y, spec->width, spec->height, 36);
+                break;
             case MWUI_SKIN_FOCUS_BAR:
+                t = focus_glow_texel(x, y, spec->width, spec->height, 64);
+                break;
             case MWUI_SKIN_SLIDER_TRACK:
+                t = slider_track_texel(x, y, spec->width, spec->height);
+                break;
             case MWUI_SKIN_SLIDER_FILL:
+                t = slider_fill_texel(x, y, spec->width, spec->height);
+                break;
             case MWUI_SKIN_SCROLL_TRACK:
                 t = bar_texel(&k_bar[skin], x, y, spec->width, spec->height);
                 break;

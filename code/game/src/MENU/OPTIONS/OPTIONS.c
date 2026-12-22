@@ -56,6 +56,8 @@ static int row_turn(int owner, const OptRow *row, int delta) {
  * @return MOTECH_OK or the first negative status.
  */
 static int page_leave(int owner) {
+    const OptPage *page = Options_PageFind(owner);
+    Options_TabReset(page);
     int status = Options_Save();
     if (status != MOTECH_OK)
         return status;
@@ -77,6 +79,13 @@ int G_MenuOptionsAction(int owner, const MwuiAction *action) {
         break;
     default:
         return MOTECH_ERR_INVALID;
+    }
+    if (action->id == OPT_TAB_ID && page->tab_count > 0) {
+        const int delta = action->kind == MWUI_ACT_ADJUST ? action->delta : 1;
+        int status = Options_TabAdjust(page, delta);
+        if (status != MOTECH_OK)
+            return status;
+        return UI_ScreenRefresh(owner);
     }
     if (action->id < 1 || action->id > page->count)
         return MOTECH_ERR_INVALID;

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The thirteen options page tables and the one builder and adjuster that serve them.
+ * @module The options page tables (matching v1.0.40 hierarchy and tabs) and the builder and adjuster that serve them.
  */
 #include "ui/screens/options_rows.h"
 
@@ -20,7 +20,13 @@ static const char *const k_two_player[] = {"SIDE BY SIDE", "STACKED", nullptr};
 static const char *const k_three_player[] = {"QUARTERS", "THIRDS", nullptr};
 static const char *const k_window[] = {"WINDOWED", "BORDERLESS", "FULLSCREEN", nullptr};
 static const char *const k_aspect[] = {"AUTO", "4:3", "16:9", "16:10", "21:9", nullptr};
-static const char *const k_filter[] = {"NEAREST", "LINEAR", "SMOOTH", nullptr};
+static const char *const k_filter[] = {"N64 3-POINT", "SMOOTH (BILINEAR)", "SHARP (NEAREST)", nullptr};
+static const char *const k_msaa[] = {"OFF", "2X", "4X", "8X", nullptr};
+static const char *const k_msaa_values[] = {"0", "2", "4", "8", nullptr};
+static const char *const k_renderer[] = {"AUTO", "OPENGL", "VULKAN", "SOFTWARE", nullptr};
+static const char *const k_renderer_values[] = {"auto", "opengl", "vulkan", "software", nullptr};
+static const char *const k_fov[] = {"ORIGINAL", "70", "75", "80", "85", "90", "95", "100", "105", "110", nullptr};
+static const char *const k_fov_values[] = {"0", "70", "75", "80", "85", "90", "95", "100", "105", "110", nullptr};
 static const char *const k_lighting[] = {"OFF", "VERTEX", "FULL", nullptr};
 static const char *const k_shadow[] = {"OFF", "LOW", "MEDIUM", "HIGH", nullptr};
 static const char *const k_weapons[] = {"ORIGINAL", "ENHANCED", "REMASTERED", nullptr};
@@ -28,35 +34,49 @@ static const char *const k_channels[] = {"AUTO", "MONO", "STEREO", "5.1", "7.1",
 static const char *const k_channel_values[] = {"auto", "mono", "stereo", "5.1", "7.1", nullptr};
 static const char *const k_spatial[] = {"OFF", "HRTF", "SURROUND", nullptr};
 static const char *const k_spatial_values[] = {"off", "hrtf", "surround", nullptr};
+static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "INTERFACE"};
+static const char *const k_game_tabs[] = {"MATCH", "GENERAL", "N64"};
 
-#define LABEL(text) {.kind = OPT_ROW_LABEL, .caption = (text)}
-#define OPT_TOGGLE(text, name) {.kind = OPT_ROW_TOGGLE, .caption = (text), .cvar = (name), .labels = k_onoff}
+#define LABEL(text) {.kind = OPT_ROW_LABEL, .caption = (text), .section = -1}
+#define OPT_TOGGLE(text, name) {.kind = OPT_ROW_TOGGLE, .caption = (text), .cvar = (name), .labels = k_onoff, .section = -1}
 #define OPT_RANGE(text, name, lo, hi, by) \
-    {.kind = OPT_ROW_RANGE, .caption = (text), .cvar = (name), .min = (lo), .max = (hi), .step = (by)}
-#define FRACTION(text, name) {.kind = OPT_ROW_FRACTION, .caption = (text), .cvar = (name)}
-#define OPT_CHOICE(text, name, list) {.kind = OPT_ROW_CHOICE, .caption = (text), .cvar = (name), .labels = (list)}
+    {.kind = OPT_ROW_RANGE, .caption = (text), .cvar = (name), .min = (lo), .max = (hi), .step = (by), .section = -1}
+#define FRACTION(text, name) {.kind = OPT_ROW_FRACTION, .caption = (text), .cvar = (name), .section = -1}
+#define OPT_CHOICE(text, name, list) \
+    {.kind = OPT_ROW_CHOICE, .caption = (text), .cvar = (name), .labels = (list), .section = -1}
 #define CHOICE_TEXT(text, name, list, texts) \
-    {.kind = OPT_ROW_CHOICE, .caption = (text), .cvar = (name), .labels = (list), .values = (texts)}
-#define CHEAT(text, index) {.kind = OPT_ROW_CHEAT, .caption = (text), .target = (index), .labels = k_onoff}
-#define LINK(text, owner) {.kind = OPT_ROW_LINK, .caption = (text), .target = (owner)}
-#define SAVE(text) {.kind = OPT_ROW_SAVE, .caption = (text)}
-#define BACK {.kind = OPT_ROW_BACK, .caption = "BACK"}
+    {.kind = OPT_ROW_CHOICE, .caption = (text), .cvar = (name), .labels = (list), .values = (texts), .section = -1}
+#define SEC_LABEL(sec, text) {.kind = OPT_ROW_LABEL, .caption = (text), .section = (sec)}
+#define SEC_TOGGLE(sec, text, name) \
+    {.kind = OPT_ROW_TOGGLE, .caption = (text), .cvar = (name), .labels = k_onoff, .section = (sec)}
+#define SEC_RANGE(sec, text, name, lo, hi, by, pct) \
+    {.kind = OPT_ROW_RANGE, .caption = (text), .cvar = (name), .min = (lo), .max = (hi), .step = (by), \
+     .section = (sec), .percent = (pct)}
+#define SEC_CHOICE(sec, text, name, list) \
+    {.kind = OPT_ROW_CHOICE, .caption = (text), .cvar = (name), .labels = (list), .section = (sec)}
+#define SEC_CHOICE_TEXT(sec, text, name, list, texts) \
+    {.kind = OPT_ROW_CHOICE, .caption = (text), .cvar = (name), .labels = (list), .values = (texts), .section = (sec)}
+#define CHEAT(text, index) {.kind = OPT_ROW_CHEAT, .caption = (text), .target = (index), .labels = k_onoff, .section = -1}
+#define LINK(text, owner) {.kind = OPT_ROW_LINK, .caption = (text), .target = (owner), .section = -1}
+#define SAVE(text) {.kind = OPT_ROW_SAVE, .caption = (text), .section = -1}
+#define BACK {.kind = OPT_ROW_BACK, .caption = "GO BACK", .section = -1}
 
 static const OptRow k_archive_rows[] = {
-    OPT_CHOICE("BLOOD COLOR", "g_bloodColor", k_blood),
-    OPT_CHOICE("TWO PLAYER SCREEN", "g_twoPlayerLayout", k_two_player),
-    OPT_RANGE("GAMMA", "r_brightness", 0, 100, 5),
-    OPT_TOGGLE("EXPANSION PAK", SYS_CVAR_EXPANSION_PAK),
+    OPT_CHOICE("BLOOD COLOR:", "g_bloodColor", k_blood),
+    OPT_CHOICE("TWO PLAYER SCREEN:", "g_twoPlayerLayout", k_two_player),
+    {.kind = OPT_ROW_RANGE, .caption = "GAMMA:", .cvar = "r_brightness", .min = 0, .max = 100, .step = 5,
+     .section = -1, .percent = true},
+    OPT_TOGGLE("EXPANSION PAK:", SYS_CVAR_EXPANSION_PAK),
     BACK,
 };
 static const OptRow k_volume_rows[] = {
-    FRACTION("EFFECTS", MOTECH_CVAR_S_VOLUME),
-    FRACTION("MUSIC", MOTECH_CVAR_S_MUSICVOLUME),
+    FRACTION("SOUND:", MOTECH_CVAR_S_VOLUME),
+    FRACTION("MUSIC:", MOTECH_CVAR_S_MUSICVOLUME),
     BACK,
 };
 static const OptRow k_popup_rows[] = {
-    FRACTION("EFFECTS", MOTECH_CVAR_S_VOLUME),
-    FRACTION("MUSIC", MOTECH_CVAR_S_MUSICVOLUME),
+    FRACTION("SOUND:", MOTECH_CVAR_S_VOLUME),
+    FRACTION("MUSIC:", MOTECH_CVAR_S_MUSICVOLUME),
     SAVE("APPLY"),
     BACK,
 };
@@ -68,54 +88,74 @@ static const OptRow k_cheat_rows[] = {
     BACK,
 };
 static const OptRow k_options_rows[] = {
-    LINK("VIDEO", 20002),
-    LINK("SOUND", 20028),
+    LINK("VIDEO OPTIONS", 20002),
+    LINK("SOUND OPTIONS", 20028),
     LINK("PLAYER OPTIONS", 20004),
-    LINK("GAME", 20005),
+    LINK("GAME OPTIONS", 20005),
     LINK("CHEATS", 20032),
-    LINK("CREDITS", 20033),
     BACK,
 };
 static const OptRow k_video_rows[] = {
-    OPT_CHOICE("WINDOW MODE", SYS_CVAR_FULLSCREEN, k_window),
-    OPT_RANGE("RENDER SCALE", SYS_CVAR_RENDER_SCALE, 1, 200, 5),
-    OPT_CHOICE("ASPECT RATIO", SYS_CVAR_ASPECT_RATIO, k_aspect),
-    OPT_TOGGLE("FRAME INTERPOLATION", SYS_CVAR_FPS_UNLOCK),
-    OPT_TOGGLE("VSYNC", SYS_CVAR_VSYNC),
-    OPT_TOGGLE("VARIABLE REFRESH", SYS_CVAR_VRR),
-    OPT_RANGE("BRIGHTNESS", "r_brightness", 0, 100, 5),
-    OPT_RANGE("ANTIALIASING", "r_msaa", 0, 8, 2),
-    LINK("ADVANCED VIDEO", 20007),
+    /* Tab 0: DISPLAY */
+    SEC_CHOICE(0, "DISPLAY MODE:", SYS_CVAR_FULLSCREEN, k_window),
+    SEC_RANGE(0, "RENDER SCALE:", SYS_CVAR_RENDER_SCALE, 1, 200, 5, true),
+    SEC_CHOICE(0, "ASPECT RATIO:", SYS_CVAR_ASPECT_RATIO, k_aspect),
+    SEC_TOGGLE(0, "VSYNC:", SYS_CVAR_VSYNC),
+    SEC_TOGGLE(0, "VARIABLE REFRESH:", SYS_CVAR_VRR),
+    SEC_RANGE(0, "MONITOR:", SYS_CVAR_DISPLAY, 0, SYS_DISPLAY_MAX, 1, false),
+    /* Tab 1: GRAPHICS */
+    SEC_RANGE(1, "BRIGHTNESS:", "r_brightness", 0, 100, 5, true),
+    SEC_CHOICE(1, "TEXTURE FILTER:", "r_textureFilter", k_filter),
+    SEC_CHOICE_TEXT(1, "ANTI-ALIASING:", "r_msaa", k_msaa, k_msaa_values),
+    SEC_TOGGLE(1, "DYNAMIC LIGHTING:", "r_dynamicLighting"),
+    SEC_CHOICE(1, "WEAPON DETAIL:", "g_weaponModels", k_weapons),
+    SEC_CHOICE_TEXT(1, "RENDERER:", SYS_CVAR_RENDERER, k_renderer, k_renderer_values),
+    SEC_CHOICE_TEXT(1, "FIELD OF VIEW:", "r_fov", k_fov, k_fov_values),
+    SEC_LABEL(1, "ENHANCED OPTIONS"),
+    {.kind = OPT_ROW_TOGGLE, .caption = "THREADED PRESENT (EXPERIMENTAL)", .cvar = SYS_CVAR_SMP,
+     .labels = k_onoff, .section = 1, .experimental = true},
+    /* Tab 2: INTERFACE */
+    SEC_TOGGLE(2, "FPS COUNTER:", "r_showFps"),
+    SEC_TOGGLE(2, "HUD CORNERS:", "r_hudCorners"),
+    SEC_TOGGLE(2, "MENU CURSOR:", "ui_menuCursor"),
+    SEC_TOGGLE(2, "SMOOTH MENU FILTER:", "ui_smoothFilter"),
     BACK,
 };
 static const OptRow k_game_rows[] = {
-    OPT_TOGGLE("SKIP INTRO", "g_skipIntro"),
-    OPT_TOGGLE("FLYOVER RUN", "g_flyoverRun"),
-    OPT_TOGGLE("FRAG TAG BUG", "g_fragTagBug"),
-    OPT_TOGGLE("CENSORED MODELS", "g_censoredModels"),
-    OPT_CHOICE("WEAPON MODELS", "g_weaponModels", k_weapons),
-    OPT_CHOICE("THREE PLAYER LAYOUT", "g_threePlayerLayout", k_three_player),
-    OPT_TOGGLE("ENHANCED MENUS", "ui_enhancedMenus"),
+    /* Tab 0: MATCH */
+    SEC_CHOICE(0, "BLOOD COLOR:", "g_bloodColor", k_blood),
+    SEC_CHOICE(0, "2 PLAYER LAYOUT:", "g_twoPlayerLayout", k_two_player),
+    SEC_CHOICE(0, "3 PLAYER LAYOUT:", "g_threePlayerLayout", k_three_player),
+    SEC_TOGGLE(0, "FRAG TAG BUG:", "g_fragTagBug"),
+    /* Tab 1: GENERAL */
+    SEC_TOGGLE(1, "SKIP INTRO:", "g_skipIntro"),
+    SEC_TOGGLE(1, "FLYOVER RUN:", "g_flyoverRun"),
+    SEC_TOGGLE(1, "CENSORED MODELS:", "g_censoredModels"),
+    SEC_CHOICE(1, "WEAPON MODELS:", "g_weaponModels", k_weapons),
+    SEC_TOGGLE(1, "ENHANCED MENUS:", "ui_enhancedMenus"),
+    /* Tab 2: N64 */
+    SEC_TOGGLE(2, "EXPANSION PAK:", SYS_CVAR_EXPANSION_PAK),
     BACK,
 };
 static const OptRow k_advanced_rows[] = {
-    OPT_CHOICE("TEXTURE FILTER", "r_textureFilter", k_filter),
-    OPT_TOGGLE("DYNAMIC LIGHTING", "r_dynamicLighting"),
-    OPT_CHOICE("LIGHTING MODE", "r_lightingMode", k_lighting),
-    OPT_CHOICE("SHADOW QUALITY", "r_shadowQuality", k_shadow),
-    OPT_TOGGLE("SHOW FPS", "r_showFps"),
-    OPT_TOGGLE("HUD CORNERS", "r_hudCorners"),
-    OPT_TOGGLE("SMOOTH MENU FILTER", "ui_smoothFilter"),
-    LABEL("ENHANCED OPTIONS"),
-    {.kind = OPT_ROW_TOGGLE, .caption = "THREADED PRESENT (EXPERIMENTAL)", .cvar = SYS_CVAR_SMP,
-     .labels = k_onoff, .experimental = true},
+    OPT_CHOICE("TEXTURE FILTER:", "r_textureFilter", k_filter),
+    OPT_TOGGLE("DYNAMIC LIGHTING:", "r_dynamicLighting"),
+    OPT_CHOICE("LIGHTING MODE:", "r_lightingMode", k_lighting),
+    OPT_CHOICE("SHADOW QUALITY:", "r_shadowQuality", k_shadow),
+    OPT_TOGGLE("SHOW FPS:", "r_showFps"),
+    OPT_TOGGLE("HUD CORNERS:", "r_hudCorners"),
+    OPT_TOGGLE("SMOOTH MENU FILTER:", "ui_smoothFilter"),
     BACK,
 };
 static const OptRow k_sound_rows[] = {
-    FRACTION("EFFECTS", MOTECH_CVAR_S_VOLUME),
-    FRACTION("MUSIC", MOTECH_CVAR_S_MUSICVOLUME),
-    CHOICE_TEXT("SPEAKERS", SYS_CVAR_AUDIO_CHANNELS, k_channels, k_channel_values),
-    CHOICE_TEXT("SPATIAL", SYS_CVAR_AUDIO_SPATIAL, k_spatial, k_spatial_values),
+    FRACTION("MUSIC:", MOTECH_CVAR_S_MUSICVOLUME),
+    FRACTION("SOUND:", MOTECH_CVAR_S_VOLUME),
+    LINK("AUDIO OUTPUT >", 20034),
+    BACK,
+};
+static const OptRow k_sound_output_rows[] = {
+    CHOICE_TEXT("SPEAKER LAYOUT:", SYS_CVAR_AUDIO_CHANNELS, k_channels, k_channel_values),
+    CHOICE_TEXT("SPATIAL AUDIO:", SYS_CVAR_AUDIO_SPATIAL, k_spatial, k_spatial_values),
     BACK,
 };
 static const OptRow k_cheats_rows[] = {
@@ -123,8 +163,8 @@ static const OptRow k_cheats_rows[] = {
     CHEAT("CHEAT TWO", 1),
     CHEAT("CHEAT THREE", 2),
     CHEAT("CHEAT FOUR", 3),
-    OPT_TOGGLE("ENABLE ALL CHEATS", "g_enableAllCheats"),
-    OPT_TOGGLE("ENABLE ALL UNLOCKS", "g_enableAllUnlocks"),
+    OPT_TOGGLE("ENABLE ALL CHEATS:", "g_enableAllCheats"),
+    OPT_TOGGLE("ENABLE ALL UNLOCKS:", "g_enableAllUnlocks"),
     LINK("CREDITS", 20033),
     BACK,
 };
@@ -134,22 +174,27 @@ static const OptRow k_credits_rows[] = {
     BACK,
 };
 
-#define PAGE(id, label, title, rows) {id, label, title, rows, (int)(sizeof(rows) / sizeof((rows)[0]))}
+#define PAGE(id, label, title, width, rows) \
+    {id, label, title, nullptr, 0, (width), rows, (int)(sizeof(rows) / sizeof((rows)[0]))}
+#define TAB_PAGE(id, label, tabs_arr, width, rows) \
+    {id, label, nullptr, (tabs_arr), (int)(sizeof(tabs_arr) / sizeof((tabs_arr)[0])), (width), rows, \
+     (int)(sizeof(rows) / sizeof((rows)[0]))}
 
 static const OptPage k_pages[] = {
-    PAGE(4, "Archive options", "OPTIONS", k_archive_rows),
-    PAGE(6, "Volume options", "VOLUME", k_volume_rows),
-    PAGE(13, "Volume sliders", "VOLUME", k_popup_rows),
-    PAGE(28, "Cheats archive", "CHEATS", k_cheat_rows),
-    PAGE(20001, "Options", "OPTIONS", k_options_rows),
-    PAGE(20002, "Video options", "VIDEO", k_video_rows),
-    PAGE(20005, "Game options", "GAME", k_game_rows),
-    PAGE(20007, "Advanced video", "ADVANCED VIDEO", k_advanced_rows),
-    PAGE(20028, "Sound options", "SOUND", k_sound_rows),
-    PAGE(20029, "Sound apply confirmation", "APPLY SOUND CHANGES", k_popup_rows),
-    PAGE(20030, "Apply changes confirmation", "APPLY CHANGES", k_popup_rows),
-    PAGE(20032, "Cheats", "CHEATS", k_cheats_rows),
-    PAGE(20033, "Credits", "CREDITS", k_credits_rows),
+    PAGE(4, "Archive options", "OPTIONS", 280.0f, k_archive_rows),
+    PAGE(6, "Volume options", "VOLUME", 260.0f, k_volume_rows),
+    PAGE(13, "Volume sliders", "VOLUME", 260.0f, k_popup_rows),
+    PAGE(28, "Cheats archive", "CHEATS", 240.0f, k_cheat_rows),
+    PAGE(20001, "Options", nullptr, 180.0f, k_options_rows),
+    TAB_PAGE(20002, "Video options", k_video_tabs, 300.0f, k_video_rows),
+    TAB_PAGE(20005, "Game options", k_game_tabs, 290.0f, k_game_rows),
+    PAGE(20007, "Advanced video", "ADVANCED VIDEO", 290.0f, k_advanced_rows),
+    PAGE(20028, "Sound options", "SOUND OPTIONS", 260.0f, k_sound_rows),
+    PAGE(20029, "Sound apply confirmation", "APPLY SOUND CHANGES", 260.0f, k_popup_rows),
+    PAGE(20030, "Apply changes confirmation", "APPLY CHANGES", 260.0f, k_popup_rows),
+    PAGE(20032, "Cheats", "CHEATS", 260.0f, k_cheats_rows),
+    PAGE(20033, "Credits", "CREDITS", 220.0f, k_credits_rows),
+    PAGE(20034, "Audio output", "AUDIO OUTPUT", 280.0f, k_sound_output_rows),
 };
 
 /** The live node storage of one page. */
@@ -163,6 +208,7 @@ typedef struct OptBuilt {
 static OptBinding s_bind;
 static bool s_bound;
 static OptBuilt s_built[sizeof k_pages / sizeof k_pages[0]];
+static int s_tab[sizeof k_pages / sizeof k_pages[0]];
 
 int Options_Bind(const OptBinding *binding) {
     if (!binding || !binding->cvars || !binding->config)
@@ -183,6 +229,24 @@ int Options_PageCount(void) { return (int)(sizeof k_pages / sizeof k_pages[0]); 
 
 const OptPage *Options_PageAt(int index) {
     return index >= 0 && index < Options_PageCount() ? &k_pages[index] : nullptr;
+}
+
+int Options_TabAdjust(const OptPage *page, int delta) {
+    if (!page || page->tab_count <= 0 || (delta != -1 && delta != 1))
+        return MOTECH_ERR_INVALID;
+    const ptrdiff_t slot = page - k_pages;
+    if (slot < 0 || slot >= Options_PageCount())
+        return MOTECH_ERR_INVALID;
+    s_tab[slot] = (s_tab[slot] + delta + page->tab_count) % page->tab_count;
+    return MOTECH_OK;
+}
+
+void Options_TabReset(const OptPage *page) {
+    if (!page)
+        return;
+    const ptrdiff_t slot = page - k_pages;
+    if (slot >= 0 && slot < Options_PageCount())
+        s_tab[slot] = 0;
 }
 
 /**
@@ -269,7 +333,7 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
         long number;
         if (!parse_whole(var->string, &number))
             return MOTECH_ERR_INVALID;
-        snprintf(out, capacity, "%ld", number);
+        snprintf(out, capacity, row->percent ? "%ld%%" : "%ld", number);
     } else if (row->kind == OPT_ROW_FRACTION) {
         double number;
         if (!parse_fraction(var->string, &number))
@@ -367,13 +431,24 @@ int Options_Save(void) {
 const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
     if (!page || page->count > OPT_MAX_ROWS)
         return nullptr;
-    OptBuilt *built = &s_built[page - k_pages];
+    const ptrdiff_t slot = page - k_pages;
+    if (slot < 0 || slot >= Options_PageCount())
+        return nullptr;
+    OptBuilt *built = &s_built[slot];
+    const int active_tab = page->tab_count > 0 ? s_tab[slot] % page->tab_count : 0;
+    int written = 0;
     int first = 0;
     built->page = page;
-    built->kids[0] = (MwuiNode){.kind = MWUI_LABEL, .text_key = page->title};
+    if (page->tab_count > 0) {
+        built->kids[written++] = (MwuiNode){.kind = MWUI_TABS, .id = OPT_TAB_ID, .text_key = page->tabs[active_tab]};
+    } else if (page->title) {
+        built->kids[written++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = page->title};
+    }
     for (int i = 0; i < page->count; ++i) {
         const OptRow *row = &page->rows[i];
-        MwuiNode *node = &built->kids[i + 1];
+        if (page->tab_count > 0 && row->section >= 0 && row->section != active_tab)
+            continue;
+        MwuiNode *node = &built->kids[written++];
         snprintf(built->vkey[i], sizeof built->vkey[i], "v%d", i);
         *node = (MwuiNode){.id = i + 1, .text_key = row->caption};
         switch (row->kind) {
@@ -399,8 +474,8 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
         if (!first && node->id)
             first = node->id;
     }
-    built->root = (MwuiNode){.kind = MWUI_PANEL, .children = built->kids, .child_count = page->count + 1};
+    built->root = (MwuiNode){.kind = MWUI_PANEL, .min_w = page->min_w, .children = built->kids, .child_count = written};
     if (focus_id)
-        *focus_id = first;
+        *focus_id = first ? first : (page->tab_count > 0 ? OPT_TAB_ID : 0);
     return &built->root;
 }

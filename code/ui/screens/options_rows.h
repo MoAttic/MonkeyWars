@@ -20,7 +20,9 @@ extern "C" {
 #endif
 
 /** Most rows one options page holds. */
-#define OPT_MAX_ROWS 12
+#define OPT_MAX_ROWS 20
+/** Node id of a tabbed options page's top tab selector. */
+#define OPT_TAB_ID 100
 /** Most bytes of one row value text. */
 #define OPT_VALUE_BYTES 48
 /** Cue played when a slider row turns. */
@@ -50,14 +52,19 @@ typedef struct OptRow {
     const char *const *labels;      /**< Choice labels, nullptr terminated. */
     const char *const *values;      /**< Choice cvar texts, or nullptr when the cvar holds the label index. */
     int target;                     /**< Screen owner a link opens or the cheat index. */
+    int section;                    /**< Tab index on a tabbed page, or -1 to show on every tab. */
+    bool percent;                   /**< Format a whole range value with a trailing percent sign. */
     bool experimental;              /**< The row is marked Experimental in its caption. */
 } OptRow;
 
-/** One options screen: its owner id and its rows. */
+/** One options screen: its owner id, optional tabs and its rows. */
 typedef struct OptPage {
     int owner;
     const char *name;
     const char *title;
+    const char *const *tabs;
+    int tab_count;
+    float min_w;
     const OptRow *rows;
     int count;
 } OptPage;
@@ -128,6 +135,20 @@ float Options_RowLevel(const OptRow *row);
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing cvar, or the status the cvar validator refused with.
  */
 int Options_RowAdjust(const OptRow *row, int delta);
+
+/**
+ * Advances the active tab of a tabbed page by delta (-1 or 1).
+ * @param page Page table.
+ * @param delta Minus one or one.
+ * @return MOTECH_OK or MOTECH_ERR_INVALID when the page has no tabs or delta is out of range.
+ */
+int Options_TabAdjust(const OptPage *page, int delta);
+
+/**
+ * Resets the active tab of a page back to its first tab.
+ * @param page Page table.
+ */
+void Options_TabReset(const OptPage *page);
 
 /**
  * Writes config.cfg through the bound config.

@@ -4,6 +4,7 @@
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/TRACK_REQUESTTRACKBYKEY.H"
 #include "COMMON/OBJRECAT4V6.H"
+#include "PORT/CINEMA_MESSAGE_FIT.H"
 
 void CCinema_DrawMessages(void)
 {
@@ -18,7 +19,6 @@ void CCinema_DrawMessages(void)
   s32 messageIndex;
   s32 messageY;
   s32 firstMessageIndex;
-  s32 screenHeight;
   void *sequenceContext;
   if ((((Shared_MenuContext *)(g_cinemaSequenceState))->messageCount) > 0)
   {
@@ -27,19 +27,18 @@ void CCinema_DrawMessages(void)
     messageLineHeight = 26;
     messageCenterX = g_hudReferenceViewportWidth / 2;
     OnScreen_SetupTextRendering();
-    screenScaleX = (f32) (g_hudReferenceViewportWidth / 284);
-    messageScaleY = (f32) (g_hudReferenceViewportHeight / 222);
-    screenHeight = g_hudReferenceViewportHeight;
-    if (screenHeight >= 223)
+    const CinemaMessageFit fit = Cinema_MessageFit(g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
+    screenScaleX = fit.scale_x;
+    messageScaleY = fit.scale_y;
+    messageY = (s32) fit.first_y;
+    if (fit.large)
     {
-      messageY = 180;
       resolutionScale = g_cinemaHighResolutionMessageScale;
       messageScaleX = screenScaleX * resolutionScale;
       messageScaleY *= resolutionScale;
     }
     else
     {
-      messageY = 110;
       resolutionScale = g_cinemaLowResolutionMessageScale;
       messageScaleX = screenScaleX * resolutionScale;
       messageScaleY *= resolutionScale;
@@ -59,8 +58,8 @@ void CCinema_DrawMessages(void)
       {
         Onscrn_DrawText(((Shared_MenuContext *)sequenceContext)->messages[messageIndex], messageCenterX, messageY, 0xFF, 1, 1, messageDrawScale, messageDrawScale);
         messageLineAdvance = ((f32) messageLineHeight) * messageScaleY;
-        screenScaleX = (f32) (g_hudReferenceViewportWidth / 284);
-        messageScaleY = ((f32) (g_hudReferenceViewportHeight / 222)) * followingMessageScale;
+        screenScaleX = fit.scale_x;
+        messageScaleY = fit.scale_y * followingMessageScale;
         messageY = (s32) (((f32) messageY) + messageLineAdvance);
         OnScreen_SetTextScale(screenScaleX * followingMessageScale, messageScaleY);
         messageIndex += 1;

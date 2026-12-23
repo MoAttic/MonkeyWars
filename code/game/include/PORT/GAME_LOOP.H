@@ -30,7 +30,7 @@ extern void Game_Boot(GameSession *session);
  * Runs the retraces of one engine tick: the per retrace updates and the mode update, then the frame timing and the frame
  * build when the next cartridge frame is due (Game_FrameDue). Runs from G_Tick.
  * @param session The game session record.
- * @param retraces Video retraces the tick lasts, at least 1.
+ * @param retraces Whole retraces the tick runs, 0 on a tick that does not reach the next retrace (Game_TickRetraces).
  * @return True when the tick built a cartridge frame, false while the frame up now still holds.
  */
 extern bool Game_Tick(GameSession *session, uint32_t retraces);

@@ -6,11 +6,6 @@
 #include "COMMON/RECORD.H"
 
 
-extern u32 g_numericWidgetClipLeft;
-extern u32 g_numericWidgetClipTop;
-extern u32 g_numericWidgetClipRight;
-extern u32 g_numericWidgetClipBottom;
-extern void ENG_SetClipBounds(unsigned int a0, unsigned int a1, unsigned int a2, unsigned int a3);
 /* Elapsed game time in seconds; callers must preserve the floating return ABI. */
 extern f64 Frontend_GetTimeSeconds(void);
 

@@ -36,7 +36,8 @@
 
 typedef struct GameModule {
     const MoTechHost *host;
-    uint32_t retracesPerTick;
+    double retraceSpan;  /* retraces one engine tick lasts, a fraction on a tick faster than the retrace clock */
+    double retraceCarry; /* the part of a retrace the ticks so far left over */
     uint64_t renderedFrames;
     bool builtFrame; /* the last tick built a cartridge frame */
     double fixedDt;  /* seconds of one engine tick, from the last tick */
@@ -108,9 +109,10 @@ int G_Init(void *self, const MoTechHost *host) {
 void G_Tick(void *self, double fixed_dt) {
     GameModule *module = self;
     module->fixedDt = fixed_dt;
-    module->retracesPerTick = Game_TickRetraces(fixed_dt);
+    module->retraceSpan = Game_TickRetraceSpan(fixed_dt);
+    const uint32_t retraces = Game_TickRetraces(fixed_dt, &module->retraceCarry);
     Cache_PumpLoads();
-    module->builtFrame = Game_Tick(&g_gameSession, module->retracesPerTick);
+    module->builtFrame = Game_Tick(&g_gameSession, retraces);
     /* the cartridge steps its frontend once a built frame, never once a retrace */
     if (module->builtFrame) {
         G_MenuFrameTick();
@@ -128,7 +130,8 @@ bool G_TickBuiltFrame(void) {
 }
 
 double G_FramePhase(double alpha) {
-    return Game_FramePhase(Game_RetracesSinceFrame(), s_module.retracesPerTick, Game_FrameHoldTicks(), alpha);
+    return Game_FramePhase((double)Game_RetracesSinceFrame() + s_module.retraceCarry, s_module.retraceSpan,
+                           Game_FrameHoldTicks(), alpha);
 }
 
 void G_Render(void *self, double alpha) {

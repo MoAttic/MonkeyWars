@@ -5,6 +5,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/** Rate in hertz the engine steps the simulation at. The game turns each tick's length into authored retraces. */
+#define SYS_ENGINE_TICK_HZ 60.0
+
 enum { SYS_PLAYERS = 4, SYS_PAD_BUTTONS = 32, SYS_PAD_AXES = 6, SYS_PATH_SIZE = 4096 };
 typedef enum {
     SYS_KEY_ESCAPE,

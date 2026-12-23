@@ -25,6 +25,8 @@
 /* SCENE_14.CPP */
 
 #include "SCENE/LEVEL_SECTIONS.H"
+extern s32 g_hudReferenceViewportWidth;
+extern s32 g_hudReferenceViewportHeight;
 
 /* Level section 8 of the pack schema holds the level name. */
 enum { LEVEL_NAME_SECTION = 8 };
@@ -281,19 +283,10 @@ void Scene_UnlockActiveSectionResources(void *world) {
 }
 
 void Scene_ResetTransitionViewport(void) {
-    s32 viewportWidth;
-    s32 viewportHeight;
-
     Cinema_SetLoopMode(0);
     Cinema_SetResponse(g_sceneTransitionCinemaResponseDe);
-    viewportWidth = 480;
-    if (g_frontendCurrentVideoModeIndex == 0) {
-        viewportWidth = 380;
-        viewportHeight = 220;
-    } else {
-        viewportHeight = 360;
-    }
-    Cinema_SetViewport(viewportWidth, viewportHeight, 0, 0);
+    /* the transition covers the whole reference viewport of the video mode in use, whatever its size */
+    Cinema_SetViewport(g_hudReferenceViewportWidth, g_hudReferenceViewportHeight, 0, 0);
 }
 
 void Scene_CacheBlLevelData(Shared_World *world, s32 sectionIndex) {

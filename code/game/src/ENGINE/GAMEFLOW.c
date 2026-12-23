@@ -235,15 +235,18 @@ uint32_t Game_FrameHoldTicks(void) {
  * build once the frame up now has stayed for its ticks. The cartridge's scheduler shows a frame only after the frame
  * before has been up for its ticks of retraces, never fewer than two, so it builds at most thirty frames a second.
  * @param session The game session record.
- * @param retraces Video retraces the tick lasts, at least 1.
+ * @param retraces Whole retraces the tick runs, 0 on a tick that does not reach the next retrace.
  * @return True when the tick built a cartridge frame.
  */
 bool Game_Tick(GameSession *session, uint32_t retraces) {
+    if (retraces == 0) {
+        return false; /* a tick shorter than a retrace passes no authored time until its carry adds up to one */
+    }
     for (uint32_t r = 0; r < retraces; ++r) {
         Control_PollControllerPaks();
         Frontend_UpdateScreenMode();
+        UpdateGameMode(session);
     }
-    UpdateGameMode(session);
     s_retracesSinceFrame += retraces;
     if (!Game_FrameDue(s_retracesSinceFrame, (uint32_t)g_frameTimingTicks)) {
         return false;

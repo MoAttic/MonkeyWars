@@ -35,7 +35,8 @@ typedef struct {
 static Run run_loop(unsigned tick_hz, double render_hz, unsigned seconds)
 {
     const double dt = 1.0 / (double)tick_hz;
-    const uint32_t per_tick = Game_TickRetraces(dt);
+    const double span = Game_TickRetraceSpan(dt);
+    double carry = 0.0;
     uint32_t h[4] = {0, 0, 0, 0};
     uint32_t frame_ticks = 0;
     uint32_t since = 0;
@@ -50,8 +51,11 @@ static Run run_loop(unsigned tick_hz, double render_hz, unsigned seconds)
         bool built_here = false;
         while (acc >= dt) {
             acc -= dt;
+            const uint32_t per_tick = Game_TickRetraces(dt, &carry);
             r.retraces += per_tick;
             since += per_tick;
+            if (per_tick == 0)
+                continue;
             if (!Game_FrameDue(since, frame_ticks))
                 continue;
             h[3] = h[2];
@@ -66,7 +70,7 @@ static Run run_loop(unsigned tick_hz, double render_hz, unsigned seconds)
             built_here = true;
         }
         const double alpha = acc / dt;
-        const double phase = Game_FramePhase(since, per_tick, frame_ticks, alpha);
+        const double phase = Game_FramePhase((double)since + carry, span, frame_ticks, alpha);
         if (!(phase >= 0.0 && phase <= 1.0))
             r.phase_in_range = false;
         r.renders++;
@@ -151,9 +155,23 @@ int main(void)
     Test_Check(fabs(Game_FramePhase(1, 1, 3, 0.5) - 0.5) < 1e-12, "a three retrace frame holds three retraces");
 
     /* the tick length gives its own retraces, from no table */
-    Test_Check(Game_TickRetraces(1.0 / 60.0) == 1 && Game_TickRetraces(1.0 / 30.0) == 2, "60 and 30 Hz ticks");
-    Test_Check(Game_TickRetraces(1.0 / 20.0) == 3 && Game_TickRetraces(1.0 / 37.0) == 2, "20 and 37 Hz ticks");
-    Test_Check(Game_TickRetraces(1.0 / 984.0) == 1 && Game_TickRetraces(0.0) == 1, "a tick never lasts under a retrace");
+    double c = 0.0;
+    Test_Check(Game_TickRetraces(1.0 / 60.0, &c) == 1 && Game_TickRetraces(1.0 / 30.0, &c) == 2, "60 and 30 Hz ticks");
+    Test_Check(Game_TickRetraces(1.0 / 20.0, &c) == 3, "a 20 Hz tick is three retraces");
+    Test_Check(Game_TickRetraces(0.0, &c) == 0 && Game_TickRetraces(-1.0, &c) == 0 && Game_TickRetraces(NAN, &c) == 0,
+               "a tick of no length, a negative one or one that is no number passes no retraces");
+    /* the ticks of one second pass exactly the retraces of one second at any rate, none rounded up to a whole one */
+    const unsigned tick_rates[] = {20, 30, 37, 60, 61, 120, 240, 984, 10000};
+    for (size_t i = 0; i < sizeof tick_rates / sizeof tick_rates[0]; i++) {
+        const double dt = 1.0 / (double)tick_rates[i];
+        double carry = 0.0;
+        unsigned total = 0;
+        for (unsigned t = 0; t < tick_rates[i] * 5u; t++)
+            total += Game_TickRetraces(dt, &carry);
+        char what[96];
+        snprintf(what, sizeof what, "%u Hz ticks pass 300 retraces in five seconds, got %u", tick_rates[i], total);
+        Test_Check(total >= 299 && total <= 300, what);
+    }
 
     /* standard and odd render rates against the 60 Hz engine tick */
     const double rates[] = {30.0, 37.0, 60.0, 120.0, 240.0, 984.0};
@@ -165,6 +183,20 @@ int main(void)
     Test_Check(slow.retraces >= 4 * 60 - 2 && slow.retraces <= 4 * 60 + 2 && fabsf(slow.units - 60.0f) < 1.0f,
                "a 30 Hz tick runs at 1x too");
     Test_Check(slow.presents + 6 >= slow.renders, "a 144 Hz render over a 30 Hz tick presents every render");
+
+    /* an engine tick at an odd or very high rate passes the same game time: no speedup, no cap, a phase in range */
+    const unsigned engine_rates[] = {37, 120, 984};
+    for (size_t i = 0; i < sizeof engine_rates / sizeof engine_rates[0]; i++) {
+        const Run fast = run_loop(engine_rates[i], 144.0, 4);
+        char what[128];
+        snprintf(what, sizeof what, "a %u Hz tick runs the retraces at 1x, got %u", engine_rates[i], fast.retraces);
+        Test_Check(fast.retraces >= 4 * 60 - 2 && fast.retraces <= 4 * 60 + 2, what);
+        snprintf(what, sizeof what, "a %u Hz tick passes 15 units a second, got %.2f", engine_rates[i], (double)fast.units);
+        /* a rate that is no divisor of 60 rounds each frame's hold to whole retraces, so the units drift by a tenth at most */
+        Test_Check(fabsf(fast.units - 60.0f) < 6.0f, what);
+        snprintf(what, sizeof what, "a %u Hz tick keeps the phase in 0 to 1 and presents every render", engine_rates[i]);
+        Test_Check(fast.phase_in_range && fast.presents + 12 >= fast.renders, what);
+    }
 
     /* the layout of the picture holds at any shape */
     const uint32_t sizes[][2] = {{320, 240},  {640, 480},   {1920, 1080}, {2560, 1440}, {3840, 2160}, {7680, 4320},

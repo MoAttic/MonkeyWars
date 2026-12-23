@@ -13,7 +13,7 @@
 
 /**
  * Fewest retraces one cartridge frame stays up. The cartridge's frame ticks are never under two, and its scheduler shows
- * a frame only once the frame before has been up for its ticks of retraces, so on the 60 Hz video clock the cartridge
+ * a frame only once the frame before has been up for its ticks of retraces, so on the authored retrace clock the cartridge
  * builds at most thirty frames a second. Everything it steps once a frame (fades, the frontend, panel curves, boot screen
  * spins) is authored for that cadence.
  */
@@ -72,16 +72,39 @@ static inline bool Game_FrameDue(uint32_t retraces, uint32_t frame_ticks)
 }
 
 /**
- * Gives the retraces one engine tick lasts, from its length in seconds at the 60 Hz retrace clock, never under one. Pure
- * arithmetic with no table, so any tick rate gives its own count.
+ * Rate of the cartridge's authored retrace clock in hertz. Every authored step count is a count of these retraces, so
+ * the game's time is the real seconds times this rate whatever rate the engine ticks at.
+ */
+#define GAME_RETRACE_HZ 60.0
+
+/**
+ * Gives the retraces one engine tick lasts as a real number, from its length in seconds. A tick faster than the retrace
+ * clock lasts a fraction of a retrace and a slower one lasts several. A tick of no length, a negative one or one that is
+ * not a number lasts none.
  *
  * @param fixed_dt Length of the tick in seconds.
- * @return The retraces, at least 1.
+ * @return The retraces the tick lasts, 0 for a length that is not a positive number.
  */
-static inline uint32_t Game_TickRetraces(double fixed_dt)
+static inline double Game_TickRetraceSpan(double fixed_dt)
 {
-    const double retraces = round(fixed_dt * 60.0);
-    return retraces < 1.0 ? 1u : (uint32_t)retraces;
+    return (fixed_dt > 0.0 && isfinite(fixed_dt)) ? fixed_dt * GAME_RETRACE_HZ : 0.0;
+}
+
+/**
+ * Gives the whole retraces one tick runs and keeps the rest for the next tick, so a tick at any rate passes exactly the
+ * retraces of its seconds: sixty ticks of a 60 Hz engine run sixty retraces and 984 ticks of a 984 Hz engine run sixty
+ * too, none rounded up to a whole retrace. Pure arithmetic with no table.
+ *
+ * @param fixed_dt Length of the tick in seconds.
+ * @param carry The part of a retrace the earlier ticks left, read and written.
+ * @return The whole retraces to run now, 0 on a tick that does not reach the next whole retrace.
+ */
+static inline uint32_t Game_TickRetraces(double fixed_dt, double *carry)
+{
+    const double owed = *carry + Game_TickRetraceSpan(fixed_dt);
+    const double whole = floor(owed + 1e-9);
+    *carry = owed - whole;
+    return whole < 1.0 ? 0u : (uint32_t)whole;
 }
 
 /**
@@ -90,13 +113,13 @@ static inline uint32_t Game_TickRetraces(double fixed_dt)
  * from 0 on the build to 1 when the next frame is due, so a render at any rate sees a continuous value and the value
  * never moves faster than the cartridge steps.
  *
- * @param retraces_since_frame Retraces the ticks since the frame up now was built added.
- * @param retraces_per_tick Retraces one engine tick lasts.
+ * @param retraces_since_frame Retraces since the frame up now was built, with the part of a retrace the ticks carry.
+ * @param retraces_per_tick Retraces one engine tick lasts, from Game_TickRetraceSpan.
  * @param frame_ticks The ticks of the frame up now, 0 before the first frame.
  * @param alpha Interpolation fraction of the render between two ticks, 0 to 1.
  * @return The fraction, 0 to 1.
  */
-static inline double Game_FramePhase(uint32_t retraces_since_frame, uint32_t retraces_per_tick, uint32_t frame_ticks,
+static inline double Game_FramePhase(double retraces_since_frame, double retraces_per_tick, uint32_t frame_ticks,
                                      double alpha)
 {
     const uint32_t hold = frame_ticks > GAME_FRAME_MIN_RETRACES ? frame_ticks : GAME_FRAME_MIN_RETRACES;
@@ -104,7 +127,7 @@ static inline double Game_FramePhase(uint32_t retraces_since_frame, uint32_t ret
         alpha = 0.0;
     else if (alpha > 1.0)
         alpha = 1.0;
-    const double phase = ((double)retraces_since_frame + alpha * (double)retraces_per_tick) / (double)hold;
+    const double phase = (retraces_since_frame + alpha * retraces_per_tick) / (double)hold;
     return phase > 1.0 ? 1.0 : phase;
 }
 

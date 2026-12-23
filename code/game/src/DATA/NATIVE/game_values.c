@@ -755,10 +755,6 @@ s32 g_artsendToggleButtonHeld = 0;
 f32 k_xmathAtanQuadrantOffsets[4] = {
     0.0f, 3.14159274f, 0.0f, -3.14159274f,
 };
-u32 g_numericWidgetClipLeft = 0;
-u32 g_numericWidgetClipTop = 0;
-u32 g_numericWidgetClipRight = 480;
-u32 g_numericWidgetClipBottom = 360;
 int g_uiFrameCounter = 0;
 int g_ribbonBlendResourceTable[6] = {
     -2146620240, -2146620200, -2146620160, -2146620040, -2146619920, -2146619880,

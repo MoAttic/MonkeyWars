@@ -41,3 +41,18 @@ target_link_libraries(assets_test_pack_level PRIVATE motech_pack m)
 # The animation clip decoder, alone so the test needs no game objects.
 assets_test(assets_test_anim_clip test_anim_clip.c ../anim_clip.c)
 target_link_libraries(assets_test_anim_clip PRIVATE m)
+
+# The impact sound repair of the particle effects pack, on built packs.
+assets_test(assets_test_particle_sounds test_particle_sounds.c ../particle_sounds.c)
+
+# The same repair on the real particle effects pack of every cartridge edition, converted as the importer converts it: a
+# slice test, skipped (77) without ROMs.
+set(RAGE_INSTALL_ROM_DIR "" CACHE PATH "Directory holding baserom.<id>.z64 files for real-ROM installer tests")
+set(native "${PROJECT_SOURCE_DIR}/packaging/native")
+add_executable(assets_test_particle_sounds_rom test_particle_sounds_rom.c ../particle_sounds.c
+    "${native}/inst_cart_convert.c" "${native}/inst_cart_layouts.c" "${native}/inst_sprite.c")
+target_include_directories(assets_test_particle_sounds_rom PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}")
+target_compile_features(assets_test_particle_sounds_rom PRIVATE c_std_23)
+target_compile_options(assets_test_particle_sounds_rom PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+add_test(NAME assets_test_particle_sounds_rom COMMAND assets_test_particle_sounds_rom "${RAGE_INSTALL_ROM_DIR}")
+set_tests_properties(assets_test_particle_sounds_rom PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)

@@ -11,6 +11,10 @@
 #include "SYSTEM/LIST.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "ENGINE/SCENE_LOADLEVELRESOURCES.H"
+#include "RENDER/PARTICLE_SPAWNINTERPOLATEDTRAIL.H"
+#include "COMMON/PACKEDMESHMATERIAL.H"
+#include "PORT/GAME_FAIL.H"
+#include "assets/particle_sounds.h"
 
 /* Spawns the pickups of a level: between Cinema_ClearPlaybackFlag and Cinema_SetPlaybackFlag it passes every item of both item tables whose kind is 1, 2, 4 or 10 to Scene_DispatchEnabledEntityTrigger. */
 
@@ -70,9 +74,17 @@ void Scene_RelocateParticleEffectData(uintptr_t world, void ***handle) {
     Piece *piece;
     s32 count;
     s32 i;
+    const char *why;
+    /* The size of the pack, read from the stored block before the unpack replaces it. */
+    const s32 packSize = ((ResourcePayloadSizeView *)(*(void **)handle))->byteCount;
 
     if (Ppdecom_UnpackResource(handle, 0) != 0) {
         obj = ((void *)(*((void **)(*(void **)handle))));
+        /* The cartridge's weapon impact sounds sit on the wrong templates of seven effects: repaired on the offsets, once per unpack. */
+        why = "size";
+        if (packSize <= 0 || pack_particle_sounds_repair(obj, (size_t)packSize, NULL, &why) != 0) {
+            G_Fatal("the particle effects pack does not have the shape of the sound repair: %s, %d bytes", why, packSize);
+        }
         group = GetPackSection(obj, 2);
         count = group->count;
         piece = group->pieces;

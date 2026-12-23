@@ -4,6 +4,7 @@
 #define SYSTEM_POLYTRAK2_DECODESCALARSAMPLES_DATA_H
 #include "COMMON/LOCALDECODERANGE.H"
 #include "COMMON/ITEMRECAT20V1.H"
+#include <stddef.h>
 #include "COMMON/SHAREDPLAYER.H"
 struct LocalDecodeRange {
     uintptr_t unused;
@@ -45,6 +46,13 @@ struct PolytrakWordAndTripleRecord {
 typedef struct RootActor { char pad0[0x100]; u32 flags; } RootActor;
 typedef struct RootClip { u16 count,loopStart; char pad4[4]; f32 rate; } RootClip;
 typedef struct AngleKeys { char header[8]; s16 keys[1]; } AngleKeys;
+/* MotionPackHeader: six 4-byte words (x, pad4, z, f0C, n10, n14) = 24 bytes. */
+_Static_assert(sizeof(struct MotionPackHeader) == 24, "motion pack record");
+/* RootClip: u16 count + u16 loopStart + 4 pad bytes + f32 rate = 12 bytes. */
+_Static_assert(sizeof(RootClip) == 12, "root clip record");
+/* AngleKeys: 8 header bytes, then the s16 key run starting at offset 8; sizeof counts one key and rounds to 2. */
+_Static_assert(sizeof(AngleKeys) == 10, "angle keys record");
+_Static_assert(offsetof(AngleKeys, keys) == 8, "angle keys record");
 struct PolytrakScalarSampleMetadata {
     f32 framePosition;
     char pad4[0x4];

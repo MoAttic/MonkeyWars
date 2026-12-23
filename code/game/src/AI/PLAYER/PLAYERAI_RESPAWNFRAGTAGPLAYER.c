@@ -207,7 +207,6 @@ s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType) {
 }
 
 int Playerai_ReturnZero(void) {
-    char pad[0x10];
     return 0;
 }
 
@@ -357,8 +356,3 @@ loop_1:
     return result;
 }
 
-#if defined(VERSION_US)
-unsigned int k_PlayeraiRespawnfragtagplayerEncodedWords[3] = {
-    0x10000000, 0x01746000, 0x00009412,
-};
-#endif

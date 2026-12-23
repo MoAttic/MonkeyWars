@@ -461,9 +461,7 @@ clamp:
 
 /* 800C7338.CPP */
 
-#if defined(VERSION_US_REV1)
 /* ROM-grounded data: src/k_CteamselectEmptyPoolBlock.c */
-#endif
 
 /* 800C733C.CPP */
 /* ROM-grounded data: src/g_weaponWheelResetAngleStepBits_Cteamselect.c */
@@ -477,23 +475,6 @@ const float g_weaponWheelAnglePeriodBits[2] = {
     6.283186f, 6.283186f,
 };
 
-#if defined(VERSION_EU_X)
-unsigned int k_CteamselectEncodedWordsBlock2[2] = {
-    0x3D0EFA36, 0x3F800000,
-};
-#endif
-
-#if defined(VERSION_EU)
-unsigned int k_CteamselectEncodedWordsBlock1[2] = {
-    0x00000000, 0x2129FFFF,
-};
-#endif
-
-#if defined(VERSION_DE)
-unsigned int k_CteamselectEncodedWords[2] = {
-    0x65616D00, 0x437F0000,
-};
-#endif
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

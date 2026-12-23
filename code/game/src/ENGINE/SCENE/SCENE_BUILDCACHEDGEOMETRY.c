@@ -1,5 +1,6 @@
 #include <string.h>
 #include "COMMON/PROPGEOMETRY.H"
+#include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"
@@ -279,59 +280,34 @@ void Scene_DrawCachedOpaqueGeometry(Shared_World *scene, void *camera) {
 }
 extern void Cache_ReleaseResource(void *cacheContext, void *resource);
 /* One sector of the world: its model resource, its x/z extent and its cell in the streaming grid. */
-/* Views of the SN debug records this pass reads, with their original member names: CBoundsRect_t (0x10), CGameStaticInstance_t (0xE8) and CGameSimpleInstance_t (0x1C8). */
 typedef struct CBoundsRect_t {
     f32 m_MinX;
     f32 m_MinZ;
     f32 m_MaxX;
     f32 m_MaxZ;
 } CBoundsRect_t;
-typedef struct CGameStaticInstance_t {
-    char pad0[0x4];
-    u16 m_nObjType; /* ih.m_nObjType */
-    char pad6[0x18 - 0x6];
-    void *m_pI; /* ih.m_pI */
-    char pad1C[0x4];
-    void *m_pmeGridSection;
-    char pad24[0xB8 - 0x24];
-    Box m_Bounds;
-    char padD0[0xD8 - 0xD0];
-    u16 m_wFlags; /* 4 drawn late, 8 static event, 0x200 culled */
-    char padDA[0xE8 - 0xDA];
-} CGameStaticInstance_t;
-typedef struct CGameSimpleInstance_t {
-    char pad0[0x18];
-    void *m_pI; /* ah.ih.m_pI */
-    char pad1C[0x60 - 0x1C];
-    void *m_pmeGridSection;
-    char pad64[0x17C - 0x64];
-    Box m_Bounds;
-    char pad194[0x19C - 0x194];
-    u16 m_wFlags; /* 1 hidden, 2 frustum tested, 0x20 drawn late */
-    char pad19E[0x1C0 - 0x19E];
-    s32 m_VisBits;
-    char pad1C4[0x4];
-} CGameSimpleInstance_t;
+/* The two instance sections of a sector's model pack as the loader builds them in memory: a kind word, a count and
+ * then the instance array (placed props, then simple instances). */
 typedef struct ScenePropSection {
     s32 kind;
     s32 count;
-    CGameStaticInstance_t props[1];
+    PlacedProp props[1];
 } ScenePropSection;
 typedef struct SceneStaticSection {
     s32 kind;
     s32 count;
-    CGameSimpleInstance_t statics[1];
+    StaticObject statics[1];
 } SceneStaticSection;
 extern s32 g_textureVariationBypassEnabled;
 extern s32 g_gameLoopFrameCount;
 extern SharedPlayer *Gsky_FindScreenMessage(GameplayCamera *camera);
 extern s32 Visdata_TestVisibilityGridBit(void *grid, s32 x, s32 z, s32 index);
 extern s32 Visdata_TestBoxAgainstFrustum(void *planes, void *bounds);
-extern void Statinst_RegisterGeometryResources(CGameStaticInstance_t *prop);
-extern s32 Statinst_UpdateDistanceFade(CGameStaticInstance_t *prop, GameplayCamera *camera);
-extern void Statinst_DrawDistanceFadedModel(CGameStaticInstance_t *prop);
-extern void Simpinst_RegisterModelVariantResources(CGameSimpleInstance_t *object, void *camera);
-extern void Simple_DrawCachedModel(CGameSimpleInstance_t *object);
+extern void Statinst_RegisterGeometryResources(PlacedProp *prop);
+extern s32 Statinst_UpdateDistanceFade(PlacedProp *prop, GameplayCamera *camera);
+extern void Statinst_DrawDistanceFadedModel(PlacedProp *prop);
+extern void Simpinst_RegisterModelVariantResources(StaticObject *object, void *camera);
+extern void Simple_DrawCachedModel(StaticObject *object);
 static __inline__ s32 SceneFindShip(SceneModelIdTable *table) {
     s32 i;
     s32 count = table->count;
@@ -345,8 +321,8 @@ static __inline__ s32 SceneFindShip(SceneModelIdTable *table) {
 }
 void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
     Shared_World *scene;
-    CGameStaticInstance_t *props;
-    CGameStaticInstance_t *prop;
+    PlacedProp *props;
+    PlacedProp *prop;
     s32 model;
     s32 sectorIndex;
     s32 sectorCount;
@@ -357,7 +333,7 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
     SharedPlayer *player;
     WorldSector *sector;
     WorldSector *sectors;
-    CGameSimpleInstance_t *statics;
+    StaticObject *statics;
     ScenePropSection *propSection;
     SceneStaticSection *staticSection;
     s32 propCount;
@@ -367,11 +343,7 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
     mask = g_gameSettings.sceneMask;
     viewMask = camera->floorSurface;
     world->drawableCount = 0;
-#if defined(VERSION_US_REV1)
     if (g_textureVariationBypassEnabled == 0 && g_gameSettings.local != 0) {
-#else
-    if (g_gameSettings.local != 0) {
-#endif
         Scene_DrawCachedOpaqueGeometry(world, camera);
         return;
     }
@@ -401,16 +373,16 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
             prop = props;
             prop += i;
             queued = 0;
-            if (!(((ActorDefinitionHeader *)(prop->m_pI))->gate & mask)) {
+            if (!(((ActorDefinitionHeader *)(prop->model))->gate & mask)) {
                 continue;
             }
-            prop->m_pmeGridSection = sector->resource;
+            prop->resource = sector->resource;
             if (g_gameLoopFrameCount == 0) {
                 Statinst_RegisterGeometryResources(prop);
             }
-            if ((prop->m_wFlags & 8) && (((ActorDefinitionHeader *)(prop->m_pI))->flags & 4)) {
+            if ((prop->flags & 8) && (((ActorDefinitionHeader *)(prop->model))->flags & 4)) {
                 queued = 1;
-                if (prop->m_nObjType == shipModel) {
+                if (prop->id == shipModel) {
                     if (showShip && scene->queuedCount != 64) {
                         ((scene->queued[scene->queuedCount++]) = (prop));
                     }
@@ -422,17 +394,18 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
                 Visdata_TestVisibilityGridBit(scene->visibilityRegionGrid, sector->ids[0], sector->ids[1], i) == 0) {
                 continue;
             }
-            if (camera->clipBounds[1].x > prop->m_Bounds.min.x && camera->clipBounds[0].x < prop->m_Bounds.max.x &&
-                camera->clipBounds[1].z > prop->m_Bounds.min.z && camera->clipBounds[0].z < prop->m_Bounds.max.z &&
-                camera->clipBounds[1].y > prop->m_Bounds.min.y && camera->clipBounds[0].y < prop->m_Bounds.max.y &&
-                Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &prop->m_Bounds)) {
-                if ((prop->m_wFlags & 8) && !queued && (prop->m_nObjType != shipModel || showShip)) {
+            /* min and max are consecutive CVector3 members, which is the Box the frustum test takes. */
+            if (camera->clipBounds[1].x > prop->min.x && camera->clipBounds[0].x < prop->max.x &&
+                camera->clipBounds[1].z > prop->min.z && camera->clipBounds[0].z < prop->max.z &&
+                camera->clipBounds[1].y > prop->min.y && camera->clipBounds[0].y < prop->max.y &&
+                Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &prop->min)) {
+                if ((prop->flags & 8) && !queued && (prop->id != shipModel || showShip)) {
                     if (scene->queuedCount != 64) {
                         ((scene->queued[scene->queuedCount++]) = (prop));
                     }
                 }
                 if (Statinst_UpdateDistanceFade(prop, camera)) {
-                    if (prop->m_wFlags & 4) {
+                    if (prop->flags & 4) {
                         if (scene->drawableCount != 64) {
                             ((scene->drawables[scene->drawableCount++]) = (prop));
                         }
@@ -440,25 +413,25 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
                         Statinst_DrawDistanceFadedModel(prop);
                     }
                 }
-                prop->m_wFlags &= ~0x200;
+                prop->flags &= ~0x200;
             } else {
-                prop->m_wFlags |= 0x200;
+                prop->flags |= 0x200;
             }
         }
         staticSection = GetPackSection(((void *)(uintptr_t)(model)), 1);
         staticCount = staticSection->count;
         statics = staticSection->statics;
         for (i = 0; i < staticCount; i++) {
-            statics[i].m_pmeGridSection = sector->resource;
+            statics[i].renderResource = sector->resource;
             if (g_gameLoopFrameCount == 0) {
                 Simpinst_RegisterModelVariantResources(&statics[i], camera);
             }
-            if ((((ActorDefinitionHeader *)(statics[i].m_pI))->gate & mask) && !(statics[i].m_wFlags & 1) && (viewMask & statics[i].m_VisBits) &&
-                camera->clipBounds[1].x > statics[i].m_Bounds.min.x && camera->clipBounds[0].x < statics[i].m_Bounds.max.x &&
-                camera->clipBounds[1].z > statics[i].m_Bounds.min.z && camera->clipBounds[0].z < statics[i].m_Bounds.max.z &&
-                camera->clipBounds[1].y > statics[i].m_Bounds.min.y && camera->clipBounds[0].y < statics[i].m_Bounds.max.y &&
-                (statics[i].m_wFlags & 2) && Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &statics[i].m_Bounds)) {
-                if (statics[i].m_wFlags & 0x20) {
+            if ((((ActorDefinitionHeader *)(statics[i].type))->gate & mask) && !(statics[i].flags & 1) && (viewMask & statics[i].scene) &&
+                camera->clipBounds[1].x > statics[i].bounds.min.x && camera->clipBounds[0].x < statics[i].bounds.max.x &&
+                camera->clipBounds[1].z > statics[i].bounds.min.z && camera->clipBounds[0].z < statics[i].bounds.max.z &&
+                camera->clipBounds[1].y > statics[i].bounds.min.y && camera->clipBounds[0].y < statics[i].bounds.max.y &&
+                (statics[i].flags & 2) && Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &statics[i].bounds)) {
+                if (statics[i].flags & 0x20) {
                     if (scene->drawableCount != 64) {
                         ((scene->drawables[scene->drawableCount++]) = (&statics[i]));
                     }

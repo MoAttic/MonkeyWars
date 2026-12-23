@@ -89,8 +89,6 @@ void Pickup_BuildByteLookup(int unused, unsigned char *pairs, int count, unsigne
 
 
 void Pickup_SetupPickupText(void) {
-    char pad[256];
-    (void)pad;
     OnScreen_SetupTextRendering();
     OnScreen_LoadTextTileModeOne();
     OnScreen_SetTextScale((0.699999988079071f), (0.699999988079071f));

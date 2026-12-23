@@ -441,6 +441,10 @@ typedef struct HitBoxTable {
     s32 count;
     HitBox boxes[1];
 } HitBoxTable;
+/* HitBox: 0x60 pad + 16 signature words (0x40) + six f32 bounds (0x18) + 2 + flagBA + 2 + flagBD + 2 = 0xC0 bytes,
+ * the 0xC0-byte hit record stride of the pack section. HitBoxTable: two s32 header words + one record = 0xC8. */
+_Static_assert(sizeof(HitBox) == 0xC0, "hit box record");
+_Static_assert(sizeof(HitBoxTable) == 0xC8, "hit box table record");
 
 /* Collects the light volumes of the world sectors whose x/z extent overlaps box: the hit boxes in
    pack section 2 of each such sector whose bounds intersect box go to out (at most 64, with
@@ -559,6 +563,9 @@ typedef struct IdList {
     u16 count;
     s16 ids[1];
 } IdList;
+/* IdList: u16 count + one s16 id = 4 bytes, ids start at offset 2. */
+_Static_assert(sizeof(IdList) == 4, "id list record");
+_Static_assert(offsetof(IdList, ids) == 2, "id list record");
 
 s32 Lighting_QueryLightVolumes(Bounds *bounds, void *table, void **out, s32 *countOut, u8 *wanted) {
     s32 foundCount;
@@ -715,6 +722,9 @@ typedef struct LitColorTable {
     s32 stride, count;
     s32 packed[1];
 } LitColorTable;
+/* LitColorTable: stride + count + one packed word = 12 bytes, packed words start at offset 8. */
+_Static_assert(sizeof(LitColorTable) == 12, "lit color table record");
+_Static_assert(offsetof(LitColorTable, packed) == 8, "lit color table record");
 #define MIN(X,Y) ((X) < (Y) ? (X) : (Y))
 #define MAX(X,Y) ((X) > (Y) ? (X) : (Y))
 static inline void clampLitColor(u8 *dest, LitVertex *vertex) {
@@ -829,61 +839,12 @@ void *Lighting_BuildLitModel(void *modelResource, void *lightResource, Bounds *b
 }
 
 /* 800C9C0C_2.CPP */
-#if !(defined(VERSION_US_REV1))
-const char s_litVerticesAllocationText[13] =
-    "Lit Vertices\000";
-#endif
-
-#if defined(VERSION_US)
-unsigned char k_LightingEncodedBytes[7] = {
-    0x11, 0x43, 0x43, 0x61, 0x6D, 0x65, 0x72,
-};
-#endif
-
-#if defined(VERSION_US)
-/* bytes live in the preceding array */
-#endif
-
-#if defined(VERSION_EU_X)
-unsigned char k_LightingEncodedBytesBlock3[7] = {
-    0xF0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-#endif
-
-#if defined(VERSION_EU_X)
-/* bytes live in the preceding array */
-#endif
-
-#if defined(VERSION_EU)
-unsigned char k_LightingEncodedBytesBlock2[7] = {
-    0xE3, 0x18, 0x23, 0x00, 0x03, 0x18, 0x80,
-};
-#endif
-
-#if defined(VERSION_EU)
-/* bytes live in the preceding array */
-#endif
-
-#if defined(VERSION_DE)
-unsigned char k_LightingEncodedBytesBlock1[7] = {
-    0x06, 0x34, 0x03, 0x8E, 0x84, 0x00, 0x38,
-};
-#endif
-
-#if defined(VERSION_DE)
-/* bytes live in the preceding array */
-#endif
-
-#if defined(VERSION_US_REV1)
 /* ROM-grounded data: src/g_litVerticesText_Lighting.c */
 #if defined(RAGE_BOOT_IMAGE_SOURCE)
 const unsigned char g_litVerticesText[] = {
     0x4C, 0x69, 0x74, 0x20, 0x56, 0x65, 0x72, 0x74, 0x69, 0x63, 0x65, 0x73, 0x00,
-#if defined(VERSION_US_REV1)
     0x83, 0x12, 0x6F,
-#endif
 };
-#endif
 #endif
 #if defined(__has_include)
 #endif

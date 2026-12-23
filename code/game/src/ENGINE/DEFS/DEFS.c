@@ -422,27 +422,8 @@ void Defs_SetupPointLights(char *view) {
     g_pointLightBufferOffset += 8;
 }
 
-#if defined(VERSION_US)
-char s_DefsBFlagText[12] =
-    "\000\000\000\000\010m_bFlag";
-#endif
-
-#if defined(VERSION_EU)
-unsigned int k_DefsEncodedWordsBlock2[3] = {
-    0x24020001, 0xA4620000, 0x0C0AFC14,
-};
-#endif
-
-#if defined(VERSION_DE)
-float k_DefsEncodedWordsBlock1[3] = {
-    2.0e+01f, 1.0f, 1.0e+01f,
-};
-#endif
-
 /* g_DefsEncodedWords_Defs.CPP */
-#if defined(VERSION_US_REV1)
 /* ROM-grounded data: rodata/unresolved/800C9498 */
 float g_DefsEncodedWords[2] = {
     7.5f, 34.0f,
 };
-#endif

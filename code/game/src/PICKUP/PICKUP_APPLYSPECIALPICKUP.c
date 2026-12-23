@@ -125,13 +125,8 @@ typedef CGameStatus ObjRecV12;
 typedef SpecialPickupPlayerOptions ObjRecV13;
 typedef SharedPlayer ObjRecV3;
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#define PICKUP_CONTEXT (g_gameSession.players)
-#define PICKUP_TEXT(table) ((table)[g_gameSettings.language])
-#else
 #define PICKUP_CONTEXT (g_gameSession.players)
 #define PICKUP_TEXT(table) ((u8 *)((table)[0]))
-#endif
 /* Special pickup handler; pickupRow is the pickup row (text per language, id, sound, event). The id selects the effect:
    match-mode switches (0xBD6, 0xBD7, which tells every other player), a random reaction (0xBD8: one of 13 flags
    with its tint, duration and message), level progress (0x1389, 0x138A) and health or ammunition bonuses
@@ -248,11 +243,7 @@ case_BD7:
                     if ((const void *)linkedPlayer != (const void *)recipientActor) {
                         messageCamera = ((void *)(linkedPlayer->view));
                         if (messageCamera != 0) {
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-                            Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera, ((u8 *)(g_pickupFlagCarriedText[g_gameSettings.language])));
-#else
                             Camera_PostScreenMessage(PICKUP_CONTEXT, messageCamera, PICKUP_TEXT(g_pickupFlagCarriedText));
-#endif
                         }
                     }
                     linkedPlayer = ((SharedPlayer *)(linkedPlayer->next));
@@ -582,84 +573,6 @@ s32 Pickup_HandlePowerWeaponPickup(SharedPlayer *player, PowerupEntry *entry)
     }
     return 1;
 }
-
-#if defined(VERSION_EU_X)
-/* Pickup effect handler: applies the pickup's effect id (0x708..0x70F) to the player (two float settings, an accumulated float
-   or a sound/effect spawn through ItemMenu_SetEntry) then shows the pickup text in the current language, plays its sound and
-   raises its event. Returns one. */
-extern f32 g_specialPickupShieldDurationEu, k_pickupEuropeanSecondEffectValue;
-extern char g_pickupEuropeanEffectUpdateRomEntry[], g_pickupEuropeanEffectDrawRomEntry[];
-extern void ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey,
-                              s32 imageResource, s32 imageFrame, f32 restoreValue,
-                              s32 restoreExtra, void *selectCallback, void *updateCallback);
-s32 Pickup_ApplyEuropeanExtendedPowerup(SharedPlayer *player, PowerupEntry *pickup, LevelActor *obj) {
-    u8 **text;
-    s32 sound;
-    s32 event;
-    f32 *data = (f32 *)(&obj->definition->flags);
-
-    switch ((s16)(pickup->id - 1800)) {
-    case 0: ((SharedPlayer *)player)->shield = g_specialPickupShieldDurationEu; break;
-    case 1: ((SharedPlayer *)player)->secondEffectTime = k_pickupEuropeanSecondEffectValue; break;
-    case 2:
-    case 3: ((SharedPlayer *)player)->powerupCountdown += data[3]; break;
-    case 7: ItemMenu_SetEntry((char *)&((SharedPlayer *)player)->toggleMenu, 1, 0, 2045, 0, 0, 0, g_pickupEuropeanEffectUpdateRomEntry, g_pickupEuropeanEffectDrawRomEntry); break;
-    case 4:
-    case 5:
-    case 6:
-        break;
-    }
-    text = pickup->text;
-    sound = pickup->sound;
-    event = pickup->event;
-    if (((SharedPlayer *)player)->view != 0) {
-        Gsky_StartFade(((SharedPlayer *)player)->view, 128, 50, 50, 75, 0, 0, 2);
-        if (text) Camera_PostScreenMessage(g_gameSession.players, ((SharedPlayer *)player)->view, ((char **)text)[g_languageIndex]);
-    }
-    if (sound) G_SoundAt(sound, player->actor.position0, -1);
-    if (event) G_SoundFlat(event);
-    return 1;
-}
-#endif
-
-#if defined(VERSION_EU)
-/* Pickup effect handler: applies the pickup's effect id (0x708..0x70F) to the player (two float settings, an accumulated float
-   or a sound/effect spawn through ItemMenu_SetEntry) then shows the pickup text in the current language, plays its sound and
-   raises its event. Returns one. */
-extern f32 g_specialPickupShieldDurationEu, k_pickupEuropeanSecondEffectValue;
-extern char g_pickupEuropeanEffectUpdateRomEntry[], g_pickupEuropeanEffectDrawRomEntry[];
-extern void ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey,
-                              s32 imageResource, s32 imageFrame, f32 restoreValue,
-                              s32 restoreExtra, void *selectCallback, void *updateCallback);
-s32 Pickup_ApplyEuropeanPowerup(SharedPlayer *player, PowerupEntry *pickup, LevelActor *obj) {
-    u8 **text;
-    s32 sound;
-    s32 event;
-    f32 *data = (f32 *)(&((struct SpecialPickupActorDefinitionView *)(obj->definition))->flags);
-
-    switch ((s16)(pickup->id - 1800)) {
-    case 0: ((SharedPlayer *)player)->shield = g_specialPickupShieldDurationEu; break;
-    case 1: ((SharedPlayer *)player)->secondEffectTime = k_pickupEuropeanSecondEffectValue; break;
-    case 2:
-    case 3: ((SharedPlayer *)player)->powerupCountdown += data[3]; break;
-    case 7: ItemMenu_SetEntry((char *)&((SharedPlayer *)player)->toggleMenu, 1, 0, 2045, 0, 0, 0, g_pickupEuropeanEffectUpdateRomEntry, g_pickupEuropeanEffectDrawRomEntry); break;
-    case 4:
-    case 5:
-    case 6:
-        break;
-    }
-    text = pickup->text;
-    sound = pickup->sound;
-    event = pickup->event;
-    if (((SharedPlayer *)player)->view != 0) {
-        Gsky_StartFade(((SharedPlayer *)player)->view, 128, 50, 50, 75, 0, 0, 2);
-        if (text) Camera_PostScreenMessage(g_gameSession.players, ((SharedPlayer *)player)->view, ((char **)text)[g_languageIndex]);
-    }
-    if (sound) G_SoundAt(sound, player->actor.position0, -1);
-    if (event) G_SoundFlat(event);
-    return 1;
-}
-#endif
 
 /* PICKUP_APPLYSPECIALPICKUP_DATA.CPP */
 

@@ -40,6 +40,7 @@ extern CNavData g_navigationGraph;
 #include "COMMON/NAVIGATION_NODE_AND_ROUTE_VIEWS.H"
 #include "COMMON/INTEGERSTATE2C.H"
 #include "COMMON/ITEMRECAT20V1.H"
+#include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/TRIPLE.H"
 #include "COMMON/S1.H"
@@ -832,21 +833,10 @@ typedef struct RecordSet {
     s32 size;
     s32 count;
 } RecordSet;
+/* Two s32 words (size, count) = 8 bytes, the header every pack record set starts with. */
+_Static_assert(sizeof(RecordSet) == 8, "record set record");
 
 /* A simple (animated, unlit-by-grid) instance as the level resource stores it. */
-
-/* A simple instance in the game: the header's position, its flags and id, and the lighting baked from the level's
- * light volumes. */
-typedef struct SimpleInstance {
-    u8 header[8];
-    CVector3 position;
-    u8 pad14[0x19C - 0x14];
-    u16 flags;
-    u16 id;
-    u8 pad1A0[0x1A8 - 0x1A0];
-    Shared_ParticleLighting light;
-    u8 pad1C0[0x1C8 - 0x1C0];
-} SimpleInstance;
 
 /* A light volume as the level resource stores it. */
 typedef struct LightVolumeRecord {
@@ -859,14 +849,14 @@ extern void Cache_ReplaceResourceBlock(s32 pool, void *handle, void *block);
 
 extern void Statinst_InitializePlacedProp(PlacedProp *prop, PackedPlacedPropDefinition *record, s32 owner, char *segments, f32 spacing);
 extern void Statinst_InitPlacedProp(PlacedProp *prop, PlacedPropRecord *record, s32 owner, char *segments);
-extern void Simple_InitSimpleInstance(SimpleInstance *instance, CROMSimpleInstance *record, s32 owner, char *segments);
+extern void Simple_InitSimpleInstance(StaticObject *instance, CROMSimpleInstance *record, s32 owner, char *segments);
 extern void Lighting_DecodeBoxTransform(SceneLightVolume *volume, LightVolumeRecord *record);
 
 #define ALIGN8(size) (((size) + 7) & ~7)
 
 /* Whether the instance's bit is set in the current level's instance mask (section 1 of the level's bit sections).
  * The same body as Scene_TestLevelRecordStateBit; the ROM inlines it here. */
-static inline s32 Engine_TestInstanceBit(Shared_World *world, SimpleInstance *instance) {
+static inline s32 Engine_TestInstanceBit(Shared_World *world, StaticObject *instance) {
     s32 index;
     void *sections;
     s32 level;
@@ -874,7 +864,7 @@ static inline s32 Engine_TestInstanceBit(Shared_World *world, SimpleInstance *in
     u8 *bits;
     s32 bit;
 
-    index = instance->id;
+    index = instance->levelIndex;
     sections = ((void *)(world->bitSections));
 #line 824
     level = world->level;
@@ -905,7 +895,7 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
     s32 volumeSize;
     s32 bitSize;
     PlacedPropRecord *statics;
-    SimpleInstance *simples;
+    StaticObject *simples;
     char *segments;
     void **block;
     Pack *source;
@@ -923,7 +913,7 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
     CROMSimpleInstance *simpleRecords;
     LightVolumeRecord *volumeRecords;
     SceneLightVolume *volumes;
-    void *objects;
+    RecordSet *objects;
 
     if (Ppdecom_UnpackResource(handle, 1) != 0) {
         source = ((Pack *)(*(void **)((void *)(*(void **)handle))));
@@ -935,7 +925,7 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
         staticSize = ALIGN8((efficientCount + staticCount) * sizeof(PlacedProp) + sizeof(RecordSet));
         simpleSet = GetPackSection(source, 2);
         simpleCount = simpleSet->count;
-        simpleSize = ALIGN8(simpleCount * sizeof(SimpleInstance) + sizeof(RecordSet));
+        simpleSize = ALIGN8(simpleCount * sizeof(StaticObject) + sizeof(RecordSet));
         volumeSet = GetPackSection(source, 3);
         volumeCount = volumeSet->count;
         volumeSize = ALIGN8(volumeCount * sizeof(SceneLightVolume) + sizeof(RecordSet));
@@ -960,7 +950,7 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
             statics = (PlacedPropRecord *)(staticSet + 1);
             props = (PlacedProp *)(dst + 8);
             base = (char *)blocks;
-            segments = (char *)objects + 8;
+            segments = (char *)(objects + 1);
             for (i = 0; i < efficientCount; i++) {
                 Statinst_InitializePlacedProp(&props[i], &efficient[i],
                                  GetDirectoryEntry(((int *)(world->indexedDirectory)), world->indexedBank, efficient[i].id),
@@ -979,10 +969,10 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
             blocks->count = n++;
             blocks->offsets[blocks->count] = offset;
             TransposeRecords(simpleSet, base + offset, 1);
-            ((RecordSet *)(base + offset))->size = sizeof(SimpleInstance);
+            ((RecordSet *)(base + offset))->size = sizeof(StaticObject);
             ((RecordSet *)(base + offset))->count = simpleCount;
             simpleRecords = (CROMSimpleInstance *)(simpleSet + 1);
-            simples = (SimpleInstance *)(base + offset + 8);
+            simples = (StaticObject *)(base + offset + 8);
             for (k = 0; k < simpleCount; k++) {
                 Simple_InitSimpleInstance(&simples[k], &simpleRecords[k],
                                  GetDirectoryEntry(((int *)(world->indexedDirectory)), world->indexedBank, simpleRecords[k].type),
@@ -1021,7 +1011,7 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
                 position.x = simples[k].position.x;
                 position.y = simples[k].position.y + Gobjinst_GetActorHeight(&simples[k]) * 0.5f;
                 position.z = simples[k].position.z;
-                Scene_SampleVolumeLighting(volumeList, volumeCount, &position, &simples[k].light);
+                Scene_SampleVolumeLighting(volumeList, volumeCount, &position, &simples[k].particleLights);
             }
         }
         Cache_ReplaceResourceBlock(0, handle, block);

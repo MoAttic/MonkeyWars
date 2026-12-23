@@ -5,6 +5,7 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/MANAGER.H"
+#include "COMMON/PARTICLE_LIGHTING.H"
 struct Access_s32_50 {
     char pad[0x50];
     s32 field;
@@ -43,14 +44,20 @@ struct StaticObject {
     s32 collisionFlags;
     f32 angle;
     s32 angleState;
-    char effect[24];
+    union {
+        Box bounds;
+        char effect[24]; /* BARREL_SPAWNACTOREFFECT_DATA.c still reads the bounds as bytes */
+    };
     f32 scale;
     f32 height;
     u16 flags;
-    char pad19E[2];
+    u16 levelIndex; /* the instance's bit index in the level's instance mask */
     f32 scaleTime;
     f32 frameDelta;
-    char lights[24];
+    union {
+        Shared_ParticleLighting particleLights;
+        char lights[24]; /* SIMPLE_DRAWCACHEDMODEL.c and GAMEFLOW.c still read the lighting as bytes */
+    };
     s32 scene;
     void *cached;
 };

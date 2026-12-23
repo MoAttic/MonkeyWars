@@ -15,7 +15,6 @@
 #include "COMMON/CHANNEL.H"
 #include "PORT/RUNNER_MATCH.H"
 
-#if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 extern s32 g_gameLoopFrameCount;
 
 
@@ -93,7 +92,6 @@ void Weaponai_InitializeSwitchForSingleRound(void *actor, struct Dest *fireState
     fireState->fireMode = 1;
     fireState->fireEnabled = 1;
 }
-#endif
 
 #include "TYPES.H"
 #include "WEAPONS/PLAYER_INVENTORY.H"

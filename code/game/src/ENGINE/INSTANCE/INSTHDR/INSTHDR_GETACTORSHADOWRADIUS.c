@@ -374,12 +374,6 @@ int InstHdr_GetActorMotionIndex(void *record) {
     return result;
 }
 
-#if defined(VERSION_US)
-unsigned int k_InsthdrGetactorshadowradiusEncodedWords[3] = {
-    0x46540200, 0x00009410, 0x000B0000,
-};
-#endif
-
 /* 8024E130.CPP */
 /** Return the zero status used by callers at VRAM 0x8024E130. */
 int InstHdr_ReturnUnusedActorStatus(void) {

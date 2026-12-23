@@ -77,9 +77,6 @@ void OnScreen_SetSecondBarTarget(void *object, int value) {
 }
 
 void OnScreen_DrawStatusBars(void *playerHud) {
-    char pad[256];
-    (void)pad;
-
     if (G_FrontendActive()) {
         Geometry_InvalidateMaterialKeys();
         TextLoad_ResetTextureCache();
@@ -119,74 +116,6 @@ extern void * g_displayListCursor;
 extern void *Scene_StartWorldEffect(void *world, s32 id, s32 flags, s32 extra);
 extern void Cache_UnlockResource(void *cacheContext, void *resource);
 
-#if defined(VERSION_EU_X)
-void OnScreen_GetImageDimensions(s32 resourceId, s32 frameIndex, s32 *widthOutput, s32 *heightOutput)
-{
-  void *imageEntry;
-  s32 entryTag;
-  void *imageData;
-  void *resourceHandle;
-  if (g_screenImageResourcesEnabled != 0)
-  {
-    resourceHandle = Scene_StartWorldEffect(&g_world, resourceId, 0, 1);
-    if (resourceHandle != 0)
-    {
-      OnScreen_GetImageEntry(((OnScreenImageTableView **)(resourceHandle)), frameIndex, &imageEntry, &entryTag);
-      imageData = imageEntry;
-      *widthOutput = ((ImageSet *)imageEntry)->width;
-      *heightOutput = ((ImageSet *)imageData)->height;
-      Cache_UnlockResource(0, ((struct CacheResourceNode *)(resourceHandle)));
-    }
-  }
-}
-#endif
-
-#if defined(VERSION_EU_X)
-/** Hud_Fill carries its own blend and colour state through R_HudFill, so a fill needs no mode setup. */
-void OnScreen_SetupFillMode(void) {
-}
-#endif
-
-#if defined(VERSION_EU_X)
-void OnScreen_FillRectangle(s32 x0,s32 y0,s32 x1,s32 y1,u8 r,u8 g,u8 b,u8 a) {
-
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-    Hud_Fill((f32)x0, (f32)y0, (f32)x1, (f32)y1, r, g, b, a);
-}
-#endif
-
-#if defined(VERSION_EU_X)
-extern void *Scene_StartWorldEffect(void *,s32,s32,s32);
-extern void Cache_UnlockResource(void *,struct CacheResourceNode *);
-
-void OnScreen_SetTextColors(int topRed, int topGreen, int topBlue, int alpha, int bottomGreen, int bottomBlue) {
-    g_tutorialStatusBars.envR = topRed;
-    g_tutorialStatusBars.envG = topGreen;
-    g_tutorialStatusBars.envB = topBlue;
-    g_tutorialStatusBars.primR = alpha;
-    g_tutorialStatusBars.primG = bottomGreen;
-    g_tutorialStatusBars.primB = bottomBlue;
-}
-#endif
-
-#if defined(VERSION_EU_X)
-void OnScreen_SetTextScale(float scaleX, float scaleY) {
-    g_tutorialStatusBars.width = scaleX;
-    g_tutorialStatusBars.height = scaleY;
-}
-#endif
-
-#if defined(VERSION_EU_X)
-void OnScreen_DrawTextWithShadow(u8 *text, f32 x, f32 y, f32 scaleX, f32 scaleY, s32 drawShadow, s32 alpha, s32 textFlags) {
-    if (drawShadow != 0) {
-        OnScreen_DrawTextGlyphs(text, x, y, scaleX, scaleY, 1, alpha, textFlags);
-    }
-    OnScreen_DrawTextGlyphs(text, x, y, scaleX, scaleY, 0, alpha, textFlags);
-}
-#endif
-
-#if !(defined(VERSION_EU_X))
 
 /* Emits pipe sync, primitive color and a rectangle with nonnegative coordinates. */
 
@@ -247,7 +176,6 @@ void OnScreen_DrawTextWithShadow(u8 *text, f32 x, f32 y, f32 width, f32 height, 
 #line 305
 }
 
-#endif
 
 extern void Text_DrawTileGrid(void *handle, s32 index, int initialX, s16 initialY, f32 scaleX, f32 scaleY, s32 scaled);
 extern void Text_DrawTileGridF(void *, s32, f32, f32, f32, f32, s32, u32, int, int);

@@ -469,11 +469,7 @@ extern float g_frameElapsedTime;
 
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-extern void *g_optionFlagsChangedMessageText[];
-#else
 extern void *g_optionFlagsChangedMessageText;
-#endif
 extern void Track_RequestCameraRefresh(void), Track_RequestTrackByKey(s32);
 extern s32 IsModeThirteen(void);
 extern void Scene_LoadLevelResources(void *, s32, s32);
@@ -502,11 +498,7 @@ void Scene_UpdateSelectionTransition(Shared_World *scene)
             Scene_LoadLevelResources(scene, id, scene->selectionFlags);
             settings = &g_gameSettings;
             if (scene->previewStart != (s32)settings->flags && IsModeThirteen()) {
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-                Gsky_PostScaledScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, ((u8 *)(g_optionFlagsChangedMessageText[settings->language])), 4.0f);
-#else
                 Gsky_PostScaledScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, ((u8 *)(g_optionFlagsChangedMessageText)), 4.0f);
-#endif
                 scene->previewStart = (s32)settings->flags;
             }
         } else {

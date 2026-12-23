@@ -138,38 +138,17 @@ struct PlayerEffectLight {
     s16 x, y, z;
     s16 active;
 };
-#if defined(VERSION_US)
-#define PLAYER_SECOND_LIGHT_RADIUS g_playerSecondLightRadiusUs
-#else
-#define PLAYER_SECOND_LIGHT_RADIUS g_playerSecondLightRadius
-#endif
-extern f32 PLAYER_SECOND_LIGHT_RADIUS;
-#if defined(VERSION_DE)
-#define PLAYER_EFFECT_LIGHT_PATTERN g_playerEffectLightPatternGerman
-#define PLAYER_MODE_LIGHT_PATTERN g_playerModeLightPatternGerman
-#elif defined(VERSION_EU)
-#define PLAYER_EFFECT_LIGHT_PATTERN g_playerEffectLightPatternEuropean
-#define PLAYER_MODE_LIGHT_PATTERN g_playerModeLightPatternEuropean
-#elif defined(VERSION_EU_X)
-#define PLAYER_EFFECT_LIGHT_PATTERN g_playerEffectLightPatternWords
-#define PLAYER_MODE_LIGHT_PATTERN g_playerModeLightPatternEuropeanX
-#elif defined(VERSION_US)
-#define PLAYER_EFFECT_LIGHT_PATTERN g_playerEffectLightPatternUs
-#define PLAYER_MODE_LIGHT_PATTERN g_playerModeLightPatternUs
-#elif defined(VERSION_US_REV1)
-#define PLAYER_EFFECT_LIGHT_PATTERN g_playerEffectLightPatternUsRev1
-#define PLAYER_MODE_LIGHT_PATTERN g_playerModeLightPatternUsRev1
-#endif
-extern char PLAYER_EFFECT_LIGHT_PATTERN[], g_playerSecondaryLightPattern[], PLAYER_MODE_LIGHT_PATTERN[], g_playerAlternateModeLightPattern[];
+extern f32 g_playerSecondLightRadius;
+extern char g_playerEffectLightPatternUsRev1[], g_playerSecondaryLightPattern[], g_playerModeLightPatternUsRev1[], g_playerAlternateModeLightPattern[];
 #include "renderer/r_particle_lights.h"
 /* The kind of a g_dynamicLightPool light, named by the descriptor it was allocated with: the range light patterns
  * (rangeNodes 0 and 1) and the mode light patterns (rangeNodes 2) below are the player's own, every other descriptor
  * is a level light record an effect shines. */
 s32 Player_EffectLightKind(const void *pattern) {
-    if (pattern == PLAYER_EFFECT_LIGHT_PATTERN || pattern == g_playerSecondaryLightPattern) {
+    if (pattern == g_playerEffectLightPatternUsRev1 || pattern == g_playerSecondaryLightPattern) {
         return R_WORLD_LIGHT_PLAYER_RANGE;
     }
-    if (pattern == PLAYER_MODE_LIGHT_PATTERN || pattern == g_playerAlternateModeLightPattern) {
+    if (pattern == g_playerModeLightPatternUsRev1 || pattern == g_playerAlternateModeLightPattern) {
         return R_WORLD_LIGHT_PLAYER_MODE;
     }
     return R_WORLD_LIGHT_EFFECT;
@@ -210,7 +189,7 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
         light = ((struct PlayerEffectLight *)(player->effectLights[0]));
 #line 191
         if (light == 0) {
-            light = Gdynlight_AllocateLightNode(&g_world.resources.dynamicLightPool, PLAYER_EFFECT_LIGHT_PATTERN);
+            light = Gdynlight_AllocateLightNode(&g_world.resources.dynamicLightPool, g_playerEffectLightPatternUsRev1);
         }
         if (light != 0) {
             ((player->effectLights[0]) = ((struct RangeNode *)light));
@@ -225,7 +204,7 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
         if (light != 0) {
             ((player->effectLights[1]) = ((struct RangeNode *)light));
 #line 204
-            placePlayerLight(player, light, g_playerSecondLightForwardOffset, &g_playerSecondLightHeight, &PLAYER_SECOND_LIGHT_RADIUS);
+            placePlayerLight(player, light, g_playerSecondLightForwardOffset, &g_playerSecondLightHeight, &g_playerSecondLightRadius);
         }
         if (player->powerupCountdown < g_playerRangeLightFirstInterval) {
             flicker = 1;
@@ -267,7 +246,7 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
         light = ((struct PlayerEffectLight *)(player->effectLights[2]));
 #line 234
         if (light == 0) {
-            light = Gdynlight_AllocateLightNode(&g_world.resources.dynamicLightPool, PLAYER_MODE_LIGHT_PATTERN);
+            light = Gdynlight_AllocateLightNode(&g_world.resources.dynamicLightPool, g_playerModeLightPatternUsRev1);
         }
         if (light != 0) {
             ((player->effectLights[2]) = ((struct RangeNode *)light));
@@ -278,10 +257,10 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
 #line 242
             struct PlayerEffectLight *entry = ((struct PlayerEffectLight *)(player->effectLights[2]));
 #line 243
-            if (((void *)(entry->pattern)) == PLAYER_MODE_LIGHT_PATTERN) {
+            if (((void *)(entry->pattern)) == g_playerModeLightPatternUsRev1) {
                 ((entry->pattern) = (g_playerAlternateModeLightPattern));
             } else {
-                ((entry->pattern) = (PLAYER_MODE_LIGHT_PATTERN));
+                ((entry->pattern) = (g_playerModeLightPatternUsRev1));
             }
         }
     }

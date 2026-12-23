@@ -170,8 +170,6 @@ block_4:
 }
 
 #include "COMMON/MENU_MATCH_GLOBALS.H"
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#endif
 extern int Player_AddAmmo(void *, int, int);
 
 
@@ -198,11 +196,7 @@ s32 Pickup_ApplyAmmo(void *player, void *pickupEntry) {
             Camera_PostScreenMessage(g_gameSession.players,
                           ((struct GameplayCamera *)(((SharedPlayer *)(player))->view)),
 #line 195
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-                          ((void **)resource)[g_languageIndex]);
-#else
                           ((void *)(*(void **)resource)));
-#endif
         }
     }
     if (sound != 0) {
@@ -215,8 +209,6 @@ s32 Pickup_ApplyAmmo(void *player, void *pickupEntry) {
     return 1;
 }
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#endif
 extern s32 Player_GetMaxHealth(void *player);
 
 
@@ -256,11 +248,7 @@ s32 Pickup_ApplyHealth(void *player, void *pickup) {
                 Camera_PostScreenMessage(g_gameSession.players,
                               ((struct GameplayCamera *)(((SharedPlayer *)(player))->view)),
 #line 249
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-                          ((void **)resource)[g_languageIndex]);
-#else
                           ((void *)(*(void **)resource)));
-#endif
             }
         }
         if (sound != 0) {
@@ -274,8 +262,6 @@ s32 Pickup_ApplyHealth(void *player, void *pickup) {
     return result;
 }
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#endif
 
 
 
@@ -311,11 +297,7 @@ s32 Pickup_ApplyLifePoints(void *player, void *pickup) {
             Camera_PostScreenMessage(g_gameSession.players,
                           ((struct GameplayCamera *)(((SharedPlayer *)(player))->view)),
 #line 300
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-                          ((void **)resource)[g_languageIndex]);
-#else
                           ((void *)(*(void **)resource)));
-#endif
         }
     }
     if (sound != 0) {
@@ -328,7 +310,6 @@ s32 Pickup_ApplyLifePoints(void *player, void *pickup) {
     return 1;
 }
 
-#if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 #include "TYPES.H"
 
 extern void Pickup_ToggleEffectAndFlash(void);
@@ -403,7 +384,6 @@ s32 Pickup_ApplyPowerup(SharedPlayer *player, ActivationSlot *pickup, PickupPowe
     }
     return 1;
 }
-#endif
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

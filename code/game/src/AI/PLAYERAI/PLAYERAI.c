@@ -129,7 +129,6 @@ void Playerai_InitializeCompactAnimationState(CompactAnimationState *record) {
 }
 
 void Playerai_EmptyWeaponEffectHook(void *effect, void *player) {
-    char pad[0x10];
 }
 
 extern void ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly,
@@ -191,13 +190,8 @@ void Playerai_DrawAnimatedSprite(Shared_Effect *object, void *camera) {
     Geometry_SetPrimitiveAlphaOverride(0, 32);
 }
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-extern void *g_tagKillerMessage[], *g_tagVictimMessage[], *g_captureFlagKillerMessage[], *g_captureFlagKillerFollowupMessage[];
-static inline char *reactionText(void *text, Shared_Game *settings) { return ((char *)(((void **)text)[settings->language])); }
-#else
 extern void *g_tagKillerMessage, *g_tagVictimMessage, *g_captureFlagKillerMessage, *g_captureFlagKillerFollowupMessage;
 static inline char *reactionText(void *text, Shared_Game *settings) { (void)settings; return ((char *)(*(void **)text)); }
-#endif
 extern void CopyString(char *,const char *);
 #include "COMMON/KILL_LINE.H"
 extern int Graphu64_NextRandom(void);

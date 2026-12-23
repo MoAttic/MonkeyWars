@@ -57,11 +57,7 @@ void Hud_InitializeWorldActorPools(RibbonWorld *world) {
 /* Resets the hud: clears the four words at 0x90, runs Hud_EmptyCallback and OnScreen_LoadFontTexture, then fills the two
  * 0x100-byte tables used by the text renderer from the pair lists g_hudPrimaryByteLookupSource and g_hudSecondaryByteLookupSource (0x75 pairs each, 0x5C in de). */
 void Hud_ResetHudCharTables(HudTables *hud) {
-#if defined(VERSION_DE)
-    s32 pairs = 92;
-#else
     s32 pairs = 117;
-#endif
     hud->words[0] = 0;
     hud->words[1] = 0;
     hud->words[2] = 0;

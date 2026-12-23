@@ -119,19 +119,6 @@ void Nav_SetPickupGoalWeights(void *arg) {
 }
 
 /* 800C6E84_11.CPP */
-#if !(defined(VERSION_US_REV1))
-const float g_Nav_SetLinkedActorNodeCostsConstantWords_de_eu_eu_x_us[3] = {
-    51200.0f, 10.24f, -614.39996f,
-};
-#endif
-
-#if defined(VERSION_EU_X)
-void *k_PickupgoalEncodedWords[2] = {
-    (void *)((char *)&Weapon_FireStateEnterCallbackEntry + 1120), (void *)((char *)&Weapon_FireStateEnterCallbackEntry + 948),
-};
-#endif
-
-#if defined(VERSION_US_REV1)
 /* ROM-grounded data: src/Nav_SetLinkedActorNodeCostsConstantWords_us_rev1.c */
 const float g_Nav_SetLinkedActorNodeCostsConstantWords_us_rev1[1] = {
     51200.0f,
@@ -146,4 +133,3 @@ const float g_Nav_AccumulateNodeTickCostsConstantWords[1] = {
 const float g_Nav_AddPickupCategoryCostsConstantWords[1] = {
     -614.39996f,
 };
-#endif

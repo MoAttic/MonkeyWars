@@ -18,6 +18,7 @@
 #include "motech/status.h"
 #include "renderer/r_plugin.h"
 
+#include "COMMON/FRAMETIMING_RATE.H"
 #include "COMMON/GAME_SESSION.H"
 #include "ITEMMENU/ITEMMENU.H"
 #include "ONSCRN/HUD_DRAW.H"
@@ -28,10 +29,6 @@
 #include "PORT/RUNNER_MATCH.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "ui/ui_screen.h"
-
-enum {
-    G_VI_RETRACES_PER_SECOND = 60
-};
 
 typedef struct GameModule {
     const MoTechHost *host;
@@ -103,8 +100,7 @@ int G_Init(void *self, const MoTechHost *host) {
 
 void G_Tick(void *self, double fixed_dt) {
     GameModule *module = self;
-    double retraces = round(fixed_dt * (double)G_VI_RETRACES_PER_SECOND);
-    module->retracesPerTick = retraces < 1.0 ? 1u : (uint32_t)retraces;
+    module->retracesPerTick = Game_TickRetraces(fixed_dt);
     Cache_PumpLoads();
     module->builtFrame = Game_Tick(&g_gameSession, module->retracesPerTick);
     /* the cartridge steps its frontend once a built frame, never once a retrace */
@@ -121,6 +117,10 @@ void G_Tick(void *self, double fixed_dt) {
 
 bool G_TickBuiltFrame(void) {
     return s_module.builtFrame;
+}
+
+double G_FramePhase(double alpha) {
+    return Game_FramePhase(Game_RetracesSinceFrame(), s_module.retracesPerTick, Game_FrameHoldTicks(), alpha);
 }
 
 void G_Render(void *self, double alpha) {

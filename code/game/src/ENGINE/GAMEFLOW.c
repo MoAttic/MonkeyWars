@@ -222,6 +222,14 @@ void Game_Boot(GameSession *session) {
     BeginModeTransition(session, 0);
 }
 
+uint32_t Game_RetracesSinceFrame(void) {
+    return s_retracesSinceFrame;
+}
+
+uint32_t Game_FrameHoldTicks(void) {
+    return (uint32_t)g_frameTimingTicks;
+}
+
 /**
  * Runs the retraces of one engine tick: the per retrace updates and the mode update, then the frame timing and the frame
  * build once the frame up now has stayed for its ticks. The cartridge's scheduler shows a frame only after the frame

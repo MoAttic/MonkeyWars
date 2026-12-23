@@ -163,6 +163,20 @@ void TitleFade_Reset(void) {
 }
 
 static int prompt_ticks;
+static double prompt_phase = 1.0;
+
+/**
+ * Sets how far through the prompt tick up now the next TitlePrompt_Alpha reads, so a render between two built frames
+ * breathes the prompt smoothly at its authored speed.
+ * @param phase 0 for the tick before to 1 for the newest tick, clamped, a value that is not a number counts as 0.
+ */
+void TitlePrompt_PhaseSet(double phase) {
+    if (!(phase > 0.0))
+        phase = 0.0;
+    else if (phase > 1.0)
+        phase = 1.0;
+    prompt_phase = phase;
+}
 
 /**
  * Restarts the press prompt pulse at full peak opacity.
@@ -186,7 +200,8 @@ int TitlePrompt_Shown(void) {
  * @return Opacity factor in [0.196, 0.980].
  */
 float TitlePrompt_Alpha(void) {
-    const float phase_rad = (float)prompt_ticks * (0.005f * (2000.0f / 60.0f));
+    const double smooth_ticks = prompt_ticks > 0 ? (double)prompt_ticks - 1.0 + prompt_phase : 0.0;
+    const float phase_rad = (float)(smooth_ticks * (0.005 * (2000.0 / 60.0)));
     const float alpha = (cosf(phase_rad) * 100.0f + 150.0f) / 255.0f;
     if (alpha < 0.0f)
         return 0.0f;

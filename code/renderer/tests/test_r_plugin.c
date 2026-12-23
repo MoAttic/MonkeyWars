@@ -267,7 +267,60 @@ static void live_switch(bool start_smp) {
     R_PluginShutdown();
 }
 
+/**
+ * Replays the passes of a finished frame at any number of presents a second: every replay draws and presents once, the
+ * 2D draws of each replay are its own, a changed target is refused and a frame ended into a packet keeps nothing.
+ *
+ * @param smp True to draw on the render thread.
+ */
+static void replay(bool smp) {
+    const R_HostSys sys = {.present = fake_present,
+                           .capture_to_memory = fake_capture,
+                           .free_capture = fake_free_capture,
+                           .render_target_size = fake_render_target_size,
+                           .update_resources = fake_update_resources,
+                           .render = fake_render,
+                           .set_render_size = fake_set_render_size};
+    Test_Check(R_PluginBind(&sys, smp) == MOTECH_OK, "the replay platform binds");
+    const MoTechRendererApi *api = R_RendererApi();
+    const MoTechQuad dot = {{0, 0, 1, 1}, {0, 0, 0, 0}, nullptr, {1, 2, 3, 255}};
+    Test_Check(R_FrameReplay(TARGET, TARGET) != MOTECH_OK, "no replay before a frame finished");
+    Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK, "a frame begins");
+    R_Pass world;
+    R_PassInit(&world);
+    world.clear_flags = R_CLEAR_ALL;
+    Test_Check(R_FramePass(&world) == MOTECH_OK && api->draw_quad(api->self, &dot) == MOTECH_OK, "a pass and a quad");
+    Test_Check(!R_FrameReplayable(), "a frame in flight is not replayable");
+    Test_Check(api->end_frame(api->self) == MOTECH_OK, "the frame presents");
+    Test_Check(R_FrameReplayable(), "a finished frame is replayable");
+    R_SmpDrain();
+    /* the display rates of the cartridge frame, the odd ones and a very fast one: each replay is one more present */
+    const unsigned counts[] = {30, 37, 60, 120, 240, 984};
+    for (size_t c = 0; c < sizeof counts / sizeof counts[0]; ++c) {
+        const uint32_t drawn = atomic_load(&rendered);
+        for (unsigned i = 0; i < counts[c]; ++i) {
+            Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK, "a replay begins");
+            Test_Check(R_FrameReplay(TARGET, TARGET) != MOTECH_OK, "a second replay inside a frame is refused");
+            Test_Check(api->draw_quad(api->self, &dot) == MOTECH_OK, "a replay draws its own 2D");
+            Test_Check(api->end_frame(api->self) == MOTECH_OK, "a replay presents");
+        }
+        R_SmpDrain();
+        /* Inline every replay draws. The render thread may replace a frame it did not take yet, so it draws one to all. */
+        const uint32_t made = atomic_load(&rendered) - drawn;
+        Test_Check(smp ? (made >= 1 && made <= counts[c]) : made == counts[c], "every replay drew one frame");
+    }
+    Test_Check(R_FrameReplay(TARGET + 1, TARGET) != MOTECH_OK && R_FrameReplay(TARGET, 1999) != MOTECH_OK,
+               "a changed target size is refused");
+    R_FramePacket packet = {0};
+    Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK && R_FrameEnd(&packet) == MOTECH_OK, "a packet frame ends");
+    R_FramePacketFree(&packet);
+    Test_Check(R_FrameReplay(TARGET, TARGET) != MOTECH_OK, "a frame ended into a packet keeps no passes");
+    R_PluginShutdown();
+}
+
 int main(void) {
+    replay(false);
+    replay(true);
     run(false);
     run(true);
     live_switch(false);

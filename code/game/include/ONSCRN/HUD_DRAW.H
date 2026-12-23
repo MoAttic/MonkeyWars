@@ -31,6 +31,14 @@ void Hud_FrameClose(void);
 bool Hud_FrameIsOpen(void);
 
 /**
+ * Opens a frame that carries the 3D and HUD passes of the last published frame, so a render between two built frames
+ * still has a frame to draw the menus into and present. Opens nothing while a frame is open, before any frame was
+ * published, or when the render target changed size since.
+ * @return True when a replay frame is open.
+ */
+bool Hud_FrameReplay(void);
+
+/**
  * Finishes the open frame into a packet, stamps it with the tick and the interpolation alpha and publishes it.
  * @param tick Tick number of the frame.
  * @param alpha Interpolation factor of the host between two ticks.

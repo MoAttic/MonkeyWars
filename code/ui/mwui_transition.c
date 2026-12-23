@@ -44,6 +44,18 @@ int mwui_transition_close(MwuiTransition *t)
     return MWUI_EVENT_CLOSE_SOUND;
 }
 
+MwuiTransition mwui_transition_at(const MwuiTransition *before, const MwuiTransition *now, double phase)
+{
+    if (!(phase > 0.0))
+        phase = 0.0;
+    else if (phase > 1.0)
+        phase = 1.0;
+    MwuiTransition out = *now;
+    out.x = (float)((double)before->x + ((double)now->x - (double)before->x) * phase);
+    out.y = (float)((double)before->y + ((double)now->y - (double)before->y) * phase);
+    return out;
+}
+
 /* Smp_UpdateFadeProgress, phase 1: x first, then y, one of them a tick. */
 static int open_tick(MwuiTransition *t)
 {

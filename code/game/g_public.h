@@ -44,6 +44,13 @@ void G_Tick(void *self, double fixed_dt);
 bool G_TickBuiltFrame(void);
 
 /**
+ * Gives how far through the cartridge frame up now a render stands, 0 on the build to 1 when the next is due.
+ * @param alpha Interpolation fraction of the render between two ticks.
+ * @return The fraction, 0 to 1.
+ */
+double G_FramePhase(double alpha);
+
+/**
  * Submits interpolated 3D scene, HUD, and declarative UI passes for one frame.
  * @param self Opaque GameMod instance pointer.
  * @param alpha Interpolation factor in [0, 1) between simulation ticks.

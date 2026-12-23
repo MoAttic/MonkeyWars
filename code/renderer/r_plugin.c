@@ -62,6 +62,7 @@ static struct {
     R_Build build;
     R_CommandList commands;
     R_FramePacket packet;
+    bool passes_retained; /* the last finished frame kept its native passes for R_FrameReplay */
 } frame;
 
 /**
@@ -115,6 +116,20 @@ static void drop_recording(void) {
     frame.batch_active = false;
     frame.last_tex_rgba = nullptr;
     frame.pass_count = 0;
+    frame.passes_retained = false;
+}
+
+/**
+ * Frees the recorded 2D draws of the frame and keeps its native passes, which R_FrameReplay draws again.
+ */
+static void drop_draws(void) {
+    for (size_t i = 0; i < frame.draw_count; ++i)
+        R_DrawFree(frame.draws[i]);
+    frame.draw_count = 0;
+    frame.batch_vertex_count = 0;
+    frame.batch_index_count = 0;
+    frame.batch_active = false;
+    frame.last_tex_rgba = nullptr;
 }
 
 /**
@@ -512,6 +527,25 @@ int R_FrameBegin(uint32_t width, uint32_t height) {
     return MOTECH_OK;
 }
 
+bool R_FrameReplayable(void) {
+    return frame.bound && !frame.in_frame && frame.passes_retained;
+}
+
+int R_FrameReplay(uint32_t width, uint32_t height) {
+    if (frame.in_frame)
+        return fail(MOTECH_ERR_INVALID, "a frame is already open");
+    if (!frame.bound || !frame.passes_retained)
+        return fail(MOTECH_ERR_INVALID, "no finished frame kept its passes");
+    if (width != frame.width || height != frame.height)
+        return fail(MOTECH_ERR_INVALID, "the target size changed since the frame the passes came from");
+    drop_draws();
+    frame.clear = (MoTechColor){0, 0, 0, 0};
+    frame.viewport = (MoTechViewport){0, 0, 0, 0};
+    frame.camera = (MoTechCamera){0.0f, 0.0f, 1.0f};
+    frame.in_frame = true;
+    return MOTECH_OK;
+}
+
 /**
  * Appends a native pass. Native passes draw before the 2D calls of the frame, in submission order.
  *
@@ -853,7 +887,10 @@ static int api_end_frame(void *self) {
         else if (!frame.sys->present())
             status = fail(MOTECH_ERR_IO, "the platform could not present the frame");
     }
-    drop_recording();
+    drop_draws();
+    frame.passes_retained = status == MOTECH_OK && frame.pass_count != 0;
+    if (status != MOTECH_OK)
+        frame.pass_count = 0;
     if (status == MOTECH_OK) {
         frame.have_picture = true;
         frame.picture_width = frame.width;

@@ -164,6 +164,12 @@ int TitlePrompt_Shown(void);
 float TitlePrompt_Alpha(void);
 
 /**
+ * Sets how far through the prompt tick up now TitlePrompt_Alpha reads. 1, the newest tick as it stands, until set.
+ * @param phase 0 for the tick before to 1 for the newest tick, clamped, a value that is not a number counts as 0.
+ */
+void TitlePrompt_PhaseSet(double phase);
+
+/**
  * Prepares the game state for a fresh main menu: clears seats, profiles and the cup category.
  * Defined by the game side in code/game/src/MENU/TITLE/MENU_TITLEACTION.c. Every path that opens the main menu calls it
  * first.

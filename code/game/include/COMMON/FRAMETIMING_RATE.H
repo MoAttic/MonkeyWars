@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #ifndef COMMON_FRAMETIMING_RATE_H
 #define COMMON_FRAMETIMING_RATE_H
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -68,6 +69,43 @@ static inline bool Game_FrameDue(uint32_t retraces, uint32_t frame_ticks)
 {
     const uint32_t hold = frame_ticks > GAME_FRAME_MIN_RETRACES ? frame_ticks : GAME_FRAME_MIN_RETRACES;
     return retraces >= hold;
+}
+
+/**
+ * Gives the retraces one engine tick lasts, from its length in seconds at the 60 Hz retrace clock, never under one. Pure
+ * arithmetic with no table, so any tick rate gives its own count.
+ *
+ * @param fixed_dt Length of the tick in seconds.
+ * @return The retraces, at least 1.
+ */
+static inline uint32_t Game_TickRetraces(double fixed_dt)
+{
+    const double retraces = round(fixed_dt * 60.0);
+    return retraces < 1.0 ? 1u : (uint32_t)retraces;
+}
+
+/**
+ * Gives how far through the cartridge frame up now a render stands, the fraction the menus and the prompt interpolate
+ * their last step by. The render draws the frame at the retraces since it was built plus its alpha of the tick. It runs
+ * from 0 on the build to 1 when the next frame is due, so a render at any rate sees a continuous value and the value
+ * never moves faster than the cartridge steps.
+ *
+ * @param retraces_since_frame Retraces the ticks since the frame up now was built added.
+ * @param retraces_per_tick Retraces one engine tick lasts.
+ * @param frame_ticks The ticks of the frame up now, 0 before the first frame.
+ * @param alpha Interpolation fraction of the render between two ticks, 0 to 1.
+ * @return The fraction, 0 to 1.
+ */
+static inline double Game_FramePhase(uint32_t retraces_since_frame, uint32_t retraces_per_tick, uint32_t frame_ticks,
+                                     double alpha)
+{
+    const uint32_t hold = frame_ticks > GAME_FRAME_MIN_RETRACES ? frame_ticks : GAME_FRAME_MIN_RETRACES;
+    if (!(alpha > 0.0))
+        alpha = 0.0;
+    else if (alpha > 1.0)
+        alpha = 1.0;
+    const double phase = ((double)retraces_since_frame + alpha * (double)retraces_per_tick) / (double)hold;
+    return phase > 1.0 ? 1.0 : phase;
 }
 
 /**

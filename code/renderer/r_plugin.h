@@ -38,6 +38,23 @@ const MoTechRendererApi *R_RendererApi(void);
 int R_FrameBegin(uint32_t width, uint32_t height);
 
 /**
+ * Begins a frame that carries the native passes of the last frame finished through the renderer table's end_frame. The
+ * 2D draws of that frame are gone and the caller records new ones, so a menu overlay draws again at any present rate
+ * while the 3D and HUD passes stay as the game recorded them. Ending the frame keeps the passes for the next replay.
+ * @param width Target width in pixels, the width of the frame the passes came from.
+ * @param height Target height in pixels, the height of the frame the passes came from.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID inside a frame, with no passes kept or when the target size changed.
+ */
+int R_FrameReplay(uint32_t width, uint32_t height);
+
+/**
+ * Tells whether R_FrameReplay has passes to begin a frame with: a frame finished through end_frame and kept its passes,
+ * and no frame is open.
+ * @return True when a replay can begin.
+ */
+bool R_FrameReplayable(void);
+
+/**
  * Hands out the texture table of the active frame, brought up to the registry, for building a native pass.
  * @param table Receives the table, indexed by texture handle. The frame re-points every native pass at the final table.
  * @param count Receives the number of textures in the table.

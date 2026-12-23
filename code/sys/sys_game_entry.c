@@ -63,6 +63,7 @@
 #include "sys_frame.h"
 #include "sys_gpu.h"
 #include "sys_live_apply.h"
+#include "sys_menu_fire.h"
 #include "sys_options.h"
 #include "sys_process.h"
 #include "sys_public.h"
@@ -70,6 +71,7 @@
 #include "ui/screens/expansions_screen.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pak_pages.h"
+#include "ui/screens/title_state.h"
 #include "ui/ui_boot.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
@@ -711,6 +713,13 @@ static void game_render(void *self, double alpha) {
     int status = R_ModelAlphaSet((float)alpha);
     if (status != MOTECH_OK)
         fprintf(stderr, "render: the model alpha %.3f was refused: %s\n", alpha, motech_status_name(status));
+    /* The cartridge builds a frame every second retrace, yet every render presents: a render with no built frame open
+     * repeats the 3D and HUD of the last one and draws the menus afresh at the phase the build period stands at. */
+    const double phase = G_FramePhase(alpha);
+    UI_ScenePhaseSet(phase);
+    TitlePrompt_PhaseSet(phase);
+    if (!Hud_FrameIsOpen())
+        (void)Hud_FrameReplay();
     /* The game's render ends and publishes the open frame, so the menus and the console are drawn into it first. */
     uint32_t width, height;
     if (Hud_FrameIsOpen() && Sys_RenderTargetSize(&width, &height)) {
@@ -1267,10 +1276,7 @@ static void menu_poll_inputs(void) {
         const bool edge = ((latched_edges & (1u << (unsigned)i)) != 0u) ||
                           motech_input_action_pressed(map, action) ||
                           (scripted >= 0 && motech_input_action_pressed(map, scripted));
-        if (!down && !edge) {
-            menu_fired[i] = false;
-        } else if (edge && !menu_fired[i]) {
-            menu_fired[i] = down;
+        if (sys_menu_fire(&menu_fired[i], down, edge)) {
             /* Left click also binds +menu_confirm; avoid firing accept twice on the same click outside Press Any Button. */
             if (pointer_sent && !on_press_any && menu_pad[i].input == MWUI_IN_ACCEPT)
                 continue;

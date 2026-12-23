@@ -132,6 +132,26 @@ void Hud_FrameOpen(void) {
     passOpen(0, 0.0f, 0.0f, (float)g_hudReferenceViewportWidth, (float)g_hudReferenceViewportHeight);
 }
 
+bool Hud_FrameReplay(void) {
+    uint32_t targetW = 0;
+    uint32_t targetH = 0;
+    if (s_frameOpen || s_targetW == 0 || s_targetH == 0 || !R_FrameReplayable()) {
+        return false;
+    }
+    (void)Sys_SetRenderSize(0, 0);
+    if (!Sys_RenderTargetSize(&targetW, &targetH) || targetW != s_targetW || targetH != s_targetH) {
+        /* The target changed since the last built frame: the next built frame draws it, a replay cannot. */
+        return false;
+    }
+    if (R_FrameReplay(targetW, targetH) != MOTECH_OK) {
+        return false;
+    }
+    s_frameOpen = true;
+    s_passOpen = false;
+    s_fitOpen = false;
+    return true;
+}
+
 void Hud_TargetSize(uint32_t *width, uint32_t *height) {
     if (width != NULL) {
         *width = s_targetW;

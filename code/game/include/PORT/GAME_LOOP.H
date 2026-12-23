@@ -36,6 +36,18 @@ extern void Game_Boot(GameSession *session);
 extern bool Game_Tick(GameSession *session, uint32_t retraces);
 
 /**
+ * Gives the retraces the ticks added since the frame up now was built.
+ * @return The retraces, 0 right after a build.
+ */
+extern uint32_t Game_RetracesSinceFrame(void);
+
+/**
+ * Gives the ticks the frame up now stays for, 0 before the first frame.
+ * @return The ticks.
+ */
+extern uint32_t Game_FrameHoldTicks(void);
+
+/**
  * Called by the frame build when the frame is captured and ready to draw.
  * @param display Frame ring of the session.
  * @param frame The frame that was built.

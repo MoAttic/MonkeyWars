@@ -143,8 +143,37 @@ static void handoff_never_shows_two_or_none(void)
     Test_Check(mwui_handoff_step(&h, &from, &to, NULL) == -1, "a finished handoff draws nothing and swaps nothing again");
 }
 
+/* A render between two menu ticks blends the step at any render rate, from 30 to 984 Hz and at odd rates alike. */
+static void render_blend_is_continuous(void)
+{
+    MwuiTransition t, before;
+    mwui_transition_init(&t);
+    mwui_transition_open(&t);
+    const double rates[] = {30.0, 37.0, 60.0, 120.0, 240.0, 984.0};
+    for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r) {
+        const unsigned renders = (unsigned)(rates[r] / 30.0 + 0.5); /* renders inside one menu tick of 1 / 30 s */
+        before = t;
+        mwui_transition_step(&t);
+        float last = before.x;
+        for (unsigned i = 1; i <= renders; ++i) {
+            const double phase = (double)i / (double)renders;
+            const MwuiTransition shown = mwui_transition_at(&before, &t, phase);
+            Test_Check(shown.state == t.state, "a blend keeps the newest state");
+            Test_Check(shown.x + 1e-5f >= last || t.x < before.x, "a blend never steps back");
+            Test_Check(fabsf(shown.x - last) <= fabsf(t.x - before.x) / (float)renders + 1e-4f, "a blend moves one share a render");
+            last = shown.x;
+        }
+        Test_Check(near(last, t.x), "the last render of a tick shows the newest tick");
+    }
+    const MwuiTransition a = {MWUI_OPEN, 0.0f, 0.0f}, b = {MWUI_OPEN, 1.0f, 1.0f};
+    Test_Check(near(mwui_transition_at(&a, &b, 0.25).x, 0.25f) && near(mwui_transition_at(&a, &b, -4.0).x, 0.0f) &&
+                   near(mwui_transition_at(&a, &b, 9.0).y, 1.0f) && near(mwui_transition_at(&a, &b, NAN).x, 0.0f),
+               "the phase is clamped and a bad one counts as 0");
+}
+
 int main(void)
 {
+    render_blend_is_continuous();
     opening_curve();
     closing_curve();
     reversals_never_jump();

@@ -51,6 +51,12 @@ int mwui_transition_close(MwuiTransition *t);
 /* One menu tick. Answers MWUI_EVENT_OPENED on the tick an opening ends and MWUI_EVENT_CLOSED on the tick a closing ends. */
 int mwui_transition_step(MwuiTransition *t);
 
+/* The panel a render draws between two menu ticks: the state of the newest tick with the width and height fractions
+ * blended from the tick before at phase, 0 for the tick before and 1 for the newest. A phase outside 0 to 1 or not a
+ * number is clamped. Pure, so any render rate sees the same continuous curve and the menu never steps faster than its
+ * ticks. */
+MwuiTransition mwui_transition_at(const MwuiTransition *before, const MwuiTransition *now, double phase);
+
 /* Whether the panel draws at all: any state but CLOSED. */
 int mwui_transition_visible(const MwuiTransition *t);
 

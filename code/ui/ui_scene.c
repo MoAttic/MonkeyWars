@@ -18,6 +18,7 @@ typedef struct Layer {
     bool have;
     MwuiNav nav;
     MwuiTransition tr;
+    MwuiTransition before; /* the lifecycle one menu tick ago, which a render blends toward tr */
     MwuiHandoff handoff;
     bool handing;
     UI_Scene next;
@@ -48,6 +49,7 @@ static float g_fade;
 static bool g_world_live;
 static unsigned g_pulse_ticks;
 static int g_pending_events;
+static double g_phase = 1.0;
 
 /**
  * Finds the topmost layer that holds a scene. The lock is held.
@@ -153,6 +155,7 @@ bool UI_SceneSet(int layer, const UI_Scene *scene)
     l->nav.focus = scene->focus_id;
     mwui_transition_init(&l->tr);
     g_pending_events |= mwui_transition_open(&l->tr);
+    l->before = l->tr;
     g_target_w = scene->design_w;
     g_target_h = scene->design_h;
     pthread_mutex_unlock(&g_lock);
@@ -220,13 +223,25 @@ int UI_SceneTopLayer(void)
     return top;
 }
 
-UI_CrtPhase UI_SceneCrtPhase(unsigned ticks)
+UI_CrtPhase UI_SceneCrtPhase(double ticks)
 {
-    const float glow = 0.5f - 0.5f * cosf(6.2831853f * (float)(ticks % (unsigned)GLASS_TICKS) / (float)GLASS_TICKS);
+    const double glass = fmod(ticks, (double)GLASS_TICKS);
+    const float glow = 0.5f - 0.5f * cosf((float)(6.2831853 * glass / (double)GLASS_TICKS));
     return (UI_CrtPhase){
-        .static_frame = (int)((ticks / (unsigned)STATIC_TICKS) % (unsigned)UI_ASSETS_STATIC_FRAMES),
-        .scan_roll = (float)(ticks % (unsigned)SCAN_ROLL_TICKS) / (float)SCAN_ROLL_TICKS,
+        .static_frame = (int)((unsigned long long)(ticks / (double)STATIC_TICKS) % (unsigned)UI_ASSETS_STATIC_FRAMES),
+        .scan_roll = (float)(fmod(ticks, (double)SCAN_ROLL_TICKS) / (double)SCAN_ROLL_TICKS),
         .glass_alpha = (uint8_t)lroundf((float)GLASS_ALPHA_MIN + (float)(GLASS_ALPHA_MAX - GLASS_ALPHA_MIN) * glow)};
+}
+
+void UI_ScenePhaseSet(double phase)
+{
+    if (!(phase > 0.0))
+        phase = 0.0;
+    else if (phase > 1.0)
+        phase = 1.0;
+    pthread_mutex_lock(&g_lock);
+    g_phase = phase;
+    pthread_mutex_unlock(&g_lock);
 }
 
 unsigned UI_SceneTicks(void)
@@ -252,6 +267,7 @@ void UI_SceneTick(int *events)
         if (!l->have)
             continue;
         bool swapped_now = false;
+        l->before = l->tr;
         if (l->handing) {
             const bool first = !l->handoff.swapped;
             MwuiTransition incoming;
@@ -264,6 +280,7 @@ void UI_SceneTick(int *events)
                 memset(&l->nav, 0, sizeof l->nav);
                 l->nav.focus = l->scene.focus_id;
                 l->tr = incoming;
+                l->before = incoming;
                 swapped_now = true;
             }
             if (frame < 0)
@@ -1143,12 +1160,14 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
         frame[l].have = g_layer[l].have;
         frame[l].scene = g_layer[l].scene;
         frame[l].scene.focus_id = g_layer[l].nav.focus;
-        frame[l].tr = g_layer[l].tr;
+        frame[l].tr = mwui_transition_at(&g_layer[l].before, &g_layer[l].tr, g_phase);
     }
     const float fade = g_fade;
     const bool world_live = g_world_live;
-    const float phase = (float)(g_pulse_ticks % (unsigned)PULSE_TICKS) / (float)PULSE_TICKS;
-    const UI_CrtPhase crt = UI_SceneCrtPhase(g_pulse_ticks);
+    /* the menu ticks the render stands at: the newest tick, less the share of the step the render has not reached */
+    const double smooth_ticks = g_pulse_ticks > 0u ? (double)g_pulse_ticks - 1.0 + g_phase : 0.0;
+    const float phase = (float)(fmod(smooth_ticks, (double)PULSE_TICKS) / (double)PULSE_TICKS);
+    const UI_CrtPhase crt = UI_SceneCrtPhase(smooth_ticks);
     g_target_w = target_w;
     g_target_h = target_h;
     pthread_mutex_unlock(&g_lock);

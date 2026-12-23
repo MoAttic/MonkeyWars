@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The archived input tuning cvars: mouse, keyboard and gamepad rows of the control options.
+ * @module The archived input tuning cvars: mouse, keyboard, touch and the per seat gamepad rows of the control options.
  */
 #ifndef IN_TUNE_H
 #define IN_TUNE_H
@@ -14,14 +14,19 @@
 extern "C" {
 #endif
 
-/** One tuning row. Each row is one archived cvar named in_<row>. */
+/** The seats that own a gamepad tuning table: seats 1 to 4, zero based 0 to 3 in the code. */
+#define IN_TUNE_SEATS 4
+
+/**
+ * One tuning row. A global row is one archived cvar named in_<row>. A seat row from IN_TUNE_LOOK_SENSITIVITY on has one
+ * archived cvar per seat named in_pad<seat 1 to 4><Row>, for example in_pad2LookSensitivity. The mouse invert row
+ * (IN_TUNE_MOUSE_INVERT) and the stick invert rows (IN_TUNE_LOOK_INVERT_Y, IN_TUNE_LOOK_INVERT_X, IN_TUNE_MOVE_INVERT_X,
+ * IN_TUNE_MOVE_INVERT_Y) never share a cvar.
+ */
 typedef enum IN_Tune {
     IN_TUNE_MOUSE_SENSITIVITY,
     IN_TUNE_MOUSE_VERTICAL,
     IN_TUNE_MOUSE_INVERT,
-    IN_TUNE_MOUSE_ACCEL,
-    IN_TUNE_MOUSE_ACCEL_STRENGTH,
-    IN_TUNE_MOUSE_SMOOTHING,
     IN_TUNE_WALK_MODE,
     IN_TUNE_WALK_SPEED,
     IN_TUNE_WHEEL_KEY,
@@ -29,6 +34,7 @@ typedef enum IN_Tune {
     IN_TUNE_WHEEL_CURSOR_SPEED,
     IN_TUNE_WHEEL_SELECT,
     IN_TUNE_NUMBER_KEYS,
+    IN_TUNE_TOUCH, /* console only: 0 on every platform, never a row of a desktop Options page */
     IN_TUNE_LOOK_SENSITIVITY,
     IN_TUNE_LOOK_VERTICAL,
     IN_TUNE_LOOK_INVERT_Y,
@@ -49,18 +55,29 @@ typedef enum IN_Tune {
 } IN_Tune;
 
 /**
- * Registers every tuning cvar on the registry.
+ * Registers every tuning cvar on the registry, the four seat tables included. Runs after config.cfg was read: when the
+ * migration marker is still 0, a global gamepad cvar the old config holds is copied once into the table of every seat
+ * and the marker becomes 1.
  * @param registry The cvar registry of the engine.
  * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when the registry refuses a row.
  */
 int IN_TuneRegister(MoTechCvarRegistry *registry);
 
 /**
- * Reads one tuning row.
+ * Tells whether a row has one cvar per seat.
  * @param row An IN_Tune value.
- * @return The cvar value. A value outside the range of the row is reported once on the host log and clamped.
+ * @return True for a gamepad row, false for a global row or a row out of range.
  */
-int IN_TuneGet(int row);
+bool IN_TuneIsSeatRow(int row);
+
+/**
+ * Reads one tuning row.
+ * @param seat Zero based seat 0 to 3. A global row ignores it.
+ * @param row An IN_Tune value.
+ * @return The cvar value. A value outside the range of the row is reported once on the host log and clamped. A seat or
+ * row out of range gives 0.
+ */
+int IN_TuneGet(int seat, int row);
 
 /**
  * Gives the limits of one tuning row.
@@ -73,16 +90,18 @@ bool IN_TuneRange(int row, int *minimum, int *maximum);
 
 /**
  * Gives the cvar name of one tuning row.
+ * @param seat Zero based seat 0 to 3. A global row ignores it.
  * @param row An IN_Tune value.
- * @return The cvar name, or nullptr for a row out of range.
+ * @return The cvar name, or nullptr for a row or a seat out of range.
  */
-const char *IN_TuneName(int row);
+const char *IN_TuneName(int seat, int row);
 
 /**
- * Collects the gamepad rows.
- * @return The gamepad tuning from the cvars.
+ * Collects the gamepad rows of one seat.
+ * @param seat Zero based seat 0 to 3.
+ * @return The gamepad tuning from the cvars of the seat.
  */
-IN_PadTuning IN_TunePad(void);
+IN_PadTuning IN_TunePad(int seat);
 
 /**
  * Collects the keyboard rows.

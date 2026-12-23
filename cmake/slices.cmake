@@ -9,6 +9,14 @@ set(RAGE_MOTECH_CORE_LIBS
     motech_render
     motech_audio
     motech_input
+    motech_look
+    motech_pointer
+    motech_cursor
+    motech_touch
+    motech_seat
+    motech_prompt
+    motech_interp
+    motech_viewport
 )
 
 function(rage_configure_slice_target target_name)

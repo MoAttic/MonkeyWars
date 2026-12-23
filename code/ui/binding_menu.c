@@ -219,22 +219,24 @@ bool UI_BindingCapNode(const char *key, MwuiNode *node)
 
 /**
  * Reads one input tuning row for the Player Options page.
+ * @param player Zero based player, which picks the seat table of a gamepad row.
  * @param row An IN_Tune value.
  * @return The value of the row, clamped to its range.
  */
-int UI_BindingTuneGet(int row)
+int UI_BindingTuneGet(int player, int row)
 {
-    return IN_TuneGet(row);
+    return IN_TuneGet(player, row);
 }
 
 /**
  * Writes one input tuning row through the engine cvars.
+ * @param player Zero based player, which picks the seat table of a gamepad row.
  * @param row An IN_Tune value.
  * @param value The new value, which must lie inside the range of the row.
  * @return True when the cvar took the value, false for a bad row, a value out of range or a refused cvar. A refusal
  * leaves its reason in UI_BindingError.
  */
-bool UI_BindingTuneSet(int row, int value)
+bool UI_BindingTuneSet(int player, int row, int value)
 {
     int minimum = 0;
     int maximum = 0;
@@ -242,8 +244,13 @@ bool UI_BindingTuneSet(int row, int value)
         snprintf(error_text, sizeof error_text, "tune: row %d does not exist", row);
         return false;
     }
+    const char *name = IN_TuneName(player, row);
+    if (!name) {
+        snprintf(error_text, sizeof error_text, "tune: player %d has no row %d", player, row);
+        return false;
+    }
     if (value < minimum || value > maximum) {
-        snprintf(error_text, sizeof error_text, "tune: %s takes %d to %d, not %d", IN_TuneName(row), minimum, maximum, value);
+        snprintf(error_text, sizeof error_text, "tune: %s takes %d to %d, not %d", name, minimum, maximum, value);
         return false;
     }
     MoTechEngine *engine = Sys_Engine();
@@ -253,9 +260,9 @@ bool UI_BindingTuneSet(int row, int value)
     }
     char text[16];
     snprintf(text, sizeof text, "%d", value);
-    const int status = motech_cvar_set(motech_engine_cvars(engine), IN_TuneName(row), text);
+    const int status = motech_cvar_set(motech_engine_cvars(engine), name, text);
     if (status < 0)
-        return refuse(IN_TuneName(row), status);
+        return refuse(name, status);
     error_text[0] = '\0';
     return true;
 }

@@ -61,6 +61,16 @@ int main(void) {
     Test_Check(motech_cvar_register(cvars, MOTECH_CVAR_S_VOLUME, "1", MOTECH_CVAR_ARCHIVE) != nullptr &&
                    motech_cvar_register(cvars, MOTECH_CVAR_S_MUSICVOLUME, "1", MOTECH_CVAR_ARCHIVE) != nullptr,
                "the volume cvars register");
+    /* Every real option of every page is backed by a registered cvar, so none is a row without a setting. */
+    for (int p = 0; p < Options_PageCount(); ++p) {
+        for (int r = 0; r < Options_PageAt(p)->count; ++r) {
+            const OptRow *row = &Options_PageAt(p)->rows[r];
+            const bool valued = row->kind == OPT_ROW_TOGGLE || row->kind == OPT_ROW_RANGE || row->kind == OPT_ROW_FRACTION ||
+                                row->kind == OPT_ROW_CHOICE;
+            Test_Check(!valued || (row->cvar && motech_cvar_find(cvars, row->cvar)), "every option row has a cvar");
+        }
+    }
+    Test_Check(!strcmp(motech_cvar_find(cvars, SYS_CVAR_FPS_UNLOCK)->string, "1"), "the frame rate unlock defaults on");
     Test_Check(Options_Bind(&(OptBinding){.cvars = cvars}) == MOTECH_ERR_INVALID, "a binding with no config is refused");
     static int config_stand_in;
     OptBinding binding = {.cvars = cvars, .config = (MoTechConfig *)&config_stand_in,

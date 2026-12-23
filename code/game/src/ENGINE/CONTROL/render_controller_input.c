@@ -12,7 +12,6 @@
 #include "COMMON/CONTROLLER_READ_IMPORTS.H"
 #include "input/in_pad.h"
 #include "motech/engine.h"
-#include "sys/sys_engine.h"
 #include "sys/sys_thread.h"
 /* Reads the four controllers once per frame and folds them into the combined input record g_combinedControllerProfile.
  * State 0 starts a read through the message queue, converts the pads to the four per-player input
@@ -22,11 +21,6 @@
 extern u8 g_controllerPakFrontendState;
 extern OSMesgQueue g_controllerSiMessageQueue;
 extern ContPad g_controllerPadData[4];
-
-/* The length of one game tick in seconds, for the mouse filter of the pad read. */
-static double Control_TickSeconds(void) {
-    return motech_engine_fixed_dt(Sys_Engine());
-}
 
 /* A pad is assigned to a player in a menu while the game runs, so the ports that answer change after the one status
  * request the cartridge makes at start. Read the status again and let each profile follow it, as the query state does,
@@ -50,7 +44,7 @@ void Control_ReadControllerStates(void) {
 
     switch (g_controllerPakFrontendState) {
     case 0:
-        IN_PadReadAll(Control_TickSeconds(), (IN_ContPad *)g_controllerPadData);
+        IN_PadReadAll((IN_ContPad *)g_controllerPadData);
         Control_FollowPortPresence();
         g_combinedControllerProfile.port = -1;
         g_combinedControllerProfile.connected = 0;

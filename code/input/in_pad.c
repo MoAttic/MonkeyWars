@@ -29,7 +29,6 @@ typedef struct PlayerState {
 } PlayerState;
 
 static PlayerState players[IN_PLAYERS];
-static IN_MouseState mouse_state;
 static uint64_t frame_serial = 1;
 static uint64_t mouse_taken_frame;
 static double pending_dx;
@@ -200,11 +199,10 @@ static bool step_weapon(int player, uint16_t *buttons, IN_Stick *move, IN_Stick 
 /**
  * Reads the input of one player for one game tick.
  * @param player Zero based player.
- * @param seconds Length of the tick in seconds, for the mouse filter.
  * @param frame Receives the pad word, the stick and the presence.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a bad player, MOTECH_ERR_CONTRACT before the plugin was built.
  */
-int IN_PadRead(int player, double seconds, IN_PadFrame *frame)
+int IN_PadRead(int player, IN_PadFrame *frame)
 {
     if (player < 0 || player >= IN_PLAYERS || !frame)
         return MOTECH_ERR_INVALID;
@@ -224,7 +222,7 @@ int IN_PadRead(int player, double seconds, IN_PadFrame *frame)
         buttons |= wheel_notches > 0 ? IN_PAD_LEFT : 0;
         buttons |= wheel_notches < 0 ? IN_PAD_RIGHT : 0;
     }
-    const IN_PadTuning pad = IN_TunePad();
+    const IN_PadTuning pad = IN_TunePad(player);
     const IN_KeyboardTuning keyboard = IN_TuneKeyboard();
     float move_x = motech_input_axis_value(map, ids->axis[player][IN_AXIS_MOVE_X]);
     float move_y = motech_input_axis_value(map, ids->axis[player][IN_AXIS_MOVE_Y]);
@@ -252,9 +250,11 @@ int IN_PadRead(int player, double seconds, IN_PadFrame *frame)
         mouse_taken_frame = frame_serial;
         pixels = (NativeMouseLook){pending_dx, pending_dy};
         const IN_MouseTune tune = IN_TuneMouse();
-        const NativeMouseLook filtered = IN_MouseProcess(&mouse_state, &tune, pending_dx, pending_dy, seconds);
-        const double scale = IN_MouseSensitivityScale(IN_TuneGet(IN_TUNE_MOUSE_SENSITIVITY));
-        mouse = (NativeMouseLook){filtered.x * scale, filtered.y * scale * (IN_TuneGet(IN_TUNE_MOUSE_INVERT) ? -1.0 : 1.0)};
+        const NativeMouseLook shaped_look = IN_MouseProcess(&tune, pending_dx, pending_dy);
+        const double scale = IN_MouseSensitivityScale(IN_TuneGet(0, IN_TUNE_MOUSE_SENSITIVITY));
+        /* The mouse invert is its own row. The stick invert rows of the seat never reach this line. */
+        mouse = (NativeMouseLook){shaped_look.x * scale,
+                                  shaped_look.y * scale * (IN_TuneGet(0, IN_TUNE_MOUSE_INVERT) ? -1.0 : 1.0)};
         pending_dx = pending_dy = 0;
     }
     /* Use Item sends the cartridge's L bit. The layout has no L or D-Up action. */
@@ -287,15 +287,14 @@ static bool has_controller(int player)
 
 /**
  * Reads the four players for one game tick in the cartridge's record layout.
- * @param seconds Length of the tick in seconds, for the mouse filter.
  * @param pads Receives one record per player. A player without a controller gets IN_CONT_NO_CONTROLLER in errno_.
  */
-void IN_PadReadAll(double seconds, IN_ContPad pads[IN_PLAYERS])
+void IN_PadReadAll(IN_ContPad pads[IN_PLAYERS])
 {
     for (int player = 0; player < IN_PLAYERS; ++player) {
         IN_PadFrame frame;
         pads[player] = (IN_ContPad){0};
-        if (!has_controller(player) || IN_PadRead(player, seconds, &frame) != MOTECH_OK) {
+        if (!has_controller(player) || IN_PadRead(player, &frame) != MOTECH_OK) {
             pads[player].errno_ = IN_CONT_NO_CONTROLLER;
             continue;
         }

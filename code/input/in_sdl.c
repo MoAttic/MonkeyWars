@@ -224,7 +224,7 @@ static void gamepad_axis(int slot, int axis, int16_t raw)
         half_axis(slot, HALF_BASE + axis * 2, value < 0 ? -value : 0.0f, stick);
         half_axis(slot, HALF_BASE + axis * 2 + 1, value > 0 ? value : 0.0f, stick);
     } else if (axis < TRIGGER_FIRST + 2) {
-        half_axis(slot, HALF_BASE + 8 + (axis - TRIGGER_FIRST), value, (float)IN_TuneGet(IN_TUNE_TRIGGER_THRESHOLD) / 100.0f);
+        half_axis(slot, HALF_BASE + 8 + (axis - TRIGGER_FIRST), value, (float)IN_TuneGet(slot, IN_TUNE_TRIGGER_THRESHOLD) / 100.0f);
     }
 }
 
@@ -432,9 +432,9 @@ int IN_SdlRumble(int player, float strength, uint32_t milliseconds)
         return MOTECH_ERR_NOT_FOUND;
     if (!IN_SdlRumblePresent(player))
         return MOTECH_ERR_UNSUPPORTED;
-    if (strength > 0.0f && !IN_TuneGet(IN_TUNE_VIBRATION))
+    if (strength > 0.0f && !IN_TuneGet(player, IN_TUNE_VIBRATION))
         return MOTECH_OK;
-    const float scaled = strength * (float)IN_TuneGet(IN_TUNE_VIBRATION_STRENGTH) / 100.0f;
+    const float scaled = strength * (float)IN_TuneGet(player, IN_TUNE_VIBRATION_STRENGTH) / 100.0f;
     const uint16_t motor = (uint16_t)(scaled * 65535.0f);
     if (!SDL_RumbleGamepad(pads[player].pad, motor, motor, milliseconds)) {
         IN_Log(MOTECH_LOG_ERROR, "rumble on player %d failed: %s", player + 1, SDL_GetError());

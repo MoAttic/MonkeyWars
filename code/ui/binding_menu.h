@@ -97,19 +97,21 @@ bool UI_BindingCapNode(const char *key, MwuiNode *node);
 
 /**
  * Reads one input tuning row for the Player Options page.
+ * @param player Zero based player, which picks the seat table of a gamepad row.
  * @param row An IN_Tune value.
  * @return The value of the row, clamped to its range.
  */
-int UI_BindingTuneGet(int row);
+int UI_BindingTuneGet(int player, int row);
 
 /**
  * Writes one input tuning row through the engine cvars.
+ * @param player Zero based player, which picks the seat table of a gamepad row.
  * @param row An IN_Tune value.
  * @param value The new value, which must lie inside the range of the row.
  * @return True when the cvar took the value, false for a bad row, a value out of range or a refused cvar. A refusal
  * leaves its reason in UI_BindingError.
  */
-bool UI_BindingTuneSet(int row, int value);
+bool UI_BindingTuneSet(int player, int row, int value);
 
 /**
  * Gives the reason of the last refused edit.

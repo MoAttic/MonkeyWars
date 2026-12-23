@@ -57,10 +57,9 @@ typedef struct IN_ContStatus {
 
 /**
  * Reads the four players for one game tick in the cartridge's record layout.
- * @param seconds Length of the tick in seconds, for the mouse filter.
  * @param pads Receives one record per player. A player without a controller gets IN_CONT_NO_CONTROLLER in errno_.
  */
-void IN_PadReadAll(double seconds, IN_ContPad pads[IN_PLAYERS]);
+void IN_PadReadAll(IN_ContPad pads[IN_PLAYERS]);
 
 /**
  * Gives the controller status of the four players in the cartridge's record layout.
@@ -77,11 +76,10 @@ uint8_t IN_PadPresence(void);
 /**
  * Reads the input of one player for one game tick.
  * @param player Zero based player.
- * @param seconds Length of the tick in seconds, for the mouse filter.
  * @param frame Receives the pad word, the stick and the presence.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a bad player, MOTECH_ERR_CONTRACT before the plugin was built.
  */
-int IN_PadRead(int player, double seconds, IN_PadFrame *frame);
+int IN_PadRead(int player, IN_PadFrame *frame);
 
 /**
  * Tests an action of a player.

@@ -17,8 +17,6 @@
 #include "in_sdl.h"
 #include "in_test_support.h"
 
-enum { TICK_NUMERATOR = 1, TICK_DENOMINATOR = 60 };
-
 /**
  * Reads one player for one tick and checks that the read succeeds.
  * @param player Zero based player.
@@ -26,7 +24,7 @@ enum { TICK_NUMERATOR = 1, TICK_DENOMINATOR = 60 };
  */
 static void read_player(int player, IN_PadFrame *frame)
 {
-    TEST_CHECK(IN_PadRead(player, (double)TICK_NUMERATOR / TICK_DENOMINATOR, frame) == MOTECH_OK);
+    TEST_CHECK(IN_PadRead(player, frame) == MOTECH_OK);
 }
 
 /**
@@ -188,7 +186,7 @@ static void script_pad_goes_through_the_map(void)
     read_player(1, &frame);
     TEST_CHECK(frame.connected && (frame.buttons & IN_PAD_START) && (frame.buttons & IN_PAD_CUP));
     TEST_CHECK(frame.stick_x > 0 && frame.stick_y < 0);
-    IN_PadReadAll((double)TICK_NUMERATOR / TICK_DENOMINATOR, pads);
+    IN_PadReadAll(pads);
     TEST_CHECK(pads[1].errno_ == 0 && (pads[1].button & IN_PAD_START) && pads[2].errno_ == IN_CONT_NO_CONTROLLER);
     IN_PadStatusAll(status);
     TEST_CHECK(status[1].type == IN_CONT_TYPE_STANDARD && (IN_PadPresence() & 2u) != 0);

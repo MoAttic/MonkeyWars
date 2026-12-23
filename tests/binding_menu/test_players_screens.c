@@ -100,8 +100,8 @@ static void capture_and_options(void)
     Players_CaptureCancel();
     TEST_CHECK(!Players_Capturing());
     TEST_CHECK(!Players_CaptureRow(PLAYERS_SCREEN_BINDINGS, IN_BINDING_PAGE_ROWS));
-    const int before = UI_BindingTuneGet(Players_OptionTune(1));
-    TEST_CHECK(!Players_OptionIsSlider(1) && Players_OptionAdjust(1, 1) && UI_BindingTuneGet(Players_OptionTune(1)) != before);
+    const int before = UI_BindingTuneGet(0, Players_OptionTune(1));
+    TEST_CHECK(!Players_OptionIsSlider(1) && Players_OptionAdjust(1, 1) && UI_BindingTuneGet(0, Players_OptionTune(1)) != before);
     TEST_CHECK(Players_OptionIsSlider(0) && Players_OptionAdjust(0, -1));
     TEST_CHECK(!Players_OptionAdjust(PLAYERS_OPTION_ROWS, 1) && Players_OptionTune(PLAYERS_OPTION_ROWS) == -1);
 }

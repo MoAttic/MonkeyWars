@@ -93,7 +93,7 @@ static void test_write_marks_domain_and_applies(void) {
         {"r_windowHeight", "600", SYS_LIVE_DISPLAY}, {"r_renderScale", "50", SYS_LIVE_DISPLAY},
         {"r_aspectRatio", "2", SYS_LIVE_DISPLAY},    {"r_display", "1", SYS_LIVE_DISPLAY},
         {"r_vsync", "0", SYS_LIVE_PRESENTATION},     {"r_vrr", "1", SYS_LIVE_PRESENTATION},
-        {"r_fpsUnlock", "1", SYS_LIVE_PRESENTATION}, {"r_fpsCap", "120", SYS_LIVE_PRESENTATION},
+        {"r_fpsUnlock", "0", SYS_LIVE_PRESENTATION}, {"r_fpsCap", "120", SYS_LIVE_PRESENTATION},
         {"r_brightness", "60", SYS_LIVE_GRAPHICS},   {"r_textureFilter", "1", SYS_LIVE_GRAPHICS},
         {"r_msaa", "4", SYS_LIVE_GRAPHICS},          {"r_dynamicLighting", "0", SYS_LIVE_GRAPHICS},
         {"r_lightingMode", "2", SYS_LIVE_GRAPHICS},  {"r_shadowQuality", "3", SYS_LIVE_GRAPHICS},

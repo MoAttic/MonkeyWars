@@ -176,7 +176,7 @@ static const char *text_of(void *state, const char *key)
     if ((row = row_of(key, "options.row.")) >= 0)
         return row < PLAYERS_OPTION_ROWS ? option_rows[row].name : nullptr;
     if ((row = row_of(key, "options.value.")) >= 0 && row < PLAYERS_OPTION_ROWS) {
-        const int value = UI_BindingTuneGet(option_rows[row].tune);
+        const int value = UI_BindingTuneGet(player, option_rows[row].tune);
         if (option_rows[row].slider)
             snprintf(text, TEXT_BYTES, "%d", value);
         else if (option_rows[row].tune == IN_TUNE_WALK_MODE)
@@ -211,7 +211,7 @@ static float level_of(void *state, int id)
     if (row < 0 || row >= PLAYERS_OPTION_ROWS || !option_rows[row].slider ||
         !IN_TuneRange(option_rows[row].tune, &minimum, &maximum) || maximum <= minimum)
         return 0.0f;
-    return (float)(UI_BindingTuneGet(option_rows[row].tune) - minimum) / (float)(maximum - minimum);
+    return (float)(UI_BindingTuneGet(player, option_rows[row].tune) - minimum) / (float)(maximum - minimum);
 }
 
 /* The trees. A constant tree never holds a position, an inset or a color. */
@@ -496,7 +496,7 @@ bool Players_OptionAdjust(int row, int delta)
     int maximum = 0;
     if (row < 0 || row >= PLAYERS_OPTION_ROWS || !IN_TuneRange(option_rows[row].tune, &minimum, &maximum))
         return false;
-    const int now = UI_BindingTuneGet(option_rows[row].tune);
+    const int now = UI_BindingTuneGet(player, option_rows[row].tune);
     int next;
     if (option_rows[row].slider) {
         int step = (maximum - minimum) / SLIDER_STEPS;
@@ -506,7 +506,7 @@ bool Players_OptionAdjust(int row, int delta)
     } else {
         next = now == minimum ? maximum : minimum;
     }
-    return UI_BindingTuneSet(option_rows[row].tune, next);
+    return UI_BindingTuneSet(player, option_rows[row].tune, next);
 }
 
 /**

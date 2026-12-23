@@ -47,6 +47,30 @@ function(rw_discover_suites)
     endforeach()
 endfunction()
 
+# tests/<folder>/test_<name>.c in a folder that holds no CMakeLists.txt: one test each, named <folder>_<name>, linked
+# against the slice libraries with tests/ on the include path for test_check.h and test_matrix.h. A slice adds its folder
+# of sources and edits no CMake file. A folder with its own CMakeLists.txt is a suite and is added by rw_discover_suites.
+function(rw_discover_folder_tests)
+    file(GLOB sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/tests/*/test_*.c")
+    list(SORT sources)
+    foreach(source IN LISTS sources)
+        get_filename_component(dir "${source}" DIRECTORY)
+        if(EXISTS "${dir}/CMakeLists.txt")
+            continue()
+        endif()
+        get_filename_component(folder "${dir}" NAME)
+        get_filename_component(name "${source}" NAME_WE)
+        string(REGEX REPLACE "^test_" "" name "${name}")
+        set(test "${folder}_${name}")
+        add_executable(rw_test_${test} "${source}")
+        target_include_directories(rw_test_${test} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+        target_link_libraries(rw_test_${test} PRIVATE rw_engine)
+        rw_warnings(rw_test_${test})
+        add_test(NAME ${test} COMMAND rw_test_${test})
+        set_tests_properties(${test} PROPERTIES TIMEOUT 10 LABELS "unit")
+    endforeach()
+endfunction()
+
 # tests/test_<name>.c: one self contained unit test each, linked against the slice libraries. The test is named <name>.
 function(rw_discover_loose_tests)
     file(GLOB sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/tests/test_*.c")

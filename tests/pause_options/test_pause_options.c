@@ -165,16 +165,16 @@ static void registry(void) {
         Test_Check(UI_ScreenCheck(def, why, sizeof why) == MOTECH_OK, why);
         Test_Check(UI_ScreenRegister(def) == MOTECH_ERR_EXISTS, "a second definition of an owner is refused");
     }
-    Test_Check(def_of(25)->layer == UI_LAYER_NOTICE && def_of(31)->layer == UI_LAYER_NOTICE &&
-                   def_of(32)->layer == UI_LAYER_NOTICE,
-               "the notice and the confirmations sit on the notice layer");
+    Test_Check(def_of(25)->layer == UI_LAYER_NOTICE, "the start notice sits on the notice layer");
+    Test_Check(def_of(31)->layer == UI_LAYER_MENU && def_of(32)->layer == UI_LAYER_MENU,
+               "the confirmations sit on the menu layer of the pause bay");
     Test_Check(def_of(1)->backdrop == UI_BACKDROP_LIVE && def_of(14)->backdrop == UI_BACKDROP_LIVE &&
                    def_of(25)->backdrop == UI_BACKDROP_LIVE && def_of(31)->backdrop == UI_BACKDROP_LIVE &&
                    def_of(32)->backdrop == UI_BACKDROP_LIVE,
                "the pause root, match menu, start notice and confirmations show the live match");
-    Test_Check(def_of(11)->backdrop == UI_BACKDROP_ROCK && def_of(22)->backdrop == UI_BACKDROP_ROCK &&
-                   def_of(23)->backdrop == UI_BACKDROP_ROCK,
-               "the compact options, pause tabs page and rules are solid rock");
+    Test_Check(def_of(11)->backdrop == UI_BACKDROP_LIVE && def_of(22)->backdrop == UI_BACKDROP_LIVE &&
+                   def_of(23)->backdrop == UI_BACKDROP_LIVE,
+               "the compact options, pause tabs page and rules show the live match");
 }
 
 /** The root, confirmations and start notice draw 1.75 times larger rows, the options pages keep the theme row. */
@@ -256,7 +256,7 @@ static void tab_pages(void) {
         memset(&s_view, 0, sizeof s_view);
         s_view.tab = tab;
         const MwuiNode *root = build(22, &focus);
-        Test_Check(root->kind == MWUI_PANEL && root->skin == MWUI_SKIN_CONSOLE, "the console wears the console skin");
+        Test_Check(root->kind == MWUI_PANEL && root->skin == MWUI_SKIN_NONE, "the tabs page wears the panel of the pause bay");
         Test_Check(find(root, PAUSE_ROW_TABS) && find(root, PAUSE_ROW_TABS)->kind == MWUI_TABS, "the tab selector is a tabs node");
         Test_Check(find(root, PAUSE_ROW_BAY_VIEW) && find(root, PAUSE_ROW_BAY_VIEW)->kind == MWUI_VIEWPORT,
                    "the bay is a viewport");

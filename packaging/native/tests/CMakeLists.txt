@@ -115,7 +115,25 @@ endif()
 add_test(NAME pack_model_uv COMMAND test_model_uv)
 set_tests_properties(pack_model_uv PROPERTIES LABELS unit)
 
+# The cursor pictures the export embeds, generated again for this target with the installer's embed tool.
+if(NOT RAGE_EMBED_BINARY)
+    message(FATAL_ERROR "test_export embeds the cursor pictures and needs RAGE_EMBED_BINARY from cmake/install.cmake")
+endif()
+set(export_cursor_sources "")
+foreach(cursor normal:cursor.png hover:cursor_hover.png)
+    string(REPLACE ":" ";" cursor_parts "${cursor}")
+    list(GET cursor_parts 0 cursor_symbol)
+    list(GET cursor_parts 1 cursor_file)
+    set(cursor_c "${CMAKE_CURRENT_BINARY_DIR}/test_export_cursor_${cursor_symbol}.c")
+    add_custom_command(OUTPUT "${cursor_c}"
+        COMMAND "${RAGE_EMBED_BINARY}" --input "${format_root}/code/assets/ui/textures/ui/${cursor_file}"
+            --output "${cursor_c}" --symbol inst_cursor_${cursor_symbol}
+        DEPENDS "${format_root}/code/assets/ui/textures/ui/${cursor_file}" "${RAGE_EMBED_BINARY}"
+        VERBATIM)
+    list(APPEND export_cursor_sources "${cursor_c}")
+endforeach()
 add_executable(test_export test_export.c "${native}/inst_images.c" "${native}/inst_glb.c" "${native}/inst_level.c"
+    "${native}/inst_cursor.c" ${export_cursor_sources}
     "${native}/inst_cues.c" "${native}/inst_model.c" "${native}/inst_world.c" "${native}/inst_sprite.c"
     "${native}/inst_png.c" "${native}/inst_title.c" "${native}/inst_cart_convert.c" "${native}/inst_cart_layouts.c"
     "${format_root}/code/assets/ui/gen/skin_pixels.c" "${format_root}/code/ui/mwui_theme.c")

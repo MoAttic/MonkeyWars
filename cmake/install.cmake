@@ -176,7 +176,22 @@ foreach(steel atlas_json:data/ui/buttons/atlas.json atlas_png:textures/ui/button
         VERBATIM)
     list(APPEND steel_embedded "${steel_c}")
 endforeach()
-add_custom_target(rage_install_icon_gen DEPENDS "${installer_m_c}" ${steel_embedded})
+# The two menu cursor pictures the pack export writes to textures/ui, one generated unit each.
+set(cursor_embedded "")
+foreach(cursor normal:textures/ui/cursor.png hover:textures/ui/cursor_hover.png)
+    string(REPLACE ":" ";" cursor_parts "${cursor}")
+    list(GET cursor_parts 0 cursor_symbol)
+    list(GET cursor_parts 1 cursor_file)
+    set(cursor_c "${install_generated}/inst_cursor_${cursor_symbol}.c")
+    add_custom_command(OUTPUT "${cursor_c}"
+        COMMAND "${RAGE_EMBED_BINARY}"
+            --input "${steel_dir}/${cursor_file}" --output "${cursor_c}" --symbol inst_cursor_${cursor_symbol}
+        DEPENDS "${steel_dir}/${cursor_file}" "${RAGE_EMBED_BINARY}"
+        COMMENT "Embedding the menu cursor ${cursor_file}"
+        VERBATIM)
+    list(APPEND cursor_embedded "${cursor_c}")
+endforeach()
+add_custom_target(rage_install_icon_gen DEPENDS "${installer_m_c}" ${steel_embedded} ${cursor_embedded})
 # The Android installer reads its header icon from an APK asset, so the build host styles the same M with the same C
 # code (packaging/android/android.cmake packs it). tests/install checks it holds the pixels the native installers draw.
 if(ANDROID OR BUILD_TESTING)
@@ -218,6 +233,7 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_cart_layouts.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_images.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_steel.c ${steel_embedded}
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_cursor.c ${cursor_embedded}
     ${CMAKE_CURRENT_SOURCE_DIR}/code/assets/ui/gen/skin_pixels.c
     ${CMAKE_CURRENT_SOURCE_DIR}/code/ui/mwui_theme.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_glb.c

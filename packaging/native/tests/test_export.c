@@ -18,7 +18,9 @@
 #include "packaging/native/inst_cart_convert.h"
 #include "packaging/native/inst_cues.h"
 #include "packaging/native/inst_glb.h"
+#include "packaging/native/inst_cursor.h"
 #include "packaging/native/inst_images.h"
+#include "packaging/native/inst_png.h"
 #include "packaging/native/inst_level.h"
 #include "packaging/native/inst_model.h"
 #include "packaging/native/inst_world.h"
@@ -996,6 +998,32 @@ static void synthetic_ui(void)
     capture_reset();
 }
 
+/** Both menu cursor pictures are emitted at their pack paths and read back as 16 by 16 RGBA PNG files. */
+static void cursor_export(void)
+{
+    static const char *const paths[] = {"/textures/ui/cursor.png", "/textures/ui/cursor_hover.png"};
+    (void)mkdir("export_work", 0755);
+    capture_reset();
+    Test_Check(!inst_cursor_export("export_work", capture_write), "the cursor export");
+    for (size_t i = 0; i < sizeof paths / sizeof paths[0]; ++i) {
+        const CapturedFile *file = capture_find(paths[i]);
+        InstPng png;
+        Test_Check(file != nullptr, "the cursor picture is written");
+        if (!file) continue;
+        Test_Check(!inst_png_read(file->bytes, file->size, &png) && png.width == 16 && png.height == 16 &&
+                       png.type == INST_PNG_RGBA && png.depth == 8,
+                   "the cursor picture reads back as a 16 by 16 RGBA PNG");
+        inst_png_free(&png);
+    }
+    const CapturedFile *normal = capture_find(paths[0]), *hover = capture_find(paths[1]);
+    Test_Check(normal && hover && (normal->size != hover->size || memcmp(normal->bytes, hover->bytes, normal->size)),
+               "the hover picture is its own file");
+    Test_Check(inst_cursor_export("export_work", capture_write) == -1 && errno == EEXIST,
+               "a second cursor export is refused");
+    Test_Check(inst_cursor_export(nullptr, capture_write) == -1 && errno == EINVAL, "no staging folder is refused");
+    capture_reset();
+}
+
 /**
  * Puts a big endian 16 bit word.
  * @param p Two writable bytes.
@@ -1346,6 +1374,7 @@ int main(int argc, char **argv)
     cue_table();
     synthetic_exports();
     synthetic_ui();
+    cursor_export();
     synthetic_archive();
     archive_prompt_font();
     glyph_trim();

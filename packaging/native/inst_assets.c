@@ -2028,6 +2028,8 @@ static bool pk3_media_complete(const Pack_Pk3 *pk3) {
         "data/ui/buttons/atlas.json",
         "data/ui_font_widths.bin",
         "textures/ui/focus_bar.png",
+        "textures/ui/cursor.png",
+        "textures/ui/cursor_hover.png",
         "textures/ui/logo.png",
         "textures/ui/rock.png",
         "textures/ui/rock_inset.png",

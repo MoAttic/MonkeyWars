@@ -19,6 +19,7 @@
 #include "../../code/sys/sys_cvars.h"
 #include "../../code/sys/sys_engine.h"
 #include "../../code/ui/mwui_theme.h"
+#include "../../code/ui/screens/results_screens.h"
 #include "../../code/ui/ui_screen.h"
 #include "motech/engine.h"
 #include "motech/pointer.h"
@@ -58,6 +59,21 @@ int G_MenuAction(int owner, const MwuiAction *action)
     g_id = action->id;
     g_delta = action->delta;
     return MOTECH_OK;
+}
+
+/**
+ * Stands in for the finished match snapshot: one seated player with a ranked badge and a trial path.
+ * @param view receives the snapshot
+ */
+void G_ResultsSnapshot(ResultsView *view)
+{
+    memset(view, 0, sizeof *view);
+    view->seats = 1;
+    view->seat[0].rank = 0;
+    view->trial = 1;
+    view->winner = -1;
+    (void)snprintf(view->seat[0].name, sizeof view->seat[0].name, "PLAYER 1");
+    (void)snprintf(view->level, sizeof view->level, "LEVEL");
 }
 
 /**

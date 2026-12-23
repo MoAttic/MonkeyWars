@@ -23,6 +23,8 @@
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "client/cl_quick_match.h"
 #include "COMMON/GAME_SESSION.H"
+#include "ui/screens/match_ids.h"
+#include "ui/screens/results_screens.h"
 
 extern int Menu_IsQuickmatchMatch(void);
 extern int Menu_ResolveMatchExitScreen(int screen);
@@ -118,6 +120,7 @@ extern void Scene_LoadLevelResources(void *, s32, s32);
 
 /** Opens the match results screen over the menu layer. */
 void Frontend_InitMatchResultsMenu(void) {
+    ResultsSweep_Start();
     G_ScreenSwitch(17);
 }
 
@@ -131,7 +134,13 @@ void Frontend_ContinueCupOrOpenResults(void) {
         return;
     }
     if (ScenarioSetup_IsCupSelected() == 0 || ScenarioSetup_StartRandomCupStage() == 0) {
-        G_ScreenSwitch(Menu_ResolveMatchExitScreen(20));
+        const int screen = Menu_ResolveMatchExitScreen(20);
+        if (screen == MATCH_SCREEN_SCENARIO) {
+            ResultsView view;
+            G_ResultsSnapshot(&view);
+            Match_ResultsOverlayBegin(view.winner, view.winner >= 0 ? view.seat[view.winner].name : nullptr);
+        }
+        G_ScreenSwitch(screen);
     } else {
         Stage_StartConfiguredMatch();
     }

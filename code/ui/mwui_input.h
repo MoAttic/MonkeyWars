@@ -10,6 +10,7 @@
 
 #include "motech/pointer.h"
 #include "mwui_menu.h"
+#include "mwui_transition.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -45,7 +46,11 @@ typedef struct {
 typedef struct {
     int focus; /* the id of the focused button or slider, 0 for none */
     MoTechPointerState pointer; /* the pointer stream of the screen: zero is a fresh stream */
+    int events;                 /* MWUI_EVENT_MOVE_SOUND once the focus moved to another id, until the owner takes it */
 } MwuiNav;
+
+/* Answers the events the input raised since the last call and clears them. */
+int mwui_nav_take_events(MwuiNav *nav);
 
 /* Most boxes mwui_nav_pointer reads. */
 enum { MWUI_POINTER_MAX_BOXES = 256 };
@@ -56,7 +61,9 @@ void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count);
 /* Applies one input. (x, y) is the pointer in window pixels and is read for the pointer inputs only. Left and right on a
  * focused slider adjust it by one step and leave the focus. Left and right elsewhere, and up and down, move the focus to the
  * nearest focusable box that way and answer NONE at the edge. A pointer press on nothing answers NONE. A focus that is no
- * longer in the tree is replaced by the first focusable box before the input is read. */
+ * longer in the tree is replaced by the first focusable box before the input is read. A focus that moves to another id, by
+ * a direction or by the pointer, raises MWUI_EVENT_MOVE_SOUND in nav->events once, and an input that leaves the id as it
+ * is raises none. */
 MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInput input, float x, float y);
 
 /* The one pointer grammar of every widget, over motech_pointer_step. event is one MoTech pointer event whose point is

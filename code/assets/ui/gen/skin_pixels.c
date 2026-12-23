@@ -374,6 +374,10 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
             case MWUI_SKIN_SCROLL_TRACK:
                 t = bar_texel(&k_bar[skin], x, y, spec->width, spec->height);
                 break;
+            case MWUI_SKIN_PAUSE_BACKING:
+                /* The archive's backing gradient: black, alpha 0x72 on the top texel and 0x94 on the bottom one. */
+                t = solid(0x000000u, y == 0 ? 0x72 : 0x94);
+                break;
             default:
                 return 0; /* a skin this renderer has no look for is refused, never drawn blank */
             }

@@ -129,8 +129,11 @@ static void draw_progress_overlay(const MoTechRendererApi *renderer, float targe
         const float y0 = (float)bar.track.y - px_h * 1.6f;
         const UI_TextBox shadow_box = {16.0f + 2.0f, y0 + 2.0f, target_w - 16.0f + 2.0f, y0 + px_h + 2.0f};
         const UI_TextBox text_box = {16.0f, y0, target_w - 16.0f, y0 + px_h};
-        (void)UI_TextEmit(font, renderer, g_overlay.stage, shadow_box, UI_TEXT_CENTRE, (MoTechColor){0, 0, 0, 210});
-        (void)UI_TextEmit(font, renderer, g_overlay.stage, text_box, UI_TEXT_CENTRE, (MoTechColor){255, 208, 64, 255});
+        /* The caption is a status line the game does not size: it is cut to the window, never refused with a full line. */
+        (void)UI_TextEmitClipped(font, renderer, g_overlay.stage, shadow_box, UI_TEXT_CENTRE, (MoTechColor){0, 0, 0, 210},
+                                 false);
+        (void)UI_TextEmitClipped(font, renderer, g_overlay.stage, text_box, UI_TEXT_CENTRE, (MoTechColor){255, 208, 64, 255},
+                                 false);
     }
 }
 

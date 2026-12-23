@@ -65,15 +65,19 @@ typedef struct {
 static Border border_of(const MwuiNode *n, const MwuiTheme *theme, float scale)
 {
     Border b = {0, 0, 0, 0};
-    const MwuiSkinSpec *spec = is_container(n) ? mwui_theme_skin(theme, mwui_node_skin(n)) : NULL;
+    const MwuiSkin skin = mwui_node_skin(n);
+    const MwuiSkinSpec *spec = is_container(n) ? mwui_theme_skin(theme, skin) : NULL;
     if (!spec)
         return b;
-    const float pad = theme->spacing.pad * scale;
+    /* A skin may keep its own pad: 0 on an axis takes the theme's. */
+    const MwuiSkinPad own = theme->skin_pad[skin];
+    const float pad_x = (own.x > 0.0f ? own.x : theme->spacing.pad) * scale;
+    const float pad_y = (own.y > 0.0f ? own.y : theme->spacing.pad) * scale;
     const float cell = mwui_skin_texel(spec) * scale; /* window pixels a source texel covers */
-    b.l = (float)spec->inset_left * cell + pad;
-    b.r = (float)spec->inset_right * cell + pad;
-    b.t = (float)spec->inset_top * cell + pad;
-    b.b = (float)spec->inset_bottom * cell + pad;
+    b.l = (float)spec->inset_left * cell + pad_x;
+    b.r = (float)spec->inset_right * cell + pad_x;
+    b.t = (float)spec->inset_top * cell + pad_y;
+    b.b = (float)spec->inset_bottom * cell + pad_y;
     return b;
 }
 

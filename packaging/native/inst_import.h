@@ -3,7 +3,7 @@
  * @module The ROM importer: converts cartridge assets directly into an uncompressed STORE-mode .pk3 archive
  * (or a pack directory) using the clean MoTech internal layout:
  *   pack.json              pack identity, format version, dump SHA-256 (ZERO rom.z64!)
- *   fonts/font.png         game text font atlas
+ *   fonts/                 menu, prompt and HUD font atlases, with data/ui_*_font*.bin metrics
  *   textures/ui/           menu skins, boot art, whoosh sweep, steel caps, and cartridge UI textures
  *   textures/world/        world textures by frame and palette key, with index.txt
  *   models/NNNN.glb        exported 3D models

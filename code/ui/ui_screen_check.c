@@ -38,7 +38,7 @@ int UI_ScreenCheck(const UI_ScreenDef *def, char *why, size_t capacity) {
         ui_screen_why(why, capacity, "screen name must be non-empty");
         return MOTECH_ERR_INVALID;
     }
-    if (def->backdrop < UI_BACKDROP_BLACK || def->backdrop > UI_BACKDROP_LIVE) {
+    if (def->backdrop < UI_BACKDROP_BLACK || def->backdrop > UI_BACKDROP_PAUSE) {
         ui_screen_why(why, capacity, "screen backdrop out of range");
         return MOTECH_ERR_INVALID;
     }

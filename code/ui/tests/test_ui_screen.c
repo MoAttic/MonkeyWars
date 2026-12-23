@@ -8,6 +8,8 @@
 #include <string.h>
 
 #include "../../../tests/test_check.h"
+#include "../../../tests/test_matrix.h"
+#include "../../game/include/COMMON/FRAMETIMING_RATE.H"
 #include "../../game/include/PORT/MENU_SEAM.H"
 #include "../ui_screen.h"
 
@@ -147,7 +149,10 @@ static float half(void *state, int id)
     return 0.5f;
 }
 
-static int g_cue_open, g_cue_close, g_cue_refuse;
+static int g_cue_open, g_cue_close, g_cue_move, g_cue_leave, g_cue_refuse;
+/** The built frame the next tick is, and the frame each cue last sounded in, -1 for never. */
+static int g_frame;
+static int g_cue_open_frame = -1, g_cue_close_frame = -1;
 
 /**
  * Records one cue the registry plays on a tick, or refuses it when asked to.
@@ -156,10 +161,18 @@ static int g_cue_open, g_cue_close, g_cue_refuse;
  */
 static int play_stub(uint32_t cue)
 {
-    if (cue == MWUI_SOUND_OPEN)
+    if (cue == MWUI_SOUND_OPEN) {
         ++g_cue_open;
-    if (cue == MWUI_SOUND_CLOSE)
+        g_cue_open_frame = g_frame;
+    }
+    if (cue == MWUI_SOUND_CLOSE) {
         ++g_cue_close;
+        g_cue_close_frame = g_frame;
+    }
+    if (cue == MWUI_SOUND_MOVE)
+        ++g_cue_move;
+    if (cue == MWUI_SOUND_LEAVE)
+        ++g_cue_leave;
     return g_cue_refuse ? MOTECH_ERR_NOT_FOUND : MOTECH_OK;
 }
 
@@ -178,6 +191,190 @@ static int settle(void)
     return status;
 }
 
+/** The engine's retrace clock: the part of a retrace the ticks carry and the retraces since the last built frame. */
+typedef struct EngineClock {
+    double carry;
+    uint32_t owed;
+} EngineClock;
+
+/**
+ * Runs one engine tick at a rate and says whether it built a cartridge frame, the way the game does: the whole retraces of
+ * the tick are added and a frame is built once two are owed.
+ * @param clock the clock
+ * @param hz the engine rate
+ * @return true when the tick built a frame
+ */
+static bool engine_tick(EngineClock *clock, unsigned hz)
+{
+    clock->owed += Game_TickRetraces(1.0 / (double)hz, &clock->carry);
+    if (!Game_FrameDue(clock->owed, 0u))
+        return false;
+    clock->owed -= GAME_FRAME_MIN_RETRACES;
+    return true;
+}
+
+/**
+ * Builds one frame of the menus and counts it.
+ * @return the status of the tick
+ */
+static int built_frame(void)
+{
+    ++g_frame;
+    return UI_ScreenTick(play_stub);
+}
+
+/**
+ * Resets the cue counters and the frame count.
+ */
+static void forget_cues(void)
+{
+    g_cue_open = g_cue_close = g_cue_move = g_cue_leave = 0;
+    g_cue_open_frame = g_cue_close_frame = -1;
+    g_frame = 0;
+}
+
+/**
+ * Checks one engine rate: a screen change of an open screen spans 16 built frames however fast the engine ticks, the close
+ * sound comes on the first and the open sound nine frames later, and the input of the close and the hold is dropped while
+ * the queued open still fires.
+ * @param rate the matrix rate
+ * @param user unused
+ * @return 0 when every check passes
+ */
+static int check_switch_at_rate(const TestMatrixRate *rate, void *user)
+{
+    (void)user;
+    UI_ScreenReset();
+    Test_Check(UI_ScreenOpen(OWNER_MAIN) == MOTECH_OK, "the first screen opens at the rate");
+    for (int i = 0; i < 20; ++i)
+        Test_Check(built_frame() == MOTECH_OK, "the first screen settles");
+    forget_cues();
+    const int actions = g_actions;
+    Test_Check(UI_ScreenOpen(OWNER_SIDE) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == OWNER_SIDE,
+               "the press opens the next screen on the stack");
+    EngineClock clock = {0.0, 0u};
+    unsigned ticks = 0;
+    int dropped = 0;
+    while (!(g_frame > 0 && UI_SceneSettled(UI_LAYER_MENU)) && ticks < 20000u) {
+        ++ticks;
+        if (!engine_tick(&clock, rate->hz))
+            continue;
+        Test_Check(built_frame() == MOTECH_OK, "a frame of the switch ticks");
+        if (g_frame == 3 || g_frame == MWUI_CLOSE_TICKS + 1) {
+            Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0.0f, 0.0f) == MOTECH_OK && g_actions == actions,
+                       "a press during the close or the hold is dropped");
+            ++dropped;
+        }
+    }
+    const int span = MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS;
+    Test_Check(g_frame == span && span == 16, "the switch takes 16 built frames at the rate");
+    Test_Check(dropped == 2 && g_cue_close == 1 && g_cue_open == 1 && g_cue_close_frame == 1 && g_cue_open_frame == 10 &&
+                   g_cue_open_frame - g_cue_close_frame == 1 + MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS - 1,
+               "the close sound comes first and the queued open sound fires nine frames later");
+    Test_Check(g_cue_leave == 0, "the close half of a switch sounds no focus tick");
+    /* the wall time: 16 frames of two retraces at 60 a second, 533 ms, to within the engine tick and one frame. An engine
+     * slower than 30 Hz builds one frame a tick at most, so its switch lasts 16 of its ticks. */
+    const double seconds = (double)ticks / (double)rate->hz;
+    const double built = (double)span * (double)GAME_FRAME_MIN_RETRACES / GAME_RETRACE_HZ;
+    const double slowest = fmax(built, (double)span / (double)rate->hz);
+    Test_Check(seconds >= built - 1.0 / (double)rate->hz - 1e-9 &&
+                   seconds <= slowest + 2.0 / (double)rate->hz + (double)GAME_FRAME_MIN_RETRACES / GAME_RETRACE_HZ,
+               "the switch lasts 533 ms at the 2 retrace frame, derived from the rate");
+    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0.0f, 0.0f) == MOTECH_OK && g_actions == actions + 1 && g_last_owner == OWNER_SIDE,
+               "the opened screen takes the input again");
+    return 0;
+}
+
+/**
+ * Checks that an engine rate builds the frames the cartridge does over one second: 984 ticks of a 984 Hz engine and 37 ticks
+ * of a 37 Hz engine each build exactly 30 frames, with no drift over ten seconds.
+ * @param rate the matrix rate
+ * @param user unused
+ * @return 0 when every check passes
+ */
+static int check_frames_per_second(const TestMatrixRate *rate, void *user)
+{
+    (void)user;
+    EngineClock clock = {0.0, 0u};
+    unsigned frames = 0;
+    for (unsigned tick = 0; tick < rate->hz * 10u; ++tick) {
+        frames += engine_tick(&clock, rate->hz) ? 1u : 0u;
+        /* an engine under 30 Hz builds at most one frame a tick, so it cannot reach the cartridge's thirty */
+        if (tick + 1u == rate->hz && rate->hz >= 30u)
+            Test_Check(frames == 30u, "one second of engine ticks builds 30 frames, as many as two retraces allow");
+    }
+    if (rate->hz >= 30u)
+        Test_Check(frames == 300u, "ten seconds build 300 frames with no drift");
+    return 0;
+}
+
+/**
+ * Checks the cursor cue: one 3713 for every move of the focus to another id, none for a repeat of the same id, one however
+ * many moves a tick holds.
+ */
+static void check_move_cue(void)
+{
+    UI_ScreenReset();
+    Test_Check(UI_ScreenOpen(OWNER_MAIN) == MOTECH_OK, "the screen for the cursor opens");
+    for (int i = 0; i < 20; ++i)
+        (void)built_frame();
+    forget_cues();
+    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0.0f, 0.0f) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 1,
+               "a pad move to another row sounds the cursor cue once");
+    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0.0f, 0.0f) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 1,
+               "a move into the edge keeps the same id and sounds nothing");
+    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0.0f, 0.0f) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 1,
+               "an activation of the focused row sounds no cursor cue");
+    Test_Check(UI_ScreenInput(MWUI_IN_UP, 0.0f, 0.0f) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 2,
+               "a move back sounds the cursor cue again");
+    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0.0f, 0.0f) == MOTECH_OK && UI_ScreenInput(MWUI_IN_UP, 0.0f, 0.0f) == MOTECH_OK &&
+                   built_frame() == MOTECH_OK && g_cue_move == 3,
+               "two moves inside one built frame sound the cue once");
+    UI_SceneRow rows[8];
+    Test_Check(UI_SceneRows(UI_LAYER_MENU, rows, 8) == 3, "the rows of the screen solve");
+    const float x = (rows[2].x0 + rows[2].x1) * 0.5f, y = (rows[2].y0 + rows[2].y1) * 0.5f;
+    Test_Check(UI_ScreenInput(MWUI_IN_POINTER_MOVE, x, y) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 4,
+               "a pointer onto another row sounds the cursor cue");
+    Test_Check(UI_ScreenInput(MWUI_IN_POINTER_MOVE, x, y) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 4,
+               "a pointer that stays on its row sounds nothing");
+    UI_ScreenReset();
+}
+
+/**
+ * Checks cue 3700: a screen that leaves the stack sounds it once with the close sound, and a switch to the next screen
+ * never does.
+ */
+static void check_leave_cue(void)
+{
+    UI_ScreenReset();
+    Test_Check(UI_ScreenOpen(OWNER_MAIN) == MOTECH_OK, "the first screen opens");
+    for (int i = 0; i < 20; ++i)
+        (void)built_frame();
+    Test_Check(UI_ScreenOpen(OWNER_SIDE) == MOTECH_OK, "the second screen opens over it");
+    for (int i = 0; i < 20; ++i)
+        (void)built_frame();
+    forget_cues();
+    Test_Check(UI_ScreenClose(OWNER_SIDE) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_leave == 1 && g_cue_close == 1,
+               "closing the top screen sounds 3700 once and 3702 once");
+    for (int i = 0; i < 20; ++i)
+        (void)built_frame();
+    Test_Check(g_cue_leave == 1 && g_cue_close == 1 && g_cue_open == 1 && UI_ScreenTop(UI_LAYER_MENU) == OWNER_MAIN &&
+                   UI_SceneSettled(UI_LAYER_MENU),
+               "the screen beneath opens with 3703 and 3700 does not sound again");
+    forget_cues();
+    Test_Check(UI_ScreenClose(OWNER_MAIN) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_leave == 1 && g_cue_close == 1,
+               "the last screen of a layer leaves with 3700 and 3702");
+    for (int i = 0; i < 20; ++i)
+        (void)built_frame();
+    Test_Check(g_cue_leave == 1 && g_cue_open == 0 && !UI_SceneActive(), "the emptied layer opens nothing and sounds nothing");
+    forget_cues();
+    Test_Check(UI_ScreenOpen(OWNER_MAIN) == MOTECH_OK, "a screen opens on the empty layer");
+    for (int i = 0; i < 20; ++i)
+        (void)built_frame();
+    Test_Check(g_cue_open == 1 && g_cue_close == 0 && g_cue_leave == 0, "an opening on an empty layer sounds 3703 only");
+    UI_ScreenReset();
+}
+
 /**
  * Runs the registry checks.
  * @return 0 when every check passes
@@ -192,7 +389,7 @@ int main(void)
     bad.name = "";
     Test_Check(UI_ScreenCheck(&bad, why, sizeof why) == MOTECH_ERR_INVALID && strstr(why, "name"), "no name is refused");
     bad = good;
-    bad.backdrop = UI_BACKDROP_LIVE + 1;
+    bad.backdrop = UI_BACKDROP_PAUSE + 1;
     Test_Check(UI_ScreenCheck(&bad, why, sizeof why) == MOTECH_ERR_INVALID && strstr(why, "backdrop"),
                "a backdrop out of range is refused");
     bad = good;
@@ -303,14 +500,14 @@ int main(void)
     Test_Check(g_closed_count == 2 && g_closed_log[0] == OWNER_NOTICE && g_closed_log[1] == OWNER_SIDE,
                "the game heard of each close in order");
 
-    /* A handoff rebuilds the top screen and refuses a screen that is not the top. */
-    const int builds_handoff = g_builds;
-    Test_Check(UI_ScreenHandoff(OWNER_MAIN) == MOTECH_OK && g_builds == builds_handoff + 1 &&
+    /* A refresh of the top screen rebuilds it, also while a screen change is queued, and never rebuilds a screen under it. */
+    const int builds_refresh = g_builds;
+    Test_Check(UI_ScreenRefresh(OWNER_MAIN) == MOTECH_OK && g_builds == builds_refresh + 1 &&
                    UI_ScreenTop(UI_LAYER_MENU) == OWNER_MAIN,
-               "a handoff rebuilds the top screen and keeps it on top");
-    Test_Check(UI_ScreenHandoff(OWNER_SIDE) == MOTECH_ERR_NOT_FOUND, "a handoff of a screen that is not open is refused");
-    Test_Check(UI_ScreenOpen(OWNER_SIDE) == MOTECH_OK && UI_ScreenHandoff(OWNER_MAIN) == MOTECH_ERR_NOT_FOUND,
-               "a handoff of a screen under the top is refused");
+               "a refresh of a screen queued behind a closing rebuilds it and keeps it on top");
+    Test_Check(UI_ScreenOpen(OWNER_SIDE) == MOTECH_OK && UI_ScreenRefresh(OWNER_MAIN) == MOTECH_OK &&
+                   g_builds == builds_refresh + 1,
+               "a refresh of a screen under the top builds nothing");
     Test_Check(settle() == MOTECH_OK, "a screen opened over another settles");
 
     /* A screen opened while the one above closes takes the layer back and nothing is shown late. */
@@ -324,7 +521,7 @@ int main(void)
 
     /* A refused cue reaches the caller of the tick. */
     g_cue_refuse = 1;
-    Test_Check(UI_ScreenHandoff(OWNER_MAIN) == MOTECH_OK && settle() == MOTECH_ERR_NOT_FOUND,
+    Test_Check(UI_ScreenOpen(OWNER_MAIN) == MOTECH_OK && settle() == MOTECH_ERR_NOT_FOUND,
                "a seam that refuses a cue fails the tick with its status");
     g_cue_refuse = 0;
 
@@ -349,6 +546,12 @@ int main(void)
                "a reset closes every open screen and empties every layer");
     Test_Check(UI_ScreenOpen(OWNER_MAIN) == MOTECH_OK, "the registry keeps its definitions across a reset");
     UI_ScreenReset();
+
+    /* The screen change of the cartridge, at every rate, with the cursor cue and the cue of a screen that leaves. */
+    Test_Check(TestMatrix_EachRate(check_switch_at_rate, nullptr) == 0, "the switch holds at every matrix rate");
+    Test_Check(TestMatrix_EachRate(check_frames_per_second, nullptr) == 0, "every matrix rate builds the cartridge's frames");
+    check_move_cue();
+    check_leave_cue();
     puts("ui_screen: ok");
     return 0;
 }

@@ -64,9 +64,6 @@ static void check_alpha_math(void)
     Test_Check(UI_FadeAlphaAt(255, 238, NAN) == 255, "a phase that is not a number counts as 0");
     Test_Check(UI_FadeAlphaAt(0, 100, 0.5) == 50, "the middle of the ramp is the middle alpha");
     Test_Check(UI_FadeAlphaAt(200, 100, 0.25) == 175, "a ramp downward is blended too");
-    Test_Check(UI_SceneFadeAt(0.0f, 1.0f, 0.0) == 0.0f && UI_SceneFadeAt(0.0f, 1.0f, 1.0) == 1.0f &&
-                   fabsf(UI_SceneFadeAt(0.0f, 1.0f, 0.25) - 0.25f) < 1e-6f,
-               "the title cover level blends the same way");
 }
 
 /**

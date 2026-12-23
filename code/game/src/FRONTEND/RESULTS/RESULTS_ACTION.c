@@ -1,48 +1,105 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Game side actions of the declarative match results (17) and results model preview (18) screens.
+ * @module Game side of the declarative match results (17) and results model preview (18) screens: the snapshot of the
+ * finished match, the row actions and the per frame step of the opening sweep and the screen 20 winner banner.
  */
+#include <stdio.h>
+#include <string.h>
+
 #include "PORT/MENU_SEAM.H"
 #include "RESULTS_ACTION.h"
 
 #include "COMMON/MENULISTSCREEN.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SETTINGSRECAT24.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/WORLD.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "TYPES.H"
 #include "motech/status.h"
+#include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
 #include "ui/ui_screen.h"
 
-extern s32 Menu_ResolveMatchExitScreen(s32);
-extern s32 ScenarioSetup_StartRandomCupStage(void);
+extern char *Match_UpdateRankText(s32 index);
 
-/** Screen id the match setup page uses. */
+/** Screen id the match exit resolves from, the trial page and the Controller Pak page. */
 enum { RESULTS_SCREEN_SETUP = 20, RESULTS_SCREEN_TRIALS = 15, RESULTS_SCREEN_PAK = 19 };
 
 /** Random menu choice result that leaves a cup for the next stage. */
 enum { RESULTS_CHOICE_CUP_LEAVE = 33 };
 
-/** Whole milliseconds in one second. */
-enum { RESULTS_MS_PER_SECOND = 1000 };
-
-static int s_remaining_ms = -1;
+/** Bytes of the level name the pack holds, less the terminator. */
+enum { RESULTS_LEVEL_BYTES = 63 };
 
 /**
- * Starts the next game: the cup path leaves through the menu choice, a match path returns to setup or the trial page.
+ * Totals one record of per opponent counters.
+ * @param counters Eight counters, one per opponent slot.
+ * @return The sum.
+ */
+static int results_sum(const u16 counters[8]) {
+    int total = 0;
+    for (int i = 0; i < 8; i++) {
+        total += counters[i];
+    }
+    return total;
+}
+
+/**
+ * Copies the finished match: the seated human players, the level name, the winner and the trial path.
+ * The winner is the seat of the highest result score, and a shared highest score is no winner.
+ * @param view Receives the snapshot.
+ */
+void G_ResultsSnapshot(ResultsView *view) {
+    int slots[RESULTS_MAX_SEATS];
+    int best = -1;
+    int tied = 0;
+
+    memset(view, 0, sizeof *view);
+    view->winner = -1;
+    for (int slot = 0; slot < RESULTS_MAX_SEATS; slot++) {
+        const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[slot];
+        if (!record->enabled || record->locked != 0) {
+            continue;
+        }
+        ResultsSeat *seat = &view->seat[view->seats];
+        slots[view->seats] = slot;
+        (void)snprintf(seat->name, sizeof seat->name, "%s", (const char *)record->name);
+        seat->rank = record->rank < RESULTS_RANK_COUNT ? record->rank : RESULTS_RANK_NONE;
+        seat->kills = results_sum(record->killsNormal) + results_sum(record->killsSpecial);
+        seat->deaths = results_sum(record->deathsNormal) + results_sum(record->deathsSpecial);
+        if (best < 0 || record->resultScore > g_gameSettings.playerSettings[slots[best]].resultScore) {
+            best = view->seats;
+            tied = 0;
+        } else if (record->resultScore == g_gameSettings.playerSettings[slots[best]].resultScore) {
+            tied = 1;
+        }
+        view->seats++;
+    }
+    view->trial = g_gameSettings.controllerMode != 0;
+    if (best >= 0 && !tied && view->seats > 1) {
+        view->winner = best;
+        (void)snprintf(view->status, sizeof view->status, "%s", Match_UpdateRankText(slots[best]));
+    }
+    /* The buffer Scene_LoadLevelResources filled with Scene_CopyLevelName when the level loaded. */
+    memcpy(view->level, g_world.resources.levelNameBuffer, RESULTS_LEVEL_BYTES);
+    view->level[RESULTS_LEVEL_BYTES] = '\0';
+}
+
+/**
+ * Continues from the results: a trial returns to the trial page and a match opens the next quickmatch, the next cup stage
+ * or the screen 20 results overlay.
  * @return MOTECH_OK.
  */
-static int results_next_game(void) {
+static int results_continue(void) {
     Results_PlayFlat(RESULTS_CUE_CONFIRM);
+    G_PauseReleaseMatch();
     if (g_gameSettings.controllerMode != 0) {
-        G_PauseReleaseMatch();
-        G_ScreenSwitch(RESULTS_SCREEN_TRIALS);
-        return MOTECH_OK;
-    }
-    if (ScenarioSetup_StartRandomCupStage() == 0) {
-        G_PauseReleaseMatch();
-        G_ScreenSwitch(RESULTS_SCREEN_SETUP);
+        Frontend_OpenControllerModeResults();
+    } else {
+        Frontend_ContinueCupOrOpenResults();
     }
     return MOTECH_OK;
 }
@@ -52,7 +109,7 @@ static int results_next_game(void) {
  * @return MOTECH_OK.
  */
 static int results_exit(void) {
-    Results_PlayFlat(RESULTS_CUE_CLICK);
+    Results_PlayFlat(RESULTS_CUE_CONFIRM);
     if (ScenarioSetup_IsCupSelected() == 1) {
         Random_SetMenuChoiceResult(RESULTS_CHOICE_CUP_LEAVE);
         return MOTECH_OK;
@@ -73,14 +130,12 @@ static int results_exit(void) {
  */
 static int results_activate(int id) {
     switch (id) {
-    case RESULTS_ROW_NEXT:
-        return results_next_game();
+    case RESULTS_ROW_CONTINUE:
+        return results_continue();
     case RESULTS_ROW_PAK:
-        Results_PlayFlat(RESULTS_CUE_CLICK);
+        Results_PlayFlat(RESULTS_CUE_CONFIRM);
         G_ScreenSwitch(RESULTS_SCREEN_PAK);
         return MOTECH_OK;
-    case RESULTS_ROW_EXIT:
-        return results_exit();
     default:
         return MOTECH_ERR_NOT_FOUND;
     }
@@ -95,7 +150,7 @@ static int preview_activate(int id) {
     switch (id) {
     case RESULTS_PREVIEW_ROW_CONTINUE:
     case RESULTS_PREVIEW_ROW_BACK:
-        Results_PlayFlat(RESULTS_CUE_CLICK);
+        Results_PlayFlat(RESULTS_CUE_CONFIRM);
         return UI_ScreenClose(RESULTS_OWNER_PREVIEW);
     default:
         return MOTECH_ERR_NOT_FOUND;
@@ -128,27 +183,20 @@ int G_MenuResultsAction(int owner, const MwuiAction *action) {
     return MOTECH_ERR_INVALID;
 }
 
-void G_ResultsCountdownBegin(int seconds) {
-    s_remaining_ms = seconds < 0 ? -1 : seconds * RESULTS_MS_PER_SECOND;
-    UI_ResultsCountdownSet(seconds);
-    (void)UI_ScreenRefresh(RESULTS_OWNER_RESULTS);
-}
-
-int G_ResultsCountdownTick(uint32_t elapsed_ms) {
-    if (s_remaining_ms < 0) {
-        return 0;
+void G_ResultsFrameTick(void) {
+    if (ResultsSweep_Active()) {
+        (void)ResultsSweep_Step();
+        if (UI_ScreenRefresh(RESULTS_OWNER_RESULTS) != MOTECH_OK) {
+            ResultsSweep_Reset();
+        }
     }
-    s_remaining_ms -= (int)elapsed_ms;
-    if (s_remaining_ms <= 0) {
-        s_remaining_ms = -1;
-        UI_ResultsCountdownSet(-1);
-        (void)results_next_game();
-        return 1;
+    if (Match_ResultsOverlayActive()) {
+        const int steps = Match_ResultsOverlayStep();
+        if (steps & MATCH_RESULTS_STEP_VOICE) {
+            (void)Results_PlayFlat(RESULTS_CUE_BANNER);
+        }
+        if (steps & MATCH_RESULTS_STEP_REFRESH) {
+            (void)UI_ScreenRefresh(MATCH_SCREEN_SCENARIO);
+        }
     }
-    const int whole = (s_remaining_ms + RESULTS_MS_PER_SECOND - 1) / RESULTS_MS_PER_SECOND;
-    if (whole != UI_ResultsCountdownGet()) {
-        UI_ResultsCountdownSet(whole);
-        (void)UI_ScreenRefresh(RESULTS_OWNER_RESULTS);
-    }
-    return 0;
 }

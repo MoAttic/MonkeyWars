@@ -735,7 +735,8 @@ static void game_render(void *self, double alpha) {
 }
 
 /**
- * Plays one flat menu cue, the open and close sounds of a panel.
+ * Plays one flat menu cue: the open (3703) and close (3702) of a panel, the focus tick of a screen that left (3700) and the
+ * list cursor move (3713).
  *
  * @param cue Cue id from data/audio/cues.json.
  * @return MOTECH_OK or the status S_EventPlay refused with.

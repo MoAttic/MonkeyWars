@@ -130,7 +130,7 @@ int TitleFade_Step(void) {
 }
 
 /**
- * The cover level to give UI_SceneFade.
+ * The cover level of the title fade.
  * @return 0 clear to 1 whole.
  */
 float TitleFade_Level(void) {

@@ -18,6 +18,26 @@ void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count)
     (void)motech_pointer_state_init(&nav->pointer);
 }
 
+/**
+ * Moves the focus to an id, raising the move sound when the id is another row. A focus that leaves every row sounds nothing.
+ * @param nav the navigation
+ * @param id the id the focus moves to
+ */
+static void focus_to(MwuiNav *nav, int id)
+{
+    if (id != 0 && id != nav->focus)
+        nav->events |= MWUI_EVENT_MOVE_SOUND;
+    nav->focus = id;
+}
+
+int mwui_nav_take_events(MwuiNav *nav)
+{
+    const int events = nav ? nav->events : 0;
+    if (nav)
+        nav->events = 0;
+    return events;
+}
+
 static MwuiAction act(MwuiActionKind kind, int id, int delta)
 {
     return (MwuiAction){kind, id, delta, 0.0f};
@@ -55,26 +75,26 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
     switch (gesture.kind) {
     case MOTECH_GESTURE_HOVER:
         if (id != nav->focus) {
-            nav->focus = id;
+            focus_to(nav, id);
             *out = act(MWUI_ACT_FOCUS, id, 0);
         }
         break;
     case MOTECH_GESTURE_ACTIVATE:
-        nav->focus = id;
+        focus_to(nav, id);
         *out = act(MWUI_ACT_ACTIVATE, id, 0);
         break;
     case MOTECH_GESTURE_SET_LEVEL:
-        nav->focus = id;
+        focus_to(nav, id);
         *out = act(MWUI_ACT_LEVEL, id, 0);
         out->level = gesture.fraction;
         break;
     case MOTECH_GESTURE_TURN:
-        nav->focus = id;
+        focus_to(nav, id);
         *out = act(MWUI_ACT_ADJUST, id, gesture.turn);
         break;
     case MOTECH_GESTURE_WHEEL_TURN: {
         const MwuiKind kind = kind_of(boxes, count, id);
-        nav->focus = id;
+        focus_to(nav, id);
         if (kind == MWUI_SLIDER || kind == MWUI_CHOICE || kind == MWUI_TABS)
             *out = act(MWUI_ACT_ADJUST, id, gesture.turn);
         break;
@@ -108,7 +128,7 @@ MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInp
         const int next = mwui_focus_step(boxes, count, nav->focus, dir);
         if (next == nav->focus)
             return act(MWUI_ACT_NONE, nav->focus, 0);
-        nav->focus = next;
+        focus_to(nav, next);
         return act(MWUI_ACT_FOCUS, next, 0);
     }
     case MWUI_IN_ACCEPT:
@@ -119,14 +139,14 @@ MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInp
         const int id = mwui_hit(boxes, count, x, y);
         if (id == 0 || id == nav->focus)
             return act(MWUI_ACT_NONE, nav->focus, 0);
-        nav->focus = id;
+        focus_to(nav, id);
         return act(MWUI_ACT_FOCUS, id, 0);
     }
     case MWUI_IN_POINTER_PRESS: {
         const int id = mwui_hit(boxes, count, x, y);
         if (id == 0)
             return act(MWUI_ACT_NONE, nav->focus, 0);
-        nav->focus = id;
+        focus_to(nav, id);
         return act(MWUI_ACT_ACTIVATE, id, 0);
     }
     }

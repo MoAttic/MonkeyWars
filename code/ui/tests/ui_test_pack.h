@@ -5,10 +5,12 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "../steel_pack.h"
+#include "../ui_text.h"
 
 #ifndef UI_ASSET_DIR
 #error "UI_ASSET_DIR names code/assets/ui"
@@ -34,15 +36,23 @@ static inline void ui_test_pack_load(void)
     }
 }
 
+/** The style banks of a fixture font. */
+enum { UI_TEST_FONT_BANKS = 3 };
+
 /**
- * Fills a glyph widths table.
- * @behavior Sets every one of the 96 widths to the value.
- * @invariant The value is at most the cell width of the atlas the table goes with.
+ * Fills an archive font record for a fixture.
+ * @behavior Sets every one of the 96 glyph widths to the width, every baseline offset, the letter spacing and the vertical
+ *           offset to 0, the line height to the given height and the bank count to UI_TEST_FONT_BANKS, the normal, highlight
+ *           and disabled bank of the menu font.
+ * @invariant The width is at most the cell width of the atlas the record goes with and the line height is above 0.
  */
-static inline void ui_test_widths_fill(uint8_t widths[96], uint8_t value)
+static inline void ui_test_metrics_fill(UI_FontMetrics *metrics, int8_t width, int16_t line_height)
 {
-    for (int i = 0; i < 96; i++)
-        widths[i] = value;
+    memset(metrics, 0, sizeof *metrics);
+    for (unsigned i = 0; i < UI_FONT_COUNT; i++)
+        metrics->widths[i] = width;
+    metrics->line_height = line_height;
+    metrics->bank_count = UI_TEST_FONT_BANKS;
 }
 
 #endif

@@ -3,6 +3,8 @@
  * so the box reads as scanline glass under linear filtering at any window size. */
 #include "mwui_theme.h"
 #include "skin_pixels.h"
+#include "test_matrix.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -69,6 +71,33 @@ int main(void) {
     /* The glass is translucent and the soft drop shadow at the right is kept. */
     check(at(32, 20)[3] > 100 && at(32, 20)[3] < 200, "the glass stays translucent");
     check(at(W - SHADOW, 30)[3] > at(W - 1, 30)[3] && at(W - 1, 30)[3] > 0, "the soft drop shadow at the right is kept");
+
+    /* The pause backing: one texel across and two down, black, alpha 0x72 on the top texel and 0x94 on the bottom one. */
+    const MwuiSkinSpec *backing = mwui_theme_skin(theme, MWUI_SKIN_PAUSE_BACKING);
+    check(backing && backing->width == 1 && backing->height == 2, "the pause backing skin is 1 by 2 texels");
+    check(backing && backing->inset_left == 0 && backing->inset_right == 0 && backing->inset_top == 0 &&
+              backing->inset_bottom == 0 && backing->tile == 0,
+          "the pause backing is one stretched cell");
+    uint8_t two[2 * 4];
+    check(skin_pixels(theme, MWUI_SKIN_PAUSE_BACKING, two, sizeof two) == sizeof two, "the pause backing renders");
+    check(two[0] == 0 && two[1] == 0 && two[2] == 0 && two[3] == 0x72, "the top texel is black at alpha 0x72");
+    check(two[4] == 0 && two[5] == 0 && two[6] == 0 && two[7] == 0x94, "the bottom texel is black at alpha 0x94");
+    uint8_t small[4];
+    check(skin_pixels(theme, MWUI_SKIN_PAUSE_BACKING, small, sizeof small) == 0, "a buffer of one texel is refused");
+    check(two[3] < two[7], "the backing darkens toward the bottom");
+
+    /* The backing pad is 6 columns and 5 rows of the 284 by 222 grid at every size, including the awkward ones. */
+    const MwuiSkinPad pad = theme->skin_pad[MWUI_SKIN_PAUSE_BACKING];
+    for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
+        const float w = (float)test_matrix_sizes[i].width, h = (float)test_matrix_sizes[i].height;
+        const float scale = fminf(w / theme->design_w, h / theme->design_h);
+        const float picture_w = theme->design_h * 4.0f / 3.0f * scale, picture_h = theme->design_h * scale;
+        /* the 4:3 picture holds 284 grid columns across and 222 rows down: the pad is that share of it */
+        const float want_x = 6.0f / 284.0f * (theme->design_w * scale), want_y = 5.0f / 222.0f * picture_h;
+        check(fabsf(pad.x * scale - want_x) <= 0.002f * want_x + 0.01f, test_matrix_sizes[i].label);
+        check(fabsf(pad.y * scale - want_y) <= 0.02f * want_y + 0.01f, test_matrix_sizes[i].label);
+        check(picture_w > 0.0f && pad.x * scale < picture_w, "the pad fits in the picture");
+    }
     printf("panel_skin: %d checks, %d failures\n", g_checks, g_failures);
     return g_failures ? 1 : 0;
 }

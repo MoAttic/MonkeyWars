@@ -35,9 +35,7 @@ enum {
     PAUSE_PAGE_VIDEO = 20002,
     PAUSE_PAGE_BINDINGS = 20003,
     PAUSE_PAGE_PLAYER = 20004,
-    PAUSE_PAGE_GAME = 20005,
-    PAUSE_PAGE_ADVANCED_VIDEO = 20007,
-    PAUSE_PAGE_SOUND = 20028
+    PAUSE_PAGE_ADVANCED_VIDEO = 20007
 };
 
 /** The node ids of the rows. Each is unique over all eight screens. */
@@ -51,14 +49,14 @@ enum {
     PAUSE_ROW_NO,
 
     PAUSE_ROW_TABS = 121,
-    PAUSE_ROW_PAGE_SOUND,
     PAUSE_ROW_PAGE_BINDINGS,
     PAUSE_ROW_PAGE_PLAYER,
-    PAUSE_ROW_PAGE_GAME,
     PAUSE_ROW_PAGE_VIDEO,
     PAUSE_ROW_TAB_GAMMA,
     PAUSE_ROW_TAB_BACK,
     PAUSE_ROW_BAY_VIEW,
+    PAUSE_ROW_TAB_MUSIC,
+    PAUSE_ROW_TAB_SOUND_FX,
 
     PAUSE_ROW_BLOOD = 141,
     PAUSE_ROW_LAYOUT,
@@ -92,6 +90,9 @@ enum { PAUSE_SKIP_HIDDEN = 0, PAUSE_SKIP_MAP, PAUSE_SKIP_SHUFFLE };
 /** The most the gamma slider holds, and the step of one turn. */
 enum { PAUSE_GAMMA_MAX = 255, PAUSE_GAMMA_STEP = 17 };
 
+/** The most a volume slider of the sound tab holds. */
+enum { PAUSE_VOLUME_MAX = 255 };
+
 /** The most a numeric match row holds. */
 enum { PAUSE_MATCH_VALUE_MAX = 100 };
 
@@ -105,6 +106,7 @@ typedef struct PauseView {
     int blood;                           /* 0 or 1 */
     int layout;                          /* 0 or 1 */
     int gamma;                           /* 0 to PAUSE_GAMMA_MAX */
+    int music, sound_fx;                 /* the two volumes, 0 to PAUSE_VOLUME_MAX */
     int laps, players, other, score;     /* the numeric match rows */
     int count, count_min, count_cap;     /* the player count and the fewest and most it takes */
     int match_row_off[4];                /* 1 for a numeric row the match kind does not use, in laps, players, other, score order */
@@ -142,7 +144,7 @@ int G_PauseTabOpen(void);
 int G_PauseTabAction(const MwuiAction *action);
 /**
  * Sets a slider or the tab selector of the pause tabs page straight to a level from 0 to 1.
- * @param id PAUSE_ROW_TAB_GAMMA or PAUSE_ROW_TABS.
+ * @param id PAUSE_ROW_TAB_GAMMA, PAUSE_ROW_TAB_MUSIC, PAUSE_ROW_TAB_SOUND_FX or PAUSE_ROW_TABS.
  * @param level 0 to 1.
  * @return MOTECH_OK or a negative MoTechStatus.
  */

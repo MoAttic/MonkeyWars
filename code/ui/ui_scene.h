@@ -27,7 +27,7 @@
  * The scene.
  * @behavior Names the tree, the theme, the surface the theme is laid for and the words and levels of the rows.
  * @invariant The tree and the theme outlive the scene. design_w and design_h are above zero. backdrop is one of
- *            UI_BACKDROP_BLACK to UI_BACKDROP_LIVE.
+ *            UI_BACKDROP_BLACK to UI_BACKDROP_PAUSE.
  */
 typedef struct UI_Scene {
     const MwuiNode *root;
@@ -46,14 +46,17 @@ typedef struct UI_Scene {
  * What a scene lays behind its tree, edge to edge of the target.
  * BLACK is opaque black. TITLE is the rock zoomed to cover, graded to calm stone under a smooth vignette. ROCK is the
  * rock zoomed to cover with one uniform scale, centred across and biased down, with its inset image on it. LOADOUT is the
- * dark steel of a loadout bay. LIVE dims the match behind the menu, or is ROCK when no world is behind it.
+ * dark steel of a loadout bay. LIVE dims the match behind the menu, or is ROCK when no world is behind it. PAUSE lays the
+ * measured tint of the cartridge's pause panel over the whole target and over the match, never the rock. A pause scene
+ * draws no skin but its panels, no focus bar and no CRT, and its rows draw white at a fixed alpha.
  */
 enum {
     UI_BACKDROP_BLACK = 0,
     UI_BACKDROP_TITLE,
     UI_BACKDROP_ROCK,
     UI_BACKDROP_LOADOUT,
-    UI_BACKDROP_LIVE
+    UI_BACKDROP_LIVE,
+    UI_BACKDROP_PAUSE
 };
 
 /** Layer stack order for declarative UI screens, the lowest drawn first. */
@@ -79,7 +82,7 @@ bool UI_SceneSet(int layer, const UI_Scene *scene);
 /**
  * Updates the scene of a layer in place without restarting its opening transition.
  * @behavior Replaces the tree, callbacks, backdrop and focus of an active layer while keeping its current lifecycle state.
- *           When a handoff is pending and not yet swapped, updates the incoming scene.
+ *           When a screen change is queued, updates the queued scene and leaves the closing scene as it is.
  * @invariant False for a layer out of range, an empty or closing layer, or a scene UI_SceneSet would refuse.
  */
 bool UI_SceneUpdate(int layer, const UI_Scene *scene);
@@ -108,9 +111,10 @@ int UI_SceneTopLayer(void);
 
 /**
  * Steps every layer once.
- * @behavior Advances the lifecycle of every held scene by one menu tick and the handoffs in flight. A scene whose closing
- *           ends is cleared. Writes the OR of the MWUI_EVENT_* bits the tick and the sets and dismissals since the last
- *           tick raised: the open and close sounds, OPENED and CLOSED.
+ * @behavior Advances the lifecycle of every held scene by one menu tick, the hold and the install of a queued scene. A
+ *           scene whose closing ends with nothing queued is cleared. Writes the OR of the MWUI_EVENT_* bits the tick and
+ *           the sets, dismissals, queues and focus moves since the last tick raised: the open, close and move sounds,
+ *           OPENED and CLOSED.
  * @invariant events may be nullptr. Safe when no scene is up.
  */
 void UI_SceneTick(int *events);
@@ -128,18 +132,28 @@ void UI_ScenePhaseSet(double phase);
  * Starts the closing of a layer.
  * @behavior The scene stays drawn and closes by the cartridge's curve. UI_SceneTick clears it and reports
  *           MWUI_EVENT_CLOSED on the tick the closing ends.
- * @invariant False for a layer out of range, with no scene or already closing. Cancels a handoff in flight.
+ * @invariant False for a layer out of range, with no scene or already closing. Cancels a queued screen change, and a layer
+ *            that holds between a close and an open is cleared at once.
  */
 bool UI_SceneDismiss(int layer);
 
 /**
- * Swaps the scene of a layer under a handoff.
- * @behavior Copies next. The next UI_SceneTick swaps the layer to it, closes the outgoing one and opens the incoming one
- *           in that one tick (mwui_handoff_step), so no tick shows both scenes and none shows neither.
- * @invariant False for a layer out of range or with no scene, a layer that is closing, or a next scene that UI_SceneSet
- *            would refuse.
+ * Queues the next scene of a layer behind the scene it shows: the screen change of the cartridge.
+ * @behavior Copies next. The shown scene closes (MWUI_CLOSE_TICKS, close sound), the layer holds its backdrop with no panel
+ *           for MWUI_SWITCH_HOLD_TICKS menu ticks, then next installs as a fresh opening (MWUI_OPEN_TICKS, open sound) that
+ *           takes its first tick in the tick the hold ends. A layer already closing, queued or holding takes next behind
+ *           that with no second close sound, and a scene queued before is replaced. The layer takes no input from the
+ *           queue until the new scene is installed.
+ * @invariant False for a layer out of range or with no scene, or a next scene that UI_SceneSet would refuse.
  */
-bool UI_SceneHandoff(int layer, const UI_Scene *next);
+bool UI_SceneQueue(int layer, const UI_Scene *next);
+
+/**
+ * Tells whether a layer holds a scene.
+ * @behavior True while the layer's scene is drawn, closing or held.
+ * @invariant False for a layer out of range. Changes nothing.
+ */
+bool UI_SceneHeld(int layer);
 
 /**
  * Tells whether a layer has finished moving.
@@ -151,7 +165,8 @@ bool UI_SceneSettled(int layer);
 /**
  * Applies one menu input to the topmost scene.
  * @behavior Moves the focus or answers the action in *out. (x, y) is the pointer in target pixels.
- * @invariant False when no scene is up, the topmost scene is closing or its tree does not solve.
+ * @invariant False when no scene is up or its tree does not solve. A scene that closes, holds or waits for a queued change
+ *            answers true with no action.
  */
 bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out);
 
@@ -175,7 +190,7 @@ bool UI_SceneInputAt(MwuiInput input, float window_x, float window_y, MwuiAction
  * @param out receives the action, NONE when the event made none
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND when no scene is up, MOTECH_ERR_CONTRACT for a tree that does not solve,
  *         MOTECH_ERR_EXISTS for a serial already consumed, or MOTECH_ERR_INVALID for a bad argument or event
- * @invariant A closing scene, or one under a handoff not yet swapped, takes the event as MOTECH_OK with no action.
+ * @invariant A scene that closes, holds or waits for a queued change takes the event as MOTECH_OK with no action.
  */
 int UI_ScenePointer(const MoTechPointerEvent *event, float window_w, float window_h, MwuiAction *out);
 
@@ -244,25 +259,6 @@ int UI_SceneFocus(int layer);
 bool UI_SceneActive(void);
 
 /**
- * Sets the cover over every layer.
- * @behavior The next emits end with a quad of MWUI_COLOR_FADE at this share of opaque, drawn over every layer. 0 draws
- *           none and 1 covers the target.
- * @invariant A level outside 0 to 1 is held to the nearer end. A level that is not a number is 0.
- */
-void UI_SceneFade(float level);
-
-/**
- * Gives the cover level of a render between two menu ticks.
- * @behavior Blends the level of the tick before into the level of the newest tick at the phase, so the fade of a title
- *           moves at the picture rate and never steps at the tick rate.
- * @param before The level of the tick before.
- * @param now The level of the newest tick.
- * @param phase 0 for the tick before to 1 for the newest tick, clamped, a value that is not a number counts as 0.
- * @return The level, with the ends exact.
- */
-float UI_SceneFadeAt(float before, float now, double phase);
-
-/**
  * Tells the scene whether a match is behind the menu.
  * @behavior A UI_BACKDROP_LIVE scene dims the match when live and wears the rock when not.
  * @invariant Starts false.
@@ -272,7 +268,7 @@ void UI_SceneSetWorld(bool live);
 /**
  * Draws the scenes.
  * @behavior Emits the backdrop, the skins, the bars, the images, the keycaps and the words of each layer's scene from the
- *           HUD up through the renderer table, then the fade cover, inside a begin_frame and end_frame the caller owns.
+ *           HUD up through the renderer table, inside a begin_frame and end_frame the caller owns.
  * @invariant Returns MOTECH_OK for no scene. A missing skin, image, word or glyph is the error of the call, nothing is
  *            substituted.
  */

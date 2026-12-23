@@ -1,8 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_ui_text.c
- * @brief Proportional menu text and the font and wallpaper assets, over a recording renderer table and a real VFS on a
+ * @brief Archive menu font text and the font and wallpaper assets, over a recording renderer table and a real VFS on a
  *        scratch directory.
+ *
+ * The fake archive record has known widths, baseline offsets, letter spacing, line height and vertical offset, and the
+ * measure, the layout and the emitted quads are checked against the archive rule at the picture scale of 1080, 777, 1999
+ * and 10984 lines (one grid row is lines over 222 pixels). The rate sweep of the shared test matrix is absent by design:
+ * text has no clock, so no tick or retrace count enters a measure or a placement.
  */
 #define _POSIX_C_SOURCE 200809L
 #include <math.h>
@@ -16,15 +21,15 @@
 #include "../menu_grade.h"
 #include "../ui_assets.h"
 #include "../ui_text.h"
-#include "ui_test_pack.h"
 
-enum { CELL_W = 24, CELL_H = 24, MAX_QUADS = 64 };
+enum { CELL_W = 24, CELL_H = 24, MAX_QUADS = 64, LINE_HEIGHT = 20, SPACING = 2, VERTICAL_OFFSET = 3, BANKS = 3 };
 
 typedef struct Recorder {
     int quads;
     MoTechRect dst[MAX_QUADS];
     MoTechRect src[MAX_QUADS];
     MoTechColor color[MAX_QUADS];
+    const MoTechImage *image[MAX_QUADS];
 } Recorder;
 
 /**
@@ -56,6 +61,7 @@ static int record_quad(void *s, const MoTechQuad *q)
         r->dst[r->quads] = q->dst;
         r->src[r->quads] = q->src;
         r->color[r->quads] = q->color;
+        r->image[r->quads] = q->image;
     }
     r->quads++;
     return MOTECH_OK;
@@ -88,185 +94,283 @@ static MoTechRendererApi api_of(Recorder *rec)
 }
 
 /**
- * Builds the test widths: 14 columns for a letter, 6 for an I, 0 for a space.
- * @param widths the table
+ * Builds the fake archive record: 14 columns for a letter, 6 for an I, 5 for a space, 4 for a dot, a baseline offset of
+ * 2 for A and of 4 for B and every other glyph 1, letter spacing 2, line height 20, vertical offset 3, three banks.
+ * @param m the record
+ * @param banks the bank count
  */
-static void test_widths(uint8_t widths[UI_FONT_COUNT])
+static void fake_metrics(UI_FontMetrics *m, int banks)
 {
-    ui_test_widths_fill(widths, 14);
-    widths[' ' - UI_FONT_FIRST] = 0;
-    widths['I' - UI_FONT_FIRST] = 6;
-    widths['i' - UI_FONT_FIRST] = 6;
+    memset(m, 0, sizeof *m);
+    for (unsigned i = 0; i < UI_FONT_COUNT; i++) {
+        m->widths[i] = 14;
+        m->baselines[i] = 1;
+    }
+    m->widths[' ' - UI_FONT_FIRST] = 5;
+    m->widths['I' - UI_FONT_FIRST] = 6;
+    m->widths['.' - UI_FONT_FIRST] = 4;
+    m->baselines['A' - UI_FONT_FIRST] = 2;
+    m->baselines['B' - UI_FONT_FIRST] = 4;
+    m->letter_spacing = SPACING;
+    m->line_height = LINE_HEIGHT;
+    m->vertical_offset = VERTICAL_OFFSET;
+    m->bank_count = (int16_t)banks;
 }
 
 /**
- * Writes a file of a given size into a scratch directory.
- * @param path the path
- * @param size the byte count
- * @param value the byte every position holds
+ * Encodes a record the way the importer writes data/ui_menu_font.bin.
+ * @param m the record
+ * @param bytes receives UI_FONT_METRICS_BYTES bytes
  */
-static void write_file(const char *path, size_t size, int value)
+static void encode_metrics(const UI_FontMetrics *m, uint8_t bytes[UI_FONT_METRICS_BYTES])
+{
+    memcpy(bytes, m->widths, UI_FONT_COUNT);
+    memcpy(bytes + UI_FONT_COUNT, m->baselines, UI_FONT_COUNT);
+    const int16_t tail[4] = {m->letter_spacing, m->line_height, m->vertical_offset, m->bank_count};
+    for (int i = 0; i < 4; i++) {
+        bytes[UI_FONT_COUNT * 2 + i * 2] = (uint8_t)((uint16_t)tail[i] & 0xff);
+        bytes[UI_FONT_COUNT * 2 + i * 2 + 1] = (uint8_t)((uint16_t)tail[i] >> 8);
+    }
+}
+
+/**
+ * Writes a file into a scratch directory.
+ * @param path the path
+ * @param bytes the content
+ * @param size the byte count
+ */
+static void write_file(const char *path, const uint8_t *bytes, size_t size)
 {
     FILE *f = fopen(path, "wb");
     Test_Check(f != nullptr, "the scratch file opens");
-    for (size_t i = 0; i < size; i++)
-        fputc(value, f);
+    Test_Check(fwrite(bytes, 1, size, f) == size, "the scratch file writes");
     fclose(f);
 }
 
 /**
- * Checks the font init and the measure rules.
- * @param atlas the atlas
- * @param widths the widths
+ * Checks the font init and the archive measure rule at the unit scale.
+ * @param banks the bank atlases
  */
-static void check_font(const MoTechImage *atlas, const uint8_t widths[UI_FONT_COUNT])
+static void check_font(const MoTechImage *const banks[BANKS])
 {
+    UI_FontMetrics m;
+    fake_metrics(&m, BANKS);
     UI_Font font;
-    Test_Check(UI_FontInit(&font, atlas, widths) == MOTECH_OK && font.cell_w == CELL_W && font.cell_h == CELL_H,
+    Test_Check(UI_FontInit(&font, banks, &m) == MOTECH_OK && font.cell_w == CELL_W && font.cell_h == CELL_H,
                "the font reads its cell size from the atlas");
-    Test_Check(font.widths['I' - UI_FONT_FIRST] == 6, "the font keeps the glyph widths");
-    const MoTechImage ragged = {atlas->width + 1, atlas->height, atlas->rgba};
-    Test_Check(UI_FontInit(&font, &ragged, widths) == MOTECH_ERR_FORMAT, "an atlas that is not whole cells is refused");
-    Test_Check(UI_FontInit(&font, atlas, nullptr) == MOTECH_ERR_INVALID, "a font without widths is refused");
-    uint8_t wide[UI_FONT_COUNT];
-    memcpy(wide, widths, sizeof wide);
-    wide['Z' - UI_FONT_FIRST] = CELL_W + 1;
-    Test_Check(UI_FontInit(&font, atlas, wide) == MOTECH_ERR_FORMAT, "a glyph wider than its cell is refused");
-    Test_Check(UI_FontInit(&font, atlas, widths) == MOTECH_OK, "the font binds again");
+    Test_Check(font.metrics.widths['I' - UI_FONT_FIRST] == 6 && font.metrics.baselines['A' - UI_FONT_FIRST] == 2,
+               "the font keeps the archive widths and baselines");
+    const MoTechImage ragged = {banks[0]->width + 1, banks[0]->height, banks[0]->rgba};
+    const MoTechImage *const ragged_banks[BANKS] = {&ragged, banks[1], banks[2]};
+    Test_Check(UI_FontInit(&font, ragged_banks, &m) == MOTECH_ERR_FORMAT, "an atlas that is not whole cells is refused");
+    const MoTechImage small = {banks[0]->width / 2, banks[0]->height, banks[0]->rgba};
+    const MoTechImage *const mixed[BANKS] = {banks[0], &small, banks[2]};
+    Test_Check(UI_FontInit(&font, mixed, &m) == MOTECH_ERR_FORMAT, "banks of different sizes are refused");
+    Test_Check(UI_FontInit(&font, banks, nullptr) == MOTECH_ERR_INVALID, "a font without metrics is refused");
+    const MoTechImage *const missing[BANKS] = {banks[0], nullptr, banks[2]};
+    Test_Check(UI_FontInit(&font, missing, &m) == MOTECH_ERR_INVALID, "a font with a missing bank is refused");
+    UI_FontMetrics wide = m;
+    wide.widths['Z' - UI_FONT_FIRST] = CELL_W + 1;
+    Test_Check(UI_FontInit(&font, banks, &wide) == MOTECH_ERR_FORMAT, "a glyph wider than its cell is refused");
+    UI_FontMetrics flat = m;
+    flat.line_height = 0;
+    Test_Check(UI_FontInit(&font, banks, &flat) == MOTECH_ERR_FORMAT, "a line height of 0 is refused");
+    UI_FontMetrics many = m;
+    many.bank_count = UI_FONT_BANKS_MAX + 1;
+    Test_Check(UI_FontInit(&font, banks, &many) == MOTECH_ERR_FORMAT, "too many banks are refused");
+    Test_Check(UI_FontInit(&font, banks, &m) == MOTECH_OK, "the font binds again");
 
-    Test_Check(UI_TextMeasure(&font, "ILL", CELL_H) < UI_TextMeasure(&font, "MMM", CELL_H), "ILL is narrower than MMM");
-    Test_Check(fabsf(UI_TextMeasure(&font, "I", CELL_H) - (6 + UI_FONT_TRACKING)) < 0.001f,
-               "I keeps its full inked width plus tracking");
-    Test_Check(UI_TextMeasure(&font, "AT", CELL_H) < UI_TextMeasure(&font, "AB", CELL_H), "AT is kerned");
-    Test_Check(fabsf(UI_TextMeasure(&font, "AT", CELL_H) - ((14 + 2) * 0.8f + (14 + 2))) < 0.001f,
-               "AT is the A advance times 0.8 plus the T advance");
-    Test_Check(fabsf(UI_TextMeasure(&font, "LT", CELL_H) - ((14 + 2) * 0.7f + (14 + 2))) < 0.001f,
-               "LT is the L advance times 0.7 plus the T advance");
-    Test_Check(UI_TextMeasure(&font, " ", CELL_H) == UI_FONT_SPACE && UI_FONT_SPACE < (float)CELL_W,
-               "a space is narrower than a cell");
-    Test_Check(fabsf(UI_TextMeasure(&font, "..", CELL_H) - 2.0f * (14 + UI_FONT_TRACKING)) < 0.001f,
-               "dots keep their full inked width plus tracking");
-    Test_Check(fabsf(UI_TextMeasure(&font, "!", CELL_H) - (14 + UI_FONT_TRACKING)) < 0.001f,
-               "exclamation keeps its full inked width plus tracking");
-    Test_Check(fabsf(UI_TextMeasure(&font, "M", 2.0f * CELL_H) - 2.0f * (14 + UI_FONT_TRACKING)) < 0.001f,
-               "the measure scales with the glyph height without inflating M");
-    Test_Check(UI_TextMeasure(&font, "", CELL_H) == 0.0f, "an empty line is 0 wide");
-    Test_Check(UI_TextMeasure(&font, "caf\xC3\xA9", CELL_H) < 0.0f, "a character outside the atlas cannot be measured");
+    /* the archive rule: the sum of the widths plus the letter spacing times (n - 1), at the unit scale */
+    const float lh = (float)LINE_HEIGHT;
+    Test_Check(fabsf(UI_TextMeasure(&font, "I", lh) - 6.0f) < 0.001f, "one glyph is its width with no spacing");
+    Test_Check(fabsf(UI_TextMeasure(&font, "AT", lh) - (14 + 14 + SPACING)) < 0.001f, "AT has no pair kerning");
+    Test_Check(fabsf(UI_TextMeasure(&font, "AB", lh) - UI_TextMeasure(&font, "AT", lh)) < 0.001f, "AB and AT measure alike");
+    Test_Check(fabsf(UI_TextMeasure(&font, "LT", lh) - (14 + 14 + SPACING)) < 0.001f, "LT has no pair kerning");
+    Test_Check(fabsf(UI_TextMeasure(&font, " ", lh) - 5.0f) < 0.001f, "a space is its archive width");
+    Test_Check(fabsf(UI_TextMeasure(&font, "AB I", lh) - (14 + 14 + 5 + 6 + 3 * SPACING)) < 0.001f,
+               "a line is the sum of its widths plus the spacing between characters");
+    Test_Check(fabsf(UI_TextMeasure(&font, "..", lh) - (4 + 4 + SPACING)) < 0.001f, "dots keep their archive width");
+    Test_Check(fabsf(UI_TextMeasure(&font, "M", 2.0f * lh) - 28.0f) < 0.001f, "the measure scales with the glyph box");
+    Test_Check(UI_TextMeasure(&font, "", lh) == 0.0f, "an empty line is 0 wide");
+    Test_Check(UI_TextMeasure(&font, "caf\xC3\xA9", lh) < 0.0f, "a character outside the atlas cannot be measured");
     Test_Check(UI_TextMeasure(&font, "A", 0.0f) < 0.0f && UI_TextMeasure(nullptr, "A", 1.0f) < 0.0f &&
                    UI_TextMeasure(&font, nullptr, 1.0f) < 0.0f,
                "bad arguments are negative");
 }
 
 /**
- * Checks the layout rules.
- * @param atlas the atlas
- * @param widths the widths
+ * Checks the measure, the layout and the quads at one picture scale.
+ * @param font the font
+ * @param lines the picture height in lines, a grid row being lines over 222 pixels
+ * @param factor the pixels per grid row the picture is fitted to
  */
-static void check_layout(const MoTechImage *atlas, const uint8_t widths[UI_FONT_COUNT])
+static void check_scale(const UI_Font *font, float lines, float factor)
 {
-    UI_Font font;
-    Test_Check(UI_FontInit(&font, atlas, widths) == MOTECH_OK, "font");
-    const UI_TextBox wide = {0.0f, 0.0f, 400.0f, 20.0f};
-    float left, scale, gh, top;
-    Test_Check(UI_TextLayout(&font, "HELLO", wide, UI_TEXT_RIGHT, &left, &scale, &gh, &top) == MOTECH_OK &&
-                   fabsf(left + UI_TextMeasure(&font, "HELLO", gh) - 400.0f) <= 0.5f,
-               "right alignment ends at the box edge");
-    Test_Check(fabsf(gh - 20.0f * UI_TEXT_CAPITAL) < 0.001f && left == roundf(left) && top == roundf(top),
-               "a capital takes its share of the box and the origin is whole pixels");
-    const float natural = scale;
-    const char *long_line = "A VERY LONG LINE OF MENU TEXT THAT CANNOT FIT";
-    const UI_TextBox narrow = {0.0f, 0.0f, 100.0f, 20.0f};
-    Test_Check(UI_TextLayout(&font, long_line, narrow, UI_TEXT_LEFT, &left, &scale, &gh, &top) == MOTECH_OK,
-               "a long line lays out");
-    Test_Check(scale < natural && fabsf(gh / scale - (float)CELL_H) < 0.001f, "a long line shrinks and keeps its aspect");
-    Test_Check(UI_TextMeasure(&font, long_line, gh) <= 100.01f, "a long line fits its box");
-    Test_Check(top + gh <= 20.0f && top >= 0.0f, "a shrunk line stays centred inside the box");
-    Test_Check(UI_TextLayout(&font, "AB", (UI_TextBox){5, 5, 5, 9}, UI_TEXT_LEFT, &left, &scale, &gh, &top) ==
-                   MOTECH_ERR_INVALID,
-               "an empty box is refused");
-    Test_Check(UI_TextLayout(&font, "", wide, UI_TEXT_LEFT, &left, &scale, &gh, &top) == MOTECH_ERR_INVALID,
-               "an empty line is refused");
-    Test_Check(UI_TextLayout(&font, "caf\xC3\xA9", wide, UI_TEXT_LEFT, &left, &scale, &gh, &top) == MOTECH_ERR_FORMAT,
-               "a character outside the atlas is refused");
-}
+    Test_Check(fabsf(lines / 222.0f - factor) < 0.03f, "the scale is the lines over 222 grid rows");
+    const float gh = (float)LINE_HEIGHT * factor;
+    const float archive = 14 + 14 + 5 + 6 + 3 * SPACING; /* "AB I" */
+    Test_Check(fabsf(UI_TextMeasure(font, "AB I", gh) - archive * factor) < 0.01f * factor,
+               "a line measures the archive sum at the scale");
 
-/**
- * Checks the emitted quads.
- * @param atlas the atlas
- * @param widths the widths
- */
-static void check_emit(const MoTechImage *atlas, const uint8_t widths[UI_FONT_COUNT])
-{
-    UI_Font font;
-    Test_Check(UI_FontInit(&font, atlas, widths) == MOTECH_OK, "font");
+    const UI_TextBox box = {10.4f, 100.0f, 10.4f + archive * factor + 3.0f, 100.0f + gh};
+    float left, scale, glyph_h, top;
+    Test_Check(UI_TextLayout(font, "AB I", box, UI_TEXT_LEFT, &left, &scale, &glyph_h, &top) == MOTECH_OK,
+               "a line that fits lays out");
+    Test_Check(fabsf(scale - factor) < 0.0001f && fabsf(glyph_h - gh) < 0.001f, "the glyph box is the line height at the scale");
+    Test_Check(left == roundf(left) && top == roundf(top), "the origin is whole target pixels");
+    Test_Check(fabsf(top - (100.0f - (float)VERTICAL_OFFSET * factor)) <= 0.5f,
+               "the centred top is the mid less the vertical offset and half the line height");
+    Test_Check(UI_TextLayout(font, "AB I", box, UI_TEXT_RIGHT, &left, &scale, &glyph_h, &top) == MOTECH_OK &&
+                   fabsf(left + archive * factor - box.x1) <= 0.5f,
+               "right alignment ends at the box edge");
+    Test_Check(UI_TextLayout(font, "AB I", box, UI_TEXT_CENTRE, &left, &scale, &glyph_h, &top) == MOTECH_OK &&
+                   fabsf(left - ((box.x0 + box.x1) * 0.5f - archive * factor * 0.5f)) <= 0.5f,
+               "centre alignment is the box middle less half the line");
+
+    /* a line that does not fit its box is refused, never squeezed */
+    const UI_TextBox tight = {10.4f, 100.0f, 10.4f + archive * factor - 1.0f, 100.0f + gh};
     Recorder rec = {0};
     const MoTechRendererApi api = api_of(&rec);
     const MoTechColor white = {255, 255, 255, 255};
-    const UI_TextBox box = {3.3f, 0.0f, 303.3f, 40.0f};
-    Test_Check(UI_TextEmit(&font, &api, "AB I", box, UI_TEXT_LEFT, white) == MOTECH_OK, "a line draws");
+    Test_Check(UI_TextLayout(font, "AB I", tight, UI_TEXT_LEFT, &left, &scale, &glyph_h, &top) == MOTECH_ERR_FULL,
+               "a line wider than its box is refused by the layout");
+    Test_Check(UI_TextEmit(font, &api, "AB I", tight, UI_TEXT_LEFT, white) == MOTECH_ERR_FULL && rec.quads == 0,
+               "a line wider than its box draws nothing");
+
+    Test_Check(UI_TextEmit(font, &api, "AB I", box, UI_TEXT_LEFT, white) == MOTECH_OK, "a line draws");
     Test_Check(rec.quads == 3, "a blank draws no quad");
+    UI_TextLayout(font, "AB I", box, UI_TEXT_LEFT, &left, &scale, &glyph_h, &top);
+    Test_Check(rec.dst[0].y == roundf(top + 2.0f * factor), "the glyph top is the line y plus its baseline offset, A");
+    Test_Check(rec.dst[1].y == roundf(top + 4.0f * factor), "the glyph top is the line y plus its baseline offset, B");
+    Test_Check(rec.dst[2].y == roundf(top + 1.0f * factor), "the glyph top is the line y plus its baseline offset, I");
+    Test_Check(rec.dst[0].x == roundf(left) && rec.dst[1].x == roundf(left + (14 + SPACING) * factor) &&
+                   rec.dst[2].x == roundf(left + (14 + SPACING + 14 + SPACING + 5 + SPACING) * factor),
+               "x advances by width plus letter spacing, each times the scale");
     Test_Check(rec.src[0].w == 14.0f && rec.src[2].w == 6.0f && rec.src[2].h == (float)CELL_H,
                "each quad samples the inked columns of its glyph");
-    Test_Check(rec.dst[2].w < rec.dst[0].w, "the I quad is narrower than a letter");
     for (int i = 0; i < rec.quads; i++)
-        Test_Check(rec.dst[i].x == roundf(rec.dst[i].x) && rec.dst[i].y == roundf(rec.dst[i].y),
-                   "quad origins are whole target pixels");
-    Test_Check(rec.dst[1].x > rec.dst[0].x + rec.dst[0].w, "tracking leaves a gap between glyphs");
-    Test_Check(rec.dst[2].x > rec.dst[1].x + rec.dst[1].w + 2.0f, "the space advances the pen");
+        Test_Check(rec.dst[i].x == roundf(rec.dst[i].x) && rec.dst[i].y == roundf(rec.dst[i].y) &&
+                       rec.dst[i].w == roundf(rec.dst[i].w) && rec.dst[i].h == roundf(rec.dst[i].h),
+                   "quad edges are whole target pixels");
+    Test_Check(rec.dst[2].w < rec.dst[0].w, "the I quad is narrower than a letter");
+}
 
-    /* Narrow I glyphs never collide with the glyph that follows in VIDEO or ANTIALIASING. */
-    const char *words_with_i[] = {"VIDEO", "ANTIALIASING"};
-    for (int w = 0; w < 2; w++) {
-        rec.quads = 0;
-        Test_Check(UI_TextEmit(&font, &api, words_with_i[w], box, UI_TEXT_LEFT, white) == MOTECH_OK, "word draws");
-        for (int i = 0; i + 1 < rec.quads; i++)
-            Test_Check(rec.dst[i + 1].x >= rec.dst[i].x + rec.dst[i].w - 0.5f,
-                       "consecutive glyphs including I never overlap");
-    }
+/**
+ * Checks the layout refusals and the emitted quads of every style.
+ * @param banks the bank atlases
+ */
+static void check_emit(const MoTechImage *const banks[BANKS])
+{
+    UI_FontMetrics m;
+    fake_metrics(&m, BANKS);
+    UI_Font font;
+    Test_Check(UI_FontInit(&font, banks, &m) == MOTECH_OK, "font");
+    const MoTechColor white = {255, 255, 255, 255};
+    const UI_TextBox box = {3.3f, 0.0f, 303.3f, 40.0f};
+    float left, scale, gh, top;
+    Test_Check(UI_TextLayout(&font, "AB", (UI_TextBox){5, 5, 5, 9}, UI_TEXT_LEFT, &left, &scale, &gh, &top) ==
+                   MOTECH_ERR_INVALID,
+               "an empty box is refused");
+    Test_Check(UI_TextLayout(&font, "", box, UI_TEXT_LEFT, &left, &scale, &gh, &top) == MOTECH_ERR_INVALID,
+               "an empty line is refused");
+    Test_Check(UI_TextLayout(&font, "caf\xC3\xA9", box, UI_TEXT_LEFT, &left, &scale, &gh, &top) == MOTECH_ERR_FORMAT,
+               "a character outside the atlas is refused");
 
-    /* The gold gradient: one glyph is cut into bands of whole pixels that run from the top color to the bottom color, and
-     * together the bands cover the whole glyph with no gap and no overlap. */
-    rec.quads = 0;
-    const MoTechColor gold_top = {255, 244, 176, 255};
-    const MoTechColor gold_foot = {234, 164, 24, 255};
-    Test_Check(UI_TextEmitGradient(&font, &api, "A", box, UI_TEXT_LEFT, gold_top, gold_foot) == MOTECH_OK,
-               "a gradient line draws");
-    Test_Check(rec.quads > 1 && rec.quads <= (int)UI_TEXT_BANDS_MAX, "a glyph is cut into bands");
-    Test_Check(rec.color[0].g > rec.color[rec.quads - 1].g && rec.color[0].b > rec.color[rec.quads - 1].b,
-               "the top band is lighter than the bottom band");
-    Test_Check(rec.color[0].r >= rec.color[rec.quads - 1].r, "the gradient only darkens toward the foot");
-    for (int i = 0; i + 1 < rec.quads; i++) {
-        Test_Check(rec.dst[i].y == roundf(rec.dst[i].y), "band edges are whole target pixels");
-        Test_Check(fabsf(rec.dst[i].y + rec.dst[i].h - rec.dst[i + 1].y) < 0.001f, "bands meet with no gap and no overlap");
-        Test_Check(fabsf(rec.src[i].y + rec.src[i].h - rec.src[i + 1].y) < 0.001f, "source bands meet");
-        Test_Check(rec.color[i].g >= rec.color[i + 1].g, "the green falls band by band");
-    }
-    Test_Check(fabsf(rec.dst[rec.quads - 1].y + rec.dst[rec.quads - 1].h - (rec.dst[0].y + 24.8f)) < 0.6f,
-               "the bands add up to the glyph height");
-    Test_Check(fmodf(rec.src[0].y, (float)CELL_H) == 0.0f &&
-                   fabsf(rec.src[rec.quads - 1].y + rec.src[rec.quads - 1].h - (rec.src[0].y + (float)CELL_H)) < 0.001f,
-               "the source bands span the whole cell");
-    rec.quads = 0;
-    Test_Check(UI_TextEmitGradient(&font, &api, "A", box, UI_TEXT_LEFT, white, white) == MOTECH_OK && rec.quads == 1,
-               "two equal colors draw one quad a glyph");
-    Test_Check(UI_TextColorMix(gold_top, gold_foot, 0.0f).g == gold_top.g &&
-                   UI_TextColorMix(gold_top, gold_foot, 1.0f).g == gold_foot.g,
-               "the mix is exact at both ends");
-
-    rec.quads = 0;
+    Recorder rec = {0};
+    const MoTechRendererApi api = api_of(&rec);
     Test_Check(UI_TextEmit(&font, &api, "caf\xC3\xA9", box, UI_TEXT_LEFT, white) == MOTECH_ERR_FORMAT && rec.quads == 0,
                "a character outside the atlas draws nothing");
     Test_Check(UI_TextEmit(&font, &api, "", box, UI_TEXT_LEFT, white) == MOTECH_OK && rec.quads == 0,
                "an empty line draws nothing");
     Test_Check(UI_TextEmit(nullptr, &api, "A", box, UI_TEXT_LEFT, white) == MOTECH_ERR_INVALID, "no font is refused");
+
+    /* one tint, and the style picks the bank: normal 0, highlight 1, disabled the last */
+    const MoTechColor tint = {200, 190, 180, 160};
+    rec.quads = 0;
+    Test_Check(UI_TextEmit(&font, &api, "AB", box, UI_TEXT_LEFT, tint) == MOTECH_OK && rec.quads == 2 &&
+                   rec.image[0] == banks[0] && rec.color[0].r == 200 && rec.color[1].a == 160,
+               "UI_TextEmit draws the normal bank with the one tint");
+    rec.quads = 0;
+    Test_Check(UI_TextEmitStyle(&font, &api, "AB", box, UI_TEXT_LEFT, UI_FONT_STYLE_HIGHLIGHT, white) == MOTECH_OK &&
+                   rec.quads == 2 && rec.image[0] == banks[1] && rec.image[1] == banks[1],
+               "the highlight style draws bank 1");
+    rec.quads = 0;
+    Test_Check(UI_TextEmitStyle(&font, &api, "AB", box, UI_TEXT_LEFT, UI_FONT_STYLE_DISABLED, white) == MOTECH_OK &&
+                   rec.quads == 2 && rec.image[0] == banks[2],
+               "the disabled style draws the last bank");
+    UI_FontMetrics one;
+    fake_metrics(&one, 1);
+    UI_Font single;
+    const MoTechImage *const first_only[BANKS] = {banks[0], nullptr, nullptr};
+    Test_Check(UI_FontInit(&single, first_only, &one) == MOTECH_OK, "a font of one bank binds");
+    rec.quads = 0;
+    Test_Check(UI_TextEmitStyle(&single, &api, "AB", box, UI_TEXT_LEFT, UI_FONT_STYLE_HIGHLIGHT, white) ==
+                       MOTECH_ERR_INVALID &&
+                   UI_TextEmitStyle(&single, &api, "AB", box, UI_TEXT_LEFT, UI_FONT_STYLE_DISABLED, white) ==
+                       MOTECH_ERR_INVALID && rec.quads == 0,
+               "a font with one bank has no highlight or disabled style and nothing is substituted");
+    Test_Check(UI_TextEmit(&single, &api, "AB", box, UI_TEXT_LEFT, white) == MOTECH_OK && rec.quads == 2,
+               "a font of one bank draws its normal style");
+
+    /* a log or a caption is cut to its box: the game does not control its words */
+    const UI_TextBox narrow = {0.0f, 0.0f, 100.0f, 40.0f};
+    rec.quads = 0;
+    Test_Check(UI_TextEmitClipped(&font, &api, "caf\xC3\xA9", box, UI_TEXT_LEFT, white, false) == MOTECH_OK && rec.quads == 5,
+               "a character outside the atlas shows as a question mark when clipped");
+    rec.quads = 0;
+    Test_Check(UI_TextEmitClipped(&font, &api, "AAAAAA", narrow, UI_TEXT_LEFT, white, false) == MOTECH_OK && rec.quads == 3,
+               "a clipped line drops characters from its end until it fits");
+    rec.quads = 0;
+    Test_Check(UI_TextEmitClipped(&font, &api, "IIIAAA", narrow, UI_TEXT_LEFT, white, true) == MOTECH_OK && rec.quads == 3 &&
+                   rec.src[0].w == 14.0f,
+               "a clipped line keeps its end when asked");
+    rec.quads = 0;
+    Test_Check(UI_TextEmitClipped(&font, &api, "AB", (UI_TextBox){0.0f, 0.0f, 1.0f, 40.0f}, UI_TEXT_LEFT, white, false) ==
+                       MOTECH_OK && rec.quads == 0,
+               "a line of which nothing fits draws nothing");
+    Test_Check(UI_TextEmitClipped(nullptr, &api, "A", box, UI_TEXT_LEFT, white, false) == MOTECH_ERR_INVALID &&
+                   UI_TextEmitClipped(&font, &api, "A", (UI_TextBox){5, 5, 5, 9}, UI_TEXT_LEFT, white, false) ==
+                       MOTECH_ERR_INVALID,
+               "clipping refuses a missing font and an empty box");
 }
 
 /**
- * Checks the widths file reader against a scratch directory.
+ * Checks the metrics decoder.
  */
-static void check_widths_file(void)
+static void check_metrics_decode(void)
 {
-    char dir[] = "ui_test_widths_XXXXXX";
+    UI_FontMetrics m, out;
+    fake_metrics(&m, BANKS);
+    m.letter_spacing = -2;
+    uint8_t bytes[UI_FONT_METRICS_BYTES];
+    encode_metrics(&m, bytes);
+    Test_Check(UI_FontMetricsDecode(bytes, sizeof bytes, &out) == MOTECH_OK && out.widths['I' - UI_FONT_FIRST] == 6 &&
+                   out.baselines['B' - UI_FONT_FIRST] == 4 && out.letter_spacing == -2 && out.line_height == LINE_HEIGHT &&
+                   out.vertical_offset == VERTICAL_OFFSET && out.bank_count == BANKS,
+               "the file decodes into the archive record");
+    Test_Check(UI_FontMetricsDecode(bytes, sizeof bytes - 1, &out) == MOTECH_ERR_FORMAT &&
+                   UI_FontMetricsDecode(bytes, sizeof bytes + 1, &out) == MOTECH_ERR_FORMAT,
+               "a file of another size is refused");
+    UI_FontMetrics bad = m;
+    bad.bank_count = 0;
+    encode_metrics(&bad, bytes);
+    Test_Check(UI_FontMetricsDecode(bytes, sizeof bytes, &out) == MOTECH_ERR_FORMAT, "a bank count of 0 is refused");
+    bad.bank_count = UI_FONT_BANKS_MAX + 1;
+    encode_metrics(&bad, bytes);
+    Test_Check(UI_FontMetricsDecode(bytes, sizeof bytes, &out) == MOTECH_ERR_FORMAT, "too many banks are refused");
+    bad = m;
+    bad.line_height = 0;
+    encode_metrics(&bad, bytes);
+    Test_Check(UI_FontMetricsDecode(bytes, sizeof bytes, &out) == MOTECH_ERR_FORMAT, "a line height of 0 is refused");
+    Test_Check(UI_FontMetricsDecode(nullptr, sizeof bytes, &out) == MOTECH_ERR_INVALID, "no bytes are refused");
+}
+
+/**
+ * Checks the metrics file reader against a scratch directory.
+ */
+static void check_metrics_file(void)
+{
+    char dir[] = "ui_test_metrics_XXXXXX";
     Test_Check(mkdtemp(dir) != nullptr, "the scratch directory is made");
     char path[160];
     snprintf(path, sizeof path, "%s/data", dir);
@@ -275,20 +379,26 @@ static void check_widths_file(void)
     MoTechVfs *vfs = motech_vfs_create();
     motech_vfs_set_fs(vfs, motech_fs_posix());
     Test_Check(vfs && motech_vfs_add_layer(vfs, "scratch", dir) == MOTECH_OK, "the scratch mounts");
-    uint8_t widths[UI_FONT_COUNT];
-    ui_test_widths_fill(widths, 0xEE);
-    Test_Check(UI_AssetsFontWidths(vfs, widths) == MOTECH_ERR_NOT_FOUND, "a missing widths file fails");
-    Test_Check(widths[0] == 0xEE, "a failed read writes nothing");
+    UI_FontMetrics out;
+    memset(&out, 0x5A, sizeof out);
+    Test_Check(UI_AssetsFontMetrics(vfs, UI_FONT_METRICS_PATH, &out) == MOTECH_ERR_NOT_FOUND,
+               "a missing metrics file fails with not found");
+    Test_Check(out.bank_count == 0x5A5A, "a failed read writes nothing");
 
-    snprintf(path, sizeof path, "%s/%s", dir, UI_FONT_WIDTHS_PATH);
-    write_file(path, UI_FONT_COUNT - 1, 5);
-    Test_Check(UI_AssetsFontWidths(vfs, widths) == MOTECH_ERR_FORMAT, "a short widths file is refused");
-    write_file(path, UI_FONT_COUNT + 1, 5);
-    Test_Check(UI_AssetsFontWidths(vfs, widths) == MOTECH_ERR_FORMAT, "a long widths file is refused");
-    write_file(path, UI_FONT_COUNT, 5);
-    Test_Check(UI_AssetsFontWidths(vfs, widths) == MOTECH_OK && widths[0] == 5 && widths[UI_FONT_COUNT - 1] == 5,
-               "a whole widths file reads");
-    Test_Check(UI_AssetsFontWidths(nullptr, widths) == MOTECH_ERR_INVALID, "no vfs is refused");
+    UI_FontMetrics m;
+    fake_metrics(&m, BANKS);
+    uint8_t bytes[UI_FONT_METRICS_BYTES + 1] = {0};
+    encode_metrics(&m, bytes);
+    snprintf(path, sizeof path, "%s/%s", dir, UI_FONT_METRICS_PATH);
+    write_file(path, bytes, UI_FONT_METRICS_BYTES - 1);
+    Test_Check(UI_AssetsFontMetrics(vfs, UI_FONT_METRICS_PATH, &out) == MOTECH_ERR_FORMAT, "a short metrics file is refused");
+    write_file(path, bytes, UI_FONT_METRICS_BYTES + 1);
+    Test_Check(UI_AssetsFontMetrics(vfs, UI_FONT_METRICS_PATH, &out) == MOTECH_ERR_FORMAT, "a long metrics file is refused");
+    write_file(path, bytes, UI_FONT_METRICS_BYTES);
+    Test_Check(UI_AssetsFontMetrics(vfs, UI_FONT_METRICS_PATH, &out) == MOTECH_OK && out.bank_count == BANKS &&
+                   out.line_height == LINE_HEIGHT,
+               "a whole metrics file reads");
+    Test_Check(UI_AssetsFontMetrics(nullptr, UI_FONT_METRICS_PATH, &out) == MOTECH_ERR_INVALID, "no vfs is refused");
 
     UI_Assets *assets = nullptr;
     Test_Check(UI_AssetsLoad(vfs, mwui_theme_shared(), &assets) != MOTECH_OK && !assets,
@@ -302,11 +412,12 @@ static void check_widths_file(void)
 
 /**
  * Checks that borrowed assets hold the two wallpaper images and refuse a hole.
- * @param atlas the atlas
- * @param widths the widths
+ * @param banks the bank atlases
  */
-static void check_art(const MoTechImage *atlas, const uint8_t widths[UI_FONT_COUNT])
+static void check_art(const MoTechImage *const banks[BANKS])
 {
+    UI_FontMetrics metrics;
+    fake_metrics(&metrics, BANKS);
     const MwuiTheme *theme = mwui_theme_shared();
     static uint8_t *skin_px[MWUI_SKIN_COUNT];
     MoTechImage skins[MWUI_SKIN_COUNT];
@@ -320,7 +431,7 @@ static void check_art(const MoTechImage *atlas, const uint8_t widths[UI_FONT_COU
     static uint8_t rock_px[4 * 2 * 2], inset_px[4];
     MoTechImage art[UI_ART_COUNT] = {{2, 2, rock_px}, {1, 1, inset_px}};
     UI_Assets *assets = nullptr;
-    Test_Check(UI_AssetsBorrow(skins, atlas, widths, art, &assets) == MOTECH_OK && assets, "assets wrap borrowed images");
+    Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK && assets, "assets wrap borrowed images");
     const MoTechImage *rock = UI_AssetsBackdrop(assets, UI_ART_ROCK);
     const MoTechImage *inset = UI_AssetsBackdrop(assets, UI_ART_ROCK_INSET);
     Test_Check(rock && rock->rgba == rock_px && rock->width == 2, "the rock is the first art");
@@ -328,7 +439,9 @@ static void check_art(const MoTechImage *atlas, const uint8_t widths[UI_FONT_COU
     Test_Check(UI_AssetsBackdrop(assets, UI_ART_COUNT) == nullptr && UI_AssetsBackdrop(nullptr, UI_ART_ROCK) == nullptr,
                "an art out of range has no image");
     const UI_Font *font = UI_AssetsFont(assets);
-    Test_Check(font && font->widths['I' - UI_FONT_FIRST] == 6, "the assets font carries the widths");
+    Test_Check(font && font->metrics.widths['I' - UI_FONT_FIRST] == 6 && font->metrics.bank_count == BANKS &&
+                   font->banks[2] == banks[2],
+               "the assets font carries the archive metrics and its banks");
     UI_AssetsFree(assets);
 
     /* Seam bridging: a bright green vertical stripe at x=18 on the rock edge is interpolated across the band. */
@@ -354,7 +467,7 @@ static void check_art(const MoTechImage *atlas, const uint8_t widths[UI_FONT_COU
     }
     MoTechImage seam_art[UI_ART_COUNT] = {{RW, RH, big_rock}, {IW, IH, big_inset}};
     UI_Assets *bridged = nullptr;
-    Test_Check(UI_AssetsBorrow(skins, atlas, widths, seam_art, &bridged) == MOTECH_OK && bridged, "bridged assets build");
+    Test_Check(UI_AssetsBorrow(skins, banks, &metrics, seam_art, &bridged) == MOTECH_OK && bridged, "bridged assets build");
     const MoTechImage *rock_out = UI_AssetsRock(bridged);
     const MoTechImage *vig_out = UI_AssetsVignette(bridged);
     Test_Check(rock_out && rock_out->width == RW && rock_out->height == RH, "bridged rock keeps its size");
@@ -371,7 +484,7 @@ static void check_art(const MoTechImage *atlas, const uint8_t widths[UI_FONT_COU
 
     art[UI_ART_ROCK_INSET].rgba = nullptr;
     UI_Assets *refused = nullptr;
-    Test_Check(UI_AssetsBorrow(skins, atlas, widths, art, &refused) == MOTECH_ERR_NOT_FOUND && !refused,
+    Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &refused) == MOTECH_ERR_NOT_FOUND && !refused,
                "an art with no pixels is refused and nothing stands in for it");
     for (int i = 0; i < MWUI_SKIN_COUNT; i++)
         free(skin_px[i]);
@@ -383,15 +496,27 @@ static void check_art(const MoTechImage *atlas, const uint8_t widths[UI_FONT_COU
  */
 int main(void)
 {
-    static uint8_t font_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
-    memset(font_px, 255, sizeof font_px);
-    const MoTechImage atlas = {UI_FONT_COLUMNS * CELL_W, UI_FONT_ROWS * CELL_H, font_px};
-    uint8_t widths[UI_FONT_COUNT];
-    test_widths(widths);
-    check_font(&atlas, widths);
-    check_layout(&atlas, widths);
-    check_emit(&atlas, widths);
-    check_widths_file();
-    check_art(&atlas, widths);
+    static uint8_t bank_px[BANKS][(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
+    MoTechImage atlas[BANKS];
+    const MoTechImage *banks[BANKS];
+    for (int b = 0; b < BANKS; b++) {
+        memset(bank_px[b], 255 - b, sizeof bank_px[b]);
+        atlas[b] = (MoTechImage){UI_FONT_COLUMNS * CELL_W, UI_FONT_ROWS * CELL_H, bank_px[b]};
+        banks[b] = &atlas[b];
+    }
+    check_font(banks);
+    UI_FontMetrics m;
+    fake_metrics(&m, BANKS);
+    UI_Font font;
+    Test_Check(UI_FontInit(&font, banks, &m) == MOTECH_OK, "font");
+    /* the scale for each picture height: the fitted picture is lines over 222 grid rows, 4.865, 3.5, 9.0 and 49.5 */
+    check_scale(&font, 1080.0f, 1080.0f / 222.0f);
+    check_scale(&font, 777.0f, 3.5f);
+    check_scale(&font, 1999.0f, 9.0f);
+    check_scale(&font, 10984.0f, 49.5f);
+    check_emit(banks);
+    check_metrics_decode();
+    check_metrics_file();
+    check_art(banks);
     return 0;
 }

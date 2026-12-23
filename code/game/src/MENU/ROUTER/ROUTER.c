@@ -15,12 +15,6 @@
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/title_state.h"
 
-/** Nanoseconds in a millisecond. */
-static constexpr uint64_t ROUTER_NS_PER_MS = 1000000;
-
-/** Monotonic clock reading of the previous menu tick, 0 before the first. */
-static uint64_t s_last_tick_ns;
-
 /** Screen owner of the main menu, whose opening clears the previous match. */
 static constexpr int ROUTER_OWNER_MAIN_MENU = 3;
 
@@ -138,16 +132,11 @@ void G_MenuOpened(int owner) {
 }
 
 /**
- * Steps every menu slice that runs on time. The game tick calls it once a built cartridge frame. The first call steps the
- * timed slices by zero milliseconds, every later call by the monotonic time since the call before.
+ * Steps every menu slice that runs on time. The game tick calls it once a built cartridge frame.
  */
 void G_MenuFrameTick(void) {
-    const uint64_t now_ns = Sys_ThreadClock();
-    const uint32_t elapsed_ms = s_last_tick_ns == 0 ? 0 : (uint32_t)((now_ns - s_last_tick_ns) / ROUTER_NS_PER_MS);
-
-    s_last_tick_ns = now_ns;
     G_MenuTitleTick();
-    (void)G_ResultsCountdownTick(elapsed_ms);
+    G_ResultsFrameTick();
 }
 
 /** Frontend mode flag set by the screens that open and close the frontend. */

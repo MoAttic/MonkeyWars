@@ -37,11 +37,11 @@ typedef struct ImageSlot {
 struct UI_Assets {
     Pack_Image skin_pixels[MWUI_SKIN_COUNT];
     MoTechImage skin[MWUI_SKIN_COUNT];
-    Pack_Image font_pixels;
-    MoTechImage font_image;
+    Pack_Image font_pixels[UI_FONT_BANKS_MAX];
+    MoTechImage font_image[UI_FONT_BANKS_MAX];
     UI_Font font;
-    Pack_Image prompt_font_pixels;
-    MoTechImage prompt_font_image;
+    Pack_Image prompt_font_pixels[UI_FONT_BANKS_MAX];
+    MoTechImage prompt_font_image[UI_FONT_BANKS_MAX];
     UI_Font prompt_font;
     bool has_prompt_font;
     Pack_Image art_pixels[UI_ART_COUNT];
@@ -324,8 +324,10 @@ void UI_AssetsFree(UI_Assets *assets)
         return;
     for (int i = 0; i < MWUI_SKIN_COUNT; i++)
         Pack_ImageFree(&assets->skin_pixels[i]);
-    Pack_ImageFree(&assets->font_pixels);
-    Pack_ImageFree(&assets->prompt_font_pixels);
+    for (unsigned b = 0; b < UI_FONT_BANKS_MAX; b++) {
+        Pack_ImageFree(&assets->font_pixels[b]);
+        Pack_ImageFree(&assets->prompt_font_pixels[b]);
+    }
     for (int i = 0; i < UI_ART_COUNT; i++)
         Pack_ImageFree(&assets->art_pixels[i]);
     free(assets->rock_rgba);
@@ -340,7 +342,41 @@ void UI_AssetsFree(UI_Assets *assets)
 }
 
 /**
- * Reads and decodes the PNG of each skin of the theme and the font atlas through Pack_ImageLoad.
+ * Loads one archive font: its metrics file and one atlas per style bank. Bank 0 is at path, the others at the format.
+ * @param vfs the vfs
+ * @param path the pack path of bank 0
+ * @param bank_format the printf format of the pack path of bank 1 and up, taking the bank number
+ * @param metrics_path the pack path of the metrics file
+ * @param pixels receives the decoded banks, which the caller frees
+ * @param images receives the images over the decoded banks
+ * @param font receives the bound font
+ * @return MOTECH_OK or a negative MoTechStatus, MOTECH_ERR_NOT_FOUND for a missing file
+ */
+static int load_font(MoTechVfs *vfs, const char *path, const char *bank_format, const char *metrics_path,
+                     Pack_Image pixels[UI_FONT_BANKS_MAX], MoTechImage images[UI_FONT_BANKS_MAX], UI_Font *font)
+{
+    UI_FontMetrics metrics;
+    int status = UI_AssetsFontMetrics(vfs, metrics_path, &metrics);
+    const MoTechImage *banks[UI_FONT_BANKS_MAX] = {nullptr};
+    for (int16_t b = 0; status == MOTECH_OK && b < metrics.bank_count; b++) {
+        char bank_path[96];
+        if (b == 0) {
+            snprintf(bank_path, sizeof bank_path, "%s", path);
+        } else if (snprintf(bank_path, sizeof bank_path, bank_format, (unsigned)b) >= (int)sizeof bank_path) {
+            status = MOTECH_ERR_INVALID;
+            break;
+        }
+        status = Pack_ImageLoad(vfs, bank_path, &pixels[b]);
+        if (status == MOTECH_OK) {
+            images[b] = (MoTechImage){pixels[b].width, pixels[b].height, pixels[b].rgba};
+            banks[b] = &images[b];
+        }
+    }
+    return status == MOTECH_OK ? UI_FontInit(font, banks, &metrics) : status;
+}
+
+/**
+ * Reads and decodes the PNG of each skin of the theme and the font banks through Pack_ImageLoad.
  * @param vfs the vfs
  * @param theme the theme
  * @param out the out
@@ -367,32 +403,13 @@ int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
         assets->skin[i] = (MoTechImage){assets->skin_pixels[i].width, assets->skin_pixels[i].height,
                                         assets->skin_pixels[i].rgba};
     }
-    uint8_t widths[UI_FONT_COUNT];
-    int status = Pack_ImageLoad(vfs, UI_FONT_PATH, &assets->font_pixels);
-    if (status == MOTECH_OK)
-        status = UI_AssetsFontWidths(vfs, widths);
+    int status = load_font(vfs, UI_FONT_PATH, UI_FONT_BANK_PATH_FORMAT, UI_FONT_METRICS_PATH, assets->font_pixels,
+                           assets->font_image, &assets->font);
     if (status == MOTECH_OK) {
-        assets->font_image = (MoTechImage){assets->font_pixels.width, assets->font_pixels.height, assets->font_pixels.rgba};
-        status = UI_FontInit(&assets->font, &assets->font_image, widths);
-    }
-    if (status == MOTECH_OK) {
-        /* Optional thin title prompt font (Archive Font 1); falls back cleanly to main font if absent. */
-        void *pw_bytes = nullptr;
-        size_t pw_size = 0;
-        if (Pack_ImageLoad(vfs, UI_PROMPT_FONT_PATH, &assets->prompt_font_pixels) == MOTECH_OK &&
-            motech_vfs_read(vfs, UI_PROMPT_FONT_WIDTHS_PATH, &pw_bytes, &pw_size) == MOTECH_OK &&
-            pw_size == UI_FONT_COUNT) {
-            assets->prompt_font_image = (MoTechImage){assets->prompt_font_pixels.width,
-                                                      assets->prompt_font_pixels.height,
-                                                      assets->prompt_font_pixels.rgba};
-            if (UI_FontInit(&assets->prompt_font, &assets->prompt_font_image, (const uint8_t *)pw_bytes) == MOTECH_OK)
-                assets->has_prompt_font = true;
-            else
-                Pack_ImageFree(&assets->prompt_font_pixels);
-        } else {
-            Pack_ImageFree(&assets->prompt_font_pixels);
-        }
-        motech_vfs_free(pw_bytes);
+        /* The thin title prompt font, Archive Font 1, is as required as the menu font: a missing file fails the load. */
+        status = load_font(vfs, UI_PROMPT_FONT_PATH, UI_PROMPT_FONT_BANK_PATH_FORMAT, UI_PROMPT_FONT_METRICS_PATH,
+                           assets->prompt_font_pixels, assets->prompt_font_image, &assets->prompt_font);
+        assets->has_prompt_font = status == MOTECH_OK;
     }
     static const char *const art_path[UI_ART_COUNT] = {UI_ART_ROCK_PATH, UI_ART_ROCK_INSET_PATH};
     for (int i = 0; status == MOTECH_OK && i < UI_ART_COUNT; i++) {
@@ -412,41 +429,40 @@ int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
 }
 
 /**
- * Reads UI_FONT_WIDTHS_PATH through the VFS into widths.
+ * Reads a font metrics file through the VFS.
  * @param vfs the vfs
- * @param widths receives UI_FONT_COUNT bytes on success
+ * @param path the pack path of the file
+ * @param out receives the record on success
  * @return MOTECH_OK or a negative MoTechStatus
  */
-int UI_AssetsFontWidths(MoTechVfs *vfs, uint8_t widths[UI_FONT_COUNT])
+int UI_AssetsFontMetrics(MoTechVfs *vfs, const char *path, UI_FontMetrics *out)
 {
-    if (!vfs || !widths)
+    if (!vfs || !path || !out)
         return MOTECH_ERR_INVALID;
     void *bytes = nullptr;
     size_t size = 0;
-    const int status = motech_vfs_read(vfs, UI_FONT_WIDTHS_PATH, &bytes, &size);
+    const int status = motech_vfs_read(vfs, path, &bytes, &size);
     if (status != MOTECH_OK)
         return status;
-    const bool whole = size == UI_FONT_COUNT;
-    if (whole)
-        memcpy(widths, bytes, UI_FONT_COUNT);
+    const int decoded = UI_FontMetricsDecode(bytes, size, out);
     motech_vfs_free(bytes);
-    return whole ? MOTECH_OK : MOTECH_ERR_FORMAT;
+    return decoded;
 }
 
 /**
- * Builds assets over borrowed images, one per skin, the font atlas with its glyph widths and one per wallpaper art. Used
- * by tests and by a host that decodes the pictures itself. The images must outlive the assets.
+ * Builds assets over borrowed images, one per skin, the font banks with their archive metrics and one per wallpaper art.
+ * Used by tests and by a host that decodes the pictures itself. The images must outlive the assets.
  * @param skins the skins
- * @param font_atlas the font atlas
- * @param font_widths the inked columns of each character
+ * @param font_banks the font atlases, one per bank the metrics name
+ * @param font_metrics the archive record of the font
  * @param art the wallpaper images
  * @param out the out
  * @return MOTECH_OK or a negative MoTechStatus
  */
-int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage *font_atlas,
-                    const uint8_t font_widths[UI_FONT_COUNT], const MoTechImage art[UI_ART_COUNT], UI_Assets **out)
+int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage *const font_banks[],
+                    const UI_FontMetrics *font_metrics, const MoTechImage art[UI_ART_COUNT], UI_Assets **out)
 {
-    if (!skins || !font_atlas || !font_widths || !art || !out)
+    if (!skins || !font_banks || !font_metrics || !art || !out)
         return MOTECH_ERR_INVALID;
     *out = nullptr;
     UI_Assets *assets = calloc(1, sizeof *assets);
@@ -466,8 +482,7 @@ int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage 
         }
         assets->art[i] = art[i];
     }
-    assets->font_image = *font_atlas;
-    int status = UI_FontInit(&assets->font, &assets->font_image, font_widths);
+    int status = UI_FontInit(&assets->font, font_banks, font_metrics);
     if (status == MOTECH_OK)
         status = build_backdrops(assets);
     if (status != MOTECH_OK) {

@@ -17,7 +17,6 @@
 #define INST_IMAGES_FONTS_DIR "fonts"
 #define INST_IMAGES_INDEX "index.txt"
 #define INST_IMAGES_NAME "%016llx_%016llx.png"
-#define INST_IMAGES_FONT_WIDTHS "data/ui_font_widths.bin"
 #define INST_IMAGES_HUD_FONT_WIDTHS "data/ui_hud_font_widths.bin"
 
 /**
@@ -113,9 +112,9 @@ int inst_images_glyph_trim(const uint8_t *rgba, int width, int height, int *firs
 int inst_images_export_skins(const char *stage, InstWriteFile write);
 
 /**
- * Exports the thin title prompt font, Font 1 of the menu resource archive, as stage/fonts/prompt_font.png (a 16 by 6 grid
- * of 12 pixel cells) with stage/data/ui_prompt_font_widths.bin, 96 bytes, byte i being the inked columns of character
- * 32 + i. inst_images_export_boot calls this.
+ * Exports the thin title prompt font, Font 1 of the menu resource archive, in the layout of
+ * inst_images_export_menu_font with the names stage/fonts/prompt_font.png, stage/fonts/prompt_font_<n>.png and
+ * stage/data/ui_prompt_font.bin. inst_images_export_boot calls this.
  *
  * @param stage The staging folder, which already exists.
  * @param rom The normalised big endian ROM.
@@ -126,12 +125,27 @@ int inst_images_export_skins(const char *stage, InstWriteFile write);
 int inst_images_export_prompt_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write);
 
 /**
- * Exports the game's menu font as stage/fonts/font.png: a 16 column by 6 row grid of 24 by 24 cells holding the
- * characters 32 to 127 row by row, drawn from the glyphs of sprite 2 of the world's sprite group through the game's
- * character to glyph table. A character the table does not name stays a clear cell. Each glyph is trimmed of its clear
- * columns and sits left aligned in its cell. stage/data/ui_font_widths.bin holds 96 bytes, byte i being the inked columns of
- * character 32 + i, 0 for a clear cell. The same atlas and widths are also written as the HUD banner font,
- * stage/fonts/hud_font.png and stage/data/ui_hud_font_widths.bin.
+ * Exports the menu font, Font 0 of the menu resource archive: stage/fonts/menu_font.png and, for a font of more than one
+ * style bank, stage/fonts/menu_font_1.png and up, one atlas per bank. Each is a 16 column by 6 row grid of square cells,
+ * the font's lineHeight rounded up to a multiple of 4, holding the characters 32 to 127 row by row. The 4 bit glyph
+ * coverage is expanded to alpha and the colour comes from the bank's own palette. stage/data/ui_menu_font.bin holds 96
+ * signed widths, 96 signed baseline offsets, then letterSpacing, lineHeight, verticalOffset and bitmapCount as little
+ * endian 16 bit values, 200 bytes. inst_images_export_boot calls this.
+ *
+ * @param stage The staging folder, which already exists.
+ * @param rom The normalised big endian ROM.
+ * @param size Its length.
+ * @param write Writes one new file.
+ * @return 0 on success, -1 with errno set. A ROM whose archive lacks Font 0 or holds a malformed record is EILSEQ.
+ */
+int inst_images_export_menu_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write);
+
+/**
+ * Exports the HUD banner font from sprite 2 of the world's sprite group as stage/fonts/hud_font.png: a 16 column by 6 row
+ * grid of 24 by 24 cells holding the characters 32 to 127 row by row, drawn through the game's character to glyph table.
+ * A character the table does not name stays a clear cell. Each glyph is trimmed of its clear columns and sits left aligned
+ * in its cell. stage/data/ui_hud_font_widths.bin holds 96 bytes, byte i being the inked columns of character 32 + i, 0 for
+ * a clear cell. The menus do not read this font.
  *
  * @param stage The staging folder, which already exists.
  * @param world The world slice, big endian.

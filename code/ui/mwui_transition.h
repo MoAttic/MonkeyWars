@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The one menu lifecycle of the declarative menu: CLOSED, OPENING, OPEN and CLOSING, with the cartridge's own open and
- * close curves and timings, and the atomic handoff between two screens that keeps a Back or an Exit from flickering.
+ * close curves and timings. A screen change is the cartridge's own: a close, a hold and an open, queued by the scene.
  *
  * Pure C, no SDL, no GL, no clock. The caller steps it once per menu tick, the built cartridge frame the cartridge's
  * frontend update runs on (two retraces, thirty a second), and reads the two fractions it answers to scale the panel.
@@ -26,8 +26,23 @@ enum { MWUI_SOUND_OPEN = 3703, MWUI_SOUND_CLOSE = 3702 };
 /* Ticks of a whole opening and of a whole closing, each tick one built cartridge frame. */
 enum { MWUI_OPEN_TICKS = 7, MWUI_CLOSE_TICKS = 7 };
 
-/* The bits a step and a request answer. */
-enum { MWUI_EVENT_OPEN_SOUND = 1, MWUI_EVENT_CLOSE_SOUND = 2, MWUI_EVENT_OPENED = 4, MWUI_EVENT_CLOSED = 8 };
+/* The cue of a list cursor move (SmpButton_SelectNextListEntry) and of a screen leaving the stack (SmpButton focus tick). */
+enum { MWUI_SOUND_MOVE = 3713, MWUI_SOUND_LEAVE = 3700 };
+
+/* Built frames a screen change holds between the end of the close and the start of the open. The cartridge's title button
+ * screen waits the cell's transitionDuration frames in mode 3 of the slider before it switches
+ * (Menu_UpdateTitleButtonScreen, transitionTimer re armed from transitionDuration). 2 is the plan's start value, to be
+ * replaced by the archive cell's own number. */
+enum { MWUI_SWITCH_HOLD_TICKS = 2 };
+
+/* The bits a step and a request answer. MOVE_SOUND is raised by the input when the focus moves to another id. */
+enum {
+    MWUI_EVENT_OPEN_SOUND = 1,
+    MWUI_EVENT_CLOSE_SOUND = 2,
+    MWUI_EVENT_OPENED = 4,
+    MWUI_EVENT_CLOSED = 8,
+    MWUI_EVENT_MOVE_SOUND = 16
+};
 
 typedef struct {
     MwuiLifecycle state;
@@ -59,34 +74,6 @@ MwuiTransition mwui_transition_at(const MwuiTransition *before, const MwuiTransi
 
 /* Whether the panel draws at all: any state but CLOSED. */
 int mwui_transition_visible(const MwuiTransition *t);
-
-/* The sweep of image 103 that covers a screen change: 13 frames, frame 12 first (solid) back to frame 0. */
-enum { MWUI_SWEEP_IMAGE = 103, MWUI_SWEEP_FRAMES = 13 };
-
-typedef struct {
-    int frames_left;
-} MwuiSweep;
-
-void mwui_sweep_begin(MwuiSweep *s);
-
-/* The frame of image 103 to draw this tick, 12 down to 0, or -1 when the sweep is not running. */
-int mwui_sweep_step(MwuiSweep *s);
-
-/* The handoff of one screen to the next under a sweep. begin starts the sweep and holds the outgoing screen at the extent
- * it has. The swap happens in the one step that draws the solid first frame, which covers the whole picture: the outgoing
- * screen is closed and the incoming one opens and takes its first tick in the same call, so no frame shows both screens
- * and none shows neither. The incoming screen then plays its own opening under the sweeping frames. */
-typedef struct {
-    MwuiSweep sweep;
-    int swapped;
-} MwuiHandoff;
-
-void mwui_handoff_begin(MwuiHandoff *h);
-
-/* One tick of a handoff. Answers the sweep frame to draw, or -1 when it is over. On the first tick it swaps from to to and
- * puts the events of the incoming opening in *events when that is not NULL. Both transitions step normally on the ticks
- * after, the caller calls mwui_transition_step on the incoming one. */
-int mwui_handoff_step(MwuiHandoff *h, MwuiTransition *from, MwuiTransition *to, int *events);
 
 #ifdef __cplusplus
 }

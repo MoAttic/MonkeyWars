@@ -101,7 +101,6 @@ static int title_press(const MwuiAction *action) {
         return MOTECH_OK;
     }
     G_BootPress();
-    UI_SceneFade(TitleFade_Level());
     return MOTECH_OK;
 }
 
@@ -273,8 +272,8 @@ static int title_exit(TitleExit exit) {
     TitleWhoosh_Reset();
     whoosh_voice = 0;
     const int status = title_go(TITLE_OWNER_MAIN, TITLE_OWNER_PRESS);
-    if (status == MOTECH_OK && TitleFade_Start(TITLE_FADE_IN)) {
-        UI_SceneFade(TitleFade_Level());
+    if (status == MOTECH_OK) {
+        (void)TitleFade_Start(TITLE_FADE_IN);
     }
     return status;
 }
@@ -294,7 +293,7 @@ static int title_tick_whoosh(void) {
 }
 
 /**
- * Steps the title fade once a game tick and hands its level to the scene. The tick a fade out covers the screen, the press
+ * Steps the title fade once a game tick. The scene draws no cover until the mode 20 fade lands. The tick a fade out covers the screen, the press
  * page closes, the main menu opens on a fresh game state and a fade in starts.
  * @return MOTECH_OK or the status of the refused screen change.
  */
@@ -303,7 +302,6 @@ static int title_tick_fade(void) {
         return MOTECH_OK;
     }
     const int covered = TitleFade_Step();
-    UI_SceneFade(TitleFade_Level());
     if (!covered) {
         return MOTECH_OK;
     }
@@ -314,8 +312,8 @@ static int title_tick_fade(void) {
     if (status == MOTECH_OK) {
         status = UI_ScreenOpen(TITLE_OWNER_MAIN);
     }
-    if (status == MOTECH_OK && TitleFade_Start(TITLE_FADE_IN)) {
-        UI_SceneFade(TitleFade_Level());
+    if (status == MOTECH_OK) {
+        (void)TitleFade_Start(TITLE_FADE_IN);
     }
     return status;
 }

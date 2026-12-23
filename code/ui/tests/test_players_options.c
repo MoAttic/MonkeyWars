@@ -13,12 +13,13 @@
 #include "../../game/include/PORT/MENU_SEAM.H"
 #include "../screens/players_state.h"
 #include "../ui_assets.h"
+#include "ui_test_pack.h"
 #include "../ui_scene.h"
 #include "../ui_text.h"
 
-/* A cell of 24 by 24 with a glyph ink of 9 and the tracking of the font gives an advance of about 0.46 of the glyph height,
- * the proportion of the shipped font. */
-enum { CELL_W = 24, CELL_H = 24, INK_W = 9, MAX_QUADS = 4096 };
+/* A cell of 24 by 24 with a glyph ink of 9, a letter spacing of 2 and a line height of 39 draws a glyph at 0.62 of the row
+ * with an advance of about 0.28 of the row, the proportion the page width was sized for. */
+enum { CELL_W = 24, CELL_H = 24, INK_W = 9, LINE_HEIGHT = 39, LETTER_SPACING = 2, MAX_QUADS = 4096 };
 
 typedef struct Recorder {
     int count;
@@ -113,8 +114,10 @@ int main(void)
     static uint8_t font_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
     memset(font_px, 255, sizeof font_px);
     const MoTechImage atlas = {UI_FONT_COLUMNS * CELL_W, UI_FONT_ROWS * CELL_H, font_px};
-    uint8_t widths[96];
-    memset(widths, INK_W, sizeof widths);
+    UI_FontMetrics metrics;
+    ui_test_metrics_fill(&metrics, INK_W, LINE_HEIGHT);
+    metrics.letter_spacing = LETTER_SPACING;
+    const MoTechImage *const banks[UI_TEST_FONT_BANKS] = {&atlas, &atlas, &atlas};
 
     static uint8_t rock_px[16 * 16 * 4], inset_px[16 * 16 * 4];
     const MoTechImage art[UI_ART_COUNT] = {[UI_ART_ROCK] = {16, 16, rock_px}, [UI_ART_ROCK_INSET] = {16, 16, inset_px}};
@@ -129,7 +132,7 @@ int main(void)
         skins[i] = (MoTechImage){(uint32_t)spec->width, (uint32_t)spec->height, skin_px[i]};
     }
     UI_Assets *assets = nullptr;
-    Test_Check(UI_AssetsBorrow(skins, &atlas, widths, art, &assets) == MOTECH_OK && assets, "assets wrap borrowed images");
+    Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK && assets, "assets wrap borrowed images");
 
     UI_ScreensPlayers();
     g_def = Players_ScreenDef(PLAYERS_SCREEN_OPTIONS);

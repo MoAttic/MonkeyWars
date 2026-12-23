@@ -555,31 +555,46 @@ static uint8_t *lift_title_logo(const uint8_t *splash, int sw, int sh, const uin
     return out;
 }
 
-/* Font 1 of the menu resource archive is the thin 6 pixel title prompt font. The menu font is sprite 2 of the world's
- * sprite group and comes from inst_images_export_font. */
-#define PROMPT_FONT_PNG "fonts/prompt_font.png"
-#define PROMPT_FONT_WIDTHS "data/ui_prompt_font_widths.bin"
+/* Archive fonts of the menu resource archive: Font 0 is the menu font, Font 1 the thin 6 pixel title prompt font. The
+ * HUD font is sprite 2 of the world's sprite group and comes from inst_images_export_font. */
+enum { MENU_FONT_INDEX = 0, PROMPT_FONT_INDEX = 1, FONT_BANKS_MAX = 16 };
 
-/* Exports the authentic thin title prompt font (menu resource archive Font 1, 4bpp anti-aliased 6px caps) as
- * fonts/prompt_font.png (16x6 grid of 12x12 cells) and data/ui_prompt_font_widths.bin (96 bytes).
- * A malformed archive is EILSEQ: the prompt has no other source. */
-static int export_archive_prompt_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
+typedef struct ArchiveFontExport {
+    unsigned index;           /* the font's place in the archive's font table */
+    const char *png;          /* pack path of bank 0 */
+    const char *bank_format;  /* printf format of the pack path of bank 1 and up */
+    const char *metrics;      /* pack path of the metrics file */
+} ArchiveFontExport;
+
+static const ArchiveFontExport k_menu_font = {MENU_FONT_INDEX, "fonts/menu_font.png", "fonts/menu_font_%u.png",
+                                              "data/ui_menu_font.bin"};
+static const ArchiveFontExport k_prompt_font = {PROMPT_FONT_INDEX, "fonts/prompt_font.png", "fonts/prompt_font_%u.png",
+                                                "data/ui_prompt_font.bin"};
+
+/* Exports one archive font as one 16 by 6 atlas per style bank and a metrics file. The cell is the font's lineHeight
+ * rounded up to a multiple of 4, grown only when a glyph needs more. A glyph bitmap is 4 bit: the nibble is the coverage
+ * expanded to alpha, and the colour is the bank's own palette entry for that nibble (RGBA5551 at the bank's palette block
+ * of the palette table), so the highlight and disabled banks are the archive's. Each glyph sits left aligned at the top
+ * of its cell and the runtime draws it at its baseline offset. The metrics file holds 96 signed widths, 96 signed
+ * baseline offsets, then letterSpacing, lineHeight, verticalOffset and bitmapCount as little endian 16 bit values.
+ * The record's halfword at 8 is the palette colour count (the archive's glyphWidth), at 10 the vertical offset, at 12 the
+ * line height, at 14 the bank count and at 16 the letter spacing. Any malformed record, a missing palette or a bitmap
+ * outside the archive is EILSEQ: nothing is skipped quietly. */
+static int export_archive_font(const ArchiveFontExport *cfg, const char *stage, const uint8_t *rom, size_t size,
+                               InstWriteFile write)
 {
     enum {
         FONT_TABLE_WORD = 2,
         FONT_TABLE_LEN_WORD = 3,
+        CLUT_TABLE_WORD = 4,
+        CLUT_TABLE_LEN_WORD = 5,
         FONT_DATA_WORD = 6,
         FONT_DATA_LEN_WORD = 7,
         CHAR_DATA_WORD = 18,
         CHAR_DATA_LEN_WORD = 19,
-        PROMPT_FONT_INDEX = 1,
         FONT_RECORD_BYTES = 32,
-        CELL = 12,
-        BASELINE = 8,
         COLS = 16,
         ROWS = 6,
-        ATLAS_W = COLS * CELL,
-        ATLAS_H = ROWS * CELL,
     };
     if (size < (size_t)ARCHIVE + 84u) {
         errno = EILSEQ;
@@ -589,82 +604,122 @@ static int export_archive_prompt_font(const char *stage, const uint8_t *rom, siz
     const size_t room = size - ARCHIVE;
     const size_t ftable = be32(hdr + 4u * FONT_TABLE_WORD);
     const size_t ftable_len = be32(hdr + 4u * FONT_TABLE_LEN_WORD);
+    const size_t ctable = be32(hdr + 4u * CLUT_TABLE_WORD);
+    const size_t ctable_len = be32(hdr + 4u * CLUT_TABLE_LEN_WORD);
     const size_t fdata = be32(hdr + 4u * FONT_DATA_WORD);
     const size_t fdata_len = be32(hdr + 4u * FONT_DATA_LEN_WORD);
     const size_t cdata = be32(hdr + 4u * CHAR_DATA_WORD);
     const size_t cdata_len = be32(hdr + 4u * CHAR_DATA_LEN_WORD);
-    if (ftable_len < (PROMPT_FONT_INDEX + 1u) * FONT_RECORD_BYTES || ftable > room || ftable_len > room - ftable ||
-        fdata > room || fdata_len > room - fdata || cdata > room || cdata_len > room - cdata) {
+    if (ftable_len < (cfg->index + 1u) * FONT_RECORD_BYTES || ftable > room || ftable_len > room - ftable ||
+        ctable > room || ctable_len > room - ctable || fdata > room || fdata_len > room - fdata || cdata > room ||
+        cdata_len > room - cdata) {
         errno = EILSEQ;
         return -1;
     }
-    const uint8_t *frec = hdr + ftable + PROMPT_FONT_INDEX * FONT_RECORD_BYTES;
+    /* The palette table holds one offset a bank, in font order. */
+    size_t clut_base = 0;
+    for (unsigned f = 0; f < cfg->index; ++f) {
+        const int count = be16s(hdr + ftable + f * FONT_RECORD_BYTES + 14);
+        if (count < 0 || count > FONT_BANKS_MAX) {
+            errno = EILSEQ;
+            return -1;
+        }
+        clut_base += (size_t)count;
+    }
+    const uint8_t *frec = hdr + ftable + cfg->index * FONT_RECORD_BYTES;
+    const int colours = be16s(frec + 8), vertical_offset = be16s(frec + 10), line_height = be16s(frec + 12),
+              bank_count = be16s(frec + 14), letter_spacing = be16s(frec + 16);
     const size_t gtable = be32(frec + 20);
-    if (gtable > fdata_len || 96u * 8u > fdata_len - gtable) {
+    const size_t palette_stride = (size_t)((colours * 2 + 7) & ~7);
+    if (line_height <= 0 || bank_count < 1 || bank_count > FONT_BANKS_MAX || colours < 2 || colours > 256 ||
+        gtable > fdata_len || 96u * 8u > fdata_len - gtable || (clut_base + 1u) * 4u > ctable_len) {
         errno = EILSEQ;
         return -1;
     }
-
-    uint8_t *atlas = calloc((size_t)ATLAS_W * (size_t)ATLAS_H * 4u, 1u);
-    if (!atlas) {
-        errno = ENOMEM;
+    const size_t clut_off = be32(hdr + ctable + clut_base * 4u);
+    if (clut_off > cdata_len || (size_t)bank_count * palette_stride > cdata_len - clut_off) {
+        errno = EILSEQ;
         return -1;
     }
-    uint8_t widths[96];
-    memset(widths, 0, sizeof widths);
 
     const uint8_t *glyphs = hdr + fdata + gtable;
     const uint8_t *bits = hdr + cdata;
+    uint8_t metrics[96 * 2 + 4 * 2];
+    int cell = (line_height + 3) & ~3;
     for (int idx = 0; idx < 96; ++idx) {
-        const int ch = 32 + idx;
-        int src = idx;
-        const uint8_t *g = glyphs + src * 8;
-        int gw = (int)(int8_t)g[4], gh = (int)(int8_t)g[5], pw = (int)(int8_t)g[6], oy = (int)(int8_t)g[7];
-        if ((gw <= 0 || gh <= 0) && ch >= 'a' && ch <= 'z') {
-            src = (ch - 32) - 32;
-            g = glyphs + src * 8;
-            gw = (int)(int8_t)g[4];
-            gh = (int)(int8_t)g[5];
-            pw = (int)(int8_t)g[6];
-            oy = (int)(int8_t)g[7];
-        }
-        if (gw <= 0 || gh <= 0 || pw <= 0) continue;
+        const uint8_t *g = glyphs + idx * 8;
+        const int gw = (int)(int8_t)g[4], gh = (int)(int8_t)g[5], pw = (int)(int8_t)g[6];
+        metrics[idx] = g[4];
+        metrics[96 + idx] = g[7];
+        if (gw <= 0 || gh <= 0) continue;
         const size_t bmap = be32(g);
         const size_t stride = (size_t)pw / 2u;
-        if (stride == 0 || bmap > cdata_len || (size_t)gh * stride > cdata_len - bmap) continue;
-
-        const int cx = (idx % COLS) * CELL;
-        const int cy = (idx / COLS) * CELL;
-        const int y_base = BASELINE + oy;
-        const int draw_w = gw > CELL ? CELL : gw;
-        for (int row = 0; row < gh; ++row) {
-            const int dy = y_base + row;
-            if (dy < 0 || dy >= CELL) continue;
-            for (int col = 0; col < draw_w; ++col) {
-                const uint8_t byte = bits[bmap + (size_t)row * stride + (size_t)(col / 2)];
-                const unsigned nib = (col & 1) ? (byte & 0x0Fu) : (byte >> 4);
-                if (nib == 0) continue;
-                uint8_t *dst = atlas + ((size_t)(cy + dy) * ATLAS_W + (size_t)(cx + col)) * 4u;
-                dst[0] = 255;
-                dst[1] = 255;
-                dst[2] = 255;
-                dst[3] = (uint8_t)((nib * 255u + 7u) / 15u);
-            }
+        if (pw < gw || stride == 0 || bmap > cdata_len || (size_t)gh * stride > cdata_len - bmap) {
+            errno = EILSEQ;
+            return -1;
         }
-        widths[idx] = (uint8_t)draw_w;
+        const int need = ((gw > gh ? gw : gh) + 3) & ~3;
+        if (need > cell) cell = need;
     }
+    metrics[192] = (uint8_t)letter_spacing;
+    metrics[193] = (uint8_t)((unsigned)letter_spacing >> 8);
+    metrics[194] = (uint8_t)line_height;
+    metrics[195] = (uint8_t)((unsigned)line_height >> 8);
+    metrics[196] = (uint8_t)vertical_offset;
+    metrics[197] = (uint8_t)((unsigned)vertical_offset >> 8);
+    metrics[198] = (uint8_t)bank_count;
+    metrics[199] = (uint8_t)((unsigned)bank_count >> 8);
 
+    const size_t atlas_w = (size_t)COLS * (size_t)cell, atlas_h = (size_t)ROWS * (size_t)cell;
     char fonts_dir[4096], data_dir[4096], path[4096];
     int bad = snprintf(fonts_dir, sizeof fonts_dir, "%s/fonts", stage) >= (int)sizeof fonts_dir ||
               snprintf(data_dir, sizeof data_dir, "%s/data", stage) >= (int)sizeof data_dir ||
               make_dir(fonts_dir) || make_dir(data_dir);
+    for (int bank = 0; !bad && bank < bank_count; ++bank) {
+        uint8_t *atlas = calloc(atlas_w * atlas_h * 4u, 1u);
+        if (!atlas) {
+            errno = ENOMEM;
+            return -1;
+        }
+        const uint8_t *palette = bits + clut_off + (size_t)bank * palette_stride;
+        for (int idx = 0; idx < 96; ++idx) {
+            const uint8_t *g = glyphs + idx * 8;
+            const int gw = (int)(int8_t)g[4], gh = (int)(int8_t)g[5], pw = (int)(int8_t)g[6];
+            if (gw <= 0 || gh <= 0) continue;
+            const size_t bmap = be32(g);
+            const size_t stride = (size_t)pw / 2u;
+            const size_t cx = (size_t)(idx % COLS) * (size_t)cell, cy = (size_t)(idx / COLS) * (size_t)cell;
+            for (int row = 0; row < gh; ++row) {
+                for (int col = 0; col < gw; ++col) {
+                    const uint8_t byte = bits[bmap + (size_t)row * stride + (size_t)(col / 2)];
+                    const unsigned nib = (col & 1) ? (byte & 0x0Fu) : (byte >> 4);
+                    if (nib == 0) continue;
+                    if (nib >= (unsigned)colours) {
+                        free(atlas);
+                        errno = EILSEQ; /* a nibble past the bank's palette is a malformed bitmap, never a guess */
+                        return -1;
+                    }
+                    const unsigned word = (unsigned)be16s(palette + 2u * nib) & 0xffffu;
+                    uint8_t *dst = atlas + ((cy + (size_t)row) * atlas_w + cx + (size_t)col) * 4u;
+                    dst[0] = (uint8_t)((word >> 11 & 31) * 255 / 31);
+                    dst[1] = (uint8_t)((word >> 6 & 31) * 255 / 31);
+                    dst[2] = (uint8_t)((word >> 1 & 31) * 255 / 31);
+                    dst[3] = (uint8_t)((nib * 255u + 7u) / 15u);
+                }
+            }
+        }
+        char pack_path[256];
+        if (bank == 0)
+            bad = snprintf(pack_path, sizeof pack_path, "%s", cfg->png) >= (int)sizeof pack_path;
+        else
+            bad = snprintf(pack_path, sizeof pack_path, cfg->bank_format, (unsigned)bank) >= (int)sizeof pack_path;
+        bad = bad || snprintf(path, sizeof path, "%s/%s", stage, pack_path) >= (int)sizeof path ||
+              write_rgba(path, (uint32_t)atlas_w, (uint32_t)atlas_h, atlas, write);
+        free(atlas);
+    }
     if (!bad)
-        bad = snprintf(path, sizeof path, "%s/%s", stage, PROMPT_FONT_PNG) >= (int)sizeof path ||
-              write_rgba(path, (uint32_t)ATLAS_W, (uint32_t)ATLAS_H, atlas, write);
-    if (!bad)
-        bad = snprintf(path, sizeof path, "%s/%s", stage, PROMPT_FONT_WIDTHS) >= (int)sizeof path ||
-              write(path, widths, sizeof widths);
-    free(atlas);
+        bad = snprintf(path, sizeof path, "%s/%s", stage, cfg->metrics) >= (int)sizeof path ||
+              write(path, metrics, sizeof metrics);
     return bad ? -1 : 0;
 }
 
@@ -674,7 +729,16 @@ int inst_images_export_prompt_font(const char *stage, const uint8_t *rom, size_t
         errno = EINVAL;
         return -1;
     }
-    return export_archive_prompt_font(stage, rom, size, write);
+    return export_archive_font(&k_prompt_font, stage, rom, size, write);
+}
+
+int inst_images_export_menu_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
+{
+    if (!stage || !rom || !write) {
+        errno = EINVAL;
+        return -1;
+    }
+    return export_archive_font(&k_menu_font, stage, rom, size, write);
 }
 
 int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
@@ -713,7 +777,8 @@ int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, 
         bad = snprintf(path, sizeof path, "%s/rock_inset.png", dir) >= (int)sizeof path ||
               write_rgba(path, iw, ih, inset, write);
     if (!bad)
-        bad = inst_images_export_prompt_font(stage, rom, size, write);
+        bad = inst_images_export_prompt_font(stage, rom, size, write) ||
+              inst_images_export_menu_font(stage, rom, size, write);
     free(lifted);
     free(splash);
     free(rock);
@@ -738,7 +803,7 @@ int inst_images_glyph_trim(const uint8_t *rgba, int width, int height, int *firs
     return high - low + 1;
 }
 
-/* The font sprite of the world's sprite group and the atlas the UI reads: 16 by 6 cells of 24 pixels, characters 32 to 127. */
+/* The font sprite of the world's sprite group and the HUD banner atlas: 16 by 6 cells of 24 pixels, characters 32 to 127. */
 enum { FONT_SPRITE_ID = 2, FONT_COLUMNS = 16, FONT_ROWS = 6, FONT_FIRST = 32, FONT_CELL = 24, FONT_PAIRS = 117 };
 
 /* The game's character to glyph pairs (g_hudPrimaryByteLookupSource): each pair is a character code and the glyph frame
@@ -790,7 +855,7 @@ static void synthesize_percent_glyph(uint8_t *rgba)
 
 int inst_images_export_font(const char *stage, const uint8_t *world, size_t size, InstWriteFile write)
 {
-    char dir[4096], path[4096], widths_path[4096];
+    char dir[4096];
     size_t count = 0;
     if (!stage || !world || !write) {
         errno = EINVAL;
@@ -815,9 +880,7 @@ int inst_images_export_font(const char *stage, const uint8_t *world, size_t size
     }
     if (make_dir(data_dir)) return -1;
     char hud_path[4096], hud_widths_path[4096];
-    if (snprintf(path, sizeof path, "%s/font.png", dir) >= (int)sizeof path ||
-        snprintf(widths_path, sizeof widths_path, "%s/" INST_IMAGES_FONT_WIDTHS, stage) >= (int)sizeof widths_path ||
-        snprintf(hud_path, sizeof hud_path, "%s/hud_font.png", dir) >= (int)sizeof hud_path ||
+    if (snprintf(hud_path, sizeof hud_path, "%s/hud_font.png", dir) >= (int)sizeof hud_path ||
         snprintf(hud_widths_path, sizeof hud_widths_path, "%s/" INST_IMAGES_HUD_FONT_WIDTHS, stage) >=
             (int)sizeof hud_widths_path) {
         errno = ENAMETOOLONG;
@@ -878,9 +941,7 @@ int inst_images_export_font(const char *stage, const uint8_t *world, size_t size
                        pct + ((size_t)y * FONT_CELL + (size_t)first) * 4, (size_t)inked * 4);
         }
         free(owned);
-        if (!result) result = write_rgba(path, (uint32_t)width, (uint32_t)height, atlas, write);
-        if (!result && write(widths_path, widths, sizeof widths)) result = -1;
-        /* The HUD banner font is the same sprite 2 and keeps its own pack paths. */
+        /* The HUD banner font is sprite 2 and is the only atlas written from it: the menus draw the archive font. */
         if (!result) result = write_rgba(hud_path, (uint32_t)width, (uint32_t)height, atlas, write);
         if (!result && write(hud_widths_path, widths, sizeof widths)) result = -1;
         free(atlas);

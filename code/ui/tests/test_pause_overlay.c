@@ -4,14 +4,17 @@
  * @brief The pause screens over a live match: a confirmation draws alone over the pause bay and closing it shows the bay
  *        again, and the Options pages dim the live match and never draw the rock wallpaper.
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "../../../tests/test_check.h"
+#include "../../../tests/test_matrix.h"
 #include "../../game/include/PORT/MENU_SEAM.H"
 #include "../screens/pause_ids.h"
 #include "../ui_assets.h"
+#include "ui_test_pack.h"
 #include "../ui_scene.h"
 #include "../ui_screen.h"
 #include "../ui_text.h"
@@ -22,6 +25,13 @@ typedef struct Recorder {
     int glyphs;
     int slices;
     int rock_quads;
+    int tint_quads;          /* flat quads in the pause tint that cover the whole target */
+    int backing_slices;      /* nine slices drawn with the pause backing image */
+    MoTechRect backing;      /* the last backing slice's rectangle */
+    int row_alpha_low;       /* glyph quads at the alpha of a row the focus is not on */
+    int row_alpha_focus;     /* glyph quads at the alpha of the focused row */
+    int row_alpha_other;     /* glyph quads at any other alpha */
+    float target_w, target_h;
 } Recorder;
 
 static Recorder rec;
@@ -48,10 +58,23 @@ OK_CALLBACK(r_reload, void *);
 static int r_quad(void *self, const MoTechQuad *q)
 {
     Recorder *r = self;
-    if (q->src.w == (float)INK_W && q->src.h == (float)CELL_H)
+    if (q->src.w == (float)INK_W && q->src.h == (float)CELL_H) {
         ++r->glyphs;
-    else if (q->image != nullptr && q->image == UI_AssetsRock(g_assets))
+        if (q->color.a == MWUI_PAUSE_ALPHA_ROW)
+            ++r->row_alpha_low;
+        else if (q->color.a == MWUI_PAUSE_ALPHA_FOCUS)
+            ++r->row_alpha_focus;
+        else
+            ++r->row_alpha_other;
+    } else if (q->image != nullptr && q->image == UI_AssetsRock(g_assets)) {
         ++r->rock_quads;
+    } else if (q->image == nullptr && q->dst.x == 0.0f && q->dst.y == 0.0f && q->dst.w == r->target_w &&
+               q->dst.h == r->target_h) {
+        const uint32_t tint = mwui_theme_shared()->color[MWUI_COLOR_PAUSE_TINT];
+        if (q->color.r == (uint8_t)(tint >> 16) && q->color.g == (uint8_t)(tint >> 8) && q->color.b == (uint8_t)tint &&
+            q->color.a == (uint8_t)(tint >> 24))
+            ++r->tint_quads;
+    }
     return MOTECH_OK;
 }
 
@@ -63,8 +86,12 @@ static int r_quad(void *self, const MoTechQuad *q)
  */
 static int r_slice(void *self, const MoTech9Slice *s)
 {
-    (void)s;
-    ++((Recorder *)self)->slices;
+    Recorder *r = self;
+    ++r->slices;
+    if (s->image != nullptr && s->image == UI_AssetsSkin(g_assets, MWUI_SKIN_PAUSE_BACKING)) {
+        ++r->backing_slices;
+        r->backing = s->dst;
+    }
     return MOTECH_OK;
 }
 
@@ -116,14 +143,24 @@ static int play_cue(uint32_t cue)
 /**
  * Settles the layers and draws one frame, leaving its counts in rec.
  */
-static void draw_frame(void)
+static void draw_frame_at(float width, float height)
 {
     for (int i = 0; i < 2 * MWUI_OPEN_TICKS; ++i) {
         UI_ScreenTick(play_cue);
         UI_SceneTick(nullptr);
     }
     memset(&rec, 0, sizeof rec);
-    Test_Check(UI_SceneEmit(g_assets, &g_api, 1920.0f, 1080.0f) == MOTECH_OK, "the frame draws");
+    rec.target_w = width;
+    rec.target_h = height;
+    Test_Check(UI_SceneEmit(g_assets, &g_api, width, height) == MOTECH_OK, "the frame draws");
+}
+
+/**
+ * Settles the layers and draws one frame at 1920 by 1080.
+ */
+static void draw_frame(void)
+{
+    draw_frame_at(1920.0f, 1080.0f);
 }
 
 /**
@@ -145,8 +182,9 @@ int main(void)
     static uint8_t font_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
     memset(font_px, 255, sizeof font_px);
     const MoTechImage atlas = {UI_FONT_COLUMNS * CELL_W, UI_FONT_ROWS * CELL_H, font_px};
-    uint8_t widths[96];
-    memset(widths, INK_W, sizeof widths);
+    UI_FontMetrics metrics;
+    ui_test_metrics_fill(&metrics, INK_W, CELL_H);
+    const MoTechImage *const banks[UI_TEST_FONT_BANKS] = {&atlas, &atlas, &atlas};
     static uint8_t rock_px[ROCK_SIDE * ROCK_SIDE * 4], inset_px[INSET_SIDE * INSET_SIDE * 4];
     const MoTechImage art[UI_ART_COUNT] = {[UI_ART_ROCK] = {ROCK_SIDE, ROCK_SIDE, rock_px},
                                            [UI_ART_ROCK_INSET] = {INSET_SIDE, INSET_SIDE, inset_px}};
@@ -160,7 +198,7 @@ int main(void)
         Test_Check(skin_px[i] != nullptr, "skin pixels");
         skins[i] = (MoTechImage){(uint32_t)spec->width, (uint32_t)spec->height, skin_px[i]};
     }
-    Test_Check(UI_AssetsBorrow(skins, &atlas, widths, art, &g_assets) == MOTECH_OK && g_assets, "assets wrap images");
+    Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &g_assets) == MOTECH_OK && g_assets, "assets wrap images");
     g_api = (MoTechRendererApi){&rec,    r_begin, r_clear, r_viewport, r_camera, r_quad,
                                 r_slice, r_mesh,  r_end,   r_read,     r_reload};
 
@@ -203,7 +241,7 @@ int main(void)
     }
 
     /* (b) the Options pages dim the live match and never draw the rock wallpaper. */
-    static const int pages[] = {PAUSE_SCREEN_TAB, PAUSE_SCREEN_COMPACT, PAUSE_SCREEN_RULES, PAUSE_SCREEN_ROOT};
+    static const int pages[] = {PAUSE_SCREEN_TAB, PAUSE_SCREEN_COMPACT, PAUSE_SCREEN_RULES, PAUSE_SCREEN_MATCH};
     for (size_t i = 0; i < sizeof pages / sizeof pages[0]; ++i) {
         UI_SceneSetWorld(true);
         const Recorder live = draw_alone(pages[i]);
@@ -212,6 +250,53 @@ int main(void)
         UI_SceneSetWorld(false);
         const Recorder dead = draw_alone(pages[i]);
         Test_Check(dead.rock_quads > 0, "the rock quads are detected when no match runs");
+    }
+    UI_SceneSetWorld(true);
+
+    /* (c) the pause screens wear the measured tint over the whole target and a black backing fitted to their rows, at every
+     * size of the matrix, and never the rock, with or without a match behind them. */
+    static const int pause_screens[] = {PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, PAUSE_SCREEN_SKIP, PAUSE_SCREEN_START};
+    const MwuiSkinPad pad = theme->skin_pad[MWUI_SKIN_PAUSE_BACKING];
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
+        const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
+        const float scale = fminf(w / theme->design_w, h / theme->design_h);
+        const float tol = 2e-5f * fmaxf(w, h) + 0.05f;
+        for (int world = 0; world < 2; ++world) {
+            UI_SceneSetWorld(world == 1);
+            for (size_t i = 0; i < sizeof pause_screens / sizeof pause_screens[0]; ++i) {
+                UI_ScreenReset();
+                UI_SceneClearAll();
+                Test_Check(UI_ScreenOpen(pause_screens[i]) == MOTECH_OK, "the pause screen opens");
+                draw_frame_at(w, h);
+                Test_Check(rec.tint_quads == 1, "the pause tint covers the whole target once");
+                Test_Check(rec.rock_quads == 0, "a pause screen never draws the rock");
+                Test_Check(rec.slices == 1 && rec.backing_slices == 1, "the only skin drawn is the one backing: no frame, bar or button");
+                Test_Check(rec.row_alpha_other == 0 && rec.row_alpha_low > 0, "pause rows draw at alpha 100 or 200 only");
+                const int layer = pause_screens[i] == PAUSE_SCREEN_START ? UI_LAYER_NOTICE : UI_LAYER_MENU;
+                UI_SceneRow rows[16];
+                const int count = UI_SceneRows(layer, rows, 16);
+                Test_Check(count > 0, "the pause screen lists its rows");
+                float x0 = w, y0 = h, x1 = 0.0f, y1 = 0.0f;
+                for (int r = 0; r < count; ++r) {
+                    x0 = fminf(x0, rows[r].x0 * w);
+                    y0 = fminf(y0, rows[r].y0 * h);
+                    x1 = fmaxf(x1, rows[r].x1 * w);
+                    y1 = fmaxf(y1, rows[r].y1 * h);
+                }
+                Test_Check(rec.backing.x <= x0 - pad.x * scale + tol && rec.backing.x + rec.backing.w >= x1 + pad.x * scale - tol,
+                           "the backing holds the rows with 9.0 design units of pad across");
+                Test_Check(rec.backing.y <= y0 - pad.y * scale + tol && rec.backing.y + rec.backing.h >= y1 + pad.y * scale - tol,
+                           "the backing holds the rows with 5.4 design units of pad down");
+                if (pause_screens[i] == PAUSE_SCREEN_ROOT) {
+                    /* Every row of the root has an id, so the backing is exactly the rows union plus the pad. */
+                    Test_Check(fabsf(rec.backing.x - (x0 - pad.x * scale)) <= tol && fabsf(rec.backing.y - (y0 - pad.y * scale)) <= tol &&
+                                   fabsf(rec.backing.x + rec.backing.w - (x1 + pad.x * scale)) <= tol &&
+                                   fabsf(rec.backing.y + rec.backing.h - (y1 + pad.y * scale)) <= tol,
+                               "the root's backing is its rows box plus the pad, to the pixel");
+                    Test_Check(rec.row_alpha_focus > 0, "the focused row draws at alpha 200");
+                }
+            }
+        }
     }
     UI_SceneSetWorld(true);
 

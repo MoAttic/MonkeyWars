@@ -21,8 +21,8 @@ static UI_ScreenDef g_defs[UI_SCREEN_MAX_DEFS];
 static int g_def_count;
 static int g_stack[UI_LAYER_COUNT][UI_SCREEN_MAX_DEPTH];
 static int g_depth[UI_LAYER_COUNT];
-/** True while a layer plays the closing of a screen and shows the screen beneath once the closing ends. */
-static bool g_closing[UI_LAYER_COUNT];
+/** Screens that left the top of their layer since the last tick, each one sounds the focus tick of the cartridge. */
+static int g_left;
 static UI_Assets *g_assets;
 static MoTechVfs *g_vfs;
 
@@ -59,14 +59,15 @@ static bool open_locked(int owner, int *layer, int *index)
 }
 
 /** How an installed scene reaches its layer. */
-typedef enum { INSTALL_SET, INSTALL_HANDOFF, INSTALL_UPDATE } InstallHow;
+typedef enum { INSTALL_SET, INSTALL_QUEUE, INSTALL_UPDATE } InstallHow;
 
 /**
- * Builds a screen and puts its scene on its layer, as a fresh opening or as the handoff of the scene the layer shows. The
- * lock is held.
+ * Builds a screen and puts its scene on its layer, as a fresh opening, queued behind the scene the layer shows, or in
+ * place of the tree the layer holds. The lock is held.
  * @param def the definition
  * @param focus the focus the build starts from
- * @param how INSTALL_SET to start an opening, INSTALL_HANDOFF to swap the scene the layer shows
+ * @param how INSTALL_SET to start an opening on an empty layer, INSTALL_QUEUE to close the shown scene, hold and open
+ *        this one, INSTALL_UPDATE to swap the tree in place
  * @return MOTECH_OK, MOTECH_ERR_CONTRACT for a build that answers no tree or a layer that refuses the scene, or the
  *         refusal of the image load
  */
@@ -90,26 +91,10 @@ static int install_locked(const UI_ScreenDef *def, int focus, InstallHow how)
                             .text = def->text,
                             .level = def->level,
                             .user = def->state};
-    const bool taken = how == INSTALL_HANDOFF ? UI_SceneHandoff(def->layer, &scene)
-                     : how == INSTALL_UPDATE  ? UI_SceneUpdate(def->layer, &scene)
-                                              : UI_SceneSet(def->layer, &scene);
+    const bool taken = how == INSTALL_QUEUE    ? UI_SceneQueue(def->layer, &scene)
+                     : how == INSTALL_UPDATE ? UI_SceneUpdate(def->layer, &scene)
+                                             : UI_SceneSet(def->layer, &scene);
     return taken ? MOTECH_OK : MOTECH_ERR_CONTRACT;
-}
-
-/**
- * Puts the scene of the top screen of a layer up as a fresh opening, or takes the layer down when it holds none. The
- * lock is held.
- * @param layer the layer
- * @return MOTECH_OK or the refusal of the build
- */
-static int show_top_locked(int layer)
-{
-    if (g_depth[layer] == 0) {
-        UI_SceneClear(layer);
-        return MOTECH_OK;
-    }
-    const UI_ScreenDef *def = def_locked(g_stack[layer][g_depth[layer] - 1]);
-    return def ? install_locked(def, 0, INSTALL_SET) : MOTECH_ERR_NOT_FOUND;
 }
 
 /**
@@ -136,8 +121,9 @@ int UI_ScreenRegister(const UI_ScreenDef *def)
 
 /**
  * Opens a registered screen: builds its tree, loads its images and sets its scene on its layer, above any screen already
- * open there. A layer that shows a scene hands it to the new one, and an empty layer plays an opening. A screen already
- * open is brought to the top and rebuilt.
+ * open there. A layer that shows a scene closes it (cue 3702), holds, and opens the new one (cue 3703), and a layer that
+ * is already closing takes the new one behind its closing. An empty layer plays an opening. A screen already open is
+ * brought to the top and rebuilt.
  * @param owner the owner
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an unregistered owner, MOTECH_ERR_NOMEM for a full layer, or the refusal
  *         of the build or the image load, in which case the layer keeps the screen it showed before
@@ -157,13 +143,11 @@ int UI_ScreenOpen(int owner)
         pthread_mutex_unlock(&g_lock);
         return MOTECH_ERR_NOMEM;
     }
-    const bool replaces = g_depth[layer] > 0 && !g_closing[layer];
-    const int status = install_locked(def, 0, replaces ? INSTALL_HANDOFF : INSTALL_SET);
+    const int status = install_locked(def, 0, UI_SceneHeld(layer) ? INSTALL_QUEUE : INSTALL_SET);
     if (status != MOTECH_OK) {
         pthread_mutex_unlock(&g_lock);
         return status;
     }
-    g_closing[layer] = false;
     if (was_open) {
         memmove(&g_stack[layer][at], &g_stack[layer][at + 1], (size_t)(g_depth[layer] - at - 1) * sizeof(int));
         g_stack[layer][g_depth[layer] - 1] = owner;
@@ -177,9 +161,9 @@ int UI_ScreenOpen(int owner)
 }
 
 /**
- * Closes an open screen. The screen leaves the stack at once. When it was the top, its scene plays the closing and the
- * screen beneath, if any, shows on the tick the closing ends (UI_ScreenTick). A layer that has no scene to close shows
- * the screen beneath at once.
+ * Closes an open screen. The screen leaves the stack at once. When it was the top, the next tick sounds cue 3700, its scene
+ * plays the closing, and the screen beneath, if any, opens after the hold as a screen change. A layer with nothing beneath
+ * is cleared when the closing ends.
  * @param owner the owner
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND when the owner is not open, or the refusal of the build of the screen beneath
  */
@@ -196,9 +180,17 @@ int UI_ScreenClose(int owner)
     g_depth[layer]--;
     int status = MOTECH_OK;
     if (was_top) {
-        g_closing[layer] = UI_SceneDismiss(layer);
-        if (!g_closing[layer])
-            status = show_top_locked(layer);
+        const UI_ScreenDef *beneath = g_depth[layer] > 0 ? def_locked(g_stack[layer][g_depth[layer] - 1]) : nullptr;
+        const bool shown = UI_SceneHeld(layer);
+        bool leaving = shown;
+        if (g_depth[layer] > 0 && !beneath)
+            status = MOTECH_ERR_NOT_FOUND;
+        else if (beneath)
+            status = install_locked(beneath, 0, shown ? INSTALL_QUEUE : INSTALL_SET);
+        else
+            leaving = UI_SceneDismiss(layer);
+        if (status == MOTECH_OK && leaving)
+            ++g_left;
     }
     pthread_mutex_unlock(&g_lock);
     G_MenuClosed(owner);
@@ -226,53 +218,31 @@ int UI_ScreenRefresh(int owner)
 }
 
 /**
- * Rebuilds the top screen of its layer as a handoff, keeping its focus: the layer swaps the old tree for the new one with
- * no frame that shows neither.
- * @param owner the owner
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND when the owner is not open or not the top of its layer, or the refusal of the
- *         build or of the layer
- */
-int UI_ScreenHandoff(int owner)
-{
-    pthread_mutex_lock(&g_lock);
-    int layer, at;
-    if (!open_locked(owner, &layer, &at) || at != g_depth[layer] - 1) {
-        pthread_mutex_unlock(&g_lock);
-        return MOTECH_ERR_NOT_FOUND;
-    }
-    const int status = install_locked(def_locked(owner), UI_SceneFocus(layer), INSTALL_HANDOFF);
-    pthread_mutex_unlock(&g_lock);
-    return status;
-}
-
-/**
- * Steps every layer one menu tick, shows the screen beneath on each layer whose closing ended, and plays the open and
- * close sound of the tick.
+ * Steps every layer one menu tick and plays the cues of the tick: the focus tick of a screen that left (3700), the close
+ * (3702), the open (3703) and the list cursor move (3713), once each however many raised them.
  * @param play the seam that plays one cue by id
- * @return MOTECH_OK, or the first refusal of a build or of the seam
+ * @return MOTECH_OK, or the first refusal of the seam
  */
 int UI_ScreenTick(int (*play)(uint32_t cue))
 {
     int events = 0;
     UI_SceneTick(&events);
-    int status = MOTECH_OK;
     pthread_mutex_lock(&g_lock);
-    for (int layer = 0; layer < UI_LAYER_COUNT; ++layer) {
-        if (!g_closing[layer] || !UI_SceneSettled(layer))
-            continue;
-        g_closing[layer] = false;
-        const int shown = show_top_locked(layer);
-        if (status == MOTECH_OK)
-            status = shown;
-    }
+    const bool left = g_left > 0;
+    g_left = 0;
     pthread_mutex_unlock(&g_lock);
-    if ((events & MWUI_EVENT_OPEN_SOUND) != 0) {
-        const int played = play(MWUI_SOUND_OPEN);
-        if (status == MOTECH_OK)
-            status = played;
-    }
-    if ((events & MWUI_EVENT_CLOSE_SOUND) != 0) {
-        const int played = play(MWUI_SOUND_CLOSE);
+    int status = MOTECH_OK;
+    const struct {
+        bool raised;
+        uint32_t cue;
+    } cues[] = {{left, MWUI_SOUND_LEAVE},
+                {(events & MWUI_EVENT_CLOSE_SOUND) != 0, MWUI_SOUND_CLOSE},
+                {(events & MWUI_EVENT_OPEN_SOUND) != 0, MWUI_SOUND_OPEN},
+                {(events & MWUI_EVENT_MOVE_SOUND) != 0, MWUI_SOUND_MOVE}};
+    for (size_t i = 0; i < sizeof cues / sizeof cues[0]; ++i) {
+        if (!cues[i].raised)
+            continue;
+        const int played = play(cues[i].cue);
         if (status == MOTECH_OK)
             status = played;
     }
@@ -415,7 +385,9 @@ void UI_ScreenReset(void)
             pthread_mutex_unlock(&g_lock);
             G_MenuClosed(owner);
         }
-        g_closing[l] = false;
         UI_SceneClear(l);
     }
+    pthread_mutex_lock(&g_lock);
+    g_left = 0;
+    pthread_mutex_unlock(&g_lock);
 }

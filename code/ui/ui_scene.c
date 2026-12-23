@@ -15,16 +15,21 @@
 #include "menu_grade.h"
 #include "steel_caps.h"
 
-/** One layer: its scene, whether it holds one, its focus, its lifecycle and the scene a handoff swaps in. */
+/**
+ * One layer: its scene, whether it holds one, its focus, its lifecycle and the screen change queued behind its closing.
+ * A queued change is the cartridge's own: the scene closes (MWUI_CLOSE_TICKS), holds (MWUI_SWITCH_HOLD_TICKS built
+ * frames with no panel and the backdrop kept) and the next scene installs as a fresh opening (MWUI_OPEN_TICKS).
+ */
 typedef struct Layer {
     UI_Scene scene;
     bool have;
     MwuiNav nav;
     MwuiTransition tr;
     MwuiTransition before; /* the lifecycle one menu tick ago, which a render blends toward tr */
-    MwuiHandoff handoff;
-    bool handing;
-    UI_Scene next;
+    UI_Scene next;         /* the scene that installs once the closing and the hold end */
+    bool queued;           /* next is waiting behind the closing or the hold */
+    bool holding;          /* the closing ended and the hold runs */
+    int hold_left;         /* built frames of hold still to wait */
 } Layer;
 
 /** What one emit draws a layer from, copied out of the locked state. */
@@ -32,6 +37,7 @@ typedef struct Frame {
     UI_Scene scene;
     MwuiTransition tr;
     bool have;
+    bool holding;
 } Frame;
 
 /** The wallpaper keeps this share of the rock's height overflow above the window. */
@@ -48,9 +54,6 @@ enum { GLASS_ALPHA_MIN = 4, GLASS_ALPHA_MAX = 16 };
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static Layer g_layer[UI_LAYER_COUNT];
 static float g_target_w, g_target_h;
-static float g_fade;        /* the cover level the newest tick set */
-static float g_fade_before; /* the cover level the tick before it set */
-static unsigned g_fade_tick; /* the menu tick g_fade was set in */
 static bool g_world_live;
 static unsigned g_pulse_ticks;
 static int g_pending_events;
@@ -76,7 +79,7 @@ static int top_locked(void)
 static bool scene_valid(const UI_Scene *scene)
 {
     return scene && scene->root && scene->theme && scene->text && scene->backdrop >= UI_BACKDROP_BLACK &&
-           scene->backdrop <= UI_BACKDROP_LIVE && scene->design_w > 0.0f && scene->design_h > 0.0f;
+           scene->backdrop <= UI_BACKDROP_PAUSE && scene->design_w > 0.0f && scene->design_h > 0.0f;
 }
 
 /**
@@ -143,6 +146,16 @@ static void apply_open(MwuiBox *boxes, int n, float open_x, float open_y)
 }
 
 /**
+ * Tells whether a layer takes no input: its scene closes, holds or waits for a queued change. The lock is held.
+ * @param l the layer
+ * @return true when the layer is leaving
+ */
+static bool leaving_locked(const Layer *l)
+{
+    return l->queued || l->holding || l->tr.state == MWUI_CLOSING || l->tr.state == MWUI_CLOSED;
+}
+
+/**
  * Replaces any scene of the layer and starts it opening with the focus at focus_id.
  * @param layer the layer
  * @param scene the scene
@@ -179,9 +192,9 @@ bool UI_SceneUpdate(int layer, const UI_Scene *scene)
         return false;
     pthread_mutex_lock(&g_lock);
     Layer *l = &g_layer[layer];
-    const bool ok = l->have && l->tr.state != MWUI_CLOSING && l->tr.state != MWUI_CLOSED;
+    const bool ok = l->have && (l->queued || (l->tr.state != MWUI_CLOSING && l->tr.state != MWUI_CLOSED));
     if (ok) {
-        if (l->handing && !l->handoff.swapped) {
+        if (l->queued) {
             l->next = *scene;
         } else {
             l->scene = *scene;
@@ -271,31 +284,33 @@ void UI_SceneTick(int *events)
         Layer *l = &g_layer[i];
         if (!l->have)
             continue;
-        bool swapped_now = false;
         l->before = l->tr;
-        if (l->handing) {
-            const bool first = !l->handoff.swapped;
-            MwuiTransition incoming;
-            mwui_transition_init(&incoming);
-            int started = 0;
-            const int frame = mwui_handoff_step(&l->handoff, &l->tr, &incoming, &started);
-            raised |= started;
-            if (first && frame >= 0) {
-                l->scene = l->next;
-                memset(&l->nav, 0, sizeof l->nav);
-                l->nav.focus = l->scene.focus_id;
-                l->tr = incoming;
-                l->before = incoming;
-                swapped_now = true;
+        if (l->holding) {
+            if (l->hold_left > 0) {
+                --l->hold_left;
+                continue;
             }
-            if (frame < 0)
-                l->handing = false;
+            /* The hold is over: the queued scene installs as a fresh opening and takes its first tick in this one. */
+            l->scene = l->next;
+            memset(&l->nav, 0, sizeof l->nav);
+            l->nav.focus = l->scene.focus_id;
+            l->queued = false;
+            l->holding = false;
+            mwui_transition_init(&l->tr);
+            raised |= mwui_transition_open(&l->tr);
+            l->before = l->tr;
+            raised |= mwui_transition_step(&l->tr);
+            continue;
         }
-        if (!swapped_now) {
-            const int stepped = mwui_transition_step(&l->tr);
-            raised |= stepped;
-            if ((stepped & MWUI_EVENT_CLOSED) != 0)
-                memset(l, 0, sizeof *l);
+        const int stepped = mwui_transition_step(&l->tr);
+        raised |= stepped;
+        if ((stepped & MWUI_EVENT_CLOSED) == 0)
+            continue;
+        if (l->queued) {
+            l->holding = true;
+            l->hold_left = MWUI_SWITCH_HOLD_TICKS;
+        } else {
+            memset(l, 0, sizeof *l);
         }
     }
     pthread_mutex_unlock(&g_lock);
@@ -314,48 +329,73 @@ bool UI_SceneDismiss(int layer)
         return false;
     pthread_mutex_lock(&g_lock);
     Layer *l = &g_layer[layer];
-    const bool ok = l->have && l->tr.state != MWUI_CLOSING && l->tr.state != MWUI_CLOSED;
-    if (ok) {
-        l->handing = false;
+    bool ok = false;
+    if (l->have && l->holding) {
+        memset(l, 0, sizeof *l); /* nothing is drawn but the hold: the layer ends with it */
+        ok = true;
+    } else if (l->have && l->queued) {
+        l->queued = false; /* the screen change is cancelled: the closing in flight is the layer's last */
+        ok = true;
+    } else if (l->have && l->tr.state != MWUI_CLOSING && l->tr.state != MWUI_CLOSED) {
         g_pending_events |= mwui_transition_close(&l->tr);
+        ok = true;
     }
     pthread_mutex_unlock(&g_lock);
     return ok;
 }
 
 /**
- * Starts a handoff of a layer to the next scene.
+ * Queues the next scene of a layer behind the scene it shows: the shown scene closes, the layer holds, and the next
+ * scene installs as a fresh opening. A layer already closing, or holding, takes the scene behind that and sounds no second
+ * close. A scene queued before is replaced, it never shows.
  * @param layer the layer
- * @param next the scene to swap in
- * @return true when the handoff began
+ * @param next the scene that follows
+ * @return true when the change was queued, false for a layer with no scene or a scene UI_SceneSet would refuse
  */
-bool UI_SceneHandoff(int layer, const UI_Scene *next)
+bool UI_SceneQueue(int layer, const UI_Scene *next)
 {
     if (layer < 0 || layer >= UI_LAYER_COUNT || !scene_valid(next))
         return false;
     pthread_mutex_lock(&g_lock);
     Layer *l = &g_layer[layer];
-    const bool ok = l->have && l->tr.state != MWUI_CLOSING && l->tr.state != MWUI_CLOSED;
+    const bool ok = l->have;
     if (ok) {
+        const bool leaving = l->queued || l->holding || l->tr.state == MWUI_CLOSING;
         l->next = *next;
-        mwui_handoff_begin(&l->handoff);
-        l->handing = true;
+        l->queued = true;
+        if (!leaving)
+            g_pending_events |= mwui_transition_close(&l->tr);
     }
     pthread_mutex_unlock(&g_lock);
     return ok;
 }
 
 /**
+ * Tells whether a layer holds a scene, drawn or closing or held.
+ * @param layer the layer
+ * @return true when the layer holds a scene
+ */
+bool UI_SceneHeld(int layer)
+{
+    if (layer < 0 || layer >= UI_LAYER_COUNT)
+        return false;
+    pthread_mutex_lock(&g_lock);
+    const bool have = g_layer[layer].have;
+    pthread_mutex_unlock(&g_lock);
+    return have;
+}
+
+/**
  * Tells whether a layer has finished moving.
  * @param layer the layer
- * @return true when the layer is open with no handoff pending or holds no scene
+ * @return true when the layer is open with no screen change queued or holds no scene
  */
 bool UI_SceneSettled(int layer)
 {
     if (layer < 0 || layer >= UI_LAYER_COUNT)
         return false;
     pthread_mutex_lock(&g_lock);
-    const bool settled = !g_layer[layer].have || (g_layer[layer].tr.state == MWUI_OPEN && !g_layer[layer].handing);
+    const bool settled = !g_layer[layer].have || (g_layer[layer].tr.state == MWUI_OPEN && !g_layer[layer].queued);
     pthread_mutex_unlock(&g_lock);
     return settled;
 }
@@ -393,17 +433,17 @@ bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out)
     int n = 0;
     float scale = 0.0f;
     const int top = top_locked();
-    if (top >= 0 && g_layer[top].handing && !g_layer[top].handoff.swapped) {
-        pthread_mutex_unlock(&g_lock);
+    if (top >= 0 && leaving_locked(&g_layer[top])) {
+        pthread_mutex_unlock(&g_lock); /* a scene that closes or holds takes no input, as the cartridge's modes 2 and 3 */
         return true;
     }
-    const bool ok = top >= 0 && g_layer[top].tr.state != MWUI_CLOSING &&
-                    solve_scene(&g_layer[top].scene, g_target_w, g_target_h, boxes, &n, &scale) == 1;
+    const bool ok = top >= 0 && solve_scene(&g_layer[top].scene, g_target_w, g_target_h, boxes, &n, &scale) == 1;
     if (ok) {
         MwuiNav *nav = &g_layer[top].nav;
         if (nav->focus == 0)
             mwui_nav_init(nav, boxes, n);
         const MwuiAction action = mwui_nav_input(nav, boxes, n, input, x, y);
+        g_pending_events |= mwui_nav_take_events(nav);
         if (out)
             *out = action;
     }
@@ -462,8 +502,8 @@ int UI_ScenePointer(const MoTechPointerEvent *event, float window_w, float windo
     const int top = top_locked();
     if (top < 0) {
         status = MOTECH_ERR_NOT_FOUND;
-    } else if (g_layer[top].tr.state == MWUI_CLOSING || (g_layer[top].handing && !g_layer[top].handoff.swapped)) {
-        status = MOTECH_OK; /* a scene that is leaving or being swapped takes no pointer */
+    } else if (leaving_locked(&g_layer[top])) {
+        status = MOTECH_OK; /* a scene that is closing or holding takes no pointer */
     } else if (!(g_target_w > 0.0f) || !(g_target_h > 0.0f) ||
                solve_scene(&g_layer[top].scene, g_target_w, g_target_h, boxes, &n, &scale) != 1) {
         status = MOTECH_ERR_CONTRACT;
@@ -475,6 +515,7 @@ int UI_ScenePointer(const MoTechPointerEvent *event, float window_w, float windo
             if (nav->focus == 0)
                 nav->focus = mwui_focus_first(boxes, n);
             status = mwui_nav_pointer(nav, boxes, n, g_layer[top].scene.theme, scale, &mapped, out);
+            g_pending_events |= mwui_nav_take_events(nav);
         }
     }
     pthread_mutex_unlock(&g_lock);
@@ -603,32 +644,6 @@ bool UI_SceneActive(void)
     return have;
 }
 
-float UI_SceneFadeAt(float before, float now, double phase)
-{
-    if (!(phase > 0.0))
-        return before;
-    if (phase >= 1.0)
-        return now;
-    return (float)((double)before + ((double)now - (double)before) * phase);
-}
-
-/**
- * Holds the fade cover level.
- * @param level the share of opaque, 0 to 1
- */
-void UI_SceneFade(float level)
-{
-    pthread_mutex_lock(&g_lock);
-    /* A level set in a later menu tick than the last one starts a new ramp from where the last ended, so a render between
-     * two ticks draws the cover at its own phase of the step, at any picture rate. */
-    if (g_pulse_ticks != g_fade_tick) {
-        g_fade_before = g_fade;
-        g_fade_tick = g_pulse_ticks;
-    }
-    g_fade = level > 0.0f ? (level < 1.0f ? level : 1.0f) : 0.0f;
-    pthread_mutex_unlock(&g_lock);
-}
-
 /**
  * Holds whether a match is behind the menu.
  * @param live true when a match runs
@@ -755,6 +770,27 @@ static MoTechColor color_of(uint32_t argb)
 }
 
 /**
+ * Gives the draw alpha of a node: its own alpha field, where 0 draws opaque.
+ * @param node the node
+ * @return the alpha out of 255
+ */
+static uint8_t node_alpha(const MwuiNode *node)
+{
+    return node->alpha > 0 && node->alpha < 255 ? (uint8_t)node->alpha : 255;
+}
+
+/**
+ * Scales an alpha by the alpha of a node.
+ * @param alpha the alpha of the drawing
+ * @param node the node
+ * @return the product, out of 255
+ */
+static uint8_t blend_alpha(uint8_t alpha, const MwuiNode *node)
+{
+    return (uint8_t)lroundf((float)alpha * (float)node_alpha(node) / 255.0f);
+}
+
+/**
  * Draws a flat color over a rectangle.
  * @return a MoTechStatus
  * @param r the r
@@ -793,8 +829,9 @@ static MoTechRect cover_part(float image_w, float image_h, float box_w, float bo
  * @param image the picture
  * @param part the part of the picture to show, in fractions
  * @param box the box
+ * @param alpha the opacity of the drawing, 255 for opaque
  */
-static int draw_part(const MoTechRendererApi *r, const MoTechImage *image, MoTechRect part, MwuiRect box)
+static int draw_part(const MoTechRendererApi *r, const MoTechImage *image, MoTechRect part, MwuiRect box, uint8_t alpha)
 {
     if (!image || image->width == 0 || image->height == 0)
         return MOTECH_ERR_NOT_FOUND;
@@ -802,7 +839,7 @@ static int draw_part(const MoTechRendererApi *r, const MoTechImage *image, MoTec
                           .src = {part.x * (float)image->width, part.y * (float)image->height,
                                   part.w * (float)image->width, part.h * (float)image->height},
                           .image = image,
-                          .color = {255, 255, 255, 255}};
+                          .color = {255, 255, 255, alpha}};
     return r->draw_quad(r->self, &q);
 }
 
@@ -820,7 +857,7 @@ static int draw_rock(const UI_Assets *assets, const MoTechRendererApi *r, MwuiRe
         return MOTECH_ERR_NOT_FOUND;
     const float ww = whole.x1 - whole.x0, wh = whole.y1 - whole.y0;
     const MoTechRect part = cover_part((float)rock->width, (float)rock->height, ww, wh, k_wallpaper_bias);
-    return draw_part(r, rock, part, whole);
+    return draw_part(r, rock, part, whole, 255);
 }
 
 /**
@@ -898,6 +935,8 @@ static int draw_wallpaper(const UI_Assets *assets, const MoTechRendererApi *r, c
     case UI_BACKDROP_LIVE:
         return world_live ? draw_solid(r, whole, color_of(theme->color[MWUI_COLOR_BACKDROP_DIM]))
                           : draw_rock_screen(assets, r, whole);
+    case UI_BACKDROP_PAUSE:
+        return draw_solid(r, whole, color_of(theme->color[MWUI_COLOR_PAUSE_TINT]));
     default:
         return MOTECH_ERR_CONTRACT;
     }
@@ -962,7 +1001,8 @@ static int draw_overlay(const UI_Assets *assets, const MoTechRendererApi *r, con
     if (status == MOTECH_OK)
         status = draw_scanlines(assets, r, theme, whole, scale, crt.scan_roll);
     if (status == MOTECH_OK)
-        status = draw_part(r, UI_AssetsStatic(assets, crt.static_frame), (MoTechRect){0.0f, 0.0f, 1.0f, 1.0f}, whole);
+        status = draw_part(r, UI_AssetsStatic(assets, crt.static_frame), (MoTechRect){0.0f, 0.0f, 1.0f, 1.0f}, whole,
+                           255);
     if (status == MOTECH_OK && backdrop == UI_BACKDROP_LOADOUT)
         status = draw_skin(assets, r, theme, MWUI_SKIN_FRAME_INSET, whole, scale, 255);
     return status;
@@ -1028,7 +1068,8 @@ static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, cons
             continue;
         int status;
         if (boxes[i].node->fit == MWUI_FIT_COVER) {
-            status = draw_part(r, image, cover_part((float)image->width, (float)image->height, bw, bh, 0.5f), boxes[i].rect);
+            status = draw_part(r, image, cover_part((float)image->width, (float)image->height, bw, bh, 0.5f), boxes[i].rect,
+                               node_alpha(boxes[i].node));
         } else {
             const float px_aspect = boxes[i].node->pixel_aspect > 0.0f ? boxes[i].node->pixel_aspect : 1.0f;
             const float disp_w = (float)image->width * px_aspect;
@@ -1038,7 +1079,7 @@ static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, cons
             const MoTechQuad q = {.dst = {boxes[i].rect.x0 + (bw - w) * 0.5f, boxes[i].rect.y0 + (bh - h) * 0.5f, w, h},
                                   .src = {0.0f, 0.0f, (float)image->width, (float)image->height},
                                   .image = image,
-                                  .color = {255, 255, 255, 255}};
+                                  .color = {255, 255, 255, node_alpha(boxes[i].node)}};
             status = r->draw_quad(r->self, &q);
         }
         if (status != MOTECH_OK)
@@ -1077,6 +1118,28 @@ static int draw_caps(const MoTechRendererApi *r, const MwuiBox *boxes, int n, fl
             return status;
     }
     return MOTECH_OK;
+}
+
+/**
+ * Fits a line to its box by the one scale of the archive: a line wider than its box at the box height is drawn in a box
+ * that is shorter by the same ratio, centred on the same middle, so every glyph keeps its archive proportion. A line that
+ * fits keeps its box. A line that cannot get a pixel tall keeps its box too and UI_TextEmitStyle answers MOTECH_ERR_FULL.
+ * @return the box to draw the line in
+ * @param font the font
+ * @param line the line
+ * @param box the box the row offers
+ */
+static UI_TextBox fit_box(const UI_Font *font, const char *line, UI_TextBox box)
+{
+    const float box_w = box.x1 - box.x0, box_h = box.y1 - box.y0;
+    const float natural = UI_TextMeasure(font, line, box_h);
+    if (!(natural > box_w + 0.001f) || !(box_w > 0.0f) || !(box_h > 0.0f))
+        return box;
+    const float h = floorf(box_h * box_w / natural);
+    if (!(h >= 1.0f))
+        return box;
+    const float mid = (box.y0 + box.y1) * 0.5f;
+    return (UI_TextBox){box.x0, mid - h * 0.5f, box.x1, mid + h * 0.5f};
 }
 
 /**
@@ -1121,10 +1184,10 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         if (meter) {
             mid = x_right - track_w;
             if (value_line)
-                meter_vw = fmaxf(0.0f, UI_TextMeasure(UI_AssetsFont(assets), value_line, (y1 - y0) * UI_TEXT_CAPITAL));
+                meter_vw = fmaxf(0.0f, UI_TextMeasure(UI_AssetsFont(assets), value_line, y1 - y0));
         } else if (row && x_right > x_left) {
             const float avail = x_right - x_left - 2.0f * gutter;
-            const float natural_h = (y1 - y0) * UI_TEXT_CAPITAL;
+            const float natural_h = y1 - y0;
             const float lw = label_line ? fmaxf(0.0f, UI_TextMeasure(UI_AssetsFont(assets), label_line, natural_h)) : 0.0f;
             const float vw = value_line ? fmaxf(0.0f, UI_TextMeasure(UI_AssetsFont(assets), value_line, natural_h)) : 0.0f;
             if (avail > 0.0f && lw + vw <= avail) {
@@ -1137,17 +1200,11 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             }
         }
         const UI_Font *font = node->plain ? UI_AssetsPromptFont(assets) : UI_AssetsFont(assets);
-        const MwuiColor text_col = node->disabled ? MWUI_COLOR_TEXT_DISABLED
-                                 : node->plain    ? MWUI_COLOR_TEXT_SUBTLE
-                                 : node->id != 0 && node->id == scene->focus_id ? MWUI_COLOR_TEXT_FOCUS
-                                                                                : MWUI_COLOR_TEXT;
-        MoTechColor color = color_of(scene->theme->color[text_col]);
-        /* The menu text of the cartridge is a gold gradient, light on top and deep at the foot. The rows that wear the
-         * text colors take it, and every other state keeps its flat color. */
-        MoTechColor color_top = color;
-        if (!node->disabled && !node->plain)
-            color_top = color_of(scene->theme->color[text_col == MWUI_COLOR_TEXT_FOCUS ? MWUI_COLOR_TEXT_FOCUS_TOP
-                                                                                       : MWUI_COLOR_TEXT_TOP]);
+        const bool focused = node->id != 0 && node->id == scene->focus_id;
+        /* The gold of the menu text is in the archive glyph banks: a row draws its style bank tinted white. A plain prompt
+         * is the one flat tint of the subtle color. */
+        UI_FontStyle style = node->disabled ? UI_FONT_STYLE_DISABLED : focused ? UI_FONT_STYLE_HIGHLIGHT : UI_FONT_STYLE_NORMAL;
+        MoTechColor color = {255, 255, 255, 255};
         MoTechColor shadow = color_of(scene->theme->color[MWUI_COLOR_TEXT_SHADOW]);
         if (node->plain) {
             float fade = (scene->level && node->id != 0) ? scene->level(scene->user, node->id) : 1.0f;
@@ -1155,10 +1212,22 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                 fade = 1.0f;
             else if (fade > 1.0f)
                 fade = 1.0f;
+            style = UI_FONT_STYLE_NORMAL;
+            color = color_of(scene->theme->color[MWUI_COLOR_TEXT_SUBTLE]);
             color.a = (uint8_t)lroundf((float)color.a * fade);
-            color_top = color; /* a plain prompt is flat: it draws as one color */
             shadow.a = (uint8_t)lroundf((float)shadow.a * fade);
         }
+        /* The text of a pause row is the normal archive glyphs tinted white at alpha 100, 200 under the focus, or the dim
+         * tint of a disabled row. No shadow. */
+        const bool pause = scene->backdrop == UI_BACKDROP_PAUSE && !node->plain;
+        if (pause) {
+            style = UI_FONT_STYLE_NORMAL;
+            color = color_of(scene->theme->color[node->disabled ? MWUI_COLOR_PAUSE_TEXT_DISABLED : MWUI_COLOR_PAUSE_TEXT]);
+            if (!node->disabled)
+                color.a = focused ? MWUI_PAUSE_ALPHA_FOCUS : MWUI_PAUSE_ALPHA_ROW;
+        }
+        color.a = blend_alpha(color.a, node);
+        shadow.a = blend_alpha(shadow.a, node);
         for (int part = 0; part < 2; ++part) {
             const char *line = part == 0 ? label_line : value_line;
             if (!line)
@@ -1180,11 +1249,12 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                 box = (UI_TextBox){rx0, y0, x_right, y1};
                 align = UI_TEXT_RIGHT;
             }
+            box = fit_box(font, line, box);
             const float sh = roundf(fmaxf(1.0f, (node->plain ? 0.5f : 0.75f) * scale));
             const UI_TextBox shadow_box = {box.x0 + sh, box.y0 + sh, box.x1 + sh, box.y1 + sh};
-            int status = UI_TextEmit(font, r, line, shadow_box, align, shadow);
+            int status = pause ? MOTECH_OK : UI_TextEmit(font, r, line, shadow_box, align, shadow);
             if (status == MOTECH_OK)
-                status = UI_TextEmitGradient(font, r, line, box, align, color_top, color);
+                status = UI_TextEmitStyle(font, r, line, box, align, style, color);
             if (status != MOTECH_OK)
                 return status;
         }
@@ -1212,15 +1282,20 @@ static int draw_skins(const UI_Assets *assets, const MoTechRendererApi *r, const
             continue;
         if (boxes[i].node->plain)
             continue;
+        /* A pause scene draws its panels only: no row skin and no focus bar, the cartridge's pause rows show their focus
+         * by their text alpha. */
+        if (scene->backdrop == UI_BACKDROP_PAUSE && boxes[i].node->kind != MWUI_PANEL)
+            continue;
         const bool focused = boxes[i].focusable && scene->focus_id != 0 && boxes[i].node->id == scene->focus_id;
         MwuiSkin skin = mwui_node_skin(boxes[i].node);
         int status = MOTECH_OK;
+        const MwuiNode *node = boxes[i].node;
         if (focused)
-            status = draw_skin(assets, r, scene->theme, MWUI_SKIN_FOCUS_BAR, rc, scale, pulse);
+            status = draw_skin(assets, r, scene->theme, MWUI_SKIN_FOCUS_BAR, rc, scale, blend_alpha(pulse, node));
         if (focused && skin == MWUI_SKIN_BUTTON && status == MOTECH_OK) {
-            status = draw_skin(assets, r, scene->theme, MWUI_SKIN_BUTTON_FOCUS, rc, scale, pulse);
+            status = draw_skin(assets, r, scene->theme, MWUI_SKIN_BUTTON_FOCUS, rc, scale, blend_alpha(pulse, node));
         } else if (skin != MWUI_SKIN_NONE && status == MOTECH_OK) {
-            status = draw_skin(assets, r, scene->theme, skin, rc, scale, 255);
+            status = draw_skin(assets, r, scene->theme, skin, rc, scale, node_alpha(node));
         }
         if (status != MOTECH_OK)
             return status;
@@ -1250,7 +1325,9 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
     if (solve_scene(scene, target_w, target_h, boxes, &n, &scale) < 0)
         return MOTECH_ERR_CONTRACT;
     const bool words_up = frame->tr.x >= 1.0f && frame->tr.y >= 1.0f;
-    if (frame->tr.state != MWUI_OPEN)
+    /* The render between the last tick of an opening and the one before it still stands at the overshoot: the extent
+     * decides, not the state of the newest tick. */
+    if (frame->tr.state != MWUI_OPEN || frame->tr.x != 1.0f || frame->tr.y != 1.0f)
         apply_open(boxes, n, frame->tr.x, frame->tr.y);
     const MwuiRect whole = {0.0f, 0.0f, target_w, target_h};
     int status = draw_wallpaper(assets, renderer, scene->theme, scene->backdrop, world_live, whole, scale);
@@ -1271,7 +1348,7 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
 
 /**
  * Draws every layer's scene from the HUD up through the renderer table, inside a begin_frame and end_frame the caller
- * owns, then the fade cover. No scene draws nothing and is not an error.
+ * owns. No scene draws nothing and is not an error.
  * @param assets the assets
  * @param renderer the renderer
  * @param target_w the target w
@@ -1288,9 +1365,9 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
         frame[l].have = g_layer[l].have;
         frame[l].scene = g_layer[l].scene;
         frame[l].scene.focus_id = g_layer[l].nav.focus;
+        frame[l].holding = g_layer[l].holding;
         frame[l].tr = mwui_transition_at(&g_layer[l].before, &g_layer[l].tr, g_phase);
     }
-    const float fade = UI_SceneFadeAt(g_fade_before, g_fade, g_phase);
     const bool world_live = g_world_live;
     /* the menu ticks the render stands at: the newest tick, less the share of the step the render has not reached */
     const double smooth_ticks = g_pulse_ticks > 0u ? (double)g_pulse_ticks - 1.0 + g_phase : 0.0;
@@ -1302,16 +1379,12 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
     /* The focus drawing pulses once a second between 0.7 and 1.0 of its opacity. */
     const uint8_t pulse = (uint8_t)lroundf(255.0f * (0.85f + 0.15f * sinf(6.2831853f * phase)));
     for (int l = 0; l < UI_LAYER_COUNT; ++l) {
-        if (!frame[l].have || !mwui_transition_visible(&frame[l].tr))
+        /* A holding layer draws its backdrop with no panel, as the cartridge's screen holds between its close and open. */
+        if (!frame[l].have || (!mwui_transition_visible(&frame[l].tr) && !frame[l].holding))
             continue;
         const int status = emit_scene(assets, renderer, &frame[l], target_w, target_h, pulse, world_live, crt);
         if (status != MOTECH_OK)
             return status;
-    }
-    if (fade > 0.0f) {
-        const uint32_t opaque = mwui_theme_shared()->color[MWUI_COLOR_FADE] & 0x00FFFFFFu;
-        const uint32_t alpha = (uint32_t)lroundf(255.0f * fade);
-        return draw_solid(renderer, (MwuiRect){0.0f, 0.0f, target_w, target_h}, color_of(opaque | (alpha << 24)));
     }
     return MOTECH_OK;
 }

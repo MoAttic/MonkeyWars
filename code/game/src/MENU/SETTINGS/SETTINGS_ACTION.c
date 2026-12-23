@@ -22,6 +22,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "PORT/CHEATS.H"
+#include "motech/audio.h"
 #include "motech/status.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
@@ -42,20 +43,42 @@ static int s_tab;
 /** The options page whose rows the compact page and the pause tabs page share: the Archive options page. */
 enum { PAUSE_OPTIONS_OWNER = 4 };
 
+/** The options page that holds the two volume rows of the sound tab. */
+enum { PAUSE_VOLUME_OWNER = 6 };
+
 /**
- * Finds the row of the shared options page that holds a cvar. The pause rows never keep a value of their own, they turn
- * the same cvar the options pages turn.
+ * Finds the row of an options page that holds a cvar. The pause rows never keep a value of their own, they turn the same
+ * cvar the options pages turn.
+ * @param owner The options page.
  * @param cvar The cvar name.
  * @return The row, or nullptr when the page has none.
  */
-static const OptRow *pause_row(const char *cvar) {
-    const OptPage *page = Options_PageFind(PAUSE_OPTIONS_OWNER);
+static const OptRow *pause_page_row(int owner, const char *cvar) {
+    const OptPage *page = Options_PageFind(owner);
     for (int i = 0; page && i < page->count; i++) {
         if (page->rows[i].cvar && strcmp(page->rows[i].cvar, cvar) == 0) {
             return &page->rows[i];
         }
     }
     return nullptr;
+}
+
+/**
+ * Finds the row of the shared Archive options page that holds a cvar.
+ * @param cvar The cvar name.
+ * @return The row, or nullptr when the page has none.
+ */
+static const OptRow *pause_row(const char *cvar) {
+    return pause_page_row(PAUSE_OPTIONS_OWNER, cvar);
+}
+
+/**
+ * Finds the row of the volume page that holds a volume cvar.
+ * @param cvar The cvar name.
+ * @return The row, or nullptr when the page has none.
+ */
+static const OptRow *pause_volume_row(const char *cvar) {
+    return pause_page_row(PAUSE_VOLUME_OWNER, cvar);
 }
 
 /**
@@ -77,18 +100,53 @@ static int pause_mirror(const OptRow *row) {
 }
 
 /**
+ * Turns an options row by a step and copies the result into the game setting that mirrors it.
+ * @param row The row, nullptr when the page has none.
+ * @param delta -1 or 1.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for no row, or the first negative status.
+ */
+static int pause_row_turn(const OptRow *row, int delta) {
+    if (!row) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    const int status = Options_RowAdjust(row, delta);
+    return status != MOTECH_OK ? status : pause_mirror(row);
+}
+
+/**
+ * Sets an options row straight to a level and copies the result into the game setting that mirrors it.
+ * @param row The row, nullptr when the page has none.
+ * @param level 0 to 1.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for no row, or the first negative status.
+ */
+static int pause_row_level(const OptRow *row, float level) {
+    if (!row) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    const int status = Options_RowSetLevel(row, level);
+    return status != MOTECH_OK ? status : pause_mirror(row);
+}
+
+/**
+ * The cvar of a volume slider of the sound tab.
+ * @param id PAUSE_ROW_TAB_MUSIC or PAUSE_ROW_TAB_SOUND_FX.
+ * @return The cvar name, or nullptr for any other row.
+ */
+static const char *pause_volume_cvar(int id) {
+    if (id == PAUSE_ROW_TAB_MUSIC) {
+        return MOTECH_CVAR_S_MUSICVOLUME;
+    }
+    return id == PAUSE_ROW_TAB_SOUND_FX ? MOTECH_CVAR_S_VOLUME : nullptr;
+}
+
+/**
  * Turns the cvar row of one pause row by a step and copies the result into the game setting that mirrors it.
  * @param cvar The cvar name.
  * @param delta -1 or 1.
  * @return MOTECH_OK or the first negative status.
  */
 static int pause_cvar_turn(const char *cvar, int delta) {
-    const OptRow *row = pause_row(cvar);
-    if (!row) {
-        return MOTECH_ERR_NOT_FOUND;
-    }
-    const int status = Options_RowAdjust(row, delta);
-    return status != MOTECH_OK ? status : pause_mirror(row);
+    return pause_row_turn(pause_row(cvar), delta);
 }
 
 /**
@@ -98,12 +156,7 @@ static int pause_cvar_turn(const char *cvar, int delta) {
  * @return MOTECH_OK or the first negative status.
  */
 static int pause_cvar_level(const char *cvar, float level) {
-    const OptRow *row = pause_row(cvar);
-    if (!row) {
-        return MOTECH_ERR_NOT_FOUND;
-    }
-    const int status = Options_RowSetLevel(row, level);
-    return status != MOTECH_OK ? status : pause_mirror(row);
+    return pause_row_level(pause_row(cvar), level);
 }
 
 /**
@@ -184,6 +237,13 @@ void G_PauseSnapshot(PauseView *view) {
         G_Fatal("pause: the brightness row is missing from options page %d", PAUSE_OPTIONS_OWNER);
     }
     view->gamma = pause_clamp((int)(Options_RowLevel(gamma_row) * (float)PAUSE_GAMMA_MAX + 0.5f), 0, PAUSE_GAMMA_MAX);
+    const OptRow *music_row = pause_volume_row(MOTECH_CVAR_S_MUSICVOLUME);
+    const OptRow *sound_row = pause_volume_row(MOTECH_CVAR_S_VOLUME);
+    if (!music_row || !sound_row) {
+        G_Fatal("pause: a volume row is missing from options page %d", PAUSE_VOLUME_OWNER);
+    }
+    view->music = pause_clamp((int)(Options_RowLevel(music_row) * (float)PAUSE_VOLUME_MAX + 0.5f), 0, PAUSE_VOLUME_MAX);
+    view->sound_fx = pause_clamp((int)(Options_RowLevel(sound_row) * (float)PAUSE_VOLUME_MAX + 0.5f), 0, PAUSE_VOLUME_MAX);
     view->laps = g_gameSettings.laps;
     view->players = g_gameSettings.players;
     view->other = g_gameSettings.trialOther;
@@ -211,6 +271,23 @@ int G_PauseTabOpen(void) {
 }
 
 /**
+ * Swaps the blood color between red and the other one: the compact page and the game tab show two colors, so a turn in
+ * either direction swaps them.
+ * @return MOTECH_OK or the first negative status.
+ */
+static int pause_toggle_blood(void) {
+    return pause_cvar_level("g_bloodColor", g_gameSettings.bloodMode == 0 ? 0.5f : 0.0f);
+}
+
+/**
+ * Swaps the two player screen layout.
+ * @return MOTECH_OK or the first negative status.
+ */
+static int pause_toggle_layout(void) {
+    return pause_cvar_level("g_twoPlayerLayout", G_TwoPlayerColumns() ? 1.0f : 0.0f);
+}
+
+/**
  * Opens one options page from a row of the pause tabs page or the compact page.
  * @param page The screen the page owns.
  * @return The status of UI_ScreenOpen.
@@ -231,12 +308,13 @@ int G_PauseTabSetLevel(int id, float level) {
     }
     if (id == PAUSE_ROW_TABS) {
         s_tab = (int)(level * (float)(PAUSE_TAB_COUNT - 1) + 0.5f);
-        return UI_ScreenHandoff(PAUSE_SCREEN_TAB);
+        return UI_ScreenRefresh(PAUSE_SCREEN_TAB);
     }
-    if (id != PAUSE_ROW_TAB_GAMMA) {
+    const char *volume = pause_volume_cvar(id);
+    if (id != PAUSE_ROW_TAB_GAMMA && !volume) {
         return MOTECH_ERR_INVALID;
     }
-    const int status = pause_cvar_level("r_brightness", level);
+    const int status = volume ? pause_row_level(pause_volume_row(volume), level) : pause_cvar_level("r_brightness", level);
     return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_TAB);
 }
 
@@ -268,24 +346,33 @@ int G_PauseTabAction(const MwuiAction *action) {
     }
     if (action->kind == MWUI_ACT_ADJUST && action->id == PAUSE_ROW_TABS) {
         s_tab = (s_tab + action->delta + PAUSE_TAB_COUNT) % PAUSE_TAB_COUNT;
-        return UI_ScreenHandoff(PAUSE_SCREEN_TAB);
+        return UI_ScreenRefresh(PAUSE_SCREEN_TAB);
     }
     if (action->kind == MWUI_ACT_ADJUST && action->id == PAUSE_ROW_TAB_GAMMA) {
         status = pause_cvar_turn("r_brightness", action->delta < 0 ? -1 : 1);
+        return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_TAB);
+    }
+    const char *volume = pause_volume_cvar(action->id);
+    if (action->kind == MWUI_ACT_ADJUST && volume) {
+        status = pause_row_turn(pause_volume_row(volume), action->delta < 0 ? -1 : 1);
+        return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_TAB);
+    }
+    if (action->id == PAUSE_ROW_BLOOD && (action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE)) {
+        status = pause_toggle_blood();
+        return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_TAB);
+    }
+    if (action->id == PAUSE_ROW_LAYOUT && (action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE)) {
+        status = pause_toggle_layout();
         return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_TAB);
     }
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
     }
     switch (action->id) {
-    case PAUSE_ROW_PAGE_SOUND:
-        return pause_open_page(PAUSE_PAGE_SOUND);
     case PAUSE_ROW_PAGE_BINDINGS:
         return pause_open_page(PAUSE_PAGE_BINDINGS);
     case PAUSE_ROW_PAGE_PLAYER:
         return pause_open_page(PAUSE_PAGE_PLAYER);
-    case PAUSE_ROW_PAGE_GAME:
-        return pause_open_page(PAUSE_PAGE_GAME);
     case PAUSE_ROW_PAGE_VIDEO:
         return pause_open_page(PAUSE_PAGE_VIDEO);
     default:
@@ -311,12 +398,11 @@ int G_PauseCompactAction(const MwuiAction *action) {
         return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
     }
     if (action->id == PAUSE_ROW_BLOOD && (action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE)) {
-        /* The compact page shows two colors, so a turn in either direction swaps red and the other one. */
-        const int status = pause_cvar_level("g_bloodColor", g_gameSettings.bloodMode == 0 ? 0.5f : 0.0f);
+        const int status = pause_toggle_blood();
         return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
     }
     if (action->id == PAUSE_ROW_LAYOUT && (action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE)) {
-        const int status = pause_cvar_level("g_twoPlayerLayout", G_TwoPlayerColumns() ? 1.0f : 0.0f);
+        const int status = pause_toggle_layout();
         return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
     }
     return MOTECH_OK;

@@ -68,7 +68,14 @@ static void import_one(const InstDump *dump, const char *path, const char *work)
         size_t files = 0;
         Test_Check(motech_vfs_list(vfs, prefixes[i], count, &files) == MOTECH_OK && files > 0, prefixes[i]);
     }
-    Test_Check(motech_vfs_exists(vfs, "fonts/font.png"), "the game font is written");
+    Test_Check(motech_vfs_exists(vfs, "fonts/menu_font.png") && motech_vfs_exists(vfs, "data/ui_menu_font.bin"),
+               "the archive menu font and its metrics are written");
+    Test_Check(motech_vfs_exists(vfs, "fonts/prompt_font.png") && motech_vfs_exists(vfs, "data/ui_prompt_font.bin"),
+               "the archive prompt font and its metrics are written");
+    Test_Check(motech_vfs_exists(vfs, "fonts/hud_font.png") && motech_vfs_exists(vfs, "data/ui_hud_font_widths.bin"),
+               "the HUD font and its widths are written");
+    Test_Check(!motech_vfs_exists(vfs, "fonts/font.png") && !motech_vfs_exists(vfs, "data/ui_font_widths.bin"),
+               "the superseded game font is gone");
     Test_Check(motech_vfs_exists(vfs, "textures/world/index.txt"), "the world texture key index is written");
     Test_Check(motech_vfs_exists(vfs, "data/audio/cues.json"), "the cue table is written");
     Test_Check(motech_vfs_exists(vfs, "levels/0000/level.json") && motech_vfs_exists(vfs, "levels/0036/level.json") &&

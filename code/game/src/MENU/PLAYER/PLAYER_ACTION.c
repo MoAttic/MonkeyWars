@@ -14,7 +14,7 @@
 #include "ui/screens/players_state.h"
 
 /** Cue ids of the menu sounds in data/audio/cues.json. */
-enum { PLAYERS_CUE_OPEN = 3704, PLAYERS_CUE_CLOSE = 3705, PLAYERS_CUE_MOVE = 3713 };
+enum { PLAYERS_CUE_OPEN = 3704, PLAYERS_CUE_CLOSE = 3705 };
 
 /** Pages a back press can return to, innermost last. */
 enum { RETURN_DEPTH = 4 };
@@ -199,9 +199,7 @@ int G_MenuPlayersAction(int owner, const MwuiAction *action)
     int delta = 0;
     switch (action->kind) {
     case MWUI_ACT_NONE: return MOTECH_OK;
-    case MWUI_ACT_FOCUS:
-        cue_play(PLAYERS_CUE_MOVE);
-        return MOTECH_OK;
+    case MWUI_ACT_FOCUS: return MOTECH_OK; /* the input raises the one list cursor cue */
     case MWUI_ACT_BACK:
         id = owner == PLAYERS_SCREEN_RESET ? PLAYERS_ID_NO : PLAYERS_ID_BACK;
         break;

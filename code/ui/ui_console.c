@@ -74,7 +74,8 @@ int UI_ConsoleEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, c
     char prompt[MOTECH_CONSOLE_LINE_MAX + 4];
     snprintf(prompt, sizeof prompt, "> %s_", motech_console_input_line(console));
     const UI_TextBox prompt_box = {side, bottom - row_h, target_w - side, bottom};
-    status = UI_TextEmit(font, renderer, prompt, prompt_box, UI_TEXT_LEFT, focus);
+    /* A typed line wider than the drawer keeps its end, where the caret is. */
+    status = UI_TextEmitClipped(font, renderer, prompt, prompt_box, UI_TEXT_LEFT, focus, true);
     if (status != MOTECH_OK)
         return status;
 
@@ -84,7 +85,8 @@ int UI_ConsoleEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, c
     for (size_t i = 0; i < count && y1 - row_h >= (float)spec->inset_top * texel; ++i) {
         const char *line = motech_console_log_line(console, count - 1 - i);
         const UI_TextBox box = {side, y1 - row_h, target_w - side, y1};
-        status = UI_TextEmit(font, renderer, line, box, UI_TEXT_LEFT, text);
+        /* A log line wider than the drawer is cut at its end: the console shows what was printed, not a refusal. */
+        status = UI_TextEmitClipped(font, renderer, line, box, UI_TEXT_LEFT, text, false);
         if (status != MOTECH_OK)
             return status;
         y1 -= row_h;

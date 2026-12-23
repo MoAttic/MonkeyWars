@@ -12,6 +12,13 @@
 
 static MatchState match_state = {.players = 1};
 
+static int s_overlay_active;
+static int s_overlay_tick;
+static int s_overlay_winner = -1;
+static char s_overlay_name[MATCH_RESULTS_NAME_CAPACITY];
+
+static const MwuiNode *build_results_overlay(void);
+
 /**
  * The one match setup state both the screen text and the game action read.
  * @return Process wide state, never null.
@@ -107,6 +114,10 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
     if (Setup_Prepare() != MOTECH_OK) {
         return nullptr;
     }
+    if (s_overlay_active) {
+        *focus_id = MATCH_ROW_RESULTS_QUIT;
+        return build_results_overlay();
+    }
     *focus_id = MATCH_ROW_ARENA;
     return &scenario_root;
 }
@@ -136,13 +147,95 @@ static const MatchWord match_words[] = {
     {"match.multiplayer.versus", 0, "Create Match"},
     {"match.multiplayer.quickmatch", 0, "Quickmatch"},
     {"match.players.row", ROM_TEXT_PLAYERS_EQ, nullptr},
-    {"match.quickmatch.humans1", 0, "1 Player"},
-    {"match.quickmatch.humans2", 0, "2 Players"},
-    {"match.quickmatch.humans3", 0, "3 Players"},
-    {"match.quickmatch.humans4", 0, "4 Players"},
+    {"match.quickmatch.humans1", ROM_TEXT_PLAYER_1, nullptr},
+    {"match.quickmatch.humans2", ROM_TEXT_PLAYER_2, nullptr},
+    {"match.quickmatch.humans3", ROM_TEXT_PLAYER_3, nullptr},
+    {"match.quickmatch.humans4", ROM_TEXT_PLAYER_4, nullptr},
     {"match.scenario.arena", 0, "Arena"},
     {"match.options.start", ROM_TEXT_START_GAME, nullptr},
+    {"match.results.tie", 0, "TIE"},
+    {"match.results.quit", ROM_TEXT_QUIT_GAME, nullptr},
 };
+
+int Match_BannerAlpha(int tick) {
+    if (tick < MATCH_RESULTS_BANNER_FRAME) {
+        return 0;
+    }
+    if (tick <= MATCH_RESULTS_FADE_FRAME) {
+        return 255;
+    }
+    const int alpha = 255 - MATCH_RESULTS_FADE_STEP * (tick - MATCH_RESULTS_FADE_FRAME);
+    return alpha > 0 ? alpha : 0;
+}
+
+void Match_ResultsOverlayBegin(int winner, const char *name) {
+    s_overlay_active = 1;
+    s_overlay_tick = 0;
+    s_overlay_winner = winner;
+    s_overlay_name[0] = '\0';
+    if (winner >= 0 && name) {
+        snprintf(s_overlay_name, sizeof s_overlay_name, "%s", name);
+    }
+}
+
+void Match_ResultsOverlayEnd(void) {
+    s_overlay_active = 0;
+    s_overlay_tick = 0;
+    s_overlay_winner = -1;
+}
+
+int Match_ResultsOverlayActive(void) {
+    return s_overlay_active;
+}
+
+int Match_ResultsOverlayStep(void) {
+    int steps = 0;
+
+    if (!s_overlay_active) {
+        return 0;
+    }
+    s_overlay_tick++;
+    if (s_overlay_winner >= 0 && s_overlay_tick == MATCH_RESULTS_BANNER_FRAME) {
+        steps |= MATCH_RESULTS_STEP_VOICE | MATCH_RESULTS_STEP_REFRESH;
+    }
+    if (s_overlay_winner >= 0 && s_overlay_tick > MATCH_RESULTS_FADE_FRAME && Match_BannerAlpha(s_overlay_tick) == 0 &&
+        Match_BannerAlpha(s_overlay_tick - 1) > 0) {
+        steps |= MATCH_RESULTS_STEP_REFRESH;
+    }
+    return steps;
+}
+
+int Match_ResultsOverlayBannerAlpha(void) {
+    return s_overlay_winner >= 0 ? Match_BannerAlpha(s_overlay_tick) : 0;
+}
+
+/**
+ * Builds the screen 20 results overlay: four character model panels, the tie label or the winner banner, and QUIT GAME.
+ * The banner exists from its first frame until its alpha reaches 0, and the tie label while no winner is set.
+ * @return The root of the overlay tree.
+ */
+static const MwuiNode *build_results_overlay(void) {
+    static MwuiNode panels[MATCH_RESULTS_PANELS];
+    static MwuiNode children[3];
+    static MwuiNode quit_row = {.kind = MWUI_BUTTON, .id = MATCH_ROW_RESULTS_QUIT, .text_key = "match.results.quit"};
+    static MwuiNode root;
+    int count = 0;
+
+    for (int i = 0; i < MATCH_RESULTS_PANELS; i++) {
+        panels[i] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = MATCH_VIEW_RESULTS_1 + i, .weight = 1.0f, .stretch = 1,
+                                .alpha = MATCH_RESULTS_PANEL_ALPHA};
+    }
+    children[count++] = (MwuiNode){.kind = MWUI_HBOX, .weight = 1.0f, MWUI_CHILDREN(panels)};
+    if (s_overlay_winner < 0) {
+        children[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "match.results.tie"};
+    } else if (Match_ResultsOverlayBannerAlpha() > 0) {
+        children[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "match.results.banner",
+                                         .alpha = Match_ResultsOverlayBannerAlpha()};
+    }
+    children[count++] = quit_row;
+    root = (MwuiNode){.kind = MWUI_VBOX, .children = children, .child_count = count};
+    return &root;
+}
 
 /**
  * Answers the words of every match setup screen, formatting the live counts into fixed buffers.
@@ -154,8 +247,13 @@ static const char *match_text(void *state, const char *key) {
     static char players[16];
     static char category[24];
     static char arena[24];
+    static char banner[MATCH_RESULTS_NAME_CAPACITY + 16];
     const MatchState *match = state;
 
+    if (strcmp(key, "match.results.banner") == 0) {
+        snprintf(banner, sizeof banner, "%s %s", s_overlay_name, RomText(ROM_TEXT_WINS));
+        return banner;
+    }
     if (strcmp(key, "match.players.value") == 0) {
         snprintf(players, sizeof players, "%d", match->players);
         return players;

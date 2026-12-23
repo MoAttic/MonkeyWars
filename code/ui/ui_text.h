@@ -10,12 +10,13 @@
 #include "motech/status.h"
 
 /**
- * @module Menu text over a PNG font atlas with proportional glyph widths.
+ * @module Menu text over the archive font of the menu resource.
  *
- * The atlas is images/ui/font.png: a grid of 16 columns and 6 rows that holds the characters 32 to 127 row by row,
- * every cell the same size. data/ui_font_widths.bin holds one byte per character: the inked columns of the glyph, which
- * sits left aligned in its cell. A line is laid out by the sum of the glyph advances. A character outside 32 to 127 is
- * an error, never a blank cell.
+ * A font is one atlas per style bank, each a grid of 16 columns and 6 rows that holds the characters 32 to 127 row by
+ * row, every cell the same size, every glyph left aligned at the top of its cell. The metrics file holds the archive
+ * record: 96 signed glyph widths, 96 signed baseline offsets, then the letter spacing, the line height, the vertical
+ * offset and the bank count. A line is measured by the archive rule, the sum of its glyph widths plus the letter spacing
+ * times one less than its length, with no pair kerning. A character outside 32 to 127 is an error, never a blank cell.
  */
 
 /** The columns of the atlas grid. */
@@ -24,12 +25,33 @@ constexpr unsigned UI_FONT_COLUMNS = 16;
 constexpr unsigned UI_FONT_ROWS = 6;
 /** The first character of the atlas. */
 constexpr unsigned UI_FONT_FIRST = 32;
-/** The characters of the atlas, which is the byte count of the widths table. */
+/** The characters of the atlas, which is the glyph count of the metrics file. */
 constexpr unsigned UI_FONT_COUNT = 96;
-/** The gap after every glyph, in atlas pixels. */
-constexpr float UI_FONT_TRACKING = 2.0f;
-/** The advance of a space, in atlas pixels. */
-constexpr float UI_FONT_SPACE = 11.0f;
+/** The most style banks a font holds. */
+constexpr unsigned UI_FONT_BANKS_MAX = 16;
+/** The bytes of a metrics file: widths, baseline offsets, then four little endian 16 bit values. */
+constexpr size_t UI_FONT_METRICS_BYTES = UI_FONT_COUNT * 2 + 4 * 2;
+
+/** Which bank of the font a line draws from. */
+typedef enum UI_FontStyle {
+    UI_FONT_STYLE_NORMAL = 0,
+    UI_FONT_STYLE_HIGHLIGHT,
+    UI_FONT_STYLE_DISABLED
+} UI_FontStyle;
+
+/**
+ * The archive record of a font.
+ * @behavior Holds what the 32 byte font record and the 96 glyph records of the archive say.
+ * @invariant bank_count is at least 1 and at most UI_FONT_BANKS_MAX and line_height is above 0.
+ */
+typedef struct UI_FontMetrics {
+    int8_t widths[UI_FONT_COUNT];
+    int8_t baselines[UI_FONT_COUNT];
+    int16_t letter_spacing;
+    int16_t line_height;
+    int16_t vertical_offset;
+    int16_t bank_count;
+} UI_FontMetrics;
 
 /**
  * A box a line is laid out in.
@@ -44,32 +66,38 @@ typedef struct UI_TextBox {
 typedef enum UI_TextAlign { UI_TEXT_LEFT = 0, UI_TEXT_CENTRE, UI_TEXT_RIGHT } UI_TextAlign;
 
 /**
- * A font over a borrowed atlas image.
- * @behavior Knows the cell size of the grid and the inked width of every glyph.
- * @invariant The atlas outlives the font and its size is a whole number of cells. No width exceeds the cell width.
+ * A font over borrowed bank atlases.
+ * @behavior Knows the cell size of the grid and the archive metrics of every glyph.
+ * @invariant The atlases outlive the font, share one size and are a whole number of cells. No glyph is wider than a cell.
  */
 typedef struct UI_Font {
-    const MoTechImage *atlas;
+    const MoTechImage *banks[UI_FONT_BANKS_MAX];
+    UI_FontMetrics metrics;
     uint32_t cell_w;
     uint32_t cell_h;
-    uint8_t widths[UI_FONT_COUNT];
 } UI_Font;
 
-/** The share of the box height a capital takes. */
-constexpr float UI_TEXT_CAPITAL = 0.62f;
+/**
+ * Reads a metrics file.
+ * @behavior Decodes the bytes of a data/ui_menu_font.bin style file into the record.
+ * @invariant Returns MOTECH_ERR_FORMAT for a size other than UI_FONT_METRICS_BYTES, a bank count outside 1 to
+ *            UI_FONT_BANKS_MAX or a line height that is not above 0. Nothing is written on failure.
+ */
+int UI_FontMetricsDecode(const uint8_t *bytes, size_t size, UI_FontMetrics *out);
 
 /**
- * Binds a font to an atlas and its glyph widths.
- * @behavior Computes the cell size from the atlas size and copies the widths.
- * @invariant Returns MOTECH_ERR_FORMAT for an atlas that is not a whole number of cells or a width above the cell width.
+ * Binds a font to its bank atlases and its metrics.
+ * @behavior Computes the cell size from the atlas size and copies the metrics.
+ * @invariant Returns MOTECH_ERR_INVALID for a missing atlas, MOTECH_ERR_FORMAT for atlases that differ in size, are not a
+ *            whole number of cells, a glyph wider than its cell, or metrics that break their invariant.
  */
-int UI_FontInit(UI_Font *font, const MoTechImage *atlas, const uint8_t widths[UI_FONT_COUNT]);
+int UI_FontInit(UI_Font *font, const MoTechImage *const banks[], const UI_FontMetrics *metrics);
 
 /**
  * The width of a line.
- * @behavior Sums the glyph advances of the line, (width + UI_FONT_TRACKING) with the cartridge's pair kerning
- *           (A before T 0.8, L before T 0.7), a space is UI_FONT_SPACE, and scales the sum from atlas pixels to a glyph
- *           of glyph_h target pixels. Trimmed glyph widths already encode narrow and wide characters.
+ * @behavior Sums the signed glyph widths of the line plus the letter spacing times one less than the character count,
+ *           scaled from archive pixels to a line whose glyph box is glyph_h target pixels tall: the scale is glyph_h over
+ *           the line height.
  * @invariant Returns a negative value for a missing font, a glyph height that is not above zero, or a character outside
  *            the atlas. An empty line is 0.
  */
@@ -77,42 +105,46 @@ float UI_TextMeasure(const UI_Font *font, const char *line, float glyph_h);
 
 /**
  * Where a line lands.
- * @behavior Fills the left edge, the scale of target pixels per atlas pixel, the glyph height and the top the line is
- *           drawn with. A line wider than the box shrinks uniformly, so the glyph keeps its aspect. Left and top are whole
- *           target pixels.
- * @invariant Returns MOTECH_ERR_INVALID for an empty box, an empty line or a font with no cells, and MOTECH_ERR_FORMAT for
- *            a character outside the atlas.
+ * @behavior The box height is the glyph box, lineHeight tall at the scale, so the scale is the box height over the line
+ *           height. The line is centred in the box by the archive rule, top = mid - verticalOffset * scale - lineHeight *
+ *           0.5 * scale, and each glyph draws at top + its baseline offset * scale. Left and top are whole target pixels.
+ * @invariant Returns MOTECH_ERR_INVALID for an empty box, an empty line or a font with no cells, MOTECH_ERR_FORMAT for a
+ *            character outside the atlas and MOTECH_ERR_FULL for a line wider than the box. A line is never squeezed.
  */
 int UI_TextLayout(const UI_Font *font, const char *line, UI_TextBox box, UI_TextAlign align, float *left, float *scale,
                   float *glyph_h, float *top);
 
 /**
- * Draws a line.
- * @behavior Emits one draw_quad per inked character through the renderer table, tinted by the color, each at a whole
- *           target pixel.
- * @invariant Returns MOTECH_ERR_FORMAT for a character outside the atlas. Nothing is drawn for such a line.
+ * Draws a line from the normal bank.
+ * @behavior Calls UI_TextEmitStyle with UI_FONT_STYLE_NORMAL.
+ * @invariant As UI_TextEmitStyle.
  */
 int UI_TextEmit(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
                 UI_TextAlign align, MoTechColor color);
 
-/** The most bands a glyph is cut into for a vertical gradient. */
-constexpr unsigned UI_TEXT_BANDS_MAX = 8;
+/**
+ * Draws a line from a style bank.
+ * @behavior Emits one draw_quad per inked character through the renderer table, tinted by the one color, each glyph at
+ *           its baseline offset and each edge at a whole target pixel. The normal style is bank 0, the highlight style
+ *           bank 1 and the disabled style the last bank.
+ * @invariant Returns MOTECH_ERR_FORMAT for a character outside the atlas, MOTECH_ERR_FULL for a line that does not fit its
+ *            box and MOTECH_ERR_INVALID for a highlight or disabled style on a font of one bank. Nothing is drawn then.
+ */
+int UI_TextEmitStyle(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
+                     UI_TextAlign align, UI_FontStyle style, MoTechColor color);
+
+/** The most characters UI_TextEmitClipped draws of a line. */
+constexpr size_t UI_TEXT_CLIP_MAX = 256;
 
 /**
- * Mixes two colors channel by channel.
- * @behavior Returns a at t 0 and b at t 1.
- * @param t The share of b, 0 to 1.
+ * Draws a line cut to fit its box, for a log or a status caption whose words the game does not control.
+ * @behavior Shows a character outside the atlas as a question mark, then drops characters from the end of the line, or from
+ *           its start when keep_tail is set, until the line fits the box, and draws what is left with UI_TextEmit. A line
+ *           of more than UI_TEXT_CLIP_MAX characters keeps its first or, with keep_tail, its last UI_TEXT_CLIP_MAX - 1.
+ * @invariant Returns MOTECH_ERR_INVALID for a missing font, renderer or line or an unusable box. A line of which nothing
+ *            fits draws nothing and is MOTECH_OK. A menu row never calls this: it fails with MOTECH_ERR_FULL instead.
  */
-MoTechColor UI_TextColorMix(MoTechColor a, MoTechColor b, float t);
-
-/**
- * Draws a line with a vertical gradient, the gold of the cartridge's menu text.
- * @behavior Cuts every inked glyph into horizontal bands of whole target pixels, at most UI_TEXT_BANDS_MAX, and tints each
- *           band with the mix of the top and bottom color at its middle. Two equal colors draw one quad a glyph, as
- *           UI_TextEmit does.
- * @invariant Returns MOTECH_ERR_FORMAT for a character outside the atlas. Nothing is drawn for such a line.
- */
-int UI_TextEmitGradient(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
-                        UI_TextAlign align, MoTechColor top_color, MoTechColor bottom_color);
+int UI_TextEmitClipped(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
+                       UI_TextAlign align, MoTechColor color, bool keep_tail);
 
 #endif

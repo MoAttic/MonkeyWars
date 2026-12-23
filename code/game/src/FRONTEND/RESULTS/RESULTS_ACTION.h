@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Results slice game side helpers: flat cue playback and the next game countdown.
+ * @module Results slice game side helpers: flat cue playback and the per frame step of the results sweep and banner.
  */
 #ifndef FRONTEND_RESULTS_ACTION_H
 #define FRONTEND_RESULTS_ACTION_H
@@ -12,9 +12,7 @@
 /** Cue ids of the results menu sounds in data/audio/cues.json. */
 enum {
     RESULTS_CUE_CONFIRM = 3704,
-    RESULTS_CUE_BANNER = 3705,
-    RESULTS_CUE_MOVE = 3708,
-    RESULTS_CUE_CLICK = 3709
+    RESULTS_CUE_BANNER = 3705
 };
 
 /**
@@ -28,16 +26,9 @@ static inline int Results_PlayFlat(uint32_t cue) {
 }
 
 /**
- * Starts the next game countdown shown on screens 17 and 18.
- * @param seconds Whole seconds until the next game starts, or a negative value for none.
+ * Steps the screen 17 opening sweep and the screen 20 results overlay one built frame, refreshing the screen each shows.
+ * The overlay plays the winner voice cue on the frame its banner appears.
  */
-void G_ResultsCountdownBegin(int seconds);
-
-/**
- * Advances the next game countdown and refreshes the open results screen.
- * @param elapsed_ms Milliseconds since the previous tick.
- * @return Non-zero when the countdown reached zero and the next game was started.
- */
-int G_ResultsCountdownTick(uint32_t elapsed_ms);
+void G_ResultsFrameTick(void);
 
 #endif

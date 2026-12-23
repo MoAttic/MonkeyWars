@@ -33,6 +33,7 @@ typedef enum {
     MWUI_SKIN_SIDEBAR,      /* the Trial Catalog sidebar with its 20 texel diagonal bevel */
     MWUI_SKIN_BACKDROP,     /* the dark steel Bayer gradient every loadout bay shares, one column of tiles */
     MWUI_SKIN_SCANLINES,    /* 4 texel pitch, 2 texel dark lines, drawn full bleed over a screen */
+    MWUI_SKIN_PAUSE_BACKING, /* the pause panel's black backing: 1 by 2 texels, alpha 0x72 on top and 0x94 below */
     MWUI_SKIN_COUNT
 } MwuiSkin;
 
@@ -45,10 +46,14 @@ typedef enum {
     MWUI_COLOR_BACKDROP_DIM,
     MWUI_COLOR_RIM,
     MWUI_COLOR_FADE, /* the cover the scene fades to and from, opaque black */
-    MWUI_COLOR_TEXT_TOP,       /* the top of the gold gradient of a row's text, the bottom is MWUI_COLOR_TEXT */
-    MWUI_COLOR_TEXT_FOCUS_TOP, /* the top of the gold gradient of the highlighted row, the bottom is MWUI_COLOR_TEXT_FOCUS */
+    MWUI_COLOR_PAUSE_TINT,     /* the four corner colours of archive panel 59, drawn over the whole target of a pause screen */
+    MWUI_COLOR_PAUSE_TEXT,     /* the tint of a pause row, white: the gold is in the archive glyphs */
+    MWUI_COLOR_PAUSE_TEXT_DISABLED, /* the tint 0xE8DABC at alpha 160 of a pause row the game switched off */
     MWUI_COLOR_COUNT
 } MwuiColor;
+
+/* The alpha of a pause row's text out of 255: a row the focus is not on, and the focused row. */
+enum { MWUI_PAUSE_ALPHA_ROW = 100, MWUI_PAUSE_ALPHA_FOCUS = 200 };
 
 /* One 9 rect texture: where the pack keeps it, its size in source texels and the four insets that cut it. texel is the
  * design units one source texel covers, 0 for one: a skin cut finer than the design grid has a texel below one, so the
@@ -60,6 +65,11 @@ typedef struct {
     float texel;
     int tile; /* MWUI_TILE_* bits: which cells repeat at one texel to one texel pitch instead of stretching */
 } MwuiSkinSpec;
+
+/* The border pad of a container that wears a skin, in design units across and down. 0 on an axis takes the theme's pad. */
+typedef struct {
+    float x, y;
+} MwuiSkinPad;
 
 /* An edge cell repeats along its length, so a dithered strip is never stretched. The centre cell repeats across. */
 enum { MWUI_TILE_EDGES = 1, MWUI_TILE_CENTRE_X = 2, MWUI_TILE_CENTRE_Y = 4 };
@@ -89,6 +99,7 @@ typedef struct {
     const char *name;
     float design_w, design_h; /* the design units of the window every screen is laid for: both above zero */
     MwuiSkinSpec skin[MWUI_SKIN_COUNT];
+    MwuiSkinPad skin_pad[MWUI_SKIN_COUNT]; /* the pad a container wearing the skin keeps, 0 for the theme's pad */
     uint32_t color[MWUI_COLOR_COUNT]; /* 0xAARRGGBB */
     MwuiSpacing spacing;
 } MwuiTheme;

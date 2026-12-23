@@ -92,10 +92,11 @@ int main(void)
     }
     static uint8_t rock_px[4], inset_px[4];
     const MoTechImage art[UI_ART_COUNT] = {{1, 1, rock_px}, {1, 1, inset_px}};
-    uint8_t widths[UI_FONT_COUNT];
-    ui_test_widths_fill(widths, CELL_W);
+    UI_FontMetrics metrics;
+    ui_test_metrics_fill(&metrics, CELL_W, CELL_H);
+    const MoTechImage *const banks[UI_TEST_FONT_BANKS] = {&atlas, &atlas, &atlas};
     UI_Assets *assets = nullptr;
-    Test_Check(UI_AssetsBorrow(skins, &atlas, widths, art, &assets) == MOTECH_OK, "assets");
+    Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK, "assets");
 
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     MoTechConsole *console = motech_console_create(cvars);

@@ -32,7 +32,13 @@ static const MwuiTheme k_shared = {
             [MWUI_SKIN_SLIDER_FILL] = {"textures/ui/slider_fill.png", 64, 12, 2, 2, 2, 2, 0.5f, 0},
             [MWUI_SKIN_SCROLL_TRACK] = {"textures/ui/scroll_track.png", 12, 32, 0, 0, 6, 6, 0.5f, 0},
             [MWUI_SKIN_TAB] = {"textures/ui/tab.png", 48, 24, 8, 8, 4, 0, 0.5f, 0},
+            /* The black backing of the pause rows: one texel across, two down, stretched over the rows box and its pad. */
+            [MWUI_SKIN_PAUSE_BACKING] = {"textures/ui/pause_backing.png", 1, 2, 0, 0, 0, 0, 0.0f, 0},
         },
+    /* The cartridge fits the backing 6 grid columns and 5 grid rows past the rows (native_options.c, the pause backing pad
+     * of the archive build) on its 284 by 222 grid. In the 426 by 240 design that is 6 * 426 / 284 = 9.0 across and
+     * 5 * 240 / 222 = 5.4 down. */
+    .skin_pad = {[MWUI_SKIN_PAUSE_BACKING] = {9.0f, 5.4f}},
     .color =
         {
             [MWUI_COLOR_TEXT] = 0xFFA86C1Eu,
@@ -43,8 +49,12 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_BACKDROP_DIM] = 0x80000000u,
             [MWUI_COLOR_RIM] = 0xFFDA9822u,
             [MWUI_COLOR_FADE] = 0xFF000000u,
-            [MWUI_COLOR_TEXT_TOP] = 0xFFE4B060u,
-            [MWUI_COLOR_TEXT_FOCUS_TOP] = 0xFFFFF4B0u,
+            /* Measured from the US rev 1 archive: page 1, panel widget 59, its gradient child, all four corners
+             * 0xC8000000 (black, alpha 200). */
+            [MWUI_COLOR_PAUSE_TINT] = 0xC8000000u,
+            /* The gold of the pause text is in the archive glyph bitmaps, so the tint is white. */
+            [MWUI_COLOR_PAUSE_TEXT] = 0xFFFFFFFFu,
+            [MWUI_COLOR_PAUSE_TEXT_DISABLED] = 0xA0E8DABCu,
         },
     /* Spacing in design units of the page: panel padding, row slot, row gap, the slider frame width, the scroll bar and the
      * width range of a centred panel. */
@@ -89,10 +99,10 @@ static void defect(Report *r, const char *fmt, const char *a, const char *b)
 static const char *const k_skin_names[MWUI_SKIN_COUNT] = {
     "none",    "panel",        "button",      "button_focus", "focus_bar", "slider_track", "slider_fill",
     "scroll_track", "tab",     "console",     "console_grip", "frame_inset", "socket",     "sidebar",
-    "backdrop", "scanlines"};
+    "backdrop", "scanlines", "pause_backing"};
 static const char *const k_color_names[MWUI_COLOR_COUNT] = {"text", "text_focus", "text_disabled", "text_shadow",
                                                             "text_subtle", "backdrop_dim", "rim", "fade",
-                                                            "text_top", "text_focus_top"};
+                                                            "pause_tint", "pause_text", "pause_text_disabled"};
 
 int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
 {
@@ -129,6 +139,12 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
     for (int i = 0; i < MWUI_COLOR_COUNT; i++)
         if ((theme->color[i] >> 24) == 0)
             defect(&r, "color %s: fully transparent%s\n", k_color_names[i], "");
+    /* The tint lies over a live match: opaque hides the match and clear is no tint, so both are refused. */
+    if ((theme->color[MWUI_COLOR_PAUSE_TINT] >> 24) == 0xFFu)
+        defect(&r, "color pause_tint: fully opaque%s%s\n", "", "");
+    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++)
+        if (!(theme->skin_pad[i].x >= 0.0f) || !(theme->skin_pad[i].y >= 0.0f))
+            defect(&r, "skin %s: negative pad%s\n", k_skin_names[i], "");
     if (theme->color[MWUI_COLOR_TEXT] == theme->color[MWUI_COLOR_TEXT_FOCUS])
         defect(&r, "color text_focus: same as text%s%s\n", "", "");
     const MwuiSpacing *sp = &theme->spacing;

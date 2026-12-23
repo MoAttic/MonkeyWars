@@ -133,39 +133,3 @@ int mwui_transition_visible(const MwuiTransition *t)
 {
     return t->state != MWUI_CLOSED;
 }
-
-void mwui_sweep_begin(MwuiSweep *s)
-{
-    s->frames_left = MWUI_SWEEP_FRAMES;
-}
-
-int mwui_sweep_step(MwuiSweep *s)
-{
-    if (s->frames_left <= 0)
-        return -1;
-    return --s->frames_left;
-}
-
-void mwui_handoff_begin(MwuiHandoff *h)
-{
-    mwui_sweep_begin(&h->sweep);
-    h->swapped = 0;
-}
-
-int mwui_handoff_step(MwuiHandoff *h, MwuiTransition *from, MwuiTransition *to, int *events)
-{
-    const int frame = mwui_sweep_step(&h->sweep);
-    if (events)
-        *events = 0;
-    if (frame >= 0 && !h->swapped) {
-        /* The first frame is solid: the swap shows nowhere. The outgoing screen ends and the incoming one opens and takes
-         * its first tick in this same call, so it is never a screen of no extent. */
-        mwui_transition_init(from);
-        const int started = mwui_transition_open(to);
-        const int ticked = mwui_transition_step(to);
-        if (events)
-            *events = started | ticked;
-        h->swapped = 1;
-    }
-    return frame;
-}

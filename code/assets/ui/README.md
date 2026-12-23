@@ -12,8 +12,12 @@ This directory is one VFS layer. Its `images/ui` folder holds:
   theme table names. A file of another size is refused at load.
 - `images/ui/buttons/`: the steel cap pack (`atlas.png`, `font.png`, `cap-left.png`, `cap-middle.png`,
   `cap-right.png`) and `data/ui/buttons/atlas.json`, its index. See `images/ui/buttons/README.md`.
-- `font.png`: the text atlas, written by the importer from the game font. It is a grid of 16 columns by 6 rows holding
-  the characters 32 to 127 row by row, every cell the same size. A character outside that range is an error.
+- `fonts/menu_font.png`: the menu text atlas, written by the importer from Font 0 of the menu resource archive, with
+  `fonts/menu_font_1.png` and up for each further style bank (highlight, disabled). Each is a grid of 16 columns by 6
+  rows holding the characters 32 to 127 row by row, every cell the same size. A character outside that range is an
+  error. `data/ui_menu_font.bin` holds the archive record: 96 signed widths, 96 signed baseline offsets, then the
+  letter spacing, line height, vertical offset and bank count as little endian 16 bit values. A missing file refuses to
+  boot the menu. The HUD keeps `fonts/hud_font.png`.
 
 ## The skins
 

@@ -1,0 +1,416 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/*
+ * The results slice as UI_Scene trees: screen 17 for one to four seated players at every size of the test matrix, the
+ * model preview box that keeps its 4 to 3 aspect, the screen 20 banner alpha sequence and overlay tree, the Controller Pak row
+ * of the trial path and its absence in a multiplayer match, the opening sweep, the badge frames, and the proof that no
+ * countdown symbol remains in the slice sources.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "motech/status.h"
+#include "test_check.h"
+#include "test_matrix.h"
+#include "ui/screens/match_ids.h"
+#include "ui/screens/results_screens.h"
+#include "ui/ui_screen.h"
+
+enum { MAX_DEFS = 16 };
+
+static UI_ScreenDef s_defs[MAX_DEFS];
+static int s_def_count;
+static ResultsView s_view;
+
+/**
+ * Captures a registration instead of keeping a registry.
+ * @param def The screen definition.
+ * @return MOTECH_ERR_EXISTS for a second definition of one owner, else MOTECH_OK.
+ */
+int UI_ScreenRegister(const UI_ScreenDef *def) {
+    for (int i = 0; i < s_def_count; i++) {
+        if (s_defs[i].owner == def->owner) {
+            return MOTECH_ERR_EXISTS;
+        }
+    }
+    Test_Check(s_def_count < MAX_DEFS, "the capture holds the registrations");
+    s_defs[s_def_count++] = *def;
+    return MOTECH_OK;
+}
+
+/**
+ * The fake game snapshot screen 17 reads.
+ * @param view Receives the snapshot.
+ */
+void G_ResultsSnapshot(ResultsView *view) {
+    *view = s_view;
+}
+
+/**
+ * The fake catalogue preparation of the scenario screen.
+ * @return MOTECH_OK.
+ */
+int Setup_Prepare(void) {
+    return MOTECH_OK;
+}
+
+/**
+ * Registers every screen of the slice once.
+ */
+static void registered(void) {
+    if (s_def_count == 0) {
+        UI_ScreensResults();
+        UI_ScreensMatch();
+    }
+    Test_Check(s_def_count > 0, "the screens register");
+}
+
+/**
+ * Finds the captured definition of a screen.
+ * @param owner The screen owner id.
+ * @return The definition.
+ */
+static const UI_ScreenDef *def_of(int owner) {
+    registered();
+    for (int i = 0; i < s_def_count; i++) {
+        if (s_defs[i].owner == owner) {
+            return &s_defs[i];
+        }
+    }
+    Test_Check(false, "screen is registered");
+    return nullptr;
+}
+
+/**
+ * Builds a screen.
+ * @param owner The screen owner id.
+ * @param focus Receives the focus row.
+ * @return The root, which must exist.
+ */
+static const MwuiNode *build(int owner, int *focus) {
+    const UI_ScreenDef *def = def_of(owner);
+    const MwuiNode *root = def->build(def->state, focus);
+    Test_Check(root != nullptr, "screen builds a tree");
+    return root;
+}
+
+/**
+ * Finds a node by id in a tree.
+ * @param node The subtree.
+ * @param id The id to find.
+ * @return The node or nullptr.
+ */
+static const MwuiNode *find(const MwuiNode *node, int id) {
+    if (node->id == id) {
+        return node;
+    }
+    for (int i = 0; i < node->child_count; i++) {
+        const MwuiNode *hit = find(&node->children[i], id);
+        if (hit) {
+            return hit;
+        }
+    }
+    return nullptr;
+}
+
+/**
+ * Counts the nodes of a kind in a tree whose text key starts with a prefix.
+ * @param node The subtree.
+ * @param kind The kind to count.
+ * @param prefix The key prefix, or nullptr for any.
+ * @return The count.
+ */
+static int count_kind(const MwuiNode *node, MwuiKind kind, const char *prefix) {
+    int total = node->kind == kind && (!prefix || (node->text_key && strncmp(node->text_key, prefix, strlen(prefix)) == 0)) ? 1 : 0;
+    for (int i = 0; i < node->child_count; i++) {
+        total += count_kind(&node->children[i], kind, prefix);
+    }
+    return total;
+}
+
+/**
+ * Requires every non image text and value key of a tree to resolve to words.
+ * @param def The screen definition.
+ * @param node The subtree.
+ */
+static void keys_resolve(const UI_ScreenDef *def, const MwuiNode *node) {
+    if (node->kind != MWUI_IMAGE) {
+        if (node->text_key) {
+            Test_Check(def->text(def->state, node->text_key) != nullptr, "every text key resolves");
+        }
+        if (node->value_key) {
+            Test_Check(def->text(def->state, node->value_key) != nullptr, "every value key resolves");
+        }
+    }
+    for (int i = 0; i < node->child_count; i++) {
+        keys_resolve(def, &node->children[i]);
+    }
+}
+
+/**
+ * Seats players in the fake snapshot.
+ * @param seats One to four.
+ * @param trial 1 for the trial path.
+ */
+static void seat(int seats, int trial) {
+    memset(&s_view, 0, sizeof s_view);
+    s_view.seats = seats;
+    s_view.trial = trial;
+    s_view.winner = seats > 1 ? 0 : -1;
+    (void)snprintf(s_view.level, sizeof s_view.level, "Lost Valley");
+    (void)snprintf(s_view.status, sizeof s_view.status, "Hunter");
+    for (int i = 0; i < seats; i++) {
+        (void)snprintf(s_view.seat[i].name, sizeof s_view.seat[i].name, "Player%d", i + 1);
+        s_view.seat[i].rank = i % RESULTS_RANK_COUNT;
+        s_view.seat[i].kills = 10 + i;
+        s_view.seat[i].deaths = 3 + i;
+    }
+}
+
+/**
+ * Solves screen 17 at a window size, the way the scene scales the 426 by 240 design to the window.
+ * @param size The window size.
+ * @param root The tree.
+ * @param boxes Receives the boxes.
+ * @return The box count.
+ */
+static int solve(const TestMatrixSize *size, const MwuiNode *root, MwuiBox *boxes) {
+    const MwuiTheme *theme = mwui_theme_shared();
+    const float scale = fminf((float)size->width / theme->design_w, (float)size->height / theme->design_h);
+    const MwuiRect view = {0.0f, 0.0f, theme->design_w * scale, theme->design_h * scale};
+    const int count = mwui_layout(root, theme, view, scale, boxes, UI_SCENE_MAX_BOXES);
+    Test_Check(count > 0, "the tree solves inside the box budget");
+    return count;
+}
+
+/** One badge row per seated player and every key resolves, at every size of the matrix. */
+static void seats_matrix(void) {
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    const UI_ScreenDef *def = def_of(RESULTS_OWNER_RESULTS);
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+        for (int seats = 1; seats <= RESULTS_MAX_SEATS; seats++) {
+            int focus = 0;
+            seat(seats, 0);
+            const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+            (void)solve(&test_matrix_sizes[s], root, boxes);
+            Test_Check(count_kind(root, MWUI_IMAGE, "rank_badge_") == seats, "one badge row per seated player");
+            Test_Check(focus == RESULTS_ROW_CONTINUE, "the focus starts on CONTINUE");
+            keys_resolve(def, root);
+            Test_Check(strcmp(def->text(def->state, "results.level"), "LOST VALLEY") == 0, "the level name is upper cased");
+            Test_Check(strcmp(def->text(def->state, "results.name.0"), "Player1") == 0, "the seat name shows");
+            Test_Check(strcmp(def->text(def->state, "results.stats.0"), "KILLS 10  DEATHS 3") == 0, "kills and deaths show");
+            Test_Check(count_kind(root, MWUI_LABEL, "results.status") == 1, "the status line shows");
+            Test_Check(count_kind(root, MWUI_BUTTON, nullptr) == 1, "one multiplayer button");
+        }
+    }
+}
+
+/** The winner model box keeps the 4 to 3 preview aspect at every size, 20000x10984, 1337x777 and 419x1999 included. */
+static void viewport_aspect(void) {
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+        for (int seats = 1; seats <= RESULTS_MAX_SEATS; seats++) {
+            int focus = 0;
+            seat(seats, 1);
+            const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+            const int count = solve(&test_matrix_sizes[s], root, boxes);
+            const MwuiBox *view = nullptr;
+            for (int i = 0; i < count; i++) {
+                if (boxes[i].node->id == RESULTS_VIEW_MODEL) {
+                    view = &boxes[i];
+                }
+            }
+            Test_Check(view != nullptr && view->node->kind == MWUI_VIEWPORT, "the winner model viewport is solved");
+            const float w = view->rect.x1 - view->rect.x0;
+            const float h = view->rect.y1 - view->rect.y0;
+            Test_Check(h > 0.0f && fabsf(w / h - 4.0f / 3.0f) < 0.01f, "the viewport keeps the 4 to 3 aspect");
+        }
+    }
+}
+
+/** The banner alpha reads 255 at tick 26, then 225, 195 down to 0 at tick 35, derived from the step and the first frames. */
+static void banner_alpha(void) {
+    Test_Check(Match_BannerAlpha(MATCH_RESULTS_BANNER_FRAME - 1) == 0, "the banner is hidden before its frame");
+    Test_Check(Match_BannerAlpha(MATCH_RESULTS_BANNER_FRAME) == 255, "the banner shows on its frame");
+    Test_Check(Match_BannerAlpha(26) == 255, "255 at tick 26");
+    Test_Check(Match_BannerAlpha(27) == 225, "225 at tick 27");
+    Test_Check(Match_BannerAlpha(28) == 195, "195 at tick 28");
+    for (int tick = MATCH_RESULTS_FADE_FRAME; tick < 40; tick++) {
+        int expected = 255 - MATCH_RESULTS_FADE_STEP * (tick - MATCH_RESULTS_FADE_FRAME);
+        expected = expected < 0 ? 0 : expected;
+        Test_Check(Match_BannerAlpha(tick) == expected, "the fade runs 30 alpha a frame");
+    }
+    Test_Check(Match_BannerAlpha(34) == 15, "15 at tick 34");
+    Test_Check(Match_BannerAlpha(35) == 0, "0 at tick 35");
+    Test_Check(Match_BannerAlpha(36) == 0, "0 stays 0");
+}
+
+/** The overlay holds four viewports at alpha 210, the tie label or the banner, and QUIT GAME. */
+static void overlay_tree(void) {
+    const UI_ScreenDef *def = def_of(MATCH_SCREEN_SCENARIO);
+    int focus = 0;
+    Match_ResultsOverlayBegin(2, "Ana");
+    Test_Check(Match_ResultsOverlayActive() == 1, "the overlay is active");
+    for (int tick = 1; tick <= 40; tick++) {
+        const int steps = Match_ResultsOverlayStep();
+        const int voice = steps & MATCH_RESULTS_STEP_VOICE;
+        const int refresh = steps & MATCH_RESULTS_STEP_REFRESH;
+        Test_Check((voice != 0) == (tick == MATCH_RESULTS_BANNER_FRAME), "the winner voice plays on frame 20 only");
+        Test_Check((refresh != 0) == (tick == MATCH_RESULTS_BANNER_FRAME || tick == 35), "the tree rebuilds when the banner appears or ends");
+        Test_Check(Match_ResultsOverlayBannerAlpha() == Match_BannerAlpha(tick), "the overlay reads the banner alpha");
+        const MwuiNode *root = build(MATCH_SCREEN_SCENARIO, &focus);
+        Test_Check(focus == MATCH_ROW_RESULTS_QUIT, "the focus starts on QUIT GAME");
+        for (int i = 0; i < MATCH_RESULTS_PANELS; i++) {
+            const MwuiNode *panel = find(root, MATCH_VIEW_RESULTS_1 + i);
+            Test_Check(panel != nullptr && panel->kind == MWUI_VIEWPORT, "four model panels");
+        }
+        Test_Check(find(root, MATCH_ROW_RESULTS_QUIT) != nullptr, "the quit row stays");
+        const int banner = count_kind(root, MWUI_LABEL, "match.results.banner");
+        Test_Check(banner == (tick >= MATCH_RESULTS_BANNER_FRAME && tick < 35 ? 1 : 0), "the banner shows from frame 20 until its alpha is 0");
+        Test_Check(count_kind(root, MWUI_LABEL, "match.results.tie") == 0, "no tie label with a winner");
+        keys_resolve(def, root);
+    }
+    Test_Check(strcmp(def->text(def->state, "match.results.banner"), "Ana WINS") == 0, "the banner names the winner");
+    Match_ResultsOverlayEnd();
+    Test_Check(Match_ResultsOverlayActive() == 0, "the overlay ends");
+    Match_ResultsOverlayBegin(-1, nullptr);
+    for (int tick = 1; tick <= 40; tick++) {
+        Test_Check((Match_ResultsOverlayStep() & MATCH_RESULTS_STEP_VOICE) == 0, "a tie plays no winner voice");
+    }
+    const MwuiNode *tie = build(MATCH_SCREEN_SCENARIO, &focus);
+    Test_Check(count_kind(tie, MWUI_LABEL, "match.results.tie") == 1, "a tie shows the tie label");
+    Test_Check(count_kind(tie, MWUI_LABEL, "match.results.banner") == 0, "a tie shows no banner");
+    Match_ResultsOverlayEnd();
+    const MwuiNode *setup = build(MATCH_SCREEN_SCENARIO, &focus);
+    Test_Check(find(setup, MATCH_ROW_ARENA) != nullptr, "the plain setup page shows again after the overlay");
+}
+
+/** The Controller Pak row exists on the trial path and is absent in a multiplayer match. */
+static void pak_row(void) {
+    int focus = 0;
+    seat(1, 1);
+    const MwuiNode *trial = build(RESULTS_OWNER_RESULTS, &focus);
+    Test_Check(find(trial, RESULTS_ROW_PAK) != nullptr, "the trial path offers the Controller Pak row");
+    Test_Check(find(trial, RESULTS_ROW_CONTINUE) != nullptr, "the trial path offers CONTINUE");
+    seat(2, 0);
+    const MwuiNode *match = build(RESULTS_OWNER_RESULTS, &focus);
+    Test_Check(find(match, RESULTS_ROW_PAK) == nullptr, "the multiplayer path has no Controller Pak row");
+    Test_Check(find(match, RESULTS_ROW_CONTINUE) != nullptr, "the multiplayer path offers CONTINUE");
+}
+
+/** The image 103 sweep covers the page one image a tick, then the page shows. */
+static void sweep(void) {
+    int focus = 0;
+    seat(2, 0);
+    Test_Check(ResultsSweep_Active() == 0, "no sweep before the page opens");
+    ResultsSweep_Start();
+    for (int frame = 0; frame < RESULTS_SWEEP_FRAMES; frame++) {
+        Test_Check(ResultsSweep_Active() == 1 && ResultsSweep_Frame() == frame, "the sweep shows its frame");
+        const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+        Test_Check(root->child_count == 1 && root->children[0].kind == MWUI_IMAGE, "the sweep is one image");
+        Test_Check(root->children[0].fit == MWUI_FIT_COVER, "the sweep covers the target");
+        char name[16];
+        (void)snprintf(name, sizeof name, "whoosh_%02d", frame);
+        Test_Check(strcmp(root->children[0].text_key, name) == 0, "the sweep names its frame image");
+        Test_Check(focus == 0, "nothing focuses during the sweep");
+        (void)ResultsSweep_Step();
+    }
+    Test_Check(ResultsSweep_Active() == 0, "the sweep ends after its last frame");
+    const MwuiNode *page = build(RESULTS_OWNER_RESULTS, &focus);
+    Test_Check(find(page, RESULTS_ROW_CONTINUE) != nullptr, "the page shows after the sweep");
+}
+
+/** Rank badges map to frames 0x5F to 0x63 and a rank outside that range refuses the page. */
+static void badges(void) {
+    for (int rank = 0; rank < RESULTS_RANK_COUNT; rank++) {
+        Test_Check(Results_BadgeFrame(rank) == RESULTS_BADGE_FIRST + rank, "a rank names its badge frame");
+    }
+    Test_Check(Results_BadgeFrame(-1) == -1 && Results_BadgeFrame(RESULTS_RANK_COUNT) == -1, "no frame outside the ranks");
+    Test_Check(RESULTS_BADGE_FIRST == 0x5F && RESULTS_BADGE_LAST == 0x63, "the badge frames run 0x5F to 0x63");
+    Test_Check(RESULTS_ALPHA_BADGE == 0x96 && RESULTS_ALPHA_STATUS == 175 && MATCH_RESULTS_PANEL_ALPHA == 210, "the cartridge alphas");
+    int focus = 0;
+    seat(2, 0);
+    s_view.seat[1].rank = RESULTS_RANK_NONE;
+    const MwuiNode *hidden = build(RESULTS_OWNER_RESULTS, &focus);
+    Test_Check(count_kind(hidden, MWUI_IMAGE, "rank_badge_") == 1, "a seat with no rank shows no badge");
+    s_view.seat[1].rank = RESULTS_RANK_COUNT;
+    const UI_ScreenDef *def = def_of(RESULTS_OWNER_RESULTS);
+    Test_Check(def->build(def->state, &focus) == nullptr, "a rank outside the badges refuses the page");
+    seat(0, 0);
+    Test_Check(def->build(def->state, &focus) == nullptr, "a page with no seat refuses");
+}
+
+/**
+ * Reads a source file of the slice whole.
+ * @param relative Path under the source root.
+ * @return A heap copy of the file, which the test requires to exist.
+ */
+static char *slurp(const char *relative) {
+    char path[512];
+    (void)snprintf(path, sizeof path, "%s/%s", RESULTS_SOURCE_ROOT, relative);
+    FILE *file = fopen(path, "rb");
+    Test_Check(file != nullptr, "the slice source opens");
+    fseek(file, 0, SEEK_END);
+    const long size = ftell(file);
+    rewind(file);
+    char *text = calloc((size_t)size + 1, 1);
+    Test_Check(text != nullptr && fread(text, 1, (size_t)size, file) == (size_t)size, "the slice source reads");
+    fclose(file);
+    return text;
+}
+
+/** No countdown symbol or port countdown words remain in any source of the slice. */
+static void no_countdown(void) {
+    static const char *const sources[] = {
+        "code/ui/screens/results_screens.c",
+        "code/ui/screens/results_screens.h",
+        "code/ui/screens/match_screens.c",
+        "code/ui/screens/match_ids.h",
+        "code/game/src/FRONTEND/RESULTS/RESULTS_ACTION.c",
+        "code/game/src/FRONTEND/RESULTS/RESULTS_ACTION.h",
+        "code/game/src/FRONTEND/MATCH_REASON/MATCH_REASON.c",
+        "code/game/src/FRONTEND/MATCH/MATCH.c",
+        "code/game/src/FRONTEND/MATCH/MATCH_INTERNAL.h",
+        "code/game/src/MENU/ROUTER/ROUTER.c",
+    };
+    /* Each needle is split so this file never holds the symbols it audits. */
+    const char *const needles[] = {"Results" "Countdown", "results." "countdown", "Next " "Game", "Next " "game in",
+                                   "results." "next", "RESULTS_CUE_" "MOVE", "RESULTS_CUE_" "CLICK"};
+    for (size_t i = 0; i < sizeof sources / sizeof sources[0]; i++) {
+        char *text = slurp(sources[i]);
+        for (size_t n = 0; n < sizeof needles / sizeof needles[0]; n++) {
+            Test_Check(strstr(text, needles[n]) == nullptr, "the slice holds no countdown symbol");
+        }
+        free(text);
+    }
+}
+
+/**
+ * Runs one case named on the command line.
+ * @param argc Argument count.
+ * @param argv Arguments: the case name.
+ * @return EXIT_SUCCESS when the case passes.
+ */
+int main(int argc, char **argv) {
+    static const struct {
+        const char *name;
+        void (*run)(void);
+    } cases[] = {
+        {"seats_matrix", seats_matrix}, {"viewport_aspect", viewport_aspect}, {"banner_alpha", banner_alpha},
+        {"overlay_tree", overlay_tree}, {"pak_row", pak_row},                 {"sweep", sweep},
+        {"badges", badges},             {"no_countdown", no_countdown},
+    };
+    if (argc != 2) {
+        fprintf(stderr, "usage: test_results_screen <case>\n");
+        return EXIT_FAILURE;
+    }
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        if (strcmp(argv[1], cases[i].name) == 0) {
+            cases[i].run();
+            return EXIT_SUCCESS;
+        }
+    }
+    fprintf(stderr, "unknown case %s\n", argv[1]);
+    return EXIT_FAILURE;
+}

@@ -13,17 +13,23 @@
  * through the VFS by Pack_ImageLoad.
  */
 
-/** The pack path of the font atlas: the menu font, sprite 2 of the world's sprite group. */
-#define UI_FONT_PATH "fonts/font.png"
+/** The pack path of the normal bank of the menu font: Font 0 of the menu resource archive. */
+#define UI_FONT_PATH "fonts/menu_font.png"
 
-/** The pack path of the glyph widths: UI_FONT_COUNT bytes, the inked columns of each character. */
-#define UI_FONT_WIDTHS_PATH "data/ui_font_widths.bin"
+/** The pack path format of the style banks 1 and up of the menu font, taking the bank number. */
+#define UI_FONT_BANK_PATH_FORMAT "fonts/menu_font_%u.png"
 
-/** Optional authentic thin title prompt font exported from menu archive Font 1. */
+/** The pack path of the archive metrics of the menu font, UI_FONT_METRICS_BYTES long. */
+#define UI_FONT_METRICS_PATH "data/ui_menu_font.bin"
+
+/** The thin title prompt font exported from menu archive Font 1: its normal bank. */
 #define UI_PROMPT_FONT_PATH "fonts/prompt_font.png"
 
-/** Optional glyph widths for UI_PROMPT_FONT_PATH. */
-#define UI_PROMPT_FONT_WIDTHS_PATH "data/ui_prompt_font_widths.bin"
+/** The pack path format of the style banks 1 and up of the prompt font. */
+#define UI_PROMPT_FONT_BANK_PATH_FORMAT "fonts/prompt_font_%u.png"
+
+/** The pack path of the archive metrics of the prompt font. */
+#define UI_PROMPT_FONT_METRICS_PATH "data/ui_prompt_font.bin"
 
 /** The pack path of the HUD banner font atlas, sprite 2 of the world's sprite group, and its glyph widths. */
 #define UI_HUD_FONT_PATH "fonts/hud_font.png"
@@ -53,30 +59,32 @@ typedef struct UI_Assets UI_Assets;
 
 /**
  * Loads every picture of the theme.
- * @behavior Reads and decodes the PNG of each skin of the theme, the font atlas, its glyph widths and the two wallpaper
- *           images through the VFS.
- * @invariant A missing file is MOTECH_ERR_NOT_FOUND, a file whose size differs from the theme is MOTECH_ERR_FORMAT.
- *            Nothing is substituted and nothing is returned on failure.
+ * @behavior Reads and decodes the PNG of each skin of the theme, every style bank of the menu font and of the prompt font
+ *           with their archive metrics, and the two wallpaper images through the VFS.
+ * @invariant A missing file is MOTECH_ERR_NOT_FOUND, a file whose size differs from the theme or whose metrics break their
+ *            invariant is MOTECH_ERR_FORMAT. Nothing is substituted and nothing is returned on failure, so a pack without
+ *            the archive menu font refuses to boot the UI.
  */
 int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out);
 
 /**
- * Reads the glyph widths of the font.
- * @behavior Reads UI_FONT_WIDTHS_PATH through the VFS into widths.
- * @invariant A missing file is MOTECH_ERR_NOT_FOUND. A file that is not exactly UI_FONT_COUNT bytes is MOTECH_ERR_FORMAT.
- *            Nothing is written to widths on failure.
+ * Reads the archive metrics of a font.
+ * @behavior Reads the file at path through the VFS and decodes it with UI_FontMetricsDecode.
+ * @invariant A missing file is MOTECH_ERR_NOT_FOUND. A file that is not exactly UI_FONT_METRICS_BYTES, or holds a bad bank
+ *            count or line height, is MOTECH_ERR_FORMAT. Nothing is written to out on failure.
  */
-int UI_AssetsFontWidths(MoTechVfs *vfs, uint8_t widths[UI_FONT_COUNT]);
+int UI_AssetsFontMetrics(MoTechVfs *vfs, const char *path, UI_FontMetrics *out);
 
 /**
  * Wraps pictures the caller owns.
- * @behavior Builds assets over borrowed images, one per skin, the font atlas with its glyph widths and one per wallpaper
- *           art. Used by tests and by a host that decodes the pictures itself.
+ * @behavior Builds assets over borrowed images, one per skin, the font bank atlases with their archive metrics and one per
+ *           wallpaper art. Used by tests and by a host that decodes the pictures itself. It has no prompt font, so
+ *           UI_AssetsPromptFont answers the menu font.
  * @invariant The images outlive the assets. UI_AssetsFree frees nothing but the assets. A skin or art with no pixels is
  *            MOTECH_ERR_NOT_FOUND.
  */
-int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage *font_atlas,
-                    const uint8_t font_widths[UI_FONT_COUNT], const MoTechImage art[UI_ART_COUNT], UI_Assets **out);
+int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage *const font_banks[],
+                    const UI_FontMetrics *font_metrics, const MoTechImage art[UI_ART_COUNT], UI_Assets **out);
 
 /**
  * Adds a borrowed image under a key.
@@ -157,13 +165,14 @@ constexpr int UI_ASSETS_STATIC_FRAMES = 8;
 const MoTechImage *UI_AssetsStatic(const UI_Assets *assets, int frame);
 
 /**
- * The thin title prompt font, falling back to UI_AssetsFont when absent.
+ * The thin title prompt font.
+ * @behavior Returns the archive Font 1 of a loaded set, and the menu font for a set built by UI_AssetsBorrow.
  */
 const UI_Font *UI_AssetsPromptFont(const UI_Assets *assets);
 
 /**
- * The font of the atlas.
- * @behavior Returns the font bound to the atlas.
+ * The menu font.
+ * @behavior Returns the archive Font 0 bound to its style banks.
  * @invariant The font lives as long as the assets.
  */
 const UI_Font *UI_AssetsFont(const UI_Assets *assets);

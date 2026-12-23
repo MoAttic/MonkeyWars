@@ -4,8 +4,10 @@
  */
 #include "MATCH_INTERNAL.h"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/SCREEN_SWITCH.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
 
 extern void Frontend_StartQuickmatchPlayers(int humans);
@@ -86,11 +88,33 @@ static int match_quickmatch(const MwuiAction *action) {
 }
 
 /**
+ * Handles one action of the results overlay of screen 20. Quit ends the overlay and opens the screen the match exit
+ * resolves to: the setup page, or the main menu after a Quickmatch.
+ * @param action Solved menu action.
+ * @return MOTECH_OK or a negative MoTechStatus code.
+ */
+static int match_results_quit(const MwuiAction *action) {
+    if (action->kind != MWUI_ACT_BACK && !(action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_RESULTS_QUIT)) {
+        return MOTECH_OK;
+    }
+    Match_ResultsOverlayEnd();
+    const int screen = Menu_ResolveMatchExitScreen(MATCH_SCREEN_SCENARIO);
+    if (screen == MATCH_SCREEN_SCENARIO) {
+        return UI_ScreenRefresh(MATCH_SCREEN_SCENARIO);
+    }
+    G_ScreenSwitch(screen);
+    return MOTECH_OK;
+}
+
+/**
  * Handles one action of the scenario and arena screen (20).
  * @param action Solved menu action.
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 static int match_scenario(const MwuiAction *action) {
+    if (Match_ResultsOverlayActive()) {
+        return match_results_quit(action);
+    }
     if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_BACK)) {
         Setup_Release();
         return UI_ScreenClose(MATCH_SCREEN_SCENARIO);

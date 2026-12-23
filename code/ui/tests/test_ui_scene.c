@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_ui_scene.c
- * @brief The scene engine, drawn through a recording renderer table: wallpapers, layout centring, lifecycle, fade, focus
- *        bar and input.
+ * @brief The scene engine, drawn through a recording renderer table: wallpapers, layout centring, lifecycle, the queued
+ *        screen change at every matrix size, focus bar and input.
  */
 #include <math.h>
 #include <stdio.h>
@@ -12,6 +12,7 @@
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
 #include "../ui_assets.h"
+#include "ui_test_pack.h"
 #include "../ui_scene.h"
 #include "../ui_text.h"
 
@@ -390,7 +391,7 @@ static void check_square_pixels(const MwuiTheme *theme, const UI_Assets *assets,
     static const float sizes[8][2] = {{1920, 1080}, {2560, 1080}, {3840, 1080}, {1080, 1080},
                                       {1337, 777},  {419, 1999},  {20000, 10984}, {1024, 768}};
     static const MwuiNode root_panel = {.kind = MWUI_PANEL, .id = 70, MWUI_CHILDREN(g_pair_rows)};
-    const uint8_t *font_px = UI_AssetsFont(assets)->atlas->rgba;
+    const uint8_t *font_px = UI_AssetsFont(assets)->banks[0]->rgba;
     float base_h = 0.0f;
     for (int s = 0; s < 8; ++s) {
         const float tw = sizes[s][0], th = sizes[s][1];
@@ -401,15 +402,16 @@ static void check_square_pixels(const MwuiTheme *theme, const UI_Assets *assets,
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the menu draws");
         int glyphs = 0;
-        /* A glyph is drawn in gradient bands that share its x. The bands add up to the glyph, whose edges snap to whole
-         * target pixels, so the vertical scale of the glyph holds to within one target pixel of its height. */
-        float band_dst_h = 0.0f, band_src_h = 0.0f, band_across = 0.0f, band_x = -1.0f, band_src_x = -1.0f;
+        /* A glyph is one quad whose edges snap to whole target pixels. The edge of the width moves by up to one target
+         * pixel over the inked columns, so the vertical scale of the glyph holds to within that error carried down the cell
+         * height and one more pixel of the height itself. */
+        float band_dst_h = 0.0f, band_src_h = 0.0f, band_src_w = 1.0f, band_across = 0.0f, band_x = -1.0f, band_src_x = -1.0f;
         for (int i = 0; i <= rec.count && i <= MAX_DRAWS; ++i) {
             const bool real = i < rec.count && i < MAX_DRAWS;
             const bool glyph = real && rec.log[i].pixels == font_px && rec.log[i].src.w > 0.0f;
             const bool same = glyph && rec.log[i].dst.x == band_x && rec.log[i].src.x == band_src_x;
             if (band_src_h > 0.0f && !same) {
-                Test_Check(fabsf(band_across * band_src_h - band_dst_h) <= 1.0f,
+                Test_Check(fabsf(band_across * band_src_h - band_dst_h) <= 1.0f + band_src_h / band_src_w,
                            "a glyph has the same scale across and down");
                 band_dst_h = band_src_h = 0.0f;
             }
@@ -420,6 +422,7 @@ static void check_square_pixels(const MwuiTheme *theme, const UI_Assets *assets,
             band_x = rec.log[i].dst.x;
             band_src_x = rec.log[i].src.x;
             band_across = rec.log[i].dst.w / rec.log[i].src.w;
+            band_src_w = rec.log[i].src.w;
             band_dst_h += rec.log[i].dst.h;
             band_src_h += rec.log[i].src.h;
         }
@@ -536,8 +539,8 @@ static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, co
                "a live match is dimmed edge to edge");
     UI_SceneSetWorld(false);
 
-    paper.backdrop = UI_BACKDROP_LIVE + 1;
-    Test_Check(!UI_SceneSet(UI_LAYER_HUD, &paper), "a backdrop past live is refused");
+    paper.backdrop = UI_BACKDROP_PAUSE + 1;
+    Test_Check(!UI_SceneSet(UI_LAYER_HUD, &paper), "a backdrop past pause is refused");
     paper.backdrop = -1;
     Test_Check(!UI_SceneSet(UI_LAYER_HUD, &paper), "a negative backdrop is refused");
     UI_SceneClearAll();
@@ -601,8 +604,8 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
                "an empty or out of range layer cannot be dismissed");
     Test_Check(UI_SceneDismiss(UI_LAYER_MENU) && !UI_SceneDismiss(UI_LAYER_MENU), "a dismissal starts once");
     MwuiAction action;
-    Test_Check(!UI_SceneInput(MWUI_IN_UP, 0, 0, &action) && action.kind == MWUI_ACT_NONE,
-               "a closing scene takes no input");
+    Test_Check(UI_SceneInput(MWUI_IN_UP, 0, 0, &action) && action.kind == MWUI_ACT_NONE,
+               "a closing scene drops the input and answers no action");
     for (int tick = 0; tick < MWUI_CLOSE_TICKS; ++tick) {
         UI_SceneTick(&events);
         if (tick == 0)
@@ -618,31 +621,165 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
                    UI_SceneSettled(UI_LAYER_MENU),
                "the seventh tick of a closing clears the scene");
 
-    /* A handoff swaps the scene of a layer in one tick and opens the new one. */
+    /* A queued change closes the scene, holds, then opens the next one: 7 + hold + 7 ticks, the cues 9 ticks apart. */
     static const MwuiNode next_rows[] = {{.kind = MWUI_BUTTON, .id = 95, .text_key = "back"}};
     static const MwuiNode next_root = {.kind = MWUI_PANEL, .id = 94, MWUI_CHILDREN(next_rows)};
     const UI_Scene next = {.root = &next_root, .theme = scene->theme, .design_w = scene->design_w,
-                           .design_h = scene->design_h, .focus_id = 95, .text = words};
-    Test_Check(!UI_SceneHandoff(UI_LAYER_MENU, &next), "a layer with no scene cannot be handed off");
-    Test_Check(open_scene(UI_LAYER_MENU, &opener), "the first scene opens");
-    Test_Check(!UI_SceneHandoff(UI_LAYER_MENU, &(UI_Scene){.root = &next_root}) && !UI_SceneHandoff(UI_LAYER_COUNT, &next),
+                           .design_h = scene->design_h, .focus_id = 95, .backdrop = UI_BACKDROP_BLACK, .text = words};
+    Test_Check(!UI_SceneQueue(UI_LAYER_MENU, &next) && !UI_SceneHeld(UI_LAYER_MENU), "a layer with no scene queues nothing");
+    Test_Check(open_scene(UI_LAYER_MENU, &opener) && UI_SceneHeld(UI_LAYER_MENU), "the first scene opens");
+    Test_Check(!UI_SceneQueue(UI_LAYER_MENU, &(UI_Scene){.root = &next_root}) && !UI_SceneQueue(UI_LAYER_COUNT, &next) &&
+                   !UI_SceneHeld(UI_LAYER_COUNT),
                "a bad next scene and a bad layer are refused");
-    Test_Check(UI_SceneHandoff(UI_LAYER_MENU, &next) && !UI_SceneSettled(UI_LAYER_MENU),
-               "a handoff is pending and the layer is not settled");
+    Test_Check(UI_SceneQueue(UI_LAYER_MENU, &next) && !UI_SceneSettled(UI_LAYER_MENU),
+               "a queued change leaves the layer unsettled");
     UI_SceneRow row;
-    Test_Check(row_of(UI_LAYER_MENU, 1, &row) && !row_of(UI_LAYER_MENU, 94, &row), "the old scene stands until the tick");
-    UI_SceneTick(&events);
-    Test_Check((events & MWUI_EVENT_OPEN_SOUND) != 0 && row_of(UI_LAYER_MENU, 94, &row) && !row_of(UI_LAYER_MENU, 1, &row) &&
-                   UI_SceneFocus(UI_LAYER_MENU) == 95,
-               "the tick swaps the layer to the next scene, opens it and takes its focus");
-    reset(-1);
-    Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the swapped scene draws");
-    Test_Check(bounds(panel_px, &box) > 0, "the incoming scene has extent at once");
-    for (int tick = 1; tick < MWUI_SWEEP_FRAMES + 1; ++tick)
+    Test_Check(row_of(UI_LAYER_MENU, 1, &row) && !row_of(UI_LAYER_MENU, 94, &row), "the old scene stands until the close ends");
+    Test_Check(UI_SceneInput(MWUI_IN_UP, 0, 0, &action) && action.kind == MWUI_ACT_NONE,
+               "a queued change drops the input at once");
+    Test_Check(UI_SceneQueue(UI_LAYER_MENU, &next), "a second change replaces the first");
+    const int switch_ticks = MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS;
+    Test_Check(switch_ticks == 7 + MWUI_SWITCH_HOLD_TICKS + 7, "a switch is a close, a hold and an open");
+    int close_tick = 0, open_tick = 0, close_sounds = 0, open_sounds = 0;
+    for (int tick = 1; tick <= switch_ticks; ++tick) {
+        UI_SceneTick(&events);
+        if ((events & MWUI_EVENT_CLOSE_SOUND) != 0) {
+            close_tick = tick;
+            ++close_sounds;
+        }
+        if ((events & MWUI_EVENT_OPEN_SOUND) != 0) {
+            open_tick = tick;
+            ++open_sounds;
+        }
+        const bool old_stands = tick < MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + 1;
+        Test_Check(row_of(UI_LAYER_MENU, 1, &row) == old_stands && row_of(UI_LAYER_MENU, 94, &row) == !old_stands,
+                   "the old scene stands through the close and the hold, then the next one is up");
+        Test_Check(UI_SceneActive() && (UI_SceneSettled(UI_LAYER_MENU) == (tick == switch_ticks)),
+                   "the layer is held the whole switch and settles on its last tick");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && rec.count > 0 && rec.log[0].pixels == nullptr &&
+                       near(rec.log[0].dst.w, tw, 1e-3f),
+                   "the backdrop draws on every tick of the switch, the hold included");
+        const bool in_hold = tick >= MWUI_CLOSE_TICKS && tick <= MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS;
+        if (in_hold) {
+            Test_Check(bounds(panel_px, &box) == 0 && rec.text_quads == 0, "no panel and no word draws in the hold");
+            Test_Check(UI_SceneInput(MWUI_IN_ACCEPT, 0, 0, &action) && action.kind == MWUI_ACT_NONE,
+                       "the hold drops the input");
+        }
+    }
+    Test_Check(close_sounds == 1 && open_sounds == 1 && close_tick == 1 && open_tick == close_tick + 9 &&
+                   open_tick == 1 + MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS,
+               "the close sound comes on the first tick and the open sound once, nine ticks later");
+    Test_Check((events & MWUI_EVENT_OPENED) != 0 && UI_SceneFocus(UI_LAYER_MENU) == 95, "the next scene opened with its focus");
+    Test_Check(UI_SceneDismiss(UI_LAYER_MENU) && !UI_SceneDismiss(UI_LAYER_MENU), "the next scene dismisses");
+
+    /* A dismissal cancels a queued change, and a layer that is closing takes a scene behind its closing. */
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &opener) && UI_SceneQueue(UI_LAYER_MENU, &next) && UI_SceneDismiss(UI_LAYER_MENU),
+               "a queued change is cancelled by a dismissal");
+    for (int tick = 0; tick < MWUI_CLOSE_TICKS; ++tick)
         UI_SceneTick(nullptr);
-    Test_Check(UI_SceneSettled(UI_LAYER_MENU) && UI_SceneActive(), "the handoff ends with the next scene open");
-    Test_Check(UI_SceneDismiss(UI_LAYER_MENU), "the layer closes after a handoff");
-    Test_Check(!UI_SceneHandoff(UI_LAYER_MENU, &next), "a closing layer cannot be handed off");
+    Test_Check(!UI_SceneActive(), "the cancelled change ends with an empty layer");
+    Test_Check(open_scene(UI_LAYER_MENU, &opener) && UI_SceneDismiss(UI_LAYER_MENU), "a scene starts closing");
+    UI_SceneTick(&events);
+    Test_Check(UI_SceneQueue(UI_LAYER_MENU, &next), "a closing layer takes a scene behind its closing");
+    close_sounds = 0;
+    open_sounds = 0;
+    for (int tick = 2; tick <= switch_ticks; ++tick) {
+        UI_SceneTick(&events);
+        close_sounds += (events & MWUI_EVENT_CLOSE_SOUND) != 0;
+        open_sounds += (events & MWUI_EVENT_OPEN_SOUND) != 0;
+    }
+    Test_Check(close_sounds == 0 && open_sounds == 1 && row_of(UI_LAYER_MENU, 94, &row) && UI_SceneSettled(UI_LAYER_MENU),
+               "a scene queued behind a closing sounds no second close and opens on the same timeline");
+    Test_Check(UI_SceneDismiss(UI_LAYER_MENU), "the layer closes after the change");
+    UI_SceneClearAll();
+
+    /* A dismissal in the hold has nothing left to close: the layer ends at once. */
+    Test_Check(open_scene(UI_LAYER_MENU, &opener) && UI_SceneQueue(UI_LAYER_MENU, &next), "a change queues");
+    for (int tick = 0; tick < MWUI_CLOSE_TICKS; ++tick)
+        UI_SceneTick(nullptr);
+    Test_Check(UI_SceneActive() && !UI_SceneSettled(UI_LAYER_MENU) && UI_SceneDismiss(UI_LAYER_MENU) && !UI_SceneActive(),
+               "a dismissal in the hold clears the layer");
+    UI_SceneClearAll();
+}
+
+/**
+ * Checks that a screen change draws the same fractions at every matrix size and between ticks at any phase: the close
+ * mirrors the open, the hold draws no panel, and no render shows an extent outside the two ticks it stands between.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ * @param scene a scene with a panel root and words
+ * @param panel_px the pixels of the panel skin
+ */
+static void check_switch_sizes(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api,
+                               const UI_Scene *scene, const uint8_t *panel_px)
+{
+    (void)theme;
+    static const double phases[] = {0.0, 0.25, 0.5, 0.75, 1.0};
+    UI_Scene paper = *scene;
+    paper.backdrop = UI_BACKDROP_BLACK;
+    int bad = 0;
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
+        const float tw = (float)test_matrix_sizes[s].width, th = (float)test_matrix_sizes[s].height;
+        UI_SceneClearAll();
+        UI_ScenePhaseSet(1.0);
+        Test_Check(open_scene(UI_LAYER_MENU, &paper), "the scene opens at every matrix size");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the settled scene draws at the size");
+        UI_SceneRow full;
+        MwuiRect box = {0.0f, 0.0f, 0.0f, 0.0f};
+        Test_Check(row_of(UI_LAYER_MENU, 1, &full) && bounds(panel_px, &box) > 0, "the panel is listed and drawn at the size");
+        const float full_w = (full.x1 - full.x0) * tw, full_h = (full.y1 - full.y0) * th;
+        Test_Check(UI_SceneQueue(UI_LAYER_MENU, &paper), "the change queues at the size");
+        /* the oracle: the cartridge's curve through the lifecycle, a close from full, a hold, then an open from nothing */
+        MwuiTransition before, now;
+        mwui_transition_show(&now);
+        (void)mwui_transition_close(&now);
+        before = now;
+        for (int tick = 1; tick <= MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS; ++tick) {
+            before = now;
+            if (tick <= MWUI_CLOSE_TICKS) {
+                (void)mwui_transition_step(&now);
+            } else if (tick == MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + 1) {
+                mwui_transition_init(&before);
+                mwui_transition_init(&now);
+                (void)mwui_transition_open(&now);
+                (void)mwui_transition_step(&now);
+            } else if (tick > MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + 1) {
+                (void)mwui_transition_step(&now);
+            }
+            UI_SceneTick(nullptr);
+            for (size_t p = 0; p < sizeof phases / sizeof phases[0]; ++p) {
+                UI_ScenePhaseSet(phases[p]);
+                const MwuiTransition shown = mwui_transition_at(&before, &now, phases[p]);
+                reset(-1);
+                Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "a tick of the switch draws at the size");
+                box = (MwuiRect){0.0f, 0.0f, 0.0f, 0.0f};
+                const int found = bounds(panel_px, &box);
+                const float width = found ? box.x1 - box.x0 : 0.0f;
+                /* the nine slice of a panel narrower than its borders is not a straight fraction, so the fraction is held
+                 * for a panel the lifecycle test also measures, at a third of its width and above */
+                const bool measured = shown.x >= 0.3f;
+                const float lo = fminf(before.x, now.x), hi = fmaxf(before.x, now.x);
+                const bool width_ok = !measured || near(width, full_w * shown.x, 1.5f);
+                const bool range_ok = !measured || (width >= full_w * lo - 1.5f && width <= full_w * hi + 1.5f);
+                const bool none_ok = shown.x > 0.0f || !found;
+                const bool height_ok = !(measured && shown.y >= 0.3f) || near(box.y1 - box.y0, full_h * shown.y, 1.5f);
+                if (!(width_ok && range_ok && none_ok && height_ok)) {
+                    ++bad;
+                    fprintf(stderr, "size %s tick %d phase %.2f: width %.3f height %.3f, expected %.3f x %.3f of %.3f x %.3f\n",
+                            test_matrix_sizes[s].label, tick, phases[p], (double)width, (double)(found ? box.y1 - box.y0 : 0.0f),
+                            (double)shown.x, (double)shown.y, (double)full_w, (double)full_h);
+                }
+            }
+        }
+        UI_ScenePhaseSet(1.0);
+        Test_Check(UI_SceneSettled(UI_LAYER_MENU), "the switch ends settled at the size");
+    }
+    Test_Check(bad == 0, "the panel is the cartridge's fraction of its full size at every size, tick and phase, and no "
+                         "render shows an extent outside the two ticks it stands between");
     UI_SceneClearAll();
 }
 
@@ -765,50 +902,6 @@ static void check_crt(const UI_Assets *assets, const MoTechRendererApi *api, con
 }
 
 /**
- * Checks the fade cover and its place after every layer.
- * @param theme the theme
- * @param assets the assets
- * @param api the renderer
- * @param scene a scene to draw under the fade
- */
-static void check_fade(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api,
-                       const UI_Scene *scene)
-{
-    UI_SceneClearAll();
-    UI_SceneFade(1.0f);
-    reset(-1);
-    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && rec.count == 1 && rec.log[0].pixels == nullptr &&
-                   rec.log[0].color[3] == 255,
-               "a fade draws with no scene up");
-    Test_Check(open_scene(UI_LAYER_MENU, scene), "a scene sets under the fade");
-    UI_SceneFade(0.0f);
-    reset(-1);
-    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "no fade draws the scene");
-    const int plain = rec.count;
-    UI_SceneFade(0.5f);
-    reset(-1);
-    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && rec.count == plain + 1, "a fade adds one quad");
-    const Draw *last = &rec.log[rec.count - 1];
-    const uint8_t fade_rgb[3] = {(uint8_t)(theme->color[MWUI_COLOR_FADE] >> 16), (uint8_t)(theme->color[MWUI_COLOR_FADE] >> 8),
-                                 (uint8_t)theme->color[MWUI_COLOR_FADE]};
-    Test_Check(last->pixels == nullptr && near(last->dst.x, 0.0f, 1e-3f) && near(last->dst.w, 640.0f, 1e-3f) &&
-                   near(last->dst.h, 480.0f, 1e-3f) && memcmp(last->color, fade_rgb, 3) == 0 && last->color[3] == 128,
-               "the fade quad is last, covers the target and holds the share of its level");
-    UI_SceneFade(7.0f);
-    reset(-1);
-    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && rec.log[rec.count - 1].color[3] == 255,
-               "a level past one is held at one");
-    UI_SceneFade(-3.0f);
-    reset(-1);
-    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && rec.count == plain, "a level below zero draws no cover");
-    UI_SceneFade(NAN);
-    reset(-1);
-    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && rec.count == plain, "a level that is no number draws no cover");
-    UI_SceneFade(0.0f);
-    UI_SceneClearAll();
-}
-
-/**
  * Checks the focus bar under the focused row and its one hertz pulse.
  * @param assets the assets
  * @param api the renderer
@@ -868,9 +961,10 @@ int main(void)
     static uint8_t font_px[(UI_FONT_COLUMNS * FONT_CELL_W) * (UI_FONT_ROWS * FONT_CELL_H) * 4];
     memset(font_px, 255, sizeof font_px);
     const MoTechImage atlas = {UI_FONT_COLUMNS * FONT_CELL_W, UI_FONT_ROWS * FONT_CELL_H, font_px};
-    uint8_t widths[96];
-    memset(widths, FONT_CELL_W, sizeof widths);
-    widths[0] = 0;
+    UI_FontMetrics metrics;
+    ui_test_metrics_fill(&metrics, FONT_CELL_W, FONT_CELL_H);
+    metrics.widths[0] = 0;
+    const MoTechImage *const banks[UI_TEST_FONT_BANKS] = {&atlas, &atlas, &atlas};
 
     static uint8_t rock_px[ROCK_W * ROCK_H * 4], inset_px[INSET_W * INSET_H * 4];
     memset(rock_px, 200, sizeof rock_px);
@@ -890,12 +984,12 @@ int main(void)
         skins[i] = (MoTechImage){(uint32_t)spec->width, (uint32_t)spec->height, skin_px[i]};
     }
     UI_Assets *assets = nullptr;
-    Test_Check(UI_AssetsBorrow(skins, &atlas, widths, art, &assets) == MOTECH_OK && assets, "assets wrap borrowed images");
+    Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK && assets, "assets wrap borrowed images");
     MoTechImage holed[MWUI_SKIN_COUNT];
     memcpy(holed, skins, sizeof holed);
     holed[MWUI_SKIN_TAB].rgba = nullptr;
     UI_Assets *refused = nullptr;
-    Test_Check(UI_AssetsBorrow(holed, &atlas, widths, art, &refused) == MOTECH_ERR_NOT_FOUND && !refused,
+    Test_Check(UI_AssetsBorrow(holed, banks, &metrics, art, &refused) == MOTECH_ERR_NOT_FOUND && !refused,
                "a skin with no pixels is refused and nothing stands in for it");
 
     const MoTechRendererApi api = api_of();
@@ -1082,7 +1176,7 @@ int main(void)
     check_square_pixels(theme, assets, &api);
     check_wallpapers(theme, assets, &api, &scene);
     check_lifecycle(theme, assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
-    check_fade(theme, assets, &api, &scene);
+    check_switch_sizes(theme, assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
     check_crt(assets, &api, &scene, skin_px);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
 
@@ -1128,6 +1222,29 @@ int main(void)
         aspect_draw = rec.log[i].pixels == image_px ? &rec.log[i] : aspect_draw;
     Test_Check(aspect_draw && near(aspect_draw->dst.w / aspect_draw->dst.h, 2.5f, 0.01f),
                "pixel_aspect scales the displayed width of a contained image");
+    UI_SceneClearAll();
+
+    /* A node with an alpha draws its image and its words at that alpha of 255, and a node with none draws opaque. */
+    static const MwuiNode alpha_rows[] = {
+        {.kind = MWUI_IMAGE, .id = 48, .text_key = "portrait", .min_w = 40, .min_h = 40, .alpha = 0x96},
+        {.kind = MWUI_LABEL, .id = 0, .text_key = "title", .alpha = 175},
+    };
+    static const MwuiNode alpha_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(alpha_rows)};
+    const UI_Scene alpha_scene = {.root = &alpha_root, .theme = theme, .design_w = theme->design_w,
+                                  .design_h = theme->design_h, .text = words};
+    Test_Check(open_scene(UI_LAYER_MENU, &alpha_scene), "an alpha scene sets");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the alpha scene draws");
+    bool saw_image_alpha = false, saw_glyph_alpha = false, saw_opaque_glyph = false;
+    for (int i = 0; i < rec.count; ++i) {
+        saw_image_alpha = saw_image_alpha || (rec.log[i].pixels == image_px && rec.log[i].color[3] == 0x96);
+        saw_glyph_alpha = saw_glyph_alpha || (rec.log[i].pixels == font_px && rec.log[i].color[0] == 255 &&
+                                              rec.log[i].color[3] == 175);
+        saw_opaque_glyph = saw_opaque_glyph || (rec.log[i].pixels == font_px && rec.log[i].color[0] == 255 &&
+                                                rec.log[i].color[3] == 255);
+    }
+    Test_Check(saw_image_alpha, "an image node draws at its alpha");
+    Test_Check(saw_glyph_alpha && !saw_opaque_glyph, "a label node draws its glyphs at its alpha");
     UI_SceneClearAll();
 
     UI_AssetsFree(assets);

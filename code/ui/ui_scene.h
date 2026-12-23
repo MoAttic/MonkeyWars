@@ -48,7 +48,7 @@ typedef struct UI_Scene {
  * rock zoomed to cover with one uniform scale, centred across and biased down, with its inset image on it. LOADOUT is the
  * dark steel of a loadout bay. LIVE dims the match behind the menu, or is ROCK when no world is behind it. PAUSE lays the
  * measured tint of the cartridge's pause panel over the whole target and over the match, never the rock. A pause scene
- * draws no skin but its panels, no focus bar and no CRT, and its rows draw white at a fixed alpha.
+ * draws no skin but its panels, its rows draw from the white bank and the focused row sits on a flat bar.
  */
 enum {
     UI_BACKDROP_BLACK = 0,
@@ -102,9 +102,8 @@ typedef enum UI_ConsolePart {
  * @param target_h the target height in pixels
  * @param wide true for the symmetric frame
  * @param part the part
- * @param out receives the box, right and bottom exclusive
- * @return true for a part this kind has and a box with area, false for a target with no area, a part the asymmetric frame
- *         lacks or a box that rounds to nothing
+ * @param out receives the box, right and bottom exclusive. A part with no pixel is an empty box.
+ * @return true for a part this kind has, false for a target with no area or a part the asymmetric frame lacks
  */
 bool UI_ConsoleBox(float target_w, float target_h, bool wide, UI_ConsolePart part, MwuiRect *out);
 
@@ -121,7 +120,8 @@ bool UI_ConsoleBox(float target_w, float target_h, bool wide, UI_ConsolePart par
  * @param boxes receives the boxes in tree order
  * @param capacity the capacity of boxes
  * @param scale receives the pixels per design unit
- * @return the box count, or -1 for a tree that does not solve, one with more viewports than bays or a capacity too small
+ * @return the box count, 0 for a target whose screen column holds no pixel, or -1 for a tree that does not solve, one with
+ *         more viewports than bays or a capacity too small
  */
 int UI_ConsoleSolve(const MwuiNode *root, const MwuiTheme *theme, float design_h, bool wide, float target_w,
                     float target_h, MwuiBox *boxes, int capacity, float *scale);
@@ -145,6 +145,14 @@ constexpr int UI_SCENE_MAX_BOXES = 256;
  *            size of zero.
  */
 bool UI_SceneSet(int layer, const UI_Scene *scene);
+
+/**
+ * Sets the scene of a layer standing open.
+ * @behavior Replaces any scene of that layer with no closing, no hold and no sound, at full extent, with the focus at
+ *           focus_id. Events the layer had not reported yet are dropped.
+ * @invariant False as for UI_SceneSet.
+ */
+bool UI_SceneShow(int layer, const UI_Scene *scene);
 
 /**
  * Updates the scene of a layer in place without restarting its opening transition.
@@ -188,7 +196,7 @@ void UI_SceneTick(int *events);
 
 /**
  * Sets how far through the menu tick up now the next UI_SceneEmit draws.
- * @behavior Every emit draws the panel curves, the focus pulse and the CRT at the blend of the tick before and the newest
+ * @behavior Every emit draws the panel curves and the focus pulse at the blend of the tick before and the newest
  *           tick at this phase, so a render at any rate moves the menus smoothly while the ticks keep their authored speed.
  *           The phase is 1 until it is set, which draws the newest tick as it stands.
  * @param phase 0 for the tick before to 1 for the newest tick, clamped, a value that is not a number counts as 0
@@ -340,27 +348,5 @@ void UI_SceneSetWorld(bool live);
  *            substituted.
  */
 int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w, float target_h);
-
-/** What the CRT of a menu shows at one menu tick. */
-typedef struct UI_CrtPhase {
-    int static_frame;     /* the frame of the static grain, 0 to UI_ASSETS_STATIC_FRAMES - 1 */
-    float scan_roll;      /* how far the scanlines have crawled down one pitch, 0 up to but not including 1 */
-    uint8_t glass_alpha;  /* the opacity of the amber glass over the wallpaper, 0 to 255 */
-} UI_CrtPhase;
-
-/**
- * Gives the CRT of the menus at a menu tick.
- * @behavior The static changes its grain every other tick, the scanlines crawl one pitch down in four seconds and the
- *           amber glass breathes once in four seconds, at 60 menu ticks a second. Pure: the same tick gives the same phase.
- * @param ticks the menu ticks since the first UI_SceneTick
- * @return the phase
- */
-UI_CrtPhase UI_SceneCrtPhase(double ticks);
-
-/**
- * The menu ticks UI_SceneTick has counted, which UI_SceneEmit gives UI_SceneCrtPhase.
- * @return the count
- */
-unsigned UI_SceneTicks(void);
 
 #endif

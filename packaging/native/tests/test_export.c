@@ -1090,8 +1090,50 @@ static void put_glyph(uint8_t *table, char ch, unsigned bitmap, int width, int h
 }
 
 /**
+ * Checks one pixel of an exported font atlas.
+ * @param file The atlas PNG.
+ * @param x The column.
+ * @param y The row.
+ * @param rgba The expected red, green, blue and alpha.
+ * @param what The check's name.
+ */
+static void font_pixel(const CapturedFile *file, uint32_t x, uint32_t y, const uint8_t rgba[4], const char *what)
+{
+    InstPng png;
+    Test_Check(file && !inst_png_read(file->bytes, file->size, &png) && png.type == INST_PNG_RGBA && png.depth == 8 &&
+                   x < png.width && y < png.height,
+               "the atlas decodes");
+    Test_Check(!memcmp(png.rows + (size_t)y * png.stride + 4 * (size_t)x, rgba, 4), what);
+    inst_png_free(&png);
+}
+
+/**
+ * Checks that a font atlas has only clear and opaque pixels and a bright opaque fill.
+ * @param file The atlas PNG.
+ */
+static void font_fill(const CapturedFile *file)
+{
+    InstPng png;
+    Test_Check(file && !inst_png_read(file->bytes, file->size, &png) && png.type == INST_PNG_RGBA && png.depth == 8,
+               "bank 0 decodes");
+    size_t opaque = 0, bright = 0, partial = 0;
+    for (uint32_t y = 0; y < png.height; ++y)
+        for (uint32_t x = 0; x < png.width; ++x) {
+            const uint8_t *p = png.rows + (size_t)y * png.stride + 4 * (size_t)x;
+            partial += p[3] != 0 && p[3] != 255;
+            opaque += p[3] == 255;
+            bright += p[3] == 255 && p[0] >= 200;
+        }
+    printf("menu font bank 0: %zu opaque, %zu bright, %zu partly clear pixels\n", opaque, bright, partial);
+    Test_Check(!partial, "a font pixel is clear or opaque");
+    Test_Check(opaque && bright * 8 > opaque, "bank 0 holds a bright opaque fill");
+    inst_png_free(&png);
+}
+
+/**
  * A synthetic archive of two fonts. Font 0 has three style banks, a line height of 20, a letter spacing of 3 and a vertical
  * offset of 2. Font 1 has one bank and a line height of 12. Each bank has its own palette: nibble 15 is white, red or green.
+ * Bank 0 makes index 1 opaque white, banks 1 and 2 and Font 1 leave its alpha bit clear.
  */
 static void archive_fonts(void)
 {
@@ -1125,11 +1167,17 @@ static void archive_fonts(void)
     put_be16(header + CHAR_DATA + 32 + 2 * 15, 0xF801u);
     put_be16(header + CHAR_DATA + 64 + 2 * 15, 0x07C1u);
     put_be16(header + CHAR_DATA + 96 + 2 * 15, 0xFFFFu);
+    put_be16(header + CHAR_DATA, 0xFFFFu); /* index 0 stays clear whatever its word holds */
+    put_be16(header + CHAR_DATA + 2, 0xFFFFu);
+    put_be16(header + CHAR_DATA + 32 + 2, 0xFFFEu);
+    put_be16(header + CHAR_DATA + 64 + 2, 0xFFFEu);
+    put_be16(header + CHAR_DATA + 96 + 2, 0xFFFEu);
     put_glyph(header + FONT_DATA, 'P', 256, 7, 6, 8, -6);
     put_glyph(header + FONT_DATA, ' ', 0, 5, 0, 0, 0); /* a space advances and inks nothing */
     put_glyph(header + FONT_DATA + 768, 'P', 128, 7, 6, 8, -6);
-    memset(header + CHAR_DATA + 256, 0xF1, 128); /* nibble 15 (solid core) beside nibble 1 (soft edge) */
+    memset(header + CHAR_DATA + 256, 0xF1, 128); /* palette index 15 beside index 1 */
     memset(header + CHAR_DATA + 128, 0xF1, 128);
+    header[CHAR_DATA + 256 + 4] = 0x01; /* the second row of Font 0's P opens with index 0, then index 1 */
     (void)mkdir("export_work", 0755);
     capture_reset();
     Test_Check(!inst_images_export_menu_font("export_work", rom, sizeof rom, capture_write), "the archive menu font exports");
@@ -1146,6 +1194,16 @@ static void archive_fonts(void)
     Test_Check(bank0 && bank1 && bank2 && (bank0->size != bank1->size || memcmp(bank0->bytes, bank1->bytes, bank0->size)) &&
                    (bank1->size != bank2->size || memcmp(bank1->bytes, bank2->bytes, bank1->size)),
                "each bank carries its own palette");
+    static const uint8_t white[4] = {255, 255, 255, 255}, faded[4] = {255, 255, 255, 0}, clear[4] = {0, 0, 0, 0},
+                         red[4] = {255, 0, 0, 255};
+    /* P is cell 48 of 16 columns: its cell starts at column 0 of row 3, 60 pixels down */
+    font_pixel(bank0, 0, 60, white, "word 0xFFFF at index 15 is opaque");
+    font_pixel(bank0, 1, 60, white, "word 0xFFFF at index 1 is opaque");
+    font_pixel(bank0, 0, 61, clear, "index 0 is clear");
+    font_pixel(bank0, 1, 61, white, "index 1 after index 0 is opaque");
+    font_pixel(bank1, 0, 60, red, "bank 1 draws its own index 15");
+    font_pixel(bank1, 1, 60, faded, "word 0xFFFE is clear");
+    font_pixel(bank2, 1, 60, faded, "word 0xFFFE is clear in bank 2");
     Test_Check(metrics && metrics->size == 200 && metrics->bytes['P' - 32] == 7 && metrics->bytes[0] == 5 &&
                    metrics->bytes[96 + 'P' - 32] == (uint8_t)-6 && metrics->bytes[192] == 3 && metrics->bytes[193] == 0 &&
                    metrics->bytes[194] == 20 && metrics->bytes[196] == 2 && metrics->bytes[198] == 3,
@@ -1159,6 +1217,9 @@ static void archive_fonts(void)
                    prompt_metrics->bytes['P' - 32] == 7 && prompt_metrics->bytes[198] == 1 &&
                    !capture_find("/fonts/prompt_font_1.png"),
                "Font 1 is the 192 by 72 prompt font atlas with its 200 byte metrics");
+    /* the same cell in Font 1's 12 pixel grid starts 36 pixels down */
+    font_pixel(prompt_png, 0, 36, white, "Font 1 index 15 is opaque");
+    font_pixel(prompt_png, 1, 36, faded, "Font 1 takes its alpha from bit 0 too");
     Test_Check(!capture_find("/fonts/font.png") && !capture_find("/data/ui_font_widths.bin") &&
                    !capture_find("/fonts/hud_font.png"),
                "the archive fonts leave the HUD font alone and write no sprite 2 menu font");
@@ -1458,6 +1519,7 @@ int main(int argc, char **argv)
     Test_Check(mfont && mfont->size > 500 && !memcmp(mfont->bytes, "\x89PNG", 4) && mmetrics && mmetrics->size == 200 &&
                    mmetrics->bytes[198] >= 1 && mmetrics->bytes[198] <= 8 && mmetrics->bytes[194] > 0,
                "archive menu font 0 and its 200 byte metrics export");
+    font_fill(mfont);
     printf("menu font: %d banks, line height %d, spacing %d, vertical offset %d\n", mmetrics ? mmetrics->bytes[198] : 0,
            mmetrics ? mmetrics->bytes[194] : 0, mmetrics ? (int8_t)mmetrics->bytes[192] : 0,
            mmetrics ? (int8_t)mmetrics->bytes[196] : 0);

@@ -3,7 +3,8 @@
  * @module The one pending match request of the console commands, and the match spec conversions.
  *
  * A console command (map, demo) asks for a match here. The frontend takes it once per frame through Runner_TakeMatch
- * (PORT/RUNNER_MATCH.H), which asks Runner_TakeConsoleMatch before the scenario runner's own request.
+ * (PORT/RUNNER_MATCH.H), which asks Runner_TakeConsoleMatch before the scenario runner's own request. The endmatch
+ * command asks for the end of the round here, and the round takes it through Runner_TakeRoundEnd.
  */
 #ifndef RAGE_RUNNER_MATCH_H
 #define RAGE_RUNNER_MATCH_H
@@ -61,6 +62,21 @@ void Runner_CancelMatch(void);
  * @return 1 once per request when it was taken, else 0.
  */
 int Runner_TakeConsoleMatch(int owner, RunnerMatch *match);
+
+/**
+ * The endmatch command asks the running round to end as its time limit does. Any thread.
+ * @param in_play True while a match is in play.
+ * @param err Receives the reason of a refusal.
+ * @param err_size Size of err.
+ * @return True when the request is pending, false with the reason in err outside a match.
+ */
+bool Runner_RequestRoundEnd(bool in_play, char *err, size_t err_size);
+
+/**
+ * The round's side of the endmatch request.
+ * @return 1 once per request, else 0.
+ */
+int Runner_TakeConsoleRoundEnd(void);
 
 #ifdef __cplusplus
 }

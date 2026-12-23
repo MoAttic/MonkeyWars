@@ -322,10 +322,6 @@ static void new_node_kinds(void)
 static void backdrop_skins(void)
 {
     const MwuiTheme *t = mwui_theme_shared();
-    const MwuiSkinSpec *spec = mwui_theme_skin(t, MWUI_SKIN_SCANLINES);
-    Test_Check(spec && spec->pack_path && spec->width > 0 && spec->height > 0 && spec->tile != 0 &&
-                   spec->inset_left == 0 && spec->inset_top == 0,
-               "the scanline skin has a pack path, a size and tiles with no border");
     Test_Check(t->design_w > 0.0f && t->design_h > 0.0f, "the theme names the design size the screens are laid for");
     Test_Check(mwui_theme_skin(t, MWUI_SKIN_FOCUS_BAR) != NULL, "the theme holds the focus bar skin");
     Test_Check(t->spacing.panel_min_w > 0.0f && t->spacing.panel_max_w > t->spacing.panel_min_w,
@@ -411,6 +407,11 @@ static void cap_and_fit_nodes(void)
     static const MwuiNode page = {.kind = MWUI_PANEL, MWUI_CHILDREN(rows)};
     Test_Check(mwui_layout(&page, t, (MwuiRect){0, 0, 300, 200}, 1.0f, boxes, 4) == 3, "a panel of a cap and an image is three boxes");
     Test_Check(!boxes[1].focusable && mwui_node_skin(&rows[0]) == MWUI_SKIN_NONE, "a keycap takes no focus and wears no skin");
+    static const MwuiNode fill = {.kind = MWUI_FILL, .id = 9};
+    MwuiBox filled[1];
+    Test_Check(mwui_layout(&fill, t, (MwuiRect){0, 0, 30, 20}, 1.0f, filled, 1) == 1 && !filled[0].focusable &&
+                   mwui_node_skin(&fill) == MWUI_SKIN_NONE,
+               "a fill takes no focus and wears no skin");
     Test_Check(boxes[1].rect.y1 - boxes[1].rect.y0 >= 14.0f - 1e-3f, "a keycap keeps its minimum height");
     Test_Check(rows[0].fit == MWUI_FIT_CONTAIN && rows[1].fit == MWUI_FIT_COVER && rows[0].stretch == 0,
                "an image fits by containing unless it asks to cover and a node stretches only when it asks");

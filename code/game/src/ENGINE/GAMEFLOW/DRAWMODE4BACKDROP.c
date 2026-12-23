@@ -18,6 +18,8 @@
 #include "RENDER/TIMED_SESSION_TRANSITIONS.H"
 #include "RENDER/DRAWMODE4BACKDROP.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
+#include "ui/screens/title_state.h"
+#include "ui/ui_screen.h"
 
 /* Clears the map-view-active flag, emits a set-color-image display list command for the current frame
  * buffer, then draws image 0x389 scaled to fill the screen dimensions over the image's returned width
@@ -143,7 +145,10 @@ void Session_InitializeMode8Scene(void *owner) {
     g_gameSettings.counters.transitionActive = 0;
     if (!G_BootSkip()) G_SequenceEnd();
 #line 111
-    G_ScreenSwitch(24);
+    /* The veil is opaque on this tick, so the press page replaces whatever stands with no screen change of its own. */
+    const int cut = UI_ScreenCut(TITLE_OWNER_PRESS, UI_CUT_SETTLED);
+    if (cut != MOTECH_OK) G_Fatal("the title mode could not cut to the press page: status %d", cut);
+    TitleWhoosh_Reset();
     if (G_BootSkip()) {
         /* A skipped intro takes the title's press itself and lands on the main menu. */
         const int status = G_MenuTitleSkip();

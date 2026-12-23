@@ -98,6 +98,8 @@ static const SysCvarRow table[] = {
     TOGGLE("g_fragTagBug", "0"),
     TOGGLE("g_flyoverRun", "0"),
     TOGGLE("g_skipIntro", "0"),
+    /* The match seed, 0 for none. Not archived, so a seeded run leaves no seed in config.cfg. */
+    {"g_rngSeed", "0", 0, SYS_KIND_RANGE, 0, 2147483647, nullptr},
     {"g_language", "en", ARCHIVE, SYS_KIND_LANGUAGE, 0, 0, nullptr},
     TOGGLE("g_censoredModels", "0"),
     {"g_baseVersion", "", ARCHIVE, SYS_KIND_BASE_VERSION, 0, 0, nullptr},
@@ -139,9 +141,9 @@ static bool number_in_range(const char *text, long min, long max) {
         ++at;
     }
     size_t digits = 0;
-    long number = 0;
+    long long number = 0; /* ten digits do not fit a 32 bit long */
     for (; at[digits]; ++digits) {
-        if (at[digits] < '0' || at[digits] > '9' || digits >= 9)
+        if (at[digits] < '0' || at[digits] > '9' || digits >= 10)
             return false;
         number = number * 10 + (at[digits] - '0');
     }

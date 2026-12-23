@@ -495,6 +495,10 @@ int Runner_TakeCheats(void)
 
 int Runner_TakeRoundEnd(int kind)
 {
+    if (kind == RUNNER_END_TIME_UP && Runner_TakeConsoleRoundEnd()) {
+        fprintf(stderr, "runner: round end taken (endmatch)\n");
+        return 1;
+    }
     if (!run.scenario || run.script.round_end_requested != kind) return 0;
     run.script.round_end_requested = RUNNER_END_NONE;
     fprintf(stderr, "runner: round end taken (%s) at poll %ld\n", kind == RUNNER_END_WIN ? "win" : "time up",

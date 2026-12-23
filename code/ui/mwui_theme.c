@@ -22,8 +22,6 @@ static const MwuiTheme k_shared = {
             [MWUI_SKIN_SIDEBAR] = {"textures/ui/sidebar.png", 80, 80, 20, 20, 20, 20, MWUI_FRAME_TEXEL, MWUI_TILE_EDGES},
             /* One column of 8 texel tiles, 1080 texels tall: the whole design height at one texel to one pixel at 1080 lines. */
             [MWUI_SKIN_BACKDROP] = {"textures/ui/backdrop.png", 8, 1080, 0, 0, 0, 0, MWUI_FRAME_TEXEL, MWUI_TILE_CENTRE_X},
-            /* Two dark texel rows and two clear rows: a 4 texel pitch, 4 px at 1080 lines, edge to edge. */
-            [MWUI_SKIN_SCANLINES] = {"textures/ui/scanlines.png", 4, 4, 0, 0, 0, 0, MWUI_FRAME_TEXEL, MWUI_TILE_CENTRE_Y},
             [MWUI_SKIN_BUTTON] = {"textures/ui/button.png", 48, 24, 8, 8, 4, 4, 0.5f, 0},
             [MWUI_SKIN_BUTTON_FOCUS] = {"textures/ui/button_focus.png", 48, 24, 8, 8, 4, 4, 0.5f, 0},
             /* The highlight bar under a focused row: a 12 texel strip, so one texel is half a design unit of the row. */
@@ -49,12 +47,13 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_BACKDROP_DIM] = 0x80000000u,
             [MWUI_COLOR_RIM] = 0xFFDA9822u,
             [MWUI_COLOR_FADE] = 0xFF000000u,
-            /* Measured from the US rev 1 archive: page 1, panel widget 59, its gradient child, all four corners
-             * 0xC8000000 (black, alpha 200). */
-            [MWUI_COLOR_PAUSE_TINT] = 0xC8000000u,
+            /* Measured on v1.0.40: the archive's panel 59 corners are alpha 200 and the panel alpha of 127 of 255
+             * scales them, so the match keeps 0.61 of its light. */
+            [MWUI_COLOR_PAUSE_TINT] = 0x63000000u,
             /* The gold of the pause text is in the archive glyph bitmaps, so the tint is white. */
             [MWUI_COLOR_PAUSE_TEXT] = 0xFFFFFFFFu,
             [MWUI_COLOR_PAUSE_TEXT_DISABLED] = 0xA0E8DABCu,
+            [MWUI_COLOR_PAUSE_FOCUS] = 0x15FFFFFFu,
         },
     /* Spacing in design units of the page: panel padding, row slot, row gap, the slider frame width, the scroll bar and the
      * width range of a centred panel. */
@@ -99,10 +98,11 @@ static void defect(Report *r, const char *fmt, const char *a, const char *b)
 static const char *const k_skin_names[MWUI_SKIN_COUNT] = {
     "none",    "panel",        "button",      "button_focus", "focus_bar", "slider_track", "slider_fill",
     "scroll_track", "tab",     "console",     "console_grip", "frame_inset", "socket",     "sidebar",
-    "backdrop", "scanlines", "pause_backing"};
+    "backdrop", "pause_backing"};
 static const char *const k_color_names[MWUI_COLOR_COUNT] = {"text", "text_focus", "text_disabled", "text_shadow",
                                                             "text_subtle", "backdrop_dim", "rim", "fade",
-                                                            "pause_tint", "pause_text", "pause_text_disabled"};
+                                                            "pause_tint", "pause_text", "pause_text_disabled",
+                                                            "pause_focus"};
 
 int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
 {

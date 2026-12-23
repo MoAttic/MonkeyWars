@@ -234,8 +234,8 @@ static void forget_cues(void)
 }
 
 /**
- * Checks one engine rate: a screen change of an open screen spans 16 built frames however fast the engine ticks, the close
- * sound comes on the first and the open sound nine frames later, and the input of the close and the hold is dropped while
+ * Checks one engine rate: a screen change of an open screen spans 17 built frames however fast the engine ticks, the close
+ * sound comes on the first and the open sound ten frames later, and the input of the close and the hold is dropped while
  * the queued open still fires.
  * @param rate the matrix rate
  * @param user unused
@@ -267,19 +267,19 @@ static int check_switch_at_rate(const TestMatrixRate *rate, void *user)
         }
     }
     const int span = MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS;
-    Test_Check(g_frame == span && span == 16, "the switch takes 16 built frames at the rate");
-    Test_Check(dropped == 2 && g_cue_close == 1 && g_cue_open == 1 && g_cue_close_frame == 1 && g_cue_open_frame == 10 &&
+    Test_Check(g_frame == span && span == 17, "the switch takes 17 built frames at the rate");
+    Test_Check(dropped == 2 && g_cue_close == 1 && g_cue_open == 1 && g_cue_close_frame == 1 && g_cue_open_frame == 11 &&
                    g_cue_open_frame - g_cue_close_frame == 1 + MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS - 1,
-               "the close sound comes first and the queued open sound fires nine frames later");
+               "the close sound comes first and the queued open sound fires ten frames later");
     Test_Check(g_cue_leave == 0, "the close half of a switch sounds no focus tick");
-    /* the wall time: 16 frames of two retraces at 60 a second, 533 ms, to within the engine tick and one frame. An engine
-     * slower than 30 Hz builds one frame a tick at most, so its switch lasts 16 of its ticks. */
+    /* the wall time: 17 frames of two retraces at 60 a second, 567 ms, to within the engine tick and one frame. An engine
+     * slower than 30 Hz builds one frame a tick at most, so its switch lasts 17 of its ticks. */
     const double seconds = (double)ticks / (double)rate->hz;
     const double built = (double)span * (double)GAME_FRAME_MIN_RETRACES / GAME_RETRACE_HZ;
     const double slowest = fmax(built, (double)span / (double)rate->hz);
     Test_Check(seconds >= built - 1.0 / (double)rate->hz - 1e-9 &&
                    seconds <= slowest + 2.0 / (double)rate->hz + (double)GAME_FRAME_MIN_RETRACES / GAME_RETRACE_HZ,
-               "the switch lasts 533 ms at the 2 retrace frame, derived from the rate");
+               "the switch lasts 567 ms at the 2 retrace frame, derived from the rate");
     Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0.0f, 0.0f) == MOTECH_OK && g_actions == actions + 1 && g_last_owner == OWNER_SIDE,
                "the opened screen takes the input again");
     return 0;
@@ -372,6 +372,77 @@ static void check_leave_cue(void)
     for (int i = 0; i < 20; ++i)
         (void)built_frame();
     Test_Check(g_cue_open == 1 && g_cue_close == 0 && g_cue_leave == 0, "an opening on an empty layer sounds 3703 only");
+    UI_ScreenReset();
+}
+
+/** The states a layer can be in when a cut reaches it. */
+typedef enum { BEFORE_EMPTY, BEFORE_SETTLED, BEFORE_OPENING, BEFORE_CLOSING, BEFORE_HOLDING, BEFORE_QUEUED, BEFORE_COUNT } Before;
+
+/**
+ * Puts the menu layer in one state.
+ * @param before the state
+ */
+static void reach(Before before)
+{
+    UI_ScreenReset();
+    if (before == BEFORE_EMPTY)
+        return;
+    Test_Check(UI_ScreenOpen(OWNER_MAIN) == MOTECH_OK, "a screen opens before the cut");
+    if (before == BEFORE_OPENING)
+        return;
+    Test_Check(settle() == MOTECH_OK, "the screen settles before the cut");
+    if (before == BEFORE_SETTLED)
+        return;
+    if (before == BEFORE_CLOSING) {
+        Test_Check(UI_ScreenClose(OWNER_MAIN) == MOTECH_OK, "the screen starts closing");
+        return;
+    }
+    Test_Check(UI_ScreenOpen(OWNER_BAR) == MOTECH_OK, "a change queues");
+    if (before == BEFORE_HOLDING)
+        for (int i = 0; i < MWUI_CLOSE_TICKS + 1; ++i)
+            (void)built_frame();
+}
+
+/**
+ * Checks a cut from every state: the layer holds only the new screen at once, SETTLED sounds nothing and stands open,
+ * OPENING sounds 3703 once, and the game hears every close and the open.
+ */
+static void check_cut(void)
+{
+    static const UI_CutHow hows[] = {UI_CUT_SETTLED, UI_CUT_OPENING};
+    for (int h = 0; h < 2; ++h) {
+        for (int b = BEFORE_EMPTY; b < BEFORE_COUNT; ++b) {
+            reach((Before)b);
+            const int held = b == BEFORE_EMPTY || b == BEFORE_CLOSING ? 0 : (b >= BEFORE_HOLDING ? 2 : 1);
+            const int closed = g_closed_count, opened = g_opened_count;
+            forget_cues();
+            Test_Check(UI_ScreenCut(OWNER_SIDE, hows[h]) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == OWNER_SIDE,
+                       "a cut puts the screen on top");
+            Test_Check(g_closed_count == closed + held && g_opened_count == opened + 1,
+                       "the game hears each close and the open");
+            UI_SceneRow rows[8];
+            Test_Check(UI_SceneRows(UI_LAYER_MENU, rows, 8) == 3 && rows[0].id == 110,
+                       "only the new root stands at once");
+            Test_Check(UI_SceneSettled(UI_LAYER_MENU) == (hows[h] == UI_CUT_SETTLED),
+                       "SETTLED stands open and OPENING has to open");
+            /* 3700 of a screen that left before the cut is that close's own cue */
+            const int leave = b == BEFORE_CLOSING ? 1 : 0;
+            Test_Check(settle() == MOTECH_OK && g_cue_close == 0 && g_cue_move == 0 && g_cue_leave == leave &&
+                           g_cue_open == (hows[h] == UI_CUT_OPENING ? 1 : 0),
+                       "a cut sounds no close and only OPENING sounds 3703, once");
+            Test_Check(UI_ScreenClose(OWNER_SIDE) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == -1,
+                       "nothing lies beneath the cut screen");
+        }
+    }
+    reach(BEFORE_SETTLED);
+    const int closed = g_closed_count;
+    Test_Check(UI_ScreenCut(OWNER_BROKEN, UI_CUT_SETTLED) == MOTECH_ERR_CONTRACT &&
+                   UI_ScreenCut(OWNER_BROKEN, UI_CUT_OPENING) == MOTECH_ERR_CONTRACT &&
+                   UI_ScreenTop(UI_LAYER_MENU) == OWNER_MAIN && UI_SceneSettled(UI_LAYER_MENU) && g_closed_count == closed,
+               "a failed build leaves the old screen open");
+    Test_Check(UI_ScreenCut(999, UI_CUT_SETTLED) == MOTECH_ERR_NOT_FOUND &&
+                   UI_ScreenCut(OWNER_SIDE, (UI_CutHow)2) == MOTECH_ERR_INVALID,
+               "an unknown owner and an unknown way are refused");
     UI_ScreenReset();
 }
 
@@ -552,6 +623,7 @@ int main(void)
     Test_Check(TestMatrix_EachRate(check_frames_per_second, nullptr) == 0, "every matrix rate builds the cartridge's frames");
     check_move_cue();
     check_leave_cue();
+    check_cut();
     puts("ui_screen: ok");
     return 0;
 }

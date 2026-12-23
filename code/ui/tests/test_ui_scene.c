@@ -625,7 +625,7 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
                    UI_SceneSettled(UI_LAYER_MENU),
                "the seventh tick of a closing clears the scene");
 
-    /* A queued change closes the scene, holds, then opens the next one: 7 + hold + 7 ticks, the cues 9 ticks apart. */
+    /* A queued change closes the scene, holds, then opens the next one: 7 + hold + 7 ticks, the cues 10 ticks apart. */
     static const MwuiNode next_rows[] = {{.kind = MWUI_BUTTON, .id = 95, .text_key = "back"}};
     static const MwuiNode next_root = {.kind = MWUI_PANEL, .id = 94, MWUI_CHILDREN(next_rows)};
     const UI_Scene next = {.root = &next_root, .theme = scene->theme, .design_w = scene->design_w,
@@ -671,9 +671,9 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
                        "the hold drops the input");
         }
     }
-    Test_Check(close_sounds == 1 && open_sounds == 1 && close_tick == 1 && open_tick == close_tick + 9 &&
+    Test_Check(close_sounds == 1 && open_sounds == 1 && close_tick == 1 && open_tick == close_tick + 10 &&
                    open_tick == 1 + MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS,
-               "the close sound comes on the first tick and the open sound once, nine ticks later");
+               "the close sound comes on the first tick and the open sound once, ten ticks later");
     Test_Check((events & MWUI_EVENT_OPENED) != 0 && UI_SceneFocus(UI_LAYER_MENU) == 95, "the next scene opened with its focus");
     Test_Check(UI_SceneDismiss(UI_LAYER_MENU) && !UI_SceneDismiss(UI_LAYER_MENU), "the next scene dismisses");
 
@@ -788,120 +788,212 @@ static void check_switch_sizes(const MwuiTheme *theme, const UI_Assets *assets, 
 }
 
 /**
- * Finds which frame of the static a draw log shows.
- * @param assets the assets
- * @return the frame, or -1 when no static is drawn, -2 when two frames are
- */
-static int static_frame_drawn(const UI_Assets *assets)
-{
-    int shown = -1;
-    for (int f = 0; f < UI_ASSETS_STATIC_FRAMES; ++f) {
-        if (drawn(UI_AssetsStatic(assets, f)->rgba) == 0)
-            continue;
-        shown = shown == -1 ? f : -2;
-    }
-    return shown;
-}
-
-/**
- * Checks the animated CRT of the menus: the phase from the tick, and the static, the scanlines and the glass drawn on
- * consecutive frames.
+ * Checks that a settled rock page stands still: 200 ticks draw identical quads but for the opacity of the focus pulse.
  * @param assets the assets
  * @param api the renderer
- * @param scene a scene to draw over the CRT
+ * @param scene a scene whose focus sits on a button
  * @param skin_px the pixels of each skin
  */
-static void check_crt(const UI_Assets *assets, const MoTechRendererApi *api, const UI_Scene *scene, uint8_t *const *skin_px)
+static void check_still(const UI_Assets *assets, const MoTechRendererApi *api, const UI_Scene *scene, uint8_t *const *skin_px)
 {
-    /* the phase is pure and steps the static every other tick through every frame */
-    Test_Check(UI_SceneCrtPhase(0).static_frame == 0 && UI_SceneCrtPhase(1).static_frame == 0 &&
-                   UI_SceneCrtPhase(2).static_frame == 1,
-               "the static takes a new grain every second tick");
-    Test_Check(UI_SceneCrtPhase(2 * UI_ASSETS_STATIC_FRAMES).static_frame == 0, "the static grains loop");
-    Test_Check(UI_SceneCrtPhase(0).scan_roll == 0.0f && near(UI_SceneCrtPhase(120).scan_roll, 0.5f, 1e-6f) &&
-                   UI_SceneCrtPhase(240).scan_roll == 0.0f,
-               "the scanlines crawl one pitch in four seconds");
-    Test_Check(UI_SceneCrtPhase(0).glass_alpha < UI_SceneCrtPhase(120).glass_alpha &&
-                   UI_SceneCrtPhase(0).glass_alpha == UI_SceneCrtPhase(240).glass_alpha,
-               "the amber glass breathes once in four seconds");
-    Test_Check(UI_AssetsStatic(assets, -1) == nullptr && UI_AssetsStatic(assets, UI_ASSETS_STATIC_FRAMES) == nullptr,
-               "a static frame out of range is nothing");
-    Test_Check(memcmp(UI_AssetsStatic(assets, 0)->rgba, UI_AssetsStatic(assets, 1)->rgba,
-                      (size_t)UI_AssetsStatic(assets, 0)->width * UI_AssetsStatic(assets, 0)->height * 4u) != 0,
-               "two frames of the static hold different grain");
-
-    UI_SceneSetWorld(false);
-    for (int b = UI_BACKDROP_BLACK; b <= UI_BACKDROP_LIVE; ++b) {
-        UI_Scene paper = *scene;
-        paper.backdrop = b;
-        UI_SceneClearAll();
-        Test_Check(open_scene(UI_LAYER_MENU, &paper), "a scene sets under the CRT");
-        const int first = (int)(UI_SceneTicks() / 2u % (unsigned)UI_ASSETS_STATIC_FRAMES);
-        int seen[UI_ASSETS_STATIC_FRAMES] = {0};
-        float last_scan_y = 0.0f;
-        int scan_moved = 0;
-        for (int tick = 0; tick < 2 * UI_ASSETS_STATIC_FRAMES; ++tick) {
-            reset(-1);
-            Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "a CRT frame draws");
-            const int frame = static_frame_drawn(assets);
-            if (b == UI_BACKDROP_BLACK) {
-                Test_Check(frame == -1 && drawn(skin_px[MWUI_SKIN_SCANLINES]) == 0, "flat black has no CRT over it");
-            } else {
-                Test_Check(frame >= 0, "one grain of the static is drawn over a wallpaper");
-                Test_Check(frame == (int)(UI_SceneTicks() / 2u % (unsigned)UI_ASSETS_STATIC_FRAMES),
-                           "the grain drawn is the one of the menu tick");
-                MwuiRect all;
-                const MoTechImage *grain = UI_AssetsStatic(assets, frame);
-                Test_Check(bounds(grain->rgba, &all) == 1 && near(all.x0, 0.0f, 1e-3f) && near(all.y0, 0.0f, 1e-3f) &&
-                               near(all.x1, 1920.0f, 1e-3f) && near(all.y1, 1080.0f, 1e-3f),
-                           "the static covers the whole target in one quad");
-                Test_Check(drawn(skin_px[MWUI_SKIN_SCANLINES]) > 0, "the scanlines are drawn with the static");
-                MwuiRect lines;
-                Test_Check(bounds(skin_px[MWUI_SKIN_SCANLINES], &lines) > 0, "the scanlines have a place");
-                scan_moved += tick > 0 && !near(lines.y0, last_scan_y, 1e-3f);
-                last_scan_y = lines.y0;
-                ++seen[frame];
-            }
-            UI_SceneTick(nullptr);
-        }
-        if (b != UI_BACKDROP_BLACK) {
-            int distinct = 0;
-            for (int f = 0; f < UI_ASSETS_STATIC_FRAMES; ++f)
-                distinct += seen[f] > 0;
-            Test_Check(distinct == UI_ASSETS_STATIC_FRAMES && seen[first] == 2,
-                       "sixteen ticks play every grain of the static for two ticks each");
-            Test_Check(scan_moved >= 2 * UI_ASSETS_STATIC_FRAMES - 1, "the scanlines crawl on every frame");
-        }
-    }
-
-    /* the glass is the rim amber over the wallpaper and breathes between frames */
+    static Draw first[512];
     UI_Scene paper = *scene;
     paper.backdrop = UI_BACKDROP_ROCK;
     UI_SceneClearAll();
-    Test_Check(open_scene(UI_LAYER_MENU, &paper), "a rock scene sets under the glass");
-    int low = 255, high = 0;
-    for (int tick = 0; tick < 240; ++tick) {
-        reset(-1);
-        Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "a glass frame draws");
-        const Draw *glass = nullptr;
-        for (int i = 0; i < rec.count && !glass; ++i)
-            glass = rec.log[i].pixels == nullptr && rec.log[i].color[0] == 0xDA && rec.log[i].color[1] == 0x98 ? &rec.log[i] : nullptr;
-        Test_Check(glass && glass->color[3] == UI_SceneCrtPhase(UI_SceneTicks()).glass_alpha, "the glass is the phase of the tick");
-        low = glass->color[3] < low ? glass->color[3] : low;
-        high = glass->color[3] > high ? glass->color[3] : high;
-        UI_SceneTick(nullptr);
-    }
-    Test_Check(low < high, "the amber glass pulses over four seconds");
-
-    /* a live match is dimmed and wears no CRT */
-    paper.backdrop = UI_BACKDROP_LIVE;
-    UI_SceneSetWorld(true);
-    UI_SceneClearAll();
-    Test_Check(open_scene(UI_LAYER_MENU, &paper), "a live scene sets");
+    Test_Check(open_scene(UI_LAYER_MENU, &paper), "a rock page sets");
     reset(-1);
-    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && static_frame_drawn(assets) == -1,
-               "a live match shows no static");
-    UI_SceneSetWorld(false);
+    Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "the rock page draws");
+    const int count = rec.count;
+    Test_Check(count > 0 && count <= 512, "the page fits the record");
+    memcpy(first, rec.log, (size_t)count * sizeof first[0]);
+    int moved = 0;
+    for (int tick = 0; tick < 200; ++tick) {
+        UI_SceneTick(nullptr);
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK && rec.count == count, "every tick draws as many quads");
+        for (int i = 0; i < count; ++i) {
+            const Draw *a = &first[i], *b = &rec.log[i];
+            const bool pulses = a->pixels == skin_px[MWUI_SKIN_FOCUS_BAR] || a->pixels == skin_px[MWUI_SKIN_BUTTON_FOCUS];
+            moved += a->pixels != b->pixels || a->slice != b->slice || memcmp(&a->dst, &b->dst, sizeof a->dst) != 0 ||
+                     memcmp(&a->src, &b->src, sizeof a->src) != 0 || memcmp(a->color, b->color, pulses ? 3 : 4) != 0;
+        }
+    }
+    Test_Check(moved == 0, "200 ticks of a settled rock page differ only in the focus pulse");
+    UI_SceneClearAll();
+}
+
+/**
+ * Checks that a change shows no panel for exactly 8 presented frames at 60 a second, two renders to a built frame.
+ * @param assets the assets
+ * @param api the renderer
+ * @param scene a scene with a panel root
+ * @param panel_px the pixels of the panel skin
+ */
+static void check_presented_hold(const UI_Assets *assets, const MoTechRendererApi *api, const UI_Scene *scene,
+                                 const uint8_t *panel_px)
+{
+    UI_Scene paper = *scene;
+    paper.backdrop = UI_BACKDROP_BLACK;
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &paper) && UI_SceneQueue(UI_LAYER_MENU, &paper), "a change queues");
+    int bare = 0;
+    for (int tick = 0; tick < MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS; ++tick) {
+        UI_SceneTick(nullptr);
+        for (int render = 0; render < 2; ++render) {
+            UI_ScenePhaseSet(0.25 + 0.5 * render);
+            reset(-1);
+            Test_Check(UI_SceneEmit(assets, api, 1280, 720) == MOTECH_OK, "a frame of the change draws");
+            MwuiRect box;
+            bare += bounds(panel_px, &box) == 0;
+        }
+    }
+    UI_ScenePhaseSet(1.0);
+    Test_Check(bare == 8, "a change has exactly 8 presented frames with no panel");
+    UI_SceneClearAll();
+}
+
+/**
+ * Checks that a silhouette image only darkens what it covers and that a fill covers the whole target.
+ * @param theme the theme
+ * @param assets the assets, holding the image "portrait"
+ * @param api the renderer
+ * @param image_px the pixels of that image
+ */
+static void check_silhouette_and_fill(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api,
+                                      const uint8_t *image_px)
+{
+    static const MwuiNode shades[] = {
+        {.kind = MWUI_IMAGE, .text_key = "portrait", .silhouette = 1},
+        {.kind = MWUI_IMAGE, .text_key = "portrait", .silhouette = 1, .fit = MWUI_FIT_COVER},
+    };
+    for (size_t k = 0; k < sizeof shades / sizeof shades[0]; ++k) {
+        const UI_Scene dark = {.root = &shades[k], .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                               .text = words};
+        UI_SceneClearAll();
+        Test_Check(open_scene(UI_LAYER_MENU, &dark), "a silhouette scene sets");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && drawn(image_px) == 1, "a silhouette draws");
+        for (int i = 0; i < rec.count; ++i)
+            Test_Check(rec.log[i].color[0] == 0 && rec.log[i].color[1] == 0 && rec.log[i].color[2] == 0,
+                       "a silhouette sweep only darkens a white target");
+    }
+    static const MwuiNode fill = {.kind = MWUI_FILL};
+    const UI_Scene solid = {.root = &fill, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                            .text = words};
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &solid), "a fill scene sets");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 1337, 777) == MOTECH_OK && rec.count > 0, "a fill draws");
+    const Draw *top = &rec.log[rec.count - 1];
+    static const uint8_t opaque_black[4] = {0, 0, 0, 255};
+    Test_Check(top->pixels == nullptr && memcmp(top->color, opaque_black, 4) == 0 && top->dst.x == 0.0f && top->dst.y == 0.0f &&
+                   top->dst.w == 1337.0f && top->dst.h == 777.0f,
+               "a fill covers the whole target in opaque black");
+    UI_SceneClearAll();
+}
+
+/**
+ * Checks the rows of a pause scene: the white bank at full opacity, a flat bar under the focused row and no row skin, and a
+ * disabled row in its own tint.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ * @param white_px the pixels of the white bank
+ * @param skin_px the pixels of each skin
+ */
+static void check_pause_rows(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api,
+                             const uint8_t *white_px, uint8_t *const *skin_px)
+{
+    static const MwuiNode rows[] = {
+        {.kind = MWUI_BUTTON, .id = 71, .text_key = "back"},
+        {.kind = MWUI_BUTTON, .id = 72, .text_key = "back"},
+        {.kind = MWUI_BUTTON, .id = 73, .text_key = "back", .disabled = 1},
+    };
+    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 70, MWUI_CHILDREN(rows)};
+    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                            .focus_id = 72, .backdrop = UI_BACKDROP_PAUSE, .text = words};
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &scene), "a pause scene sets");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "the pause scene draws");
+    UI_SceneRow row;
+    Test_Check(row_of(UI_LAYER_MENU, 72, &row), "the focused row is listed");
+    const uint32_t focus = theme->color[MWUI_COLOR_PAUSE_FOCUS];
+    const uint8_t bar[4] = {(uint8_t)(focus >> 16), (uint8_t)(focus >> 8), (uint8_t)focus, (uint8_t)(focus >> 24)};
+    int bar_at = -1, first_glyph = -1, white = 0, dim = 0;
+    for (int i = 0; i < rec.count; ++i) {
+        const Draw *d = &rec.log[i];
+        if (d->pixels == nullptr && memcmp(d->color, bar, 4) == 0 && near(d->dst.x, row.x0 * 640.0f, 0.5f) &&
+            near(d->dst.y, row.y0 * 480.0f, 0.5f))
+            bar_at = i;
+        if (d->pixels == white_px) {
+            first_glyph = first_glyph < 0 ? i : first_glyph;
+            Test_Check(d->color[0] == 255 && d->color[1] == 255 && d->color[2] == 255 && d->color[3] == 255,
+                       "a pause word is white at full opacity, focused or not");
+            ++white;
+        }
+        dim += d->pixels != white_px && d->src.w == (float)FONT_CELL_W &&
+               d->color[3] == (uint8_t)(theme->color[MWUI_COLOR_PAUSE_TEXT_DISABLED] >> 24);
+    }
+    Test_Check(white == 2 * (int)strlen("GOBACK") && dim > 0, "two rows read from the white bank and the disabled one dim");
+    Test_Check(bar_at >= 0 && bar_at < first_glyph, "the focused row sits on a flat bar under its words");
+    Test_Check(drawn(skin_px[MWUI_SKIN_BUTTON]) == 0 && drawn(skin_px[MWUI_SKIN_FOCUS_BAR]) == 0,
+               "a pause row wears no skin");
+    UI_SceneClearAll();
+}
+
+/** The line of the fit check, rebuilt for each ratio. */
+static char g_long_line[4096];
+
+/**
+ * Answers the long line.
+ * @param user unused
+ * @param key unused
+ * @return the line
+ */
+static const char *long_words(void *user, const char *key)
+{
+    (void)user;
+    (void)key;
+    return g_long_line;
+}
+
+/**
+ * Checks the text fit: a caption at a fifth of its natural width is refused as full at 1080 lines and at 1x1, and one at
+ * half draws nothing at 1x1 and is no error.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_text_fit(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const MwuiNode rows[] = {{.kind = MWUI_LABEL, .id = 9, .text_key = "long"}};
+    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 1, MWUI_CHILDREN(rows)};
+    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                            .text = long_words};
+    UI_SceneClearAll();
+    strcpy(g_long_line, "A");
+    Test_Check(open_scene(UI_LAYER_MENU, &scene) && UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "a caption sets");
+    UI_SceneRow row;
+    Test_Check(row_of(UI_LAYER_MENU, 9, &row), "the caption is listed");
+    const float box_w = (row.x1 - row.x0) * 1920.0f, box_h = (row.y1 - row.y0) * 1080.0f;
+    const UI_Font *font = UI_AssetsFont(assets);
+    const float one = UI_TextMeasure(font, "A", box_h), per = UI_TextMeasure(font, "AA", box_h) - one;
+    Test_Check(per > 0.0f, "the font advances");
+    static const float ratios[] = {0.2f, 0.5f};
+    for (size_t k = 0; k < 2; ++k) {
+        const size_t length = (size_t)lroundf((box_w / ratios[k] - one) / per) + 1u;
+        Test_Check(length < sizeof g_long_line, "the caption fits its buffer");
+        memset(g_long_line, 'A', length);
+        g_long_line[length] = '\0';
+        Test_Check(near(box_w / UI_TextMeasure(font, g_long_line, box_h), ratios[k], 0.02f), "the caption has its ratio");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == (k == 0 ? MOTECH_ERR_FULL : MOTECH_OK),
+                   "at 1080 lines a fifth is full and a half is drawn");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 1, 1) == (k == 0 ? MOTECH_ERR_FULL : MOTECH_OK) && rec.text_quads == 0,
+                   "at 1x1 a fifth is full and a half draws nothing");
+    }
     UI_SceneClearAll();
 }
 
@@ -1042,6 +1134,8 @@ static void check_console_frame(void)
         }
     }
     MwuiRect none;
+    Test_Check(UI_ConsoleBox(1.0f, 1.0f, true, UI_CONSOLE_UPPER_BAY, &none) && !(none.x1 > none.x0),
+               "a part with no pixel answers an empty box");
     Test_Check(!UI_ConsoleBox(0.0f, 480.0f, true, UI_CONSOLE_FRAME, &none) &&
                    !UI_ConsoleBox(640.0f, -1.0f, true, UI_CONSOLE_FRAME, &none) &&
                    !UI_ConsoleBox(640.0f, 480.0f, true, UI_CONSOLE_PART_COUNT, &none),
@@ -1178,6 +1272,15 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
             }
             Test_Check(found == screens[k].views, "every bay of a console screen is a viewport node of its tree");
         }
+        static const float tiny[][2] = {{1, 1}, {32, 9}, {419, 1999}, {1337, 777}, {20000, 10984}};
+        for (size_t s = 0; s < sizeof tiny / sizeof tiny[0]; ++s) {
+            reset(-1);
+            const int status = UI_SceneEmit(assets, api, tiny[s][0], tiny[s][1]);
+            if (status != MOTECH_OK)
+                fprintf(stderr, "screen %d at %gx%g answered %d\n", screens[k].owner, (double)tiny[s][0], (double)tiny[s][1],
+                        status);
+            Test_Check(status == MOTECH_OK, "a registered screen draws at the smallest and the oddest sizes");
+        }
         UI_ScreenReset();
         UI_SceneClearAll();
     }
@@ -1192,10 +1295,13 @@ int main(void)
     static uint8_t font_px[(UI_FONT_COLUMNS * FONT_CELL_W) * (UI_FONT_ROWS * FONT_CELL_H) * 4];
     memset(font_px, 255, sizeof font_px);
     const MoTechImage atlas = {UI_FONT_COLUMNS * FONT_CELL_W, UI_FONT_ROWS * FONT_CELL_H, font_px};
+    static uint8_t white_px[sizeof font_px];
+    memset(white_px, 255, sizeof white_px);
+    const MoTechImage white_atlas = {atlas.width, atlas.height, white_px};
     UI_FontMetrics metrics;
     ui_test_metrics_fill(&metrics, FONT_CELL_W, FONT_CELL_H);
     metrics.widths[0] = 0;
-    const MoTechImage *const banks[UI_TEST_FONT_BANKS] = {&atlas, &atlas, &atlas};
+    const MoTechImage *const banks[UI_TEST_FONT_BANKS] = {&atlas, &white_atlas, &atlas};
 
     static uint8_t rock_px[ROCK_W * ROCK_H * 4], inset_px[INSET_W * INSET_H * 4];
     memset(rock_px, 200, sizeof rock_px);
@@ -1408,7 +1514,11 @@ int main(void)
     check_wallpapers(theme, assets, &api, &scene);
     check_lifecycle(theme, assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
     check_switch_sizes(theme, assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
-    check_crt(assets, &api, &scene, skin_px);
+    check_still(assets, &api, &scene, skin_px);
+    check_presented_hold(assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
+    check_silhouette_and_fill(theme, assets, &api, image_px);
+    check_pause_rows(theme, assets, &api, white_px, skin_px);
+    check_text_fit(theme, assets, &api);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
     check_console_frame();
     check_console_solve(theme);

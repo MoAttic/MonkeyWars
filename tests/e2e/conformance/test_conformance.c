@@ -55,8 +55,16 @@ static int register_plugin(MoTechEngine *engine, const MoTechPluginInfo *info, c
 /** Shape of the pack table tree a world section holds: each table has this many entries and the tree is this deep, so
  * every nested lookup the game boot makes finds its entry, and the leaves are zeroed blocks that read as empty. All 13
  * level sections are written. The bloodlust weapon group is a flat directory of 22 pairs of 32 byte queries. */
-enum { WORLD_FANOUT = 16, WORLD_DEPTH = 4, WORLD_LEAF_BYTES = 32, WORLD_ZERO_SECTION_BYTES = 4096,
-       BLOODLUST_WEAPON_GROUP = 23, BLOODLUST_WEAPON_ENTRIES = 44 };
+enum {
+    WORLD_FANOUT = 16,
+    WORLD_DEPTH = 4,
+    WORLD_LEAF_BYTES = 32,
+    WORLD_ZERO_SECTION_BYTES = 4096,
+    BLOODLUST_WEAPON_GROUP = 23,
+    BLOODLUST_WEAPON_ENTRIES = 44,
+    PARTICLE_WORDS = 28,
+    PARTICLE_RANGE_MODE_WORD = 17
+};
 
 /**
  * Writes one section file holding a flat pack directory of zeroed entries.
@@ -180,6 +188,90 @@ static int write_zero_section(const char *folder, const char *name)
 }
 
 /**
+ * Writes the particle effects section: the three section directory the sound repair reads, an empty
+ * component pool, one zero key and one zeroed template whose range mode is -1, so the game boot
+ * clears it without loading a model.
+ * @param folder Folder of the file.
+ * @param name Section name without the extension.
+ * @return MOTECH_OK, or MOTECH_ERR_IO when the file cannot be written.
+ */
+static int write_particle_effects(const char *folder, const char *name) {
+    /* Little endian words: the directory (count, three section offsets, size), the key section at
+     * byte 24 (stride, count, key) and the template section at byte 40 (stride, count, one 60 byte
+     * template). */
+    uint32_t words[PARTICLE_WORDS] = {3, 24, 24, 40, 112, 0, 4, 1, 0, 0, 60, 1};
+    words[PARTICLE_RANGE_MODE_WORD] = UINT32_MAX;
+    char path[1200];
+    (void)snprintf(path, sizeof path, "%s/%s.bin", folder, name);
+    FILE *file = fopen(path, "wb");
+    if (file == nullptr) {
+        return MOTECH_ERR_IO;
+    }
+    const size_t written = fwrite(words, 1, sizeof words, file);
+    return fclose(file) == 0 && written == sizeof words ? MOTECH_OK : MOTECH_ERR_IO;
+}
+
+/**
+ * Writes one file of the pack layer, making its folder.
+ * @param fs File system of the run.
+ * @param base Folder of the pack layer.
+ * @param folder Folder inside the layer.
+ * @param name File name.
+ * @param bytes File content.
+ * @param size Bytes of the content.
+ * @return MOTECH_OK, or MOTECH_ERR_IO when the folder or file cannot be written.
+ */
+static int write_pack_file(const MoTechFs *fs, const char *base, const char *folder,
+                           const char *name, const void *bytes, size_t size) {
+    char path[1200];
+    (void)snprintf(path, sizeof path, "%s/%s", base, folder);
+    if (motech_fs_mkdirs(fs, path) != MOTECH_OK) {
+        return MOTECH_ERR_IO;
+    }
+    (void)snprintf(path, sizeof path, "%s/%s/%s", base, folder, name);
+    FILE *file = fopen(path, "wb");
+    if (file == nullptr) {
+        return MOTECH_ERR_IO;
+    }
+    const size_t written = fwrite(bytes, 1, size, file);
+    return fclose(file) == 0 && written == size ? MOTECH_OK : MOTECH_ERR_IO;
+}
+
+/**
+ * Writes the music the boot starts on its way to the menu: the title and menu tracks, one short
+ * song, and a bank of one sound over a two frame sample.
+ * @param fs File system of the run.
+ * @param base Folder of the pack layer.
+ * @return MOTECH_OK, or MOTECH_ERR_IO when a file cannot be written.
+ */
+static int write_music(const MoTechFs *fs, const char *base) {
+    static const char cues[] =
+        "{\"cues\":[],\"tracks\":["
+        "{\"id\":16,\"path\":\"music/song.mid\",\"gain\":1,\"loop\":true},"
+        "{\"id\":52,\"path\":\"music/song.mid\",\"gain\":1,\"loop\":true}]}\n";
+    /* Format 0, one track, 96 ticks a quarter: the track ends after one quarter. */
+    static const unsigned char song[] = {'M', 'T', 'h', 'd', 0,    0,    0,    6,   0,
+                                         0,   0,   1,   0,   96,   'M',  'T',  'r', 'k',
+                                         0,   0,   0,   4,   0x60, 0xFF, 0x2F, 0x00};
+    /* MWIB version 2, one instrument, one sound: sample 0, every velocity and key, root key 60,
+     * full volume. */
+    static const unsigned char bank[60] = {'M', 'W', 'I', 'B', 2, 0,   0,  0, 1, 0,  0,
+                                           0,   1,   0,   0,   0, 0,   0,  0, 0, 0,  0,
+                                           0,   0,   0,   127, 0, 127, 60, 0, 0, 127};
+    /* 16 bit mono PCM at 22050 Hz. */
+    static const unsigned char sample[] = {
+        'R', 'I', 'F', 'F', 40,  0,   0,   0,   'W',  'A',  'V', 'E', 'f',  'm',  't', ' ',
+        16,  0,   0,   0,   1,   0,   1,   0,   0x22, 0x56, 0,   0,   0x44, 0xAC, 0,   0,
+        2,   0,   16,  0,   'd', 'a', 't', 'a', 4,    0,    0,   0,   0,    0,    0,   0};
+    if (write_pack_file(fs, base, "data/audio", "cues.json", cues, sizeof cues - 1) != MOTECH_OK ||
+        write_pack_file(fs, base, "music", "song.mid", song, sizeof song) != MOTECH_OK ||
+        write_pack_file(fs, base, "data/music", "bank.bin", bank, sizeof bank) != MOTECH_OK) {
+        return MOTECH_ERR_IO;
+    }
+    return write_pack_file(fs, base, "audio/sfx", "00000000.wav", sample, sizeof sample);
+}
+
+/**
  * Tells whether the game boot reads a level section as a pack table with entries, instead of an empty one.
  * @param name Level section name.
  * @return Nonzero when the section is written as a table.
@@ -208,8 +300,14 @@ static int write_world_sections(const MoTechFs *fs, const char *base)
         if (name == nullptr) {
             continue;
         }
-        const int written = index == BLOODLUST_WEAPON_GROUP ? write_directory(folder, name, BLOODLUST_WEAPON_ENTRIES, 32)
-                                                            : write_empty_table(folder, name, WORLD_DEPTH);
+        int written;
+        if (strcmp(name, "particle_effects") == 0) {
+            written = write_particle_effects(folder, name);
+        } else if (index == BLOODLUST_WEAPON_GROUP) {
+            written = write_directory(folder, name, BLOODLUST_WEAPON_ENTRIES, 32);
+        } else {
+            written = write_empty_table(folder, name, WORLD_DEPTH);
+        }
         if (written != MOTECH_OK) {
             return MOTECH_ERR_IO;
         }
@@ -281,6 +379,9 @@ int main(int argc, char **argv)
     }
     motech_vfs_set_fs(vfs, fs);
     int status = write_world_sections(fs, overrides);
+    if (status == MOTECH_OK) {
+        status = write_music(fs, overrides);
+    }
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "conformance: cannot write the world sections under %s\n", overrides);
         motech_vfs_destroy(vfs);
@@ -309,6 +410,16 @@ int main(int argc, char **argv)
     status = Sys_CvarsRegister(motech_engine_cvars(engine));
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "conformance: Sys_CvarsRegister failed with status %d\n", status);
+        Sys_EngineBind(nullptr);
+        motech_engine_destroy(engine);
+        motech_vfs_destroy(vfs);
+        return 1;
+    }
+    /* The logo boot screens need image resources this world does not carry, so the boot goes to the
+     * title. */
+    status = motech_cvar_set(motech_engine_cvars(engine), "g_skipIntro", "1");
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "conformance: setting g_skipIntro failed with status %d\n", status);
         Sys_EngineBind(nullptr);
         motech_engine_destroy(engine);
         motech_vfs_destroy(vfs);

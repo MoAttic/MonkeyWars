@@ -46,8 +46,20 @@ int UI_ScreenRegister(const UI_ScreenDef *def);
  */
 int UI_ScreenOpen(int owner);
 
+/** How a cut installs its screen: SETTLED stands open with no cue, OPENING plays the opening and its cue. */
+typedef enum { UI_CUT_SETTLED, UI_CUT_OPENING } UI_CutHow;
+
 /**
- * Closes an open screen by owner ID. The screen leaves the stack at once, its scene plays the closing, and the screen
+ * Cuts the layer of a screen to that screen.
+ * @param owner Screen owner identifier.
+ * @param how UI_CUT_SETTLED or UI_CUT_OPENING.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND when unregistered, MOTECH_ERR_INVALID for another how, or the refusal of the
+ *         build or the image load, in which case the layer is left as it was.
+ */
+int UI_ScreenCut(int owner, UI_CutHow how);
+
+/**
+ * Closes an open screen by owner ID.The screen leaves the stack at once, its scene plays the closing, and the screen
  * beneath opens after the hold as a screen change.
  * @param owner Screen owner identifier.
  * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND when not open.

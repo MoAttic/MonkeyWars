@@ -147,7 +147,7 @@ int Sys_CommandsRegister(MoTechEngine *engine, const SysCommandHooks *hooks) {
         (void)motech_console_unregister(console, "quit");
         return MOTECH_ERR_EXISTS;
     }
-    if (!Com_MatchConsoleInit(&match_console, console, hooks->start_match, hooks->match_context)) {
+    if (!Com_MatchConsoleInit(&match_console, console, hooks->start_match, hooks->end_match, hooks->match_context)) {
         (void)motech_console_unregister(console, "cheat");
         (void)motech_console_unregister(console, "quit");
         return MOTECH_ERR_EXISTS;

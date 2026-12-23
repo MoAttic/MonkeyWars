@@ -17,6 +17,7 @@
 #include "packaging/native/inst_sprite.h"
 #include "packaging/native/inst_version.h"
 #include "packaging/native/inst_title.h"
+#include "packaging/native/inst_zip.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -325,9 +326,12 @@ static void fixture_media(uint8_t *bytes) {
     menu_dword(audio + 12, audio_base + bank_off);
     menu_dword(audio + 16, audio_base + bank_off);
     uint8_t *ctl = audio + ctl_off;
-    menu_dword(ctl, 2);
-    menu_dword(ctl + 4, 24);   /* file 0: pcm16 */
-    menu_dword(ctl + 12, 128); /* file 1: adpcm (sound player font) */
+    menu_dword(ctl, 3);
+    menu_dword(ctl + 4, 128); /* file 0: the music instrument bank, which takes ADPCM sounds only */
+    menu_dword(ctl + 12, 128); /* file 1: the sound player's font, the same adpcm records */
+    menu_dword(ctl + 20, 24);  /* file 2: pcm16 */
+    menu_dword(ctl + 180, 264);     /* the adpcm sound's envelope, all zero */
+    menu_dword(ctl + 180 + 4, 280); /* and its keymap, all zero */
     ctl[24 + 3] = 1;
     menu_dword(ctl + 24 + 4, 40);
     ctl[40 + 1] = 1;
@@ -335,7 +339,7 @@ static void fixture_media(uint8_t *bytes) {
     ctl[56 + 15] = 1;
     menu_dword(ctl + 56 + 16, 76);
     menu_dword(ctl + 76 + 8, 92);
-    menu_dword(ctl + 92, 0);
+    menu_dword(ctl + 92, 16); /* the pcm16 samples follow the adpcm frame: the walk meets them in this order */
     menu_dword(ctl + 92 + 4, 4);
     ctl[92 + 8] = 1;
     ctl[128 + 3] = 1;
@@ -351,7 +355,7 @@ static void fixture_media(uint8_t *bytes) {
     menu_dword(ctl + 196 + 16, 224);
     menu_dword(ctl + 224, 2);
     menu_dword(ctl + 224 + 4, 1);
-    menu_dword(audio + samples_off, 0xcafe1234);
+    menu_dword(audio + samples_off + 16, 0xcafe1234);
     static const uint32_t req_cues[5] = {3704u, 3705u, 3709u, 3713u, 3715u};
     uint8_t s_keys[28] = {0}, s_weights[28] = {0}, vgroup[16] = {0}, var0[64] = {0}, pad4[4] = {0};
     menu_dword(s_keys + 4, 5);
@@ -623,7 +627,7 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
     InstManifest manifest;
     Test_Check(!inst_manifest_parse((char *)input, &manifest), "read source manifest");
     free(input);
-    snprintf(manifest.extracted, sizeof manifest.extracted, "%s", "ragewars-us-rev1-pack-2");
+    snprintf(manifest.extracted, sizeof manifest.extracted, "%s", "ragewars-us-rev1-pack-3");
     InstPackSlice slices[INST_MAX_FILES];
     for (size_t i = 0; i < manifest.file_count; ++i) {
         slices[i].name = manifest.files[i].path;
@@ -646,6 +650,58 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
     Test_Check(source && !inst_pack_current(source) && !target, "the refused upgrade leaves the user pack and creates no pack");
     inst_pack_close(source);
     inst_pack_close(target);
+}
+
+/* A pack made before the font alpha fix holds the wrong glyph pixels. Its version alone refuses it: nothing else in the
+ * staged pack differs. */
+static void old_pack_version_refused(const InstGame *game, const char *stage) {
+    static const char current[] = "ragewars-us-rev1-pack-3";
+    size_t bytes;
+    char *text = (char *)slurp(path(stage, "pack.json"), &bytes);
+    char *version = strstr(text, current);
+    Test_Check(version != NULL, "the staged pack names the current version");
+    version[sizeof current - 2] = '2';
+    spit(path(stage, "pack.json"), text);
+    Test_Check(!inst_ragewars_pack_open(game, stage), "an old pack-2 manifest is refused");
+    version[sizeof current - 2] = '3';
+    spit(path(stage, "pack.json"), text);
+    InstPack *pack = inst_ragewars_pack_open(game, stage);
+    Test_Check(pack != NULL, "the restored pack-3 manifest opens");
+    inst_pack_close(pack);
+    free(text);
+}
+
+/* The .pk3 the game reads is gated by the same pack version at the start of its pack line. A pack holding only pack.json
+ * stops at the version when it is old, and gets as far as the media check when it is current. */
+static void old_pk3_refused(const InstGame *game) {
+    static const struct {
+        const char *line;
+        InstAssetsStatus want;
+        const char *what;
+    } cases[] = {
+        {"2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_OLDER, "a pk3 with no pack version is refused as older"},
+        {"ragewars-us-rev1-pack-2 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_OLDER,
+         "a pack-2 pk3 is refused as older"},
+        {"ragewars-us-rev1-pack-3 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_DAMAGED,
+         "a pack-3 pk3 passes the version and is checked for its media"},
+    };
+    static InstManifest manifest;
+    char pk3[INST_PATH], text[1024], error[256];
+    snprintf(pk3, sizeof pk3, "%s", path(work, "version.pk3"));
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        manifest = (InstManifest){.format = INST_FORMAT};
+        snprintf(manifest.game, sizeof manifest.game, "%s", game->game);
+        snprintf(manifest.dump, sizeof manifest.dump, "%s", game->dumps->id);
+        snprintf(manifest.dump_sha256, sizeof manifest.dump_sha256, "%s", game->dumps->sha256);
+        snprintf(manifest.extracted, sizeof manifest.extracted, "%s", cases[i].line);
+        const size_t length = inst_manifest_format(&manifest, text, sizeof text);
+        InstZipWriter *writer = inst_zip_writer_create(pk3, error, sizeof error);
+        Test_Check(length && writer && !inst_zip_writer_add(writer, INST_PACK_FILE, text, length) &&
+                       !inst_zip_writer_finish(writer, error, sizeof error),
+                   "write the version fixture");
+        Test_Check(inst_assets_verify_pk3(game, pk3, NULL, error, sizeof error) == cases[i].want, cases[i].what);
+        Test_Check(!remove(pk3), "drop the version fixture");
+    }
 }
 
 static void extracted_slices(void) {
@@ -742,6 +798,8 @@ static void extracted_slices(void) {
                    !memcmp(texel, "\x12\x34\xab\xcd", 4),
                "the texture reads back from its PNG as the cartridge held it");
     inst_pack_close(again);
+    old_pack_version_refused(&game, stage);
+    old_pk3_refused(&game);
     size_t png_size;
     uint8_t *png = slurp(path(stage, "textures/ui/0000.png"), &png_size);
     spit(path(stage, "textures/ui/0000.png"), "not a png");

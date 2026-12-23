@@ -78,6 +78,8 @@ void G_MenuTitleEnter(void) {
 
 #include "PORT/QUICKMATCH.H"
 #include "client/cl_quick_match.h"
+#include "PORT/GAME_OPTIONS.H"
+#include "PORT/RUNNER_MATCH.H"
 extern void Menu_SetQuickmatchOptionsTransition(s32 active);
 void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup_in, int level);
 extern void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count);
@@ -105,6 +107,7 @@ void Frontend_StartQuickmatchPlayers(int humans) {
     CL_QuickMatchSetup setup;
 
     CL_QuickMatch_SetCharacterData(quickmatch_character_is_melee_only);
+    Match_SeedQuickmatch(G_OptionInt("g_rngSeed"));
     if (!CL_QuickMatch_Roll(&setup, quickmatch_arena_count)) {
         return;
     }
@@ -127,6 +130,7 @@ int Frontend_ShuffleQuickmatch(void) {
     int humans;
 
     CL_QuickMatch_SetCharacterData(quickmatch_character_is_melee_only);
+    Match_SeedQuickmatch(G_OptionInt("g_rngSeed"));
     if (!CL_QuickMatch_Shuffle(&setup, quickmatch_arena_count, &humans)) {
         return 0;
     }
@@ -218,7 +222,6 @@ void Frontend_StartQuickmatch(void) {
     Frontend_StartQuickmatchPlayers(1);
 }
 
-#include "PORT/RUNNER_MATCH.H"
 #include "FRONTEND/RANDOM_CHOOSERANDOMCHARACTER.H"
 static const char runnerRule[] = "runner";
 
@@ -249,6 +252,7 @@ int Frontend_RunRunnerRequest(int owner) {
     if (!Runner_TakeMatch(owner, &match)) {
         return 0;
     }
+    Match_SeedGame(G_OptionInt("g_rngSeed"));
     if (match.start == RUNNER_ATTRACT) {
         Random_SetupRunnerTeams(&match, &seated);
         Runner_NoteMatch(&seated);

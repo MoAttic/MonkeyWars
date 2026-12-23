@@ -59,7 +59,7 @@ static bool open_locked(int owner, int *layer, int *index)
 }
 
 /** How an installed scene reaches its layer. */
-typedef enum { INSTALL_SET, INSTALL_QUEUE, INSTALL_UPDATE } InstallHow;
+typedef enum { INSTALL_SET, INSTALL_QUEUE, INSTALL_UPDATE, INSTALL_CUT_SETTLED, INSTALL_CUT_OPENING } InstallHow;
 
 /**
  * Builds a screen and puts its scene on its layer, as a fresh opening, queued behind the scene the layer shows, or in
@@ -67,7 +67,8 @@ typedef enum { INSTALL_SET, INSTALL_QUEUE, INSTALL_UPDATE } InstallHow;
  * @param def the definition
  * @param focus the focus the build starts from
  * @param how INSTALL_SET to start an opening on an empty layer, INSTALL_QUEUE to close the shown scene, hold and open
- *        this one, INSTALL_UPDATE to swap the tree in place
+ *        this one, INSTALL_UPDATE to swap the tree in place, INSTALL_CUT_SETTLED or INSTALL_CUT_OPENING to drop the layer
+ *        and stand open or open this one
  * @return MOTECH_OK, MOTECH_ERR_CONTRACT for a build that answers no tree or a layer that refuses the scene, or the
  *         refusal of the image load
  */
@@ -91,9 +92,12 @@ static int install_locked(const UI_ScreenDef *def, int focus, InstallHow how)
                             .text = def->text,
                             .level = def->level,
                             .user = def->state};
-    const bool taken = how == INSTALL_QUEUE    ? UI_SceneQueue(def->layer, &scene)
-                     : how == INSTALL_UPDATE ? UI_SceneUpdate(def->layer, &scene)
-                                             : UI_SceneSet(def->layer, &scene);
+    if (how == INSTALL_CUT_OPENING)
+        UI_SceneClear(def->layer);
+    const bool taken = how == INSTALL_QUEUE          ? UI_SceneQueue(def->layer, &scene)
+                     : how == INSTALL_UPDATE       ? UI_SceneUpdate(def->layer, &scene)
+                     : how == INSTALL_CUT_SETTLED ? UI_SceneShow(def->layer, &scene)
+                                                   : UI_SceneSet(def->layer, &scene);
     return taken ? MOTECH_OK : MOTECH_ERR_CONTRACT;
 }
 
@@ -157,6 +161,43 @@ int UI_ScreenOpen(int owner)
     pthread_mutex_unlock(&g_lock);
     if (!was_open)
         G_MenuOpened(owner);
+    return MOTECH_OK;
+}
+
+/**
+ * Cuts the layer of a screen to it: every screen of the layer closes with no closing, no hold and no cue, and the screen
+ * installs at once. The build runs first, so a refused one leaves the layer as it was.
+ * @param owner the owner
+ * @param how UI_CUT_SETTLED to stand open, UI_CUT_OPENING to play the opening
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an unregistered owner, MOTECH_ERR_INVALID for another how, or the refusal of
+ *         the build or the image load
+ */
+int UI_ScreenCut(int owner, UI_CutHow how)
+{
+    if (how != UI_CUT_SETTLED && how != UI_CUT_OPENING)
+        return MOTECH_ERR_INVALID;
+    int closed[UI_SCREEN_MAX_DEPTH];
+    pthread_mutex_lock(&g_lock);
+    const UI_ScreenDef *def = def_locked(owner);
+    if (!def) {
+        pthread_mutex_unlock(&g_lock);
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    const int layer = def->layer;
+    const int status = install_locked(def, 0, how == UI_CUT_SETTLED ? INSTALL_CUT_SETTLED : INSTALL_CUT_OPENING);
+    if (status != MOTECH_OK) {
+        pthread_mutex_unlock(&g_lock);
+        return status;
+    }
+    const int count = g_depth[layer];
+    for (int i = 0; i < count; ++i)
+        closed[i] = g_stack[layer][i];
+    g_stack[layer][0] = owner;
+    g_depth[layer] = 1;
+    pthread_mutex_unlock(&g_lock);
+    for (int i = count - 1; i >= 0; --i)
+        G_MenuClosed(closed[i]);
+    G_MenuOpened(owner);
     return MOTECH_OK;
 }
 

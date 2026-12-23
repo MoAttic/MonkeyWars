@@ -268,9 +268,10 @@ int G_MenuTitleAction(int owner, const MwuiAction *action) {
 }
 
 /**
- * Runs the exit the whoosh sweep waited for.
+ * Runs the exit the whoosh sweep waited for. Back starts the title fade and leaves the sweep done on its solid last frame,
+ * which stands until the title mode cuts to the press page.
  * @param exit The exit that came due.
- * @return MOTECH_OK or the status of the screen change.
+ * @return MOTECH_OK or the status of the main menu refresh.
  */
 static int title_exit(TitleExit exit) {
     if (exit == TITLE_EXIT_QUIT) {
@@ -280,11 +281,10 @@ static int title_exit(TitleExit exit) {
     if (!Frontend_BeginTitleFade()) {
         /* A fade or a mode change in flight refused it before anything changed: hold and offer the exit again. */
         TitleWhoosh_Retry();
-        return MOTECH_OK;
+    } else {
+        whoosh_voice = 0;
     }
-    TitleWhoosh_Reset();
-    whoosh_voice = 0;
-    return title_go(TITLE_OWNER_MAIN, TITLE_OWNER_PRESS);
+    return UI_ScreenRefresh(TITLE_OWNER_MAIN);
 }
 
 /**
@@ -293,7 +293,7 @@ static int title_exit(TitleExit exit) {
  * @return MOTECH_OK or the status of the refused screen change.
  */
 static int title_tick_whoosh(void) {
-    if (TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE) {
+    if (TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE || TitleWhoosh_Phase() == TITLE_WHOOSH_DONE) {
         return MOTECH_OK;
     }
     const int sounding = whoosh_voice != 0 && S_EventState(whoosh_voice) != 0;
@@ -303,8 +303,8 @@ static int title_tick_whoosh(void) {
 
 /**
  * Waits for the mode 20 fade a press or the legal Continue started. The tick the session has changed mode and its fade in
- * runs, the screens behind the black change: the press closes the press page and the backdrop and opens the main menu,
- * the legal Continue opens the title backdrop beside the press page the title mode opened.
+ * runs, the screens behind the black change: the press closes the backdrop and cuts the press page to an opening main menu,
+ * the legal Continue opens the title backdrop beside the press page the title mode cut to.
  * @return MOTECH_OK or the status of the refused screen change.
  */
 static int title_tick_landing(void) {
@@ -316,14 +316,13 @@ static int title_tick_landing(void) {
     if (kind == LANDING_PRESS_PAGE) {
         return UI_ScreenTop(UI_LAYER_HUD) == TITLE_OWNER_BACKDROP ? MOTECH_OK : UI_ScreenOpen(TITLE_OWNER_BACKDROP);
     }
-    int status = UI_ScreenClose(TITLE_OWNER_PRESS);
-    if (status == MOTECH_OK && UI_ScreenTop(UI_LAYER_HUD) == TITLE_OWNER_BACKDROP) {
-        status = UI_ScreenClose(TITLE_OWNER_BACKDROP);
+    if (UI_ScreenTop(UI_LAYER_HUD) == TITLE_OWNER_BACKDROP) {
+        const int status = UI_ScreenClose(TITLE_OWNER_BACKDROP);
+        if (status != MOTECH_OK) {
+            return status;
+        }
     }
-    if (status == MOTECH_OK) {
-        status = UI_ScreenOpen(TITLE_OWNER_MAIN);
-    }
-    return status;
+    return UI_ScreenCut(TITLE_OWNER_MAIN, UI_CUT_OPENING);
 }
 
 /**

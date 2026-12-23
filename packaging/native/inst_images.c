@@ -572,9 +572,10 @@ static const ArchiveFontExport k_prompt_font = {PROMPT_FONT_INDEX, "fonts/prompt
                                                 "data/ui_prompt_font.bin"};
 
 /* Exports one archive font as one 16 by 6 atlas per style bank and a metrics file. The cell is the font's lineHeight
- * rounded up to a multiple of 4, grown only when a glyph needs more. A glyph bitmap is 4 bit: the nibble is the coverage
- * expanded to alpha, and the colour is the bank's own palette entry for that nibble (RGBA5551 at the bank's palette block
- * of the palette table), so the highlight and disabled banks are the archive's. Each glyph sits left aligned at the top
+ * rounded up to a multiple of 4, grown only when a glyph needs more. A glyph bitmap is 4 bit indexed: the nibble picks an
+ * entry of the bank's own palette (RGBA5551 at the bank's palette block of the palette table), which gives the colour and,
+ * by its bit 0, an alpha of 255 or 0. Index 0 stays clear. The highlight and disabled banks are the archive's. Both fonts
+ * follow this rule. Each glyph sits left aligned at the top
  * of its cell and the runtime draws it at its baseline offset. The metrics file holds 96 signed widths, 96 signed
  * baseline offsets, then letterSpacing, lineHeight, verticalOffset and bitmapCount as little endian 16 bit values.
  * The record's halfword at 8 is the palette colour count (the archive's glyphWidth), at 10 the vertical offset, at 12 the
@@ -706,7 +707,7 @@ static int export_archive_font(const ArchiveFontExport *cfg, const char *stage, 
                     dst[0] = (uint8_t)((word >> 11 & 31) * 255 / 31);
                     dst[1] = (uint8_t)((word >> 6 & 31) * 255 / 31);
                     dst[2] = (uint8_t)((word >> 1 & 31) * 255 / 31);
-                    dst[3] = (uint8_t)((nib * 255u + 7u) / 15u);
+                    dst[3] = word & 1 ? 255 : 0;
                 }
             }
         }

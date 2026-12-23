@@ -10,6 +10,7 @@
 #include "FRONTEND/SCREEN.H"
 #include "PORT/MUSIC_TRACKS.H"
 #include "PORT/RUNNER_MATCH.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "ui/ui_screen.h"
@@ -54,6 +55,8 @@ void Stage_StartConfiguredMatch(void) {
     int status_code;
     CGameStatus *match;
 
+    Runner_CancelRoundEnd();
+    Match_SeedGame(G_OptionInt("g_rngSeed"));
     G_FrontendRequestClose();
     G_ScreenSwitch(STAGE_GAME_SCREEN);
     humans = 0;

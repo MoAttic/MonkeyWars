@@ -28,9 +28,8 @@ typedef struct Recorder {
     int tint_quads;          /* flat quads in the pause tint that cover the whole target */
     int backing_slices;      /* nine slices drawn with the pause backing image */
     MoTechRect backing;      /* the last backing slice's rectangle */
-    int row_alpha_low;       /* glyph quads at the alpha of a row the focus is not on */
-    int row_alpha_focus;     /* glyph quads at the alpha of the focused row */
-    int row_alpha_other;     /* glyph quads at any other alpha */
+    int dim_glyphs;          /* glyph quads that are not white at alpha 255 */
+    int focus_quads;         /* flat quads in the pause focus colour */
     float target_w, target_h;
 } Recorder;
 
@@ -60,12 +59,8 @@ static int r_quad(void *self, const MoTechQuad *q)
     Recorder *r = self;
     if (q->src.w == (float)INK_W && q->src.h == (float)CELL_H) {
         ++r->glyphs;
-        if (q->color.a == MWUI_PAUSE_ALPHA_ROW)
-            ++r->row_alpha_low;
-        else if (q->color.a == MWUI_PAUSE_ALPHA_FOCUS)
-            ++r->row_alpha_focus;
-        else
-            ++r->row_alpha_other;
+        if (q->color.r != 255 || q->color.g != 255 || q->color.b != 255 || q->color.a != 255)
+            ++r->dim_glyphs;
     } else if (q->image != nullptr && q->image == UI_AssetsRock(g_assets)) {
         ++r->rock_quads;
     } else if (q->image == nullptr && q->dst.x == 0.0f && q->dst.y == 0.0f && q->dst.w == r->target_w &&
@@ -74,6 +69,11 @@ static int r_quad(void *self, const MoTechQuad *q)
         if (q->color.r == (uint8_t)(tint >> 16) && q->color.g == (uint8_t)(tint >> 8) && q->color.b == (uint8_t)tint &&
             q->color.a == (uint8_t)(tint >> 24))
             ++r->tint_quads;
+    } else if (q->image == nullptr) {
+        const uint32_t bar = mwui_theme_shared()->color[MWUI_COLOR_PAUSE_FOCUS];
+        if (q->color.r == (uint8_t)(bar >> 16) && q->color.g == (uint8_t)(bar >> 8) && q->color.b == (uint8_t)bar &&
+            q->color.a == (uint8_t)(bar >> 24))
+            ++r->focus_quads;
     }
     return MOTECH_OK;
 }
@@ -123,9 +123,12 @@ void G_MenuClosed(int owner)
     (void)owner;
 }
 
+static int s_tab;
+
 void G_PauseSnapshot(PauseView *view)
 {
     memset(view, 0, sizeof *view);
+    view->tab = s_tab;
 }
 
 static MoTechRendererApi g_api;
@@ -271,7 +274,7 @@ int main(void)
                 Test_Check(rec.tint_quads == 1, "the pause tint covers the whole target once");
                 Test_Check(rec.rock_quads == 0, "a pause screen never draws the rock");
                 Test_Check(rec.slices == 1 && rec.backing_slices == 1, "the only skin drawn is the one backing: no frame, bar or button");
-                Test_Check(rec.row_alpha_other == 0 && rec.row_alpha_low > 0, "pause rows draw at alpha 100 or 200 only");
+                Test_Check(rec.dim_glyphs == 0, "every pause word draws white at full alpha");
                 const int layer = pause_screens[i] == PAUSE_SCREEN_START ? UI_LAYER_NOTICE : UI_LAYER_MENU;
                 UI_SceneRow rows[16];
                 const int count = UI_SceneRows(layer, rows, 16);
@@ -293,12 +296,24 @@ int main(void)
                                    fabsf(rec.backing.x + rec.backing.w - (x1 + pad.x * scale)) <= tol &&
                                    fabsf(rec.backing.y + rec.backing.h - (y1 + pad.y * scale)) <= tol,
                                "the root's backing is its rows box plus the pad, to the pixel");
-                    Test_Check(rec.row_alpha_focus > 0, "the focused row draws at alpha 200");
+                    Test_Check(rec.focus_quads == 1, "the focused row has one solid bar under its words");
                 }
             }
         }
     }
     UI_SceneSetWorld(true);
+
+    /* (d) every tab of the pause tabs page draws at every size of the matrix. A caption under a quarter of its natural
+     * width refuses the frame at every size, so a drawn frame holds each caption at a ratio of 0.25 or more. */
+    for (s_tab = 0; s_tab < PAUSE_TAB_COUNT; ++s_tab) {
+        for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
+            UI_ScreenReset();
+            UI_SceneClearAll();
+            Test_Check(UI_ScreenOpen(PAUSE_SCREEN_TAB) == MOTECH_OK, "the tab opens");
+            draw_frame_at((float)test_matrix_sizes[i].width, (float)test_matrix_sizes[i].height);
+        }
+    }
+    s_tab = 0;
 
     UI_ScreenReset();
     UI_SceneClearAll();

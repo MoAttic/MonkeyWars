@@ -714,6 +714,19 @@ static bool console_start_match(void *context, const Com_MatchSpec *spec, char *
 }
 
 /**
+ * Ends the match in play for the endmatch command: the round takes the request on its next tick.
+ *
+ * @param context Unused.
+ * @param error Receives the refusal text.
+ * @param capacity Size of the error buffer.
+ * @return True when the request is pending, false outside a match.
+ */
+static bool console_end_match(void *context, char *error, size_t capacity) {
+    (void)context;
+    return Runner_RequestRoundEnd(Runner_MatchInPlay() != 0, error, capacity);
+}
+
+/**
  * Reads whether a profile slot is in use.
  *
  * @param context Unused.
@@ -1588,7 +1601,8 @@ static int run_engine(const SysOptions *options, const char *base) {
     const Com_AwardStore awards = {award_present, award_get, award_set};
     const SysCheatOps cheats = {CHEAT_COUNT, Cheat_IsOn, Cheat_Set, Cheat_Need, Cheat_Total, Cheat_Locked,
                                 Cheat_UnlockAll};
-    const SysCommandHooks hooks = {.start_match = console_start_match, .awards = &awards, .cheats = &cheats};
+    const SysCommandHooks hooks = {.start_match = console_start_match, .end_match = console_end_match,
+                                   .awards = &awards, .cheats = &cheats};
     if (Sys_CommandsRegister(engine, &hooks) != MOTECH_OK) {
         fprintf(stderr, "console: cannot register the engine commands\n");
         goto done;

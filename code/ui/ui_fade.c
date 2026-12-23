@@ -20,7 +20,8 @@ static bool g_seen;
 void UI_FadeBuilt(uint8_t alpha)
 {
     pthread_mutex_lock(&g_lock);
-    g_before = g_seen ? g_now : alpha;
+    const bool cut = g_now == 0 && alpha == 255; /* clear to black in one built frame is a cut, not a fade */
+    g_before = g_seen && !cut ? g_now : alpha;
     g_now = alpha;
     g_seen = true;
     pthread_mutex_unlock(&g_lock);

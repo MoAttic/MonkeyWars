@@ -29,11 +29,9 @@ enum { MWUI_OPEN_TICKS = 7, MWUI_CLOSE_TICKS = 7 };
 /* The cue of a list cursor move (SmpButton_SelectNextListEntry) and of a screen leaving the stack (SmpButton focus tick). */
 enum { MWUI_SOUND_MOVE = 3713, MWUI_SOUND_LEAVE = 3700 };
 
-/* Built frames a screen change holds between the end of the close and the start of the open. The cartridge's title button
- * screen waits the cell's transitionDuration frames in mode 3 of the slider before it switches
- * (Menu_UpdateTitleButtonScreen, transitionTimer re armed from transitionDuration). 2 is the plan's start value, to be
- * replaced by the archive cell's own number. */
-enum { MWUI_SWITCH_HOLD_TICKS = 2 };
+/* Built frames a screen change holds between the end of the close and the start of the open. Measured on the v1.0.40 clip:
+ * frames 1597 to 1604 are 8 presented frames with no panel at 60 Hz, which is this hold and the last frame of the close. */
+enum { MWUI_SWITCH_HOLD_TICKS = 3 };
 
 /* The bits a step and a request answer. MOVE_SOUND is raised by the input when the focus moves to another id. */
 enum {

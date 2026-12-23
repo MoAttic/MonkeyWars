@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The pause slice screens as UI_Scene trees: the pause bay, the pause tabs page, the compact options page, the match
- * menu over the paused view, the cheats, the Rumble Pak notice of screen 25 and the two confirmations. Every word is a
- * cartridge string that rom_text.c looks up by id.
+ * menu over the paused view, the cheats, the Rumble Pak notice of screen 25 and the two confirmations. A word is a
+ * cartridge string that rom_text.c looks up by id, or a port word written in the word table.
  *
  * Every tree names ids and text keys and holds no position and no size: the solved MwuiBox places each row. A tree is
  * rebuilt from the game snapshot whenever its screen opens or refreshes, so a row that the game state turns off, locks or
@@ -22,8 +22,6 @@
 typedef struct PauseTree {
     PauseView view;
     MwuiNode rows[12];
-    MwuiNode bay[2];
-    MwuiNode page[4];
     /* The placement of a zoomed pause panel, innermost first: the panel between two spacers, that row between two spacers
      * in the 4:3 picture, the picture between two spacers in the window, and that row between two spacers down the window. */
     MwuiNode across[3], down[3], letter[3], shell[3];
@@ -32,6 +30,9 @@ typedef struct PauseTree {
 
 /** The cartridge draws the pause panel 1.75 times its normal size (N64C_PAUSE_PANEL_ZOOM). */
 #define PAUSE_ZOOM 1.75f
+
+/** The least width of the pause tabs panel in design units: it leaves a slider caption 154 units. */
+#define PAUSE_TAB_PANEL_W 300.0f
 
 /** The pause panel's origin in the 284 by 222 grid of the cartridge's 4:3 picture, screen mode 1. */
 enum { PAUSE_GRID_W = 284, PAUSE_GRID_H = 222, PAUSE_ORIGIN_X = 98, PAUSE_ORIGIN_Y = 69 };
@@ -55,10 +56,13 @@ typedef struct PauseWord {
 } PauseWord;
 
 static const PauseWord k_words[] = {
-    {"pause.resume", ROM_TEXT_RESUME_GAME, nullptr},
-    {"pause.options", ROM_TEXT_OPTIONS, nullptr},
+    /* The rows of the pause root are the words v1.0.40 shows there. The cartridge strings are longer, so these are
+     * port words. */
+    {"pause.resume", 0, "RESUME"},
+    {"pause.options", 0, "OPTIONS"},
+    {"pause.next", 0, "NEXT MATCH"},
     {"pause.skip", ROM_TEXT_SKIP_MAP, nullptr},
-    {"pause.quit", ROM_TEXT_QUIT_GAME, nullptr},
+    {"pause.quit", 0, "QUIT"},
     {"confirm.quit", ROM_TEXT_QUIT_GAME_ASK, nullptr},
     {"confirm.skip", ROM_TEXT_SKIP_MAP_ASK, nullptr},
     {"confirm.yes", ROM_TEXT_YES, nullptr},
@@ -236,7 +240,8 @@ static const MwuiNode *pause_build_root(void *state, int *focus_id) {
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_RESUME, "pause.resume", nullptr);
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_OPTIONS, "pause.options", nullptr);
     if (tree->view.skip_row != PAUSE_SKIP_HIDDEN) {
-        tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_SKIP, "pause.skip", nullptr);
+        const char *words = tree->view.skip_row == PAUSE_SKIP_SHUFFLE ? "pause.next" : "pause.skip";
+        tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_SKIP, words, nullptr);
     }
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_QUIT, "pause.quit", nullptr);
     *focus_id = PAUSE_ROW_RESUME;
@@ -253,8 +258,9 @@ static const MwuiNode *pause_build_root(void *state, int *focus_id) {
 static const MwuiNode *pause_build_confirm(PauseTree *tree, const char *title, int *focus_id) {
     G_PauseSnapshot(&tree->view);
     tree->rows[0] = pause_node(MWUI_LABEL, 0, title, nullptr);
-    tree->rows[1] = pause_node(MWUI_BUTTON, PAUSE_ROW_YES, "confirm.yes", nullptr);
-    tree->rows[2] = pause_node(MWUI_BUTTON, PAUSE_ROW_NO, "confirm.no", nullptr);
+    /* NO above YES as v1.0.40 lists them, so one step down then accept confirms. */
+    tree->rows[1] = pause_node(MWUI_BUTTON, PAUSE_ROW_NO, "confirm.no", nullptr);
+    tree->rows[2] = pause_node(MWUI_BUTTON, PAUSE_ROW_YES, "confirm.yes", nullptr);
     *focus_id = PAUSE_ROW_NO;
     return pause_zoomed(tree, 3, pause_row_w(), PAUSE_PLACE_ORIGIN);
 }
@@ -282,7 +288,7 @@ static const MwuiNode *pause_build_skip(void *state, int *focus_id) {
 }
 
 /**
- * Builds the pause tabs page, screen 22: the tab selector over a bay viewport and the rows of the tab shown, with the slide
+ * Builds the pause tabs page, screen 22: the tab selector, the rows of the tab shown and Back in one panel, with the slide
  * played by the scene's open fraction.
  * @param state The screen's PauseTree.
  * @param focus_id Receives the row the focus starts on.
@@ -291,35 +297,33 @@ static const MwuiNode *pause_build_skip(void *state, int *focus_id) {
 static const MwuiNode *pause_build_tab(void *state, int *focus_id) {
     static const char *const names[PAUSE_TAB_COUNT] = {"tab.sound", "tab.controls", "tab.game", "tab.video"};
     PauseTree *tree = state;
-    int pages = 0;
+    int count = 1;
     G_PauseSnapshot(&tree->view);
     switch (tree->view.tab) {
     case PAUSE_TAB_SOUND:
-        tree->page[pages++] = pause_node(MWUI_SLIDER, PAUSE_ROW_TAB_MUSIC, "pause.music", "value.music");
-        tree->page[pages++] = pause_node(MWUI_SLIDER, PAUSE_ROW_TAB_SOUND_FX, "pause.sound_fx", "value.sound_fx");
+        tree->rows[count++] = pause_node(MWUI_SLIDER, PAUSE_ROW_TAB_MUSIC, "pause.music", "value.music");
+        tree->rows[count++] = pause_node(MWUI_SLIDER, PAUSE_ROW_TAB_SOUND_FX, "pause.sound_fx", "value.sound_fx");
         break;
     case PAUSE_TAB_CONTROLS:
-        tree->page[pages++] = pause_node(MWUI_BUTTON, PAUSE_ROW_PAGE_BINDINGS, "tab.page.bindings", nullptr);
-        tree->page[pages++] = pause_node(MWUI_BUTTON, PAUSE_ROW_PAGE_PLAYER, "tab.page.player", nullptr);
+        tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_PAGE_BINDINGS, "tab.page.bindings", nullptr);
+        tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_PAGE_PLAYER, "tab.page.player", nullptr);
         break;
     case PAUSE_TAB_GAME:
-        tree->page[pages++] = pause_node(MWUI_CHOICE, PAUSE_ROW_BLOOD, "compact.blood", "value.blood");
-        tree->page[pages++] = pause_node(MWUI_CHOICE, PAUSE_ROW_LAYOUT, "compact.layout", "value.layout");
+        tree->rows[count++] = pause_node(MWUI_CHOICE, PAUSE_ROW_BLOOD, "compact.blood", "value.blood");
+        tree->rows[count++] = pause_node(MWUI_CHOICE, PAUSE_ROW_LAYOUT, "compact.layout", "value.layout");
         break;
     case PAUSE_TAB_VIDEO:
-        tree->page[pages++] = pause_node(MWUI_BUTTON, PAUSE_ROW_PAGE_VIDEO, "tab.page.video", nullptr);
-        tree->page[pages++] = pause_node(MWUI_SLIDER, PAUSE_ROW_TAB_GAMMA, "tab.gamma", "value.gamma");
+        tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_PAGE_VIDEO, "tab.page.video", nullptr);
+        tree->rows[count++] = pause_node(MWUI_SLIDER, PAUSE_ROW_TAB_GAMMA, "tab.gamma", "value.gamma");
         break;
     default:
         return nullptr;
     }
-    tree->bay[0] = pause_node(MWUI_VIEWPORT, PAUSE_ROW_BAY_VIEW, nullptr, nullptr);
-    tree->bay[0].weight = 1.0f;
-    tree->bay[1] = pause_group(MWUI_VBOX, MWUI_SKIN_NONE, tree->page, pages);
     tree->rows[0] = pause_node(MWUI_TABS, PAUSE_ROW_TABS, names[tree->view.tab], nullptr);
-    tree->rows[1] = pause_group(MWUI_HBOX, MWUI_SKIN_NONE, tree->bay, 2);
-    tree->rows[2] = pause_node(MWUI_BUTTON, PAUSE_ROW_TAB_BACK, "tab.back", nullptr);
-    tree->root = pause_group(MWUI_PANEL, MWUI_SKIN_NONE, tree->rows, 3);
+    tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_TAB_BACK, "tab.back", nullptr);
+    tree->root = pause_group(MWUI_PANEL, MWUI_SKIN_PANEL, tree->rows, count);
+    tree->root.weight = 0.0f;
+    tree->root.min_w = PAUSE_TAB_PANEL_W;
     *focus_id = PAUSE_ROW_TABS;
     return &tree->root;
 }

@@ -145,9 +145,9 @@ int inst_images_prompt_font_build(const uint8_t *rom, size_t size, InstFontCaptu
 /**
  * Exports the menu font, Font 0 of the menu resource archive: stage/fonts/menu_font.png and, for a font of more than one
  * style bank, stage/fonts/menu_font_1.png and up, one atlas per bank. Each is a 16 column by 6 row grid of square cells,
- * the font's lineHeight rounded up to a multiple of 4, holding the characters 32 to 127 row by row. The 4 bit glyph
- * coverage is expanded to alpha and the colour comes from the bank's own palette. stage/data/ui_menu_font.bin holds 96
- * signed widths, 96 signed baseline offsets, then letterSpacing, lineHeight, verticalOffset and bitmapCount as little
+ * the font's lineHeight rounded up to a multiple of 4, holding the characters 32 to 127 row by row. A 4 bit glyph value
+ * is an index into the bank's own palette: the entry gives the colour, and its bit 0 gives an alpha of 255 or 0. Index 0
+ * is clear. stage/data/ui_menu_font.bin holds 96 signed widths, 96 signed baseline offsets, then letterSpacing, lineHeight, verticalOffset and bitmapCount as little
  * endian 16 bit values, 200 bytes. inst_images_export_boot calls this.
  *
  * @param stage The staging folder, which already exists.

@@ -21,12 +21,6 @@ enum { ROCK_INSET_X = 18, ROCK_INSET_Y = 110, ROCK_SEAM_BAND = 1 };
 /** Size of the smooth continuous title vignette texture sampled with linear filtering. */
 enum { VIGNETTE_W = 256, VIGNETTE_H = 144 };
 
-/** Size of one frame of the CRT static, three texels to a pixel of a 1080 line target. */
-enum { STATIC_W = 320, STATIC_H = 180 };
-
-/** The most opacity a texel of the static has, out of 255: the static stays a faint grain over the stone. */
-enum { STATIC_ALPHA_MAX = 44 };
-
 typedef struct ImageSlot {
     char key[UI_ASSETS_KEY_MAX];
     Pack_Image pixels;
@@ -52,8 +46,6 @@ struct UI_Assets {
     MoTechImage vignette_image;
     uint8_t *shadow_rgba;
     MoTechImage shadow_image;
-    uint8_t *static_rgba;
-    MoTechImage static_image[UI_ASSETS_STATIC_FRAMES];
     ImageSlot images[UI_ASSETS_MAX_IMAGES];
     int image_count;
 };
@@ -245,33 +237,6 @@ static int build_shadow(UI_Assets *assets)
 }
 
 /**
- * Generates the frames of the CRT static: grey grain of a random grey and a random faint opacity per texel, a different
- * grain in each frame, from a fixed seed so every run draws the same frames.
- */
-static int build_static(UI_Assets *assets)
-{
-    const size_t frame_bytes = (size_t)STATIC_W * (size_t)STATIC_H * 4u;
-    uint8_t *rgba = malloc(frame_bytes * (size_t)UI_ASSETS_STATIC_FRAMES);
-    if (!rgba)
-        return MOTECH_ERR_NOMEM;
-    uint32_t state = 0x2545F491u;
-    for (size_t i = 0; i < frame_bytes * (size_t)UI_ASSETS_STATIC_FRAMES; i += 4u) {
-        state ^= state << 13;
-        state ^= state >> 17;
-        state ^= state << 5;
-        const uint8_t grey = (uint8_t)(state >> 8);
-        rgba[i] = grey;
-        rgba[i + 1u] = grey;
-        rgba[i + 2u] = grey;
-        rgba[i + 3u] = (uint8_t)((state >> 16) % (uint32_t)(STATIC_ALPHA_MAX + 1));
-    }
-    assets->static_rgba = rgba;
-    for (int f = 0; f < UI_ASSETS_STATIC_FRAMES; ++f)
-        assets->static_image[f] = (MoTechImage){STATIC_W, STATIC_H, rgba + frame_bytes * (size_t)f};
-    return MOTECH_OK;
-}
-
-/**
  * Composites the rock and its inset patch into a single seamless texture, then builds the smooth vignette texture.
  */
 static int build_backdrops(UI_Assets *assets)
@@ -308,10 +273,8 @@ static int build_backdrops(UI_Assets *assets)
     menu_grade_image(rgba, (size_t)rock->width * (size_t)rock->height);
     assets->rock_rgba = rgba;
     assets->rock_image = (MoTechImage){rock->width, rock->height, rgba};
-    int status = build_vignette(assets);
-    if (status == MOTECH_OK)
-        status = build_shadow(assets);
-    return status != MOTECH_OK ? status : build_static(assets);
+    const int status = build_vignette(assets);
+    return status != MOTECH_OK ? status : build_shadow(assets);
 }
 
 /**
@@ -333,7 +296,6 @@ void UI_AssetsFree(UI_Assets *assets)
     free(assets->rock_rgba);
     free(assets->vignette_rgba);
     free(assets->shadow_rgba);
-    free(assets->static_rgba);
     for (int i = 0; i < assets->image_count; i++) {
         Pack_ImageFree(&assets->images[i].pixels);
         free(assets->images[i].composed);
@@ -664,13 +626,6 @@ const MoTechImage *UI_AssetsVignette(const UI_Assets *assets)
 const MoTechImage *UI_AssetsShadow(const UI_Assets *assets)
 {
     return assets && assets->shadow_rgba ? &assets->shadow_image : nullptr;
-}
-
-const MoTechImage *UI_AssetsStatic(const UI_Assets *assets, int frame)
-{
-    if (!assets || !assets->static_rgba || frame < 0 || frame >= UI_ASSETS_STATIC_FRAMES)
-        return nullptr;
-    return &assets->static_image[frame];
 }
 
 const UI_Font *UI_AssetsPromptFont(const UI_Assets *assets)

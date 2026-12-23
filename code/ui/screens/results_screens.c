@@ -4,7 +4,8 @@
  *
  * Screen 17 is the cartridge results page: the level name, the winner model in an MWUI_VIEWPORT box the game renders into,
  * one row per seated player with the rank badge, the name and the kills and deaths, the status line and CONTINUE. The
- * Controller Pak row exists only on the trial path. Opening the page plays the image 103 sweep first: one MWUI_IMAGE a tick.
+ * Controller Pak row exists only on the trial path. Opening the page plays the image 103 sweep first: one node a tick,
+ * twelve black pictures and a solid black fill.
  * The model preview transform {0.3, 0.009, 3.0, -5.0, -100, -30} and the fill {150, 255} belong to the game side render.
  * No pixel size, inset or design size is written here: the scene supplies the design size and the solved boxes place
  * everything.
@@ -92,15 +93,18 @@ static const MwuiNode s_preview_children[] = {
 static const MwuiNode s_preview_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(s_preview_children)};
 
 /**
- * Builds the sweep tree: the current frame of the image 103 sweep over the whole target with one uniform scale.
+ * Builds the sweep tree: the current frame of the image 103 sweep over the whole target with one uniform scale, in black
+ * through its own alpha, or the solid black last frame.
  * @return The constant cover root.
  */
 static const MwuiNode *results_sweep_tree(void) {
-#define SWEEP_FRAME(name) {.kind = MWUI_IMAGE, .text_key = (name), .weight = 1.0f, .fit = MWUI_FIT_COVER}
+#define SWEEP_FRAME(name) \
+    {.kind = MWUI_IMAGE, .text_key = (name), .weight = 1.0f, .fit = MWUI_FIT_COVER, .silhouette = 1}
     static const MwuiNode sweep[RESULTS_SWEEP_FRAMES] = {
         SWEEP_FRAME("whoosh_00"), SWEEP_FRAME("whoosh_01"), SWEEP_FRAME("whoosh_02"), SWEEP_FRAME("whoosh_03"),
         SWEEP_FRAME("whoosh_04"), SWEEP_FRAME("whoosh_05"), SWEEP_FRAME("whoosh_06"), SWEEP_FRAME("whoosh_07"),
         SWEEP_FRAME("whoosh_08"), SWEEP_FRAME("whoosh_09"), SWEEP_FRAME("whoosh_10"), SWEEP_FRAME("whoosh_11"),
+        {.kind = MWUI_FILL, .weight = 1.0f},
     };
 #undef SWEEP_FRAME
     static MwuiNode cover;

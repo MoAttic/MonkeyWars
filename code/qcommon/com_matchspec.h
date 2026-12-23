@@ -106,18 +106,22 @@ size_t Com_MatchSpecFormat(const Com_MatchSpec *spec, char *out, size_t capacity
  * validated; on any refusal spec is unchanged and err says why. */
 bool Com_MatchSpecParse(Com_MatchSpec *spec, const char *text, char *err, size_t err_size);
 
-/* The console: map, mode, players, bots, weapons, demo and matchspec commands over one pending spec. A command that
- * names a match to run hands the validated spec to start; start answers false with a reason when it cannot. */
+/* The console: map, mode, players, bots, weapons, demo and matchspec commands over one pending spec, and endmatch. A
+ * command that names a match to run hands the validated spec to start; start answers false with a reason when it cannot.
+ * endmatch calls end, which answers false with a reason when no match is in play. */
 typedef bool (*Com_MatchStartFn)(void *context, const Com_MatchSpec *spec, char *err, size_t err_size);
+typedef bool (*Com_MatchEndFn)(void *context, char *err, size_t err_size);
 typedef struct {
     MoTechConsole *console;
     Com_MatchSpec spec; /* the pending spec the commands edit */
     Com_MatchStartFn start;
+    Com_MatchEndFn end;
     void *context;
 } Com_MatchConsole;
 /* Registers the commands through motech_console_register. False, with none registered, when one name is taken or memory
  * runs out. The struct must outlive the registration: the commands carry its address. */
-bool Com_MatchConsoleInit(Com_MatchConsole *match, MoTechConsole *console, Com_MatchStartFn start, void *context);
+bool Com_MatchConsoleInit(Com_MatchConsole *match, MoTechConsole *console, Com_MatchStartFn start, Com_MatchEndFn end,
+                          void *context);
 /* Runs the demo command's arguments (without the command name) on the pending spec through Com_MatchSpecDemoArgs and
  * hands the result to start. The pending spec is left alone. False, with the reason in err, when the arguments are
  * refused, no game is running or start refuses. The +demo command line option calls it too. */

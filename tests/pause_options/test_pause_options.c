@@ -310,7 +310,7 @@ static void zoomed_origin(void) {
     }
 }
 
-/** The skip row is dropped, or shown as SKIP MAP for an Arcade or a Quickmatch match. */
+/** The skip row is dropped, or shown as SKIP MAP for an Arcade match and NEXT MATCH for a Quickmatch match. */
 static void root_skip(void) {
     int focus = 0;
     registered();
@@ -327,17 +327,26 @@ static void root_skip(void) {
                "an Arcade match shows Skip Map");
     s_view.skip_row = PAUSE_SKIP_SHUFFLE;
     root = build(1, &focus);
-    Test_Check(strcmp(find(root, PAUSE_ROW_SKIP)->text_key, "pause.skip") == 0,
-               "a Quickmatch match shows the cartridge's SKIP MAP, which has no shuffle wording");
+    const UI_ScreenDef *def = def_of(1);
+    Test_Check(strcmp(def->text(def->state, find(root, PAUSE_ROW_SKIP)->text_key), "NEXT MATCH") == 0,
+               "a Quickmatch match shows NEXT MATCH");
 }
 
-/** Both confirmations start on No, so a stray accept keeps the match. */
+/** Both confirmations list NO above YES and start on No: a stray accept keeps the match, down then accept is YES. */
 static void confirm_focus(void) {
     int focus = 0;
     registered();
     memset(&s_view, 0, sizeof s_view);
     const MwuiNode *quit = build(31, &focus);
     Test_Check(focus == PAUSE_ROW_NO && find(quit, PAUSE_ROW_YES) && find(quit, PAUSE_ROW_NO), "quit starts on No");
+    for (int owner = 31; owner <= 32; owner++) {
+        MwuiBox boxes[UI_SCENE_MAX_BOXES];
+        const MwuiNode *root = build(owner, &focus);
+        const int count = mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1920, 1080}, 4.5f, boxes,
+                                      UI_SCENE_MAX_BOXES);
+        Test_Check(count > 0 && mwui_focus_step(boxes, count, focus, MWUI_DIR_DOWN) == PAUSE_ROW_YES,
+                   "down from the start of a confirmation is YES");
+    }
     s_view.skip_row = PAUSE_SKIP_SHUFFLE;
     const MwuiNode *skip = build(32, &focus);
     Test_Check(focus == PAUSE_ROW_NO && find(skip, PAUSE_ROW_YES), "shuffle starts on No");
@@ -348,7 +357,7 @@ static void confirm_focus(void) {
     Test_Check(strcmp(panel_of(skip)->children[0].text_key, "confirm.skip") == 0, "the skip question names a skip");
 }
 
-/** The pause tabs page shows the rows of the tab the selector is on, and a bay viewport beside them. */
+/** The pause tabs page shows the rows of the tab the selector is on, in one panel of at least 300 design units. */
 static void tab_pages(void) {
     static const int expected[PAUSE_TAB_COUNT][2] = {{PAUSE_ROW_TAB_MUSIC, PAUSE_ROW_TAB_SOUND_FX},
                                                      {PAUSE_ROW_PAGE_BINDINGS, PAUSE_ROW_PAGE_PLAYER},
@@ -365,24 +374,23 @@ static void tab_pages(void) {
         memset(&s_view, 0, sizeof s_view);
         s_view.tab = tab;
         const MwuiNode *root = build(22, &focus);
-        Test_Check(root->kind == MWUI_PANEL && root->skin == MWUI_SKIN_NONE, "the tabs page wears the panel of the pause bay");
+        Test_Check(root->kind == MWUI_PANEL && root->skin == MWUI_SKIN_PANEL && root->min_w == 300.0f,
+                   "the tabs page is one menu panel of 300 design units");
         const MwuiNode *tabs = find(root, PAUSE_ROW_TABS);
         Test_Check(tabs && tabs->kind == MWUI_TABS, "the tab selector is a tabs node");
-        Test_Check(find(root, PAUSE_ROW_BAY_VIEW) && find(root, PAUSE_ROW_BAY_VIEW)->kind == MWUI_VIEWPORT,
-                   "the bay is a viewport");
-        Test_Check(root->child_count == 3 && root->children[1].child_count == 2, "the page holds a selector, a bay row and back");
-        const MwuiNode *page = &root->children[1].children[1];
-        Test_Check(page->child_count == 2, "each tab page lists its two rows");
-        for (int r = 0; r < 2 && page->child_count == 2; r++) {
-            const MwuiNode *row = &page->children[r];
-            Test_Check(row->id == expected[tab][r] && row->kind == expected_kind[tab][r], "the tab shows its own rows in order");
-            Test_Check(strcmp(def->text(def->state, row->text_key), def->text(def->state, tabs->text_key)) != 0,
+        Test_Check(root->child_count == 4 && root->children[0].id == PAUSE_ROW_TABS &&
+                       root->children[3].id == PAUSE_ROW_TAB_BACK,
+                   "the page holds a selector, two rows and back, and no viewport");
+        const MwuiNode *page = &root->children[1];
+        for (int r = 0; r < 2 && root->child_count == 4; r++) {
+            Test_Check(page[r].id == expected[tab][r] && page[r].kind == expected_kind[tab][r] && page[r].child_count == 0,
+                       "the tab shows its own rows in order");
+            Test_Check(strcmp(def->text(def->state, page[r].text_key), def->text(def->state, tabs->text_key)) != 0,
                        "no row repeats the words of the tab selector");
         }
-        if (page->child_count == 2) {
-            Test_Check(strcmp(page->children[0].text_key, page->children[1].text_key) != 0, "no two rows of a page share a text key");
-            Test_Check(strcmp(def->text(def->state, page->children[0].text_key),
-                              def->text(def->state, page->children[1].text_key)) != 0,
+        if (root->child_count == 4) {
+            Test_Check(strcmp(page[0].text_key, page[1].text_key) != 0, "no two rows of a page share a text key");
+            Test_Check(strcmp(def->text(def->state, page[0].text_key), def->text(def->state, page[1].text_key)) != 0,
                        "no two rows of a page share their words");
         }
         Test_Check((find(root, PAUSE_ROW_TAB_GAMMA) != nullptr) == (tab == PAUSE_TAB_VIDEO), "gamma sits on the video tab only");
@@ -509,7 +517,7 @@ static void cartridge_words(void) {
         Test_Check(def->text(def->state, gone[i]) == nullptr, "an invented key resolves to no word");
     }
     static const char *const keys[] = {"match.flag", "match.players", "match.frag", "match.tag", "match.count", "match.start",
-                                       "match.back", "pause.resume", "pause.options", "pause.skip", "pause.quit",
+                                       "match.back", "pause.resume", "pause.options", "pause.next", "pause.skip", "pause.quit",
                                        "confirm.quit", "confirm.skip", "confirm.yes", "confirm.no", "rules.weapons",
                                        "rules.ammo", "rules.characters", "rules.modes", "compact.blood", "compact.layout"};
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
@@ -520,7 +528,12 @@ static void cartridge_words(void) {
         }
     }
     Test_Check(strcmp(def->text(def->state, "match.start"), "START GAME") == 0, "start is the cartridge's START GAME");
-    Test_Check(strcmp(def->text(def->state, "pause.resume"), "RESUME GAME") == 0, "resume is the cartridge's RESUME GAME");
+    static const char *const root_words[][2] = {{"pause.resume", "RESUME"}, {"pause.options", "OPTIONS"},
+                                                {"pause.next", "NEXT MATCH"}, {"pause.skip", "SKIP MAP"},
+                                                {"pause.quit", "QUIT"}};
+    for (size_t i = 0; i < sizeof root_words / sizeof root_words[0]; i++) {
+        Test_Check(strcmp(def->text(def->state, root_words[i][0]), root_words[i][1]) == 0, "a pause root row shows its word");
+    }
 }
 
 /** The cartridge ids the screen audit added read the exact US Rev 1 strings, in capitals, and an unknown id has none. */
@@ -604,7 +617,8 @@ static void pause_theme(void) {
     MwuiTheme theme = *mwui_theme_shared();
     char report[256];
     Test_Check(mwui_theme_audit(&theme, report, sizeof report) == 0, report);
-    Test_Check(theme.color[MWUI_COLOR_PAUSE_TINT] == 0xC8000000u, "the tint is the measured corner colour of archive panel 59");
+    Test_Check(theme.color[MWUI_COLOR_PAUSE_TINT] == 0x63000000u, "the tint is black at the measured v1.0.40 alpha");
+    Test_Check(theme.color[MWUI_COLOR_PAUSE_FOCUS] == 0x15FFFFFFu, "the focus bar is white at alpha 0x15");
     const MwuiSkinSpec *backing = mwui_theme_skin(&theme, MWUI_SKIN_PAUSE_BACKING);
     Test_Check(backing && backing->width == 1 && backing->height == 2, "the backing skin is one texel by two");
     Test_Check(fabsf(theme.skin_pad[MWUI_SKIN_PAUSE_BACKING].x - 6.0f * theme.design_w / 284.0f) < 0.01f &&

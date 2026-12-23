@@ -39,8 +39,8 @@ enum { RESULTS_BADGE_FIRST = 0x5F, RESULTS_BADGE_LAST = 0x63, RESULTS_RANK_COUNT
 /** Rank of a seat whose badge stays hidden. */
 enum { RESULTS_RANK_NONE = -1 };
 
-/** Frames of the image 103 sweep the importer exports as whoosh_00 to whoosh_11. */
-enum { RESULTS_SWEEP_FRAMES = 12 };
+/** Frames of the image 103 sweep: whoosh_00 to whoosh_11 as the importer exports them, drawn in black, then a solid one. */
+enum { RESULTS_SWEEP_FRAMES = 13 };
 
 /** One seated player of the finished match. */
 typedef struct ResultsSeat {

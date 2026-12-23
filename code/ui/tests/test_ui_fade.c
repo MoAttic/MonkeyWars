@@ -83,6 +83,24 @@ static void check_alpha_math(void)
     Test_Check(UI_FadeAlphaAt(200, 100, 0.25) == 175, "a ramp downward is blended too");
 }
 
+/** A step from clear to black in one built frame is a cut. Every other step blends. */
+static void check_cut_step(void)
+{
+    UI_FadeReset();
+    UI_FadeBuilt(0);
+    UI_FadeBuilt(255);
+    Test_Check(veil_at(0.0, 640.0f, 480.0f, nullptr) == 255, "the veil step 0 to 255 reads 255 at phase 0");
+    UI_FadeReset();
+    UI_FadeBuilt(13);
+    UI_FadeBuilt(0);
+    Test_Check(veil_at(0.0, 640.0f, 480.0f, nullptr) == 13 && veil_at(0.5, 640.0f, 480.0f, nullptr) == 7,
+               "the step 13 to 0 blends");
+    UI_FadeReset();
+    UI_FadeBuilt(0);
+    UI_FadeBuilt(254);
+    Test_Check(veil_at(0.5, 640.0f, 480.0f, nullptr) == 127, "a step short of black blends");
+}
+
 /**
  * The first screen fades in from black. The cartridge builds a frame every second retrace, so its alpha steps 30 times a
  * second, and the renders at 60 a second must show a new alpha every render: no pair of renders shows the same step.
@@ -492,6 +510,7 @@ static void check_frame_order(void)
 int main(void)
 {
     check_alpha_math();
+    check_cut_step();
     check_fade_in_at_full_rate();
     check_veil_covers_any_aspect();
     check_reset_and_first_frame();

@@ -158,18 +158,20 @@ static const MwuiNode *prompt_lines(void *state, int *focus_id) {
 
 /**
  * Builds the main menu tree, or the current whoosh frame while the sweep runs.
- * The sweep is one image a frame, thirteen frames, the last one solid. Each frame covers the whole target with one
- * uniform scale (MWUI_FIT_COVER), so no bar shows at any aspect.
+ * The sweep is one node a frame, thirteen frames: twelve pictures drawn in black through their own alpha, then a solid
+ * black fill. Each picture covers the whole target with one uniform scale (MWUI_FIT_COVER), so no bar shows at any aspect.
  * @param state Unused.
  * @param focus_id Receives the first row, or zero during the sweep.
  * @return The root of the tree.
  */
 static const MwuiNode *menu_layout(void *state, int *focus_id) {
-#define WHOOSH_FRAME(name) {.kind = MWUI_IMAGE, .text_key = (name), .weight = 1.0f, .fit = MWUI_FIT_COVER}
+#define WHOOSH_FRAME(name) \
+    {.kind = MWUI_IMAGE, .text_key = (name), .weight = 1.0f, .fit = MWUI_FIT_COVER, .silhouette = 1}
     static const MwuiNode sweep[TITLE_WHOOSH_LAST_FRAME + 1] = {
         WHOOSH_FRAME("whoosh_00"), WHOOSH_FRAME("whoosh_01"), WHOOSH_FRAME("whoosh_02"), WHOOSH_FRAME("whoosh_03"),
         WHOOSH_FRAME("whoosh_04"), WHOOSH_FRAME("whoosh_05"), WHOOSH_FRAME("whoosh_06"), WHOOSH_FRAME("whoosh_07"),
         WHOOSH_FRAME("whoosh_08"), WHOOSH_FRAME("whoosh_09"), WHOOSH_FRAME("whoosh_10"), WHOOSH_FRAME("whoosh_11"),
+        {.kind = MWUI_FILL, .weight = 1.0f},
     };
 #undef WHOOSH_FRAME
     static MwuiNode cover;

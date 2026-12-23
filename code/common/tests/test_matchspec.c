@@ -381,8 +381,8 @@ static void console(void) {
     const size_t builtin = motech_console_command_count(common.console);
     Com_MatchConsole console;
     Starts starts = {0};
-    Test_Check(Com_MatchConsoleInit(&console, common.console, fake_start, &starts), "console registers");
-    Test_Check(motech_console_command_count(common.console) == builtin + 13 &&
+    Test_Check(Com_MatchConsoleInit(&console, common.console, fake_start, nullptr, &starts), "console registers");
+    Test_Check(motech_console_command_count(common.console) == builtin + 14 &&
                    motech_console_has_command(common.console, "map") &&
                    strstr(motech_console_help(common.console, "demo"), "demo"),
                "its commands register and carry help");
@@ -391,8 +391,8 @@ static void console(void) {
                    strstr(motech_console_help(common.console, "views"), "camera count"),
                "the demo help names its arguments and the camera range");
     Com_MatchConsole second;
-    Test_Check(!Com_MatchConsoleInit(&second, common.console, nullptr, nullptr) &&
-                   motech_console_command_count(common.console) == builtin + 13,
+    Test_Check(!Com_MatchConsoleInit(&second, common.console, nullptr, nullptr, nullptr) &&
+                   motech_console_command_count(common.console) == builtin + 14,
                "a second console is refused and registers nothing");
 
     line(&common, "map hopeless");
@@ -492,7 +492,7 @@ static void console(void) {
     Com_MatchConsoleShutdown(&console);
     Test_Check(motech_console_command_count(common.console) == builtin && !motech_console_has_command(common.console, "map"),
                "shutdown unregisters them");
-    Test_Check(Com_MatchConsoleInit(&console, common.console, nullptr, nullptr), "and they register again");
+    Test_Check(Com_MatchConsoleInit(&console, common.console, nullptr, nullptr, nullptr), "and they register again");
     line(&common, "map 0");
     Test_Check(strstr(last_line(&common), "no game is running"), "no game running");
     line(&common, "demo 3 2");
@@ -513,7 +513,7 @@ static void runner_console_scenarios(void) {
         host_open(&ctx);
         Com_MatchConsole con;
         Starts starts = {0};
-        Test_Check(Com_MatchConsoleInit(&con, ctx.console, fake_start, &starts), "console registers");
+        Test_Check(Com_MatchConsoleInit(&con, ctx.console, fake_start, nullptr, &starts), "console registers");
         size_t typed = 0;
         for (const RunnerStep *step = scenario->steps; step->kind != RUNNER_STEP_END; ++step) {
             if (step->kind != RUNNER_STEP_CONSOLE) continue;
@@ -533,7 +533,35 @@ static void runner_console_scenarios(void) {
     }
 }
 
+/* The clock of a round asks through Runner_TakeRoundEnd. This one serves the endmatch request alone, as the runner does
+ * with no scenario. */
+int Runner_TakeRoundEnd(int kind) {
+    return kind == RUNNER_END_TIME_UP && Runner_TakeConsoleRoundEnd();
+}
+
+static void round_end(void) {
+    char err[64] = "";
+    float clock = 0.0f;
+    Test_Check(!Runner_RequestRoundEnd(false, err, sizeof err) && !strcmp(err, "no match is in play"),
+               "endmatch is refused outside a match");
+    RUNNER_ROUND_CLOCK(clock);
+    Test_Check(clock == 0.0f, "a refused endmatch leaves the clock alone");
+
+    Test_Check(Runner_RequestRoundEnd(true, err, sizeof err), "endmatch is taken in a match");
+    RUNNER_ROUND_CLOCK(clock);
+    Test_Check(clock == 0.001f, "a match with no time limit ends too");
+    clock = 90.0f;
+    RUNNER_ROUND_CLOCK(clock);
+    Test_Check(clock == 90.0f, "one request ends one round");
+
+    Test_Check(Runner_RequestRoundEnd(true, err, sizeof err), "endmatch again");
+    Runner_CancelRoundEnd();
+    RUNNER_ROUND_CLOCK(clock);
+    Test_Check(clock == 90.0f, "a new match drops a request no round took");
+}
+
 int main(void) {
+    round_end();
     runner_console_scenarios();
     names();
     demos();

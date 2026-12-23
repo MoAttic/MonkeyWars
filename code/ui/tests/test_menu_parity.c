@@ -136,7 +136,7 @@ typedef struct SwitchTick {
 } SwitchTick;
 
 /**
- * Builds the 16 ticks of a screen change from the cartridge's curve: a close of an open panel, a hold, an open.
+ * Builds the 17 ticks of a screen change from the cartridge's curve: a close of an open panel, a hold, an open.
  * @param ticks receives MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS ticks
  * @return the count
  */
@@ -171,7 +171,7 @@ static int switch_ticks(SwitchTick *ticks)
 
 /**
  * Draws the whole screen change at one render rate: each render reads the extent at its own phase of the built frame, never
- * outside the two ticks it stands between, and the change spans 16 built frames of two retraces, 533 ms.
+ * outside the two ticks it stands between, and the change spans 17 built frames of two retraces, 567 ms.
  * @param rate the render rate
  * @param user the ticks of the change
  * @return 0 when every check passes
@@ -195,19 +195,19 @@ static int check_switch_render_rate(const TestMatrixRate *rate, void *user)
         Test_Check(shown.x >= xlo - 1e-6f && shown.x <= xhi + 1e-6f && shown.y >= ylo - 1e-6f && shown.y <= yhi + 1e-6f,
                    "no render shows an extent outside the two ticks it stands between");
     }
-    /* renders in 533 ms at the rate: the render rate is not capped at the 30 a second the ticks run at */
+    /* renders in 567 ms at the rate: the render rate is not capped at the 30 a second the ticks run at */
     Test_Check(fabs((double)renders - total * (double)rate->hz) <= 1.0 + 1e-9,
-               "the change is drawn at every render of its 533 ms");
+               "the change is drawn at every render of its 567 ms");
     return 0;
 }
 
 /**
- * Checks the screen change of the cartridge: a close, a hold, an open, 16 built frames, 533 ms, at every render rate.
+ * Checks the screen change of the cartridge: a close, a hold, an open, 17 built frames, 567 ms, at every render rate.
  */
 static void check_screen_change(void)
 {
     SwitchTick ticks[MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS];
-    Test_Check(switch_ticks(ticks) == 16, "a screen change is 7 + 2 + 7 built frames");
+    Test_Check(switch_ticks(ticks) == 17, "a screen change is 7 + 3 + 7 built frames");
     Test_Check(MWUI_SWITCH_HOLD_TICKS > 0 && MWUI_SOUND_MOVE == 3713 && MWUI_SOUND_LEAVE == 3700 &&
                    MWUI_SOUND_CLOSE == 3702 && MWUI_SOUND_OPEN == 3703,
                "the cues are the cartridge's own ids");
@@ -218,10 +218,10 @@ static void check_screen_change(void)
         Test_Check(fabsf(ticks[i].now.y - y_after[i]) < 1e-5f && fabsf(ticks[i].now.x - x_after[i]) < 1e-5f,
                    "the close shrinks the height by a third a tick, then the width");
     Test_Check(TestMatrix_EachRate(check_switch_render_rate, ticks) == 0, "the change draws smoothly at every matrix rate");
-    /* the change spans the same 533 ms however it is drawn: derived from the retrace clock, not from a render rate */
-    const double seconds = 16.0 * (double)GAME_FRAME_MIN_RETRACES / GAME_RETRACE_HZ;
-    Test_Check(fabs(seconds - 16.0 * 2.0 / 60.0) < 1e-12 && fabs(seconds * 1000.0 - 533.3333333) < 1e-5,
-               "a screen change takes 533 ms at the 2 retrace frame");
+    /* the change spans the same 567 ms however it is drawn: derived from the retrace clock, not from a render rate */
+    const double seconds = 17.0 * (double)GAME_FRAME_MIN_RETRACES / GAME_RETRACE_HZ;
+    Test_Check(fabs(seconds - 17.0 * 2.0 / 60.0) < 1e-12 && fabs(seconds * 1000.0 - 566.6666667) < 1e-5,
+               "a screen change takes 567 ms at the 2 retrace frame");
 }
 
 /**

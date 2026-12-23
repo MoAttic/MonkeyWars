@@ -1,13 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The main menu's Back and Quit run the whoosh sweep before they leave:
-   1. Back starts the sweep and sounds the cue, one image frame a game tick, frame 0 to 12 once each.
-   2. When the sweep ends Back enters the title fade and swaps the main menu for the title backdrop.
-   3. A fade already in flight refuses the exit: the sweep holds and offers it again the next tick.
-   4. Quit waits for the cue to end before it asks the frame loop to stop, and never enters the title fade.
+   1. Back starts the sweep and sounds the cue, one frame a game tick, frame 0 to 12 once each.
+   2. When the sweep ends Back enters the title fade and changes no screen: frame 12 stands until mode 8 init cuts to the
+      press page.
+   3. A fade already in flight refuses the exit: the sweep holds frame 12 and offers it again the next tick.
+   4. Quit waits on frame 12 for the cue to end before it asks the frame loop to stop, and never enters the title fade.
    5. Rows pressed during the sweep change nothing.
    6. Every main menu row opens its page, the six choice sets its Pak page and the paired choices reset or keep.
-   7. Press runs the mode 20 fade toward the title through the session and opens the main menu on the tick the mode
-      changes. The legal Continue runs the same fade and opens the title backdrop on that tick.
+   7. Press runs the mode 20 fade toward the title through the session and cuts to an opening main menu on the tick the
+      mode changes. The legal Continue runs the same fade and opens the title backdrop on that tick. The skipped intro
+      lands on the main menu.
    8. The press prompt blinks while its page is the top of the menu layer and starts over once it is not.
    The real whoosh and the real G_MenuTitleAction run. The screen registry, the audio events, the frame loop and the game
    state the rows seat are faked. */
@@ -27,6 +29,9 @@ enum { OPEN_MAX = 16, WHOOSH_CUE = 3715, VOICE = 7 };
 static int closed[OPEN_MAX], closed_count;
 static int opened[OPEN_MAX], opened_count;
 static int refreshes;
+static int shown[OPEN_MAX * 2];
+static int cuts, cut_owner;
+static UI_CutHow cut_how;
 static int cue_plays, last_cue;
 static int voice_sounding;
 static int quit_calls;
@@ -51,8 +56,15 @@ int UI_ScreenRefresh(int owner) {
     if (owner == TITLE_OWNER_PRESS) {
         ++press_refreshes;
     } else {
-        ++refreshes;
+        assert(refreshes < (int)(sizeof shown / sizeof shown[0]));
+        shown[refreshes++] = TitleWhoosh_Frame();
     }
+    return MOTECH_OK;
+}
+int UI_ScreenCut(int owner, UI_CutHow how) {
+    ++cuts;
+    cut_owner = owner;
+    cut_how = how;
     return MOTECH_OK;
 }
 int UI_ScreenTop(int layer) {
@@ -99,6 +111,7 @@ void G_BootPress(void) { ++boot_presses; }
 static void reset_world(void) {
     closed_count = opened_count = refreshes = cue_plays = quit_calls = fade_calls = 0;
     stats_profiles = resets = 0;
+    cuts = cut_owner = 0;
     last_cue = 0;
     boot_presses = 0;
     voice_sounding = 0;
@@ -115,7 +128,13 @@ static void reset_world(void) {
 static MwuiAction press(int id) { return (MwuiAction){.kind = MWUI_ACT_ACTIVATE, .id = id}; }
 static MwuiAction back(void) { return (MwuiAction){.kind = MWUI_ACT_BACK}; }
 
-/* Back starts the sweep and the sweep shows each frame once. */
+/* The screen calls of the mode 8 init, which this test stands in for: cut to the press page, then forget the sweep. */
+static void fake_mode8_init(void) {
+    assert(UI_ScreenCut(TITLE_OWNER_PRESS, UI_CUT_SETTLED) == MOTECH_OK);
+    TitleWhoosh_Reset();
+}
+
+/* Back starts the sweep and the sweep shows frames 0 to 12 once each. */
 static void test_back_sweeps_frame_by_frame(void) {
     reset_world();
     const MwuiAction action = back();
@@ -127,11 +146,16 @@ static void test_back_sweeps_frame_by_frame(void) {
         assert(TitleWhoosh_Frame() == tick);
         assert(fade_calls == 0);
     }
+    G_MenuTitleTick();
+    assert(TITLE_WHOOSH_LAST_FRAME == 12 && refreshes == 13);
+    for (int frame = 0; frame < 13; ++frame) {
+        assert(shown[frame] == frame);
+    }
     assert(opened_count == 0 && closed_count == 0 && boot_presses == 0);
-    puts("ok: back sweeps one frame a tick");
+    puts("ok: back shows frames 0 to 12 once each");
 }
 
-/* The last frame enters the title fade and swaps the screens. */
+/* The last frame enters the title fade and stands until mode 8 init cuts to the press page. */
 static void test_back_enters_title(void) {
     reset_world();
     const MwuiAction action = back();
@@ -139,12 +163,18 @@ static void test_back_enters_title(void) {
     for (int tick = 0; tick < TITLE_WHOOSH_LAST_FRAME; ++tick) {
         G_MenuTitleTick();
     }
-    assert(fade_calls == 1 && quit_calls == 0);
-    assert(closed_count == 1 && closed[0] == TITLE_OWNER_MAIN);
-    assert(opened_count == 1 && opened[0] == TITLE_OWNER_PRESS);
-    assert(TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE);
+    for (int tick = 0; tick < 5; ++tick) {
+        G_MenuTitleTick();
+        assert(TitleWhoosh_Phase() == TITLE_WHOOSH_DONE && TitleWhoosh_Frame() == TITLE_WHOOSH_LAST_FRAME);
+    }
+    assert(fade_calls == 1 && quit_calls == 0 && cuts == 0);
+    assert(closed_count == 0 && opened_count == 0);
     assert(mode_fade_calls == 0); /* Back keeps the whoosh and Frontend_BeginTitleFade, not the mode 20 fade out */
-    puts("ok: back enters the title fade");
+    fake_mode8_init();
+    assert(cuts == 1 && cut_owner == TITLE_OWNER_PRESS && cut_how == UI_CUT_SETTLED);
+    assert(closed_count == 0 && opened_count == 0);
+    assert(TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE);
+    puts("ok: back holds the solid frame until the cut");
 }
 
 /* A refused fade holds the sweep and retries. */
@@ -157,12 +187,14 @@ static void test_refused_fade_retries(void) {
         G_MenuTitleTick();
     }
     assert(fade_calls == 1 && opened_count == 0);
-    assert(TitleWhoosh_Phase() == TITLE_WHOOSH_HOLD);
+    assert(TitleWhoosh_Phase() == TITLE_WHOOSH_HOLD && TitleWhoosh_Frame() == TITLE_WHOOSH_LAST_FRAME);
     G_MenuTitleTick();
-    assert(fade_calls == 2 && opened_count == 0);
+    assert(fade_calls == 2 && TitleWhoosh_Frame() == TITLE_WHOOSH_LAST_FRAME);
     fade_answer = 1;
     G_MenuTitleTick();
-    assert(fade_calls == 3 && opened_count == 1 && opened[0] == TITLE_OWNER_PRESS);
+    assert(fade_calls == 3 && TitleWhoosh_Phase() == TITLE_WHOOSH_DONE);
+    G_MenuTitleTick();
+    assert(fade_calls == 3 && opened_count == 0 && closed_count == 0);
     puts("ok: a refused fade holds and retries");
 }
 
@@ -175,7 +207,8 @@ static void test_quit_waits_for_cue(void) {
         G_MenuTitleTick();
     }
     assert(quit_calls == 0 && fade_calls == 0);
-    assert(TitleWhoosh_Phase() == TITLE_WHOOSH_HOLD);
+    assert(TitleWhoosh_Phase() == TITLE_WHOOSH_HOLD && TitleWhoosh_Frame() == TITLE_WHOOSH_LAST_FRAME);
+    assert(shown[refreshes - 1] == TITLE_WHOOSH_LAST_FRAME);
     voice_sounding = 0;
     G_MenuTitleTick();
     assert(quit_calls == 1 && fade_calls == 0);
@@ -257,7 +290,16 @@ static void test_boot_and_refusals(void) {
     puts("ok: boot, press and refusals");
 }
 
-/* Press runs the mode 20 fade out toward the title and opens the main menu on the tick the mode changes. */
+/* The skipped intro takes the press itself and lands on the main menu. */
+static void test_skip_lands_on_main(void) {
+    reset_world();
+    assert(G_MenuTitleSkip() == MOTECH_OK);
+    assert(closed_count == 2 && closed[0] == TITLE_OWNER_PRESS && closed[1] == TITLE_OWNER_BACKDROP);
+    assert(opened_count == 1 && opened[0] == TITLE_OWNER_MAIN);
+    puts("ok: the skipped intro lands on the main menu");
+}
+
+/* Press runs the mode 20 fade out toward the title and cuts to the main menu on the tick the mode changes. */
 static void test_press_fades_into_main(void) {
     reset_world();
     const MwuiAction action = press(TITLE_ID_PRESS);
@@ -272,13 +314,13 @@ static void test_press_fades_into_main(void) {
     }
     landed = 1;
     G_MenuTitleTick();
-    assert(closed_count == 2 && closed[0] == TITLE_OWNER_PRESS && closed[1] == TITLE_OWNER_BACKDROP);
-    assert(opened_count == 1 && opened[0] == TITLE_OWNER_MAIN);
+    assert(closed_count == 1 && closed[0] == TITLE_OWNER_BACKDROP && opened_count == 0);
+    assert(cuts == 1 && cut_owner == TITLE_OWNER_MAIN && cut_how == UI_CUT_OPENING);
     for (int tick = 0; tick < 5; ++tick) {
         G_MenuTitleTick();
     }
-    assert(closed_count == 2 && opened_count == 1);
-    puts("ok: press runs the mode 20 fade and opens the main menu on the mode change");
+    assert(closed_count == 1 && cuts == 1);
+    puts("ok: press runs the mode 20 fade and cuts to the main menu on the mode change");
 }
 
 /* A mode change in flight refuses the press and the Continue: nothing is armed and nothing opens. */
@@ -327,6 +369,7 @@ static void test_prompt_blink(void) {
 int main(void) {
     test_press_fades_into_main();
     test_fade_in_flight_refuses_press();
+    test_skip_lands_on_main();
     test_prompt_blink();
     test_back_sweeps_frame_by_frame();
     test_back_enters_title();

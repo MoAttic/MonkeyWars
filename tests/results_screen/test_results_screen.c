@@ -299,20 +299,27 @@ static void pak_row(void) {
     Test_Check(find(match, RESULTS_ROW_CONTINUE) != nullptr, "the multiplayer path offers CONTINUE");
 }
 
-/** The image 103 sweep covers the page one image a tick, then the page shows. */
+/** The image 103 sweep covers the page one node a tick for 13 ticks, ends solid black, then the page shows. */
 static void sweep(void) {
     int focus = 0;
     seat(2, 0);
     Test_Check(ResultsSweep_Active() == 0, "no sweep before the page opens");
     ResultsSweep_Start();
+    Test_Check(RESULTS_SWEEP_FRAMES == 13, "the sweep runs 13 frames");
     for (int frame = 0; frame < RESULTS_SWEEP_FRAMES; frame++) {
         Test_Check(ResultsSweep_Active() == 1 && ResultsSweep_Frame() == frame, "the sweep shows its frame");
         const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
-        Test_Check(root->child_count == 1 && root->children[0].kind == MWUI_IMAGE, "the sweep is one image");
-        Test_Check(root->children[0].fit == MWUI_FIT_COVER, "the sweep covers the target");
-        char name[16];
-        (void)snprintf(name, sizeof name, "whoosh_%02d", frame);
-        Test_Check(strcmp(root->children[0].text_key, name) == 0, "the sweep names its frame image");
+        Test_Check(root->child_count == 1, "the sweep is one node");
+        if (frame < RESULTS_SWEEP_FRAMES - 1) {
+            const MwuiNode *image = &root->children[0];
+            Test_Check(image->kind == MWUI_IMAGE && image->silhouette == 1, "the sweep frame is a silhouette");
+            Test_Check(image->fit == MWUI_FIT_COVER, "the sweep covers the target");
+            char name[16];
+            (void)snprintf(name, sizeof name, "whoosh_%02d", frame);
+            Test_Check(strcmp(image->text_key, name) == 0, "the sweep names its frame image");
+        } else {
+            Test_Check(root->children[0].kind == MWUI_FILL, "the sweep ends solid black");
+        }
         Test_Check(focus == 0, "nothing focuses during the sweep");
         (void)ResultsSweep_Step();
     }

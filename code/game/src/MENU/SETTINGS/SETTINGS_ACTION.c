@@ -21,6 +21,7 @@
 #include "FRONTEND/JOIN_RANDOMIZEJOINREQUESTENTRIES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LEVEL_GOAL.H"
+#include "COMMON/GAME_SESSION.H"
 #include "PORT/CHEATS.H"
 #include "motech/audio.h"
 #include "motech/status.h"
@@ -172,7 +173,7 @@ static int pause_clamp(int value, int low, int high) {
 
 /**
  * The skip row the pause root shows. Skip Map stays in every Arcade match, with or without a cup, and a Quickmatch match
- * keeps the row, shown as SKIP MAP. A match of any other mode has no row.
+ * keeps the row, shown as NEXT MATCH. A match of any other mode has no row.
  * @return A PAUSE_SKIP_* value.
  */
 static int pause_skip_row(void) {
@@ -262,10 +263,11 @@ void G_PauseSnapshot(PauseView *view) {
 }
 
 /**
- * Opens the pause tabs page on its first tab. The screen plays its own opening.
+ * Opens the pause tabs page on its first tab, with the match clock stopped. The screen plays its own opening.
  * @return The status of UI_ScreenOpen.
  */
 int G_PauseTabOpen(void) {
+    g_gameSession.clockPaused = 1;
     s_tab = PAUSE_TAB_SOUND;
     return UI_ScreenOpen(PAUSE_SCREEN_TAB);
 }

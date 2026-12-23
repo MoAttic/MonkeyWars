@@ -332,6 +332,27 @@ static void taglimit_command(MoTechConsole *console, void *user, int argc, const
 }
 
 /**
+ * The endmatch command: ends the match in play.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count.
+ * @param argv Arguments, unused.
+ */
+static void endmatch_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    (void)argv;
+    const Com_MatchConsole *match = user;
+    char err[ERR] = "";
+    if (argc != 1)
+        say(match, "usage: endmatch");
+    else if (!match->end)
+        say(match, "endmatch: no game is running");
+    else if (!match->end(match->context, err, sizeof err))
+        say(match, "endmatch: %s", err[0] ? err : "couldn't end the match");
+}
+
+/**
  * The demo command: starts a bots only demo, the next index or the pending spec with no human seat.
  *
  * @param console The console that ran it.
@@ -404,6 +425,7 @@ static const struct {
     {"demo", "demo [players [cameras [arena [mode]]]] : start a bots only demo, players 2-4 bots, cameras 1 to players",
      demo_command},
     {"matchspec", "matchspec : print the pending match spec", matchspec_command},
+    {"endmatch", "endmatch : end the match in play as its time limit does", endmatch_command},
 };
 #define MATCH_COMMANDS (sizeof match_commands / sizeof match_commands[0])
 
@@ -413,13 +435,15 @@ static const struct {
  * @param match Match console state, kept alive by the caller.
  * @param console Console that takes the commands.
  * @param start Callback that starts a validated match.
- * @param context Passed to start.
+ * @param end Callback that ends the match in play.
+ * @param context Passed to start and end.
  * @return True when every command registered, false with none registered otherwise.
  */
-bool Com_MatchConsoleInit(Com_MatchConsole *match, MoTechConsole *console, Com_MatchStartFn start, void *context) {
+bool Com_MatchConsoleInit(Com_MatchConsole *match, MoTechConsole *console, Com_MatchStartFn start, Com_MatchEndFn end,
+                          void *context) {
     if (!match || !console)
         return false;
-    *match = (Com_MatchConsole){.console = console, .start = start, .context = context};
+    *match = (Com_MatchConsole){.console = console, .start = start, .end = end, .context = context};
     Com_MatchSpecDefault(&match->spec);
     for (size_t i = 0; i < MATCH_COMMANDS; ++i)
         if (motech_console_has_command(console, match_commands[i].name))

@@ -1382,6 +1382,22 @@ void Sys_VideoShutdown(void) {
 }
 
 /**
+ * Runs the pending startup task once.
+ *
+ * @return False when the task failed, true when it passed or none is pending.
+ */
+static bool run_startup_task(void) {
+    if (!startup_task_fn)
+        return true;
+    Sys_StartupTaskFn fn = startup_task_fn;
+    void *ctx = startup_task_ctx;
+    startup_task_fn = nullptr;
+    startup_task_ctx = nullptr;
+    Sys_Log("video: starting the startup task");
+    return fn(ctx);
+}
+
+/**
  * Makes the window and the device and draws the loading bar frames.
  *
  * @param title The window title.
@@ -1390,6 +1406,7 @@ void Sys_VideoShutdown(void) {
  * @return True when the window and the device are ready.
  */
 static bool video_init_masked(const char *title, int width, int height) {
+    Sys_Log("video: creating the window");
     sys_window = SDL_CreateWindow(title, width, height, Sys_GpuWindowFlags());
     if (!sys_window)
         return Sys_VideoFail("create window");
@@ -1401,26 +1418,12 @@ static bool video_init_masked(const char *title, int width, int height) {
     char error[512] = "";
     if (!gpu->open(sys_window, dummy, error, sizeof error))
         return false;
-    if (dummy) {
-        if (startup_task_fn) {
-            Sys_StartupTaskFn fn = startup_task_fn;
-            void *ctx = startup_task_ctx;
-            startup_task_fn = nullptr;
-            startup_task_ctx = nullptr;
-            if (!fn(ctx))
-                return false;
-        }
-        return true; /* Input and audio need a window, but the dummy driver has no GPU surface. */
-    }
+    /* Input and audio need a window, but the dummy driver has no GPU surface. */
+    if (dummy)
+        return run_startup_task();
     gpu_ready = true;
-    if (startup_task_fn) {
-        Sys_StartupTaskFn fn = startup_task_fn;
-        void *ctx = startup_task_ctx;
-        startup_task_fn = nullptr;
-        startup_task_ctx = nullptr;
-        if (!fn(ctx))
-            return false;
-    }
+    if (!run_startup_task())
+        return false;
     /* A failed prewarm costs the first draw of each state later and nothing else. */
     const uint64_t prewarm_ns = Sys_Nanoseconds();
     if (!Sys_PrewarmPipelines())

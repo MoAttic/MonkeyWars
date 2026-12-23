@@ -1,14 +1,19 @@
 #ifndef PORT_RUNNER_MATCH_H
 #define PORT_RUNNER_MATCH_H
 
+#include <stdint.h>
+
 /* The round end the runner asks for, each through the cartridge's own path: the clock runs out (the time limit path of
  * Playerai_UpdateRoundLimits), or the first human reaches the score limit (Player_CheckScoreLimit, the win a trial needs). */
 enum { RUNNER_END_NONE, RUNNER_END_TIME_UP, RUNNER_END_WIN };
 int Runner_TakeRoundEnd(int kind);
-/* One statement each, so a call sits on an existing source line. */
+/* Drops an endmatch request no round took, so it cannot end the next match (STAGE.c, at every match start). */
+void Runner_CancelRoundEnd(void);
+/* One statement each, so a call sits on an existing source line. A match with no time limit has a clock of 0, so the
+ * taken request sets the clock whatever it held and the round ends through Playerai_EndRound. */
 #define RUNNER_ROUND_CLOCK(time_limit) \
     do { \
-        if ((time_limit) > 0.0f && Runner_TakeRoundEnd(RUNNER_END_TIME_UP)) (time_limit) = 0.001f; \
+        if (Runner_TakeRoundEnd(RUNNER_END_TIME_UP)) (time_limit) = 0.001f; \
     } while (0)
 #define RUNNER_SCORE_WIN(human_won) \
     do { \
@@ -20,6 +25,24 @@ int Runner_TakeRoundEnd(int kind);
 
 /* Answers 1 while a match is in play, the round session of the cartridge (UPDATEFADETRANSITION.c). */
 int Runner_MatchInPlay(void);
+
+/* The match seed, the g_rngSeed cvar. 0 writes no generator, so every draw stays as it is without a seed. */
+void Graphu64_SeedRandom(uint32_t seed);      /* GRAPHU64_BUILDLOOKATMATRIX.c: sets both game generators */
+void Dbg_QuickMatch_SetSeed(uint32_t seed);   /* cl_quick_match.c: sets the Quickmatch generator */
+
+static inline void Match_SeedGame(int seed)
+{
+    if (seed != 0) {
+        Graphu64_SeedRandom((uint32_t)seed);
+    }
+}
+
+static inline void Match_SeedQuickmatch(int seed)
+{
+    if (seed != 0) {
+        Dbg_QuickMatch_SetSeed((uint32_t)seed);
+    }
+}
 
 /* Stage_PlaceStageOpponents tells the runner each stage opponent it places: the preset's opponent kind (12 Bastille
  * shield, 13 Mantid, 14 boss, 15 Tal Set escort, 16 and others), the control mode it gave the slot and the Bastille

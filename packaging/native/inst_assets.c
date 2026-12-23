@@ -1454,23 +1454,23 @@ typedef struct {
 } RageWarsPackRecipe;
 
 static const RageWarsPackRecipe ragewars_recipes[] = {
-    {.cart = "us-rev1", .version = "ragewars-us-rev1-pack-2", .layout = us_rev1_layout,
+    {.cart = "us-rev1", .version = "ragewars-us-rev1-pack-3", .layout = us_rev1_layout,
      .count = sizeof us_rev1_layout / sizeof us_rev1_layout[0], .world_images = true},
-    {.cart = "us", .version = "ragewars-us-private-trial-1", .layout = us_rev1_layout,
+    {.cart = "us", .version = "ragewars-us-private-trial-2", .layout = us_rev1_layout,
      .count = sizeof us_rev1_layout / sizeof us_rev1_layout[0], .initializers = us_initializers,
      .initializer_count = sizeof us_initializers / sizeof us_initializers[0],
      .overlay_source = 0x164000, .overlay_source_size = 0x51a50, .collision_pointer_delta = 0x6000},
-    {.cart = "de", .version = "ragewars-de-private-trial-1", .layout = de_layout,
+    {.cart = "de", .version = "ragewars-de-private-trial-2", .layout = de_layout,
      .count = sizeof de_layout / sizeof de_layout[0], .initializers = de_initializers,
      .initializer_count = sizeof de_initializers / sizeof de_initializers[0],
      .overlay_source = 0x166000, .overlay_source_size = 0x518d0, .collision_pointer_delta = 0x4000,
      .menu = &de_menu},
-    {.cart = "eu", .version = "ragewars-eu-private-trial-1", .layout = eu_layout,
+    {.cart = "eu", .version = "ragewars-eu-private-trial-2", .layout = eu_layout,
      .count = sizeof eu_layout / sizeof eu_layout[0], .initializers = eu_initializers,
      .initializer_count = sizeof eu_initializers / sizeof eu_initializers[0],
      .overlay_source = 0x176000, .overlay_source_size = 0x52bf0, .collision_pointer_delta = -0xc000,
      .menu = &eu_menu},
-    {.cart = "eu-x", .version = "ragewars-eu-x-private-trial-1", .layout = eu_x_layout,
+    {.cart = "eu-x", .version = "ragewars-eu-x-private-trial-2", .layout = eu_x_layout,
      .count = sizeof eu_x_layout / sizeof eu_x_layout[0], .initializers = eu_x_initializers,
      .initializer_count = sizeof eu_x_initializers / sizeof eu_x_initializers[0],
      .overlay_source = 0xf0000, .overlay_source_size = 0x52f5c, .collision_pointer_delta = -0x6000,
@@ -1964,13 +1964,22 @@ static void clean_games_dir(const char *games_dir) {
     }
 }
 
-static void extracted_line(char *out, size_t capacity, const InstGame *game) {
+/* The pack line starts with the recipe's pack version, which inst_assets_verify_pk3 requires: a .pk3 of an older version
+ * holds products this build reads wrongly. A dump with no recipe has no pack version. */
+static void extracted_line(char *out, size_t capacity, const InstGame *game, const InstDump *dump) {
+    const RageWarsPackRecipe *recipe = ragewars_recipe(dump->id);
     char when[32] = "unknown";
     time_t now = time(NULL);
     struct tm tm;
     if (gmtime_r(&now, &tm))
         strftime(when, sizeof when, "%Y-%m-%dT%H:%M:%SZ", &tm);
-    snprintf(out, capacity, "%s %s", when, game->version);
+    snprintf(out, capacity, "%s%s%s %s", recipe ? recipe->version : "", recipe ? " " : "", when, game->version);
+}
+
+/* True when the pack line names the recipe's current pack version. */
+static bool pack_line_current(const char *line, const RageWarsPackRecipe *recipe) {
+    const size_t length = strlen(recipe->version);
+    return !strncmp(line, recipe->version, length) && line[length] == ' ';
 }
 
 static void manifest_for_pk3(InstManifest *m, const InstGame *game, const InstDump *dump, const char *order) {
@@ -1979,7 +1988,7 @@ static void manifest_for_pk3(InstManifest *m, const InstGame *game, const InstDu
     snprintf(m->dump, sizeof m->dump, "%s", dump->id);
     snprintf(m->dump_sha256, sizeof m->dump_sha256, "%s", dump->sha256);
     snprintf(m->source_order, sizeof m->source_order, "%s", order);
-    extracted_line(m->extracted, sizeof m->extracted, game);
+    extracted_line(m->extracted, sizeof m->extracted, game, dump);
 }
 
 static int write_manifest(const char *dir, const InstManifest *m) {
@@ -2113,7 +2122,15 @@ InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_pa
             snprintf(err, err_cap, "the game pack names a dump this version cannot run");
         return INST_ASSETS_DAMAGED;
     }
-    if (ragewars_recipe(dump->id) && !pk3_media_complete(pk3)) {
+    const RageWarsPackRecipe *recipe = ragewars_recipe(dump->id);
+    if (recipe && !pack_line_current(m.extracted, recipe)) {
+        Pack_Pk3Close(pk3);
+        if (err && err_cap)
+            snprintf(err, err_cap,
+                     "the game pack was extracted by an older version. Supply your ROM again to extract it fresh");
+        return INST_ASSETS_OLDER;
+    }
+    if (recipe && !pk3_media_complete(pk3)) {
         Pack_Pk3Close(pk3);
         if (err && err_cap)
             snprintf(err, err_cap, "%s", MEDIA_MISSING);

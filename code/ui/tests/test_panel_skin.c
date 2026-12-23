@@ -72,7 +72,7 @@ int main(void) {
     check(at(32, 20)[3] > 100 && at(32, 20)[3] < 200, "the glass stays translucent");
     check(at(W - SHADOW, 30)[3] > at(W - 1, 30)[3] && at(W - 1, 30)[3] > 0, "the soft drop shadow at the right is kept");
 
-    /* The pause backing: one texel across and two down, black, alpha 0x72 on the top texel and 0x94 on the bottom one. */
+    /* The pause backing: one texel across and two down, black, alpha 0x38 on the top texel and 0x49 on the bottom one. */
     const MwuiSkinSpec *backing = mwui_theme_skin(theme, MWUI_SKIN_PAUSE_BACKING);
     check(backing && backing->width == 1 && backing->height == 2, "the pause backing skin is 1 by 2 texels");
     check(backing && backing->inset_left == 0 && backing->inset_right == 0 && backing->inset_top == 0 &&
@@ -80,8 +80,17 @@ int main(void) {
           "the pause backing is one stretched cell");
     uint8_t two[2 * 4];
     check(skin_pixels(theme, MWUI_SKIN_PAUSE_BACKING, two, sizeof two) == sizeof two, "the pause backing renders");
-    check(two[0] == 0 && two[1] == 0 && two[2] == 0 && two[3] == 0x72, "the top texel is black at alpha 0x72");
-    check(two[4] == 0 && two[5] == 0 && two[6] == 0 && two[7] == 0x94, "the bottom texel is black at alpha 0x94");
+    check(two[0] == 0 && two[1] == 0 && two[2] == 0 && two[3] == 0x38, "the top texel is black at alpha 0x38");
+    check(two[4] == 0 && two[5] == 0 && two[6] == 0 && two[7] == 0x49, "the bottom texel is black at alpha 0x49");
+
+    /* The tint and the backing over a grey 100 match, as measured on v1.0.40: 61 outside the box, 48 at the top of the
+     * box and 44 at its bottom. */
+    const uint32_t tint = theme->color[MWUI_COLOR_PAUSE_TINT];
+    check((tint >> 24) == 0x63u && (tint & 0xFFFFFFu) == 0, "the tint is black at alpha 0x63");
+    const float outside = 100.0f * (1.0f - (float)(tint >> 24) / 255.0f);
+    check(fabsf(outside - 61.0f) <= 1.0f, "outside the box a grey 100 match reads 61");
+    check(fabsf(outside * (1.0f - (float)two[3] / 255.0f) - 48.0f) <= 1.0f, "the top of the box reads 48");
+    check(fabsf(outside * (1.0f - (float)two[7] / 255.0f) - 44.0f) <= 1.0f, "the bottom of the box reads 44");
     uint8_t small[4];
     check(skin_pixels(theme, MWUI_SKIN_PAUSE_BACKING, small, sizeof small) == 0, "a buffer of one texel is refused");
     check(two[3] < two[7], "the backing darkens toward the bottom");

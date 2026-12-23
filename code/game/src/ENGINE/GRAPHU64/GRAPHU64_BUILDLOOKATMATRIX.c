@@ -91,10 +91,10 @@ static inline CVector3 *cross_edges(CVector3 *out, Node75 *node) {
 void Graphu64_ReturnWithoutWork(void) {
 }
 
-/** Store a fill pattern into two paired global words. */
-void Graphu64_ResetRandomSeeds(void) {
-    g_primaryRandomSeed = 0xE3F635E3;
-    g_secondaryRandomSeed = 0xE3F635E3;
+/** Sets both generators to one seed, so a seeded match draws the same values again. */
+void Graphu64_SeedRandom(u32 seed) {
+    g_primaryRandomSeed = (s32)seed;
+    g_secondaryRandomSeed = seed;
 }
 
 s32 Graphu64_NextRandom(void) {

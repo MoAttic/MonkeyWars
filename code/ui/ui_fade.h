@@ -18,7 +18,8 @@
 
 /**
  * Reports the alpha of a newly built frame.
- * @behavior The alpha of the frame before becomes the start of the ramp and the new alpha its end.
+ * @behavior The alpha of the frame before becomes the start of the ramp and the new alpha its end. A step from 0 to 255
+ *           is a cut and is not blended.
  * @param alpha The veil alpha of the built frame, 0 clear to 255 black.
  */
 void UI_FadeBuilt(uint8_t alpha);

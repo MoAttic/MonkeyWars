@@ -878,6 +878,7 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     (void)SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
     if (selected_driver[0])
         (void)SDL_SetStringProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, selected_driver);
+    Sys_Log("video: creating the GPU device");
     device = SDL_CreateGPUDeviceWithProperties(properties);
     SDL_DestroyProperties(properties);
     if (!device)
@@ -885,6 +886,7 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     /* An offscreen window has no presentation surface. Render and read back the same targets without asking the Vulkan
      * driver for a swapchain. */
     if (!driver || strcmp(driver, "offscreen")) {
+        Sys_Log("video: claiming the window");
         if (!SDL_ClaimWindowForGPUDevice(device, window))
             return Sys_VideoFail("claim GPU window");
         claimed = true;

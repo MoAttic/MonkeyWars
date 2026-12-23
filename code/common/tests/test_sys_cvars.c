@@ -86,6 +86,17 @@ int main(void) {
                "a mod name is one folder name");
     Test_Check(takes(registry, SYS_CVAR_HANG_SECONDS, "0") && !takes(registry, SYS_CVAR_HANG_SECONDS, "-1"), "hang seconds");
 
+    int seed = -1;
+    Test_Check(Sys_CvarInt(registry, "g_rngSeed", &seed) == MOTECH_OK && seed == 0, "a match has no seed by default");
+    Test_Check(!(motech_cvar_find(registry, "g_rngSeed")->flags & MOTECH_CVAR_ARCHIVE), "a seed is not saved");
+    Test_Check(takes(registry, "g_rngSeed", "2147483647") && Sys_CvarInt(registry, "g_rngSeed", &seed) == MOTECH_OK &&
+                   seed == 2147483647,
+               "the seed takes the whole positive range");
+    Test_Check(takes(registry, "g_rngSeed", "7") && !takes(registry, "g_rngSeed", "2147483648") &&
+                   !takes(registry, "g_rngSeed", "9999999999") && !takes(registry, "g_rngSeed", "10000000000") &&
+                   !takes(registry, "g_rngSeed", "-1") && !takes(registry, "g_rngSeed", "07"),
+               "a seed outside 0 to 2147483647 is refused");
+
     int value = -1;
     Test_Check(Sys_CvarInt(registry, SYS_CVAR_FULLSCREEN, &value) == MOTECH_OK && value == 1, "an integer reads back");
     Test_Check(Sys_CvarInt(registry, "no_such_cvar", &value) == MOTECH_ERR_NOT_FOUND, "a missing cvar is named and refused");

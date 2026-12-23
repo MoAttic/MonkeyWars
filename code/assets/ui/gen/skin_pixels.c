@@ -344,9 +344,6 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
             case MWUI_SKIN_BACKDROP:
                 t = backdrop_texel(x, y, spec->height);
                 break;
-            case MWUI_SKIN_SCANLINES:
-                t = y % 4 < 2 ? solid(0x000000u, 8) : (Texel){0, 0, 0, 0}; /* about 8 luma darker than white */
-                break;
             case MWUI_SKIN_CONSOLE:
                 t = console_texel(x, y, spec->width, spec->height);
                 break;
@@ -375,8 +372,9 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
                 t = bar_texel(&k_bar[skin], x, y, spec->width, spec->height);
                 break;
             case MWUI_SKIN_PAUSE_BACKING:
-                /* The archive's backing gradient: black, alpha 0x72 on the top texel and 0x94 on the bottom one. */
-                t = solid(0x000000u, y == 0 ? 0x72 : 0x94);
+                /* The archive's backing gradient under the panel alpha of 127 of 255, as v1.0.40 draws it: black,
+                 * alpha 0x38 on the top texel and 0x49 on the bottom one. */
+                t = solid(0x000000u, y == 0 ? 0x38 : 0x49);
                 break;
             default:
                 return 0; /* a skin this renderer has no look for is refused, never drawn blank */

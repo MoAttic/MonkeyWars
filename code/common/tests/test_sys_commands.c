@@ -143,6 +143,27 @@ static bool fake_start(void *context, const Com_MatchSpec *spec, char *err, size
     return true;
 }
 
+static int ended;
+static bool in_play;
+
+/**
+ * Fake match end: counts the ends it took and refuses outside a match.
+ *
+ * @param context Unused.
+ * @param err Receives the reason of a refusal.
+ * @param err_size Size of err.
+ * @return True while a match is in play.
+ */
+static bool fake_end(void *context, char *err, size_t err_size) {
+    (void)context;
+    if (!in_play) {
+        snprintf(err, err_size, "no match is in play");
+        return false;
+    }
+    ++ended;
+    return true;
+}
+
 /**
  * Keeps the last printed console line.
  *
@@ -177,7 +198,7 @@ int main(void) {
                "a missing hook is refused and registers nothing");
 
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "the commands register");
-    Test_Check(motech_console_command_count(console) == builtin + 1 + 1 + 13 + 4, "quit, cheat, 13 match and 4 award commands");
+    Test_Check(motech_console_command_count(console) == builtin + 1 + 1 + 14 + 4, "quit, cheat, 14 match and 4 award commands");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_ERR_CONTRACT, "a second registration is refused");
 
     (void)motech_console_exec(console, "quit");
@@ -214,6 +235,8 @@ int main(void) {
 
     (void)motech_console_exec(console, "map 0");
     Test_Check(strstr(last, "no game is running"), "a match command with no start hook says so");
+    (void)motech_console_exec(console, "endmatch");
+    Test_Check(strstr(last, "endmatch: no game is running"), "endmatch with no end hook says so");
 
     Sys_CommandsUnregister(engine);
     Test_Check(motech_console_command_count(console) == builtin && !motech_console_has_command(console, "cheat"),
@@ -230,7 +253,15 @@ int main(void) {
     /* The +demo words run the same parser as the demo command and hand the match to the start hook. */
     SysCommandHooks live = hooks;
     live.start_match = fake_start;
+    live.end_match = fake_end;
     Test_Check(Sys_CommandsRegister(engine, &live) == MOTECH_OK, "the commands register with a start hook");
+    (void)motech_console_exec(console, "endmatch");
+    Test_Check(ended == 0 && strstr(last, "endmatch: no match is in play"), "endmatch outside a match says why");
+    in_play = true;
+    (void)motech_console_exec(console, "endmatch now");
+    Test_Check(ended == 0 && strstr(last, "usage: endmatch"), "endmatch takes no argument");
+    (void)motech_console_exec(console, "endmatch");
+    Test_Check(ended == 1, "endmatch ends the match in play");
     Test_Check(Sys_CommandsDemo(3, words, error, sizeof error) && started == 1 && started_spec.players == 0 &&
                    started_spec.bots == 3 && started_spec.viewports == 2 && started_spec.map == 27,
                "+demo 3 2 hopeless queues a 3 bot demo with 2 cameras");

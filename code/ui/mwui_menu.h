@@ -34,7 +34,8 @@ typedef enum {
     MWUI_TEXT_ENTRY,/* a focusable row: its caption left and the text typed so far right, accepted to start typing */
     MWUI_VIEWPORT,  /* reserves a box the game renders into: it draws only its skin, if any */
     MWUI_BAR,       /* a meter row: its caption left, a track filled to the scene level of its id and its value right */
-    MWUI_CAP        /* a keycap: value_key names the binding, drawn as the steel cap that binding shows, never focused */
+    MWUI_CAP,       /* a keycap: value_key names the binding, drawn as the steel cap that binding shows, never focused */
+    MWUI_FILL       /* a solid opaque rectangle of the fade color, never focused */
 } MwuiKind;
 
 /* How an MWUI_IMAGE fills its box. CONTAIN keeps the whole picture inside the box. COVER fills the box and crops the
@@ -59,6 +60,7 @@ struct MwuiNode {
     int plain;            /* 1 draws a borderless row with no skin or focus bar, in the subtle prompt color */
     float pixel_aspect;   /* an image: display width per height of one source texel, 0 for 1 */
     int alpha;            /* the draw alpha of 255 of this node's skin, image and words: 0 draws opaque, 1 to 254 blend, 255 is opaque */
+    int silhouette;       /* an image: 1 draws it black through its own alpha, 0 draws the picture */
 };
 
 /* A text key that begins with '=' is literal text: the words after the '=' are drawn as they are and the scene's text

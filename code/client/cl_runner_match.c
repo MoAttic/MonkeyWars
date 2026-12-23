@@ -1,16 +1,19 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The one pending match request of the console commands, and the match spec conversions.
+ * @module The one pending match request of the console commands, the pending round end and the match spec conversions.
  */
 #include "cl_runner_match.h"
 
 #include <pthread.h>
+#include <stdatomic.h>
+#include <stdio.h>
 
 #include "cl_runner_catalog.h"
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static RunnerMatch pending;
 static bool waiting;
+static atomic_bool round_end_waiting; /* asked every tick of a round, so it stays outside the lock */
 
 /**
  * Converts a match spec to the match request the game takes.
@@ -100,6 +103,40 @@ void Runner_CancelMatch(void)
     pthread_mutex_lock(&lock);
     waiting = false;
     pthread_mutex_unlock(&lock);
+}
+
+/**
+ * The endmatch command asks the running round to end as its time limit does. Any thread.
+ * @param in_play True while a match is in play.
+ * @param err Receives the reason of a refusal.
+ * @param err_size Size of err.
+ * @return True when the request is pending, false with the reason in err outside a match.
+ */
+bool Runner_RequestRoundEnd(bool in_play, char *err, size_t err_size)
+{
+    if (!in_play) {
+        snprintf(err, err_size, "no match is in play");
+        return false;
+    }
+    atomic_store(&round_end_waiting, true);
+    return true;
+}
+
+/**
+ * The round's side of the endmatch request.
+ * @return 1 once per request, else 0.
+ */
+int Runner_TakeConsoleRoundEnd(void)
+{
+    return atomic_exchange(&round_end_waiting, false);
+}
+
+/**
+ * Drops an endmatch request no round took.
+ */
+void Runner_CancelRoundEnd(void)
+{
+    atomic_store(&round_end_waiting, false);
 }
 
 /**

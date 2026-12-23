@@ -32,8 +32,7 @@ typedef enum {
     MWUI_SKIN_SOCKET,       /* the 10 texel rectangular keycap socket of the Bindings page */
     MWUI_SKIN_SIDEBAR,      /* the Trial Catalog sidebar with its 20 texel diagonal bevel */
     MWUI_SKIN_BACKDROP,     /* the dark steel Bayer gradient every loadout bay shares, one column of tiles */
-    MWUI_SKIN_SCANLINES,    /* 4 texel pitch, 2 texel dark lines, drawn full bleed over a screen */
-    MWUI_SKIN_PAUSE_BACKING, /* the pause panel's black backing: 1 by 2 texels, alpha 0x72 on top and 0x94 below */
+    MWUI_SKIN_PAUSE_BACKING, /* the pause panel's black backing: 1 by 2 texels, alpha 0x38 on top and 0x49 below */
     MWUI_SKIN_COUNT
 } MwuiSkin;
 
@@ -46,14 +45,12 @@ typedef enum {
     MWUI_COLOR_BACKDROP_DIM,
     MWUI_COLOR_RIM,
     MWUI_COLOR_FADE, /* the cover the scene fades to and from, opaque black */
-    MWUI_COLOR_PAUSE_TINT,     /* the four corner colours of archive panel 59, drawn over the whole target of a pause screen */
+    MWUI_COLOR_PAUSE_TINT,     /* black over the whole target of a pause screen, at the measured v1.0.40 alpha */
     MWUI_COLOR_PAUSE_TEXT,     /* the tint of a pause row, white: the gold is in the archive glyphs */
     MWUI_COLOR_PAUSE_TEXT_DISABLED, /* the tint 0xE8DABC at alpha 160 of a pause row the game switched off */
+    MWUI_COLOR_PAUSE_FOCUS,    /* the faint white bar under the focused pause row */
     MWUI_COLOR_COUNT
 } MwuiColor;
-
-/* The alpha of a pause row's text out of 255: a row the focus is not on, and the focused row. */
-enum { MWUI_PAUSE_ALPHA_ROW = 100, MWUI_PAUSE_ALPHA_FOCUS = 200 };
 
 /* One 9 rect texture: where the pack keeps it, its size in source texels and the four insets that cut it. texel is the
  * design units one source texel covers, 0 for one: a skin cut finer than the design grid has a texel below one, so the

@@ -33,7 +33,9 @@ extern void Player_InitializePlayerPool(void *, s32, s32);
 extern void Scene_LoadLevelResources(void *, s32, s32);
 extern s32 Cache_GetResourceActivityState(void);
 extern void Cache_SetResourceActivityState(unsigned int);
+extern s32 ScenarioSetup_IsCupSelected(void);
 extern s32 ScenarioSetup_StartRandomCupStage(void);
+extern int Frontend_ShuffleQuickmatch(void);
 extern void Stage_StartConfiguredMatch(void);
 
 /** The level resource of the match, released when the match is torn down. */
@@ -77,13 +79,8 @@ void Frontend_OpenGameplayFrontend(void) {
     (void)G_PauseOpen();
 }
 
-/**
- * Releases the match under the pause screens: stops its objects, frees the match level resources and wakes the resource
- * cache when it sits idle.
- */
-void G_PauseReleaseMatch(void) {
-    Frontend_RequestScreenMode(0);
-    g_gameSession.clockPaused = 0;
+/** Stops the match's objects, frees the match level resources and wakes the resource cache when it sits idle. */
+static void pause_release_level(void) {
     Pools_ResetActorPools(g_gameSession.players, 0);
     Player_InitializePlayerPool(g_gameSession.menu, 0, 0);
     Scene_LoadLevelResources(&g_world, PAUSE_MATCH_LEVEL_RESOURCE, 0);
@@ -91,6 +88,13 @@ void G_PauseReleaseMatch(void) {
     if (cache_idle) {
         Cache_SetResourceActivityState(1);
     }
+}
+
+/** Releases the match under the pause screens and leaves it torn down, for a screen outside a match to follow. */
+void G_PauseReleaseMatch(void) {
+    pause_release_level();
+    Frontend_RequestScreenMode(0);
+    g_gameSession.clockPaused = 0;
     g_gameSession.mode = PAUSE_MATCH_TORN_DOWN;
     pause_music_gain(1.0f);
 }
@@ -157,15 +161,32 @@ static int pause_confirm_quit(void) {
 }
 
 /**
- * Confirms the skip map or shuffle: a new random match starts, or the multiplayer setup opens when none can.
- * @return The status of the screen it opened.
+ * Confirms the skip map or shuffle. A Quickmatch with no cup seats a new shuffled match and a cup draws its next stage:
+ * either starts at once over the released level, with no screen mode or session mode of a quit. Otherwise the match is
+ * released and the multiplayer setup opens.
+ * @return The status of the screens it closed or opened, or MOTECH_ERR_CONTRACT for a refused shuffle, which leaves the
+ *         match paused under its confirmation.
  */
 static int pause_confirm_skip(void) {
+    bool next;
+    if (Menu_IsQuickmatchMatch() && !ScenarioSetup_IsCupSelected()) {
+        if (!Frontend_ShuffleQuickmatch()) {
+            return MOTECH_ERR_CONTRACT;
+        }
+        next = true;
+    } else {
+        next = ScenarioSetup_StartRandomCupStage() != 0;
+    }
     g_gameSession.clockPaused = 0;
-    if (ScenarioSetup_StartRandomCupStage() != 0) {
-        G_PauseReleaseMatch();
+    if (next) {
+        pause_release_level();
+        pause_music_gain(1.0f);
+        const int closed = pause_close_all();
+        if (closed != MOTECH_OK) {
+            return closed;
+        }
         Stage_StartConfiguredMatch();
-        return pause_close_all();
+        return MOTECH_OK;
     }
     G_PauseReleaseMatch();
     const int closed = pause_close_all();
@@ -190,7 +211,6 @@ int G_PauseRootAction(int owner, const MwuiAction *action) {
         case PAUSE_ROW_RESUME:
             return pause_resume();
         case PAUSE_ROW_OPTIONS: {
-            g_gameSession.clockPaused = 0;
             const int closed = UI_ScreenClose(PAUSE_SCREEN_ROOT);
             return closed != MOTECH_OK ? closed : G_PauseTabOpen();
         }

@@ -35,6 +35,7 @@ typedef struct SysCheatOps {
  */
 typedef struct SysCommandHooks {
     Com_MatchStartFn start_match;       /* starts a validated match, nullptr says no game is running */
+    Com_MatchEndFn end_match;           /* ends the match in play, nullptr says no game is running */
     void *match_context;
     const Com_AwardStore *awards;       /* the four player profiles */
     void *award_context;
@@ -43,7 +44,8 @@ typedef struct SysCommandHooks {
 
 /**
  * Registers quit, map, mode, players, bots, weapons, views, skill, timelimit, fraglimit, taglimit, characters, demo,
- * matchspec, badge, medal, icon, unlock and cheat on the console of the engine. A name already taken refuses the call.
+ * matchspec, endmatch, badge, medal, icon, unlock and cheat on the console of the engine. A name already taken refuses
+ * the call.
  * @param engine Engine whose console takes the commands.
  * @param hooks What the game lends them.
  * @return MOTECH_OK, or a negative MoTechStatus when a name is taken or a hook is missing, with no command left.

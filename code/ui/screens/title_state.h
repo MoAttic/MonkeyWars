@@ -53,8 +53,8 @@ typedef enum TitleWhooshPhase {
     TITLE_WHOOSH_DONE
 } TitleWhooshPhase;
 
-/** Frames of the sweep: frame 0 to TITLE_WHOOSH_LAST_FRAME, twelve in all matching WHOOSH_FRAMES. */
-enum { TITLE_WHOOSH_LAST_FRAME = 11 };
+/** Frames of the sweep: 0 to TITLE_WHOOSH_LAST_FRAME. Frames 0 to 11 are the pictures in black, the last one is solid. */
+enum { TITLE_WHOOSH_LAST_FRAME = 12 };
 
 /** Game ticks the press prompt shows and hides for. */
 enum { TITLE_PROMPT_SHOWN_TICKS = 30, TITLE_PROMPT_HIDDEN_TICKS = 15 };

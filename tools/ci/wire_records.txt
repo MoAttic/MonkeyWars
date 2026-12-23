@@ -18,7 +18,6 @@ CAnimCompInfo code/game/src/ENGINE/ANIM/POLYTRAK2/POLYTRAK2_REBUILDEXPANDEDANIMA
 CollisionBuildList code/game/include/MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H
 CollisionQuery code/game/include/COMMON/AIPROFILE.H
 ColorBlendRecord code/game/include/CAMERA/FADE_AND_COLOR_BLEND_VIEWS.H
-ColorEntry code/game/include/COMMON/COLORENTRY.H
 DraftStreamCell code/game/include/COMMON/SCENERECAT10C0.H
 DraftStreamTable code/game/include/SCENE/SCENE_UPDATEANDDRAWWORLD.H
 EffectBlock code/game/include/COMMON/RUNTIME_DECLARATIONS.H
@@ -34,7 +33,6 @@ LevelNode code/game/include/COMMON/LEVEL_SPAWN.H
 LightVolumeList code/game/include/COMMON/LIGHT_VOLUME_AND_TRIGGER_VIEWS.H
 LitColorTable code/game/src/ENGINE/LIGHTING/LIGHTING.c
 ModelBoneRecord code/game/include/COMMON/ACTORRESOURCEHEADER.H
-ModelF0 code/game/include/ANIM/RAY180.H
 MotionPackHeader code/game/include/SYSTEM/POLYTRAK2_DECODESCALARSAMPLES_DATA.H
 Pack code/game/include/COMMON/LOCALDECODERANGE.H
 ParticleEffectRelocationFrame code/game/include/OVLGAME/SCENE_DISPATCHANDRECYCLEQUEUEDTRIGGERS.H

@@ -23,6 +23,8 @@ typedef struct CAnimCompInfo {
     f32 frameCount;
     f32 frameStep;
 } CAnimCompInfo;
+/* Eight 4 byte members (six s32 and two f32) with no pad: 8 * 4 = 32. */
+_Static_assert(sizeof(CAnimCompInfo) == 32, "animation compression info record");
 
 extern s32 Ppdecom_UnpackResource(void **, s32);
 

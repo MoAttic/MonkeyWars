@@ -6,8 +6,8 @@
 # wire-list lines are "<struct> <file>": a fixed record read from pack bytes, which may keep unread pad bytes.
 # L1 a pad*, padding*, reserved*, unk* or unknown* array member in a struct that is not a wire record.
 # L2 a wire record with a pointer member, with no sizeof _Static_assert, or missing from its file.
-# L3 STORAGE_VIEW. L4 a view<hex>_<n> member. L5 a byte or uintptr_t cast plus a literal outside wire files.
-# L6 (unsigned int) or (u32) of an address. L7 a five digit 0x1XXXX literal used as an offset (after +, - or [) in a
+# L3 STORAGE_VIEW. L4 a view<hex>_<n> member. L5 a byte or uintptr_t cast plus a literal outside a wire record body.
+# L6 (unsigned int) or (u32) of an address: a cast of &expr, or of a global that is a whole initializer element. L7 a five digit 0x1XXXX literal used as an offset (after +, - or [) in a
 # file naming Shared_World or g_world. A flag constant such as 0x10000 in a mask stays legal.
 set -eu
 cd "$(dirname "$0")/../.."
@@ -46,6 +46,7 @@ awk '{print $1}' "$tmp/wire" | sort -u > "$tmp/wire_names"
 awk '{print $2}' "$tmp/wire" | sort -u > "$tmp/wire_files"
 
 : > "$tmp/hits"
+: > "$tmp/wire_ranges"
 hit() {
     # hit RULE: reads "path:line:text" lines and records them under RULE.
     sed "s|^|$1 |" >> "$tmp/hits"
@@ -119,6 +120,7 @@ while read -r name path; do
         echo "$path:0: wire record $name: no definition in this file" | hit L2
         continue
     fi
+    printf '%s\n' "$body" | awk -F: -v p="$path" 'NR == 1 { first = $1 } { last = $1 } END { print p, first, last }' >> "$tmp/wire_ranges"
     printf '%s\n' "$body" | grep -E '(\*[[:space:]]*[A-Za-z_][A-Za-z0-9_]*[[:space:]]*(\[[^]]*\])*[[:space:]]*;|\(\*)' |
         sed "s|^|$path:|; s|\$| [wire record $name has a pointer member]|" | hit L2
     if ! grep -qE "_Static_assert[[:space:]]*\([[:space:]]*sizeof[[:space:]]*\([[:space:]]*((struct|union)[[:space:]]+)?$name[[:space:]]*\)" "$path"; then
@@ -129,13 +131,19 @@ done < "$tmp/wire"
 # L3 to L7 are line rules.
 xargs grep -nH -E 'STORAGE_VIEW' < "$tmp/files" | hit L3 || true
 xargs grep -nH -E '\bview[0-9A-Fa-f]+_[0-9]+\b' < "$tmp/files" | hit L4 || true
-grep -vxF -f "$tmp/wire_files" "$tmp/files" > "$tmp/l5files" || true
-if [ -s "$tmp/l5files" ]; then
-    l5='\(((const|unsigned)[[:space:]]+)?(char|u8|s8)[[:space:]]*\*[[:space:]]*\)|\(uintptr_t\)'
-    l5="($l5)[[:space:]]*([A-Za-z_][A-Za-z0-9_]*((->|\.)[A-Za-z_][A-Za-z0-9_]*)*|\([^()]*\))[[:space:]]*\+[[:space:]]*(0[xX][0-9A-Fa-f]+|[0-9]+)\b"
-    xargs grep -nH -E "$l5" < "$tmp/l5files" | hit L5 || true
-fi
-xargs grep -nH -E '\((unsigned int|u32)\)[[:space:]]*\(?[[:space:]]*(&|g_[A-Za-z0-9_])' < "$tmp/files" | hit L6 || true
+# L5 checks every file, including a wire file, and exempts only the lines inside a wire record body.
+l5='\(((const|unsigned)[[:space:]]+)?(char|u8|s8)[[:space:]]*\*[[:space:]]*\)|\(uintptr_t\)'
+l5="($l5)[[:space:]]*([A-Za-z_][A-Za-z0-9_]*((->|\.)[A-Za-z_][A-Za-z0-9_]*)*|\([^()]*\))[[:space:]]*\+[[:space:]]*(0[xX][0-9A-Fa-f]+|[0-9]+)\b"
+xargs grep -nH -E "$l5" < "$tmp/files" |
+    awk -F: -v ranges="$tmp/wire_ranges" '
+        BEGIN { while ((getline r < ranges) > 0) { split(r, f, " "); n++; rp[n] = f[1]; ra[n] = f[2]; rb[n] = f[3] } }
+        { for (i = 1; i <= n; i++) if ($1 == rp[i] && $2 + 0 >= ra[i] + 0 && $2 + 0 <= rb[i] + 0) next; print }
+    ' | hit L5 || true
+# L6 refuses an address stored as a 32 bit word. Pattern A is a cast of an address of expression. Pattern B is a cast of
+# a global that is an initializer element, optionally plus a literal. A value cast such as a stamp age stays legal.
+l6a='\((unsigned int|u32)\)[[:space:]]*\(?[[:space:]]*&'
+l6b='(^|[{,])[[:space:]]*\((unsigned int|u32)\)[[:space:]]*\(?[[:space:]]*g_[A-Za-z0-9_]+[[:space:]]*(\+[[:space:]]*(0[xX][0-9A-Fa-f]+|[0-9]+)[[:space:]]*)?\)?[[:space:]]*([,}]|$)'
+xargs grep -nH -E "$l6a|$l6b" < "$tmp/files" | hit L6 || true
 xargs grep -lE '\b(Shared_World|g_world)\b' < "$tmp/files" > "$tmp/l7files" || true
 if [ -s "$tmp/l7files" ]; then
     xargs grep -nH -E '[-+[][[:space:]]*0[xX]1[0-9A-Fa-f]{4}[uUlL]*\b' < "$tmp/l7files" | hit L7 || true

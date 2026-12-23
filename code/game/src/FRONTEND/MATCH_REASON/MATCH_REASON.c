@@ -103,13 +103,7 @@ extern void Preview_DrawMenuModelItem(void *);
                             /* extern */
 
 
-#if defined(VERSION_DE)
-enum { ITEM0 = 616, ITEM1 = 615, ITEM2 = 614, ITEM3 = 613 };
-#elif defined(VERSION_EU_X)
-enum { ITEM0 = 625, ITEM1 = 624, ITEM2 = 623, ITEM3 = 622 };
-#else
 enum { ITEM0 = 621, ITEM1 = 620, ITEM2 = 619, ITEM3 = 618 };
-#endif
 
 /* Releases the object g_matchResultBadgeScreen holds through Cache_FreeMemory, clears g_matchResultBadgeScreen and returns zero. */
 
@@ -215,25 +209,3 @@ void Frontend_AwardResultMilestones(void) {
         Achieve_UpdateUnlockTiers(id);
     }
 }
-
-
-
-#if defined(VERSION_US)
-unsigned int k_MatchReasonEncodedWords[1] = {
-    0x10000B00,
-};
-#endif
-
-#if defined(VERSION_EU)
-unsigned int k_MatchReasonEncodedWordsBlock2[1] = {
-    0x00CC00CD,
-};
-#endif
-
-#if defined(VERSION_DE)
-#if defined(VERSION_DE)
-unsigned int k_MatchReasonEncodedWordsBlock1[1] = {
-    (unsigned int)&g_lastResumedPoolSoundHandle + 0x4,
-};
-#endif
-#endif

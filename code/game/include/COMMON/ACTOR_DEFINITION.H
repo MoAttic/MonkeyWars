@@ -14,6 +14,8 @@ typedef struct ActorDefinitionHeader {
     u8 pad13;
     s32 flags;
 } ActorDefinitionHeader;
+/* 4 kind + 4 gate + 4 pad8 + 2 character + 1 first + 1 padF + 1 second + 1 pad11 + 1 send + 1 pad13 + 4 flags = 24. */
+_Static_assert(sizeof(ActorDefinitionHeader) == 24, "actor definition header record");
 
 /* The model keyed definition read straight from the pack, little endian, no pointer member. */
 typedef struct ActorDefinitionModelRecord {

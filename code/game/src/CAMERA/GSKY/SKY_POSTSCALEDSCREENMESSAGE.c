@@ -66,7 +66,7 @@ static inline CCameraText *recycle(void *owner, void *pool) {
     return oldest;
 }
 
-static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kind, f32 size, s32 target) {
+static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kind, f32 size, intptr_t target) {
     CCameraText *message;
     s32 height;
     u8 *line;

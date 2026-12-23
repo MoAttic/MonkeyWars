@@ -3,7 +3,7 @@
 #include "COMMON/OBJRECAT18V6.H"
 #include "SYSTEM/TIMED_EFFECT_AND_ITEM_MENU_VIEWS.H"
 extern void ItemMenu_ResetEntries(CItemMenu *rec);
-extern s32 ItemMenu_SetEntry(char *, s32, s32, s32, s32, f32, s32, s32, s32);
+extern s32 ItemMenu_SetEntry(char *, s32, s32, s32, s32, f32, s32, void *, void *);
 extern s32 ItemMenu_IsSelectedEntryActive(void *);
 extern s32 ItemMenu_AdvanceSelection(ItemMenuCursorState *menu, s32 backward);
 extern void ItemMenu_ClearEntry(CItem *);

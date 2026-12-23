@@ -76,7 +76,7 @@ struct CCameraText_t {
     f32 alpha;
     s32 kind;
     s32 m_nAlpha;
-    s32 target;
+    intptr_t target;
     s32 pad20;
     void *text;
 #line 241

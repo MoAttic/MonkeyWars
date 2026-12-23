@@ -8,11 +8,11 @@
 
 
 
-void Fx_SetAnimatorScript(void *animator, int scriptAddress) {
+void Fx_SetAnimatorScript(void *animator, f32 *script) {
     Animator *animation = animator;
     animation->mode = 0;
-    ((animation->loop) = (((f32 *)(scriptAddress))));
-    ((animation->script) = (((f32 *)(scriptAddress))));
+    animation->loop = script;
+    animation->script = script;
 #line 16
 }
 

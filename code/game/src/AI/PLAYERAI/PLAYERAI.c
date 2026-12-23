@@ -688,7 +688,7 @@ reaction_statistics_done:
 
 extern void **Gobjinst_RequestAnimatedModelVariant(LevelActor *, s32);
 extern void Cache_UnlockResource(void *, void *);
-void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, s32 animationContext, Draw *context)
+void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, void *animationContext, Draw *context)
 {
     SharedPlayer *player;
     void **resource;

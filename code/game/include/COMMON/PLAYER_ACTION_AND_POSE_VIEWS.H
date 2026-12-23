@@ -126,7 +126,7 @@ extern float k_playerState15EffectValue;
 
 extern s32 Playerai_IsStateThreeLowerAnimationGroup(struct SharedPlayer *player);
 
-extern void Playerai_ApplyLinkedProjectileStatus(void * unused1, int unused2, int projectileEvent);
+extern void Playerai_ApplyLinkedProjectileStatus(void * unused1, int unused2, void *projectileEvent);
 
 struct Object126;
 struct Object126 {
@@ -144,13 +144,13 @@ extern void Playerai_OffsetActorForState15(SharedPlayer *actor, Object126 *posit
 
 
 struct LinkedWorldFlagsView;
-extern s32 Playerai_HasLinkedWorldFlagSix(struct LinkedWorldFlagsView *object);
+extern s32 Playerai_HasLinkedWorldFlagSix(struct LevelActor *object);
 
 extern float g_playerStateBlendTarget;
 
 
 
-extern void Playerai_ReleaseMarkerSlot(void *unused0, s32 *markerSlot);
+extern void Playerai_ReleaseMarkerSlot(void *unused0, void **markerSlot);
 
 
 

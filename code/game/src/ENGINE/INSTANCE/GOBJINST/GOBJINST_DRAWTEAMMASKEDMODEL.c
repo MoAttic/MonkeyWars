@@ -14,7 +14,7 @@ extern char s_actorLitModelResourceTag;
 
 
 
-extern void GameObject_DrawActorShadow(char *obj, s32 unused, char *info);
+extern void GameObject_DrawActorShadow(char *obj, void *unused, char *info);
 extern void *Cache_RequestPairedResource(s32, s32, void *, void *, s32, void *, void *, void *, s32);
 extern void Link_AnimateVertexColors(void *object, void *colors);
 
@@ -32,7 +32,7 @@ static inline void spawn(LevelActor *actor) {
                   actor->position1, actor->rotation, position, 0, -1, 0);
 }
 
-void Gobjinst_DrawTeamMaskedModel(LevelActor *actor, s32 unusedShadowContext, Lookup *params) {
+void Gobjinst_DrawTeamMaskedModel(LevelActor *actor, void *unusedShadowContext, Lookup *params) {
     SpawnedEffectMotionView *effect;
     f32 scale;
     s32 *node;

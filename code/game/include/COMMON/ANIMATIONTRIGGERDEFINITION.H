@@ -246,7 +246,7 @@ extern void Link_DispatchActorLinks(struct LevelActor *actor, s32 eventFlags, vo
 extern void Barrel_SpawnActorEffect(void *, s32, Triple, s32);
 extern void Barrel_SpawnFlaggedEffects(struct SharedPlayer *, s32 *, s32, s32, s32);
 struct RibbonWorld;
-extern void Fx_RecycleOwnerParticles(struct RibbonWorld *, s32);
+extern void Fx_RecycleOwnerParticles(struct RibbonWorld *, void *);
 
 typedef struct {
     s16 hi;

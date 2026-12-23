@@ -45,7 +45,7 @@ struct MenuCMenuProfileUpdatePlayerAnimationChoice {
     char pad[0x1C];
     void *player;
 #line 48
-    s32 input;
+    void *input;
 };
 
 
@@ -67,7 +67,7 @@ struct PlayerProfileMenuContext {
 struct GameSpeedMenuValue;
 struct GameSpeedMenuValue {
     unsigned char padding_0[32];
-    int controllerIndex;
+    void *input;
 };
 
 struct PlayerDialogMenuContext;

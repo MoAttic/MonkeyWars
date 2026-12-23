@@ -29,8 +29,8 @@
 #include "renderer/r_interp.h"
 
 extern f32 g_roundTimerStep;
-extern s32 Fx_AllocateRibbonSegment(struct ParticleActorListView *ribbonWorld, s32 ribbon);
-extern void Fx_FreeRibbonSegment(s32, StateSmpUpdateRibbonLifetime *, Nodes *);
+extern void *Fx_AllocateRibbonSegment(struct RibbonWorld *ribbonWorld, void *ribbon);
+extern void Fx_FreeRibbonSegment(struct RibbonWorld *, StateSmpUpdateRibbonLifetime *, Nodes *);
 extern void Fx_DetachEffectObject(StateSmpUpdateRibbonLifetime *);
 extern s32 Geometry_GetViewEffect(void);
 extern void Graphu64_GetMatrixTranslation(void *, void *);
@@ -69,7 +69,7 @@ void *Fx_AppendRibbonSegment(void *effectSystem, void *ribbon, void *local) {
     char *segment;
     char *ribbonSegmentResult;
 
-    ribbonSegmentResult = ((char *)(Fx_AllocateRibbonSegment(effectSystem, ((s32)(ribbon)))));
+    ribbonSegmentResult = (char *)Fx_AllocateRibbonSegment(effectSystem, ribbon);
     segment = ribbonSegmentResult;
     if (ribbonSegmentResult != 0) {
         ((TexturedRibbonOwnerView *)(ribbon))->clearedWord = 0;

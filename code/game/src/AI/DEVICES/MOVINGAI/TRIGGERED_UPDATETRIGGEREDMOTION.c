@@ -29,7 +29,7 @@ extern int g_lightingBufferIndex;
 
 extern void *Gobjinst_RequestAnimatedModelVariant(void *, int);
 
-extern void GameObject_DrawActorShadow(char *obj, s32 unused, char *info);
+extern void GameObject_DrawActorShadow(char *obj, void *unused, char *info);
 
 struct SharedTrackObject;
 extern void Track_RequestTrackByIds(LevelActor *owner, TrackRequestIds *obj);
@@ -105,7 +105,7 @@ void Triggered_DrawAnimatedVariants(char *actor, void *renderContext, Rec *info)
 #line 99
             ((info->b) = (child));
 #line 100
-            GameObject_DrawActorShadow(actor, ((s32)(renderContext)), info);
+            GameObject_DrawActorShadow(actor, renderContext, info);
 #line 101
             Geometry_DrawModelResource(child, ((void *)(((LevelActor *)actor)->animationMatrices)), 1, &((LevelActor *)actor)->lighting[g_lightingBufferIndex], 0, ((LevelActor *)actor)->renderPass);
 #line 102
@@ -352,7 +352,7 @@ void Triggered_PositionPlatformRider(MovingPlatformActorView *actor, MovingPlatf
         break;
     }
     if (segment->moving == 0) {
-        Region_SetNodeGroupHeight(((void *)(owner->model)), Region_GetPolygonHeight(((void *)(owner->model)), owner->x, owner->z) + rider->pos.y - owner->y);
+        Region_SetNodeGroupHeight(owner->model, Region_GetPolygonHeight(owner->model, owner->x, owner->z) + rider->pos.y - owner->y);
     }
 }
 
@@ -555,8 +555,8 @@ s32 Triggered_SelectMotionSound(void *context, struct TriggeredMotionSoundOption
 }
 
 extern s32 Rumble_TestActorStateBit(void *, void *);
-void Triggered_TestActorStateCallback(int actorHandle) {
-    Rumble_TestActorStateBit(&g_world, ((void *)(actorHandle)));
+void Triggered_TestActorStateCallback(void *actorHandle) {
+    Rumble_TestActorStateBit(&g_world, actorHandle);
 #line 547
 }
 

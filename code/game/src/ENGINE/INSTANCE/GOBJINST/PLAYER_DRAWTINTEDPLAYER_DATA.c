@@ -17,7 +17,7 @@
 /* Refreshes the actor's animation from the lookup through GameObject_DrawActorShadow and Geometry_DrawModelResource and, when the lookup's third node carries flag 0x8000, spawns a 0x94 effect at the actor scaled by its size, then clears g_menuModelFillEnabled. Adapted from Gobjinst_SpawnAnimatedModelViewEffect with its body moved into a static inline helper, the Gobjinst_DrawMaskedModel update calls added before it, the g_actorModelViewEffectConstants scale constants and the trailing g_menuModelFillEnabled clear changed. */
 
 
-extern void GameObject_DrawActorShadow(char *obj, s32 unused, char *info);
+extern void GameObject_DrawActorShadow(char *obj, void *unused, char *info);
 
 extern s32 Geometry_GetViewEffect(void);
 
@@ -63,7 +63,7 @@ void Gobjinst_DrawActorModelWithViewEffects(FadedActorRenderView *actor, void *c
     s32 one;
 
     if (lookup->drawShadow != 0) {
-        GameObject_DrawActorShadow(actor, ((s32)(context)), lookup);
+        GameObject_DrawActorShadow(actor, context, lookup);
 #line 66
     }
     if (lookup->drawModel != 0) {
@@ -77,7 +77,7 @@ void Gobjinst_DrawActorModelWithViewEffects(FadedActorRenderView *actor, void *c
     g_menuModelFillEnabled = 0;
 }
 
-void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *actor, SharedPlayer *player, s32 animationContext, Draw *params) {
+void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *actor, SharedPlayer *player, void *animationContext, Draw *params) {
     SpawnedEffectMotionView *effect;
     f32 scale;
     s32 *node;
@@ -122,7 +122,7 @@ static inline void spawn_blend_effect(TintedPlayerRenderActor *actor) {
                   actor->position1, actor->rotation, position, 0, -1, 0);
 }
 
-void Gobjinst_DrawBlendPartsWithViewEffects(TintedPlayerRenderActor *actor, s32 drawView, s32 animationContext, Lookup *params) {
+void Gobjinst_DrawBlendPartsWithViewEffects(TintedPlayerRenderActor *actor, s32 drawView, void *animationContext, Lookup *params) {
     SpawnedEffectMotionView *effect;
     f32 scale;
     s32 *node;

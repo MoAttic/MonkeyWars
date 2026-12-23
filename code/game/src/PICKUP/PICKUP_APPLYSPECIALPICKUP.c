@@ -591,7 +591,7 @@ extern f32 g_specialPickupShieldDurationEu, k_pickupEuropeanSecondEffectValue;
 extern char g_pickupEuropeanEffectUpdateRomEntry[], g_pickupEuropeanEffectDrawRomEntry[];
 extern void ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey,
                               s32 imageResource, s32 imageFrame, f32 restoreValue,
-                              s32 restoreExtra, s32 selectCallbackAddress, s32 updateCallbackAddress);
+                              s32 restoreExtra, void *selectCallback, void *updateCallback);
 s32 Pickup_ApplyEuropeanExtendedPowerup(SharedPlayer *player, PowerupEntry *pickup, LevelActor *obj) {
     u8 **text;
     s32 sound;
@@ -630,7 +630,7 @@ extern f32 g_specialPickupShieldDurationEu, k_pickupEuropeanSecondEffectValue;
 extern char g_pickupEuropeanEffectUpdateRomEntry[], g_pickupEuropeanEffectDrawRomEntry[];
 extern void ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey,
                               s32 imageResource, s32 imageFrame, f32 restoreValue,
-                              s32 restoreExtra, s32 selectCallbackAddress, s32 updateCallbackAddress);
+                              s32 restoreExtra, void *selectCallback, void *updateCallback);
 s32 Pickup_ApplyEuropeanPowerup(SharedPlayer *player, PowerupEntry *pickup, LevelActor *obj) {
     u8 **text;
     s32 sound;

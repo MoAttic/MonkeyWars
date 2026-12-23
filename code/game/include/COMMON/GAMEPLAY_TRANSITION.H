@@ -31,7 +31,7 @@ struct Shared_ControlView {
 typedef struct Shared_ProjectileView Shared_ProjectileView;
 struct Shared_ProjectileView {
     char pad0[0x14];
-    s32 source; /* +0x14: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
+    void *source; /* +0x14: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     char pad18[0x184];
     u16 flags; /* +0x19C: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     char pad19E[0x32];

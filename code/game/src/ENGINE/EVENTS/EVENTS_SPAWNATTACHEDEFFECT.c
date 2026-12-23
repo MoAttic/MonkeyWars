@@ -19,7 +19,7 @@
 
 #include "COMMON/LONE/COLLISION_CURRENT_ACTOR.H"
 
-extern s32 Particle_GetEffectResource(void *host);
+extern void *Particle_GetEffectResource(void *host);
 
 extern s32 Animpool_ReleaseSceneEffect(void *effect);
 

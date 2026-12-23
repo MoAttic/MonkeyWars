@@ -1109,7 +1109,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       }
     }
     ((SharedPlayer *)player)->heightDelta += rise;
-    Playerai_SetInheritedMotionFlags(player, actor, ((int)(material)));
+    Playerai_SetInheritedMotionFlags(player, actor, material != NULL);
     if (((SharedPlayer *)player)->powerupCountdown > 0.0f)
     {
       ((SharedPlayer *)player)->powerupCountdown -= g_frameElapsedTime;

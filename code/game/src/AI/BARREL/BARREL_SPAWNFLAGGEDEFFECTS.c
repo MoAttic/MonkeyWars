@@ -124,48 +124,48 @@ void Barrel_IgnoreEffectCallback(void *unused0, void *unused1, BarrelWordPair un
 
 
 void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth) {
-    void *fallback;
+    intptr_t fallback;
     s32 kind;
 
     /* The sound field holds the voice handle of the loop playing now, which a new loop replaces. */
-    fallback = (void *)-1;
+    fallback = -1;
     G_SoundStop((uint32_t)(uintptr_t)(((Dest *)stateController)->sound));
 
     kind = *(u8 *)actor;
     if (kind != 0) {
         if (kind >= 0) {
             if (kind < 3) {
-                fallback = actor;
+                fallback = (intptr_t)actor;
             }
         }
     } else {
-        fallback = ((void *)(((LevelActor *)actor)->resourceFlags));
+        fallback = (intptr_t)(((LevelActor *)actor)->resourceFlags);
 #line 148
     }
 
-    ((((Dest *)stateController)->sound) = ((void *)(uintptr_t)G_SoundAt(sixth, *(&((LevelActor *)actor)->position0), ((s32)(fallback)))));
+    ((((Dest *)stateController)->sound) = ((void *)(uintptr_t)G_SoundAt(sixth, *(&((LevelActor *)actor)->position0), fallback)));
 #line 153
 }
 
 /* 80217388.CPP */
 void Barrel_StopActorLoopingSound(void *actor, void *soundState) {
-    void *owner = 0;
+    intptr_t owner = 0;
     u8 type = *(u8 *)actor;
 
     switch (type) {
     case 1:
     case 2:
-        owner = actor;
+        owner = (intptr_t)actor;
         break;
     case 0:
-        owner = ((void *)(((LevelActor *)actor)->resourceFlags));
+        owner = (intptr_t)(((LevelActor *)actor)->resourceFlags);
 #line 167
         break;
     }
 
     if (((uintptr_t)(((Dest *)soundState)->sound))!= 0) {
 #line 171
-        G_SoundStopOwner(((s32)(owner)));
+        G_SoundStopOwner(owner);
 #line 172
         if (((uintptr_t)(((Dest *)soundState)->sound))!= 0) {
 #line 173
@@ -181,14 +181,14 @@ extern f32 Gobjinst_GetActorRadius(void *actor);
 extern void Graphu64_ScaleVector(void *result, void *vector, f32 scale);
 extern void Graphu64_AddVec3(CVector3 *result, CVector3 *left, CVector3 *right);
 /* The definition takes the value as a struct Triple of three integer words, in general registers. */
-extern void InstHdr_CopyActorPositionAndModel(void *levelActor, struct Triple value, void *positionOut, s32 *modelFlagsOut,
+extern void InstHdr_CopyActorPositionAndModel(void *levelActor, struct Triple value, void *positionOut, void **modelFlagsOut,
                           s32 unused6, s32 unused7);
 #define InstHdr_CopyActorPositionAndModel(a, value, c, d, e, f) \
     InstHdr_CopyActorPositionAndModel(a, *(struct Triple *)&(value), c, d, e, f)
 #line 184
 
 void Barrel_FindOffsetApproachPosition(void *actor, s32 unused, void *target, SharedPlayer *player,
-                   void *positionOut, s32 *modelFlagsOut) {
+                   void *positionOut, void **modelFlagsOut) {
     CVector3 offset;
     CVector3 position;
     f32 distance;

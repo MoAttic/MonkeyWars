@@ -110,6 +110,12 @@ struct Clip {
 struct Clip;
 typedef struct Clip Clip;
 
+struct SampledEffectCurveState {
+    void *curve;
+    float time;
+    float value;
+};
+
 struct RumbleEffectNode;
 struct RumbleEffectNode {
     void *previous;
@@ -121,10 +127,8 @@ struct RumbleEffectNode {
     CVector3 position;
     f32 value0;
     f32 value1;
-    u32 amplitudeHandle; /* 0x20 */
-    char pad24[8];
-    u32 lifetimeHandle; /* 0x2C */
-    char pad30[8];
+    struct SampledEffectCurveState amplitudeHandle;
+    struct SampledEffectCurveState lifetimeHandle;
     void *owner;
 #line 134
 };
@@ -1312,7 +1316,10 @@ struct MenuRules {
     OSMesgQueue queue;
     OSMesg message;
 #line 1468
-    s32 locked;
+    union {
+        s32 locked;
+        void *player; /* the player this options page belongs to */
+    };
 };
 
 struct PlayerViewModeView;

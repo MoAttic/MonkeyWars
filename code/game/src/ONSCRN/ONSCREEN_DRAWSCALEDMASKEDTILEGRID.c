@@ -239,11 +239,11 @@ void OnScreen_SetTextScale(float horizontalScale, float verticalScale) {
     g_tutorialStatusBars.height = verticalScale;
 }
 
-void OnScreen_DrawTextWithShadow(s32 text, f32 x, f32 y, f32 width, f32 height, s32 drawShadow, s32 alpha, s32 language) {
+void OnScreen_DrawTextWithShadow(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 drawShadow, s32 alpha, s32 language) {
     if (drawShadow != 0) {
-        OnScreen_DrawTextGlyphs(((u8 *)(text)), x, y, width, height, 1, alpha, language);
+        OnScreen_DrawTextGlyphs(text, x, y, width, height, 1, alpha, language);
     }
-    OnScreen_DrawTextGlyphs(((u8 *)(text)), x, y, width, height, 0, alpha, language);
+    OnScreen_DrawTextGlyphs(text, x, y, width, height, 0, alpha, language);
 #line 305
 }
 

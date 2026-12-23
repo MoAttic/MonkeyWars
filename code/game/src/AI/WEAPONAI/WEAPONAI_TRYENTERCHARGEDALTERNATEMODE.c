@@ -32,7 +32,7 @@ extern int Weaponai_FindNextUsableWeapon(void *);
 extern s32 Player_GetProfileAchievementFlag(void *, int);
 #line 34
 extern s32 Player_GetPlayerIndex(void *, void *);
-extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, s32, f32);
+extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32);
 extern s32 Weaponai_TryRequestFiringState(void *, void *);
 
 static inline s32 can_fire(char *player) {
@@ -86,7 +86,7 @@ void Weaponai_TryEnterChargedAlternateMode(LevelActor *actor, struct Dest *fireS
                 /* the three position words are f32 bits: the callee takes them as one CVector3 in XMM registers. */
                 CVector3 soundPosition;
                 __builtin_memcpy(&soundPosition, pos, sizeof(soundPosition));
-                G_SoundAt(2851, soundPosition, ((s32)(player)));
+                G_SoundAt(2851, soundPosition, (intptr_t)player);
             }
 #line 81
             Actor_RequestActorState(actor, fireState, 5);

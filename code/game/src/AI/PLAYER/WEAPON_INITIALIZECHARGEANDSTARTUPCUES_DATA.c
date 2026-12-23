@@ -24,8 +24,8 @@ void Playerai_StartPrimaryAttachedSound(SharedPlayer *actor, s32 soundId) {
         soundPosition = &actor->actor.position0;
     }
     if (g_world.frozen == 0 && g_gameSession.clockPaused == 0) {
-        G_SoundStop((uint32_t)actor->firstHandle);
-        actor->firstHandle = (s32)G_SoundAt(soundId, *(CVector3 *)soundPosition, (intptr_t)actor);
+        G_SoundStop((uint32_t)(uintptr_t)actor->firstHandle);
+        actor->firstHandle = (void *)(uintptr_t)G_SoundAt(soundId, *(CVector3 *)soundPosition, (intptr_t)actor);
 #line 29
     }
 }
@@ -48,8 +48,8 @@ void Playerai_StartSecondaryAttachedSound(SharedPlayer *actor, s32 soundId) {
         } else {
             soundPosition = &actor->actor.position0;
         }
-        G_SoundStop((uint32_t)actor->startupSoundNode);
-        actor->startupSoundNode = (s32)G_SoundAt(soundId, *(CVector3 *)soundPosition, (intptr_t)actor);
+        G_SoundStop((uint32_t)(uintptr_t)actor->startupSoundNode);
+        actor->startupSoundNode = (void *)(uintptr_t)G_SoundAt(soundId, *(CVector3 *)soundPosition, (intptr_t)actor);
 #line 50
     }
 }

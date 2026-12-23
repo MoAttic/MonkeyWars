@@ -47,14 +47,14 @@ u8 Playerai_GetImpactSoundEnabled(s32 unused0, s32 soundId) {
     return 1;
 }
 
-void Playerai_UpdateOffsetMarker(SharedPlayer *actor, Marker **slot, s32 kind, f32 distance) {
+void Playerai_UpdateOffsetMarker(SharedPlayer *actor, Marker **slot, void *kind, f32 distance) {
     Marker *marker;
     CVector3 offset;
     CVector3 pos;
 
     marker = ((Marker *)(*(void **)slot));
     if (marker == 0) {
-        marker = Gdynlight_AllocateLightNode(&g_world.resources.dynamicLightPool, ((void *)(kind)));
+        marker = Gdynlight_AllocateLightNode(&g_world.resources.dynamicLightPool, kind);
 #line 57
         if (marker == 0) {
             return;
@@ -73,12 +73,12 @@ void Playerai_UpdateOffsetMarker(SharedPlayer *actor, Marker **slot, s32 kind, f
     marker->scale = g_playerOffsetMarkerScale;
 }
 
-void Playerai_ReleaseMarkerSlot(void *unused0, s32 *markerSlot) {
-    s32 lightHandle;
+void Playerai_ReleaseMarkerSlot(void *unused0, void **markerSlot) {
+    void *lightHandle;
 
     lightHandle = *markerSlot;
     if (lightHandle != 0) {
-        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, ((struct RangeNode *)(lightHandle)));
+        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, ((struct RangeNode *)lightHandle));
 #line 80
         *markerSlot = 0;
     }

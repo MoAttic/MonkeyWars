@@ -36,7 +36,7 @@ extern void GraphU64_PackFixedMatrix(f32 *src, PackedMatrixWords *dst);
 extern void Graphu64_AddVec3(CVector3 *out, CVector3 *a, CVector3 *b);
 
 /* The definition takes the target as a struct Triple of three integer words, in general registers. */
-extern void InstHdr_CopyActorPositionAndModel(void *actor, struct Triple target, void *positionOut, s32 *modelOut, s32 unused6, s32 unused7);
+extern void InstHdr_CopyActorPositionAndModel(void *actor, struct Triple target, void *positionOut, void **modelOut, s32 unused6, s32 unused7);
 #define InstHdr_CopyActorPositionAndModel(a, target, c, d, e, f) \
     InstHdr_CopyActorPositionAndModel(a, *(struct Triple *)&(target), c, d, e, f)
 #line 35
@@ -70,7 +70,7 @@ void Gobjinst_DrawModelWithProjection(void *actor, ActorRenderSettings *settings
     }
 }
 
-void Gobjinst_GetActorOffsetPositionAndModel(char *actor, CVector3 offset, void *positionOut, s32 *modelOut)
+void Gobjinst_GetActorOffsetPositionAndModel(char *actor, CVector3 offset, void *positionOut, void **modelOut)
 {
     CVector3 turned;
     CVector3 target;

@@ -38,11 +38,9 @@ void Particle_UpdateMatrix(Shared_Particle *particle) {
     CVector3 delta;
     GameplayCamera *camera;
     f32 amount;
-    s32 *state;
 
-    state = g_gameSession.players->active.count;
-    if (state[0] == 1) {
-        camera = ((GameplayCamera *)(state[-4]));
+    if (g_gameSession.players->active.count == 1) {
+        camera = ((GameplayCamera *)(g_gameSession.players->active.head));
 #line 37
         Graphu64_TransformPoint(camera->worldToView, &particle->inst.pos, &delta);
         amount = delta.z;

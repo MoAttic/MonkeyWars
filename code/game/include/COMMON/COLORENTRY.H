@@ -14,7 +14,7 @@ typedef struct StateSceneUpdateStaticEventInstances StateSceneUpdateStaticEventI
 struct StateSceneUpdateStaticEventInstances;
 struct StateSceneUpdateStaticEventInstances {
     char pad[0xB4C];
-    s32 values[64];
+    void *values[64];
     s32 trackedInstanceCount;
     char padc50[0x1A6CC];
     f32 eventPhase;

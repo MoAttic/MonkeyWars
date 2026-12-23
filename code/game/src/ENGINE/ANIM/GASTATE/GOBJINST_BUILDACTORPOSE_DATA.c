@@ -89,7 +89,7 @@ void Gastate_InterpolateFrameAngles(AnimRef *animationState, f32 framePosition) 
     Graphu64_InterpolateWrappedValue(framePosition - (f32) currentAngleFrame, b_term, e_term);
 }
 
-s32 Gastate_RequestAnimationResource(void *animationState, s32 resourceTable, s32 resourceGroup, s32 animationId) {
+s32 Gastate_RequestAnimationResource(void *animationState, void *resourceTable, s32 resourceGroup, s32 animationId) {
     AnimRef *out = animationState;
     void *resource;
     ResourceEntry *entry;
@@ -103,7 +103,7 @@ s32 Gastate_RequestAnimationResource(void *animationState, s32 resourceTable, s3
         return 0;
     }
 
-    key = LocatePackSection(((void *)(resourceTable)), resourceGroup, animationId, &resourceBytes);
+    key = LocatePackSection(resourceTable, resourceGroup, animationId, &resourceBytes);
     resource = Cache_RequestResource(0, key, key, resourceBytes, 4, (uintptr_t)animationState,
 #line 104
                             &Polytrak2_RebuildExpandedAnimationResource, g_animationText, 0);

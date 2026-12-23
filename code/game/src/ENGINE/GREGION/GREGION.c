@@ -468,16 +468,16 @@ CVector3 *Region_GetCachedCeilingNormal(CVector3 *out, Node75 *node) {
     return out;
 }
 
-u8 Region_GetModelBlendByte58(s32 modelId) {
-    const ModelBlend *blend = (const ModelBlend *)Scene_GetModelRecordByIndexPointer(&g_world, ((void *)(modelId)));
+u8 Region_GetModelBlendByte58(const u16 *modelId) {
+    const ModelBlend *blend = (const ModelBlend *)Scene_GetModelRecordByIndexPointer(&g_world, modelId);
     if (blend == 0) {
         return 0;
     }
     return blend->byte58;
 }
 
-u8 Region_GetModelBlendByte59(s32 modelId) {
-    const ModelBlend *blend = (const ModelBlend *)Scene_GetModelRecordByIndexPointer(&g_world, ((void *)(modelId)));
+u8 Region_GetModelBlendByte59(const u16 *modelId) {
+    const ModelBlend *blend = (const ModelBlend *)Scene_GetModelRecordByIndexPointer(&g_world, modelId);
     if (blend == 0) {
         return 0;
     }

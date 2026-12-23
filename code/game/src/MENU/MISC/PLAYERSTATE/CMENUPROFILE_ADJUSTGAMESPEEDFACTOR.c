@@ -96,7 +96,7 @@ s32 CMenuProfile_AdjustGameSpeedFactor(void *menuItem, struct GameSpeedMenuValue
     f32 scale;
 
     g_profileGameSpeedSelection = Menu_AdjustValue(obj, g_profileGameSpeedSelection, 1, 0, 15, 0);
-    if (Control_IsRightPressed(((struct ControllerProfile *)(obj->controllerIndex))) != 0 || Control_IsAButtonPressed(((struct ControllerProfile *)(obj->controllerIndex))) != 0) {
+    if (Control_IsRightPressed(((struct ControllerProfile *)(obj->input))) != 0 || Control_IsAButtonPressed(((struct ControllerProfile *)(obj->input))) != 0) {
 #line 94
         Menu_AdjustValue(obj, g_profileGameSpeedSelection, 1, 0, 15, 0);
     }

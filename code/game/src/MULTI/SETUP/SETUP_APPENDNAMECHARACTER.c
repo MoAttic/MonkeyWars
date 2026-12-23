@@ -18,7 +18,7 @@
 extern s32 Player_GetPlayerIndex(void *,void *);
 
 s32 Setup_AppendNameCharacter(TextEntryBufferView *textEntry, MenuRules *menuRules) {
- s32 value; s32 count; s32 index=Player_GetPlayerIndex(&g_gameSession.menu[0],((void *)(menuRules->locked)));
+ s32 value; s32 count; s32 index=Player_GetPlayerIndex(&g_gameSession.menu[0],menuRules->player);
  g_multiplayerNameEntryStates[index].timer=0;
  if(g_multiplayerNameEntryStates[index].count == 8) return 0;
  {

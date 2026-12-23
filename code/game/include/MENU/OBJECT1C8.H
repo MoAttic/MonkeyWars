@@ -117,8 +117,8 @@ struct MenuResourceItemView;
 struct MenuItemInputStateView;
 struct MenuResourceItemView {
     char pad0[8];
-    s32 resource;
-    char padC[0x14 - 0xC];
+    void *resource;
+    char pad10[0x14 - 0x10];
     void *handlers;
 #line 130
     char pad18[0x20 - 0x18];

@@ -46,7 +46,7 @@ s32 Portal_FindNearestPointIndex(void *, void *);
 s32 Player_SetPlayerState(void *, void *, s32);
 void *Gsky_PostScaledScreenMessage(void *, void *, void *, f32); CQuatern Gobjinst_BuildActorAimQuaternion(char *);
 s32 Gobjinst_GetModelRenderMode(void *);
-void InstHdr_CopyActorPositionAndModel(void *, Triple, void *, s32 *, s32, s32); /* extern */
+void InstHdr_CopyActorPositionAndModel(void *, Triple, void *, void **, s32, s32); /* extern */
 void Control_SetProfileMode(void *, s32);
 void Link_DispatchActorLinks(void *, s32, void *);
 void Link_DispatchObjectLinks(void *, s32, void *);
@@ -93,7 +93,7 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
     Shared_Game *localization;
     s32 *messageContext;
     CQuatern motionOutput;
-    s32 spawnProbeResult;
+    void *spawnProbeResult;
 
     s8 *settingsBase;
     struct Shared_PlayerSettingsRecord *playerSettingsRecord;

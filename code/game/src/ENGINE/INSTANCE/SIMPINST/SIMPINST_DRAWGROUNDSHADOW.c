@@ -122,7 +122,7 @@ void Simpinst_RefreshModelResourceUsage(StaticObject *staticObject) {
     void *variantDirectory;
     void **resource;
     s32 key;
-    s32 found;
+    void **found;
     s32 index;
 
     index = staticObject->model;
@@ -133,7 +133,7 @@ void Simpinst_RefreshModelResourceUsage(StaticObject *staticObject) {
         if (resource != 0) {
             key = GetDirectoryEntry(((s32 *)(*(void **)resource)), staticObject->animationKey, 1);
             Cache_ReleaseResource(0, resource);
-            found = ((s32)(Cache_RequestWordCountedResource(0, &variantDirectory, key, g_simpModelsIndexText, 1)));
+            found = Cache_RequestWordCountedResource(0, &variantDirectory, key, g_simpModelsIndexText, 1);
 #line 137
             if (found != 0) {
                 const uint32_t variant = (uint32_t)(index % *(s32 *)variantDirectory);
@@ -143,7 +143,7 @@ void Simpinst_RefreshModelResourceUsage(StaticObject *staticObject) {
                                                     &staticObject->resourceSize);
                 Geometry_ModelKeyRegisterIndexedVariant((uint32_t)staticObject->resource, staticObject->animationKey, variant);
                 staticObject->animation = index;
-                Cache_ReleaseResource(0, ((void *)(found)));
+                Cache_ReleaseResource(0, found);
 #line 143
             }
         }

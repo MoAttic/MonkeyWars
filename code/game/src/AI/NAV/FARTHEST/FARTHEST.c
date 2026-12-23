@@ -267,17 +267,17 @@ void Nav_InitUnclaimedMarkerSearch(void *actor) {
 }
 
 void Nav_SeekUnclaimedMarker(void *actorStorage) {
-    s32 *rec;
+    void **rec;
     void *v0;
 
     LevelActor *object = actorStorage;
     SharedPlayer *actor = ((SharedPlayer *)(object->behavior.animation));
 #line 252
 
-    rec = ((s32 *)(actor->aiController));
+    rec = ((void **)(actor->aiController));
 #line 254
     v0 = Playerai_FindPlayerWithMarker((char *)&g_gameSession.menu[0]);
-    if (v0 == ((void *)(*rec))) {
+    if (v0 == *rec) {
 #line 256
         Scaled_SetBehaviourState(rec, 10);
         return;

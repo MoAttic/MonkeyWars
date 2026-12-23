@@ -282,7 +282,7 @@ void Particle_DrawRenderListPass(EffectSystem *world, GameplayCamera *view, Part
             /* Deployed mines, traps and waiting napalm gel shine no dynamic light, seen or not: the pool light the
              * game allocated for one is dropped from the frame Defs_SetupPointLights built. */
             if (node->handle != NULL && R_ParticleLightDark((unsigned)node->inst.type)) {
-                R_LightsDropSource((unsigned)(uintptr_t)node->handle);
+                R_LightsDropSource((uintptr_t)node->handle);
             }
             if (!ParticlePass_Draws(pass, ParticlePass_Splits(pass) &&
                                               particle_is_view_weapon_effect(node, view))) {
@@ -355,7 +355,7 @@ void Particle_DrawRenderListPass(EffectSystem *world, GameplayCamera *view, Part
                                 R_FlareLifetimeDecay(sp->time, (f32)sp->life, &lifeIntScale, &lifeRadScale);
                             }
                             if (sp->handle != NULL) {
-                                R_LightsUpgradeSource((unsigned)(uintptr_t)sp->handle,
+                                R_LightsUpgradeSource((uintptr_t)sp->handle,
                                                            sp->inst.pos.x, sp->inst.pos.y, sp->inst.pos.z,
                                                            light->radius * lifeRadScale, cr, cg, cb,
                                                            light->intensity * alphaNorm * lifeIntScale,

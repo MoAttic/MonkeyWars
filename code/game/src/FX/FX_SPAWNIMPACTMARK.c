@@ -61,7 +61,7 @@ extern void TranslateMatrix(void *, f32, f32, f32);
 void ScaleMatrixLocal(void *, f32, f32, f32);
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 
-Particle *Fx_SpawnImpactMark(RibbonWorld *scene, CVector3 position, CVector3 normal, s32 surface, s32 owner) {
+Particle *Fx_SpawnImpactMark(RibbonWorld *scene, CVector3 position, CVector3 normal, s32 surface, void *owner) {
     f32 matrix[16];
     CQuatern rotation;
     Particle *node;
@@ -130,7 +130,7 @@ extern void Fx_DrawColoredRibbon(void *, void *, void *);
 
 extern void Fx_AppendRibbonSegment(void *ribbonOwner, void *attachmentState, f32 *local);
 
-void Fx_RecycleOwnerParticles(RibbonWorld *particlePool, s32 ownerId) {
+void Fx_RecycleOwnerParticles(RibbonWorld *particlePool, void *ownerId) {
     s32 count;
     s32 offset;
     void **slot;
@@ -224,7 +224,7 @@ void Fx_ResolveEntryResource(void *unused, void *itemEntry, void *actor) {
     s32 resourceId;
     s32 *p;
 
-    resourceId = entry->updateCallbackOrTextureId;
+    resourceId = entry->textureId;
     if (resourceId != -1) {
         p = &entry->imageFrameOrTextureHandle;
         Textload_LocateTextureResource(p, resourceId);
@@ -356,25 +356,25 @@ void Fx_UpdateNodeFractions(void *ribbonState) {
     }
 }
 
-void Fx_DrawEffectGeometry(s32 pool, void *ribbon, s32 camera) {
+void Fx_DrawEffectGeometry(void *pool, void *ribbon, void *camera) {
     ItemMenuRenderNode *state = ribbon;
     if (state->flags & 8) {
         Fx_UpdateLinkedNodeTransforms(ribbon);
     }
     if (state->flags & 4) {
-        Fx_UpdateRibbonMatrices(ribbon, ((void *)(camera)));
+        Fx_UpdateRibbonMatrices(ribbon, camera);
 #line 358
     }
     if (state->vertexCount >= 2) {
         if (state->renderMode >= 0) {
-            Fx_DrawTexturedRibbon(((void *)(pool)), ribbon, ((void *)(camera)));
+            Fx_DrawTexturedRibbon(pool, ribbon, camera);
             return;
         }
-        Fx_DrawColoredRibbon(((void *)(pool)), ribbon, ((void *)(camera)));
+        Fx_DrawColoredRibbon(pool, ribbon, camera);
     }
 }
 
-void Fx_AppendAttachedTransform(void *ribbonOwner, void *attachmentState, void *particle, s32 sourceMatrix) {
+void Fx_AppendAttachedTransform(void *ribbonOwner, void *attachmentState, void *particle, void *sourceMatrix) {
     ItemMenuRenderNode *state = attachmentState;
     f32 local[16];
     Shared_Particle *entry;
@@ -383,7 +383,7 @@ void Fx_AppendAttachedTransform(void *ribbonOwner, void *attachmentState, void *
     entry = ((Shared_Particle *)(state->object));
 #line 375
     if (entry == particle && state->value > 0.0f) {
-        Graphu64_ConvertMatrixToFloat(local, ((void *)(sourceMatrix)));
+        Graphu64_ConvertMatrixToFloat(local, sourceMatrix);
         scale = g_attachedTransformDefaultScale;
         if (((EffectEntry *)(entry->desc))->rangeModeFlag != 0) {
 #line 379

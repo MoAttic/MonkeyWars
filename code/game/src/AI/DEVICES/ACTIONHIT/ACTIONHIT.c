@@ -173,7 +173,7 @@ void Action_ActivateActorAndClearMotion(void *actor, Dest *motionState) {
     Rumble_SetActorStateBit(flag, actor, 1);
     Link_DispatchActorLinks(actor, 0x4000, actor);
     motionState->cueTimer = 0;
-    Fx_RecycleOwnerParticles(&g_actorParticleScene, ((s32)(actor)));
+    Fx_RecycleOwnerParticles(&g_actorParticleScene, actor);
 #line 173
     if (flag->mode != 4) {
         Events_DispatchCallback(actor, actor, 6,
@@ -190,7 +190,7 @@ void Action_DeactivateBreakable(LevelActor *breakableHitContext) {
     flag = &g_world;
     Rumble_SetActorStateBit(flag, breakableHitContext, 0);
     Link_DispatchActorLinks(breakableHitContext, 0x8000, breakableHitContext);
-    Fx_RecycleOwnerParticles(&g_actorParticleScene, ((s32)(breakableHitContext)));
+    Fx_RecycleOwnerParticles(&g_actorParticleScene, breakableHitContext);
 #line 189
     if (flag->mode != 4) {
         Events_DispatchCallback(breakableHitContext, breakableHitContext, 7,
@@ -216,8 +216,8 @@ void Action_DisableTriggerActor(Trigger *trigger) {
 
 
 
-int Action_IsActorStateActive(int actor) {
-    return Rumble_TestActorStateBit(&g_world, ((void *)(actor))) == 1;
+int Action_IsActorStateActive(void *actor) {
+    return Rumble_TestActorStateBit(&g_world, actor) == 1;
 #line 215
 }
 

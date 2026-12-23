@@ -70,7 +70,7 @@ static inline s32 overlaps(EffectAnimPoolUpdateSceneEffects *effect) {
     return 0;
 }
 
-SceneEffect *Animpool_SpawnSceneEffect(struct CAnimPool *scene, s32 id, s32 variant, s32 count, s32 owner, CVector3 position, f32 scale,
+SceneEffect *Animpool_SpawnSceneEffect(struct CAnimPool *scene, s32 id, s32 variant, void *count, void *owner, CVector3 position, f32 scale,
                       CVector3 direction, CVector3 color, s32 *ref) {
     SceneEffect *effect;
 
@@ -90,7 +90,7 @@ SceneEffect *Animpool_SpawnSceneEffect(struct CAnimPool *scene, s32 id, s32 vari
     if (effect == 0) {
         return 0;
     }
-    Gobjinst_InitializeActor(effect, id, variant, g_defaultCameraSurfaceType, ((void *)(count)), -1, owner, scale, position, 0x80000, color, direction);
+    Gobjinst_InitializeActor(effect, id, variant, g_defaultCameraSurfaceType, count, -1, owner, scale, position, 0x80000, color, direction);
     Gobjinst_DispatchActorTypeUpdate(effect);
     return effect;
 }
@@ -135,14 +135,14 @@ void Animpool_UpdateSceneEffects(struct CAnimPool *scene, void *world) {
     }
 }
 
-void *Animpool_AcquireSceneEffect(s32 effectPool, s32 *referenceCount) {
+void *Animpool_AcquireSceneEffect(struct CAnimPool *effectPool, s32 *referenceCount) {
     void *acquiredEffect;
 
-    if ((g_world.visibilityEnabled != 0) || ((u32)(((struct CAnimPool *)(effectPool)))->UsedList.count < 3)) {
-        acquiredEffect = ((void *)((((struct CAnimPool *)(effectPool)))->FreeList.head));
+    if ((g_world.visibilityEnabled != 0) || ((u32)effectPool->UsedList.count < 3)) {
+        acquiredEffect = ((void *)(effectPool->FreeList.head));
         if (acquiredEffect != 0) {
-            List_RemoveIntrusive(((void *)((effectPool + 24320))), acquiredEffect);
-            List_PrependIntrusive(((void *)((effectPool + 24340))), acquiredEffect);
+            List_RemoveIntrusive(&effectPool->FreeList, acquiredEffect);
+            List_PrependIntrusive(&effectPool->UsedList, acquiredEffect);
 #line 139
             ((((SceneEffect *)(acquiredEffect))->ref) = (referenceCount));
 #line 140

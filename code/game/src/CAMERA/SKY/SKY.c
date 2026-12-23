@@ -241,7 +241,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                 SkyFanInput fanInput;
                 R_Vertex built[3 * SKY_FAN_MAX_TRIANGLES];
                 size_t built_vertices;
-                const u32 texture = (u32)object->texture;
+                const u32 texture = (u32)(u16)descriptor->texture;
                 void *pack = ((void *)(*(void * *)resource));
                 void *entries = GetPackSection(pack, 2);
                 const int player = Camera_PlayerOf(view);

@@ -12,7 +12,7 @@
 #if defined(VERSION_EU_X)
 extern void OnScreen_DrawTextWithShadow(void *, f32, f32, f32, f32, s32, s32, s32);
 #else
-extern void OnScreen_DrawTextWithShadow(s32, f32, f32, f32, f32, s32, s32, s32);
+extern void OnScreen_DrawTextWithShadow(u8 *, f32, f32, f32, f32, s32, s32, s32);
 #endif
 
 
@@ -57,7 +57,7 @@ void DrawCreditsLines(void) {
 #if defined(VERSION_EU_X)
                 OnScreen_DrawTextWithShadow(text,
 #else
-                OnScreen_DrawTextWithShadow(((s32)(text)),
+                OnScreen_DrawTextWithShadow(((u8 *)(text)),
 #endif
                               (f32)(g_hudReferenceViewportWidth * HUD_CREDITS_LEFT_MARGIN / HUD_REF_W),
                               y,

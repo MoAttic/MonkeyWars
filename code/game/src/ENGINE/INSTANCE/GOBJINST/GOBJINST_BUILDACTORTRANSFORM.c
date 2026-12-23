@@ -170,7 +170,7 @@ void Gobjinst_RotatePoseMatrixBuffers(void *actorRenderState) {
 }
 
 extern s32 g_lightingBufferIndex;
-extern void GameObject_DrawActorShadow(char *obj, s32 unused, char *info);
+extern void GameObject_DrawActorShadow(char *obj, void *unused, char *info);
 extern void Gobjinst_SpawnAnimatedModelViewEffect(void *actor, void *lookup);
 
 void Gobjinst_DrawMaskedModel(void *actor, void *unusedShadowContext, void *renderSettings) {
@@ -181,7 +181,7 @@ void Gobjinst_DrawMaskedModel(void *actor, void *unusedShadowContext, void *rend
     if (index != -1) {
         ((struct LevelActor *)(actor))->behavior.handle = 1 << index;
         if (((struct ActorRenderSettings *)(renderSettings))->drawShadow != 0) {
-            GameObject_DrawActorShadow(actor, 0, renderSettings);
+            GameObject_DrawActorShadow(actor, NULL, renderSettings);
 #line 191
         }
         if (*(s32 *)renderSettings != 0) {
@@ -208,7 +208,7 @@ void Gobjinst_DrawMaskedModelWithLighting(void *actor, void *unusedShadowContext
     if (index != -1) {
         ((struct LevelActor *)(actor))->behavior.handle = 1 << index;
         if (((struct ActorRenderSettings *)(renderSettings))->drawShadow != 0) {
-            GameObject_DrawActorShadow(actor, 0, renderSettings);
+            GameObject_DrawActorShadow(actor, NULL, renderSettings);
 #line 214
         }
         if (*(s32 *)renderSettings != 0) {

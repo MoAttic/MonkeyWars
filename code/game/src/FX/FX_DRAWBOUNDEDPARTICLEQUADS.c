@@ -189,22 +189,22 @@ void Fx_ResetRibbonVertexPool(void *object) {
 #line 236
 }
 
-s32 Fx_AllocateRibbonSegment(struct ParticleActorListView *ribbonWorld, s32 ribbon) {
-    s32 actors;
-    actors = ribbonWorld->particleActors;
+void *Fx_AllocateRibbonSegment(RibbonWorld *ribbonWorld, void *ribbon) {
+    void *actors;
+    actors = ribbonWorld->actorList.head;
     if (actors != 0) {
-        Lists_Remove(&ribbonWorld->particleActors, ((ListLink *)(actors)));
+        Lists_Remove((struct ListLinkHeader *)&ribbonWorld->actorList, ((ListLink *)(actors)));
 #line 243
-        Lists_Append(((void *)(ribbon + 64)), ((void *)(actors)));
+        Lists_Append(&((Node44 *)ribbon)->segments, actors);
 #line 244
     }
     return actors;
 }
 
-void Fx_FreeRibbonSegment(s32 ribbonWorld, struct ParticleRibbonLifetimeView *ribbon, struct FloatStateB0 *actors) {
+void Fx_FreeRibbonSegment(RibbonWorld *ribbonWorld, struct ParticleRibbonLifetimeView *ribbon, struct FloatStateB0 *actors) {
     ribbon->length = (f32) (ribbon->length - actors->segmentLength);
     Lists_Remove(&((Node44 *)ribbon)->segments, actors);
-    Lists_Append(((void *)(ribbonWorld + 27280)), actors);
+    Lists_Append(&ribbonWorld->actorList, actors);
 #line 252
 }
 
@@ -268,7 +268,7 @@ void Fx_AddParticleRibbonSamples(ParticleRibbonStorageView *ribbonWorld, Shared_
     }
 }
 
-void Fx_DetachEffectOwner(SwooshAttachmentOwnerView *owner, int object) {
+void Fx_DetachEffectOwner(SwooshAttachmentOwnerView *owner, void *object) {
     float minimumValue;
     u8 effectReferenceCount;
     u8 ribbonReferenceCount;
@@ -282,7 +282,7 @@ void Fx_DetachEffectOwner(SwooshAttachmentOwnerView *owner, int object) {
         do {
             attachedObject = ((void *)(((struct ParticleSwooshAttachment *)effect)->object));
 #line 318
-            if (((int)(attachedObject)) == object) {
+            if (attachedObject == object) {
 #line 319
                 if (attachedObject != 0) {
                     if (((struct ParticleSwooshAttachment *)effect)->flags & 1) {

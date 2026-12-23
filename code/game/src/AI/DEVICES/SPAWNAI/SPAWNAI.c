@@ -40,7 +40,7 @@ extern void *Playerai_GetFirstPlayer(void *world);
 
 extern void Lists_ClearWeightedTable(WeightedTable *object);
 
-extern SceneEffect *Animpool_SpawnSceneEffect(void *scene, s32 id, s32 variant, s32 count, s32 owner, CVector3 position, f32 scale, CVector3 direction, CVector3 color, s32 *ref);
+extern SceneEffect *Animpool_SpawnSceneEffect(void *scene, s32 id, s32 variant, void *count, void *owner, CVector3 position, f32 scale, CVector3 direction, CVector3 color, s32 *ref);
 
 extern s32 Particle_SpawnEffectGroup(EffectSystem *sys, LevelActor *source, LevelActor *owner, s32 *refCount, void *followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
 
@@ -178,8 +178,8 @@ static __inline__ void spawnSelected(SpawnDispatchObject *object, SpawnDispatchO
 }
 
 static __inline__ void spawnParticles(SpawnDispatchObject *object, SpawnDispatchOwner *owner,
-        CVector3 position, CVector3 velocity, s32 type, s32 *entry, void *world) {
-    if (Animpool_SpawnSceneEffect(&g_world.effectPool[0], type, 0, ((s32)(entry)), ((s32)(world)), position,
+        CVector3 position, CVector3 velocity, s32 type, void *entry, void *world) {
+    if (Animpool_SpawnSceneEffect(&g_world.effectPool[0], type, 0, entry, world, position,
 #line 173
             object->scale, object->rotation, velocity, &owner->spawn)) {
         owner->remaining--;

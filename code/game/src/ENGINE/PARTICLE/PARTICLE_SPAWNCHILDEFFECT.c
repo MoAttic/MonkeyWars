@@ -11,7 +11,7 @@
 #include "particle/PARTICLE_BUILDMATRIX.H"
 #include "COMMON/LEVEL_ACTOR.H"
 
-extern int Particle_GetEffectResource(void *particle);
+extern void *Particle_GetEffectResource(void *particle);
 extern s32 Playerai_IsPlayerInactive(void *player);
 extern void Player_GiveAmmoWithMessage(void *player, s32 type, s32 amount);
 
@@ -33,7 +33,7 @@ void Particle_FinishActorEffects(void *actorStorage) {
 
     if (actor->inst.type != 1044) {
         if (actor->inst.type == 1069) {
-            state = ((char *)(Particle_GetEffectResource(actor)));
+            state = (char *)Particle_GetEffectResource(actor);
 #line 35
             if (((ParticleAmmoRewardView *)(state))->ammoAmount != 0 && Playerai_IsPlayerInactive(state) == 0) {
                 Player_GiveAmmoWithMessage(state, ((ParticleAmmoRewardView *)(state))->ammoType,
@@ -43,7 +43,7 @@ void Particle_FinishActorEffects(void *actorStorage) {
         }
     } else {
 reset_state:
-        state = ((char *)(Particle_GetEffectResource(actor)));
+        state = (char *)Particle_GetEffectResource(actor);
 #line 44
         ((ParticleAmmoRewardView *)(state))->ammoAmount = 0;
         if (Playerai_IsPlayerInactive(state) == 0) {
@@ -68,10 +68,10 @@ reset_state:
 #line 62
     if ((((struct ParticleFinishSoundView *)(((LevelActor *) owner)->definition)))->firstSoundId != 0xFFFF) {
 #line 63
-        G_SoundStopOwner(((s32)(actor)));
+        G_SoundStopOwner((intptr_t)actor);
     }
     if ((((struct ParticleFinishSoundView *)(((LevelActor *) owner)->definition)))->secondSoundId != 0xFFFF) {
-        G_SoundStopOwner(((s32)(actor)));
+        G_SoundStopOwner((intptr_t)actor);
 #line 67
     }
 }
@@ -151,7 +151,7 @@ void Particle_SpawnChildEffect(ParticleChildEffectActorView *actor, s32 model, s
         point = moved;
         g_collisionCurrentActor = &g_currentActorInstance;
     }
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, ((actor->owner)), ((s32 *)(actor->effectEntries)), NULL, model,
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, ((actor->owner)), actor->effectEntries, NULL, model,
 #line 139
                   direction, rotation, point, 0, spawnMode, flags | (actor->flags & 0x200006));
 }

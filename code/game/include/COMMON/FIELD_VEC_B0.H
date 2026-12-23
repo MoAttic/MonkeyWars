@@ -86,7 +86,7 @@ struct BarrelWordPair {
 struct Location;
 struct Location {
     CVector3 pos;
-    s32 room;
+    void *room;
     f32 heading; /* 0x10 */
     u16 flags; /* 0x14 */
 };
@@ -165,7 +165,7 @@ struct Tracker {
     f32 homeYaw; /* 0x9C */
     u8 padA0[0x10];
     CVector3 homePos;
-    s32 homeRoom;
+    void *homeRoom;
     u8 padC0[0xE];
     s8 team;
 };

@@ -26,13 +26,13 @@ extern s32 GetDirectoryEntry(s32 *directory, s32 bankOffset, s32 level);
 
 extern void Link_ActivateTrigger(void *trigger);
 
-void Scene_SpawnUnrotatedEffect(s32 worldAddress, s32 ownerId, Triple position, s32 modelId, f32 lifetime) {
+void Scene_SpawnUnrotatedEffect(Shared_World *world, s32 ownerId, Triple position, s32 modelId, f32 lifetime) {
     Triple zero;
 
     zero.x = 0;
     zero.y = 0;
     zero.z = 0;
-    SpawnModelEffect(&(((Shared_World *)(worldAddress)))->system11778, 0, modelId, zero, position, ownerId, lifetime);
+    SpawnModelEffect(&world->system11778, 0, modelId, zero, position, ownerId, lifetime);
 #line 32
 }
 

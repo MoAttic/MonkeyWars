@@ -110,7 +110,7 @@ static inline Handler *find_handler(char *table, s32 count, s32 size, s32 id) {
     } while (i != -1);
     return 0;
 }
-s32 Pickup_DispatchHandler(SharedPlayer *actor, s32 target, s32 id) {
+s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id) {
     Handler *entry;
     SharedPlayer *other;
     s32 result;
@@ -155,9 +155,9 @@ s32 Pickup_DispatchHandler(SharedPlayer *actor, s32 target, s32 id) {
         }
         for (other = g_transientPlayerList; other != 0; other = other->next) {
 #line 149
-            if (other->projectiles[0] == (void *)(intptr_t)target) {
+            if (other->projectiles[0] == target) {
                 other->projectiles[0] = 0;
-            } else if (other->projectiles[1] == (void *)(intptr_t)target) {
+            } else if (other->projectiles[1] == target) {
                 other->projectiles[1] = 0;
             }
         }
@@ -166,7 +166,7 @@ s32 Pickup_DispatchHandler(SharedPlayer *actor, s32 target, s32 id) {
         }
         entry = find_handler((char *)&g_pickupTargetedDefinitions, 15, 16, id);
         if (entry != 0) {
-            result = ((s32 (*)(void *, struct Handler *, s32))(entry->handleC.targeted))(actor, entry, target);
+            result = ((s32 (*)(void *, struct Handler *, void *))(entry->handleC.targeted))(actor, entry, target);
 #line 161
         }
         if (result != 0) {

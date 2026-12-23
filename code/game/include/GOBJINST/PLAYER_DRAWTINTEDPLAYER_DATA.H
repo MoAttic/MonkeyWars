@@ -5,6 +5,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/OBJRECV5.H"
 struct SharedPlayer;
-extern void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *actor, struct SharedPlayer *player, s32 animationContext, Draw *params);
-extern void Gobjinst_DrawBlendPartsWithViewEffects(TintedPlayerRenderActor *actor, s32 drawView, s32 animationContext, Lookup *params);
+extern void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *actor, struct SharedPlayer *player, void *animationContext, Draw *params);
+extern void Gobjinst_DrawBlendPartsWithViewEffects(TintedPlayerRenderActor *actor, s32 drawView, void *animationContext, Lookup *params);
 #endif

@@ -245,7 +245,7 @@ struct Particle {
 #line 233
     Transform transform;
     u8 padTransform[0x48 - 8 - sizeof(Transform)];
-    s32 owner; /* 0x48: actor whose projected effect this is */
+    void *owner; /* 0x48: actor whose projected effect this is */
 };
 
 struct Blend;
@@ -333,7 +333,7 @@ typedef struct Vtx Vtx;
 
 struct TexturedRibbonResourceView;
 
-extern void Fx_DetachEffectOwner(SwooshAttachmentOwnerView *owner, int object);
+extern void Fx_DetachEffectOwner(SwooshAttachmentOwnerView *owner, void *object);
 
 
 struct TexturedRibbonStateView;

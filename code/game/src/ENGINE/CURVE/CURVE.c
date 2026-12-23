@@ -112,8 +112,8 @@ void Curve_DecodeThreeBitSamples(s16 *out, s32 count) {
 
 
 /* Initializes the packed control and sample bit streams, then decodes each output channel. */
-s32 Curve_DecodePackedChannels(s32 destinations, void *encoded, s32 channel_count) {
-    s32 *channels = ((s32 *)(destinations));
+s32 Curve_DecodePackedChannels(s16 **destinations, void *encoded, s32 channel_count) {
+    s16 **channels = destinations;
 #line 117
     u8 *packed = (u8 *)encoded;
     s32 sample_count;
@@ -149,7 +149,7 @@ s32 Curve_DecodePackedChannels(s32 destinations, void *encoded, s32 channel_coun
         ((g_curvePredictorByteCursor) = (cursor));
         tail <<= 24;
         g_curvePredictorBitWindow |= tail;
-        Curve_DecodeThreeBitSamples(((s16 *)(channels[i])), sample_count);
+        Curve_DecodeThreeBitSamples(channels[i], sample_count);
 #line 152
     }
     return sample_count;

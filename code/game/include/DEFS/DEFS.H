@@ -3,7 +3,7 @@
 #include "SYSTEM/DEFS.H"
 extern s32 Defs_FindSortedGroupRange(u32 *, s32, u32 group, s32 *, s32 *last);
 extern int Defs_GetBitArrayByteCount(int);
-extern void Defs_ToggleBit(s32, s32);
+extern void Defs_ToggleBit(u8 *, s32);
 extern f32 Defs_CosineEase(f32 fraction);
 extern void Defs_NoOperation(void);
 extern void Defs_FormatIntegerValue(char *buffer, const char *format, s32 value);

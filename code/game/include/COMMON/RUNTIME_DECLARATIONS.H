@@ -261,7 +261,7 @@ extern char g_pakOperationFiveStateTwoLabel[];
 
 extern MenuChoiceEventHandler g_settingsColumnEventHandlers;
 
-extern s32 g_team1SelectedNotice;
+extern void *g_team1SelectedNotice;
 
 extern void *g_matchResult5002UnplayedTextDe;
 
@@ -932,7 +932,7 @@ extern f32 g_ribbonNodeTransformDecayConstants[];
 
 extern void *g_pakSaveMenuNoteSlotChoiceLabels[];
 
-extern s32 g_team0SelectedNotice;
+extern void *g_team0SelectedNotice;
 
 extern u16 g_pagerPageCounters[];
 
@@ -1306,7 +1306,7 @@ extern char *g_matchResult5022TextEu[];
 
 extern char g_playerMenuStepFormat[];
 
-extern int g_cachedSurfaceNormalNode;
+extern void *g_cachedSurfaceNormalNode;
 
 extern const f64 k_xmathCeilSignBoundary;
 
@@ -1581,7 +1581,7 @@ extern char g_menuOptionBit2DisabledText[];
 
 extern char g_pakPreviewKindLabelDefault[];
 
-extern s32 g_team2SelectedNotice;
+extern void *g_team2SelectedNotice;
 
 extern s32 alSaveParam_Address;
 
@@ -1605,7 +1605,7 @@ extern CharacterScreenCell g_characterSelectionMenuOptionCells[][9];
 
 extern u32 g_displayListCapacityUs;
 
-extern s32 g_team3SelectedNotice;
+extern void *g_team3SelectedNotice;
 
 extern f32 g_regionNormalDefaultUpY;
 
@@ -2889,7 +2889,7 @@ struct Runtime;
 struct TrackerAimActorView {
     char p0[8];
     CVector3 pos;
-    s32 room;
+    void *room;
     void *definition;
 #line 3504
     char p1C[80];
@@ -3164,8 +3164,11 @@ struct FrontendArchiveHandleView;
 #include "MENU/FRAME_SEQUENCE.H"
 struct ParticleEffectRelocationSlot;
 struct ParticleEffectRelocationSlot {
-    s32 item;
-    char pad4[0x34];
+    union {
+        s32 index; /* as stored in the pack */
+        struct SceneFrameItemReference *item; /* after Scene_ResolveFrameItemReferences */
+    };
+    char pad8[0x30];
 };
 struct ParticleEffectRelocationFrame;
 
@@ -3396,7 +3399,7 @@ struct Plan {
     signed char routeCursor;
     char p95[27];
     CVector3 pos;
-    s32 aimRoom;
+    void *aimRoom;
 };
 struct Player1680;
 struct PlayerList;

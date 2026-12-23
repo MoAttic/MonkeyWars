@@ -65,9 +65,9 @@ f32 Rumble_GetSpatialEffectLevel(RumbleNodePoolView *pool, CVector3 position) {
 
 /* With interrupts masked, takes the first node of a pool's free list, moves it onto the pool's active list and initialises it with its key, position, two values and owner slot (storing the node there), then binds the two handles named by the key's identifiers, returning the node or null. */
 
-static inline void bind(RumbleEffectNode *node, s32 offset, s32 id) {
+static inline void bind(SampledEffectCurveState *player, s32 id) {
 
-    Control_InitializeCurvePlayer((char *)node + offset, ((unsigned int)(Scene_GetEffectCurveRecord(&g_world, id))));
+    Control_InitializeCurvePlayer(player, Scene_GetEffectCurveRecord(&g_world, id));
 #line 72
 }
 
@@ -81,8 +81,8 @@ static inline void init(RumbleEffectNode *node, Clip *key, CVector3 position, f3
     if (owner != 0) {
         ((*(void **)owner) = (node));
     }
-    bind(node, (s32)offsetof(RumbleEffectNode, amplitudeHandle), key->mode);
-    bind(node, (s32)offsetof(RumbleEffectNode, lifetimeHandle), key->frames);
+    bind(&node->amplitudeHandle, key->mode);
+    bind(&node->lifetimeHandle, key->frames);
 }
 
 static inline IntrusiveList *active_list(RumbleNodePoolView *pool) {
@@ -102,9 +102,9 @@ void Rumble_InitEffectNode(RumbleEffectNode *effectNode, Clip *effectClip, CVect
         ((*(void **)ownerSlot) = (effectNode));
     }
     Control_InitializeCurvePlayer(&effectNode->amplitudeHandle,
-                  ((unsigned int)(Scene_GetEffectCurveRecord(&g_world, effectClip->mode))));
+                  Scene_GetEffectCurveRecord(&g_world, effectClip->mode));
     Control_InitializeCurvePlayer(&effectNode->lifetimeHandle,
-                  ((unsigned int)(Scene_GetEffectCurveRecord(&g_world, effectClip->frames))));
+                  Scene_GetEffectCurveRecord(&g_world, effectClip->frames));
 #line 106
 }
 

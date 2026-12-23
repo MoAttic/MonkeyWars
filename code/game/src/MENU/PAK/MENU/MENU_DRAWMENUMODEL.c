@@ -16,11 +16,11 @@ s32 g_menuTintAlpha;
 #include "COMMON/MENU_UI_PROVIDERS.H"
 
 extern void Menu_MeasureMenuText(LayeredText *, TextLayerMetrics *);
-extern void Menu_DrawMenuOptionSprite(MenuOption *option, MenuOptionBox *box, s32 dir, MenuOptionFade *fadeState);
-extern void Menu_DrawStyledMenuText(LayeredText *, MenuOptionBox *, int, void *, void *, int);
+extern void Menu_DrawMenuOptionSprite(MenuOption *option, MenuOptionBox *box, MenuOptionBox *dir, void *fadeState);
+extern void Menu_DrawStyledMenuText(LayeredText *, MenuOptionBox *, MenuOptionBox *, void *, void *, int);
 
 #if !(defined(VERSION_DE) || defined(VERSION_US_REV1))
-void Menu_DrawLayeredMenuText(LayeredText *source, MenuOptionBox *position, MenuOptionBox *bounds, int flags) {
+void Menu_DrawLayeredMenuText(LayeredText *source, MenuOptionBox *position, MenuOptionBox *bounds, void *flags) {
     LayeredText current;
     TextLayerMetrics first, second, third;
     int center;
@@ -61,7 +61,7 @@ void Menu_DrawLayeredMenuText(LayeredText *source, MenuOptionBox *position, Menu
 
 #if defined(VERSION_DE) || defined(VERSION_US_REV1)
 /* Measures three text layers, positions their labels, and renders the composite text. */
-void Menu_DrawLayeredMenuText(LayeredText *source, MenuOptionBox *position, MenuOptionBox *bounds, int flags) {
+void Menu_DrawLayeredMenuText(LayeredText *source, MenuOptionBox *position, MenuOptionBox *bounds, void *flags) {
     LayeredText current;
     TextLayerMetrics first, second, third;
     int center;
@@ -88,21 +88,21 @@ void Menu_DrawLayeredMenuText(LayeredText *source, MenuOptionBox *position, Menu
         position->left = center - (second.width + third.width) / 2;
     }
     position->left += third.width / 2;
-    Menu_DrawMenuOptionSprite(&current, position, ((s32)(bounds)), ((MenuOptionFade *)(flags)));
+    Menu_DrawMenuOptionSprite(&current, position, bounds, flags);
 #line 85
     current = *source;
     ((current.text) = (void *)(0));
 #line 87
     position->left += (source->spacing * second.width) / 256 - third.width / 2;
     position->top += second.height / 2 - third.height / 2;
-    Menu_DrawMenuOptionSprite(&current, position, ((s32)(bounds)), ((MenuOptionFade *)(flags)));
+    Menu_DrawMenuOptionSprite(&current, position, bounds, flags);
 #line 90
     current = *source;
     if (source->flags & 1) {
         position->left = center - first.width / 2;
     }
     draw = &current;
-    Menu_DrawStyledMenuText(draw, position, ((int)(bounds)), ((void *)(flags)), ((void *)(RW_LOCALIZED_TEXT(((char *)(*((void **)(draw->text)))), draw->text, draw->text, g_languageIndex))), 0);
+    Menu_DrawStyledMenuText(draw, position, bounds, flags, ((void *)(RW_LOCALIZED_TEXT(((char *)(*((void **)(draw->text)))), draw->text, draw->text, g_languageIndex))), 0);
 #line 96
 }
 #endif

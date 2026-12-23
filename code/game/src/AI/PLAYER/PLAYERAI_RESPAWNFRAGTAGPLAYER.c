@@ -292,13 +292,13 @@ void Playerai_ResetMotionAndSelectIdleAnimation(SharedPlayer *player)
 }
 
 void Playerai_ReleasePlayerResource(ResourceLoadState *resourceLoadState) {
-    s32 handle;
+    void *handle;
 
     Control_SetControllerMode(0);
     Cache_DrainAndCompactResources(0);
     handle = resourceLoadState->handle;
     if (handle != 0) {
-        Cache_ReleaseResource(0, ((void *)(handle)));
+        Cache_ReleaseResource(0, handle);
 #line 301
         resourceLoadState->handle = 0;
         resourceLoadState->state4 = 0;
@@ -337,7 +337,7 @@ void Playerai_RespawnFragTagPlayer(void *player) {
     Playerai_InitializePlayerHealth(player);
 }
 
-s32 Playerai_CountTrailingSpaces(s32 textAddress, s32 length) {
+s32 Playerai_CountTrailingSpaces(const u8 *textAddress, s32 length) {
     s32 characterIndex;
     s32 result;
     s32 space;
@@ -347,7 +347,7 @@ s32 Playerai_CountTrailingSpaces(s32 textAddress, s32 length) {
     characterIndex = length;
 loop_1:
     characterIndex -= 1;
-    if (*(((u8 *)(textAddress)) + characterIndex) == space) {
+    if (textAddress[characterIndex] == space) {
 #line 351
         result += 1;
         if (characterIndex > 0) {

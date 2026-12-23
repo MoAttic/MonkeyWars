@@ -167,7 +167,7 @@ changed:
     return inFireCone;
 }
 
-s32 Turret_BuildPlaneRot(s32 out, s32 actor, struct RotationObject *rotation) {
+void *Turret_BuildPlaneRot(void *out, void *actor, struct RotationObject *rotation) {
     CVector3 angles;
     angles.x = rotation->angleX;
     angles.y = rotation->angleY;

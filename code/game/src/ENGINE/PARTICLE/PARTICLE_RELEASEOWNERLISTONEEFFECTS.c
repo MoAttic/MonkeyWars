@@ -201,9 +201,9 @@ void Particle_ReleaseOwnerListTwoEffects(struct EffectSystem *effectSystem, void
     }
 }
 
-int Particle_GetEffectResource(void *particle) {
+void *Particle_GetEffectResource(void *particle) {
     Shared_Particle *actor = particle;
-    return ((int)((uintptr_t)(actor->owner)));
+    return actor->owner;
 #line 198
 }
 
@@ -502,7 +502,7 @@ void Particle_DispatchSpatialContactEvents(void *particle) {
         Particle_SpawnChildEffect(particle, childParticleType, ((Shared_Particle *)particle)->space, 1);
     }
     if (soundId != 0xFFFF) {
-        G_SoundAt((s16)soundId, ((Shared_Particle *)particle)->inst.pos, ((s32)(particle)));
+        G_SoundAt((s16)soundId, ((Shared_Particle *)particle)->inst.pos, (intptr_t)particle);
 #line 490
     }
 }

@@ -536,13 +536,13 @@ CVector3 *Graphu64_GetCachedSurfaceNormal(CVector3 *out, Node75 *node) {
         ((CVector3 *)&g_cachedSurfaceNormal)->x = 0;
         ((CVector3 *)&g_cachedSurfaceNormal)->z = 0;
         ((CVector3 *)&g_cachedSurfaceNormal)->y = g_cachedSurfaceDefaultNormalY;
-    } else if (((int)(node)) != g_cachedSurfaceNormalNode) {
+    } else if ((void *)node != g_cachedSurfaceNormalNode) {
 #line 522
         cross_edges((CVector3 *)&g_cachedSurfaceNormal, node);
         Graphu64_NormalizeVec3((CVector3 *)&g_cachedSurfaceNormal);
     }
     *out = *(CVector3 *)&g_cachedSurfaceNormal;
-    g_cachedSurfaceNormalNode = ((int)(node));
+    g_cachedSurfaceNormalNode = node;
 #line 527
     return out;
 }

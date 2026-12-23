@@ -64,7 +64,7 @@ extern void Gsky_ActivateMessagePool(struct ScreenMessageOwner *owner, struct Ga
 
 extern void Gsky_ReleaseMessageBuffer(void *bufferOwner);
 
-extern s32 Gsky_UpdateShakeRecord(s32 waveRecord);
+extern s32 Gsky_UpdateShakeRecord(struct CameraShakeRecordView *waveRecord);
 
 
 

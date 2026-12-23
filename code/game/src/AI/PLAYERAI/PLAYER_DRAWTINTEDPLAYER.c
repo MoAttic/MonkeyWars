@@ -42,9 +42,9 @@ const float k_PlayerDrawtintedplayerEncodedWordsBlock1[4] = {
    yellow starting at alpha 128, and mode 3 draws through Gobjinst_DrawActorPartsWithViewEffects with an alpha rising with the
    time; the override is switched off afterwards. */
 extern s32 g_lightingBufferIndex;
-extern void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *, SharedPlayer *, s32, Draw *);
+extern void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *, SharedPlayer *, void *, Draw *);
 
-void Player_DrawTintedPlayer(LevelActor *actor, s32 animationContext, Draw *draw) {
+void Player_DrawTintedPlayer(LevelActor *actor, void *animationContext, Draw *draw) {
     SharedPlayer *player;
 
     if (actor != 0) {
@@ -184,7 +184,7 @@ void Player_TransferRandomInventoryItems(SharedPlayer *player, Receiver *receive
    unlimited at 0x1450), and the message "<amount> <type name>" with a plural suffix for more than one
    is built and shown through Playerai_PostMessageHistoryEntry. */
 
-extern int Weapon_GetIndexedTableValue(int tableIndex);
+extern const char *Weapon_GetIndexedTableValue(int tableIndex);
 extern void Playerai_PostMessageHistoryEntry(SharedPlayer *, char *, f32);
 
 static inline s32 max_ammo(SharedPlayer *player, s32 type) {
@@ -219,7 +219,7 @@ void Player_GiveAmmoWithMessage(SharedPlayer *player, s32 type, s32 amount) {
         player->ammo[type] = ((player->ammo[type] + amount) < (max_ammo(player, type)) ? (player->ammo[type] + amount) : (max_ammo(player, type)));
         snprintf(number, sizeof number, "%d", amount);
         snprintf(message, sizeof message, "%s%s%s%s", number, (const char *)s_ammoPickupMessageSeparator,
-                 (const char *)Weapon_GetIndexedTableValue(type), amount >= 2 ? (const char *)s_ammoPickupPluralSuffix : "");
+                 Weapon_GetIndexedTableValue(type), amount >= 2 ? (const char *)s_ammoPickupPluralSuffix : "");
         Playerai_PostMessageHistoryEntry(player, message, 1.0f);
     }
 }

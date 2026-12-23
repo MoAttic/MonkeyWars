@@ -355,7 +355,10 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
         total += grid->cells[i].count;
     }
     /* The level is its polygon table, its polygon count and its first and last polygon. */
-    key = ((u32)(polygonTable)) ^ (total * 2654435761u);
+    {
+        const uintptr_t tableAddress = (uintptr_t)polygonTable;
+        key = (u32)(tableAddress ^ (tableAddress >> 32)) ^ (total * 2654435761u);
+    }
     polys = polygonTable->polygons;
     if (total != 0) {
         key ^= (u32)polys[0].reservedHalf * 40503u;

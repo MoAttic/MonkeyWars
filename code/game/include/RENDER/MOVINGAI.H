@@ -94,7 +94,7 @@ struct MovingPlatformActorView {
     f32 x;
     f32 y;
     f32 z;
-    s32 model;
+    void *model;
     union { void *track; void *motionTrack; };
 #line 95
     char pad1C[0x1C];

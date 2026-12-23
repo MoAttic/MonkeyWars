@@ -95,7 +95,7 @@ typedef struct R_DynamicLight {
     float wrap;
     float spec_scale;
     unsigned flags;
-    unsigned source; /* the guest word of the game's g_dynamicLightPool node that shines it, 0 for a sidecar light */
+    uintptr_t source; /* the game's g_dynamicLightPool node that shines it, 0 for a sidecar light */
 } R_DynamicLight;
 
 typedef struct R_LightFrame {
@@ -137,18 +137,18 @@ void R_LightsAddEx(float x, float y, float z, float radius,
                         float falloff, float wrap, float spec_scale, unsigned flags);
 /* Add the light of one game g_dynamicLightPool node. source is the node's guest word, the same word a particle
  * holds as its light handle, so the particle can find this light again. A zero source adds a sidecar light. */
-void R_LightsAddWorld(unsigned source, float x, float y, float z, float radius,
+void R_LightsAddWorld(uintptr_t source, float x, float y, float z, float radius,
                            float r, float g, float b, float intensity,
                            float falloff, float wrap, float spec_scale, unsigned flags);
 /* Replace the light added for source with a particle's own profile, so a particle that owns a pool light is lit once.
  * Adds the profile at (x, y, z) when no light of that source is in the frame, and removes the source's light when the
  * profile has decayed to invisible. A zero source matches nothing. */
-void R_LightsUpgradeSource(unsigned source, float x, float y, float z, float radius,
+void R_LightsUpgradeSource(uintptr_t source, float x, float y, float z, float radius,
                                 float r, float g, float b, float intensity,
                                 float falloff, float wrap, float spec_scale, unsigned flags);
 /* Remove the light added for source from this frame, for a pool node whose owner shines no sidecar light (a deployed
  * mine or trap, untriggered napalm). A zero source matches nothing. */
-void R_LightsDropSource(unsigned source);
+void R_LightsDropSource(uintptr_t source);
 void R_LightsAddCaster(float x, float y, float z, float radius);
 void R_LightsCommitFrame(void);
 /* Commit an empty build frame when no gameplay camera ran (for example on menus), clearing stale gameplay lights. */

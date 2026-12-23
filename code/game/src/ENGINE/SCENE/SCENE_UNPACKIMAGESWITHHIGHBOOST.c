@@ -253,7 +253,7 @@ s32 Scene_TestSectorSectionTwoEntries(Shared_World *world)
   {
     field = ((void *)(world->sectors[i].resource));
 #line 254
-    ret = GetPackSection(((void *)(*((s32 *) field))), 2);
+    ret = GetPackSection(*((void **) field), 2);
 #line 255
     if ((((struct IntPair *)ret)->second) != 0)
     {

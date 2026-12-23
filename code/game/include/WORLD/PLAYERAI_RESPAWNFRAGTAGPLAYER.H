@@ -3,7 +3,7 @@
 #include "COMMON/RESOURCELOADSTATE.H"
 /* Handle and bookkeeping words cleared together when releasing this resource. */
 typedef struct ResourceLoadState {
-    s32 handle;
+    void *handle;
     s32 state4;
     s32 state8;
 } ResourceLoadState;
@@ -37,7 +37,7 @@ extern void Playerai_AdvanceCurrentRunEndState(void);
 extern void Playerai_EmptyPlayerResourceHook(void);
 extern void Playerai_EmptySurfaceHeightEffectHook(void);
 extern void Playerai_UpdateStoredRunEndPlayer(void);
-extern s32 Playerai_CountTrailingSpaces(s32 textAddress, s32 lastIndex);
+extern s32 Playerai_CountTrailingSpaces(const u8 *textAddress, s32 lastIndex);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

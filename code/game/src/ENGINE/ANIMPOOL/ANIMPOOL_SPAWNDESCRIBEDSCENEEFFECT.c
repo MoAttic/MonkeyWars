@@ -52,7 +52,7 @@ static inline SceneEffect *take_effect(struct CAnimPool *scene, s32 *ref) {
     return effect;
 }
 
-static inline SceneEffect *spawn_effect(struct CAnimPool *scene, s32 id, s32 variant, s32 count, s32 owner, CVector3 position,
+static inline SceneEffect *spawn_effect(struct CAnimPool *scene, s32 id, s32 variant, void *count, s32 owner, CVector3 position,
                                    f32 scale, CVector3 direction, CVector3 color, s32 *ref) {
     SceneEffect *effect;
 
@@ -75,7 +75,7 @@ static inline SceneEffect *spawn_effect(struct CAnimPool *scene, s32 id, s32 var
     if (effect == 0) {
         return 0;
     }
-    Gobjinst_InitializeActor(effect, id, variant, g_defaultCameraSurfaceType, ((void *)(count)), -1, owner, scale, position, 0x80000, color, direction);
+    Gobjinst_InitializeActor(effect, id, variant, g_defaultCameraSurfaceType, count, -1, (void *)(intptr_t)owner, scale, position, 0x80000, color, direction);
     Gobjinst_DispatchActorTypeUpdate(effect);
     return effect;
 }

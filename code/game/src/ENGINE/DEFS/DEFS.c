@@ -57,7 +57,7 @@ void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount) {
 
     if (byteCount != 0) {
         destinationCursor = split;
-        if ((((u32)(source)) | ((u32)(split)) | byteCount) & 3) {
+        if ((((uintptr_t)(source)) | ((uintptr_t)(split)) | (uintptr_t)byteCount) & 3) {
 #line 77
             sourceCursor = source;
             if (split < source) {
@@ -105,7 +105,7 @@ void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount) {
 s32 Defs_CompareMemory(u8 *leftBytes, u8 *rightBytes, s32 byteCount) {
     u8 *end = leftBytes + byteCount;
 
-    if (byteCount >= 4 && !(((u32)(leftBytes)) & 3) && !(((u32)(rightBytes)) & 3)) {
+    if (byteCount >= 4 && !(((uintptr_t)(leftBytes)) & 3) && !(((uintptr_t)(rightBytes)) & 3)) {
 #line 124
         end -= 4;
         if (end < leftBytes) {
@@ -259,7 +259,7 @@ void Defs_SetBitValue(u8 *bitArray, s32 index, s32 found) {
     bitArray[byteIdx] &= ~mask;
 }
 
-void Defs_ToggleBit(s32 bitArrayAddress, s32 index)
+void Defs_ToggleBit(u8 *bitArrayAddress, s32 index)
 {
   s32 byteIndex;
   s32 bitIndex;
@@ -274,7 +274,7 @@ void Defs_ToggleBit(s32 bitArrayAddress, s32 index)
   }
   byteIndex = roundedBitIndex >> 3;
   bitMask = 1 << (bitIndex - (byteIndex * 8));
-  byteAddress = ((u8 *)(bitArrayAddress + byteIndex));
+  byteAddress = bitArrayAddress + byteIndex;
 #line 292
   *byteAddress ^= bitMask;
 }
@@ -406,7 +406,7 @@ void Defs_SetupPointLights(char *view) {
                  * kind, which sets only the curve, wrap and gleam. The node's guest word is the handle a particle
                  * that owns this light holds, so that particle can replace it with its own profile. */
                 const R_WorldLightProfile *shape = R_WorldLightProfileFor((unsigned)Player_EffectLightKind(data));
-                R_LightsAddWorld(((u32)(node)), position[0], position[1], position[2],
+                R_LightsAddWorld((uintptr_t)node, position[0], position[1], position[2],
                                       (f32)data->falloff, (f32)data->color[0] * (1.0f / 255.0f),
                                       (f32)data->color[1] * (1.0f / 255.0f), (f32)data->color[2] * (1.0f / 255.0f),
                                       node->intensity, shape->falloff, shape->wrap, shape->spec_scale, shape->flags);

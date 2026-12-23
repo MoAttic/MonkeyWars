@@ -20,7 +20,7 @@
 
 
 extern void InstHdr_CopyActorPositionAndModel(void *actor, Triple input, Triple *output,
-                          s32 *actorField, s32 unused0, s32 unused1);
+                          void **actorField, s32 unused0, s32 unused1);
 extern CQuatern Gobjinst_BuildActorAimQuaternion(LevelActor *actor);
 extern s32 Gobjinst_GetModelRenderMode(LevelActor *actor);
 extern CQuatern Simpinst_BuildGroundRotation(LevelActor *actor);
@@ -29,7 +29,7 @@ void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
     Triple copiedInput;
     CVector3 position;
     CQuatern rotation;
-    s32 actorField;
+    void *actorField;
     LevelActor *typedActor;
     s32 mode;
     s32 value;

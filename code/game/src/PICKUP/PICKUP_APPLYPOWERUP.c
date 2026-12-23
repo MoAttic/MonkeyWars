@@ -1,4 +1,4 @@
-extern int ItemMenu_SetEntry(char *, int, int, int, int, float, int, int, int);
+extern int ItemMenu_SetEntry(char *, int, int, int, int, float, int, void *, void *);
 #include "include_asm.h"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
@@ -135,7 +135,7 @@ void *Pickup_FindSpecialEntry(s32 pickupId) {
 }
 
 extern int InstHdr_GetActorType(void *prop);
-extern s32 Pickup_DispatchHandler(SharedPlayer *actor, s32 target, s32 id);
+extern s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id);
 extern void RecycleGlobalEffectNode(void *node);
 extern void Scene_SetLevelRecordStateBit(void *world, void *levelBitRecord, s32 recordIndex);
 extern void Link_DispatchObjectLinks(void *triggerKey, s32 triggerFlags, void *actor);
@@ -155,7 +155,7 @@ void Pickup_TryCollectActor(void *actor, void *pickup) {
         }
     } else if (!(pickupFlags & 1)) {
 block_4:
-        if (Pickup_DispatchHandler(actor, ((s32)(pickup)), InstHdr_GetActorType(pickup)) != 0) {
+        if (Pickup_DispatchHandler(actor, pickup, InstHdr_GetActorType(pickup)) != 0) {
 #line 157
             collectedFlags = ((struct Shared_ProjectileView *)(pickup))->flags | 1;
             ((struct Shared_ProjectileView *)(pickup))->flags = collectedFlags;
@@ -376,7 +376,7 @@ s32 Pickup_ApplyPowerup(SharedPlayer *player, ActivationSlot *pickup, PickupPowe
         break;
     case 7:
         ItemMenu_SetEntry((char *)&player->toggleMenu, 1, 0, 2045,
-                       0, 0, 0, ((int)(Pickup_ToggleEffectAndFlash)), ((int)(Pickup_HandleItemUpdate)));
+                       0, 0, 0, (void *)Pickup_ToggleEffectAndFlash, (void *)Pickup_HandleItemUpdate);
         break;
 
     default: break;

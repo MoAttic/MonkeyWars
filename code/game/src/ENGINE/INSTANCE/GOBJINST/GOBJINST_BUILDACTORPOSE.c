@@ -75,7 +75,7 @@ extern Shared_FrameProfile g_actorPoseTiming;
 
 extern s32 Cinema_IsSequenceInWindow(void);
 extern void Gobjinst_ApplyImpactBoneTwist(void *, void *, void *, CVector3, CVector3, s32);
-extern void Gobjinst_ApplyTimedMatrixWobble(int, s32, PoseMatrix);
+extern void Gobjinst_ApplyTimedMatrixWobble(void *, s32, PoseMatrix);
 extern f32 Gobjinst_GetActorHeight(LevelActor *);
 struct Anim;
 extern void Gastate_SwitchRequestedAnimation(struct Anim *anim, uintptr_t table, s32 key, s32 blend, s32 *switched, struct Anim *previous);
@@ -534,7 +534,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                     world->impactTwistPending = 0;
                 }
                 if (actor->flags & 0x800000) {
-                    Gobjinst_ApplyTimedMatrixWobble(((int)(actor)), partFlags, *cur);
+                    Gobjinst_ApplyTimedMatrixWobble(actor, partFlags, *cur);
                 }
                 if (partFlags == id0) {
                     id0 = -1;

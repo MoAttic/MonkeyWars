@@ -115,7 +115,7 @@ s32 Cbarrel_IsTargetInViewCone(LevelActor *viewer, LevelActor *target, f32 range
 
 s32 Cbarrel_UpdateTrackerAim(TrackerAimActorView *actor, Plan *tracker, TrackerAimActorView *candidate) {
     CVector3 pos,hit;
-    s32 room;
+    void *room;
     f32 unusedAimValue;
     TrackerAimActorView *unusedAimActor;
     s32 resolvedRoom;
@@ -168,7 +168,7 @@ s32 Cbarrel_UpdateTrackerAim(TrackerAimActorView *actor, Plan *tracker, TrackerA
     case 1:
         resolvedRoom = CCollision_CopyPositionAndGetModelFlags(actor, tracker->collisionMask, candidate->pos, candidate->room, ((CompactOptionsPageView *)(tracker->probeParams))->flagWord, &pos);
 #line 164
-        room = resolvedRoom;
+        room = (void *)(intptr_t)resolvedRoom;
         if (resolvedRoom == 0) {
         default:
             pos = candidate->pos;
@@ -178,7 +178,7 @@ s32 Cbarrel_UpdateTrackerAim(TrackerAimActorView *actor, Plan *tracker, TrackerA
     }
     if (CCollision_CopyProbePosition(actor, pos, room, ((CompactOptionsPageView *)(tracker->probeParams))->flagWord, &hit) != 0) {
 #line 173
-        if (Region_IsPointInTriangleXZ(((struct Node75 *)(actor->room)), hit.x, hit.z) != 0) {
+        if (Region_IsPointInTriangleXZ(((struct Node75 *)(((LevelActor *)(actor))->model)), hit.x, hit.z) != 0) {
 #line 174
             tracker->aimHeight = hit.y;
         } else {
@@ -325,7 +325,7 @@ LevelActor *Cbarrel_SelectCombatTarget(LevelActor *actor, Tracker *tracker, s32 
     if (combat != 0 && best == 0 &&
         Cbarrel_UpdateTrackerAim((TrackerAimActorView *)actor, (Plan *)tracker, 0) == 0) {
         tracker->homePos = actor->position0;
-        tracker->homeRoom = (s32)(intptr_t)(actor->model);
+        tracker->homeRoom = ((LevelActor *)(actor))->model;
     }
     return best;
 }

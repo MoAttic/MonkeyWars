@@ -151,7 +151,7 @@ void Scene_ResolveFrameItemReferences(Shared_World *scene, void ***handle) {
             if (j < inner) {
                 slot = frame->slots;
                 do {
-                    index = slot->item;
+                    index = slot->index;
                     if (index != -1) {
                         bank = GetPackSection(((void *)(scene->modelSections)), 2);
 #line 166
@@ -161,7 +161,7 @@ void Scene_ResolveFrameItemReferences(Shared_World *scene, void ***handle) {
                         } else {
                             item = &items[index];
                         }
-                        slot->item = ((s32)(item));
+                        slot->item = item;
 #line 173
                     } else {
                         slot->item = 0;

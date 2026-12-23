@@ -16,7 +16,7 @@
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 
 extern void Graphu64_ScaleVector(void *, void *, f32);
-extern void InstHdr_CopyActorPositionAndModel(void *, Triple, Triple *, s32 *, s32, s32);
+extern void InstHdr_CopyActorPositionAndModel(void *, Triple, Triple *, void **, s32, s32);
 extern CQuatern Graphu64_BuildDirectionQuaternion(Triple *);
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 /* The callee takes the position as a CVector3, in XMM registers. The Triple holds the same three words. */
@@ -32,7 +32,7 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
     Triple zero;
     CQuatern rotation;
     AttachmentEffectArgs params;
-    s32 room;
+    void *room;
     f32 actorParticleScale;
     f32 lifetime;
     s32 actorDefinitionKind;

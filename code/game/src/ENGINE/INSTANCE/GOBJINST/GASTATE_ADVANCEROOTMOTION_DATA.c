@@ -333,7 +333,7 @@ CQuatern Gobjinst_BuildActorAimQuaternion(char *actor) {
         base.y = 0.0f;
         base.z = 0.0f;
         base.w = 0.0f;
-        Turret_BuildPlaneRot(((s32)(&base)), ((s32)(actor)), &((LevelActor *)actor)->behavior.flags);
+        Turret_BuildPlaneRot(&base, actor, (struct RotationObject *)&((LevelActor *)actor)->behavior.flags);
 #line 316
         MultiplyQuaternions(&result, &both, &base);
     } else {
@@ -483,7 +483,7 @@ void Gobjinst_ApplyImpactBoneTwist(char *actor, char *twistState, char *boneMatr
     }
 }
 
-void Gobjinst_ApplyTimedMatrixWobble(s32 time, s32 flags, f32 *matrix) {
+void Gobjinst_ApplyTimedMatrixWobble(void *actor, s32 flags, f32 *matrix) {
     f32 rotation[16];
     f32 inverse[16];
     CVector3 origin;
@@ -492,10 +492,11 @@ void Gobjinst_ApplyTimedMatrixWobble(s32 time, s32 flags, f32 *matrix) {
     f32 angle;
     f32 flip;
     s32 mode;
+    const uintptr_t seed = (uintptr_t)actor;
 
     t = g_gameFrameCounter;
     t += (flags & 0x38) * 50;
-    t += (u32)(time & 0xFFFF) / 113;
+    t += (u32)(seed & 0xFFFF) / 113;
     if (!(flags & 4)) {
         t += 40;
     }

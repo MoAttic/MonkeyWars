@@ -31,8 +31,8 @@ extern f32 Gobjinst_GetActorHeight(void *);
 
 extern f32 Graphu64_GetPointDistance(f32 *a, f32 *b);
 
-void Playerai_ApplyLinkedProjectileStatus(void *unused1, s32 unused2, s32 projectileEvent) {
-    Playerai_ApplyProjectileStatus(((void *)((((LevelActor *)(unused1))->behavior.animation))), unused1, unused2, ((void *)(projectileEvent)));
+void Playerai_ApplyLinkedProjectileStatus(void *unused1, s32 unused2, void *projectileEvent) {
+    Playerai_ApplyProjectileStatus(((void *)((((LevelActor *)(unused1))->behavior.animation))), unused1, unused2, projectileEvent);
 #line 34
 }
 

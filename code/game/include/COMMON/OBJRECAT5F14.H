@@ -25,7 +25,7 @@ struct EffectDesc {
     char pad1[7];
     CVector3 position;
     s32 owner;
-    s32 count;
+    void *count;
     CVector3 direction;
     char pad28[0x28];
     CVector3 color;
@@ -37,7 +37,7 @@ struct EffectDesc {
 
 extern SceneEffect *Animpool_SpawnDescribedSceneEffect(struct CAnimPool *scene, EffectDesc *desc);
 
-extern void *Animpool_AcquireSceneEffect(s32 effectPool, s32 *referenceCount);
+extern void *Animpool_AcquireSceneEffect(struct CAnimPool *effectPool, s32 *referenceCount);
 
 
 struct AnimationPoseRecordView;

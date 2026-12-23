@@ -154,7 +154,7 @@ top:
 
 /* 8024E130_3.CPP */
 #undef InstHdr_CopyActorPositionAndModel
-void InstHdr_CopyActorPositionAndModel(TrackerAimActorView *actor, struct Triple t, CVector3 *positionOut, s32 *modelOut, s32 unusedPositionMode, s32 unusedModelMode);
+void InstHdr_CopyActorPositionAndModel(TrackerAimActorView *actor, struct Triple t, CVector3 *positionOut, void **modelOut, s32 unusedPositionMode, s32 unusedModelMode);
 
 extern f32 Region_GetPolygonHeight(struct Node75 *node, f32 x, f32 z);
 
@@ -265,7 +265,7 @@ int InstHdr_GetActorMotionFlags(void *levelActor) {
 /* Returns the float at offset 0x20 of the entry Scene_GetModelRecordByIndexPointer finds in g_world_AchieveUpdateresultsscreen for an object's
    key at 0x14, when the key's flag halfword at 2 has bit 0 set; zero otherwise. */
 
-void InstHdr_CopyActorPositionAndModel(TrackerAimActorView *levelActor, struct Triple t, CVector3 *positionOut, s32 *modelOut, s32 unused6, s32 unused7) {
+void InstHdr_CopyActorPositionAndModel(TrackerAimActorView *levelActor, struct Triple t, CVector3 *positionOut, void **modelOut, s32 unused6, s32 unused7) {
     char unused[0x150];
     Triple *output = positionOut;
     *output = t;

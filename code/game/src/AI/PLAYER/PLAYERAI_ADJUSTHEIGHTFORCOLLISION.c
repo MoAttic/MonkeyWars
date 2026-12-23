@@ -269,11 +269,11 @@ void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *poseEvent) {
     PitchMatrix(matrix, amount / (f32)range->pitchDivisor);
 }
 
-s32 Playerai_HasLinkedWorldFlagSix(struct LinkedWorldFlagsView *object) {
+s32 Playerai_HasLinkedWorldFlagSix(LevelActor *object) {
     const Shared_Surface *entry;
 
-    if (object->flags != 0) {
-        entry = Scene_GetModelRecordByIndexPointer(&g_world, ((void *)(object->flags)));
+    if (object->model != 0) {
+        entry = Scene_GetModelRecordByIndexPointer(&g_world, object->model);
 #line 274
         if (entry != 0 && (entry->flags52 & 0x40)) {
             return 1;

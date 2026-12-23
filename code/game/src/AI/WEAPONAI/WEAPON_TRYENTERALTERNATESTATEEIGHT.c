@@ -30,7 +30,7 @@
 
 extern int Weaponai_FindNextUsableWeapon(void *);
 extern s32 Player_GetProfileAchievementFlag(void *, int);
-extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, s32, f32);
+extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32);
 extern s32 Weaponai_TryRequestFiringState(void *, void *);
 
 static inline s32 can_fire(char *player) {

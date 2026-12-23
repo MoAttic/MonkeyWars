@@ -19,7 +19,7 @@
 #include "COMMON/GAMEPLAY_SOUND_TABLE.H"
 #include "TYPES.H"
 #include "COMMON/NAVIGATION_NODE_AND_ROUTE_VIEWS.H"
-typedef void (*NavPrimaryFn)(NavigationPlatform *, void *, Trigger *);
+typedef void (*NavPrimaryFn)(LevelActor *, void *, Trigger *);
 typedef void (*NavSecondaryFn)(Trigger *);
 typedef struct NavCallbackPair { void *primary; void *secondary; } NavCallbackPair;
 
@@ -29,7 +29,7 @@ extern s32 g_gameLoopFrameCount;
 
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 
-extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, int, f32);
+extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32);
 extern s32 Track_RequestTrackByKey(s32);
 extern void Scene_SetTriggerStateBit(Shared_World *world, Trigger *trigger, s32 arg);
 void Link_DispatchTrigger(Trigger *trigger) {
@@ -63,10 +63,10 @@ void Link_DispatchTrigger(Trigger *trigger) {
         table += trigger->entry;
         if (trigger->owner == g_world.level) {
             NavPrimaryFn fn;
-            NavigationPlatform *actor;
+            LevelActor *actor;
             fn = ((NavPrimaryFn)(table->primary));
-            actor = &((struct NavigationPlatform *)(g_navigationPlatformActors))[trigger->actor];
-            if (fn != 0) fn(actor, &actor->motion, trigger);
+            actor = &((LevelActor *)(g_world.actors))[trigger->actor];
+            if (fn != 0) fn(actor, &actor->behavior, trigger);
         } else {
             NavSecondaryFn fn;
             fn = ((NavSecondaryFn)(table->secondary));
@@ -314,13 +314,13 @@ void Link_DispatchMatchingTriggers(Trigger *triggers, s32 count, s32 require, s3
 
 s32 Link_CheckTriggerMessage(void *trigger, struct SharedPlayer *player) {
     LinkTriggerMessageView *object = trigger;
-    NavigationPlatform *platform;
+    LevelActor *platform;
 
     if (object->sequenceId == g_world.level) {
         if (player != 0) {
-            platform = &((struct NavigationPlatform *)(g_navigationPlatformActors))[object->platformIndex];
+            platform = &((LevelActor *)(g_world.actors))[object->platformIndex];
             if ((object->messageKind == 10) && (object->messageState == 1)) {
-                return Action_ShowTriggerMessage(platform, &platform->motion, player);
+                return Action_ShowTriggerMessage(platform, &platform->behavior, player);
             }
         }
         return 1;

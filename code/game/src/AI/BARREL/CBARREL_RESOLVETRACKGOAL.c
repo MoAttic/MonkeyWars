@@ -18,7 +18,7 @@ extern f32 Gobjinst_GetActorHeight(LevelActor *actor);
 extern f32 Gobjinst_GetActorRadius(LevelActor *actor);
 extern f32 InstHdr_GetActorReach(LevelActor *object);
 /* The definition takes the position as a struct Triple of three integer words, in general registers. */
-extern void InstHdr_CopyActorPositionAndModel(LevelActor *levelActor, struct Triple pos, CVector3 *outPos, s32 *outRoom, s32 unused6, s32 unused7);
+extern void InstHdr_CopyActorPositionAndModel(LevelActor *levelActor, struct Triple pos, CVector3 *outPos, void **outRoom, s32 unused6, s32 unused7);
 #define InstHdr_CopyActorPositionAndModel(a, pos, c, d, e, f) \
     InstHdr_CopyActorPositionAndModel(a, *(struct Triple *)&(pos), c, d, e, f)
 #line 20
@@ -30,7 +30,7 @@ extern void Graphu64_ScaleVector(CVector3 *result, CVector3 *vec, f32 scale);
 
 
 /* Places the goal beside kind-7 targets: pushed away from the anchor by both extents. */
-static inline void Weapons_PlaceGoalBeside(LevelActor *actor, LevelActor *target, LevelActor *anchor, CVector3 *outPos, s32 *outRoom) {
+static inline void Weapons_PlaceGoalBeside(LevelActor *actor, LevelActor *target, LevelActor *anchor, CVector3 *outPos, void **outRoom) {
     CVector3 dir;
     CVector3 goal;
     if (anchor != 0) {
@@ -55,7 +55,7 @@ void Cbarrel_ResolveTrackGoal(LevelActor *actor, Tracker *tracker, CTargetInfo *
     CVector3 probe;
     CVector3 away;
     CVector3 delta;
-    s32 room;
+    void *room;
     LevelActor *target;
     s32 kind;
     s32 mode;
@@ -117,7 +117,7 @@ void Cbarrel_ResolveTrackGoal(LevelActor *actor, Tracker *tracker, CTargetInfo *
 #line 101
         } else {
             pos = target->position0;
-            room = (s32)(intptr_t)(target->model);
+            room = target->model;
             if (mode == 1) {
                 pos.y += target->eyeHeight + Gobjinst_GetActorHeight(target) * g_trackGoalTargetHeightFactor;
             }
@@ -154,7 +154,7 @@ void Cbarrel_ResolveTrackGoal(LevelActor *actor, Tracker *tracker, CTargetInfo *
                 break;
             case 6:
                 pos = actor->position0;
-                room = (s32)(intptr_t)(actor->model);
+                room = actor->model;
                 if (mode == 2) {
                     pos.y = InstHdr_GetModelRecordValue20(actor);
                 }

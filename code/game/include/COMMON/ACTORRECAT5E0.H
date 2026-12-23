@@ -30,12 +30,6 @@ struct SampledCurve {
 struct SampledCurve;
 
 struct SampledEffectCurveState;
-struct SampledEffectCurveState {
-    void *curve;
-#line 45
-    float time;
-    float value;
-};
 
 extern void Control_DeactivateActorSnapshot(void);
 

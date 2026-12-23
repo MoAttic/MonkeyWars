@@ -4,5 +4,5 @@
 #include "COMMON/ACTORRECAT5E0.H"
 extern f32 Control_SampleEffectCurve(SampledEffectCurveState *p);
 extern s32 Control_GetSnapshotActorId(void);
-extern void Control_InitializeCurvePlayer(unsigned int *record, unsigned int value);
+extern void Control_InitializeCurvePlayer(SampledEffectCurveState *record, void *curve);
 #endif

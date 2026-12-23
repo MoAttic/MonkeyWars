@@ -45,7 +45,7 @@ extern s32 Player_GetProfileAchievementFlag(void *, int);
 
 extern s32 Player_GetPlayerIndex(void *, void *);
 
-extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, s32, f32);
+extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32);
 
 extern s32 Weaponai_TryRequestFiringState(void *, void *);
 

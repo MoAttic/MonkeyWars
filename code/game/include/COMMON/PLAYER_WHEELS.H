@@ -66,8 +66,11 @@ typedef struct CItem {
     s32 extra;
     f32 restoreValue;
     s32 restoreExtra;
-    s32 selectCallbackAddress;
-    s32 updateCallbackOrTextureId;
+    void *selectCallback;
+    union {
+        void *updateCallback; /* item menu entries */
+        s32 textureId; /* impact mark entries */
+    };
 } CItem;
 
 typedef struct CItemMenu_t {

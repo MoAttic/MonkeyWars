@@ -258,7 +258,7 @@ void R_LightsSetCamera(const float position[3], const float forward[3])
     pthread_mutex_unlock(&g_lock);
 }
 
-void R_LightsAddWorld(unsigned source, float x, float y, float z, float radius,
+void R_LightsAddWorld(uintptr_t source, float x, float y, float z, float radius,
                            float r, float g, float b, float intensity,
                            float falloff, float wrap, float spec_scale, unsigned flags)
 {
@@ -286,7 +286,7 @@ void R_LightsAdd(float x, float y, float z, float radius,
                        R_LIGHT_FALLOFF_DEFAULT, R_LIGHT_WRAP_DEFAULT, R_LIGHT_SPEC_DEFAULT, flags);
 }
 
-void R_LightsUpgradeSource(unsigned source, float x, float y, float z, float radius,
+void R_LightsUpgradeSource(uintptr_t source, float x, float y, float z, float radius,
                                 float r, float g, float b, float intensity,
                                 float falloff, float wrap, float spec_scale, unsigned flags)
 {
@@ -315,7 +315,7 @@ void R_LightsUpgradeSource(unsigned source, float x, float y, float z, float rad
     pthread_mutex_unlock(&g_lock);
 }
 
-void R_LightsDropSource(unsigned source)
+void R_LightsDropSource(uintptr_t source)
 {
     if (source == 0u)
         return;

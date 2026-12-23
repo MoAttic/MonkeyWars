@@ -54,8 +54,8 @@ void Weapon_SpawnTargetPlayerFireEffect(void *aiTarget, void *unused1, s32 effec
 }
 
 /** Return the value pointed to by the indexed pointer table entry. */
-int Weapon_GetIndexedTableValue(int tableIndex) {
-    return *((int *)(g_weaponIndexedValueTable[tableIndex]));
+const char *Weapon_GetIndexedTableValue(int tableIndex) {
+    return *((const char **)(g_weaponIndexedValueTable[tableIndex]));
 }
 
 s32 Weapon_IsPrimarySwitchGroup(s32 weaponType) {
@@ -118,7 +118,7 @@ extern void *g_weaponLockedNoticeTextEu[];
 extern void *g_weaponLockedNoticeTextEuX[];
 extern s32 Player_GetProfileAchievementFlag(Profile *, s32);
 extern s32 Player_GetPlayerIndex(Shared_MenuData *, SharedPlayer *);
-extern void Gsky_PostTargetedScreenMessage(Shared_MenuObject *, void *, char *, s32, f32);
+extern void Gsky_PostTargetedScreenMessage(Shared_MenuObject *, void *, char *, intptr_t, f32);
 
 s32 Weapon_CheckProfileFirePermission(SharedPlayer *pThis) {
     s32 result;
@@ -166,7 +166,7 @@ void Weapon_ApplySwitchAndRequestIdle(void *actor, void *fireState) {
 
 extern int Player_GetProfileAchievementFlag(char *, int);
 extern int Player_GetPlayerIndex(void *, SharedPlayer *);
-extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, int, float);
+extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, float);
 
 int Weapon_CheckSinglePlayerFirePermission(SharedPlayer *player) {
     SettingsE *rules;

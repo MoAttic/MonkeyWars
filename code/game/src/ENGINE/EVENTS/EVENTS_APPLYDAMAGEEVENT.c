@@ -152,7 +152,7 @@ static inline void applyShieldReaction(ReactionActor *target, ReactionPlayer *pl
     CVector3 effectPosition;
     CVector3 zero;
     CQuatern rotation;
-    s32 hit[2];
+    void *hit;
     if (((ReactionDisplay *)(player->display))) {
         player = ((ReactionPlayer *)(target->player));
         localImpulse.x = -impulse.x;
@@ -165,7 +165,7 @@ static inline void applyShieldReaction(ReactionActor *target, ReactionPlayer *pl
         localImpulse.z -= ((ReactionDisplay *)(player->display))->origin.z;
         rotation = Graphu64_BuildDirectionQuaternion(&localImpulse.x);
         InstHdr_CopyActorPositionAndModel((TrackerAimActorView *)target, position,
-                         &effectPosition, hit, 0, 1);
+                         &effectPosition, &hit, 0, 1);
         effectPosition = position;
         effectPosition.y += k_damageEffectHeightOffset;
         zero.x = 0.0f; zero.y = 0.0f; zero.z = 0.0f;
@@ -174,7 +174,7 @@ static inline void applyShieldReaction(ReactionActor *target, ReactionPlayer *pl
                          0, 0, 233, zero, rotation, effectPosition, 0, -1,
                          effectKind == 5 ? 3 : 1);
         effectPosition.x = 0.0f; effectPosition.y = 0.0f; effectPosition.z = 0.0f;
-        CScene_StartEventClips(&g_world, ((void *)(player->sound + 320)), 3,
+        CScene_StartEventClips(&g_world, (char *)&((ControllerProfile *)(((SharedPlayer *)player)->controller))->effectPool, 3,
                          effectPosition, k_damageEffectFirstScale, k_damageEffectSecondScale);
     }
 }
@@ -554,13 +554,13 @@ void Events_ForwardCallback(void *sourceActor, void *targetActor, s32 eventKind,
 
 void Events_UpdateNodeAtPosition(void *actor, CVector3 input, s32 enableNodeFlag) {
     CVector3 output;
-    s32 value;
+    void *value;
 
     InstHdr_CopyActorPositionAndModel(actor, input, &output, &value, 0, 0);
     if (enableNodeFlag != 0) {
-        Region_SetNodeGroupFlag(((void *)(value)));
+        Region_SetNodeGroupFlag(value);
     } else {
-        Region_ClearNodeGroupFlag(((void *)(value)));
+        Region_ClearNodeGroupFlag(value);
 #line 550
     }
 }

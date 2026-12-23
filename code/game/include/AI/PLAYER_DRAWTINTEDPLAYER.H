@@ -6,6 +6,6 @@
 
 struct SharedPlayer;
 extern void Player_TransferRandomInventoryItems(struct SharedPlayer *player, Receiver *receiver);
-extern void Player_DrawTintedPlayer(LevelActor *actor, s32 animationContext, Draw *draw);
+extern void Player_DrawTintedPlayer(LevelActor *actor, void *animationContext, Draw *draw);
 extern void Playerai_UpdateDamageTimers(void *actor);
 #endif

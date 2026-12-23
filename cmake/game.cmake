@@ -3,8 +3,11 @@
 # beside the other slice libraries (cmake/slices.cmake). There is no image, no link script and no generated unit.
 set(game_source_dir "${PROJECT_SOURCE_DIR}/code/game")
 target_include_directories(rw_game PUBLIC "${game_source_dir}/include" "${game_source_dir}")
-# The game units are older C than the strict slices: pointer and integer conversions are warnings here, never errors.
+# The game units are older C than the strict slices, so ordinary warnings stay off. A pointer squeezed through a
+# narrower integer (or widened from one) is always an error: a 64-bit address truncated to 32 bits points at garbage.
 target_compile_options(rw_game PRIVATE -w -Werror=unsequenced -Werror=null-dereference -Werror=unused-result
+    -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast
+    -Werror=void-pointer-to-int-cast -Werror=int-to-void-pointer-cast
     ${RAGE_ORIGINAL_C_WARNING_FLAGS})
 target_compile_definitions(rw_game PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 

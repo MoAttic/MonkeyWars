@@ -191,7 +191,7 @@ extern float g_frameElapsedTime;
 void Scene_UpdateStaticEventInstances(StateSceneUpdateStaticEventInstances *scene)
 {
   f32 nextEventPhase;
-  s32 object;
+  void *object;
   int first_index;
   s32 instanceIndex;
   s32 dispatchAll;
@@ -213,7 +213,7 @@ void Scene_UpdateStaticEventInstances(StateSceneUpdateStaticEventInstances *scen
     do
     {
       object = scene->values[instanceIndex];
-      Statinst_DispatchAttachmentEvents(((void *)(object)), dispatchAll);
+      Statinst_DispatchAttachmentEvents(object, dispatchAll);
       instanceIndex += 1;
     }
     while (instanceIndex < scene->trackedInstanceCount);

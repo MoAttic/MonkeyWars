@@ -77,7 +77,7 @@ static inline f32 Particle_GetPlayerTargetDistanceSquared(Shared_Particle *parti
 
 extern CVector3 g_particleZeroVector;
 
-extern unsigned char Region_GetModelBlendByte59(s32);
+extern unsigned char Region_GetModelBlendByte59(const u16 *);
 
 #include "SYSTEM/EVENTS_DELIVERCONTACTEFFECT.H"
 
@@ -100,7 +100,7 @@ extern void Particle_Release(void *, void *);
 struct Triangle;
 extern s32 Region_TestPolygonSlopeFlag(struct Triangle *polygon);
 
-extern unsigned char Region_GetModelBlendByte58(s32);
+extern unsigned char Region_GetModelBlendByte58(const u16 *);
 
 /* Per-frame step of one live particle: sizes its culling box, resolves target hit and death, grows and spins it,
  * applies influence to nearby players, then runs the move and collision passes. */
@@ -857,7 +857,7 @@ void Particle_HitTarget(void *particle) {
 #if defined(VERSION_DE)
         if (actor->particle.inst.type!=297)
 #endif
-            G_SoundAt((s16)sound, g_currentActorInstance.origin, ((s32)(actor)));
+            G_SoundAt((s16)sound, g_currentActorInstance.origin, (intptr_t)actor);
 #line 808
 #if defined(VERSION_DE)
         else Particle_DispatchSurfaceContact(actor);
@@ -890,7 +890,7 @@ void Particle_HitTarget(void *particle) {
 }
 
 extern u32 g_particleOwnerEffectFlags;
-extern void Fx_SpawnImpactMark(void *, CVector3, CVector3, s32, s32);
+extern void Fx_SpawnImpactMark(void *, CVector3, CVector3, s32, void *);
 extern void Player_SetPlayerResetPosition(void *, CVector3 *);
 extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 
@@ -949,7 +949,7 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
         case 2:
         case 3:
             if (desc->flags & 0x800000) {
-                Fx_SpawnImpactMark(&g_actorParticleScene, g_currentActorInstance.origin, g_currentActorInstance.normal, hit, 0);
+                Fx_SpawnImpactMark(&g_actorParticleScene, g_currentActorInstance.origin, g_currentActorInstance.normal, hit, NULL);
             }
             break;
         }
@@ -999,7 +999,7 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
             Particle_SpawnChildEffect(particle, model, -8, 1);
         }
         if (sound != 0xFFFF) {
-            G_SoundAt(sound, g_currentActorInstance.origin, ((s32)(particle)));
+            G_SoundAt(sound, g_currentActorInstance.origin, (intptr_t)particle);
 #line 934
         }
         if (particle->flags & 0x30000) {

@@ -267,10 +267,10 @@ void Control_SaveActorSnapshot(void) {
 }
 
 /** Initialize a three-word record with a value and two zero words. */
-void Control_InitializeCurvePlayer(unsigned int *record, unsigned int value) {
-    record[0] = value;
-    record[1] = 0;
-    record[2] = 0;
+void Control_InitializeCurvePlayer(SampledEffectCurveState *record, void *curve) {
+    record->curve = curve;
+    record->time = 0.0f;
+    record->value = 0.0f;
 }
 
 s32 Control_AdvanceEffectCurve(void *curvePlayer) {

@@ -10,7 +10,6 @@ struct LevelActor;
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 struct NavigationPlatform;
-extern void *g_navigationPlatformActors;
 
 struct ListLinkHeader;
 struct ListLinkHeader {
@@ -98,9 +97,9 @@ struct ParticleChildEffectActorView {
     char pad11C[0x10];
     void *owner;
 #line 109
-    s32 effectEntries;
+    s32 *effectEntries;
     s32 effectEntryCount;
-    char pad138[0x48];
+    char pad138[0x44];
     f32 offsetX;
     f32 offsetY;
     s32 angle;
@@ -161,7 +160,7 @@ struct ParticleAmmoRewardView {
 
 
 struct Dest;
-extern s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, struct Dest *guard, struct SharedPlayer *actor);
+extern s32 Action_ShowTriggerMessage(struct LevelActor *object, struct Dest *guard, struct SharedPlayer *actor);
 
 extern CVector3 g_particleZeroVector;
 

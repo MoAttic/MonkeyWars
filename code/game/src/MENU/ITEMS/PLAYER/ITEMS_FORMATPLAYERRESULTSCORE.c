@@ -19,7 +19,7 @@ extern s16 g_playerResultScoreFields[];
 
 s32 Player_FormatPlayerResultScore(LayeredText *field, struct MenuRules *holder) {
     CPlayerPool *players = &g_gameSession.menu[0];
-    s32 player = Player_GetPlayerIndex(players, ((void *)(holder->locked)));
+    s32 player = Player_GetPlayerIndex(players, holder->player);
     s32 value = g_playerResultScoreFields[player * 75];
     char *text = (char *)field->text[g_gameSettings.language];
     Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 4), g_playerMenuValueFormat, value);
@@ -49,9 +49,9 @@ s32 Player_FormatPlayerResultScore(LayeredText *field, struct MenuRules *holder)
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
     CPlayerPool *players = &g_gameSession.menu[0];
-    s32 player = Player_GetPlayerIndex(players, ((void *)(holder->locked)));
+    s32 player = Player_GetPlayerIndex(players, holder->player);
 #else
-    s32 player = Player_GetPlayerIndex(&g_gameSession.menu[0], ((void *)(holder->locked)));
+    s32 player = Player_GetPlayerIndex(&g_gameSession.menu[0], holder->player);
 #endif
 
     s32 value = g_gameSettings.playerSettings[player].resultScore;

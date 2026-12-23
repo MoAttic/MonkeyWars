@@ -35,9 +35,9 @@
 #endif
 #define LV_FIELD(base, type, offset) (*(type *)((u8 *)(base) + (offset)))
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-extern s32 g_breakableNotificationText[];
+extern void *g_breakableNotificationText[];
 #else
-extern s32 g_breakableNotificationText;
+extern void *g_breakableNotificationText;
 #endif
 extern u8 *Playerai_FindTransientPlayer(u8 *);
 extern void Playerai_UpdateTeamScore(void *, void *, s32);
@@ -161,16 +161,16 @@ void Action_UpdateBreakableProximity(LevelActor *self, u8 *hit) {
 }
 
 typedef struct SoundParent { char pad0[0x5DC]; void *emitter; } SoundParent;
-extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, int, f32);
+extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32);
 /* The early returns are gotos to one exit label: with plain early returns EU/EU-X build beqz for the flags
  * test where the ROM has beql (delay slot annulled); this shape gives the ROM word in all five versions. */
-s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, Dest *guard, SharedPlayer *player) {
+s32 Action_ShowTriggerMessage(LevelActor *object, Dest *guard, SharedPlayer *player) {
     ActorMotionDefinition *record;
     SoundParent *parent;
     void *emitter, *fallback;
     s16 index;
     s32 callback;
-    record = &((struct ActorMotionResource *)(object->resource))->motion;
+    record = &((struct ActorMotionResource *)(object->definition))->motion;
 #line 165
     if (record->soundEnabled == 0) goto out1;
     if (guard->state != 0) goto out1;
@@ -182,7 +182,7 @@ s32 Action_ShowTriggerMessage(struct NavigationPlatform *object, Dest *guard, Sh
         emitter = ((void *)(parent->emitter));
         fallback = &g_gameSession.players->rendering;
         if (emitter != 0) fallback = emitter;
-        Gsky_PostTargetedScreenMessage(g_gameSession.players, fallback, ((void *)(gameplaySoundValue(index))), ((int)(object)), gameplaySoundWeight());
+        Gsky_PostTargetedScreenMessage(g_gameSession.players, fallback, gameplaySoundValue(index), (intptr_t)object, gameplaySoundWeight());
         index = record->soundIndex;
         callback = gameplaySoundHook(index);
         if (callback != 0) G_SoundFlat(callback);
@@ -199,7 +199,7 @@ extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
 extern void Link_DispatchActorLinks(void *actor, s32 eventMask, void *eventSource);
 
 struct RibbonWorld;
-extern void Fx_RecycleOwnerParticles(struct RibbonWorld *, s32);
+extern void Fx_RecycleOwnerParticles(struct RibbonWorld *, void *);
 
 extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 
@@ -320,7 +320,7 @@ void Action_SetBreakableState(void *actor) {
     if (g_actionStateTransitionPending == 0) {
         Link_DispatchActorLinks(actor, 0x80000, actor);
     }
-    Fx_RecycleOwnerParticles(&g_actorParticleScene, ((s32)(actor)));
+    Fx_RecycleOwnerParticles(&g_actorParticleScene, actor);
 #line 312
     if (pFlag->mode != 4) {
         hitFlags = ((LevelActor *)actor)->flags | 0x08000000;

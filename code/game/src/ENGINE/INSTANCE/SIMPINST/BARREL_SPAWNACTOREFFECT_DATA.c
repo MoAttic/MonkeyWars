@@ -137,7 +137,7 @@ void **Simpinst_RequestModelVariant(void *staticObject, s32 modelVariant) {
     void *modelIndexResource;
     void **resource;
     s32 key;
-    s32 found;
+    void **found;
 
     if (modelVariant != ((SliderStepRecord *)(staticObject))->activeState) {
         resource = Cache_RequestResource(0, ((Access_s32_50 *)(staticObject))->field,
@@ -146,7 +146,7 @@ void **Simpinst_RequestModelVariant(void *staticObject, s32 modelVariant) {
         if (resource != 0) {
             key = GetDirectoryEntry(((s32 *)(*(void **)resource)), ((Access_s32_50 *)(staticObject))->field, 1);
             Cache_ReleaseResource(0, resource);
-            found = ((s32)(Cache_RequestWordCountedResource(0, &modelIndexResource, key, g_simpModelsIndexText, 1)));
+            found = Cache_RequestWordCountedResource(0, &modelIndexResource, key, g_simpModelsIndexText, 1);
 #line 147
             if (found != 0) {
                 const uint32_t variant = (uint32_t)(modelVariant % *(s32 *)modelIndexResource);
@@ -157,7 +157,7 @@ void **Simpinst_RequestModelVariant(void *staticObject, s32 modelVariant) {
                 Geometry_ModelKeyRegisterIndexedVariant((uint32_t)((StaticObject *)(staticObject))->resource,
                                           ((Access_s32_50 *)(staticObject))->field, variant);
                 ((SliderStepRecord *)(staticObject))->activeState = modelVariant;
-                Cache_ReleaseResource(0, ((void *)(found)));
+                Cache_ReleaseResource(0, found);
 #line 153
             }
         }

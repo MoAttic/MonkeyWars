@@ -190,9 +190,7 @@ loop_4:
             } else if (((Entity1DC *)(ribbon->attachedEntity))== detachedEntity) {
 #line 179
                 if (effectFlags & 2) {
-                    unsigned int offset = g_lightingBufferIndex << 6;
-                    char *matrix = ((char *)(offset));
-                    matrix += ((unsigned int)(detachedEntity));
+                    char *matrix = (char *)detachedEntity + (g_lightingBufferIndex << 6);
 #line 183
                     matrix += ((ptrdiff_t)offsetof(struct EffectActor, u60));
                     if (ribbon->lifetime > 0.0f) {

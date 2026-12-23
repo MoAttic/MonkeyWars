@@ -10,7 +10,7 @@
 #include "OVLGAME/SHAREDRECAT224.H"
 
 s32 Items_ForwardRulesLock(void *unused, MenuRules *rules) {
-    Player_PlacePlayerForRound(rules->locked);
+    Player_PlacePlayerForRound(rules->player);
     return 1;
 }
 #endif

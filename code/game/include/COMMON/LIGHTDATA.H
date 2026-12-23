@@ -32,7 +32,7 @@ struct UnitLight {
     u16 range;
 };
 
-extern void Defs_ToggleBit(s32 bits, s32 bitIndex);
+extern void Defs_ToggleBit(u8 *bits, s32 bitIndex);
 
 extern float g_cosineEaseUpperBound;
 

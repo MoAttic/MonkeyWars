@@ -32,7 +32,7 @@ void Items_InvokeHandlerAndClearItemState(struct MenuItemCallbackAndStateView *o
 extern void **Cache_AllocateResource(s32, s32, s32, char *);
 extern char g_menuText[];
 
-void *Items_CreateMenu(struct MenuCreationOwnerView *owner, struct Dialog *list, s32 a, s32 b, s32 c, s32 d) {
+void *Items_CreateMenu(struct MenuCreationOwnerView *owner, struct Dialog *list, s32 a, s32 b, void *c, s32 d) {
     s32 size = list->count * 40 + 472;
     s32 i;
     void **block;
@@ -54,7 +54,7 @@ void *Items_CreateMenu(struct MenuCreationOwnerView *owner, struct Dialog *list,
     if (first == 0) {
         return 0;
     }
-    Menu_InitializeMenu(first, block, list, a, b, ((void *)(c)), d, owner);
+    Menu_InitializeMenu(first, block, list, a, b, c, d, owner);
     List_PrependIntrusive(owner, first);
     if (++owner->menuFlags >= 4) {
         owner->menuFlags = 0;
@@ -80,7 +80,7 @@ void Items_DestroyMenu(void *list, struct MenuResourceItemView *item) {
     state->b = 0;
     state->c = 0;
     List_RemoveIntrusive(list, item);
-    Cache_ReleaseResource(0, ((void *)(item->resource)));
+    Cache_ReleaseResource(0, item->resource);
 #line 77
 }
 

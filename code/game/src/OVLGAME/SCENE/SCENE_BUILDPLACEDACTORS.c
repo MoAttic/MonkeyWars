@@ -51,7 +51,7 @@ extern s32 Scene_FindNearestPlacedObject(Shared_World *world, void *data, s32 gr
 
 
 
-extern void Simpinst_RegisterModelVariantResources(ObjB *obj, s32 unused);
+extern void Simpinst_RegisterModelVariantResources(ObjB *obj, void *unused);
 
 extern void *Simpinst_RequestModelVariant(ObjB *obj, s32 type);
 
@@ -368,7 +368,7 @@ void Scene_LoadGridCells(SceneGridCellLoadView *level) {
             if (cell->occupied != 0) {
                 continue;
             }
-            key = LocatePackSection(((void *)(level->file)), level->key, col + row * width, &size);
+            key = LocatePackSection(level->file, level->key, col + row * width, &size);
             block = Cache_RequestResource(0, key, key, size, 4, (uintptr_t)level, Scene_BuildPlacedInstances, s_gridSectionText, 1);
 #line 268
             if (block == 0) {

@@ -20,8 +20,8 @@ struct NameSpinnerMenu {
     void *model;
 #line 19
     char pad10[0xC];
-    s32 id;
-    s32 input;
+    void *id;
+    void *input;
 };
 struct PlayerOptionsEntry {
     s16 state;

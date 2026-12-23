@@ -32,7 +32,7 @@ struct SceneGridCellLoadView {
     char pad0[0x30];
     s32 key;
     char pad34[0x64 - 0x34];
-    s32 file;
+    void *file;
     void *grid;
 #line 58
 };

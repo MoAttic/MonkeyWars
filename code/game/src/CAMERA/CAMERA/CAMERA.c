@@ -2037,7 +2037,7 @@ static inline CCameraText *recycle(struct ScreenMessageOwner *owner, GameplayCam
     return oldest;
 }
 
-static inline CCameraText *post_lines(struct ScreenMessageOwner *owner, GameplayCamera *pool, u8 *text, s32 kind, f32 size, s32 target) {
+static inline CCameraText *post_lines(struct ScreenMessageOwner *owner, GameplayCamera *pool, u8 *text, s32 kind, f32 size, intptr_t target) {
     CCameraText *message;
     s32 height;
     u8 *line;

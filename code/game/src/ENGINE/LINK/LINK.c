@@ -133,7 +133,7 @@ s32 Link_SumWorldSectionCounts(void) {
     return total;
 }
 
-void Link_ApplyPackedVertexDeltas(s32 table, s32 count, CVector3 *vtx) {
+void Link_ApplyPackedVertexDeltas(void *table, s32 count, CVector3 *vtx) {
     Table *t;
     s32 zero;
     s32 i;
@@ -143,7 +143,7 @@ void Link_ApplyPackedVertexDeltas(s32 table, s32 count, CVector3 *vtx) {
     s32 dy;
     s32 dz;
 
-    t = GetPackSection(((void *)(table)), 1);
+    t = GetPackSection(table, 1);
 #line 149
     if (t->count != 0) {
         zero = 0;

@@ -35,7 +35,7 @@ extern void *g_weaponLockedNoticeTextEuX[];
 extern s32 Weaponai_FindNextUsableWeapon(void *);
 extern s32 Player_GetProfileAchievementFlag(void *, s32);
 extern s32 Player_GetPlayerIndex(void *, void *);
-extern CCameraText *Gsky_PostTargetedScreenMessage(void *, void *, u8 *, s32, f32);
+extern CCameraText *Gsky_PostTargetedScreenMessage(void *, void *, u8 *, intptr_t, f32);
 extern s32 Weaponai_TryRequestFiringState(void *, void *);
 
 #if defined(VERSION_EU_X)

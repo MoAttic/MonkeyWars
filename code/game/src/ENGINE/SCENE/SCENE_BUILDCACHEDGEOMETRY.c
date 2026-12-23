@@ -330,7 +330,7 @@ extern s32 Visdata_TestBoxAgainstFrustum(void *planes, void *bounds);
 extern void Statinst_RegisterGeometryResources(CGameStaticInstance_t *prop);
 extern s32 Statinst_UpdateDistanceFade(CGameStaticInstance_t *prop, GameplayCamera *camera);
 extern void Statinst_DrawDistanceFadedModel(CGameStaticInstance_t *prop);
-extern void Simpinst_RegisterModelVariantResources(CGameSimpleInstance_t *object, int camera);
+extern void Simpinst_RegisterModelVariantResources(CGameSimpleInstance_t *object, void *camera);
 extern void Simple_DrawCachedModel(CGameSimpleInstance_t *object);
 static __inline__ s32 SceneFindShip(SceneModelIdTable *table) {
     s32 i;
@@ -451,7 +451,7 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
         for (i = 0; i < staticCount; i++) {
             statics[i].m_pmeGridSection = sector->resource;
             if (g_gameLoopFrameCount == 0) {
-                Simpinst_RegisterModelVariantResources(&statics[i], ((int)(camera)));
+                Simpinst_RegisterModelVariantResources(&statics[i], camera);
             }
             if ((((ActorDefinitionHeader *)(statics[i].m_pI))->gate & mask) && !(statics[i].m_wFlags & 1) && (viewMask & statics[i].m_VisBits) &&
                 camera->clipBounds[1].x > statics[i].m_Bounds.min.x && camera->clipBounds[0].x < statics[i].m_Bounds.max.x &&

@@ -258,7 +258,7 @@ void ItemMenu_ResetEntries(CItemMenu *rec) {
 }
 
 /* Finds or allocates one of four records and updates its parameters. */
-s32 ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey, s32 imageResource, s32 imageFrame, f32 restoreValue, s32 restoreExtra, s32 selectCallbackAddress, s32 updateCallbackAddress) {
+s32 ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey, s32 imageResource, s32 imageFrame, f32 restoreValue, s32 restoreExtra, void *selectCallback, void *updateCallback) {
     s32 entryIndex;
     u32 key;
     char *entryStorage;
@@ -291,9 +291,9 @@ s32 ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey, s32 imageResourc
     ((CItem *)(entryStorage))->imageFrameOrTextureHandle = imageFrame;
     ((CItem *)(entryStorage))->restoreValue = restoreValue;
     ((CItem *)(entryStorage))->restoreExtra = restoreExtra;
-    ((CItem *)(entryStorage))->selectCallbackAddress = selectCallbackAddress;
+    ((CItem *)(entryStorage))->selectCallback = selectCallback;
     ((CItem *)(entryStorage))->generation = (u8) (((CItem *)(entryStorage))->generation + 1);
-    ((CItem *)(entryStorage))->updateCallbackOrTextureId = updateCallbackAddress;
+    ((CItem *)(entryStorage))->updateCallback = updateCallback;
     return 1;
 }
 

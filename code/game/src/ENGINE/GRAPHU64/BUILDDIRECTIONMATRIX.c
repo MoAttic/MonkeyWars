@@ -92,7 +92,7 @@ void Graphu64_TransposeMatrixBasis(f32 *destination, f32 *source) {
         a2 = a0;
         v1 = (char *)source;
         do {
-            *(f32 *)a2 = *((f32 *)((coloff + ((s32)(v1)))));
+            *(f32 *)a2 = *((f32 *)(v1 + coloff));
 #line 95
             v1 += sizeof(CQuatern);
             row += 1;

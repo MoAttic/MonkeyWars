@@ -13,7 +13,7 @@ extern void Control_DeactivateActorSnapshot(void);
 extern void Control_RestoreActorSnapshot(void);
 extern void Control_TickSnapshotCountdown(void);
 extern void Control_SaveActorSnapshot(void);
-extern void Control_InitializeCurvePlayer(unsigned int *record, unsigned int value);
+extern void Control_InitializeCurvePlayer(SampledEffectCurveState *record, void *curve);
 extern s32 Control_AdvanceEffectCurve(void *);
 extern float Control_SampleEffectCurve(SampledEffectCurveState *p);
 #endif

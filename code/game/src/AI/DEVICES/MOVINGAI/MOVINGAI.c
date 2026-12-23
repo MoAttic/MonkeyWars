@@ -109,8 +109,8 @@ void MovingAI_RequestInactiveOnEvent(void *a, struct WeaponEventSource *b) {
     }
 }
 
-int MovingAI_IsActorStateActive(int actor) {
-    return Rumble_TestActorStateBit(&g_world, ((void *)(actor))) == 1;
+int MovingAI_IsActorStateActive(void *actor) {
+    return Rumble_TestActorStateBit(&g_world, actor) == 1;
 #line 110
 }
 
@@ -132,8 +132,8 @@ extern SpawnDispatchActor *SpawnModelEffect(char *, void *, s32, CVector3, CVect
 #define SpawnModelEffect(a, b, c, rotation, position, owner, lifetime) \
     SpawnModelEffect(a, b, c, rotation, *(CVector3 *)&(position), owner, lifetime)
 
-extern void *Animpool_SpawnSceneEffect(void *scene, s32 effectId, s32 variant, s32 count,
-                         s32 owner, CVector3 position, f32 scale, CVector3 direction,
+extern void *Animpool_SpawnSceneEffect(void *scene, s32 effectId, s32 variant, void *count,
+                         void *owner, CVector3 position, f32 scale, CVector3 direction,
                          CVector3 color, void *ref);
 #define Animpool_SpawnSceneEffect(scene, id, variant, count, owner, position, scale, direction, color, ref) \
     Animpool_SpawnSceneEffect(scene, id, variant, count, owner, *(CVector3 *)&(position), scale, direction, *(CVector3 *)&(color), ref)
@@ -188,7 +188,7 @@ void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, Dest *owner, Params 
 }
 
 void MovingAI_SpawnConfiguredSceneEffect(LevelActor *actor, Dest *spawnState, Triple spawnPosition, Triple spawnColor,
-                   s32 spawnOwner, s32 spawnId, s32 spawnCount) {
+                   void *spawnOwner, s32 spawnId, void *spawnCount) {
     if (Animpool_SpawnSceneEffect(&g_world.effectPool[0], spawnId, 0, spawnCount,
                       spawnOwner, spawnPosition,
                       actor->yaw,

@@ -16,7 +16,7 @@ extern s32 GetDirectoryEntry(s32 *, s32, s32);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
 #include "RENDER/GEOMETRY_MODEL.H"
-void Simpinst_RegisterModelVariantResources(struct ObjB *object, s32 unused) {
+void Simpinst_RegisterModelVariantResources(struct ObjB *object, void *unused) {
     void *memory = object;
     ResourceObject23 *obj = memory;
     void *header;

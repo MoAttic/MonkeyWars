@@ -29,7 +29,7 @@ s32 CCollision_TestSegmentPolygon(ActorMotion *ray, BoxContactPolygon *poly, s32
 void Player_ReleaseObjectHandles(struct ItemsHandleOwner *);
 void Graphu64_InterpolateVector(CVector3 *, f32, void *, void *);
 void Events_DeliverContactEffect(void *, void *, s32, s32, CVector3, ContactEffectStyle);
-s32 Particle_GetEffectResource(void *);
+void *Particle_GetEffectResource(void *);
 
 s32 CInstanceCollision_TestBoxFaces(ActorMotion *ray, LevelActor *actor, CVector3 *origin,
                     CVector3 *vertices, BoxContactTransform *transform, s32 index) {

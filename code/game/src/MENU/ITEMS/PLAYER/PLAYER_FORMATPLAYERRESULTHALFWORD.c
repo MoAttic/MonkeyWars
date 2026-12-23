@@ -30,9 +30,9 @@ s32 Player_FormatPlayerResultHalfword(LayeredText *field, struct MenuRules *hold
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
     CPlayerPool *players = &g_gameSession.menu[0];
-    s32 player = Player_GetPlayerIndex(players, ((void *)(holder->locked)));
+    s32 player = Player_GetPlayerIndex(players, holder->player);
 #else
-    s32 player = Player_GetPlayerIndex(&g_gameSession.menu[0], ((void *)(holder->locked)));
+    s32 player = Player_GetPlayerIndex(&g_gameSession.menu[0], holder->player);
 #endif
 
     s32 value = g_gameSettings.playerSettings[player].unknown02;

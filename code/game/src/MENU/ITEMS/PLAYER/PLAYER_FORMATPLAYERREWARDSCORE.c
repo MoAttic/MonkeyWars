@@ -18,7 +18,7 @@ extern s16 g_playerRewardScoreFields[];
 
 s32 Player_FormatPlayerRewardScore(LayeredText *field, struct MenuRules *holder) {
     CPlayerPool *players = &g_gameSession.menu[0];
-    s32 player = Player_GetPlayerIndex(players, ((void *)(holder->locked)));
+    s32 player = Player_GetPlayerIndex(players, holder->player);
     s32 value = g_playerRewardScoreFields[player * 75];
     char *text = (char *)field->text[g_gameSettings.language];
     Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 4), g_playerMenuValueFormat, value);

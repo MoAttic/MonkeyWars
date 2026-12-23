@@ -31,7 +31,7 @@ void Setup_SetupNameSpinner(NameSpinnerMenu *menu) {
     u8 defaultChar;
     s32 remaining;
     s32 nameChar;
-    index = Player_GetPlayerIndex(&g_gameSession.menu[0], ((void *)(menu->id)));
+    index = Player_GetPlayerIndex(&g_gameSession.menu[0], menu->id);
     switch (index) {
         default:
         case 0:
@@ -130,7 +130,7 @@ s32 Setup_UpdateNameCursor(void *unused, NameSpinnerMenu *menu) {
     s32 i;
     f32 t;
 
-    i = Player_GetPlayerIndex(&g_gameSession.menu[0], ((void *)(menu->id)));
+    i = Player_GetPlayerIndex(&g_gameSession.menu[0], menu->id);
     t = g_multiplayerNameEntryStates[i].timer + g_frameElapsedTime;
     g_multiplayerNameEntryStates[i].timer = t;
     if (t >= (15.0f)) {
@@ -163,7 +163,7 @@ s32 Setup_UpdateNameCursor(void *unused, NameSpinnerMenu *menu) {
     s32 i;
     f32 t;
 
-    i = Player_GetPlayerIndex(&g_gameSession.menu[0], ((void *)(menu->id)));
+    i = Player_GetPlayerIndex(&g_gameSession.menu[0], menu->id);
     t = g_multiplayerNameEntryStates[i].timer + g_frameElapsedTime;
     g_multiplayerNameEntryStates[i].timer = t;
     if (t >= g_multiplayerNameEntryTimingLimits) {

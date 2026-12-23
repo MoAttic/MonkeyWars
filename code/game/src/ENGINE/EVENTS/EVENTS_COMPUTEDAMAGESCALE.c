@@ -68,7 +68,7 @@ extern void Player_TransformPointByViewOrOwnerMatrix(SharedPlayer *, CVector3 *)
 
 extern CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *);
 
-extern void InstHdr_CopyActorPositionAndModel(void *, Triple, void *, s32 *, s32, s32);
+extern void InstHdr_CopyActorPositionAndModel(void *, Triple, void *, void **, s32, s32);
 
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 
@@ -167,7 +167,7 @@ void Events_SpawnRiderImpactEffect(SharedPlayer *target, ActorEventsSpawnRiderIm
     Triple point;
     Triple zero;
     CQuatern rotation;
-    s32 unused;
+    void *unused;
 
     if (((uintptr_t)(target->view))== 0) {
 #line 167

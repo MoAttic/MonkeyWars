@@ -16,7 +16,7 @@ typedef struct Shared_MenuHandle {
 } Shared_MenuHandle;
 typedef struct Shared_MenuInput {
     u32 reservedPrefix[8];
-    s32 buttons;
+    void *buttons;
 } Shared_MenuInput;
 
 #include "COMMON/RUNTIME_DECLARATIONS.H"

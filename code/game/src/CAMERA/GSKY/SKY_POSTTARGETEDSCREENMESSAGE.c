@@ -42,7 +42,7 @@ static inline CCameraText *recycle(void *owner, void *pool) {
     return oldest;
 }
 
-static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kind, f32 size, s32 target) {
+static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kind, f32 size, intptr_t target) {
     CCameraText *message;
     s32 height;
     u8 *line;
@@ -92,7 +92,7 @@ extern void Pool_InitEntryPool(void *a);
 
 extern u32 Weapon_UpdateShakeAxis(void *);
 
-CCameraText *Gsky_PostTargetedScreenMessage(void *owner, void *pool, u8 *text, s32 target, f32 size) {
+CCameraText *Gsky_PostTargetedScreenMessage(void *owner, void *pool, u8 *text, intptr_t target, f32 size) {
     CCameraText *pending;
     CCameraText *next;
 
@@ -159,12 +159,6 @@ void *Gsky_RecycleFirstScreenMessage(void *screenMessageOwner, GameplayCamera *s
         List_AppendIntrusive(&pool->objects, message);
     }
     return message;
-}
-
-void Gsky_ActivateScreenMessage(s32 destinationOwner, s32 sourcePool, s32 messageNode) {
-    List_RemoveIntrusive(((void *)(sourcePool + 3648)), ((void *)(messageNode)));
-    List_PrependIntrusive(((void *)(destinationOwner + 3876)), ((void *)(messageNode)));
-#line 190
 }
 
 void Gsky_ClearScreenMessage(void *screenMessage) {
@@ -264,15 +258,15 @@ void Gsky_SetShakeRecord(struct CameraShakeRecordView *record, f32 first, f32 se
     record->channels[2].level = third * k_screenMessageChannelLevelScale;
 }
 
-s32 Gsky_UpdateShakeRecord(s32 waveRecord) {
+s32 Gsky_UpdateShakeRecord(struct CameraShakeRecordView *waveRecord) {
     s32 result;
     u32 secondChannelDone;
     u32 firstChannelDone;
     u32 thirdChannelDone;
 
-    firstChannelDone = Weapon_UpdateShakeAxis(((void *)(waveRecord + 24)));
-    secondChannelDone = Weapon_UpdateShakeAxis(((void *)(waveRecord + 44)));
-    thirdChannelDone = Weapon_UpdateShakeAxis(((void *)(waveRecord + 64)));
+    firstChannelDone = Weapon_UpdateShakeAxis(&waveRecord->channels[0]);
+    secondChannelDone = Weapon_UpdateShakeAxis(&waveRecord->channels[1]);
+    thirdChannelDone = Weapon_UpdateShakeAxis(&waveRecord->channels[2]);
     result = 0;
     if ((firstChannelDone != 0) && (secondChannelDone != 0)) {
         result = thirdChannelDone > 0U;

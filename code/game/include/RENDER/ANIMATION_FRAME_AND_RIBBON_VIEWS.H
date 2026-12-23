@@ -99,10 +99,6 @@ struct RibbonVertexPool {
     void *next;
 #line 83
 };
-struct ParticleActorListView {
-    unsigned char padding_0[27280];
-    s32 particleActors;
-};
 struct Animator {
     s32 reservedWord;
     s32 mode;

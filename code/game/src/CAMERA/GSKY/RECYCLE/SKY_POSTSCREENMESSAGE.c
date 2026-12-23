@@ -66,7 +66,7 @@ static inline CCameraText *recycle(void *owner, void *pool) {
     return oldest;
 }
 
-CCameraText *Sky_PostScreenMessage(void *owner, void *pool, u8 *text, s32 kind, f32 size, s32 target) {
+CCameraText *Sky_PostScreenMessage(void *owner, void *pool, u8 *text, s32 kind, f32 size, intptr_t target) {
     CCameraText *message;
     u8 *line;
     u8 *p;

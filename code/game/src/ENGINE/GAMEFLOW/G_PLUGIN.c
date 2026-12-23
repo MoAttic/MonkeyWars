@@ -1,8 +1,8 @@
 /**
  * @module MonkeyWars GameMod plugin: the MoTechGameModApi table and its five callbacks.
  *
- * G_Tick runs one cartridge frame synchronously on the simulation thread and records it through R_FrameBegin and the
- * R_Hud passes. G_Render finishes the frame that tick recorded with R_FrameEnd and publishes it. Asset reads run as Sys_Jobs jobs and complete on the
+ * G_Tick runs one retrace of the cartridge synchronously on the simulation thread and, every second retrace, builds a
+ * cartridge frame and records it through R_FrameBegin and the R_Hud passes. G_Render finishes the frame that tick recorded with R_FrameEnd and publishes it. Asset reads run as Sys_Jobs jobs and complete on the
  * simulation thread inside G_Tick.
  */
 #include <math.h>
@@ -37,6 +37,7 @@ typedef struct GameModule {
     const MoTechHost *host;
     uint32_t retracesPerTick;
     uint64_t renderedFrames;
+    bool builtFrame; /* the last tick built a cartridge frame */
 } GameModule;
 
 static GameModule s_module;
@@ -105,14 +106,21 @@ void G_Tick(void *self, double fixed_dt) {
     double retraces = round(fixed_dt * (double)G_VI_RETRACES_PER_SECOND);
     module->retracesPerTick = retraces < 1.0 ? 1u : (uint32_t)retraces;
     Cache_PumpLoads();
-    Game_Tick(&g_gameSession, module->retracesPerTick);
-    G_MenuFrameTick();
+    module->builtFrame = Game_Tick(&g_gameSession, module->retracesPerTick);
+    /* the cartridge steps its frontend once a built frame, never once a retrace */
+    if (module->builtFrame) {
+        G_MenuFrameTick();
+    }
     /* A scenario runner's or a console command's match starts where the idle demo starts, without the idle wait: from
      * the main menu or the press prompt, once no mode transition runs. */
     const int owner = UI_ScreenTop(UI_LAYER_MENU);
     if ((owner == 3 || owner == 24) && g_gameSettings.counters.transitionActive == 0) {
         (void)Frontend_RunRunnerRequest(owner);
     }
+}
+
+bool G_TickBuiltFrame(void) {
+    return s_module.builtFrame;
 }
 
 void G_Render(void *self, double alpha) {

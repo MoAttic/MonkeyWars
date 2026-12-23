@@ -2,8 +2,8 @@
 /* The one menu lifecycle of the declarative menu: CLOSED, OPENING, OPEN and CLOSING, with the cartridge's own open and
  * close curves and timings, and the atomic handoff between two screens that keeps a Back or an Exit from flickering.
  *
- * Pure C, no SDL, no GL, no clock. The caller steps it once per menu tick, the retrace the cartridge's menu update runs
- * on, and reads the two fractions it answers to scale the panel.
+ * Pure C, no SDL, no GL, no clock. The caller steps it once per menu tick, the built cartridge frame the cartridge's
+ * frontend update runs on (two retraces, thirty a second), and reads the two fractions it answers to scale the panel.
  *
  * The curves are the cartridge's fade widget (SmpFade_CreateFadeWidget, Smp_UpdateFadeProgress). A panel has a width
  * fraction x and a height fraction y. Opening grows x from 0 to 1 by a third a tick (3 ticks), then grows y from 0.05 by a
@@ -23,10 +23,8 @@ typedef enum { MWUI_CLOSED = 0, MWUI_OPENING, MWUI_OPEN, MWUI_CLOSING } MwuiLife
 /* Sound ids the cartridge plays at the start of an opening and of a closing. */
 enum { MWUI_SOUND_OPEN = 3703, MWUI_SOUND_CLOSE = 3702 };
 
-/* Ticks of a whole opening and of a whole closing, and the length of a tick in seconds (one retrace of the cartridge's
- * 60000/1001 Hz video clock). */
+/* Ticks of a whole opening and of a whole closing, each tick one built cartridge frame. */
 enum { MWUI_OPEN_TICKS = 7, MWUI_CLOSE_TICKS = 7 };
-#define MWUI_TICK_SECONDS (1001.0 / 60000.0)
 
 /* The bits a step and a request answer. */
 enum { MWUI_EVENT_OPEN_SOUND = 1, MWUI_EVENT_CLOSE_SOUND = 2, MWUI_EVENT_OPENED = 4, MWUI_EVENT_CLOSED = 8 };

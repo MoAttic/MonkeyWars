@@ -81,7 +81,6 @@ void OnScreen_DrawStatusBars(void *playerHud) {
     (void)pad;
 
     if (G_FrontendActive()) {
-        G_MenuFrameTick();
         Geometry_InvalidateMaterialKeys();
         TextLoad_ResetTextureCache();
     }

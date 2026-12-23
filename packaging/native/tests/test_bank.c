@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The music bank of the audio container: the keymaps, root keys, envelopes, loops and rate of each instrument pack into
- * the bank file the game's player reads, and a bank the player could not play is refused. */
+/* The music bank of the audio container: the keymaps, root keys, envelopes and loops of each instrument pack into the
+ * bank file the game's player reads, the container bank's unused sampleRate word never reaches it, and a bank the player
+ * could not play is refused. */
 #include "../../../tests/test_check.h"
 #include "packaging/native/inst_audio.h"
 #include <stdint.h>
@@ -48,7 +49,7 @@ static void make_ctl(uint8_t *ctl) {
     be16(ctl + FILE_AT + 2, 1);
     be32(ctl + FILE_AT + 4, BANK_AT);
     be16(ctl + BANK_AT, 2);
-    be32(ctl + BANK_AT + 4, 22050);
+    be32(ctl + BANK_AT + 4, 44100); /* the sampleRate word the cartridge's synth never reads */
     be32(ctl + BANK_AT + 8, PERC_AT);
     be32(ctl + BANK_AT + 12, INST_AT);
     be16(ctl + PERC_AT + 14, 1);
@@ -97,13 +98,11 @@ int main(void) {
     uint8_t ctl[CTL_BYTES];
     make_ctl(ctl);
 
-    uint32_t rate = 0;
     int32_t instruments = 0;
     InstAlSound sounds[4];
-    Test_Check(inst_al_sounds(ctl, CTL_BYTES, 0, 0, &rate, &instruments, nullptr, 0) == 2, "two sounds count");
-    Test_Check(inst_al_sounds(ctl, CTL_BYTES, 0, 0, &rate, &instruments, sounds, 4) == 2 && rate == 22050 &&
-                   instruments == 2,
-               "the bank lists its sounds, rate and instrument count");
+    Test_Check(inst_al_sounds(ctl, CTL_BYTES, 0, 0, &instruments, nullptr, 0) == 2, "two sounds count");
+    Test_Check(inst_al_sounds(ctl, CTL_BYTES, 0, 0, &instruments, sounds, 4) == 2 && instruments == 2,
+               "the bank lists its sounds and instrument count");
     Test_Check(sounds[0].instrument == INST_AL_PERCUSSION && sounds[0].key_min == 35 && sounds[0].key_max == 81 &&
                    sounds[0].wave_base == 36 && sounds[0].loop_count == 0,
                "the percussion set is listed first with its keymap");
@@ -116,24 +115,38 @@ int main(void) {
                "the sound keeps its envelope");
     Test_Check(piano->loop_start == 8 && piano->loop_end == 40 && piano->loop_count == 0xffffffffu,
                "the sound keeps its loop points");
-    Test_Check(inst_al_sounds(ctl, CTL_BYTES, 0, 1, &rate, &instruments, nullptr, 0) == -1, "a bank past the file is refused");
-    Test_Check(inst_al_sounds(ctl, CTL_BYTES, 1, 0, &rate, &instruments, nullptr, 0) == -1, "a file past the container is refused");
+    Test_Check(inst_al_sounds(ctl, CTL_BYTES, 0, 1, &instruments, nullptr, 0) == -1, "a bank past the file is refused");
+    Test_Check(inst_al_sounds(ctl, CTL_BYTES, 1, 0, &instruments, nullptr, 0) == -1, "a file past the container is refused");
 
     uint8_t *file = nullptr;
     size_t size = 0;
-    Test_Check(!inst_al_bank_pack(ctl, CTL_BYTES, 0, 0, SAMPLE_BASE, &file, &size) && size == 20 + 2 * 44,
+    Test_Check(!inst_al_bank_pack(ctl, CTL_BYTES, 0, 0, SAMPLE_BASE, &file, &size) && size == 16 + 2 * 44,
                "the bank packs to a header and two records");
-    Test_Check(!memcmp(file, "MWIB", 4) && le32(file + 4) == 1 && le32(file + 8) == 22050 && le32(file + 12) == 2 &&
-                   le32(file + 16) == 2,
-               "the header names the version, rate, instruments and sounds");
-    const uint8_t *drum = file + 20, *note = file + 20 + 44;
+    Test_Check(!memcmp(file, "MWIB", 4) && le32(file + 4) == 2 && le32(file + 8) == 2 && le32(file + 12) == 2,
+               "the header names the version, instruments and sounds and no rate");
+    const uint8_t *drum = file + 16, *note = file + 16 + 44;
     Test_Check(le32(drum) == INST_AL_PERCUSSION && le32(drum + 4) == SAMPLE_BASE + 36 && drum[10] == 35 && drum[11] == 81,
                "the percussion record names its sample by id and its keys");
     Test_Check(le32(note) == 0 && le32(note + 4) == SAMPLE_BASE && note[12] == 60 && (int8_t)note[13] == -12 &&
                    le32(note + 16) == 5000 && le32(note + 20) == 300000 && le32(note + 24) == 120000 && note[28] == 127 &&
                    note[29] == 90 && le32(note + 32) == 8 && le32(note + 36) == 40 && le32(note + 40) == 0xffffffffu,
                "the sound record carries the root key, envelope and loop");
+
+    /* the container's sampleRate word does not reach the bank: 22050, 44100 or 0 pack to the same bytes */
+    const size_t first_size = size;
+    uint8_t first[16 + 2 * 44];
+    memcpy(first, file, sizeof first);
     free(file);
+    const uint32_t words[2] = {22050, 0};
+    for (size_t i = 0; i < 2; i++) {
+        make_ctl(ctl);
+        be32(ctl + BANK_AT + 4, words[i]);
+        file = nullptr;
+        Test_Check(!inst_al_bank_pack(ctl, CTL_BYTES, 0, 0, SAMPLE_BASE, &file, &size) && size == first_size &&
+                       !memcmp(file, first, sizeof first),
+                   "the bank bytes do not depend on the container's sampleRate word");
+        free(file);
+    }
 
     /* a bank the player could not play is refused when it is written, never on the first note */
     make_ctl(ctl);
@@ -142,9 +155,6 @@ int main(void) {
     make_ctl(ctl);
     be32(ctl + LOOP_AT + 4, 65);
     Test_Check(inst_al_bank_pack(ctl, CTL_BYTES, 0, 0, SAMPLE_BASE, &file, &size) == -1, "a loop past its sample is refused");
-    make_ctl(ctl);
-    be32(ctl + BANK_AT + 4, 0);
-    Test_Check(inst_al_bank_pack(ctl, CTL_BYTES, 0, 0, SAMPLE_BASE, &file, &size) == -1, "a bank with no rate is refused");
     make_ctl(ctl);
     be32(ctl + SOUND_0 + 4, 0);
     Test_Check(inst_al_bank_pack(ctl, CTL_BYTES, 0, 0, SAMPLE_BASE, &file, &size) == -1, "a sound with no keymap is refused");

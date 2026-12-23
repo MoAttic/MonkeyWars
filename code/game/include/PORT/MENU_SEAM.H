@@ -56,7 +56,7 @@ void G_MenuClosed(int owner);
 
 /**
  * Steps the menu state that advances with game time: the title whoosh, the pause tab and the results countdown.
- * Called once per game tick.
+ * Called once per built cartridge frame, at most thirty times a second, as the cartridge stepped its frontend.
  */
 void G_MenuFrameTick(void);
 

@@ -40,9 +40,11 @@ typedef struct S_MidiBank S_MidiBank;
  * @param sample_id The sample the bank file names.
  * @param pcm Receives a malloc'd mono 16 bit buffer, which the bank takes and frees.
  * @param frames Receives the sample count.
+ * @param rate Receives the rate the sample plays at for its root key: the cartridge synth's output rate, which the
+ * importer writes in each sample's WAV header.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-typedef int (*S_MidiSampleLoader)(void *user, uint32_t sample_id, int16_t **pcm, size_t *frames);
+typedef int (*S_MidiSampleLoader)(void *user, uint32_t sample_id, int16_t **pcm, size_t *frames, uint32_t *rate);
 
 /**
  * Decodes a mono 16 bit PCM WAV file.
@@ -50,9 +52,22 @@ typedef int (*S_MidiSampleLoader)(void *user, uint32_t sample_id, int16_t **pcm,
  * @param size The byte count.
  * @param pcm Receives a malloc'd buffer the caller frees.
  * @param frames Receives the sample count.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for null input, MOTECH_ERR_FORMAT for any other file or MOTECH_ERR_NOMEM.
+ * @param rate Receives the sample rate of the fmt chunk.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for null input, MOTECH_ERR_FORMAT for any other file or a rate outside 4000 to
+ * 96000 Hz, or MOTECH_ERR_NOMEM.
  */
-[[nodiscard]] int S_MidiWavDecode(const void *wav, size_t size, int16_t **pcm, size_t *frames);
+[[nodiscard]] int S_MidiWavDecode(const void *wav, size_t size, int16_t **pcm, size_t *frames, uint32_t *rate);
+
+/**
+ * Computes how fast a voice reads its sample: the sample's rate over the output rate, shifted by a pitch in cents. The
+ * cartridge's sequence player pitches a voice by its cents ratio alone, at the synth's output rate, and never reads the
+ * bank's own sampleRate field.
+ * @param sample_rate The rate the sample plays at for its root key, 4000 to 96000.
+ * @param output_rate The output rate, 8000 to 192000.
+ * @param cents The note distance from the root key in cents plus the detune.
+ * @return The step in 32.32 fixed point samples per output frame.
+ */
+[[nodiscard]] uint64_t S_MidiPitchStep(uint32_t sample_rate, uint32_t output_rate, int32_t cents);
 
 /**
  * Loads the music bank from its pack file and the samples it names.

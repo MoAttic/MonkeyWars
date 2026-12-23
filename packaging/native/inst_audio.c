@@ -267,19 +267,18 @@ static InstAlSound read_sound(Rd *r, uint32_t o, uint32_t instrument)
     return s;
 }
 
-int32_t inst_al_sounds(const uint8_t *ctl, int32_t len, int32_t file, int32_t bank, uint32_t *rate, int32_t *instruments,
-                       InstAlSound *out, int32_t max)
+int32_t inst_al_sounds(const uint8_t *ctl, int32_t len, int32_t file, int32_t bank, int32_t *instruments, InstAlSound *out,
+                       int32_t max)
 {
     uint32_t fo = 0;
-    if (!ctl_file(ctl, len, file, &fo) || !rate || !instruments) return -1;
+    if (!ctl_file(ctl, len, file, &fo) || !instruments) return -1;
     Rd r = {.c = ctl, .len = (uint32_t)len};
     const int32_t banks = s16at(&r, fo + 2);
     if (r.bad || bank < 0 || bank >= banks) return -1;
     const uint32_t bo = offat(&r, fo + 4 + 4 * (uint32_t)bank);
+    /* the bank's sampleRate word at bo + 4 is not read: the cartridge's synth never reads it either */
     const int32_t n = s16at(&r, bo);
-    const int32_t sample_rate = s32at(&r, bo + 4);
-    if (r.bad || !bo || n < 0 || n > 4096 || sample_rate <= 0) return -1;
-    *rate = (uint32_t)sample_rate;
+    if (r.bad || !bo || n < 0 || n > 4096) return -1;
     *instruments = n;
     int32_t count = 0;
     /* the percussion set comes first in the container, then each instrument */
@@ -314,27 +313,25 @@ static void put_le32(uint8_t *p, uint32_t v)
     p[3] = (uint8_t)(v >> 24);
 }
 
-enum { BANK_HEAD = 20, BANK_RECORD = 44, BANK_MIN_RATE = 4000, BANK_MAX_RATE = 96000, BANK_VERSION = 1 };
+enum { BANK_HEAD = 16, BANK_RECORD = 44, BANK_VERSION = 2 };
 
 int inst_al_bank_pack(const uint8_t *ctl, int32_t len, int32_t file, int32_t bank, uint32_t sample_base, uint8_t **out,
                       size_t *size)
 {
-    uint32_t rate = 0;
     int32_t instruments = 0;
     if (!out || !size) return -1;
-    const int32_t n = inst_al_sounds(ctl, len, file, bank, &rate, &instruments, nullptr, 0);
-    if (n <= 0 || rate < BANK_MIN_RATE || rate > BANK_MAX_RATE) return -1;
+    const int32_t n = inst_al_sounds(ctl, len, file, bank, &instruments, nullptr, 0);
+    if (n <= 0) return -1;
     InstAlSound *sounds = calloc((size_t)n, sizeof *sounds);
     uint8_t *bytes = calloc(1, BANK_HEAD + (size_t)n * BANK_RECORD);
-    if (!sounds || !bytes || inst_al_sounds(ctl, len, file, bank, &rate, &instruments, sounds, n) != n) goto fail;
+    if (!sounds || !bytes || inst_al_sounds(ctl, len, file, bank, &instruments, sounds, n) != n) goto fail;
     bytes[0] = 'M';
     bytes[1] = 'W';
     bytes[2] = 'I';
     bytes[3] = 'B';
     put_le32(bytes + 4, BANK_VERSION);
-    put_le32(bytes + 8, rate);
-    put_le32(bytes + 12, (uint32_t)instruments);
-    put_le32(bytes + 16, (uint32_t)n);
+    put_le32(bytes + 8, (uint32_t)instruments);
+    put_le32(bytes + 12, (uint32_t)n);
     for (int32_t i = 0; i < n; i++) {
         const InstAlSound *s = &sounds[i];
         const uint32_t frames = s->wave_len / 9u * 16u;

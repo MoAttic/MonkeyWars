@@ -2,9 +2,9 @@
 /**
  * @module A small music bank for the audio tests: the bank file the importer writes, and the samples it names.
  *
- * Instrument 0 plays sample 7, a sine of 32 frames a cycle that loops forever, with its root key at note 60: at the bank
- * rate of 32000 that is 1000 Hz. Instrument 1 plays sample 8, a sine of 16 frames a cycle. The percussion set plays
- * sample 9, a sine that does not loop and ends after 3200 frames.
+ * Instrument 0 plays sample 7, a sine of 32 frames a cycle that loops forever, with its root key at note 60: at the
+ * cartridge synth's 22050 Hz, the rate each sample's WAV header carries, that is 689.0625 Hz. Instrument 1 plays sample
+ * 8, a sine of 16 frames a cycle. The percussion set plays sample 9, a sine that does not loop and ends after 3200 frames.
  */
 #ifndef AUDIO_TEST_BANK_H
 #define AUDIO_TEST_BANK_H
@@ -16,9 +16,11 @@
 
 #include "audio/s_midi.h"
 
-constexpr uint32_t TEST_BANK_RATE = 32000;
+constexpr uint32_t TEST_BANK_RATE = 22050;
 constexpr size_t TEST_BANK_SAMPLE_FRAMES = 3200;
-constexpr size_t TEST_BANK_FILE_BYTES = 20 + 3 * 44;
+constexpr size_t TEST_BANK_HEAD_BYTES = 16;
+constexpr size_t TEST_BANK_RECORD_BYTES = 44;
+constexpr size_t TEST_BANK_FILE_BYTES = TEST_BANK_HEAD_BYTES + 3 * TEST_BANK_RECORD_BYTES;
 
 /**
  * Writes a little endian word.
@@ -74,25 +76,25 @@ static void bank_record(uint8_t *r, uint32_t instrument, uint32_t sample, uint8_
 static void bank_file(uint8_t *out)
 {
     memcpy(out, "MWIB", 4);
-    bank_put32(out + 4, 1);
-    bank_put32(out + 8, TEST_BANK_RATE);
-    bank_put32(out + 12, 2);
-    bank_put32(out + 16, 3);
-    bank_record(out + 20, 0, 7, 24, 96, true);
-    bank_record(out + 64, 1, 8, 0, 127, true);
-    bank_record(out + 108, 0xffff, 9, 35, 81, false);
+    bank_put32(out + 4, 2);
+    bank_put32(out + 8, 2);
+    bank_put32(out + 12, 3);
+    bank_record(out + TEST_BANK_HEAD_BYTES, 0, 7, 24, 96, true);
+    bank_record(out + TEST_BANK_HEAD_BYTES + TEST_BANK_RECORD_BYTES, 1, 8, 0, 127, true);
+    bank_record(out + TEST_BANK_HEAD_BYTES + 2 * TEST_BANK_RECORD_BYTES, 0xffff, 9, 35, 81, false);
 }
 
 /**
- * Loads a test sample: a sine whose period is 32 frames for sample 7, 16 for 8 and 32 for 9.
+ * Loads a test sample: a sine whose period is 32 frames for sample 7, 16 for 8 and 32 for 9, at TEST_BANK_RATE.
  *
  * @param user Counts the loads, may be null.
  * @param id The sample id.
  * @param pcm Receives the samples.
  * @param frames Receives the count.
+ * @param rate Receives TEST_BANK_RATE.
  * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for an id the bank does not have.
  */
-static int bank_load(void *user, uint32_t id, int16_t **pcm, size_t *frames)
+static int bank_load(void *user, uint32_t id, int16_t **pcm, size_t *frames, uint32_t *rate)
 {
     if (id < 7 || id > 9)
         return MOTECH_ERR_NOT_FOUND;
@@ -106,6 +108,7 @@ static int bank_load(void *user, uint32_t id, int16_t **pcm, size_t *frames)
         data[i] = (int16_t)lrint(20000.0 * sin(6.283185307179586 * (double)i / period));
     *pcm = data;
     *frames = TEST_BANK_SAMPLE_FRAMES;
+    *rate = TEST_BANK_RATE;
     return MOTECH_OK;
 }
 

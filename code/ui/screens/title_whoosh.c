@@ -181,11 +181,12 @@ int TitlePrompt_Shown(void) {
 
 /**
  * Current smooth press prompt opacity matching the cartridge's cosine breathing curve:
- * alpha = (cosf(phase_ms * 0.005f) * 100.0f + 150.0f) / 255.0f at 60 Hz (~1.26 s period).
+ * alpha = (cosf(phase_ms * 0.005f) * 100.0f + 150.0f) / 255.0f, one tick a built cartridge frame of two 60 Hz retraces
+ * (~1.26 s period).
  * @return Opacity factor in [0.196, 0.980].
  */
 float TitlePrompt_Alpha(void) {
-    const float phase_rad = (float)prompt_ticks * (0.005f * (1000.0f / 60.0f));
+    const float phase_rad = (float)prompt_ticks * (0.005f * (2000.0f / 60.0f));
     const float alpha = (cosf(phase_rad) * 100.0f + 150.0f) / 255.0f;
     if (alpha < 0.0f)
         return 0.0f;

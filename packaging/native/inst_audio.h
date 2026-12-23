@@ -51,19 +51,20 @@ typedef struct {
  * @param len Its length in bytes.
  * @param file The bank file index.
  * @param bank The bank index in the file.
- * @param rate Receives the bank's sample rate.
  * @param instruments Receives the bank's instrument count.
  * @param out Receives up to max sounds, may be nullptr to only count.
  * @param max Capacity of out.
  * @return The number of sounds, -1 when the container or the indices are malformed.
  */
-int32_t inst_al_sounds(const uint8_t *ctl, int32_t len, int32_t file, int32_t bank, uint32_t *rate, int32_t *instruments,
-                       InstAlSound *out, int32_t max);
+int32_t inst_al_sounds(const uint8_t *ctl, int32_t len, int32_t file, int32_t bank, int32_t *instruments, InstAlSound *out,
+                       int32_t max);
 
 /**
- * Packs a bank into the music bank file of the pack: a "MWIB" header and one fixed record for each sound, little endian,
- * which the game's player reads. Every sound must name an ADPCM sample, which the importer writes as a WAV file named by
- * the sample's id (sample_base plus its offset in the sample table).
+ * Packs a bank into the music bank file of the pack: a "MWIB" version 2 header (magic, version, instrument count, sound
+ * count) and one fixed record for each sound, little endian, which the game's player reads. Every sound must name an
+ * ADPCM sample, which the importer writes as a WAV file named by the sample's id (sample_base plus its offset in the
+ * sample table) at INST_WAV_RATE, the cartridge synth's output rate that every sample plays at for its root key. The
+ * bank's own sampleRate word is not carried: the cartridge's synth never reads it.
  * @param ctl The container.
  * @param len Its length in bytes.
  * @param file The bank file index.

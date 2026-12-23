@@ -5,6 +5,8 @@
 #ifndef G_PUBLIC_H
 #define G_PUBLIC_H
 
+#include <stdbool.h>
+
 #include "motech/engine.h"
 #include "motech/input.h"
 #include "motech/plugin.h"
@@ -33,6 +35,13 @@ int G_Init(void *self, const MoTechHost *host);
  * @param fixed_dt Fixed simulation step duration in seconds.
  */
 void G_Tick(void *self, double fixed_dt);
+
+/**
+ * Tells whether the last G_Tick built a cartridge frame. The cartridge builds at most thirty frames a second and steps
+ * its frontend, menu panel curves included, once a frame, so the menus step on the ticks this answers true.
+ * @return True when the last tick built a cartridge frame.
+ */
+bool G_TickBuiltFrame(void);
 
 /**
  * Submits interpolated 3D scene, HUD, and declarative UI passes for one frame.

@@ -11,8 +11,8 @@ constexpr uint32_t DEFAULT_TEMPO_US = 500000;
 constexpr int32_t ENV_ONE = 1 << 20;
 constexpr uint8_t DRUM_CHANNEL = 9;
 constexpr uint8_t DEFAULT_CHANNEL_VOLUME = 100;
-constexpr uint32_t BANK_VERSION = 1;
-constexpr uint32_t BANK_HEAD_BYTES = 20;
+constexpr uint32_t BANK_VERSION = 2;
+constexpr uint32_t BANK_HEAD_BYTES = 16;
 constexpr uint32_t BANK_SOUND_BYTES = 44;
 constexpr uint32_t BANK_PERCUSSION = 0xffff;
 constexpr uint32_t BANK_MIN_RATE = 4000;
@@ -65,10 +65,12 @@ typedef struct BankSample {
     uint32_t id;
     int16_t *pcm;
     size_t frames;
+    uint32_t rate; /* the rate the sample plays at for its root key: the cartridge synth's output rate */
 } BankSample;
 
+/* The cartridge's synth never reads the bank's own sampleRate field: it pitches a sound by its key distance and detune
+ * alone, at the synth's output rate. Each sample therefore carries the rate from its own WAV header. */
 struct S_MidiBank {
-    uint32_t rate; /* the sample rate every sample of the bank plays at for its root key */
     BankSound *sounds;
     size_t sound_count;
     BankSample *samples;
@@ -165,18 +167,21 @@ static uint32_t le32(const uint8_t *p)
  * @param size The byte count.
  * @param pcm Receives a malloc'd buffer.
  * @param frames Receives the sample count.
+ * @param rate Receives the sample rate of the fmt chunk.
  * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
  */
-int S_MidiWavDecode(const void *wav, size_t size, int16_t **pcm, size_t *frames)
+int S_MidiWavDecode(const void *wav, size_t size, int16_t **pcm, size_t *frames, uint32_t *rate)
 {
-    if (!wav || !pcm || !frames)
+    if (!wav || !pcm || !frames || !rate)
         return MOTECH_ERR_INVALID;
     *pcm = nullptr;
     *frames = 0;
+    *rate = 0;
     const uint8_t *b = wav;
     if (size < 12 || memcmp(b, "RIFF", 4) != 0 || memcmp(b + 8, "WAVE", 4) != 0)
         return MOTECH_ERR_FORMAT;
     bool fmt_ok = false;
+    uint32_t fmt_rate = 0;
     for (size_t at = 12; size - at >= 8;) {
         const uint8_t *chunk = b + at + 8;
         const size_t room = size - at - 8;
@@ -186,7 +191,9 @@ int S_MidiWavDecode(const void *wav, size_t size, int16_t **pcm, size_t *frames)
         if (memcmp(b + at, "fmt ", 4) == 0) {
             if (len < 16)
                 return MOTECH_ERR_FORMAT;
-            fmt_ok = le16(chunk) == 1 && le16(chunk + 2) == 1 && le16(chunk + 14) == 16;
+            fmt_rate = le32(chunk + 4);
+            fmt_ok = le16(chunk) == 1 && le16(chunk + 2) == 1 && le16(chunk + 14) == 16 && fmt_rate >= BANK_MIN_RATE &&
+                     fmt_rate <= BANK_MAX_RATE;
         } else if (memcmp(b + at, "data", 4) == 0) {
             if (!fmt_ok || len < 2)
                 return MOTECH_ERR_FORMAT;
@@ -198,6 +205,7 @@ int S_MidiWavDecode(const void *wav, size_t size, int16_t **pcm, size_t *frames)
                 out[i] = (int16_t)le16(chunk + 2 * i);
             *pcm = out;
             *frames = count;
+            *rate = fmt_rate;
             return MOTECH_OK;
         }
         at += 8 + len + (len & 1u);
@@ -243,10 +251,11 @@ static int bank_sample(S_MidiBank *bank, S_MidiSampleLoader load, void *user, ui
     }
     int16_t *pcm = nullptr;
     size_t frames = 0;
-    int rc = load(user, id, &pcm, &frames);
+    uint32_t rate = 0;
+    int rc = load(user, id, &pcm, &frames, &rate);
     if (rc != MOTECH_OK)
         return rc;
-    if (!pcm || frames == 0) {
+    if (!pcm || frames == 0 || rate < BANK_MIN_RATE || rate > BANK_MAX_RATE) {
         free(pcm);
         return MOTECH_ERR_FORMAT;
     }
@@ -256,7 +265,7 @@ static int bank_sample(S_MidiBank *bank, S_MidiSampleLoader load, void *user, ui
         return MOTECH_ERR_NOMEM;
     }
     bank->samples = grown;
-    bank->samples[bank->sample_count] = (BankSample){.id = id, .pcm = pcm, .frames = frames};
+    bank->samples[bank->sample_count] = (BankSample){.id = id, .pcm = pcm, .frames = frames, .rate = rate};
     *index = (uint32_t)bank->sample_count++;
     return MOTECH_OK;
 }
@@ -279,16 +288,13 @@ int S_MidiBankLoad(const void *def, size_t size, S_MidiSampleLoader load, void *
     const uint8_t *b = def;
     if (size < BANK_HEAD_BYTES || memcmp(b, "MWIB", 4) != 0 || le32(b + 4) != BANK_VERSION)
         return MOTECH_ERR_FORMAT;
-    const uint32_t rate = le32(b + 8);
-    const uint32_t instruments = le32(b + 12);
-    const uint32_t sounds = le32(b + 16);
-    if (rate < BANK_MIN_RATE || rate > BANK_MAX_RATE || sounds == 0 || sounds > MAX_SOUNDS ||
-        size != BANK_HEAD_BYTES + (size_t)sounds * BANK_SOUND_BYTES)
+    const uint32_t instruments = le32(b + 8);
+    const uint32_t sounds = le32(b + 12);
+    if (sounds == 0 || sounds > MAX_SOUNDS || size != BANK_HEAD_BYTES + (size_t)sounds * BANK_SOUND_BYTES)
         return MOTECH_ERR_FORMAT;
     S_MidiBank *bank = calloc(1, sizeof *bank);
     if (!bank)
         return MOTECH_ERR_NOMEM;
-    bank->rate = rate;
     bank->sounds = calloc(sounds, sizeof *bank->sounds);
     if (!bank->sounds) {
         S_MidiBankFree(bank);
@@ -695,18 +701,16 @@ static void release_all(S_MidiPlayer *p, unsigned channel)
 }
 
 /**
- * Computes how fast a sound reads its sample for a note: the bank rate over the output rate, shifted from the sound's
- * root key by the note distance and the detune in cents.
+ * Computes how fast a voice reads its sample: the sample's rate over the output rate, shifted by a pitch in cents, as
+ * the cartridge's sequence player pitches a voice by its cents ratio alone.
  *
- * @param p The player.
- * @param bank The bank.
- * @param sound The sound.
- * @param note The MIDI note.
+ * @param sample_rate The rate the sample plays at for its root key.
+ * @param output_rate The output rate.
+ * @param cents The note distance from the root key in cents plus the detune.
  * @return The step in 32.32 fixed point samples per output frame.
  */
-static uint64_t sound_step(const S_MidiPlayer *p, const S_MidiBank *bank, const BankSound *sound, uint8_t note)
+uint64_t S_MidiPitchStep(uint32_t sample_rate, uint32_t output_rate, int32_t cents)
 {
-    const int32_t cents = ((int32_t)note - (int32_t)sound->key_base) * 100 + sound->detune;
     int32_t semis = cents / 100;
     int32_t frac = cents % 100;
     if (frac < 0) {
@@ -722,12 +726,27 @@ static uint64_t sound_step(const S_MidiPlayer *p, const S_MidiBank *bank, const 
     const uint64_t lo = SEMITONE_Q24[key];
     const uint64_t hi = SEMITONE_Q24[key + 1];
     const uint64_t ratio = lo + (hi - lo) * (uint64_t)frac / 100u; /* Q24 */
-    uint64_t step = ((ratio << (FIXED_ONE_BITS - 24)) * bank->rate) / p->rate;
+    uint64_t step = ((ratio << (FIXED_ONE_BITS - 24)) * sample_rate) / output_rate;
     if (octave >= 0)
         step <<= octave > 8 ? 8 : octave;
     else
         step >>= octave < -16 ? 16 : -octave;
     return step;
+}
+
+/**
+ * Computes how fast a sound reads its sample for a note, from the sound's root key, detune and sample.
+ *
+ * @param p The player.
+ * @param bank The bank.
+ * @param sound The sound.
+ * @param note The MIDI note.
+ * @return The step in 32.32 fixed point samples per output frame.
+ */
+static uint64_t sound_step(const S_MidiPlayer *p, const S_MidiBank *bank, const BankSound *sound, uint8_t note)
+{
+    const int32_t cents = ((int32_t)note - (int32_t)sound->key_base) * 100 + sound->detune;
+    return S_MidiPitchStep(bank->samples[sound->sample].rate, p->rate, cents);
 }
 
 /**

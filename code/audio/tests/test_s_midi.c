@@ -155,19 +155,64 @@ static void wav_checks(void)
     wav[56] = 4;
     int16_t *pcm = nullptr;
     size_t frames = 0;
-    CHECK(S_MidiWavDecode(wav, sizeof wav, &pcm, &frames) == MOTECH_OK);
+    uint32_t rate = 0;
+    CHECK(S_MidiWavDecode(wav, sizeof wav, &pcm, &frames, &rate) == MOTECH_OK);
     CHECK(frames == 4 && pcm[0] == 1 && pcm[1] == -2 && pcm[2] == 300 && pcm[3] == -32768);
+    CHECK(rate == 22050);
     free(pcm);
     uint8_t stereo[sizeof wav];
     memcpy(stereo, wav, sizeof wav);
     stereo[22] = 2;
-    CHECK(S_MidiWavDecode(stereo, sizeof stereo, &pcm, &frames) == MOTECH_ERR_FORMAT);
+    CHECK(S_MidiWavDecode(stereo, sizeof stereo, &pcm, &frames, &rate) == MOTECH_ERR_FORMAT);
     CHECK(pcm == nullptr);
-    CHECK(S_MidiWavDecode(wav, 40, &pcm, &frames) == MOTECH_ERR_FORMAT);
+    CHECK(S_MidiWavDecode(wav, 40, &pcm, &frames, &rate) == MOTECH_ERR_FORMAT);
     memcpy(stereo, wav, sizeof wav);
     stereo[40] = 99;
-    CHECK(S_MidiWavDecode(stereo, sizeof stereo, &pcm, &frames) == MOTECH_ERR_FORMAT);
-    CHECK(S_MidiWavDecode(nullptr, 4, &pcm, &frames) == MOTECH_ERR_INVALID);
+    CHECK(S_MidiWavDecode(stereo, sizeof stereo, &pcm, &frames, &rate) == MOTECH_ERR_FORMAT);
+    /* a fmt chunk rate under 4000 Hz is refused, the bank never plays a sample at a made up rate */
+    memcpy(stereo, wav, sizeof wav);
+    stereo[24] = 0x10;
+    stereo[25] = 0;
+    CHECK(S_MidiWavDecode(stereo, sizeof stereo, &pcm, &frames, &rate) == MOTECH_ERR_FORMAT && rate == 0);
+    CHECK(S_MidiWavDecode(nullptr, 4, &pcm, &frames, &rate) == MOTECH_ERR_INVALID);
+    CHECK(S_MidiWavDecode(wav, sizeof wav, &pcm, &frames, nullptr) == MOTECH_ERR_INVALID);
+}
+
+/**
+ * Checks the exact read step of a voice. The cartridge's synth runs at 22050 Hz and pitches a voice by its cents ratio
+ * alone, so the root key reads 22050 samples for every 48000 output frames, 0.459375 a frame, whatever rate the bank's
+ * own header names. The old step took the bank header's sampleRate instead: a bank naming 44100 played every note
+ * exactly twice as high, one octave.
+ */
+static void pitch_checks(void)
+{
+    const uint64_t root = S_MidiPitchStep(22050, 48000, 0);
+    CHECK(root == ((uint64_t)22050 << 32) / 48000);
+    CHECK(fabs((double)root / 4294967296.0 - 22050.0 / 48000.0) < 1e-9);
+    CHECK(S_MidiPitchStep(22050, 48000, 1200) == root << 1);
+    CHECK(S_MidiPitchStep(22050, 48000, -1200) == root >> 1);
+    CHECK(S_MidiPitchStep(22050, 48000, 2400) == root << 2);
+    /* a fifth up is 2^(7/12) of the root to the Q24 table's precision */
+    CHECK(fabs((double)S_MidiPitchStep(22050, 48000, 700) / (double)root - pow(2.0, 7.0 / 12.0)) < 1e-6);
+    /* the defect measured: a 44100 Hz header rate reads exactly twice the samples a frame of the 22050 Hz synth */
+    CHECK(fabs((double)S_MidiPitchStep(44100, 48000, 0) / (double)root - 2.0) < 1e-9);
+}
+
+/**
+ * Loads a sample whose WAV header names a rate the bank refuses.
+ *
+ * @param user Unused.
+ * @param id The sample id.
+ * @param pcm Receives the samples.
+ * @param frames Receives the count.
+ * @param rate Receives 3999.
+ * @return The status of bank_load.
+ */
+static int bank_load_low_rate(void *user, uint32_t id, int16_t **pcm, size_t *frames, uint32_t *rate)
+{
+    const int rc = bank_load(user, id, pcm, frames, rate);
+    *rate = 3999;
+    return rc;
 }
 
 /**
@@ -190,17 +235,19 @@ static void bank_checks(void)
     CHECK(S_MidiBankLoad(bad, sizeof bad, bank_load, nullptr, &bank) == MOTECH_ERR_FORMAT && bank == nullptr);
     CHECK(S_MidiBankLoad(file, sizeof file - 1, bank_load, nullptr, &bank) == MOTECH_ERR_FORMAT);
     memcpy(bad, file, sizeof bad);
-    bank_put32(bad + 20 + 36, (uint32_t)TEST_BANK_SAMPLE_FRAMES + 1);
+    bank_put32(bad + TEST_BANK_HEAD_BYTES + 36, (uint32_t)TEST_BANK_SAMPLE_FRAMES + 1);
     CHECK(S_MidiBankLoad(bad, sizeof bad, bank_load, nullptr, &bank) == MOTECH_ERR_FORMAT);
     memcpy(bad, file, sizeof bad);
-    bank_put32(bad + 20, 5);
+    bank_put32(bad + TEST_BANK_HEAD_BYTES, 5);
     CHECK(S_MidiBankLoad(bad, sizeof bad, bank_load, nullptr, &bank) == MOTECH_ERR_FORMAT);
     memcpy(bad, file, sizeof bad);
-    bank_put32(bad + 20 + 4, 10);
+    bank_put32(bad + TEST_BANK_HEAD_BYTES + 4, 10);
     CHECK(S_MidiBankLoad(bad, sizeof bad, bank_load, nullptr, &bank) == MOTECH_ERR_NOT_FOUND && bank == nullptr);
+    /* a version 1 bank, whose header carried the cartridge bank's unused sampleRate, is refused: import again */
     memcpy(bad, file, sizeof bad);
-    bank_put32(bad + 8, 100);
-    CHECK(S_MidiBankLoad(bad, sizeof bad, bank_load, nullptr, &bank) == MOTECH_ERR_FORMAT);
+    bank_put32(bad + 4, 1);
+    CHECK(S_MidiBankLoad(bad, sizeof bad, bank_load, nullptr, &bank) == MOTECH_ERR_FORMAT && bank == nullptr);
+    CHECK(S_MidiBankLoad(file, sizeof file, bank_load_low_rate, nullptr, &bank) == MOTECH_ERR_FORMAT && bank == nullptr);
     CHECK(S_MidiBankLoad(nullptr, 4, bank_load, nullptr, &bank) == MOTECH_ERR_INVALID);
 }
 
@@ -212,6 +259,7 @@ static void bank_checks(void)
 int main(void)
 {
     wav_checks();
+    pitch_checks();
     bank_checks();
 
     S_MidiSong *song = nullptr;
@@ -270,11 +318,12 @@ int main(void)
     S_MidiPlayerStop(player);
     CHECK(!S_MidiPlayerActive(player));
 
-    /* the root key plays the sample at its own pitch: a 1000 Hz sine, two sign changes a cycle, and a sine's shape */
+    /* the root key plays the sample at its own pitch at the 22050 Hz synth rate: a 689.0625 Hz sine, 137.8 sign changes in
+     * 0.1 second, and a sine's shape */
     int changes = 0;
     double ratio = 0.0;
     measure(song, &changes, &ratio);
-    CHECK(changes >= 196 && changes <= 204);
+    CHECK(changes >= 135 && changes <= 141);
     CHECK(ratio > 0.45 && ratio < 0.55);
 
     /* an octave above the root key doubles the pitch and keeps the sine, a sawtooth or square would not */
@@ -286,7 +335,7 @@ int main(void)
     CHECK(S_MidiParse(octave, sizeof octave, &high) == MOTECH_OK);
     S_MidiSongSetBank(high, bank);
     measure(high, &changes, &ratio);
-    CHECK(changes >= 392 && changes <= 408);
+    CHECK(changes >= 272 && changes <= 279);
     CHECK(ratio > 0.45 && ratio < 0.55);
     S_MidiFree(high);
 
@@ -304,7 +353,7 @@ int main(void)
     CHECK(S_MidiParse(PROGRAM_SONG, sizeof PROGRAM_SONG, &program) == MOTECH_OK);
     S_MidiSongSetBank(program, bank);
     measure(program, &changes, &ratio);
-    CHECK(changes >= 392 && changes <= 408);
+    CHECK(changes >= 272 && changes <= 279);
     CHECK(ratio > 0.45 && ratio < 0.55);
     S_MidiFree(program);
 
@@ -325,7 +374,7 @@ int main(void)
     /* a sound with no attack time still ramps in over two milliseconds: 20 frames in, the note is far below its peak */
     uint8_t snap[TEST_BANK_FILE_BYTES];
     bank_file(snap);
-    bank_put32(snap + 20 + 16, 0);
+    bank_put32(snap + TEST_BANK_HEAD_BYTES + 16, 0);
     S_MidiBank *snap_bank = nullptr;
     CHECK(S_MidiBankLoad(snap, sizeof snap, bank_load, nullptr, &snap_bank) == MOTECH_OK);
     S_MidiSong *snap_song = nullptr;

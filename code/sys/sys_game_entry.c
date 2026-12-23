@@ -772,11 +772,10 @@ static int menu_cue_play(uint32_t cue) {
 }
 
 /**
- * Runs the scenario script of the tick, which does nothing without a scenario, then steps the menus one tick and plays
- * their open and close sounds, then runs the game's tick.
+ * Remounts the packs and the mod, then refreshes the UI, the audio cues and cache, the models and the mods list in place.
  *
- * @param self The game's own state.
- * @param fixed_dt Length of the tick in seconds.
+ * @param fs_game The mod id, empty or null for none.
+ * @return MOTECH_OK or the status of the refused remount or cache flush.
  */
 static int hot_reload_vfs(const char *fs_game) {
     const char *mod = (fs_game && fs_game[0]) ? fs_game : nullptr;
@@ -1204,13 +1203,23 @@ static int expansions_refresh(void *ctx) {
 
 static void menu_poll_inputs(void);
 
+/**
+ * Runs the scenario script of the tick, which does nothing without a scenario, and the menu inputs, then the game's
+ * tick, then, on a tick that built a cartridge frame, steps the menus one frame and plays their open and close sounds.
+ *
+ * @param self The game's own state.
+ * @param fixed_dt Length of the tick in seconds.
+ */
 static void game_tick(void *self, double fixed_dt) {
     RageRunner_Poll();
     menu_poll_inputs();
+    game_inner->tick(self, fixed_dt);
+    /* the cartridge steps its menu panels once a built frame, at most thirty times a second */
+    if (!G_TickBuiltFrame())
+        return;
     const int status = UI_ScreenTick(menu_cue_play);
     if (status != MOTECH_OK)
         fprintf(stderr, "tick: the menus were refused: %s\n", motech_status_name(status));
-    game_inner->tick(self, fixed_dt);
 }
 
 /** The menu actions of the Input plugin and the menu input each one sends. */

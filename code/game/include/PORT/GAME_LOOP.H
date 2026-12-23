@@ -3,8 +3,9 @@
 /**
  * @module Cartridge frame loop of the game module and the renderer seams it needs.
  *
- * G_Tick runs one cartridge frame on the simulation thread: the mode update, the frame timing and the frame build. The
- * build records its draws through the R_Model and R_Hud calls into the live frame queue.
+ * G_Tick runs one retrace of the cartridge on the simulation thread: the mode update every retrace, and the frame timing
+ * and the frame build once the frame up now has stayed for its ticks, at most thirty frames a second as on the cartridge.
+ * The build records its draws through the R_Model and R_Hud calls into the live frame queue.
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -26,11 +27,13 @@ extern void Game_FormatVersion(void);
 extern void Game_Boot(GameSession *session);
 
 /**
- * Runs one cartridge frame: the mode update, then the frame timing and the frame build. Runs from G_Tick.
+ * Runs the retraces of one engine tick: the per retrace updates and the mode update, then the frame timing and the frame
+ * build when the next cartridge frame is due (Game_FrameDue). Runs from G_Tick.
  * @param session The game session record.
- * @param retraces Video retraces the frame lasts, at least 1.
+ * @param retraces Video retraces the tick lasts, at least 1.
+ * @return True when the tick built a cartridge frame, false while the frame up now still holds.
  */
-extern void Game_Tick(GameSession *session, uint32_t retraces);
+extern bool Game_Tick(GameSession *session, uint32_t retraces);
 
 /**
  * Called by the frame build when the frame is captured and ready to draw.

@@ -281,9 +281,10 @@ int S_MusicFade(float gain, uint32_t milliseconds)
  * @param sample_id The sample id the bank file names, the sample's offset in the audio slice.
  * @param pcm Receives the PCM.
  * @param frames Receives the sample count.
+ * @param rate Receives the rate of the WAV header, the cartridge synth's output rate.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-static int load_bank_sample(void *user, uint32_t sample_id, int16_t **pcm, size_t *frames)
+static int load_bank_sample(void *user, uint32_t sample_id, int16_t **pcm, size_t *frames, uint32_t *rate)
 {
     (void)user;
     char path[CACHE_PATH];
@@ -294,7 +295,7 @@ static int load_bank_sample(void *user, uint32_t sample_id, int16_t **pcm, size_
     int rc = state.host->pack_read(state.host, path, &data, &size);
     if (rc != MOTECH_OK)
         return rc;
-    rc = S_MidiWavDecode(data, size, pcm, frames);
+    rc = S_MidiWavDecode(data, size, pcm, frames, rate);
     state.host->pack_free(state.host, data);
     return rc;
 }

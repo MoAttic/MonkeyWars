@@ -44,6 +44,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "ONSCRN/HUD_DRAW.H"
+#include "COMMON/FRAMETIMING_RATE.H"
 
 enum {
     GAME_VI_HZ = 60,
@@ -87,6 +88,10 @@ extern void Cache_SendCompletionMessage(s32 unusedCache, s32 message);
 extern UnitVp g_fullScreenViewports[];
 extern s32 g_lightingBufferIndex;
 extern u32 g_gameFrameCounter, g_gameLoopFrameCount;
+extern int g_frameTimingTicks; /* the ticks of the frame up now, which it stays for */
+
+/** Retraces since the frame up now was built. */
+static uint32_t s_retracesSinceFrame;
 
 static double (*s_clock)(void *user);
 static void *s_clockUser;
@@ -187,6 +192,8 @@ void Game_Boot(GameSession *session) {
     g_previousFrameRetraceCount = 0;
     g_secondPreviousFrameRetraceCount = 0;
     g_thirdPreviousFrameRetraceCount = 0;
+    g_frameTimingTicks = 0;
+    s_retracesSinceFrame = 0;
     InitFrameRing(session);
     for (i = 0; i < g_renderFrameBufferCount; i++) {
         memset(((void *)(g_colorImageBuffers[i])), 0, g_hudReferenceViewportWidth * g_hudReferenceViewportHeight * 2);
@@ -216,25 +223,34 @@ void Game_Boot(GameSession *session) {
 }
 
 /**
- * Runs one cartridge frame: the mode update, then the frame timing and the frame build.
+ * Runs the retraces of one engine tick: the per retrace updates and the mode update, then the frame timing and the frame
+ * build once the frame up now has stayed for its ticks. The cartridge's scheduler shows a frame only after the frame
+ * before has been up for its ticks of retraces, never fewer than two, so it builds at most thirty frames a second.
  * @param session The game session record.
- * @param retraces Video retraces the frame lasts, at least 1.
+ * @param retraces Video retraces the tick lasts, at least 1.
+ * @return True when the tick built a cartridge frame.
  */
-void Game_Tick(GameSession *session, uint32_t retraces) {
+bool Game_Tick(GameSession *session, uint32_t retraces) {
     for (uint32_t r = 0; r < retraces; ++r) {
         Control_PollControllerPaks();
         Frontend_UpdateScreenMode();
     }
     UpdateGameMode(session);
+    s_retracesSinceFrame += retraces;
+    if (!Game_FrameDue(s_retracesSinceFrame, (uint32_t)g_frameTimingTicks)) {
+        return false;
+    }
     g_thirdPreviousFrameRetraceCount = g_secondPreviousFrameRetraceCount;
     g_secondPreviousFrameRetraceCount = g_previousFrameRetraceCount;
     g_previousFrameRetraceCount = g_lastFrameRetraceCount;
-    g_lastFrameRetraceCount = retraces;
+    g_lastFrameRetraceCount = s_retracesSinceFrame;
+    s_retracesSinceFrame = 0;
     if (session->mode == 20) {
         g_gameModeTransitionFrames++;
     } else {
         UpdateFrameTiming(session);
     }
+    return true;
 }
 
 /**

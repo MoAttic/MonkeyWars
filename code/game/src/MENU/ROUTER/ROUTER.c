@@ -139,8 +139,8 @@ void G_MenuOpened(int owner) {
 }
 
 /**
- * Steps every menu slice that runs on time. The game tick calls it once a tick. The first call steps the timed slices
- * by zero milliseconds, every later call by the monotonic time since the call before.
+ * Steps every menu slice that runs on time. The game tick calls it once a built cartridge frame. The first call steps the
+ * timed slices by zero milliseconds, every later call by the monotonic time since the call before.
  */
 void G_MenuFrameTick(void) {
     const uint64_t now_ns = Sys_ThreadClock();

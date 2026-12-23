@@ -89,18 +89,6 @@ struct WorldCameraDrawActiveViews {
     u8 replay;
 };
 
-struct Race;
-typedef struct RaceHeader {
-    s32 music;
-    char pad4[0x1C];
-    IntrusiveList views;
-    u32 lastMode;
-    s32 layoutTimer;
-    char pad3C[4];
-} RaceHeader;
-struct Race {
-    RaceHeader header;
-};
 
 
 

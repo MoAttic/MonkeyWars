@@ -575,7 +575,7 @@ struct ActionState g_playerSpecialAnimationTable[] = {
     {Playerai_NoopShortSequenceWaitFirst_de, Playerai_NoopShortSequenceWaitSecond_de, &collisionProfiles[298], {0, 23300, 131072}},
     {Playerai_SetRunEndFlag, Playerai_UpdateRunEndTransition, &collisionProfiles[298], {0, 23301, 131072}},
 };
-struct WeaponAction { short action; char reserved[22]; };
+struct WeaponAction { short action; };
 struct WeaponAction g_weaponActionRecords[] = {
     {2},
     {2},

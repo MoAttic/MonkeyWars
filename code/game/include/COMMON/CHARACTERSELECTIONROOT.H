@@ -35,23 +35,6 @@ extern void Menu_RandomizeCharacterPreview(s32 player);
 
 struct StateFlags;
 
-struct CharacterData_t;
-typedef struct CharacterData_t s_CharacterData;
-
-
-
-struct CharacterData_t;
-struct CharacterData_t {
-    s32 id;
-    s32 value; /* +0x4: second word of the slot, Key_GetCharacterPreviewModel */
-    char pad8[4];
-    f32 scale[4];
-    f32 m_fRotY[4];
-    CVector3 m_vPos[4];
-    s32 flags[4];
-    char pad6C[4];
-};
-
 
 struct CharacterScreenCell;
 struct CharacterScreenCell {

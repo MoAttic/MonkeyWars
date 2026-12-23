@@ -3,16 +3,6 @@
 #ifndef COMMON_RG_H
 #define COMMON_RG_H
 #include "TYPES.H"
-struct MenuOptionLabel;
-struct MenuOptionLabel {
-    s8 pad0[8];
-    s32 flags;
-    s8 padC[8];
-    void *text;
-#line 10
-};
-
-
 extern void * g_menuToggleRow2EnabledText;
 extern void * g_menuToggleRow2DisabledText;
 extern void * g_menuToggleRow3EnabledText;

@@ -16,20 +16,10 @@
 #include "RENDER/GETPACKSECTION.H"
 
 /* GOBJINST_15.CPP */
-#if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 void Gobjinst_NoOperationAnimationHookUs(void) {
 }
-#if defined(VERSION_DE) || defined(VERSION_US_REV1)
 void Gobjinst_NoOperationAnimationHook(void) {
 }
-#endif
-#endif
-
-#if defined(VERSION_US)
-/** Perform no operation. */
-void Gobjinst_NoOperationAnimationHookAlternateUs(void) {
-}
-#endif
 
 /* GOBJINST_16.CPP */
 /* Spawns the standing effects of an animation for an object: every event whose effect id is 6 or 7 is placed by transforming its local point through the object's matrix at 0x74 and spawned through Events_DeliverContactEffect_ActorAnimationRootAndEventOperations with its parameters. */

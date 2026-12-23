@@ -16,9 +16,6 @@ extern float g_playerHudSprite1FBCenterScale;
 struct SharedPlayer;
 extern int Playerai_SelectedWeaponUsesAmmo(struct SharedPlayer *actor);
 
-struct FragTagMatchRulesView;
-typedef struct FragTagMatchRulesView FragTagMatchRulesView;
-
 
 
 extern float g_playerHudSprite1FBOffset;
@@ -33,14 +30,6 @@ extern void Playerai_UpdateCountdown(void *player);
 
 extern void Playerai_DrawHudSprite1FB(void *unusedPlayer, struct GameplayCamera *viewport);
 
-
-struct FragTagMatchRulesView;
-struct FragTagMatchRulesView {
-    char pad0[0xD];
-    unsigned char mode;
-    char padE[0x1D - 0xE];
-    unsigned char started;
-};
 
 
 

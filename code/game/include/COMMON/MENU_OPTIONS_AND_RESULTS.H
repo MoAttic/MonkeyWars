@@ -5,18 +5,6 @@
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
-struct PlayerStatisticsCountView;
-typedef struct PlayerStatisticsCountView PlayerStatisticsCountView;
-
-
-struct PlayerStatisticsCountView;
-struct PlayerStatisticsCountView {
-    char pad0[2];
-    s16 totalDeaths;
-    s16 totalKills;
-    char pad6[0x96 - 6];
-};
-
 struct CompactOptionsCommitContext;
 typedef struct CompactOptionsCommitContext CompactOptionsCommitContext;
 

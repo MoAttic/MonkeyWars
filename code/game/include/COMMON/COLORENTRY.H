@@ -30,6 +30,8 @@ struct ColorEntry {
     u8 blue;
     u8 pad;
 };
+/* One f32 (4) plus red, green, blue and the pad byte (4): 4 + 4 = 8. The readers index it as [selectionState]. */
+_Static_assert(sizeof(struct ColorEntry) == 8, "color entry record");
 
 
 

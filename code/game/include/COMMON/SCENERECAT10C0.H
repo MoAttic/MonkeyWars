@@ -22,9 +22,6 @@ typedef struct Entity Entity;
 
 
 
-struct SceneModelBankView;
-typedef struct SceneModelBankView SceneModelBankView;
-
 struct ObjectSceneDrawCachedOpaqueGeometry;
 
 struct SceneSwitchDescriptor;
@@ -36,6 +33,10 @@ struct SceneModelIdTable {
     s32 count;
     u16 entries[1];
 };
+/* Two header words (8), then u16 entries (the SceneModelIdTable layout of inst_cart_layouts.c, width 2). One entry
+ * pads the struct from 10 to 12 bytes. */
+_Static_assert(__builtin_offsetof(struct SceneModelIdTable, entries) == 8, "scene model id table record");
+_Static_assert(sizeof(struct SceneModelIdTable) == 12, "scene model id table record");
 
 
 struct SceneSwitchDescriptor;
@@ -67,17 +68,7 @@ typedef struct ObjectSceneDrawCachedOpaqueGeometry ObjectSceneDrawCachedOpaqueGe
 
 
 
-struct SceneModelBankView;
 struct SceneModelIdTable;
-struct SceneModelBankView {
-    char pad0[0x24];
-    s32 directoryBank;
-    char pad28[0x2C];
-    s32 modelDirectory;
-    char pad58[0x3C];
-    void *table;
-#line 110
-};
 
 
 struct SceneLevelSwitchCollectionView;
@@ -102,6 +93,8 @@ typedef struct ObjectSceneChangeInstanceModel ObjectSceneChangeInstanceModel;
 typedef struct Bounds2D37 { f32 minX,minZ,maxX,maxZ; } Bounds2D37;
 
 typedef struct DraftStreamCell { f32 minX, minZ, maxX, maxZ; s32 occupied; } DraftStreamCell;
+/* Four f32 bounds (16) plus one s32 occupied word (4): 16 + 4 = 20. */
+_Static_assert(sizeof(DraftStreamCell) == 20, "draft stream cell record");
 typedef struct DraftStreamData { s32 count; } DraftStreamData;
 typedef struct DraftStreamHandle { void *data; } DraftStreamHandle;
 #line 139

@@ -17,9 +17,6 @@ struct Shared_PakMenu;
 struct Shared_PakMenu;
 
 
-struct FrontendScreenViewport;
-typedef struct FrontendScreenViewport FrontendScreenViewport;
-
 struct PakCancelActionView;
 typedef struct PakCancelActionView PakCancelActionView;
 
@@ -47,18 +44,6 @@ struct FrontendVideoDimensions {
 extern int g_geometryTextureFilterOverride;
 
 struct Shared_PakMenu;
-
-struct FrontendScreenViewport;
-struct FrontendScreenViewport {
-    int unused;
-    void *next;
-#line 53
-    char pad[0x294];
-    float width;
-    float height;
-    int x;
-    int y;
-};
 
 struct PakCancelActionView;
 struct PakCancelActionView {

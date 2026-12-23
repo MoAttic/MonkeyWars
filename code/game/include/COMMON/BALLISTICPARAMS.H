@@ -11,17 +11,11 @@
 
 /* Complete records from origin/legacy shared headers and source; historical gaps retained. */
 
-typedef struct ParticleAttractionPositionView ParticleAttractionPositionView;
-struct ParticleAttractionPositionView {
-    char pad0[0x8];
-    CVector3 pos; /* +0x8: src/Particle_UpdateTypedMotion_Ballisticparams.c */
-};
-
 typedef struct BallisticParams BallisticParams;
 struct BallisticParams { u16 gravityHi; u16 gravityLo; u16 speedHi; u16 speedLo; char pad8[8]; u16 motionSpeedHi; u16 speedLimitHi; };
-
-/* Phase-1 candidate; target/descriptor layouts and helper ABI remain unresolved. */
-typedef struct ParticleAttractionPositionView ParticleAttractionTargetView;
+/* Four u16 (8), the 8 byte pad, two u16 (4): 8 + 8 + 4 = 20. The pack reader addresses the u16 fields by these offsets. */
+_Static_assert(sizeof(struct BallisticParams) == 20, "ballistic params record");
+_Static_assert(__builtin_offsetof(struct BallisticParams, motionSpeedHi) == 16, "ballistic params record");
 extern f32 g_particleNeighborScale;
 
 

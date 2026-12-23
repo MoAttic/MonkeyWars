@@ -57,7 +57,6 @@ extern s32 Cinema_HasSequenceEnded(void);
 struct GameState;
 struct GameState {
     s32 busy;
-    char pad4[0x18B0];
     s32 paused;
 };
 

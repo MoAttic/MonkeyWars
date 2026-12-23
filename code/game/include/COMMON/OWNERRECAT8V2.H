@@ -35,8 +35,6 @@ typedef struct Block10 Block10;
 union PagerSlotLookupStorage;
 union PagerSlotLookupStorage {
     u8 marks[4096];
-    struct { u8 padding[0x3CF]; u8 indices[96]; } first;
-    struct { u8 padding[0x3D0]; u8 indices[96]; } second;
 };
 
 struct ResourcePageMapping;

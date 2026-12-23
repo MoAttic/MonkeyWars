@@ -22,9 +22,6 @@ extern void Geometry_SetPrimitiveColorOverride(unsigned char first, unsigned cha
 
 extern float g_quaternionOppositeDirectionThreshold;
 
-struct MaterialTreeNode;
-typedef struct MaterialTreeNode MaterialTreeNode;
-
 extern float g_quaternionAxisNormalizeScale;
 
 struct AttachmentEffectActorView;
@@ -81,16 +78,6 @@ extern float g_randomDirectionRotationNormalizeConstants[2];
 
 extern void Geometry_ClearMaterialGroups(void);
 
-struct MaterialTreeNode;
-struct MaterialTreeNode {
-    u32 key;
-    char pad4[0x14];
-    void *left;
-#line 88
-    void *right;
-#line 89
-};
-
 extern float g_randomDirectionPairNormalizeConstants[2];
 
 extern float g_affineFixedMatrixElement6ConversionConstants[2];
@@ -99,8 +86,6 @@ struct TreeNode;
 typedef struct TreeNode TreeNode;
 
 extern float g_randomDirectionYRangeConstants[2];
-
-extern void *Geometry_FindMaterialNodeOrParent(MaterialTreeNode **root, u32 materialKey);
 
 extern float g_fullFixedMatrixElement5ConversionConstants[2];
 

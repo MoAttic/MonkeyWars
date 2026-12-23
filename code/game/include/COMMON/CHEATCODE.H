@@ -15,8 +15,6 @@ struct CheatCode {
 struct MenuPointerEntry;
 struct MenuPointerEntry {
     void *ptr;
-#line 15
-    s32 pad[3];
 };
 
 typedef signed int ( *MenuChoiceEventHandler)(void *, signed int, signed int, signed int, signed int);

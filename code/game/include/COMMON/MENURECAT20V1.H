@@ -30,12 +30,6 @@ struct NameEditMenuContext;
 struct NameSpinnerEntry;
 typedef struct NameSpinnerEntry NameSpinnerEntry;
 
-struct LocalizedInputState;
-struct LocalizedInputState {
-    u8 reserved[0x1809];
-    u8 language;
-};
-
 extern float g_multiplayerNameCursorWidthScale;
 
 struct StyleMultiDrawNameCursor;
@@ -49,9 +43,6 @@ struct Spinner;
 
 struct NameSpinnerMenu;
 typedef struct NameSpinnerMenu NameSpinnerMenu;
-
-struct LocalizedInputState;
-typedef struct LocalizedInputState LocalizedInputState;
 
 
 struct PlayerNameTextEntry;

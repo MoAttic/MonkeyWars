@@ -5,53 +5,15 @@
 #include "TYPES.H"
 #include "COMMON/ACTIVE.H"
 #include "COMMON/ITEMRECAT20V1.H"
-struct MatchTimeSettingView;
-struct MatchTimeSettingView {
-    char pad0[0x24];
-    s8 timeSetting;
-};
-
-struct MatchTimeSettingView;
-typedef struct MatchTimeSettingView MatchTimeSettingView;
-
-struct MatchResultsRulesView;
-typedef struct MatchResultsRulesView MatchResultsRulesView;
-
-struct MatchResultsRulesView;
-struct MatchResultsRulesView {
-    char pad0[0x14];
-    f32 timeLeft;
-    char pad18[0x98 - 0x18];
-    s32 lastStanding;
-};
-
-struct MatchResultsGameSettingsView;
-struct MatchResultsGameSettingsView {
-    char pad0[0xCAC];
-    MatchTimeSettingView settings;
-    char padCD1[0x1284 - 0xCD1];
-    MatchResultsRulesView rules;
-};
-
-
 extern void ScenarioSetup_HideResultCatalogueWidgets(void);
 
 
 extern void Frontend_AwardResultMilestones(void);
 
-struct Shared_Rec3;
-struct Shared_Rec3 {
-    char pad0[0x91];
-    u8 flag;
-    u8 rank;
-    char pad93[0x3];
-};
-
 struct StateFrontendUpdatePlayerCountScreen;
 struct StateFrontendUpdatePlayerCountScreen {
     void *menu;
 #line 53
-    char pad4[0x8 - 0x4];
     void *list;
 #line 55
     s32 delay;
@@ -95,19 +57,11 @@ struct MatchScoreScreen {
 
 
 
-struct Shared_Rec3;
-typedef struct Shared_Rec3 Shared_Rec3;
-
 extern void Frontend_AwardResultAchievements(void);
 
 
 
 extern void Frontend_OpenControllerModeResults(void);
-
-
-struct MatchResultsGameSettingsView;
-typedef struct MatchResultsGameSettingsView MatchResultsGameSettingsView;
-
 
 
 extern void Frontend_HideResultBadgeGroup(s32 rootWidgetId);
@@ -120,13 +74,7 @@ extern s32 Frontend_GetMatchEndReason(void);
 extern void Frontend_InitMatchResultsMenu(void);
 
 /* Results-screen group identifiers from each native menu resource set. */
-#if defined(VERSION_DE)
-enum { RESULTS_RANK_GROUP = 612, RESULTS_SECONDARY_GROUP = 617, RESULTS_MENU_SHIFT=-4, RESULTS_RIGHT_ITEM=618 };
-#elif defined(VERSION_EU_X)
-enum { RESULTS_RANK_GROUP = 621, RESULTS_SECONDARY_GROUP = 626, RESULTS_MENU_SHIFT=5, RESULTS_RIGHT_ITEM=627 };
-#else
 enum { RESULTS_RANK_GROUP = 617, RESULTS_SECONDARY_GROUP = 622, RESULTS_MENU_SHIFT=0, RESULTS_RIGHT_ITEM=615 };
-#endif
 #if defined(__has_include)
 #endif
 #endif

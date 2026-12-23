@@ -295,12 +295,7 @@ static inline void hitImpulse(LevelActor *source, LevelActor *target, Shared_Dam
     out->z = 0.0f;
     out->y = 0.0f;
     out->x = 0.0f;
-    /* The de release skips the push when the source has no health left. */
-    if (
-#ifdef VERSION_DE
-        source->behavior.health != 0 &&
-#endif
-        target->kind == 2) {
+    if (target->kind == 2) {
         Graphu64_SubtractVectors(&direction, &source->position0, &target->position0);
         distance = sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
         Graphu64_NormalizeVec3(&direction);
@@ -692,7 +687,7 @@ s32 Events_CanAffectActor(char *actor, char *target)
 #include "TYPES.H"
 #include "COMMON/AIPROFILE.H"
 typedef struct PushStrength { u16 value; u16 pad; } PushStrength;
-typedef struct PushScale { s8 value; u8 pad[3]; } PushScale;
+typedef struct PushScale { s8 value; } PushScale;
 extern f32 k_damageRadiusScale;
 void Events_ComputeRadialImpulse(struct SharedPlayer *actor, u8 *other, PushStrength strength, PushScale scale, CVector3 *out) {
     char frame[16];
@@ -703,11 +698,7 @@ void Events_ComputeRadialImpulse(struct SharedPlayer *actor, u8 *other, PushStre
     radius = (f32)strength.value * k_damageRadiusScale;
     radius *= Events_GetActorSizeScale(other);
     out->x = out->y = out->z = 0.0f;
-#ifdef VERSION_DE
-    if (((LevelActor *)actor)->behavior.health != 0 && *other == 2) {
-#else
     if (*other == 2) {
-#endif
         Graphu64_SubtractVectors(&offset, &actor->actor.position0, &((struct SharedPlayer *)other)->actor.position0);
         distance = sqrtf(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
         Graphu64_NormalizeVec3(&offset.x);

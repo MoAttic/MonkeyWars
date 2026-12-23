@@ -20,8 +20,6 @@ extern struct ControllerProfile g_combinedControllerProfile;
 
 
 
-struct ControllerInputByteStateView;
-typedef struct ControllerInputByteStateView ControllerInputByteStateView;
 
 
 
@@ -46,15 +44,6 @@ extern int Control_IsButtonBSet(struct ControllerProfile *effect);
 
 extern float g_controllerRumbleUpdateInterval;
 
-
-struct ControllerInputByteStateView;
-struct ControllerInputByteStateView {
-    unsigned char padding_0[44];
-    s8 taps;
-    s8 age;
-    s8 repeat;
-    s8 held;
-};
 
 extern void Control_TrackControllerPakChanges(void);
 

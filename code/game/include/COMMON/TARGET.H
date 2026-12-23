@@ -26,20 +26,6 @@ struct Triple;
 
 extern float k_damageSpecialScale;
 
-struct ActorEventsComputeDamageScale;
-struct ActorEventsComputeDamageScale {
-    char pad0[8];
-    CVector3 position;
-    char pad14[0x70 - 0x14];
-    f32 height;
-    char pad74[0x100 - 0x74];
-    s32 flags;
-    char pad104[0x1D8 - 0x104];
-    void *player;
-#line 38
-};
-
-
 struct Body;
 struct Character;
 struct Controller;
@@ -89,7 +75,6 @@ extern float k_damageDefaultScale;
 struct ActorEventsSpawnRiderImpactEffect;
 typedef struct ActorEventsSpawnRiderImpactEffect ActorEventsSpawnRiderImpactEffect;
 
-struct ActorEventsComputeDamageScale;
 struct Carrier;
 
 
@@ -98,9 +83,6 @@ typedef struct EventCallbackEntry EventCallbackEntry;
 
 struct Carrier;
 typedef struct Carrier Carrier;
-
-struct ActorEventsComputeDamageScale;
-typedef struct ActorEventsComputeDamageScale ActorEventsComputeDamageScale;
 
 struct ClipEventTargetView;
 

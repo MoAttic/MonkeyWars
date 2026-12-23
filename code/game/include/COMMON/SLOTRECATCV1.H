@@ -66,20 +66,6 @@ struct Style {
     s32 v[5];
 };
 
-struct UiWidget;
-struct UiWidget {
-    void *parent, *next, *children;
-#line 142
-    char padC[2];
-    u16 type;
-    char pad10[2];
-    u16 flags;
-    char pad14[0x18];
-    s32 words[4];
-    char pad3C[8];
-    s32 extra;
-};
-
 extern s16 Node_GetResourceScreenCount(void);
 
 struct FileHeader;
@@ -101,14 +87,10 @@ struct ArchiveTextureEntry {
 struct ArchiveTextureEntry;
 struct FileHeader;
 struct FileHeader {
-    char pad0[0x25C];
     void *textureEntries;
 #line 175
 };
 
-struct UiWidget;
-typedef struct UiWidget UiWidget;
-enum { UI_WIDGET_HEADER_BYTES = __builtin_offsetof(UiWidget, words) };
 extern void Node_BuildArchiveScreen(s32 index, void *data, s32 bytes);
 #line 179
 

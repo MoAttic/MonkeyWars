@@ -7,22 +7,6 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
-struct WeaponMarkerControllerView;
-struct WeaponMarkerControllerView {
-    char pad0[0x30];
-    void *callback_owner;
-#line 12
-    char pad30[0x130 - 0x30 - sizeof(void *)];
-#line 13
-    f32 timeRemainingB;
-    char pad130[0x148 - 0x130 - sizeof(f32)];
-    f32 timeRemainingA;
-};
-
-
-
-
-
 union PlayerProfileOwnerReference;
 union PlayerProfileOwnerReference {
     s32 v0;
@@ -41,15 +25,6 @@ extern float g_alternateAmmoFirstMessageDuration;
 
 struct ObjectWeaponsNextAvailableWeapon;
 typedef struct ObjectWeaponsNextAvailableWeapon ObjectWeaponsNextAvailableWeapon;
-
-struct WeaponMarkerActorContext;
-struct WeaponMarkerActorContext {
-    char pad0[0x1];
-    u8 stateFlag;
-    char pad1[0x1D8 - 0x1 - sizeof(u8)];
-    void *owner;
-#line 55
-};
 
 extern int g_weaponHandMirrorX;
 
@@ -72,24 +47,7 @@ struct ObjectWeaponsNextAvailableWeapon {
 
 
 
-struct WeaponMarkerControllerView;
-typedef struct WeaponMarkerControllerView WeaponMarkerControllerView;
-
-
-
 extern float g_ammoCostSecondMessageDuration;
-
-
-struct WeaponMarkerActorContext;
-typedef struct WeaponMarkerActorContext WeaponMarkerActorContext;
-
-
-
-struct WeaponAnimationState;
-struct WeaponAnimationState {
-    char pad0[0x168];
-    f32 speed;
-};
 
 extern float g_alternateAmmoSecondMessageDuration;
 
@@ -112,9 +70,6 @@ extern float g_weaponChargeSpinScale;
 
 extern int g_weaponHandMirrorZ;
 
-
-struct WeaponAnimationState;
-typedef struct WeaponAnimationState WeaponAnimationState;
 
 
 

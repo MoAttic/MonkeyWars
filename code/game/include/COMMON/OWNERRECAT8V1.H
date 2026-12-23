@@ -58,14 +58,6 @@ struct MenuOverlayOwnerView {
 #line 54
 };
 
-struct MenuCountedSlotValueArrayView;
-struct MenuCountedSlotValueArrayView {
-    char pad0[__builtin_offsetof(struct Element, defaultFocus) + sizeof(void *)];
-    s32 count;
-    void *shown[4];
-    s32 values[1];
-};
-
 
 
 extern void SmpButton_WrapButtonWidget(s32 widgetId);
@@ -76,9 +68,6 @@ extern void SmpButton_RegisterButtonClass(void);
 struct NodeMenuShowSlotById;
 typedef struct NodeMenuShowSlotById NodeMenuShowSlotById;
 
-
-struct MenuCountedSlotValueArrayView;
-extern s32 SmpOverlay_CountUsedSlots(struct MenuCountedSlotValueArrayView *object);
 
 struct MenuOverlayOwnerView;
 typedef struct MenuOverlayOwnerView MenuOverlayOwnerView;

@@ -4,9 +4,6 @@
 #define COMMON_GEOMETRY_BLEND_AND_INSTANCE_VIEWS_H
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
-struct SharedModelTintMaterial;
-typedef struct SharedModelTintMaterial SharedModelTintMaterial;
-
 struct GeometryModelInstanceEntry;
 struct GeometryModelInstanceEntry {
     void *data;
@@ -45,9 +42,6 @@ struct NodeGeometryGroupModelInstances {
 
 extern void Geometry_BeginModelBatch(void);
 
-struct Material;
-typedef struct Material Material;
-
 extern void Geometry_InvalidateMaterialKeys(void);
 
 struct GeometryModelInstanceEntry;
@@ -60,10 +54,8 @@ extern float g_geometryLightDirectionScale;
 
 
 
-struct Owner104;
-typedef struct Owner104 Owner104;
-
-extern int g_geometryOverrideMaterial;
+struct MeshMaterial;
+extern struct MeshMaterial g_geometryOverrideMaterial;
 
 
 
@@ -77,19 +69,11 @@ extern void *g_opaqueMaterialGroupList;
 extern void *g_translucentMaterialGroupTree;
 extern void *g_translucentMaterialGroupList;
 
-struct Material;
-
-struct Owner104;
-
 extern void Geometry_NoOperation(void);
 
 extern void Geometry_InitializeModelRenderState(void);
 
 extern void Geometry_FlushModelBatch(void);
-
-struct SharedModelTintMaterial;
-
-
 
 struct SceneModelBankView;
 struct ObjectSceneChangeInstanceModel;

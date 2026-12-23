@@ -4,14 +4,6 @@
 #define RENDER_PARTICLE_SPAWNINTERPOLATEDTRAIL_H
 #include "COMMON/PACKEDMESHMATERIAL.H"
 #include "COMMON/SHAREDPLAYER.H"
-struct ObjParticleMarkNearbyObjects {
-    char pad[4];
-    unsigned short flags;
-    char pad6[2];
-    f32 pos[3];
-    char pad14[0x138];
-    short nearbyEffectFlags;
-};
 struct ResourcePayloadSizeView {
     void *payload;
 #line 15

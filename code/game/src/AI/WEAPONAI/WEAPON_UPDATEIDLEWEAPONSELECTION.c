@@ -1,4 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -46,7 +47,7 @@ void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, void *weaponFireSt
 
     audio = &g_gameSettings.counters;
     if ((audio->m_bFragTagOn != 0) &&
-        (((struct Shared_ControlView *)(((SharedPlayer *)actor)->record))->transientFlag != 0)) {
+        (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->fragTagEnabled != 0)) {
 #line 50
         if (((SharedPlayer *)actor)->actionFlags & 0x2000) {
             mode = audio->m_nFragTagSkin;

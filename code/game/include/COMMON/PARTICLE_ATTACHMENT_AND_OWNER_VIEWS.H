@@ -9,19 +9,6 @@
 
 
 
-struct ParticleObjectLinkView;
-struct ParticleObjectLinkView {
-    s8 kind;
-    unsigned char padding_1[23];
-    void *actorDefinition;
-#line 45
-    unsigned char padding_1C[64];
-    s32 flags;
-    unsigned char padding_60[380];
-    s32 reservedWord1DC;
-    unsigned char padding_1E0[4];
-    s32 reservedWord1E4;
-};
 
 
 
@@ -38,13 +25,6 @@ struct ParamsParticleInitializeAttachmentsAndSound {
 
 
 
-struct ParticleKindFlagsView;
-struct ParticleKindFlagsView {
-    unsigned char padding_0[4];
-    u16 modelId;
-    unsigned char padding_6[86];
-    s32 flags;
-};
 
 
 
@@ -55,8 +35,6 @@ struct ParticleKindFlagsView {
 
 
 
-struct ParticleObjectLinkView;
-typedef struct ParticleObjectLinkView ParticleObjectLinkView;
 
 
 
@@ -102,8 +80,6 @@ typedef struct ParticleResourceHandleEntry ParticleResourceHandleEntry;
 
 
 
-struct ParticleKindFlagsView;
-typedef struct ParticleKindFlagsView ParticleKindFlagsView;
 
 
 #if defined(__has_include)

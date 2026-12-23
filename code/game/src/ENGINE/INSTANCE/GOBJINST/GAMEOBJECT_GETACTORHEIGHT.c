@@ -167,14 +167,14 @@ f32 Gobjinst_GetActorRadius(LevelActor *actor)
         resource = ((Resource_u1 *)(((LevelActor *)actor)->definition));
 #line 156
         if (((CollisionShapeResource *)resource)->mode == 2) {
-            a = ((CollisionShapeResource *)resource)->width;
-            b = ((CollisionShapeResource *)resource)->height;
+            a = resource->value20;
+            b = resource->value1C;
             if (!(b <= a)) a = b;
-            b = ((CollisionShapeResource *)resource)->depth;
+            b = resource->value28;
             if (!(a <= b)) b = a;
             return b * g_collisionShapeRadiusScale;
         }
-        return ((CollisionShapeResource *)resource)->height;
+        return resource->value1C;
     case 7:
         return ((Resource_u1 *)(((LevelActor *)actor)->definition))->value1C;
 #line 167

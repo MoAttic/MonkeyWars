@@ -59,17 +59,6 @@ struct CloseAttackBrain {
 
 
 
-struct WheelProbeState;
-struct WheelProbeState {
-    s32 active;
-    char pad4[0x1CC - 4];
-    s32 timer;
-    f32 first[8];
-    f32 second[8];
-    f32 level;
-    char pad214[0x288 - 0x214];
-    s32 ready;
-};
 
 
 

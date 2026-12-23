@@ -4,19 +4,6 @@
 #define FRONTEND_TEXT_RENDER_H
 #include "COMMON/WIDGETRECAT1A.H"
 
-/* Text widget payload following the common widget bounds and transform. */
-typedef struct TextWidget {
-    void *parent, *sibling, *child;
-    s16 id;
-    u16 kind, alphaAndPadding, flags;
-    char pad14[0x18];
-    u8 font, style, fontAlt, styleAlt, fontSelected, styleSelected;
-    u16 align;
-    s32 stringId;
-    void *text;
-#line 14
-} TextWidget;
-
 /* One queued glyph, with resolved position, dimensions and packed colour. */
 typedef struct TextSprite {
     s32 color;

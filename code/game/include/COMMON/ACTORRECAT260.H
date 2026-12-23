@@ -8,11 +8,6 @@
 #include "COMMON/TEXTLAYERMETRICS.H"
 #include "MENU/MENU_BUILD_STATE.H"
 
-struct Leaf;
-struct Leaf {
-    char pad[0x8E];
-    u8 flag;
-};
 
 struct MenuPromptKindView;
 struct MenuRules;

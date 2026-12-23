@@ -11,7 +11,6 @@ extern s32 Simppool_CheckSequencePromptRequest(struct GameSession *request);
 
 struct ResidentSlot {
     s32 overridesDisabled;
-    char pad4[0x21A0 - 0x4];
     s32 reservedWord;
 };
 /* Frontend action mapping selected by g_artsendActionMappingSelection. */

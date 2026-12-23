@@ -23,9 +23,6 @@ extern float g_weaponChargeCooldownLimit;
 
 extern float g_alternateAmmoFirstMessageDuration;
 
-struct ObjectWeaponsNextAvailableWeapon;
-typedef struct ObjectWeaponsNextAvailableWeapon ObjectWeaponsNextAvailableWeapon;
-
 extern int g_weaponHandMirrorX;
 
 
@@ -33,18 +30,6 @@ extern float g_weaponMarkerDeltaScale;
 
 
 extern void Weaponai_InitializeSwitchForSingleRound(void *actor, struct Dest *fireState);
-
-
-struct ObjectWeaponsNextAvailableWeapon;
-struct ObjectWeaponsNextAvailableWeapon {
-    s8 pad603[0x603];
-    s8 values[43];
-    s16 selected;
-};
-
-
-
-
 
 
 extern float g_ammoCostSecondMessageDuration;
@@ -83,9 +68,6 @@ extern float g_ammoCostFirstMessageDuration;
 
 
 
-typedef struct MarkerNode { u8 pad0[0x1214]; s32 active; u8 pad1218[0x264]; s32 extra; u32 matrices[4][16], extraMatrices[4][16]; } MarkerNode;
-typedef struct MarkerActor { u8 pad0[0x1D8]; void *node; } MarkerActor;
-#line 176
 extern s32 g_lightingBufferIndex;
 extern struct UnitVtx g_weaponRedMarkerVertices[];
 extern void Fx_DrawRedParticleQuad(const void *);

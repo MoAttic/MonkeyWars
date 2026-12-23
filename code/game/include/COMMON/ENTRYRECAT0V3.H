@@ -23,7 +23,6 @@ struct NoteState {
     u16 company_code;
     char ext_name[4];
     char game_name[16];
-    char pad[2];
 };
 
 

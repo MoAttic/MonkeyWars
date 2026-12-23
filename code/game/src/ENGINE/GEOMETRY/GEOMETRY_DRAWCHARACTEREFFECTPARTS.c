@@ -20,7 +20,7 @@ extern const f32 g_geometryOpaqueTintAlpha;
 
 /** Draws every part of a model resource in the colours of the shared tint material. */
 void Geometry_DrawSharedMaterialModel(void **resource, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
-    const MeshMaterial *shared = (const MeshMaterial *)&g_tintedModelSharedMaterial;
+    const MeshMaterial *shared = &g_tintedModelSharedMaterial;
     Cache_MarkResourceInUse(0, resource);
     Geometry_DrawResourceParts(resource, matrix, segment, lights, shared->primaryColor, shared->secondaryColor, 0, 0);
 }
@@ -35,7 +35,7 @@ static bool owner_filter(uint32_t mode, uint32_t part, void *context) {
  * mode, skipping parts whose mode bits are all set unless the owner's flag 0x400 is set. The call advances the random
  * stream as the original did. */
 void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 pass) {
-    const MeshMaterial *shared = (const MeshMaterial *)&g_geometryOverrideMaterial;
+    const MeshMaterial *shared = &g_geometryOverrideMaterial;
     Graphu64_NextRandom();
     g_menuModelFillEnabled = 1;
     Cache_MarkResourceInUse(0, resource);
@@ -117,7 +117,7 @@ void Geometry_DrawCharacterParts(void **resource, struct SharedPlayer *owner, vo
  * part by its mode bits.
  */
 void Geometry_DrawCharacterEffectParts(void **resource, struct SharedPlayer *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 pass) {
-    const MeshMaterial *shared = (const MeshMaterial *)&g_tintedModelSharedMaterial;
+    const MeshMaterial *shared = &g_tintedModelSharedMaterial;
     if (matrix == 0) {
         return;
     }
@@ -137,7 +137,7 @@ void Geometry_DrawModelWithSharedMaterial(void **resource, void *matrix, s32 seg
         return;
     }
     Graphu64_NextRandom();
-    shared = (MeshMaterial *)&g_tintedModelSharedMaterial;
+    shared = &g_tintedModelSharedMaterial;
     shared->secondaryColor[0] = 128;
     shared->secondaryColor[1] = 95;
     shared->secondaryColor[2] = 34;

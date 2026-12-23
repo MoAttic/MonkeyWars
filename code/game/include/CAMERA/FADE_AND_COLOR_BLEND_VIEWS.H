@@ -4,10 +4,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 /* XYZ minimum and maximum bounds, copied as a single record. */
 typedef struct ViewFlags { s32 flags; } ViewFlags;
-struct CameraObjectPositionView {
-    char pad0[0x260];
-    struct Triple position;
-};
 /* Color keyframe payload in a 0x64-byte model-section record. */
 typedef struct ColorBlendRecord {
     u8 color[4];

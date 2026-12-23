@@ -5,13 +5,6 @@
 #include "TYPES.H"
 #include "COMMON/LONE/MENU_TINT_ALPHA.H"
 #include "COMMON/ITEMRECAT20V1.H"
-struct Object1C8;
-struct Object1C8 {
-    char pad[0x1C8];
-    s32 first;
-    s32 second;
-};
-
 struct WidgetDescriptor;
 struct WidgetDescriptor {
     short type;
@@ -26,19 +19,7 @@ struct WidgetDescriptor {
     int value;
 };
 
-struct MenuItemVisibilityFlagView;
-struct MenuItemVisibilityFlagView {
-    char pad[0x478];
-    s32 flag;
-};
 
-struct MenuItemVisibilityFlagView;
-
-struct MenuItemFlagsView;
-struct MenuItemFlagsView {
-    char pad[8];
-    u32 flags;
-};
 
 struct WidgetDescriptor;
 struct CMenuItem_t;
@@ -78,55 +59,9 @@ struct MenuItemInputStateView {
     s32 c;
 };
 
-struct HandlersItemsInvokeHandlerAndClearItemState;
-struct HandlersItemsInvokeHandlerAndClearItemState {
-    char pad[0xC];
-    void *callback;
-#line 81
-};
-struct HandlersItemsInvokeHandlerAndClearItemState;
-struct MenuItemCallbackAndStateView;
 struct MenuItemInputStateView;
-struct MenuItemCallbackAndStateView {
-    char pad[0x14];
-    void *handlers;
-#line 88
-    char pad18[0x20 - 0x18];
-    void *state;
-#line 90
-};
-
-struct MenuItemCallbackAndStateView;
-
-struct MenuItemCountView;
-struct MenuItemCountView {
-    char pad[0x1C8];
-    s32 count;
-};
-
-
-struct Object1C8;
 
 struct Shared_HudView;
-
-
-
-
-
-struct MenuResourceItemView;
-struct MenuItemInputStateView;
-struct MenuResourceItemView {
-    char pad0[8];
-    void *resource;
-    char pad10[0x14 - 0x10];
-    void *handlers;
-#line 130
-    char pad18[0x20 - 0x18];
-    void *state;
-#line 132
-};
-
-struct MenuItemCountView;
 
 struct MenuItemOwnerLinkView;
 struct MenuItemOwnerLinkView {
@@ -138,24 +73,10 @@ struct MenuItemOwnerLinkView {
 struct MenuItemOwnerLinkView;
 
 
-struct MenuItemFlagsView;
-typedef struct MenuItemFlagsView MenuItemFlagsView;
-
-
-struct MenuResourceItemView;
 struct ListPakClearMenuItemList;
 struct ListPakClearMenuItemList {
     void *head;
 #line 160
-};
-
-struct MenuItemTargetView;
-struct MenuItemTargetView {
-    s32 pad0;
-    s16 kind;
-    char pad6[0x14 - 6];
-    void *target;
-#line 168
 };
 
 

@@ -1,4 +1,5 @@
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include <stdint.h>
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -48,7 +49,7 @@ s32 CMenuProfile_OpenPrimaryPlayerDialog(void *unused0, PlayerDialogMenuContext 
 
     selectionPlayer = ((SharedPlayer *)(menuContext->selectionPlayer));
 #line 48
-    ((PlayerCharacterKindView *)(selectionPlayer->record))->characterKind = 0;
+    ((Shared_PlayerSettingsRecord *)(selectionPlayer->record))->character = 0;
 #line 50
     Menu_OpenDialog((char *)&(((GameplayCamera *)(selectionPlayer->view)))->messageList, &g_playerMenuDialogTable, ((intptr_t)(selectionPlayer)), selectionPlayer->controller, selectionPlayer->playerIndex);
 #line 51
@@ -69,7 +70,7 @@ s32 CMenuProfile_OpenAlternatePlayerDialog(void *unused0, PlayerDialogMenuContex
 
     selectionPlayer = ((SharedPlayer *)(menuContext->selectionPlayer));
 #line 67
-    ((PlayerCharacterKindView *)(selectionPlayer->record))->characterKind = 0;
+    ((Shared_PlayerSettingsRecord *)(selectionPlayer->record))->character = 0;
 #line 69
     Menu_OpenDialog((char *)&(((GameplayCamera *)(selectionPlayer->view)))->messageList, &g_playerMenuDialogTable, ((intptr_t)(selectionPlayer)), selectionPlayer->controller, selectionPlayer->playerIndex);
 #line 70

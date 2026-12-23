@@ -23,20 +23,6 @@ struct Rotor {
 };
 
 #include "COMMON/SCENE_EFFECT_POOL.H"
-struct Reusable {
-    s32 reservedWord;
-    char pad4[0x10];
-    s32 collisionCounter;
-    char pad18[0x70];
-    s32 reservedWord2;
-    char pad8C[0x10];
-    s32 reservedWord3;
-    char padA0[0x10];
-    s32 reservedWord4;
-    s32 reservedWord5;
-    char padB8[0xC];
-    s32 reservedWord6;
-};
 struct BlockVirtualFreeVirtualRegion {
     s16 type;
     s16 pad;
@@ -47,7 +33,6 @@ struct BlockVirtualFreeVirtualRegion {
 struct PagerState {
     struct PagerCounters counters;
     s16 f20;
-    char pad22[2];
     OSMesgQueue completion; /* pager completion queue, 0x18 bytes at +0x24 (g_resourcePagerCompletionQueue) */
     OSMesg list0Data[33];
     char queue[0x2F0 - 0xC0]; /* dispatcher task record (Vhandler_PagerDispatcherStep) */
@@ -69,7 +54,6 @@ struct PagerState {
     struct Region regions; /* the first page region: ROM pages at source, slot map lookup */
     s16 fD70;
     s16 fD72;
-    char padD74[4];
 };
 extern struct PagerState g_resourcePager;
 struct Block10 {

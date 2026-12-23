@@ -83,7 +83,6 @@ void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active)
     char *object;
     char *entry;
     char *global;
-    char *state;
 
     List_InitializeIntrusive(&pool->m_FreeList, offsetof(SharedPlayer, previousPlayer), offsetof(SharedPlayer, next));
     List_InitializeIntrusive(&pool->m_ActiveList, offsetof(SharedPlayer, previousPlayer), offsetof(SharedPlayer, next));
@@ -120,7 +119,7 @@ void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active)
     }
 
     entry = (char *)&((Shared_Game *)global)->defaults;
-    if (((GameModeEnableView *)(global))->local != 0) {
+    if (((Shared_Game *)(global))->local != 0) {
         if (pool->count <= 0) {
             goto initialized;
         }
@@ -143,7 +142,7 @@ initialize_object:
             }
             owner = ((void *)(((SharedPlayer *)(object))->aiController));
 #line 141
-            ((((SharedPlayer *)(object))->record) = ((Shared_ControlView *)entry));
+            ((((SharedPlayer *)(object))->record) = ((Shared_PlayerSettingsRecord *)entry));
 #line 142
             object_id = ((CPlayerOptions *)(entry))->characterSkin;
             ((SharedPlayer *)(object))->firstHandle = 0;
@@ -201,7 +200,7 @@ initialize_object:
         }
         owner = ((void *)(((SharedPlayer *)(object))->aiController));
 #line 197
-        ((((SharedPlayer *)(object))->record) = ((Shared_ControlView *)entry));
+        ((((SharedPlayer *)(object))->record) = ((Shared_PlayerSettingsRecord *)entry));
 #line 198
         object_id = ((CPlayerOptions *)(entry))->characterSkin;
         ((SharedPlayer *)(object))->firstHandle = 0;
@@ -239,9 +238,8 @@ initialize_object:
     }
 
 initialized:
-    state = (char *)&g_matchRoundCounters;
-    ((PlayerPoolModeStateView *)(state))->fragTagMode = 1;
-    ((PlayerPoolModeStateView *)(state))->ctfMode = 3;
+    g_matchRoundCounters.m_FragTagMode = 1;
+    g_matchRoundCounters.m_CTFMode = 3;
 }
 
 void Player_ResetMenuPool(struct MenuPlayerPoolRecord *record) {
@@ -345,7 +343,7 @@ void Player_InitializePlayerFromRecord(char *player, s32 slot, PlayerSettingsRec
 }
 
 void Player_ActivatePlayerAtSpawn(SharedPlayer *actor, s32 character) {
-    ((struct Part *)(actor->record))->active = 1;
+    ((Shared_PlayerSettingsRecord *)(actor->record))->enabled = 1;
 #line 335
     Player_ResetPlayerForRound(actor, character);
     Actor_RequestActorState(&actor->weapon, &actor->weapon.behavior, 2);

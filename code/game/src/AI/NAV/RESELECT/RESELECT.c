@@ -15,8 +15,7 @@ void ReselectCloseAttack(void *brainAddress) {
     WeightSource *weights;
     s32 selectedState;
     if (Graphu64_NextRandom() % 4 == 1) {
-        weights = (WeightSource *)(&(((ActorDefinitionHeader *)((((SharedPlayer *)(brain->player)))->actor.definition)))->flags);
-#line 19
+        weights = (WeightSource *)((SharedPlayer *)brain->player)->actor.definition;
         selectedState = Reselect_ChooseWeightedAttackBehavior(weights);
         brain->combat = selectedState;
         Scaled_SetBehaviourState(brainAddress, selectedState);

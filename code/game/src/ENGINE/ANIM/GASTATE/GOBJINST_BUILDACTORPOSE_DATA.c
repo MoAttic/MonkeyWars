@@ -1,6 +1,7 @@
 #include "COMMON/OBJRECAT5F14.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/ANIMATION_TRACK.H"
 #include "COMMON/MANAGER.H"
 #include "TYPES.H"
 #include "SCENE/CACHE_ALLOCATEMEMORY.H"
@@ -28,14 +29,14 @@ void Gastate_ResetAnimationReference(void *record) {
 }
 
 void Gastate_ReleaseAnimationResource(void *animationState) {
-    Cache_UnlockResource(0, ((struct CacheResourceNode *)((((struct AnimationResourceHandleView *) ((s8 *) animationState))->resourceHandle))));
+    Cache_UnlockResource(0, ((struct CacheResourceNode *)(((struct Anim *)animationState)->resource)));
 #line 31
-    (((struct AnimationResourceHandleView *) ((s8 *) animationState))->resourceHandle) = 0;
+    ((struct Anim *)animationState)->resource = 0;
 }
 
 s32 Gastate_IsAnimationResourceRetained(void *animationState) {
-    ResourceHandleLinkView *animationRecord = animationState;
-    void *animationResourceHandle = ((void *)(animationRecord->resourceHandle));
+    struct Anim *animationRecord = animationState;
+    void *animationResourceHandle = ((void *)(animationRecord->resource));
 #line 37
     if (animationResourceHandle == 0) {
         return 0;
@@ -67,7 +68,7 @@ s32 Gastate_GetAnimationEventCount(void *animationState) {
 extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
 
 
-void Gastate_InterpolateFrameAngles(AnimRef *animationState, f32 framePosition) {
+void Gastate_InterpolateFrameAngles(struct Anim *animationState, f32 framePosition) {
     s16 *base;
     s32 count;
     s32 currentAngleFrame;
@@ -77,7 +78,7 @@ void Gastate_InterpolateFrameAngles(AnimRef *animationState, f32 framePosition) 
     f32 e_term;
 
     base = (s16 *)((ResidentDataChunk *)GetPackSection(Polytrak2_GetResidentResource(animationState), 0))->data;
-    count = (s16)animationState->count;
+    count = (s16)animationState->frames;
     nextAngleFrame = count - 1;
     currentAngleFrame = (s32) framePosition;
     followingAngleFrame = currentAngleFrame + 1;
@@ -90,7 +91,7 @@ void Gastate_InterpolateFrameAngles(AnimRef *animationState, f32 framePosition) 
 }
 
 s32 Gastate_RequestAnimationResource(void *animationState, void *resourceTable, s32 resourceGroup, s32 animationId) {
-    AnimRef *out = animationState;
+    struct Anim *out = animationState;
     void *resource;
     ResourceEntry *entry;
     u16 value;
@@ -98,7 +99,7 @@ s32 Gastate_RequestAnimationResource(void *animationState, void *resourceTable, 
     s32 resourceBytes;
 
     if (animationId == -1) {
-        ((out->data) = (void *)(0));
+        ((out->resource) = (void *)(0));
 #line 99
         return 0;
     }
@@ -107,7 +108,7 @@ s32 Gastate_RequestAnimationResource(void *animationState, void *resourceTable, 
     resource = Cache_RequestResource(0, key, key, resourceBytes, 4, (uintptr_t)animationState,
 #line 104
                             &Polytrak2_RebuildExpandedAnimationResource, g_animationText, 0);
-    ((out->data) = (resource));
+    ((out->resource) = (resource));
 #line 106
     if (!Gastate_IsAnimationResourceRetained(animationState)) {
         return 0;
@@ -116,10 +117,10 @@ s32 Gastate_RequestAnimationResource(void *animationState, void *resourceTable, 
     resource = Polytrak2_GetResidentResource(animationState);
     entry = GetPackSection(resource, 0);
     value = entry->count;
-    out->id = animationId;
-    out->count = value;
+    out->current = animationId;
+    out->frames = value;
     resource = GetPackSection(resource, 3);
-    out->span = ((ResourceEntry *)GetPackSection(resource, 0))->span;
+    out->length = ((ResourceEntry *)GetPackSection(resource, 0))->span;
     return 1;
 }
 

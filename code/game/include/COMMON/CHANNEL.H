@@ -26,7 +26,8 @@ extern void Gsky_SetShakeChannel(struct Channel *channel, float inputLevel, int 
 
 
 
-extern void Gsky_StartFadeModeOne(char *object);
+struct CCollisionResults;
+extern void Gsky_StartFadeModeOne(struct CCollisionResults *object);
 
 
 struct Channel;
@@ -36,17 +37,6 @@ struct Channel {
     s32 state[3]; /* 0x08..0x10 */
 };
 
-struct Channel;
-struct CameraShakeRecordView;
-struct CameraShakeRecordView {
-    char pad[8];
-    Triple triple;
-    f32 value;
-    struct Channel channels[3];
-};
-
-
-extern void Gsky_InitializeShakeRecord(void *channelRecord);
 
 
 
@@ -56,7 +46,7 @@ extern float k_screenMessageInitialNearestDistance;
 
 extern float k_screenMessageWaveDefault;
 
-extern int Gsky_StartFadeModeTwo(void *outputStorage);
+extern int Gsky_StartFadeModeTwo(struct CCollisionResults *outputStorage);
 
 
 
@@ -64,7 +54,6 @@ extern void Gsky_ActivateMessagePool(struct ScreenMessageOwner *owner, struct Ga
 
 extern void Gsky_ReleaseMessageBuffer(void *bufferOwner);
 
-extern s32 Gsky_UpdateShakeRecord(struct CameraShakeRecordView *waveRecord);
 
 
 
@@ -72,14 +61,6 @@ extern s32 Gsky_UpdateShakeRecord(struct CameraShakeRecordView *waveRecord);
 
 
 
-
-struct Wave;
-struct Wave {
-    s32 kind;
-    char pad4[0xC - 4];
-    f32 amplitude;
-    f32 phase;
-};
 
 extern float k_floorSurfaceDistanceScale;
 
@@ -97,9 +78,6 @@ extern void Gsky_InitializeShakeChannel(void *channelStorage);
 extern float k_screenMessageWavePhaseScale;
 
 
-struct Wave;
-extern f32 Gsky_SampleShakeWave(struct Wave *wave);
-
 struct NodeGskyActivateMessagePool;
 
 extern float k_floorShakeTargetHorizontal;
@@ -108,9 +86,6 @@ extern void Gsky_AllocateMessageBuffer(void *messageBuffer, s32 count);
 
 
 
-
-struct CameraShakeRecordView;
-extern void Gsky_SetShakeRecord(struct CameraShakeRecordView *record, f32 first, f32 second, f32 third, f32 value, s32 mode, Triple triple);
 
 
 extern void Gsky_AllocateScreenMessageStorage(void *screenMessageOwner, int count);

@@ -1,4 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include <stdint.h>
 #include <stddef.h>
 extern void Control_SetProfileMode(void *, int);
@@ -227,7 +228,7 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     } while (--i >= 0);
     if (g_gameSettings.local != 0) {
         if (g_gameControllerMode == 1 && ((SharedPlayer *)actor)->computerControlled == 0) {
-            u32 value = Player_GetLevelProgress(&g_localPlayerProfiles[((SharedPlayer *)actor)->playerIndex], ((AiProfile *)(((SharedPlayer *)actor)->record))->character);
+            u32 value = Player_GetLevelProgress(&g_localPlayerProfiles[((SharedPlayer *)actor)->playerIndex], ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->character);
 #line 249
             ((SharedPlayer *)actor)->laps = ((value & 0xFF) >> 1) + 1;
         }
@@ -258,8 +259,8 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     ((PlayerRoundStats *)((SharedPlayer *)actor)->record)->totals[4] = 0;
     FIELD(u8, ((SharedPlayer *)actor)->record, 141) = 0;
     FIELD(u8, ((SharedPlayer *)actor)->record, 142) = 0;
-    ((AiProfile *)(((SharedPlayer *)actor)->record))->bonus = 0;
-    ((AiProfile *)(((SharedPlayer *)actor)->record))->state90 = 0;
+    ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->fragTagEnabled = 0;
+    ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->assigned = 0;
 #line 280
     ((SharedPlayer *)actor)->trackEventBits = 0;
     Player_ResetRespawnedPlayer((SharedPlayer *)actor);
@@ -269,7 +270,7 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     if (openFlag != 0) {
         char *table;
         if (g_gameSettings.local != 0) {
-            ((AiProfile *)(((SharedPlayer *)actor)->record))->character = 0;
+            ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->character = 0;
 #line 293
             ((SharedPlayer *)actor)->slot = 0;
             ((SharedPlayer *)actor)->roundResetWordA = 1;

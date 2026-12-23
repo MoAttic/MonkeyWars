@@ -2,6 +2,7 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "MENU/BOUND.H"
+#include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
 #include "include_asm.h"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
@@ -53,10 +54,10 @@ void Bound_DrawActorWithMenuLighting(void *first, void *second, void *third) {
     Gobjinst_DrawMaskedModelWithLighting(first, second, third, &g_defaultParticleLighting);
 }
 
-extern void Gobjinst_DrawActorModelWithViewEffects(ObjectItemsDrawActorWithRedMenuEffect *, void *, void *);
-void Bound_DrawActorWithRedMenuEffect(ObjectItemsDrawActorWithRedMenuEffect *object, void *context, void *lookup) {
+extern void Gobjinst_DrawActorModelWithViewEffects(LevelActor *, void *, void *);
+void Bound_DrawActorWithRedMenuEffect(LevelActor *object, void *context, void *lookup) {
  g_menuModelFillEnabled=3;
- object->view[g_lightingBufferIndex]=g_defaultParticleLighting;
+ object->lighting[g_lightingBufferIndex]=g_defaultParticleLighting;
  g_menuModelFillColor[0]=(255.0f);
  g_menuModelFillColor[1]=0;
  g_menuModelFillColor[2]=0;

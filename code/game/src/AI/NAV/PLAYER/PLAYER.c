@@ -34,61 +34,58 @@ void Nav_ResetPlayerState(s32 *state) {
     s32 i;
 
     AiController *ai = (AiController *)state;
-    _Static_assert(sizeof(Brain) == sizeof(AiController), "AI state stride");
-    _Static_assert(__builtin_offsetof(Brain, behaviour) == __builtin_offsetof(AiController, behaviour), "AI behaviour");
     ai->current = ai->previous = ai->fallback = ai->routeGoal = -1;
     ai->mode = 11;
     __builtin_memset(&ai->destination, 0, sizeof ai->destination);
     for (i = 0; i < 4; ++i) ai->queue[i] = -1;
-    ((Brain *)state)->unk1BC = 0xFFFF;
-    ((Brain *)state)->state = 0;
-    ((Brain *)state)->unk1C8 = 0;
+    ai->node1BC = 0xFFFF;
+    ai->handlerIndex = 0;
+    ai->value1C8 = 0;
     ai->candidateCount = 1;
     ai->target = ai->preferred = ai->routeObject = 0;
     ai->routeState = -1;
-    ((Brain *)state)->unk224 = -1;
-    ((Brain *)state)->unk228 = 0;
+    ai->patrolRoute = -1;
+    ai->patrolRoutePosition = 0;
     for (i = 0; i < 10; i++) {
         ai->candidates[i] = 0;
         ai->candidateAccepted[i] = ai->candidateDistances[i] = 0;
     }
-    ((Brain *)state)->unk238 = 0;
+    ai->arrived = 0;
     Scaled_SetBehaviorTable(state, &g_playerDefaultBehaviorTable);
     Scaled_SetBehaviourState(state, 2);
-    ((Brain *)state)->tracking[0] = 0.0f;
-    ((Brain *)state)->w23C = 0;
-    ((Brain *)state)->w240 = 0;
-    ((Brain *)state)->tracking[3] = ((Brain *)state)->tracking[4] = ((Brain *)state)->tracking[1] =
-        ((Brain *)state)->tracking[2] = ((Brain *)state)->tracking[5] = ((Brain *)state)->tracking[6] =
-        ((Brain *)state)->tracking[7] = ((Brain *)state)->tracking[0];
+    ai->aim = 0.0f;
+    ai->fireRequested = 0;
+    ai->actionFlagFrames = 0;
+    ai->speed[2] = ai->speed[3] = ai->speed[0] = ai->speed[1] = ai->targetPosition.x = ai->targetPosition.y =
+        ai->targetPosition.z = ai->aim;
     Nav_ResetWheelProbeState(state);
     Scaled_ResetBehaviorState(state);
     Scaled_ClearAuxiliaryBehaviorState(state);
-    ((Brain *)state)->frames = 0;
-    ((Brain *)state)->visible = 0;
-    ((Brain *)state)->fireTimer = -1;
-    ((Brain *)state)->cooldown = 0;
-    ((Brain *)state)->unk328 = 0;
-    ((Brain *)state)->timer = 0;
-    ((Brain *)state)->unk2E4 = 0;
-    ((Brain *)state)->unk2EC = 0;
-    ((Brain *)state)->unk2E8 = 0;
-    ((Brain *)state)->pattern = 0;
-    ((Brain *)state)->distance = 0;
-    ((Brain *)state)->unk32C = -1;
+    ai->frames = 0;
+    ai->visible = 0;
+    ai->jumpTimer = -1;
+    ai->attackedTimer = 0;
+    ai->lastAttacker = 0;
+    ai->timer = 0;
+    ai->actionDelay = 0;
+    ai->alternateCountdown = 0;
+    ai->actionDuration = 0;
+    ai->pattern = 0;
+    ai->distance2E0 = 0;
+    ai->previousPortalLink = -1;
 }
 
 /* Nav_UpdateComputerPlayerStatus_Player.CPP */
 /* Updates a computer player's brain for the frame: fixes its route start, runs its planner through Scaled_UpdateTargetPitch and its state callback, counts down its cooldown at 0x324, and for a displayed player sets the health meter from its health over the character's maximum (400 for kinds 11 and 12, 300 for 13 and 14, otherwise Player_GetMaxHealth_Player), as a percentage, rescaled for kind 14 by the difficulty g_difficulty; in the tutorial (g_matchRoundCounters) kind 11 also shows the timer and refills its ammunition, then the meter is drawn through OnScreen_SetFirstBarTarget or OnScreen_SetSecondBarTarget; finally it restarts a stalled player (state 0x12) through Scaled_HandlePlayerTimeout. */
 
 
-extern void Scaled_UpdateTargetPitch(Brain *);
+extern void Scaled_UpdateTargetPitch(AiController *);
 extern s32 Player_GetMaxHealth(SharedPlayer *);
 extern void OnScreen_SetSecondBarTarget(char *, s32);
 extern void ContPad_ClearControllerInput(char *);
-extern void Scaled_HandlePlayerTimeout(Brain *);
+extern void Scaled_HandlePlayerTimeout(AiController *);
 
-void Nav_UpdateComputerPlayerStatus(Brain *brain) {
+void Nav_UpdateComputerPlayerStatus(AiController *brain) {
     s32 health;
     s32 maximum;
     f32 meter;
@@ -100,8 +97,8 @@ void Nav_UpdateComputerPlayerStatus(Brain *brain) {
 #line 108
         return;
     }
-    if (brain->route == -1) {
-        brain->route = brain->start;
+    if (brain->previous == -1) {
+        brain->previous = brain->current;
     }
     Scaled_UpdateTargetPitch(brain);
     if (((uintptr_t)(((AiBehaviourEntry *)(brain->behaviour))->update))!= 0) {
@@ -109,8 +106,8 @@ void Nav_UpdateComputerPlayerStatus(Brain *brain) {
         ((void (*)(SharedPlayer *, s32))(((AiBehaviourEntry *)(brain->behaviour))->update))(((SharedPlayer *)(brain->player)), 0);
 #line 116
     }
-    if (brain->cooldown > 0) {
-        brain->cooldown--;
+    if (brain->attackedTimer > 0) {
+        brain->attackedTimer--;
     }
     if (((struct Record *)(((SharedPlayer *)brain->player)->record))->display != 0) {
 #line 121
@@ -152,8 +149,8 @@ void Nav_UpdateComputerPlayerStatus(Brain *brain) {
                     tutorial->m_nBastilleTimer--;
                     ContPad_ClearControllerInput(((SharedPlayer *)brain->player)->tuning);
 #line 153
-                    brain->w23C = 0;
-                    brain->w240 = 0;
+                    brain->fireRequested = 0;
+                    brain->actionFlagFrames = 0;
                 }
                 if (tutorial->m_nBastilleTimer == 0 && ((SharedPlayer *)brain->player)->health > 0) {
 #line 157
@@ -182,8 +179,8 @@ void Nav_UpdateComputerPlayerStatus(Brain *brain) {
 extern CNavData g_navigationGraph;
 float Graphu64_GetPointDistance(void *, void *);
 void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
-f32 Nav_SteerTowardPoint(PlayerAimBrainView *, CVector3 *, f32, f32);
-void Scaled_SetPitchFromAngle(PlayerAimBrainView *, f32);
+f32 Nav_SteerTowardPoint(AiController *, CVector3 *, f32, f32);
+void Scaled_SetPitchFromAngle(AiController *, f32);
 void Portal_DispatchActorBehavior(AiController *);
 NavigationPoint *Portal_GetGraphPoint(CNavData *,s32);
 void *Portal_GetStridedTableEntry(CNavData *,s32);
@@ -514,7 +511,7 @@ void Nav_UpdatePlayerSteering(AiController *controller) {
     }
 }
 
-f32 Nav_SteerTowardPoint(PlayerAimBrainView *, CVector3 *, f32, f32);
+f32 Nav_SteerTowardPoint(AiController *, CVector3 *, f32, f32);
 
 extern f32 g_targetSteeringFallDistance;
 extern f32 g_targetSteeringNegativeFallAngle;
@@ -630,7 +627,7 @@ void Nav_UpdateTargetSteering(AiController *controller) {
 /* Steers a computer player toward a point: measures the heading error to the point through Barrel_GetSignedAngleToPoint plus an offset, wrapped to -pi..pi, and when it exceeds the turn rate in degrees sets the player's steering at 0x69C to full lock beyond 60 degrees or to a half, quarter, eighth or tenth of lock beyond 30, 10 and 4 degrees, in the error's direction; then passes the brain's speed sum (by the player's gear at 0x594) in radians and the turn rate to Scaled_SetPitchFromAngle_Player and returns the heading error. */
 
 extern f32 Barrel_GetSignedAngleToPoint(SharedPlayer *, CVector3);
-extern void Scaled_SetPitchFromAngle(PlayerAimBrainView *, f32);
+extern void Scaled_SetPitchFromAngle(AiController *, f32);
 
 const float g_Nav_SteerAlongRouteConstantWords[9] = {
     5e+01f, 0.26179942f, 0.26179942f, 5e+01f,
@@ -665,7 +662,7 @@ const float g_Nav_UpdateTargetSteeringConstantWords_us_rev1[9] = {
     1.0f,
 };
 #endif
-f32 Nav_SteerTowardPoint(PlayerAimBrainView *brain, CVector3 *target, f32 rate, f32 offset) {
+f32 Nav_SteerTowardPoint(AiController *brain, CVector3 *target, f32 rate, f32 offset) {
     f32 angle;
     f32 direction;
     f32 limit;

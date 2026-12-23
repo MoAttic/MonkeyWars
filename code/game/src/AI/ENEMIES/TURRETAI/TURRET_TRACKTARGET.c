@@ -34,10 +34,10 @@ f32 Graphu64_ApproachValue(f32 current, f32 target, f32 rate);
 
 typedef union NavRider { TurretRiderTargetView target; Rider rider; struct { char pad0[0x9C]; f32 heading; char padA0[0x124-0xA0]; f32 speed; char pad128[8]; CVector3 aim; } nav; } NavRider;
 
-/* Callers reserve a 136-byte result workspace shared by both target searches. */
+/* The result workspace shared by both target searches. */
 static inline void navRotation(CQuatern *q,CVector3 *aim) {
     *q = CVector3_GetDirectionRotation2(aim); }
-typedef union NavResult { Result result; BarrelTargetInfo output; struct { s32 kind; void * target; f32 projection; char padC[0x88-0xC]; } workspace; } NavResult;
+typedef union NavResult { Result result; BarrelTargetInfo output; } NavResult;
 
 static inline void navProject(f32 *matrix,CVector3 *local,CVector3 *out,CVector3 *to,CVector3 *from) { Graphu64_SubtractVectors(local,to,from); Graphu64_TransformDirectionTranspose(matrix,local,out); }
 
@@ -120,7 +120,6 @@ s32 Turret_TrackTarget(NavActor *actor,NavRider *riderState) {
         Graphu64_SubtractVectors(&work.relative.v, &work.destination.v, &work.origin.v);
         desiredSpeed = Graphu64_GetVerticalAngle(&work.relative.v.x);
         aimError = Barrel_GetSignedAngleToPoint(&actor->actor,work.destination.v);
-        work.result.workspace.projection = aimError;
         if (work.result.result.distance <= turret->range) {
             fireCone = turret->m_FireAngle * heightScale;
             if (aimError < 0.0f) {

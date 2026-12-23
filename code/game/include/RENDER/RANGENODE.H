@@ -16,20 +16,7 @@ struct SceneEffect;
 struct RangeNode;
 typedef struct RangeNode RangeNode;
 
-struct Blast;
-typedef struct Blast Blast;
-
 extern float k_teamClipFlagFortyScale;
-
-struct EventCounterActorView;
-struct EventCounterActorView {
-    u8 kind;
-    char pad1[0x100 - 1];
-    s32 flags;
-    char pad104[0x1D8 - 0x104];
-    void *owner;
-#line 37
-};
 
 struct Limit;
 typedef struct Limit Limit;
@@ -38,16 +25,6 @@ extern void Events_IgnoreEvent(int unusedActor, int unusedEvent, int unusedValue
 
 struct EventCounterParameters;
 typedef struct EventCounterParameters EventCounterParameters;
-
-struct EventCounterActorView;
-typedef struct EventCounterActorView EventCounterActorView;
-
-struct Blast;
-struct Blast {
-    char pad0[0xC];
-    s32 radius;
-    s32 damage;
-};
 
 extern void Events_IncrementNearbyPlayerCounter(void *actor, void *player, s32 event, CVector3 unusedPosition, ContactEffectStyle blastParamsBits);
 
@@ -58,10 +35,6 @@ struct ParamsEventsStartActorEmitter {
     u8 scale;
     u8 pad;
 };
-
-struct EventMaskActorView;
-typedef struct EventMaskActorView EventMaskActorView;
-
 
 extern float k_eventUpperHeightRange;
 
@@ -103,18 +76,6 @@ struct Kind {
 };
 _Static_assert(sizeof(struct Kind) == 16, "pack record");
 struct Kind;
-struct EventMaskActorView;
-struct EventMaskActorView {
-    u8 type;
-    u8 pad1[0x17];
-    void *kind;
-#line 115
-    u8 pad1C[0xB4];
-    s32 value;
-    u8 padD4[0xA8];
-    u32 mask;
-};
-
 struct Filter;
 struct Filter {
     u8 type;

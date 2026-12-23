@@ -241,17 +241,17 @@ void Fx_AddParticleRibbonSamples(ParticleRibbonStorageView *ribbonWorld, Shared_
     f32 local[16];
     f32 scale;
     f32 zero;
-    ParticleRibbonNodeView *node;
+    ItemMenuRenderNode *node;
 
-    node = ((ParticleRibbonNodeView *)(ribbonWorld->ribbonStorage));
+    node = ((ItemMenuRenderNode *)(ribbonWorld->ribbonStorage));
 #line 286
     if (node != 0) {
         zero = 0.0f;
         do {
-            if (((Shared_Particle *)(node->samples))== particle &&
+            if (((Shared_Particle *)(node->object)) == particle &&
 #line 290
-                node->time > zero &&
-                node->time > zero) {
+                node->value > zero &&
+                node->value > zero) {
                 Graphu64_ConvertMatrixToFloat(local, packedMatrixWords);
                 scale = g_particleRibbonActorScale;
                 if (((EffectEntry *)(particle->desc))->rangeModeFlag != 0) {
@@ -262,7 +262,7 @@ void Fx_AddParticleRibbonSamples(ParticleRibbonStorageView *ribbonWorld, Shared_
                 Graphu64_ClampMatrixToFixedRange(local);
                 Fx_AppendRibbonSegment(ribbonWorld, node, local);
             }
-            node = ((ParticleRibbonNodeView *)(node->next));
+            node = ((ItemMenuRenderNode *)(node->next));
 #line 302
         } while (node != 0);
     }

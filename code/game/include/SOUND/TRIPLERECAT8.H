@@ -9,15 +9,6 @@ struct ActorSurfaceSampleVector;
 typedef struct ActorSurfaceSampleVector ActorSurfaceSampleVector;
 
 
-struct InstanceItemValueView;
-struct InstanceItemValueView {
-    unsigned char kind;
-    char pad[0x33];
-    void *value;
-#line 17
-    unsigned flags;
-};
-
 extern int InstHdr_GetTypeOneItemValue(void *actorStorage);
 
 
@@ -33,13 +24,7 @@ struct ActorSurfaceSampleVector {
     f32 c;
 };
 
-struct ActorSurfaceKeyView;
 struct StateFlags;
-struct ActorSurfaceKeyView {
-    char pad[0x14];
-    void *key;
-#line 47
-};
 
 extern s32 InstHdr_IsActorControllerActive(char *actor);
 

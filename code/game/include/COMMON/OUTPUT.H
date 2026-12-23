@@ -84,8 +84,6 @@ struct CCollisionResults {
 
 extern float g_collisionCylinderRangeMargin;
 
-struct Reusable;
-typedef struct Reusable Reusable;
 
 extern f32 g_collisionBounceOrientationDampingBase;
 extern f32 g_collisionBounceRemainingFractionBase;

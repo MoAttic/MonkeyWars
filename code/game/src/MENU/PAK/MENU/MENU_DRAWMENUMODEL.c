@@ -73,24 +73,10 @@ void Menu_DrawLayeredMenuText(LayeredText *source, MenuOptionBox *position, Menu
 typedef struct PakModelDefinition {
     s32 kind, model, variant;
     CVector3 offset, scale;
-    u8 reserved24[8];
     f32 rotationSpeed;
 } PakModelDefinition;
-typedef struct PakModelEntry {
-    u8 reserved0[8];
-    u32 flags;
-    u8 reservedC[8];
-    void *definition;
-    u8 reserved18[8];
-    void *state;
-} PakModelEntry;
-typedef struct PakModelContext {
-    s16 selection;
-    u8 reserved2[0x2E];
-    f32 fade, alpha;
-    u8 reserved38[8];
-    void *screen;
-} PakModelContext;
+#include "MENU/MENU_BUILD_STATE.H"
+#include "COMMON/MENU_ITEM_METRICS.H"
 extern s32 g_lightingBufferIndex, g_hudReferenceViewportWidth, g_gameLoopFrameCount;
 extern f32 literals_Scene_GetPlatformRoutePoint;
 extern u8 Bound_DrawActorWithRedMenuEffect[], Bound_DrawActorWithMenuLighting[];
@@ -105,8 +91,8 @@ extern void Scene_ChangeInstanceModel(void *, u8 *, s32, s32);
 extern void Gobjinst_RotatePoseMatrixBuffers(u8 *);
 extern void Gobjinst_UpdateActorRootDisplacement(u8 *);
 extern void Gobjinst_DrawVisibleCachedActor(void *object, void *camera);
-static inline PreviewWidget *pakLoadModel(PakModelEntry *entry, s32 id, s32 variant) {
-    MenuCharacterPreviewState *owner = ((MenuCharacterPreviewState *)(entry->state));
+static inline PreviewWidget *pakLoadModel(MenuBuildEntry *entry, s32 id, s32 variant) {
+    MenuCharacterPreviewState *owner = entry->extra;
     PreviewWidget *source = (PreviewWidget *)Scene_FindActorDefinition(&g_world, id, variant);
     if (source == 0) {
         owner->active = 0;
@@ -125,10 +111,7 @@ static inline PreviewWidget *pakLoadModel(PakModelEntry *entry, s32 id, s32 vari
     return &owner->model;
 }
 /* Draws a menu entrys 3D preview model: scales it to the menu screen, loads and places the model once,n GAPS-TRIAGE.md HANDOFF.md PLAN-100.md STATUS.md TOOL-GAPS.md TOOLING-INTERIM-HANDOFF.md TYPES-PLAN.md __pycache__ archive attic attic-local backups batch-run-2.log batch-run-3.log batch-run-4.log batch-run-5.log batch-run-6.log batch1-run.log batch_cycle.sh check-batch1.log cmp cmp_acluster-34.out cmp_acluster-5C.out cmp_acluster-60.out cmp_acluster-A8.out cmp_acluster-c494-v2.out cmp_acluster-c494-v3.out cmp_acluster-c494.out cmp_acluster-d1342.out cmp_acluster-da5c2.out cmp_ceb0_reconcile.err cmp_ceb0_reconcile.json cmp_ceb0_reconcile2.out corpus cycle2.log cycle3.log cycle6.log dashboard exp gate gen_data_candidates.py gh-cred.sh gh-out gh-work ghidra-proj ghidra_12.1.4_PUBLIC_20260921.zip ghscripts handoff-archive-2026-10-12-0315.md handoff-archive-2026-10-12-1015.md handoff-archive-2026-10-12-1240.md handoff-archive-2026-10-12-1415.md handoff-archive-2026-10-12-1735.md handoff-archive-2026-10-12-1850.md handoff-archive-2026-10-12-2155.md harvest-ledger.tsv harvest_loop.py landings.tsv lanes logs makecheck-0013.log makecheck-gate2.log next.json night.log night.sh noc-free.json orch parked.txt plan_gen.py queue ref snapshots span_map.py state structs sub_acluster-D134.out sub_acluster-c494.out sub_acluster-c494b.out sub_acluster-c494c.out sub_acluster1.out t_1FD8.s t_8020.s types-census view-debt.txt work pulses the global opacity, picks the selected or idle update for the cursors row, then draws it. */
-typedef struct PakMenuCursor {
-    s32 selection;
-} PakMenuCursor;
-void Menu_DrawMenuModel(PakModelEntry *entry, PakMenuCursor *cursor, void *unused, PakModelContext *context) {
+void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, void *unused, MenuBuildState *context) {
     CVector3 zero;
     CVector3 offset;
     CVector3 placed;
@@ -141,21 +124,21 @@ void Menu_DrawMenuModel(PakModelEntry *entry, PakMenuCursor *cursor, void *unuse
     f32 ratioY;
     f32 wobble, opacity;
     memset(&zero, 0, 12);
-    selectedWidget = ((MenuCharacterPreviewState *)(entry->state));
+    selectedWidget = ((MenuCharacterPreviewState *)(entry->extra));
     if (selectedWidget == 0) return;
     widget = selectedWidget;
-    def = ((PakModelDefinition *)(entry->definition));
+    def = ((PakModelDefinition *)(entry->resource));
     draw = &widget->actor;
     if (widget->active == 0) return;
     {
         /* The preview owns one projection per lighting buffer and no separate modelview: its view is the identity. */
         static const float preview_modelview[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
                                                     0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
-        const float *projection = (const float *)&((MenuModelScreen *)(context->screen))->matrices[g_lightingBufferIndex];
+        const float *projection = (const float *)&((MenuModelScreen *)(context->context))->matrices[g_lightingBufferIndex];
         if (R_ViewSet(0, projection, preview_modelview) < 0) return;
     }
     {
-        MenuModelScreen *screen = ((MenuModelScreen *)(context->screen));
+        MenuModelScreen *screen = ((MenuModelScreen *)(context->context));
         ratioX = screen->width / (f32)g_hudReferenceViewportWidth;
         ratioY = screen->height;
         scaled.x = def->scale.x * ratioX;
@@ -170,18 +153,18 @@ void Menu_DrawMenuModel(PakModelEntry *entry, PakMenuCursor *cursor, void *unuse
     }
     offset = def->offset;
     offset.y = offset.y - widget->size * scaled.y * 0.8f;
-    Graphu64_TransformPoint(&((MenuModelScreen *)(context->screen))->camera, &offset, &placed);
+    Graphu64_TransformPoint(&((MenuModelScreen *)(context->context))->camera, &offset, &placed);
     if (link != 0 && !(entry->flags & 0x2000000)) {
         Gobjinst_InitializeActor(draw, -1, def->kind, g_defaultCameraSurfaceType, link, -1, 0,
-                         ((MenuModelScreen *)(context->screen))->heading + RW_PI_F6, placed, 0,
+                         ((MenuModelScreen *)(context->context))->heading + RW_PI_F6, placed, 0,
                          def->scale, zero);
         Gobjinst_DispatchActorTypeUpdate(draw);
         entry->flags |= 0x2000000;
     }
     wobble = sinf((f32)(u32)((u32)g_gameLoopFrameCount * 10U) * (RW_PI_F6 / 180.0f)) + 1.0f;
-    opacity = context->fade * context->alpha;
+    opacity = context->openA * context->openB;
     g_menuTintAlpha = (s32)(opacity * (wobble * 50.0f + 50.0f));
-    if (context->selection == cursor->selection) {
+    if (context->selected == cursor->entryIndex) {
         ((draw->behavior.draw) = (Bound_DrawActorWithRedMenuEffect));
 #line 211
     } else {
@@ -209,7 +192,7 @@ void Menu_DrawMenuModel(PakModelEntry *entry, PakMenuCursor *cursor, void *unuse
     draw->position0 = placed;
     draw->behavior.previousPosition = placed;
     Geometry_BeginModelBatch();
-    Gobjinst_DrawVisibleCachedActor(draw, ((MenuModelScreen *)(context->screen)));
+    Gobjinst_DrawVisibleCachedActor(draw, ((MenuModelScreen *)(context->context)));
     Geometry_FlushModelBatch();
 }
 
@@ -243,7 +226,7 @@ static inline void initializeMenuEntry(MenuBuildEntry *entry, MenuBuildItem *def
     ((entry->menu) = (menu));
     if (menuItemExtraSize(definition) != 0) {
         ((entry->extra) = (*extra));
-        if (definition->type == 3) ((struct MenuItemVisibilityFlagView *)*extra)->flag = 1;
+        if (definition->type == 3) ((MenuCharacterPreviewState *)*extra)->active = 1;
         *extra += menuItemExtraSize(definition);
     }
 }
@@ -251,7 +234,7 @@ static inline void initializeMenuEntry(MenuBuildEntry *entry, MenuBuildItem *def
    the private blocks packed after the entry array, stores the arguments, resets the eight highlight
    vertices of both banks from the default corner table, clears the input words, runs the definition's setup
    callback and then the setup callback of every entry whose item asks for one (flag 0x4000000). */
-void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefinition *definition, intptr_t value18, intptr_t value1C, PakMenuInputStateView *input, intptr_t value24, MessageList *owner) {
+void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefinition *definition, intptr_t value18, intptr_t value1C, struct ControllerProfile *input, intptr_t value24, MessageList *owner) {
     u8 *extra;
     MenuBuildEntry *entry;
     s32 i, bank;
@@ -298,7 +281,7 @@ void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefin
     }
     input->buttons = 0;
     input->pressedButtons = 0;
-    input->history1 = 0;
+    input->history[1] = 0;
     Menu_StopMenuPulse(menu);
     Menu_StartMenuPulse(menu);
     if (((void (*)(MenuBuildState *, MessageList *))(definition->initialize)) != 0) ((void (*)(MenuBuildState *, MessageList *))(definition->initialize))(menu, owner);

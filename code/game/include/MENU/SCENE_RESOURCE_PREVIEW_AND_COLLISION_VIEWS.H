@@ -22,12 +22,6 @@ struct ItemsPendingState {
     s32 firstPendingEntries;
     s32 secondPendingEntries;
 };
-struct SceneLightLoadView {
-    char pad0[0x1B2B0];
-    void *light;
-#line 26
-    s16 dir[3];
-};
 struct SceneGridCellLoadView {
     char pad0[0x30];
     s32 key;
@@ -39,41 +33,6 @@ struct SceneGridCellLoadView {
 struct Node_Items_FindPlacedObjectsByKey {
     s32 index;
     void *previous, *next;
-};
-struct SceneResourceOwnerView {
-    char pad0[0xB8];
-    void *sceneResourceHandle1;
-#line 66
-    void *sceneResourceHandle2;
-#line 67
-    void *sceneResourceHandle3;
-#line 68
-    void *sceneResourceHandle4;
-#line 69
-    void *sceneResourceHandle5;
-#line 70
-    void *sceneResourceHandle6;
-#line 71
-    void *sceneResourceHandle7;
-#line 72
-    void *sceneResourceHandle8;
-#line 73
-    char padD4[0x10];
-    void *sceneResourceHandle9;
-#line 75
-    void *sceneResourceHandle10;
-#line 76
-    void *firstOptionalResource;
-#line 77
-    void *secondOptionalResource;
-#line 78
-    char padF4[0x4];
-    void *thirdOptionalResource;
-#line 80
-    void *sceneResourceHandle11;
-#line 81
-    char pad100[0x1B3FC];
-    IntrusiveList allocations;
 };
 struct ItemsPreviewStateB {
     char pad[0x3C];
@@ -92,16 +51,6 @@ struct ObjA {
     void *block;
 #line 99
     char pad24[0xE8 - 0x24];
-};
-struct ItemsSelectionState {
-    char pad[0x1B2B0];
-    void *input;
-#line 104
-    char pad1b2b4[0x15C];
-    int mode;
-    int active;
-    char pad1b418[0x20];
-    int selection;
 };
 #include "COMMON/SCENE_EFFECT_POOL.H"
 typedef struct CollisionBuildHeader {
@@ -125,14 +74,6 @@ typedef union CollisionBuildMeshHandle {
 typedef struct CollisionBuildVertexList { s32 kind,count; CollisionBuildVertex items[0]; } CollisionBuildVertexList;
 typedef struct CollisionBuildTriangleList { s32 kind,count; CollisionBuildTriangle items[0]; } CollisionBuildTriangleList;
 
-struct ItemsPreviewStateA {
-    char pad0[4];
-    s32 loaded;
-    char pad8[48];
-    s32 directoryKey;
-    char pad3C[8];
-    s32 resourceFlags;
-};
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

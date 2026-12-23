@@ -1,5 +1,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/PLAYER_RECORD_AND_FRAGTAG_VIEWS.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -115,7 +116,7 @@ void Playerai_InitializeLivesAndRespawn(SharedPlayer *player) {
 
     if (g_gameSettings.local != 0) {
         if (g_gameSettings.controllerMode == 1 && player->computerControlled == 0) {
-            player->laps = (unsigned char)Player_GetLevelProgress((char *)&g_localPlayerProfiles[player->playerIndex], ((PlayerCharacterKindView *)(player->record))->characterKind) / 2 + 1;
+            player->laps = (unsigned char)Player_GetLevelProgress((char *)&g_localPlayerProfiles[player->playerIndex], ((Shared_PlayerSettingsRecord *)(player->record))->character) / 2 + 1;
 #line 116
         }
         if (g_gameSettings.controllerMode == 4 && player->computerControlled == 0 && ((Course *)(g_currentStagePreset)) != 0) {
@@ -212,9 +213,9 @@ void Playerai_DrawHudSprite201(char *player, char *view) {
 
 void *Playerai_ResetProfileState(void *actorObject) {
     SharedPlayer *player = actorObject;
-    AiProfile *p = ((AiProfile *)(player->record));
+    Shared_PlayerSettingsRecord *p = ((Shared_PlayerSettingsRecord *)(player->record));
 #line 215
-    p->state90 = 0;
+    p->assigned = 0;
     return p;
 }
 
@@ -250,7 +251,7 @@ void *Playerai_GetEligiblePlayerByIndex(void *playerWorld, u32 eligiblePlayerInd
         actor = (SharedPlayer *)(world->m_ActiveList.head);
         if (actor != 0) {
             do {
-                if ((u8)((struct Shared_ControlView *)(actor->record))->resetFlag == 0) {
+                if ((u8)((Shared_PlayerSettingsRecord *)(actor->record))->assigned == 0) {
                     if (eligibleOrdinal == (s32) eligiblePlayerIndex) {
                         return actor;
                     }
@@ -267,9 +268,9 @@ void Playerai_ClearPlayerResetFlags(char *object) {
     CPlayerPool *world = (CPlayerPool *)object;
     SharedPlayer *record = (SharedPlayer *)(world->m_ActiveList.head);
     while (record != 0) {
-        Shared_ControlView *nested = ((Shared_ControlView *)(record->record));
-        if ((u8)nested->resetFlag == 1) {
-            nested->resetFlag = 0;
+        Shared_PlayerSettingsRecord *nested = ((Shared_PlayerSettingsRecord *)(record->record));
+        if ((u8)nested->assigned == 1) {
+            nested->assigned = 0;
         }
         record = ((SharedPlayer *)(record->next));
     }
@@ -280,7 +281,7 @@ void Playerai_ResetAllPlayerHealth(void *object) {
     SharedPlayer *record = (SharedPlayer *)(world->m_ActiveList.head);
     if (record != 0) {
         do {
-            ((struct Shared_ControlView *)(record->record))->transientFlag = 0;
+            ((Shared_PlayerSettingsRecord *)(record->record))->fragTagEnabled = 0;
             Playerai_InitializePlayerHealth(record);
             record = ((SharedPlayer *)(record->next));
         } while (record != 0);
@@ -292,8 +293,8 @@ s32 Playerai_CountEligiblePlayers(char *object) {
     SharedPlayer *record = (SharedPlayer *)(world->m_ActiveList.head);
     s32 count = 0;
     while (record != 0) {
-        Shared_ControlView *nested = ((Shared_ControlView *)(record->record));
-        if ((u8)nested->resetFlag == 0) {
+        Shared_PlayerSettingsRecord *nested = ((Shared_PlayerSettingsRecord *)(record->record));
+        if ((u8)nested->assigned == 0) {
             count += 1;
         }
         record = ((SharedPlayer *)(record->next));

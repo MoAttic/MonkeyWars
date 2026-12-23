@@ -3,20 +3,6 @@
 #ifndef RENDER_MATERIAL_COLOR_AND_FOG_VIEWS_H
 #define RENDER_MATERIAL_COLOR_AND_FOG_VIEWS_H
 #include "TYPES.H"
-struct Material {
-    u8 pad[6];
-    u8 flags;
-};
-struct Owner104 {
-    char pad0[0x102];
-    unsigned short flags;
-};
-struct SharedModelTintMaterial {
-    s32 flags;
-    u8 padding4[0xC];
-    u8 color[4];
-    u8 fog[4];
-};
 struct QueuedModelInstance {
     void *matrix;
 #line 20

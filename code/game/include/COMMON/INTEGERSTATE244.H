@@ -9,8 +9,6 @@ struct SharedPlayer;
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/LIBSN_AND_RESIDENT_CALLBACKS.H"
-struct PlayerSequenceRunEndStateView;
-typedef struct PlayerSequenceRunEndStateView PlayerSequenceRunEndStateView;
 
 
 
@@ -56,12 +54,6 @@ extern float g_playerLateralLeapDuration;
 
 
 
-struct PlayerSequenceRunEndStateView;
-struct PlayerSequenceRunEndStateView {
-    unsigned char padding_0[572];
-    s32 burstRequest;
-    s32 actionFlagFrames;
-};
 
 extern float g_playerLateralLeapNegativeInputSpeed;
 

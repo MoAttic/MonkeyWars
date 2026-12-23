@@ -5,8 +5,6 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 
-struct WorldSectionResourceView;
-typedef struct WorldSectionResourceView WorldSectionResourceView;
 
 struct WorldSectionCountView;
 
@@ -45,10 +43,6 @@ _Static_assert(offsetof(LightVolumeList, volumes) == 8, "light volume section");
 
 struct VertexColorMeshView;
 
-struct TriggerSoundIdView;
-
-
-struct WorldSectionResourceView;
 
 
 struct TriggerTargetTransformView;
@@ -73,17 +67,7 @@ _Static_assert(offsetof(struct Record14, reserved13) == 0x13, "world trigger rec
 _Static_assert(sizeof(struct Record14) == 20, "world trigger record");
 
 
-struct TriggerActivationView;
-typedef struct TriggerActivationView TriggerActivationView;
-
-
-struct TriggerSoundIdView;
-typedef struct TriggerSoundIdView TriggerSoundIdView;
-
-
 struct TriggerTargetTransformView;
-
-struct TriggerActivationView;
 
 struct Trigger;
 

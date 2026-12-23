@@ -57,7 +57,7 @@ void *Menu_CreateMenuFromParameters(MessageList *owner, MenuBuildState *params) 
     MenuBuildDefinition *list = (MenuBuildDefinition *)(uintptr_t)params->value18;
     intptr_t a;
     intptr_t b;
-    PakMenuInputStateView *c;
+    struct ControllerProfile *c;
     intptr_t d;
     s32 size;
     s32 i;
@@ -67,7 +67,7 @@ void *Menu_CreateMenuFromParameters(MessageList *owner, MenuBuildState *params) 
     if (list != 0) {
         a = list->value;
         b = params->value1C;
-        c = (PakMenuInputStateView *)params->input;
+        c = params->input;
         d = params->value24;
         size = (s32)(sizeof(MenuBuildState) + (size_t)list->count * sizeof(MenuBuildEntry));
         for (i = 0; i < list->count; i++) {

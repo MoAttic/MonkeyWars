@@ -2,6 +2,7 @@
 #define COMMON_FONT_STYLE_AND_GLYPH_OPERATIONS_H
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/OBJRECAT18V6.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 extern void OnScreen_LoadTextTileModeOne(void);
 
@@ -49,7 +50,7 @@ extern float g_onscreenDefaultTextScale;
 
 struct FontStyle;
 struct FontStyle {
-    char pad0[0xA0];
+    Hud bars; /* the tutorial status bars: OnScreen_SetFirstBarTarget and its siblings write them through this global */
     s32 envR;
     s32 envG;
     s32 envB;

@@ -9,7 +9,9 @@ struct Shared_DebugField {
     void *name;
 #line 8
     u32 type;
-    u32 unknown08[3];
+    f32 minimum;
+    f32 maximum;
+    f32 step;
     f32 scale;
     void *get;
 #line 12

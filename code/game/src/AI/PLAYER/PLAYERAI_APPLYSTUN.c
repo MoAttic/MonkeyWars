@@ -5,18 +5,9 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/OBJRECV5.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "WEAPONS/PLAYERAI_APPLYSTUN.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
-
-
-
-/* Fuzzy draft: the other versions' body, not diffed against this version's asm. */
-typedef struct {
-    char pad0[0x98];
-    s32 rule;
-    char pad9C[0xA0 - 0x9C];
-    s32 protect;
-} StunProtectionRules;
 
 
 
@@ -25,7 +16,7 @@ void Playerai_ApplyStun(SharedPlayer *player, f32 amount) {
 
     if (amount != 0.0f && !(75.0f <= player->jumpCooldown) && !(player->shield > 0.0f)
         && !(g_matchRoundCounters.enabled != 0
-            && ((struct Controls *)(player->record))->mode == 11 && g_matchRoundCounters.m_nBastilleShield > 0)
+            && ((Shared_PlayerSettingsRecord *)(player->record))->character == 11 && g_matchRoundCounters.m_nBastilleShield > 0)
 #line 32
         && !(player->fxFlags & 0x8000)) {
         stun = player->jumpCooldown + amount * 15.0f;

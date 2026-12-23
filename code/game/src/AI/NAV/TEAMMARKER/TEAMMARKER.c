@@ -1,4 +1,5 @@
 #include "COMMON/RENDERCOUNTERS.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/GAMEPLAY_REACTION_RULES.H"
@@ -27,7 +28,7 @@ s32 Nav_ShouldSeekUnclaimedTeamMarker(void **controller) {
     if (counters->m_bCTFOn == 0) {
         return 0;
     }
-    if (((struct Shared_ControlView *)(((SharedPlayer *)(*(void **)controller))->record))->transientFlag != 0) {
+    if (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(*(void **)controller))->record))->fragTagEnabled != 0) {
         return 0;
     }
     if (Playerai_FindPlayerWithMarker((char *)&g_gameSession.menu[0]) != 0) {

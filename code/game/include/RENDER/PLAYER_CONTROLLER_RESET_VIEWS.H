@@ -8,9 +8,6 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 
-struct PlayerControllerResetStateView;
-typedef struct PlayerControllerResetStateView PlayerControllerResetStateView;
-
 extern float g_playerInitialAimScale;
 
 struct RouteCursorState;
@@ -30,28 +27,11 @@ struct Cursor {
 
 extern float g_playerInitialMotionScale;
 
-struct PlayerControllerResetStateView;
-struct PlayerControllerResetStateView {
-    unsigned char padding[141];
-    s8 state;
-};
-
 struct Cursor;
 typedef struct Cursor Cursor;
 
 struct RouteCursorState;
 #include "COMMON/ROUTE_CURSOR.H"
-
-typedef struct CompactAnimationState {
-    s32 state;
-    s32 active;
-    u8 reserved8[4];
-    s16 cursor;
-    u8 flags;
-    u8 reservedF[3];
-    s8 clip;
-    u8 reserved13;
-} CompactAnimationState;
 
 void Particle_RetireOwnedActors(void *, void *);
 void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 damageFlags, s32 kind);

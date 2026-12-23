@@ -1,5 +1,6 @@
 #include "COMMON/WORLD.H"
 #include "COMMON/ENTRYRECAT8V4.H"
+#include "COMMON/LIGHT_VOLUME_AND_TRIGGER_VIEWS.H"
 #include "TYPES.H"
 #include "MENU/MENU_PROCESSTRACKITEMEVENTS.H"
 #include "RENDER/GETPACKSECTION.H"
@@ -22,8 +23,8 @@
 
 extern s32 Cinema_IsSequenceActive(void);
 extern void Track_RequestTrackByIds(LevelActor *owner, TrackRequestIds *obj);
-extern void Link_ActivateTrigger(TriggerStateBitDescriptor *item);
-extern void Scene_SetTriggerStateBit(Shared_World *world, TriggerStateBitDescriptor *item, s32 mode);
+extern void Link_ActivateTrigger(Record14 *item);
+extern void Scene_SetTriggerStateBit(Shared_World *world, Record14 *item, s32 mode);
 
 void Menu_ProcessTrackItemEvents(void) {
     Shared_MenuContext *context = g_cinemaSequenceState;
@@ -32,7 +33,7 @@ void Menu_ProcessTrackItemEvents(void) {
     s32 *track;
     TrackTimedItemEvent *entry;
     Shared_World *tables;
-    TriggerStateBitDescriptor *item;
+    Record14 *item;
     s32 n;
     s32 i;
     s32 hit;
@@ -64,26 +65,26 @@ void Menu_ProcessTrackItemEvents(void) {
             continue;
         }
         if (entry[i].side == 0) {
-            item = &(((TriggerStateBitDescriptor *)(tables->recordArray)))[entry[i].index];
+            item = &(((Record14 *)(tables->recordArray)))[entry[i].index];
 #line 66
         } else {
-            item = &(((TriggerStateBitDescriptor *)(tables->alternateRecordArray)))[entry[i].index];
+            item = &(((Record14 *)(tables->alternateRecordArray)))[entry[i].index];
 #line 68
         }
         hit = 0;
-        switch (item->kind) {
+        switch (item->active) {
             case 1:
-                if (item->subkind == 5) {
+                if (item->mode == 5) {
                     hit = 1;
                 }
                 break;
             case 9:
-                if (item->subkind == 4) {
+                if (item->mode == 4) {
                     hit = 1;
                 }
                 break;
             case 10:
-                if (item->subkind == 3) {
+                if (item->mode == 3) {
                     hit = 1;
                 }
                 break;

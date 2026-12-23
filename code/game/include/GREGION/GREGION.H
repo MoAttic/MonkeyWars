@@ -14,7 +14,7 @@ extern void Region_SetNodeGroupFlag(void *modelTreeNode);
 extern void Region_ClearNodeGroupFlag(void *modelTreeNode);
 extern void Region_MarkMatchingNodes(struct ModelTreeNode *modelTreeNode, u16);
 extern void Region_UnmarkMatchingNodes(struct ModelTreeNode *modelTreeNode, u16);
-extern f32 Region_SetMatchingVertexHeights(u16 *, f32, u16);
+extern f32 Region_SetMatchingVertexHeights(struct ModelTreeNode *, f32, u16);
 extern void Region_ExpandPointBounds(f32 *, s32, CVector3 *);
 extern void Region_ComputeHorizontalBounds(void *, s32, void *);
 #endif

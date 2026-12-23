@@ -1,4 +1,5 @@
 #include "PORT/GAME_AUDIO.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -48,13 +49,13 @@ void Player_StartPlayerAnimation(SharedPlayer *animatedPlayer, s32 animationStat
     Player_ResetPlayerWeapons(animatedPlayer);
     if (g_gameSettings.local == 0) {
         modelResource = 102;
-    } else if (g_resultExitPending != 0 && (((Shared_ControlView *)(animatedPlayer->record)))->transientFlag != 0) {
+    } else if (g_resultExitPending != 0 && (((Shared_PlayerSettingsRecord *)(animatedPlayer->record)))->fragTagEnabled != 0) {
 #line 51
         modelResource = g_fragTagModelId;
     } else {
         modelResource = g_characterModelIds[(((ActorDefinitionHeader *)(animatedPlayer->actor.definition)))->character];
 #line 54
-        animatedPlayer->actor.renderPass = (((Shared_ControlView *)(animatedPlayer->record)))->playerId;
+        animatedPlayer->actor.renderPass = (((Shared_PlayerSettingsRecord *)(animatedPlayer->record)))->variant;
 #line 55
     }
     ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, animatedPlayer, modelResource, animatedPlayer->animationId);

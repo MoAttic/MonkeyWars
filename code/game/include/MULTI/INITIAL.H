@@ -5,26 +5,6 @@
 #include "COMMON/PLAYERRECAT64E.H"
 #include "COMMON/ITEMRECAT20V1.H"
 
-struct HolderMultiIsPlayerItemAvailable {
-    char pad[0x1C];
-    void *player;
-#line 9
-    char pad20[0x30 - 0x20];
-    f32 fade;
-    f32 alpha;
-};
-struct MultiplayerAvailabilityItem {
-    s16 availability;
-    u8 pad2[10];
-    void *widget;
-#line 17
-};
-struct MultiplayerItemAvailabilityView {
-    char pad[0x14];
-    s32 resource;
-    void *def;
-#line 22
-};
 struct ControllerPakDialogContext {
     u8 pad0[0x1C];
     s32 player;

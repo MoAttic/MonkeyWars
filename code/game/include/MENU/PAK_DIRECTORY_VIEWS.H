@@ -7,9 +7,6 @@ struct PakDirectoryEntryKindView {
     unsigned char kind;
     unsigned char subtype;
 };
-struct Device {
-    s8 pad0[0x68];
-};
 struct PakDirectory {
     s32 free;
     NoteState notes[16];

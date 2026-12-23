@@ -28,24 +28,16 @@ extern float k_damageSpecialScale;
 
 struct Body;
 struct Character;
-struct Controller;
 struct Controls;
-struct Ctrl;
-struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct Record;
-struct Settings;
 struct Shared_Body;
-struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
-struct Shared_StateInfo;
-struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct PlayerEyePositionView;
 
 struct ActorEventsSpawnRiderImpactEffect;
 
@@ -60,8 +52,6 @@ extern float k_clipEventDefaultScale;
 
 
 
-struct ClipEventTargetView;
-typedef struct ClipEventTargetView ClipEventTargetView;
 
 
 
@@ -84,7 +74,6 @@ typedef struct EventCallbackEntry EventCallbackEntry;
 struct Carrier;
 typedef struct Carrier Carrier;
 
-struct ClipEventTargetView;
 
 struct Vec4s;
 

@@ -364,9 +364,6 @@ typedef struct AudioSynthVoiceAllocatorView AudioSynthVoiceAllocatorView;
 
 typedef signed int ( *WidgetEventHandler)(void *, signed int, signed int, signed int, signed int);
 
-struct Field_f32_10;
-typedef struct Field_f32_10 Field_f32_10;
-
 struct FadedActorRenderView;
 struct FadedActorRenderView {
     char pad0[3];
@@ -453,20 +450,10 @@ typedef struct BoneRotationIndexPair BoneRotationIndexPair;
 struct Node75;
 typedef struct Node75 Node75;
 
-struct TrackAngleKindView;
-struct TrackAngleKindView {
-    char pad0[0x8];
-    char kind;
-};
 
 struct ALMIDIEvent;
 typedef struct ALMIDIEvent ALMIDIEvent;
 
-struct PlayerCharacterKindView;
-struct PlayerCharacterKindView {
-    char pad0[0x80];
-    s8 characterKind;
-};
 
 struct ResourceManagerState;
 struct ResourceManagerState {
@@ -501,11 +488,6 @@ union ObjectLinks4_3 {
 struct ALHeap;
 typedef struct ALHeap ALHeap;
 
-struct ControllerButtonFlagsView;
-struct ControllerButtonFlagsView {
-    char pad0[0xB0];
-    s32 buttons;
-};
 
 
 struct ResourceSmpFlickerCreateFlickerWidget;
@@ -621,18 +603,8 @@ struct Extra {
     f32 scale;
 };
 
-struct Block;
-struct Block {
-    u8 pad000[0x100];
-    s32 flags;
-    u8 pad104[0x1DC];
-    s32 value;
-};
 
-struct Block;
-typedef struct Block Block;
 
-struct MenuControllerSelectionView;
 
 struct Vec3Words;
 struct Vec3Words {
@@ -670,8 +642,6 @@ struct PlayerOptions;
 
 
 
-struct AnimationResourceHandleView;
-typedef struct AnimationResourceHandleView AnimationResourceHandleView;
 
 struct RecGobjinstSampleBoneTranslation;
 typedef struct RecGobjinstSampleBoneTranslation RecGobjinstSampleBoneTranslation;
@@ -686,9 +656,6 @@ struct RecGobjinstSampleBoneTranslation {
 };
 
 
-
-struct HudStatusShared_MatchRules;
-typedef struct HudStatusShared_MatchRules HudStatusShared_MatchRules;
 
 struct PlayerMovementScalarView;
 
@@ -727,28 +694,7 @@ struct ObjRecAt40V1;
 typedef struct ObjRecAt40V1 ObjRecAt40V1;
 
 
-struct PlayerEyePositionView;
-struct PlayerEyePositionView {
-    char pad0[0x128];
-    CVector3 eyePosition;
-};
 
-
-struct ListScreenRecord;
-typedef struct ListScreenRecord ListScreenRecord;
-
-struct ListScreenRecord;
-struct ListScreenRecord {
-    char pad0[0x78];
-    u8 active;
-    char pad79[6];
-    u8 m_nController; /* +0x7F */
-    s8 m_nCharacter; /* +0x80 */
-    u8 variant; /* +0x81: selected costume */
-    char pad82[0xF];
-    u8 m_IsBot;
-    char pad92[0x4];
-};
 
 
 struct MenuLabelPointerView;
@@ -761,15 +707,6 @@ extern IntrusiveList g_spawnedActorList;
 extern float g_motionTrackDecodeRangeStart;
 
 
-struct PulsingMenuSpriteView;
-struct PulsingMenuSpriteView {
-    char pad0[0x14];
-    int spriteResource;
-    char pad14[0x1C - 0x14 - sizeof(int)];
-    int pulsePhase;
-};
-
-
 
 
 struct Object6C;
@@ -780,9 +717,7 @@ struct Object6C {
 
 struct Body;
 struct Character;
-struct Controller;
 struct Controls;
-struct Ctrl;
 struct Mode;
 struct Model;
 struct Mount;
@@ -791,11 +726,8 @@ struct Record;
 struct Rider;
 struct Settings;
 struct Shared_Body;
-struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
-struct Shared_StateInfo;
-struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 
@@ -853,8 +785,6 @@ struct Field_void_4 {
 
 
 
-struct PackedMaterialHalfwordView;
-typedef struct PackedMaterialHalfwordView PackedMaterialHalfwordView;
 
 struct Draw;
 typedef struct Draw Draw;
@@ -908,8 +838,6 @@ typedef struct MenuTextOwnerView MenuTextOwnerView;
 
 
 
-struct PlayerCharacterKindView;
-typedef struct PlayerCharacterKindView PlayerCharacterKindView;
 
 
 struct BoneRotationTrackView;
@@ -923,17 +851,6 @@ struct FrontendTextureTimerEntry {
     s16 unused;
 };
 
-struct Field_Vec_18;
-struct Field_Vec_18 {
-    char pad[0x18];
-    CVector3 value;
-};
-
-struct PackedMaterialHalfwordView;
-struct PackedMaterialHalfwordView {
-    char pad0[0x2];
-    u16 spreadHighWord;
-};
 
 extern int g_primaryRandomSeed;
 
@@ -1018,13 +935,6 @@ struct NodeGskyActivateMessagePool {
 };
 
 
-struct ControllerAxesView;
-struct ControllerAxesView {
-    char pad0[0xC6];
-    s8 x;
-    s8 y;
-};
-
 struct CROMEventEntry_t;
 struct IntPair;
 struct CROMEventEntry_t {
@@ -1062,11 +972,12 @@ struct WeaponInfo {
     void *resource;
 #line 1175
     u16 model;
-    char pad6[2];
+    u16 resourceId;
     s16 capacity;
     char padA[2];
     s16 alternate;
-    char padE[0xA];
+    char pad12[6];
+    u32 flags; /* 1 and 2 pick the weapon from a pickup by hold mode, 8 marks a local only weapon */
     f32 chargeRate; /* 0x18 */
     char pad1C[4];
     void *weaponClass;
@@ -1097,9 +1008,6 @@ struct BoneRotationIndexPair {
 
 struct SpawnedEffectMotionView;
 typedef struct SpawnedEffectMotionView SpawnedEffectMotionView;
-
-struct Field_Vec_18;
-typedef struct Field_Vec_18 Field_Vec_18;
 
 struct ALVoiceConfig_s;
 typedef struct ALVoiceConfig_s ALVoiceConfig_s;
@@ -1134,18 +1042,7 @@ struct GlyphBuffer;
 typedef struct GlyphBuffer GlyphBuffer;
 
 
-struct Part;
-struct Part {
-    char pad[0x78];
-    u8 active;
-};
 
-struct PlayerFrontendCountOpenPlayerSlots;
-struct PlayerFrontendCountOpenPlayerSlots {
-    char pad0[0x78];
-    u8 active;
-    char pad79[0x96 - 0x79];
-};
 
 struct TextEntry;
 struct TextEntry {
@@ -1417,10 +1314,7 @@ struct ActorInstanceHeader {
     s32 remaining[15];
 };
 
-struct SequencePromptRequestView;
-typedef struct SequencePromptRequestView SequencePromptRequestView;
 
-struct SequencePromptRequestView;
 
 
 
@@ -1488,8 +1382,6 @@ typedef struct GameModeEnableView GameModeEnableView;
 struct MatrixF;
 typedef struct MatrixF MatrixF;
 
-struct PlayerEyePositionView;
-typedef struct PlayerEyePositionView PlayerEyePositionView;
 
 struct Access_s32_50;
 typedef struct Access_s32_50 Access_s32_50;
@@ -1524,23 +1416,6 @@ typedef struct Vec3Words Vec3Words;
 
 
 
-struct HudStatusShared_MatchRules;
-struct HudStatusShared_MatchRules {
-    char pad0[0x14];
-    f32 timeLimit; /* +0x14 */
-    char pad18[8];
-    s32 hideHud;
-    s32 teams;
-    char pad28[0x4];
-    s32 teamScores[5];
-    s32 squadScores[5];
-    s32 countRule;
-    char pad58[0x20];
-    s32 squads;
-    char pad7C[0x1C];
-    s32 markers;
-};
-
 struct Shield;
 typedef struct Shield Shield;
 
@@ -1573,8 +1448,6 @@ struct Buf16;
 typedef struct Buf16 Buf16;
 
 
-struct ResourceHandleLinkView;
-typedef struct ResourceHandleLinkView ResourceHandleLinkView;
 
 struct Buf16;
 struct Buf16 {
@@ -1604,8 +1477,6 @@ struct Request {
 };
 
 
-struct ControllerAxesView;
-typedef struct ControllerAxesView ControllerAxesView;
 
 struct AudioVoiceChannelFilterView;
 struct AudioVoiceChannelFilterView {
@@ -1712,15 +1583,6 @@ struct MenuTextOwnerView {
 _Static_assert(sizeof(struct MenuTextOwnerView) == 12, "pack record");
 
 
-struct ResourceHandleLinkView;
-struct ResourceHandleLinkView {
-    char pad0[0x10];
-    void *resourceHandle;
-#line 1925
-};
-
-struct PulsingMenuSpriteView;
-typedef struct PulsingMenuSpriteView PulsingMenuSpriteView;
 
 struct Header;
 typedef struct Header Header;
@@ -1748,12 +1610,6 @@ struct Args {
 };
 
 struct OSThread_s;
-
-struct Field_f32_10;
-struct Field_f32_10 {
-    char pad[0x10];
-    f32 value;
-};
 
 
 
@@ -2006,8 +1862,6 @@ struct ControllerProfile {
 struct Args;
 typedef struct Args Args;
 
-struct TrackAngleKindView;
-typedef struct TrackAngleKindView TrackAngleKindView;
 
 
 
@@ -2036,8 +1890,6 @@ struct Field_void_4;
 typedef struct Field_void_4 Field_void_4;
 
 
-struct MenuControllerSelectionView;
-typedef struct MenuControllerSelectionView MenuControllerSelectionView;
 
 struct ALEvent;
 
@@ -2071,9 +1923,6 @@ struct CacheResourceNode {
 struct TextEntryBufferView;
 typedef struct TextEntryBufferView TextEntryBufferView;
 
-
-struct HudStatusShared_Settings;
-typedef struct HudStatusShared_Settings HudStatusShared_Settings;
 
 
 
@@ -2111,8 +1960,6 @@ struct ScalarPair;
 typedef struct ScalarPair ScalarPair;
 
 
-struct ControllerButtonFlagsView;
-typedef struct ControllerButtonFlagsView ControllerButtonFlagsView;
 
 struct ControllerProfile;
 typedef struct ControllerProfile ControllerProfile;
@@ -2170,7 +2017,6 @@ struct ChoiceMenuState;
 typedef struct ChoiceMenuState ChoiceMenuState;
 
 struct PakControllerRequestView;
-struct ControllerButtonFlagsView;
 
 
 struct Model;
@@ -2185,27 +2031,6 @@ struct ArchiveTextureDataEntryView {
     char rest[20];
 };
 
-struct HudStatusShared_Settings;
-struct HudStatusShared_Settings {
-    s32 flags;
-    s32 selection;
-    char pad8[0x5];
-    u8 trialKind;
-    char padE[0x8];
-    u8 hudFade;
-    char pad17[0x6];
-    u8 hudShown;
-    char pad1E[0xB2];
-    ListScreenRecord roster[8];
-    char pad580[0x1];
-    u8 language;
-    char pad582[0x32];
-    s32 state;
-    char pad5B8[0x20];
-    HudStatusShared_MatchRules rules;
-    char pad674[0xC];
-    s32 humanWon;
-};
 
 
 extern int g_controllerPakState[];
@@ -2221,11 +2046,6 @@ extern int g_geometryOpaqueRenderMode;
 struct CROMEventEntry_t;
 typedef struct CROMEventEntry_t CROMEventEntry;
 
-struct AnimationResourceHandleView;
-struct AnimationResourceHandleView {
-    char pad0[0x10];
-    void *resourceHandle;
-};
 
 
 

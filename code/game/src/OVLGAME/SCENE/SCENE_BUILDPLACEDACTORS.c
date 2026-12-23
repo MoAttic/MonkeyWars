@@ -421,7 +421,6 @@ extern void Cache_ReleaseResource(void *, void *); /* extern */
 
 /* Loads a selected resource into the shared buffer and releases the temporary allocation. */
 
-struct ItemsPreviewStateA;
 
 /* extern */
 extern s32 Control_IsSnapshotActive(void); /* extern */

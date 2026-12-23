@@ -164,8 +164,8 @@ void Playerai_EnterStoppedSequenceState(void *player, void *body) {
     }
 }
 
-void Playerai_OffsetActorForState15(SharedPlayer *player, Object126 *positionedObject) {
-    Object126 *object;
+void Playerai_OffsetActorForState15(SharedPlayer *player, struct LevelActor *positionedObject) {
+    struct LevelActor *object;
     f32 angle;
     f32 object_angle;
     f32 sine;
@@ -175,15 +175,15 @@ void Playerai_OffsetActorForState15(SharedPlayer *player, Object126 *positionedO
     player->actor.behavior.cueTimer = k_playerState15EffectValue;
     if (player->previousActionState == 15) {
         object = positionedObject;
-        object_angle = object->angle;
+        object_angle = object->yaw;
         angle = g_playerForceMarkerTilt;
         sine = sinf(object_angle + angle);
-        cosine = cosf(object->angle + angle);
+        cosine = cosf(object->yaw + angle);
         sine *= g_playerForceMarkerBasisScale;
         cosine *= g_playerForceMarkerBasisScale;
-        object->x += sine;
-        object->y += cosine;
-        object->angle += player->kickPitch;
+        object->position1.x += sine;
+        object->position1.z += cosine;
+        object->yaw += player->kickPitch;
         player->kickPitch = 0.0f;
     }
 }

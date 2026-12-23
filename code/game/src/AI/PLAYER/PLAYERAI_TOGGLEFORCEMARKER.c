@@ -10,6 +10,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "TYPES.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 
@@ -34,19 +35,16 @@ void Player_TransformPointByViewOrOwnerMatrix(void *player, CVector3 *point) {
     CVector3 input;
     MatrixF matrix;
     CVector3 *input_ptr;
-    MatrixF *matrix_ptr;
+    void *matrix_ptr;
 
     SharedPlayer *object = player;
-    PlayerForceMarkerMatrixView *owner;
+    GameplayCamera *camera = object->view;
 
     input = *point;
     input_ptr = &input;
-    matrix_ptr = ((MatrixF *)(object->view));
-#line 44
 
-    if (matrix_ptr != 0) {
-        owner = (void *)matrix_ptr;
-        matrix_ptr = &owner->viewMatrix;
+    if (camera != 0) {
+        matrix_ptr = camera->viewOrient;
     } else {
         Player_BuildPlayerViewTransform(player, &matrix);
         matrix_ptr = &matrix;

@@ -10,9 +10,9 @@
 
 void Nav_InitCarrierRoute(AiTarget *aiTarget) {
     AiController *controller;
-    controller = ((AiController *)(((SharedPlayer *)(aiTarget->player))->aiController));
+    controller = ((AiController *)(((SharedPlayer *)(((LevelActor *)aiTarget)->behavior.animation))->aiController));
 #line 13
-    ((CloseAttackBrain *)controller)->state = 0;
+    controller->handlerIndex = 0;
     Scaled_ResetBehaviorState(controller);
     controller->behaviorResetFlag = 0;
 }
@@ -32,7 +32,7 @@ void Nav_FollowMarkerCarrierRoute(AiTarget *aiTarget) {
     AiController *controller;
     void *v0;
 
-    controller = ((AiController *)(((SharedPlayer *)(aiTarget->player))->aiController));
+    controller = ((AiController *)(((SharedPlayer *)(((LevelActor *)aiTarget)->behavior.animation))->aiController));
 #line 35
     v0 = Playerai_FindPlayerWithMarker(&g_gameSession.menu[0]);
     if (v0 == 0 || v0 != ((void *)(controller->player))) {
@@ -40,7 +40,7 @@ void Nav_FollowMarkerCarrierRoute(AiTarget *aiTarget) {
         Scaled_SetBehaviourState(controller, 2);
         return;
     }
-    controller = ((AiController *)(((SharedPlayer *)(aiTarget->player))->aiController));
+    controller = ((AiController *)(((SharedPlayer *)(((LevelActor *)aiTarget)->behavior.animation))->aiController));
 #line 41
     Nav_RunBehaviorHandler(controller);
     Scaled_DistanceToNode(controller, controller->mode);

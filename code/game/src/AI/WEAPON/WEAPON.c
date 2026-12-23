@@ -117,8 +117,8 @@ s32 Weapon_IsSpecialSwitchGroup(s32 weaponType) {
 extern void *g_weaponLockedNoticeTextEu[];
 extern void *g_weaponLockedNoticeTextEuX[];
 extern s32 Player_GetProfileAchievementFlag(Profile *, s32);
-extern s32 Player_GetPlayerIndex(Shared_MenuData *, SharedPlayer *);
-extern void Gsky_PostTargetedScreenMessage(Shared_MenuObject *, void *, char *, intptr_t, f32);
+extern s32 Player_GetPlayerIndex(void *, SharedPlayer *);
+extern void Gsky_PostTargetedScreenMessage(void *, void *, char *, intptr_t, f32);
 
 s32 Weapon_CheckProfileFirePermission(SharedPlayer *pThis) {
     s32 result;
@@ -169,7 +169,7 @@ extern int Player_GetPlayerIndex(void *, SharedPlayer *);
 extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, float);
 
 int Weapon_CheckSinglePlayerFirePermission(SharedPlayer *player) {
-    SettingsE *rules;
+    Shared_Game *rules;
     int result;
 
     if (player->jumpCooldown > 0.0f) {
@@ -179,7 +179,7 @@ int Weapon_CheckSinglePlayerFirePermission(SharedPlayer *player) {
         return 1;
     }
     rules = &g_gameSettings;
-    if (rules->players != 1) {
+    if (rules->controllerMode != 1) {
         return 1;
     }
     result = Player_GetProfileAchievementFlag((char *)&g_localPlayerProfiles[player->playerIndex], player->selectedWeapon);
@@ -187,9 +187,9 @@ int Weapon_CheckSinglePlayerFirePermission(SharedPlayer *player) {
         G_SoundFlat(3405);
         if (((uintptr_t)(player->view))!= 0) {
 #line 184
-            Gsky_PostTargetedScreenMessage((char *)rules - (((char *)&((Shared_MenuData *)0)->game - (char *)0) - ((char *)&((Shared_MenuData *)0)->object - (char *)0)), ((void *)(player->view)), ((void *)(g_weaponLockedNoticeText)),
+            Gsky_PostTargetedScreenMessage(g_gameSession.players, ((void *)(player->view)), ((void *)(g_weaponLockedNoticeText)),
 #line 185
-                          Player_GetPlayerIndex((char *)rules - ((char *)&((Shared_MenuData *)0)->game - (char *)0), player), g_weaponPermissionNoticeDuration);
+                          Player_GetPlayerIndex(&g_gameSession.menu[0], player), g_weaponPermissionNoticeDuration);
         }
     }
     return result;
@@ -668,7 +668,7 @@ void Weapon_UpdateSpecialFireAndAmmo(void *weaponActor, void *attack) {
     value = g_weaponActionRecords[idx].action;
 
     if (((SharedPlayer *)(actor))->jumpCooldown <= 0.0f) {
-        if ((((struct Ctrl *)(((SharedPlayer *)actor)->record))->flag == 0 ||
+        if ((((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->fragTagEnabled == 0 ||
 #line 630
              g_gameSettings.counters.m_bFragTagOn == 0) &&
             (((SharedPlayer *)(actor))->inputFlags & 0x4000)) {

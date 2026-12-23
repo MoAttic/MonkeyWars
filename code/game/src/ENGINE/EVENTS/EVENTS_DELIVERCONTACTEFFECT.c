@@ -7,11 +7,6 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "SYSTEM/CONTACT_EFFECT.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
-typedef struct ContactNode ContactNode;
-struct ContactNode {
-    u8 pad0[0x16E0];
-    void *next; /* 0x16E0 */
-};
 static inline void dispatchEffect(void *object, void *source, s32 effect, CVector3 position, ContactEffectStyle style) {
     if (((uintptr_t)(g_effectCallbackFlags[effect].handler))!= 0) {
 #line 17
@@ -30,7 +25,7 @@ void Events_DeliverContactEffect(void *target, void *source, s32 effect, s32 unu
     LevelActor *actor;
     LevelActor *objects;
     void *other;
-    ContactNode *node;
+    SharedPlayer *node;
     Shared_World *world = &g_world;
     if (world->mode != 4 && (g_effectCallbackFlags[effect].flags & 0x10) == 0) {
         return;
@@ -49,8 +44,8 @@ void Events_DeliverContactEffect(void *target, void *source, s32 effect, s32 unu
                 dispatchEffect(other, source, effect, position, style);
             }
         }
-        for (node = ((ContactNode *)(g_transientPlayerList)); node != 0; node = ((ContactNode *)(node->next))) {
-            if ((void *)node != target && (char *)&((SharedPlayer *)node)->weapon != target) {
+        for (node = ((SharedPlayer *)(g_transientPlayerList)); node != 0; node = ((SharedPlayer *)(node->next))) {
+            if ((void *)node != target && (char *)&node->weapon != target) {
                 dispatchEffect(node, source, effect, position, style);
             }
         }
@@ -63,12 +58,12 @@ void Events_DeliverContactEffect(void *target, void *source, s32 effect, s32 unu
                 dispatchEffect(other, source, effect, position, style);
             }
         }
-        node = ((ContactNode *)(g_transientPlayerList));
+        node = ((SharedPlayer *)(g_transientPlayerList));
         while (node != 0) {
-            if ((void *)node != target && (char *)&((SharedPlayer *)node)->weapon != target) {
+            if ((void *)node != target && (char *)&node->weapon != target) {
                 dispatchEffect(node, source, effect, position, style);
             }
-            node = ((ContactNode *)(node->next));
+            node = ((SharedPlayer *)(node->next));
         }
     }
 }

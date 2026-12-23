@@ -185,7 +185,6 @@ typedef struct Root752C Root752C;
 struct TexturedRibbonOwnerView;
 typedef struct TexturedRibbonOwnerView TexturedRibbonOwnerView;
 
-struct ParticleRibbonNodeView;
 
 extern float g_particleRibbonActorScale;
 
@@ -285,8 +284,6 @@ struct Particle;
 
 
 
-struct ParticleRibbonNodeView;
-typedef struct ParticleRibbonNodeView ParticleRibbonNodeView;
 
 struct ParticleRibbonLifetimeView;
 typedef struct ParticleRibbonLifetimeView ParticleRibbonLifetimeView;

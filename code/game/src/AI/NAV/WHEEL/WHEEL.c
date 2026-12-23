@@ -179,23 +179,23 @@ void Wheel_PrepareProbeSegments(AiController *controller) {
 void Wheel_MeasureWheelReach(SharedPlayer *player, s32 wheel);
 void Wheel_MeasureWheelClearance(SharedPlayer *player, s32 wheel);
 
-int Wheel_AdvanceWheelProbe(WheelProbeClipState *p) {
+int Wheel_AdvanceWheelProbe(AiController *p) {
     if (p == 0) {
         return 1;
     }
-    if (((uintptr_t)(p->clip))== 0) {
+    if (((uintptr_t)(p->player))== 0) {
 #line 176
         return 1;
     }
-    if (p->frame < 8) {
-        Wheel_MeasureWheelReach(((SharedPlayer *)(p->clip)), p->frame);
+    if (p->wheelProbeFrame < 8) {
+        Wheel_MeasureWheelReach(((SharedPlayer *)(p->player)), p->wheelProbeFrame);
 #line 180
-        Wheel_MeasureWheelClearance(((SharedPlayer *)(p->clip)), p->frame);
+        Wheel_MeasureWheelClearance(((SharedPlayer *)(p->player)), p->wheelProbeFrame);
 #line 181
-        p->frame++;
+        p->wheelProbeFrame++;
         return 0;
     }
-    p->frame = 0;
+    p->wheelProbeFrame = 0;
     return 1;
 }
 
@@ -247,8 +247,3 @@ int Wheel_PreviousDirectionSector(int sector) {
     }
     return result;
 }
-
-#if defined(VERSION_US)
-char s_WheelSFXMAG60RText[12] =
-    "SFX_MAG_60_R";
-#endif

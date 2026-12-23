@@ -96,7 +96,7 @@ s32 CPolyCollision_TraceCylinderFaces(ActorMotion *ray, LevelActor *platform, vo
     radius = (((struct PlatformHeightView *)(platform->definition)))->cylinderRadius + ray->radius;
     if ((ray->velocity.x != 0.0f) || (ray->velocity.z != 0.0f)) {
         *contactPolygon = 3;
-        hitFound = CCollision_TestRayCylinder(ray, point, radius, ((struct PlatformActivityPhaseView *) corners)->top, ((struct PlatformActivityPhaseView *) corners)->bottom, 1, contactPolygon, 1);
+        hitFound = CCollision_TestRayCylinder(ray, point, radius, ((RayCornerBounds *) corners)->corners[0].y, ((RayCornerBounds *) corners)->corners[4].y, 1, contactPolygon, 1);
     }
     if (ray->velocity.y > 0.0f) {
         *contactPolygon = 2;

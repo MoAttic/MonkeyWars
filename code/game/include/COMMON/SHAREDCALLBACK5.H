@@ -120,7 +120,8 @@ typedef struct AiController {
     s32 routeState; /* 0xBC */
     u8 padC0[0xF0];
     CVector3 home; /* 0x1B0 */
-    u8 pad1BC[0x14];
+    u8 pad1BC[0x10];
+    s32 wheelProbeFrame; /* 0x1CC: next wheel ray Wheel_AdvanceWheelProbe measures */
     f32 reach[8]; /* 0x1D0: free distance along each wheel ray (Wheel_MeasureWheelReach) */
     f32 clearance[8]; /* 0x1F0: ground found along each wheel ray (Wheel_MeasureWheelClearance) */
     f32 length; /* 0x210: wheel ray length */
@@ -132,7 +133,8 @@ typedef struct AiController {
     s32 handlerIndex; /* 0x220 */
     u8 pad224[8];
     s32 goal; /* 0x22C: the roaming goal node */
-    u8 pad230[8];
+    s32 combat; /* 0x230: combat sub-state */
+    u8 pad234[4];
     s32 arrived;
     s32 fireRequested; /* 0x23C */
     s32 actionFlagFrames; /* 0x240 */
@@ -153,7 +155,10 @@ typedef struct AiController {
     s32 pitchSearchStep;
     void *preferred;
 #line 153
-    u8 pad290[0x54];
+    u8 pad290[0x48];
+    s32 timer; /* 0x2D8: frames until the strafe pattern is re-rolled */
+    s32 pattern; /* 0x2DC: strafe pattern */
+    s32 distance2E0; /* 0x2E0: chase distance */
     s32 actionDelay; /* 0x2E4 */
     s32 actionDuration; /* 0x2E8 */
     s32 alternateCountdown; /* 0x2EC */
@@ -167,8 +172,8 @@ typedef struct AiController {
     s32 kindFourLinkActive; /* 0x30C */
     s32 holdMovement; /* 0x310 */
     s32 linkTraversalPhase; /* 0x314 */
-    s32 reservedWord; /* 0x318 */
-    s32 reservedWord1; /* 0x31C */
+    s32 frames; /* 0x318: frames spent in the behavior */
+    s32 visible; /* 0x31C: the target was in sight at the last check */
     s32 jumpTimer; /* 0x320: frames until the next jump */
     s32 attackedTimer; /* 0x324: set to 500 when hit, counts down */
     void *lastAttacker;

@@ -411,15 +411,6 @@ typedef struct AimGlobals { void *head; char pad4[0x1281]; u8 enabled; } AimGlob
 #line 715
 extern f32 Playerai_GetObjectOwnerHeight(struct SharedPlayer *);
 
-typedef struct ThrowDefinition { s32 kind; } ThrowDefinition;
-typedef struct ThrowState { u32 flags; s32 active; char pad08[0x2C]; s8 kind, timer; } ThrowState;
-typedef struct ThrowActor {
-    u8 category;
-    char pad01[0x17];
-    void *definition;
-#line 721
-    f32 vx, vy, vz; char pad28[0x148]; ThrowState state;
-} ThrowActor;
 typedef struct ThrowPosition {
     char pad00[8]; CVector3 pos; char pad14[0x58]; f32 angle;
 } ThrowPosition;
@@ -427,19 +418,6 @@ extern f32 g_playerHeavyThrowShakeStrength;
 extern f32 g_playerLightThrowShakeStrength;
 extern void Gsky_StartScaledShake(char *, f32, f32, f32, f32, s32, CVector3);
 
-typedef struct PowerHudAnimation {
-    void *object;
-    s32 pad4, state;
-    f32 padC, x, y;
-#line 738
-    char pad18[0x20]; s32 last;
-} PowerHudAnimation;
-typedef struct PowerHudPlayer {
-    char pad0[0x5F4]; s16 first, second, third;
-    char pad5FA[0x34]; s16 weapon;
-    char pad630[0x7FC]; PowerHudAnimation a,b,c;
-    char padEE0[0x4D8]; s32 refreshA,refreshB,refreshC;
-} PowerHudPlayer;
 extern s32 Frontend_GetScreenMode(void);
 extern s32 Playerai_GetSelectedAmmoIcon(void *);
 extern s32 OnScreen_StartMoverScript(void *,s32 *);

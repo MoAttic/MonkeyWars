@@ -13,7 +13,7 @@
 #include "PORT/HUD_ANCHOR.H"
 #include "debug/dbg_probe.h"
 
-void Playerai_DrawAmmoCounters(PowerHudPlayer *player, GameplayCamera *view) {
+void Playerai_DrawAmmoCounters(SharedPlayer *player, GameplayCamera *view) {
     f32 sx,sy,numberScale,offset,halfWidth,x,y;
     /* The counters are placed from the view's left edge (((SharedPlayer *)player)->hudMovers[0].x * sx + ((GameplayCamera *)view)->viewLeft). */
     HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT);

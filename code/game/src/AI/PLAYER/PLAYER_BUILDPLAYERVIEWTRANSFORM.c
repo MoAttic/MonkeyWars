@@ -73,11 +73,11 @@ extern s32 Control_IsStartPressed(struct ControllerProfile *);
 extern s32 Menu_CountLiveNodes(void *head);
 extern void TeamSelect_EmptyWeaponWheelHook(void);
 
-extern void Playerai_UpdateRoundLimits(WorldWeaponsUpdateWorldPlayers *);
-extern void Player_UpdateFragTagSelection(WorldWeaponsUpdateWorldPlayers *);
-extern void Player_ReleaseWaitingPlayer(WorldWeaponsUpdateWorldPlayers *);
+extern void Playerai_UpdateRoundLimits(CPlayerPool *);
+extern void Player_UpdateFragTagSelection(CPlayerPool *);
+extern void Player_ReleaseWaitingPlayer(CPlayerPool *);
 
-void Player_UpdateWorldPlayers(WorldWeaponsUpdateWorldPlayers *world) {
+void Player_UpdateWorldPlayers(CPlayerPool *world) {
     f32 frameTime;
     SharedPlayer *player;
     Rules *rules;

@@ -3,6 +3,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/SELF.H"
+#include "COMMON/SHAREDCALLBACK5.H"
 #include "TYPES.H"
 #include "AI/NAV/NAV_UPDATERANGEDCOMBAT.H"
 #include "AI/NAV/NAV_UPDATECLOSECOMBAT.H"
@@ -75,7 +76,7 @@ void Nav_UpdateRangedCombat(SharedPlayer *actor) {
         if (mine && !theirs) {
             Scaled_SetBehaviourState(brain,12);return;
         }
-        route = ((struct BrainNavUpdateVisiblePursuit *)(targetActor->aiController))->route;
+        route = ((AiController *)(targetActor->aiController))->current;
 #line 75
         if (navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(routes, route)) & 0x400) {
             ((brain->target) = (void *)(0));
@@ -246,7 +247,7 @@ void Nav_UpdateCloseCombat(SharedPlayer *actor) {
             Scaled_SetBehaviourState(brain, 12);
             return;
         }
-        route = ((struct BrainNavUpdateVisiblePursuit *)(target->aiController))->route;
+        route = ((AiController *)(target->aiController))->current;
 #line 223
         if (navigation_point_flags((NavigationPoint *)Portal_GetGraphPoint(routes, route)) & 0x400) {
             ((brain->target) = (void *)(0));
@@ -389,7 +390,7 @@ halt:
 
 
 void Nav_UpdateVisiblePursuit(SharedPlayer *actor) {
-    BrainNavUpdateVisiblePursuit *brain;
+    AiController *brain;
     s32 mine;
     SharedPlayer *target;
     s32 node;
@@ -398,7 +399,7 @@ void Nav_UpdateVisiblePursuit(SharedPlayer *actor) {
     s32 roll;
     s32 theirs;
 
-    brain = ((BrainNavUpdateVisiblePursuit *)(((SharedPlayer *)(actor->actor.behavior.animation))->aiController));
+    brain = ((AiController *)(((SharedPlayer *)(actor->actor.behavior.animation))->aiController));
 #line 356
     Nav_RunBehaviorHandler(brain);
     if (((uintptr_t)(brain->target))== 0) {
@@ -422,7 +423,7 @@ void Nav_UpdateVisiblePursuit(SharedPlayer *actor) {
         Scaled_SetBehaviourState(brain, 12);
         return;
     }
-    node = ((struct BrainNavUpdateVisiblePursuit *)(target->aiController))->route;
+    node = ((AiController *)(target->aiController))->current;
 #line 374
     if (brain->visible != 0) {
         if (Graphu64_GetSquaredDistance(&target->actor.position0, &((SharedPlayer *)(brain->player))->actor.position0) < 360000.0f) {
@@ -475,16 +476,16 @@ void Nav_UpdateVisiblePursuit(SharedPlayer *actor) {
             ((SharedPlayer *)(brain->player))->strafe = 0.0f;
 #line 413
         }
-        brain->routeNodes[0] = -1;
+        brain->queue[0] = -1;
         Portal_DispatchActorBehavior(brain);
     } else {
         ((brain->target) = (void *)(0));
 #line 418
         Scaled_SetBehaviourState(brain, 2);
     }
-    if (node != brain->node) {
-        brain->node = node;
-        if (Route_GetRouteRelation(&g_navigationGraph, brain->route, node) == 0) {
+    if (node != brain->fallback) {
+        brain->fallback = node;
+        if (Route_GetRouteRelation(&g_navigationGraph, brain->current, node) == 0) {
             ((brain->target) = (void *)(0));
 #line 424
             Scaled_SetBehaviourState(brain, 2);
@@ -493,7 +494,6 @@ void Nav_UpdateVisiblePursuit(SharedPlayer *actor) {
 }
 
 /* 802106E0_14.CPP */
-#if !(defined(VERSION_DE))
 void Nav_InitPursuitStrafe(void *closeAttackActor) {
     SharedPlayer *actor = closeAttackActor;
     SharedPlayer *level1 = ((SharedPlayer *)(actor->actor.behavior.animation));
@@ -511,4 +511,3 @@ void Nav_InitPursuitStrafe(void *closeAttackActor) {
     r2 = Graphu64_NextRandom();
     inner->pattern = r2 % 2;
 }
-#endif

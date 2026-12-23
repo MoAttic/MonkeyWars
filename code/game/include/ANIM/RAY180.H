@@ -10,26 +10,11 @@
 #include "COMMON/MOTION_STEP.H"
 #include "COMMON/OUTPUT.H"
 #include "COMMON/FIELD_VEC_B0.H"
+#include "COMMON/ACTOR_DEFINITION.H"
 struct CCollisionInfo2_t;
 
 struct EntryC;
 typedef struct EntryC EntryC;
-
-struct ElementE8;
-struct ElementE8 {
-    char pad0[0x68];
-    MatrixF transform; /* 0x68 */
-    u8 padA8[0xC];
-    void *resource;
-#line 42
-    Box box;
-    char padD0[0x8];
-    u16 flags;
-    char padDA[0xE];
-};
-
-struct ElementE8;
-typedef struct ElementE8 ElementE8;
 
 struct Hit8;
 struct Hit8 {
@@ -99,13 +84,13 @@ typedef struct Footprint Footprint;
 extern float g_frontPlaneIntersectionInitialFraction;
 
 struct PlatformHeightView;
+/* A cylinder platform definition: the common header, then the first bound and the cylinder radius
+ * (the definition header is 0x18 bytes and the radius sits at 0x1C). */
 struct PlatformHeightView {
-    unsigned char padding_0[28];
+    ActorDefinitionHeader header;
+    f32 boundsA;
     f32 cylinderRadius;
 };
-
-struct ModelF0;
-typedef struct ModelF0 ModelF0;
 
 struct Footprint;
 struct Footprint {
@@ -156,12 +141,14 @@ struct SurfaceHit {
     s32 word10;
     s32 valid; /* 0x14 */
     CVector3 point; /* 0x18 */
-    u8 pad24[0x24];
+    CVector3 otherPoints[3]; /* 0x24: the other three corners of the contact polygon */
     CVector3 normal; /* 0x48 */
     void *input;
 #line 228
     s32 index;
-    u8 pad5C[0x80];
+    Block70 block10C; /* the motion block of the contact */
+    f32 blend;
+    CVector3 interpolated;
 };
 
 /* Keeps a surface hit as the nearest contact of a motion: the last 0x80 bytes of the hit are the motion block, the blend
@@ -174,28 +161,22 @@ static inline void ActorMotion_StoreNearestSurfaceHit(ActorMotion *motion, const
     motion->contactValue = hit->word10;
     motion->contactCount = hit->valid;
     motion->contacts[0] = hit->point;
-    __builtin_memcpy(&motion->contacts[1], hit->pad24, sizeof(motion->contacts[1]) * 3);
+    motion->contacts[1] = hit->otherPoints[0];
+    motion->contacts[2] = hit->otherPoints[1];
+    motion->contacts[3] = hit->otherPoints[2];
     motion->normal = hit->normal;
     motion->hitActor = hit->input;
     motion->blockValue = hit->index;
-    __builtin_memcpy(&motion->block10C, hit->pad5C, sizeof(motion->block10C));
-    __builtin_memcpy(&motion->blend, hit->pad5C + sizeof(motion->block10C), sizeof(motion->blend));
-    __builtin_memcpy(&motion->interpolated, hit->pad5C + sizeof(motion->block10C) + sizeof(motion->blend),
-                     sizeof(motion->interpolated));
+    motion->block10C = hit->block10C;
+    motion->blend = hit->blend;
+    motion->interpolated = hit->interpolated;
 }
-
-
-struct PlatformActivityPhaseView;
-typedef struct PlatformActivityPhaseView PlatformActivityPhaseView;
 
 struct CollisionKindRecord;
 struct CollisionKindRecord {
     u8 pad0[4];
     u16 kind;
 };
-
-struct QueryE0;
-typedef struct QueryE0 QueryE0;
 
 
 
@@ -246,30 +227,6 @@ typedef struct CollisionKindRecord CollisionKindRecord;
 
 extern float g_platformCollisionHeightClearance;
 
-struct QueryE0;
-struct QueryE0 {
-    s32 word0;
-    f32 word4;
-    s32 word8;
-    s32 wordC;
-    s32 word10;
-    s32 word14;
-    CVector3 vectors[4];
-    CVector3 result;
-    void *input;
-#line 311
-    s32 index;
-    u8 pad5C[0x84];
-};
-
-
-struct PlatformActivityPhaseView;
-struct PlatformActivityPhaseView {
-    char pad0[0x4];
-    s32 top;
-    char pad4[0x34 - 0x4 - sizeof(s32)];
-    f32 bottom;
-};
 
 
 
@@ -303,13 +260,6 @@ typedef struct RayCornerBounds RayCornerBounds;
 
 struct CollisionShapeDefinition;
 typedef struct CollisionShapeDefinition CollisionShapeDefinition;
-
-struct ModelF0;
-struct ModelF0 {
-    s32 reservedWord;
-    s32 count;
-    ElementE8 elements[1];
-};
 
 struct Hit8;
 typedef struct Hit8 Hit8;

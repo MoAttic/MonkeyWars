@@ -82,16 +82,6 @@ extern float g_playerTargetFacingBodyYawThreshold;
 
 extern float g_playerTargetFacingYawPeriod;
 
-struct WorldWeaponsUpdateWorldPlayers;
-struct WorldWeaponsUpdateWorldPlayers {
-    char pad0[0x20];
-    void *players;
-#line 148
-    char pad24[0x40 - 0x24];
-    s32 spin;
-};
-
-
 struct Receiver;
 struct Receiver {
     char pad[0x5A4];
@@ -101,21 +91,6 @@ struct Receiver {
 
 
 extern float g_playerMatchCountdownDigitOffsets[2];
-
-struct CPlayerDamageOverTime_t;
-struct CPlayerDamageOverTime_t {
-    char pad0[0x4];
-    f32 m_FramesRemaining;
-    char pad4[0x8 - 0x4 - sizeof(f32)];
-    void *m_pDamageSource;
-#line 171
-#line 172
-    f32 m_TotalDamage;
-    char padC[0x10 - 0xC - sizeof(f32)];
-    f32 m_DamageIssued;
-    char pad10[0x14 - 0x10 - sizeof(f32)];
-    s32 m_bIsInflator;
-};
 
 struct SubActor;
 typedef struct SubActor SubActor;
@@ -166,9 +141,6 @@ struct ViewState {
 
 
 
-struct CPlayerDamageOverTime_t;
-typedef struct CPlayerDamageOverTime_t CPlayerDamageOverTime;
-
 struct Game;
 struct Game {
     s32 state;
@@ -176,9 +148,6 @@ struct Game {
     Rules rules;
 };
 
-
-struct FadeEmitterView;
-typedef struct FadeEmitterView FadeEmitterView;
 
 struct SubActor;
 
@@ -202,12 +171,6 @@ extern float g_playerMatchCountdownCenterXScale;
 struct HudGlobals;
 typedef struct HudGlobals HudGlobals;
 
-struct FadeEmitterView;
-struct FadeEmitterView {
-    char pad0[0x128];
-    Triple position;
-};
-
 struct Body;
 struct Character;
 struct Controller;
@@ -228,7 +191,6 @@ struct Shared_StateInfo;
 struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-struct FadeEmitterView;
 
 struct Game;
 typedef struct Game Game;
@@ -240,9 +202,6 @@ struct TransientPlayerDamagePacket {
 #line 374
     int amount;
 };
-
-struct WorldWeaponsUpdateWorldPlayers;
-typedef struct WorldWeaponsUpdateWorldPlayers WorldWeaponsUpdateWorldPlayers;
 
 struct Stats;
 struct Stats {
@@ -336,9 +295,7 @@ struct Round {
 
 struct SharedPlayer;
 
-#line 587
-typedef struct { u8 pad0[0x20]; void *head; } ForcePlayerList;
-#line 588
+
 typedef struct { u8 pad0[8]; CVector3 position; u8 pad14[8]; CVector3 velocity; u8 pad28[0x14C]; CVector3 direction; } ForceBody;
 
 extern char g_playerRideViewAngleParameters;

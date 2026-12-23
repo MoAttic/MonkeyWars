@@ -29,14 +29,14 @@ extern s32 Scene_GetIndexedModelResource(void *world, s32 type);
 
 extern void Geometry_QueueDirectModel(s32 model, void *transform, void *lighting, s32 flags, s32 materialOverride);
 
-void *Playerai_FindNearestForceMarker(ForcePlayerList *forcePlayerList, void *position) {
+void *Playerai_FindNearestForceMarker(CPlayerPool *forcePlayerList, void *position) {
     CVector3 markerDelta;
     SharedPlayer *node;
     void *bestNode;
     f32 bestDist;
     f32 distSq;
 
-    node = (SharedPlayer *)(((CPlayerPool *)forcePlayerList)->m_ActiveList.head);
+    node = (SharedPlayer *)(forcePlayerList->m_ActiveList.head);
 #line 39
     bestDist = 0.0f;
     bestNode = 0;

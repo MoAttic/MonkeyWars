@@ -148,16 +148,16 @@ static inline void quad_normal(struct Quad *quad) {
 }
 
 void CPlane_BuildTriangleNormal(void *query) {
-    QueryE0 *object = query;
+    Polygon *object = query;
     CVector3 firstEdge;
     CVector3 secondEdge;
     CVector3 *middleVertex;
     CVector3 *outputNormal;
 
-    middleVertex = &object->vectors[1];
-    Graphu64_SubtractVectors(&firstEdge, middleVertex, &object->vectors[0]);
-    Graphu64_SubtractVectors(&secondEdge, &object->vectors[2], middleVertex);
-    outputNormal = &object->result;
+    middleVertex = &object->vertices[1];
+    Graphu64_SubtractVectors(&firstEdge, middleVertex, &object->vertices[0]);
+    Graphu64_SubtractVectors(&secondEdge, &object->vertices[2], middleVertex);
+    outputNormal = &object->normal;
     Graphu64_CrossVectors(outputNormal, &secondEdge, &firstEdge);
     Graphu64_NormalizeVec3(outputNormal);
 }

@@ -9,34 +9,6 @@ extern float g_wheelNegativeAngleWrap;
 
 
 
-struct BrainNavUpdateVisiblePursuit;
-
-struct BrainNavUpdateVisiblePursuit {
-    void *player;
-#line 31
-    s32 route;
-    char pad8[8];
-    s32 node;
-    s32 routeNodes[4]; /* 0x14 */
-    char pad24[0x40];
-    void *target;
-#line 37
-    void *routeObject;
-#line 38
-    char pad6C[0x50];
-    s32 routeState; /* 0xBC */
-    char padC0[0x130];
-    f32 clearance[8]; /* 0x1F0 */
-    char pad210[0x20];
-    s32 combat;
-    char pad234[0xA4];
-    s32 timer;
-    s32 pattern;
-    char pad2E0[0x38];
-    s32 frames;
-    s32 visible;
-};
-
 
 
 
@@ -83,8 +55,6 @@ struct CloseAttackBrain {
 };
 
 
-struct BrainNavUpdateVisiblePursuit;
-typedef struct BrainNavUpdateVisiblePursuit BrainNavUpdateVisiblePursuit;
 
 
 
@@ -101,25 +71,7 @@ struct WheelProbeState {
     s32 ready;
 };
 
-struct SweepHit;
-struct SweepHit {
-    char pad0[0xE4];
-    CVector3 pos;
-    char padF0[0xC];
-    s32 kind;
-};
 
-
-struct WheelProbeClipState;
-struct WheelProbeClipState {
-    void *clip;
-#line 148
-    char pad4[0x1C8];
-    int frame;
-};
-
-struct WheelProbeClipState;
-typedef struct WheelProbeClipState WheelProbeClipState;
 
 
 
@@ -139,8 +91,6 @@ struct LevelActor;
 
 
 
-struct SweepHit;
-typedef struct SweepHit SweepHit;
 
 
 

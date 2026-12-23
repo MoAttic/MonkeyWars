@@ -19,7 +19,7 @@ typedef struct MotionContactResult {
 } MotionContactResult;
 /* The one frame of an actor move: the sweep input, the nearest contact found so far and the ground probe. */
 typedef struct ActorMotion {
-    void *actor; /* the LevelActor or SharedPlayer being moved */
+    LevelActor *actor; /* the actor being moved: a SharedPlayer passes its body actor */
     s32 actorFlags;
     f32 sweepExtentFirst;
     f32 radius;

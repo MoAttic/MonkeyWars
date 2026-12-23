@@ -78,12 +78,12 @@ s32 Playerai_IsPlayerInactive(void *);
 
 
 s32 Player_SetNestedItemFlag(void *unused, MenuBuildState *menu) {
-    ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(uintptr_t)(menu->value1C))->record))->roundEnded = 1;
+    ((Shared_PlayerSettingsRecord *)(menu->selectionPlayer->record))->roundEnded = 1;
     return 1;
 }
 
 s32 Player_RespawnItemPlayer(void *unused0, MenuBuildState *menu) {
-    Player_PlacePlayerForRound((void *)(uintptr_t)menu->value1C);
+    Player_PlacePlayerForRound(menu->selectionPlayer);
     return 1;
 }
 
@@ -161,7 +161,7 @@ void Player_DrawPulsingMenuSprite(MenuBuildEntry *spriteState, CItemInfo *captio
 
 int Player_ResumePlayerFromMenu(int unused, MenuBuildState *menu) {
     CGameStatus *sync = &g_gameSettings.counters;
-    SharedPlayer *player = (SharedPlayer *)(uintptr_t)menu->value1C;
+    SharedPlayer *player = menu->selectionPlayer;
     int team;
 
     if (sync->m_bFragTagOn != 0) {
@@ -182,7 +182,7 @@ s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu) {
     CGameStatus *state;
     s32 respawnFrames;
     s32 roundFinished;
-    SharedPlayer *player = (SharedPlayer *)(uintptr_t)menu->value1C;
+    SharedPlayer *player = menu->selectionPlayer;
     if ((player->computerControlled == 0) && (Playerai_IsPlayerInactive(player) != 0)) {
         respawnFrames = player->lapTimer + 1;
         player->lapTimer = respawnFrames;

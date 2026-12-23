@@ -39,7 +39,7 @@ struct Lookup {
     s32 drawShadow;
     void *camera;
     void *value;
-#line 101
+    IntrusiveList recycled; /* 0x20 */
 };
 
 

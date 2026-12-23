@@ -75,9 +75,12 @@ struct SceneEffect {
     void *counter;
     void *prev;
     void *next;
-    char pad1E0[0x110];
+    char pad1E0[0xBC];
+    CVector3 offset; /* 0x29C */
+    char pad2A8[0x48];
     void *ref;
     unsigned char padding2F4[4];
+    void *child; /* the effect attached to this one */
 };
 
 struct SceneEffect;
@@ -141,12 +144,9 @@ struct EffectSlot {
 };
 struct EffectSlotPool {
     struct EffectSlot slots[EFFECT_SLOTS];
-    void *free;
-#line 150
-    void *head;
-#line 151
-    void *tail;
-#line 152
+    SceneEffect *free;
+    SceneEffect *head;
+    SceneEffect *tail;
 };
 
 struct EffectPoolNode;

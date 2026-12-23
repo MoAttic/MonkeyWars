@@ -40,11 +40,11 @@ void Results_SelectSuggestedTrial(void) {
                 break;
             }
             choice = 0;
-            if ((value = preset->bytes[1]) > 0) {
+            if ((value = preset->header[0]) > 0) {
                 choice = value - 1;
             } else {
                 for (i = 0; i < 3; i++) {
-                    if ((value = (preset->bytes + i)[2]) > 0) {
+                    if ((value = preset->header[i + 1]) > 0) {
                         choice = value - 1;
                         break;
                     }

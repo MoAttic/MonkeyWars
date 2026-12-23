@@ -43,7 +43,7 @@ f32 g_weaponWheelNegativeAnglePeriod = 6.283186f;
 f32 g_weaponWheelScalePoolPrefix[2] = {1.0f, 1.0f};
 Shared_Game g_gameSettings;
 ButtonRemap g_controllerButtonRemap[1] = {{0, 0}};
-void *g_weaponInfoByType[22];
+WeaponRecord *g_weaponInfoByType[22];
 void *g_displayListCursor;
 int UI_ScreenTop(int layer) { (void)layer; return -1; }
 
@@ -105,10 +105,10 @@ static void setup_player(unsigned serial) {
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     for (i = 0; i < 22; ++i) {
         arena.weaponInfo[i].alternate = -1;
-        g_weaponInfoByType[i] = &arena.weaponInfo[i];
+        g_weaponInfoByType[i] = (WeaponRecord *)&arena.weaponInfo[i];
     }
     SharedPlayer *actor = &arena.player;
-    actor->record = &arena.profile;
+    actor->record = (Shared_PlayerSettingsRecord *)&arena.profile;
     actor->controller = &g_controllerProfiles[0];
     arena.input.controller = &g_controllerProfiles[0];
     arena.profile.controlMode = 2;

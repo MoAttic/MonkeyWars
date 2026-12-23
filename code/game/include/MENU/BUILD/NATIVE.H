@@ -24,4 +24,5 @@ typedef struct MenuBuildDefinition {
     s16 x, y, kind;
     u16 reserved1E;
     s32 value;
+    s8 variant; /* the sound option variant a triggered motion reads past the definition */
 } MenuBuildDefinition;

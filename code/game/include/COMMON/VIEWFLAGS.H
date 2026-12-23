@@ -49,6 +49,14 @@ struct CShake_t {
     AxisWave x;
     AxisWave y;
     AxisWave z;
+    CVector3 position; /* 0xA8 */
+    f32 scale; /* 0xB4 */
+    s32 firstValue; /* 0xB8 */
+    f32 firstRate; /* 0xBC */
+    s32 secondValue; /* 0xCC */
+    f32 secondRate; /* 0xD0 */
+    s32 thirdValue; /* 0xE0 */
+    f32 thirdRate; /* 0xE4 */
 };
 
 

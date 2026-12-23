@@ -408,8 +408,8 @@ s32 g_geometryFogEffectEnabled = 1;
 int g_geometryOpaqueRenderMode = -1006632960;
 int g_geometryTranslucentRenderMode = -939524096;
 void *g_cachedCeilingCrossProductNode = 0;
-void *g_regionCachedEdgePolygon;
-void *g_regionCachedNormalPolygon;
+struct Node75 *g_regionCachedEdgePolygon;
+struct Node75 *g_regionCachedNormalPolygon;
 s32 g_sessionUpdateResetFlag = 1;
 u32 g_gameFrameCounter = 0;
 s32 g_lightingBufferIndex = 0;
@@ -686,7 +686,7 @@ u8 g_formatZeroPadding[16] = {
     48, 48, 48, 48, 48, 48, 48, 48,
     48, 48, 48, 48, 48, 48, 48, 48,
 };
-void *g_currentStagePreset;
+struct Preset *g_currentStagePreset;
 s32 g_scenarioArenaSelectionTable[157] = {
     0, 786, 816, 2, 1, 785, 860, 2,
     2, 787, 835, 2, 3, 799, 801, 2,

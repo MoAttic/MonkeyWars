@@ -43,6 +43,23 @@ struct Node438C {
     f32 matrices[2][16]; /* 0x28: double-buffered transforms */
 };
 
+/* One segment of a ribbon trail. Fx_AllocateRibbonSegment and Fx_AppendRibbonSegment return it. */
+struct RibbonSegment {
+    s32 firstWord;
+    void *next;
+    f32 value; /* 0x8 */
+    s32 wordC;
+    CVector3 position; /* 0x10 */
+    f32 scale; /* 0x1C */
+    f32 scaleB; /* 0x20 */
+    f32 scaleC; /* 0x24 */
+    f32 matrices[2][16]; /* 0x28: double-buffered transforms, [0][0] and [1][0] are the fixed matrix words */
+    f32 phase; /* 0xA8 */
+    f32 segmentLength; /* 0xAC */
+    s32 clearedWord; /* 0xB0 */
+};
+typedef struct RibbonSegment RibbonSegment;
+
 struct Node438C;
 
 struct TexturedRibbonOwnerView;
@@ -143,8 +160,7 @@ struct ChildB4 {
     Matrix mat[2];
     f32 fraction; /* 0xA8 */
     f32 length; /* 0xAC */
-    void *attachedEntity;
-#line 142
+    struct Shared_Particle *attachedEntity;
 };
 
 struct Node44;
@@ -155,14 +171,13 @@ struct Node44 {
     void *definition;
 #line 149
     char pc[16];
-    void *attachedEntity;
-#line 151
+    struct Shared_Particle *attachedEntity;
     int p20;
     f32 lifetime;
     char p28[20];
     int flags;
     void *segments;
-#line 156
+    f32 totalLength; /* 0x4C */
 };
 
 struct Node44;

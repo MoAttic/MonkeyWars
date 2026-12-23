@@ -74,6 +74,8 @@ struct PlayerRangedPitchLimits {
     s8 lastEventIndex;
     s8 pitchDivisor;
 };
+/* The ranged pitch limits of a weapon animation (animation pack section): 24 + 3 = 27 bytes. */
+_Static_assert(sizeof(struct PlayerRangedPitchLimits) == 27, "ranged pitch limits record");
 
 extern float g_playerForceMarkerTilt;
 

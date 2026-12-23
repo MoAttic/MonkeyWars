@@ -29,12 +29,12 @@ struct MenuBuildState {
     s16 x, y;
     u16 reserved06;
     void *allocation;
-    void *entries;
+    MenuBuildEntry *entries;
     s32 count;
     void *definition;
     intptr_t value18;
-    intptr_t value1C;
-    void *input;
+    struct SharedPlayer *selectionPlayer;
+    struct ControllerProfile *input;
     intptr_t value24;
     s16 state;
     u16 ownerSlot;

@@ -70,6 +70,8 @@ typedef struct AmmoPickupDefinition {
     s16 slot;
     u8 reservedE[6];
 } AmmoPickupDefinition;
+/* The pickup definition table g_pickupWeaponDefinitions: 20 bytes a row, read from the pack. */
+_Static_assert(sizeof(AmmoPickupDefinition) == 20, "ammo pickup definition record");
 
 
 

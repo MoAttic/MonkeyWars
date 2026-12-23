@@ -33,7 +33,7 @@ extern f32 Gobjinst_GetActorHeight(void *);
    Playerai_EmptyImpactSoundHook that follows. */
 
 
-extern void *g_weaponInfoByType[];
+#include "COMMON/RESOURCELOADSTATE.H"
 
 u8 Playerai_GetImpactSoundEnabled(s32 unused0, s32 soundId) {
     u8 *ptr;

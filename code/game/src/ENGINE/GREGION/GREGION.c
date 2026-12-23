@@ -17,9 +17,9 @@
 /* 8027451C_2.CPP */
 /* Returns the rotation quaternion that tilts the up axis onto a polygon's unit normal (recomputed from its edges into g_regionCachedEdgeCross and normalised into g_regionCachedUnitNormal whenever the polygon differs from the last one, straight up for no polygon), recording the half-angle sine in g_turretAimSine and giving the identity when the normal is vertical. Adapted from Region_GetCachedUpQuatDe with the cached polygon normal of Region_TestPolygonSlopeFlag replacing Graphu64_GetCachedSurfaceNormal and the default normals written through their separate cells. */
 
-extern void *g_regionCachedEdgePolygon;
+extern struct Node75 *g_regionCachedEdgePolygon;
 
-extern void *g_regionCachedNormalPolygon;
+extern struct Node75 *g_regionCachedNormalPolygon;
 
 extern void Graphu64_SubtractVectors(CVector3 *out, CVector3 *a, CVector3 *b);
 

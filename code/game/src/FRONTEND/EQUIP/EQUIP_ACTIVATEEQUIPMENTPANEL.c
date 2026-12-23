@@ -9,7 +9,6 @@
 #include "FRONTEND/EQUIP_ACTIVATEEQUIPMENTPANEL.H"
 #include "COMMON/PLAYERPROFILES.H"
 
-extern void *g_equipmentAndResultsScreen;
 
 
 extern s32 Player_HasProfileUnlockFlag(u8 *profileBytes, s32 unlockIndex);

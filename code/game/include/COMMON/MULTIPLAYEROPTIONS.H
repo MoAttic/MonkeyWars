@@ -100,6 +100,8 @@ struct PlayerGroundContactView {
     char pad30[0x52 - 0x30 - sizeof(f32)];
     u16 flags;
 };
+/* The floor surface record of the level pack (surface pack section), the Shared_Surface layout: 84 bytes. */
+_Static_assert(sizeof(struct PlayerGroundContactView) == 84, "player ground contact record");
 
 extern float g_playerDebugThrowHeadingOffset;
 
@@ -177,6 +179,8 @@ struct PlayerSequenceResourceView {
     char pad100[0x104 - 0x100 - sizeof(f32)];
     f32 scaleZ;
 };
+/* The player sequence resource of the character pack (character pack section): 264 bytes. */
+_Static_assert(sizeof(struct PlayerSequenceResourceView) == 264, "player sequence resource record");
 
 struct PlayerSequenceResourceView;
 typedef struct PlayerSequenceResourceView PlayerSequenceResourceView;

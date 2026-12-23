@@ -6,6 +6,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 
 struct NavigationPlatform;
+struct LevelActor;
 
 typedef struct NavigationBuffer { s32 stride; s32 reserved; u8 data[1]; } NavigationBuffer;
 
@@ -38,8 +39,7 @@ typedef struct NavigationSearchNode {
 #line 35
     s32 ticks; /* 0x38 */
     s32 delay; /* 0x3C */
-    void *platform;
-#line 38
+    struct LevelActor *platform;
     CVector3 endpoint; /* 0x44 */
 } NavigationSearchNode;
 

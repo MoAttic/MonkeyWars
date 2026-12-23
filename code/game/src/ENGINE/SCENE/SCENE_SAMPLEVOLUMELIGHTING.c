@@ -542,7 +542,9 @@ typedef struct LevelChallenge {
     u8 reservedWord;
     u16 weapons[8];   /* 0x6: starting weapon item ids (read by the achieve loadout) */
 } LevelChallenge;
-extern void *g_currentStagePreset;
+/* One row of the per level challenge table (challenge pack section): 6 + 16 = 22 bytes. */
+_Static_assert(sizeof(LevelChallenge) == 22, "level challenge record");
+#include "COMMON/LONE/g_currentStagePreset.H"
 extern ResultsHeadingCharacter g_resultCharacterHeadings[];
 extern char g_levelNameText[];
 extern char g_resultsNameFormat_de[];

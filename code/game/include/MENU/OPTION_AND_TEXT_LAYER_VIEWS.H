@@ -60,6 +60,8 @@ struct TextBoundsRecord23 {
     s32 width;
     s32 height;
 };
+/* The text bounds record of a font resource (font pack section): 36 + 8 = 44 bytes. */
+_Static_assert(sizeof(struct TextBoundsRecord23) == 44, "text bounds record");
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

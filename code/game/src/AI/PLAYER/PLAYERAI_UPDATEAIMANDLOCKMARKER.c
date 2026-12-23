@@ -27,7 +27,7 @@ extern const f32 g_playerAimProbeRadius;
 extern const f32 g_playerAimTargetSpringScale;
 extern const f32 g_playerAimTargetHeightScale;
 extern float g_frameElapsedTime;
-extern void *g_weaponInfoByType[];
+#include "COMMON/RESOURCELOADSTATE.H"
 extern void CopyMatrix(void *, void *);
 void Player_BuildPlayerViewTransform(void *, f32 *);
 void Player_GetPlayerViewTranslation(void *, f32 *);

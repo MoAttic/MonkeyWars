@@ -47,7 +47,7 @@ void Player_ConfigureAndProbeControllerPak(MenuBuildState *menu) {
     } else {
         entries[7].flags &= 0xFEFFFFFF;
     }
-    player = (void *)(uintptr_t)menu->value1C;
+    player = menu->selectionPlayer;
     if (player != 0) {
         controllerIndex = Player_GetPlayerIndex(&g_gameSession.menu[0], player);
     }
@@ -62,7 +62,7 @@ void Player_ConfigureControllerPakMenu(MenuBuildState *menu) {
     s32 controllerIndex;
     MenuBuildEntry *entries = (MenuBuildEntry *)menu->entries;
 
-    player = (void *)(uintptr_t)menu->value1C;
+    player = menu->selectionPlayer;
     g_pakPlayerMessagePending[0] = 0;
     controllerIndex = 0;
     if (player != 0) {

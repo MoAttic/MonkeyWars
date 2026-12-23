@@ -36,6 +36,8 @@ struct OnScreenImageTableView {
     u8 pad2[6];
     ImageTableEntry entries[1];
 };
+/* The on screen image table header and its first row (image table pack section): 8 + 8 = 16 bytes. */
+_Static_assert(sizeof(struct OnScreenImageTableView) == 16, "on screen image table record");
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

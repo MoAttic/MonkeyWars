@@ -147,6 +147,10 @@ typedef struct Shared_World {
     f32 visibilityCellZ;
     s32 visibilityRegionPresent;
     s32 visibilityRegionEnabled;
+    float spawnOffsetX; /* 0x1B614 */
+    float spawnOffsetY; /* 0x1B618 */
+    float spawnOffsetZ; /* 0x1B61C */
+    void *list; /* 0x1B620 */
 } Shared_World;
 extern Shared_World g_world;
 #if defined(__has_include)

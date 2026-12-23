@@ -16,6 +16,8 @@ typedef struct ImageTableEntry {
     s32 offset;
     u8 pad4[4];
 } ImageTableEntry;
+/* One row of an on screen image table (image table pack section): offset word and four bytes. */
+_Static_assert(sizeof(ImageTableEntry) == 8, "image table entry record");
 
 #include "COMMON/VECTOR4F.H"
 
@@ -383,11 +385,13 @@ struct FadedActorRenderView {
 
 struct ResourceSmpFlickerCreateFlickerWidget;
 struct ResourceSmpFlickerCreateFlickerWidget {
-    char pad[3 * sizeof(void *) + 4];
+    char pad[16];
     unsigned char value;
     char pad11[0x1B];
     signed int frame;
 };
+/* The level info section of the level pack (LEVEL_SECTION_INFO), read through its flicker words: 48 bytes. */
+_Static_assert(sizeof(struct ResourceSmpFlickerCreateFlickerWidget) == 48, "level flicker record");
 
 struct Field_s32_2E0;
 
@@ -1521,6 +1525,8 @@ struct ImageHeader {
     unsigned char format;
     char data[1];
 };
+/* The image header of a menu image resource (image pack section): 36 header bytes and the first data byte. */
+_Static_assert(sizeof(struct ImageHeader) == 37, "image header record");
 struct Image;
 struct ImageHeader;
 struct Image {
@@ -1857,6 +1863,7 @@ struct ControllerProfile {
     struct RumbleNodePoolView effectPool; /* 0x140 */
     struct RumbleEffectNode effectNodes[3]; /* 0x16C */
     s32 reset; /* 0x220 */
+    void *resource; /* 0x698 */
 };
 
 struct Args;
@@ -1908,6 +1915,8 @@ struct TrackRequestIds {
     char pad4[0xA - 0x4 - sizeof(unsigned short)];
     unsigned short variantId;
 };
+/* The track request ids of a track pack record: 12 bytes. */
+_Static_assert(sizeof(struct TrackRequestIds) == 12, "track request ids record");
 
 
 

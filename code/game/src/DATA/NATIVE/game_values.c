@@ -2,6 +2,8 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MEMORY_STREAM_BUFFER.H"
 #include "RESMGR/STATEPAIR.H"
+#include "FRONTEND/ENTRYRECAT4D4.H"
+#include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 
 float k_turretInitialRange = 1.0f;
 f32 k_turretInitialSpeeds[2] = {
@@ -837,11 +839,11 @@ int g_imageSwizzleEnabled = 1;
 void *g_profileStatisticsScreen;
 void *g_courseOptionsScreen;
 void *g_characterSelectionMenu;
-void *g_trialCatalogueScreen;
+ResultsOptionsScreen *g_trialCatalogueScreen;
 
 void *g_setupScreen;
 void *g_pakProfileScreenState;
-void *g_equipmentAndResultsScreen;
+EquipmentScreen *g_equipmentAndResultsScreen;
 u8 g_encodedCheatCode[100] = {
     0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0,

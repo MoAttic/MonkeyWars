@@ -17,8 +17,8 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/GAME_SESSION.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
-extern void *g_regionCachedEdgePolygon;
-extern void *g_regionCachedNormalPolygon;
+extern struct Node75 *g_regionCachedEdgePolygon;
+extern struct Node75 *g_regionCachedNormalPolygon;
 extern void *g_cachedCeilingCrossProductNode;
 extern void *g_spawnReferenceFloorPolygon;
 

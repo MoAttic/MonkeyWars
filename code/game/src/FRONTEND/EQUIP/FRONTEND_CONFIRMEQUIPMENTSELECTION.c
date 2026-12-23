@@ -11,7 +11,6 @@
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/MENU_IMAGE.H"
 
-extern void *g_equipmentAndResultsScreen;
 extern void Preview_SetPreviewTransformUpdate(struct Object49C *, s32);
 s32 Frontend_ConfirmEquipmentSelection(void *unused0, void *unused1, s32 event) {
     s32 player;

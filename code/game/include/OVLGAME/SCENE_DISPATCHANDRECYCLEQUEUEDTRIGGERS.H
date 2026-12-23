@@ -11,8 +11,7 @@ struct Level {
     char pad0[0x11C0];
     s32 counts[2];
     char pad11C8[8];
-    void *items[2];
-#line 13
+    LevelItem *items[2];
 };
 struct SceneFrameItemBank {
     s32 reservedWord;

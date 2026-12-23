@@ -13,6 +13,17 @@ struct ItemOvlSceneDispatchSelectedEntityKinds {
     char pad12[2];
 };
 
+/* One placed item of a level: its flag, kind and index bytes. The level keeps two arrays of them. */
+struct LevelItem {
+    u8 header[0xF];
+    u8 flag; /* 0xF */
+    u8 state10;
+    u8 kind; /* 0x11 */
+    u8 state12;
+    u8 index; /* 0x13 */
+};
+typedef struct LevelItem LevelItem;
+
 struct Level;
 
 struct Level;

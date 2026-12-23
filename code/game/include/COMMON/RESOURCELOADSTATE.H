@@ -2,6 +2,7 @@
 #define COMMON_RESOURCELOADSTATE_H
 #include "TYPES.H"
 #include "COMMON/AIPROFILE.H"
+#include "COMMON/WEAPON_RECORD.H"
 
 
 extern float g_playerMovementForwardAnimationThreshold;
@@ -61,5 +62,5 @@ extern float g_playerMovementReverseAnimationThreshold;
 extern float g_playerSurfaceAudioHeightThreshold;
 
 
-extern void *g_weaponInfoByType[];
+extern WeaponRecord *g_weaponInfoByType[];
 #endif

@@ -123,6 +123,8 @@ typedef struct MeasureResource {
     char pad0[0x14];
     u16 packedValue;
 } MeasureResource;
+/* The animation measure record of a model pack section: 20 + 2 = 22 bytes. */
+_Static_assert(sizeof(MeasureResource) == 22, "measure resource record");
 typedef struct MeasureModel {
     char pad0[0x30];
     void *resource;

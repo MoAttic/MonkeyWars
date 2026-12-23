@@ -36,6 +36,8 @@ struct Shared_Surface {
     u16 sound; /* +0x50: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
     u16 flags52; /* 0x52 */
 };
+/* The floor surface record of the level pack (surface pack section): 84 bytes. */
+_Static_assert(sizeof(struct Shared_Surface) == 84, "surface record");
 _Static_assert(offsetof(struct Shared_Surface, height) == 0x20, "surface record");
 _Static_assert(offsetof(struct Shared_Surface, timer) == 0x28, "surface record");
 
@@ -49,6 +51,8 @@ struct Shared_PickupDef {
     s32 pad1C; /* +0x1C: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
     s32 item; /* +0x20: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
 };
+/* The pickup definition of the level pack (pickup pack section): 36 bytes. */
+_Static_assert(sizeof(struct Shared_PickupDef) == 36, "pickup definition record");
 
 
 typedef struct Shared_Pickup Shared_Pickup;

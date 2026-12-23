@@ -18,7 +18,6 @@
 #include "ui/ui_screen.h"
 
 extern void *g_characterSelectionMenu;
-extern void *g_equipmentAndResultsScreen;
 
 extern void Menu_CyclePlayerCharacterVariant(s32 player);
 extern s32 Selection_ActivateCharacterSelectionMode(void);

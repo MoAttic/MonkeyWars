@@ -9,8 +9,8 @@ void Cteamselect_InitTeamChoices(TeamMenu *menu) {
     menu->cursor = -1;
     for (i = 0; i < 4; i++) {
         menu->slots[i].team = i;
-        menu->slots[i].unused = 1; /* read as the enabled word of the slot */
-        menu->slots[i].unused2 = 0; /* the image word of the slot */
+        menu->slots[i].enabled = 1;
+        menu->slots[i].image = 0;
         menu->slots[i].scale = value;
         menu->slots[i].angle = i * scale;
     }

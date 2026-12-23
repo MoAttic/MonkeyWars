@@ -7,6 +7,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 
 extern float g_pointCentroidUnitScale;
 
@@ -22,13 +23,6 @@ struct ObjNavComputeScaledPointCentroid {
 };
 
 extern float g_ballisticInverseDistanceScale;
-
-struct NavigationStage;
-struct NavigationStage {
-    s32 to;
-    s32 from;
-    f32 distance;
-};
 
 struct NavigationStage;
 typedef struct NavigationStage NavigationStage;

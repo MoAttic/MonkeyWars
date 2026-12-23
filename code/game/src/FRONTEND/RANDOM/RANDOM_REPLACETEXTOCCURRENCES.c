@@ -58,7 +58,7 @@ void Random_ReplaceTextOccurrences(char *text, char *find, char *replacement) {
 /* Applies the selected rule settings and refreshes the menu state. */
 
 
-extern void *g_currentStagePreset;
+#include "COMMON/LONE/g_currentStagePreset.H"
 #include "COMMON/GAME_SESSION.H"
 extern void Random_InitGameStatus(f32,s32,s32,s32,s32,s32,s32);
 extern s32 Random_GetStageTransitionResource(void);

@@ -148,6 +148,12 @@ struct LevelActor {
     CVector3 focus;
     f32 effectOffsetBase; /* effect actors: base of the spawn offset */
     f32 effectOffsetScale; /* effect actors: scale of the spawn offset */
+    f32 initialSecondaryAngle; /* path actors: the angles and speeds the interpolation starts from */
+    f32 initialHeading;
+    f32 initialTertiaryAngle;
+    f32 movementSpeed;
+    f32 pauseRemaining;
+    s32 attachmentEffectMask; /* attachment actors: the effects the attachment enables */
 };
 #if defined(__i386__)
 #include <stddef.h>

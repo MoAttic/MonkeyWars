@@ -103,7 +103,7 @@ s32 g_pakRequestLatched;
 int g_gameModeTransitionFrames;
 s32 g_pakProbeRequested;
 s32 g_pakScanActive;
-void *g_currentTaskFrame;
+struct Frame *g_currentTaskFrame;
 s32 g_pakUsable;
 s32 g_pakRecheckRequested;
 struct ArtsendTextureMenuState g_artsendTextureViewer;

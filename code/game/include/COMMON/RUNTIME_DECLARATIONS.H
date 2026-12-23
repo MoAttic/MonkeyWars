@@ -2896,6 +2896,8 @@ struct Attachment {
     char pad14[0];
     ResourceManagerState params;
 };
+/* The actor attachment record of the actor definition pack section: 2 + 2 + 4 + 12 + 8 = 28 bytes. */
+_Static_assert(sizeof(struct Attachment) == 28, "attachment record");
 struct SceneFrameItemBank;
 struct SceneFrameItemReference;
 struct Binding;
@@ -3178,6 +3180,8 @@ struct ParamsParticleApplyDirectionalAcceleration {
     u16 accel;
     u16 limit;
 };
+/* The directional acceleration parameters of a particle descriptor (effect pack section): 16 + 2 + 2 = 20 bytes. */
+_Static_assert(sizeof(struct ParamsParticleApplyDirectionalAcceleration) == 20, "directional acceleration record");
 struct ParamsParticleApplyDirectionalAcceleration;
 struct ListScreenModel;
 struct ListScreenModel {
@@ -3389,9 +3393,34 @@ struct JumpRouteActorView {
     void *player;
 #line 4367
 };
+struct NavigationStage {
+    s32 to;
+    s32 from;
+    f32 distance;
+};
 struct Selection;
+/* The navigation selection record. Names that two route readers give the same word share one union. The object
+ * pointer list at 0x3C stays in its span until its readers move. */
 struct Selection {
-    u8 pad0[0x1BC];
+    u8 pad0[0xC];
+    s32 node; /* 0xC */
+    u8 pad10[4];
+    union {
+        s32 ids[4]; /* 0x14 */
+        int nodes[4];
+    };
+    u8 pad24[0x14];
+    union {
+        s32 count; /* 0x38 */
+        s32 objectCount;
+    };
+    u8 pad3C[0x84];
+    struct NavigationStage stages[10]; /* 0xC0 */
+    union {
+        CVector3 dirs[10]; /* 0x138 */
+        CVector3 points[10];
+    };
+    CVector3 result; /* 0x1B0 */
     s32 stage;
     s32 selection;
     u8 pad1C4[4];

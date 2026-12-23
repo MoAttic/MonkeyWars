@@ -32,9 +32,9 @@ typedef struct CBarrel_t {
 
 typedef struct TeamMenuSlotView {
     s32 team;
-    s32 unused;
+    s32 enabled;
     f32 angle;
-    s32 unused2;
+    s32 image;
     f32 scale;
 } TeamMenuSlotView;
 

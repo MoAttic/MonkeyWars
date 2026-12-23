@@ -40,6 +40,8 @@ struct ParticleKindIdEntry {
     char pad[2];
     s16 id;
 };
+/* One row of the particle kind id table (DATA table): 2 + 2 + 2 = 6 bytes. */
+_Static_assert(sizeof(struct ParticleKindIdEntry) == 6, "particle kind id record");
 
 
 
@@ -161,8 +163,7 @@ struct Shared_Particle {
     struct Shared_ParticleLighting lighting[2];
     s32 resource; /* 0x110 */
     s32 resourceSize; /* 0x114 */
-    void *desc;
-#line 226
+    struct EffectEntry *desc;
     s32 model;
     void *effectOwnerId; /* the owner id the spawning group was keyed to */
     void *source; /* the particle or actor the effect was spawned from */
@@ -171,7 +172,7 @@ struct Shared_Particle {
     s32 *ownerId;
     void *target;
 #line 231
-    void *handle;
+    struct CDLight_t *handle;
     f32 time;
     f32 frame;
     f32 lifetime;
@@ -219,6 +220,7 @@ struct Shared_Particle {
     void *drawLast; /* previous particle in the draw list */
     void *groupNext; /* next particle in the draw list */
     void *sound; /* attached looping sound handle */
+    f32 speed; /* the speed a scaled side yaw weapon effect starts with */
 };
 #if defined(__i386__)
 _Static_assert(offsetof(struct Shared_Particle, flags) == 0x5C, "particle layout");

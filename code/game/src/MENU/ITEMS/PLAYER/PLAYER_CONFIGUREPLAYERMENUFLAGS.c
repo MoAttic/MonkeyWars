@@ -64,8 +64,8 @@ void Player_SetFragTagItemFlag(struct MenuPromptKindView *record) {
 
 void Player_ConfigurePlayerMenuFlags(MenuBuildState *menu) {
     MenuBuildEntry *entries = (MenuBuildEntry *)menu->entries;
-    if (menu->value1C != 0) {
-        ((SharedPlayer *)(uintptr_t)menu->value1C)->roundResetWordA = 1;
+    if (menu->selectionPlayer != 0) {
+        menu->selectionPlayer->roundResetWordA = 1;
     }
     entries[11].flags |= 0x01800000;
     entries[11].flags &= 0xFEFFFFFF;

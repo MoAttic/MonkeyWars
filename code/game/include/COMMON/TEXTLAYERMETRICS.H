@@ -97,6 +97,8 @@ struct PreviewWidget {
     float size;
     char padf8[0x90];
 };
+/* The preview widget definition of the menu pack (widget pack section): 392 bytes. */
+_Static_assert(sizeof(struct PreviewWidget) == 392, "preview widget record");
 
 struct MenuCharacterPreviewState;
 struct MenuCharacterPreviewState {

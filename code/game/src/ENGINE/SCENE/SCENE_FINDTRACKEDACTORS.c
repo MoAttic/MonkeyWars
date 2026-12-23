@@ -584,7 +584,7 @@ void Scene_CollectTypeFourteenActors(Shared_World *world) {
 }
 
 extern void *g_sceneTrackedActors[4];
-extern void *g_fragTagObjectiveActor;
+extern struct LevelActor *g_fragTagObjectiveActor;
 extern s32 Scene_GetModelIdAtIndex(Shared_World *world, s32 id);
 void Scene_FindTrackedActors(Shared_World *world) {
     LevelActor *actor = ((LevelActor *)(world->actors));

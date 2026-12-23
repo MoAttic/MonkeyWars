@@ -1,5 +1,6 @@
 #ifndef COMMON_LONE_G_CURRENTSTAGEPRESET_H
 #define COMMON_LONE_G_CURRENTSTAGEPRESET_H
 #include "TYPES.H"
-extern void *g_currentStagePreset;
+struct Preset;
+extern struct Preset *g_currentStagePreset;
 #endif

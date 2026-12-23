@@ -32,6 +32,7 @@ struct Sprite {
     f32 extentX;
     f32 extentY;
     f32 step;
+    s32 flags; /* 0x3C */
 };
 struct ToggleMenu {
     u8 state;

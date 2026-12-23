@@ -8,6 +8,7 @@
 #define RW_LOCALIZED_TEXT(fixed, eu_table, eu_x_table, language) (fixed)
 
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/PLAYER_WHEELS.H"
 /* SharedPlayer.hudMovers embeds the overlay movers, so their record must be complete here. */
 #include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
@@ -51,8 +52,8 @@ struct SharedPlayer {
     LevelActor weapon;
     s32 controlKind;
     s32 playerIndex;
-    void *record;
-    void *view;
+    Shared_PlayerSettingsRecord *record;
+    struct GameplayCamera *view;
     s32 slot;
     s32 health;
     s16 fraction;
@@ -80,7 +81,7 @@ struct SharedPlayer {
     f32 powerupCountdown;
     void *rangeNodes[3];
     u8 tuning[16];
-    void *controller;
+    struct ControllerProfile *controller;
     f32 stick;
     f32 pitchInput;
     f32 strafe;
@@ -141,7 +142,7 @@ struct SharedPlayer {
     f32 modelDistance;
     void *effectModel;
     CVector3 effectPosition;
-    void *mount;
+    LevelActor *mount;
     s32 mountKind;
     struct Triple mountOffset;
     f32 rideTime;
@@ -186,7 +187,7 @@ struct SharedPlayer {
     s32 markerState;
     s32 projectileBase;
     s32 projectileIndex;
-    void *projectiles[2];
+    LevelActor *projectiles[2];
     u32 fxFlags;
     f32 fxTime;
     f32 fxSpeed;
@@ -194,7 +195,7 @@ struct SharedPlayer {
     u8 fxColor[3];
     f32 fxLevel;
     f32 rightAxisValue;
-    void *effectLights[3];
+    struct CDLight_t *effectLights[3];
     f32 reserve;
     struct SharedPlayer *killHistory[8];
     struct SharedPlayer *lastKiller;
@@ -206,7 +207,7 @@ struct SharedPlayer {
     s32 lapTimer;
     u8 messageHistory[5][21];
     s32 historyIndex;
-    void *character;
+    struct ActionState *character;
     s32 weaponChanged;
     s32 secondaryChanged;
     s32 specialChanged;
@@ -219,7 +220,7 @@ struct SharedPlayer {
     s32 extraUses; /* extra uses spent by the owner of a special effect */
     u8 effectPayload[100];
     s32 computerControlled;
-    void *aiController;
+    struct AiController *aiController;
     PlayerDamageTimer damageTimers[5];
     CVector3 aimPoint;
     CVector3 aim;

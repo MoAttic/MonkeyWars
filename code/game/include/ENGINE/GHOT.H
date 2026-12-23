@@ -11,17 +11,23 @@ struct AttachmentEffectBinding {
     u16 boneIndex;
     char pad4[0xE];
 };
+/* One effect binding of the model attachment table (actor definition pack section): 20 bytes. */
+_Static_assert(sizeof(struct AttachmentEffectBinding) == 20, "attachment effect binding record");
 struct ModelAttachmentEffect {
     char pad0[0xC];
     u32 effectMask;
     u16 bone;
     u16 reserved;
 };
+/* One attachment effect of a model resource (model pack section): 20 bytes. */
+_Static_assert(sizeof(struct ModelAttachmentEffect) == 20, "model attachment effect record");
 struct AttachmentTable {
     s32 stride;
     u8 pad4[0x6A];
     u8 bytes[1];
 };
+/* The attachment table header and its first byte (actor definition pack section): 4 + 106 + 1 padded to 112. */
+_Static_assert(sizeof(struct AttachmentTable) == 112, "attachment table record");
 struct AttachmentEffectActorView {
     char pad0[0x18];
     void *definition;

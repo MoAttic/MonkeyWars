@@ -254,7 +254,7 @@ void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefin
     }
     ((menu->definition) = (definition));
     menu->value18 = value18;
-    menu->value1C = value1C;
+    menu->selectionPlayer = (struct SharedPlayer *)value1C;
     ((menu->input) = (input));
     menu->value24 = value24;
     menu->state = 0;

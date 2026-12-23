@@ -46,6 +46,8 @@ struct Shared_ReactionFlags {
     char pad54[2];
     u16 mask; /* 0x56: effect objects enabled for this record */
 };
+/* The surface record of the level pack with its reaction flags (surface pack section): 88 bytes. */
+_Static_assert(sizeof(struct Shared_ReactionFlags) == 88, "reaction flags record");
 
 
 

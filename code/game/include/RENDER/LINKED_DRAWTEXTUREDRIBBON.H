@@ -54,6 +54,8 @@ struct TexturedRibbonResourceView {
     unsigned char padding_C[16];
     u8 kind;
 };
+/* The textured ribbon resource of an effect pack (swoosh pack section): 8 + 4 + 16 + 1 padded to 32 bytes. */
+_Static_assert(sizeof(struct TexturedRibbonResourceView) == 32, "textured ribbon resource record");
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

@@ -10,10 +10,14 @@ typedef struct NameSlotPart {
     u32 flags;
     char pad4[0x24];
 } NameSlotPart;
+/* One part of a name spinner model (menu model pack section): 4 + 36 = 40 bytes. */
+_Static_assert(sizeof(NameSlotPart) == 40, "name slot part record");
 typedef struct NameSlotModel {
     char pad0[0x30];
     NameSlotPart part[4];
 } NameSlotModel;
+/* The name spinner model record (menu model pack section): 48 + 4 * 40 = 208 bytes. */
+_Static_assert(sizeof(NameSlotModel) == 208, "name slot model record");
 struct NameSpinnerMenu {
     s16 state;
     char pad2[0xA];

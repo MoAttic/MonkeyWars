@@ -33,7 +33,7 @@ extern float g_frameElapsedTime;
 
 
 
-extern void *g_currentStagePreset;
+#include "COMMON/LONE/g_currentStagePreset.H"
 
 
 extern int Player_GetLevelProgress(char *, int);

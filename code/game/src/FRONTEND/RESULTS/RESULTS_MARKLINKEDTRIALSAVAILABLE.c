@@ -18,7 +18,7 @@
 #include "COMMON/PROFILE_FIELDS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #define g_activeProfileCharacterSelections ((s8 *)(SettingsStorage() + 0x150))
-extern void *g_trialCatalogueScreen;
+#include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern void Defs_SetBitValue(u8 *, s32, s32);
 

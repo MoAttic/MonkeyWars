@@ -23,6 +23,8 @@ typedef struct PreviewActorDefinition {
     s32 reservedWordLow;
     s32 reservedWord;
 } PreviewActorDefinition;
+/* The actor definition copy of a model preview (actor definition pack section): 392 bytes. */
+_Static_assert(sizeof(PreviewActorDefinition) == 392, "preview actor definition record");
 typedef struct ModelPreview {
     s32 actorKind;
     PreviewActorDefinition copy4;

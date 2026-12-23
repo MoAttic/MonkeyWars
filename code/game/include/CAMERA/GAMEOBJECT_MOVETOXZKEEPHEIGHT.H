@@ -12,6 +12,8 @@ struct HorizontalMovementSurfaceView {
     s8 y;
     s8 z;
 };
+/* The floor surface record of the level pack (surface pack section), the Shared_Surface layout: 98 bytes. */
+_Static_assert(sizeof(struct HorizontalMovementSurfaceView) == 98, "horizontal movement surface record");
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

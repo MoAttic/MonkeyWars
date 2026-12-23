@@ -13,6 +13,8 @@ struct GeometryVariantByteView {
     unsigned char padding_0[18];
     signed char propModelIndex;
 };
+/* The prop geometry variant record of the level pack (prop geometry pack section): 19 bytes. */
+_Static_assert(sizeof(struct GeometryVariantByteView) == 19, "geometry variant record");
 
 
 struct CacheAllocationNodeView {

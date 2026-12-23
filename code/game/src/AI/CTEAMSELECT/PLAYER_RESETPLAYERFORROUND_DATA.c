@@ -21,7 +21,7 @@ void TeamSelect_ResetTeamWheel(TeamMenu *menu) {
     menu->hover = -1;
     for (i = 0; i < 4; i++) {
         menu->slots[i].angle = -(i * g_teamWheelResetAngleStep);
-        menu->slots[i].unused2 = 0;
+        menu->slots[i].image = 0;
         menu->slots[i].scale = g_teamWheelInitialSlotScale;
     }
 }

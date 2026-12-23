@@ -9,6 +9,8 @@ struct PresetTable {
     char pad0[0x16];
     PresetRow rows[1];
 };
+/* The preset table of the achieve pack (preset pack section): 22 header bytes and one row of 20 presets of 42 bytes. */
+_Static_assert(sizeof(struct PresetTable) == 862, "preset table record");
 struct WeaponUnlockPlayerView {
     char p[24];
     void *model;

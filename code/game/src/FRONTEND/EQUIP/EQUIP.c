@@ -18,7 +18,6 @@
 
 
 
-extern void *g_equipmentAndResultsScreen;
 
 void Equip_LoadEquipmentSelections(s32 player) {
     EquipEntry *source;

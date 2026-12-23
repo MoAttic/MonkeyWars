@@ -110,6 +110,8 @@ typedef struct WeaponSelectionDefinition {
     u8 reserved0[0x8C];
     s32 ammoGroups[3][8];
 } WeaponSelectionDefinition;
+/* The weapon selection definition of a computer player (DATA table): 140 + 96 = 236 bytes. */
+_Static_assert(sizeof(WeaponSelectionDefinition) == 236, "weapon selection definition record");
 #if defined(__has_include)
 #endif
 #endif

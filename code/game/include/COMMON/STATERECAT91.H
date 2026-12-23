@@ -16,9 +16,33 @@ struct PresetRow;
 typedef struct PresetRow PresetRow;
 
 struct Preset;
+/* One stage preset, 42 bytes of the preset pack. A byte that means one thing in a race and another in a score mode
+ * keeps both names. */
 struct Preset {
-    u8 bytes[42];
+    u8 recorded; /* 0x0 */
+    u8 header[4]; /* 0x1 */
+    u8 opponents[7][4]; /* 0x5 */
+    union {
+        u8 laps; /* 0x21 */
+        u8 score;
+    };
+    union {
+        u8 targetCount; /* 0x22 */
+        u8 limit;
+    };
+    union {
+        u8 rounds; /* 0x23 */
+        u8 other;
+    };
+    union {
+        u8 timeLimit; /* 0x24 */
+        u8 time;
+    };
+    u8 tail[3]; /* 0x25 */
+    u8 lives; /* 0x28: the lives of a stage, the laps of a course */
+    u8 last; /* 0x29 */
 };
+_Static_assert(sizeof(struct Preset) == 42, "preset record");
 
 struct Preset;
 typedef struct Preset Preset;

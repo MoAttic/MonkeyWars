@@ -22,7 +22,7 @@
 
 
 
-extern void *g_weaponInfoByType[];
+#include "COMMON/RESOURCELOADSTATE.H"
 
 
 extern void Nav_RequestRandomArmedWeapon(AiController *);

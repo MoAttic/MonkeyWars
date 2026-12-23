@@ -326,6 +326,9 @@ struct PickupPowerupDefinitionView {
 };
 typedef struct EffectAmount { char pad[0xC]; f32 amount; } EffectAmount;
 struct PickupPowerupPayloadView { char pad[0x14]; EffectAmount payload; };
+/* The pickup definition payload (pickup definition pack section): 12 + 4 = 16 and 20 + 16 = 36 bytes. */
+_Static_assert(sizeof(EffectAmount) == 16, "effect amount record");
+_Static_assert(sizeof(struct PickupPowerupPayloadView) == 36, "pickup powerup payload record");
 struct ActivationSlot {
     void *resource;
     u16 pickupId;

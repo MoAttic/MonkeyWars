@@ -152,7 +152,7 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s3
 }
 
 #define FIELD(type, base, off) (*(type *)((char *)(base) + (off)))
-extern void *g_currentStagePreset;
+#include "COMMON/LONE/g_currentStagePreset.H"
 extern char g_roundStartModeSpecificDialogTable[], g_playerMenuDialogTable[], g_roundStartDefaultDialogTable[];
 extern s32 Control_IsSnapshotActive(void);
 extern void *Pools_RecycleModel(void *);

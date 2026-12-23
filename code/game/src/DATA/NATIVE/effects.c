@@ -28,7 +28,7 @@
 #include "OVLGAME/RENDER_BUFFER_RESOURCES.H"
 #include "SCHED/SKY_POSTSCREENMESSAGE.H"
 
-void *g_fragTagObjectiveActor;
+struct LevelActor *g_fragTagObjectiveActor;
 s32 g_ctfWaitingPlayerFlag;
 void *g_playerSequenceActor;
 UnitVtx g_playerAimMarkerVertices[5];

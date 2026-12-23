@@ -9,7 +9,7 @@
 /* 8043D54C_2.CPP */
 #if defined(VERSION_US_REV1)
 s32 Menu_ForwardRulesLock(void *unused, MenuBuildState *menu) {
-    Player_PlacePlayerForRound((SharedPlayer *)(uintptr_t)menu->value1C);
+    Player_PlacePlayerForRound(menu->selectionPlayer);
     return 1;
 }
 #endif
@@ -26,7 +26,7 @@ s32 Menu_HandleSessionOptionPage(void *unused, MenuBuildState *menu) {
     if (g_sessionOptionResetMode == 1) {
         Match_ResetMatchControllerState(&g_gameSession);
     } else {
-        ((SharedPlayer *)(uintptr_t)menu->value1C)->controlKind = 0;
+        menu->selectionPlayer->controlKind = 0;
     }
     return 1;
 }

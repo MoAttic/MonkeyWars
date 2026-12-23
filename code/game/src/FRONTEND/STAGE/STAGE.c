@@ -42,7 +42,7 @@ struct Stage {
     char pad0[5];
     u8 opponents[7][4];
 };
-extern void *g_currentStagePreset;
+#include "COMMON/LONE/g_currentStagePreset.H"
 extern s32 g_selectedLevelId;
 
 extern s32 Graphu64_NextRandom(void);

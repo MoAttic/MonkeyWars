@@ -57,6 +57,8 @@ struct TrackOverlayNamedEntry {
     char pad10[8];
     char name[52];
 };
+/* One named row of the track overlay table (track pack section): 16 + 8 + 52 = 76 bytes. */
+_Static_assert(sizeof(struct TrackOverlayNamedEntry) == 76, "track overlay named record");
 
 extern void Menu_AssignBit(u8 *bits, s32 n, s32 set);
 
@@ -107,6 +109,8 @@ struct TrackOverlayIdEntry {
     s32 id4;
     char pad8[0x44];
 };
+/* One id row of the track overlay table (track pack section): 8 + 68 = 76 bytes. */
+_Static_assert(sizeof(struct TrackOverlayIdEntry) == 76, "track overlay id record");
 
 
 

@@ -58,6 +58,8 @@ struct Damage {
     u8 time[4];
     u8 threshold[4];
 };
+/* The damage block of an actor definition (actor definition pack section): 4 + 68 + 12 = 84 bytes. */
+_Static_assert(sizeof(struct Damage) == 84, "damage definition record");
 
 struct Health;
 struct Health {
@@ -123,6 +125,8 @@ struct Descriptor {
     u8 pad0[0x14];
     Damage damage;
 };
+/* The descriptor of a damageable actor (actor definition pack section): 20 + 84 = 104 bytes. */
+_Static_assert(sizeof(struct Descriptor) == 104, "damageable descriptor record");
 struct Damageable;
 struct Descriptor;
 struct Damageable {
@@ -184,6 +188,8 @@ typedef struct {
     s32 primaryEffectMask;
     s32 secondaryEffectMask;
 } Rec5324;
+/* The trigger record of an actor definition (actor definition pack section): 16 + 28 = 44 bytes. */
+_Static_assert(sizeof(Rec5324) == 44, "trigger definition record");
 typedef struct {
     char pad0[0x14];
     Rec5324 r;

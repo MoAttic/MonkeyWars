@@ -11,7 +11,10 @@
  */
 typedef struct Frame Frame;
 struct Frame {
-    char pad0[0x14];
+    char pad0[0x8];
+    f32 thirdScalar; /* 0x008 */
+    f32 fourthScalar; /* 0x00C */
+    f32 secondScalar; /* 0x010 */
     CVector3 direction; /* 0x014: SetFrameDirection */
     OSScTask_s reservedTask; /* 0x020 */
     char pad088[0x68];
@@ -29,8 +32,7 @@ struct Frame {
 typedef struct Display Display;
 struct Display {
     Frame frames[3];
-    void *current;
-#line 32
+    Frame *current;
 };
-extern void *g_currentTaskFrame;
+extern Frame *g_currentTaskFrame;
 #endif

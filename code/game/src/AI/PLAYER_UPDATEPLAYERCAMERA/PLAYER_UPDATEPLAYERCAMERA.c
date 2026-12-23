@@ -64,7 +64,7 @@ extern f32 g_playerGroundMovementSpeedLimits[];
 extern s32 Player_TryEnterHitReactionState(void *, void *);
 extern s32 Player_TryThrowSelectedActor(void *, void *, s32 *);
 
-extern void *g_weaponInfoByType[];
+#include "COMMON/RESOURCELOADSTATE.H"
 
 /* 8021CD70_7.CPP */
 /* Draws a player's HUD for one frame unless the game state is 8 or 11: ticks the HUD animations,
@@ -1963,6 +1963,8 @@ typedef struct SurfaceView {
     u8 pad0[0x52];
     u16 flags2; /* 0x52 m_wFlags2 */
 } SurfaceView;
+/* The floor surface record of the level pack (surface pack section), the Shared_Surface layout: 84 bytes. */
+_Static_assert(sizeof(SurfaceView) == 84, "camera surface record");
 /* Smooths a player's view: the turn and look rates are the tuning table's rates damped by the state
    at 0x7EC and scaled by the profile's yaw and pitch sensitivities (128 = centre); control mode 1
    locks the look rate at 0.5 and mode 0 without the pitch option at 0.8. Unless the body stands on

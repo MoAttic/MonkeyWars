@@ -199,7 +199,7 @@ void *Menu_OpenDialog(void *parent, MenuBuildDefinition *list, intptr_t player, 
 
 void *Menu_CreateMenuFromTemplate(MessageList *owner, MenuBuildState *params, MenuBuildDefinition *list) {
     intptr_t a = params->value18;
-    intptr_t b = params->value1C;
+    intptr_t b = (intptr_t)params->selectionPlayer;
     struct ControllerProfile *c = params->input;
     intptr_t d = params->value24;
     s32 size = (s32)(sizeof(MenuBuildState) + (size_t)list->count * sizeof(MenuBuildEntry));
@@ -232,7 +232,7 @@ void *Menu_CreateMenuFromTemplate(MessageList *owner, MenuBuildState *params, Me
 
 void *Menu_AllocateMenu(MessageList *owner, MenuBuildState *params, MenuBuildDefinition *list) {
     intptr_t a = (intptr_t)params->definition;
-    intptr_t b = params->value1C;
+    intptr_t b = (intptr_t)params->selectionPlayer;
     struct ControllerProfile *c = params->input;
     intptr_t d = params->value24;
     s32 size = (s32)(sizeof(MenuBuildState) + (size_t)list->count * sizeof(MenuBuildEntry));

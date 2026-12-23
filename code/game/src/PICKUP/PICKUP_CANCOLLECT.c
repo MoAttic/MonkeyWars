@@ -185,7 +185,7 @@ s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id) {
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/MENU_ABBDC_VERSIONS.H"
 typedef struct DraftPickupAB97C { void *label; s16 pad4, sound, event, padA, index, ammoType, ammoAmount; } DraftPickupAB97C;
-extern void *g_weaponInfoByType[];
+#include "COMMON/RESOURCELOADSTATE.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 extern s32 Player_AddAmmo(void *, s32, s32);
 

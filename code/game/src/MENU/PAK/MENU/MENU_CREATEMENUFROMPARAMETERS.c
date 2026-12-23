@@ -66,7 +66,7 @@ void *Menu_CreateMenuFromParameters(MessageList *owner, MenuBuildState *params) 
 
     if (list != 0) {
         a = list->value;
-        b = params->value1C;
+        b = (intptr_t)params->selectionPlayer;
         c = params->input;
         d = params->value24;
         size = (s32)(sizeof(MenuBuildState) + (size_t)list->count * sizeof(MenuBuildEntry));

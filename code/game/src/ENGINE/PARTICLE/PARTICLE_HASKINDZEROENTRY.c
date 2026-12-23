@@ -21,7 +21,7 @@
 
 
 
-extern void *g_weaponInfoByType[];
+#include "COMMON/RESOURCELOADSTATE.H"
 
 s32 Particle_HasKindOneEntry(Shared_ReactionObjectKind *obj) {
     s32 i;

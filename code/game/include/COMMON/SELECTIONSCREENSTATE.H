@@ -46,6 +46,8 @@ struct SelectionScreenState {
     s32 pulseStep;
     s32 clock;
     s32 result;
+    int selection; /* 0x1B40C: the items preview selection */
+    int changed; /* 0x1B41C: the items preview selection changed */
 };
 typedef struct SelectionScreenState SelectionScreenState;
 

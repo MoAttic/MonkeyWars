@@ -77,6 +77,8 @@ struct PropGeometry {
     f32 speed;
     u32 radiusSquared;
 };
+/* The geometry record of a placed prop (prop pack section): 40 bytes. */
+_Static_assert(sizeof(struct PropGeometry) == 40, "prop geometry record");
 
 struct PlacedProp;
 struct PropGeometry;
@@ -127,6 +129,8 @@ struct StaticModelAnimationDescriptor {
     char pad13[0x24 - 0x13];
     s32 period;
 };
+/* The animation descriptor of a static model (prop pack section): 40 bytes. */
+_Static_assert(sizeof(struct StaticModelAnimationDescriptor) == 40, "static model animation descriptor record");
 
 struct StaticModelAnimationDescriptor;
 struct OwnerStaticInstanceDrawDistanceFadedModel;

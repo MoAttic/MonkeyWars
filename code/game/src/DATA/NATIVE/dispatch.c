@@ -1,6 +1,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "COMMON/GAMEPLAY_SOUND_ENTRY.H"
+#include "COMMON/WEAPON_RECORD.H"
 
 extern void Action_ActivateBreakableState();
 extern void Action_ClearBreakableState();
@@ -51,20 +52,15 @@ extern void PlayerMatrix_MarkCloseRequested();
 extern void PlayerMatrix_MarkOpenAndResetTimer();
 extern void PlayerMatrix_RequestClose();
 extern void PlayerMatrix_RequestOpen();
-extern void Player_AbsorbImpact();
 extern void Player_AimPreviousPositionAtReset();
 extern void Player_BeginJump();
-extern void Player_BeginLateralLeap();
 extern void Player_ClearGlobalFlagBit();
-extern void Player_DampMotion();
 extern void Player_EmptyHandlerAfterAimPreviousPositionAtReset_de();
 extern void Player_EmptyHandlerAfterResetObjectVelocity_de();
 extern void Player_EmptyHandlerAfterResetStunFlags_de();
 extern void Player_EmptyHandlerAfterStartMovingOnStickInput_de();
 extern void Player_EmptyHandlerBeforeAimPreviousPositionAtReset_de();
 extern void Player_EmptyHandlerBeforeUpdateGroundMoveState_de();
-extern void Player_ResetMovementInput();
-extern void Player_ResetObjectVelocity();
 extern void Player_ResetStunAndReleaseHandles();
 extern void Player_ResetStunFlags();
 extern void Player_StartMovingOnStickInput();
@@ -72,14 +68,12 @@ extern void Player_UpdateFloatPose();
 extern void Player_UpdateFloatingState();
 extern void Player_UpdateFlyMode();
 extern void Player_UpdateGroundMoveState();
-extern void Player_UpdateJumpAirMotion();
 extern void Player_UpdateJumpAscent();
 extern void Player_UpdateLateralLeap();
 extern void Player_UpdateLeapMotion();
 extern void Player_UpdateStandingState();
 extern void Player_UpdateSwimmingState();
 extern void Player_UpdateWadingState();
-extern void Player_ZeroBodyVelocity();
 extern void Playerai_BeginRoundEndWait();
 extern void Playerai_ClearPlayerWeaponLock();
 extern void Playerai_EnterMovingSequenceState();
@@ -167,7 +161,6 @@ extern void Session_HandleMode17CreditsInput();
 extern void Session_HandleMode5Input();
 extern void Session_HandleMode7Transition();
 extern void Session_HandleMode9Input();
-extern void Session_InitializeFrontendScreenState();
 extern void Session_InitializeMode15Revision1();
 extern void Session_InitializeMode16Credits();
 extern void Session_InitializeMode17Credits();
@@ -720,7 +713,6 @@ static uintptr_t weaponStates[] = {
     0, 0, 0, 0, 0,
 };
 
-struct WeaponRecord { void *name; short fields[8]; unsigned flags; float chargeRate; unsigned reserved; void *classes[6]; float bounds[7]; void *states; void *update, *draw; };
 static void * weaponNames[] = {
     "WARHAMMER", "BOOMERANG", "TEK CROSSBOW", "MAG 60",
     "SHOTGUN", "ASSAUlT RIFLE", "MINIGUN", "PLASMA RIFLE",
@@ -730,54 +722,54 @@ static void * weaponNames[] = {
     "IRON CLAW", "SENTRY TURRET",
 };
 
-static struct WeaponRecord weapons[] = {
+static WeaponRecord weapons[] = {
     {&weaponNames[0], {1219, 3000, 0, -1, -1, -1, -1, 0}, 3, 0.0f, 0,
-     {NULL, NULL, NULL, NULL, NULL, NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[463], NULL, Weapon_EaseSpinForActionFive},
-    {&weaponNames[1], {1220, 3001, 0, -1, -1, 760, 761, 0}, 3, 0.0f, 1063216884,
-     {&ammo[0], &ammo[1], NULL, &ammo[0], &ammo[1], NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[263], NULL, Weapon_EmptyChargeStateHook},
+     {NULL, NULL, NULL, NULL, NULL, NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[463], NULL, Weapon_EaseSpinForActionFive},
+    {&weaponNames[1], {1220, 3001, 0, -1, -1, 760, 761, 0}, 3, 0.0f, 0.87266469f,
+     {&ammo[0], &ammo[1], NULL, &ammo[0], &ammo[1], NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[263], NULL, Weapon_EmptyChargeStateHook},
     {&weaponNames[2], {1221, 3002, 3203, -1, -1, 730, 730, 0}, 35, 0.0f, 0,
-     {&ammo[2], &ammo[3], NULL, &ammo[31], &ammo[32], NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[21], NULL, NULL},
-    {&weaponNames[3], {1222, 3003, 0, -1, -1, 730, 730, 0}, 3, 0.0f, 1065749139,
-     {&ammo[4], &ammo[5], NULL, &ammo[33], &ammo[34], NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[319], NULL, NULL},
+     {&ammo[2], &ammo[3], NULL, &ammo[31], &ammo[32], NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[21], NULL, NULL},
+    {&weaponNames[3], {1222, 3003, 0, -1, -1, 730, 730, 0}, 3, 0.0f, 1.0471977f,
+     {&ammo[4], &ammo[5], NULL, &ammo[33], &ammo[34], NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[319], NULL, NULL},
     {&weaponNames[4], {1223, 3004, 0, -1, -1, 730, 730, 0}, 7, 0.0f, 0,
-     {&ammo[6], &ammo[7], NULL, &ammo[35], &ammo[36], NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[423], NULL, NULL},
+     {&ammo[6], &ammo[7], NULL, &ammo[35], &ammo[36], NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[423], NULL, NULL},
     {&weaponNames[5], {1224, 3005, 0, -1, -1, 730, 730, 0}, 3, 0.0f, 0,
-     {&ammo[8], &ammo[9], NULL, &ammo[37], &ammo[38], NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[21], NULL, NULL},
+     {&ammo[8], &ammo[9], NULL, &ammo[37], &ammo[38], NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[21], NULL, NULL},
     {&weaponNames[6], {1225, 3006, 0, -1, -1, 730, 730, 0}, 3, 0.0f, 0,
-     {&ammo[10], NULL, NULL, &ammo[39], NULL, NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[182], Weapon_ApplyScaledSideYaw, Weaponai_DecaySpinAndActivateEffect},
+     {&ammo[10], NULL, NULL, &ammo[39], NULL, NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[182], Weapon_ApplyScaledSideYaw, Weaponai_DecaySpinAndActivateEffect},
     {&weaponNames[7], {1226, 3007, 3203, -1, -1, 730, 730, 0}, 39, 0.0f, 0,
-     {&ammo[11], &ammo[12], NULL, &ammo[40], &ammo[41], NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[21], NULL, NULL},
+     {&ammo[11], &ammo[12], NULL, &ammo[40], &ammo[41], NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[21], NULL, NULL},
     {&weaponNames[8], {1227, 3008, 0, -1, -1, 730, 730, 0}, 3, 0.0f, 0,
-     {&ammo[13], &ammo[14], NULL, &ammo[42], &ammo[43], NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[21], NULL, NULL},
+     {&ammo[13], &ammo[14], NULL, &ammo[42], &ammo[43], NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[21], NULL, NULL},
     {&weaponNames[9], {1228, 3009, 0, -1, -1, 730, 730, 0}, 3, 0.0f, 0,
-     {&ammo[15], &ammo[16], NULL, &ammo[44], &ammo[45], NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[295], NULL, NULL},
+     {&ammo[15], &ammo[16], NULL, &ammo[44], &ammo[45], NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[295], NULL, NULL},
     {&weaponNames[10], {1229, 3010, 0, -1, -1, -1, -1, 0}, 3, 0.0f, 0,
-     {&ammo[17], &ammo[18], NULL, &ammo[46], &ammo[47], NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[359], NULL, NULL},
+     {&ammo[17], &ammo[18], NULL, &ammo[46], &ammo[47], NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[359], NULL, NULL},
     {&weaponNames[11], {1230, 3011, 0, -1, -1, 730, 730, 0}, 7, 0.0f, 0,
-     {&ammo[19], NULL, NULL, &ammo[48], NULL, NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[528], NULL, NULL},
+     {&ammo[19], NULL, NULL, &ammo[48], NULL, NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[528], NULL, NULL},
     {&weaponNames[12], {1231, 3012, 0, -1, -1, -1, -1, 0}, 3, 0.0f, 0,
-     {&ammo[20], NULL, NULL, &ammo[49], NULL, NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[391], NULL, NULL},
+     {&ammo[20], NULL, NULL, &ammo[49], NULL, NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[391], NULL, NULL},
     {&weaponNames[13], {1232, 3013, 0, -1, -1, 730, 730, 0}, 3, 0.0f, 0,
-     {&ammo[21], &ammo[22], NULL, &ammo[50], &ammo[51], NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[223], Weapon_ApplySideDependentYaw, Weaponai_SettleSpinToThirdTurn},
+     {&ammo[21], &ammo[22], NULL, &ammo[50], &ammo[51], NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[223], Weapon_ApplySideDependentYaw, Weaponai_SettleSpinToThirdTurn},
     {&weaponNames[14], {1233, 3014, 0, -1, -1, 730, 730, 0}, 3, 0.0f, 0,
-     {&ammo[23], &ammo[24], NULL, &ammo[52], &ammo[53], NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[93], NULL, Weapon_EaseSpinForActionFive},
+     {&ammo[23], &ammo[24], NULL, &ammo[52], &ammo[53], NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[93], NULL, Weapon_EaseSpinForActionFive},
     {&weaponNames[15], {1234, 3015, 0, -1, -1, 730, 730, 0}, 3, 0.0f, 0,
-     {&ammo[25], &ammo[26], NULL, &ammo[54], &ammo[55], NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[488], Weapon_TranslateEventSixByPitch, NULL},
+     {&ammo[25], &ammo[26], NULL, &ammo[54], &ammo[55], NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[488], Weapon_TranslateEventSixByPitch, NULL},
     {&weaponNames[16], {1235, -1, 0, -1, -1, 730, 730, 0}, 3, 0.0f, 0,
-     {NULL, NULL, NULL, NULL, NULL, NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[21], NULL, NULL},
+     {NULL, NULL, NULL, NULL, NULL, NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[21], NULL, NULL},
     {&weaponNames[17], {1236, -1, 0, -1, -1, 730, 730, 0}, 3, 0.0f, 0,
-     {NULL, NULL, NULL, NULL, NULL, NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[21], NULL, NULL},
-    {&weaponNames[18], {1237, 3016, 0, -1, -1, 710, 711, 0}, 3, 4.0f, 1061752796,
-     {&ammo[27], NULL, NULL, &ammo[56], NULL, NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[21], NULL, NULL},
+     {NULL, NULL, NULL, NULL, NULL, NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[21], NULL, NULL},
+    {&weaponNames[18], {1237, 3016, 0, -1, -1, 710, 711, 0}, 3, 4.0f, 0.785398245f,
+     {&ammo[27], NULL, NULL, &ammo[56], NULL, NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[21], NULL, NULL},
     {&weaponNames[19], {1238, 3017, 0, -1, -1, 730, 730, 0}, 3, 0.0f, 0,
-     {&ammo[57], NULL, NULL, &ammo[28], NULL, NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[21], NULL, NULL},
+     {&ammo[57], NULL, NULL, &ammo[28], NULL, NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[21], NULL, NULL},
     {&weaponNames[20], {1239, 3018, 0, -1, -1, 730, 730, 0}, 3, 0.0f, 0,
-     {&ammo[30], NULL, NULL, &ammo[59], NULL, NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[21], NULL, NULL},
+     {&ammo[30], NULL, NULL, &ammo[59], NULL, NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[21], NULL, NULL},
     {&weaponNames[21], {1241, 3020, 0, -1, -1, 730, 730, 0}, 3, 0.0f, 0,
-     {&ammo[29], NULL, NULL, &ammo[58], NULL, NULL}, {6.0f, 7.0f, 10.0f, 0.0f, 0.0f, 1.0f, 1.0f}, &weaponStates[21], NULL, NULL},
+     {&ammo[29], NULL, NULL, &ammo[58], NULL, NULL}, {{6.0f, 7.0f, 10.0f}, {0.0f, 0.0f, 1.0f, 1.0f}}, &weaponStates[21], NULL, NULL},
 };
 
-void * g_weaponInfoByType[] = {
+WeaponRecord *g_weaponInfoByType[] = {
     &weapons[0], &weapons[1], &weapons[2], &weapons[3],
     &weapons[4], &weapons[5], &weapons[6], &weapons[7],
     &weapons[8], &weapons[9], &weapons[10], &weapons[11],

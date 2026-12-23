@@ -20,7 +20,7 @@
 
 
 
-extern void *g_currentStagePreset;
+#include "COMMON/LONE/g_currentStagePreset.H"
 
 extern s32 Player_GetLevelProgress(char *, s32);
 extern void Player_ResetRespawnedPlayer(SharedPlayer *);

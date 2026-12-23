@@ -87,7 +87,7 @@ typedef struct CharacterRosterRow {
    took, the hit of each probe kind with its position, the probe direction, the contact point and normal and the
    surface kind. */
 typedef struct CollisionResult {
-    void *actor;
+    LevelActor *actor;
     void *actorModel;
     CVector3 origin;
     s32 matrixIndex;
@@ -142,7 +142,7 @@ extern const char g_constructBlLevelDataIndex[37];
 extern struct ControllerProfile g_controllerProfiles[4];
 extern struct RumbleNodePoolView g_controllerRumblePool;
 extern CollisionResult g_currentActorInstance;
-extern void *g_currentStagePreset;
+extern struct Preset *g_currentStagePreset;
 extern const unsigned char g_curves[7];
 extern int g_defaultCameraSurfaceType;
 extern struct CCollisionInfo2_t g_defaultProbeMotionSettings;

@@ -23,7 +23,7 @@ One scenario by hand:
 ```sh
 SDL_VIDEODRIVER=offscreen build/linux-x86_64-release/monkeywars_runner --runner 4p-splitscreen-hopeless \
   --runner-report 4p-splitscreen-hopeless.json --runner-floors tests/e2e/runner/fps-floors.txt \
-  --rom /path/to/your/rom.z64 --user-dir /tmp/runner-user --offscreen --no-dialog
+  --rom /path/to/your/rom.z64 --user-dir /tmp/runner-user
 ```
 
 Other commands:

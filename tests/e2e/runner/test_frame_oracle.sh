@@ -40,7 +40,7 @@ run_scenario() {
     rm -rf "$WORK/user-$tag"
     mkdir -p "$WORK/user-$tag"
     SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy timeout "$SCENARIO_LIMIT" "$BIN" --runner "$SCENARIO" --runner-report "$WORK/$tag.json" \
-        --window 1920x1080 --rom "$ROM" --user-dir "$WORK/user-$tag" --offscreen --no-dialog \
+        +set r_windowWidth 1920 +set r_windowHeight 1080 --rom "$ROM" --user-dir "$WORK/user-$tag" \
         > "$WORK/$tag.out" 2> "$WORK/$tag.err" || {
         tail -n 5 "$WORK/$tag.err" >&2
         echo "FAIL: the scenario run $tag did not finish" >&2
@@ -53,8 +53,8 @@ run() {
     if [ -n "$SCENARIO" ]; then run_scenario "$tag"; return; fi
     rm -rf "$WORK/user-$tag"
     mkdir -p "$WORK/user-$tag"
-    RAGE_NULL_VIDEO=1 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy timeout "$LIMIT" "$BIN" --rom "$ROM" --user-dir "$WORK/user-$tag" --no-dialog \
-        --window 1920x1080 --retrace 600 --offscreen > "$WORK/$tag.out" 2> "$WORK/$tag.err" || {
+    RAGE_NULL_VIDEO=1 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy timeout "$LIMIT" "$BIN" --rom "$ROM" --user-dir "$WORK/user-$tag" \
+        +set r_windowWidth 1920 +set r_windowHeight 1080 --retrace 600 >"$WORK/$tag.out" 2> "$WORK/$tag.err" || {
         tail -n 5 "$WORK/$tag.err" >&2
         echo "FAIL: the retrace run $tag did not finish" >&2
         exit 1

@@ -3,11 +3,11 @@
 # install-smoke job body, as root inside a clean debian:trixie container:
 # install the i386 GL runtime, install the deb from PACKAGE_DIR, and run tests/install/smoke.sh against the shipped
 # game with generated fake dumps (--version, refused ROMs exit 3 and create no assets).
-# --extract-only runs those CLI checks on the extracted deb without apt or root.
-# Usage: tools/ci/install-smoke.sh [--extract-only] PACKAGE_DIR [WORK_DIR]
+# --unpack runs those CLI checks on the unpacked deb without apt or root.
+# Usage: tools/ci/install-smoke.sh [--unpack] PACKAGE_DIR [WORK_DIR]
 set -eu
 extract_only=0
-if [ "${1:-}" = --extract-only ]; then
+if [ "${1:-}" = --unpack ]; then
     extract_only=1
     shift
 fi

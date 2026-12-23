@@ -72,7 +72,7 @@ if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
     foreach(scenario IN LISTS runner_default_scenarios)
         add_test(NAME runner_${scenario} COMMAND monkeywars_runner --runner ${scenario}
             --runner-report "${runner_work}/${scenario}.json" --runner-floors "${runner_floors}"
-            --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user" --offscreen --no-dialog)
+            --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user")
         if(scenario IN_LIST runner_menu_scenarios)
             set(runner_slice e2e_menus)
         else()
@@ -87,7 +87,7 @@ if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
     foreach(scenario IN LISTS runner_permutation_scenarios)
         add_test(NAME permutation_${scenario} COMMAND monkeywars_runner --runner ${scenario}
             --runner-report "${runner_work}/${scenario}.json" --runner-floors "${runner_floors}"
-            --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user" --offscreen --no-dialog)
+            --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user")
         set_tests_properties(permutation_${scenario} PROPERTIES LABELS "runner;permutation" RUN_SERIAL ON TIMEOUT 120
             ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED runner_work)
     endforeach()
@@ -118,8 +118,7 @@ if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
                 set(name view_${kind}_${scenario}_${slug})
                 add_test(NAME ${name} COMMAND monkeywars_runner --runner ${scenario}
                     --runner-report "${runner_work}/${name}.json"
-                    --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user" --offscreen --no-dialog
-                    +set r_windowWidth ${width} +set r_windowHeight ${height})
+                    --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user"                    +set r_windowWidth ${width} +set r_windowHeight ${height})
                 set_tests_properties(${name} PROPERTIES LABELS "runner;image;e2e_${kind}" RUN_SERIAL ON TIMEOUT 300
                     ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED runner_work)
             endforeach()
@@ -130,8 +129,7 @@ if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
         set(name runner_lowres_weapons_${scenario})
         add_test(NAME ${name} COMMAND monkeywars_runner --runner ${scenario}
             --runner-report "${runner_work}/${name}.json" --runner-floors "${runner_floors}"
-            --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user" --offscreen --no-dialog
-            +set g_weaponModels 0)
+            --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user"            +set g_weaponModels 0)
         set_tests_properties(${name} PROPERTIES LABELS "runner;image;slice;e2e_gameplay;e2e_weapon_detail" RUN_SERIAL ON TIMEOUT 120
             ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED runner_work)
         list(APPEND runner_runs ${name})

@@ -77,12 +77,21 @@ static const ShimmyGameDescriptor k_game = {
     .issue_url = "https://github.com/MoAttic/MonkeyWars/issues/new",
 };
 
-/* ---- 1. Headless comes from the explicit flags only ---- */
+/* ---- 1. Headless comes from the SDL video driver or a missing display ---- */
 static void test_headless(void) {
-    CHECK(!Sys_CrashDetectHeadless(false, false, false));
-    CHECK(Sys_CrashDetectHeadless(true, false, false));
-    CHECK(Sys_CrashDetectHeadless(false, true, false));
-    CHECK(Sys_CrashDetectHeadless(false, false, true));
+    setenv("SDL_VIDEODRIVER", "offscreen", 1);
+    CHECK(Sys_VideoDriverOffscreen());
+    CHECK(Sys_CrashDetectHeadless());
+    setenv("SDL_VIDEODRIVER", "x11", 1);
+    setenv("DISPLAY", ":0", 1);
+    CHECK(!Sys_VideoDriverOffscreen());
+    CHECK(!Sys_CrashDetectHeadless());
+    unsetenv("DISPLAY");
+    unsetenv("WAYLAND_DISPLAY");
+    CHECK(Sys_CrashDetectHeadless());
+    setenv("WAYLAND_DISPLAY", "wayland-0", 1);
+    CHECK(!Sys_CrashDetectHeadless());
+    unsetenv("SDL_VIDEODRIVER");
 }
 
 /* ---- 2. The archived settings, secrets redacted ---- */
@@ -457,7 +466,7 @@ static char *read_repo_file(const char *repo_root, const char *relative) {
 static void test_source_invariants(const char *repo_root) {
     char *adapter = read_repo_file(repo_root, "code/sys/sys_crash.c");
     static const char *const banned[] = {"fork(", "execv", "system(", "MessageBox", "sigaction(", "SetUnhandledExceptionFilter",
-                                         "getenv(", "\"DISPLAY\"", "WAYLAND_DISPLAY", "zenity", "crash-pending"};
+                                         "zenity", "crash-pending"};
     for (size_t i = 0; i < sizeof banned / sizeof banned[0]; ++i)
         check_absent(adapter, banned[i], "code/sys/sys_crash.c");
     CHECK(strstr(adapter, "shimmy_crash_install(") != NULL && strstr(adapter, "shimmy_crash_check_pending(") != NULL &&

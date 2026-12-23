@@ -33,8 +33,10 @@ void Sys_CrashUninstall(void);
 bool Sys_CrashIsInstalled(void);
 /* Runs Shimmy's helper when argv names it and answers its exit code, else -1 at once. Call first in main. */
 int Sys_CrashHelperMain(int argc, char **argv, const Sys_CrashConfig *config);
-/* Headless comes from the caller's explicit flags only. No environment variable or driver name is read. */
-bool Sys_CrashDetectHeadless(bool cli_no_dialog, bool cli_offscreen, bool cli_capture);
+/* True when SDL_VIDEODRIVER is offscreen. */
+bool Sys_VideoDriverOffscreen(void);
+/* Headless is SDL_VIDEODRIVER=offscreen, or on Unix no DISPLAY and no WAYLAND_DISPLAY. No dialog opens then. */
+bool Sys_CrashDetectHeadless(void);
 
 /* Gives the calling thread an alternate signal stack, so a stack overflow on it still reaches the capture. */
 void Sys_CrashArmThread(void);

@@ -52,8 +52,6 @@ int Sys_Main(int argc, char **argv) {
     assert(bundled);
     for (int i = 1; i < argc; ++i) {
         assert(strcmp(argv[i], "--rom") != 0);
-        assert(strcmp(argv[i], "--no-dialog") != 0);
-        assert(strcmp(argv[i], "--cpak") != 0);
         if (strcmp(argv[i], "--user-dir") == 0) {
             assert(i + 1 < argc);
             user = argv[++i];

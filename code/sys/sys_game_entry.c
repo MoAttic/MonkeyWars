@@ -218,7 +218,7 @@ static int missing_data(bool dialogs, const char *user, const InstAssets *assets
 static int stage_cli_rom(const SysOptions *options, const char *user) {
     InstRom rom;
     if (inst_rom_load(&rom, &inst_game, options->rom) != INST_ROM_SUPPORTED) {
-        message(!options->no_dialog, true, "Can't use this ROM", rom.message);
+        message(!Sys_CrashDetectHeadless(), true, "Can't use this ROM", rom.message);
         inst_rom_free(&rom);
         return EXIT_USER;
     }
@@ -331,12 +331,12 @@ static bool startup_inbox_task(void *ctx) {
         return false;
     }
     if (st == INST_ASSETS_NEWER) {
-        s->exit_code = missing_data(!s->options->no_dialog && !s->options->offscreen, user_dir, &assets);
+        s->exit_code = missing_data(!Sys_CrashDetectHeadless(), user_dir, &assets);
         return false;
     }
 
     /* No pack installed yet: headless/CLI exits cleanly with EXIT_USER; interactive shows authentic screen. */
-    const bool headless = Sys_CrashDetectHeadless(s->options->no_dialog, s->options->offscreen, false);
+    const bool headless = Sys_CrashDetectHeadless();
     if (headless) {
         s->exit_code = missing_data(false, user_dir, &assets);
         return false;
@@ -463,15 +463,14 @@ static int resolve_user(SysOptions *options, const char *base, char *user, size_
         options->user_dir = portable;
     }
     if (inst_shimmy_user_dir(options->user_dir, user, capacity, error, sizeof error)) {
-        show_startup_error(Sys_CrashDetectHeadless(options->no_dialog, options->offscreen, false), error,
-                           options->user_dir);
+        show_startup_error(Sys_CrashDetectHeadless(), error, options->user_dir);
         fprintf(stderr, "%s: no user folder: %s\n", inst_game.game, error);
         return EXIT_RUNTIME;
     }
     if (inst_user_prepare_game(user, inst_game.game_id)) {
         char text[512];
         snprintf(text, sizeof text, "cannot create user folder: %s", strerror(errno));
-        show_startup_error(Sys_CrashDetectHeadless(options->no_dialog, options->offscreen, false), text, user);
+        show_startup_error(Sys_CrashDetectHeadless(), text, user);
         fprintf(stderr, "%s: cannot create the user folder %s: %s\n", inst_game.game, user, strerror(errno));
         return EXIT_RUNTIME;
     }
@@ -516,21 +515,6 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
         fprintf(stderr, "%s: first launch, staging %s\n", inst_game.game, auto_rom);
         options->rom = auto_rom;
     }
-    if (options->verify_assets) {
-        if (status == INST_ASSETS_OK) {
-            fprintf(stderr, "assets: ok %s %s\n", assets.dump->id, assets.cart);
-            *exit_code = 0;
-        } else {
-            fprintf(stderr, "assets: %s: %s\n",
-                    status == INST_ASSETS_MISSING ? "missing"
-                    : status == INST_ASSETS_NEWER ? "made by a newer version"
-                    : status == INST_ASSETS_OLDER ? "made by an older version"
-                                                  : "Your extracted game data is damaged",
-                    assets.message);
-            *exit_code = EXIT_USER;
-        }
-        return false;
-    }
     if (options->rom && status != INST_ASSETS_NEWER) {
         const int rc = stage_cli_rom(options, user);
         if (rc) {
@@ -538,28 +522,8 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
             return false;
         }
     }
-    /* --extract-only processes the inbox headlessly and exits without opening the window. */
-    if (options->extract_only) {
-        const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
-        InstInboxResult res = {0};
-        if (inst_inbox_has_candidates(user)) {
-            if (inst_inbox_process(user, &importer, 1, nullptr, nullptr, &res) != 0) {
-                fprintf(stderr, "%s: %s\n", inst_game.game, res.error);
-                *exit_code = EXIT_RUNTIME;
-                return false;
-            }
-        }
-        status = inst_assets_check(&assets, &inst_game, user, base);
-        if (status != INST_ASSETS_OK) {
-            *exit_code = missing_data(!options->no_dialog, user, &assets);
-            return false;
-        }
-        fprintf(stderr, "assets: ok %s %s\n", assets.dump->id, assets.cart);
-        *exit_code = 0;
-        return false;
-    }
-    /* If already headless/no-dialog with no ROMs in inbox and missing/broken packs, fail fast before window open. */
-    const bool headless = Sys_CrashDetectHeadless(options->no_dialog, options->offscreen, false);
+    /* A headless run with no ROMs in the inbox and missing or broken packs fails fast before the window opens. */
+    const bool headless = Sys_CrashDetectHeadless();
     if (headless && !inst_inbox_has_candidates(user) && status != INST_ASSETS_OK) {
         *exit_code = missing_data(false, user, &assets);
         return false;
@@ -1485,13 +1449,18 @@ static int run_engine(const SysOptions *options, const char *base) {
         goto done;
     StartupInboxCtx inbox_ctx = {.options = options, .base = base, .exit_code = EXIT_RUNTIME};
     Sys_VideoSetStartupTask(startup_inbox_task, &inbox_ctx);
-    if (Sys_FrameOpen(engine, options->offscreen) != MOTECH_OK) {
+    if (Sys_FrameOpen(engine, Sys_VideoDriverOffscreen()) != MOTECH_OK) {
         Sys_VideoSetStartupTask(nullptr, nullptr);
         result = inbox_ctx.exit_code;
         goto done;
     }
     Sys_VideoSetStartupTask(nullptr, nullptr);
     window = true;
+    /* +quit ends the run once the window opened and the startup inbox installed and checked the game data. */
+    if (options->quit) {
+        result = 0;
+        goto done;
+    }
     /* Start the worker pool after the platform window is open so a failed Sys_Init never calls SDL_Quit with live
      * worker threads still attached. */
     if (!Com_ThreadsStart(&threading))
@@ -1525,7 +1494,7 @@ static int run_engine(const SysOptions *options, const char *base) {
         (void)IN_PakReload(0);
         boot_cpak_path[0] = '\0';
     }
-    if (!options->offscreen) {
+    if (!Sys_VideoDriverOffscreen()) {
         const int audio_rc = S_Open(motech_engine_host(engine));
         if (audio_rc == MOTECH_OK)
             audio_open = true;
@@ -1621,9 +1590,9 @@ int Sys_Main(int argc, char **argv) {
         Sys_TeeStderr(log_path);
     }
 #if !defined(__ANDROID__)
-    install_crash_reporter(options.user_dir, Sys_CrashDetectHeadless(options.no_dialog, options.offscreen, false));
+    install_crash_reporter(options.user_dir, Sys_CrashDetectHeadless());
 #endif
-    if (options.item_count > 0 && !options.extract_only && !options.verify_assets) {
+    if (options.item_count > 0) {
         const MoTechEngineConfig check_cfg = {.fixed_hz = 60.0, .fs = motech_fs_posix()};
         MoTechEngine *check_engine = motech_engine_create(&check_cfg);
         if (!check_engine) {

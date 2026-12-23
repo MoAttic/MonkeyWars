@@ -15,17 +15,16 @@ mkdir -p "$tmp/src/packaging/native"
 printf 'int version = 1;\n' > "$tmp/src/packaging/native/inst_export.c"
 
 runner="$tmp/mock_runner"
-printf '%s\n' '#!/bin/sh' 'user_dir=""; scenario=""; report=""; extract=0' \
+printf '%s\n' '#!/bin/sh' 'user_dir=""; scenario=""; report=""' \
     'while [ "$#" -gt 0 ]; do' \
     '    case "$1" in' \
-    '        --extract-only) extract=1; shift ;;' \
     '        --user-dir) user_dir=$2; shift 2 ;;' \
     '        --runner) scenario=$2; shift 2 ;;' \
     '        --runner-report) report=$2; shift 2 ;;' \
     '        *) shift ;;' \
     '    esac' \
     'done' \
-    'if [ "$extract" = 1 ]; then' \
+    'if [ -d "$user_dir/roms" ]; then' \
     '    mkdir -p "$user_dir/games/ragewars"' \
     '    printf PK3MOCK > "$user_dir/games/ragewars/us-rev1.pk3"' \
     '    exit 0' \

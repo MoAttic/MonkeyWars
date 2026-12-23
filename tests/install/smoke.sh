@@ -9,6 +9,7 @@ WORK=$2
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$WORK" "$WORK/home"
 WORK=$(cd "$WORK" && pwd)
+export SDL_VIDEODRIVER=offscreen
 export HOME="$WORK/home"
 export XDG_DATA_HOME="$WORK/home/.local/share"
 export XDG_CONFIG_HOME="$WORK/home/.config"
@@ -59,24 +60,24 @@ for cart in us de eu eu-x; do
 done
 missing="does not include any game data"
 if "$BIN" --version | grep -q fake-; then echo "FAIL: --version lists a test fixture dump" >&2; fails=$((fails + 1)); fi
-expect 3 "$missing" --user-dir "$U" --no-dialog
-expect 3 "does not match any known good dump" --user-dir "$U" --no-dialog --rom "$FIX/good.z64"
+expect 3 "$missing" --user-dir "$U"
+expect 3 "does not match any known good dump" --user-dir "$U" --rom "$FIX/good.z64"
 [ ! -e "$U/base" ] || { echo "FAIL: a refused ROM created base/" >&2; fails=$((fails + 1)); }
-expect 3 "does not match any known good dump" --user-dir "$U" --no-dialog --rom "$FIX/pal.z64"
-expect 3 "Europe" --user-dir "$U" --no-dialog --rom "$FIX/pal.z64"
-expect 3 "does not match any known good dump" --user-dir "$U" --no-dialog --rom "$FIX/v64.z64"
-expect 3 "does not match any known good dump" --user-dir "$U" --no-dialog --rom "$FIX/n64.z64"
-expect 3 "it is not" --user-dir "$U" --no-dialog --rom "$FIX/other-game.z64"
-expect 3 "does not match any known good dump" --user-dir "$U" --no-dialog --rom "$FIX/truncated.z64"
+expect 3 "does not match any known good dump" --user-dir "$U" --rom "$FIX/pal.z64"
+expect 3 "Europe" --user-dir "$U" --rom "$FIX/pal.z64"
+expect 3 "does not match any known good dump" --user-dir "$U" --rom "$FIX/v64.z64"
+expect 3 "does not match any known good dump" --user-dir "$U" --rom "$FIX/n64.z64"
+expect 3 "it is not" --user-dir "$U" --rom "$FIX/other-game.z64"
+expect 3 "does not match any known good dump" --user-dir "$U" --rom "$FIX/truncated.z64"
 before=$fails
 attempt=0
 while [ "$attempt" -lt "$badzip_runs" ]; do
-    expect 3 "is a damaged zip archive" --user-dir "$U" --no-dialog --rom "$FIX/badzip.z64" >/dev/null
+    expect 3 "is a damaged zip archive" --user-dir "$U" --rom "$FIX/badzip.z64" >/dev/null
     attempt=$((attempt + 1))
 done
 echo "badzip: $((fails - before)) failures in $attempt runs"
-expect 3 "does not match any known good dump" --user-dir "$U" --no-dialog --rom "$FIX/zip.z64"
-expect 3 "not a Nintendo 64 ROM" --user-dir "$U" --no-dialog --rom "$FIX/noise.z64"
+expect 3 "does not match any known good dump" --user-dir "$U" --rom "$FIX/zip.z64"
+expect 3 "not a Nintendo 64 ROM" --user-dir "$U" --rom "$FIX/noise.z64"
 expect 2 "the ROM is now passed with --rom PATH" "$FIX/good.z64"
 [ ! -e "$U/base" ] || { echo "FAIL: refused ROMs created base/" >&2; fails=$((fails + 1)); }
 if ldd "$BIN" | grep -q "not found"; then

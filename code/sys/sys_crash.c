@@ -26,8 +26,21 @@
 static ShimmyCrashConfig g_shimmy;
 static bool g_installed;
 
-bool Sys_CrashDetectHeadless(bool cli_no_dialog, bool cli_offscreen, bool cli_capture) {
-    return cli_no_dialog || cli_offscreen || cli_capture;
+bool Sys_VideoDriverOffscreen(void) {
+    const char *driver = getenv("SDL_VIDEODRIVER");
+    return driver && !strcmp(driver, "offscreen");
+}
+
+bool Sys_CrashDetectHeadless(void) {
+    if (Sys_VideoDriverOffscreen())
+        return true;
+#if defined(__unix__) && !defined(__ANDROID__)
+    const char *x11 = getenv("DISPLAY");
+    const char *wayland = getenv("WAYLAND_DISPLAY");
+    return (!x11 || !x11[0]) && (!wayland || !wayland[0]);
+#else
+    return false;
+#endif
 }
 
 static ShimmyCrashConfig shimmy_config(const Sys_CrashConfig *config) {

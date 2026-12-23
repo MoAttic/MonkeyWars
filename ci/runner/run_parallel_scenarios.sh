@@ -86,19 +86,21 @@ if [ "$rebuild" = 0 ] && [ -f "$entry/.ready" ] && [ "$(pk3_count "$games_dir")"
 else
     staging=$entry.tmp.$$
     rm -rf -- "$staging"
-    mkdir -p "$staging"
+    mkdir -p "$staging/roms"
+    cp -- "$rom" "$staging/roms/"
     t0=$(now)
     rc=0
-    SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy timeout "$timeout_s" "$runner" --extract-only --rom "$rom" \
-        --user-dir "$staging" --no-dialog > "$staging.log" 2>&1 || rc=$?
+    # The roms inbox extracts the packs at startup. The short menus scenario then ends the run.
+    SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy timeout "$timeout_s" "$runner" --runner menus \
+        --runner-report "$staging.json" --user-dir "$staging" > "$staging.log" 2>&1 || rc=$?
     extract_s=$(elapsed "$t0" "$(now)")
     if [ "$rc" -ne 0 ]; then
         echo "pack extraction failed (rc=$rc):" >&2
         cat -- "$staging.log" >&2
-        rm -rf -- "$staging" "$staging.log"
+        rm -rf -- "$staging" "$staging.log" "$staging.json"
         exit 1
     fi
-    rm -f -- "$staging.log"
+    rm -f -- "$staging.log" "$staging.json"
     if [ "$(pk3_count "$staging/games")" -eq 0 ]; then
         rm -rf -- "$staging"
         echo "pack extraction succeeded but produced no .pk3 packs under $staging/games" >&2
@@ -138,7 +140,7 @@ run_one() {
         mkdir -p "$user_dir/games/$(dirname -- "$rel")"
         ln -- "$games_dir/$rel" "$user_dir/games/$rel" 2>/dev/null || cp -p -- "$games_dir/$rel" "$user_dir/games/$rel"
     done
-    set -- --runner "$sc" --runner-report "$report" --user-dir "$user_dir" --offscreen --no-dialog
+    set -- --runner "$sc" --runner-report "$report" --user-dir "$user_dir"
     [ -z "$floors" ] || set -- "$@" --runner-floors "$floors"
     # shellcheck disable=SC2086
     set -- "$@" $extra

@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # End-to-end tests of the game's first-run install flow on ragewars_install_test.
+# Every run uses SDL_VIDEODRIVER=offscreen, so no message box or file picker ever opens.
 # Usage: test_game_install.sh BINARY FIXTURES WORK
 set -eu
 
@@ -27,7 +28,7 @@ printf 'seta r_fpsUnlock "0"\n' > "$u/config/config.cfg"
 printf 'echo "startup marker"\n' > "$u/config/autoexec.cfg"
 printf 'echo "session marker"\n' > "$u/config/session.cfg"
 rc=0
-run_game "$u" --no-dialog +exec session.cfg +set r_runline_nonexistent 1 >"$WORK/runline/out" 2>"$WORK/runline/err" || rc=$?
+run_game "$u" +exec session.cfg +set r_runline_nonexistent 1 >"$WORK/runline/out" 2>"$WORK/runline/err" || rc=$?
 [ "$rc" -eq 2 ]
 [ ! -s "$WORK/runline/out" ]
 [ "$(grep -v '^\[info\] ' "$WORK/runline/err")" = "runline: unknown cvar: r_runline_nonexistent" ]
@@ -37,7 +38,7 @@ run_game "$u" --no-dialog +exec session.cfg +set r_runline_nonexistent 1 >"$WORK
 u="$WORK/extract/user"
 rm -rf -- "$WORK/extract"
 mkdir -p "$WORK/extract"
-run_game "$u" --rom "$FIXTURES/good.z64" --no-dialog --extract-only
+run_game "$u" --rom "$FIXTURES/good.z64" +quit
 pk3="$u/games/ragewars/fake-good.pk3"
 [ -f "$pk3" ]
 [ ! -e "$u/base/rom.z64" ]
@@ -45,7 +46,7 @@ grep -aFq '"size":8388608' "$pk3" || grep -aFq '"size": 8388608' "$pk3"
 grep -aFq '"source_order": "z64"' "$pk3"
 [ -f "$u/logs/monkeywars.log" ]
 before=$(stat -c '%Y.%y' "$pk3")
-run_game "$u" --verify-assets
+run_game "$u" +quit
 after=$(stat -c '%Y.%y' "$pk3")
 [ "$before" = "$after" ]
 
@@ -54,10 +55,10 @@ for kind in zip zipstored; do
     u="$WORK/zip_$kind/user"
     rm -rf -- "$WORK/zip_$kind"
     mkdir -p "$WORK/zip_$kind"
-    run_game "$u" --rom "$FIXTURES/$kind.z64" --no-dialog --extract-only
+    run_game "$u" --rom "$FIXTURES/$kind.z64" +quit
     [ -f "$u/games/ragewars/fake-good.pk3" ]
     grep -aFq '"source_order": "z64"' "$u/games/ragewars/fake-good.pk3"
-    run_game "$u" --verify-assets
+    run_game "$u" +quit
 done
 
 # 4. Retired legacy base/ layouts report older version, and extracting fresh keeps saves.
@@ -67,23 +68,23 @@ mkdir -p "$u/base" "$u/saves"
 printf 'kept save' > "$u/saves/slot1.sav"
 printf '{"format": 1}\n' > "$u/base/pack.json"
 rc=0
-err=$(run_game "$u" --verify-assets 2>&1) || rc=$?
+err=$(run_game "$u" +quit 2>&1) || rc=$?
 [ "$rc" -eq 3 ]
 printf '%s\n' "$err" | grep -Fq "older"
 # A text MANIFEST in place of pack.json is also detected as the earlier layout.
 rm -f -- "$u/base/pack.json"
 printf 'monkeywars-assets 1\n' > "$u/base/MANIFEST"
 rc=0
-err=$(run_game "$u" --verify-assets 2>&1) || rc=$?
+err=$(run_game "$u" +quit 2>&1) || rc=$?
 [ "$rc" -eq 3 ]
 printf '%s\n' "$err" | grep -Fq "older"
-run_game "$u" --rom "$FIXTURES/good.z64" --no-dialog --extract-only
-run_game "$u" --verify-assets
+run_game "$u" --rom "$FIXTURES/good.z64" +quit
+run_game "$u" +quit
 [ -f "$u/games/ragewars/fake-good.pk3" ]
 [ "$(cat "$u/saves/slot1.sav")" = 'kept save' ]
 # An assets/ tree of an earlier build is untouched.
 mkdir -p "$u/assets"
-run_game "$u" --verify-assets
+run_game "$u" +quit
 [ -d "$u/assets" ]
 
 # 5. v64 and n64 byte orders extract cleanly and record source_order.
@@ -91,30 +92,26 @@ for kind in v64 n64; do
     u="$WORK/order_$kind/user"
     rm -rf -- "$WORK/order_$kind"
     mkdir -p "$WORK/order_$kind"
-    run_game "$u" --rom "$FIXTURES/$kind.z64" --no-dialog --extract-only
+    run_game "$u" --rom "$FIXTURES/$kind.z64" +quit
     grep -aFq "\"source_order\": \"$kind\"" "$u/games/ragewars/fake-good.pk3"
-    run_game "$u" --verify-assets
+    run_game "$u" +quit
 done
 
 # 6. Damage detection and repair on .pk3.
 u="$WORK/damage/user"
 rm -rf -- "$WORK/damage"
 mkdir -p "$WORK/damage"
-run_game "$u" --rom "$FIXTURES/good.z64" --no-dialog --extract-only
+run_game "$u" --rom "$FIXTURES/good.z64" +quit
 pk3="$u/games/ragewars/fake-good.pk3"
 [ -f "$pk3" ]
 # Flip a byte inside the .pk3 payload (past the 30-byte local header + filename) to trigger CRC failure.
 printf '\377' | dd of="$pk3" bs=1 seek=60 count=1 conv=notrunc 2>/dev/null
 rc=0
-err=$(run_game "$u" --verify-assets 2>&1) || rc=$?
-[ "$rc" -eq 3 ]
-printf '%s\n' "$err" | grep -Fq "damaged"
-rc=0
-err=$(run_game "$u" --no-dialog 2>&1) || rc=$?
+err=$(run_game "$u" +quit 2>&1) || rc=$?
 [ "$rc" -eq 3 ]
 printf '%s\n' "$err" | grep -Fq "Your extracted game data is damaged"
-run_game "$u" --rom "$FIXTURES/good.z64" --no-dialog --extract-only
-run_game "$u" --verify-assets
+run_game "$u" --rom "$FIXTURES/good.z64" +quit
+run_game "$u" +quit
 
 # 7. Interrupted installs leave nothing broken and keep prior .pk3 intact.
 for point in 0 1048576 manifest rename; do
@@ -123,23 +120,25 @@ for point in 0 1048576 manifest rename; do
     mkdir -p "$WORK/int_$point"
     rc=0
     RAGE_INSTALL_FAIL_AFTER="$point" SDL_VIDEODRIVER=offscreen \
-        "$BINARY" --user-dir "$u" --rom "$FIXTURES/good.z64" --no-dialog --extract-only >/dev/null 2>&1 || rc=$?
+        "$BINARY" --user-dir "$u" --rom "$FIXTURES/good.z64" +quit >/dev/null 2>&1 || rc=$?
     [ "$rc" -eq 9 ]
+    rm -rf -- "$u/roms" # the staged ROM would install on the next start
     rc=0
-    err=$(run_game "$u" --verify-assets 2>&1) || rc=$?
+    err=$(run_game "$u" +quit 2>&1) || rc=$?
     [ "$rc" -eq 3 ]
-    printf '%s\n' "$err" | grep -Fq "missing"
+    printf '%s\n' "$err" | grep -Fq "does not include any game data"
 
     rm -rf -- "$u/roms"
-    run_game "$u" --rom "$FIXTURES/alt.z64" --no-dialog --extract-only
+    run_game "$u" --rom "$FIXTURES/alt.z64" +quit
     alt_pk3="$u/games/ragewars/fake-alt.pk3"
     [ -f "$alt_pk3" ]
     old_sum=$(sha256sum "$alt_pk3" | awk '{print $1}')
     rc=0
     RAGE_INSTALL_FAIL_AFTER="$point" SDL_VIDEODRIVER=offscreen \
-        "$BINARY" --user-dir "$u" --rom "$FIXTURES/good.z64" --no-dialog --extract-only >/dev/null 2>&1 || rc=$?
+        "$BINARY" --user-dir "$u" --rom "$FIXTURES/good.z64" +quit >/dev/null 2>&1 || rc=$?
     [ "$rc" -eq 9 ]
-    run_game "$u" --verify-assets
+    rm -rf -- "$u/roms"
+    run_game "$u" +quit
     [ "$(sha256sum "$alt_pk3" | awk '{print $1}')" = "$old_sum" ]
 done
 
@@ -162,7 +161,7 @@ for pair in \
     rm -rf -- "$WORK/refuse_$kind"
     mkdir -p "$WORK/refuse_$kind"
     rc=0
-    err=$(run_game "$u" --rom "$FIXTURES/$kind.z64" --no-dialog 2>&1) || rc=$?
+    err=$(run_game "$u" --rom "$FIXTURES/$kind.z64" 2>&1) || rc=$?
     [ "$rc" -eq 3 ] || { echo "FAIL: refused $kind returned $rc" >&2; exit 1; }
     printf '%s\n' "$err" | grep -Fq "$needle" || { echo "FAIL: $kind missing '$needle' in: $err" >&2; exit 1; }
     [ ! -f "$u/games/ragewars/fake-good.pk3" ]
@@ -173,7 +172,7 @@ u="$WORK/nodlg/user"
 rm -rf -- "$WORK/nodlg"
 mkdir -p "$WORK/nodlg"
 rc=0
-err=$(run_game "$u" --no-dialog 2>&1) || rc=$?
+err=$(run_game "$u" 2>&1) || rc=$?
 [ "$rc" -eq 3 ]
 printf '%s\n' "$err" | grep -Fq "does not include any game data"
 printf '%s\n' "$err" | grep -Fq "Setup"
@@ -183,20 +182,20 @@ printf '%s\n' "$err" | grep -Fq -- "--rom /path/to/rom.z64"
 rm -rf -- "$WORK/tree"
 mkdir -p "$WORK/tree/xdg" "$WORK/tree/prog" "$WORK/tree/rldata" "$WORK/tree/clioverride"
 rc=0
-XDG_DATA_HOME="$WORK/tree/xdg" SDL_VIDEODRIVER=offscreen "$BINARY" --verify-assets >/dev/null 2>&1 || rc=$?
+XDG_DATA_HOME="$WORK/tree/xdg" SDL_VIDEODRIVER=offscreen "$BINARY" +quit >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 3 ]
 [ -d "$WORK/tree/xdg/monkeywars/logs" ]
 [ -d "$WORK/tree/xdg/monkeywars/cache" ]
 ln "$BINARY" "$WORK/tree/prog/$(basename "$BINARY")" 2>/dev/null || cp -- "$BINARY" "$WORK/tree/prog/$(basename "$BINARY")"
 : > "$WORK/tree/prog/portable.txt"
 XDG_DATA_HOME="$WORK/tree/xdg" SDL_VIDEODRIVER=offscreen \
-    "$WORK/tree/prog/$(basename "$BINARY")" --rom "$FIXTURES/good.z64" --no-dialog --extract-only
+    "$WORK/tree/prog/$(basename "$BINARY")" --rom "$FIXTURES/good.z64" +quit
 [ -f "$WORK/tree/prog/user/games/ragewars/fake-good.pk3" ]
 
 # RECOMPLAUNCHER_DATA overrides portable.txt and XDG, accepts --rom=PATH, and prepares standard layout.
 rm -rf -- "$WORK/tree/prog/user"
 RECOMPLAUNCHER=1 RECOMPLAUNCHER_DATA="$WORK/tree/rldata" XDG_DATA_HOME="$WORK/tree/xdg" SDL_VIDEODRIVER=offscreen \
-    "$WORK/tree/prog/$(basename "$BINARY")" "--rom=$FIXTURES/good.z64" --no-dialog --extract-only
+    "$WORK/tree/prog/$(basename "$BINARY")" "--rom=$FIXTURES/good.z64" +quit
 [ -f "$WORK/tree/rldata/games/ragewars/fake-good.pk3" ]
 [ -d "$WORK/tree/rldata/cache" ]
 [ -d "$WORK/tree/rldata/logs" ]
@@ -209,12 +208,11 @@ RECOMPLAUNCHER=1 RECOMPLAUNCHER_DATA="$WORK/tree/rldata" XDG_DATA_HOME="$WORK/tr
 
 # Explicit --user-dir=PATH overrides RECOMPLAUNCHER_DATA.
 RECOMPLAUNCHER=1 RECOMPLAUNCHER_DATA="$WORK/tree/rldata" SDL_VIDEODRIVER=offscreen \
-    "$WORK/tree/prog/$(basename "$BINARY")" "--user-dir=$WORK/tree/clioverride" "--rom=$FIXTURES/good.z64" \
-    --no-dialog --extract-only
+    "$WORK/tree/prog/$(basename "$BINARY")" "--user-dir=$WORK/tree/clioverride" "--rom=$FIXTURES/good.z64" +quit
 [ -f "$WORK/tree/clioverride/games/ragewars/fake-good.pk3" ]
 [ -d "$WORK/tree/clioverride/cache" ]
 
-# 11. Command line parsing and --version.
+# 11. Command line parsing and --version. Every retired flag is refused with exit 2.
 u="$WORK/cli/user"
 rm -rf -- "$WORK/cli"
 mkdir -p "$WORK/cli"
@@ -222,7 +220,8 @@ rc=0
 err=$(run_game "$u" "$FIXTURES/good.z64" 2>&1) || rc=$?
 [ "$rc" -eq 2 ]
 printf '%s\n' "$err" | grep -Fq "the ROM is passed with --rom PATH"
-for bad_args in "--capture x.ppm" "--window 640" "--retrace 0" "--bogus"; do
+for bad_args in "--capture x.ppm" "--window 640x480" "--retrace 0" "--bogus" "--no-dialog" "--offscreen" "--fps-unlock" \
+    "--pak off" "--cpak off" "--verify-assets" "--extract-only"; do
     rc=0
     # shellcheck disable=SC2086
     run_game "$u" $bad_args >/dev/null 2>&1 || rc=$?

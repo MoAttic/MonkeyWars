@@ -25,7 +25,7 @@ deb)
 esac
 
 export SDL_VIDEODRIVER=offscreen
-run --rom "$rom" --no-dialog --extract-only
+run --rom "$rom" +quit
 for d in base saves config logs; do [ -d "$user/$d" ] || { echo "FAIL: first start left no $user/$d" >&2; exit 1; }; done
 printf 'slot 1: 42%% complete\n' > "$user/saves/slot1.sav"
 printf 'volume=7\nfullscreen=0\n' > "$user/config/settings.cfg"
@@ -33,7 +33,7 @@ before=$(cd "$user" && find base saves config -type f -exec sha256sum {} + | sor
 base_mtime=$(stat -c %Y "$user/base" "$user/base/rom.z64")
 
 install
-run --verify-assets
+run +quit
 after=$(cd "$user" && find base saves config -type f -exec sha256sum {} + | sort)
 [ "$before" = "$after" ] || { echo "FAIL: the update changed the user folder" >&2; exit 1; }
 [ "$base_mtime" = "$(stat -c %Y "$user/base" "$user/base/rom.z64")" ] || { echo "FAIL: the update rewrote the base pack" >&2; exit 1; }

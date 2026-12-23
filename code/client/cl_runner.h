@@ -4,7 +4,7 @@
  * pending match request of the console commands (cl_runner_match.h).
  *
  *   ragewars_runner --runner <scenario> [--runner-report <file.json>] [--runner-floors <file>] --rom <rom>
- *                    --user-dir <dir> --offscreen --no-dialog
+ *                    --user-dir <dir>      (run with SDL_VIDEODRIVER=offscreen for no window)
  *   ragewars_runner --runner-list [slice|permutation|all] [word]   the scenario ids, one a line, only those holding word
  *   ragewars_runner --runner-catalog                the demo and scenario catalog as JSON
  *   ragewars_runner --runner-summary <dir>          every <scenario>.json report of dir as one table and summary.json

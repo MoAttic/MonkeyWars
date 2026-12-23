@@ -30,7 +30,7 @@ c1="$WORK/verify_capture"
 rm -rf -- "$c1"
 mkdir -p "$c1"
 HOME="$c1" XDG_DATA_HOME="$c1/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
-    "$BINARY" --user-dir "$c1/user" --rom "$ROM" --extract-only --no-dialog
+    "$BINARY" --user-dir "$c1/user" --rom "$ROM" +quit
 pk3="$c1/user/games/ragewars/us-rev1.pk3"
 [ -f "$pk3" ]
 [ ! -e "$c1/user/base/rom.z64" ]
@@ -39,15 +39,14 @@ grep -aFq "audio/music/0052.mid" "$pk3"
 grep -aFq "data/music/0052.json" "$pk3"
 
 out=$(HOME="$c1" XDG_DATA_HOME="$c1/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
-    "$BINARY" --user-dir "$c1/user" --verify-assets 2>&1)
+    "$BINARY" --user-dir "$c1/user" +quit 2>&1)
 assert_no_first_run "$out"
-printf '%s\n' "$out" | grep -Fq "assets: ok us-rev1"
 
 # 2. A damaged .pk3 archive is reported as damaged data, not as first run.
 printf '\377' | dd of="$pk3" bs=1 seek=12345 count=1 conv=notrunc 2>/dev/null
 rc=0
 out=$(HOME="$c1" XDG_DATA_HOME="$c1/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
-    "$BINARY" --user-dir "$c1/user" --no-dialog 2>&1) || rc=$?
+    "$BINARY" --user-dir "$c1/user" 2>&1) || rc=$?
 [ "$rc" -eq 3 ]
 printf '%s\n' "$out" | grep -Fq "damaged"
 assert_no_first_run "$out"
@@ -58,7 +57,7 @@ rm -rf -- "$c2"
 mkdir -p "$c2"
 rc=0
 out=$(HOME="$c2" XDG_DATA_HOME="$c2/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
-    "$BINARY" --user-dir "$c2/user" --no-dialog 2>&1) || rc=$?
+    "$BINARY" --user-dir "$c2/user" 2>&1) || rc=$?
 [ "$rc" -eq 3 ]
 printf '%s\n' "$out" | grep -Fq "does not include any game data"
 

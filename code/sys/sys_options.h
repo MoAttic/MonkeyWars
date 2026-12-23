@@ -32,19 +32,11 @@ typedef struct SysRunItem {
 typedef struct SysOptions {
     const char *rom;      /* --rom PATH: install this cartridge dump */
     const char *user_dir; /* --user-dir PATH: assets, saves, config and logs */
-    const char *pak;      /* --pak on or off: the Expansion Pak game flag */
-    const char *cpak;     /* --cpak off, default or a file: the Controller Pak card */
     bool portable;        /* --portable: keep everything beside the executable */
-    bool no_dialog;       /* --no-dialog: explain on stderr and never open a message box */
-    bool verify_assets;   /* --verify-assets: check the game data and exit */
-    bool extract_only;    /* --extract-only: prepare the game data and exit */
-    bool offscreen;       /* --offscreen: run without a visible window */
-    bool fps_unlock;      /* --fps-unlock: draw interpolated pictures between ticks */
-    bool version;         /* --version: print the version and exit */
+    bool quit;            /* +quit: exit 0 once the game data is installed and the engine booted */
+    bool version;        /* --version: print the version and exit */
     bool help;            /* --help: print the usage and exit */
-    unsigned window_width;  /* --window WxH, 0 when not given */
-    unsigned window_height;
-    bool demo;            /* +demo [players [cameras [arena [mode]]]]: start an AI demo once the game is up */
+    bool demo;           /* +demo [players [cameras [arena [mode]]]]: start an AI demo once the game is up */
     size_t demo_count;    /* words after +demo */
     const char *demo_args[SYS_DEMO_ARGS];
     SysRunItem items[SYS_RUN_ITEMS];

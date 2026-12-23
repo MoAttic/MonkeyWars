@@ -1,32 +1,30 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The Controller Pak model: the card image, its notes, the player packet and the page flow, all over IN_PakRead
- * and IN_PakWrite.
+ * @module The Controller Pak model: the card image, the player packet and the page flow of the per player cards, all over
+ * IN_PakRead and IN_PakWrite. The card is never shown as notes or files: only the players it holds.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "input/in_pak.h"
-#include "input/in_plugin.h"
 #include "motech/status.h"
 #include "ui/name_entry.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/ui_screen.h"
 
 enum {
+    NOTE_COUNT = IN_CPAK_NOTES,
     NOTE_TABLE = 0x300,
     INDEX_TABLE = 0x100,
     NOTE_FIRST_PAGE = 6,
     NOTE_COMPANY = 4,
     NOTE_NAME = 0x10,
-    NOTE_NAME_BYTES = 16,
     PROFILE_BYTES = IN_PAKFMT_PROFILE_BYTES
 };
 
-static const char players_title[] = "RAGE WARS";
+static const uint8_t players_title[9] = {0x2B, 0x1A, 0x20, 0x1E, 0x0F, 0x30, 0x1A, 0x2B, 0x2C};
 static const char name_letters[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-static const char note_punctuation[] = "!\"#`*+,-./:=?@";
 
 static PakState state;
 static PakImportFn import_fn;
@@ -48,26 +46,6 @@ void Pak_ImportSet(PakImportFn import)
 static uint16_t be16(const uint8_t *bytes)
 {
     return (uint16_t)((bytes[0] << 8) | bytes[1]);
-}
-
-/**
- * Turns one note name byte of the card into text.
- * @param code The card byte.
- * @return The character, zero for the end of the name.
- */
-static char note_char(uint8_t code)
-{
-    if (code == 0)
-        return 0;
-    if (code == 0x0F)
-        return ' ';
-    if (code >= 0x10 && code <= 0x19)
-        return (char)('0' + (code - 0x10));
-    if (code >= 0x1A && code <= 0x33)
-        return (char)('A' + (code - 0x1A));
-    if (code >= 0x34 && code < 0x34 + sizeof note_punctuation - 1)
-        return note_punctuation[code - 0x34];
-    return '?';
 }
 
 /**
@@ -137,88 +115,59 @@ static int chain_pages(const uint8_t image[IN_CPAK_BYTES], unsigned first)
 }
 
 /**
- * Lists the notes of a card image.
- * @param image IN_CPAK_BYTES bytes.
- * @param notes Receives PAK_NOTES entries.
- * @param free_pages Receives the pages the index table marks free, or nullptr.
- * @return MOTECH_OK, or MOTECH_ERR_CONTRACT for a note chain that leaves the card or never ends.
+ * Tests whether a note slot of the card holds a note.
+ * @param image The card image.
+ * @param note Note number.
+ * @return True for a note with a name and a first page on the data pages.
  */
-int Pak_NotesScan(const uint8_t image[IN_CPAK_BYTES], PakNote notes[PAK_NOTES], uint32_t *free_pages)
+static bool note_used(const uint8_t image[IN_CPAK_BYTES], int note)
 {
-    if (!image || !notes)
-        return MOTECH_ERR_INVALID;
-    for (int n = 0; n < PAK_NOTES; ++n) {
-        const uint8_t *record = image + NOTE_TABLE + (size_t)n * IN_CPAK_NOTE_BYTES;
-        PakNote *note = &notes[n];
-        const unsigned first = be16(record + NOTE_FIRST_PAGE);
-        *note = (PakNote){0};
-        bool named = false;
-        for (int i = 0; i < NOTE_COMPANY + 2; ++i)
-            named = named || record[i] != 0;
-        if (!named || first < IN_CPAK_FIRST_DATA_PAGE || first >= IN_CPAK_PAGES)
-            continue;
-        const int pages = chain_pages(image, first);
-        if (pages < 0)
-            return pages;
-        note->used = true;
-        note->first_page = (uint16_t)first;
-        note->pages = (uint16_t)pages;
-        note->game_code = (uint32_t)record[0] << 24 | (uint32_t)record[1] << 16 | (uint32_t)record[2] << 8 | record[3];
-        note->company = be16(record + NOTE_COMPANY);
-        for (int i = 0; i < NOTE_NAME_BYTES; ++i) {
-            const char c = note_char(record[NOTE_NAME + i]);
-            if (c == 0)
-                break;
-            note->name[i] = c;
-        }
-    }
-    if (free_pages) {
-        *free_pages = 0;
-        for (unsigned page = IN_CPAK_FIRST_DATA_PAGE; page < IN_CPAK_PAGES; ++page)
-            if (be16(image + INDEX_TABLE + page * 2u) == IN_CPAK_INDEX_FREE)
-                ++*free_pages;
-    }
-    return MOTECH_OK;
+    const uint8_t *record = image + NOTE_TABLE + (size_t)note * IN_CPAK_NOTE_BYTES;
+    const unsigned first = be16(record + NOTE_FIRST_PAGE);
+    bool named = false;
+    for (int i = 0; i < NOTE_COMPANY + 2; ++i)
+        named = named || record[i] != 0;
+    return named && first >= IN_CPAK_FIRST_DATA_PAGE && first < IN_CPAK_PAGES;
 }
 
 /**
- * Erases a note of a card image and seals the index table.
+ * Frees a note of a card image and seals the index table.
  * @param image IN_CPAK_BYTES bytes, changed in place.
- * @param note Note number.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a note that is not used, MOTECH_ERR_CONTRACT for a damaged chain.
+ * @param note Note number of a used note.
+ * @return MOTECH_OK, or MOTECH_ERR_CONTRACT for a damaged chain, which leaves the image as it was.
  */
-int Pak_NoteErase(uint8_t image[IN_CPAK_BYTES], int note)
+static int note_release(uint8_t image[IN_CPAK_BYTES], int note)
 {
-    PakNote notes[PAK_NOTES];
-    if (!image || note < 0 || note >= PAK_NOTES)
-        return MOTECH_ERR_INVALID;
-    const int status = Pak_NotesScan(image, notes, nullptr);
-    if (status < 0)
-        return status;
-    if (!notes[note].used)
-        return MOTECH_ERR_NOT_FOUND;
-    unsigned page = notes[note].first_page;
+    uint8_t *record = image + NOTE_TABLE + (size_t)note * IN_CPAK_NOTE_BYTES;
+    unsigned page = be16(record + NOTE_FIRST_PAGE);
+    const int pages = chain_pages(image, page);
+    if (pages < 0)
+        return pages;
     while (page != IN_CPAK_INDEX_END) {
         uint8_t *entry = image + INDEX_TABLE + page * 2u;
         page = be16(entry);
         entry[0] = 0;
         entry[1] = (uint8_t)IN_CPAK_INDEX_FREE;
     }
-    memset(image + NOTE_TABLE + (size_t)note * IN_CPAK_NOTE_BYTES, 0, IN_CPAK_NOTE_BYTES);
+    memset(record, 0, IN_CPAK_NOTE_BYTES);
     IN_CpakIndexSeal(image);
     return MOTECH_OK;
 }
 
 /**
  * Finds the note that holds the player profiles.
- * @param notes The scanned notes.
+ * @param image IN_CPAK_BYTES bytes.
  * @return The note number, or MOTECH_ERR_NOT_FOUND.
  */
-int Pak_PlayersFind(const PakNote notes[PAK_NOTES])
+int Pak_PlayersFind(const uint8_t image[IN_CPAK_BYTES])
 {
-    for (int n = 0; n < PAK_NOTES; ++n)
-        if (notes[n].used && strncmp(notes[n].name, players_title, sizeof players_title - 1) == 0)
+    if (!image)
+        return MOTECH_ERR_INVALID;
+    for (int n = 0; n < NOTE_COUNT; ++n) {
+        const uint8_t *record = image + NOTE_TABLE + (size_t)n * IN_CPAK_NOTE_BYTES;
+        if (note_used(image, n) && memcmp(record + NOTE_NAME, players_title, sizeof players_title) == 0)
             return n;
+    }
     return MOTECH_ERR_NOT_FOUND;
 }
 
@@ -259,7 +208,7 @@ static int packet_copy(uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN
  */
 int Pak_PlayersRead(const uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN_PAKFMT_PLAYER_BYTES])
 {
-    if (!image || !packet || note < 0 || note >= PAK_NOTES)
+    if (!image || !packet || note < 0 || note >= NOTE_COUNT)
         return MOTECH_ERR_INVALID;
     int status = packet_copy((uint8_t *)image, note, packet, false);
     if (status < 0)
@@ -276,7 +225,7 @@ int Pak_PlayersRead(const uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet
  */
 int Pak_PlayersWrite(uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN_PAKFMT_PLAYER_BYTES])
 {
-    if (!image || !packet || note < 0 || note >= PAK_NOTES)
+    if (!image || !packet || note < 0 || note >= NOTE_COUNT)
         return MOTECH_ERR_INVALID;
     in_pakfmt_players_encode(packet);
     return packet_copy(image, note, packet, true);
@@ -343,11 +292,11 @@ void Pak_Begin(void)
  */
 int Pak_PageOwner(PakPage page)
 {
-    return page >= PAK_PAGE_NOTE ? PAK_OWNER_DIALOG : PAK_OWNER_PAGES;
+    return page >= PAK_PAGE_RESULT ? PAK_OWNER_DIALOG : PAK_OWNER_PAGES;
 }
 
 /**
- * Reads the card of a slot into the state: its notes, free pages and profiles.
+ * Reads the card of a slot into the state: its profiles.
  * @param slot Zero based slot.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a slot with no card, or the error of the read.
  */
@@ -361,16 +310,13 @@ int Pak_Load(int slot)
     state.present = IN_PakPresent(slot);
     if (!state.present)
         return MOTECH_ERR_NOT_FOUND;
-    int status = Pak_CardRead(slot, image);
-    if (status < 0)
-        return status;
-    status = Pak_NotesScan(image, state.notes, &state.free_pages);
+    const int status = Pak_CardRead(slot, image);
     if (status < 0)
         return status;
     memset(state.profile_names, 0, sizeof state.profile_names);
     state.profile_ok = false;
     state.players = 0;
-    state.players_note = Pak_PlayersFind(state.notes);
+    state.players_note = Pak_PlayersFind(image);
     if (state.players_note >= 0 && Pak_PlayersRead(image, state.players_note, packet) == MOTECH_OK) {
         state.profile_ok = true;
         for (int i = 0; i < PAK_PROFILES; ++i)
@@ -449,61 +395,13 @@ static int name_save(void)
 }
 
 /**
- * Erases the selected note from the card and saves it.
- * @return MOTECH_OK, or the error that made the result page say so.
- */
-static int note_erase(void)
-{
-    static uint8_t image[IN_CPAK_BYTES];
-    int status = Pak_CardRead(state.slot, image);
-    if (status >= 0)
-        status = Pak_NoteErase(image, state.note);
-    if (status >= 0)
-        status = Pak_CardWrite(state.slot, image);
-    if (status >= 0)
-        status = Pak_Load(state.slot);
-    result(PAK_PAGE_NOTES, status < 0 ? "THE NOTE COULD NOT BE ERASED" : "NOTE ERASED");
-    return status < 0 ? status : MOTECH_OK;
-}
-
-/**
- * Saves the card of the slot to its file as it is now, byte for byte.
- * @return MOTECH_OK, or the error that made the result page say so.
- */
-static int dex_save(void)
-{
-    static uint8_t image[IN_CPAK_BYTES];
-    int status = Pak_CardRead(state.slot, image);
-    if (status >= 0)
-        status = Pak_CardWrite(state.slot, image);
-    result(PAK_PAGE_PROFILES, status < 0 ? "THE CARD COULD NOT BE SAVED TO ITS FILE" : "CARD SAVED TO ITS FILE");
-    return status < 0 ? status : MOTECH_OK;
-}
-
-/**
- * Loads the card of the slot back from its file.
- * @return MOTECH_OK, or the error that made the result page say so.
- */
-static int dex_load(void)
-{
-    const int slot = state.slot;
-    int status = IN_PakShutdown();
-    if (status >= 0)
-        status = IN_PakPresent(slot) ? Pak_Load(slot) : MOTECH_ERR_NOT_FOUND;
-    result(PAK_PAGE_PROFILES, status < 0 ? "THE CARD FILE COULD NOT BE LOADED" : "CARD LOADED FROM ITS FILE");
-    return status < 0 ? status : MOTECH_OK;
-}
-
-/**
  * Writes a fresh player note with four empty profiles on the card of the slot.
  * @return MOTECH_OK, or the error that made the result page say so.
  */
 static int player_create(void)
 {
     static uint8_t image[IN_CPAK_BYTES];
-    static const uint8_t title[9] = {0x2B, 0x1A, 0x20, 0x1E, 0x0F, 0x30, 0x1A, 0x2B, 0x2C};
     uint8_t packet[IN_PAKFMT_PLAYER_BYTES] = {0};
-    PakNote notes[PAK_NOTES];
     unsigned pages[PAK_PLAYER_NOTE_PAGES];
     int free_note = -1;
     unsigned found = 0;
@@ -515,11 +413,9 @@ static int player_create(void)
         return MOTECH_OK; /* the player note is sound and holds no names: the profile list is the place to name one */
     int status = Pak_CardRead(state.slot, image);
     if (status >= 0 && state.players_note >= 0)
-        status = Pak_NoteErase(image, state.players_note);
-    if (status >= 0)
-        status = Pak_NotesScan(image, notes, nullptr);
-    for (int n = 0; status >= 0 && n < PAK_NOTES && free_note < 0; ++n)
-        if (!notes[n].used)
+        status = note_release(image, state.players_note);
+    for (int n = 0; status >= 0 && n < NOTE_COUNT && free_note < 0; ++n)
+        if (!note_used(image, n))
             free_note = n;
     for (unsigned page = IN_CPAK_FIRST_DATA_PAGE; status >= 0 && page < IN_CPAK_PAGES && found < PAK_PLAYER_NOTE_PAGES; ++page)
         if (be16(image + INDEX_TABLE + page * 2u) == IN_CPAK_INDEX_FREE)
@@ -541,7 +437,7 @@ static int player_create(void)
     record[NOTE_COMPANY + 1] = 0x31;
     record[NOTE_FIRST_PAGE] = (uint8_t)(pages[0] >> 8);
     record[NOTE_FIRST_PAGE + 1] = (uint8_t)pages[0];
-    memcpy(record + NOTE_NAME, title, sizeof title);
+    memcpy(record + NOTE_NAME, players_title, sizeof players_title);
     status = Pak_PlayersWrite(image, free_note, packet);
     if (status >= 0) {
         IN_CpakIndexSeal(image);
@@ -623,21 +519,10 @@ int Pak_Act(int id, int delta)
             state.cursor = 0;
             next = PAK_PAGE_NAME;
         }
-    } else if (id >= PAK_ID_NOTE && id < PAK_ID_NOTE + PAK_NOTES) {
-        if (state.notes[id - PAK_ID_NOTE].used) {
-            state.note = id - PAK_ID_NOTE;
-            next = PAK_PAGE_NOTE;
-        }
     } else {
         switch (id) {
         case PAK_ID_BACK:
             return Pak_Back();
-        case PAK_ID_DEXDRIVE:
-            next = PAK_PAGE_DEXDRIVE;
-            break;
-        case PAK_ID_NOTES:
-            next = PAK_PAGE_NOTES;
-            break;
         case PAK_ID_NAME_LETTER:
             Pak_NameStep(state.name, state.cursor, delta == 0 ? 1 : delta);
             break;
@@ -651,24 +536,6 @@ int Pak_Act(int id, int delta)
         case PAK_ID_NAME_OK:
             status = name_save();
             next = status < 0 ? PAK_PAGE_RESULT : PAK_PAGE_PROFILES;
-            break;
-        case PAK_ID_NOTE_ERASE:
-            next = PAK_PAGE_ERASE;
-            break;
-        case PAK_ID_YES:
-            status = note_erase();
-            next = PAK_PAGE_RESULT;
-            break;
-        case PAK_ID_NO:
-            next = PAK_PAGE_NOTE;
-            break;
-        case PAK_ID_DEX_SAVE:
-            status = dex_save();
-            next = PAK_PAGE_RESULT;
-            break;
-        case PAK_ID_DEX_LOAD:
-            status = dex_load();
-            next = PAK_PAGE_RESULT;
             break;
         case PAK_ID_OK:
             next = state.return_page;
@@ -743,14 +610,6 @@ int Pak_Back(void)
     case PAK_PAGE_PROFILES:
         return show(PAK_PAGE_SLOTS);
     case PAK_PAGE_NAME:
-        return show(PAK_PAGE_PROFILES);
-    case PAK_PAGE_NOTES:
-        return show(PAK_PAGE_PROFILES);
-    case PAK_PAGE_NOTE:
-        return show(PAK_PAGE_NOTES);
-    case PAK_PAGE_ERASE:
-        return show(PAK_PAGE_NOTE);
-    case PAK_PAGE_DEXDRIVE:
         return show(PAK_PAGE_PROFILES);
     case PAK_PAGE_NOPLAYERS:
         return show(PAK_PAGE_SLOTS);

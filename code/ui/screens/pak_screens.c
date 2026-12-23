@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The nine Controller Pak page trees of screens 19 and 29, built over the Controller Pak model.
+ * @module The five Controller Pak page trees of screens 19 and 29, built over the per player Controller Pak model.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -113,11 +113,8 @@ static void page_slots(void)
 static void page_profiles(void)
 {
     static const char *const keys[PAK_PROFILES] = {"pak.profile.0", "pak.profile.1", "pak.profile.2", "pak.profile.3"};
-    add_label("pak.free");
     for (int i = 0; i < PAK_PROFILES; ++i)
         add_button(PAK_ID_PROFILE + i, keys[i], false);
-    add_button(PAK_ID_NOTES, "pak.notes", false);
-    add_button(PAK_ID_DEXDRIVE, "pak.dexdrive", false);
     add_button(PAK_ID_BACK, "pak.back", false);
 }
 
@@ -134,51 +131,6 @@ static void page_name(void)
     add_button(PAK_ID_NAME_NEXT, "pak.name.next", false);
     add_button(PAK_ID_NAME_DELETE, "pak.name.delete", false);
     add_button(PAK_ID_NAME_OK, "pak.name.ok", false);
-    add_button(PAK_ID_BACK, "pak.back", false);
-}
-
-/**
- * Builds the note list page.
- */
-static void page_notes(void)
-{
-    static const char *const keys[PAK_NOTES] = {
-        "pak.note.0", "pak.note.1", "pak.note.2",  "pak.note.3",  "pak.note.4",  "pak.note.5",
-        "pak.note.6", "pak.note.7", "pak.note.8",  "pak.note.9",  "pak.note.10", "pak.note.11",
-        "pak.note.12", "pak.note.13", "pak.note.14", "pak.note.15"};
-    for (int i = 0; i < PAK_NOTES; ++i)
-        add_button(PAK_ID_NOTE + i, keys[i], !Pak_State()->notes[i].used);
-    add_button(PAK_ID_BACK, "pak.back", false);
-}
-
-/**
- * Builds the note page of the dialog layer.
- */
-static void page_note(void)
-{
-    add_label("pak.note.selected");
-    add_button(PAK_ID_NOTE_ERASE, "pak.erase", false);
-    add_button(PAK_ID_BACK, "pak.back", false);
-}
-
-/**
- * Builds the erase confirmation page.
- */
-static void page_erase(void)
-{
-    add_label("pak.title.erase");
-    add_label("pak.note.selected");
-    add_button(PAK_ID_YES, "pak.yes", false);
-    add_button(PAK_ID_NO, "pak.no", false);
-}
-
-/**
- * Builds the DexDrive page.
- */
-static void page_dexdrive(void)
-{
-    add_button(PAK_ID_DEX_SAVE, "pak.dex.save", false);
-    add_button(PAK_ID_DEX_LOAD, "pak.dex.load", false);
     add_button(PAK_ID_BACK, "pak.back", false);
 }
 
@@ -221,18 +173,6 @@ const MwuiNode *Pak_PageBuild(void *state, int *focus_id)
     case PAK_PAGE_NAME:
         page_name();
         break;
-    case PAK_PAGE_NOTES:
-        page_notes();
-        break;
-    case PAK_PAGE_NOTE:
-        page_note();
-        break;
-    case PAK_PAGE_ERASE:
-        page_erase();
-        break;
-    case PAK_PAGE_DEXDRIVE:
-        page_dexdrive();
-        break;
     case PAK_PAGE_RESULT:
         page_result();
         break;
@@ -257,20 +197,12 @@ static const char *fixed_text(const char *key)
         const char *text;
     } table[] = {
         {"pak.title.name", "ENTER A NAME"},
-        {"pak.title.erase", "ERASE THIS NOTE?"},
         {"pak.back", "BACK"},
-        {"pak.notes", "NOTES"},
-        {"pak.dexdrive", "DEXDRIVE"},
         {"pak.name.caption", "NAME"},
         {"pak.letter.caption", "LETTER"},
         {"pak.name.next", "NEXT LETTER"},
         {"pak.name.delete", "CLEAR LETTER"},
         {"pak.name.ok", "SAVE NAME"},
-        {"pak.erase", "ERASE NOTE"},
-        {"pak.yes", "YES"},
-        {"pak.no", "NO"},
-        {"pak.dex.save", "SAVE CARD TO FILE"},
-        {"pak.dex.load", "LOAD CARD FROM FILE"},
         {"pak.ok", "OK"},
         {"pak.noplayers", "NO PLAYERS DETECTED"},
         {"pak.create", "CREATE PLAYER"},
@@ -297,17 +229,6 @@ static const char *dynamic_text(const char *key)
     } else if (sscanf(key, "pak.profile.%d", &n) == 1 && n >= 0 && n < PAK_PROFILES) {
         const char *name = s->profile_names[n];
         snprintf(out, TEXT_BYTES, "PROFILE %d  %s", n + 1, name[0] ? name : "EMPTY");
-    } else if (sscanf(key, "pak.note.%d", &n) == 1 && n >= 0 && n < PAK_NOTES) {
-        const PakNote *note = &s->notes[n];
-        if (note->used)
-            snprintf(out, TEXT_BYTES, "%02d  %s  %d PAGES", n + 1, note->name, note->pages);
-        else
-            snprintf(out, TEXT_BYTES, "%02d  EMPTY", n + 1);
-    } else if (strcmp(key, "pak.note.selected") == 0) {
-        const PakNote *note = &s->notes[s->note];
-        snprintf(out, TEXT_BYTES, "%s  %d PAGES", note->name, note->pages);
-    } else if (strcmp(key, "pak.free") == 0) {
-        snprintf(out, TEXT_BYTES, "%u PAGES FREE", (unsigned)s->free_pages);
     } else if (strcmp(key, "pak.name") == 0) {
         snprintf(out, TEXT_BYTES, "%s", s->name);
     } else if (strcmp(key, "pak.letter") == 0) {

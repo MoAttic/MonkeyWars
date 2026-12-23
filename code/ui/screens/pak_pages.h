@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The Controller Pak pages: nine UI_Scene trees for screens 19 and 29 over the card store of the Input plugin.
+ * @module The Controller Pak pages: five UI_Scene trees for screens 19 and 29 over the per player card store of the Input
+ * plugin.
  *
- * Screen 19 holds the slot list, the profile list, the name entry and the note list. Screen 29 is the dialog layer over
- * it: the note menu, the erase confirmation, the DexDrive page, the result notice and the no players page. The model
- * under the pages reads and writes the card only through IN_PakRead and IN_PakWrite.
+ * Screen 19 holds the slot list, the profile list and the name entry. Screen 29 is the dialog layer over it: the result
+ * notice and the no players page with Create Player and Import Player. The model under the pages reads and writes the
+ * card only through IN_PakRead and IN_PakWrite. It shows no note, no card file and no file name.
  */
 #ifndef PAK_PAGES_H
 #define PAK_PAGES_H
@@ -24,15 +25,11 @@ extern "C" {
 /** The screen owner ids of the Controller Pak. */
 enum { PAK_OWNER_PAGES = 19, PAK_OWNER_DIALOG = 29 };
 
-/** The nine pages. */
+/** The five pages. */
 typedef enum PakPage {
-    PAK_PAGE_SLOTS = 0,   /* screen 19: one row per controller slot, the DexDrive row and Back */
+    PAK_PAGE_SLOTS = 0,   /* screen 19: one row per controller slot and Back */
     PAK_PAGE_PROFILES,    /* screen 19: the four player profiles of the card */
     PAK_PAGE_NAME,        /* screen 19: the name entry of one profile */
-    PAK_PAGE_NOTES,       /* screen 19: the sixteen notes of the card */
-    PAK_PAGE_NOTE,        /* screen 29: one note, with Erase */
-    PAK_PAGE_ERASE,       /* screen 29: the erase confirmation */
-    PAK_PAGE_DEXDRIVE,    /* screen 29: save the card to its file or load it back from the file */
     PAK_PAGE_RESULT,      /* screen 29: the outcome of the last action */
     PAK_PAGE_NOPLAYERS,   /* screen 29: no players detected, with Create Player and Import Player */
     PAK_PAGE_COUNT
@@ -41,7 +38,6 @@ typedef enum PakPage {
 /** Counts of the card. */
 enum {
     PAK_SLOTS = 4,
-    PAK_NOTES = IN_CPAK_NOTES,
     PAK_PROFILES = IN_PAKFMT_PROFILES,
     PAK_NAME_CHARS = 8,
     PAK_NAME_BYTES = 17,
@@ -53,34 +49,16 @@ enum {
     PAK_ID_NONE = 0,
     PAK_ID_BACK = 1,
     PAK_ID_SLOT = 10,        /* + slot, 4 ids */
-    PAK_ID_DEXDRIVE = 20,
     PAK_ID_PROFILE = 30,     /* + profile, 4 ids */
-    PAK_ID_NOTES = 40,
     PAK_ID_NAME_FIELD = 50,
     PAK_ID_NAME_LETTER = 51,
     PAK_ID_NAME_NEXT = 52,
     PAK_ID_NAME_DELETE = 53,
     PAK_ID_NAME_OK = 54,
-    PAK_ID_NOTE = 60,        /* + note, 16 ids */
-    PAK_ID_NOTE_ERASE = 80,
-    PAK_ID_YES = 81,
-    PAK_ID_NO = 82,
-    PAK_ID_DEX_SAVE = 90,
-    PAK_ID_DEX_LOAD = 91,
     PAK_ID_OK = 92,
     PAK_ID_CREATE = 93,
     PAK_ID_IMPORT = 94
 };
-
-/** One note of the card. */
-typedef struct PakNote {
-    bool used;
-    uint16_t first_page;
-    uint16_t pages;
-    uint16_t company;
-    uint32_t game_code;
-    char name[PAK_NAME_BYTES];
-} PakNote;
 
 /** The state the pages show. */
 typedef struct PakState {
@@ -88,14 +66,11 @@ typedef struct PakState {
     PakPage return_page;
     int slot;
     int profile;
-    int note;
     bool present;
-    uint32_t free_pages;
-    PakNote notes[PAK_NOTES];
     char profile_names[PAK_PROFILES][PAK_NAME_BYTES];
     bool profile_ok;
     int players;
-    int players_note;
+    int players_note; /* the card note that holds the profiles, or a negative status */
     char name[PAK_NAME_BYTES];
     int cursor;
     int focus;
@@ -106,7 +81,7 @@ typedef struct PakState {
 /**
  * The import seam: opens the file picker for one slot, loads the picked Controller Pak into it live and says how it went.
  * @param slot Zero based slot.
- * @param label Receives the name of the imported file, left empty when the picker was cancelled.
+ * @param label Receives the name of the imported file, left empty when the picker was cancelled. The pages never show it.
  * @param label_cap Capacity of label.
  * @return MOTECH_OK for a load or a cancel, a negative status for a file that is not a Controller Pak.
  */
@@ -135,28 +110,11 @@ int Pak_CardRead(int player, uint8_t image[IN_CPAK_BYTES]);
 int Pak_CardWrite(int player, const uint8_t image[IN_CPAK_BYTES]);
 
 /**
- * Lists the notes of a card image.
- * @param image IN_CPAK_BYTES bytes.
- * @param notes Receives PAK_NOTES entries.
- * @param free_pages Receives the pages the index table marks free, or nullptr.
- * @return MOTECH_OK, or MOTECH_ERR_CONTRACT for a note chain that leaves the card or never ends.
- */
-int Pak_NotesScan(const uint8_t image[IN_CPAK_BYTES], PakNote notes[PAK_NOTES], uint32_t *free_pages);
-
-/**
- * Erases a note of a card image and seals the index table.
- * @param image IN_CPAK_BYTES bytes, changed in place.
- * @param note Note number.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a note that is not used, MOTECH_ERR_CONTRACT for a damaged chain.
- */
-int Pak_NoteErase(uint8_t image[IN_CPAK_BYTES], int note);
-
-/**
  * Finds the note that holds the player profiles.
- * @param notes The scanned notes.
- * @return The note number, or MOTECH_ERR_NOT_FOUND.
+ * @param image IN_CPAK_BYTES bytes.
+ * @return The note number, or MOTECH_ERR_NOT_FOUND when the card has none.
  */
-int Pak_PlayersFind(const PakNote notes[PAK_NOTES]);
+int Pak_PlayersFind(const uint8_t image[IN_CPAK_BYTES]);
 
 /**
  * Reads the player packet of a note in host order.
@@ -204,7 +162,7 @@ PakState *Pak_State(void);
 void Pak_Begin(void);
 
 /**
- * Reads the card of a slot into the state: its notes, free pages and profiles.
+ * Reads the card of a slot into the state: its profiles.
  * @param slot Zero based slot.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a slot with no card, or the error of the read.
  */

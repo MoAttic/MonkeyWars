@@ -15,7 +15,6 @@
 1 packaging/native/inst_model.c
 1 packaging/native/inst_shimmy.c
 4 recomplauncher.json
-8 tests/pak_pages/test_pak_pages.c
 5 tools/ci/sdk-deny.txt
 2 tools/gen_prompt_marks.c
 2 wiki/Engine-Quirks-Erased.md

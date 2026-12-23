@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The Controller Pak pages on the real Input plugin and a MoTech engine over an in memory file system: the
- * DexDrive container loads and saves byte for byte, notes list and erase, the player names edit through the card
- * checksum, every one of the nine pages solves into a tree with a focusable row, and a click on a row of each page
- * reaches G_MenuPakAction and moves the pages.
+ * @module The Controller Pak pages on the real Input plugin and a MoTech engine over an in memory file system: the card
+ * loads and saves byte for byte, the player note is found, the player names edit through the card checksum, every one of
+ * the five pages solves into a tree with a focusable row and no note, card file or file name text, the four slots keep
+ * their own cards, and a click on a row of each page reaches G_MenuPakAction and moves the pages.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -105,48 +105,40 @@ static void dexdrive_is_byte_exact(void)
     static uint8_t image[IN_CPAK_BYTES];
     static uint8_t again[IN_CPAK_BYTES];
     size_t size = 0;
-    put_file("dex.n64", container, sizeof container);
-    set_card(0, "dex.n64");
+    put_file("dex.bin", container, sizeof container);
+    set_card(0, "dex.bin");
     TEST_CHECK(Pak_CardRead(0, image) == MOTECH_OK && !memcmp(image, card, IN_CPAK_BYTES));
     TEST_CHECK(Pak_CardWrite(0, image) == MOTECH_OK);
-    const uint8_t *file = InTest_File("dex.n64", &size);
+    const uint8_t *file = InTest_File("dex.bin", &size);
     TEST_CHECK(file && size == IN_CPAK_DEX_BYTES && !memcmp(file, container, sizeof container));
     image[0x1234] ^= 0xFF;
     TEST_CHECK(Pak_CardWrite(0, image) == MOTECH_OK);
-    file = InTest_File("dex.n64", &size);
+    file = InTest_File("dex.bin", &size);
     TEST_CHECK(file && size == IN_CPAK_DEX_BYTES && !memcmp(file, container, IN_CPAK_DEX_HEADER) &&
                file[IN_CPAK_DEX_HEADER + 0x1234] == (uint8_t)(card[0x1234] ^ 0xFF));
     TEST_CHECK(IN_PakShutdown() == MOTECH_OK && Pak_CardRead(0, again) == MOTECH_OK && !memcmp(again, image, IN_CPAK_BYTES));
     image[0x1234] ^= 0xFF;
     TEST_CHECK(Pak_CardWrite(0, image) == MOTECH_OK);
-    file = InTest_File("dex.n64", &size);
+    file = InTest_File("dex.bin", &size);
     TEST_CHECK(file && !memcmp(file, container, sizeof container));
     TEST_CHECK(Pak_CardRead(3, image) == MOTECH_ERR_NOT_FOUND && Pak_CardRead(9, image) == MOTECH_ERR_INVALID);
 }
 
 /**
- * The notes list, the player note is found, a note erases and its pages come back.
+ * The player note is the only note the model looks for: it is found by its title and nothing else of the card is listed.
  */
-static void notes_list_and_erase(void)
+static void players_note_is_found(void)
 {
     static uint8_t image[IN_CPAK_BYTES];
-    PakNote notes[PAK_NOTES];
-    uint32_t free_before = 0;
-    uint32_t free_after = 0;
     memcpy(image, card, sizeof image);
-    TEST_CHECK(Pak_NotesScan(image, notes, &free_before) == MOTECH_OK);
-    TEST_CHECK(notes[0].used && notes[0].pages == PAK_PLAYER_NOTE_PAGES && !strcmp(notes[0].name, "RAGE WARS") &&
-               notes[0].game_code == 0x4E525745u && notes[0].company == 0x3531);
-    TEST_CHECK(notes[1].used && notes[1].pages == 1 && !strcmp(notes[1].name, "A") && !notes[2].used);
-    TEST_CHECK(Pak_PlayersFind(notes) == 0);
-    TEST_CHECK(Pak_NoteErase(image, 2) == MOTECH_ERR_NOT_FOUND && Pak_NoteErase(image, 16) == MOTECH_ERR_INVALID);
-    TEST_CHECK(Pak_NoteErase(image, 0) == MOTECH_OK);
-    TEST_CHECK(Pak_NotesScan(image, notes, &free_after) == MOTECH_OK && !notes[0].used && notes[1].used);
-    TEST_CHECK(free_after == free_before + PAK_PLAYER_NOTE_PAGES);
-    TEST_CHECK(Pak_PlayersFind(notes) == MOTECH_ERR_NOT_FOUND);
-    image[0x100 + 21 * 2 + 1] = 2;
-    memcpy(image + 0x320 + 6, "\0\x15", 2);
-    TEST_CHECK(Pak_NotesScan(image, notes, nullptr) == MOTECH_ERR_CONTRACT);
+    TEST_CHECK(Pak_PlayersFind(image) == 0 && Pak_PlayersFind(nullptr) == MOTECH_ERR_INVALID);
+    memcpy(image + 0x340, image + 0x300, 0x20); /* the player note moves to a later note slot */
+    memset(image + 0x300, 0, 0x20);
+    TEST_CHECK(Pak_PlayersFind(image) == 2);
+    image[0x340 + 0x10] ^= 0x01; /* a note with another title is not the player note */
+    TEST_CHECK(Pak_PlayersFind(image) == MOTECH_ERR_NOT_FOUND);
+    IN_CpakFormat(image);
+    TEST_CHECK(Pak_PlayersFind(image) == MOTECH_ERR_NOT_FOUND);
 }
 
 /**
@@ -183,6 +175,21 @@ static void players_edit_through_the_checksum(void)
 }
 
 /**
+ * Tests that a text names no note, no card file and no file name.
+ * @param text The words of a row.
+ * @return True when the text is clean.
+ */
+static bool text_is_clean(const char *text)
+{
+    static const char *const banned[] = {"NOTE", "DEX", "BIOS", "ERASE", "FREE", "PAGES", " FILE", ".PAK", ".MPK", ".BIN", ".pak",
+                                         ".mpk", ".bin"};
+    for (size_t i = 0; i < sizeof banned / sizeof banned[0]; ++i)
+        if (strstr(text, banned[i]))
+            return false;
+    return true;
+}
+
+/**
  * Every page of the state builds a tree that solves with at least one focusable row, and every key has words.
  * @return Count of the pages built.
  */
@@ -195,7 +202,6 @@ static int every_page_builds(void)
     for (int page = 0; page < PAK_PAGE_COUNT; ++page) {
         int focus = 0;
         state->page = (PakPage)page;
-        state->note = 0;
         snprintf(state->message, sizeof state->message, "A MESSAGE");
         const MwuiNode *root = Pak_PageBuild(nullptr, &focus);
         TEST_CHECK(root && root->child_count > 0 && focus != 0);
@@ -206,9 +212,11 @@ static int every_page_builds(void)
             const MwuiNode *node = boxes[i].node;
             TEST_CHECK(!node->text_key || Pak_PageText(nullptr, node->text_key));
             TEST_CHECK(!node->value_key || Pak_PageText(nullptr, node->value_key));
-            /* Only the two questions keep a "title" key: no page carries an invented header. */
+            /* Only the name entry keeps a "title" key: no page carries an invented header. */
             TEST_CHECK(!node->text_key || strncmp(node->text_key, "pak.title.", 10) != 0 ||
-                       !strcmp(node->text_key, "pak.title.name") || !strcmp(node->text_key, "pak.title.erase"));
+                       !strcmp(node->text_key, "pak.title.name"));
+            TEST_CHECK(!node->text_key || text_is_clean(Pak_PageText(nullptr, node->text_key)));
+            TEST_CHECK(!node->value_key || text_is_clean(Pak_PageText(nullptr, node->value_key)));
             focusable += boxes[i].focusable;
         }
         TEST_CHECK(focusable > 0 && mwui_focus_first(boxes, count) != 0);
@@ -244,13 +252,13 @@ static int click(int id)
 }
 
 /**
- * Clicks through the pages: slot, DexDrive save, name edit, notes, erase and back out.
+ * Clicks through the pages: slot, profile, name edit, the refused ids of the removed rows and back out.
  */
 static void clicks_walk_the_pages(void)
 {
     size_t size = 0;
-    put_file("walk.n64", container, sizeof container);
-    set_card(1, "walk.n64");
+    put_file("walk.bin", container, sizeof container);
+    set_card(1, "walk.bin");
     UI_ScreensPak();
     Pak_Begin();
     TEST_CHECK(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK);
@@ -260,28 +268,21 @@ static void clicks_walk_the_pages(void)
     TEST_CHECK(Pak_Back() == MOTECH_OK && state->page == PAK_PAGE_SLOTS);
     TEST_CHECK(UI_ScreenTop(UI_LAYER_NOTICE) != PAK_OWNER_DIALOG);
     TEST_CHECK(click(PAK_ID_SLOT + 1) == MOTECH_OK && state->page == PAK_PAGE_PROFILES && state->profile_ok);
-    TEST_CHECK(!strcmp(state->profile_names[0], "ALPHA") && state->free_pages == IN_CPAK_PAGES - IN_CPAK_FIRST_DATA_PAGE - 8);
-    TEST_CHECK(click(PAK_ID_DEXDRIVE) == MOTECH_OK && state->page == PAK_PAGE_DEXDRIVE);
-    TEST_CHECK(click(PAK_ID_DEX_SAVE) == MOTECH_OK && state->page == PAK_PAGE_RESULT);
-    const uint8_t *file = InTest_File("walk.n64", &size);
-    TEST_CHECK(file && size == IN_CPAK_DEX_BYTES && !memcmp(file, container, sizeof container));
-    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_PROFILES);
-    TEST_CHECK(click(PAK_ID_DEXDRIVE) == MOTECH_OK && click(PAK_ID_DEX_LOAD) == MOTECH_OK && state->page == PAK_PAGE_RESULT);
-    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_PROFILES && state->profile_ok);
+    TEST_CHECK(!strcmp(state->profile_names[0], "ALPHA") && state->players == 2);
     TEST_CHECK(click(PAK_ID_PROFILE + 1) == MOTECH_OK && state->page == PAK_PAGE_NAME && !strncmp(state->name, "BETA", 4));
     TEST_CHECK(click(PAK_ID_NAME_LETTER) == MOTECH_OK && state->name[0] == 'C');
     TEST_CHECK(click(PAK_ID_NAME_NEXT) == MOTECH_OK && state->cursor == 1);
     TEST_CHECK(click(PAK_ID_NAME_DELETE) == MOTECH_OK && state->name[1] == ' ');
     TEST_CHECK(click(PAK_ID_NAME_OK) == MOTECH_OK && state->page == PAK_PAGE_PROFILES);
     TEST_CHECK(!strcmp(state->profile_names[1], "C TA"));
-    TEST_CHECK(click(PAK_ID_NOTES) == MOTECH_OK && state->page == PAK_PAGE_NOTES);
-    TEST_CHECK(click(PAK_ID_NOTE + 1) == MOTECH_OK && state->page == PAK_PAGE_NOTE && state->note == 1);
-    TEST_CHECK(click(PAK_ID_NOTE_ERASE) == MOTECH_OK && state->page == PAK_PAGE_ERASE);
-    TEST_CHECK(click(PAK_ID_NO) == MOTECH_OK && state->page == PAK_PAGE_NOTE);
-    TEST_CHECK(click(PAK_ID_NOTE_ERASE) == MOTECH_OK && click(PAK_ID_YES) == MOTECH_OK && state->page == PAK_PAGE_RESULT);
-    TEST_CHECK(!state->notes[1].used && state->notes[0].used);
-    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_NOTES);
-    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && state->page == PAK_PAGE_PROFILES);
+    const uint8_t *file = InTest_File("walk.bin", &size);
+    TEST_CHECK(file && size == IN_CPAK_DEX_BYTES && !memcmp(file, container, IN_CPAK_DEX_HEADER));
+    /* No note, erase or card file action survives: the ids of the removed rows are refused. */
+    static const int removed[] = {20, 40, 60, 75, 80, 81, 82, 90, 91};
+    for (size_t i = 0; i < sizeof removed / sizeof removed[0]; ++i) {
+        const MwuiAction old = {.kind = MWUI_ACT_ACTIVATE, .id = removed[i]};
+        TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, &old) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_PROFILES);
+    }
     TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && state->page == PAK_PAGE_SLOTS);
     TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && state->finished && UI_ScreenTop(UI_LAYER_MENU) != PAK_OWNER_PAGES);
     const MwuiAction none = {.kind = MWUI_ACT_ACTIVATE, .id = 999};
@@ -383,6 +384,56 @@ static void import_player_outcomes(void)
 }
 
 /**
+ * Each of the four slots keeps its own Controller Pak: Create Player on one slot never touches another, and a slot with
+ * no pak names itself so and refuses Create Player.
+ */
+static void four_slots_are_independent(void)
+{
+    static uint8_t blank[IN_CPAK_BYTES];
+    static uint8_t before[PAK_SLOTS][IN_CPAK_BYTES];
+    static uint8_t after[IN_CPAK_BYTES];
+    char path[16];
+    char text[96];
+    IN_CpakFormat(blank);
+    for (int slot = 0; slot < PAK_SLOTS; ++slot) {
+        snprintf(path, sizeof path, "slot%d.mpk", slot);
+        if (slot != 2) /* the test file system holds eight files */
+            put_file(path, blank, sizeof blank);
+        set_card(slot, slot == 2 ? "" : path);
+        (void)IN_PakReload(slot);
+    }
+    Pak_ImportSet(fake_picker);
+    Pak_Begin();
+    TEST_CHECK(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK);
+    PakState *state = Pak_State();
+    for (int slot = 0; slot < PAK_SLOTS; ++slot) {
+        snprintf(text, sizeof text, "%s", Pak_PageText(nullptr, slot == 0 ? "pak.slot.0" : slot == 1 ? "pak.slot.1" : slot == 2 ? "pak.slot.2" : "pak.slot.3"));
+        TEST_CHECK(text_is_clean(text) && strstr(text, slot == 2 ? "NO PAK" : "PAK READY"));
+        TEST_CHECK(Pak_CardRead(slot, before[slot]) == (slot == 2 ? MOTECH_ERR_NOT_FOUND : MOTECH_OK));
+    }
+    /* Create Player on slot 1 only. */
+    TEST_CHECK(click(PAK_ID_SLOT + 1) == MOTECH_OK && state->page == PAK_PAGE_NOPLAYERS && state->slot == 1);
+    TEST_CHECK(click(PAK_ID_CREATE) == MOTECH_OK && state->page == PAK_PAGE_PROFILES && state->slot == 1 && state->players_note >= 0);
+    TEST_CHECK(Pak_CardRead(1, after) == MOTECH_OK && memcmp(after, before[1], IN_CPAK_BYTES) != 0);
+    TEST_CHECK(Pak_CardRead(0, after) == MOTECH_OK && !memcmp(after, before[0], IN_CPAK_BYTES));
+    TEST_CHECK(Pak_CardRead(3, after) == MOTECH_OK && !memcmp(after, before[3], IN_CPAK_BYTES));
+    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && state->page == PAK_PAGE_SLOTS);
+    /* The slot with no pak refuses Create Player and says so. */
+    TEST_CHECK(click(PAK_ID_SLOT + 2) == MOTECH_OK && state->page == PAK_PAGE_NOPLAYERS && !state->present);
+    TEST_CHECK(click(PAK_ID_CREATE) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_RESULT);
+    snprintf(text, sizeof text, "%s", Pak_PageText(nullptr, "pak.message"));
+    TEST_CHECK(!strcmp(text, "NO CONTROLLER PAK IN THIS SLOT"));
+    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_NOPLAYERS);
+    /* Slot 3 gets its own player too, and slot 1 keeps the one it made. */
+    TEST_CHECK(Pak_Back() == MOTECH_OK && state->page == PAK_PAGE_SLOTS);
+    TEST_CHECK(click(PAK_ID_SLOT + 3) == MOTECH_OK && click(PAK_ID_CREATE) == MOTECH_OK);
+    TEST_CHECK(state->slot == 3 && state->page == PAK_PAGE_PROFILES && state->players_note >= 0);
+    TEST_CHECK(Pak_Load(1) == MOTECH_OK && state->players_note >= 0 && state->profile_ok);
+    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && click(PAK_ID_BACK) == MOTECH_OK && state->finished);
+    Pak_ImportSet(nullptr);
+}
+
+/**
  * Runs the pak tests in order.
  * @return Zero when every check held.
  */
@@ -394,12 +445,16 @@ int main(void)
     build_card();
     build_container();
     dexdrive_is_byte_exact();
-    notes_list_and_erase();
+    players_note_is_found();
     players_edit_through_the_checksum();
     Pak_Begin();
-    TEST_CHECK(every_page_builds() == PAK_PAGE_COUNT);
+    TEST_CHECK(PAK_PAGE_COUNT == 5 && every_page_builds() == PAK_PAGE_COUNT);
+    TEST_CHECK(Pak_PageText(nullptr, "pak.notes") == nullptr && Pak_PageText(nullptr, "pak.dexdrive") == nullptr &&
+               Pak_PageText(nullptr, "pak.erase") == nullptr && Pak_PageText(nullptr, "pak.note.0") == nullptr &&
+               Pak_PageText(nullptr, "pak.dex.save") == nullptr && Pak_PageText(nullptr, "pak.free") == nullptr);
     clicks_walk_the_pages();
     import_player_outcomes();
+    four_slots_are_independent();
     IN_Shutdown();
     InTest_Destroy();
     printf("controller pak pages passed\n");

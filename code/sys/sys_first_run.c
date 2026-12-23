@@ -34,10 +34,21 @@ static void SDLCALL on_dialog_done(void *userdata, const char *const *filelist, 
     atomic_store(&st->done, true);
 }
 
+static atomic_bool dialogs_refused;
+
+void Sys_DialogsRefuse(bool refuse)
+{
+    atomic_store(&dialogs_refused, refuse);
+}
+
 static bool pick_file_dialog(const SDL_DialogFileFilter *filters, int filter_count, char *out_path, size_t out_cap)
 {
     if (!out_path || !out_cap) return false;
     out_path[0] = '\0';
+    if (atomic_load(&dialogs_refused)) {
+        fprintf(stderr, "dialog: the file picker is refused by %s\n", "com_noDialog");
+        return false;
+    }
 
     PickState st = {0};
     atomic_store(&st.done, false);

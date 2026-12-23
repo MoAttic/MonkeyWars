@@ -36,6 +36,12 @@ typedef bool (*Sys_FirstRunImportFn)(const char *rom_path, char *err, size_t err
 bool Sys_FirstRunPromptRom(const char *user_dir, const char *initial_notice, Sys_FirstRunImportFn import_fn, void *ctx);
 
 /**
+ * Sets whether the native file pickers refuse at once without opening a dialog. Follows the com_noDialog cvar.
+ * @param refuse True to refuse every picker, false to allow them.
+ */
+void Sys_DialogsRefuse(bool refuse);
+
+/**
  * Opens the native OS ROM file picker (SDL_ShowOpenFileDialog) synchronously while pumping SDL events.
  * Works on Linux (XDG Desktop Portal), Windows, macOS, and Android (SAF).
  * @param out_path Receives the selected file path on true.

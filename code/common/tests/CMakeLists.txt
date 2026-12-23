@@ -44,6 +44,17 @@ com_test(crash_report SOURCES "${sys}/sys_crash.c" LIBRARIES shimmy SDL3::SDL3-s
     ARGS "${CMAKE_SOURCE_DIR}")
 set_tests_properties(com_test_crash_report PROPERTIES LABELS crash TIMEOUT 60)
 
+# The native file pickers refuse at once while com_noDialog is on, with the SDL dialog call wrapped.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(com_test_sys_dialog "${sys}/tests/test_sys_dialog.c" "${sys}/sys_first_run.c")
+    rage_configure_slice_target(com_test_sys_dialog)
+    target_include_directories(com_test_sys_dialog PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+    target_link_libraries(com_test_sys_dialog PRIVATE SDL3::SDL3-static)
+    target_link_options(com_test_sys_dialog PRIVATE -Wl,--wrap=SDL_ShowOpenFileDialog)
+    rw_warnings(com_test_sys_dialog)
+    add_test(NAME com_test_sys_dialog COMMAND com_test_sys_dialog)
+endif()
+
 # The config file seam over the real SDL file calls, with the open, write, close and rename calls wrapped.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(com_test_config_io "${sys}/tests/test_config_io.c" "${sys}/sys_file.c")

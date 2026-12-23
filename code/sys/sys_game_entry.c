@@ -1080,9 +1080,19 @@ static void backdrop_progress_cb(float frac, const char *stage, void *ctx) {
     (void)motech_engine_advance(engine, 0.0);
 }
 
+/**
+ * Makes the file pickers follow the com_noDialog cvar as it stands now.
+ */
+static void sync_dialog_policy(void) {
+    int refuse = 0;
+    if (engine && Sys_CvarInt(motech_engine_cvars(engine), SYS_CVAR_NO_DIALOG, &refuse) == MOTECH_OK)
+        Sys_DialogsRefuse(refuse != 0);
+}
+
 static int expansions_add_rom(void *ctx) {
     (void)ctx;
     char picked[INST_PATH] = "";
+    sync_dialog_policy();
     if (!Sys_PickRomDialog(picked, sizeof picked))
         return MOTECH_OK;
     InstRom rom;
@@ -1120,6 +1130,7 @@ int Sys_PickAndLoadControllerPak(int slot, char *out_label, size_t label_cap) {
     if (slot < 0 || slot >= 4 || !engine)
         return MOTECH_ERR_INVALID;
     char picked[INST_PATH] = "";
+    sync_dialog_policy();
     if (!Sys_PickControllerPakDialog(picked, sizeof picked))
         return MOTECH_OK;
     char saved[INST_PATH] = "";
@@ -1450,6 +1461,7 @@ static int run_engine(const SysOptions *options, const char *base) {
         goto done;
     }
     Sys_CrashRecordCvars(motech_engine_cvars(engine));
+    sync_dialog_policy();
     Com_ThreadingSettings threading;
     if (!Com_ThreadingSettingsRead(motech_engine_cvars(engine), &threading))
         goto done;

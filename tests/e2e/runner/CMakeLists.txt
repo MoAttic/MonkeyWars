@@ -58,12 +58,8 @@ rw_warnings(test_runner)
 add_test(NAME runner_catalog COMMAND test_runner "${runner_floors}" ${runner_default_scenarios}
     --permutations ${runner_permutation_scenarios})
 set_tests_properties(runner_catalog PROPERTIES LABELS unit TIMEOUT 10)
-find_package(Python3 COMPONENTS Interpreter QUIET)
-if(Python3_Interpreter_FOUND)
-    add_test(NAME runner_parallel_script COMMAND "${Python3_EXECUTABLE}"
-        "${CMAKE_CURRENT_SOURCE_DIR}/test_run_parallel_scenarios.py")
-    set_tests_properties(runner_parallel_script PROPERTIES LABELS unit TIMEOUT 15)
-endif()
+add_test(NAME runner_parallel_script COMMAND sh "${PROJECT_SOURCE_DIR}/ci/runner/test_run_parallel_scenarios.sh")
+set_tests_properties(runner_parallel_script PROPERTIES LABELS unit TIMEOUT 30)
 
 if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
     set(runner_work "${CMAKE_CURRENT_BINARY_DIR}/runs")

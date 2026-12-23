@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# install-smoke job body, as root inside a clean container (debian:trixie or ubuntu:24.04):
+# install-smoke job body, as root inside a clean debian:trixie container:
 # install the i386 GL runtime, install the deb from PACKAGE_DIR, and run tests/install/smoke.sh against the shipped
 # game with generated fake dumps (--version, refused ROMs exit 3 and create no assets).
 # --extract-only runs those CLI checks on the extracted deb without apt or root.

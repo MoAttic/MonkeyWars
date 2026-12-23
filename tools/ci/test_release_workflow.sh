@@ -68,6 +68,28 @@ for job in build-linux build-linux-i386 build-windows build-windows-x86 build-an
 done
 refuse .github/workflows/release.yml 'LLVM_VERSION|install-llvm\.sh +[0-9]' 'an LLVM version other than the pin'
 
+# Debian trixie only: every job of ci.yml, release.yml and wiki.yml runs in a debian:trixie container, with no Ubuntu
+# container image and no sudo.
+for wf in .github/workflows/ci.yml .github/workflows/release.yml .github/workflows/wiki.yml; do
+    jobs=$(awk '/^jobs:$/ { on = 1; next } on && /^  [a-z][a-z0-9-]*:$/ { sub(/^  /, ""); sub(/:$/, ""); print }' "$wf")
+    [ -n "$jobs" ] || { bad "$wf: no jobs"; continue; }
+    for job in $jobs; do
+        image=$(awk -v j="  $job:" '$0 == j { on = 1; next } on && /^  [a-z][a-z0-9-]*:$/ { exit }
+            on && /^    container:$/ { c = 1; next } on && c && /^      image:/ { print $2; exit }
+            on && c && !/^      / { c = 0 }' "$wf")
+        [ "$image" = debian:trixie ] || bad "$wf: job $job container image is '${image:-none}', not debian:trixie"
+    done
+    count=$(printf '%s\n' "$jobs" | grep -c .)
+    containers=$(grep -c '^      image: debian:trixie$' "$wf" || true)
+    [ "$count" = "$containers" ] || bad "$wf: $count jobs but $containers debian:trixie containers"
+    refuse "$wf" '(image|container):[[:space:]]*ubuntu|ubuntu:[0-9]' 'an Ubuntu container'
+    refuse "$wf" '(^|[^a-z-])sudo ' 'sudo (the jobs run as root in the container)'
+done
+for f in tools/ci/install-llvm.sh tools/ci/install-smoke.sh tools/ci/windows-i686.sh tools/ci/windows-x64.sh \
+    tools/ci/android-sdk.sh docs/Building.md; do
+    refuse "$f" '[Uu]buntu' 'an Ubuntu reference'
+done
+
 # The configure refuses another compiler (needs a non-Clang compiler on the box).
 if command -v gcc > /dev/null 2>&1; then
     tmp=$(mktemp -d)

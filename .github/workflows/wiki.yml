@@ -18,7 +18,13 @@ concurrency:
 jobs:
   mirror:
     runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
     steps:
+      - name: Install base tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git rsync
       - uses: actions/checkout@v6
         with:
           persist-credentials: false

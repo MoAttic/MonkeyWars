@@ -10,5 +10,3 @@
 .env
 /recordings/
 /.tmp/
-__pycache__/
-*.pyc

@@ -47,6 +47,16 @@ if [ -n "$py_shebangs" ]; then
     bad "Python shebang tracked: $(printf '%s' "$py_shebangs" | tr '\n' ' ')"
 fi
 
+# No Python pattern in any .gitignore, and no Python3 lookup or install in CMake or the workflows.
+py_ignore=$(git grep -l -I -i -E '__pycache__|pyc|pyo|\.venv|pytest|ruff|python' -- ':(glob)**/.gitignore' || true)
+if [ -n "$py_ignore" ]; then
+    bad "Python pattern in .gitignore: $(printf '%s' "$py_ignore" | tr '\n' ' ')"
+fi
+py_build=$(git grep -l -I -i 'python' -- ':(glob)**/CMakeLists.txt' ':(glob)**/*.cmake' '.github/workflows' || true)
+if [ -n "$py_build" ]; then
+    bad "Python3 in CMake or workflows: $(printf '%s' "$py_build" | tr '\n' ' ')"
+fi
+
 # One language family: C, C++, CMake and shell with awk. No second language beside them.
 foreign=$(git ls-files | grep -Ei '\.(java|kt|kts|gradle|groovy|js|mjs|cjs|ts|tsx|rb|pl|pm|lua|go|rs|php|cs|swift)$' || true)
 if [ -n "$foreign" ]; then

@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# windows-i686 job (ubuntu with mingw-w64 + wine): 32-bit i686 cross build of the game and of MonkeyWars Setup
+# windows-i686 job (debian:trixie with mingw-w64 + wine): 32-bit i686 cross build of the game and of MonkeyWars Setup
 # (Shimmy's installer with the game embedded), PE32 and asInvoker manifest verification, install tests, and hosted
 # MonkeyWars-VERSION-windows-x86.exe with SHA256SUMS in $CI_OUT/windows-x86.
 set -eu

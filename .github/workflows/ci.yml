@@ -15,16 +15,22 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
     steps:
+      - name: Install base tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg git
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
           fetch-depth: 0
       - name: Install build dependencies
         run: |
-          sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            cmake ninja-build libc6-dev libgcc-13-dev libstdc++-13-dev pkg-config jq \
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            cmake ninja-build libc6-dev libgcc-14-dev libstdc++-14-dev pkg-config jq \
             libgl-dev libopengl-dev libegl-dev libgles-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev xvfb \
             libwayland-dev wayland-protocols libxkbcommon-dev libfreetype-dev libfontconfig1-dev \

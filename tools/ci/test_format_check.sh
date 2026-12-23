@@ -109,4 +109,45 @@ err=$(cd "$r4" && sh tools/ci/format-check.sh --strict 2>&1) || rc=$?
 [ "$rc" -ne 0 ]
 printf '%s\n' "$err" | grep -Fq "foreign language shebang tracked: tools/stray"
 
+# 5. Rejects every Python pattern in .gitignore. A clean .gitignore passes.
+r5="$tmp/r5"
+make_repo "$r5"
+printf '/build/\n*.o\n' > "$r5/.gitignore"
+git -C "$r5" add .
+git -C "$r5" commit -q -m "init"
+(cd "$r5" && sh tools/ci/format-check.sh --strict >/dev/null 2>&1)
+for pat in '__pycache__/' '*.pyc' '*.pyo' '.venv/' '.pytest_cache/' '.ruff_cache/' 'python'; do
+    printf '/build/\n%s\n' "$pat" > "$r5/.gitignore"
+    git -C "$r5" add -A
+    git -C "$r5" commit -q -m "ignore $pat"
+    rc=0
+    err=$(cd "$r5" && sh tools/ci/format-check.sh --strict 2>&1) || rc=$?
+    [ "$rc" -ne 0 ] || { echo "accepted .gitignore pattern $pat" >&2; exit 1; }
+    printf '%s\n' "$err" | grep -Fq "Python pattern in .gitignore: .gitignore"
+done
+
+# 6. Rejects Python3 in CMake or workflows.
+r6="$tmp/r6"
+make_repo "$r6"
+mkdir -p "$r6/.github/workflows"
+printf 'name: ci\n' > "$r6/.github/workflows/ci.yml"
+git -C "$r6" add .
+git -C "$r6" commit -q -m "init"
+(cd "$r6" && sh tools/ci/format-check.sh --strict >/dev/null 2>&1)
+printf 'find_package(%s3 COMPONENTS Interpreter)\n' Python > "$r6/cmake/game.cmake"
+git -C "$r6" add -A
+git -C "$r6" commit -q -m "cmake"
+rc=0
+err=$(cd "$r6" && sh tools/ci/format-check.sh --strict 2>&1) || rc=$?
+[ "$rc" -ne 0 ]
+printf '%s\n' "$err" | grep -Fq "Python3 in CMake or workflows: cmake/game.cmake"
+printf 'x\n' > "$r6/cmake/game.cmake"
+printf 'name: ci\n  run: apt-get install -y %s3\n' python > "$r6/.github/workflows/ci.yml"
+git -C "$r6" add -A
+git -C "$r6" commit -q -m "workflow"
+rc=0
+err=$(cd "$r6" && sh tools/ci/format-check.sh --strict 2>&1) || rc=$?
+[ "$rc" -ne 0 ]
+printf '%s\n' "$err" | grep -Fq "Python3 in CMake or workflows: .github/workflows/ci.yml"
+
 echo "test_format_check: ok"

@@ -24,6 +24,8 @@ env:
 jobs:
   prepare:
     runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
     timeout-minutes: 10
     outputs:
       should_release: ${{ steps.tag.outputs.should_release }}
@@ -33,6 +35,10 @@ jobs:
       single_release: ${{ steps.tag.outputs.single_release }}
       package_version: ${{ steps.tag.outputs.package_version }}
     steps:
+      - name: Install base tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git gh cmake
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -142,8 +148,14 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
     timeout-minutes: 45
     steps:
+      - name: Install base tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg git
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -163,10 +175,10 @@ jobs:
       - name: Install Linux build dependencies
         run: |
           set -eu
-          sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            cmake ninja-build libc6-dev libc6-dev-i386 libgcc-13-dev lib32gcc-13-dev libstdc++-13-dev lib32stdc++-13-dev \
-            ccache pkg-config jq desktop-file-utils \
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            cmake ninja-build libc6-dev libc6-dev-i386 libgcc-14-dev lib32gcc-14-dev libstdc++-14-dev lib32stdc++-14-dev \
+            ccache pkg-config jq file binutils desktop-file-utils \
             libgl-dev libopengl-dev libegl-dev libgles-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev xvfb \
             libwayland-dev wayland-protocols libxkbcommon-dev libfreetype-dev libfontconfig1-dev \
@@ -220,6 +232,10 @@ jobs:
       image: debian:trixie
     timeout-minutes: 45
     steps:
+      - name: Install base tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg git
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -230,7 +246,7 @@ jobs:
           dpkg --add-architecture i386
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates curl gnupg lsb-release git python3 file binutils \
+            lsb-release file binutils \
             cmake ninja-build libc6-dev libc6-dev-i386 libgcc-14-dev lib32gcc-14-dev libstdc++-14-dev lib32stdc++-14-dev \
             ccache pkg-config jq desktop-file-utils \
             libgl-dev:i386 libopengl-dev:i386 libegl-dev:i386 libgles-dev:i386 \
@@ -272,8 +288,14 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
     timeout-minutes: 45
     steps:
+      - name: Install base tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg git
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -293,9 +315,9 @@ jobs:
       - name: Install Windows cross-build dependencies
         run: |
           set -eu
-          sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            cmake ninja-build libc6-dev libgcc-13-dev libstdc++-13-dev gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 wine64 time ccache \
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            cmake ninja-build libc6-dev libgcc-14-dev libstdc++-14-dev gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 wine64 time ccache \
             pkg-config jq unzip
       - name: Install Clang and lld
         run: sh tools/ci/install-llvm.sh
@@ -337,8 +359,14 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
     timeout-minutes: 45
     steps:
+      - name: Install base tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg git
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -358,9 +386,9 @@ jobs:
       - name: Install 32-bit Windows cross-build dependencies
         run: |
           set -eu
-          sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            cmake ninja-build libc6-dev libgcc-13-dev libstdc++-13-dev gcc-mingw-w64-i686 g++-mingw-w64-i686 time ccache \
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            cmake ninja-build libc6-dev libgcc-14-dev libstdc++-14-dev gcc-mingw-w64-i686 g++-mingw-w64-i686 time ccache \
             pkg-config jq unzip
       - name: Install Clang and lld
         run: sh tools/ci/install-llvm.sh
@@ -402,14 +430,20 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
     timeout-minutes: 60
     strategy:
       fail-fast: true
       matrix:
         abi: [arm64-v8a, armeabi-v7a, x86_64, x86]
     env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_HOME: /opt/android-sdk
     steps:
+      - name: Install base tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg git unzip
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -446,14 +480,12 @@ jobs:
           command -v pkg-config >/dev/null || need="$need pkg-config"
           command -v jq >/dev/null || need="$need jq"
           if [ -n "$need" ]; then
-            sudo apt-get update
+            apt-get update
             # shellcheck disable=SC2086
-            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $need
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $need
           fi
           if [ ! -d "$ANDROID_HOME/ndk/29.0.14206865" ] || [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
-            SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
-            (yes || true) | "$SDKM" --licenses >/dev/null
-            "$SDKM" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865"
+            sh tools/ci/android-sdk.sh "$ANDROID_HOME"
           fi
       - name: Install Clang and lld
         run: sh tools/ci/install-llvm.sh
@@ -497,10 +529,16 @@ jobs:
     needs: [prepare, build-android-abi]
     if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
     timeout-minutes: 20
     env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_HOME: /opt/android-sdk
     steps:
+      - name: Install base tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg git unzip
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -525,14 +563,12 @@ jobs:
           command -v javac >/dev/null || need="$need default-jdk-headless"
           [ -x /usr/bin/time ] || need="$need time"
           if [ -n "$need" ]; then
-            sudo apt-get update
+            apt-get update
             # shellcheck disable=SC2086
-            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $need
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $need
           fi
           if [ ! -d "$ANDROID_HOME/ndk/29.0.14206865" ] || [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
-            SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
-            (yes || true) | "$SDKM" --licenses >/dev/null
-            "$SDKM" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865"
+            sh tools/ci/android-sdk.sh "$ANDROID_HOME"
           fi
       - name: Install Clang and lld
         run: sh tools/ci/install-llvm.sh
@@ -580,12 +616,19 @@ jobs:
     needs: [prepare, build-linux, build-linux-i386, build-windows, build-windows-x86, package-android]
     if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
     timeout-minutes: 20
     permissions:
       contents: write
       id-token: write
       attestations: write
     steps:
+      - name: Install base tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl gnupg git gh unzip cmake ninja-build libc6-dev libgcc-14-dev libstdc++-14-dev
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -635,13 +678,15 @@ jobs:
             "https://github.com/VirusTotal/yara-x/releases/download/${YARAX_VERSION}/yara-x-${YARAX_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
           echo "${YARAX_SHA256}  $RUNNER_TEMP/yarax.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/yarax.tar.gz" -C "$RUNNER_TEMP/yarax"
-          sudo install -m 0755 "$RUNNER_TEMP/yarax/yr" /usr/local/bin/yr
+          install -m 0755 "$RUNNER_TEMP/yarax/yr" /usr/local/bin/yr
           curl -fsSL -o "$RUNNER_TEMP/forge.zip" \
             "https://github.com/YARAHQ/yara-forge/releases/download/${FORGE_TAG}/yara-forge-rules-core.zip"
           echo "${FORGE_SHA256}  $RUNNER_TEMP/forge.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/forge.zip" -d "$RUNNER_TEMP/forge"
           cp "$RUNNER_TEMP/forge/packages/core/yara-rules-core.yar" "$RUNNER_TEMP/core.yar"
           yr --version
+      - name: Install Clang and lld
+        run: sh tools/ci/install-llvm.sh
       - name: Build the Shimmy release tool
         shell: bash
         run: |
@@ -652,6 +697,7 @@ jobs:
           git -C "$RUNNER_TEMP/shimmy" fetch -q --depth 1 https://github.com/MoAttic/Shimmy.git "$pin"
           git -C "$RUNNER_TEMP/shimmy" checkout -q FETCH_HEAD
           cmake -S "$RUNNER_TEMP/shimmy" -B "$RUNNER_TEMP/shimmy-build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER="$CLANG" -DCMAKE_CXX_COMPILER="${CLANG}++" \
             -DSHIMMY_BUILD_GUI=OFF -DSHIMMY_BUILD_RUNTIME=OFF -DBUILD_TESTING=OFF
           cmake --build "$RUNNER_TEMP/shimmy-build" --target shimmy_release
       - name: Scan all release files with YARA-X

@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# windows-x64 job (ubuntu with mingw-w64 + wine, offline against RAGE_DEPS_DIR): x86_64 cross build of the game and of
+# windows-x64 job (debian:trixie with mingw-w64 + wine, offline against RAGE_DEPS_DIR): x86_64 cross build of the game and of
 # MonkeyWars Setup (Shimmy's installer with the game embedded), the hosted MonkeyWars-VERSION-windows-x86_64.exe and
 # SHA256SUMS in $CI_OUT/windows-x64, PE32+ and asInvoker manifest verification, the install tests, the native FPU
 # boundary and guest stack word tests, the OpenGL import thunk tests, the check that the game imports no opengl32.dll

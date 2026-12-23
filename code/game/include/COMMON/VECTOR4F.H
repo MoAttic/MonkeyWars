@@ -5,15 +5,7 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/MTX.H"
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if defined(VERSION_EU_X)
-#define RW_LOCALIZED_TEXT(fixed, eu_table, eu_x_table, language) ((eu_x_table)[language])
-#else
-#define RW_LOCALIZED_TEXT(fixed, eu_table, eu_x_table, language) ((eu_table)[language])
-#endif
-#else
 #define RW_LOCALIZED_TEXT(fixed, eu_table, eu_x_table, language) (fixed)
-#endif
 
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/PLAYER_WHEELS.H"
@@ -339,15 +331,7 @@ struct EffectSpawnModeView;
 struct SliderStepRecord;
 typedef struct SliderStepRecord SliderStepRecord;
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if defined(VERSION_EU_X)
-#define RW_LOCALIZED_TEXT(fixed, eu_table, eu_x_table, language) ((eu_x_table)[language])
-#else
-#define RW_LOCALIZED_TEXT(fixed, eu_table, eu_x_table, language) ((eu_table)[language])
-#endif
-#else
 #define RW_LOCALIZED_TEXT(fixed, eu_table, eu_x_table, language) (fixed)
-#endif
 
 struct SliderTransitionView;
 struct SliderTransitionView {

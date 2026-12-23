@@ -57,11 +57,6 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
     spawn.kind = spawnParams.id;
     spawn.size = spawnParams.scale;
 
-#if defined(VERSION_DE)
-    if (Censored_IsAttachedEffect(spawn.kind)) {
-        return;
-    }
-#endif
     if (source->active == 0) {
         velocity.x = 0;
         velocity.y = 0;

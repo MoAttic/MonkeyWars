@@ -335,20 +335,5 @@ s32 Scene_ClassifyNearbySpecialActor(NearbySpecialActorView *player, CVector3 *r
     }
     return 0;
 }
-#if defined(VERSION_EU_X)
-unsigned int func_8028E860_de_padding_8F66C[1] = {
-    0x00000000,
-};
-#endif
 
-#if defined(VERSION_EU)
-unsigned int k_SceneUnpackimageswithhighboostEncodedWordsBlock1[3] = {
-    0x24E7FFFF, 0x0065102B, 0x50400004,
-};
-#endif
 
-#if defined(VERSION_DE)
-float k_SceneUnpackimageswithhighboostEncodedWords[3] = {
-    1.0e-06f, 1.0e-06f, 1.0e-06f,
-};
-#endif

@@ -40,9 +40,6 @@ extern void SwapMatrixUpForward(char *);
 extern void CopyMatrix(void *, void *);
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 
-#if defined(VERSION_DE)
-extern s32 InstHdr_GetActorType(void *);
-#endif
 static inline s32 advancePropKey(void) {
     s32 next;
 
@@ -137,9 +134,4 @@ void Statinst_InitializePlacedProp(PlacedProp *prop, PackedPlacedPropDefinition 
     }
     prop->key = advancePropKey() << 10;
     prop->colorFrame = (u8)g_gameFrameCounter - 1;
-#if defined(VERSION_DE)
-    if ((u32)(InstHdr_GetActorType(prop) - 9) < 2) {
-        prop->flags |= 0x50;
-    }
-#endif
 }

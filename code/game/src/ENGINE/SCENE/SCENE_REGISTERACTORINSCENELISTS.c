@@ -213,8 +213,6 @@ SceneDefinitionActorView *Scene_FindTypeFourteenActorByDefinitionId(SceneTypeFou
 
 
 extern SharedPlayer *Playerai_GetFirstPlayer(void *list);
-#ifdef VERSION_EU
-#endif
 
 SharedPlayer *Scene_FindNearestObjectToFirstPlayer(ScenePlayerObjectListView *world) {
     CVector3 delta;
@@ -225,11 +223,7 @@ SharedPlayer *Scene_FindNearestObjectToFirstPlayer(ScenePlayerObjectListView *wo
     s32 distance;
     s32 i;
 
-#ifdef VERSION_EU
     player = Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
-#else
-    player = Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
-#endif
     best = 9999999;
     nearest = 0;
     for (i = 0; i < world->count; i++) {

@@ -195,11 +195,6 @@ static __inline__ void spawnGroup(SpawnDispatchObject *object, SpawnDispatchOwne
 extern s32 Rumble_TestActorStateBit(void *, void *);
 
 /* Retained ROM words preceding this unit's generated jump table. */
-#if defined(VERSION_EU)
-const u32 k_spawnaiConstantWords[2] = {
-    0x00031880, 0x96230004,
-};
-#endif
 
 void SpawnAI_DispatchSpawnChoice(SpawnDispatchObject *object, SpawnDispatchOwner *owner) {
     CVector3 position;

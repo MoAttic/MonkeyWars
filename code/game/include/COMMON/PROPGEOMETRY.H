@@ -56,7 +56,6 @@ struct PlacedPropRecord {
     s32 value;
     CVector3 position;
     CVector3 scale;
-    char pad1C[0];
     u16 extents[6];
     u16 id;
     u16 segment;

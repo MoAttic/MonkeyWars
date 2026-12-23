@@ -14,35 +14,9 @@
 /** Start the actor effect and attach optional source-specific resources; the European cartridges pick
     each resource from a per-language table. */
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-
-
-
-
-extern void *g_playerSourceEffectStartMessage[];
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-extern void *g_playerSourceEffectOwnerFormatEuropean[];
-#else
-extern void *g_playerSourceEffectOwnerFormat[];
-#endif
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-extern void *g_playerSourceEffectFinalMessageEuropean[];
-#else
-extern void *g_playerSourceEffectFinalMessage[];
-#endif
-#else
 extern void *g_playerSourceEffectStartMessage;
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-extern void *g_playerSourceEffectOwnerFormatEuropean;
-#else
 extern void *g_playerSourceEffectOwnerFormat;
-#endif
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-extern void *g_playerSourceEffectFinalMessageEuropean;
-#else
 extern void *g_playerSourceEffectFinalMessage;
-#endif
-#endif
 
 
 
@@ -55,10 +29,6 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
     SharedPlayer *source = effectSource;
     void *owner;
     void *payload;
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-    struct ScreenMessageOwner *game;
-    Shared_Game *settings;
-#endif
 
     if (state->pendingTime != 0.0f) {
         return;
@@ -74,15 +44,7 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
         return;
     }
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-    game = g_gameSession.players;
-    settings = &g_gameSettings;
-#endif
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-    Camera_PostScreenMessage(game, owner, ((void *)(g_playerSourceEffectStartMessage))[settings->language]);
-#else
     Camera_PostScreenMessage(g_gameSession.players, owner, ((void *)(g_playerSourceEffectStartMessage)));
-#endif
     if (source == 0) {
         return;
     }
@@ -94,40 +56,12 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
     }
 
     payload = state->effectPayload;
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-    snprintf((char *)payload, sizeof state->effectPayload, ((void *)(g_playerSourceEffectOwnerFormatEuropean))[settings->language],
-#else
-    snprintf((char *)payload, sizeof state->effectPayload, ((void *)(g_playerSourceEffectOwnerFormatEuropean)),
-#endif
-#else
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-    snprintf((char *)payload, sizeof state->effectPayload, ((void *)(g_playerSourceEffectOwnerFormat))[settings->language],
-#else
     snprintf((char *)payload, sizeof state->effectPayload, ((void *)(g_playerSourceEffectOwnerFormat)),
-#endif
-#endif
                   ((struct Shared_ControlView *)(source->record))->pad84);
     Player_CollapseKillSpaces((char *)payload);
 #line 107
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-    Camera_PostScreenMessage(game, state->view, payload);
-#else
     Camera_PostScreenMessage(g_gameSession.players, ((struct GameplayCamera *)(state->view)), payload);
 #line 111
-#endif
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-    Camera_PostScreenMessage(game, state->view, ((void *)(g_playerSourceEffectFinalMessageEuropean))[settings->language]);
-#else
-    Camera_PostScreenMessage(g_gameSession.players, state->view, ((void *)(g_playerSourceEffectFinalMessageEuropean)));
-#endif
-#else
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-    Camera_PostScreenMessage(game, state->view, ((void *)(g_playerSourceEffectFinalMessage))[settings->language]);
-#else
     Camera_PostScreenMessage(g_gameSession.players, ((struct GameplayCamera *)(state->view)), ((void *)(g_playerSourceEffectFinalMessage)));
 #line 123
-#endif
-#endif
 }

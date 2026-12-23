@@ -61,8 +61,3 @@ CVector3 Track_EvaluateTrackColor(f32 t) {
     return result;
 }
 
-#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US)
-const float g_trackCameraInterpolationUnitConstantsDe[2] = {
-    1.0f, 1.0f,
-};
-#endif

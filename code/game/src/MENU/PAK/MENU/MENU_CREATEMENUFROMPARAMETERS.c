@@ -22,8 +22,6 @@ extern void **Cache_AllocateResource(s32, s32, s32, char *);
 
 
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#endif
 
 /* Returns the length of the first line of a text item's string, taken from Menu_GetDynamicItemText for type 5 items and from the string pointer at 0x14 otherwise, counting until a newline, the end of the string or a null pointer. */
 
@@ -104,11 +102,7 @@ int Menu_CountLineChars(MenuBuildEntry *item) {
     if (item->type == 5) {
         p = Menu_GetDynamicItemText(item);
     } else {
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-        p = ((u8 **)(uintptr_t)(item->resource))[g_languageIndex];
-#else
         p = ((u8 *)(*((void **)(uintptr_t)(item->resource))));
-#endif
     }
     while (p != 0 && *p != 0 && *p != '\n') {
         p++;
@@ -118,19 +112,11 @@ int Menu_CountLineChars(MenuBuildEntry *item) {
 }
 
 void Menu_DrawMenuItemLabel(MenuBuildEntry *object, void *second, void *third, void *fourth) {
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-    Menu_DrawStyledMenuText(object, second, third, fourth, ((void **)(uintptr_t)(object->resource))[g_languageIndex], 0);
-#else
     Menu_DrawStyledMenuText(object, second, third, fourth, ((char *)(*((void **)(uintptr_t)(object->resource)))), 0);
-#endif
 }
 
 void Menu_DrawLocalizedMenuItemText(MenuBuildEntry *object, void *second, void *third, void *fourth) {
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-    Menu_DrawStyledMenuText(object, second, third, fourth, ((void **)(uintptr_t)(object->resource))[g_languageIndex], 0);
-#else
     Menu_DrawStyledMenuText(object, second, third, fourth, ((char *)(*((void **)(uintptr_t)(object->resource)))), 0);
-#endif
 }
 
 void Menu_DrawMenuCharacter(MenuBuildEntry *object, void *second, void *third, void *fourth) {

@@ -453,8 +453,3 @@ int Cinema_GetSequenceActiveState(void) {
     return record->active;
 }
 
-#if defined(VERSION_US)
-unsigned int k_CinemaEncodedWords[2] = {
-    0x00940A00, 0x08001800,
-};
-#endif

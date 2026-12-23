@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_SHARED_PARTICLEINSTANCE_H
 #define COMMON_SHARED_PARTICLEINSTANCE_H
+#include <stddef.h>
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/VECTOR4F.H"
@@ -115,6 +116,9 @@ struct Shared_ParticleFade {
     char padB[0x3];
     s8 modeSelector;
 };
+/* CROMParticleColor_t is fifteen 1-byte fields in inst_cart_layouts.c (15 bytes): modeSelector is the last at 0xE. */
+_Static_assert(sizeof(struct Shared_ParticleFade) == 15, "ParticleEffects color record");
+_Static_assert(offsetof(struct Shared_ParticleFade, modeSelector) == 0xE, "ParticleEffects color record");
 struct Shared_ParticleColors;
 struct Shared_ParticleFade;
 /* The descriptor's sine wobble (CROMParticleSineWave_t): random X/Y amplitude, frequency and phase pairs, then the
@@ -130,6 +134,9 @@ struct Shared_ParticleScaling {
     f32 nearScale;
     f32 farScale;
 };
+/* CROMParticleScale_t is nine 4-byte fields in inst_cart_layouts.c (36 bytes): 0x18 reserved + three f32. */
+_Static_assert(sizeof(struct Shared_ParticleScaling) == 36, "ParticleEffects scale record");
+_Static_assert(offsetof(struct Shared_ParticleScaling, shadowScale) == 0x18, "ParticleEffects scale record");
 /* Two 24-byte directional-light records occupy particle +0xE0..+0x110. */
 #include "COMMON/PARTICLE_LIGHTING.H"
 /* Fourteen event slots: paired parameters followed by parallel ID arrays. */

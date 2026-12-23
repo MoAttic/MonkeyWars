@@ -120,8 +120,3 @@ int Menu_IsTrackRequestItem(PakDirectoryEntryKindView *rec) {
     return result;
 }
 
-#if defined(VERSION_EU)
-unsigned int func_80403E10_de_padding_179E88[2] = {
-    0x00000000, 0x00000000,
-};
-#endif

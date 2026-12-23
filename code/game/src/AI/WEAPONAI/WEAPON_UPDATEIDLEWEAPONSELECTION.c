@@ -12,12 +12,8 @@
 #include "WEAPONS/PLAYERRECAT1450V1.H"
 
 /* 800C3144.CPP */
-#if defined(VERSION_EU)
-const unsigned int k_WeaponUpdateidleweaponselectionEncodedWordsBlock1[1] = { 0x00000000 };
-#endif
 
 /* 8022F3E8_6.CPP */
-#if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 
 extern int Weaponai_FindNextUsableWeapon(void *player);
 
@@ -74,4 +70,3 @@ void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, void *weaponFireSt
         Weaponai_InitializeSwitchAndRequestIdle(levelActor, weaponFireState);
     }
 }
-#endif

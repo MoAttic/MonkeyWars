@@ -53,22 +53,5 @@ const float g_Nav_ShouldSeekUnclaimedTeamMarkerConstantWords[3] = {
     0.6f, 0.2f, 1.0f,
 };
 
-#if defined(VERSION_US)
-unsigned int k_TeammarkerEncodedWords[1] = {
-    0x4353776F,
-};
-#endif
 
-#if defined(VERSION_EU_X)
-extern char g_Playerai_ApplyLinkedProjectileStatusAddressEuX[];
-void *k_TeammarkerEncodedWordsBlock2[1] = {
-    (void *)(g_Playerai_ApplyLinkedProjectileStatusAddressEuX + 2276),
-};
-#endif
 
-#if defined(VERSION_DE)
-extern char Nav_RebuildRequestedGoalRoute[];
-void *k_TeammarkerEncodedWordsBlock1[1] = {
-    (void *)(Nav_RebuildRequestedGoalRoute + 544),
-};
-#endif

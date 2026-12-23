@@ -134,7 +134,12 @@ static int options(int owner, int id, int delta)
         return leave(owner);
     if (id < PLAYERS_ID_ROW_FIRST || id >= PLAYERS_ID_ROW_FIRST + PLAYERS_OPTION_ROWS)
         return MOTECH_ERR_NOT_FOUND;
-    return Players_OptionAdjust(id - PLAYERS_ID_ROW_FIRST, delta ? delta : 1) ? MOTECH_OK : MOTECH_ERR_INVALID;
+    if (!Players_OptionAdjust(id - PLAYERS_ID_ROW_FIRST, delta ? delta : 1)) {
+        fprintf(stderr, "players menu option %d of player %d refused: %s\n", id - PLAYERS_ID_ROW_FIRST + 1,
+                Players_Player() + 1, UI_BindingError());
+        return MOTECH_ERR_INVALID;
+    }
+    return MOTECH_OK;
 }
 
 /**

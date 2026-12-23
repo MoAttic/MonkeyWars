@@ -131,7 +131,8 @@ int steel_cap_for_mouse_button(int button, SteelCap *out) {
 /* ---- gamepads: SDL gamepad button numbers, then axes ---- */
 enum { PAD_BUTTONS = 21 };
 static const char *const k_dpad[4] = {"pad_dpad_up", "pad_dpad_down", "pad_dpad_left", "pad_dpad_right"};
-/* The keyboard family has no pad of its own: it shows pad inputs as Xbox (pad_family). */
+/* The keyboard family has no pad of its own: it shows pad inputs as Xbox (pad_family). The generic family has no art and
+ * no row here: its buttons are blank caps of MoTech's numbered labels. */
 static const char *const k_pad_buttons[INPUT_FAMILY_COUNT][PAD_BUTTONS] = {
     [INPUT_FAMILY_XBOX] = {"xbox_a", "xbox_b", "xbox_x", "xbox_y", "xbox_view", "xbox_guide", "xbox_menu",
                                 "pad_stick_l_click", "pad_stick_r_click", "xbox_lb", "xbox_rb"},
@@ -156,6 +157,11 @@ int steel_cap_for_pad_button(InputFamily family, int button, SteelCap *out) {
     char code[16];
     snprintf(code, sizeof code, "B%d", button);
     family = pad_family(family);
+    if (family == INPUT_FAMILY_GENERIC) {
+        /* A generic joystick numbers its buttons and the pack has no art for them: a blank cap of MoTech's label. */
+        const char *label = motech_prompt_physical_label(MOTECH_PROMPT_GENERIC, button);
+        return icon_or_blank(out, NULL, label ? label : code);
+    }
     if (button >= 11 && button <= 14)
         return icon_or_blank(out, k_dpad[button - 11], code);
     if (button >= 0 && button < PAD_BUTTONS)
@@ -174,7 +180,7 @@ int steel_cap_for_pad_axis(InputFamily family, int axis, int dir, SteelCap *out)
     char code[16], name[STEEL_NAME_MAX];
     family = pad_family(family);
     if (axis == 4 || axis == 5)
-        return icon_or_blank(out, triggers[family][axis - 4], axis == 4 ? "LT" : "RT");
+        return icon_or_blank(out, triggers[family][axis - 4], axis == 4 ? "LT" : "RT"); /* generic: no art, blank cap */
     if (axis >= 0 && axis < 4) {
         const int side = dir > 0 ? 1 : 0;
         if (family == INPUT_FAMILY_LEGACY) {

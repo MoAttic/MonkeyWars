@@ -3,6 +3,7 @@
 #include "input/in_keymap.h"
 #include "input/in_life.h"
 #include "input/in_plugin.h"
+#include "input/in_seat.h"
 #include "input/tests/in_test_support.h"
 #include "ui/button_icons.h"
 #include "ui/steel_caps.h"
@@ -32,52 +33,66 @@ static uint64_t fnv1a_bytes(const uint8_t *data, size_t len) {
     return h;
 }
 
-static void test_initial_defaults_are_legacy(void) {
-    /* Before any device is detected or assigned, every port and the menu default to legacy prompts. */
-    for (int p = 0; p < 4; ++p)
-        check(input_player_family(p) == INPUT_FAMILY_LEGACY, "initial port family defaults to legacy");
-    check(input_menu_family() == INPUT_FAMILY_LEGACY, "initial menu family defaults to legacy");
-    check(input_player_family(-1) == INPUT_FAMILY_LEGACY &&
-              input_player_family(7) == INPUT_FAMILY_LEGACY,
-          "out-of-range ports default to legacy");
-    check(strcmp(input_family_name((InputFamily)99), "LEGACY") == 0,
-          "out-of-range family name defaults to legacy");
+static void test_initial_defaults_are_keyboard(void) {
+    /* A seat with no pad shows the keyboard family, and a seat out of range is refused, never defaulted. */
+    for (int p = 0; p < 4; ++p) {
+        InputFamily family = INPUT_FAMILY_GENERIC;
+        check(input_player_family(p, &family) == MOTECH_OK && family == INPUT_FAMILY_KBM,
+              "an empty seat shows the keyboard family");
+    }
+    InputFamily menu = INPUT_FAMILY_GENERIC;
+    check(input_menu_family(&menu) == MOTECH_OK && menu == INPUT_FAMILY_KBM, "the menu follows an empty seat 1 as keyboard");
+    InputFamily kept = INPUT_FAMILY_XBOX;
+    check(input_player_family(-1, &kept) == MOTECH_ERR_INVALID && input_player_family(7, &kept) == MOTECH_ERR_INVALID &&
+              kept == INPUT_FAMILY_XBOX,
+          "a seat out of range is refused and leaves the family alone");
+    check(input_family_name((InputFamily)99) == nullptr, "an out-of-range family has no name");
 }
 
 static void test_family_detection(void) {
-    /* The family comes from SDL's type, the east face label and the one legacy id table. A name is never read. */
-    check(input_family_detect(GPAD_TYPE_XBOX360, 0, 0, 0) == INPUT_FAMILY_XBOX, "Xbox 360 by SDL type");
-    check(input_family_detect(GPAD_TYPE_XBOXONE, 0, 0, 0) == INPUT_FAMILY_XBOX, "Xbox One by SDL type");
-    check(input_family_detect(GPAD_TYPE_STANDARD, 0x1234, 0x5678, 0) == INPUT_FAMILY_XBOX,
-          "a standard pad plays the Xbox names");
-    check(input_family_detect(GPAD_TYPE_UNKNOWN, 0, 0, 0) == INPUT_FAMILY_XBOX,
-          "a pad of no type plays the Xbox names");
+    /* The family comes from MoTech: the pad type, the east face label and its classic pad table. A name is never read. */
+    static const struct { int type; unsigned vendor, product; int east_a; InputFamily want; const char *what; } pads[] = {
+        {MOTECH_PAD_XBOX360, 0, 0, 0, INPUT_FAMILY_XBOX, "Xbox 360 by type"},
+        {MOTECH_PAD_XBOXONE, 0, 0, 0, INPUT_FAMILY_XBOX, "Xbox One by type"},
+        {MOTECH_PAD_STANDARD, 0x1234, 0x5678, 0, INPUT_FAMILY_XBOX, "a standard pad plays the Xbox names"},
+        {MOTECH_PAD_NINTENDO_PRO, 0x057e, 0x2009, 1, INPUT_FAMILY_SWITCH, "Switch Pro by type"},
+        {MOTECH_PAD_JOYCON_PAIR, 0, 0, 1, INPUT_FAMILY_SWITCH, "Joy-Con pair by type"},
+        {MOTECH_PAD_STANDARD, 0, 0, 1, INPUT_FAMILY_SWITCH, "a standard pad with the A label on east is Nintendo"},
+        {MOTECH_PAD_UNKNOWN, 0, 0, 1, INPUT_FAMILY_SWITCH, "an unknown pad with the A label on east is Nintendo"},
+        {MOTECH_PAD_UNKNOWN, 0, 0, 0, INPUT_FAMILY_GENERIC, "an unknown pad without it is a generic joystick"},
+        {MOTECH_PAD_PS4, 0, 0, 0, INPUT_FAMILY_PS4, "PS4 by type"},
+        {MOTECH_PAD_PS5, 0, 0, 0, INPUT_FAMILY_PS4, "PS5 by type"},
+        {MOTECH_PAD_PS3, 0, 0, 0, INPUT_FAMILY_PS4, "PS3 by type"},
+        /* The classic table takes precedence over the type: the Nintendo Online classic pad is a Pro to SDL. */
+        {MOTECH_PAD_NINTENDO_PRO, 0x057e, 0x2019, 1, INPUT_FAMILY_LEGACY, "Nintendo Online classic by ids"},
+        {MOTECH_PAD_STANDARD, 0x289b, 0x0022, 0, INPUT_FAMILY_LEGACY, "Raphnet adapter, any product"},
+        {MOTECH_PAD_STANDARD, 0x057e, 0x2009, 0, INPUT_FAMILY_XBOX, "the same vendor and another product is not classic"},
+    };
+    for (size_t i = 0; i < sizeof pads / sizeof *pads; ++i) {
+        InputFamily got = INPUT_FAMILY_KBM;
+        check(input_family_detect(pads[i].type, pads[i].vendor, pads[i].product, pads[i].east_a, &got) == MOTECH_OK &&
+                  got == pads[i].want,
+              pads[i].what);
+    }
+    InputFamily kept = INPUT_FAMILY_XBOX;
+    check(input_family_detect(99, 0, 0, 0, &kept) == MOTECH_ERR_INVALID && kept == INPUT_FAMILY_XBOX,
+          "a pad type MoTech does not know is refused");
 
-    check(input_family_detect(GPAD_TYPE_NINTENDO_SWITCH_PRO, 0x057e, 0x2009, 1) == INPUT_FAMILY_SWITCH,
-          "Switch Pro by SDL type");
-    check(input_family_detect(GPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR, 0, 0, 1) == INPUT_FAMILY_SWITCH,
-          "Joy-Con pair by SDL type");
-    check(input_family_detect(GPAD_TYPE_STANDARD, 0, 0, 1) == INPUT_FAMILY_SWITCH,
-          "an untyped pad with the A label on east has the Switch layout");
+    check(!strcmp(input_family_name(INPUT_FAMILY_KBM), "keyboard") && !strcmp(input_family_name(INPUT_FAMILY_XBOX), "xbox") &&
+              !strcmp(input_family_name(INPUT_FAMILY_PS4), "playstation") &&
+              !strcmp(input_family_name(INPUT_FAMILY_SWITCH), "nintendo") &&
+              !strcmp(input_family_name(INPUT_FAMILY_LEGACY), "classic") &&
+              !strcmp(input_family_name(INPUT_FAMILY_GENERIC), "generic"),
+          "family names come from MoTech");
+}
 
-    check(input_family_detect(GPAD_TYPE_PS4, 0, 0, 0) == INPUT_FAMILY_PS4, "PS4 by SDL type");
-    check(input_family_detect(GPAD_TYPE_PS5, 0, 0, 0) == INPUT_FAMILY_PS4, "PS5 by SDL type");
-    check(input_family_detect(GPAD_TYPE_PS3, 0, 0, 0) == INPUT_FAMILY_PS4, "PS3 by SDL type");
-
-    /* The legacy table takes precedence over SDL's type: the NSO legacy pad is a Switch Pro to SDL. */
-    check(input_family_detect(GPAD_TYPE_NINTENDO_SWITCH_PRO, 0x057e, 0x2019, 1) == INPUT_FAMILY_LEGACY,
-          "NSO legacy controller by vendor and product");
-    check(input_family_detect(GPAD_TYPE_STANDARD, 0x289b, 0x0022, 0) == INPUT_FAMILY_LEGACY,
-          "Raphnet adapter, any product");
-    check(input_family_detect(GPAD_TYPE_STANDARD, 0x057e, 0x2009, 0) == INPUT_FAMILY_XBOX,
-          "the same vendor and another product is not a legacy pad");
-
-    /* Family names */
-    check(strcmp(input_family_name(INPUT_FAMILY_KBM), "KBM") == 0, "KBM name");
-    check(strcmp(input_family_name(INPUT_FAMILY_XBOX), "XBOX") == 0, "XBOX name");
-    check(strcmp(input_family_name(INPUT_FAMILY_SWITCH), "SWITCH") == 0, "SWITCH name");
-    check(strcmp(input_family_name(INPUT_FAMILY_PS4), "PS4") == 0, "PS4 name");
-    check(strcmp(input_family_name(INPUT_FAMILY_LEGACY), "LEGACY") == 0, "LEGACY name");
+/* The labels of the eight glyphs of a family, joined: one string per glyph set. */
+static void glyph_set(InputFamily family, char *out, size_t capacity) {
+    out[0] = '\0';
+    for (int g = 0; g < PROMPT_COUNT; ++g) {
+        strncat(out, button_icon_label(family, (PromptGlyph)g), capacity - strlen(out) - 2);
+        strncat(out, "|", capacity - strlen(out) - 1);
+    }
 }
 
 /* Composes the cap a prompt names, centred in an icon cell, the way the asset store composes a "cap/" image. */
@@ -115,7 +130,7 @@ static void test_glyph_rendering_and_distinctness(void) {
         }
     }
 
-    /* All five families produce visually distinct CONFIRM, BACK, OPTION, and RESPAWN glyphs. */
+    /* The keyboard and PlayStation caps, and every generic cap, differ from the other families. */
     const PromptGlyph key_glyphs[4] = {PROMPT_CONFIRM, PROMPT_BACK,
                                            PROMPT_OPTION, PROMPT_RESPAWN};
     for (int k = 0; k < 4; ++k) {
@@ -124,8 +139,8 @@ static void test_glyph_rendering_and_distinctness(void) {
             for (int b = a + 1; b < INPUT_FAMILY_COUNT; ++b) {
                 /* The pack draws the lettered A, B, L and R caps of Xbox, Switch and legacy alike; the keyboard and
                  * PlayStation caps differ from every other family. */
-                if (a == INPUT_FAMILY_KBM || a == INPUT_FAMILY_PS4 || b == INPUT_FAMILY_PS4)
-                    check(hashes[a][g] != hashes[b][g], "keyboard and PlayStation caps differ from every family");
+                if (a == INPUT_FAMILY_KBM || a == INPUT_FAMILY_PS4 || b == INPUT_FAMILY_PS4 || b == INPUT_FAMILY_GENERIC)
+                    check(hashes[a][g] != hashes[b][g], "keyboard, PlayStation and generic caps differ from every family");
             }
         }
     }
@@ -139,44 +154,54 @@ static void test_glyph_rendering_and_distinctness(void) {
     check(button_icon_glyph_for_menu_target(IN_MENU_BACK) == PROMPT_BACK, "menu back -> BACK");
 }
 
-/* Gap 4: which family each virtual pad gets, from the values SDL would report, with nothing attached. */
-static void test_virtual_pad_family_selection(void) {
-    static const struct { int type; unsigned vendor, product; int nintendo; InputFamily want; const char *what; } pads[] = {
-        {GPAD_TYPE_NINTENDO_SWITCH_PRO, 0x057e, 0x2009, 0, INPUT_FAMILY_SWITCH, "Switch Pro"},
-        {GPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT, 0, 0, 0, INPUT_FAMILY_SWITCH, "Joy-Con left"},
-        {GPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT, 0, 0, 0, INPUT_FAMILY_SWITCH, "Joy-Con right"},
-        {GPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR, 0, 0, 0, INPUT_FAMILY_SWITCH, "Joy-Con pair"},
-        {GPAD_TYPE_STANDARD, 0, 0, 1, INPUT_FAMILY_SWITCH, "A label on east"},
-        {GPAD_TYPE_PS3, 0, 0, 0, INPUT_FAMILY_PS4, "PS3"},
-        {GPAD_TYPE_PS4, 0, 0, 0, INPUT_FAMILY_PS4, "PS4"},
-        {GPAD_TYPE_PS5, 0, 0, 0, INPUT_FAMILY_PS4, "PS5"},
-        {GPAD_TYPE_XBOX360, 0, 0, 0, INPUT_FAMILY_XBOX, "Xbox 360"},
-        {GPAD_TYPE_XBOXONE, 0, 0, 0, INPUT_FAMILY_XBOX, "Xbox One"},
-        {GPAD_TYPE_UNKNOWN, 0, 0, 0, INPUT_FAMILY_XBOX, "no type"},
-        {GPAD_TYPE_NINTENDO_SWITCH_PRO, 0x057e, 0x2019, 0, INPUT_FAMILY_LEGACY, "NSO legacy"},
-    };
-    for (size_t i = 0; i < sizeof pads / sizeof *pads; ++i)
-        check(input_family_detect(pads[i].type, pads[i].vendor, pads[i].product, pads[i].nintendo) == pads[i].want,
-              pads[i].what);
+/* Four seats on four families: each seat reads its own family and the four glyph sets are four distinct sets. */
+static void test_four_seats_four_glyph_sets(void) {
+    static const InputFamily ports[4] = {INPUT_FAMILY_SWITCH, INPUT_FAMILY_PS4, INPUT_FAMILY_XBOX, INPUT_FAMILY_LEGACY};
+    for (int p = 0; p < 4; ++p)
+        check(IN_SeatFamilySet(p, (MoTechPromptFamily)ports[p]) == MOTECH_OK, "a seat takes its family");
+    char sets[4][160];
+    for (int p = 0; p < 4; ++p) {
+        InputFamily family = INPUT_FAMILY_KBM;
+        check(input_player_family(p, &family) == MOTECH_OK && family == ports[p], "each seat keeps its own family");
+        glyph_set(family, sets[p], sizeof sets[p]);
+    }
+    for (int a = 0; a < 4; ++a)
+        for (int b = a + 1; b < 4; ++b)
+            check(strcmp(sets[a], sets[b]) != 0, "two seats on two families show two different glyph sets");
+    InputFamily menu = INPUT_FAMILY_KBM;
+    check(input_menu_family(&menu) == MOTECH_OK && menu == INPUT_FAMILY_SWITCH, "the menu follows Player 1");
+    check(IN_SeatFamilySet(1, MOTECH_PROMPT_KEYBOARD) == MOTECH_OK && input_menu_family(&menu) == MOTECH_OK &&
+              menu == INPUT_FAMILY_SWITCH,
+          "keyboard on Player 2 leaves the menu on the pad of Player 1");
+    check(IN_SeatFamilySet(0, MOTECH_PROMPT_PLAYSTATION) == MOTECH_OK && input_menu_family(&menu) == MOTECH_OK &&
+              menu == INPUT_FAMILY_PS4,
+          "a new pad on Player 1 shows its own caps");
+    for (int p = 0; p < 4; ++p)
+        IN_SeatUnbind(p);
+}
 
-    /* Each port keeps its own family and menu prompts always follow Player 1's assigned device. */
-    static const InputFamily ports[4] = {INPUT_FAMILY_SWITCH, INPUT_FAMILY_PS4,
-                                             INPUT_FAMILY_XBOX, INPUT_FAMILY_LEGACY};
-    for (int p = 0; p < 4; ++p)
-        input_set_player_family(p, ports[p]);
-    for (int p = 0; p < 4; ++p)
-        check(input_player_family(p) == ports[p], "each port keeps its own family");
-    check(input_menu_family() == INPUT_FAMILY_SWITCH, "the menu follows Player 1");
-    input_set_player_family(1, INPUT_FAMILY_KBM);
-    check(input_menu_family() == INPUT_FAMILY_SWITCH, "KBM on Player 2 leaves menu on Player 1 pad");
-    check(input_player_family(1) == INPUT_FAMILY_KBM, "Player 2 keeps KBM family");
-    input_set_player_family(0, INPUT_FAMILY_PS4);
-    check(input_menu_family() == INPUT_FAMILY_PS4, "a new Player 1 pad shows its own caps");
-    input_set_player_family(0, INPUT_FAMILY_KBM);
-    check(input_menu_family() == INPUT_FAMILY_KBM, "KBM on Player 1 reads keyboard");
-    input_set_player_family(0, INPUT_FAMILY_LEGACY);
-    check(input_menu_family() == INPUT_FAMILY_LEGACY, "unassigned Player 1 reads legacy");
-    check(input_player_family(7) == INPUT_FAMILY_LEGACY, "a port out of range reads legacy");
+/* The prompt names the button the seat layout presses: a Nintendo pad confirms on east, and a seat that moves off the
+ * native layout of its family swaps what confirm and back show. */
+static void test_layout_prompts(void) {
+    check(button_icon_glyph_for_layout(INPUT_FAMILY_SWITCH, MOTECH_SEAT_EAST_CONFIRM, PROMPT_CONFIRM) == PROMPT_CONFIRM,
+          "a Nintendo pad on the east layout shows the confirm cap as is");
+    check(button_icon_glyph_for_layout(INPUT_FAMILY_SWITCH, MOTECH_SEAT_SOUTH_CONFIRM, PROMPT_CONFIRM) == PROMPT_BACK &&
+              button_icon_glyph_for_layout(INPUT_FAMILY_SWITCH, MOTECH_SEAT_SOUTH_CONFIRM, PROMPT_BACK) == PROMPT_CONFIRM,
+          "a Nintendo pad on the south layout swaps confirm and back");
+    check(button_icon_glyph_for_layout(INPUT_FAMILY_XBOX, MOTECH_SEAT_SOUTH_CONFIRM, PROMPT_CONFIRM) == PROMPT_CONFIRM &&
+              button_icon_glyph_for_layout(INPUT_FAMILY_XBOX, MOTECH_SEAT_EAST_CONFIRM, PROMPT_CONFIRM) == PROMPT_BACK &&
+              button_icon_glyph_for_layout(INPUT_FAMILY_PS4, MOTECH_SEAT_EAST_CONFIRM, PROMPT_RESPAWN) == PROMPT_BACK,
+          "an Xbox or PlayStation pad on the east layout shows the east cap for confirm");
+    check(button_icon_glyph_for_layout(INPUT_FAMILY_XBOX, MOTECH_SEAT_EAST_CONFIRM, PROMPT_START) == PROMPT_START &&
+              button_icon_glyph_for_layout(INPUT_FAMILY_KBM, MOTECH_SEAT_EAST_CONFIRM, PROMPT_CONFIRM) == PROMPT_CONFIRM &&
+              button_icon_glyph_for_layout(INPUT_FAMILY_GENERIC, MOTECH_SEAT_EAST_CONFIRM, PROMPT_CONFIRM) == PROMPT_CONFIRM,
+          "other glyphs and the keyboard and generic families are left alone");
+    /* The cap the Nintendo south layout draws for confirm is the south button, B, and the east layout draws A. */
+    check(!strcmp(button_icon_label(INPUT_FAMILY_SWITCH,
+                                    button_icon_glyph_for_layout(INPUT_FAMILY_SWITCH, MOTECH_SEAT_SOUTH_CONFIRM, PROMPT_CONFIRM)),
+                  "B") &&
+              !strcmp(button_icon_label(INPUT_FAMILY_SWITCH, PROMPT_CONFIRM), "A"),
+          "Nintendo confirms on the east button A by default and on the south button B when the seat says so");
 }
 
 /* A cap is drawn only as an MWUI_IMAGE node: its key names the pack icon or the blank cap's code and reads back whole. */
@@ -280,11 +305,20 @@ static void test_one_prompt_table(void) {
         for (int g = 0; g < PROMPT_COUNT; ++g) {
             SteelCap cap;
             const char *name = button_icon_cap_name((InputFamily)f, (PromptGlyph)g);
-            check(name && name[0], "every prompt names a cap");
+            const char *label = button_icon_label((InputFamily)f, (PromptGlyph)g);
+            check(label && label[0], "every prompt has a label");
             steel_cap_for_prompt((InputFamily)f, (PromptGlyph)g, &cap);
+            if (f == INPUT_FAMILY_GENERIC) {
+                /* The pack has no art for numbered buttons: a blank cap that shows MoTech's label. */
+                SteelCap blank;
+                steel_cap_blank(label, &blank);
+                check(name == nullptr && !cap.icon[0] && !strcmp(cap.code, blank.code),
+                      "a generic prompt is a blank cap of its label");
+                continue;
+            }
+            check(name && name[0], "every prompt names a cap");
             /* The art of the row when the pack has it, else a blank cap that shows the row's label. */
-            check(cap.icon[0] ? !strcmp(cap.icon, name)
-                              : !strcmp(cap.code, button_icon_label((InputFamily)f, (PromptGlyph)g)),
+            check(cap.icon[0] ? !strcmp(cap.icon, name) : !strcmp(cap.code, label),
                   "the cap drawn for a prompt is its row's cap, or its row's label when the art is missing");
             check(cap.icon[0] != 0, "the pack has the art every row names");
         }
@@ -292,9 +326,13 @@ static void test_one_prompt_table(void) {
     check(!strcmp(button_icon_cap_name(INPUT_FAMILY_KBM, PROMPT_CONFIRM), "kb_enter") &&
               !strcmp(button_icon_label(INPUT_FAMILY_KBM, PROMPT_CONFIRM), "ENTER"),
           "the keyboard confirm is the Enter key in both");
-    check(!strcmp(button_icon_cap_name((InputFamily)99, (PromptGlyph)99),
-                  button_icon_cap_name(INPUT_FAMILY_LEGACY, PROMPT_CONFIRM)),
-          "a family or glyph out of range reads the legacy confirm");
+    check(button_icon_cap_name((InputFamily)99, (PromptGlyph)99) == nullptr &&
+              button_icon_label((InputFamily)99, PROMPT_CONFIRM) == nullptr &&
+              button_icon_label(INPUT_FAMILY_XBOX, (PromptGlyph)99) == nullptr,
+          "a family or glyph out of range names nothing");
+    SteelCap generic;
+    steel_cap_for_pad_button(INPUT_FAMILY_GENERIC, 0, &generic);
+    check(!generic.icon[0] && generic.code[0], "a generic joystick button is a blank numbered cap");
     for (int button = 0; button < 21; ++button) {
         SteelCap kbm, xbox;
         steel_cap_for_pad_button(INPUT_FAMILY_KBM, button, &kbm);
@@ -311,11 +349,12 @@ static void test_one_prompt_table(void) {
 
 int main(void) {
     ui_test_pack_load();
-    test_initial_defaults_are_legacy();
+    test_initial_defaults_are_keyboard();
     test_one_prompt_table();
     test_cap_as_image_node();
     test_player_prompt_caps();
-    test_virtual_pad_family_selection();
+    test_four_seats_four_glyph_sets();
+    test_layout_prompts();
     test_family_detection();
     test_glyph_rendering_and_distinctness();
     printf("button_icons: %d checks, %d failures\n", g_checks, g_failures);

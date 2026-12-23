@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Numerical tests of the gamepad processing: dead zones, curves, ratio, invert, trigger threshold, vibration. */
 #include "input/in_padproc.h"
+#include "input/in_seat.h"
 #include "test_check.h"
 
 static int near(float a, float b) { return fabsf(a - b) < 1e-4f; }
@@ -153,6 +154,72 @@ static void vibration(void)
     Test_Check(IN_PadprocRumble(&t) == 0.0f, "strength zero is zero");
 }
 
+/* Each seat rumbles by its own switch and strength: two tunings never share a level. */
+static void seat_rumble(void)
+{
+    MoTechSeatTuning a = motech_seat_defaults();
+    MoTechSeatTuning b = motech_seat_defaults();
+    MoTechSeatTuning c = motech_seat_defaults();
+    a.vibration_strength = 40;
+    b.vibration = 0;
+    c.vibration_strength = 75;
+    Test_Check(near(IN_SeatRumbleLevel(&a, 1.0f), 0.4f) && near(IN_SeatRumbleLevel(&a, 0.5f), 0.2f), "seat strength scales the request");
+    Test_Check(IN_SeatRumbleLevel(&b, 1.0f) == 0.0f, "a seat with vibration off is silent");
+    Test_Check(near(IN_SeatRumbleLevel(&c, 1.0f), 0.75f), "another seat keeps its own strength");
+    Test_Check(near(IN_SeatRumbleLevel(&a, 1.0f), 0.4f), "a seat is not changed by another seat");
+    uint16_t motor = 7;
+    Test_Check(IN_SeatMotor(4, 1.0f, &motor) == MOTECH_ERR_INVALID && IN_SeatMotor(-1, 1.0f, &motor) == MOTECH_ERR_INVALID &&
+                   IN_SeatMotor(0, 1.5f, &motor) == MOTECH_ERR_INVALID && motor == 7,
+               "a bad seat or strength is refused and leaves the motor alone");
+}
+
+/* Sticks and triggers read the tuning of one seat. Stick invert is its own field and the mouse has none. */
+static void seat_sticks(void)
+{
+    MoTechSeatTuning a = motech_seat_defaults();
+    MoTechSeatTuning b = motech_seat_defaults();
+    a.look_dead_zone = 0;
+    b.look_dead_zone = 0;
+    a.stick_invert_y = 1;
+    a.move_invert_x = 1;
+    MoTechSeatVec va = motech_seat_look_scale(&a, motech_seat_look_shape(&a, 0.3f, 1.0f));
+    MoTechSeatVec vb = motech_seat_look_scale(&b, motech_seat_look_shape(&b, 0.3f, 1.0f));
+    Test_Check(va.y < 0.0f && vb.y > 0.0f && near(va.x, vb.x), "stick invert y of one seat leaves the other seat alone");
+    Test_Check(motech_seat_move(&a, 0.5f, 0.0f).x < 0.0f && motech_seat_move(&b, 0.5f, 0.0f).x > 0.0f, "move invert is per seat");
+    a.trigger_threshold = 50;
+    b.trigger_threshold = 80;
+    Test_Check(motech_seat_trigger_down(&a, 0.6f, false) && !motech_seat_trigger_down(&b, 0.6f, false), "the trigger threshold is per seat");
+    Test_Check(motech_seat_trigger_down(&a, 0.45f, true) && !motech_seat_trigger_down(&a, 0.3f, true) &&
+                   !motech_seat_trigger_down(&a, 0.0f, true),
+               "the trigger keeps its state inside the hysteresis band and drops below it");
+}
+
+/* The confirm layout moves the menu confirm bind to the east button and the family of a seat is its own. */
+static void seat_layout_and_family(void)
+{
+    Test_Check(IN_SeatMenuIndex(MOTECH_SEAT_SOUTH_CONFIRM, 0) == 0 && IN_SeatMenuIndex(MOTECH_SEAT_SOUTH_CONFIRM, 1) == 1,
+               "the south layout leaves the faces alone");
+    Test_Check(IN_SeatMenuIndex(MOTECH_SEAT_EAST_CONFIRM, 1) == 0 && IN_SeatMenuIndex(MOTECH_SEAT_EAST_CONFIRM, 0) == 1,
+               "the east layout presses menu confirm with the east button");
+    Test_Check(IN_SeatMenuIndex(MOTECH_SEAT_EAST_CONFIRM, 2) == 2 && IN_SeatMenuIndex(MOTECH_SEAT_EAST_CONFIRM, 3) == 3 &&
+                   IN_SeatMenuIndex(MOTECH_SEAT_EAST_CONFIRM, 9) == 9 && IN_SeatMenuIndex(MOTECH_SEAT_EAST_CONFIRM, -1) == -1,
+               "west, north and the other keys keep their number");
+    Test_Check(IN_SeatLayout(0) == MOTECH_SEAT_SOUTH_CONFIRM && IN_SeatLayoutSet(2, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_OK &&
+                   IN_SeatLayout(2) == MOTECH_SEAT_EAST_CONFIRM && IN_SeatLayout(0) == MOTECH_SEAT_SOUTH_CONFIRM,
+               "a layout belongs to one seat");
+    Test_Check(IN_SeatLayoutSet(4, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_ERR_INVALID && IN_SeatLayoutSet(1, (MoTechSeatLayout)5) == MOTECH_ERR_INVALID,
+               "a seat or a layout out of range is refused");
+    static const MoTechPromptFamily want[4] = {MOTECH_PROMPT_XBOX, MOTECH_PROMPT_PLAYSTATION, MOTECH_PROMPT_NINTENDO, MOTECH_PROMPT_CLASSIC};
+    for (int seat = 0; seat < 4; ++seat)
+        Test_Check(IN_SeatFamilySet(seat, want[seat]) == MOTECH_OK, "a seat takes a family");
+    for (int seat = 0; seat < 4; ++seat)
+        Test_Check(IN_SeatFamily(seat) == want[seat], "each seat keeps its own family");
+    Test_Check(IN_SeatFamily(4) == MOTECH_PROMPT_FAMILY_COUNT && IN_SeatFamilySet(0, MOTECH_PROMPT_FAMILY_COUNT) == MOTECH_ERR_INVALID,
+               "a seat or a family out of range is refused");
+    IN_SeatUnbind(2);
+    Test_Check(IN_SeatFamily(2) == MOTECH_PROMPT_KEYBOARD && IN_SeatLayout(2) == MOTECH_SEAT_SOUTH_CONFIRM, "an unbound seat is the keyboard");
+}
+
 int main(void)
 {
     defaults_match_the_old_raw_values();
@@ -162,6 +229,9 @@ int main(void)
     outer_dead_zone();
     look();
     vibration();
+    seat_rumble();
+    seat_sticks();
+    seat_layout_and_family();
     puts("padproc ok");
     return 0;
 }

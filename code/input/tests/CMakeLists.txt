@@ -2,8 +2,8 @@
 # Co-located unit tests of the Input plugin and its pure units. cmake/test_discovery.cmake adds this directory after
 # rw_input exists and labels the tests unit. Each test finishes within 100 ms and needs no window and no device.
 
-# Pure units: the keyboard state machines, the mouse filter, the late latch look math and the gamepad processing.
-foreach(module keyboard look_math mouse padproc)
+# Pure units: the keyboard state machines, the mouse filter and the late latch look math.
+foreach(module keyboard look_math mouse)
     add_executable(in_test_${module} test_${module}.c)
     target_link_libraries(in_test_${module} PRIVATE rw_input)
     target_include_directories(in_test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
@@ -13,7 +13,7 @@ foreach(module keyboard look_math mouse padproc)
 endforeach()
 
 # The plugin on a MoTech engine over an in memory file system: the grammar, the end to end input path and the card.
-foreach(module actions plugin pak touch_bridge tune)
+foreach(module actions padproc plugin pak touch_bridge tune)
     add_executable(in_test_${module} test_${module}.c in_test_support.c)
     target_link_libraries(in_test_${module} PRIVATE "$<LINK_GROUP:RESCAN,rw_input,rw_sys>")
     target_include_directories(in_test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests" "${PROJECT_SOURCE_DIR}/code/input"

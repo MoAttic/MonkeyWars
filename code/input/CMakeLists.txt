@@ -23,6 +23,7 @@ add_library(rw_input STATIC
     in_rig.c
     in_script.c
     in_sdl.c
+    in_seat.c
     in_touch.c
     in_tune.c
     "${PROJECT_SOURCE_DIR}/code/ui/binding_menu.c")

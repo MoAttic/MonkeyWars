@@ -119,7 +119,10 @@ static void test_prompts_resolve_to_pack(void) {
     for (int f = 0; f < INPUT_FAMILY_COUNT; ++f)
         for (int g = 0; g < PROMPT_COUNT; ++g) {
             steel_cap_for_prompt((InputFamily)f, (PromptGlyph)g, &c);
-            check(c.icon[0] && steel_icon_exists(c.icon), "every prompt is a pack icon");
+            if (f == INPUT_FAMILY_GENERIC)
+                check(!c.icon[0] && c.code[0], "a generic pad prompt is a blank cap of its label");
+            else
+                check(c.icon[0] && steel_icon_exists(c.icon), "every prompt is a pack icon");
         }
 }
 

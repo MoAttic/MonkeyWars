@@ -6,6 +6,7 @@
  * comes from the scene and the placement from the solved boxes. The words and values of the rows are read live through
  * the text callback, so a bind or a tuning row edited by the game side shows on the next emit without a rebuild.
  */
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +15,7 @@
 #include "input/in_control_labels.h"
 #include "input/in_keyboard.h"
 #include "input/in_pad.h"
+#include "input/in_seat.h"
 #include "input/in_tune.h"
 #include "motech/status.h"
 #include "ui/binding_menu.h"
@@ -46,7 +48,9 @@ static const struct {
     {"status.capture", "PRESS A KEY, ESCAPE CANCELS"},
 };
 
-/** The Player Options rows: the tuning row each edits and whether it is a slider. */
+/** The Player Options rows: the tuning row each edits and whether it is a slider. Every gamepad row edits the table of the
+ * seat the page shows, and the mouse rows are global. The mouse invert row and the stick invert rows are separate rows.
+ * PLAYERS_OPTION_LAYOUT is no cvar: it is the confirm layout of the seat. */
 static const struct {
     int tune;
     bool slider;
@@ -59,6 +63,9 @@ static const struct {
     {IN_TUNE_LOOK_INVERT_X, false, "STICK INVERT X"},
     {IN_TUNE_WALK_MODE, false, "WALK MODE"},
     {IN_TUNE_VIBRATION, false, "VIBRATION"},
+    {IN_TUNE_VIBRATION_STRENGTH, true, "VIBRATION STRENGTH"},
+    {IN_TUNE_TRIGGER_THRESHOLD, true, "TRIGGER THRESHOLD"},
+    {PLAYERS_OPTION_LAYOUT, false, "CONFIRM BUTTON"},
 };
 
 static int player;
@@ -126,6 +133,24 @@ static const char *bound_text(int owner, int row)
 }
 
 /**
+ * Gives the state line of an input device row: connected or not, and the prompt family the seat shows.
+ * @param seat Zero based seat.
+ * @return The text, which lives in the text pool.
+ */
+static const char *device_text(int seat)
+{
+    char *text = slot();
+    if (!((IN_PadPresence() >> seat) & 1))
+        return "NOT CONNECTED";
+    const char *family = motech_prompt_family_name(IN_SeatFamily(seat));
+    size_t used = (size_t)snprintf(text, TEXT_BYTES, "CONNECTED ");
+    for (size_t i = 0; family && family[i] && used + 1 < TEXT_BYTES; ++i)
+        text[used++] = (char)toupper((unsigned char)family[i]);
+    text[used] = '\0';
+    return text;
+}
+
+/**
  * Polls a running capture so the key it caught is applied on the emit that follows the press.
  */
 static void capture_poll(void)
@@ -176,6 +201,8 @@ static const char *text_of(void *state, const char *key)
     if ((row = row_of(key, "options.row.")) >= 0)
         return row < PLAYERS_OPTION_ROWS ? option_rows[row].name : nullptr;
     if ((row = row_of(key, "options.value.")) >= 0 && row < PLAYERS_OPTION_ROWS) {
+        if (option_rows[row].tune == PLAYERS_OPTION_LAYOUT)
+            return IN_SeatLayout(player) == MOTECH_SEAT_EAST_CONFIRM ? "EAST" : "SOUTH";
         const int value = UI_BindingTuneGet(player, option_rows[row].tune);
         if (option_rows[row].slider)
             snprintf(text, TEXT_BYTES, "%d", value);
@@ -190,9 +217,9 @@ static const char *text_of(void *state, const char *key)
         return text;
     }
     if ((row = row_of(key, "devices.value.")) >= 0 && row < IN_PLAYERS)
-        return (IN_PadPresence() >> row) & 1 ? "CONNECTED" : "NOT CONNECTED";
+        return device_text(row);
     if (!strcmp(key, "assign.state"))
-        return (IN_PadPresence() >> player) & 1 ? "CONNECTED" : "NOT CONNECTED";
+        return device_text(player);
     return nullptr;
 }
 
@@ -268,6 +295,9 @@ static const MwuiNode options_rows[] = {
     {.kind = MWUI_CHOICE, .id = PLAYERS_ID_ROW_FIRST + 4, .text_key = "options.row.4", .value_key = "options.value.4"},
     {.kind = MWUI_CHOICE, .id = PLAYERS_ID_ROW_FIRST + 5, .text_key = "options.row.5", .value_key = "options.value.5"},
     {.kind = MWUI_CHOICE, .id = PLAYERS_ID_ROW_FIRST + 6, .text_key = "options.row.6", .value_key = "options.value.6"},
+    {.kind = MWUI_SLIDER, .id = PLAYERS_ID_ROW_FIRST + 7, .text_key = "options.row.7", .value_key = "options.value.7"},
+    {.kind = MWUI_SLIDER, .id = PLAYERS_ID_ROW_FIRST + 8, .text_key = "options.row.8", .value_key = "options.value.8"},
+    {.kind = MWUI_CHOICE, .id = PLAYERS_ID_ROW_FIRST + 9, .text_key = "options.row.9", .value_key = "options.value.9"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BACK, .text_key = "players.back"},
 };
 static const MwuiNode options_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(options_rows)};
@@ -467,7 +497,7 @@ int Players_RowTarget(int owner, int row)
 /**
  * Names the tuning row that a Player Options row edits.
  * @param row Zero based row below PLAYERS_OPTION_ROWS.
- * @return An IN_Tune value, or -1 for a row out of range.
+ * @return An IN_Tune value, PLAYERS_OPTION_LAYOUT for the confirm button row, or -1 for a row out of range.
  */
 int Players_OptionTune(int row)
 {
@@ -494,6 +524,9 @@ bool Players_OptionAdjust(int row, int delta)
 {
     int minimum = 0;
     int maximum = 0;
+    if (row >= 0 && row < PLAYERS_OPTION_ROWS && option_rows[row].tune == PLAYERS_OPTION_LAYOUT)
+        return IN_SeatLayoutSet(player, IN_SeatLayout(player) == MOTECH_SEAT_EAST_CONFIRM ? MOTECH_SEAT_SOUTH_CONFIRM
+                                                                                          : MOTECH_SEAT_EAST_CONFIRM) == MOTECH_OK;
     if (row < 0 || row >= PLAYERS_OPTION_ROWS || !IN_TuneRange(option_rows[row].tune, &minimum, &maximum))
         return false;
     const int now = UI_BindingTuneGet(player, option_rows[row].tune);

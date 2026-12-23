@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Standardized button prompt iconography for Xbox, Switch, PS4, classic, and keyboard/mouse.
+/* Standardized button prompt iconography for Xbox, Switch, PS4, classic, generic joystick and keyboard/mouse.
  * A prompt is drawn only as an MWUI_IMAGE node (button_icon_node): the steel cap pack is the one source of its pixels. */
 #ifndef BUTTON_ICONS_H
 #define BUTTON_ICONS_H
 
+#include "motech/prompt.h"
+#include "motech/seat.h"
 #include "mwui_menu.h"
 #include <stddef.h>
 #include <stdint.h>
@@ -12,13 +14,15 @@
 extern "C" {
 #endif
 
+/* The order is the order of MoTechPromptFamily: button_icons.c asserts it, so a family converts by a plain cast. */
 typedef enum {
     INPUT_FAMILY_KBM = 0,
     INPUT_FAMILY_XBOX = 1,
-    INPUT_FAMILY_SWITCH = 2,
-    INPUT_FAMILY_PS4 = 3,
+    INPUT_FAMILY_PS4 = 2,
+    INPUT_FAMILY_SWITCH = 3,
     INPUT_FAMILY_LEGACY = 4,
-    INPUT_FAMILY_COUNT = 5
+    INPUT_FAMILY_GENERIC = 5,
+    INPUT_FAMILY_COUNT = 6
 } InputFamily;
 
 typedef enum {
@@ -37,46 +41,36 @@ typedef enum {
  * that names its input ("PRESS THE A BUTTON") reads the noun of the input it shows. */
 typedef enum { PROMPT_NOUN_BUTTON = 0, PROMPT_NOUN_KEY = 1 } PromptNoun;
 
-/* Portable gamepad type values mirroring SDL_GamepadType without requiring SDL headers. */
-typedef enum {
-    GPAD_TYPE_UNKNOWN = 0,
-    GPAD_TYPE_STANDARD = 1,
-    GPAD_TYPE_XBOX360 = 2,
-    GPAD_TYPE_XBOXONE = 3,
-    GPAD_TYPE_PS3 = 4,
-    GPAD_TYPE_PS4 = 5,
-    GPAD_TYPE_PS5 = 6,
-    GPAD_TYPE_NINTENDO_SWITCH_PRO = 7,
-    GPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT = 8,
-    GPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT = 9,
-    GPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR = 10
-} GamepadType;
-
 enum {
     BTN_ICON_COLS = 48, /* cell holds the widest steel cap */
     BTN_ICON_ROWS = 13, /* every steel cap is 13 rows */
     BTN_ICON_MAX_SCALE = 8
 };
 
-/* Human-readable family name ("KBM", "XBOX", "SWITCH", "PS4", "LEGACY"). */
+/* Lower case MoTech name of a family ("keyboard", "xbox", "playstation", "nintendo", "classic", "generic"), or nullptr
+ * for a family out of range. */
 const char *input_family_name(InputFamily family);
 
-/* Pure C device family classifier for a connected gamepad, from data only: the vendor and product ids against one table
- * of classic pads, then SDL's gamepad type, then nintendo_confirm (SDL labels the east face button A). Names are never read.
- * Falls back to INPUT_FAMILY_XBOX, the layout SDL names the buttons of a standard pad by. */
-InputFamily input_family_detect(int gamepad_type, unsigned vendor, unsigned product,
-                                         int nintendo_confirm);
+/* Classifies a pad through motech_prompt_detect. pad_type is a MoTechPadType and east_label_a is nonzero when SDL labels
+ * the east face button A. Returns MOTECH_OK with *out set, or MOTECH_ERR_INVALID with *out unchanged. */
+int input_family_detect(int pad_type, unsigned vendor, unsigned product, int east_label_a, InputFamily *out);
 
-/* Thread-safe per-port active input family state (host layer only, no SDL dependency).
- * input_menu_family always returns Player 1's assigned device family. */
-void input_set_player_family(int port, InputFamily family);
-InputFamily input_player_family(int port);
-InputFamily input_menu_family(void);
+/* The prompt family of a seat, read from the seat the input layer binds a pad to (input/in_seat.h). port is 0 to 3.
+ * Returns MOTECH_OK with *out set, or MOTECH_ERR_INVALID with *out unchanged for a port out of range. input_menu_family
+ * reads the seat of Player 1. */
+int input_player_family(int port, InputFamily *out);
+int input_menu_family(InputFamily *out);
 
-/* Short uppercase ASCII label for a family/glyph pair for native text widgets. */
+/* The glyph a seat shows for a meaning. A pad whose seat confirms on the face button other than the native one of its
+ * family (Nintendo confirms on east, every other pad on south) swaps CONFIRM and RESPAWN with BACK, so the prompt names
+ * the button the seat layout presses. The keyboard, classic and generic families return the glyph unchanged. */
+PromptGlyph button_icon_glyph_for_layout(InputFamily family, MoTechSeatLayout layout, PromptGlyph glyph);
+
+/* The label MoTech names for a family and glyph, for native text widgets. nullptr for a family or glyph out of range. */
 const char *button_icon_label(InputFamily family, PromptGlyph glyph);
 
-/* Name of the steel cap a family draws for a glyph, from the same row as its label. */
+/* Name of the pack steel cap a family draws for a glyph, from the same MoTech row as its label. nullptr for a family or
+ * glyph out of range and for the generic family, which the pack has no art for: it draws a blank cap of the label. */
 const char *button_icon_cap_name(InputFamily family, PromptGlyph glyph);
 
 /* Maps an IN_Target game bind target to the closest standardized prompt glyph. */

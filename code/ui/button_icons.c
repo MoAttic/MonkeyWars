@@ -1,130 +1,100 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "button_icons.h"
 #include "input/in_actions.h"
+#include "input/in_seat.h"
+#include "motech/status.h"
 #include "steel_caps.h"
-#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-static _Atomic int g_port_input_family[4] = {
-    INPUT_FAMILY_LEGACY,
-    INPUT_FAMILY_LEGACY,
-    INPUT_FAMILY_LEGACY,
-    INPUT_FAMILY_LEGACY,
-};
+static_assert((int)INPUT_FAMILY_KBM == (int)MOTECH_PROMPT_KEYBOARD && (int)INPUT_FAMILY_XBOX == (int)MOTECH_PROMPT_XBOX &&
+                  (int)INPUT_FAMILY_PS4 == (int)MOTECH_PROMPT_PLAYSTATION &&
+                  (int)INPUT_FAMILY_SWITCH == (int)MOTECH_PROMPT_NINTENDO &&
+                  (int)INPUT_FAMILY_LEGACY == (int)MOTECH_PROMPT_CLASSIC &&
+                  (int)INPUT_FAMILY_GENERIC == (int)MOTECH_PROMPT_GENERIC &&
+                  (int)INPUT_FAMILY_COUNT == (int)MOTECH_PROMPT_FAMILY_COUNT,
+              "the input families are the MoTech prompt families");
+static_assert((int)PROMPT_CONFIRM == (int)MOTECH_GLYPH_CONFIRM && (int)PROMPT_BACK == (int)MOTECH_GLYPH_BACK &&
+                  (int)PROMPT_OPTION == (int)MOTECH_GLYPH_OPTION && (int)PROMPT_ACTION == (int)MOTECH_GLYPH_ACTION &&
+                  (int)PROMPT_START == (int)MOTECH_GLYPH_START && (int)PROMPT_RESPAWN == (int)MOTECH_GLYPH_RESPAWN &&
+                  (int)PROMPT_BUMPER_L == (int)MOTECH_GLYPH_BUMPER_L &&
+                  (int)PROMPT_BUMPER_R == (int)MOTECH_GLYPH_BUMPER_R && (int)PROMPT_COUNT == (int)MOTECH_GLYPH_COUNT,
+              "the prompt glyphs are the MoTech prompt glyphs");
 
-void input_set_player_family(int port, InputFamily family) {
-    if (port < 0 || port >= 4)
-        return;
-    atomic_store_explicit(&g_port_input_family[port], (int)family, memory_order_relaxed);
+int input_player_family(int port, InputFamily *out) {
+    const MoTechPromptFamily family = IN_SeatFamily(port);
+    if (!out || family == MOTECH_PROMPT_FAMILY_COUNT)
+        return MOTECH_ERR_INVALID;
+    *out = (InputFamily)family;
+    return MOTECH_OK;
 }
 
-InputFamily input_player_family(int port) {
-    if (port < 0 || port >= 4)
-        return INPUT_FAMILY_LEGACY;
-    const int fam = atomic_load_explicit(&g_port_input_family[port], memory_order_relaxed);
-    if (fam < (int)INPUT_FAMILY_KBM || fam >= (int)INPUT_FAMILY_COUNT)
-        return INPUT_FAMILY_LEGACY;
-    return (InputFamily)fam;
-}
-
-InputFamily input_menu_family(void) {
-    return input_player_family(0);
+int input_menu_family(InputFamily *out) {
+    return input_player_family(0, out);
 }
 
 const char *input_family_name(InputFamily family) {
-    switch (family) {
-    case INPUT_FAMILY_KBM:
-        return "KBM";
-    case INPUT_FAMILY_XBOX:
-        return "XBOX";
-    case INPUT_FAMILY_SWITCH:
-        return "SWITCH";
-    case INPUT_FAMILY_PS4:
-        return "PS4";
-    case INPUT_FAMILY_LEGACY:
-        return "LEGACY";
-    default:
-        return "LEGACY";
-    }
+    return motech_prompt_family_name((MoTechPromptFamily)family);
 }
 
-/* Adapters and pads that SDL reports as a Switch Pro or a standard pad although their buttons are the classic pad's. This is the
- * whole list: a pad that is not here and has no SDL type of its own plays the standard layout. Vendor and product are the
- * USB ids SDL reports for the open pad. A zero product means every product of that vendor. */
+int input_family_detect(int pad_type, unsigned vendor, unsigned product, int east_label_a, InputFamily *out) {
+    MoTechPromptFamily family;
+    const int status = motech_prompt_detect(pad_type, vendor, product, east_label_a != 0, &family);
+    if (status != MOTECH_OK || !out)
+        return MOTECH_ERR_INVALID;
+    *out = (InputFamily)family;
+    return MOTECH_OK;
+}
+
+/* The pack art of every cap MoTech names for a prompt glyph. A MoTech cap is "<family>.<button>" and the pack draws it
+ * under its own icon name, so this table is the one place the two vocabularies meet. The generic family has no art. */
 static const struct {
-    unsigned short vendor, product;
-    int any_product;
-} k_legacy_pads[] = {
-    {0x057e, 0x2019, 0}, /* Nintendo Switch Online classic controller */
-    {0x289b, 0x0000, 1}, /* Raphnet classic adapters */
-};
-
-InputFamily input_family_detect(int gamepad_type, unsigned vendor, unsigned product,
-                                         int nintendo_confirm) {
-    for (size_t i = 0; i < sizeof k_legacy_pads / sizeof *k_legacy_pads; ++i)
-        if (vendor == k_legacy_pads[i].vendor && (k_legacy_pads[i].any_product || product == k_legacy_pads[i].product))
-            return INPUT_FAMILY_LEGACY;
-
-    switch (gamepad_type) {
-    case GPAD_TYPE_PS3:
-    case GPAD_TYPE_PS4:
-    case GPAD_TYPE_PS5:
-        return INPUT_FAMILY_PS4;
-    case GPAD_TYPE_NINTENDO_SWITCH_PRO:
-    case GPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
-    case GPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
-    case GPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
-        return INPUT_FAMILY_SWITCH;
-    case GPAD_TYPE_XBOX360:
-    case GPAD_TYPE_XBOXONE:
-        return INPUT_FAMILY_XBOX;
-    default:
-        break;
-    }
-
-    /* A pad SDL gives no type, whose east face button SDL labels A, has the Nintendo layout. */
-    if (nintendo_confirm)
-        return INPUT_FAMILY_SWITCH;
-
-    /* SDL names the buttons of a standard pad by the Xbox layout. */
-    return INPUT_FAMILY_XBOX;
-}
-
-/* The one table of prompts: each family's label for each glyph, the text the menu shows where it cannot draw a cap, and
- * the name of the steel cap the menu draws instead. A glyph's label and cap are one row, so they cannot disagree. */
-typedef struct {
-    const char *label;
     const char *cap;
-} PromptRow;
-
-static const PromptRow k_prompts[INPUT_FAMILY_COUNT][PROMPT_COUNT] = {
-    [INPUT_FAMILY_KBM] = {{"ENTER", "kb_enter"}, {"ESC", "kb_escape"}, {"TAB", "kb_tab"}, {"E", "kb_e"},
-                               {"ESC", "kb_escape"}, {"SPACE", "kb_space"}, {"Q", "kb_q"}, {"R", "kb_r"}},
-    [INPUT_FAMILY_XBOX] = {{"A", "xbox_a"}, {"B", "xbox_b"}, {"Y", "xbox_y"}, {"X", "xbox_x"},
-                                {"MENU", "xbox_menu"}, {"A", "xbox_a"}, {"LB", "xbox_lb"}, {"RB", "xbox_rb"}},
-    [INPUT_FAMILY_SWITCH] = {{"A", "switch_a"}, {"B", "switch_b"}, {"X", "switch_x"}, {"Y", "switch_y"},
-                                  {"+", "switch_plus"}, {"A", "switch_a"}, {"L", "switch_l"}, {"R", "switch_r"}},
-    [INPUT_FAMILY_PS4] = {{"CROSS", "ps_cross"}, {"CIRCLE", "ps_circle"}, {"TRIANGLE", "ps_triangle"},
-                               {"SQUARE", "ps_square"}, {"OPTIONS", "ps_options"}, {"CROSS", "ps_cross"},
-                               {"L1", "ps_l1"}, {"R1", "ps_r1"}},
-    [INPUT_FAMILY_LEGACY] = {{"A", "legacy_a"}, {"B", "legacy_b"}, {"C-UP", "legacy_c_up"}, {"Z", "legacy_z"},
-                               {"START", "legacy_start"}, {"A", "legacy_a"}, {"L", "legacy_l"}, {"R", "legacy_r"}},
+    const char *icon;
+} k_pack_icons[] = {
+    {"keyboard.enter", "kb_enter"}, {"keyboard.escape", "kb_escape"}, {"keyboard.tab", "kb_tab"},
+    {"keyboard.e", "kb_e"},         {"keyboard.space", "kb_space"},   {"keyboard.q", "kb_q"},
+    {"keyboard.r", "kb_r"},
+    {"xbox.a", "xbox_a"},           {"xbox.b", "xbox_b"},             {"xbox.x", "xbox_x"},
+    {"xbox.y", "xbox_y"},           {"xbox.menu", "xbox_menu"},       {"xbox.lb", "xbox_lb"},
+    {"xbox.rb", "xbox_rb"},
+    {"playstation.cross", "ps_cross"},       {"playstation.circle", "ps_circle"},
+    {"playstation.square", "ps_square"},     {"playstation.triangle", "ps_triangle"},
+    {"playstation.options", "ps_options"},   {"playstation.l1", "ps_l1"},
+    {"playstation.r1", "ps_r1"},
+    {"nintendo.a", "switch_a"},     {"nintendo.b", "switch_b"},       {"nintendo.x", "switch_x"},
+    {"nintendo.y", "switch_y"},     {"nintendo.plus", "switch_plus"}, {"nintendo.l", "switch_l"},
+    {"nintendo.r", "switch_r"},
+    {"classic.a", "legacy_a"},      {"classic.b", "legacy_b"},        {"classic.c-up", "legacy_c_up"},
+    {"classic.z", "legacy_z"},      {"classic.start", "legacy_start"}, {"classic.l", "legacy_l"},
+    {"classic.r", "legacy_r"},
 };
-
-static const PromptRow *prompt_row(InputFamily family, PromptGlyph glyph) {
-    if ((unsigned)family >= INPUT_FAMILY_COUNT)
-        family = INPUT_FAMILY_LEGACY;
-    if ((unsigned)glyph >= PROMPT_COUNT)
-        glyph = PROMPT_CONFIRM;
-    return &k_prompts[family][glyph];
-}
 
 const char *button_icon_label(InputFamily family, PromptGlyph glyph) {
-    return prompt_row(family, glyph)->label;
+    return motech_prompt_label((MoTechPromptFamily)family, (MoTechPromptGlyph)glyph);
 }
 
 const char *button_icon_cap_name(InputFamily family, PromptGlyph glyph) {
-    return prompt_row(family, glyph)->cap;
+    const char *cap = motech_prompt_cap((MoTechPromptFamily)family, (MoTechPromptGlyph)glyph);
+    if (!cap || family == INPUT_FAMILY_GENERIC)
+        return nullptr;
+    for (size_t i = 0; i < sizeof k_pack_icons / sizeof *k_pack_icons; ++i)
+        if (!strcmp(k_pack_icons[i].cap, cap))
+            return k_pack_icons[i].icon;
+    fprintf(stderr, "button icons: the pack has no art for the MoTech cap %s\n", cap);
+    abort();
+}
+
+PromptGlyph button_icon_glyph_for_layout(InputFamily family, MoTechSeatLayout layout, PromptGlyph glyph) {
+    if (family != INPUT_FAMILY_XBOX && family != INPUT_FAMILY_PS4 && family != INPUT_FAMILY_SWITCH)
+        return glyph;
+    const MoTechSeatLayout native = family == INPUT_FAMILY_SWITCH ? MOTECH_SEAT_EAST_CONFIRM : MOTECH_SEAT_SOUTH_CONFIRM;
+    if (layout == native)
+        return glyph;
+    if (glyph == PROMPT_CONFIRM || glyph == PROMPT_RESPAWN)
+        return PROMPT_BACK;
+    return glyph == PROMPT_BACK ? PROMPT_CONFIRM : glyph;
 }
 
 PromptGlyph button_icon_glyph_for_target(int target) {

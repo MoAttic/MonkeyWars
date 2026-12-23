@@ -48,7 +48,10 @@ enum {
 enum { PLAYERS_MAX_ROWS = 8 };
 
 /** Options rows of the Player Options page, in display order. */
-enum { PLAYERS_OPTION_ROWS = 7 };
+enum { PLAYERS_OPTION_ROWS = 10 };
+
+/** What Players_OptionTune names for the confirm button row, which edits the confirm layout of the seat and no cvar. */
+enum { PLAYERS_OPTION_LAYOUT = -2 };
 
 /**
  * Gives the screen definition of one owner of this slice.
@@ -106,7 +109,7 @@ int Players_RowTarget(int owner, int row);
 /**
  * Names the tuning row that a Player Options row edits.
  * @param row Zero based row below PLAYERS_OPTION_ROWS.
- * @return An IN_Tune value, or -1 for a row out of range.
+ * @return An IN_Tune value, PLAYERS_OPTION_LAYOUT for the confirm button row, or -1 for a row out of range.
  */
 int Players_OptionTune(int row);
 

@@ -16,8 +16,9 @@
 #include "in_log.h"
 #include "in_pad.h"
 #include "in_plugin.h"
+#include "in_ranges.h"
+#include "in_seat.h"
 #include "in_touch.h"
-#include "in_tune.h"
 #include "motech/engine.h"
 #include "sys/sys_engine.h"
 
@@ -93,7 +94,9 @@ static void emit_button(uint32_t device, uint32_t code, bool down)
 }
 
 /**
- * Queues the events of one gamepad button, for its player and for the shared menu owner.
+ * Queues the events of one gamepad button, for its player and for the shared menu owner. The player keeps the physical
+ * button. The menu owner gets the button the confirm layout of the seat gives the same meaning, so a seat that confirms
+ * on east presses the menu confirm bind with its east button.
  * @param player Zero based player.
  * @param index Pad key number.
  * @param down True for a press.
@@ -101,7 +104,7 @@ static void emit_button(uint32_t device, uint32_t code, bool down)
 static void emit_pad(int player, int index, bool down)
 {
     emit_button(MOTECH_DEVICE_GAMEPAD, IN_CODE_PAD(player, index), down);
-    emit_button(MOTECH_DEVICE_GAMEPAD, IN_CODE_PAD(IN_PAD_MENU_OWNER, index), down);
+    emit_button(MOTECH_DEVICE_GAMEPAD, IN_CODE_PAD(IN_PAD_MENU_OWNER, IN_SeatMenuIndex(IN_SeatLayout(player), index)), down);
 }
 
 /**
@@ -162,6 +165,10 @@ static bool open_pad(SDL_JoystickID id)
             IN_Log(MOTECH_LOG_ERROR, "cannot open the gamepad %u: %s", (unsigned)id, SDL_GetError());
             return false;
         }
+        if (IN_SeatBind(i, pad) != MOTECH_OK) {
+            SDL_CloseGamepad(pad);
+            return false;
+        }
         pads[i] = (Pad){.pad = pad, .id = id};
         SDL_SetGamepadPlayerIndex(pad, i);
         IN_Log(MOTECH_LOG_INFO, "player %d plays on %s", i + 1, SDL_GetGamepadName(pad));
@@ -183,6 +190,7 @@ static void close_pad(int slot)
         else
             ++i;
     }
+    IN_SeatUnbind(slot);
     SDL_CloseGamepad(pads[slot].pad);
     pads[slot] = (Pad){0};
 }
@@ -207,6 +215,22 @@ static void half_axis(int slot, int index, float level, float threshold)
 }
 
 /**
+ * Raises or drops one trigger button by the threshold and hysteresis of the seat of the pad.
+ * @param slot Player slot.
+ * @param index Pad key number of the trigger, 24 or 25.
+ * @param level Trigger travel, 0 to 1.
+ */
+static void trigger_axis(int slot, int index, float level)
+{
+    bool *down = &pads[slot].half[index - HALF_BASE];
+    const bool now = IN_SeatTriggerDown(slot, level, *down);
+    if (now != *down) {
+        *down = now;
+        emit_pad(slot, index, now);
+    }
+}
+
+/**
  * Translates one gamepad axis event.
  * @param slot Player slot.
  * @param axis SDL axis number.
@@ -225,7 +249,7 @@ static void gamepad_axis(int slot, int axis, int16_t raw)
         half_axis(slot, HALF_BASE + axis * 2, value < 0 ? -value : 0.0f, stick);
         half_axis(slot, HALF_BASE + axis * 2 + 1, value > 0 ? value : 0.0f, stick);
     } else if (axis < TRIGGER_FIRST + 2) {
-        half_axis(slot, HALF_BASE + 8 + (axis - TRIGGER_FIRST), value, (float)IN_TuneGet(slot, IN_TUNE_TRIGGER_THRESHOLD) / 100.0f);
+        trigger_axis(slot, HALF_BASE + 8 + (axis - TRIGGER_FIRST), value);
     }
 }
 
@@ -435,10 +459,12 @@ int IN_SdlRumble(int player, float strength, uint32_t milliseconds)
         return MOTECH_ERR_NOT_FOUND;
     if (!IN_SdlRumblePresent(player))
         return MOTECH_ERR_UNSUPPORTED;
-    if (strength > 0.0f && !IN_TuneGet(player, IN_TUNE_VIBRATION))
+    uint16_t motor;
+    const int status = IN_SeatMotor(player, strength, &motor);
+    if (status != MOTECH_OK)
+        return status;
+    if (strength > 0.0f && motor == 0)
         return MOTECH_OK;
-    const float scaled = strength * (float)IN_TuneGet(player, IN_TUNE_VIBRATION_STRENGTH) / 100.0f;
-    const uint16_t motor = (uint16_t)(scaled * 65535.0f);
     if (!SDL_RumbleGamepad(pads[player].pad, motor, motor, milliseconds)) {
         IN_Log(MOTECH_LOG_ERROR, "rumble on player %d failed: %s", player + 1, SDL_GetError());
         return MOTECH_ERR_IO;

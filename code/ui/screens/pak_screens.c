@@ -11,6 +11,7 @@
 #include "ui/prompt_line.h"
 #include "ui/screens/pak_boot.h"
 #include "ui/screens/pak_pages.h"
+#include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
 
 enum { MAX_ROWS = 24, TEXT_RING = 32, TEXT_BYTES = 96 };
@@ -195,25 +196,31 @@ const MwuiNode *Pak_PageBuild(void *state, int *focus_id)
  */
 static const char *fixed_text(const char *key)
 {
+    /* A row with rom_id 0 is a port word on the Controller Pak pages (19 and 29). The cartridge spells these pages out of
+     * fragments such as NEW SLOT and LETTERS, so it has no ENTER A NAME, LETTER, NEXT LETTER, CLEAR LETTER, SAVE NAME,
+     * NO PLAYERS DETECTED or IMPORT PLAYER string. */
     static const struct {
         const char *key;
+        int rom_id;
         const char *text;
     } table[] = {
-        {"pak.title.name", "ENTER A NAME"},
-        {"pak.back", "BACK"},
-        {"pak.name.caption", "NAME"},
-        {"pak.letter.caption", "LETTER"},
-        {"pak.name.next", "NEXT LETTER"},
-        {"pak.name.delete", "CLEAR LETTER"},
-        {"pak.name.ok", "SAVE NAME"},
-        {"pak.ok", "OK"},
-        {"pak.noplayers", "NO PLAYERS DETECTED"},
-        {"pak.create", "CREATE PLAYER"},
-        {"pak.import", "IMPORT PLAYER"},
+        {"pak.title.name", 0, "ENTER A NAME"},
+        {"pak.back", ROM_TEXT_BACK, nullptr},
+        {"pak.name.caption", ROM_TEXT_NAME, nullptr},
+        {"pak.letter.caption", 0, "LETTER"},
+        {"pak.name.next", 0, "NEXT LETTER"},
+        {"pak.name.delete", 0, "CLEAR LETTER"},
+        {"pak.name.ok", 0, "SAVE NAME"},
+        {"pak.ok", ROM_TEXT_OK, nullptr},
+        {"pak.noplayers", 0, "NO PLAYERS DETECTED"},
+        {"pak.create", ROM_TEXT_CREATE_PLAYER, nullptr},
+        {"pak.import", 0, "IMPORT PLAYER"},
     };
-    for (size_t i = 0; i < sizeof table / sizeof table[0]; ++i)
-        if (strcmp(key, table[i].key) == 0)
-            return table[i].text;
+    for (size_t i = 0; i < sizeof table / sizeof table[0]; ++i) {
+        if (strcmp(key, table[i].key) != 0)
+            continue;
+        return table[i].rom_id ? RomText(table[i].rom_id) : table[i].text;
+    }
     return nullptr;
 }
 

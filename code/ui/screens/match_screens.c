@@ -143,14 +143,19 @@ typedef struct MatchWord {
 
 static const MatchWord match_words[] = {
     {"match.back", ROM_TEXT_GO_BACK, nullptr},
+    /* Port literals below: the cartridge has no Confirm, Create Match, Quickmatch or Arena string. */
+    /* Confirm button of the match setup screens. */
     {"match.confirm", 0, "Confirm"},
+    /* Create Match row of the multiplayer menu. */
     {"match.multiplayer.versus", 0, "Create Match"},
+    /* Quickmatch row of the multiplayer menu. */
     {"match.multiplayer.quickmatch", 0, "Quickmatch"},
     {"match.players.row", ROM_TEXT_PLAYERS_EQ, nullptr},
     {"match.quickmatch.humans1", ROM_TEXT_PLAYER_1, nullptr},
     {"match.quickmatch.humans2", ROM_TEXT_PLAYER_2, nullptr},
     {"match.quickmatch.humans3", ROM_TEXT_PLAYER_3, nullptr},
     {"match.quickmatch.humans4", ROM_TEXT_PLAYER_4, nullptr},
+    /* Arena choice row of the scenario screen. */
     {"match.scenario.arena", 0, "Arena"},
     {"match.options.start", ROM_TEXT_START_GAME, nullptr},
     {"match.results.tie", 0, "TIE"},

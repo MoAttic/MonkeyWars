@@ -39,14 +39,31 @@ static const MwuiNode catalog_children[] = {
     TRIALS_LEVEL_ROW(10),
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_BACK, .text_key = "trials.back"},
 };
-static const MwuiNode catalog_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(catalog_children)};
+
+/* Trial catalog (10) and trial map (15) wear the asymmetric Machine Console Frame: the rows are the panel in the screen,
+ * the two 3D bays are MWUI_VIEWPORT nodes that take the left console's upper and lower openings in this order. */
+#define TRIALS_BAYS                                                                                                    \
+    {.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_UPPER, .skin = MWUI_SKIN_FRAME_INSET},                                \
+    {                                                                                                                  \
+        .kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_LOWER, .skin = MWUI_SKIN_FRAME_INSET                               \
+    }
+
+static const MwuiNode catalog_body[] = {
+    {.kind = MWUI_PANEL, .weight = 1.0f, .stretch = 1, MWUI_CHILDREN(catalog_children)},
+    TRIALS_BAYS,
+};
+static const MwuiNode catalog_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(catalog_body)};
 
 static const MwuiNode options_children[] = {
     {.kind = MWUI_LABEL, .text_key = "trials.options.level"},
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_START, .text_key = "trials.start"},
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_BACK, .text_key = "trials.back"},
 };
-static const MwuiNode options_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(options_children)};
+static const MwuiNode options_body[] = {
+    {.kind = MWUI_PANEL, .weight = 1.0f, .stretch = 1, MWUI_CHILDREN(options_children)},
+    TRIALS_BAYS,
+};
+static const MwuiNode options_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(options_body)};
 
 static const MwuiNode submenu_children[] = {
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_ONE_PLAYER, .text_key = "trials.one"},
@@ -223,7 +240,8 @@ static const char *trials_text(void *state, const char *key) {
     }
     for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i) {
         if (strcmp(key, trials_level_keys[i]) == 0) {
-            return trials_format("Trial %d", i + 1);
+            /* Trial catalog (10): the cartridge has no per trial name string, only TRIAL OF [CHARACTER] (105). */
+            return trials_format("TRIAL %d", i + 1);
         }
     }
     if (strncmp(key, "badges.", 7) == 0) {
@@ -232,15 +250,16 @@ static const char *trials_text(void *state, const char *key) {
     if (G_TrialsChoices(&level) != MOTECH_OK) {
         return nullptr;
     }
-    if (strcmp(key, "trials.options.level") == 0) return trials_format("Trial %d", level + 1);
+    /* Trial map (15): the same port word as the catalog row, the cartridge has none. */
+    if (strcmp(key, "trials.options.level") == 0) return trials_format("TRIAL %d", level + 1);
     return nullptr;
 }
 
 /** The four screens of this slice, registered in owner order. */
 static const UI_ScreenDef trials_defs[] = {
-    {.owner = TRIALS_OWNER_CATALOG, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trial catalog",
+    {.owner = TRIALS_OWNER_CATALOG, .backdrop = UI_BACKDROP_CONSOLE, .layer = UI_LAYER_MENU, .name = "Trial catalog",
      .build = trials_build_catalog, .text = trials_text},
-    {.owner = TRIALS_OWNER_OPTIONS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
+    {.owner = TRIALS_OWNER_OPTIONS, .backdrop = UI_BACKDROP_CONSOLE, .layer = UI_LAYER_MENU,
      .name = "Trial map and options", .build = trials_build_options, .text = trials_text},
     {.owner = BADGES_OWNER, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Badges",
      .build = trials_build_badges, .text = trials_text},

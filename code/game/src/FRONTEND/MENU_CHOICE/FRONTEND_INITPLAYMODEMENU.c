@@ -374,6 +374,26 @@ int Frontend_BeginTitleFade(void) {
     return 1;
 }
 
+/* Starts the mode 20 fade of the cartridge toward a mode: SetTransitionTarget sets phase 2, which fades to black at 0.05
+ * a built frame (20 frames), holds 5 frames, enters mode 20 and fades in over 20 frames in the target mode. Returns 1
+ * when it started, 0 when a fade or a mode change is already in flight. */
+int Frontend_BeginModeFade(int target) {
+    extern void SetTransitionTarget(GameSession *, s32);
+    enum { TRANSITION_MODE = 20 };
+
+    if (g_gameSession.phase == 2 || g_gameSession.mode == TRANSITION_MODE) {
+        return 0;
+    }
+    SetTransitionTarget(&g_gameSession, target);
+    return 1;
+}
+
+/* Reports whether the session has landed in a mode through the mode 20 fade: the mode changed and its fade in runs. The
+ * first built frame of the fade in answers 1, which is the tick the menu behind the black may change. */
+int Frontend_ModeFadeLanded(int target) {
+    return g_gameSession.mode == target && g_gameSession.phase == 1;
+}
+
 /* Clears the five played level flags of the first profile, as the Reset row of the paired choices does. */
 void Frontend_ResetPlayedLevels(void) {
     memset((char *)(ProfileStorage() + 0x7e), 0, 5);

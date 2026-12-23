@@ -22,8 +22,10 @@ static const struct {
 } words_table[] = {
     {"legal_text", 0, "MonkeyWars is a fan project and is not affiliated with the original rights holders."},
     {"continue", ROM_TEXT_CONTINUE, nullptr},
+    /* Port literal for the press page: the cartridge has no PRESS ANY BUTTON string. */
     {"press_any_button", 0, "PRESS ANY BUTTON"},
     {"arcade_mode", ROM_TEXT_MULTIPLAYER, nullptr},
+    /* Port literal for the main menu trials row: the cartridge has no ENTER TRIALS string. */
     {"trials", 0, "ENTER TRIALS"},
     {"stats", ROM_TEXT_PLAYER_STATS, nullptr},
     {"options", ROM_TEXT_OPTIONS, nullptr},
@@ -35,6 +37,7 @@ static const struct {
     {"pak_notes", ROM_TEXT_MANAGE_PAK, nullptr},
     {"copy_notes", ROM_TEXT_COPY_PLAYERS, nullptr},
     {"delete_notes", ROM_TEXT_DELETE_PLAYERS, nullptr},
+    /* Port literal for the reset prompt: the cartridge has no RESET THE PLAYED LEVELS? string. */
     {"reset_question", 0, "RESET THE PLAYED LEVELS?"},
     {"reset", ROM_TEXT_YES, nullptr},
     {"keep", ROM_TEXT_NO, nullptr},

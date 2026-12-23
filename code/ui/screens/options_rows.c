@@ -12,6 +12,7 @@
 #include "motech/audio.h"
 #include "motech/status.h"
 #include "sys/sys_cvars.h"
+#include "ui/screens/rom_text.h"
 
 /* Shared choice labels. */
 static const char *const k_onoff[] = {"OFF", "ON", nullptr};
@@ -35,36 +36,49 @@ static const char *const k_channels[] = {"AUTO", "MONO", "STEREO", "5.1", "7.1",
 static const char *const k_channel_values[] = {"auto", "mono", "stereo", "5.1", "7.1", nullptr};
 static const char *const k_spatial[] = {"OFF", "HRTF", "SURROUND", nullptr};
 static const char *const k_spatial_values[] = {"off", "hrtf", "surround", nullptr};
+/* Tab names of the Video options (20002) and Game options (20005) pages: port words, the cartridge has no tab strings. */
 static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "INTERFACE"};
 static const char *const k_game_tabs[] = {"MATCH", "GENERAL", "N64"};
 
-#define OPT_TOGGLE(text, name) {.kind = OPT_ROW_TOGGLE, .caption = (text), .cvar = (name), .labels = k_onoff, .section = -1}
+/* The text argument of a row macro is either a string literal, a port word the cartridge has no string for, or ROM(id) for
+ * a cartridge string of rom_text.h. The ON and OFF choice labels stay literal: the cartridge numbers OFF (126) but has no
+ * ON string, and the two read as one pair. */
+#define ROM(id) .rom_id = (id)
+
+/* A literal caption sets .text positionally and leaves rom_id zero on purpose. */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wmissing-field-initializers"
+
+#define OPT_TOGGLE(text, name) {.kind = OPT_ROW_TOGGLE, .caption = {text}, .cvar = (name), .labels = k_onoff, .section = -1}
 #define OPT_RANGE(text, name, lo, hi, by) \
-    {.kind = OPT_ROW_RANGE, .caption = (text), .cvar = (name), .min = (lo), .max = (hi), .step = (by), .section = -1}
-#define FRACTION(text, name) {.kind = OPT_ROW_FRACTION, .caption = (text), .cvar = (name), .section = -1}
+    {.kind = OPT_ROW_RANGE, .caption = {text}, .cvar = (name), .min = (lo), .max = (hi), .step = (by), .section = -1}
+#define FRACTION(text, name) {.kind = OPT_ROW_FRACTION, .caption = {text}, .cvar = (name), .section = -1}
 #define OPT_CHOICE(text, name, list) \
-    {.kind = OPT_ROW_CHOICE, .caption = (text), .cvar = (name), .labels = (list), .section = -1}
+    {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .section = -1}
 #define CHOICE_TEXT(text, name, list, texts) \
-    {.kind = OPT_ROW_CHOICE, .caption = (text), .cvar = (name), .labels = (list), .values = (texts), .section = -1}
-#define SEC_LABEL(sec, text) {.kind = OPT_ROW_LABEL, .caption = (text), .section = (sec)}
+    {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .values = (texts), .section = -1}
+#define SEC_LABEL(sec, text) {.kind = OPT_ROW_LABEL, .caption = {text}, .section = (sec)}
 #define SEC_TOGGLE(sec, text, name) \
-    {.kind = OPT_ROW_TOGGLE, .caption = (text), .cvar = (name), .labels = k_onoff, .section = (sec)}
+    {.kind = OPT_ROW_TOGGLE, .caption = {text}, .cvar = (name), .labels = k_onoff, .section = (sec)}
 #define SEC_RANGE(sec, text, name, lo, hi, by, pct) \
-    {.kind = OPT_ROW_RANGE, .caption = (text), .cvar = (name), .min = (lo), .max = (hi), .step = (by), \
+    {.kind = OPT_ROW_RANGE, .caption = {text}, .cvar = (name), .min = (lo), .max = (hi), .step = (by), \
      .section = (sec), .percent = (pct)}
 #define SEC_CHOICE(sec, text, name, list) \
-    {.kind = OPT_ROW_CHOICE, .caption = (text), .cvar = (name), .labels = (list), .section = (sec)}
+    {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .section = (sec)}
 #define SEC_CHOICE_TEXT(sec, text, name, list, texts) \
-    {.kind = OPT_ROW_CHOICE, .caption = (text), .cvar = (name), .labels = (list), .values = (texts), .section = (sec)}
-#define CHEAT(text, index) {.kind = OPT_ROW_CHEAT, .caption = (text), .target = (index), .labels = k_onoff, .section = -1}
-#define LINK(text, owner) {.kind = OPT_ROW_LINK, .caption = (text), .target = (owner), .section = -1}
-#define SAVE(text) {.kind = OPT_ROW_SAVE, .caption = (text), .section = -1}
-#define BACK {.kind = OPT_ROW_BACK, .caption = "GO BACK", .section = -1}
+    {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .values = (texts), .section = (sec)}
+#define CHEAT(text, index) {.kind = OPT_ROW_CHEAT, .caption = {text}, .target = (index), .labels = k_onoff, .section = -1}
+#define LINK(text, owner) {.kind = OPT_ROW_LINK, .caption = {text}, .target = (owner), .section = -1}
+#define SAVE(text) {.kind = OPT_ROW_SAVE, .caption = {text}, .section = -1}
+#define BACK {.kind = OPT_ROW_BACK, .caption = {ROM(ROM_TEXT_GO_BACK)}, .section = -1}
 
+/* Rows with a literal caption are port words: the cartridge has no GAMMA, TWO PLAYER SCREEN, MUSIC, SOUND, APPLY, VIDEO
+ * OPTIONS, GAME OPTIONS, EXPANSIONS or any enhanced option string. Options (20001) and the pages under it are the port's own
+ * native pages, as they were on v1.0. */
 static const OptRow k_archive_rows[] = {
-    OPT_CHOICE("BLOOD COLOR:", "g_bloodColor", k_blood),
+    OPT_CHOICE(ROM(ROM_TEXT_BLOOD_COLOR), "g_bloodColor", k_blood),
     OPT_CHOICE("TWO PLAYER SCREEN:", "g_twoPlayerLayout", k_two_player),
-    {.kind = OPT_ROW_RANGE, .caption = "GAMMA:", .cvar = "r_brightness", .min = 0, .max = 100, .step = 5,
+    {.kind = OPT_ROW_RANGE, .caption = {"GAMMA:"}, .cvar = "r_brightness", .min = 0, .max = 100, .step = 5,
      .section = -1, .percent = true},
     OPT_TOGGLE("EXPANSION PAK:", SYS_CVAR_EXPANSION_PAK),
     BACK,
@@ -81,18 +95,18 @@ static const OptRow k_popup_rows[] = {
     BACK,
 };
 static const OptRow k_cheat_rows[] = {
-    CHEAT("ALL WEAPONS:", 0),
-    CHEAT("UNLIMITED AMMO:", 1),
-    CHEAT("ALL CHARACTERS:", 2),
-    CHEAT("EXTRA MODES:", 3),
+    CHEAT(ROM(ROM_TEXT_ALL_WEAPONS), 0),
+    CHEAT(ROM(ROM_TEXT_UNLIMITED_AMMO), 1),
+    CHEAT(ROM(ROM_TEXT_ALL_CHARACTERS), 2),
+    CHEAT(ROM(ROM_TEXT_EXTRA_MODES), 3),
     BACK,
 };
 static const OptRow k_options_rows[] = {
     LINK("VIDEO OPTIONS", 20002),
-    LINK("SOUND OPTIONS", 20028),
-    LINK("PLAYER OPTIONS", 20004),
+    LINK(ROM(ROM_TEXT_SOUND_OPTIONS), 20028),
+    LINK(ROM(ROM_TEXT_PLAYER_OPTIONS), 20004),
     LINK("GAME OPTIONS", 20005),
-    LINK("CHEATS", 20032),
+    LINK(ROM(ROM_TEXT_CHEATS), 20032),
     LINK("EXPANSIONS", 20035),
     BACK,
 };
@@ -105,7 +119,7 @@ static const OptRow k_video_rows[] = {
     SEC_TOGGLE(0, "VARIABLE REFRESH:", SYS_CVAR_VRR),
     SEC_RANGE(0, "MONITOR:", SYS_CVAR_DISPLAY, 0, SYS_DISPLAY_MAX, 1, false),
     /* Tab 1: GRAPHICS */
-    SEC_RANGE(1, "BRIGHTNESS:", "r_brightness", 0, 100, 5, true),
+    SEC_RANGE(1, ROM(ROM_TEXT_BRIGHTNESS), "r_brightness", 0, 100, 5, true),
     SEC_CHOICE(1, "TEXTURE FILTER:", "r_textureFilter", k_filter),
     SEC_CHOICE_TEXT(1, "ANTI-ALIASING:", "r_msaa", k_msaa, k_msaa_values),
     SEC_TOGGLE(1, "DYNAMIC LIGHTING:", "r_dynamicLighting"),
@@ -114,7 +128,7 @@ static const OptRow k_video_rows[] = {
     SEC_CHOICE_TEXT(1, "RENDERER:", SYS_CVAR_RENDERER, k_renderer, k_renderer_values),
     SEC_CHOICE_TEXT(1, "FIELD OF VIEW:", "r_fov", k_fov, k_fov_values),
     SEC_LABEL(1, "ENHANCED OPTIONS"),
-    {.kind = OPT_ROW_TOGGLE, .caption = "THREADED PRESENT (EXPERIMENTAL)", .cvar = SYS_CVAR_SMP,
+    {.kind = OPT_ROW_TOGGLE, .caption = {"THREADED PRESENT (EXPERIMENTAL)"}, .cvar = SYS_CVAR_SMP,
      .labels = k_onoff, .section = 1, .experimental = true},
     /* Tab 2: INTERFACE */
     SEC_TOGGLE(2, "FPS COUNTER:", "r_showFps"),
@@ -125,8 +139,8 @@ static const OptRow k_video_rows[] = {
 };
 static const OptRow k_game_rows[] = {
     /* Tab 0: MATCH */
-    SEC_CHOICE(0, "BLOOD COLOR:", "g_bloodColor", k_blood),
-    SEC_CHOICE(0, "2 PLAYER LAYOUT:", "g_twoPlayerLayout", k_two_player),
+    SEC_CHOICE(0, ROM(ROM_TEXT_BLOOD_COLOR), "g_bloodColor", k_blood),
+    SEC_CHOICE(0, ROM(ROM_TEXT_LAYOUT_2P), "g_twoPlayerLayout", k_two_player),
     SEC_CHOICE(0, "3 PLAYER LAYOUT:", "g_threePlayerLayout", k_three_player),
     SEC_TOGGLE(0, "FRAG TAG BUG:", "g_fragTagBug"),
     /* Tab 1: GENERAL */
@@ -162,10 +176,10 @@ static const OptRow k_sound_output_rows[] = {
     BACK,
 };
 static const OptRow k_cheats_rows[] = {
-    CHEAT("ALL WEAPONS:", 0),
-    CHEAT("UNLIMITED AMMO:", 1),
-    CHEAT("ALL CHARACTERS:", 2),
-    CHEAT("EXTRA MODES:", 3),
+    CHEAT(ROM(ROM_TEXT_ALL_WEAPONS), 0),
+    CHEAT(ROM(ROM_TEXT_UNLIMITED_AMMO), 1),
+    CHEAT(ROM(ROM_TEXT_ALL_CHARACTERS), 2),
+    CHEAT(ROM(ROM_TEXT_EXTRA_MODES), 3),
     OPT_TOGGLE("ENABLE ALL CHEATS:", "g_enableAllCheats"),
     OPT_TOGGLE("ENABLE ALL UNLOCKS:", "g_enableAllUnlocks"),
     BACK,
@@ -192,6 +206,8 @@ static const OptPage k_pages[] = {
     PAGE(20032, "Cheats", 260.0f, k_cheats_rows),
     PAGE(20034, "Audio output", 280.0f, k_sound_output_rows),
 };
+
+#pragma clang diagnostic pop
 
 /** The live node storage of one page. */
 typedef struct OptBuilt {
@@ -478,6 +494,12 @@ int Options_Save(void) {
     return motech_config_save(s_bind.config, SYS_CONFIG_FILE);
 }
 
+const char *Options_RowCaption(const OptRow *row) {
+    if (!row || (row->caption.rom_id && row->caption.text))
+        return nullptr; /* a caption names one source */
+    return row->caption.rom_id ? RomText(row->caption.rom_id) : row->caption.text;
+}
+
 const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
     if (!page || page->count > OPT_MAX_ROWS)
         return nullptr;
@@ -498,7 +520,10 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
             continue;
         MwuiNode *node = &built->kids[written++];
         snprintf(built->vkey[i], sizeof built->vkey[i], "v%d", i);
-        *node = (MwuiNode){.id = i + 1, .text_key = row->caption};
+        const char *words = Options_RowCaption(row);
+        if (!words)
+            return nullptr;
+        *node = (MwuiNode){.id = i + 1, .text_key = words};
         switch (row->kind) {
         case OPT_ROW_LABEL:
             node->kind = MWUI_LABEL;

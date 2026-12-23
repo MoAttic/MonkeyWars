@@ -45,7 +45,7 @@ static void cheat_set(int index, int on) { s_cheats[index] = on; }
 static const OptRow *row_named(int owner, const char *caption, int *id) {
     const OptPage *page = Options_PageFind(owner);
     for (int i = 0; page && i < page->count; ++i)
-        if (!strcmp(page->rows[i].caption, caption)) {
+        if (Options_RowCaption(&page->rows[i]) && !strcmp(Options_RowCaption(&page->rows[i]), caption)) {
             *id = i + 1;
             return &page->rows[i];
         }
@@ -176,7 +176,7 @@ int main(void) {
     Test_Check(smp && smp->experimental && smp->kind == OPT_ROW_TOGGLE && !strcmp(smp->cvar, "r_smp"),
                "r_smp is an Experimental toggle");
     Test_Check(id > 1 && video->rows[id - 2].kind == OPT_ROW_LABEL &&
-                   !strcmp(video->rows[id - 2].caption, "ENHANCED OPTIONS"),
+                   !strcmp(Options_RowCaption(&video->rows[id - 2]), "ENHANCED OPTIONS"),
                "r_smp sits under the Enhanced Options label");
     Test_Check(!strcmp(motech_cvar_find(cvars, "r_smp")->string, "0"), "r_smp defaults to 0");
     Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0}) == MOTECH_OK &&
@@ -229,7 +229,7 @@ int main(void) {
                "music at zero fades out");
 
     /* An unregistered cvar fails fast. */
-    const OptRow ghost = {.kind = OPT_ROW_TOGGLE, .caption = "GHOST", .cvar = "no_such_cvar", .labels = k_onoff};
+    const OptRow ghost = {.kind = OPT_ROW_TOGGLE, .caption = {.text = "GHOST"}, .cvar = "no_such_cvar", .labels = k_onoff};
     Test_Check(Options_RowAdjust(&ghost, 1) == MOTECH_ERR_NOT_FOUND, "a missing cvar is named, never defaulted");
     motech_cvar_registry_destroy(cvars);
     return 0;

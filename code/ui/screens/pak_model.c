@@ -358,6 +358,9 @@ static int show(PakPage next)
     return status < 0 ? status : UI_ScreenRefresh(to);
 }
 
+/* Every result line below is a port word of the Controller Pak result page (29): the cartridge answers a failed card
+ * with a stack of fragments such as DAMAGED, CONTROLLER PAK and GAME CANNOT, never with a sentence this page could show. */
+
 /**
  * Saves the edited name into the profile record of the card.
  * @return MOTECH_OK, or the error that made the result page say so.

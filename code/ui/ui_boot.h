@@ -5,6 +5,7 @@
 #include "motech/console.h"
 #include "motech/pack.h"
 #include "motech/render.h"
+#include "ui_assets.h"
 
 /**
  * @module The UI plugin's lifecycle: load the pictures once, draw the scene and the console every frame.
@@ -43,9 +44,19 @@ void UI_ProgressOverlaySet(bool active, float fraction, const char *stage);
 void UI_Shutdown(void);
 
 /**
- * Draws the scene and then the console.
- * @behavior Calls UI_SceneEmit and UI_ConsoleEmit inside the frame the caller began on the renderer table. console may be
- *           nullptr for a frame with no console.
+ * Draws the layers of one frame in their order: every scene, the session fade veil, the startup bar overlay, the console.
+ * @behavior The veil covers the title and every menu screen the scenes drew and lies under the bar and the console, as the
+ *           cartridge's session fade covers the whole frame it built. console may be nullptr for a frame with no console.
+ * @param assets The loaded assets the scenes and the console read.
+ * @return MOTECH_OK or the first status a layer returned.
+ */
+int UI_FrameEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, const MoTechConsole *console, float target_w,
+                 float target_h, float design_h);
+
+/**
+ * Draws the frame (UI_FrameEmit) and then the cursor.
+ * @behavior Calls UI_FrameEmit inside the frame the caller began on the renderer table. console may be nullptr for a frame
+ *           with no console.
  * @invariant Returns MOTECH_ERR_CONTRACT before UI_Boot. The design height is the one the scene was set with.
  */
 int UI_Draw(const MoTechRendererApi *renderer, const MoTechConsole *console, float target_w, float target_h,

@@ -6,7 +6,8 @@
    4. Quit waits for the cue to end before it asks the frame loop to stop, and never enters the title fade.
    5. Rows pressed during the sweep change nothing.
    6. Every main menu row opens its page, the six choice sets its Pak page and the paired choices reset or keep.
-   7. Press fades the title out, opens the main menu once the cover is whole and fades back in on the title fade level.
+   7. Press runs the mode 20 fade toward the title through the session and opens the main menu on the tick the mode
+      changes. The legal Continue runs the same fade and opens the title backdrop on that tick.
    8. The press prompt blinks while its page is the top of the menu layer and starts over once it is not.
    The real whoosh and the real G_MenuTitleAction run. The screen registry, the audio events, the frame loop and the game
    state the rows seat are faked. */
@@ -33,6 +34,7 @@ static int fade_calls, fade_answer;
 static int stats_profiles, resets;
 static int press_refreshes;
 static int menu_top = -1;
+static int hud_top = TITLE_OWNER_BACKDROP;
 
 int UI_ScreenOpen(int owner) {
     assert(opened_count < OPEN_MAX);
@@ -55,7 +57,7 @@ int UI_ScreenRefresh(int owner) {
 }
 int UI_ScreenTop(int layer) {
     if (layer == UI_LAYER_HUD) {
-        return TITLE_OWNER_BACKDROP;
+        return hud_top;
     }
     assert(layer == UI_LAYER_MENU);
     return menu_top;
@@ -79,6 +81,17 @@ int Frontend_BeginTitleFade(void) {
     ++fade_calls;
     return fade_answer;
 }
+enum { TITLE_MODE = 8 };
+static int mode_fade_calls, mode_fade_target, mode_fade_answer, landed;
+int Frontend_BeginModeFade(int target) {
+    ++mode_fade_calls;
+    mode_fade_target = target;
+    return mode_fade_answer;
+}
+int Frontend_ModeFadeLanded(int target) {
+    assert(target == TITLE_MODE);
+    return landed;
+}
 void G_MenuTitleEnter(void) {}
 static int boot_presses;
 void G_BootPress(void) { ++boot_presses; }
@@ -92,8 +105,10 @@ static void reset_world(void) {
     fade_answer = 1;
     press_refreshes = 0;
     menu_top = -1;
+    hud_top = TITLE_OWNER_BACKDROP;
+    mode_fade_calls = mode_fade_target = landed = 0;
+    mode_fade_answer = 1;
     TitleWhoosh_Reset();
-    TitleFade_Reset();
     TitlePrompt_Reset();
 }
 
@@ -128,7 +143,7 @@ static void test_back_enters_title(void) {
     assert(closed_count == 1 && closed[0] == TITLE_OWNER_MAIN);
     assert(opened_count == 1 && opened[0] == TITLE_OWNER_PRESS);
     assert(TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE);
-    assert(TitleFade_Phase() == TITLE_FADE_IN);
+    assert(mode_fade_calls == 0); /* Back keeps the whoosh and Frontend_BeginTitleFade, not the mode 20 fade out */
     puts("ok: back enters the title fade");
 }
 
@@ -222,59 +237,61 @@ static void test_choice_screens(void) {
     puts("ok: six choice and paired choices");
 }
 
-/* Boot, press any button and refusals. */
+/* The legal Continue runs the mode 20 fade toward the title and opens the backdrop when the mode lands. */
 static void test_boot_and_refusals(void) {
     reset_world();
     MwuiAction action = press(TITLE_ID_LEGAL_CONTINUE);
     assert(G_MenuTitleAction(TITLE_OWNER_BOOT, &action) == MOTECH_OK);
-    assert(closed[0] == TITLE_OWNER_BOOT && opened[0] == TITLE_OWNER_BACKDROP && opened[1] == TITLE_OWNER_PRESS);
+    assert(mode_fade_calls == 1 && mode_fade_target == TITLE_MODE);
+    assert(opened_count == 0 && closed_count == 0);
+    G_MenuTitleTick();
+    assert(opened_count == 0 && closed_count == 0);
+    landed = 1;
+    hud_top = -1;
+    G_MenuTitleTick();
+    assert(closed_count == 0 && opened_count == 1 && opened[0] == TITLE_OWNER_BACKDROP);
+    G_MenuTitleTick();
+    assert(opened_count == 1);
     assert(G_MenuTitleAction(TITLE_OWNER_MAIN, NULL) == MOTECH_ERR_INVALID);
     assert(G_MenuTitleAction(1, &action) == MOTECH_ERR_NOT_FOUND);
     puts("ok: boot, press and refusals");
 }
 
-/* Press fades the title out, opens the main menu once covered, then fades in. */
+/* Press runs the mode 20 fade out toward the title and opens the main menu on the tick the mode changes. */
 static void test_press_fades_into_main(void) {
     reset_world();
     const MwuiAction action = press(TITLE_ID_PRESS);
     assert(G_MenuTitleAction(TITLE_OWNER_PRESS, &action) == MOTECH_OK);
     assert(boot_presses == 1 && opened_count == 0 && closed_count == 0);
-    assert(TitleFade_Phase() == TITLE_FADE_OUT && TitleFade_Level() == 0.0f);
+    assert(mode_fade_calls == 1 && mode_fade_target == TITLE_MODE);
     assert(G_MenuTitleAction(TITLE_OWNER_PRESS, &action) == MOTECH_OK);
-    assert(boot_presses == 1);
-    for (int tick = 1; tick < TITLE_FADE_TICKS; ++tick) {
+    assert(boot_presses == 1 && mode_fade_calls == 1);
+    for (int tick = 0; tick < 60; ++tick) {
         G_MenuTitleTick();
-        assert(TitleFade_Level() == (float)tick / (float)TITLE_FADE_TICKS);
-        assert(opened_count == 0);
+        assert(opened_count == 0 && closed_count == 0);
     }
+    landed = 1;
     G_MenuTitleTick();
     assert(closed_count == 2 && closed[0] == TITLE_OWNER_PRESS && closed[1] == TITLE_OWNER_BACKDROP);
     assert(opened_count == 1 && opened[0] == TITLE_OWNER_MAIN);
-    assert(TitleFade_Phase() == TITLE_FADE_IN && TitleFade_Level() == 1.0f);
-    for (int tick = 0; tick < TITLE_FADE_TICKS; ++tick) {
+    for (int tick = 0; tick < 5; ++tick) {
         G_MenuTitleTick();
     }
-    assert(TitleFade_Phase() == TITLE_FADE_IDLE && TitleFade_Level() == 0.0f);
-    puts("ok: press fades out, opens the main menu and fades in");
+    assert(closed_count == 2 && opened_count == 1);
+    puts("ok: press runs the mode 20 fade and opens the main menu on the mode change");
 }
 
-/* The fade counters on their own. */
-static void test_fade_counters(void) {
+/* A mode change in flight refuses the press and the Continue: nothing is armed and nothing opens. */
+static void test_fade_in_flight_refuses_press(void) {
     reset_world();
-    assert(!TitleFade_Start(TITLE_FADE_IDLE) && !TitleFade_Start(TITLE_FADE_COVERED));
-    assert(TitleFade_Start(TITLE_FADE_OUT) && !TitleFade_Start(TITLE_FADE_OUT) && !TitleFade_Start(TITLE_FADE_IN));
-    for (int tick = 1; tick < TITLE_FADE_TICKS; ++tick) {
-        assert(TitleFade_Step() == 0);
-    }
-    assert(TitleFade_Step() == 1 && TitleFade_Phase() == TITLE_FADE_COVERED && TitleFade_Level() == 1.0f);
-    assert(TitleFade_Step() == 0 && TitleFade_Phase() == TITLE_FADE_COVERED);
-    assert(!TitleFade_Start(TITLE_FADE_OUT) && TitleFade_Start(TITLE_FADE_IN));
-    for (int tick = 0; tick < TITLE_FADE_TICKS; ++tick) {
-        assert(TitleFade_Step() == 0);
-    }
-    assert(TitleFade_Phase() == TITLE_FADE_IDLE && TitleFade_Level() == 0.0f);
-    assert(TitleFade_Start(TITLE_FADE_IN) && TitleFade_Level() == 1.0f);
-    puts("ok: fade counters");
+    mode_fade_answer = 0;
+    const MwuiAction action = press(TITLE_ID_PRESS);
+    assert(G_MenuTitleAction(TITLE_OWNER_PRESS, &action) == MOTECH_OK);
+    assert(mode_fade_calls == 1 && boot_presses == 0);
+    landed = 1;
+    G_MenuTitleTick();
+    assert(opened_count == 0 && closed_count == 0);
+    puts("ok: a fade in flight refuses the press");
 }
 
 /* The press prompt pulses smoothly while its page is on top and starts over off it. */
@@ -309,7 +326,7 @@ static void test_prompt_blink(void) {
 
 int main(void) {
     test_press_fades_into_main();
-    test_fade_counters();
+    test_fade_in_flight_refuses_press();
     test_prompt_blink();
     test_back_sweeps_frame_by_frame();
     test_back_enters_title();

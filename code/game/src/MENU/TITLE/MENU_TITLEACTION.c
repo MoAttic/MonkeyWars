@@ -29,12 +29,23 @@ enum {
     PAGE_TRIALS = 20020
 };
 
+/* The session mode of the title, where both mode 20 fades of this slice land. */
+enum { TITLE_MODE = 8 };
+
+/* The fade the screens wait on: the legal Continue lands on the press page, the press lands on the main menu. */
+typedef enum LandingKind { LANDING_NONE = 0, LANDING_PRESS_PAGE, LANDING_MAIN_MENU } LandingKind;
+
 /* The voice of the whoosh cue, or zero when none sounds. */
 static uint32_t whoosh_voice;
+
+/* The screens the mode 20 fade in flight opens on the tick the mode changes. */
+static LandingKind landing;
 
 extern void Frontend_EnsureStatsProfile(void);
 extern void Frontend_ResetPlayedLevels(void);
 extern int Frontend_BeginTitleFade(void);
+extern int Frontend_BeginModeFade(int target);
+extern int Frontend_ModeFadeLanded(int target);
 
 /**
  * Leaves one screen for another.
@@ -72,24 +83,25 @@ static int title_sweep(TitleExit exit) {
 }
 
 /**
- * Answers an action on the boot and legal page.
+ * Answers an action on the boot and legal page: the mode 20 fade takes the legal page to black and the title fades in.
+ * The press page and the backdrop open on the tick the mode changes (G_MenuTitleTick).
  * @param action The solved action.
- * @return MOTECH_OK or the status of the screen change.
+ * @return MOTECH_OK.
  */
 static int title_boot(const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ACTIVATE && action->kind != MWUI_ACT_BACK) {
         return MOTECH_OK;
     }
-    int status = title_go(TITLE_OWNER_BOOT, TITLE_OWNER_BACKDROP);
-    if (status != MOTECH_OK) {
-        return status;
+    if (landing != LANDING_NONE || !Frontend_BeginModeFade(TITLE_MODE)) {
+        return MOTECH_OK;
     }
-    return UI_ScreenOpen(TITLE_OWNER_PRESS);
+    landing = LANDING_PRESS_PAGE;
+    return MOTECH_OK;
 }
 
 /**
- * Answers an action on the press any button page: the title fades out. The main menu opens when the fade has covered the
- * screen (G_MenuTitleTick) and fades in.
+ * Answers an action on the press any button page: the mode 20 fade takes the title to black. The main menu opens on the
+ * tick the mode changes (G_MenuTitleTick) and fades in.
  * @param action The solved action.
  * @return MOTECH_OK.
  */
@@ -97,9 +109,10 @@ static int title_press(const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
     }
-    if (!TitleFade_Start(TITLE_FADE_OUT)) {
+    if (landing != LANDING_NONE || !Frontend_BeginModeFade(TITLE_MODE)) {
         return MOTECH_OK;
     }
+    landing = LANDING_MAIN_MENU;
     G_BootPress();
     return MOTECH_OK;
 }
@@ -271,11 +284,7 @@ static int title_exit(TitleExit exit) {
     }
     TitleWhoosh_Reset();
     whoosh_voice = 0;
-    const int status = title_go(TITLE_OWNER_MAIN, TITLE_OWNER_PRESS);
-    if (status == MOTECH_OK) {
-        (void)TitleFade_Start(TITLE_FADE_IN);
-    }
-    return status;
+    return title_go(TITLE_OWNER_MAIN, TITLE_OWNER_PRESS);
 }
 
 /**
@@ -293,17 +302,19 @@ static int title_tick_whoosh(void) {
 }
 
 /**
- * Steps the title fade once a game tick. The scene draws no cover until the mode 20 fade lands. The tick a fade out covers the screen, the press
- * page closes, the main menu opens on a fresh game state and a fade in starts.
+ * Waits for the mode 20 fade a press or the legal Continue started. The tick the session has changed mode and its fade in
+ * runs, the screens behind the black change: the press closes the press page and the backdrop and opens the main menu,
+ * the legal Continue opens the title backdrop beside the press page the title mode opened.
  * @return MOTECH_OK or the status of the refused screen change.
  */
-static int title_tick_fade(void) {
-    if (TitleFade_Phase() == TITLE_FADE_IDLE) {
+static int title_tick_landing(void) {
+    if (landing == LANDING_NONE || !Frontend_ModeFadeLanded(TITLE_MODE)) {
         return MOTECH_OK;
     }
-    const int covered = TitleFade_Step();
-    if (!covered) {
-        return MOTECH_OK;
+    const LandingKind kind = landing;
+    landing = LANDING_NONE;
+    if (kind == LANDING_PRESS_PAGE) {
+        return UI_ScreenTop(UI_LAYER_HUD) == TITLE_OWNER_BACKDROP ? MOTECH_OK : UI_ScreenOpen(TITLE_OWNER_BACKDROP);
     }
     int status = UI_ScreenClose(TITLE_OWNER_PRESS);
     if (status == MOTECH_OK && UI_ScreenTop(UI_LAYER_HUD) == TITLE_OWNER_BACKDROP) {
@@ -311,9 +322,6 @@ static int title_tick_fade(void) {
     }
     if (status == MOTECH_OK) {
         status = UI_ScreenOpen(TITLE_OWNER_MAIN);
-    }
-    if (status == MOTECH_OK) {
-        (void)TitleFade_Start(TITLE_FADE_IN);
     }
     return status;
 }
@@ -332,12 +340,12 @@ static int title_tick_prompt(void) {
 }
 
 /**
- * Steps the title once a game tick: the whoosh, the fade and the press prompt blink.
+ * Steps the title once a game tick: the whoosh, the landing of the mode 20 fade and the press prompt blink.
  */
 void G_MenuTitleTick(void) {
     int status = title_tick_whoosh();
     if (status == MOTECH_OK) {
-        status = title_tick_fade();
+        status = title_tick_landing();
     }
     if (status == MOTECH_OK) {
         status = title_tick_prompt();

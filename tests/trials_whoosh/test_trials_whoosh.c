@@ -137,13 +137,16 @@ static void trees(void) {
     }
 }
 
-/* The reset confirmation and the input notice sit over the live match, the other four are solid rock. */
+/* The input notice sits over the live match, the trial catalog and the trial map wear the Machine Console Frame, the
+ * other pages are solid rock. */
 static void backdrops(void) {
     for (int i = 0; i < def_count; ++i) {
         const int over = defs[i].owner == TRIALS_OWNER_NOTICE;
+        const int console = defs[i].owner == TRIALS_OWNER_CATALOG || defs[i].owner == TRIALS_OWNER_OPTIONS;
         char line[96];
-        snprintf(line, sizeof line, "screen %d backdrop is %s", defs[i].owner, over ? "live" : "rock");
-        check(defs[i].backdrop == (over ? UI_BACKDROP_LIVE : UI_BACKDROP_ROCK), line);
+        snprintf(line, sizeof line, "screen %d backdrop is %s", defs[i].owner,
+                 over ? "live" : console ? "console" : "rock");
+        check(defs[i].backdrop == (over ? UI_BACKDROP_LIVE : console ? UI_BACKDROP_CONSOLE : UI_BACKDROP_ROCK), line);
     }
 }
 

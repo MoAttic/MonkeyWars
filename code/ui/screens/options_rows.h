@@ -43,10 +43,19 @@ typedef enum OptRowKind {
     OPT_ROW_BACK       /**< Writes config.cfg and closes the page. */
 } OptRowKind;
 
+/**
+ * The words of a row: the cartridge string of a given id, or for a word the cartridge lacks the port's literal. A caption
+ * sets one of the two and the builder fails on a row that sets neither or a string id the cartridge table does not hold.
+ */
+typedef struct OptCaption {
+    const char *text; /**< A port word the cartridge has no string for, or nullptr. */
+    int rom_id;       /**< A cartridge string id (rom_text.h), or 0. */
+} OptCaption;
+
 /** One row of a page table. */
 typedef struct OptRow {
     OptRowKind kind;
-    const char *caption;            /**< The words of the row. */
+    OptCaption caption;             /**< The words of the row. */
     const char *cvar;               /**< The cvar the row binds, or nullptr. */
     int min, max, step;             /**< Range limits and step. */
     const char *const *labels;      /**< Choice labels, nullptr terminated. */
@@ -102,6 +111,14 @@ int Options_PageCount(void);
  * @return The page, or nullptr past the end.
  */
 const OptPage *Options_PageAt(int index);
+
+/**
+ * Gives the words of a row.
+ * @param row Row table entry.
+ * @return The cartridge string of the caption's id, or its port literal, or nullptr for a caption that names both or
+ *         neither or a string id the cartridge table does not hold.
+ */
+const char *Options_RowCaption(const OptRow *row);
 
 /**
  * Builds the node tree of a page from its table.

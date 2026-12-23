@@ -69,7 +69,8 @@ UI_SelectState *UI_SelectStateGet(void);
 
 /**
  * Solves the tree of a select screen and answers where one node lies.
- * @param owner One of UI_SELECT_OWNER_CHARACTER, UI_SELECT_OWNER_EQUIPMENT or UI_SELECT_OWNER_JOIN.
+ * @param owner UI_SELECT_OWNER_CHARACTER or UI_SELECT_OWNER_EQUIPMENT, the two screens on the symmetric Machine Console
+ *        Frame. The bays are the frame's openings, so the rectangle is the frame's box for the bay.
  * @param node_id Id of the node, such as UI_SELECT_ID_CHARACTER_VIEW plus a player.
  * @param target_w Width of the render target in pixels.
  * @param target_h Height of the render target in pixels.

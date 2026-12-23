@@ -15,6 +15,9 @@ extern "C" {
 /** The ids of the strings the pause slice uses, as numbered in the US Rev 1 menu archive. */
 enum {
     ROM_TEXT_MULTIPLAYER = 6,
+    ROM_TEXT_OK = 11,
+    ROM_TEXT_NAME = 218,
+    ROM_TEXT_CREATE_PLAYER = 354,
     ROM_TEXT_PLAYER_STATS = 38,
     ROM_TEXT_BACK = 36,
     ROM_TEXT_COPY_PLAYERS = 31,

@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "ui/mwui_menu.h"
+#include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
 
 enum {
@@ -106,6 +107,7 @@ static const char *expansions_text(void *state, const char *key)
         return s_overrides_line;
     if (strcmp(key, "exp.notice") == 0)
         return s_notice_line;
+    /* Expansions (20035) is a port page: the cartridge has no mod or ROM strings, so these three stay literal. */
     if (strcmp(key, "exp.mod_cap") == 0)
         return "ACTIVE MOD:";
     if (strcmp(key, "exp.mod_val") == 0)
@@ -115,7 +117,7 @@ static const char *expansions_text(void *state, const char *key)
     if (strcmp(key, "exp.refresh") == 0)
         return "REFRESH MODS";
     if (strcmp(key, "exp.back") == 0)
-        return "GO BACK";
+        return RomText(ROM_TEXT_GO_BACK);
     return key;
 }
 

@@ -14,6 +14,9 @@ typedef struct RomWord {
 
 static const RomWord k_rom_words[] = {
     {ROM_TEXT_MULTIPLAYER, "MULTIPLAYER"},
+    {ROM_TEXT_OK, "OK"},
+    {ROM_TEXT_NAME, "NAME"},
+    {ROM_TEXT_CREATE_PLAYER, "CREATE PLAYER"},
     {ROM_TEXT_PLAYER_STATS, "PLAYER STATS"},
     {ROM_TEXT_BACK, "BACK"},
     {ROM_TEXT_COPY_PLAYERS, "COPY PLAYERS"},

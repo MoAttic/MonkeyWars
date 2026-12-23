@@ -38,6 +38,7 @@ extern u32 osVirtualToPhysical(void *);
 #include "PORT/BOOT_MODES.H"
 #include "PORT/GAME_FAIL.H"
 #include "ui/ui_fade.h"
+#include <math.h>
 #line 35
 extern void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *);
 extern void Onscrn_WarmFontCache(f32 screenWidth, f32 screenHeight);
@@ -115,7 +116,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
             if (!(g_sessionFrameFadeLimit < fadeLimit)) {
                 alpha = 0xFF;
                 if (!(fadeLimit < 0.0f)) {
-                    alpha = ~(s32) (fadeLimit * g_sessionFrameFadeAlphaScale);
+                    alpha = ~(s32) lroundf(fadeLimit * g_sessionFrameFadeAlphaScale);
                 }
             }
         }

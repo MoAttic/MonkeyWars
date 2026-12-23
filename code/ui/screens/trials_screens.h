@@ -50,6 +50,8 @@ enum {
     TRIALS_ID_TWO_PLAYER,
     TRIALS_ID_OK,
     BADGES_ID_PLAYER,
+    TRIALS_ID_VIEW_UPPER, /* the upper bay of the Machine Console Frame: the portrait or the map */
+    TRIALS_ID_VIEW_LOWER, /* the lower bay: the 3D arena preview */
     TRIALS_ID_LEVEL_FIRST = 100
 };
 

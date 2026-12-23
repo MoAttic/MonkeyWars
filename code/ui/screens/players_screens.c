@@ -20,6 +20,7 @@
 #include "motech/status.h"
 #include "ui/binding_menu.h"
 #include "ui/screens/players_state.h"
+#include "ui/screens/rom_text.h"
 
 enum {
     GAME_PAGES = IN_BIND_CAMERA + 1,
@@ -31,22 +32,38 @@ enum {
     SCREEN_COUNT = 8
 };
 
-/** Display words of the fixed keys. */
+/**
+ * Display words of the fixed keys. A row with rom_id 0 is a port word of the binding pages (20003, 20004, 20013, 20017,
+ * 20022 and 20023): the cartridge has no binding, device or rebind strings, and its lone PLAYER is a fragment of a
+ * longer sentence.
+ */
 static const struct {
     const char *key;
+    int rom_id;
     const char *text;
 } words[] = {
-    {"players.player", "PLAYER"},               {"players.bindings", "GAME BINDINGS"},
-    {"players.menu", "MENU BINDINGS"},          {"players.options", "PLAYER OPTIONS"},
-    {"players.devices", "INPUT DEVICES"},       {"players.reset", "RESET BINDINGS"},
-    {"players.back", "BACK"},                   {"bindings.reset", "RESET TO FACTORY BINDS"},
-    {"reset.warning", "EVERY BIND RETURNS TO THE FACTORY KEYS"},
-    {"reset.yes", "YES"},                       {"reset.no", "NO"},
-    {"assign.bindings", "PLAYER BINDINGS"},     {"assign.options", "PLAYER OPTIONS"},
-    {"page.movement", "MOVEMENT"},              {"page.combat", "COMBAT"},
-    {"page.camera", "CAMERA"},                  {"status.idle", "SELECT A ROW TO REBIND IT"},
-    {"status.capture", "PRESS A KEY, ESCAPE CANCELS"},
+    {"players.player", 0, "PLAYER"},
+    {"players.bindings", 0, "GAME BINDINGS"},
+    {"players.menu", 0, "MENU BINDINGS"},
+    {"players.options", ROM_TEXT_PLAYER_OPTIONS, nullptr},
+    {"players.devices", 0, "INPUT DEVICES"},
+    {"players.reset", 0, "RESET BINDINGS"},
+    {"players.back", ROM_TEXT_BACK, nullptr},
+    {"bindings.reset", 0, "RESET TO FACTORY BINDS"},
+    {"reset.warning", 0, "EVERY BIND RETURNS TO THE FACTORY KEYS"},
+    {"reset.yes", ROM_TEXT_YES, nullptr},
+    {"reset.no", ROM_TEXT_NO, nullptr},
+    {"assign.bindings", 0, "PLAYER BINDINGS"},
+    {"assign.options", ROM_TEXT_PLAYER_OPTIONS, nullptr},
+    {"page.movement", 0, "MOVEMENT"},
+    {"page.combat", 0, "COMBAT"},
+    {"page.camera", 0, "CAMERA"},
+    {"status.idle", 0, "SELECT A ROW TO REBIND IT"},
+    {"status.capture", 0, "PRESS A KEY, ESCAPE CANCELS"},
 };
+
+/** The cartridge's PLAYER 1 to PLAYER 4 strings, one per seat. */
+static const int player_words[IN_PLAYERS] = {ROM_TEXT_PLAYER_1, ROM_TEXT_PLAYER_2, ROM_TEXT_PLAYER_3, ROM_TEXT_PLAYER_4};
 
 /** The Player Options rows: the tuning row each edits and whether it is a slider. Every gamepad row edits the table of the
  * seat the page shows, and the mouse rows are global. The mouse invert row and the stick invert rows are separate rows.
@@ -173,13 +190,11 @@ static const char *text_of(void *state, const char *key)
     capture_poll();
     for (size_t i = 0; i < sizeof words / sizeof words[0]; ++i)
         if (!strcmp(words[i].key, key))
-            return words[i].text;
+            return words[i].rom_id ? RomText(words[i].rom_id) : words[i].text;
     char *text = slot();
     int row;
-    if (!strcmp(key, "players.player.value") || !strcmp(key, "assign.player")) {
-        snprintf(text, TEXT_BYTES, "PLAYER %d", player + 1);
-        return text;
-    }
+    if (!strcmp(key, "players.player.value") || !strcmp(key, "assign.player"))
+        return RomText(player_words[player]);
     if (!strcmp(key, "bindings.page")) {
         static const char *const pages[GAME_PAGES] = {"page.movement", "page.combat", "page.camera"};
         return text_of(state, pages[category]);
@@ -212,10 +227,8 @@ static const char *text_of(void *state, const char *key)
             return value ? "ON" : "OFF";
         return text;
     }
-    if ((row = row_of(key, "devices.row.")) >= 0 && row < IN_PLAYERS) {
-        snprintf(text, TEXT_BYTES, "PLAYER %d", row + 1);
-        return text;
-    }
+    if ((row = row_of(key, "devices.row.")) >= 0 && row < IN_PLAYERS)
+        return RomText(player_words[row]);
     if ((row = row_of(key, "devices.value.")) >= 0 && row < IN_PLAYERS)
         return device_text(row);
     if (!strcmp(key, "assign.state"))

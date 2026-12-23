@@ -5,14 +5,31 @@
  *        over the whole target and so over a picture that keeps its own aspect. It never steps at the built frame rate.
  */
 #include <math.h>
+#include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "../../../tests/test_check.h"
+#include "../../../tests/test_matrix.h"
+#include "../../game/include/COMMON/FRAMETIMING_RATE.H"
+#include "../../game/include/PORT/MENU_SEAM.H"
+#include "../ui_assets.h"
+#include "../ui_boot.h"
+#include "../ui_console.h"
 #include "../ui_fade.h"
 #include "../ui_scene.h"
+#include "ui_test_pack.h"
 
-enum { MAX_QUADS = 256 };
+/**
+ * Defines a renderer callback that has no effect and succeeds.
+ * The parameter types follow the callback; they are unnamed.
+ */
+#define OK_CALLBACK(name, ...) \
+    static int name(__VA_ARGS__) { return MOTECH_OK; } \
+    static_assert(true)
+
+enum { MAX_QUADS = 256, MAX_DRAWS = 8192 };
 
 typedef struct Recorder {
     int quads;
@@ -135,6 +152,339 @@ static void check_reset_and_first_frame(void)
     Test_Check(UI_FadeEmit(&none, 640.0f, 480.0f) == MOTECH_ERR_INVALID, "a renderer with no quad call is refused");
 }
 
+/* The frame draw links the screen registry, which calls the game's menu seam. No screen opens in this test. */
+int G_MenuAction(int owner, const MwuiAction *action)
+{
+    (void)owner;
+    (void)action;
+    return MOTECH_OK;
+}
+void G_MenuOpened(int owner) { (void)owner; }
+void G_MenuClosed(int owner) { (void)owner; }
+
+/** The engine's retrace clock: the part of a retrace the ticks carry and the retraces since the last built frame. */
+typedef struct EngineClock {
+    double carry;
+    uint32_t owed;
+} EngineClock;
+
+/**
+ * Runs one engine tick at a rate and says whether it built a cartridge frame, the way the game does: the whole retraces of
+ * the tick are added and a frame is built once two are owed.
+ * @param clock the clock
+ * @param hz the engine rate
+ * @return true when the tick built a frame
+ */
+static bool engine_tick(EngineClock *clock, unsigned hz)
+{
+    clock->owed += Game_TickRetraces(1.0 / (double)hz, &clock->carry);
+    if (!Game_FrameDue(clock->owed, 0u))
+        return false;
+    clock->owed -= GAME_FRAME_MIN_RETRACES;
+    return true;
+}
+
+/*
+ * The mode 20 fade of the cartridge, in built frames. Its rate is 0.1 a unit of frame time and a built frame of two retraces
+ * lasts 0.5 of it, so the timer moves 0.05 a built frame: a fade out of 20 frames to black, a hold of 5 frames and a fade in of
+ * 20 frames. The veil alpha of a built frame is 255 - timer * 255, rounded.
+ */
+enum { FADE_FRAMES = 20, HOLD_FRAMES = 5, BUILT_PER_SECOND = 30 };
+#define FADE_STEP 0.05
+
+/**
+ * Gives the veil alpha of the nth built frame of a fade out that starts at frame 0, holds, and fades in.
+ * @param n the built frame, 0 on
+ * @return the alpha, 0 clear to 255 black
+ */
+static int alpha_of_built(int n)
+{
+    if (n <= FADE_FRAMES)
+        return (int)lround(255.0 - fmax(0.0, 1.0 - FADE_STEP * n) * 255.0);
+    if (n <= FADE_FRAMES + HOLD_FRAMES)
+        return 255;
+    const double timer = fmin(1.0, FADE_STEP * (n - (FADE_FRAMES + HOLD_FRAMES)));
+    return (int)lround(255.0 - timer * 255.0);
+}
+
+/** What one engine rate showed over a run of the fade. */
+typedef struct Sweep {
+    int built;
+    int rising;      /* built frames whose alpha went up on the frame before */
+    int renders;
+    int outside;     /* renders whose alpha lies outside the two built frame alphas it stands between */
+    int backsteps;   /* renders that moved against the direction of the fade */
+    int last_render; /* the alpha of the render before */
+    int peak_built;  /* the frame the alpha last rose on */
+} Sweep;
+
+/**
+ * Runs the ticks of one second at a rate: the engine builds the fade's frames and every tick renders at the phase the
+ * game gives it between the built frames.
+ * @param hz the engine and render rate
+ * @param out the outcome
+ */
+static void run_second(unsigned hz, Sweep *out)
+{
+    memset(out, 0, sizeof *out);
+    UI_FadeReset();
+    EngineClock clock = {0};
+    int before = 0;
+    int now = 0;
+    int built_alpha_seen = -1;
+    for (unsigned tick = 0; tick < hz; tick++) {
+        if (engine_tick(&clock, hz)) {
+            before = built_alpha_seen < 0 ? alpha_of_built(out->built) : now;
+            now = alpha_of_built(out->built);
+            UI_FadeBuilt((uint8_t)now);
+            if (built_alpha_seen >= 0 && now > before) {
+                out->rising++;
+                out->peak_built = out->built;
+            }
+            built_alpha_seen = now;
+            out->built++;
+        }
+        if (built_alpha_seen < 0)
+            continue;
+        const double phase = Game_FramePhase((double)clock.owed + clock.carry, 0.0, 0u, 0.0);
+        const int shown = veil_at(phase, 1920.0f, 1080.0f, nullptr);
+        const int value = shown < 0 ? 0 : shown;
+        const int low = before < now ? before : now;
+        const int high = before < now ? now : before;
+        if (value < low || value > high)
+            out->outside++;
+        const bool falling = out->built - 1 > FADE_FRAMES + HOLD_FRAMES;
+        if (out->renders > 0 && (falling ? value > out->last_render : value < out->last_render))
+            out->backsteps++;
+        out->last_render = value;
+        out->renders++;
+    }
+}
+
+/**
+ * Runs one rate of the matrix: the fade is built at the cartridge's own rate whatever the engine rate is, and the veil
+ * never moves against its direction between two renders.
+ * @param rate the rate
+ * @param user unused
+ * @return 0
+ */
+static int sweep_rate(const TestMatrixRate *rate, void *user)
+{
+    (void)user;
+    Sweep sweep;
+    run_second(rate->hz, &sweep);
+    /* a tick builds at most one frame, so a rate under the 30 built frames a second builds one a tick, less one for the carry */
+    const int expected = rate->hz < BUILT_PER_SECOND ? (int)rate->hz : BUILT_PER_SECOND;
+    Test_Check(sweep.built <= expected && sweep.built >= expected - 1, rate->label);
+    Test_Check(sweep.renders > 0, "the rate renders");
+    Test_Check(sweep.outside == 0, "a render shows an alpha between the two built frames it stands between");
+    Test_Check(sweep.backsteps == 0, "the interpolated alpha is monotonic in each direction of the fade");
+    return 0;
+}
+
+/**
+ * The fade is the same length of wall time at every render rate: 984 ticks of 984 Hz are one second, 30 built frames, and
+ * the veil crosses from 0 to 255 in exactly 20 of them, 667 ms for the fade of 20 built frames, 833 ms for the 25 of a fade out
+ * with its hold.
+ */
+static void check_fade_at_every_rate(void)
+{
+    Test_Check(TestMatrix_EachRate(sweep_rate, nullptr) == 0, "every matrix rate sweeps");
+    Sweep sweep;
+    run_second(984, &sweep);
+    Test_Check(sweep.built == BUILT_PER_SECOND, "984 ticks at 984 Hz build 30 frames");
+    Test_Check(sweep.rising == FADE_FRAMES, "the veil crosses from 0 to 255 in 20 of the built frames");
+    Test_Check(sweep.peak_built == FADE_FRAMES, "the 20th rising frame is the one that lands on black");
+    Test_Check(alpha_of_built(0) == 0 && alpha_of_built(FADE_FRAMES) == 255, "the fade out runs from clear to black");
+    Test_Check(alpha_of_built(FADE_FRAMES + HOLD_FRAMES) == 255 &&
+                   alpha_of_built(FADE_FRAMES + HOLD_FRAMES + FADE_FRAMES) == 0,
+               "the fade in runs from black to clear after the hold");
+    Test_Check(fabs((double)FADE_FRAMES * GAME_FRAME_MIN_RETRACES / GAME_RETRACE_HZ - 2.0 / 3.0) < 1e-3,
+               "20 built frames last 667 ms");
+    Test_Check(fabs((double)(FADE_FRAMES + HOLD_FRAMES) * GAME_FRAME_MIN_RETRACES / GAME_RETRACE_HZ - 5.0 / 6.0) < 1e-3,
+               "25 built frames last 833 ms");
+}
+
+typedef enum Kind { DRAW_QUAD, DRAW_SLICE } Kind;
+
+typedef struct Draw {
+    Kind kind;
+    MoTechQuad quad;
+} Draw;
+
+typedef struct Ordered {
+    int count;
+    Draw draw[MAX_DRAWS];
+} Ordered;
+
+/**
+ * Records one quad in order.
+ * @param self the recorder
+ * @param quad the quad
+ * @return MOTECH_OK
+ */
+static int order_quad(void *self, const MoTechQuad *quad)
+{
+    Ordered *rec = self;
+    if (rec->count < MAX_DRAWS)
+        rec->draw[rec->count] = (Draw){DRAW_QUAD, *quad};
+    rec->count++;
+    return MOTECH_OK;
+}
+
+/**
+ * Records one 9 slice in order.
+ * @param self the recorder
+ * @param slice the slice
+ * @return MOTECH_OK
+ */
+static int order_slice(void *self, const MoTech9Slice *slice)
+{
+    (void)slice;
+    Ordered *rec = self;
+    if (rec->count < MAX_DRAWS)
+        rec->draw[rec->count] = (Draw){.kind = DRAW_SLICE};
+    rec->count++;
+    return MOTECH_OK;
+}
+
+/**
+ * Tells whether a draw is the veil of the test: a flat black quad of alpha 77 over the whole target.
+ * @param draw the draw
+ * @param w the target width
+ * @param h the target height
+ * @return true for the veil
+ */
+static bool is_veil(const Draw *draw, float w, float h)
+{
+    const MoTechQuad *q = &draw->quad;
+    return draw->kind == DRAW_QUAD && !q->image && q->color.r == 0 && q->color.g == 0 && q->color.b == 0 &&
+           q->color.a == 77 && q->dst.x == 0.0f && q->dst.y == 0.0f && q->dst.w == w && q->dst.h == h;
+}
+
+OK_CALLBACK(ok_begin, void *, uint32_t, uint32_t);
+OK_CALLBACK(ok_clear, void *, MoTechColor);
+OK_CALLBACK(ok_view, void *, MoTechViewport);
+OK_CALLBACK(ok_cam, void *, const MoTechCamera *);
+OK_CALLBACK(ok_mesh, void *, const MoTechMesh *);
+OK_CALLBACK(ok_end, void *);
+OK_CALLBACK(ok_reload, void *);
+/**
+ * Answers a readback with success.
+ * @param s the s
+ * @param o the o
+ * @param c the c
+ * @param w the w
+ * @param h the h
+ * @return MOTECH_OK
+ */
+static int ok_read(void *s, uint8_t *o, size_t c, uint32_t *w, uint32_t *h)
+{
+    (void)s; (void)o; (void)c; (void)w; (void)h;
+    return MOTECH_OK;
+}
+
+/**
+ * Answers the words of the test scene.
+ * @param user unused
+ * @param key the text key
+ * @return the words
+ */
+static const char *scene_words(void *user, const char *key)
+{
+    (void)user;
+    (void)key;
+    return "BACK";
+}
+
+/**
+ * The frame draws the scenes, then the session veil, then the startup bar overlay, then the console: the veil covers the
+ * title and every menu screen and lies under the bar and the console.
+ */
+static void check_frame_order(void)
+{
+    enum { CELL_W = 4, CELL_H = 8 };
+    static uint8_t font_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
+    memset(font_px, 255, sizeof font_px);
+    const MoTechImage atlas = {UI_FONT_COLUMNS * CELL_W, UI_FONT_ROWS * CELL_H, font_px};
+    const MwuiTheme *theme = mwui_theme_shared();
+    static uint8_t *px[MWUI_SKIN_COUNT];
+    MoTechImage skins[MWUI_SKIN_COUNT];
+    memset(skins, 0, sizeof skins);
+    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++) {
+        const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)i);
+        px[i] = calloc((size_t)spec->width * (size_t)spec->height, 4);
+        skins[i] = (MoTechImage){(uint32_t)spec->width, (uint32_t)spec->height, px[i]};
+    }
+    static uint8_t rock_px[4], inset_px[4];
+    const MoTechImage art[UI_ART_COUNT] = {{1, 1, rock_px}, {1, 1, inset_px}};
+    UI_FontMetrics metrics;
+    ui_test_metrics_fill(&metrics, CELL_W, CELL_H);
+    const MoTechImage *const banks[UI_TEST_FONT_BANKS] = {&atlas, &atlas, &atlas};
+    UI_Assets *assets = nullptr;
+    Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK, "assets");
+
+    static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = 4, .text_key = "back"}};
+    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 1, .min_w = 200, MWUI_CHILDREN(rows)};
+    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                            .focus_id = 4, .text = scene_words, .backdrop = UI_BACKDROP_BLACK};
+    UI_SceneClearAll();
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "a menu screen sets");
+    for (int i = 0; i < MWUI_OPEN_TICKS; ++i)
+        UI_SceneTick(nullptr);
+
+    MoTechCvarRegistry *cvars = motech_cvar_registry_create();
+    MoTechConsole *console = motech_console_create(cvars);
+    Test_Check(console != nullptr, "a console");
+    motech_console_set_open(console, true);
+    motech_console_print(console, "HELLO");
+
+    static Ordered rec;
+    const MoTechRendererApi api = {&rec, ok_begin, ok_clear, ok_view, ok_cam, order_quad,
+                                   order_slice, ok_mesh, ok_end, ok_read, ok_reload};
+    const float w = 1280.0f, h = 720.0f;
+
+    rec.count = 0;
+    UI_FadeReset();
+    UI_FadeBuilt(77);
+    UI_FadePhaseSet(1.0);
+    Test_Check(UI_SceneEmit(assets, &api, w, h) == MOTECH_OK, "the scene draws");
+    const int scene_draws = rec.count;
+    Test_Check(scene_draws > 0, "the menu screen draws quads");
+
+    rec.count = 0;
+    UI_ProgressOverlaySet(true, 0.5f, "LOADING");
+    Test_Check(UI_FrameEmit(assets, &api, console, w, h, 240.0f) == MOTECH_OK, "the frame draws");
+    UI_ProgressOverlaySet(false, 0.0f, nullptr);
+    Test_Check(rec.count > scene_draws + 2 && rec.count < MAX_DRAWS, "the frame holds the scene, the veil, the bar and the console");
+    int veils = 0;
+    int veil_at_index = -1;
+    for (int i = 0; i < rec.count; i++) {
+        if (is_veil(&rec.draw[i], w, h)) {
+            veils++;
+            veil_at_index = i;
+        }
+    }
+    Test_Check(veils == 1, "the frame draws one veil");
+    Test_Check(veil_at_index == scene_draws, "the veil comes right after the last quad of the scene");
+    Test_Check(rec.draw[veil_at_index + 1].kind == DRAW_QUAD && rec.draw[veil_at_index + 1].quad.color.a == 153 &&
+                   !rec.draw[veil_at_index + 1].quad.image,
+               "the startup bar overlay comes after the veil");
+    int slices_after = 0;
+    for (int i = veil_at_index + 1; i < rec.count; i++)
+        slices_after += rec.draw[i].kind == DRAW_SLICE;
+    Test_Check(slices_after == 1, "the console drawer is drawn after the veil");
+    Test_Check(rec.draw[rec.count - 1].kind == DRAW_QUAD && rec.draw[rec.count - 1].quad.image != nullptr,
+               "the console text is the last thing the frame draws");
+
+    motech_console_destroy(console);
+    motech_cvar_registry_destroy(cvars);
+    UI_SceneClearAll();
+    UI_AssetsFree(assets);
+    for (int i = 0; i < MWUI_SKIN_COUNT; i++)
+        free(px[i]);
+}
+
 /**
  * Runs the boot fade checks.
  * @return 0 when every check passes
@@ -145,5 +495,7 @@ int main(void)
     check_fade_in_at_full_rate();
     check_veil_covers_any_aspect();
     check_reset_and_first_frame();
+    check_fade_at_every_rate();
+    check_frame_order();
     return 0;
 }

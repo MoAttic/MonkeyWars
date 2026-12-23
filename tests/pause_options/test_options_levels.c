@@ -63,7 +63,7 @@ int main(void) {
             const bool valued = row->kind == OPT_ROW_TOGGLE || row->kind == OPT_ROW_RANGE ||
                                 row->kind == OPT_ROW_FRACTION || row->kind == OPT_ROW_CHOICE;
             Test_Check(!valued || (row->cvar && motech_cvar_find(cvars, row->cvar)), "every option row has a cvar");
-            Test_Check(!says_touch(row->caption), "no desktop options page holds a touch row");
+            Test_Check(!says_touch(Options_RowCaption(row)), "no desktop options page holds a touch row");
             Test_Check(!row->cvar || !says_touch(row->cvar), "no row binds a touch cvar");
         }
         for (int t = 0; t < page->tab_count; ++t)

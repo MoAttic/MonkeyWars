@@ -990,6 +990,7 @@ importer packaging/native/tests/*
 importer tests/install/*
 
 audio-events code/assets/particle_sounds.*
+audio-events code/assets/model_events.*
 audio-events code/audio/*
 audio-events code/audio/tests/*
 audio-events code/game/src/AUDIO/*

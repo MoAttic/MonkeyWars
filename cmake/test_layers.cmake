@@ -55,7 +55,7 @@ rage_test_layer(slice code/common/tests com_test_simloop_stress)
 rage_test_layer(slice tests/install install_game install_game2 install_module install_world_pack install_media_pack
     install_import install_rom_permutations_real install_layout install_packs_no_first_run)
 rage_test_layer(slice packaging/native/tests pack_world)
-rage_test_layer(slice code/assets/tests assets_test_particle_sounds_rom)
+rage_test_layer(slice code/assets/tests assets_test_particle_sounds_rom assets_test_model_events_rom)
 rage_test_layer(slice code/audio/tests s_test_audio_stall s_test_audio_clock_sweep)
 
 rage_test_layer(audit .

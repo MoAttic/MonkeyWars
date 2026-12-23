@@ -7,10 +7,34 @@
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 
+#include "assets/model_events.h"
 #include "packaging/native/inst_level.h"
 #include "packaging/native/inst_model.h"
+
+/**
+ * Replaces the model bundles of the converted world with their animation cue repair (assets/model_events.h).
+ * @param converted The converted world.
+ * @return 0 on success, -1 with errno EILSEQ when the bundles do not have the shape the repair accepts, ENOMEM when it
+ *         cannot allocate.
+ */
+static int repair_model_events(InstCartWorld *converted)
+{
+    InstCartBuffer *group = &converted->group[INST_MODEL_GROUP];
+    void *repaired = nullptr;
+    size_t repaired_size = 0;
+    const char *why = "";
+    if (pack_model_events_repair(group->bytes, group->size, &repaired, &repaired_size, nullptr, &why)) {
+        errno = strcmp(why, "memory") == 0 ? ENOMEM : EILSEQ;
+        return -1;
+    }
+    free(group->bytes);
+    group->bytes = repaired;
+    group->size = group->capacity = repaired_size;
+    return 0;
+}
 
 /**
  * Converts the world slice to native pack data once and writes its root groups and its levels.
@@ -25,6 +49,7 @@ static int export_native(const char *stage, const uint8_t *world, size_t size, I
 {
     InstCartWorld converted = {0};
     int status = inst_cart_world_convert(world, size, &converted);
+    if (!status) status = repair_model_events(&converted);
     if (!status) status = inst_level_write_roots(stage, &converted, write);
     if (!status) status = inst_level_write_all(stage, &converted, write, &counts->levels);
     const int saved = errno;

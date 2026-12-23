@@ -241,6 +241,7 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_cues.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_model.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_export.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/code/assets/model_events.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_slideshow.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_midi.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_wav.c

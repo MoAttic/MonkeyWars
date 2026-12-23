@@ -172,6 +172,144 @@ static void console_takes_the_keyboard(void)
 }
 
 /**
+ * A key that goes down and up inside one polled frame still reaches the next pad read once, then reads released.
+ */
+static void same_frame_tap_reaches_the_pad(void)
+{
+    IN_PadFrame frame;
+    InTest_Key(SDL_SCANCODE_ESCAPE, true);
+    InTest_Key(SDL_SCANCODE_ESCAPE, false);
+    (void)InTest_Frame();
+    TEST_CHECK(!IN_ActionDown(0, IN_ACT_START));
+    read_player(0, &frame);
+    TEST_CHECK((frame.buttons & IN_PAD_START) != 0);
+    read_player(0, &frame);
+    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+    (void)InTest_Frame();
+    read_player(0, &frame);
+    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+}
+
+/**
+ * A tap pressed on one render frame and released on the next survives many empty render frames before the tick reads.
+ */
+static void fast_tap_survives_render_frames(void)
+{
+    IN_PadFrame frame;
+    InTest_Key(SDL_SCANCODE_ESCAPE, true);
+    (void)InTest_Frame();
+    InTest_Key(SDL_SCANCODE_ESCAPE, false);
+    (void)InTest_Frame();
+    for (int i = 0; i < 32; ++i)
+        (void)InTest_Frame();
+    read_player(0, &frame);
+    TEST_CHECK((frame.buttons & IN_PAD_START) != 0);
+    read_player(0, &frame);
+    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+    (void)InTest_Frame();
+    read_player(0, &frame);
+    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+}
+
+/**
+ * A held key reads down on every tick and a second tick of the same press adds nothing after release.
+ */
+static void held_key_does_not_stick(void)
+{
+    IN_PadFrame frame;
+    InTest_Key(SDL_SCANCODE_ESCAPE, true);
+    (void)InTest_Frame();
+    read_player(0, &frame);
+    TEST_CHECK((frame.buttons & IN_PAD_START) != 0);
+    (void)InTest_Frame();
+    read_player(0, &frame);
+    TEST_CHECK((frame.buttons & IN_PAD_START) != 0);
+    InTest_Key(SDL_SCANCODE_ESCAPE, false);
+    (void)InTest_Frame();
+    read_player(0, &frame);
+    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+}
+
+/**
+ * Opening the console drops the taps that no tick read, so console keys never reach the game.
+ */
+static void console_open_clears_pad_edges(void)
+{
+    IN_PadFrame frame;
+    MoTechConsole *console = motech_engine_console(InTest_Engine());
+    InTest_Key(SDL_SCANCODE_ESCAPE, true);
+    InTest_Key(SDL_SCANCODE_ESCAPE, false);
+    (void)InTest_Frame();
+    motech_console_set_open(console, true);
+    (void)InTest_Frame();
+    read_player(0, &frame);
+    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+    motech_console_set_open(console, false);
+    (void)InTest_Frame();
+    read_player(0, &frame);
+    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+    /* An explicit clear drops a latched tap as well. */
+    InTest_Key(SDL_SCANCODE_ESCAPE, true);
+    InTest_Key(SDL_SCANCODE_ESCAPE, false);
+    (void)InTest_Frame();
+    IN_PadClearPending();
+    read_player(0, &frame);
+    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+}
+
+/**
+ * Other buttons and every player keep a fast tap once, with no other bit and no stuck bit.
+ */
+static void every_player_and_button_keeps_a_fast_tap(void)
+{
+    static const struct {
+        int scancode;
+        int player;
+        int target;
+        unsigned bit;
+        const char *name;
+    } taps[] = {
+        /* A is the weapon wheel key and never reaches the pad word, so the taps use the other buttons. */
+        {SDL_SCANCODE_J, 0, IN_ACT_R, IN_PAD_R, "j"},
+        {SDL_SCANCODE_K, 0, IN_ACT_B, IN_PAD_B, "k"},
+        {SDL_SCANCODE_U, 0, IN_ACT_Z, IN_PAD_Z, "u"},
+        {SDL_SCANCODE_I, 1, IN_ACT_CUP, IN_PAD_CUP, "i"},
+        {SDL_SCANCODE_O, 2, IN_ACT_B, IN_PAD_B, "o"},
+        {SDL_SCANCODE_P, 3, IN_ACT_START, IN_PAD_START, "p"},
+    };
+    for (size_t t = 0; t < sizeof taps / sizeof taps[0]; ++t)
+        TEST_CHECK(IN_KeymapAssign(IN_Config(), taps[t].name, taps[t].player, taps[t].target) == MOTECH_OK);
+    (void)InTest_Frame();
+    for (size_t t = 0; t < sizeof taps / sizeof taps[0]; ++t) {
+        IN_PadFrame frame;
+        /* Same frame tap. */
+        InTest_Key(taps[t].scancode, true);
+        InTest_Key(taps[t].scancode, false);
+        (void)InTest_Frame();
+        for (int player = 0; player < IN_PLAYERS; ++player) {
+            read_player(player, &frame);
+            if (player == taps[t].player)
+                TEST_CHECK((frame.buttons & taps[t].bit) != 0);
+            else
+                TEST_CHECK((frame.buttons & taps[t].bit) == 0);
+        }
+        read_player(taps[t].player, &frame);
+        TEST_CHECK((frame.buttons & taps[t].bit) == 0);
+        /* Tap split over two render frames with idle frames between. */
+        InTest_Key(taps[t].scancode, true);
+        (void)InTest_Frame();
+        InTest_Key(taps[t].scancode, false);
+        (void)InTest_Frame();
+        for (int i = 0; i < 32; ++i)
+            (void)InTest_Frame();
+        read_player(taps[t].player, &frame);
+        TEST_CHECK((frame.buttons & taps[t].bit) != 0);
+        read_player(taps[t].player, &frame);
+        TEST_CHECK((frame.buttons & taps[t].bit) == 0);
+    }
+}
+
+/**
  * The scenario runner presses a pad through the map, and the cartridge records show the pad.
  */
 static void script_pad_goes_through_the_map(void)
@@ -219,6 +357,11 @@ int main(void)
     mouse_and_menu_follow_binds();
     rebinding_follows_the_config();
     console_takes_the_keyboard();
+    same_frame_tap_reaches_the_pad();
+    fast_tap_survives_render_frames();
+    held_key_does_not_stick();
+    console_open_clears_pad_edges();
+    every_player_and_button_keeps_a_fast_tap();
     script_pad_goes_through_the_map();
     rumble_reports_its_refusals();
     IN_Shutdown();

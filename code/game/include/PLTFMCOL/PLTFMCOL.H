@@ -3,7 +3,7 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "ANIM/RAY180.H"
-extern void CPlatformCollision_BuildWorldBounds(char *obj, CVector3 *corners, char *floor, s32 attachment);
+extern void CPlatformCollision_BuildWorldBounds(char *obj, CVector3 *corners, char *floor, LevelActor *attachment);
 extern void CPlatformCollision_PushActorFromBox(ActorMotion *actor, LevelActor *owner, RayCornerBounds *bounds, SurfaceHit *query, CollisionProbe *input);
 extern void CPlatformCollision_PushActorFromCylinder(ActorMotion *actor, LevelActor *owner, RayCornerBounds *bounds, SurfaceHit *query, CollisionProbe *input);
 extern void CPlatformCollision_TraceShape(ActorMotion *actor, LevelActor *owner);

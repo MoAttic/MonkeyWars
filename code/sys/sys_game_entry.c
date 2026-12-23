@@ -36,6 +36,7 @@
 #include "game/include/RENDER/GEOMETRY_MODEL.H"
 #include "game/include/SCENE/LEVEL_SECTIONS.H"
 #include "input/in_keymap.h"
+#include "input/in_pad.h"
 #include "input/in_pak.h"
 #include "qcommon/com_seat.h"
 #include "input/in_plugin.h"
@@ -1248,6 +1249,9 @@ static void menu_poll_inputs(void) {
     const bool taking_input = UI_SceneActive() && !(con && motech_console_is_open(con));
     const bool opening = taking_input && !menu_was_taking_input;
     menu_was_taking_input = taking_input;
+    /* Taps made in a menu never reach the game, which reads no pad while a menu holds the input. */
+    if (taking_input)
+        IN_PadClearPending();
     if (!taking_input || opening) {
         IN_ClearMenuInputs();
         for (int i = 0; map && i < MENU_PAD_COUNT; ++i) {

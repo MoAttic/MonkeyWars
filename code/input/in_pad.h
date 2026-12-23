@@ -109,6 +109,28 @@ bool IN_MenuPressed(int target);
  */
 int IN_WheelNotches(void);
 
+/** The pad bits each player holds at one moment. */
+typedef struct IN_PadDown {
+    uint16_t down[IN_PLAYERS];
+} IN_PadDown;
+
+/**
+ * Samples the pad bits each player holds right now, before the raw buttons of an event are applied.
+ * @param snapshot Receives the held bits of the four players.
+ */
+void IN_PadSnapshot(IN_PadDown *snapshot);
+
+/**
+ * Latches the pad bits that went down between a snapshot and now. The next IN_PadRead of the player delivers each once.
+ * @param before The snapshot taken before the event was applied.
+ */
+void IN_PadLatch(const IN_PadDown *before);
+
+/**
+ * Drops every latched pad edge.
+ */
+void IN_PadClearPending(void);
+
 /**
  * Tells the readers that a new frame of events began.
  */

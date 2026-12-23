@@ -32,7 +32,7 @@ extern void Graphu64_MultiplyAffineMatrices(f32 *, f32 *, f32 *);
 extern void TranslateMatrix(void *, f32, f32, f32);
 extern void Graphu64_TransformPoints(f32 *, CVector3 *, CVector3 *, s32);
 
-void CPlatformCollision_BuildWorldBounds(char *obj, CVector3 *corners, char *floor, s32 attachment) {
+void CPlatformCollision_BuildWorldBounds(char *obj, CVector3 *corners, char *floor, LevelActor *attachment) {
     f32 matrix[16];
     f32 rest[16];
     f32 turn[16];
@@ -59,10 +59,10 @@ void CPlatformCollision_BuildWorldBounds(char *obj, CVector3 *corners, char *flo
     anim = &((LevelActor *)obj)->behavior.flags;
     shape = (CollisionShapeDefinition *)(&((struct ActorDefinitionFlagsView *)(((LevelActor *)obj)->definition))->flags);
 #line 59
-    if (attachment != 0) {
-        grow = Gobjinst_GetActorRadius(((void *)(attachment)));
-        lift = Gobjinst_GetActorHeight(((void *)(attachment)));
-        extra = InstHdr_GetActorBaseOffset(((void *)(attachment)));
+    if (attachment != NULL) {
+        grow = Gobjinst_GetActorRadius(attachment);
+        lift = Gobjinst_GetActorHeight(attachment);
+        extra = InstHdr_GetActorBaseOffset(attachment);
 #line 63
     } else {
         lift = 0.0f;
@@ -313,7 +313,7 @@ void CPlatformCollision_TraceShape(ActorMotion *actor, LevelActor *owner) {
         s32 *word;
         void *owner_data;
 
-        CPlatformCollision_BuildWorldBounds(owner, &bounds, actor, ((s32)((uintptr_t)(actor->actor))));
+        CPlatformCollision_BuildWorldBounds(owner, &bounds, actor, ((LevelActor *)(actor->actor)));
         query.word4 = 0;
 #line 309
         query.word8 = 2;
@@ -410,7 +410,7 @@ void CPlatformCollision_ProcessRiderMotion(ActorMotion *actor, LevelActor *input
         ((query.input) = (input));
 #line 401
         query.index = -1;
-        CPlatformCollision_BuildWorldBounds(owner, &bounds, actor, ((s32)(input)));
+        CPlatformCollision_BuildWorldBounds(owner, &bounds, actor, input);
 #line 403
         switch (entry->kind) {
         case 1:

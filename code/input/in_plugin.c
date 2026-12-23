@@ -122,6 +122,7 @@ static void frame_begin(void)
         }
         if (open) {
             IN_ClearMenuInputs();
+            IN_PadClearPending();
             MoTechInputEvent releases[HELD_RELEASES_MAX];
             const size_t count = IN_SdlHeld(releases, HELD_RELEASES_MAX);
             for (size_t i = 0; i < count; ++i)
@@ -207,7 +208,10 @@ static void feed(const MoTechInputEvent *event)
         for (int m = 0; m < IN_MENU_COUNT; ++m)
             was_down[m] = motech_input_action_down(map, ids.menu[m]) ||
                           (scripted && motech_input_action_down(map, ids.action[0][scripted_menu_act[m]]));
+        IN_PadDown pad_before;
+        IN_PadSnapshot(&pad_before);
         motech_input_handle_event(map, event);
+        IN_PadLatch(&pad_before);
         for (int m = 0; m < IN_MENU_COUNT; ++m) {
             const bool now_down = motech_input_action_down(map, ids.menu[m]) ||
                                   (scripted && motech_input_action_down(map, ids.action[0][scripted_menu_act[m]]));
@@ -412,6 +416,7 @@ void IN_Shutdown(void)
     if (map)
         abandon();
     IN_ClearMenuInputs();
+    IN_PadClearPending();
     frame_open = scanned = console_was_open = false;
     signature = 0;
 }

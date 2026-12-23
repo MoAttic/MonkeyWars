@@ -26,6 +26,7 @@ typedef struct PlayerState {
     IN_WheelKey wheel;
     WeaponWheelInput weapon;
     uint64_t edge_frame; /* the frame whose edges this player already used */
+    uint16_t pending;    /* the pad bits that went down since the last read, even when they came back up */
 } PlayerState;
 
 static PlayerState players[IN_PLAYERS];
@@ -44,6 +45,45 @@ static const struct {
     {IN_ACT_R, IN_PAD_R},       {IN_ACT_START, IN_PAD_START}, {IN_ACT_CUP, IN_PAD_CUP},     {IN_ACT_CDOWN, IN_PAD_CDOWN},
     {IN_ACT_CLEFT, IN_PAD_CLEFT}, {IN_ACT_CRIGHT, IN_PAD_CRIGHT}, {IN_ACT_DUP, IN_PAD_UP},  {IN_ACT_DDOWN, IN_PAD_DOWN},
     {IN_ACT_DLEFT, IN_PAD_LEFT}, {IN_ACT_DRIGHT, IN_PAD_RIGHT}};
+
+/**
+ * Samples the pad bits each player holds right now, before the raw buttons of an event are applied.
+ * @param snapshot Receives the held bits of the four players.
+ */
+void IN_PadSnapshot(IN_PadDown *snapshot)
+{
+    const MoTechInputMap *map = IN_Map();
+    const IN_MapIds *ids = IN_Ids();
+    *snapshot = (IN_PadDown){0};
+    if (!map || !ids)
+        return;
+    for (int player = 0; player < IN_PLAYERS; ++player)
+        for (size_t i = 0; i < sizeof button_bits / sizeof button_bits[0]; ++i)
+            if (motech_input_action_down(map, ids->action[player][button_bits[i].target]))
+                snapshot->down[player] |= (uint16_t)button_bits[i].bit;
+}
+
+/**
+ * Latches the pad bits that went down between a snapshot and now, so a tap that is released before the next tick read
+ * still reaches that read once.
+ * @param before The snapshot taken before the event was applied.
+ */
+void IN_PadLatch(const IN_PadDown *before)
+{
+    IN_PadDown after;
+    IN_PadSnapshot(&after);
+    for (int player = 0; player < IN_PLAYERS; ++player)
+        players[player].pending |= (uint16_t)(after.down[player] & ~before->down[player]);
+}
+
+/**
+ * Drops every latched pad edge, so keys typed into the console or a menu never reach the game.
+ */
+void IN_PadClearPending(void)
+{
+    for (int player = 0; player < IN_PLAYERS; ++player)
+        players[player].pending = 0;
+}
 
 /**
  * Tells the readers that a new frame of events began.
@@ -218,6 +258,8 @@ int IN_PadRead(int player, IN_PadFrame *frame)
     for (size_t i = 0; i < sizeof button_bits / sizeof button_bits[0]; ++i)
         if (motech_input_action_down(map, ids->action[player][button_bits[i].target]))
             buttons |= (uint16_t)button_bits[i].bit;
+    buttons |= state->pending;
+    state->pending = 0;
     if (player == 0 && fresh) {
         buttons |= wheel_notches > 0 ? IN_PAD_LEFT : 0;
         buttons |= wheel_notches < 0 ? IN_PAD_RIGHT : 0;

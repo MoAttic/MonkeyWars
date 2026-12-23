@@ -16,6 +16,7 @@
 #include "in_log.h"
 #include "in_pad.h"
 #include "in_plugin.h"
+#include "in_touch.h"
 #include "in_tune.h"
 #include "motech/engine.h"
 #include "sys/sys_engine.h"
@@ -244,6 +245,8 @@ static MoTechConsole *console(void)
  */
 void IN_SdlEvent(const SDL_Event *event)
 {
+    if (IN_TouchEvent(event))
+        return;
     switch (event->type) {
     case SDL_EVENT_KEY_DOWN:
     case SDL_EVENT_KEY_UP: {

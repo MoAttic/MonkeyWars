@@ -48,6 +48,18 @@ int R_FrameBegin(uint32_t width, uint32_t height);
 int R_FrameReplay(uint32_t width, uint32_t height);
 
 /**
+ * Sets the late latch camera offset of the open frame: the turn of the view since the world of the frame was built. The
+ * offset is applied when the frame is finished, to a copy of every perspective pass that is not the weapon pass, as a shift
+ * of the clip space by the focal scale of that pass, so the recorded world and the passes a replay keeps stay as they were
+ * built and nothing is rebuilt. Orthographic passes, the HUD and the 2D draws do not move. Each frame holds its own offset:
+ * a frame begun or replayed starts with none, and the offset is spent when the frame ends.
+ * @param yaw Turn to the right in radians. The world moves left on screen.
+ * @param pitch Turn up in radians. The world moves down on screen.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame, for a value that is not finite or a turn of 1.5 radians or more.
+ */
+int R_FrameLatch(double yaw, double pitch);
+
+/**
  * Tells whether R_FrameReplay can begin a frame: a frame finished through end_frame, with or without native passes, and
  * no frame is open.
  * @return True when a replay can begin.

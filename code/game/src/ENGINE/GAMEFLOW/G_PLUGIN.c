@@ -2,8 +2,10 @@
  * @module MonkeyWars GameMod plugin: the MoTechGameModApi table and its five callbacks.
  *
  * G_Tick runs one retrace of the cartridge synchronously on the simulation thread and, every second retrace, builds a
- * cartridge frame and records it through R_FrameBegin and the R_Hud passes. G_Render finishes the frame that tick recorded with R_FrameEnd and publishes it. Asset reads run as Sys_Jobs jobs and complete on the
- * simulation thread inside G_Tick.
+ * cartridge frame and records it through R_FrameBegin and the R_Hud passes. G_Render presents on every render call: it
+ * reads the picture window of the call, latches the turn of the view since the last tick onto the open frame and
+ * publishes it, so a render with no new built frame still shows a fresh picture. Asset reads run as Sys_Jobs jobs and
+ * complete on the simulation thread inside G_Tick.
  */
 #include <math.h>
 #include <stdarg.h>
@@ -12,8 +14,10 @@
 #include <stdlib.h>
 
 #include "game/g_public.h"
+#include "input/in_look.h"
 #include "input/in_plugin.h"
 #include "motech/input.h"
+#include "motech/interp.h"
 #include "motech/plugin.h"
 #include "motech/status.h"
 #include "renderer/r_plugin.h"
@@ -35,6 +39,9 @@ typedef struct GameModule {
     uint32_t retracesPerTick;
     uint64_t renderedFrames;
     bool builtFrame; /* the last tick built a cartridge frame */
+    double fixedDt;  /* seconds of one engine tick, from the last tick */
+    double lastPictureSeconds; /* engine clock at the last render call, or the first when none ran */
+    bool havePicture;          /* a render call has read the clock */
 } GameModule;
 
 static GameModule s_module;
@@ -100,6 +107,7 @@ int G_Init(void *self, const MoTechHost *host) {
 
 void G_Tick(void *self, double fixed_dt) {
     GameModule *module = self;
+    module->fixedDt = fixed_dt;
     module->retracesPerTick = Game_TickRetraces(fixed_dt);
     Cache_PumpLoads();
     module->builtFrame = Game_Tick(&g_gameSession, module->retracesPerTick);
@@ -125,10 +133,37 @@ double G_FramePhase(double alpha) {
 
 void G_Render(void *self, double alpha) {
     GameModule *module = self;
+    if (!(module->fixedDt > 0.0)) {
+        return; /* no tick has run, so no frame was built and none is open */
+    }
+    /* The window of this picture: the seconds since the last one, and the alpha the tick accumulator leaves. A clock that
+     * went back, a tick of no length or an alpha outside 0 to 1 is a defect of the loop, never a value to repair. */
+    const double now = module->host->clock(module->host);
+    if (!module->havePicture) {
+        module->havePicture = true;
+        module->lastPictureSeconds = now;
+    }
+    MoTechInterpPictureWindow window;
+    if (motech_interp_picture_window(module->lastPictureSeconds, now, alpha * module->fixedDt, module->fixedDt,
+                                     &window) != MOTECH_OK) {
+        G_Fatal("render picture window refused: clock %.6f then %.6f, tick %.6f, alpha %.6f", module->lastPictureSeconds, now,
+                module->fixedDt, alpha);
+    }
+    module->lastPictureSeconds = now;
+    /* Before the first built frame, and after the target size changed, no frame is open and there is nothing to present:
+     * the next built frame draws the new target. Any other render presents. */
     if (!Hud_FrameIsOpen()) {
         return;
     }
-    Hud_FramePublish(++module->renderedFrames, alpha);
+    /* Late latch: the turn of the view since the last tick is put on the frame at present, on top of the world as built. */
+    NativeMouseLook turn;
+    if (IN_LookLatePrimary(&turn, window.alpha) != 0) {
+        const int latched = R_FrameLatch(turn.x, turn.y);
+        if (latched != MOTECH_OK) {
+            G_Fatal("the late latch turn %.6f, %.6f was refused with status %d", turn.x, turn.y, latched);
+        }
+    }
+    Hud_FramePublish(++module->renderedFrames, window.alpha);
 }
 
 void G_OnInput(void *self, const MoTechInputEvent *event) {

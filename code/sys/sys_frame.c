@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "motech/interp.h"
 #include "motech/status.h"
 #include "sys_crash.h"
 #include "sys_cvars.h"
@@ -17,6 +18,9 @@
 #include "sys_public.h"
 
 enum { SYS_ASPECT_MAX = 4, SYS_PAUSED_POLL_NS = 50000000 };
+
+/** The rate the cartridge authors its frames at, in frames a second. */
+#define SYS_AUTHORED_HZ 30.0
 
 static atomic_bool quit_requested;
 static bool window_open;
@@ -299,18 +303,16 @@ void Sys_FrameClose(void) {
 }
 
 /**
- * Picks the pictures a second the loop paces to. Without the unlock one picture shows per simulation tick. With it the
- * cap policy decides, and a vsync swap that waits for the display paces itself.
+ * Picks the pictures a second the loop paces to. Every render presents a picture, so the simulation rate never caps the
+ * pictures. With the unlock the cap policy decides. Without it the display rate does. A vsync swap that waits for the
+ * display paces itself.
  *
- * @param fixed_hz Simulation rate of the engine.
  * @return Pictures a second, or 0 for no wait.
  */
-static unsigned cap_hz(double fixed_hz) {
-    if (!present_now.unlock)
-        return (unsigned)lround(fixed_hz);
-    if (present_now.cap_policy == SYS_CAP_FIXED)
+static unsigned cap_hz(void) {
+    if (present_now.unlock && present_now.cap_policy == SYS_CAP_FIXED)
         return present_now.cap_hz;
-    if (present_now.cap_policy == SYS_CAP_MAX || present_now.vsync)
+    if ((present_now.unlock && present_now.cap_policy == SYS_CAP_MAX) || present_now.vsync)
         return 0;
     SysFrameCaps caps;
     if (!Sys_FrameCaps(&caps) || !(caps.refresh_hz > 0.0f))
@@ -347,6 +349,9 @@ int Sys_FrameRun(MoTechEngine *engine) {
     const double fixed_dt = motech_engine_fixed_dt(engine);
     const double fixed_hz = 1.0 / fixed_dt;
     uint64_t deadline = 0;
+    uint64_t ticks_total = 0; /* simulation ticks since the loop started */
+    uint64_t authored_total = 0; /* authored frames that came due over those ticks */
+    double previous_seconds = (double)Sys_Nanoseconds() / 1e9;
     int result = MOTECH_OK;
     Sys_CrashSetActivity("running");
     if (hooks.live_open)
@@ -390,6 +395,25 @@ int Sys_FrameRun(MoTechEngine *engine) {
             result = ticks;
             break;
         }
+        /* The authored cadence stands on the ticks alone: the frames due follow the tick count and never the render count,
+         * so a render at any rate neither caps the cartridge nor speeds it up. A picture then follows every frame. */
+        ticks_total += (uint64_t)ticks;
+        uint64_t authored_due = 0;
+        int cadence = motech_interp_cadence_due(fixed_hz, SYS_AUTHORED_HZ, ticks_total, authored_total, &authored_due);
+        MoTechInterpPictureWindow window;
+        if (cadence == MOTECH_OK) {
+            authored_total += authored_due;
+            const double now_seconds = (double)Sys_Nanoseconds() / 1e9;
+            cadence = motech_interp_picture_window(previous_seconds, now_seconds, motech_engine_alpha(engine) * fixed_dt,
+                                                   fixed_dt, &window);
+            previous_seconds = now_seconds;
+            (void)window; /* the call is the check of the clock and the alpha, and the render reads its own window */
+        }
+        if (cadence != MOTECH_OK) {
+            fprintf(stderr, "frame: the picture cadence is refused: %s\n", motech_status_name(cadence));
+            result = cadence;
+            break;
+        }
         if (hooks.picture)
             hooks.picture(ticks == 0);
         if (hooks.simulated) {
@@ -399,7 +423,7 @@ int Sys_FrameRun(MoTechEngine *engine) {
                 hooks.simulated(0);
         }
         Sys_CrashFrame();
-        deadline = speed == 0u ? 0 : pace(deadline, cap_hz(fixed_hz));
+        deadline = speed == 0u ? 0 : pace(deadline, cap_hz());
     }
     if (hooks.live_close)
         hooks.live_close();

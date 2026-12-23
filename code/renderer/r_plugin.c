@@ -25,6 +25,9 @@
 /** Name the plugin registers under. */
 #define R_PLUGIN_NAME "monkeywars.renderer"
 
+/** A late latch turn must stay under this many radians, where the tangent of the turn is still a usable shift. */
+#define R_PLUGIN_LATCH_LIMIT 1.5
+
 /** Clip depth every 2D draw uses. Depth test and write are off, so the value only has to be inside 0..1. */
 #define R_PLUGIN_DEPTH 0.0f
 
@@ -63,6 +66,8 @@ static struct {
     R_CommandList commands;
     R_FramePacket packet;
     bool replayable; /* the last frame finished through end_frame, with or without native passes, for R_FrameReplay */
+    bool latched; /* the open frame holds a late latch camera offset */
+    double latch_yaw, latch_pitch; /* the offset in radians, spent when the frame ends */
 } frame;
 
 /**
@@ -523,8 +528,45 @@ int R_FrameBegin(uint32_t width, uint32_t height) {
     frame.clear = (MoTechColor){0, 0, 0, 0};
     frame.viewport = (MoTechViewport){0, 0, 0, 0};
     frame.camera = (MoTechCamera){0.0f, 0.0f, 1.0f};
+    frame.latched = false;
     frame.in_frame = true;
     return MOTECH_OK;
+}
+
+int R_FrameLatch(double yaw, double pitch) {
+    if (need_frame() != MOTECH_OK)
+        return MOTECH_ERR_INVALID;
+    if (!isfinite(yaw) || !isfinite(pitch) || fabs(yaw) >= R_PLUGIN_LATCH_LIMIT || fabs(pitch) >= R_PLUGIN_LATCH_LIMIT)
+        return fail(MOTECH_ERR_INVALID, "the late latch offset is not a finite turn under 1.5 radians");
+    frame.latched = true;
+    frame.latch_yaw = yaw;
+    frame.latch_pitch = pitch;
+    return MOTECH_OK;
+}
+
+/**
+ * Shifts a perspective pass by the late latch offset of the frame. The pass is the caller's copy: the recorded pass that a
+ * replay keeps is never written.
+ *
+ * @param pass Copy of a recorded pass.
+ */
+static void latch_pass(R_Pass *pass) {
+    float *m = pass->projection.matrix;
+    /* Row 3 gives the clip w. A perspective pass has depth in it. An orthographic pass, a 2D pass and the weapon, which
+     * rides the camera, hold the view as it was. */
+    const double w = sqrt((double)m[3] * m[3] + (double)m[7] * m[7] + (double)m[11] * m[11]);
+    if (!frame.latched || pass->weapon_pass || !pass->has_mesh || !(w > 0.0))
+        return;
+    /* The first two rows have the focal scale of the lens times the rigid view, so their length over the length of row 3
+     * is the scale in clip units for one unit of tangent, whatever scale the model carries. */
+    const double fx = sqrt((double)m[0] * m[0] + (double)m[4] * m[4] + (double)m[8] * m[8]) / w;
+    const double fy = sqrt((double)m[1] * m[1] + (double)m[5] * m[5] + (double)m[9] * m[9]) / w;
+    const float dx = (float)(-fx * tan(frame.latch_yaw));
+    const float dy = (float)(-fy * tan(frame.latch_pitch));
+    for (size_t column = 0; column < 4; ++column) {
+        m[column * 4 + 0] += dx * m[column * 4 + 3];
+        m[column * 4 + 1] += dy * m[column * 4 + 3];
+    }
 }
 
 bool R_FrameReplayable(void) {
@@ -542,6 +584,7 @@ int R_FrameReplay(uint32_t width, uint32_t height) {
     frame.clear = (MoTechColor){0, 0, 0, 0};
     frame.viewport = (MoTechViewport){0, 0, 0, 0};
     frame.camera = (MoTechCamera){0.0f, 0.0f, 1.0f};
+    frame.latched = false;
     frame.in_frame = true;
     return MOTECH_OK;
 }
@@ -610,7 +653,10 @@ static int build_commands(void) {
             frame.passes[i].mesh.textures = frame.build.table;
             frame.passes[i].mesh.texture_count = frame.build.table_count;
         }
-        if (!R_SubmitPass(&frame.commands, &frame.passes[i]))
+        /* The late latch shifts a copy: the recorded pass stays as built, so a replay latches its own offset. */
+        R_Pass shown = frame.passes[i];
+        latch_pass(&shown);
+        if (!R_SubmitPass(&frame.commands, &shown))
             return fail(MOTECH_ERR_CONTRACT, "a native pass was refused by the command list");
     }
     const int flushed = flush_batch();
@@ -663,6 +709,7 @@ int R_FrameEnd(R_FramePacket *packet) {
         return fail(MOTECH_ERR_INVALID, "no packet to finish the frame into");
     int status = build_commands();
     frame.in_frame = false;
+    frame.latched = false;
     if (status == MOTECH_OK && !R_FramePacketCapture(packet, &frame.commands, R_TEXELS_BORROW))
         status = fail(MOTECH_ERR_NOMEM, "no memory to capture the frame packet");
     drop_recording();
@@ -880,6 +927,7 @@ static int api_end_frame(void *self) {
         return MOTECH_ERR_INVALID;
     const int built = build_commands();
     frame.in_frame = false;
+    frame.latched = false;
     int status = built;
     if (built == MOTECH_OK) {
         if (!frame.sys->render(&frame.commands))

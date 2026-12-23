@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "motech/interp.h"
 #include "motech/status.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_hud.h"
@@ -199,7 +200,10 @@ static void frameSeal(void) {
 
 void Hud_FramePublish(uint64_t tick, double alpha) {
     (void)tick;
-    (void)alpha;
+    /* Every present is a picture at an alpha of the tick: a value outside 0 to 1 is a defect of the loop, never clamped. */
+    if (!motech_interp_alpha_valid(alpha)) {
+        G_Fatal("a picture is published at the alpha %f, outside 0 to 1", alpha);
+    }
     frameSeal();
     s_frameOpen = false;
     /* The renderer draws the finished frame and presents it, on its own render thread when r_smp is on. */

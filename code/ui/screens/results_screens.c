@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "ui/screens/rom_text.h"
 #include "ui/screens/results_screens.h"
 #include "ui/ui_screen.h"
 
@@ -100,16 +101,16 @@ static const char *results_text(void *state, const char *key) {
         return "Next Game";
     }
     if (strcmp(key, "results.pak") == 0) {
-        return "Controller Pak";
+        return RomText(ROM_TEXT_CONTROLLER_PAK);
     }
     if (strcmp(key, "results.exit") == 0) {
-        return "Exit";
+        return RomText(ROM_TEXT_QUIT_GAME);
     }
     if (strcmp(key, "results.continue") == 0) {
-        return "Continue";
+        return RomText(ROM_TEXT_CONTINUE);
     }
     if (strcmp(key, "results.back") == 0) {
-        return "Back";
+        return RomText(ROM_TEXT_GO_BACK);
     }
     if (strcmp(key, "results.countdown") == 0) {
         if (s_countdown_seconds < 0) {

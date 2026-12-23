@@ -85,6 +85,14 @@ int S_MusicTrack(uint32_t track, float gain, bool loop) {
 
 uint8_t IN_PadPresence(void) { return (uint8_t)pads; }
 
+/* The Badges counts: player p reads kills 100 p + 1, deaths 100 p + 2, wins 100 p + 3, medals 10 p + 4. */
+int G_BadgesStat(int player, int stat, int *value) {
+    if (!value || player < 0 || player >= BADGES_PLAYERS || stat < BADGES_STAT_KILLS || stat > BADGES_STAT_MEDALS)
+        return MOTECH_ERR_INVALID;
+    *value = stat == BADGES_STAT_MEDALS ? 10 * player + 4 : 100 * player + 1 + stat;
+    return MOTECH_OK;
+}
+
 /* A fresh world with exactly one screen up. */
 static void stand_on(int owner, int mode) {
     open_count = 0;
@@ -114,11 +122,11 @@ static int walk(const UI_ScreenDef *def, const MwuiNode *node, int *rows) {
 }
 
 static void trees(void) {
-    static const int owners[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS, TRIALS_OWNER_SUBMENU,
+    static const int owners[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS, BADGES_OWNER, TRIALS_OWNER_SUBMENU,
                                  TRIALS_OWNER_NOTICE};
     char why[96] = "";
     UI_ScreensTrials();
-    check(def_count == 4, "four Trials screens register, and no player stats or profile reset screen");
+    check(def_count == 5, "four Trials screens and the Badges screen register, and no profile reset screen");
     for (int i = 0; i < def_count; ++i) {
         int focus = 0, rows = 0;
         char line[160];
@@ -156,10 +164,8 @@ static void moves(void) {
     stand_on(TRIALS_OWNER_OPTIONS, 2);
     check(act(15, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER, "options back opens character select");
     stand_on(TRIALS_OWNER_CATALOG, 0);
-    check(act(10, MWUI_ACT_ACTIVATE, 16, 0) == MOTECH_ERR_NOT_FOUND,
-          "the player stats screen 16 and the profile reset screen 30 are not Trials screens");
-    check(act(16, MWUI_ACT_BACK, 0, 0) == MOTECH_ERR_NOT_FOUND && act(30, MWUI_ACT_BACK, 0, 0) == MOTECH_ERR_NOT_FOUND,
-          "no Trials action answers screen 16 or screen 30");
+    check(act(10, MWUI_ACT_ACTIVATE, 16, 0) == MOTECH_ERR_NOT_FOUND, "the catalog does not own node 16");
+    check(act(30, MWUI_ACT_BACK, 0, 0) == MOTECH_ERR_NOT_FOUND, "no Trials action answers the profile reset screen 30");
 
     stand_on(TRIALS_OWNER_SUBMENU, 0);
     check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_ONE_PLAYER, 0) == MOTECH_OK && top() == PAK_PROFILE &&
@@ -180,6 +186,66 @@ static void moves(void) {
     check(sounds == 0, "no Trials move plays an audio event");
 }
 
+static const UI_ScreenDef *def_of(int owner) {
+    for (int i = 0; i < def_count; ++i)
+        if (defs[i].owner == owner) return &defs[i];
+    return nullptr;
+}
+
+/* The words of one key of the Badges screen, empty when the screen or the key is missing. */
+static const char *badge_words(const char *key) {
+    const UI_ScreenDef *def = def_of(BADGES_OWNER);
+    const char *words = def ? def->text(def->state, key) : nullptr;
+    return words ? words : "";
+}
+
+/* Screen 16 is the cartridge's Badges screen: never blank, never an invented panel, every label a ROM string. */
+static void badges(void) {
+    static const char *const keys[] = {"badges.players", "badges.player", "badges.kills", "badges.deaths", "badges.wins",
+                                       "badges.medals"};
+    const UI_ScreenDef *def = def_of(BADGES_OWNER);
+    int focus = 0;
+    const MwuiNode *root = def ? def->build(def->state, &focus) : nullptr;
+    check(root && root->child_count == 6 && focus == BADGES_ID_PLAYER, "Badges opens a tree of six rows on the player row");
+    check(def && def->backdrop == UI_BACKDROP_ROCK && strcmp(def->name, "Badges") == 0, "Badges is a rock page named Badges");
+
+    stand_on(BADGES_OWNER, 0);
+    for (int player = -1; G_BadgesChoices(&player) == MOTECH_OK && player != 0;)
+        (void)act(BADGES_OWNER, MWUI_ACT_ACTIVATE, BADGES_ID_PLAYER, 0);
+    check(strcmp(badge_words("badges.players"), "PLAYERS =") == 0 && strcmp(badge_words("badges.player"), "1") == 0,
+          "the player row reads the cartridge PLAYERS = and player 1");
+    check(strcmp(badge_words("badges.kills"), "KILLS 1") == 0 && strcmp(badge_words("badges.deaths"), "DEATHS 2") == 0 &&
+              strcmp(badge_words("badges.wins"), "WINS 3") == 0 && strcmp(badge_words("badges.medals"), "MEDALS 4/50") == 0,
+          "player 1 shows the KILLS, DEATHS, WINS and MEDALS out of 50 of the cartridge");
+    for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i) {
+        const char *words = badge_words(keys[i]);
+        int lower = 0;
+        for (const char *c = words; *c; ++c) lower += *c >= 'a' && *c <= 'z';
+        check(words[0] && !lower, "a Badges word is present and drawn in capitals");
+    }
+    check(def_of(BADGES_OWNER)->text(nullptr, "badges.kills.today") == nullptr &&
+              def_of(BADGES_OWNER)->text(nullptr, "badges.icons") == nullptr,
+          "an invented Badges key resolves to no word");
+
+    check(act(BADGES_OWNER, MWUI_ACT_ACTIVATE, BADGES_ID_PLAYER, 0) == MOTECH_OK &&
+              strcmp(badge_words("badges.player"), "2") == 0 && strcmp(badge_words("badges.kills"), "KILLS 101") == 0,
+          "the player row steps to player 2 and their kills");
+    check(act(BADGES_OWNER, MWUI_ACT_ADJUST, BADGES_ID_PLAYER, -1) == MOTECH_OK &&
+              strcmp(badge_words("badges.player"), "1") == 0,
+          "adjusting down steps back to player 1");
+    check(act(BADGES_OWNER, MWUI_ACT_ADJUST, BADGES_ID_PLAYER, -1) == MOTECH_OK &&
+              strcmp(badge_words("badges.player"), "4") == 0 && strcmp(badge_words("badges.medals"), "MEDALS 34/50") == 0,
+          "adjusting down from player 1 wraps to player 4");
+    for (int i = 0; i < 4; ++i) (void)act(BADGES_OWNER, MWUI_ACT_ACTIVATE, BADGES_ID_PLAYER, 0);
+    check(act(BADGES_OWNER, MWUI_ACT_ACTIVATE, 9999, 0) == MOTECH_ERR_NOT_FOUND, "Badges refuses an id it does not own");
+    check(act(BADGES_OWNER, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN && open_count == 1,
+          "Badges back opens the main menu");
+    stand_on(BADGES_OWNER, 0);
+    check(act(BADGES_OWNER, MWUI_ACT_ACTIVATE, TRIALS_ID_BACK, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN,
+          "the Badges back row opens the main menu");
+    check(sounds == 0, "no Badges move plays an audio event");
+}
+
 static void refusals(void) {
     const MwuiAction action = {.kind = MWUI_ACT_ACTIVATE, .id = TRIALS_ID_BACK};
     check(G_MenuTrialsAction(TRIALS_OWNER_CATALOG, nullptr) == MOTECH_ERR_INVALID, "a missing action is invalid");
@@ -193,6 +259,7 @@ int main(void) {
     trees();
     backdrops();
     moves();
+    badges();
     refusals();
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

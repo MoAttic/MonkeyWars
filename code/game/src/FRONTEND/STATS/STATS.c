@@ -6,6 +6,49 @@
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileSlotIndices ((s8 (*)[400])ProfilePlayerBytes())
 
+#include "motech/status.h"
+#include "ui/screens/trials_screens.h"
+
+/** Bytes of one player's profile record, and where its win count and achievement bits sit in it. */
+constexpr int PROFILE_RECORD_BYTES = 400;
+constexpr int PROFILE_WINS_OFFSET = 0x70;
+constexpr int PROFILE_MEDAL_BITS_OFFSET = 0x4A;
+
+/**
+ * Reads one accumulated count of one local player for the Badges screen.
+ * @param player Local player slot, 0 to BADGES_PLAYERS minus one.
+ * @param stat BADGES_STAT_KILLS, BADGES_STAT_DEATHS, BADGES_STAT_WINS or BADGES_STAT_MEDALS.
+ * @param value Receives the count.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a slot, statistic or destination out of range.
+ */
+int G_BadgesStat(int player, int stat, int *value) {
+    if (!value || player < 0 || player >= BADGES_PLAYERS) {
+        return MOTECH_ERR_INVALID;
+    }
+    const unsigned char *record = ProfileStorage() + PROFILE_RECORD_BYTES * player;
+    switch (stat) {
+    case BADGES_STAT_KILLS:
+        *value = g_playerStatisticsAccumulatedKills[player][0];
+        return MOTECH_OK;
+    case BADGES_STAT_DEATHS:
+        *value = g_playerStatisticsAccumulatedDeaths[player][0];
+        return MOTECH_OK;
+    case BADGES_STAT_WINS:
+        *value = *(const s32 *)(record + PROFILE_WINS_OFFSET);
+        return MOTECH_OK;
+    case BADGES_STAT_MEDALS: {
+        int medals = 0;
+        for (int bit = 0; bit < BADGES_MEDAL_TOTAL; bit++) {
+            medals += (record[PROFILE_MEDAL_BITS_OFFSET + bit / 8] >> (bit % 8)) & 1;
+        }
+        *value = medals;
+        return MOTECH_OK;
+    }
+    default:
+        return MOTECH_ERR_INVALID;
+    }
+}
+
 /* Adds the current record's deltas to both running totals of each player still in play, capping each at 99999. */
 void Frontend_AccumulatePlayerStatistics(void) {
     s32 playerIndex;

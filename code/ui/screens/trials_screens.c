@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The trial catalog, trial options, Trials submenu and Trials notice screens as UI_Scene trees registered into
- * the screen registry. Screen 16 is the cartridge's Badges screen and has no tree here.
+ * @module The trial catalog, trial options, Trials submenu, Trials notice and Badges screens as UI_Scene trees
+ * registered into the screen registry. Screen 16 is the cartridge's Badges screen that Player Stats opens: the player
+ * the page shows and her KILLS, DEATHS, WINS and MEDALS out of 50, every label a cartridge string.
  */
 #include <stdbool.h>
 #include <stdio.h>
@@ -59,6 +60,28 @@ static const MwuiNode notice_children[] = {
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_OK, .text_key = "trials.ok"},
 };
 static const MwuiNode notice_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(notice_children)};
+
+static const MwuiNode badges_children[] = {
+    {.kind = MWUI_CHOICE, .id = BADGES_ID_PLAYER, .text_key = "badges.players", .value_key = "badges.player"},
+    {.kind = MWUI_LABEL, .text_key = "badges.kills"},
+    {.kind = MWUI_LABEL, .text_key = "badges.deaths"},
+    {.kind = MWUI_LABEL, .text_key = "badges.wins"},
+    {.kind = MWUI_LABEL, .text_key = "badges.medals"},
+    {.kind = MWUI_BUTTON, .id = TRIALS_ID_BACK, .text_key = "trials.back"},
+};
+static const MwuiNode badges_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(badges_children)};
+
+/**
+ * Gives the Badges tree and focuses the player row.
+ * @param state Unused.
+ * @param focus_id Receives the first focused node id.
+ * @return The constant root.
+ */
+static const MwuiNode *trials_build_badges(void *state, int *focus_id) {
+    (void)state;
+    *focus_id = BADGES_ID_PLAYER;
+    return &badges_root;
+}
 
 /**
  * Gives the catalog tree and focuses the first trial.
@@ -123,6 +146,49 @@ static const char *trials_format(const char *format, int number) {
     return slot;
 }
 
+/**
+ * Words of one Badges key: the cartridge label with the live count of the player the page shows.
+ * @param key Text key of a node.
+ * @return The words, or nullptr for a key the Badges page does not own or a count the game refuses.
+ */
+static const char *badges_text(const char *key) {
+    static char ring[TRIALS_TEXT_SLOTS][TRIALS_TEXT_SIZE];
+    static int next;
+    static const struct {
+        const char *key;
+        int rom_id;
+        int stat;
+    } rows[] = {{"badges.kills", ROM_TEXT_KILLS, BADGES_STAT_KILLS},
+                {"badges.deaths", ROM_TEXT_DEATHS, BADGES_STAT_DEATHS},
+                {"badges.wins", ROM_TEXT_WINS, BADGES_STAT_WINS},
+                {"badges.medals", ROM_TEXT_MEDALS, BADGES_STAT_MEDALS}};
+    int player = 0;
+    if (G_BadgesChoices(&player) != MOTECH_OK) {
+        return nullptr;
+    }
+    if (strcmp(key, "badges.players") == 0) {
+        return RomText(ROM_TEXT_PLAYERS_EQ);
+    }
+    if (strcmp(key, "badges.player") == 0) {
+        return trials_format("%d", player + 1);
+    }
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+        int value = 0;
+        if (strcmp(key, rows[i].key) != 0) {
+            continue;
+        }
+        if (G_BadgesStat(player, rows[i].stat, &value) != MOTECH_OK) {
+            return nullptr;
+        }
+        char *slot = ring[next];
+        next = (next + 1) % TRIALS_TEXT_SLOTS;
+        (void)snprintf(slot, TRIALS_TEXT_SIZE, "%s %d%s", RomText(rows[i].rom_id), value,
+                       rows[i].stat == BADGES_STAT_MEDALS ? RomText(ROM_TEXT_OUT_OF_50) : "");
+        return slot;
+    }
+    return nullptr;
+}
+
 /** One fixed word of a key. */
 typedef struct TrialsWord {
     const char *key;
@@ -160,6 +226,9 @@ static const char *trials_text(void *state, const char *key) {
             return trials_format("Trial %d", i + 1);
         }
     }
+    if (strncmp(key, "badges.", 7) == 0) {
+        return badges_text(key);
+    }
     if (G_TrialsChoices(&level) != MOTECH_OK) {
         return nullptr;
     }
@@ -173,6 +242,8 @@ static const UI_ScreenDef trials_defs[] = {
      .build = trials_build_catalog, .text = trials_text},
     {.owner = TRIALS_OWNER_OPTIONS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
      .name = "Trial map and options", .build = trials_build_options, .text = trials_text},
+    {.owner = BADGES_OWNER, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Badges",
+     .build = trials_build_badges, .text = trials_text},
     {.owner = TRIALS_OWNER_SUBMENU, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trials",
      .build = trials_build_submenu, .text = trials_text},
     {.owner = TRIALS_OWNER_NOTICE, .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_NOTICE,

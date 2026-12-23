@@ -22,6 +22,8 @@ constexpr int TRIALS_SETTINGS_PRESET_BYTE = 13;
 constexpr int TRIALS_PRESET_FIRST = 1;
 
 static int trials_level;
+/** The player the Badges screen shows. */
+static int badges_player;
 
 /**
  * Closes one screen and opens another.
@@ -132,6 +134,23 @@ static int trials_notice(const MwuiAction *action) {
 }
 
 /**
+ * Answers the Badges screen: the player row steps through the four players, back leaves for the main menu.
+ * @param action Solved menu action.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int trials_badges(const MwuiAction *action) {
+    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_BACK)) {
+        return trials_go(BADGES_OWNER, TRIALS_NEXT_MAIN);
+    }
+    if (action->id == BADGES_ID_PLAYER && (action->kind == MWUI_ACT_ACTIVATE || action->kind == MWUI_ACT_ADJUST)) {
+        const int step = action->kind == MWUI_ACT_ADJUST && action->delta < 0 ? BADGES_PLAYERS - 1 : 1;
+        badges_player = (badges_player + step) % BADGES_PLAYERS;
+        return UI_ScreenRefresh(BADGES_OWNER);
+    }
+    return action->kind == MWUI_ACT_FOCUS || action->kind == MWUI_ACT_NONE ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+}
+
+/**
  * Answers one action of a trials screen.
  * @param owner Screen owner id, one of the TRIALS_OWNER values.
  * @param action Solved menu action.
@@ -151,9 +170,24 @@ int G_MenuTrialsAction(int owner, const MwuiAction *action) {
         return trials_submenu(action);
     case TRIALS_OWNER_NOTICE:
         return trials_notice(action);
+    case BADGES_OWNER:
+        return trials_badges(action);
     default:
         return MOTECH_ERR_NOT_FOUND;
     }
+}
+
+/**
+ * Reads the player the Badges screen shows.
+ * @param player Receives the player slot.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a missing destination.
+ */
+int G_BadgesChoices(int *player) {
+    if (!player) {
+        return MOTECH_ERR_INVALID;
+    }
+    *player = badges_player;
+    return MOTECH_OK;
 }
 
 /**

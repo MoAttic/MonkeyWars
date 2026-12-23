@@ -97,7 +97,7 @@ static inline const MwuiScreen *screen_find(int owner)
         {13, "Volume sliders", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
         {14, "Match menu", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
         {15, "Trial map and options", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
-        {16, "Player stats and selection", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
+        {16, "Badges", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {17, "Post match results", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {18, "Results model preview", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {19, "Controller Pak and profiles", BACKDROP_ROCK, PAUSE_NONE,

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ui/screens/rom_text.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_screen.h"
 
@@ -16,27 +17,28 @@
 /** The words of the title screens. Image nodes name pictures, not words, and have no entry. */
 static const struct {
     const char *key;
-    const char *words;
+    int rom_id;        /* the cartridge string, or 0 for a port notice the cartridge has no words for */
+    const char *words; /* the port notice, only when rom_id is 0 */
 } words_table[] = {
-    {"legal_text", "MonkeyWars is a fan project and is not affiliated with the original rights holders."},
-    {"continue", "Continue"},
-    {"press_any_button", "PRESS ANY BUTTON"},
-    {"arcade_mode", "Arcade Mode"},
-    {"trials", "Enter Trials"},
-    {"stats", "Player Stats"},
-    {"options", "Options"},
-    {"quit_game", "Quit Game"},
-    {"cheats", "Cheats"},
-    {"settings", "Settings"},
-    {"player_profiles", "Player Profiles"},
-    {"game_profiles", "Game Profiles"},
-    {"pak_notes", "Pak Notes"},
-    {"copy_notes", "Copy Notes"},
-    {"delete_notes", "Delete Notes"},
-    {"reset_question", "Reset the played levels?"},
-    {"reset", "Reset"},
-    {"keep", "Keep"},
-    {"back", "Back"},
+    {"legal_text", 0, "MonkeyWars is a fan project and is not affiliated with the original rights holders."},
+    {"continue", ROM_TEXT_CONTINUE, nullptr},
+    {"press_any_button", 0, "PRESS ANY BUTTON"},
+    {"arcade_mode", ROM_TEXT_MULTIPLAYER, nullptr},
+    {"trials", 0, "ENTER TRIALS"},
+    {"stats", ROM_TEXT_PLAYER_STATS, nullptr},
+    {"options", ROM_TEXT_OPTIONS, nullptr},
+    {"quit_game", ROM_TEXT_QUIT_GAME, nullptr},
+    {"cheats", ROM_TEXT_CHEATS, nullptr},
+    {"settings", ROM_TEXT_OPTIONS, nullptr},
+    {"player_profiles", ROM_TEXT_CREATE_PLAYERS, nullptr},
+    {"game_profiles", ROM_TEXT_LOAD_PLAYERS, nullptr},
+    {"pak_notes", ROM_TEXT_MANAGE_PAK, nullptr},
+    {"copy_notes", ROM_TEXT_COPY_PLAYERS, nullptr},
+    {"delete_notes", ROM_TEXT_DELETE_PLAYERS, nullptr},
+    {"reset_question", 0, "RESET THE PLAYED LEVELS?"},
+    {"reset", ROM_TEXT_YES, nullptr},
+    {"keep", ROM_TEXT_NO, nullptr},
+    {"back", ROM_TEXT_GO_BACK, nullptr},
 };
 
 /**
@@ -52,7 +54,7 @@ static const char *title_words(void *state, const char *key) {
     }
     for (size_t i = 0; i < sizeof words_table / sizeof words_table[0]; ++i) {
         if (strcmp(words_table[i].key, key) == 0) {
-            return words_table[i].words;
+            return words_table[i].rom_id ? RomText(words_table[i].rom_id) : words_table[i].words;
         }
     }
     return NULL;

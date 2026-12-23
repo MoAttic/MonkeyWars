@@ -12,6 +12,7 @@
 #include "ui/mwui_menu.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
+#include "ui/screens/rom_text.h"
 #include "ui/screens/select_state.h"
 
 /** Design surface of the select screens, in design units. */
@@ -108,24 +109,25 @@ static const MwuiNode k_join_root = {.kind = MWUI_PANEL, .weight = 1.0f, MWUI_CH
 
 typedef struct {
     const char *key;
-    const char *text;
+    int rom_id;        /* the cartridge string, or 0 for a port label the cartridge has no words for */
+    const char *text;  /* the port label, only when rom_id is 0 */
 } SelectWord;
 
 static const SelectWord k_words[] = {
-    {"select.back", "Back"},
-    {"select.confirm", "Confirm"},
-    {"select.player.0", "Player 1"},
-    {"select.player.1", "Player 2"},
-    {"select.player.2", "Player 3"},
-    {"select.player.3", "Player 4"},
-    {"select.equip.column.0", "Armor"},
-    {"select.equip.column.1", "Utility"},
-    {"select.equip.column.2", "Primary weapon"},
-    {"select.equip.column.3", "Secondary weapon"},
-    {"select.equip.column.4", "Gadget"},
-    {"select.join.rank", "Bot rank"},
-    {"select.join.model", "Bot model"},
-    {"select.join.random", "Randomize"},
+    {"select.back", ROM_TEXT_GO_BACK, nullptr},
+    {"select.confirm", 0, "Confirm"},
+    {"select.player.0", ROM_TEXT_PLAYER_1, nullptr},
+    {"select.player.1", ROM_TEXT_PLAYER_2, nullptr},
+    {"select.player.2", ROM_TEXT_PLAYER_3, nullptr},
+    {"select.player.3", ROM_TEXT_PLAYER_4, nullptr},
+    {"select.equip.column.0", 0, "Armor"},
+    {"select.equip.column.1", 0, "Utility"},
+    {"select.equip.column.2", 0, "Primary weapon"},
+    {"select.equip.column.3", 0, "Secondary weapon"},
+    {"select.equip.column.4", 0, "Gadget"},
+    {"select.join.rank", 0, "Bot rank"},
+    {"select.join.model", 0, "Bot model"},
+    {"select.join.random", 0, "Randomize"},
 };
 
 /**
@@ -157,7 +159,7 @@ static const char *select_text(void *user, const char *key) {
     }
     for (size_t i = 0; i < sizeof(k_words) / sizeof(k_words[0]); i++) {
         if (strcmp(key, k_words[i].key) == 0) {
-            return k_words[i].text;
+            return k_words[i].rom_id ? RomText(k_words[i].rom_id) : k_words[i].text;
         }
     }
     int index = select_key_index(key, "select.name.", UI_SELECT_PLAYERS);

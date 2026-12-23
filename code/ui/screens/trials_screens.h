@@ -2,8 +2,8 @@
 /**
  * @module Node ids and the game side reads shared by the trials screens and G_MenuTrialsAction.
  *
- * The trial catalog (10), trial options (15), Trials submenu (20020) and Trials controller notice (20021) are UI_Scene
- * trees. The game answers their actions in
+ * The trial catalog (10), trial options (15), Badges (16), Trials submenu (20020) and Trials controller notice (20021)
+ * are UI_Scene trees. The game answers their actions in
  * code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
 #ifndef TRIALS_SCREENS_H
@@ -20,6 +20,16 @@ enum {
     TRIALS_OWNER_SUBMENU = 20020,
     TRIALS_OWNER_NOTICE = 20021
 };
+
+/** Owner id of the cartridge's Badges screen, the page Player Stats opens. */
+constexpr int BADGES_OWNER = 16;
+
+/** The counts the Badges screen reads for one player. */
+enum { BADGES_STAT_KILLS, BADGES_STAT_DEATHS, BADGES_STAT_WINS, BADGES_STAT_MEDALS };
+
+/** The players the Badges screen steps through, and the medals the cartridge counts out of. */
+constexpr int BADGES_PLAYERS = 4;
+constexpr int BADGES_MEDAL_TOTAL = 50;
 
 /** Screens the trials screens hand over to. Their trees belong to other slices. */
 enum {
@@ -39,6 +49,7 @@ enum {
     TRIALS_ID_ONE_PLAYER,
     TRIALS_ID_TWO_PLAYER,
     TRIALS_ID_OK,
+    BADGES_ID_PLAYER,
     TRIALS_ID_LEVEL_FIRST = 100
 };
 
@@ -49,6 +60,24 @@ enum {
  * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
 int G_TrialsChoices(int *level);
+
+/**
+ * Reads the player the Badges screen shows.
+ * @param player Receives the player slot, 0 to BADGES_PLAYERS minus one.
+ * @return MOTECH_OK or MOTECH_ERR_INVALID for a missing destination.
+ * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
+ */
+int G_BadgesChoices(int *player);
+
+/**
+ * Reads one accumulated count of one local player for the Badges screen.
+ * @param player Local player slot, 0 to BADGES_PLAYERS minus one.
+ * @param stat BADGES_STAT_KILLS, BADGES_STAT_DEATHS, BADGES_STAT_WINS or BADGES_STAT_MEDALS.
+ * @param value Receives the count.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a slot, statistic or destination out of range.
+ * @behavior Implemented by the game in code/game/src/FRONTEND/STATS/STATS.c.
+ */
+int G_BadgesStat(int player, int stat, int *value);
 
 #ifdef __cplusplus
 }

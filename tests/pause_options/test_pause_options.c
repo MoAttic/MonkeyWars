@@ -12,6 +12,7 @@
 #include "motech/status.h"
 #include "../test_check.h"
 #include "ui/screens/pause_ids.h"
+#include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
 
 enum { MAX_DEFS = 16, MAX_IDS = 32 };
@@ -358,6 +359,29 @@ static void cartridge_words(void) {
     Test_Check(strcmp(def->text(def->state, "pause.resume"), "RESUME GAME") == 0, "resume is the cartridge's RESUME GAME");
 }
 
+/** The cartridge ids the screen audit added read the exact US Rev 1 strings, in capitals, and an unknown id has none. */
+static void rom_ids_audit(void) {
+    static const struct {
+        int id;
+        const char *words;
+    } rom[] = {{ROM_TEXT_MULTIPLAYER, "MULTIPLAYER"}, {ROM_TEXT_PLAYER_STATS, "PLAYER STATS"},
+               {ROM_TEXT_BACK, "BACK"},               {ROM_TEXT_COPY_PLAYERS, "COPY PLAYERS"},
+               {ROM_TEXT_CREATE_PLAYERS, "CREATE PLAYERS"}, {ROM_TEXT_MANAGE_PAK, "MANAGE CONTROLLER PAK"},
+               {ROM_TEXT_LOAD_PLAYERS, "LOAD PLAYERS"}, {ROM_TEXT_DELETE_PLAYERS, "DELETE PLAYERS"},
+               {ROM_TEXT_CONTROLLER_PAK, "CONTROLLER PAK"}, {ROM_TEXT_CONTINUE, "CONTINUE"},
+               {ROM_TEXT_PLAYER_1, "PLAYER 1"},       {ROM_TEXT_PLAYER_2, "PLAYER 2"},
+               {ROM_TEXT_PLAYER_3, "PLAYER 3"},       {ROM_TEXT_PLAYER_4, "PLAYER 4"},
+               {ROM_TEXT_OUT_OF_50, "/50"},           {ROM_TEXT_DEATHS, "DEATHS"},
+               {ROM_TEXT_KILLS, "KILLS"},             {ROM_TEXT_MEDALS, "MEDALS"},
+               {ROM_TEXT_WINS, "WINS"},               {ROM_TEXT_FLAG_LIMIT, "FLAG LIMIT:"},
+               {ROM_TEXT_FRAG_LIMIT, "FRAG LIMIT:"},  {ROM_TEXT_TAG_LIMIT, "TAG LIMIT:"}};
+    for (size_t i = 0; i < sizeof rom / sizeof rom[0]; i++) {
+        const char *words = RomText(rom[i].id);
+        Test_Check(words && strcmp(words, rom[i].words) == 0, "a cartridge id reads its US Rev 1 string");
+    }
+    Test_Check(RomText(0) == nullptr && RomText(99999) == nullptr, "an id the archive does not hold has no words");
+}
+
 /** Every key of every screen resolves, every id is unique, and an unknown key is a missing word, never a default. */
 static void words_and_ids(void) {
     static const int owners[] = {1, 11, 14, 22, 23, 25, 31, 32};
@@ -426,6 +450,7 @@ int main(int argc, char **argv) {
         {"tab_pages", tab_pages},     {"gamma_level", gamma_level}, {"match_rows", match_rows},
         {"rules_locked", rules_locked}, {"words_and_ids", words_and_ids}, {"layout_fits", layout_fits},
         {"rumble_notice", rumble_notice}, {"cartridge_words", cartridge_words},
+        {"rom_ids_audit", rom_ids_audit},
     };
     if (argc != 2) {
         fprintf(stderr, "usage: test_pause_options <case>\n");

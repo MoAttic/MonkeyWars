@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "match_ids.h"
+#include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
 
 static MatchState match_state = {.players = 1};
@@ -125,21 +126,22 @@ static const MwuiNode *build_options(void *state, int *focus_id) {
 /** One fixed word of a match setup screen. */
 typedef struct MatchWord {
     const char *key;
-    const char *text;
+    int rom_id;       /* the cartridge string, or 0 for a port label the cartridge has no words for */
+    const char *text; /* the port label, only when rom_id is 0 */
 } MatchWord;
 
 static const MatchWord match_words[] = {
-    {"match.back", "Back"},
-    {"match.confirm", "Confirm"},
-    {"match.multiplayer.versus", "Create Match"},
-    {"match.multiplayer.quickmatch", "Quickmatch"},
-    {"match.players.row", "Players"},
-    {"match.quickmatch.humans1", "1 Player"},
-    {"match.quickmatch.humans2", "2 Players"},
-    {"match.quickmatch.humans3", "3 Players"},
-    {"match.quickmatch.humans4", "4 Players"},
-    {"match.scenario.arena", "Arena"},
-    {"match.options.start", "Start"},
+    {"match.back", ROM_TEXT_GO_BACK, nullptr},
+    {"match.confirm", 0, "Confirm"},
+    {"match.multiplayer.versus", 0, "Create Match"},
+    {"match.multiplayer.quickmatch", 0, "Quickmatch"},
+    {"match.players.row", ROM_TEXT_PLAYERS_EQ, nullptr},
+    {"match.quickmatch.humans1", 0, "1 Player"},
+    {"match.quickmatch.humans2", 0, "2 Players"},
+    {"match.quickmatch.humans3", 0, "3 Players"},
+    {"match.quickmatch.humans4", 0, "4 Players"},
+    {"match.scenario.arena", 0, "Arena"},
+    {"match.options.start", ROM_TEXT_START_GAME, nullptr},
 };
 
 /**
@@ -168,7 +170,7 @@ static const char *match_text(void *state, const char *key) {
     }
     for (size_t i = 0; i < sizeof match_words / sizeof match_words[0]; i++) {
         if (strcmp(key, match_words[i].key) == 0) {
-            return match_words[i].text;
+            return match_words[i].rom_id ? RomText(match_words[i].rom_id) : match_words[i].text;
         }
     }
     return nullptr;

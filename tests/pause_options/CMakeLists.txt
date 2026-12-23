@@ -10,7 +10,7 @@ add_executable(test_pause_options test_pause_options.c
 target_include_directories(test_pause_options PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code")
 target_link_libraries(test_pause_options PRIVATE motech_core m)
 target_compile_options(test_pause_options PRIVATE -Wall -Wextra -Werror -UNDEBUG)
-set(pause_cases registry panel_zoom no_header root_skip confirm_focus tab_pages gamma_level match_rows rules_locked words_and_ids layout_fits rumble_notice cartridge_words)
+set(pause_cases registry panel_zoom no_header root_skip confirm_focus tab_pages gamma_level match_rows rules_locked words_and_ids layout_fits rumble_notice cartridge_words rom_ids_audit)
 foreach(test_case IN LISTS pause_cases)
     add_test(NAME "pause_options_${test_case}" COMMAND test_pause_options "${test_case}")
     set_tests_properties("pause_options_${test_case}" PROPERTIES LABELS unit)

@@ -9,6 +9,7 @@ add_executable(test_menu_stack_preview
     test_menu_stack_preview.c
     "${PROJECT_SOURCE_DIR}/code/ui/screens/title_screens.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/title_whoosh.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/rom_text.c"
     "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_check.c"
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_menu.c"
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_theme.c")

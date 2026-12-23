@@ -143,8 +143,35 @@ static void test_whoosh_cover(void) {
     puts("ok: the main menu shows the whoosh frame in the sweep");
 }
 
+/* Every title word the cartridge has is the cartridge's own string, in capitals, and the invented copy is gone. */
+static void test_cartridge_words(void) {
+    static const struct {
+        const char *key;
+        const char *words;
+    } rom[] = {{"arcade_mode", "MULTIPLAYER"}, {"stats", "PLAYER STATS"},       {"options", "OPTIONS"},
+               {"quit_game", "QUIT GAME"},     {"cheats", "CHEATS"},            {"settings", "OPTIONS"},
+               {"continue", "CONTINUE"},       {"back", "GO BACK"},             {"reset", "YES"},
+               {"keep", "NO"},                 {"player_profiles", "CREATE PLAYERS"},
+               {"game_profiles", "LOAD PLAYERS"}, {"pak_notes", "MANAGE CONTROLLER PAK"},
+               {"copy_notes", "COPY PLAYERS"}, {"delete_notes", "DELETE PLAYERS"}};
+    static const char *const invented[] = {"Arcade Mode", "Player Stats", "Quit Game", "Pak Notes", "Copy Notes",
+                                           "Delete Notes", "Player Profiles", "Game Profiles", "Keep", "Back"};
+    const UI_ScreenDef *main_def = find(TITLE_OWNER_MAIN);
+    for (size_t i = 0; i < sizeof rom / sizeof rom[0]; ++i) {
+        const char *words = main_def->text(main_def->state, rom[i].key);
+        assert(words && strcmp(words, rom[i].words) == 0);
+    }
+    for (size_t i = 0; i < sizeof invented / sizeof invented[0]; ++i) {
+        for (size_t k = 0; k < sizeof rom / sizeof rom[0]; ++k) {
+            assert(strcmp(main_def->text(main_def->state, rom[k].key), invented[i]) != 0);
+        }
+    }
+    puts("ok: title words are cartridge strings");
+}
+
 int main(void) {
     test_registration();
+    test_cartridge_words();
     test_descriptors();
     test_trees();
     test_whoosh_cover();

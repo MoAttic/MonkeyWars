@@ -29,7 +29,7 @@ rage_engine_test(sys_test_probe_frames code/sys/tests/probe_sys_frames.c NO_TEST
 add_test(NAME sys_test_pipeline_prewarm COMMAND sys_test_probe_frames)
 set_tests_properties(sys_test_pipeline_prewarm PROPERTIES LABELS unit TIMEOUT 120 SKIP_RETURN_CODE 77 RUN_SERIAL TRUE
     ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy")
-foreach(name progress_bar noise_seed prewarm_pace prewarm_budget pipeline_states frame_ring video_window)
+foreach(name progress_bar noise_seed prewarm_pace prewarm_budget pipeline_states frame_ring video_window perf)
     rage_engine_test(sys_test_${name} code/sys/tests/test_sys_${name}.c)
 endforeach()
 

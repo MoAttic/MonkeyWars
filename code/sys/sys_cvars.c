@@ -115,6 +115,7 @@ static const SysCvarRow table[] = {
     {SYS_CVAR_HANG_SECONDS, "30", 0, SYS_KIND_RANGE, 0, 3600, nullptr},
     /* A run that must never open a native file dialog sets this, so a picker refuses at once instead of waiting. */
     {SYS_CVAR_NO_DIALOG, "0", 0, SYS_KIND_TOGGLE, 0, 1, nullptr},
+    {SYS_CVAR_PERF_LOG, "0", 0, SYS_KIND_TOGGLE, 0, 1, nullptr},
     /* The Controller Pak card of each player. The Input plugin binds them later, but a +set line runs first. */
     {"in_pak1", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     {"in_pak2", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},

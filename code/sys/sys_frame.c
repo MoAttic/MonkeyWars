@@ -14,6 +14,7 @@
 #include "sys_crash.h"
 #include "sys_cvars.h"
 #include "sys_live_apply.h"
+#include "sys_perf.h"
 #include "sys_process.h"
 #include "sys_public.h"
 
@@ -355,6 +356,10 @@ int Sys_FrameRun(MoTechEngine *engine) {
     double previous_seconds = (double)Sys_Nanoseconds() / 1e9;
     int result = MOTECH_OK;
     Sys_CrashSetActivity("running");
+    int perf_log = 0;
+    if (Sys_CvarInt(motech_engine_cvars(engine), SYS_CVAR_PERF_LOG, &perf_log) != MOTECH_OK)
+        perf_log = 0;
+    Sys_PerfSet(perf_log != 0);
     if (hooks.live_open)
         hooks.live_open();
     while (!Sys_FrameQuitRequested()) {
@@ -425,7 +430,9 @@ int Sys_FrameRun(MoTechEngine *engine) {
         }
         Sys_CrashFrame();
         deadline = speed == 0u ? 0 : pace(deadline, cap_hz());
+        Sys_PerfFrame(Sys_Nanoseconds());
     }
+    Sys_PerfSet(false);
     if (hooks.live_close)
         hooks.live_close();
     return result;

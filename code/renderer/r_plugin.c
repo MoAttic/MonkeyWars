@@ -16,6 +16,7 @@
 #include "renderer/r_model.h"
 #include "renderer/r_smp.h"
 #include "sys/sys_engine.h"
+#include "sys/sys_perf.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -916,6 +917,24 @@ static int api_draw_mesh(void *self, const MoTechMesh *mesh) {
 }
 
 /**
+ * Tells the performance log what the picture just built asked of the renderer.
+ */
+static void note_picture(void) {
+    if (!Sys_PerfEnabled())
+        return;
+    SysPerfPicture picture = {.passes = frame.commands.pass_count};
+    for (size_t i = 0; i < frame.commands.pass_count; ++i) {
+        const R_Pass *pass = &frame.commands.passes[i];
+        if (!pass->has_mesh)
+            continue;
+        picture.batches += pass->mesh.batch_count;
+        picture.vertices += pass->mesh.vertex_count;
+        picture.indices += pass->mesh.index_count;
+    }
+    Sys_PerfNotePicture(&picture);
+}
+
+/**
  * Finishes the frame, draws it and presents it. Inline on this thread when r_smp is 0, through the render thread when 1.
  *
  * @param self Unused.
@@ -930,6 +949,7 @@ static int api_end_frame(void *self) {
     frame.latched = false;
     int status = built;
     if (built == MOTECH_OK) {
+        note_picture();
         if (!frame.sys->render(&frame.commands))
             status = fail(MOTECH_ERR_IO, "the platform refused the frame");
         else if (!frame.sys->present())

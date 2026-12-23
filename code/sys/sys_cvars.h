@@ -62,6 +62,8 @@ extern "C" {
 
 /** 1 makes every native file picker refuse at once, for runs with no desktop portal to answer it. */
 #define SYS_CVAR_NO_DIALOG "com_noDialog"
+/** 1 prints one performance line a second on stderr: pictures, frame times, passes a picture and process memory. */
+#define SYS_CVAR_PERF_LOG "com_perfLog"
 
 /** The highest monitor index the display cvar accepts. */
 #define SYS_DISPLAY_MAX 15

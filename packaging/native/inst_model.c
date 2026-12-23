@@ -75,8 +75,8 @@ void inst_model_vertex_look(const uint8_t *record, uint32_t flags, const uint8_t
         color[3] = prim ? prim[3] : record[15];
         return;
     }
-    if (flags & INST_MODEL_FLAG_BAKED) {
-        /* G_LIGHTING is off: bytes 12 to 14 are the vertex colour, interpolated smoothly and never lit again. */
+    if ((flags & INST_MODEL_FLAG_CPU_LIT) && (be16(record + 6) & INST_MODEL_VERTEX_KEEP_COLOR)) {
+        /* The game's CPU lighting skips this vertex, so the RDP shades it with the colour the record stores. */
         for (int k = 0; k < 3; ++k) {
             color[k] = prim ? (uint8_t)((unsigned)record[12 + k] * prim[k] / 255u) : record[12 + k];
             normal[k] = 0.0f;
@@ -84,6 +84,8 @@ void inst_model_vertex_look(const uint8_t *record, uint32_t flags, const uint8_t
         color[3] = prim ? prim[3] : record[15];
         return;
     }
+    /* A normal, which the RSP lights (G_LIGHTING on) or the game lights on the CPU (INST_MODEL_FLAG_CPU_LIT): either way
+     * the vertex starts white and the renderer shades it, never reading the bytes as a colour. */
     for (int k = 0; k < 3; ++k) {
         color[k] = prim ? prim[k] : 255;
         normal[k] = (float)(int8_t)record[12 + k] / 127.0f;

@@ -20,18 +20,23 @@
 
 /* The part material flag bits that pick how the game shades a vertex (G_LIGHTING is set only when neither is on). */
 #define INST_MODEL_FLAG_UNSHADED 0x02u /* the combiner has no shade term, so the vertex bytes are never read */
-#define INST_MODEL_FLAG_BAKED 0x40u    /* lighting is off, so bytes 12 to 14 are a stored colour and not a normal */
+#define INST_MODEL_FLAG_CPU_LIT 0x40u  /* the game lights the vertices itself (Lighting_BuildLitModel), not the RSP */
+
+/* The vertex record flag bit (byte 7) that keeps the stored colour: the game's CPU lighting never rewrites it. */
+#define INST_MODEL_VERTEX_KEEP_COLOR 0x80u
 
 /**
- * Reads the colour and normal of one 16 byte vertex record. The part material flags decide what bytes 12 to 14 are:
- * a stored RGB colour when INST_MODEL_FLAG_BAKED is set (smooth Gouraud colour, no normal), a signed normal that the
- * lights shade when neither flag is set (the vertex starts white), and unused when INST_MODEL_FLAG_UNSHADED is set.
+ * Reads the colour and normal of one 16 byte vertex record. Bytes 12 to 14 of the cartridge record are a signed normal
+ * in every shaded part. A part with INST_MODEL_FLAG_CPU_LIT draws with G_LIGHTING off, but only after the game wrote the
+ * colour it lit from that normal into the bytes (Lighting_ApplyVertexColors), so its vertex is a white normal too. The one
+ * stored colour is that of a vertex of such a part whose record flag holds INST_MODEL_VERTEX_KEEP_COLOR, which the game
+ * leaves alone. A vertex of an INST_MODEL_FLAG_UNSHADED part has no shade term and neither reading applies.
  *
  * @param record The 16 byte record, big endian.
  * @param flags The part material flag word.
  * @param prim Untextured material RGBA primary colour that tints the vertex, or nullptr for a textured part.
  * @param color Receives the RGBA bytes.
- * @param normal Receives the normal, zero for a baked or unshaded vertex.
+ * @param normal Receives the unit normal, zero for an unshaded vertex or a kept colour.
  */
 void inst_model_vertex_look(const uint8_t *record, uint32_t flags, const uint8_t *prim, uint8_t color[4],
                             float normal[3]);

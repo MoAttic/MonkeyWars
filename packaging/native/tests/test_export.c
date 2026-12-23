@@ -108,8 +108,9 @@ static void glb_writer(void)
 }
 
 /**
- * Vertex records: the part material flags (G_LIGHTING is off for 0x40 and 0x02) decide whether bytes 12 to 14 are a
- * colour, a normal or ignored. The record's own flag word at byte 6 never matters.
+ * Vertex records: bytes 12 to 14 are a signed normal in every shaded part. The game lights a part with material flag 0x40
+ * on the CPU from that normal, so the normal is never drawn as a colour (the rainbow walls of the demo arena). Only a
+ * vertex of such a part with record flag 0x80, which the CPU lighting skips, keeps its stored colour.
  */
 static void vertex_look(void)
 {
@@ -119,33 +120,45 @@ static void vertex_look(void)
     uint8_t lit[16] = {0, 1, 0, 2, 0, 3, 0, 0, 0, 0, 0, 0, 127, 0x81, 0, 0xC0};
     inst_model_vertex_look(lit, 0, nullptr, color, normal);
     Test_Check(color[0] == 255 && color[1] == 255 && color[2] == 255 && color[3] == 0xC0,
-               "a lit textured vertex is white and keeps its record alpha");
-    Test_Check(normal[0] == 1.0f && normal[1] < -0.99f && normal[2] == 0.0f, "a lit vertex keeps its signed normal");
-    /* the same bytes with the record flag 0x80 set stay a normal: only the material flags choose */
+               "an RSP lit textured vertex is white and keeps its record alpha");
+    Test_Check(normal[0] == 1.0f && normal[1] < -0.99f && normal[2] == 0.0f, "an RSP lit vertex keeps its signed normal");
+    /* the RSP lights every vertex of a G_LIGHTING part: the record flag 0x80 changes nothing there */
     uint8_t flagged[16] = {0, 1, 0, 2, 0, 3, 0, 0x80, 0, 0, 0, 0, 127, 0x81, 0, 0xC0};
     inst_model_vertex_look(flagged, 0, nullptr, color, normal);
     Test_Check(color[0] == 255 && normal[0] == 1.0f && normal[1] < -0.99f,
-               "a record flag 0x80 does not turn a lit vertex into a baked one");
-    uint8_t baked[16] = {0, 1, 0, 2, 0, 3, 0, 0, 0, 0, 0, 0, 0x20, 0x40, 0x80, 0xFF};
-    inst_model_vertex_look(baked, INST_MODEL_FLAG_BAKED, nullptr, color, normal);
+               "a record flag 0x80 does not keep a colour in an RSP lit part");
+    /* the floor of the demo arena: an up normal in a CPU lit part is a white lit vertex, never the colour 0, 127, 0 */
+    uint8_t floor[16] = {0, 1, 0, 2, 0, 3, 0, 0, 0, 0, 0, 0, 0, 127, 0, 0xFF};
+    inst_model_vertex_look(floor, INST_MODEL_FLAG_CPU_LIT | 0x08u, nullptr, color, normal);
+    Test_Check(color[0] == 255 && color[1] == 255 && color[2] == 255 && color[3] == 0xFF,
+               "a CPU lit textured vertex is white, not its normal bytes as a colour");
+    Test_Check(normal[0] == 0.0f && normal[1] == 1.0f && normal[2] == 0.0f, "a CPU lit vertex carries its normal");
+    inst_model_vertex_look(lit, INST_MODEL_FLAG_CPU_LIT, nullptr, color, normal);
+    Test_Check(color[0] == 255 && color[1] == 255 && color[2] == 255 && normal[0] == 1.0f && normal[1] < -0.99f,
+               "a negative normal byte of a CPU lit vertex stays a normal");
+    uint8_t kept[16] = {0, 1, 0, 2, 0, 3, 0, 0x80, 0, 0, 0, 0, 0x20, 0x40, 0x80, 0xFF};
+    inst_model_vertex_look(kept, INST_MODEL_FLAG_CPU_LIT, nullptr, color, normal);
     Test_Check(color[0] == 0x20 && color[1] == 0x40 && color[2] == 0x80 && color[3] == 0xFF,
-               "a baked textured vertex keeps its stored colour, unsigned");
-    Test_Check(normal[0] == 0.0f && normal[1] == 0.0f && normal[2] == 0.0f, "a baked vertex has no normal");
-    uint8_t bright[16] = {0, 1, 0, 2, 0, 3, 0, 0, 0, 0, 0, 0, 0xF0, 0xC8, 0x90, 0xFF};
-    inst_model_vertex_look(bright, INST_MODEL_FLAG_BAKED | 0x20u, nullptr, color, normal);
+               "a CPU lit vertex with record flag 0x80 keeps its stored colour, unsigned");
+    Test_Check(normal[0] == 0.0f && normal[1] == 0.0f && normal[2] == 0.0f, "a kept colour has no normal");
+    uint8_t bright[16] = {0, 1, 0, 2, 0, 3, 0x07, 0x80, 0, 0, 0, 0, 0xF0, 0xC8, 0x90, 0xFF};
+    inst_model_vertex_look(bright, INST_MODEL_FLAG_CPU_LIT | 0x20u, nullptr, color, normal);
     Test_Check(color[0] == 0xF0 && color[1] == 0xC8 && color[2] == 0x90 && normal[0] == 0.0f,
-               "a baked colour above 127 is not read as a negative normal");
+               "a kept colour above 127 is not read as a negative normal, whatever the bone byte holds");
     const uint8_t prim[4] = {0xFF, 0x80, 0x00, 0x40};
-    inst_model_vertex_look(baked, INST_MODEL_FLAG_BAKED, prim, color, normal);
+    inst_model_vertex_look(kept, INST_MODEL_FLAG_CPU_LIT, prim, color, normal);
     Test_Check(color[0] == 0x20 && color[1] == 0x20 && color[2] == 0 && color[3] == 0x40,
-               "a baked untextured vertex is its stored colour times the primary colour");
+               "a kept untextured colour is its stored colour times the primary colour");
+    inst_model_vertex_look(floor, INST_MODEL_FLAG_CPU_LIT, prim, color, normal);
+    Test_Check(color[0] == 0xFF && color[1] == 0x80 && color[2] == 0 && color[3] == 0x40 && normal[1] == 1.0f,
+               "a CPU lit untextured vertex is the primary colour with its normal");
     inst_model_vertex_look(lit, 0, prim, color, normal);
     Test_Check(color[0] == 0xFF && color[1] == 0x80 && color[2] == 0 && color[3] == 0x40 && normal[0] == 1.0f,
-               "a lit untextured vertex is the primary colour with its normal");
+               "an RSP lit untextured vertex is the primary colour with its normal");
     inst_model_vertex_look(lit, INST_MODEL_FLAG_UNSHADED, nullptr, color, normal);
     Test_Check(color[0] == 255 && color[1] == 255 && color[2] == 255 && normal[0] == 0.0f && normal[1] == 0.0f,
                "an unshaded textured vertex is white with no normal");
-    inst_model_vertex_look(baked, INST_MODEL_FLAG_UNSHADED | INST_MODEL_FLAG_BAKED, prim, color, normal);
+    inst_model_vertex_look(kept, INST_MODEL_FLAG_UNSHADED | INST_MODEL_FLAG_CPU_LIT, prim, color, normal);
     Test_Check(color[0] == 0xFF && color[1] == 0x80 && color[2] == 0 && normal[2] == 0.0f,
                "an unshaded untextured vertex is the primary colour whatever its bytes hold");
 }
@@ -1209,7 +1222,7 @@ static void model_census(const InstCartWorld *world, size_t *frames, size_t *cli
  */
 static void real_world(const uint8_t *world, size_t size)
 {
-    size_t written = 0, levels = 0, objects = 0, models = 0, none = 0;
+    size_t written = 0, levels = 0, objects = 0, models = 0, none = 0, normals_as_colours = 0;
     (void)mkdir("export_work", 0755);
     Test_Check(!inst_images_export("export_work", world, size, count_write, &written) && written > 400, "the ROM's textures export");
     InstCartWorld converted;
@@ -1275,6 +1288,23 @@ static void real_world(const uint8_t *world, size_t size)
             const uint8_t *bin;
             size_t bin_size;
             glb_open(glb, glb_size, &json, &bin, &bin_size);
+            /* A vertex drawn with no normal and a colour that is a unit signed vector is a normal read as a colour: the
+             * rainbow walls of CPU lit parts. The cartridge stores none of those as colours. */
+            const char *vertices_at = strstr(json, "\"count\":");
+            Test_Check(vertices_at != nullptr, "the position accessor has a count");
+            const size_t vertex_count = (size_t)strtoul(vertices_at + 8, nullptr, 10);
+            const float *normals = (const float *)(bin + vertex_count * 12);
+            const uint8_t *colours = bin + vertex_count * 32;
+            for (size_t v = 0; v < vertex_count; ++v) {
+                if (normals[v * 3] != 0.0f || normals[v * 3 + 1] != 0.0f || normals[v * 3 + 2] != 0.0f)
+                    continue;
+                float length = 0.0f;
+                for (int k = 0; k < 3; ++k) {
+                    const float c = (float)(int8_t)colours[v * 4 + k];
+                    length += c * c;
+                }
+                normals_as_colours += length >= 118.0f * 118.0f && length <= 132.0f * 132.0f;
+            }
             if (i == 226) {
                 /* Verify Expansion Pak (oid 226): untextured part 0 keeps prim 0x171717ff, textured parts stay white RGB
                  * (never signed normals) and UVs normalize into [0, 1] rather than 2x2 tiling. */
@@ -1307,8 +1337,10 @@ static void real_world(const uint8_t *world, size_t size)
             ++none;
         }
     }
-    printf("export: %zu images, %zu levels, %zu models, %zu objects without one\n", written, levels, models, none);
+    printf("export: %zu images, %zu levels, %zu models, %zu objects without one, %zu normals drawn as colours\n", written,
+           levels, models, none, normals_as_colours);
     Test_Check(models == 347 && none == 0, "all 347 objects have a model");
+    Test_Check(normals_as_colours == 0, "no model vertex draws its normal as a colour");
 }
 
 /**

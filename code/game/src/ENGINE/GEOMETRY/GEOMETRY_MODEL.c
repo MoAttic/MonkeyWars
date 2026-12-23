@@ -1,7 +1,6 @@
 /**
  * @module Model registry: Pack_ModelLoad on Sys_Jobs, R_ModelRegister on first draw, R_ModelDraw per part.
  */
-#include <math.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -9,7 +8,9 @@
 
 #include "CAMERA/CAMERA_VIEW.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
+#include "COMMON/SHARED_GAMESLOT.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "RENDER/GEOMETRY_PART_LIGHT.H"
 #include "PORT/GAME_FAIL.H"
 
 /* Whether the loaded level has distance fog. The level loader sets it from the level flags. */
@@ -292,33 +293,22 @@ void *Geometry_ModelAttachments(uint32_t key) {
 }
 
 /**
- * Fills the light state of a draw from a light record. A draw with no record is lit by the level's own light, the
- * ambient and directional colours the level loaded and the direction it set, which is what the vertex lighting of a
- * static or simple model used when the game baked it.
+ * Fills the light state of one part of a draw (RENDER/GEOMETRY_PART_LIGHT.H). A G_LIGHTING part of a draw with no light
+ * record is lit by the level's own light, the ambient and directional colours the level loaded and the direction it set.
+ * A CPU lit part follows the level's direction and the brightness setting whatever record the draw carries.
+ * @param flags Material flag word of the part.
  * @param lights Light record or null for the level's light.
  * @param out Light state to fill.
  */
-static void light_state(const uint8_t *lights, R_LightState *out) {
+static void part_light_state(uint32_t flags, const uint8_t *lights, R_LightState *out) {
     uint8_t scene[24] = {0};
-    memset(out, 0, sizeof *out);
     if (lights == NULL) {
         memcpy(scene, g_playerModelLighting[0].ambient, 3);
         memcpy(scene + 8, g_playerModelLighting[0].diffuse, 3);
         memcpy(scene + 16, g_sceneLightDirection, 3);
         lights = scene;
     }
-    const uint8_t *diffuse = lights + 8;
-    const uint8_t *direction = lights + 16;
-    float n[3];
-    for (int k = 0; k < 3; ++k) {
-        out->ambient[k] = (float)lights[k] / 255.0f;
-        out->diffuse_color[k] = (float)diffuse[k] / 255.0f;
-        n[k] = (float)(int8_t)direction[k];
-    }
-    const float length = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-    for (int k = 0; k < 3; ++k)
-        out->diffuse_direction[k] = length > 0.0f ? n[k] / length : 0.0f;
-    out->enabled = true;
+    Geometry_PartLightState(flags, lights, (const int8_t *)g_sceneLightDirection, g_gameSettings.lightingGamma, out);
 }
 
 /**
@@ -361,7 +351,7 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     state.zbuffer = draw->zbuffer;
     state.owner = draw->owner;
     state.blend = draw->blend_forced ? draw->blend : (R_BlendMode)pack->materials[pack->parts[part].material].blend_mode;
-    light_state(draw->lights, &state.lights);
+    part_light_state(pack->parts[part].flags, draw->lights, &state.lights);
 
     const uint32_t wanted = draw->bones && pack->bone_count != 0 ? pack->bone_count : 1u;
     static float (*bones)[16];

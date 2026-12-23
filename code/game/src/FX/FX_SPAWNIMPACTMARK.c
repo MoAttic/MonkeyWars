@@ -395,14 +395,14 @@ void Fx_AppendAttachedTransform(void *ribbonOwner, void *attachmentState, void *
     }
 }
 
-void *Fx_FindAttachedEffect(RibbonWorld *owner, s32 particleAddress, s32 contextId) {
+void *Fx_FindAttachedEffect(RibbonWorld *owner, void *particle, s32 contextId) {
     ItemMenuRenderNode *node;
 
     node = ((ItemMenuRenderNode *)(owner->lists.inactive.head));
 #line 391
     if (node != 0) {
         do {
-            if (((s32)((uintptr_t)(node->object))) == particleAddress) {
+            if (node->object == particle) {
 #line 394
                 if (node->contextId == contextId) {
                     return node;

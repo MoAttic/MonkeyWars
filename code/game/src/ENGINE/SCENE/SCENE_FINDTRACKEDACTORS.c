@@ -232,39 +232,39 @@ s32 Scene_GetLevelActorIndex(void *container, void *actorStorage) {
 #line 243
     if (actorStorage >= base &&
         (char *)actorStorage <= (char *)base + ((u32)scene->actorCount * sizeof(LevelActor) - sizeof(LevelActor))) {
-        return (((u32)(actorStorage)) - ((u32)(base))) / 744;
+        return (s32)(((char *)actorStorage - (char *)base) / 744);
 #line 246
     }
     return -1;
 }
 
-void Scene_FindSelectedTriggerRange(char *world, s32 useAlternateRecords, s32 group, s32 *recordsOutput, s32 *countOutput) {
+void Scene_FindSelectedTriggerRange(char *world, s32 useAlternateRecords, s32 group, void **recordsOutput, s32 *countOutput) {
     s32 firstRecordIndex;
     s32 lastRecordIndex;
-    s32 recordIndex;
+    void *recordIndex;
     s32 recordCount;
     s32 offset;
 
     if (useAlternateRecords != 0) {
-        recordIndex = ((s32)((uintptr_t)(((Shared_World *)world)->alternateRecordIndex)));
+        recordIndex = ((Shared_World *)world)->alternateRecordIndex;
         recordCount = ((Shared_World *)world)->alternateRecordCount;
     } else {
-        recordIndex = ((s32)((uintptr_t)(((Shared_World *)world)->recordIndex)));
+        recordIndex = ((Shared_World *)world)->recordIndex;
 #line 262
         recordCount = ((Shared_World *)world)->recordCount;
     }
-    if (Defs_FindSortedGroupRange(((u32 *)(recordIndex)), recordCount, group, &firstRecordIndex, &lastRecordIndex) != 0) {
+    if (Defs_FindSortedGroupRange((u32 *)recordIndex, recordCount, group, &firstRecordIndex, &lastRecordIndex) != 0) {
 #line 265
         offset = firstRecordIndex * 20;
         if (useAlternateRecords != 0) {
-            *recordsOutput = ((s32)((uintptr_t)(((Shared_World *)world)->alternateRecordArray))) + offset;
+            *recordsOutput = (char *)((Shared_World *)world)->alternateRecordArray + offset;
         } else {
-            *recordsOutput = ((s32)((uintptr_t)(((Shared_World *)world)->recordArray))) + offset;
+            *recordsOutput = (char *)((Shared_World *)world)->recordArray + offset;
 #line 270
         }
         *countOutput = (lastRecordIndex - firstRecordIndex) + 1;
     } else {
-        *recordsOutput = 0;
+        *recordsOutput = NULL;
         *countOutput = 0;
     }
 }

@@ -48,8 +48,9 @@ static inline void Weapons_PlaceGoalBeside(LevelActor *actor, LevelActor *target
 }
 /** Picks what the tracker aims at (its target, itself, a slot or home point, or the actor) and
     fills out with the kind, target, reach, goal position and its offset from the actor, both in 3D
-    and flattened to the ground plane. The third parameter is overwritten: it serves as the boost flag. */
-void Cbarrel_ResolveTrackGoal(LevelActor *actor, Tracker *tracker, s32 boost, CTargetInfo *out) {
+    and flattened to the ground plane. */
+void Cbarrel_ResolveTrackGoal(LevelActor *actor, Tracker *tracker, CTargetInfo *out) {
+    s32 boost;
     CVector3 pos;
     CVector3 probe;
     CVector3 away;
@@ -63,7 +64,7 @@ void Cbarrel_ResolveTrackGoal(LevelActor *actor, Tracker *tracker, s32 boost, CT
     f32 angle;
     f32 reach;
     Location *loc;
-    boost = 0; /* the shared tracker-callback slot (unused, as in Barrel_FillAnchorTargetInfo) holds the boost flag */
+    boost = 0;
     mode = 0;
     if (*((s32 *)(actor->definition)) != 1) {
 #line 63

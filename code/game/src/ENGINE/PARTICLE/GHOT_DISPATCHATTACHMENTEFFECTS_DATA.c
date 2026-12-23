@@ -154,7 +154,7 @@ static inline void effect_spawn_aim(Shared_Particle *effect, CollisionResult *ai
     }
 }
 
-s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 *refCount, s32 followTarget, s32 kind,
+s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 *refCount, void *followTarget, s32 kind,
                   CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags) {
     MatrixF mtx;
     CVector3 dir;
@@ -410,12 +410,12 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
 #line 370
                 effect->owner = owner;
 #line 371
-                effect->ownerId = (s32)(uintptr_t)refCount;
+                effect->ownerId = refCount;
 #line 372
                 if (refCount != 0) {
                     (*refCount)++;
                 }
-                effect->target = (void *)(uintptr_t)followTarget;
+                effect->target = followTarget;
                 effect->flags = (effect->flags & ~0xE600) | (spawnFlags | extra);
                 bits = (u32 *)&effect->model;
                 layer = 0;

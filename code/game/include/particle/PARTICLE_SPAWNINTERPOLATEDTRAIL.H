@@ -7,7 +7,7 @@
 #include "RENDER/PARTICLE_SPAWNINTERPOLATEDTRAIL.H"
 extern void Particle_StopSound(void *a);
 extern void Particle_ReleaseFirstHandle(char *obj, unsigned char count);
-extern void *Particle_FindOwnerEntry(EffectSystem *effectSystem, s32, EffectEntry *effectEntry);
+extern void *Particle_FindOwnerEntry(EffectSystem *effectSystem, void *, EffectEntry *effectEntry);
 extern void Particle_InsertEntryGroup(EffectSystem *, Shared_Particle *);
 extern s32 Particle_RandomInclusiveCount(s32);
 extern void Particle_AdvanceRandomWhenNonzero(f32);

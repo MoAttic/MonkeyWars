@@ -223,7 +223,7 @@ void Particle_ReleaseFirstHandle(char *obj, unsigned char count) {
 }
 
 /* 8028469C.CPP */
-void *Particle_FindOwnerEntry(EffectSystem *effectSystem, s32 ownerId, EffectEntry *effectEntry) {
+void *Particle_FindOwnerEntry(EffectSystem *effectSystem, void *ownerId, EffectEntry *effectEntry) {
     void *record;
 
     record = ((void *)(((struct EffectParams *)(effect_ref(effectSystem->resource, effectEntry->generalRef)))->listIndex[effectSystem->lists].head));
@@ -231,7 +231,7 @@ void *Particle_FindOwnerEntry(EffectSystem *effectSystem, s32 ownerId, EffectEnt
     if (effectEntry != 0) {
         if (record != 0) {
             do {
-                if (((uintptr_t)(((Shared_Particle *)record)->effectOwnerId))== ownerId) {
+                if (((Shared_Particle *)record)->effectOwnerId == ownerId) {
 #line 218
                     if (((EffectEntry *)(((Shared_Particle *)record)->desc))== effectEntry) {
 #line 219
@@ -244,7 +244,7 @@ void *Particle_FindOwnerEntry(EffectSystem *effectSystem, s32 ownerId, EffectEnt
         }
     } else if (record != 0) {
         do {
-            if (((uintptr_t)(((Shared_Particle *)record)->effectOwnerId))== ownerId) {
+            if (((Shared_Particle *)record)->effectOwnerId == ownerId) {
 #line 228
                 return record;
             }
@@ -259,15 +259,15 @@ void *Particle_FindOwnerEntry(EffectSystem *effectSystem, s32 ownerId, EffectEnt
 void Particle_InsertEntryGroup(EffectSystem *effectSystem, Shared_Particle *particleEffect)
 {
     void *current;
-    s32 key;
+    void *key;
 
     current = ((void *)(effectSystem->groups.head));
 #line 244
     if (current != 0) {
-        key = ((s32)((uintptr_t)(particleEffect->desc)));
+        key = particleEffect->desc;
 #line 246
 loop:
-        if (((uintptr_t)(((Shared_Particle *)current)->desc))!= key) {
+        if (((Shared_Particle *)current)->desc != key) {
 #line 248
             current = ((void *)(((Shared_Particle *)current)->groupNext));
 #line 249

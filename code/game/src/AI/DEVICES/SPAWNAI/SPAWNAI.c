@@ -42,7 +42,7 @@ extern void Lists_ClearWeightedTable(WeightedTable *object);
 
 extern SceneEffect *Animpool_SpawnSceneEffect(void *scene, s32 id, s32 variant, s32 count, s32 owner, CVector3 position, f32 scale, CVector3 direction, CVector3 color, s32 *ref);
 
-extern s32 Particle_SpawnEffectGroup(EffectSystem *sys, LevelActor *source, LevelActor *owner, s32 *refCount, s32 followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
+extern s32 Particle_SpawnEffectGroup(EffectSystem *sys, LevelActor *source, LevelActor *owner, s32 *refCount, void *followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
 
 extern void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 effectId, CVector3 rotation, CVector3 position, intptr_t effectOwner, f32 initialLifetime);
 

@@ -36,7 +36,7 @@ void Actor_UpdateActorStateAnimation(Source110 *src, Dest *dst) {
                 if (animation <= UINT16_MAX || animation == UINTPTR_MAX)
                     kind = (s16)animation;
                 else if (Defs_IsAddressInCodeRanges(animation))
-                    kind = (s32)(uintptr_t)((StateCallback)entry->callback)(src, dst);
+                    kind = ((StateCallback)entry->callback)(src, dst);
                 else if (Defs_IsAddressInStaticRanges(animation))
                     kind = Gobjinst_ChooseAvailableAnimationKind(src, entry->callback, dst->state_result);
                 else

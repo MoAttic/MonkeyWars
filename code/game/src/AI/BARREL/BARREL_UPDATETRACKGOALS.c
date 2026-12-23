@@ -4,8 +4,8 @@
 #include "TYPES.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 
-extern void Cbarrel_ResolveTrackGoal(void *, void *, s32, void *);
-extern void Barrel_FillAnchorTargetInfo(void *, void *, s32, void *);
+extern void Cbarrel_ResolveTrackGoal(void *, void *, void *);
+extern void Barrel_FillAnchorTargetInfo(void *, void *, void *);
 
 
 
@@ -30,7 +30,7 @@ void Barrel_UpdateTrackGoals(BarrelTrackActorView *actor, void *trackerState, Ba
         }
     }
     if (updateTrackedTarget != 0) {
-        Cbarrel_ResolveTrackGoal(actor, tracker, ((s32)((uintptr_t)(tracker->target))), &targetInfos[1]);
+        Cbarrel_ResolveTrackGoal(actor, tracker, &targetInfos[1]);
 #line 33
     } else {
         BarrelTargetInfo *out = &targetInfos[1];
@@ -51,7 +51,7 @@ void Barrel_UpdateTrackGoals(BarrelTrackActorView *actor, void *trackerState, Ba
         out->reservedWordD = 0;
     }
     if (updateAnchorTarget != 0) {
-        Barrel_FillAnchorTargetInfo(actor, tracker, ((s32)((uintptr_t)(tracker->anchor))), targetInfos);
+        Barrel_FillAnchorTargetInfo(actor, tracker, targetInfos);
 #line 53
         return;
     }

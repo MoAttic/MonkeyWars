@@ -29,7 +29,7 @@ int Playerai_SelectedWeaponUsesAmmo(struct SharedPlayer *player) {
 void Playerai_NoopDamageSourceCallback_de(void *unused0, void *unused1) {
 }
 
-void Playerai_ApplyPeriodicDamage(void *player, s32 unused, s32 period, s32 kind) {
+void Playerai_ApplyPeriodicDamage(void *player, s32 period, s32 kind) {
     s32 tick;
     if (Cinema_IsSequenceActive() != 0) {
         return;

@@ -16,7 +16,7 @@
 #include "GAME/BUILDDIRECTIONMATRIX.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 
-extern void Playerai_ApplyPeriodicDamage(void *player, s32 unused, s32 period, s32 kind);
+extern void Playerai_ApplyPeriodicDamage(void *player, s32 period, s32 kind);
 
 extern void *InstHdr_FindActorModelEntry(void *);
 
@@ -77,7 +77,7 @@ static inline float getYaw(void) {
 extern void Playerai_InitializePlayerHealth(void *player);
 
 void Playerai_ApplyPeriodicHazardDamage(void *player, void *unused) {
-    Playerai_ApplyPeriodicDamage(player, (s32)(uintptr_t)unused, 5, 27);
+    Playerai_ApplyPeriodicDamage(player, 5, 27);
 }
 
 void Playerai_UpdateModelBlend(void *actorView, void *bodyActor) {

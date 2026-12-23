@@ -252,7 +252,7 @@ void Particle_SpawnAtSharedContactPoint(Shared_Particle *source, s32 kind) {
     Particle_SpawnEffectGroup(&g_world.batchSlotPool, source,
                   source->owner,
                   source->ownerId,
-                  ((s32)((uintptr_t)(source->target))), kind,
+                  source->target, kind,
                   pos, q, g_particlePrimaryContactPosition, 0, g_particlePrimaryContactRoom,
                   (source->flags & 0x200006) | 1);
 }
@@ -270,7 +270,7 @@ void Particle_SpawnWithModeMinusThree(Shared_Particle *source, s32 kind) {
     Particle_SpawnEffectGroup(&g_world.batchSlotPool, source,
                   source->owner,
                   source->ownerId,
-                  ((s32)((uintptr_t)(source->target))), kind,
+                  source->target, kind,
                   position, rotation, g_particleSecondaryContactPosition, 0, -3,
                   (source->flags & 0x200006) | 1);
 }
@@ -288,7 +288,7 @@ void Particle_SpawnWithModeMinusTwo(Shared_Particle *source, s32 kind) {
     Particle_SpawnEffectGroup(&g_world.batchSlotPool, source,
                   source->owner,
                   source->ownerId,
-                  ((s32)((uintptr_t)(source->target))), kind,
+                  source->target, kind,
                   position, rotation, g_particleSecondaryContactPosition, 0, -2,
                   (source->flags & 0x200006) | 1);
 }
@@ -306,7 +306,7 @@ void Particle_SpawnWithModeMinusFive(Shared_Particle *source, s32 kind) {
     Particle_SpawnEffectGroup(&g_world.batchSlotPool, source,
                   source->owner,
                   source->ownerId,
-                  ((s32)((uintptr_t)(source->target))), kind,
+                  source->target, kind,
                   position, rotation, *(CVector3 *)&g_particleTertiaryContactPosition, 0, -5,
                   (source->flags & 0x200006) | 1);
 }

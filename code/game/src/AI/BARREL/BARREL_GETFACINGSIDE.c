@@ -66,7 +66,7 @@ static inline s32 Barrel_ClassifyAnchorTarget(LevelActor *self, Tracker *ctx, Le
     }
     return 0;
 }
-void Barrel_FillAnchorTargetInfo(LevelActor *actor, Tracker *tracker, s32 unused, CTargetInfo *targetInfo) {
+void Barrel_FillAnchorTargetInfo(LevelActor *actor, Tracker *tracker, CTargetInfo *targetInfo) {
     CVector3 pos;
     CVector3 delta;
     f32 height;

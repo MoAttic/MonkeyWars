@@ -151,7 +151,7 @@ void Particle_SpawnChildEffect(ParticleChildEffectActorView *actor, s32 model, s
         point = moved;
         g_collisionCurrentActor = &g_currentActorInstance;
     }
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, ((actor->owner)), ((s32 *)(actor->effectEntries)), actor->effectEntryCount, model,
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, ((actor->owner)), ((s32 *)(actor->effectEntries)), NULL, model,
 #line 139
                   direction, rotation, point, 0, spawnMode, flags | (actor->flags & 0x200006));
 }

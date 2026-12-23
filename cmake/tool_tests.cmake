@@ -25,6 +25,7 @@ rage_script_test(ci_proof_build tools/ci/test_proof_build.sh)
 add_test(NAME ci_playing_roms COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/test_playing_roms.cmake")
 set_tests_properties(ci_playing_roms PROPERTIES LABELS unit)
 
+rage_script_test(pointer_truncation tools/test_pointer_truncation.sh "${CMAKE_CURRENT_SOURCE_DIR}")
 add_test(NAME glyph_advance COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_glyph_advance.sh" "${CMAKE_C_COMPILER}")
 set_tests_properties(glyph_advance PROPERTIES LABELS unit)
 add_test(NAME prompt_marks COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_prompt_marks.sh" "${RAGE_GEN_PROMPT_MARKS}")

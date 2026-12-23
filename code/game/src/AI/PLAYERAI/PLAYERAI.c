@@ -883,7 +883,7 @@ extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode
 CQuatern Gobjinst_BuildActorAimQuaternion(void *actor);
 void *Playerai_GetWeaponFireMode(SharedPlayer *aimPlayer, s32 weaponId);
 void Player_GetPlayerViewTranslation(void *player, f32 *origin);
-s32 Particle_SpawnEffectGroup(EffectSystem *sys, LevelActor *source, LevelActor *owner, s32 *refCount, s32 followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
+s32 Particle_SpawnEffectGroup(EffectSystem *sys, LevelActor *source, LevelActor *owner, s32 *refCount, void *followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
 
 static __inline__ s32 containsFire(void **entries, s32 effect) {
  s32 i=0; void **p=entries;
@@ -987,7 +987,7 @@ spawn:
     extra = 0;
     if (aimPlayer->icons == 2) extra = ((void *)(aimPlayer->controllerOwner));
 #line 946
-    Particle_SpawnEffectGroup(&g_world.batchSlotPool, aimPlayer, aimPlayer, 0, ((s32)(extra)), effect, position, aim,
+    Particle_SpawnEffectGroup(&g_world.batchSlotPool, aimPlayer, aimPlayer, 0, extra, effect, position, aim,
 #line 947
                      direction, &aimPlayer->aimPoint, -1, (aimPlayer->actor.motionState&0x1000)?5:1);
     if (effect == 1044 || effect == 1069) {

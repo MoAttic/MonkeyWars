@@ -462,7 +462,7 @@ void Particle_HandleInitialMaterialContact(Shared_Particle *particle) {
                           ((particle->owner)),
 #line 447
                           ((s32 *)(particle->ownerId)),
-                          ((s32)((uintptr_t)(particle->target))), kind,
+                          particle->target, kind,
 #line 449
                           position, *(CQuatern *)&rotation, g_particlePrimaryContactPosition, 0,
                           g_particlePrimaryContactRoom,
@@ -533,7 +533,7 @@ void Particle_HandleTypedContact(Shared_Particle *particle) {
                       ((particle->owner)),
 #line 512
                       ((s32 *)(particle->ownerId)),
-                      ((s32)((uintptr_t)(particle->target))), kind,
+                      particle->target, kind,
 #line 514
                       position, *(CQuatern *)&rotation, g_particleTertiaryContactPosition, 0,
                       -5,
@@ -597,7 +597,7 @@ void Particle_HandleSelectedSurfaceContact(Shared_Particle *particle) {
                       ((particle->owner)),
 #line 569
                       ((s32 *)(particle->ownerId)),
-                      ((s32)((uintptr_t)(particle->target))), kind,
+                      particle->target, kind,
 #line 571
                       position, *(CQuatern *)&rotation, g_particleSecondaryContactPosition, 0,
                       -3,
@@ -658,7 +658,7 @@ void Particle_HandleMaterialContact(Shared_Particle *particle) {
                       ((particle->owner)),
 #line 624
                       ((s32 *)(particle->ownerId)),
-                      ((s32)((uintptr_t)(particle->target))), kind,
+                      particle->target, kind,
 #line 626
                       position, *(CQuatern *)&rotation, g_particleSecondaryContactPosition, 0,
                       -2,

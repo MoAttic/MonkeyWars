@@ -13,12 +13,12 @@
 
 
 void Playerai_StartPrimaryAttachedSound(SharedPlayer *actor, s32 soundId) {
-    s32 viewAddress;
+    GameplayCamera *view;
     void *soundPosition;
 
-    viewAddress = ((s32)((uintptr_t)(actor->view)));
-    if (viewAddress != 0) {
-        soundPosition = (void *)((char *)&(((GameplayCamera *)(viewAddress)))->position);
+    view = (GameplayCamera *)actor->view;
+    if (view != NULL) {
+        soundPosition = (void *)&view->position;
 #line 23
     } else {
         soundPosition = &actor->actor.position0;
@@ -37,13 +37,13 @@ void Playerai_StopPrimaryAttachedSound(void *player) {
 }
 
 void Playerai_StartSecondaryAttachedSound(SharedPlayer *actor, s32 soundId) {
-    s32 viewAddress;
+    GameplayCamera *view;
     void *soundPosition;
 
     if (g_world.frozen == 0 && g_gameSession.clockPaused == 0) {
-        viewAddress = ((s32)((uintptr_t)(actor->view)));
-        if (viewAddress != 0) {
-            soundPosition = (void *)((char *)&(((GameplayCamera *)(viewAddress)))->position);
+        view = (GameplayCamera *)actor->view;
+        if (view != NULL) {
+            soundPosition = (void *)&view->position;
 #line 45
         } else {
             soundPosition = &actor->actor.position0;

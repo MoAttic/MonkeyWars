@@ -32,13 +32,11 @@ void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
     s32 actorField;
     LevelActor *typedActor;
     s32 mode;
-    s32 eventValue;
     s32 value;
 
     typedActor = 0;
     mode = 1;
     InstHdr_CopyActorPositionAndModel(actor, input, &copiedInput, &actorField, 0, mode);
-    eventValue = 0;
 
     switch (((LevelActor *)actor)->kind) {
     case 0:
@@ -52,7 +50,6 @@ void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
         typedActor = actor;
         position = typedActor->position1;
         rotation = Gobjinst_BuildActorAimQuaternion(typedActor);
-        eventValue = typedActor->frameValue;
         if (Gobjinst_GetModelRenderMode(typedActor) == 5) {
             mode = 3;
         }
@@ -64,7 +61,7 @@ void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
         break;
     }
 
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, (LevelActor *)actor, (LevelActor *)actor, 0, eventValue, kind,
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, (LevelActor *)actor, (LevelActor *)actor, 0, NULL, kind,
                   position, rotation, *(CVector3 *)&copiedInput, 0, -1, mode);
 
     if ((((LevelActor *)actor)->kind == 1) && (typedActor->type == 1036)) {

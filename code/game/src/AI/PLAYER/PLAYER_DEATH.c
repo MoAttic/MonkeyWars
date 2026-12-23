@@ -50,7 +50,7 @@ void InstHdr_CopyActorPositionAndModel(void *, Triple, void *, s32 *, s32, s32);
 void Control_SetProfileMode(void *, s32);
 void Link_DispatchActorLinks(void *, s32, void *);
 void Link_DispatchObjectLinks(void *, s32, void *);
-s32 Particle_SpawnEffectGroup(void *, void *, void *, s32 *, s32, s32, CVector3, CQuatern, CVector3, CVector3 *, s32, s32); /* extern */
+s32 Particle_SpawnEffectGroup(void *, void *, void *, s32 *, void *, s32, CVector3, CQuatern, CVector3, CVector3 *, s32, s32); /* extern */
 void Particle_ReleaseOwnerListTwoEffects(void *, void *);
 s32 Scene_FindModelIdIndex(struct Shared_World *, s32);
 void Scene_SetLevelRecordStateBit(void *, void *, s32);
@@ -105,7 +105,6 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
     s16 unusedShort;
     void *resetMessageTarget;
     void *releaseMessageTarget;
-    s32 deathEffectFrame;
     void *spawnedAmmoPickup;
     s32 unusedDeathWord;
     s32 firstAmmoRandom;
@@ -449,11 +448,10 @@ case 7:
             }
             motionVector.z = (f32) (motionRandomZ - ((signedMotionRandomZ >> 10) << 10)) - g_playerDeathMotionCenter;
             motionOutput = Gobjinst_BuildActorAimQuaternion((char *)player);
-            deathEffectFrame = ((struct SharedPlayer *)player)->actor.behavior.positionA0.z;
             if (Gobjinst_GetModelRenderMode(player) == 5) {
                 deathEffectFlags = 3;
             }
-            Particle_SpawnEffectGroup(&g_world.batchSlotPool, player, player, 0, deathEffectFrame, 100, motionVector, motionOutput, spawnVector, 0, -1, deathEffectFlags);
+            Particle_SpawnEffectGroup(&g_world.batchSlotPool, player, player, 0, NULL, 100, motionVector, motionOutput, spawnVector, 0, -1, deathEffectFlags);
         }
         if (state != -1) {
             Player_SetPlayerState(player, attacker, state);

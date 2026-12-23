@@ -3000,7 +3000,7 @@ struct Dest;
 struct Source110;
 struct StateEntry;
 
-typedef void *( *StateCallback)(struct Source110 *, struct Dest *);
+typedef s32 ( *StateCallback)(struct Source110 *, struct Dest *);
 struct StateEntry {
     s32 id;
     void *enter;

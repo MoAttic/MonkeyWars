@@ -24,16 +24,16 @@ void Rumble_SetActorStateBit(Shared_World *world, void *actor, s32 enabled) {
     s32 idx;
     s32 idx2;
     s32 lastOffset;
-    u32 first;
+    char *first;
 
     if (!(((LevelActor *)actor)->flags & 0x80000)) {
-        first = ((u32)((uintptr_t)(world->actors)));
+        first = (char *)world->actors;
         index = -1;
-        if (((u32)(actor)) >= first) {
+        if ((char *)actor >= first) {
             lastOffset = world->actorCount * 744;
             lastOffset -= 744;
-            if (first + lastOffset >= ((u32)(actor))) {
-                index = (((u32)(actor)) - first) / 744;
+            if (first + lastOffset >= (char *)actor) {
+                index = (s32)(((char *)actor - first) / 744);
 #line 37
             }
         }
@@ -90,16 +90,16 @@ s32 Rumble_TestActorStateBit(void *worldState, void *actorPointer) {
     s32 index;
     s32 i;
     s32 lastOffset;
-    u32 first;
+    char *first;
 
     if (!(actor->flags & 0x80000)) {
-        first = (((u32)((uintptr_t)(world->actors))));
+        first = (char *)world->actors;
         index = -1;
-        if (((u32)(actorPointer)) >= first) {
+        if ((char *)actorPointer >= first) {
             lastOffset = world->actorCount * 744;
             lastOffset -= 744;
-            if (first + lastOffset >= ((u32)(actorPointer))) {
-                index = (((u32)(actorPointer)) - first) / 744;
+            if (first + lastOffset >= (char *)actorPointer) {
+                index = (s32)(((char *)actorPointer - first) / 744);
 #line 99
             }
         }

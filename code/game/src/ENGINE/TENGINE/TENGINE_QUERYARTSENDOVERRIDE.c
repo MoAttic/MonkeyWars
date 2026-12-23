@@ -11,7 +11,7 @@
 
 
 /** Decode a frontend input selector into its current button mask. */
-s32 Tengine_QueryArtsendOverride(s32 overrideSelector) {
+intptr_t Tengine_QueryArtsendOverride(s32 overrideSelector) {
     if (g_textureVariationBypassEnabled == 0) {
         goto zero;
     }
@@ -33,9 +33,9 @@ s32 Tengine_QueryArtsendOverride(s32 overrideSelector) {
     }
     do {
     sw_outer_0x101:
-        return ((s32)((uintptr_t)(g_artsendTextureViewer.textureOverride)));
+        return (intptr_t)g_artsendTextureViewer.textureOverride;
     sw_outer_0x102:
-        return ((s32)((uintptr_t)(g_artsendTextureViewer.paletteOverride)));
+        return (intptr_t)g_artsendTextureViewer.paletteOverride;
 #line 39
     sw_outer_0x103:
         return 1 << ((FrontendInputSelector *)(g_artsendTextureViewer.selector))->primaryButton;

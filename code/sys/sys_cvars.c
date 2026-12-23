@@ -113,6 +113,13 @@ static const SysCvarRow table[] = {
     RANGE(SYS_CVAR_WORKER_THREADS, "-1", -1, 16),
     TOGGLE(SYS_CVAR_SMP, "0"),
     {SYS_CVAR_HANG_SECONDS, "30", 0, SYS_KIND_RANGE, 0, 3600, nullptr},
+    /* A run that must never open a native file dialog sets this, so a picker refuses at once instead of waiting. */
+    {SYS_CVAR_NO_DIALOG, "0", 0, SYS_KIND_TOGGLE, 0, 1, nullptr},
+    /* The Controller Pak card of each player. The Input plugin binds them later, but a +set line runs first. */
+    {"in_pak1", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {"in_pak2", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {"in_pak3", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {"in_pak4", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
 };
 
 /**
@@ -218,15 +225,15 @@ static bool mod_name(const char *text) {
 /**
  * Tests a frame cap text.
  *
- * @param text Cap text: auto, max or a whole rate in Hz.
- * @param hz Receives the fixed rate, or 0 for auto and max.
+ * @param text Cap text: auto, max, 0 (no cap, the same as max) or a whole rate in Hz.
+ * @param hz Receives the fixed rate, or 0 for auto, max and 0.
  * @return True when the text is a cap.
  */
 bool Sys_FpsCapParse(const char *text, unsigned *hz) {
     *hz = 0;
     if (!text || !*text)
         return false;
-    if (!strcmp(text, "auto") || !strcmp(text, "max"))
+    if (!strcmp(text, "auto") || !strcmp(text, "max") || !strcmp(text, "0"))
         return true;
     if (text[strspn(text, "0123456789")])
         return false;

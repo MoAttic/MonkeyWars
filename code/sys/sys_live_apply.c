@@ -60,9 +60,7 @@ bool SysLive_ReadPresentation(const MoTechCvarRegistry *cvars, SysPresentation *
     *out = (SysPresentation){.unlock = unlock != 0,
                              .vsync = vsync != 0,
                              .vrr = vrr != 0,
-                             .cap_policy = !strcmp(cap, "auto")  ? SYS_CAP_AUTO
-                                           : !strcmp(cap, "max") ? SYS_CAP_MAX
-                                                                 : SYS_CAP_FIXED,
+                             .cap_policy = !strcmp(cap, "auto") ? SYS_CAP_AUTO : hz ? SYS_CAP_FIXED : SYS_CAP_MAX,
                              .cap_hz = hz};
     return true;
 }

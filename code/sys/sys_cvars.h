@@ -60,6 +60,9 @@ extern "C" {
 /** Seconds of silence from the frame loop before the crash watchdog reports a hang, 0 turns it off. */
 #define SYS_CVAR_HANG_SECONDS "com_hangSeconds"
 
+/** 1 makes every native file picker refuse at once, for runs with no desktop portal to answer it. */
+#define SYS_CVAR_NO_DIALOG "com_noDialog"
+
 /** The highest monitor index the display cvar accepts. */
 #define SYS_DISPLAY_MAX 15
 /** The fastest frame cap in Hz a fixed cap accepts. */
@@ -92,9 +95,10 @@ const char *Sys_CvarText(const MoTechCvarRegistry *registry, const char *name);
 [[nodiscard]] int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value);
 
 /**
- * Tests a frame cap text: auto, max or a whole rate from SYS_FPS_CAP_HZ_MIN to SYS_FPS_CAP_HZ_MAX.
+ * Tests a frame cap text: auto, max, 0 (no cap, the same as max) or a whole rate from SYS_FPS_CAP_HZ_MIN to
+ * SYS_FPS_CAP_HZ_MAX.
  * @param text Cap text.
- * @param hz Receives the fixed rate, or 0 for auto and max.
+ * @param hz Receives the fixed rate, or 0 for auto, max and 0.
  * @return True when the text is a cap.
  */
 bool Sys_FpsCapParse(const char *text, unsigned *hz);

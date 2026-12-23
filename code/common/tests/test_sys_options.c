@@ -123,6 +123,25 @@ int main(void) {
                "a value the cvar refuses is named");
     Sys_OptionsRelease(cvars);
 
+    /* The run line is read before any plugin exists, so the card cvars, the uncapped frame rate and the dialog switch
+     * must already be registered with the table alone. */
+    char *early[] = {"mw",   "+set", "in_pak1", "off",  "+set", "in_pak4", "/tmp/card.mpk", "+set",
+                     "r_fpsUnlock", "1", "+set", "r_fpsCap", "0", "+set", "r_windowWidth", "1",
+                     "+set", "r_windowHeight", "3", "+set", "com_noDialog", "1"};
+    Test_Check(parse(&options, error, (int)(sizeof early / sizeof *early), early) &&
+                   Sys_OptionsApply(engine, &options, error, sizeof error),
+               "in_pak1 to in_pak4, an uncapped rate, a tiny window and the dialog switch apply before the plugins");
+    const MoTechCvar *card = motech_cvar_find(cvars, "in_pak1");
+    Test_Check(card && !strcmp(card->string, "off") && !strcmp(motech_cvar_find(cvars, "in_pak4")->string, "/tmp/card.mpk"),
+               "the card cvars hold the run line values");
+    Test_Check(!strcmp(motech_cvar_find(cvars, "r_fpsCap")->string, "0") &&
+                   Sys_CvarInt(cvars, SYS_CVAR_NO_DIALOG, &value) == MOTECH_OK && value == 1,
+               "r_fpsCap 0 and com_noDialog 1 are in force");
+    Sys_OptionsRelease(cvars);
+    Test_Check(!strcmp(motech_cvar_find(cvars, "in_pak1")->string, "") &&
+                   Sys_CvarInt(cvars, SYS_CVAR_NO_DIALOG, &value) == MOTECH_OK && value == 0,
+               "release puts the card and dialog values back");
+
     motech_engine_destroy(engine);
     return 0;
 }

@@ -92,6 +92,24 @@ int main(void) {
     Test_Check(Sys_FpsCapParse("auto", &hz) && hz == 0 && Sys_FpsCapParse("60", &hz) && hz == 60 &&
                    !Sys_FpsCapParse("100001", &hz) && !Sys_FpsCapParse(nullptr, &hz),
                "cap text parses");
+    hz = 7;
+    Test_Check(Sys_FpsCapParse("0", &hz) && hz == 0 && Sys_FpsCapParse("max", &hz) && hz == 0 &&
+                   !Sys_FpsCapParse("00", &hz) && !Sys_FpsCapParse("-0", &hz) && !Sys_FpsCapParse("1", &hz),
+               "a cap of 0 is no cap, the same as max, and nothing between 0 and 2 is a cap");
+    Test_Check(takes(registry, SYS_CVAR_FPS_CAP, "0") && takes(registry, SYS_CVAR_FPS_CAP, "2") &&
+                   takes(registry, SYS_CVAR_FPS_CAP, "100000") && !takes(registry, SYS_CVAR_FPS_CAP, "100001"),
+               "the cap cvar takes 0 and the whole range of rates");
+    static const char *const card_cvars[] = {"in_pak1", "in_pak2", "in_pak3", "in_pak4"};
+    for (size_t i = 0; i < sizeof card_cvars / sizeof *card_cvars; ++i)
+        Test_Check(motech_cvar_find(registry, card_cvars[i]) && takes(registry, card_cvars[i], "off") &&
+                       takes(registry, card_cvars[i], "/tmp/card.mpk"),
+                   "every Controller Pak cvar is registered with the table and takes a path");
+    Test_Check(takes(registry, SYS_CVAR_NO_DIALOG, "1") && takes(registry, SYS_CVAR_NO_DIALOG, "0") &&
+                   !takes(registry, SYS_CVAR_NO_DIALOG, "2"),
+               "the dialog switch is a toggle");
+    int no_dialog = -1;
+    Test_Check(Sys_CvarInt(registry, SYS_CVAR_NO_DIALOG, &no_dialog) == MOTECH_OK && no_dialog == 0,
+               "dialogs are allowed by default");
 
     Com_ThreadingSettings settings;
     Test_Check(Com_ThreadingSettingsRead(registry, &settings) && settings.worker_threads == -1 && !settings.smp,

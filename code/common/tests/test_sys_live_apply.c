@@ -259,6 +259,10 @@ static void test_presentation_live(void) {
                "the swap mode and the cap reached the platform");
     set(&rig, "r_fpsCap", "max");
     Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.presentation.cap_policy == SYS_CAP_MAX, "max cap");
+    set(&rig, "r_fpsCap", "0");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.presentation.cap_policy == SYS_CAP_MAX &&
+                   rig.platform.presentation.cap_hz == 0,
+               "a cap of 0 reaches the platform as no cap");
     set(&rig, "r_fpsCap", "auto");
     Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.presentation.cap_policy == SYS_CAP_AUTO, "auto cap");
     rig_close(&rig);

@@ -29,7 +29,7 @@ static bool read_option(const char *name, const char *value, CL_Presentation *p)
         return parse_unlock(value, &p->vrr);
     if (!value || !*value || strcmp(name, CL_FPS_CAP))
         return false;
-    if (!strcmp(value, "auto") || !strcmp(value, "max")) {
+    if (!strcmp(value, "auto") || !strcmp(value, "max") || !strcmp(value, "0")) {
         p->cap_policy = !strcmp(value, "auto") ? CL_CAP_AUTO : CL_CAP_MAX;
         p->cap_hz = 0;
         return true;

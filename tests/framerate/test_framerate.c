@@ -280,8 +280,9 @@ static void display_cvars(void) {
                    !strcmp(motech_cvar_find(cvars, CL_VRR)->string, "0"),
                "the defaults are auto, vsync on and vrr off");
     Test_Check(motech_cvar_set(cvars, CL_FPS_CAP, "max") == MOTECH_OK && motech_cvar_set(cvars, CL_FPS_CAP, "144") == MOTECH_OK &&
-                   motech_cvar_set(cvars, CL_FPS_CAP, "fast") != MOTECH_OK && motech_cvar_set(cvars, CL_FPS_CAP, "0") != MOTECH_OK,
-               "the cap is auto, max or a rate");
+                   motech_cvar_set(cvars, CL_FPS_CAP, "fast") != MOTECH_OK && motech_cvar_set(cvars, CL_FPS_CAP, "1") != MOTECH_OK &&
+                   motech_cvar_set(cvars, CL_FPS_CAP, "0") == MOTECH_OK,
+               "the cap is auto, max, 0 (no cap) or a rate");
     Test_Check(motech_cvar_set(cvars, CL_VSYNC, "0") == MOTECH_OK && motech_cvar_set(cvars, CL_VSYNC, "2") != MOTECH_OK &&
                    motech_cvar_set(cvars, CL_VRR, "1") == MOTECH_OK && motech_cvar_set(cvars, CL_VRR, "yes") != MOTECH_OK,
                "vsync and vrr are toggles");

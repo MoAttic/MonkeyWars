@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include <stdint.h>
+#include "COMMON/GAMEPLAY_SOUND_ENTRY.H"
 
 extern void Action_ActivateBreakableState();
 extern void Action_ClearBreakableState();
@@ -568,9 +569,11 @@ struct ArenaCatalogueEntry g_scenarioCatalogueWidgetPairs[] = {
     {791, -1, 1, 0}, {789, -1, 0, 0},
 };
 
-struct GameplaySound { void *sound; int hook; };
-static const char *defaultSound = "none";
-struct GameplaySound g_gameplaySoundTable[] = {{&defaultSound, 0}};
+static const char *screenMessageTextSlot = "none";
+GameplaySoundEntry g_gameplaySoundTable[GAMEPLAY_SOUND_TABLE_COUNT] = {
+    {(void *)&screenMessageTextSlot, 0},
+    {NULL, 0},
+};
 struct EffectOffset { int offset; int reserved; };
 struct EffectOffset g_animationEventEffectDescriptors[] = {
     {0, 0}, {0, 0}, {4, 0}, {6, 0}, {6, 0}, {10, 0},

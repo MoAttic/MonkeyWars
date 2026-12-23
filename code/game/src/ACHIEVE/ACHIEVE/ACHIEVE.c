@@ -391,15 +391,4 @@ void Achieve_ApplyProfileWeaponUnlocks(WeaponUnlockPlayerView *player) {
     }
 }
 
-#if defined(VERSION_EU)
-unsigned int k_AchieveEncodedWordsBlock3[1] = {
-    0x00600061,
-};
-#endif
 
-#if defined(VERSION_DE)
-extern char g_Frontend_DispatchPlayModeEventAddress[];
-void *k_AchieveEncodedWordsBlock2[1] = {
-    (void *)(g_Frontend_DispatchPlayModeEventAddress + 10088),
-};
-#endif

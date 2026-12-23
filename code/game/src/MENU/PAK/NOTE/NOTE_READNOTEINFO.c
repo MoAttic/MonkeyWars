@@ -73,9 +73,6 @@ static inline void Pak_DecodeNoteName(u8 *src, u8 *dst, s32 n) {
    company code, reads it back into a temporary buffer through an inlined note read, and stops when
    the bytes compare equal or deletes the note through Note_DeleteNote and retries, returning the
    write result. */
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-extern void *g_pakCompanyCodes[], *g_pakCompanyCodes[];
-#endif
 
 
 

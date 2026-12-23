@@ -40,8 +40,3 @@ void Menu_SetOptionsSceneSelection(int key) {
  Scene_SetSelection(&g_world, ~selection, 0);
 }
 
-#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US)
-const unsigned int k_OptionsceneEncodedWords[1] = {
-    0x3FAAAAA8,
-};
-#endif

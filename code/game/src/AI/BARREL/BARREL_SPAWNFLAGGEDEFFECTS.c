@@ -245,8 +245,3 @@ void Barrel_SpawnEffectsFromMask(SharedPlayer *actor, s32 unused1, s32 effectMas
     }
 }
 
-#if defined(VERSION_US)
-unsigned int k_BarrelSpawnflaggedeffectsEncodedWordsBlock1[1] = {
-    0x43524541,
-};
-#endif

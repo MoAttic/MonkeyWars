@@ -66,25 +66,6 @@ void Bound_DrawActorWithRedMenuEffect(ObjectItemsDrawActorWithRedMenuEffect *obj
  g_menuModelFillEnabled=0;
 }
 
-#if defined(VERSION_US)
-char k_BoundEncodedWords[4] =
-    "quR";
-#endif
 
-#if defined(VERSION_EU_X)
-unsigned int k_BoundEncodedWordsBlock2[1] = {
-    0x0041D280,
-};
-#endif
 
-#if defined(VERSION_EU)
-unsigned int k_BoundEncodedWordsBlock3[1] = {
-    0x4BBE0F47,
-};
-#endif
 
-#if defined(VERSION_DE)
-unsigned int k_BoundEncodedWordsBlock1[1] = {
-    0x00443518,
-};
-#endif

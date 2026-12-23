@@ -3,17 +3,15 @@
 #ifndef COMMON_EFFECTCONTRIBUTION_H
 #define COMMON_EFFECTCONTRIBUTION_H
 #include "TYPES.H"
+#include <stddef.h>
 /* Reset and accumulate the scale, weight and displacement of an effect. */
 typedef struct EffectContribution {
     s32 id;
     s32 state;
-    u8 reserved8[4];
     s32 stateC;
     s32 state10;
     f32 scale;
-    u8 reserved18[0xC];
     f32 weight;
-    u8 reserved28[0xC];
     f32 x, y, z;
 } EffectContribution;
 
@@ -232,6 +230,14 @@ struct CROMSwoosh_t {
     u8 scaleS, scaleT, count;
     struct Blend blends[1];
 };
+/* CROMSwoosh_t in packaging/native/inst_cart_layouts.c: widths 4 4 4 4 2 then eighteen 1 = 36 header bytes,
+ * followed by CROMSwooshPoint_t records of 4 4 2 2 = 12 bytes (struct Blend), so one blend makes 48. */
+_Static_assert(sizeof(struct Blend) == 12, "pack swoosh point record");
+_Static_assert(sizeof(struct CROMSwoosh_t) == 48, "pack swoosh record");
+_Static_assert(offsetof(struct CROMSwoosh_t, closed) == 0x12, "pack swoosh record");
+_Static_assert(offsetof(struct CROMSwoosh_t, prim) == 0x16, "pack swoosh record");
+_Static_assert(offsetof(struct CROMSwoosh_t, scaleS) == 0x21, "pack swoosh record");
+_Static_assert(offsetof(struct CROMSwoosh_t, blends) == 0x24, "pack swoosh record");
 struct RibbonActor;
 struct CROMSwoosh_t;
 

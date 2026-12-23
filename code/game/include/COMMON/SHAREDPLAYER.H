@@ -16,8 +16,6 @@ struct Box {
     CVector3 max;
 };
 
-struct NavigationNodeOwnerView;
-typedef struct NavigationNodeOwnerView NavigationNodeOwnerView;
 
 struct Shared_Input;
 typedef struct Shared_Input Shared_Input;
@@ -297,16 +295,6 @@ struct ParticleKindListView {
     u16 kind;
 };
 
-struct ActorEmitterSource;
-struct ActorEmitterSource {
-    u8 actorKind;
-    char pad0[0x100 - 0x0 - sizeof(u8)];
-    s32 flags;
-};
-
-struct ActorEmitterSource;
-typedef struct ActorEmitterSource ActorEmitterSource;
-
 struct CacheResourceBlockView;
 struct Pack;
 struct CacheResourceBlockView {
@@ -344,12 +332,6 @@ struct PakMenuSlot {
 
 struct PakMenuSlot;
 typedef struct PakMenuSlot PakMenuSlot;
-
-struct NavigationNodeOwnerView;
-struct NavigationNodeOwnerView {
-    char pad[0x294];
-    s32 active;
-};
 
 
 struct FragTagProfileFlagView;

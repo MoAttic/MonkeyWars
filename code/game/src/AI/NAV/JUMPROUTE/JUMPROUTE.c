@@ -72,27 +72,10 @@ void Nav_UpdateTransientJumpRoute(JumpRouteActorView *actor)
 }
 
 /* 800C6E84_21.CPP */
-#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
 /* ROM-grounded data: src/g_Nav_UpdateTransientJumpRouteConstantWords_Jumproute.c */
 const float g_Nav_UpdateTransientJumpRouteConstantWords[1] = {
     102.399994f,
 };
-#endif
 
-#if defined(VERSION_EU_X)
-unsigned int k_JumprouteEncodedWordsBlock2[3] = {
-    0x00000000, 0x41F00000, 0x00000000,
-};
-#endif
 
-#if defined(VERSION_EU)
-unsigned int k_JumprouteEncodedWordsBlock1[3] = {
-    0x216BFFFF, 0x40021000, 0x04010002,
-};
-#endif
 
-#if defined(VERSION_DE)
-unsigned int k_JumprouteEncodedWords[3] = {
-    0x43000000, 0x41F00000, 0x00000000,
-};
-#endif

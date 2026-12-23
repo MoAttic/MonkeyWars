@@ -359,29 +359,9 @@ void Camera_DrawViewportOverlays(GameplayCamera *entity) {
     Cinema_DrawSequenceOverlay(entity);
 }
 
-#if defined(VERSION_US)
-const unsigned int k_CameraZeroWordsVariant1[1] = {
-    0x00000000,
-};
-#endif
 
-#if defined(VERSION_EU_X)
-const unsigned int k_CameraZeroWordsVariant4[1] = {
-    0x00000000,
-};
-#endif
 
-#if defined(VERSION_EU)
-const unsigned int k_CameraZeroWordsVariant3[1] = {
-    0x00000000,
-};
-#endif
 
-#if defined(VERSION_DE)
-const unsigned int k_CameraZeroWordsVariant2[1] = {
-    0x00000000,
-};
-#endif
 
 /* 80233920_2.CPP */
 extern u32 g_gameLoopFrameCount;

@@ -26,9 +26,6 @@
 
 
 
-#ifdef VERSION_EU
-#elif defined(VERSION_EU_X)
-#endif
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/CHANNEL.H"
 #include "COMMON/GAME_SESSION.H"
@@ -104,47 +101,23 @@ run:
         switch (((struct Record *)(player->record))->team) {
 #line 99
         case 0:
-#ifdef VERSION_EU
-            Camera_PostScreenMessage(g_gameSession.players, player->view, g_team0SelectedNoticesEu[g_gameSettings.language]);
-#elif defined(VERSION_EU_X)
-            Camera_PostScreenMessage(g_gameSession.players, player->view, g_team0SelectedNoticesEuX[g_gameSettings.language]);
-#else
             Camera_PostScreenMessage(g_gameSession.players, ((struct GameplayCamera *)(player->view)), ((u8 *)(g_team0SelectedNotice)));
 #line 106
-#endif
             G_SoundFlat(742);
             break;
         case 1:
-#ifdef VERSION_EU
-            Camera_PostScreenMessage(g_gameSession.players, player->view, g_team1SelectedNoticesEu[g_gameSettings.language]);
-#elif defined(VERSION_EU_X)
-            Camera_PostScreenMessage(g_gameSession.players, player->view, g_team1SelectedNoticesEuX[g_gameSettings.language]);
-#else
             Camera_PostScreenMessage(g_gameSession.players, ((struct GameplayCamera *)(player->view)), ((u8 *)(g_team1SelectedNotice)));
 #line 116
-#endif
             G_SoundFlat(740);
             break;
         case 2:
-#ifdef VERSION_EU
-            Camera_PostScreenMessage(g_gameSession.players, player->view, g_team2SelectedNoticesEu[g_gameSettings.language]);
-#elif defined(VERSION_EU_X)
-            Camera_PostScreenMessage(g_gameSession.players, player->view, g_team2SelectedNoticesEuX[g_gameSettings.language]);
-#else
             Camera_PostScreenMessage(g_gameSession.players, ((struct GameplayCamera *)(player->view)), ((u8 *)(g_team2SelectedNotice)));
 #line 126
-#endif
             G_SoundFlat(744);
             break;
         case 3:
-#ifdef VERSION_EU
-            Camera_PostScreenMessage(g_gameSession.players, player->view, g_team3SelectedNoticesEu[g_gameSettings.language]);
-#elif defined(VERSION_EU_X)
-            Camera_PostScreenMessage(g_gameSession.players, player->view, g_team3SelectedNoticesEuX[g_gameSettings.language]);
-#else
             Camera_PostScreenMessage(g_gameSession.players, ((struct GameplayCamera *)(player->view)), ((u8 *)(g_team3SelectedNotice)));
 #line 136
-#endif
             G_SoundFlat(748);
             break;
         }

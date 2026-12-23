@@ -12,9 +12,6 @@
 #include "COMMON/MENU_ITEM_METRICS.H"
 #include "MENU/OPTION_AND_TEXT_LAYER_VIEWS.H"
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#include "COMMON/LONE/G_LANGUAGEINDEX.H"
-#endif
 extern CMenuFontInfo g_menuFontStyles[];
 extern void *Menu_GetListContext(s8 *);
 extern f32 g_menuTextFontHeightPadding;
@@ -112,9 +109,6 @@ void Player_DrawPulsingMenuSprite(MenuBuildEntry *spriteState, CItemInfo *captio
         s16 centerX, textTop;
         f32 colorScale = RESPAWN_PROMPT_COLOR_SCALE;
         s32 red, green, blue, shadowRed, shadowGreen, shadowBlue;
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-        styleIndex += g_languageIndex * 9;
-#endif
         fontInfo = &g_menuFontStyles[styleIndex];
         if (g_screenImageResourcesEnabled != 0) {
             void *resourceHandle = Scene_StartWorldEffect(&g_world, (s32)spriteState->resource, 0, 1);

@@ -445,10 +445,6 @@ s32 CCollision_SweepWithWorkBuffer(LevelActor *actor, ActorMotion *motionWork, C
     return Unicol_RunSweep(actor, motionWork, first, second, motionSettings);
 }
 
-#if defined(VERSION_US)
-char s_UnicolCTERJUGGERNText[12] =
-    "CTER_JUGGERN";
-#endif
 
 /* 800C8710_13.CPP */
 const float k_UnicolEncodedWordsBlock1[7] = {
@@ -456,20 +452,5 @@ const float k_UnicolEncodedWordsBlock1[7] = {
     51.199997f,
 };
 
-#if defined(VERSION_EU_X)
-unsigned int k_UnicolEncodedWordsBlock10[1] = {
-    0x4F000000,
-};
-#endif
 
-#if defined(VERSION_EU)
-unsigned int k_UnicolEncodedWordsBlock8[1] = {
-    0x26730008,
-};
-#endif
 
-#if defined(VERSION_DE)
-unsigned int k_UnicolNegativeHalfWords[1] = {
-    0xBF000000,
-};
-#endif

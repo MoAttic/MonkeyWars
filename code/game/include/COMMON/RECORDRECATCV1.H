@@ -34,9 +34,7 @@ struct PakChannelResultView;
 struct Shared_PakMenu;
 
 
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
 s32 Timer_UpdateOwnerChannelLabel(struct LayeredText *field, struct Shared_PakMenu *holder);
-#endif
 
 extern s32 Control_PeekPakChange(s32);
 

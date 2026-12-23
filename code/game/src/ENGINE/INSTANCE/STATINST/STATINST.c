@@ -44,16 +44,7 @@ static inline int select_key(StaticModelAnimationDescriptor *descriptor, u32 tim
  * attachment's effect at that point through Events_DeliverContactEffect_ActorAnimationRootAndEventOperations, releasing both resources afterwards. */
 
 
-#if defined(VERSION_DE)
-#elif defined(VERSION_EU)
-extern char s_staticInstanceResourceTag[];
-#elif defined(VERSION_EU_X)
-extern char s_staticModelResourceTag[];
-#elif defined(VERSION_US)
-extern char s_staticGeometryResourceTag[];
-#else
 extern char s_staticPropResourceTag[];
-#endif
 
 extern s32 LocatePackSection(s32 *, s32, s32, s32 *);
 
@@ -226,17 +217,7 @@ void Statinst_DispatchAttachmentEvents(void *object, s32 all) {
     }
     name = LocatePackSection(((void *)(*(void **)model)), ((PlacedProp *)object)->owner, 3, &size);
 #line 275
-#if defined(VERSION_DE)
-    table = Cache_RequestResource(0, name, name, size, 0, 0, 0, s_staticObjectResourceTag, 0);
-#elif defined(VERSION_EU)
-    table = Cache_RequestResource(0, name, name, size, 0, 0, 0, s_staticInstanceResourceTag, 0);
-#elif defined(VERSION_EU_X)
-    table = Cache_RequestResource(0, name, name, size, 0, 0, 0, s_staticModelResourceTag, 0);
-#elif defined(VERSION_US)
-    table = Cache_RequestResource(0, name, name, size, 0, 0, 0, s_staticGeometryResourceTag, 0);
-#else
     table = Cache_RequestResource(0, name, name, size, 0, 0, 0, s_staticPropResourceTag, 0);
-#endif
     if (table != 0) {
         header = ((s32 *)(*(void **)table));
 #line 288

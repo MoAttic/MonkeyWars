@@ -70,8 +70,8 @@ void Scene_DispatchAndRecycleQueuedTriggers(Shared_World *scene) {
 
 void Scene_RelocateParticleEffectData(uintptr_t world, void ***handle) {
     void *obj;
-    PieceGroup *group;
-    Piece *piece;
+    EffectBlock *group;
+    EffectEntry *entries;
     s32 count;
     s32 i;
     const char *why;
@@ -87,12 +87,12 @@ void Scene_RelocateParticleEffectData(uintptr_t world, void ***handle) {
         }
         group = GetPackSection(obj, 2);
         count = group->count;
-        piece = group->pieces;
+        entries = group->entries;
         for (i = 0; i < count; i++) {
-            if (piece[i].tag == -1) {
-                piece[i].tag = 0;
+            if (entries[i].rangeModeFlag == -1) {
+                entries[i].rangeModeFlag = 0;
             } else {
-                piece[i].tag = Scene_GetIndexedModelResource(((void *)(world)), piece[i].tag);
+                entries[i].rangeModeFlag = Scene_GetIndexedModelResource(((void *)(world)), entries[i].rangeModeFlag);
             }
         }
     }

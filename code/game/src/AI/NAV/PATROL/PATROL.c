@@ -86,7 +86,6 @@ void Nav_UpdatePatrolRoute(PatrolActor *actor)
 }
 
 
-#if !(defined(VERSION_DE))
 /* Reset the two bot state words reached through the actor and player records. */
 void Nav_ResetPatrolRouteSelection(void *object) {
     RouteChaseActor *actor = object;
@@ -95,17 +94,4 @@ void Nav_ResetPatrolRouteSelection(void *object) {
     bot->resetWord220 = 0;
     bot->resetWord224 = -1;
 }
-#endif
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#if defined(VERSION_EU)
-unsigned int func_80212FBC_de_padding_13BF4[3] = {
-    0x4600B306, 0x4600B03C, 0x00000000,
-};
-#endif
-#if defined(VERSION_EU_X)
-unsigned int func_80212FBC_de_padding_13BF4[3] = {
-    0xA2220035, 0x822300CA, 0x10650004,
-};
-#endif
-#endif

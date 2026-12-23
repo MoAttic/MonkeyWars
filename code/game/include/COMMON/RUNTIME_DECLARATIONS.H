@@ -2441,17 +2441,11 @@ typedef struct ArchiveOwnedImageEntry ArchiveOwnedImageEntry;
 struct ArchiveChunkImageEntry;
 typedef struct ArchiveChunkImageEntry ArchiveChunkImageEntry;
 
-struct EntryOvlSceneDispatchAndRecycleQueuedTriggers;
-typedef struct EntryOvlSceneDispatchAndRecycleQueuedTriggers EntryOvlSceneDispatchAndRecycleQueuedTriggers;
 
 struct ParticleEffectRelocationFrame;
 typedef struct ParticleEffectRelocationFrame ParticleEffectRelocationFrame;
 
-struct GameLocalizationState;
-typedef struct GameLocalizationState GameLocalizationState;
 
-struct GlobalsMenuSetOptionsSceneSelection;
-typedef struct GlobalsMenuSetOptionsSceneSelection GlobalsMenuSetOptionsSceneSelection;
 
 struct PieceGroup;
 typedef struct PieceGroup PieceGroup;
@@ -2478,15 +2472,11 @@ typedef struct ListScreenModel ListScreenModel;
 struct Loadout;
 typedef struct Loadout Loadout;
 
-struct MatchRewardsRecord;
-typedef struct MatchRewardsRecord MatchRewardsRecord;
 
 struct TypedMenuVariableView;
 typedef struct TypedMenuVariableView TypedMenuVariableView;
 
 
-union ModelPreviewScreen;
-typedef union ModelPreviewScreen ModelPreviewScreen;
 
 struct CacheEvictionNode;
 typedef struct CacheEvictionNode CacheEvictionNode;
@@ -2572,8 +2562,6 @@ typedef struct JumpRouteActorView JumpRouteActorView;
 struct Runtime;
 typedef struct Runtime Runtime;
 
-struct SceneState;
-typedef struct SceneState SceneState;
 
 struct Screen;
 typedef struct Screen Screen;
@@ -2584,11 +2572,7 @@ typedef struct Selection Selection;
 struct Shared_AnimState;
 typedef struct Shared_AnimState Shared_AnimState;
 
-struct Shared_GlobalFlowState;
-typedef struct Shared_GlobalFlowState Shared_GlobalFlowState;
 
-struct Shared_GlobalRuntimeState;
-typedef struct Shared_GlobalRuntimeState Shared_GlobalRuntimeState;
 
 struct Shared_HudOwner;
 typedef struct Shared_HudOwner Shared_HudOwner;
@@ -2599,8 +2583,6 @@ typedef struct Shared_PoseContext Shared_PoseContext;
 struct Shared_PoseModel;
 typedef struct Shared_PoseModel Shared_PoseModel;
 
-struct Shared_PosePart;
-typedef struct Shared_PosePart Shared_PosePart;
 
 struct Shared_PosePartEntry;
 typedef struct Shared_PosePartEntry Shared_PosePartEntry;
@@ -2649,8 +2631,6 @@ typedef struct JumpRouteControllerView JumpRouteControllerView;
 struct TextBoundsData;
 typedef struct TextBoundsData TextBoundsData;
 
-struct TextBoundsDescriptor;
-typedef struct TextBoundsDescriptor TextBoundsDescriptor;
 
 struct TextBoundsFont;
 typedef struct TextBoundsFont TextBoundsFont;
@@ -2693,8 +2673,6 @@ typedef struct Vtx_tn Vtx_tn;
 struct WeaponMenuPlayer;
 typedef struct WeaponMenuPlayer WeaponMenuPlayer;
 
-struct WeaponMenuView;
-typedef struct WeaponMenuView WeaponMenuView;
 
 struct Slider;
 
@@ -3064,6 +3042,9 @@ struct CROMParticleColor_t {
     s8 m_RandomizeSaturation;
     s8 m_RandomizeValue;
 };
+/* CROMParticleColor_t in packaging/native/inst_cart_layouts.c: fifteen 1 byte widths = 15 bytes. */
+_Static_assert(sizeof(struct CROMParticleColor_t) == 15, "pack particle color record");
+_Static_assert(offsetof(struct CROMParticleColor_t, m_RandomizeHue) == 12, "pack particle color record");
 struct EffectModel;
 struct EffectModel {
     char pad0[0x94];
@@ -3094,7 +3075,14 @@ struct EffectParams {
     char padC;
     s8 emitSpread;
     s8 attachmentMode;
+    char pad0F; /* 0x0F: last byte of the 16 byte record, never read */
 };
+/* CROMParticleGeneral_t in packaging/native/inst_cart_layouts.c: widths 2 2 then twelve 1 = 16 bytes. */
+_Static_assert(sizeof(struct EffectParams) == 16, "pack particle general record");
+_Static_assert(offsetof(struct EffectParams, listIndex) == 0x08, "pack particle general record");
+_Static_assert(offsetof(struct EffectParams, animationParameter) == 0x0B, "pack particle general record");
+_Static_assert(offsetof(struct EffectParams, emitSpread) == 0x0D, "pack particle general record");
+_Static_assert(offsetof(struct EffectParams, attachmentMode) == 0x0E, "pack particle general record");
 struct CROMParticleColor_t;
 struct EffectEntry;
 struct EffectModel;
@@ -3135,9 +3123,6 @@ _Static_assert(offsetof(EffectEntry, rangeModeFlag) == 0x14, "pack particle effe
 _Static_assert(offsetof(EffectEntry, impactRef) == 0x18, "pack particle effect record");
 _Static_assert(offsetof(EffectEntry, physicsRef) == 0x30, "pack particle effect record");
 _Static_assert(offsetof(EffectEntry, generalRef) == 0x38, "pack particle effect record");
-_Static_assert(offsetof(EffectEntry, rangeModeFlag) == 0x14, "pack particle effect record");
-_Static_assert(offsetof(EffectEntry, impactRef) == 0x18, "pack particle effect record");
-_Static_assert(offsetof(EffectEntry, generalRef) == 0x38, "pack particle effect record");
 /* Pack section 2 of a particle effect resource: a header word, the record count and the records. */
 struct EffectBlock;
 struct EffectBlock {
@@ -3151,13 +3136,6 @@ _Static_assert(offsetof(EffectBlock, entries) == 8, "pack particle effect block"
 struct EffectEntry;
 struct EffectSystem;
 struct Ent;
-struct EntryOvlSceneDispatchAndRecycleQueuedTriggers;
-struct EntryOvlSceneDispatchAndRecycleQueuedTriggers {
-    char pad0[4];
-    void *next;
-#line 3903
-    s32 handle;
-};
 struct FrameSequence;
 struct FrontendArchiveHandleView;
 
@@ -3172,20 +3150,7 @@ struct ParticleEffectRelocationSlot {
 };
 struct ParticleEffectRelocationFrame;
 
-struct GameLocalizationState;
-struct GameLocalizationState {
-    u8 reserved[0x581];
-    u8 language;
-};
-struct GlobalsMenuSetOptionsSceneSelection;
 struct GameplayCamera;
-struct GlobalsMenuSetOptionsSceneSelection {
-    void *camera;
-#line 3926
-    char pad4[0x88];
-    float width;
-    float height;
-};
 struct Piece;
 struct Piece {
     char pad0[0x14];
@@ -3239,16 +3204,6 @@ struct ListScreenModel {
     char data[192];
 };
 struct PlayerCountSettingsSlotView;
-struct MatchRewardsRecord;
-struct MatchRewardsRecord {
-    char pad0[0x26];
-    u8 plays[36];
-    u8 unlocks[0x6C - 0x4A];
-    s32 total1;
-    char pad70[0x74 - 0x70];
-    s32 total2;
-    char pad78[0x190 - 0x78];
-};
 struct Variable;
 struct Variable {
     int reservedWord;
@@ -3272,13 +3227,6 @@ struct JumpRouteControllerView {
     s32 jumpTimer;
 };
 struct JumpRouteControllerView;
-union ModelPreviewScreen;
-typedef struct ModelPreviewRow { s32 model; s32 state; s32 fade; s32 holdTicks; s32 image; } ModelPreviewRow;
-union ModelPreviewScreen {
-    struct { char pad0[0x1C]; s32 cursor; void *window; void *item24; char killsText[10], scoreText[10], ratioText[10], otherText[10]; char nameText[64]; s32 started, player, badge; ModelPreviewRow rows[10]; char padAfter[0x188 - 0x9C - 10 * sizeof(ModelPreviewRow)]; s32 selected; char resultText[0x1C0 - 0x18C]; s32 ready; char pad1C4[0x1C8 - 0x1C4]; };
-#line 4078
-    struct { char padC8[0xC8]; char modelWorkspace; };
-};
 struct CacheEvictionNode;
 struct CacheEvictionNode {
     u8 *start;
@@ -3311,7 +3259,6 @@ struct DirectionalAccelerationParticle {
 struct CompactOptionsPageView;
 struct ObjectItemsDrawActorWithRedMenuEffect;
 struct Label;
-struct EntryOvlSceneDispatchAndRecycleQueuedTriggers;
 struct SceneTriggerQueueOwner;
 struct PakNotesMenuItem;
 #include "COMMON/PAK_MENU.H"
@@ -3469,13 +3416,6 @@ struct JumpRouteActorView {
     void *player;
 #line 4367
 };
-struct SceneState;
-struct SceneState {
-    u8 pad00[0xF];
-    u8 actor_byte;
-    u8 pad10[0xC0];
-    CVector3 direction;
-};
 struct Selection;
 struct Selection {
     u8 pad0[0x1BC];
@@ -3551,29 +3491,6 @@ struct Shared_AnimState {
     s8 activeFlag;
     char padC[0x8];
 };
-struct Shared_GlobalFlowState;
-struct Shared_GlobalFlowState {
-    char pad0[0x78];
-    s32 transition;
-    char pad7C[0x4];
-    s32 reset;
-    char pad84[0x14];
-    s32 active;
-    s32 count;
-};
-struct Shared_GlobalRuntimeState;
-struct Shared_GlobalRuntimeState {
-    void *actorList;
-#line 4468
-    char pad4[0x28 - 0x4];
-    s32 messageContext; /* g_frontendScreenStatus, +0x28 */
-    char pad2C[0x1268 - 0x2C];
-    struct GameLocalizationState localization; /* g_gameSettings, +0x1268 */
-    char pad17EA[0x1834 - 0x17EA];
-    s32 frozen;
-    char pad1838[0x8];
-    Shared_GlobalFlowState flow;
-};
 struct Shared_PosePartEntry;
 struct Shared_PosePartEntry {
     char pad0[0x64];
@@ -3597,22 +3514,16 @@ struct Shared_PosePartTable {
     s32 count;
     u8 data[1];
 };
+/* Model attachment table: a stride word and a record count, then count records of stride bytes at offset 8
+ * (Geometry_ModelAttachments readers index data[i * stride]). The one byte placeholder pads the struct to 12. */
+_Static_assert(sizeof(Shared_PosePartTable) == 12, "pose part table record");
+_Static_assert(offsetof(Shared_PosePartTable, count) == 4, "pose part table record");
+_Static_assert(offsetof(Shared_PosePartTable, data) == 8, "pose part table record");
 struct Shared_PoseModel;
 struct Shared_PoseModel {
     s32 kind;
     char pad4[0x34];
     f32 verticalOffset;
-};
-struct Shared_PosePart;
-struct Shared_PosePart {
-    char pad0[0xC];
-    s32 effectPartMask;
-    char pad10[0x2];
-    s8 twistStep;
-    char pad13[0x1];
-    s8 twistJoints[4];
-    CVector3 twistAxis;
-    char pad24[0x44];
 };
 
 struct Shared_PoseContext;
@@ -3675,20 +3586,9 @@ struct StyleNextState {
     char text[1];
 };
 struct TextBoundsData;
-struct TextBoundsDescriptor;
-struct TextBoundsDescriptor {
-    char pad0[0x44];
-    void *listContextKey;
-#line 4632
-};
 struct TextBoundsFont;
 struct TextBoundsRecord23;
 struct TextBoundsText;
-struct TextBoundsHandlers {
-    char pad0[0x14];
-    void *draw;
-#line 4639
-};
 struct TextBoundsText {
     s32 value;
     s16 mode;
@@ -3726,13 +3626,6 @@ struct Vtx_tn {
     u8 a;
 };
 union Vtx10;
-struct WeaponMenuView;
-struct WeaponMenuView {
-    char pad[0x120];
-    s32 clipMode;
-    char pad124[0x29C - 0x124];
-    f32 viewport[4];
-};
 struct WeaponMenuPlayer;
 struct t_dldc;
 typedef signed int ( *WidgetCallback)(void *, struct t_dldc);

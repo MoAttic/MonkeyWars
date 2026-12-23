@@ -46,10 +46,6 @@ extern void GameObject_ResetActorMotion(Shared_Particle *);
 extern f32 Rumble_SamplePackedFloatRange(s32);
 #define Rumble_SamplePackedFloatRange(cell) Rumble_SamplePackedFloatRange(VALUE_BITS(s32, cell))
 
-#if defined(VERSION_EU)
-#include "COMMON.H"
-#else
-#endif
 
 extern void Playerai_StartTransitionState(void *, int);
 extern void Fx_AttachActorRibbon(void *, Shared_Particle *, s32);
@@ -616,12 +612,6 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                 effect->mode2 = entry->groundBehavior;
                 effect->restGate = Rumble_SamplePackedFloatRange(((struct EffectMotion *)(effect_ref(resource, entry->physicsRef)))->gravity);
 #line 523
-#if defined(VERSION_EU)
-                effect->bounceReturnEnergy = Menu_ExpandFloatHighWord(((struct EffectMotion *)effect_ref(resource, entry->physicsRef))->bounceEnergy);
-                effect->rotationScale = Menu_ExpandFloatHighWord(((struct EffectMotion *)effect_ref(resource, entry->physicsRef))->groundFriction);
-                effect->airFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)effect_ref(resource, entry->physicsRef))->airFriction);
-                effect->waterFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)effect_ref(resource, entry->physicsRef))->waterFriction);
-#else
                 effect->bounceReturnEnergy = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(resource, entry->physicsRef)))->bounceEnergy);
 #line 530
                 effect->rotationScale = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(resource, entry->physicsRef)))->groundFriction);
@@ -630,7 +620,6 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
 #line 532
                 effect->waterFriction = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(resource, entry->physicsRef)))->waterFriction);
 #line 533
-#endif
                 if (effect->mode1 == 8 || effect->mode2 == 8 || effect->mode0 == 8) {
                     if (((uintptr_t)(effect->owner))!= 0 && ((LevelActor *)(effect->owner))->kind == 1 && (((LevelActor *)(effect->owner))->flags & 0x300000)) {
                         Playerai_StartTransitionState(((LevelActor *)(effect->owner))->behavior.animation, 0);

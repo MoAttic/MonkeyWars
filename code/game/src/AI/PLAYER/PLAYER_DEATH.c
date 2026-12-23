@@ -578,15 +578,8 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
             Player_PlacePlayerAtSpawnPoint(player, ((SharedPlayer *)player)->currentItem, 0, 1);
         }
     }
-#if defined(VERSION_DE) || defined(VERSION_EU_X)
-    if (((SharedPlayer *)player)->computerControlled != 0 && (state = &g_gameSettings.counters)->enabled != 0 &&
-#else
     state = &g_gameSettings.counters;
     if (state->enabled != 0 &&
-#endif
-#if defined(VERSION_DE) || defined(VERSION_EU_X)
-        ((struct Record *)(((SharedPlayer *)player)->record))->display != 0 &&
-#endif
         ((struct Record *)(((SharedPlayer *)player)->record))->characterId == 11 && state->m_nBastilleShield > 0) {
 #line 576
         state->m_nBastilleShield -= amount >> 8;
@@ -643,12 +636,8 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
         if (((SharedPlayer *)player)->view != 0) {
 #line 626
             if (oldHealth > 3840 && ((SharedPlayer *)player)->health <= 3840 && g_gameSettings.local == 0) {
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-                Camera_PostScreenMessage(g_gameSession.players, ((SharedPlayer *)player)->view, ((u8 **)&g_playerHealthDropMessage)[g_gameSettings.language]);
-#else
                 Camera_PostScreenMessage(g_gameSession.players, ((SharedPlayer *)player)->view, ((u8 *)(g_playerHealthDropMessage)));
 #line 631
-#endif
             }
         }
         if ((amount >> 8) != 0) {
@@ -709,9 +698,6 @@ void Playerai_ApplyProjectileStatus(void *playerObject, void *unused1, s32 unuse
     }
     audio = &g_gameSettings.counters;
     if (audio->enabled != 0 &&
-#if defined(VERSION_DE) || defined(VERSION_EU_X)
-        ((AiProfile *)(actor->record))->enabled != 0 &&
-#endif
         ((AiProfile *)(actor->record))->character == 11 &&
 #line 692
         audio->m_nBastilleShield > 0) {

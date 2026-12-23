@@ -453,8 +453,3 @@ f32 Scaled_UpdateDifficultyAimJitter(void *aiController) {
     return aim;
 }
 
-#if defined(VERSION_US)
-unsigned int k_ScaledUpdatetargetpitchEncodedWords[1] = {
-    0x0B000000,
-};
-#endif

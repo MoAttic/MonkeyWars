@@ -12,11 +12,6 @@
 #include "MENU/PLAYERSETTINGS.H"
 #include "MENU/MISC/CONFIRMING_SETMENUCONTROLLERPAKENABLED.H"
 
-#if defined(VERSION_EU)
-unsigned int g_confirmationDialogCallbackAddressWordsEu[1] = {
-    0x00000000,
-};
-#endif
 
 #if defined(VERSION_US_REV1)
 /* Selects a field's text according to its type and option byte. */

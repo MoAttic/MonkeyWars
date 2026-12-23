@@ -56,14 +56,12 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
                 particleLifeRange = 0;
                 attachmentMask = effectBinding->effectMask;
                 switch (attachmentMask) {                  /* irregular */
-#if !defined(VERSION_DE)
                 case 2:
                     Barrel_SpawnActorEffect(actor, 81, pos, attachmentEffectFlags);
                     break;
                 case 8:
                     Barrel_SpawnActorEffect(actor, 92, pos, attachmentEffectFlags);
                     break;
-#endif
                 case 1:
                 case 4:
                 case 16:
@@ -81,17 +79,7 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
                         zero.y = 0;
                         zero.z = 0;
                         if (actor->effectThresholdValue <
-#if defined(VERSION_US)
                             g_attachmentParticleEmissionThreshold
-#elif defined(VERSION_EU)
-                            g_attachmentParticleEmissionThreshold
-#elif defined(VERSION_EU_X)
-                            g_attachmentParticleEmissionThreshold
-#elif defined(VERSION_DE)
-                            g_attachmentParticleEmissionThresholdDe
-#else
-                            g_attachmentParticleEmissionThreshold
-#endif
                         ) {
                             Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 230, *(CVector3 *)&zero, *(CQuatern *)&rotation, *(CVector3 *)&mapped, 0, -1, attachmentEffectFlags | 1);
                         }
@@ -181,29 +169,9 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
                     params.fields.countBase = 0;
                     params.fields.modifier = 0;
                     params.fields.chance = 0;
-#if defined(VERSION_US)
                     lifetime = g_attachmentParticleLifetimeBase;
-#elif defined(VERSION_EU)
-                    lifetime = g_attachmentParticleLifetimeBase;
-#elif defined(VERSION_EU_X)
-                    lifetime = g_attachmentParticleLifetimeBase;
-#elif defined(VERSION_DE)
-                    lifetime = g_attachmentParticleLifetimeBaseDe;
-#else
-                    lifetime = g_attachmentParticleLifetimeBase;
-#endif
                     lifetime /= actorParticleScale;
-#if defined(VERSION_US)
                     lifetime *= g_attachmentParticleLifetimeScale;
-#elif defined(VERSION_EU)
-                    lifetime *= g_attachmentParticleLifetimeScale;
-#elif defined(VERSION_EU_X)
-                    lifetime *= g_attachmentParticleLifetimeScale;
-#elif defined(VERSION_DE)
-                    lifetime *= g_attachmentParticleLifetimeScaleDe;
-#else
-                    lifetime *= g_attachmentParticleLifetimeScale;
-#endif
                     params.fields.lifeBase = (s16)(s32)lifetime;
                     Events_DeliverContactEffect(actor, actor, 3, -1, pos, params);
                 }
@@ -214,21 +182,9 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
     }
 }
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
 /* ROM-grounded data: src/g_Ghot_DispatchAttachmentEffectsConstantWords_Ghot.c */
 const float g_Ghot_DispatchAttachmentEffectsConstantWords[3] = {
     15.0f, 5.0f, 256.0f,
 };
-#endif
 
-#if defined(VERSION_US)
-unsigned int k_GhotEncodedWords[1] = {
-    0x740E6D5F,
-};
-#endif
 
-#if defined(VERSION_EU)
-unsigned int k_GhotEncodedWordsBlock1[1] = {
-    0x4491A000,
-};
-#endif

@@ -53,12 +53,7 @@ extern void Player_AdvanceProfileProgress(Profile *);
 
 
 
-#if defined(VERSION_EU)
-#elif defined(VERSION_EU_X)
-#endif
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#endif
 
 s32 Match_ApplyLevelCompletionReward(s32 index) {
     s32 result = -1;

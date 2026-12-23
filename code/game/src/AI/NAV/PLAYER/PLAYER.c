@@ -791,23 +791,8 @@ const float g_Scaled_UpdateDifficultyAimJitterConstantWords[2] = {
     0.26179942f, 0.26179942f,
 };
 
-#if defined(VERSION_US)
-unsigned int k_PlayerEncodedWordsBlock15[2] = {
-    0x001C0000, 0x00080008,
-};
-#endif
 
-#if defined(VERSION_EU_X)
-unsigned int k_PlayerEncodedWordsBlock17[2] = {
-    0x00229F54, 0x3B800000,
-};
-#endif
 
-#if defined(VERSION_EU)
-unsigned int k_PlayerEncodedWordsBlock16[2] = {
-    0x1440FFFD, 0x00000000,
-};
-#endif
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

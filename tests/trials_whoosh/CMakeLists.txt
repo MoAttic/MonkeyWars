@@ -7,6 +7,7 @@ endif()
 add_executable(test_trials_whoosh test_trials_whoosh.c
     "${PROJECT_SOURCE_DIR}/code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trials_screens.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/rom_text.c"
     "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_check.c")
 target_compile_features(test_trials_whoosh PRIVATE c_std_23)
 target_include_directories(test_trials_whoosh PRIVATE "${PROJECT_SOURCE_DIR}/code")

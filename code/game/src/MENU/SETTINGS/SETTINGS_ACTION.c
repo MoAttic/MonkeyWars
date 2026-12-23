@@ -29,6 +29,8 @@ extern void Join_ResetJoinRequestEntries(void);
 /** The match menu's own values: the player count and the seating order, valid from the first read until the menu closes. */
 static int s_match_valid;
 static int s_match_count;
+/** The last seating order the join requests hold. The menu keeps the order the join state gave and never edits it. */
+enum { MATCH_RANK_MAX = 4 };
 static int s_match_rank;
 
 /** The tab shown by the TAB console. */
@@ -47,7 +49,7 @@ static int pause_clamp(int value, int low, int high) {
 
 /**
  * The skip row the pause root shows. Skip Map stays in every Arcade match, with or without a cup, and a Quickmatch match
- * keeps the row as Shuffle Match. A match of any other mode has no row.
+ * keeps the row, shown as SKIP MAP. A match of any other mode has no row.
  * @return A PAUSE_SKIP_* value.
  */
 static int pause_skip_row(void) {
@@ -66,7 +68,7 @@ static void pause_match_load(void) {
     const int low = cap == 3 ? 1 : 0;
     int count = pause_clamp(Join_CountUsedSlots(), low, cap);
     s_match_count = count == 0 ? low : count;
-    s_match_rank = pause_clamp(Join_GetJoinRequestRank(), 0, PAUSE_RANK_MAX);
+    s_match_rank = pause_clamp(Join_GetJoinRequestRank(), 0, MATCH_RANK_MAX);
     s_match_valid = 1;
 }
 
@@ -115,8 +117,6 @@ void G_PauseSnapshot(PauseView *view) {
     view->count = s_match_count;
     view->count_cap = Join_CountOpenPlayerSlots();
     view->count_min = view->count_cap == 3 ? 1 : 0;
-    view->rule = pause_clamp(g_gameSettings.multiplayerRuleBytes[0], 0, PAUSE_RULE_MAX);
-    view->rank = s_match_rank;
     pause_match_rows_off(view->match_row_off);
     view->cheat_total = Cheat_Total();
     for (int i = 0; i < PAUSE_CHEAT_COUNT; i++) {
@@ -188,8 +188,6 @@ int G_PauseTabAction(const MwuiAction *action) {
         return pause_open_page(PAUSE_PAGE_GAME);
     case PAUSE_ROW_PAGE_VIDEO:
         return pause_open_page(PAUSE_PAGE_VIDEO);
-    case PAUSE_ROW_PAGE_ADVANCED:
-        return pause_open_page(PAUSE_PAGE_ADVANCED_VIDEO);
     default:
         return MOTECH_OK;
     }
@@ -266,11 +264,6 @@ int G_PauseMatchAction(const MwuiAction *action) {
         }
         return MOTECH_OK;
     }
-    if (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_MATCH_SEAT) {
-        pause_match_sync(0);
-        Join_SeatJoinRequests();
-        return pause_match_close(25);
-    }
     if (action->kind == MWUI_ACT_ACTIVATE) {
         switch (action->id) {
         case PAUSE_ROW_LAPS:
@@ -313,13 +306,6 @@ int G_PauseMatchAction(const MwuiAction *action) {
         s_match_count = pause_clamp(s_match_count + action->delta, Join_CountOpenPlayerSlots() == 3 ? 1 : 0,
                                     Join_CountOpenPlayerSlots());
         break;
-    case PAUSE_ROW_RULE:
-        g_gameSettings.multiplayerRuleBytes[0] =
-            (u8)pause_clamp(g_gameSettings.multiplayerRuleBytes[0] + action->delta, 0, PAUSE_RULE_MAX);
-        break;
-    case PAUSE_ROW_RANK:
-        s_match_rank = pause_clamp(s_match_rank + action->delta, 0, PAUSE_RANK_MAX);
-        break;
     default:
         return MOTECH_OK;
     }
@@ -335,10 +321,6 @@ int G_PauseRulesAction(const MwuiAction *action) {
     if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_RULES_BACK)) {
         Random_SetMenuChoiceResult(-1);
         return UI_ScreenClose(PAUSE_SCREEN_RULES);
-    }
-    if (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_CODE) {
-        (void)Cheat_Poll();
-        return UI_ScreenRefresh(PAUSE_SCREEN_RULES);
     }
     if ((action->kind == MWUI_ACT_ACTIVATE || action->kind == MWUI_ACT_ADJUST) && action->id >= PAUSE_ROW_CHEAT0 &&
         action->id < PAUSE_ROW_CHEAT0 + PAUSE_CHEAT_COUNT) {

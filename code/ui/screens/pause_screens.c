@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The pause slice screens as UI_Scene trees: the pause bay, the TAB console, the compact options page, the match
- * menu over the paused view, the rule toggles, the match start notice and the two confirmations.
+ * menu over the paused view, the cheats, the Rumble Pak notice of screen 25 and the two confirmations. Every word is a
+ * cartridge string that rom_text.c looks up by id.
  *
  * Every tree names ids and text keys and holds no position and no size: the solved MwuiBox places each row. A tree is
  * rebuilt from the game snapshot whenever its screen opens or refreshes, so a row that the game state turns off, locks or
@@ -13,6 +14,7 @@
 
 #include "motech/status.h"
 #include "ui/screens/pause_ids.h"
+#include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
 
 /** One screen's storage. A tree and its boxes outlive the scene, so each screen keeps its nodes here. */
@@ -29,60 +31,59 @@ typedef struct PauseTree {
 
 static PauseTree s_root, s_compact, s_match, s_tab, s_rules, s_start, s_quit, s_skip;
 
-/** One text key and its words. */
+/** The lines of the Rumble Pak notice above its prompt. */
+enum { PAUSE_NOTICE_LINES = 5 };
+
+/** One text key and the cartridge string id it shows. */
 typedef struct PauseWord {
     const char *key;
-    const char *text;
+    int rom_id;
 } PauseWord;
 
 static const PauseWord k_words[] = {
-    {"pause.resume", "Resume"},
-    {"pause.options", "Options"},
-    {"pause.skip", "Skip Map"},
-    {"pause.shuffle", "Shuffle Match"},
-    {"pause.quit", "Quit Game"},
-    {"confirm.quit", "Quit this match?"},
-    {"confirm.skip", "Skip to a new map?"},
-    {"confirm.shuffle", "Shuffle the match?"},
-    {"confirm.yes", "Yes"},
-    {"confirm.no", "No"},
-    {"tab.sound", "Sound"},
-    {"tab.controls", "Controls"},
-    {"tab.game", "Game"},
-    {"tab.video", "Video"},
-    {"tab.page.sound", "Sound Options"},
-    {"tab.page.bindings", "Bindings"},
-    {"tab.page.player", "Player Options"},
-    {"tab.page.game", "Game Options"},
-    {"tab.page.video", "Video Options"},
-    {"tab.page.advanced", "Advanced Video"},
-    {"tab.gamma", "Gamma"},
-    {"tab.back", "Back"},
-    {"compact.blood", "Blood"},
-    {"compact.layout", "Two Player Screen"},
-    {"compact.gamma", "Gamma"},
-    {"compact.controls", "Control Options"},
-    {"compact.back", "Back"},
-    {"match.laps", "Laps"},
-    {"match.players", "Players"},
-    {"match.other", "Other Limit"},
-    {"match.score", "Score Limit"},
-    {"match.count", "Player Count"},
-    {"match.rule", "Rules"},
-    {"match.rank", "Seating"},
-    {"match.start", "Start Match"},
-    {"match.seat", "Seat Players"},
-    {"match.back", "Back"},
-    {"rules.cheat0", "Cheat One"},
-    {"rules.cheat1", "Cheat Two"},
-    {"rules.cheat2", "Cheat Three"},
-    {"rules.cheat3", "Cheat Four"},
-    {"rules.code", "Enter Code"},
-    {"rules.back", "Back"},
-    {"start.line0", "The match is ready."},
-    {"start.line1", "Press accept to begin."},
-    {"start.start", "Begin"},
-    {"start.back", "Back"},
+    {"pause.resume", ROM_TEXT_RESUME_GAME},
+    {"pause.options", ROM_TEXT_OPTIONS},
+    {"pause.skip", ROM_TEXT_SKIP_MAP},
+    {"pause.quit", ROM_TEXT_QUIT_GAME},
+    {"confirm.quit", ROM_TEXT_QUIT_GAME_ASK},
+    {"confirm.skip", ROM_TEXT_SKIP_MAP_ASK},
+    {"confirm.yes", ROM_TEXT_YES},
+    {"confirm.no", ROM_TEXT_NO},
+    {"tab.sound", ROM_TEXT_SOUND_OPTIONS},
+    {"tab.controls", ROM_TEXT_CONTROL_CONFIG},
+    {"tab.game", ROM_TEXT_OPTIONS},
+    {"tab.video", ROM_TEXT_RESOLUTION},
+    {"tab.page.sound", ROM_TEXT_SOUND_OPTIONS},
+    {"tab.page.bindings", ROM_TEXT_CONTROL_CONFIG},
+    {"tab.page.player", ROM_TEXT_PLAYER_OPTIONS},
+    {"tab.page.game", ROM_TEXT_OPTIONS},
+    {"tab.page.video", ROM_TEXT_RESOLUTION},
+    {"tab.gamma", ROM_TEXT_BRIGHTNESS},
+    {"tab.back", ROM_TEXT_GO_BACK},
+    {"compact.blood", ROM_TEXT_BLOOD_COLOR},
+    {"compact.layout", ROM_TEXT_LAYOUT_2P},
+    {"compact.gamma", ROM_TEXT_BRIGHTNESS},
+    {"compact.controls", ROM_TEXT_CONTROL_CONFIG},
+    {"compact.back", ROM_TEXT_GO_BACK},
+    {"match.flag", ROM_TEXT_FLAG_LIMIT},
+    {"match.players", ROM_TEXT_PLAYERS_EQ},
+    {"match.frag", ROM_TEXT_FRAG_LIMIT},
+    {"match.tag", ROM_TEXT_TAG_LIMIT},
+    {"match.count", ROM_TEXT_HOW_MANY_PLAYERS},
+    {"match.start", ROM_TEXT_START_GAME},
+    {"match.back", ROM_TEXT_GO_BACK},
+    {"rules.weapons", ROM_TEXT_ALL_WEAPONS},
+    {"rules.ammo", ROM_TEXT_UNLIMITED_AMMO},
+    {"rules.characters", ROM_TEXT_ALL_CHARACTERS},
+    {"rules.modes", ROM_TEXT_EXTRA_MODES},
+    {"rules.back", ROM_TEXT_GO_BACK},
+    {"rumble.line0", ROM_TEXT_RUMBLE_THIS_GAME},
+    {"rumble.line1", ROM_TEXT_RUMBLE_COMPATIBLE},
+    {"rumble.line2", ROM_TEXT_RUMBLE_INSERT},
+    {"rumble.line3", ROM_TEXT_RUMBLE_NOW_IF},
+    {"rumble.line4", ROM_TEXT_RUMBLE_WISH},
+    {"rumble.press", ROM_TEXT_PRESS_A},
+    {"rumble.continue", ROM_TEXT_TO_CONTINUE},
 };
 
 /**
@@ -140,9 +141,7 @@ static const MwuiNode *pause_build_root(void *state, int *focus_id) {
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_RESUME, "pause.resume", nullptr);
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_OPTIONS, "pause.options", nullptr);
     if (tree->view.skip_row != PAUSE_SKIP_HIDDEN) {
-        tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_SKIP,
-                                         tree->view.skip_row == PAUSE_SKIP_SHUFFLE ? "pause.shuffle" : "pause.skip",
-                                         nullptr);
+        tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_SKIP, "pause.skip", nullptr);
     }
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_QUIT, "pause.quit", nullptr);
     *focus_id = PAUSE_ROW_RESUME;
@@ -184,8 +183,7 @@ static const MwuiNode *pause_build_quit(void *state, int *focus_id) {
 static const MwuiNode *pause_build_skip(void *state, int *focus_id) {
     PauseTree *tree = state;
     G_PauseSnapshot(&tree->view);
-    return pause_build_confirm(tree, tree->view.skip_row == PAUSE_SKIP_SHUFFLE ? "confirm.shuffle" : "confirm.skip",
-                               focus_id);
+    return pause_build_confirm(tree, "confirm.skip", focus_id);
 }
 
 /**
@@ -213,7 +211,6 @@ static const MwuiNode *pause_build_tab(void *state, int *focus_id) {
         break;
     case PAUSE_TAB_VIDEO:
         tree->page[pages++] = pause_node(MWUI_BUTTON, PAUSE_ROW_PAGE_VIDEO, "tab.page.video", nullptr);
-        tree->page[pages++] = pause_node(MWUI_BUTTON, PAUSE_ROW_PAGE_ADVANCED, "tab.page.advanced", nullptr);
         tree->page[pages++] = pause_node(MWUI_SLIDER, PAUSE_ROW_TAB_GAMMA, "tab.gamma", "value.gamma");
         break;
     default:
@@ -257,21 +254,18 @@ static const MwuiNode *pause_build_compact(void *state, int *focus_id) {
 static const MwuiNode *pause_build_match(void *state, int *focus_id) {
     PauseTree *tree = state;
     G_PauseSnapshot(&tree->view);
-    tree->rows[0] = pause_node(MWUI_CHOICE, PAUSE_ROW_LAPS, "match.laps", "value.laps");
+    tree->rows[0] = pause_node(MWUI_CHOICE, PAUSE_ROW_LAPS, "match.flag", "value.laps");
     tree->rows[1] = pause_node(MWUI_CHOICE, PAUSE_ROW_PLAYERS, "match.players", "value.players");
-    tree->rows[2] = pause_node(MWUI_CHOICE, PAUSE_ROW_OTHER, "match.other", "value.other");
-    tree->rows[3] = pause_node(MWUI_CHOICE, PAUSE_ROW_SCORE, "match.score", "value.score");
+    tree->rows[2] = pause_node(MWUI_CHOICE, PAUSE_ROW_OTHER, "match.frag", "value.other");
+    tree->rows[3] = pause_node(MWUI_CHOICE, PAUSE_ROW_SCORE, "match.tag", "value.score");
     for (int i = 0; i < 4; i++) {
         tree->rows[i].disabled = tree->view.match_row_off[i];
     }
     tree->rows[4] = pause_node(MWUI_CHOICE, PAUSE_ROW_COUNT, "match.count", "value.count");
-    tree->rows[5] = pause_node(MWUI_CHOICE, PAUSE_ROW_RULE, "match.rule", "value.rule");
-    tree->rows[6] = pause_node(MWUI_CHOICE, PAUSE_ROW_RANK, "match.rank", "value.rank");
-    tree->rows[7] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_START, "match.start", nullptr);
-    tree->rows[8] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_SEAT, "match.seat", nullptr);
-    tree->rows[9] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_BACK, "match.back", nullptr);
+    tree->rows[5] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_START, "match.start", nullptr);
+    tree->rows[6] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_BACK, "match.back", nullptr);
     *focus_id = PAUSE_ROW_MATCH_START;
-    return pause_panel(tree, 10, 0.0f);
+    return pause_panel(tree, 7, 0.0f);
 }
 
 /**
@@ -281,8 +275,8 @@ static const MwuiNode *pause_build_match(void *state, int *focus_id) {
  * @return The root.
  */
 static const MwuiNode *pause_build_rules(void *state, int *focus_id) {
-    static const char *const labels[PAUSE_CHEAT_COUNT] = {"rules.cheat0", "rules.cheat1", "rules.cheat2",
-                                                          "rules.cheat3"};
+    static const char *const labels[PAUSE_CHEAT_COUNT] = {"rules.weapons", "rules.ammo", "rules.characters",
+                                                          "rules.modes"};
     static const char *const values[PAUSE_CHEAT_COUNT] = {"value.cheat0", "value.cheat1", "value.cheat2",
                                                           "value.cheat3"};
     PauseTree *tree = state;
@@ -295,14 +289,18 @@ static const MwuiNode *pause_build_rules(void *state, int *focus_id) {
             first = PAUSE_ROW_CHEAT0 + i;
         }
     }
-    tree->rows[PAUSE_CHEAT_COUNT] = pause_node(MWUI_BUTTON, PAUSE_ROW_CODE, "rules.code", nullptr);
-    tree->rows[PAUSE_CHEAT_COUNT + 1] = pause_node(MWUI_BUTTON, PAUSE_ROW_RULES_BACK, "rules.back", nullptr);
-    *focus_id = first > 0 ? first : PAUSE_ROW_CODE;
-    return pause_panel(tree, PAUSE_CHEAT_COUNT + 2, 0.0f);
+    tree->rows[PAUSE_CHEAT_COUNT] = pause_node(MWUI_BUTTON, PAUSE_ROW_RULES_BACK, "rules.back", nullptr);
+    *focus_id = first > 0 ? first : PAUSE_ROW_RULES_BACK;
+    return pause_panel(tree, PAUSE_CHEAT_COUNT + 1, 0.0f);
 }
 
+/** The text keys of the five Rumble Pak lines, in the order the cartridge shows them. */
+static const char *const k_rumble_keys[PAUSE_NOTICE_LINES] = {"rumble.line0", "rumble.line1", "rumble.line2",
+                                                              "rumble.line3", "rumble.line4"};
+
 /**
- * Builds the match start notice, screen 25.
+ * Builds the Rumble Pak notice, screen 25: the cartridge's five lines, then its press the A button prompt over to
+ * continue. The prompt row is the one the accept press lands on, so the notice has no Back row.
  * @param state The screen's PauseTree.
  * @param focus_id Receives the row the focus starts on.
  * @return The root.
@@ -310,12 +308,13 @@ static const MwuiNode *pause_build_rules(void *state, int *focus_id) {
 static const MwuiNode *pause_build_start(void *state, int *focus_id) {
     PauseTree *tree = state;
     G_PauseSnapshot(&tree->view);
-    tree->rows[0] = pause_node(MWUI_LABEL, 0, "start.line0", nullptr);
-    tree->rows[1] = pause_node(MWUI_LABEL, 0, "start.line1", nullptr);
-    tree->rows[2] = pause_node(MWUI_BUTTON, PAUSE_ROW_NOTICE_START, "start.start", nullptr);
-    tree->rows[3] = pause_node(MWUI_BUTTON, PAUSE_ROW_NOTICE_BACK, "start.back", nullptr);
+    for (int i = 0; i < PAUSE_NOTICE_LINES; i++) {
+        tree->rows[i] = pause_node(MWUI_LABEL, 0, k_rumble_keys[i], nullptr);
+    }
+    tree->rows[PAUSE_NOTICE_LINES] = pause_node(MWUI_BUTTON, PAUSE_ROW_NOTICE_START, "rumble.press", nullptr);
+    tree->rows[PAUSE_NOTICE_LINES + 1] = pause_node(MWUI_LABEL, 0, "rumble.continue", nullptr);
     *focus_id = PAUSE_ROW_NOTICE_START;
-    return pause_panel(tree, 4, PAUSE_ZOOM_ROW_H);
+    return pause_panel(tree, PAUSE_NOTICE_LINES + 2, PAUSE_ZOOM_ROW_H);
 }
 
 /**
@@ -338,12 +337,11 @@ static const char *pause_number(int value) {
  * @return The words, or nullptr for a key the screen does not show.
  */
 static const char *pause_value(const PauseView *view, const char *key) {
-    static const char *const cheat_on[2] = {"Off", "On"};
     if (strcmp(key, "blood") == 0) {
-        return view->blood ? "Alternate" : "Standard";
+        return RomText(view->blood ? ROM_TEXT_BLOOD_BLUE : ROM_TEXT_BLOOD_RED);
     }
     if (strcmp(key, "layout") == 0) {
-        return view->layout ? "Vertical" : "Horizontal";
+        return pause_number(view->layout + 1);
     }
     if (strcmp(key, "gamma") == 0) {
         return pause_number(view->gamma * 100 / PAUSE_GAMMA_MAX);
@@ -363,15 +361,9 @@ static const char *pause_value(const PauseView *view, const char *key) {
     if (strcmp(key, "count") == 0) {
         return pause_number(view->count);
     }
-    if (strcmp(key, "rule") == 0) {
-        return pause_number(view->rule + 1);
-    }
-    if (strcmp(key, "rank") == 0) {
-        return pause_number(view->rank + 1);
-    }
     if (strncmp(key, "cheat", 5) == 0 && key[5] >= '0' && key[5] < '0' + PAUSE_CHEAT_COUNT && key[6] == '\0') {
         int i = key[5] - '0';
-        return view->cheat_locked[i] ? "Locked" : cheat_on[view->cheat_on[i] != 0];
+        return RomText(!view->cheat_locked[i] && view->cheat_on[i] ? ROM_TEXT_YES : ROM_TEXT_NO);
     }
     return nullptr;
 }
@@ -392,7 +384,7 @@ static const char *pause_text(void *state, const char *key) {
     }
     for (size_t i = 0; i < sizeof k_words / sizeof k_words[0]; i++) {
         if (strcmp(k_words[i].key, key) == 0) {
-            return k_words[i].text;
+            return RomText(k_words[i].rom_id);
         }
     }
     return nullptr;

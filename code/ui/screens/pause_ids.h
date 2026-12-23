@@ -56,7 +56,6 @@ enum {
     PAUSE_ROW_PAGE_PLAYER,
     PAUSE_ROW_PAGE_GAME,
     PAUSE_ROW_PAGE_VIDEO,
-    PAUSE_ROW_PAGE_ADVANCED,
     PAUSE_ROW_TAB_GAMMA,
     PAUSE_ROW_TAB_BACK,
     PAUSE_ROW_BAY_VIEW,
@@ -72,21 +71,16 @@ enum {
     PAUSE_ROW_OTHER,
     PAUSE_ROW_SCORE,
     PAUSE_ROW_COUNT,
-    PAUSE_ROW_RULE,
-    PAUSE_ROW_RANK,
     PAUSE_ROW_MATCH_START,
-    PAUSE_ROW_MATCH_SEAT,
     PAUSE_ROW_MATCH_BACK,
 
     PAUSE_ROW_CHEAT0 = 161,
     PAUSE_ROW_CHEAT1,
     PAUSE_ROW_CHEAT2,
     PAUSE_ROW_CHEAT3,
-    PAUSE_ROW_CODE,
     PAUSE_ROW_RULES_BACK,
 
-    PAUSE_ROW_NOTICE_START = 171,
-    PAUSE_ROW_NOTICE_BACK
+    PAUSE_ROW_NOTICE_START = 171
 };
 
 /** The tabs of the TAB console, in the order its selector turns through them. */
@@ -101,9 +95,6 @@ enum { PAUSE_GAMMA_MAX = 255, PAUSE_GAMMA_STEP = 17 };
 /** The most a numeric match row holds. */
 enum { PAUSE_MATCH_VALUE_MAX = 100 };
 
-/** The last value of the rule select and of the seating order select. */
-enum { PAUSE_RULE_MAX = 1, PAUSE_RANK_MAX = 4 };
-
 /** The cheats the rule page lists. */
 enum { PAUSE_CHEAT_COUNT = 4 };
 
@@ -116,8 +107,6 @@ typedef struct PauseView {
     int gamma;                           /* 0 to PAUSE_GAMMA_MAX */
     int laps, players, other, score;     /* the numeric match rows */
     int count, count_min, count_cap;     /* the player count and the fewest and most it takes */
-    int rule;                            /* the rule select, 0 to PAUSE_RULE_MAX */
-    int rank;                            /* the seating order select, 0 to PAUSE_RANK_MAX */
     int match_row_off[4];                /* 1 for a numeric row the match kind does not use, in laps, players, other, score order */
     int cheat_on[PAUSE_CHEAT_COUNT];
     int cheat_locked[PAUSE_CHEAT_COUNT];
@@ -140,7 +129,7 @@ void G_PauseSnapshot(PauseView *view);
 int G_PauseOpen(void);
 
 /**
- * Opens the match start notice, screen 25, and plays its whoosh when Quickmatch opened it.
+ * Opens the Rumble Pak notice, screen 25, and plays its whoosh when Quickmatch opened it.
  * @return MOTECH_OK or the status of UI_ScreenOpen.
  */
 int G_PauseOpenMatchStart(void);

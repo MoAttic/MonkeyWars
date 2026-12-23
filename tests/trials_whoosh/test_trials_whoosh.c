@@ -1,12 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Trials screens never whoosh. The six Trials screens (catalog 10, options 15, stats 16, reset 30, submenu 20020 and
- * notice 20021) are UI_Scene trees and G_MenuTrialsAction answers their actions. Every move between them is a plain
+/* Trials screens never whoosh. The four Trials screens (catalog 10, options 15, submenu 20020 and notice 20021) are UI_Scene trees and G_MenuTrialsAction answers their actions. Every move between them is a plain
  * open and close of the screen registry with no audio event. Only screen 25, which belongs to another slice, starts the
  * match and whooshes.
  *
  * The game's own G_MenuTrialsAction and the real trial trees run. Only what surrounds them is faked: the screen registry
- * is a recording stack, the audio events count their calls, the controllers are a bit mask and the profile storage is a
- * counter. */
+ * is a recording stack, the audio events count their calls, and the controllers are a bit mask. */
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -37,8 +35,7 @@ static UI_ScreenDef defs[MAX_DEFS];
 static int def_count;
 static int open_stack[MAX_OPEN];
 static int open_count;
-static int refreshed;
-static int sounds, profile_resets, pads;
+static int sounds, pads;
 
 int UI_ScreenRegister(const UI_ScreenDef *def) {
     assert(def_count < MAX_DEFS);
@@ -67,7 +64,7 @@ int UI_ScreenClose(int owner) {
 }
 int UI_ScreenRefresh(int owner) {
     for (int i = 0; i < open_count; ++i)
-        if (open_stack[i] == owner) return ++refreshed, MOTECH_OK;
+        if (open_stack[i] == owner) return MOTECH_OK;
     return MOTECH_ERR_NOT_FOUND;
 }
 int UI_ScreenTop(int layer) {
@@ -87,17 +84,11 @@ int S_MusicTrack(uint32_t track, float gain, bool loop) {
 }
 
 uint8_t IN_PadPresence(void) { return (uint8_t)pads; }
-void Player_InitializeProfileSlot(s32 slot) { (void)slot; ++profile_resets; }
-int G_TrialsStat(int player, int stat, int *value) {
-    if (player < 0 || player >= 4 || !value) return MOTECH_ERR_INVALID;
-    *value = stat == TRIALS_STAT_KILLS ? 100 + player : 200 + player;
-    return MOTECH_OK;
-}
 
 /* A fresh world with exactly one screen up. */
 static void stand_on(int owner, int mode) {
     open_count = 0;
-    refreshed = sounds = profile_resets = 0;
+    sounds = 0;
     pads = 3;
     g_gameSettings.controllerMode = (u8)mode;
     UI_ScreenOpen(owner);
@@ -123,11 +114,11 @@ static int walk(const UI_ScreenDef *def, const MwuiNode *node, int *rows) {
 }
 
 static void trees(void) {
-    static const int owners[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS, TRIALS_OWNER_STATS,
-                                 TRIALS_OWNER_RESET,   TRIALS_OWNER_SUBMENU, TRIALS_OWNER_NOTICE};
+    static const int owners[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS, TRIALS_OWNER_SUBMENU,
+                                 TRIALS_OWNER_NOTICE};
     char why[96] = "";
     UI_ScreensTrials();
-    check(def_count == 6, "six Trials screens register");
+    check(def_count == 4, "four Trials screens register, and no player stats or profile reset screen");
     for (int i = 0; i < def_count; ++i) {
         int focus = 0, rows = 0;
         char line[160];
@@ -141,7 +132,7 @@ static void trees(void) {
 /* The reset confirmation and the input notice sit over the live match, the other four are solid rock. */
 static void backdrops(void) {
     for (int i = 0; i < def_count; ++i) {
-        const int over = defs[i].owner == TRIALS_OWNER_RESET || defs[i].owner == TRIALS_OWNER_NOTICE;
+        const int over = defs[i].owner == TRIALS_OWNER_NOTICE;
         char line[96];
         snprintf(line, sizeof line, "screen %d backdrop is %s", defs[i].owner, over ? "live" : "rock");
         check(defs[i].backdrop == (over ? UI_BACKDROP_LIVE : UI_BACKDROP_ROCK), line);
@@ -158,37 +149,17 @@ static void moves(void) {
           "catalog back opens character select");
     check(act(10, MWUI_ACT_ACTIVATE, 9999, 0) == MOTECH_ERR_NOT_FOUND, "catalog refuses an id it does not own");
 
-    int rules = -1, level = -1, player = -1;
     stand_on(TRIALS_OWNER_OPTIONS, 2);
-    G_TrialsChoices(&rules, &level, &player);
-    act(15, MWUI_ACT_ADJUST, TRIALS_ID_RULES, -rules); /* the tree walk left the choice anywhere: back to zero */
-    check(act(15, MWUI_ACT_ADJUST, TRIALS_ID_RULES, -1) == MOTECH_OK, "options rules turn left");
-    G_TrialsChoices(&rules, &level, &player);
-    check(rules == TRIALS_RULES_COUNT - 1, "options rules wrap below zero to the last rule set");
     check(act(15, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_NEXT_MATCH_START &&
-              ((unsigned char *)&g_gameSettings)[PRESET_BYTE] == TRIALS_RULES_COUNT,
+              ((unsigned char *)&g_gameSettings)[PRESET_BYTE] == 1,
           "options start sets the preset and opens screen 25");
     stand_on(TRIALS_OWNER_OPTIONS, 2);
     check(act(15, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER, "options back opens character select");
-
-    stand_on(TRIALS_OWNER_STATS, 0);
-    G_TrialsChoices(&rules, &level, &player);
-    act(16, MWUI_ACT_ADJUST, TRIALS_ID_PLAYER, -player); /* back to player one */
-    stand_on(TRIALS_OWNER_STATS, 0);
-    check(act(16, MWUI_ACT_ADJUST, TRIALS_ID_PLAYER, -1) == MOTECH_OK && refreshed == 1, "stats player tab refreshes");
-    G_TrialsChoices(&rules, &level, &player);
-    check(player == 3, "stats player tab wraps below zero to player four");
-    check(act(16, MWUI_ACT_ACTIVATE, TRIALS_ID_RESET, 0) == MOTECH_OK && top() == TRIALS_OWNER_RESET && open_count == 2,
-          "stats reset raises the confirmation over the stats");
-    check(act(30, MWUI_ACT_ACTIVATE, TRIALS_ID_NO, 0) == MOTECH_OK && top() == TRIALS_OWNER_STATS && open_count == 1 &&
-              profile_resets == 0,
-          "reset no returns to the stats and clears nothing");
-    act(16, MWUI_ACT_ACTIVATE, TRIALS_ID_RESET, 0);
-    check(act(30, MWUI_ACT_ACTIVATE, TRIALS_ID_YES, 0) == MOTECH_OK && profile_resets == 4 && top() == TRIALS_NEXT_MAIN &&
-              open_count == 1,
-          "reset yes clears four profiles and opens the main menu");
-    stand_on(TRIALS_OWNER_STATS, 0);
-    check(act(16, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN, "stats back opens the main menu");
+    stand_on(TRIALS_OWNER_CATALOG, 0);
+    check(act(10, MWUI_ACT_ACTIVATE, 16, 0) == MOTECH_ERR_NOT_FOUND,
+          "the player stats screen 16 and the profile reset screen 30 are not Trials screens");
+    check(act(16, MWUI_ACT_BACK, 0, 0) == MOTECH_ERR_NOT_FOUND && act(30, MWUI_ACT_BACK, 0, 0) == MOTECH_ERR_NOT_FOUND,
+          "no Trials action answers screen 16 or screen 30");
 
     stand_on(TRIALS_OWNER_SUBMENU, 0);
     check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_ONE_PLAYER, 0) == MOTECH_OK && top() == PAK_PROFILE &&

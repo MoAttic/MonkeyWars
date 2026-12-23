@@ -193,7 +193,7 @@ static void no_header(void) {
     }
 }
 
-/** The skip row is dropped, shown as Skip Map, or shown as Shuffle Match by the game state. */
+/** The skip row is dropped, or shown as SKIP MAP for an Arcade or a Quickmatch match. */
 static void root_skip(void) {
     int focus = 0;
     registered();
@@ -210,7 +210,8 @@ static void root_skip(void) {
                "an Arcade match shows Skip Map");
     s_view.skip_row = PAUSE_SKIP_SHUFFLE;
     root = build(1, &focus);
-    Test_Check(strcmp(find(root, PAUSE_ROW_SKIP)->text_key, "pause.shuffle") == 0, "a Quickmatch match shows Shuffle Match");
+    Test_Check(strcmp(find(root, PAUSE_ROW_SKIP)->text_key, "pause.skip") == 0,
+               "a Quickmatch match shows the cartridge's SKIP MAP, which has no shuffle wording");
 }
 
 /** Both confirmations start on No, so a stray accept keeps the match. */
@@ -223,7 +224,7 @@ static void confirm_focus(void) {
     s_view.skip_row = PAUSE_SKIP_SHUFFLE;
     const MwuiNode *skip = build(32, &focus);
     Test_Check(focus == PAUSE_ROW_NO && find(skip, PAUSE_ROW_YES), "shuffle starts on No");
-    Test_Check(strcmp(skip->children[0].text_key, "confirm.shuffle") == 0, "the shuffle question names a shuffle");
+    Test_Check(strcmp(skip->children[0].text_key, "confirm.skip") == 0, "the shuffle question is the cartridge's SKIP MAP?");
     s_view.skip_row = PAUSE_SKIP_MAP;
     skip = build(32, &focus);
     Test_Check(strcmp(skip->children[0].text_key, "confirm.skip") == 0, "the skip question names a skip");
@@ -281,8 +282,8 @@ static void match_rows(void) {
     for (int i = 0; i < 4; i++) {
         Test_Check(find(root, ids[i]) && find(root, ids[i])->disabled == s_view.match_row_off[i], "row is greyed by the match kind");
     }
-    Test_Check(find(root, PAUSE_ROW_COUNT) && find(root, PAUSE_ROW_RULE) && find(root, PAUSE_ROW_RANK),
-               "count, rule and seating rows stay");
+    Test_Check(find(root, PAUSE_ROW_COUNT) != nullptr, "the player count row stays");
+    Test_Check(root->child_count == 7, "the match menu holds the four limits, the count, start and back, no rules or seating");
     Test_Check(focus == PAUSE_ROW_MATCH_START, "focus starts on start");
 }
 
@@ -295,7 +296,7 @@ static void rules_locked(void) {
         s_view.cheat_locked[i] = 1;
     }
     (void)build(23, &focus);
-    Test_Check(focus == PAUSE_ROW_CODE, "with every cheat locked the focus starts on the code row");
+    Test_Check(focus == PAUSE_ROW_RULES_BACK, "with every cheat locked the focus starts on back");
     s_view.cheat_locked[2] = 0;
     s_view.cheat_on[2] = 1;
     const MwuiNode *root = build(23, &focus);
@@ -303,8 +304,58 @@ static void rules_locked(void) {
     Test_Check(find(root, PAUSE_ROW_CHEAT0)->disabled == 1 && find(root, PAUSE_ROW_CHEAT2)->disabled == 0,
                "a locked cheat is greyed");
     const UI_ScreenDef *def = def_of(23);
-    Test_Check(strcmp(def->text(def->state, "value.cheat2"), "On") == 0, "an open cheat shows its state");
-    Test_Check(strcmp(def->text(def->state, "value.cheat0"), "Locked") == 0, "a locked cheat shows Locked");
+    Test_Check(strcmp(def->text(def->state, "value.cheat2"), "YES") == 0, "an open cheat that is on shows the cartridge's YES");
+    Test_Check(strcmp(def->text(def->state, "value.cheat0"), "NO") == 0, "a locked cheat shows the cartridge's NO");
+    Test_Check(find(root, PAUSE_ROW_RULES_BACK) != nullptr && root->child_count == PAUSE_CHEAT_COUNT + 1,
+               "the cheats page holds the four cheats and back, no code entry row");
+}
+
+/** Screen 25 is the cartridge's Rumble Pak notice: its five lines, its press the A button prompt and no Back row. */
+static void rumble_notice(void) {
+    static const char *const lines[] = {"THIS GAME IS RUMBLE", "PAK COMPATIBLE.", "PLEASE INSERT YOUR",
+                                        "RUMBLE PAK NOW IF", "YOU WISH TO PLAY WITH IT."};
+    int focus = 0;
+    registered();
+    memset(&s_view, 0, sizeof s_view);
+    const MwuiNode *root = build(25, &focus);
+    const UI_ScreenDef *def = def_of(25);
+    Test_Check(root->child_count == 7, "five lines, the prompt and the continue line");
+    for (int i = 0; i < 5; i++) {
+        Test_Check(root->children[i].kind == MWUI_LABEL && strcmp(def->text(def->state, root->children[i].text_key), lines[i]) == 0,
+                   "a Rumble Pak line is the cartridge's own text");
+    }
+    Test_Check(focus == PAUSE_ROW_NOTICE_START && find(root, PAUSE_ROW_NOTICE_START)->kind == MWUI_BUTTON &&
+                   strcmp(def->text(def->state, find(root, PAUSE_ROW_NOTICE_START)->text_key), "PRESS THE 'A' BUTTON") == 0,
+               "the prompt is the cartridge's PRESS THE 'A' BUTTON and takes the focus");
+    Test_Check(strcmp(def->text(def->state, root->children[6].text_key), "TO CONTINUE") == 0, "the prompt reads on to TO CONTINUE");
+    Test_Check(def->text(def->state, "start.line0") == nullptr && def->text(def->state, "start.start") == nullptr,
+               "the invented start notice words are gone");
+}
+
+/** No word of the pause slice is invented: the old placeholder keys are missing words, every other word is upper case. */
+static void cartridge_words(void) {
+    static const char *const gone[] = {"match.rule", "match.rank", "match.seat", "match.other", "match.score", "match.laps",
+                                       "rules.cheat0", "rules.cheat1", "rules.cheat2", "rules.cheat3", "rules.code",
+                                       "pause.shuffle", "confirm.shuffle", "tab.page.advanced", "start.back"};
+    registered();
+    memset(&s_view, 0, sizeof s_view);
+    const UI_ScreenDef *def = def_of(14);
+    for (size_t i = 0; i < sizeof gone / sizeof gone[0]; i++) {
+        Test_Check(def->text(def->state, gone[i]) == nullptr, "an invented key resolves to no word");
+    }
+    static const char *const keys[] = {"match.flag", "match.players", "match.frag", "match.tag", "match.count", "match.start",
+                                       "match.back", "pause.resume", "pause.options", "pause.skip", "pause.quit",
+                                       "confirm.quit", "confirm.skip", "confirm.yes", "confirm.no", "rules.weapons",
+                                       "rules.ammo", "rules.characters", "rules.modes", "compact.blood", "compact.layout"};
+    for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
+        const char *words = def->text(def->state, keys[i]);
+        Test_Check(words != nullptr, "a cartridge key resolves");
+        for (const char *c = words; words && *c; c++) {
+            Test_Check(!(*c >= 'a' && *c <= 'z'), "cartridge words are drawn in capitals");
+        }
+    }
+    Test_Check(strcmp(def->text(def->state, "match.start"), "START GAME") == 0, "start is the cartridge's START GAME");
+    Test_Check(strcmp(def->text(def->state, "pause.resume"), "RESUME GAME") == 0, "resume is the cartridge's RESUME GAME");
 }
 
 /** Every key of every screen resolves, every id is unique, and an unknown key is a missing word, never a default. */
@@ -374,6 +425,7 @@ int main(int argc, char **argv) {
         {"registry", registry},       {"panel_zoom", panel_zoom}, {"no_header", no_header},{"root_skip", root_skip},     {"confirm_focus", confirm_focus},
         {"tab_pages", tab_pages},     {"gamma_level", gamma_level}, {"match_rows", match_rows},
         {"rules_locked", rules_locked}, {"words_and_ids", words_and_ids}, {"layout_fits", layout_fits},
+        {"rumble_notice", rumble_notice}, {"cartridge_words", cartridge_words},
     };
     if (argc != 2) {
         fprintf(stderr, "usage: test_pause_options <case>\n");

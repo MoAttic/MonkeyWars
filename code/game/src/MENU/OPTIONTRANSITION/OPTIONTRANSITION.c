@@ -103,7 +103,7 @@ int G_PauseStartAction(const MwuiAction *action) {
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_NOTICE_START) {
         return pause_start_match();
     }
-    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_NOTICE_BACK)) {
+    if (action->kind == MWUI_ACT_BACK) {
         s_quickmatch_start = 0;
         return UI_ScreenClose(PAUSE_SCREEN_START);
     }

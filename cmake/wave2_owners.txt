@@ -917,6 +917,7 @@ ui-title tests/main_menu_back_title/*
 ui-title tests/menu_stack_preview/*
 
 ui-pause code/ui/screens/pause_*
+ui-pause code/ui/screens/rom_text.*
 ui-pause code/game/src/FRONTEND/PAUSE/*
 ui-pause code/game/src/FRONTEND/TIMED/*
 ui-pause code/game/src/FRONTEND/TIMED_TRANSITION/*

@@ -2,12 +2,14 @@
 # One "<struct> <file>" per line. tools/ci/runtime-overlay-lint.sh lets these keep unread pad bytes and raw byte
 # offsets in their files, and requires each to hold no pointer member and to assert its size.
 # A runtime record never belongs here: it is read only through the named fields of its owner.
+AccelSteeringParams code/game/include/COMMON/SHARED_PARTICLEINSTANCE.H
 Access_s32_40 code/game/include/COMMON/ANIMATIONTRIGGERDEFINITION.H
 ActorActionDescriptor code/game/include/COMMON/ANIMATIONTRIGGERDEFINITION.H
 ActorAnimationEventTable code/game/include/COMMON/ITEMRECAT20V1.H
 ActorCollisionResourceView code/game/include/COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H
 ActorDefinitionFlagsView code/game/include/COMMON/ITEMRECAT20V1.H
 ActorDefinitionHeader code/game/include/COMMON/ACTOR_DEFINITION.H
+ActorDefinitionModelRecord code/game/include/COMMON/ACTOR_DEFINITION.H
 ActorModelIndexView code/game/include/COMMON/AIPROFILE.H
 ActorMotionResource code/game/include/COMMON/REC.H
 ActorResourceHeader code/game/include/COMMON/ACTORRESOURCEHEADER.H
@@ -93,8 +95,10 @@ SceneModelIdTable code/game/include/COMMON/SCENERECAT10C0.H
 SceneSwitchDescriptor code/game/include/COMMON/SCENERECAT10C0.H
 SceneTriggerDefinition code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c
 Shared_Body code/game/include/COMMON/SHAREDPLAYER.H
+Shared_ParticleColors code/game/include/COMMON/SHARED_PARTICLEINSTANCE.H
 Shared_ParticleFade code/game/include/COMMON/SHARED_PARTICLEINSTANCE.H
 Shared_ParticleScaling code/game/include/COMMON/SHARED_PARTICLEINSTANCE.H
+Shared_ParticleSineWave code/game/include/COMMON/SHARED_PARTICLEINSTANCE.H
 Shared_PoseModel code/game/include/COMMON/RUNTIME_DECLARATIONS.H
 Shared_PosePartTable code/game/include/COMMON/RUNTIME_DECLARATIONS.H
 Six code/game/include/COMMON/OBJRECAT5F14.H
@@ -102,6 +106,7 @@ SpecialPickupActorDefinitionView code/game/include/COMMON/PICKUP_VIEWS.H
 SplineNode code/game/include/COMMON/ENTRYRECAT8V4.H
 SplineSource code/game/include/COMMON/ENTRYRECAT8V4.H
 SplineTable code/game/include/COMMON/ENTRYRECAT8V4.H
+SteeringSettings code/game/include/COMMON/SHARED_PARTICLEINSTANCE.H
 StridedTable code/game/include/COMMON/ITEMRECAT20V1.H
 Table code/game/include/COMMON/ITEMRECAT20V1.H
 TrackOpacityKey code/game/include/COMMON/RUNTIME_DECLARATIONS.H

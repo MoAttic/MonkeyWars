@@ -66,8 +66,9 @@ struct Record14 {
     u8 state;
     u8 active;
     u8 mode;
-    u8 reserved13;
+    u8 reserved13; /* +0x13: the persistent trigger bit index */
 };
+_Static_assert(offsetof(struct Record14, reserved13) == 0x13, "world trigger record");
 /* 3 words + lifetime + 6 single bytes = 12 + 2 + 6 = 20, the element stride of the world's trigger record arrays. */
 _Static_assert(sizeof(struct Record14) == 20, "world trigger record");
 

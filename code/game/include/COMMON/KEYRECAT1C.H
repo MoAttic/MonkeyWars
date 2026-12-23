@@ -11,6 +11,7 @@ struct TrackTransformKey {
     f32 time;
     char pad20[4];
 };
+_Static_assert(sizeof(struct TrackTransformKey) == 36, "pack record");
 
 struct PositionKey;
 typedef struct PositionKey PositionKey;

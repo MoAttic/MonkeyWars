@@ -93,6 +93,7 @@ typedef struct KeyIndex {
     /* 0x08 */ s16 position;
     /* 0x0A */ s16 rotation;
 } KeyIndex;
+_Static_assert(sizeof(KeyIndex) == 12, "pack record");
 typedef struct PoseTable {
     s32 stride;
     char pad4[4];

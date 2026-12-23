@@ -118,6 +118,7 @@ typedef struct MeasureDefinition {
     char pad30[0xC0];
     f32 valueF0;
 } MeasureDefinition;
+_Static_assert(sizeof(MeasureDefinition) == 244, "pack record");
 typedef struct MeasureResource {
     char pad0[0x14];
     u16 packedValue;

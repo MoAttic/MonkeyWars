@@ -54,6 +54,7 @@ struct Model {
     char pad6C[0xF4 - 0x6C];
     f32 height; /* 0xF4: weapon height source */
 };
+_Static_assert(sizeof(struct Model) == 248, "pack record");
 
 struct Shared_Quad;
 struct Shared_Quad {
@@ -99,7 +100,7 @@ struct Profile {
     s8 player;
     s8 fresh; /* +0xE: cleared once the profile has been shown */
     u8 slot;
-    char pad10[4];
+    s32 progress; /* +0x10 */
     u8 bonus2;
     u8 bonus0;
     u8 bonus1;
@@ -177,6 +178,7 @@ struct Shared_Body {
     char padE[0xE6];
     f32 ceiling;
 };
+_Static_assert(sizeof(struct Shared_Body) == 248, "pack record");
 
 struct Shared_Input;
 struct Shared_Shadow;
@@ -209,6 +211,7 @@ struct Body {
     u8 pad[0x24];
     f32 speed;
 };
+_Static_assert(sizeof(struct Body) == 40, "pack record");
 struct Controller;
 
 struct Controller {
@@ -267,6 +270,7 @@ struct Character {
     char pad0[0x108];
     s32 caps[4]; /* 0x108: per ammo type maximum */
 };
+_Static_assert(sizeof(struct Character) == 280, "pack record");
 struct Controller;
 struct Controls;
 struct Ctrl;

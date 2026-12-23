@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_GAMEPLAY_MOVEMENT_H
 #define COMMON_GAMEPLAY_MOVEMENT_H
+#include <stddef.h>
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 /* Shared records retained from origin/legacy include/shared and Player_UpdateBodyMovementAndActions_GameplayMovement.c. */
@@ -32,7 +33,9 @@ struct Shared_StateInfo {
 
 typedef struct Shared_Surface Shared_Surface;
 struct Shared_Surface {
-    char pad0[0x28];
+    char pad0[0x20];
+    f32 height; /* +0x20 */
+    char pad24[4];
     f32 timer; /* +0x28: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
     char pad2C[0x18];
     s32 flags; /* +0x44: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
@@ -42,6 +45,8 @@ struct Shared_Surface {
     u16 sound; /* +0x50: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
     u16 flags52; /* 0x52 */
 };
+_Static_assert(offsetof(struct Shared_Surface, height) == 0x20, "surface record");
+_Static_assert(offsetof(struct Shared_Surface, timer) == 0x28, "surface record");
 
 
 typedef struct Shared_PickupDef Shared_PickupDef;

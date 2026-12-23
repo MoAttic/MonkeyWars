@@ -298,6 +298,7 @@ typedef struct SceneTriggerDefinition {
     f32 exitRadius;
     f32 touchRadius;
 } SceneTriggerDefinition;
+_Static_assert(sizeof(SceneTriggerDefinition) == 44, "pack record");
 /* Fires the movement triggers an actor crosses between two positions. Only kinds 0xB and 1 trip triggers. Kind 6
  * triggers are rings (enter when moving inside enterRadius from outside it, exit when moving outside exitRadius
  * from inside it); kinds 10 and 7 fire their enter event inside their radius while the two actors overlap in height,

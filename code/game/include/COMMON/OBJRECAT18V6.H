@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_OBJRECAT18V6_H
 #define COMMON_OBJRECAT18V6_H
+#include <stddef.h>
 #include "TYPES.H"
 #include "COMMON/PLAYER_WHEELS.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -25,20 +26,32 @@ struct ItemMenuRenderNode {
 #line 21
     void *node;
 #line 22
-    u8 padC[0x10];
+    void *first; /* +0x0C: the ribbon's first anchor */
+    void *second; /* +0x10: the ribbon's second anchor */
+    s32 model; /* +0x14 */
+    u8 pad18[4];
     void *object;
 #line 24
     s32 contextId; /* 0x20: companion identifier used by inactive-list lookup */
     f32 value;
-    u8 pad28[0xC];
+    f32 phase; /* +0x28 */
+    u8 pad2C[8];
     s32 renderMode; /* 0x34 */
     u8 pad38[4];
     u32 flags;
     void *vertices;
 #line 31
-    u8 pad44[4];
+    void *clock; /* +0x44 */
     s32 vertexCount; /* 0x48 */
 };
+#if defined(__i386__)
+_Static_assert(offsetof(struct ItemMenuRenderNode, first) == 0x0C, "ribbon node record");
+_Static_assert(offsetof(struct ItemMenuRenderNode, model) == 0x14, "ribbon node record");
+_Static_assert(offsetof(struct ItemMenuRenderNode, object) == 0x1C, "ribbon node record");
+_Static_assert(offsetof(struct ItemMenuRenderNode, phase) == 0x28, "ribbon node record");
+_Static_assert(offsetof(struct ItemMenuRenderNode, clock) == 0x44, "ribbon node record");
+_Static_assert(sizeof(struct ItemMenuRenderNode) == 0x4C, "ribbon node record");
+#endif
 
 struct RibbonNodeList;
 struct ItemMenuRenderNode;

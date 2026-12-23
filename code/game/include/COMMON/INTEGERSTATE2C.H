@@ -185,6 +185,7 @@ typedef struct AiCharacterDefinition {
     u8 pad38[0x14];
     u32 loadout[4]; /* 0x4C: word-sized item IDs; low half of [1] is the starting weapon ID. */
 } AiCharacterDefinition;
+_Static_assert(sizeof(AiCharacterDefinition) == 92, "pack record");
 typedef struct AiConfig {
     s32 primaryDelayBase; /* 0x0 */
     s32 primaryDelaySpread; /* 0x4 */

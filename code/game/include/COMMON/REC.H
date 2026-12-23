@@ -163,6 +163,7 @@ typedef struct ActorMotionResource {
     u8 pad4[0x10];
     ActorMotionDefinition motion; /* 0x14 */
 } ActorMotionResource;
+_Static_assert(sizeof(ActorMotionResource) == 132, "pack record");
 #if defined(__has_include)
 #endif
 #endif

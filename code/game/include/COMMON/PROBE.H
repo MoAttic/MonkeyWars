@@ -78,6 +78,7 @@ typedef struct {
     f32 valueF4; /* 0xF4: player descriptor height */
     f32 valueF8; /* 0xF8 */
 } Resource_u1;
+_Static_assert(sizeof(Resource_u1) == 252, "pack record");
 
 /* Kind 2 uses a collision-mode halfword followed by three shape dimensions. */
 typedef struct CollisionShapeResource {

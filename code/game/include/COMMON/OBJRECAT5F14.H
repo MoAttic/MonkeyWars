@@ -160,6 +160,7 @@ typedef struct AnimationBlendEntry {
     u8 reserved6;
     u8 end;
 } AnimationBlendEntry;
+_Static_assert(sizeof(AnimationBlendEntry) == 8, "pack record");
 
 #endif
 #if defined(__has_include)

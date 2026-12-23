@@ -153,6 +153,7 @@ positive:
 #include "TYPES.H"
 
 typedef struct { u8 pad0[0x18]; s32 health; u8 pad1C[0xE0]; f32 x, y, z; } ActorTemplate;
+_Static_assert(sizeof(ActorTemplate) == 264, "pack record");
 typedef struct { u8 pad0[0x80]; s8 kind; u8 pad81[0xE]; u8 special; u8 pad90[4]; u8 boosted; } PlayerInfo;
 typedef struct { s32 value; u8 pad4[0x18C]; } PlayerBonus;
 struct Shared_World;

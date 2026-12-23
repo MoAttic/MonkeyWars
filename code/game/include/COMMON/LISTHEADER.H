@@ -113,6 +113,7 @@ struct ParticleFinishSoundView {
     unsigned char padding_C0[2];
     u16 secondSoundId;
 };
+_Static_assert(sizeof(struct ParticleFinishSoundView) == 196, "pack record");
 
 
 

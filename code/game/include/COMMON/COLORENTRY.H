@@ -53,6 +53,7 @@ struct SceneActorMatchDescriptor {
     char pad4[8];
     s16 teamId;
 };
+_Static_assert(sizeof(struct SceneActorMatchDescriptor) == 16, "pack record");
 struct SceneActorMatchDescriptor;
 
 struct Container;

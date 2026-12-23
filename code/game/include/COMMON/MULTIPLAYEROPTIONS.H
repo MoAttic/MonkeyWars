@@ -142,9 +142,19 @@ extern float g_playerFlyVerticalSpeedDecay;
 
 struct Tuning;
 struct Tuning {
-    char pad0[0x22];
+    f32 acceleration; /* +0x00 */
+    f32 speedLimit; /* +0x04 */
+    f32 speedDecay; /* +0x08 */
+    f32 strafeAccelerationOrBoostSpeed; /* +0x0C */
+    f32 strafeLimitOrBoostDecay; /* +0x10 */
+    f32 strafeDecayOrLiftAcceleration; /* +0x14 */
+    f32 boostSpeedOrLiftLimit; /* +0x18 */
+    f32 boostDecayOrLiftImpulse; /* +0x1C */
+    char pad20[2];
     s16 strokeSound;
 };
+_Static_assert(offsetof(struct Tuning, boostDecayOrLiftImpulse) == 0x1C, "movement tuning record");
+_Static_assert(offsetof(struct Tuning, strokeSound) == 0x22, "movement tuning record");
 
 
 extern float g_playerFlyNegativeYawPeriod;
@@ -168,6 +178,7 @@ struct MovementDescriptor {
     u8 secondaryLevel;
     u8 level;
 };
+_Static_assert(sizeof(struct MovementDescriptor) == 68, "pack record");
 
 
 struct SharedMovement;

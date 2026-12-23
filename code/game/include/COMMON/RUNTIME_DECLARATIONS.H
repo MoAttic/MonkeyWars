@@ -3050,6 +3050,7 @@ struct EffectModel {
     char pad0[0x94];
     u16 callbackKind;
 };
+_Static_assert(sizeof(struct EffectModel) == 150, "pack record");
 struct EffectMotion;
 struct EffectMotion {
     CharacterScreenCell gravity;
@@ -3187,6 +3188,7 @@ struct TrackOpacityKey {
     f32 value;
     f32 time;
 };
+_Static_assert(sizeof(struct TrackOpacityKey) == 20, "pack record");
 struct SceneLoadResourcesView;
 struct LinkParticleApplyDirectionalAcceleration {
     char pad[48];
@@ -3525,6 +3527,7 @@ struct Shared_PoseModel {
     char pad4[0x34];
     f32 verticalOffset;
 };
+_Static_assert(sizeof(struct Shared_PoseModel) == 60, "pack record");
 
 struct Shared_PoseContext;
 struct Shared_PoseContext {

@@ -30,6 +30,7 @@ struct ResourceFadeDefinition {
     u8 reserved10[0x14];
     u32 threshold; /* 0x24 */
 };
+_Static_assert(sizeof(struct ResourceFadeDefinition) == 40, "pack record");
 struct ResourceNodePair {
     void *first;
 #line 68

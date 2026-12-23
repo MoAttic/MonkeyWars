@@ -48,6 +48,7 @@ struct SceneSwitchDescriptor {
     char padE[0x20 - 0xE];
     s32 kind;
 };
+_Static_assert(sizeof(struct SceneSwitchDescriptor) == 36, "pack record");
 
 struct SceneSwitchDescriptor;
 

@@ -12,6 +12,7 @@ struct Loadout {
     char pad0[0x108];
     int capacity[1];
 };
+_Static_assert(sizeof(struct Loadout) == 268, "pack record");
 struct Loadout;
 
 

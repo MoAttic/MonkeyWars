@@ -157,6 +157,7 @@ struct ModelBlend {
     char pad5A[0x9A];
     f32 height;
 };
+_Static_assert(sizeof(struct ModelBlend) == 248, "pack record");
 
 struct GamePlayerListView;
 struct GamePlayerListView {
@@ -197,6 +198,7 @@ struct ActorModelIndexView {
     char pad0[0x28];
     s16 modelIndex;
 };
+_Static_assert(sizeof(struct ActorModelIndexView) == 42, "pack record");
 
 
 struct ActionTargetPlayerView;

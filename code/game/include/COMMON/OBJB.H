@@ -31,9 +31,10 @@ struct CROMLevel_t {
     char pad4[0xA - 0x4];
     u8 m_DirectionalLight[3];
     u8 m_AmbientLight[3];
-    char pad10;
+    u8 flags; /* +0x10: the flag byte the scene resource loader and the flicker widget read */
     signed char m_Direction[3];
 };
+_Static_assert(offsetof(struct CROMLevel_t, flags) == 0x10, "level info record");
 /* The cart record CROMLevel_t is "4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1" in packaging/native/inst_cart_layouts.c:
  * 4 + 16 = 20. The struct holds the float, pad4 (6 bytes), two RGB triples, pad10 and the direction triple at 0x11. */
 _Static_assert(sizeof(struct CROMLevel_t) == 20, "level info record");

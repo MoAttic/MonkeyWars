@@ -65,6 +65,7 @@ void GameObject_BuildLitActorResource(void *levelActor, int **resourcePair) {
 }
 
 typedef struct InteractionDescriptor { s32 kind; char pad4[0x10]; s32 flags; } InteractionDescriptor;
+_Static_assert(sizeof(InteractionDescriptor) == 24, "pack record");
 typedef struct InteractionLink { char pad0[0x1C]; s32 flags; char pad20[0x83C]; s32 linked; } InteractionLink;
 
 s32 InstHdr_CanActorReceiveInteraction(LevelActor *actor) {

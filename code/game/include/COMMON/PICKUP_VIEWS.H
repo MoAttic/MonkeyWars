@@ -16,6 +16,7 @@ struct SpecialPickupActorDefinitionView {
     char pad0[0xC];
     s16 levelProgressId; /* +0xC: src/Pickup_ApplySpecialPickup.c */
 };
+_Static_assert(sizeof(struct SpecialPickupActorDefinitionView) == 14, "pack record");
 
 typedef struct SpecialPickupPlayerOptions SpecialPickupPlayerOptions;
 struct SpecialPickupPlayerOptions {

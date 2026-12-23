@@ -131,6 +131,7 @@ struct RayEntryBlock {
     u8 pad[0x14];
     CollisionKindValueRecord entry;
 };
+_Static_assert(sizeof(struct RayEntryBlock) == 32, "pack record");
 
 struct SurfaceHit;
 struct SurfaceHit {

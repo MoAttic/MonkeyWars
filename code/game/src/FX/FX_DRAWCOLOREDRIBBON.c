@@ -242,6 +242,7 @@ loop_4:
 typedef struct EffectResource {
     f32 value; char pad04[0xC]; s16 attachment; char pad12[0xD]; u8 first, second;
 } EffectResource;
+_Static_assert(sizeof(EffectResource) == 36, "pack record");
 typedef struct FxActor {
     char pad00[4]; u16 kind; char pad06[0x112]; void *flags;
     char pad11C[0x10]; void *owner; char pad130[0xA9]; u8 references;

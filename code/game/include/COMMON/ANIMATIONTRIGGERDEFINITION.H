@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_ANIMATIONTRIGGERDEFINITION_H
 #define COMMON_ANIMATIONTRIGGERDEFINITION_H
+#include <stddef.h>
 struct LevelActor;
 struct SharedPlayer;
 #ifndef COMMON_ANIMATIONTRIGGERDEFINITION_BODY_H
@@ -29,6 +30,7 @@ typedef struct AnimationTriggerResource {
     u8 reserved4[0x10];
     AnimationTriggerDefinition trigger;
 } AnimationTriggerResource;
+_Static_assert(sizeof(AnimationTriggerResource) == 44, "animation trigger pack record");
 
 
 extern unsigned int Device_GetHitStateBit(void *object);
@@ -190,6 +192,7 @@ struct Access_s32_40 {
     unsigned char padding_0[64];
     int field;
 };
+_Static_assert(sizeof(struct Access_s32_40) == 68, "pack record");
 
 extern int Device_IsHitStateBitClear(struct Hit *hitRecord);
 
@@ -211,6 +214,7 @@ struct ActorActionDescriptor {
     char pad0[0x14];
     ActionInfo info;
 };
+_Static_assert(sizeof(struct ActorActionDescriptor) == 32, "pack record");
 struct ActorActionDescriptor;
 
 
@@ -236,6 +240,7 @@ typedef struct {
     char pad0[0x14];
     Rec5324 r;
 } Hold5324;
+_Static_assert(sizeof(Hold5324) == 64, "pack record");
 typedef union {
     CVector3 v;
     Triple t;
@@ -257,17 +262,28 @@ typedef union {
     Half54E0 half;
 } Word54E0;
 typedef struct {
-    char pad0[0x2C];
+    char pad0[0x10];
+    s32 sound; /* +0x10: the sound of the earlier descriptor variant */
+    char pad14[4];
+    s32 activationModeAlt; /* +0x18: the activation mode of the earlier descriptor variant */
+    s32 spawnEffectKindAlt; /* +0x1C */
+    Word54E0 soundIdWordAlt; /* +0x20 */
+    s32 primaryEffectMaskAlt; /* +0x24 */
+    s32 secondaryEffectMaskAlt; /* +0x28 */
     s32 activationMode;
     s32 spawnEffectKind;
     Word54E0 soundIdWord;
     s32 primaryEffectMask;
     s32 secondaryEffectMask;
 } Rec54E0;
+_Static_assert(offsetof(Rec54E0, sound) == 0x10, "descriptor record");
+_Static_assert(offsetof(Rec54E0, secondaryEffectMaskAlt) == 0x28, "descriptor record");
+_Static_assert(offsetof(Rec54E0, activationMode) == 0x2C, "descriptor record");
 typedef struct {
     char pad0[0x14];
     Rec54E0 r;
 } Hold54E0;
+_Static_assert(sizeof(Hold54E0) == 84, "pack record");
 typedef union {
     CVector3 v;
     Triple t;

@@ -101,6 +101,7 @@ struct Kind {
     u8 pad4[0xA];
     s8 team;
 };
+_Static_assert(sizeof(struct Kind) == 16, "pack record");
 struct Kind;
 struct EventMaskActorView;
 struct EventMaskActorView {

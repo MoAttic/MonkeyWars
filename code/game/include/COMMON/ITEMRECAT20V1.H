@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_ITEMRECAT20V1_H
 #define COMMON_ITEMRECAT20V1_H
+#include <stddef.h>
 #include "COMMON/AUDIO_CALLBACKS.H"
 #include "TYPES.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
@@ -68,6 +69,7 @@ struct BreakableDamageScaleView {
     unsigned char padding_0[29];
     s8 damageScale;
 };
+_Static_assert(sizeof(struct BreakableDamageScaleView) == 30, "pack record");
 
 struct ActorDefinitionFlagsView;
 struct ActorDefinitionFlagsView {
@@ -75,6 +77,7 @@ struct ActorDefinitionFlagsView {
     char pad0[0x10];
     s32 flags;
 };
+_Static_assert(sizeof(struct ActorDefinitionFlagsView) == 24, "pack record");
 
 
 struct Element {
@@ -660,6 +663,7 @@ struct Desc {
     char pad[0x108];
     s32 caps[4];
 };
+_Static_assert(sizeof(struct Desc) == 280, "pack record");
 
 struct PlayerOptions;
 
@@ -1178,11 +1182,14 @@ typedef struct UnitVtx UnitVtx;
 
 struct Shield;
 struct Shield {
-    char pad0[0x66];
+    CVector3 corners[8]; /* +0x00: the eight box corners */
+    char pad60[0x66 - 0x60];
     char effectKind; /* 0x66: impact response variant (4 or 5) */
     u8 reserved67;
     f32 factor;
 };
+_Static_assert(offsetof(struct Shield, corners) == 0x00, "shield record");
+_Static_assert(offsetof(struct Shield, effectKind) == 0x66, "shield record");
 
 struct Header44;
 typedef struct Header44 Header44;
@@ -1702,6 +1709,7 @@ struct MenuTextOwnerView {
     char pad0[0x8];
     s32 flags;
 };
+_Static_assert(sizeof(struct MenuTextOwnerView) == 12, "pack record");
 
 
 struct ResourceHandleLinkView;

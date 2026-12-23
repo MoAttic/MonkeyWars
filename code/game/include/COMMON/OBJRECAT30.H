@@ -107,6 +107,7 @@ typedef struct BreakableDefinition {
     u8 reserved22[6];
     s16 health; /* 0x28 */
 } BreakableDefinition;
+_Static_assert(sizeof(BreakableDefinition) == 44, "pack record");
 #if defined(__has_include)
 #endif
 #endif

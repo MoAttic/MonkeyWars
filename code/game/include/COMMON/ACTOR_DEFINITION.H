@@ -1,13 +1,20 @@
 #ifndef COMMON_ACTOR_DEFINITION_H
 #define COMMON_ACTOR_DEFINITION_H
+#include <stddef.h>
 #include "TYPES.H"
 typedef struct ActorDefinitionHeader {
     s32 kind;
     s32 gate;
-    u8 pad8[4];
+    union {
+        u8 pad8[4];
+        f32 radius; /* 0x8: prop geometry radius */
+    };
     s16 character;
     s8 first;
-    u8 padF;
+    union {
+        u8 padF;
+        s8 key2; /* 0xF: second key of a static model animation */
+    };
     s8 second;
     u8 pad11;
     s8 send;
@@ -16,7 +23,9 @@ typedef struct ActorDefinitionHeader {
 } ActorDefinitionHeader;
 /* 4 kind + 4 gate + 4 pad8 + 2 character + 1 first + 1 padF + 1 second + 1 pad11 + 1 send + 1 pad13 + 4 flags = 24. */
 _Static_assert(sizeof(ActorDefinitionHeader) == 24, "actor definition header record");
-
+_Static_assert(offsetof(ActorDefinitionHeader, radius) == 8, "actor definition header record");
+_Static_assert(offsetof(ActorDefinitionHeader, key2) == 0xF, "actor definition header record");
+_Static_assert(offsetof(ActorDefinitionHeader, flags) == 0x14, "actor definition header record");
 /* The model keyed definition read straight from the pack, little endian, no pointer member. */
 typedef struct ActorDefinitionModelRecord {
     s32 kind;
@@ -32,6 +41,7 @@ typedef struct EffectDefinitionBounds {
     f32 boundsA;
     f32 boundsB;
 } EffectDefinitionBounds;
+_Static_assert(sizeof(EffectDefinitionBounds) == 32, "bounded effect definition record");
 
 extern ActorDefinitionHeader g_defaultEffectDefinition;
 extern EffectDefinitionBounds g_boundedEffectDefinition;

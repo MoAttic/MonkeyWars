@@ -149,6 +149,15 @@ struct LevelActor {
     f32 effectOffsetBase; /* effect actors: base of the spawn offset */
     f32 effectOffsetScale; /* effect actors: scale of the spawn offset */
 };
+#if defined(__i386__)
+#include <stddef.h>
+_Static_assert(offsetof(LevelActor, definition) == 0x18, "level actor layout");
+_Static_assert(offsetof(LevelActor, resourceWindow) == 0xE0, "level actor layout");
+_Static_assert(offsetof(LevelActor, flags) == 0x100, "level actor layout");
+_Static_assert(offsetof(LevelActor, behavior) == 0x16C, "level actor layout");
+_Static_assert(offsetof(struct Dest, health) == 4, "level actor behavior layout");
+_Static_assert(offsetof(struct Dest, twistAxis) == 0x120, "level actor behavior layout");
+#endif
 /* SharedPlayer embeds two LevelActor records, so its header follows the complete type. */
 #include "COMMON/VECTOR4F.H"
 #endif

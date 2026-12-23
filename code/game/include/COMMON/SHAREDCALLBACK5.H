@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_SHAREDCALLBACK5_H
 #define COMMON_SHAREDCALLBACK5_H
+#include <stddef.h>
 #include "TYPES.H"
 #include "COMMON/BRAIN.H"
 #include "COMMON/VECTOR4F.H"
@@ -120,7 +121,15 @@ typedef struct AiController {
     s32 routeState; /* 0xBC */
     u8 padC0[0xF0];
     CVector3 home; /* 0x1B0 */
-    u8 pad1BC[0x10];
+    union {
+        u8 pad1BC[0x10]; /* the same bytes for the readers Stage 5B converts */
+        struct {
+            s32 node1BC; /* 0x1BC: goal node, reset to 0xFFFF by the player route init */
+            s32 word1C0; /* 0x1C0: set to -1 by the pickup goal reset */
+            u8 reserved1C4[4];
+            s32 value1C8; /* 0x1C8: cleared by the player route init */
+        };
+    };
     s32 wheelProbeFrame; /* 0x1CC: next wheel ray Wheel_AdvanceWheelProbe measures */
     f32 reach[8]; /* 0x1D0: free distance along each wheel ray (Wheel_MeasureWheelReach) */
     f32 clearance[8]; /* 0x1F0: ground found along each wheel ray (Wheel_MeasureWheelClearance) */
@@ -131,7 +140,8 @@ typedef struct AiController {
 #line 142
     s32 state; /* 0x21C */
     s32 handlerIndex; /* 0x220 */
-    u8 pad224[8];
+    s32 patrolRoute; /* 0x224: patrol route, -1 when none */
+    s32 patrolRoutePosition; /* 0x228: position on the patrol route */
     s32 goal; /* 0x22C: the roaming goal node */
     s32 combat; /* 0x230: combat sub-state */
     u8 pad234[4];
@@ -153,7 +163,8 @@ typedef struct AiController {
     f32 upperPitchBound;
     f32 lowerPitchBound;
     s32 pitchSearchStep;
-    void *preferred;
+    s32 wheelProbeReady; /* 0x288: the wheel probe finished its rays */
+    void *preferred; /* 0x28C */
 #line 153
     u8 pad290[0x48];
     s32 timer; /* 0x2D8: frames until the strafe pattern is re-rolled */
@@ -180,6 +191,19 @@ typedef struct AiController {
 #line 172
     s32 previousPortalLink; /* 0x32C */
 } AiController;
+#if defined(__i386__)
+_Static_assert(offsetof(AiController, node1BC) == 0x1BC, "ai controller layout");
+_Static_assert(offsetof(AiController, value1C8) == 0x1C8, "ai controller layout");
+_Static_assert(offsetof(AiController, wheelProbeFrame) == 0x1CC, "ai controller layout");
+_Static_assert(offsetof(AiController, patrolRoute) == 0x224, "ai controller layout");
+_Static_assert(offsetof(AiController, patrolRoutePosition) == 0x228, "ai controller layout");
+_Static_assert(offsetof(AiController, wheelProbeReady) == 0x288, "ai controller layout");
+_Static_assert(offsetof(AiController, preferred) == 0x28C, "ai controller layout");
+_Static_assert(offsetof(AiController, timer) == 0x2D8, "ai controller layout");
+_Static_assert(offsetof(AiController, alternateCountdown) == 0x2EC, "ai controller layout");
+_Static_assert(offsetof(AiController, previousPortalLink) == 0x32C, "ai controller layout");
+_Static_assert(sizeof(AiController) == 0x330, "ai controller layout");
+#endif
 
 extern void OnScreen_SetFirstBarTarget(char *, s32);
 

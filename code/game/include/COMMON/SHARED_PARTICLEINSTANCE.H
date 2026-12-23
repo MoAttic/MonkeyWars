@@ -106,6 +106,7 @@ struct Shared_ParticleColors {
     u8 prim[3];
     u8 env[3];
 };
+_Static_assert(sizeof(struct Shared_ParticleColors) == 12, "particle color record");
 struct Shared_ParticleFade;
 struct Shared_ParticleFade {
     char pad0[0x5];
@@ -127,6 +128,7 @@ struct Shared_ParticleSineWave {
     char reserved[0x18];
     s8 fadeInFrames; /* 0x18: m_nSineWaveFadeIn */
 };
+_Static_assert(sizeof(struct Shared_ParticleSineWave) == 25, "particle sine wave record");
 /* The descriptor scaling (CROMParticleScale_t): random X/Y/Z scale pairs, then m_ShadowScale, m_NearScale, m_FarScale. */
 struct Shared_ParticleScaling {
     u8 reserved0[0x18];
@@ -219,6 +221,14 @@ struct Shared_Particle {
     void *groupNext; /* next particle in the draw list */
     void *sound; /* attached looping sound handle */
 };
+#if defined(__i386__)
+_Static_assert(offsetof(struct Shared_Particle, flags) == 0x5C, "particle layout");
+_Static_assert(offsetof(struct Shared_Particle, lighting) == 0xE0, "particle layout");
+_Static_assert(offsetof(struct Shared_Particle, resource) == 0x110, "particle layout");
+_Static_assert(offsetof(struct Shared_Particle, desc) == 0x118, "particle layout");
+_Static_assert(offsetof(struct Shared_Particle, opacity) == 0x1D0, "particle layout");
+_Static_assert(offsetof(struct Shared_Particle, initialMotion) == 0x1D8, "particle layout");
+#endif
 /* Shared_Particle flags (CParticle_t m_dwFlags). */
 #define PARTICLE_FLAG_RIDING 0x10000 /* follows a skeleton node of its target */
 #define PARTICLE_FLAG_STUCK 0x20000 /* stuck in a surface; quivers */
@@ -266,6 +276,8 @@ typedef struct SteeringSound {u32 header[2];s32 handle,id;} SteeringSound;
 typedef struct SteeringSettings {u8 pad0[0x10];u16 acceleration,speed;} SteeringSettings;
 typedef struct CVector3_t AccelSteeringVec;
 typedef struct { char pad[16]; u16 accel, limit; } AccelSteeringParams;
+_Static_assert(sizeof(SteeringSettings) == 20, "steering settings record");
+_Static_assert(sizeof(AccelSteeringParams) == 20, "accel steering record");
 void Particle_SteerToward(Shared_Particle *, CVector3 *);
 #if defined(__has_include)
 #endif

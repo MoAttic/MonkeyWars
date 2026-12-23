@@ -1,0 +1,136 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The options rows over the real cvar table: every slider takes a direct level, every stepper and tab turns back by one,
+ * every option row is backed by a registered cvar, and no desktop options page holds a touch row. */
+#include <math.h>
+#include <string.h>
+#include <strings.h>
+
+#include "motech/audio.h"
+#include "motech/cvar.h"
+#include "sys/sys_cvars.h"
+#include "../test_check.h"
+
+#include "sys/sys_cvars.c"
+#include "ui/screens/options_rows.c"
+
+static int s_cheats[4];
+static int cheat_is_on(int index) { return s_cheats[index]; }
+static void cheat_set(int index, int on) { s_cheats[index] = on; }
+
+/**
+ * Finds a row by cvar name on one page.
+ * @param owner Page owner id.
+ * @param cvar Cvar name.
+ * @return The row, or nullptr.
+ */
+static const OptRow *row_of(int owner, const char *cvar) {
+    const OptPage *page = Options_PageFind(owner);
+    for (int i = 0; page && i < page->count; ++i)
+        if (page->rows[i].cvar && !strcmp(page->rows[i].cvar, cvar))
+            return &page->rows[i];
+    return nullptr;
+}
+
+/**
+ * Tells whether a caption names a touch control.
+ * @param caption Row caption.
+ * @return True when the word touch appears in any case.
+ */
+static bool says_touch(const char *caption) {
+    for (const char *at = caption; *at; ++at)
+        if (!strncasecmp(at, "touch", 5))
+            return true;
+    return false;
+}
+
+int main(void) {
+    MoTechCvarRegistry *cvars = motech_cvar_registry_create();
+    char text[OPT_VALUE_BYTES];
+    static int config_stand_in;
+    Test_Check(Sys_CvarsRegister(cvars) == MOTECH_OK, "the cvar table registers");
+    Test_Check(motech_cvar_register(cvars, MOTECH_CVAR_S_VOLUME, "0.5", MOTECH_CVAR_ARCHIVE) != nullptr &&
+                   motech_cvar_register(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.5", MOTECH_CVAR_ARCHIVE) != nullptr,
+               "the volume cvars register");
+    OptBinding binding = {.cvars = cvars, .config = (MoTechConfig *)&config_stand_in, .cheat_is_on = cheat_is_on,
+                          .cheat_set = cheat_set};
+    Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
+
+    /* Every option row has a registered cvar and no row of any page is a touch row. */
+    for (int p = 0; p < Options_PageCount(); ++p) {
+        const OptPage *page = Options_PageAt(p);
+        for (int r = 0; r < page->count; ++r) {
+            const OptRow *row = &page->rows[r];
+            const bool valued = row->kind == OPT_ROW_TOGGLE || row->kind == OPT_ROW_RANGE ||
+                                row->kind == OPT_ROW_FRACTION || row->kind == OPT_ROW_CHOICE;
+            Test_Check(!valued || (row->cvar && motech_cvar_find(cvars, row->cvar)), "every option row has a cvar");
+            Test_Check(!says_touch(row->caption), "no desktop options page holds a touch row");
+            Test_Check(!row->cvar || !says_touch(row->cvar), "no row binds a touch cvar");
+        }
+        for (int t = 0; t < page->tab_count; ++t)
+            Test_Check(!says_touch(page->tabs[t]), "no options tab is a touch tab");
+    }
+
+    /* A range slider lands on the nearest step of a level. */
+    const OptRow *scale = row_of(20002, SYS_CVAR_RENDER_SCALE);
+    Test_Check(scale != nullptr, "the render scale row exists");
+    Test_Check(Options_RowSetLevel(scale, 1.0f) == MOTECH_OK && Options_RowLevel(scale) == 1.0f, "level one is the top");
+    Test_Check(Options_RowSetLevel(scale, 0.0f) == MOTECH_OK && Options_RowLevel(scale) == 0.0f, "level zero is the bottom");
+    Test_Check(Options_RowSetLevel(scale, 0.5f) == MOTECH_OK && Options_RowLevel(scale) > 0.47f &&
+                   Options_RowLevel(scale) < 0.53f,
+               "the middle lands near the middle");
+    const OptRow *bright = row_of(4, "r_brightness");
+    Test_Check(bright && Options_RowSetLevel(bright, 0.5f) == MOTECH_OK && Options_RowValue(bright, text, sizeof text) == MOTECH_OK &&
+                   !strcmp(text, "50%"),
+               "half brightness is fifty percent");
+
+    /* A fraction slider lands on a tenth. */
+    const OptRow *music = row_of(20028, MOTECH_CVAR_S_MUSICVOLUME);
+    Test_Check(music && Options_RowSetLevel(music, 0.73f) == MOTECH_OK && Options_RowValue(music, text, sizeof text) == MOTECH_OK &&
+                   !strcmp(text, "70%"),
+               "a fraction lands on the nearest tenth");
+
+    /* A choice row lands on the nearest label, and a cheat is on from one half. */
+    const OptRow *fog = row_of(20002, "r_fog");
+    Test_Check(fog && Options_RowSetLevel(fog, 1.0f) == MOTECH_OK && Options_RowValue(fog, text, sizeof text) == MOTECH_OK &&
+                   !strcmp(text, "VOLUMETRIC"),
+               "the top level is the last label");
+    Test_Check(fog && Options_RowIndex(fog) == 2, "the row index reads the label");
+    const OptRow *cheat = &Options_PageFind(28)->rows[0];
+    Test_Check(Options_RowSetLevel(cheat, 1.0f) == MOTECH_OK && s_cheats[0] == 1, "a full level turns a cheat on");
+    Test_Check(Options_RowSetLevel(cheat, 0.0f) == MOTECH_OK && s_cheats[0] == 0, "an empty level turns it off");
+
+    /* A bad level or a row with no level is refused, never clamped. */
+    Test_Check(Options_RowSetLevel(scale, -0.1f) == MOTECH_ERR_INVALID, "a level below zero is refused");
+    Test_Check(Options_RowSetLevel(scale, 1.1f) == MOTECH_ERR_INVALID, "a level above one is refused");
+    Test_Check(Options_RowSetLevel(scale, (float)NAN) == MOTECH_ERR_INVALID, "a level that is not a number is refused");
+    Test_Check(Options_RowSetLevel(&Options_PageFind(20001)->rows[0], 0.5f) == MOTECH_ERR_INVALID, "a link has no level");
+
+    /* A stepper turns back by one and wraps, a slider steps down and stops at its floor. */
+    Test_Check(Options_RowSetLevel(fog, 0.0f) == MOTECH_OK && Options_RowAdjust(fog, -1) == MOTECH_OK &&
+                   Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "VOLUMETRIC"),
+               "a choice turns back past its first label");
+    const OptRow *vsync = row_of(20002, SYS_CVAR_VSYNC);
+    Test_Check(vsync && Options_RowSetLevel(vsync, 1.0f) == MOTECH_OK && Options_RowAdjust(vsync, -1) == MOTECH_OK &&
+                   Options_RowValue(vsync, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF"),
+               "a toggle turns back");
+    Test_Check(Options_RowSetLevel(scale, 0.0f) == MOTECH_OK && Options_RowAdjust(scale, -1) == MOTECH_OK &&
+                   Options_RowLevel(scale) == 0.0f,
+               "a slider stops at its floor on a reverse turn");
+    Test_Check(Options_RowAdjust(fog, 2) == MOTECH_ERR_INVALID, "a turn of two is refused");
+
+    /* Tabs turn back by one, wrap, and set directly. */
+    const OptPage *video = Options_PageFind(20002);
+    Options_TabReset(video);
+    Test_Check(Options_TabAdjust(video, -1) == MOTECH_OK, "a tab turns back from the first");
+    int focus = 0;
+    const MwuiNode *tree = Options_PageBuild(video, &focus);
+    Test_Check(tree && !strcmp(tree->children[0].text_key, "INTERFACE"), "the first tab wraps to the last");
+    Test_Check(Options_TabSet(video, 1) == MOTECH_OK, "a tab sets directly");
+    tree = Options_PageBuild(video, &focus);
+    Test_Check(tree && !strcmp(tree->children[0].text_key, "GRAPHICS"), "the set tab shows");
+    Test_Check(Options_TabSet(video, 3) == MOTECH_ERR_INVALID && Options_TabSet(video, -1) == MOTECH_ERR_INVALID,
+               "a tab past either end is refused");
+    Test_Check(Options_TabSet(Options_PageFind(20001), 0) == MOTECH_ERR_INVALID, "a page with no tabs refuses a tab");
+    Options_TabReset(video);
+    return 0;
+}

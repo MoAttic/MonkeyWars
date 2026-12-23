@@ -9,16 +9,16 @@
 
 #include "audio/s_events.h"
 
-/** Screen owner of the pause TAB console and of the Game options page, the parents that edit live bots. */
-enum { SELECT_PARENT_TAB_CONSOLE = 22, SELECT_PARENT_GAME_OPTIONS = 20005 };
+/** Screen owner of the pause tabs page and of the Game options page, the parents that edit live bots. */
+enum { SELECT_PARENT_PAUSE_TABS = 22, SELECT_PARENT_GAME_OPTIONS = 20005 };
 
 /**
  * Tells whether a parent screen owner edits live bots instead of a match setup.
  * @param owner Screen owner of the previous screen.
- * @return Non-zero for the TAB console or the Game options page.
+ * @return Non-zero for the pause tabs page or the Game options page.
  */
 static inline int Select_IsTabBotParent(int owner) {
-    return owner == SELECT_PARENT_TAB_CONSOLE || owner == SELECT_PARENT_GAME_OPTIONS;
+    return owner == SELECT_PARENT_PAUSE_TABS || owner == SELECT_PARENT_GAME_OPTIONS;
 }
 
 /**

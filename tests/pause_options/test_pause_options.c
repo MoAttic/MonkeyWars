@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * The pause slice screens as UI_Scene trees: the pause bay root, the TAB console, the compact options page, the match menu,
+ * The pause slice screens as UI_Scene trees: the pause bay root, the pause tabs page, the compact options page, the match menu,
  * the rule toggles, the match start notice and the two confirmations. The test registers the eight screens against a
  * capturing registry and a fake game snapshot, then checks each tree the build returns: the rows the game state drops or
  * greys, the focus a screen starts on, that every text key resolves, that every id is unique, and that each tree solves
@@ -159,7 +159,7 @@ static void registry(void) {
                "the pause root, match menu, start notice and confirmations show the live match");
     Test_Check(def_of(11)->backdrop == UI_BACKDROP_ROCK && def_of(22)->backdrop == UI_BACKDROP_ROCK &&
                    def_of(23)->backdrop == UI_BACKDROP_ROCK,
-               "the compact options, TAB console and rules are solid rock");
+               "the compact options, pause tabs page and rules are solid rock");
 }
 
 /** The root, confirmations and start notice draw 1.75 times larger rows, the options pages keep the theme row. */
@@ -231,7 +231,7 @@ static void confirm_focus(void) {
     Test_Check(strcmp(skip->children[0].text_key, "confirm.skip") == 0, "the skip question names a skip");
 }
 
-/** The TAB console shows the rows of the tab the selector is on, and a bay viewport beside them. */
+/** The pause tabs page shows the rows of the tab the selector is on, and a bay viewport beside them. */
 static void tab_pages(void) {
     static const int expected_first[PAUSE_TAB_COUNT] = {PAUSE_ROW_PAGE_SOUND, PAUSE_ROW_PAGE_BINDINGS, PAUSE_ROW_PAGE_GAME,
                                                        PAUSE_ROW_PAGE_VIDEO};

@@ -245,6 +245,16 @@ int Options_TabAdjust(const OptPage *page, int delta) {
     return MOTECH_OK;
 }
 
+int Options_TabSet(const OptPage *page, int index) {
+    if (!page || page->tab_count <= 0 || index < 0 || index >= page->tab_count)
+        return MOTECH_ERR_INVALID;
+    const ptrdiff_t slot = page - k_pages;
+    if (slot < 0 || slot >= Options_PageCount())
+        return MOTECH_ERR_INVALID;
+    s_tab[slot] = index;
+    return MOTECH_OK;
+}
+
 void Options_TabReset(const OptPage *page) {
     if (!page)
         return;
@@ -420,6 +430,50 @@ int Options_RowAdjust(const OptRow *row, int delta) {
     int index = choice_index(row, var->string);
     /* A choice cvar that holds no choice yet starts at its first label. */
     index = index < 0 ? 0 : (index + delta + count) % count;
+    if (row->values)
+        return row_store(row, row->values[index]);
+    snprintf(text, sizeof text, "%d", index);
+    return row_store(row, text);
+}
+
+int Options_RowIndex(const OptRow *row) {
+    if (!row || (row->kind != OPT_ROW_TOGGLE && row->kind != OPT_ROW_CHOICE))
+        return -1;
+    const MoTechCvar *var = row_cvar(row);
+    return var ? choice_index(row, var->string) : -1;
+}
+
+int Options_RowSetLevel(const OptRow *row, float level) {
+    char text[OPT_VALUE_BYTES];
+    if (!row || !s_bound || !(level >= 0.0f && level <= 1.0f))
+        return MOTECH_ERR_INVALID;
+    if (row->kind == OPT_ROW_CHEAT) {
+        if (!s_bind.cheat_set)
+            return MOTECH_ERR_NOT_FOUND;
+        s_bind.cheat_set(row->target, level >= 0.5f ? 1 : 0);
+        return MOTECH_OK;
+    }
+    if (row->kind != OPT_ROW_RANGE && row->kind != OPT_ROW_FRACTION && row->kind != OPT_ROW_TOGGLE &&
+        row->kind != OPT_ROW_CHOICE)
+        return MOTECH_ERR_INVALID;
+    if (!row_cvar(row))
+        return MOTECH_ERR_NOT_FOUND;
+    if (row->kind == OPT_ROW_RANGE) {
+        if (row->step <= 0 || row->max <= row->min)
+            return MOTECH_ERR_INVALID;
+        long number = row->min + (long)(level * (float)(row->max - row->min) / (float)row->step + 0.5f) * row->step;
+        number = number > row->max ? row->max : number;
+        snprintf(text, sizeof text, "%ld", number);
+        return row_store(row, text);
+    }
+    if (row->kind == OPT_ROW_FRACTION) {
+        snprintf(text, sizeof text, "%.1f", (double)(int)(level * 10.0f + 0.5f) / 10.0);
+        return row_store(row, text);
+    }
+    int count = 0;
+    while (row->labels[count])
+        ++count;
+    const int index = (int)(level * (float)(count - 1) + 0.5f);
     if (row->values)
         return row_store(row, row->values[index]);
     snprintf(text, sizeof text, "%d", index);

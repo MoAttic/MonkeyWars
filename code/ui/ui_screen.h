@@ -118,7 +118,17 @@ void UI_ScreensRegisterAll(void);
 
 /** Registers title, boot, legal, and main menu screens. */
 void UI_ScreensTitle(void);
-/** Registers pause, TAB console, and match confirmation screens. */
+/**
+ * Sets a slider, stepper or tab of an options page straight to a level, the way a press or drag on its track does. The
+ * level is a fraction from 0 to 1 of the control's span.
+ * @param owner Options screen owner id.
+ * @param id Node id of the row, or OPT_TAB_ID for the tab selector.
+ * @param level A level from 0 to 1.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an owner that is no options page, or MOTECH_ERR_INVALID for a bad row or level.
+ */
+int G_MenuOptionsSetLevel(int owner, int id, float level);
+
+/** Registers pause, pause tabs page, and match confirmation screens. */
 void UI_ScreensPause(void);
 /** Registers options, video, sound, game, cheats, and credits screens. */
 void UI_ScreensOptions(void);

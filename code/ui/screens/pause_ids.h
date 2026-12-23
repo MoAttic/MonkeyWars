@@ -19,7 +19,7 @@ enum {
     PAUSE_SCREEN_ROOT = 1,     /* the pause bay root */
     PAUSE_SCREEN_COMPACT = 11, /* the compact options page */
     PAUSE_SCREEN_MATCH = 14,   /* the match menu over the paused view */
-    PAUSE_SCREEN_TAB = 22,     /* the TAB console */
+    PAUSE_SCREEN_TAB = 22,     /* the pause tabs page */
     PAUSE_SCREEN_RULES = 23,   /* the rule toggles */
     PAUSE_SCREEN_START = 25,   /* the match start notice */
     PAUSE_SCREEN_QUIT = 31,    /* the quit confirmation */
@@ -83,7 +83,7 @@ enum {
     PAUSE_ROW_NOTICE_START = 171
 };
 
-/** The tabs of the TAB console, in the order its selector turns through them. */
+/** The tabs of the pause tabs page, in the order its selector turns through them. */
 enum { PAUSE_TAB_SOUND = 0, PAUSE_TAB_CONTROLS, PAUSE_TAB_GAME, PAUSE_TAB_VIDEO, PAUSE_TAB_COUNT };
 
 /** What the skip row of the pause root is. */
@@ -136,10 +136,24 @@ int G_PauseOpenMatchStart(void);
 
 /** The pause bay root and its confirmations, screens 1, 31 and 32. */
 int G_PauseRootAction(int owner, const MwuiAction *action);
-/** Opens the TAB console, screen 22, on its first tab. */
+/** Opens the pause tabs page, screen 22, on its first tab. */
 int G_PauseTabOpen(void);
-/** The TAB console, screen 22. */
+/** The pause tabs page, screen 22. */
 int G_PauseTabAction(const MwuiAction *action);
+/**
+ * Sets a slider or the tab selector of the pause tabs page straight to a level from 0 to 1.
+ * @param id PAUSE_ROW_TAB_GAMMA or PAUSE_ROW_TABS.
+ * @param level 0 to 1.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int G_PauseTabSetLevel(int id, float level);
+/**
+ * Sets the gamma slider of the compact options page straight to a level from 0 to 1.
+ * @param id PAUSE_ROW_GAMMA.
+ * @param level 0 to 1.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int G_PauseCompactSetLevel(int id, float level);
 /** The compact options page, screen 11. */
 int G_PauseCompactAction(const MwuiAction *action);
 /** The match menu, screen 14. */

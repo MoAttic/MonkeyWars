@@ -1,9 +1,11 @@
 /**
- * @module The game side of the TAB console, the compact options page, the match menu and the rule toggles.
+ * @module The game side of the pause tabs page, the compact options page, the match menu and the rule toggles.
  *
  * Each action reads the id of a row from a solved MwuiAction, changes the game settings at once and refreshes the screen,
  * so the screen never holds a value of its own. G_PauseSnapshot copies the settings the trees show.
  */
+#include <string.h>
+
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 #include "PORT/GAME_OPTIONS.H"
@@ -21,6 +23,7 @@
 #include "COMMON/LEVEL_GOAL.H"
 #include "PORT/CHEATS.H"
 #include "motech/status.h"
+#include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
 
@@ -33,8 +36,75 @@ static int s_match_count;
 enum { MATCH_RANK_MAX = 4 };
 static int s_match_rank;
 
-/** The tab shown by the TAB console. */
+/** The tab shown by the pause tabs page. */
 static int s_tab;
+
+/** The options page whose rows the compact page and the pause tabs page share: the Archive options page. */
+enum { PAUSE_OPTIONS_OWNER = 4 };
+
+/**
+ * Finds the row of the shared options page that holds a cvar. The pause rows never keep a value of their own, they turn
+ * the same cvar the options pages turn.
+ * @param cvar The cvar name.
+ * @return The row, or nullptr when the page has none.
+ */
+static const OptRow *pause_row(const char *cvar) {
+    const OptPage *page = Options_PageFind(PAUSE_OPTIONS_OWNER);
+    for (int i = 0; page && i < page->count; i++) {
+        if (page->rows[i].cvar && strcmp(page->rows[i].cvar, cvar) == 0) {
+            return &page->rows[i];
+        }
+    }
+    return nullptr;
+}
+
+/**
+ * Copies the cvar a pause row just changed into the game setting that still holds the same option for the running match.
+ * @param row The row.
+ * @return MOTECH_OK or MOTECH_ERR_INVALID when the blood cvar holds no label.
+ */
+static int pause_mirror(const OptRow *row) {
+    if (strcmp(row->cvar, "g_bloodColor") == 0) {
+        const int index = Options_RowIndex(row);
+        if (index < 0) {
+            return MOTECH_ERR_INVALID;
+        }
+        g_gameSettings.bloodMode = (u8)index;
+    } else if (strcmp(row->cvar, "r_brightness") == 0) {
+        g_gameSettings.lightingGamma = (u32)(Options_RowLevel(row) * 255.0f + 0.5f);
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Turns the cvar row of one pause row by a step and copies the result into the game setting that mirrors it.
+ * @param cvar The cvar name.
+ * @param delta -1 or 1.
+ * @return MOTECH_OK or the first negative status.
+ */
+static int pause_cvar_turn(const char *cvar, int delta) {
+    const OptRow *row = pause_row(cvar);
+    if (!row) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    const int status = Options_RowAdjust(row, delta);
+    return status != MOTECH_OK ? status : pause_mirror(row);
+}
+
+/**
+ * Sets the cvar row of one pause row straight to a level and copies the result into the game setting that mirrors it.
+ * @param cvar The cvar name.
+ * @param level 0 to 1.
+ * @return MOTECH_OK or the first negative status.
+ */
+static int pause_cvar_level(const char *cvar, float level) {
+    const OptRow *row = pause_row(cvar);
+    if (!row) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    const int status = Options_RowSetLevel(row, level);
+    return status != MOTECH_OK ? status : pause_mirror(row);
+}
 
 /**
  * Clamps a value to a range.
@@ -109,7 +179,11 @@ void G_PauseSnapshot(PauseView *view) {
     view->tab = s_tab;
     view->blood = g_gameSettings.bloodMode != 0;
     view->layout = G_TwoPlayerColumns();
-    view->gamma = pause_clamp((int)g_gameSettings.lightingGamma, 0, PAUSE_GAMMA_MAX);
+    const OptRow *gamma_row = pause_row("r_brightness");
+    if (!gamma_row) {
+        G_Fatal("pause: the brightness row is missing from options page %d", PAUSE_OPTIONS_OWNER);
+    }
+    view->gamma = pause_clamp((int)(Options_RowLevel(gamma_row) * (float)PAUSE_GAMMA_MAX + 0.5f), 0, PAUSE_GAMMA_MAX);
     view->laps = g_gameSettings.laps;
     view->players = g_gameSettings.players;
     view->other = g_gameSettings.trialOther;
@@ -128,7 +202,7 @@ void G_PauseSnapshot(PauseView *view) {
 }
 
 /**
- * Opens the TAB console on its first tab. The screen plays its own opening.
+ * Opens the pause tabs page on its first tab. The screen plays its own opening.
  * @return The status of UI_ScreenOpen.
  */
 int G_PauseTabOpen(void) {
@@ -137,16 +211,7 @@ int G_PauseTabOpen(void) {
 }
 
 /**
- * Moves a gamma byte by a signed step.
- * @param delta -1 or 1.
- */
-static void pause_gamma_turn(int delta) {
-    g_gameSettings.lightingGamma =
-        (u32)pause_clamp((int)g_gameSettings.lightingGamma + delta * PAUSE_GAMMA_STEP, 0, PAUSE_GAMMA_MAX);
-}
-
-/**
- * Opens one options page from a row of the TAB console or the compact page.
+ * Opens one options page from a row of the pause tabs page or the compact page.
  * @param page The screen the page owns.
  * @return The status of UI_ScreenOpen.
  */
@@ -155,7 +220,42 @@ static int pause_open_page(int page) {
 }
 
 /**
- * Acts on a row of the TAB console, screen 22.
+ * Sets the gamma slider of the pause tabs page straight to a level, or the tab selector to the tab at that level.
+ * @param id The row id, PAUSE_ROW_TAB_GAMMA or PAUSE_ROW_TABS.
+ * @param level 0 to 1.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a level outside 0 to 1 or a row with no level, or the first refusal.
+ */
+int G_PauseTabSetLevel(int id, float level) {
+    if (!(level >= 0.0f && level <= 1.0f)) {
+        return MOTECH_ERR_INVALID;
+    }
+    if (id == PAUSE_ROW_TABS) {
+        s_tab = (int)(level * (float)(PAUSE_TAB_COUNT - 1) + 0.5f);
+        return UI_ScreenHandoff(PAUSE_SCREEN_TAB);
+    }
+    if (id != PAUSE_ROW_TAB_GAMMA) {
+        return MOTECH_ERR_INVALID;
+    }
+    const int status = pause_cvar_level("r_brightness", level);
+    return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_TAB);
+}
+
+/**
+ * Sets the gamma slider of the compact options page straight to a level.
+ * @param id The row id, PAUSE_ROW_GAMMA.
+ * @param level 0 to 1.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a level outside 0 to 1 or a row with no level, or the first refusal.
+ */
+int G_PauseCompactSetLevel(int id, float level) {
+    if (id != PAUSE_ROW_GAMMA || !(level >= 0.0f && level <= 1.0f)) {
+        return MOTECH_ERR_INVALID;
+    }
+    const int status = pause_cvar_level("r_brightness", level);
+    return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
+}
+
+/**
+ * Acts on a row of the pause tabs page, screen 22.
  * @param action The solved action.
  * @return MOTECH_OK or the status of the screen it opened or closed.
  */
@@ -171,8 +271,8 @@ int G_PauseTabAction(const MwuiAction *action) {
         return UI_ScreenHandoff(PAUSE_SCREEN_TAB);
     }
     if (action->kind == MWUI_ACT_ADJUST && action->id == PAUSE_ROW_TAB_GAMMA) {
-        pause_gamma_turn(action->delta);
-        return UI_ScreenRefresh(PAUSE_SCREEN_TAB);
+        status = pause_cvar_turn("r_brightness", action->delta < 0 ? -1 : 1);
+        return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_TAB);
     }
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
@@ -207,16 +307,17 @@ int G_PauseCompactAction(const MwuiAction *action) {
         return pause_open_page(PAUSE_PAGE_BINDINGS);
     }
     if (action->kind == MWUI_ACT_ADJUST && action->id == PAUSE_ROW_GAMMA) {
-        pause_gamma_turn(action->delta);
-        return UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
+        const int status = pause_cvar_turn("r_brightness", action->delta < 0 ? -1 : 1);
+        return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
     }
     if (action->id == PAUSE_ROW_BLOOD && (action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE)) {
-        g_gameSettings.bloodMode = g_gameSettings.bloodMode ? 0 : 1;
-        return UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
+        /* The compact page shows two colors, so a turn in either direction swaps red and the other one. */
+        const int status = pause_cvar_level("g_bloodColor", g_gameSettings.bloodMode == 0 ? 0.5f : 0.0f);
+        return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
     }
     if (action->id == PAUSE_ROW_LAYOUT && (action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE)) {
-        G_TwoPlayerColumnsSet(!G_TwoPlayerColumns());
-        return UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
+        const int status = pause_cvar_level("g_twoPlayerLayout", G_TwoPlayerColumns() ? 1.0f : 0.0f);
+        return status != MOTECH_OK ? status : UI_ScreenRefresh(PAUSE_SCREEN_COMPACT);
     }
     return MOTECH_OK;
 }

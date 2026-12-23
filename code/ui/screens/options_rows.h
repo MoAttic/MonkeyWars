@@ -136,6 +136,31 @@ float Options_RowLevel(const OptRow *row);
 int Options_RowAdjust(const OptRow *row, int delta);
 
 /**
+ * Sets a row straight to a level, the way a press or drag on a slider track does.
+ * @param row Row table entry: a range, fraction, toggle, choice or cheat row.
+ * @param level A level from 0 to 1. A range lands on the nearest step, a fraction on the nearest tenth, a toggle or choice
+ *        on the nearest label and a cheat is on from one half up.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing cvar, MOTECH_ERR_INVALID for a level outside 0 to 1 or a row
+ *         that holds no level, or the status the cvar validator refused with.
+ */
+int Options_RowSetLevel(const OptRow *row, float level);
+
+/**
+ * Reads the label index a choice or toggle row holds.
+ * @param row Row table entry.
+ * @return The index, or -1 for a row that is no choice or whose cvar holds no label.
+ */
+int Options_RowIndex(const OptRow *row);
+
+/**
+ * Sets the active tab of a tabbed page directly.
+ * @param page Page table.
+ * @param index Tab index from 0 to tab_count minus one.
+ * @return MOTECH_OK or MOTECH_ERR_INVALID when the page has no tabs or the index is out of range.
+ */
+int Options_TabSet(const OptPage *page, int index);
+
+/**
  * Advances the active tab of a tabbed page by delta (-1 or 1).
  * @param page Page table.
  * @param delta Minus one or one.

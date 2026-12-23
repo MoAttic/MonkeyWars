@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The pause slice screens as UI_Scene trees: the pause bay, the TAB console, the compact options page, the match
+ * @module The pause slice screens as UI_Scene trees: the pause bay, the pause tabs page, the compact options page, the match
  * menu over the paused view, the cheats, the Rumble Pak notice of screen 25 and the two confirmations. Every word is a
  * cartridge string that rom_text.c looks up by id.
  *
@@ -187,7 +187,7 @@ static const MwuiNode *pause_build_skip(void *state, int *focus_id) {
 }
 
 /**
- * Builds the TAB console, screen 22: the tab selector over a bay viewport and the rows of the tab shown, with the slide
+ * Builds the pause tabs page, screen 22: the tab selector over a bay viewport and the rows of the tab shown, with the slide
  * played by the scene's open fraction.
  * @param state The screen's PauseTree.
  * @param focus_id Receives the row the focus starts on.

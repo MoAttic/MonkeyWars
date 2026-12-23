@@ -50,6 +50,26 @@ static int row_turn(int owner, const OptRow *row, int delta) {
     return UI_ScreenRefresh(owner);
 }
 
+int G_MenuOptionsSetLevel(int owner, int id, float level) {
+    const OptPage *page = Options_PageFind(owner);
+    if (!page)
+        return MOTECH_ERR_NOT_FOUND;
+    if (id == OPT_TAB_ID && page->tab_count > 0) {
+        if (!(level >= 0.0f && level <= 1.0f))
+            return MOTECH_ERR_INVALID;
+        const int status = Options_TabSet(page, (int)(level * (float)(page->tab_count - 1) + 0.5f));
+        return status != MOTECH_OK ? status : UI_ScreenRefresh(owner);
+    }
+    if (id < 1 || id > page->count)
+        return MOTECH_ERR_INVALID;
+    const OptRow *row = &page->rows[id - 1];
+    int status = Options_RowSetLevel(row, level);
+    if (status != MOTECH_OK)
+        return status;
+    status = volume_changed(row);
+    return status != MOTECH_OK ? status : UI_ScreenRefresh(owner);
+}
+
 /**
  * Writes config.cfg and closes a page.
  * @param owner Screen owner id.

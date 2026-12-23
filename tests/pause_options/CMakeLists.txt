@@ -8,8 +8,15 @@ add_executable(test_pause_options test_pause_options.c
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_theme.c"
     "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_check.c")
 target_include_directories(test_pause_options PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code")
-target_link_libraries(test_pause_options PRIVATE motech_core m)
+target_link_libraries(test_pause_options PRIVATE motech_pointer motech_core m)
 target_compile_options(test_pause_options PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+# The options rows over the real cvar table: direct levels, reverse turns, cvar backing and no touch rows.
+add_executable(test_options_levels test_options_levels.c)
+target_include_directories(test_options_levels PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code")
+target_link_libraries(test_options_levels PRIVATE rw_engine m)
+target_compile_options(test_options_levels PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+add_test(NAME pause_options_levels COMMAND test_options_levels)
+set_tests_properties(pause_options_levels PROPERTIES LABELS unit)
 set(pause_cases registry panel_zoom no_header root_skip confirm_focus tab_pages gamma_level match_rows rules_locked words_and_ids layout_fits rumble_notice cartridge_words rom_ids_audit)
 foreach(test_case IN LISTS pause_cases)
     add_test(NAME "pause_options_${test_case}" COMMAND test_pause_options "${test_case}")

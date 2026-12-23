@@ -12,6 +12,7 @@
 #include "sys/sys_progress_bar.h"
 #include "ui_assets.h"
 #include "ui_console.h"
+#include "ui_cursor.h"
 #include "ui_scene.h"
 #include "ui_screen.h"
 #include "ui_text.h"
@@ -32,6 +33,8 @@ int UI_Boot(MoTechVfs *vfs)
         status = SteelPack_Load(vfs);
     if (status == MOTECH_OK)
         status = UI_ScreenBind(g_assets, vfs);
+    if (status == MOTECH_OK)
+        status = UI_CursorLoad(vfs);
     if (status != MOTECH_OK)
         UI_Shutdown();
     return status;
@@ -86,6 +89,7 @@ void UI_Shutdown(void)
     UI_SceneClearAll();
     (void)UI_ScreenBind(nullptr, nullptr);
     SteelPack_Unload();
+    UI_CursorUnload();
     UI_AssetsFree(g_assets);
     g_assets = nullptr;
 }
@@ -138,5 +142,14 @@ int UI_Draw(const MoTechRendererApi *renderer, const MoTechConsole *console, flo
         draw_progress_overlay(renderer, target_w, target_h);
     if (status == MOTECH_OK && console)
         status = UI_ConsoleEmit(g_assets, renderer, console, target_w, target_h, design_h);
+    if (status == MOTECH_OK)
+        status = UI_CursorSync(nullptr);
+    if (status == MOTECH_OK) {
+        float px, py;
+        bool hovering = false;
+        if (UI_CursorPointerGet(&px, &py) && target_w > 0.0f && target_h > 0.0f)
+            hovering = UI_SceneHitAt(px / target_w, py / target_h) != 0;
+        status = UI_CursorEmit(renderer, target_h, design_h, hovering);
+    }
     return status;
 }

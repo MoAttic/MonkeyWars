@@ -1441,7 +1441,7 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
         }
         Com_ViewportSafe clamped;
         (void)Com_SplitClamp(x, y, width, height, surfaceW, surfaceH, &clamped);
-        /* The open HUD frame maps the view: the full target, or the 4:3 frame of a boot screen. */
+        /* The open HUD frame maps the view: the full target, or the contain frame of a boot screen. */
         const f32 vx0 = Hud_TargetX(clamped.left);
         const f32 vy0 = Hud_TargetY(clamped.top);
         const f32 vx1 = Hud_TargetX(clamped.right);

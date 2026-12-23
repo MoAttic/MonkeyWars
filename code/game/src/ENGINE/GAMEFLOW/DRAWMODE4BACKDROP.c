@@ -4,6 +4,7 @@
 #include "PORT/MENU_SEAM.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/BOOT_SEQUENCE.H"
+#include "PORT/BOOT_MODES.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -63,9 +64,9 @@ void Session_DrawMode4Backdrop(void) {
     g_geometryFogEffectEnabled = 0;
     width = 0;
     height = 0;
-    OnScreen_GetImageDimensions(905, 0, &width, &height);
+    OnScreen_GetImageDimensions(BOOT_IMAGE_SECOND_LOGO, 0, &width, &height);
     if ((width != 0) && (height != 0)) {
-        OnScreen_DrawSpriteResource(905, 0, 0, 0, (f32)g_hudReferenceViewportWidth / (f32)width, (f32)g_hudReferenceViewportHeight / (f32)height, 1, (0xffffff00u | (u8)(250)));
+        OnScreen_DrawSpriteResource(BOOT_IMAGE_SECOND_LOGO, 0, 0, 0, (f32)g_hudReferenceViewportWidth / (f32)width, (f32)g_hudReferenceViewportHeight / (f32)height, 1, (0xffffff00u | (u8)(250)));
     }
 }
 

@@ -60,14 +60,16 @@ void Hud_PanelBegin(int views, int player, float left, float top, float width, f
 void Hud_PanelEnd(int views);
 
 /**
- * Reopens the full screen pass inside the centred 4:3 frame of the target. Reference coordinates then map over the frame,
- * so sprites, text, fills and 3D views drawn meanwhile keep the authentic 4:3 aspect on a wide target. Must be paired
- * with Hud_FitEnd and cannot nest.
+ * Reopens the full screen pass inside the largest centred frame of a picture's intrinsic aspect that fits the target.
+ * Reference coordinates then map over the frame, so sprites, text, fills and 3D views drawn meanwhile keep the aspect
+ * of the picture on a target of any shape. Must be paired with Hud_FitEnd and cannot nest.
+ * @param contentWidth Intrinsic width of the picture, above zero.
+ * @param contentHeight Intrinsic height of the picture, above zero.
  */
-void Hud_FitBegin(void);
+void Hud_FitBegin(uint32_t contentWidth, uint32_t contentHeight);
 
 /**
- * Closes the 4:3 frame and reopens the full screen pass.
+ * Closes the contain frame and reopens the full screen pass.
  */
 void Hud_FitEnd(void);
 

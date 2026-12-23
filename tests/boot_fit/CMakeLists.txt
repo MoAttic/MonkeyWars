@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The boot screens draw in the centred 4:3 frame. Header only, so it builds for the 64 bit and the 32 bit lockstep alike.
+# The boot screens draw in the contain frame of their own picture. Header only, so it builds for the 64 bit and the 32 bit lockstep alike.
 cmake_minimum_required(VERSION 3.28)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     project(RageBootFitTests LANGUAGES C)

@@ -1,16 +1,12 @@
 #ifndef COMMON_HUD_FIT_H
 #define COMMON_HUD_FIT_H
 /**
- * @module The centred 4:3 frame of the cartridge's picture inside a target of any shape. A screen laid out for the
- * cartridge (the boot screens) draws inside this frame so its art keeps the authentic aspect on a wide target and the
- * rest of the target stays as pillar or letter bars. Header only so the solve is tested apart from the renderer.
+ * @module The contain fit of a picture inside a target of any shape. A boot screen draws inside the largest centred
+ * rectangle of its own intrinsic aspect that fits the target, so its art is never stretched and the rest of the target
+ * stays as pillar or letter bars. Header only so the solve is tested apart from the renderer.
  */
 #include <stdbool.h>
 #include <stdint.h>
-
-/** The cartridge's picture aspect as a width over a height. */
-#define HUD_FIT_ASPECT_W 4.0
-#define HUD_FIT_ASPECT_H 3.0
 
 /** A rectangle of target pixels. */
 typedef struct HudFitFrame {
@@ -21,22 +17,25 @@ typedef struct HudFitFrame {
 } HudFitFrame;
 
 /**
- * Solves the largest centred 4:3 rectangle that fits a target.
+ * Solves the largest centred rectangle of the aspect of a picture that fits a target.
  * @param targetWidth Width of the target in pixels.
  * @param targetHeight Height of the target in pixels.
+ * @param contentWidth Intrinsic width of the picture, above zero.
+ * @param contentHeight Intrinsic height of the picture, above zero.
  * @param out Receives the frame.
- * @return True when solved, false for an empty target or a missing out.
+ * @return True when solved, false for an empty target, an empty picture or a missing out.
  */
-static inline bool Hud_FitSolve(uint32_t targetWidth, uint32_t targetHeight, HudFitFrame *out) {
+static inline bool Hud_FitContain(uint32_t targetWidth, uint32_t targetHeight, uint32_t contentWidth,
+                                  uint32_t contentHeight, HudFitFrame *out) {
     double width = (double)targetWidth;
     double height = (double)targetHeight;
-    if (out == 0 || targetWidth == 0 || targetHeight == 0) {
+    if (out == 0 || targetWidth == 0 || targetHeight == 0 || contentWidth == 0 || contentHeight == 0) {
         return false;
     }
-    if (width * HUD_FIT_ASPECT_H > height * HUD_FIT_ASPECT_W) {
-        width = height * HUD_FIT_ASPECT_W / HUD_FIT_ASPECT_H;
+    if (width * (double)contentHeight > height * (double)contentWidth) {
+        width = height * (double)contentWidth / (double)contentHeight;
     } else {
-        height = width * HUD_FIT_ASPECT_H / HUD_FIT_ASPECT_W;
+        height = width * (double)contentHeight / (double)contentWidth;
     }
     out->x = (float)(((double)targetWidth - width) * 0.5);
     out->y = (float)(((double)targetHeight - height) * 0.5);
@@ -61,7 +60,8 @@ static inline void Hud_FitScale(const HudFitFrame *frame, int referenceWidth, in
 
 /**
  * Gives the factor that turns a reference width into the reference width of the same art drawn with square pixels. It
- * is the vertical over the horizontal target scale: 1.0 on 4:3 and in the 4:3 frame, 0.75 on 16:9, 0.5625 on 21:9.
+ * is the vertical over the horizontal target scale: 1.0 on 4:3 and inside a contain frame of the reference aspect,
+ * 0.75 on 16:9, 0.5625 on 21:9.
  * @param scaleX Target pixels per reference column, above zero.
  * @param scaleY Target pixels per reference row.
  * @return The factor, or 1.0 when scaleX is not above zero.

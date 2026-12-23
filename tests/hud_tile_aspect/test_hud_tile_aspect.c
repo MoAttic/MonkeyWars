@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* HUD tiles, digits and icons keep the square pixels of the cartridge picture on a wide target. A tile authored W wide
  * and H high in reference units is drawn W * Hud_FitSquareWidth wide in reference units, so its target width over its
- * target height stays W over H. A 4:3 target and the 4:3 frame of the boot screens have the factor 1. */
+ * target height stays W over H. A 4:3 target and the contain frame of the boot screens have the factor 1. */
 #include "COMMON/HUD_FIT.H"
 #include "../test_check.h"
 #include <math.h>
@@ -48,13 +48,13 @@ int main(void) {
         Test_Check(near_f(13.0 * square * sx, 13.0 * sy), "a digit advance is square on the target");
     }
 
-    /* The 4:3 frame of the boot screens gives the factor 1 on every target, so the frame stays unbroken. */
+    /* The contain frame of the boot screens gives the factor 1 on every target, so the frame stays unbroken. */
     for (size_t i = 0; i < sizeof(targets) / sizeof(targets[0]); ++i) {
         HudFitFrame frame;
         float sx, sy;
-        Test_Check(Hud_FitSolve(targets[i].w, targets[i].h, &frame), "the target has a frame");
+        Test_Check(Hud_FitContain(targets[i].w, targets[i].h, REF_W, REF_H, &frame), "the target has a frame");
         Hud_FitScale(&frame, REF_W, REF_H, &sx, &sy);
-        Test_Check(near_f(Hud_FitSquareWidth(sx, sy), 1.0), "the factor inside the 4:3 frame is one");
+        Test_Check(near_f(Hud_FitSquareWidth(sx, sy), 1.0), "the factor inside the contain frame is one");
     }
     Test_Check(near_f(Hud_FitSquareWidth(0.0f, 5.0f), 1.0), "an unusable scale gives one");
 

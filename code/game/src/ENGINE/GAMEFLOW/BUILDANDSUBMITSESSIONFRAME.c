@@ -36,12 +36,29 @@ extern u32 osVirtualToPhysical(void *);
 #include "renderer/r_interp.h"
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/BOOT_MODES.H"
+#include "PORT/GAME_FAIL.H"
 #line 35
 extern void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *);
 extern void DrawColorRectangle(void *, u8 *, s32,s32,s32,s32);
 extern void Onscrn_WarmFontCache(f32 screenWidth, f32 screenHeight);
 extern void ClearDepthRect(void *, s32,s32,s32,s32,s32);
 static __inline__ s32 hasFadeMode(u8 *mode) { return *mode != 0; }
+/* Opens the contain frame of a framed boot screen: its image's own size, or the reference viewport for a screen that
+ * has no image of its own. An image with no size is a fault of the resource. */
+static void BootFrame_Open(int mode) {
+    const int image = Boot_ModeImage(mode);
+    s32 width = (s32)g_hudReferenceViewportWidth;
+    s32 height = (s32)g_hudReferenceViewportHeight;
+    if (image != BOOT_IMAGE_NONE) {
+        width = 0;
+        height = 0;
+        OnScreen_GetImageDimensions(image, 0, &width, &height);
+        if (width <= 0 || height <= 0) {
+            G_Fatal("the boot screen image %d of mode %d has no size", image, mode);
+        }
+    }
+    Hud_FitBegin((uint32_t)width, (uint32_t)height);
+}
 void BuildAndSubmitSessionFrame(GameSession *world) {
     u8 color[4];
     void (*draw)(GameSession *);
@@ -81,7 +98,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     if (draw != 0) {
         const int framed = Boot_ModeIsFramed((int)world->mode);
         if (framed) {
-            Hud_FitBegin();
+            BootFrame_Open((int)world->mode);
         }
         draw(world);
         if (framed) {

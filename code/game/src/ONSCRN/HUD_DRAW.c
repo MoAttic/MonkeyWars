@@ -210,16 +210,17 @@ void Hud_PanelEnd(int views) {
     passOpen(0, 0.0f, 0.0f, (float)g_hudReferenceViewportWidth, (float)g_hudReferenceViewportHeight);
 }
 
-void Hud_FitBegin(void) {
+void Hud_FitBegin(uint32_t contentWidth, uint32_t contentHeight) {
     HudFitFrame frame;
     if (!s_frameOpen || !s_passOpen) {
-        G_Fatal("the 4:3 frame is opened with no HUD pass open");
+        G_Fatal("the contain frame is opened with no HUD pass open");
     }
     if (s_fitOpen) {
-        G_Fatal("the 4:3 frame is opened inside another");
+        G_Fatal("the contain frame is opened inside another");
     }
-    if (!Hud_FitSolve(s_targetW, s_targetH, &frame)) {
-        G_Fatal("the 4:3 frame has no room in the %ux%u target", (unsigned)s_targetW, (unsigned)s_targetH);
+    if (!Hud_FitContain(s_targetW, s_targetH, contentWidth, contentHeight, &frame)) {
+        G_Fatal("a %ux%u picture has no contain frame in the %ux%u target", (unsigned)contentWidth,
+                (unsigned)contentHeight, (unsigned)s_targetW, (unsigned)s_targetH);
     }
     passClose();
     s_fitOpen = true;
@@ -231,7 +232,7 @@ void Hud_FitBegin(void) {
 
 void Hud_FitEnd(void) {
     if (!s_fitOpen) {
-        G_Fatal("the 4:3 frame is closed that was never opened");
+        G_Fatal("the contain frame is closed that was never opened");
     }
     passClose();
     s_fitOpen = false;

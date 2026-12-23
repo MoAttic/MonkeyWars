@@ -11,14 +11,6 @@ struct RecordOutputFieldsView {
     char pad10[0x20 - 0x10 - sizeof(float)];
     int outputWord;
 };
-typedef struct TimedSessionTransitionView {
-    char pad0[0x26DB0];
-    f32 transitionTimer;
-    char pad26DB4[0x26DBC - 0x26DB4];
-    s32 transitionTarget;
-    char pad26DC0[1];
-    s8 transitionPhase;
-} TimedSessionTransitionView;
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

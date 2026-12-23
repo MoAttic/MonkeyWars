@@ -6,25 +6,12 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/MOTION_STEP.H"
 #include "COMMON/SHAREDPLAYER.H"
-struct CollisionState {
-    s32 active0;
-    u8 pad[0x98];
-    s32 active9c;
-};
 struct UnicolMotionSettings {
     s32 flags;
     u8 ground_behavior;
     u8 instance_behavior;
     u8 pad[2];
     s32 w[5];
-};
-struct Access_s32_C4 {
-    char pad[0xC4];
-    s32 field;
-};
-struct Access_s32_D0 {
-    char pad[0xD0];
-    s32 field;
 };
 struct Group {
     void *lead;

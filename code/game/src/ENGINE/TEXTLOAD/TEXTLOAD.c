@@ -17,7 +17,6 @@
 #include "TEXTURE/ARTSEND_BUTTON_MASKS.H"
 
 /* 80294C64_5.CPP */
-#if defined(VERSION_US_REV1)
 
 extern ResidentSlot g_artsendTextureViewerOverridesOff;
 
@@ -44,15 +43,11 @@ void TextLoad_ResetArtsendTextureState(void) {
     viewer->active = *(const s32 *)g_world.textureDirectory;
     g_artsendTextureSelection = (ResidentState){ .count = viewer->active };
 }
-#endif
 
 /* 80294C64_6.CPP */
-#if defined(VERSION_US_REV1)
 void TextLoad_CloseArtsendTexturePreview(void) { TextLoad_ReleaseArtsendTextureResource(); }
-#endif
 
 /* 80294C64_7.CPP */
-#if defined(VERSION_US_REV1)
 /** Report the global count only while its enable byte is set. */
 int TextLoad_IsArtsendTexturePreviewEnabled(void) {
     int result = 0;
@@ -61,10 +56,8 @@ int TextLoad_IsArtsendTexturePreviewEnabled(void) {
     }
     return result;
 }
-#endif
 
 /* 80294C64_8.CPP */
-#if defined(VERSION_US_REV1)
 
 
 void TextLoad_ApplyArtsendTextureOverride(s32 resource, s32 **texture) {
@@ -91,10 +84,8 @@ void TextLoad_ApplyArtsendTextureOverride(s32 resource, s32 **texture) {
         }
     }
 }
-#endif
 
 /* 80294C64_9.CPP */
-#if defined(VERSION_US_REV1)
 
 void TextLoad_ApplyArtsendPaletteOverride(s32 resource, s32 **palette) {
     s32 paletteOverrideEnabled;
@@ -135,10 +126,8 @@ void TextLoad_SelectNextArtsendTexture(void) {
         g_artsendTextureSelection.index = requestedTexture % g_artsendTextureSelection.count;
     }
 }
-#endif
 
 /* 80294C64_10.CPP */
-#if defined(VERSION_US_REV1)
 
 void TextLoad_SelectPreviousArtsendTexture(void) {
     s32 requestedTexture;
@@ -261,10 +250,8 @@ void TextLoad_SelectPreviousArtsendPage(void) {
         g_artsendPreviousPageHoldCount = 0;
     }
 }
-#endif
 
 /* 80294C64_11.CPP */
-#if defined(VERSION_US_REV1)
 /** Return the texture override pointer of the menu state. */
 
 /* Handles one held press of the menu "next page" key: g_artsendNextPageHoldCount counts the held presses, and on the
@@ -347,4 +334,3 @@ int TextLoad_GetArtsendModeMask(void) {
 
     } while (0);
 }
-#endif

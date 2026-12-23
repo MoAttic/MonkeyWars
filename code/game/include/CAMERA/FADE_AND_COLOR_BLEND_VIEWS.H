@@ -18,6 +18,8 @@ typedef struct ColorBlendRecord {
     f32 period;
     u8 reservedBytes1[0x64 - 0x28];
 } ColorBlendRecord;
+/* sizeof = color 4 + heldColor 4 + n,heldN 8 + a,b,heldA,heldB 16 + reserved 4 + period 4 = 0x28, plus the 0x3C tail = 0x64. */
+_Static_assert(sizeof(ColorBlendRecord) == 0x64, "color blend model-section record");
 struct Overlay {
     char pad0[0x538];
     f32 timer;

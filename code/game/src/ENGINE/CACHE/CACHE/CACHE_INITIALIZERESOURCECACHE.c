@@ -71,11 +71,7 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
     g_resourceCacheManager.reservedWordBD4 = 0;
     g_resourceCacheManager.reservedWordBD8 = 0;
     g_resourceCacheManager.reservedWord8 = 0;
-#if defined(VERSION_US)
-    g_resourceCacheManager.reservedWordC1C = 0;
-#else
     g_resourceCacheManager.reservedWordC1C = 1;
-#endif
     g_resourceCacheManager.stamp = 0;
     List_InitializeIntrusive(&g_resourceAvailableRequests, offsetof(struct ResourceLoadRequest, prev), offsetof(struct ResourceLoadRequest, next));
     List_InitializeIntrusive(&g_resourcePendingRequests, offsetof(struct ResourceLoadRequest, prev), offsetof(struct ResourceLoadRequest, next));

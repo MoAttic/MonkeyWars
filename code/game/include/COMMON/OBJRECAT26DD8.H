@@ -8,8 +8,6 @@ extern f32 g_roundTimerStep;
 #include "COMMON/ITEMRECAT20V1.H"
 
 struct SessionInitializeHandler;
-struct RoundSessionItemStateView;
-typedef struct RoundSessionItemStateView RoundSessionItemStateView;
 
 struct SessionInitializeHandler {
     void *callback;
@@ -23,16 +21,6 @@ typedef struct SessionInitializeHandler SessionInitializeHandler;
 
 
 
-struct SequencePromptStateView;
-typedef struct SequencePromptStateView SequencePromptStateView;
-
-
-struct Prompt;
-typedef struct Prompt Prompt;
-
-struct Prompt;
-
-struct SequencePromptStateView;
 
 
 

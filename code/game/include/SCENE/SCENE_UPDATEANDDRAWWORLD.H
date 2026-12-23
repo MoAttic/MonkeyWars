@@ -2,6 +2,7 @@
 #line 1
 #ifndef SCENE_SCENE_UPDATEANDDRAWWORLD_H
 #define SCENE_SCENE_UPDATEANDDRAWWORLD_H
+#include <stddef.h>
 #include "COMMON/INTEGERSTATEB0.H"
 #include "COMMON/FLOOR_RESOURCE.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -12,12 +13,19 @@ typedef struct FloorGrid {
     s32 cellCount;
     FloorCell cells[0];
 } FloorGrid;
+/* Header = stride + cellCount = 8. FloorCell = Bounds2D37 (4 * f32 = 16) + u32 count = 20, the cell stride Scene_FindFloorPolygon walks. */
+_Static_assert(sizeof(FloorCell) == 20, "floor grid record");
+_Static_assert(sizeof(FloorGrid) == 8, "floor grid record");
+_Static_assert(offsetof(FloorGrid, cells) == 8, "floor grid record");
 /* Counted polygon records in model resource section 2. */
 typedef struct FloorPolygonTable {
     s32 stride;
     s32 count;
     Node75 polygons[1];
 } FloorPolygonTable;
+/* Header = stride + count = 8 and the native Node75 array follows. Node75 holds 64-bit pointers, so its size is the native struct size. */
+_Static_assert(offsetof(FloorPolygonTable, polygons) == 8, "floor polygon table record");
+_Static_assert(sizeof(FloorPolygonTable) == 2 * sizeof(s32) + sizeof(Node75), "floor polygon table record");
 struct Entity {
     char pad0[0xF];
     unsigned char flag;
@@ -32,6 +40,10 @@ typedef struct DraftStreamTable {
     s32 stride, count;
     union { f32 coordinates[1]; DraftStreamCell cells[1]; u8 bytes[1]; } data;
 } DraftStreamTable;
+/* Header = stride + count = 8. The data union is as large as DraftStreamCell (4 * f32 + s32 = 20), so sizeof = 8 + 20 = 28. */
+_Static_assert(sizeof(DraftStreamCell) == 20, "draft stream table record");
+_Static_assert(sizeof(DraftStreamTable) == 28, "draft stream table record");
+_Static_assert(offsetof(DraftStreamTable, data) == 8, "draft stream table record");
 extern void Scene_UpdateAndDrawWorld(void *sceneState);
 #if defined(__has_include)
 #endif

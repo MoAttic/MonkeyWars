@@ -14,16 +14,6 @@ struct ResidentSlot {
     char pad4[0x21A0 - 0x4];
     s32 reservedWord;
 };
-struct ResidentEntry {
-    s32 resource;
-    char pad4[0x2010 - 0x4];
-    s32 palette;
-};
-struct SelectionTextLoadApplyArtsendTextureOverride {
-    s32 value;
-    char pad4[12];
-    s32 alternative; /* 0x10 */
-};
 /* Frontend action mapping selected by g_artsendActionMappingSelection. */
 typedef struct FrontendInputSelector {
     u8 mode;

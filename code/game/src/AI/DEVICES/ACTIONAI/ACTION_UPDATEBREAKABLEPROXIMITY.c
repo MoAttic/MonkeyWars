@@ -28,17 +28,8 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 
 /* 8020402C.CPP */
-#if defined(VERSION_EU_X)
-#define Action_UpdateBreakableProximity Action_UpdateBreakableProximityEuropeanExtended
-#elif defined(VERSION_EU)
-#define Action_UpdateBreakableProximity Action_UpdateBreakableProximityEuropean
-#endif
 #define LV_FIELD(base, type, offset) (*(type *)((u8 *)(base) + (offset)))
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-extern void *g_breakableNotificationText[];
-#else
 extern void *g_breakableNotificationText;
-#endif
 extern u8 *Playerai_FindTransientPlayer(u8 *);
 extern void Playerai_UpdateTeamScore(void *, void *, s32);
 /* 182/182 words in us-rev1 and de (local j targets aside); not exact on the ROM path only because the switch jump table (k_actionUpdateBreakableProximityJumpTable) still lives in a separate rodata file; us/eu/eu-x differ in prologue size */
@@ -121,26 +112,12 @@ void Action_UpdateBreakableProximity(LevelActor *self, u8 *hit) {
                 G_SoundFlat(746);
                 break;
             }
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-            list = (u8 *)&g_transientPlayerList;
-            node = ((SharedPlayer *)(*(void **)list));
-            if (node != 0) {
-                status = list + (((ptrdiff_t)offsetof(Shared_MenuData, object)) - ((ptrdiff_t)offsetof(Shared_MenuData, transientPlayers)));
-                settings = list + (((ptrdiff_t)offsetof(Shared_MenuData, game)) - ((ptrdiff_t)offsetof(Shared_MenuData, transientPlayers)));
-                for (; node != 0; node = (SharedPlayer *)node->next) {
-                    if (node->view != 0) {
-                        Camera_PostScreenMessage(status, node->view, g_breakableNotificationText[LV_FIELD(settings, u8, 1409)]);
-                    }
-                }
-            }
-#else
             for (node = ((SharedPlayer *)(*(void **)&g_transientPlayerList)); node != 0; node = (SharedPlayer *)node->next) {
                 if (node->view != 0) {
                     Camera_PostScreenMessage((u8 *)g_gameSession.players, node->view, ((void *)(g_breakableNotificationText)));
                 }
             }
 #line 129
-#endif
         } else {
             return;
         }
@@ -377,31 +354,13 @@ void Actionai_DrawFadedActor(FadedActorRenderView *actor, struct ActionFadeInput
     Gobjinst_DrawActorModelWithViewEffects(actor, input, lookup);
 }
 
-#if defined(VERSION_EU)
-unsigned int func_80204808_de_padding_548C[1] = {
-    0x00000000,
-};
-#endif
 
-#if defined(VERSION_DE) || defined(VERSION_US)
-#if defined(VERSION_DE)
-unsigned int func_80204868_de_padding_5468[2] = {
-    0xF041C0A8, 0xC1C218FD,
-};
-#endif
-#if defined(VERSION_US)
-char func_80204868_de_padding_5468[8] =
-    "ES\004.eosR";
-#endif
-#endif
 
 /* 800C6B5C.CPP */
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
 /* ROM-grounded data: src/k_ActionUpdatebreakableproximityFourWords_ActionUpdatebreakableproximity.c */
 const float k_ActionUpdatebreakableproximityFourWords[1] = {
     4.0f,
 };
-#endif
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

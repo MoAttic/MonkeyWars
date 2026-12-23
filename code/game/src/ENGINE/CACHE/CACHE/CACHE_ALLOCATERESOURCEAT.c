@@ -105,8 +105,6 @@ void Cache_DrainAndCompactResources(s32 unusedHeap) {
 }
 
 void Cache_SelectResourceSlot(s32 unused, s32 resourceSlot) {
-    ResourceLockState *base;
-
     g_resourceSlotLockState = resourceSlot;
     g_resourceSlotProtected[resourceSlot] = 1;
 }

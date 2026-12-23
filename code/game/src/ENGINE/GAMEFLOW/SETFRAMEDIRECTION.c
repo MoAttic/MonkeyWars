@@ -31,14 +31,4 @@ void GetRecordOutputs(void *source, int *word, float *third, float *fourth, floa
     *fourth = source_record->fourthScalar;
 }
 
-#if defined(VERSION_US)
-/** Perform no operation. */
-void EmptyFrameDirectionHookUs(void) {
-}
-#endif
 
-#if defined(VERSION_EU)
-/** Perform no operation. */
-void EmptyFrameDirectionHookEu(void) {
-}
-#endif

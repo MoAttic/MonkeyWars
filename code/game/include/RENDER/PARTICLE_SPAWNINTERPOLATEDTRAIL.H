@@ -17,12 +17,9 @@ struct ResourcePayloadSizeView {
 #line 15
     s32 byteCount;
 };
+/* Only the leading magic and method word of a resource payload is read, at offset 0. */
 struct RncCompressedResourceHeaderView {
     s32 magicAndMethod;
-    s32 decodedByteCount;
-    s32 packedByteCount;
-    char pad8[0x6];
-    s8 payloadStart;
 };
 struct ParticleTrailEmitterView {
     char pad0[0x24];

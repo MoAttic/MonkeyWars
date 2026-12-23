@@ -6,17 +6,9 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "MULTI/SETUP_SETUPNAMESPINNER.H"
 
-#if defined(VERSION_US) || defined(VERSION_US_REV1) || defined(VERSION_EU) || defined(VERSION_EU_X)
 extern s32 Player_GetPlayerIndex(void *, void *);
-#if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 extern void *g_defaultPlayerNameOne;
-#endif
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#include "COMMON/EFFECTRENDER.H"
-#include "COMMON/GAME_SESSION.H"
-#include "COMMON/RUNTIME_GLOBALS.H"
-#endif
 /* Highlights the name slot Player_GetPlayerIndexDe finds for the menu (display flags 0x1800000 on its model part,
    cleared on the other three), resets that spinner's timer and copies the slot's name (trailing blanks
    dropped, none when it starts like the default name) into the spinner; value and max = its length. */
@@ -88,11 +80,7 @@ void Setup_SetupNameSpinner(NameSpinnerMenu *menu) {
         trailing++;
     }
     name = source;
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-    defaultName = g_playerPartnerSuffixByLanguage[g_languageIndex];
-#else
     defaultName = ((u8 *)(g_defaultPlayerNameOne));
-#endif
     remaining = 6;
     do {
         nameChar = *name++;
@@ -113,52 +101,10 @@ void Setup_SetupNameSpinner(NameSpinnerMenu *menu) {
     g_multiplayerNameEntryStates[index].value = 8 - trailing;
     g_multiplayerNameEntryStates[index].count = 8 - trailing;
 }
-#endif
-
-#if !(defined(VERSION_US) || defined(VERSION_US_REV1))
-/* Steps a menu spinner for the entry Player_GetPlayerIndexDe finds in g_playerViewRenderContext: advances its repeat timer by g_frameElapsedTime, wrapping at g_multiplayerNameEntryTimingLimits, and while the menu is active (state 1) decrements its value above zero when Control_IsLeftPressed reports the decrease input, or else increments it below its maximum when Control_IsRightPressed reports the increase input, restarting the timer on a change. Returns zero. */
 
 
 
 
-
-extern s32 Player_GetPlayerIndex(void *, void *);
-
-
-
-s32 Setup_UpdateNameCursor(void *unused, NameSpinnerMenu *menu) {
-    s32 i;
-    f32 t;
-
-    i = Player_GetPlayerIndex(&g_gameSession.menu[0], menu->id);
-    t = g_multiplayerNameEntryStates[i].timer + g_frameElapsedTime;
-    g_multiplayerNameEntryStates[i].timer = t;
-    if (t >= (15.0f)) {
-        g_multiplayerNameEntryStates[i].timer = t - (15.0f);
-    }
-    if (menu->state == 1) {
-        if (Control_IsLeftPressed(((struct ControllerProfile *)(menu->input))) != 0 && g_multiplayerNameEntryStates[i].value > 0) {
-            g_multiplayerNameEntryStates[i].value--;
-            g_multiplayerNameEntryStates[i].timer = 0.0f;
-        } else if (Control_IsRightPressed(((struct ControllerProfile *)(menu->input))) != 0) {
-            if (g_multiplayerNameEntryStates[i].value < g_multiplayerNameEntryStates[i].count) {
-                g_multiplayerNameEntryStates[i].value++;
-                g_multiplayerNameEntryStates[i].timer = 0.0f;
-            }
-        }
-    }
-    return 0;
-}
-#endif
-
-#if defined(VERSION_US)
-unsigned int g_SetupSpinnerWordsUs[3] = {
-    0x65520000, 0x00000000, 0x08000500,
-};
-#endif
-
-
-#if defined(VERSION_US) || defined(VERSION_US_REV1)
 s32 Setup_UpdateNameCursor(void *unused, NameSpinnerMenu *menu) {
     s32 i;
     f32 t;
@@ -182,5 +128,4 @@ s32 Setup_UpdateNameCursor(void *unused, NameSpinnerMenu *menu) {
     }
     return 0;
 }
-#endif
 

@@ -175,34 +175,15 @@ void Particle_Update(Shared_Particle *particle) {
             case 298:
             case 306:
                 die = 0;
-#if defined(VERSION_DE)
-                bounce = 1;
-#elif defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
                 if (target->behavior.health == 0) {
                     bounce = 1;
                 }
-#endif
                 break;
             case 2:
-#if defined(VERSION_DE)
-            case 273:
-            case 1013:
-                bounce = 1;
-            case 1054:
-                die = 0;
-                break;
-#elif defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#endif
             case 15:
             case 86:
-#if defined(VERSION_DE)
-#elif defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
             case 273:
-#endif
             case 294:
-#if defined(VERSION_DE)
-                die = 1;
-#elif defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
             case 1013:
                 if (particle->flags & 0x4000000) {
                     die = 1;
@@ -213,7 +194,6 @@ void Particle_Update(Shared_Particle *particle) {
                 } else {
                     die = target->behavior.flags & 0x20;
                 }
-#endif
                 bounce = 0;
                 break;
             case 11:
@@ -231,12 +211,9 @@ void Particle_Update(Shared_Particle *particle) {
             case 45:
             case 79:
                 bounce = !(target->flags & 0x100);
-#if defined(VERSION_DE)
-#elif defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
                 break;
             case 1054:
                 die = 0;
-#endif
                 break;
             default:
                 bounce = die = 0;
@@ -676,7 +653,6 @@ void Particle_HandleMaterialContact(Shared_Particle *particle) {
     }
 }
 
-typedef struct ImpactContext { CVector3 position; char padC[0xE8 - 0xC]; CVector3 normal; } ImpactContext;
 extern char g_actorParticleScene;
 extern s32 Barrel_GetImpactSlot(void *);
 extern void Particle_UpdateMatrix(void *);
@@ -726,26 +702,6 @@ static __inline__ void attachParticle(Shared_Particle *particle, f32 *transform,
     particle->collisionNode=g_currentActorInstance.matrixIndex;
     if (particle->inst.type==86 && action==2) particle->flags|=0x4000000;
 }
-#if defined(VERSION_DE)
-/* This cartridge routes type 0x129 through its surface-contact event. */
-static inline void Particle_DispatchSurfaceContact(LiveParticle *actor) {
-    EffectEntry *desc;
-    struct Shared_ParticleEvents *events;
-    s32 event;
-    u32 model, effect, sound;
-    struct IntPair params;
-    desc = actor->particle.desc;
-    events = Effect_PackRef(g_world.batchSlotPool.resource, desc->impactRef);
-    event = Particle_HasSurfaceFlag(actor) ? 12 : 10;
-    model = events->particles[event];
-    effect = events->effects[event];
-    params = events->parameters[event];
-    sound = events->sounds[event];
-    if (effect != 0xffff) Events_DeliverContactEffect(actor, actor, effect, -1, actor->particle.inst.pos, VALUE_BITS(ContactEffectStyle, params));
-    if (model != 0xffff) Particle_SpawnChildEffect(actor, model, actor->particle.space, 1);
-    if (sound != 0xffff) G_SoundAt((s16)sound, actor->particle.inst.pos, -1);
-}
-#endif
 void Particle_HitTarget(void *particle) {
     LiveParticle *actor = particle;
     struct IntPair primary, secondary;
@@ -854,14 +810,8 @@ void Particle_HitTarget(void *particle) {
     }
     if (model!=0xffff) Particle_SpawnChildEffect(actor, model, -8, enabled);
     if (sound!=0xffff) {
-#if defined(VERSION_DE)
-        if (actor->particle.inst.type!=297)
-#endif
             G_SoundAt((s16)sound, g_currentActorInstance.origin, (intptr_t)actor);
 #line 808
-#if defined(VERSION_DE)
-        else Particle_DispatchSurfaceContact(actor);
-#endif
     }
     if (!(actor->particle.flags&0x30000)) {
         if (actor->particle.inst.type==1007 && ((LiveParticle *)(g_particleLinkedAttachmentEffect)) && ((uintptr_t)(owner->alternateAnimationMatrices)) && ((LiveParticle *)(g_particleLinkedAttachmentEffect))->particle.inst.type==1054 && action!=9) {

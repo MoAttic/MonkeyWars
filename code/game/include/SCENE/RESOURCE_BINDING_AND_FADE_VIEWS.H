@@ -5,15 +5,8 @@
 #include "TYPES.H"
 #include "COMMON/MANAGER.H"
 #include "COMMON/ITEMRECAT20V1.H"
+/* Native resource request manager (g_resourceRequestManager, defined in resources.c). Only the async mask is read. */
 struct Manager {
-    OSMesgQueue requests;
-    OSMesg requestMessages[64];
-    u8 requestStorage[2348 - sizeof(OSMesgQueue) - 64 * sizeof(OSMesg)];
-    IntrusiveList pending;
-    IntrusiveList active;
-    char padActive[0x20 - sizeof(IntrusiveList)];
-    char lock[24];
-    char reservedBytes[0x24];
     s32 mask;
 };
 struct GeometryVariantByteView {
@@ -43,12 +36,6 @@ struct ResourceNodePair {
     void *second;
 #line 69
 };
-/* Resource manager slot and its wait queue (g_resourceSlotLockState / g_resourceHeapLockQueue). */
-typedef struct ResourceLockState {
-    s32 slot;
-    u8 reserved4[0xB98 - 4];
-    OSMesgQueue waitQueue;
-} ResourceLockState;
 extern int Statinst_SelectDistanceVariant(void *object);
 extern void Statinst_RefreshResourceUsage(void *resourceBinding);
 extern s8 Statinst_SelectGameModeVariant(struct LevelActor *actor);

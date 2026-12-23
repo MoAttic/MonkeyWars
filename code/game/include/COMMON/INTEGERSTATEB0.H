@@ -3,9 +3,6 @@
 #include "TYPES.H"
 #include "COMMON/VECTOR4F.H"
 
-struct IntegerStateB0;
-
-
 extern int g_frontendScreenInitialized;
 
 struct GameSession;
@@ -14,8 +11,6 @@ struct GameSession;
 extern void Session_DrawSessionWithRoundTimeout(GameSession *session);
 
 
-struct IntegerStateB0;
-typedef struct IntegerStateB0 IntegerStateB0;
 
 
 

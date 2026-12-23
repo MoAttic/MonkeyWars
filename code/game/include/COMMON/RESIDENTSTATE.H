@@ -13,8 +13,6 @@ struct ResidentState {
 
 struct ResidentSlot;
 
-struct ResidentEntry;
-
 
 
 
@@ -23,11 +21,6 @@ struct ResidentEntry;
 
 typedef struct ResidentState ResidentState;
 typedef struct ResidentSlot ResidentSlot;
-typedef struct ResidentEntry ResidentEntry;
-
-
-
-struct SelectionTextLoadApplyArtsendTextureOverride;
 
 
 
@@ -38,8 +31,6 @@ extern ResidentState g_artsendTextureSelection;
 
 
 
-struct SelectionTextLoadApplyArtsendTextureOverride;
-typedef struct SelectionTextLoadApplyArtsendTextureOverride SelectionTextLoadApplyArtsendTextureOverride;
 
 
 struct AnimationInfo;

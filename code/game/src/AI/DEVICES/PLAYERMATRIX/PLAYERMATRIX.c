@@ -311,14 +311,4 @@ s32 PlayerMatrix_ClearCollisionBit(void *player) {
     return updatedFlags;
 }
 
-#if defined(VERSION_EU_X)
-unsigned int func_80207FE4_de_padding_8C18[1] = {
-    0x00000000,
-};
-#endif
 
-#if defined(VERSION_DE)
-unsigned int k_PlayermatrixEncodedWords[2] = {
-    0x428DA56D, 0x4312CABA,
-};
-#endif

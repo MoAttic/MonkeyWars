@@ -110,57 +110,7 @@ void Particle_StopSound(void *a) {
     }
 }
 
-struct PoolNode84478;
-typedef struct PoolBucket84478 {
-    void *head;
-    void *tail;
-    s32 data[3];
-} PoolBucket84478;
-typedef struct PoolOwner84478 {
-    char pad0[0xFC00];
-    PoolBucket84478 free;
-    char padFC14[0x14];
-    PoolBucket84478 slots[256];
-} PoolOwner84478;
-typedef struct PoolNode84478 {
-    char pad0[0x5C];
-    s32 state;
-    char pad60[0x184];
-    void *owner;
-    char pad1E8[8];
-    s32 counter;
-    s32 flags;
-} PoolNode84478;
 void Particle_Release(EffectSystem *, Shared_Particle *);
-
-PoolNode84478 *Particle_AllocPoolNode(PoolOwner84478 *owner, s32 index) {
-    PoolNode84478 *node;
-    PoolBucket84478 *slot;
-    s32 i;
-    PoolNode84478 *tail;
-    if (((struct PoolNode84478 *)(owner->free.head)) == 0) {
-        for (i = 0; i <= (index & 0xFF); i++) {
-            tail = ((struct PoolNode84478 *)((&owner->slots[i])->tail));
-            if (tail != 0) {
-                Particle_Release((EffectSystem *)owner, (Shared_Particle *)tail);
-                break;
-            }
-        }
-    }
-    node = ((struct PoolNode84478 *)(owner->free.head));
-    if (node == 0) {
-        return 0;
-    }
-    List_RemoveIntrusive(&owner->free, node);
-    slot = &owner->slots[index & 0xFF];
-    List_PrependIntrusive(slot, node);
-    ((node->owner) = (slot));
-    node->flags = 0;
-    node->counter = 0;
-    node->state = 0x100;
-    return node;
-}
-
 /* 8028308C_3.CPP */
 extern void Particle_FinishActorEffects(void *actor);
 extern void Fx_DetachParticleSwooshes(void *effectWorld, void *detachedEntity);
@@ -635,17 +585,10 @@ void Particle_FindNearestForeignEffectDistance(EffectSystem *effectSystem, Level
     }
 }
 
-#if defined(VERSION_DE)
-unsigned int func_8028515C_de_padding_85D5C[1] = {
-    0x0C0A145C,
-};
-#endif
 
 /* 800C9F80.CPP */
 
-#if defined(VERSION_US_REV1)
 /* ROM-grounded data: src/g_Particle_SpawnInterpolatedTrailConstantsUsRev1_ParticleSpawninterpolatedtrail.c */
-#endif
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

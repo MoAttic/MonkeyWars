@@ -14,15 +14,6 @@
 
 
 
-struct SessionPlayerItemResetView;
-typedef struct SessionPlayerItemResetView SessionPlayerItemResetView;
-
-
-
-
-
-
-struct SessionPlayerItemResetView;
 
 
 

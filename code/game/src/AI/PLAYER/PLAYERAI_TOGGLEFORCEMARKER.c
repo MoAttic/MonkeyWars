@@ -86,7 +86,6 @@ void Player_ReleasePlayerParticleEmitters(void *actor) {
     Particle_ReleaseOwnerEmitters(&g_world.batchSlotPool, actor);
 }
 
-#if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/CHANNEL.H"
 extern void *g_forceMarkerRemovedText, *g_forceMarkerAttractText, *g_forceMarkerRepulseText;
@@ -138,4 +137,3 @@ void Playerai_ToggleForceMarker(SharedPlayer *player, s32 attract) {
         Camera_PostScreenMessage((void *)g_gameSession.players, screen, text);
     }
 }
-#endif

@@ -38,17 +38,11 @@ static inline void remove_item(MessageList *list, MenuBuildState *item) {
     Cache_ReleaseResource(0, item->allocation);
 }
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#endif
-
 /* Hands Menu_MeasureLine a target and the scale twice: the target is what Menu_GetDynamicItemText returns for
    an object of kind 5, otherwise the word the pointer at offset 0x14 addresses. */
 
 
-#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US) || defined(VERSION_US_REV1)
 extern void * Menu_GetDynamicItemText(void *);
-#else
-#endif
 
 extern f32 Menu_MeasureLine(void *, f32, f32);
 #line 55
@@ -82,11 +76,7 @@ void Menu_MeasureMenuItemText(MenuBuildEntry *object, f32 scale) {
     if (object->type == 5) {
         target = Menu_GetDynamicItemText(object);
     } else {
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-        target = ((void **)(uintptr_t)(object->resource))[g_languageIndex];
-#else
         target = *((void **)(uintptr_t)(object->resource));
-#endif
     }
     Menu_MeasureLine(target, scale, scale);
 }
@@ -172,8 +162,5 @@ void *Menu_GetWidgetStyle(MenuBuildEntry *widget) {
  case 0x2000: index=8; break;
  default: index=0; break;
  }
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
- index += g_languageIndex * 9;
-#endif
  return g_menuFontStyles+index*28;
 }

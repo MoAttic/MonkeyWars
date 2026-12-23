@@ -7,14 +7,7 @@
 #include "OVLGAME/MENU_HANDLESESSIONOPTIONPAGE.H"
 
 /* 8043D54C_2.CPP */
-#if defined(VERSION_EU_X) || defined(VERSION_US)
-s32 Menu_ForwardRulesLock(void *unusedContext, MenuBuildState *menu) {
-    Player_PlacePlayerForRound((SharedPlayer *)(uintptr_t)menu->value1C);
-    return 1;
-}
-#endif
-
-#if defined(VERSION_DE) || defined(VERSION_US_REV1)
+#if defined(VERSION_US_REV1)
 s32 Menu_ForwardRulesLock(void *unused, MenuBuildState *menu) {
     Player_PlacePlayerForRound((SharedPlayer *)(uintptr_t)menu->value1C);
     return 1;
@@ -37,18 +30,6 @@ s32 Menu_HandleSessionOptionPage(void *unused, MenuBuildState *menu) {
     }
     return 1;
 }
-#endif
-
-#if defined(VERSION_US)
-unsigned int func_8043DB04_de_padding_1A1D2C[1] = {
-    0x00000000,
-};
-#endif
-
-#if defined(VERSION_DE)
-unsigned int func_8043DB4C_de_padding_1A3B4C[1] = {
-    0x02202021,
-};
 #endif
 
 #if defined(VERSION_US_REV1)

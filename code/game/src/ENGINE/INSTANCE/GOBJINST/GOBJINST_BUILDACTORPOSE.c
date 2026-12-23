@@ -648,10 +648,6 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
 
 #include "COMMON/VIEWFLAGS.H"
 extern char s_actorModelVariantResourceTag[];
-typedef struct SceneModelRef {
-    u8 pad0[0x1C];
-    u32 viewMask; /* 0x1C */
-} SceneModelRef;
 
 extern void *Gobjinst_RequestAnimatedModelVariant(LevelActor *, s32);
 extern s32 Visdata_TestBoxAgainstFrustum(void *, void *);

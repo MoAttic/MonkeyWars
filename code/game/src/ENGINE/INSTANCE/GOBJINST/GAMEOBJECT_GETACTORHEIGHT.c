@@ -182,11 +182,6 @@ f32 Gobjinst_GetActorRadius(LevelActor *actor)
     }
 }
 
-#if defined(VERSION_DE)
-const float k_GameobjectGetactorheightEncodedWords[2] = {
-    122.88f, 1.42f,
-};
-#endif
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

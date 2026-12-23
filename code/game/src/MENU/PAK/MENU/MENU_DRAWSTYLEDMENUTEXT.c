@@ -27,9 +27,6 @@ int IsModeThirteen(void);
 
 void Menu_DrawMenuPanel(MenuBuildState *menu, MenuBuildEntry *text, s32 relative);
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#endif
-
 
 
                           /* unable to generate initializer: unknown type */
@@ -102,9 +99,6 @@ block_5:
     case 0x2000: styleIndex = 8; break;
     default: styleIndex = 0; break;
     }
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-    styleIndex += g_languageIndex * 9;
-#endif
     fontInfo = &g_menuFontStyles[styleIndex];
     renderMode = fontInfo->kind;
     if (forceTileMode != 0) {

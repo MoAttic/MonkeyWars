@@ -113,6 +113,10 @@ typedef struct CollisionBuildList {
     s32 count;
     CollisionBuildFace items[0];
 } CollisionBuildList;
+/* Pack section 2 header: kind (4) plus count (4) is 8 bytes, and the face array is a zero length tail. The face
+   stride is the sizeof(*tris) the builder stores in kind, read by Scene_BuildCollisionGeometry. */
+_Static_assert(sizeof(CollisionBuildList) == 8, "collision face section record");
+_Static_assert(__builtin_offsetof(CollisionBuildList, count) == 4, "collision face section record");
 typedef union CollisionBuildMeshHandle {
     struct CacheResourceBlockView canonical;
     struct { void *data; s32 size,refs,flags; } payload;

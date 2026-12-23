@@ -404,23 +404,6 @@ void InstCol_ProcessEntityContacts(ActorMotion *self) {
     }
 }
 
-#if defined(VERSION_US)
-unsigned int k_InstcolProcessentitycontactsEncodedWords[3] = {
-    0x0000000A, 0x00080084, 0x0500000A,
-};
-#endif
-
-#if defined(VERSION_EU)
-unsigned int k_InstcolProcessentitycontactsEncodedWordsBlock2[3] = {
-    0x8E430038, 0x02601021, 0x00761821,
-};
-#endif
-
-#if defined(VERSION_DE)
-float k_InstcolProcessentitycontactsEncodedWordsBlock1[3] = {
-    1.0f, -1.0f, 1.0f,
-};
-#endif
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

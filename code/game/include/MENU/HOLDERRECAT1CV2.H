@@ -36,9 +36,7 @@ struct SceneMaskLabelItem {
 struct SceneMaskLabelItem;
 typedef struct SceneMaskLabelItem SceneMaskLabelItem;
 
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
 s32 Items_FormatPackedGameOption(struct LayeredText *field);
-#endif
 
 extern void *g_packedGameOptionZeroText[];
 extern void *g_packedGameOptionSixteenText[];

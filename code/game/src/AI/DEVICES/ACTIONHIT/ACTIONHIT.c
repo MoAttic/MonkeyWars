@@ -276,17 +276,6 @@ int Action_TestScaledTriggerRange(ActorTriggerRangeView *actor, Cell *cell, floa
     return 0;
 }
 
-#if defined(VERSION_EU_X)
-unsigned int func_802050B4_eu_x_padding_5CB4[3] = {
-    0xC44C000C, 0xC44E0010, 0x0C09D2BC,
-};
-#endif
-
-#if defined(VERSION_DE)
-unsigned int func_80205094_de_padding_5C94[3] = {
-    0x39000000, 0x04000000, 0x10000000,
-};
-#endif
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

@@ -12,6 +12,7 @@
 
 #include "motech/status.h"
 #include "motech/viewport.h"
+#include "menu_grade.h"
 #include "steel_caps.h"
 
 /** One layer: its scene, whether it holds one, its focus, its lifecycle and the scene a handoff swaps in. */
@@ -806,6 +807,33 @@ static int draw_rock(const UI_Assets *assets, const MoTechRendererApi *r, MwuiRe
 }
 
 /**
+ * Draws a rock screen's wallpaper: the graded rock zoomed to cover, under the soft shadow along the window's own edges.
+ * The shadow band is a share of the shorter window side, so it is as wide on all four edges at every aspect.
+ * @return a MoTechStatus
+ * @param assets the assets
+ * @param r the r
+ * @param whole the whole target
+ */
+static int draw_rock_screen(const UI_Assets *assets, const MoTechRendererApi *r, MwuiRect whole)
+{
+    int status = draw_rock(assets, r, whole);
+    if (status != MOTECH_OK)
+        return status;
+    const MoTechImage *shadow = UI_AssetsShadow(assets);
+    if (!shadow)
+        return MOTECH_ERR_NOT_FOUND;
+    const float ww = whole.x1 - whole.x0, wh = whole.y1 - whole.y0;
+    const float band = (float)MENU_SHADOW_BAND / 100.0f * fminf(ww, wh);
+    const MoTech9Slice slice = {.dst = {whole.x0, whole.y0, ww, wh},
+                                .dst_border = {band, band, band, band},
+                                .image = shadow,
+                                .src_border = {(float)MENU_SHADOW_EDGE, (float)MENU_SHADOW_EDGE, (float)MENU_SHADOW_EDGE,
+                                               (float)MENU_SHADOW_EDGE},
+                                .color = {255, 255, 255, 255}};
+    return r->draw_9slice(r->self, &slice);
+}
+
+/**
  * Draws the title: the seamless rock zoomed to cover under the smooth linearly filtered vignette texture.
  * @return a MoTechStatus
  * @param assets the assets
@@ -847,12 +875,12 @@ static int draw_wallpaper(const UI_Assets *assets, const MoTechRendererApi *r, c
     case UI_BACKDROP_TITLE:
         return draw_title(assets, r, whole);
     case UI_BACKDROP_ROCK:
-        return draw_rock(assets, r, whole);
+        return draw_rock_screen(assets, r, whole);
     case UI_BACKDROP_LOADOUT:
         return draw_skin(assets, r, theme, MWUI_SKIN_BACKDROP, whole, scale, 255);
     case UI_BACKDROP_LIVE:
         return world_live ? draw_solid(r, whole, color_of(theme->color[MWUI_COLOR_BACKDROP_DIM]))
-                          : draw_rock(assets, r, whole);
+                          : draw_rock_screen(assets, r, whole);
     default:
         return MOTECH_ERR_CONTRACT;
     }

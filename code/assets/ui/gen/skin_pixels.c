@@ -121,7 +121,7 @@ static Texel frame_texel(const FrameStyle *s, int x, int y, int w, int h)
 /* Translucent dark-to-amber CRT scanline glass panel with a soft right/bottom drop shadow, matching v1.0.40. */
 static Texel panel_texel(int x, int y, int w, int h)
 {
-    enum { SHADOW = 5, OFFSET = 4 };
+    enum { SHADOW = 5, OFFSET = 4, PANEL_BAND = 3, PANEL_RIM = 2, PANEL_TOP_LIT = 8, PANEL_FOOT = 3, PANEL_SIDE = 3 };
     const int in_glass = x < w - SHADOW && y < h - SHADOW;
     if (!in_glass) {
         if (x < OFFSET || y < OFFSET)
@@ -132,10 +132,28 @@ static Texel panel_texel(int x, int y, int w, int h)
         const unsigned a = dist < SHADOW ? (unsigned)(SHADOW - dist) * 105u / (unsigned)SHADOW : 0u;
         return (Texel){0, 0, 0, a};
     }
-    /* Alternating CRT scanline rows: dark warm charcoal and translucent amber glow. */
-    if ((y & 1) == 0)
-        return (Texel){16, 11, 2, 168};
-    return (Texel){58, 38, 6, 162};
+    /* CRT scanline bands of PANEL_BAND texels each: a dark warm charcoal band and a translucent amber glow band. A band
+     * is several texels tall so it stays a crisp stripe under linear filtering at any window size, and the pitch of two
+     * bands divides the 48 texel centre cell that the skin tiles, so the stripes run unbroken down a tall panel. */
+    const int glow = (y / PANEL_BAND) % 2;
+    Texel t = glow ? (Texel){58, 38, 6, 162} : (Texel){16, 11, 2, 168};
+    const int glass_h = h - SHADOW;
+    const int glass_w = w - SHADOW;
+    if (y < PANEL_RIM) /* the bright amber rim along the top edge */
+        return (Texel){226, 150, 26, 255};
+    if (y == PANEL_RIM) /* and its falloff into the glass */
+        return (Texel){132, 86, 14, 224};
+    unsigned shade = 100;
+    if (y < PANEL_TOP_LIT)
+        shade = 100u + (unsigned)(PANEL_TOP_LIT - y) * 4u; /* a lit lip under the rim */
+    else if (y >= glass_h - PANEL_FOOT)
+        shade = 62; /* the dark foot of the glass */
+    if (x < PANEL_SIDE || x >= glass_w - PANEL_SIDE)
+        shade = shade * 72u / 100u; /* the darker vertical edges */
+    t.r = t.r * shade / 100u > 255u ? 255u : t.r * shade / 100u;
+    t.g = t.g * shade / 100u > 255u ? 255u : t.g * shade / 100u;
+    t.b = t.b * shade / 100u > 255u ? 255u : t.b * shade / 100u;
+    return t;
 }
 
 static const FrameStyle k_inset = {14, 0, 1, 0x0C1014u, 0}; /* the bay is clear: the backdrop shows through */

@@ -1,0 +1,105 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The confirm line of a menu names the input Player 1 confirms with: the key the config binds on a keyboard, the button
+ * the seat layout presses on a pad of any family, read again at every call so a rebind or a new pad shows at once. */
+#include "input/in_actions.h"
+#include "input/in_keymap.h"
+#include "input/in_life.h"
+#include "input/in_plugin.h"
+#include "input/in_seat.h"
+#include "input/tests/in_test_support.h"
+#include "motech/engine.h"
+#include "ui/button_icons.h"
+#include "ui/prompt_line.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int g_checks;
+static int g_failures;
+
+static void check(int cond, const char *msg) {
+    ++g_checks;
+    if (!cond) {
+        fprintf(stderr, "FAIL: %s\n", msg);
+        ++g_failures;
+    }
+}
+
+/* Binds exactly one key to confirm, so the first key the config lists is the one the line must name. */
+static void bind_only(const char *key) {
+    motech_config_unbind_all(IN_Config());
+    check(IN_KeymapAssignMenu(IN_Config(), key, IN_MENU_CONFIRM) == MOTECH_OK, "the key binds to confirm");
+}
+
+static void expect_line(const char *want, int want_status, const char *msg) {
+    char line[PROMPT_LINE_BYTES];
+    const int status = prompt_press_confirm(line, sizeof line);
+    check(status == want_status && !strcmp(line, want), msg);
+    if (strcmp(line, want))
+        fprintf(stderr, "  got [%s] status %d, want [%s]\n", line, status, want);
+}
+
+static void test_keyboard_rebinds_live(void) {
+    bind_only("f5");
+    expect_line("PRESS THE 'F5' KEY", MOTECH_OK, "a keyboard names the key bound to confirm");
+    bind_only("space");
+    expect_line("PRESS THE 'SPACE' KEY", MOTECH_OK, "a rebind shows on the next read with no rebuild");
+    bind_only("mouse2");
+    expect_line("PRESS THE 'MOUSE 2' BUTTON", MOTECH_OK, "a mouse button reads as a button");
+    char input[PROMPT_LINE_BYTES];
+    check(prompt_confirm_input(input, sizeof input) == MOTECH_OK && !strcmp(input, "'MOUSE 2' BUTTON"),
+          "the input alone is the quoted name and its noun");
+    motech_config_unbind_all(IN_Config());
+    expect_line("NO KEY BOUND TO CONFIRM", MOTECH_ERR_NOT_FOUND, "a keyboard with nothing on confirm says so, not Enter");
+}
+
+static void test_pad_families_and_layouts(void) {
+    bind_only("f5");
+    static const InputFamily pads[] = {INPUT_FAMILY_XBOX, INPUT_FAMILY_PS4, INPUT_FAMILY_SWITCH, INPUT_FAMILY_LEGACY,
+                                       INPUT_FAMILY_GENERIC};
+    char seen[sizeof pads / sizeof pads[0]][PROMPT_LINE_BYTES];
+    for (size_t i = 0; i < sizeof pads / sizeof pads[0]; ++i) {
+        check(IN_SeatFamilySet(0, (MoTechPromptFamily)pads[i]) == MOTECH_OK, "Player 1 takes a pad family");
+        const PromptGlyph glyph = button_icon_glyph_for_layout(pads[i], IN_SeatLayout(0), PROMPT_CONFIRM);
+        char want[PROMPT_LINE_BYTES];
+        snprintf(want, sizeof want, "PRESS THE '%s' BUTTON", button_icon_label(pads[i], glyph));
+        expect_line(want, MOTECH_OK, "a pad names the button its family and layout press for confirm");
+        prompt_press_confirm(seen[i], sizeof seen[i]);
+        check(strstr(seen[i], "F5") == nullptr, "a pad ignores the keyboard bind");
+    }
+    check(strcmp(seen[0], seen[1]) != 0, "an Xbox pad and a PlayStation pad name different buttons");
+    check(IN_SeatFamilySet(0, MOTECH_PROMPT_NINTENDO) == MOTECH_OK &&
+              IN_SeatLayoutSet(0, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_OK,
+          "Player 1 plays a Nintendo pad on the east layout");
+    expect_line("PRESS THE 'A' BUTTON", MOTECH_OK, "a Nintendo pad on east confirms with A");
+    check(IN_SeatLayoutSet(0, MOTECH_SEAT_SOUTH_CONFIRM) == MOTECH_OK, "the seat moves to the south layout");
+    expect_line("PRESS THE 'B' BUTTON", MOTECH_OK, "the same pad on the south layout confirms with B");
+    check(IN_SeatFamilySet(1, MOTECH_PROMPT_XBOX) == MOTECH_OK, "Player 2 plays another pad");
+    expect_line("PRESS THE 'B' BUTTON", MOTECH_OK, "only Player 1 decides the line");
+    IN_SeatUnbind(0);
+    IN_SeatUnbind(1);
+    expect_line("PRESS THE 'F5' KEY", MOTECH_OK, "unplugging the pad returns the line to the keyboard bind");
+}
+
+static void test_refusals(void) {
+    char tiny[4];
+    check(prompt_press_confirm(nullptr, 8) == MOTECH_ERR_INVALID && prompt_press_confirm(tiny, 0) == MOTECH_ERR_INVALID &&
+              prompt_confirm_input(nullptr, 8) == MOTECH_ERR_INVALID,
+          "a missing buffer is refused");
+    bind_only("f5");
+    check(prompt_press_confirm(tiny, sizeof tiny) == MOTECH_ERR_INVALID && prompt_confirm_input(tiny, sizeof tiny) == MOTECH_ERR_INVALID,
+          "a buffer too short is refused, never cut");
+}
+
+int main(void) {
+    check(InTest_Engine() != nullptr, "the test engine builds");
+    const MoTechPluginInfo info = IN_Plugin();
+    check(motech_engine_register_plugin(InTest_Engine(), &info) == MOTECH_OK, "the input plugin registers");
+    test_keyboard_rebinds_live();
+    test_pad_families_and_layouts();
+    test_refusals();
+    IN_Shutdown();
+    InTest_Destroy();
+    printf("prompt_line: %d checks, %d failures\n", g_checks, g_failures);
+    return g_failures ? 1 : 0;
+}

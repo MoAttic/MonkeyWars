@@ -389,8 +389,9 @@ static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, co
 {
     const uint8_t *rock_px = UI_AssetsRock(assets)->rgba;
     const uint8_t *vig_px = UI_AssetsVignette(assets)->rgba;
-    static const float sizes[3][2] = {{1280, 720}, {2560, 1080}, {1024, 768}};
-    for (int s = 0; s < 3; ++s) {
+    const uint8_t *shadow_px = UI_AssetsShadow(assets)->rgba;
+    static const float sizes[6][2] = {{1280, 720}, {2560, 1080}, {1024, 768}, {1337, 777}, {419, 1999}, {20000, 10984}};
+    for (int s = 0; s < 6; ++s) {
         const float tw = sizes[s][0], th = sizes[s][1];
         UI_Scene paper = *scene;
         paper.backdrop = UI_BACKDROP_ROCK;
@@ -404,6 +405,12 @@ static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, co
         Test_Check(rock && near(rock->dst.x, 0.0f, 1e-3f) && near(rock->dst.y, 0.0f, 1e-3f) &&
                        near(rock->dst.w, tw, 1e-3f) && near(rock->dst.h, th, 1e-3f),
                    "the rock covers the whole target with no uncovered pixel");
+        const Draw *shadow = nullptr;
+        for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
+            shadow = rec.log[i].pixels == shadow_px && rec.log[i].slice && !shadow ? &rec.log[i] : shadow;
+        Test_Check(shadow && near(shadow->dst.x, 0.0f, 1e-3f) && near(shadow->dst.y, 0.0f, 1e-3f) &&
+                       near(shadow->dst.w, tw, 1e-3f) && near(shadow->dst.h, th, 1e-3f),
+                   "the edge shadow covers the whole target of a rock screen at every shape");
         Test_Check(rock && rock->src.x >= -1e-3f && rock->src.y >= -1e-3f && rock->src.x + rock->src.w <= ROCK_W + 1e-3f &&
                        rock->src.y + rock->src.h <= ROCK_H + 1e-3f,
                    "the rock shows a part inside the picture");
@@ -451,8 +458,8 @@ static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, co
                        "a loadout bay draws its steel and its inset frame");
         }
     }
-    Test_Check(draws_by_backdrop[UI_BACKDROP_TITLE] == draws_by_backdrop[UI_BACKDROP_ROCK] + 1,
-               "title adds one smooth vignette quad over the seamless rock");
+    Test_Check(draws_by_backdrop[UI_BACKDROP_TITLE] == draws_by_backdrop[UI_BACKDROP_ROCK],
+               "the title lays one vignette quad over the rock where a rock screen lays one edge shadow");
     Test_Check(draws_by_backdrop[UI_BACKDROP_LIVE] == draws_by_backdrop[UI_BACKDROP_ROCK],
                "a live scene with no world wears the rock");
     paper.backdrop = UI_BACKDROP_LIVE;

@@ -11,6 +11,7 @@
 
 #include "motech/status.h"
 #include "../test_check.h"
+#include "ui/prompt_line.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
@@ -45,6 +46,20 @@ int UI_ScreenRegister(const UI_ScreenDef *def) {
  */
 void G_PauseSnapshot(PauseView *view) {
     *view = s_view;
+}
+
+static const char *s_input = "'F5' KEY";
+static int s_input_status = MOTECH_OK;
+
+/**
+ * The fake confirm line: the screen asks it at every read, and the test turns the input and the status between reads.
+ * @param out Receives the line.
+ * @param capacity Size of out.
+ * @return The status the test set.
+ */
+int prompt_press_confirm(char *out, size_t capacity) {
+    (void)snprintf(out, capacity, "%s%s", s_input_status == MOTECH_OK ? "PRESS THE " : "", s_input);
+    return s_input_status;
 }
 
 /**
@@ -326,8 +341,20 @@ static void rumble_notice(void) {
                    "a Rumble Pak line is the cartridge's own text");
     }
     Test_Check(focus == PAUSE_ROW_NOTICE_START && find(root, PAUSE_ROW_NOTICE_START)->kind == MWUI_BUTTON &&
-                   strcmp(def->text(def->state, find(root, PAUSE_ROW_NOTICE_START)->text_key), "PRESS THE 'A' BUTTON") == 0,
-               "the prompt is the cartridge's PRESS THE 'A' BUTTON and takes the focus");
+                   strcmp(def->text(def->state, find(root, PAUSE_ROW_NOTICE_START)->text_key), "PRESS THE 'F5' KEY") == 0,
+               "the prompt names the confirm input of Player 1 and takes the focus");
+    const char *key = find(root, PAUSE_ROW_NOTICE_START)->text_key;
+    s_input = "'START' BUTTON";
+    Test_Check(strcmp(def->text(def->state, key), "PRESS THE 'START' BUTTON") == 0,
+               "the same tree names a new input the next time it is drawn");
+    s_input = "NO KEY BOUND TO CONFIRM";
+    s_input_status = MOTECH_ERR_NOT_FOUND;
+    Test_Check(strcmp(def->text(def->state, key), "NO KEY BOUND TO CONFIRM") == 0,
+               "a keyboard with no confirm key says so");
+    s_input_status = MOTECH_ERR_INVALID;
+    Test_Check(def->text(def->state, key) == nullptr, "a failed read is a missing word, never a default");
+    s_input = "'F5' KEY";
+    s_input_status = MOTECH_OK;
     Test_Check(strcmp(def->text(def->state, root->children[6].text_key), "TO CONTINUE") == 0, "the prompt reads on to TO CONTINUE");
     Test_Check(def->text(def->state, "start.line0") == nullptr && def->text(def->state, "start.start") == nullptr,
                "the invented start notice words are gone");

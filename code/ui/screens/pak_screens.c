@@ -8,6 +8,7 @@
 
 #include "input/in_pak.h"
 #include "motech/status.h"
+#include "ui/prompt_line.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/ui_screen.h"
 
@@ -140,6 +141,7 @@ static void page_name(void)
 static void page_result(void)
 {
     add_label("pak.message");
+    add_label("pak.prompt");
     add_button(PAK_ID_OK, "pak.ok", false);
 }
 
@@ -235,6 +237,13 @@ static const char *dynamic_text(const char *key)
         snprintf(out, TEXT_BYTES, "%c", s->name[s->cursor] ? s->name[s->cursor] : ' ');
     } else if (strcmp(key, "pak.message") == 0) {
         snprintf(out, TEXT_BYTES, "%s", s->message);
+    } else if (strcmp(key, "pak.prompt") == 0) {
+        /* The confirm input of Player 1 as it is bound now, read at every draw. */
+        char line[PROMPT_LINE_BYTES];
+        const int status = prompt_press_confirm(line, sizeof line);
+        if (status != MOTECH_OK && status != MOTECH_ERR_NOT_FOUND)
+            return nullptr;
+        snprintf(out, TEXT_BYTES, status == MOTECH_OK ? "%s TO CONTINUE" : "%s", line);
     } else {
         return nullptr;
     }

@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "assets/pack_texture.h"
+#include "menu_grade.h"
 #include "steel_caps.h"
 
 /** The integer scale a steel cap is composed at before the renderer fits it to its box. */
@@ -49,6 +50,8 @@ struct UI_Assets {
     MoTechImage rock_image;
     uint8_t *vignette_rgba;
     MoTechImage vignette_image;
+    uint8_t *shadow_rgba;
+    MoTechImage shadow_image;
     uint8_t *static_rgba;
     MoTechImage static_image[UI_ASSETS_STATIC_FRAMES];
     ImageSlot images[UI_ASSETS_MAX_IMAGES];
@@ -227,6 +230,21 @@ static int build_vignette(UI_Assets *assets)
 }
 
 /**
+ * Generates the nine slice picture of the soft shadow along the window edges of a rock screen.
+ */
+static int build_shadow(UI_Assets *assets)
+{
+    enum { SIZE = 2 * MENU_SHADOW_EDGE + MENU_SHADOW_CORE };
+    uint8_t *rgba = calloc((size_t)SIZE * (size_t)SIZE, 4u);
+    if (!rgba)
+        return MOTECH_ERR_NOMEM;
+    menu_shadow_image(rgba);
+    assets->shadow_rgba = rgba;
+    assets->shadow_image = (MoTechImage){SIZE, SIZE, rgba};
+    return MOTECH_OK;
+}
+
+/**
  * Generates the frames of the CRT static: grey grain of a random grey and a random faint opacity per texel, a different
  * grain in each frame, from a fixed seed so every run draws the same frames.
  */
@@ -286,9 +304,13 @@ static int build_backdrops(UI_Assets *assets)
         if (subpatch)
             bridge_inset_seam(rgba, rock->width, rock->height, ox, oy, ox + (int)cw, oy + (int)ch, ROCK_SEAM_BAND);
     }
+    /* The whole stone, inset included, takes the one grade, so the patch and the rock stay one colour. */
+    menu_grade_image(rgba, (size_t)rock->width * (size_t)rock->height);
     assets->rock_rgba = rgba;
     assets->rock_image = (MoTechImage){rock->width, rock->height, rgba};
-    const int status = build_vignette(assets);
+    int status = build_vignette(assets);
+    if (status == MOTECH_OK)
+        status = build_shadow(assets);
     return status != MOTECH_OK ? status : build_static(assets);
 }
 
@@ -308,6 +330,7 @@ void UI_AssetsFree(UI_Assets *assets)
         Pack_ImageFree(&assets->art_pixels[i]);
     free(assets->rock_rgba);
     free(assets->vignette_rgba);
+    free(assets->shadow_rgba);
     free(assets->static_rgba);
     for (int i = 0; i < assets->image_count; i++) {
         Pack_ImageFree(&assets->images[i].pixels);
@@ -621,6 +644,11 @@ const MoTechImage *UI_AssetsRock(const UI_Assets *assets)
 const MoTechImage *UI_AssetsVignette(const UI_Assets *assets)
 {
     return assets && assets->vignette_rgba ? &assets->vignette_image : nullptr;
+}
+
+const MoTechImage *UI_AssetsShadow(const UI_Assets *assets)
+{
+    return assets && assets->shadow_rgba ? &assets->shadow_image : nullptr;
 }
 
 const MoTechImage *UI_AssetsStatic(const UI_Assets *assets, int frame)

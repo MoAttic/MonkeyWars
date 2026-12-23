@@ -137,6 +137,14 @@ const MoTechImage *UI_AssetsRock(const UI_Assets *assets);
  */
 const MoTechImage *UI_AssetsVignette(const UI_Assets *assets);
 
+/**
+ * The nine slice picture of the soft shadow along the window edges of a rock screen.
+ * @behavior Black with the shadow's opacity as alpha: each corner holds the falloff of both axes, each edge strip the falloff
+ *           of its own axis, and the core is clear. Its border is MENU_SHADOW_EDGE texels (menu_grade.h).
+ * @invariant The image lives as long as the assets. nullptr when assets is missing.
+ */
+const MoTechImage *UI_AssetsShadow(const UI_Assets *assets);
+
 /** The frames of the CRT static grain the menus play over their wallpaper. */
 constexpr int UI_ASSETS_STATIC_FRAMES = 8;
 

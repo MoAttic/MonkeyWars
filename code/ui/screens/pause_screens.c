@@ -14,6 +14,7 @@
 
 #include "motech/status.h"
 #include "ui/screens/pause_ids.h"
+#include "ui/prompt_line.h"
 #include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
 
@@ -82,7 +83,6 @@ static const PauseWord k_words[] = {
     {"rumble.line2", ROM_TEXT_RUMBLE_INSERT},
     {"rumble.line3", ROM_TEXT_RUMBLE_NOW_IF},
     {"rumble.line4", ROM_TEXT_RUMBLE_WISH},
-    {"rumble.press", ROM_TEXT_PRESS_A},
     {"rumble.continue", ROM_TEXT_TO_CONTINUE},
 };
 
@@ -300,7 +300,7 @@ static const char *const k_rumble_keys[PAUSE_NOTICE_LINES] = {"rumble.line0", "r
 
 /**
  * Builds the Rumble Pak notice, screen 25: the cartridge's five lines, then its press the A button prompt over to
- * continue. The prompt row is the one the accept press lands on, so the notice has no Back row.
+ * continue, naming the input Player 1 confirms with. The prompt row is the one the accept press lands on, so the notice has no Back row.
  * @param state The screen's PauseTree.
  * @param focus_id Receives the row the focus starts on.
  * @return The root.
@@ -381,6 +381,14 @@ static const char *pause_text(void *state, const char *key) {
     }
     if (strncmp(key, "value.", 6) == 0) {
         return pause_value(&tree->view, key + 6);
+    }
+    if (strcmp(key, "rumble.press") == 0) {
+        /* The line names the input Player 1 confirms with now, so it is read again at every draw. */
+        static char ring[4][PROMPT_LINE_BYTES];
+        static unsigned next;
+        char *line = ring[next++ % 4];
+        const int status = prompt_press_confirm(line, PROMPT_LINE_BYTES);
+        return status == MOTECH_OK || status == MOTECH_ERR_NOT_FOUND ? line : nullptr;
     }
     for (size_t i = 0; i < sizeof k_words / sizeof k_words[0]; i++) {
         if (strcmp(k_words[i].key, key) == 0) {

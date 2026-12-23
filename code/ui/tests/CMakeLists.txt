@@ -16,6 +16,9 @@ endfunction()
 set(UI_SRC "${PROJECT_SOURCE_DIR}/code/ui")
 
 ui_unit(filter test_ui_filter.c "${UI_SRC}/ui_filter.c")
+ui_unit(menu_grade test_menu_grade.c "${UI_SRC}/menu_grade.c")
+ui_unit(panel_skin test_panel_skin.c "${UI_SRC}/mwui_theme.c" "${PROJECT_SOURCE_DIR}/code/assets/ui/gen/skin_pixels.c")
+target_include_directories(ui_test_panel_skin PRIVATE "${PROJECT_SOURCE_DIR}/code/assets/ui/gen")
 
 # The units that run on the slice libraries: the UI itself and the asset readers it calls.
 if(TARGET rw_ui)
@@ -26,14 +29,19 @@ if(TARGET rw_ui)
     ui_unit(prompt_marks test_prompt_marks.c)
     ui_unit(steel_caps test_steel_caps.c)
     ui_unit(button_icons test_button_icons.c)
+    ui_unit(prompt_line test_prompt_line.c)
     ui_unit(hud_flash test_ui_hud_flash.c)
     ui_unit(cursor test_ui_cursor.c)
-    foreach(name scene console text screen prompt_marks steel_caps button_icons hud_flash cursor)
+    foreach(name scene console text screen prompt_marks steel_caps button_icons prompt_line hud_flash cursor)
         target_link_libraries(ui_test_${name} PRIVATE "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>"
             Threads::Threads)
     endforeach()
     # The button icons read the binds of the Input plugin, so the test runs on the plugin and its in memory support.
     target_sources(ui_test_button_icons PRIVATE "${PROJECT_SOURCE_DIR}/code/input/tests/in_test_support.c")
     target_include_directories(ui_test_button_icons PRIVATE "${PROJECT_SOURCE_DIR}/code/input"
+        "${PROJECT_SOURCE_DIR}/code/input/tests")
+    # The confirm line reads the config binds and the seat of Player 1 through the same plugin support.
+    target_sources(ui_test_prompt_line PRIVATE "${PROJECT_SOURCE_DIR}/code/input/tests/in_test_support.c")
+    target_include_directories(ui_test_prompt_line PRIVATE "${PROJECT_SOURCE_DIR}/code/input"
         "${PROJECT_SOURCE_DIR}/code/input/tests")
 endif()

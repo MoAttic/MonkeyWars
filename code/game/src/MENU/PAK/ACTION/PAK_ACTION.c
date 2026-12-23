@@ -31,6 +31,8 @@ int G_MenuPakAction(int owner, const MwuiAction *action)
         return Pak_Act(action->id, action->delta);
     case MWUI_ACT_BACK:
         return Pak_Back();
+    case MWUI_ACT_LEVEL:
+        return MOTECH_ERR_INVALID;
     }
     return MOTECH_ERR_INVALID;
 }

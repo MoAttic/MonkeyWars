@@ -8,6 +8,7 @@
 #include <SDL3/SDL_mouse.h>
 #include <stdio.h>
 
+#include "in_actions.h"
 #include "in_capture.h"
 #include "in_keymap.h"
 #include "in_life.h"
@@ -36,6 +37,9 @@ static uint32_t menu_edges_pending;
 static bool pointer_press_pending;
 static bool pointer_move_pending;
 static bool any_button_pending;
+static MoTechPointerEvent pointer_queue[IN_POINTER_QUEUE];
+static size_t pointer_count;
+static uint64_t pointer_serial;
 
 /**
  * Does nothing. A bound key runs its statement as a console command when pressed, and the held state of the
@@ -138,6 +142,55 @@ static void frame_begin(void)
 }
 
 /**
+ * Queues one pointer event with the next serial and the pointer where the window holds it. A move that follows a queued
+ * move replaces it, since only the newest position matters. A full queue refuses the event and names it on the log.
+ * @param kind The event kind.
+ * @param button The button of a press or release.
+ * @param wheel The signed wheel notches of a wheel event, else 0.
+ */
+static void pointer_push(MoTechPointerEventKind kind, MoTechPointerButton button, int wheel)
+{
+    float x = 0.0f, y = 0.0f;
+    (void)SDL_GetMouseState(&x, &y);
+    const MoTechPointerEvent event = {.serial = ++pointer_serial, .kind = kind, .button = button, .point = {x, y}, .wheel = wheel};
+    if (kind == MOTECH_POINTER_MOVE && pointer_count > 0 && pointer_queue[pointer_count - 1].kind == MOTECH_POINTER_MOVE) {
+        pointer_queue[pointer_count - 1] = event;
+        return;
+    }
+    if (pointer_count >= IN_POINTER_QUEUE) {
+        IN_Log(MOTECH_LOG_ERROR, "the pointer queue is full and refuses event %llu", (unsigned long long)event.serial);
+        return;
+    }
+    pointer_queue[pointer_count++] = event;
+}
+
+/**
+ * Turns one mouse input event into the pointer events of the menus: a move, a primary press and release, a wheel notch
+ * and a secondary press, which is back.
+ * @param event The event the map just took.
+ */
+static void pointer_record(const MoTechInputEvent *event)
+{
+    if (event->device != MOTECH_DEVICE_MOUSE)
+        return;
+    if (event->type == MOTECH_INPUT_MOTION) {
+        pointer_push(MOTECH_POINTER_MOVE, MOTECH_POINTER_PRIMARY, 0);
+        return;
+    }
+    if (event->type != MOTECH_INPUT_BUTTON)
+        return;
+    const bool down = event->value != 0.0f;
+    if (event->code == IN_KeymapMouseCode(SDL_BUTTON_LEFT))
+        pointer_push(down ? MOTECH_POINTER_PRESS : MOTECH_POINTER_RELEASE, MOTECH_POINTER_PRIMARY, 0);
+    else if (down && event->code == IN_KeymapMouseCode(SDL_BUTTON_RIGHT))
+        pointer_push(MOTECH_POINTER_BACK, MOTECH_POINTER_SECONDARY, 0);
+    else if (down && event->code == IN_CODE_WHEEL_UP)
+        pointer_push(MOTECH_POINTER_WHEEL, MOTECH_POINTER_PRIMARY, 1);
+    else if (down && event->code == IN_CODE_WHEEL_DOWN)
+        pointer_push(MOTECH_POINTER_WHEEL, MOTECH_POINTER_PRIMARY, -1);
+}
+
+/**
  * Feeds one event to the binding capture first, then to the map or, while the console is open, to its line editor.
  * @param event The event just taken from the ring.
  */
@@ -168,6 +221,7 @@ static void feed(const MoTechInputEvent *event)
         } else if (event->type == MOTECH_INPUT_MOTION && event->device == MOTECH_DEVICE_MOUSE) {
             pointer_move_pending = true;
         }
+        pointer_record(event);
         return;
     }
     if (event->type == MOTECH_INPUT_BUTTON && event->device == MOTECH_DEVICE_KEYBOARD && event->value != 0.0f) {
@@ -325,8 +379,20 @@ bool IN_ConsumeAnyButtonPress(void)
     return pressed;
 }
 
+size_t IN_DrainPointerEvents(MoTechPointerEvent *out, size_t capacity)
+{
+    const size_t count = out && capacity < pointer_count ? capacity : (out ? pointer_count : 0);
+    for (size_t i = 0; i < count; ++i)
+        out[i] = pointer_queue[i];
+    for (size_t i = count; i < pointer_count; ++i)
+        pointer_queue[i - count] = pointer_queue[i];
+    pointer_count -= count;
+    return count;
+}
+
 void IN_ClearMenuInputs(void)
 {
+    pointer_count = 0; /* the serial keeps growing so a stream never sees one twice */
     menu_edges_pending = 0;
     pointer_press_pending = false;
     pointer_move_pending = false;

@@ -10,6 +10,7 @@
 #ifndef MWUI_MENU_H
 #define MWUI_MENU_H
 
+#include "motech/pointer.h"
 #include "mwui_theme.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -100,7 +101,18 @@ float mwui_panel_cross(const MwuiNode *panel, const MwuiTheme *theme, float scal
 
 typedef enum { MWUI_DIR_UP, MWUI_DIR_DOWN, MWUI_DIR_LEFT, MWUI_DIR_RIGHT } MwuiDir;
 
-/* The id of the focusable box under a point, deepest first, or 0 when none is. */
+/* Most boxes mwui_hit reads, the most a layout writes. */
+enum { MWUI_HIT_MAX_BOXES = 256 };
+
+/* The pointer boxes of the focusable boxes with an id, in tree order, for motech_pointer_hit and motech_pointer_step. A
+ * button and a text entry row are buttons, a slider keeps its track, a choice is a stepper and a tab selector is a tab. The
+ * track of a slider is the right edge of its row less the theme's padding, slider_w wide, at scale window pixels per design
+ * unit, and it is the whole row for a null theme. Returns the box count, or -1 for a missing argument, a scale not above zero
+ * with a theme or a capacity too small. */
+int mwui_pointer_boxes(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, MoTechPointerBox *out,
+                       int capacity);
+
+/* The id of the focusable box under a point, deepest first, or 0 when none is. It reads motech_pointer_hit. */
 int mwui_hit(const MwuiBox *boxes, int count, float x, float y);
 
 /* The id of the first focusable box in tree order, or 0 when there is none. */

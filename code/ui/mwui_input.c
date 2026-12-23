@@ -2,6 +2,8 @@
 /* The input of a declarative menu. See mwui_input.h. */
 #include "mwui_input.h"
 
+#include "motech/status.h"
+
 static const MwuiBox *find(const MwuiBox *boxes, int count, int id)
 {
     for (int i = 0; boxes && id != 0 && i < count; i++)
@@ -13,11 +15,77 @@ static const MwuiBox *find(const MwuiBox *boxes, int count, int id)
 void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count)
 {
     nav->focus = mwui_focus_first(boxes, count);
+    (void)motech_pointer_state_init(&nav->pointer);
 }
 
 static MwuiAction act(MwuiActionKind kind, int id, int delta)
 {
-    return (MwuiAction){kind, id, delta};
+    return (MwuiAction){kind, id, delta, 0.0f};
+}
+
+/**
+ * Finds the kind of the node a row id names.
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @param id the row id
+ * @return the kind, or MWUI_LABEL for an id with no focusable box
+ */
+static MwuiKind kind_of(const MwuiBox *boxes, int count, int id)
+{
+    const MwuiBox *b = find(boxes, count, id);
+    return b ? b->node->kind : MWUI_LABEL;
+}
+
+int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale,
+                     const MoTechPointerEvent *event, MwuiAction *out)
+{
+    if (out)
+        *out = act(MWUI_ACT_NONE, 0, 0);
+    if (!nav || !boxes || !theme || !event || !out || count <= 0 || count > MWUI_POINTER_MAX_BOXES)
+        return MOTECH_ERR_INVALID;
+    MoTechPointerBox solved[MWUI_POINTER_MAX_BOXES];
+    const int n = mwui_pointer_boxes(boxes, count, theme, scale, solved, MWUI_POINTER_MAX_BOXES);
+    if (n < 0)
+        return MOTECH_ERR_INVALID;
+    MoTechPointerGesture gesture = {0};
+    const int status = motech_pointer_step(&nav->pointer, solved, (size_t)n, event, &gesture);
+    if (status != MOTECH_OK)
+        return status;
+    const int id = (int)gesture.id;
+    switch (gesture.kind) {
+    case MOTECH_GESTURE_HOVER:
+        if (id != nav->focus) {
+            nav->focus = id;
+            *out = act(MWUI_ACT_FOCUS, id, 0);
+        }
+        break;
+    case MOTECH_GESTURE_ACTIVATE:
+        nav->focus = id;
+        *out = act(MWUI_ACT_ACTIVATE, id, 0);
+        break;
+    case MOTECH_GESTURE_SET_LEVEL:
+        nav->focus = id;
+        *out = act(MWUI_ACT_LEVEL, id, 0);
+        out->level = gesture.fraction;
+        break;
+    case MOTECH_GESTURE_TURN:
+        nav->focus = id;
+        *out = act(MWUI_ACT_ADJUST, id, gesture.turn);
+        break;
+    case MOTECH_GESTURE_WHEEL_TURN: {
+        const MwuiKind kind = kind_of(boxes, count, id);
+        nav->focus = id;
+        if (kind == MWUI_SLIDER || kind == MWUI_CHOICE || kind == MWUI_TABS)
+            *out = act(MWUI_ACT_ADJUST, id, gesture.turn);
+        break;
+    }
+    case MOTECH_GESTURE_BACK:
+        *out = act(MWUI_ACT_BACK, 0, 0);
+        break;
+    case MOTECH_GESTURE_NONE:
+        break;
+    }
+    return MOTECH_OK;
 }
 
 MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInput input, float x, float y)

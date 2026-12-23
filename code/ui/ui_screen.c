@@ -307,7 +307,7 @@ int UI_ScreenInput(MwuiInput input, float window_x, float window_y)
     pthread_mutex_lock(&g_lock);
     const int layer = UI_SceneTopLayer();
     const int owner = layer >= 0 && g_depth[layer] > 0 ? g_stack[layer][g_depth[layer] - 1] : -1;
-    MwuiAction action = {MWUI_ACT_NONE, 0, 0};
+    MwuiAction action = {MWUI_ACT_NONE, 0, 0, 0};
     const bool solved = owner >= 0 && UI_SceneInputAt(input, window_x, window_y, &action);
     pthread_mutex_unlock(&g_lock);
     if (owner < 0)
@@ -316,6 +316,70 @@ int UI_ScreenInput(MwuiInput input, float window_x, float window_y)
         return MOTECH_ERR_CONTRACT;
     if (action.kind == MWUI_ACT_NONE)
         return MOTECH_OK;
+    return G_MenuAction(owner, &action);
+}
+
+/** Most adjust steps one slider level takes: more than any row of the game has steps. */
+enum { UI_SCREEN_LEVEL_STEPS_MAX = 1024 };
+
+/**
+ * Turns a slider level into the adjust steps the game's own row takes. Each step is one MWUI_ACT_ADJUST of minus one or one
+ * toward the level, and the row's level callback is read back after it. The steps stop when the row stands at the level, when
+ * the next step would pass it, or when a step leaves the row where it was (the end of its range).
+ * @param owner the screen owner
+ * @param def the screen definition, copied out of the registry
+ * @param id the slider row
+ * @param target the level asked, 0 to 1
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT for a screen with no level callback, or the status of G_MenuAction
+ */
+static int apply_level(int owner, const UI_ScreenDef *def, int id, float target)
+{
+    if (!def->level)
+        return MOTECH_ERR_CONTRACT;
+    float now = def->level(def->state, id);
+    int last = 0;
+    for (int step = 0; step < UI_SCREEN_LEVEL_STEPS_MAX; ++step) {
+        const float gap = target - now;
+        const int dir = gap > 0.0f ? 1 : gap < 0.0f ? -1 : 0;
+        if (dir == 0 || (last != 0 && dir != last))
+            return MOTECH_OK;
+        const MwuiAction adjust = {MWUI_ACT_ADJUST, id, dir, 0.0f};
+        const int status = G_MenuAction(owner, &adjust);
+        if (status != MOTECH_OK)
+            return status;
+        const float next = def->level(def->state, id);
+        if (next == now)
+            return MOTECH_OK;
+        now = next;
+        last = dir;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Routes one pointer event through the topmost screen and hands the action it answers to G_MenuAction.
+ * @param event the pointer event
+ * @param window_w the window width
+ * @param window_h the window height
+ * @return MOTECH_OK when the event was read, MOTECH_ERR_NOT_FOUND when no screen is open, or the status of the scene or of
+ *         G_MenuAction
+ */
+int UI_ScreenPointer(const MoTechPointerEvent *event, float window_w, float window_h)
+{
+    pthread_mutex_lock(&g_lock);
+    const int layer = UI_SceneTopLayer();
+    const int owner = layer >= 0 && g_depth[layer] > 0 ? g_stack[layer][g_depth[layer] - 1] : -1;
+    const UI_ScreenDef *registered = owner >= 0 ? def_locked(owner) : nullptr;
+    const UI_ScreenDef def = registered ? *registered : (UI_ScreenDef){0};
+    MwuiAction action = {MWUI_ACT_NONE, 0, 0, 0.0f};
+    const int status = owner >= 0 ? UI_ScenePointer(event, window_w, window_h, &action) : MOTECH_ERR_NOT_FOUND;
+    pthread_mutex_unlock(&g_lock);
+    if (status != MOTECH_OK)
+        return status;
+    if (action.kind == MWUI_ACT_NONE)
+        return MOTECH_OK;
+    if (action.kind == MWUI_ACT_LEVEL)
+        return apply_level(owner, &def, action.id, action.level);
     return G_MenuAction(owner, &action);
 }
 

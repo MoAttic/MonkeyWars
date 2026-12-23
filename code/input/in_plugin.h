@@ -6,10 +6,12 @@
 #define IN_PLUGIN_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "motech/input.h"
 #include "motech/plugin.h"
+#include "motech/pointer.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -70,8 +72,24 @@ bool IN_ConsumePointerMove(void);
  */
 bool IN_ConsumeAnyButtonPress(void);
 
+/** Most pointer events one drain holds between two ticks. */
+enum { IN_POINTER_QUEUE = 64 };
+
 /**
- * Clears all latched menu edges, pointer flags, and any-button flags (e.g. when console opens or menus close).
+ * Hands out the pointer events recorded during input polling, oldest first, and removes them from the queue.
+ * A move, a primary press, a primary release, a wheel notch and a secondary press (a back event) each make one event.
+ * The point is the pointer in window units when the event was polled. A wheel up notch is wheel 1 and a down notch is
+ * wheel minus 1. Serials start at 1, only grow and are never reused, not even after IN_ClearMenuInputs, so a consumer
+ * of motech_pointer_step sees every serial once. Consecutive moves fold into the newest one.
+ * @param out Receives the events.
+ * @param capacity Room in out, in events.
+ * @return The number of events written. Events that do not fit stay queued for the next call.
+ */
+size_t IN_DrainPointerEvents(MoTechPointerEvent *out, size_t capacity);
+
+/**
+ * Clears all latched menu edges, pointer flags, queued pointer events and any-button flags (e.g. when console opens or
+ * menus close).
  */
 void IN_ClearMenuInputs(void);
 

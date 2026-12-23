@@ -8,6 +8,7 @@
 #ifndef MWUI_INPUT_H
 #define MWUI_INPUT_H
 
+#include "motech/pointer.h"
 #include "mwui_menu.h"
 
 #ifdef __cplusplus
@@ -29,19 +30,25 @@ typedef enum {
     MWUI_ACT_NONE = 0,
     MWUI_ACT_FOCUS,    /* the focus moved to id */
     MWUI_ACT_ACTIVATE, /* id was accepted or pressed */
-    MWUI_ACT_ADJUST,   /* the slider id turned by delta, -1 or 1 */
-    MWUI_ACT_BACK      /* the screen was asked to go back */
+    MWUI_ACT_ADJUST,   /* the slider, choice or tab id turned by delta, -1 or 1 */
+    MWUI_ACT_BACK,     /* the screen was asked to go back */
+    MWUI_ACT_LEVEL     /* the pointer set the slider id to level, 0 to 1. Only mwui_nav_pointer answers it */
 } MwuiActionKind;
 
 typedef struct {
     MwuiActionKind kind;
     int id;
     int delta;
+    float level; /* MWUI_ACT_LEVEL only, else 0 */
 } MwuiAction;
 
 typedef struct {
     int focus; /* the id of the focused button or slider, 0 for none */
+    MoTechPointerState pointer; /* the pointer stream of the screen: zero is a fresh stream */
 } MwuiNav;
+
+/* Most boxes mwui_nav_pointer reads. */
+enum { MWUI_POINTER_MAX_BOXES = 256 };
 
 /* Focuses the first focusable box, or none when there is none. */
 void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count);
@@ -51,6 +58,23 @@ void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count);
  * nearest focusable box that way and answer NONE at the edge. A pointer press on nothing answers NONE. A focus that is no
  * longer in the tree is replaced by the first focusable box before the input is read. */
 MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInput input, float x, float y);
+
+/* The one pointer grammar of every widget, over motech_pointer_step. event is one MoTech pointer event whose point is
+ * already in the target of the boxes. Hover focuses the focusable row under the pointer and answers FOCUS when the focus
+ * moved. A primary press and release on one button or text entry row focuses it and answers ACTIVATE. A press or drag on
+ * the track of a slider focuses it and answers LEVEL with the fraction of the track. A press on the left or right half of a
+ * choice or tab row focuses it and answers ADJUST by minus one or one. A wheel over a slider, choice or tab row focuses it
+ * and answers ADJUST by the sign of the wheel, and a wheel over any other row answers NONE. A secondary press answers
+ * BACK. Every serial is consumed once.
+ *
+ * theme and scale give the track of a slider: the right edge of its row less the padding, slider_w wide, all in the
+ * target's pixels. The answer is written to *out, NONE when the event made no action.
+ *
+ * Returns MOTECH_OK, MOTECH_ERR_INVALID for a null argument, a scale not above zero, more than MWUI_POINTER_MAX_BOXES boxes
+ * or a refusal of motech_pointer_step for the event, and MOTECH_ERR_EXISTS for a serial already consumed. *out is NONE on a
+ * refusal. A stream whose dragged slider left the tree answers MOTECH_ERR_NOT_FOUND. */
+int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale,
+                     const MoTechPointerEvent *event, MwuiAction *out);
 
 #ifdef __cplusplus
 }

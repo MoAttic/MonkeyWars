@@ -309,16 +309,54 @@ bool mwui_measure(const MwuiNode *root, const MwuiTheme *theme, float scale, flo
     return true;
 }
 
+int mwui_pointer_boxes(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, MoTechPointerBox *out,
+                       int capacity)
+{
+    if ((!boxes && count > 0) || !out || count < 0 || capacity < 0 || (theme && !(isfinite(scale) && scale > 0.0f)))
+        return -1;
+    int written = 0;
+    for (int i = 0; i < count; i++) {
+        const MwuiBox *b = &boxes[i];
+        if (!b->focusable || b->node->id <= 0)
+            continue;
+        if (written >= capacity)
+            return -1;
+        MoTechPointerBoxKind kind;
+        switch (b->node->kind) {
+        case MWUI_SLIDER:
+            kind = MOTECH_POINTER_SLIDER;
+            break;
+        case MWUI_CHOICE:
+            kind = MOTECH_POINTER_STEPPER;
+            break;
+        case MWUI_TABS:
+            kind = MOTECH_POINTER_TAB;
+            break;
+        default:
+            kind = MOTECH_POINTER_BUTTON;
+            break;
+        }
+        const MoTechViewportRect rect = {b->rect.x0, b->rect.y0, b->rect.x1 - b->rect.x0, b->rect.y1 - b->rect.y0};
+        MoTechViewportRect track = rect;
+        if (kind == MOTECH_POINTER_SLIDER && theme) {
+            const float right = b->rect.x1 - theme->spacing.pad * scale;
+            const float left = fmaxf(right - theme->spacing.slider_w * scale, b->rect.x0);
+            if (right > left)
+                track = (MoTechViewportRect){left, rect.y, right - left, rect.h};
+        }
+        out[written++] = (MoTechPointerBox){(uint32_t)b->node->id, kind, rect, track, true};
+    }
+    return written;
+}
+
 int mwui_hit(const MwuiBox *boxes, int count, float x, float y)
 {
-    int id = 0;
-    for (int i = 0; boxes && i < count; i++) {
-        const MwuiBox *b = &boxes[i];
-        if (b->focusable && b->node->id != 0 && x >= b->rect.x0 && x < b->rect.x1 && y >= b->rect.y0 &&
-            y < b->rect.y1)
-            id = b->node->id;
-    }
-    return id;
+    MoTechPointerBox solved[MWUI_HIT_MAX_BOXES];
+    const int n = mwui_pointer_boxes(boxes, count, NULL, 1.0f, solved, MWUI_HIT_MAX_BOXES);
+    size_t at = 0;
+    if (n <= 0 || motech_pointer_hit(solved, (size_t)n, (MoTechPointerPoint){x, y}, &at) != MOTECH_OK)
+        return 0;
+    return (int)solved[at].id;
 }
 
 int mwui_focus_first(const MwuiBox *boxes, int count)

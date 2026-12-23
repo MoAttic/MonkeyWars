@@ -1,18 +1,30 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* A mouse click works on every screen. Every screen the game routes in code/game/src/MENU/ROUTER/ROUTER.c is opened
- * through the real registry (UI_ScreensRegisterAll and UI_ScreenOpen), its tree is solved by the real layout, and a pointer
- * press at the centre of each focusable row must reach G_MenuAction with the owner of the screen and the id of that row. A
- * screen whose own buttons are the whole page (the boot, legal and press any button pages) is clicked with the accept input
- * instead. Only G_MenuAction and the open and close notices are faked, so the click is proved up to the seam of the game. */
+/* Every menu widget shares one pointer grammar. Every screen the game routes in code/game/src/MENU/ROUTER/ROUTER.c is opened
+ * through the real registry (UI_ScreensRegisterAll and UI_ScreenOpen) and its tree is solved by the real layout. Each focusable
+ * row of each screen then takes the pointer of its kind: hover focuses it, a click on a button activates it, a press or drag
+ * on a slider track sets its level, a press on the left or right half of a choice or tab turns it by minus one or one, the
+ * wheel turns it and a secondary press goes back. Every event serial is consumed once.
+ *
+ * Every size of the test matrix is swept, once with a window of the target's own aspect and once with bars around the
+ * picture. No expected value is a table: each row's rectangle comes from UI_SceneRows, the slider track from UI_SceneTrack
+ * and the picture's place from motech_viewport_fit, and each answer is checked against what the click was aimed at. Only
+ * G_MenuAction and the open and close notices are faked, so the click is proved up to the seam of the game. */
+#include <math.h>
+#include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "../../code/game/include/PORT/MENU_SEAM.H"
 #include "../../code/sys/sys_cvars.h"
 #include "../../code/sys/sys_engine.h"
+#include "../../code/ui/mwui_theme.h"
 #include "../../code/ui/ui_screen.h"
 #include "motech/engine.h"
+#include "motech/pointer.h"
+#include "motech/viewport.h"
 #include "test_check.h"
+#include "test_matrix.h"
 
 /* The owners ROUTER.c routes, in its order. */
 static const int k_owners[] = {
@@ -29,7 +41,8 @@ static const int k_owners[] = {
 /* The pages that carry no button of their own: the intro and legal pages and the press any button page. */
 static const int k_press_pages[] = {0, 2, 24};
 
-static int g_calls, g_owner, g_kind, g_id;
+static int g_calls, g_owner, g_kind, g_id, g_delta;
+static uint64_t g_serial;
 
 /**
  * Records the action the registry routes to the game.
@@ -43,6 +56,7 @@ int G_MenuAction(int owner, const MwuiAction *action)
     g_owner = owner;
     g_kind = (int)action->kind;
     g_id = action->id;
+    g_delta = action->delta;
     return MOTECH_OK;
 }
 
@@ -76,6 +90,23 @@ void G_MenuClosed(int owner)
 }
 
 /**
+ * Checks a condition and names it only when it fails.
+ * @param ok the condition
+ * @param format the printf format of the description
+ */
+__attribute__((format(printf, 2, 3))) static void check(bool ok, const char *format, ...)
+{
+    if (ok)
+        return;
+    char what[160];
+    va_list args;
+    va_start(args, format);
+    (void)vsnprintf(what, sizeof what, format, args);
+    va_end(args);
+    Test_Check(false, what);
+}
+
+/**
  * Tells whether an owner is one of the pages clicked with the accept input.
  * @param owner the screen owner
  * @return nonzero for such a page
@@ -101,6 +132,210 @@ static int layer_of(int owner)
     return -1;
 }
 
+/** The window and where the picture sits in it. */
+typedef struct Window {
+    float w, h;
+    MoTechViewportRect fit;
+    bool bars;
+} Window;
+
+/**
+ * Builds a window of a matrix size. The fit variant keeps the width of the size and takes the target's own aspect, so no bar
+ * lies around the picture. The bars variant keeps the size and, for a size whose aspect is the target's already, widens the
+ * window so a bar stands at each side.
+ * @param size the matrix size
+ * @param bars true for the variant with bars
+ * @param window receives the window
+ */
+static void window_of(const TestMatrixSize *size, bool bars, Window *window)
+{
+    const float aspect = mwui_theme_shared()->design_w / mwui_theme_shared()->design_h;
+    window->w = (float)size->width;
+    window->h = bars ? (float)size->height : (float)size->width / aspect;
+    if (bars && fabsf((window->w / window->h) / aspect - 1.0f) < 0.01f)
+        window->w *= 1.3f;
+    check(motech_viewport_fit(window->w, window->h, aspect, &window->fit) == MOTECH_OK, "the picture fits %ux%u", size->width,
+          size->height);
+    window->bars = window->fit.x >= 2.0f || window->fit.y >= 2.0f;
+}
+
+/**
+ * Builds one pointer event aimed at a fraction of the picture.
+ * @param window the window
+ * @param kind the event kind
+ * @param fx the fraction of the picture width
+ * @param fy the fraction of the picture height
+ * @param wheel the wheel notches of a wheel event
+ * @return the event with the next serial
+ */
+static MoTechPointerEvent event_at(const Window *window, MoTechPointerEventKind kind, float fx, float fy, int wheel)
+{
+    const MoTechPointerEvent event = {.serial = ++g_serial,
+                                      .kind = kind,
+                                      .button = kind == MOTECH_POINTER_BACK ? MOTECH_POINTER_SECONDARY : MOTECH_POINTER_PRIMARY,
+                                      .point = {window->fit.x + fx * window->fit.w, window->fit.y + fy * window->fit.h},
+                                      .wheel = wheel};
+    return event;
+}
+
+/**
+ * Sends an event through the registry and the seam.
+ * @param window the window
+ * @param event the event
+ * @return the status of UI_ScreenPointer
+ */
+static int to_game(const Window *window, const MoTechPointerEvent *event)
+{
+    g_calls = 0;
+    return UI_ScreenPointer(event, window->w, window->h);
+}
+
+/**
+ * Sends an event to the scene and reads the action it answers.
+ * @param window the window
+ * @param event the event
+ * @param action receives the action
+ * @return the status of UI_ScenePointer
+ */
+static int to_scene(const Window *window, const MoTechPointerEvent *event, MwuiAction *action)
+{
+    return UI_ScenePointer(event, window->w, window->h, action);
+}
+
+/**
+ * Proves a button row takes hover, a press that does nothing yet, and a release that activates it once.
+ * @param owner the screen owner
+ * @param layer the layer of the screen
+ * @param row the row
+ * @param window the window
+ * @param fx the click x as a fraction of the picture
+ * @param fy the click y as a fraction of the picture
+ */
+static void check_button(int owner, int layer, const UI_SceneRow *row, const Window *window, float fx, float fy)
+{
+    MoTechPointerEvent e = event_at(window, MOTECH_POINTER_MOVE, fx, fy, 0);
+    check(to_game(window, &e) == MOTECH_OK && UI_SceneFocus(layer) == row->id, "hover focuses row %d of screen %d", row->id, owner);
+    e = event_at(window, MOTECH_POINTER_PRESS, fx, fy, 0);
+    check(to_game(window, &e) == MOTECH_OK && g_calls == 0, "a press on row %d of screen %d waits for the release", row->id, owner);
+    e = event_at(window, MOTECH_POINTER_RELEASE, fx, fy, 0);
+    check(to_game(window, &e) == MOTECH_OK && g_calls == 1 && g_owner == owner && g_kind == (int)MWUI_ACT_ACTIVATE &&
+              g_id == row->id,
+          "a click on row %d of screen %d reaches the game", row->id, owner);
+    const MoTechPointerEvent again = e;
+    check(to_game(window, &again) == MOTECH_ERR_EXISTS && g_calls == 0, "serial %llu of row %d is consumed once",
+          (unsigned long long)e.serial, row->id);
+    e = event_at(window, MOTECH_POINTER_WHEEL, fx, fy, 1);
+    check(to_game(window, &e) == MOTECH_OK && g_calls == 0, "a wheel over button row %d of screen %d turns nothing", row->id, owner);
+}
+
+/**
+ * Proves a choice or tab row turns minus one on its left half and one on its right half, and a wheel turns it by the sign.
+ * @param owner the screen owner
+ * @param layer the layer of the screen
+ * @param row the row
+ * @param window the window
+ * @param fy the click y as a fraction of the picture
+ */
+static void check_turn(int owner, int layer, const UI_SceneRow *row, const Window *window, float fy)
+{
+    const float left = row->x0 + 0.25f * (row->x1 - row->x0), right = row->x0 + 0.75f * (row->x1 - row->x0);
+    MoTechPointerEvent e = event_at(window, MOTECH_POINTER_PRESS, left, fy, 0);
+    check(to_game(window, &e) == MOTECH_OK && g_calls == 1 && g_owner == owner && g_kind == (int)MWUI_ACT_ADJUST &&
+              g_id == row->id && g_delta == -1 && UI_SceneFocus(layer) == row->id,
+          "the left half of row %d of screen %d turns minus one", row->id, owner);
+    e = event_at(window, MOTECH_POINTER_RELEASE, left, fy, 0);
+    check(to_game(window, &e) == MOTECH_OK && g_calls == 0, "the release after a turn of row %d does nothing", row->id);
+    e = event_at(window, MOTECH_POINTER_PRESS, right, fy, 0);
+    check(to_game(window, &e) == MOTECH_OK && g_calls == 1 && g_kind == (int)MWUI_ACT_ADJUST && g_id == row->id && g_delta == 1,
+          "the right half of row %d of screen %d turns one", row->id, owner);
+    e = event_at(window, MOTECH_POINTER_RELEASE, right, fy, 0);
+    check(to_game(window, &e) == MOTECH_OK && g_calls == 0, "the release after a second turn of row %d does nothing", row->id);
+    for (int wheel = -1; wheel <= 1; wheel += 2) {
+        e = event_at(window, MOTECH_POINTER_WHEEL, right, fy, wheel);
+        check(to_game(window, &e) == MOTECH_OK && g_calls == 1 && g_kind == (int)MWUI_ACT_ADJUST && g_id == row->id &&
+                  g_delta == wheel,
+              "a wheel of %d turns row %d of screen %d", wheel, row->id, owner);
+    }
+}
+
+/**
+ * Proves a slider row sets its level from a press and a drag on its track, holds the level at the ends when the drag leaves
+ * the picture, ends the drag at the release, and turns by the wheel.
+ * @param owner the screen owner
+ * @param row the row
+ * @param window the window
+ * @param fy the click y as a fraction of the picture
+ */
+static void check_slider(int owner, const UI_SceneRow *row, const Window *window, float fy)
+{
+    float t0, t1;
+    check(UI_SceneTrack(row->id, &t0, &t1) && t1 > t0, "slider %d of screen %d has a track", row->id, owner);
+    MwuiAction a;
+    const float low = 0.25f, high = 0.75f;
+    MoTechPointerEvent e = event_at(window, MOTECH_POINTER_PRESS, t0 + low * (t1 - t0), fy, 0);
+    check(to_scene(window, &e, &a) == MOTECH_OK && a.kind == MWUI_ACT_LEVEL && a.id == row->id && fabsf(a.level - low) < 1.0e-3f,
+          "a press at %.2f of slider %d of screen %d sets that level, got %.4f", low, row->id, owner, a.level);
+    e = event_at(window, MOTECH_POINTER_MOVE, t0 + high * (t1 - t0), fy, 0);
+    check(to_scene(window, &e, &a) == MOTECH_OK && a.kind == MWUI_ACT_LEVEL && a.id == row->id && fabsf(a.level - high) < 1.0e-3f,
+          "a drag to %.2f of slider %d of screen %d sets that level, got %.4f", high, row->id, owner, a.level);
+    const float out_x = window->fit.x + window->fit.w + 40.0f;
+    e = (MoTechPointerEvent){.serial = ++g_serial, .kind = MOTECH_POINTER_MOVE, .point = {out_x, window->fit.y + fy * window->fit.h}};
+    check(to_scene(window, &e, &a) == MOTECH_OK && a.kind == MWUI_ACT_LEVEL && a.level > 0.999f,
+          "a drag out of the right of the picture holds slider %d of screen %d at its end, got %.4f", row->id, owner, a.level);
+    e = event_at(window, MOTECH_POINTER_RELEASE, t0 + low * (t1 - t0), fy, 0);
+    check(to_scene(window, &e, &a) == MOTECH_OK && a.kind != MWUI_ACT_LEVEL && a.kind != MWUI_ACT_ACTIVATE,
+          "the release ends the level of slider %d of screen %d", row->id, owner);
+    e = event_at(window, MOTECH_POINTER_MOVE, t0 + high * (t1 - t0), fy, 0);
+    check(to_scene(window, &e, &a) == MOTECH_OK && a.kind != MWUI_ACT_LEVEL, "a move after the release sets no level of slider %d",
+          row->id);
+    for (int wheel = -1; wheel <= 1; wheel += 2) {
+        e = event_at(window, MOTECH_POINTER_WHEEL, t0 + high * (t1 - t0), fy, wheel);
+        check(to_game(window, &e) == MOTECH_OK && g_calls == 1 && g_kind == (int)MWUI_ACT_ADJUST && g_id == row->id &&
+                  g_delta == wheel,
+              "a wheel of %d turns slider %d of screen %d", wheel, row->id, owner);
+    }
+}
+
+/**
+ * Sweeps every row of an open screen, then the back click, the replayed serial and the bars.
+ * @param owner the screen owner
+ * @param layer the layer of the screen
+ * @param rows the solved rows
+ * @param count the row count
+ * @param window the window
+ * @return the number of rows swept
+ */
+static int sweep_window(int owner, int layer, const UI_SceneRow *rows, int count, const Window *window)
+{
+    int swept = 0;
+    for (int i = 0; i < count; ++i) {
+        const UI_SceneRow *row = &rows[i];
+        if (!row->focusable)
+            continue;
+        const float fx = (row->x0 + row->x1) * 0.5f, fy = (row->y0 + row->y1) * 0.5f;
+        if (row->kind == MWUI_SLIDER)
+            check_slider(owner, row, window, fy);
+        else if (row->kind == MWUI_CHOICE || row->kind == MWUI_TABS)
+            check_turn(owner, layer, row, window, fy);
+        else
+            check_button(owner, layer, row, window, fx, fy);
+        ++swept;
+    }
+    MoTechPointerEvent back = event_at(window, MOTECH_POINTER_BACK, 0.5f, 0.5f, 0);
+    check(to_game(window, &back) == MOTECH_OK && g_calls == 1 && g_owner == owner && g_kind == (int)MWUI_ACT_BACK,
+          "a secondary press goes back from screen %d", owner);
+    check(to_game(window, &back) == MOTECH_ERR_EXISTS && g_calls == 0, "the back serial of screen %d is consumed once", owner);
+    if (window->bars) {
+        const float bx = window->fit.x >= 2.0f ? window->fit.x * 0.5f : window->w * 0.5f;
+        const float by = window->fit.y >= 2.0f ? window->fit.y * 0.5f : window->h * 0.5f;
+        MoTechPointerEvent press = {.serial = ++g_serial, .kind = MOTECH_POINTER_PRESS, .point = {bx, by}};
+        check(to_game(window, &press) == MOTECH_OK && g_calls == 0, "a press in the bars of screen %d hits nothing", owner);
+        MoTechPointerEvent release = {.serial = ++g_serial, .kind = MOTECH_POINTER_RELEASE, .point = {bx, by}};
+        check(to_game(window, &release) == MOTECH_OK && g_calls == 0, "a release in the bars of screen %d hits nothing", owner);
+    }
+    return swept;
+}
+
 /**
  * Clicks every screen.
  * @return 0 when every screen takes its click
@@ -113,47 +348,37 @@ int main(void)
     Sys_EngineBind(engine);
     Test_Check(Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "cvars registered");
     UI_ScreensRegisterAll();
-    int clicks = 0;
+    long events = 0;
     for (size_t s = 0; s < sizeof k_owners / sizeof k_owners[0]; ++s) {
         const int owner = k_owners[s];
-        char what[96];
-        (void)snprintf(what, sizeof what, "screen %d is registered and opens", owner);
-        Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, what);
+        check(UI_ScreenOpen(owner) == MOTECH_OK, "screen %d is registered and opens", owner);
         const int layer = layer_of(owner);
-        (void)snprintf(what, sizeof what, "screen %d is the top of its layer", owner);
-        Test_Check(layer >= 0, what);
+        check(layer >= 0, "screen %d is the top of its layer", owner);
+        UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+        const int count = UI_SceneRows(layer, rows, UI_SCENE_MAX_BOXES);
         if (is_press_page(owner)) {
             g_calls = 0;
-            (void)snprintf(what, sizeof what, "screen %d takes the accept input", owner);
-            Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0.5f, 0.5f) == MOTECH_OK, what);
-            ++clicks;
+            check(UI_ScreenInput(MWUI_IN_ACCEPT, 0.5f, 0.5f) == MOTECH_OK, "screen %d takes the accept input", owner);
         } else {
-            UI_SceneRow rows[UI_SCENE_MAX_BOXES];
-            const int count = UI_SceneRows(layer, rows, UI_SCENE_MAX_BOXES);
-            (void)snprintf(what, sizeof what, "screen %d solves", owner);
-            Test_Check(count > 0, what);
+            check(count > 0, "screen %d solves", owner);
             int focusable = 0;
-            for (int i = 0; i < count; ++i) {
-                if (!rows[i].focusable)
-                    continue;
-                ++focusable;
-                g_calls = 0;
-                const float x = (rows[i].x0 + rows[i].x1) * 0.5f, y = (rows[i].y0 + rows[i].y1) * 0.5f;
-                (void)snprintf(what, sizeof what, "a click on row %d of screen %d reaches the game", rows[i].id, owner);
-                Test_Check(UI_ScreenInput(MWUI_IN_POINTER_PRESS, x, y) == MOTECH_OK && g_calls == 1 &&
-                               g_owner == owner && g_kind == (int)MWUI_ACT_ACTIVATE && g_id == rows[i].id,
-                           what);
-                ++clicks;
-            }
-            (void)snprintf(what, sizeof what, "screen %d has a row to click", owner);
-            Test_Check(focusable > 0, what);
+            for (int i = 0; i < count; ++i)
+                focusable += rows[i].focusable ? 1 : 0;
+            check(focusable > 0, "screen %d has a row to click", owner);
         }
-        (void)snprintf(what, sizeof what, "screen %d closes", owner);
-        Test_Check(UI_ScreenClose(owner) == MOTECH_OK, what);
+        for (size_t z = 0; z < TEST_MATRIX_SIZE_COUNT; ++z) {
+            for (int variant = 0; variant < 2; ++variant) {
+                Window window;
+                window_of(&test_matrix_sizes[z], variant != 0, &window);
+                events += sweep_window(owner, layer, rows, count > 0 ? count : 0, &window);
+            }
+        }
+        check(UI_ScreenClose(owner) == MOTECH_OK, "screen %d closes", owner);
         /* Settle layers between screens since this test never steps the transition ticker. */
         UI_ScreenReset();
     }
-    (void)printf("widget_click: %zu screens, %d clicks\n", sizeof k_owners / sizeof k_owners[0], clicks);
+    (void)printf("widget_click: %zu screens, %zu sizes, %ld rows swept\n", sizeof k_owners / sizeof k_owners[0],
+                 (size_t)TEST_MATRIX_SIZE_COUNT, events);
     Sys_EngineBind(nullptr);
     motech_engine_destroy(engine);
     return 0;

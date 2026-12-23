@@ -10,6 +10,8 @@
 #include <pthread.h>
 #include <string.h>
 
+#include "motech/status.h"
+#include "motech/viewport.h"
 #include "steel_caps.h"
 
 /** One layer: its scene, whether it holds one, its focus, its lifecycle and the scene a handoff swaps in. */
@@ -382,7 +384,7 @@ bool UI_SceneInputAt(MwuiInput input, float window_x, float window_y, MwuiAction
 bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out)
 {
     if (out)
-        *out = (MwuiAction){MWUI_ACT_NONE, 0, 0};
+        *out = (MwuiAction){MWUI_ACT_NONE, 0, 0, 0};
     pthread_mutex_lock(&g_lock);
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
     int n = 0;
@@ -404,6 +406,76 @@ bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out)
     }
     pthread_mutex_unlock(&g_lock);
     return ok;
+}
+
+/** A point far outside every box: where the pointer is when it is in the letterbox bars and nothing may hit. */
+static const float k_offscreen = -1.0e9f;
+
+/**
+ * Maps the point of a pointer event from the window into the target the scene is solved for.
+ * A point in the letterbox bars is held to the edge of the fitted target for a move or a release, so a slider dragged out
+ * of the picture keeps its end and a drag ends where the button lets go. A press or a wheel in the bars lands on nothing.
+ * @param event the event, its point in window units
+ * @param window_w the window width
+ * @param window_h the window height
+ * @param mapped receives the event with its point in the target
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a surface or point the map refuses
+ */
+static int map_pointer(const MoTechPointerEvent *event, float window_w, float window_h, MoTechPointerEvent *mapped)
+{
+    *mapped = *event;
+    if (event->kind == MOTECH_POINTER_BACK) {
+        mapped->point = (MoTechPointerPoint){k_offscreen, k_offscreen};
+        return MOTECH_OK;
+    }
+    const MoTechPointerSurface surface = {window_w, window_h, g_target_w, g_target_h};
+    int status = motech_pointer_map(surface, event->point, &mapped->point);
+    if (status != MOTECH_ERR_NOT_FOUND)
+        return status;
+    mapped->point = (MoTechPointerPoint){k_offscreen, k_offscreen};
+    if (event->kind != MOTECH_POINTER_MOVE && event->kind != MOTECH_POINTER_RELEASE)
+        return MOTECH_OK;
+    MoTechViewportRect fit;
+    status = motech_viewport_fit(window_w, window_h, g_target_w / g_target_h, &fit);
+    if (status != MOTECH_OK)
+        return status;
+    const float cx = fminf(fmaxf(event->point.x, fit.x), fit.x + fit.w);
+    const float cy = fminf(fmaxf(event->point.y, fit.y), fit.y + fit.h);
+    status = motech_pointer_map(surface, (MoTechPointerPoint){cx, cy}, &mapped->point);
+    return status == MOTECH_ERR_NOT_FOUND ? MOTECH_OK : status;
+}
+
+int UI_ScenePointer(const MoTechPointerEvent *event, float window_w, float window_h, MwuiAction *out)
+{
+    if (out)
+        *out = (MwuiAction){MWUI_ACT_NONE, 0, 0, 0.0f};
+    if (!event || !out)
+        return MOTECH_ERR_INVALID;
+    pthread_mutex_lock(&g_lock);
+    int status = MOTECH_OK;
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    int n = 0;
+    float scale = 0.0f;
+    const int top = top_locked();
+    if (top < 0) {
+        status = MOTECH_ERR_NOT_FOUND;
+    } else if (g_layer[top].tr.state == MWUI_CLOSING || (g_layer[top].handing && !g_layer[top].handoff.swapped)) {
+        status = MOTECH_OK; /* a scene that is leaving or being swapped takes no pointer */
+    } else if (!(g_target_w > 0.0f) || !(g_target_h > 0.0f) ||
+               solve_scene(&g_layer[top].scene, g_target_w, g_target_h, boxes, &n, &scale) != 1) {
+        status = MOTECH_ERR_CONTRACT;
+    } else {
+        MoTechPointerEvent mapped;
+        status = map_pointer(event, window_w, window_h, &mapped);
+        if (status == MOTECH_OK) {
+            MwuiNav *nav = &g_layer[top].nav;
+            if (nav->focus == 0)
+                nav->focus = mwui_focus_first(boxes, n);
+            status = mwui_nav_pointer(nav, boxes, n, g_layer[top].scene.theme, scale, &mapped, out);
+        }
+    }
+    pthread_mutex_unlock(&g_lock);
+    return status;
 }
 
 /**

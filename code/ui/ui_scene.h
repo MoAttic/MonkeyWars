@@ -163,6 +163,36 @@ bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out);
 bool UI_SceneInputAt(MwuiInput input, float window_x, float window_y, MwuiAction *out);
 
 /**
+ * Applies one pointer event to the topmost scene through the one pointer grammar of the widgets (mwui_nav_pointer).
+ * @behavior Maps the point of the event from the window into the target of the last emit (letterboxed at the target's own
+ *           aspect), solves the scene there and steps the stream of the layer. Hover focuses, a click activates, a press or
+ *           drag on a slider track sets its level, a press on the left or right half of a choice or tab turns it by minus one
+ *           or one, a wheel turns the row under the pointer and a secondary press goes back. A move or release in the bars
+ *           holds to the picture's edge, a press or wheel in the bars hits nothing. The answer is written to *out.
+ * @param event the pointer event, its point in window units and its serial above every serial consumed before
+ * @param window_w the window width in window units, above zero
+ * @param window_h the window height in window units, above zero
+ * @param out receives the action, NONE when the event made none
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND when no scene is up, MOTECH_ERR_CONTRACT for a tree that does not solve,
+ *         MOTECH_ERR_EXISTS for a serial already consumed, or MOTECH_ERR_INVALID for a bad argument or event
+ * @invariant A closing scene, or one under a handoff not yet swapped, takes the event as MOTECH_OK with no action.
+ */
+int UI_ScenePointer(const MoTechPointerEvent *event, float window_w, float window_h, MwuiAction *out);
+
+/**
+ * Routes one pointer event through the topmost open screen and hands the action it answers to G_MenuAction.
+ * @behavior Reads UI_ScenePointer. A slider level is turned into the adjust steps the game's own row takes, read back from
+ *           the screen's level callback, until the row stands at the level or stops moving, so the game sees only the
+ *           actions it already handles.
+ * @param event the pointer event, as UI_ScenePointer
+ * @param window_w the window width
+ * @param window_h the window height
+ * @return MOTECH_OK when the event was read, MOTECH_ERR_NOT_FOUND when no screen is open, otherwise the status of
+ *         UI_ScenePointer or of G_MenuAction
+ */
+int UI_ScreenPointer(const MoTechPointerEvent *event, float window_w, float window_h);
+
+/**
  * The focusable row under a point.
  * @behavior Returns the id of the row of the topmost scene under a point given as window fractions, 0 for none. Changes
  *           nothing.

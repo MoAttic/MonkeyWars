@@ -1254,24 +1254,25 @@ static void menu_poll_inputs(void) {
     }
 
     const uint32_t latched_edges = IN_ConsumeMenuEdges();
-    const bool pointer_move = IN_ConsumePointerMove();
-    const bool pointer_press = IN_ConsumePointerPress();
     const bool any_button = IN_ConsumeAnyButtonPress();
 
+    /* Every pointer event of the tick goes through the one pointer grammar of the menus, each serial once. */
     bool pointer_sent = false;
-    SDL_Window *window = Sys_Window();
-    if ((pointer_move || pointer_press) && window) {
-        float px, py;
-        int ww, wh;
-        SDL_GetMouseState(&px, &py);
-        if (SDL_GetWindowSize(window, &ww, &wh) && ww > 0 && wh > 0) {
-            const float nx = px / (float)ww;
-            const float ny = py / (float)wh;
-            if (pointer_move)
-                menu_send(MWUI_IN_POINTER_MOVE, nx, ny);
-            if (pointer_press) {
-                menu_send(MWUI_IN_POINTER_PRESS, nx, ny);
-                pointer_sent = true;
+    MoTechPointerEvent pointer_events[IN_POINTER_QUEUE];
+    const size_t pointer_count = IN_DrainPointerEvents(pointer_events, IN_POINTER_QUEUE);
+    if (pointer_count > 0) {
+        SDL_Window *window = Sys_Window();
+        int ww = 0, wh = 0;
+        if (!window || !SDL_GetWindowSize(window, &ww, &wh) || ww <= 0 || wh <= 0) {
+            fprintf(stderr, "input: %zu pointer events and no window size to map them with\n", pointer_count);
+        } else {
+            for (size_t i = 0; i < pointer_count; ++i) {
+                const int status = UI_ScreenPointer(&pointer_events[i], (float)ww, (float)wh);
+                if (status != MOTECH_OK)
+                    fprintf(stderr, "input: the menu refused pointer event %llu: %s\n",
+                            (unsigned long long)pointer_events[i].serial, motech_status_name(status));
+                if (pointer_events[i].kind == MOTECH_POINTER_PRESS)
+                    pointer_sent = true;
             }
         }
     }

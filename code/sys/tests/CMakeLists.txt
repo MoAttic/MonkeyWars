@@ -28,3 +28,11 @@ foreach(module thread jobs jobs_stress)
     add_test(NAME sys_test_${module} COMMAND sys_test_${module})
 endforeach()
 set_tests_properties(sys_test_jobs_stress PROPERTIES TIMEOUT 120)
+
+# The relative mouse capture policy of code/sys/sys_input.c over the MoTech decision in code/input/in_look.c.
+add_executable(sys_test_capture_policy test_capture_policy.c)
+target_link_libraries(sys_test_capture_policy PRIVATE rw_engine)
+target_include_directories(sys_test_capture_policy PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+rw_warnings(sys_test_capture_policy)
+add_test(NAME sys_test_capture_policy COMMAND sys_test_capture_policy)
+set_tests_properties(sys_test_capture_policy PROPERTIES TIMEOUT 10)

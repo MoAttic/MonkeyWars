@@ -2,7 +2,9 @@
 #ifndef IN_LOOK_H
 #define IN_LOOK_H
 
-#include "in_look_math.h"
+#include <stdbool.h>
+
+#include "motech/look.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -11,14 +13,15 @@ extern "C" {
 /* Tuning of the PC layout's look (ENGINE/CONTPAD, AI/PLAYER_UPDATEPLAYERCAMERA). Angles are staged in radians. */
 #define IN_LOOK_RAD_PER_DEGREE 0.017453292519943295
 #define IN_LOOK_RAD_PER_DEGREE_F 0.017453294f
-/* Turn for one unit of IN_ModernInput.mouse, which is a pixel of relative motion times the mouse sensitivity setting: the
- * setting is the player's, this is the angle the unit stands for. Tuned. */
+/* Turn for one unit of IN_ModernInput.mouse, which is a count of relative motion times the mouse sensitivity setting: the
+ * setting is the player's, this is the angle the unit stands for. The turn is linear in the count: there is no
+ * acceleration, no smoothing, no dead zone and no clamp. */
 #define IN_LOOK_MOUSE_DEGREES_PER_UNIT 0.025
 /* The game clock advances 15 units a second. A look rate of one stick unit (IN_ModernInput.aim, sensitivity units) turns
  * 10/15 degree for each game clock unit, which is 10 degrees a second for each stick unit. Tuned. */
 #define IN_LOOK_STICK_DEGREES_PER_CLOCK_UNIT (10.0 / 15.0)
 /* The arena's full stick, in stick units (in_pad.h IN_STICK_MAX), and what one unit of it turned in the legacy view: 80 units
- * at 0.71619713 degrees is 57.2958 degrees, one radian, the pitch a full stick reaches. */
+ * at 0.71619713 degrees is 57.2958 degrees, one radian, the pitch range a full stick reaches. */
 #define NATIVE_LOOK_STICK_FULL 80.0f
 #define IN_LOOK_LEGACY_DEGREES_PER_STICK_UNIT 0.71619713f
 /* A held look button counts as the stick pushed to a fifth of full travel (80 / 5). */
@@ -34,7 +37,8 @@ typedef struct {
 
 typedef struct {
     IN_Stick move, aim; /* Movement levels and look rate in sensitivity units. */
-    NativeMouseLook mouse; /* Relative pixel displacement scaled by mouse sensitivity. */
+    NativeMouseLook mouse; /* Relative counts scaled by mouse sensitivity. */
+    NativeMouseLook turn;  /* The same counts as radians, yaw right and pitch up positive: IN_LookMouseAngles of mouse. */
     int has_sample;
 } IN_ModernInput;
 
@@ -49,6 +53,10 @@ NativeMouseLook IN_LookTakeStep(int player);
  * the view applies it instead of dropping it. */
 void IN_LookDeferMouse(int player, NativeMouseLook mouse);
 
+/* The radians a count of mouse units turns the view: yaw (right is positive) in x, pitch (up is positive) in y. Linear, with
+ * the MoTech look tune and nothing else. A count that is not finite turns nothing, after saying so on stderr. */
+NativeMouseLook IN_LookMouseAngles(NativeMouseLook units);
+
 /* Late latch, for the renderer. The mouse turn in radians since the last game tick read the mouse, with every count up to this
  * call in it: yaw (right is positive) in x, pitch (up is positive) in y. Each render picture calls it once with its alpha
  * between the ticks. It is an offset from the pose the interpolation builds, plus what the window before showed, which falls
@@ -57,14 +65,18 @@ NativeMouseLook IN_LookLateOffset(int player, double alpha);
 /* The offset of the first player whose offset is not zero, 1 when there is one, else 0 with a zero offset. */
 int IN_LookLatePrimary(NativeMouseLook *offset, double alpha);
 
-/* The smoothed turn per player (in_look_math.h) the standing state reads, and the spring scale the aim marker reads. The game
- * thread alone uses them. */
-IN_TurnTrack *IN_TurnTracker(int player);
+/* The turn damping of the marker spring. The raw look has none, so it is always 1. */
 float IN_TurnSpringScaleNow(void);
 
 /* Report the active profile's scheme for WALK and look routing (0 NORMAL, 1 ARCADE, 2 PC). Returns 0 and changes nothing,
  * after saying so on stderr, for a player or a scheme that is not one. */
 int IN_LookScheme(int player, int scheme);
+
+/* The relative mouse capture. The window owner states the console, the pause and the touch mode of the game, then asks
+ * with what it reads from the window. The mouse is captured only when a mouse exists, the window is focused and active, and
+ * no menu, console, pause or touch mode is up. The system cursor shows when a mouse exists and no capture is on. */
+void IN_LookCaptureSet(bool console_open, bool paused, bool touch_mode);
+MoTechCaptureDecision IN_LookCaptureDecide(bool has_mouse, bool focused, bool active, bool menu_open);
 
 #ifdef __cplusplus
 }

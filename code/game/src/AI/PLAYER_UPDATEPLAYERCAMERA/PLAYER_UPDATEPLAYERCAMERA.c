@@ -2001,14 +2001,11 @@ const float g_playerThrowConstantsUsRev1[7] = {
     5e+01f, 1.0f, 3e+01f,
 };
 #endif
-/* The turn the standing state's animation switch sees. A PC mouse player's heading steps once a tick by as much as the hand
-   moved, so the raw change crosses the one degree threshold and back on jitter and restarts the turn animation, and the weapon
-   rides it. A smoothed, capped rate with hysteresis answers 1, 0 or -1 instead. Every other player keeps the raw change. */
+/* The turn the standing state's animation switch sees: the heading change of the tick as it is. The raw look has no
+   smoothing, capped rate or hysteresis between the mouse and the view. */
 f32 Player_TurnForAnimation(SharedPlayer *player, f32 heading) {
-    const struct ControllerProfile *controller = ((const struct ControllerProfile *)(((SharedPlayer *)player)->controller));
-    const int port = Port_LocalControllerPort(controller);
-    if (port < 0 || IN_LookCurrentScheme(port) != 2) return heading;
-    return (f32)IN_TurnTrackUpdate(IN_TurnTracker(port), heading);
+    (void)player;
+    return heading;
 }
 
 void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning *tuning) {
@@ -2035,7 +2032,9 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
             const f32 full_pitch = NATIVE_LOOK_STICK_FULL * IN_LOOK_LEGACY_DEGREES_PER_STICK_UNIT * IN_LOOK_RAD_PER_DEGREE_F;
             const f32 low = full_pitch * tuning->downScale;
             const f32 high = full_pitch * tuning->upScale;
-            player->pitch = IN_PitchClamp(player->pitch, angles.y, low, high);
+            /* The range of the view, not a limit on the mouse: the angle of the counts is added whole. */
+            const double want = (double)player->pitch + angles.y;
+            player->pitch = (f32)(want < (double)low ? (double)low : want > (double)high ? (double)high : want);
             const f32 limit = player->pitch < 0.0f ? -low : high;
             player->pitchInput = limit > 0.0f ? -player->pitch / limit : 0.0f;
             return;

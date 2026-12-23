@@ -9,12 +9,54 @@
 #include <unistd.h>
 #endif
 
+#include <stdio.h>
+
 #include "input/in_life.h"
+#include "input/in_look.h"
 #include "input/in_sdl.h"
 #include "sys_local.h"
+#include "ui/ui_screen.h"
 
 static Sys_EventHook event_hook;
 static void *event_hook_context;
+/* What the window holds now. The mouse is captured relative only while the decision says so. */
+static bool mouse_captured;
+static bool cursor_shown = true;
+static MoTechCaptureDecision last_decision;
+
+/**
+ * Sets the relative mouse mode and keeps what SDL accepted.
+ * @param captured True to capture.
+ * @return True when SDL accepted the mode.
+ */
+static bool set_relative(bool captured)
+{
+    if (mouse_captured == captured)
+        return true;
+    if (!SDL_SetWindowRelativeMouseMode(sys_window, captured)) {
+        fprintf(stderr, "sys_input: relative mouse mode %d refused: %s\n", captured, SDL_GetError());
+        return false;
+    }
+    mouse_captured = captured;
+    return true;
+}
+
+/**
+ * Decides the capture from the window and the game, and applies it. The mouse is captured only when a mouse exists and the
+ * window is focused and active with no menu, console, pause or touch mode up. Every other state releases it.
+ */
+static void apply_capture(void)
+{
+    const SDL_WindowFlags flags = SDL_GetWindowFlags(sys_window);
+    const bool active = (flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN)) == 0 && (flags & SDL_WINDOW_INPUT_FOCUS) != 0;
+    last_decision = IN_LookCaptureDecide(SDL_HasMouse(), SDL_GetKeyboardFocus() == sys_window, active,
+                                         UI_ScreenTop(UI_LAYER_MENU) >= 0);
+    (void)set_relative(last_decision.capture_relative);
+    if (last_decision.show_system_cursor != cursor_shown) {
+        if (last_decision.show_system_cursor ? SDL_ShowCursor() : SDL_HideCursor())
+            cursor_shown = last_decision.show_system_cursor;
+    }
+}
 
 static const SDL_Scancode keys[SYS_KEY_COUNT] = {
     SDL_SCANCODE_ESCAPE, SDL_SCANCODE_W, SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D,
@@ -77,6 +119,9 @@ bool Sys_PollInput(Sys_Input *input)
         case SDL_EVENT_MOUSE_WHEEL:
             input->wheel += event.wheel.y;
             break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            (void)set_relative(false);
+            break;
         default:
             break;
         }
@@ -91,6 +136,7 @@ bool Sys_PollInput(Sys_Input *input)
     }
     for (int i = 0; i < SYS_PLAYERS; ++i)
         input->pads[i].connected = IN_SdlPadConnected(i);
+    apply_capture();
     return true;
 }
 
@@ -147,11 +193,15 @@ void Sys_InputShutdown(void)
 }
 
 /**
- * Captures or releases the mouse for relative look.
+ * Captures or releases the mouse for relative look. A capture the policy of the last poll does not allow is refused.
  * @param captured True to capture.
- * @return True when SDL accepted the mode or the run is headless.
+ * @return True when SDL accepted the mode or the run is headless, false for a capture the policy refuses.
  */
 bool Sys_SetMouseCapture(bool captured)
 {
-    return sys_headless || SDL_SetWindowRelativeMouseMode(sys_window, captured);
+    if (sys_headless)
+        return true;
+    if (captured && !last_decision.capture_relative)
+        return false;
+    return set_relative(captured);
 }

@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "in_look_host.h"
 #include "in_actions.h"
-#include "in_look_math.h"
 #include "in_ranges.h"
 #include <pthread.h>
 #include <stdio.h>
@@ -11,24 +10,38 @@ static struct {
     int scheme;
     IN_ModernInput input;
     NativeMouseLook step;
-    IN_LateLatch late;
+    MoTechLook late;
 } look[IN_PLAYERS];
-/* The game thread alone reads and writes these. */
-static IN_TurnTrack turn_track[IN_PLAYERS];
+/* The game thread alone writes these. The window owner and the game state set them between polls. */
+static struct {
+    bool console_open, paused, touch_mode;
+} capture;
 
-IN_TurnTrack *IN_TurnTracker(int player)
+/* Linear and nothing else: every count turns the view by the same angle. Pitch is up positive, a mouse count down is
+ * positive, so the pitch sign is flipped. */
+static MoTechLookTune mouse_tune(void)
 {
-    return (unsigned)player < IN_PLAYERS ? &turn_track[player] : NULL;
+    return (MoTechLookTune){.yaw_per_count = IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE,
+                            .pitch_per_count = IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE,
+                            .invert_pitch = true};
+}
+
+NativeMouseLook IN_LookMouseAngles(NativeMouseLook units)
+{
+    const MoTechLookTune tune = mouse_tune();
+    MoTechLook turn = {0};
+    MoTechLookOffset angles = {0};
+    if (motech_look_add(&turn, &tune, units.x, units.y) != MOTECH_OK) {
+        fprintf(stderr, "in_look: mouse counts %g, %g refused\n", units.x, units.y);
+        return (NativeMouseLook){0};
+    }
+    (void)motech_look_take(&turn, &angles);
+    return (NativeMouseLook){angles.yaw, angles.pitch};
 }
 
 float IN_TurnSpringScaleNow(void)
 {
-    float scale = 1.0f;
-    for (int i = 0; i < IN_PLAYERS; i++) {
-        const float each = IN_TurnSpringScale(&turn_track[i]);
-        if (each < scale) scale = each;
-    }
-    return scale;
+    return 1.0f;
 }
 
 IN_ModernInput IN_ModernInputRead(int player)
@@ -37,10 +50,11 @@ IN_ModernInput IN_ModernInputRead(int player)
     if ((unsigned)player < IN_PLAYERS) {
         pthread_mutex_lock(&look_lock);
         input = look[player].input;
+        input.turn = IN_LookMouseAngles(input.mouse);
         look[player].input.mouse = (NativeMouseLook){0};
         look[player].step = (NativeMouseLook){0};
         /* The step of this tick holds every count so far, so the pictures after it start from its pose. */
-        IN_LateLatchTick(&look[player].late);
+        motech_look_tick(&look[player].late);
         pthread_mutex_unlock(&look_lock);
     }
     return input;
@@ -59,10 +73,15 @@ NativeMouseLook IN_LookLateOffset(int player, double alpha)
 {
     NativeMouseLook offset = {0};
     if ((unsigned)player < IN_PLAYERS) {
+        MoTechLookOffset shown = {0};
         pthread_mutex_lock(&look_lock);
-        const IN_LateOffset shown = IN_LateLatchPicture(&look[player].late, alpha);
+        const int status = motech_look_picture(&look[player].late, alpha, &shown);
         pthread_mutex_unlock(&look_lock);
-        offset = (NativeMouseLook){shown.x, shown.y};
+        if (status != MOTECH_OK) {
+            fprintf(stderr, "in_look: late offset of player %d refused\n", player);
+            return offset;
+        }
+        offset = (NativeMouseLook){shown.yaw, shown.pitch};
     }
     return offset;
 }
@@ -104,7 +123,7 @@ static void clear_look(int player)
 {
     look[player].input = (IN_ModernInput){0};
     look[player].step = (NativeMouseLook){0};
-    look[player].late = (IN_LateLatch){0};
+    look[player].late = (MoTechLook){0};
 }
 
 void IN_LookClear(int player)
@@ -143,13 +162,34 @@ void IN_ModernInputSample(int player, IN_Stick move, IN_Stick aim, NativeMouseLo
     pthread_mutex_lock(&look_lock);
     if (look[player].scheme == 2) {
         IN_ModernInput *input = &look[player].input;
+        const MoTechLookTune tune = mouse_tune();
+        if (motech_look_add(&look[player].late, &tune, mouse.x, mouse.y) != MOTECH_OK) {
+            fprintf(stderr, "in_look: mouse counts %g, %g of player %d refused\n", mouse.x, mouse.y, player);
+        } else {
+            input->mouse.x += mouse.x;
+            input->mouse.y += mouse.y;
+        }
         input->has_sample = 1;
         input->move = move;
         input->aim = aim;
-        input->mouse.x += mouse.x;
-        input->mouse.y += mouse.y;
-        IN_LateLatchAdd(&look[player].late, mouse.x * IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE,
-                            -mouse.y * IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE);
     }
     pthread_mutex_unlock(&look_lock);
+}
+
+void IN_LookCaptureSet(bool console_open, bool paused, bool touch_mode)
+{
+    capture.console_open = console_open;
+    capture.paused = paused;
+    capture.touch_mode = touch_mode;
+}
+
+MoTechCaptureDecision IN_LookCaptureDecide(bool has_mouse, bool focused, bool active, bool menu_open)
+{
+    const MoTechCaptureInput facts = {.has_mouse = has_mouse,
+                                      .focused = focused && active,
+                                      .menu_open = menu_open,
+                                      .console_open = capture.console_open,
+                                      .paused = capture.paused,
+                                      .touch_mode = capture.touch_mode};
+    return motech_look_capture_decide(&facts);
 }

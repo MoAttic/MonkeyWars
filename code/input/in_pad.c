@@ -250,11 +250,9 @@ int IN_PadRead(int player, IN_PadFrame *frame)
         mouse_taken_frame = frame_serial;
         pixels = (NativeMouseLook){pending_dx, pending_dy};
         const IN_MouseTune tune = IN_TuneMouse();
-        const NativeMouseLook shaped_look = IN_MouseProcess(&tune, pending_dx, pending_dy);
-        const double scale = IN_MouseSensitivityScale(IN_TuneGet(0, IN_TUNE_MOUSE_SENSITIVITY));
         /* The mouse invert is its own row. The stick invert rows of the seat never reach this line. */
-        mouse = (NativeMouseLook){shaped_look.x * scale,
-                                  shaped_look.y * scale * (IN_TuneGet(0, IN_TUNE_MOUSE_INVERT) ? -1.0 : 1.0)};
+        mouse = IN_MouseUnits(&tune, IN_TuneGet(0, IN_TUNE_MOUSE_SENSITIVITY), IN_TuneGet(0, IN_TUNE_MOUSE_INVERT) != 0,
+                              pending_dx, pending_dy);
         pending_dx = pending_dy = 0;
     }
     /* Use Item sends the cartridge's L bit. The layout has no L or D-Up action. */

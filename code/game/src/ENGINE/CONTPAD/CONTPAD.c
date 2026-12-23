@@ -475,13 +475,13 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
                 input->forward = modern.has_sample ? modern.move.y : controller->previousStickY * 0.0125f;
                 input->strafe = modern.has_sample ? modern.move.x : controller->previousStickX * 0.0125f;
                 if (!selectingWeapon && !(0.0f < player->jumpCooldown)) {
-                    const double mouse_gain = IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE;
+                    const NativeMouseLook turn = modern.turn;
                     const double stick_step = IN_LOOK_STICK_DEGREES_PER_CLOCK_UNIT * IN_LOOK_RAD_PER_DEGREE * g_frameElapsedTime;
                     const double digital_x = IN_LOOK_DIGITAL_LEVEL * (((buttons & 1) != 0) - ((buttons & 2) != 0));
                     const double digital_y = IN_LOOK_DIGITAL_LEVEL * (((buttons & 4) != 0) - ((buttons & 8) != 0));
                     IN_LookStage(nativePort, (NativeMouseLook){
-                        modern.mouse.x * mouse_gain + (modern.aim.x + digital_x) * stick_step,
-                        -modern.mouse.y * mouse_gain + (modern.aim.y + digital_y) * stick_step,
+                        turn.x + (modern.aim.x + digital_x) * stick_step,
+                        turn.y + (modern.aim.y + digital_y) * stick_step,
                     });
                 } else {
                     IN_LookDeferMouse(nativePort, modern.mouse);

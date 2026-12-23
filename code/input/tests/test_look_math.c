@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The raw mouse look path (GitHub 14): the late latch, the turn animation hysteresis and the pitch clamp, which are pure C in
- * in_look_math.h, and the per player look state of in_look.c that carries them. */
+/* The raw mouse look path: the MoTech late latch that carries the counts, the linear angle of a count, and the per player look
+ * state of in_look.c. Every expected value is computed from the counts, never looked up. */
 #include "input/in_look.h"
 #include "input/in_look_host.h"
 
@@ -8,62 +8,67 @@
 #include <stdio.h>
 
 #include "test_check.h"
+#include "test_matrix.h"
 
 #define NEAR(a, b) (fabs((double)(a) - (double)(b)) < 1e-9)
 #define DEG(x) ((x) * 0.017453292519943295)
 
+static const MoTechLookTune tune = {.yaw_per_count = 0.001, .pitch_per_count = 0.001, .invert_pitch = false};
+
 static void latch_shows_the_newest_count_on_every_picture(void)
 {
-    IN_LateLatch latch = {0};
-    IN_LateOffset shown = IN_LateLatchPicture(&latch, 1.0);
-    Test_Check(shown.x == 0.0 && shown.y == 0.0, "a still mouse shows no offset");
-    IN_LateLatchAdd(&latch, 0.010, -0.002);
-    shown = IN_LateLatchPicture(&latch, 1.0);
-    Test_Check(NEAR(shown.x, 0.010) && NEAR(shown.y, -0.002), "the first picture shows the count at once");
-    /* Two more pictures before the tick: each one carries everything since the tick, no count twice and none lost. */
-    IN_LateLatchAdd(&latch, 0.005, 0.0);
-    shown = IN_LateLatchPicture(&latch, 1.0);
-    Test_Check(NEAR(shown.x, 0.015), "the next picture adds the new count to the offset");
-    shown = IN_LateLatchPicture(&latch, 1.0);
-    Test_Check(NEAR(shown.x, 0.015), "a picture with no new count keeps the offset");
-    IN_LateLatchAdd(&latch, 0.001, 0.0);
-    IN_LateLatchTick(&latch);
-    shown = IN_LateLatchPicture(&latch, 1.0);
-    Test_Check(shown.x == 0.0 && shown.y == 0.0, "the tick's step holds every count, so the pose starts again from zero");
-    IN_LateLatchAdd(&latch, NAN, 1.0);
-    IN_LateLatchAdd(&latch, 1.0, INFINITY);
-    shown = IN_LateLatchPicture(&latch, 1.0);
-    Test_Check(shown.x == 0.0 && shown.y == 0.0, "a bad count is dropped");
+    MoTechLook latch = {0};
+    MoTechLookOffset shown = {0};
+    Test_Check(motech_look_picture(&latch, 1.0, &shown) == MOTECH_OK && shown.yaw == 0.0 && shown.pitch == 0.0,
+               "a still mouse shows no offset");
+    motech_look_add(&latch, &tune, 10.0, -2.0);
+    motech_look_picture(&latch, 1.0, &shown);
+    Test_Check(NEAR(shown.yaw, 0.010) && NEAR(shown.pitch, -0.002), "the first picture shows the count at once");
+    motech_look_add(&latch, &tune, 5.0, 0.0);
+    motech_look_picture(&latch, 1.0, &shown);
+    Test_Check(NEAR(shown.yaw, 0.015), "the next picture adds the new count to the offset");
+    motech_look_picture(&latch, 1.0, &shown);
+    Test_Check(NEAR(shown.yaw, 0.015), "a picture with no new count keeps the offset");
+    motech_look_add(&latch, &tune, 1.0, 0.0);
+    motech_look_tick(&latch);
+    motech_look_picture(&latch, 1.0, &shown);
+    Test_Check(shown.yaw == 0.0 && shown.pitch == 0.0, "the tick's step holds every count, so the pose starts again from zero");
+    Test_Check(motech_look_add(&latch, &tune, NAN, 1.0) != MOTECH_OK, "a bad count is refused");
+    Test_Check(motech_look_add(&latch, &tune, 1.0, INFINITY) != MOTECH_OK, "an infinite count is refused");
+    motech_look_picture(&latch, 1.0, &shown);
+    Test_Check(shown.yaw == 0.0 && shown.pitch == 0.0, "a refused count leaves the latch unchanged");
 }
 
 /* A steady turn of one count a millisecond on a 30 Hz game, drawn at fps pictures a second the way frame.c does: the game's pose
  * glides from the last tick to the newest one with alpha, and the late offset rides on it. Returns the largest gap between
  * the camera step of one picture and the step the turn really took in that time, as a share of the real step, after warm up. */
-static double camera_error(int fps, int carry_on)
+static double camera_error(double fps, int carry_on)
 {
     const long tick_us = 33333, mouse_us = 1000, run_us = 3000000;
     const double count = 0.0001; /* radians a millisecond */
-    IN_LateLatch latch = {0};
+    MoTechLook latch = {0};
+    const MoTechLookTune unit = {.yaw_per_count = count, .pitch_per_count = count};
     double pose_prev = 0.0, pose_now = 0.0, since_tick = 0.0, camera_last = 0.0, worst = 0.0;
     long last_tick = 0, next_picture = 0, last_us = 0;
     int pictures = 0;
     for (long us = 0; us <= run_us; ++us) {
         if (us && us % mouse_us == 0) {
-            IN_LateLatchAdd(&latch, count, 0.0);
+            motech_look_add(&latch, &unit, 1.0, 0.0);
             since_tick += count;
         }
         if (us && us % tick_us == 0) {
             pose_prev = pose_now;
             pose_now += since_tick;
             since_tick = 0.0;
-            IN_LateLatchTick(&latch);
-            if (!carry_on) latch.carry = (IN_LateOffset){0};
+            motech_look_tick(&latch);
+            if (!carry_on) latch.carry = (MoTechLookOffset){0};
             last_tick = us;
         }
         if (us >= next_picture) {
             const double alpha = (double)(us - last_tick) / (double)tick_us;
-            const IN_LateOffset late = IN_LateLatchPicture(&latch, alpha);
-            const double camera = pose_prev + (pose_now - pose_prev) * alpha + late.x;
+            MoTechLookOffset late;
+            motech_look_picture(&latch, alpha, &late);
+            const double camera = pose_prev + (pose_now - pose_prev) * alpha + late.yaw;
             if (pictures > 4 * fps / 30 + 2) {
                 const double real = count * (double)(us - last_us) / (double)mouse_us;
                 /* The mouse reports in whole counts a millisecond, so a picture gap under four of them reads one count off. */
@@ -79,44 +84,64 @@ static double camera_error(int fps, int carry_on)
     return worst;
 }
 
+static int tick_step_back(const TestMatrixRate *rate, void *user)
+{
+    (void)user;
+    /* A rate under the 30 Hz tick draws less than one picture a tick, so there is no tick to step back across. */
+    if (rate->hz < 30) return 0;
+    const double with = camera_error((double)rate->hz, 1);
+    const double without = camera_error((double)rate->hz, 0);
+    char note[96];
+    snprintf(note, sizeof note, "%s: the camera moves as the mouse does (error %.3f)", rate->label, with);
+    Test_Check(with < 0.35, note);
+    if (rate->hz >= 60) {
+        snprintf(note, sizeof note, "%s: without the carry the camera steps back at the tick (error %.3f)", rate->label,
+                 without);
+        Test_Check(without > 0.9, note);
+    }
+    return 0;
+}
+
 static void the_camera_has_no_step_back_at_a_tick(void)
 {
-    /* 60 fps is two pictures to a tick, then the unlocked rates up to a thousand pictures a second. */
-    static const int rates[] = {30, 60, 90, 120, 144, 240, 500, 1000};
-    for (unsigned i = 0; i < sizeof rates / sizeof *rates; ++i) {
-        const double with = camera_error(rates[i], 1);
-        const double without = camera_error(rates[i], 0);
-        char note[96];
-        snprintf(note, sizeof note, "%d fps: the camera moves as the mouse does (error %.3f)", rates[i], with);
-        Test_Check(with < 0.35, note);
-        if (rates[i] >= 60) {
-            snprintf(note, sizeof note, "%d fps: without the carry the camera steps back at the tick (error %.3f)",
-                     rates[i], without);
-            Test_Check(without > 0.9, note);
-        }
-    }
+    Test_Check(TestMatrix_EachRate(tick_step_back, NULL) == 0, "every rate of the matrix passed");
 }
 
 static void the_carry_gives_way_as_alpha_rises(void)
 {
-    IN_LateLatch latch = {0};
-    IN_LateLatchAdd(&latch, 0.02, 0.01);
-    IN_LateOffset shown = IN_LateLatchPicture(&latch, 1.0);
-    IN_LateLatchTick(&latch);
-    shown = IN_LateLatchPicture(&latch, 0.0);
-    Test_Check(NEAR(shown.x, 0.02) && NEAR(shown.y, 0.01), "the first picture after a tick keeps the offset of the last one");
-    shown = IN_LateLatchPicture(&latch, 0.5);
-    Test_Check(NEAR(shown.x, 0.01) && NEAR(shown.y, 0.005), "half way the carry is half left");
-    IN_LateLatchAdd(&latch, 0.004, 0.0);
-    shown = IN_LateLatchPicture(&latch, 1.0);
-    Test_Check(NEAR(shown.x, 0.004), "at alpha 1 only the counts since the tick are left");
-    /* Two ticks with no picture between them keep what was last shown. */
-    IN_LateLatchTick(&latch);
-    IN_LateLatchTick(&latch);
-    shown = IN_LateLatchPicture(&latch, 0.0);
-    Test_Check(NEAR(shown.x, 0.004), "a second tick with no picture loses nothing");
-    shown = IN_LateLatchPicture(&latch, NAN);
-    Test_Check(NEAR(shown.x, 0.0), "a bad alpha reads as 1");
+    MoTechLook latch = {0};
+    MoTechLookOffset shown;
+    motech_look_add(&latch, &tune, 20.0, 10.0);
+    motech_look_picture(&latch, 1.0, &shown);
+    motech_look_tick(&latch);
+    motech_look_picture(&latch, 0.0, &shown);
+    Test_Check(NEAR(shown.yaw, 0.02) && NEAR(shown.pitch, 0.01), "the first picture after a tick keeps the offset of the last one");
+    motech_look_picture(&latch, 0.5, &shown);
+    Test_Check(NEAR(shown.yaw, 0.01) && NEAR(shown.pitch, 0.005), "half way the carry is half left");
+    motech_look_add(&latch, &tune, 4.0, 0.0);
+    motech_look_picture(&latch, 1.0, &shown);
+    Test_Check(NEAR(shown.yaw, 0.004), "at alpha 1 only the counts since the tick are left");
+    motech_look_tick(&latch);
+    motech_look_tick(&latch);
+    motech_look_picture(&latch, 0.0, &shown);
+    Test_Check(NEAR(shown.yaw, 0.004), "a second tick with no picture loses nothing");
+    motech_look_picture(&latch, NAN, &shown);
+    Test_Check(NEAR(shown.yaw, 0.0), "a bad alpha reads as 1");
+}
+
+/* A count of units turns the view in a straight line: the angle of n counts is n times the angle of one, at any size. */
+static void the_angle_of_a_count_is_linear(void)
+{
+    const double unit = DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT);
+    const double counts[] = {1.0, 0.25, 7.0, 123.5, 6000.0, 1e-3};
+    for (unsigned i = 0; i < sizeof counts / sizeof *counts; ++i) {
+        const NativeMouseLook turn = IN_LookMouseAngles((NativeMouseLook){counts[i], counts[i]});
+        Test_Check(NEAR(turn.x, counts[i] * unit), "yaw is the count times the angle of one count");
+        Test_Check(NEAR(turn.y, -counts[i] * unit), "pitch is up for a count up, the same angle");
+    }
+    const NativeMouseLook bad = IN_LookMouseAngles((NativeMouseLook){NAN, 1.0});
+    Test_Check(bad.x == 0.0 && bad.y == 0.0, "a count that is not finite turns nothing");
+    Test_Check(IN_TurnSpringScaleNow() == 1.0f, "no turn damping reaches the marker spring");
 }
 
 static void state_hands_the_picture_the_count_before_the_tick(void)
@@ -136,9 +161,44 @@ static void state_hands_the_picture_the_count_before_the_tick(void)
     /* The game tick reads the same counts, then the pictures start from its pose. */
     const IN_ModernInput tick = IN_ModernInputRead(0);
     Test_Check(NEAR(tick.mouse.x, 40.0) && NEAR(tick.mouse.y, -20.0), "the tick step still holds the whole delta");
+    Test_Check(NEAR(tick.turn.x, 40.0 * DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT)) &&
+                   NEAR(tick.turn.y, 20.0 * DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT)),
+               "the tick step turns the view by the same angle the picture showed");
     late = IN_LookLateOffset(0, 1.0);
     Test_Check(late.x == 0.0 && late.y == 0.0, "after the tick the late offset is zero, so a turn is never doubled");
     Test_Check(!IN_LookLatePrimary(&any, 1.0) && any.x == 0.0, "no player moved after the tick");
+}
+
+/* One second of a steady glide at a matrix rate: every frame's counts reach the late latch and the tick step, and the turn
+ * the pictures show plus the turn of the ticks adds up to the count times the angle of one, with no loss at 37 Hz and 984 Hz. */
+static int one_rate_flows(const TestMatrixRate *rate, void *user)
+{
+    (void)user;
+    IN_LookClear(0);
+    const double dt = TestMatrix_FrameSeconds(rate);
+    const double per_frame = 900.0 * dt;
+    double sent = 0.0, stepped = 0.0;
+    for (unsigned i = 0; i < rate->hz; ++i) {
+        IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){per_frame, -per_frame * 0.5});
+        sent += per_frame;
+        const NativeMouseLook late = IN_LookLateOffset(0, 1.0);
+        Test_Check(late.x > 0.0 && late.y > 0.0, "every frame with motion shows an offset before the tick");
+        if (i % 2) {
+            const IN_ModernInput tick = IN_ModernInputRead(0);
+            stepped += tick.mouse.x;
+        }
+    }
+    const IN_ModernInput rest = IN_ModernInputRead(0);
+    stepped += rest.mouse.x;
+    Test_Check(NEAR(stepped, sent), rate->label);
+    Test_Check(NEAR(IN_LookMouseAngles((NativeMouseLook){stepped, 0}).x, sent * DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT)),
+               "the counts of a second turn the view by their angle at every rate");
+    return 0;
+}
+
+static void counts_flow_linearly_at_every_rate(void)
+{
+    Test_Check(TestMatrix_EachRate(one_rate_flows, NULL) == 0, "every rate of the matrix passed");
 }
 
 static void a_blocked_tick_keeps_the_mouse(void)
@@ -157,118 +217,14 @@ static void a_blocked_tick_keeps_the_mouse(void)
     IN_LookDeferMouse(99, (NativeMouseLook){1.0, 1.0});
 }
 
-/* The most a stable turn animation may change in a run of ticks. */
-static int transitions(const float *steps, int count)
-{
-    IN_TurnTrack track = {0};
-    int last = 0, changes = 0;
-    for (int i = 0; i < count; ++i) {
-        const int now = IN_TurnTrackUpdate(&track, steps[i]);
-        if (now != last) changes++;
-        last = now;
-    }
-    return changes;
-}
-
-static void jitter_never_starts_a_turn_animation(void)
-{
-    /* Mouse noise of a hand at rest: a quarter degree either way, tick after tick. The raw change would cross one degree. */
-    float steps[600];
-    for (int i = 0; i < 600; ++i)
-        steps[i] = (float)DEG((i * 7 % 5) * 0.12 - 0.24);
-    Test_Check(transitions(steps, 600) == 0, "jitter around zero keeps the idle animation");
-    /* A slow steady aim of half a degree a tick still reads as standing. */
-    for (int i = 0; i < 600; ++i)
-        steps[i] = (float)DEG(0.5 + (i % 2 ? 0.3 : -0.3));
-    Test_Check(transitions(steps, 600) == 0, "a slow aim with jitter keeps the idle animation");
-}
-
-static void a_flick_starts_one_turn_and_ends_it_once(void)
-{
-    IN_TurnTrack track = {0};
-    int starts = 0, ends = 0, last = 0, longest = 0, run = 0;
-    /* An 80 degree flick in one tick, then nothing. */
-    for (int i = 0; i < 40; ++i) {
-        const int now = IN_TurnTrackUpdate(&track, i == 3 ? (float)DEG(80.0) : 0.0f);
-        starts += last == 0 && now != 0;
-        ends += last != 0 && now == 0;
-        run = now ? run + 1 : 0;
-        longest = run > longest ? run : longest;
-        last = now;
-    }
-    Test_Check(starts == 1 && ends == 1, "a flick is one turn animation, started once and ended once");
-    Test_Check(longest > 1 && longest < 10, "and it ends within a few ticks, not never and not at once");
-    Test_Check(last == 0, "idle at the end");
-}
-
-static void flicks_in_both_directions_do_not_restart_the_turn(void)
-{
-    /* Left and right flicks of any size, three ticks apart, then a long sweep. */
-    float steps[400];
-    for (int i = 0; i < 400; ++i) {
-        steps[i] = 0.0f;
-        if (i % 40 == 5) steps[i] = (float)DEG(60.0);
-        if (i % 40 == 25) steps[i] = (float)DEG(-120.0);
-    }
-    /* 20 flicks, each a turn that starts and ends: the animation changes twice for each and never in between. */
-    Test_Check(transitions(steps, 400) <= 20 * 4, "each flick costs at most the two switches of a turn and its reverse");
-    /* A single direction held for a second at 2 degrees a tick stays one turn. */
-    float sweep[30];
-    for (int i = 0; i < 30; ++i) sweep[i] = (float)DEG(2.0);
-    Test_Check(transitions(sweep, 30) == 1, "a held turn is one animation");
-    /* A flick of a hundred times the cap reads the same as the cap. */
-    IN_TurnTrack a = {0}, b = {0};
-    IN_TurnTrackUpdate(&a, IN_TURN_STEP_CAP);
-    IN_TurnTrackUpdate(&b, 100.0f);
-    Test_Check(a.rate == b.rate, "the turn rate is capped");
-    IN_TurnTrackUpdate(&b, NAN);
-    Test_Check(isfinite(b.rate), "a bad heading change does not poison the rate");
-}
-
-static void the_edges_of_the_hysteresis_are_apart(void)
-{
-    const float between = (IN_TURN_ENTER + IN_TURN_EXIT) * 0.5f;
-    IN_TurnTrack held = {.rate = between, .turning = 1};
-    IN_TurnTrack idle = {.rate = between, .turning = 0};
-    /* Feeding the step that holds the rate where it is: a turn in progress stays on, a standing player stays off. */
-    Test_Check(IN_TurnTrackUpdate(&held, between) == 1, "between the edges a turn in progress stays on");
-    Test_Check(IN_TurnTrackUpdate(&idle, between) == 0, "between the edges a standing player stays off");
-    Test_Check(IN_TURN_EXIT < IN_TURN_ENTER, "the exit edge is below the enter edge");
-}
-
-static void spring_and_pitch_hold_on_a_flick(void)
-{
-    IN_TurnTrack rest = {0}, flick = {0};
-    Test_Check(IN_TurnSpringScale(&rest) == 1.0f, "the marker spring is whole at rest");
-    IN_TurnTrackUpdate(&flick, 10.0f);
-    IN_TurnTrackUpdate(&flick, 10.0f);
-    IN_TurnTrackUpdate(&flick, 10.0f);
-    IN_TurnTrackUpdate(&flick, 10.0f);
-    const float scale = IN_TurnSpringScale(&flick);
-    Test_Check(scale < 0.7f && scale >= 1.0f / 3.0f - 1e-6f, "a flick eases the marker spring, never below a third");
-    const float low = -1.0f, high = 0.9f;
-    Test_Check(IN_PitchClamp(0.0f, 50.0, low, high) == high, "a flick up stops at the limit");
-    Test_Check(IN_PitchClamp(0.0f, -50.0, low, high) == low, "a flick down stops at the limit");
-    Test_Check(IN_PitchClamp(high, 1e-9, low, high) == high, "at the limit a tiny step stays there");
-    Test_Check(NEAR(IN_PitchClamp(0.25f, 0.5, low, high), 0.75), "inside the range it adds");
-    Test_Check(IN_PitchClamp(NAN, 0.5, low, high) == 0.5f, "a bad offset restarts from level");
-    Test_Check(IN_PitchClamp(0.25f, INFINITY, low, high) == 0.25f, "a bad step changes nothing");
-    Test_Check(IN_TurnTracker(0) != NULL && IN_TurnTracker(-1) == NULL && IN_TurnTracker(4) == NULL,
-               "a tracker for each player and no more");
-    Test_Check(IN_TurnSpringScaleNow() <= 1.0f, "the marker reads one scale");
-}
-
 int main(void)
 {
     latch_shows_the_newest_count_on_every_picture();
     the_camera_has_no_step_back_at_a_tick();
     the_carry_gives_way_as_alpha_rises();
+    the_angle_of_a_count_is_linear();
     state_hands_the_picture_the_count_before_the_tick();
+    counts_flow_linearly_at_every_rate();
     a_blocked_tick_keeps_the_mouse();
-    jitter_never_starts_a_turn_animation();
-    a_flick_starts_one_turn_and_ends_it_once();
-    flicks_in_both_directions_do_not_restart_the_turn();
-    the_edges_of_the_hysteresis_are_apart();
-    spring_and_pitch_hold_on_a_flick();
     return 0;
 }

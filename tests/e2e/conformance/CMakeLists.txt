@@ -13,3 +13,15 @@ rw_warnings(e2e_conformance)
 add_test(NAME conformance_run_all COMMAND e2e_conformance "${CMAKE_CURRENT_BINARY_DIR}/work")
 set_tests_properties(conformance_run_all PROPERTIES TIMEOUT 60 LABELS "e2e;e2e_conformance"
     ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy")
+
+# Dynamic conformance over tests/test_matrix.h: the MoTech interpolation cadence, the per seat tuning math and the
+# MonkeyWars seat tuning tables against the MoTech seat ranges. Headless, with every expected value computed from the inputs.
+foreach(module cadence seat seat_tune)
+    add_executable(e2e_${module}_conformance test_${module}.c)
+    target_include_directories(e2e_${module}_conformance PRIVATE "${PROJECT_SOURCE_DIR}/tests" "${PROJECT_SOURCE_DIR}/code"
+        "${PROJECT_SOURCE_DIR}/tests/e2e/input_matrix")
+    target_link_libraries(e2e_${module}_conformance PRIVATE rw_engine)
+    rw_warnings(e2e_${module}_conformance)
+    add_test(NAME conformance_${module} COMMAND e2e_${module}_conformance)
+    set_tests_properties(conformance_${module} PROPERTIES TIMEOUT 120 LABELS "e2e;e2e_conformance")
+endforeach()

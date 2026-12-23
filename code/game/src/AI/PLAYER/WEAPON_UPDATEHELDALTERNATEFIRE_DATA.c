@@ -1,5 +1,4 @@
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
-#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/INTEGERSTATE1250.H"
 #include "TYPES.H"
@@ -48,7 +47,7 @@ void *Playerai_FindHighestScoringOtherPlayer(Context *context) {
                 if (i == own) {
                     continue;
                 }
-                score += ((Shared_PlayerSettingsRecord *)(node->record))->deathsNormal[i];
+                score += ((struct ScoreTable *)(node->record))->value[i];
 #line 47
                 if (best < score) {
                     best = score;

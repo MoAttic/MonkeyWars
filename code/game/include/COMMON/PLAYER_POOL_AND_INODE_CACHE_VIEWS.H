@@ -30,6 +30,8 @@ struct CPlayerPool_t {
 
 extern void __osContGetInitData_pfs(u8 *valid, ControllerInitStatusBytes *data);
 
+struct PlayerPoolModeStateView;
+typedef struct PlayerPoolModeStateView PlayerPoolModeStateView;
 
 
 struct __OSPackId;
@@ -53,16 +55,24 @@ typedef struct __OSInodeCache __OSInodeCache;
 
 struct Body;
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
+struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct Rider;
+struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
+struct PlayerCharacterKindView;
 
 extern u16 Pfs_SumBytes(u8 *bytes, s32 count);
 
@@ -86,19 +96,27 @@ struct PlayerSettingsRecordView {
 
 struct Body;
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
+struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct PlayerSettingsRecordView;
 struct Rider;
+struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 
 
+struct PlayerPoolModeStateView;
 
 struct CPlayerPool_t;
 
@@ -106,6 +124,7 @@ struct CPlayerPool_t;
 struct IntPair;
 
 struct PlayerSpawnActivationActor;
+struct Part;
 
 
 

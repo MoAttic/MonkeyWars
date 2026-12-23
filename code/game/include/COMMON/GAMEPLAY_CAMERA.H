@@ -151,6 +151,11 @@ struct GameplayCamera {
 
 
 
+typedef struct CameraFloorSurfaceView CameraFloorSurfaceView;
+struct CameraFloorSurfaceView {
+    char pad0[0x1C];
+    s32 surfaceType; /* +0x1C: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
+};
 
 
 typedef struct Shared_CameraModeCallback Shared_CameraModeCallback;

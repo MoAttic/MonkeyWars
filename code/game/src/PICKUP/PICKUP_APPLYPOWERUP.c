@@ -315,13 +315,12 @@ s32 Pickup_ApplyLifePoints(void *player, void *pickup) {
 extern void Pickup_ToggleEffectAndFlash(void);
 extern void Pickup_HandleItemUpdate(void);
 #include "COMMON/MENU_MATCH_GLOBALS.H"
-#include "COMMON/ACTOR_DEFINITION.H"
 
 typedef struct PickupPowerupDefinitionView PickupPowerupDefinitionView;
 typedef struct PickupPowerupPayloadView PickupPowerupPayloadView;
 typedef struct ActivationSlot ActivationSlot;
 struct PickupPowerupDefinitionView {
-    ActorDefinitionHeader header;
+    char pad0[0x18];
     void *payloadRecord;
 };
 typedef struct EffectAmount { char pad[0xC]; f32 amount; } EffectAmount;
@@ -329,7 +328,9 @@ struct PickupPowerupPayloadView { char pad[0x14]; EffectAmount payload; };
 struct ActivationSlot {
     void *resource;
     u16 pickupId;
+    char pad4[0x6 - 0x4 - sizeof(u16)];
     s16 soundId;
+    char pad6[0x8 - 0x6 - sizeof(s16)];
     s16 dialogGroupId;
 };
 

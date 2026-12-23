@@ -6,7 +6,6 @@
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/ACCESS_S8_10F.H"
 #include "COMMON/ENTRYRECAT8V4.H"
-#include "COMMON/LIGHT_VOLUME_AND_TRIGGER_VIEWS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/TRIPLE.H"
 #include "MENU/TRACK_EVALUATETRACKOPACITY.H"
@@ -240,7 +239,7 @@ s32 Track_HasNoTrackRequestItems(void) {
     s32 found;
     s32 *track;
     Triple *refs;
-    struct Record14 *item;
+    TriggerStateBitDescriptor *item;
     s32 i;
     s32 n;
     s32 hit;
@@ -254,26 +253,26 @@ s32 Track_HasNoTrackRequestItems(void) {
     for (i = 0; i < n; i++) {
         tables = &g_world;
         if (refs[i].y == 0) {
-            item = &(((struct Record14 *)(tables->recordArray)))[refs[i].z];
+            item = &(((TriggerStateBitDescriptor *)(tables->recordArray)))[refs[i].z];
 #line 236
         } else {
-            item = &(((struct Record14 *)(tables->alternateRecordArray)))[refs[i].z];
+            item = &(((TriggerStateBitDescriptor *)(tables->alternateRecordArray)))[refs[i].z];
 #line 238
         }
         hit = 0;
-        switch (item->active) {
+        switch (item->kind) {
             case 1:
-                if (item->mode == 5) {
+                if (item->subkind == 5) {
                     hit = 1;
                 }
                 break;
             case 9:
-                if (item->mode == 4) {
+                if (item->subkind == 4) {
                     hit = 1;
                 }
                 break;
             case 10:
-                if (item->mode == 3) {
+                if (item->subkind == 3) {
                     hit = 1;
                 }
                 break;

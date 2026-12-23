@@ -124,6 +124,24 @@ int inst_images_export_skins(const char *stage, InstWriteFile write);
  */
 int inst_images_export_prompt_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write);
 
+/** The prompt font held in memory: bank 0 of the atlas and the 200 byte metrics file inst_images_export_prompt_font writes. */
+typedef struct InstFontCapture {
+    uint8_t *rgba;      /* width by height RGBA pixels, owned by the caller (free) */
+    uint32_t width, height;
+    uint8_t metrics[200];
+} InstFontCapture;
+
+/**
+ * Builds the thin title prompt font in memory, the same bank 0 atlas and metrics inst_images_export_prompt_font writes,
+ * with no file made.
+ *
+ * @param rom The normalised big endian ROM.
+ * @param size Its length.
+ * @param capture Receives the atlas and the metrics. The caller frees capture->rgba.
+ * @return 0 on success, -1 with errno set. A ROM whose archive lacks the font is EILSEQ.
+ */
+int inst_images_prompt_font_build(const uint8_t *rom, size_t size, InstFontCapture *capture);
+
 /**
  * Exports the menu font, Font 0 of the menu resource archive: stage/fonts/menu_font.png and, for a font of more than one
  * style bank, stage/fonts/menu_font_1.png and up, one atlas per bank. Each is a 16 column by 6 row grid of square cells,

@@ -1,7 +1,6 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include <math.h>
 #include "COMMON/GAMEPLAY_CAMERA.H"
-#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "input/in_look.h"
 #include "TYPES.H"
@@ -167,7 +166,7 @@ block_15:
     (*(CVector3 *)&probeHigh).y += g_playerAimProbeRadius;
     if (lockedTarget == NULL) {
         aimResult.xyz = desired;
-        if ((((Shared_PlayerSettingsRecord *)(actor->record))->aimActive != 0) && (allowFallbackLock != 0)) {
+        if ((((AimController *)(actor->record))->active != 0) && (allowFallbackLock != 0)) {
 #line 164
             probeHigh = Playerai_ComputeAimRotation(player, &probeTarget, &probeLow.words);
             if (probeTarget != NULL) {

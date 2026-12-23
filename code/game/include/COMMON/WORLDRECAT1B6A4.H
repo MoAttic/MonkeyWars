@@ -19,6 +19,8 @@ extern void Scene_ClearActorLinksById(void *scene, s32 linkId);
 
 
 
+struct ObjectSceneRegisterActorInSceneLists;
+typedef struct ObjectSceneRegisterActorInSceneLists ObjectSceneRegisterActorInSceneLists;
 
 struct SceneActorLinkGroupView;
 struct SceneActorLinkGroupView {
@@ -41,6 +43,9 @@ struct ScenePlayerObjectListView {
 #line 40
     s32 count;
 };
+
+struct SceneTriggerCounterOwnerView;
+typedef struct SceneTriggerCounterOwnerView SceneTriggerCounterOwnerView;
 
 extern s32 Scene_TestLevelRecordStateBit(void *world, struct LevelBitRecord *levelBitRecord);
 
@@ -151,7 +156,19 @@ extern SceneDefinitionActorView *Scene_FindSwitchByDefinitionId(World *world, s3
 
 
 
+struct ObjectSceneRegisterActorInSceneLists;
 struct MemoryUsageStats;
+struct ObjectSceneRegisterActorInSceneLists {
+    char pad0[0x18];
+    void *descriptor;
+#line 164
+    char pad1C[0xE4 - 0x1C];
+    u16 model;
+    char padE6[0x100 - 0xE6];
+    s32 flags;
+    char pad104[0x23C - 0x104];
+    s32 actionReady; /* 0x23C: the latch word; its byte at +2 (bits 15..8) holds the actor's kind-1 slot */
+};
 
 
 
@@ -189,6 +206,17 @@ struct SceneActorCategoryListsView {
 
 
 
+struct SceneTriggerCounterOwnerView;
+struct SceneTriggerCounterOwnerView {
+    u8 pad0[0x80];
+    void *resource;
+#line 204
+    u8 pad84[0x2C];
+    void *list;
+#line 206
+};
+
+extern s32 Scene_GetTriggerCounterById(SceneTriggerCounterOwnerView *counterOwner, s32 counterId);
 
 
 struct SceneActorCategoryListsView;

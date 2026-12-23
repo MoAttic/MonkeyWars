@@ -75,8 +75,8 @@ s32 Nav_RebuildRequestedGoalRoute(void *controller) {
     g_navigationGraph.result = -1;
     Route_SearchPathByKey(base, ((AiController *)controller)->current);
     Route_ReconstructSearchPath(base, &((AiController *)controller)->queue[0], 4);
-    ((AiController *)controller)->node1BC = 0;
-    ((AiController *)controller)->word1C0 = -1;
+    ((Brain *)controller)->unk1BC = 0;
+    __builtin_memset(&((AiController *)controller)->pad1BC[4], 0xff, sizeof(s32));
     ((AiController *)controller)->routeGoal = ((AiController *)controller)->mode;
     return 1;
 }

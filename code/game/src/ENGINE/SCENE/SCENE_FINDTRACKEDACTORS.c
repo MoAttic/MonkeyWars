@@ -547,6 +547,8 @@ void Scene_CollectTypeFourteenActors(Shared_World *world) {
     s32 found;
     s32 clear_index;
     LevelActor *record;
+    struct Shared_Pickup **clear_ptr;
+    struct Shared_Pickup **out;
     s32 wanted_type;
 
     found = 0;

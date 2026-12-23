@@ -187,7 +187,7 @@ void *Menu_OpenDialog(void *parent, MenuBuildDefinition *list, intptr_t player, 
     if (first == 0) {
         return 0;
     }
-    Menu_InitializeMenu(first, block, list, 0, player, (struct ControllerProfile *)(uintptr_t)controller, d, owner);
+    Menu_InitializeMenu(first, block, list, 0, player, (PakMenuInputStateView *)(uintptr_t)controller, d, owner);
     List_PrependIntrusive(&owner->list, first);
     if (++owner->rotation >= 4) {
         owner->rotation = 0;
@@ -200,7 +200,7 @@ void *Menu_OpenDialog(void *parent, MenuBuildDefinition *list, intptr_t player, 
 void *Menu_CreateMenuFromTemplate(MessageList *owner, MenuBuildState *params, MenuBuildDefinition *list) {
     intptr_t a = params->value18;
     intptr_t b = params->value1C;
-    struct ControllerProfile *c = params->input;
+    PakMenuInputStateView *c = (PakMenuInputStateView *)params->input;
     intptr_t d = params->value24;
     s32 size = (s32)(sizeof(MenuBuildState) + (size_t)list->count * sizeof(MenuBuildEntry));
     s32 i;
@@ -233,7 +233,7 @@ void *Menu_CreateMenuFromTemplate(MessageList *owner, MenuBuildState *params, Me
 void *Menu_AllocateMenu(MessageList *owner, MenuBuildState *params, MenuBuildDefinition *list) {
     intptr_t a = (intptr_t)params->definition;
     intptr_t b = params->value1C;
-    struct ControllerProfile *c = params->input;
+    PakMenuInputStateView *c = (PakMenuInputStateView *)params->input;
     intptr_t d = params->value24;
     s32 size = (s32)(sizeof(MenuBuildState) + (size_t)list->count * sizeof(MenuBuildEntry));
     s32 i;
@@ -266,7 +266,7 @@ extern s32 Menu_UpdateMenuEntries(MenuBuildState *, MessageList *);
 void Menu_UpdateDialogList(MessageList *list) {
     MenuBuildState *node;
     MenuBuildState *next;
-    struct ControllerProfile *state;
+    PakMenuInputStateView *state;
 
     node = (MenuBuildState *)(list->list.head);
     while (node != 0) {
@@ -277,10 +277,10 @@ void Menu_UpdateDialogList(MessageList *list) {
                 if (def != NULL && def->callback1 != NULL) {
                     ((void (*)(MenuBuildState *, MessageList *))(def->callback1))(node, list);
                 }
-                state = node->input;
+                state = (PakMenuInputStateView *)(node->input);
                 state->buttons = 0;
                 state->pressedButtons = 0;
-                state->history[1] = 0;
+                state->history1 = 0;
                 List_RemoveIntrusive(&list->list, node);
                 Cache_ReleaseResource(0, node->allocation);
             }

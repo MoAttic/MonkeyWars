@@ -4,6 +4,11 @@
 #define LEVEL_ACTION_UPDATEBREAKABLEPROXIMITY_H
 #include "COMMON/OBJRECAT30.H"
 #include "COMMON/VECTOR4F.H"
+struct ActionTrackCallbackRecord {
+    char pad0[0x30];
+    void *callbackHook;
+#line 8
+};
 extern void Actionai_SetDrawHandler(void *unused0, void *motionState);
 extern void Actionai_CopyTrackBytes(char *ownerRecord, char *eventRecord);
 extern void Actionai_DisableTrigger(struct Trigger *trigger);

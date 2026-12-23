@@ -2,7 +2,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "COMMON/MODEL_RENDER.H"
 #include "COMMON/OBJRECV5.H"
@@ -52,7 +51,7 @@ void Player_DrawTintedPlayer(LevelActor *actor, void *animationContext, Draw *dr
         player = ((SharedPlayer *)(actor->behavior.animation));
 #line 56
         if (player != 0) {
-            if (g_matchRoundCounters.m_bFragTagOn != 0 && ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled != 0) {
+            if (g_matchRoundCounters.m_bFragTagOn != 0 && ((FragTagProfileFlagView *)(player->record))->fragTagEnabled != 0) {
 #line 60
                 actor->team = MatchRules_GetFragTagPalette(&g_matchRoundCounters);
             } else {

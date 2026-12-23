@@ -4,7 +4,6 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "MENU/CMENUPROFILE_OPENTIMEDPLAYERDIALOG.H"
 #include "COMMON/SHARED_DEBUGFIELD.H"
-#include "MENU/MENU_BUILD_STATE.H"
 #include "TYPES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/RENDERCOUNTERS.H"
@@ -66,8 +65,8 @@ s32 CMenuProfile_OpenPrimaryProfileMenu(void *unused0, void *menuOwner, void *me
     return 1;
 }
 
-s32 CMenuProfile_BindSelectedDebugField(MenuBuildEntry *widget, Shared_MenuHandle *handle) {
-    widget->resource = (intptr_t)g_profileSelectionResources[((Shared_MenuSelection *)(handle->selection))->index];
+s32 CMenuProfile_BindSelectedDebugField(Shared_DebugWidget *widget, Shared_MenuHandle *handle) {
+    ((widget->field) = (((Shared_DebugField *)(g_profileSelectionResources[((Shared_MenuSelection *)(handle->selection))->index]))));
 #line 68
     return 0;
 }

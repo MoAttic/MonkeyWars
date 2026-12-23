@@ -24,7 +24,7 @@ extern s32 Nav_FindSpecialLinkedCandidate(Selection *sel);
 s32 Nav_AdvancePickupRouteSelection(Selection *sel)
 {
     CNavData *list = &g_navigationGraph;
-    Link *node;
+    PickupGoalAvailabilityNode *node;
     s32 i;
 
     if (list == 0) {
@@ -35,8 +35,8 @@ s32 Nav_AdvancePickupRouteSelection(Selection *sel)
     }
     if (sel->selection != -1 && sel->matches == 0) {
         for (i = 0; i < list->m_nNavLinks; i++) {
-            node = (Link *)Portal_GetStridedTableEntry((CNavData *)list, i);
-            if (node->from == sel->selection && node->type == 6) {
+            node = (PickupGoalAvailabilityNode *)Portal_GetStridedTableEntry((CNavData *)list, i);
+            if (node->id == sel->selection && node->kind == 6) {
                 sel->matches++;
             }
         }

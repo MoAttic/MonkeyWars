@@ -186,3 +186,90 @@ void Gsky_SetShakeChannel(struct Channel *channel, float inputLevel, int waveMod
     channel->mode = waveMode;
 }
 
+/* Evaluates a wave: kind 1 returns Gu_Sinf_SkyPosttargetedscreenmessage of the phase at 0x10 scaled by k_screenMessageWavePhaseScale, times
+   the amplitude at 0xC; kind 0 returns Graphu64_RandomBetween over minus to plus the amplitude; any other
+   kind returns zero. */
+
+
+
+
+
+
+f32 Gsky_SampleShakeWave(struct Wave *wave) {
+    switch (wave->kind) {
+    case 1:
+        return sinf(wave->phase * k_screenMessageWavePhaseScale) * wave->amplitude;
+    case 0:
+        return Graphu64_RandomBetween(-wave->amplitude, wave->amplitude);
+    }
+    return 0.0f;
+}
+
+/** Zero the object's vector fields and reset the scale field to the default. */
+void Gsky_InitializeShakeRecord(void *channelRecord) {
+    struct CameraShakeRecordView *o = channelRecord;
+    struct Channel *channel0;
+    struct Channel *channel1;
+    struct Channel *channel2;
+    f32 diag;
+
+    diag = k_screenMessageWaveDefault;
+    channel0 = &o->channels[0];
+    o->triple.x = 0;
+    o->triple.y = 0;
+    o->triple.z = 0;
+    o->value = diag;
+    channel0->level = 0;
+    channel0->state[0] = 0;
+    channel0->state[1] = 0;
+    channel0->state[2] = 0;
+    channel1 = &o->channels[1];
+    channel2 = &o->channels[2];
+    channel1->level = 0;
+    channel1->state[0] = 0;
+    channel1->state[1] = 0;
+    channel1->state[2] = 0;
+    channel2->level = 0;
+    channel2->state[0] = 0;
+    channel2->state[1] = 0;
+    channel2->state[2] = 0;
+}
+
+/* Configures a three-channel record: copies a by-value three-word block to offset 8 and a value to
+   0x14, and gives each of the channels at 0x18, 0x2C and 0x40 the same mode word and a level scaled
+   by the pooled constant k_screenMessageChannelLevelScale. */
+
+
+
+
+
+
+
+
+void Gsky_SetShakeRecord(struct CameraShakeRecordView *record, f32 first, f32 second, f32 third, f32 value, s32 mode,
+                   Triple triple) {
+    record->triple = triple;
+    record->value = value;
+    record->channels[0].mode = mode;
+    record->channels[1].mode = mode;
+    record->channels[2].mode = mode;
+    record->channels[0].level = first * k_screenMessageChannelLevelScale;
+    record->channels[1].level = second * k_screenMessageChannelLevelScale;
+    record->channels[2].level = third * k_screenMessageChannelLevelScale;
+}
+
+s32 Gsky_UpdateShakeRecord(struct CameraShakeRecordView *waveRecord) {
+    s32 result;
+    u32 secondChannelDone;
+    u32 firstChannelDone;
+    u32 thirdChannelDone;
+
+    firstChannelDone = Weapon_UpdateShakeAxis(&waveRecord->channels[0]);
+    secondChannelDone = Weapon_UpdateShakeAxis(&waveRecord->channels[1]);
+    thirdChannelDone = Weapon_UpdateShakeAxis(&waveRecord->channels[2]);
+    result = 0;
+    if ((firstChannelDone != 0) && (secondChannelDone != 0)) {
+        result = thirdChannelDone > 0U;
+    }
+    return result;
+}

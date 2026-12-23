@@ -1,5 +1,4 @@
 #include "PORT/GAME_AUDIO.H"
-#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include <math.h>
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
@@ -151,7 +150,7 @@ block_25:
             player->movementSpeed *= g_playerClimbSpeedDamping;
             player->sideSpeed *= g_playerClimbSpeedDamping;
             game = &g_gameSettings;
-            if ((game->local != 0) && ((((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled != 1) || (game->fragTagEnabled == 0))) {
+            if ((game->local != 0) && ((((struct Shared_Profile *)(player->record))->remote != 1) || (game->fragTagEnabled == 0))) {
 #line 151
                 surfaceFlagsOrActorKind = player->actor.motionState;
                 if (surfaceFlagsOrActorKind & 0x200) {

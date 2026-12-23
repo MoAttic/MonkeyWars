@@ -26,6 +26,21 @@ extern "C" {
 /** Progress callback during ROM-to-.pk3 extraction: fraction in [0.0, 1.0], human-readable stage text. */
 typedef void (*InstImportProgressFn)(float fraction, const char *stage, void *ctx);
 
+/**
+ * Receives the thin prompt font of the ROM being imported as soon as the import starts, so a loading screen can draw
+ * its text before any pack exists: the bank 0 atlas in RGBA pixels and the 200 byte metrics file (96 signed widths, 96
+ * signed baselines, then four little endian 16 bit words).
+ */
+typedef void (*InstImportFontFn)(const uint8_t *rgba, uint32_t width, uint32_t height, const uint8_t metrics[200],
+                                 void *ctx);
+
+/**
+ * Sets, or with nullptr clears, the receiver of the prompt font of the next imports.
+ * @param fn The receiver.
+ * @param ctx Its context.
+ */
+void inst_import_set_font_hook(InstImportFontFn fn, void *ctx);
+
 /** What an import wrote. */
 typedef struct {
     size_t sounds;       /**< WAV files below audio/sfx */

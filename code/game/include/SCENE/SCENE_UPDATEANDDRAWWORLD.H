@@ -32,6 +32,10 @@ struct Entity {
     char pad10[3];
     unsigned char index;
 };
+struct GlobalMode {
+    char pad[0x1295];
+    u8 mode;
+};
 typedef struct DraftStreamTable {
     s32 stride, count;
     union { f32 coordinates[1]; DraftStreamCell cells[1]; u8 bytes[1]; } data;

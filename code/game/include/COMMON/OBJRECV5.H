@@ -16,7 +16,25 @@ extern float g_playerTargetFacingBodyYawPeriod;
 
 
 
+struct Rules;
 #include "GAME/PLAYER_RULES.H"
+
+struct Scores;
+struct Scores {
+    char pad[0x1c];
+    short score[8];
+};
+struct Scores;
+
+struct Root;
+struct Root {
+    char pad[0x20];
+    void *players;
+#line 42
+};
+
+struct Stats;
+typedef struct Stats Stats;
 
 struct CacheResourceBlockView;
 
@@ -32,7 +50,30 @@ struct HudGlobals {
 };
 
 
+struct SubActor;
+struct SubActor {
+    char pad0[4];
+    s16 score; /* +0x04: Player_CheckScoreLimit tests it against the score limit */
+    char pad6[0x8F - 6];
+    u8 waitingRequest;
+    u8 waitState;
+};
 
+
+struct PlayerProfileView;
+struct PlayerProfileView {
+    char pad0[146];
+    u8 reservedByte;
+    u8 difficulty;
+};
+struct PlayerProfileView;
+
+
+struct Rules;
+
+
+struct Round;
+typedef struct Round Round;
 
 extern float g_playerTargetFacingBodyYawThreshold;
 
@@ -51,19 +92,39 @@ struct Receiver {
 
 extern float g_playerMatchCountdownDigitOffsets[2];
 
+struct SubActor;
+typedef struct SubActor SubActor;
+
+
+
 struct Body;
 struct Character;
+struct Controller;
+struct Ctrl;
+struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct Record;
 struct PlayerProfileStatusView;
 struct Rider;
+struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
+
+struct PlayerWorldActorTables;
+struct PlayerWorldActorTables {
+    char pad0[0x20];
+    void *players;
+#line 211
+};
+
 
 struct LevelActor;
 extern void Playerai_UpdateMountedMovement(SharedPlayer *player,struct LevelActor *body);
@@ -79,6 +140,16 @@ struct ViewState {
 
 
 
+
+struct Game;
+struct Game {
+    s32 state;
+    char pad4[0x24 - 0x4];
+    Rules rules;
+};
+
+
+struct SubActor;
 
 struct Receiver;
 typedef struct Receiver Receiver;
@@ -102,17 +173,28 @@ typedef struct HudGlobals HudGlobals;
 
 struct Body;
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
+struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct Record;
 struct Rider;
+struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
+
+struct Game;
+typedef struct Game Game;
+
 
 struct TransientPlayerDamagePacket;
 struct TransientPlayerDamagePacket {
@@ -121,21 +203,37 @@ struct TransientPlayerDamagePacket {
     int amount;
 };
 
+struct Stats;
+struct Stats {
+    char pad0[0x3C];
+    s16 kills[8];
+};
+
+
+
+
 extern float g_playerMatchCountdownSpriteScale;
 
 
 
 struct Body;
+struct Controller;
 struct Controls;
+struct Ctrl;
 struct Desc;
+struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct Record;
 struct Rider;
+struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 
@@ -150,6 +248,11 @@ typedef struct TransientPlayerDamagePacket TransientPlayerDamagePacket;
 
 struct ViewState;
 typedef struct ViewState ViewState;
+
+struct Root;
+typedef struct Root Root;
+
+
 
 struct CPlayerPool_t;
 extern s32 Playerai_FindHighestScoringPlayerIndex(struct CPlayerPool_t *game);
@@ -170,7 +273,25 @@ union PlayerResourceHandle {
 
 struct CacheResourceBlockView;
 
+struct PlayerWorldActorTables;
+typedef struct PlayerWorldActorTables PlayerWorldActorTables;
+
+
+
+
 extern float g_playerMatchCountdownFractionLimit;
+
+
+
+
+struct Round;
+struct Round {
+    char pad0[0x20];
+    void *players;
+#line 578
+};
+
+
 
 struct SharedPlayer;
 

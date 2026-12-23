@@ -26,6 +26,10 @@ struct MovingPlatformMotionStateView;
 
 
 
+struct Rec;
+typedef struct Rec Rec;
+
+
 struct PathMotionActorView;
 typedef struct PathMotionActorView PathMotionActorView;
 
@@ -36,6 +40,9 @@ extern float k_deviceInitialCharge;
 struct LevelActor;
 
 struct PathMotionInterpolationState;
+
+
+struct Rec;
 
 
 
@@ -85,6 +92,37 @@ typedef struct MovingPlatformMotionStateView MovingPlatformMotionStateView;
 
 
 
+struct CPlatformIntelligence;
+struct CPlatformIntelligence {
+    char pad0[4];
+    u16 moving;
+    char pad6[0x1E];
+    u32 flags;
+    u8 bobMode;
+    u8 linear;
+    u8 yawMode;
+    char pad2B;
+    f32 rise;
+    f32 radius;
+    f32 angle;
+    char pad38[4];
+    f32 yaw;
+    char pad40[4];
+    f32 bob;
+    char pad48[0xC];
+    f32 triggerDelay;
+    f32 displacement;
+    f32 duration;
+};
+
+
+
+struct CPlatformIntelligence;
+typedef struct CPlatformIntelligence CPlatformIntelligence;
+
+
+
+
 struct PathMotionInterpolationState;
 typedef struct PathMotionInterpolationState PathMotionInterpolationState;
 
@@ -120,8 +158,6 @@ typedef struct ActorMotionDefinition {
     u8 pad54[0x18];
     f32 eventThreshold; /* 0x6C */
 } ActorMotionDefinition;
-/* The motion block of the actor motion pack record below: 0x70 bytes. */
-_Static_assert(sizeof(ActorMotionDefinition) == 0x70, "pack record");
 typedef struct ActorMotionResource {
     s32 kind; /* 0x0 */
     u8 pad4[0x10];

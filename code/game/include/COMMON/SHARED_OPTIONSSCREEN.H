@@ -16,9 +16,11 @@ struct Shared_MenuReply {
 };
 typedef struct Shared_MenuObject Shared_MenuObject;
 struct Shared_MenuObject {
+    u8 reservedBeforePlayerSettings[0x1310];
     Shared_PlayerSettingsRecord playerSettings[8];
     u8 reservedWord;
     u8 language;
+    u8 reservedTail[0x2E];
 };
 typedef struct Shared_MenuData Shared_MenuData;
 struct Shared_MenuData {
@@ -84,8 +86,7 @@ struct Shared_MenuContext {
     TrackResourceEntry spec; /* 0x68..0xB3 */
     s32 sequenceEndRequested;
     s32 mode; /* 0xB8 */
-    s32 elementCursor[2]; /* 0xBC: reset to -1 with the sequence context */
-    u32 elementCounters[5];
+    u32 reservedElements[7];
     s32 targetD8;
     s32 resourceDC;
     s32 requestE0;

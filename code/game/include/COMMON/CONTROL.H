@@ -12,6 +12,20 @@ extern void ScenarioSetup_ClearFlagBits(void);
 
 
 
+struct G;
+struct G {
+    char pad0[0x3DC];
+    s32 reservedWord3DC;
+    char pad3E0[0x3EC - 0x3E0];
+    s32 reservedWord;
+    s32 reservedWord1;
+    char pad3F4[0x440 - 0x3F4];
+    s32 reservedWord2;
+    s32 reservedWord3;
+    s32 reservedWord4;
+    void *reservedPointer;
+#line 41
+};
 
 struct ResourceSmpFlickerCreateFlickerWidget;
 
@@ -30,6 +44,8 @@ extern struct Cup g_scenarioCupProgress;
 
 
 
+struct G;
+typedef struct G G;
 
 struct ResourceSmpFlickerCreateFlickerWidget;
 

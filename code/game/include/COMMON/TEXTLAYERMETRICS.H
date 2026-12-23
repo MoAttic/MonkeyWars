@@ -12,6 +12,9 @@ typedef struct CMenu_t CMenu;
 
 struct EntryPakCreateMenuFromParameters;
 
+struct StyledMenuTextPanel;
+typedef struct StyledMenuTextPanel StyledMenuTextPanel;
+
 struct TextLayerMetrics;
 
 struct TextLayerMetrics;
@@ -39,6 +42,24 @@ struct LayeredText {
     int reservedWord5;
 };
 
+struct StyledMenuTextPanel;
+struct StyledMenuTextPanel {
+    s16 selectedIndex;
+    s16 x; /* 0x02 */
+    s16 y; /* 0x04 */
+    char pad6[6];
+    void *entries;
+#line 52
+    s32 count; /* 0x10 */
+    char pad14[0x1C];
+    f32 alpha; /* 0x30 */
+    f32 fade; /* 0x34 */
+    s32 shadowEnabled;
+    s32 shadowClearRequest;
+    void *data;
+#line 59
+};
+
 struct PakMenuInputStateView;
 struct PakMenuInputStateView {
     char pad00[0xB0];
@@ -51,6 +72,7 @@ struct PakMenuInputStateView {
 
 struct CMenu_t;
 struct PakMenuInputStateView;
+struct TablePakUpdateDialogList;
 struct CMenu_t {
     char pad00[0x8];
     s32 handle;
@@ -69,16 +91,40 @@ struct CMenu_t {
 
 
 
+struct TablePakUpdateDialogList {
+    char pad00[0xC];
+    void *handler;
+#line 92
+};
+
+struct ParamsPakAllocateMenu;
 
 struct PakMenuInputStateView;
 typedef struct PakMenuInputStateView PakMenuInputStateView;
 
+struct MenuTemplateParameters;
 
 struct CMenuFontInfo_t;
 
 struct MenuRules;
+struct Outer;
 
+struct Outer;
+
+struct PakMenuChoiceEntry;
 struct MenuRules;
+struct PakMenuChoiceEntry {
+    char pad0[8];
+    s32 flags;
+    char pad0C[4];
+    s8 back[4];
+    char pad14[4];
+    void *target;
+#line 117
+    char pad1C[0xC];
+};
+
+struct PakMenuChoiceEntry;
 struct MenuCursorNavigationView;
 
 struct PreviewWidget;
@@ -109,11 +155,29 @@ struct MenuCharacterPreviewState {
 };
 
 struct MenuCharacterPreviewState;
+struct MenuPreviewSelectionView;
+
+struct PakMenuVirtualNode;
+struct PakMenuVirtualNode {
+    char pad0[0x14];
+    void *vtable;
+#line 157
+    char pad18[0x1B8];
+    void *next;
+#line 159
+};
+
+struct MenuPreviewSelectionView;
+typedef struct MenuPreviewSelectionView MenuPreviewSelectionView;
 
 
+struct PakMenuVirtualNode;
+struct MenuCallbackListOwner;
 
+struct StyledMenuTextEntryView;
+typedef struct StyledMenuTextEntryView StyledMenuTextEntryView;
 
-
+struct ObjectPakDrawMenuCharacter;
 
 
 typedef struct CMenu_t Node_Pak_CountLiveNodes;
@@ -122,7 +186,9 @@ struct CMenuFontInfo_t;
 typedef struct CMenuFontInfo_t CMenuFontInfo;
 
 
+struct MenuCreationParameters;
 
+struct StyledMenuTextEntryView;
 
 struct GamePlayerListView;
 #if defined(__has_include)

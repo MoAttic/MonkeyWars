@@ -7,6 +7,8 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 extern s32 Join_CountOpenPlayerSlots(void);
 
+struct PlayerFrontendCountOpenPlayerSlots;
+typedef struct PlayerFrontendCountOpenPlayerSlots PlayerFrontendCountOpenPlayerSlots;
 
 
 extern s32 Key_FindKeyIndex(s32 key);

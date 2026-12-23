@@ -581,7 +581,7 @@ static const ArchiveFontExport k_prompt_font = {PROMPT_FONT_INDEX, "fonts/prompt
  * line height, at 14 the bank count and at 16 the letter spacing. Any malformed record, a missing palette or a bitmap
  * outside the archive is EILSEQ: nothing is skipped quietly. */
 static int export_archive_font(const ArchiveFontExport *cfg, const char *stage, const uint8_t *rom, size_t size,
-                               InstWriteFile write)
+                               InstWriteFile write, InstFontCapture *capture)
 {
     enum {
         FONT_TABLE_WORD = 2,
@@ -672,10 +672,12 @@ static int export_archive_font(const ArchiveFontExport *cfg, const char *stage, 
 
     const size_t atlas_w = (size_t)COLS * (size_t)cell, atlas_h = (size_t)ROWS * (size_t)cell;
     char fonts_dir[4096], data_dir[4096], path[4096];
-    int bad = snprintf(fonts_dir, sizeof fonts_dir, "%s/fonts", stage) >= (int)sizeof fonts_dir ||
-              snprintf(data_dir, sizeof data_dir, "%s/data", stage) >= (int)sizeof data_dir ||
-              make_dir(fonts_dir) || make_dir(data_dir);
-    for (int bank = 0; !bad && bank < bank_count; ++bank) {
+    /* A capture keeps bank 0 and the metrics in memory: nothing is written, so no folder is made. */
+    int bad = capture ? 0
+                      : snprintf(fonts_dir, sizeof fonts_dir, "%s/fonts", stage) >= (int)sizeof fonts_dir ||
+                            snprintf(data_dir, sizeof data_dir, "%s/data", stage) >= (int)sizeof data_dir ||
+                            make_dir(fonts_dir) || make_dir(data_dir);
+    for (int bank = 0; !bad && bank < (capture ? 1 : bank_count); ++bank) {
         uint8_t *atlas = calloc(atlas_w * atlas_h * 4u, 1u);
         if (!atlas) {
             errno = ENOMEM;
@@ -708,6 +710,13 @@ static int export_archive_font(const ArchiveFontExport *cfg, const char *stage, 
                 }
             }
         }
+        if (capture) {
+            capture->rgba = atlas;
+            capture->width = (uint32_t)atlas_w;
+            capture->height = (uint32_t)atlas_h;
+            memcpy(capture->metrics, metrics, sizeof metrics);
+            return 0;
+        }
         char pack_path[256];
         if (bank == 0)
             bad = snprintf(pack_path, sizeof pack_path, "%s", cfg->png) >= (int)sizeof pack_path;
@@ -729,7 +738,17 @@ int inst_images_export_prompt_font(const char *stage, const uint8_t *rom, size_t
         errno = EINVAL;
         return -1;
     }
-    return export_archive_font(&k_prompt_font, stage, rom, size, write);
+    return export_archive_font(&k_prompt_font, stage, rom, size, write, nullptr);
+}
+
+int inst_images_prompt_font_build(const uint8_t *rom, size_t size, InstFontCapture *capture)
+{
+    if (!rom || !capture) {
+        errno = EINVAL;
+        return -1;
+    }
+    *capture = (InstFontCapture){0};
+    return export_archive_font(&k_prompt_font, nullptr, rom, size, nullptr, capture);
 }
 
 int inst_images_export_menu_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
@@ -738,7 +757,7 @@ int inst_images_export_menu_font(const char *stage, const uint8_t *rom, size_t s
         errno = EINVAL;
         return -1;
     }
-    return export_archive_font(&k_menu_font, stage, rom, size, write);
+    return export_archive_font(&k_menu_font, stage, rom, size, write, nullptr);
 }
 
 int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)

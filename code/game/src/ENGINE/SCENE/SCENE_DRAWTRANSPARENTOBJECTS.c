@@ -104,7 +104,7 @@ void Scene_UpdateActorsAndRoundState(void *world) {
         do {
             void *next_object;
             next_object = ((void *)(uintptr_t)(*objectp));
-            if (*((s32 *)(((LevelActor *)(next_object))->definition)) != object_type) {
+            if (*((s32 *)(((SceneNearestActorView *)(next_object))->kind)) != object_type) {
                 goto first_pass_done;
             }
             object = next_object;

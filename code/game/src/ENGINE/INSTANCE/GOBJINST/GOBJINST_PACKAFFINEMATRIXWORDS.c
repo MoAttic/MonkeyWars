@@ -9,7 +9,6 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/PROPGEOMETRY.H"
-#include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "FX/ACTOR_POSE_ANGLE_TABLE.H"
 #include "particle/GOBJINST_PACKAFFINEMATRIXWORDS.H"
 #include "RENDER/GETPACKSECTION.H"
@@ -25,21 +24,46 @@ extern SpawnedEffectMotionView *Particle_GetLastSpawnedEffect(void *system);
 
 extern f32 Gobjinst_GetActorRadius(FadedActorRenderView *actor);
 
+extern void Ghot_DispatchAttachmentEffects(void *effectAttachments, s32 attachmentsRemaining, void *attachmentMatrices, void *actor, void *attachmentNodes);
+
 
 extern void *g_actorTypeOperations[];
 
 
+/* Applies a blast from a source to a body when an owner is given: the strength comes from the falloff table
+ * g_boneTwistImpulseCurve indexed by the source's remaining charges, times 0.5 and 0.3 and the kind (-2 for kind 5);
+ * the body's reversed velocity is placed in its offset transform, an impulse at the source position is
+ * built by Graphu64_BuildAxisAngleMatrix and applied through Graphu64_MultiplyAffineMatrices, the velocity is restored onto the body, and
+ * the source spends a charge when its owner matches. */
+
+
+
+
+
+
+
+
+extern void CopyMatrix(void *, void *);
+
+extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
+
+extern void TranslateMatrix(void *, f32, f32, f32);
+
+extern void Graphu64_BuildAxisAngleMatrix(f32 *, f32, f32, f32, f32);
+
+extern void Graphu64_MultiplyAffineMatrices(BodyGobjinstApplyBoneTwistImpulse *, f32 *, f32 *);
+
 /* The definition takes the blend as f32, so an s32 here sends the float in the wrong register on x86_64. */
 extern void Graphu64_InterpolateQuaternionArc(void *out, f32 amount, void *firstQuaternion, void *secondQuaternion);
 
-void Gobjinst_SpawnAnimatedModelViewEffect(FadedActorRenderView *actor, ActorRenderSettings *lookup) {
+void Gobjinst_SpawnAnimatedModelViewEffect(FadedActorRenderView *actor, ResourceLookupPointerView *lookup) {
     CVector3 position;
     SpawnedEffectMotionView *effect;
     f32 scale;
     s32 *node;
 
     if (Geometry_GetViewEffect() != 0) {
-        node = GetPackSection(*lookup->view, 2);
+        node = GetPackSection(((void *)(*((void **)(lookup->value)))), 2);
 #line 62
         if ((*node != 0) &&
             (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
@@ -55,6 +79,26 @@ void Gobjinst_SpawnAnimatedModelViewEffect(FadedActorRenderView *actor, ActorRen
             }
         }
     }
+}
+
+void Gobjinst_DispatchAttachmentEffects(void *actor, void *modelPack, s32 attachmentMaskIndex, void *boneMatrices)
+{
+    ActorMatrixPackFlagsView *object = actor;
+  AttachmentEventTableView *attachmentTable;
+  s32 attachmentCount;
+  s32 mask = 1 << attachmentMaskIndex;
+  char *attachmentEntries;
+  if ((object->matrixPackFlags) & mask)
+  {
+    const uint32_t modelKey = Geometry_ModelBlockKey(modelPack);
+    attachmentTable = Geometry_ModelAttachments(modelKey);
+    attachmentCount = attachmentTable != NULL ? attachmentTable->entryCount : 0;
+    if (attachmentCount != 0)
+    {
+      attachmentEntries = &attachmentTable->entries;
+      Ghot_DispatchAttachmentEffects(attachmentEntries, attachmentCount, boneMatrices, actor, Geometry_ModelHitboxes(modelKey));
+    }
+  }
 }
 
 void *Gobjinst_GetActorTypeEntry(char *actorStorage)
@@ -94,6 +138,42 @@ void *Gobjinst_GetActorTypeEntry(char *actorStorage)
         }
     }
     return ((void *)(g_actorTypeOperations[type]));
+}
+
+void Gobjinst_ApplyBoneTwistImpulse(s32 unused, BoneTwistSourceView *source, BodyGobjinstApplyBoneTwistImpulse *body, s32 owner, s32 kind) {
+    CVector3 velocity;
+    CVector3 position;
+    f32 impulse[16];
+    f32 transform[16];
+    f32 strength;
+    f32 reverse;
+    f32 multiplier;
+
+    if (owner == 0) {
+        return;
+    }
+    velocity.x = body->velocity.x;
+    velocity.y = body->velocity.y;
+    velocity.z = body->velocity.z;
+    position = source->position;
+    strength = g_boneTwistImpulseCurve[25 - source->charges] * 0.5f;
+    strength *= 0.3f;
+    if (kind == 5) {
+        strength *= -2.0f;
+    } else {
+        strength *= kind;
+    }
+    CopyMatrix(transform, body);
+    reverse = -1.0f;
+    Graphu64_ScaleVector(&velocity, &velocity, reverse);
+    TranslateMatrix(transform, velocity.x, velocity.y, velocity.z);
+    Graphu64_BuildAxisAngleMatrix(impulse, strength, position.x, position.y, position.z);
+    Graphu64_MultiplyAffineMatrices(body, transform, impulse);
+    Graphu64_ScaleVector(&velocity, &velocity, reverse);
+    TranslateMatrix(body, velocity.x, velocity.y, velocity.z);
+    if (source->owner == owner) {
+        source->charges--;
+    }
 }
 
 /** Lerp a 3-component vector: out = a + t * (b - a). */

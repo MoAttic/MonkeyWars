@@ -18,7 +18,10 @@ struct Shared_PlayerSettingsRecord {
     u16 killsNormal[8]; /* +0x2C: normal kills by opponent slot */
     u16 deathsNormal[8]; /* +0x3C: normal deaths by opponent slot */
     u8 weapons[22]; /* +0x4C: owned flag per weapon id (results weapon menu) */
-    u8 loadout[22]; /* +0x62: loadout value per weapon id */
+    union {
+        u8 loadout[22]; /* +0x62: loadout value per weapon id */
+        char pad62[22]; /* the same bytes for the readers Stage 5B converts */
+    };
     u8 enabled; /* +0x78: Frontend_ApplyModeChoice ROM joining-player stores */
     u8 yawSensitivity; /* +0x79: yaw sensitivity option */
     u8 sensitivity; /* +0x7A: sensitivity option */

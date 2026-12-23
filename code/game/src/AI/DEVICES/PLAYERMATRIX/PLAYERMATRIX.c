@@ -1,6 +1,5 @@
 #include "COMMON/LIBSN_AND_RESIDENT_CALLBACKS.H"
 #include "COMMON/REC.H"
-#include "COMMON/LISTHEADER.H"
 #include "RENDER/MOVINGAI.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
@@ -76,7 +75,7 @@ void PlayerMatrix_UpdateTriggeredMotion(SharedPlayer *mover, Dest *rider) {
 }
 
 void PlayerMatrix_ClearUnsupportedOpenFlag(void *actor, s32 *stateFlags) {
-    if (!((((LevelActor *) (((s8 *)(((LevelActor *) actor)->definition))))->motionState) & 0x40)) {
+    if (!((((LevelActor *) (((s8 *)(((struct ActorDefinitionPointerView *) ((s8 *) actor))->definition))))->motionState) & 0x40)) {
 #line 78
         *stateFlags &= 0xFFFEFFFF;
     }
@@ -167,7 +166,7 @@ void PlayerMatrix_AdvanceOpening(void *object, void *state) {
 }
 
 void PlayerMatrix_ClearUnsupportedCloseFlag(void *actor, s32 *stateFlags) {
-    if (!((((LevelActor *) (((s8 *)(((LevelActor *) actor)->definition))))->motionState) & 0x80)) {
+    if (!((((LevelActor *) (((s8 *)(((struct ActorDefinitionPointerView *) ((s8 *) actor))->definition))))->motionState) & 0x80)) {
 #line 165
         *stateFlags &= 0xFFFDFFFF;
     }
@@ -268,8 +267,8 @@ void PlayerMatrix_ActivateMotion(LevelActor *actor) {
 }
 
 void PlayerMatrix_EnableEventActor(void *event) {
-    Trigger *trigger = event;
-    Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 1);
+    ActorMotionEvent *actorMotionEvent = event;
+    Scene_SetLevelActorStateBit(&g_world, actorMotionEvent->id, actorMotionEvent->key, 1);
 }
 
 void PlayerMatrix_DeactivateMotion(LevelActor *actor) {
@@ -278,8 +277,8 @@ void PlayerMatrix_DeactivateMotion(LevelActor *actor) {
 }
 
 void PlayerMatrix_DisableEventActor(void *event) {
-    Trigger *trigger = event;
-    Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 0);
+    ActorMotionEvent *actorMotionEvent = event;
+    Scene_SetLevelActorStateBit(&g_world, actorMotionEvent->id, actorMotionEvent->key, 0);
 }
 
 /** Set flags 0x2100 in the word at offset 0x100. */

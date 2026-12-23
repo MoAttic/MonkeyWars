@@ -14,8 +14,10 @@
 struct Heap g_runtimeHeap;
 
 /* Every block carries one header of sizeof(HeapArenaBlock) bytes, 48 on a 64 bit host and 32 on the cartridge, and every
- * block size is a multiple of 16, and the payload starts right after the header. */
+ * block size is a multiple of 16. The header and the allocation header share one layout (HeapAllocationBlock reads the
+ * same bytes as HeapArenaBlock), so the two views agree on where the payload starts. */
 #define HEAP_ALIGNMENT 16
+_Static_assert(sizeof(HeapArenaBlock) == offsetof(HeapAllocationBlock, data), "both heap block views start the payload together");
 _Static_assert(sizeof(HeapArenaBlock) % HEAP_ALIGNMENT == 0, "a heap block header keeps the payload aligned");
 
 /* The size a request occupies: its header plus its bytes, rounded up to the alignment. */
@@ -191,22 +193,22 @@ merge:
    first 16-byte boundary covering the rest rounded down to 16 bytes, less one block header, and
    points the free list at that block when it has room. */
 void Heap_InitializeArena(struct Heap *heap, char *start, s32 size) {
-    HeapArenaBlock *block;
-    const s32 header = (s32)sizeof(HeapArenaBlock);
+    struct HeapAllocationBlock *block;
+    const s32 header = (s32)offsetof(HeapAllocationBlock, data);
 
     heap->start = start;
     heap->end = start + size;
-    block = (HeapArenaBlock *)(((uintptr_t)start + (HEAP_ALIGNMENT - 1)) & ~(uintptr_t)(HEAP_ALIGNMENT - 1));
+    block = (struct HeapAllocationBlock *)(((uintptr_t)start + (HEAP_ALIGNMENT - 1)) & ~(uintptr_t)(HEAP_ALIGNMENT - 1));
     size -= (s32)((char *)block - start);
     size &= ~(HEAP_ALIGNMENT - 1);
+    block->nextFree = NULL;
+    block->prevFree = NULL;
     block->next = NULL;
     block->prev = NULL;
-    block->next_phys = NULL;
-    block->prev_phys = NULL;
-    block->offset = header;
-    block->size = size - header;
+    block->size = (u32)header;
+    block->free = (u32)(size - header);
     heap->first = block;
-    if (block->size != 0) {
+    if (block->free != 0) {
         heap->last = block;
         heap->free = block;
     } else {
@@ -221,52 +223,52 @@ void Heap_InitializeArena(struct Heap *heap, char *start, s32 size) {
  * the new block is linked after it in address order, and its data pointer is returned (NULL when nothing
  * fits). */
 void *Heap_AllocateFromFront(HeapFreeBlockList *heap, s32 request) {
-    HeapArenaBlock *block;
-    HeapArenaBlock *split;
+    HeapAllocationBlock *block;
+    HeapAllocationBlock *split;
     u32 size;
 
     size = (u32)block_bytes(request);
-    for (block = (HeapArenaBlock *)heap->free; block != NULL; block = (HeapArenaBlock *)block->next) {
-        if ((u32)block->size >= size) {
-            split = (HeapArenaBlock *)((u8 *)block + block->offset);
-            split->offset = (s32)size;
-            split->size = (s32)((u32)block->size - size);
-            if (split->size != 0) {
-                split->prev = block;
-                split->next = block->next;
-                if (block->next != NULL) {
-                    ((HeapArenaBlock *)split->next)->prev = split;
+    for (block = (HeapAllocationBlock *)heap->free; block != NULL; block = (HeapAllocationBlock *)block->nextFree) {
+        if (block->free >= size) {
+            split = (HeapAllocationBlock *)((u8 *)block + block->size);
+            split->size = size;
+            split->free = block->free - size;
+            if (split->free != 0) {
+                split->prevFree = block;
+                split->nextFree = block->nextFree;
+                if (block->nextFree != NULL) {
+                    ((HeapAllocationBlock *)split->nextFree)->prevFree = split;
                 }
-                block->next = split;
+                block->nextFree = split;
                 if (heap->last == (void *)block) {
                     heap->last = split;
                 }
             } else {
-                split->prev = NULL;
-                split->next = NULL;
+                split->prevFree = NULL;
+                split->nextFree = NULL;
             }
-            block->size = 0;
-            if (block->prev != NULL) {
-                ((HeapArenaBlock *)block->prev)->next = block->next;
+            block->free = 0;
+            if (block->prevFree != NULL) {
+                ((HeapAllocationBlock *)block->prevFree)->nextFree = block->nextFree;
             }
-            if (block->next != NULL) {
-                ((HeapArenaBlock *)block->next)->prev = block->prev;
+            if (block->nextFree != NULL) {
+                ((HeapAllocationBlock *)block->nextFree)->prevFree = block->prevFree;
             }
             if (heap->free == (void *)block) {
-                heap->free = block->next;
+                heap->free = block->nextFree;
             }
             if (heap->last == (void *)block) {
-                heap->last = block->next != NULL ? block->next : block->prev;
+                heap->last = block->nextFree != NULL ? block->nextFree : block->prevFree;
             }
-            block->prev = NULL;
-            block->next = NULL;
-            split->prev_phys = block;
-            split->next_phys = block->next_phys;
-            if (block->next_phys != NULL) {
-                ((HeapArenaBlock *)split->next_phys)->prev_phys = split;
+            block->prevFree = NULL;
+            block->nextFree = NULL;
+            split->prev = block;
+            split->next = block->next;
+            if (block->next != NULL) {
+                ((HeapAllocationBlock *)split->next)->prev = split;
             }
-            block->next_phys = split;
-            return (u8 *)split + sizeof(HeapArenaBlock);
+            block->next = split;
+            return split->data;
         }
     }
     return NULL;
@@ -275,42 +277,42 @@ void *Heap_AllocateFromFront(HeapFreeBlockList *heap, s32 request) {
 /* Allocates from the top of a heap's free space with a first-fit search of its free list: the request plus the block header is rounded up to 16 bytes and carved from the end of the found block's free space. The found block leaves the free list once its free space is used up, the new block is linked after it in address order, and its data pointer is returned (NULL when nothing fits). */
 void *Heap_AllocateFromBack(HeapFreeBlockList *heap, s32 request)
 {
-    HeapArenaBlock *block;
-    HeapArenaBlock *split;
+    HeapAllocationBlock *block;
+    HeapAllocationBlock *split;
     u32 size;
 
     size = (u32)block_bytes(request);
-    for (block = (HeapArenaBlock *)heap->last; block != NULL; block = (HeapArenaBlock *)block->prev) {
-        if ((u32)block->size >= size) {
-            split = (HeapArenaBlock *)((u8 *)block + (u32)block->offset + (u32)block->size - size);
-            split->offset = (s32)size;
-            split->size = 0;
-            block->size = (s32)((u32)block->size - size);
-            split->next = NULL;
-            split->prev = NULL;
-            if (block->size == 0) {
-                if (block->prev != NULL) {
-                    ((HeapArenaBlock *)block->prev)->next = block->next;
+    for (block = (HeapAllocationBlock *)heap->last; block != NULL; block = (HeapAllocationBlock *)block->prevFree) {
+        if (block->free >= size) {
+            split = (HeapAllocationBlock *)((u8 *)block + block->size + block->free - size);
+            split->size = size;
+            split->free = 0;
+            block->free -= size;
+            split->nextFree = NULL;
+            split->prevFree = NULL;
+            if (block->free == 0) {
+                if (block->prevFree != NULL) {
+                    ((HeapAllocationBlock *)block->prevFree)->nextFree = block->nextFree;
                 }
-                if (block->next != NULL) {
-                    ((HeapArenaBlock *)block->next)->prev = block->prev;
+                if (block->nextFree != NULL) {
+                    ((HeapAllocationBlock *)block->nextFree)->prevFree = block->prevFree;
                 }
                 if (heap->free == (void *)block) {
-                    heap->free = block->next;
+                    heap->free = block->nextFree;
                 }
                 if (heap->last == (void *)block) {
-                    heap->last = block->next != NULL ? block->next : block->prev;
+                    heap->last = block->nextFree != NULL ? block->nextFree : block->prevFree;
                 }
-                block->prev = NULL;
-                block->next = NULL;
+                block->prevFree = NULL;
+                block->nextFree = NULL;
             }
-            split->prev_phys = block;
-            split->next_phys = block->next_phys;
-            if (block->next_phys != NULL) {
-                ((HeapArenaBlock *)split->next_phys)->prev_phys = split;
+            split->prev = block;
+            split->next = block->next;
+            if (block->next != NULL) {
+                ((HeapAllocationBlock *)split->next)->prev = split;
             }
-            block->next_phys = split;
-            return (u8 *)split + sizeof(HeapArenaBlock);
+            block->next = split;
+            return split->data;
         }
     }
     return NULL;

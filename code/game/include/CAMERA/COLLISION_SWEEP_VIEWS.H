@@ -10,7 +10,23 @@ struct UnicolMotionSettings {
     s32 flags;
     u8 ground_behavior;
     u8 instance_behavior;
+    u8 pad[2];
     s32 w[5];
+};
+struct Group {
+    void *lead;
+#line 29
+    char pad4[0x24];
+    char members[1];
+};
+struct VectorPair {
+    CVector3 first;
+    CVector3 second;
+    char pad[8];
+};
+struct Access_s8_E6 {
+    char pad[0xE6];
+    s8 field;
 };
 extern s32 CCollision_TraceActorMotion(ActorMotion *object);
 extern void CCollision_SetSweepRange(ActorMotion *range, f32 low, float mid, f32 high, f32 extra);

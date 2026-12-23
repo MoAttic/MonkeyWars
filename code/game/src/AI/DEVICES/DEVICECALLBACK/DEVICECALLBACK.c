@@ -25,10 +25,10 @@ extern void Geometry_QueueModelInstance(void **, void *, s32, void *, void *, s3
 
 extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 
-void Device_RespondToActivation(LevelActor *actor, void *responseContext) {
+void Device_RespondToActivation(Obj54E0 *actor, void *responseContext) {
     Rec54E0 *rec;
 
-    rec = &((Hold54E0 *)(actor->definition))->r;
+    rec = &((Hold54E0 *)(actor->holder))->r;
 #line 31
     actor->flags = actor->flags & 0xFFFEFFFF;
     Link_DispatchActorLinks(actor, 0x40000, actor);
@@ -38,12 +38,10 @@ void Device_RespondToActivation(LevelActor *actor, void *responseContext) {
     }
     if (g_world.mode == 4) {
         if (rec->soundIdWord.whole != -1) {
-            G_SoundAt(rec->soundIdWord.half.id, actor->position0, -1);
+            G_SoundAt(rec->soundIdWord.half.id, actor->pos.v, -1);
         }
         if (rec->spawnEffectKind != -1) {
-            Triple effectPosition;
-            __builtin_memcpy(&effectPosition, &actor->position0, sizeof effectPosition);
-            Barrel_SpawnActorEffect(actor, rec->spawnEffectKind, effectPosition, 0);
+            Barrel_SpawnActorEffect(actor, rec->spawnEffectKind, actor->pos.t, 0);
         }
         Barrel_SpawnFlaggedEffects(actor, responseContext, 8, rec->primaryEffectMask, rec->secondaryEffectMask);
     }

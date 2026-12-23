@@ -1,5 +1,4 @@
 #include "COMMON/ITEMRECAT20V1.H"
-#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/FIELD_VEC_B0.H"
 #include "TYPES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -47,7 +46,7 @@ s32 Barrel_GetImpactSlot(void *actorObject)
                 }
                 audio = &g_gameSettings.counters;
                 if (audio->enabled != 0 &&
-                    (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record)))->character == 11 &&
+                    (((struct PlayerCharacterKindView *)(((SharedPlayer *)actor)->record)))->characterKind == 11 &&
 #line 49
                     audio->m_nBastilleShield > 0) {
                     return 9;

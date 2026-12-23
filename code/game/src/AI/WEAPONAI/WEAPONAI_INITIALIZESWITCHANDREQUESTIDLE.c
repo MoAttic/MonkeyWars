@@ -111,7 +111,7 @@ s32 Weaponai_CanStartFiring(void *owner, void *slot) {
     WeaponSlot *weaponSlot = (WeaponSlot *)slot;
     SharedPlayer *player = ((SharedPlayer *)(weaponOwner->behavior.animation));
     if (weaponSlot->delay > 0.0f || !Player_HasAmmoForMode(player, player->selectedWeapon)) return 0;
-    if ((((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled == 1 && g_gameSettings.counters.m_bFragTagOn != 0) || player->jumpCooldown > 0.0f || player->locked != 0) return 0;
+    if ((((WeaponStatus *)(player->record))->flag8F == 1 && g_gameSettings.counters.m_bFragTagOn != 0) || player->jumpCooldown > 0.0f || player->locked != 0) return 0;
 #line 110
     switch ((s16)(player->selectedWeapon - 1)) {
     case 10:

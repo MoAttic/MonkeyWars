@@ -1,6 +1,4 @@
 #include <math.h>
-#include "COMMON/GAMEPLAY_SETTINGS.H"
-#include "COMMON/ACTOR_DEFINITION.H"
 #include "AI/SHARED_PICKUPGOALNODE.H"
 #include "include_asm.h"
 #include "COMMON/WORLD.H"
@@ -122,12 +120,12 @@ void *Playerai_GetRouteCursorNextPoint(Cursor *cursor) {
 }
 
 /** Initialize the compact state record to its default values. */
-void Playerai_InitializeCompactAnimationState(ActorDefinitionHeader *record) {
-    record->gate = 1;
-    record->kind = 0;
-    record->character = 0;
-    record->first = 0;
-    record->send = -1;
+void Playerai_InitializeCompactAnimationState(CompactAnimationState *record) {
+    record->active = 1;
+    record->state = 0;
+    record->cursor = 0;
+    record->flags = 0;
+    record->clip = -1;
 }
 
 void Playerai_EmptyWeaponEffectHook(void *effect, void *player) {
@@ -213,22 +211,22 @@ void Player_PostKillMessages(SharedPlayer *a,SharedPlayer *b,Shared_ReactionInte
     Shared_Game *settings = &g_gameSettings;
     if (!settings->local) return;
     if (a!=b) {
-        if (!((Shared_PlayerSettingsRecord *)(a->record))->fragTagEnabled) return;
+        if (!((Shared_ReactionStatistics *)(a->record))->isHuman) return;
         if (g_gameSettings.counters.m_bFragTagOn) {
-            Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_tagKillerMessage, settings), (char *)((Shared_PlayerSettingsRecord *)(b->record))->name);
+            Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_tagKillerMessage, settings), ((Shared_ReactionStatistics *)(b->record))->name);
             if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(a->view)),killMessage(a),1.5f);
             nextMessage(&a->messageNext);
-            Player_ComposeKillLine(killMessage(b), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_tagVictimMessage, settings), (char *)((Shared_PlayerSettingsRecord *)(a->record))->name);
+            Player_ComposeKillLine(killMessage(b), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_tagVictimMessage, settings), ((Shared_ReactionStatistics *)(a->record))->name);
             if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(b->view)),killMessage(b),1.5f);
         } else {
             if (!g_gameSettings.counters.m_bCTFOn) return;
-            Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_captureFlagKillerMessage, settings), (char *)((Shared_PlayerSettingsRecord *)(b->record))->name);
+            Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_captureFlagKillerMessage, settings), ((Shared_ReactionStatistics *)(b->record))->name);
             if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(a->view)),killMessage(a),1.5f);
             nextMessage(&a->messageNext);
             CopyString(killMessage(a), reactionText(&g_captureFlagKillerFollowupMessage, settings));
             if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(a->view)),killMessage(a),1.5f);
             nextMessage(&a->messageNext);
-            Player_ComposeKillLine(killMessage(b), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_tagVictimMessage, settings), (char *)((Shared_PlayerSettingsRecord *)(a->record))->name);
+            Player_ComposeKillLine(killMessage(b), PLAYER_KILL_MESSAGE_SIZE, reactionText(&g_tagVictimMessage, settings), ((Shared_ReactionStatistics *)(a->record))->name);
             if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(b->view)),killMessage(b),1.5f);
             nextMessage(&b->messageNext);
             CopyString(killMessage(b), reactionText(&g_captureFlagVictimFollowupMessage, settings));
@@ -289,19 +287,19 @@ void Playerai_ApplyDamagePacket(SharedPlayer *attacker, void *damageState, struc
     struct Shared_ReactionAttribution *attributionSource;
     SharedPlayer *attributed_actor;
     s32 projectile_present;
-    Shared_PlayerSettingsRecord *victimKillStatistics;
-    Shared_PlayerSettingsRecord *killerTeamStatistics;
+    struct Shared_ReactionStatistics *victimKillStatistics;
+    struct Shared_ReactionStatistics *killerTeamStatistics;
     const Shared_Surface *sourceFlags;
     struct Shared_ReactionObjectStatistics *actorStatisticsNode;
 
-    Shared_PlayerSettingsRecord *suicideStatistics;
-    Shared_PlayerSettingsRecord *suicideScoreStatistics;
-    Shared_PlayerSettingsRecord *victimDeathStatistics;
-    Shared_PlayerSettingsRecord *specialKillStatistics;
-    Shared_PlayerSettingsRecord *specialScoreStatistics;
-    Shared_PlayerSettingsRecord *killerScoreStatistics;
-    Shared_PlayerSettingsRecord *specialHitStatistics;
-    Shared_PlayerSettingsRecord *countedDeathStatistics;
+    struct Shared_ReactionStatistics *suicideStatistics;
+    struct Shared_ReactionStatistics *suicideScoreStatistics;
+    struct Shared_ReactionStatistics *victimDeathStatistics;
+    struct Shared_ReactionStatistics *specialKillStatistics;
+    struct Shared_ReactionStatistics *specialScoreStatistics;
+    struct Shared_ReactionStatistics *killerScoreStatistics;
+    struct Shared_ReactionStatistics *specialHitStatistics;
+    struct Shared_ReactionStatistics *countedDeathStatistics;
 
     creditedPlayer = 0;
     kind = -1;
@@ -442,7 +440,7 @@ block_47:
                             if (((projectileType == 1003) || (projectileType == 1046)) && (wasAlive != 0) && (Playerai_IsPlayerInactive(damagedPlayer) != 0)) {
                                 specialHitStatistics = ((void *)(creditedPlayer->record));
 #line 449
-                                specialHitStatistics->rewardStatistic = (u16) (specialHitStatistics->rewardStatistic + 1);
+                                specialHitStatistics->special_hits = (u16) (specialHitStatistics->special_hits + 1);
                             }
                             facingSine = sinf(attacker->actor.yaw);
                             sourceForwardProjection = ((damagedPlayer->actor.position0.x - reaction_source->positionX) * -facingSine) + ((damagedPlayer->actor.position0.z - reaction_source->positionZ) * -cosf(attacker->actor.yaw));
@@ -522,19 +520,19 @@ block_88:
                             killerPlayerIndex = Player_GetPlayerIndex(&g_gameSession.menu[0], creditedPlayer);
                             victimKillStatistics = ((void *)(damagedPlayer->record));
 #line 522
-                            if ((victimKillStatistics->fragTagEnabled == 1) && ((g_gameSettings.counters.m_bFragTagOn) != 0)) {
-                                victimKillStatistics->killsSpecial[killerPlayerIndex]++;
+                            if ((victimKillStatistics->isHuman == 1) && ((g_gameSettings.counters.m_bFragTagOn) != 0)) {
+                                victimKillStatistics->kills_special[killerPlayerIndex]++;
                             } else {
-                                ((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->killsNormal[killerPlayerIndex]++;
+                                ((Shared_ReactionStatistics *)(damagedPlayer->record))->kills_normal[killerPlayerIndex]++;
 #line 526
                             }
                             victimPlayerIndex = Player_GetPlayerIndex(&g_gameSession.menu[0], damagedPlayer);
-                            if ((((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->fragTagEnabled == 1) && ((g_gameSettings.counters.m_bFragTagOn) != 0)) {
+                            if ((((Shared_ReactionStatistics *)(damagedPlayer->record))->isHuman == 1) && ((g_gameSettings.counters.m_bFragTagOn) != 0)) {
 #line 529
-                                ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->deathsSpecial[victimPlayerIndex]++;
+                                ((Shared_ReactionStatistics *)(creditedPlayer->record))->deaths_special[victimPlayerIndex]++;
 #line 530
                             } else {
-                                ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->deathsNormal[victimPlayerIndex]++;
+                                ((Shared_ReactionStatistics *)(creditedPlayer->record))->deaths_normal[victimPlayerIndex]++;
 #line 532
                             }
                             Player_PostKillMessages(damagedPlayer, creditedPlayer, packet);
@@ -559,14 +557,14 @@ block_88:
                             if (killerPlayerIndex == victimPlayerIndex) {
                                 suicideStatistics = ((void *)(damagedPlayer->record));
 #line 552
-                                suicideStatistics->total = (u16) (suicideStatistics->total + 1);
+                                suicideStatistics->deaths_self = (u16) (suicideStatistics->deaths_self + 1);
                                 suicideScoreStatistics = ((void *)(damagedPlayer->record));
 #line 554
                                 statisticsValue = suicideScoreStatistics->score - 1;
                                 suicideScoreStatistics->score = (u16) statisticsValue;
                                 statisticsValue = g_teamScoringEnabled;
                                 if (statisticsValue != 0) {
-                                    suicideTeam = ((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank;
+                                    suicideTeam = ((Shared_ReactionStatistics *)(damagedPlayer->record))->team;
 #line 559
 
                                     if (suicideTeam >= 0) {
@@ -586,30 +584,30 @@ block_88:
                             } else {
                                 victimDeathStatistics = ((void *)(damagedPlayer->record));
 #line 576
-                                victimDeathStatistics->unknown02 = (u16) (victimDeathStatistics->unknown02 + 1);
+                                victimDeathStatistics->deaths_other = (u16) (victimDeathStatistics->deaths_other + 1);
                                 actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, ((Shared_ReactionPlayerRecord *)(damagedPlayer->aiController))->searchNodeKey);
 #line 578
                                 actorStatisticsNode->primaryReactionCount = (s32) (actorStatisticsNode->primaryReactionCount + 1);
                                 actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, ((Shared_ReactionPlayerRecord *)(creditedPlayer->aiController))->searchNodeKey);
 #line 580
                                 actorStatisticsNode->secondaryReactionCount = (s32) (actorStatisticsNode->secondaryReactionCount + 1);
-                                if (((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->fragTagEnabled == 1) {
+                                if (((Shared_ReactionStatistics *)(damagedPlayer->record))->isHuman == 1) {
 #line 582
                                     if (g_matchRoundCounters.m_bFragTagOn != 0) {
                                         specialKillStatistics = ((void *)(creditedPlayer->record));
 #line 584
                                         ((creditedPlayer->lastCountRuleVictim) = (damagedPlayer));
 #line 585
-                                        specialKillStatistics->resultScore = (u16) (specialKillStatistics->resultScore + 1);
+                                        specialKillStatistics->special_kills = (u16) (specialKillStatistics->special_kills + 1);
                                         specialScoreStatistics = ((void *)(creditedPlayer->record));
 #line 587
                                         statisticsValue = specialScoreStatistics->score + 1;
                                         specialScoreStatistics->score = (u16) statisticsValue;
                                         statisticsValue = g_teamScoringEnabled;
                                         if (statisticsValue != 0) {
-                                            specialKillerTeam = ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->rank;
+                                            specialKillerTeam = ((Shared_ReactionStatistics *)(creditedPlayer->record))->team;
 #line 592
-                                            score_owner_6 = ((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank;
+                                            score_owner_6 = ((Shared_ReactionStatistics *)(damagedPlayer->record))->team;
 #line 593
 
                                             if (specialKillerTeam >= 0) {
@@ -637,7 +635,7 @@ block_124:
                                     if (g_teamScoringEnabled != 0) {
                                         killerTeamStatistics = ((void *)(creditedPlayer->record));
 #line 617
-                                        if (killerTeamStatistics->rank == ((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank) {
+                                        if (killerTeamStatistics->team == ((Shared_ReactionStatistics *)(damagedPlayer->record))->team) {
 #line 618
                                             killerTeamStatistics->score = (u16) (killerTeamStatistics->score - 1);
                                         } else {
@@ -649,9 +647,9 @@ block_124:
                                         killerScoreStatistics->score = (u16) (killerScoreStatistics->score + 1);
                                     }
                                     if (g_teamScoringEnabled != 0) {
-                                        killerTeam = ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->rank;
+                                        killerTeam = ((Shared_ReactionStatistics *)(creditedPlayer->record))->team;
 #line 628
-                                        score_owner_8 = ((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank;
+                                        score_owner_8 = ((Shared_ReactionStatistics *)(damagedPlayer->record))->team;
 #line 629
 
                                         if (killerTeam >= 0) {
@@ -709,7 +707,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, void *animationContext, D
         else g_menuModelFillColor[3] = (u8)((struct GameplayCamera *)(player->view))->fadeState;
 #line 681
         g_menuModelFillColor[4] = 128.0f;
-        if (g_matchRoundCounters.m_bFragTagOn && ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(&g_matchRoundCounters);
+        if (g_matchRoundCounters.m_bFragTagOn && ((FragTagProfileFlagView *)(player->record))->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(&g_matchRoundCounters);
 #line 683
         else actor->team = (u8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 684
@@ -720,7 +718,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, void *animationContext, D
         if (temporaryFlag) player->fxFlags &= ~0x8000;
         if ((u32)(player->slot - 17) < 2) return;
     if (player->slot == 15) return;
-    if (((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled && g_gameSettings.counters.m_bFragTagOn) return;
+    if (((FragTagProfileFlagView *)(player->record))->fragTagEnabled && g_gameSettings.counters.m_bFragTagOn) return;
 #line 691
     if (player->health == 0) return;
     if (player->actor.type == g_fragTagModelId) return;
@@ -731,14 +729,14 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, void *animationContext, D
         goto weapon;
     } else {
         if (g_gameSettings.local) {
-            if (((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled && g_gameSettings.counters.m_bFragTagOn && player->health == 0) return;
+            if (((FragTagProfileFlagView *)(player->record))->fragTagEnabled && g_gameSettings.counters.m_bFragTagOn && player->health == 0) return;
 #line 701
             if (g_gameSettings.local && (player->roundResetWordB || player->actor.type == g_playerDeathEffectModelIds[0]) &&
                 player->health == 0) return;
         }
         if (player->fxFlags & 0x20) Player_DrawTintedPlayer(actor, animationContext, context);
         else {
-            if (g_matchRoundCounters.m_bFragTagOn && ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(&g_matchRoundCounters);
+            if (g_matchRoundCounters.m_bFragTagOn && ((FragTagProfileFlagView *)(player->record))->fragTagEnabled) actor->team = MatchRules_GetFragTagPalette(&g_matchRoundCounters);
 #line 707
             else actor->team = (u8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 708
@@ -755,7 +753,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, void *animationContext, D
     }
     if ((u32)(player->slot - 17) < 2) return;
     if (player->slot == 15) return;
-    if (((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled && g_gameSettings.counters.m_bFragTagOn) return;
+    if (((FragTagProfileFlagView *)(player->record))->fragTagEnabled && g_gameSettings.counters.m_bFragTagOn) return;
 #line 720
     if (player->health == 0) return;
     if (player->actor.type == g_fragTagModelId) return;
@@ -868,7 +866,7 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
     player->bump = zero;
     player->surfaced = zero;
     player->collisionState = 0;
-    (((Shared_PlayerSettingsRecord *)(player->record)))->counted = 0;
+    (((struct PlayerControllerResetStateView *)(player->record)))->state = 0;
 #line 839
     player->lift = zero;
     player->score = 0;
@@ -1021,7 +1019,7 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
     game = &g_gameSettings;
     if (game->local == 1 && ((uintptr_t)(actor->actor.definition))!= 0) {
 #line 980
-        if (game->fragTagEnabled == 0 || ((Shared_PlayerSettingsRecord *)(actor->record))->fragTagEnabled == 0) {
+        if (game->fragTagEnabled == 0 || ((AiProfile *)(actor->record))->bonus == 0) {
 #line 981
             for (j = 1; j < 22; j++) {
                 actor->slots[j].kind = 0;
@@ -1061,7 +1059,7 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
         actor->selectedWeapon = 17;
         actor->queuedAction = 17;
         actor->lastAction = 17;
-    } else if (g_gameSettings.counters.m_bFragTagOn != 0 && ((Shared_PlayerSettingsRecord *)(actor->record))->fragTagEnabled != 0) {
+    } else if (g_gameSettings.counters.m_bFragTagOn != 0 && ((AiProfile *)(actor->record))->bonus != 0) {
 #line 1019
         actor->selectedWeapon = 0;
         actor->requestedWeapon = 0;

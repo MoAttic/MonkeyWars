@@ -14,7 +14,7 @@ extern void ReselectCloseAttack(void *);
 
 s32 Scaled_SetBehaviourState(void *, s32);
 
-s32 Reselect_ChooseWeightedAttackBehavior(WeightSource *);
+s32 Reselect_ChooseWeightedAttackBehavior(void *);
 
 /* The original MIPS preserves a0 for either close-attack update. */
 s32 UpdateCloseAttack(void *brainAddress) {
@@ -25,15 +25,16 @@ s32 UpdateCloseAttack(void *brainAddress) {
             ReselectCloseAttack(brainAddress);
             return 1;
         }
-        Attack_SelectWeightedAttackBehavior(brain);
+        Attack_SelectWeightedAttackBehavior(brainAddress);
         return 1;
     }
     return 1;
 }
 
-void Attack_SelectWeightedAttackBehavior(struct AiController *brain) {
+void Attack_SelectWeightedAttackBehavior(void *brainAddress) {
     s32 selectedBehavior;
-    selectedBehavior = Reselect_ChooseWeightedAttackBehavior((WeightSource *)((SharedPlayer *)brain->player)->actor.definition);
-    brain->combat = selectedBehavior;
-    Scaled_SetBehaviourState(brain, selectedBehavior);
+    selectedBehavior = Reselect_ChooseWeightedAttackBehavior(((void *)((((struct AttackBehaviorDefinitionView *) (((s8 *)(((struct WeightedAttackSelectionBrainView *) ((s8 *) brainAddress))->actor))))->attackDefinitionAddress) + ((char *)&((ActorDefinitionHeader *)0)->flags - (char *)0))));
+#line 36
+    (((struct WeightedAttackSelectionBrainView *) ((s8 *) brainAddress))->selectedBehavior) = selectedBehavior;
+    Scaled_SetBehaviourState(brainAddress, selectedBehavior);
 }

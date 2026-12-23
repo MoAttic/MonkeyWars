@@ -20,6 +20,15 @@ struct Shared_Model {
 #include "COMMON/SHARED_SCRATCH.H"
 
 
+typedef struct Shared_StateInfo Shared_StateInfo;
+struct Shared_StateInfo {
+    s32 reservedWord; /* +0x0: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
+    void *update;
+#line 24
+    void *flags;
+#line 25
+    s32 pad0C[3]; /* +0xC: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
+};
 
 
 typedef struct Shared_Surface Shared_Surface;
@@ -93,6 +102,13 @@ struct Shared_Profile {
 };
 
 
+typedef struct Shared_Hud Shared_Hud;
+struct Shared_Hud {
+    char pad0[0x120];
+    s32 score; /* +0x120: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
+    u16 pad124; /* +0x124: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
+    u16 bonus; /* +0x126: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
+};
 
 
 typedef struct Shared_Shadow Shared_Shadow;
@@ -102,6 +118,11 @@ struct Shared_Shadow {
 };
 
 
+typedef struct Shared_Voice Shared_Voice;
+struct Shared_Voice {
+    char pad0[0x10];
+    s32 bank; /* +0x10: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
+};
 
 
 

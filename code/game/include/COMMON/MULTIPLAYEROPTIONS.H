@@ -15,45 +15,66 @@ extern float g_movementHealthRegenerationSpeedScale;
 
 
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
+struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct Record;
 struct Rider;
+struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 
 struct Body;
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
+struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct Record;
 struct Rider;
+struct Settings;
 struct SharedPlayer;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 /* This transition uses the canonical player record; its original fields have identical offsets. */
 
 
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
+struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct Record;
 struct Rider;
+struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 
@@ -64,31 +85,45 @@ typedef struct MovementDescriptor MovementDescriptor;
 
 struct Body;
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
+struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct Record;
 struct Rider;
+struct Settings;
 struct SharedPlayer;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 /* Movement and transition share the canonical player record. */
 
 
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
+struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct Record;
 struct Rider;
+struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 
@@ -115,7 +150,7 @@ struct Tuning {
     f32 strafeDecayOrLiftAcceleration; /* +0x14 */
     f32 boostSpeedOrLiftLimit; /* +0x18 */
     f32 boostDecayOrLiftImpulse; /* +0x1C */
-    s16 reserved20; /* stored 0 in the movement tables */
+    char pad20[2];
     s16 strokeSound;
 };
 _Static_assert(offsetof(struct Tuning, boostDecayOrLiftImpulse) == 0x1C, "movement tuning record");
@@ -161,6 +196,12 @@ typedef struct Tuning Tuning;
 extern float g_playerFlyStrafeSpeedDecay;
 
 
+struct PlayerViewSavedBytes;
+struct PlayerViewSavedBytes {
+    unsigned char padding_0[1312];
+    u8 savedByte;
+};
+
 struct Desc;
 typedef struct Desc Desc;
 
@@ -203,33 +244,59 @@ extern float g_playerFlyRightSpeedScale;
 
 struct Body;
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
+struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct Record;
 struct Rider;
+struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 
+struct Shared_HudOwner;
+struct Shared_HudOwner {
+    char pad0[0x4];
+    s16 score;
+    s16 count;
+    char pad8[0x7C];
+    char name[11];
+    u8 active;
+    char pad90[0x2];
+    u8 team;
+};
+struct Shared_HudOwner;
 
 
 extern float g_playerFlyPitchInputScale[2];
 
 
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
+struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct Record;
 struct Rider;
+struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 
@@ -256,15 +323,22 @@ extern float g_hudPlayerMarkerHorizontalOffsets[];
 
 struct Body;
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
+struct Mode;
 struct ModelBlend;
 struct Mount;
 struct Profile;
 struct Record;
 struct Rider;
+struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 
@@ -272,15 +346,22 @@ extern float g_playerFlyReverseSpeedScale;
 
 struct Body;
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
+struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct Record;
 struct Rider;
+struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 
@@ -308,6 +389,9 @@ struct TargetLockTargetView {
 extern float g_playerFlyStrafeAcceleration;
 
 extern float g_playerFlyForwardSpeedScale;
+
+struct PlayerViewSavedBytes;
+typedef struct PlayerViewSavedBytes PlayerViewSavedBytes;
 
 
 struct SharedPlayer;
@@ -338,6 +422,9 @@ typedef struct AimGlobals { void *head; char pad4[0x1281]; u8 enabled; } AimGlob
 #line 715
 extern f32 Playerai_GetObjectOwnerHeight(struct SharedPlayer *);
 
+typedef struct ThrowPosition {
+    char pad00[8]; CVector3 pos; char pad14[0x58]; f32 angle;
+} ThrowPosition;
 extern f32 g_playerHeavyThrowShakeStrength;
 extern f32 g_playerLightThrowShakeStrength;
 extern void Gsky_StartScaledShake(char *, f32, f32, f32, f32, s32, CVector3);

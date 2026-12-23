@@ -137,13 +137,13 @@ void Cache_AcknowledgeResourceSlotRelease(s32 unused, s32 request) {
     do { g_resourceSlotActivity[request] = 0; } while (0);
 }
 
-CacheEvictionNode *Cache_FindEvictableResource(s32 unused, EntryList *list, CacheEvictionNode **recent)
+CacheEvictionEntry *Cache_FindEvictableResource(s32 unused, EntryList *list, CacheEvictionEntry **recent)
 {
-    CacheEvictionNode *e = ((CacheEvictionNode *)(list->first));
+    CacheEvictionEntry *e = ((CacheEvictionEntry *)(list->first));
 #line 154
 
     if (*recent == 0) {
-        for (; e != 0; e = ((CacheEvictionNode *)(e->next))) {
+        for (; e != 0; e = ((CacheEvictionEntry *)(e->next))) {
 #line 157
             if (!(e->flags & 0x702)) {
                 if ((u32)(g_resourceCacheFrameStamp[0] - e->stamp) >= 5) {
@@ -154,7 +154,7 @@ CacheEvictionNode *Cache_FindEvictableResource(s32 unused, EntryList *list, Cach
             }
         }
     }
-    for (; e != 0; e = ((CacheEvictionNode *)(e->next))) {
+    for (; e != 0; e = ((CacheEvictionEntry *)(e->next))) {
 #line 167
         if (!(e->flags & 0x702) && (u32)(g_resourceCacheFrameStamp[0] - e->stamp) >= 5) {
             return e;

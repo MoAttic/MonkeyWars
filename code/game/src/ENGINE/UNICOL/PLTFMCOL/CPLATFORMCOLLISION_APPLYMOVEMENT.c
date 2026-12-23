@@ -9,9 +9,9 @@ extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 /** Set flag 8 in the first object and flag 0x10 in the second. */
 void CPlatformCollision_MarkBlocked(void *first, void *second) {
     ActorMotion *actor = first;
-    LevelActor *input = second;
+    InputCPlatformCollisionLiftActorToSurface *input = second;
     actor->flags |= 8;
-    input->motionState |= 0x10;
+    input->flags38 |= 0x10;
 }
 
 void CPlatformCollision_ApplyMovement(void *platformMotion, void *levelActor) {

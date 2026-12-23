@@ -5,7 +5,18 @@
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 
+struct CacheEvictionEntry;
+struct CacheEvictionEntry {
+    char pad0[0xC];
+    s32 flags;
+    s32 stamp;
+    s32 pad14;
+    void *next;
+#line 13
+};
+
 struct EntryList;
+struct CacheEvictionEntry;
 
 struct Heap;
 typedef struct Heap HeapArena_Heap;
@@ -53,6 +64,26 @@ struct CacheHashEntry {
 typedef struct Heap HeapFreeBlockList;
 
 
+struct HeapAllocationBlock;
+struct HeapAllocationBlock {
+    void *prevFree;
+#line 68
+    void *nextFree;
+#line 69
+    void *prev;
+#line 70
+    void *next;
+#line 71
+    u32 size;
+    u32 free;
+    u8 reserved18[8];
+    u8 data[1]; /* +0x20: allocation payload */
+};
+
+struct CacheEvictionEntry;
+typedef struct CacheEvictionEntry CacheEvictionEntry;
+
+
 struct HeapArenaBlock;
 
 
@@ -60,6 +91,16 @@ struct HeapArenaBlock;
 
 
 struct Heap;
+
+
+struct HeapAllocationBlock;
+
+
+
+
+
+struct HeapAllocationBlock;
+typedef struct HeapAllocationBlock HeapAllocationBlock;
 
 
 

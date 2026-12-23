@@ -5,6 +5,19 @@
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/TEXTLAYERMETRICS.H"
+/* A player's option record: the record an owner holds at 0x5D8, or the defaults g_playerPartnerNameFallback. */
+struct PlayerOptions;
+struct PlayerOptions {
+    char text[121]; /* +0x00: shown as the name when there is no owner */
+    u8 option79;
+    u8 option7A;
+    s8 option7B;
+    u8 option7C;
+    u8 option7D;
+    u8 option7E;
+    char pad7F[0x82 - 0x7F];
+    u8 flag82;
+};
 struct PlayerSettingsTextHolder;
 struct PlayerSettingsTextHolder {
     char pad[0x1C];

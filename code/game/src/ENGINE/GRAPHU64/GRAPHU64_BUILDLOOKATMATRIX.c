@@ -388,49 +388,51 @@ void Graphu64_InitializeEdge(void *geometryEdge, void *startPoint, void *endPoin
     dst->normal.x = zdiff;
 }
 
-void Graphu64_NormalizeEdgeHorizontal(GeometryEdge *o)
+void Graphu64_NormalizeEdgeHorizontal(void *geometryEdge)
 {
+    GeometryEdgeDirectionView *o = geometryEdge;
     f32 magSq;
     f32 mag;
     f32 zOut;
 
-    magSq = (o->direction.x * o->direction.x) +
-            (o->direction.z * o->direction.z);
+    magSq = (o->directionX * o->directionX) +
+            (o->directionZ * o->directionZ);
     zOut = 0.0f;
     if (magSq != 0.0f) {
         mag = sqrtf(magSq);
         magSq = *(f32 *)&g_horizontalEdgeNormalizeScale / mag;
-        o->unitDirection.x = o->direction.x * magSq;
-        o->unitDirection.y = o->direction.y * magSq;
-        zOut = o->direction.z * magSq;
+        o->unitDirectionX = o->directionX * magSq;
+        o->unitDirectionY = o->directionY * magSq;
+        zOut = o->directionZ * magSq;
     } else {
-        o->unitDirection.x = 0.0f;
-        o->unitDirection.y = 0.0f;
+        o->unitDirectionX = 0.0f;
+        o->unitDirectionY = 0.0f;
     }
-    o->unitDirection.z = zOut;
+    o->unitDirectionZ = zOut;
 }
 
-void Graphu64_NormalizeEdgeDirection(GeometryEdge *o)
+void Graphu64_NormalizeEdgeDirection(void *geometryEdge)
 {
+    GeometryEdgeDirectionView *o = geometryEdge;
     f32 magSq;
     f32 mag;
     f32 zOut;
 
-    magSq = (o->direction.x * o->direction.x) +
-            (o->direction.y * o->direction.y) +
-            (o->direction.z * o->direction.z);
+    magSq = (o->directionX * o->directionX) +
+            (o->directionY * o->directionY) +
+            (o->directionZ * o->directionZ);
     zOut = 0.0f;
     if (magSq != 0.0f) {
         mag = sqrtf(magSq);
         magSq = g_edgeDirectionNormalizeScale / mag;
-        o->unitDirection.x = o->direction.x * magSq;
-        o->unitDirection.y = o->direction.y * magSq;
-        zOut = o->direction.z * magSq;
+        o->unitDirectionX = o->directionX * magSq;
+        o->unitDirectionY = o->directionY * magSq;
+        zOut = o->directionZ * magSq;
     } else {
-        o->unitDirection.x = 0.0f;
-        o->unitDirection.y = 0.0f;
+        o->unitDirectionX = 0.0f;
+        o->unitDirectionY = 0.0f;
     }
-    o->unitDirection.z = zOut;
+    o->unitDirectionZ = zOut;
 }
 
 s32 Graphu64_GetHorizontalIntersectionParameter(f32 *edgePlane, f32 *intersectingEdge, f32 *parameterOutput) {

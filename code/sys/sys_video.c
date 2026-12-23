@@ -14,7 +14,7 @@
 #include "sys_pipeline_states.h"
 #include "sys_prewarm_budget.h"
 #include "sys_prewarm_pace.h"
-#include "sys_progress_bar.h"
+#include "sys_boot_bar.h"
 #include "sys_video_policy.h"
 #include "sys_world_seal.h"
 #include <fenv.h>
@@ -747,8 +747,163 @@ static void prewarm_quad(R_Vertex out[4], SysBarRect rect, uint32_t w, uint32_t 
     }
 }
 
+static const SysBootFont *boot_font;
+static const SysBootFont *boot_font_uploaded;
+static R_Texture boot_texture;
+
+void Sys_VideoSetBootFont(const SysBootFont *font) {
+    boot_font = font;
+}
+
 /**
- * Draws each common draw state once, a frame at a time, under the loading bar (sys_progress_bar.h). A device that builds
+ * Puts the atlas of the boot font on the device, once for each font bound. A start with no font draws the bar without text.
+ *
+ * @return False when the device refused the atlas.
+ */
+static bool boot_font_upload(void) {
+    if (!boot_font || boot_font_uploaded == boot_font)
+        return true;
+    static R_Vertex triangle[3];
+    static const uint32_t triangle_indices[3] = {0, 1, 2};
+    static const R_Material material = {.texture_index = 0, .wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP,
+                                        .filter = R_FILTER_LINEAR, .alpha_mode = R_ALPHA_BLEND};
+    static const R_Batch batch = {.first_index = 0, .index_count = 3, .material_index = 0, .draw_state_index = 0};
+    boot_texture = (R_Texture){.width = boot_font->width, .height = boot_font->height, .rgba8 = boot_font->rgba};
+    const R_Mesh resources = {.vertices = triangle, .vertex_count = 3, .indices = triangle_indices, .index_count = 3,
+                              .textures = &boot_texture, .texture_count = 1, .materials = &material, .material_count = 1,
+                              .batches = &batch, .batch_count = 1};
+    if (!Sys_SetRenderResources(&resources))
+        return false;
+    boot_font_uploaded = boot_font;
+    return true;
+}
+
+/**
+ * Lays out one frame of the boot bar on a w by h target with the bound font. With no font the frame is the bar alone.
+ *
+ * @param scene Receives the frame.
+ * @param stage The text of the stage, or nullptr.
+ * @return False when the font cannot set the percentage or the stage text.
+ */
+static bool boot_scene(SysBootScene *scene, uint32_t w, uint32_t h, float fraction, const char *stage) {
+    if (boot_font) {
+        if (sys_boot_scene(boot_font, w, h, fraction, stage, scene))
+            return true;
+        return Sys_VideoFail("set the boot bar text");
+    }
+    *scene = (SysBootScene){0};
+    scene->bar = sys_progress_bar(sys_progress_boot_track(w, h), fraction);
+    scene->percent = sys_boot_percent(fraction);
+    return true;
+}
+
+/** One flat quad of the boot bar, drawn with no depth. */
+static bool boot_submit_quad(R_CommandList *commands, const R_Vertex quad[4]) {
+    static const uint32_t quad_indices[6] = {0, 1, 2, 0, 2, 3};
+    static const R_Material material = {.texture_index = R_TEXTURE_NONE, .alpha_mode = R_ALPHA_OPAQUE};
+    static const R_Batch batch = {.first_index = 0, .index_count = 6, .material_index = 0, .draw_state_index = 0};
+    /* The pass keeps pointers to its draw state until the list is drawn, so the state outlives this call. */
+    static R_DrawState flat;
+    flat = R_DrawStateFromMaterial(&material);
+    flat.depth_test = false;
+    flat.depth_write = false;
+    R_Pass pass;
+    R_PassInit(&pass);
+    pass.mesh = (R_Mesh){.vertices = quad, .vertex_count = 4, .indices = quad_indices, .index_count = 6,
+                         .materials = &material, .material_count = 1, .batches = &batch, .batch_count = 1};
+    pass.has_mesh = true;
+    pass.draw_states = &flat;
+    pass.draw_state_count = 1;
+    return R_SubmitPass(commands, &pass);
+}
+
+/** The quad of one glyph in clip space, moved by (dx, dy) pixels, in one colour. */
+static void boot_glyph_quad(R_Vertex out[4], const SysBootGlyph *glyph, float dx, float dy, uint32_t w, uint32_t h,
+                            const float color[4]) {
+    const float x0 = 2.0f * (glyph->x + dx) / (float)w - 1.0f, x1 = 2.0f * (glyph->x + glyph->w + dx) / (float)w - 1.0f;
+    const float y0 = 1.0f - 2.0f * (glyph->y + dy) / (float)h, y1 = 1.0f - 2.0f * (glyph->y + glyph->h + dy) / (float)h;
+    const float xs[4] = {x0, x1, x1, x0}, ys[4] = {y0, y0, y1, y1};
+    const float us[4] = {glyph->u0, glyph->u1, glyph->u1, glyph->u0}, vs[4] = {glyph->v0, glyph->v0, glyph->v1, glyph->v1};
+    for (int i = 0; i < 4; ++i) {
+        out[i] = (R_Vertex){.position = {xs[i], ys[i], 0.5f}, .uv = {us[i], vs[i]}};
+        memcpy(out[i].color, color, 4 * sizeof(float));
+    }
+}
+
+/**
+ * Draws a line of the boot font: a dark shadow a pixel or so down and right, then the glyphs in white. `slot` names the
+ * buffers the frame keeps until it is drawn, one for each line of a frame.
+ */
+static bool boot_submit_text(R_CommandList *commands, const SysBootText *text, unsigned slot, uint32_t w, uint32_t h) {
+    enum { kGlyphs = 2 * SYS_BOOT_TEXT_MAX };
+    static R_Vertex vertices[2][kGlyphs * 4];
+    static uint32_t indices[kGlyphs * 6];
+    static R_Batch batches[2];
+    static const R_Material material = {.texture_index = 0, .wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP,
+                                        .filter = R_FILTER_LINEAR, .alpha_mode = R_ALPHA_BLEND};
+    if (!boot_font || text->count == 0)
+        return true;
+    static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f}, shade[4] = {0.0f, 0.0f, 0.0f, 0.8f};
+    const float offset = fmaxf(1.0f, roundf((text->bottom - text->top) / 8.0f));
+    const uint32_t n = text->count;
+    for (uint32_t i = 0; i < n; ++i) {
+        boot_glyph_quad(&vertices[slot][4 * i], &text->glyphs[i], offset, offset, w, h, shade);
+        boot_glyph_quad(&vertices[slot][4 * (n + i)], &text->glyphs[i], 0.0f, 0.0f, w, h, white);
+    }
+    for (uint32_t i = 0; i < 2 * n; ++i) {
+        const uint32_t base = 4 * i, at = 6 * i;
+        const uint32_t quad[6] = {0, 1, 2, 0, 2, 3};
+        for (int k = 0; k < 6; ++k)
+            indices[at + (uint32_t)k] = base + quad[k];
+    }
+    batches[slot] = (R_Batch){.first_index = 0, .index_count = 12 * n, .material_index = 0, .draw_state_index = 0};
+    static R_DrawState glyph;
+    glyph = R_DrawStateFromMaterial(&material);
+    glyph.depth_test = false;
+    glyph.depth_write = false;
+    R_Pass pass;
+    R_PassInit(&pass);
+    pass.mesh = (R_Mesh){.vertices = vertices[slot], .vertex_count = 8 * n, .indices = indices, .index_count = 12 * n,
+                         .textures = &boot_texture, .texture_count = 1, .materials = &material, .material_count = 1,
+                         .batches = &batches[slot], .batch_count = 1};
+    pass.has_mesh = true;
+    pass.draw_states = &glyph;
+    pass.draw_state_count = 1;
+    return R_SubmitPass(commands, &pass);
+}
+
+/**
+ * Submits one frame of the boot bar over whatever the target holds: the stage text at the middle of the screen over a black
+ * patch that covers the text before it, then the track, the fill and the percentage inside the bar. The track is drawn
+ * every frame, so the percentage of the frame before is covered.
+ */
+static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene, uint32_t w, uint32_t h) {
+    bool ok = true;
+    if (scene->has_stage) {
+        const float pad = (scene->stage_glyphs.bottom - scene->stage_glyphs.top) * 0.5f + 2.0f;
+        const SysBarRect patch = {.x = (int32_t)floorf(scene->stage_glyphs.left - pad),
+                                  .y = (int32_t)floorf(scene->stage_glyphs.top - pad),
+                                  .width = (uint32_t)ceilf(scene->stage_glyphs.right - scene->stage_glyphs.left + 2.0f * pad),
+                                  .height = (uint32_t)ceilf(scene->stage_glyphs.bottom - scene->stage_glyphs.top + 2.0f * pad)};
+        static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+        static R_Vertex erase[4]; /* the passes point at the quads until the frame is drawn */
+        prewarm_quad(erase, patch, w, h, black, black);
+        ok = boot_submit_quad(commands, erase) && boot_submit_text(commands, &scene->stage_glyphs, 0, w, h);
+    }
+    static R_Vertex track_vertices[4], fill_vertices[4];
+    prewarm_quad(track_vertices, scene->bar.track, w, h, sys_progress_track, sys_progress_track);
+    prewarm_quad(fill_vertices, scene->bar.fill, w, h, sys_progress_gold, sys_progress_orange);
+    if (ok && scene->bar.track.width > 0)
+        ok = boot_submit_quad(commands, track_vertices);
+    if (ok && scene->bar.fill.width > 0)
+        ok = boot_submit_quad(commands, fill_vertices);
+    if (ok && scene->has_percent)
+        ok = boot_submit_text(commands, &scene->percent_glyphs, 1, w, h);
+    return ok;
+}
+
+/**
+ * Draws each common draw state once, a frame at a time, under the loading bar (sys_boot_bar.h). A device that builds
  * a state's shader when it first runs it (a software Vulkan, a GL driver) takes seconds on a slow core for each new
  * state and stalls a frame mid game. Each state is drawn as a triangle of each winding on one pixel, and the frame shows
  * the bar on black filled to the states drawn before it, so a slow start shows smooth progress. A last frame shows the
@@ -769,6 +924,8 @@ static bool prewarm_pipelines(void) {
     if (!SDL_GetWindowSizeInPixels(sys_window, &window_w, &window_h) || window_w < 1 || window_h < 1 ||
         !render_size_for((uint32_t)window_w, (uint32_t)window_h, &w, &h))
         return Sys_VideoFail("size the prewarm frames");
+    if (!boot_font_upload())
+        return false;
     /* Both windings, so a state that culls one side still draws the other. Clip space, covering the whole target. Black,
      * so what shows is the backdrop. */
     static const R_Vertex vertices[6] = {
@@ -776,7 +933,6 @@ static bool prewarm_pipelines(void) {
         {.position = {-1.0f, 3.0f, 0.5f}, .color = {0, 0, 0, 1}},  {.position = {-1.0f, -1.0f, 0.5f}, .color = {0, 0, 0, 1}},
         {.position = {-1.0f, 3.0f, 0.5f}, .color = {0, 0, 0, 1}},  {.position = {3.0f, -1.0f, 0.5f}, .color = {0, 0, 0, 1}}};
     static const uint32_t indices[6] = {0, 1, 2, 3, 4, 5};
-    static const uint32_t quad_indices[6] = {0, 1, 2, 0, 2, 3};
     static const R_Material material = {.texture_index = R_TEXTURE_NONE, .alpha_mode = R_ALPHA_OPAQUE};
     static const R_Batch batch = {.first_index = 0, .index_count = 6, .material_index = 0, .draw_state_index = 0};
     const R_Mesh mesh = {.vertices = vertices, .vertex_count = 6, .indices = indices, .index_count = 6,
@@ -796,16 +952,13 @@ static bool prewarm_pipelines(void) {
         states[i].cull_mode = wanted.cull;
         states[i].blend_mode = wanted.blend;
     }
-    R_DrawState flat = R_DrawStateFromMaterial(&material);
-    flat.depth_test = false;
-    flat.depth_write = false;
     bool ok = true;
     const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-    const SysBarRect track = sys_progress_boot_track(w, h);
     /* The first frame clears the target and draws the empty bar. Each later frame carries as many states as fit in a
-     * progress step of wall time (sys_prewarm_pace.h) and draws the fill over the bar, with no clear, so a slow device
-     * does not clear a full target for every state. The last frame shows the full bar, after the states or when the loop
-     * ran out of its time, and the states not drawn are built when first used. */
+     * progress step of wall time (sys_prewarm_pace.h) and draws the bar again over the last one (the track first, so the
+     * old percentage is covered), with no clear, so a slow device does not clear a full target for every state. The last
+     * frame shows the full bar, after the states or when the loop ran out of its time, and the states not drawn are built
+     * when first used. */
     const uint64_t loop_start_ns = Sys_Nanoseconds();
     uint32_t drawn = 0, in_frame = 0;
     uint64_t took_ns = 0, wait_start_ns = 0;
@@ -824,10 +977,11 @@ static bool prewarm_pipelines(void) {
         last = !first && count == 0;
         const float raw_shown = last ? 1.0f : prepared ? (float)drawn / (float)prepared : 1.0f;
         const float shown = prewarm_range_start + raw_shown * (prewarm_range_end - prewarm_range_start);
-        const SysProgressBar bar = sys_progress_bar(track, shown);
-        R_Vertex track_vertices[4], fill_vertices[4];
-        prewarm_quad(track_vertices, bar.track, w, h, sys_progress_track, sys_progress_track);
-        prewarm_quad(fill_vertices, bar.fill, w, h, sys_progress_gold, sys_progress_orange);
+        SysBootScene scene;
+        if (!boot_scene(&scene, w, h, shown, sys_boot_stage_label(SYS_BOOT_STAGE_SHADERS))) {
+            ok = false;
+            break;
+        }
         R_CommandList commands;
         R_Begin(&commands, black);
         R_Pass clear;
@@ -845,22 +999,7 @@ static bool prewarm_pipelines(void) {
             pass.draw_state_count = 1;
             ok = R_SubmitPass(&commands, &pass);
         }
-        const struct {
-            R_Vertex *quad;
-            bool shown;
-        } quads[2] = {{track_vertices, first && bar.track.width > 0}, {fill_vertices, bar.fill.width > 0}};
-        for (int q = 0; ok && q < 2; ++q) {
-            if (!quads[q].shown)
-                continue;
-            R_Pass pass;
-            R_PassInit(&pass);
-            pass.mesh = (R_Mesh){.vertices = quads[q].quad, .vertex_count = 4, .indices = quad_indices, .index_count = 6,
-                                 .materials = &material, .material_count = 1, .batches = &batch, .batch_count = 1};
-            pass.has_mesh = true;
-            pass.draw_states = &flat;
-            pass.draw_state_count = 1;
-            ok = R_SubmitPass(&commands, &pass);
-        }
+        ok = ok && boot_submit_scene(&commands, &scene, w, h);
         const uint64_t frame_start_ns = Sys_Nanoseconds();
         if (first && wait_start_ns == 0)
             Sys_Log("video: pipeline prewarm first frame begins");
@@ -904,7 +1043,7 @@ static bool prewarm_pipelines(void) {
     return ok;
 }
 
-bool Sys_VideoDrawLoadingBar(float fraction) {
+bool Sys_VideoDrawLoadingBar(float fraction, const char *stage) {
     if (sys_headless || !gpu_ready || !sys_window)
         return true;
     int window_w = 0, window_h = 0;
@@ -912,47 +1051,19 @@ bool Sys_VideoDrawLoadingBar(float fraction) {
     if (!SDL_GetWindowSizeInPixels(sys_window, &window_w, &window_h) || window_w < 1 || window_h < 1 ||
         !render_size_for((uint32_t)window_w, (uint32_t)window_h, &w, &h))
         return false;
-    static const uint32_t quad_indices[6] = {0, 1, 2, 0, 2, 3};
-    static const R_Material material = {.texture_index = R_TEXTURE_NONE, .alpha_mode = R_ALPHA_OPAQUE};
-    static const R_Batch batch = {.first_index = 0, .index_count = 6, .material_index = 0, .draw_state_index = 0};
-    R_DrawState flat = R_DrawStateFromMaterial(&material);
-    flat.depth_test = false;
-    flat.depth_write = false;
+    if (!boot_font_upload())
+        return false;
+    SysBootScene scene;
+    if (!boot_scene(&scene, w, h, fraction, stage))
+        return false;
     const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-    const SysBarRect track = sys_progress_boot_track(w, h);
-    const SysProgressBar bar = sys_progress_bar(track, fraction);
-    R_Vertex track_vertices[4], fill_vertices[4];
-    prewarm_quad(track_vertices, bar.track, w, h, sys_progress_track, sys_progress_track);
-    prewarm_quad(fill_vertices, bar.fill, w, h, sys_progress_gold, sys_progress_orange);
     R_CommandList commands;
     R_Begin(&commands, black);
     R_Pass clear;
     R_PassInit(&clear);
     clear.clear_flags = R_CLEAR_ALL;
     memcpy(clear.clear_color, black, sizeof black);
-    bool ok = R_SubmitPass(&commands, &clear);
-    const struct {
-        R_Vertex *quad;
-        bool shown;
-    } quads[2] = {{track_vertices, bar.track.width > 0}, {fill_vertices, bar.fill.width > 0}};
-    for (int q = 0; ok && q < 2; ++q) {
-        if (!quads[q].shown)
-            continue;
-        R_Pass pass;
-        R_PassInit(&pass);
-        pass.mesh = (R_Mesh){.vertices = quads[q].quad,
-                             .vertex_count = 4,
-                             .indices = quad_indices,
-                             .index_count = 6,
-                             .materials = &material,
-                             .material_count = 1,
-                             .batches = &batch,
-                             .batch_count = 1};
-        pass.has_mesh = true;
-        pass.draw_states = &flat;
-        pass.draw_state_count = 1;
-        ok = R_SubmitPass(&commands, &pass);
-    }
+    bool ok = R_SubmitPass(&commands, &clear) && boot_submit_scene(&commands, &scene, w, h);
     prewarm_no_wait = true;
     frame_skipped = false;
     SDL_PumpEvents();

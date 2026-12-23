@@ -19,7 +19,8 @@
 #include "RENDER/TIMED_SESSION_TRANSITIONS.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 
-void Control_DisableAllControllerPaks(void);
+#include "COMMON/RECORDRECATCV1.H"
+#include "ui/screens/pak_boot.h"
 
 extern void ResetSessionPlayerPools(void *session, s32 count, s32 force_active);
 
@@ -48,6 +49,24 @@ extern u32 Defs_GetMemorySize(void);
 void OnMode5DrawComplete(void *session) {
 }
 
+extern s32 Note_IsChannelReady(s32 index);
+
+/* Looks at one Controller Pak slot with the cartridge's own probe and says what it found. A slot whose pak reads, or whose
+ * channel is ready, is READY. A pak that is damaged, full or not a Controller Pak is UNUSABLE. A slot with no pak is ABSENT.
+ * The probe leaves the pak enabled: the slots stay as the game found them. */
+static PakBootResult Session_ProbePakSlot(int port) {
+    Note_ProbeStatus(port);
+    const s32 status = Note_GetStatus(port);
+    if (status == 0 || Note_IsChannelReady(port)) {
+        return PAK_BOOT_READY;
+    }
+    if (status == -1 || status == -3 || status == -4) {
+        return PAK_BOOT_UNUSABLE;
+    }
+    return PAK_BOOT_ABSENT;
+}
+
+/* Mode 0 is the Accessing Controller Pak screen: it opens, and the probe visits the four slots one after the other. */
 void Session_InitializeFrontendScreenState(GameSession *gameSession) {
     g_introSelectedItem = -1;
     g_introSelectionState = 0;
@@ -57,13 +76,25 @@ void Session_InitializeFrontendScreenState(GameSession *gameSession) {
     g_pakStartButtonLatched = 1;
     g_pakScanActive = 0;
     gameSession->timer = g_introInitialFadeTimer;
-    g_pakRecheckRequested = 1;
+    g_pakRecheckRequested = 0;
+    PakBoot_Begin();
+    G_ScreenSwitch(PAK_BOOT_OWNER);
 }
 
-void Session_ExitSessionAndDisablePaks(void *session) {
-    if (g_pakRecheckRequested != 0) {
-        SetTransitionTarget(session, 1);
-        Control_DisableAllControllerPaks();
+/* Runs the probe a tick. Once all four slots were looked at the screen closes and the boot goes on to the first logo
+ * (BOOT_MODE_FIRST_LOGO). No pak is disabled. */
+void Session_UpdateBootPakProbe(void *session) {
+    if (g_pakRecheckRequested == 0) {
+        if (PakBoot_Tick(Session_ProbePakSlot)) {
+            g_pakRecheckRequested = 1;
+        }
+        return;
+    }
+    if (g_pakRecheckRequested == 1) {
+        /* Once: the screen closes and the transition target is set, then the fade out of the mode runs by itself. */
+        g_pakRecheckRequested = 2;
+        G_ScreenSwitch(2);
+        SetTransitionTarget(session, BOOT_MODE_FIRST_LOGO);
     }
 }
 

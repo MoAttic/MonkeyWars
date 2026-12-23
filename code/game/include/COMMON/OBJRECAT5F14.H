@@ -47,6 +47,9 @@ typedef struct AnimationPoseRecordView AnimationPoseRecordView;
 struct ResourceEntry;
 typedef struct ResourceEntry ResourceEntry;
 
+struct EffectAnimPoolUpdateSceneEffects;
+typedef struct EffectAnimPoolUpdateSceneEffects EffectAnimPoolUpdateSceneEffects;
+
 struct AnimationPoseRecordView;
 struct AnimationPoseRecordView {
     int reservedWord;
@@ -70,6 +73,27 @@ struct Six {
 };
 /* Animation section 6 is six 4 byte words. */
 _Static_assert(sizeof(struct Six) == 24, "animation section 6 record");
+
+
+
+struct EffectAnimPoolUpdateSceneEffects;
+struct EffectAnimPoolUpdateSceneEffects {
+    char pad0[0xE8];
+    f32 min[3];
+    f32 max[3];
+    s32 flags;
+    char pad104[0x70];
+    s32 busy;
+    char pad178[0x2EC - 0x178];
+    void *next;
+#line 95
+    void *ref;
+#line 96
+};
+
+struct EffectAnimPoolUpdateSceneEffects;
+
+
 
 
 

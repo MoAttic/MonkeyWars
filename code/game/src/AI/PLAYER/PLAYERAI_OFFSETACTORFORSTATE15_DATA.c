@@ -1,6 +1,5 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/INTEGERSTATE244.H"
-#include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -148,9 +147,9 @@ void Playerai_UpdateRunEndTransition(void *runEndPlayer)
     return;
   }
   ContPad_ClearControllerInput(((SharedPlayer *)runEndPlayer)->tuning);
-  ((AiController *)(((SharedPlayer *) runEndPlayer)->aiController))->fireRequested = 0;
+  ((struct PlayerSequenceRunEndStateView *) (((char *)(((SharedPlayer *) runEndPlayer)->aiController))))->burstRequest = 0;
 #line 148
-  ((AiController *)(((SharedPlayer *) runEndPlayer)->aiController))->actionFlagFrames = 0;
+  ((struct PlayerSequenceRunEndStateView *) (((char *)(((SharedPlayer *) runEndPlayer)->aiController))))->actionFlagFrames = 0;
 #line 149
 }
 

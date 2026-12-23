@@ -1,5 +1,4 @@
 #include "include_asm.h"
-#include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/SELF.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -12,11 +11,11 @@
 void Nav_InitRangedCombat(SharedPlayer *actor) {
     SharedPlayer *level1 = ((SharedPlayer *)(actor->actor.behavior.animation));
 #line 13
-    AiController *inner = ((AiController *)(level1->aiController));
+    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->aiController));
 #line 14
     s32 r1, r2, r3;
 
-    inner->handlerIndex = 0;
+    inner->state = 0;
     Scaled_ResetBehaviorState(inner);
 
     r1 = Graphu64_NextRandom();
@@ -26,20 +25,20 @@ void Nav_InitRangedCombat(SharedPlayer *actor) {
     inner->pattern = r2 % 2;
 
     r3 = Graphu64_NextRandom();
-    inner->jumpTimer = -1;
+    inner->fireTimer = -1;
     inner->frames = 0;
     inner->visible = 0;
-    inner->distance2E0 = r3 % 250000 + 360000;
+    inner->distance = r3 % 250000 + 360000;
 }
 
 void Nav_InitCloseCombat(SharedPlayer *actor) {
     SharedPlayer *level1 = ((SharedPlayer *)(actor->actor.behavior.animation));
 #line 34
-    AiController *inner = ((AiController *)(level1->aiController));
+    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->aiController));
 #line 35
     s32 r1, r2, r3;
 
-    inner->handlerIndex = 0;
+    inner->state = 0;
 
     r1 = Graphu64_NextRandom();
     inner->timer = r1 % 4 + 2;
@@ -48,23 +47,23 @@ void Nav_InitCloseCombat(SharedPlayer *actor) {
     inner->pattern = r2 % 2;
 
     r3 = Graphu64_NextRandom();
-    inner->distance2E0 = r3 % 32400 + 10000;
+    inner->distance = r3 % 32400 + 10000;
 
     Scaled_ResetBehaviorState(inner);
 
     inner->frames = 0;
     inner->visible = 0;
-    inner->jumpTimer = -1;
+    inner->fireTimer = -1;
 }
 
 void Nav_InitVisiblePursuit(SharedPlayer *actor) {
     SharedPlayer *level1 = ((SharedPlayer *)(actor->actor.behavior.animation));
 #line 57
-    AiController *inner = ((AiController *)(level1->aiController));
+    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->aiController));
 #line 58
     s32 r1, r2;
 
-    inner->handlerIndex = 0;
+    inner->state = 0;
     Scaled_ResetBehaviorState(inner);
 
     r1 = Graphu64_NextRandom();
@@ -91,8 +90,8 @@ char s_CombatinitSFXPLAText[8] =
 #include "COMMON/SELF.H"
 
 void Nav_InitPursuitStrafeDe(SharedPlayer *actor) {
-    AiController *brain = ((SharedPlayer *)actor->actor.behavior.animation)->aiController;
-    brain->handlerIndex = 0;
+    CloseAttackBrain *brain = ((SharedPlayer *)actor->actor.behavior.animation)->aiController;
+    brain->state = 0;
     Scaled_ResetBehaviorState(brain);
     brain->timer = Graphu64_NextRandom() % 4 + 12;
     brain->pattern = Graphu64_NextRandom() % 2;
@@ -101,13 +100,13 @@ void Nav_InitPursuitStrafeDe(SharedPlayer *actor) {
 
 #if defined(VERSION_DE)
 void Nav_InitRangedCombatDe(SharedPlayer *actor) {
-    AiController *brain = ((SharedPlayer *)actor->actor.behavior.animation)->aiController;
-    brain->handlerIndex = 0;
+    CloseAttackBrain *brain = ((SharedPlayer *)actor->actor.behavior.animation)->aiController;
+    brain->state = 0;
     Scaled_ResetBehaviorState(brain);
     brain->timer = Graphu64_NextRandom() % 4 + 12;
     brain->pattern = Graphu64_NextRandom() % 2;
-    brain->distance2E0 = Graphu64_NextRandom() % 250000 + 360000;
-    brain->jumpTimer = -1;
+    brain->distance = Graphu64_NextRandom() % 250000 + 360000;
+    brain->fireTimer = -1;
     brain->frames = 0;
     brain->visible = 0;
 }
@@ -115,22 +114,22 @@ void Nav_InitRangedCombatDe(SharedPlayer *actor) {
 
 #if defined(VERSION_DE)
 void Nav_InitCloseCombatDe(SharedPlayer *actor) {
-    AiController *brain = ((SharedPlayer *)actor->actor.behavior.animation)->aiController;
-    brain->handlerIndex = 0;
+    CloseAttackBrain *brain = ((SharedPlayer *)actor->actor.behavior.animation)->aiController;
+    brain->state = 0;
     brain->timer = Graphu64_NextRandom() % 4 + 2;
     brain->pattern = Graphu64_NextRandom() % 2;
-    brain->distance2E0 = Graphu64_NextRandom() % 32400 + 10000;
+    brain->distance = Graphu64_NextRandom() % 32400 + 10000;
     Scaled_ResetBehaviorState(brain);
     brain->frames = 0;
     brain->visible = 0;
-    brain->jumpTimer = -1;
+    brain->fireTimer = -1;
 }
 #endif
 
 #if defined(VERSION_DE)
 void Nav_InitVisiblePursuitDe(SharedPlayer *actor) {
-    AiController *brain = ((SharedPlayer *)actor->actor.behavior.animation)->aiController;
-    brain->handlerIndex = 0;
+    CloseAttackBrain *brain = ((SharedPlayer *)actor->actor.behavior.animation)->aiController;
+    brain->state = 0;
     Scaled_ResetBehaviorState(brain);
     brain->timer = Graphu64_NextRandom() % 4 + 12;
     brain->pattern = Graphu64_NextRandom() % 2;

@@ -27,19 +27,51 @@ extern float g_lightVolumeConeLookupScale;
 
 extern float g_regionMissingPolygonHeight;
 
+union RegionVertexReference;
+typedef union RegionVertexReference RegionVertexReference;
+
+
+
+
 extern float g_lightVolumeUnitIntensity;
 
-/* A model tree node: the model id, the flags, the three vertices of a triangle and the three child nodes. */
-struct ModelTreeNode {
-    u16 modelId;
-    u16 flags;
-    struct PaddedFloatView *vertices[3];
-    struct ModelTreeNode *branches[3];
+
+
+
+
+union RegionVertexReference;
+union RegionVertexReference {
+    void *v0;
+    void *v1;
+#line 46
 };
+
+struct RegionTriangleVertexView;
+struct RegionTriangleVertexView {
+    char pad0[0x4];
+    void *firstVertex;
+#line 50
+#line 51
+    void *secondVertex;
+#line 52
+#line 53
+    void *thirdVertex;
+#line 54
+#line 55
+    RegionVertexReference firstBranch;
+    RegionVertexReference secondBranch;
+    RegionVertexReference thirdBranch;
+};
+
+
+
 
 extern float g_lightVolumeSphereLookupScale;
 
 extern float g_lightVolumePositiveBound;
+
+struct RegionTriangleVertexView;
+typedef struct RegionTriangleVertexView RegionTriangleVertexView;
 
 extern float g_lightVolumeNegativeBound;
 
@@ -52,7 +84,16 @@ extern float g_lightVolumeConeDistanceLookup[];
 extern void Region_MarkMatchingNodes(struct ModelTreeNode *modelTreeNode, u16 nodeId);
 
 
-extern f32 Region_SetMatchingVertexHeights(struct ModelTreeNode *modelTree, f32 height, u16 nodeId);
+/* Shared object layout established by model-tree consumers. */
+struct ModelTreeNode {
+    u16 modelId; /* 0x00 */
+    u16 flags; /* 0x02 */
+    u8 padding004[0xC];
+    void *branches[3];
+#line 89
+};
+
+extern f32 Region_SetMatchingVertexHeights(u16 *modelTree, f32 height, u16 nodeId);
 
 #endif
 #if defined(__has_include)

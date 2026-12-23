@@ -8,17 +8,16 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/STATERECAT91.H"
-#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "TYPES.H"
 #include "ACHIEVE/achieve_match_setup.H"
 
 void Achieve_ApplyPlayerOptionOverrides(SharedPlayer *player) {
-    const Shared_PlayerSettingsRecord *info = player->record;
-    if (info->locked == 1 || !info->enabled) return;
+    const struct PlayerLoadoutInfo *info = player->record;
+    if (info->locked == 1 || !info->present) return;
     for (int i = 0; i < 22; i++) {
-        if (info->weapons[i] == 1) {
+        if (info->enabled[i] == 1) {
             player->slots[i].kind = 1;
-            player->slots[i].category = info->loadout[i];
+            player->slots[i].category = info->values[i];
         }
     }
 }
@@ -26,14 +25,14 @@ void Achieve_ApplyPlayerOptionOverrides(SharedPlayer *player) {
 extern void *Scene_GetBlLevelData(void *, s32);
 
 void Achieve_EnableLevelWeapons(SharedPlayer *player) {
-    Shared_PlayerSettingsRecord *status = ((Shared_PlayerSettingsRecord *)(player->record));
+    WeaponStatus *status = ((WeaponStatus *)(player->record));
 #line 39
     s32 i;
     u16 *entries;
     s32 id;
     s32 active;
 
-    if (status->locked != 1 && status->enabled != 0) {
+    if (status->out != 1 && status->active != 0) {
         void *table = Scene_GetBlLevelData(&g_world, g_selectedLevelId);
         i = 0;
         active = 1;

@@ -36,7 +36,8 @@ void TeamSelect_DrawTeamWheelSprites(void *menu, void *unused1, void *player) {
 }
 
 /** Reset a record and mark its word at offset 0x6C as invalid. */
-void TeamSelect_CloseTeamWheel(TeamMenu *menu) {
+void TeamSelect_CloseTeamWheel(void *record) {
+    TeamMenu *menu = record;
     menu->state = 0;
     menu->unused = 0;
     menu->cursor = -1;

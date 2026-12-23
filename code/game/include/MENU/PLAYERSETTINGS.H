@@ -5,18 +5,39 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
+struct PlayerSettings;
+struct PlayerSettings {
+    char pad0[0x78];
+    s8 active;
+    char pad79[6];
+    s8 selected;
+    char pad80[150 - 0x80];
+};
+
+struct StatusView;
+struct StatusView {
+    char pad[336];
+    s8 active;
+};
+
 struct Body;
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
 struct Held;
+struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct Record;
 struct Rider;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 struct MenuCMenuProfileUpdatePlayerAnimationChoice;
@@ -69,6 +90,12 @@ typedef struct PlayerDialogMenuContext PlayerDialogMenuContext;
 
 struct Shared_PakMenu;
 
+struct PlayerSettings;
+typedef struct PlayerSettings PlayerSettings;
+
+struct StatusView;
+typedef struct StatusView StatusView;
+
 
 struct ProfileOptions;
 struct ProfileOptions {
@@ -84,10 +111,25 @@ struct ProfileModeMenuContext {
 #line 128
 };
 
+struct StatusStep;
+typedef struct StatusStep StatusStep;
+
+struct StatusStep;
+struct StatusStep {
+    char pad[150];
+};
+
+struct FlaggedRosterView;
+struct FlaggedRosterView {
+    char pad0[0x148];
+    u8 flag;
+};
 
 
 
 
+struct FlaggedRosterView;
+typedef struct FlaggedRosterView FlaggedRosterView;
 
 struct MenuCMenuProfileUpdatePlayerAnimationChoice;
 typedef struct MenuCMenuProfileUpdatePlayerAnimationChoice MenuCMenuProfileUpdatePlayerAnimationChoice;

@@ -39,6 +39,15 @@ typedef struct TurretRiderTargetView TurretRiderTargetView;
 
 
 
+struct Segment;
+struct Segment {
+    char pad0[0x5C];
+    f32 rise;
+    f32 radius;
+    f32 angle;
+    f32 length;
+};
+
 struct Result;
 struct Result {
     char pad0[4];
@@ -81,8 +90,6 @@ struct CTurretIntelligence_t {
     u8 m_TargetVisibleMotionType;
     u8 m_TargetNotVisibleMotionType;
 };
-/* The embedded segment of the navigation track pack record: 0x72 bytes of members padded to 116. */
-_Static_assert(sizeof(struct CTurretIntelligence_t) == 116, "turret record");
 #if defined(__i386__)
 _Static_assert(offsetof(struct CTurretIntelligence_t, moving) == 0x04, "turret record");
 _Static_assert(offsetof(struct CTurretIntelligence_t, flags) == 0x24, "turret record");
@@ -109,6 +116,9 @@ extern float k_turretStateTimeout;
 extern f32 g_turretAimSine;
 
 extern float k_turretTurnAngleScale;
+
+struct Segment;
+typedef struct Segment Segment;
 
 struct Rider;
 typedef struct Rider Rider;

@@ -12,12 +12,14 @@
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_video.h>
 #include <SDL3/SDL_stdinc.h>
+#include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "assets/pack_plugin.h"
+#include "assets/pack_png.h"
 #include "assets/pack_texture.h"
 #include "audio/s_events.h"
 #include "audio/s_plugin.h"
@@ -46,15 +48,18 @@
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "packaging/native/inst.h"
+#include "packaging/native/inst_import.h"
 #include "packaging/native/inst_inbox.h"
 #include "packaging/native/inst_portable.h"
 #include "packaging/native/inst_shimmy.h"
+#include "packaging/native/inst_zip.h"
 #include "qcommon/com_threads.h"
 #include "qcommon/pack_mods.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_model.h"
 #include "renderer/r_plugin.h"
 #include "renderer/r_smp.h"
+#include "sys_boot_font.h"
 #include "sys_commands.h"
 #include "sys_crash.h"
 #include "sys_cvars.h"
@@ -245,22 +250,90 @@ static int stage_cli_rom(const SysOptions *options, const char *user) {
     return 0;
 }
 
-/* Progress throttle so startup bar renders smoothly (~30 Hz) without slowing extraction. */
+/* The one startup bar: every stage of the start fills a range of it (sys_boot_bar.h), from the first check of the packs to
+ * the last shader. The throttle keeps it near 30 Hz without slowing extraction. */
 typedef struct {
-    float scale;
+    SysBootPlan plan;
     uint64_t last_ns;
     float last_frac;
 } StartupBarProgress;
 
+/* The importer's own words for a step, mapped to the stage the bar names: a check of checksums is verifying, the rest of
+ * the import is unpacking. */
+static SysBootStage startup_import_stage(const char *text) {
+    return text && strstr(text, "erif") ? SYS_BOOT_STAGE_VERIFY : SYS_BOOT_STAGE_UNPACK;
+}
+
+/* Draws the bar at a stage's own progress. False when the frame could not be drawn. */
+static bool startup_bar_draw(const SysBootPlan *plan, SysBootStage stage, float local) {
+    return Sys_VideoDrawLoadingBar(sys_boot_fraction(plan, stage, local), sys_boot_stage_label(stage));
+}
+
 static void startup_bar_progress(float frac, const char *stage, void *ctx) {
-    (void)stage;
     StartupBarProgress *p = (StartupBarProgress *)ctx;
     const uint64_t now = Sys_Nanoseconds();
     if (frac < 1.0f && p->last_ns && (now - p->last_ns) < 33000000ull && (frac - p->last_frac) < 0.02f)
         return;
     p->last_ns = now;
     p->last_frac = frac;
-    (void)Sys_VideoDrawLoadingBar(frac * p->scale);
+    /* The whole import fills the unpack range, so the bar never runs backwards, and its checksum step only changes the name. */
+    (void)Sys_VideoDrawLoadingBar(sys_boot_fraction(&p->plan, SYS_BOOT_STAGE_UNPACK, frac),
+                                  sys_boot_stage_label(startup_import_stage(stage)));
+}
+
+/* Receives the prompt font of the ROM being imported as the import starts: the bar sets its text in it from the first frame. */
+static void startup_font_hook(const uint8_t *rgba, uint32_t width, uint32_t height, const uint8_t metrics[200], void *ctx) {
+    const SysBootPlan *plan = (const SysBootPlan *)ctx;
+    if (!Sys_BootFontSet(rgba, width, height, metrics)) {
+        fprintf(stderr, "%s: the prompt font of the ROM does not fit the loading bar\n", inst_game.game);
+        return;
+    }
+    Sys_VideoSetBootFont(Sys_BootFontGet());
+    (void)startup_bar_draw(plan, SYS_BOOT_STAGE_VERIFY, 0.0f);
+}
+
+/* Takes the prompt font from an installed pack, when a pack of the game is installed: the first .pk3 of the game folder
+ * that holds it. */
+static bool startup_font_from_installed(void) {
+    char folder[INST_PATH];
+    if (snprintf(folder, sizeof folder, "%s/games/%s", user_dir, inst_game.game_id) >= (int)sizeof folder)
+        return false;
+    DIR *dir = opendir(folder);
+    if (!dir)
+        return false;
+    bool found = false;
+    const struct dirent *entry;
+    while (!found && (entry = readdir(dir)) != nullptr) {
+        const size_t length = strlen(entry->d_name);
+        char pk3[INST_PATH];
+        if (length < 5 || strcmp(entry->d_name + length - 4, ".pk3") != 0 ||
+            snprintf(pk3, sizeof pk3, "%s/%s", folder, entry->d_name) >= (int)sizeof pk3)
+            continue;
+        InstZip *zip = inst_zip_open(pk3, nullptr, 0);
+        if (!zip)
+            continue;
+        size_t png_size = 0, widths_size = 0;
+        void *png = nullptr, *widths = nullptr;
+        for (size_t i = 0; i < inst_zip_count(zip); ++i) {
+            const char *name = inst_zip_name(zip, i);
+            if (!png && strcmp(name, "fonts/prompt_font.png") == 0)
+                png = inst_zip_extract(zip, i, 1u << 20, &png_size, nullptr, 0);
+            else if (!widths && strcmp(name, "data/ui_prompt_font.bin") == 0)
+                widths = inst_zip_extract(zip, i, SYS_BOOT_FONT_METRICS_BYTES, &widths_size, nullptr, 0);
+        }
+        inst_zip_close(zip);
+        Pack_Image image = {0};
+        if (png && widths && widths_size == SYS_BOOT_FONT_METRICS_BYTES && Pack_PngDecode(png, png_size, &image) == MOTECH_OK) {
+            found = Sys_BootFontSet(image.rgba, image.width, image.height, widths);
+            Pack_ImageFree(&image);
+        }
+        free(png);
+        free(widths);
+    }
+    (void)closedir(dir);
+    if (found)
+        Sys_VideoSetBootFont(Sys_BootFontGet());
+    return found;
 }
 
 typedef struct {
@@ -281,10 +354,12 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
     if (inst_inbox_stage_rom(user_dir, rom_path, nullptr, 0, err, err_cap) != 0)
         return false;
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
-    StartupBarProgress bar = {.scale = 0.70f};
-    (void)Sys_VideoDrawLoadingBar(0.0f);
+    StartupBarProgress bar = {.plan = sys_boot_plan(true)};
     InstInboxResult res = {0};
-    if (inst_inbox_process(user_dir, &importer, 1, startup_bar_progress, &bar, &res) != 0) {
+    inst_import_set_font_hook(startup_font_hook, &bar.plan);
+    const int rc = inst_inbox_process(user_dir, &importer, 1, startup_bar_progress, &bar, &res);
+    inst_import_set_font_hook(nullptr, nullptr);
+    if (rc != 0) {
         snprintf(err, err_cap, "%s", res.error[0] ? res.error : "Extraction failed");
         return false;
     }
@@ -293,7 +368,8 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
                  res.rejected_count ? res.rejected[0].reason : "Selected file is not a supported ROM");
         return false;
     }
-    Sys_VideoSetPrewarmRange(0.70f, 1.0f);
+    (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_ASSETS, 0.0f);
+    Sys_VideoSetPrewarmRange(bar.plan.start[SYS_BOOT_STAGE_SHADERS], 1.0f);
     return true;
 }
 
@@ -305,28 +381,36 @@ static bool startup_inbox_task(void *ctx) {
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
     InstInboxResult res = {0};
     bool unpacked = false;
+    const bool candidates = inst_inbox_has_candidates(user_dir);
+    StartupBarProgress bar = {.plan = sys_boot_plan(candidates)};
 
-    if (inst_inbox_has_candidates(user_dir)) {
-        StartupBarProgress bar = {.scale = 0.70f};
-        (void)Sys_VideoDrawLoadingBar(0.0f);
-        if (inst_inbox_process(user_dir, &importer, 1, startup_bar_progress, &bar, &res) != 0) {
+    /* The text of the bar is in the prompt font from the first frame: an installed pack gives it now, and a ROM about to be
+     * unpacked gives it as its import begins. Packs and ROM both missing show no bar, the first run screen follows. */
+    const bool font = startup_font_from_installed();
+    if (font)
+        (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_VERIFY, 0.0f);
+    if (candidates) {
+        inst_import_set_font_hook(startup_font_hook, &bar.plan);
+        const int rc = inst_inbox_process(user_dir, &importer, 1, startup_bar_progress, &bar, &res);
+        inst_import_set_font_hook(nullptr, nullptr);
+        if (rc != 0) {
             fprintf(stderr, "%s: %s\n", inst_game.game, res.error);
             s->exit_code = EXIT_RUNTIME;
             return false;
         }
-        if (res.installed_count > 0 || res.cpak_installed_count > 0) {
-            unpacked = true;
-            Sys_VideoSetPrewarmRange(0.70f, 1.0f);
-        }
+        unpacked = res.installed_count > 0;
         if (res.last_cpak_path[0])
             snprintf(boot_cpak_path, sizeof boot_cpak_path, "%s", res.last_cpak_path);
+        if (!unpacked)
+            bar.plan = sys_boot_plan(false);
     }
 
     InstAssets assets;
     const InstAssetsStatus st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
     if (st == INST_ASSETS_OK) {
-        if (!unpacked)
-            Sys_VideoSetPrewarmRange(0.0f, 1.0f);
+        if (Sys_BootFontGet())
+            (void)startup_bar_draw(&bar.plan, SYS_BOOT_STAGE_ASSETS, 0.0f);
+        Sys_VideoSetPrewarmRange(bar.plan.start[SYS_BOOT_STAGE_SHADERS], 1.0f);
         return true;
     }
     if (st == INST_ASSETS_IO) {
@@ -1078,7 +1162,7 @@ static void backdrop_progress_cb(float frac, const char *stage, void *ctx) {
         return;
     st->last_ns = now;
     st->last_frac = frac;
-    UI_ProgressOverlaySet(true, frac, stage ? stage : "UNPACKING EXPANSION...");
+    UI_ProgressOverlaySet(true, frac, sys_boot_stage_label(startup_import_stage(stage)));
     /* Pump one UI frame over the live rock backdrop so extraction animates smoothly over the menu! */
     SDL_PumpEvents();
     (void)motech_engine_advance(engine, 0.0);
@@ -1115,7 +1199,7 @@ static int expansions_add_rom(void *ctx) {
     }
     const MoTechPackImporter importer = inst_ragewars_importer(&inst_game);
     BackdropProgressState prog = {0};
-    UI_ProgressOverlaySet(true, 0.0f, "UNPACKING ROM EXPANSION...");
+    UI_ProgressOverlaySet(true, 0.0f, sys_boot_stage_label(SYS_BOOT_STAGE_UNPACK));
     InstInboxResult res = {0};
     const int rc = inst_inbox_process(user_dir, &importer, 1, backdrop_progress_cb, &prog, &res);
     UI_ProgressOverlaySet(false, 0.0f, nullptr);

@@ -31,10 +31,10 @@ void Menu_SetOptionsSceneSelection(int key) {
 #line 31
  float width = 45.0f;
  float height = g_cameraAspectRatios[1];
- Shared_MenuContext *state = ((Shared_MenuContext *)(g_cinemaSequenceState));
+ StateMenuSetOptionsSceneSelection *state = ((Shared_MenuContext *)(g_cinemaSequenceState));
  int selection;
  o->fovY = width; o->aspect = height;
- o->viewWidth = state->loopBounds[1]; o->viewHeight = state->loopBounds[2]; o->viewLeft = state->loopBounds[3]; o->viewTop = state->loopBounds[4];
+ o->viewWidth = state->a; o->viewHeight = state->b; o->viewLeft = state->c; o->viewTop = state->d;
  selection = Track_RequestTrackByKey(key);
  if (!Cache_GetResourceActivityState()) Cache_SetResourceActivityState(1);
  Scene_SetSelection(&g_world, ~selection, 0);

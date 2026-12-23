@@ -147,11 +147,17 @@ bool Sys_PrewarmPipelines(void);
  * launch-time ROM inbox unpacking and first-run ROM selection to share the unified startup loading bar. */
 typedef bool (*Sys_StartupTaskFn)(void *ctx);
 void Sys_VideoSetStartupTask(Sys_StartupTaskFn fn, void *ctx);
-/* Sets the progress bar fraction range [start_fraction, end_fraction] drawn by Sys_PrewarmPipelines (default 0..1). */
+/* Sets the part of the one boot bar [start_fraction, end_fraction] that Sys_PrewarmPipelines fills as the last stage
+ * (default 0..1). */
 void Sys_VideoSetPrewarmRange(float start_fraction, float end_fraction);
-/* Draws one frame of the unified gold-to-orange boot loading bar on black at fraction in [0, 1] and pumps SDL events.
- * Safe no-op returning true in headless or dummy video mode. */
-bool Sys_VideoDrawLoadingBar(float fraction);
+/* Binds the prompt font the boot bar sets its percentage and stage text in (sys_boot_font.h). The font stays borrowed and
+ * must outlive the start. Nullptr unbinds it, and the bar then draws without text. */
+struct SysBootFont;
+void Sys_VideoSetBootFont(const struct SysBootFont *font);
+/* Draws one frame of the one boot loading bar on black at fraction in [0, 1], with the percentage inside the bar and `stage`
+ * (what the start is doing, in capitals) at the middle of the screen, and pumps SDL events. A stage of nullptr draws no
+ * stage text. False when the font cannot set the text. Safe no-op returning true in headless or dummy video mode. */
+bool Sys_VideoDrawLoadingBar(float fraction, const char *stage);
 /* Presents one fullscreen RGBA8888 image onto the window (used by the first-run missing-pack screen before packs mount). */
 bool Sys_VideoPresentRgba(const uint8_t *rgba, uint32_t width, uint32_t height);
 /* The three window modes, in the order of the options screen. Borderless is the desktop fullscreen that keeps the display's

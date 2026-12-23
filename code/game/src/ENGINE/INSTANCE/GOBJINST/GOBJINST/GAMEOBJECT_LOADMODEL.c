@@ -200,7 +200,7 @@ void Gobjinst_UpdateActorGroundRotation(LevelActor *actor) {
     void *rotationDestination;
     actorFlags = actor->flags;
     flags = actorFlags & 0x300000;
-    if (!(actorFlags & 1) && (rotationState = InstHdr_GetActorMotionState(actor), (((void *)(actor->model))!= NULL)) && (vec = Insthdr_BuildActorGroundRotation(actor), resetRotationFlag = ((Node75 *)(actor->model))->flags & 1, (InstHdr_UsesGroundRotation(actor) != 0))) {
+    if (!(actorFlags & 1) && (rotationState = InstHdr_GetActorMotionState(actor), (((void *)(actor->model))!= NULL)) && (vec = Insthdr_BuildActorGroundRotation(actor), resetRotationFlag = ((PackedMaterialHalfwordView *)(actor->model))->spreadHighWord & 1, (InstHdr_UsesGroundRotation(actor) != 0))) {
         if (resetRotationFlag != 0) {
             vec.x = vec.y = vec.z = 0.0f;
             vec.w = g_actorGroundRotationUnitW;
@@ -229,7 +229,7 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
     CollisionInfo *collision;
     u16 *old_contact;
     s32 collided;
-    s32 saved;
+    f32 saved;
     void (*callback)(void *, void *, CollisionInfo *);
 
     if ((((LevelActor *)(actor))->flags & 0x10000) && ((LevelActor *)(actor))->behavior.entry != 0) {
@@ -243,14 +243,14 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
         if (collision == 0) {
             collision = &g_defaultActorCollisionInfo;
         }
-        saved = collision->w[2];
+        saved = ((ActorCollisionDataView *)(collision))->collisionParams.v0;
         if ((u32)(((LevelActor *)(actor))->behavior.result - 11020) < 8) {
-            collision->w[2] = 0;
+            ((ActorCollisionDataView *)(collision))->collisionParams.v1 = 0;
         }
         old_contact = previous;
         collided = Unicol_MoveActorWithCollision(actor, *destination, collision);
         if (previous != view->model) view->behavior.previousModel = previous;
-        collision->w[2] = saved;
+        ((ActorCollisionDataView *)collision)->collisionParams.v0 = saved;
         current = view->model;
         definition = view->model;
         if (old_contact && current && *old_contact != *current && definition && *definition == 1) {

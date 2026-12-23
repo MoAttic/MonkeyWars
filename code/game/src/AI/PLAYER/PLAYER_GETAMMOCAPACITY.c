@@ -1,5 +1,4 @@
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
-#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/WORLD.H"
@@ -193,7 +192,7 @@ int Playerai_BeginRoundEnd(char *forcePlayerList) {
     count = 0;
     for (p = (SharedPlayer *)(((CPlayerPool *)forcePlayerList)->m_ActiveList.head); p != 0; p = ((SharedPlayer *)(p->next))) {
 #line 201
-        if (((Shared_PlayerSettingsRecord *)(p->record))->roundEnded == 1) {
+        if (((struct Shared_ControlView *)(p->record))->roundEnded == 1) {
 #line 202
             count++;
         }
@@ -250,10 +249,10 @@ void *Playerai_FindPlayerWithMarker(char *object) {
     SharedPlayer *record = ((void *)(((CPlayerPool *)object)->m_ActiveList.head));
 #line 255
     while (record != 0) {
-        Shared_PlayerSettingsRecord *nested = ((Shared_PlayerSettingsRecord *)(record->record));
+        Shared_ControlView *nested = ((Shared_ControlView *)(record->record));
 #line 257
-        if (nested->fragTagEnabled == 1 ||
-            (u8)nested->assigned == 1) {
+        if (nested->transientFlag == 1 ||
+            (u8)nested->resetFlag == 1) {
             return record;
         }
         record = ((SharedPlayer *)(record->next));
@@ -439,9 +438,9 @@ s32 Player_GetMaxHealth(void *player) {
     s32 value;
     s8 type;
 
-    if (g_gameSettings.counters.enabled != 0 && (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)o)->record)))->controlMode != 0) {
+    if (g_gameSettings.counters.enabled != 0 && (((struct PlayerProfileStatusView *)(((SharedPlayer *)o)->record)))->display != 0) {
 #line 437
-        type = (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)o)->record)))->character;
+        type = (((struct PlayerProfileStatusView *)(((SharedPlayer *)o)->record)))->kind;
 #line 438
         if (type == 11) {
             value = 0x19000;

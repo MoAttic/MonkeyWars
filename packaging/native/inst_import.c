@@ -468,6 +468,31 @@ int inst_import_audio(const InstRom *rom, const InstPackSlice *slices, size_t co
     return result;
 }
 
+static InstImportFontFn font_hook;
+static void *font_hook_ctx;
+
+void inst_import_set_font_hook(InstImportFontFn fn, void *ctx)
+{
+    font_hook = fn;
+    font_hook_ctx = ctx;
+}
+
+/* Builds the prompt font from the ROM and hands it to the hook. A ROM with no font is refused: the screen has no other. */
+static int announce_prompt_font(const InstRom *rom, char *err, size_t err_cap)
+{
+    if (!font_hook) return 0;
+    InstFontCapture font;
+    if (inst_images_prompt_font_build(rom->bytes, rom->size, &font)) {
+        const int saved = errno;
+        if (err && err_cap) snprintf(err, err_cap, "the ROM has no prompt font: %s", strerror(saved));
+        errno = saved;
+        return -1;
+    }
+    font_hook(font.rgba, font.width, font.height, font.metrics, font_hook_ctx);
+    free(font.rgba);
+    return 0;
+}
+
 int inst_import_media_pk3(const InstRom *rom, const InstPackSlice *slices, size_t count,
                           const char *manifest_text, size_t manifest_size, const char *pk3_path,
                           InstImportProgressFn progress, void *progress_ctx, InstImportCounts *counts,
@@ -486,6 +511,7 @@ int inst_import_media_pk3(const InstRom *rom, const InstPackSlice *slices, size_
         errno = EINVAL;
         return -1;
     }
+    if (announce_prompt_font(rom, err, err_cap)) return -1;
 
     /* Tiny empty scratch dir next to pk3_path for mkdir calls inside exporters (zero asset files hit disk). */
     char scratch[INST_PATH];

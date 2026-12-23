@@ -16,12 +16,14 @@ typedef struct PlayerOptionsEntry PlayerOptionsEntry;
 struct Spinner;
 typedef struct Spinner Spinner;
 
+struct StyleMultiDrawNameCursor;
 
 
 struct NameSpinnerEntry;
 
 
 
+struct NameEditMenuContext;
 
 
 
@@ -30,6 +32,8 @@ typedef struct NameSpinnerEntry NameSpinnerEntry;
 
 extern float g_multiplayerNameCursorWidthScale;
 
+struct StyleMultiDrawNameCursor;
+typedef struct StyleMultiDrawNameCursor StyleMultiDrawNameCursor;
 
 struct PlayerNameTextEntry;
 typedef struct PlayerNameTextEntry PlayerNameTextEntry;
@@ -43,6 +47,8 @@ typedef struct NameSpinnerMenu NameSpinnerMenu;
 
 struct PlayerNameTextEntry;
 
+struct NameEditMenuContext;
+typedef struct NameEditMenuContext NameEditMenuContext;
 
 struct Field;
 

@@ -1,5 +1,4 @@
 #include "ui/ui_scene.h"
-#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "ui/ui_screen.h"
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -28,11 +27,11 @@ extern s32 Weaponai_NextAvailableWeapon(void *player);
 extern s32 Playerai_IsRoundEndState(void *player);
 extern s32 Cinema_IsSequenceActive(void);
 
-static int apply_native_control_scheme(Shared_PlayerSettingsRecord *profile, int port) {
+static int apply_native_control_scheme(AiProfile *profile, int port) {
     if (port < 0) return 0;
     /* Every player runs Modern (scheme 2, BIND_PC) with legacy look-spring and button-remap off so Player Options
        (Game Bindings + Input Devices) owns all controls cleanly. */
-    profile->profileMode = 2;
+    profile->controlMode = 2;
     profile->pitchMode = 0;
     profile->remap = 0;
     IN_LookScheme(port, 2);
@@ -289,7 +288,7 @@ extern void ContPad_ClearControllerInput(void *object);
    merged branches, but their tests still load controlMode once more and keep the profile live
    in a saved register across Graphu64_DecayToZero. */
 void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) {
-    Shared_PlayerSettingsRecord *profile;
+    AiProfile *profile;
     f32 forward;
     f32 sensitivity;
     f32 pitchStep;
@@ -313,7 +312,7 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
     s8 controlMode;
     struct ControllerProfile *controller;
 
-    profile = (Shared_PlayerSettingsRecord *)player->record;
+    profile = (AiProfile *)player->record;
 #line 51
     sensitivity = 1.0f - (player->smoothedZoom * 0.99f);
     controller = ((struct ControllerProfile *)(input->controller));
@@ -329,7 +328,7 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
     pitchStep = (f32)profile->sensitivity * 0.0078125f - 1.0f;
     pitchStep = pitchStep * 0.75f + 1.0f;
     pitchStep *= g_frameElapsedTime * (sensitivity * 0.1f);
-    switch (profile->profileMode) {
+    switch (profile->controlMode) {
     case 0:
         remap = g_controllerButtonRemap;
         break;
@@ -338,8 +337,8 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
         break;
     }
     remap = NULL;
-    if (profile->profileMode < 2) {
-        if (profile->profileMode >= 0 && profile->remap == 1) {
+    if (profile->controlMode < 2) {
+        if (profile->controlMode >= 0 && profile->remap == 1) {
             remap = g_controllerButtonRemap;
         }
     }
@@ -378,7 +377,7 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
         input->history[1] = controller->history[1];
         input->buttonState = controller->buttonState;
     }
-    controlMode = profile->profileMode;
+    controlMode = profile->controlMode;
     switch (controlMode) {
     case 0:
         strafeButtons = input->buttons;

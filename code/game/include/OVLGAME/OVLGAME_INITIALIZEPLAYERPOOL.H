@@ -3,6 +3,12 @@
 #ifndef OVLGAME_OVLGAME_INITIALIZEPLAYERPOOL_H
 #define OVLGAME_OVLGAME_INITIALIZEPLAYERPOOL_H
 #include "TYPES.H"
+struct PlayerPoolModeStateView {
+    char pad0[0x74];
+    s32 fragTagMode;
+    char pad74[0x84 - 0x74 - sizeof(s32)];
+    s32 ctfMode;
+};
 /* A 0x44-byte record: three leading words, two lists of 0x16DC/0x16E0-linked nodes, four trailing words. */
 struct MenuPlayerPoolRecord {
     s32 m_pmePlayers;

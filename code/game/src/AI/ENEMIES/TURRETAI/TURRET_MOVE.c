@@ -46,7 +46,7 @@ extern s32 CCollision_SweepPoint(SharedPlayer *, CVector3, CVector3, char *);
 
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 void Turret_Move(LevelActor *owner, Rider *rider, s32 mode, SharedPlayer *target) {
-    CTurretIntelligence *segment;
+    Segment *segment;
     f32 throttle;
     f32 limit;
     f32 step;
@@ -56,11 +56,11 @@ void Turret_Move(LevelActor *owner, Rider *rider, s32 mode, SharedPlayer *target
     CVector3 local;
     f32 matrix[16];
 
-    segment = &((struct NavigationTrack *)(owner->definition))->segment;
+    segment = (Segment *)(&(((struct NavigationTrack *)(owner->definition)))->segment);
 #line 62
     throttle = rider->throttle;
-    if (segment->segmentRadius != 0.0f || segment->segmentRise != 0.0f) {
-        limit = segment->segmentLength / sqrtf(segment->segmentRadius * segment->segmentRadius + segment->segmentRise * segment->segmentRise);
+    if (segment->radius != 0.0f || segment->rise != 0.0f) {
+        limit = segment->length / sqrtf(segment->radius * segment->radius + segment->rise * segment->rise);
     } else {
         limit = 0.0f;
     }
@@ -86,11 +86,11 @@ void Turret_Move(LevelActor *owner, Rider *rider, s32 mode, SharedPlayer *target
         break;
     case 2:
         if (target != 0) {
-            if (segment->segmentAngle != 0.0f) {
+            if (segment->angle != 0.0f) {
                 Graphu64_SubtractVectors(&offset, &target->actor.position0, &rider->base);
-                BuildYawMatrix(matrix, -segment->segmentAngle);
+                BuildYawMatrix(matrix, -segment->angle);
                 Graphu64_TransformPoint(matrix, &offset, &local);
-                goal = local.z / segment->segmentRadius;
+                goal = local.z / segment->radius;
             } else {
                 goal = 0.0f;
             }
@@ -112,9 +112,9 @@ void Turret_Move(LevelActor *owner, Rider *rider, s32 mode, SharedPlayer *target
     }
     rider->throttle = throttle;
     position = rider->base;
-    position.x += segment->segmentRadius * sinf(segment->segmentAngle);
-    position.y += segment->segmentRise;
-    position.z += segment->segmentRadius * cosf(segment->segmentAngle);
+    position.x += segment->radius * sinf(segment->angle);
+    position.y += segment->rise;
+    position.z += segment->radius * cosf(segment->angle);
     Graphu64_InterpolateVector(rider->frame, throttle, &rider->base, &position);
 }
 

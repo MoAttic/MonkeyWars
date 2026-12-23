@@ -1,6 +1,5 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/ACTORRECAT260.H"
-#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "stddef.h"
 #include "TYPES.H"
@@ -78,7 +77,7 @@ s32 Playerai_IsPlayerInactive(void *);
 
 
 s32 Player_SetNestedItemFlag(void *unused, MenuBuildState *menu) {
-    ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(uintptr_t)(menu->value1C))->record))->roundEnded = 1;
+    ((struct Leaf *)(((SharedPlayer *)(uintptr_t)(menu->value1C))->record))->flag = 1;
     return 1;
 }
 
@@ -165,7 +164,7 @@ int Player_ResumePlayerFromMenu(int unused, MenuBuildState *menu) {
     int team;
 
     if (sync->m_bFragTagOn != 0) {
-        team = ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled;
+        team = ((FragTagProfileFlagView *)(player->record))->fragTagEnabled;
         if (team == 1) {
             sync->m_FragTagMode = team;
         }

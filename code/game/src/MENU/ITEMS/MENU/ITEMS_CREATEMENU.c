@@ -3,9 +3,29 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/CACHE_RELEASERESOURCE.H"
+#include "MENU/ITEMS/ITEMS_INVOKEHANDLERANDCLEARITEMSTATE.H"
 #include "MENU/PAK/MENU_INITIALIZEMENU.H"
 #include "SYSTEM/LIST.H"
 #include "MENU/ITEMS/ITEMS_CREATEMENU.H"
+
+/* 80442BC8_11.CPP */
+/* Runs the optional callback at offset 0xC of an object's handler table at 0x14, then clears the
+   words at offsets 0xB0, 0xB4 and 0xBC of the object at 0x20. */
+
+void Items_InvokeHandlerAndClearItemState(struct MenuItemCallbackAndStateView *object) {
+    struct MenuItemInputStateView *state;
+
+    if (((uintptr_t)(((struct HandlersItemsInvokeHandlerAndClearItemState *)(object->handlers))->callback))!= 0) {
+#line 19
+        (((void (*)(struct MenuItemCallbackAndStateView *))(((struct HandlersItemsInvokeHandlerAndClearItemState *)(object->handlers))->callback)))(object);
+#line 20
+    }
+    state = ((struct MenuItemInputStateView *)(object->state));
+#line 22
+    state->a = 0;
+    state->b = 0;
+    state->c = 0;
+}
 
 /* Allocates a block sized for the entries of a list through Cache_AllocateResource, builds it with Menu_InitializeMenu from four arguments, registers it with List_PrependIntrusive and advances the owner's rotating counter below four, returning the block or zero. Adapted from Menu_AllocateMenu with the list and all four values passed as arguments instead of read from a parameter block changed. */
 
@@ -40,6 +60,28 @@ void *Items_CreateMenu(struct MenuCreationOwnerView *owner, struct Dialog *list,
         owner->menuFlags = 0;
     }
     return first;
+}
+
+/* Removes an item from a list: runs the item's optional callback at offset 0xC of its handler table
+   with the item and the list, clears three words of its state at 0x20, unlinks it through
+   List_RemoveIntrusive and releases its resource at offset 8 through Cache_ReleaseResource. */
+
+void Items_DestroyMenu(void *list, struct MenuResourceItemView *item) {
+    struct MenuItemInputStateView *state;
+
+    if (((uintptr_t)(((struct HandlersItemsInvokeHandlerAndClearItemState *)(item->handlers))->callback))!= 0) {
+#line 69
+        ((void (*)(void *, void *))(((struct HandlersItemsInvokeHandlerAndClearItemState *)(item->handlers))->callback))(item, list);
+#line 70
+    }
+    state = ((struct MenuItemInputStateView *)(item->state));
+#line 72
+    state->a = 0;
+    state->b = 0;
+    state->c = 0;
+    List_RemoveIntrusive(list, item);
+    Cache_ReleaseResource(0, item->resource);
+#line 77
 }
 
 #if defined(VERSION_EU)

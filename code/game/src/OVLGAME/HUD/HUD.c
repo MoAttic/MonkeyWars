@@ -22,8 +22,9 @@ extern s32 g_hudSecondPanelMoverScript;
 extern u8 g_fontGlyphLookup[256], g_fontAlternateGlyphLookup[256];
 
 typedef struct HudTables {
-    Hud panel;
-    s32 words[4];                              /* follows the two panel bars */
+    char pad0[0x90];
+    s32 words[4];                              /* +0x90 */
+
 } HudTables;
 
 

@@ -9,6 +9,10 @@ struct MenuBindingItemView {
     void *binding;
 #line 8
 };
+struct ObjectItemsDrawActorWithRedMenuEffect {
+    char pad[0x140];
+    Shared_ParticleLighting view[1];
+};
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

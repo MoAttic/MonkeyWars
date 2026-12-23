@@ -1,5 +1,4 @@
 #include "include_asm.h"
-#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -65,7 +64,7 @@ void Playerai_LoadActorModel(void *actor) {
     void *result;
 
     modelKind = ((SharedPlayer *)actor)->slot;
-    if (g_gameSettings.counters.m_bFragTagOn != 0 && ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->fragTagEnabled == 1) {
+    if (g_gameSettings.counters.m_bFragTagOn != 0 && ((struct Shared_ControlView *)(((SharedPlayer *)actor)->record))->transientFlag == 1) {
 #line 65
         modelKind = 19;
     }
@@ -96,13 +95,13 @@ void Playerai_UpdateCharacterModel(void *actor) {
     base = &g_gameSettings;
     if (base->local == 0) {
         modelKind = 102;
-    } else if (base->fragTagEnabled != 0 && ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->fragTagEnabled != 0) {
+    } else if (base->fragTagEnabled != 0 && ((struct Shared_ControlView *)(((SharedPlayer *)actor)->record))->transientFlag != 0) {
 #line 92
         modelKind = g_fragTagModelId;
     } else {
         modelKind = g_characterModelIds[((struct ActorDefinitionHeader *)(((LevelActor *)actor)->definition))->character];
 #line 95
-        ((SharedPlayer *)actor)->actor.renderPass = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->variant;
+        ((SharedPlayer *)actor)->actor.renderPass = ((struct Shared_ControlView *)(((SharedPlayer *)actor)->record))->playerId;
 #line 96
     }
     ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, actor, modelKind, ((SharedPlayer *)actor)->animationId);

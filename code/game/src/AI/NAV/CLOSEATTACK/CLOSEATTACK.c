@@ -1,7 +1,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
 #include "TYPES.H"
-#include "COMMON/SHAREDCALLBACK5.H"
+#include "COMMON/BRAIN.H"
 
 
 
@@ -9,13 +9,13 @@
 
 
 
-extern s32 Scaled_HasLineOfSight(AiController *, void *);
-extern void UpdateCloseAttack(AiController *brainAddress);
-extern void *Scaled_GetControllerPosition(AiController *controller);
+extern s32 Scaled_HasLineOfSight(Brain *, void *);
+extern void UpdateCloseAttack(Brain *brainAddress);
+extern void *Scaled_GetControllerPosition(Brain *controller);
 extern void *Portal_GetGraphPoint(char *, s32);
 extern f32 Graphu64_GetPointDistance(void *, void *);
 
-s32 Nav_CheckCloseAttackRoute(AiController *brain) {
+s32 Nav_CheckCloseAttackRoute(Brain *brain) {
     void *pos;
 
     if (((uintptr_t)(brain->target))== 0) {
@@ -26,11 +26,11 @@ s32 Nav_CheckCloseAttackRoute(AiController *brain) {
 #line 37
         UpdateCloseAttack(brain);
     }
-    if (brain->mode == -1) {
+    if (brain->destination == -1) {
         return 1;
     }
     pos = Scaled_GetControllerPosition(brain);
-    if (Graphu64_GetPointDistance(pos, Portal_GetGraphPoint(&g_navigationGraph, brain->mode)) < 100.0f) {
+    if (Graphu64_GetPointDistance(pos, Portal_GetGraphPoint(&g_navigationGraph, brain->destination)) < 100.0f) {
         UpdateCloseAttack(brain);
     }
     return 1;

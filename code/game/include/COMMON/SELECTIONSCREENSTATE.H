@@ -17,6 +17,7 @@ struct SelectionScreenPlayer {
     s32 kind;
     s32 selectionState;
     s32 choice;
+    char pad14[4];
     char model[0x4C0 - 0x18];
     s32 tintFramesLeft;
     s32 pad4C4;
@@ -67,6 +68,19 @@ struct SlotSelectionLayout {
 typedef struct SlotSelectionLayout SlotSelectionLayout;
 
 
+struct SlotSelectionPlayerConfig {
+    s16 total, score, kills, selected, other;
+    s16 rewardStatistic; /* +0x0A: end-of-match reward statistic */
+    char padC[0x78 - 0xC];
+    u8 active;
+    char pad79[7];
+    s8 kind;
+    char pad81[3];
+    char name[13];
+    u8 out, rankPad, rank;
+    char tail[2];
+};
+typedef struct SlotSelectionPlayerConfig SlotSelectionPlayerConfig;
 
 /* The 528-byte menu block at g_profileStatisticsScreen that Frontend_CreateSlotSelectionMenu allocates: its owner names each
    slot it writes, and the neighbouring menu units keep their own view structs over the same block,

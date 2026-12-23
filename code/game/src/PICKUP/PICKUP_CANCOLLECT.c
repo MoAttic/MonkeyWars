@@ -184,6 +184,8 @@ s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id) {
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/MENU_ABBDC_VERSIONS.H"
+typedef struct DraftConfigAB97C { u8 pad[0x8F]; u8 mode; } DraftConfigAB97C;
+typedef struct DraftWeaponAB97C { u8 pad[0x14]; u32 flags; } DraftWeaponAB97C;
 typedef struct DraftPickupAB97C { void *label; s16 pad4, sound, event, padA, index, ammoType, ammoAmount; } DraftPickupAB97C;
 extern void *g_weaponInfoByType[];
 #include "COMMON/MENU_MATCH_GLOBALS.H"
@@ -193,21 +195,21 @@ s32 Pickup_ApplyWeaponPickup(SharedPlayer *player, DraftPickupAB97C *pickup)
 {
     s32 changed = 0;
     s32 owned;
-    WeaponInfo *weapon;
+    DraftWeaponAB97C *weapon;
     u8 **label;
     s32 sound, event;
     if (pickup->ammoType != -1 && player->slots[pickup->index].kind) {
         changed = Player_AddAmmo(player, pickup->ammoType, pickup->ammoAmount);
         if (!changed) {
             Shared_Game *game = &g_gameSettings;
-            if (!(game->local && ((Shared_PlayerSettingsRecord *)player->record)->fragTagEnabled && game->fragTagEnabled)) return 0;
+            if (!(game->local && ((DraftConfigAB97C *)(player->record))->mode && game->fragTagEnabled)) return 0;
         }
     }
-    if (g_gameSettings.local) { if (!(((WeaponInfo *)g_weaponInfoByType[pickup->index])->flags & 8)) return 0; }
-    else if (((WeaponInfo *)g_weaponInfoByType[pickup->index])->flags & 8) return 0;
+    if (g_gameSettings.local) { if (!(((DraftWeaponAB97C *)(g_weaponInfoByType[pickup->index]))->flags & 8)) return 0; }
+    else if (((DraftWeaponAB97C *)(g_weaponInfoByType[pickup->index]))->flags & 8) return 0;
     owned = player->slots[pickup->index].kind;
     player->slots[pickup->index].kind = 1;
-    weapon = (WeaponInfo *)g_weaponInfoByType[pickup->index];
+    weapon = ((DraftWeaponAB97C *)(g_weaponInfoByType[pickup->index]));
     if (player->selectedWeapon < pickup->index) {
         if (player->actor.motionState & 0x1000 ? weapon->flags & 2 : weapon->flags & 1) {
             if (!g_gameSettings.local && !owned) player->requestedWeapon = pickup->index;

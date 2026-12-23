@@ -138,7 +138,10 @@ extern float g_simpleObjectViewEffectScale;
 
 
 
+struct ModelEffectSpawnState;
+typedef struct ModelEffectSpawnState ModelEffectSpawnState;
 
+struct ModelEffectSpawnState;
 
 
 

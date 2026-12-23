@@ -1,7 +1,6 @@
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WORLD.H"
-#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include <stddef.h>
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/VECTOR4F.H"
@@ -313,7 +312,7 @@ void Playerai_EmptyPlayerResourceHook(void) {
 void Playerai_RespawnFragTagPlayer(void *player) {
     s32 mode;
 
-    ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled = 1;
+    ((struct Shared_ControlView *)(((SharedPlayer *)player)->record))->transientFlag = 1;
 #line 315
     mode = g_gameSettings.counters.m_nFragTagSkin;
     switch (mode) {

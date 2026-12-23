@@ -60,11 +60,11 @@ static inline SceneEffect *take_effect(struct CAnimPool *scene, s32 *ref) {
 
 
 
-extern void Scene_RegisterActorInSceneLists(void *, LevelActor *);
+extern void Scene_RegisterActorInSceneLists(void *, EffectAnimPoolUpdateSceneEffects *);
 
-static inline s32 overlaps(LevelActor *effect) {
-    if (g_cameraVolumeBounds.max.x > effect->bounds.min.x && g_cameraVolumeBounds.min.x < effect->bounds.max.x && g_cameraVolumeBounds.max.z > effect->bounds.min.z &&
-        g_cameraVolumeBounds.min.z < effect->bounds.max.z && g_cameraVolumeBounds.max.y > effect->bounds.min.y && g_cameraVolumeBounds.min.y < effect->bounds.max.y) {
+static inline s32 overlaps(EffectAnimPoolUpdateSceneEffects *effect) {
+    if (g_cameraVolumeBounds.max.x > effect->min[0] && g_cameraVolumeBounds.min.x < effect->max[0] && g_cameraVolumeBounds.max.z > effect->min[2] &&
+        g_cameraVolumeBounds.min.z < effect->max[2] && g_cameraVolumeBounds.max.y > effect->min[1] && g_cameraVolumeBounds.min.y < effect->max[1]) {
         return 1;
     }
     return 0;
@@ -96,23 +96,21 @@ SceneEffect *Animpool_SpawnSceneEffect(struct CAnimPool *scene, s32 id, s32 vari
 }
 
 void Animpool_UpdateSceneEffects(struct CAnimPool *scene, void *world) {
-    SceneEffect *effect;
-    SceneEffect *next;
-    LevelActor *actor;
+    EffectAnimPoolUpdateSceneEffects *effect;
+    EffectAnimPoolUpdateSceneEffects *next;
 
-    effect = ((SceneEffect *)(scene->UsedList.head));
+    effect = ((EffectAnimPoolUpdateSceneEffects *)(scene->UsedList.head));
 #line 102
     if (effect == 0) {
         return;
     }
     do {
     next_effect:
-        next = ((SceneEffect *)(effect->next));
-        actor = (LevelActor *)effect;
+        next = ((EffectAnimPoolUpdateSceneEffects *)(effect->next));
 #line 109
-        if (overlaps(actor)) {
-            Scene_RegisterActorInSceneLists(world, actor);
-            if (((uintptr_t)(effect->ref))!= 0 && actor->behavior.maxHealth == 0) {
+        if (overlaps(effect)) {
+            Scene_RegisterActorInSceneLists(world, effect);
+            if (((uintptr_t)(effect->ref))!= 0 && effect->busy == 0) {
 #line 112
                 *((s32 *)(effect->ref)) -= 1;
 #line 113
@@ -120,8 +118,8 @@ void Animpool_UpdateSceneEffects(struct CAnimPool *scene, void *world) {
 #line 114
             }
         } else {
-            actor->behavior.maxHealth = 0;
-            actor->flags &= ~0x200;
+            effect->busy = 0;
+            effect->flags &= ~0x200;
             if (((uintptr_t)(effect->ref))!= 0) {
 #line 119
                 *((s32 *)(effect->ref)) -= 1;

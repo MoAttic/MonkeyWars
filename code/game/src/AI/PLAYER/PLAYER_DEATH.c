@@ -1,5 +1,4 @@
 #include "PORT/GAME_AUDIO.H"
-#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 extern int Graphu64_NextRandom(void);
 #include "COMMON/WORLD.H"
@@ -162,9 +161,9 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
 #line 163
     flow = &g_gameSettings.counters;
     if ((flow->enabled != 0)
-        && gameplayTransitionEnabled(((Shared_PlayerSettingsRecord *)(player->record))->controlMode)
+        && gameplayTransitionEnabled(((struct Shared_ControlView *)(player->record))->germanActive)
 #line 166
-        && (i = 0, (((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->character == 14))) {
+        && (i = 0, (((struct Shared_ControlView *)(((struct SharedPlayer *)player)->record))->mode == 14))) {
 #line 167
         flow->m_nTalsetLives = (s32) (flow->m_nTalsetLives + 1);
         playersGlobal = g_gameSession.menu;
@@ -354,7 +353,7 @@ case 7:
                 }
                 ((struct SharedPlayer *)player)->projectileIndex = (s32) (((struct SharedPlayer *)player)->projectileIndex == 0);
             }
-            if ((((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->fragTagEnabled != 0) && (laterFlow = &g_gameSettings.counters, laterFlow->m_bCTFOn != 0)) {
+            if ((((struct Shared_ControlView *)(((struct SharedPlayer *)player)->record))->transientFlag != 0) && (laterFlow = &g_gameSettings.counters, laterFlow->m_bCTFOn != 0)) {
 #line 349
                 if (((void *)(g_fragTagObjectiveActor)) != 0) {
                     Actor_RequestActorState(((void *)(g_fragTagObjectiveActor)), ((struct Shared_SpecialObjectView *)((void *)(g_fragTagObjectiveActor)))->segment, 1);
@@ -377,9 +376,9 @@ case 7:
                         } while (resetMessageActor != 0);
                     }
                 }
-                ((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->fragTagEnabled = 0U;
+                ((struct Shared_ControlView *)(((struct SharedPlayer *)player)->record))->transientFlag = 0U;
 #line 368
-                ((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->assigned = 0;
+                ((struct Shared_ControlView *)(((struct SharedPlayer *)player)->record))->resetFlag = 0;
 #line 369
             }
             childActor = ((void *)(g_transientPlayerList));
@@ -581,12 +580,12 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
     }
     state = &g_gameSettings.counters;
     if (state->enabled != 0 &&
-        ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->character == 11 && state->m_nBastilleShield > 0) {
+        ((struct Record *)(((SharedPlayer *)player)->record))->characterId == 11 && state->m_nBastilleShield > 0) {
 #line 576
         state->m_nBastilleShield -= amount >> 8;
         if (state->m_nBastilleShield <= 0) {
             state->m_nBastilleShield = 0;
-            switch (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->team) {
+            switch (((struct Record *)(((SharedPlayer *)player)->record))->difficulty) {
 #line 580
             case 0:
                 state->m_nBastilleTimer = 75;
@@ -699,7 +698,7 @@ void Playerai_ApplyProjectileStatus(void *playerObject, void *unused1, s32 unuse
     }
     audio = &g_gameSettings.counters;
     if (audio->enabled != 0 &&
-        ((Shared_PlayerSettingsRecord *)(actor->record))->character == 11 &&
+        ((AiProfile *)(actor->record))->character == 11 &&
 #line 692
         audio->m_nBastilleShield > 0) {
         return;

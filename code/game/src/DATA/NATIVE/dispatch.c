@@ -158,7 +158,7 @@ extern void Session_DrawRoundTimeoutSession();
 extern void Session_DrawSessionWithRoundTimeout();
 extern void Session_DrawTransitionMode();
 extern void Session_EnterPendingSessionMode();
-extern void Session_ExitSessionAndDisablePaks();
+extern void Session_UpdateBootPakProbe();
 extern void Session_HandleMode10Input();
 extern void Session_HandleMode11Input();
 extern void Session_HandleMode12Input();
@@ -253,7 +253,7 @@ extern void Weaponai_UpdateSpinAndRepeatCue();
 
 #include "COMMON/SESSION_CALLBACKS.H"
 struct SessionCallbacks g_sessionCallbacks[] = {
-    {Session_InitializeFrontendScreenState, Session_ExitSessionAndDisablePaks, Session_DrawRoundTimeoutSession},
+    {Session_InitializeFrontendScreenState, Session_UpdateBootPakProbe, Session_DrawRoundTimeoutSession},
     {Session_ResetSceneForIntro, Session_AdvanceIntroForMemorySize, Session_DrawIntroBackdrop},
     {Session_InitializeMode2, Session_AdvanceToModeFive, Session_DrawCenteredIntroText},
     {Session_ClearSessionPlayerPools, Session_AdvanceToModeFour, Session_SetupLoadingBackdropRev1},

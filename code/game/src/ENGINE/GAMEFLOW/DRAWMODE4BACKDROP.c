@@ -114,7 +114,6 @@ void Session_HandleMode7Transition(struct GameSession *session) {
 
 void AdvanceBootOnPress(GameSession *session) {
     extern u32 Defs_GetMemorySize(void);
-    extern void Control_DisableAllControllerPaks(void);
     extern void SetTransitionTarget(GameSession *, s32);
     const s32 mode = session->mode;
     const s32 next = Boot_ModeAfter(mode, Defs_GetMemorySize() > 0x400000U && g_expansionMemoryIntroEnabled);
@@ -130,7 +129,6 @@ void AdvanceBootOnPress(GameSession *session) {
     if (!G_BootTake(session->phase == 2 ? -1 : mode)) return;
     if (mode == BOOT_MODE_PAK_PROBE) {
         G_ScreenSwitch(2);
-        Control_DisableAllControllerPaks();
     } else if (mode == BOOT_MODE_FIRST_LOGO) {
         g_introExitPending = 0;
     } else if (mode == BOOT_MODE_MEMORY_NOTICE) {

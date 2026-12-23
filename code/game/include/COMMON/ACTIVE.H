@@ -28,6 +28,27 @@ extern void Random_StartIndividualMatch(void);
 
 
 
+struct MatchPlayerStatus;
+struct MatchPlayerStatus {
+    char pad0[0x78];
+    u8 joined;
+    u8 profileThird;
+    u8 profileFourth;
+    u8 profileFirst;
+    char pad7C;
+    u8 profileSecond;
+    char pad7E[2];
+    s8 kind;
+    char pad81;
+    u8 profileFifth;
+    char pad83;
+    char name[0x91 - 0x84];
+    u8 computer;
+    u8 team;
+    char pad93;
+    u8 lives;
+    u8 score;
+};
 #if defined(__has_include)
 #endif
 #endif

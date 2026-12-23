@@ -42,9 +42,12 @@ _Static_assert(offsetof(struct CROMLevel_t, m_DirectionalLight) == 0xA, "level i
 _Static_assert(offsetof(struct CROMLevel_t, m_AmbientLight) == 0xD, "level info record");
 _Static_assert(offsetof(struct CROMLevel_t, m_Direction) == 0x11, "level info record");
 struct CROMLevel_t;
+struct SceneLightLoadView;
 
 struct MenuPlayerPoolView;
 
+struct SceneResourceOwnerView;
+typedef struct SceneResourceOwnerView SceneResourceOwnerView;
 
 struct MenuPlayerPoolView;
 typedef struct MenuPlayerPoolView MenuPlayerPoolView;
@@ -54,6 +57,8 @@ typedef struct MenuPlayerPoolView MenuPlayerPoolView;
 struct CActiveLink;
 typedef struct CActiveLink CActiveLink;
 
+struct SceneLightLoadView;
+typedef struct SceneLightLoadView SceneLightLoadView;
 
 struct SceneGridCellLoadView;
 
@@ -68,6 +73,8 @@ struct CActiveLink;
 struct Floats;
 typedef struct Floats Floats;
 
+struct ItemsSelectionState;
+typedef struct ItemsSelectionState ItemsSelectionState;
 
 struct Node_Items_FindPlacedObjectsByKey;
 
@@ -95,6 +102,7 @@ typedef struct Face Face;
 
 
 
+struct SceneResourceOwnerView;
 
 struct ItemsPreviewStateB;
 
@@ -135,6 +143,7 @@ struct Shared_Placed;
 
 extern short g_firstConnectedControllerPort;
 
+struct ItemsSelectionState;
 
 
 

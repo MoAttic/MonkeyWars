@@ -80,7 +80,7 @@ extern void Player_ReleaseWaitingPlayer(CPlayerPool *);
 void Player_UpdateWorldPlayers(CPlayerPool *world) {
     f32 frameTime;
     SharedPlayer *player;
-    CGameStatus *rules;
+    Rules *rules;
 
     if (g_gameSettings.state != 11 && g_gameSettings.state != 8) {
         frameTime = g_frameElapsedTime;
@@ -93,7 +93,7 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
 #line 86
             ContPad_BuildControllerState((struct ControllerInput *)player->tuning, player);
             g_frameElapsedTime = frameTime;
-            if (rules->teams != 0 || rules->m_bCTFOn != 0) {
+            if (rules->teams != 0 || rules->teamRule != 0) {
                 Playerai_BuildEyeMarkerTransform(player);
             }
             if (g_gameSession.clockPaused == 0) {

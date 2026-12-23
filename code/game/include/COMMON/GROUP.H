@@ -7,6 +7,7 @@ struct CollisionSweepWork;
 typedef struct CollisionSweepWork CollisionSweepWork;
 
 
+struct Group;
 
 extern void Cinema_ClearPlaybackFlag(void);
 
@@ -20,7 +21,10 @@ extern int Cinema_HasSequenceResource(void);
 
 
 
+struct VectorPair;
 
+struct Group;
+typedef struct Group Group;
 
 
 extern int g_collisionSweepCount;
@@ -32,6 +36,8 @@ extern float g_cinemaSequenceTimeScale;
 
 
 
+struct VectorPair;
+typedef struct VectorPair VectorPair;
 
 
 

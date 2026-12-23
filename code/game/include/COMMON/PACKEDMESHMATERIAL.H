@@ -21,6 +21,7 @@ typedef struct MeshMaterial {
     u8 mode;
     u8 reserved7;
     s32 texture;
+    u8 reservedC[4];
     u8 primaryColor[4];
     u8 secondaryColor[4];
     u16 width;

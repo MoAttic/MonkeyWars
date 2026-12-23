@@ -5,7 +5,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/S2.H"
-#include "COMMON/SHAREDCALLBACK5.H"
+#include "GAME/WEAPONSELECT.H"
 #include "TYPES.H"
 #include "COMMON/SELF.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -25,14 +25,14 @@
 extern void *g_weaponInfoByType[];
 
 
-extern void Nav_RequestRandomArmedWeapon(AiController *);
+extern void Nav_RequestRandomArmedWeapon(WeaponSelectBrain *);
 
 extern s32 Playerai_PlayerHasAmmoForWeapon(SharedPlayer *, s32);
 
 extern s32 Particle_CountOwnerListOneEffects(char *, SharedPlayer *);
 
 
-extern void Nav_SelectAvailableWeapon(AiController *, s32 *);
+extern void Nav_SelectAvailableWeapon(WeaponSelectBrain *, s32 *);
 
 /* The player's ammunition slots (the cartridge keeps seven). */
 #define WEAPON_AMMO_SLOTS 7
@@ -95,7 +95,7 @@ int Weapon_HoldPinned(void *player) {
     return 1;
 }
 
-int Nav_HoldPinnedWeapon(AiController *brain) {
+int Nav_HoldPinnedWeapon(WeaponSelectBrain *brain) {
     SharedPlayer *actor;
 
     actor = (SharedPlayer *)((SharedPlayer *)(brain->player));
@@ -103,12 +103,12 @@ int Nav_HoldPinnedWeapon(AiController *brain) {
         return 0;
     }
     if (actor->selectedWeapon != actor->requestedWeapon) {
-        brain->actionDelay = 0;
+        brain->switchTimer = 0;
     }
     return 1;
 }
 
-void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
+void Nav_SelectAvailableWeapon(WeaponSelectBrain *brain, s32 *ammo) {
     s32 choices[8];
     u32 count;
     s32 holding;
@@ -192,12 +192,12 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
 #line 99
     if (pick != ((SharedPlayer *)(brain->player))->selectedWeapon) {
 #line 100
-        brain->actionDelay = 0;
+        brain->switchTimer = 0;
     }
 }
 
 int Nav_SelectWeaponFromFirstAmmoGroup(void *controller) {
-    AiController *brain = controller;
+    WeaponSelectBrain *brain = controller;
     char *ammo = ((char *)(((SharedPlayer *)(brain->player))->actor.definition));
 #line 107
     Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[0])));
@@ -205,7 +205,7 @@ int Nav_SelectWeaponFromFirstAmmoGroup(void *controller) {
 }
 
 int Nav_SelectWeaponFromSecondAmmoGroup(void *controller) {
-    AiController *brain = controller;
+    WeaponSelectBrain *brain = controller;
     char *ammo = ((char *)(((SharedPlayer *)(brain->player))->actor.definition));
 #line 114
     Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[1])));
@@ -213,7 +213,7 @@ int Nav_SelectWeaponFromSecondAmmoGroup(void *controller) {
 }
 
 int Nav_SelectWeaponFromThirdAmmoGroup(void *controller) {
-    AiController *brain = controller;
+    WeaponSelectBrain *brain = controller;
     char *ammo = ((char *)(((SharedPlayer *)(brain->player))->actor.definition));
 #line 121
     Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[2])));
@@ -221,7 +221,7 @@ int Nav_SelectWeaponFromThirdAmmoGroup(void *controller) {
 }
 
 int Nav_SelectSecondAmmoGroupVariantOne(void *controller) {
-    AiController *brain = controller;
+    WeaponSelectBrain *brain = controller;
     char *ammo = ((char *)(((SharedPlayer *)(brain->player))->actor.definition));
 #line 128
     Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[1])));
@@ -229,7 +229,7 @@ int Nav_SelectSecondAmmoGroupVariantOne(void *controller) {
 }
 
 int Nav_SelectSecondAmmoGroupVariantTwo(void *controller) {
-    AiController *brain = controller;
+    WeaponSelectBrain *brain = controller;
     char *ammo = ((char *)(((SharedPlayer *)(brain->player))->actor.definition));
 #line 135
     Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[1])));

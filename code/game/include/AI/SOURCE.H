@@ -76,10 +76,22 @@ extern int g_navigationNodeCount;
 
 extern float g_actorSceneMaskTwentyHealthScale;
 
+struct NavigationChaseResetView;
+struct NavigationChaseResetView {
+    unsigned char padding_0[104];
+    s32 target;
+    unsigned char padding_6C[436];
+    s32 resetWord220;
+    unsigned char padding_224[20];
+    s32 arrived;
+};
+
 extern float g_actorSceneMaskEightHealthLimits[2];
 
 
 
+struct NavigationChaseResetView;
+typedef struct NavigationChaseResetView NavigationChaseResetView;
 
 
 

@@ -96,6 +96,12 @@ struct Pair {
 
 
 
+struct EntryFrontendRefreshTrialCharacterPreview;
+struct EntryFrontendRefreshTrialCharacterPreview {
+    char pad[0x80];
+    s8 kind;
+    char tail[21];
+};
 
 
 

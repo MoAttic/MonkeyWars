@@ -60,6 +60,8 @@ extern float g_ballisticAccelerationScale;
 
 struct WeightSource;
 
+struct WeightedAttackSelectionBrainView;
+typedef struct WeightedAttackSelectionBrainView WeightedAttackSelectionBrainView;
 
 extern float g_teamMarkerSeekRandomRange;
 
@@ -76,6 +78,7 @@ struct ObjNavFindSpecialLinkedCandidate {
     int pending;
 };
 
+struct WeightedAttackSelectionBrainView;
 
 struct ObjNavFindSpecialLinkedCandidate;
 typedef struct ObjNavFindSpecialLinkedCandidate ObjNavFindSpecialLinkedCandidate;

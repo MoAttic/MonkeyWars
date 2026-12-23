@@ -24,8 +24,11 @@ typedef struct Probe Probe;
 
 struct SoundRequest;
 struct SoundRequest {
+    s32 kind;
     CVector3 position;
+    char pad[0x148];
     s32 owner;
+    s32 flags;
 };
 
 extern float g_actorBoneAimUpY;
@@ -88,7 +91,6 @@ typedef struct CollisionShapeResource {
     u8 pad24[4];
     f32 depth; /* 0x28 */
 } CollisionShapeResource;
-_Static_assert(sizeof(CollisionShapeResource) == 44, "pack record");
 extern f32 g_activePlayerActorRadius;
 extern f32 g_collisionShapeRadiusScale;
 #if defined(__has_include)

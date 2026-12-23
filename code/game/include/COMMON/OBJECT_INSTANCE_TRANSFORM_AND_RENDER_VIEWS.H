@@ -33,6 +33,15 @@ struct SineTable {
 extern float g_actorRootMotionBlendCoefficients[2];
 
 
+struct Box70;
+struct Box70 {
+    CVector3 corners[8];
+    char pad60[0xC];
+    s32 mask;
+};
+
+
+
 struct Lookup;
 struct Lookup {
     s32 drawModel;
@@ -52,6 +61,9 @@ struct LevelPlacedActorRecord;
 struct Lookup;
 typedef struct Lookup Lookup;
 
+
+struct Box70;
+typedef struct Box70 Box70;
 
 struct BlendPartBlockView;
 struct BlendPartBlockView {
@@ -98,6 +110,9 @@ struct CollisionInfo;
 
 
 
+struct ActorCollisionDataView;
+typedef struct ActorCollisionDataView ActorCollisionDataView;
+
 extern float g_actorGroundRotationUnitW;
 
 
@@ -120,6 +135,14 @@ struct ActorCollisionResourceView {
 /* 0xC reserved bytes + the 4 byte collision info word at +0xC = 16. */
 _Static_assert(sizeof(struct ActorCollisionResourceView) == 16, "actor collision resource record");
 _Static_assert(offsetof(struct ActorCollisionResourceView, collisionInfo) == 0xC, "actor collision resource record");
+
+
+
+struct ActorCollisionDataView;
+struct ActorCollisionDataView {
+    char pad0[0x8];
+    func_80203908_S3_U124 collisionParams;
+};
 
 
 

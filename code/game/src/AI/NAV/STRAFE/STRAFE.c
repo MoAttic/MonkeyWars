@@ -3,40 +3,42 @@
 /* Runs a computer rider's close attack state: refreshes its view, re-checks line of sight every fourth frame, backs off
    when its target is out of its layer or too close, re-rolls its strafe pattern and steers toward the target. */
 #include "TYPES.H"
-#include "COMMON/SHAREDCALLBACK5.H"
+#include "COMMON/BRAIN.H"
 
 #include "COMMON/VECTOR3.H"
 #include "COMMON/LEVEL_ACTOR.H"
+
+struct Brain;
 
 
 
 
 extern s32 g_lightingBufferIndex;
 
-extern void Nav_RunBehaviorHandler(AiController *aiController);
-extern s32 Scaled_HasLineOfSight(AiController *, SharedPlayer *);
-extern void Scaled_SetBehaviourState(AiController *, s32);
+extern void Nav_RunBehaviorHandler(Brain *aiController);
+extern s32 Scaled_HasLineOfSight(Brain *, SharedPlayer *);
+extern void Scaled_SetBehaviourState(Brain *, s32);
 extern f32 Graphu64_GetSquaredDistance(CVector3 *, CVector3 *);
-extern f32 Scaled_ScaleCharacterSettingByDifficulty(AiController *controller);
+extern f32 Scaled_ScaleCharacterSettingByDifficulty(Brain *controller);
 extern s32 Graphu64_NextRandom(void);
-extern f32 Scaled_UpdateDifficultyAimJitter(AiController *aiController);
-extern f32 Nav_SteerTowardPoint(AiController *, CVector3 *, f32, f32);
+extern f32 Scaled_UpdateDifficultyAimJitter(Brain *aiController);
+extern f32 Nav_SteerTowardPoint(Brain *, CVector3 *, f32, f32);
 extern s32 Wheel_GetDirectionSector(f32);
 extern void Wheel_MeasureWheelClearance(SharedPlayer *, s32);
-extern void Portal_DispatchActorBehavior(AiController *controller);
+extern void Portal_DispatchActorBehavior(Brain *controller);
 extern s32 Route_GetRouteRelation(char *, s32, s32);
 
 
-extern void Nav_SteerAlongRoute(AiController *controller), Nav_UpdatePlayerSteering(AiController *controller);
+extern void Nav_SteerAlongRoute(Brain *controller), Nav_UpdatePlayerSteering(Brain *controller);
 void Nav_UpdatePursuitStrafe(SharedPlayer *actor) {
     s32 mine, theirs, dir, route;
     SharedPlayer *player;
     SharedPlayer *target;
-    AiController *brain;
+    Brain *brain;
     f32 speed;
     s32 pattern;
 
-    brain = ((AiController *)(((SharedPlayer *)(actor->actor.behavior.animation))->aiController));
+    brain = ((struct Brain *)(((SharedPlayer *)(actor->actor.behavior.animation))->aiController));
     Nav_RunBehaviorHandler(brain);
     player = ((SharedPlayer *)(brain->target));
 #line 59
@@ -54,7 +56,7 @@ void Nav_UpdatePursuitStrafe(SharedPlayer *actor) {
             Scaled_SetBehaviourState(brain, 12);
             return;
         }
-        route = ((AiController *)(target->aiController))->current;
+        route = ((struct Brain *)(target->aiController))->start;
         if (brain->visible != 0) {
             if (Graphu64_GetSquaredDistance(&target->actor.position0, &(((SharedPlayer *)(brain->player)))->actor.position0) < 360000.0f) {
 #line 74
@@ -107,16 +109,16 @@ halt:
                 (((SharedPlayer *)(brain->player)))->strafe = 0.0f;
 #line 114
             }
-            brain->queue[0] = -1;
+            brain->w14 = -1;
             Portal_DispatchActorBehavior(brain);
         } else {
-            brain->mode = route;
+            brain->destination = route;
             Nav_SteerAlongRoute(brain);
             Nav_UpdatePlayerSteering(brain);
         }
-        if (route != brain->fallback) {
-            brain->fallback = route;
-            if (Route_GetRouteRelation(&g_navigationGraph, brain->current, route) == 0) {
+        if (route != brain->node) {
+            brain->node = route;
+            if (Route_GetRouteRelation(&g_navigationGraph, brain->start, route) == 0) {
                 Scaled_SetBehaviourState(brain, 1);
             }
         }

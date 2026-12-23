@@ -27,11 +27,23 @@ typedef struct PlayerDamageTimer {
     s32 m_bIsInflator;
 } PlayerDamageTimer;
 
+struct Hook;
+struct Hook {
+    char pad[8];
+    void *fn;
+#line 45
+};
+
+struct Hook;
+typedef struct Hook Hook;
+
 struct SharedPlayer;
 
 struct Body;
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
 struct Mode;
 struct Model;
 struct Mount;
@@ -41,8 +53,11 @@ struct TurretRiderTargetView;
 struct Settings;
 struct SharedPlayer;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 /* A player: its body actor, its weapon actor and the player state. One field per meaning, no view. */
@@ -278,6 +293,11 @@ union func_80203908_S3_U124 {
 struct SliderTransitionView;
 typedef struct SliderTransitionView SliderTransitionView;
 
+struct SettingsE;
+struct SettingsE {
+    char pad0[0xD];
+    u8 players;
+};
 
 struct SliderStepRecord;
 struct SliderStepRecord {
@@ -319,6 +339,8 @@ struct SliderTransitionView {
     s32 modeState;
 };
 
+struct SettingsE;
+typedef struct SettingsE SettingsE;
 
 struct NavigationTrack;
 

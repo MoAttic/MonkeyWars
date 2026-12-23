@@ -247,11 +247,11 @@ SharedPlayer *Scene_FindNearestObjectToFirstPlayer(ScenePlayerObjectListView *wo
 
 
 
-extern void Gobjinst_RotatePoseMatrixBuffers(LevelActor *object);
-extern s32 InstHdr_CanActorReceiveInteraction(LevelActor *object);
-extern s32 InstHdr_HasEnabledMotionHooks(LevelActor *object);
+extern void Gobjinst_RotatePoseMatrixBuffers(ObjectSceneRegisterActorInSceneLists *object);
+extern s32 InstHdr_CanActorReceiveInteraction(ObjectSceneRegisterActorInSceneLists *object);
+extern s32 InstHdr_HasEnabledMotionHooks(ObjectSceneRegisterActorInSceneLists *object);
 
-void Scene_RegisterActorInSceneLists(SceneActorCategoryListsView *world, LevelActor *object) {
+void Scene_RegisterActorInSceneLists(SceneActorCategoryListsView *world, ObjectSceneRegisterActorInSceneLists *object) {
     Gobjinst_RotatePoseMatrixBuffers(object);
     if (InstHdr_CanActorReceiveInteraction(object) != 0) {
         s32 n = world->countA;
@@ -279,12 +279,12 @@ void Scene_RegisterActorInSceneLists(SceneActorCategoryListsView *world, LevelAc
     }
     {
         s32 n = world->countType1;
-        if (n < 64 && ((struct MemoryUsageStats *)(object->definition))->value == 1) {
+        if (n < 64 && ((struct MemoryUsageStats *)(object->descriptor))->value == 1) {
 #line 268
             ((world->type1[n]) = (object));
 #line 269
             /* the original's sb at 0x23E: bits 15..8 of the word at 0x23C, whatever the host's byte order */
-            object->behavior.actionReady = (object->behavior.actionReady & ~0xFF00) | ((u8)world->countType1++ << 8);
+            object->actionReady = (object->actionReady & ~0xFF00) | ((u8)world->countType1++ << 8);
         }
     }
     {
@@ -297,7 +297,7 @@ void Scene_RegisterActorInSceneLists(SceneActorCategoryListsView *world, LevelAc
     }
     {
         s32 n = world->countType5;
-        if (n < 16 && ((struct MemoryUsageStats *)(object->definition))->value == 5) {
+        if (n < 16 && ((struct MemoryUsageStats *)(object->descriptor))->value == 5) {
 #line 283
             ((world->type5[n]) = (object));
 #line 284
@@ -306,13 +306,13 @@ void Scene_RegisterActorInSceneLists(SceneActorCategoryListsView *world, LevelAc
     }
     {
         s32 n = world->count64F;
-        if (n < 32 && object->type == 1615) {
+        if (n < 32 && object->model == 1615) {
             ((world->model64F[n]) = (object));
 #line 291
             world->count64F = n + 1;
         }
     }
-    if (object->type == 1613) {
+    if (object->model == 1613) {
         s32 n = world->count64D;
         if (n < 4) {
             ((world->model64D[n]) = (object));

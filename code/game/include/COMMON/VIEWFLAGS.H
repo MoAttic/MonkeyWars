@@ -11,6 +11,7 @@
 /* The camera view fade timer, the word after the view flags g_cameraRenderFlagState (its own global: read with its own lui). */
 extern f32 g_cameraFramingTransitionTimer;
 struct Triple;
+struct CameraObjectPositionView;
 
 
 struct Overlay;
@@ -28,6 +29,8 @@ typedef struct ShakeEmitterChannelView ShakeEmitterChannelView;
 
 
 
+struct CameraObjectPositionView;
+typedef struct CameraObjectPositionView CameraObjectPositionView;
 
 extern float k_cameraInitialBobAmplitudeY;
 
@@ -72,12 +75,19 @@ struct UnitVp {
 
 
 
+struct WorldCameraDrawActiveViews;
+typedef struct WorldCameraDrawActiveViews WorldCameraDrawActiveViews;
 
 
 
 struct UnitVp;
 typedef struct UnitVp UnitVp;
 
+struct WorldCameraDrawActiveViews;
+struct WorldCameraDrawActiveViews {
+    char pad0[0x12A5];
+    u8 replay;
+};
 
 
 

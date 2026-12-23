@@ -2,7 +2,6 @@
 #include "GAME/SOUNDINFO.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
-#include "COMMON/ANIMATION_TRACK.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/TRIPLE.H"
@@ -17,8 +16,8 @@ extern void Graphu64_InterpolateQuaternionArc(void *out, f32 amount, void *first
 
 /** Return the first word of the object referenced at offset 0x10. */
 void *Polytrak2_GetResidentResource(void *object) {
-    struct Anim *animation = object;
-    return ((void *)(*((void **)(animation->resource))));
+    AnimRef *animation = object;
+    return ((void *)(*((void **)(animation->data))));
 #line 20
 }
 

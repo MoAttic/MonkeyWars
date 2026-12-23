@@ -368,8 +368,8 @@ void Particle_ApplyDirectionalAcceleration(DirectionalAccelerationParticle *part
 }
 
 void Particle_FlagKind86ModeTwo(void *particle, s32 mode) {
-    if ((((Shared_Particle *)particle)->inst.type == 86) && (mode == 2)) {
-        ((Shared_Particle *)particle)->flags |= 0x04000000;
+    if (((((struct ParticleKindFlagsView *) ((s8 *) particle))->modelId) == 86) && (mode == 2)) {
+        (((struct ParticleKindFlagsView *) ((s8 *) particle))->flags) = (s32) ((((struct ParticleKindFlagsView *) ((s8 *) particle))->flags) | 0x04000000);
     }
 }
 
@@ -549,10 +549,12 @@ void Particle_DispatchParticleContactEvents(void *particle) {
 }
 
 int Particle_HasSurfaceFlag(void *particle) {
+    char pad[0x10];
     return ((u32)((Shared_Particle *)particle)->flags >> 2) & 1;
 }
 
 int Particle_ReturnZero(void) {
+    char pad[0x10];
     return 0;
 }
 

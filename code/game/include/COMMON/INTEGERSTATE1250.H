@@ -66,9 +66,11 @@ extern void Playerai_DrawForceMarker(char *player);
 struct PlayerEffectTimerSet;
 typedef struct PlayerEffectTimerSet PlayerEffectTimerSet;
 
+struct PlayerWeaponTransitionParameterView;
 
 
 
+struct PlayerForceMarkerMatrixView;
 
 struct PlayerForceMarkerOwnerView;
 
@@ -99,8 +101,12 @@ typedef struct Context Context;
 extern void *Playerai_FindHighestScoringOtherPlayer(Context *context);
 
 
+struct PlayerWeaponTransitionParameterView;
+typedef struct PlayerWeaponTransitionParameterView PlayerWeaponTransitionParameterView;
 
 
+struct PlayerForceMarkerMatrixView;
+typedef struct PlayerForceMarkerMatrixView PlayerForceMarkerMatrixView;
 
 
 

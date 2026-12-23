@@ -9,6 +9,7 @@
 #include "input/in_pak.h"
 #include "motech/status.h"
 #include "ui/prompt_line.h"
+#include "ui/screens/pak_boot.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/ui_screen.h"
 
@@ -300,4 +301,5 @@ void UI_ScreensPak(void)
                                         .text = Pak_PageText};
     register_screen(&pages);
     register_screen(&dialog);
+    PakBoot_Register();
 }

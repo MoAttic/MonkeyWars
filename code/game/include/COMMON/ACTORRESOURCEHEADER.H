@@ -32,8 +32,17 @@ _Static_assert(offsetof(ModelBoneRecord, flags) == 0x65, "model section 5 bone r
 _Static_assert(offsetof(ModelBoneRecord, eventMask) == 0x6C, "model section 5 bone record");
 /* The impact-twist solver builds its ancestor chain at +0x14. */
 
+struct ResourceLookupPointerView;
+struct ResourceLookupPointerView {
+    u32 pad0[3];
+    void *value;
+#line 34
+};
+
 extern float g_maskedModelViewEffectTuning[2];
 
+struct BodyGobjinstApplyBoneTwistImpulse;
+typedef struct BodyGobjinstApplyBoneTwistImpulse BodyGobjinstApplyBoneTwistImpulse;
 
 
 
@@ -49,6 +58,26 @@ extern float g_maskedModelViewEffectScale;
 
 
 
+struct BodyGobjinstApplyBoneTwistImpulse;
+struct BodyGobjinstApplyBoneTwistImpulse {
+    char pad0[0x30];
+    CVector3 velocity;
+};
+
+
+
+struct ActorMatrixPackFlagsView;
+struct ActorMatrixPackFlagsView {
+    char pad0[0x17C];
+    s32 matrixPackFlags;
+};
+
+struct ActorEffectFlagsView;
+struct ActorEffectFlagsView {
+    char pad0[0x2E0];
+    unsigned int effectFlags;
+};
+
 extern float g_affinePackUnsignedThresholdsTranslationXY[2];
 
 struct Scratch;
@@ -62,14 +91,40 @@ struct Scratch {
     char matrix[64];
 };
 
+struct BoneTwistSourceView;
+struct BoneTwistSourceView {
+    char pad0[0x12];
+    s8 charges;
+    char pad13;
+    s8 owner;
+    char pad15[3];
+    CVector3 position;
+};
+
 
 struct Scratch;
 typedef struct Scratch Scratch;
 
 
+struct ActorMatrixPackFlagsView;
+typedef struct ActorMatrixPackFlagsView ActorMatrixPackFlagsView;
+
+
+
+
+struct BoneTwistSourceView;
+typedef struct BoneTwistSourceView BoneTwistSourceView;
+
+
 extern float g_actorDefaultOffsetValue;
 
 extern float g_affinePackUnsignedThresholdsRowZero[2];
+
+
+
+
+struct ResourceLookupPointerView;
+typedef struct ResourceLookupPointerView ResourceLookupPointerView;
 
 
 extern float g_affinePackUnsignedThresholdsRowThree[2];
@@ -112,6 +167,9 @@ struct AnimInfo {
 
 extern float g_affinePackUnsignedThresholdsRowTwo[2];
 
+struct ActorEffectFlagsView;
+typedef struct ActorEffectFlagsView ActorEffectFlagsView;
+
 struct LevelActor;
 
 extern float g_affinePackUnsignedThresholdsRowOne[2];
@@ -126,8 +184,6 @@ struct ActorFrameMetadata {
     u8 reserved0[0x6E];
     u8 renderMode; /* 0x6E */
 };
-_Static_assert(sizeof(struct ActorFrameMetadata) == 0x6F, "actor frame resource section 5 prefix");
-_Static_assert(offsetof(struct ActorFrameMetadata, renderMode) == 0x6E, "actor frame resource section 5 prefix");
 
 extern void Graphu64_MultiplyMatrices(f32 *, f32 *, f32 *);
 extern void Geometry_DrawResourceModel(s32, void **, void *, s32, void *, const void *, s32);

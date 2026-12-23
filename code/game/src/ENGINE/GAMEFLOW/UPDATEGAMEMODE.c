@@ -48,7 +48,6 @@ extern s32 Cinema_IsSequenceActive(void);
 extern void Cinema_RequestSequenceFade(void);
 #include "PORT/BOOT_MODES.H"
 #include "PORT/BOOT_SEQUENCE.H"
-extern void Control_DisableAllControllerPaks(void);
 extern void Session_ResetMode4Effects(void);
 
 static int SkipBootSequence(GameSession *session) {
@@ -63,7 +62,6 @@ static int SkipBootSequence(GameSession *session) {
     Session_ResetMode4Effects();
     if (session->mode == BOOT_MODE_TRANSITION) {
         if (skip_intro && session->target == BOOT_MODE_PAK_PROBE) {
-            Control_DisableAllControllerPaks();
             session->target = BOOT_MODE_TITLE;
         } else if (session->target > BOOT_MODE_PAK_PROBE && Boot_ModeIsIntro(session->target)) {
             session->target = BOOT_MODE_TITLE;
@@ -71,7 +69,6 @@ static int SkipBootSequence(GameSession *session) {
     } else if (session->mode != BOOT_MODE_TITLE) {
         if (session->mode == BOOT_MODE_PAK_PROBE && session->target != BOOT_MODE_TITLE) {
             G_ScreenSwitch(2);
-            Control_DisableAllControllerPaks();
         }
         SetTransitionTarget(session, BOOT_MODE_TITLE);
         return 1;

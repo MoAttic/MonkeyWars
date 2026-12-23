@@ -106,18 +106,23 @@ ControllerProfile *CMenuProfile_FindConfirmingController(s32 *out) {
 }
 
 s32 CMenuProfile_CountReadyConnectedPlayers(void) {
+    char *rosterRecord;
     s32 controllerIndex;
     s32 connectedCount;
+    s32 controllerOffset;
 
     connectedCount = 0;
     controllerIndex = 0;
+    rosterRecord = (char *)&g_gameSettings;
+    controllerOffset = 0;
 loop_1:
     if (g_controllerProfiles[controllerIndex].connected != 0) {
         connectedCount += 1;
-        if (g_gameSettings.playerSettings[controllerIndex].enabled == 0) {
+        if (((FlaggedRosterView *)rosterRecord)->flag == 0) {
             return 0;
         }
     }
+    rosterRecord += sizeof(Shared_PlayerSettingsRecord);
     controllerIndex += 1;
     if (controllerIndex >= 4) {
         return connectedCount;
@@ -210,7 +215,7 @@ s32 CMenuProfile_AdjustControllerSelection(void *menuItem, void *menuContext) {
 
     p = ((void *)(((PlayerProfileMenuContext *)menuContext)->owner));
 #line 218
-    bytep = &((Shared_PlayerSettingsRecord *)(p->record))->selection;
+    bytep = &((struct Shared_ControlView *)(p->record))->selection;
 #line 219
     result = Menu_AdjustValue(menuContext, *bytep, 1, 0, 10, 0);
     *bytep = (u8)result;

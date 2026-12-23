@@ -51,7 +51,7 @@ extern s32 Graphu64_NextRandom(void);
 void Stage_StartConfiguredMatch(void) {
     u8 *settings;
     u8 *config;
-    Shared_PlayerSettingsRecord *status;
+    struct MatchPlayerStatus *status;
     s32 humans;
     s32 i;
     s32 first;
@@ -63,13 +63,13 @@ void Stage_StartConfiguredMatch(void) {
     humans = 0;
     settings = (u8 *)&g_gameSettings;
     for (i = 0; i < 8; i++) {
-        status = &g_gameSettings.playerSettings[i];
-        status->controlMode = 0;
-        status->active = 0;
-        if (status->locked == 0) {
-            status->rank = 0xFF;
+        status = (struct MatchPlayerStatus *)((u8 *)&((Shared_Game *)settings)->playerSettings[i]);
+        status->lives = 0;
+        status->score = 0;
+        if (status->computer == 0) {
+            status->team = 0xFF;
         }
-        if (status->locked == 0 && status->enabled == 1) {
+        if (status->computer == 0 && status->joined == 1) {
             humans++;
         }
     }
@@ -79,13 +79,13 @@ void Stage_StartConfiguredMatch(void) {
     ((g_currentStagePreset) = (0));
     if (settings[13] != 0) {
         first = 0;
-        while (g_gameSettings.playerSettings[first].enabled == 0) {
+        while (((struct MatchPlayerStatus *)((u8 *)&((Shared_Game *)settings)->playerSettings[first]))->joined == 0) {
             first++;
         }
-        status = &g_gameSettings.playerSettings[first];
+        status = (struct MatchPlayerStatus *)((u8 *)&((Shared_Game *)settings)->playerSettings[first]);
         switch (settings[13]) {
         case 1:
-            ((g_currentStagePreset) = (Achieve_CopyPreset(g_selectedLevelId, 0, status->character)));
+            ((g_currentStagePreset) = (Achieve_CopyPreset(g_selectedLevelId, 0, status->kind)));
             break;
         case 2:
             ((g_currentStagePreset) = (Achieve_CopyPreset(g_selectedLevelId, 1, 0)));
@@ -115,19 +115,19 @@ void Stage_StartConfiguredMatch(void) {
         break;
     }
     for (i = 0; i < 4; i++) {
-        status = &g_gameSettings.playerSettings[i];
-        if (status->enabled == 1 && status->locked == 0) {
+        status = (struct MatchPlayerStatus *)((u8 *)&((Shared_Game *)settings)->playerSettings[i]);
+        if (status->joined == 1 && status->computer == 0) {
             strcpy((char *)status->name, (const char *)g_localPlayerProfiles[i].name);
             if (settings[13] != 0) {
-                status->rank = 0;
+                status->team = 0;
             } else {
-                status->rank = 0xFF;
+                status->team = 0xFF;
             }
-            status->profileMode = g_localPlayerProfiles[i].setting[0];
-            status->pitchMode = g_localPlayerProfiles[i].setting[1];
-            status->yawSensitivity = g_localPlayerProfiles[i].setting[2];
-            status->sensitivity = g_localPlayerProfiles[i].setting[3];
-            status->controllerFlag = g_localPlayerProfiles[i].setting[4];
+            status->profileFirst = g_localPlayerProfiles[i].setting[0];
+            status->profileSecond = g_localPlayerProfiles[i].setting[1];
+            status->profileThird = g_localPlayerProfiles[i].setting[2];
+            status->profileFourth = g_localPlayerProfiles[i].setting[3];
+            status->profileFifth = g_localPlayerProfiles[i].setting[4];
         }
     }
     config = (u8 *)&g_gameSettings;

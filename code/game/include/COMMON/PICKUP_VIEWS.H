@@ -8,6 +8,7 @@ struct SpecialPickupDefinition {
     s16 id; /* +0x4: src/Pickup_ApplySpecialPickup.c */
     s16 sound; /* +0x6: src/Pickup_ApplySpecialPickup.c */
     s16 event; /* +0x8: src/Pickup_ApplySpecialPickup.c */
+    char padA[0x2];
 };
 
 typedef struct SpecialPickupActorDefinitionView SpecialPickupActorDefinitionView;
@@ -17,3 +18,18 @@ struct SpecialPickupActorDefinitionView {
 };
 _Static_assert(sizeof(struct SpecialPickupActorDefinitionView) == 14, "pack record");
 
+typedef struct SpecialPickupPlayerOptions SpecialPickupPlayerOptions;
+struct SpecialPickupPlayerOptions {
+    char pad0[0x8F];
+    u8 carryingFlag; /* +0x8F: src/Pickup_ApplySpecialPickup.c */
+    u8 flagReturned; /* +0x90: src/Pickup_ApplySpecialPickup.c */
+    char pad91[0x1];
+    u8 team; /* +0x92: src/Pickup_ApplySpecialPickup.c */
+};
+
+
+typedef struct SpecialPickupLinkedPlayerOptions SpecialPickupLinkedPlayerOptions;
+struct SpecialPickupLinkedPlayerOptions {
+    char pad0[0x92];
+    u8 team; /* +0x92: src/Pickup_ApplySpecialPickup.c */
+};

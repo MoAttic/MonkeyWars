@@ -4,7 +4,6 @@
 #include "GAME/SOUNDINFO.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
-#include "COMMON/ANIMATION_TRACK.H"
 #include "COMMON/PPDECOM_UNPACKRESOURCE.H"
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
@@ -25,7 +24,7 @@ static __inline__ f32 unsignedFloat(u32 value,const f64 *bias) {
  * of the two keys around the time. */
 
 
-void Polytrak2_SampleVectorTrack(struct Anim *anim, s32 index, f32 time, CVector3 *out) {
+void Polytrak2_SampleVectorTrack(AnimRef *anim, s32 index, f32 time, CVector3 *out) {
     void *root;
     void *tracks;
     AnimTrack *track;
@@ -41,7 +40,7 @@ void Polytrak2_SampleVectorTrack(struct Anim *anim, s32 index, f32 time, CVector
     u32 span;
     s32 i;
 
-    root = ((void *)(*((void **)(anim->resource))));
+    root = ((void *)(*((void **)(anim->data))));
 #line 44
     tracks = GetPackSection(root, 5);
     track = GetPackSection(tracks, 0);
@@ -61,7 +60,7 @@ void Polytrak2_SampleVectorTrack(struct Anim *anim, s32 index, f32 time, CVector
         frames = GetPackSection(GetPackSection(tracks, 1), key);
         frac = (position >= 0.0f) ? position-(s32)position : (f32)(s32)position==position ? position-(s32)position : position-((s32)position-1);
         dest=&out->x;
-        span = (u32)anim->length;
+        span = anim->span;
         if (span == 0xFFFF) {
             span = 0;
         }
@@ -105,7 +104,7 @@ extern f32 Polytrak2_ReadQuantizedFloatAndAdvance(uintptr_t *stream, Polytrak2Qu
 
 /* Fills a four-float keyframe sample for an animation track: either the stored constant pose or an
  * interpolation between the two keys around the time. */
-void Polytrak2_SampleRotationTrack(struct Anim *anim, s32 index, f32 time, CQuatern *out) {
+void Polytrak2_SampleRotationTrack(AnimRef *anim, s32 index, f32 time, CQuatern *out) {
     void *root;
     void *tracks;
     AnimTrack *track;
@@ -116,8 +115,9 @@ void Polytrak2_SampleRotationTrack(struct Anim *anim, s32 index, f32 time, CQuat
     s32 second;
     CQuatern *frames;
     s32 base;
+    PoseTable *pose;
 
-    root = ((void *)(*((void **)(anim->resource))));
+    root = ((void *)(*((void **)(anim->data))));
 #line 119
     tracks = GetPackSection((s32 *)root, 5);
     track = (AnimTrack *)GetPackSection((s32 *)tracks, 0);
@@ -137,8 +137,7 @@ void Polytrak2_SampleRotationTrack(struct Anim *anim, s32 index, f32 time, CQuat
         out->w = entry[9] * scale;
     } else {
         frames = (CQuatern *)GetPackSection((s32 *)GetPackSection((s32 *)tracks, 2), key);
-        u32 span = (u32)anim->length;
-        if (span == 0xFFFF) {
+        if (anim->span == 0xFFFF) {
             first = (time >= 0.0f ? (s32)time : (s32)time - ((f32)(s32)time != time));
             if (length <= (f32)first) {
                 first = 0;
@@ -150,22 +149,22 @@ void Polytrak2_SampleRotationTrack(struct Anim *anim, s32 index, f32 time, CQuat
         } else {
             first = (time >= 0.0f ? (s32)time : (s32)time - ((f32)(s32)time != time));
             if (length - g_rotationTrackFirstFrameEndBias <= (f32)first) {
-                if ((unsignedFloat(span,&g_rotationTrackFirstEndSpanTestBias)*rate) <= 0.0f) first = (s32)(unsignedFloat(span,&g_rotationTrackFirstEndSpanIndexBias)*rate);
+                if ((unsignedFloat(anim->span,&g_rotationTrackFirstEndSpanTestBias)*rate) <= 0.0f) first = (s32)(unsignedFloat(anim->span,&g_rotationTrackFirstEndSpanIndexBias)*rate);
                 else {
-                    f32 integer = (f32)(s32)(unsignedFloat(span,&g_rotationTrackFirstEndWrappedIntegerSpanBias)*rate);
-                    f32 value = unsignedFloat(span,&g_rotationTrackFirstEndWrappedValueSpanBias)*rate;
+                    f32 integer = (f32)(s32)(unsignedFloat(anim->span,&g_rotationTrackFirstEndWrappedIntegerSpanBias)*rate);
+                    f32 value = unsignedFloat(anim->span,&g_rotationTrackFirstEndWrappedValueSpanBias)*rate;
                     first = (integer != value);
-                    first += (s32)(unsignedFloat(span,&g_rotationTrackFirstEndWrappedSpanBias)*rate);
+                    first += (s32)(unsignedFloat(anim->span,&g_rotationTrackFirstEndWrappedSpanBias)*rate);
                 }
             }
             second = first + 1;
             if (length - g_rotationTrackSecondFrameEndBias <= (f32)second) {
-                if ((unsignedFloat(span,&g_rotationTrackSecondEndSpanTestBias)*rate) <= 0.0f) second = (s32)(unsignedFloat(span,&g_rotationTrackSecondEndSpanIndexBias)*rate);
+                if ((unsignedFloat(anim->span,&g_rotationTrackSecondEndSpanTestBias)*rate) <= 0.0f) second = (s32)(unsignedFloat(anim->span,&g_rotationTrackSecondEndSpanIndexBias)*rate);
                 else {
-                    f32 integer = (f32)(s32)(unsignedFloat(span,&g_rotationTrackSecondEndWrappedIntegerSpanBias)*rate);
-                    f32 value = unsignedFloat(span,&g_rotationTrackSecondEndWrappedValueSpanBias)*rate;
+                    f32 integer = (f32)(s32)(unsignedFloat(anim->span,&g_rotationTrackSecondEndWrappedIntegerSpanBias)*rate);
+                    f32 value = unsignedFloat(anim->span,&g_rotationTrackSecondEndWrappedValueSpanBias)*rate;
                     second = (integer != value);
-                    second += (s32)(unsignedFloat(span,&g_rotationTrackSecondEndWrappedSpanBias)*rate);
+                    second += (s32)(unsignedFloat(anim->span,&g_rotationTrackSecondEndWrappedSpanBias)*rate);
                 }
             }
         }

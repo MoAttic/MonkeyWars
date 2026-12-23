@@ -12,6 +12,13 @@ extern s32 Node_DispatchTypedWidgetEvent(void *element, s32 event, s32 source, s
 
 
 
+struct Layout;
+typedef struct Layout Layout;
+
+
+
+
+
 struct IntPair;
 
 
@@ -19,6 +26,17 @@ struct OwnedImage;
 
 
 
+
+
+struct Layout;
+struct Layout {
+    s32 pad0[5];
+    u16 x;
+    u16 y;
+    u16 width;
+    u16 height;
+    s32 pad1C[4];
+};
 
 
 struct MenuWidget;

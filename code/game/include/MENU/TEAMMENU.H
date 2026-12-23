@@ -24,6 +24,10 @@ typedef struct TeamMenuSlotView TeamMenuSlotView;
 struct Entry;
 typedef struct Entry Entry;
 
+struct MenuCteamselectDrawTeamWheel;
+typedef struct MenuCteamselectDrawTeamWheel MenuCteamselectDrawTeamWheel;
+
+struct ControllerAxesView;
 
 struct TeamMenuIconView;
 typedef struct TeamMenuIconView TeamMenuIconView;
@@ -39,6 +43,30 @@ struct Item {
     f32 height;
 };
 
+struct TeamMenuSelectionPairView;
+struct TeamMenuSelectionPairView {
+    char pad0[0x6C];
+    s32 cursor;
+    char pad6C[0x70 - 0x6C - sizeof(s32)];
+    s32 hover;
+};
+
+struct Entry34;
+struct Entry34 {
+    char pad0[0x1C];
+    s32 weapon;
+    void *info;
+#line 133
+    s32 owned;
+    f32 x;
+    s32 y;
+    f32 z;
+};
+
+
+struct TeamMenuSelectionPairView;
+typedef struct TeamMenuSelectionPairView TeamMenuSelectionPairView;
+
 
 struct Entry;
 struct Entry {
@@ -46,6 +74,9 @@ struct Entry {
     u16 team;
     s32 enabled;
 };
+
+struct Entry34;
+typedef struct Entry34 Entry34;
 
 
 struct TeamMenuIconView;
@@ -63,6 +94,7 @@ extern float g_weaponWheelResetAngleStep;
 
 struct Body;
 struct Character;
+struct Ctrl;
 struct Held;
 struct Mode;
 struct Model;
@@ -72,10 +104,14 @@ struct Record;
 struct Rider;
 struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
+struct ControllerButtonFlagsView;
 
 extern float g_barrelApproachClearance;
 
@@ -85,6 +121,15 @@ extern float g_teamWheelPlayerShieldDuration;
 
 
 
+struct MenuCteamselectDrawTeamWheel;
+struct MenuCteamselectDrawTeamWheel {
+    s32 active;
+    s32 unused;
+    f32 open;
+    char padC[0x10];
+    TeamMenuSlotView slots[4];
+    s32 cursor;
+};
 
 typedef struct StickInput { char pad00[0xC6]; s8 x, y; } StickInput;
 typedef struct StickPlayer { char pad00[0x698]; void *input; } StickPlayer;

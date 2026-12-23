@@ -243,6 +243,26 @@ s32 Scene_TestTriggerStateBit(Shared_World *world, void *trigger) {
     return (stateBits[bitIndex >> 3] & mask) != 0;
 }
 
+/* Finds an identifier in the object's list and returns its mapped byte from the resource record, or -1 when absent. */
+s32 Scene_GetTriggerCounterById(SceneTriggerCounterOwnerView *counterOwner, s32 counterId) {
+    s32 i;
+    void *record;
+    Table *list = ((Table *)(counterOwner->list));
+#line 242
+    s32 count = list->count;
+    s32 *ids = list->deltas;
+
+    for (i = 0; i < count; i++) {
+        if (ids[i] == counterId) {
+            record = GetPackSection(((void *)(counterOwner->resource)), 1);
+#line 248
+            GetPackSection(record, 0);
+            return ((u8 *)GetPackSection(record, 1))[i];
+        }
+    }
+    return -1;
+}
+
 /* SCENE_8.CPP */
 void Scene_DecrementTriggerCounter(void *world, s32 triggerIndex) {
     u8 *counter;

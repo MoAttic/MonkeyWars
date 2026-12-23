@@ -5,27 +5,42 @@
 #include "COMMON/ITEMRECAT20V1.H"
 struct Body;
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
+struct Mode;
 struct Model;
 struct Mount;
 struct Record;
 struct Rider;
+struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
+
+struct MenuPakBeginProfileLoad;
+typedef struct MenuPakBeginProfileLoad MenuPakBeginProfileLoad;
+
 
 struct DialogPlayerState;
 struct RenderBufferResources;
 
 
+struct MenuPakBeginProfileLoad;
 
+
+struct MenuPakConfirmProfileOrDeleteNote;
 
 struct RenderBufferResources;
 
 struct RenderBufferResources;
 
+struct ControllerButtonFlagsView;
 
 
 struct DialogPlayerState;
@@ -39,6 +54,9 @@ struct PakRecord {
     char pad[7];
 };
 
+
+struct MenuPakConfirmProfileOrDeleteNote;
+typedef struct MenuPakConfirmProfileOrDeleteNote MenuPakConfirmProfileOrDeleteNote;
 
 struct PakRecord;
 typedef struct PakRecord PakRecord;

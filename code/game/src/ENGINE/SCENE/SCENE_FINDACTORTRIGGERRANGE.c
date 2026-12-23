@@ -44,7 +44,7 @@ void *Scene_ResolveFloorPolygon(void *triangle, CVector3 *position) {
     if (triangle != 0 &&
         Region_IsPointInTriangleXZ(triangle, position->x,
                           position->z) != 0) {
-        if (!(((Node75 *)triangle)->flags & 0x40)) {
+        if (!(((Triangle *)triangle)->flags & 0x40)) {
             return triangle;
         }
         lower = Region_GetPolygonHeight(triangle,

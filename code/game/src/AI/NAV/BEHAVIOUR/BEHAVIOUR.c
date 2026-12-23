@@ -7,7 +7,8 @@
 struct Selection;
 extern int Nav_AdvancePickupRouteSelection(struct Selection *);
 static int runAdvancePickupRouteSelection(void *controller) { return Nav_AdvancePickupRouteSelection(controller); }
-extern int Nav_CheckCloseAttackRoute(AiController *);
+struct Brain;
+extern int Nav_CheckCloseAttackRoute(struct Brain *);
 static int runCheckCloseAttackRoute(void *controller) { return Nav_CheckCloseAttackRoute(controller); }
 struct Chaser;
 extern int Nav_CollectEnemyTargets(struct Chaser *);
@@ -94,17 +95,17 @@ void Nav_RunBehaviorHandler(void *aiController) {
 
 
 
-void Nav_ResetWheelProbeState(AiController *player) {
+void Nav_ResetWheelProbeState(struct WheelProbeState *player) {
     u32 i;
 
-    if (player != 0 && player->player != 0) {
+    if (player != 0 && player->active != 0) {
         for (i = 0; i < 8; i++) {
-            player->reach[i] = g_behaviorInitialPlayerDistance;
-            player->clearance[i] = g_behaviorInitialPlayerDistance;
+            player->first[i] = g_behaviorInitialPlayerDistance;
+            player->second[i] = g_behaviorInitialPlayerDistance;
         }
-        player->wheelProbeFrame = 0;
-        player->wheelProbeReady = 1;
-        player->length = g_behaviorInitialPlayerLevel;
+        player->timer = 0;
+        player->ready = 1;
+        player->level = g_behaviorInitialPlayerLevel;
     }
 }
 

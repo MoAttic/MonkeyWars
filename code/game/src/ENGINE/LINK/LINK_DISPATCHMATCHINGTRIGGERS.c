@@ -117,11 +117,11 @@ void Link_DispatchObjectLinks(void *actorAddress, s32 event, void *actor) {
 }
 
 void Link_ActivateTrigger(void *trigger) {
-    Trigger *object = trigger;
+    TriggerActivationView *object = trigger;
 
-    object->flags.bytes.state |= 0x10;
+    object->enabled |= 0x10;
     Scene_SetTriggerStateBit(&g_world, trigger, 1);
-    if ((g_world.mode == 4) && (object->flags.bytes.state & 2)) {
+    if ((g_world.mode == 4) && (object->enabled & 2)) {
         Scene_QueueTriggerTimer(&g_world, trigger);
         return;
     }
@@ -200,8 +200,8 @@ void Link_DeactivateActorState(struct LevelActor *actor, s32 *stateFlags) {
 }
 
 void Link_PlayTriggerSoundCallback(int unused0, int unused1, void *trigger) {
-    Trigger *triggerRecord = trigger;
-    G_SoundFlat(triggerRecord->trackArgument);
+    TriggerSoundIdView *triggerRecord = trigger;
+    G_SoundFlat(triggerRecord->soundId);
 }
 
 void Link_SelectTriggerMusic(void *trigger) {
@@ -209,7 +209,7 @@ void Link_SelectTriggerMusic(void *trigger) {
 }
 
 void Link_PlayTriggerSound(void *trigger) {
-    G_SoundFlat(((Trigger *)trigger)->trackArgument);
+    G_SoundFlat((((struct TriggerSoundIdView *) ((s8 *) trigger))->soundId));
 }
 
 /* 80279208.CPP */
@@ -313,13 +313,13 @@ void Link_DispatchMatchingTriggers(Trigger *triggers, s32 count, s32 require, s3
 /* 80279208_2.CPP */
 
 s32 Link_CheckTriggerMessage(void *trigger, struct SharedPlayer *player) {
-    Trigger *object = trigger;
+    LinkTriggerMessageView *object = trigger;
     LevelActor *platform;
 
-    if (object->owner == g_world.level) {
+    if (object->sequenceId == g_world.level) {
         if (player != 0) {
-            platform = &((LevelActor *)(g_world.actors))[object->actor];
-            if ((object->table == 10) && (object->entry == 1)) {
+            platform = &((LevelActor *)(g_world.actors))[object->platformIndex];
+            if ((object->messageKind == 10) && (object->messageState == 1)) {
                 return Action_ShowTriggerMessage(platform, &platform->behavior, player);
             }
         }

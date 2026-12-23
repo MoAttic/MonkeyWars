@@ -4,7 +4,6 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
-#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/GAMEPLAY_MOVEMENT.H"
 #include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "TYPES.H"
@@ -69,7 +68,7 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
                 break;
             }
         }
-        if (g_gameSettings.counters.enabled != 0 && ((Shared_PlayerSettingsRecord *)(player->record))->controlMode == 0 && ((Shared_PlayerSettingsRecord *)(player->record))->active != 0) {
+        if (g_gameSettings.counters.enabled != 0 && ((struct Controls *)(player->record))->team == 0 && ((struct Controls *)(player->record))->active != 0) {
 #line 65
             active = 0;
             out = 0;
@@ -77,14 +76,14 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
             for (i = 0; i < 8; i++) {
                 other = Playerai_GetPlayerByIndex(g_gameSession.menu, i);
                 if (other != 0) {
-                    if (((Shared_PlayerSettingsRecord *)(other->record))->active != 0) {
+                    if (((struct Controls *)(other->record))->active != 0) {
 #line 72
                         active++;
                         if (other->health == 0) {
                             out++;
                         }
                     }
-                    if (((Shared_PlayerSettingsRecord *)(other->record))->character == 14) {
+                    if (((struct Controls *)(other->record))->mode == 14) {
 #line 78
                         leader = other;
                     }
@@ -94,7 +93,7 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
                 if (g_gameSettings.counters.m_nTalsetLives == 2 && leader->health == 0) {
                     for (i = 0; i < 8; i++) {
                         other = Playerai_GetPlayerByIndex(g_gameSession.menu, i);
-                        if (other != 0 && ((Shared_PlayerSettingsRecord *)(other->record))->active != 0) {
+                        if (other != 0 && ((struct Controls *)(other->record))->active != 0) {
 #line 87
                             Player_PlacePlayerForRound(other);
                         }
@@ -189,7 +188,7 @@ void Playerai_TryStartPlayerSequence(SharedPlayer *playerActor, void *bodyActor,
             g_playerSequenceCompletionPending = 1;
             if (data != 0) {
                 for (i = 0; i < 4; i++) {
-                    g_playerSequenceSavedViewBytes[i] = ((GameplayCamera *)(playerActor->view))->color[i];
+                    g_playerSequenceSavedViewBytes[i] = ((struct PlayerViewSavedBytes *) ((((u8 *)(playerActor->view))) + i))->savedByte;
 #line 175
                 }
             }

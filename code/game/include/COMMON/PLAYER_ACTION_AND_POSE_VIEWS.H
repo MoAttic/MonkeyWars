@@ -28,7 +28,8 @@ extern void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *player);
 
 
 
-struct LevelActor;
+struct Object126;
+typedef struct Object126 Object126;
 
 
 
@@ -119,8 +120,17 @@ extern s32 Playerai_IsStateThreeLowerAnimationGroup(struct SharedPlayer *player)
 
 extern void Playerai_ApplyLinkedProjectileStatus(void * unused1, int unused2, void *projectileEvent);
 
+struct Object126;
+struct Object126 {
+    u8 pad0[0x1C];
+    f32 x;
+    u8 pad20[4];
+    f32 y;
+    u8 pad28[0x44];
+    f32 angle;
+};
 
-extern void Playerai_OffsetActorForState15(SharedPlayer *actor, struct LevelActor *positionedObject);
+extern void Playerai_OffsetActorForState15(SharedPlayer *actor, Object126 *positionedObject);
 
 
 

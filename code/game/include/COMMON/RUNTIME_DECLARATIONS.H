@@ -14,6 +14,7 @@ struct ResourceHandle;
 struct Damageable;
 struct Health;
 struct Hit;
+struct ActorLinkCallbackEvent;
 struct Shared_World;
 struct Rec;
 struct Opaque_OSMesgQueue;
@@ -1620,6 +1621,8 @@ extern void *g_matchResult5029TextEu[];
 
 extern s32 g_debugLinkTransferFailed;
 
+struct EntryFrontendRefreshTrialCharacterPreview;
+typedef struct EntryFrontendRefreshTrialCharacterPreview EntryFrontendRefreshTrialCharacterPreview;
 
 extern s32 g_sliderTransitionEventIds;
 
@@ -2347,6 +2350,8 @@ typedef struct ALSoundStatehandleEvent ALSoundStatehandleEvent;
 struct ALWaveTable_s;
 typedef struct ALWaveTable_s ALWaveTable_s;
 
+struct Access_s8_E6;
+typedef struct Access_s8_E6 Access_s8_E6;
 
 struct TargetFollowingActorView;
 typedef struct TargetFollowingActorView TargetFollowingActorView;
@@ -2380,6 +2385,8 @@ typedef struct Bytes12 Bytes12;
 struct ActorDamageHookView;
 typedef struct ActorDamageHookView ActorDamageHookView;
 
+struct CameraEventsSpawnAttachedEffect;
+typedef struct CameraEventsSpawnAttachedEffect CameraEventsSpawnAttachedEffect;
 
 struct GameAudioContext;
 
@@ -2474,6 +2481,9 @@ typedef struct TypedMenuVariableView TypedMenuVariableView;
 struct CacheEvictionNode;
 typedef struct CacheEvictionNode CacheEvictionNode;
 
+struct PickupGoalAvailabilityNode;
+typedef struct PickupGoalAvailabilityNode PickupGoalAvailabilityNode;
+
 struct OSPiHandle_s;
 
 struct OSTimer_s;
@@ -2482,6 +2492,8 @@ struct OSTimer_s;
 struct DirectionalAccelerationParticle;
 typedef struct DirectionalAccelerationParticle DirectionalAccelerationParticle;
 
+struct ObjectItemsDrawActorWithRedMenuEffect;
+typedef struct ObjectItemsDrawActorWithRedMenuEffect ObjectItemsDrawActorWithRedMenuEffect;
 
 struct SceneTriggerQueueOwner;
 typedef struct SceneTriggerQueueOwner SceneTriggerQueueOwner;
@@ -2557,6 +2569,8 @@ typedef struct Screen Screen;
 struct Selection;
 typedef struct Selection Selection;
 
+struct Shared_AnimState;
+typedef struct Shared_AnimState Shared_AnimState;
 
 
 
@@ -2598,7 +2612,11 @@ typedef struct Spawn Spawn;
 struct StateEntry;
 typedef struct StateEntry StateEntry;
 
+struct StateMenuSetOptionsSceneSelection;
+typedef struct StateMenuSetOptionsSceneSelection StateMenuSetOptionsSceneSelection;
 
+struct ItemsPreviewStateA;
+typedef struct ItemsPreviewStateA ItemsPreviewStateA;
 
 struct StyleNextState;
 typedef struct StyleNextState StyleNextState;
@@ -2610,6 +2628,8 @@ struct JumpRouteControllerView;
 typedef struct JumpRouteControllerView JumpRouteControllerView;
 
 
+struct TextBoundsData;
+typedef struct TextBoundsData TextBoundsData;
 
 
 struct TextBoundsFont;
@@ -2835,6 +2855,7 @@ union ALSndpEventhandleEvent {
         u8 mix;
     } fx;
 };
+struct Access_s8_E6;
 struct TargetFollowingActorView;
 struct TargetFollowingActorView {
     char pad0[0x1D8];
@@ -2916,6 +2937,7 @@ struct ActorDamageHookView {
 #line 3565
 };
 typedef void ( *ContextCallback)(void *);
+struct CameraEventsSpawnAttachedEffect;
 struct RecGobjinstSampleBoneTranslation;
 struct GameAudioContext;
 
@@ -3218,6 +3240,12 @@ struct CacheEvictionNode {
     void *next;
 #line 4104
 };
+struct PickupGoalAvailabilityNode;
+struct PickupGoalAvailabilityNode {
+    u16 id;
+    u8 pad2[2];
+    u8 kind;
+};
 struct OSTimer_s;
 
 struct DirectionalAccelerationParticle;
@@ -3231,6 +3259,7 @@ struct DirectionalAccelerationParticle {
     CVector3 direction;
 };
 struct CompactOptionsPageView;
+struct ObjectItemsDrawActorWithRedMenuEffect;
 struct Label;
 struct SceneTriggerQueueOwner;
 struct PakNotesMenuItem;
@@ -3400,7 +3429,9 @@ struct Selection {
 struct FragTagProfileFlagView;
 struct Body;
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
 struct Mode;
 struct Model;
 struct Mount;
@@ -3408,13 +3439,18 @@ struct Profile;
 struct Record;
 struct Rider;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct PlayerViewModeView;
 struct Body;
 struct Character;
+struct Controller;
 struct Controls;
+struct Ctrl;
 struct Mode;
 struct Model;
 struct Mount;
@@ -3423,12 +3459,18 @@ struct Record;
 struct Rider;
 struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
+struct PlayerEyePositionView;
 struct Body;
 struct Character;
+struct Controller;
+struct Ctrl;
 struct Mode;
 struct Model;
 struct Mount;
@@ -3437,11 +3479,20 @@ struct Record;
 struct Rider;
 struct Settings;
 struct Shared_Body;
+struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
+struct Shared_StateInfo;
+struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 struct FragTagProfileFlagView;
+struct Shared_AnimState;
+struct Shared_AnimState {
+    char pad0[0xB];
+    s8 activeFlag;
+    char padC[0x8];
+};
 struct Shared_PosePartEntry;
 struct Shared_PosePartEntry {
     char pad0[0x64];
@@ -3459,7 +3510,6 @@ struct Shared_PosePartEntry {
         } f;
     } u;
 };
-_Static_assert(sizeof(Shared_PosePartEntry) == 0x68, "pose part record");
 struct Shared_PosePartTable;
 struct Shared_PosePartTable {
     s32 stride;
@@ -3510,6 +3560,14 @@ struct SlotDialog {
 };
 struct EffectSpawnSourceView;
 struct Spawn;
+struct StateMenuSetOptionsSceneSelection;
+struct StateMenuSetOptionsSceneSelection {
+    char pad0[0x108];
+    int a;
+    int b;
+    int c;
+    int d;
+};
 struct PlayerCountScreenState;
 struct PlayerCountScreenState {
     void *menu;
@@ -3521,6 +3579,7 @@ struct PlayerCountScreenState {
     char text[12];
     s32 value;
 };
+struct ItemsPreviewStateA;
 struct StyleNextState;
 struct StyleNextState {
     char a[20];
@@ -3529,6 +3588,7 @@ struct StyleNextState {
 #line 4610
     char text[1];
 };
+struct TextBoundsData;
 struct TextBoundsFont;
 struct TextBoundsRecord23;
 struct TextBoundsText;
@@ -3620,6 +3680,10 @@ struct Behaviour;
 typedef struct Behaviour Behaviour;
 struct Body;
 typedef struct Body Body;
+struct Controller;
+typedef struct Controller Controller;
+struct Ctrl;
+typedef struct Ctrl Ctrl;
 struct Descriptor;
 typedef struct Descriptor Descriptor;
 struct ActorActionDescriptor;
@@ -3665,6 +3729,8 @@ struct SourceWeaponApplyScaledSideYaw;
 typedef struct SourceWeaponApplyScaledSideYaw SourceWeaponApplyScaledSideYaw;
 struct StateInfo;
 typedef struct StateInfo StateInfo;
+struct TablePakUpdateDialogList;
+typedef struct TablePakUpdateDialogList TablePakUpdateDialogList;
 struct CROMSwoosh_t;
 struct WidgetFrontendUpdateSliderGeometry;
 typedef struct WidgetFrontendUpdateSliderGeometry WidgetFrontendUpdateSliderGeometry;

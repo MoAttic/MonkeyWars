@@ -14,11 +14,13 @@ struct TexturedRibbonOwnerView {
     f32 phase;
     char pad28[0x3C - 0x28 - sizeof(f32)];
     s32 flags;
+    char pad3C[0x40 - 0x3C - sizeof(s32)];
     void *firstSegment;
 #line 15
     char pad40[0x4C - 0x40 - sizeof(void *)];
 #line 16
     f32 length;
+    char pad4C[0x50 - 0x4C - sizeof(f32)];
     s32 clearedWord;
 };
 struct TexturedRibbonSegmentView {

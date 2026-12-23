@@ -157,7 +157,7 @@ static inline struct Heap *mainHeap(void) {
  * first pass and locked ones in the second; an entry that is not locked or loading and was unused for 5+ frames
  * also gets a white inset band. Runs under the resource lock. */
 void Cache_DrawMemoryUsage(s32 unused, s32 left, s32 top, s32 right, s32 bottom) {
-    HeapArenaBlock *span;
+    struct HeapAllocationBlock *span;
     CacheEvictionNode *node;
     u32 total;
     s32 pass;
@@ -172,13 +172,13 @@ void Cache_DrawMemoryUsage(s32 unused, s32 left, s32 top, s32 right, s32 bottom)
     Cache_DrawBar(left, top, right, bottom, 160, 160, 160);
 
     base = (u8 *)mainHeap()->start;
-    span = (HeapArenaBlock *)mainHeap()->first;
+    span = ((struct HeapAllocationBlock *)(mainHeap()->first));
 #line 185
     total = (u32)((u8 *)span - base);
 #line 186
-    for (; span != 0; span = (HeapArenaBlock *)span->next_phys) {
+    for (; span != 0; span = ((struct HeapAllocationBlock *)(span->next))) {
 #line 187
-        total += (u32)span->offset + (u32)span->size;
+        total += span->size + span->free;
     }
 
     hi = bottom - ((u32)((((u8 *)mainHeap()->first) - base) * (bottom - top)) / total) - 1;

@@ -220,13 +220,7 @@ static bool render_size_for(uint32_t width, uint32_t height, uint32_t *out_w, ui
         *out_h = fixed_height;
         return true;
     }
-    const double w = floor((double)width * (double)render_scale + 0.5);
-    const double h = floor((double)height * (double)render_scale + 0.5);
-    if (!(w >= 1.0 && h >= 1.0 && w <= 4294967295.0 && h <= 4294967295.0))
-        return false;
-    *out_w = (uint32_t)w;
-    *out_h = (uint32_t)h;
-    return true;
+    return Sys_ScaledTargetSize(width, height, (double)render_scale, out_w, out_h);
 }
 
 /**
@@ -1155,11 +1149,12 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, c
             SDL_DisplayMode wanted;
             const SDL_DisplayID display = SDL_GetDisplayForWindow(sys_window);
             if (plan.exclusive) {
-                int want_w = (int)request->width, want_h = (int)request->height;
+                int want_w = 0, want_h = 0;
                 const SDL_DisplayMode *desktop = display ? SDL_GetDesktopDisplayMode(display) : NULL;
-                if ((want_w < 1 || want_h < 1) && desktop)
-                    want_w = desktop->w, want_h = desktop->h;
-                ok = display && SDL_GetClosestFullscreenDisplayMode(display, want_w, want_h, 0.0f, true, &wanted);
+                ok = desktop && desktop->w > 0 && desktop->h > 0 &&
+                     Sys_ExclusiveModeSize(request->width, request->height, (uint32_t)desktop->w, (uint32_t)desktop->h,
+                                           &want_w, &want_h) &&
+                     SDL_GetClosestFullscreenDisplayMode(display, want_w, want_h, 0.0f, true, &wanted);
             }
             ok = ok && SDL_SetWindowFullscreenMode(sys_window, plan.exclusive ? &wanted : NULL) &&
                  SDL_SetWindowFullscreen(sys_window, true) && SDL_SyncWindow(sys_window);

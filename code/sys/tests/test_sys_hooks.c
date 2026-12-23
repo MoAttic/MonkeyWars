@@ -129,7 +129,34 @@ static void test_event_hook(void) {
     SDL_Quit();
 }
 
+static void test_exclusive_size(void) {
+    int w = 0, h = 0;
+    check(Sys_ExclusiveModeSize(640, 480, 320, 240, &w, &h) && w == 320 && h == 240,
+          "a window bigger than a tiny display takes the display's own mode");
+    check(Sys_ExclusiveModeSize(640, 480, 1920, 1080, &w, &h) && w == 640 && h == 480,
+          "a window smaller than the display asks for its own size");
+    check(Sys_ExclusiveModeSize(0, 0, 1920, 1080, &w, &h) && w == 1920 && h == 1080, "no size means the desktop size");
+    check(Sys_ExclusiveModeSize(641, 100, 640, 481, &w, &h) && w == 640 && h == 100, "each axis is cut on its own, odd sizes too");
+    check(Sys_ExclusiveModeSize(1, 1, 1, 1, &w, &h) && w == 1 && h == 1, "a one pixel display holds a one pixel mode");
+    check(!Sys_ExclusiveModeSize(640, 480, 0, 240, &w, &h) && !Sys_ExclusiveModeSize(640, 480, 320, 0, &w, &h) &&
+              !Sys_ExclusiveModeSize(640, 480, UINT32_MAX, 240, &w, &h),
+          "an unknown desktop size is refused");
+}
+
+static void test_scaled_target(void) {
+    uint32_t w = 0, h = 0;
+    check(Sys_ScaledTargetSize(320, 240, 1.0, &w, &h) && w == 320 && h == 240, "a tiny window renders at its size");
+    check(Sys_ScaledTargetSize(1, 1, 0.01, &w, &h) && w == 1 && h == 1, "a tiny scale never gives an empty target");
+    check(Sys_ScaledTargetSize(641, 479, 0.5, &w, &h) && w == 321 && h == 240, "odd sizes round to whole pixels");
+    check(Sys_ScaledTargetSize(1920, 1080, 2.0, &w, &h) && w == 3840 && h == 2160, "a larger scale grows the target");
+    check(!Sys_ScaledTargetSize(0, 480, 1.0, &w, &h) && !Sys_ScaledTargetSize(640, 480, 0.0, &w, &h) &&
+              !Sys_ScaledTargetSize(640, 480, -1.0, &w, &h) && !Sys_ScaledTargetSize(UINT32_MAX, 480, 4.0, &w, &h),
+          "an empty window, no scale or an overflow is refused");
+}
+
 int main(void) {
+    test_exclusive_size();
+    test_scaled_target();
     test_brightness();
     test_filters();
     test_window_modes();

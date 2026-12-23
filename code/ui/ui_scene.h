@@ -252,6 +252,17 @@ bool UI_SceneActive(void);
 void UI_SceneFade(float level);
 
 /**
+ * Gives the cover level of a render between two menu ticks.
+ * @behavior Blends the level of the tick before into the level of the newest tick at the phase, so the fade of a title
+ *           moves at the picture rate and never steps at the tick rate.
+ * @param before The level of the tick before.
+ * @param now The level of the newest tick.
+ * @param phase 0 for the tick before to 1 for the newest tick, clamped, a value that is not a number counts as 0.
+ * @return The level, with the ends exact.
+ */
+float UI_SceneFadeAt(float before, float now, double phase);
+
+/**
  * Tells the scene whether a match is behind the menu.
  * @behavior A UI_BACKDROP_LIVE scene dims the match when live and wears the rock when not.
  * @invariant Starts false.

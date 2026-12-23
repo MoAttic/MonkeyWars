@@ -4,6 +4,7 @@
 #include "PORT/GAME_AUDIO.H"
 
 #include "audio/s_events.h"
+#include "PORT/GAME_FAIL.H"
 #include "motech/status.h"
 
 enum { VOICE_SLOTS = 128 };
@@ -125,7 +126,12 @@ void G_MusicPlay(uint32_t track) {
         (void)S_MusicFade(0.0f, 0);
         return;
     }
-    (void)S_MusicTrack(track, 1.0f, true);
+    /* A run with no audio plugin (an offscreen run or a failed device open) has no mixer and answers MOTECH_ERR_CONTRACT. Any
+     * other refusal is a broken install: a track missing from the cue table or the pack, or a song that does not parse. */
+    const int status = S_MusicTrack(track, 1.0f, true);
+    if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT) {
+        G_Fatal("music track %u did not start: %s", (unsigned)track, motech_status_name(status));
+    }
 }
 
 uint32_t G_MusicCurrent(void) {

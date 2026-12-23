@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include "../../../tests/test_check.h"
+#include "../menu_grade.h"
 #include "../ui_assets.h"
 #include "../ui_text.h"
 #include "ui_test_pack.h"
@@ -23,6 +24,7 @@ typedef struct Recorder {
     int quads;
     MoTechRect dst[MAX_QUADS];
     MoTechRect src[MAX_QUADS];
+    MoTechColor color[MAX_QUADS];
 } Recorder;
 
 /**
@@ -53,6 +55,7 @@ static int record_quad(void *s, const MoTechQuad *q)
     if (r->quads < MAX_QUADS) {
         r->dst[r->quads] = q->dst;
         r->src[r->quads] = q->src;
+        r->color[r->quads] = q->color;
     }
     r->quads++;
     return MOTECH_OK;
@@ -221,6 +224,35 @@ static void check_emit(const MoTechImage *atlas, const uint8_t widths[UI_FONT_CO
                        "consecutive glyphs including I never overlap");
     }
 
+    /* The gold gradient: one glyph is cut into bands of whole pixels that run from the top color to the bottom color, and
+     * together the bands cover the whole glyph with no gap and no overlap. */
+    rec.quads = 0;
+    const MoTechColor gold_top = {255, 244, 176, 255};
+    const MoTechColor gold_foot = {234, 164, 24, 255};
+    Test_Check(UI_TextEmitGradient(&font, &api, "A", box, UI_TEXT_LEFT, gold_top, gold_foot) == MOTECH_OK,
+               "a gradient line draws");
+    Test_Check(rec.quads > 1 && rec.quads <= (int)UI_TEXT_BANDS_MAX, "a glyph is cut into bands");
+    Test_Check(rec.color[0].g > rec.color[rec.quads - 1].g && rec.color[0].b > rec.color[rec.quads - 1].b,
+               "the top band is lighter than the bottom band");
+    Test_Check(rec.color[0].r >= rec.color[rec.quads - 1].r, "the gradient only darkens toward the foot");
+    for (int i = 0; i + 1 < rec.quads; i++) {
+        Test_Check(rec.dst[i].y == roundf(rec.dst[i].y), "band edges are whole target pixels");
+        Test_Check(fabsf(rec.dst[i].y + rec.dst[i].h - rec.dst[i + 1].y) < 0.001f, "bands meet with no gap and no overlap");
+        Test_Check(fabsf(rec.src[i].y + rec.src[i].h - rec.src[i + 1].y) < 0.001f, "source bands meet");
+        Test_Check(rec.color[i].g >= rec.color[i + 1].g, "the green falls band by band");
+    }
+    Test_Check(fabsf(rec.dst[rec.quads - 1].y + rec.dst[rec.quads - 1].h - (rec.dst[0].y + 24.8f)) < 0.6f,
+               "the bands add up to the glyph height");
+    Test_Check(fmodf(rec.src[0].y, (float)CELL_H) == 0.0f &&
+                   fabsf(rec.src[rec.quads - 1].y + rec.src[rec.quads - 1].h - (rec.src[0].y + (float)CELL_H)) < 0.001f,
+               "the source bands span the whole cell");
+    rec.quads = 0;
+    Test_Check(UI_TextEmitGradient(&font, &api, "A", box, UI_TEXT_LEFT, white, white) == MOTECH_OK && rec.quads == 1,
+               "two equal colors draw one quad a glyph");
+    Test_Check(UI_TextColorMix(gold_top, gold_foot, 0.0f).g == gold_top.g &&
+                   UI_TextColorMix(gold_top, gold_foot, 1.0f).g == gold_foot.g,
+               "the mix is exact at both ends");
+
     rec.quads = 0;
     Test_Check(UI_TextEmit(&font, &api, "caf\xC3\xA9", box, UI_TEXT_LEFT, white) == MOTECH_ERR_FORMAT && rec.quads == 0,
                "a character outside the atlas draws nothing");
@@ -328,7 +360,11 @@ static void check_art(const MoTechImage *atlas, const uint8_t widths[UI_FONT_COU
     Test_Check(rock_out && rock_out->width == RW && rock_out->height == RH, "bridged rock keeps its size");
     Test_Check(vig_out && vig_out->width == 256 && vig_out->height == 144, "smooth vignette texture builds");
     const uint8_t *seam_px = rock_out->rgba + ((size_t)140 * RW + 17) * 4u;
-    Test_Check(seam_px[0] == 60 && seam_px[1] == 48 && seam_px[2] == 36, "green seam at x=17 is bridged cleanly");
+    /* the whole stone takes the menu grade, so a bridged pixel is the grade of its neighbours, never the seam's green */
+    uint8_t graded[3] = {60, 48, 36};
+    menu_grade_rgb(graded);
+    Test_Check(seam_px[0] == graded[0] && seam_px[1] == graded[1] && seam_px[2] == graded[2],
+               "green seam at x=17 is bridged cleanly");
     UI_AssetsFree(bridged);
     free(big_rock);
     free(big_inset);

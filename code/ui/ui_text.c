@@ -19,8 +19,8 @@ static bool in_atlas(unsigned char c)
 }
 
 /**
- * Optical kerning factor for a glyph pair. The atlas already trims each glyph to its inked columns, so narrow glyphs
- * (I, i, !, .) and wide glyphs (M, m) keep their natural inked width without double scaling.
+ * Pair kerning factor of the cartridge (Menu_GetGlyphAdvance): A before T takes 0.8 of its advance and L before T 0.7. The
+ * other factors of the cartridge (I 0.5, M 1.2, the dot and the bang 0.4) are the inked widths the atlas already trims to.
  * @param c the glyph
  * @param next the next character, or 0 at the end of the line
  * @return the factor of the advance
@@ -148,6 +148,94 @@ int UI_TextLayout(const UI_Font *font, const char *line, UI_TextBox box, UI_Text
 }
 
 /**
+ * Mixes two colors channel by channel.
+ * @param a the color at 0
+ * @param b the color at 1
+ * @param t the share of b, 0 to 1
+ * @return the mix
+ */
+MoTechColor UI_TextColorMix(MoTechColor a, MoTechColor b, float t)
+{
+    return (MoTechColor){(uint8_t)lroundf((float)a.r + ((float)b.r - (float)a.r) * t),
+                         (uint8_t)lroundf((float)a.g + ((float)b.g - (float)a.g) * t),
+                         (uint8_t)lroundf((float)a.b + ((float)b.b - (float)a.b) * t),
+                         (uint8_t)lroundf((float)a.a + ((float)b.a - (float)a.a) * t)};
+}
+
+/**
+ * The number of bands a glyph of a height is cut into for its gradient: one a target pixel up to UI_TEXT_BANDS_MAX, and one
+ * for a flat color.
+ * @param gh the glyph height in target pixels
+ * @param flat true when the two colors are the same
+ * @return the bands, at least 1
+ */
+static unsigned bands_of(float gh, bool flat)
+{
+    if (flat)
+        return 1u;
+    const long pixels = lroundf(gh);
+    if (pixels < 2)
+        return 1u;
+    return pixels > (long)UI_TEXT_BANDS_MAX ? UI_TEXT_BANDS_MAX : (unsigned)pixels;
+}
+
+/**
+ * Emits the glyphs of a line through the renderer table with a vertical color gradient from the top color to the bottom
+ * color, one draw_quad per inked character and band.
+ * @param font the font
+ * @param renderer the renderer
+ * @param line the line
+ * @param box the box
+ * @param align the align
+ * @param top_color the color at the top of the glyph
+ * @param bottom_color the color at the bottom of the glyph
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+int UI_TextEmitGradient(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
+                        UI_TextAlign align, MoTechColor top_color, MoTechColor bottom_color)
+{
+    if (!font || !renderer || !renderer->draw_quad || !line)
+        return MOTECH_ERR_INVALID;
+    if (line[0] == '\0')
+        return MOTECH_OK;
+    float left, scale, gh, top;
+    const int laid = UI_TextLayout(font, line, box, align, &left, &scale, &gh, &top);
+    if (laid != MOTECH_OK)
+        return laid;
+    const bool flat = top_color.r == bottom_color.r && top_color.g == bottom_color.g && top_color.b == bottom_color.b &&
+                      top_color.a == bottom_color.a;
+    const unsigned bands = bands_of(gh, flat);
+    float pen = 0.0f;
+    for (size_t i = 0; line[i]; i++) {
+        const unsigned index = (unsigned char)line[i] - UI_FONT_FIRST;
+        const float ink = (float)font->widths[index];
+        if (line[i] != ' ' && ink > 0.0f) {
+            const float src_x = (float)((index % UI_FONT_COLUMNS) * font->cell_w);
+            const float src_y = (float)((index / UI_FONT_COLUMNS) * font->cell_h);
+            const float x = roundf(left + pen * scale);
+            for (unsigned b = 0; b < bands; b++) {
+                const float y0 = roundf(top + gh * (float)b / (float)bands);
+                const float y1 = b + 1u == bands ? top + gh : roundf(top + gh * (float)(b + 1u) / (float)bands);
+                const float s0 = roundf((float)font->cell_h * (float)b / (float)bands);
+                const float s1 = roundf((float)font->cell_h * (float)(b + 1u) / (float)bands);
+                const float mid = ((float)b + 0.5f) / (float)bands;
+                const MoTechQuad quad = {
+                    .dst = {x, y0, ink * scale, y1 - y0},
+                    .src = {src_x, src_y + s0, ink, s1 - s0},
+                    .image = font->atlas,
+                    .color = bands == 1u ? top_color : UI_TextColorMix(top_color, bottom_color, mid),
+                };
+                const int drawn = renderer->draw_quad(renderer->self, &quad);
+                if (drawn != MOTECH_OK)
+                    return drawn;
+            }
+        }
+        pen += advance_of(font, line[i], line[i + 1]);
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Emits one draw_quad per inked character through the renderer table, tinted by the color.
  * @param font the font
  * @param renderer the renderer
@@ -160,31 +248,5 @@ int UI_TextLayout(const UI_Font *font, const char *line, UI_TextBox box, UI_Text
 int UI_TextEmit(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
                 UI_TextAlign align, MoTechColor color)
 {
-    if (!font || !renderer || !renderer->draw_quad || !line)
-        return MOTECH_ERR_INVALID;
-    if (line[0] == '\0')
-        return MOTECH_OK;
-    float left, scale, gh, top;
-    const int laid = UI_TextLayout(font, line, box, align, &left, &scale, &gh, &top);
-    if (laid != MOTECH_OK)
-        return laid;
-    float pen = 0.0f;
-    for (size_t i = 0; line[i]; i++) {
-        const unsigned index = (unsigned char)line[i] - UI_FONT_FIRST;
-        const float ink = (float)font->widths[index];
-        if (line[i] != ' ' && ink > 0.0f) {
-            const MoTechQuad quad = {
-                .dst = {roundf(left + pen * scale), top, ink * scale, gh},
-                .src = {(float)((index % UI_FONT_COLUMNS) * font->cell_w), (float)((index / UI_FONT_COLUMNS) * font->cell_h),
-                        ink, (float)font->cell_h},
-                .image = font->atlas,
-                .color = color,
-            };
-            const int drawn = renderer->draw_quad(renderer->self, &quad);
-            if (drawn != MOTECH_OK)
-                return drawn;
-        }
-        pen += advance_of(font, line[i], line[i + 1]);
-    }
-    return MOTECH_OK;
+    return UI_TextEmitGradient(font, renderer, line, box, align, color, color);
 }

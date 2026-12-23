@@ -67,7 +67,7 @@ int UI_FontInit(UI_Font *font, const MoTechImage *atlas, const uint8_t widths[UI
 
 /**
  * The width of a line.
- * @behavior Sums the glyph advances of the line, (width + UI_FONT_TRACKING) with optical pair kerning
+ * @behavior Sums the glyph advances of the line, (width + UI_FONT_TRACKING) with the cartridge's pair kerning
  *           (A before T 0.8, L before T 0.7), a space is UI_FONT_SPACE, and scales the sum from atlas pixels to a glyph
  *           of glyph_h target pixels. Trimmed glyph widths already encode narrow and wide characters.
  * @invariant Returns a negative value for a missing font, a glyph height that is not above zero, or a character outside
@@ -94,5 +94,25 @@ int UI_TextLayout(const UI_Font *font, const char *line, UI_TextBox box, UI_Text
  */
 int UI_TextEmit(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
                 UI_TextAlign align, MoTechColor color);
+
+/** The most bands a glyph is cut into for a vertical gradient. */
+constexpr unsigned UI_TEXT_BANDS_MAX = 8;
+
+/**
+ * Mixes two colors channel by channel.
+ * @behavior Returns a at t 0 and b at t 1.
+ * @param t The share of b, 0 to 1.
+ */
+MoTechColor UI_TextColorMix(MoTechColor a, MoTechColor b, float t);
+
+/**
+ * Draws a line with a vertical gradient, the gold of the cartridge's menu text.
+ * @behavior Cuts every inked glyph into horizontal bands of whole target pixels, at most UI_TEXT_BANDS_MAX, and tints each
+ *           band with the mix of the top and bottom color at its middle. Two equal colors draw one quad a glyph, as
+ *           UI_TextEmit does.
+ * @invariant Returns MOTECH_ERR_FORMAT for a character outside the atlas. Nothing is drawn for such a line.
+ */
+int UI_TextEmitGradient(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
+                        UI_TextAlign align, MoTechColor top_color, MoTechColor bottom_color);
 
 #endif

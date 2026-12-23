@@ -12,6 +12,11 @@
 #include "motech/audio.h"
 #include "motech/cvar.h"
 
+/** The default of the archived master volume cvar s_volume, as the cvar text. */
+#define S_MIXER_DEFAULT_VOLUME "0.8"
+/** The default of the archived music volume cvar s_musicvolume, as the cvar text. */
+#define S_MIXER_DEFAULT_MUSIC_VOLUME "0.5"
+
 /**
  * The mixer.
  * @behavior Answers play, stop and gain calls at once from shared voice slots and applies the data on the audio side

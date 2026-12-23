@@ -48,7 +48,9 @@ enum { GLASS_ALPHA_MIN = 4, GLASS_ALPHA_MAX = 16 };
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static Layer g_layer[UI_LAYER_COUNT];
 static float g_target_w, g_target_h;
-static float g_fade;
+static float g_fade;        /* the cover level the newest tick set */
+static float g_fade_before; /* the cover level the tick before it set */
+static unsigned g_fade_tick; /* the menu tick g_fade was set in */
 static bool g_world_live;
 static unsigned g_pulse_ticks;
 static int g_pending_events;
@@ -601,6 +603,15 @@ bool UI_SceneActive(void)
     return have;
 }
 
+float UI_SceneFadeAt(float before, float now, double phase)
+{
+    if (!(phase > 0.0))
+        return before;
+    if (phase >= 1.0)
+        return now;
+    return (float)((double)before + ((double)now - (double)before) * phase);
+}
+
 /**
  * Holds the fade cover level.
  * @param level the share of opaque, 0 to 1
@@ -608,6 +619,12 @@ bool UI_SceneActive(void)
 void UI_SceneFade(float level)
 {
     pthread_mutex_lock(&g_lock);
+    /* A level set in a later menu tick than the last one starts a new ramp from where the last ended, so a render between
+     * two ticks draws the cover at its own phase of the step, at any picture rate. */
+    if (g_pulse_ticks != g_fade_tick) {
+        g_fade_before = g_fade;
+        g_fade_tick = g_pulse_ticks;
+    }
     g_fade = level > 0.0f ? (level < 1.0f ? level : 1.0f) : 0.0f;
     pthread_mutex_unlock(&g_lock);
 }
@@ -1125,6 +1142,12 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                                  : node->id != 0 && node->id == scene->focus_id ? MWUI_COLOR_TEXT_FOCUS
                                                                                 : MWUI_COLOR_TEXT;
         MoTechColor color = color_of(scene->theme->color[text_col]);
+        /* The menu text of the cartridge is a gold gradient, light on top and deep at the foot. The rows that wear the
+         * text colors take it, and every other state keeps its flat color. */
+        MoTechColor color_top = color;
+        if (!node->disabled && !node->plain)
+            color_top = color_of(scene->theme->color[text_col == MWUI_COLOR_TEXT_FOCUS ? MWUI_COLOR_TEXT_FOCUS_TOP
+                                                                                       : MWUI_COLOR_TEXT_TOP]);
         MoTechColor shadow = color_of(scene->theme->color[MWUI_COLOR_TEXT_SHADOW]);
         if (node->plain) {
             float fade = (scene->level && node->id != 0) ? scene->level(scene->user, node->id) : 1.0f;
@@ -1133,6 +1156,7 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             else if (fade > 1.0f)
                 fade = 1.0f;
             color.a = (uint8_t)lroundf((float)color.a * fade);
+            color_top = color; /* a plain prompt is flat: it draws as one color */
             shadow.a = (uint8_t)lroundf((float)shadow.a * fade);
         }
         for (int part = 0; part < 2; ++part) {
@@ -1160,7 +1184,7 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             const UI_TextBox shadow_box = {box.x0 + sh, box.y0 + sh, box.x1 + sh, box.y1 + sh};
             int status = UI_TextEmit(font, r, line, shadow_box, align, shadow);
             if (status == MOTECH_OK)
-                status = UI_TextEmit(font, r, line, box, align, color);
+                status = UI_TextEmitGradient(font, r, line, box, align, color_top, color);
             if (status != MOTECH_OK)
                 return status;
         }
@@ -1266,7 +1290,7 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
         frame[l].scene.focus_id = g_layer[l].nav.focus;
         frame[l].tr = mwui_transition_at(&g_layer[l].before, &g_layer[l].tr, g_phase);
     }
-    const float fade = g_fade;
+    const float fade = UI_SceneFadeAt(g_fade_before, g_fade, g_phase);
     const bool world_live = g_world_live;
     /* the menu ticks the render stands at: the newest tick, less the share of the step the render has not reached */
     const double smooth_ticks = g_pulse_ticks > 0u ? (double)g_pulse_ticks - 1.0 + g_phase : 0.0;

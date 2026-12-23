@@ -125,6 +125,14 @@ int main(void) {
                    source_has(SRC_ROOT "/code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "Boot_ModeImage") == 1 &&
                    source_has(SRC_ROOT "/code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "OnScreen_GetImageDimensions") == 1,
                "the frame draw sizes the frame from the boot picture");
+    /* The fade into the first screen is not baked into the built frame, which would step it at the build rate: the build
+     * reports its alpha and the render draws the veil at the render rate over the whole target. */
+    Test_Check(source_has(SRC_ROOT "/code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "UI_FadeBuilt") == 1 &&
+                   source_has(SRC_ROOT "/code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c", "DrawColorRectangle") == 0,
+               "the session fade veil is not drawn into the built frame");
+    Test_Check(source_has(SRC_ROOT "/code/sys/sys_game_entry.c", "UI_FadePhaseSet(phase)") == 1 &&
+                   source_has(SRC_ROOT "/code/ui/ui_boot.c", "UI_FadeEmit") == 1,
+               "the render sets the veil phase and draws the veil");
     Test_Check(source_has(SRC_ROOT "/code/game/src/CAMERA/CAMERA/CAMERA.c", "Hud_TargetX(clamped.left)") == 1,
                "the 3D view pane maps through the open frame");
     Test_Check(source_has(SRC_ROOT "/code/game/include/COMMON/HUD_FIT.H", "HUD_FIT_ASPECT") == 0 &&

@@ -13,6 +13,7 @@
 #include "ui_assets.h"
 #include "ui_console.h"
 #include "ui_cursor.h"
+#include "ui_fade.h"
 #include "ui_scene.h"
 #include "ui_screen.h"
 #include "ui_text.h"
@@ -85,6 +86,7 @@ void UI_Shutdown(void)
 {
     g_overlay.active = false;
     g_overlay.stage[0] = '\0';
+    UI_FadeReset();
     UI_ScreenReset();
     UI_SceneClearAll();
     (void)UI_ScreenBind(nullptr, nullptr);
@@ -137,7 +139,9 @@ int UI_Draw(const MoTechRendererApi *renderer, const MoTechConsole *console, flo
 {
     if (!g_assets)
         return MOTECH_ERR_CONTRACT;
-    int status = UI_SceneEmit(g_assets, renderer, target_w, target_h);
+    int status = UI_FadeEmit(renderer, target_w, target_h);
+    if (status == MOTECH_OK)
+        status = UI_SceneEmit(g_assets, renderer, target_w, target_h);
     if (status == MOTECH_OK && g_overlay.active)
         draw_progress_overlay(renderer, target_w, target_h);
     if (status == MOTECH_OK && console)

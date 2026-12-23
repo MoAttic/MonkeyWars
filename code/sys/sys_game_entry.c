@@ -73,6 +73,7 @@
 #include "ui/screens/pak_pages.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_boot.h"
+#include "ui/ui_fade.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
@@ -717,6 +718,7 @@ static void game_render(void *self, double alpha) {
      * repeats the 3D and HUD of the last one and draws the menus afresh at the phase the build period stands at. */
     const double phase = G_FramePhase(alpha);
     UI_ScenePhaseSet(phase);
+    UI_FadePhaseSet(phase);
     TitlePrompt_PhaseSet(phase);
     if (!Hud_FrameIsOpen())
         (void)Hud_FrameReplay();

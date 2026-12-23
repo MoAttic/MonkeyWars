@@ -91,7 +91,9 @@ static int r_quad(void *self, const MoTechQuad *q)
     const int status = count_draw();
     if (status != MOTECH_OK)
         return status;
-    if (q->src.w == (float)FONT_CELL_W && q->src.h == (float)FONT_CELL_H)
+    /* One count a glyph and a pass: the foreground of a row is cut into gradient bands, and only the band at the top of the
+     * cell counts, as does the whole cell of a flat glyph or a shadow. */
+    if (q->src.w == (float)FONT_CELL_W && q->src.h <= (float)FONT_CELL_H && fmodf(q->src.y, (float)FONT_CELL_H) == 0.0f)
         ++rec.text_quads;
     Draw d = {.pixels = q->image ? q->image->rgba : nullptr, .dst = q->dst, .src = q->src};
     memcpy(d.color, &q->color, sizeof d.color);

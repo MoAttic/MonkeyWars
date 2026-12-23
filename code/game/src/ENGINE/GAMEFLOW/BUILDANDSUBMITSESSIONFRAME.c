@@ -37,9 +37,9 @@ extern u32 osVirtualToPhysical(void *);
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/BOOT_MODES.H"
 #include "PORT/GAME_FAIL.H"
+#include "ui/ui_fade.h"
 #line 35
 extern void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *);
-extern void DrawColorRectangle(void *, u8 *, s32,s32,s32,s32);
 extern void Onscrn_WarmFontCache(f32 screenWidth, f32 screenHeight);
 extern void ClearDepthRect(void *, s32,s32,s32,s32,s32);
 static __inline__ s32 hasFadeMode(u8 *mode) { return *mode != 0; }
@@ -60,7 +60,6 @@ static void BootFrame_Open(int mode) {
     Hud_FitBegin((uint32_t)width, (uint32_t)height);
 }
 void BuildAndSubmitSessionFrame(GameSession *world) {
-    u8 color[4];
     void (*draw)(GameSession *);
     f32 updatedFade;
     f32 fadeLimit;
@@ -107,9 +106,8 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     }
 #line 77
     {
-        color[0] = 0;
-        color[1] = 0;
-        color[2] = 0;
+        /* The veil is not drawn into the built frame, which would step it at the build rate: the build reports its alpha
+         * and every render draws the veil at the phase it stands at. */
         fadeLimit = world->timer;
         alpha = 0xFF;
         if (!(fadeLimit < 0.0f)) {
@@ -121,8 +119,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
                 }
             }
         }
-        color[3] = alpha;
-        DrawColorRectangle(world, &color[0], 0, 0, g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
+        UI_FadeBuilt((u8)alpha);
     }
     if (g_selectionMessageStage != 0) {
         ClearDepthRect(world, 0, g_hudReferenceViewportWidth, 0, g_hudReferenceViewportHeight, 0);

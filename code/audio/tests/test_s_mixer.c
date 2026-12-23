@@ -218,16 +218,63 @@ static void check_restart_guard(const MoTechCvar *volume, const MoTechCvar *musi
 }
 
 /**
+ * Proves the synthesized music PCM of a song is audible at the volumes a fresh install starts with: the cvars take their
+ * production defaults, the song plays through the mixer, and the rendered 16 bit PCM is far above silence without clipping.
+ */
+static void check_music_pcm_at_default_volumes(void)
+{
+    MoTechCvarRegistry *cvars = motech_cvar_registry_create();
+    CHECK(cvars != nullptr);
+    const MoTechCvar *volume =
+        motech_cvar_register(cvars, MOTECH_CVAR_S_VOLUME, S_MIXER_DEFAULT_VOLUME, MOTECH_CVAR_ARCHIVE);
+    const MoTechCvar *music =
+        motech_cvar_register(cvars, MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME, MOTECH_CVAR_ARCHIVE);
+    CHECK(volume && music);
+    S_Mixer *mixer = S_MixerCreate(48000, volume, music);
+    CHECK(mixer != nullptr);
+    S_MidiSong *song = nullptr;
+    CHECK(S_MidiParse(SONG, sizeof SONG, &song) == MOTECH_OK);
+    S_MidiBank *bank = bank_make();
+    S_MidiSongSetBank(song, bank);
+    /* the gain of a track row is 1 and the game plays the track at 1 */
+    CHECK(S_MixerMusicPlay(mixer, song, 1.0f, true) == MOTECH_OK);
+    constexpr size_t FRAMES = 24000; /* half a second */
+    static int16_t pcm[FRAMES * 2u];
+    CHECK(S_MixerMix(mixer, pcm, FRAMES) == (int)FRAMES);
+    double squares = 0.0;
+    int peak = 0;
+    size_t silent = 0;
+    for (size_t i = 0; i < FRAMES * 2u; i++) {
+        squares += (double)pcm[i] * (double)pcm[i];
+        if (abs(pcm[i]) > peak)
+            peak = abs(pcm[i]);
+        silent += pcm[i] == 0;
+    }
+    const double rms_dbfs = 20.0 * log10(sqrt(squares / (double)(FRAMES * 2u)) / 32768.0);
+    /* a single held note of a full strength sample reads above -30 dBFS at the default volumes */
+    CHECK(rms_dbfs > -30.0);
+    CHECK(rms_dbfs < -6.0);
+    CHECK(peak > 0 && peak < 32767);
+    CHECK(silent < FRAMES / 2u);
+    S_MixerDestroy(mixer);
+    S_MidiBankFree(bank);
+    motech_cvar_registry_destroy(cvars);
+}
+
+/**
  * Runs the mixer checks.
  *
  * @return 0 when every check passes.
  */
 int main(void)
 {
+    check_music_pcm_at_default_volumes();
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     CHECK(cvars != nullptr);
-    const MoTechCvar *volume = motech_cvar_register(cvars, MOTECH_CVAR_S_VOLUME, "0.8", MOTECH_CVAR_ARCHIVE);
-    const MoTechCvar *music = motech_cvar_register(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.25", MOTECH_CVAR_ARCHIVE);
+    const MoTechCvar *volume =
+        motech_cvar_register(cvars, MOTECH_CVAR_S_VOLUME, S_MIXER_DEFAULT_VOLUME, MOTECH_CVAR_ARCHIVE);
+    const MoTechCvar *music =
+        motech_cvar_register(cvars, MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME, MOTECH_CVAR_ARCHIVE);
     CHECK(volume && music);
     CHECK(S_MixerCreate(100, volume, music) == nullptr);
     CHECK(S_MixerCreate(48000, nullptr, music) == nullptr);

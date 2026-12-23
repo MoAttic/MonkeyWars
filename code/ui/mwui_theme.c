@@ -36,13 +36,15 @@ static const MwuiTheme k_shared = {
     .color =
         {
             [MWUI_COLOR_TEXT] = 0xFFA86C1Eu,
-            [MWUI_COLOR_TEXT_FOCUS] = 0xFFFFD040u,
+            [MWUI_COLOR_TEXT_FOCUS] = 0xFFEAA418u,
             [MWUI_COLOR_TEXT_DISABLED] = 0xFF7A6848u,
             [MWUI_COLOR_TEXT_SHADOW] = 0xA0000000u,
             [MWUI_COLOR_TEXT_SUBTLE] = 0xFFE0D9C7u,
             [MWUI_COLOR_BACKDROP_DIM] = 0x80000000u,
             [MWUI_COLOR_RIM] = 0xFFDA9822u,
             [MWUI_COLOR_FADE] = 0xFF000000u,
+            [MWUI_COLOR_TEXT_TOP] = 0xFFE4B060u,
+            [MWUI_COLOR_TEXT_FOCUS_TOP] = 0xFFFFF4B0u,
         },
     /* Spacing in design units of the page: panel padding, row slot, row gap, the slider frame width, the scroll bar and the
      * width range of a centred panel. */
@@ -89,7 +91,8 @@ static const char *const k_skin_names[MWUI_SKIN_COUNT] = {
     "scroll_track", "tab",     "console",     "console_grip", "frame_inset", "socket",     "sidebar",
     "backdrop", "scanlines"};
 static const char *const k_color_names[MWUI_COLOR_COUNT] = {"text", "text_focus", "text_disabled", "text_shadow",
-                                                            "text_subtle", "backdrop_dim", "rim", "fade"};
+                                                            "text_subtle", "backdrop_dim", "rim", "fade",
+                                                            "text_top", "text_focus_top"};
 
 int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
 {

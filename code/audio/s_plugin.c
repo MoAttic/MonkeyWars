@@ -476,8 +476,9 @@ int S_Open(const MoTechHost *host)
         return MOTECH_ERR_CONTRACT;
     state.host = host;
     S_EventsAttach(host);
-    const MoTechCvar *volume = host->cvar_register(host, MOTECH_CVAR_S_VOLUME, "0.8", MOTECH_CVAR_ARCHIVE);
-    const MoTechCvar *music = host->cvar_register(host, MOTECH_CVAR_S_MUSICVOLUME, "0.25", MOTECH_CVAR_ARCHIVE);
+    const MoTechCvar *volume = host->cvar_register(host, MOTECH_CVAR_S_VOLUME, S_MIXER_DEFAULT_VOLUME, MOTECH_CVAR_ARCHIVE);
+    const MoTechCvar *music =
+        host->cvar_register(host, MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME, MOTECH_CVAR_ARCHIVE);
     if (!volume || !music) {
         state.host = nullptr;
         return MOTECH_ERR_CONTRACT;

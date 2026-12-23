@@ -1046,7 +1046,8 @@ void S_MidiRender(S_MidiPlayer *player, int32_t *acc, size_t frames, int32_t gai
         for (size_t i = 0; i < S_MIDI_VOICES; i++)
             if (player->voices[i].on)
                 mix += voice_sample(player, &player->voices[i]);
-        const int32_t out = (int32_t)(((int64_t)(mix >> 2) * gain_q12) >> 12);
+        /* No extra headroom shift here: the voice already halves its sample and the mixer's soft limiter takes the sum. */
+        const int32_t out = (int32_t)(((int64_t)mix * gain_q12) >> 12);
         acc[f * 2u] += out;
         acc[f * 2u + 1u] += out;
     }

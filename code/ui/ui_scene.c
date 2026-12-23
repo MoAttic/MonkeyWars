@@ -34,6 +34,12 @@ typedef struct Frame {
 static const float k_wallpaper_bias = 0.85f;
 /** The menu ticks of one second of the focus pulse. */
 enum { PULSE_TICKS = 60 };
+/** The menu ticks one grain of the static lasts: a new grain at 30 hertz, as the cartridge redraws its noise. */
+enum { STATIC_TICKS = 2 };
+/** The menu ticks the scanlines take to crawl one pitch down, and the amber glass takes to breathe once. */
+enum { SCAN_ROLL_TICKS = 240, GLASS_TICKS = 240 };
+/** The opacity of the amber glass, out of 255, at its dimmest and at its brightest. */
+enum { GLASS_ALPHA_MIN = 4, GLASS_ALPHA_MAX = 16 };
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static Layer g_layer[UI_LAYER_COUNT];
@@ -212,6 +218,23 @@ int UI_SceneTopLayer(void)
     const int top = top_locked();
     pthread_mutex_unlock(&g_lock);
     return top;
+}
+
+UI_CrtPhase UI_SceneCrtPhase(unsigned ticks)
+{
+    const float glow = 0.5f - 0.5f * cosf(6.2831853f * (float)(ticks % (unsigned)GLASS_TICKS) / (float)GLASS_TICKS);
+    return (UI_CrtPhase){
+        .static_frame = (int)((ticks / (unsigned)STATIC_TICKS) % (unsigned)UI_ASSETS_STATIC_FRAMES),
+        .scan_roll = (float)(ticks % (unsigned)SCAN_ROLL_TICKS) / (float)SCAN_ROLL_TICKS,
+        .glass_alpha = (uint8_t)lroundf((float)GLASS_ALPHA_MIN + (float)(GLASS_ALPHA_MAX - GLASS_ALPHA_MIN) * glow)};
+}
+
+unsigned UI_SceneTicks(void)
+{
+    pthread_mutex_lock(&g_lock);
+    const unsigned ticks = g_pulse_ticks;
+    pthread_mutex_unlock(&g_lock);
+    return ticks;
 }
 
 /**
@@ -747,22 +770,68 @@ static int draw_wallpaper(const UI_Assets *assets, const MoTechRendererApi *r, c
 }
 
 /**
- * Draws what a backdrop lays over the art of its screen: the scanlines and the inset frame of a loadout bay.
+ * Tells whether a backdrop is seen through the CRT glass: every wallpaper but flat black and the dimmed live match.
+ * @return true for a wallpaper under the glass
+ * @param backdrop the backdrop
+ * @param world_live whether a match runs behind the menu
+ */
+static bool crt_backdrop(int backdrop, bool world_live)
+{
+    return backdrop == UI_BACKDROP_TITLE || backdrop == UI_BACKDROP_ROCK || backdrop == UI_BACKDROP_LOADOUT ||
+           (backdrop == UI_BACKDROP_LIVE && !world_live);
+}
+
+/**
+ * Draws the scanlines crawled down by a share of their pitch, edge to edge.
+ * @return a MoTechStatus
+ * @param assets the assets
+ * @param r the r
+ * @param theme the theme
+ * @param whole the whole target
+ * @param scale the scale
+ * @param roll the share of one pitch the lines have crawled, 0 up to 1
+ */
+static int draw_scanlines(const UI_Assets *assets, const MoTechRendererApi *r, const MwuiTheme *theme, MwuiRect whole,
+                          float scale, float roll)
+{
+    const MwuiSkinSpec *spec = mwui_theme_skin(theme, MWUI_SKIN_SCANLINES);
+    const MoTechImage *image = UI_AssetsSkin(assets, MWUI_SKIN_SCANLINES);
+    if (!spec || !image)
+        return MOTECH_ERR_NOT_FOUND;
+    /* The box starts one pitch above the target, so the crawl shows no gap at the top and the tiles run on below. */
+    const float pitch = (float)image->height * mwui_skin_texel(spec) * scale;
+    const MwuiRect box = {whole.x0, whole.y0 - pitch + roll * pitch, whole.x1, whole.y1 + pitch};
+    return draw_skin(assets, r, theme, MWUI_SKIN_SCANLINES, box, scale, 255);
+}
+
+/**
+ * Draws what a backdrop lays over the art of its screen, as the CRT of the cartridge shows it: the amber glass breathing
+ * over the wallpaper, the scanlines crawling down, the static grain redrawn, and the inset frame of a loadout bay.
  * @return a MoTechStatus
  * @param assets the assets
  * @param r the r
  * @param theme the theme
  * @param backdrop the backdrop
+ * @param world_live whether a match runs behind the menu
  * @param whole the whole target
  * @param scale the scale
+ * @param crt the phase of the CRT this frame
  */
 static int draw_overlay(const UI_Assets *assets, const MoTechRendererApi *r, const MwuiTheme *theme, int backdrop,
-                        MwuiRect whole, float scale)
+                        bool world_live, MwuiRect whole, float scale, UI_CrtPhase crt)
 {
-    if (backdrop != UI_BACKDROP_LOADOUT)
+    if (!crt_backdrop(backdrop, world_live))
         return MOTECH_OK;
-    const int status = draw_skin(assets, r, theme, MWUI_SKIN_SCANLINES, whole, scale, 255);
-    return status != MOTECH_OK ? status : draw_skin(assets, r, theme, MWUI_SKIN_FRAME_INSET, whole, scale, 255);
+    MoTechColor glass = color_of(theme->color[MWUI_COLOR_RIM]);
+    glass.a = crt.glass_alpha;
+    int status = draw_solid(r, whole, glass);
+    if (status == MOTECH_OK)
+        status = draw_scanlines(assets, r, theme, whole, scale, crt.scan_roll);
+    if (status == MOTECH_OK)
+        status = draw_part(r, UI_AssetsStatic(assets, crt.static_frame), (MoTechRect){0.0f, 0.0f, 1.0f, 1.0f}, whole);
+    if (status == MOTECH_OK && backdrop == UI_BACKDROP_LOADOUT)
+        status = draw_skin(assets, r, theme, MWUI_SKIN_FRAME_INSET, whole, scale, 255);
+    return status;
 }
 
 /**
@@ -1024,9 +1093,10 @@ static int draw_skins(const UI_Assets *assets, const MoTechRendererApi *r, const
  * @param target_h the target h
  * @param pulse the opacity of the focus drawing this frame
  * @param world_live whether a match runs behind the menu
+ * @param crt the phase of the CRT this frame
  */
 static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer, const Frame *frame, float target_w,
-                      float target_h, uint8_t pulse, bool world_live)
+                      float target_h, uint8_t pulse, bool world_live, UI_CrtPhase crt)
 {
     const UI_Scene *scene = &frame->scene;
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
@@ -1040,7 +1110,7 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
     const MwuiRect whole = {0.0f, 0.0f, target_w, target_h};
     int status = draw_wallpaper(assets, renderer, scene->theme, scene->backdrop, world_live, whole, scale);
     if (status == MOTECH_OK)
-        status = draw_overlay(assets, renderer, scene->theme, scene->backdrop, whole, scale);
+        status = draw_overlay(assets, renderer, scene->theme, scene->backdrop, world_live, whole, scale, crt);
     if (status == MOTECH_OK)
         status = draw_skins(assets, renderer, scene, boxes, n, scale, pulse);
     if (status == MOTECH_OK && words_up)
@@ -1078,6 +1148,7 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
     const float fade = g_fade;
     const bool world_live = g_world_live;
     const float phase = (float)(g_pulse_ticks % (unsigned)PULSE_TICKS) / (float)PULSE_TICKS;
+    const UI_CrtPhase crt = UI_SceneCrtPhase(g_pulse_ticks);
     g_target_w = target_w;
     g_target_h = target_h;
     pthread_mutex_unlock(&g_lock);
@@ -1086,7 +1157,7 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
     for (int l = 0; l < UI_LAYER_COUNT; ++l) {
         if (!frame[l].have || !mwui_transition_visible(&frame[l].tr))
             continue;
-        const int status = emit_scene(assets, renderer, &frame[l], target_w, target_h, pulse, world_live);
+        const int status = emit_scene(assets, renderer, &frame[l], target_w, target_h, pulse, world_live, crt);
         if (status != MOTECH_OK)
             return status;
     }

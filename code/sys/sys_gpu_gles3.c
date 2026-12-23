@@ -14,6 +14,7 @@
  */
 #include "sys_gpu.h"
 #include "sys_local.h"
+#include "sys_noise_seed.h"
 #include "sys_video_policy.h"
 #include "renderer/r_present.h"
 #include "renderer/r_public.h"
@@ -628,6 +629,8 @@ static void encode_seal(const SysSealRange *run, int width, int height) {
  */
 static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, size_t seal_count) {
     const uint64_t start_ns = Sys_Nanoseconds();
+    /* One noise seed for the whole frame, so every pass of it shows the same static. */
+    const float noise_seed = (float)sys_noise_seed(start_ns);
     if (!target_ready)
         return Sys_VideoFail("draw without a render target");
     R_Pass clear_pass;
@@ -860,7 +863,7 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
                                   state.glyph_shadow_strength,
                                   sys_brightness,
                                   light_set ? 1.0f : 0.0f,
-                                  0.0f,
+                                  noise_seed,
                                   0.0f,
                                   light_set && p_desc->weapon_pass ? 1.0f : 0.0f,
                                   light_set ? light_set->camera[0] : 0.0f,

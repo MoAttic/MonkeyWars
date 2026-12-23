@@ -228,4 +228,26 @@ void UI_SceneSetWorld(bool live);
  */
 int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w, float target_h);
 
+/** What the CRT of a menu shows at one menu tick. */
+typedef struct UI_CrtPhase {
+    int static_frame;     /* the frame of the static grain, 0 to UI_ASSETS_STATIC_FRAMES - 1 */
+    float scan_roll;      /* how far the scanlines have crawled down one pitch, 0 up to but not including 1 */
+    uint8_t glass_alpha;  /* the opacity of the amber glass over the wallpaper, 0 to 255 */
+} UI_CrtPhase;
+
+/**
+ * Gives the CRT of the menus at a menu tick.
+ * @behavior The static changes its grain every other tick, the scanlines crawl one pitch down in four seconds and the
+ *           amber glass breathes once in four seconds, at 60 menu ticks a second. Pure: the same tick gives the same phase.
+ * @param ticks the menu ticks since the first UI_SceneTick
+ * @return the phase
+ */
+UI_CrtPhase UI_SceneCrtPhase(unsigned ticks);
+
+/**
+ * The menu ticks UI_SceneTick has counted, which UI_SceneEmit gives UI_SceneCrtPhase.
+ * @return the count
+ */
+unsigned UI_SceneTicks(void);
+
 #endif

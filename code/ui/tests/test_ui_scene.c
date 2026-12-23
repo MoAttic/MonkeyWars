@@ -528,6 +528,124 @@ static void check_lifecycle(const MwuiTheme *theme, const UI_Assets *assets, con
 }
 
 /**
+ * Finds which frame of the static a draw log shows.
+ * @param assets the assets
+ * @return the frame, or -1 when no static is drawn, -2 when two frames are
+ */
+static int static_frame_drawn(const UI_Assets *assets)
+{
+    int shown = -1;
+    for (int f = 0; f < UI_ASSETS_STATIC_FRAMES; ++f) {
+        if (drawn(UI_AssetsStatic(assets, f)->rgba) == 0)
+            continue;
+        shown = shown == -1 ? f : -2;
+    }
+    return shown;
+}
+
+/**
+ * Checks the animated CRT of the menus: the phase from the tick, and the static, the scanlines and the glass drawn on
+ * consecutive frames.
+ * @param assets the assets
+ * @param api the renderer
+ * @param scene a scene to draw over the CRT
+ * @param skin_px the pixels of each skin
+ */
+static void check_crt(const UI_Assets *assets, const MoTechRendererApi *api, const UI_Scene *scene, uint8_t *const *skin_px)
+{
+    /* the phase is pure and steps the static every other tick through every frame */
+    Test_Check(UI_SceneCrtPhase(0).static_frame == 0 && UI_SceneCrtPhase(1).static_frame == 0 &&
+                   UI_SceneCrtPhase(2).static_frame == 1,
+               "the static takes a new grain every second tick");
+    Test_Check(UI_SceneCrtPhase(2 * UI_ASSETS_STATIC_FRAMES).static_frame == 0, "the static grains loop");
+    Test_Check(UI_SceneCrtPhase(0).scan_roll == 0.0f && near(UI_SceneCrtPhase(120).scan_roll, 0.5f, 1e-6f) &&
+                   UI_SceneCrtPhase(240).scan_roll == 0.0f,
+               "the scanlines crawl one pitch in four seconds");
+    Test_Check(UI_SceneCrtPhase(0).glass_alpha < UI_SceneCrtPhase(120).glass_alpha &&
+                   UI_SceneCrtPhase(0).glass_alpha == UI_SceneCrtPhase(240).glass_alpha,
+               "the amber glass breathes once in four seconds");
+    Test_Check(UI_AssetsStatic(assets, -1) == nullptr && UI_AssetsStatic(assets, UI_ASSETS_STATIC_FRAMES) == nullptr,
+               "a static frame out of range is nothing");
+    Test_Check(memcmp(UI_AssetsStatic(assets, 0)->rgba, UI_AssetsStatic(assets, 1)->rgba,
+                      (size_t)UI_AssetsStatic(assets, 0)->width * UI_AssetsStatic(assets, 0)->height * 4u) != 0,
+               "two frames of the static hold different grain");
+
+    UI_SceneSetWorld(false);
+    for (int b = UI_BACKDROP_BLACK; b <= UI_BACKDROP_LIVE; ++b) {
+        UI_Scene paper = *scene;
+        paper.backdrop = b;
+        UI_SceneClearAll();
+        Test_Check(open_scene(UI_LAYER_MENU, &paper), "a scene sets under the CRT");
+        const int first = (int)(UI_SceneTicks() / 2u % (unsigned)UI_ASSETS_STATIC_FRAMES);
+        int seen[UI_ASSETS_STATIC_FRAMES] = {0};
+        float last_scan_y = 0.0f;
+        int scan_moved = 0;
+        for (int tick = 0; tick < 2 * UI_ASSETS_STATIC_FRAMES; ++tick) {
+            reset(-1);
+            Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "a CRT frame draws");
+            const int frame = static_frame_drawn(assets);
+            if (b == UI_BACKDROP_BLACK) {
+                Test_Check(frame == -1 && drawn(skin_px[MWUI_SKIN_SCANLINES]) == 0, "flat black has no CRT over it");
+            } else {
+                Test_Check(frame >= 0, "one grain of the static is drawn over a wallpaper");
+                Test_Check(frame == (int)(UI_SceneTicks() / 2u % (unsigned)UI_ASSETS_STATIC_FRAMES),
+                           "the grain drawn is the one of the menu tick");
+                MwuiRect all;
+                const MoTechImage *grain = UI_AssetsStatic(assets, frame);
+                Test_Check(bounds(grain->rgba, &all) == 1 && near(all.x0, 0.0f, 1e-3f) && near(all.y0, 0.0f, 1e-3f) &&
+                               near(all.x1, 1920.0f, 1e-3f) && near(all.y1, 1080.0f, 1e-3f),
+                           "the static covers the whole target in one quad");
+                Test_Check(drawn(skin_px[MWUI_SKIN_SCANLINES]) > 0, "the scanlines are drawn with the static");
+                MwuiRect lines;
+                Test_Check(bounds(skin_px[MWUI_SKIN_SCANLINES], &lines) > 0, "the scanlines have a place");
+                scan_moved += tick > 0 && !near(lines.y0, last_scan_y, 1e-3f);
+                last_scan_y = lines.y0;
+                ++seen[frame];
+            }
+            UI_SceneTick(nullptr);
+        }
+        if (b != UI_BACKDROP_BLACK) {
+            int distinct = 0;
+            for (int f = 0; f < UI_ASSETS_STATIC_FRAMES; ++f)
+                distinct += seen[f] > 0;
+            Test_Check(distinct == UI_ASSETS_STATIC_FRAMES && seen[first] == 2,
+                       "sixteen ticks play every grain of the static for two ticks each");
+            Test_Check(scan_moved >= 2 * UI_ASSETS_STATIC_FRAMES - 1, "the scanlines crawl on every frame");
+        }
+    }
+
+    /* the glass is the rim amber over the wallpaper and breathes between frames */
+    UI_Scene paper = *scene;
+    paper.backdrop = UI_BACKDROP_ROCK;
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &paper), "a rock scene sets under the glass");
+    int low = 255, high = 0;
+    for (int tick = 0; tick < 240; ++tick) {
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "a glass frame draws");
+        const Draw *glass = nullptr;
+        for (int i = 0; i < rec.count && !glass; ++i)
+            glass = rec.log[i].pixels == nullptr && rec.log[i].color[0] == 0xDA && rec.log[i].color[1] == 0x98 ? &rec.log[i] : nullptr;
+        Test_Check(glass && glass->color[3] == UI_SceneCrtPhase(UI_SceneTicks()).glass_alpha, "the glass is the phase of the tick");
+        low = glass->color[3] < low ? glass->color[3] : low;
+        high = glass->color[3] > high ? glass->color[3] : high;
+        UI_SceneTick(nullptr);
+    }
+    Test_Check(low < high, "the amber glass pulses over four seconds");
+
+    /* a live match is dimmed and wears no CRT */
+    paper.backdrop = UI_BACKDROP_LIVE;
+    UI_SceneSetWorld(true);
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &paper), "a live scene sets");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && static_frame_drawn(assets) == -1,
+               "a live match shows no static");
+    UI_SceneSetWorld(false);
+    UI_SceneClearAll();
+}
+
+/**
  * Checks the fade cover and its place after every layer.
  * @param theme the theme
  * @param assets the assets
@@ -844,6 +962,7 @@ int main(void)
     check_wallpapers(theme, assets, &api, &scene);
     check_lifecycle(theme, assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
     check_fade(theme, assets, &api, &scene);
+    check_crt(assets, &api, &scene, skin_px);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
 
     /* Plain prompt button draws no skin and no focus bar, in the subtle prompt color, with smooth alpha modulation. */

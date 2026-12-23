@@ -137,6 +137,17 @@ const MoTechImage *UI_AssetsRock(const UI_Assets *assets);
  */
 const MoTechImage *UI_AssetsVignette(const UI_Assets *assets);
 
+/** The frames of the CRT static grain the menus play over their wallpaper. */
+constexpr int UI_ASSETS_STATIC_FRAMES = 8;
+
+/**
+ * One frame of the CRT static.
+ * @behavior Returns a frame of faint grey grain with a random opacity per texel, each frame a different grain.
+ * @invariant The image lives as long as the assets. nullptr for missing assets, assets with no backdrops or a frame out of
+ *            0 to UI_ASSETS_STATIC_FRAMES - 1.
+ */
+const MoTechImage *UI_AssetsStatic(const UI_Assets *assets, int frame);
+
 /**
  * The thin title prompt font, falling back to UI_AssetsFont when absent.
  */

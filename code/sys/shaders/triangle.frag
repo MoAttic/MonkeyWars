@@ -30,7 +30,7 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 parameters;
     vec4 fog_color;
     vec4 combiner;
-    vec4 light_info;  /* x lit, w weapon pass */
+    vec4 light_info;  /* x lit, y the noise seed of this frame, w weapon pass */
     vec4 camera_pos;
     vec4 counts;      /* the lights that shine on this pass, then the casters, each as low 16 bits then high bits */
     vec4 extra;       /* x fog mix, y two cycle combiner, z and w the tile shift scale of s and t */
@@ -258,11 +258,12 @@ vec4 combine_modes(vec4 tex, vec4 shade) {
     }
     return comb;
 }
-/* A fixed per pixel noise in 0..1 for the legacy noise alpha compare. It is by pixel and never by time, so a frame is
- * the same at any frame rate. */
+/* A per pixel noise in 0..1 for the legacy noise alpha compare. The console redrew it every video frame, so it is by
+ * pixel and by the frame seed light_info.y, which the host steps at 30 hertz of the wall clock: the static crawls at the
+ * same speed at any render rate and every pass of one frame holds the same noise. */
 float pixel_noise() {
     uvec2 p = uvec2(gl_FragCoord.xy);
-    uint h = p.x * 1973u + p.y * 9277u + 26699u;
+    uint h = p.x * 1973u + p.y * 9277u + uint(material.light_info.y) * 26699u + 26699u;
     h = (h ^ (h >> 13)) * 1274126177u;
     h ^= h >> 16;
     return float(h & 255u) / 256.0;

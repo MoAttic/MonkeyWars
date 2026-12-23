@@ -62,7 +62,7 @@ static struct {
     R_Build build;
     R_CommandList commands;
     R_FramePacket packet;
-    bool passes_retained; /* the last finished frame kept its native passes for R_FrameReplay */
+    bool replayable; /* the last frame finished through end_frame, with or without native passes, for R_FrameReplay */
 } frame;
 
 /**
@@ -116,7 +116,7 @@ static void drop_recording(void) {
     frame.batch_active = false;
     frame.last_tex_rgba = nullptr;
     frame.pass_count = 0;
-    frame.passes_retained = false;
+    frame.replayable = false;
 }
 
 /**
@@ -528,14 +528,14 @@ int R_FrameBegin(uint32_t width, uint32_t height) {
 }
 
 bool R_FrameReplayable(void) {
-    return frame.bound && !frame.in_frame && frame.passes_retained;
+    return frame.bound && !frame.in_frame && frame.replayable;
 }
 
 int R_FrameReplay(uint32_t width, uint32_t height) {
     if (frame.in_frame)
         return fail(MOTECH_ERR_INVALID, "a frame is already open");
-    if (!frame.bound || !frame.passes_retained)
-        return fail(MOTECH_ERR_INVALID, "no finished frame kept its passes");
+    if (!frame.bound || !frame.replayable)
+        return fail(MOTECH_ERR_INVALID, "no finished frame to replay");
     if (width != frame.width || height != frame.height)
         return fail(MOTECH_ERR_INVALID, "the target size changed since the frame the passes came from");
     drop_draws();
@@ -888,7 +888,8 @@ static int api_end_frame(void *self) {
             status = fail(MOTECH_ERR_IO, "the platform could not present the frame");
     }
     drop_draws();
-    frame.passes_retained = status == MOTECH_OK && frame.pass_count != 0;
+    /* A menu only frame has no native pass, and its replay draws the menus afresh over an empty world all the same. */
+    frame.replayable = status == MOTECH_OK;
     if (status != MOTECH_OK)
         frame.pass_count = 0;
     if (status == MOTECH_OK) {

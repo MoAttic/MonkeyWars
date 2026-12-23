@@ -48,8 +48,8 @@ int R_FrameBegin(uint32_t width, uint32_t height);
 int R_FrameReplay(uint32_t width, uint32_t height);
 
 /**
- * Tells whether R_FrameReplay has passes to begin a frame with: a frame finished through end_frame and kept its passes,
- * and no frame is open.
+ * Tells whether R_FrameReplay can begin a frame: a frame finished through end_frame, with or without native passes, and
+ * no frame is open.
  * @return True when a replay can begin.
  */
 bool R_FrameReplayable(void);

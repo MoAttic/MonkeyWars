@@ -311,6 +311,15 @@ static void replay(bool smp) {
     }
     Test_Check(R_FrameReplay(TARGET + 1, TARGET) != MOTECH_OK && R_FrameReplay(TARGET, 1999) != MOTECH_OK,
                "a changed target size is refused");
+    /* A menu only frame has no native pass, and it replays all the same so the menus present at every display rate. */
+    Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK && api->draw_quad(api->self, &dot) == MOTECH_OK &&
+                   api->end_frame(api->self) == MOTECH_OK,
+               "a menu only frame presents");
+    Test_Check(R_FrameReplayable(), "a menu only frame is replayable");
+    for (unsigned i = 0; i < 120; ++i)
+        Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK && api->draw_quad(api->self, &dot) == MOTECH_OK &&
+                       api->end_frame(api->self) == MOTECH_OK,
+                   "a menu only frame replays at any rate");
     R_FramePacket packet = {0};
     Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK && R_FrameEnd(&packet) == MOTECH_OK, "a packet frame ends");
     R_FramePacketFree(&packet);

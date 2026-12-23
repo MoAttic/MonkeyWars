@@ -491,7 +491,7 @@ static void test_refusal_text_for_each_domain(void) {
     rig.platform.refuse_display = "the window did not take fullscreen";
     set(&rig, "r_display", "0");
     Test_Check(!SysLive_Apply(&rig.table, SYS_LIVE_DISPLAY, rig.cvars, error, sizeof error), "display refused");
-    Test_Check(!strcmp(error, "display fullscreen 640x480 scale 100: the window did not take fullscreen"),
+    Test_Check(!strcmp(error, "display borderless 640x480 scale 100: the window did not take fullscreen"),
                "the exact display refusal");
     rig.platform.refuse_threading = "the render thread did not start";
     Test_Check(!SysLive_Apply(&rig.table, SYS_LIVE_THREADING, rig.cvars, error, sizeof error), "threading refused");
@@ -522,7 +522,7 @@ static void test_readers(void) {
     SysPresentation presentation;
     SysLiveAudio audio;
     Test_Check(SysLive_ReadDisplay(cvars, &display) && display.width == 640 && display.height == 480 &&
-                   display.mode == SYS_FRAME_FULLSCREEN && display.render_scale == 100,
+                   display.mode == SYS_FRAME_BORDERLESS && display.render_scale == 100,
                "display defaults");
     Test_Check(SysLive_ReadPresentation(cvars, &presentation) && presentation.vsync && !presentation.vrr &&
                    presentation.cap_policy == SYS_CAP_AUTO,

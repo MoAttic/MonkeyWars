@@ -129,7 +129,18 @@ static void test_forward(void) {
     Test_Check(!Com_SplitForward(empty, forward) && near_to(forward[0], 5.0f), "a matrix with no direction is refused");
 }
 
+static void test_ownerless_view(void) {
+    Test_Check(Com_SplitViewMayWriteSeat(true, 1) && Com_SplitViewMayWriteSeat(true, 4) && Com_SplitViewMayWriteSeat(true, 0),
+               "a view with an owner writes its seat");
+    Test_Check(!Com_SplitViewMayWriteSeat(false, 1) && !Com_SplitViewMayWriteSeat(false, 2) &&
+                   !Com_SplitViewMayWriteSeat(false, 4),
+               "the ownerless rendering camera never writes seat 0 over an active player camera");
+    Test_Check(Com_SplitViewMayWriteSeat(false, 0), "with no active player camera the ownerless view has seat 0");
+    Test_Check(Com_SplitViewMayWriteSeat(false, -1), "a negative count is no active camera");
+}
+
 int main(void) {
+    test_ownerless_view();
     test_layout();
     test_ports();
     test_aspect_and_clamp();

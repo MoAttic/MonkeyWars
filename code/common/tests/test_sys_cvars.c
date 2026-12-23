@@ -40,6 +40,9 @@ int main(void) {
     Test_Check(Sys_CvarsRegister(registry) == MOTECH_OK, "the table registers");
     Test_Check(Sys_CvarsRegister(registry) == MOTECH_OK, "a second registration is the same table");
     Test_Check(Sys_CvarsRegister(nullptr) == MOTECH_ERR_INVALID, "no registry is refused");
+    int default_mode = -1;
+    Test_Check(Sys_CvarInt(registry, SYS_CVAR_FULLSCREEN, &default_mode) == MOTECH_OK && default_mode == 1,
+               "the window mode defaults to borderless desktop fullscreen, never an exclusive mode switch");
 
     Test_Check(takes(registry, SYS_CVAR_WINDOW_WIDTH, "1280") && !takes(registry, SYS_CVAR_WINDOW_WIDTH, "0") &&
                    !takes(registry, SYS_CVAR_WINDOW_WIDTH, "0640") && !takes(registry, SYS_CVAR_WINDOW_WIDTH, "wide") &&

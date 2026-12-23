@@ -1597,11 +1597,19 @@ static bool gpu_present(Sys_PresentMode mode) {
     if (!swapchain && Sys_VideoPrewarming())
         Sys_VideoFrameSkipped();
     if (swapchain) {
+        /* The target keeps its aspect: a swapchain of another aspect gets bars cleared to black, never a stretch. */
+        Sys_PresentRect fit;
+        if (!Sys_PresentFit(target_width, target_height, width, height, &fit)) {
+            (void)SDL_CancelGPUCommandBuffer(buffer);
+            return Sys_VideoFail("fit the target to the swapchain of an empty size");
+        }
+        const bool whole = fit.width == width && fit.height == height;
         const SDL_GPUBlitInfo blit = {
             .source = {.texture = color_target, .w = target_width, .h = target_height},
-            .destination = {.texture = swapchain, .w = width, .h = height},
-            .load_op = SDL_GPU_LOADOP_DONT_CARE,
-            .filter = Sys_ScaleLinear(target_width == width && target_height == height, sys_world_smooth)
+            .destination = {.texture = swapchain, .x = fit.x, .y = fit.y, .w = fit.width, .h = fit.height},
+            .load_op = whole ? SDL_GPU_LOADOP_DONT_CARE : SDL_GPU_LOADOP_CLEAR,
+            .clear_color = {0.0f, 0.0f, 0.0f, 1.0f},
+            .filter = Sys_ScaleLinear(target_width == fit.width && target_height == fit.height, sys_world_smooth)
                           ? SDL_GPU_FILTER_LINEAR
                           : SDL_GPU_FILTER_NEAREST};
         SDL_BlitGPUTexture(buffer, &blit);

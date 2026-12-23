@@ -49,6 +49,17 @@ int Com_SplitPreferColumns(int layout, bool *columns);
 int Com_SplitPortOf(const int *devices, int count, int owner, int seats);
 
 /**
+ * Says whether a view may write the view state and the projection of its seat. An ownerless view, the rendering camera,
+ * resolves to seat 0 whatever the seats are, so while a player camera is active it must leave seat 0 to that player.
+ * @param has_owner True when a player owns the view.
+ * @param active_views Player cameras active this frame.
+ * @return True when the view may write its seat.
+ */
+static inline bool Com_SplitViewMayWriteSeat(bool has_owner, int active_views) {
+    return has_owner || active_views <= 0;
+}
+
+/**
  * Gives the aspect of a surface as a float. The division never runs on whole numbers.
  * @param width Width of the surface.
  * @param height Height of the surface.

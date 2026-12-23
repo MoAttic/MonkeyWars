@@ -30,6 +30,32 @@ static inline uint32_t Sys_EffectiveTextureFilter(Sys_TextureFilter chosen, uint
  * they differ and the world is smooth. Off, a scaled target keeps its hard pixels. */
 static inline bool Sys_ScaleLinear(bool same_size, bool world_smooth) { return !same_size && world_smooth; }
 
+/* The part of the window the render target is drawn into. A window of another aspect than the target takes the target
+ * whole, scaled to the largest size that fits, centered, with the rest cleared to black: bars at the sides of a window
+ * wider than the target and bars above and below a window taller than it. The picture is never stretched. */
+typedef struct {
+    uint32_t x, y, width, height;
+} Sys_PresentRect;
+static inline bool Sys_PresentFit(uint32_t source_width, uint32_t source_height, uint32_t window_width,
+                                  uint32_t window_height, Sys_PresentRect *rect) {
+    if (!source_width || !source_height || !window_width || !window_height || !rect)
+        return false;
+    const uint64_t wide = (uint64_t)source_width * window_height; /* source aspect over window aspect, cross multiplied */
+    const uint64_t tall = (uint64_t)window_width * source_height;
+    uint32_t width = window_width, height = window_height;
+    if (wide > tall) { /* the source is wider: it fills the width */
+        height = (uint32_t)(((uint64_t)window_width * source_height + source_width / 2) / source_width);
+        if (height < 1)
+            height = 1;
+    } else if (wide < tall) { /* the source is taller: it fills the height */
+        width = (uint32_t)(((uint64_t)window_height * source_width + source_height / 2) / source_height);
+        if (width < 1)
+            width = 1;
+    }
+    *rect = (Sys_PresentRect){(window_width - width) / 2, (window_height - height) / 2, width, height};
+    return true;
+}
+
 /* What SDL is told for a window mode. Borderless is the desktop fullscreen (no display mode change), the one the game
  * always used. Fullscreen is exclusive: the display mode closest to the window size, or the desktop's with no size. */
 typedef struct {

@@ -50,7 +50,7 @@ static const char *const spatial_choices[] = {"off", "hrtf", "surround", nullptr
 static const SysCvarRow table[] = {
     RANGE(SYS_CVAR_WINDOW_WIDTH, "640", 1, 16384),
     RANGE(SYS_CVAR_WINDOW_HEIGHT, "480", 1, 16384),
-    RANGE(SYS_CVAR_FULLSCREEN, "2", 0, 2),
+    RANGE(SYS_CVAR_FULLSCREEN, "1", 0, 2),
     RANGE(SYS_CVAR_RENDER_SCALE, "100", 1, 200),
     RANGE(SYS_CVAR_ASPECT_RATIO, "0", 0, 4),
     TOGGLE(SYS_CVAR_FPS_UNLOCK, "1"),

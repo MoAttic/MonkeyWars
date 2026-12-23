@@ -1427,7 +1427,9 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
     if (lry > surfaceH - 1) {
         lry = maxy;
     }
-    {
+    /* The ownerless rendering camera resolves to seat 0. While a player camera is active it must not overwrite the view
+     * state and the projection that player's camera solved for the seat. */
+    if (Com_SplitViewMayWriteSeat(owner != 0, g_gameSession.players->active.count)) {
         const int player = seat;
         CameraViewState *state = &s_viewStates[player];
         uint32_t targetW = 0, targetH = 0;

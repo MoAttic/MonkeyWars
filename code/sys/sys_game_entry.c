@@ -1242,15 +1242,22 @@ static void menu_send(MwuiInput input, float x, float y) {
 static void menu_poll_inputs(void) {
     MoTechConsole *con = engine ? motech_engine_console(engine) : nullptr;
     const MoTechInputMap *map = IN_Map();
-    if (!UI_SceneActive() || (con && motech_console_is_open(con))) {
+    /* The first tick a menu takes input after one that did not: the inputs latched while it was closed are dropped, and
+     * every action held or pressed on that tick is latched until it is released. */
+    static bool menu_was_taking_input;
+    const bool taking_input = UI_SceneActive() && !(con && motech_console_is_open(con));
+    const bool opening = taking_input && !menu_was_taking_input;
+    menu_was_taking_input = taking_input;
+    if (!taking_input || opening) {
         IN_ClearMenuInputs();
         for (int i = 0; map && i < MENU_PAD_COUNT; ++i) {
             const int action = motech_input_find_action(map, menu_pad[i].name);
             const int scripted = IN_ScriptPresent(0) ? motech_input_find_action(map, scripted_pad_actions[i]) : -1;
             const bool down = (action >= 0 && motech_input_action_down(map, action)) ||
                               (scripted >= 0 && motech_input_action_down(map, scripted));
-            if (!down)
-                menu_fired[i] = false;
+            const bool edge = (action >= 0 && motech_input_action_pressed(map, action)) ||
+                              (scripted >= 0 && motech_input_action_pressed(map, scripted));
+            sys_menu_hold(&menu_fired[i], down, edge);
         }
         return;
     }

@@ -401,12 +401,27 @@ static void check_square_pixels(const MwuiTheme *theme, const UI_Assets *assets,
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the menu draws");
         int glyphs = 0;
-        for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
-            if (rec.log[i].pixels != font_px || rec.log[i].src.w <= 0.0f)
+        /* A glyph is drawn in gradient bands that share its x. The bands add up to the glyph, whose edges snap to whole
+         * target pixels, so the vertical scale of the glyph holds to within one target pixel of its height. */
+        float band_dst_h = 0.0f, band_src_h = 0.0f, band_across = 0.0f, band_x = -1.0f, band_src_x = -1.0f;
+        for (int i = 0; i <= rec.count && i <= MAX_DRAWS; ++i) {
+            const bool real = i < rec.count && i < MAX_DRAWS;
+            const bool glyph = real && rec.log[i].pixels == font_px && rec.log[i].src.w > 0.0f;
+            const bool same = glyph && rec.log[i].dst.x == band_x && rec.log[i].src.x == band_src_x;
+            if (band_src_h > 0.0f && !same) {
+                Test_Check(fabsf(band_across * band_src_h - band_dst_h) <= 1.0f,
+                           "a glyph has the same scale across and down");
+                band_dst_h = band_src_h = 0.0f;
+            }
+            if (!glyph)
                 continue;
-            ++glyphs;
-            const float across = rec.log[i].dst.w / rec.log[i].src.w, down = rec.log[i].dst.h / rec.log[i].src.h;
-            Test_Check(near(across, down, down * 1e-3f), "a glyph has the same scale across and down");
+            if (!same)
+                ++glyphs;
+            band_x = rec.log[i].dst.x;
+            band_src_x = rec.log[i].src.x;
+            band_across = rec.log[i].dst.w / rec.log[i].src.w;
+            band_dst_h += rec.log[i].dst.h;
+            band_src_h += rec.log[i].src.h;
         }
         Test_Check(glyphs > 0, "the menu words are drawn through the font atlas");
         const float scale = fminf(tw / theme->design_w, th / theme->design_h);

@@ -22,4 +22,11 @@ static inline bool sys_menu_fire(bool *fired, bool down, bool edge) {
     return true;
 }
 
+/* Tracks the latch of an action on a tick the menus take no input (no menu up, or the console open). An action that is
+ * held, or whose press edge is set, is latched, so a button that is already down when a menu opens never fires until it
+ * is released and pressed again. The latch clears on a tick that sees the action neither down nor pressed. */
+static inline void sys_menu_hold(bool *fired, bool down, bool edge) {
+    *fired = down || edge;
+}
+
 #endif

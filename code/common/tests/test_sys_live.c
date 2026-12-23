@@ -202,7 +202,7 @@ static void test_rollback_every_domain(void) {
         SysLiveDomain domain;
         const char *text;
     } cases[] = {
-        {"r_fullscreen", "1", "2", SYS_LIVE_DISPLAY, "display borderless: the mode is refused"},
+        {"r_fullscreen", "2", "1", SYS_LIVE_DISPLAY, "display fullscreen: the mode is refused"},
         {"r_vsync", "0", "1", SYS_LIVE_PRESENTATION, "Unsupported: r_vsync 0 and r_vrr 0 on this display"},
         {"r_msaa", "8", "0", SYS_LIVE_GRAPHICS, "MSAA 8x is not supported by this device"},
         {"r_renderer", "vulkan", "auto", SYS_LIVE_BACKEND, "the vulkan device did not open: no driver"},

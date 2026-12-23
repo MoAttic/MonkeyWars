@@ -61,15 +61,10 @@ struct GeometryEdgeDirectionView;
 struct GeometryEdgeDirectionView {
     char pad0[0x18];
     f32 directionX;
-    char pad18[0x1C - 0x18 - sizeof(f32)];
     f32 directionY;
-    char pad1C[0x20 - 0x1C - sizeof(f32)];
     f32 directionZ;
-    char pad20[0x24 - 0x20 - sizeof(f32)];
     f32 unitDirectionX;
-    char pad24[0x28 - 0x24 - sizeof(f32)];
     f32 unitDirectionY;
-    char pad28[0x2C - 0x28 - sizeof(f32)];
     f32 unitDirectionZ;
 };
 

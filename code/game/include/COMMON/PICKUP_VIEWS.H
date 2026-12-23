@@ -17,19 +17,6 @@ struct SpecialPickupActorDefinitionView {
     s16 levelProgressId; /* +0xC: src/Pickup_ApplySpecialPickup.c */
 };
 
-typedef struct SpecialPickupMatchModeView SpecialPickupMatchModeView;
-struct SpecialPickupMatchModeView {
-    char pad0[0x24];
-    s32 teamMode; /* +0x24: src/Pickup_ApplySpecialPickup.c */
-    char pad28[0x2C];
-    s32 flagPickupEnabled; /* +0x54: src/Pickup_ApplySpecialPickup.c */
-    char pad58[0x1C];
-    s32 flagReturnState; /* +0x74: src/Pickup_ApplySpecialPickup.c */
-    char pad78[0x8];
-    s32 flagCarried; /* +0x80: src/Pickup_ApplySpecialPickup.c */
-    s32 flagDropped; /* +0x84: src/Pickup_ApplySpecialPickup.c */
-};
-
 typedef struct SpecialPickupPlayerOptions SpecialPickupPlayerOptions;
 struct SpecialPickupPlayerOptions {
     char pad0[0x8F];

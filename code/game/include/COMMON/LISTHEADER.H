@@ -48,7 +48,6 @@ struct LinkTriggerMessageView {
     u16 sequenceId;
     char padA[0x11 - 0xA - sizeof(u16)];
     u8 messageKind;
-    char pad11[0x12 - 0x11 - sizeof(u8)];
     u8 messageState;
 };
 
@@ -154,7 +153,6 @@ struct ParticleAmmoRewardView {
     s32 resetFlag;
     char pad59C[0x5A4 - 0x59C - sizeof(s32)];
     s32 ammoType;
-    char pad5A4[0x5A8 - 0x5A4 - sizeof(s32)];
     s32 ammoAmount;
 };
 

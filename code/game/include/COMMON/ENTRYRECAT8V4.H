@@ -82,6 +82,9 @@ struct SplineNode {
     f32 w;
     f32 d2s;
 };
+/* Two CVector3 (12 bytes each) and three floats: 36 = 24 + 12, the nodeSize Track_BuildWeightedSpline writes and
+ * TRACK_LOADTRACKSEQUENCE strides by (np * 36 + 8). */
+_Static_assert(sizeof(struct SplineNode) == 36, "cinema spline node record");
 
 struct SplineNode;
 typedef struct SplineNode SplineNode;
@@ -130,6 +133,9 @@ extern f32 g_trackSplineOutputBounds[];
 
 typedef struct SplineSource { s32 stride,count; union { char data[0]; CVector3 points[0]; f32 weights[0]; }; } SplineSource;
 typedef struct SplineTable { s32 count; } SplineTable;
+/* SplineSource is the stride and count words (8 bytes) before its zero length data union. SplineTable is one word. */
+_Static_assert(sizeof(SplineSource) == 8, "cinema spline source header");
+_Static_assert(sizeof(SplineTable) == 4, "cinema spline table header");
 extern int GetRecordBlockSize(int *);
 extern void Polytrak2_InitializeOutputPack(void *,s32);
 extern char *Polytrak2_AppendOutputPackSection(Pack *,const void *,s32);

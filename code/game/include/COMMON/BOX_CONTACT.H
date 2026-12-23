@@ -44,7 +44,7 @@ typedef struct BoxContactPolygon {
     s32 flags;
     s32 valid;
     CVector3 point;
-    u8 reserved24[0x24];
+    CVector3 nearContacts[3]; /* 0x24 bytes: the three further contact points a motion keeps in contacts[1..3] */
     CVector3 normal;
     void *actor;
 #line 74
@@ -58,6 +58,8 @@ typedef struct BoxContactPartTable {
     s32 stride;
     s32 count;
 } BoxContactPartTable;
+/* stride + count = 8 bytes; the parts start at +8 (INSTCOL_PROCESSENTITYCONTACTS reads table + i * stride + 8). */
+_Static_assert(sizeof(BoxContactPartTable) == 8, "box contact part table header");
 _Static_assert(sizeof(BoxContactTransform) == sizeof(Block70), "the contact part is the motion block");
 
 /* Keeps a box contact as the nearest contact of a motion. */
@@ -69,7 +71,7 @@ static inline void ActorMotion_StoreNearestBoxContact(ActorMotion *motion, const
     motion->contactValue = polygon->flags;
     motion->contactCount = polygon->valid;
     motion->contacts[0] = polygon->point;
-    __builtin_memcpy(&motion->contacts[1], polygon->reserved24, sizeof(motion->contacts[1]) * 3);
+    __builtin_memcpy(&motion->contacts[1], polygon->nearContacts, sizeof(motion->contacts[1]) * 3);
     motion->normal = polygon->normal;
     motion->hitActor = (LevelActor *)polygon->actor;
     motion->blockValue = polygon->index;

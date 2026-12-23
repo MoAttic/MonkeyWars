@@ -5,6 +5,7 @@
 struct CAnimPool;
 #ifndef COMMON_OBJRECAT5F14_BODY_H
 #define COMMON_OBJRECAT5F14_BODY_H
+#include <stddef.h>
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -53,13 +54,9 @@ struct AnimationPoseRecordView;
 struct AnimationPoseRecordView {
     int reservedWord;
     short id;
-    char pad4[0x6 - 0x4 - sizeof(short)];
     short frame;
-    char pad6[0x8 - 0x6 - sizeof(short)];
     short count;
-    char pad8[0xA - 0x8 - sizeof(short)];
     unsigned char flag0;
-    char padA[0xB - 0xA - sizeof(unsigned char)];
     unsigned char flag1;
     char padB[0x10 - 0xB - sizeof(unsigned char)];
     int data;
@@ -74,6 +71,8 @@ struct Six {
     int e;
     int f;
 };
+/* Animation section 6 is six 4 byte words. */
+_Static_assert(sizeof(struct Six) == 24, "animation section 6 record");
 
 
 
@@ -82,7 +81,6 @@ struct EffectAnimPoolUpdateSceneEffects {
     char pad0[0xE8];
     f32 min[3];
     f32 max[3];
-    char pad100[0];
     s32 flags;
     char pad104[0x70];
     s32 busy;
@@ -140,6 +138,10 @@ struct ResourceEntry {
     u16 reservedHalf2;
     u16 count;
 };
+/* Four 2 byte halves = 8 bytes (animation section 0 header, read through GetPackSection). */
+_Static_assert(sizeof(struct ResourceEntry) == 8, "animation section 0 record");
+_Static_assert(offsetof(struct ResourceEntry, span) == 2, "animation section 0 record");
+_Static_assert(offsetof(struct ResourceEntry, count) == 6, "animation section 0 record");
 
 struct Six;
 typedef struct Six Six;

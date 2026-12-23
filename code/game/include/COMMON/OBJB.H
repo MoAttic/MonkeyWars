@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_OBJB_H
 #define COMMON_OBJB_H
+#include <stddef.h>
 #include "TYPES.H"
 #include "COMMON/LEVEL_TRACK.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -33,6 +34,12 @@ struct CROMLevel_t {
     char pad10;
     signed char m_Direction[3];
 };
+/* The cart record CROMLevel_t is "4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1" in packaging/native/inst_cart_layouts.c:
+ * 4 + 16 = 20. The struct holds the float, pad4 (6 bytes), two RGB triples, pad10 and the direction triple at 0x11. */
+_Static_assert(sizeof(struct CROMLevel_t) == 20, "level info record");
+_Static_assert(offsetof(struct CROMLevel_t, m_DirectionalLight) == 0xA, "level info record");
+_Static_assert(offsetof(struct CROMLevel_t, m_AmbientLight) == 0xD, "level info record");
+_Static_assert(offsetof(struct CROMLevel_t, m_Direction) == 0x11, "level info record");
 struct CROMLevel_t;
 struct SceneLightLoadView;
 
@@ -82,6 +89,11 @@ struct Face {
     char pad10[3];
     u8 group;
 };
+/* 0xE + flags + hidden = 0x10, pad10 (3) + group at 0x13 = 20: one element of the world's visibility record arrays,
+ * the same 20 byte stride as Record14 (the trigger readers index the same arrays by sizeof(Record14)). */
+_Static_assert(sizeof(struct Face) == 20, "visibility record");
+_Static_assert(offsetof(struct Face, flags) == 0xE, "visibility record");
+_Static_assert(offsetof(struct Face, group) == 0x13, "visibility record");
 
 struct Face;
 typedef struct Face Face;

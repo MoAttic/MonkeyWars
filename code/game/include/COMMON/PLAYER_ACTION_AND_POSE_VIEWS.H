@@ -26,12 +26,6 @@ typedef struct Marker Marker;
 
 extern void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *player);
 
-struct EntryPlayerHasLinkedWorldFlagSix;
-struct EntryPlayerHasLinkedWorldFlagSix {
-    char pad[0x52];
-    u16 flags;
-};
-
 
 
 struct Object126;
@@ -78,9 +72,7 @@ struct PlayerRangedPitchLimits;
 struct PlayerRangedPitchLimits {
     char pad0[0x18];
     s8 firstEventIndex;
-    char pad18[0x19 - 0x18 - sizeof(s8)];
     s8 lastEventIndex;
-    char pad19[0x1A - 0x19 - sizeof(s8)];
     s8 pitchDivisor;
 };
 

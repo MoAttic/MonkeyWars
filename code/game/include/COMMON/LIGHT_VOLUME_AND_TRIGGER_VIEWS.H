@@ -1,5 +1,6 @@
 #ifndef COMMON_LIGHT_VOLUME_AND_TRIGGER_VIEWS_H
 #define COMMON_LIGHT_VOLUME_AND_TRIGGER_VIEWS_H
+#include <stddef.h>
 #include "TYPES.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
@@ -34,6 +35,13 @@ typedef struct LightVolumeList {
     s32 count;
     struct SceneLightVolume volumes[1];
 } LightVolumeList;
+/* The volume ends with the byte at 0xBD, so its size is 0xBE rounded up to its 4 byte alignment: 0xC0. The list adds
+ * its stride and count words: 8 + 0xC0 = 200. The reader strides by the stride word read from the pack. */
+_Static_assert(offsetof(struct SceneLightVolume, bounds) == 0xA0, "light volume record");
+_Static_assert(offsetof(struct SceneLightVolume, reservedWord) == 0xBD, "light volume record");
+_Static_assert(sizeof(struct SceneLightVolume) == 0xC0, "light volume record");
+_Static_assert(sizeof(LightVolumeList) == 200, "light volume section");
+_Static_assert(offsetof(LightVolumeList, volumes) == 8, "light volume section");
 
 struct VertexColorMeshView;
 
@@ -60,6 +68,8 @@ struct Record14 {
     u8 mode;
     u8 reserved13;
 };
+/* 3 words + lifetime + 6 single bytes = 12 + 2 + 6 = 20, the element stride of the world's trigger record arrays. */
+_Static_assert(sizeof(struct Record14) == 20, "world trigger record");
 
 
 struct TriggerActivationView;

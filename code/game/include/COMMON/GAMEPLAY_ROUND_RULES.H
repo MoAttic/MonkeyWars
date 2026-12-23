@@ -30,29 +30,6 @@ struct FragTagActiveProfileView {
 };
 
 
-typedef struct FragTagActorModelView FragTagActorModelView;
-struct FragTagActorModelView {
-    char pad0[0x18];
-    s32 modelId; /* +0x18: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-};
-
-
-
-
-typedef struct FragTagCameraStateView FragTagCameraStateView;
-struct FragTagCameraStateView {
-    char pad0[0x29C];
-    f32 viewportWidth; /* +0x29C: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    f32 viewportHeight; /* +0x2A0: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    f32 viewportX; /* +0x2A4: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    f32 viewportY; /* +0x2A8: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-    char pad2AC[0x2B8];
-    s32 disabled; /* +0x564: src/Player_UpdateFragTagSelection_GameplayRoundRules.c */
-};
-
-
-
-
 typedef struct FragTagTeamProfileView FragTagTeamProfileView;
 struct FragTagTeamProfileView {
     char pad0[0x80];

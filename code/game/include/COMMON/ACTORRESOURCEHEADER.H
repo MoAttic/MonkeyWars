@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_ACTORRESOURCEHEADER_H
 #define COMMON_ACTORRESOURCEHEADER_H
+#include <stddef.h>
 #include "TYPES.H"
 /* Section one of the resource selected by an actor's resource key. */
 /* Section zero of the resource selected by an actor's resource key. */
@@ -9,6 +10,9 @@ typedef struct ActorResourceHeader {
     u8 headerPrefix[30];
     u16 particleScale; /* Float encoded in its high sixteen bits. */
 } ActorResourceHeader;
+/* 30 prefix bytes + the 2 byte scale at +30 = 32. */
+_Static_assert(sizeof(ActorResourceHeader) == 32, "actor resource section 0 header record");
+_Static_assert(offsetof(ActorResourceHeader, particleScale) == 30, "actor resource section 0 header record");
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 
@@ -20,6 +24,12 @@ typedef struct ModelBoneRecord {
     u8 reserved66[6];
     u32 eventMask;
 } ModelBoneRecord;
+/* 0x64 reserved + parent + flags + 6 reserved = 0x6C, then the 4 byte event mask: 0x70. The reader strides by the
+ * table's entrySize and offsets eventMask by offsetof(ModelBoneRecord, eventMask). */
+_Static_assert(sizeof(ModelBoneRecord) == 0x70, "model section 5 bone record");
+_Static_assert(offsetof(ModelBoneRecord, parent) == 0x64, "model section 5 bone record");
+_Static_assert(offsetof(ModelBoneRecord, flags) == 0x65, "model section 5 bone record");
+_Static_assert(offsetof(ModelBoneRecord, eventMask) == 0x6C, "model section 5 bone record");
 /* The impact-twist solver builds its ancestor chain at +0x14. */
 
 struct ResourceLookupPointerView;
@@ -48,12 +58,6 @@ extern float g_maskedModelViewEffectScale;
 
 
 
-struct ObjectList;
-typedef struct ObjectList ObjectList;
-
-
-
-
 struct BodyGobjinstApplyBoneTwistImpulse;
 struct BodyGobjinstApplyBoneTwistImpulse {
     char pad0[0x30];
@@ -66,14 +70,6 @@ struct ActorMatrixPackFlagsView;
 struct ActorMatrixPackFlagsView {
     char pad0[0x17C];
     s32 matrixPackFlags;
-};
-
-struct ObjectList;
-struct ObjectList {
-    char pad0[4];
-    void *objects;
-#line 80
-    s32 count;
 };
 
 struct ActorEffectFlagsView;
@@ -162,7 +158,6 @@ struct AnimInfo {
 #line 182
     /* The sample indices follow the four host pointers. */
     s32 rotationFirst;
-    char pad10[0x14 - 0x10 - sizeof(s32)];
     s32 rotationNext;
     s32 translationFirst; /* 0x18 */
     s32 translationNext; /* 0x1C */

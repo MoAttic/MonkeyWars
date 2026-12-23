@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_DESCRIPTORRECAT29_H
 #define COMMON_DESCRIPTORRECAT29_H
+#include <stddef.h>
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -43,6 +44,12 @@ struct CROMSkyLayer {
     u8 alpha;
     u8 flags;
 };
+/* The cart record CROMSkyLayer_t is "2 1 1 1 1 1 1 4 4 4 4 4 4 4 4 1 1 1 1" in packaging/native/inst_cart_layouts.c:
+ * 2 + 6 + 8 * 4 + 4 = 44. The struct holds the texture half, six bytes, seven floats and pad24 (the eighth float),
+ * then alpha and flags (offset 0x2A) rounded up to its 4 byte alignment: 44. */
+_Static_assert(sizeof(struct CROMSkyLayer) == 44, "sky layer record");
+_Static_assert(offsetof(struct CROMSkyLayer, spinRate) == 8, "sky layer record");
+_Static_assert(offsetof(struct CROMSkyLayer, alpha) == 0x28, "sky layer record");
 
 struct SkyEffectSortValueView;
 typedef struct SkyEffectSortValueView SkyEffectSortValueView;

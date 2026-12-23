@@ -31,7 +31,7 @@ void Results_MarkLinkedTrialsAvailable(s32 entryIndex) {
 
     switch (g_gameSettings.controllerMode) {
     case 1:
-        kind = g_gameSettings.playerSettings[((struct ScreenFrontendMarkLinkedTrialsAvailable *)(g_trialCatalogueScreen))->player].character;
+        kind = g_gameSettings.playerSettings[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->player].character;
         category = 0;
         break;
     case 2:
@@ -47,7 +47,7 @@ void Results_MarkLinkedTrialsAvailable(s32 entryIndex) {
         kind = 0;
         break;
     default:
-        kind = g_activeProfileCharacterSelections[((struct ScreenFrontendMarkLinkedTrialsAvailable *)(g_trialCatalogueScreen))->player * 150];
+        kind = g_activeProfileCharacterSelections[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->player * 150];
         table = Achieve_CopyPreset(entryIndex, 0,kind);
 #line 53
         goto selected;
@@ -58,15 +58,15 @@ void Results_MarkLinkedTrialsAvailable(s32 entryIndex) {
 selected:
     if ((value = table->first) > 0) {
 
-        if (Defs_TestBit(((struct ScreenFrontendMarkLinkedTrialsAvailable *)(g_trialCatalogueScreen))->owned, value-1) == 0) {
-            Defs_SetBitValue(((struct ScreenFrontendMarkLinkedTrialsAvailable *)(g_trialCatalogueScreen))->unlocked, value-1, 1);
+        if (Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, value-1) == 0) {
+            Defs_SetBitValue(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->pending, value-1, 1);
         }
     }
     for (i = 0; i < 3; i++) {
         if ((value = table->items[i]) > 0) {
 
-            if (Defs_TestBit(((struct ScreenFrontendMarkLinkedTrialsAvailable *)(g_trialCatalogueScreen))->owned, value-1) == 0) {
-                Defs_SetBitValue(((struct ScreenFrontendMarkLinkedTrialsAvailable *)(g_trialCatalogueScreen))->unlocked, value-1, 1);
+            if (Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, value-1) == 0) {
+                Defs_SetBitValue(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->pending, value-1, 1);
             }
         }
     }

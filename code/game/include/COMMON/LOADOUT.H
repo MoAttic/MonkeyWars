@@ -40,23 +40,7 @@ extern f32 Playerai_GetSequenceFade(SharedPlayer *rampState);
 
 
 
-struct IntegerStateD4;
-typedef struct IntegerStateD4 IntegerStateD4;
-
-
-
 extern float g_playerOwnerHeightScale;
-
-
-
-
-
-
-struct IntegerStateD4;
-struct IntegerStateD4 {
-    unsigned char padding_0[208];
-    s32 clearedWord;
-};
 
 
 

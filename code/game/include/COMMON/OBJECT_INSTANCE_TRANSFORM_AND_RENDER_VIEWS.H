@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS_H
 #define COMMON_OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS_H
+#include <stddef.h>
 #include "TYPES.H"
 #include "COMMON/LEVEL_INPUT.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -131,6 +132,9 @@ struct ActorCollisionResourceView {
     u32 collisionInfo;
 #line 227
 };
+/* 0xC reserved bytes + the 4 byte collision info word at +0xC = 16. */
+_Static_assert(sizeof(struct ActorCollisionResourceView) == 16, "actor collision resource record");
+_Static_assert(offsetof(struct ActorCollisionResourceView, collisionInfo) == 0xC, "actor collision resource record");
 
 
 

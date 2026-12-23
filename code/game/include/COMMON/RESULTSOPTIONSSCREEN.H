@@ -73,14 +73,6 @@ struct PlayerSettingsOptionRow {
 
 
 
-struct ScreenFrontendMarkLinkedTrialsAvailable;
-struct ScreenFrontendMarkLinkedTrialsAvailable {
-    char pad0[0xA5C];
-    s32 player;
-    char padA60[0xA74 - 0xA60];
-    u8 owned[0xA79 - 0xA74];
-    u8 unlocked[1];
-};
 
 
 struct ResultsOptionsScreen;
@@ -111,14 +103,6 @@ struct EntryFrontendRefreshTrialCharacterPreview {
     char tail[21];
 };
 
-struct EntryFrontendRefreshTrialCharacterPreview;
-struct GameSettingsModeStatusView;
-struct GameSettingsModeStatusView {
-    char pad0[0xD];
-    u8 mode;
-    char padE[0xD0 - 0xE];
-    struct EntryFrontendRefreshTrialCharacterPreview status[8];
-};
 
 
 struct ResourceSmpFlickerCreateFlickerWidget;

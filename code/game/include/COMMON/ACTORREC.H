@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_ACTORREC_H
 #define COMMON_ACTORREC_H
+#include <stddef.h>
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -100,11 +101,17 @@ typedef struct BallisticResourceKeys {
     s32 count;
     u32 keys[1];
 } BallisticResourceKeys;
+/* tag + count + one key = 12 bytes, keys at +8. */
+_Static_assert(sizeof(BallisticResourceKeys) == 12, "ballistic resource key section");
+_Static_assert(offsetof(BallisticResourceKeys, keys) == 8, "ballistic resource key section");
 typedef struct BallisticResourceRecords {
     s32 tag;
     s32 count;
     EffectEntry records[1];
 } BallisticResourceRecords;
+/* tag + count + one 60 byte EffectEntry (asserted in RUNTIME_DECLARATIONS.H) = 68 bytes, records at +8. */
+_Static_assert(sizeof(BallisticResourceRecords) == 68, "ballistic resource record section");
+_Static_assert(offsetof(BallisticResourceRecords, records) == 8, "ballistic resource record section");
 
 #if defined(__has_include)
 #endif

@@ -9,11 +9,9 @@ struct CountedEffectActionConfig;
 struct CountedEffectActionConfig {
     char pad0[0x8];
     s32 firstWaitBase;
-    char pad8[0xC - 0x8 - sizeof(s32)];
     s32 firstWaitSpread;
     char padC[0x24 - 0xC - sizeof(s32)];
     s32 secondWaitBase;
-    char pad24[0x28 - 0x24 - sizeof(s32)];
     s32 secondWaitSpread;
 };
 
@@ -67,11 +65,9 @@ struct CountedEffectActionState {
     char pad64[0x23C - 0x64 - sizeof(void *)];
 #line 67
     s32 effectCountShortfallFlag;
-    char pad23C[0x240 - 0x23C - sizeof(s32)];
     s32 actionFlagFrames;
     char pad240[0x2E4 - 0x240 - sizeof(s32)];
     s32 phaseCountdown;
-    char pad2E4[0x2E8 - 0x2E4 - sizeof(s32)];
     s32 waitTimer;
 };
 

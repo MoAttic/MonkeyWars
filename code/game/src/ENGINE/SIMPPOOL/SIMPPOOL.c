@@ -50,26 +50,3 @@ void Simppool_ResetEffectsAndControllers(void) {
     Rumble_FreeAllPoolNodes(&g_controllerRumblePool);
     Playerai_ResetPlayerControllers(&g_gameSession.menu[0]);
 }
-
-#if defined(VERSION_DE)
-unsigned int g_simppoolTextPadding[3] = {
-    0x03E00008, 0x27BD0018, 0x00290821,
-};
-#endif
-
-#if defined(VERSION_EU_X)
-unsigned int g_simppoolTextPadding[2] = {
-    0x10400005, 0x24020002,
-};
-#endif
-
-#if defined(VERSION_EU)
-unsigned int g_simppoolTextPadding[2] = {
-    0x24846248, 0x3C01800D,
-};
-#endif
-#if defined(VERSION_US)
-unsigned int g_simppoolTextPadding[2] = {
-    0x0000003C, 0x010000AC,
-};
-#endif

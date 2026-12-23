@@ -360,7 +360,7 @@ s32 Defs_ReadResourceWord(s32 byteOffset) {
 }
 
 void Defs_SetupPointLights(char *view) {
-    LightNode *node;
+    struct CDLight_t *node;
     LightData *data;
     f32 position[4];
     f32 out[4];
@@ -374,28 +374,28 @@ void Defs_SetupPointLights(char *view) {
         /* The red glow of the lava nearest this camera (SCENE_DRAWTRANSPARENTOBJECTS.c, r_lava_lights.h). */
         Scene_NativeLavaLights(cam->position.x, cam->position.y, cam->position.z);
     }
-    node = ((LightNode *)(Gdynlight_GetFirstLight(&g_world.resources.dynamicLightPool)));
+    node = ((struct CDLight_t *)(Gdynlight_GetFirstLight(&g_world.resources.dynamicLightPool)));
 #line 400
     if (node == 0) {
         g_pointLightBufferOffset += 8;
         return;
     }
     for (i = 0; i < 8; i++) {
-        if (node != 0 && node->active != 0) {
-            data = ((LightData *)(node->data));
+        if (node != 0 && node->m_bEnabled != 0) {
+            data = ((LightData *)(node->m_pROMLight));
 #line 410
-            position[0] = node->position[0];
-            position[1] = node->position[1];
-            position[2] = node->position[2];
+            position[0] = node->x;
+            position[1] = node->y;
+            position[2] = node->z;
             Graphu64_TransformPoint((char *)&((GameplayCamera *)view)->worldToView, position, out);
             x = out[0];
             g_pointLightBuffer[i + g_pointLightBufferOffset].dir[0] = -x;
             g_pointLightBuffer[i + g_pointLightBufferOffset].dir[1] = out[1];
             g_pointLightBuffer[i + g_pointLightBufferOffset].dir[2] = -(s32)out[2];
-            g_pointLightBuffer[i + g_pointLightBufferOffset].color[3] = data->color[3] * node->intensity;
-            g_pointLightBuffer[i + g_pointLightBufferOffset].color[2] = data->color[0] * node->intensity;
-            g_pointLightBuffer[i + g_pointLightBufferOffset].color[1] = data->color[1] * node->intensity;
-            g_pointLightBuffer[i + g_pointLightBufferOffset].color[0] = data->color[2] * node->intensity;
+            g_pointLightBuffer[i + g_pointLightBufferOffset].color[3] = data->color[3] * node->m_ColorFade;
+            g_pointLightBuffer[i + g_pointLightBufferOffset].color[2] = data->color[0] * node->m_ColorFade;
+            g_pointLightBuffer[i + g_pointLightBufferOffset].color[1] = data->color[1] * node->m_ColorFade;
+            g_pointLightBuffer[i + g_pointLightBufferOffset].color[0] = data->color[2] * node->m_ColorFade;
             g_pointLightBuffer[i + g_pointLightBufferOffset].falloff = data->falloff;
             g_pointLightBuffer[i + g_pointLightBufferOffset].near = data->near;
             g_pointLightBuffer[i + g_pointLightBufferOffset].range = 32640;
@@ -409,13 +409,13 @@ void Defs_SetupPointLights(char *view) {
                 R_LightsAddWorld((uintptr_t)node, position[0], position[1], position[2],
                                       (f32)data->falloff, (f32)data->color[0] * (1.0f / 255.0f),
                                       (f32)data->color[1] * (1.0f / 255.0f), (f32)data->color[2] * (1.0f / 255.0f),
-                                      node->intensity, shape->falloff, shape->wrap, shape->spec_scale, shape->flags);
+                                      node->m_ColorFade, shape->falloff, shape->wrap, shape->spec_scale, shape->flags);
             }
         } else {
             g_pointLightBuffer[i + g_pointLightBufferOffset].falloff = -0x8000;
         }
         if (node != 0) {
-            node = ((LightNode *)(Gdynlight_GetNextLight(&g_world.resources.dynamicLightPool, node)));
+            node = ((struct CDLight_t *)(Gdynlight_GetNextLight(&g_world.resources.dynamicLightPool, node)));
 #line 430
         }
     }

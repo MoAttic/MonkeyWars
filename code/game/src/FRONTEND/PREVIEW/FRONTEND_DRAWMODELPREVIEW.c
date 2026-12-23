@@ -225,34 +225,6 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     return &self->copy4;
 }
 
-/* Copies the three-word vector passed by value into the object's vector at 0x480. */
-
-
-
-
-
-void Preview_SetPreviewPosition(PreviewPositionView *preview, CVector3 v) {
-    preview->position = v;
-}
-
-/* Copies the three-word vector passed by value into the object's vector at 0x48C. */
-
-
-
-
-
-void Preview_SetPreviewFacing(PreviewFacingView *preview, CVector3 v) {
-    preview->facing = v;
-}
-
-/* Stores angle into the word at 0x498 of the object preview. */
-
-
-
-void Preview_SetPreviewAngle(PreviewAngleView *preview, s32 angle) {
-    preview->angle = angle;
-}
-
 /* Stores a value into the word at offset 0x49C of an object; Menu_ApplySlotValueGfx_FrontendDrawmodelpreview and Frontend_ConfirmEquipmentSelection call
    it with zero, Preview_InitModelPreview writes the same word directly and Preview_DrawModelPreview reads it. */
 

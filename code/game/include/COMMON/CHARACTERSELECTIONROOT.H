@@ -53,18 +53,6 @@ extern s32 Key_GetCharacterPreviewModel(s32 key);
 struct CharacterScreenCell;
 typedef struct CharacterScreenCell CharacterScreenCell;
 
-struct RosterSlot;
-struct RosterSlot {
-    char pad00[0x78];
-    unsigned char active;
-    char pad79[6];
-    unsigned char player;
-    unsigned char kind;
-    unsigned char variant;
-    char pad82[0xF];
-    unsigned char m_IsBot;
-    char pad92[4];
-};
 
 
 

@@ -3,5 +3,6 @@
 #include "MENU/MENU_BUILD_STATE.H"
 #include "COMMON/SESSION_STATE.H"
 #include "COMMON/TEXTLAYERMETRICS.H"
-extern void Menu_InitializeMenu(MenuBuildState *, void **, MenuBuildDefinition *, intptr_t, intptr_t, PakMenuInputStateView *, intptr_t, MessageList *);
+struct ControllerProfile;
+extern void Menu_InitializeMenu(MenuBuildState *, void **, MenuBuildDefinition *, intptr_t, intptr_t, struct ControllerProfile *, intptr_t, MessageList *);
 #endif

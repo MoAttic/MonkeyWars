@@ -22,14 +22,14 @@ extern f32 g_simpleObjectViewEffectRotationAndHeight[2];
 
 
 
-extern f32 Gobjinst_GetActorHeight(ActorSimpleInstanceSpawnModelEffect *actor);
+extern f32 Gobjinst_GetActorHeight(StaticObject *actor);
 
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
 
 extern SpawnedEffectMotionView *Particle_GetLastSpawnedEffect(void *system);
 
-extern f32 Gobjinst_GetActorRadius(ActorSimpleInstanceSpawnModelEffect *actor);
+extern f32 Gobjinst_GetActorRadius(StaticObject *actor);
 
 /* Places an actor's ground shadow: the shadow size is the smaller of half the vertical offset from
  * InstHdr_GetActorShadowRadius and that minus a tenth of the actor's height above its ground height at 0x40, vanishing
@@ -66,7 +66,7 @@ extern void Cache_UnlockResource(void *, void *);
 
 
 
-void Simpinst_SpawnModelEffect(ActorSimpleInstanceSpawnModelEffect *actor, void **resource) {
+void Simpinst_SpawnModelEffect(StaticObject *actor, void **resource) {
     CVector3 position;
     CQuatern rotation;
     SpawnedEffectMotionView *effect;
@@ -78,10 +78,10 @@ void Simpinst_SpawnModelEffect(ActorSimpleInstanceSpawnModelEffect *actor, void 
         rotation.x = rotation.y = rotation.z = 0.0f;
         rotation.w = g_simpleObjectViewEffectRotationAndHeight[0];
         if (Geometry_ModelPartCount(key) > 0 && (Geometry_ModelPartFlags(key, 0) & 0x8000u)) {
-            position = actor->position0;
+            position = actor->position;
             position.y += Gobjinst_GetActorHeight(actor) * g_simpleObjectViewEffectRotationAndHeight[1];
             Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 148,
-                          actor->position1, rotation, position, 0, -1, 0);
+                          actor->velocity, rotation, position, 0, -1, 0);
             effect = Particle_GetLastSpawnedEffect(&g_world.batchSlotPool);
             if (effect != 0) {
                 scale = g_simpleObjectViewEffectScale;

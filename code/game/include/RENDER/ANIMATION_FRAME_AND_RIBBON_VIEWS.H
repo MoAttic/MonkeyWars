@@ -10,60 +10,6 @@ struct AnimationFrameDefinition {
     u8 definition_prefix[30];
     u8 mode;
 };
-struct AnimationFrameState {
-    u8 node_prefix[44];
-    f32 endpoint;
-    f32 frame;
-    u8 state_between_frame_and_cache[4];
-    s32 cached_frame;
-};
-struct RibbonFrameBufferView {
-    unsigned char padding_0[40];
-    UnitMtx matrix;
-};
-struct SwooshAttachmentOwnerView {
-    u8 pad0[0x7528];
-    void *head;
-#line 25
-};
-struct ParticleRibbonLifetimeView {
-    unsigned char padding_0[76];
-    f32 length;
-};
-struct Root752C {
-    char pad[0x7528];
-    void *activeRibbons;
-#line 33
-};
-struct FloatStateB0 {
-    unsigned char padding_0[172];
-    f32 segmentLength;
-};
-struct RibbonActor {
-    char pad0[4];
-    void *next;
-#line 49
-    void *track;
-#line 50
-    void *first;
-#line 51
-    void *second;
-#line 52
-    s32 model;
-    char pad18[0x24 - 0x18];
-    f32 time;
-    f32 phase;
-    char pad2C[0x34 - 0x2C];
-    s32 layer; /* 0x34: negative layers draw first, positive second */
-    char pad38[0x3C - 0x38];
-    u32 flags;
-    void *tail;
-#line 61
-    void *clock;
-#line 62
-    s32 pointCount; /* 0x48: drawn once it has two points */
-    f32 length;
-};
 struct Morph {
     s32 count;
     void *blends;
@@ -77,15 +23,6 @@ struct Morph {
     f32 textureScaleS;
     f32 textureScaleT;
     f32 step;
-};
-/* Double-buffered vertex storage shared by the ribbon allocator and reset. */
-struct RibbonVertexPool {
-    s32 state;
-    s32 reserved4;
-    Vtx vertices[2][300]; /* 0x08, 4800 bytes per buffer */
-    s32 remaining; /* 0x2588 */
-    void *next;
-#line 83
 };
 struct Animator {
     s32 reservedWord;

@@ -44,9 +44,10 @@ void OnScreen_InitMover(void *moverStorage, s16 x, s16 y)
 }
 
 s32 OnScreen_StartMoverScript(void *widget, s32 *script) {
-    (((((struct OverlayScriptTableView *) ((s8 *) widget))->script)) = (script));
+    COverlay *mover = widget;
+    mover->script = script;
 #line 47
-    (((struct OverlayScriptTableView *) ((s8 *) widget))->state) = 2;
+    mover->state = 2;
     return OnScreen_UpdateMoverScript(widget);
 }
 

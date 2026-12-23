@@ -1,5 +1,6 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SELF.H"
+#include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ACTORREC.H"
 #include "TYPES.H"
@@ -11,7 +12,7 @@ extern s32 Scaled_SetBehaviourState(void *, s32);
 
 /* Reconsider an existing attack on one of four signed random remainders. */
 void ReselectCloseAttack(void *brainAddress) {
-    CloseAttackBrain *brain = brainAddress;
+    struct AiController *brain = brainAddress;
     WeightSource *weights;
     s32 selectedState;
     if (Graphu64_NextRandom() % 4 == 1) {

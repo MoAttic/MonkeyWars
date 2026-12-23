@@ -12,7 +12,7 @@ extern void *g_defaultPlayerNameOne;
 /* Highlights the name slot Player_GetPlayerIndexDe finds for the menu (display flags 0x1800000 on its model part,
    cleared on the other three), resets that spinner's timer and copies the slot's name (trailing blanks
    dropped, none when it starts like the default name) into the spinner; value and max = its length. */
-void Setup_SetupNameSpinner(NameSpinnerMenu *menu) {
+void Setup_SetupNameSpinner(MenuBuildState *menu) {
     s32 index;
     s32 trailing;
     s32 i;
@@ -23,9 +23,9 @@ void Setup_SetupNameSpinner(NameSpinnerMenu *menu) {
     u8 defaultChar;
     s32 remaining;
     s32 nameChar;
-    index = Player_GetPlayerIndex(&g_gameSession.menu[0], menu->id);
+    index = Player_GetPlayerIndex(&g_gameSession.menu[0], menu->selectionPlayer);
     {
-        NameSlotModel *model = menu->model;
+        NameSlotModel *model = (NameSlotModel *)menu->entries;
         s32 slot = (index >= 1 && index <= 3) ? index : 0;
         s32 part;
         for (part = 0; part < 4; part++) {
@@ -74,21 +74,21 @@ void Setup_SetupNameSpinner(NameSpinnerMenu *menu) {
 
 
 
-s32 Setup_UpdateNameCursor(void *unused, NameSpinnerMenu *menu) {
+s32 Setup_UpdateNameCursor(void *unused, MenuBuildState *menu) {
     s32 i;
     f32 t;
 
-    i = Player_GetPlayerIndex(&g_gameSession.menu[0], menu->id);
+    i = Player_GetPlayerIndex(&g_gameSession.menu[0], menu->selectionPlayer);
     t = g_multiplayerNameEntryStates[i].timer + g_frameElapsedTime;
     g_multiplayerNameEntryStates[i].timer = t;
     if (t >= g_multiplayerNameEntryTimingLimits) {
         g_multiplayerNameEntryStates[i].timer = t - g_multiplayerNameEntryTimingLimits;
     }
-    if (menu->state == 1) {
-        if (Control_IsLeftPressed(((struct ControllerProfile *)(menu->input))) != 0 && g_multiplayerNameEntryStates[i].value > 0) {
+    if (menu->selected == 1) {
+        if (Control_IsLeftPressed(menu->input) != 0 && g_multiplayerNameEntryStates[i].value > 0) {
             g_multiplayerNameEntryStates[i].value--;
             g_multiplayerNameEntryStates[i].timer = 0;
-        } else if (Control_IsRightPressed(((struct ControllerProfile *)(menu->input))) != 0) {
+        } else if (Control_IsRightPressed(menu->input) != 0) {
             if (g_multiplayerNameEntryStates[i].value < g_multiplayerNameEntryStates[i].count) {
                 g_multiplayerNameEntryStates[i].value++;
                 g_multiplayerNameEntryStates[i].timer = 0;

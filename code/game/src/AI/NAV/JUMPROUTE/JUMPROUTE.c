@@ -12,15 +12,15 @@
 #include "include_asm.h"
 
 /* 80212C90_10.CPP */
-void Nav_InitTimedJumpRoute(JumpRouteActorView *actor) {
-    JumpRouteControllerView *inner;
+void Nav_InitTimedJumpRoute(SharedPlayer *player) {
+    AiController *inner;
 
-    inner = ((JumpRouteControllerView *)(((SharedPlayer *)(actor->player))->aiController));
+    inner = player->aiController;
 #line 18
-    inner->behaviorState = 0;
+    inner->handlerIndex = 0;
     Scaled_ResetBehaviorState(inner);
     inner->jumpTimer = -1;
-    inner->resetFlag = 0;
+    inner->behaviorResetFlag = 0;
 }
 
 extern void Scaled_SetBehaviourState(void *controller, s32 behaviourId);
@@ -29,16 +29,16 @@ extern f32 Scaled_DistanceToNode(void *controller, s32 nodeId);
 extern void Nav_SteerAlongRoute(void *);
 extern void Nav_UpdatePlayerSteering(void *controller);
 
-void Nav_UpdateTransientJumpRoute(JumpRouteActorView *actor)
+void Nav_UpdateTransientJumpRoute(SharedPlayer *player)
 {
     void *state;
     s32 random;
     s32 actor_state;
     u32 flags;
 
-    state = ((void *)(((SharedPlayer *)(actor->player))->aiController));
+    state = player->aiController;
 #line 38
-    if ((((Shared_ControlView *)(((SharedPlayer *)(((AiController *)state)->player))->record)))->transientFlag == 0) {
+    if (((SharedPlayer *)(((AiController *)state)->player))->record->fragTagEnabled == 0) {
 #line 39
         Scaled_SetBehaviourState(state, 2);
         return;

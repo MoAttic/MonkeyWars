@@ -40,6 +40,7 @@ struct Shared_Surface {
 _Static_assert(sizeof(struct Shared_Surface) == 84, "surface record");
 _Static_assert(offsetof(struct Shared_Surface, height) == 0x20, "surface record");
 _Static_assert(offsetof(struct Shared_Surface, timer) == 0x28, "surface record");
+_Static_assert(offsetof(struct Shared_Surface, flags52) == 0x52, "surface record");
 
 
 typedef struct Shared_PickupDef Shared_PickupDef;
@@ -55,59 +56,11 @@ struct Shared_PickupDef {
 _Static_assert(sizeof(struct Shared_PickupDef) == 36, "pickup definition record");
 
 
-typedef struct Shared_Pickup Shared_Pickup;
-struct Shared_Pickup {
-    char pad0[0x8];
-    CVector3 pos; /* +0x8: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-    s32 pad14; /* +0x14: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-    void *def;
-#line 60
-};
-
-
-typedef struct Shared_CharInfo Shared_CharInfo;
-struct Shared_CharInfo {
-    s32 pad0; /* +0x0: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-    u16 sound; /* +0x4: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-    s16 pad6; /* +0x6: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-    s16 ammo; /* +0x8: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-    s16 padA; /* +0xA: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-    s16 next;
-    char padE[0x2];
-};
-
-
 typedef struct Shared_Floor Shared_Floor;
 struct Shared_Floor {
     char pad0[0xE8];
     f32 y; /* +0xE8: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
 };
-
-
-typedef struct Shared_Profile Shared_Profile;
-struct Shared_Profile {
-    char pad0[0x81];
-    u8 team; /* +0x81: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-    u8 controllerFlag; /* 0x82 */
-    u8 quantity; /* 0x83: menu player quantity */
-    char pad84[0xB];
-    u8 remote; /* +0x8F: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-    char pad90[0x4];
-    u8 counts; /* +0x94: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-};
-
-
-
-
-typedef struct Shared_Shadow Shared_Shadow;
-struct Shared_Shadow {
-    char pad0[0x8];
-    CVector3 pos; /* +0x8: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-};
-
-
-
-
 
 
 /* The per-character stride sound halfword has distinct auto symbols in each ROM. */

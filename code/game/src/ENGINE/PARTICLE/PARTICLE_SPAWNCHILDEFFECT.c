@@ -92,23 +92,23 @@ extern void BuildRollMatrix(f32 *matrix, f32 angle);
 extern void Graphu64_AddVec3(CVector3 *out, CVector3 *a, CVector3 *b);
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 
-static inline f32 offset_x(ParticleChildEffectActorView *actor) {
-    if (((ActorDefinitionFlagsView *)(actor->def))->flags != 0) {
+static inline f32 offset_x(Shared_Particle *actor) {
+    if (actor->desc->rangeModeFlag != 0) {
 #line 89
         return 0.0f;
     }
-    return actor->offsetX;
+    return actor->rot.y;
 }
 
-static inline f32 offset_y(ParticleChildEffectActorView *actor) {
-    if (((ActorDefinitionFlagsView *)(actor->def))->flags != 0) {
+static inline f32 offset_y(Shared_Particle *actor) {
+    if (actor->desc->rangeModeFlag != 0) {
 #line 96
         return 0.0f;
     }
-    return actor->offsetY;
+    return actor->rot.z;
 }
 
-void Particle_SpawnChildEffect(ParticleChildEffectActorView *actor, s32 model, s32 spawnMode, s32 flags) {
+void Particle_SpawnChildEffect(Shared_Particle *actor, s32 model, s32 spawnMode, s32 flags) {
     CQuatern rotation;
     CVector3 direction;
     CVector3 offset;
@@ -120,38 +120,34 @@ void Particle_SpawnChildEffect(ParticleChildEffectActorView *actor, s32 model, s
     CollisionResult scratch;
     void *parent;
 
-    if (((ActorDefinitionFlagsView *)(actor->def))->kind & 0x10) {
+    if (actor->desc->flags & 0x10) {
 #line 114
         direction = g_particleZeroVector;
     } else {
-        direction = actor->facing;
+        direction = actor->inst.velocity;
     }
     rotation = Graphu64_BuildDirectionQuaternion(&direction);
     if (offset_x(actor) == 0.0f && offset_y(actor) == 0.0f) {
-        point = actor->position;
+        point = actor->inst.pos;
     } else {
         offset.x = -offset_x(actor);
         offset.y = -offset_y(actor);
         offset.z = 0.0f;
-        {
-            f32 roll;
-            __builtin_memcpy(&roll, &actor->angle, sizeof(roll));
-            BuildRollMatrix(matrix, roll);
-        }
+        BuildRollMatrix(matrix, actor->rotSpeed.x);
 #line 126
         Graphu64_TransformPoint(matrix, &offset, &turned);
-        parent = Particle_ParentTransform((struct Shared_Particle *)actor, 0);
+        parent = Particle_ParentTransform(actor, 0);
         if (parent != 0) {
             Graphu64_TransformPoint(parent, &turned, &carried);
         } else {
             carried = turned;
         }
-        Graphu64_AddVec3(&moved, &carried, &actor->position);
+        Graphu64_AddVec3(&moved, &carried, &actor->inst.pos);
         g_collisionCurrentActor = &scratch;
         point = moved;
         g_collisionCurrentActor = &g_currentActorInstance;
     }
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, ((actor->owner)), actor->effectEntries, NULL, model,
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor->ownerId, actor->target, NULL, model,
 #line 139
                   direction, rotation, point, 0, spawnMode, flags | (actor->flags & 0x200006));
 }

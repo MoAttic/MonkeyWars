@@ -5,11 +5,6 @@
 #include "TYPES.H"
 #include "COMMON/TARGET.H"
 #include "COMMON/ITEMRECAT20V1.H"
-struct ActorEventsSpawnRiderImpactEffect {
-    char pad0[0x1D8];
-    void *player;
-#line 9
-};
 
 struct Vec4s {
     s16 x;

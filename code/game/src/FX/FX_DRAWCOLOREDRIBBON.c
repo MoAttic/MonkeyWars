@@ -2,6 +2,8 @@
 #include <stddef.h>
 #include "include_asm.h"
 #include "COMMON/EFFECTCONTRIBUTION.H"
+#include "COMMON/OBJRECAT18V6.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "RENDER/ANIMATION_FRAME_AND_RIBBON_VIEWS.H"
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -23,29 +25,29 @@ extern void Graphu64_ClampMatrixToFixedRange(void *);
 extern void Graphu64_GetMatrixTranslation(void *, void *);
 extern void Graphu64_GetMatrixScale(void *, void *);
 extern void ScaleMatrixLocal(void *, f32, f32, f32);
-extern void Fx_AppendRibbonSegment(void *, Node44 *, void *);
+extern void *Fx_AppendRibbonSegment(void *, void *, void *);
 
-void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera *camera) {
+void Fx_DrawColoredRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, GameplayCamera *camera) {
     Morph storage;
     Morph *morph = &storage;
     RibbonClockNode *clock, *next;
     Vtx *vertices;
     u32 count;
-    ((morph->blends) = (((struct CROMSwoosh_t *)(actor->track))->blends));
+    ((morph->blends) = (((struct CROMSwoosh_t *)(actor->node))->blends));
 #line 29
-    morph->count = ((struct CROMSwoosh_t *)(actor->track))->count;
+    morph->count = ((struct CROMSwoosh_t *)(actor->node))->count;
 #line 30
     if (actor->flags & 2) { morph->first = actor->first; morph->second = actor->second; }
     else { morph->first = actor->first; morph->second = actor->first; }
-    morph->scaleS = ((struct CROMSwoosh_t *)(actor->track))->scaleS * g_coloredRibbonTextureCoordinateScale;
+    morph->scaleS = ((struct CROMSwoosh_t *)(actor->node))->scaleS * g_coloredRibbonTextureCoordinateScale;
 #line 33
-    morph->scaleT = ((struct CROMSwoosh_t *)(actor->track))->scaleT * g_coloredRibbonTextureCoordinateScale;
+    morph->scaleT = ((struct CROMSwoosh_t *)(actor->node))->scaleT * g_coloredRibbonTextureCoordinateScale;
 #line 34
-    clock = ((RibbonClockNode *)(actor->clock));
+    clock = actor->clock;
 #line 35
     next = ((RibbonClockNode *)(clock->next));
 #line 36
-    count = ((struct CROMSwoosh_t *)(actor->track))->count;
+    count = ((struct CROMSwoosh_t *)(actor->node))->count;
 #line 37
     R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)clock, R_INTERP_RIBBON, 0, (uint64_t)(uintptr_t)actor,
                                     (uintptr_t)&clock->matrix[g_lightingBufferIndex],
@@ -66,7 +68,7 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
         Effect_SetOwner((uint64_t)(uintptr_t)clock);
         Effect_Check(Effect_DrawRibbon(first, vertices, &clock->matrix[g_lightingBufferIndex],
                                        &next->matrix[g_lightingBufferIndex], count,
-                                       ((struct CROMSwoosh_t *)(actor->track))->closed != 0));
+                                       ((struct CROMSwoosh_t *)(actor->node))->closed != 0));
         clock = next;
         next = ((RibbonClockNode *)(clock->next));
 #line 65
@@ -74,13 +76,11 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
     }
 }
 
-/* Partial storage views: the named fields are the ones this routine accesses.
-   The prefix and intervening bytes retain the observed node and descriptor layout. */
-
-/* Selects a frame using clamping, looping, ping-pong or random playback. */
-s32 Fx_SelectAnimationFrame(AnimationFrameState *state,
+/* Selects a frame using clamping, looping, ping-pong or random playback. The ribbon keeps the end point in count_up,
+   the playback position in total and a random frame in cachedFrame. */
+s32 Fx_SelectAnimationFrame(ItemMenuRenderNode *state,
                      AnimationFrameDefinition *definition, s32 *frame_count) {
-    s32 frame = (s32)state->frame;
+    s32 frame = (s32)state->total;
     s32 *selected = &frame;
     s32 value;
 
@@ -89,7 +89,7 @@ s32 Fx_SelectAnimationFrame(AnimationFrameState *state,
         value = *frame_count - 1;
         if (*selected >= value) {
             *selected = value;
-            state->endpoint = (f32)*frame_count;
+            state->count_up = (f32)*frame_count;
         }
         break;
     case 1:
@@ -118,16 +118,16 @@ s32 Fx_SelectAnimationFrame(AnimationFrameState *state,
         *selected = Graphu64_NextRandom() % *frame_count;
         break;
     case 5:
-        if (state->cached_frame == -1) {
-            state->cached_frame = Graphu64_NextRandom() % *frame_count;
+        if (state->cachedFrame == -1) {
+            state->cachedFrame = Graphu64_NextRandom() % *frame_count;
         }
-        *selected = state->cached_frame;
+        *selected = state->cachedFrame;
         break;
     }
     return frame;
 }
 
-void Fx_DetachParticleSwooshes(Root752C *effectWorld, Entity1DC *detachedEntity) {
+void Fx_DetachParticleSwooshes(RibbonWorld *effectWorld, Shared_Particle *detachedEntity) {
     f32 localMatrix[16];
     f32 minimumLifetime;
     f32 scale;
@@ -135,14 +135,11 @@ void Fx_DetachParticleSwooshes(Root752C *effectWorld, Entity1DC *detachedEntity)
     s32 effectFlags;
     u8 effectReferences;
     u8 ribbonReferences;
-    char *unusedPointer;
-    Entity1DC *attachedEntity;
-    Entity1DC *ribbonEntity;
-    struct MenuPlayerScissorRect *unusedPointer1;
+    Shared_Particle *attachedEntity;
+    Shared_Particle *ribbonEntity;
     ChildB4 *segment;
     Node44 *ribbon;
-    struct MenuPlayerScissorRect *unusedPointer2;
-    ribbon = ((Node44 *)(effectWorld->activeRibbons));
+    ribbon = (Node44 *)effectWorld->lists.inactive.head;
 #line 142
     if (ribbon != 0) {
         do {
@@ -152,25 +149,25 @@ void Fx_DetachParticleSwooshes(Root752C *effectWorld, Entity1DC *detachedEntity)
 #line 147
                 if (segment != 0) {
 loop_4:
-                    if (((Entity1DC *)(segment->attachedEntity))== detachedEntity) {
+                    if (segment->attachedEntity == detachedEntity) {
 #line 150
                         if (detachedEntity != 0) {
                             if (detachedEntity == (void *)-1) {
-                                ((struct RibbonFrameBufferView *) (((char *) segment) + (g_lightingBufferIndex << 6)))->matrix=((struct RibbonFrameBufferView *) (((char *) segment) + ((g_lightingBufferIndex ^ 1) << 6)))->matrix;
-                                ((segment->attachedEntity) = (void *)(0));
+                                segment->mat[g_lightingBufferIndex] = segment->mat[g_lightingBufferIndex ^ 1];
+                                segment->attachedEntity = 0;
 #line 154
                             } else {
-                                Graphu64_ConvertMatrixToFloat(&localMatrix, &((struct EffectActor *)detachedEntity)->u60.matrices[g_lightingBufferIndex]);
+                                Graphu64_ConvertMatrixToFloat(&localMatrix, &detachedEntity->mtx[g_lightingBufferIndex]);
                                 scale = g_detachedRibbonActorScale;
-                                if (((LinkedWorldFlagsView *)(detachedEntity->renderDefinition))->flags != 0) {
+                                if (detachedEntity->desc->rangeModeFlag != 0) {
 #line 158
                                     scale = g_detachedRibbonSpecialActorScale;
                                 }
                                 ScaleMatrixLocal(&localMatrix, scale, scale, scale);
                                 Graphu64_ClampMatrixToFixedRange(&localMatrix);
-                                Graphu64_GetMatrixTranslation(&localMatrix, segment->pos);
+                                Graphu64_GetMatrixTranslation(&localMatrix, &segment->pos);
                                 if (ribbon->flags & 4) {
-                                    Graphu64_GetMatrixScale(&localMatrix, segment->rot);
+                                    Graphu64_GetMatrixScale(&localMatrix, &segment->rot);
                                 } else {
                                     Graphu64_ConvertMatrixToFixed(&localMatrix, &segment->mat[g_lightingBufferIndex]);
                                 }
@@ -178,25 +175,24 @@ loop_4:
                             segment->remainingLifetime = (f32) ((DefC *)(ribbon->definition))->segmentLifetime;
 #line 170
                         }
-                        ((segment->attachedEntity) = (void *)((unsigned int)-1));
+                        segment->attachedEntity = (void *)-1;
 #line 172
                     }
-                    segment = ((ChildB4 *)(segment->next));
+                    segment = segment->next;
 #line 174
                     if (segment != 0) {
                         goto loop_4;
                     }
                 }
-            } else if (((Entity1DC *)(ribbon->attachedEntity))== detachedEntity) {
+            } else if (ribbon->attachedEntity == detachedEntity) {
 #line 179
                 if (effectFlags & 2) {
-                    char *matrix = (char *)detachedEntity + (g_lightingBufferIndex << 6);
+                    PackedMatrixWords *matrix = &detachedEntity->mtx[g_lightingBufferIndex];
 #line 183
-                    matrix += ((ptrdiff_t)offsetof(struct EffectActor, u60));
                     if (ribbon->lifetime > 0.0f) {
                     Graphu64_ConvertMatrixToFloat(&localMatrix, matrix);
                     entityScale = g_detachedRibbonEntityScale;
-                    if (((LinkedWorldFlagsView *)(detachedEntity->renderDefinition))->flags != 0) {
+                    if (detachedEntity->desc->rangeModeFlag != 0) {
 #line 188
                         entityScale = g_detachedRibbonSpecialEntityScale;
                     }
@@ -205,21 +201,21 @@ loop_4:
                     Fx_AppendRibbonSegment(&g_actorParticleScene, ribbon, &localMatrix);
                 }
                 }
-                attachedEntity = ((Entity1DC *)(ribbon->attachedEntity));
+                attachedEntity = ribbon->attachedEntity;
 #line 196
                 if (attachedEntity != 0) {
                     if (ribbon->flags & 1) {
-                        effectReferences = attachedEntity->effectReferenceCount;
+                        effectReferences = attachedEntity->releaseRequested;
                         if (effectReferences != 0) {
-                            attachedEntity->effectReferenceCount = (u8) (effectReferences - 1);
+                            attachedEntity->releaseRequested = (u8) (effectReferences - 1);
                         }
                     }
                     if (ribbon->flags & 2) {
-                        ribbonEntity = ((Entity1DC *)(ribbon->attachedEntity));
+                        ribbonEntity = ribbon->attachedEntity;
 #line 205
-                        ribbonReferences = ribbonEntity->ribbonReferenceCount;
+                        ribbonReferences = ribbonEntity->activeSwooshes;
                         if (ribbonReferences != 0) {
-                            ribbonEntity->ribbonReferenceCount = (u8) (ribbonReferences - 1);
+                            ribbonEntity->activeSwooshes = (u8) (ribbonReferences - 1);
                         }
                     }
                 }
@@ -243,107 +239,89 @@ typedef struct EffectResource {
     f32 value; char pad04[0xC]; s16 attachment; char pad12[0xD]; u8 first, second;
 } EffectResource;
 _Static_assert(sizeof(EffectResource) == 36, "pack record");
-typedef struct FxActor {
-    char pad00[4]; u16 kind; char pad06[0x112]; void *flags;
-    char pad11C[0x10]; void *owner; char pad130[0xA9]; u8 references;
-} FxActor;
-typedef struct EffectList { void *head, *tail; s32 count; } EffectList;
-typedef struct EffectNode {
-    void *previous, *next; void *resource;
-    void *first, *second; f32 coordinates[2]; void *owner; s32 kind;
-    f32 value; s32 reservedWordAfterValue, clearedWordAfterReserved, clearedWordBeforeAttachment, attachment, handle, flags;
-    EffectList children; s32 reservedWordAfterChildren, reservedWordTrailing;
-} EffectNode;
-typedef struct EffectPool { EffectList free, used; } EffectPool;
-typedef struct EffectWorld { char pad00[0x751C]; EffectPool pool; } EffectWorld;
-typedef struct EffectInstance { char pad00[0xB0]; void *actor; } EffectInstance;
 extern EffectResource *Scene_GetLinkedResourceSection(void *, s32);
 extern void Lists_ClearHeader(void *);
 extern void Textload_LocateTextureResource(void *, s32);
 extern void Particle_EncodeRenderLayer(void *, void *);
 extern void Graphu64_IdentityMatrix(void *);
 
-static inline EffectNode *FX_FIND_NODE(EffectWorld *world, FxActor *actor) {
-    EffectNode *it;
-    void *owner = ((void *)(actor->owner));
-    s32 kind = actor->kind;
-    for (it = ((void *)(world->pool.used.head)); it; it = ((struct EffectNode *)(it->next))) {
-        if (((void *)(it->owner)) == owner && it->kind == kind) return it;
+static inline ItemMenuRenderNode *FX_FIND_NODE(RibbonWorld *world, Shared_Particle *actor) {
+    ItemMenuRenderNode *it;
+    void *owner = actor->ownerId;
+    s32 kind = actor->inst.type;
+    for (it = world->lists.inactive.head; it; it = it->next) {
+        if (it->object == owner && it->contextId == kind) return it;
     }
     return 0;
 }
-void Fx_AttachActorRibbon(EffectWorld *world, FxActor *actor, s32 resourceId) {
-    EffectNode *node;
+void Fx_AttachActorRibbon(RibbonWorld *world, Shared_Particle *actor, s32 resourceId) {
+    ItemMenuRenderNode *node;
     EffectResource *resource;
     void *first, *second;
     f32 matrix[4][4];
-    EffectInstance *instance;
-    if (*((u32 *)(actor->flags)) & 0x10000) {
+    ChildB4 *instance;
+    if (actor->desc->flags & 0x10000) {
         node = FX_FIND_NODE(world, actor);
     } else {
         node = 0;
     }
     if (!node) {
-        node = Lists_MoveHeadToInactiveList(&world->pool);
+        node = (ItemMenuRenderNode *)Lists_MoveHeadToInactiveList((struct Lists18 *)&world->lists);
         if (node) {
         resource = Scene_GetLinkedResourceSection(&g_world, resourceId);
         first = ((void *)(((void **)g_ribbonBlendResourceTable)[resource->first]));
         second = ((void *)(((void **)g_ribbonBlendResourceTable)[resource->second]));
-        Lists_ClearHeader(&node->children);
+        Lists_ClearHeader(&node->vertices);
         node->flags = 2;
-        if (*((u32 *)(actor->flags)) & 0x10000) {
+        if (actor->desc->flags & 0x10000) {
             node->flags = 10;
-            node->owner = actor->owner;
-            node->kind = actor->kind;
+            node->object = actor->ownerId;
+            node->contextId = actor->inst.type;
         } else {
-            ((node->owner) = (actor));
-            node->kind = -1;
+            node->object = actor;
+            node->contextId = -1;
         }
-        ((node->resource) = (resource));
-        ((node->first) = (first));
-        ((node->second) = (second));
+        node->node = resource;
+        node->first = first;
+        node->second = second;
         node->value = resource->value;
-        node->reservedWordAfterValue = 0;
-        node->attachment = resource->attachment;
-        node->reservedWordAfterChildren = 0;
-        node->reservedWordTrailing = 0;
-        node->clearedWordAfterReserved = 0;
-        node->clearedWordBeforeAttachment = 0;
-        node->handle = -1;
-        if (node->attachment != -1) {
-            Textload_LocateTextureResource(node->coordinates, node->attachment);
-            if (actor) Particle_EncodeRenderLayer(actor, node->coordinates);
+        node->phase = 0;
+        node->renderMode = resource->attachment;
+        node->length = 0;
+        node->clearedWord = 0;
+        node->count_up = 0;
+        node->total = 0;
+        node->cachedFrame = -1;
+        if (node->renderMode != -1) {
+            Textload_LocateTextureResource(&node->model, node->renderMode);
+            if (actor) Particle_EncodeRenderLayer(actor, &node->model);
         }
         }
     }
     if (node) {
-    ++actor->references;
-    if (*((u32 *)(actor->flags)) & 0x10000) {
+    ++actor->activeSwooshes;
+    if (actor->desc->flags & 0x10000) {
         Graphu64_IdentityMatrix(matrix);
-        instance = ((EffectInstance *(*)(void *, void *, void *))Fx_AppendRibbonSegment)(world, node, matrix);
-        if (instance) ((instance->actor) = (actor));
+        instance = Fx_AppendRibbonSegment(world, node, matrix);
+        if (instance) instance->attachedEntity = actor;
     }
     }
 }
 
 extern void TextLoad_ResetTextureCache(void);
-extern void Fx_UpdateLinkedNodeTransforms(RibbonActor *ribbon);
-extern void Fx_UpdateRibbonMatrices(RibbonActor *ribbon, GameplayCamera *camera);
-extern void Fx_DrawTexturedRibbon(VertexArena *pool, RibbonActor *ribbon, GameplayCamera *camera);
-struct VertexArena {
-    u8 pad[0x7528];
-    void * ribbons; /* 0x7528 */
-};
+extern void Fx_UpdateLinkedNodeTransforms(ItemMenuRenderNode *ribbon);
+extern void Fx_UpdateRibbonMatrices(ItemMenuRenderNode *ribbon, GameplayCamera *camera);
+extern void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *ribbon, GameplayCamera *camera);
 /* Updates one ribbon's linked transforms and points, then draws it once it has at least two points. */
-static inline void Render_DrawLinkedRibbon(VertexArena *pool, RibbonActor *ribbon, GameplayCamera *camera) {
+static inline void Render_DrawLinkedRibbon(RibbonWorld *pool, ItemMenuRenderNode *ribbon, GameplayCamera *camera) {
     if (ribbon->flags & 8) {
         Fx_UpdateLinkedNodeTransforms(ribbon);
     }
     if (ribbon->flags & 4) {
         Fx_UpdateRibbonMatrices(ribbon, camera);
     }
-    if (ribbon->pointCount >= 2) {
-        if (ribbon->layer >= 0) {
+    if (ribbon->vertexCount >= 2) {
+        if (ribbon->renderMode >= 0) {
             Fx_DrawTexturedRibbon(pool, ribbon, camera);
         } else {
             Fx_DrawColoredRibbon(pool, ribbon, camera);
@@ -353,8 +331,8 @@ static inline void Render_DrawLinkedRibbon(VertexArena *pool, RibbonActor *ribbo
 /* Builds the arena's ribbon display list once and replays it afterwards: the first call opens a branch list
  * (patched at the end to jump over the body), sets the fixed render state, then updates and draws every ribbon,
  * those with a negative layer first and positive layers second. */
-void Fx_DrawLinkedGeometry(VertexArena *pool, GameplayCamera *camera) {
-    RibbonActor *ribbon;
+void Fx_DrawLinkedGeometry(RibbonWorld *pool, GameplayCamera *camera) {
+    ItemMenuRenderNode *ribbon;
     Geometry_InvalidateMaterialKeys();
     TextLoad_ResetTextureCache();
     Effect_Begin();
@@ -362,13 +340,13 @@ void Fx_DrawLinkedGeometry(VertexArena *pool, GameplayCamera *camera) {
     Effect_SetZbuffer(true);
     Effect_SetVertexColor(true);
     Effect_SetUntextured();
-    for (ribbon = ((RibbonActor *)(pool->ribbons)); ribbon != 0; ribbon = ((RibbonActor *)(ribbon->next))) {
+    for (ribbon = pool->lists.inactive.head; ribbon != 0; ribbon = ribbon->next) {
 #line 360
-        if (ribbon->layer < 0) Render_DrawLinkedRibbon(pool, ribbon, camera);
+        if (ribbon->renderMode < 0) Render_DrawLinkedRibbon(pool, ribbon, camera);
     }
-    for (ribbon = ((RibbonActor *)(pool->ribbons)); ribbon != 0; ribbon = ((RibbonActor *)(ribbon->next))) {
+    for (ribbon = pool->lists.inactive.head; ribbon != 0; ribbon = ribbon->next) {
 #line 363
-        if (ribbon->layer > 0) Render_DrawLinkedRibbon(pool, ribbon, camera);
+        if (ribbon->renderMode > 0) Render_DrawLinkedRibbon(pool, ribbon, camera);
     }
 }
 #if defined(__has_include)

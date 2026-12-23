@@ -3,7 +3,6 @@
 #include "MENU/OPTION_AND_TEXT_LAYER_VIEWS.H"
 
 CVector3 g_vertexLightAccumulation[3072];
-void *g_sceneLightSources;
 int g_geometryOverrideMaterial[7];
 int g_sessionOptionResetMode;
 

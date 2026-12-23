@@ -92,14 +92,6 @@ typedef struct TrackBitarrayExpandCurveSamples TrackBitarrayExpandCurveSamples;
 struct PolytrakWordAndTripleRecord;
 
 
-typedef struct CGameAnimateState_t {
-    f32 time;
-    s16 current,next,frames;
-    u8 active,blending;
-    char padc[4];
-    void *resource;
-#line 106
-} CGameAnimateState_t;
 extern f32 Graphu64_InterpolateWrappedValue(f32,f32,f32);
 extern s32 Gastate_GetAnimationEventCount(void *);
 #if defined(__has_include)

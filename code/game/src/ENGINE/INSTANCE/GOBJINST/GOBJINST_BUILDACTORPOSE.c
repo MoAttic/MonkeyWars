@@ -62,8 +62,7 @@ extern void Gobjinst_ApplyTimedMatrixWobble(void *, s32, PoseMatrix);
 extern f32 Gobjinst_GetActorHeight(LevelActor *);
 struct Anim;
 extern void Gastate_SwitchRequestedAnimation(struct Anim *anim, uintptr_t table, s32 key, s32 blend, s32 *switched, struct Anim *previous);
-struct PolytrakScalarSampleMetadata;
-extern void Gastate_PrepareAnimationFrames(struct PolytrakScalarSampleMetadata *state, AnimInfo *frames);
+extern void Gastate_PrepareAnimationFrames(struct Anim *state, AnimInfo *frames);
 extern void Gastate_ReleaseAnimationResource(struct Anim *);
 extern s32 Gastate_IsAnimationResourceRetained(struct Anim *);
 extern void Ghot_DispatchAttachmentEffects(u8 *, s32, PoseMatrix *, LevelActor *, void *);
@@ -357,8 +356,8 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
             ((ctx.animB) = (animB));
 #line 324
             f.frame = (!isRoot || isKind9) && !skip;
-            Gastate_PrepareAnimationFrames((struct PolytrakScalarSampleMetadata *)&actor->currentTrack, &tracks[0]);
-            Gastate_PrepareAnimationFrames((struct PolytrakScalarSampleMetadata *)&actor->previousTrack, &tracks[1]);
+            Gastate_PrepareAnimationFrames(&actor->currentTrack, &tracks[0]);
+            Gastate_PrepareAnimationFrames(&actor->previousTrack, &tracks[1]);
             kind = ((Shared_PoseModel *)(actor->definition))->kind;
 #line 328
             scaled = 0;

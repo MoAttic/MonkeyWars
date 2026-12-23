@@ -97,8 +97,7 @@ extern void Particle_Release(void *, void *);
 
 
 
-struct Triangle;
-extern s32 Region_TestPolygonSlopeFlag(struct Triangle *polygon);
+extern s32 Region_TestPolygonSlopeFlag(struct Node75 *polygon);
 
 extern unsigned char Region_GetModelBlendByte58(const u16 *);
 
@@ -757,7 +756,7 @@ void Particle_HitTarget(void *particle) {
                             Fx_DetachParticleSwooshes(&g_actorParticleScene, actor);
                         }
                         handle=actor->particle.handle;
-                        if (handle) { Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, ((struct RangeNode *)(handle))); actor->particle.handle=0; }
+                        if (handle) { Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, ((struct CDLight_t *)(handle))); actor->particle.handle=0; }
 #line 758
                     }
                 }
@@ -923,7 +922,7 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
                 Fx_DetachParticleSwooshes(&g_actorParticleScene, particle);
             }
             if (particle->handle) {
-                Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, ((struct RangeNode *)(particle->handle)));
+                Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, ((struct CDLight_t *)(particle->handle)));
 #line 911
                 particle->handle = 0;
             }

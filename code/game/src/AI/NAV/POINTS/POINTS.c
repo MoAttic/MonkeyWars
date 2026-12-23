@@ -23,7 +23,7 @@ extern void *Portal_GetGraphPoint(void *, s32);
 extern Link *Portal_GetStridedTableEntry(CNavData *, int);
 extern CNavData g_navigationGraph;
 
-s32 Nav_ComputeScaledPointCentroid(ObjNavComputeScaledPointCentroid *obj) {
+s32 Nav_ComputeScaledPointCentroid(Selection *obj) {
     CVector3 sum;
     s32 i;
     f32 scale;
@@ -45,31 +45,31 @@ s32 Nav_ComputeScaledPointCentroid(ObjNavComputeScaledPointCentroid *obj) {
     sum.x *= scale;
     sum.y *= scale;
     sum.z *= scale;
-    info = Portal_FindSearchNode(global, obj->infoIndex);
+    info = Portal_FindSearchNode(global, obj->selection);
     sum.x *= info->scale;
     sum.y *= info->scale;
     sum.z *= info->scale;
-    base = Portal_GetGraphPoint(global, obj->infoIndex);
+    base = Portal_GetGraphPoint(global, obj->selection);
     obj->result.x = base->x + sum.x;
     obj->result.y = base->y + sum.y;
     obj->result.z = base->z + sum.z;
     return 1;
 }
 
-int Nav_FindSpecialLinkedCandidate(ObjNavFindSpecialLinkedCandidate *obj) {
+int Nav_FindSpecialLinkedCandidate(Selection *obj) {
     int j;
     int i;
     Link *link;
     CNavData *graph = &g_navigationGraph;
 
-    obj->node = -1;
-    obj->pending = 0;
+    obj->selection = -1;
+    obj->matches = 0;
     for (j = 0; j < 4; j++) {
         for (i = 0; i < graph->m_nNavLinks; i++) {
             link = Portal_GetStridedTableEntry(graph, i);
             if (link->from == obj->nodes[j] && link->type == 6) {
-                obj->hits++;
-                obj->node = obj->nodes[j];
+                obj->stage++;
+                obj->selection = obj->nodes[j];
                 return 0;
             }
         }

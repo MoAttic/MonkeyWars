@@ -8,9 +8,9 @@
 #include "AI/NAV/CARRIER.H"
 #include "COMMON/GAME_SESSION.H"
 
-void Nav_InitCarrierRoute(AiTarget *aiTarget) {
+void Nav_InitCarrierRoute(LevelActor *actor) {
     AiController *controller;
-    controller = ((AiController *)(((SharedPlayer *)(((LevelActor *)aiTarget)->behavior.animation))->aiController));
+    controller = ((SharedPlayer *)(actor->behavior.animation))->aiController;
 #line 13
     controller->handlerIndex = 0;
     Scaled_ResetBehaviorState(controller);
@@ -28,11 +28,11 @@ extern void Nav_UpdateTargetSteering(s32 *);
 
 
 
-void Nav_FollowMarkerCarrierRoute(AiTarget *aiTarget) {
+void Nav_FollowMarkerCarrierRoute(LevelActor *actor) {
     AiController *controller;
     void *v0;
 
-    controller = ((AiController *)(((SharedPlayer *)(((LevelActor *)aiTarget)->behavior.animation))->aiController));
+    controller = ((SharedPlayer *)(actor->behavior.animation))->aiController;
 #line 35
     v0 = Playerai_FindPlayerWithMarker(&g_gameSession.menu[0]);
     if (v0 == 0 || v0 != ((void *)(controller->player))) {
@@ -40,7 +40,7 @@ void Nav_FollowMarkerCarrierRoute(AiTarget *aiTarget) {
         Scaled_SetBehaviourState(controller, 2);
         return;
     }
-    controller = ((AiController *)(((SharedPlayer *)(((LevelActor *)aiTarget)->behavior.animation))->aiController));
+    controller = ((SharedPlayer *)(actor->behavior.animation))->aiController;
 #line 41
     Nav_RunBehaviorHandler(controller);
     Scaled_DistanceToNode(controller, controller->mode);

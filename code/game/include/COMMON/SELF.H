@@ -12,56 +12,7 @@ extern float g_wheelNegativeAngleWrap;
 
 
 
-struct CloseAttackBrain;
-typedef struct CloseAttackBrain CloseAttackBrain;
-
-
 extern float g_wheelMinimumSectorAngle;
-
-
-struct CloseAttackBrain;
-
-struct CloseAttackBrain {
-    void *player;
-#line 89
-    s32 route;
-    s32 w8;
-    s32 destination;
-    s32 node;
-    s32 routeNodes[4]; /* 0x14 */
-    char pad24[0x40];
-    void *target;
-#line 96
-    void *routeObject;
-#line 97
-    char pad6C[0x50];
-    s32 routeState; /* 0xBC */
-    char padC0[0x130];
-    f32 clearance[8]; /* 0x1F0 */
-    char pad210[0x10];
-    s32 state; /* 0x220 */
-    char pad224[0xC];
-    s32 combat;
-    char pad234[0xA4];
-    s32 timer;
-    s32 pattern;
-    s32 distance;
-    char pad2E4[0x18];
-    s32 reset2FC; /* 0x2FC: reset after route initialization */
-    char pad300[0x18];
-    s32 frames;
-    s32 visible;
-    s32 fireTimer;
-};
-
-
-
-
-
-
-
-
-
 
 
 extern float g_wheelSectorConversionLimits[2];

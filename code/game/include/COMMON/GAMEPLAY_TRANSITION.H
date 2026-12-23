@@ -12,22 +12,6 @@
 
 typedef struct Shared_ActionSlot { s8 kind; s8 category; } Shared_ActionSlot;
 
-typedef struct Shared_ControlView Shared_ControlView;
-struct Shared_ControlView {
-    char pad0[0x80];
-    s8 mode; /* +0x80: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-    u8 playerId; /* 0x81 */
-    u8 pad82;
-    u8 selection; /* 0x83: menu option adjusted by CMenuProfile_AdjustControllerSelection */
-    char pad84[0xA];
-    u8 roundEnded; /* 0x8E */
-    u8 transientFlag; /* +0x8F: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-    s8 resetFlag; /* +0x90: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-    char pad91[2];
-    u8 difficulty; /* 0x93 */
-    u8 germanActive; /* +0x94: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-};
-
 typedef struct Shared_ProjectileView Shared_ProjectileView;
 struct Shared_ProjectileView {
     char pad0[0x14];

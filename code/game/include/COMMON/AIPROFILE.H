@@ -31,9 +31,6 @@ typedef struct AiProfile {
 
 
 
-struct ActionTargetPlayerView;
-typedef struct ActionTargetPlayerView ActionTargetPlayerView;
-
 struct ScreenMessageTextView;
 struct ScreenMessageTextView {
     void *text;
@@ -42,12 +39,6 @@ struct ScreenMessageTextView {
 
 
 
-
-struct Course;
-struct Course {
-    char pad0[0x28];
-    u8 laps;
-};
 
 struct CollisionQuery;
 typedef struct CollisionQuery CollisionQuery;
@@ -102,7 +93,6 @@ struct Rider;
 struct Settings;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 
@@ -145,39 +135,10 @@ struct ModelBlend {
 };
 _Static_assert(sizeof(struct ModelBlend) == 248, "pack record");
 
-struct GamePlayerListView;
-struct GamePlayerListView {
-    char pad0[0x20];
-    void *players;
-#line 333
-};
-
-
-
-
-
-
 struct CCameraText_t;
-
-struct ActorFlagsWordView;
-struct ActorFlagsWordView {
-    char pad0[0x38];
-    s32 flags;
-};
-
-struct ActorFlagsWordView;
-typedef struct ActorFlagsWordView ActorFlagsWordView;
-
-
-
 
 struct ModelBlend;
 typedef struct ModelBlend ModelBlend;
-
-struct Course;
-typedef struct Course Course;
-
-
 
 struct ActorModelIndexView;
 struct ActorModelIndexView {
@@ -187,39 +148,7 @@ struct ActorModelIndexView {
 _Static_assert(sizeof(struct ActorModelIndexView) == 42, "pack record");
 
 
-struct ActionTargetPlayerView;
-struct ActionTargetPlayerView {
-    char pad0[0x1D8];
-    void *player;
-#line 380
-};
-
-struct ResourceKeyView;
-struct ResourceKeyView {
-    char pad0[0x4];
-    s32 key;
-};
-
-
-
-
-struct WorldPlayerHeadView;
-struct WorldPlayerHeadView {
-    char pad0[0x20];
-    void *players;
-#line 395
-};
-
-struct GamePlayerListView;
-typedef struct GamePlayerListView GamePlayerListView;
-
-
-
 extern int g_characterModelIds[];
-
-struct PlayerProfileStatusView;
-typedef struct PlayerProfileStatusView PlayerProfileStatusView;
-
 
 struct CollisionQuery;
 struct CollisionQuery {
@@ -228,12 +157,6 @@ struct CollisionQuery {
 /* inst_cart_layouts.c REC "4 4 4 4 4 4 4": seven 4 byte words = 28 bytes. */
 _Static_assert(sizeof(struct CollisionQuery) == 28, "collision query record");
 
-
-struct ResourceKeyView;
-typedef struct ResourceKeyView ResourceKeyView;
-
-struct WorldPlayerHeadView;
-typedef struct WorldPlayerHeadView WorldPlayerHeadView;
 
 #if defined(__has_include)
 #endif

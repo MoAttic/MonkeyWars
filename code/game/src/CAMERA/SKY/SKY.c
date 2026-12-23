@@ -467,12 +467,6 @@ extern void PpDecom_QuickSortRecords(char *, u32, u32, void *, void *);
 
 extern void Textload_LocateTextureResource(s32 *textureResource, s32 sectionIndex);
 
-/* Updates a rotor: while the control mask bit is held its throttle at 0x208 rises by the descriptor rate up
- * to g_skyRotorMaximumThrottle, otherwise it falls to zero (returning 1 once idle); the value phase advances, the two wrap
- * angles at 0x1C and 0x20 advance and wrap at g_skyRotorAngleWrap, and the speed at 0x210 becomes the descriptor
- * base plus trim, plus the boost when requested and the host is not stalled, or else the host's speed
- * scaled by the descriptor (flag 1) or the fallback speed (flag 2). Returns 0 while active. */
-
 void Sky_DrawDepthSortedSceneEffects(Scene *scene, ClipView *view) {
     void *near[4];
     void *far[4];
@@ -502,77 +496,6 @@ void Sky_DrawDepthSortedSceneEffects(Scene *scene, ClipView *view) {
     for (i = 0; i < farCount; i++) {
         Sky_DrawClippedEffectFan(((SkyLayerRuntimeView *)(far[i])), view);
     }
-}
-
-void Sky_InitializeEffect(Effect *effect, s16 *definition, s16 mask, f32 scale,
-                   f32 offset0, f32 offset1, f32 offset2) {
-    ((effect->definition) = (definition));
-#line 421
-    effect->mask = mask;
-    Textload_LocateTextureResource(&effect->resource, *definition);
-    effect->angle0 = 0;
-    effect->angle1 = 0;
-    effect->timer = 0;
-    effect->velocity = 0;
-    effect->scale = scale;
-    effect->offset0 = offset0;
-    effect->offset1 = offset1;
-    effect->offset2 = offset2;
-}
-
-s32 Sky_UpdateRotor(Rotor *rotor, s32 mask, f32 fallback, s32 boosting, f32 boost, Host *host) {
-    CROMSkyLayer *descriptor;
-    f32 throttle;
-    f32 value;
-    f32 angle;
-    f32 speed;
-    f32 lowered;
-    f32 zero;
-    f32 wrap;
-
-    descriptor = ((CROMSkyLayer *)(rotor->descriptor));
-#line 444
-    if (rotor->mask & mask) {
-        throttle = rotor->throttle + descriptor->throttleRate * g_frameElapsedTime;
-        if (g_skyRotorMaximumThrottle < throttle) {
-            throttle = g_skyRotorMaximumThrottle;
-        }
-        rotor->throttle = throttle;
-    } else {
-        zero = 0.0f;
-        value = rotor->throttle;
-        if (value == zero) {
-            return 1;
-        }
-        lowered = value - descriptor->throttleRate * g_frameElapsedTime;
-        if (lowered < zero) {
-            lowered = zero;
-        }
-        rotor->throttle = lowered;
-    }
-    rotor->phase += g_frameElapsedTime * descriptor->phaseRate * rotor->phaseScale;
-    value = g_frameElapsedTime * g_skyRotorSpinScale * descriptor->spinRate;
-    angle = rotor->angleA + value * g_skyRotorAngleAScale;
-    wrap = g_skyRotorAngleWrap;
-    rotor->angleA = angle;
-    if (wrap < angle) {
-        rotor->angleA = angle - wrap;
-    }
-    angle = rotor->angleB + value * g_skyRotorAngleBScale;
-    rotor->angleB = angle;
-    if (wrap < angle) {
-        rotor->angleB = angle - wrap;
-    }
-    speed = descriptor->baseSpeed + rotor->trim;
-    if (boosting != 0 && host->stalled == 0) {
-        speed += boost;
-    } else if (descriptor->flags & 1) {
-        speed += host->speed * descriptor->hostScale;
-    } else if (descriptor->flags & 2) {
-        speed += fallback;
-    }
-    rotor->speed = speed;
-    return 0;
 }
 
 void Sky_ReleaseEffectNode(Scene *scene, void *effectNode) {

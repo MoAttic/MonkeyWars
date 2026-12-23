@@ -11,17 +11,6 @@
 
 extern float g_pointCentroidUnitScale;
 
-struct ObjNavComputeScaledPointCentroid;
-struct ObjNavComputeScaledPointCentroid {
-    char pad0[0x38];
-    s32 count;
-    char pad3C[0x138-0x3C];
-    CVector3 points[10];
-    CVector3 result;
-    char pad1BC[0x1C4-0x1BC];
-    s32 infoIndex;
-};
-
 extern float g_ballisticInverseDistanceScale;
 
 struct NavigationStage;
@@ -58,24 +47,6 @@ struct WeightSource;
 extern float g_teamMarkerSeekRandomRange;
 
 extern float g_ballisticArcSampleRate;
-
-struct ObjNavFindSpecialLinkedCandidate;
-struct ObjNavFindSpecialLinkedCandidate {
-    char pad0[0x14];
-    int nodes[4];
-    char pad24[0x1BC - 0x24];
-    int hits;
-    int node;
-    char pad1C4[4];
-    int pending;
-};
-
-
-struct ObjNavFindSpecialLinkedCandidate;
-typedef struct ObjNavFindSpecialLinkedCandidate ObjNavFindSpecialLinkedCandidate;
-
-struct ObjNavComputeScaledPointCentroid;
-typedef struct ObjNavComputeScaledPointCentroid ObjNavComputeScaledPointCentroid;
 
 extern float g_teamMarkerAggressionScale;
 

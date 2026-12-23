@@ -15,6 +15,7 @@
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -30,8 +31,8 @@
 
 extern f32 g_roundTimerStep;
 extern void *Fx_AllocateRibbonSegment(struct RibbonWorld *ribbonWorld, void *ribbon);
-extern void Fx_FreeRibbonSegment(struct RibbonWorld *, StateSmpUpdateRibbonLifetime *, Nodes *);
-extern void Fx_DetachEffectObject(StateSmpUpdateRibbonLifetime *);
+extern void Fx_FreeRibbonSegment(struct RibbonWorld *, ItemMenuRenderNode *, RibbonSegment *);
+extern void Fx_DetachEffectObject(ItemMenuRenderNode *);
 extern s32 Geometry_GetViewEffect(void);
 extern void Graphu64_GetMatrixTranslation(void *, void *);
 extern void Graphu64_GetMatrixScale(void *matrix, f32 *scaleOut);
@@ -49,9 +50,9 @@ extern f32 g_ribbonPositiveLayerScale, g_ribbonNegativeLayerScale;
 extern float g_texturedRibbonTextureCoordinateScale, g_ribbonTextureCoordinateOffset, g_ribbonInterpolationUnit, g_ribbonTexturePeriod;
 extern void *Textload_RequestTextureVariation(s32 *, s32);
 extern void Cache_UnlockResource(void *, void *);
-extern s32 Fx_SelectAnimationFrame(AnimationFrameState *state, AnimationFrameDefinition *definition, s32 *frame_count);
+extern s32 Fx_SelectAnimationFrame(ItemMenuRenderNode *state, AnimationFrameDefinition *definition, s32 *frame_count);
 struct GameplayCamera;
-extern void Fx_BuildRibbonSegmentMatrix(Node438C *, Node438C *, struct GameplayCamera *, void *);
+extern void Fx_BuildRibbonSegmentMatrix(RibbonSegment *, RibbonSegment *, struct GameplayCamera *, void *);
 
 /**
  * Appends one segment to a ribbon and recomputes the texture phase along it.
@@ -61,57 +62,57 @@ extern void Fx_BuildRibbonSegmentMatrix(Node438C *, Node438C *, struct GameplayC
  * @return The new segment, or NULL when the pool is empty.
  */
 void *Fx_AppendRibbonSegment(void *effectSystem, void *ribbon, void *local) {
+    ItemMenuRenderNode *owner = ribbon;
     CVector3 segmentDelta;
     f32 segmentDistance;
     f32 previousSegmentDistance;
     f32 accumulatedDistance;
-    void *previousSegment;
-    char *segment;
-    char *ribbonSegmentResult;
+    RibbonSegment *previousSegment;
+    RibbonSegment *segment;
+    RibbonSegment *cursor;
 
-    ribbonSegmentResult = (char *)Fx_AllocateRibbonSegment(effectSystem, ribbon);
-    segment = ribbonSegmentResult;
-    if (ribbonSegmentResult != 0) {
-        ((TexturedRibbonOwnerView *)(ribbon))->clearedWord = 0;
-        ((TexturedRibbonStateView *)(segment))->value = (((struct TexturedRibbonResourceView *)(((TexturedRibbonOwnerView *) ribbon)->track)))->total;
-        ((TexturedRibbonStateView *)(segment))->clearedWord = 0;
-        Graphu64_GetMatrixTranslation(local, &((TexturedRibbonStateView *)(segment))->position.v0);
-        if (((TexturedRibbonOwnerView *)(ribbon))->flags & 4) {
-            Graphu64_GetMatrixScale(local, &((TexturedRibbonStateView *)(segment))->scale);
+    segment = Fx_AllocateRibbonSegment(effectSystem, ribbon);
+    if (segment != 0) {
+        owner->clearedWord = 0;
+        segment->value = ((struct TexturedRibbonResourceView *)owner->node)->total;
+        segment->clearedWord = 0;
+        Graphu64_GetMatrixTranslation(local, &segment->position);
+        if (owner->flags & 4) {
+            Graphu64_GetMatrixScale(local, &segment->scale);
         } else {
-            Graphu64_ConvertMatrixToFixed(local, &((TexturedRibbonStateView *)(segment))->fixedMatrixFirst);
-            Graphu64_ConvertMatrixToFixed(local, &((TexturedRibbonStateView *)(segment))->fixedMatrixSecond);
+            Graphu64_ConvertMatrixToFixed(local, segment->matrices[0]);
+            Graphu64_ConvertMatrixToFixed(local, segment->matrices[1]);
         }
-        previousSegment = ((void *)(*(void **)segment));
-        ((TexturedRibbonStateView *)(segment))->segmentLength.v0 = 0;
-        ((TexturedRibbonStateView *)(segment))->phase = 0.0f;
+        previousSegment = segment->prev;
+        segment->segmentLength = 0;
+        segment->phase = 0.0f;
         if (previousSegment != 0) {
-            Graphu64_SubtractVectors(&segmentDelta, &((TexturedRibbonStateView *)(segment))->position.v1, &((TexturedRibbonSegmentView *)(previousSegment))->position);
+            Graphu64_SubtractVectors(&segmentDelta, &segment->position, &previousSegment->position);
             segmentDistance = sqrtf((segmentDelta.x * segmentDelta.x) + (segmentDelta.y * segmentDelta.y) + (segmentDelta.z * segmentDelta.z));
-            ((TexturedRibbonSegmentView *)(previousSegment))->segmentLength = segmentDistance;
-            ((TexturedRibbonOwnerView *)(ribbon))->length += segmentDistance;
+            previousSegment->segmentLength = segmentDistance;
+            owner->length += segmentDistance;
         }
-        if ((((struct TexturedRibbonResourceView *)(((TexturedRibbonOwnerView *) ribbon)->track)))->kind == 0) {
-            if (((TexturedRibbonOwnerView *)(ribbon))->length > 0.0f) {
+        if (((struct TexturedRibbonResourceView *)owner->node)->kind == 0) {
+            if (owner->length > 0.0f) {
                 accumulatedDistance = 0.0f;
-                segment = ((char *)(((TexturedRibbonOwnerView *)(ribbon))->firstSegment));
-                if (segment != 0) {
+                cursor = owner->vertices;
+                if (cursor != 0) {
                     do {
-                        ((TexturedRibbonStateView *)(segment))->phase = accumulatedDistance / ((TexturedRibbonOwnerView *)(ribbon))->length;
-                        previousSegmentDistance = ((TexturedRibbonStateView *)(segment))->segmentLength.v1;
-                        segment = ((char *)(((TexturedRibbonStateView *)(segment))->next));
+                        cursor->phase = accumulatedDistance / owner->length;
+                        previousSegmentDistance = cursor->segmentLength;
+                        cursor = cursor->next;
                         accumulatedDistance += previousSegmentDistance;
-                    } while (segment != 0);
+                    } while (cursor != 0);
                 }
             }
         } else {
             if (previousSegment != 0) {
-                ((TexturedRibbonOwnerView *)(ribbon))->phase += ((TexturedRibbonSegmentView *)(previousSegment))->segmentLength * g_ribbonDistancePhaseScale;
+                owner->phase += previousSegment->segmentLength * g_ribbonDistancePhaseScale;
             }
-            ((TexturedRibbonStateView *)(segment))->phase = ((TexturedRibbonOwnerView *)(ribbon))->phase;
+            segment->phase = owner->phase;
         }
     }
-    return ribbonSegmentResult;
+    return segment;
 }
 
 /**
@@ -146,10 +147,10 @@ static void Fx_ShadeRibbonVertex(Vtx *out, const Blend *blend, f32 t) {
  * @param clock Clock node the row belongs to.
  * @return Weight of the second key frame.
  */
-static f32 Fx_RibbonRowWeight(RibbonActor *actor, RibbonClockNode *clock) {
-    f32 weight = 0.5f - cosf(clock->time / ((struct CROMSwoosh_t *)(actor->track))->total * 3.1415927f) * 0.5f;
-    if (actor->time <= ((struct CROMSwoosh_t *)(actor->track))->span) {
-        weight = weight * (0.5f - cosf(actor->time / ((struct CROMSwoosh_t *)(actor->track))->span * 3.1415927f) * 0.5f);
+static f32 Fx_RibbonRowWeight(ItemMenuRenderNode *actor, RibbonClockNode *clock) {
+    f32 weight = 0.5f - cosf(clock->time / ((struct CROMSwoosh_t *)(actor->node))->total * 3.1415927f) * 0.5f;
+    if (actor->value <= ((struct CROMSwoosh_t *)(actor->node))->span) {
+        weight = weight * (0.5f - cosf(actor->value / ((struct CROMSwoosh_t *)(actor->node))->span * 3.1415927f) * 0.5f);
     }
     return weight;
 }
@@ -161,7 +162,7 @@ static f32 Fx_RibbonRowWeight(RibbonActor *actor, RibbonClockNode *clock) {
  * @param out Receives the row.
  * @param morph Key frame description of the ribbon.
  */
-void Fx_BuildColoredRibbonVertices(RibbonActor *actor, RibbonClockNode *clock, Vtx *out, Morph *morph) {
+void Fx_BuildColoredRibbonVertices(ItemMenuRenderNode *actor, RibbonClockNode *clock, Vtx *out, Morph *morph) {
     f32 a[3];
     f32 b[3];
     const f32 t = 1.0f - Fx_RibbonRowWeight(actor, clock);
@@ -189,7 +190,7 @@ void Fx_BuildColoredRibbonVertices(RibbonActor *actor, RibbonClockNode *clock, V
  * @param scale Texture offset of the row along the ribbon.
  * @param morph Key frame description of the ribbon.
  */
-static void Fx_BuildTexturedRibbonVertices(RibbonActor *actor, RibbonClockNode *clock, Vtx *out, f32 scale, Morph *morph) {
+static void Fx_BuildTexturedRibbonVertices(ItemMenuRenderNode *actor, RibbonClockNode *clock, Vtx *out, f32 scale, Morph *morph) {
     f32 a[3];
     f32 b[3];
     const f32 t = 1.0f - Fx_RibbonRowWeight(actor, clock);
@@ -219,10 +220,10 @@ static void Fx_BuildTexturedRibbonVertices(RibbonActor *actor, RibbonClockNode *
  * @param state Ribbon effect state.
  * @return Zero when the effect is finished, one while it lives.
  */
-s32 Fx_UpdateRibbonLifetime(void *owner, StateSmpUpdateRibbonLifetime *state) {
+s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state) {
     LevelActor *object;
-    Nodes *node;
-    Nodes *next;
+    RibbonSegment *node;
+    RibbonSegment *next;
     f32 saved_step;
     f32 zero;
     f32 decay;
@@ -246,18 +247,18 @@ s32 Fx_UpdateRibbonLifetime(void *owner, StateSmpUpdateRibbonLifetime *state) {
     if (state->count_up >= 0.0f) {
         state->total += g_frameElapsedTime;
     }
-    state->timer -= g_frameElapsedTime;
-    if (state->timer < 0.0f) {
-        state->timer = 0.0f;
+    state->value -= g_frameElapsedTime;
+    if (state->value < 0.0f) {
+        state->value = 0.0f;
     }
-    node = ((Nodes *)(state->nodes));
+    node = state->vertices;
     if (node != 0) {
         zero = 0.0f;
         decay = g_ribbonNodeTransformDecayConstants[1];
         cutoff = g_ribbonNodeTransformCutoffConstants[0];
         do {
-            next = ((Nodes *)(node->next));
-            if (state->timer <= zero && node->value > zero) {
+            next = node->next;
+            if (state->value <= zero && node->value > zero) {
                 node->value = zero;
             }
             value = node->value;
@@ -282,8 +283,8 @@ s32 Fx_UpdateRibbonLifetime(void *owner, StateSmpUpdateRibbonLifetime *state) {
         Fx_DetachEffectObject(state);
     }
     g_frameElapsedTime = saved_step;
-    if (state->active == 0) {
-        if (state->timer != 0.0f) {
+    if (state->vertexCount == 0) {
+        if (state->value != 0.0f) {
             if (((uintptr_t)(state->object)) == 0) {
                 return 0;
             }
@@ -301,7 +302,7 @@ s32 Fx_UpdateRibbonLifetime(void *owner, StateSmpUpdateRibbonLifetime *state) {
  * @param camera Camera the ribbon faces.
  * @param matrix Receives the matrix.
  */
-void Fx_BuildRibbonSegmentMatrix(Node438C *firstSegment, Node438C *secondSegment, GameplayCamera *camera, void *matrix) {
+void Fx_BuildRibbonSegmentMatrix(RibbonSegment *firstSegment, RibbonSegment *secondSegment, GameplayCamera *camera, void *matrix) {
     f32 setup[4];
     CVector3 first;
     CVector3 basis;
@@ -325,9 +326,9 @@ void Fx_BuildRibbonSegmentMatrix(Node438C *firstSegment, Node438C *secondSegment
     Graphu64_NormalizeVec3(&cross);
     Graphu64_CrossVectors(&result, &basis, &cross);
     Graphu64_NormalizeVec3(&result);
-    Graphu64_ScaleVector(&result, &result, firstSegment->a);
-    Graphu64_ScaleVector(&cross, &cross, firstSegment->b);
-    Graphu64_ScaleVector(&basis, &basis, firstSegment->c);
+    Graphu64_ScaleVector(&result, &result, firstSegment->scale);
+    Graphu64_ScaleVector(&cross, &cross, firstSegment->scaleB);
+    Graphu64_ScaleVector(&basis, &basis, firstSegment->scaleC);
     Graphu64_IdentityMatrix(matrix);
     ((Matrix *)matrix)->m[0] = result.x;
     ((Matrix *)matrix)->m[1] = result.y;
@@ -349,7 +350,7 @@ void Fx_BuildRibbonSegmentMatrix(Node438C *firstSegment, Node438C *secondSegment
  * @param b Second segment.
  * @return Nonzero when their positions are equal.
  */
-static int Fx_SegmentsCoincide(const Node438C *a, const Node438C *b) {
+static int Fx_SegmentsCoincide(const RibbonSegment *a, const RibbonSegment *b) {
     return a->position.x == b->position.x && a->position.y == b->position.y && a->position.z == b->position.z;
 }
 
@@ -360,23 +361,23 @@ static int Fx_SegmentsCoincide(const Node438C *a, const Node438C *b) {
  */
 void Fx_UpdateRibbonMatrices(void *ribbon, void *camera) {
     f32 matrix[16];
-    Node438C *first;
-    Node438C *next;
+    RibbonSegment *first;
+    RibbonSegment *next;
     ItemMenuRenderNode *state = ribbon;
 
     if (state->vertexCount < 2) {
         return;
     }
-    first = ((Node438C *)(state->vertices));
-    next = ((Node438C *)(first->next));
-    Graphu64_BuildScaleMatrix(matrix, first->a, first->b, first->c);
+    first = state->vertices;
+    next = first->next;
+    Graphu64_BuildScaleMatrix(matrix, first->scale, first->scaleB, first->scaleC);
     while (next != 0) {
         /* The first later segment that sits elsewhere gives the direction of the ribbon at this one. */
-        Node438C *a = first;
-        Node438C *b = next;
+        RibbonSegment *a = first;
+        RibbonSegment *b = next;
         while (b != 0 && Fx_SegmentsCoincide(a, b)) {
             a = b;
-            b = ((Node438C *)(b->next));
+            b = b->next;
         }
         if (b != 0) {
             Fx_BuildRibbonSegmentMatrix(a, b, camera, matrix);
@@ -387,7 +388,7 @@ void Fx_UpdateRibbonMatrices(void *ribbon, void *camera) {
         }
         Graphu64_ConvertMatrixToFixed(matrix, first->matrices[g_lightingBufferIndex]);
         first = next;
-        next = ((Node438C *)(first->next));
+        next = first->next;
     }
     matrix[12] = first->position.x;
     matrix[13] = first->position.y;
@@ -395,51 +396,27 @@ void Fx_UpdateRibbonMatrices(void *ribbon, void *camera) {
     Graphu64_ConvertMatrixToFixed(matrix, first->matrices[g_lightingBufferIndex]);
 }
 
-typedef struct LinkNode802A {
-    void *parent; void *next;
-    f32 value;
-    char padC[4];
-    CVector3 pos;
-    CVector3 scale;
-    Matrix matrices[2];
-    char pad_A8[4];
-    f32 length;
-    void *source;
-} LinkNode802A;
-
-typedef struct LinkOwner802A {
-    char pad0[8];
-    void *range;
-    char pad0C[0x18];
-    f32 unk24;
-    char pad28[0x14];
-    u32 flags;
-    void *head;
-    char pad44[8];
-    f32 totalLength;
-} LinkOwner802A;
-
 /**
  * Takes the transform of the effect a linked node follows.
  * @param owner Linked node chain.
  * @param node Node that follows the source.
- * @param source Effect actor the node follows.
+ * @param source Effect the node follows.
  */
-static void Fx_UpdateLinkedSource(LinkOwner802A *owner, LinkNode802A *node, struct EffectActor *source) {
+static void Fx_UpdateLinkedSource(Node44 *owner, ChildB4 *node, Shared_Particle *source) {
     f32 matrix[16];
     f32 scale;
-    Graphu64_ConvertMatrixToFloat(matrix, &source->u60.matrices[g_lightingBufferIndex]);
+    Graphu64_ConvertMatrixToFloat(matrix, &source->mtx[g_lightingBufferIndex]);
     scale = g_ribbonPositiveLayerScale;
-    if (((struct EffectActorModel *)(source->model))->scaleModeFlag != 0) {
+    if (source->desc->rangeModeFlag != 0) {
         scale = g_ribbonNegativeLayerScale;
     }
     ScaleMatrixLocal(matrix, scale, scale, scale);
     Graphu64_ClampMatrixToFixedRange(matrix);
     Graphu64_GetMatrixTranslation((char *)matrix, &node->pos.x);
     if (owner->flags & 4) {
-        Graphu64_GetMatrixScale(matrix, &node->scale.x);
+        Graphu64_GetMatrixScale(matrix, &node->rot.x);
     } else {
-        Graphu64_ConvertMatrixToFixed(matrix, node->matrices[g_lightingBufferIndex].m);
+        Graphu64_ConvertMatrixToFixed(matrix, node->mat[g_lightingBufferIndex].m);
     }
 }
 
@@ -449,36 +426,36 @@ static void Fx_UpdateLinkedSource(LinkOwner802A *owner, LinkNode802A *node, stru
  * @param owner Linked node chain.
  */
 void Fx_UpdateLinkedNodeTransforms(void *ownerChain) {
-    LinkOwner802A *owner = ownerChain;
-    LinkNode802A *node;
-    LinkNode802A *parent;
-    void *source;
+    Node44 *owner = ownerChain;
+    ChildB4 *node;
+    ChildB4 *parent;
+    Shared_Particle *source;
     s32 changed = 0;
-    f32 delta[3];
+    CVector3 delta;
     owner->totalLength = 0.0f;
-    for (node = ((LinkNode802A *)(owner->head)); node != 0; node = ((struct LinkNode802A *)(node->next))) {
-        source = ((void *)(node->source));
+    for (node = (ChildB4 *)owner->segments; node != 0; node = node->next) {
+        source = node->attachedEntity;
         if (source != 0) {
             if (source == (void *)-1) {
-                node->matrices[g_lightingBufferIndex] = node->matrices[g_lightingBufferIndex ^ 1];
-                ((node->source) = (0));
+                node->mat[g_lightingBufferIndex] = node->mat[g_lightingBufferIndex ^ 1];
+                node->attachedEntity = 0;
             } else {
                 Fx_UpdateLinkedSource(owner, node, source);
             }
             changed = 1;
-            node->value = ((f32 *)(owner->range))[2];
+            node->remainingLifetime = ((DefC *)owner->definition)->segmentLifetime;
         }
-        parent = ((struct LinkNode802A *)(node->parent));
+        parent = node->parent;
         if (parent != 0) {
             f32 length;
-            Graphu64_SubtractVectors((CVector3 *)delta, &node->pos, &parent->pos);
-            length = sqrtf(delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]);
+            Graphu64_SubtractVectors(&delta, &node->pos, &parent->pos);
+            length = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
             parent->length = length;
             owner->totalLength += length;
         }
     }
     if (changed) {
-        owner->unk24 = ((f32 *)(owner->range))[0];
+        owner->lifetime = ((DefC *)owner->definition)->initialLifetime;
     }
 }
 
@@ -489,7 +466,7 @@ void Fx_UpdateLinkedNodeTransforms(void *ownerChain) {
  * @param actor Ribbon actor.
  * @param camera Camera the ribbon is drawn for.
  */
-void Fx_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera *camera) {
+void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, GameplayCamera *camera) {
     struct Shared_AnimInfo info;
     Morph storage;
     struct Shared_AnimInfo *anim;
@@ -502,11 +479,11 @@ void Fx_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera
     u32 grey;
     s32 count, used, frame;
 
-    track = ((struct CROMSwoosh_t *)(actor->track));
+    track = ((struct CROMSwoosh_t *)(actor->node));
     used = 0;
     if (track->kind == 2 && 0.0f < actor->length) {
         offset = 0.0f;
-        for (node = ((RibbonClockNode *)(actor->tail)); node != 0; node = ((RibbonClockNode *)(node->prev))) {
+        for (node = ((RibbonClockNode *)(actor->vertices)); node != 0; node = ((RibbonClockNode *)(node->prev))) {
             node->offset = offset / actor->length;
             offset += node->length;
         }
@@ -515,15 +492,15 @@ void Fx_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera
     if (model == 0) return;
     Textload_ReadTextureAnimationInfo(model, &info);
     anim = &info;
-    ((storage.blends) = (((struct CROMSwoosh_t *)(actor->track))->blends));
-    storage.count = ((struct CROMSwoosh_t *)(actor->track))->count;
+    ((storage.blends) = track->blends);
+    storage.count = track->count;
     if (actor->flags & 2) { storage.first = actor->first; storage.second = actor->second; }
     else { storage.first = actor->first; storage.second = actor->first; }
-    storage.scaleS = ((struct CROMSwoosh_t *)(actor->track))->scaleS * g_texturedRibbonTextureCoordinateScale;
-    storage.scaleT = ((struct CROMSwoosh_t *)(actor->track))->scaleT * g_texturedRibbonTextureCoordinateScale;
+    storage.scaleS = track->scaleS * g_texturedRibbonTextureCoordinateScale;
+    storage.scaleT = track->scaleT * g_texturedRibbonTextureCoordinateScale;
     if (anim != 0) {
         storage.textureScaleS = 1 << (((struct Shared_AnimFrame *)(anim->frame))->shiftS + 5);
-        storage.textureScaleS = storage.textureScaleS * ((struct CROMSwoosh_t *)(actor->track))->textureScale - g_ribbonTextureCoordinateOffset;
+        storage.textureScaleS = storage.textureScaleS * track->textureScale - g_ribbonTextureCoordinateOffset;
         storage.textureScaleT = 1 << (((struct Shared_AnimFrame *)(anim->frame))->shiftT + 5);
         storage.step = g_ribbonInterpolationUnit / (storage.count - g_ribbonInterpolationUnit);
     }
@@ -550,7 +527,7 @@ void Fx_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera
     clock = ((RibbonClockNode *)(actor->clock));
     count = track->count;
     next = ((RibbonClockNode *)(clock->next));
-    frame = Fx_SelectAnimationFrame((AnimationFrameState *)actor, (AnimationFrameDefinition *)track, &info.count);
+    frame = Fx_SelectAnimationFrame(actor, (AnimationFrameDefinition *)track, &info.count);
     Textload_BindEffectFrame(model, frame, 0xFFFF, 0xFFFF, 0);
     R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)clock, R_INTERP_RIBBON, 1, (uint64_t)(uintptr_t)actor,
                                     (uintptr_t)&clock->matrix[g_lightingBufferIndex],
@@ -574,7 +551,7 @@ void Fx_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera
         Effect_SetOwner((uint64_t)(uintptr_t)clock);
         Effect_Check(Effect_DrawRibbon(first, vertices, &clock->matrix[g_lightingBufferIndex],
                                        &next->matrix[g_lightingBufferIndex], count,
-                                       ((struct CROMSwoosh_t *)(actor->track))->closed != 0));
+                                       track->closed != 0));
         clock = next;
         next = ((RibbonClockNode *)(clock->next));
     }

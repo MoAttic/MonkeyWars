@@ -68,14 +68,14 @@ void *Scene_ResolveFloorPolygon(void *triangle, CVector3 *position) {
 
 
 
-SceneDefinitionActorView *Scene_FindSwitchByDefinitionId(World *world, s32 id) {
+LevelActor *Scene_FindSwitchByDefinitionId(World *world, s32 id) {
     s32 i;
-    SceneDefinitionActorView *found = 0;
+    LevelActor *found = 0;
 
     for (i = 0; i < world->count; i++) {
-        if (((MenuActorInputView *)(((struct SceneDefinitionActorView *)(world->list[i]))->def))->input == id) {
+        if (((MenuActorInputView *)(((LevelActor *)(world->list[i]))->definition))->input == id) {
 #line 71
-            found = ((SceneDefinitionActorView *)(world->list[i]));
+            found = ((LevelActor *)(world->list[i]));
 #line 72
             break;
         }

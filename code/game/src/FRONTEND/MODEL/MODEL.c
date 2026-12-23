@@ -13,18 +13,18 @@
 
 extern s32 Scene_FindModelIdIndex(struct Shared_World *, s32);
 
-s32 Model_SetPreviewModel(struct RecordFrontendSetPreviewModel *record, s32 count) {
-    record->count = count;
-    record->handle = -1;
+s32 Model_SetPreviewModel(struct MenuModelItem *record, s32 count) {
+    record->unused = count;
+    record->model = -1;
     if (count > 0) {
-        record->handle = Scene_FindModelIdIndex(&g_world, count);
+        record->model = Scene_FindModelIdIndex(&g_world, count);
     }
-    return record->handle;
+    return record->model;
 }
 
-/* Returns the word at offset 0x0 of a record. */
-s32 Model_GetModelRecordCount(s32 *record) {
-    return ((struct RecordFrontendSetPreviewModel *)record)->count;
+/* Returns the count word of a model item. */
+s32 Model_GetModelRecordCount(struct MenuModelItem *record) {
+    return record->unused;
 }
 
 /* Stores a value into the word at offset 0xB8 of an object. */
@@ -39,8 +39,8 @@ void Model_SetPreviewRenderFlags(struct ObjectB8 *object, s32 value) {
 
 
 
-struct Triple Model_GetPreviewPosition(struct ModelPreviewPositionView *object) {
-    return object->vector;
+CVector3 Model_GetPreviewPosition(struct MenuModelItem *object) {
+    return object->position;
 }
 
 /* Stores a three-word vector passed by value into offset 0x10 of an object. */

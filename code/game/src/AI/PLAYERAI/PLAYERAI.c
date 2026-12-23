@@ -42,6 +42,7 @@
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/RESOURCELOADSTATE.H"
+#include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "FX/CONTPAD_INITCONTROLLERINPUT.H"
 #include "ACHIEVE/ACHIEVE.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -269,7 +270,7 @@ void Playerai_ApplyDamagePacket(SharedPlayer *attacker, void *damageState, struc
     s32 signedKillHistoryCursor;
     s32 hasSpecialSourceFlag;
     s32 clampedHealth;
-    struct Shared_ReactionSource *damageSource;
+    LevelActor *damageSource;
     SharedPlayer *damagedPlayer;
     SharedPlayer *creditedPlayer;
     u16 *sourceHandle;
@@ -283,16 +284,16 @@ void Playerai_ApplyDamagePacket(SharedPlayer *attacker, void *damageState, struc
     s32 *first_score_slot;
     s32 suicideTeam;
     u8 sourceKind;
-    struct Shared_ReactionObjectKind *interactionObject;
+    LevelActor *interactionObject;
     SharedPlayer *projectileOwner;
-    struct Shared_ReactionSource *reaction_source;
-    struct Shared_ReactionAttribution *attributionSource;
+    LevelActor *reaction_source;
+    LevelActor *attributionSource;
     SharedPlayer *attributed_actor;
     s32 projectile_present;
     Shared_PlayerSettingsRecord *victimKillStatistics;
     Shared_PlayerSettingsRecord *killerTeamStatistics;
     const Shared_Surface *sourceFlags;
-    struct Shared_ReactionObjectStatistics *actorStatisticsNode;
+    NavigationSearchNode *actorStatisticsNode;
 
     Shared_PlayerSettingsRecord *suicideStatistics;
     Shared_PlayerSettingsRecord *suicideScoreStatistics;
@@ -338,10 +339,10 @@ flag_done:
             kind = 32;
         }
         if (packet != 0) {
-            interactionObject = ((struct Shared_ReactionObjectKind *)(packet->sourceObject));
+            interactionObject = packet->sourceObject;
 #line 351
-            if ((interactionObject != 0) && (interactionObject->category == 2)) {
-                interactionType = interactionObject->type;
+            if ((interactionObject != 0) && (interactionObject->kind == 2)) {
+                interactionType = interactionObject->modelIndex;
                 if (interactionType == 1074) {
                     goto block_45;
                 }
@@ -420,13 +421,13 @@ block_47:
             Playerai_CreditDamageSource(damagedPlayer, packet);
             Player_ApplyPlayerDamage(damagedPlayer, attacker, packet->damage, packet->damageFlags, kind);
 
-            damageSource = ((struct Shared_ReactionSource *)(packet->sourceObject));
+            damageSource = packet->sourceObject;
 #line 432
             if (damageSource != 0) {
                 sourceKind = damageSource->kind;
                 if (sourceKind != 1) {
                     if (sourceKind == 2) {
-                        projectileOwner = ((SharedPlayer *)(damageSource->projectileOwner));
+                        projectileOwner = ((SharedPlayer *)(damageSource->owner));
 #line 437
                         reaction_source = damageSource;
                         if (projectileOwner != 0) {
@@ -438,14 +439,14 @@ block_47:
 #line 444
                                 }
                             }
-                            projectileType = reaction_source->type;
+                            projectileType = reaction_source->modelIndex;
                             if (((projectileType == 1003) || (projectileType == 1046)) && (wasAlive != 0) && (Playerai_IsPlayerInactive(damagedPlayer) != 0)) {
                                 specialHitStatistics = ((void *)(creditedPlayer->record));
 #line 449
                                 specialHitStatistics->rewardStatistic = (u16) (specialHitStatistics->rewardStatistic + 1);
                             }
                             facingSine = sinf(attacker->actor.yaw);
-                            sourceForwardProjection = ((damagedPlayer->actor.position0.x - reaction_source->positionX) * -facingSine) + ((damagedPlayer->actor.position0.z - reaction_source->positionZ) * -cosf(attacker->actor.yaw));
+                            sourceForwardProjection = ((damagedPlayer->actor.position0.x - reaction_source->position0.x) * -facingSine) + ((damagedPlayer->actor.position0.z - reaction_source->position0.z) * -cosf(attacker->actor.yaw));
                             if (sourceForwardProjection < g_playerDamageRearProjectionThreshold) {
 
                                 damagedPlayer->specialState = 1;
@@ -459,7 +460,7 @@ block_47:
                     }
                 } else {
                     if (damageSource->flags & 0x300000) {
-                        creditedPlayer = ((SharedPlayer *)(damageSource->player));
+                        creditedPlayer = ((SharedPlayer *)(damageSource->behavior.animation));
 #line 467
                     }
 block_69:
@@ -470,13 +471,13 @@ block_69:
             }
             if (creditedPlayer != 0) {
                 if (packet != 0) {
-                    attributionSource = ((struct Shared_ReactionAttribution *)(packet->sourceObject));
+                    attributionSource = packet->sourceObject;
 #line 477
                     projectile_present = attributionSource != 0;
                     do {
                       if (!projectile_present) { break; }
                       if (attributionSource->kind == 2) {
-                        hitCounterIndex = attributionSource->type;
+                        hitCounterIndex = attributionSource->modelIndex;
                         switch (hitCounterIndex) {
                             case 1028:
                             case 1039:
@@ -494,7 +495,7 @@ block_69:
                     }
                     } while (0);
                     if ((attributionSource != 0) && (attributionSource->kind == 1) && (attributionSource->flags & 0x300000)) {
-                        attributed_actor = ((SharedPlayer *)(attributionSource->creditedPlayer));
+                        attributed_actor = ((SharedPlayer *)(attributionSource->behavior.animation));
 #line 500
                         if (!(packet->damageFlags & 0x100000)) {
                             hitCounterIndex = attributed_actor->playerIndex;
@@ -509,9 +510,9 @@ block_87:
                 if (creditedPlayer != 0) {
 block_88:
                     if ((creditedPlayer != damagedPlayer) && (damagedPlayer->computerControlled != 0)) {
-                        ((((Shared_ReactionPlayerRecord *)(damagedPlayer->aiController))->lastAttacker) = (creditedPlayer));
+                        damagedPlayer->aiController->lastAttacker = creditedPlayer;
 #line 514
-                        ((Shared_ReactionPlayerRecord *)(damagedPlayer->aiController))->attackerMemoryTicks = 500;
+                        damagedPlayer->aiController->attackedTimer = 500;
 #line 515
                     }
                     if ((creditedPlayer != 0) && (damagedPlayer->health == 0)) {
@@ -587,12 +588,12 @@ block_88:
                                 victimDeathStatistics = ((void *)(damagedPlayer->record));
 #line 576
                                 victimDeathStatistics->unknown02 = (u16) (victimDeathStatistics->unknown02 + 1);
-                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, ((Shared_ReactionPlayerRecord *)(damagedPlayer->aiController))->searchNodeKey);
+                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, damagedPlayer->aiController->current);
 #line 578
-                                actorStatisticsNode->primaryReactionCount = (s32) (actorStatisticsNode->primaryReactionCount + 1);
-                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, ((Shared_ReactionPlayerRecord *)(creditedPlayer->aiController))->searchNodeKey);
+                                actorStatisticsNode->ticks = (s32) (actorStatisticsNode->ticks + 1);
+                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, creditedPlayer->aiController->current);
 #line 580
-                                actorStatisticsNode->secondaryReactionCount = (s32) (actorStatisticsNode->secondaryReactionCount + 1);
+                                actorStatisticsNode->delay = (s32) (actorStatisticsNode->delay + 1);
                                 if (((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->fragTagEnabled == 1) {
 #line 582
                                     if (g_matchRoundCounters.m_bFragTagOn != 0) {
@@ -684,7 +685,7 @@ reaction_statistics_done:
 
 extern void **Gobjinst_RequestAnimatedModelVariant(LevelActor *, s32);
 extern void Cache_UnlockResource(void *, void *);
-void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, void *animationContext, Draw *context)
+void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, void *animationContext, Lookup *context)
 {
     SharedPlayer *player;
     void **resource;
@@ -713,7 +714,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, void *animationContext, D
 #line 683
         else actor->team = (u8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 684
-        Geometry_DrawActorModelParts(((void **)(context->model)), player, ((void *)(actor->animationMatrices)), 1,
+        Geometry_DrawActorModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
 #line 685
                        &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
         g_menuModelFillEnabled = 0;
@@ -725,7 +726,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, void *animationContext, D
     if (player->health == 0) return;
     if (player->actor.type == g_fragTagModelId) return;
     if (player->fxFlags & 0x20) return;
-    { s32 weaponModel = ((WeaponInfo *)((void *)(g_weaponInfoByType[player->selectedWeapon])))->model;
+    { s32 weaponModel = g_weaponInfoByType[player->selectedWeapon]->fields.model;
     model = weaponModel - 1203;
     if (player->selectedWeapon >= 16) model = weaponModel - 1205; }
         goto weapon;
@@ -742,11 +743,11 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, void *animationContext, D
 #line 707
             else actor->team = (u8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 708
-            Geometry_DrawActorModelParts(((void **)(context->model)), player, ((void *)(actor->animationMatrices)), 1,
+            Geometry_DrawActorModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
 #line 709
                            &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
             if (0.0f < player->fxLevel) {
-                Geometry_DrawTintedModelParts(((void **)(context->model)), player, ((void *)(actor->animationMatrices)), 1,
+                Geometry_DrawTintedModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
 #line 712
                     &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass, player->fxColor[0],
                     player->fxColor[1], player->fxColor[2], (s32)player->fxLevel & 255);
@@ -760,7 +761,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, void *animationContext, D
     if (player->health == 0) return;
     if (player->actor.type == g_fragTagModelId) return;
     if (player->fxFlags & 0x20) return;
-    model = ((WeaponInfo *)((void *)(g_weaponInfoByType[player->selectedWeapon])))->model;
+    model = g_weaponInfoByType[player->selectedWeapon]->fields.model;
     model -= 1203;
     if (player->selectedWeapon >= 16) model -= 2;
 weapon:
@@ -912,10 +913,10 @@ void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
     if (effect == 1081 || effect == 1220 || effect == 1074 || effect == 1251 ||
         effect == 1049 || effect == 1235 || effect == 1061 || effect == 1226) aimPlayer->weapon.behavior.fireMode = 1;
     if (mode) {
-        WeaponInfo *table = ((void *)(g_weaponInfoByType[aimPlayer->selectedWeapon]));
+        WeaponRecord *table = g_weaponInfoByType[aimPlayer->selectedWeapon];
         void **gentries;
-        if (use_hd_actor_weapon_models(aimPlayer->computerControlled != 0, g_gameSession.players->active.count)) gentries=&table->weaponClass;
-        else gentries=table->computerClasses;
+        if (use_hd_actor_weapon_models(aimPlayer->computerControlled != 0, g_gameSession.players->active.count)) gentries=&table->classes.weaponClass;
+        else gentries=table->classes.computerClasses;
         if (containsFire(gentries,effect)) goto fire;
 #line 882
     }
@@ -1010,7 +1011,7 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
     s32 i;
     s32 j;
     s32 k;
-    struct WeaponInfo *weaponInfo;
+    WeaponRecord *weaponInfo;
     AiCharacterDefinition *definition;
     for (i = 6; i >= 0; i--) {
         actor->ammo[i] = 0;
@@ -1103,10 +1104,10 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
         actor->lastAction = actor->requestedWeapon;
     }
     if (game->local != 0) {
-        weaponInfo = ((void *)(g_weaponInfoByType[actor->requestedWeapon]));
-        actor->weapon.behavior.table = weaponInfo->animation;
-        weaponInfo = ((void *)(g_weaponInfoByType[actor->selectedWeapon]));
-        actor->weapon.behavior.actionTimer = weaponInfo->animationCount;
+        weaponInfo = g_weaponInfoByType[actor->requestedWeapon];
+        actor->weapon.behavior.table = weaponInfo->states;
+        weaponInfo = g_weaponInfoByType[actor->selectedWeapon];
+        actor->weapon.behavior.actionTimer = (s32)(intptr_t)weaponInfo->update;
     }
 }
 

@@ -6,7 +6,6 @@
 /* Measured 4-byte access at 0x48; storage view, complete object unknown. */
 
 /* Measured 4-byte access at 0x4C; storage view, complete object unknown. */
-struct Measured { unsigned char padding[76]; f32 value; };
 /* Measured 4-byte access at 0x50; storage view, complete object unknown. */
 
 #if defined(__has_include)

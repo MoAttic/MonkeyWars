@@ -1,5 +1,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ROUTE_CHASE_RECORDS.H"
+#include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/TRIPLE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -30,8 +31,8 @@
 
 extern Clip *Scene_GetPlatformRoute(PatrolRouteSet *set, s32 route);
 extern void *Scene_GetPlatformRoutePoint(PatrolRouteSet *set, s32 route, s32 pos);
-extern s32 Portal_FindNearestPointIndex(RoutePatrolNodes *list, void *id);
-extern void *Portal_GetGraphPoint(RoutePatrolNodes *list, s32 index);
+extern s32 Portal_FindNearestPointIndex(CNavData *list, void *id);
+extern void *Portal_GetGraphPoint(CNavData *list, s32 index);
 extern void *Scaled_GetControllerPosition(PatrolBot *bot);
 extern f32 Graphu64_GetPointDistance(void *a, void *b);
 extern void Nav_SteerAlongRoute(PatrolBot *bot);
@@ -42,7 +43,7 @@ void Nav_UpdatePatrolRoute(PatrolActor *actor)
 {
     PatrolBot *bot = ((PatrolBot *)(((SharedPlayer *)(actor->player))->aiController));
 #line 44
-    RoutePatrolNodes *nodes = &g_navigationGraph;
+    CNavData *nodes = &g_navigationGraph;
     void *pos;
     Clip *route;
 
@@ -75,7 +76,7 @@ void Nav_UpdatePatrolRoute(PatrolActor *actor)
     }
     if (bot->goal == -1) {
         if (bot->route == -2) {
-            bot->goal = Graphu64_NextRandom() % nodes->count;
+            bot->goal = Graphu64_NextRandom() % nodes->m_nNavNodes;
         } else {
             bot->goal = Portal_FindNearestPointIndex(nodes, Scene_GetPlatformRoutePoint(&g_world, bot->route, bot->routePos));
         }

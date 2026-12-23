@@ -13,7 +13,6 @@
 #include "COMMON/LEGACY_COLLISION_ACTOR.H"
 #include "COMMON/FIELD_VEC_B0.H"
 #include "COMMON/VECTOR4F.H"
-#include "SOUND/PLAYER_MOVEMENT_SCALAR_VIEW.H"
 #include "COMMON/WORLD.H"
 #include "INSTHDR/INSTHDR_GETACTORSHADOWRADIUS.H"
 #include "COMMON/PROPGEOMETRY.H"
@@ -125,10 +124,6 @@ typedef struct MeasureResource {
 } MeasureResource;
 /* The animation measure record of a model pack section: 20 + 2 = 22 bytes. */
 _Static_assert(sizeof(MeasureResource) == 22, "measure resource record");
-typedef struct MeasureModel {
-    char pad0[0x30];
-    void *resource;
-} MeasureModel;
 
 f32 InstHdr_GetActorReach(LevelActor *object) {
     MeasureDefinition *definition;
@@ -149,7 +144,7 @@ top:
         return definition->value18;
     default:
         if (object->kind == 2) {
-            return Menu_ExpandFloatHighWord(((MeasureResource *)(((MeasureModel *)(object->currentTrack.resource))->resource))->packedValue);
+            return Menu_ExpandFloatHighWord(((MeasureResource *)object->currentTrack.resource->resource)->packedValue);
         }
         return 0.0f;
     }
@@ -283,12 +278,12 @@ void *InstHdr_FindActorModelEntry(void *actorStorage) {
 f32 InstHdr_GetModelRecordValue20(void *actorStorage) {
     LevelActor *actor = (LevelActor *)actorStorage;
     Node75 *key = (Node75 *)(actor->model);
-    const struct PlayerMovementScalarView *entry;
+    const Shared_Surface *entry;
 
     if (key != NULL && (key->flags & 1)) {
-        entry = (const struct PlayerMovementScalarView *)Scene_GetModelRecordByIndexPointer(&g_world, (const u16 *)key);
+        entry = Scene_GetModelRecordByIndexPointer(&g_world, (const u16 *)key);
         if (entry != 0) {
-            return entry->scalar;
+            return entry->height;
         }
     }
     return 0.0f;
@@ -303,17 +298,17 @@ f32 InstHdr_GetActorTriangleTopOffset(void *actor) {
     f32 previousVertexHeight;
     f32 upperPairHeight;
     f32 highestVertexHeight;
-    void *groundTriangle;
-    groundTriangle = ((void *)((((LevelActor *)actor)->model)));
+    Node75 *groundTriangle;
+    groundTriangle = (Node75 *)(((LevelActor *)actor)->model);
 #line 325
-    upperPairHeight = (((struct PaddedFloatView *) (((s8 *)(((struct Node75 *) ((s8 *) groundTriangle))->cur))))->value);
+    upperPairHeight = ((CVector3 *)groundTriangle->cur)->y;
 #line 326
-    previousVertexHeight = (((struct PaddedFloatView *) (((s8 *)(((struct Node75 *) ((s8 *) groundTriangle))->prev))))->value);
+    previousVertexHeight = ((CVector3 *)groundTriangle->prev)->y;
 #line 327
     if (!(previousVertexHeight <= upperPairHeight)) {
         upperPairHeight = previousVertexHeight;
     }
-    highestVertexHeight = (((struct PaddedFloatView *) (((s8 *)(((struct Node75 *) ((s8 *) groundTriangle))->next))))->value);
+    highestVertexHeight = ((CVector3 *)groundTriangle->next)->y;
 #line 331
     if (!(upperPairHeight <= highestVertexHeight)) {
         highestVertexHeight = upperPairHeight;
@@ -325,17 +320,17 @@ f32 InstHdr_GetActorTriangleBottomOffset(void *actor) {
     f32 previousVertexHeight;
     f32 lowerPairHeight;
     f32 lowestVertexHeight;
-    void *groundTriangle;
-    groundTriangle = ((void *)((((LevelActor *)actor)->model)));
+    Node75 *groundTriangle;
+    groundTriangle = (Node75 *)(((LevelActor *)actor)->model);
 #line 343
-    lowerPairHeight = (((struct PaddedFloatView *) (((s8 *)(((struct Node75 *) ((s8 *) groundTriangle))->cur))))->value);
+    lowerPairHeight = ((CVector3 *)groundTriangle->cur)->y;
 #line 344
-    previousVertexHeight = (((struct PaddedFloatView *) (((s8 *)(((struct Node75 *) ((s8 *) groundTriangle))->prev))))->value);
+    previousVertexHeight = ((CVector3 *)groundTriangle->prev)->y;
 #line 345
     if (!(lowerPairHeight <= previousVertexHeight)) {
         lowerPairHeight = previousVertexHeight;
     }
-    lowestVertexHeight = (((struct PaddedFloatView *) (((s8 *)(((struct Node75 *) ((s8 *) groundTriangle))->next))))->value);
+    lowestVertexHeight = ((CVector3 *)groundTriangle->next)->y;
 #line 349
     if (!(lowestVertexHeight <= lowerPairHeight)) {
         lowestVertexHeight = lowerPairHeight;

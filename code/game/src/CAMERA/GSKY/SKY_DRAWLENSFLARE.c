@@ -174,19 +174,13 @@ void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 speci
  * a pointer to its state flags (0x80000 = flare lit) and the flare brightness (0..255). Unit-private view. */
 typedef struct FlareSource FlareSource;
 struct FlareSource {
-    char pad0[0x8];
     CVector3 position;
-    char pad14[0x5C - 0x14];
     s32 viewMask;
-    char pad60[0x118 - 0x60];
-    void *state;
-    char pad11C[0x198 - 0x11C];
+    s32 *state;
     f32 brightness;
-    char pad19C[0x1F4 - 0x19C];
-    void *next;
+    FlareSource *next;
 };
-typedef struct FlareSourceList { void *first; } FlareSourceList;
-extern FlareSourceList g_lensFlareSources;
+extern IntrusiveList g_lensFlareSources;
 extern void Graphu64_ProjectPoint(void *, void *, CVector3 *);
 
 /* Same body as Gsky_ProjectToScreen: project a world point through the view matrix to screen pixels. */
@@ -205,8 +199,8 @@ void Gsky_DrawObjectFlares(FlareActor *view) {
     f32 x, y;
     s32 mask = 8 << view->index;
 
-    for (source = ((FlareSource *)(g_lensFlareSources.first)); source != 0; source = ((FlareSource *)(source->next))) {
-        if ((source->viewMask & mask) && (*((s32 *)(source->state)) & 0x80000)) {
+    for (source = (FlareSource *)g_lensFlareSources.head; source != 0; source = source->next) {
+        if ((source->viewMask & mask) && (*source->state & 0x80000)) {
             ProjectToScreen(view, &source->position, &x, &y);
             Sky_DrawLensFlare(view, x, y, source->brightness * (1.0f / 255.0f), 0, 0);
         }

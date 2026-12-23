@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "MENU/OBJECT1C8.H"
+#include "MENU/MENU_BUILD_STATE.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/MENURECAT24.H"
@@ -18,8 +19,8 @@
 extern void Player_GetPlayerIndex(void *, SharedPlayer *);
 extern void Menu_OpenDialog(void *, void *, intptr_t, intptr_t, intptr_t);
 
-s32 Player_OpenPlayerDialog(void *unused, struct MenuItemOwnerLinkView *holder) {
-    SharedPlayer *owner = ((SharedPlayer *)(holder->owner));
+s32 Player_OpenPlayerDialog(void *unused, MenuBuildState *holder) {
+    SharedPlayer *owner = holder->selectionPlayer;
 #line 22
 
     Player_GetPlayerIndex(&g_gameSession.menu[0], owner);

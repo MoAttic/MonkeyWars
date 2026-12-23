@@ -92,7 +92,7 @@ case_1:
         Portal_UpdateHeldActionBurst(state, (char *)&g_actorBehaviorActionConfigs[type] + mode * ((char *)&((AiConfig *)0)->alternateDelayBase - (char *)0));
         goto dispatched;
 case_2:
-        ((CountedEffectActionState *)state)->actionFlagFrames = 1;
+        ((AiController *)state)->actionFlagFrames = 1;
         goto dispatched;
 case_3:
         Portal_UpdateAlternatingActionBursts(state, &g_actorBehaviorActionConfigs[type]);
@@ -107,10 +107,10 @@ case_7:
 case_8:
 dispatched:
 
-    if (((CountedEffectActionState *)state)->actionFlagFrames > 0) {
+    if (((AiController *)state)->actionFlagFrames > 0) {
         ((SharedPlayer *)(*(void **)state))->actionFlags |= 0x4000;
         ((SharedPlayer *)(*(void **)state))->inputFlags |= 0x4000;
-        ((CountedEffectActionState *)state)->actionFlagFrames -= 1;
+        ((AiController *)state)->actionFlagFrames -= 1;
     }
 }
 
@@ -194,50 +194,50 @@ void Portal_UpdateAlternatingActionBursts(AiController *controller, AiConfig *ai
     }
 }
 
-void Portal_UpdateCountedEffectAction(CountedEffectActionState *controller, CountedEffectActionConfig *config) {
+void Portal_UpdateCountedEffectAction(AiController *controller, AiConfig *config) {
     s32 count;
-    char *target;
+    SharedPlayer *target;
     CVector3 pos;
     f32 range;
     f32 scale;
 
-    if (controller->phaseCountdown > 0) {
+    if (controller->actionDelay > 0) {
         scale = g_timedActionWaitRandomScale;
-        controller->waitTimer = config->firstWaitBase;
-        controller->waitTimer =
-            (f32) controller->waitTimer
-            + Graphu64_RandomFloat(scale) * (f32) config->firstWaitSpread;
-        controller->phaseCountdown -= 1;
+        controller->actionDuration = config->primaryDurationBase;
+        controller->actionDuration =
+            (f32) controller->actionDuration
+            + Graphu64_RandomFloat(scale) * (f32) config->primaryDurationSpread;
+        controller->actionDelay -= 1;
         return;
     }
-    if (controller->phaseCountdown == 0) {
-        count = Particle_CountOwnerListOneEffects(&g_world.batchSlotPool, ((void *)(*(void **)controller)));
+    if (controller->actionDelay == 0) {
+        count = Particle_CountOwnerListOneEffects(&g_world.batchSlotPool, controller->player);
         if (count == 3) {
-            controller->waitTimer = count;
+            controller->actionDuration = count;
         }
-        if (count < controller->waitTimer) {
-            controller->effectCountShortfallFlag = 1;
+        if (count < controller->actionDuration) {
+            controller->fireRequested = 1;
             return;
         }
-        controller->phaseCountdown = -1;
+        controller->actionDelay = -1;
         scale = g_alternatingActionWaitRandomScale;
-        controller->waitTimer = config->secondWaitBase;
-        controller->waitTimer =
-            (f32) controller->waitTimer
-            + Graphu64_RandomFloat(scale) * (f32) config->secondWaitSpread;
+        controller->actionDuration = config->alternateDurationBase;
+        controller->actionDuration =
+            (f32) controller->actionDuration
+            + Graphu64_RandomFloat(scale) * (f32) config->alternateDurationSpread;
         return;
     }
-    controller->waitTimer -= 1;
-    target = ((char *)((((struct ActionTargetPlayerView *)(controller->targetView)))->player));
+    controller->actionDuration -= 1;
+    target = controller->target;
 #line 223
-    Particle_AverageOwnerEffectPositions(&g_world.batchSlotPool, *(void **)controller, &pos);
+    Particle_AverageOwnerEffectPositions(&g_world.batchSlotPool, controller->player, &pos);
 #line 224
     range = g_alternatingActionTargetRange;
-    pos.y = ((SharedPlayer *)target)->actor.position0.y;
-    if (Graphu64_GetSquaredDistance(&pos, &((SharedPlayer *)(target))->actor.position0) < range) {
-        controller->waitTimer = 0;
+    pos.y = target->actor.position0.y;
+    if (Graphu64_GetSquaredDistance(&pos, &target->actor.position0) < range) {
+        controller->actionDuration = 0;
     }
-    if (controller->waitTimer == 0) {
+    if (controller->actionDuration == 0) {
         controller->actionFlagFrames = 1;
         Portal_InitializeRandomActionSettings(controller, config);
     }

@@ -14,7 +14,7 @@ typedef struct MenuBuildItem {
     u32 parameter;
 } MenuBuildItem;
 /* The definition a menu is built from: its item table and count, an optional setup callback and its
-   screen position (unit view of struct Dialog). */
+   screen position. */
 typedef struct MenuBuildDefinition {
     void *items;
     s16 count;

@@ -3,6 +3,7 @@
 #include "COMMON/MENURECAT20V1.H"
 #include "MULTI/SETUP_SETUPNAMESPINNER.H"
 #include "COMMON/ITEMRECAT20V1.H"
+#include "MENU/MENU_BUILD_STATE.H"
 #include "stddef.h"
 #include "TYPES.H"
 #include "MULTI/SETUP_COMPAREBYTESEQUENCE.H"
@@ -17,17 +18,17 @@
 
 extern s32 Player_GetPlayerIndex(void *,void *);
 
-s32 Setup_AppendNameCharacter(TextEntryBufferView *textEntry, MenuRules *menuRules) {
+s32 Setup_AppendNameCharacter(MenuBuildEntry *textEntry, MenuRules *menuRules) {
  s32 value; s32 count; s32 index=Player_GetPlayerIndex(&g_gameSession.menu[0],menuRules->player);
  g_multiplayerNameEntryStates[index].timer=0;
  if(g_multiplayerNameEntryStates[index].count == 8) return 0;
  {
  g_multiplayerNameEntryStates[index].text[g_multiplayerNameEntryStates[index].value]=
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-     *((u8 *)(*((void **)(textEntry->textBuffer))));
+     *((u8 *)(*((void **)(textEntry->resource))));
 #line 29
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)
-     *textEntry->textBuffer[g_gameSettings.language];
+     *((u8 **)(textEntry->resource))[g_gameSettings.language];
 #endif
  value=g_multiplayerNameEntryStates[index].value+1;
  count=g_multiplayerNameEntryStates[index].count+1;

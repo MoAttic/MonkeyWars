@@ -345,12 +345,12 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, void *source, void *owner, s32 
                         }
                         Graphu64_ConvertMatrixToFloat(&mtx, &particleSource->mtx[g_lightingBufferIndex]);
                         scale = 0.09765625f;
-                        if (((struct EffectActorModel *)(particleSource->desc))->scaleModeFlag != 0) {
+                        if (particleSource->desc->rangeModeFlag != 0) {
 #line 321
                             scale = 2.857143f;
                         }
                         ScaleMatrixLocal(&mtx, scale, scale, scale);
-                        if (((struct EffectActorModel *)(particleSource->desc))->flags & 8) {
+                        if (particleSource->desc->flags & 8) {
 #line 325
                             TranslateMatrix(&mtx, 0.0f, -particleSource->size.y * particleSource->size.z, 0.0f);
                         }

@@ -11,22 +11,17 @@
  */
 typedef struct Frame Frame;
 struct Frame {
-    char pad0[0x8];
     f32 thirdScalar; /* 0x008 */
     f32 fourthScalar; /* 0x00C */
     f32 secondScalar; /* 0x010 */
     CVector3 direction; /* 0x014: SetFrameDirection */
     OSScTask_s reservedTask; /* 0x020 */
-    char pad088[0x68];
     OSScMsg reservedDone; /* 0x0F0 */
     void * colorImage; /* 0x110 */
     u32 resourceSlot; /* 0x114 */
-    char pad118[0xC];
     u32 ticks; /* 0x124: retrace count when the frame was built */
-    char pad128[4];
     Frame * previous; /* 0x12C */
     Frame * next; /* 0x130 */
-    char pad134[0xC];
 };
 /* The frame ring at the start of the game session g_gameSession. */
 typedef struct Display Display;

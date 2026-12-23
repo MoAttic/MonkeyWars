@@ -10,15 +10,12 @@
 #include "COMMON/OBJB.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 
-struct ObjB;
 extern CachedResource *Cache_RequestPairedResource(s32, s32, CachedResource *, CachedResource *, s32, void *, void *, void *, s32);
 extern s32 GetDirectoryEntry(s32 *, s32, s32);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
 #include "RENDER/GEOMETRY_MODEL.H"
-void Simpinst_RegisterModelVariantResources(struct ObjB *object, void *unused) {
-    void *memory = object;
-    ResourceObject23 *obj = memory;
+void Simpinst_RegisterModelVariantResources(StaticObject *obj, void *unused) {
     void *header;
     s32 *table;
     void **resource;
@@ -26,26 +23,26 @@ void Simpinst_RegisterModelVariantResources(struct ObjB *object, void *unused) {
     CachedResource *block;
     s32 key;
     s32 index;
-    index = obj->type;
-    if (index != obj->loadedType) {
-        resource = Cache_RequestResource(0, obj->model, obj->model, 24, 0, 0, 0, g_simpObjectIndexText, 1);
+    index = obj->model;
+    if (index != obj->animation) {
+        resource = Cache_RequestResource(0, obj->animationKey, obj->animationKey, 24, 0, 0, 0, g_simpObjectIndexText, 1);
         if (resource != 0) {
-            key = GetDirectoryEntry(((s32 *)(*(void **)resource)), obj->model, 1);
+            key = GetDirectoryEntry(((s32 *)(*(void **)resource)), obj->animationKey, 1);
 #line 34
             Cache_ReleaseResource(0, resource);
             found = Cache_RequestWordCountedResource(0, &header, key, g_simpModelsIndexText, 1);
             if (found != 0) {
                 table = header;
                 const uint32_t variant = (uint32_t)(index % table[0]);
-                obj->resourceName = LocatePackSection(table, key, (s32)variant, &obj->resourceSize);
-                Geometry_ModelKeyRegisterIndexedVariant((uint32_t)obj->resourceName, obj->model, variant);
-                obj->loadedType = index;
+                obj->resource = LocatePackSection(table, key, (s32)variant, &obj->resourceSize);
+                Geometry_ModelKeyRegisterIndexedVariant((uint32_t)obj->resource, obj->animationKey, variant);
+                obj->animation = index;
                 Cache_ReleaseResource(0, found);
             }
         }
     }
-    if (obj->resourceName != 0) {
-        resource = Cache_RequestResource(0, obj->resourceName, obj->resourceName, obj->resourceSize, 0, 0, &Geometry_ExpandModelWithSentinel, g_simpModelText, 0);
+    if (obj->resource != 0) {
+        resource = Cache_RequestResource(0, obj->resource, obj->resource, obj->resourceSize, 0, 0, &Geometry_ExpandModelWithSentinel, g_simpModelText, 0);
     } else {
         resource = 0;
     }

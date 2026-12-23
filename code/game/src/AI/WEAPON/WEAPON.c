@@ -206,7 +206,7 @@ void Weapon_InitializeChargeForWeaponFive(SharedPlayer *actorView, struct Dest *
     weaponOwner = ((SharedPlayer *)(((LevelActor *)actorView)->behavior.animation));
 #line 200
     idx = weaponOwner->selectedWeapon;
-    fireState->chargeReserve = ((WeaponInfo *)((void *)(g_weaponInfoByType[idx])))->chargeRate * g_weaponFiveChargeRateScale;
+    fireState->chargeReserve = g_weaponInfoByType[idx]->chargeRate * g_weaponFiveChargeRateScale;
     if ((weaponOwner->selectedWeapon == 5) && (weaponOwner->startupSoundNode == 0)) {
         Playerai_StartSecondaryAttachedSound(weaponOwner, 1130);
     }
@@ -380,7 +380,7 @@ void Weapon_InitializeChargeForWeaponEight(SharedPlayer *actorView, struct Dest 
     weaponOwner = ((void *)(((LevelActor *)actorView)->behavior.animation));
 #line 359
     idx = ((SharedPlayer *)weaponOwner)->selectedWeapon;
-    fireState->chargeReserve = ((WeaponInfo *)((void *)(g_weaponInfoByType[idx])))->chargeRate * g_weaponEightChargeRateScale[0];
+    fireState->chargeReserve = g_weaponInfoByType[idx]->chargeRate * g_weaponEightChargeRateScale[0];
     if ((((SharedPlayer *)weaponOwner)->selectedWeapon == 8) && (((SharedPlayer *)weaponOwner)->startupSoundNode == 0)) {
         Playerai_StartSecondaryAttachedSound(weaponOwner, 2620);
     }
@@ -497,7 +497,7 @@ void Weapon_ApplyScaledSideYaw(void *obj, Event *event) {
     }
 }
 
-void Weapon_UpdateNormalFireAction(void *actor, WeaponNormalFireActionView *attack) {
+void Weapon_UpdateNormalFireAction(void *actor, struct Dest *attack) {
     char *o = (char *) actor;
     void *weaponOwner;
     s16 idx;
@@ -511,7 +511,7 @@ void Weapon_UpdateNormalFireAction(void *actor, WeaponNormalFireActionView *atta
     if (Player_HasAmmoForMode(weaponOwner, ((SharedPlayer *)weaponOwner)->selectedWeapon) == 0) {
         ((SharedPlayer *)weaponOwner)->requestedWeapon = Weaponai_FindNextUsableWeapon(weaponOwner);
     } else {
-        attack->fireRequestFlag = 1;
+        ((LevelActor *)actor)->eventCount = 1;
         if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !(((SharedPlayer *)o)->actor.flags & 0x400)) {
             Actor_RequestActorState(actor, attack, action);
         }
@@ -540,7 +540,7 @@ void Weapon_InitializeChargeAndStartupCues(SharedPlayer *actorView, struct Dest 
 #line 505
     index = weaponOwner->selectedWeapon;
     fireState->chargeReserve =
-        ((WeaponInfo *)((void *)(g_weaponInfoByType[index])))->chargeRate *
+        g_weaponInfoByType[index]->chargeRate *
         g_weaponStartupChargeRateScale;
     if ((weaponOwner->selectedWeapon == 8) &&
         (weaponOwner->startupSoundNode == 0)) {
@@ -607,7 +607,7 @@ void Weapon_EnterChargeStateWithCues(SharedPlayer *actor, struct Dest *fireState
 #line 568
         index = ((SharedPlayer *)weaponOwner)->selectedWeapon;
         fireState->chargeReserve =
-            ((WeaponInfo *)((void *)(g_weaponInfoByType[index])))->chargeRate *
+            g_weaponInfoByType[index]->chargeRate *
             g_weaponChargeEntryCueAndRate[1];
         if ((((SharedPlayer *)weaponOwner)->selectedWeapon == 8) &&
             (((SharedPlayer *)weaponOwner)->startupSoundNode == 0)) {

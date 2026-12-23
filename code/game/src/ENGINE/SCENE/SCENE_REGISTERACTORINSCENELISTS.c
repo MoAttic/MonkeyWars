@@ -189,14 +189,14 @@ void Scene_SampleWorldLighting(Shared_World *world, CVector3 *position, Shared_P
 
 
 
-SceneDefinitionActorView *Scene_FindTypeFourteenActorByDefinitionId(SceneTypeFourteenActorListView *world, s32 id) {
+LevelActor *Scene_FindTypeFourteenActorByDefinitionId(Shared_World *world, s32 id) {
     s32 i;
-    SceneDefinitionActorView *found = 0;
+    LevelActor *found = 0;
 
     for (i = 0; i < world->count; i++) {
-        if (((MenuActorInputView *)(((struct SceneDefinitionActorView *)(world->list[i]))->def))->input == id) {
+        if (((MenuActorInputView *)(((LevelActor *)(world->objects[i]))->definition))->input == id) {
 #line 183
-            found = ((SceneDefinitionActorView *)(world->list[i]));
+            found = ((LevelActor *)(world->objects[i]));
 #line 184
             break;
         }
@@ -214,7 +214,7 @@ SceneDefinitionActorView *Scene_FindTypeFourteenActorByDefinitionId(SceneTypeFou
 
 extern SharedPlayer *Playerai_GetFirstPlayer(void *list);
 
-SharedPlayer *Scene_FindNearestObjectToFirstPlayer(ScenePlayerObjectListView *world) {
+SharedPlayer *Scene_FindNearestObjectToFirstPlayer(Shared_World *world) {
     CVector3 delta;
     SharedPlayer *player;
     SharedPlayer *object;
@@ -251,82 +251,82 @@ extern void Gobjinst_RotatePoseMatrixBuffers(LevelActor *object);
 extern s32 InstHdr_CanActorReceiveInteraction(LevelActor *object);
 extern s32 InstHdr_HasEnabledMotionHooks(LevelActor *object);
 
-void Scene_RegisterActorInSceneLists(SceneActorCategoryListsView *world, LevelActor *object) {
+void Scene_RegisterActorInSceneLists(Shared_World *world, LevelActor *object) {
     Gobjinst_RotatePoseMatrixBuffers(object);
     if (InstHdr_CanActorReceiveInteraction(object) != 0) {
-        s32 n = world->countA;
+        s32 n = world->interactiveCount;
         if (n != 512) {
-            ((world->listA[n]) = (object));
+            ((world->interactive[n]) = (object));
 #line 248
-            world->countA = n + 1;
+            world->interactiveCount = n + 1;
         }
     }
     if (InstHdr_HasEnabledMotionHooks(object) != 0) {
-        s32 n = world->countB;
+        s32 n = world->moverCount;
         if (n != 128) {
-            ((world->listB[n]) = (object));
+            ((world->movers[n]) = (object));
 #line 255
-            world->countB = n + 1;
+            world->moverCount = n + 1;
         }
     }
     {
-        s32 n = world->countAll;
+        s32 n = world->registeredCount;
         if (n < 128) {
-            ((world->all[n]) = (object));
+            ((world->registered[n]) = (object));
 #line 262
-            world->countAll = n + 1;
+            world->registeredCount = n + 1;
         }
     }
     {
-        s32 n = world->countType1;
+        s32 n = world->kind1Count;
         if (n < 64 && ((struct MemoryUsageStats *)(object->definition))->value == 1) {
 #line 268
-            ((world->type1[n]) = (object));
+            ((world->kind1[n]) = (object));
 #line 269
             /* the original's sb at 0x23E: bits 15..8 of the word at 0x23C, whatever the host's byte order */
-            object->behavior.actionReady = (object->behavior.actionReady & ~0xFF00) | ((u8)world->countType1++ << 8);
+            object->behavior.actionReady = (object->behavior.actionReady & ~0xFF00) | ((u8)world->kind1Count++ << 8);
         }
     }
     {
-        s32 n = world->countFlagged;
+        s32 n = world->flaggedCount;
         if (n < 32 && (object->flags & 2)) {
             ((world->flagged[n]) = (object));
 #line 277
-            world->countFlagged = n + 1;
+            world->flaggedCount = n + 1;
         }
     }
     {
-        s32 n = world->countType5;
+        s32 n = world->kind5Count;
         if (n < 16 && ((struct MemoryUsageStats *)(object->definition))->value == 5) {
 #line 283
-            ((world->type5[n]) = (object));
+            ((world->kind5[n]) = (object));
 #line 284
-            world->countType5 = n + 1;
+            world->kind5Count = n + 1;
         }
     }
     {
-        s32 n = world->count64F;
+        s32 n = world->model64FCount;
         if (n < 32 && object->type == 1615) {
             ((world->model64F[n]) = (object));
 #line 291
-            world->count64F = n + 1;
+            world->model64FCount = n + 1;
         }
     }
     if (object->type == 1613) {
-        s32 n = world->count64D;
+        s32 n = world->model64DCount;
         if (n < 4) {
             ((world->model64D[n]) = (object));
 #line 298
-            world->count64D = n + 1;
+            world->model64DCount = n + 1;
         }
     }
 }
 
 /* Returns the nearest other object matching the optional team, kind and active filters, by squared distance. */
-SceneNearestActorView *Scene_FindNearestMatchingActor(WorldSceneFindNearestMatchingActor *world, SceneNearestActorView *self, s32 team, s32 kind, s32 activeOnly) {
+LevelActor *Scene_FindNearestMatchingActor(Shared_World *world, LevelActor *self, s32 team, s32 kind, s32 activeOnly) {
     s32 i;
-    SceneNearestActorView *obj;
-    SceneNearestActorView *best;
+    LevelActor *obj;
+    LevelActor *best;
     f32 min;
     f32 dx, dy, dz, distSq;
 
@@ -334,27 +334,27 @@ SceneNearestActorView *Scene_FindNearestMatchingActor(WorldSceneFindNearestMatch
 
     i = 0;
     min = 3.4028235e38f;
-    count = world->count;
+    count = world->actorCount;
     best = 0;
     for (; i < count; i++) {
-        obj = &((struct LevelActor *)(world->objects))[i];
+        obj = &((LevelActor *)(world->actors))[i];
 #line 319
         if (obj == self) {
             continue;
         }
-        if (team != -1 && obj->team != team) {
+        if (team != -1 && obj->type != team) {
             continue;
         }
-        if (kind != -1 && *((s32 *)(obj->kind)) != kind) {
+        if (kind != -1 && *((s32 *)(obj->definition)) != kind) {
 #line 326
             continue;
         }
-        if (activeOnly && obj->active == 0) {
+        if (activeOnly && obj->behavior.maxHealth == 0) {
             continue;
         }
-        dx = self->x - obj->x;
-        dy = self->y - obj->y;
-        dz = self->z - obj->z;
+        dx = self->position0.x - obj->position0.x;
+        dy = self->position0.y - obj->position0.y;
+        dz = self->position0.z - obj->position0.z;
         distSq = dx * dx + dy * dy + dz * dz;
         if (distSq < min) {
             min = distSq;
@@ -370,31 +370,29 @@ SceneNearestActorView *Scene_FindNearestMatchingActor(WorldSceneFindNearestMatch
 
 
 
-struct ScenePositionEntry *Scene_FindNearestListedEntry(struct SceneListedEntryOwnerView *owner, struct ScenePositionEntry *pos) {
+LevelActor *Scene_FindNearestListedEntry(Shared_World *owner, LevelActor *pos) {
     s32 i;
-    struct ScenePositionEntry *best;
+    LevelActor *best;
     f32 min;
-    struct ScenePositionEntry **entries;
     f32 dx, dy, dz, distSq;
-    struct ScenePositionEntry *e;
+    LevelActor *e;
     s32 n;
-    struct ScenePositionEntry **p;
 
     i = 0;
     best = 0;
     min = (3.4028234663852886e+38f);
-    n = owner->count;
+    n = owner->model64FCount;
     {
-        void **gentries = owner->entries;
+        void **gentries = owner->model64F;
         if (i < n) {
             void **gp = gentries;
             do {
-                e = ((struct ScenePositionEntry *)(*gp));
-                dx = pos->x - e->x;
+                e = ((LevelActor *)(*gp));
+                dx = pos->position0.x - e->position0.x;
                 dx = dx * dx;
-                dy = pos->y - e->y;
+                dy = pos->position0.y - e->position0.y;
                 dy = dy * dy;
-                dz = pos->z - e->z;
+                dz = pos->position0.z - e->position0.z;
                 dz = dz * dz;
                 distSq = (dx + dy) + dz;
                 if (distSq < min) {
@@ -417,17 +415,16 @@ struct ScenePositionEntry *Scene_FindNearestListedEntry(struct SceneListedEntryO
 
 
 
-LevelActor *Scene_ResolveActorLinkGroup(SceneActorLinkGroupView *obj, int id) {
+LevelActor *Scene_ResolveActorLinkGroup(Shared_World *obj, int id) {
     int i;
     LevelActor *found;
     int count;
-    LevelActor **list;
 
     i = 0;
     found = 0;
-    count = obj->count;
+    count = obj->registeredCount;
     {
-        void **glist = obj->actors;
+        void **glist = obj->registered;
         for (; i < count; i++) {
             LevelActor *a = ((LevelActor *)(glist[i]));
             if ((intptr_t)a->behavior.animation == id) {

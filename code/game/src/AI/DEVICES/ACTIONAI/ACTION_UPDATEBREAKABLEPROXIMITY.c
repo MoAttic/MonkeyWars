@@ -182,10 +182,6 @@ extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 
 /* Supplies the nonnegative blend remaining after the incoming strength is
  * scaled, then applies the actor animation using the original lookup. */
-struct ActionFadeInput {
-    char pad0[0x40];
-    f32 strength;
-};
 
 extern void Gobjinst_DrawActorModelWithViewEffects(FadedActorRenderView *, void *, Lookup *);
 
@@ -345,7 +341,7 @@ void Actionai_DisableTrigger(Trigger *trigger) {
 }
 
 void Actionai_DrawFadedActor(FadedActorRenderView *actor, struct ActionFadeInput *input, Lookup *lookup) {
-    f32 remaining = k_actionFadeMaximum - input->strength * k_actionFadeStrengthScale;
+    f32 remaining = k_actionFadeMaximum - ((LevelActor *)input)->floorHeight * k_actionFadeStrengthScale;
     g_menuModelFillEnabled = 1;
     if (remaining < 0.0f) {
         remaining = 0.0f;

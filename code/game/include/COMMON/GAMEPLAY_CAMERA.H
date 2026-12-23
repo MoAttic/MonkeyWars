@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_GAMEPLAY_CAMERA_H
 #define COMMON_GAMEPLAY_CAMERA_H
+#include <stddef.h>
 #include "TYPES.H"
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/SCENE_EFFECT_POOL.H"
@@ -28,7 +29,7 @@ struct Lights {
     s8 light0DirX; /* +0x8: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     s8 light0DirY; /* +0x9: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     s8 light0DirZ; /* +0xA: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char padB[0x5];
+    s8 light0Gap[5]; /* +0xB: the light record is read by byte offset, light 1 starts at +0x10 */
     s8 light1R; /* +0x10: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     u8 light1G; /* +0x11: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     s8 light1B; /* +0x12: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
@@ -40,8 +41,10 @@ struct Lights {
     s8 light1DirX; /* +0x18: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     s8 light1DirY; /* +0x19: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     s8 light1DirZ; /* +0x1A: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char pad1B[0x5];
+    s8 light1Gap[5]; /* +0x1B */
 };
+_Static_assert(offsetof(struct Lights, light1R) == 0x10, "camera light record");
+_Static_assert(sizeof(struct Lights) == 0x20, "camera light record");
 
 
 

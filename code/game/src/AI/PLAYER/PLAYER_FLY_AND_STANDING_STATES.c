@@ -46,7 +46,7 @@ extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *);
 
 static inline s32 try_jump(SharedPlayer *player, LevelActor *body) {
     if (player->zoomed == 0 && !(11.25f < player->jumpDelay) && !(body->motionState & 0xC0000)
-        && (((LinkedWorldFlagsView *)(body->definition))->flags & 2) && (player->actionFlags & 0x10) && player->jumpCooldown <= 0.0f) {
+        && (((ActorDefinitionHeader *)(body->definition))->flags & 2) && (player->actionFlags & 0x10) && player->jumpCooldown <= 0.0f) {
         Player_SetPlayerState(player, body, 5);
         return 1;
     }

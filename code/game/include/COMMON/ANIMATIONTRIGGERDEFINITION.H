@@ -41,7 +41,7 @@ extern void MovingAI_ChooseTriggerDelay(void *levelActor, void *actorMotionState
 struct ActionInfo;
 struct ActionInfo {
     s32 flags;
-    char pad4[4];
+    s32 reserved4;
     s16 duration;
 };
 

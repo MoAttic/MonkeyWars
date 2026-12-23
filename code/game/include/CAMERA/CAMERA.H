@@ -12,7 +12,6 @@ extern void Camera_UpdateScreenMessages(struct ScreenMessageOwner*owner, Gamepla
 extern ViewFlags g_cameraRenderFlagState;
 extern void Scene_DrawVisibleInstances(char*, char*);
 extern void Camera_AccumulateDistanceScaledShake(CShake *shake, CVector3 position, CVector3 *out);
-extern void Camera_AdvanceOverlayFade(Overlay *overlay);
 extern void Camera_DrawViewportOverlays(GameplayCamera *entity);
 extern void Camera_AnimateViewColorsAndLight(GameplayCamera *actor);
 extern void Camera_BlendEnvironmentColors(GameplayCamera *self);

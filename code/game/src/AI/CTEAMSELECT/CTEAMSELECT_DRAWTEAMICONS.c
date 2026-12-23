@@ -91,11 +91,11 @@ void Cteamselect_DrawTeamIcons(struct TeamMenu *menu, TeamMenuIconView *items, s
 
 /* Returns the cardinal team-menu slot, or -1 inside the deadzone/diagonals. */
 s32 Cteamselect_GetFourWayStickSlot(void *object) {
-    StickPlayer *player = object;
-    StickInput *input = ((StickInput *)(player->input));
+    SharedPlayer *player = object;
+    ControllerProfile *input = player->controller;
 #line 89
-    s8 x = input->x;
-    s8 y = input->y;
+    s8 x = input->previousStickX;
+    s8 y = input->previousStickY;
     if (x*x + y*y < 3600) return -1;
     if (((f32)(((f32)x < 0.0f ? -x : x) - ((f32)y < 0.0f ? -y : y)) < 0.0f ? -(((f32)x < 0.0f ? -x : x) - ((f32)y < 0.0f ? -y : y)) : (((f32)x < 0.0f ? -x : x) - ((f32)y < 0.0f ? -y : y))) < 46 && x && y) goto diagonal;
 

@@ -6,12 +6,6 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
-struct Target;
-struct Target {
-    u8 kind;
-    char pad1[3];
-    u16 type;
-};
 
 struct Vec4s;
 typedef struct Vec4s Vec4s;
@@ -35,11 +29,8 @@ struct Profile;
 struct Record;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
-
-struct ActorEventsSpawnRiderImpactEffect;
 
 struct ResourceManagerState;
 struct Triple;
@@ -61,9 +52,6 @@ typedef struct s_CEventValueFormat7a CEventValueFormat7a;
 extern float k_damageDefaultScale;
 
 
-
-struct ActorEventsSpawnRiderImpactEffect;
-typedef struct ActorEventsSpawnRiderImpactEffect ActorEventsSpawnRiderImpactEffect;
 
 struct Carrier;
 
@@ -99,9 +87,6 @@ struct NodeEventsStartCameraFadeAtPoint;
 typedef struct NodeEventsStartCameraFadeAtPoint NodeEventsStartCameraFadeAtPoint;
 
 extern float k_weaponHitHeightScale;
-
-struct Target;
-typedef struct Target Target;
 
 
 

@@ -16,17 +16,8 @@ struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
-struct MenuCMenuProfileUpdatePlayerAnimationChoice;
-struct MenuCMenuProfileUpdatePlayerAnimationChoice {
-    char pad[0x1C];
-    void *player;
-#line 48
-    void *input;
-};
-
 
 
 struct PlayerProfileMenuContext;
@@ -43,12 +34,6 @@ struct PlayerProfileMenuContext {
 };
 
 
-struct GameSpeedMenuValue;
-struct GameSpeedMenuValue {
-    unsigned char padding_0[32];
-    void *input;
-};
-
 struct PlayerDialogMenuContext;
 struct PlayerDialogMenuContext {
     char pad0[0x1C];
@@ -60,44 +45,9 @@ struct PlayerDialogMenuContext {
 
 extern float g_profileGameSpeedWrapLimit;
 
-struct ProfileModeMenuContext;
-typedef struct ProfileModeMenuContext ProfileModeMenuContext;
-
 struct PlayerDialogMenuContext;
 typedef struct PlayerDialogMenuContext PlayerDialogMenuContext;
 
-
-struct Shared_PakMenu;
-
-
-struct ProfileOptions;
-struct ProfileOptions {
-    u8 pad0[0x7B];
-    s8 profileMode;
-};
-
-struct ProfileOptions;
-struct ProfileModeMenuContext;
-struct ProfileModeMenuContext {
-    u8 pad0[0x1C];
-    void *selectionPlayer;
-#line 128
-};
-
-
-
-
-
-
-struct MenuCMenuProfileUpdatePlayerAnimationChoice;
-typedef struct MenuCMenuProfileUpdatePlayerAnimationChoice MenuCMenuProfileUpdatePlayerAnimationChoice;
-
-
-
-
-
-struct ProfileOptions;
-typedef struct ProfileOptions ProfileOptions;
 
 #if defined(__has_include)
 #endif

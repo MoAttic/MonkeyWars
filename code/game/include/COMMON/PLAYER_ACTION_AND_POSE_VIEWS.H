@@ -20,9 +20,6 @@ struct WeaponChargeAmmunitionView {
     short ammunition;
 };
 
-struct Marker;
-typedef struct Marker Marker;
-
 
 extern void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *player);
 
@@ -95,15 +92,6 @@ extern void Playerai_ClearPlayerWeaponLock(void *lockedPlayerState);
 extern void Playerai_InitializeStateBlendTarget(struct SharedPlayer *player);
 
 
-struct Marker;
-struct Marker {
-    char pad0[0xC];
-    f32 scale;
-    s16 x;
-    s16 y;
-    s16 z;
-    s16 active;
-};
 
 
 
@@ -127,7 +115,6 @@ extern void Playerai_OffsetActorForState15(SharedPlayer *actor, struct LevelActo
 
 
 
-struct LinkedWorldFlagsView;
 extern s32 Playerai_HasLinkedWorldFlagSix(struct LevelActor *object);
 
 extern float g_playerStateBlendTarget;

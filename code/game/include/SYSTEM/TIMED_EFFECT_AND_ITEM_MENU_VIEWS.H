@@ -4,20 +4,11 @@
 #define SYSTEM_TIMED_EFFECT_AND_ITEM_MENU_VIEWS_H
 #include "COMMON/OBJRECAT18V6.H"
 #include "COMMON/ITEMRECAT20V1.H"
-struct StateFrontendScrollResultsBackward {
-    char pad[0xE8];
-    s32 count;
-};
 struct EffectColorContribution {
-    char pad0[0x14];
     f32 auxiliaryAlpha;
-    char pad14[0x24 - 0x14 - sizeof(f32)];
     f32 alpha;
-    char pad24[0x34 - 0x24 - sizeof(f32)];
     f32 red;
-    char pad34[0x38 - 0x34 - sizeof(f32)];
     f32 green;
-    char pad38[0x3C - 0x38 - sizeof(f32)];
     f32 blue;
 };
 
@@ -41,37 +32,6 @@ struct ToggleMenu {
     u16 selected;
     s16 blink;
     s32 frame;
-};
-
-struct ItemMenuToggleStateView {
-    unsigned char padding_0[4];
-    s32 state;
-    unsigned char padding_8[16];
-    s16 transitionStep;
-    unsigned char padding_1A[2];
-    s32 transitionFrame;
-    f32 value;
-    s32 extra;
-    f32 restoreValue;
-    s32 restoreExtra;
-};
-
-struct ItemMenuCursorState {
-    EntryItemMenuAdvanceSelection entries[4];
-    char padE0[0xE4 - 0xE0];
-    u16 cursor;
-};
-struct AttachedEffectDetachState {
-    u8 pad0[8];
-    void *node;
-#line 95
-    u8 padC[0x10];
-    void *object;
-#line 97
-    u8 pad20[4];
-    f32 value;
-    u8 pad28[0x14];
-    u32 flags;
 };
 
 extern void Fx_AccumulateEffectComponents(EffectColorContribution *contribution);

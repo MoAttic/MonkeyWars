@@ -6,11 +6,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/MANAGER.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
-struct Access_s32_50 {
-    char pad[0x50];
-    s32 field;
-};
-
 struct StaticObject {
     u8 state;
     s8 model;
@@ -32,7 +27,6 @@ struct StaticObject {
     s32 resource;
     s32 resourceSize;
     void *renderResource;
-    char pad64[4];
     char matrices[4][0x40];
     s32 collisionState;
     f32 collisionScale;
@@ -57,23 +51,6 @@ struct StaticObject {
     void *cached;
 };
 
-struct ActorSimpleInstanceSpawnModelEffect {
-    u32 pad0[2];
-    CVector3 position0;
-    u32 pad14[2];
-    CVector3 position1;
-};
-typedef struct ResourceObject23 {
-    s8 pad0;
-    s8 type;
-    char pad2[0x50-2];
-    s32 model;
-    s32 loadedType;
-    s32 resourceName;
-    s32 resourceSize;
-    void *blockNode;
-#line 92
-} ResourceObject23;
 extern char g_simpleObjectModelResourceTagData;
 extern char g_simpModelText[];
 extern char g_simpModelsIndexText[];

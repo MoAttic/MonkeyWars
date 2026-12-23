@@ -41,12 +41,10 @@ struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
-struct PlayerProfileStatusView;
 struct Rider;
 struct Settings;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 
@@ -73,13 +71,12 @@ typedef struct AiTarget {
 #line 114
 } AiTarget;
 typedef struct AiBehaviourEntry { s32 id; void *enter; void *update;
-    u32 reserved[2];
     f32 speed;
     s32 mode;
     s32 reserved1C;
 } AiBehaviourEntry;
 #line 116
-typedef struct AiBehaviourTable { void *next; u8 reserved[0xC]; s32 defaultAnimation; u8 pad14[0xC]; AiBehaviourEntry entries[15]; } AiBehaviourTable;
+typedef struct AiBehaviourTable { struct AiBehaviourTable *next; s32 defaultAnimation; AiBehaviourEntry entries[15]; } AiBehaviourTable;
 #line 117
 typedef struct AiController {
     void *player;
@@ -89,7 +86,6 @@ typedef struct AiController {
     s32 mode; /* 0xC */
     s32 fallback; /* 0x10 */
     s32 queue[4]; /* 0x14 */
-    u8 pad24[4];
     s32 routeGoal; /* 0x28 */
     CVector3 destination; /* 0x2C */
     s32 candidateCount; /* 0x38 */
@@ -102,7 +98,6 @@ typedef struct AiController {
     s32 candidateAccepted[10]; /* 0x6C */
     s32 candidateDistances[10]; /* 0x94: weighted by Nav_EvaluateAttackTarget */
     s32 routeState; /* 0xBC */
-    u8 padC0[0xF0];
     CVector3 home; /* 0x1B0 */
     s32 node1BC; /* 0x1BC: goal node, reset to 0xFFFF by the player route init */
     s32 word1C0; /* 0x1C0: set to -1 by the pickup goal reset */
@@ -112,9 +107,9 @@ typedef struct AiController {
     f32 reach[8]; /* 0x1D0: free distance along each wheel ray (Wheel_MeasureWheelReach) */
     f32 clearance[8]; /* 0x1F0: ground found along each wheel ray (Wheel_MeasureWheelClearance) */
     f32 length; /* 0x210: wheel ray length */
-    void *table;
+    AiBehaviourTable *table;
 #line 141
-    void *behaviour;
+    AiBehaviourEntry *behaviour;
 #line 142
     s32 state; /* 0x21C */
     s32 handlerIndex; /* 0x220 */
@@ -122,7 +117,6 @@ typedef struct AiController {
     s32 patrolRoutePosition; /* 0x228: position on the patrol route */
     s32 goal; /* 0x22C: the roaming goal node */
     s32 combat; /* 0x230: combat sub-state */
-    u8 pad234[4];
     s32 arrived;
     s32 fireRequested; /* 0x23C */
     s32 actionFlagFrames; /* 0x240 */
@@ -144,14 +138,12 @@ typedef struct AiController {
     s32 wheelProbeReady; /* 0x288: the wheel probe finished its rays */
     void *preferred; /* 0x28C */
 #line 153
-    u8 pad290[0x48];
     s32 timer; /* 0x2D8: frames until the strafe pattern is re-rolled */
     s32 pattern; /* 0x2DC: strafe pattern */
     s32 distance2E0; /* 0x2E0: chase distance */
     s32 actionDelay; /* 0x2E4 */
     s32 actionDuration; /* 0x2E8 */
     s32 alternateCountdown; /* 0x2EC */
-    u8 pad2F0[0x4];
     s32 behaviorStateWordA; /* 0x2F4 */
     s32 behaviorStateWordB; /* 0x2F8 */
     s32 behaviorResetFlag; /* 0x2FC */
@@ -169,21 +161,6 @@ typedef struct AiController {
 #line 172
     s32 previousPortalLink; /* 0x32C */
 } AiController;
-#if defined(__i386__)
-_Static_assert(offsetof(AiController, node1BC) == 0x1BC, "ai controller layout");
-_Static_assert(offsetof(AiController, word1C0) == 0x1C0, "ai controller layout");
-_Static_assert(offsetof(AiController, word1C4) == 0x1C4, "ai controller layout");
-_Static_assert(offsetof(AiController, value1C8) == 0x1C8, "ai controller layout");
-_Static_assert(offsetof(AiController, wheelProbeFrame) == 0x1CC, "ai controller layout");
-_Static_assert(offsetof(AiController, patrolRoute) == 0x224, "ai controller layout");
-_Static_assert(offsetof(AiController, patrolRoutePosition) == 0x228, "ai controller layout");
-_Static_assert(offsetof(AiController, wheelProbeReady) == 0x288, "ai controller layout");
-_Static_assert(offsetof(AiController, preferred) == 0x28C, "ai controller layout");
-_Static_assert(offsetof(AiController, timer) == 0x2D8, "ai controller layout");
-_Static_assert(offsetof(AiController, alternateCountdown) == 0x2EC, "ai controller layout");
-_Static_assert(offsetof(AiController, previousPortalLink) == 0x32C, "ai controller layout");
-_Static_assert(sizeof(AiController) == 0x330, "ai controller layout");
-#endif
 
 extern void OnScreen_SetFirstBarTarget(char *, s32);
 

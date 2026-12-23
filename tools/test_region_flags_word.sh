@@ -15,34 +15,29 @@ done
 
 MANIFEST="$SOURCE/code/sys/manifest.json"
 CAM_SRC="$SOURCE/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c"
+SURFACE="$SOURCE/code/game/include/COMMON/GAMEPLAY_MOVEMENT.H"
 
 FIELDS=$(jq -r '
   (.blob_layouts[] | select(.types | has("CROMRegionSet_t")) | .types.CROMRegionSet_t.fields)
 ' "$MANIFEST" | head -n 1)
 [ -n "$FIELDS" ] || { echo "CROMRegionSet_t not found in manifest" >&2; exit 1; }
 
-# Verify SurfaceView struct and flags2 check in PLAYER_UPDATEPLAYERCAMERA.c
+# Verify the Shared_Surface flags word and its check in PLAYER_UPDATEPLAYERCAMERA.c
 awk '
-/typedef struct SurfaceView \{/ { in_s = 1; sub(/^.*\{/, "") }
-in_s {
-    if (index($0, "} SurfaceView;")) { sub(/\} SurfaceView;.*$/, ""); buf = buf " " $0; in_s = 0 }
-    else { buf = buf " " $0 }
-}
-index($0, "(surface->flags2 & 0x6000) != 0x2000") { saw_check = 1 }
+index($0, "u16 flags52; /* 0x52 */") { saw_field = 1 }
+index($0, "offsetof(struct Shared_Surface, flags52) == 0x52") { saw_offset = 1 }
+index($0, "(surface->flags52 & 0x6000) != 0x2000") { saw_check = 1 }
 END {
-    gsub(/[ \t\r\n]+/, " ", buf)
-    sub(/^ /, "", buf); sub(/ $/, "", buf)
-    want = "u8 pad0[0x52]; u16 flags2; /* 0x52 m_wFlags2 */"
-    if (buf != want) {
-        print "SurfaceView mismatch: got [" buf "], want [" want "]" > "/dev/stderr"
+    if (!saw_field || !saw_offset) {
+        print "Shared_Surface must hold u16 flags52 asserted at 0x52" > "/dev/stderr"
         exit 1
     }
     if (!saw_check) {
-        print "missing (surface->flags2 & 0x6000) != 0x2000 check" > "/dev/stderr"
+        print "missing (surface->flags52 & 0x6000) != 0x2000 check" > "/dev/stderr"
         exit 1
     }
 }
-' "$CAM_SRC"
+' "$SURFACE" "$CAM_SRC"
 
 # Verify CROMRegionSet_t field widths, halfword conversion equivalence, and poll 10280 slice.
 awk -v spec="$FIELDS" '

@@ -2,14 +2,15 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "MENU/BOUND.H"
+#include "MENU/MENU_BUILD_STATE.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
 #include "include_asm.h"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 
-f32 Bound_ReadBoundValue(MenuBindingItemView *item) {
- Binding *v = ((Binding *)(item->binding));
+f32 Bound_ReadBoundValue(MenuBuildEntry *item) {
+ Binding *v = ((Binding *)(item->resource));
 #line 12
  void *p = ((void * (*)(void))(v->storage))();
 #line 13
@@ -27,11 +28,11 @@ f32 Bound_ReadBoundValue(MenuBindingItemView *item) {
 
 /* Writes a numeric menu value through its bound storage callback using the selected scalar type. */
 
-void Bound_WriteBoundValue(MenuBindingItemView *item,float value) {
+void Bound_WriteBoundValue(MenuBuildEntry *item,float value) {
  float *storage;
  struct Binding *binding;
  unsigned int *word;
- binding=((struct Binding *)(item->binding));
+ binding=((struct Binding *)(item->resource));
 #line 32
  storage=((void * (*)(void))(binding->storage))();
 #line 33

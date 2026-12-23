@@ -11,33 +11,33 @@
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/MENU_IMAGE.H"
 
-extern void Preview_SetPreviewTransformUpdate(struct Object49C *, s32);
+extern void Preview_SetPreviewTransformUpdate(ModelPreview *, s32);
 s32 Frontend_ConfirmEquipmentSelection(void *unused0, void *unused1, s32 event) {
     s32 player;
     s32 i;
     s32 delay;
-    struct Screen42 *screen;
+    EquipmentScreen *screen;
     player = event & 0xFFFF;
-    if (((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[player].state != 1) return 0;
-    if (((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[player].selection != 5) return 0;
+    if (g_equipmentAndResultsScreen->panels[player].state != 1) return 0;
+    if (g_equipmentAndResultsScreen->panels[player].selection != 5) return 0;
     {
-        ((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[player].state = 2;
-        Preview_SetPreviewTransformUpdate((void *)((u8 *)((struct Screen42 *)(g_equipmentAndResultsScreen)) + (player * sizeof(struct Entry42) + 8)), 0);
+        g_equipmentAndResultsScreen->panels[player].state = 2;
+        Preview_SetPreviewTransformUpdate(&g_equipmentAndResultsScreen->panels[player].preview, 0);
         for (i = 0; i < 4; i++) {
-            if (((struct Screen42 *)(g_equipmentAndResultsScreen))->entries[i].state == 1) return 0;
+            if (g_equipmentAndResultsScreen->panels[i].state == 1) return 0;
         }
         {
             Equip_ApplySelectedPlayerLoadouts();
-            screen = ((struct Screen42 *)(g_equipmentAndResultsScreen));
+            screen = g_equipmentAndResultsScreen;
             screen->state = 5;
-            screen->next = 4;
+            screen->timer = 4;
             switch (g_gameSettings.controllerMode) {
             case 0: delay = 20; break;
             case 3: delay = 10; break;
             case 2: delay = 15; break;
             default: return 0;
             }
-            screen->delay = delay;
+            screen->next = delay;
         }
     }
     return 0;

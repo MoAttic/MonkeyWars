@@ -91,7 +91,7 @@ Particle *Fx_SpawnImpactMark(RibbonWorld *scene, CVector3 position, CVector3 nor
         Graphu64_AddVec3(&position, &position, &normal);
         TranslateMatrix((char *)matrix, position.x, position.y, position.z);
         ScaleMatrixLocal(matrix, g_impactMarkScaleConstants[0], 1.0f, g_impactMarkScaleConstants[0]);
-        Graphu64_ConvertMatrixToFixed(matrix, &node->transform.matrix);
+        Graphu64_ConvertMatrixToFixed(matrix, &node->transform);
     }
 done:
     return node;
@@ -162,7 +162,7 @@ void Fx_RecycleOwnerParticles(RibbonWorld *particlePool, void *ownerId) {
 void Fx_UpdateAttachedEffects(RibbonWorld *owner) {
     ItemMenuRenderNode *state;
     ItemMenuRenderNode *next;
-    u8 *object;
+    Shared_Particle *object;
 
     state = ((ItemMenuRenderNode *)(owner->lists.inactive.head));
 #line 168
@@ -172,19 +172,17 @@ void Fx_UpdateAttachedEffects(RibbonWorld *owner) {
 #line 171
             if (Fx_UpdateRibbonLifetime(owner, state) == 0) {
 #line 172
-                object = ((u8 *)(state->object));
+                object = state->object;
 #line 173
                 if (object != 0) {
                     if (state->flags & 1) {
-                        if (object[315] != 0) {
-                            object[315]--;
+                        if (object->releaseRequested != 0) {
+                            object->releaseRequested--;
                         }
                     }
                     if (state->flags & 2) {
-                        object = ((u8 *)(state->object));
-#line 181
-                        if (object[473] != 0) {
-                            object[473]--;
+                        if (object->activeSwooshes != 0) {
+                            object->activeSwooshes--;
                         }
                     }
                 }
@@ -234,22 +232,20 @@ void Fx_ResolveEntryResource(void *unused, void *itemEntry, void *actor) {
     }
 }
 
-void Fx_DetachEffectObject(AttachedEffectDetachState *state) {
-    u8 *object;
+void Fx_DetachEffectObject(ItemMenuRenderNode *state) {
+    Shared_Particle *object;
 
-    object = ((u8 *)(state->object));
+    object = state->object;
 #line 252
     if (object != 0) {
         if (state->flags & 1) {
-            if (object[315] != 0) {
-                object[315]--;
+            if (object->releaseRequested != 0) {
+                object->releaseRequested--;
             }
         }
         if (state->flags & 2) {
-            object = ((u8 *)(state->object));
-#line 260
-            if (object[473] != 0) {
-                object[473]--;
+            if (object->activeSwooshes != 0) {
+                object->activeSwooshes--;
             }
         }
     }
@@ -301,54 +297,53 @@ void Fx_ConfigureSpriteImage(Image *image, Image *texture, Sprite *sprite) {
 void Fx_UpdateChildTransform(Node44 *parentNode, void *childNode) {
     f32 local[16];
     f32 scale;
-    void *entry;
-    Matrix *dst;
-    Matrix *src;
+    Shared_Particle *entry;
+    ChildB4 *child = childNode;
 
-    entry = ((void *)(((ChildB4 *)childNode)->attachedEntity));
+    entry = child->attachedEntity;
 #line 308
     if (entry != 0) {
         if (entry == (void *)-1) {
-            ((ChildB4 *)childNode)->mat[g_lightingBufferIndex] = ((ChildB4 *)childNode)->mat[g_lightingBufferIndex ^ 1];
-            ((((ChildB4 *)childNode)->attachedEntity) = (void *)(0));
+            child->mat[g_lightingBufferIndex] = child->mat[g_lightingBufferIndex ^ 1];
+            child->attachedEntity = 0;
 #line 312
         } else {
-            Graphu64_ConvertMatrixToFloat(local, &((struct EffectActor *)entry)->u60.matrices[g_lightingBufferIndex]);
+            Graphu64_ConvertMatrixToFloat(local, &entry->mtx[g_lightingBufferIndex]);
 #line 314
             scale = g_childTransformDefaultScale;
-            if (((struct EffectEntry *)(((Shared_Particle *)entry)->desc))->rangeModeFlag != 0) {
+            if (entry->desc->rangeModeFlag != 0) {
 #line 316
                 scale = g_childTransformAlternateScale;
             }
             ScaleMatrixLocal(local, scale, scale, scale);
             Graphu64_ClampMatrixToFixedRange(local);
-            Graphu64_GetMatrixTranslation((char *)local, &((ChildB4 *)childNode)->pos[0]);
+            Graphu64_GetMatrixTranslation((char *)local, &child->pos);
             if (parentNode->flags & 4) {
-                Graphu64_GetMatrixScale(local, &((ChildB4 *)childNode)->rot[0]);
+                Graphu64_GetMatrixScale(local, &child->rot);
             } else {
-                Graphu64_ConvertMatrixToFixed(local, (PackedMatrixWords *)(&((struct Node438C *)childNode)->matrices[g_lightingBufferIndex]));
+                Graphu64_ConvertMatrixToFixed(local, child->mat[g_lightingBufferIndex].m);
             }
         }
-        ((ChildB4 *)childNode)->remainingLifetime = ((DefC *)(parentNode->definition))->segmentLifetime;
+        child->remainingLifetime = ((DefC *)(parentNode->definition))->segmentLifetime;
 #line 328
     }
 }
 
 void Fx_UpdateNodeFractions(void *ribbonState) {
-    StateSmpUpdateRibbonLifetime *state = ribbonState;
+    ItemMenuRenderNode *state = ribbonState;
     f32 accum;
     f32 delta;
-    ChildB4 *node;
+    RibbonSegment *node;
 
-    if (state->amount > 0.0f) {
+    if (state->length > 0.0f) {
         accum = 0.0f;
-        node = ((ChildB4 *)(state->nodes));
+        node = state->vertices;
 #line 340
         if (node != 0) {
             do {
-                node->fraction = accum / state->amount;
-                delta = node->length;
-                node = ((ChildB4 *)(node->next));
+                node->phase = accum / state->length;
+                delta = node->segmentLength;
+                node = node->next;
 #line 345
                 accum += delta;
             } while (node != 0);

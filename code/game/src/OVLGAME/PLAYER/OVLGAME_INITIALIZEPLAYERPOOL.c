@@ -292,13 +292,13 @@ void Player_RefreshActivePlayerSceneState(CPlayerPool *pool) {
         } while (actor != 0);
     }
 }
-void Player_InitializePlayerFromRecord(char *player, s32 slot, PlayerSettingsRecordView *record) {
+void Player_InitializePlayerFromRecord(char *player, s32 slot, Shared_PlayerSettingsRecord *record) {
     extern void ItemMenu_ResetEntries(CItemMenu *);
     s32 i;
     s32 computer;
     u8 team;
 
-    computer = record->computer;
+    computer = record->locked;
     ((SharedPlayer *)player)->controlKind = 0;
     ((SharedPlayer *)player)->computerControlled = computer;
     if (computer != 0 || slot < 0 || slot >= 4) {
@@ -308,9 +308,9 @@ void Player_InitializePlayerFromRecord(char *player, s32 slot, PlayerSettingsRec
         ContPad_InitControllerInput(((SharedPlayer *)player)->tuning, &g_controllerProfiles[slot]);
         ((SharedPlayer *)player)->playerIndex = slot;
     }
-    ((((SharedPlayer *)player)->record) = ((void *)record));
+    ((SharedPlayer *)player)->record = record;
 #line 301
-    team = record->team;
+    team = record->variant;
     ((SharedPlayer *)player)->firstHandle = 0;
     ((SharedPlayer *)player)->startupSoundNode = 0;
     ((SharedPlayer *)player)->currentItem = 0;

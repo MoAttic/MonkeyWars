@@ -16,37 +16,6 @@ typedef struct ColorBlendRecord {
 } ColorBlendRecord;
 /* sizeof = color 4 + heldColor 4 + n,heldN 8 + a,b,heldA,heldB 16 + reserved 4 + period 4 = 0x28, plus the 0x3C tail = 0x64. */
 _Static_assert(sizeof(ColorBlendRecord) == 0x64, "color blend model-section record");
-struct Overlay {
-    char pad0[0x538];
-    f32 timer;
-    char pad53C[8];
-    u32 state;
-    char pad548[2];
-    u8 alphaMax;
-    u8 fadeIn;
-    u8 hold;
-    u8 fadeOut;
-    char pad54E[3];
-    u8 alpha;
-};
-struct ShakeEmitterChannelView {
-    char pad0[0xA8];
-    CVector3 position;
-    char padA8[0xB4 - 0xA8 - sizeof(CVector3)];
-    f32 scale;
-    char padB4[0xB8 - 0xB4 - sizeof(f32)];
-    s32 firstValue;
-    char padB8[0xBC - 0xB8 - sizeof(s32)];
-    f32 firstRate;
-    char padBC[0xCC - 0xBC - sizeof(f32)];
-    s32 secondValue;
-    char padCC[0xD0 - 0xCC - sizeof(s32)];
-    f32 secondRate;
-    char padD0[0xE0 - 0xD0 - sizeof(f32)];
-    s32 thirdValue;
-    char padE0[0xE4 - 0xE0 - sizeof(s32)];
-    f32 thirdRate;
-};
 struct LensFlareEffectState {
     s32 enabled;
     s32 stateWordOne;
@@ -64,15 +33,8 @@ struct LensFlareEffectState {
     f32 defaultAngle;
     s32 defaultStateValue;
 };
-struct ThreeChannels {
-    char pad0[0x520];
-    u8 first;
-    u8 second;
-    u8 third;
-};
 typedef union Rotation { f32 f[4]; u32 word[4]; } Rotation;
 typedef union TransformVector { CVector3 value; u32 word[3]; } TransformVector;
-extern void Camera_AdvanceOverlayFade(Overlay *overlay);
 extern void Camera_AccumulateDistanceScaledShake(CShake *shake, CVector3 position, CVector3 *out);
 #if defined(__has_include)
 #endif

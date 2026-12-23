@@ -170,7 +170,6 @@ struct ScreenManager {
     s32 limit;
     s32 screenCount;
     struct MenuHandlerEntry handlers[64];
-    char pad51C[0x4];
     s32 handled;
     s32 frames;
     s32 focus;
@@ -197,9 +196,6 @@ typedef struct Widget Widget;
 
 /* Callable low-address aliases of the native code providers. The cartridge
  * registers these entry addresses, not overlay file ranges or data objects. */
-/* ENG_DispatchNumericWidgetEvent_Address: ENG_DispatchNumericWidgetEvent */
-struct Tree;
-extern s32 ENG_DispatchNumericWidgetEvent(struct Tree *, s32, s32, s32, s32);
 /* ENG_DrawNumericWidgetChildren_Address: ENG_DrawNumericWidgetChildren */
 extern void ENG_DrawNumericWidgetChildren();
 /* Menu_KindNineDrawHandlerAddress: second return stub in Menu_ReturnStubPairGerman (+8) */

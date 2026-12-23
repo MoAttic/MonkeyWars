@@ -101,19 +101,19 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
         brain->previous = brain->current;
     }
     Scaled_UpdateTargetPitch(brain);
-    if (((uintptr_t)(((AiBehaviourEntry *)(brain->behaviour))->update))!= 0) {
+    if (brain->behaviour->update != 0) {
 #line 115
-        ((void (*)(SharedPlayer *, s32))(((AiBehaviourEntry *)(brain->behaviour))->update))(((SharedPlayer *)(brain->player)), 0);
+        ((void (*)(SharedPlayer *, s32))(brain->behaviour->update))(((SharedPlayer *)(brain->player)), 0);
 #line 116
     }
     if (brain->attackedTimer > 0) {
         brain->attackedTimer--;
     }
-    if (((struct Record *)(((SharedPlayer *)brain->player)->record))->display != 0) {
+    if (((SharedPlayer *)brain->player)->record->controlMode != 0) {
 #line 121
         health = ((SharedPlayer *)brain->player)->health >> 8;
 #line 122
-        kind = ((struct Record *)(((SharedPlayer *)brain->player)->record))->characterId;
+        kind = ((SharedPlayer *)brain->player)->record->character;
 #line 123
         if (kind == 11) {
             maximum = 400;
@@ -128,7 +128,7 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
 #line 133
         }
         meter = (f32)health / (f32)maximum * 100.0f;
-        if (((struct Record *)(((SharedPlayer *)brain->player)->record))->characterId == 14) {
+        if (((SharedPlayer *)brain->player)->record->character == 14) {
 #line 136
             if (meter == 0.0f) {
                 meter = (3 - g_gameSettings.counters.m_nTalsetLives) * 33;
@@ -142,7 +142,7 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
         }
         tutorial = &g_gameSettings.counters;
         if (tutorial->enabled != 0) {
-            if (((struct Record *)(((SharedPlayer *)brain->player)->record))->characterId == 11) {
+            if (((SharedPlayer *)brain->player)->record->character == 11) {
 #line 149
                 OnScreen_SetFirstBarTarget(&g_tutorialStatusBars, (f32)tutorial->m_nBastilleShield);
                 if (tutorial->m_nBastilleTimer > 0) {
@@ -160,7 +160,7 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
 #line 160
                 }
             }
-            if (((struct Record *)(((SharedPlayer *)brain->player)->record))->display == 1) {
+            if (((SharedPlayer *)brain->player)->record->controlMode == 1) {
 #line 163
                 OnScreen_SetFirstBarTarget(&g_tutorialStatusBars, meter);
             } else {
@@ -313,9 +313,9 @@ void Nav_SteerAlongRoute(AiController *controller) {
                         }
                         if (controller->linkTraversalPhase == 1) {
                             node = Portal_FindSearchNode(graph, controller->current);
-                            if (Graphu64_GetPointDistance(&((struct NavigationPlatform *)(node->platform))->pos, &node->endpoint) < g_platformBoardingDistance) {
+                            if (Graphu64_GetPointDistance(&((LevelActor *)(node->platform))->position0, &node->endpoint) < g_platformBoardingDistance) {
 #line 313
-                                controller->destination = ((struct NavigationPlatform *)(node->platform))->pos;
+                                controller->destination = ((LevelActor *)(node->platform))->position0;
 #line 314
                                 ((SharedPlayer *)player)->inputFlags |= 0x10;
                                 controller->linkTraversalPhase = 2;
@@ -331,13 +331,13 @@ void Nav_SteerAlongRoute(AiController *controller) {
                             if (ground != 0) {
                                 riding = ((ActorMotionResource *)(ground->definition))->kind == 2;
                             }
-                            Graphu64_SubtractVectors(&delta, pos, &((struct NavigationPlatform *)(Portal_FindSearchNode(graph, controller->current)->platform))->pos);
+                            Graphu64_SubtractVectors(&delta, pos, &((LevelActor *)(Portal_FindSearchNode(graph, controller->current)->platform))->position0);
 #line 328
                             gap = sqrtf(delta.x * delta.x + delta.z * delta.z);
                             if (riding != 0 && gap < g_platformRiderHorizontalTolerance) {
                                 controller->linkTraversalPhase = 3;
                             } else {
-                                controller->destination = ((struct NavigationPlatform *)(Portal_FindSearchNode(graph, controller->current)->platform))->pos;
+                                controller->destination = ((LevelActor *)(Portal_FindSearchNode(graph, controller->current)->platform))->position0;
 #line 333
                                 return;
                             }
@@ -354,7 +354,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
                             }
                             point = Portal_GetGraphPoint(graph, controller->queue[0]);
                             node = Portal_FindSearchNode(graph, controller->queue[0]);
-                            if (Graphu64_GetPointDistance(&((struct NavigationPlatform *)(node->platform))->pos, &node->endpoint) < g_platformExitEndpointDistance) {
+                            if (Graphu64_GetPointDistance(&((LevelActor *)(node->platform))->position0, &node->endpoint) < g_platformExitEndpointDistance) {
 #line 348
                                 controller->destination = point->position;
                                 ((SharedPlayer *)player)->inputFlags |= 0x10;

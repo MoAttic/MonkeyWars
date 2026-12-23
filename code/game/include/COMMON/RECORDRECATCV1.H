@@ -8,10 +8,6 @@
 
 
 
-struct PakPreviewSelectionView;
-
-struct PakPreviewSelectionView;
-
 struct PakPreview;
 typedef struct PakPreview PakPreview;
 
@@ -22,19 +18,11 @@ struct PakMenuSlot;
 struct PakPreview;
 
 
-struct PakSelectedPromptView;
-
-struct PakSelectedPromptView;
-
-
-struct Shared_PakMenu;
+struct MenuBuildState;
 
 struct PakChannelResultView;
 
-struct Shared_PakMenu;
-
-
-s32 Timer_UpdateOwnerChannelLabel(struct LayeredText *field, struct Shared_PakMenu *holder);
+s32 Timer_UpdateOwnerChannelLabel(struct LayeredText *field, struct MenuBuildState *holder);
 
 extern s32 Control_PeekPakChange(s32);
 

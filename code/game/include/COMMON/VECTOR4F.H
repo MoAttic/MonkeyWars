@@ -43,7 +43,6 @@ struct Settings;
 struct SharedPlayer;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 /* A player: its body actor, its weapon actor and the player state. One field per meaning, no view. */
@@ -276,15 +275,6 @@ union func_80203908_S3_U124 {
     s32 v1;
 };
 
-struct SliderTransitionView;
-typedef struct SliderTransitionView SliderTransitionView;
-
-
-struct SliderStepRecord;
-struct SliderStepRecord {
-    char pad0[0x54];
-    s32 activeState;
-};
 
 struct Info;
 typedef struct Info Info;
@@ -309,16 +299,7 @@ struct PaddedFloatView {
 
 struct EffectSpawnModeView;
 
-struct SliderStepRecord;
-typedef struct SliderStepRecord SliderStepRecord;
-
 #define RW_LOCALIZED_TEXT(fixed, eu_table, eu_x_table, language) (fixed)
-
-struct SliderTransitionView;
-struct SliderTransitionView {
-    char pad0[0x58];
-    s32 modeState;
-};
 
 
 struct NavigationTrack;

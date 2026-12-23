@@ -4,12 +4,9 @@
 #define FRONTEND_FRONTEND_DRAWMODELPREVIEW_H
 #include "COMMON/LABEL.H"
 #include "COMMON/LEVEL_ACTOR.H"
-extern void Preview_SetPreviewFacing(PreviewFacingView *preview, CVector3 v);
 struct ModelPreview;
 extern void Preview_SelectPreviewModel(struct ModelPreview *preview, s32 id, s32 extra, s32 expected);
 extern void Preview_SelectMatchingPreviewModel(struct ModelPreview *preview, s32 id, s32 extra, s32 expected);
-extern void Preview_SetPreviewAngle(PreviewAngleView *preview, s32 angle);
-extern void Preview_SetPreviewPosition(PreviewPositionView *preview, CVector3 v);
 typedef struct PreviewActorDefinition {
     s32 kind;
     s32 gate;
@@ -28,10 +25,8 @@ _Static_assert(sizeof(PreviewActorDefinition) == 392, "preview actor definition 
 typedef struct ModelPreview {
     s32 actorKind;
     PreviewActorDefinition copy4;
-    char pad18C[0x190 - 0x18C];
     LevelActor sub190;
     s32 modelLoaded;
-    char pad47C[0x480 - 0x47C];
     CVector3 position;
     CVector3 facing;
     f32 angleDegrees;

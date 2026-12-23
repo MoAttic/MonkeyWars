@@ -65,12 +65,12 @@ static void Weapon_SupplyAmmoClass(SharedPlayer *actor, const s16 *record) {
 /* Supplies every ammunition slot the weapon draws on, whatever its slot (a weapon from 18 up has its own slot above 2,
  * and its viewmodel is not drawn and it cannot fire while that slot is empty). */
 void Weapon_SupplyAmmoClasses(SharedPlayer *actor, s32 weapon) {
-    WeaponInfo *info;
+    WeaponRecord *info;
 
-    info = ((WeaponInfo *)(g_weaponInfoByType[weapon]));
-    Weapon_SupplyAmmoClass(actor, ((const s16 *)(info->weaponClass)));
-    Weapon_SupplyAmmoClass(actor, ((const s16 *)(info->alternateClass)));
-    Weapon_SupplyAmmoClass(actor, ((const s16 *)(info->thirdClass)));
+    info = g_weaponInfoByType[weapon];
+    Weapon_SupplyAmmoClass(actor, ((const s16 *)(info->classes.weaponClass)));
+    Weapon_SupplyAmmoClass(actor, ((const s16 *)(info->classes.alternateClass)));
+    Weapon_SupplyAmmoClass(actor, ((const s16 *)(info->classes.thirdClass)));
 }
 
 /* A runner match can pin a seat to one weapon (Runner_PinnedWeapon): the seat owns it, keeps it supplied with
@@ -138,7 +138,7 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
             continue;
         }
         if ((u32)weapon >= 2) {
-            switch (((struct Record *)(((SharedPlayer *)(brain->player))->record))->difficulty) {
+            switch (((SharedPlayer *)(brain->player))->record->team) {
 #line 56
             case 1:
                 goto second;
@@ -147,11 +147,11 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
             case 2:
                 goto add;
             default:
-                ((struct Record *)(((SharedPlayer *)(brain->player))->record))->difficulty = 0;
+                ((SharedPlayer *)(brain->player))->record->team = 0;
 #line 64
                 break;
             }
-            if (*((s16 *)(((WeaponInfo *)(g_weaponInfoByType[weapon]))->weaponClass)) == 1) {
+            if (*((s16 *)(g_weaponInfoByType[weapon]->classes.weaponClass)) == 1) {
 #line 67
                 continue;
             }
@@ -159,7 +159,7 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
                 weapon = 5;
             }
         second:
-            if (*((s16 *)(((WeaponInfo *)(g_weaponInfoByType[weapon]))->weaponClass)) == 2) {
+            if (*((s16 *)(g_weaponInfoByType[weapon]->classes.weaponClass)) == 2) {
 #line 74
                 continue;
             }

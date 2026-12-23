@@ -184,7 +184,7 @@ void Scene_SetTriggerBitForLevel(Shared_World *worldState, s32 index, s32 trigge
 }
 
 void Scene_SetTriggerStateBit(void *world, void *trigger, s32 triggerIndex) {
-    struct TriggerStateBitDescriptor *item = trigger;
+    Record14 *item = trigger;
     s32 bitIndex;
     void *levelResources;
     s32 levelIndex;
@@ -195,7 +195,7 @@ void Scene_SetTriggerStateBit(void *world, void *trigger, s32 triggerIndex) {
     s32 idx;
     s32 idx2;
 
-    bitIndex = item->bitIndex;
+    bitIndex = item->reserved13;
     levelResources = ((void *)(((Shared_World *)(world))->bitSections));
 #line 193
     levelIndex = ((Shared_World *)(world))->level;

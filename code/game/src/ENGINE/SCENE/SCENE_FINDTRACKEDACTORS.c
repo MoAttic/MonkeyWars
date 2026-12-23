@@ -167,8 +167,7 @@ void Scene_CollectVisibleEffects(void *results) {
 
 /** Clear the object field at offset 0x10BC. */
 void Scene_ClearTransparentInstanceCount(void *object) {
-    SceneActiveResourceCountView *record = object;
-    record->activeResourceCount = 0;
+    ((Shared_World *)object)->drawableCount = 0;
 }
 
 /** Clear the scene counters and linked state fields. */
@@ -223,7 +222,7 @@ void Scene_UpdateStaticEventInstances(StateSceneUpdateStaticEventInstances *scen
 }
 
 s32 Scene_GetLevelActorIndex(void *container, void *actorStorage) {
-    Container *scene = container;
+    Shared_World *scene = container;
     LevelActor *actor = actorStorage;
     void *base;
 

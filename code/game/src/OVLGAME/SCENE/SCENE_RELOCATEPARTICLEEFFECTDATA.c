@@ -29,12 +29,12 @@ extern s32 Scene_GetIndexedModelResource(void *, s32);
 void Scene_DispatchSelectedEntityKinds(Level *level) {
     s32 i;
     s32 n;
-    ItemOvlSceneDispatchSelectedEntityKinds *item;
+    LevelItem *item;
 
     Cinema_ClearPlaybackFlag();
     n = level->counts[0];
     for (i = 0; i < n; i++) {
-        item = &((ItemOvlSceneDispatchSelectedEntityKinds *)(level->items[0]))[i];
+        item = &level->items[0][i];
 #line 33
         if (item->kind == 1 || item->kind == 4 || item->kind == 2 || item->kind == 10) {
             Scene_DispatchEnabledEntityTrigger(level, item);
@@ -42,7 +42,7 @@ void Scene_DispatchSelectedEntityKinds(Level *level) {
     }
     n = level->counts[1];
     for (i = 0; i < n; i++) {
-        item = &((ItemOvlSceneDispatchSelectedEntityKinds *)(level->items[1]))[i];
+        item = &level->items[1][i];
 #line 40
         if (item->kind == 1 || item->kind == 4 || item->kind == 2 || item->kind == 10) {
             Scene_DispatchEnabledEntityTrigger(level, item);

@@ -23,19 +23,11 @@ extern float g_cameraShakeDistanceComplement;
 
 
 
-struct ShakeEmitterChannelView;
-typedef struct ShakeEmitterChannelView ShakeEmitterChannelView;
-
-
-
-
 extern float k_cameraInitialBobAmplitudeY;
 
 
 struct Overlay;
 
-
-struct ShakeEmitterChannelView;
 
 struct CShake_t;
 typedef struct CShake_t CShake;
@@ -59,9 +51,6 @@ struct CShake_t {
     f32 thirdRate; /* 0xE4 */
 };
 
-
-struct ThreeChannels;
-typedef struct ThreeChannels ThreeChannels;
 
 extern float k_cameraInitialBobAmplitudeX;
 
@@ -107,8 +96,6 @@ extern float g_cameraShakeXAngleScale;
 
 extern float g_cameraShakeZAngleScale;
 
-
-struct ThreeChannels;
 
 struct GameplayCamera;
 

@@ -12,7 +12,6 @@ struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 
@@ -36,7 +35,6 @@ struct DialogPlayerState;
 struct PakRecord;
 struct PakRecord {
     u8 present;
-    char pad[7];
 };
 
 

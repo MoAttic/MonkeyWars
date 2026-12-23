@@ -311,24 +311,24 @@ s32 Scene_TestNearbyActiveActor(struct SceneNearestActorView *actor, CVector3 *r
 
 /* Reports whether rightVector is within range of actor, using its type and state to pick the check. */
 
-s32 Scene_ClassifyNearbySpecialActor(NearbySpecialActorView *player, CVector3 *rightVector) {
+s32 Scene_ClassifyNearbySpecialActor(SharedPlayer *player, CVector3 *rightVector) {
     CVector3 delta;
     u16 type;
 
-    if (player->kind == 1 && *((char *)(player->definition)) == 7) {
+    if (player->actor.kind == 1 && *((char *)(player->actor.definition)) == 7) {
 #line 314
-        Graphu64_SubtractVectors(&delta, &((SharedPlayer *)(player))->actor.position0, rightVector);
+        Graphu64_SubtractVectors(&delta, &player->actor.position0, rightVector);
         delta.y = 0;
         if (262144.0f < delta.x * delta.x + delta.z * delta.z) {
             return 0;
         }
         return 0xFF;
     }
-    if (*((char *)(player->definition)) != 1) {
+    if (*((char *)(player->actor.definition)) != 1) {
 #line 322
         return 0;
     }
-    type = player->modelId;
+    type = player->actor.type;
     if (type == 1102 || type == 1107 || type == 1105 || type == 1104 ||
         type == 1108 || type == 1109 || type == 1110) {
         return 0xFF;

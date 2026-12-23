@@ -50,27 +50,7 @@ struct CMenuItem_t;
 typedef struct CMenuItem_t CMenuItem;
 
 
-struct MenuItemInputStateView;
-struct MenuItemInputStateView {
-    char pad0[0xB0];
-    s32 a;
-    s32 b;
-    s32 padB8;
-    s32 c;
-};
-
-struct MenuItemInputStateView;
-
 struct Shared_HudView;
-
-struct MenuItemOwnerLinkView;
-struct MenuItemOwnerLinkView {
-    char pad[0x1C];
-    void *owner;
-#line 147
-};
-
-struct MenuItemOwnerLinkView;
 
 
 struct ListPakClearMenuItemList;

@@ -4,15 +4,8 @@
 #include "COMMON/ITEMRECAT20V1.H"
 
 
-struct RecordOutputFieldsView;
-typedef struct RecordOutputFieldsView RecordOutputFieldsView;
-
-
-
 extern void SetFrameDirection(void *frame, void *direction);
 
-
-struct RecordOutputFieldsView;
 
 extern void OnFrameComplete(void *schedule);
 

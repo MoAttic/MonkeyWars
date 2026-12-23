@@ -744,7 +744,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   struct Shared_Surface *after;
   struct Shared_Model *oldModel;
   struct Shared_Model *newModel;
-  struct Shared_Pickup *entry;
+  LevelActor *entry;
   struct Shared_PickupDef *def;
   s32 *stateFlags;
   s32 ground;
@@ -765,7 +765,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   s32 held;
   f32 goal;
   f32 change;
-  struct Shared_CharInfo *slotInfo;
+  WeaponRecord *slotInfo;
   struct Shared_Effect *effect;
   f32 lo;
   struct Shared_Surface *under;
@@ -806,7 +806,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   Portal_UpdateActorCurrentNode(&g_navigationGraph, player);
   if (((SharedPlayer *)player)->computerControlled != 0)
   {
-    Nav_UpdateComputerPlayerStatus(((struct Brain *)(((SharedPlayer *)player)->aiController)));
+    Nav_UpdateComputerPlayerStatus(((SharedPlayer *)player)->aiController);
 #line 833
   }
   if (game->local != 0)
@@ -837,9 +837,9 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     }
     if ((((g_gameSettings.local == 0) && (!((((SharedPlayer *)player)->weaponWheel.m_QuickSelect != 0) && (((SharedPlayer *)player)->weaponWheel.m_Mode != 0)))) && (!((g_playerAlternateActionModifierEnabled != 0) && ((*(Shared_Input *)((SharedPlayer *)player)->tuning).held & 0x20)))) && ((*(Shared_Input *)((SharedPlayer *)player)->tuning).pressed & 0x200))
     {
-      slotInfo = ((void *)(g_weaponInfoByType[((SharedPlayer *)player)->requestedWeapon]));
-      next770 = slotInfo->next;
-      next770u = slotInfo->next;
+      slotInfo = g_weaponInfoByType[((SharedPlayer *)player)->requestedWeapon];
+      next770 = slotInfo->fields.alternate;
+      next770u = slotInfo->fields.alternate;
       if (next770 != (-1))
       {
         if (player->slots[next770].kind != 0)
@@ -956,7 +956,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         ((SharedPlayer *)player)->kickPitch = 0.0f;
       }
       target = 0.0f;
-      if (((((WeaponInfo *)g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon])->capacity <= 0) || (((SharedPlayer *)player)->zoomed == 0)) || ((g_gameSettings.counters.m_bFragTagOn != 0) && (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled != 0)))
+      if (((g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon]->fields.capacity <= 0) || (((SharedPlayer *)player)->zoomed == 0)) || ((g_gameSettings.counters.m_bFragTagOn != 0) && (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled != 0)))
 #line 959
       {
         effect = &player->effect;
@@ -1197,16 +1197,16 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     world = &g_world;
     for (i = 0; i < world->count; i++)
     {
-      entry = ((struct Shared_Pickup *)(world->objects[i]));
+      entry = ((LevelActor *)(world->objects[i]));
 #line 1193
       if (entry != 0)
       {
-        if ((!(((struct Shared_PickupDef *)(entry->def))->flags & 4)) && ((def = ((struct Shared_PickupDef *)(entry->def))) != 0))
+        if ((!(((struct Shared_PickupDef *)(entry->definition))->flags & 4)) && ((def = ((struct Shared_PickupDef *)(entry->definition))) != 0))
 #line 1196
         {
-          diff.x = player->actor.position0.x - entry->pos.x;
-          diff.y = player->actor.position0.y - entry->pos.y;
-          diff.z = player->actor.position0.z - entry->pos.z;
+          diff.x = player->actor.position0.x - entry->position0.x;
+          diff.y = player->actor.position0.y - entry->position0.y;
+          diff.z = player->actor.position0.z - entry->position0.z;
           if (((f32) ((s32) sqrtf(((diff.x * diff.x) + (diff.y * diff.y)) + (diff.z * diff.z)))) < def->radius)
           {
             if (Scene_FindPlacedObjectsByKey(&g_world, -1, def->item, &found, 1) != 0)
@@ -1415,7 +1415,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     }
     player->glowDuration = left;
   }
-  ((struct Shared_Shadow *)((*(Shared_Input *)((SharedPlayer *)player)->tuning).shadow))->pos = player->actor.position0;
+  (*(Shared_Input *)((SharedPlayer *)player)->tuning).shadow->origin = player->actor.position0;
 #line 1398
   if ((((SharedPlayer *)player)->computerControlled != 0) && (g_gameSettings.counters.transitionActive == 0))
   {
@@ -1427,10 +1427,10 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   }
   {
     SharedPlayer *view = (SharedPlayer *)player;
-    WeaponInfo *weapon = g_weaponInfoByType[view->selectedWeapon];
-    const uintptr_t *states = weapon->animation;
+    WeaponRecord *weapon = g_weaponInfoByType[view->selectedWeapon];
+    const uintptr_t *states = weapon->states;
     ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &view->weapon,
-                                                                weapon->model + offset, (s32)states[4]);
+                                                                weapon->fields.model + offset, (s32)states[4]);
   }
 #line 1411
   if (!(((LevelActor *)player)->flags & 0x400))
@@ -1680,15 +1680,15 @@ s32 Player_HasAmmoForMode(void *object, s32 weaponNumber)
     SharedPlayer *player = object;
     s32 weapon = weaponNumber;
     s32 slot;
-    WeaponInfo *definition;
+    WeaponRecord *definition;
     s16 *condition;
 
-    definition = ((void *)(g_weaponInfoByType[weapon]));
+    definition = g_weaponInfoByType[weapon];
     if (((SharedPlayer *)player)->weapon.behavior.fireMode == 1) {
-        condition = ((s16 *)(definition->weaponClass));
+        condition = ((s16 *)(definition->classes.weaponClass));
 #line 1636
     } else {
-        condition = ((s16 *)(definition->alternateClass));
+        condition = ((s16 *)(definition->classes.alternateClass));
 #line 1638
     }
     slot = condition != 0 ? condition[0] : -1;
@@ -1696,7 +1696,7 @@ s32 Player_HasAmmoForMode(void *object, s32 weaponNumber)
         if (((SharedPlayer *)player)->weapon.behavior.fireMode == 2) {
             switch (weapon) {
             default: {
-                s16 *alternate = ((s16 *)(((WeaponInfo *)((void *)(g_weaponInfoByType[weapon])))->alternateClass));
+                s16 *alternate = ((s16 *)(g_weaponInfoByType[weapon]->classes.alternateClass));
 #line 1645
                 if (alternate != 0) {
                     return ((SharedPlayer *)player)->ammo[slot] >= alternate[3];
@@ -1712,7 +1712,7 @@ s32 Player_HasAmmoForMode(void *object, s32 weaponNumber)
         if (((SharedPlayer *)player)->weapon.behavior.fireMode == 1) {
             switch (weapon) {
             default: {
-                s16 *primary = ((s16 *)(((WeaponInfo *)((void *)(g_weaponInfoByType[weapon])))->weaponClass));
+                s16 *primary = ((s16 *)(g_weaponInfoByType[weapon]->classes.weaponClass));
 #line 1660
                 if (primary != 0) {
                     return ((SharedPlayer *)player)->ammo[slot] >= primary[3];
@@ -1931,14 +1931,14 @@ s32 Player_TryThrowSelectedActor(void *playerObject, void *positionObject, s32 *
         actor->position1.z = player->movementSpeed * cosf(position->actor.yaw + offset) * scale;
         if (((uintptr_t)(player->view)))
 #line 1872
-            Gsky_StartScaledShake(((char *)(player->view)), g_playerHeavyThrowShakeStrength, 100.0f, g_playerHeavyThrowShakeStrength, g_playerHeavyThrowShakeDuration, kind, position->actor.position0);
+            Gsky_StartScaledShake(player->view, g_playerHeavyThrowShakeStrength, 100.0f, g_playerHeavyThrowShakeStrength, g_playerHeavyThrowShakeDuration, kind, position->actor.position0);
 #line 1873
         if (selected->behavior.state == 46) actor->behavior.flags |= 0x200;
         actor->behavior.old_state = -1;
         Actor_RequestActorState(actor, &actor->behavior, 52);
     } else if (((uintptr_t)(player->view)))
 #line 1877
-        Gsky_StartScaledShake(((char *)(player->view)), g_playerLightThrowShakeStrength, 60.0f, g_playerLightThrowShakeStrength, g_playerLightThrowShakeDuration, kind, position->actor.position0);
+        Gsky_StartScaledShake(player->view, g_playerLightThrowShakeStrength, 60.0f, g_playerLightThrowShakeStrength, g_playerLightThrowShakeDuration, kind, position->actor.position0);
 #line 1878
     return 1;
 invalid:
@@ -1959,12 +1959,6 @@ typedef struct ViewTuning {
 /* The ground region record (CROMRegionSet_t): m_wFlags2 bits 0x6000 == 0x2000 mark ground that stops the view
    turning. The cartridge loads the big-endian word at 0x50 (m_DeathHitPoints, m_wFlags2) and masks 0x6000, which
    is m_wFlags2 alone. */
-typedef struct SurfaceView {
-    u8 pad0[0x52];
-    u16 flags2; /* 0x52 m_wFlags2 */
-} SurfaceView;
-/* The floor surface record of the level pack (surface pack section), the Shared_Surface layout: 84 bytes. */
-_Static_assert(sizeof(SurfaceView) == 84, "camera surface record");
 /* Smooths a player's view: the turn and look rates are the tuning table's rates damped by the state
    at 0x7EC and scaled by the profile's yaw and pitch sensitivities (128 = centre); control mode 1
    locks the look rate at 0.5 and mode 0 without the pitch option at 0.8. Unless the body stands on
@@ -2015,7 +2009,7 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
     f32 sens, decay, damp, yawSens, yawValue, yawRate, pitchSens, pitchValue, pitchRate, value, yawDelta;
     f32 input;
     Shared_PlayerSettingsRecord *profile;
-    SurfaceView *surface;
+    struct Shared_Surface *surface;
     if (player->locked != 0 || 0.0f < player->jumpCooldown) return;
     decay = player->smoothedZoom * 0.99f;
     profile = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record));
@@ -2026,8 +2020,8 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
         if (port >= 0) {
             const NativeMouseLook angles = IN_LookTakeStep(port);
             if (angles.x != 0.0 && tuning->yawScale != 0.0f) {
-                surface = ((SurfaceView *)(InstHdr_FindActorModelEntry(body)));
-                if (surface == 0 || (surface->flags2 & 0x6000) != 0x2000)
+                surface = InstHdr_FindActorModelEntry(body);
+                if (surface == 0 || (surface->flags52 & 0x6000) != 0x2000)
                     body->yaw = (f32)(body->yaw + angles.x);
             }
             /* Convert the arena's full-stick limits to radians. The device
@@ -2058,7 +2052,7 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
         if (profile->profileMode == 1) pitchRate = 0.5f;
     } else if (profile->pitchMode == 0) pitchRate = 0.8f;
     surface = ((void *)(InstHdr_FindActorModelEntry(body)));
-    if (surface == 0 || (surface->flags2 & 0x6000) != 0x2000) {
+    if (surface == 0 || (surface->flags52 & 0x6000) != 0x2000) {
         if (tuning->yawScale != 0.0f) {
             yawDelta = player->stick;
             yawDelta *= 80.0f;

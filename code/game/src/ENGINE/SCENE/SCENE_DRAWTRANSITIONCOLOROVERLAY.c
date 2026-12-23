@@ -169,8 +169,8 @@ void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKin
 }
 
 /* Collects up to max records of container (indices actorCursor to actorCount) whose modelId, kindDescriptor->kindId and kindDescriptor->teamId match key0, key1 and key2 (each skipped when -1) into out, returning the count. */
-s32 Scene_CollectMatchingLevelActors(Container *container, s32 key0, s32 key1, s32 key2, LevelActor **out, s32 max) {
-    s32 i = container->actorCursor;
+s32 Scene_CollectMatchingLevelActors(Shared_World *container, s32 key0, s32 key1, s32 key2, LevelActor **out, s32 max) {
+    s32 i = container->actorCapacity;
     s32 end = container->actorCount;
     LevelActor *base = ((LevelActor *)(container->actors));
 #line 155

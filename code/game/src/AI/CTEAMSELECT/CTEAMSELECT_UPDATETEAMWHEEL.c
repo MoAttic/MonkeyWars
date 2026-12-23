@@ -40,7 +40,7 @@ extern s32 Cteamselect_TryConfirmTeamChoice(TeamMenu *, SharedPlayer *);
 void Cteamselect_UpdateTeamWheel(TeamMenu *menu, SharedPlayer *player, void *unused) {
     s32 held;
     s32 slot;
-    Entry *entry;
+    TeamMenuSlotView *entry;
     u16 team;
 
     if (Cinema_IsSequenceActive() != 0) {
@@ -66,7 +66,7 @@ void Cteamselect_UpdateTeamWheel(TeamMenu *menu, SharedPlayer *player, void *unu
     slot = Cteamselect_GetFourWayStickSlot(player);
     if (slot != menu->hover) {
         if (slot != -1) {
-            entry = (Entry *) ((char *) menu + slot * sizeof(TeamMenuSlotView));
+            entry = &menu->slots[slot];
             team = entry->team;
             if (entry->enabled == 0) {
                 goto run;

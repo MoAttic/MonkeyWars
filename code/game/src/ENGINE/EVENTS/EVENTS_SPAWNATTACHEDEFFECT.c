@@ -11,6 +11,7 @@
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "RENDER/EFFECT_SPAWN_VIEWS.H"
+#include "COMMON/RESULTS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/OBJRECAT5F14.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
@@ -42,14 +43,14 @@ extern void *SpawnModelEffect(void *, void *, s32, CVector3, CVector3, s32, f32)
 
 _Static_assert(sizeof(Extra) == sizeof(ContactEffectStyle), "Events_SpawnAttachedEffect payload has the size of the handler payload");
 void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVector3 position, ContactEffectStyle spawnParamsBits) {
-    EffectSpawnSourceView * source = sourceArg;
+    LevelActor * source = sourceArg;
     LevelActor * host = hostArg;
     Extra spawnParams;
     __builtin_memcpy(&spawnParams, &spawnParamsBits, sizeof spawnParams);
     Spawn spawn;
     Vec3f scale;
     Vec3f velocity;
-    EffectEventsSpawnAttachedEffect *effect;
+    SceneEffect *effect;
     void *storage;
     SharedPlayer *partner;
 
@@ -57,14 +58,14 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
     spawn.kind = spawnParams.id;
     spawn.size = spawnParams.scale;
 
-    if (source->active == 0) {
+    if (source->kind == 0) {
         velocity.x = 0;
         velocity.y = 0;
         velocity.z = 0;
     } else {
-        velocity = source->velocity;
+        velocity = source->position1;
     }
-    spawn.position = source->position;
+    spawn.position = source->position0;
     scale.x = spawn.size;
     scale.y = spawn.size;
     scale.z = spawn.size;
@@ -74,13 +75,13 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
         velocity.y = 0;
         velocity.z = 0;
     }
-    storage = Animpool_SpawnAnimationObject(&g_world.effectPool[0], spawn.kind, source->id, spawn.position, 0.0f, velocity, scale, 0);
+    storage = Animpool_SpawnAnimationObject(&g_world.effectPool[0], spawn.kind, (s32)(intptr_t)source->model, spawn.position, 0.0f, velocity, scale, 0);
     effect = storage;
     if (effect == 0) {
         return;
     }
     if (spawn.kind == 1036) {
-        effect->target = Particle_GetEffectResource(host);
+        effect->counter = Particle_GetEffectResource(host);
         effect->offset.x = g_collisionCurrentActor->normal.x;
         effect->offset.y = g_collisionCurrentActor->normal.y;
         effect->offset.z = g_collisionCurrentActor->normal.z;
@@ -90,7 +91,7 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
             if (partner != 0) {
                 partner->attachedEffect = effect;
 #line 85
-                effect->scale = partner->actor.yaw;
+                ((f32 *)effect->matrices)[1] = partner->actor.yaw;
             }
         } else {
             Animpool_ReleaseSceneEffect(effect);

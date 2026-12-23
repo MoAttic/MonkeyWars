@@ -141,7 +141,7 @@ void TeamSelect_DrawWeaponWheel(CBarrel *menu, void *unusedView, void *viewPlaye
                     item->slot = i;
                     item->weapon = menu->m_WeaponList[i].m_Weapon;
                     item->position = position;
-                    item->icon = ((WeaponInfo *)g_weaponInfoByType[weapon])->resourceId;
+                    item->icon = g_weaponInfoByType[weapon]->fields.resourceId;
                     item->width = size;
                     item->height = size;
                 }
@@ -216,12 +216,12 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
     if (Playerai_IsRoundEndState(player) != 0) {
         held = 0;
     }
-    if (g_gameSettings.counters.m_bFragTagOn != 0 && (((struct FragTagProfileFlagView *)(((SharedPlayer *)player)->record)))->fragTagEnabled == 1) {
+    if (g_gameSettings.counters.m_bFragTagOn != 0 && ((SharedPlayer *)player)->record->fragTagEnabled == 1) {
 #line 212
         held = 0;
         menu[0] = 3;
     }
-    if (held && ((struct PaddedFloatView *) menu)->value > 0.0f) {
+    if (held && ((CBarrel *)menu)->m_Time > 0.0f) {
         menu[0] = 3;
     }
     if (menu[0] == 0 || menu[0] == 3) {
@@ -265,7 +265,7 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
         }
         ((SharedPlayer *)player)->requestedWeapon = weapon;
         if (!(((SharedPlayer *)player)->actor.motionState & 0x1000)) {
-            alternate = ((WeaponInfo *)(((void *)(g_weaponInfoByType[weapon]))))->alternate;
+            alternate = g_weaponInfoByType[weapon]->fields.alternate;
             if (alternate != category && ((SharedPlayer *)player)->slots[alternate].kind != 0) {
                 entry->m_Weapon = alternate;
             }
@@ -411,16 +411,16 @@ void TeamSelect_EmptyWeaponWheelHook(void) {
 s32 TeamSelect_TryCloseWeaponWheel(void *resetTimerStorage, void *resetOwnerStorage) {
     f32 closeDelay;
 
-    closeDelay = ((ResetTimerStorage *)(resetTimerStorage))->closeDelay;
+    closeDelay = ((CBarrel *)resetTimerStorage)->m_Time;
     if (closeDelay > 0.0f) {
-        ((ResetTimerStorage *)(resetTimerStorage))->closeDelay = closeDelay - g_frameElapsedTime;
+        ((CBarrel *)resetTimerStorage)->m_Time = closeDelay - g_frameElapsedTime;
         return 0;
     }
-    if ((((ResetFlagsStorage *)(((((ResetOwnerStorage *)(resetOwnerStorage))->controller)))))->buttons & 0x8000) {
+    if (((SharedPlayer *)resetOwnerStorage)->controller->buttons & 0x8000) {
 #line 435
         return 0;
     }
-    ((ResetTimerStorage *)(resetTimerStorage))->selectedIndex = -1;
+    ((CBarrel *)resetTimerStorage)->m_Selected = -1;
     return 1;
 }
 

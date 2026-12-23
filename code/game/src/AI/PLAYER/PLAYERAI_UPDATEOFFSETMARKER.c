@@ -47,12 +47,12 @@ u8 Playerai_GetImpactSoundEnabled(s32 unused0, s32 soundId) {
     return 1;
 }
 
-void Playerai_UpdateOffsetMarker(SharedPlayer *actor, Marker **slot, void *kind, f32 distance) {
-    Marker *marker;
+void Playerai_UpdateOffsetMarker(SharedPlayer *actor, CDLight **slot, void *kind, f32 distance) {
+    CDLight *marker;
     CVector3 offset;
     CVector3 pos;
 
-    marker = ((Marker *)(*(void **)slot));
+    marker = *slot;
     if (marker == 0) {
         marker = Gdynlight_AllocateLightNode(&g_world.resources.dynamicLightPool, kind);
 #line 57
@@ -60,17 +60,17 @@ void Playerai_UpdateOffsetMarker(SharedPlayer *actor, Marker **slot, void *kind,
             return;
         }
     }
-    ((*(void **)slot) = (marker));
+    *slot = marker;
     offset.x = 0.0f;
     offset.y = 0.0f;
     offset.z = distance;
     Gobjinst_TransformVectorByActorAim(&pos, actor, offset);
     Graphu64_AddVec3(&pos, &pos, &actor->actor.position0);
-    marker->active = 1;
+    marker->m_bEnabled = 1;
     marker->x = pos.x;
     marker->y = pos.y + Gobjinst_GetActorHeight(actor) * g_playerOutOfBoundsAndMarkerHeightConstants[1];
     marker->z = pos.z;
-    marker->scale = g_playerOffsetMarkerScale;
+    marker->m_ColorFade = g_playerOffsetMarkerScale;
 }
 
 void Playerai_ReleaseMarkerSlot(void *unused0, void **markerSlot) {
@@ -78,7 +78,7 @@ void Playerai_ReleaseMarkerSlot(void *unused0, void **markerSlot) {
 
     lightHandle = *markerSlot;
     if (lightHandle != 0) {
-        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, ((struct RangeNode *)lightHandle));
+        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (CDLight *)lightHandle);
 #line 80
         *markerSlot = 0;
     }
@@ -87,12 +87,12 @@ void Playerai_ReleaseMarkerSlot(void *unused0, void **markerSlot) {
 int Playerai_HasWeaponModeFlag(short id, int mode) {
     switch (mode) {
     case 0:
-        if (!(((LinkedWorldFlagsView *)(g_weaponInfoByType[id]))->flags & 1)) {
+        if (!(g_weaponInfoByType[id]->flags & 1)) {
             break;
         }
         return 1;
     case 1:
-        if (((LinkedWorldFlagsView *)(g_weaponInfoByType[id]))->flags & 2) {
+        if (g_weaponInfoByType[id]->flags & 2) {
             return 1;
         }
         break;

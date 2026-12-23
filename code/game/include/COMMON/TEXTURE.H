@@ -5,9 +5,6 @@
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
-struct Texture;
-typedef struct Texture Texture;
-
 struct SwizzledImageView;
 typedef struct SwizzledImageView SwizzledImageView;
 
@@ -21,20 +18,6 @@ struct SwizzledImageView;
 
 extern int g_primitiveRenderFlagSelect30000;
 
-struct Texture;
-struct Texture {
-    u8 format;
-    char pad1[3];
-    s16 width;
-    s16 height;
-    s16 stride;
-    s16 rows;
-    s32 size;
-    s32 flags;
-    void *palette;
-#line 34
-    void *data;
-};
 
 
 extern int g_combineTexturingEnabled;

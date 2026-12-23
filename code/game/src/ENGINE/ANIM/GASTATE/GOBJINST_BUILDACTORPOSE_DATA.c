@@ -18,14 +18,14 @@
 /* GASTATE_3.CPP */
 /** Initialize the compact record fields written by the VRAM 0x802624A0 leaf. */
 void Gastate_ResetAnimationReference(void *record) {
-    AnimationPoseRecordView *record_record = record;
-    record_record->id = -1;
-    record_record->frame = 0;
-    record_record->reservedWord = 0;
-    record_record->count = 0;
-    record_record->flag0 = 0;
-    record_record->flag1 = 1;
-    record_record->data = 0;
+    struct Anim *anim = record;
+    anim->current = -1;
+    anim->next = 0;
+    anim->time = 0;
+    anim->frames = 0;
+    anim->blending = 0;
+    anim->active = 1;
+    anim->resource = 0;
 }
 
 void Gastate_ReleaseAnimationResource(void *animationState) {
@@ -61,7 +61,7 @@ void *Gastate_GetAnimationEventEntries(void *animationState) {
 #line 57
 
 s32 Gastate_GetAnimationEventCount(void *animationState) {
-    return (((struct ResourceKeyView *) ((s8 *) GetPackSection(Polytrak2_GetResidentResource(animationState), 4)))->key);
+    return ((s32 *)GetPackSection(Polytrak2_GetResidentResource(animationState), 4))[1];
 }
 
 /* GASTATE_5.CPP */

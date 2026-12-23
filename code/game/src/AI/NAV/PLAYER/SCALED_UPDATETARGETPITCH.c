@@ -132,7 +132,7 @@ s32 Scaled_SetBehaviourState(AiController *controller, s32 behaviourId) {
     AiBehaviourEntry *found;
     void (*callback)(SharedPlayer *, s32);
 
-    node = ((AiBehaviourTable *)(controller->table));
+    node = controller->table;
 #line 125
     found = 0;
     controller->state = behaviourId;
@@ -148,7 +148,7 @@ s32 Scaled_SetBehaviourState(AiController *controller, s32 behaviourId) {
                 entry++;
             }
         }
-        if (node != 0) node = ((AiBehaviourTable *)(node->next));
+        if (node != 0) node = node->next;
 #line 140
     }
     if (found == 0) return 0;
@@ -257,7 +257,7 @@ f32 Scaled_GetDifficultyEngagementAdjustment(AiController *controller)
 #line 235
     definition = ((AiCharacterDefinition *)(((LevelActor *)object)->definition));
 #line 236
-  state = ((AiProfile *)(((SharedPlayer *)object)->record))->difficulty;
+  state = object->record->team;
 #line 237
   engagementAdjustment = definition->engagement;
   engagementAdjustment = engagementAdjustment * g_difficultyEngagementScale;
@@ -267,7 +267,7 @@ f32 Scaled_GetDifficultyEngagementAdjustment(AiController *controller)
       goto done;
 
     default:
-      ((AiProfile *)(((SharedPlayer *)controller->player)->record))->difficulty = 0;
+      ((SharedPlayer *)controller->player)->record->team = 0;
 #line 246
 
     case 0:
@@ -296,7 +296,7 @@ f32 Scaled_GetScaledAggression(AiController *controller) {
 #line 270
     definition = ((AiCharacterDefinition *)(((LevelActor *)player)->definition));
 #line 271
-    difficulty = ((AiProfile *)(((SharedPlayer *)player)->record))->difficulty;
+    difficulty = player->record->team;
 #line 272
     value = definition->aggression;
     value *= g_aiAggressionBaseScale;
@@ -304,7 +304,7 @@ f32 Scaled_GetScaledAggression(AiController *controller) {
     case 1:
         break;
     default:
-        ((AiProfile *)(((SharedPlayer *)controller->player)->record))->difficulty = 0;
+        ((SharedPlayer *)controller->player)->record->team = 0;
 #line 279
     case 0:
         value *= g_aiAggressionEasyScale;
@@ -327,7 +327,7 @@ f32 Scaled_ScaleCharacterSettingByDifficulty(AiController *controller) {
 #line 297
     definition = ((AiCharacterDefinition *)(((LevelActor *)player)->definition));
 #line 298
-    difficulty = ((AiProfile *)(((SharedPlayer *)player)->record))->difficulty;
+    difficulty = player->record->team;
 #line 299
     value = definition->characterSetting;
     value *= g_aiCharacterSettingBaseScale;
@@ -335,7 +335,7 @@ f32 Scaled_ScaleCharacterSettingByDifficulty(AiController *controller) {
     case 1:
         goto done;
     default:
-        ((AiProfile *)(((SharedPlayer *)controller->player)->record))->difficulty = 0;
+        ((SharedPlayer *)controller->player)->record->team = 0;
 #line 306
     case 0:
         difficultyScale = g_aiCharacterSettingEasyScale;
@@ -360,7 +360,7 @@ f32 Scaled_GetScaledAttackRange(AiController *controller) {
 #line 326
     definition = ((AiCharacterDefinition *)(((LevelActor *)player)->definition));
 #line 327
-    difficulty = ((AiProfile *)(((SharedPlayer *)player)->record))->difficulty;
+    difficulty = player->record->team;
 #line 328
     value = definition->attackRange;
     value *= g_aiAttackRangeBaseScale;
@@ -368,7 +368,7 @@ f32 Scaled_GetScaledAttackRange(AiController *controller) {
     case 1:
         break;
     default:
-        ((AiProfile *)(((SharedPlayer *)controller->player)->record))->difficulty = 0;
+        ((SharedPlayer *)controller->player)->record->team = 0;
 #line 335
     case 0:
         difficultyScale = g_aiAttackRangeEasyScale;
@@ -384,12 +384,12 @@ multiply:
 
 void Scaled_HandlePlayerTimeout(SharedPlayer **brain) {
     s32 limit;
-    Controls *controls;
+    Shared_PlayerSettingsRecord *controls;
     CGameStatus *session;
     s8 mode;
     SharedPlayer *player = ((SharedPlayer *)(*(void **)brain));
     if (g_gameSettings.counters.enabled != 0) {
-        mode = ((struct Controls *)(player->record))->mode;
+        mode = player->record->character;
         if (mode == 12 || mode == 15) {
             limit = 900;
         } else {
@@ -404,13 +404,13 @@ void Scaled_HandlePlayerTimeout(SharedPlayer **brain) {
             player->lapTimer = 0;
         } while (0);
         if (session->enabled != 0) {
-            controls = ((Controls *)(player->record));
-            if (controls->team == 0) {
+            controls = player->record;
+            if (controls->controlMode == 0) {
                 if (controls->active == 0 || session->m_nTalsetLives == 3) {
                     Player_PlacePlayerForRound(player);
                 }
             } else {
-                mode = controls->mode;
+                mode = controls->character;
                 if (mode == 12 || mode == 15) {
                     Player_PlacePlayerForRound(player);
                 }
@@ -427,11 +427,11 @@ f32 Scaled_UpdateDifficultyAimJitter(void *aiController) {
     f32 aimLimit;
     u8 difficulty;
 
-    difficulty = ((AiProfile *)(((SharedPlayer *)brain->player)->record))->difficulty;
+    difficulty = ((SharedPlayer *)brain->player)->record->team;
 #line 393
     switch (difficulty) {
     default:
-        ((AiProfile *)(((SharedPlayer *)brain->player)->record))->difficulty = 0;
+        ((SharedPlayer *)brain->player)->record->team = 0;
 #line 396
     case 0:
         aimLimit = (1.2217305898666382f);

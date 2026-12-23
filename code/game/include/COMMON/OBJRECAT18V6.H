@@ -28,8 +28,8 @@ struct ItemMenuRenderNode {
 #line 22
     void *first; /* +0x0C: the ribbon's first anchor */
     void *second; /* +0x10: the ribbon's second anchor */
-    s32 model; /* +0x14 */
-    u8 pad18[4];
+    s32 model; /* +0x14: first word of the texture resource pair */
+    s32 modelSecond; /* +0x18: second word of the texture resource pair */
     void *object;
 #line 24
     s32 contextId; /* 0x20: companion identifier used by inactive-list lookup */
@@ -38,7 +38,7 @@ struct ItemMenuRenderNode {
     f32 count_up; /* 0x2C */
     f32 total; /* 0x30 */
     s32 renderMode; /* 0x34 */
-    u8 pad38[4];
+    s32 cachedFrame; /* 0x38: the animation frame a random-frame ribbon keeps, -1 while unset */
     u32 flags;
     struct RibbonSegment *vertices;
     struct RibbonClockNode *clock; /* +0x44 */
@@ -98,7 +98,14 @@ struct Bar {
     s32 wait;
     f32 x;
     f32 y;
-    char pad18[0x20];
+    f32 targetX;
+    f32 targetY;
+    f32 velX;
+    f32 velY;
+    f32 accelX;
+    f32 accelY;
+    f32 rate;
+    s32 reserved34;
     s32 fill;
     void *label;
 #line 70
@@ -124,6 +131,30 @@ struct CItem;
 struct RibbonNodeLists;
 typedef struct RibbonNodeLists RibbonNodeLists;
 
+struct Vtx;
+struct Vtx {
+    s16 x;
+    s16 y;
+    s16 z;
+    s16 flag;
+    s16 s;
+    s16 t;
+    u8 r;
+    u8 g;
+    u8 b;
+    u8 a;
+};
+typedef struct Vtx Vtx;
+
+/* Double-buffered vertex storage the ribbon world opens with; the ribbon allocator and its reset own it. */
+struct RibbonVertexPool {
+    s32 state;
+    s32 reserved4;
+    Vtx vertices[2][300]; /* 0x08, 4800 bytes per buffer */
+    s32 remaining; /* 0x2588 */
+    void *next;
+};
+
 struct RibbonWorld;
 typedef struct TimedEffect {
     void *prev, *next;
@@ -133,9 +164,7 @@ typedef struct TimedEffect {
     void (*callback)(void *);
 } TimedEffect;
 struct RibbonWorld {
-    s32 mode;
-    u8 reserved[0x2588 - 4];
-    s32 cursor;
+    struct RibbonVertexPool vertexPool;
     u64 actors[96][23];
     RibbonNodeList actorList;
     struct ItemMenuRenderNode shapes[32];
@@ -155,10 +184,6 @@ struct ItemMenuRenderNode;
 typedef struct ItemMenuRenderNode ItemMenuRenderNode;
 
 struct ToggleMenuPlayerInputView;
-
-
-struct ItemMenuToggleStateView;
-typedef struct ItemMenuToggleStateView ItemMenuToggleStateView;
 
 
 struct Sprite;
@@ -191,7 +216,6 @@ struct MenuItem;
 struct MenuItem {
     s32 active;
     s32 on;
-    char pad8[0x10 - 0x8];
     s32 image; /* 0x10: toggle-menu sprite resource */
     s32 imageFrame; /* 0x14: sprite frame */
     s16 bounce;
@@ -216,8 +240,6 @@ extern float g_impactMarkScaleConstants[2];
 struct AttachedEffectPoolView;
 
 
-struct ItemMenuToggleStateView;
-
 struct Hud;
 typedef struct Hud Hud;
 
@@ -233,23 +255,13 @@ struct Image;
 
 
 
-struct AttachedEffectDetachState;
-typedef struct AttachedEffectDetachState AttachedEffectDetachState;
-
-
-
 struct EntryItemMenuAdvanceSelection;
 struct EntryItemMenuAdvanceSelection {
-    char pad0[0x4];
     s32 active;
-    char pad8[0x38 - 0x8];
 };
 
 struct EntryItemMenuAdvanceSelection;
 typedef struct EntryItemMenuAdvanceSelection EntryItemMenuAdvanceSelection;
-
-struct ItemMenuCursorState;
-
 
 extern float g_attachedTransformModelScale;
 
@@ -258,12 +270,6 @@ extern float g_childTransformAlternateScale;
 struct CItemMenu_t;
 typedef struct CItemMenu_t CItemMenu;
 
-struct AttachedEffectDetachState;
-
-
-
-
-
 extern float g_childTransformDefaultScale;
 
 
@@ -271,11 +277,6 @@ struct EffectCallbackEntryView;
 
 
 extern float g_attachedTransformDefaultScale;
-
-
-struct ItemMenuCursorState;
-typedef struct ItemMenuCursorState ItemMenuCursorState;
-
 
 
 struct ToggleMenuPlayerInputView;

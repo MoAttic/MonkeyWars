@@ -9,9 +9,6 @@ extern void OnScreen_LoadTextTileModeOne(void);
 struct OnScreenImageTableView;
 typedef struct OnScreenImageTableView OnScreenImageTableView;
 
-struct OverlayScriptTableView;
-
-
 extern s32 g_creditsTextDrawingEnabled;
 
 
@@ -70,12 +67,6 @@ typedef struct OverlayScriptSecondaryRangeView OverlayScriptSecondaryRangeView;
 
 
 struct OnScreenImageTableView;
-
-struct OverlayScriptTableView;
-typedef struct OverlayScriptTableView OverlayScriptTableView;
-
-
-
 
 struct OverlayScriptPrimaryRangeView;
 typedef struct OverlayScriptPrimaryRangeView OverlayScriptPrimaryRangeView;

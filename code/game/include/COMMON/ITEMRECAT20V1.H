@@ -101,14 +101,10 @@ struct Element {
 struct FieldRow;
 struct FieldRow {
     s32 value;
-    char pad[8];
 };
 
 struct FieldRow;
 typedef struct FieldRow FieldRow;
-
-struct MenuCMenuProfileUpdateProfileModeLabel;
-typedef struct MenuCMenuProfileUpdateProfileModeLabel MenuCMenuProfileUpdateProfileModeLabel;
 
 struct Clip;
 struct Clip {
@@ -179,11 +175,6 @@ struct MenuCreationOwnerView {
     short menuFlags;
 };
 
-struct EntryPakCreateMenuFromParameters;
-struct EntryPakCreateMenuFromParameters {
-    s16 type;
-    char pad[0x22];
-};
 union func_8020E674_S1_U8;
 typedef union func_8020E674_S1_U8 func_8020E674_S1_U8;
 
@@ -251,12 +242,6 @@ struct EffectBoneNode {
     s32 matrixIndex; /* 0x0C */
 };
 
-struct PreviewRotationView;
-struct PreviewRotationView {
-    char pad0[0x1C];
-    Triple rotation;
-};
-
 struct MenuPlayerScissorRect;
 struct MenuPlayerScissorRect {
     int left;
@@ -291,46 +276,6 @@ struct MatrixF {
     f32 m[4][4];
 };
 
-struct MenuWidget;
-struct MenuWidget {
-    char pad0[4];
-    void *sibling;
-#line 303
-    void *child;
-#line 304
-    s16 resource;
-    u16 kind;
-    u8 alpha;
-    char pad11[0x1];
-    u16 flags;
-    s16 x;
-    s16 y;
-    union { s16 width; s16 w; };
-    s16 height;
-    char pad1C[0x2C - 0x1C];
-    s32 value;
-    void *next;
-#line 316
-    s32 reservedWord;
-    union { void *text; s32 image; s32 word38; };
-#line 318
-    char pad3C[0x8];
-    void *cells;
-#line 320
-    u8 cellWidth;
-    u8 cellHeight;
-    u8 columnCount;
-    u8 rowCount;
-    u8 selectedColumn;
-    u8 selectedRow;
-    u8 initialColumn;
-    u8 initialRow;
-    u8 minimumColumn;
-    u8 minimumRow;
-};
-
-struct MenuWidget;
-typedef struct MenuWidget MenuWidget;
 
 struct ScalarFloatView;
 typedef struct ScalarFloatView ScalarFloatView;
@@ -395,23 +340,6 @@ _Static_assert(sizeof(struct ResourceSmpFlickerCreateFlickerWidget) == 48, "leve
 
 struct Field_s32_2E0;
 
-struct ControllerPortView;
-struct ControllerPortView {
-    u8 pad0[4];
-    s8 controllerPort;
-};
-
-struct ControllerPortView;
-struct ControllerPortOwnerView;
-struct ControllerPortOwnerView {
-    u8 pad0[0x20];
-    void *controller;
-#line 416
-};
-
-struct ControllerPortOwnerView;
-typedef struct ControllerPortOwnerView ControllerPortOwnerView;
-
 struct MapBlockAllocatorView;
 typedef struct MapBlockAllocatorView MapBlockAllocatorView;
 
@@ -467,17 +395,6 @@ struct ResourceManagerState {
 /* Two s32 words = 8 bytes. */
 _Static_assert(sizeof(struct ResourceManagerState) == 8, "resource manager state record");
 
-struct Arg1Struct;
-typedef struct Arg1Struct Arg1Struct;
-
-struct Arg1Struct;
-struct Arg1Struct {
-    char pad0[0x1C];
-    s32 player;
-    s32 controller;
-};
-
-
 union ObjectLinks4_3;
 typedef union ObjectLinks4_3 ObjectLinks4_3;
 
@@ -505,11 +422,6 @@ struct IntPair {
 /* Two 4 byte words = 8 bytes. */
 _Static_assert(sizeof(struct IntPair) == 8, "int pair record");
 
-struct ViewPositionZView;
-struct ViewPositionZView {
-    char pad0[0x130];
-    f32 positionZ;
-};
 
 
 
@@ -581,13 +493,6 @@ typedef struct ControllerInitStatusBytes ControllerInitStatusBytes;
 
 
 
-struct Field_u16_14;
-struct Field_u16_14 {
-    char pad[0x14];
-    u16 value;
-};
-
-
 struct Block24;
 typedef struct Block24 Block24;
 
@@ -617,8 +522,6 @@ struct Vec3Words {
 
 
 
-struct PlayerViewModeView;
-typedef struct PlayerViewModeView PlayerViewModeView;
 
 
 
@@ -661,8 +564,6 @@ struct RecGobjinstSampleBoneTranslation {
 
 
 
-struct PlayerMovementScalarView;
-
 struct ParamsRecAt8V1;
 typedef struct ParamsRecAt8V1 ParamsRecAt8V1;
 
@@ -701,10 +602,6 @@ typedef struct ObjRecAt40V1 ObjRecAt40V1;
 
 
 
-struct MenuLabelPointerView;
-typedef struct MenuLabelPointerView MenuLabelPointerView;
-
-
 extern IntrusiveList g_spawnedActorList;
 
 
@@ -731,7 +628,6 @@ struct Rider;
 struct Settings;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 
@@ -748,34 +644,6 @@ struct ALHeap {
 
 
 struct TextBoundsText;
-struct MenuStyle;
-/* The draw style menu item callbacks receive last: alpha and fade scale the item's intensity. */
-struct MenuStyle {
-    /* The same record Menu_DrawStyledMenuText draws through as its fourth argument (StyledMenuTextPanel), and
-       Setup_DrawNameCursor reads its id at +0x1C. */
-    s16 state;
-    s16 x; /* 0x02 */
-    s16 y; /* 0x04 */
-    char pad6[6];
-    void *entries;
-#line 883
-    s32 count; /* 0x10 */
-    char pad14[0x1C - 0x14];
-    s32 id; /* 0x1C */
-    char pad20[0x30 - 0x20];
-    f32 alpha; /* 0x30 */
-    f32 fade; /* 0x34 */
-    s32 shadowEnabled;
-    s32 panelDisablesShadow;
-};
-
-
-struct Holder;
-struct Holder {
-    char pad[0x1C];
-    void *owner;
-#line 904
-};
 
 
 struct Field_void_4;
@@ -792,9 +660,6 @@ struct Field_void_4 {
 
 struct Draw;
 typedef struct Draw Draw;
-
-
-struct StateFrontendScrollResultsBackward;
 
 
 struct ALMIDIEvent;
@@ -871,17 +736,6 @@ union func_8022E280_S1_U744 {
     f32 v1;
 };
 
-struct RecordCMenuProfileUpdateProfileModeLabel;
-struct RecordCMenuProfileUpdateProfileModeLabel {
-    char pad[0x7B];
-    s8 mode;
-};
-
-struct RecordCMenuProfileUpdateProfileModeLabel;
-struct MenuCMenuProfileUpdateProfileModeLabel;
-
-
-
 struct ChoiceMenuState;
 struct ChoiceMenuState {
     void *slider;
@@ -892,22 +746,6 @@ struct ChoiceMenuState {
     s32 transitionTimer;
     s32 nextScreen;
 };
-
-
-
-struct Access_s32_5C;
-struct Access_s32_5C {
-    char pad[0x5C];
-    s32 field;
-};
-
-struct GameModeEnableView;
-struct GameModeEnableView {
-    char pad0[0x1D];
-    u8 local;
-};
-
-
 
 
 
@@ -948,14 +786,6 @@ struct CROMEventEntry_t {
     s16 pad6;
     CVector3 local;
     struct IntPair params;
-};
-
-struct PlayerProfileStatusView;
-struct PlayerProfileStatusView {
-    char pad0[0x80];
-    s8 kind;
-    char pad81[0x13];
-    u8 display;
 };
 
 struct __OSContRequesFormat;
@@ -1057,9 +887,6 @@ struct TextEntry {
 
 
 
-struct ViewPositionXView;
-typedef struct ViewPositionXView ViewPositionXView;
-
 struct SpawnedEffectMotionView;
 struct SpawnedEffectMotionView {
     unsigned char pad0[0x150];
@@ -1125,12 +952,6 @@ struct PackedMatrixWords {
 
 
 
-struct ViewPositionXView;
-struct ViewPositionXView {
-    char pad0[0x128];
-    f32 positionX;
-};
-
 struct OSPifRam;
 struct OSPifRam {
     u32 ramarray[15];
@@ -1140,16 +961,6 @@ struct OSPifRam {
 struct EffectColorContribution;
 typedef struct EffectColorContribution EffectColorContribution;
 
-struct EntryPakCreateMenuFromParameters;
-struct Dialog;
-struct Dialog {
-    void *entries;
-#line 1366
-    s16 count;
-    char pad6[0x1A];
-    signed int value;
-};
-
 struct RecordFrontendSetPreviewModel;
 struct RecordFrontendSetPreviewModel {
     s32 count;
@@ -1157,7 +968,6 @@ struct RecordFrontendSetPreviewModel {
     s32 handle;
 };
 
-struct Shared_PakMenu;
 struct PakMenuSlot;
 
 
@@ -1237,12 +1047,6 @@ struct MenuRules {
         s32 locked;
         void *player; /* the player this options page belongs to */
     };
-};
-
-struct PlayerViewModeView;
-struct PlayerViewModeView {
-    char pad0[0x24];
-    s32 viewMode;
 };
 
 struct TextEntry;
@@ -1380,30 +1184,12 @@ struct Field {
 
 
 
-struct GameModeEnableView;
-typedef struct GameModeEnableView GameModeEnableView;
-
 struct MatrixF;
 typedef struct MatrixF MatrixF;
 
 
-struct Access_s32_50;
-typedef struct Access_s32_50 Access_s32_50;
-
 struct MapBlockAllocatorView;
 
-struct TargetPakSelectPromptKindEight;
-struct TargetPakSelectPromptKindEight {
-    char pad[0x120];
-    s32 flags;
-};
-struct MenuPromptKindView;
-struct TargetPakSelectPromptKindEight;
-struct MenuPromptKindView {
-    char pad[0xC];
-    void *target;
-#line 1666
-};
 
 
 struct Header;
@@ -1462,8 +1248,6 @@ struct Buf16 {
     s32 _padC;
 };
 
-struct ParticleRibbonStorageView;
-typedef struct ParticleRibbonStorageView ParticleRibbonStorageView;
 
 struct Table;
 struct Table {
@@ -1491,10 +1275,6 @@ struct AudioVoiceChannelFilterView {
     void *setParam;
 #line 1784
 };
-
-
-struct Field_u16_14;
-typedef struct Field_u16_14 Field_u16_14;
 
 
 struct AudioVoiceChannelFilterView;
@@ -1560,22 +1340,6 @@ typedef struct ListPreviousLinkView ListPreviousLinkView;
 struct TrackRequestIds;
 typedef struct TrackRequestIds TrackRequestIds;
 
-struct Access_s32_50;
-
-
-
-
-
-
-
-struct PreviewRotationView;
-typedef struct PreviewRotationView PreviewRotationView;
-
-
-struct MenuSettings;
-typedef struct MenuSettings MenuSettings;
-
-
 struct PackedMatrixWords;
 typedef struct PackedMatrixWords PackedMatrixWords;
 
@@ -1632,12 +1396,6 @@ typedef struct Record Record;
 
 extern float g_creditsScrollPosition;
 
-
-struct AudioSynthParamSamplesView;
-struct AudioSynthParamSamplesView {
-    unsigned char padding_0[28];
-    int paramSamples;
-};
 
 
 struct BufferPool;
@@ -1760,13 +1518,6 @@ struct CollisionInfo {
     s32 w[8];
 };
 
-struct MenuLabelPointerView;
-struct MenuLabelPointerView {
-    char pad0[0x14];
-    void *label;
-#line 2109
-};
-
 struct OSPifRam;
 typedef struct OSPifRam OSPifRam;
 
@@ -1782,13 +1533,6 @@ struct ScalarPair {
     f32 second;
 };
 
-
-struct Pair14;
-struct Pair14 {
-    char pad[0x14];
-    s16 first;
-    s16 second;
-};
 
 struct ObjRecAt40V1;
 struct ObjRecAt40V1 {
@@ -1817,12 +1561,6 @@ struct ALVoiceConfig_s {
 
 
 
-struct ParticleRibbonStorageView;
-struct ParticleRibbonStorageView {
-    char pad0[0x7528];
-    void *ribbonStorage;
-#line 2195
-};
 
 
 
@@ -1901,13 +1639,6 @@ typedef struct Field_void_4 Field_void_4;
 struct ALEvent;
 
 
-struct TextEntryBufferView;
-struct TextEntryBufferView {
-    char pad[0x14];
-    void *textBuffer;
-#line 2300
-};
-
 struct TrackRequestIds;
 struct TrackRequestIds {
     char pad0[0x4];
@@ -1929,26 +1660,8 @@ struct CacheResourceNode {
     u32 flags;
 };
 
-struct TextEntryBufferView;
-typedef struct TextEntryBufferView TextEntryBufferView;
 
 
-
-
-
-
-struct PlayerMovementScalarView;
-typedef struct PlayerMovementScalarView PlayerMovementScalarView;
-
-
-struct MenuStyle;
-typedef struct MenuStyle MenuStyle;
-
-struct Access_s32_5C;
-typedef struct Access_s32_5C Access_s32_5C;
-
-struct ViewPositionZView;
-typedef struct ViewPositionZView ViewPositionZView;
 
 
 
@@ -2058,15 +1771,6 @@ typedef struct CROMEventEntry_t CROMEventEntry;
 
 
 
-struct MenuSettings;
-struct MenuSettings {
-    u32 flags;
-    s32 optionFlags; /* +4: toggled menu option bits */
-    u8 reservedBytes[0x1D - 8];
-    u8 local; /* +0x1D: local-player input flag */
-    u8 reservedBytes1[0x581 - 0x1E];
-    u8 language;
-};
 
 
 

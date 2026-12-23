@@ -5,17 +5,6 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
-struct CountedEffectActionConfig;
-struct CountedEffectActionConfig {
-    char pad0[0x8];
-    s32 firstWaitBase;
-    s32 firstWaitSpread;
-    char padC[0x24 - 0xC - sizeof(s32)];
-    s32 secondWaitBase;
-    s32 secondWaitSpread;
-};
-
-
 extern float g_actionBurstRestartRandomRange;
 
 extern float g_actionBurstRandomRange;
@@ -57,20 +46,6 @@ extern float g_aiCharacterSettingBaseScale;
 
 extern float g_aiAttackRangeEasyScale;
 
-struct CountedEffectActionState;
-struct CountedEffectActionState {
-    char pad0[0x64];
-    void *targetView;
-#line 66
-    char pad64[0x23C - 0x64 - sizeof(void *)];
-#line 67
-    s32 effectCountShortfallFlag;
-    s32 actionFlagFrames;
-    char pad240[0x2E4 - 0x240 - sizeof(s32)];
-    s32 phaseCountdown;
-    s32 waitTimer;
-};
-
 extern float g_aiAggressionEasyScale;
 
 
@@ -97,9 +72,6 @@ extern float g_actionPulseChanceBase;
 
 extern float g_alternatingActionWaitRandomScale;
 
-
-struct CountedEffectActionState;
-typedef struct CountedEffectActionState CountedEffectActionState;
 
 extern float g_meterActionChanceBase;
 
@@ -142,10 +114,6 @@ extern float g_portalEngagementScale;
 extern float g_aiAggressionHardScale;
 
 
-struct CountedEffectActionConfig;
-typedef struct CountedEffectActionConfig CountedEffectActionConfig;
-
-
 extern float g_actionBurstAlternateAngleLimit;
 
 
@@ -158,7 +126,7 @@ extern void Portal_UpdateMeterGatedActionBurst(void *object, void *settings);
 
 
 
-extern void Portal_UpdateCountedEffectAction(CountedEffectActionState *controller, CountedEffectActionConfig *config);
+extern void Portal_UpdateCountedEffectAction(struct AiController *controller, struct AiConfig *config);
 
 extern float g_alternatingActionTargetRange;
 

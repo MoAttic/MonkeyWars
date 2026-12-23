@@ -13,19 +13,6 @@ struct ObjectCSceneStartEventClips {
     void *clipDefinitions;
 #line 10
 };
-struct Container {
-    char pad0[0x138];
-    void *actors;
-#line 14
-    s32 actorCursor;
-    s32 actorCount;
-};
-
-struct SceneActiveResourceCountView {
-    char pad0[0x10BC];
-    int activeResourceCount;
-};
-
 typedef struct AnimationPoseFrameSet {
     s32 stride;
     s32 count;

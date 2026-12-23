@@ -69,19 +69,8 @@ extern float g_defaultCeilingNormalY;
 
 extern f32 Graphu64_GetNegatedWrappedDifference(f32 angleA, f32 angleB);
 
-struct Triangle;
-struct Triangle {
-    char pad0[2];
-    u16 flags;
-    void *vertices[3];
-#line 87
-};
-
 extern s32 Graphu64_IsPointOnPositiveEdgeSide(void *geometryEdge, void *point);
 
-
-struct Triangle;
-typedef struct Triangle Triangle;
 
 extern void Graphu64_NormalizeEdgeDirection(struct GeometryEdge *geometryEdge);
 

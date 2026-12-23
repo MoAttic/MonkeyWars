@@ -7,9 +7,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 
-/* Selection items are menu widgets; w is the legacy width spelling. */
-typedef MenuWidget SlotSelectionWidget;
-
 struct SelectionScreenPlayer {
     void *highlight;
 #line 13
@@ -128,8 +125,6 @@ extern NodeMenuCreateOverlayNode *SmpOverlay_CreateOverlayNode(MenuOverlayOwnerV
 extern void SmpOverlay_ShowSlotById(MenuMultiUserOwnerView *, s32, s32);
 extern void Random_SetSelectedStage(s32, s32);
 extern s32 Key_FindCharacterPreviewRow(s32);
-extern MenuWidget *Node_FindWidgetByResourceId(void *, s32);
-extern void Widget_SetWidgetFlag08(SlotSelectionWidget *, s32);
 extern void Menu_ShowPlayerCharacterSelection(s32);
 #if defined(__has_include)
 #endif

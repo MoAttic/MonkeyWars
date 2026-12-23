@@ -92,7 +92,7 @@ extern void Events_UpdateNodeAtPosition(void *actor, CVector3 input, s32 enableN
 extern s32 Gsky_ContainsVisiblePoint(void *cameraAddress, CVector3 testPoint);
 
 
-f32 Events_ComputeDamageScale(LevelActor *self, Target *target, CVector3 position, f32 radius, s32 falloff, s32 flags, Shield **found) {
+f32 Events_ComputeDamageScale(LevelActor *self, LevelActor *target, CVector3 position, f32 radius, s32 falloff, s32 flags, Shield **found) {
     SharedPlayer *player;
     s32 shielded;
     s32 scaled;
@@ -118,7 +118,7 @@ f32 Events_ComputeDamageScale(LevelActor *self, Target *target, CVector3 positio
         shielded = 0;
     }
     if (target->kind == 2) {
-        if (target->type == 1028 || target->type == 1026) {
+        if (target->modelIndex == 1028 || target->modelIndex == 1026) {
             special = 1;
         }
         if (target->kind == 2 && ((LevelActor *)(g_currentActorInstance.actor))== self && g_currentActorInstance.matrixIndex != -1 && !special) {
@@ -161,7 +161,7 @@ have:
     return scale;
 }
 
-void Events_SpawnRiderImpactEffect(SharedPlayer *target, ActorEventsSpawnRiderImpactEffect *actor, Triple position, CVector3 direction, s32 kind) {
+void Events_SpawnRiderImpactEffect(SharedPlayer *target, LevelActor *actor, Triple position, CVector3 direction, s32 kind) {
     SharedPlayer *player;
     CVector3 v;
     Triple point;
@@ -173,7 +173,7 @@ void Events_SpawnRiderImpactEffect(SharedPlayer *target, ActorEventsSpawnRiderIm
 #line 167
         return;
     }
-    player = ((SharedPlayer *)(actor->player));
+    player = ((SharedPlayer *)(actor->behavior.previousModel));
 #line 170
     v.x = -direction.x;
     v.y = direction.y;

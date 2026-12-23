@@ -12,6 +12,7 @@
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "MENU/PAK_LOAD.H"
+#include "COMMON/STATERECAT91.H"
 
 /* Starts a player's run: in a multiplayer session (g_motionVisibilitySettings) picks the lap count from the chosen track through Player_GetLevelProgress_MatchGetresulttext in mode 1 or from the loaded course in mode 4 for a human player, sets the run type at 0x5EA (1, or 3 in single player), clears 0x13C8 and 0x85C around Player_ResetRespawnedPlayer, then starts its vehicle through Player_PlacePlayerAtSpawnPoint with model 0xC1D for a computer player in state 12 during stage 9 and its own model otherwise, doubled when g_playerCount is two or more. */
 
@@ -38,11 +39,11 @@ void Player_PlacePlayerForRound(SharedPlayer *player) {
     scale = (g_gameSession.menu[0].count >= 2) * 2;
     if (g_motionVisibilitySettings != 0) {
         if (g_gameControllerMode == 1 && player->computerControlled == 0) {
-            player->laps = ((u8)Player_GetLevelProgress(&g_localPlayerProfiles[player->playerIndex], ((struct Record *)(player->record))->characterId) >> 1) + 1;
+            player->laps = ((u8)Player_GetLevelProgress(&g_localPlayerProfiles[player->playerIndex], player->record->character) >> 1) + 1;
 #line 38
         }
-        if (g_gameControllerMode == 4 && player->computerControlled == 0 && ((Course *)(g_currentStagePreset)) != 0) {
-            player->laps = ((Course *)(g_currentStagePreset))->laps;
+        if (g_gameControllerMode == 4 && player->computerControlled == 0 && g_currentStagePreset != 0) {
+            player->laps = g_currentStagePreset->laps;
         }
         player->runType = 1;
     } else {
@@ -82,7 +83,7 @@ void Player_UpdateRunEndPlayer(struct SharedPlayer *player)
 
         if ((game->controllerMode == 1 || game->controllerMode == 4) && player->computerControlled == 0) {
             if (player->laps <= 0) {
-                if (game->local && player->actor.currentTrack.blending == 0 && ((AiProfile *)(player->record))->bonus == 0) {
+                if (game->local && player->actor.currentTrack.blending == 0 && player->record->fragTagEnabled == 0) {
 #line 81
                     return;
                 }

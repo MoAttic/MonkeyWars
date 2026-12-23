@@ -30,18 +30,6 @@ typedef struct TrackOverlayIdEntry TrackOverlayIdEntry;
 
 extern void Track_DrawTrackOverlay(struct GameplayCamera *rectangle);
 
-struct TriggerStateBitDescriptor;
-typedef struct TriggerStateBitDescriptor TriggerStateBitDescriptor;
-
-struct TriggerStateBitDescriptor;
-struct TriggerStateBitDescriptor {
-    char pad0[0xE];
-    u8 flags;
-    char padF[2];
-    u8 kind;
-    u8 subkind;
-    u8 bitIndex; /* 0x13: persistent trigger bit */
-};
 
 
 

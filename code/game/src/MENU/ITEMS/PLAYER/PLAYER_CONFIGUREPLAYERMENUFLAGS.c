@@ -52,16 +52,6 @@ s32 Player_FormatPlayerFirstHalfword(MenuBuildEntry *field, Shared_MenuHandle *h
 void Player_MenuFlagsNoOp(void) {
 }
 
-void Player_SetFragTagItemFlag(struct MenuPromptKindView *record) {
-    if (g_gameSettings.counters.m_bFragTagOn != 0) {
-        ((struct TargetPakSelectPromptKindEight *)(record->target))->flags |= 0x01000000;
-#line 46
-    } else {
-        ((struct TargetPakSelectPromptKindEight *)(record->target))->flags &= ~0x01000000;
-#line 48
-    }
-}
-
 void Player_ConfigurePlayerMenuFlags(MenuBuildState *menu) {
     MenuBuildEntry *entries = (MenuBuildEntry *)menu->entries;
     if (menu->selectionPlayer != 0) {

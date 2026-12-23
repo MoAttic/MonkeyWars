@@ -133,38 +133,38 @@ extern s32 LocatePackSection(void *, s32, s32, s32 *);
 
 #include "RENDER/GEOMETRY_MODEL.H"
 
-void **Simpinst_RequestModelVariant(void *staticObject, s32 modelVariant) {
+void **Simpinst_RequestModelVariant(StaticObject *staticObject, s32 modelVariant) {
     void *modelIndexResource;
     void **resource;
     s32 key;
     void **found;
 
-    if (modelVariant != ((SliderStepRecord *)(staticObject))->activeState) {
-        resource = Cache_RequestResource(0, ((Access_s32_50 *)(staticObject))->field,
-                                ((Access_s32_50 *)(staticObject))->field, 24,
+    if (modelVariant != staticObject->animation) {
+        resource = Cache_RequestResource(0, staticObject->animationKey,
+                                staticObject->animationKey, 24,
                                 0, 0, 0, &g_simpleObjectModelResourceTagData + 4, 1);
         if (resource != 0) {
-            key = GetDirectoryEntry(((s32 *)(*(void **)resource)), ((Access_s32_50 *)(staticObject))->field, 1);
+            key = GetDirectoryEntry(((s32 *)(*(void **)resource)), staticObject->animationKey, 1);
             Cache_ReleaseResource(0, resource);
             found = Cache_RequestWordCountedResource(0, &modelIndexResource, key, g_simpModelsIndexText, 1);
 #line 147
             if (found != 0) {
                 const uint32_t variant = (uint32_t)(modelVariant % *(s32 *)modelIndexResource);
-                ((StaticObject *)(staticObject))->resource = LocatePackSection(modelIndexResource, key,
+                staticObject->resource = LocatePackSection(modelIndexResource, key,
 #line 149
                                                     (s32)variant,
-                                                    &((Access_s32_5C *)(staticObject))->field);
-                Geometry_ModelKeyRegisterIndexedVariant((uint32_t)((StaticObject *)(staticObject))->resource,
-                                          ((Access_s32_50 *)(staticObject))->field, variant);
-                ((SliderStepRecord *)(staticObject))->activeState = modelVariant;
+                                                    &staticObject->resourceSize);
+                Geometry_ModelKeyRegisterIndexedVariant((uint32_t)staticObject->resource,
+                                          staticObject->animationKey, variant);
+                staticObject->animation = modelVariant;
                 Cache_ReleaseResource(0, found);
 #line 153
             }
         }
     }
-    if (((StaticObject *)(staticObject))->resource != 0) {
-        return Cache_RequestResource(0, ((StaticObject *)(staticObject))->resource,
-                             ((StaticObject *)(staticObject))->resource, ((Access_s32_5C *)(staticObject))->field,
+    if (staticObject->resource != 0) {
+        return Cache_RequestResource(0, staticObject->resource,
+                             staticObject->resource, staticObject->resourceSize,
                              0, 0, &Geometry_ExpandModelWithSentinel, g_simpModelText, 0);
     }
     return 0;

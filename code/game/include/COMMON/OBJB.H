@@ -19,9 +19,6 @@ struct Shared_Placed;
 
 struct ItemsPendingState;
 
-struct ObjB;
-typedef struct ObjB ObjB;
-
 struct World;
 
 
@@ -71,10 +68,6 @@ typedef struct Floats Floats;
 
 struct Node_Items_FindPlacedObjectsByKey;
 
-struct ObjA;
-typedef struct ObjA ObjA;
-
-
 struct Face;
 struct Face {
     char pad0[0xE];
@@ -116,8 +109,6 @@ struct CDLight_t;
 struct CGameDynamicLight_t;
 
 extern float g_lightDirectionLength;
-
-struct ObjA;
 
 struct SceneGridCellLoadView;
 typedef struct SceneGridCellLoadView SceneGridCellLoadView;
@@ -162,15 +153,6 @@ struct Floats {
 struct SceneVisibilityGeometryView;
 typedef struct SceneVisibilityGeometryView SceneVisibilityGeometryView;
 
-struct ObjB;
-struct ObjB {
-    s8 pad0;
-    s8 type;
-    char pad2[0x60 - 2];
-    void *block;
-#line 206
-    char pad64[0x1C8 - 0x64];
-};
 
 struct Shared_World;
 extern void **Cache_RequestWordCountedResource(s32,void **,s32,void *,s32);

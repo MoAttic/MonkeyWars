@@ -4,7 +4,6 @@
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
-#include "SOUND/PLAYER_MOVEMENT_SCALAR_VIEW.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -216,13 +215,13 @@ set_value:
     }
 }
 
-void Player_BeginLateralLeap(void *movementState, void *actorMotion) {
+void Player_BeginLateralLeap(void *movementState, LevelActor *actorMotion) {
     if ((((SharedPlayer *) movementState)->strafe) < 0.0f) {
         (((SharedPlayer *) movementState)->sideSpeed) = (f32) g_playerLateralLeapNegativeInputSpeed;
     } else {
         (((SharedPlayer *) movementState)->sideSpeed) = (f32) g_playerLateralLeapPositiveInputSpeed;
     }
-    (((struct PlayerMovementScalarView *) ((s8 *) actorMotion))->scalar) = (f32) g_playerLateralLeapInitialVerticalSpeed;
+    actorMotion->position1.y = (f32) g_playerLateralLeapInitialVerticalSpeed;
 }
 
 void Player_UpdateLateralLeap(void *player, LevelActor *actor) {

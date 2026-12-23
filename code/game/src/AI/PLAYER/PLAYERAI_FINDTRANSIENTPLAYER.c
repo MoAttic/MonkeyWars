@@ -5,6 +5,7 @@
 #include "abi.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/AIPROFILE.H"
 #include "RENDER/NATIVE_EFFECT.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -403,20 +404,20 @@ void Playerai_UpdatePlayerRenderResources(void *pool, void *world) {
 }
 
 void Playerai_DrawPlayersForView(void *world, void *view) {
-    WorldPlayerHeadView *object;
-    PlayerViewModeView *argument;
+    CPlayerPool *object;
+    GameplayCamera *argument;
     SharedPlayer *cur;
 
     Geometry_BeginModelBatch();
     object = world;
-    cur = ((SharedPlayer *)(((CPlayerPool *)object)->m_ActiveList.head));
+    cur = ((SharedPlayer *)(object->m_ActiveList.head));
 #line 426
     if (cur != 0) {
         do {
             argument = view;
             if (((void *)(cur->view))!= view ||
 #line 430
-                argument->viewMode == 1 ||
+                argument->bobSuppressed == 1 ||
                 Cinema_IsSequenceFlagTwoSet() != 0) {
                 Player_DrawPlayerModel(cur, view);
             }
@@ -429,22 +430,22 @@ void Playerai_DrawPlayersForView(void *world, void *view) {
 
 /* Removes entity from list if owned by specific owner, with version-specific check. */
 void Playerai_DrawViewPlayer(void *world, void *view) {
-    WorldPlayerHeadView *object;
-    PlayerViewModeView *argument;
+    CPlayerPool *object;
+    GameplayCamera *argument;
     SharedPlayer *viewPlayer;
 
 #if defined(VERSION_US_REV1)
     if (g_playerViewRenderingEnabled != 0) {
         object = world;
         object = world;
-    viewPlayer = ((SharedPlayer *)(((CPlayerPool *)object)->m_ActiveList.head));
+    viewPlayer = ((SharedPlayer *)(object->m_ActiveList.head));
 #line 451
         if (viewPlayer != 0) {
             do {
                 argument = view;
                 if (((void *)(((SharedPlayer *)viewPlayer)->view))== view &&
 #line 455
-                    argument->viewMode == 0 &&
+                    argument->bobSuppressed == 0 &&
                     ((SharedPlayer *)viewPlayer)->actor.type != g_fragTagModelId) {
                     Player_DrawHeldWeapon(viewPlayer, view);
                 }
@@ -455,12 +456,12 @@ void Playerai_DrawViewPlayer(void *world, void *view) {
     }
 #else
     object = world;
-    viewPlayer = ((CPlayerPool *)object)->m_ActiveList.head;
+    viewPlayer = object->m_ActiveList.head;
     if (viewPlayer != 0) {
         do {
             argument = view;
             if (viewPlayer->view == view &&
-                argument->viewMode == 0 &&
+                argument->bobSuppressed == 0 &&
                 ((SharedPlayer *)viewPlayer)->actor.type != g_fragTagModelId) {
                 Player_DrawHeldWeapon(viewPlayer, view);
             }
@@ -505,14 +506,14 @@ void *Playerai_GetFirstPlayer(void *world) {
 #line 508
 }
 
-void *Playerai_FindTransientPlayer(struct Context *context) {
+void *Playerai_FindTransientPlayer(CPlayerPool *context) {
     CGameStatus *base = (&g_gameSettings.counters);
     SharedPlayer *record;
 
     if (base->m_bFragTagOn != 0 && base->m_FragTagFlipTimer != 0) {
         return 0;
     }
-    record = ((CPlayerPool *)context)->m_ActiveList.head;
+    record = context->m_ActiveList.head;
 #line 518
     if (record != 0) {
         do {

@@ -40,9 +40,6 @@ struct NavigationSearchNodeView;
 typedef struct NavigationSearchNodeView NavigationSearchNodeView;
 
 
-struct ObjNavAddGoalNode;
-typedef struct ObjNavAddGoalNode ObjNavAddGoalNode;
-
 struct NavigationStridedTableView;
 typedef struct NavigationStridedTableView NavigationStridedTableView;
 
@@ -80,17 +77,6 @@ struct NavigationSearchGraphView {
 #line 107
 };
 
-struct ObjNavAddGoalNode;
-struct ObjNavAddGoalNode {
-    char pad[0x24];
-    void *list;
-#line 125
-    char pad28[0x10];
-    int ids[64];
-};
-
-
-
 extern float g_portalResetSearchValue;
 
 
@@ -119,18 +105,6 @@ struct LinkTable;
 
 
 #include "COMMON/REC.H"
-typedef struct NavigationPlatform {
-    u8 pad0[8];
-    CVector3 pos;
-    u8 pad14[4];
-    void *resource;
-#line 172
-    u8 pad1C[0xC8];
-    u16 objectId;
-    u8 padE6[0x8A];
-    struct Dest motion;
-    u8 pad2E0[8];
-} NavigationPlatform;
 typedef struct PlatformRoute { s16 reserved; s16 count; } PlatformRoute;
 #if defined(__has_include)
 #endif

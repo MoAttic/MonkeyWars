@@ -6,5 +6,5 @@
 #include "COMMON/OBJRECV5.H"
 struct SharedPlayer;
 extern void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *actor, struct SharedPlayer *player, void *animationContext, Draw *params);
-extern void Gobjinst_DrawBlendPartsWithViewEffects(TintedPlayerRenderActor *actor, s32 drawView, void *animationContext, Lookup *params);
+extern void Gobjinst_DrawBlendPartsWithViewEffects(LevelActor *actor, s32 drawView, void *animationContext, Lookup *params);
 #endif

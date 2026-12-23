@@ -21,10 +21,6 @@ struct TeamMenuSlotView;
 typedef struct TeamMenuSlotView TeamMenuSlotView;
 
 
-struct Entry;
-typedef struct Entry Entry;
-
-
 struct TeamMenuIconView;
 typedef struct TeamMenuIconView TeamMenuIconView;
 
@@ -37,14 +33,6 @@ struct Item {
     s32 icon;
     f32 width;
     f32 height;
-};
-
-
-struct Entry;
-struct Entry {
-    char pad0[0x1E];
-    u16 team;
-    s32 enabled;
 };
 
 
@@ -73,7 +61,6 @@ struct Rider;
 struct Settings;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 
@@ -86,9 +73,6 @@ extern float g_teamWheelPlayerShieldDuration;
 
 
 
-typedef struct StickInput { char pad00[0xC6]; s8 x, y; } StickInput;
-typedef struct StickPlayer { char pad00[0x698]; void *input; } StickPlayer;
-#line 239
 
 extern char s_selectTeamText[];
 

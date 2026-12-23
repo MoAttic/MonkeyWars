@@ -8,8 +8,6 @@
 
 typedef union AimOutput { CVector3 xyz; CQuatern full; Shared_Quad words; } AimOutput;
 
-typedef struct AimController { char pad0[0x7e]; u8 active; } AimController;
-
 #line 24
 
 #if defined(__has_include)

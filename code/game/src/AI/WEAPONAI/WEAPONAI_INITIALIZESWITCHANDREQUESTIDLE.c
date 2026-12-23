@@ -40,13 +40,12 @@ void Weaponai_InitializeSwitchAndRequestIdle(void *actor, void *weaponFireState)
             ((SharedPlayer *)state)->specialChanged = 1;
         }
         ((SharedPlayer *)state)->selectedWeapon = unsigned_index;
-        ((struct Dest *)weaponFireState)->table = ((WeaponInfo *)((void *)(g_weaponInfoByType[(s16)unsigned_index])))->animation;
-        ((struct Dest *)weaponFireState)->fireSequence = ((WeaponInfo *)(((void *)(g_weaponInfoByType[((SharedPlayer *)state)->selectedWeapon]))))->animationCount;
+        ((struct Dest *)weaponFireState)->table = g_weaponInfoByType[(s16)unsigned_index]->states;
         owner = ((void *)(((SharedPlayer *)state)->view));
 #line 42
         if ((owner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
             Camera_PostScreenMessage(g_gameSession.players, owner,
-                ((void *)(*((void **)(*((void **)(g_weaponInfoByType[((SharedPlayer *)state)->selectedWeapon])))))));
+                ((void *)(*((void **)(g_weaponInfoByType[((SharedPlayer *)state)->selectedWeapon]->name)))));
         }
         ((struct Dest *)weaponFireState)->pitch = 0;
         ((struct Dest *)weaponFireState)->charge = 0;
@@ -76,13 +75,12 @@ void Weaponai_InitializeSwitchForSingleRound(void *actor, struct Dest *fireState
             ((SharedPlayer *)player)->specialChanged = 1;
         }
         ((SharedPlayer *)player)->selectedWeapon = nextWeaponUnsigned;
-        fireState->table = ((WeaponInfo *)(((void *)(g_weaponInfoByType[(s16)nextWeaponUnsigned]))))->animation;
-        fireState->fireSequence = ((WeaponInfo *)(((void *)(g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon]))))->animationCount;
+        fireState->table = g_weaponInfoByType[(s16)nextWeaponUnsigned]->states;
         messageOwner = ((void *)(((SharedPlayer *)player)->view));
 #line 75
         if ((messageOwner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
             Camera_PostScreenMessage(g_gameSession.players, messageOwner,
-                          ((void *)(*((void **)(*((void **)(g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon])))))));
+                          ((void *)(*((void **)(g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon]->name)))));
         }
         fireState->pitch = 0;
         fireState->charge = 0;

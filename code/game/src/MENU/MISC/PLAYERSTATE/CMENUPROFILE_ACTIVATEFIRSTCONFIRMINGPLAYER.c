@@ -2,6 +2,7 @@
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "MENU/PLAYERSETTINGS.H"
+#include "MENU/MENU_BUILD_STATE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -60,7 +61,7 @@ void Playerai_EndRound(void *roundContext);
 extern void Control_DisableControllerPak(int);
 
 
-extern void Control_SetProfileMode(PakMenuSlot *, s32);
+extern void Control_SetProfileMode(ControllerProfile *, s32);
 
 /** Report whether the tutorial-progress flags (at 0x1c, 0x20, 0x28) hold any nonzero bit. */
 
@@ -145,14 +146,14 @@ s32 CMenuProfile_UpdateRoundEndDelay(void) {
     return 0;
 }
 
-s32 CMenuProfile_SetFirstResultLabel(MenuLabelPointerView *labelItem) {
-    ((labelItem->label) = (&g_profileFirstConfirmationLabel));
+s32 CMenuProfile_SetFirstResultLabel(MenuBuildEntry *labelItem) {
+    labelItem->resource = (intptr_t)&g_profileFirstConfirmationLabel;
 #line 162
     return 0;
 }
 
-s32 CMenuProfile_SetSecondResultLabel(MenuLabelPointerView *labelItem) {
-    ((labelItem->label) = (&g_profileSecondConfirmationLabel));
+s32 CMenuProfile_SetSecondResultLabel(MenuBuildEntry *labelItem) {
+    labelItem->resource = (intptr_t)&g_profileSecondConfirmationLabel;
 #line 167
     return 0;
 }
@@ -175,18 +176,16 @@ s32 CMenuProfile_HasRoundProgress(void) {
     return result;
 }
 
-s32 CMenuProfile_ResetPlayerControllerProfile(s32 unused0, PlayerProfileMenuContext *menu) {
-    PakMenuSlot **slot;
-
+s32 CMenuProfile_ResetPlayerControllerProfile(s32 unused0, MenuBuildState *menu) {
     g_gameSettings.counters.m_FragTagMode = 0;
     {
-        PakMenuSlot *w = ((PakMenuSlot *)(menu->widget));
-        Control_DisableControllerPak(w->controllerPort);
+        ControllerProfile *w = menu->input;
+        Control_DisableControllerPak(w->port);
         Control_ResetControllerPak(w);
         Control_SetProfileMode(w, 1);
     }
 #line 196
-    ((SharedPlayer *)(menu->owner))->roundResetWordA = 0;
+    menu->selectionPlayer->roundResetWordA = 0;
 #line 197
     return 1;
 }
@@ -208,7 +207,7 @@ s32 CMenuProfile_AdjustControllerSelection(void *menuItem, void *menuContext) {
     u8 *bytep;
     s32 result;
 
-    p = ((void *)(((PlayerProfileMenuContext *)menuContext)->owner));
+    p = ((MenuBuildState *)menuContext)->selectionPlayer;
 #line 218
     bytep = &((Shared_PlayerSettingsRecord *)(p->record))->selection;
 #line 219

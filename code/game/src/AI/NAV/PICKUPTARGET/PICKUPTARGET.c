@@ -23,8 +23,7 @@
 
 extern CNavData g_navigationGraph; /* the navigation graph header (NAVIGATION_GRAPH.H) */
 extern void *Portal_GetGraphPoint(void *, s32);
-struct ObjNavAddGoalNode;
-extern void Nav_AddGoalNode(struct ObjNavAddGoalNode *, int);
+extern void Nav_AddGoalNode(CNavData *, int);
 
 
 
@@ -33,7 +32,7 @@ extern void Nav_AddGoalNode(struct ObjNavAddGoalNode *, int);
 
 
 s32 Nav_AddPickupGoalsByObjectIds(s32 *ids) {
-    s32 *base;
+    CNavData *base;
     NavigationSearchNode *node;
     void *record;
     s32 count;
@@ -90,7 +89,7 @@ extern void Route_ReconstructSearchPath(void *, s32 *, s32);
 
 extern short Playerai_GetWeaponClassId(SharedPlayer *, s32);
 
-s32 Nav_SelectCloseAttackPickupGoal(CloseAttackBrain *closeAttackBrain) {
+s32 Nav_SelectCloseAttackPickupGoal(AiController *closeAttackBrain) {
     s32 data[30];
     s32 *cursor;
     s32 count;
@@ -118,14 +117,14 @@ s32 Nav_SelectCloseAttackPickupGoal(CloseAttackBrain *closeAttackBrain) {
     }
     value = -1;
     global->result = value;
-    Route_SearchPathByKey(global, closeAttackBrain->route);
+    Route_SearchPathByKey(global, closeAttackBrain->current);
     current = global->result;
     if (current != value) {
         entry = Portal_FindSearchNode(global, current);
-        closeAttackBrain->destination = global->result;
-        ((closeAttackBrain->routeObject) = (void *)(((uintptr_t)(entry->object))));
+        closeAttackBrain->mode = global->result;
+        closeAttackBrain->routeObject = entry->object;
 #line 122
-        Route_ReconstructSearchPath(global, &closeAttackBrain->routeNodes[0], 4);
+        Route_ReconstructSearchPath(global, &closeAttackBrain->queue[0], 4);
     } else {
         ((closeAttackBrain->routeObject) = (void *)(0));
 #line 125
@@ -134,7 +133,8 @@ s32 Nav_SelectCloseAttackPickupGoal(CloseAttackBrain *closeAttackBrain) {
     return 1;
 }
 
-s32 Nav_SelectChaseObjectGoal(void *controller) {
+s32 Nav_SelectChaseObjectGoal(void *actor) {
+    AiController *controller = actor;
     s32 data[30];
     s32 *cursor;
     s32 count;
@@ -154,18 +154,18 @@ s32 Nav_SelectChaseObjectGoal(void *controller) {
     } while (count >= 0);
     data[0] = 1619;
     if (Nav_AddPickupGoalsByObjectIds(data) == 0) {
-        ((((RouteChaseBot *)controller)->target) = (void *)(0));
+        controller->routeObject = NULL;
 #line 151
-        ((RouteChaseBot *)controller)->targetId = -1;
+        controller->routeState = -1;
         return 1;
     }
     value = -1;
     ((CNavData *)global)->result = value;
-    Route_SearchPathByKey(global, ((RouteChaseBot *)controller)->node);
+    Route_SearchPathByKey(global, controller->current);
     current = ((CNavData *)global)->result;
     if (current != value) {
-        ((RouteChaseBot *)controller)->goal = current;
-        Route_ReconstructSearchPath(global, &((AiController *)controller)->queue[0], 4);
+        controller->mode = current;
+        Route_ReconstructSearchPath(global, &controller->queue[0], 4);
     }
     return 1;
 }
@@ -248,7 +248,7 @@ s32 Nav_GetWeaponPickupGoalClass(void **pickupHandle) {
     void *pickupObject;
 
     pickupObject = ((void *)(*(void **)pickupHandle));
-    weaponClassIdResult = Playerai_GetWeaponClassId(pickupObject, (s32) ((struct PlayerWeaponClassView *)(pickupObject))->value);
+    weaponClassIdResult = Playerai_GetWeaponClassId(pickupObject, (s32) ((SharedPlayer *)(pickupObject))->selectedWeapon);
     switch (weaponClassIdResult) {
         case 0:
             return 5;
@@ -262,7 +262,7 @@ s32 Nav_GetWeaponPickupGoalClass(void **pickupHandle) {
 }
 
 s32 Nav_AddInactiveObjectGoals(void) {
-    s32 *base;
+    CNavData *base;
     NavigationSearchNode *node;
     void *result;
     s32 count;

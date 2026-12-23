@@ -4,14 +4,6 @@
 #define SYSTEM_DEFS_H
 #include "TYPES.H"
 #include "COMMON/LIGHTDATA.H"
-struct LightNode {
-    char pad0[8];
-    void *data;
-#line 8
-    f32 intensity;
-    s16 position[3];
-    s16 active;
-};
 /* Text formatting helpers: each passes its arguments on to sprintf unchanged. */
 extern void Defs_FormatIntegerValue(char *buffer, const char *format, s32 value);
 extern void Defs_FormatSingleInteger(char *buffer, const char *format, s32 value);

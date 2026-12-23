@@ -4,6 +4,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/CACHE_RELEASERESOURCE.H"
 #include "MENU/PAK/MENU_INITIALIZEMENU.H"
+#include "MENU/BUILD/NATIVE.H"
 #include "SYSTEM/LIST.H"
 #include "MENU/ITEMS/ITEMS_CREATEMENU.H"
 
@@ -12,7 +13,7 @@
 extern void **Cache_AllocateResource(s32, s32, s32, char *);
 extern char g_menuText[];
 
-void *Items_CreateMenu(struct MenuCreationOwnerView *owner, struct Dialog *list, s32 a, s32 b, void *c, s32 d) {
+void *Items_CreateMenu(MessageList *owner, MenuBuildDefinition *list, s32 a, s32 b, void *c, s32 d) {
     s32 size = list->count * 40 + 472;
     s32 i;
     void **block;
@@ -20,7 +21,7 @@ void *Items_CreateMenu(struct MenuCreationOwnerView *owner, struct Dialog *list,
 
     for (i = 0; i < list->count; i++) {
         s32 extra = 0;
-        if (((struct EntryPakCreateMenuFromParameters *)(list->entries))[i].type == 3) {
+        if (((MenuBuildItem *)(list->items))[i].type == 3) {
 #line 41
             extra = 1152;
         }
@@ -36,8 +37,8 @@ void *Items_CreateMenu(struct MenuCreationOwnerView *owner, struct Dialog *list,
     }
     Menu_InitializeMenu(first, block, list, a, b, c, d, owner);
     List_PrependIntrusive(owner, first);
-    if (++owner->menuFlags >= 4) {
-        owner->menuFlags = 0;
+    if (++owner->rotation >= 4) {
+        owner->rotation = 0;
     }
     return first;
 }

@@ -139,7 +139,7 @@ s32 Gobjinst_TestActorTriangleVerticalClearance(LevelActor *actor) {
             upper = ((struct CCameraText_t *)(node->prev))->y;
 #line 125
         }
-        upperNext = ((struct MenuWidget *)(node->next))->y;
+        upperNext = ((CVector3 *)(node->next))->y;
 #line 127
         if (upper <= upperNext) {
         } else {
@@ -153,7 +153,7 @@ s32 Gobjinst_TestActorTriangleVerticalClearance(LevelActor *actor) {
             lower = ((struct CCameraText_t *)(node->prev))->y;
 #line 135
         }
-        lowerNext = ((struct MenuWidget *)(node->next))->y;
+        lowerNext = ((CVector3 *)(node->next))->y;
 #line 137
         if (lowerNext <= lower) {
         } else {

@@ -52,7 +52,7 @@ void Particle_RecycleReleasedEffects(void *recycleSystem) {
                     }
                     lightHandle = effect->handle;
                     if (lightHandle != 0) {
-                        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct RangeNode *)lightHandle);
+                        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct CDLight_t *)lightHandle);
                         effect->handle = NULL;
                     }
                     referenceCount = effect->ownerId;

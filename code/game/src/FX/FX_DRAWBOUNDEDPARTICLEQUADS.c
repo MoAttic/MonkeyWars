@@ -116,16 +116,17 @@ void Fx_DrawBoundedParticleQuads(RibbonWorld *scene) {
     BeginParticleQuads(255, 255, 255, 200);
     for (i = 0; i < 10; i++) {
         list = &scene->cells[i];
-        particle = ((Particle *)(list->head));
+        particle = list->head;
 #line 138
         while (particle != 0) {
-            Transform *transform = &particle->transform;
+            PackedMatrixWords *transform = &particle->transform;
+            f32 matrix[16];
 
-            next = ((Particle *)(particle->next));
-#line 142
-            pos[0] = transform->position[0];
-            pos[1] = transform->position[1];
-            pos[2] = transform->position[2];
+            next = particle->next;
+            Graphu64_ConvertMatrixToFloat(matrix, transform);
+            pos[0] = matrix[12];
+            pos[1] = matrix[13];
+            pos[2] = matrix[14];
             if (!(pos[0] < g_cameraVolumeBounds.max.x && pos[1] < g_cameraVolumeBounds.max.y && pos[2] < g_cameraVolumeBounds.max.z && g_cameraVolumeBounds.min.x <= pos[0] &&
                   g_cameraVolumeBounds.min.y <= pos[1] && g_cameraVolumeBounds.min.z <= pos[2])) {
                 List_RemoveIntrusive(list, particle);
@@ -164,7 +165,7 @@ void *Fx_AllocateRibbonVertices(void *vertexPool, s32 vertexCount)
 {
     struct RibbonVertexPool *pool = vertexPool;
     s32 avail;
-    s32 head;
+    void *head;
 
     avail = pool->remaining;
     if (avail < vertexCount) {
@@ -190,21 +191,22 @@ void Fx_ResetRibbonVertexPool(void *object) {
 }
 
 void *Fx_AllocateRibbonSegment(RibbonWorld *ribbonWorld, void *ribbon) {
+    ItemMenuRenderNode *node = ribbon;
     void *actors;
     actors = ribbonWorld->actorList.head;
     if (actors != 0) {
         Lists_Remove((struct ListLinkHeader *)&ribbonWorld->actorList, ((ListLink *)(actors)));
 #line 243
-        Lists_Append(&((Node44 *)ribbon)->segments, actors);
+        Lists_Append(&node->vertices, actors);
 #line 244
     }
     return actors;
 }
 
-void Fx_FreeRibbonSegment(RibbonWorld *ribbonWorld, struct ParticleRibbonLifetimeView *ribbon, struct FloatStateB0 *actors) {
-    ribbon->length = (f32) (ribbon->length - actors->segmentLength);
-    Lists_Remove(&((Node44 *)ribbon)->segments, actors);
-    Lists_Append(&ribbonWorld->actorList, actors);
+void Fx_FreeRibbonSegment(RibbonWorld *ribbonWorld, ItemMenuRenderNode *ribbon, RibbonSegment *segment) {
+    ribbon->length = (f32) (ribbon->length - segment->segmentLength);
+    Lists_Remove((struct ListLinkHeader *)&ribbon->vertices, (ListLink *)segment);
+    Lists_Append(&ribbonWorld->actorList, segment);
 #line 252
 }
 
@@ -237,13 +239,13 @@ void Fx_AddActorRibbonSamples(RibbonWorld *ribbonWorld, void *actor, char *boneM
     }
 }
 
-void Fx_AddParticleRibbonSamples(ParticleRibbonStorageView *ribbonWorld, Shared_Particle *particle, PackedMatrixWords *packedMatrixWords) {
+void Fx_AddParticleRibbonSamples(RibbonWorld *ribbonWorld, Shared_Particle *particle, PackedMatrixWords *packedMatrixWords) {
     f32 local[16];
     f32 scale;
     f32 zero;
     ItemMenuRenderNode *node;
 
-    node = ((ItemMenuRenderNode *)(ribbonWorld->ribbonStorage));
+    node = ribbonWorld->lists.inactive.head;
 #line 286
     if (node != 0) {
         zero = 0.0f;
@@ -265,52 +267,6 @@ void Fx_AddParticleRibbonSamples(ParticleRibbonStorageView *ribbonWorld, Shared_
             node = ((ItemMenuRenderNode *)(node->next));
 #line 302
         } while (node != 0);
-    }
-}
-
-void Fx_DetachEffectOwner(SwooshAttachmentOwnerView *owner, void *object) {
-    float minimumValue;
-    u8 effectReferenceCount;
-    u8 ribbonReferenceCount;
-    void *attachedObject;
-    void *secondaryObject;
-    void *effect;
-
-    effect = ((void *)(owner->head));
-#line 315
-    if (effect != 0) {
-        do {
-            attachedObject = ((void *)(((struct ParticleSwooshAttachment *)effect)->object));
-#line 318
-            if (attachedObject == object) {
-#line 319
-                if (attachedObject != 0) {
-                    if (((struct ParticleSwooshAttachment *)effect)->flags & 1) {
-                        effectReferenceCount = ((Entity1DC *)attachedObject)->effectReferenceCount;
-                        if (effectReferenceCount != 0) {
-                            ((Entity1DC *)attachedObject)->effectReferenceCount = (u8)(effectReferenceCount - 1);
-                        }
-                    }
-                    if (((struct ParticleSwooshAttachment *)effect)->flags & 2) {
-                        secondaryObject = ((void *)(((struct ParticleSwooshAttachment *)effect)->object));
-#line 328
-                        ribbonReferenceCount = ((Entity1DC *)secondaryObject)->ribbonReferenceCount;
-                        if (ribbonReferenceCount != 0) {
-                            ((Entity1DC *)secondaryObject)->ribbonReferenceCount = (u8)(ribbonReferenceCount - 1);
-                        }
-                    }
-                }
-                ((((struct ParticleSwooshAttachment *)effect)->object) = (void *)(0));
-#line 335
-                minimumValue = ((struct EffectBoneNode *)(((struct ParticleSwooshAttachment *)effect)->node))->value;
-#line 336
-                if (((struct ParticleSwooshAttachment *)effect)->value < minimumValue) {
-                    ((struct ParticleSwooshAttachment *)effect)->value = minimumValue;
-                }
-            }
-            effect = ((void *)(((struct ParticleSwooshAttachment *)effect)->next));
-#line 341
-        } while (effect != 0);
     }
 }
 

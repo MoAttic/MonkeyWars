@@ -14,9 +14,6 @@ struct LightData {
 struct LightData;
 typedef struct LightData LightData;
 
-struct LightNode;
-
-
 struct UnitLight;
 typedef struct UnitLight UnitLight;
 
@@ -35,9 +32,6 @@ struct UnitLight {
 extern void Defs_ToggleBit(u8 *bits, s32 bitIndex);
 
 extern float g_cosineEaseUpperBound;
-
-struct LightNode;
-typedef struct LightNode LightNode;
 
 extern float g_cosineEaseOutputConstants[2];
 

@@ -9,7 +9,6 @@ struct LevelActor;
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
-struct NavigationPlatform;
 
 struct ListLinkHeader;
 struct ListLinkHeader {
@@ -39,17 +38,6 @@ typedef struct Lists18 Lists18;
 
 struct ParticleAmmoRewardView;
 typedef struct ParticleAmmoRewardView ParticleAmmoRewardView;
-
-struct LinkTriggerMessageView;
-struct LinkTriggerMessageView {
-    char pad0[0x4];
-    u16 platformIndex;
-    char pad4[0xA - 0x4 - sizeof(u16)];
-    u16 sequenceId;
-    char padA[0x11 - 0xA - sizeof(u16)];
-    u8 messageKind;
-    u8 messageState;
-};
 
 extern void Link_SetActorStateBit(void *object);
 
@@ -82,28 +70,6 @@ struct WeightedTable {
 struct ParticleFinishSoundView;
 typedef struct ParticleFinishSoundView ParticleFinishSoundView;
 
-struct ParticleChildEffectActorView;
-struct ParticleChildEffectActorView {
-    char pad0[8];
-    CVector3 position;
-    char pad14[8];
-    CVector3 facing;
-    char pad28[0x34];
-    s32 flags;
-    char pad60[0xB8];
-    void *def;
-#line 107
-    char pad11C[0x10];
-    void *owner;
-#line 109
-    s32 *effectEntries;
-    s32 effectEntryCount;
-    char pad138[0x44];
-    f32 offsetX;
-    f32 offsetY;
-    s32 angle;
-};
-
 extern void Lists_InitFromPool(ListHeader *lists, void *pool, s32 stride, s32 count);
 
 struct ParticleFinishSoundView;
@@ -118,12 +84,6 @@ _Static_assert(sizeof(struct ParticleFinishSoundView) == 196, "pack record");
 
 
 extern void Link_SetTriggerTrack(void *trigger);
-
-struct LinkTriggerMessageView;
-typedef struct LinkTriggerMessageView LinkTriggerMessageView;
-
-struct ParticleChildEffectActorView;
-typedef struct ParticleChildEffectActorView ParticleChildEffectActorView;
 
 struct Trigger;
 struct Trigger {

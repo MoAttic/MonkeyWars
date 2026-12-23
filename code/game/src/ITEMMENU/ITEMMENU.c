@@ -95,9 +95,9 @@ void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, SharedPlayer *input) {
             menu->state = 0;
         }
     } else if (input->actionFlags & 0x100) {
-        ItemMenu_AdvanceSelection((ItemMenuCursorState *)menu, 0);
+        ItemMenu_AdvanceSelection(menu, 0);
     } else if (input->actionFlags & 0x200) {
-        ItemMenu_AdvanceSelection((ItemMenuCursorState *)menu, 1);
+        ItemMenu_AdvanceSelection(menu, 1);
     }
 }
 
@@ -297,17 +297,15 @@ s32 ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey, s32 imageResourc
     return 1;
 }
 
-s32 ItemMenu_IsSelectedEntryActive(void *menu)
+s32 ItemMenu_IsSelectedEntryActive(ToggleMenu *menu)
 {
   s32 remainingEntries;
   s32 activeEntryCount;
-  s8 *selectedEntry;
   activeEntryCount = 0;
   remainingEntries = 3;
   do
   {
-    selectedEntry = ((s8 *)(menu + (((ItemMenuCursorState *)menu)->cursor * sizeof(CItem)))) + ((ptrdiff_t)offsetof(CItemMenu, entries));
-    if ((*((s32 *) selectedEntry)) != 0)
+    if (menu->items[menu->selected].active != 0)
     {
       activeEntryCount += 1;
     }
@@ -318,22 +316,22 @@ s32 ItemMenu_IsSelectedEntryActive(void *menu)
 }
 
 /* Moves a menu's cursor at 0xE4 over its four 0x38-byte entries, forward when backward is zero and backward otherwise, wrapping around and skipping entries whose word at 0x4 is zero; returns the entry landed on. */
-s32 ItemMenu_AdvanceSelection(ItemMenuCursorState *menu, s32 backward) {
+s32 ItemMenu_AdvanceSelection(ToggleMenu *menu, s32 backward) {
     u16 cursor;
     if (backward == 0) {
         do {
-            menu->cursor++;
-            menu->cursor %= 4;
-        } while (menu->entries[menu->cursor].active == 0);
-        return menu->cursor;
+            menu->selected++;
+            menu->selected %= 4;
+        } while (menu->items[menu->selected].active == 0);
+        return menu->selected;
     }
     do {
-        cursor = --menu->cursor;
+        cursor = --menu->selected;
         if (cursor >= 4) {
             cursor = 3;
         }
-        menu->cursor = cursor;
-    } while (menu->entries[cursor].active == 0);
+        menu->selected = cursor;
+    } while (menu->items[cursor].active == 0);
     return cursor;
 }
 
@@ -345,18 +343,18 @@ void ItemMenu_ClearEntry(CItem *entry) {
     entry->transitionFrame = 0;
 }
 
-void ItemMenu_ToggleEntry(void *entry, void *menu) {
+void ItemMenu_ToggleEntry(CItem *entry, CItemMenu *menu) {
     s32 enabled;
-    enabled = (((struct ItemMenuToggleStateView *) ((s8 *) entry))->state) == 0;
-    (((struct ItemMenuToggleStateView *) ((s8 *) entry))->state) = enabled;
+    enabled = entry->state == 0;
+    entry->state = enabled;
     if (enabled != 0) {
-        (((struct ItemMenuToggleStateView *) ((s8 *) entry))->transitionStep) = 5;
-        (((struct ItemMenuToggleStateView *) ((s8 *) entry))->transitionFrame) = (s32) (((struct StateFrontendScrollResultsBackward *) ((s8 *) menu))->count);
-        (((struct ItemMenuToggleStateView *) ((s8 *) entry))->value) = (f32) (((struct ItemMenuToggleStateView *) ((s8 *) entry))->restoreValue);
-        (((struct ItemMenuToggleStateView *) ((s8 *) entry))->extra) = (s32) (((struct ItemMenuToggleStateView *) ((s8 *) entry))->restoreExtra);
+        entry->transitionStep = 5;
+        entry->transitionFrame = menu->m_FrameCount;
+        entry->value = entry->restoreValue;
+        entry->extra = entry->restoreExtra;
         return;
     }
-    (((struct ItemMenuToggleStateView *) ((s8 *) entry))->transitionStep) = -5;
+    entry->transitionStep = -5;
 }
 
 extern void StartSessionThreads(void);

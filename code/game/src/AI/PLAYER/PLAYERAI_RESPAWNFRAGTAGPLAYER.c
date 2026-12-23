@@ -72,7 +72,7 @@ void Playerai_ToggleActionFlagMode(SharedPlayer *player) {
 }
 
 void Playerai_SelectAlternateWeapon(SharedPlayer *player) {
-    WeaponInfo *weaponDefinition;
+    WeaponRecord *weaponDefinition;
     s16 alternate;
     u16 alternateWeaponBits;
 
@@ -92,9 +92,9 @@ void Playerai_SelectAlternateWeapon(SharedPlayer *player) {
     if (!(player->actionFlags & 0x200)) {
         return;
     }
-    weaponDefinition = ((void *)(g_weaponInfoByType[player->requestedWeapon]));
-    alternate = weaponDefinition->alternate;
-    alternateWeaponBits = (u16)weaponDefinition->alternate;
+    weaponDefinition = g_weaponInfoByType[player->requestedWeapon];
+    alternate = weaponDefinition->fields.alternate;
+    alternateWeaponBits = (u16)weaponDefinition->fields.alternate;
     if (alternate == -1) {
         return;
     }
@@ -128,12 +128,12 @@ void Playerai_EmptySurfaceHeightEffectHook(void) {
 
 /** Test whether an actor satisfies the condition selected by an entry type. */
 s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType) {
-    void *entry;
+    WeaponRecord *entry;
     s16 *condition;
     char *indexed;
     s32 offset;
 
-    entry = ((void *)(g_weaponInfoByType[requestedWeaponType]));
+    entry = g_weaponInfoByType[requestedWeaponType];
     {
         s32 sw_arg1_value = requestedWeaponType;
         if ((unsigned int)sw_arg1_value > 21) {
@@ -179,7 +179,7 @@ s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType) {
     sw_arg1_13:
     sw_arg1_14:
     sw_arg1_15:
-        condition = ((s16 *)(((WeaponInfo *)(entry))->weaponClass));
+        condition = ((s16 *)(entry->classes.weaponClass));
 #line 183
         offset = condition[0] * 2;
         indexed = player;

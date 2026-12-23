@@ -10,8 +10,6 @@
 struct CMenu_t;
 typedef struct CMenu_t CMenu;
 
-struct EntryPakCreateMenuFromParameters;
-
 struct TextLayerMetrics;
 
 struct TextLayerMetrics;
@@ -39,18 +37,7 @@ struct LayeredText {
     int reservedWord5;
 };
 
-struct PakMenuInputStateView;
-struct PakMenuInputStateView {
-    char pad00[0xB0];
-    s32 buttons;
-    s32 pressedButtons;
-    char padB8[0xBC - 0xB8];
-    s32 history1;
-};
-
-
 struct CMenu_t;
-struct PakMenuInputStateView;
 struct CMenu_t {
     char pad00[0x8];
     s32 handle;
@@ -70,8 +57,6 @@ struct CMenu_t {
 
 
 
-struct PakMenuInputStateView;
-typedef struct PakMenuInputStateView PakMenuInputStateView;
 
 
 struct CMenuFontInfo_t;
@@ -126,7 +111,6 @@ typedef struct CMenuFontInfo_t CMenuFontInfo;
 
 
 
-struct GamePlayerListView;
 #if defined(__has_include)
 #endif
 #endif

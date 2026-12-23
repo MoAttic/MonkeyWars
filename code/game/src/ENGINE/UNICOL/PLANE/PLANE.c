@@ -7,7 +7,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/MATH_HELPERS.H"
 #include "COMMON/MOTION_STEP.H"
-#include "COMMON/RENDERSORTRECORD.H"
+#include "COMMON/PROBE.H"
 #include "ANIM/RAY180.H"
 #include "ANIM/CPLANE_RESETCONTACT.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
@@ -103,13 +103,13 @@ s32 Plane_TestPointNearPolygon(Polygon *polygon, CVector3 *point, f32 radius)
 /* 802406C0.CPP */
 /* Computes the signed incline between two horizontal points projected onto a plane. */
 
-static inline f32 height(Plane *p,f32 x,f32 z) {
- CVector3 n=p->normal;
- if(n.y==0) return p->pos.y;
- else {CVector3 v=p->pos; return ((v.z-z)*n.z+(v.x-x)*n.x+v.y*n.y)/n.y;}
+static inline f32 height(Probe *p,f32 x,f32 z) {
+ CVector3 n=p->dir;
+ if(n.y==0) return p->start.y;
+ else {CVector3 v=p->start; return ((v.z-z)*n.z+(v.x-x)*n.x+v.y*n.y)/n.y;}
 }
 
-f32 CPlane_GetSlopeAngle(Plane *p,f32 x0,f32 z0,f32 x1,f32 z1) {
+f32 CPlane_GetSlopeAngle(Probe *p,f32 x0,f32 z0,f32 x1,f32 z1) {
  f32 y0,y1,dx,dz,dy,h,v,r;
  if(!p)return 0;
  y0=height(p,x0,z0);y1=height(p,x1,z1);
@@ -137,12 +137,12 @@ void CPlane_ResetContact(ActorMotion *motion)
 
 /* The edge vectors belong to this helper; declared in the face function itself, GCC 2.8.1 keeps
    the second edge's frame address in a saved register and grows the frame. */
-static inline void quad_normal(struct Quad *quad) {
+static inline void quad_normal(SurfaceHit *quad) {
     CVector3 first;
     CVector3 second;
 
-    Graphu64_SubtractVectors(&first, &quad->corner[1], &quad->corner[0]);
-    Graphu64_SubtractVectors(&second, &quad->corner[2], &quad->corner[1]);
+    Graphu64_SubtractVectors(&first, &quad->otherPoints[0], &quad->point);
+    Graphu64_SubtractVectors(&second, &quad->otherPoints[1], &quad->otherPoints[0]);
     Graphu64_CrossVectors(&quad->normal, &second, &first);
     Graphu64_NormalizeVec3(&quad->normal);
 }
@@ -162,12 +162,12 @@ void CPlane_BuildTriangleNormal(void *query) {
     Graphu64_NormalizeVec3(outputNormal);
 }
 
-void Plane_BuildBoxFace0(struct Quad *quad, CVector3 *points) {
-    quad->kind = 4;
-    quad->corner[3] = points[0];
-    quad->corner[2] = points[1];
-    quad->corner[1] = points[2];
-    quad->corner[0] = points[3];
+void Plane_BuildBoxFace0(SurfaceHit *quad, CVector3 *points) {
+    quad->valid = 4;
+    quad->otherPoints[2] = points[0];
+    quad->otherPoints[1] = points[1];
+    quad->otherPoints[0] = points[2];
+    quad->point = points[3];
     quad_normal(quad);
 }
 
@@ -181,12 +181,12 @@ void Plane_BuildBoxFace0(struct Quad *quad, CVector3 *points) {
    the second edge's frame address in a saved register and grows the frame. */
 
 
-void Plane_BuildBoxFace1(struct Quad *quad, CVector3 *points) {
-    quad->kind = 4;
-    quad->corner[3] = points[7];
-    quad->corner[2] = points[6];
-    quad->corner[1] = points[5];
-    quad->corner[0] = points[4];
+void Plane_BuildBoxFace1(SurfaceHit *quad, CVector3 *points) {
+    quad->valid = 4;
+    quad->otherPoints[2] = points[7];
+    quad->otherPoints[1] = points[6];
+    quad->otherPoints[0] = points[5];
+    quad->point = points[4];
     quad_normal(quad);
 }
 
@@ -200,12 +200,12 @@ void Plane_BuildBoxFace1(struct Quad *quad, CVector3 *points) {
    the second edge's frame address in a saved register and grows the frame. */
 
 
-void Plane_BuildBoxFace2(struct Quad *quad, CVector3 *points) {
-    quad->kind = 4;
-    quad->corner[3] = points[3];
-    quad->corner[2] = points[2];
-    quad->corner[1] = points[6];
-    quad->corner[0] = points[7];
+void Plane_BuildBoxFace2(SurfaceHit *quad, CVector3 *points) {
+    quad->valid = 4;
+    quad->otherPoints[2] = points[3];
+    quad->otherPoints[1] = points[2];
+    quad->otherPoints[0] = points[6];
+    quad->point = points[7];
     quad_normal(quad);
 }
 
@@ -219,12 +219,12 @@ void Plane_BuildBoxFace2(struct Quad *quad, CVector3 *points) {
    the second edge's frame address in a saved register and grows the frame. */
 
 
-void Plane_BuildBoxFace3(struct Quad *quad, CVector3 *points) {
-    quad->kind = 4;
-    quad->corner[3] = points[4];
-    quad->corner[2] = points[5];
-    quad->corner[1] = points[1];
-    quad->corner[0] = points[0];
+void Plane_BuildBoxFace3(SurfaceHit *quad, CVector3 *points) {
+    quad->valid = 4;
+    quad->otherPoints[2] = points[4];
+    quad->otherPoints[1] = points[5];
+    quad->otherPoints[0] = points[1];
+    quad->point = points[0];
     quad_normal(quad);
 }
 
@@ -238,12 +238,12 @@ void Plane_BuildBoxFace3(struct Quad *quad, CVector3 *points) {
    the second edge's frame address in a saved register and grows the frame. */
 
 
-void Plane_BuildBoxFace4(struct Quad *quad, CVector3 *points) {
-    quad->kind = 4;
-    quad->corner[3] = points[0];
-    quad->corner[2] = points[3];
-    quad->corner[1] = points[7];
-    quad->corner[0] = points[4];
+void Plane_BuildBoxFace4(SurfaceHit *quad, CVector3 *points) {
+    quad->valid = 4;
+    quad->otherPoints[2] = points[0];
+    quad->otherPoints[1] = points[3];
+    quad->otherPoints[0] = points[7];
+    quad->point = points[4];
     quad_normal(quad);
 }
 
@@ -257,23 +257,22 @@ void Plane_BuildBoxFace4(struct Quad *quad, CVector3 *points) {
    the second edge's frame address in a saved register and grows the frame. */
 
 
-void Plane_BuildBoxFace5(struct Quad *quad, CVector3 *points) {
-    quad->kind = 4;
-    quad->corner[3] = points[2];
-    quad->corner[2] = points[1];
-    quad->corner[1] = points[5];
-    quad->corner[0] = points[6];
+void Plane_BuildBoxFace5(SurfaceHit *quad, CVector3 *points) {
+    quad->valid = 4;
+    quad->otherPoints[2] = points[2];
+    quad->otherPoints[1] = points[1];
+    quad->otherPoints[0] = points[5];
+    quad->point = points[6];
     quad_normal(quad);
 }
 
-s32 CPlane_IsPointBehind(void *plane, CVector3 *testPoint) {
-    Plane *object = plane;
+s32 CPlane_IsPointBehind(Probe *object, CVector3 *testPoint) {
     CVector3 offset;
     s32 outside;
 
-    Graphu64_SubtractVectors(&offset, testPoint, &object->pos);
+    Graphu64_SubtractVectors(&offset, testPoint, &object->start);
     outside = 0;
-    if (!((object->normal.x * offset.x) + (object->normal.y * offset.y) + (object->normal.z * offset.z) >= 0.0f)) {
+    if (!((object->dir.x * offset.x) + (object->dir.y * offset.y) + (object->dir.z * offset.z) >= 0.0f)) {
         outside = 1;
     }
     return outside;

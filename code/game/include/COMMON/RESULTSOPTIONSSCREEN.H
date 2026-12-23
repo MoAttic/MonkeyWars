@@ -10,7 +10,6 @@ struct ResourceSmpFlickerCreateFlickerWidget;
 
 struct ResultsOptionsScreen;
 struct ResultsOptionsScreen {
-    char pad0[0x20];
     char panels[2][0x4A8];
     union { void *root; void *parent; };
 #line 15
@@ -32,7 +31,6 @@ struct ResultsOptionsScreen {
 #line 25
     void *item155;
 #line 26
-    char pad9A0[0xA04 - 0x9A0];
     char text[64];
     s32 selection;
     void *window;
@@ -40,7 +38,6 @@ struct ResultsOptionsScreen {
     s32 modeFlag;
     void *item;
 #line 32
-    char padA54[0xA58 - 0xA54];
     s32 wordA58;
     s32 player;
     void *bannerShadow;
@@ -63,7 +60,7 @@ struct PlayerSettingsOptionRow {
     f32 distance[4];
     CVector3 position[4];
     s32 light[4];
-    char pad64[0x70 - 0x64];
+    s32 tailWords[3]; /* table data, unread: keeps the 0x70 byte stride of g_characterPortraitRecords */
 };
 
 

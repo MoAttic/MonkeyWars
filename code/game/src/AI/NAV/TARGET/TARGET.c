@@ -44,7 +44,7 @@ s32 Target_UpdateTargetSelection(void *object) {
 #line 37
         }
         if (g_gameSettings.counters.teams != 0) {
-            if (((struct Record *)(((SharedPlayer *)(controller->player))->record))->team == ((struct Record *)(linked->record))->team) {
+            if (((SharedPlayer *)(controller->player))->record->rank == linked->record->rank) {
 #line 40
                 ((controller->target) = (void *)(0));
 #line 41

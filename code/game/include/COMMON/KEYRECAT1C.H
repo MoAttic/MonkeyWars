@@ -42,6 +42,8 @@ struct TrackResourceEntry {
     u32 settings[2]; /* context + 0xA8, + 0xAC */
     u32 unknown48;
 };
+/* One cinema directory record of the track pack section. */
+_Static_assert(sizeof(struct TrackResourceEntry) == 0x4C, "track resource entry record");
 #if defined(__has_include)
 #endif
 #endif

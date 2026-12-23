@@ -14,8 +14,6 @@ typedef struct WorldSortEntry { void *item; f32 distance; } WorldSortEntry;
 
 
 
-struct NearbySpecialActorView;
-
 struct Shared_World;
 
 
@@ -69,28 +67,6 @@ struct ImageSet {
 
 struct ImageSet;
 typedef struct ImageSet ImageSet;
-
-
-
-
-
-
-
-
-struct NearbySpecialActorView;
-typedef struct NearbySpecialActorView NearbySpecialActorView;
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

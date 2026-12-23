@@ -7,9 +7,6 @@
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 extern float g_weaponSpinClampedFeedback;
 
-struct WeaponNormalFireActionView;
-typedef struct WeaponNormalFireActionView WeaponNormalFireActionView;
-
 extern float g_weaponFireInitialValue;
 
 struct SourceWeaponApplyScaledSideYaw;
@@ -58,16 +55,6 @@ extern float g_weaponEightChargeRateScale[2];
 extern float g_weaponPermissionNoticeDuration;
 
 extern float g_weaponSideYawSpeedScale;
-
-struct WeaponNormalFireActionView;
-struct WeaponNormalFireActionView {
-    char pad0[0x64];
-    f32 reservedFloat;
-    char pad64[0x130 - 0x64 - sizeof(f32)];
-    f32 reservedFloatB;
-    char pad130[0x13C - 0x130 - sizeof(f32)];
-    s32 fireRequestFlag;
-};
 
 extern s32 Weapon_IsPrimarySwitchGroup(s32 weaponId);
 

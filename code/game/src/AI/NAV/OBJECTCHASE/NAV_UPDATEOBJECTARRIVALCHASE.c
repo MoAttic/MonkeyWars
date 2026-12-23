@@ -31,10 +31,10 @@ extern f32 Graphu64_GetPointDistance(CVector3 *a, CVector3 *b);
 extern s32 Portal_CollectDirectedNeighbors(RouteChaseGraph *graph, s32 from, s32 to, s32 *path, s32 flags);
 extern void Scaled_ClearNodeQueue(AiController *bot);
 
-void Nav_UpdateObjectArrivalChase(RouteChaseActor *actor)
+void Nav_UpdateObjectArrivalChase(SharedPlayer *actor)
 {
     s32 path[64];
-    AiController *bot = ((SharedPlayer *)actor)->aiController;
+    AiController *bot = actor->aiController;
 #line 36
     RouteChaseGraph *graph = &g_navigationGraph;
     f32 dist;

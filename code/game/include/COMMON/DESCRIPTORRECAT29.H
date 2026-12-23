@@ -19,15 +19,6 @@ typedef struct ClipView ClipView;
 
 
 
-struct Host;
-struct Host {
-    char pad0[0x24];
-    s32 stalled;
-    char pad28[0x104];
-    f32 speed;
-};
-
-
 struct CROMSkyLayer;
 struct CROMSkyLayer {
     s16 texture; /* +0: Sky_UpdateSceneEffects passes it to Textload_LocateTextureResource */
@@ -53,30 +44,6 @@ _Static_assert(offsetof(struct CROMSkyLayer, alpha) == 0x28, "sky layer record")
 
 struct SkyEffectSortValueView;
 typedef struct SkyEffectSortValueView SkyEffectSortValueView;
-
-struct Effect;
-struct Effect {
-    char pad00[0xC];
-    void *definition;
-#line 54
-    s16 mask;
-    char pad12[2];
-    s32 resource; /* 0x14: initialized from the effect definition */
-    char pad18[4];
-    s32 angle0;
-    s32 angle1;
-    char pad24[0x1E4];
-    s32 timer;
-    s32 velocity;
-    char pad210[4];
-    f32 scale;
-    f32 offset0;
-    f32 offset1;
-    f32 offset2;
-};
-
-struct Host;
-typedef struct Host Host;
 
 struct SkyLayerRuntimeView;
 #include "COMMON/SCENE_EFFECT_POOL.H"
@@ -109,16 +76,9 @@ typedef struct Scene Scene;
 
 extern float g_skyRotorMaximumThrottle;
 
-struct Effect;
-typedef struct Effect Effect;
-
-struct Rotor;
-typedef struct Rotor Rotor;
-
 extern float g_skyRotorAngleAScale;
 
 struct CROMSkyLayer;
-struct Rotor;
 
 struct SkyEffectSortValueView;
 

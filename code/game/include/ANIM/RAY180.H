@@ -25,14 +25,8 @@ struct Hit8 {
 
 extern float g_frontPlaneIntersectionFallbackFraction;
 
-struct RayEntryBlock;
-typedef struct RayEntryBlock RayEntryBlock;
 
 
-
-
-struct InputCPlatformCollisionLiftActorToSurface;
-typedef struct InputCPlatformCollisionLiftActorToSurface InputCPlatformCollisionLiftActorToSurface;
 
 struct ContextB0;
 typedef struct ContextB0 ContextB0;
@@ -63,23 +57,7 @@ struct CollisionShapeDefinition {
     CVector3 center;
 };
 
-struct PlatformCollisionQuery;
-struct PlatformCollisionQuery {
-    s32 word0;
-    s32 word4;
-    s32 word8;
-    s32 wordC;
-    s32 word10;
-    u8 pad14[0x40];
-    void *owner;
-#line 130
-    s32 index;
-    u8 pad5C[0x84];
-};
 
-
-struct Footprint;
-typedef struct Footprint Footprint;
 
 extern float g_frontPlaneIntersectionInitialFraction;
 
@@ -92,20 +70,32 @@ struct PlatformHeightView {
     f32 cylinderRadius;
 };
 
+/* The platform definition read from the pack: the common header, then the shape kind (1 cylinder, 2 box) at 0x18 and
+ * the cylinder radius at 0x1C. */
+struct RayEntryBlock {
+    u8 pad0[0x18];
+    u16 kind;
+    u8 pad1A[2];
+    f32 value;
+};
+_Static_assert(sizeof(struct RayEntryBlock) == 32, "pack record");
+_Static_assert(offsetof(struct RayEntryBlock, kind) == 0x18, "pack record");
+_Static_assert(offsetof(struct RayEntryBlock, value) == 0x1C, "pack record");
+typedef struct RayEntryBlock RayEntryBlock;
+
+
+
+
+
+
 struct Footprint;
+typedef struct Footprint Footprint;
 struct Footprint {
     char pad0[0x18];
     CVector3 corner[4];
     f32 pad48;
     f32 winding;
 };
-
-
-
-
-
-struct PlatformCollisionQuery;
-typedef struct PlatformCollisionQuery PlatformCollisionQuery;
 
 struct IntPair;
 
@@ -114,24 +104,6 @@ struct RayCornerBounds;
 struct RayCornerBounds {
     CVector3 corners[8];
 };
-
-struct CollisionKindValueRecord;
-struct CollisionKindValueRecord {
-    u8 pad0[4];
-    u16 kind;
-    u8 pad6[2];
-    f32 value;
-};
-
-struct CollisionKindValueRecord;
-typedef struct CollisionKindValueRecord CollisionKindValueRecord;
-
-struct RayEntryBlock;
-struct RayEntryBlock {
-    u8 pad[0x14];
-    CollisionKindValueRecord entry;
-};
-_Static_assert(sizeof(struct RayEntryBlock) == 32, "pack record");
 
 struct SurfaceHit;
 struct SurfaceHit {
@@ -173,14 +145,6 @@ static inline void ActorMotion_StoreNearestSurfaceHit(ActorMotion *motion, const
     motion->interpolated = hit->interpolated;
 }
 
-struct CollisionKindRecord;
-struct CollisionKindRecord {
-    u8 pad0[4];
-    u16 kind;
-};
-
-
-
 struct ContextB0;
 struct ContextB0 {
     void *ray;
@@ -201,55 +165,9 @@ struct ContextB0 {
     void *vertices;
 #line 270
     s32 isKind9;
-    char padAC[0x4];
 };
-
-
-
-struct CollisionProbe;
-struct CollisionProbe {
-    u8 kind;
-    u8 pad01[7];
-    f32 x;
-    f32 y;
-    f32 z;
-    u8 pad14[0xC];
-    f32 floor;
-    u8 pad24[0x10];
-    void *owner;
-#line 290
-    s32 flags38;
-    u8 pad3C[0xC4];
-    s32 flags100;
-};
-
-struct CollisionKindRecord;
-typedef struct CollisionKindRecord CollisionKindRecord;
 
 extern float g_platformCollisionHeightClearance;
-
-
-
-
-struct CollisionProbe;
-typedef struct CollisionProbe CollisionProbe;
-
-struct InputCPlatformCollisionLiftActorToSurface;
-struct InputCPlatformCollisionLiftActorToSurface {
-    u8 kind;
-    u8 pad01[7];
-    f32 x;
-    f32 y;
-    f32 z;
-    u8 pad14[0xC];
-    f32 floor;
-    u8 pad24[0x10];
-    void *owner;
-#line 360
-    s32 flags38;
-    u8 pad3C[0xC4];
-    s32 flags100;
-};
 
 struct PlatformHeightView;
 typedef struct PlatformHeightView PlatformHeightView;
@@ -267,8 +185,7 @@ typedef struct Hit8 Hit8;
 
 typedef struct CollisionVertex {
     f32 x, y, z;
-    char padC[0xC];
-    u32 clipFlags; /* 0x18 */
+    u32 clipFlags;
     void *position;
 #line 393
 } CollisionVertex;

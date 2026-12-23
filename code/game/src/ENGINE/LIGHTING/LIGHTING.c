@@ -368,49 +368,6 @@ void Lighting_AccumulateVertexLighting(SceneLightVolume **lights, s32 lightCount
     }
 }
 
-void Lighting_AccumulateDirectionalLighting(Vertices38 *data, PackedMatrixWords *matrices, CVector3 *output, s32 skin) {
-    CVector3 light;
-    f32 matrix[16];
-    CVector3 normal, transformed;
-    Light38 *source;
-    Vertex38 *vertex, *base;
-    CVector3 *dest;
-    s32 drawn;
-    s32 count, i;
-    f32 dot, intensity;
-    count = data->count;
-    base = data->vertices;
-    Graphu64_ConvertMatrixToFloat(matrix, matrices);
-    source = ((void *)(g_sceneLightSources));
-    light.x = source->x;
-    light.y = source->y;
-    light.z = source->z;
-    Graphu64_NormalizeVec3(&light);
-    drawn = 0;
-    for (i = 0; i < count; i++) {
-        vertex = &base[i];
-        dest = &output[drawn];
-        if (!(vertex->flags & 0x80)) {
-            f32 red, green, blue;
-            if (skin) Graphu64_ConvertMatrixToFloat(matrix, &matrices[vertex->flags >> 8]);
-            normal.x = vertex->x;
-            normal.y = vertex->y;
-            normal.z = vertex->z;
-            Graphu64_TransformDirection(matrix, &normal, &transformed);
-            dot = transformed.x * light.x + transformed.y * light.y + transformed.z * light.z;
-            intensity = ((dot < 0.0f) ? 0.2196078598f : (dot + 0.2196078598f)) * 255.0f;
-            dot = intensity;
-            red = dest->x + dot;
-            green = dest->y + dot;
-            blue = dest->z + dot;
-            dest->x = red;
-            dest->y = green;
-            dest->z = blue;
-            drawn++;
-        }
-    }
-}
-
 typedef struct Bounds {
     f32 minX;
     f32 minY;
@@ -748,8 +705,7 @@ void *Lighting_BuildLitModel(void *modelResource, void *lightResource, Bounds *b
     u8 *colors = 0;
     LitColorTable *table;
     s32 modelVertexCount;
-    s32 clearIndex, colorIndex, sectorIndex, trailerIndex;
-    s32 worldLightCount;
+    s32 clearIndex, colorIndex, trailerIndex;
     s32 packedColor;
     s32 *pack;
     needsColors = Lighting_QueryLightVolumes(bounds, lightResource, lights, &lightCount, wanted);
@@ -808,19 +764,7 @@ void *Lighting_BuildLitModel(void *modelResource, void *lightResource, Bounds *b
             light->z += blue;
         }
     }
-    if (g_vertexLightingMode == 0) {
-        Lighting_AccumulateDirectionalLighting(copiedModel, matrices, g_vertexLightAccumulation, skinned);
-    } else if (lightCount == 0) {
-        Shared_World *world = &g_world;
-        worldLightCount = 0;
-        for (sectorIndex = 0; sectorIndex < world->sectorEntryCount; sectorIndex++) {
-            worldLightCount += ((HitBoxTable *)GetPackSection(((void *)(*((void **)(world->sectors[sectorIndex].resource)))), 2))->count;
-#line 791
-        }
-        if (worldLightCount == 0) {
-            Lighting_AccumulateDirectionalLighting(copiedModel, matrices, g_vertexLightAccumulation, skinned);
-        }
-    } else {
+    if (g_vertexLightingMode != 0 && lightCount != 0) {
         Lighting_AccumulateVertexLighting((SceneLightVolume **)lights, lightCount, copiedModel, matrices, g_vertexLightAccumulation, skinned);
     }
     Lighting_ApplyVertexColors((void *)copiedModel, (void *)g_vertexLightAccumulation);

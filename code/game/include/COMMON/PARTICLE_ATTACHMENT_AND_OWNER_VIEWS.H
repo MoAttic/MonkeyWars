@@ -14,14 +14,6 @@
 
 
 
-struct ParamsParticleInitializeAttachmentsAndSound;
-struct ParamsParticleInitializeAttachmentsAndSound {
-    char pad0[6];
-    s8 resourceId;
-    s8 attachmentIndex;
-    char pad8[4];
-    s16 soundId;
-};
 
 
 
@@ -40,14 +32,6 @@ struct ParamsParticleInitializeAttachmentsAndSound {
 
 
 
-struct ParamsParticleInitializeAttachmentsAndSound;
-typedef struct ParamsParticleInitializeAttachmentsAndSound ParamsParticleInitializeAttachmentsAndSound;
-
-struct TrailNode;
-struct TrailNode {
-    char pad0[0x38];
-    void *state;
-};
 struct TrailState;
 struct TrailState {
     char pad0[0xC];
@@ -60,23 +44,6 @@ struct TrailState;
 extern float g_particleAveragePositionConstants[2];
 
 
-struct ParticleResourceHandleEntry;
-struct ParticleResourceHandleEntry {
-    int state;
-    void *handle;
-#line 136
-    char pad8[0xC];
-};
-
-
-
-
-
-
-
-
-struct ParticleResourceHandleEntry;
-typedef struct ParticleResourceHandleEntry ParticleResourceHandleEntry;
 
 
 

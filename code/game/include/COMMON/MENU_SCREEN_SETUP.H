@@ -14,8 +14,7 @@ typedef union SetupModelVector { CVector3 value; Triple words; } SetupModelVecto
 /* Five retained model records start at +8, with native stride 0xC0. */
 typedef union SetupScreenModel {
     StateFrontendInitModelPreviewTransform initial;
-    struct PreviewRotationView rotation;
-    struct ModelPreviewRotationSpeedView offset;
+    struct MenuModelItem item;
     u8 record[192];
 } SetupScreenModel;
 typedef struct SetupScreen {
@@ -73,8 +72,8 @@ extern f32 g_setupFirstPreviewScale, g_setupFirstPreviewYOffset, g_setupFirstPre
 extern f32 g_setupSecondPreviewScale, g_setupSecondPreviewX, g_setupSecondPreviewY;
 #include "COMMON/VECTOR3.H"
 extern s32 Frontend_InitModelPreviewTransform(StateFrontendInitModelPreviewTransform *, s32, CVector3, CVector3);
-extern void Frontend_SetPreviewRotation(struct PreviewRotationView *, CVector3);
-extern void Frontend_SetPreviewRotationSpeed(struct ModelPreviewRotationSpeedView *, CVector3);
+extern void Frontend_SetPreviewRotation(struct MenuModelItem *, CVector3);
+extern void Frontend_SetPreviewRotationSpeed(struct MenuModelItem *, CVector3);
 #line 158
 #if defined(__has_include)
 #endif

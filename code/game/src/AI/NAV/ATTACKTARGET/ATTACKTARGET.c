@@ -29,7 +29,7 @@ s32 Nav_CollectEnemyTargets(AiController *self) {
         SharedPlayer *other = Playerai_GetPlayerByIndex(g_gameSession.menu, i);
         if (!other || other == player || (other->health >> 8) <= 0) continue;
         if (g_gameSettings.counters.teams &&
-            ((struct Record *)other->record)->team == ((struct Record *)player->record)->team) continue;
+            other->record->rank == player->record->rank) continue;
         self->candidates[count] = other;
         self->candidateDistances[count] = Graphu64_GetPointDistance(&player->actor.position0, &other->actor.position0);
         self->candidateAccepted[count] = Nav_EvaluateAttackTarget(self, count);
@@ -81,10 +81,10 @@ s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index) {
         }
         range = 2;
     }
-    if (g_gameSettings.counters.enabled && ((struct AiProfile *)(((SharedPlayer *)brain->player)->record))->enabled && ((struct AiProfile *)(((SharedPlayer *)brain->player)->record))->character == 12) accept = 1;
+    if (g_gameSettings.counters.enabled && ((SharedPlayer *)brain->player)->record->controlMode && ((SharedPlayer *)brain->player)->record->character == 12) accept = 1;
 #line 118
     if (accept) {
-        if (g_gameSettings.counters.m_bFragTagOn && ((struct AiProfile *)(target->record))->bonus)
+        if (g_gameSettings.counters.m_bFragTagOn && target->record->fragTagEnabled)
 #line 120
             brain->candidateDistances[index] = brain->candidateDistances[index] * 0.8f;
         if (target->computerControlled == 0)

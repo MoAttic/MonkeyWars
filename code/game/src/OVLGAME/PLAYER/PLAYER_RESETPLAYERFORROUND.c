@@ -232,8 +232,8 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
 #line 249
             ((SharedPlayer *)actor)->laps = ((value & 0xFF) >> 1) + 1;
         }
-        if (g_gameControllerMode == 4 && ((SharedPlayer *)actor)->computerControlled == 0 && ((void *)(g_currentStagePreset)) != 0) {
-            ((SharedPlayer *)actor)->laps = ((struct Course *)(g_currentStagePreset))->laps;
+        if (g_gameControllerMode == 4 && ((SharedPlayer *)actor)->computerControlled == 0 && g_currentStagePreset != 0) {
+            ((SharedPlayer *)actor)->laps = g_currentStagePreset->lives;
         }
         ((SharedPlayer *)actor)->runType = 1;
     } else {

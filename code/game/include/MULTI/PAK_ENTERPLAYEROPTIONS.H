@@ -4,5 +4,4 @@
 #include "MULTI/SETUP_SETUPNAMESPINNER.H"
 extern void Pak_EnterPlayerOptions(PlayerOptionsEntry *player);
 extern void Pak_RestoreControllerSetup(void);
-extern void Pak_RenderMenuEntryCallback(struct MenuStyle *menu, s8 *member);
 #endif

@@ -22,13 +22,4 @@ void SetFrameDirection(void *frame, void *directionStorage) {
     Graphu64_NormalizeVec3(&view->direction.x);
 }
 
-/** Copy four scalar fields from the source into output pointers. */
-void GetRecordOutputs(void *source, int *word, float *third, float *fourth, float *second) {
-    RecordOutputFieldsView *source_record = source;
-    *word = source_record->outputWord;
-    *second = source_record->secondScalar;
-    *third = source_record->thirdScalar;
-    *fourth = source_record->fourthScalar;
-}
-
 

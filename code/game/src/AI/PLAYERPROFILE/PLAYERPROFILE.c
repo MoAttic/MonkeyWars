@@ -61,9 +61,9 @@ void Player_InitializeProfile(void *profileStorage) {
     Player_SetProfileSlotValue(profile, 18, 2);
     object[23] = 0;
     object[15] = 0;
-    profile->statistics.deaths = 0;
-    profile->statistics.wins = 0;
-    profile->statistics.kills = 0;
+    profile->deaths = 0;
+    profile->wins = 0;
+    profile->kills = 0;
     object[37] = 0;
     profile->time = 0;
     object[12] = 0;
@@ -79,7 +79,7 @@ void Player_InitializeProfile(void *profileStorage) {
     memset(&((Profile *)object)->kindFlags[3], 0, 20);
     memset(((Profile *)object)->kindFlags, 0, 3);
     memset(((Profile *)object)->achievementFlags, 0, 7);
-    memset(&profile->statistics.deaths + 1, 0, 1);
+    profile->statisticsTail = 0;
     memset(profile->unlockFlags, 0, 2);
     Player_SetAchievementFlag2F(((Profile *)(((uintptr_t)(object)))), 0);
     Player_SetAchievementFlag2F(((Profile *)(((uintptr_t)(object)))), 2);
@@ -425,7 +425,7 @@ void Player_BuildWeaponHandTransform(char *weaponActor) {
 
     object = ((char *)(((LevelActor *)weaponActor)->behavior.animation));
 #line 394
-    handOffset = ((WeaponInfo *) ((void *)(g_weaponInfoByType[((SharedPlayer *)object)->selectedWeapon])))->handOffset;
+    handOffset = g_weaponInfoByType[((SharedPlayer *)object)->selectedWeapon]->bounds.handOffset;
     if (g_weaponHandMirrorX != 0) {
         handOffset.x = -handOffset.x;
     }

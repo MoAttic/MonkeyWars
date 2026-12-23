@@ -11,10 +11,6 @@ extern char g_pakNoteDeleteSucceededDialogResource[];
 extern int g_pakScoreAtLeast9999Title;
 
 
-struct PakPromptContext;
-typedef struct PakPromptContext PakPromptContext;
-
-
 extern s32 g_pakProfileLoadActive;
 
 
@@ -29,21 +25,7 @@ extern s32 g_pakRequestLatched;
 
 extern int g_pakScoreBelow300Title;
 
-struct PakPromptContext;
-
-struct PakPromptContext;
-
-struct PakNoteTextEntry;
-typedef struct PakNoteTextEntry PakNoteTextEntry;
-
-struct PakNoteBrowserContext;
-
 extern void *g_pakSnapshotGameNameFixed;
-
-struct PakPromptContext;
-
-struct PakPromptContext;
-
 
 extern int g_pakScoreBelow500Title;
 
@@ -56,10 +38,6 @@ extern int g_pakScoreBelow1300Title;
 extern int g_pakScoreBelow3000Title;
 
 extern s32 g_pakProfileLoadMode_de;
-
-struct PakNoteBrowserContext;
-typedef struct PakNoteBrowserContext PakNoteBrowserContext;
-
 
 extern int g_pakAlternatePromptEnabled;
 
@@ -92,8 +70,6 @@ extern s32 g_pakNoteTitleSelector;
 
 extern int g_pakScoreBelow9999Title;
 
-struct PakNoteTextEntry;
-
 extern void *g_pakProfileGameNameFixed;
 
 extern int g_pakScoreBelow4500Title;
@@ -103,8 +79,6 @@ extern s32 g_pakProbeRequested;
 
 
 
-struct PakStatusPakSaveMenu;
-struct PakNotesMenu;
 #if defined(__has_include)
 #endif
 #endif

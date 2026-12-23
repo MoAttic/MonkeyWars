@@ -89,21 +89,21 @@ void Playerai_ResetControllerMotion(void *player) {
 s32 Playerai_HasWeaponClassType(SharedPlayer *player, s32 weaponId, s32 classType) {
     s16 **entry;
     s16 **scan;
-    WeaponInfo *resource;
+    WeaponRecord *resource;
     s16 *item;
     s32 i;
 
-    resource = ((void *)(g_weaponInfoByType[weaponId]));
+    resource = g_weaponInfoByType[weaponId];
     {
         void **gentry;
         void **gscan;
         if (player->computerControlled != 0) {
-            if (use_hd_actor_weapon_models(player->computerControlled, g_gameSession.players->active.count)) gentry = &resource->weaponClass;
-            else gentry = resource->computerClasses;
+            if (use_hd_actor_weapon_models(player->computerControlled, g_gameSession.players->active.count)) gentry = &resource->classes.weaponClass;
+            else gentry = resource->classes.computerClasses;
         } else if (g_gameSession.players->active.count != 1) {
-            gentry = resource->computerClasses;
+            gentry = resource->classes.computerClasses;
         } else {
-            gentry = &resource->weaponClass;
+            gentry = &resource->classes.weaponClass;
         }
         i = 0;
         gscan = gentry;

@@ -68,7 +68,7 @@ static __inline__ f64 unsignedDouble(u32 value,const f64 *bias) {
     return result;
 }
 
-static __inline__ f32 wrapAngle(CGameAnimateState_t *anim,f32 time) {
+static __inline__ f32 wrapAngle(Anim *anim,f32 time) {
     s16 *keys;
     s32 first,next,last;
     keys=((AngleKeys *)GetPackSection(Polytrak2_GetResidentResource(anim),0))->keys;
@@ -118,7 +118,7 @@ void Gastate_SwitchRequestedAnimation(Anim *anim, uintptr_t table, s32 key, s32 
     load(anim, table, key, current);
 }
 
-void Gastate_AdvanceRootMotion(CGameAnimateState_t *animationChannel, CVector3 *translationDeltaOut, f32 *angleDeltaOut, RootActor *rootMotionActor) {
+void Gastate_AdvanceRootMotion(Anim *animationChannel, CVector3 *translationDeltaOut, f32 *angleDeltaOut, RootActor *rootMotionActor) {
     CVector3 startRootPosition;
     CVector3 endRootPosition;
     f32 angleSample;

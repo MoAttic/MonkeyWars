@@ -16,7 +16,6 @@ extern void Pak_SelectPromptKindSeven(void);
 extern void Pak_SelectPromptKindSix(void);
 extern void Pak_SelectPromptKindFifteen(void);
 extern void Pak_SelectPromptKindFour(void);
-extern void Pak_SelectPromptKindEight(struct MenuPromptKindView *record);
 extern void Pak_SelectPromptKindOne(void);
 extern void Pak_SelectPromptKindNine(void);
 extern void Pak_SelectPromptKindTen(void);

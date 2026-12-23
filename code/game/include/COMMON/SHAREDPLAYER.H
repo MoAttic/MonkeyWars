@@ -83,8 +83,6 @@ typedef struct Matrix Matrix;
 
 struct Profile;
 struct Profile {
-    union {
-        struct {
     u8 name[8];
     s32 time;
     s8 owner;
@@ -101,7 +99,10 @@ struct Profile {
     u8 plays[36]; /* +0x26: per-character match count */
     u8 achievementFlags[0x54 - 0x4A]; /* +0x4A: one bit per achievement */
     u8 kindFlags[0x6C - 0x54]; /* +0x54: one bit per character kind finished with */
-    char pad6C[0x79 - 0x6C];
+    s32 wins; /* +0x6C */
+    s32 kills; /* +0x70 */
+    s32 deaths; /* +0x74 */
+    u8 statisticsTail; /* +0x78: cleared with the statistics */
     u8 unlockFlags[4]; /* +0x79: Player_HasProfileUnlockFlag / Player_SetAchievementFlag2F */
     u8 groupFlags; /* +0x7D: bits 0-2 for the level-count milestones */
     u8 levelFlags[4][5]; /* +0x7E: one bit per level finished, per game mode 1-4 (Achieve_MarkLevelPlayed) */
@@ -109,9 +110,6 @@ struct Profile {
     u8 trackFlags; /* +0x124: Achieve_AwardMilestoneCompletion */
     u8 slotLevels[20][5]; /* +0x125: one bit per level, per save slot */
     u8 setting[5];
-        };
-        struct { char pad0[0x6C]; s32 wins, kills, deaths; } statistics;
-    };
 };
 typedef struct Profile Profile;
 
@@ -170,7 +168,6 @@ struct Shared_Body {
 _Static_assert(sizeof(struct Shared_Body) == 248, "pack record");
 
 struct Shared_Input;
-struct Shared_Shadow;
 struct Shared_Input {
     s32 word0;
     s32 word4;
@@ -206,12 +203,11 @@ typedef struct RibbonClockNode RibbonClockNode;
 
 struct RibbonClockNode;
 struct RibbonClockNode {
-    void *next;
+    struct RibbonClockNode *next;
 #line 303
-    void *prev;
+    struct RibbonClockNode *prev;
 #line 304
     f32 time;
-    char padC[0x28 - 0xC];
     s32 matrix[2][16];
     f32 offset;
     f32 length;
@@ -241,7 +237,6 @@ struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 
@@ -262,16 +257,6 @@ struct CacheResourceBlockView {
 
 struct FragTagProfileFlagView;
 typedef struct FragTagProfileFlagView FragTagProfileFlagView;
-
-struct LinkedWorldFlagsView;
-typedef struct LinkedWorldFlagsView LinkedWorldFlagsView;
-
-struct LinkedWorldFlagsView;
-struct LinkedWorldFlagsView {
-    char pad0[0x14];
-    int flags;
-};
-
 
 struct PakMenuSlot;
 struct PakMenuSlot {
@@ -301,14 +286,6 @@ extern float g_particleSimulationTimeScale;
 
 
 
-struct Saved;
-struct Saved {
-    u16 values[4];
-    u8 flag;
-    u8 pad[3];
-    u8 bytes[8];
-    u32 checksum; /* 0x14: checksum over the preceding 20 bytes. */
-};
 
 
 

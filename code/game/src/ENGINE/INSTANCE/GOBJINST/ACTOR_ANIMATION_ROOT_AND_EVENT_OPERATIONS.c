@@ -30,9 +30,9 @@ extern void *Gastate_GetAnimationEventEntries(void *);
 
 
 extern void Cache_UnlockResource(void *cache, void *resource);
-extern void Polytrak2_SampleVectorTrack(CGameAnimateState_t *, s32, f32, f32 *);
+extern void Polytrak2_SampleVectorTrack(Anim *, s32, f32, f32 *);
 
-void *Gobjinst_GetAnimationRootOffset(Triple *outOffset, void *actor, CGameAnimateState_t *anim) {
+void *Gobjinst_GetAnimationRootOffset(Triple *outOffset, void *actor, Anim *anim) {
     char *o1 = (char *) actor;
     char mtx[64];
     f32 spVec[3];
@@ -93,7 +93,7 @@ int Gobjinst_ReturnUnusedAnimationStatus(void) {
     return 0;
 }
 
-void Gobjinst_ApplyHorizontalAnimationRootOffset(LevelActor *actor, CGameAnimateState_t *animation) {
+void Gobjinst_ApplyHorizontalAnimationRootOffset(LevelActor *actor, Anim *animation) {
     Scratch scratch;
     f32 zero;
 

@@ -23,7 +23,6 @@ struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 
@@ -38,7 +37,6 @@ struct Rider;
 struct SharedPlayer;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 /* This transition uses the canonical player record; its original fields have identical offsets. */
@@ -53,7 +51,6 @@ struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 
@@ -73,7 +70,6 @@ struct Rider;
 struct SharedPlayer;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 /* Movement and transition share the canonical player record. */
@@ -88,7 +84,6 @@ struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 
@@ -215,7 +210,6 @@ struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 
@@ -233,7 +227,6 @@ struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 
@@ -268,7 +261,6 @@ struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 
@@ -284,7 +276,6 @@ struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
-struct Shared_Profile;
 struct StateInfo;
 struct TeamInfo;
 
@@ -337,14 +328,13 @@ extern const f32 g_playerAimSpringAcceleration;
 extern const f32 g_playerAimSpringDamping;
 
 typedef struct DraftAimPlayer { char pad0[0x248]; CVector3 specialAim; } DraftAimPlayer;
-typedef struct DraftAimWeapon { char pad0[0x1C]; f32 angle; } DraftAimWeapon;
-typedef struct AimGlobals { void *head; char pad4[0x1281]; u8 enabled; } AimGlobals;
 #line 715
 extern f32 Playerai_GetObjectOwnerHeight(struct SharedPlayer *);
 
 extern f32 g_playerHeavyThrowShakeStrength;
 extern f32 g_playerLightThrowShakeStrength;
-extern void Gsky_StartScaledShake(char *, f32, f32, f32, f32, s32, CVector3);
+struct GameplayCamera;
+extern void Gsky_StartScaledShake(struct GameplayCamera *, f32, f32, f32, f32, s32, CVector3);
 
 extern s32 Frontend_GetScreenMode(void);
 extern s32 Playerai_GetSelectedAmmoIcon(void *);

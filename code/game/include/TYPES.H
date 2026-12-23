@@ -45,9 +45,9 @@ extern s32 Libsn_ReadPortWord(s32 portAddress);
 
 extern void Scaled_ResetBehaviorState(void *object);
 
-struct CloseAttackBrain;
+struct AiController;
 
-extern s32 Nav_SelectCloseAttackPickupGoal(struct CloseAttackBrain *closeAttackBrain);
+extern s32 Nav_SelectCloseAttackPickupGoal(struct AiController *closeAttackBrain);
 
 extern s32 Nav_SelectChaseObjectGoal(void *actor);
 
@@ -73,7 +73,7 @@ extern void Player_ZeroBodyVelocity(void *unusedContext, struct LevelActor *acto
 
 extern void Player_UpdateJumpAirMotion(void *player, void *body);
 
-extern void Player_BeginLateralLeap(void *movementState, void *actorMotion);
+extern void Player_BeginLateralLeap(void *movementState, struct LevelActor *actorMotion);
 
 extern void Player_AbsorbImpact(void *player, struct LevelActor *actor);
 
@@ -121,8 +121,8 @@ extern s32 Control_AcquireControllerLock(s32 block);
 extern int Control_IsControllerPakEnabled(int controllerPort);
 
 extern void Control_SetControllerMode(s32 a);
-struct RangeNode;
-extern void Gdynlight_ReleaseLight(IntrusiveList *a, struct RangeNode *b);
+struct CDLight_t;
+extern void Gdynlight_ReleaseLight(IntrusiveList *a, struct CDLight_t *b);
 
 extern void Graphu64_WrapPeriodicValue(f32 *value);
 

@@ -78,7 +78,7 @@ s32 Nav_SelectPlayerState(AiController *controller) {
         }
     }
     gameStatus = &g_gameSettings.counters;
-    if (gameStatus->m_bFragTagOn != 0 && ((struct AiProfile *)(((SharedPlayer *)controller->player)->record))->bonus != 0) {
+    if (gameStatus->m_bFragTagOn != 0 && ((SharedPlayer *)controller->player)->record->fragTagEnabled != 0) {
 #line 69
         if (gameStatus->m_FragTagFlipTimer > 0) {
             if (controller->state != 2) {
@@ -92,7 +92,7 @@ s32 Nav_SelectPlayerState(AiController *controller) {
         return 1;
     }
     healthThreshold = (s32)((1.0f - Scaled_GetScaledAggression(controller)) * 80.0f);
-    if (g_gameSettings.counters.enabled != 0 && ((struct AiProfile *)(((SharedPlayer *)controller->player)->record))->enabled != 0) {
+    if (g_gameSettings.counters.enabled != 0 && ((SharedPlayer *)controller->player)->record->controlMode != 0) {
 #line 82
         healthThreshold = 0;
     }
@@ -133,9 +133,9 @@ s32 Nav_SelectPlayerState(AiController *controller) {
         return 1;
     } else if (Scaled_MatchesBehaviorStateFilter(controller) == 0 && Scaled_IsBehaviorStateEight(controller) == 0 && ((uintptr_t)(controller->target))!= 0) {
 #line 119
-        if (((struct AiProfile *)(((SharedPlayer *)controller->player)->record))->enabled != 0) {
+        if (((SharedPlayer *)controller->player)->record->controlMode != 0) {
 #line 120
-            if (((struct AiProfile *)(((SharedPlayer *)controller->player)->record))->character == 12) {
+            if (((SharedPlayer *)controller->player)->record->character == 12) {
 #line 121
                 Scaled_SetBehaviourState(controller, 13);
                 return 1;

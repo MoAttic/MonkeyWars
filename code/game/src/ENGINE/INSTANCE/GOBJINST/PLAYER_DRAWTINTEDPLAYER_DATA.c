@@ -113,7 +113,7 @@ extern void Geometry_DrawBlendParts(void **resource, s32 unused, void *matrix, s
 
 
 
-static inline void spawn_blend_effect(TintedPlayerRenderActor *actor) {
+static inline void spawn_blend_effect(LevelActor *actor) {
     CVector3 position;
 
     position = actor->position0;
@@ -122,7 +122,7 @@ static inline void spawn_blend_effect(TintedPlayerRenderActor *actor) {
                   actor->position1, actor->rotation, position, 0, -1, 0);
 }
 
-void Gobjinst_DrawBlendPartsWithViewEffects(TintedPlayerRenderActor *actor, s32 drawView, void *animationContext, Lookup *params) {
+void Gobjinst_DrawBlendPartsWithViewEffects(LevelActor *actor, s32 drawView, void *animationContext, Lookup *params) {
     SpawnedEffectMotionView *effect;
     f32 scale;
     s32 *node;
@@ -131,7 +131,7 @@ void Gobjinst_DrawBlendPartsWithViewEffects(TintedPlayerRenderActor *actor, s32 
         GameObject_DrawActorShadow(actor, animationContext, params);
     }
     if (params->drawModel != 0) {
-        Geometry_DrawBlendParts(((void **)(params->value)), drawView, actor->poseMatrices, 1, &actor->blocks[g_lightingBufferIndex], 0, actor->renderVariant);
+        Geometry_DrawBlendParts(((void **)(params->value)), drawView, actor->animationMatrices, 1, &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
 #line 130
         if (Geometry_GetViewEffect() != 0) {
             node = GetPackSection(((void *)(*((void **)(params->value)))), 2);

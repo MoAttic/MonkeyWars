@@ -1,4 +1,6 @@
 #include "RENDER/RANGENODE.H"
+#include "COMMON/SCENE_RESOURCE_STATE.H"
+#include "COMMON/OBJB.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/WORLD.H"
 #include "TYPES.H"
@@ -16,7 +18,7 @@ extern void *Scene_GetStridedWorldRecord(struct Shared_World *object, int index)
 
 void *Gdynlight_AllocateLightNode(void *intrusiveList, void *radiusDescriptor);
 
-void Gdynlight_AccumulateLightDirections(RangeNode **lightList, CVector3 position,
+void Gdynlight_AccumulateLightDirections(CDLight **lightList, CVector3 position,
                    CVector3 *left, f32 *remainingIntensity) {
     CVector3 delta;
     f32 deltaZ;
@@ -27,15 +29,15 @@ void Gdynlight_AccumulateLightDirections(RangeNode **lightList, CVector3 positio
     f32 absoluteDeltaX;
     f32 distanceXY;
     f32 distanceXYZ;
-    RangeNode *node;
+    CDLight *node;
     u16 *radius_ptr;
 
-    node = ((RangeNode *)(*(RangeNode * *)lightList));
+    node = *lightList;
     if (node != 0) {
         do {
-            if (node->active != 0) {
+            if (node->m_bEnabled != 0) {
                 absoluteDeltaX = position.x - (f32)node->x;
-                radius_ptr = ((u16 *)(node->radius));
+                radius_ptr = ((u16 *)(node->m_pROMLight));
                 if (absoluteDeltaX < 0.0f) {
                     absoluteDeltaX = -absoluteDeltaX;
                 }
@@ -64,7 +66,7 @@ void Gdynlight_AccumulateLightDirections(RangeNode **lightList, CVector3 positio
                     *remainingIntensity -= directionWeight;
                 }
             }
-            node = ((RangeNode *)(node->next));
+            node = (CDLight *)node->m_pNext;
         } while (node != 0);
     }
 }
@@ -74,22 +76,22 @@ void *Gdynlight_AllocateWorldLight(void *intrusiveList, s32 index) {
 }
 
 void *Gdynlight_AllocateLightNode(void *intrusiveList, void *radiusDescriptor) {
-    void *lightNode;
+    CDLight *lightNode;
 
-    lightNode = ((void *)(((IntrusiveList *)intrusiveList)[1].head));
+    lightNode = (CDLight *)(((IntrusiveList *)intrusiveList)[1].head);
 #line 80
     if (lightNode != 0) {
         List_RemoveIntrusive(&((IntrusiveList *)intrusiveList)[1], lightNode);
         List_PrependIntrusive(intrusiveList, lightNode);
-        ((((RangeNode *)lightNode)->radius) = (radiusDescriptor));
+        lightNode->m_pROMLight = radiusDescriptor;
 #line 84
-        ((RangeNode *)lightNode)->active = 0;
+        lightNode->m_bEnabled = 0;
     }
     return lightNode;
 }
 
-void Gdynlight_ReleaseLight(IntrusiveList *a, RangeNode *b) {
-    b->active = 0;
+void Gdynlight_ReleaseLight(IntrusiveList *a, CDLight *b) {
+    b->m_bEnabled = 0;
     List_RemoveIntrusive(a, b);
     List_PrependIntrusive(&a[1], b);
 }
@@ -100,8 +102,8 @@ void *Gdynlight_GetFirstLight(void *intrusiveList) {
 }
 
 void *Gdynlight_GetNextLight(void *unused0, void *rangeNode) {
-    RangeNode *node = rangeNode;
-    return node->next;
+    CDLight *node = rangeNode;
+    return node->m_pNext;
 }
 
 /* ROM-grounded data: src/g_dynamicLightDirectionConstants.c */

@@ -108,7 +108,7 @@ void Particle_ReleaseOwnerListOneEffects(struct EffectSystem *effectSystem, void
                     }
                     light = effect->handle;
                     if (light != 0) {
-                        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct RangeNode *)light);
+                        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct CDLight_t *)light);
                         effect->handle = NULL;
                     }
                     referenceCount = effect->ownerId;
@@ -178,7 +178,7 @@ void Particle_ReleaseOwnerListTwoEffects(struct EffectSystem *effectSystem, void
                     }
                     light = effect->handle;
                     if (light != 0) {
-                        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct RangeNode *)light);
+                        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct CDLight_t *)light);
                         effect->handle = NULL;
                     }
                     referenceCount = effect->ownerId;
@@ -311,19 +311,19 @@ void Particle_SpawnWithModeMinusFive(Shared_Particle *source, s32 kind) {
                   (source->flags & 0x200006) | 1);
 }
 
-void Particle_InitializeAttachmentsAndSound(Shared_Particle *actor, ParamsParticleInitializeAttachmentsAndSound *parameters) {
+void Particle_InitializeAttachmentsAndSound(Shared_Particle *actor, EffectEntry *parameters) {
     s32 soundId;
     s8 lightType;
     s8 resourceId;
     u16 unusedValue;
     Particle_Attach((Shared_Particle *)actor, 0, 0);
-    resourceId = parameters->resourceId;
+    resourceId = parameters->ribbonId;
     if (resourceId != -1) {
         Fx_AttachActorRibbon(&g_actorParticleScene, actor, resourceId);
     }
-    lightType = parameters->attachmentIndex;
+    lightType = parameters->lightId;
     actor->handle = lightType == -1 ? NULL : Gdynlight_AllocateWorldLight(&g_world.resources.dynamicLightPool, lightType);
-    if (!(actor->flags & 0x200000) && (soundId = parameters->soundId, (soundId != 0))) {
+    if (!(actor->flags & 0x200000) && (soundId = parameters->sound, (soundId != 0))) {
         switch(actor->inst.type) {
         case 34: case 95: case 96:
             Particle_PlayAttachedSound(actor,soundId); break;
@@ -342,26 +342,27 @@ void Particle_ReleaseAttachments(void *particle) {
     }
     attachmentLightHandle = ((Shared_Particle *)particle)->handle;
     if (attachmentLightHandle != 0) {
-        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct RangeNode *)attachmentLightHandle);
+        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct CDLight_t *)attachmentLightHandle);
         ((Shared_Particle *)particle)->handle = NULL;
     }
 }
 
-void Particle_ApplyDirectionalAcceleration(DirectionalAccelerationParticle *particle) {
+void Particle_ApplyDirectionalAcceleration(Shared_Particle *particle) {
  CVector3 delta, direction;
  CVector3 *velocity, *dir;
  int condition;
  f32 accel, length, limit;
- accel=RW_BITS_TO_FLOAT(((struct ParamsParticleApplyDirectionalAcceleration *)(((struct LinkParticleApplyDirectionalAcceleration *)(particle->link))->params))->accel);
+ struct ParamsParticleApplyDirectionalAcceleration *params = Effect_PackRef(g_world.batchSlotPool.resource, particle->desc->physicsRef);
+ accel=RW_BITS_TO_FLOAT(params->accel);
 #line 346
  if(accel != 0.0f) {
  dir=&direction;
  direction=particle->direction;
  Graphu64_ScaleVector(&delta,dir,accel);
- velocity=&particle->velocity;
+ velocity=&particle->inst.velocity;
  Graphu64_AddVec3(velocity,velocity,&delta);
- length=sqrtf(particle->velocity.x*particle->velocity.x+particle->velocity.y*particle->velocity.y+particle->velocity.z*particle->velocity.z);
- limit=RW_BITS_TO_FLOAT(((struct ParamsParticleApplyDirectionalAcceleration *)(((struct LinkParticleApplyDirectionalAcceleration *)(particle->link))->params))->limit);
+ length=sqrtf(velocity->x*velocity->x+velocity->y*velocity->y+velocity->z*velocity->z);
+ limit=RW_BITS_TO_FLOAT(params->limit);
 #line 354
  if(accel>0.0f) { if(!(limit<length)) goto done; } else { if(!(length<limit)) goto done; } Graphu64_ScaleVector(velocity,dir,limit); done:;
  }

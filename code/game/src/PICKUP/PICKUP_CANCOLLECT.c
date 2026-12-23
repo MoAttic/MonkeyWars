@@ -41,7 +41,7 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
         if (player->health == 0) {
             return 0;
         }
-        if (g_gameSettings.counters.m_bFragTagOn != 0 && ((FragTagProfileFlagView *)(player->record))->fragTagEnabled != 0) {
+        if (g_gameSettings.counters.m_bFragTagOn != 0 && player->record->fragTagEnabled != 0) {
 #line 42
             return 1;
         }
@@ -193,7 +193,7 @@ s32 Pickup_ApplyWeaponPickup(SharedPlayer *player, DraftPickupAB97C *pickup)
 {
     s32 changed = 0;
     s32 owned;
-    WeaponInfo *weapon;
+    WeaponRecord *weapon;
     u8 **label;
     s32 sound, event;
     if (pickup->ammoType != -1 && player->slots[pickup->index].kind) {
@@ -203,11 +203,11 @@ s32 Pickup_ApplyWeaponPickup(SharedPlayer *player, DraftPickupAB97C *pickup)
             if (!(game->local && ((Shared_PlayerSettingsRecord *)player->record)->fragTagEnabled && game->fragTagEnabled)) return 0;
         }
     }
-    if (g_gameSettings.local) { if (!(((WeaponInfo *)g_weaponInfoByType[pickup->index])->flags & 8)) return 0; }
-    else if (((WeaponInfo *)g_weaponInfoByType[pickup->index])->flags & 8) return 0;
+    if (g_gameSettings.local) { if (!(g_weaponInfoByType[pickup->index]->flags & 8)) return 0; }
+    else if (g_weaponInfoByType[pickup->index]->flags & 8) return 0;
     owned = player->slots[pickup->index].kind;
     player->slots[pickup->index].kind = 1;
-    weapon = (WeaponInfo *)g_weaponInfoByType[pickup->index];
+    weapon = g_weaponInfoByType[pickup->index];
     if (player->selectedWeapon < pickup->index) {
         if (player->actor.motionState & 0x1000 ? weapon->flags & 2 : weapon->flags & 1) {
             if (!g_gameSettings.local && !owned) player->requestedWeapon = pickup->index;

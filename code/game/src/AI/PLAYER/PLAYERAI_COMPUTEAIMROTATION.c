@@ -85,7 +85,6 @@ s32 Playerai_CanLockTarget(SharedPlayer *attacker, TargetLockTargetView *target)
     return 0;
 }
 
-/* These contiguous globals place the actor-list pointer 0x1285 bytes before the enable flag. */
 #include "ENGINE/INSTANCE/GOBJINST_GETACTOROFFSETPOSITIONANDMODEL.H"
 struct TargetLockTargetView;
 extern s32 Playerai_CanLockTarget(SharedPlayer *, TargetLockTargetView *);
@@ -103,7 +102,6 @@ CQuatern Playerai_ComputeAimRotation(SharedPlayer *player, SharedPlayer **target
     CVector3 axis;
     CQuatern correction, facing, result;
     SharedPlayer *other, *best;
-    AimGlobals *globals;
     u8 *enable;
     f32 angle, dot, threshold, half, amount, scale;
     s32 count, i, firstSpecial, secondSpecial;
@@ -117,7 +115,7 @@ CQuatern Playerai_ComputeAimRotation(SharedPlayer *player, SharedPlayer **target
     result.x = result.y = result.z = bestPosition.x;
     result.w = g_playerAimDefaultRotationW;
     best = 0;
-    if (player->selectedWeapon != -1) angle = ((DraftAimWeapon *)((void *)(g_weaponInfoByType[player->selectedWeapon])))->angle;
+    if (player->selectedWeapon != -1) angle = g_weaponInfoByType[player->selectedWeapon]->angle;
     else angle = bestPosition.x;
     threshold = cosf(angle * g_playerAimConeAngleScale);
     if (angle != 0.0f) {

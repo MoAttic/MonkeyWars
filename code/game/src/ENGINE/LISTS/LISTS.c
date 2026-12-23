@@ -16,44 +16,40 @@ void Lists_ClearHeader(ListHeader *list) {
     list->count = 0;
 }
 /** Push a node onto the front of a doubly-linked list. */
-void Lists_PrependNode(void *listHeader, void *node) {
-    if ((((struct ListHeader *) ((s8 *) listHeader))->count) == 0) {
-        (((((struct ListHeader *) ((s8 *) listHeader))->head)) = (node));
-#line 20
-        (((((struct ListHeader *) ((s8 *) listHeader))->tail)) = (node));
-#line 21
-        (((struct AnimationEventMaskView *) ((s8 *) node))->value) = 0;
-        (((struct ResourceKeyView *) ((s8 *) node))->key) = 0;
+void Lists_PrependNode(void *listHeader, void *listNode) {
+    ListHeader *header = listHeader;
+    ListLink *node = listNode;
+    if (header->count == 0) {
+        header->head = node;
+        header->tail = node;
+        node->next = 0;
+        node->prev = 0;
     } else {
-        (((struct Field_void_4 *) ((s8 *) node))->value) = (((struct ListHeader *) ((s8 *) listHeader))->head);
-        (((struct AnimationEventMaskView *) ((s8 *) node))->value) = 0;
-        (((((struct ListPreviousLinkView *) (((s8 *)(((struct ListHeader *) ((s8 *) listHeader))->head))))->previous)) = (node));
-#line 27
-        (((((struct ListHeader *) ((s8 *) listHeader))->head)) = (node));
-#line 28
+        node->prev = header->head;
+        node->next = 0;
+        ((ListLink *)header->head)->next = node;
+        header->head = node;
     }
-    (((struct ListHeader *) ((s8 *) listHeader))->count) = (((struct ListHeader *) ((s8 *) listHeader))->count) + 1;
+    header->count = header->count + 1;
 }
 /** Push a node onto the tail of a doubly-linked list; returns new count. */
-s32 Lists_Append(void *listHeader, void *newNode) {
+s32 Lists_Append(void *listHeader, void *listNode) {
+    ListHeader *header = listHeader;
+    ListLink *newNode = listNode;
     s32 count;
-    if ((((struct ListHeader *) ((s8 *) listHeader))->count) == 0) {
-        (((((struct ListHeader *) ((s8 *) listHeader))->head)) = (newNode));
-#line 36
-        (((((struct ListHeader *) ((s8 *) listHeader))->tail)) = (newNode));
-#line 37
-        (((struct AnimationEventMaskView *) ((s8 *) newNode))->value) = 0;
-        (((struct ResourceKeyView *) ((s8 *) newNode))->key) = 0;
+    if (header->count == 0) {
+        header->head = newNode;
+        header->tail = newNode;
+        newNode->next = 0;
+        newNode->prev = 0;
     } else {
-        (((struct ListPreviousLinkView *) ((s8 *) newNode))->previous) = (((struct ListHeader *) ((s8 *) listHeader))->tail);
-        (((struct ResourceKeyView *) ((s8 *) newNode))->key) = 0;
-        (((((struct Field_void_4 *) (((s8 *)(((struct ListHeader *) ((s8 *) listHeader))->tail))))->value)) = (newNode));
-#line 43
-        (((((struct ListHeader *) ((s8 *) listHeader))->tail)) = (newNode));
-#line 44
+        newNode->next = header->tail;
+        newNode->prev = 0;
+        ((ListLink *)header->tail)->prev = newNode;
+        header->tail = newNode;
     }
-    count = (((struct ListHeader *) ((s8 *) listHeader))->count) + 1;
-    (((struct ListHeader *) ((s8 *) listHeader))->count) = count;
+    count = header->count + 1;
+    header->count = count;
     return count;
 }
 int Lists_Remove(ListLinkHeader *listHeader, ListLink *listLink) {

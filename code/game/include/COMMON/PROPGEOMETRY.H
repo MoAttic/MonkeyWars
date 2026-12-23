@@ -23,10 +23,6 @@ extern float g_simpleObjectAlternateScaleTransitionTarget;
 
 
 
-struct ActorSimpleInstanceSpawnModelEffect;
-typedef struct ActorSimpleInstanceSpawnModelEffect ActorSimpleInstanceSpawnModelEffect;
-
-
 struct PropGeometry;
 typedef struct PropGeometry PropGeometry;
 
@@ -85,9 +81,7 @@ struct PropGeometry;
 struct PlacedProp {
     u8 state;
     s8 variant;
-    char pad2[2];
     u16 id;
-    char pad6[2];
     CVector3 position;
     void *segment;
 #line 90
@@ -95,7 +89,6 @@ struct PlacedProp {
 #line 91
     s32 owner;
     void *resource;
-    char pad24[4];
     char transform[64];
     char matrix[64];
     s32 index, selected, size;
@@ -106,10 +99,8 @@ struct PlacedProp {
     s32 surfaceType;
     u16 flags;
     u8 colorFrame;
-    char padDB;
     s32 animationTimer;
     u8 fade;
-    char padE1[0xE8 - 0xE1];
 };
 
 struct PlacedProp;
@@ -155,8 +146,6 @@ struct StaticObject;
 typedef struct StaticObject StaticObject;
 
 extern f32 g_staticObjectSharedAngle;
-
-struct ActorSimpleInstanceSpawnModelEffect;
 
 struct PlacedPropRecord;
 typedef struct PlacedPropRecord PlacedPropRecord;

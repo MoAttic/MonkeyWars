@@ -43,7 +43,6 @@ typedef struct TeamMenu {
     s32 unused;
     f32 open;
     s32 reset;
-    u8 reserved10[4];
     f32 spin;
     s32 count;
     TeamMenuSlotView slots[4];

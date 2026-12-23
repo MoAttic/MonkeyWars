@@ -12,8 +12,6 @@ typedef struct RenderSortRecord {
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/BOX_CONTACT.H"
 
-struct Plane;
-typedef struct Plane Plane;
 
 struct Shape;
 
@@ -21,25 +19,10 @@ extern float g_planeInitialContactDistance;
 
 
 
-struct Quad;
-struct Quad {
-    char pad0[0x14];
-    s32 kind;
-    CVector3 corner[4];
-    CVector3 normal;
-};
-
 
 
 struct IntPair;
 
-struct Plane;
-struct Plane {
-    char pad[0x18];
-    CVector3 pos;
-    char pad24[0x24];
-    CVector3 normal;
-};
 
 
 

@@ -118,13 +118,13 @@ void Frontend_AwardMatchAchievements(s32 player, s32 *awarded) {
             }
         }
     }
-    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 41) == 0 && g_localPlayerProfiles[player].statistics.wins > 1000) {
+    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 41) == 0 && g_localPlayerProfiles[player].wins > 1000) {
         Defs_SetBitValue(g_localPlayerProfiles[player].achievementFlags, 41, 1);
         if (count < 2) {
             awarded[count++] = 41;
         }
     }
-    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 42) == 0 && g_localPlayerProfiles[player].statistics.deaths > 1000) {
+    if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 42) == 0 && g_localPlayerProfiles[player].deaths > 1000) {
         Defs_SetBitValue(g_localPlayerProfiles[player].achievementFlags, 42, 1);
         if (count < 2) {
             awarded[count++] = 42;

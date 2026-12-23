@@ -80,7 +80,7 @@ static __inline__ void Particle_Free(EffectSystem *world, Shared_Particle *p) {
         Fx_DetachParticleSwooshes(&g_actorParticleScene, p);
     }
     if (p->handle != NULL) {
-        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct RangeNode *)(p->handle));
+        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct CDLight_t *)(p->handle));
         p->handle = NULL;
     }
     if (p->ownerId != NULL) {
@@ -235,7 +235,8 @@ extern s32 g_lightingBufferIndex;
 extern float g_particleRibbonHeightScale;
 extern s32 Visdata_TestBoxAgainstFrustum(CQuatern *planes, Box *box);
 extern void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view);
-extern void Fx_AddParticleRibbonSamples(ParticleRibbonStorageView *effectWorld, Shared_Particle *particle, PackedMatrixWords *matrix);
+struct RibbonWorld;
+extern void Fx_AddParticleRibbonSamples(struct RibbonWorld *effectWorld, Shared_Particle *particle, PackedMatrixWords *matrix);
 #include "renderer/r_lights.h"
 #include "renderer/r_particle_lights.h"
 #include "PORT/PARTICLE_PASS.H"
@@ -403,7 +404,7 @@ void Particle_DrawRenderListPass(EffectSystem *world, GameplayCamera *view, Part
                     skipAttached = ((EffectEntry *)(node->desc))->flags & 0x10000;
                 }
                 if (!skipAttached) {
-                    Fx_AddParticleRibbonSamples(&g_actorParticleScene, node, &node->mtx[g_lightingBufferIndex]);
+                    Fx_AddParticleRibbonSamples((struct RibbonWorld *)&g_actorParticleScene, node, &node->mtx[g_lightingBufferIndex]);
                 }
             } while (0);
         }
@@ -471,7 +472,7 @@ void Particle_ReleaseOwnerEmitters(EffectSystem *world, void *owner)
         }
         if (actor->handle != NULL)
         {
-          Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct RangeNode *)(actor->handle));
+          Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct CDLight_t *)(actor->handle));
           actor->handle = NULL;
         }
         if (actor->ownerId != NULL)
@@ -533,7 +534,7 @@ void Particle_RetireOwnedActors(EffectSystem *world, void *owner) {
                         Fx_DetachParticleSwooshes(&g_actorParticleScene, actor);
                     }
                     if (actor->handle != NULL) {
-                        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct RangeNode *)(actor->handle));
+                        Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct CDLight_t *)(actor->handle));
                         actor->handle = NULL;
                     }
                     if (actor->ownerId != NULL) --*(actor->ownerId);

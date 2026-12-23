@@ -86,14 +86,14 @@ void *Playerai_FindNearestPlayer(void *world, CVector3 point) {
     return result;
 }
 
-void *Playerai_FindNearestLivePlayer(struct Context *context, CVector3 position, void *excludedPlayer) {
+void *Playerai_FindNearestLivePlayer(CPlayerPool *context,CVector3 position, void *excludedPlayer) {
     f32 nearestDistanceSquared;
     SharedPlayer *actor;
     void *nearestPlayer;
     f32 dx, dy, dz, distSq;
 
     nearestDistanceSquared = g_playerNearestLiveDistanceLimit;
-    actor = (SharedPlayer *)(((CPlayerPool *)context)->m_ActiveList.head);
+    actor = (SharedPlayer *)context->m_ActiveList.head;
 #line 98
     nearestPlayer = 0;
     if (actor != 0) {
@@ -262,8 +262,8 @@ void *Playerai_FindPlayerWithMarker(char *object) {
     return record;
 }
 
-void Playerai_ResetPlayerControllers(struct Context *object) {
-    SharedPlayer *record = (SharedPlayer *)(((CPlayerPool *)object)->m_ActiveList.head);
+void Playerai_ResetPlayerControllers(CPlayerPool *object) {
+    SharedPlayer *record = (SharedPlayer *)object->m_ActiveList.head;
     if (record != 0) {
         do {
             Rumble_FreeAllPoolNodes(&(((ControllerProfile *)(record->controller)))->effectPool);
@@ -283,8 +283,8 @@ void Playerai_SetAllPlayerTimeScales(char *object, f32 timeScale) {
     }
 }
 
-s32 Playerai_CountLocalActivePlayers(struct Context *context) {
-    SharedPlayer *record = (SharedPlayer *)(((CPlayerPool *)context)->m_ActiveList.head);
+s32 Playerai_CountLocalActivePlayers(CPlayerPool *context) {
+    SharedPlayer *record = (SharedPlayer *)context->m_ActiveList.head;
 #line 290
     s32 count = 0;
     if (record != 0) {
@@ -358,23 +358,23 @@ f32 Playerai_GetSequenceFade(SharedPlayer *rampState) {
 }
 
 void *Playerai_GetWeaponFireMode(SharedPlayer *aimPlayer, s32 weaponId) {
-    WeaponInfo *p = (WeaponInfo *)g_weaponInfoByType[weaponId];
+    WeaponRecord *p = g_weaponInfoByType[weaponId];
     if (aimPlayer->weapon.behavior.fireMode == 1) {
-        return p->weaponClass;
+        return p->classes.weaponClass;
     }
-    return p->alternateClass;
+    return p->classes.alternateClass;
 }
 
 s16 Playerai_GetWeaponClassId(SharedPlayer *player, s32 weaponId) {
     s16 *selectedClassEntry;
-    WeaponInfo *weaponDefinition;
+    WeaponRecord *weaponDefinition;
 
-    weaponDefinition = ((void *)(g_weaponInfoByType[weaponId]));
+    weaponDefinition = g_weaponInfoByType[weaponId];
     if (player->weapon.behavior.fireMode == 1) {
-        selectedClassEntry = ((s16 *)(weaponDefinition->weaponClass));
+        selectedClassEntry = ((s16 *)(weaponDefinition->classes.weaponClass));
 #line 375
     } else {
-        selectedClassEntry = ((s16 *)(weaponDefinition->alternateClass));
+        selectedClassEntry = ((s16 *)(weaponDefinition->classes.alternateClass));
 #line 377
     }
     if (selectedClassEntry != 0) {
@@ -386,17 +386,17 @@ s16 Playerai_GetWeaponClassId(SharedPlayer *player, s32 weaponId) {
 s16 Playerai_GetWeaponAmmo(void *actor, s32 weaponId) {
     s16 *selectedClassEntry;
     s32 ammoSlot;
-    WeaponInfo *weapon;
+    WeaponRecord *weapon;
 
     if ((weaponId == 1) && (((SharedPlayer *)actor)->slots[1].kind != 0)) {
         return -1;
     }
-    weapon = ((void *)(g_weaponInfoByType[weaponId]));
+    weapon = g_weaponInfoByType[weaponId];
     if (((SharedPlayer *)actor)->weapon.behavior.fireMode == 1) {
-        selectedClassEntry = ((s16 *)(weapon->weaponClass));
+        selectedClassEntry = ((s16 *)(weapon->classes.weaponClass));
 #line 395
     } else {
-        selectedClassEntry = ((s16 *)(weapon->alternateClass));
+        selectedClassEntry = ((s16 *)(weapon->classes.alternateClass));
 #line 397
     }
     if (selectedClassEntry != 0) {
@@ -413,14 +413,14 @@ s16 Playerai_GetWeaponAmmo(void *actor, s32 weaponId) {
 s32 Playerai_GetSelectedAmmoIcon(void *player) {
     s16 *selectedClassEntry;
     s32 ammoClassId;
-    WeaponInfo *weapon;
+    WeaponRecord *weapon;
 
-    weapon = ((void *)(g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon]));
+    weapon = g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon];
     if (((SharedPlayer *)player)->weapon.behavior.fireMode == 1) {
-        selectedClassEntry = ((s16 *)(weapon->weaponClass));
+        selectedClassEntry = ((s16 *)(weapon->classes.weaponClass));
 #line 417
     } else {
-        selectedClassEntry = ((s16 *)(weapon->alternateClass));
+        selectedClassEntry = ((s16 *)(weapon->classes.alternateClass));
 #line 419
     }
     if (selectedClassEntry != 0) {

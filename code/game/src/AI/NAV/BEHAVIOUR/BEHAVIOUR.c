@@ -17,8 +17,8 @@ extern int Nav_RefineBallisticAim(AiController *);
 static int runRefineBallisticAim(void *controller) { return Nav_RefineBallisticAim(controller); }
 extern int Nav_SelectChaseObjectGoal(void *);
 static int runSelectCloseAttackPickupGoal(void *controller) { return Nav_SelectCloseAttackPickupGoal(controller); }
-struct PickupGoalControllerView;
-extern int Nav_SelectPickupGoal(struct PickupGoalControllerView *);
+struct AiController;
+extern int Nav_SelectPickupGoal(struct AiController *);
 static int runSelectPickupGoal(void *controller) { return Nav_SelectPickupGoal(controller); }
 struct AiController;
 extern int Nav_SelectPlayerState(struct AiController *);

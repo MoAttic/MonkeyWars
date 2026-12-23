@@ -48,14 +48,6 @@ extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32
 
 
 
-typedef struct AttackTriggerAction AttackTriggerAction;
-struct AttackTriggerAction {
-    char pad0[0xCB];
-    u8 triggerConsumed;
-    char padCB[0x13C - 0xCB - sizeof(u8)];
-    s32 fireMode;
-};
-
 
 static inline s32 can_fire(char *player) {
     s32 ammo;
@@ -97,12 +89,12 @@ s32 Weaponai_TryRequestFiringState(void *actor, void *attack) {
         trigger = ((SharedPlayer *)(player))->inputFlags & 0x2000;
     }
     if (trigger != 0 && Weaponai_CanStartFiring(actor, attack) != 0) {
-        if (((AttackTriggerAction *)(attack))->fireMode == 2 && can_fire(player)) {
+        if (((LevelActor *)(actor))->eventCount == 2 && can_fire(player)) {
             Actor_RequestActorState(actor, attack, 8);
             return 2;
         }
         Actor_RequestActorState(actor, attack, 4);
-        ((AttackTriggerAction *)(attack))->triggerConsumed = 0;
+        ((struct Dest *)(attack))->channel &= 0x00FF;
         return 1;
     }
     return 0;
@@ -114,7 +106,6 @@ s32 Weaponai_TryRequestFiringState(void *actor, void *attack) {
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
-typedef struct AlternateModeInfo { u8 pad0[0x14]; u32 flags; } AlternateModeInfo;
 /* The adjacent exact can_fire supplies the same readiness check; this call site
  * owns its distinct message-duration literal and localized European strings. */
 static inline s32 can_toggle_mode(SharedPlayer *player) {
@@ -135,15 +126,16 @@ static inline s32 can_toggle_mode(SharedPlayer *player) {
     return allowed;
 }
 void Weaponai_UpdateAlternateFire(void *actor, void *attack) {
-    SharedPlayer *player = (SharedPlayer *)((char *)(((LevelActor *)actor)->behavior.animation));
+    LevelActor *weapon = actor;
+    SharedPlayer *player = (SharedPlayer *)((char *)(weapon->behavior.animation));
     s32 action = g_weaponActionRecords[player->actionState].action;
-    AlternateModeInfo *info = (AlternateModeInfo *)((void *)(g_weaponInfoByType[player->selectedWeapon]));
+    WeaponRecord *info = g_weaponInfoByType[player->selectedWeapon];
     if (!Player_HasAmmoForMode(player, player->selectedWeapon)) {
-        if (((AttackTriggerAction *)attack)->fireMode != 2) {
+        if (weapon->eventCount != 2) {
             player->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
             return;
         }
-        ((AttackTriggerAction *)attack)->fireMode = 1;
+        weapon->eventCount = 1;
         if (info->flags & 0x20) player->zoomed = 0;
         if (!Player_HasAmmoForMode(player, player->selectedWeapon)) {
             player->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
@@ -151,8 +143,8 @@ void Weaponai_UpdateAlternateFire(void *actor, void *attack) {
         }
     }
     if ((player->actionFlags & 0x4000) && player->selectedWeapon < 18 && can_toggle_mode(player)) {
-        if (((AttackTriggerAction *)attack)->fireMode == 1) {
-            ((AttackTriggerAction *)attack)->fireMode = 2;
+        if (weapon->eventCount == 1) {
+            weapon->eventCount = 2;
             if (!Player_HasAmmoForMode(player, player->selectedWeapon)) {
                 G_SoundFlat(3405);
                 if (((uintptr_t)(player->view))) {
@@ -162,12 +154,12 @@ void Weaponai_UpdateAlternateFire(void *actor, void *attack) {
                                                      ((void *)(RW_LOCALIZED_TEXT(g_weaponLockedNoticeText, g_weaponLockedNoticeTextEu, g_weaponLockedNoticeTextEuX, g_gameSettings.language))),
                                                      Player_GetPlayerIndex(&g_gameSession.menu[0], player), 1.0f);
                 }
-                ((AttackTriggerAction *)attack)->fireMode = 1;
+                weapon->eventCount = 1;
             } else if (info->flags & 0x20) {
                 player->zoomed = 1;
             }
         } else {
-            ((AttackTriggerAction *)attack)->fireMode = 1;
+            weapon->eventCount = 1;
             if (info->flags & 0x20) player->zoomed = 0;
         }
     }

@@ -27,6 +27,7 @@ s32 Player_FormatPlayerRewardScore(LayeredText *field, struct MenuRules *holder)
 #endif
 
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
+#include "MENU/MENU_BUILD_STATE.H"
 /* Formats the halfword g_playerRewardScoreFieldsDe holds for the player Player_GetPlayerIndexDe identifies from the owner at offset
    0x1C of the second argument, player records being 150 bytes apart, into a field's text with the
    format g_fmtDec4PadDe four bytes before the length Menu_CountLineChars reports. Returns zero. */
@@ -35,8 +36,8 @@ extern char g_fmtDec4Pad[];
 extern s32 Player_GetPlayerIndex(void *, void *);
 extern s32 Menu_CountLineChars(LayeredText *);
 
-s32 Player_FormatPlayerRewardScore(LayeredText *field, struct Holder *holder) {
-    s32 player = Player_GetPlayerIndex(&g_gameSession.menu[0], ((void *)(holder->owner)));
+s32 Player_FormatPlayerRewardScore(LayeredText *field, MenuBuildState *holder) {
+    s32 player = Player_GetPlayerIndex(&g_gameSession.menu[0], holder->selectionPlayer);
     s32 value = g_gameSettings.playerSettings[player].score;
     char *text = ((char *)(*((void **)(field->text))));
 #line 41

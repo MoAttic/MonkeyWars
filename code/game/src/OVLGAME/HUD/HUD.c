@@ -47,8 +47,8 @@ void Hud_InitializeWorldActorPools(RibbonWorld *world) {
     for (i = 0; i < 100; i++) {
         List_AppendIntrusive(&world->recordList, world->records[i]);
     }
-    world->mode = 0;
-    world->cursor = 0;
+    world->vertexPool.state = 0;
+    world->vertexPool.remaining = 0;
     Fx_UpdateEffectLists(world);
 #line 74
 }

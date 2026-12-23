@@ -23,26 +23,40 @@
 
 #include "COMMON/RESOURCELOADSTATE.H"
 
-s32 Particle_HasKindOneEntry(Shared_ReactionObjectKind *obj) {
-    s32 i;
-    s32 j;
+/* Whether a weapon record lists, in its primary three modes or its three computer classes, an entry of the given kind for the id. */
+static s32 weaponListsKind(const WeaponRecord *weapon, u16 id, s32 kind) {
+    void *entries[6];
     ParticleKindIdEntry *entry;
+    s32 j;
 
-    for (i = 0; i < 22; i++) {
-        for (j = 0; j < 3; j++) {
-            entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->first[j]));
-#line 30
-            if (entry != 0 && entry->id == obj->type && entry->kind == 1) {
-                return 1;
-            }
-            entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->second[j]));
-#line 34
-            if (entry != 0 && entry->id == obj->type && entry->kind == 1) {
-                return 1;
-            }
+    entries[0] = weapon->classes.weaponClass;
+    entries[1] = weapon->classes.alternateClass;
+    entries[2] = weapon->classes.thirdClass;
+    entries[3] = weapon->classes.computerClasses[0];
+    entries[4] = weapon->classes.computerClasses[1];
+    entries[5] = weapon->classes.computerClasses[2];
+    for (j = 0; j < 6; j++) {
+        entry = (ParticleKindIdEntry *)entries[j];
+        if (entry != 0 && entry->id == id && entry->kind == kind) {
+            return 1;
         }
     }
     return 0;
+}
+
+static s32 anyWeaponListsKind(u16 id, s32 kind) {
+    s32 i;
+
+    for (i = 0; i < 22; i++) {
+        if (weaponListsKind(g_weaponInfoByType[i], id, kind)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+s32 Particle_HasKindOneEntry(LevelActor *obj) {
+    return anyWeaponListsKind((u16)obj->modelIndex, 1);
 }
 
 /* Accepts special id 0x427 or an id found in either record list with entry kind zero. */
@@ -54,27 +68,9 @@ s32 Particle_HasKindOneEntry(Shared_ReactionObjectKind *obj) {
 
 
 
-s32 Particle_HasKindZeroEntry(Shared_ReactionObjectKind *obj) {
-    s32 i;
-    s32 j;
-    ParticleKindIdEntry *entry;
-
-    if (obj->type == 1063) return 1;
-    for (i = 0; i < 22; i++) {
-        for (j = 0; j < 3; j++) {
-            entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->first[j]));
-#line 60
-            if (entry != 0 && entry->id == obj->type && entry->kind == 0) {
-                return 1;
-            }
-            entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->second[j]));
-#line 64
-            if (entry != 0 && entry->id == obj->type && entry->kind == 0) {
-                return 1;
-            }
-        }
-    }
-    return 0;
+s32 Particle_HasKindZeroEntry(LevelActor *obj) {
+    if ((u16)obj->modelIndex == 1063) return 1;
+    return anyWeaponListsKind((u16)obj->modelIndex, 0);
 }
 
 /* Returns whether any of the 22 records in g_weaponInfoByType holds, in either of its two three-entry lists, an entry of kind 2 whose id matches the given object's id. Adapted from Particle_HasKindOneEntry with the entry kind changed from 1 to 2. */
@@ -86,26 +82,8 @@ s32 Particle_HasKindZeroEntry(Shared_ReactionObjectKind *obj) {
 
 
 
-s32 Particle_HasKindTwoEntry(Shared_ReactionObjectKind *obj) {
-    s32 i;
-    s32 j;
-    ParticleKindIdEntry *entry;
-
-    for (i = 0; i < 22; i++) {
-        for (j = 0; j < 3; j++) {
-            entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->first[j]));
-#line 89
-            if (entry != 0 && entry->id == obj->type && entry->kind == 2) {
-                return 1;
-            }
-            entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->second[j]));
-#line 93
-            if (entry != 0 && entry->id == obj->type && entry->kind == 2) {
-                return 1;
-            }
-        }
-    }
-    return 0;
+s32 Particle_HasKindTwoEntry(LevelActor *obj) {
+    return anyWeaponListsKind((u16)obj->modelIndex, 2);
 }
 
 

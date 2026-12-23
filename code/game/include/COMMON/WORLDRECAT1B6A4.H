@@ -2,7 +2,6 @@
 #line 1
 #ifndef COMMON_WORLDRECAT1B6A4_H
 #define COMMON_WORLDRECAT1B6A4_H
-struct LevelBitRecord;
 #ifndef WORLD_SCENE_LIST_AND_LOOKUP_DECLARATIONS_H
 #define WORLD_SCENE_LIST_AND_LOOKUP_DECLARATIONS_H
 #include "TYPES.H"
@@ -10,6 +9,8 @@ struct LevelBitRecord;
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/WORLD.H"
 
 
 
@@ -20,28 +21,10 @@ extern void Scene_ClearActorLinksById(void *scene, s32 linkId);
 
 
 
-struct SceneActorLinkGroupView;
-struct SceneActorLinkGroupView {
-    char pad[0xC50];
-    void *actors[128];
-#line 27
-    int count;
-};
-
-struct SceneActorLinkGroupView;
-typedef struct SceneActorLinkGroupView SceneActorLinkGroupView;
-
-extern struct LevelActor *Scene_ResolveActorLinkGroup(SceneActorLinkGroupView *obj, int id);
+extern struct LevelActor *Scene_ResolveActorLinkGroup(Shared_World *obj, int id);
 
 
-struct ScenePlayerObjectListView;
-struct ScenePlayerObjectListView {
-    char pad0[0x1B664];
-    void *objects[16];
-#line 40
-    s32 count;
-};
-
+struct LevelBitRecord;
 extern s32 Scene_TestLevelRecordStateBit(void *world, struct LevelBitRecord *levelBitRecord);
 
 
@@ -58,13 +41,8 @@ extern int g_vertexLightingMode;
 
 
 
-struct SceneTypeFourteenActorListView;
-typedef struct SceneTypeFourteenActorListView SceneTypeFourteenActorListView;
 
-struct SceneNearestActorView;
-typedef struct SceneNearestActorView SceneNearestActorView;
-
-struct SceneNearestActorView;
+/* Deferred: the state byte at 0x1A4 has no LevelActor member yet. */
 struct SceneNearestActorView {
     u8 pad0[0x8];
     f32 x;
@@ -72,7 +50,6 @@ struct SceneNearestActorView {
     f32 z;
     u8 pad14[0x4];
     void *kind;
-#line 78
     u8 pad1C[0xC8];
     u16 team;
     u8 padE6[0x8E];
@@ -81,73 +58,24 @@ struct SceneNearestActorView {
     s8 state; /* 0x1A4 */
     u8 pad1A5[0x2E8 - 0x1A5];
 };
+typedef struct SceneNearestActorView SceneNearestActorView;
 
-struct WorldSceneFindNearestMatchingActor;
-typedef struct WorldSceneFindNearestMatchingActor WorldSceneFindNearestMatchingActor;
+extern struct LevelActor *Scene_FindNearestMatchingActor(Shared_World *world, struct LevelActor *self, s32 team, s32 kind, s32 activeOnly);
 
-struct SceneNearestActorView;
-struct WorldSceneFindNearestMatchingActor;
-struct WorldSceneFindNearestMatchingActor {
-    u8 pad0[0x138];
-    void *objects;
-#line 95
-    u8 pad13C[0x4];
-    s32 count;
-};
-
-extern SceneNearestActorView *Scene_FindNearestMatchingActor(WorldSceneFindNearestMatchingActor *world, SceneNearestActorView *self, s32 team, s32 kind, s32 activeOnly);
-
-struct SceneDefinitionActorView;
-struct SceneDefinitionActorView {
-    char pad[0x18];
-    void *def;
-#line 105
-};
-
-struct SceneDefinitionActorView;
-typedef struct SceneDefinitionActorView SceneDefinitionActorView;
-
-struct SceneTypeFourteenActorListView;
-struct SceneTypeFourteenActorListView {
-    char pad[0x1B664];
-    void *list[16];
-#line 114
-    s32 count;
-};
-
-extern SceneDefinitionActorView *Scene_FindTypeFourteenActorByDefinitionId(SceneTypeFourteenActorListView *world, s32 id);
+extern struct LevelActor *Scene_FindTypeFourteenActorByDefinitionId(Shared_World *world, s32 id);
 
 
 
 
 
-struct ScenePositionEntry;
-struct ScenePositionEntry {
-    char pad[8];
-    f32 x;
-    f32 y;
-    f32 z;
-};
-
-struct ScenePositionEntry;
-struct SceneListedEntryOwnerView;
-struct SceneListedEntryOwnerView {
-    char pad[0x1024];
-    void *entries[32];
-#line 143
-    s32 count;
-};
-
-struct ScenePositionEntry;
-struct SceneListedEntryOwnerView;
-extern struct ScenePositionEntry *Scene_FindNearestListedEntry(struct SceneListedEntryOwnerView *owner, struct ScenePositionEntry *pos);
+extern struct LevelActor *Scene_FindNearestListedEntry(Shared_World *owner, struct LevelActor *pos);
 
 
 
 
 struct World;
 
-extern SceneDefinitionActorView *Scene_FindSwitchByDefinitionId(World *world, s32 id);
+extern struct LevelActor *Scene_FindSwitchByDefinitionId(World *world, s32 id);
 
 
 
@@ -155,65 +83,10 @@ struct MemoryUsageStats;
 
 
 
-struct SceneActorCategoryListsView;
-struct SceneActorCategoryListsView {
-    char pad0[0x144];
-    void *listA[512];
-#line 178
-    s32 countA;
-    void *listB[128];
-#line 180
-    s32 countB;
-    char padB4C[0xC50 - 0xB4C];
-    void *all[128];
-#line 183
-    s32 countAll;
-    void *type1[64];
-#line 185
-    s32 countType1;
-    s32 padF58;
-    void *flagged[32];
-#line 188
-    s32 countFlagged;
-    void *type5[16];
-#line 190
-    s32 countType5;
-    void *model64F[32];
-#line 192
-    s32 count64F;
-    void *model64D[4];
-#line 194
-    s32 count64D;
-};
 
-
-
-
-
-
-struct SceneActorCategoryListsView;
-typedef struct SceneActorCategoryListsView SceneActorCategoryListsView;
-
-
-
-
-
-struct ScenePlayerObjectListView;
-typedef struct ScenePlayerObjectListView ScenePlayerObjectListView;
 
 struct SharedPlayer;
-extern struct SharedPlayer *Scene_FindNearestObjectToFirstPlayer(ScenePlayerObjectListView *world);
-
-
-
-
-
-
-
-
-
-
-
+extern struct SharedPlayer *Scene_FindNearestObjectToFirstPlayer(Shared_World *world);
 
 /* Shared object layout established by level-bits consumers. */
 struct LevelBitRecord {

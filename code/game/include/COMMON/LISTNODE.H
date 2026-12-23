@@ -52,13 +52,6 @@ extern float g_listenerPanCenterAndRange;
 
 
 
-struct Font;
-struct Font {
-    char pad0[0xC];
-    void *glyphs;
-#line 131
-};
-struct Font;
 
 
 

@@ -73,7 +73,7 @@ void Player_DrawPlayerModel(void *player, void *camera) {
 }
 
 void Player_DrawHeldWeapon(void *player, GameplayCamera *camera) {
-    WeaponInfo *entry;
+    WeaponRecord *entry;
     f32 x;
     f32 y;
     f32 left;
@@ -85,13 +85,13 @@ void Player_DrawHeldWeapon(void *player, GameplayCamera *camera) {
         (((SharedPlayer *)player)->runType != 0)) {
         Geometry_InvalidateMaterialKeys();
 
-        entry = ((void *)(g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon]));
+        entry = g_weaponInfoByType[((SharedPlayer *)player)->selectedWeapon];
         x = camera->viewWidth;
         y = camera->viewHeight;
-        left = entry->scopeBounds[0] * x + camera->viewLeft;
-        right = entry->scopeBounds[2] * x + camera->viewLeft;
-        top = entry->scopeBounds[1] * y + camera->viewTop;
-        bottom = entry->scopeBounds[3] * y + camera->viewTop;
+        left = entry->bounds.scopeBounds[0] * x + camera->viewLeft;
+        right = entry->bounds.scopeBounds[2] * x + camera->viewLeft;
+        top = entry->bounds.scopeBounds[1] * y + camera->viewTop;
+        bottom = entry->bounds.scopeBounds[3] * y + camera->viewTop;
         ClearDepthRect(&g_gameSession, (s32)left, (s32)right, (s32)top,
                       (s32)bottom, camera->monochrome);
 

@@ -4,14 +4,6 @@
 #define GFX_OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS_H
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
-struct OverlayScriptTableView {
-    unsigned char padding_0[4];
-    void *script;
-#line 8
-    s32 state;
-};
-
-
 typedef struct COverlay COverlay;
 struct COverlay {
     s32 active;

@@ -2,6 +2,7 @@
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include <stdint.h>
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "MENU/MENU_BUILD_STATE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "include_asm.h"
@@ -88,16 +89,16 @@ s32 CMenuProfile_OpenAlternatePlayerDialog(void *unused0, PlayerDialogMenuContex
 
 
 
-extern s32 Menu_AdjustValue(struct GameSpeedMenuValue *, s32, s32, s32, s32, s32);
+extern s32 Menu_AdjustValue(MenuBuildState *, s32, s32, s32, s32, s32);
 
 extern unsigned int Control_IsAButtonPressed(struct ControllerProfile *profile);
 
-s32 CMenuProfile_AdjustGameSpeedFactor(void *menuItem, struct GameSpeedMenuValue *obj)
+s32 CMenuProfile_AdjustGameSpeedFactor(void *menuItem, MenuBuildState *obj)
 {
     f32 scale;
 
     g_profileGameSpeedSelection = Menu_AdjustValue(obj, g_profileGameSpeedSelection, 1, 0, 15, 0);
-    if (Control_IsRightPressed(((struct ControllerProfile *)(obj->input))) != 0 || Control_IsAButtonPressed(((struct ControllerProfile *)(obj->input))) != 0) {
+    if (Control_IsRightPressed(obj->input) != 0 || Control_IsAButtonPressed(obj->input) != 0) {
 #line 94
         Menu_AdjustValue(obj, g_profileGameSpeedSelection, 1, 0, 15, 0);
     }

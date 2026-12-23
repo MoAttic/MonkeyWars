@@ -4,17 +4,11 @@
 #define COMMON_OBJECTRECAT28_H
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
-struct Tree;
 
 struct StateFrontendInitModelPreviewTransform;
 typedef struct StateFrontendInitModelPreviewTransform StateFrontendInitModelPreviewTransform;
 
-struct ModelPreviewRotationSpeedView;
 struct Triple;
-struct ModelPreviewRotationSpeedView {
-    char pad[0x28];
-    struct Triple vector;
-};
 
 struct ModelPreviewPositionView;
 struct Triple;

@@ -181,13 +181,10 @@ extern void Gobjinst_DrawVisibleCachedActor(void *, void *);
  * sorts the list with PpDecom_QuickSortRecords and draws each object by its kind (0 actor, 1 prop, 3 effect). */
 #include "COMMON/WORLD.H"
 #include "COMMON/LEVEL_ACTOR.H"
-/* The static-instance bounds view also used by the adjacent scene pass. */
-typedef struct SceneStaticBounds {
-    u8 pad0[0xB8];
-    Box bounds;
-} SceneStaticBounds;
+#include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
     LevelActor *object;
+    struct StaticObject *staticObject;
     SortEntry entries[2048];
     CVector3 jitter;
     s32 count;
@@ -212,9 +209,10 @@ void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
         object = ((LevelActor *)(world->drawables[i]));
         switch (object->kind) {
         case 0:
-            x = ((SceneStaticBounds *)object)->bounds.min.x + ((SceneStaticBounds *)object)->bounds.max.x + ox;
-            y = ((SceneStaticBounds *)object)->bounds.min.y + ((SceneStaticBounds *)object)->bounds.max.y + oy;
-            z = ((SceneStaticBounds *)object)->bounds.min.z + ((SceneStaticBounds *)object)->bounds.max.z + oz;
+            staticObject = world->drawables[i];
+            x = staticObject->bounds.min.x + staticObject->bounds.max.x + ox;
+            y = staticObject->bounds.min.y + staticObject->bounds.max.y + oy;
+            z = staticObject->bounds.min.z + staticObject->bounds.max.z + oz;
             break;
         case 1:
         case 3:

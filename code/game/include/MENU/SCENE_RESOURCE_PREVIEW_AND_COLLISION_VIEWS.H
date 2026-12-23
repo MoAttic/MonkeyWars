@@ -44,14 +44,6 @@ struct ItemsPreviewStateB {
     char pad1b410[12];
     int changed;
 };
-struct ObjA {
-    s8 pad0;
-    s8 type;
-    char pad2[0x20 - 2];
-    void *block;
-#line 99
-    char pad24[0xE8 - 0x24];
-};
 #include "COMMON/SCENE_EFFECT_POOL.H"
 typedef struct CollisionBuildHeader {
     s32 count;

@@ -120,8 +120,8 @@ void Playerai_UpdateHeldWeaponModel(SharedPlayer *actor) {
     modelOffset = use_hd_weapon_models(g_gameSession.players->active.count) ? 0 : 23;
 after:
     ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &((SharedPlayer *)actor)->weapon,
-        ((WeaponInfo *)((void *)(g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon])))->model + modelOffset,
-        (s32)((uintptr_t *)((WeaponInfo *)g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon])->animation)[4]);
+        g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon]->fields.model + modelOffset,
+        (s32)((uintptr_t *)(g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon]->states))[4]);
 #line 114
 }
 
@@ -157,14 +157,14 @@ void Playerai_DrawCachedModelAndShadow(void *actorIn, s32 shadowMode) {
 
 void Playerai_SetInheritedMotionFlags(void *player, void *source, s32 enabled) {
     SharedPlayer *object = player;
-    ActorFlagsWordView *argument = source;
+    LevelActor *argument = source;
     s32 flags;
     s32 flag_1000;
     s32 flag_8000;
     s32 flag_10000;
 
     if (enabled != 0) {
-        flags = argument->flags;
+        flags = argument->motionState;
         flag_1000 = flags & 0x1000;
         flag_8000 = flags & 0x8000;
         flag_10000 = flags & 0x10000;

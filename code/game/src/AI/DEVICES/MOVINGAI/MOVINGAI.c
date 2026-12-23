@@ -47,7 +47,7 @@ void MovingAI_ChooseTriggerDelay(void *levelActor, void *actorMotionState) {
     result = Graphu64_RandomBetween(base->delayMinimum, base->delayMaximum);
     motion->cueTimer = result;
     ctx = (char *) &g_gameSettings;
-    if (((GameModeEnableView *)(ctx))->local != 0) {
+    if (((Shared_Game *)(ctx))->local != 0) {
         count = *(s32 *) (ctx - (((ptrdiff_t)offsetof(Shared_MenuData, game)) - ((ptrdiff_t)offsetof(Shared_MenuData, sessionOptionResetMode))));
         if ((u32) count >= 3) {
             count -= 2;

@@ -12,24 +12,6 @@
 
 
 
-struct ControllerPakDialogContext;
-typedef struct ControllerPakDialogContext ControllerPakDialogContext;
-
-struct GamePlayerListView;
-
-
-struct ControllerPortView;
-typedef struct ControllerPortView ControllerPortView;
-
-struct ControllerPakDialogContext;
-
-
-
-struct Shared_PakMenu;
-
-
-
-
 extern f32 g_playerItemAlphaScale[2];
 extern f32 g_playerItemDisabledAlphaScale;
 

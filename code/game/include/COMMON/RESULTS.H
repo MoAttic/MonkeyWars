@@ -47,7 +47,6 @@ struct SceneEffect {
     s32 frame;
     s32 frameState;
     void *renderResource;
-    char pad64[4];
     char matrices[4][0x40];
     s32 collisionState;
     f32 collisionScale;
@@ -75,11 +74,8 @@ struct SceneEffect {
     void *counter;
     void *prev;
     void *next;
-    char pad1E0[0xBC];
     CVector3 offset; /* 0x29C */
-    char pad2A8[0x48];
     void *ref;
-    unsigned char padding2F4[4];
     void *child; /* the effect attached to this one */
 };
 
@@ -113,7 +109,6 @@ struct EffectSlot {
     s32 frame;
     s32 frameState;
     void *renderResource;
-    char pad64[4];
     char matrices[4][0x40];
     s32 collisionState;
     f32 collisionScale;

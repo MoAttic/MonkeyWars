@@ -3,6 +3,7 @@
 #include <math.h>
 extern void ContPad_BuildControllerState(void *, void *);
 #include "COMMON/BRAIN.H"
+#include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "include_asm.h"
 #include "COMMON/OBJ.H"
@@ -31,7 +32,7 @@ extern void **Cache_AllocateResource(int, int, int, char *);
 
 void Player_AllocPlayerList(PlayerList *list, int count) {
     int playerSize = count * sizeof(SharedPlayer);
-    int stateSize = count * sizeof(Brain);
+    int stateSize = count * sizeof(AiController);
     char *states;
     void **handle;
     int i;
@@ -48,7 +49,7 @@ void Player_AllocPlayerList(PlayerList *list, int count) {
 #line 40
     memset(states, 0, stateSize);
     for (i = 0; i < count; i++) {
-        ((SharedPlayer *)list->players)[i].aiController = states + i * sizeof(Brain);
+        ((SharedPlayer *)list->players)[i].aiController = states + i * sizeof(AiController);
 #line 43
     }
 }

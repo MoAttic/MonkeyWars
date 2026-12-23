@@ -5,7 +5,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RESULTS.H"
 #include "COMMON/SCENERECAT10C0.H"
-struct Shared_Pickup;
 #include "COMMON/WORLD.H"
 #include "COMMON/MENU_UI_PROVIDERS.H"
 

@@ -33,10 +33,6 @@ typedef struct RouteChaseActor {
 #line 37
 } RouteChaseActor;
 typedef struct RouteChaseGraph RouteChaseGraph;
-typedef struct RoutePatrolNodes {
-    u8 pad0[4];
-    s32 count;
-} RoutePatrolNodes;
 #if defined(__has_include)
 #endif
 #endif

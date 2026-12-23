@@ -16,6 +16,7 @@
 #include "COMMON/LEVEL_TRACK.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/PROPGEOMETRY.H"
+#include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 #include "TYPES.H"
 #include "ENGINE/INSTANCE/GOBJINST_INITIALIZEPLACEDACTOR.H"
 #include "particle/INSTHDR.H"
@@ -51,11 +52,11 @@ extern s32 Scene_FindNearestPlacedObject(Shared_World *world, void *data, s32 gr
 
 
 
-extern void Simpinst_RegisterModelVariantResources(ObjB *obj, void *unused);
+extern void Simpinst_RegisterModelVariantResources(StaticObject *obj, void *unused);
 
-extern void *Simpinst_RequestModelVariant(ObjB *obj, s32 type);
+extern void *Simpinst_RequestModelVariant(StaticObject *obj, s32 type);
 
-extern void Statinst_RegisterGeometryResources(ObjA *obj);
+extern void Statinst_RegisterGeometryResources(PlacedProp *obj);
 
 extern void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index);
 
@@ -345,10 +346,10 @@ void Scene_LoadGridCells(SceneGridCellLoadView *level) {
     s32 i;
     s32 n;
     s32 m;
-    ObjA *a;
-    ObjA *objsA;
-    ObjB *objsB;
-    ObjB *b;
+    PlacedProp *a;
+    PlacedProp *objsA;
+    StaticObject *objsB;
+    StaticObject *b;
     void *handle;
 
     width = ((ResourceManagerState *) GetPackSection(((void *)(level->grid)), 0))->count;
@@ -379,26 +380,26 @@ void Scene_LoadGridCells(SceneGridCellLoadView *level) {
             if (*(s32 *) node != 0) {
                 list = GetPackSection(node, 0);
                 n = list->count;
-                objsA = (ObjA *) (list + 1);
+                objsA = (PlacedProp *) (list + 1);
                 for (i = 0; i < n; i++) {
                     a = &objsA[i];
-                    ((a->block) = (block));
+                    a->resource = block;
 #line 279
                     Statinst_RegisterGeometryResources(a);
-                    handle = Statinst_AcquireGeometry(a, a->type);
+                    handle = Statinst_AcquireGeometry(a, a->variant);
                     if (handle != 0) {
                         Cache_UnlockResource(0, handle);
                     }
                 }
                 list = GetPackSection(node, 1);
                 m = list->count;
-                objsB = (ObjB *) (list + 1);
+                objsB = (StaticObject *) (list + 1);
                 for (i = 0; i < m; i++) {
                     b = &objsB[i];
-                    ((b->block) = (block));
+                    b->renderResource = block;
 #line 292
                     Simpinst_RegisterModelVariantResources(b, 0);
-                    handle = Simpinst_RequestModelVariant(b, b->type);
+                    handle = Simpinst_RequestModelVariant(b, b->model);
                     if (handle != 0) {
                         Cache_UnlockResource(0, handle);
                     }

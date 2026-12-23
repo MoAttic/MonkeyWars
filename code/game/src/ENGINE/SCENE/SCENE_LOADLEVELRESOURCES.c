@@ -123,7 +123,7 @@ void Scene_CollectLevelSwitches(Shared_World *world) {
 
 extern void Nav_ResetPlayerState(s32 *state);
 extern void Portal_AssignPlatformEndpoints(CNavData *graph);
-extern s32 Portal_FindNearestPointIndex(struct NavigationSearchGraphView *pointSet, void *point);
+extern s32 Portal_FindNearestPointIndex(CNavData *graph, void *point);
 extern void * Playerai_GetPlayerByIndex(void *world, u32 playerIndex);
 extern void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state);
 extern void Gobjinst_UpdateActorRootDisplacement(void *);
@@ -247,7 +247,7 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     s32 header_copy3;
     s32 header_copy4;
     s32 header_copy5;
-    Record *record;
+    NavigationSearchNode *record;
     s32 loop_buffer;
     s32 actorByteOffset;
     s32 actorIndex;
@@ -277,17 +277,15 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     void **skyLayersHandle;
     void **collisionHandle;
     void **gridBoundsHandle;
-    void *playerHudProfile;
     void *unusedPointer8;
     void *unusedPointer9;
     struct ScreenMessageOwner *group;
-    struct ResourceKeyView *navigationPoints;
-    struct ResourceKeyView *navigationLinks;
-    struct ResourceKeyView *navigationVision;
+    s32 *navigationPoints;
+    s32 *navigationLinks;
+    s32 *navigationVision;
 
     void *levelActor;
     struct ScenePlayerResourceView *scene_actor_ptr;
-    void *playerProfile;
     struct SceneResourceSixWordRecord *visibilityHeader;
     void *skyLayerTable;
     ActorDefinitionModelRecord *primaryActorDefinition;
@@ -343,23 +341,19 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     do {
         playerActor = Playerai_GetPlayerByIndex(g_gameSession.menu, initializationIndex);
         if (playerActor != 0) {
-            playerProfile = ((void *)(playerActor->record));
-#line 327
-            if ((((struct LevelResourceLoadFlags *)playerProfile)->loadFlagFirst == 1) && (((struct LevelResourceLoadFlags *)playerProfile)->loadFlagSecond == 1)) {
+            if ((playerActor->record->enabled == 1) && (playerActor->record->locked == 1)) {
                 Nav_ResetPlayerState(((s32 *)(playerActor->aiController)));
 #line 329
             }
             if (g_matchRoundCounters.enabled != 0) {
-                playerHudProfile = ((void *)(playerActor->record));
-#line 332
-                statusBarKind = (((struct SceneStatusBarModeView *)(playerHudProfile))->statusBarMode);
+                statusBarKind = playerActor->record->controlMode;
                 if (statusBarKind != 0) {
                     if (statusBarKind == 1) {
-                        OnScreen_StartFirstStatusBar(&g_gameSession.hud, playerActor, &((struct SceneStatusBarModeView *)playerHudProfile)->address84);
+                        OnScreen_StartFirstStatusBar(&g_gameSession.hud, playerActor, playerActor->record->name);
                     } else if (statusBarKind == 2) {
-                        OnScreen_StartSecondStatusBar(&g_gameSession.hud, playerActor, &((struct SceneStatusBarModeView *)playerHudProfile)->address84);
+                        OnScreen_StartSecondStatusBar(&g_gameSession.hud, playerActor, playerActor->record->name);
                     }
-                    if (((struct ScenePlayerProfileView *)(playerActor->record))->characterKind == 11) {
+                    if (playerActor->record->character == 11) {
                         OnScreen_StartFirstStatusBar(&g_gameSession.hud, playerActor, g_firstStatusBarTarget);
 #line 341
                     }
@@ -538,14 +532,14 @@ scene_size_done:
         /* The navigation sections are served from the native heap, unpacked once per node: the guest unpack entry is not run. */
         navigationPointsHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_POINTS, table, &CResource_UnpackRequest, &g_levelNavigationResourceNames);
         (((world->resources.navPointsResourceHandle)) = (navigationPointsHandle));
-        navigationPoints = ((struct SceneResourceKeyedHeaderView *)(*(void **)navigationPointsHandle));
+        navigationPoints = *(void **)navigationPointsHandle;
         (((g_navigationGraph.points)) = (void *)(((uintptr_t)(*(void **)navigationPointsHandle))));
-        (g_navigationGraph.m_nNavNodes) = navigationPoints != 0 ? (s32) navigationPoints->key : 0;
+        (g_navigationGraph.m_nNavNodes) = navigationPoints != 0 ? *navigationPoints : 0;
         navigationLinksHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_LINKS, table, &CResource_UnpackRequest, &g_navigationLinksResourceName);
         (((world->resources.navLinksResourceHandle)) = (navigationLinksHandle));
-        navigationLinks = ((struct SceneResourceKeyedHeaderView *)(*(void **)navigationLinksHandle));
+        navigationLinks = *(void **)navigationLinksHandle;
         (((g_navigationGraph.m_pusNavLinks)) = (void *)(((uintptr_t)(*(void **)navigationLinksHandle))));
-        (g_navigationGraph.m_nNavLinks) = navigationLinks != 0 ? (s32) navigationLinks->key : 0;
+        (g_navigationGraph.m_nNavLinks) = navigationLinks != 0 ? *navigationLinks : 0;
         List_InitializeIntrusive(&g_navigationGraph.searchNodes, offsetof(NavigationSearchNode, previous), offsetof(NavigationSearchNode, next));
         navigationPointCount = (g_navigationGraph.m_nNavNodes);
         if (navigationPointCount > 0) {
@@ -557,16 +551,16 @@ scene_size_done:
                 do {
                     Portal_InitSearchNode(record, initializationIndex);
                     List_AppendIntrusive(&g_navigationGraph.searchNodes, record);
-                    record = (void *)((char *)record + sizeof(NavigationSearchNode));
+                    record++;
                 } while ((g_navigationGraph.m_nNavNodes) > ++initializationIndex);
             }
         }
     }
     navigationVisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_VISION, table, &CResource_UnpackRequest, &s_levelNavVisionText);
     (((world->resources.navVisionResourceHandle)) = (navigationVisionHandle));
-    navigationVision = ((struct SceneResourceKeyedHeaderView *)(*(void **)navigationVisionHandle));
+    navigationVision = *(void **)navigationVisionHandle;
     (((g_navigationGraph.links)) = (void *)(((uintptr_t)(*(void **)navigationVisionHandle))));
-    (g_navigationGraph.visionCount) = navigationVision != 0 ? (s32) navigationVision->key : 0;
+    (g_navigationGraph.visionCount) = navigationVision != 0 ? *navigationVision : 0;
     skyLayersHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_SKY_LAYERS, table, &CResource_UnpackRequest, &s_skyLayersText);
 #line 519
     (((world->resources.skyLayersResourceHandle)) = (skyLayersHandle));
@@ -757,7 +751,7 @@ block_122:
         playerActor = (SharedPlayer *)player;
         Gobjinst_DispatchActorTypeUpdate(player);
         Gobjinst_DispatchActorTypeUpdate(&playerActor->weapon);
-        ((AiController *)playerActor->aiController)->current = Portal_FindNearestPointIndex(&g_navigationGraph.points, &playerActor->actor.position0);
+        ((AiController *)playerActor->aiController)->current = Portal_FindNearestPointIndex(&g_navigationGraph, &playerActor->actor.position0);
     }
     Scene_DispatchSelectedEntityKinds(table);
     actorCount = (world->actorCount);

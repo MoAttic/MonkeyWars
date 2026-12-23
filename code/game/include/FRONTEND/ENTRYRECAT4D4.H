@@ -57,53 +57,12 @@ struct ScreenFrontendLoadEquipmentSelections {
 };
 
 
-struct ResultsPlayerPanel;
-struct ResultsPlayerPanel {
-    char pad0[0x4A8];
-    s32 state;
-    s32 selection;
-    s32 values[6];
-    void *item;
-#line 37
-    s32 mode;
-};
-
-struct FourPlayerResultsScreen;
-struct ResultsPlayerPanel;
-struct FourPlayerResultsScreen {
-    void *window;
-#line 44
-    void *menu;
-#line 45
-    struct ResultsPlayerPanel panels[4];
-    void *leftArrow;
-#line 47
-    s32 leftStep;
-    void *rightArrow;
-#line 49
-    s32 rightStep;
-    s32 state;
-    int timer;
-    void *resource;
-#line 53
-    void *message;
-#line 54
-    int next;
-    char pad136C[0x4];
-    char badges[4][0xC0];
-};
-typedef struct FourPlayerResultsScreen FourPlayerResultsScreen;
 
 
 
 
 struct ResourceSmpFlickerCreateFlickerWidget;
 
-struct ResultsPlayerPanel;
-struct FourPlayerResultsScreen;
-
-
-struct FourPlayerResultsScreen;
 
 
 
@@ -111,25 +70,6 @@ struct FourPlayerResultsScreen;
 
 extern void Equip_ApplySelectedPlayerLoadouts(void);
 
-struct Entry42 {
-    void *window;
-#line 79
-    void *slots;
-#line 80
-    struct Object49C panel;
-    char pad4A8[8];
-    s32 state;
-    s32 selection;
-    char pad4B8[0x18];
-};
-struct Screen42 {
-    struct Entry42 entries[4];
-    char pad1340[0x18];
-    s32 state;
-    s32 next;
-    char pad1360[8];
-    s32 delay;
-};
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

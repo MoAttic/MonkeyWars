@@ -1,8 +1,8 @@
-#include "COMMON/OUTPUT.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/CHANNEL.H"
 
-int Gsky_StartFadeModeTwo(struct CCollisionResults *output) {
-    output->contactValue = 0;
-    output->typeFC = 2;
+int Gsky_StartFadeModeTwo(struct GameplayCamera *output) {
+    output->fadeParameterState = 0;
+    output->fadeParameterMode = 2;
     return 2;
 }

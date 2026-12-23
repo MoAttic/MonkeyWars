@@ -1,4 +1,5 @@
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/VIEWFLAGS.H"
 #include "CAMERA/FADE_AND_COLOR_BLEND_VIEWS.H"
 #include "TYPES.H"
@@ -12,19 +13,19 @@ extern f32 k_cameraInitialBobRateY[];
 
 
 
-static inline void set_emitter(ShakeEmitterChannelView *obj, f32 a, f32 b, f32 c, f32 scale, s32 value, CVector3 pos)
+static inline void set_emitter(GameplayCamera *obj, f32 a, f32 b, f32 c, f32 scale, s32 value, CVector3 pos)
 {
-    obj->position = pos;
-    obj->scale = scale;
-    obj->firstValue = value;
-    obj->firstRate = a;
-    obj->secondValue = value;
-    obj->secondRate = b;
-    obj->thirdValue = value;
-    obj->thirdRate = c;
+    obj->shake.position = pos;
+    obj->shake.scale = scale;
+    obj->shake.firstValue = value;
+    obj->shake.firstRate = a;
+    obj->shake.secondValue = value;
+    obj->shake.secondRate = b;
+    obj->shake.thirdValue = value;
+    obj->shake.thirdRate = c;
 }
 
-void Gsky_StartScaledShake(ShakeEmitterChannelView *obj, f32 a, f32 b, f32 c, f32 scale, s32 value, CVector3 pos)
+void Gsky_StartScaledShake(GameplayCamera *obj, f32 a, f32 b, f32 c, f32 scale, s32 value, CVector3 pos)
 {
     if (obj != 0) {
         f32 k = k_cameraInitialBobRateY[1];

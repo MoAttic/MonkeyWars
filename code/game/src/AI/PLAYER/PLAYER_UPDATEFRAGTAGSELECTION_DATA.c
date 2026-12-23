@@ -119,8 +119,8 @@ void Playerai_InitializeLivesAndRespawn(SharedPlayer *player) {
             player->laps = (unsigned char)Player_GetLevelProgress((char *)&g_localPlayerProfiles[player->playerIndex], ((Shared_PlayerSettingsRecord *)(player->record))->character) / 2 + 1;
 #line 116
         }
-        if (g_gameSettings.controllerMode == 4 && player->computerControlled == 0 && ((Course *)(g_currentStagePreset)) != 0) {
-            player->laps = ((Course *)(g_currentStagePreset))->laps;
+        if (g_gameSettings.controllerMode == 4 && player->computerControlled == 0 && g_currentStagePreset != 0) {
+            player->laps = g_currentStagePreset->lives;
         }
         state = 1;
     } else {

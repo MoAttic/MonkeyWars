@@ -108,16 +108,6 @@ void CScene_StartEventClips(Shared_World *, void *, s32, CVector3, f32, f32);
 extern float k_damageEffectSecondScale;
 
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
-typedef struct ReactionDisplay {
-    char pad000[0x128];
-    CVector3 origin;
-} ReactionDisplay;
-typedef struct ReactionPlayer {
-    char pad000[0x5DC];
-    void *display;
-    char pad5E0[0xB8];
-    s32 sound;
-} ReactionPlayer;
 typedef struct ReactionActor {
     u8 category; char pad01[7];
     CVector3 position;
@@ -142,22 +132,22 @@ static inline s32 isReflectShield(Shield *shield) {
     }
     return 0;
 }
-static inline void applyShieldReaction(ReactionActor *target, ReactionPlayer *player, CVector3 position, CVector3 impulse, s32 effectKind) {
+static inline void applyShieldReaction(ReactionActor *target, SharedPlayer *player, CVector3 position, CVector3 impulse, s32 effectKind) {
     CVector3 localImpulse;
     CVector3 effectPosition;
     CVector3 zero;
     CQuatern rotation;
     void *hit;
-    if (((ReactionDisplay *)(player->display))) {
-        player = ((ReactionPlayer *)(target->player));
+    if (player->view) {
+        player = ((SharedPlayer *)(target->player));
         localImpulse.x = -impulse.x;
         localImpulse.y = impulse.y;
         localImpulse.z = impulse.z;
         Player_TransformPointByViewOrOwnerMatrix(player, &localImpulse.x);
 #line 158
-        localImpulse.x -= ((ReactionDisplay *)(player->display))->origin.x;
-        localImpulse.y -= ((ReactionDisplay *)(player->display))->origin.y;
-        localImpulse.z -= ((ReactionDisplay *)(player->display))->origin.z;
+        localImpulse.x -= player->view->position.x;
+        localImpulse.y -= player->view->position.y;
+        localImpulse.z -= player->view->position.z;
         rotation = Graphu64_BuildDirectionQuaternion(&localImpulse.x);
         InstHdr_CopyActorPositionAndModel((TrackerAimActorView *)target, position,
                          &effectPosition, &hit, 0, 1);
@@ -186,19 +176,19 @@ void Events_ApplyDamageReaction(void *sourceObject, char *targetObject, s32 abso
     if (target->category == 1) {
         DamageActor *victim = (DamageActor *)target;
         target->eventFlags |= 0x8000;
-        if ((source->flags & 0x300000) && ((ReactionDisplay *)(((ReactionPlayer *)(source->player))->display))) {
+        if ((source->flags & 0x300000) && ((SharedPlayer *)(source->player))->view) {
             if (target->effectFlags & 0x4000) {
-                Gsky_StartScaledShake((char *)((ReactionDisplay *)(((ReactionPlayer *)(source->player))->display)), k_damagePrimaryShakeLevel,
+                Gsky_StartScaledShake(((SharedPlayer *)(source->player))->view, k_damagePrimaryShakeLevel,
                                  100.0f, k_damagePrimaryShakeLevel, k_damagePrimaryShakeScale, 1, position);
             } else if (target->effectFlags & 0x2000) {
-                Gsky_StartScaledShake((char *)((ReactionDisplay *)(((ReactionPlayer *)(source->player))->display)), k_damageSecondaryShakeLevel,
+                Gsky_StartScaledShake(((SharedPlayer *)(source->player))->view, k_damageSecondaryShakeLevel,
                                  50.0f, k_damageSecondaryShakeLevel, k_damageSecondaryShakeScale, 1, position);
             }
         }
         if (absorb) {
             if (shield && (victim->flags & 0x300000) &&
                 isReflectShield(shield)) {
-                applyShieldReaction(target, ((ReactionPlayer *)(victim->player)), position, impulse, shield->effectKind);
+                applyShieldReaction(target, ((SharedPlayer *)(victim->player)), position, impulse, shield->effectKind);
             }
             impulse.x = 0.0f; impulse.y = 0.0f; impulse.z = 0.0f;
         }
@@ -227,11 +217,10 @@ extern f32 Graphu64_GetPointDistance(CVector3 *, CVector3 *);
 extern f32 Events_GetActorSizeScale(u8 *);
 extern void Barrel_FillDamagePacket(CDamageInfo *, void *, s32, f32, s32, void *);
 extern s32 Player_GetMaxHealth(void *);
-struct ActorDamageHookView;
-extern void Barrel_RunDamageHook(void *, struct ActorDamageHookView *, CDamageInfo *);
-extern s32 Particle_HasKindOneEntry(Shared_ReactionObjectKind *);
-extern s32 Particle_HasKindZeroEntry(Shared_ReactionObjectKind *);
-extern s32 Particle_HasKindTwoEntry(Shared_ReactionObjectKind *);
+extern void Barrel_RunDamageHook(void *, struct Dest *, CDamageInfo *);
+extern s32 Particle_HasKindOneEntry(LevelActor *);
+extern s32 Particle_HasKindZeroEntry(LevelActor *);
+extern s32 Particle_HasKindTwoEntry(LevelActor *);
 extern s32 g_damageShieldSelection;
 extern Shield g_damageFallbackShield;
 static inline void storeActorHealth(LevelActor *actor, s32 value) { actor->behavior.health = value; }
@@ -247,14 +236,14 @@ static inline void reflectedProjectile(SharedPlayer *player, LevelActor *target,
     CDamageInfo event;
     CDamageInfo *p = &event;
     buildDamage(p, target, damage * 2.0f, radius, flags, shield);
-    if (damage * k_damageEventScaleConstants[9] > 0.0f) Barrel_RunDamageHook(player, &player->actor.behavior.flags, p);
+    if (damage * k_damageEventScaleConstants[9] > 0.0f) Barrel_RunDamageHook(player, &player->actor.behavior, p);
 }
 static inline void reflectedActor(SharedPlayer *player, LevelActor *target, f32 damage, f32 radius, s32 flags, Shield **shield) {
     CDamageInfo event;
     CDamageInfo *p = &event;
     f32 value = damage * k_damageEventScaleConstants[13];
     buildDamage(p, target, value, radius, flags, shield);
-    if (value > 0.0f) Barrel_RunDamageHook(player, &player->actor.behavior.flags, p);
+    if (value > 0.0f) Barrel_RunDamageHook(player, &player->actor.behavior, p);
 }
 static inline s32 adjustHit(LevelActor *target, CVector3 *position) {
     s32 adjusted;
@@ -381,7 +370,7 @@ void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, C
     s32 maximum2;
     u8 category;
     Shield *shield;
-    Shared_ReactionObjectKind *projectile;
+    LevelActor *projectile;
     CDamageInfo hit;
     CDamageInfo *event;
     f32 radius;
@@ -406,7 +395,7 @@ void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, C
             Barrel_FillDamagePacket(event, target, (s32)damage, radius, flags, shield);
             category = target->kind;
             if (category == 2) {
-                projectile = (Shared_ReactionObjectKind *)&target->kind;
+                projectile = target;
                 owner = ((LevelActor *)(target->owner));
 #line 414
                 if ((owner != NULL) && (owner->kind == 1)) {
@@ -505,7 +494,7 @@ void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, C
                 }
             }
             if (damage != 0.0f) {
-                Barrel_RunDamageHook(source, &source->behavior.flags, &hit);
+                Barrel_RunDamageHook(source, &source->behavior, &hit);
                 Events_ApplyDamageReaction(source, target, adjusted, position, impulse, knockback, shield, flags);
             }
         }

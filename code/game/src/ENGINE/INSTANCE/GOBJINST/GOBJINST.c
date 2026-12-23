@@ -304,7 +304,7 @@ s32 Gobjinst_ChooseAnimationVariant(LevelActor *owner, s32 animationKind, s32 ex
     data = GetPackSection(((void *)(*(void **)resource)), 1);
 #line 281
     entries = &((struct MenuTextOwnerView *)(data))->flags;
-    total = ((struct ResourceKeyView *)(data))->key;
+    total = ((s32 *)data)[1];
     count = Defs_FindSortedValue(entries, owner->stateE6, animationKind);
     if (count != -1) {
         original = count;

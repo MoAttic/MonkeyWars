@@ -151,28 +151,28 @@ s32 Frontend_InitModelPreviewTransform(StateFrontendInitModelPreviewTransform *p
 
 /* Stores a three-word vector passed by value into offset 0x1C of an object. */
 
-void Frontend_SetPreviewRotation(struct PreviewRotationView *object, CVector3 vector) {
-    __builtin_memcpy(&object->rotation, &vector, sizeof(object->rotation));
+void Frontend_SetPreviewRotation(struct MenuModelItem *object, CVector3 vector) {
+    object->rotation = vector;
 }
 #line 153
 
-/* Returns by value the three-word vector at offset 0x1C of an object. */
+/* Returns by value the rotation vector of a model item. */
 
-struct Triple Frontend_GetPreviewRotation(struct PreviewRotationView *object) {
+CVector3 Frontend_GetPreviewRotation(struct MenuModelItem *object) {
     return object->rotation;
 }
 
-/* Stores a three-word vector passed by value into offset 0x28 of an object. */
+/* Stores a three-word vector passed by value into the speed of a model item. */
 
-void Frontend_SetPreviewRotationSpeed(struct ModelPreviewRotationSpeedView *object, CVector3 vector) {
-    __builtin_memcpy(&object->vector, &vector, sizeof(object->vector));
+void Frontend_SetPreviewRotationSpeed(struct MenuModelItem *object, CVector3 vector) {
+    object->speed = vector;
 }
 #line 165
 
-/* Returns by value the three-word vector at offset 0x28 of an object. */
+/* Returns by value the speed vector of a model item. */
 
-struct Triple Frontend_GetPreviewRotationSpeed(struct ModelPreviewRotationSpeedView *object) {
-    return object->vector;
+CVector3 Frontend_GetPreviewRotationSpeed(struct MenuModelItem *object) {
+    return object->speed;
 }
 
 /* 800E1F80.CPP */

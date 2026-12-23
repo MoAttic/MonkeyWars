@@ -124,7 +124,7 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body) {
         if(forward<0.0f)force=-forward*g_playerRideReverseShakeScale;
         else force=forward*g_playerRideForwardShakeScale;
         if(g_playerRideShakeMaximum<force)force=g_playerRideShakeMaximum;
-        if(((uintptr_t)(player->view)))Gsky_StartScaledShake(((char *)(player->view)),0.0f,force,0.0f,g_playerRideShakeDuration,1,body->position0);
+        if(((uintptr_t)(player->view)))Gsky_StartScaledShake(player->view,0.0f,force,0.0f,g_playerRideShakeDuration,1,body->position0);
 #line 125
     }
     if(0.0f<player->movementSpeed)Player_UpdateGroundThrustAndBoost(player,body,&g_playerRideMovementParameters[0]);

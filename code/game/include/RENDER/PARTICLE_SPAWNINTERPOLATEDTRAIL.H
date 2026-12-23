@@ -13,12 +13,6 @@ struct ResourcePayloadSizeView {
 struct RncCompressedResourceHeaderView {
     s32 magicAndMethod;
 };
-struct ParticleTrailEmitterView {
-    char pad0[0x24];
-    s32 mode;
-    char pad28[0x100];
-    CVector3 position128;
-};
 struct Shared_Particle;
 extern float Particle_GetConditionalFirstValue(struct Shared_Particle *effect);
 extern s32 Particle_RandomInclusiveCount(s32 maximumCount);

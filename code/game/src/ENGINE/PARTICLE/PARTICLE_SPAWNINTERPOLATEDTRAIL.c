@@ -68,7 +68,7 @@ void Particle_SpawnInterpolatedTrail(Shared_Particle *actor) {
         s32 i;
         s8 count;
         void *system;
-        count = ((struct TrailState *)(((struct TrailNode *)(actor->desc))->state))->count;
+        count = ((struct TrailState *)effect_ref(g_world.batchSlotPool.resource, actor->desc->generalRef))->count;
 #line 65
         if (count > 0) {
                 position = actor->inst.velocity;
@@ -130,7 +130,7 @@ void Particle_Release(EffectSystem *owner, Shared_Particle *releasedEffect) {
             }
             releasedLight = releasedEffect->handle;
             if (releasedLight != 0) {
-                Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct RangeNode *)releasedLight);
+                Gdynlight_ReleaseLight(&g_world.resources.dynamicLightPool, (struct CDLight_t *)releasedLight);
                 releasedEffect->handle = NULL;
             }
             releaseReferenceCount = releasedEffect->ownerId;
@@ -148,24 +148,6 @@ void Particle_Release(EffectSystem *owner, Shared_Particle *releasedEffect) {
             if (releasedEffect->flags & 0x01000000) {
                 List_RemoveIntrusive(&owner->groups, releasedEffect);
             }
-        }
-    }
-}
-
-/* 8028308C_4.CPP */
-/* Passes the first non-null handle among entries 0 to count of the object's twenty-byte table at
-   0xFC28 to Particle_Release_ParticleSpawninterpolatedtrail together with the object. */
-
-void Particle_ReleaseFirstHandle(char *obj, unsigned char count) {
-    int i;
-
-    for (i = 0; i <= count; i++) {
-        ParticleResourceHandleEntry *e = (ParticleResourceHandleEntry *)((obj + i * sizeof(ParticleResourceHandleEntry) + ((char *)&((struct EffectSystem *)0)->lists - (char *)0)));
-        if (((uintptr_t)(e->handle))!= 0) {
-#line 203
-            Particle_Release(obj, ((Shared_Particle *)(e->handle)));
-#line 204
-            return;
         }
     }
 }
@@ -465,23 +447,23 @@ void Particle_CheckNearbyPlayerContacts(Shared_Particle *particle) {
 }
 
 
-extern ActorInstanceHeader *Gsky_FindScreenMessage(ParticleTrailEmitterView *messageId);
+extern ActorInstanceHeader *Gsky_FindScreenMessage(GameplayCamera *messageId);
 extern s32 Unicol_MoveActorWithCollision(ActorInstanceHeader *, CVector3, void *);
 
-s32 Particle_HasClearMotionPath(ActorInstanceHeader *particle, ParticleTrailEmitterView *messageId) {
+s32 Particle_HasClearMotionPath(ActorInstanceHeader *particle, GameplayCamera *messageId) {
     ActorInstanceHeader saved;
     ActorInstanceHeader *instance;
     s32 collisions;
 
     instance = Gsky_FindScreenMessage(messageId);
-    if (instance != 0 && messageId->mode == 0) {
+    if (instance != 0 && messageId->bobSuppressed == 0) {
         saved = *instance;
-        instance->position = messageId->position128;
+        instance->position = messageId->position;
         collisions = Unicol_MoveActorWithCollision(instance, particle->position, &g_defaultProbeMotionSettings);
         *instance = saved;
     } else {
         saved = *particle;
-        saved.position = messageId->position128;
+        saved.position = messageId->position;
         collisions = Unicol_MoveActorWithCollision(&saved, particle->position, &g_defaultProbeMotionSettings);
     }
     return collisions == 0;

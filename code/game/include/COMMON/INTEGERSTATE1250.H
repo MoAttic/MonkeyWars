@@ -26,12 +26,6 @@ extern int Playerai_GetPlayerCount(void);
 struct Timer;
 typedef struct Timer Timer;
 
-struct ScoreTable;
-struct ScoreTable {
-    u8 pad00[0x3C];
-    short value[8];
-};
-struct ScoreTable;
 
 
 struct PlayerForceMarkerHandleView;

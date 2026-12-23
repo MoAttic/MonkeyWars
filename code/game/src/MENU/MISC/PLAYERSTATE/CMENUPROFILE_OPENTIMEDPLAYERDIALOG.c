@@ -11,7 +11,7 @@
 #include "MENU/MISC/CMENUPROFILE_OPENTIMEDPLAYERDIALOG.H"
 #include "COMMON/GAME_SESSION.H"
 
-extern int Menu_AdjustValue(ProfileModeMenuContext *menu, int value, s32 step, s32 minimum, s32 maximum, s32 wrap);
+extern int Menu_AdjustValue(MenuBuildState *menu, int value, s32 step, s32 minimum, s32 maximum, s32 wrap);
 
 extern void Menu_AllocateMenu(void *owner, void *params, void *list);
 
@@ -51,10 +51,10 @@ extern s32 g_pakProfileActionDialogResource;
 void *Menu_OpenDialog(void *owner, void *list, intptr_t b, intptr_t c, intptr_t d);
 
 /** Runs a target's animation/state transition through Menu_AdjustValue and stores the new state. */
-s32 CMenuProfile_ToggleProfileMode(void *menuItem, ProfileModeMenuContext *menuContext) {
-    ProfileOptions *profileOptions;
+s32 CMenuProfile_ToggleProfileMode(void *menuItem, MenuBuildState *menuContext) {
+    Shared_PlayerSettingsRecord *profileOptions;
 
-    profileOptions = ((ProfileOptions *)(((SharedPlayer *)(menuContext->selectionPlayer))->record));
+    profileOptions = menuContext->selectionPlayer->record;
 #line 56
     profileOptions->profileMode = Menu_AdjustValue(menuContext, profileOptions->profileMode, 1, 0, 1, 1);
     return 0;
@@ -78,15 +78,15 @@ s32 CMenuProfile_OpenSecondaryProfileMenu(void *unused0, void *menuOwner, void *
     return 1;
 }
 
-s32 CMenuProfile_UpdateProfileModeLabel(MenuLabelPointerView *modeLabel, MenuCMenuProfileUpdateProfileModeLabel *menu) {
-    switch (((struct RecordCMenuProfileUpdateProfileModeLabel *)(((SharedPlayer *)(menu->owner))->record))->mode) {
+s32 CMenuProfile_UpdateProfileModeLabel(MenuBuildEntry *modeLabel, MenuBuildState *menu) {
+    switch (menu->selectionPlayer->record->profileMode) {
 #line 79
     case 0:
-        ((modeLabel->label) = (&g_profileModeZeroLabel));
+        modeLabel->resource = (intptr_t)&g_profileModeZeroLabel;
 #line 81
         break;
     case 1:
-        ((modeLabel->label) = (&g_profileModeOneLabel));
+        modeLabel->resource = (intptr_t)&g_profileModeOneLabel;
 #line 84
         break;
     }
@@ -94,13 +94,13 @@ s32 CMenuProfile_UpdateProfileModeLabel(MenuLabelPointerView *modeLabel, MenuCMe
 }
 
 /** Forwards the pointed-to inner byte field on to Control_EnableControllerPak_CmenuprofileOpentimedplayerdialog. */
-void CMenuProfile_EnableOwnerControllerPak(ControllerPortOwnerView *menuOwner) {
-    Control_EnableControllerPak(((struct ControllerPortView *)(menuOwner->controller))->controllerPort);
+void CMenuProfile_EnableOwnerControllerPak(MenuBuildState *menuOwner) {
+    Control_EnableControllerPak(menuOwner->input->port);
 #line 92
 }
 
-void CMenuProfile_EnableControllerPakAndClearState(struct Shared_PakMenu *pakMenu) {
-    Control_EnableControllerPak(((PakMenuSlot *)(pakMenu->owner))->controllerPort);
+void CMenuProfile_EnableControllerPakAndClearState(MenuBuildState *pakMenu) {
+    Control_EnableControllerPak(pakMenu->input->port);
 #line 96
     g_pakPlayerMessagePending = 0;
 }
@@ -111,11 +111,8 @@ s32 CMenuProfile_HasProfileRoundProgress(void) {
     return state->round != 0 || state->elapsed != 0 || state->state != 0;
 }
 
-s32 CMenuProfile_OpenTimedPlayerDialog(void *unused0, Arg1Struct *menuContext) {
-    s32 val1C;
-
-    val1C = menuContext->player;
-    Menu_OpenDialog(&g_gameSession.match.messages, &g_pakProfileActionDialogResource, val1C, menuContext->controller, 0);
+s32 CMenuProfile_OpenTimedPlayerDialog(void *unused0, MenuBuildState *menuContext) {
+    Menu_OpenDialog(&g_gameSession.match.messages, &g_pakProfileActionDialogResource, (intptr_t)menuContext->selectionPlayer, (intptr_t)menuContext->input, 0);
     return 1;
 }
 

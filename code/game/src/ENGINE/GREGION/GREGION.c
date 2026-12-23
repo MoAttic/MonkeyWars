@@ -14,6 +14,11 @@
 #include "COMMON/OBJB.H"
 #include "include_asm.h"
 
+/* The three vertices of a region polygon in guest order. */
+static inline CVector3 *region_vertex(Node75 *polygon, s32 index) {
+    return (CVector3 *)(index == 0 ? polygon->prev : index == 1 ? polygon->cur : polygon->next);
+}
+
 /* 8027451C_2.CPP */
 /* Returns the rotation quaternion that tilts the up axis onto a polygon's unit normal (recomputed from its edges into g_regionCachedEdgeCross and normalised into g_regionCachedUnitNormal whenever the polygon differs from the last one, straight up for no polygon), recording the half-angle sine in g_turretAimSine and giving the identity when the normal is vertical. Adapted from Region_GetCachedUpQuatDe with the cached polygon normal of Region_TestPolygonSlopeFlag replacing Graphu64_GetCachedSurfaceNormal and the default normals written through their separate cells. */
 
@@ -39,7 +44,7 @@ static inline void normalize_copy(CVector3 *out, CVector3 *in) {
 
 extern CVector3 *Graphu64_GetCachedSurfaceNormal(CVector3 *out, Node75 *node);
 
-CQuatern *Region_GetPolygonUpQuat(CQuatern *out, Triangle *polygon) {
+CQuatern *Region_GetPolygonUpQuat(CQuatern *out, Node75 *polygon) {
     CVector3 normal;
     CVector3 up;
     CVector3 axis;
@@ -55,15 +60,15 @@ CQuatern *Region_GetPolygonUpQuat(CQuatern *out, Triangle *polygon) {
         *(s32 *)&g_regionCachedUnitNormal = 0;
         g_regionNormalDefaultUpZ = 0;
         g_regionNormalDefaultUpY = 1.0f;
-    } else if (polygon != ((Triangle *)(g_regionCachedNormalPolygon))) {
+    } else if (polygon != g_regionCachedNormalPolygon) {
         if (polygon == 0) {
             *(s32 *)&g_regionCachedEdgeCross = 0;
             g_regionEdgeDefaultUpZ = 0;
             g_regionEdgeDefaultUpY = 1.0f;
-        } else if (polygon != ((Triangle *)(g_regionCachedEdgePolygon))) {
-            edge(&edge0, ((CVector3 *)(polygon->vertices[1])), ((CVector3 *)(polygon->vertices[0])));
+        } else if (polygon != g_regionCachedEdgePolygon) {
+            edge(&edge0, (CVector3 *)polygon->cur, (CVector3 *)polygon->prev);
 #line 64
-            edge(&edge1, ((CVector3 *)(polygon->vertices[2])), ((CVector3 *)(polygon->vertices[1])));
+            edge(&edge1, (CVector3 *)polygon->next, (CVector3 *)polygon->cur);
 #line 65
             Graphu64_CrossVectors(&g_regionCachedEdgeCross, &edge0, &edge1);
         }
@@ -98,7 +103,7 @@ CQuatern *Region_GetPolygonUpQuat(CQuatern *out, Triangle *polygon) {
     return out;
 }
 
-CQuatern *Region_GetCachedUpQuat(CQuatern *out, Triangle *polygon) {
+CQuatern *Region_GetCachedUpQuat(CQuatern *out, Node75 *polygon) {
     CVector3 a;
     CVector3 up;
     CVector3 axis;
@@ -108,7 +113,7 @@ CQuatern *Region_GetCachedUpQuat(CQuatern *out, Triangle *polygon) {
     float scale;
     float one;
 
-    Graphu64_GetCachedSurfaceNormal(&a, (Node75 *)polygon);
+    Graphu64_GetCachedSurfaceNormal(&a, polygon);
     one = g_regionUpQuaternionConstants[1];
     up.x = 0;
     up.y = one;
@@ -138,7 +143,7 @@ CQuatern *Region_GetCachedUpQuat(CQuatern *out, Triangle *polygon) {
 /* 8027451C_3.CPP */
 /* Returns whether a polygon counts as a wall: without flag 0x2000 it returns its flag 8, and otherwise it takes the polygon's unit normal (recomputed from its edges into g_regionCachedEdgeCross and normalised into g_regionCachedUnitNormal whenever the polygon differs from the last one) and returns whether the normal's upward component is at most g_regionWallSlopeThreshold. */
 
-s32 Region_TestPolygonSlopeFlag(Triangle *polygon) {
+s32 Region_TestPolygonSlopeFlag(Node75 *polygon) {
     CVector3 up;
     CVector3 normal;
     CVector3 edge0;
@@ -153,15 +158,15 @@ s32 Region_TestPolygonSlopeFlag(Triangle *polygon) {
     up.x = 0.0f;
     up.y = g_regionUpQuaternionHalfAngleScale[1];
     up.z = 0.0f;
-    if (polygon != ((Triangle *)(g_regionCachedNormalPolygon))) {
+    if (polygon != g_regionCachedNormalPolygon) {
         if (polygon == 0) {
             *(s32 *)&g_regionCachedEdgeCross = 0;
             g_regionEdgeDefaultUpY = g_regionUpQuaternionHalfAngleScale[1];
             g_regionEdgeDefaultUpZ = 0;
-        } else if (polygon != ((Triangle *)(g_regionCachedEdgePolygon))) {
-            edge(&edge0, ((CVector3 *)(polygon->vertices[1])), ((CVector3 *)(polygon->vertices[0])));
+        } else if (polygon != g_regionCachedEdgePolygon) {
+            edge(&edge0, (CVector3 *)polygon->cur, (CVector3 *)polygon->prev);
 #line 160
-            edge(&edge1, ((CVector3 *)(polygon->vertices[2])), ((CVector3 *)(polygon->vertices[1])));
+            edge(&edge1, (CVector3 *)polygon->next, (CVector3 *)polygon->cur);
 #line 161
             Graphu64_CrossVectors(&g_regionCachedEdgeCross, &edge0, &edge1);
         }
@@ -267,14 +272,14 @@ static inline CVector3 *cross_edges(CVector3 *out, Node75 *node) {
         g_regionCachedEdgeCross.x = 0;
         g_regionCachedEdgeCross.z = 0;
         g_regionCachedEdgeCross.y = g_regionCachedEdgeDefaultUp;
-    } else if ((Triangle *)node != ((Triangle *)(g_regionCachedEdgePolygon))) {
+    } else if (node != g_regionCachedEdgePolygon) {
         Graphu64_SubtractVectors(&a, ((CVector3 *)(node->cur)), ((CVector3 *)(node->prev)));
 #line 267
         Graphu64_SubtractVectors(&b, ((CVector3 *)(node->next)), ((CVector3 *)(node->cur)));
 #line 268
         Graphu64_CrossVectors(&g_regionCachedEdgeCross, &a, &b);
     }
-    ((g_regionCachedEdgePolygon) = ((Triangle *)node));
+    g_regionCachedEdgePolygon = node;
     *out = g_regionCachedEdgeCross;
     return out;
 }
@@ -324,9 +329,9 @@ s32 Region_IsPointInTriangleXZ(Node75 *triangle, f32 x, f32 z) {
     }
 
     for (i = 0; i < 3; i++) {
-        vertexA = ((CVector3 *)(((Triangle *)triangle)->vertices[i]));
+        vertexA = region_vertex(triangle, i);
 #line 316
-        vertexB = ((CVector3 *)(((Triangle *)triangle)->vertices[(i + 1) % 3]));
+        vertexB = region_vertex(triangle, (i + 1) % 3);
 #line 317
         if (((vertexB->z -
               vertexA->z) *
@@ -350,7 +355,7 @@ CVector3 *Region_GetNodeEdgeCross(CVector3 *out, Node75 *node) {
         g_regionCachedEdgeCross.x = 0;
         g_regionCachedEdgeCross.z = 0;
         g_regionCachedEdgeCross.y = g_regionEdgeCrossDefaultUp;
-    } else if ((Triangle *)node != ((Triangle *)(g_regionCachedEdgePolygon))) {
+    } else if (node != g_regionCachedEdgePolygon) {
         Graphu64_SubtractVectors(&a, ((CVector3 *)(node->cur)), ((CVector3 *)(node->prev)));
 #line 341
         b_ptr = &b;
@@ -359,7 +364,7 @@ CVector3 *Region_GetNodeEdgeCross(CVector3 *out, Node75 *node) {
         Graphu64_CrossVectors(&g_regionCachedEdgeCross, &a, b_ptr);
     }
     *out = g_regionCachedEdgeCross;
-    ((g_regionCachedEdgePolygon) = ((Triangle *)node));
+    g_regionCachedEdgePolygon = node;
     return out;
 }
 
@@ -368,12 +373,12 @@ CVector3 *Region_GetNodeNormal(CVector3 *out, Node75 *node) {
         g_regionCachedUnitNormal.x = 0;
         g_regionCachedUnitNormal.z = 0;
         g_regionCachedUnitNormal.y = g_regionNormalDefaultUp;
-    } else if ((Triangle *)node != ((Triangle *)(g_regionCachedNormalPolygon))) {
+    } else if (node != g_regionCachedNormalPolygon) {
         cross_edges(&g_regionCachedUnitNormal, node);
         Graphu64_NormalizeVec3(&g_regionCachedUnitNormal);
     }
     *out = g_regionCachedUnitNormal;
-    ((g_regionCachedNormalPolygon) = ((Triangle *)node));
+    g_regionCachedNormalPolygon = node;
     return out;
 }
 
@@ -402,11 +407,11 @@ f32 Region_GetPolygonHeight(Node75 *node, f32 x, f32 z) {
     if (node == 0) {
         return g_regionMissingPolygonHeight;
     }
-    if ((Triangle *)node != ((Triangle *)(g_regionCachedEdgePolygon))) {
+    if (node != g_regionCachedEdgePolygon) {
         cross_node_edges(node);
     }
     normal = g_regionCachedEdgeCross;
-    ((g_regionCachedEdgePolygon) = ((Triangle *)node));
+    g_regionCachedEdgePolygon = node;
     if (normal.y == 0.0f) {
         return (((CVector3 *)(node->prev))->y + ((CVector3 *)(node->cur))->y + ((CVector3 *)(node->next))->y) * g_regionVerticalPolygonMeanScale;
 #line 395
@@ -485,16 +490,16 @@ u8 Region_GetModelBlendByte59(const u16 *modelId) {
 }
 
 f32 Region_GetTriangleEdgeAngle(void *triangle, s32 edgeIndex) {
-    Triangle *polygon = triangle;
+    Node75 *polygon = triangle;
     CVector3 *v0;
     CVector3 *v1;
     f32 dx, dz;
     f32 mag;
     f32 result;
 
-    v1 = ((CVector3 *)(polygon->vertices[edgeIndex]));
+    v1 = region_vertex(polygon, edgeIndex);
 #line 463
-    v0 = ((CVector3 *)(polygon->vertices[(edgeIndex + 1) % 3]));
+    v0 = region_vertex(polygon, (edgeIndex + 1) % 3);
 #line 464
     dx = v0->x - v1->x;
     dz = v0->z - v1->z;

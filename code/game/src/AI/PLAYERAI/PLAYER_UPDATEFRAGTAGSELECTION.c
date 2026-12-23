@@ -758,7 +758,7 @@ extern int Player_GetPlayerIndex(CPlayerPool *,SharedPlayer *);
    are out, directly or, when a mode 14 player takes part, only after the rules' round count at 0x9C
    reaches 3, marking humanWon. */
 
-extern s32 Menu_CountLiveNodes(struct CMenu_t **);
+extern s32 Menu_CountLiveNodes(void *head);
 
 extern s32 Playerai_CountActivePlayers(CPlayerPool *);
 
@@ -1026,7 +1026,7 @@ void Playerai_UpdateViewModelBounds(void *game, void *view) {
                     void *actor;
 
                     actor = &((SharedPlayer *)(node))->weapon;
-                    if (((PlayerViewModeView *)(owner))->viewMode == 0) {
+                    if (((GameplayCamera *)(owner))->bobSuppressed == 0) {
                         if (((LevelActor *)(actor))->flags & 0x40000) {
                             void *resource;
 
@@ -1048,10 +1048,10 @@ void Playerai_UpdateViewModelBounds(void *game, void *view) {
                                 if (linkedOwner != 0) {
                                     CVector3 delta;
 
-                                    delta.x = ((ViewPositionXView *)(linkedOwner))->positionX -
+                                    delta.x = ((GameplayCamera *)(linkedOwner))->position.x -
                                               ((LevelActor *)(actor))->position0.x;
                                     delta.y = 0.0f;
-                                    delta.z = (((ViewPositionZView *)((((SharedPlayer *)(linked))->view))))->positionZ -
+                                    delta.z = ((GameplayCamera *)(linkedOwner))->position.z -
 #line 977
                                               ((LevelActor *)(actor))->position0.z;
                                     GameObject_DrawBlobShadow(actor, &delta, 1);
@@ -1087,7 +1087,7 @@ generic:
     }
 }
 
-void Playerai_DrawPlayerModelsForView(GamePlayerListView *game, void *view) {
+void Playerai_DrawPlayerModelsForView(CPlayerPool *game, void *view) {
     SharedPlayer *player;
     CGameStatus *match;
     s32 team;
@@ -1100,7 +1100,7 @@ void Playerai_DrawPlayerModelsForView(GamePlayerListView *game, void *view) {
         team = (((Shared_PlayerSettingsRecord *)(((SharedPlayer *) Gsky_FindScreenMessage(view))->record)))->rank;
     }
     Geometry_BeginModelBatch();
-    for (player = (SharedPlayer *)(((CPlayerPool *)game)->m_ActiveList.head); player != 0; player = ((SharedPlayer *)(player->next))) {
+    for (player = (SharedPlayer *)(game->m_ActiveList.head); player != 0; player = ((SharedPlayer *)(player->next))) {
         zoomed = 0;
         if (player->zoom > 0.0f) {
             zoomed = 1;
@@ -1227,7 +1227,7 @@ void Playerai_ToggleForceMarkerEuropean(SharedPlayer *player, s32 attract) {
 /* 80225D10_6.CPP */
 static inline s32 playerHasForce(SharedPlayer *player, f32 zero) { s32 value = 0; if (zero < player->zoom) value = 1; return value; }
 void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject) {
-    ForceBody *body = bodyObject;
+    LevelActor *body = bodyObject;
     SharedPlayer *player;
     s32 changed;
     CVector3 delta, direction;
@@ -1241,7 +1241,7 @@ void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject) {
         one = g_playerForceMarkerUnit;
     do {
         if (player->controlKind != 0 && playerHasForce(player, zero)) {
-            Graphu64_SubtractVectors(&delta, &player->aimPosition, &body->position);
+            Graphu64_SubtractVectors(&delta, &player->aimPosition, &body->position0);
             distance = (delta.x * delta.x + delta.y * delta.y) + delta.z * delta.z;
             Graphu64_NormalizeVec3(&delta);
             changed = 1;
@@ -1249,7 +1249,7 @@ void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject) {
                 force = g_playerForceMarkerStrength / distance;
                 if (g_frameElapsedTime < one) force *= g_frameElapsedTime;
                 if (player->zoomMode == 0) force = -force;
-                direction = body->velocity;
+                direction = body->position1;
                 Graphu64_NormalizeVec3(&direction);
                 dot = delta.x * direction.x + delta.y * direction.y;
                 dot += delta.z * direction.z;
@@ -1259,16 +1259,16 @@ void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject) {
                 force *= dot;
                 Graphu64_ScaleVector(&delta, &delta, force);
             }
-            Graphu64_AddVec3(&body->velocity, &body->velocity, &delta);
+            Graphu64_AddVec3(&body->position1, &body->position1, &delta);
         }
         player = ((SharedPlayer *)(player->next));
 #line 1187
     } while (player != 0);
     }
     if (changed != 0) {
-        delta = body->velocity;
+        delta = body->position1;
         Graphu64_NormalizeVec3(&delta);
-        body->direction = delta;
+        body->focus = delta;
     }
 }
 

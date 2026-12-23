@@ -37,11 +37,7 @@ constexpr int STAGE_GAME_SCREEN = 2;
 
 
 
-/* The stage entry of the current match: seven opponent records from +5. */
-struct Stage {
-    char pad0[5];
-    u8 opponents[7][4];
-};
+#include "COMMON/STATERECAT91.H"
 #include "COMMON/LONE/g_currentStagePreset.H"
 extern s32 g_selectedLevelId;
 
@@ -174,28 +170,28 @@ void Stage_PlaceStageOpponents(void) {
     for (i = 0; i < 7; i++) {
         on = 1;
         game = &g_gameSettings;
-        if (((struct Stage *)(g_currentStagePreset))->opponents[i][0] == 0) {
+        if (g_currentStagePreset->opponents[i][0] == 0) {
             continue;
         }
-        switch (((struct Stage *)(g_currentStagePreset))->opponents[i][0]) {
+        switch (g_currentStagePreset->opponents[i][0]) {
         case 12:
             match->enabled = on;
-            slot = Random_AddStageOpponent(((struct Stage *)(g_currentStagePreset))->opponents[i]);
+            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
             (game->playerSettings + slot)->controlMode = 2;
             match->m_nBastilleShield = 100;
             match->m_nBastilleTimer = -1;
             break;
         case 13:
             match->enabled = on;
-            slot = Random_AddStageOpponent(((struct Stage *)(g_currentStagePreset))->opponents[i]);
+            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
             (game->playerSettings + slot)->controlMode = on;
             break;
         case 16:
-            slot = Random_AddStageOpponent(((struct Stage *)(g_currentStagePreset))->opponents[i]);
+            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
             (game->playerSettings + slot)->controlMode = 2;
             break;
         case 14:
-            slot = Random_AddStageOpponent(((struct Stage *)(g_currentStagePreset))->opponents[i]);
+            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
             if (boss == 0) {
                 boss = 1;
                 match->enabled = on;
@@ -208,18 +204,18 @@ void Stage_PlaceStageOpponents(void) {
             escorted = 1;
             match->enabled = on;
             match->m_nTalsetLives = 0;
-            slot = Random_AddStageOpponent(((struct Stage *)(g_currentStagePreset))->opponents[i]);
+            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
             (game->playerSettings + slot)->controlMode = on;
             break;
         default:
-            slot = Random_AddStageOpponent(((struct Stage *)(g_currentStagePreset))->opponents[i]);
+            slot = Random_AddStageOpponent(g_currentStagePreset->opponents[i]);
             game->playerSettings[slot].controlMode = 0;
             if (escorted) {
                 game->playerSettings[slot].active = on;
             }
             break;
         }
-        Runner_NoteStageOpponent(((struct Stage *)(g_currentStagePreset))->opponents[i][0],
+        Runner_NoteStageOpponent(g_currentStagePreset->opponents[i][0],
                                         game->playerSettings[slot].controlMode, match->m_nBastilleShield);
     }
 }

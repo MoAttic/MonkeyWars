@@ -16,48 +16,11 @@ struct CAnimPool;
 
 
 
-struct EffectDesc;
-typedef struct EffectDesc EffectDesc;
-
-
-struct EffectDesc;
-struct EffectDesc {
-    u8 id;
-    char pad1[7];
-    CVector3 position;
-    s32 owner;
-    void *count;
-    CVector3 direction;
-    char pad28[0x28];
-    CVector3 color;
-    char pad5C[0x10];
-    f32 scale;
-    char pad70[0x74];
-    u16 variant;
-};
-
-extern SceneEffect *Animpool_SpawnDescribedSceneEffect(struct CAnimPool *scene, EffectDesc *desc);
-
 extern void *Animpool_AcquireSceneEffect(struct CAnimPool *effectPool, s32 *referenceCount);
 
 
-struct AnimationPoseRecordView;
-typedef struct AnimationPoseRecordView AnimationPoseRecordView;
-
 struct ResourceEntry;
 typedef struct ResourceEntry ResourceEntry;
-
-struct AnimationPoseRecordView;
-struct AnimationPoseRecordView {
-    int reservedWord;
-    short id;
-    short frame;
-    short count;
-    unsigned char flag0;
-    unsigned char flag1;
-    char padB[0x10 - 0xB - sizeof(unsigned char)];
-    int data;
-};
 
 struct Six;
 struct Six {

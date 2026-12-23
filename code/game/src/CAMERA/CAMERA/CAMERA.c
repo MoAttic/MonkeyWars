@@ -140,47 +140,7 @@ z_done:
     }
 }
 
-/* Advances an overlay's fade: state 1 fades the alpha at 0x551 in over the 0x54B-frame duration up to the
- * maximum at 0x54A, state 2 holds the maximum for 0x54C frames, state 3 fades out over 0x54D frames and
- * returns to state 0; each state change restarts the timer at 0x538, which then advances by the frame
- * time g_frameElapsedTime. */
-
-
-
 extern float g_frameElapsedTime;
-
-void Camera_AdvanceOverlayFade(Overlay *overlay) {
-    switch (overlay->state) {
-    case 1:
-        if (overlay->fadeIn <= overlay->timer) {
-            overlay->state = 2;
-            overlay->timer = 0.0f;
-            goto hold;
-        }
-        overlay->alpha = (u32)(overlay->timer / (overlay->fadeIn + 1) * overlay->alphaMax);
-        break;
-    case 0:
-        break;
-    case 2:
-    hold:
-        if (!(overlay->hold <= overlay->timer)) {
-            overlay->alpha = overlay->alphaMax;
-            break;
-        }
-        overlay->state = 3;
-        overlay->timer = 0.0f;
-        /* fallthrough */
-    case 3:
-        if (overlay->fadeOut <= overlay->timer) {
-            overlay->state = 0;
-            overlay->timer = 0.0f;
-            break;
-        }
-        overlay->alpha = (u32)(overlay->alphaMax - overlay->timer / (overlay->fadeOut + 1) * overlay->alphaMax);
-        break;
-    }
-    overlay->timer += g_frameElapsedTime;
-}
 
 /* Finishes an entity for the frame: when a player in the g_transientPlayerList list owns it, draws its rectangle
  * through DrawColorRectangle if that player shows outlines (flag 0x1000), using the entity's colour (or the
@@ -1532,7 +1492,7 @@ extern void Playerai_DrawPlayersForView(void *, char *);
 extern void Scene_DrawOpaqueActors(char *, char *);
 extern void Fx_DrawBoundedParticleQuads(void *);
 extern void Scene_DrawTransparentObjects(char *, char *);
-extern void Playerai_DrawPlayerModelsForView(GamePlayerListView *, char *);
+extern void Playerai_DrawPlayerModelsForView(CPlayerPool *, char *);
 extern void Sky_DrawDepthSortedSceneEffects(char *, char *);
 extern void Scene_DrawWorldParticles(char *, char *);
 #include "PORT/PARTICLE_PASS.H"

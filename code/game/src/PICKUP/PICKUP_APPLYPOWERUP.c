@@ -42,7 +42,7 @@ void *Pickup_FindAmmoEntry(s32 pickupId) {
     do {
         i -= 1;
         if (((struct PowerupIdEntry *)(v1))->id != pickupId) {
-            v1 += sizeof(AmmoPickupDefinition);
+            v1 += sizeof(PickupWeaponRow);
         } else {
             return v1;
         }
@@ -84,7 +84,7 @@ void *Pickup_FindSingleEntry(s32 pickupId) {
     do {
         i -= 1;
         if (((struct PowerupIdEntry *)(v1))->id != pickupId) {
-            v1 += sizeof(AmmoPickupDefinition);
+            v1 += sizeof(PickupWeaponRow);
         } else {
             return v1;
         }

@@ -5,8 +5,6 @@
 #include "COMMON/ITEMRECAT20V1.H"
 extern float g_multiplayerNameEntryTimingLimits;
 
-struct NameSpinnerMenu;
-
 struct PlayerOptionsEntry;
 
 struct PlayerOptionsEntry;
@@ -35,10 +33,6 @@ struct PlayerNameTextEntry;
 typedef struct PlayerNameTextEntry PlayerNameTextEntry;
 
 struct Spinner;
-
-
-struct NameSpinnerMenu;
-typedef struct NameSpinnerMenu NameSpinnerMenu;
 
 
 struct PlayerNameTextEntry;

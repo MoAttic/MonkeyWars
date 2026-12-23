@@ -73,34 +73,11 @@ typedef struct RegionDesc RegionDesc;
 extern void Virtual_AssignVirtualRegion(RegionDesc *desc);
 
 
-struct SlotVirtualInitializePagerEuroExtended;
-typedef struct SlotVirtualInitializePagerEuroExtended SlotVirtualInitializePagerEuroExtended;
-
 struct ResourcePageMapping;
 typedef struct ResourcePageMapping ResourcePageMapping;
 
 struct BlockVirtualFreeVirtualRegion;
 
-struct Channels;
-struct Channels {
-    char pad0[0x1C];
-};
-
-struct SlotVirtualInitializePagerEuroExtended;
-struct SlotVirtualInitializePagerEuroExtended {
-    union {
-        struct { s32 a; s32 b; char pad8[2]; u8 index; char padB[5]; };
-        ResourcePageMapping chain;
-    };
-};
-
-/* The first 0x20 bytes of the resource pager state: request statistics, copied out whole by Vhandler_GetPagerCounters. */
-struct PagerCounters {
-    s32 requests;
-    s32 misses;
-    u32 lastAddress;
-    char padC[0x20 - 0xC];
-};
 struct PagerState;
 
 

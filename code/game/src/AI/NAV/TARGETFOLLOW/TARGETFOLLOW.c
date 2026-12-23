@@ -9,8 +9,8 @@
 #include "TYPES.H"
 
 /* 80212C90_3.CPP */
-void Nav_InitTargetFollowing(struct TargetFollowingActorView *actor) {
-    AiController *brain = ((SharedPlayer *)actor)->aiController;
+void Nav_InitTargetFollowing(SharedPlayer *player) {
+    AiController *brain = player->aiController;
 #line 14
 
     brain->handlerIndex = 0;

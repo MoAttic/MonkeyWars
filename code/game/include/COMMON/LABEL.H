@@ -14,13 +14,6 @@
 
 
 
-struct PreviewPositionView;
-struct PreviewPositionView {
-    char pad[0x480];
-    CVector3 position;
-};
-
-
 extern void Focus_RefreshUnlockedFocusLabel(void);
 
 extern void Focus_RefreshProfileStatistics(void);
@@ -30,54 +23,6 @@ struct Object49C {
     char pad[0x49C];
     s32 value;
 };
-
-struct PreviewFacingView;
-struct PreviewFacingView {
-    char pad[0x48C];
-    CVector3 facing;
-};
-
-struct PreviewFacingView;
-typedef struct PreviewFacingView PreviewFacingView;
-
-
-
-
-struct PreviewPositionView;
-typedef struct PreviewPositionView PreviewPositionView;
-
-
-
-
-
-struct PreviewAngleView;
-struct PreviewAngleView {
-    char pad[0x498];
-    s32 angle;
-};
-
-
-
-
-struct PreviewAngleView;
-typedef struct PreviewAngleView PreviewAngleView;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 /* The screen builder stores each panel slide step as a 32 bit word of the slot block. The cartridge reads the low
  * half of that word through the view above. The Enhanced edition reads the low half by meaning, so the step is the

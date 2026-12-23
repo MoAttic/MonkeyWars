@@ -18,10 +18,6 @@ extern void Menu_ShowExtraOptionsPanel(void);
 
 
 
-struct MenuWidget;
-
-
-
 extern void Menu_OpenOptionsKeypad(void);
 
 struct Meter;

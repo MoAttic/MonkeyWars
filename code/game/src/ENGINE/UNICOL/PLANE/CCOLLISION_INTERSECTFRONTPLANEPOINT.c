@@ -1,7 +1,5 @@
 #include <math.h>
 #include "TYPES.H"
-#include "ANIM/MEASUREDRECAT8V3.H"
-#include "COMMON/MEASURED_STORAGE.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/OUTPUT.H"
@@ -19,23 +17,23 @@ void Graphu64_InterpolateVector(CVector3 *, f32, void *, void *);
  /* extern */
 void Graphu64_CrossVectors(f32 *, void *, f32 *);
 
-s32 CCollision_IntersectFrontPlaneFraction(void *poly, void *start, void *segmentEnd, f32 *outputFraction) {
+s32 CCollision_IntersectFrontPlaneFraction(Polygon *poly, void *start, void *segmentEnd, f32 *outputFraction) {
     f32 segmentDirection[3];
     f32 planeToStart[3];
     f32 normalDotDirection;
     f32 hitFraction;
     s32 result;
 
-    if (((struct CollisionPlaneEnabledView *)(poly))->value == 0) {
+    if (poly->kind == 0) {
         return 0;
     }
     Graphu64_SubtractVectors(segmentDirection, segmentEnd, start);
-    normalDotDirection = (((struct CollisionPlaneNormalXView *)(poly))->value * segmentDirection[0]) + (((struct Measured *)(poly))->value * segmentDirection[1]) + (((struct CollisionPlaneNormalZView *)(poly))->value * segmentDirection[2]);
+    normalDotDirection = (poly->normal.x * segmentDirection[0]) + (poly->normal.y * segmentDirection[1]) + (poly->normal.z * segmentDirection[2]);
     result = 0;
     if (!(normalDotDirection >= (f32)0)) {
-        Graphu64_SubtractVectors(planeToStart, start, &((Polygon *)poly)->vertices[0]);
+        Graphu64_SubtractVectors(planeToStart, start, &poly->vertices[0]);
         result = 1;
-        hitFraction = -((((struct CollisionPlaneNormalXView *)(poly))->value * planeToStart[0]) + (((struct Measured *)(poly))->value * planeToStart[1]) + (((struct CollisionPlaneNormalZView *)(poly))->value * planeToStart[2])) / normalDotDirection;
+        hitFraction = -((poly->normal.x * planeToStart[0]) + (poly->normal.y * planeToStart[1]) + (poly->normal.z * planeToStart[2])) / normalDotDirection;
     } else {
         hitFraction = g_frontPlaneIntersectionInitialFraction;
     }
@@ -43,25 +41,25 @@ s32 CCollision_IntersectFrontPlaneFraction(void *poly, void *start, void *segmen
     return result;
 }
 
-s32 CCollision_IntersectFrontPlanePoint(void *contactPlane, void *segmentStart, void *segmentEnd, void *outputPoint) {
+s32 CCollision_IntersectFrontPlanePoint(Polygon *contactPlane, void *segmentStart, void *segmentEnd, void *outputPoint) {
     f32 segmentDirection[3];
     f32 planeToStart[3];
     f32 hitFraction;
     f32 normalDotDirection;
     s32 intersectsPlane;
 
-    if (((struct CollisionPlaneEnabledView *)(contactPlane))->value == 0) {
+    if (contactPlane->kind == 0) {
         intersectsPlane = 0;
     } else {
         Graphu64_SubtractVectors(segmentDirection, segmentEnd, segmentStart);
-        normalDotDirection = (((struct CollisionPlaneNormalXView *)(contactPlane))->value * segmentDirection[0]) + (((struct Measured *)(contactPlane))->value * segmentDirection[1]) + (((struct CollisionPlaneNormalZView *)(contactPlane))->value * segmentDirection[2]);
+        normalDotDirection = (contactPlane->normal.x * segmentDirection[0]) + (contactPlane->normal.y * segmentDirection[1]) + (contactPlane->normal.z * segmentDirection[2]);
         intersectsPlane = 0;
         if (normalDotDirection >= (f32)0) {
             hitFraction = g_frontPlaneIntersectionFallbackFraction;
         } else {
-            Graphu64_SubtractVectors(planeToStart, segmentStart, &((Polygon *)contactPlane)->vertices[0]);
+            Graphu64_SubtractVectors(planeToStart, segmentStart, &contactPlane->vertices[0]);
             intersectsPlane = 1;
-            hitFraction = -((((struct CollisionPlaneNormalXView *)(contactPlane))->value * planeToStart[0]) + (((struct Measured *)(contactPlane))->value * planeToStart[1]) + (((struct CollisionPlaneNormalZView *)(contactPlane))->value * planeToStart[2])) / normalDotDirection;
+            hitFraction = -((contactPlane->normal.x * planeToStart[0]) + (contactPlane->normal.y * planeToStart[1]) + (contactPlane->normal.z * planeToStart[2])) / normalDotDirection;
         }
     }
     if (intersectsPlane != 0) {
@@ -72,7 +70,7 @@ s32 CCollision_IntersectFrontPlanePoint(void *contactPlane, void *segmentStart, 
 }
 
 /* extern */
-s32 CCollision_IsPointInsidePolygon(LinkedWorldFlagsView *poly, void *testPoint) {
+s32 CCollision_IsPointInsidePolygon(Polygon *poly, void *testPoint) {
     f32 edgePlaneNormal[3];
     f32 edgeVector[3];
     f32 vertexToPoint[3];

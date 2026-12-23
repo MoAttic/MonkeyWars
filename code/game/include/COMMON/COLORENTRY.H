@@ -43,10 +43,6 @@ struct StridedTable;
 struct ObjectCSceneStartEventClips;
 typedef struct ObjectCSceneStartEventClips ObjectCSceneStartEventClips;
 
-struct Container;
-typedef struct Container Container;
-
-
 struct SceneActorMatchDescriptor;
 struct SceneActorMatchDescriptor {
     s32 kindId;
@@ -55,8 +51,6 @@ struct SceneActorMatchDescriptor {
 };
 _Static_assert(sizeof(struct SceneActorMatchDescriptor) == 16, "pack record");
 struct SceneActorMatchDescriptor;
-
-struct Container;
 
 
 
@@ -76,11 +70,6 @@ typedef struct ColorEntry ColorEntry;
 
 
 struct ScenePackSectionTableView;
-
-struct SceneActiveResourceCountView;
-typedef struct SceneActiveResourceCountView SceneActiveResourceCountView;
-
-struct SceneActiveResourceCountView;
 
 
 

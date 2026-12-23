@@ -5,7 +5,6 @@
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/FORMAT.H"
-struct MenuWidget;
 
 extern s32 Node_DispatchTypedWidgetEvent(void *element, s32 event, s32 source, s32 parameter, s32 value);
 
@@ -20,8 +19,6 @@ struct OwnedImage;
 
 
 
-
-struct MenuWidget;
 
 struct OwnedImage;
 struct OwnedImage {

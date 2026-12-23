@@ -2,6 +2,7 @@
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "MENU/PLAYERSETTINGS.H"
+#include "MENU/MENU_BUILD_STATE.H"
 #include "TYPES.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
@@ -17,18 +18,18 @@
 
 
 extern unsigned int Control_IsAButtonPressed(struct ControllerProfile *profile);
-extern int Menu_StepValue(MenuCMenuProfileUpdatePlayerAnimationChoice *, s32, s32, s32, s32, s32);
+extern int Menu_StepValue(MenuBuildState *, s32, s32, s32, s32, s32);
 extern void Player_StartPlayerAnimation(SharedPlayer *, s32);
 extern void Menu_SelectPreviewModel(void *, s32, s32);
-extern void Menu_AllocateMenu(void *, MenuCMenuProfileUpdatePlayerAnimationChoice *, char *);
+extern void Menu_AllocateMenu(void *, MenuBuildState *, char *);
 
-s32 CMenuProfile_UpdatePlayerAnimationChoice(void *previewWidget, MenuCMenuProfileUpdatePlayerAnimationChoice *menu, void *menuContext) {
-    SharedPlayer *player = ((SharedPlayer *)(menu->player));
+s32 CMenuProfile_UpdatePlayerAnimationChoice(void *previewWidget, MenuBuildState *menu, void *menuContext) {
+    SharedPlayer *player = menu->selectionPlayer;
 #line 24
-    Shared_PlayerSettingsRecord *settings = ((Shared_PlayerSettingsRecord *)(player->record));
+    Shared_PlayerSettingsRecord *settings = player->record;
 #line 25
 
-    if (Control_IsAButtonPressed(((struct ControllerProfile *)(menu->input))) != 0) {
+    if (Control_IsAButtonPressed(menu->input) != 0) {
 #line 27
         Player_StartPlayerAnimation(player, settings->character);
         const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};

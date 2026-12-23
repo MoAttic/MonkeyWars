@@ -4,14 +4,14 @@
 #include "TYPES.H"
 #include "CAMERA/GSKY_GETMASKEDEFFECTCOLOR.H"
 
-void Gsky_GetMaskedEffectColor(ThreeChannels *threeChannels, s8 *red, s8 *green, s8 *blue) {
+void Gsky_GetMaskedEffectColor(GameplayCamera *camera, s8 *red, s8 *green, s8 *blue) {
     if (g_gameSettings.flags & 0x4000) {
         *red = 0;
         *green = 0;
         *blue = 0;
         return;
     }
-    *red = threeChannels->first & 0xF8;
-    *green = threeChannels->second & 0xF8;
-    *blue = threeChannels->third & 0xF8;
+    *red = camera->color[0] & 0xF8;
+    *green = camera->color[1] & 0xF8;
+    *blue = camera->color[2] & 0xF8;
 }

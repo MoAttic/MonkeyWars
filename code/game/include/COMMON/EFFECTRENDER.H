@@ -97,7 +97,6 @@ extern int g_curvePredictorBitCount;
 extern void *g_curvePredictorByteCursor;
 extern int g_curveSampleBitCount_de;
 extern void *g_curveSampleByteCursor;
-extern void *g_sceneLightSources;
 extern void *g_particleLinkedAttachmentEffect;
 extern CVector3 g_spawnReferencePosition;
 extern int g_cameraShakeEffectList;

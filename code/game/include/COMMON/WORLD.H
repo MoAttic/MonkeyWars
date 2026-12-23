@@ -8,7 +8,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RESULTS.H"
 #include "COMMON/SCENE_RESOURCE_STATE.H"
-struct Shared_Pickup;
 struct Record14;
 struct LevelActor;
 /* A world sector's model: its first word is the pack table GetPackSection reads

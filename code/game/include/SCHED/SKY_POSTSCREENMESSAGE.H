@@ -5,23 +5,6 @@
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "COMMON/OWNERRECAT8V2.H"
 #include "COMMON/ITEMRECAT20V1.H"
-struct Rotor {
-    char pad0[0xC];
-    void *descriptor;
-#line 9
-    u16 mask;
-    char pad12[0xA];
-    f32 angleA;
-    f32 angleB;
-    char pad24[0x1E4];
-    f32 throttle;
-    f32 phase;
-    f32 speed;
-    f32 phaseScale;
-    char pad218[4];
-    f32 trim;
-};
-
 #include "COMMON/SCENE_EFFECT_POOL.H"
 struct BlockVirtualFreeVirtualRegion {
     s16 type;
@@ -31,7 +14,6 @@ struct BlockVirtualFreeVirtualRegion {
 #line 59
 };
 struct PagerState {
-    struct PagerCounters counters;
     s16 f20;
     OSMesgQueue completion; /* pager completion queue, 0x18 bytes at +0x24 (g_resourcePagerCompletionQueue) */
     OSMesg list0Data[33];
@@ -39,12 +21,10 @@ struct PagerState {
     char pool[0x4F0 - 0x2F0]; /* its unused stack bytes */
     char queueData[0x720 - 0x4F0]; /* page read task record (Vhandler_PageLoadStep) */
     char pool2[0x920 - 0x720]; /* its unused stack bytes */
-    SlotVirtualInitializePagerEuroExtended slots[24];
     OSMesgQueue jobs;
     OSMesg list1Data[8];
     OSMesgQueue pending;
     OSMesg list2Data[8];
-    Channels channels[8];
     void *head;
 #line 77
     union { s32 fBF4; void *tail; };

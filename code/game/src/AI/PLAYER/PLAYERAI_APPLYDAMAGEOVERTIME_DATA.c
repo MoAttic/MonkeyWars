@@ -22,7 +22,7 @@
 int Playerai_SelectedWeaponUsesAmmo(struct SharedPlayer *player) {
     SharedPlayer *actor = (SharedPlayer *)player;
     short index = actor->selectedWeapon;
-    return ((WeaponInfo *)((void *)(g_weaponInfoByType[index])))->capacity > 0;
+    return g_weaponInfoByType[index]->fields.capacity > 0;
 }
 
 /** Perform the no-op callback at VRAM 0x8022BEEC. */

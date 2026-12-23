@@ -44,7 +44,7 @@ void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, 
 
 /** Context of the character part filter: the owner's profile and the three flags its state computed. */
 typedef struct CharacterFilter {
-    AiProfile *state;
+    Shared_PlayerSettingsRecord *state;
     s32 hide;
     s32 bonus;
     s32 glow;
@@ -64,7 +64,7 @@ static bool character_filter(uint32_t mode, uint32_t part, void *context) {
     const CharacterFilter *c = context;
     const uint32_t bits = mode & GEOMETRY_PART_MODE_MASK;
     (void)part;
-    if (c->state->character == 18 && (g_matchRoundCounters.m_bFragTagOn == 0 || c->state->bonus == 0)) {
+    if (c->state->character == 18 && (g_matchRoundCounters.m_bFragTagOn == 0 || c->state->fragTagEnabled == 0)) {
         if (c->effect) {
             static const uint32_t wanted[3] = {0x28, 0x20, 0x18};
             return c->state->variant >= 0 && c->state->variant <= 2 && bits == wanted[c->state->variant];
@@ -88,17 +88,17 @@ static bool character_filter(uint32_t mode, uint32_t part, void *context) {
  */
 static void character_flags(struct SharedPlayer *owner, CharacterFilter *out) {
     CGameStatus *settings = &g_matchRoundCounters;
-    out->state = (AiProfile *)owner->record;
+    out->state = owner->record;
     out->hide = 0;
     out->bonus = 0;
     out->glow = 0;
-    if (settings->enabled != 0 && out->state->character == 11 && out->state->enabled != 0)
+    if (settings->enabled != 0 && out->state->character == 11 && out->state->controlMode != 0)
         out->hide = 0 < settings->m_nBastilleShield;
     if (owner->fxFlags & 0x8000)
         out->hide = 1;
     if (0.0f < owner->glowDuration)
         out->glow = 1;
-    if (g_matchRoundCounters.m_bCTFOn != 0 && out->state->bonus == 1)
+    if (g_matchRoundCounters.m_bCTFOn != 0 && out->state->fragTagEnabled == 1)
         out->bonus = 1;
 }
 

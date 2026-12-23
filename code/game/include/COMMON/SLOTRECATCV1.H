@@ -33,9 +33,6 @@ struct ArchiveImageReleasePool {
 #line 77
 };
 
-struct Field_u16_14;
-
-
 extern int g_frontendResourceFirstScreen;
 
 
@@ -103,8 +100,6 @@ typedef struct Style Style;
 
 struct ArchiveImageReleasePool;
 typedef struct ArchiveImageReleasePool ArchiveImageReleasePool;
-
-struct Pair14;
 
 struct ArchiveTextureDataEntryView;
 struct FrontendTextureTimerEntry;

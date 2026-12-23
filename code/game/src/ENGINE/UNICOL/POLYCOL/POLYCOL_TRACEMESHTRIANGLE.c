@@ -94,7 +94,6 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
     CCollisionInfo2_t *surface;
     ActorMotion *ray;
     s32 i;
-    s32 byteOffset;
     s32 sideType;
     CollisionVertex **cursor;
     Polygon *base;
@@ -106,8 +105,6 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
     __builtin_memset(&polygon, 0, sizeof(polygon));
     i=0;
     base=&polygon;
-    /* Vertex storage starts at 0x18 in the shared collision query. */
-    byteOffset=24;
     cursor=points;
     ray=mesh->ray;
     polygon.vertexCount=3;
@@ -117,9 +114,8 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
         vertex.x=position[0];
         vertex.y=position[1];
         vertex.z=position[2];
-        Graphu64_TransformPoint((f32 *)((PlacedProp *)(mesh->element))->matrix,&vertex,(char *)base+byteOffset);
+        Graphu64_TransformPoint((f32 *)((PlacedProp *)(mesh->element))->matrix,&vertex,&base->vertices[i]);
 #line 126
-        byteOffset+=(s32)sizeof(polygon.vertices[0]);
         cursor++;
         i++;
     } while(i<3);

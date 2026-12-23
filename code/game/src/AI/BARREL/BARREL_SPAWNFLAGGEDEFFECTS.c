@@ -91,8 +91,8 @@ s16 Barrel_ReadLoopingSequenceValue(BarrelSequenceCursor *sequence) {
 
 /* Runs the hook with the arguments this function was called with: its callers pass the actor, its hook state
  * and the damage record, and the hook reads them from the same argument registers. */
-void Barrel_RunDamageHook(void *actor, struct ActorDamageHookView *callbackState, void *damage) {
-    FuncPtr fn = ((FuncPtr)(callbackState->callback));
+void Barrel_RunDamageHook(void *actor, struct Dest *callbackState, void *damage) {
+    FuncPtr fn = ((FuncPtr)(callbackState->hit));
 #line 94
     if (fn != 0) {
         ((void (*)(void *, void *, void *))fn)(actor, callbackState, damage);

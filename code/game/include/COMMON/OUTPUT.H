@@ -6,9 +6,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MOTION_STEP.H"
-struct CCollisionResults;
-typedef struct CCollisionResults CCollisionResults;
-
 struct World;
 
 struct Polygon;
@@ -60,27 +57,6 @@ static inline void ActorMotion_StoreNearestPolygon(ActorMotion *motion, const Po
 extern float g_collisionSlackThreshold;
 
 extern float g_collisionContactSlackFactor;
-
-struct CCollisionResults;
-struct CCollisionResults {
-    void *instance0;
-    void *instanceValue4;
-    Triple vec8;
-    s32 value;
-    Block70 block18;
-    void *instance88;
-    void *instanceValue8C;
-    Triple vec90;
-    u8 pad9C[0x28];
-    void *instanceValueC4;
-    Triple vecC8;
-    s32 contactAuxValue;
-    Triple actorRoom;
-    Triple vecE4;
-    Triple vecF0;
-    s32 typeFC;
-    s32 contactValue;
-};
 
 extern float g_collisionCylinderRangeMargin;
 

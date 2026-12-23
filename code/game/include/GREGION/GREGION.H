@@ -2,8 +2,8 @@
 #define GREGION_GREGION_H
 #include "COMMON/PACKED.H"
 #include "COMMON/MODEL_TREE_REGION_OPERATIONS.H"
-extern CQuatern *Region_GetPolygonUpQuat(CQuatern *out, Triangle *polygon);
-extern CQuatern *Region_GetCachedUpQuat(CQuatern *out, Triangle *polygon);
+extern CQuatern *Region_GetPolygonUpQuat(CQuatern *out, Node75 *polygon);
+extern CQuatern *Region_GetCachedUpQuat(CQuatern *out, Node75 *polygon);
 extern void Region_ScaleWordsToFloats(void *wordStorage);
 extern void Region_DecodePackedRegion(CGameRegion *dst, Packed *src, char *base, int unused, char *extra);
 extern s32 Region_IsPointInTriangleXZ(Node75 *triangle, f32 x, f32 z);

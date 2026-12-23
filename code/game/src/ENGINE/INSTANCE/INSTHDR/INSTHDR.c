@@ -23,7 +23,7 @@
  * objects without a floor or held players get the identity. The sine is kept in g_turretAimSine. */
 
 
-extern s32 Region_TestPolygonSlopeFlag(Triangle *polygon);
+extern s32 Region_TestPolygonSlopeFlag(Node75 *polygon);
 
 extern CVector3 *Region_GetNodeNormal(CVector3 *out, Node75 *node);
 
@@ -87,7 +87,7 @@ CQuatern Insthdr_BuildActorGroundRotation(char *obj) {
                 goto identity;
             }
             if (((LevelActor *)(obj))->flags & 0x300000) {
-                if (Region_TestPolygonSlopeFlag(((Triangle *)(((LevelActor *)(obj))->model))) != 0) {
+                if (Region_TestPolygonSlopeFlag(((Node75 *)(((LevelActor *)(obj))->model))) != 0) {
                     goto identity;
                 }
                 Region_GetNodeNormal(&normal, ((Node75 *)(((LevelActor *)(obj))->model)));

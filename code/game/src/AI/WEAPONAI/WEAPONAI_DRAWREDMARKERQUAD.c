@@ -262,7 +262,7 @@ void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController
         }
     }
 
-    callback = ((void (*)(void *, void *))(((WeaponInfo *)(g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon]))->callback));
+    callback = ((void (*)(void *, void *))(g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon]->draw));
     if (callback != 0) {
         callback(actorStorage, stateController);
     }
@@ -316,8 +316,7 @@ void Weaponai_ApplyWeaponSwitch(void *part, void *body) {
             ((SharedPlayer *)state)->specialChanged = 1;
         }
         ((SharedPlayer *)state)->selectedWeapon = unsigned_index;
-        ((struct Dest *)body)->table = ((WeaponInfo *)((void *)(g_weaponInfoByType[(s16)unsigned_index])))->animation;
-        ((struct Dest *)body)->fireSequence = ((WeaponInfo *)(((void *)(g_weaponInfoByType[((SharedPlayer *)state)->selectedWeapon]))))->animationCount;
+        ((struct Dest *)body)->table = g_weaponInfoByType[(s16)unsigned_index]->states;
         owner = ((void *)(((SharedPlayer *)state)->view));
 #line 310
         if ((owner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {

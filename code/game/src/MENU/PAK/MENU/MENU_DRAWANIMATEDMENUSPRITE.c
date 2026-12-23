@@ -25,16 +25,16 @@
 
 
 static inline void remove_item(MessageList *list, MenuBuildState *item) {
-    struct MenuItemInputStateView *state;
+    ControllerProfile *state;
     MenuBuildDefinition *def = (MenuBuildDefinition *)item->definition;
 
     if (def != NULL && def->callback1 != NULL) {
         ((void (*)(MenuBuildState *, MessageList *))(def->callback1))(item, list);
     }
-    state = (struct MenuItemInputStateView *)(item->input);
-    state->a = 0;
-    state->b = 0;
-    state->c = 0;
+    state = item->input;
+    state->buttons = 0;
+    state->pressedButtons = 0;
+    state->history[1] = 0;
     List_RemoveIntrusive(&list->list, item);
     Cache_ReleaseResource(0, item->allocation);
 }

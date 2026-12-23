@@ -1,8 +1,9 @@
 #ifndef MENU_MISC_CMENUPROFILE_OPENTIMEDPLAYERDIALOG_H
 #define MENU_MISC_CMENUPROFILE_OPENTIMEDPLAYERDIALOG_H
 #include "MENU/PLAYERSETTINGS.H"
-extern s32 CMenuProfile_OpenTimedPlayerDialog(void *unused0, Arg1Struct *menuContext);
-extern void CMenuProfile_EnableControllerPakAndClearState(struct Shared_PakMenu *pakMenu);
-extern void CMenuProfile_EnableOwnerControllerPak(ControllerPortOwnerView *menuOwner);
+#include "MENU/MENU_BUILD_STATE.H"
+extern s32 CMenuProfile_OpenTimedPlayerDialog(void *unused0, MenuBuildState *menuContext);
+extern void CMenuProfile_EnableControllerPakAndClearState(MenuBuildState *pakMenu);
+extern void CMenuProfile_EnableOwnerControllerPak(MenuBuildState *menuOwner);
 extern s32 CMenuProfile_HasProfileRoundProgress(void);
 #endif

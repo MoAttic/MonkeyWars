@@ -8,6 +8,7 @@ extern s32 GetPackSectionSize(s32 *table, s32 index);
 #include "COMMON/LEVEL_GOAL.H"
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/STATERECAT91.H"
 #include "COMMON/PPDECOM_UNPACKRESOURCE.H"
 #include "COMMON/SCENERECAT10C0.H"
 #include "SCENE/CODE.H"
@@ -527,15 +528,6 @@ typedef struct ResultsText {
     void *text;
     s32 length;
 } ResultsText;
-typedef struct ResultsCourse {
-    u8 reservedBytes[0x21];
-    u8 laps;          /* 0x21 */
-    u8 targetCount;   /* 0x22 */
-    u8 rounds;        /* 0x23 */
-    u8 timeLimit;     /* 0x24: seconds */
-    u8 reservedBytes1[3];
-    u8 lives;         /* 0x28 */
-} ResultsCourse;
 typedef struct LevelChallenge {
     u8 reservedBytes2[4];
     u8 character;     /* 0x4: the opponent's character key */
@@ -634,27 +626,27 @@ void Scene_ShowResultsGoal(void) {
     switch (levelGoal->kind) {
     case 0:
         if (currentGame()->controllerMode == 2) {
-            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsRoundsThreeFormat, g_resultsRoundsThreeFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->rounds);
-        } else if (((ResultsCourse *)(g_currentStagePreset))->rounds < 2) {
-            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsRoundsOneFormat, g_resultsRoundsOneFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->rounds);
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsRoundsThreeFormat, g_resultsRoundsThreeFormatLocalized), g_currentStagePreset->rounds);
+        } else if (g_currentStagePreset->rounds < 2) {
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsRoundsOneFormat, g_resultsRoundsOneFormatLocalized), g_currentStagePreset->rounds);
         } else {
-            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsRoundsTwoFormat, g_resultsRoundsTwoFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->rounds);
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsRoundsTwoFormat, g_resultsRoundsTwoFormatLocalized), g_currentStagePreset->rounds);
         }
         break;
     case 1:
         if (currentGame()->controllerMode == 2) {
-            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsThreeFormat, g_resultsLapsThreeFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
-        } else if (((ResultsCourse *)(g_currentStagePreset))->laps < 2) {
-            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsOneFormat, g_resultsLapsOneFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsThreeFormat, g_resultsLapsThreeFormatLocalized), g_currentStagePreset->laps);
+        } else if (g_currentStagePreset->laps < 2) {
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsOneFormat, g_resultsLapsOneFormatLocalized), g_currentStagePreset->laps);
         } else {
-            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsTwoFormat, g_resultsLapsTwoFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsTwoFormat, g_resultsLapsTwoFormatLocalized), g_currentStagePreset->laps);
         }
         break;
     case 2:
-        if (((ResultsCourse *)(g_currentStagePreset))->laps < 2) {
-            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsFourFormat, g_resultsLapsFourFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
+        if (g_currentStagePreset->laps < 2) {
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsFourFormat, g_resultsLapsFourFormatLocalized), g_currentStagePreset->laps);
         } else {
-            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsFiveFormat, g_resultsLapsFiveFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->laps);
+            snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsLapsFiveFormat, g_resultsLapsFiveFormatLocalized), g_currentStagePreset->laps);
         }
         break;
     case 3:
@@ -673,12 +665,12 @@ void Scene_ShowResultsGoal(void) {
             snprintf(goal, sizeof goal, RESULTS_TEXT(g_resultsGoalLabelFormat, g_resultsGoalLabelFormatLocalized), RESULTS_TEXT(g_characterPreviewTextReferenceShared5, g_characterPreviewTextReferenceShared8));
             break;
         default:
-            if (((ResultsCourse *)(g_currentStagePreset))->targetCount < 2) {
+            if (g_currentStagePreset->targetCount < 2) {
                 snprintf(goal, sizeof goal, ((char *)(RW_LOCALIZED_TEXT(g_resultsGoalOneFormat, g_resultsGoalOneFormatLocalized, g_resultsGoalOneFormatLocalized, g_languageIndex))),
-                                 ((ResultsCourse *)(g_currentStagePreset))->targetCount);
+                                 g_currentStagePreset->targetCount);
             } else {
                 snprintf(goal, sizeof goal, ((char *)(RW_LOCALIZED_TEXT(g_resultsGoalTwoFormat, g_resultsGoalTwoFormatLocalized, g_resultsGoalTwoFormatLocalized, g_languageIndex))),
-                                 ((ResultsCourse *)(g_currentStagePreset))->targetCount);
+                                 g_currentStagePreset->targetCount);
             }
             break;
         }
@@ -698,19 +690,19 @@ void Scene_ShowResultsGoal(void) {
         break;
     case 3:
         Cinema_AddMessage(goal);
-        if (((ResultsCourse *)(g_currentStagePreset))->timeLimit <= 60) {
-            snprintf(name, sizeof name, RESULTS_TEXT(g_resultsTimeLimitFormat, g_resultsTimeLimitFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->timeLimit);
+        if (g_currentStagePreset->timeLimit <= 60) {
+            snprintf(name, sizeof name, RESULTS_TEXT(g_resultsTimeLimitFormat, g_resultsTimeLimitFormatLocalized), g_currentStagePreset->timeLimit);
         } else {
-            minutes = ((ResultsCourse *)(g_currentStagePreset))->timeLimit / 60;
+            minutes = g_currentStagePreset->timeLimit / 60;
             if (minutes < 2) {
-                seconds = ((ResultsCourse *)(g_currentStagePreset))->timeLimit % 60;
+                seconds = g_currentStagePreset->timeLimit % 60;
                 if (seconds == 0) {
                     snprintf(name, sizeof name, RESULTS_TEXT(g_resultsMinutesOneFormat, g_resultsMinutesOneFormatLocalized), minutes);
                 } else {
                     snprintf(name, sizeof name, RESULTS_TEXT(g_resultsMinutesSecondsOneFormat, g_resultsMinutesSecondsOneFormatLocalized), minutes, seconds);
                 }
             } else {
-                seconds = ((ResultsCourse *)(g_currentStagePreset))->timeLimit % 60;
+                seconds = g_currentStagePreset->timeLimit % 60;
                 if (seconds == 0) {
                     snprintf(name, sizeof name, RESULTS_TEXT(g_resultsMinutesTwoFormat, g_resultsMinutesTwoFormatLocalized), minutes);
                 } else {
@@ -727,10 +719,10 @@ void Scene_ShowResultsGoal(void) {
 #line 712
         Cinema_AddMessage(name);
         Cinema_AddMessage(goal);
-        if (((ResultsCourse *)(g_currentStagePreset))->lives < 2) {
-            snprintf(name, sizeof name, RESULTS_TEXT(g_resultsPlayerOrLivesOneFormat, g_resultsPlayerOrLivesOneFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->lives);
+        if (g_currentStagePreset->lives < 2) {
+            snprintf(name, sizeof name, RESULTS_TEXT(g_resultsPlayerOrLivesOneFormat, g_resultsPlayerOrLivesOneFormatLocalized), g_currentStagePreset->lives);
         } else {
-            snprintf(name, sizeof name, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), ((ResultsCourse *)(g_currentStagePreset))->lives);
+            snprintf(name, sizeof name, RESULTS_TEXT(g_pakDialogTextReferenceShared1, g_resultsPlayerOrLivesTwoFormatLocalized), g_currentStagePreset->lives);
         }
         Cinema_AddMessage(name);
         break;

@@ -55,14 +55,6 @@ typedef struct Shared_ParticleInstance Shared_ParticleInstance;
 struct ParticleKindIdEntry;
 typedef struct ParticleKindIdEntry ParticleKindIdEntry;
 
-struct ParticleKindEntrySets;
-struct ParticleKindEntrySets {
-    char pad[0x20];
-    void *first[3];
-#line 69
-    void *second[3];
-#line 70
-};
 
 
 
@@ -265,8 +257,6 @@ enum ParticleAlignment {
 
 
 
-struct ParticleKindEntrySets;
-typedef struct ParticleKindEntrySets ParticleKindEntrySets;
 
 
 

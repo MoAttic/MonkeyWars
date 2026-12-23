@@ -154,11 +154,11 @@ Shared_PickupDef code/game/include/COMMON/GAMEPLAY_MOVEMENT.H
 Shared_ReactionFlags code/game/include/COMMON/GAMEPLAY_REACTIONS.H
 Shared_Surface code/game/include/COMMON/GAMEPLAY_MOVEMENT.H
 StaticModelAnimationDescriptor code/game/include/COMMON/PROPGEOMETRY.H
-SurfaceView code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c
 TextBoundsRecord23 code/game/include/MENU/OPTION_AND_TEXT_LAYER_VIEWS.H
 TexturedRibbonResourceView code/game/include/RENDER/LINKED_DRAWTEXTUREDRIBBON.H
 TrackOverlayIdEntry code/game/include/COMMON/ENTRYRECAT8V4.H
 TrackOverlayNamedEntry code/game/include/COMMON/ENTRYRECAT8V4.H
 TrackRequestIds code/game/include/COMMON/ITEMRECAT20V1.H
+TrackResourceEntry code/game/include/COMMON/KEYRECAT1C.H
 TrailState code/game/include/COMMON/PARTICLE_ATTACHMENT_AND_OWNER_VIEWS.H
 WeaponSelectionDefinition code/game/include/COMMON/NAVIGATION_ACTOR_SEARCH_VIEWS.H

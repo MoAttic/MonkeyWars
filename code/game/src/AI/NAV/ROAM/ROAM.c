@@ -50,9 +50,9 @@ void Nav_UpdateRoamingWithJumps(LevelActor *actorContext) {
 
     if (((AiController *)(actor))->current == ((AiController *)(actor))->goal
         || !(((AiController *)(actor))->goal < g_navigationGraph.m_nNavNodes)) {
-        void *data = ((void *)(((SharedPlayer *)(((void *)(*(void **)actor))))->record));
+        Shared_PlayerSettingsRecord *data = ((SharedPlayer *)(((void *)(*(void **)actor))))->record;
 #line 52
-        if (((PlayerProfileStatusView *)(data))->display && ((PlayerProfileStatusView *)(data))->kind == 12) {
+        if (data->controlMode && data->character == 12) {
             Nav_SelectFlaggedRoamingGoal(actor);
         } else {
             s32 global_count = g_navigationGraph.m_nNavNodes;
@@ -127,9 +127,9 @@ void Nav_InitRoamingWithJumps(LevelActor *actorStorage)
 
     ((AiController *)(actor))->handlerIndex = 0;
     {
-        void *data = ((void *)(((SharedPlayer *)(((void *)(*(void **)actor))))->record));
+        Shared_PlayerSettingsRecord *data = ((SharedPlayer *)(((void *)(*(void **)actor))))->record;
 #line 128
-        if (((PlayerProfileStatusView *)(data))->display && ((PlayerProfileStatusView *)(data))->kind == 12) {
+        if (data->controlMode && data->character == 12) {
             Nav_SelectFlaggedRoamingGoal(actor);
         } else {
             s32 global_count = g_navigationGraph.m_nNavNodes;

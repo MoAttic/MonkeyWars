@@ -6,7 +6,13 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 
-
+typedef struct Probe {
+    char pad0[0x18];
+    CVector3 start;
+    char pad24[0x24];
+    CVector3 dir;
+    char pad54[0x8C];
+} Probe;
 
 extern float g_actorBoneAimSourceY;
 
@@ -18,9 +24,6 @@ extern float g_actorBoneAimAngleScale;
 
 extern float g_actorAffineMatrixHomogeneousUnit;
 
-
-struct Probe;
-typedef struct Probe Probe;
 
 struct SoundRequest;
 struct SoundRequest {
@@ -38,15 +41,6 @@ extern float g_actorBoneAimUpY;
 
 
 
-
-struct Probe;
-struct Probe {
-    char pad0[0x18];
-    CVector3 start;
-    char pad24[0x24];
-    CVector3 dir;
-    char pad54[0x8C];
-};
 
 struct SoundRequest;
 typedef struct SoundRequest SoundRequest;

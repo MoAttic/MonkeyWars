@@ -11,12 +11,6 @@ extern int g_geometryTexturePerspectiveOverride;
 
 extern int g_frontendViDitherFilterEnabled;
 
-struct Shared_PakMenu;
-
-
-struct Shared_PakMenu;
-
-
 struct PakCancelActionView;
 typedef struct PakCancelActionView PakCancelActionView;
 
@@ -43,8 +37,6 @@ struct FrontendVideoDimensions {
 
 extern int g_geometryTextureFilterOverride;
 
-struct Shared_PakMenu;
-
 struct PakCancelActionView;
 struct PakCancelActionView {
     char a[28];
@@ -56,19 +48,12 @@ struct PakCancelActionView {
 
 
 
-struct Shared_PakMenu;
-
-
 struct FrontendVideoDimensions;
 typedef struct FrontendVideoDimensions FrontendVideoDimensions;
 
-
-
-
-
-struct Shared_PakMenu;
+struct MenuBuildState;
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-s32 Pak_FormatOperationChannelLabel(struct LayeredText *field, struct Shared_PakMenu *holder);
+s32 Pak_FormatOperationChannelLabel(struct LayeredText *field, struct MenuBuildState *holder);
 #endif
 #if defined(__has_include)
 #endif

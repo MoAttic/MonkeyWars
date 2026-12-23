@@ -21,7 +21,7 @@ extern void Model_SetPreviewModel(void *, s32);
  * @param column Column to select.
  */
 void Equip_SelectEquipmentColumn(s32 player, s32 column) {
-    FourPlayerResultsScreen *screen = ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen));
+    EquipmentScreen *screen = g_equipmentAndResultsScreen;
 
     screen->panels[player].selection = column;
     Equip_ShowEquipChoice(player, column, screen->panels[player].values[column]);
@@ -37,11 +37,11 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
     s32 valid;
     s32 i;
 
-    if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].mode == 2) {
+    if (g_equipmentAndResultsScreen->panels[player].mode == 2) {
         count = 0;
         low = 0;
         high = 0;
-        category = ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].selection;
+        category = g_equipmentAndResultsScreen->panels[player].selection;
         switch (category) {
         case 0:
         case 1:
@@ -63,7 +63,7 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
         case 5:
             return;
         }
-        value = ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].values[category];
+        value = g_equipmentAndResultsScreen->panels[player].values[category];
         value += step;
         do {
             if (value >= count) {
@@ -77,7 +77,7 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
                 if (valid != 1) {
                     break;
                 }
-                if (((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].values[i] == value) {
+                if (g_equipmentAndResultsScreen->panels[player].values[i] == value) {
                     value += step;
                     valid = 0;
                 }
@@ -91,7 +91,7 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
             }
         } while (!valid);
         Equip_ShowEquipChoice(player, category, value);
-        ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen))->panels[player].values[category] = value;
+        g_equipmentAndResultsScreen->panels[player].values[category] = value;
     }
 }
 
@@ -103,7 +103,7 @@ void Equip_CycleEquipmentChoice(s32 player, s32 step) {
  */
 void Equip_ShowEquipChoice(s32 player, s32 category, s32 choice) {
     EquipEntry *table;
-    FourPlayerResultsScreen *screen = ((FourPlayerResultsScreen *)(g_equipmentAndResultsScreen));
+    EquipmentScreen *screen = g_equipmentAndResultsScreen;
 
     if (screen->panels[player].mode == 0) {
         return;

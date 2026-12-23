@@ -45,9 +45,6 @@ struct ResourcePayloadSizeView;
 typedef struct ResourcePayloadSizeView ResourcePayloadSizeView;
 
 
-struct ParticleTrailEmitterView;
-typedef struct ParticleTrailEmitterView ParticleTrailEmitterView;
-
 struct ObjParticleMarkNearbyObjects;
 
 extern float g_packedFloatRandomScale;
@@ -70,11 +67,6 @@ struct ResourcePayloadSizeView;
 
 
 struct RncCompressedResourceHeaderView;
-
-struct ParticleTrailEmitterView;
-
-
-
 
 struct ObjParticleMarkNearbyObjects;
 typedef struct ObjParticleMarkNearbyObjects ObjParticleMarkNearbyObjects;

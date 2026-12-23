@@ -123,25 +123,6 @@ _Static_assert(offsetof(struct ActorCollisionResourceView, collisionInfo) == 0xC
 
 
 
-struct TintedPlayerRenderActor;
-struct TintedPlayerRenderActor {
-    char pad0[3];
-    s8 renderVariant;
-    u32 pad4;
-    CVector3 position0;
-    u32 pad14[2];
-    CVector3 position1;
-    u32 pad28[13];
-    CQuatern rotation;
-    char pad6C[0xB4 - 0x6C];
-    void *poseMatrices;
-    char padB8[0x140 - 0xB8];
-    BlendPartBlockView blocks[4];
-};
-
-struct TintedPlayerRenderActor;
-typedef struct TintedPlayerRenderActor TintedPlayerRenderActor;
-
 typedef void (*ActorBoneBoundsCallback)(void *, void *);
 extern void Graphu64_TransformBoundingBox(f32 m[4][4], ModelBoundingBox *box, ModelBoundingBox *out);
 

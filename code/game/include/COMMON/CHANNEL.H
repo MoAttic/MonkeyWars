@@ -26,8 +26,8 @@ extern void Gsky_SetShakeChannel(struct Channel *channel, float inputLevel, int 
 
 
 
-struct CCollisionResults;
-extern void Gsky_StartFadeModeOne(struct CCollisionResults *object);
+struct GameplayCamera;
+extern void Gsky_StartFadeModeOne(struct GameplayCamera *object);
 
 
 struct Channel;
@@ -46,7 +46,7 @@ extern float k_screenMessageInitialNearestDistance;
 
 extern float k_screenMessageWaveDefault;
 
-extern int Gsky_StartFadeModeTwo(struct CCollisionResults *outputStorage);
+extern int Gsky_StartFadeModeTwo(struct GameplayCamera *outputStorage);
 
 
 

@@ -44,4 +44,33 @@ foreach(stage vert frag)
     endforeach()
 endforeach()
 
+# The mesh fragment stage is also built as three smaller bodies, selected by RW_VARIANT (1 plain, 2 glyph, 3 lit). A draw
+# that needs no lights, no combiner program and no volumetric fog runs the plain body, a lit draw with no shadow casters
+# runs the lit body, and a glyph runs the glyph body, so a device with no hardware (a software Vulkan) neither compiles nor
+# steps the whole body for every pixel. Each writes
+# generated/triangle_<variant>_frag.h with the symbol triangle_<variant>_frag.
+set(shader_variant_plain 1)
+set(shader_variant_glyph 2)
+set(shader_variant_lit 3)
+foreach(variant plain glyph lit)
+    set(body "${shader_dir}/triangle.frag")
+    set(joined "${shader_gen}/triangle_${variant}.frag.glsl")
+    set(output "${shader_gen}/triangle_${variant}_frag.h")
+    file(READ "${body}" shader_body_text)
+    file(WRITE "${joined}" "${shader_prologue_text}\n#define RW_VARIANT ${shader_variant_${variant}}\n${shader_body_text}")
+    if(RAGE_ANDROID)
+        set(embedded "${joined}")
+        set(compile_commands)
+    else()
+        set(embedded "${shader_gen}/triangle_${variant}.frag.spv")
+        set(compile_commands COMMAND ${GLSLANG_VALIDATOR} -S frag -V "${joined}" -o "${embedded}")
+    endif()
+    add_custom_command(OUTPUT "${output}"
+        ${compile_commands}
+        COMMAND ${CMAKE_COMMAND} "-DINPUT=${embedded}" "-DOUTPUT=${output}" "-DSYMBOL=triangle_${variant}_frag"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake"
+        DEPENDS "${joined}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake" VERBATIM)
+    list(APPEND shader_headers "${output}")
+endforeach()
+
 add_custom_target(rage_shaders DEPENDS ${shader_headers})

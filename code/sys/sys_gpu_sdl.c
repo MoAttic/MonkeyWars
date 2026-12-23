@@ -17,6 +17,9 @@
 #include "seal_frag.h"
 #include "seal_vert.h"
 #include "triangle_frag.h"
+#include "triangle_glyph_frag.h"
+#include "triangle_lit_frag.h"
+#include "triangle_plain_frag.h"
 #include "triangle_vert.h"
 #include <math.h>
 #include <stdatomic.h>
@@ -26,11 +29,15 @@
 
 static SDL_GPUDevice *device;
 static SDL_GPUShader *vertex_shader;
-static SDL_GPUShader *fragment_shader;
+/* The mesh fragment stage in the four sizes of triangle.frag: the whole body, the plain body, the glyph body and the lit
+ * body (lights without shadow casters). */
+typedef enum { FRAG_FULL = 0, FRAG_PLAIN = 1, FRAG_GLYPH = 2, FRAG_LIT = 3, FRAG_VARIANTS = 4 } FragVariant;
+static SDL_GPUShader *fragment_shaders[FRAG_VARIANTS];
 enum { kBlendModes = 7, kSampleKinds = 4 };
 _Static_assert((int)kBlendModes == (int)SYS_PIPELINE_BLEND_MODES, "the pipeline table has every blend mode");
-/* By sample count (1, 2, 4, 8), depth test, depth write, cull and blend. Made when first used or by prewarm. */
-static SDL_GPUGraphicsPipeline *pipelines[kSampleKinds][2][2][3][kBlendModes];
+/* By sample count (1, 2, 4, 8), fragment body, depth test, depth write, cull and blend. Made when first used or by
+ * prewarm. A state that tests no depth never writes it, so it shares the pipeline of the same state with the write off. */
+static SDL_GPUGraphicsPipeline *pipelines[kSampleKinds][FRAG_VARIANTS][2][2][3][kBlendModes];
 /* With MSAA the passes draw into msaa_color and depth_target and resolve into color_target, which the capture and the
  * present blit read. */
 static uint32_t target_msaa = 1;
@@ -633,24 +640,46 @@ static SDL_GPUColorTargetBlendState blend_state_of(uint32_t blend_mode) {
 }
 
 /**
+ * Picks the smallest fragment body that holds what a draw asks for: the glyph body for a glyph, the plain body for a
+ * draw with no combiner program, no lights and no volumetric fog, the lit body for such a draw with lights and no
+ * shadow casters, and the whole body for the rest.
+ *
+ * @param state The draw's state.
+ * @param lit True when the pass carries lights for this draw.
+ * @param casters The shadow casters that reach this draw.
+ * @param volumetric_fog True when the pass draws volumetric fog.
+ * @return The body.
+ */
+static FragVariant fragment_variant_of(const R_DrawState *state, bool lit, uint32_t casters, bool volumetric_fog) {
+    if (state->combiner_mode == R_COMBINER_GLYPH)
+        return FRAG_GLYPH;
+    if (state->combiner_mode > R_COMBINER_DECAL || volumetric_fog)
+        return FRAG_FULL;
+    if (!lit)
+        return FRAG_PLAIN;
+    return casters == 0 ? FRAG_LIT : FRAG_FULL;
+}
+
+/**
  * Gives the pipeline of a draw state for the current sample count, making it when it is first asked for.
  *
+ * @param variant The fragment body the draw runs.
  * @param depth_test Depth test on.
- * @param depth_write Depth write on.
+ * @param depth_write Depth write on, which only counts with the depth test on.
  * @param cull_mode An R_CULL value.
  * @param blend_mode An R_BLEND value.
  * @return The pipeline, or NULL when the state is out of range or the device refused it.
  */
-static SDL_GPUGraphicsPipeline *get_pipeline(bool depth_test, bool depth_write, uint32_t cull_mode,
+static SDL_GPUGraphicsPipeline *get_pipeline(FragVariant variant, bool depth_test, bool depth_write, uint32_t cull_mode,
                                              uint32_t blend_mode) {
     const uint32_t dt = depth_test ? 1u : 0u;
-    const uint32_t dw = depth_write ? 1u : 0u;
-    if (cull_mode > R_CULL_BACK || blend_mode > R_BLEND_SCREEN)
+    const uint32_t dw = depth_test && depth_write ? 1u : 0u;
+    if ((unsigned)variant >= FRAG_VARIANTS || cull_mode > R_CULL_BACK || blend_mode > R_BLEND_SCREEN)
         return NULL;
     const uint32_t kind = sample_kind(target_msaa);
-    if (pipelines[kind][dt][dw][cull_mode][blend_mode])
-        return pipelines[kind][dt][dw][cull_mode][blend_mode];
-    if (!device || !vertex_shader || !fragment_shader)
+    if (pipelines[kind][variant][dt][dw][cull_mode][blend_mode])
+        return pipelines[kind][variant][dt][dw][cull_mode][blend_mode];
+    if (!device || !vertex_shader || !fragment_shaders[variant])
         return NULL;
     const SDL_GPUVertexBufferDescription buffer_description = {
         .slot = 0, .pitch = sizeof(R_Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX};
@@ -671,7 +700,7 @@ static SDL_GPUGraphicsPipeline *get_pipeline(bool depth_test, bool depth_write, 
                                             .blend_state = blend_state_of(blend_mode)};
     const SDL_GPUGraphicsPipelineCreateInfo info = {
         .vertex_shader = vertex_shader,
-        .fragment_shader = fragment_shader,
+        .fragment_shader = fragment_shaders[variant],
         .vertex_input_state = {.vertex_buffer_descriptions = &buffer_description,
                                .num_vertex_buffers = 1,
                                .vertex_attributes = attributes,
@@ -683,7 +712,7 @@ static SDL_GPUGraphicsPipeline *get_pipeline(bool depth_test, bool depth_write, 
         .depth_stencil_state = {.compare_op = Sys_IfaceFault("video") ? SDL_GPU_COMPAREOP_GREATER
                                                                       : SDL_GPU_COMPAREOP_LESS,
                                 .enable_depth_test = depth_test,
-                                .enable_depth_write = depth_write},
+                                .enable_depth_write = dw != 0},
         .multisample_state = {.sample_count = sample_count_enum(target_msaa)},
         .target_info = {.color_target_descriptions = &target,
                         .num_color_targets = 1,
@@ -710,7 +739,7 @@ static SDL_GPUGraphicsPipeline *get_pipeline(bool depth_test, bool depth_write, 
                        (unsigned long long)(took_ns / 1000000u), (unsigned long long)(pipeline_ns_total / 1000000u));
         Sys_Log(note);
     }
-    pipelines[kind][dt][dw][cull_mode][blend_mode] = pipeline;
+    pipelines[kind][variant][dt][dw][cull_mode][blend_mode] = pipeline;
     return pipeline;
 }
 
@@ -867,17 +896,27 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
                        ? SDL_GPU_TEXTUREFORMAT_D32_FLOAT
                        : SDL_GPU_TEXTUREFORMAT_D24_UNORM;
     vertex_shader = create_shader(triangle_vert, sizeof(triangle_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1);
-    fragment_shader = create_shader(triangle_frag, sizeof(triangle_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, 2);
-    if (!vertex_shader || !fragment_shader) {
+    fragment_shaders[FRAG_FULL] = create_shader(triangle_frag, sizeof(triangle_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, 2);
+    fragment_shaders[FRAG_PLAIN] =
+        create_shader(triangle_plain_frag, sizeof(triangle_plain_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, 2);
+    fragment_shaders[FRAG_GLYPH] =
+        create_shader(triangle_glyph_frag, sizeof(triangle_glyph_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, 2);
+    fragment_shaders[FRAG_LIT] =
+        create_shader(triangle_lit_frag, sizeof(triangle_lit_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, 2);
+    bool shaders_ready = vertex_shader != NULL;
+    for (size_t v = 0; v < FRAG_VARIANTS; ++v)
+        shaders_ready = shaders_ready && fragment_shaders[v] != NULL;
+    if (!shaders_ready) {
         (void)Sys_VideoFail("create mesh shaders");
         if (vertex_shader) {
             SDL_ReleaseGPUShader(device, vertex_shader);
             vertex_shader = NULL;
         }
-        if (fragment_shader) {
-            SDL_ReleaseGPUShader(device, fragment_shader);
-            fragment_shader = NULL;
-        }
+        for (size_t v = 0; v < FRAG_VARIANTS; ++v)
+            if (fragment_shaders[v]) {
+                SDL_ReleaseGPUShader(device, fragment_shaders[v]);
+                fragment_shaders[v] = NULL;
+            }
         return false;
     }
     /* The world seal is an addition: a device that refuses its shaders or sampler draws every frame unsealed. */
@@ -892,8 +931,9 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     seal_sampler = SDL_CreateGPUSampler(device, &point);
     if (!seal_vertex_shader || !seal_fragment_shader || !seal_sampler)
         Sys_Log("video: the world seal shaders were refused, frames draw unsealed");
-    if (!get_pipeline(true, true, R_CULL_NONE, R_BLEND_NONE) || !get_pipeline(true, false, R_CULL_NONE, R_BLEND_ALPHA) ||
-        !get_pipeline(false, false, R_CULL_NONE, R_BLEND_ALPHA))
+    if (!get_pipeline(FRAG_PLAIN, true, true, R_CULL_NONE, R_BLEND_NONE) ||
+        !get_pipeline(FRAG_PLAIN, true, false, R_CULL_NONE, R_BLEND_ALPHA) ||
+        !get_pipeline(FRAG_PLAIN, false, false, R_CULL_NONE, R_BLEND_ALPHA))
         return false;
     if (!create_default_white())
         return false;
@@ -1265,8 +1305,10 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
                 const R_Material *material = &mesh->materials[batch->material_index];
                 const R_DrawState state = p_desc->draw_state_count > 0 ? p_desc->draw_states[batch->draw_state_index]
                                                                        : R_DrawStateFromMaterial(material);
+                const bool volumetric = p_desc->fog.enabled && p_desc->fog.mode == R_FOG_VOLUMETRIC;
+                const FragVariant variant = fragment_variant_of(&state, light_set != NULL, casters_used, volumetric);
                 SDL_GPUGraphicsPipeline *pipeline =
-                    get_pipeline(state.depth_test, state.depth_write, state.cull_mode, state.blend_mode);
+                    get_pipeline(variant, state.depth_test, state.depth_write, state.cull_mode, state.blend_mode);
                 if (!pipeline) {
                     SDL_EndGPURenderPass(pass);
                     return submit_after_acquire_failed(buffer, "select material pipeline");
@@ -1788,16 +1830,18 @@ static void gpu_close(void) {
         if (default_white)
             SDL_ReleaseGPUTexture(device, default_white);
         for (size_t k = 0; k < kSampleKinds; ++k)
-            for (size_t dt = 0; dt < 2; ++dt)
-                for (size_t dw = 0; dw < 2; ++dw)
-                    for (size_t c = 0; c < 3; ++c)
-                        for (size_t b = 0; b < kBlendModes; ++b)
-                            if (pipelines[k][dt][dw][c][b])
-                                SDL_ReleaseGPUGraphicsPipeline(device, pipelines[k][dt][dw][c][b]);
+            for (size_t v = 0; v < FRAG_VARIANTS; ++v)
+                for (size_t dt = 0; dt < 2; ++dt)
+                    for (size_t dw = 0; dw < 2; ++dw)
+                        for (size_t c = 0; c < 3; ++c)
+                            for (size_t b = 0; b < kBlendModes; ++b)
+                                if (pipelines[k][v][dt][dw][c][b])
+                                    SDL_ReleaseGPUGraphicsPipeline(device, pipelines[k][v][dt][dw][c][b]);
         if (vertex_shader)
             SDL_ReleaseGPUShader(device, vertex_shader);
-        if (fragment_shader)
-            SDL_ReleaseGPUShader(device, fragment_shader);
+        for (size_t v = 0; v < FRAG_VARIANTS; ++v)
+            if (fragment_shaders[v])
+                SDL_ReleaseGPUShader(device, fragment_shaders[v]);
         for (size_t u = 0; u < 3; ++u)
             for (size_t v = 0; v < 3; ++v)
                 for (size_t filter = 0; filter < 2; ++filter)
@@ -1812,7 +1856,7 @@ static void gpu_close(void) {
     device = NULL;
     window = NULL;
     vertex_shader = NULL;
-    fragment_shader = NULL;
+    memset((void *)fragment_shaders, 0, sizeof(fragment_shaders));
     default_white = NULL;
     memset((void *)pipelines, 0, sizeof(pipelines));
     memset(samplers, 0, sizeof(samplers));

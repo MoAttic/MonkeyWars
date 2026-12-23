@@ -23,6 +23,8 @@ struct PositionKey {
     f32 pad;
     f32 time;
 };
+/* 5 f32 words: x, y, z, pad, time = 20 bytes. */
+_Static_assert(sizeof(struct PositionKey) == 20, "position key record");
 
 struct TrackResourceEntry;
 typedef struct TrackResourceEntry TrackResourceEntry;

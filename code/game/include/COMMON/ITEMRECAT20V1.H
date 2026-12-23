@@ -34,6 +34,8 @@ struct StridedTable {
     s32 count;
     char data[1];
 };
+/* Reader stride: two s32 header words (8) then data at 8. The 1 byte data member rounds the size to 12. */
+_Static_assert(sizeof(struct StridedTable) == 12, "strided table record");
 
 struct FftTables;
 typedef struct FftTables FftTables;
@@ -58,6 +60,8 @@ struct PortalLinkAvailabilityView {
     char pad0[0x4];
     u8 available;
 };
+/* Reader stride: 4 byte lead plus the available byte at 4 = 5 bytes, alignment 1. */
+_Static_assert(sizeof(struct PortalLinkAvailabilityView) == 5, "portal link availability record");
 
 struct BreakableDamageScaleView;
 struct BreakableDamageScaleView {
@@ -466,6 +470,8 @@ struct ResourceManagerState {
     s32 active;
     s32 count;
 };
+/* Two s32 words = 8 bytes. */
+_Static_assert(sizeof(struct ResourceManagerState) == 8, "resource manager state record");
 
 struct Arg1Struct;
 typedef struct Arg1Struct Arg1Struct;
@@ -474,7 +480,6 @@ struct Arg1Struct;
 struct Arg1Struct {
     char pad0[0x1C];
     s32 player;
-    char pad1[0x20 - 0x1C - 4];
     s32 controller;
 };
 
@@ -508,6 +513,8 @@ struct IntPair {
     int first;
     int second;
 };
+/* Two 4 byte words = 8 bytes. */
+_Static_assert(sizeof(struct IntPair) == 8, "int pair record");
 
 struct ViewPositionZView;
 struct ViewPositionZView {
@@ -1262,6 +1269,8 @@ struct ActorAnimationEventTable {
     int entryCount;
     u8 records[0]; /* Variable-stride model/event records follow the two-word header. */
 };
+/* Two int header words = 8 bytes, the zero length records member adds none. */
+_Static_assert(sizeof(struct ActorAnimationEventTable) == 8, "actor animation event table header");
 
 
 struct PortalLinkAvailabilityView;
@@ -1366,13 +1375,9 @@ typedef struct ActorInstanceHeader ActorInstanceHeader;
 struct DamagePacketWords;
 struct DamagePacketWords {
     void *source;
-    char pad0[0x4 - 0x0 - sizeof(s32)];
     s32 damage;
-    char pad4[0x8 - 0x4 - sizeof(s32)];
     s32 radiusBits;
-    char pad8[0xC - 0x8 - sizeof(s32)];
     s32 damageFlags;
-    char padC[0x10 - 0xC - sizeof(s32)];
     void *shield;
 };
 
@@ -1582,6 +1587,9 @@ struct Table {
     s32 count;
     s32 deltas[1];
 };
+/* Reader stride: two s32 header words then deltas at 8 = 12 bytes. The packed rumble tables
+   (layout_rumble_labels 22, layout_rumble_keys 4) are the element widths behind deltas. */
+_Static_assert(sizeof(struct Table) == 12, "table header record");
 
 struct Request;
 struct Request {
@@ -1862,7 +1870,6 @@ struct BoneRotationTrackView {
 #line 2082
     /* The sample indices follow the four host pointers. */
     s32 rotationFirst;
-    char pad10[0x14 - 0x10 - sizeof(s32)];
     s32 rotationNext;
     s32 translationFirst;
     s32 translationNext;
@@ -2236,9 +2243,12 @@ struct AttachmentEventTableView;
 struct AttachmentEventTableView {
     char pad0[0x4];
     s32 entryCount;
-    char pad4[0x8 - 0x4 - sizeof(s32)];
     char entries;
 };
+/* Layout: lead 4 bytes, entryCount at 4, zero length gap, entries at 8, 9 bytes rounded to 12. */
+_Static_assert(sizeof(struct AttachmentEventTableView) == 12, "attachment event table record");
+_Static_assert(__builtin_offsetof(struct AttachmentEventTableView, entryCount) == 4, "attachment event table record");
+_Static_assert(__builtin_offsetof(struct AttachmentEventTableView, entries) == 8, "attachment event table record");
 
 
 

@@ -243,6 +243,8 @@ struct CollisionQuery;
 struct CollisionQuery {
     s32 w[7];
 };
+/* inst_cart_layouts.c REC "4 4 4 4 4 4 4": seven 4 byte words = 28 bytes. */
+_Static_assert(sizeof(struct CollisionQuery) == 28, "collision query record");
 
 
 struct ResourceKeyView;

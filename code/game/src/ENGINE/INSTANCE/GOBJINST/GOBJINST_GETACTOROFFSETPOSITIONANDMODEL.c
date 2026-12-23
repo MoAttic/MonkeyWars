@@ -188,12 +188,11 @@ void Gobjinst_UpdateActorController(LevelActor *base) {
 
 /** Set or clear status bit two according to the supplied boolean. */
 void Gobjinst_SetAttachmentEffectBitTwo(void *object, int enabled) {
-    ActorEffectFlagsView *object_record = object;
-    unsigned int *flags = &object_record->effectFlags;
+    LevelActor *actor = object;
     if (enabled) {
-        *flags |= 2;
+        actor->renderFlags |= 2;
     } else {
-        *flags &= ~2U;
+        actor->renderFlags &= ~2;
     }
 }
 

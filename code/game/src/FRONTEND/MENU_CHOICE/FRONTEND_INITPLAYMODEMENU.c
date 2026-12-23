@@ -31,7 +31,7 @@ extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern void Stage_StartConfiguredMatch(void);
 
 
-/* g_playerSettings_Achieve is the hub's SlotSelectionPlayerConfig array: eight 0x96-byte records at Game+0xD0.
+/* g_playerSettings_Achieve is the hub's player settings array: eight 0x96-byte records at Game+0xD0.
    This unit reaches them only as settings->playerSettings and declares nothing here. */
 
 extern void Player_InitializeProfile(char *);
@@ -166,7 +166,7 @@ static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int l
             struct Model *model;
             for (w = 0; w < WEAPON_COUNT; w++) {
                 human->weapons[w] = 0;
-                human->pad62[w] = 0;
+                human->loadout[w] = 0;
             }
             model = Scene_FindActorDefinition(&g_world, 11, human->character);
             if (model != 0) {
@@ -174,7 +174,7 @@ static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int l
                     const s32 weapon = Weapon_IndexOfModelId(model->slots[w]);
                     if (weapon >= 0) {
                         human->weapons[weapon] = 1;
-                        human->pad62[weapon] = (char)w;
+                        human->loadout[weapon] = (u8)w;
                     }
                 }
             }

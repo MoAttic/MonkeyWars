@@ -8,6 +8,7 @@
 #include "TYPES.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "MENU/MENU_BUILD_STATE.H"
+#include "COMMON/MENU_ITEM_METRICS.H"
 
 /* Chooses a text style, updates its colours and scale, then draws the text. */
 /* The values Menu_DrawStyledMenuText loads by address:
@@ -42,7 +43,7 @@ void OnScreen_SetupFillMode(void);
 
 /* unable to generate initializer: unknown type */
 
-void Menu_DrawStyledMenuText(MenuBuildEntry *option, StyledMenuTextEntryView *entry, void *unusedDirection, MenuBuildState *menu, void *text, s32 forceTileMode) {
+void Menu_DrawStyledMenuText(MenuBuildEntry *option, CItemInfo *entry, void *unusedDirection, MenuBuildState *menu, void *text, s32 forceTileMode) {
     f32 colorScale;
     s32 scaledRed;
     s32 scaledGreen;
@@ -125,7 +126,7 @@ block_5:
         }
         g_multiplayerItemRenderState = renderMode;
     }
-    if (entry->index == menu->selected) {
+    if (entry->entryIndex == menu->selected) {
         colorScale = 1.25f;
     } else if (!(option->flags & 0x01000000)) {
         colorScale = 0.25f;
@@ -161,7 +162,7 @@ block_5:
     if (shadowOffset != 0) {
         shadowOffset = fontInfo->shadowOffset;
     }
-    Onscrn_DrawText(text, entry->x, entry->y, (s32) (menu->openA * (menu->openB * 255.0f)), 0, (s32) shadowOffset, 1.0f, 1.0f);
+    Onscrn_DrawText(text, entry->left, entry->m_Top,(s32) (menu->openA * (menu->openB * 255.0f)), 0, (s32) shadowOffset, 1.0f, 1.0f);
 }
 
 void Menu_DrawMenuOptionSprite(MenuBuildEntry *option, MenuOptionBox *box, void *dir, MenuBuildState *fadeState) {

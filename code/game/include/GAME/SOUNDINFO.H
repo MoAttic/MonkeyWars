@@ -66,16 +66,6 @@ typedef struct AnimTrack {
 /* sizeof = 0x18 pad + 4 length + 4 rate = 0x20. Reader Polytrak2_SampleRotationTrack reads length at 0x18 and rate at 0x1C. */
 _Static_assert(sizeof(AnimTrack) == 0x20, "animation track record");
 _Static_assert(offsetof(AnimTrack, length) == 0x18 && offsetof(AnimTrack, rate) == 0x1C, "animation track record");
-typedef struct AnimRef {
-    /* 0x00 */ char pad0[4];
-    /* 0x04 */ u16 id;
-    /* 0x06 */ u16 frame;
-    /* 0x08 */ u16 count;
-    /* 0x0A */ u8 flags[2];
-    /* 0x0C */ u32 span;
-    void *data;
-#line 66
-} AnimRef;
 typedef struct AnimKeyEntry {
     s16 position, rotation;
 } AnimKeyEntry;
@@ -94,12 +84,6 @@ typedef struct KeyIndex {
     /* 0x0A */ s16 rotation;
 } KeyIndex;
 _Static_assert(sizeof(KeyIndex) == 12, "pack record");
-typedef struct PoseTable {
-    s32 stride;
-    char pad4[4];
-    s16 pad8[2];
-    s16 value[4];
-} PoseTable;
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

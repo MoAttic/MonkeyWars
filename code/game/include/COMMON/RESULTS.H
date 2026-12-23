@@ -6,38 +6,22 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
 #include <stddef.h>
-struct Results;
-typedef struct Results Results;
-
-
-struct Results;
-struct Results {
-    char pad0[0x144];
-    void *nodes[512];
-#line 33
-    s32 count;
-};
 
 
 
 
 extern float g_effectDefaultUpperBound;
 
-struct ActorPoolFreeListView;
 
 
 struct SceneEffect;
 typedef struct SceneEffect SceneEffect;
 
 
-struct VisibleEffectNodeLinks;
-typedef struct VisibleEffectNodeLinks VisibleEffectNodeLinks;
-
-struct VisibleEffectNodeLinks;
 
 
 
-struct VisibleEffectPoolView;
+
 
 
 struct SceneEffect;
@@ -79,7 +63,6 @@ struct SceneEffect {
     s32 boundsState;
     f32 height;
     u16 flags;
-    char pad19E[2];
     f32 scaleTime;
     f32 frameDelta;
     char lights[24];
@@ -143,7 +126,6 @@ struct EffectSlot {
     s32 boundsState;
     f32 height;
     u16 flags;
-    char pad19E[2];
     f32 scaleTime;
     f32 frameDelta;
     char lights[24];
@@ -189,8 +171,6 @@ struct EffectPoolNode {
 
 
 
-struct ActorPoolFreeListView;
-typedef struct ActorPoolFreeListView ActorPoolFreeListView;
 
 
 
@@ -201,8 +181,6 @@ struct EffectSlotPool;
 typedef struct EffectSlotPool EffectSlotPool;
 
 
-struct VisibleEffectPoolView;
-typedef struct VisibleEffectPoolView VisibleEffectPoolView;
 
 /* Resident resource chunks have two count/stride words followed by byte payload. */
 typedef struct ResidentDataChunk {

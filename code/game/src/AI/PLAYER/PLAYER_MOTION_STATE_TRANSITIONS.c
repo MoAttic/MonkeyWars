@@ -11,36 +11,6 @@
 #include "GFX/TEXT/PLAYER_CAMERA_CALLBACK.H"
 
 
-/* Initialises an object: clears the words at 0x8, 0x9C, 0xA4, 0xA8, 0xB4 and 0xB8, sets the words at
-   0x0 and 0x4 to -1, writes the two constants at k_playerRecordDefaultPair into the floats at 0xAC and 0xB0, the two
-   at k_playerRecordDefaultVectorValues into the floats at 0x90, 0x94 and 0x98 (the first of them twice) and k_playerRecordDefaultScalar into
-   the float at 0xA0. */
-
-
-void Player_InitRecordDefaults(void *record) {
-    PlayerRecordDefaultsView *obj = record;
-    float f1 = k_playerRecordDefaultPair;
-    float f2 = *(float *)((char *)&k_playerRecordDefaultPair + 4);
-    float f0 = k_playerRecordDefaultVectorValues;
-    float f3 = *(float *)((char *)&k_playerRecordDefaultVectorValues + 4);
-    float f4 = k_playerRecordDefaultScalar;
-
-    obj->reservedStateOne = 0;
-    obj->resetState = 0;
-    obj->reservedStateTwo = 0;
-    obj->secondKey = -1;
-    obj->firstKey = -1;
-    obj->reservedState = 0;
-    obj->vectorState = 0;
-    obj->scalarState = 0;
-    obj->defaultFirstFloat = f1;
-    obj->defaultSecondFloat = f2;
-    obj->initialVectorX = f0;
-    obj->initialVectorY = f3;
-    obj->initialVectorZ = f0;
-    obj->scalarValue = f4;
-}
-
 s32 Playerai_TryEnterMotionFlagState(void *player, void *bodyActor) {
     s16 state = ((SharedPlayer *)player)->actionState;
     s32 blocked;

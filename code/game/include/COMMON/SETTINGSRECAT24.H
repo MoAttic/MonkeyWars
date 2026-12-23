@@ -42,7 +42,6 @@ struct ResourceBank {
 struct MatchScoreScreen {
     s32 transition[7];
     s32 active;
-    char pad20[0xC0];
     void *window;
 #line 85
     s32 buttonAddress;

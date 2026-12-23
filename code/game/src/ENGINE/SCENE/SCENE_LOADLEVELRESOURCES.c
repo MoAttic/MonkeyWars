@@ -29,12 +29,9 @@ extern CNavData g_navigationGraph;
 #include "COMMON/SCENE_RESOURCE_STATE.H"
 #include "SCENE/SHARED_S2.H"
 #include "SCENE/SHAREDRECAT91.H"
-#include "SCENE/SHAREDRECAT98.H"
 #include "SCENE/SHAREDRECAT94.H"
 #include "SCENE/SHARED_S6.H"
 #include "SCENE/SHAREDRECAT14.H"
-#include "SCENE/SHAREDRECAT10V2.H"
-#include "SCENE/SHAREDRECAT8V1.H"
 #include "SCENE/SHAREDRECAT28V1.H"
 #include "COMMON/OUTPUT.H"
 #include "COMMON/NAVIGATION_NODE_AND_ROUTE_VIEWS.H"
@@ -352,7 +349,7 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
                 Nav_ResetPlayerState(((s32 *)(playerActor->aiController)));
 #line 329
             }
-            if ((((struct SceneSpecialActorModeView *)(&g_matchRoundCounters))->statusBarsEnabled) != 0) {
+            if (g_matchRoundCounters.enabled != 0) {
                 playerHudProfile = ((void *)(playerActor->record));
 #line 332
                 statusBarKind = (((struct SceneStatusBarModeView *)(playerHudProfile))->statusBarMode);
@@ -536,7 +533,7 @@ scene_size_done:
     (((world->levelInfo)) = (void *)(((uintptr_t)(*(void **)levelInfoHandle))));
 #line 482
     Scene_LoadSceneLight(table);
-    g_geometryFogEffectEnabled = ((u8) ((((struct SceneResourceFlagsView *)((world->levelInfo))))->flags) >> 2) & 1;
+    g_geometryFogEffectEnabled = ((u8) ((((struct CROMLevel_t *)((world->levelInfo))))->flags) >> 2) & 1;
     {
         /* The navigation sections are served from the native heap, unpacked once per node: the guest unpack entry is not run. */
         navigationPointsHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_POINTS, table, &CResource_UnpackRequest, &g_levelNavigationResourceNames);
@@ -576,9 +573,9 @@ scene_size_done:
 #line 520
     skyLayerTable = ((void *)(*(void **)skyLayersHandle));
 #line 521
-    (((world->resources.skyLayerEntries)) = ((void *) (&((struct ScenePackedResourceTableView *)skyLayerTable)->address8)));
+    (((world->resources.skyLayerEntries)) = ((void *) (((struct StridedTable *)skyLayerTable)->data)));
 #line 522
-    (world->resources.skyLayerCount) = (s32) (((struct ScenePackedResourceTableView *)(skyLayerTable))->count);
+    (world->resources.skyLayerCount) = (s32) (((struct StridedTable *)(skyLayerTable))->count);
     (world->mode) = 1;
     (((world->actors)) = (void *)(0));
 #line 525

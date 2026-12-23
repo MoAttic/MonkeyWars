@@ -42,22 +42,6 @@ struct Shared_PoseFlags {
     s32 blend;
     s32 mode;
 };
-typedef struct Shared_FrameProfile Shared_FrameProfile;
-/* The guest lays a u64 on 4 bytes, so the record is 44 bytes: pack 4 keeps it so on 64 bit. */
-#pragma pack(push, 4)
-struct Shared_FrameProfile {
-    u64 start;
-    u32 unknown08[2];
-    s32 frame;
-    s32 prevCount;
-    s32 count;
-    u32 reservedWord;
-    f32 prev;
-    f32 cur;
-    f32 avg;
-};
-#pragma pack(pop)
-
 typedef f32 PoseMatrix[4][4];
 typedef void (*PoseCallback)(PoseMatrix, Shared_PoseContext *);
 
@@ -66,7 +50,6 @@ extern char g_actorRotationBlendAndResourceTuning;
 
 extern s32 g_gameFrameCounter;
 extern s32 g_lightingBufferIndex;
-extern Shared_FrameProfile g_actorPoseTiming;
 
 
 
@@ -81,8 +64,8 @@ struct Anim;
 extern void Gastate_SwitchRequestedAnimation(struct Anim *anim, uintptr_t table, s32 key, s32 blend, s32 *switched, struct Anim *previous);
 struct PolytrakScalarSampleMetadata;
 extern void Gastate_PrepareAnimationFrames(struct PolytrakScalarSampleMetadata *state, AnimInfo *frames);
-extern void Gastate_ReleaseAnimationResource(Shared_AnimState *);
-extern s32 Gastate_IsAnimationResourceRetained(Shared_AnimState *);
+extern void Gastate_ReleaseAnimationResource(struct Anim *);
+extern s32 Gastate_IsAnimationResourceRetained(struct Anim *);
 extern void Ghot_DispatchAttachmentEffects(u8 *, s32, PoseMatrix *, LevelActor *, void *);
 extern void Graphu64_MultiplyAffineMatrices(PoseMatrix, PoseMatrix, PoseMatrix);
 extern void Graphu64_ConvertMatrixToFloat(PoseMatrix, u8 *);
@@ -306,8 +289,8 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
     CVector3 scale;
     SharedPlayer *world;
     void **mem;
-    Shared_AnimState *animA;
-    Shared_AnimState *animB;
+    struct Anim *animA;
+    struct Anim *animB;
     s32 id0;
     s32 id1;
     s32 id2;
@@ -352,12 +335,12 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
     mem = Cache_RequestResource(0, actor->resourceKey, actor->resourceKey, ((actor->stateE6 * 4) + 15) & ~7, 4, 0, 0, &g_actorRotationBlendAndResourceTuning + 4, 0);
     skip = ret;
     if (mem != 0) {
-        animA = (Shared_AnimState *)&actor->currentTrack;
-        animB = (Shared_AnimState *)&actor->previousTrack;
-        Gastate_SwitchRequestedAnimation((struct Anim *)animA, (uintptr_t)*mem, actor->resourceKey, 0, 0, 0);
+        animA = &actor->currentTrack;
+        animB = &actor->previousTrack;
+        Gastate_SwitchRequestedAnimation(animA, (uintptr_t)*mem, actor->resourceKey, 0, 0, 0);
         if (Gastate_IsAnimationResourceRetained(animA)) {
             if (actor->flags & 0x400) {
-                Gastate_SwitchRequestedAnimation((struct Anim *)animB, (uintptr_t)*mem, actor->resourceKey, 0, 0, 0);
+                Gastate_SwitchRequestedAnimation(animB, (uintptr_t)*mem, actor->resourceKey, 0, 0, 0);
                 f.blend = Gastate_IsAnimationResourceRetained(animB);
             } else {
                 f.blend = 0;
@@ -374,8 +357,8 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
             ((ctx.animB) = (animB));
 #line 324
             f.frame = (!isRoot || isKind9) && !skip;
-            Gastate_PrepareAnimationFrames((struct PolytrakScalarSampleMetadata *)(Shared_AnimState *)&actor->currentTrack, &tracks[0]);
-            Gastate_PrepareAnimationFrames((struct PolytrakScalarSampleMetadata *)(Shared_AnimState *)&actor->previousTrack, &tracks[1]);
+            Gastate_PrepareAnimationFrames((struct PolytrakScalarSampleMetadata *)&actor->currentTrack, &tracks[0]);
+            Gastate_PrepareAnimationFrames((struct PolytrakScalarSampleMetadata *)&actor->previousTrack, &tracks[1]);
             kind = ((Shared_PoseModel *)(actor->definition))->kind;
 #line 328
             scaled = 0;
@@ -406,7 +389,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                     f.frame = 0;
                 }
             }
-            if (!Cinema_IsSequenceInWindow() && ((animA->activeFlag == 0 && animB->activeFlag == 0) || kind == 1)) {
+            if (!Cinema_IsSequenceInWindow() && ((animA->active == 0 && animB->active == 0) || kind == 1)) {
                 f.mode = 0;
             } else {
                 f.mode = 1;

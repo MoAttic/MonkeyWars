@@ -72,11 +72,8 @@ extern f32 g_menuPanelOpenRate, g_menuPanelOpenLimit, g_menuPanelCloseRate;
 typedef s32 (*PakMenuHold)(MenuBuildState *menu, void *context);
 typedef void (*PakEntryUpdate)(MenuBuildEntry *entry, MenuBuildState *menu, void *context);
 typedef s32 (*PakEntryConfirm)(MenuBuildEntry *entry, MenuBuildState *menu, void *context);
-typedef struct PakInput {
-    u8 pad0[0xB0];
-    s32 buttons; /* 0xB0 */
-} PakInput;
 s32 Menu_UpdateMenuEntries(MenuBuildState *menu, void *context) {
+    struct ControllerProfile *input = menu->input;
     s32 closeRequested = 0;
     MenuBuildEntry *entry;
     s32 i;
@@ -149,7 +146,7 @@ s32 Menu_UpdateMenuEntries(MenuBuildState *menu, void *context) {
     }
     allowRepeat = 1;
     if (entry->type == 2) {
-        buttons = ((PakInput *)(menu->input))->buttons;
+        buttons = input->buttons;
         if (buttons & 0x20202) {
             allowRepeat = 0;
             entry->selection -= 2;
@@ -165,29 +162,29 @@ s32 Menu_UpdateMenuEntries(MenuBuildState *menu, void *context) {
         }
     }
     if (selectionFlags == 0) {
-        if (Control_IsLeftPressed(((PakInput *)(menu->input))) != 0) {
+        if (Control_IsLeftPressed(input) != 0) {
             Menu_MoveMenuCursor(menu, 16);
         }
-        if (Control_IsRightPressed(((PakInput *)(menu->input))) != 0) {
+        if (Control_IsRightPressed(input) != 0) {
             Menu_MoveMenuCursor(menu, 17);
         }
-    } else if (((PakInput *)(menu->input))->buttons & 0x60303) {
+    } else if (input->buttons & 0x60303) {
         allowRepeat = 0;
     }
     if (allowRepeat != 0) {
-        if (Control_IsNavUp(((PakInput *)(menu->input))) != 0) {
+        if (Control_IsNavUp(input) != 0) {
             Menu_MoveMenuCursor(menu, 18);
         }
-        if (Control_IsNavDown(((PakInput *)(menu->input))) != 0) {
+        if (Control_IsNavDown(input) != 0) {
             Menu_MoveMenuCursor(menu, 19);
         }
     }
     if (menu->state != 2) {
         return 0;
     }
-    if (Control_IsAButtonPressed(((PakInput *)(menu->input))) != 0 ||
-        (Control_IsLeftPressed(((PakInput *)(menu->input))) != 0 && selectionFlags != 0) ||
-        (Control_IsRightPressed(((PakInput *)(menu->input))) != 0 && selectionFlags != 0)) {
+    if (Control_IsAButtonPressed(input) != 0 ||
+        (Control_IsLeftPressed(input) != 0 && selectionFlags != 0) ||
+        (Control_IsRightPressed(input) != 0 && selectionFlags != 0)) {
         confirm = ((PakEntryConfirm)(((MenuBuildItem *)(entry->definition))->initialize));
         if (confirm != 0 && confirm(entry, menu, context) == 0) {
             return 0;

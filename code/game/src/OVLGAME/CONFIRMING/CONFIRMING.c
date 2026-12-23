@@ -3,7 +3,7 @@
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/ITEMRECAT20V1.H"
-#include "OVLGAME/MENU_CONTROLLER_SELECTION_VIEW.H"
+#include "COMMON/SHARED_MENUSELECTION.H"
 #include "OVLGAME/SHAREDRECAT224.H"
 #include "TYPES.H"
 #include "COMMON/TRIPLE.H"
@@ -131,7 +131,7 @@ extern unsigned int Control_IsAButtonPressed(struct ControllerProfile *profile);
 
 
 
-void Confirming_SelectConfirmingController(MenuControllerSelectionView *menuOwner) {
+void Confirming_SelectConfirmingController(Shared_MenuInput *menuOwner) {
     Shared_PlayerSettingsRecord *settings;
     s32 *profile;
     s32 i;
@@ -146,7 +146,7 @@ void Confirming_SelectConfirmingController(MenuControllerSelectionView *menuOwne
         if (Control_IsAButtonPressed(profile) != 0) {
             settings->enabled = 1;
             settings->slot = i;
-            ((menuOwner->controllerProfile) = (profile));
+            menuOwner->buttons = profile;
 #line 146
             break;
         }

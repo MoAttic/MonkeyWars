@@ -250,32 +250,6 @@ void Action_RaiseMotionSpeed(void *unused, char *object, float value) {
     }
 }
 
-/** Report whether the actor on the given cell is within the scaled trigger distance. */
-
-
-
-
-int Action_TestScaledTriggerRange(ActorTriggerRangeView *actor, Cell *cell, float scale) {
-    if (actor->always == 1) {
-        return 1;
-    }
-    if (actor->x == (signed char)cell->pos && actor->y == (signed char)cell->pos) {
-        if (cell->open != 0 && !(actor->flags & 0x400)) {
-            return 1;
-        }
-        if (actor->level < 3 && (actor->flags & 0x400)) {
-            if (actor->altLevel * scale <= actor->altRange) {
-                return 1;
-            }
-            return 0;
-        }
-        if (actor->level * scale <= actor->range) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

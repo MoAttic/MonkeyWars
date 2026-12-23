@@ -27,18 +27,18 @@ extern s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType
 
 
 void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
-    MarkerActor *actor=object;
-    MarkerNode *node;
+    LevelActor *actor=object;
+    SharedPlayer *node;
     s32 red, alpha;
-    node=((MarkerNode *)(actor->node));
+    node=actor->behavior.previousModel;
 #line 33
-    if(node->active) {
+    if(node->markerState) {
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)node, R_INTERP_MARKER, 2, 0,
-                                        (uintptr_t)&node->matrices[g_lightingBufferIndex],
-                                        &node->matrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
+                                        (uintptr_t)&node->beams[g_lightingBufferIndex],
+                                        &node->beams[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
         Effect_Begin();
         Effect_SetOwner((uint64_t)(uintptr_t)node);
-        Effect_SetModelview(&node->matrices[g_lightingBufferIndex]);
+        Effect_SetModelview(&node->beams[g_lightingBufferIndex]);
         Effect_SetBlend(R_BLEND_ALPHA);
         Effect_SetZbuffer(true);
         Effect_SetVertexColor(true);
@@ -86,11 +86,11 @@ void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
         g_weaponRedMarkerVertices[3].a=alpha;
         static const uint16_t indices[] = {0, 1, 2, 1, 2, 3};
         Effect_Check(Effect_DrawTriangles(g_weaponRedMarkerVertices, 4, indices, 6));
-        if(node->extra) {
+        if(node->aimTarget) {
             R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)node, R_INTERP_MARKER, 3, 0,
-                                            (uintptr_t)&node->extraMatrices[g_lightingBufferIndex],
-                                            &node->extraMatrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-            Fx_DrawRedParticleQuad(((const void *)(&node->extraMatrices[g_lightingBufferIndex])));
+                                            (uintptr_t)&node->dots[g_lightingBufferIndex],
+                                            &node->dots[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
+            Fx_DrawRedParticleQuad(((const void *)(&node->dots[g_lightingBufferIndex])));
         }
     }
 }
@@ -163,13 +163,13 @@ s32 Weaponai_FindNextUsableWeapon(void *player)
     return 0;
 }
 
-s32 Weaponai_NextAvailableWeapon(ObjectWeaponsNextAvailableWeapon *player) {
+s32 Weaponai_NextAvailableWeapon(SharedPlayer *player) {
     s32 value;
     s32 number;
     s32 index;
     s32 result;
 
-    value = player->values[player->selected * 2];
+    value = player->slots[player->selectedWeapon].category;
     if (value < 0) {
         value = 0;
     }
@@ -179,7 +179,7 @@ s32 Weaponai_NextAvailableWeapon(ObjectWeaponsNextAvailableWeapon *player) {
     value++;
     while (value < 8) {
         number = 0;
-        while ((number < 22) && (value != player->values[number * 2])) {
+        while ((number < 22) && (value != player->slots[number].category)) {
             number++;
         }
         if ((number < 22) && (Playerai_PlayerHasAmmoForWeapon(player, number) != 0)) {
@@ -187,11 +187,11 @@ s32 Weaponai_NextAvailableWeapon(ObjectWeaponsNextAvailableWeapon *player) {
         }
         value++;
     }
-    value = player->values[player->selected * 2];
+    value = player->slots[player->selectedWeapon].category;
     number = 1;
     while (number < value) {
         index = 0;
-        while ((index < 22) && (number != player->values[index * 2])) {
+        while ((index < 22) && (number != player->slots[index].category)) {
             index++;
         }
         if ((index < 22) && (Playerai_PlayerHasAmmoForWeapon(player, index) != 0)) {
@@ -200,7 +200,7 @@ s32 Weaponai_NextAvailableWeapon(ObjectWeaponsNextAvailableWeapon *player) {
         number++;
     }
     G_SoundFlat(3405);
-    result = player->selected;
+    result = player->selectedWeapon;
     return result;
 }
 

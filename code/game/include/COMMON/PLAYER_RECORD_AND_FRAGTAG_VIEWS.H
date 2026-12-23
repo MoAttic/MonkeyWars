@@ -71,26 +71,6 @@ extern void Playerai_InitializeLivesAndRespawn(SharedPlayer *player);
 extern float g_playerHudSprite1FCOffset;
 
 
-extern void Player_InitRecordDefaults(void * record);
-
-typedef struct PlayerRecordDefaultsView {
-    int firstKey;
-    int secondKey;
-    int resetState;
-    char padC[0x90 - 0xC];
-    float initialVectorX;
-    float initialVectorY;
-    float initialVectorZ;
-    int vectorState;
-    float scalarValue;
-    int scalarState;
-    int reservedState;
-    float defaultFirstFloat;
-    float defaultSecondFloat;
-    int reservedStateOne;
-    int reservedStateTwo;
-} PlayerRecordDefaultsView;
-
 struct SharedPlayer;
 extern void Playerai_ApplyDamageOverTime(struct SharedPlayer *player, void *source);
 

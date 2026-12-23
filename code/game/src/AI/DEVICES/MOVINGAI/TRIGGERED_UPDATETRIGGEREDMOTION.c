@@ -92,7 +92,8 @@ void Triggered_SetPairedDefinitionBytes(LevelActor *actor, int unusedContext, Tr
     ((ActorDefinitionHeader *)inner)->second = (s8)triggerRecord->trackArgument;
 }
 
-void Triggered_DrawAnimatedVariants(char *actor, void *renderContext, Rec *info) {
+void Triggered_DrawAnimatedVariants(char *actor, void *renderContext, struct Rec *info) {
+    struct ActorRenderSettings *settings = (struct ActorRenderSettings *)info;
     int i;
     int n;
     void *child;
@@ -101,9 +102,9 @@ void Triggered_DrawAnimatedVariants(char *actor, void *renderContext, Rec *info)
     for (i = 0; i < n; i++) {
         child = Gobjinst_RequestAnimatedModelVariant(actor, i);
         if (child != 0) {
-            ((info->a) = (child));
+            settings->view = child;
 #line 99
-            ((info->b) = (child));
+            settings->second = child;
 #line 100
             GameObject_DrawActorShadow(actor, renderContext, info);
 #line 101
@@ -117,30 +118,32 @@ extern float g_frameElapsedTime;
 
 /* Advance triggered shaking and vertical motion, invalidating animation on a state change. */
 /* A hold segment keeps the motion until the input is held. */
-void Triggered_UpdateTriggeredMotion(MovingPlatformActorView *actor, MovingPlatformMotionStateView *motion) {
-    CPlatformIntelligence *segment;
+void Triggered_UpdateTriggeredMotion(SharedPlayer *actor, MovingPlatformMotionStateView *motion) {
+    CTurretIntelligence *segment;
     s32 oldState;
     s32 release;
     f32 shakeMin;
     f32 shakeMax;
+    f32 displacement;
 
     oldState = motion->state;
-    segment = &((struct MovingPlatformTrackView *)(actor->motionTrack))->segment;
+    segment = &((struct NavigationTrack *)(actor->actor.definition))->segment;
+    displacement = segment->m_FireAngle;
 #line 119
     switch (oldState) {
     case 0:
         if (segment->flags & 0xC00000) {
             if (segment->flags & 0x04000000) {
-                if (actor->inputFlags & 0x40) {
+                if (actor->actor.motionState & 0x40) {
                     motion->triggerTime = motion->triggerTime + g_frameElapsedTime;
                 } else {
                     motion->triggerTime = 0.0f;
                     break;
                 }
-            } else if (motion->triggerTime > 0.0f || (actor->inputFlags & 0x20)) {
+            } else if (motion->triggerTime > 0.0f || (actor->actor.motionState & 0x20)) {
                 motion->triggerTime += g_frameElapsedTime;
             }
-            if (motion->triggerTime >= segment->triggerDelay) {
+            if (motion->triggerTime >= segment->range) {
                 motion->timer = 0.0f;
                 if (segment->flags & 0x01000000) {
                     motion->state = 3;
@@ -172,16 +175,16 @@ void Triggered_UpdateTriggeredMotion(MovingPlatformActorView *actor, MovingPlatf
         if (motion->timer < segment->duration) {
             motion->timer += g_frameElapsedTime;
         } else if (segment->flags & 0x02000000) {
-            actor->flags &= ~0x2000;
+            actor->actor.flags &= ~0x2000;
         } else {
             motion->timer = segment->duration;
-            if ((segment->flags & 0x08000000) && !(actor->inputFlags & 0x40)) {
+            if ((segment->flags & 0x08000000) && !(actor->actor.motionState & 0x40)) {
                 release = 0;
             } else {
                 u32 flags = segment->flags;
                 release = 1;
                 if (flags & 0x10000000) {
-                    release = (actor->inputFlags & 0x40) < release;
+                    release = (actor->actor.motionState & 0x40) < release;
                 }
             }
             if (release) {
@@ -189,9 +192,9 @@ void Triggered_UpdateTriggeredMotion(MovingPlatformActorView *actor, MovingPlatf
             }
         }
         if (segment->duration > 0.0f) {
-            motion->shake.y = -segment->displacement * Defs_CosineEase(motion->timer / segment->duration);
+            motion->shake.y = -displacement * Defs_CosineEase(motion->timer / segment->duration);
         } else {
-            motion->shake.y = -segment->displacement;
+            motion->shake.y = -displacement;
         }
         break;
     case 2:
@@ -202,9 +205,9 @@ void Triggered_UpdateTriggeredMotion(MovingPlatformActorView *actor, MovingPlatf
             motion->triggerTime = 0.0f;
         }
         if (segment->duration > 0.0f) {
-            motion->shake.y = -segment->displacement * Defs_CosineEase(motion->timer / segment->duration);
+            motion->shake.y = -displacement * Defs_CosineEase(motion->timer / segment->duration);
         } else {
-            motion->shake.y = -segment->displacement;
+            motion->shake.y = -displacement;
         }
         break;
     case 4:
@@ -212,12 +215,12 @@ void Triggered_UpdateTriggeredMotion(MovingPlatformActorView *actor, MovingPlatf
             motion->timer += g_frameElapsedTime;
         }
         if (segment->duration > 0.0f) {
-            motion->shake.y = -segment->displacement * Defs_CosineEase(motion->timer / segment->duration);
+            motion->shake.y = -displacement * Defs_CosineEase(motion->timer / segment->duration);
         } else {
-            motion->shake.y = -segment->displacement;
+            motion->shake.y = -displacement;
         }
         if (segment->flags & 0x02000000) {
-            actor->flags &= ~0x2000;
+            actor->actor.flags &= ~0x2000;
         }
         break;
     }
@@ -295,16 +298,20 @@ extern void Device_BuildPlayerMatrix(void *object, void *state);
 
 extern f32 k_triggeredInitialMotionScale;
 
-void Triggered_PositionPlatformRider(MovingPlatformActorView *actor, MovingPlatformMotionStateView *rider) {
+void Triggered_PositionPlatformRider(SharedPlayer *actor, MovingPlatformMotionStateView *rider) {
     CVector3 point;
-    CPlatformIntelligence *segment;
+    CTurretIntelligence *segment;
     f32 t;
     f32 phase;
     f32 amp;
+    f32 bob;
+    f32 segmentYaw;
     CVector3 *base;
-    MovingPlatformActorView *owner;
+    LevelActor *owner;
     t = rider->throttle;
-    segment = (CPlatformIntelligence *)(&(((struct NavigationTrack *)(actor->track)))->segment);
+    segment = &((struct NavigationTrack *)(actor->actor.definition))->segment;
+    bob = segment->rate;
+    __builtin_memcpy(&segmentYaw, &segment->m_GunNode, sizeof segmentYaw);
 #line 297
     if (t < 0.0f) {
         t = 0.0f;
@@ -314,7 +321,7 @@ void Triggered_PositionPlatformRider(MovingPlatformActorView *actor, MovingPlatf
     if (segment->linear == 0) {
         t = Defs_CosineEase(t);
     }
-    owner = actor;
+    owner = &actor->actor;
     point = rider->base;
     base = &rider->base;
     point.y += segment->rise;
@@ -325,15 +332,15 @@ void Triggered_PositionPlatformRider(MovingPlatformActorView *actor, MovingPlatf
     Graphu64_InterpolateVector(&rider->pos, t, base, &point);
     switch (segment->bobMode) {
     case 0:
-        rider->pos.y += segment->bob * sinf(rider->phase);
+        rider->pos.y += bob * sinf(rider->phase);
         break;
     case 1:
         phase = rider->phase;
         amp = 0.25f;
-        rider->pos.y += segment->bob * (sinf(phase) * amp);
-        rider->pos.y += segment->bob * (sinf(phase * 1.1f) * amp);
-        rider->pos.y += segment->bob * (sinf(phase * 1.2f) * amp);
-        rider->pos.y += segment->bob * (sinf(phase * 1.3f) * amp);
+        rider->pos.y += bob * (sinf(phase) * amp);
+        rider->pos.y += bob * (sinf(phase * 1.1f) * amp);
+        rider->pos.y += bob * (sinf(phase * 1.2f) * amp);
+        rider->pos.y += bob * (sinf(phase * 1.3f) * amp);
         break;
     }
     rider->pos.x += rider->shake.x;
@@ -341,18 +348,18 @@ void Triggered_PositionPlatformRider(MovingPlatformActorView *actor, MovingPlatf
     rider->pos.z += rider->shake.z;
     switch (segment->yawMode) {
     case 0:
-        owner->yaw = rider->baseYaw + t * ((rider->baseYaw + segment->yaw) - rider->baseYaw);
+        owner->yaw = rider->baseYaw + t * ((rider->baseYaw + segmentYaw) - rider->baseYaw);
         break;
     case 1:
         if (rider->flags & 0x400) {
             break;
         }
     case 2:
-        owner->yaw += segment->yaw * 0.06666667f;
+        owner->yaw += segmentYaw * 0.06666667f;
         break;
     }
     if (segment->moving == 0) {
-        Region_SetNodeGroupHeight(owner->model, Region_GetPolygonHeight(owner->model, owner->x, owner->z) + rider->pos.y - owner->y);
+        Region_SetNodeGroupHeight(owner->model, Region_GetPolygonHeight(owner->model, owner->position0.x, owner->position0.z) + rider->pos.y - owner->position0.y);
     }
 }
 

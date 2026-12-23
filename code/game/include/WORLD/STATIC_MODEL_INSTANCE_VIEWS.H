@@ -11,11 +11,6 @@ struct Access_s32_50 {
     s32 field;
 };
 
-struct ModelEffectSpawnState {
-    s32 paused;
-    u8 pad4[0x18];
-    s32 reservedWord1C;
-};
 struct StaticObject {
     u8 state;
     s8 model;

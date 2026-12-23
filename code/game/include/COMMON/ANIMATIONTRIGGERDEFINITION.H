@@ -45,14 +45,8 @@ struct ActionInfo {
     s16 duration;
 };
 
-struct ActorTriggerRangeView;
-typedef struct ActorTriggerRangeView ActorTriggerRangeView;
-
 struct Damage;
 typedef struct Damage Damage;
-
-struct Cell;
-typedef struct Cell Cell;
 
 
 
@@ -80,9 +74,6 @@ extern void Device_EnableTriggerActor(struct Trigger *trigger);
 
 extern void Action_RaiseMotionSpeed(void *unused, char *object, float value);
 
-struct CallbackHolder;
-typedef struct CallbackHolder CallbackHolder;
-
 extern int DamageAI_GetActivationSound(void *owner);
 
 struct Access_s32_40;
@@ -96,30 +87,9 @@ struct Hit {
     u32 flags;
 };
 
-struct ActorTriggerRangeView;
-struct ActorTriggerRangeView {
-    char pad0[0xE6];
-    signed char always;
-    char padE7[0x100 - 0xE7];
-    int flags;
-    float range;
-    short x;
-    short y;
-    short level;
-    char pad10E[0x12C - 0x10E];
-    short altLevel;
-    char pad12E[0x134 - 0x12E];
-    float altRange;
-};
-
-
 struct Damageable;
 typedef struct Damageable Damageable;
 
-struct ActorLinkCallbackEvent;
-typedef struct ActorLinkCallbackEvent ActorLinkCallbackEvent;
-
-struct BreakableHitContext;
 struct BreakableHitStateView;
 extern void DamageAI_ClearCollisionFlagsOnHit(struct LevelActor *breakableHitContext, struct BreakableHitStateView *hitState);
 
@@ -148,21 +118,6 @@ typedef struct Health Health;
 struct ActionInfo;
 typedef struct ActionInfo ActionInfo;
 
-struct CallbackHolder;
-struct ActorLinkCallbackEvent;
-struct CallbackHolder {
-    char pad0[8];
-    void *callback;
-#line 162
-};
-
-struct ActorLinkCallbackEvent {
-    char pad0[0x30];
-    void *holder;
-#line 167
-};
-
-
 struct Descriptor;
 struct Descriptor {
     u8 pad0[0x14];
@@ -179,13 +134,6 @@ struct Damageable {
 };
 
 extern void Device_ClearCollisionFlagsOnHit(void *levelActor, void *hitState);
-
-struct Cell;
-struct Cell {
-    char pad0[0xCA];
-    unsigned char pos;
-    signed char open;
-};
 
 struct Access_s32_40;
 struct Access_s32_40 {
@@ -276,6 +224,7 @@ typedef struct {
     s32 primaryEffectMask;
     s32 secondaryEffectMask;
 } Rec54E0;
+_Static_assert(sizeof(Rec54E0) == 64, "descriptor record");
 _Static_assert(offsetof(Rec54E0, sound) == 0x10, "descriptor record");
 _Static_assert(offsetof(Rec54E0, secondaryEffectMaskAlt) == 0x28, "descriptor record");
 _Static_assert(offsetof(Rec54E0, activationMode) == 0x2C, "descriptor record");
@@ -284,19 +233,6 @@ typedef struct {
     Rec54E0 r;
 } Hold54E0;
 _Static_assert(sizeof(Hold54E0) == 84, "pack record");
-typedef union {
-    CVector3 v;
-    Triple t;
-} Pos54E0;
-typedef struct {
-    char pad0[0x8];
-    Pos54E0 pos;
-    char pad14[0x4];
-    void *holder;
-#line 306
-    char pad1C[0xE4];
-    s32 flags;
-} Obj54E0;
 
 typedef struct { s16 id, weight; } SpawnChoice;
 typedef struct { u32 flags; s32 kind; u8 unused8[0xC]; s16 id, selector; CVector3 velocity; s16 count; } SpawnDefinition;

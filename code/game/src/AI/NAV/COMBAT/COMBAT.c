@@ -30,7 +30,7 @@ extern f32 Graphu64_GetSquaredDistance(CVector3 *, CVector3 *);
 extern s32 Wheel_GetDirectionSector(f32);
 extern s32 Route_GetRouteRelation(char *, s32, s32);
 
-extern void Nav_SteerAlongRoute(CloseAttackBrain *),Nav_UpdatePlayerSteering(CloseAttackBrain *),Nav_SelectPlayerState(CloseAttackBrain *);
+extern void Nav_SteerAlongRoute(AiController *),Nav_UpdatePlayerSteering(AiController *),Nav_SelectPlayerState(AiController *);
 extern void *Portal_GetGraphPoint(void *, s32);
 
 void Nav_UpdateRangedCombat(SharedPlayer *actor) {
@@ -38,7 +38,7 @@ void Nav_UpdateRangedCombat(SharedPlayer *actor) {
     SharedPlayer *target;
     SharedPlayer *targetActor;
     SharedPlayer *playerValue;
-    CloseAttackBrain *brain;
+    AiController *brain;
     CVector3 *targetPosition;
     f32 squaredDistance;
     f32 approachThreshold;
@@ -59,7 +59,7 @@ void Nav_UpdateRangedCombat(SharedPlayer *actor) {
     s32 unusedValue5;
     s32 unusedValue6;
 
-    brain = ((CloseAttackBrain *)(((SharedPlayer *)(actor->actor.behavior.animation))->aiController));
+    brain = ((AiController *)(((SharedPlayer *)(actor->actor.behavior.animation))->aiController));
 #line 62
     Nav_RunBehaviorHandler(brain);
     target = ((SharedPlayer *)(brain->target));routes=&g_navigationGraph;
@@ -92,14 +92,14 @@ void Nav_UpdateRangedCombat(SharedPlayer *actor) {
             if (movementTimer <= 0) {
                 brain->timer=Graphu64_NextRandom()%4+12;
                 brain->pattern = Graphu64_NextRandom() % 2;
-                brain->distance = (Graphu64_NextRandom() % 250000) + 360000;
+                brain->distance2E0 = (Graphu64_NextRandom() % 250000) + 360000;
             }
             targetPosition = &targetActor->actor.position0;
             Nav_SteerTowardPoint(brain, targetPosition, 2.0f, Scaled_UpdateDifficultyAimJitter(brain));
             squaredDistance = Graphu64_GetSquaredDistance(targetPosition, &((SharedPlayer *)(brain->player))->actor.position0);
 #line 93
             approachThreshold = squaredDistance + 10000.0f;
-            distance = (f32) brain->distance;
+            distance = (f32) brain->distance2E0;
             if (approachThreshold < 0.0f) {
                 if (distance < -approachThreshold) {
                     goto block_19;
@@ -124,7 +124,7 @@ block_19:
             } else {
 block_23:
                 retreatThreshold = squaredDistance - 10000.0f;
-                desiredSquaredDistance = (f32) brain->distance;
+                desiredSquaredDistance = (f32) brain->distance2E0;
                 if (retreatThreshold < 0.0f) {
                     if (-retreatThreshold < desiredSquaredDistance) {
                         goto block_27;
@@ -188,26 +188,26 @@ block_41:
                 ((SharedPlayer *)(brain->player))->strafe = 0.0f;
 #line 167
             }
-            brain->routeNodes[0] = -1;
-            fireTimer = brain->fireTimer - 1;
-            brain->fireTimer = fireTimer;
+            brain->queue[0] = -1;
+            fireTimer = brain->jumpTimer - 1;
+            brain->jumpTimer = fireTimer;
             if ((fireTimer == 0) && ((Graphu64_NextRandom() % 100) < (s32) difficultySetting)) {
                 playerValue = ((SharedPlayer *)(brain->player));
 #line 173
                 playerValue->actionFlags |= 0x10;
             }
-            if (brain->fireTimer < 0) {
-                brain->fireTimer = ((Graphu64_NextRandom() % 2) + 2) * 15;
+            if (brain->jumpTimer < 0) {
+                brain->jumpTimer = ((Graphu64_NextRandom() % 2) + 2) * 15;
             }
             Portal_DispatchActorBehavior(brain);
         } else {
-            brain->destination = route;
+            brain->mode = route;
             Nav_SteerAlongRoute(brain);
             Nav_UpdatePlayerSteering(brain);
         }
-        if (route != brain->node) {
-            brain->node = route;
-            if (Route_GetRouteRelation(routes, brain->route, route) == 0) {
+        if (route != brain->fallback) {
+            brain->fallback = route;
+            if (Route_GetRouteRelation(routes, brain->current, route) == 0) {
                 Scaled_SetBehaviourState(brain,1);
             }
         }
@@ -222,12 +222,12 @@ void Nav_UpdateCloseCombat(SharedPlayer *actor) {
     s32 mine, theirs, dir, route;
     SharedPlayer *player;
     SharedPlayer *target;
-    CloseAttackBrain *brain;
+    AiController *brain;
     CVector3 *pos;
     f32 dist, near, far, range, speed, strafe;
     s32 pattern;
 
-    brain = ((CloseAttackBrain *)(((SharedPlayer *)(actor->actor.behavior.animation))->aiController));
+    brain = ((AiController *)(((SharedPlayer *)(actor->actor.behavior.animation))->aiController));
 #line 207
     Nav_RunBehaviorHandler(brain);
     player = ((SharedPlayer *)(brain->target));
@@ -261,7 +261,7 @@ void Nav_UpdateCloseCombat(SharedPlayer *actor) {
             if (--brain->timer <= 0) {
                 brain->timer = Graphu64_NextRandom() % 4 + 2;
                 brain->pattern = Graphu64_NextRandom() % 2;
-                brain->distance = Graphu64_NextRandom() % 32400 + 10000;
+                brain->distance2E0 = Graphu64_NextRandom() % 32400 + 10000;
             }
             pos = &target->actor.position0;
             Nav_SteerTowardPoint(brain, pos, 2.0f, Scaled_UpdateDifficultyAimJitter(brain));
@@ -298,7 +298,7 @@ fwd:
             } else {
 back_test:
                 far = dist - 10000.0f;
-                range = (f32)brain->distance;
+                range = (f32)brain->distance2E0;
                 if (far < 0.0f) {
                     if (-far < range) {
                         goto back;
@@ -362,23 +362,23 @@ halt:
                 ((SharedPlayer *)(brain->player))->strafe = 0.0f;
 #line 318
             }
-            brain->routeNodes[0] = -1;
-            if (--brain->fireTimer == 0 && (Graphu64_NextRandom() % 100) < (s32)speed) {
+            brain->queue[0] = -1;
+            if (--brain->jumpTimer == 0 && (Graphu64_NextRandom() % 100) < (s32)speed) {
                 ((SharedPlayer *)(brain->player))->actionFlags |= 0x10;
 #line 322
             }
-            if (brain->fireTimer < 0) {
-                brain->fireTimer = ((Graphu64_NextRandom() % 1) + 2) * 15;
+            if (brain->jumpTimer < 0) {
+                brain->jumpTimer = ((Graphu64_NextRandom() % 1) + 2) * 15;
             }
             Portal_DispatchActorBehavior(brain);
         } else {
-            brain->destination = route;
+            brain->mode = route;
             Nav_SteerAlongRoute(brain);
             Nav_UpdatePlayerSteering(brain);
         }
-        if (route != brain->node) {
-            brain->node = route;
-            if (Route_GetRouteRelation(routes, brain->route, route) == 0) {
+        if (route != brain->fallback) {
+            brain->fallback = route;
+            if (Route_GetRouteRelation(routes, brain->current, route) == 0) {
                 Scaled_SetBehaviourState(brain, 1);
             }
         }
@@ -498,11 +498,11 @@ void Nav_InitPursuitStrafe(void *closeAttackActor) {
     SharedPlayer *actor = closeAttackActor;
     SharedPlayer *level1 = ((SharedPlayer *)(actor->actor.behavior.animation));
 #line 434
-    CloseAttackBrain *inner = ((CloseAttackBrain *)(level1->aiController));
+    AiController *inner = ((AiController *)(level1->aiController));
 #line 435
     s32 r1, r2;
 
-    inner->state = 0;
+    inner->handlerIndex = 0;
     Scaled_ResetBehaviorState(inner);
 
     r1 = Graphu64_NextRandom();

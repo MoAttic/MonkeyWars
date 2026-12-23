@@ -7,27 +7,6 @@ typedef struct ResourceLoadState {
     s32 state4;
     s32 state8;
 } ResourceLoadState;
-struct PlayerProfileStorage {
-    char pad[8];
-    s32 state; /* 0x08 */
-    u8 reservedByteC;
-    s8 resetSentinelByte;
-    u8 reservedByteE, reservedByteBeforeProgress;
-    s32 progress;
-    u8 value14;
-    u8 value15;
-    u8 value16;
-    char pad17;
-    char slots[13];
-    u8 pad25[0x6C - 0x25];
-    s32 totals[3]; /* 0x6C */
-    u8 unk78; /* individually cleared by Player_InitializeProfile */
-    u8 unk79[2];
-    u8 unk7B[2];
-    u8 pad7D[0x94 - 0x7D];
-    s32 counters[36]; /* 0x94 */
-    u8 pad124[0x190 - 0x124];
-};
 extern void Playerai_ResetMotionAndSelectIdleAnimation(struct SharedPlayer *actor);
 extern void Playerai_SelectMovementAnimation(struct SharedPlayer *object);
 extern void Playerai_ReleasePlayerResource(ResourceLoadState *resourceLoadState);

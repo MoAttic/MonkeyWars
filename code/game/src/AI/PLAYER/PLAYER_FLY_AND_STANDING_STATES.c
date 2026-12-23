@@ -71,11 +71,11 @@ void Player_UpdateFlyMode(void *player, void *bodyActor) {
     held = g_playerFlyYawInputScale[1];
     Graphu64_EaseValueToward(&body->yaw,
                   body->yaw +
-                      (f32)(((ControllerAxesView *)(((SharedPlayer *)player)->controller)))->x * g_playerFlyYawInputScale[0],
+                      (f32)((ControllerProfile *)((SharedPlayer *)player)->controller)->previousStickX * g_playerFlyYawInputScale[0],
                   held);
     Graphu64_EaseValueToward(&((SharedPlayer *)(player))->pitch,
                   ((SharedPlayer *)player)->pitch +
-                      (f32)-(((ControllerAxesView *)(((SharedPlayer *)player)->controller)))->y * g_playerFlyPitchInputScale[0],
+                      (f32)-((ControllerProfile *)((SharedPlayer *)player)->controller)->previousStickY * g_playerFlyPitchInputScale[0],
 #line 77
                   held);
 

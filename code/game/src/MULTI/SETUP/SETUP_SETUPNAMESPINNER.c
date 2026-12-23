@@ -24,48 +24,17 @@ void Setup_SetupNameSpinner(NameSpinnerMenu *menu) {
     s32 remaining;
     s32 nameChar;
     index = Player_GetPlayerIndex(&g_gameSession.menu[0], menu->id);
-    switch (index) {
-        default:
-        case 0:
-            ((NameSlotModel *)(menu->model))->part[0].flags |= 0x1800000;
-#line 38
-            ((NameSlotModel *)(menu->model))->part[1].flags &= ~0x1800000;
-#line 39
-            ((NameSlotModel *)(menu->model))->part[2].flags &= ~0x1800000;
-#line 40
-            ((NameSlotModel *)(menu->model))->part[3].flags &= ~0x1800000;
-#line 41
-            break;
-        case 1:
-            ((NameSlotModel *)(menu->model))->part[1].flags |= 0x1800000;
-#line 44
-            ((NameSlotModel *)(menu->model))->part[0].flags &= ~0x1800000;
-#line 45
-            ((NameSlotModel *)(menu->model))->part[2].flags &= ~0x1800000;
-#line 46
-            ((NameSlotModel *)(menu->model))->part[3].flags &= ~0x1800000;
-#line 47
-            break;
-        case 2:
-            ((NameSlotModel *)(menu->model))->part[2].flags |= 0x1800000;
-#line 50
-            ((NameSlotModel *)(menu->model))->part[0].flags &= ~0x1800000;
-#line 51
-            ((NameSlotModel *)(menu->model))->part[1].flags &= ~0x1800000;
-#line 52
-            ((NameSlotModel *)(menu->model))->part[3].flags &= ~0x1800000;
-#line 53
-            break;
-        case 3:
-            ((NameSlotModel *)(menu->model))->part[3].flags |= 0x1800000;
-#line 56
-            ((NameSlotModel *)(menu->model))->part[0].flags &= ~0x1800000;
-#line 57
-            ((NameSlotModel *)(menu->model))->part[1].flags &= ~0x1800000;
-#line 58
-            ((NameSlotModel *)(menu->model))->part[2].flags &= ~0x1800000;
-#line 59
-            break;
+    {
+        NameSlotModel *model = menu->model;
+        s32 slot = (index >= 1 && index <= 3) ? index : 0;
+        s32 part;
+        for (part = 0; part < 4; part++) {
+            if (part == slot) {
+                model->part[part].flags |= 0x1800000;
+            } else {
+                model->part[part].flags &= ~0x1800000;
+            }
+        }
     }
     g_multiplayerNameEntryStates[index].timer = 0;
     destination = g_multiplayerNameEntryStates[index].text;

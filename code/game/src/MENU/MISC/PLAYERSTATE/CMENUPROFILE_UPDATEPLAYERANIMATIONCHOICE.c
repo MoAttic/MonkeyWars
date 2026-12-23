@@ -1,4 +1,5 @@
 #include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "MENU/PLAYERSETTINGS.H"
 #include "TYPES.H"
@@ -24,12 +25,12 @@ extern void Menu_AllocateMenu(void *, MenuCMenuProfileUpdatePlayerAnimationChoic
 s32 CMenuProfile_UpdatePlayerAnimationChoice(void *previewWidget, MenuCMenuProfileUpdatePlayerAnimationChoice *menu, void *menuContext) {
     SharedPlayer *player = ((SharedPlayer *)(menu->player));
 #line 24
-    PlayerCharacterKindView *settings = ((PlayerCharacterKindView *)(player->record));
+    Shared_PlayerSettingsRecord *settings = ((Shared_PlayerSettingsRecord *)(player->record));
 #line 25
 
     if (Control_IsAButtonPressed(((struct ControllerProfile *)(menu->input))) != 0) {
 #line 27
-        Player_StartPlayerAnimation(player, settings->characterKind);
+        Player_StartPlayerAnimation(player, settings->character);
         const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};
         const uint32_t cue = (uint32_t)g_profilePlayerAnimationChoices[player->slot].mode;
         if (S_EventPlay(cue, &source, nullptr) != MOTECH_OK) {
@@ -38,9 +39,9 @@ s32 CMenuProfile_UpdatePlayerAnimationChoice(void *previewWidget, MenuCMenuProfi
         Menu_AllocateMenu(menuContext, menu, g_characterPreviewMenuRomResource);
         return 1;
     }
-    settings->characterKind = Menu_StepValue(menu, settings->characterKind, 1, 0, 18, 1);
-    Player_StartPlayerAnimation(player, settings->characterKind);
-    Menu_SelectPreviewModel(previewWidget, 11, settings->characterKind);
+    settings->character = Menu_StepValue(menu, settings->character, 1, 0, 18, 1);
+    Player_StartPlayerAnimation(player, settings->character);
+    Menu_SelectPreviewModel(previewWidget, 11, settings->character);
     return 0;
 }
 #endif

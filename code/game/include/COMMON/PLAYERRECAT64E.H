@@ -6,13 +6,10 @@
 
 
 
-struct HolderMultiIsPlayerItemAvailable;
-
-struct MultiplayerAvailabilityItem;
 
 
 
-struct MultiplayerItemAvailabilityView;
+
 
 
 struct ControllerPakDialogContext;
@@ -20,15 +17,12 @@ typedef struct ControllerPakDialogContext ControllerPakDialogContext;
 
 struct GamePlayerListView;
 
-struct PlayerFrontendCountOpenPlayerSlots;
 
 struct ControllerPortView;
 typedef struct ControllerPortView ControllerPortView;
 
 struct ControllerPakDialogContext;
 
-struct MultiplayerAvailabilityItem;
-typedef struct MultiplayerAvailabilityItem MultiplayerAvailabilityItem;
 
 
 struct Shared_PakMenu;

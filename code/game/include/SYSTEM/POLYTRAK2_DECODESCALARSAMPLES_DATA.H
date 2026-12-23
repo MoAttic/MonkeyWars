@@ -40,7 +40,6 @@ struct MotionPackHeader {
 };
 struct PolytrakWordAndTripleRecord {
     int wordValue;
-    char pad0[0x4 - 0x0 - sizeof(int)];
     Triple tripleValue;
 };
 typedef struct RootActor { char pad0[0x100]; u32 flags; } RootActor;

@@ -61,7 +61,6 @@ struct Entity;
 
 
 
-struct GlobalMode;
 
 struct ObjectSceneDrawCachedOpaqueGeometry;
 typedef struct ObjectSceneDrawCachedOpaqueGeometry ObjectSceneDrawCachedOpaqueGeometry;
@@ -78,8 +77,6 @@ typedef struct SceneLevelSwitchCollectionView SceneLevelSwitchCollectionView;
 
 
 
-struct GlobalMode;
-typedef struct GlobalMode GlobalMode;
 
 
 struct ObjectSceneChangeInstanceModel;

@@ -194,9 +194,9 @@ void InstHdr_ProjectPositionToActorGround(void *actor, void *position, void *pos
 
 /** Return offset 0x34 only when the type byte at offset 0 is 1. */
 int InstHdr_GetTypeOneItemValue(void *actorStorage) {
-    struct InstanceItemValueView *item = actorStorage;
+    LevelActor *item = actorStorage;
     if (item->kind == 1) {
-        return ((int)((uintptr_t)(item->value)));
+        return ((int)((uintptr_t)(item->attached)));
 #line 205
     }
     return 0;

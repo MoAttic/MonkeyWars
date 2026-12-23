@@ -1,4 +1,5 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "RENDER/PLAYER_CONTROLLER_RESET_VIEWS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -50,14 +51,14 @@ void Player_DrawPlayerModel(void *player, void *camera) {
     value = 102;
     if (g_gameSettings.local != 0) {
         if ((g_resultExitPending != 0) &&
-            (((struct Shared_ControlView *)(((SharedPlayer *)player)->record))->transientFlag != 0)) {
+            (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled != 0)) {
 #line 52
             value = g_fragTagModelId;
         } else {
             value = g_characterModelIds[(((MovementDescriptor *)(((LevelActor *)player)->definition)))->body.header.character];
 #line 55
             ((LevelActor *)player)->renderPass =
-                ((struct Shared_ControlView *)(((SharedPlayer *)player)->record))->playerId;
+                ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->variant;
 #line 57
         }
     }

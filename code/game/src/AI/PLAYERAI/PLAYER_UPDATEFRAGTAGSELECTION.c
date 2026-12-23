@@ -38,7 +38,7 @@
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 
 extern void Playerai_EndRound(void *);
-s32 Player_CheckTotalScoreWin(Root *);
+s32 Player_CheckTotalScoreWin(CPlayerPool *);
 s32 Player_CheckTeamPointWin(CPlayerPool *);
 
 /* 80225D10_4.CPP */
@@ -46,13 +46,6 @@ s32 Player_CheckTeamPointWin(CPlayerPool *);
 /* Updates round state, player health and round-start presentation. */
 
 
-typedef struct FragTagSelectionProfileView FragTagCandidateProfileView;
-
-
-
-typedef struct FragTagTeamProfileView FragTagSelectedTeamProfileView;
-
-typedef struct FragTagAssignmentProfileView FragTagPreviousProfileView;
 
 void TeamSelect_EmptyWeaponWheelHook(void);
 
@@ -182,8 +175,8 @@ void Player_UpdateFragTagSelection(s8 *world) {
     s8 initialCharacter;
     s8 flippedCharacter;
     s32 playerIndex;
-    FragTagSelectedTeamProfileView *rotatingPlayerProfile;
-    FragTagSelectedTeamProfileView *chosenPlayerProfile;
+    Shared_PlayerSettingsRecord *rotatingPlayerProfile;
+    Shared_PlayerSettingsRecord *chosenPlayerProfile;
     GameplayCamera *allPlayersView;
     GameplayCamera *rotatingView;
     GameplayCamera *chosenView;
@@ -192,9 +185,9 @@ void Player_UpdateFragTagSelection(s8 *world) {
     SharedPlayer *player;
     SharedPlayer *rotatingPlayer;
     SharedPlayer *chosenPlayer;
-    FragTagCandidateProfileView *playerProfile;
-    FragTagPreviousProfileView *priorFlipProfile;
-    FragTagSelectedTeamProfileView *flippedProfile;
+    Shared_PlayerSettingsRecord *playerProfile;
+    Shared_PlayerSettingsRecord *priorFlipProfile;
+    Shared_PlayerSettingsRecord *flippedProfile;
 
     if ((Cinema_IsSequenceActive() == 0) && (Cinema_IsSequenceInWindow() == 0) && ((initial_rules = &g_gameSettings.counters)->m_bFragTagOn != 0)) {
         if ((Player_CheckTotalScoreWin(world) != 0) && (initial_rules->elapsed == 0)) {
@@ -261,7 +254,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                     do {
                         player = Playerai_GetPlayerByIndex(world, playerIndex);
                         if (player != 0) {
-                            playerProfile = ((FragTagCandidateProfileView *)(player->record));
+                            playerProfile = ((Shared_PlayerSettingsRecord *)(player->record));
 #line 212
                             if (playerProfile->assigned == 0) {
                                 allPlayersView = ((GameplayCamera *)(player->view));
@@ -275,7 +268,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     allPlayersScaleY = allPlayersViewHeight / (f32) g_hudReferenceViewportHeight;
                                     FragTag_QueueAssignmentIcon(allPlayersView, (s16) (s32) ((allPlayersView->viewLeft + scaled5x) - (allPlayersScaleX * banner_size)), (s16) (s32) ((allPlayersView->viewTop + scaled5y) - (allPlayersScaleY * banner_size)), allPlayersScaleX, allPlayersScaleY);
                                 }
-                                ((struct FragTagActiveProfileView *)(player->record))->fragTagEnabled = 1;
+                                ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled = 1;
 #line 225
                                 switch (g_fragTagSelectSoundVariant) {
                                 case 0:
@@ -296,8 +289,8 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                 Playerai_InitializePlayerHealth(player);
                                 player->health = (s32) g_playerRespawnHealth;
                             } else {
-                                if ((g_selectedProfileHealthOptionEnabled != 0) && (playerProfile->selected != 0)) {
-                                    initialCharacter = playerProfile->team;
+                                if ((g_selectedProfileHealthOptionEnabled != 0) && (playerProfile->controlMode != 0)) {
+                                    initialCharacter = playerProfile->character;
                                     if (initialCharacter == 11) {
                                     restoredHealth = 0x19000;
                                     } else if (initialCharacter == 12) {
@@ -353,7 +346,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 if (nextRotatingPosition >= (((5 - eligiblePlayerCount) * 20) - rules->m_FragTagPlayerChosen)) {
                     Playerai_ClearPlayerResetFlags(world);
                     rules->m_FragTagMode = 7;
-                    ((struct FragTagActiveProfileView *)(rotatingPlayer->record))->fragTagEnabled = 1U;
+                    ((Shared_PlayerSettingsRecord *)(rotatingPlayer->record))->fragTagEnabled = 1U;
 #line 299
                     switch (g_fragTagSelectSoundVariant) {
                     case 0:
@@ -375,7 +368,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 }
                 playerIndex = 0;
                 if (eligiblePlayerCount >= 0) {
-                    rotatingPlayerProfile = ((FragTagSelectedTeamProfileView *)(rotatingPlayer->record));
+                    rotatingPlayerProfile = ((Shared_PlayerSettingsRecord *)(rotatingPlayer->record));
 #line 319
                     case3_loop = &g_gameSettings.counters;
                     do {
@@ -383,8 +376,8 @@ void Player_UpdateFragTagSelection(s8 *world) {
                             rotatingPlayer->health = (s32) case3_loop->mask;
                         } else {
                             ruleOrRandomValue = g_selectedProfileHealthOptionEnabled;
-                            if ((ruleOrRandomValue != 0) && (rotatingPlayerProfile->selected != 0)) {
-                                ruleOrRandomValue = rotatingPlayerProfile->team;
+                            if ((ruleOrRandomValue != 0) && (rotatingPlayerProfile->controlMode != 0)) {
+                                ruleOrRandomValue = rotatingPlayerProfile->character;
                                 if (ruleOrRandomValue == 11) {
                                     restoredHealth = 0x19000;
                                     } else if (ruleOrRandomValue == 12) {
@@ -439,7 +432,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 if (nextChosenPosition >= (((5 - eligiblePlayerCount) * 20) - rules->m_FragTagPlayerChosen)) {
                     Playerai_ClearPlayerResetFlags(world);
                     rules->m_FragTagMode = 7;
-                    ((struct FragTagActiveProfileView *)(chosenPlayer->record))->fragTagEnabled = 1U;
+                    ((Shared_PlayerSettingsRecord *)(chosenPlayer->record))->fragTagEnabled = 1U;
 #line 380
                     switch (g_fragTagSelectSoundVariant) {
                     case 0:
@@ -461,7 +454,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 }
                 playerIndex = 0;
                 if (eligiblePlayerCount >= 0) {
-                    chosenPlayerProfile = ((FragTagSelectedTeamProfileView *)(chosenPlayer->record));
+                    chosenPlayerProfile = ((Shared_PlayerSettingsRecord *)(chosenPlayer->record));
 #line 400
                     case4_loop = &g_gameSettings.counters;
                     do {
@@ -469,8 +462,8 @@ void Player_UpdateFragTagSelection(s8 *world) {
                             chosenPlayer->health = (s32) case4_loop->mask;
                         } else {
                             ruleOrRandomValue = g_selectedProfileHealthOptionEnabled;
-                            if ((ruleOrRandomValue != 0) && (chosenPlayerProfile->selected != 0)) {
-                                ruleOrRandomValue = chosenPlayerProfile->team;
+                            if ((ruleOrRandomValue != 0) && (chosenPlayerProfile->controlMode != 0)) {
+                                ruleOrRandomValue = chosenPlayerProfile->character;
                                 if (ruleOrRandomValue == 11) {
                                     restoredHealth = 0x19000;
                                     } else if (ruleOrRandomValue == 12) {
@@ -514,7 +507,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                     do {
                         flippedPlayer = Playerai_GetPlayerByIndex(world, playerIndex);
                         if (flippedPlayer != 0) {
-                            priorFlipProfile = ((FragTagPreviousProfileView *)(flippedPlayer->record));
+                            priorFlipProfile = ((Shared_PlayerSettingsRecord *)(flippedPlayer->record));
 #line 450
                             if (priorFlipProfile->fragTagEnabled == 0) {
                                 flippedView = ((GameplayCamera *)(flippedPlayer->view));
@@ -528,7 +521,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     flippedScaleY = flippedViewHeight / (f32) g_hudReferenceViewportHeight;
                                     FragTag_QueueAssignmentIcon(flippedView, (s16) (s32) ((flippedView->viewLeft + scaled6x) - (flippedScaleX * banner_size)), (s16) (s32) ((flippedView->viewTop + scaled6y) - (flippedScaleY * banner_size)), flippedScaleX, flippedScaleY);
                                 }
-                                ((struct FragTagActiveProfileView *)(flippedPlayer->record))->fragTagEnabled = 1U;
+                                ((Shared_PlayerSettingsRecord *)(flippedPlayer->record))->fragTagEnabled = 1U;
 #line 463
                                 switch (g_fragTagSelectSoundVariant) {
                                 case 0:
@@ -549,19 +542,19 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                 Playerai_InitializePlayerHealth(flippedPlayer);
                             } else {
                                 priorFlipProfile->assigned = 0;
-                                ((struct FragTagActiveProfileView *)(flippedPlayer->record))->fragTagEnabled = 0U;
+                                ((Shared_PlayerSettingsRecord *)(flippedPlayer->record))->fragTagEnabled = 0U;
 #line 482
                                 Player_PlacePlayerAtSpawnPoint(flippedPlayer, flippedPlayer->currentItem, 0, 1);
                             }
-                            flippedProfile = ((FragTagSelectedTeamProfileView *)(flippedPlayer->record));
+                            flippedProfile = ((Shared_PlayerSettingsRecord *)(flippedPlayer->record));
 #line 485
                             if (flippedProfile->fragTagEnabled != 0) {
                                 case6_active_rules = &g_gameSettings.counters;
                                 flippedPlayer->health = (s32) case6_active_rules->mask;
                                 flippedPlayer->actor.behavior.health = (s32) case6_active_rules->mask;
                             } else {
-                                if ((g_selectedProfileHealthOptionEnabled != 0) && (flippedProfile->selected != 0)) {
-                                    flippedCharacter = flippedProfile->team;
+                                if ((g_selectedProfileHealthOptionEnabled != 0) && (flippedProfile->controlMode != 0)) {
+                                    flippedCharacter = flippedProfile->character;
                                     if (flippedCharacter == 11) {
                                     restoredHealth = 0x19000;
                                     } else if (flippedCharacter == 12) {
@@ -603,26 +596,26 @@ state_end:;
 static inline void Weapons_CountRelease(s16 *counter) {
     (*counter)++;
 }
-static inline s32 Weapons_CountPlayersIn(Round *round) {
+static inline s32 Weapons_CountPlayersIn(CPlayerPool *round) {
     SharedPlayer *node;
     s32 count = 0;
     for (node = (SharedPlayer *)(((CPlayerPool *)round)->m_ActiveList.head); node != 0; node = ((SharedPlayer *)(node->next))) {
-        if (((struct SubActor *)(node->record))->waitState == 0) {
+        if (((Shared_PlayerSettingsRecord *)(node->record))->assigned == 0) {
             count += 1;
         }
     }
     return count;
 }
-static inline SharedPlayer *Weapons_FindWaitingPlayer(Round *round) {
+static inline SharedPlayer *Weapons_FindWaitingPlayer(CPlayerPool *round) {
     SharedPlayer *node;
     for (node = (SharedPlayer *)(((CPlayerPool *)round)->m_ActiveList.head); node != 0; node = ((SharedPlayer *)(node->next))) {
-        if ((((struct SubActor *)(node->record))->waitingRequest == 1) || (((struct SubActor *)(node->record))->waitState == 1)) {
+        if ((((Shared_PlayerSettingsRecord *)(node->record))->fragTagEnabled == 1) || (((Shared_PlayerSettingsRecord *)(node->record))->assigned == 1)) {
             break;
         }
     }
     return node;
 }
-void Player_ReleaseWaitingPlayer(Round *round) {
+void Player_ReleaseWaitingPlayer(CPlayerPool *round) {
     s32 count;
     SharedPlayer *node;
     CGameStatus *state;
@@ -641,7 +634,7 @@ void Player_ReleaseWaitingPlayer(Round *round) {
                 if (count > 0) {
                     node = Weapons_FindWaitingPlayer(round);
                     if (node != 0) {
-                        ((struct SubActor *)(node->record))->waitState = 0;
+                        ((Shared_PlayerSettingsRecord *)(node->record))->assigned = 0;
 #line 570
                         g_gameSettings.counters.m_CTFMode = 3;
                     }
@@ -653,9 +646,9 @@ void Player_ReleaseWaitingPlayer(Round *round) {
                 state->m_CTFMode = 2;
                 node = Weapons_FindWaitingPlayer(round);
                 if (node != 0) {
-                    ((struct SubActor *)(node->record))->waitState = 0;
+                    ((Shared_PlayerSettingsRecord *)(node->record))->assigned = 0;
 #line 581
-                    Weapons_CountRelease(&((struct SubActor *)(node->record))->score);
+                    Weapons_CountRelease(&((Shared_PlayerSettingsRecord *)(node->record))->score);
 #line 582
                     g_ctfWaitingPlayerFlag = 0;
                 }
@@ -681,7 +674,7 @@ static inline CGameStatus *gameStatus(void) {
 /* Returns 1 when a team (team rounds) or a player has reached the score limit. With a controller
    mode set, humanWon records whether the human team or a human player got there; in mode 1 a
    computer winner does not end the round. */
-s32 Player_CheckScoreLimit(Round *round) {
+s32 Player_CheckScoreLimit(CPlayerPool *round) {
     Shared_Game *game;
     SharedPlayer *player;
     u32 team, i;
@@ -727,7 +720,7 @@ s32 Player_CheckScoreLimit(Round *round) {
     } else {
         for (player = (SharedPlayer *)(((CPlayerPool *)round)->m_ActiveList.head); player != 0; player = ((SharedPlayer *)(player->next))) {
 #line 654
-            if (gameStatus()->mode <= ((struct SubActor *)(player->record))->score) {
+            if (gameStatus()->mode <= ((Shared_PlayerSettingsRecord *)(player->record))->score) {
 #line 655
                 mode = currentGame()->controllerMode;
                 if (mode != 0) {
@@ -750,7 +743,7 @@ s32 Player_CheckScoreLimit(Round *round) {
 /* 80225D10_5.CPP */
 /* Checks accumulated opponent scores and updates the completion flag. */
 
-extern int Player_GetPlayerIndex(Root *,SharedPlayer *);
+extern int Player_GetPlayerIndex(CPlayerPool *,SharedPlayer *);
 
 /* Reports whether a team's points reached the point target (none when it is 0); in a trial it records
    in humanWon whether that team is the human side's and, when it is not, keeps looking. */
@@ -767,9 +760,9 @@ extern int Player_GetPlayerIndex(Root *,SharedPlayer *);
 
 extern s32 Menu_CountLiveNodes(struct CMenu_t **);
 
-extern s32 Playerai_CountActivePlayers(PlayerWorldActorTables *);
+extern s32 Playerai_CountActivePlayers(CPlayerPool *);
 
-static inline SharedPlayer *player_at(PlayerWorldActorTables *world, u32 index) {
+static inline SharedPlayer *player_at(CPlayerPool *world, u32 index) {
     SharedPlayer *player;
     s32 count;
 
@@ -822,7 +815,7 @@ extern void Playerai_DrawAimMarker(void *);
 extern s32 g_gameLoopFrameCount;
 
 
-s32 Player_CheckTotalScoreWin(Root *root) {
+s32 Player_CheckTotalScoreWin(CPlayerPool *root) {
     CGameStatus *state = gameStatus();
     SharedPlayer *node;
     int i, sum, skip;
@@ -833,7 +826,7 @@ s32 Player_CheckTotalScoreWin(Root *root) {
         sum = 0;
         for (i = 0; i < 8; i++) {
             if (i != skip) {
-                sum += ((struct Scores *)(node->record))->score[i];
+                sum += ((Shared_PlayerSettingsRecord *)(node->record))->deathsSpecial[i];
                 if (sum >= state->m_FragTagLimit) {
                     unsigned char trialKind = currentGame()->controllerMode;
                     if (trialKind) {
@@ -888,7 +881,7 @@ s32 Player_CheckTeamPointWin(CPlayerPool *world) {
     return 0;
 }
 
-void Playerai_UpdateRoundLimits(PlayerWorldActorTables *world) {
+void Playerai_UpdateRoundLimits(CPlayerPool *world) {
     SharedPlayer *player;
     CGameStatus *rules;
     GameSessionState *game;
@@ -933,12 +926,12 @@ void Playerai_UpdateRoundLimits(PlayerWorldActorTables *world) {
             special = 0;
             for (i = 0; i < 8; i++) {
                 player = player_at(world, i);
-                if (player != 0 && ((struct Record *)(player->record))->display != 0) {
+                if (player != 0 && ((Shared_PlayerSettingsRecord *)(player->record))->controlMode != 0) {
                     active++;
                     if (player->health == 0) {
                         out++;
                     }
-                    if (((struct Record *)(player->record))->characterId == 14) {
+                    if (((Shared_PlayerSettingsRecord *)(player->record))->character == 14) {
                         special = 1;
                     }
                 }
@@ -1104,7 +1097,7 @@ void Playerai_DrawPlayerModelsForView(GamePlayerListView *game, void *view) {
     match = gameStatus();
     team = -1;
     if (match->teams != 0 || match->m_bCTFOn != 0) {
-        team = (((struct Record *)(((SharedPlayer *) Gsky_FindScreenMessage(view))->record)))->team;
+        team = (((Shared_PlayerSettingsRecord *)(((SharedPlayer *) Gsky_FindScreenMessage(view))->record)))->rank;
     }
     Geometry_BeginModelBatch();
     for (player = (SharedPlayer *)(((CPlayerPool *)game)->m_ActiveList.head); player != 0; player = ((SharedPlayer *)(player->next))) {
@@ -1126,7 +1119,7 @@ void Playerai_DrawPlayerModelsForView(GamePlayerListView *game, void *view) {
             Weaponai_DrawRedMarkerQuad((char *)&((SharedPlayer *)player)->weapon, (char *)&((SharedPlayer *)player)->weapon.behavior);
         }
         if ((match->teams != 0 || match->m_bCTFOn != 0)
-            && (((struct Record *)(player->record)))->team == team && Gsky_FindScreenMessage(view) != player) {
+            && (((Shared_PlayerSettingsRecord *)(player->record)))->rank == team && Gsky_FindScreenMessage(view) != player) {
             Playerai_DrawAimMarker(player);
         }
     }

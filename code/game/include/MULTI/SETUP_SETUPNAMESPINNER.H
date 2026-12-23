@@ -17,7 +17,7 @@ typedef struct NameSlotModel {
 struct NameSpinnerMenu {
     s16 state;
     char pad2[0xA];
-    void *model;
+    NameSlotModel *model;
 #line 19
     char pad10[0xC];
     void *id;
@@ -28,18 +28,6 @@ struct PlayerOptionsEntry {
     char pad2[0xA];
     void *actor;
 #line 27
-};
-struct StyleMultiDrawNameCursor {
-    char pad0[0x1C];
-    s32 id;
-    char pad20[0x10];
-    f32 alpha;
-    f32 fade;
-};
-struct NameEditMenuContext {
-    char pad[0x1C];
-    void *profileOwner;
-#line 44
 };
 struct PlayerNameTextEntry {
     s32 length;

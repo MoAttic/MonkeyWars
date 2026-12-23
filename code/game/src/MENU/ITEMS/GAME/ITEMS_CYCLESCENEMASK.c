@@ -1,4 +1,5 @@
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "MENU/HOLDERRECAT1CV2.H"
@@ -151,11 +152,11 @@ void Items_ResetScreenModeFadeCooldown(void) {
 }
 
 char *Items_GetPlayerSettingsText(struct PlayerSettingsTextHolder *actor) {
-    char *name = ((struct PlayerOptions *)g_playerPartnerNameFallback)->text;
+    char *name = (char *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(actor->owner))!= 0 && ((uintptr_t)(((SharedPlayer *)(actor->owner))->record))!= 0) {
 #line 155
-        name = ((struct PlayerOptions *)(((SharedPlayer *)(actor->owner))->record))->text;
+        name = (char *)&((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(actor->owner))->record))->total;
 #line 156
     }
     return name;
@@ -204,26 +205,26 @@ s32 Items_SelectSceneMaskText(SceneMaskLabelItem *item) {
 }
 
 s32 Items_AdjustPlayerOption7B(void *first, struct PlayerSettingsTextHolder *holder) {
-    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
+    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((SharedPlayer *)(holder->owner))->record))!= 0) {
 #line 203
-        settings = ((struct PlayerOptions *)(((SharedPlayer *)(holder->owner))->record));
+        settings = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(holder->owner))->record));
 #line 204
     }
-    settings->option7B = Menu_AdjustValue(holder, settings->option7B, 1, 0, 1, 1);
+    settings->profileMode = Menu_AdjustValue(holder, settings->profileMode, 1, 0, 1, 1);
     return 0;
 }
 
 s32 Items_SelectPlayerOption7BText(struct Field *field, struct PlayerSettingsTextHolder *holder) {
-    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
+    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((SharedPlayer *)(holder->owner))->record))!= 0) {
 #line 213
-        settings = ((struct PlayerOptions *)(((SharedPlayer *)(holder->owner))->record));
+        settings = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(holder->owner))->record));
 #line 214
     }
-    switch (settings->option7B) {
+    switch (settings->profileMode) {
     case 0:
         ((field->text) = (&g_playerOption7BText0));
 #line 218
@@ -237,28 +238,28 @@ s32 Items_SelectPlayerOption7BText(struct Field *field, struct PlayerSettingsTex
 }
 
 s32 Items_AdjustPlayerOption7C(void *first, struct PlayerSettingsTextHolder *holder) {
-    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
+    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((SharedPlayer *)(holder->owner))->record))!= 0) {
 #line 230
-        settings = ((struct PlayerOptions *)(((SharedPlayer *)(holder->owner))->record));
+        settings = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(holder->owner))->record));
 #line 231
     }
-    settings->option7C = Menu_AdjustValue(holder, settings->option7C, 1, 0, 1, 1);
+    settings->remap = Menu_AdjustValue(holder, settings->remap, 1, 0, 1, 1);
     return 0;
 }
 
 s32 Items_SelectPlayerOption7CText(struct PakActionLabelView *field, struct PlayerSettingsTextHolder *holder) {
     s32 result = 0;
-    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
+    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((SharedPlayer *)(holder->owner))->record))!= 0) {
 #line 241
-        settings = ((struct PlayerOptions *)(((SharedPlayer *)(holder->owner))->record));
+        settings = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(holder->owner))->record));
 #line 242
     }
-    if (settings->option7C != 0) {
-        if (settings->option7C == 1) {
+    if (settings->remap != 0) {
+        if (settings->remap == 1) {
             ((field->text) = (g_playerOption7CText1));
 #line 246
         }
@@ -270,26 +271,26 @@ s32 Items_SelectPlayerOption7CText(struct PakActionLabelView *field, struct Play
 }
 
 s32 Items_AdjustPlayerOption7D(void *first, struct PlayerSettingsTextHolder *holder) {
-    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
+    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((SharedPlayer *)(holder->owner))->record))!= 0) {
 #line 257
-        settings = ((struct PlayerOptions *)(((SharedPlayer *)(holder->owner))->record));
+        settings = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(holder->owner))->record));
 #line 258
     }
-    settings->option7D = Menu_AdjustValue(holder, settings->option7D, 1, 0, 1, 1);
+    settings->pitchMode = Menu_AdjustValue(holder, settings->pitchMode, 1, 0, 1, 1);
     return 0;
 }
 
 s32 Items_SelectPlayerOption7DText(struct Field *field, struct PlayerSettingsTextHolder *holder) {
-    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
+    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((SharedPlayer *)(holder->owner))->record))!= 0) {
 #line 267
-        settings = ((struct PlayerOptions *)(((SharedPlayer *)(holder->owner))->record));
+        settings = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(holder->owner))->record));
 #line 268
     }
-    switch (settings->option7D) {
+    switch (settings->pitchMode) {
     case 0:
         ((field->text) = (&g_playerOption7DText0));
 #line 272
@@ -303,26 +304,26 @@ s32 Items_SelectPlayerOption7DText(struct Field *field, struct PlayerSettingsTex
 }
 
 s32 Items_AdjustPlayerOption7E(void *first, struct PlayerSettingsTextHolder *holder) {
-    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
+    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((SharedPlayer *)(holder->owner))->record))!= 0) {
 #line 284
-        settings = ((struct PlayerOptions *)(((SharedPlayer *)(holder->owner))->record));
+        settings = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(holder->owner))->record));
 #line 285
     }
-    settings->option7E = Menu_AdjustValue(holder, settings->option7E, 1, 0, 1, 1);
+    settings->aimActive = Menu_AdjustValue(holder, settings->aimActive, 1, 0, 1, 1);
     return 0;
 }
 
 s32 Items_SelectPlayerOption7EText(struct Field *field, struct PlayerSettingsTextHolder *holder) {
-    struct PlayerOptions *settings = (struct PlayerOptions *)g_playerPartnerNameFallback;
+    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
 
     if (((uintptr_t)(holder->owner))!= 0 && ((uintptr_t)(((SharedPlayer *)(holder->owner))->record))!= 0) {
 #line 294
-        settings = ((struct PlayerOptions *)(((SharedPlayer *)(holder->owner))->record));
+        settings = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(holder->owner))->record));
 #line 295
     }
-    switch (settings->option7E) {
+    switch (settings->aimActive) {
     case 0:
         ((field->text) = (&g_playerOption7EText0));
 #line 299

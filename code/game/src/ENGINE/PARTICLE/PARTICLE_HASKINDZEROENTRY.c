@@ -3,6 +3,7 @@
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
+#include "COMMON/GAMEPLAY_REACTIONS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -22,7 +23,7 @@
 
 extern void *g_weaponInfoByType[];
 
-s32 Particle_HasKindOneEntry(ParticleKindListView *obj) {
+s32 Particle_HasKindOneEntry(Shared_ReactionObjectKind *obj) {
     s32 i;
     s32 j;
     ParticleKindIdEntry *entry;
@@ -31,12 +32,12 @@ s32 Particle_HasKindOneEntry(ParticleKindListView *obj) {
         for (j = 0; j < 3; j++) {
             entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->first[j]));
 #line 30
-            if (entry != 0 && entry->id == obj->kind && entry->kind == 1) {
+            if (entry != 0 && entry->id == obj->type && entry->kind == 1) {
                 return 1;
             }
             entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->second[j]));
 #line 34
-            if (entry != 0 && entry->id == obj->kind && entry->kind == 1) {
+            if (entry != 0 && entry->id == obj->type && entry->kind == 1) {
                 return 1;
             }
         }
@@ -53,22 +54,22 @@ s32 Particle_HasKindOneEntry(ParticleKindListView *obj) {
 
 
 
-s32 Particle_HasKindZeroEntry(ParticleKindListView *obj) {
+s32 Particle_HasKindZeroEntry(Shared_ReactionObjectKind *obj) {
     s32 i;
     s32 j;
     ParticleKindIdEntry *entry;
 
-    if (obj->kind == 1063) return 1;
+    if (obj->type == 1063) return 1;
     for (i = 0; i < 22; i++) {
         for (j = 0; j < 3; j++) {
             entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->first[j]));
 #line 60
-            if (entry != 0 && entry->id == obj->kind && entry->kind == 0) {
+            if (entry != 0 && entry->id == obj->type && entry->kind == 0) {
                 return 1;
             }
             entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->second[j]));
 #line 64
-            if (entry != 0 && entry->id == obj->kind && entry->kind == 0) {
+            if (entry != 0 && entry->id == obj->type && entry->kind == 0) {
                 return 1;
             }
         }
@@ -85,7 +86,7 @@ s32 Particle_HasKindZeroEntry(ParticleKindListView *obj) {
 
 
 
-s32 Particle_HasKindTwoEntry(ParticleKindListView *obj) {
+s32 Particle_HasKindTwoEntry(Shared_ReactionObjectKind *obj) {
     s32 i;
     s32 j;
     ParticleKindIdEntry *entry;
@@ -94,12 +95,12 @@ s32 Particle_HasKindTwoEntry(ParticleKindListView *obj) {
         for (j = 0; j < 3; j++) {
             entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->first[j]));
 #line 89
-            if (entry != 0 && entry->id == obj->kind && entry->kind == 2) {
+            if (entry != 0 && entry->id == obj->type && entry->kind == 2) {
                 return 1;
             }
             entry = ((ParticleKindIdEntry *)(((ParticleKindEntrySets *)(g_weaponInfoByType[i]))->second[j]));
 #line 93
-            if (entry != 0 && entry->id == obj->kind && entry->kind == 2) {
+            if (entry != 0 && entry->id == obj->type && entry->kind == 2) {
                 return 1;
             }
         }

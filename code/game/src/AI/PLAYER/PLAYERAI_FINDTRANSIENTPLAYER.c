@@ -1,4 +1,5 @@
 #include "PORT/MENU_SEAM.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/OBJRECV5.H"
 #include <stddef.h>
 #include "abi.h"
@@ -87,23 +88,23 @@ s32 Playerai_FindHighestScoringPlayerIndex(struct CPlayerPool_t *game) {
             }
             stats = ((char *)(((struct SharedPlayer *)(player))->record));
 #line 92
-            switch (((Record *)(stats))->team) {
+            switch (((Shared_PlayerSettingsRecord *)(stats))->rank) {
             case 0xFF:
                 return 0;
             case 0:
-                total0 += ((Stats *) stats)->kills[other];
+                total0 += ((Shared_PlayerSettingsRecord *) stats)->deathsNormal[other];
                 break;
             case 1:
-                total1 += ((Stats *) stats)->kills[other];
+                total1 += ((Shared_PlayerSettingsRecord *) stats)->deathsNormal[other];
                 break;
             case 2:
-                total2 += ((Stats *) stats)->kills[other];
+                total2 += ((Shared_PlayerSettingsRecord *) stats)->deathsNormal[other];
                 break;
             case 3:
-                total3 += ((Stats *) stats)->kills[other];
+                total3 += ((Shared_PlayerSettingsRecord *) stats)->deathsNormal[other];
                 break;
             case 4:
-                total4 += ((Stats *) stats)->kills[other];
+                total4 += ((Shared_PlayerSettingsRecord *) stats)->deathsNormal[other];
                 break;
             }
         }
@@ -164,9 +165,9 @@ s32 Playerai_SelectCharacterSound(struct SharedPlayer *player, s32 baseSoundId) 
     } else {
         state = ((char *)(player->record));
 #line 168
-        switch (((struct Shared_ControlView *)(state))->mode) {
+        switch (((Shared_PlayerSettingsRecord *)(state))->character) {
         default:
-            ((struct Shared_ControlView *)(state))->mode = 0;
+            ((Shared_PlayerSettingsRecord *)(state))->character = 0;
         case 0:
             offset = 0;
             break;
@@ -333,13 +334,13 @@ void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDam
     }
     if (creditedPlayer != 0) {
         if (creditedPlayer->computerControlled != 0) {
-            difficulty = ((struct PlayerProfileView *)(creditedPlayer->record))->difficulty;
+            difficulty = ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->team;
 #line 335
             switch (difficulty) { /* irregular */
             case 2:
                 break;
             default:
-                ((struct PlayerProfileView *)(creditedPlayer->record))->difficulty = 0U;
+                ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->team = 0U;
 #line 340
                 /* fallthrough */
             case 0:
@@ -355,7 +356,7 @@ void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDam
             }
         }
         { CGameStatus *state=(&g_gameSettings.counters);
-        if ((state->teams != 0) && (((Shared_Game *)((u8 *)state - ((ptrdiff_t)offsetof(Shared_Game, counters))))->multiplayerRuleBytes[0] == 0) && ((creditedPlayer->computerControlled == 0) || (damagedPlayer->computerControlled == 0)) && (((struct PlayerProfileView *)(damagedPlayer->record))->reservedByte == ((struct PlayerProfileView *)(creditedPlayer->record))->reservedByte)) {
+        if ((state->teams != 0) && (((Shared_Game *)((u8 *)state - ((ptrdiff_t)offsetof(Shared_Game, counters))))->multiplayerRuleBytes[0] == 0) && ((creditedPlayer->computerControlled == 0) || (damagedPlayer->computerControlled == 0)) && (((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank == ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->rank)) {
 #line 355
             damagePacket->amount = 0;
         }}
@@ -471,7 +472,7 @@ void Playerai_DrawViewPlayer(void *world, void *view) {
 
 /* Notifies the entity list associated with roundContext about entity and calls a handler for each owner. */
 void Playerai_UpdateViewPlayerProjection(void *roundContext, void *entity) {
-    Round *round = roundContext;
+    CPlayerPool *round = roundContext;
     SharedPlayer *viewPlayer;
 
 #if defined(VERSION_US_REV1)
@@ -515,7 +516,7 @@ void *Playerai_FindTransientPlayer(struct Context *context) {
 #line 518
     if (record != 0) {
         do {
-            if (((struct Shared_ControlView *)(record->record))->transientFlag == 1) {
+            if (((Shared_PlayerSettingsRecord *)(record->record))->fragTagEnabled == 1) {
 #line 521
                 return record;
             }

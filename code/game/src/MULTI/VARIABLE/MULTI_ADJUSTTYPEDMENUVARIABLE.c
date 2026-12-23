@@ -2,6 +2,7 @@
 #include "MULTI/INITIAL.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/SHARED_DEBUGFIELD.H"
+#include "MENU/MENU_BUILD_STATE.H"
 #include "COMMON/SHARED_MENUSELECTION.H"
 #include <stdio.h>
 
@@ -11,8 +12,8 @@ static constexpr size_t DEBUG_LABEL_BYTES = 64;
 
 
 /* Read the descriptor's runtime value type and format the scaled value. */
-char *Menu_GetDynamicItemText(Shared_DebugWidget *widget) {
-    Shared_DebugField *field = ((Shared_DebugField *)(widget->field));
+char *Menu_GetDynamicItemText(MenuBuildEntry *widget) {
+    Shared_DebugField *field = ((Shared_DebugField *)(widget->resource));
 #line 12
     void *value = ((void * (*)(void))(field->get))();
 #line 13

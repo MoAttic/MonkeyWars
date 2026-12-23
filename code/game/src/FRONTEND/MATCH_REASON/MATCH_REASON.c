@@ -185,7 +185,7 @@ void Frontend_AwardResultAchievements(void)
   {
     s32 val;
     absentPlayer = -1;
-    obj = ((MatchScoreScreen *)(g_matchResultBadgeScreen));
+    obj = g_matchResultBadgeScreen;
     val = obj->players[i];
     if (val == absentPlayer)
     {
@@ -204,17 +204,18 @@ void Frontend_AwardResultAchievements(void)
 void Frontend_AwardResultMilestones(void) {
     s32 id;
     s32 i;
+    MatchScoreScreen *screen = g_matchResultBadgeScreen;
 
     for (i = 0; i < 8; i += 1) {
-        id = ((MatchScoreScreen *)(g_matchResultBadgeScreen))->players[i];
+        id = screen->players[i];
         if (id == -1) {
             continue;
         }
         if (g_gameSettings.playerSettings[id].locked != 0) {
             continue;
         }
-        ((MatchScoreScreen *)(g_matchResultBadgeScreen))->selection = Achieve_AwardMilestoneCompletion(id);
-        Achieve_AwardAllMilestoneAchievement(id, ((MatchScoreScreen *)(g_matchResultBadgeScreen))->icons[id]);
+        screen->selection = Achieve_AwardMilestoneCompletion(id);
+        Achieve_AwardAllMilestoneAchievement(id, screen->icons[id]);
         Achieve_UpdateUnlockTiers(id);
     }
 }

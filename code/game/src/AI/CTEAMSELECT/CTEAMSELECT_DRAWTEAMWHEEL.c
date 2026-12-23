@@ -12,9 +12,9 @@
 extern f32 Graphu64_ApproachValue(f32, f32, f32);
 extern void Graphu64_IdentityMatrix(Matrix *);
 extern void RollMatrix(Matrix *, f32);
-extern void Cteamselect_DrawTeamIcons(MenuCteamselectDrawTeamWheel *, TeamMenuIconView *, s32, void *);
+extern void Cteamselect_DrawTeamIcons(TeamMenu *, TeamMenuIconView *, s32, void *);
 
-void Cteamselect_DrawTeamWheel(MenuCteamselectDrawTeamWheel *menu, s32 unused1, void *player) {
+void Cteamselect_DrawTeamWheel(TeamMenu *menu, s32 unused1, void *player) {
     Matrix matrix;
     CVector3 position;
     TeamMenuIconView items[4];
@@ -24,7 +24,7 @@ void Cteamselect_DrawTeamWheel(MenuCteamselectDrawTeamWheel *menu, s32 unused1, 
     TeamMenuIconView *item;
     f32 target;
 
-    if (menu->active != 0) {
+    if (menu->state != 0) {
         offset.x = 0.0f;
         item = items;
         offset.y = -0.6f - (0.4f - menu->open * 0.4f);

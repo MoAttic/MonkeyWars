@@ -31,6 +31,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 extern void TeamSelect_CloseTeamWheel(TeamMenu *);
 extern void Cteamselect_InitTeamChoices(TeamMenu *);
 extern s32 Cteamselect_GetFourWayStickSlot(SharedPlayer *);
@@ -49,10 +50,10 @@ void Cteamselect_UpdateTeamWheel(TeamMenu *menu, SharedPlayer *player, void *unu
         TeamSelect_CloseTeamWheel(menu);
         return;
     }
-    held = ((struct Controller *)(player->controller))->rawButtons & 0x8000;
+    held = ((ControllerProfile *)(player->controller))->buttons & 0x8000;
 #line 53
     if (menu->state == 0 || menu->state == 3) {
-        if (g_gameSettings.counters.teams == 0 || ((struct Record *)(player->record))->team != 0xFF) {
+        if (g_gameSettings.counters.teams == 0 || ((Shared_PlayerSettingsRecord *)(player->record))->rank != 0xFF) {
 #line 55
             goto run;
         }
@@ -77,7 +78,7 @@ void Cteamselect_UpdateTeamWheel(TeamMenu *menu, SharedPlayer *player, void *unu
             if (slot != menu->cursor) {
                 menu->cursor = slot;
             }
-            ((struct Record *)(player->record))->team = team;
+            ((Shared_PlayerSettingsRecord *)(player->record))->rank = team;
 #line 79
         }
         menu->hover = slot;
@@ -98,7 +99,7 @@ run:
         menu->state = 3;
         player->locked = 0;
         player->frozen = 0;
-        switch (((struct Record *)(player->record))->team) {
+        switch (((Shared_PlayerSettingsRecord *)(player->record))->rank) {
 #line 99
         case 0:
             Camera_PostScreenMessage(g_gameSession.players, ((struct GameplayCamera *)(player->view)), ((u8 *)(g_team0SelectedNotice)));

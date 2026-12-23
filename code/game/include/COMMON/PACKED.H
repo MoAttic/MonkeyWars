@@ -57,16 +57,7 @@ extern s32 Graphu64_NextRandomValue(void);
 
 extern float g_cachedSurfaceDefaultNormalY;
 
-struct GeometryEdgeDirectionView;
-struct GeometryEdgeDirectionView {
-    char pad0[0x18];
-    f32 directionX;
-    f32 directionY;
-    f32 directionZ;
-    f32 unitDirectionX;
-    f32 unitDirectionY;
-    f32 unitDirectionZ;
-};
+struct GeometryEdge;
 
 extern float g_randomFloatRangeScale;
 
@@ -92,13 +83,10 @@ extern s32 Graphu64_IsPointOnPositiveEdgeSide(void *geometryEdge, void *point);
 struct Triangle;
 typedef struct Triangle Triangle;
 
-extern void Graphu64_NormalizeEdgeDirection(void *geometryEdge);
+extern void Graphu64_NormalizeEdgeDirection(struct GeometryEdge *geometryEdge);
 
 
-struct GeometryEdgeDirectionView;
-typedef struct GeometryEdgeDirectionView GeometryEdgeDirectionView;
-
-extern void Graphu64_NormalizeEdgeHorizontal(void *geometryEdge);
+extern void Graphu64_NormalizeEdgeHorizontal(struct GeometryEdge *geometryEdge);
 
 extern float g_cachedSurfaceCeilingAverageScale;
 

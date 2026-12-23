@@ -9,6 +9,7 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
 #include "COMMON/PROBE.H"
@@ -124,7 +125,7 @@ void Player_BeginJump(SharedPlayer *player, void *bodyActor) {
                       &((LevelActor *)bodyActor)->position1, &vector);
     }
 
-    state = (((Shared_ControlView *)(player->record)))->transientFlag;
+    state = ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled;
 #line 125
     if (state == 1) {
         audio = &g_gameSettings.counters;

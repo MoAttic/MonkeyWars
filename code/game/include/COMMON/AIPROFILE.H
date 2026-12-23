@@ -34,8 +34,6 @@ typedef struct AiProfile {
 struct ActionTargetPlayerView;
 typedef struct ActionTargetPlayerView ActionTargetPlayerView;
 
-struct MenuValueStepView;
-
 struct ScreenMessageTextView;
 struct ScreenMessageTextView {
     void *text;
@@ -94,9 +92,7 @@ struct CCameraText_t;
 
 struct Body;
 struct Character;
-struct Controller;
 struct Controls;
-struct Ctrl;
 struct Mode;
 struct Model;
 struct Mount;
@@ -105,20 +101,10 @@ struct Record;
 struct Rider;
 struct Settings;
 struct Shared_Body;
-struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
-struct Shared_StateInfo;
-struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
-
-struct ActorDefinitionPointerView;
-struct ActorDefinitionPointerView {
-    char pad0[0x18];
-    void *definition;
-#line 280
-};
 
 extern int g_fragTagModelId;
 
@@ -231,15 +217,9 @@ typedef struct GamePlayerListView GamePlayerListView;
 
 extern int g_characterModelIds[];
 
-struct MenuValueStepView;
-typedef struct MenuValueStepView MenuValueStepView;
-
 struct PlayerProfileStatusView;
 typedef struct PlayerProfileStatusView PlayerProfileStatusView;
 
-
-struct ActorDefinitionPointerView;
-typedef struct ActorDefinitionPointerView ActorDefinitionPointerView;
 
 struct CollisionQuery;
 struct CollisionQuery {

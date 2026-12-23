@@ -7,6 +7,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/BALLISTICPARAMS.H"
 #include "COMMON/INTEGERSTATE2C.H"
@@ -47,8 +48,7 @@ extern s32 CCollision_SweepPoint(void *actorStorage, CVector3 startPosition, CVe
 
 extern void Player_PlacePlayerForRound(SharedPlayer *);
 
-void Scaled_UpdateTargetPitch(Brain *object) {
-    AiController *brain = (AiController *)object;
+void Scaled_UpdateTargetPitch(AiController *brain) {
     CVector3 origin, delta;
     f32 ownHeight, targetHeight, correction, vertical, horizontal, zero;
     SharedPlayer *target;
@@ -65,10 +65,10 @@ void Scaled_UpdateTargetPitch(Brain *object) {
         if (target->computerControlled) {
             Player_GetPlayerViewTranslation(target, &delta.x);
             targetHeight = delta.y - target->actor.position0.y;
-        } else targetHeight = ((PitchModel *)(target->view))->height - target->actor.position0.y;
+        } else targetHeight = ((struct GameplayCamera *)(target->view))->position.y - target->actor.position0.y;
 #line 61
         targetHeight *= g_targetPitchHeightScale;
-        if (g_gameSettings.counters.m_bFragTagOn && ((struct PitchProfile *)(target->record))->scaled) targetHeight *= g_fragTagTargetHeightScale;
+        if (g_gameSettings.counters.m_bFragTagOn && ((Shared_PlayerSettingsRecord *)(target->record))->fragTagEnabled) targetHeight *= g_fragTagTargetHeightScale;
 #line 63
         delta = brain->targetPosition;
         delta.x -= origin.x;

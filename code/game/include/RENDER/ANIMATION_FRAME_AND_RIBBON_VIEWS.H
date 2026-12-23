@@ -39,18 +39,6 @@ struct FloatStateB0 {
     unsigned char padding_0[172];
     f32 segmentLength;
 };
-struct ParticleRibbonNodeView {
-    char pad0[0x4];
-    void *next;
-#line 41
-    char pad4[0x1C - 0x4 - sizeof(void *)];
-#line 42
-    void *samples;
-#line 43
-    char pad1C[0x24 - 0x1C - sizeof(void *)];
-#line 44
-    f32 time;
-};
 struct RibbonActor {
     char pad0[4];
     void *next;
@@ -116,9 +104,7 @@ struct Animator {
     f32 alphaTo;
     f32 colourDuration;
     f32 rgb[3];
-    char pad40[4];
     f32 rgbFrom[3];
-    char pad50[4];
     f32 rgbTo[3];
 };
 #if defined(__has_include)

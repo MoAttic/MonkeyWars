@@ -210,7 +210,6 @@ struct Shared_Particle {
     u8 env[3];
     u8 opacity;
     u8 drawWhenHidden;
-    u8 reserved1DA[2];
     u8 activeSwooshes; /* CParticle_t m_ActiveSwooshes */
     u8 releaseRequested; /* an effect asked to be released */
     f32 initialMotion; /* the motion scale the effect starts with */
@@ -227,7 +226,7 @@ _Static_assert(offsetof(struct Shared_Particle, lighting) == 0xE0, "particle lay
 _Static_assert(offsetof(struct Shared_Particle, resource) == 0x110, "particle layout");
 _Static_assert(offsetof(struct Shared_Particle, desc) == 0x118, "particle layout");
 _Static_assert(offsetof(struct Shared_Particle, opacity) == 0x1D0, "particle layout");
-_Static_assert(offsetof(struct Shared_Particle, initialMotion) == 0x1D8, "particle layout");
+_Static_assert(offsetof(struct Shared_Particle, initialMotion) == 0x1D4, "particle layout");
 #endif
 /* Shared_Particle flags (CParticle_t m_dwFlags). */
 #define PARTICLE_FLAG_RIDING 0x10000 /* follows a skeleton node of its target */

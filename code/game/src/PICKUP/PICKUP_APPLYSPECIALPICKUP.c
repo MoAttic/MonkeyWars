@@ -1,4 +1,5 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/VECTOR4F.H"
@@ -34,17 +35,6 @@ extern void *g_pickupReactionFourThousandNinetySixText[];
 extern void *g_pickupReactionDefaultText[];
 extern void *g_pickupEffectClearedText[];
 
-typedef struct CPersistentPlayerData_t CPersistentPlayerData;
-struct CPersistentPlayerData_t {
-    u8 pad0[16]; /* +0x0: src/Pickup_ApplySpecialPickup.c */
-    s32 m_PowerOfViper; /* +0x10: src/Pickup_ApplySpecialPickup.c */
-    s8 m_PowerOfBear; /* +0x14: src/Pickup_ApplySpecialPickup.c */
-    s8 m_SpiritOfCoyote; /* +0x15: src/Pickup_ApplySpecialPickup.c */
-    s8 m_SpiritOfCougar; /* +0x16: src/Pickup_ApplySpecialPickup.c */
-    s8 m_FragFestTimeTrialIcons; /* +0x17: src/Pickup_ApplySpecialPickup.c */
-    u8 pad18[376]; /* +0x18: src/Pickup_ApplySpecialPickup.c */
-};
-
 typedef struct Shared_MenuBonusColumn Shared_MenuBonusColumn;
 struct Shared_MenuBonusColumn {
     u8 value; /* +0x0: src/Pickup_ApplySpecialPickup.c */
@@ -64,7 +54,6 @@ struct Shared_MenuAmountColumn {
 void Player_IncrementLevelProgress(void *, int);
 
 s32 Track_RequestTrackByKey(s32);
-typedef CPersistentPlayerData PlayerMenuData;
 typedef Shared_MenuBonusColumn MenuBonusColumn;
 
 
@@ -122,7 +111,7 @@ extern int Graphu64_NextRandom(void);
 
 typedef SpecialPickupDefinition ObjRecV9;
 typedef CGameStatus ObjRecV12;
-typedef SpecialPickupPlayerOptions ObjRecV13;
+typedef Shared_PlayerSettingsRecord ObjRecV13;
 typedef SharedPlayer ObjRecV3;
 
 #define PICKUP_CONTEXT (g_gameSession.players)
@@ -217,11 +206,11 @@ s32 Pickup_ApplySpecialPickup(SharedPlayer *recipientActor, ObjRecV9 *pickupActo
             if (pickupId == 5057) goto case_13C1;
             goto command_done;
 case_BD6:
-                playerOptions = ((struct SpecialPickupLinkedPlayerOptions *)(recipientActor->record));
-                previousFlagState = playerOptions->carryingFlag;
+                playerOptions = ((Shared_PlayerSettingsRecord *)(recipientActor->record));
+                previousFlagState = playerOptions->fragTagEnabled;
                 if ((previousFlagState == 1) && ((commandMenuData = &g_gameSettings.counters)->m_bFragTagOn != 0)) {
-                    playerOptions->carryingFlag = 0U;
-                    ((struct SpecialPickupPlayerOptions *)(recipientActor->record))->flagReturned = previousFlagState;
+                    playerOptions->fragTagEnabled = 0U;
+                    ((Shared_PlayerSettingsRecord *)(recipientActor->record))->assigned = previousFlagState;
                     commandMenuData->m_FragTagMode = 2;
                     g_pickupSavedMusicPlaybackEnabled = (s32)G_MusicCurrent();
                     if (G_MusicCurrent() != 0) {
@@ -235,7 +224,7 @@ case_BD7:
                 ObjRecV12 *listMenuData = &g_gameSettings.counters;
                 listMenuData->m_CTFMode = 0;
                 listMenuData->m_CTFPlayerWithFlag = 1;
-                ((struct SpecialPickupPlayerOptions *)(recipientActor->record))->carryingFlag = 1U;
+                ((Shared_PlayerSettingsRecord *)(recipientActor->record))->fragTagEnabled = 1U;
                 linkedPlayer = ((SharedPlayer *)(g_gameSession.menu[0].m_ActiveList.head));
                 handled = 1;
                 if (linkedPlayer != 0) {
@@ -287,7 +276,7 @@ case_BD8:
                             loopBonus = 195.0f;
                             do {
                                 linkedPlayer = &((ObjRecV3 *)(*(void **)loopEntries))[playerIndex];
-                                if ((linkedPlayer != 0) && ((const void *)linkedPlayer != (const void *)recipientActor) && (((loopMenuData->teams) == 0) || (((struct SpecialPickupLinkedPlayerOptions *)(linkedPlayer->record))->team != ((struct SpecialPickupLinkedPlayerOptions *)(recipientActor->record))->team))) {
+                                if ((linkedPlayer != 0) && ((const void *)linkedPlayer != (const void *)recipientActor) && (((loopMenuData->teams) == 0) || (((Shared_PlayerSettingsRecord *)(linkedPlayer->record))->rank != ((Shared_PlayerSettingsRecord *)(recipientActor->record))->rank))) {
                                     linkedPlayer->fxFlags = (s32) (linkedPlayer->fxFlags | 0x2000);
                                     linkedPlayer->timeScaleCountdown = (f32) (linkedPlayer->timeScaleCountdown + loopBonus);
                                 }
@@ -549,7 +538,7 @@ s32 Pickup_HandlePowerWeaponPickup(SharedPlayer *player, PowerupEntry *entry)
     s32 key3Free = 1, key7Free = 1, i;
     s32 skipAmmo = 0;
     if (player->slots[entry->slot].category != -1 &&
-        (!((AiProfile *)(player->record))->bonus || !g_gameSettings.counters.m_bFragTagOn || player->actor.type == g_playerSpecialModelIds[0] ||
+        (!((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled || !g_gameSettings.counters.m_bFragTagOn || player->actor.type == g_playerSpecialModelIds[0] ||
 #line 660
          player->actor.type == g_playerSpecialModelIds[1])) {
         announcePowerup(player, entry);
@@ -560,7 +549,7 @@ s32 Pickup_HandlePowerWeaponPickup(SharedPlayer *player, PowerupEntry *entry)
         }
         player->slots[entry->slot].kind = 1;
         if (key3Free || key7Free) {
-            if (!((AiProfile *)(player->record))->bonus || !g_gameSettings.counters.m_bFragTagOn) {
+            if (!((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled || !g_gameSettings.counters.m_bFragTagOn) {
 #line 670
                 player->pendingWeapon = key3Free ? 3 : 7;
                 player->slots[entry->slot].category = key3Free ? 3 : 7;

@@ -41,11 +41,6 @@ extern int g_frontendResourceFirstScreen;
 
 
 
-struct WidgetRecordValueQuadView;
-struct WidgetRecordValueQuadView {
-    char pad[0x2C];
-    s32 values[4];
-};
 
 extern s32 Node_GetFirstResourceScreen(void);
 
@@ -94,14 +89,7 @@ struct FileHeader {
 extern void Node_BuildArchiveScreen(s32 index, void *data, s32 bytes);
 #line 179
 
-struct Pair2C;
-struct Pair2C {
-    char pad[0x2C];
-    u8 first;
-    u8 second;
-};
 
-struct Pair2C;
 
 extern s16 Node_GetTextureEntryWidth(s32 index);
 
@@ -123,7 +111,6 @@ struct FrontendTextureTimerEntry;
 
 
 
-struct WidgetRecordValueQuadView;
 
 extern s32 Node_GetTextureChromaKey(s32 index);
 

@@ -22,6 +22,7 @@ extern int Weaponai_FindNextUsableWeapon(void *);
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/PLAYER_GETPLAYERINDEX.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/VECTOR4F.H"
@@ -47,12 +48,7 @@ extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32
 
 
 
-typedef struct AttackTriggerControl AttackTriggerControl;
 typedef struct AttackTriggerAction AttackTriggerAction;
-struct AttackTriggerControl {
-    char pad0[0x23C];
-    s32 fireRequested;
-};
 struct AttackTriggerAction {
     char pad0[0xCB];
     u8 triggerConsumed;
@@ -87,16 +83,16 @@ static inline s32 can_fire(char *player) {
 s32 Weaponai_TryRequestFiringState(void *actor, void *attack) {
     char *player;
     s32 trigger;
-    char *control;
+    AiController *control;
 
     player = ((char *)(((LevelActor *)(actor))->behavior.animation));
     if (((SharedPlayer *)(player))->jumpCooldown > g_weaponTriggerCooldownLimit) {
         return 0;
     }
     if ((((LevelActor *)(actor))->flags & 0x300000) && ((SharedPlayer *)(player))->computerControlled != 0) {
-        control = ((char *)(((SharedPlayer *)(player))->aiController));
-        trigger = ((AttackTriggerControl *)(control))->fireRequested;
-        ((AttackTriggerControl *)(control))->fireRequested = 0;
+        control = (AiController *)(((SharedPlayer *)(player))->aiController);
+        trigger = control->fireRequested;
+        control->fireRequested = 0;
     } else {
         trigger = ((SharedPlayer *)(player))->inputFlags & 0x2000;
     }

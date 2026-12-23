@@ -7,11 +7,6 @@ struct TripleEventsFireWithinHeightRange {
     f32 y;
     s32 z;
 };
-struct CameraEventsSpawnAttachedEffect {
-    char pad0[0xE4];
-    CVector3 position;
-    CVector3 offset;
-};
 /* The animation pool record an attached effect spawns into: not an actor, not a player. */
 struct EffectEventsSpawnAttachedEffect {
     char pad0[0x6C];

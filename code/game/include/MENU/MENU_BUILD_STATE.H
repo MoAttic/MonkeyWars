@@ -46,7 +46,6 @@ struct MenuBuildState {
     void *context;
     void *owner;
     Vtx_t vertices[2][8];
-    u8 reserved148[0x80];
     s32 pulseCounter;
     s32 pulseStep;
     void *prev;

@@ -1,4 +1,5 @@
 #include "include_asm.h"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "TYPES.H"
 #include "SYSTEM/DEFS.H"
@@ -35,7 +36,7 @@ extern char g_profileQuantityFormat[];
 extern s32 Menu_CountLineChars(struct Field *);
 
 s32 CMenuProfile_FormatProfileQuantityLabel(struct Field *field, Shared_MenuHandle *holder) {
-    s32 value = ((struct Shared_Profile *)(((struct SharedPlayer *)(holder->owner))->record))->quantity;
+    s32 value = ((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)(holder->owner))->record))->selection;
 #line 39
     char *text;
 

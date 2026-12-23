@@ -35,15 +35,6 @@ struct Triple {
 struct Triple;
 typedef struct Triple Triple;
 
-struct Settings;
-struct Settings {
-    char pad0[0x78];
-    s32 flag78;
-    s32 pad7C;
-    s32 flag80;
-};
-
-
 struct Model;
 struct Model {
     s32 kind; /* 0x00: definition class */
@@ -114,12 +105,10 @@ struct Profile {
     u8 unlockFlags[4]; /* +0x79: Player_HasProfileUnlockFlag / Player_SetAchievementFlag2F */
     u8 groupFlags; /* +0x7D: bits 0-2 for the level-count milestones */
     u8 levelFlags[4][5]; /* +0x7E: one bit per level finished, per game mode 1-4 (Achieve_MarkLevelPlayed) */
-    char pad92[0x94 - 0x92];
     s32 times[(0x124 - 0x94) / 4]; /* +0x94: best time per level */
     u8 trackFlags; /* +0x124: Achieve_AwardMilestoneCompletion */
     u8 slotLevels[20][5]; /* +0x125: one bit per level, per save slot */
     u8 setting[5];
-    char pad18E[0x190 - 0x18E];
         };
         struct { char pad0[0x6C]; s32 wins, kills, deaths; } statistics;
     };
@@ -212,26 +201,7 @@ struct Body {
     f32 speed;
 };
 _Static_assert(sizeof(struct Body) == 40, "pack record");
-struct Controller;
 
-struct Controller {
-    u8 pad0[0xB0];
-    s32 rawButtons;
-    u8 padB4[0x62E - 0xB4];
-    s16 currentWeapon; /* 0x62E: CPlayerLoadSaveData_t m_CurrentWeapon */
-    u8 pad630[0x6AC - 0x630];
-    u32 buttons; /* 0x6AC: CPlayerContState_t m_dwButtons */
-    u8 pad6B0[0x788 - 0x6B0];
-    s32 state;
-    u8 pad78C[8];
-    void *owner;
-#line 291
-};
-struct Ctrl;
-struct Ctrl {
-    u8 pad[0x8F];
-    u8 flag;
-};
 struct RibbonClockNode;
 typedef struct RibbonClockNode RibbonClockNode;
 
@@ -248,13 +218,6 @@ struct RibbonClockNode {
     f32 length;
 };
 
-struct Mode;
-struct Mode {
-    char pad0[8];
-    void *physics;
-#line 315
-    char padC[12];
-};
 struct StateInfo;
 struct StateInfo {
     void *enter;
@@ -271,33 +234,21 @@ struct Character {
     s32 caps[4]; /* 0x108: per ammo type maximum */
 };
 _Static_assert(sizeof(struct Character) == 280, "pack record");
-struct Controller;
 struct Controls;
-struct Ctrl;
-struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
 struct Record;
 struct Rider;
-struct Settings;
 struct Shared_Body;
-struct Shared_Hud;
 struct Shared_Model;
 struct Shared_Profile;
-struct Shared_StateInfo;
-struct Shared_Voice;
 struct StateInfo;
 struct TeamInfo;
 
 
 
 
-struct ParticleKindListView;
-struct ParticleKindListView {
-    char pad0[0x4];
-    u16 kind;
-};
 
 struct CacheResourceBlockView;
 struct Pack;
@@ -309,8 +260,6 @@ struct CacheResourceBlockView {
     int fourth;
 };
 
-struct AttackBehaviorDefinitionView;
-typedef struct AttackBehaviorDefinitionView AttackBehaviorDefinitionView;
 
 struct FragTagProfileFlagView;
 typedef struct FragTagProfileFlagView FragTagProfileFlagView;
@@ -347,11 +296,8 @@ struct FragTagProfileFlagView {
 extern float g_particleSimulationTimeScale;
 
 
-struct ParticleKindListView;
-typedef struct ParticleKindListView ParticleKindListView;
 
 
-struct AttackBehaviorDefinitionView;
 
 
 

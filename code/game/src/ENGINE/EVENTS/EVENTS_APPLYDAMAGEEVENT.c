@@ -136,12 +136,7 @@ typedef struct ReactionActor {
     void *player;
 } ReactionActor;
 
-typedef struct ReactionShield {
-    char pad00[0x66];
-    u8 effectKind; /* 0x66: impact response variant (4 or 5) */
-} ReactionShield;
-
-static inline s32 isReflectShield(ReactionShield *shield) {
+static inline s32 isReflectShield(Shield *shield) {
     if (shield->effectKind == 4 || shield->effectKind == 5) {
         return 1;
     }
@@ -183,7 +178,7 @@ static inline void applyShieldReaction(ReactionActor *target, ReactionPlayer *pl
  * absorbed) a reflect-shield spark plus sound with the impulse cancelled; walking/flying attackers then take the
  * impulse and optionally turn toward the target. */
 void Events_ApplyDamageReaction(void *sourceObject, char *targetObject, s32 absorbImpulse, CVector3 position, CVector3 impulse,
-                      s32 applyTurn, ReactionShield *shield, u32 hitFlags) {
+                      s32 applyTurn, Shield *shield, u32 hitFlags) {
     ReactionActor *source = (ReactionActor *)sourceObject;
     ReactionActor *target = (ReactionActor *)targetObject;
     s32 absorb = absorbImpulse;

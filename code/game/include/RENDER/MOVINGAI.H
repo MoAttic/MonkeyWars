@@ -50,13 +50,6 @@ struct PathMotionInterpolationState {
     f32 movementSpeed;
     f32 pauseRemaining;
 };
-struct Rec {
-    char pad0[0xC];
-    void *a;
-#line 54
-    void *b;
-#line 55
-};
 struct PathMotionActorView {
     char pad0[0x8];
     TriggeredPathActorPositionWords positionX;
@@ -82,27 +75,8 @@ struct PathMotionWaypoint {
     f32 speedCurvePhase;
     f32 pauseDuration;
 };
-struct MovingPlatformTrackView {
-    char prefix[20];
-    struct CPlatformIntelligence segment;
-};
 struct MovingActorGameFlagView {
     u8 gameFlag;
-};
-struct MovingPlatformActorView {
-    char pad0[8];
-    f32 x;
-    f32 y;
-    f32 z;
-    void *model;
-    union { void *track; void *motionTrack; };
-#line 95
-    char pad1C[0x1C];
-    u32 inputFlags;
-    char pad3C[0x30];
-    f32 yaw;
-    char pad70[0x90];
-    u32 flags;
 };
 extern int MovingAI_GetDeviceHealth(void *unused0, struct Dest *deviceState);
 extern void MovingAI_DisableTriggerActor(struct Trigger *trigger);

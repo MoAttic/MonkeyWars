@@ -141,7 +141,7 @@ void TeamSelect_DrawWeaponWheel(CBarrel *menu, void *unusedView, void *viewPlaye
                     item->slot = i;
                     item->weapon = menu->m_WeaponList[i].m_Weapon;
                     item->position = position;
-                    item->icon = ((ResourceShortIdView *)((void *)(g_weaponInfoByType[weapon])))->resourceId;
+                    item->icon = ((WeaponInfo *)g_weaponInfoByType[weapon])->resourceId;
                     item->width = size;
                     item->height = size;
                 }
@@ -161,13 +161,13 @@ void TeamSelect_DrawWeaponWheel(CBarrel *menu, void *unusedView, void *viewPlaye
    otherwise 2 or 6 when the horizontal axis dominates and 0 or 4 when the vertical one does, reading
    the stick bytes at 0xC6 and 0xC7 of the controller at 0x698. */
 s32 TeamSelect_GetEightWayStickSlot(SharedPlayer *player) {
-    ControllerAxesView *controller;
+    ControllerProfile *controller;
     s8 x;
     s8 y;
-    controller = ((ControllerAxesView *)((SharedPlayer *)player)->controller);
+    controller = (ControllerProfile *)((SharedPlayer *)player)->controller;
 #line 161
-    x = controller->x;
-    y = controller->y;
+    x = controller->previousStickX;
+    y = controller->previousStickY;
     if (x * x + y * y < 3600) {
         return -1;
     }
@@ -176,7 +176,7 @@ s32 TeamSelect_GetEightWayStickSlot(SharedPlayer *player) {
             if (x > 0) {
                 return 1;
             }
-            if (controller->x != 0) {
+            if (controller->previousStickX != 0) {
                 return 5;
             }
             return 5;
@@ -211,7 +211,7 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
     s16 weapon;
     s16 alternate;
 
-    held = (((struct ControllerButtonFlagsView *)(((SharedPlayer *)player)->controller)))->buttons & 0x8000;
+    held = ((ControllerProfile *)((SharedPlayer *)player)->controller)->buttons & 0x8000;
 #line 208
     if (Playerai_IsRoundEndState(player) != 0) {
         held = 0;
@@ -274,9 +274,6 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
     ((CBarrel *)menu)->m_WheelIndexLastFrame = slot;
 }
 
-typedef struct DraftConfig17F4C { u8 pad[0x82]; u8 mode; } DraftConfig17F4C;
-typedef struct DraftInput17F4C { u8 pad[0xB0]; u32 pressed; u8 padB4[4]; u32 held; } DraftInput17F4C;
-
 
 int Weaponai_NextAvailableWeapon(void *);
 s32 Rumble_SetEffectOwnerSlot(void *, s32);
@@ -287,15 +284,15 @@ void TeamSelect_UpdateDraftPanel(CBarrel *state, SharedPlayer *player, s32 unuse
     if (player->teamWheel.state) return;
     if (((SharedPlayer *)player)->jumpCooldown > 0.0f) return;
     if (Cinema_IsSequenceActive()) return;
-    state->m_QuickSelect = ((DraftConfig17F4C *)(((SharedPlayer *)player)->record))->mode == 1;
+    state->m_QuickSelect = ((Shared_PlayerSettingsRecord *)((SharedPlayer *)player)->record)->controllerFlag == 1;
     const int nativeHeld = ContPad_NativeWeaponWheelHeld(player);
     if (!nativeHeld) {
     if (((SharedPlayer *)player)->slot == 14) {
         if (!player->weapon.behavior.state) return;
-        if (((DraftInput17F4C *)(((SharedPlayer *)player)->controller))->pressed & 0x8000) ((SharedPlayer *)player)->requestedWeapon = Weapon_PickRandomArmedWeapon(player);
-    } else if ((((DraftInput17F4C *)(((SharedPlayer *)player)->controller))->held & 0x8000) && ((DraftConfig17F4C *)(((SharedPlayer *)player)->record))->mode) {
+        if (((ControllerProfile *)((SharedPlayer *)player)->controller)->pressedButtons & 0x8000) ((SharedPlayer *)player)->requestedWeapon = Weapon_PickRandomArmedWeapon(player);
+    } else if ((((ControllerProfile *)((SharedPlayer *)player)->controller)->history[0] & 0x8000) && ((Shared_PlayerSettingsRecord *)((SharedPlayer *)player)->record)->controllerFlag) {
         ((SharedPlayer *)player)->requestedWeapon = Weaponai_NextAvailableWeapon(player);
-    } else if (((DraftConfig17F4C *)(((SharedPlayer *)player)->record))->mode != 1 || (state->m_DisplaySlot != -1 && state->m_DisplaySlot != 8)) {
+    } else if (((Shared_PlayerSettingsRecord *)((SharedPlayer *)player)->record)->controllerFlag != 1 || (state->m_DisplaySlot != -1 && state->m_DisplaySlot != 8)) {
         TeamSelect_UpdateWeaponWheelInput(&state->m_Mode, player, unused2);
     }
     }

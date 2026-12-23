@@ -25,21 +25,21 @@ extern void Nav_UpdatePlayerSteering(void *controller);
 
 void Nav_UpdateTargetRouteFollow(void *actorObject)
 {
-    AiTarget *actor = actorObject;
+    SharedPlayer *actor = actorObject;
     AiController *state;
-    AiTarget *peer;
+    SharedPlayer *peer;
     AiController *peer_state;
     s32 value;
 
-    state = ((SharedPlayer *)actor)->aiController;
+    state = actor->aiController;
 #line 47
-    peer = ((AiTarget *)(state->target));
+    peer = ((SharedPlayer *)(state->target));
 #line 48
     if (peer == 0) {
         Nav_RunBehaviorHandler(state);
         return;
     }
-    peer_state = ((SharedPlayer *)peer)->aiController;
+    peer_state = peer->aiController;
 #line 53
     value = peer_state->current;
     if (value != state->fallback) {

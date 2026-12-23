@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -57,7 +58,7 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
 
     payload = state->effectPayload;
     snprintf((char *)payload, sizeof state->effectPayload, ((void *)(g_playerSourceEffectOwnerFormat)),
-                  ((struct Shared_ControlView *)(source->record))->pad84);
+                  (char *)((Shared_PlayerSettingsRecord *)(source->record))->name);
     Player_CollapseKillSpaces((char *)payload);
 #line 107
     Camera_PostScreenMessage(g_gameSession.players, ((struct GameplayCamera *)(state->view)), payload);

@@ -53,15 +53,22 @@ extern void *Scene_GetActorDefinition(void *, s32);
 extern void Gobjinst_InitializeActor(void *, int, int, s32, void *, s32, void *, f32,
                           CVector3, int, CVector3, CVector3);
 
-s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, Box70 *out) {
+/* One hit box entry of the model hit box table: the shield record, then the 4 byte actor mask. */
+typedef struct BoneBoundsEntry {
+    Shield shield;
+    s32 mask;
+} BoneBoundsEntry;
+_Static_assert(sizeof(BoneBoundsEntry) == 0x70, "bone bounds entry record");
+
+s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, Shield *out) {
     CVector3 center;
     CVector3 diff;
     f32 matrix[16];
     void **resource;
     s32 count;
     struct ActorAnimationEventTable *table;
-    Box70 *box;
-    Box70 *best;
+    BoneBoundsEntry *box;
+    BoneBoundsEntry *best;
     char *bones;
     s32 i;
     s32 j;
@@ -91,11 +98,11 @@ s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, Box70 *out) {
     bestDist = 3.4028235e38f;
     best = 0;
     for (i = 0; i < count; i++) {
-        box = (Box70 *)((char *)table + (i * table->entrySize + 8));
+        box = (BoneBoundsEntry *)((char *)table + (i * table->entrySize + 8));
         if (box->mask & ((LevelActor *) obj)->behavior.handle) {
-            center = box->corners[0];
+            center = box->shield.corners[0];
             for (j = 1; j < 8; j++) {
-                Graphu64_AddVec3(&center, &center, &box->corners[j]);
+                Graphu64_AddVec3(&center, &center, &box->shield.corners[j]);
             }
             Graphu64_ScaleVector(&center, &center, 0.125f);
             Graphu64_ConvertMatrixToFloat(matrix, &((Matrix *)bones)[i]);
@@ -109,9 +116,9 @@ s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, Box70 *out) {
         }
     }
     if (best != 0) {
-        *out = *best;
+        *out = best->shield;
         if ((((LevelActor *) obj)->flags & 0x300000) && g_gameSettings.local == 0) {
-            ((struct Shield *) ((char *) out))->factor = 1.0f;
+            out->factor = 1.0f;
         }
     }
     Cache_UnlockResource(0, resource);

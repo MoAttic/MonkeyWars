@@ -151,11 +151,10 @@ positive:
 }
 
 #include "TYPES.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
 
 typedef struct { u8 pad0[0x18]; s32 health; u8 pad1C[0xE0]; f32 x, y, z; } ActorTemplate;
 _Static_assert(sizeof(ActorTemplate) == 264, "pack record");
-typedef struct { u8 pad0[0x80]; s8 kind; u8 pad81[0xE]; u8 special; u8 pad90[4]; u8 boosted; } PlayerInfo;
-typedef struct { s32 value; u8 pad4[0x18C]; } PlayerBonus;
 struct Shared_World;
 extern void *Scene_FindActorDefinition(struct Shared_World *, s32, s32);
 
@@ -170,8 +169,8 @@ static inline ActorTemplate *findModel(s32 kind, s32 id) {
 static inline s32 startHealth(SharedPlayer *player) {
     s32 health;
     s8 kind;
-    if (optionEnabled((GameOption *)&g_gameSettings.counters.enabled) && ((PlayerInfo *)(player->record))->boosted != 0) {
-        kind = ((PlayerInfo *)(player->record))->kind;
+    if (optionEnabled((GameOption *)&g_gameSettings.counters.enabled) && ((Shared_PlayerSettingsRecord *)(player->record))->controlMode != 0) {
+        kind = ((Shared_PlayerSettingsRecord *)(player->record))->character;
         if (kind == 11) health = 0x19000;
         else if (kind == 12) health = 0x19000;
         else if (kind == 14) health = 76800;
@@ -180,14 +179,14 @@ static inline s32 startHealth(SharedPlayer *player) {
     } else {
         health = ((ActorTemplate *)(player->actor.definition))->health << 8;
     }
-    if (g_gameSettings.controllerMode == 1 && player->computerControlled == 0) health += ((PlayerBonus *)g_characterHealthBonuses)[player->playerIndex].value;
+    if (g_gameSettings.controllerMode == 1 && player->computerControlled == 0) health += g_characterHealthBonuses[player->playerIndex].value;
     return health;
 }
 void Playerai_InitializePlayerHealth(SharedPlayer *player) {
     ActorTemplate *model;
     s32 id;
     id = player->slot;
-    if (optionEnabled((GameOption *)&g_gameSettings.counters.m_bFragTagOn) && ((PlayerInfo *)(player->record))->special == 1) id = 19;
+    if (optionEnabled((GameOption *)&g_gameSettings.counters.m_bFragTagOn) && ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled == 1) id = 19;
     model = findModel(11, id);
     if (model == 0) {
         model = findModel(11, -1);
@@ -195,7 +194,7 @@ void Playerai_InitializePlayerHealth(SharedPlayer *player) {
     }
     ((player->actor.definition) = (model));
     player->actor.scale.x = model->x; player->actor.scale.y = model->y; player->actor.scale.z = model->z;
-    if (optionEnabled((GameOption *)&g_gameSettings.counters.m_bFragTagOn) && ((PlayerInfo *)(player->record))->special != 0) {
+    if (optionEnabled((GameOption *)&g_gameSettings.counters.m_bFragTagOn) && ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled != 0) {
         player->health = 2560;
         player->actor.behavior.health = 2560;
         return;

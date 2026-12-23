@@ -219,9 +219,14 @@ void *Menu_GetTrackCues(void) {
 }
 
 /** Advance a byte pointer by eight bytes. */
+typedef struct TrackResourceRecord {
+    u8 header[8];
+    u8 payload[];
+} TrackResourceRecord;
+
 void *CTrackResource_GetRecordPayload(void *value) {
-    TrackAngleKindView *record = value;
-    return &record->kind;
+    TrackResourceRecord *record = value;
+    return record->payload;
 }
 
 /** Return the selected bit from a packed byte array. */

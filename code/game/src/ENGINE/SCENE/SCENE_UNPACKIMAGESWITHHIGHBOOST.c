@@ -284,31 +284,6 @@ void *Scene_GetStridedActorRecord(struct Shared_World *object, int index) {
 
 extern void Graphu64_SubtractVectors(CVector3 *difference, CVector3 *leftVector, CVector3 *rightVector);
 
-s32 Scene_TestNearbyActiveActor(struct SceneNearestActorView *actor, CVector3 *rightVector) {
-    CVector3 vector;
-    f32 magnitude;
-    u16 type;
-
-    Graphu64_SubtractVectors(&vector, &actor->x, rightVector);
-    magnitude = (vector.x * vector.x) + (vector.y * vector.y) + (vector.z * vector.z);
-    if (*((s32 *)(actor->kind)) != 1) {
-#line 291
-        return 0;
-    }
-    type = actor->team;
-    if (type == 1102 || type == 1107 || type == 1105 || type == 1104 ||
-        type == 1108 || type == 1109 || type == 1110) {
-        return 0;
-    }
-    if (actor->active == 0) {
-        return 0;
-    }
-    if (actor->state == 61) {
-        return 0;
-    }
-    return magnitude <= g_sceneImageVectorTolerance;
-}
-
 /* Reports whether rightVector is within range of actor, using its type and state to pick the check. */
 
 s32 Scene_ClassifyNearbySpecialActor(SharedPlayer *player, CVector3 *rightVector) {

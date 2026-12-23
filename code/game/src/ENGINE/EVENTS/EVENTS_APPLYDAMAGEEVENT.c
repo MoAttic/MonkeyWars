@@ -126,7 +126,7 @@ typedef struct ReactionActor {
     void *player;
 } ReactionActor;
 
-static inline s32 isReflectShield(Shield *shield) {
+static inline s32 isReflectShield(struct Shield *shield) {
     if (shield->effectKind == 4 || shield->effectKind == 5) {
         return 1;
     }
@@ -168,7 +168,7 @@ static inline void applyShieldReaction(ReactionActor *target, SharedPlayer *play
  * absorbed) a reflect-shield spark plus sound with the impulse cancelled; walking/flying attackers then take the
  * impulse and optionally turn toward the target. */
 void Events_ApplyDamageReaction(void *sourceObject, char *targetObject, s32 absorbImpulse, CVector3 position, CVector3 impulse,
-                      s32 applyTurn, Shield *shield, u32 hitFlags) {
+                      s32 applyTurn, struct Shield *shield, u32 hitFlags) {
     ReactionActor *source = (ReactionActor *)sourceObject;
     ReactionActor *target = (ReactionActor *)targetObject;
     s32 absorb = absorbImpulse;
@@ -212,7 +212,7 @@ extern const f32 k_damageEventScaleConstants[16];
 /* Forwards the actor, event value and three-component input with a zero final flag. */
 extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 extern f32 Gobjinst_GetRootMeanSquareScale(void *);
-extern s32 Gobjinst_FindNearestBoneBounds(void *, CVector3, Shield *);
+extern s32 Gobjinst_FindNearestBoneBounds(void *, CVector3, struct Shield *);
 extern f32 Graphu64_GetPointDistance(CVector3 *, CVector3 *);
 extern f32 Events_GetActorSizeScale(u8 *);
 extern void Barrel_FillDamagePacket(CDamageInfo *, void *, s32, f32, s32, void *);
@@ -222,23 +222,23 @@ extern s32 Particle_HasKindOneEntry(LevelActor *);
 extern s32 Particle_HasKindZeroEntry(LevelActor *);
 extern s32 Particle_HasKindTwoEntry(LevelActor *);
 extern s32 g_damageShieldSelection;
-extern Shield g_damageFallbackShield;
+extern struct Shield g_damageFallbackShield;
 static inline void storeActorHealth(LevelActor *actor, s32 value) { actor->behavior.health = value; }
 static inline void storePlayerHealth(SharedPlayer *player, s32 value) {
     player->health = value;
     player->actor.behavior.health = player->health;
     storeActorHealth(&player->weapon, player->health);
 }
-static inline void buildDamage(CDamageInfo *event, LevelActor *target, f32 damage, f32 radius, s32 flags, Shield **shield) {
+static inline void buildDamage(CDamageInfo *event, LevelActor *target, f32 damage, f32 radius, s32 flags, struct Shield **shield) {
     Barrel_FillDamagePacket(event, target, (s32)damage, radius, flags, *shield);
 }
-static inline void reflectedProjectile(SharedPlayer *player, LevelActor *target, f32 damage, f32 radius, s32 flags, Shield **shield) {
+static inline void reflectedProjectile(SharedPlayer *player, LevelActor *target, f32 damage, f32 radius, s32 flags, struct Shield **shield) {
     CDamageInfo event;
     CDamageInfo *p = &event;
     buildDamage(p, target, damage * 2.0f, radius, flags, shield);
     if (damage * k_damageEventScaleConstants[9] > 0.0f) Barrel_RunDamageHook(player, &player->actor.behavior, p);
 }
-static inline void reflectedActor(SharedPlayer *player, LevelActor *target, f32 damage, f32 radius, s32 flags, Shield **shield) {
+static inline void reflectedActor(SharedPlayer *player, LevelActor *target, f32 damage, f32 radius, s32 flags, struct Shield **shield) {
     CDamageInfo event;
     CDamageInfo *p = &event;
     f32 value = damage * k_damageEventScaleConstants[13];
@@ -288,12 +288,12 @@ static inline void hitImpulse(LevelActor *source, LevelActor *target, Shared_Dam
         }
     }
 }
-static inline f32 scaleHit(LevelActor *self, LevelActor *target, CVector3 position, f32 radius, s32 falloff, s32 flags, Shield **found) {
+static inline f32 scaleHit(LevelActor *self, LevelActor *target, CVector3 position, f32 radius, s32 falloff, s32 flags, struct Shield **found) {
     SharedPlayer *player;
     s32 shielded;
     s32 scaled;
     s32 special;
-    Shield *shield;
+    struct Shield *shield;
     f32 scale;
     f32 bottom;
     f32 top;
@@ -369,7 +369,7 @@ void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, C
     s32 maximum;
     s32 maximum2;
     u8 category;
-    Shield *shield;
+    struct Shield *shield;
     LevelActor *projectile;
     CDamageInfo hit;
     CDamageInfo *event;

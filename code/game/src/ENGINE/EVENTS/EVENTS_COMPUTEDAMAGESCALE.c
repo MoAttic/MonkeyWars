@@ -40,7 +40,7 @@ extern void Events_ApplyDamageEvent(void *, void *, s32, CVector3, Shared_Damage
 
 
 
-extern s32 Gobjinst_FindNearestBoneBounds(LevelActor *, CVector3, Shield *);
+extern s32 Gobjinst_FindNearestBoneBounds(LevelActor *, CVector3, struct Shield *);
 
 extern f32 Gobjinst_GetActorHeight(LevelActor *);
 
@@ -92,12 +92,12 @@ extern void Events_UpdateNodeAtPosition(void *actor, CVector3 input, s32 enableN
 extern s32 Gsky_ContainsVisiblePoint(void *cameraAddress, CVector3 testPoint);
 
 
-f32 Events_ComputeDamageScale(LevelActor *self, LevelActor *target, CVector3 position, f32 radius, s32 falloff, s32 flags, Shield **found) {
+f32 Events_ComputeDamageScale(LevelActor *self, LevelActor *target, CVector3 position, f32 radius, s32 falloff, s32 flags, struct Shield **found) {
     SharedPlayer *player;
     s32 shielded;
     s32 scaled;
     s32 special;
-    Shield *shield;
+    struct Shield *shield;
     f32 scale;
     f32 bottom;
     f32 top;

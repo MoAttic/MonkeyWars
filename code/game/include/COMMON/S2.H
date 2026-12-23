@@ -10,7 +10,6 @@
 
 struct Body;
 struct Character;
-struct Controls;
 struct Model;
 struct Mount;
 struct Profile;

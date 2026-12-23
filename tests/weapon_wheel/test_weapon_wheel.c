@@ -28,9 +28,9 @@ extern void TeamSelect_ResetWeaponWheel(CBarrel *menu);
 
 static struct {
     SharedPlayer player;
-    AiProfile profile;
+    Shared_PlayerSettingsRecord profile;
     ControllerInput input;
-    WeaponInfo weaponInfo[22];
+    WeaponRecord weaponInfo[22];
 } arena;
 
 struct ControllerProfile g_controllerProfiles[4];
@@ -104,14 +104,14 @@ static void setup_player(unsigned serial) {
     memset(g_controllerProfiles, 0, sizeof g_controllerProfiles);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     for (i = 0; i < 22; ++i) {
-        arena.weaponInfo[i].alternate = -1;
-        g_weaponInfoByType[i] = (WeaponRecord *)&arena.weaponInfo[i];
+        arena.weaponInfo[i].fields.alternate = -1;
+        g_weaponInfoByType[i] = &arena.weaponInfo[i];
     }
     SharedPlayer *actor = &arena.player;
-    actor->record = (Shared_PlayerSettingsRecord *)&arena.profile;
+    actor->record = &arena.profile;
     actor->controller = &g_controllerProfiles[0];
     arena.input.controller = &g_controllerProfiles[0];
-    arena.profile.controlMode = 2;
+    arena.profile.profileMode = 2;
     actor->health = 100 << 8;
     for (i = 0; i < 22; ++i) {
         actor->slots[i].kind = 0;

@@ -600,12 +600,12 @@ f32 Region_SetMatchingVertexHeights(struct ModelTreeNode *modelTreeNode, f32 hei
     s32 i;
 
     if (node->modelId == id) {
-        if (node->vertices[0]->value != height ||
-            node->vertices[1]->value != height ||
-            node->vertices[2]->value != height) {
-            node->vertices[0]->value = height;
-            node->vertices[1]->value = height;
-            node->vertices[2]->value = height;
+        if (node->vertices[0]->y != height ||
+            node->vertices[1]->y != height ||
+            node->vertices[2]->y != height) {
+            node->vertices[0]->y = height;
+            node->vertices[1]->y = height;
+            node->vertices[2]->y = height;
             for (i = 0; i < 3; i++) {
                 if (node->branches[i] != 0) {
                     Region_SetMatchingVertexHeights(node->branches[i], height, id);

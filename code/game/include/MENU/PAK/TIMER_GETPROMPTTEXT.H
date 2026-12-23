@@ -5,6 +5,5 @@
 extern s32 Timer_FindNextAvailableChannel(s32 currentChannel);
 extern char *Timer_GetPromptByKind(int unused, int kind);
 extern void Timer_ProbeMenuChannel(struct MenuBuildState *record);
-extern s32 Timer_GetChannelAndResult(struct PakChannelResultView *record, s32 *out);
 extern char *Timer_GetPromptText(struct MenuBuildState *menu);
 #endif

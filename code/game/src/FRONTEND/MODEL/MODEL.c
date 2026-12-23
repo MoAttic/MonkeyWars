@@ -48,9 +48,6 @@ CVector3 Model_GetPreviewPosition(struct MenuModelItem *object) {
 
 
 
-void Model_SetModelPreviewPosition(struct ModelPreviewPositionView *object, struct Triple vector) {
-    object->vector = vector;
-}
 
 #if defined(VERSION_US)
 unsigned int func_80439F0C_us_padding_19DF0C[1] = {

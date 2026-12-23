@@ -28,7 +28,6 @@ struct LevelBitRecord;
 extern s32 Scene_TestLevelRecordStateBit(void *world, struct LevelBitRecord *levelBitRecord);
 
 
-struct World;
 
 
 
@@ -43,22 +42,6 @@ extern int g_vertexLightingMode;
 
 
 /* Deferred: the state byte at 0x1A4 has no LevelActor member yet. */
-struct SceneNearestActorView {
-    u8 pad0[0x8];
-    f32 x;
-    f32 y;
-    f32 z;
-    u8 pad14[0x4];
-    void *kind;
-    u8 pad1C[0xC8];
-    u16 team;
-    u8 padE6[0x8E];
-    s32 active;
-    u8 pad178[0x2C];
-    s8 state; /* 0x1A4 */
-    u8 pad1A5[0x2E8 - 0x1A5];
-};
-typedef struct SceneNearestActorView SceneNearestActorView;
 
 extern struct LevelActor *Scene_FindNearestMatchingActor(Shared_World *world, struct LevelActor *self, s32 team, s32 kind, s32 activeOnly);
 
@@ -73,9 +56,7 @@ extern struct LevelActor *Scene_FindNearestListedEntry(Shared_World *owner, stru
 
 
 
-struct World;
 
-extern struct LevelActor *Scene_FindSwitchByDefinitionId(World *world, s32 id);
 
 
 

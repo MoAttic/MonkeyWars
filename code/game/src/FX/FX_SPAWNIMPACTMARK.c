@@ -106,8 +106,6 @@ extern void Textload_LocateTextureResource(s32 *resourceOutput, s32 sectionIndex
 
 extern void Particle_EncodeRenderLayer(void *actor, s32 *resource);
 
-typedef struct Image Image;
-
 extern s32 g_lightingBufferIndex;
 
 extern void Graphu64_ConvertMatrixToFloat(f32 *, void *);
@@ -255,42 +253,6 @@ void Fx_DetachEffectObject(ItemMenuRenderNode *state) {
 #line 267
         state->value = ((struct EffectBoneNode *)(state->node))->value;
 #line 268
-    }
-}
-
-/* Fills a sprite descriptor from an image: its pixel data and format, its two palette or data words, its scaled width and height, and when a second image is given the texture extents from its size shifts and the derived scale and step. */
-
-void Fx_ConfigureSpriteImage(Image *image, Image *texture, Sprite *sprite) {
-    f32 scale;
-    s32 height;
-    f32 *unit;
-
-    ((sprite->data) = (((struct ImageHeader *)(image->header))->data));
-#line 279
-    sprite->format = ((struct ImageHeader *)(image->header))->format;
-#line 280
-    if (image->flags & 2) {
-        sprite->primaryData = image->primaryData;
-        sprite->secondaryData = image->secondaryData;
-    } else {
-        sprite->primaryData = image->primaryData;
-        sprite->secondaryData = image->primaryData;
-    }
-    scale = g_impactMarkScaleConstants[1];
-    sprite->width = ((struct ImageHeader *)(image->header))->width * scale;
-#line 289
-    sprite->height = ((struct ImageHeader *)(image->header))->height * scale;
-#line 290
-    if (texture != 0) {
-        sprite->extentX = 1 << (((struct ImageHeader *)(texture->header))->widthShift + 5);
-#line 292
-        sprite->extentX = sprite->extentX * ((struct ImageHeader *)(image->header))->scale - g_spriteExtentAndUnitConstants;
-#line 293
-        height = 1 << (((struct ImageHeader *)(texture->header))->heightShift + 5);
-#line 294
-        unit = &g_spriteExtentAndUnitConstants + 1;
-        sprite->step = *unit / ((f32)sprite->format - *unit);
-        sprite->extentY = height;
     }
 }
 

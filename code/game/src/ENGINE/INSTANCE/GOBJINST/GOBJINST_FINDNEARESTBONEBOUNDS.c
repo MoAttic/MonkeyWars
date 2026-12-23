@@ -55,12 +55,12 @@ extern void Gobjinst_InitializeActor(void *, int, int, s32, void *, s32, void *,
 
 /* One hit box entry of the model hit box table: the shield record, then the 4 byte actor mask. */
 typedef struct BoneBoundsEntry {
-    Shield shield;
+    struct Shield shield;
     s32 mask;
 } BoneBoundsEntry;
 _Static_assert(sizeof(BoneBoundsEntry) == 0x70, "bone bounds entry record");
 
-s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, Shield *out) {
+s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, struct Shield *out) {
     CVector3 center;
     CVector3 diff;
     f32 matrix[16];

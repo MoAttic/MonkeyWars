@@ -283,8 +283,7 @@ void Scene_RegisterActorInSceneLists(Shared_World *world, LevelActor *object) {
 #line 268
             ((world->kind1[n]) = (object));
 #line 269
-            /* the original's sb at 0x23E: bits 15..8 of the word at 0x23C, whatever the host's byte order */
-            object->behavior.actionReady = (object->behavior.actionReady & ~0xFF00) | ((u8)world->kind1Count++ << 8);
+            object->behavior.kind1Slot = world->kind1Count++;
         }
     }
     {

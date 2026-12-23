@@ -57,14 +57,6 @@ _Static_assert(sizeof(_sm_texture_element) == 28, "archive texture record size")
 
 /* One glyph of a font (8 bytes). */
 
-/* One cached glyph image (44 bytes). */
-typedef struct t_char {
-    s32 unusedGlyphWord;
-    s32 CharTimer;
-    u16 SMFlags;
-    struct OwnedImage Vram;
-} t_char;
-
 /* One open font (0x49C bytes): its 96 glyphs, their cached images per clut and its font table entry. */
 typedef struct _sm_font {
     s32 Active;

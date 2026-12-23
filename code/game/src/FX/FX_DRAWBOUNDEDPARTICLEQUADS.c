@@ -50,46 +50,6 @@ extern void Fx_AppendRibbonSegment(void *effectSystem, void *ribbon, f32 *local)
 extern void Graphu64_ConvertMatrixToFloat(f32 *, PackedMatrixWords *);
 
 
-CQuatern *Fx_BuildUpAxisQuaternion(CQuatern *out, u32 bx, u32 by, u32 bz) {
-    CVector3 axis;
-    CVector3 cross;
-    CQuatern result;
-    f32 one;
-    f32 magnitude;
-    f32 angle;
-    f32 trig;
-
-    one = g_effectUpQuaternionConstants;
-    axis.x = 0.0f;
-    axis.y = one;
-    axis.z = 0.0f;
-    Graphu64_CrossVectors(&cross, &axis, (CVector3 *)&bx);
-
-    magnitude = sqrtf((cross.x * cross.x) +
-                              (cross.y * cross.y) +
-                              (cross.z * cross.z));
-    if (magnitude == 0.0f) {
-        result.z = 0.0f;
-        result.y = 0.0f;
-        result.x = 0.0f;
-        result.w = one;
-    } else {
-        Graphu64_ScaleVector(&cross, &cross, one / magnitude);
-        angle = Graphu64_ArcCos((axis.x * *(f32 *)&bx) +
-                              (axis.y * *(f32 *)&by) +
-                              (axis.z * *(f32 *)&bz));
-        angle *= ((struct PaddedFloatView *) ((f32 *) (&g_effectUpQuaternionConstants)))->value;
-        trig = sinf(angle);
-        result.x = cross.x * trig;
-        result.y = cross.y * trig;
-        result.z = cross.z * trig;
-        g_turretAimSine = trig;
-        result.w = cosf(angle);
-    }
-    *out = result;
-    return out;
-}
-
 static void BeginParticleQuads(u32 red, u32 green, u32 blue, u32 alpha) {
     Effect_Begin();
     Effect_SetIntensity((const uint8_t *)&g_materialIntensityMaskTexture, 16, 16);

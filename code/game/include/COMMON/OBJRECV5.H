@@ -41,12 +41,6 @@ extern float g_playerTargetFacingBodyYawThreshold;
 
 extern float g_playerTargetFacingYawPeriod;
 
-struct Receiver;
-struct Receiver {
-    char pad[0x5A4];
-    s32 index;
-    s32 amount;
-};
 
 
 extern float g_playerMatchCountdownDigitOffsets[2];
@@ -56,7 +50,6 @@ struct Character;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
@@ -78,8 +71,6 @@ struct ViewState {
 
 
 
-struct Receiver;
-typedef struct Receiver Receiver;
 
 
 
@@ -100,11 +91,9 @@ typedef struct HudGlobals HudGlobals;
 
 struct Body;
 struct Character;
-struct Controls;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
@@ -123,12 +112,10 @@ extern float g_playerMatchCountdownSpriteScale;
 
 
 struct Body;
-struct Controls;
 struct Desc;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
@@ -171,10 +158,9 @@ extern float g_playerMatchCountdownFractionLimit;
 struct SharedPlayer;
 
 
-typedef struct { u8 pad0[8]; CVector3 position; u8 pad14[8]; CVector3 velocity; u8 pad28[0x14C]; CVector3 direction; } ForceBody;
 
 extern char g_playerRideViewAngleParameters;
-extern SharedMovement g_playerRideMovementParameters[2];
+extern Tuning g_playerRideMovementParameters[2];
 extern CVector3 g_playerRideOffset;
 
 extern char s_playersText[];

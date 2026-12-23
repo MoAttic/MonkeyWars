@@ -57,45 +57,6 @@ void Gobjinst_SpawnAnimatedModelViewEffect(FadedActorRenderView *actor, ActorRen
     }
 }
 
-void *Gobjinst_GetActorTypeEntry(char *actorStorage)
-{
-    s32 type;
-    s32 i;
-    s32 count;
-    s32 limit;
-    char *object;
-    CPlayerPool *list;
-
-    ActorKindDefinitionPointerView *actor = (void *)actorStorage;
-
-    type = *((s32 *)(actor->definition));
-#line 109
-    if ((unsigned int)type >= 15) {
-        return 0;
-    }
-    if (type == 11) {
-        list = &g_gameSession.menu[0];
-        count = list->count;
-        i = 0;
-        if (count > 0) {
-            limit = count;
-            object = ((char *)(list->m_Players));
-#line 119
-            do {
-                if (object == actorStorage) {
-                    return 0;
-                }
-                if ((char *)&((SharedPlayer *)object)->weapon == actorStorage) {
-                    return g_actorDefinitionTable;
-                }
-                i++;
-                object += sizeof(SharedPlayer);
-            } while (i < limit);
-        }
-    }
-    return ((void *)(g_actorTypeOperations[type]));
-}
-
 /** Lerp a 3-component vector: out = a + t * (b - a). */
 void Gobjinst_InterpolatePoseTranslation(void *outVector, f32 t, void *a, void *b) {
     CVector3 *out = outVector;

@@ -67,15 +67,12 @@ typedef struct MovingActorGameFlagView MovingActorGameFlagView;
 
 
 
-struct PathMotionWaypoint;
-typedef struct PathMotionWaypoint PathMotionWaypoint;
 
 
 
 struct MovingPlatformActorView;
 
 
-struct PathMotionWaypoint;
 
 
 

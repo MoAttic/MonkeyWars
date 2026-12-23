@@ -248,7 +248,6 @@ struct AttachedEffectTimerView;
 struct Sprite;
 typedef struct Sprite Sprite;
 
-struct Image;
 
 
 

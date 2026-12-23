@@ -11,7 +11,6 @@ extern void Pak_SelectPromptKindTwo(void);
 extern void Pak_SelectPromptKindEleven(void);
 extern void Pak_SelectPromptKindThree(void);
 extern void Pak_SelectPromptKindNinePending(void);
-extern int Pak_OpenProfileActionPrompt(int unused, PakActionPromptItemView *item);
 extern void Pak_SelectPromptKindSeven(void);
 extern void Pak_SelectPromptKindSix(void);
 extern void Pak_SelectPromptKindFifteen(void);

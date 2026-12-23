@@ -1129,8 +1129,7 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
 #line 1089
                 ((world->kind1[world->kind1Count]) = (actor));
 #line 1090
-                /* byte 0x23E of the word actionReady holds the slot: the original's sb there sets bits 15..8 */
-                actor->behavior.actionReady = (actor->behavior.actionReady & ~0xFF00) | ((u8)world->kind1Count++ << 8);
+                actor->behavior.kind1Slot = world->kind1Count++;
             }
             if (world->flaggedCount < 32 && (actor->flags & 2)) {
                 ((world->flagged[world->flaggedCount++]) = (actor));

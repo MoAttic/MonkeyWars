@@ -36,7 +36,6 @@ extern float g_difficultyAimAmountScale;
 
 struct Body;
 struct Character;
-struct Controls;
 struct Mode;
 struct Model;
 struct Mount;
@@ -78,6 +77,11 @@ typedef struct AiBehaviourEntry { s32 id; void *enter; void *update;
 #line 116
 typedef struct AiBehaviourTable { struct AiBehaviourTable *next; s32 defaultAnimation; AiBehaviourEntry entries[15]; } AiBehaviourTable;
 #line 117
+struct NavigationStage {
+    s32 to;
+    s32 from;
+    f32 distance;
+};
 typedef struct AiController {
     void *player;
 #line 119
@@ -98,6 +102,8 @@ typedef struct AiController {
     s32 candidateAccepted[10]; /* 0x6C */
     s32 candidateDistances[10]; /* 0x94: weighted by Nav_EvaluateAttackTarget */
     s32 routeState; /* 0xBC */
+    struct NavigationStage stages[10]; /* 0xC0 */
+    CVector3 stageDirections[10]; /* 0x138 */
     CVector3 home; /* 0x1B0 */
     s32 node1BC; /* 0x1BC: goal node, reset to 0xFFFF by the player route init */
     s32 word1C0; /* 0x1C0: set to -1 by the pickup goal reset */

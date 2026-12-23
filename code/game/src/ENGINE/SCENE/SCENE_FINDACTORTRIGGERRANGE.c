@@ -68,21 +68,6 @@ void *Scene_ResolveFloorPolygon(void *triangle, CVector3 *position) {
 
 
 
-LevelActor *Scene_FindSwitchByDefinitionId(World *world, s32 id) {
-    s32 i;
-    LevelActor *found = 0;
-
-    for (i = 0; i < world->count; i++) {
-        if (((MenuActorInputView *)(((LevelActor *)(world->list[i]))->definition))->input == id) {
-#line 71
-            found = ((LevelActor *)(world->list[i]));
-#line 72
-            break;
-        }
-    }
-    return found;
-}
-
 void Scene_LocateTextureResource(void *world, s32 sectionIndex, s32 *resourceAddressOutput, s32 *sectionSizeOut) {
     Shared_World *scene = world;
     *resourceAddressOutput = LocatePackSection(scene->textureDirectory, scene->textureBank, sectionIndex, sectionSizeOut);

@@ -75,8 +75,10 @@ MovementDescriptor code/game/include/COMMON/MULTIPLAYEROPTIONS.H
 NavigationTrack code/game/include/COMMON/OBJ.H
 Pack code/game/include/COMMON/LOCALDECODERANGE.H
 ParticleEffectRelocationFrame code/game/include/OVLGAME/SCENE_DISPATCHANDRECYCLEQUEUEDTRIGGERS.H
+ParticleEffectRelocationSlot code/game/include/COMMON/RUNTIME_DECLARATIONS.H
 ParticleFinishSoundView code/game/include/COMMON/LISTHEADER.H
-PieceGroup code/game/include/OVLGAME/SCENE_DISPATCHANDRECYCLEQUEUEDTRIGGERS.H
+PathMotionWaypoint code/game/include/RENDER/MOVINGAI.H
+Shield code/game/include/COMMON/ITEMRECAT20V1.H
 PlacedObjectKeys code/game/src/OVLGAME/SCENE/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c
 PlacedObjectList code/game/src/OVLGAME/SCENE/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c
 PortalLinkAvailabilityView code/game/include/COMMON/ITEMRECAT20V1.H

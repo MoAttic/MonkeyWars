@@ -24,15 +24,8 @@ struct Object49C {
     s32 value;
 };
 
-/* The screen builder stores each panel slide step as a 32 bit word of the slot block. The cartridge reads the low
- * half of that word through the view above. The Enhanced edition reads the low half by meaning, so the step is the
- * same on every host. The Original build keeps the cartridge view. */
-#define FRONTEND_PANEL_LEFT_STEP(block) ((u16) ((SlotSelectionMenuBlock *) (block))->round492)
-#define FRONTEND_PANEL_RIGHT_STEP(block) ((u16) ((SlotSelectionMenuBlock *) (block))->round491)
-
 extern void Focus_UpdateFocusCaption(void);
 
-extern void SmpOverlay_SetObjectValue(struct Object6C *object, s32 value);
 extern void Focus_ShowUnlockedEntries(s32 style);
 
 extern void Model_SetPreviewRenderFlags(struct ObjectB8 *, s32);

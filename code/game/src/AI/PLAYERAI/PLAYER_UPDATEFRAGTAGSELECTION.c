@@ -308,7 +308,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #line 258
                                 }
                                 if ((g_gameControllerMode == 1) && (player->computerControlled == 0)) {
-                                    restoredHealth += g_characterHealthBonuses[player->playerIndex].value;
+                                    restoredHealth += g_localPlayerProfiles[player->playerIndex].progress;
                                 }
                                 player->health = restoredHealth;
                                 player->actor.behavior.health = restoredHealth;
@@ -396,7 +396,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                             }
                             ruleOrRandomValue = g_gameControllerMode;
                             if ((ruleOrRandomValue == 1) && (rotatingPlayer->computerControlled == 0)) {
-                                restoredHealth += g_characterHealthBonuses[rotatingPlayer->playerIndex].value;
+                                restoredHealth += g_localPlayerProfiles[rotatingPlayer->playerIndex].progress;
                             }
                             rotatingPlayer->health = restoredHealth;
                             rotatingPlayer->actor.behavior.health = restoredHealth;
@@ -482,7 +482,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                             }
                             ruleOrRandomValue = g_gameControllerMode;
                             if ((ruleOrRandomValue == 1) && (chosenPlayer->computerControlled == 0)) {
-                                restoredHealth += g_characterHealthBonuses[chosenPlayer->playerIndex].value;
+                                restoredHealth += g_localPlayerProfiles[chosenPlayer->playerIndex].progress;
                             }
                             chosenPlayer->health = restoredHealth;
                             chosenPlayer->actor.behavior.health = restoredHealth;
@@ -572,7 +572,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #line 505
                                 }
                                 if ((g_gameControllerMode == 1) && (flippedPlayer->computerControlled == 0)) {
-                                    restoredHealth += g_characterHealthBonuses[flippedPlayer->playerIndex].value;
+                                    restoredHealth += g_localPlayerProfiles[flippedPlayer->playerIndex].progress;
                                 }
                                 flippedPlayer->health = restoredHealth;
                                 flippedPlayer->actor.behavior.health = restoredHealth;

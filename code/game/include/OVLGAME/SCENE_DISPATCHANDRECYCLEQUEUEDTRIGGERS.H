@@ -42,17 +42,10 @@ struct ParticleEffectRelocationFrame {
     s32 reservedWord;
     s32 count;
     char pad8[0xC];
-    ParticleEffectRelocationSlot slots[1];
+    struct ParticleEffectRelocationSlot slots[1];
 };
-/* Header 8 + pad 0xC = 0x14, the first slot aligns to 8 at 0x18, one slot is 8 + 0x30 = 56: 0x18 + 56 = 80. */
-_Static_assert(sizeof(struct ParticleEffectRelocationFrame) == 80, "particle effect relocation record");
-struct PieceGroup {
-    s32 reservedWord;
-    s32 count;
-    Piece pieces[1];
-};
-/* Two header words (8) plus one 0x3C byte Piece (tag at 0x14, nine relocated words 0x18 to 0x38): 8 + 60 = 68. */
-_Static_assert(sizeof(struct PieceGroup) == 68, "piece group record");
+/* Header 8 + pad 0xC = 0x14, the first slot starts there, one slot is 8 + 0x30 = 56: 0x14 + 56 = 76. */
+_Static_assert(sizeof(struct ParticleEffectRelocationFrame) == 76, "particle effect relocation record");
 /** Release every active entry of owner and move it onto the spare list. */
 void Scene_DispatchAndRecycleQueuedTriggers(struct Shared_World *scene);
 #if defined(__has_include)

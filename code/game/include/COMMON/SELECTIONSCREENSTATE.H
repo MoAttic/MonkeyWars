@@ -70,40 +70,6 @@ typedef struct SlotSelectionLayout SlotSelectionLayout;
 /* The 528-byte menu block at g_profileStatisticsScreen that Frontend_CreateSlotSelectionMenu allocates: its owner names each
    slot it writes, and the neighbouring menu units keep their own view structs over the same block,
    so consumers reach it through casts from this canonical spelling. */
-struct SlotSelectionMenuBlock {
-    void *root;
-#line 80
-    void *list;
-    struct RecordFrontendSetPreviewModel record;
-    char pad40[0xC8 - 0x40];
-    void *item492;
-#line 84
-    s32 round492;
-    void *item491;
-#line 86
-    s32 round491;
-    s32 menuPhase;
-    s32 reservedWord;
-    void *lookup486;
-    void *item486;
-#line 91
-    void *item563;
-#line 92
-    void *focus;
-    void *item510;
-#line 94
-    void *item512;
-#line 95
-    s32 reservedWord1;
-    s32 style;
-    void *item511;
-#line 98
-    s32 reservedWord2;
-    s32 player;
-    s32 activeSlot;
-    char kills[50], wins[50], deaths[50], score[50], count[50];
-};
-typedef struct SlotSelectionMenuBlock SlotSelectionMenuBlock;
 
 
 

@@ -88,14 +88,6 @@ typedef struct RayEntryBlock RayEntryBlock;
 
 
 
-struct Footprint;
-typedef struct Footprint Footprint;
-struct Footprint {
-    char pad0[0x18];
-    CVector3 corner[4];
-    f32 pad48;
-    f32 winding;
-};
 
 struct IntPair;
 

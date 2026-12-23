@@ -85,15 +85,7 @@ struct Widget {
 #line 87
 };
 
-struct Screen;
 struct Widget;
-struct Screen {
-    char pad0[8];
-    void *focus;
-#line 94
-    char padC[0x1C - 0xC];
-};
-struct Screen;
 
 extern int g_screenDrawWidth;
 

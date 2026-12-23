@@ -19,12 +19,6 @@ typedef struct NameSlotModel {
 } NameSlotModel;
 /* The name spinner model record (menu model pack section): 48 + 4 * 40 = 208 bytes. */
 _Static_assert(sizeof(NameSlotModel) == 208, "name slot model record");
-struct PlayerOptionsEntry {
-    s16 state;
-    char pad2[0xA];
-    void *actor;
-#line 27
-};
 struct PlayerNameTextEntry {
     s32 length;
     s32 cursor;

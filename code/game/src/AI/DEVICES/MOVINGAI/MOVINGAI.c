@@ -103,8 +103,8 @@ void MovingAI_UpdateTriggerDelay(LevelActor *actor, Dest *motionState) {
     }
 }
 
-void MovingAI_RequestInactiveOnEvent(void *a, struct WeaponEventSource *b) {
-    if (b->eventEnabled != 0) {
+void MovingAI_RequestInactiveOnEvent(void *a, struct Dest *b) {
+    if (b->busy != 0) {
         Actor_RequestActorState(a, b, 0);
     }
 }
@@ -141,8 +141,7 @@ extern void *Animpool_SpawnSceneEffect(void *scene, s32 effectId, s32 variant, v
 
 
 
-struct Context;
-extern int Playerai_CountLocalActivePlayers(struct Context *context);
+extern int Playerai_CountLocalActivePlayers(CPlayerPool *context);
 
 extern s32 Gobjinst_RequestAnimationKind(void *a, s32 c, s32 flag);
 

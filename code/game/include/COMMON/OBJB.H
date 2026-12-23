@@ -19,7 +19,6 @@ struct Shared_Placed;
 
 struct ItemsPendingState;
 
-struct World;
 
 
 struct CROMLevel_t;
@@ -52,7 +51,6 @@ struct CActiveLink;
 typedef struct CActiveLink CActiveLink;
 
 
-struct SceneGridCellLoadView;
 
 struct CDLight_t;
 typedef struct CDLight_t CDLight;
@@ -91,7 +89,6 @@ typedef struct Face Face;
 
 struct ItemsPreviewStateB;
 
-struct World;
 
 
 struct Node_Items_FindPlacedObjectsByKey;
@@ -110,8 +107,6 @@ struct CGameDynamicLight_t;
 
 extern float g_lightDirectionLength;
 
-struct SceneGridCellLoadView;
-typedef struct SceneGridCellLoadView SceneGridCellLoadView;
 
 
 

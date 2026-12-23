@@ -254,7 +254,7 @@ case 7:
                         RecycleGlobalEffectNode(retiredAmmoPickup);
                     } else {
                         Scene_SetLevelRecordStateBit(&g_world, retiredAmmoPickup, 1);
-                        Link_DispatchObjectLinks(((void *)(((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex]->model)), 0x400, player);
+                        Link_DispatchObjectLinks(((void *)(((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex]->owner)), 0x400, player);
 #line 252
                     }
                 }

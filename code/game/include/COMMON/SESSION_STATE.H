@@ -3,7 +3,6 @@
 #define COMMON_SESSION_STATE_H
 #include "TYPES.H"
 
-struct CMenu_t;
 typedef struct MessageList {
     IntrusiveList list;
     s16 rotation;

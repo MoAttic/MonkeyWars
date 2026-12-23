@@ -17,20 +17,11 @@ struct Loadout;
 
 
 
-struct Entry190;
-struct Entry190 {
-    s32 value;
-    u8 pad[0x18C];
-};
-
 struct CacheResourceBlockView;
 
 
 
 
-
-struct Entry190;
-typedef struct Entry190 Entry190;
 
 struct CacheResourceBlockView;
 
@@ -47,15 +38,9 @@ extern float g_playerOwnerHeightScale;
 
 extern int Playerai_SetPositionAndFloor(void *player, void *newPosition);
 
-struct Context;
-extern void *Playerai_GetPlayerByViewIndex(struct Context *context, u32 viewPlayerIndex);
-
 extern void Playerai_UpdateHeldWeaponPose(void *player);
 
 
-
-struct TrackedRecordValueView;
-typedef struct TrackedRecordValueView TrackedRecordValueView;
 
 extern float g_playerNearestLiveDistanceLimit;
 
@@ -67,20 +52,9 @@ extern void Playerai_StopActiveEffect(Shared_Effect *effect);
 
 extern void Playerai_SetAllPlayerTimeScales(char *object, f32 timeScale);
 
-extern void Playerai_SetTrackedRecordValue(TrackedRecordValueView *record, int newValue);
-
-
 
 
 extern float g_playerUndefinedActorHeight;
-
-struct TrackedRecordValueView;
-struct TrackedRecordValueView {
-    char pad0[0x4];
-    int value;
-    char pad4[0xB4 - 0x4 - sizeof(int)];
-    int repeatedValue;
-};
 
 
 

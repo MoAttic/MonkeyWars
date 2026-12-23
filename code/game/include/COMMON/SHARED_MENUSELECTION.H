@@ -7,17 +7,6 @@ typedef struct Shared_MenuSelection {
     u32 reservedWord;
     s8 index;
 } Shared_MenuSelection;
-typedef struct Shared_MenuHandle {
-    u8 reservedPrefix[0x1C];
-    void *owner;
-#line 11
-    void *selection;
-#line 12
-} Shared_MenuHandle;
-typedef struct Shared_MenuInput {
-    u32 reservedPrefix[8];
-    void *buttons;
-} Shared_MenuInput;
 
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 

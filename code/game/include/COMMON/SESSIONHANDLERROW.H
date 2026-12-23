@@ -42,8 +42,6 @@ extern u32 g_renderFrameBufferCount;
 extern void *g_colorImageBuffers[];
 extern void Items_ResetGameOptions(void *);
 
-typedef Node_Pak_CountLiveNodes TimingQueue;
-
 /* Drawing callback followed by the remaining two state-dispatch slots. */
 typedef struct FrameCallback {
  void *draw;
@@ -56,7 +54,7 @@ typedef struct FrameCallback {
 extern FrameCallback g_sessionDrawHandlers[];
 extern s32 Cinema_GetSequenceRequest(void);
 extern u32 Cinema_GetPlaybackPauseState(void);
-extern s32 Menu_CountLiveNodes(Node_Pak_CountLiveNodes **);
+extern s32 Menu_CountLiveNodes(void *head);
 struct GameSession;
 extern void AdvanceGameClock(struct GameSession *);
 extern void Track_RequestCameraRefresh(void);

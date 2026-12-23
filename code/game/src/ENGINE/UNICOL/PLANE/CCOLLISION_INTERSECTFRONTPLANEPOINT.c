@@ -108,31 +108,6 @@ s32 CCollision_IsPointInsideDisk(void *poly, void *point, f32 radius, void *test
     return result;
 }
 
-/* Tests whether a point lies inside an object's four-sided footprint: for each edge of the corners at 0x18 it checks the side the point falls on in the x-z plane, walking the edges in reverse when the winding value at 0x4C is negative. */
-
-s32 CCollision_IsPointInsideFootprint(Footprint *fp, CVector3 *p)
-{
-    s32 i;
-    CVector3 *a;
-    CVector3 *b;
-    f32 ax;
-
-    for (i = 0; i < 4; i++) {
-        if (fp->winding < 0.0f) {
-            b = &fp->corner[i];
-            a = &fp->corner[(i + 1) & 3];
-        } else {
-            a = &fp->corner[i];
-            b = &fp->corner[(i + 1) & 3];
-        }
-        ax = a->x;
-        if (0.0f < (b->z - a->z) * (p->x - ax) + (ax - b->x) * (p->z - a->z)) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
 f32 CCollision_GetSurfaceHeight(void *query, f32 x, f32 z) {
     CVector3 normal;
     CVector3 point;

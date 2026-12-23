@@ -438,7 +438,7 @@ void Player_ResetRespawnedPlayer(SharedPlayer *player) {
         Playerai_InitializePlayerHealth(player);
     } else {
         if (player->computerControlled == 0) {
-            player->health = g_characterHealthBonuses[player->playerIndex].value + 25600;
+            player->health = g_localPlayerProfiles[player->playerIndex].progress + 25600;
         } else {
             player->health = 25600;
         }

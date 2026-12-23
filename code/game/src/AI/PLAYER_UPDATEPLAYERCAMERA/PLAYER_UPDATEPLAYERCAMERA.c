@@ -2074,7 +2074,7 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
 
 extern void Graphu64_AddVec3(CVector3 *,CVector3 *,CVector3 *),Graphu64_ScaleVector(CVector3 *,CVector3 *,f32);
 
-void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, LevelActor *body, SharedMovement *movementProfile) {
+void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, LevelActor *body, Tuning *movementProfile) {
     CVector3 motion;
     f32 forwardSpeed;
     f32 updatedForwardSpeed;
@@ -2185,7 +2185,7 @@ block_42:
             Graphu64_AddVec3(movementOutput, movementOutput, &motion);
             if (boostApplied != 0) {
                 ((SharedPlayer *)player)->boostCooldown = (f32) (((SharedPlayer *)player)->boostCooldown + 7.5f);
-                G_SoundAt(movementProfile->boostSoundId, body->position0, -1);
+                G_SoundAt(movementProfile->strokeSound, body->position0, -1);
             }
         }
     }
@@ -2197,7 +2197,7 @@ block_42:
 
 extern CQuatern Gobjinst_BuildActorAimQuaternion(LevelActor *);
 extern void Graphu64_AddVec3(CVector3 *,CVector3 *,CVector3 *),Graphu64_EaseValueToward(f32 *,f32,f32);
-void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, LevelActor *body, SharedMovement *movementProfile) {
+void Player_UpdateFlyingThrustAndBoost(SharedPlayer *player, LevelActor *body, Tuning *movementProfile) {
     CVector3 v18,v28,v38,v48,v58;
     MatrixF rotationMatrix;
     CQuatern bodyRotation;
@@ -2304,7 +2304,7 @@ block_31:
     Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, ((((SharedPlayer *)player)->sideSpeed * 1.8f) + (player->stick * 16.0f)) * 0.01745329424738884f, 0.04f);
     if (boostApplied != 0) {
         ((SharedPlayer *)player)->boostCooldown = (f32) (((SharedPlayer *)player)->boostCooldown + 7.5f);
-        G_SoundAt(movementProfile->boostSoundId, body->position0, -1);
+        G_SoundAt(movementProfile->strokeSound, body->position0, -1);
     }
 }
 

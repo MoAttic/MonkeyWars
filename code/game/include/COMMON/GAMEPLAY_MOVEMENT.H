@@ -56,11 +56,6 @@ struct Shared_PickupDef {
 _Static_assert(sizeof(struct Shared_PickupDef) == 36, "pickup definition record");
 
 
-typedef struct Shared_Floor Shared_Floor;
-struct Shared_Floor {
-    char pad0[0xE8];
-    f32 y; /* +0xE8: src/Player_UpdateBodyMovementAndActions_GameplayMovement.c */
-};
 
 
 /* The per-character stride sound halfword has distinct auto symbols in each ROM. */

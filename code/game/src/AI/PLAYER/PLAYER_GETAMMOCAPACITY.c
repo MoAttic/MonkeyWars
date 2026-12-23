@@ -149,34 +149,6 @@ void *Playerai_GetPlayerByIndex(void *world, u32 playerIndex) {
     return player;
 }
 
-void *Playerai_GetPlayerByViewIndex(struct Context *context, u32 viewPlayerIndex) {
-    void *result;
-    void *playerView;
-    s32 currentViewIndex;
-
-    result = 0;
-    currentViewIndex = 0;
-    if (viewPlayerIndex < 8U) {
-        result = ((CPlayerPool *)context)->m_ActiveList.head;
-#line 170
-        if (result != 0) {
-            do {
-                playerView = ((void *)(((SharedPlayer *)result)->view));
-#line 173
-                if (playerView != 0 && ((GameplayCamera *)playerView)->messageList.list.count == 0) {
-                    if (currentViewIndex == (s32) viewPlayerIndex) {
-                        return result;
-                    }
-                    currentViewIndex += 1;
-                }
-                result = ((void *)(((SharedPlayer *)result)->next));
-#line 180
-            } while (result != 0);
-        }
-    }
-    return result;
-}
-
 int Playerai_BeginRoundEnd(char *forcePlayerList) {
     SharedPlayer *p;
     int count;
@@ -297,13 +269,6 @@ s32 Playerai_CountLocalActivePlayers(CPlayerPool *context) {
         } while (record != 0);
     }
     return count;
-}
-
-void Playerai_SetTrackedRecordValue(TrackedRecordValueView *record, int newValue) {
-    if (record->value == newValue) {
-        record->repeatedValue = 1;
-    }
-    record->value = newValue;
 }
 
 void Playerai_StopActiveEffect(Shared_Effect *effect) {
@@ -460,7 +425,7 @@ s32 Player_GetMaxHealth(void *player) {
 #line 451
     }
     if (g_gameSettings.controllerMode == 1 && ((SharedPlayer *)o)->computerControlled == 0) {
-        value += g_characterHealthBonuses[((SharedPlayer *)o)->playerIndex].value;
+        value += g_localPlayerProfiles[((SharedPlayer *)o)->playerIndex].progress;
     }
     return value;
 }

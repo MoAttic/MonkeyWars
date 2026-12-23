@@ -192,7 +192,6 @@ struct ParticleActorListView;
 struct TexturedRibbonResourceView;
 typedef struct TexturedRibbonResourceView TexturedRibbonResourceView;
 
-extern CQuatern *Fx_BuildUpAxisQuaternion(CQuatern *out, u32 bx, u32 by, u32 bz);
 
 
 extern f32 g_detachedRibbonActorScale;

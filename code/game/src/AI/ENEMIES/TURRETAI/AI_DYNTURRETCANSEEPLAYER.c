@@ -121,34 +121,3 @@ void Turret_DecreaseHealth(void *actor, Dest *state, CDamageInfo *damage) {
     }
 }
 
-int AI_DynTurretOpposingPlayer(SharedPlayer *self, int unused, SharedPlayer *target) {
-    SharedPlayer *linked = ((SharedPlayer *)(self->actor.behavior.animation));
-#line 130
-    if (linked == target || target->health == 0) {
-        return 0;
-    }
-    if (g_gameSettings.counters.teams != 0) { if (((Record *)(linked->record))->team == ((Record *)(target->record))->team) { return 0; } } return 1;
-#line 134
-}
-
-s32 AI_DynTurretCanSeePlayer(SharedPlayer *player, TurretTargetVisibilityView *rider, SharedPlayer *other) {
-    CVector3 from;
-    CVector3 to;
-    f32 lift;
-    s32 blocked;
-
-    Graphu64_SubtractVectors(&to, &other->actor.position0, &player->actor.position0);
-    lift = 0.5f;
-    from.x = rider->aim.x;
-    from.y = rider->aim.y;
-    from.z = rider->aim.z;
-    from = player->actor.position0;
-    from.y += Gobjinst_GetActorHeight(player) * lift;
-    to = other->actor.position0;
-    to.y += Gobjinst_GetActorHeight(other) * lift;
-    blocked = CCollision_SweepPoint(player, from, to, &g_particleCollisionProbeResult);
-    if (blocked != 0 && ((SharedPlayer *)(g_collisionCurrentActor->actor)) != other) {
-        return 0;
-    }
-    return 1;
-}

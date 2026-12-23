@@ -46,17 +46,10 @@ struct BreakableHitStateView;
 typedef struct BreakableHitStateView BreakableHitStateView;
 
 
-struct TurretTargetVisibilityView;
-typedef struct TurretTargetVisibilityView TurretTargetVisibilityView;
 
 
 
 
-struct TurretTargetVisibilityView;
-struct TurretTargetVisibilityView {
-    char pad0[0x130];
-    CVector3 aim;
-};
 
 
 struct LevelActor;

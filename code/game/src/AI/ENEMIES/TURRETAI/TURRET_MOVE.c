@@ -146,7 +146,7 @@ void AI_DynTurretGetTargetInfo(SharedPlayer *player, TurretRiderTargetView *ride
 #line 146
                     enemy = 1;
                     if (g_gameSettings.counters.teams != 0) {
-                        enemy = ((struct Record *)(((SharedPlayer *)(player->actor.behavior.animation))->record))->team != ((struct Record *)(other->record))->team;
+                        enemy = ((SharedPlayer *)(player->actor.behavior.animation))->record->rank != other->record->rank;
 #line 149
                     }
                 }

@@ -71,7 +71,8 @@ struct Shared_Game {
             s32 state;
             u8 reserved5B8[0x14];
             s32 gameplayMenuOpen; /* set when a player opens the in-game menu */
-            u8 reserved5D0[0x8];
+            s32 talsetSpawnPoint;
+            u8 reserved5D4[0x4];
             CGameStatus counters; /* +0x5D8: g_matchRoundCounters */
         };
     };

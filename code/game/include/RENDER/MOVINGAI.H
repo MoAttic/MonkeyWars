@@ -75,6 +75,7 @@ struct PathMotionWaypoint {
     f32 speedCurvePhase;
     f32 pauseDuration;
 };
+_Static_assert(sizeof(struct PathMotionWaypoint) == 0x38, "path motion waypoint record");
 struct MovingActorGameFlagView {
     u8 gameFlag;
 };

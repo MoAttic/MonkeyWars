@@ -26,13 +26,11 @@ struct ResourceSmpFlickerCreateFlickerWidget;
 
 extern float g_fadeWidgetInitialScale;
 
-struct FrameSequence;
 
 
 
 extern float g_fadeWidgetInitialProgress;
 
-struct FrameSequence;
 
 struct Triple;
 

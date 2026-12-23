@@ -14,7 +14,8 @@
  * needs it while SharedPlayer is being declared. */
 typedef struct ImageTableEntry {
     s32 offset;
-    u8 pad4[4];
+    u8 tag;
+    u8 pad5[3];
 } ImageTableEntry;
 /* One row of an on screen image table (image table pack section): offset word and four bytes. */
 _Static_assert(sizeof(ImageTableEntry) == 8, "image table entry record");
@@ -610,20 +611,13 @@ extern float g_motionTrackDecodeRangeStart;
 
 
 
-struct Object6C;
-struct Object6C {
-    char pad[0x6C];
-    s32 value;
-};
 
 struct Body;
 struct Character;
-struct Controls;
 struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Settings;
 struct Shared_Body;
@@ -646,12 +640,6 @@ struct ALHeap {
 struct TextBoundsText;
 
 
-struct Field_void_4;
-struct Field_void_4 {
-    char pad[0x4];
-    void *value;
-#line 913
-};
 
 
 
@@ -699,8 +687,6 @@ struct AudioSynthVoiceAllocatorView {
 
 struct OSThread_s;
 
-struct ActorKindDefinitionPointerView;
-typedef struct ActorKindDefinitionPointerView ActorKindDefinitionPointerView;
 
 struct MenuTextOwnerView;
 typedef struct MenuTextOwnerView MenuTextOwnerView;
@@ -801,34 +787,6 @@ struct __OSContRequesFormat {
 };
 
 
-struct WeaponInfo;
-struct WeaponInfo {
-    void *resource;
-#line 1175
-    u16 model;
-    u16 resourceId;
-    s16 capacity;
-    char padA[2];
-    s16 alternate;
-    char pad12[6];
-    u32 flags; /* 1 and 2 pick the weapon from a pickup by hold mode, 8 marks a local only weapon */
-    f32 chargeRate; /* 0x18 */
-    char pad1C[4];
-    void *weaponClass;
-#line 1184
-    void *alternateClass;
-#line 1185
-    void *thirdClass;
-#line 1186
-    void *computerClasses[3];
-#line 1187
-    CVector3 handOffset;
-    f32 scopeBounds[4]; /* 0x44 */
-    void *animation;
-#line 1190
-    s32 animationCount;
-    void *callback;
-};
 
 
 struct Slot;
@@ -908,7 +866,6 @@ typedef struct UnitVtx UnitVtx;
 
 
 
-struct Shield;
 struct Shield {
     CVector3 corners[8]; /* +0x00: the eight box corners */
     char pad60[0x66 - 0x60];
@@ -916,6 +873,7 @@ struct Shield {
     u8 reserved67;
     f32 factor;
 };
+_Static_assert(sizeof(struct Shield) == 0x6C, "shield record");
 _Static_assert(offsetof(struct Shield, corners) == 0x00, "shield record");
 _Static_assert(offsetof(struct Shield, effectKind) == 0x66, "shield record");
 
@@ -961,14 +919,7 @@ struct OSPifRam {
 struct EffectColorContribution;
 typedef struct EffectColorContribution EffectColorContribution;
 
-struct RecordFrontendSetPreviewModel;
-struct RecordFrontendSetPreviewModel {
-    s32 count;
-    char pad4[0x34 - 4];
-    s32 handle;
-};
 
-struct PakMenuSlot;
 
 
 
@@ -1132,54 +1083,8 @@ extern int g_resourceLoadBusyPriority;
 
 struct TripleEventsFireWithinHeightRange;
 
-struct World;
-struct World {
-    s32 resultFlagsA;
-    char pad4[0x84];
-    s32 resultFlagsB;
-    char pad8C[0x4];
-    signed int resource;
-    char pad94[0x8];
-    s32 resultFlagsC;
-    char padA0[0x10];
-    s32 resultFlagsD;
-    char padB4[0x10];
-    s32 resultFlagsE;
-    char padC8[0x34];
-    s32 state;
-    s32 resultFlagsF;
-    char pad104[0x34];
-    void *placedActors;
-#line 1599
-    signed int createdActorCount;
-    signed int actorCapacity;
-    char pad144[0xE14];
-    signed int kind1Cursor;
-    char padF5C[0x1A4B0];
-    signed int placedObjectGroup;
-    char pad1B410[0xC];
-    signed int placementInitialized;
-    char pad1B420[20];
-    signed int nearestPlacedObjectKey;
-    char pad1B438[0x1DC];
-    float spawnOffsetX;
-    float spawnOffsetY;
-    float spawnOffsetZ;
-    void *list[16];
-#line 1614
-    signed int count;
-};
-typedef struct World World;
 
 
-struct Field;
-struct Field {
-    char pad[0x14];
-    void *text;
-#line 1623
-    char pad18[0x4];
-    signed int value;
-};
 
 
 
@@ -1206,8 +1111,6 @@ typedef struct Vec3Words Vec3Words;
 
 
 
-struct Shield;
-typedef struct Shield Shield;
 
 struct SmpControlItemView;
 struct SmpControlItemView {
@@ -1280,12 +1183,6 @@ struct AudioVoiceChannelFilterView {
 struct AudioVoiceChannelFilterView;
 
 
-struct PakActionLabelView;
-struct PakActionLabelView {
-    char pad[0x14];
-    void *text;
-#line 1806
-};
 
 struct Header44;
 struct Header44 {
@@ -1307,17 +1204,7 @@ struct ImageHeader {
 };
 /* The image header of a menu image resource (image pack section): 36 header bytes and the first data byte. */
 _Static_assert(sizeof(struct ImageHeader) == 37, "image header record");
-struct Image;
 struct ImageHeader;
-struct Image {
-    char pad0[8];
-    void *header;
-#line 1831
-    s32 primaryData;
-    s32 secondaryData;
-    char pad14[0x3C - 0x14];
-    s32 flags;
-};
 
 extern float k_eventEmitterAngleConstants[2];
 
@@ -1391,8 +1278,6 @@ typedef struct HashNode HashNode;
 
 
 
-struct Record;
-typedef struct Record Record;
 
 extern float g_creditsScrollPosition;
 
@@ -1465,12 +1350,6 @@ struct ALEventListItem {
 struct DamagePacketWords;
 typedef struct DamagePacketWords DamagePacketWords;
 
-struct ActorKindDefinitionPointerView;
-struct ActorKindDefinitionPointerView {
-    char pad0[0x18];
-    void *definition;
-#line 2058
-};
 
 struct ResourceShortIdView;
 struct ResourceShortIdView {
@@ -1631,8 +1510,6 @@ struct Draw {
     IntrusiveList recycled; /* 0x20 */
 };
 
-struct Field_void_4;
-typedef struct Field_void_4 Field_void_4;
 
 
 
@@ -1757,8 +1634,6 @@ struct ArchiveTextureDataEntryView {
 
 extern int g_controllerPakState[];
 
-struct WeaponInfo;
-typedef struct WeaponInfo WeaponInfo;
 
 
 

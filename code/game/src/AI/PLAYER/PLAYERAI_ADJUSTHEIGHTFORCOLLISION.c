@@ -176,72 +176,6 @@ clamp:
     actor->swim = actor->swim + blendStep;
 }
 
-void Playerai_AdjustHeightForCollision(SharedPlayer *player, LevelActor *actor) {
-    CVector3 next;
-    f32 actorBaseOffset;
-    f32 collisionHeight;
-    f32 actorHeight;
-    f32 actorRadius;
-    f32 actorReach;
-    f32 heightAdjustment;
-
-    heightAdjustment = ((((((ModelBlend *)(player->actor.definition))->height -
-                    player->cameraHeightOffset) -
-                   player->crouch) -
-                  player->swim) -
-                 player->heightDelta);
-#line 192
-    if (heightAdjustment > 0.0f) {
-        actorReach = InstHdr_GetActorReach(actor);
-        actorRadius = Gobjinst_GetActorRadius(actor);
-        actorHeight = Gobjinst_GetActorHeight(actor);
-        actorBaseOffset = InstHdr_GetActorBaseOffset(actor);
-        next.x = actor->position0.x;
-        next.y = actor->position0.y + heightAdjustment;
-        next.z = actor->position0.z;
-        if (Unicol_SweepActorMotion(actor, actor->position0, next,
-                           &g_playerCollisionProbe, actorReach, actorRadius, actorHeight,
-                           actorBaseOffset) != 0) {
-            collisionHeight = ((Shared_Floor *)(*(void **)g_collisionCurrentActor))->y -
-                      actor->position0.y;
-            player->movementPosition.y -= heightAdjustment - collisionHeight;
-            heightAdjustment = collisionHeight;
-        }
-    }
-    player->heightDelta += heightAdjustment;
-}
-
-void Playerai_UpdateWeaponEffectBlend(SharedPlayer *player) {
-    f32 target;
-    Shared_Effect *effect;
-    s32 state;
-
-    target = 0.0f;
-    effect = &player->effect;
-    if (((struct WeaponChargeAmmunitionView *)(((void *)(g_weaponInfoByType[player->selectedWeapon]))))->ammunition <= 0
-        || player->zoomed == 0
-        || (g_gameSettings.counters.m_bFragTagOn != 0 && (((struct FragTagProfileFlagView *)(player->record)))->fragTagEnabled != 0)) {
-#line 222
-        do {
-            player->zoomed = 0;
-            state = effect->state;
-        } while (0);
-        if (state != 0 && state != 3) {
-            effect->state = 3;
-        }
-    }
-    if (player->health != 0 && player->zoomed != 0) {
-        target = g_playerWeaponChargeBlendTarget;
-        player->zoomed = 1;
-    }
-    player->targetZoom = target;
-    Playerai_EmptyWeaponEffectHook(&player->effect, player);
-    Graphu64_EaseValueToward(&player->smoothedZoom, target, 0.5f);
-    if (target == 0.0f && player->smoothedZoom < g_playerWeaponChargeBlendCutoff) {
-        player->smoothedZoom = 0.0f;
-    }
-}
-
 void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *poseEvent) {
     PlayerRangedPitchLimits *range;
     SharedPlayer *actor;
@@ -296,9 +230,9 @@ void Playerai_UpdateTeamScore(SharedPlayer *a, SharedPlayer *b, s32 mode) {
     s32 *losses;
 
     if (c->teams != 0) {
-        teamA = ((Record *)(a->record))->team;
+        teamA = a->record->rank;
 #line 296
-        teamB = ((Record *)(b->record))->team;
+        teamB = b->record->rank;
 #line 297
         if (teamA >= 0) {
           if (teamA < 5) {

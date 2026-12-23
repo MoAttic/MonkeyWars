@@ -141,49 +141,8 @@ void Scene_ScaleDefinitionFields(s32 unused0, void ***handle) {
 }
 
 void Scene_ResolveFrameItemReferences(Shared_World *scene, void ***handle) {
-    void *obj;
-    ParticleEffectRelocationFrame *frame;
-    SceneFrameItemBank *bank;
-    struct SceneFrameItemReference *items;
-    struct SceneFrameItemReference *item;
-    ParticleEffectRelocationSlot *slot;
-    s32 count;
-    s32 inner;
-    s32 i;
-    s32 j;
-    s32 index;
-
     if (Ppdecom_UnpackResource(handle, 0) != 0) {
-        obj = ((void *)(*((void **)(*(void **)handle))));
-        count = *(s32 *) obj;
-        for (i = 0; i < count; i++) {
-            frame = GetPackSection(GetPackSection(obj, i), 1);
-            inner = frame->count;
-            j = 0;
-            if (j < inner) {
-                slot = frame->slots;
-                do {
-                    index = slot->index;
-                    if (index != -1) {
-                        bank = GetPackSection(((void *)(scene->modelSections)), 2);
-#line 166
-                        items = bank->items;
-                        if ((index < 0) || (index >= bank->count)) {
-                            item = 0;
-                        } else {
-                            item = &items[index];
-                        }
-                        slot->item = item;
-#line 173
-                    } else {
-                        slot->item = 0;
-                    }
-                    slot++;
-                    j++;
-                } while (j < inner);
-            }
-        }
-        ((scene->routeCount) = (obj));
+        ((scene->routeCount) = (*((void **)(*(void **)handle))));
 #line 182
     }
 }

@@ -22,14 +22,6 @@ struct ItemsPendingState {
     s32 firstPendingEntries;
     s32 secondPendingEntries;
 };
-struct SceneGridCellLoadView {
-    char pad0[0x30];
-    s32 key;
-    char pad34[0x64 - 0x34];
-    void *file;
-    void *grid;
-#line 58
-};
 struct Node_Items_FindPlacedObjectsByKey {
     s32 index;
     void *previous, *next;

@@ -32,12 +32,11 @@ struct SharedPlayer;
 
 struct Body;
 struct Character;
-struct Controls;
+struct EffectSlot;
 struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct TurretRiderTargetView;
 struct Settings;
 struct SharedPlayer;
@@ -137,7 +136,7 @@ struct SharedPlayer {
     s32 zoomed;
     f32 smoothedZoom;
     f32 targetZoom;
-    s32 modelState;
+    f32 modelState; /* elapsed travel time */
     f32 modelDistance;
     void *effectModel;
     CVector3 effectPosition;
@@ -186,7 +185,7 @@ struct SharedPlayer {
     s32 markerState;
     s32 projectileBase;
     s32 projectileIndex;
-    LevelActor *projectiles[2];
+    struct EffectSlot *projectiles[2];
     u32 fxFlags;
     f32 fxTime;
     f32 fxSpeed;
@@ -287,15 +286,6 @@ struct Info {
 
 struct Shared_Entity;
 struct Shared_Variant;
-
-struct PaddedFloatView;
-typedef struct PaddedFloatView PaddedFloatView;
-
-struct PaddedFloatView;
-struct PaddedFloatView {
-    char pad0[0x4];
-    f32 value;
-};
 
 struct EffectSpawnModeView;
 

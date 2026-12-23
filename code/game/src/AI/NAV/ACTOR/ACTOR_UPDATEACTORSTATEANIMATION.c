@@ -140,7 +140,7 @@ s32 Actor_RequestActorState(void *actor, void *stateController, s32 action) {
             }
         }
         if (node != 0) {
-            node = ((struct ActorStateTable *)(node->next));
+            node = node->head.next;
 #line 134
         }
     }

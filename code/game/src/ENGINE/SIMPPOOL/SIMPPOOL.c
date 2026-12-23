@@ -43,8 +43,7 @@ block_7:
     return 0;
 }
 
-struct Context;
-s32 Playerai_ResetPlayerControllers(struct Context *);
+void Playerai_ResetPlayerControllers(CPlayerPool *);
 s32 Rumble_FreeAllPoolNodes(s32 *);
 void Simppool_ResetEffectsAndControllers(void) {
     Rumble_FreeAllPoolNodes(&g_controllerRumblePool);

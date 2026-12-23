@@ -33,8 +33,7 @@ extern void *Scene_GetActorDefinition(void *world, s32 index);
 
 extern int Scene_GetModelIdAtIndex(void *world, int modelIndex);
 
-struct Context;
-extern s32 Playerai_CountLocalActivePlayers(struct Context *context);
+extern s32 Playerai_CountLocalActivePlayers(CPlayerPool *context);
 
 extern void *Playerai_GetFirstPlayer(void *world);
 

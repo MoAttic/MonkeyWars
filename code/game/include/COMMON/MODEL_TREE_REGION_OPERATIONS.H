@@ -33,7 +33,7 @@ extern float g_lightVolumeUnitIntensity;
 struct ModelTreeNode {
     u16 modelId;
     u16 flags;
-    struct PaddedFloatView *vertices[3];
+    CVector3 *vertices[3];
     struct ModelTreeNode *branches[3];
 };
 

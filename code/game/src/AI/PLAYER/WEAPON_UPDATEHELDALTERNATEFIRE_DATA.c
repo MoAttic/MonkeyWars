@@ -28,40 +28,6 @@ void Playerai_EndHeldAlternateFire(void *actorState) {
     }
 }
 
-/** Return the linked record with the greatest eight-slot score excluding itself. */
-void *Playerai_FindHighestScoringOtherPlayer(Context *context) {
-    SharedPlayer *node;
-    SharedPlayer *base;
-    SharedPlayer *bestNode = 0;
-    int best = -1;
-
-    node = ((SharedPlayer *)(context->head));
-#line 36
-    if (node != 0) {
-        base = ((SharedPlayer *)(context->base));
-#line 38
-        do {
-            unsigned int own = (unsigned int)(node - base);
-            int score = 0;
-            int i;
-            for (i = 0; i < 8; i++) {
-                if (i == own) {
-                    continue;
-                }
-                score += ((Shared_PlayerSettingsRecord *)(node->record))->deathsNormal[i];
-#line 47
-                if (best < score) {
-                    best = score;
-                    bestNode = node;
-                }
-            }
-            node = ((SharedPlayer *)(node->next));
-#line 53
-        } while (node != 0);
-    }
-    return bestNode;
-}
-
 /** Read the global word at VRAM 0x80145048. */
 
 int Playerai_GetPlayerCount(void) {

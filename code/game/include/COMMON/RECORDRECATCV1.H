@@ -12,15 +12,12 @@ struct PakPreview;
 typedef struct PakPreview PakPreview;
 
 
-struct PakChannelResultView;
-struct PakMenuSlot;
 
 struct PakPreview;
 
 
 struct MenuBuildState;
 
-struct PakChannelResultView;
 
 s32 Timer_UpdateOwnerChannelLabel(struct LayeredText *field, struct MenuBuildState *holder);
 

@@ -42,7 +42,7 @@ struct Dest {
     f32 initialHeight;
     f32 cueTimer;
     void *animation;
-    s32 animationCount[3];
+    CVector3 goalOffset; /* trackers: offset from the goal they steer to */
     void *lockOn;
     void *previousModel;
     f32 height8C;
@@ -86,6 +86,19 @@ struct Dest {
     s32 alternate;
     s32 openTimer;
     CVector3 twistAxis; /* axis of the impact twist applied to the bones of a hit actor */
+    s8 motionPhase; /* platform phase or turret move direction; nonzero also stops retargeting */
+    f32 motionTimer; /* platform segment timer */
+    void *lockedTarget;
+    f32 targetTimer;
+    void *anchorTarget; /* the object a tracker or turret rider is anchored to */
+    void *combatTarget;
+    s8 kind1Slot; /* slot among the kind 1 actors of the level */
+    CVector3 attachmentPosition;
+    CVector3 attachmentDirection;
+    f32 triggerTime;
+    CVector3 platformShake;
+    CVector3 tilt; /* turret aim and plane angles; y and z are the path secondary and tertiary angles */
+    f32 wavePhase; /* platform bob phase */
 };
 
 typedef struct LevelActor LevelActor;
@@ -154,6 +167,9 @@ struct LevelActor {
     f32 movementSpeed;
     f32 pauseRemaining;
     s32 attachmentEffectMask; /* attachment actors: the effects the attachment enables */
+    CVector3 previousDirection; /* path actors: direction blended from */
+    f32 directionBlend;
+    CVector3 pathDirection;
 };
 #if defined(__i386__)
 #include <stddef.h>

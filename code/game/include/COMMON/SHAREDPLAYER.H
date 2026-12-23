@@ -119,14 +119,6 @@ struct Matrix {
     f32 m[16];
 };
 
-struct Controls;
-struct Controls {
-    char pad0[0x80];
-    s8 mode;
-    char pad81[0x94 - 0x81];
-    u8 team;
-    u8 active;
-};
 
 struct Shared_Quad;
 typedef struct Shared_Quad Shared_Quad;
@@ -146,17 +138,6 @@ struct Shared_Effect {
     s32 state;
 };
 
-struct Record;
-struct Record {
-    char pad0[0x80];
-    s8 characterId; /* Player_PlacePlayerForRound passes it to Player_GetLevelProgress_MatchGetresulttext */
-    char pad81[0x8F - 0x81];
-    u8 fragTagEnabled;
-    char pad90[0x92 - 0x90];
-    u8 team;
-    u8 difficulty;
-    u8 display;
-};
 
 struct Shared_Body;
 struct Shared_Body {
@@ -229,11 +210,9 @@ struct Character {
     s32 caps[4]; /* 0x108: per ammo type maximum */
 };
 _Static_assert(sizeof(struct Character) == 280, "pack record");
-struct Controls;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
@@ -255,27 +234,11 @@ struct CacheResourceBlockView {
 };
 
 
-struct FragTagProfileFlagView;
-typedef struct FragTagProfileFlagView FragTagProfileFlagView;
-
-struct PakMenuSlot;
-struct PakMenuSlot {
-    char pad0[0x4];
-    s8 controllerPort;
-    char pad05[0xB0 - 5];
-    s32 inputFlags; /* controller input flags used by Controller Pak selection */
-};
 
 
-struct PakMenuSlot;
-typedef struct PakMenuSlot PakMenuSlot;
 
 
-struct FragTagProfileFlagView;
-struct FragTagProfileFlagView {
-    char pad0[0x8F];
-    u8 fragTagEnabled;
-};
+
 
 extern float g_particleSimulationTimeScale;
 

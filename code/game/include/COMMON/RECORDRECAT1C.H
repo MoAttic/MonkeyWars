@@ -5,10 +5,8 @@
 #include "COMMON/ITEMRECAT20V1.H"
 struct Body;
 struct Character;
-struct Controls;
 struct Model;
 struct Mount;
-struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;

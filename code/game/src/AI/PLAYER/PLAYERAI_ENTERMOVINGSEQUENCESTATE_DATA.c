@@ -78,7 +78,7 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body) {
     Matrix rotation;
     struct Mount *mount;
     CVector3 *offset;
-    SharedMovement *movement;
+    Tuning *movement;
     f32 wave,yaw,unit,forward,side,bump,result,force,absolute,sway,rawForward,rawSide,time;
     mount=((struct Mount *)(((SharedPlayer *)player)->mount));
 #line 82

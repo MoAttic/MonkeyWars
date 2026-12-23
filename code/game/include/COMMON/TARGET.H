@@ -22,11 +22,9 @@ extern float k_damageSpecialScale;
 
 struct Body;
 struct Character;
-struct Controls;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Shared_Body;
 struct Shared_Model;
 struct StateInfo;

@@ -54,8 +54,7 @@ s32 Match_InitParticleQuad(void) {
 
 
 extern void Rumble_FreeAllPoolNodes(void *);
-struct Context;
-extern void Playerai_ResetPlayerControllers(struct Context *);
+extern void Playerai_ResetPlayerControllers(CPlayerPool *);
 
 
 

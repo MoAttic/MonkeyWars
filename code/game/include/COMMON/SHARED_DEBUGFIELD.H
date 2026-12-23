@@ -16,22 +16,6 @@ struct Shared_DebugField {
     void *get;
 #line 12
 };
-typedef struct Shared_DebugWidget Shared_DebugWidget;
-struct PlayerRankInner;
-struct Shared_DebugWidget {
-    u32 unknown00;
-    s16 type;
-    u16 unknown06;
-    u32 unknown08[3];
-    union {
-        void *field;
-#line 22
-        void *text;
-#line 23
-    };
-    void *inner;
-#line 25
-};
 
 
 

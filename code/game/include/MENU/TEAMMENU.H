@@ -56,7 +56,6 @@ struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Settings;
 struct Shared_Body;

@@ -129,9 +129,9 @@ void Actor_InitSpawnedActor(LevelActor *source, Dest *actor, ActorSpawnCallbacks
 #line 117
     actor->initialPosition = source->position0;
     actor->previousPosition = source->position0;
-    actor->animationCount[0] = 0;
-    actor->animationCount[1] = 0;
-    actor->animationCount[2] = 0;
+    actor->goalOffset.x = 0.0f;
+    actor->goalOffset.y = 0.0f;
+    actor->goalOffset.z = 0.0f;
     actor->initialHeight = source->yaw;
     actor->cueTimer = 0;
     actor->lockOn = 0;

@@ -25,51 +25,6 @@ extern unsigned int Control_IsAButtonPressed(struct ControllerProfile *profile);
 
 
 
-void Confirming_SelectConfirmingController(Shared_MenuInput *menuOwner) {
-    Shared_PlayerSettingsRecord *settings;
-    s32 *profile;
-    s32 i;
-
-    for (i = 7; i >= 0; i--) {
-        g_gameSettings.playerSettings[i].enabled = 0;
-    }
-    i = 0;
-    settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
-    for (; i < 4; i++) {
-        profile = (s32 *)&g_controllerProfiles[i];
-        if (Control_IsAButtonPressed(profile) != 0) {
-            settings->enabled = 1;
-            settings->slot = i;
-            menuOwner->buttons = profile;
-#line 146
-            break;
-        }
-    }
-}
-
-/** Dispatches to Control_EnableControllerPak_CmenuprofileOpentimedplayerdialog or Control_DisableControllerPakDe with a byte read from menuStorage->widget->controllerPort, chosen by enabled. */
-
-extern void Control_EnableControllerPak(s32 arg);
-extern void Control_DisableControllerPak(s32 arg);
-
-
-
-
-
-
-void Confirming_SetMenuControllerPakEnabled(void *menuStorage, s32 enabled) {
-    s32 val;
-    PlayerProfileMenuContext *menu = menuStorage;
-
-    val = ((PakMenuSlot *)(menu->widget))->controllerPort;
-#line 167
-    if (enabled != 0) {
-        Control_EnableControllerPak(val);
-    } else {
-        Control_DisableControllerPak(val);
-    }
-}
-
 #include "COMMON/SESSIONHANDLERROW.H"
 extern f32 g_confirmationDialogDefaultTimeLimit;
 

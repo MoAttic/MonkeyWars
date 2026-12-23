@@ -14,11 +14,6 @@ extern f32 Playerai_EvaluateCubicComplement(f32 curveInput);
 extern s32 Playerai_IsSpeedAboveThreshold(struct SharedPlayer *actor);
 
 
-struct WeaponChargeAmmunitionView;
-struct WeaponChargeAmmunitionView {
-    unsigned char padding_0[8];
-    short ammunition;
-};
 
 
 extern void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *player);
@@ -132,7 +127,6 @@ extern void Playerai_UpdateActionTransitionBlend(struct SharedPlayer *actor);
 extern float g_playerWeaponChargeBlendTarget;
 
 
-extern void Playerai_UpdateWeaponEffectBlend(struct SharedPlayer *player);
 
 #endif
 #if defined(__has_include)

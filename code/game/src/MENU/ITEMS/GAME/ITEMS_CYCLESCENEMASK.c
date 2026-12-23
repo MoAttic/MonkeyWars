@@ -217,27 +217,6 @@ s32 Items_AdjustPlayerOption7B(void *first, MenuBuildState *holder) {
     return 0;
 }
 
-s32 Items_SelectPlayerOption7BText(struct Field *field, MenuBuildState *holder) {
-    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
-
-    if (holder->selectionPlayer != NULL && holder->selectionPlayer->record != NULL) {
-#line 213
-        settings = holder->selectionPlayer->record;
-#line 214
-    }
-    switch (settings->profileMode) {
-    case 0:
-        ((field->text) = (&g_playerOption7BText0));
-#line 218
-        break;
-    case 1:
-        ((field->text) = (&g_playerOption7BText1));
-#line 221
-        break;
-    }
-    return 0;
-}
-
 s32 Items_AdjustPlayerOption7C(void *first, MenuBuildState *holder) {
     Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
 
@@ -250,27 +229,6 @@ s32 Items_AdjustPlayerOption7C(void *first, MenuBuildState *holder) {
     return 0;
 }
 
-s32 Items_SelectPlayerOption7CText(struct PakActionLabelView *field, MenuBuildState *holder) {
-    s32 result = 0;
-    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
-
-    if (holder->selectionPlayer != NULL && holder->selectionPlayer->record != NULL) {
-#line 241
-        settings = holder->selectionPlayer->record;
-#line 242
-    }
-    if (settings->remap != 0) {
-        if (settings->remap == 1) {
-            ((field->text) = (g_playerOption7CText1));
-#line 246
-        }
-    } else {
-        ((field->text) = (g_playerOption7CText0));
-#line 249
-    }
-    return result;
-}
-
 s32 Items_AdjustPlayerOption7D(void *first, MenuBuildState *holder) {
     Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
 
@@ -280,27 +238,6 @@ s32 Items_AdjustPlayerOption7D(void *first, MenuBuildState *holder) {
 #line 258
     }
     settings->pitchMode = Menu_AdjustValue(holder, settings->pitchMode, 1, 0, 1, 1);
-    return 0;
-}
-
-s32 Items_SelectPlayerOption7DText(struct Field *field, MenuBuildState *holder) {
-    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
-
-    if (holder->selectionPlayer != NULL && holder->selectionPlayer->record != NULL) {
-#line 267
-        settings = holder->selectionPlayer->record;
-#line 268
-    }
-    switch (settings->pitchMode) {
-    case 0:
-        ((field->text) = (&g_playerOption7DText0));
-#line 272
-        break;
-    case 1:
-        ((field->text) = (&g_playerOption7DText1));
-#line 275
-        break;
-    }
     return 0;
 }
 
@@ -316,51 +253,10 @@ s32 Items_AdjustPlayerOption7E(void *first, MenuBuildState *holder) {
     return 0;
 }
 
-s32 Items_SelectPlayerOption7EText(struct Field *field, MenuBuildState *holder) {
-    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
-
-    if (holder->selectionPlayer != NULL && holder->selectionPlayer->record != NULL) {
-#line 294
-        settings = holder->selectionPlayer->record;
-#line 295
-    }
-    switch (settings->aimActive) {
-    case 0:
-        ((field->text) = (&g_playerOption7EText0));
-#line 299
-        break;
-    case 1:
-        ((field->text) = (&g_playerOption7EText1));
-#line 302
-        break;
-    }
-    return 0;
-}
-
 s32 Items_AdjustFirstListMode(void *first, void *second) {
     u8 *option = &g_gameSettings.bloodMode;
 
     *option = Menu_AdjustValue(second, *option, 1, 0, 2, 1);
-    return 0;
-}
-
-s32 Items_SelectFirstListModeText(struct PakActionLabelView *field) {
-    switch (g_gameSettings.bloodMode) {
-    case 0:
-        ((field->text) = (g_bloodModeText0));
-#line 318
-        break;
-    case 1:
-        ((field->text) = (g_bloodModeText1));
-#line 321
-        break;
-    case 2:
-        ((field->text) = (g_bloodModeText2));
-#line 324
-        break;
-    default:
-        return 0;
-    }
     return 0;
 }
 

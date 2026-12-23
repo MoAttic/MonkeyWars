@@ -41,7 +41,6 @@ _Static_assert(sizeof(struct SceneLightVolume) == 0xC0, "light volume record");
 _Static_assert(sizeof(LightVolumeList) == 200, "light volume section");
 _Static_assert(offsetof(LightVolumeList, volumes) == 8, "light volume section");
 
-struct VertexColorMeshView;
 
 
 
@@ -71,8 +70,6 @@ struct TriggerTargetTransformView;
 
 struct Trigger;
 
-struct VertexColorMeshView;
-typedef struct VertexColorMeshView VertexColorMeshView;
 
 
 struct LevelActor;

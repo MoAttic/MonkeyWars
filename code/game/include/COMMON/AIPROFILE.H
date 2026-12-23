@@ -7,25 +7,6 @@ struct GameplayCamera;
 #include "COMMON/MODEL_INSTANCE.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/VECTOR4F.H"
-struct RangeNode;
-typedef struct AiProfile {
-    u8 pad0[0x79];
-    u8 yawSensitivity; /* 0x79: Player_UpdateViewAngles */
-    u8 sensitivity; /* 0x7A: ContPad_BuildControllerState */
-    s8 controlMode; /* 0x7B */
-    u8 remap; /* 0x7C */
-    u8 pitchMode; /* 0x7D */
-    u8 pad7E[2];
-    s8 character; /* 0x80 */
-    s8 variant; /* 0x81: Geometry_DrawCharacterEffectParts */
-    u8 pad82[0xD];
-    u8 bonus; /* 0x8F: Geometry_DrawCharacterEffectParts, Player_UpdateRunEndPlayer */
-    s8 state90; /* 0x90 */
-    u8 pad91[1];
-    u8 team; /* 0x92: Target_UpdateTargetSelection (team play) */
-    u8 difficulty; /* 0x93 */
-    u8 enabled; /* 0x94: Geometry_DrawCharacterEffectParts */
-} AiProfile;
 
 
 
@@ -83,12 +64,10 @@ struct CCameraText_t;
 
 struct Body;
 struct Character;
-struct Controls;
 struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Settings;
 struct Shared_Body;
@@ -121,7 +100,7 @@ struct ModelBlend {
     f32 blend; /* 0x2C: model-specific player interpolation target */
     u8 pad30[4];
     CVector3 effectOffset; /* 0x34 */
-    u8 pad40[4];
+    f32 travelArcHeight; /* 0x40 */
     s32 collisionFlags; /* 0x44: model collision eligibility */
     char pad48[4];
     u32 collisionOptions; /* 0x4C */
@@ -130,7 +109,9 @@ struct ModelBlend {
     char pad54[4];
     u8 byte58; /* model byte queried by Region_GetModelBlendByte58 */
     u8 byte59; /* model byte queried by Region_GetModelBlendByte59 */
-    char pad5A[0x9A];
+    char pad5A[4];
+    u8 travelDuration; /* 0x5E */
+    char pad5F[0x95];
     f32 height;
 };
 _Static_assert(sizeof(struct ModelBlend) == 248, "pack record");

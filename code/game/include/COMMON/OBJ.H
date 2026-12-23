@@ -130,11 +130,6 @@ struct RotationObject {
 };
 
 
-/* Shared object layout established by weapon-events consumers. */
-struct WeaponEventSource {
-    u8 padding000[0xCB];
-    char eventEnabled; /* 0xCB */
-};
 #if defined(__has_include)
 #endif
 #endif

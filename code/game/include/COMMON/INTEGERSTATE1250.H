@@ -66,17 +66,6 @@ typedef struct PlayerEffectTimerSet PlayerEffectTimerSet;
 
 struct PlayerForceMarkerOwnerView;
 
-struct Context;
-struct Context {
-    u8 pad00[4];
-    void *base;
-#line 96
-    u8 pad08[0x18];
-    void *head;
-#line 98
-};
-
-
 struct PlayerForceMarkerOwnerView;
 typedef struct PlayerForceMarkerOwnerView PlayerForceMarkerOwnerView;
 
@@ -87,10 +76,6 @@ struct PlayerLoopingSoundHandleView;
 struct PlayerWeaponDelayStateView;
 typedef struct PlayerWeaponDelayStateView PlayerWeaponDelayStateView;
 
-struct Context;
-typedef struct Context Context;
-
-extern void *Playerai_FindHighestScoringOtherPlayer(Context *context);
 
 
 

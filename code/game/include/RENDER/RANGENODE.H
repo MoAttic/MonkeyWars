@@ -13,8 +13,6 @@ struct CAnimPool;
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/OBJRECAT5F14.H"
 struct SceneEffect;
-struct RangeNode;
-typedef struct RangeNode RangeNode;
 
 extern float k_teamClipFlagFortyScale;
 
@@ -42,19 +40,6 @@ extern float k_eventLowerHeightRange;
 
 extern float k_teamClipFlagTwentyScale;
 
-struct RangeNode;
-struct RangeNode {
-    char pad0[4];
-    void *next;
-#line 83
-    void *radius;
-#line 84
-    char padC[4];
-    s16 x;
-    s16 y;
-    s16 z;
-    s16 active;
-};
 
 struct ContextEventsStartActorEmitter;
 typedef struct ContextEventsStartActorEmitter ContextEventsStartActorEmitter;

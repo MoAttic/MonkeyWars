@@ -234,7 +234,6 @@ extern u32 g_sourceBlueMask;
 
 extern char alLoadParam_Address;
 
-extern void Actionai_DrawFadedActor(struct FadedActorRenderView *actor, struct ActionFadeInput *input, struct Lookup *lookup);
 
 extern u8 g_gameSettingsVolumeBytes[];
 
@@ -361,9 +360,6 @@ extern char g_menuOptionBit12DisabledText[];
 extern void *g_destinationPixelIndexBuffer;
 
 extern char g_menuOptionBit8EnabledText[];
-
-#include "COMMON/PROFILE_FIELDS.H"
-#define g_characterHealthBonuses ((Entry190 *)(ProfileStorage() + 0x10))
 
 extern char g_SelectPromptTextGroupFourCase4Text[];
 
@@ -574,7 +570,6 @@ extern char g_damageDispatchTable;
 
 extern const double g_sineInversePi;
 
-extern void DamageAI_ApplyHitEuropeanExtended(struct Damageable *obj, struct Health *health, struct Hit *hit);
 
 extern f32 g_playerDamageTimerConstants[2];
 
@@ -1416,7 +1411,7 @@ extern float g_reverbDeltaScale;
 
 extern f32 g_hiddenStaticObjectShadowRadius;
 
-extern struct SharedMovement g_playerGroundMovementParameters;
+extern struct Tuning g_playerGroundMovementParameters;
 
 extern s32 g_resourceSlotActivity[];
 
@@ -1952,7 +1947,7 @@ extern RecGobjinstSampleBoneTranslation g_frontendVideoModeRenderConfigs[];
 
 extern char g_SelectPromptTextGroupThreeCase7Text[];
 
-extern Shield g_damageBoneBoundsShield;
+extern struct Shield g_damageBoneBoundsShield;
 
 extern char g_profileModeOneLabel;
 
@@ -2073,7 +2068,7 @@ extern char g_pakAllocateMenuSecondResource_eu[];
 
 extern s32 g_weaponActionFiveSpinTarget;
 
-extern struct SharedMovement g_playerJumpMovementParameters;
+extern struct Tuning g_playerJumpMovementParameters;
 
 extern char g_SelectPromptTextGroupOneCase6Text[];
 
@@ -2369,8 +2364,6 @@ typedef struct Attachment Attachment;
 struct SceneFrameItemBank;
 typedef struct SceneFrameItemBank SceneFrameItemBank;
 
-struct Binding;
-typedef struct Binding Binding;
 
 struct Bytes12;
 typedef struct Bytes12 Bytes12;
@@ -2432,8 +2425,6 @@ typedef struct ParticleEffectRelocationFrame ParticleEffectRelocationFrame;
 
 
 
-struct PieceGroup;
-typedef struct PieceGroup PieceGroup;
 
 struct PlayerLoadoutInfo;
 typedef struct PlayerLoadoutInfo PlayerLoadoutInfo;
@@ -2455,8 +2446,6 @@ struct Loadout;
 typedef struct Loadout Loadout;
 
 
-struct TypedMenuVariableView;
-typedef struct TypedMenuVariableView TypedMenuVariableView;
 
 
 
@@ -2491,8 +2480,6 @@ struct PickupGoalNodeList;
 typedef struct PickupGoalNodeList PickupGoalNodeList;
 
 
-struct Piece;
-typedef struct Piece Piece;
 
 struct Plan;
 typedef struct Plan Plan;
@@ -2503,11 +2490,7 @@ typedef struct Player1680 Player1680;
 struct PlayerList;
 typedef struct PlayerList PlayerList;
 
-struct PlayerRankInner;
-typedef struct PlayerRankInner PlayerRankInner;
 
-struct RecordD90;
-typedef struct RecordD90 RecordD90;
 
 struct ResourceHandleView;
 typedef struct ResourceHandleView ResourceHandleView;
@@ -2515,8 +2498,6 @@ typedef struct ResourceHandleView ResourceHandleView;
 struct ResourceFrontendUpdateImageReleaseTimers;
 typedef struct ResourceFrontendUpdateImageReleaseTimers ResourceFrontendUpdateImageReleaseTimers;
 
-struct ResultsHeadingCharacter;
-typedef struct ResultsHeadingCharacter ResultsHeadingCharacter;
 
 struct ResultsHeadingName;
 typedef struct ResultsHeadingName ResultsHeadingName;
@@ -2526,8 +2507,6 @@ struct Runtime;
 typedef struct Runtime Runtime;
 
 
-struct Screen;
-typedef struct Screen Screen;
 
 struct Selection;
 typedef struct Selection Selection;
@@ -2558,8 +2537,6 @@ typedef struct PolytrakScalarSampleMetadata PolytrakScalarSampleMetadata;
 struct SlotDialog;
 typedef struct SlotDialog SlotDialog;
 
-struct ParticleEffectRelocationSlot;
-typedef struct ParticleEffectRelocationSlot ParticleEffectRelocationSlot;
 
 struct Spawn;
 typedef struct Spawn Spawn;
@@ -2854,14 +2831,6 @@ struct Attachment {
 _Static_assert(sizeof(struct Attachment) == 28, "attachment record");
 struct SceneFrameItemBank;
 struct SceneFrameItemReference;
-struct Binding;
-struct Binding {
-    int pad0;
-    int type;
-    char pad8[16];
-    void *storage;
-#line 3557
-};
 struct Bytes12;
 struct ActorAnimationEventTable;
 struct Triple;
@@ -2902,8 +2871,10 @@ struct StateEntry {
 };
 struct Digits;
 struct ActorStateTable {
-    struct ActorStateTable *next;
-    uintptr_t reserved[7];
+    union {
+        struct ActorStateTable *next;
+        StateEntry row; /* the header occupies one row */
+    } head;
     StateEntry entries[];
 };
 _Static_assert(sizeof(StateEntry) == 8 * sizeof(uintptr_t), "actor state record");
@@ -3012,37 +2983,18 @@ _Static_assert(offsetof(EffectBlock, entries) == 8, "pack particle effect block"
 struct EffectEntry;
 struct EffectSystem;
 struct Ent;
-struct FrameSequence;
 struct FrontendArchiveHandleView;
 
 #include "MENU/FRAME_SEQUENCE.H"
-struct ParticleEffectRelocationSlot;
 struct ParticleEffectRelocationSlot {
-    union {
-        s32 index; /* as stored in the pack */
-        struct SceneFrameItemReference *item; /* after Scene_ResolveFrameItemReferences */
-    };
+    s32 index; /* as stored in the pack */
+    s32 indexHigh;
     char pad8[0x30];
 };
+_Static_assert(sizeof(struct ParticleEffectRelocationSlot) == 56, "particle effect relocation slot record");
 struct ParticleEffectRelocationFrame;
 
 struct GameplayCamera;
-struct Piece;
-struct Piece {
-    char pad0[0x14];
-    s32 tag;
-    s32 relocatedOffset18;
-    s32 relocatedOffset1C;
-    s32 relocatedOffset20;
-    s32 relocatedOffset24;
-    s32 relocatedOffset28;
-    s32 relocatedOffset2C;
-    s32 relocatedOffset30;
-    s32 relocatedOffset34;
-    s32 relocatedOffset38;
-};
-struct PieceGroup;
-struct PakMenuSlot;
 struct Init;
 struct Init {
     s32 id;
@@ -3055,7 +3007,6 @@ struct Init {
     u16 model;
     s8 angle;
 };
-struct Binding;
 struct TrackOpacityKey;
 struct TrackOpacityKey {
     char pad0[0xC];
@@ -3089,7 +3040,6 @@ struct Variable {
     void *accessor;
 #line 4056
 };
-struct TypedMenuVariableView;
 struct Variable;
 struct CacheEvictionNode;
 struct CacheEvictionNode {
@@ -3171,40 +3121,8 @@ struct PlayerList {
 #line 4263
     int count;
 };
-struct PlayerRankInner;
-struct PlayerRankInner {
-    char pad[0x10];
-    void *text;
-#line 4269
-};
 struct AudioSoundPlayerOwnerView;
-struct SlotCC;
-struct SlotCC {
-    s32 index;
-    s32 state;
-    s32 used;
-    s32 serial;
-    s32 key;
-    char pad1[0x24];
-    s16 priority; /* 0x38: a voice of priority 100 is never taken over */
-    s16 id;
-    char pad1b[0x14];
-    s32 flag;
-    char pad2[0x50];
-    s32 mode;
-    s32 value;
-    s32 active;
-    void *owner;
-#line 4315
-    char pad3[0x18];
-};
 struct AudioSelectedHandleView;
-struct RecordD90;
-struct RecordD90 {
-    void *header;
-#line 4321
-    struct SlotCC slots[17];
-};
 struct ResourceHandleView;
 struct ResourceHandleView {
     void *handle;
@@ -3217,18 +3135,9 @@ struct ResultsHeadingName {
     void *text;
 #line 4333
 };
-struct ResultsHeadingCharacter;
 struct ResultsHeadingName;
-struct ResultsHeadingCharacter {
-    void *name;
-#line 4338
-    char pad4[0x70 - 4];
-};
-struct NavigationStage {
-    s32 to;
-    s32 from;
-    f32 distance;
-};
+#include "COMMON/RESULTS_HEADING_CHARACTER.H"
+#include "COMMON/SHAREDCALLBACK5.H"
 struct Selection;
 /* The navigation selection record. Names that two route readers give the same word share one union. The object
  * pointer list at 0x3C stays in its span until its readers move. */
@@ -3257,27 +3166,22 @@ struct Selection {
     u8 pad1C4[4];
     s32 matches;
 };
-struct FragTagProfileFlagView;
 struct Body;
 struct Character;
-struct Controls;
 struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
 struct StateInfo;
 struct Body;
 struct Character;
-struct Controls;
 struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Settings;
 struct Shared_Body;
@@ -3290,14 +3194,12 @@ struct Mode;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Settings;
 struct Shared_Body;
 struct Shared_Model;
 struct StateInfo;
 struct TeamInfo;
-struct FragTagProfileFlagView;
 struct Shared_PosePartEntry;
 struct Shared_PosePartEntry {
     char pad0[0x64];

@@ -16,7 +16,6 @@ extern char s_actorLitModelResourceTag;
 
 extern void GameObject_DrawActorShadow(char *obj, void *unused, char *info);
 extern void *Cache_RequestPairedResource(s32, s32, void *, void *, s32, void *, void *, void *, s32);
-extern void Link_AnimateVertexColors(void *object, void *colors);
 
 extern void Cache_UnlockResource(void *, void *);
 extern s32 Geometry_GetViewEffect(void);

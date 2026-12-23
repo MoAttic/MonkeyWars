@@ -179,7 +179,7 @@ static inline s32 startHealth(SharedPlayer *player) {
     } else {
         health = ((ActorTemplate *)(player->actor.definition))->health << 8;
     }
-    if (g_gameSettings.controllerMode == 1 && player->computerControlled == 0) health += g_characterHealthBonuses[player->playerIndex].value;
+    if (g_gameSettings.controllerMode == 1 && player->computerControlled == 0) health += g_localPlayerProfiles[player->playerIndex].progress;
     return health;
 }
 void Playerai_InitializePlayerHealth(SharedPlayer *player) {

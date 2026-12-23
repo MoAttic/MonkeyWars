@@ -118,7 +118,7 @@ void Playerai_InitializeActorModelEffect(void *effectPlayerState, void *sourceAc
     ((((SharedPlayer *)o)->effectModel) = (((void *)(actorModelEntry))));
 #line 119
     if (actorModelEntry != 0) {
-        ((SharedPlayer *)o)->modelState = 0;
+        ((SharedPlayer *)o)->modelState = 0.0f;
         ((SharedPlayer *)o)->effectPosition.x = ((LevelActor *)a1)->position0.x;
         ((SharedPlayer *)o)->effectPosition.y = ((LevelActor *)a1)->position0.y;
         ((SharedPlayer *)o)->effectPosition.z = ((LevelActor *)a1)->position0.z;

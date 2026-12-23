@@ -91,7 +91,7 @@ typedef struct CollisionResult {
     void *actorModel;
     CVector3 origin;
     s32 matrixIndex;
-    Shield bounds;
+    struct Shield bounds;
     s32 boundsTail;
     void *pointHit;
     void *pointHitModel;

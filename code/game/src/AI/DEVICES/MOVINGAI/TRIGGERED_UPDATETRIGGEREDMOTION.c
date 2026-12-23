@@ -394,9 +394,9 @@ void Triggered_AdvancePathMotion(PathMotionActorView *actor, PathMotionInterpola
     f32 arrivalRadius;
     f32 movementSpeed;
     u16 half;
-    PathMotionWaypoint *segmentNode;
+    struct PathMotionWaypoint *segmentNode;
     void *pathCursor;
-    PathMotionWaypoint *targetNode;
+    struct PathMotionWaypoint *targetNode;
     pathCursor = (void *) &pathState->pathCursor;
     targetNode = Playerai_GetRouteCursorPoint(pathCursor);
     initial = targetNode->pos;

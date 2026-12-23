@@ -8,7 +8,7 @@
 /* Published implementations use these concrete actor and tuning records. */
 void Player_EaseOwnerHeightEffect(SharedPlayer *object);
 void Player_UpdateGroundThrustAndBoost(SharedPlayer *player,
-                     LevelActor *body, SharedMovement *tuning);
+                     LevelActor *body, Tuning *tuning);
 s32 Player_SetPlayerState(SharedPlayer *player, void *body, s32 state);
 /* Turn-rate limits shared by player movement. */
 extern const f32 g_playerClimbTurnMaximum;

@@ -9,7 +9,6 @@
 
 
 
-struct PlayerRankInner;
 
 
 #include "COMMON/ITEMRECAT20V1.H"

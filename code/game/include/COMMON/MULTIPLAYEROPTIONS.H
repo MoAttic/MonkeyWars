@@ -15,11 +15,9 @@ extern float g_movementHealthRegenerationSpeedScale;
 
 
 struct Character;
-struct Controls;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
@@ -28,11 +26,9 @@ struct TeamInfo;
 
 struct Body;
 struct Character;
-struct Controls;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct SharedPlayer;
 struct Shared_Body;
@@ -43,11 +39,9 @@ struct TeamInfo;
 
 
 struct Character;
-struct Controls;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
@@ -61,11 +55,9 @@ typedef struct MovementDescriptor MovementDescriptor;
 
 struct Body;
 struct Character;
-struct Controls;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct SharedPlayer;
 struct Shared_Body;
@@ -76,11 +68,9 @@ struct TeamInfo;
 
 
 struct Character;
-struct Controls;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
@@ -143,9 +133,6 @@ struct MovementDescriptor {
 _Static_assert(sizeof(struct MovementDescriptor) == 68, "pack record");
 
 
-struct SharedMovement;
-typedef struct SharedMovement SharedMovement;
-
 extern float g_playerFlyYawInputScale[2];
 
 
@@ -202,11 +189,9 @@ extern float g_playerFlyRightSpeedScale;
 
 struct Body;
 struct Character;
-struct Controls;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
@@ -219,11 +204,9 @@ extern float g_playerFlyPitchInputScale[2];
 
 
 struct Character;
-struct Controls;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
@@ -233,31 +216,15 @@ struct TeamInfo;
 extern float g_playerFlyRiseAcceleration;
 
 
-struct SharedMovement;
-struct SharedMovement {
-    f32 acceleration;
-    f32 speedLimit;
-    f32 speedDecay;
-    f32 strafeAccelerationOrBoostSpeed;
-    f32 strafeLimitOrBoostDecay;
-    f32 strafeDecayOrLiftAcceleration;
-    f32 boostSpeedOrLiftLimit;
-    f32 boostDecayOrLiftImpulse;
-    char pad20[0x2];
-    s16 boostSoundId;
-};
-
 extern float g_playerDebugThrowDistance;
 
 extern float g_hudPlayerMarkerHorizontalOffsets[];
 
 struct Body;
 struct Character;
-struct Controls;
 struct ModelBlend;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;
@@ -268,11 +235,9 @@ extern float g_playerFlyReverseSpeedScale;
 
 struct Body;
 struct Character;
-struct Controls;
 struct Model;
 struct Mount;
 struct Profile;
-struct Record;
 struct Rider;
 struct Shared_Body;
 struct Shared_Model;

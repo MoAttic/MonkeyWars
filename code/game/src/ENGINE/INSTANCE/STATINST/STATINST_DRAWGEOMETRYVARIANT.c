@@ -37,7 +37,6 @@ extern void Cache_TouchResourceByKey(s32 cache, s32 resourceKey);
 
 extern void Cache_MarkResourceInUse(s32, void *);
 
-extern void Link_AnimateVertexColors(void *object, void *colors);
 extern void Cache_ReplaceResourcePairFirst(s32 unusedCache, void *resourcePair, void *replacementResource);
 
 extern void Geometry_QueueModelInstance(void **, void *, s32, void *, void *, s32);

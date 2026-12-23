@@ -6,7 +6,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MOTION_STEP.H"
-struct World;
 
 struct Polygon;
 typedef struct Polygon Polygon;

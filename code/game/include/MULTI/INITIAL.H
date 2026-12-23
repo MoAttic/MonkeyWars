@@ -7,11 +7,6 @@
 #include "MENU/MENU_BUILD_STATE.H"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 
-struct TypedMenuVariableView {
-    char pad[0x14];
-    void *variable;
-#line 31
-};
 extern s32 Initial_RequestTransitionWithPakDisabled(void *unused0, MenuBuildState *dialog);
 extern s32 Initial_OpenDialogAfterTimerReset(void *unused0, MenuBuildState *dialog);
 extern void Initial_ProbeMenuControllerPak(MenuBuildState *menu);

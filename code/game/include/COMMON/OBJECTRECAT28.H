@@ -10,14 +10,8 @@ typedef struct StateFrontendInitModelPreviewTransform StateFrontendInitModelPrev
 
 struct Triple;
 
-struct ModelPreviewPositionView;
 struct Triple;
-struct ModelPreviewPositionView {
-    char pad[0x10];
-    struct Triple vector;
-};
 
-struct ModelPreviewPositionView;
 struct Triple;
 
 struct Pulse;

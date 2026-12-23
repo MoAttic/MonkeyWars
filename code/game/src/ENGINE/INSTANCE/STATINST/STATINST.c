@@ -24,7 +24,6 @@ extern f32 g_staticObjectFadeThresholdAndAlpha[];
 
 extern void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index);
 
-extern void Link_AnimateVertexColors(void *object, void *colors);
 
 extern void Geometry_QueueModelInstance(void **, void *, s32, void *, void *, s32);
 

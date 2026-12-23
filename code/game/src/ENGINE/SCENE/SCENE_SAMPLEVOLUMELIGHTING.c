@@ -537,7 +537,7 @@ typedef struct LevelChallenge {
 /* One row of the per level challenge table (challenge pack section): 6 + 16 = 22 bytes. */
 _Static_assert(sizeof(LevelChallenge) == 22, "level challenge record");
 #include "COMMON/LONE/g_currentStagePreset.H"
-extern ResultsHeadingCharacter g_resultCharacterHeadings[];
+extern struct ResultsHeadingCharacter g_resultCharacterHeadings[];
 extern char g_levelNameText[];
 extern char g_resultsNameFormat_de[];
 
@@ -606,7 +606,7 @@ void Scene_ShowResultsGoal(void) {
     s32 seconds;
     s32 players;
     LevelChallenge *challenge;
-    ResultsHeadingCharacter *character;
+    struct ResultsHeadingCharacter *character;
 
     Cinema_ClearMessageCount();
     copyLevelName(&g_world, g_selectedLevelId, name, 63);

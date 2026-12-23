@@ -14,31 +14,6 @@ extern s32 Node_DispatchTypedWidgetEvent(void *element, s32 event, s32 source, s
 struct IntPair;
 
 
-struct OwnedImage;
-
-
-
-
-
-struct OwnedImage;
-struct OwnedImage {
-    u8 stream;
-    u8 flags;
-    s16 width;
-    s16 height;
-    s16 stride;
-    s16 rowCount;
-    s16 paletteEntries;
-    char padC[4];
-    s32 paletteCount;
-    void *palette;
-#line 69
-    void *pixels;
-#line 70
-    s32 resourceId;
-};
-
-struct OwnedImage;
 
 
 
@@ -52,8 +27,12 @@ struct OwnedImage;
 
 
 
-struct OwnedImage;
-typedef struct OwnedImage OwnedImage;
+
+
+
+
+
+
 
 
 

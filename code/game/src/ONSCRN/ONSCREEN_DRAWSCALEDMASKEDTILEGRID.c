@@ -105,7 +105,7 @@ void OnScreen_GetImageEntry(OnScreenImageTableView **handle, s32 index, void **o
         table = ((OnScreenImageTableView *)(*(void **)handle));
         entry = &table->entries[index % table->count];
 #line 148
-        entryTag = entry->pad4[0];
+        entryTag = entry->tag;
         result = (u8 *)table + entry->offset;
         *tag = entryTag;
         *out = result;
@@ -273,7 +273,7 @@ void OnScreen_LoadFontTexture(void) {
         entry = &table->entries[0];
         base = table;
         result = base + entry->offset;
-        entryTag = entry->pad4[0];
+        entryTag = entry->tag;
         view.type = entryTag;
         ((view.data) = (result));
         if (((u8 *)(view.data)) != 0) {

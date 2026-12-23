@@ -148,36 +148,7 @@ void Playerai_UpdateDamageTimers(void *actor) {
     }
 }
 
-/* Transfers a randomly selected inventory quantity into an empty recipient slot. */
-
 s32 Graphu64_NextRandom(void); /* extern */
-
-void Player_TransferRandomInventoryItems(SharedPlayer *player, Receiver *receiver) {
- s32 amount;
- s32 index;
- s32 value;
- void *scan;
- if (receiver->amount == 0) {
-  amount=15;
-  index=Graphu64_NextRandom()%3;
-  value=player->ammo[index];
-  if(value<16) amount=value;
-  if(amount==0) {
-   Graphu64_NextRandom();
-   scan=player;
-   for(index=0;index<3;index++) {
-    s16 item=player->ammo[index];
-    if(item>0) { s32 v=item; if(amount<v) v=amount; amount=v; }
-   }
-   index=2;
-  }
-  if(amount!=0) {
-   player->ammo[index]-=amount;
-   receiver->index=index;
-   receiver->amount=amount;
-  }
- }
-}
 
 /* Gives a player an amount of one ammunition type and announces it: the count at 0x5F4 of that type
    rises by the amount up to the type's maximum (none for type -1, the character's table at 0x108 in

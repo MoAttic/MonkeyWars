@@ -687,8 +687,8 @@ void Weapon_UpdateSpecialFireAndAmmo(void *weaponActor, void *attack) {
     }
 }
 
-void Weapon_RequestReleaseOnEnabledEvent(void *a, struct WeaponEventSource *b) {
-    if (b->eventEnabled != 0) {
+void Weapon_RequestReleaseOnEnabledEvent(void *a, struct Dest *b) {
+    if (b->busy != 0) {
         Actor_RequestActorState(a, b, 2);
     }
 }

@@ -4,5 +4,6 @@
 #include "MENU/PAK_PREVIEW_VIEWS.H"
 extern void Timer_EnableProfilePreview(void);
 extern void Timer_ClearProfilePreview(void);
-extern s32 Menu_CountLineChars(struct Field *);
+struct MenuBuildEntry;
+extern s32 Menu_CountLineChars(struct MenuBuildEntry *);
 #endif

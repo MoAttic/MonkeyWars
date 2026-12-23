@@ -246,8 +246,8 @@ int Turret_Anim_ACTIVATE(LevelActor *owner) {
     return 12100;
 }
 
-void Turret_Code_ACTIVATE(void *a, struct WeaponEventSource *b) {
-    if (b->eventEnabled != 0) {
+void Turret_Code_ACTIVATE(void *a, struct Dest *b) {
+    if (b->busy != 0) {
         Actor_RequestActorState(a, b, 62);
     }
 }

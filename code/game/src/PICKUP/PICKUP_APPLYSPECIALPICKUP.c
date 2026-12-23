@@ -41,12 +41,6 @@ struct Shared_MenuBonusColumn {
     u8 rest[399]; /* +0x1: src/Pickup_ApplySpecialPickup.c */
 };
 
-typedef struct Shared_MenuAmountColumn Shared_MenuAmountColumn;
-struct Shared_MenuAmountColumn {
-    s32 value; /* +0x0: src/Pickup_ApplySpecialPickup.c */
-    u8 rest[396]; /* +0x4: src/Pickup_ApplySpecialPickup.c */
-};
-
 #include "COMMON/PICKUP_VIEWS.H"
 #include "COMMON/GAME_SESSION.H"
 
@@ -67,12 +61,6 @@ typedef Shared_MenuBonusColumn MenuBonusColumn;
 
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_playerPickupProfileCounters ((MenuBonusColumn *)(ProfileStorage() + 0x17))
-
-typedef Shared_MenuAmountColumn MenuAmountColumn;
-
-#include "COMMON/PROFILE_FIELDS.H"
-#define g_characterHealthBonuses ((MenuAmountColumn *)(ProfileStorage() + 0x10))
-
 
 #include "COMMON/PROFILE_FIELDS.H"
 extern int Graphu64_NextRandom(void);
@@ -451,7 +439,7 @@ case_139F:
 case_13C1:
             handled = 1;
             unusedHealthProfileOffset = recipientActor->playerIndex * 400;
-            g_characterHealthBonuses[recipientActor->playerIndex].value += 1280;
+            g_localPlayerProfiles[recipientActor->playerIndex].progress += 1280;
             recipientActor->health = (s32) (recipientActor->health + 1280);
             Track_RequestTrackByKey(504);
             goto command_done;

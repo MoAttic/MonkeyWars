@@ -53,7 +53,6 @@ typedef struct __OSInodeCache __OSInodeCache;
 
 struct Body;
 struct Character;
-struct Controls;
 struct Model;
 struct Mount;
 struct Profile;
@@ -70,7 +69,6 @@ typedef struct __OSPackId __OSPackId;
 
 struct Body;
 struct Character;
-struct Controls;
 struct Model;
 struct Mount;
 struct Profile;

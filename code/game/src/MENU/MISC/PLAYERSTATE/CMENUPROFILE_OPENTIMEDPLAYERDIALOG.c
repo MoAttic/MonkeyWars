@@ -66,12 +66,6 @@ s32 CMenuProfile_OpenPrimaryProfileMenu(void *unused0, void *menuOwner, void *me
     return 1;
 }
 
-s32 CMenuProfile_BindSelectedDebugField(MenuBuildEntry *widget, Shared_MenuHandle *handle) {
-    widget->resource = (intptr_t)g_profileSelectionResources[((Shared_MenuSelection *)(handle->selection))->index];
-#line 68
-    return 0;
-}
-
 /* Forwards menuOwner through and menuContext as the first parameter, adding the g_profileSecondaryMenuResource record. */
 s32 CMenuProfile_OpenSecondaryProfileMenu(void *unused0, void *menuOwner, void *menuContext) {
     Menu_AllocateMenu(menuContext, menuOwner, &g_profileSecondaryMenuResource);

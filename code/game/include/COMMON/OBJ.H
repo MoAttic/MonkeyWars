@@ -8,39 +8,6 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
-struct Obj;
-typedef struct Obj Obj;
-
-
-struct TurretSetupState;
-struct TurretSetupState {
-    char pad0[0x2C];
-    void *table;
-#line 17
-    char pad30[7];
-    s8 state; /* 0x37 */
-    char pad38[0x64 - 0x38];
-    f32 threshold; /* 0x64 */
-    char pad68[0x108 - 0x68];
-    void *first;
-#line 23
-    s32 pad10C;
-    void *second;
-#line 25
-    char pad114[0x11C - 0x114];
-    void *third;
-#line 27
-    void *fourth;
-#line 28
-    f32 speed;
-    s32 pad128;
-    s32 rate;
-    s32 a;
-    f32 range;
-    s32 b;
-    s32 c;
-};
-
 extern float k_turretInitialRange;
 
 extern float k_turretVerticalAimLowerLimit;
@@ -65,17 +32,6 @@ typedef struct Result Result;
 extern float k_turretVerticalAimUpperLimit;
 
 
-struct Hook;
-struct Obj;
-struct Obj {
-    char pad0[0x30];
-    void *hook;
-#line 68
-    char pad34[0x12C - 0x34];
-    int count;
-    char pad130[0x13C - 0x130];
-    float timer;
-};
 
 struct TurretRiderTargetView;
 typedef struct TurretRiderTargetView TurretRiderTargetView;
@@ -132,8 +88,6 @@ extern float k_turretTurnAngleScale;
 
 struct Segment;
 typedef struct Segment Segment;
-
-struct TurretSetupState;
 
 struct Rider;
 typedef struct Rider Rider;

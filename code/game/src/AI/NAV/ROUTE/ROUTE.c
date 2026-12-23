@@ -94,10 +94,10 @@ found:
 }
 
 s32 Route_GetRouteRelation(void *relationTable, s32 sourceNode, s32 destinationNode) {
-    RouteRelationTableView *table = relationTable;
-    RouteRelationBytes *bytes = ((RouteRelationBytes *)(table->relationBytes));
+    CNavData *table = relationTable;
+    RouteRelationBytes *bytes = ((RouteRelationBytes *)(table->links));
 #line 92
-    s32 index = (sourceNode * table->nodeCount + destinationNode) * bytes->stride;
+    s32 index = (sourceNode * table->m_nNavNodes + destinationNode) * bytes->stride;
     return *(index + bytes->entries);
 }
 

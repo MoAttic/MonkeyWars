@@ -188,18 +188,16 @@ s32 Portal_SearchRelatedGoalPath(CNavData *obj, s32 key, s32 requested, void *ow
         if (count > 0) {
             mask = 0x04300000;
             do {
-            char *record;
+            NavigationPoint *record;
             s32 product;
 
             product = i * count;
             if (i != requested) {
                 if (((struct PortalLinkAvailabilityView *) (((NavigationStridedTableView *)(obj->links))->data + ((product + requested) * ((NavigationStridedTableView *)(obj->links))->stride)))->available != 0) {
 #line 192
-                    record = ((char *)(obj->points)) +
-#line 193
-                             (i * ((NavigationStridedTableView *)(obj->points))->stride + 8);
+                    record = (NavigationPoint *)navigationRecord((NavigationBuffer *)obj->points, i);
 #line 194
-                    if (record != 0 && (((NavigationNodeFlagsView *)(record))->flags.v0 & mask) == 0) {
+                    if (record != 0 && (navigation_attributes(record) & mask) == 0) {
                         Nav_AddGoalNode(obj, i);
                         found++;
                     }
@@ -212,18 +210,16 @@ s32 Portal_SearchRelatedGoalPath(CNavData *obj, s32 key, s32 requested, void *ow
 
         if (found == 0) {
             for (i = 0; i < obj->m_nNavNodes; i++) {
-                char *record;
+                NavigationPoint *record;
                 s32 product;
 
                 product = i * obj->m_nNavNodes;
                 if (i != requested) {
                     if (((struct PortalLinkAvailabilityView *) (((NavigationStridedTableView *)(obj->links))->data + ((product + requested) * ((NavigationStridedTableView *)(obj->links))->stride)))->available != 0) {
 #line 213
-                        record = ((char *)(obj->points)) +
-#line 214
-                                 (i * ((NavigationStridedTableView *)(obj->points))->stride + 8);
+                        record = (NavigationPoint *)navigationRecord((NavigationBuffer *)obj->points, i);
 #line 215
-                        if (record != 0 && ((((NavigationNodeFlagsView *)(record))->flags.v0 >> 16) & 0x400) == 0) {
+                        if (record != 0 && (navigation_point_flags(record) & 0x400) == 0) {
                             Nav_AddGoalNode(obj, i);
                         }
                     }

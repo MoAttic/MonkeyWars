@@ -26,12 +26,6 @@ struct NavigationSearchNodeView {
 #line 22
 };
 
-struct RouteRelationTableView;
-typedef struct RouteRelationTableView RouteRelationTableView;
-
-
-struct NavigationNodeFlagsView;
-typedef struct NavigationNodeFlagsView NavigationNodeFlagsView;
 
 
 extern float g_portalRelatedGoalDefaultValue;
@@ -56,14 +50,6 @@ struct NavigationSearchGraphView;
 typedef struct NavigationSearchGraphView NavigationSearchGraphView;
 
 
-struct RouteRelationTableView;
-struct RouteRelationTableView {
-    char pad0[0x4];
-    int nodeCount;
-    char pad4[0x10 - 0x4 - sizeof(int)];
-    void *relationBytes;
-#line 74
-};
 
 
 
@@ -71,9 +57,6 @@ struct RouteRelationTableView {
 
 
 
-
-union NavigationPackedFlags;
-typedef union NavigationPackedFlags NavigationPackedFlags;
 
 struct NavigationStridedTableView;
 struct NavigationStridedTableView {
@@ -95,17 +78,6 @@ struct NavigationSearchGraphView {
     s32 selected;
     void *nodes;
 #line 107
-};
-
-union NavigationPackedFlags;
-union NavigationPackedFlags {
-    u32 v0; /* one flags word: the original's lhu of +0 (its high half) is v0 >> 16 */
-};
-
-struct NavigationNodeFlagsView;
-struct NavigationNodeFlagsView {
-    char pad0[0xC];
-    NavigationPackedFlags flags;
 };
 
 struct ObjNavAddGoalNode;

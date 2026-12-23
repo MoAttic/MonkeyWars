@@ -4,7 +4,6 @@
 
 extern void Libsn_WritePortByte(s32 address, s32 value);
 
-struct Obj;
 struct Dest;
 struct CDamageInfo_t;
 struct LevelActor;

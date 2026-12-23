@@ -5,29 +5,10 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
-struct NodeGameFlowCollectVisibleEffectNodes;
-struct NodeGameFlowCollectVisibleEffectNodes {
-    char pad0[0x17C];
-    f32 x0;
-    f32 x1;
-    f32 x2;
-    f32 y0;
-    f32 y1;
-    f32 y2;
-    char pad194[8];
-    u16 flags; /* 0x19C: StaticObject flags */
-    char pad19E[0x1A0 - 0x19E];
-    char pad1A0[0x3C];
-    void *next;
-#line 20
-};
-
+#include <stddef.h>
 struct Results;
 typedef struct Results Results;
 
-
-struct NodeGameFlowCollectVisibleEffectNodes;
-typedef struct NodeGameFlowCollectVisibleEffectNodes NodeGameFlowCollectVisibleEffectNodes;
 
 struct Results;
 struct Results {
@@ -57,7 +38,6 @@ struct VisibleEffectNodeLinks;
 
 
 struct VisibleEffectPoolView;
-struct NodeGameFlowCollectVisibleEffectNodes;
 
 
 struct SceneEffect;
@@ -230,6 +210,10 @@ typedef struct ResidentDataChunk {
     s32 count;
     u8 data[1];
 } ResidentDataChunk;
+/* Two s32 words (8 bytes) then the payload at offset 8, matching the 8-byte NavigationBuffer and RouteRelationBytes
+ * headers the readers step over. u8 data[1] pads the struct to the 4-byte alignment of the s32 words: 8 + 1 -> 12. */
+_Static_assert(offsetof(ResidentDataChunk, data) == 8, "resident data chunk payload");
+_Static_assert(sizeof(ResidentDataChunk) == 12, "resident data chunk record");
 #if defined(__has_include)
 #endif
 #endif

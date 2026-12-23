@@ -1,8 +1,7 @@
 #ifndef PORT_CHEATS_H
 #define PORT_CHEATS_H
 
-/* What the Cheats screen asks of the game: the four cartridge cheats, the code that opens them all, and the credits
- * roll. The screen reads and writes these and keeps no game state of its own. */
+/* What the Cheats screen asks of the game: the four cartridge cheats and the code that opens them all. The screen reads and writes these and keeps no game state of its own. */
 
 enum { CHEAT_COUNT = 4 };
 
@@ -26,7 +25,5 @@ int Cheat_Poll(void);
 void Cheat_UnlockAll(void);
 /* The code is cleared, as when the screen opens. */
 void Cheat_Reset(void);
-/* The credits roll: line i of the text, or NULL past its end. */
-const char *Credits_Line(int i);
 
 #endif

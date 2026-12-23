@@ -351,8 +351,6 @@ int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
     if (status == MOTECH_OK) {
         assets->font_image = (MoTechImage){assets->font_pixels.width, assets->font_pixels.height, assets->font_pixels.rgba};
         status = UI_FontInit(&assets->font, &assets->font_image, widths);
-        if (status == MOTECH_OK)
-            status = UI_FontSetSpacing(&assets->font, UI_MENU_FONT_TRACKING, UI_MENU_FONT_SPACE);
     }
     if (status == MOTECH_OK) {
         /* Optional thin title prompt font (Archive Font 1); falls back cleanly to main font if absent. */
@@ -447,8 +445,6 @@ int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage 
     }
     assets->font_image = *font_atlas;
     int status = UI_FontInit(&assets->font, &assets->font_image, font_widths);
-    if (status == MOTECH_OK)
-        status = UI_FontSetSpacing(&assets->font, UI_MENU_FONT_TRACKING, UI_MENU_FONT_SPACE);
     if (status == MOTECH_OK)
         status = build_backdrops(assets);
     if (status != MOTECH_OK) {

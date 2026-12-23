@@ -5,6 +5,7 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/OBJRECAT20V1.H"
 #include "TYPES.H"
+#include "COMMON/PARTICLE_LIGHTING.H"
 #include "COMMON/VIDEO_DIMENSIONS.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/SESSIONHANDLERROW.H"
@@ -28,6 +29,9 @@ extern void YawMatrixLocal(void *, f32);
 extern void SwapMatrixUpForward(void *);
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 extern void Geometry_QueueDirectModel(s32, void *, void *, s32, s32);
+/* The notice model turns on the spot, so the default ambient of 56 leaves it dark whenever its lit side faces away.
+ * It is lit by a high ambient and the default directional light instead. */
+static Shared_ParticleLighting s_noticeLighting = {{168, 168, 168}, 0, {168, 168, 168}, 0, {255, 255, 255}, 0, {255, 255, 255}, 0, {-42, 30, -36}};
 void Session_SetupLoadingBackdropRev1(GameSession *state) {
     s32 handle, h2;
     u8 matrix[64];
@@ -47,7 +51,7 @@ void Session_SetupLoadingBackdropRev1(GameSession *state) {
         Graphu64_ConvertMatrixToFixed(matrix, VIEW_MATRICES + g_lightingBufferIndex * 64);
         h2 = Scene_GetIndexedModelResource(&g_world, handle);
         Geometry_BeginModelBatch();
-        Geometry_QueueDirectModel(h2, VIEW_MATRICES + g_lightingBufferIndex * 64, &g_defaultParticleLighting, 0, -1);
+        Geometry_QueueDirectModel(h2, VIEW_MATRICES + g_lightingBufferIndex * 64, &s_noticeLighting, 0, -1);
         Geometry_FlushModelBatch();
         DrawTextLines(state, 0, g_backdropTextLines, g_hudReferenceViewportWidth / 2, 190, 10, g_backdropTextScalePair[0], g_backdropTextScalePair[1]);
 #line 56

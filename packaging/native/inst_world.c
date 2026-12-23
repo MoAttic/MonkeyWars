@@ -59,6 +59,8 @@ int inst_world_texture_shape(const uint8_t *block, size_t size, InstWorldTexture
     texture->format = info[0];
     texture->width = 1u << log2_w;
     texture->height = 1u << log2_h;
+    texture->shift_s = info[2];
+    texture->shift_t = info[3];
     texture->frames = frame_count;
     texture->frame_bytes = first_size;
     if (section_count(block, size) >= 3 && section(block, size, 2, &palettes, &palettes_size) && palettes_size >= 8)

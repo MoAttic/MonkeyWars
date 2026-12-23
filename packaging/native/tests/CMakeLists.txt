@@ -103,6 +103,18 @@ endif()
 add_test(NAME pack_cart_convert COMMAND test_cart_convert)
 set_tests_properties(pack_cart_convert PROPERTIES LABELS unit)
 
+add_executable(test_model_uv test_model_uv.c)
+target_include_directories(test_model_uv PRIVATE "${format_root}")
+set_target_properties(test_model_uv PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+if(MSVC)
+    target_compile_options(test_model_uv PRIVATE /W4 /WX)
+else()
+    target_compile_options(test_model_uv PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    target_link_libraries(test_model_uv PRIVATE m)
+endif()
+add_test(NAME pack_model_uv COMMAND test_model_uv)
+set_tests_properties(pack_model_uv PROPERTIES LABELS unit)
+
 add_executable(test_export test_export.c "${native}/inst_images.c" "${native}/inst_glb.c" "${native}/inst_level.c"
     "${native}/inst_cues.c" "${native}/inst_model.c" "${native}/inst_world.c" "${native}/inst_sprite.c"
     "${native}/inst_png.c" "${native}/inst_title.c" "${native}/inst_cart_convert.c" "${native}/inst_cart_layouts.c"

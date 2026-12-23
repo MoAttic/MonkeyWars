@@ -13,7 +13,7 @@
  * through the VFS by Pack_ImageLoad.
  */
 
-/** The pack path of the font atlas: the menu font, Font 0 of the menu archive. */
+/** The pack path of the font atlas: the menu font, sprite 2 of the world's sprite group. */
 #define UI_FONT_PATH "fonts/font.png"
 
 /** The pack path of the glyph widths: UI_FONT_COUNT bytes, the inked columns of each character. */

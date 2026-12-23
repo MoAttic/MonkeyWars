@@ -272,8 +272,9 @@ int Sys_FrameOpen(MoTechEngine *engine, bool offscreen) {
     aspect_now = display.aspect_ratio;
     char error[256];
     SysDisplay effective;
-    if (!offscreen && (display.render_scale != 100 || display.mode != SYS_FRAME_WINDOWED) &&
-        !Sys_FrameDisplayApply(&display, &effective, error, sizeof error)) {
+    /* Every display is applied, a plain window at its own size included: a compositor may hand a new window a size of
+     * its own, and only the apply sets the requested size on the window and waits for the platform to take it. */
+    if (!offscreen && !Sys_FrameDisplayApply(&display, &effective, error, sizeof error)) {
         fprintf(stderr, "frame: the saved display is refused: %s\n", error);
         Sys_FrameClose();
         return MOTECH_ERR_UNSUPPORTED;

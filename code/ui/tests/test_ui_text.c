@@ -342,53 +342,6 @@ static void check_art(const MoTechImage *atlas, const uint8_t widths[UI_FONT_COU
 }
 
 /**
- * Checks a menu font cropped to its ink: a 13 by 11 cell, glyphs that fill it, and a capital that reads at a share of the
- * box instead of shrinking inside a cell of empty rows.
- */
-static void check_cropped_font(void)
-{
-    enum { INK_W = 13, INK_H = 11 };
-    static uint8_t px[(UI_FONT_COLUMNS * INK_W) * (UI_FONT_ROWS * INK_H) * 4];
-    memset(px, 255, sizeof px);
-    const MoTechImage atlas = {UI_FONT_COLUMNS * INK_W, UI_FONT_ROWS * INK_H, px};
-    uint8_t widths[UI_FONT_COUNT];
-    ui_test_widths_fill(widths, 10);
-    widths['I' - UI_FONT_FIRST] = 3;
-    widths['M' - UI_FONT_FIRST] = INK_W;
-    UI_Font font;
-    Test_Check(UI_FontInit(&font, &atlas, widths) == MOTECH_OK && font.cell_w == INK_W && font.cell_h == INK_H,
-               "a cropped font has a cell that is not square");
-    const UI_TextBox box = {0.0f, 0.0f, 400.0f, 40.0f};
-    float left, scale, gh, top;
-    Test_Check(UI_TextLayout(&font, "ENTER TRIALS", box, UI_TEXT_CENTRE, &left, &scale, &gh, &top) == MOTECH_OK,
-               "a menu line lays out over the cropped font");
-    Test_Check(fabsf(gh - 40.0f * UI_TEXT_CAPITAL) < 0.001f && fabsf(gh / scale - (float)INK_H) < 0.001f,
-               "the cell height is the glyph height, so the ink fills its share of the box");
-    Test_Check(gh >= 0.6f * 40.0f, "a capital is at least six tenths of the row, which is a readable menu size");
-    Test_Check(UI_FontSetSpacing(&font, UI_MENU_FONT_TRACKING, UI_MENU_FONT_SPACE) == MOTECH_OK &&
-                   UI_FontSetSpacing(nullptr, 1.0f, 5.0f) == MOTECH_ERR_INVALID &&
-                   UI_FontSetSpacing(&font, -1.0f, 5.0f) == MOTECH_ERR_INVALID &&
-                   UI_FontSetSpacing(&font, 1.0f, 0.0f) == MOTECH_ERR_INVALID,
-               "the menu font takes its own spacing and refuses a bad one");
-    Test_Check(UI_MENU_FONT_TRACKING <= UI_FONT_TRACKING && UI_MENU_FONT_SPACE < 0.5f * (float)INK_W,
-               "the menu font tracks no wider than the default and its space is under half a letter cell");
-    Test_Check(fabsf(UI_TextMeasure(&font, "MI", INK_H) - ((INK_W + UI_MENU_FONT_TRACKING) + (3 + UI_MENU_FONT_TRACKING))) <
-                   0.001f,
-               "the line width is the sum of ink widths and tracking with no stored padding");
-    Test_Check(fabsf(UI_TextMeasure(&font, "M M", INK_H) - (2.0f * (INK_W + UI_MENU_FONT_TRACKING) + UI_MENU_FONT_SPACE)) <
-                   0.001f,
-               "a word gap is the space advance of the menu font");
-    Recorder rec = {0};
-    const MoTechRendererApi api = api_of(&rec);
-    const MoTechColor white = {255, 255, 255, 255};
-    Test_Check(UI_TextEmit(&font, &api, "MI", box, UI_TEXT_LEFT, white) == MOTECH_OK && rec.quads == 2 &&
-                   rec.src[0].w == (float)INK_W && rec.src[0].h == (float)INK_H && rec.src[1].w == 3.0f,
-               "each quad samples exactly the cropped ink of its glyph");
-    Test_Check(rec.dst[1].x - rec.dst[0].x >= rec.dst[0].w && rec.dst[1].x - rec.dst[0].x <= rec.dst[0].w * 1.2f,
-               "the gap between neighbouring glyphs is the small tracking, not a gap of empty cell");
-}
-
-/**
  * Runs the text and assets checks.
  * @return 0 when every check passes
  */
@@ -402,7 +355,6 @@ int main(void)
     check_font(&atlas, widths);
     check_layout(&atlas, widths);
     check_emit(&atlas, widths);
-    check_cropped_font();
     check_widths_file();
     check_art(&atlas, widths);
     return 0;

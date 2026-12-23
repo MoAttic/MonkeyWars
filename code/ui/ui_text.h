@@ -13,7 +13,7 @@
  * @module Menu text over a PNG font atlas with proportional glyph widths.
  *
  * The atlas is images/ui/font.png: a grid of 16 columns and 6 rows that holds the characters 32 to 127 row by row,
- * every cell the same size, not necessarily square. data/ui_font_widths.bin holds one byte per character: the inked columns of the glyph, which
+ * every cell the same size. data/ui_font_widths.bin holds one byte per character: the inked columns of the glyph, which
  * sits left aligned in its cell. A line is laid out by the sum of the glyph advances. A character outside 32 to 127 is
  * an error, never a blank cell.
  */
@@ -53,20 +53,10 @@ typedef struct UI_Font {
     uint32_t cell_w;
     uint32_t cell_h;
     uint8_t widths[UI_FONT_COUNT];
-    float tracking; /**< the gap after every glyph, in atlas pixels */
-    float space;    /**< the advance of a space, in atlas pixels */
 } UI_Font;
 
-/** The gap after every glyph of the menu font, whose atlas is cropped to its ink, in atlas pixels. */
-constexpr float UI_MENU_FONT_TRACKING = 1.0f;
-/** The advance of a space of the menu font, in atlas pixels. */
-constexpr float UI_MENU_FONT_SPACE = 5.0f;
-
-/**
- * The share of the box height a glyph cell takes. The menu font is cropped to its ink, so its capital fills the cell and
- * reads at about this share of a menu row.
- */
-constexpr float UI_TEXT_CAPITAL = 0.70f;
+/** The share of the box height a capital takes. */
+constexpr float UI_TEXT_CAPITAL = 0.62f;
 
 /**
  * Binds a font to an atlas and its glyph widths.
@@ -74,13 +64,6 @@ constexpr float UI_TEXT_CAPITAL = 0.70f;
  * @invariant Returns MOTECH_ERR_FORMAT for an atlas that is not a whole number of cells or a width above the cell width.
  */
 int UI_FontInit(UI_Font *font, const MoTechImage *atlas, const uint8_t widths[UI_FONT_COUNT]);
-
-/**
- * Sets the spacing of a bound font.
- * @behavior Replaces the tracking and the space advance, which UI_FontInit sets to UI_FONT_TRACKING and UI_FONT_SPACE.
- * @invariant Returns MOTECH_ERR_INVALID for a missing font, a negative tracking or a space that is not above zero.
- */
-int UI_FontSetSpacing(UI_Font *font, float tracking, float space);
 
 /**
  * The width of a line.

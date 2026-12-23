@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "RENDER/EFFECT_MATERIAL.H"
+#include "RENDER/EFFECT_UV.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "PORT/GAME_FAIL.H"
 #include "assets/pack_texture.h"
@@ -29,12 +30,14 @@ static size_t s_kept_capacity;
 
 /**
  * Turns the wrap bits of a texture tile into a renderer wrap mode.
- * @param bits 1 mirror, 2 clamp, 0 repeat.
+ * @param bits Bit 0 mirror, bit 1 clamp.
  * @return The R_Wrap value.
  */
 static uint32_t wrap_of(unsigned int bits) {
-    return (bits & 2u) ? R_WRAP_CLAMP : (bits & 1u) ? R_WRAP_MIRROR : R_WRAP_REPEAT;
+    return Effect_WrapCode(bits);
 }
+
+_Static_assert(R_WRAP_REPEAT == 0 && R_WRAP_CLAMP == 1 && R_WRAP_MIRROR == 2, "Effect_WrapCode returns R_Wrap values");
 
 /**
  * Registers the material of one imported world texture, loading its PNG on first use.

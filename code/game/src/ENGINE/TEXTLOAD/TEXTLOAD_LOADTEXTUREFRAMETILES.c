@@ -31,8 +31,8 @@ static const uint8_t *section_bytes(void *pack, s32 index, size_t *size) {
  * @param resource Cache handle of the texture resource.
  * @param frame Frame index.
  * @param palette Palette index.
- * @param scaleS Tile width in texels the vertex s coordinates are measured on.
- * @param scaleT Tile height in texels the vertex t coordinates are measured on.
+ * @param scaleS The gSPTexture scale of s, u0.16 with 65536 as one.
+ * @param scaleT The gSPTexture scale of t.
  * @param wrapS Wrap bits of s.
  * @param wrapT Wrap bits of t.
  */
@@ -62,8 +62,8 @@ void Textload_BindMaterialFrame(void *resource, u32 frame, u32 palette, u32 scal
  * Binds one frame of a texture resource without a palette choice as the effect texture.
  * @param resource Cache handle of the texture resource.
  * @param frame Frame index.
- * @param scaleS Tile width in texels the vertex s coordinates are measured on.
- * @param scaleT Tile height in texels the vertex t coordinates are measured on.
+ * @param scaleS The gSPTexture scale of s, u0.16 with 65536 as one.
+ * @param scaleT The gSPTexture scale of t.
  * @param wrap Wrap bits for both axes.
  */
 void Textload_BindEffectFrame(void *resource, u32 frame, u32 scaleS, u32 scaleT, u32 wrap) {

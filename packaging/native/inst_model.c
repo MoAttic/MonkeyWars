@@ -9,13 +9,14 @@
 
 #include "packaging/native/inst_glb.h"
 #include "packaging/native/inst_images.h"
+#include "packaging/native/inst_model_uv.h"
 #include "packaging/native/inst_sprite.h"
 #include "packaging/native/inst_world.h"
 
 enum { RECORD_BYTES = 16, VERTEX_HEADER = 8, MATERIAL_BYTES = 24, SLOTS = 32, TEXTURE_GROUP_NONE = -1 };
 
-/* The N64 part flag bits the importer reads. */
-enum { FLAG_CLAMP = 0x20, FLAG_MIRROR = 0x800, FLAG_TRANSLUCENT = 0x700 };
+/* The N64 part flag bits the importer reads here. The addressing and scale bits are in inst_model_uv.h. */
+enum { FLAG_TRANSLUCENT = 0x700 };
 
 /** What the decode collects. */
 typedef struct {
@@ -101,8 +102,8 @@ void inst_model_vertex_look(const uint8_t *record, uint32_t flags, const uint8_t
  * @param st Replacement s and t in s10.5, or nullptr for the record's own.
  * @param tex_w The texture's width in pixels, 0 when untextured.
  * @param tex_h Its height in pixels.
- * @param scale_s The material's u0.16 s scale factor, 0 when unset.
- * @param scale_t Its t scale factor.
+ * @param scale_s The u0.16 gSPTexture s scale of the part (inst_uv_scale), 0x10000 for a replacement s and t.
+ * @param scale_t Its t scale.
  * @param flags The part material flag word that says how the vertex bytes are read.
  * @param prim Untextured material RGBA primary color, or nullptr for textured white with record alpha.
  * @return The vertex index, -1 when memory is gone or the model has too many vertices.
@@ -122,8 +123,8 @@ static int32_t add_vertex(Mesh *m, const uint8_t *record, uint16_t bone, const i
     *v = (InstGlbVertex){0};
     for (int k = 0; k < 3; ++k) v->position[k] = (float)(int16_t)be16(record + 2 * k);
     const int16_t s = st ? st[0] : (int16_t)be16(record + 8), t = st ? st[1] : (int16_t)be16(record + 10);
-    v->uv[0] = tex_w && scale_s ? ((float)s / 32.0f) * ((float)scale_s / 65536.0f) / (float)tex_w : (float)s / 32.0f;
-    v->uv[1] = tex_h && scale_t ? ((float)t / 32.0f) * ((float)scale_t / 65536.0f) / (float)tex_h : (float)t / 32.0f;
+    v->uv[0] = inst_uv_coord(s, scale_s, tex_w);
+    v->uv[1] = inst_uv_coord(t, scale_t, tex_h);
     inst_model_vertex_look(record, flags, prim, v->color, v->normal);
     v->joints[0] = bone;
     v->weights[0] = 1.0f;
@@ -158,8 +159,8 @@ static int add_index(Mesh *m, uint32_t index)
  * @param record_count Their count.
  * @param tex_w The part texture's width in pixels, 0 when untextured.
  * @param tex_h Its height in pixels.
- * @param scale_s The material's u0.16 s scale factor, 0 when unset.
- * @param scale_t Its t scale factor.
+ * @param scale_s The u0.16 gSPTexture s scale of the part (inst_uv_scale).
+ * @param scale_t Its t scale.
  * @param flags The part material flag word.
  * @param prim Untextured material RGBA primary color, or nullptr for textured parts.
  * @return 0 on success, -1 with errno EILSEQ for a command that cannot run and ENOMEM when memory is gone.
@@ -216,7 +217,8 @@ static int decode_part(Mesh *m, const uint8_t *in, size_t bytes, const uint8_t *
             const uint32_t value = be32(in + at + 1);
             const int16_t st[2] = {(int16_t)(value >> 16), (int16_t)(value & 0xFFFFu)};
             at += 5;
-            /* a changed coordinate is already scaled in s10.5 texels: divide by texture size without re-applying scale_s/scale_t */
+            /* G_MWO_POINT_ST writes the vertex after the RSP scaled it: the value is final s10.5 texels, so it takes the
+             * tile size and not the gSPTexture scale again */
             const InstGlbVertex old = m->vertices[slot[tag & 31]];
             const int32_t index =
                 add_vertex(m, (const uint8_t[RECORD_BYTES]){0}, old.joints[0], st, tex_w, tex_h, 65536u, 65536u, flags, prim);
@@ -248,32 +250,27 @@ nomem:
  * @param id The entry of the texture group.
  * @param out Receives the pack relative path.
  * @param capacity Room in out.
- * @param width Receives the texture width in pixels.
- * @param height Receives the texture height in pixels.
+ * @param shape Receives the texture's pixel size and its info shift bytes.
  * @return 0 on success, -1 when the texture does not read.
  */
-static int texture_info(const uint8_t *world, size_t size, size_t id, char *out, size_t capacity, uint32_t *width,
-                        uint32_t *height)
+static int texture_info(const uint8_t *world, size_t size, size_t id, char *out, size_t capacity, InstWorldTexture *shape)
 {
     uint8_t *owned = nullptr;
     const uint8_t *block, *palette;
     size_t block_size, palette_size;
-    InstWorldTexture shape;
     uint64_t frame_key, palette_key = 0;
     char name[48];
     int result = -1;
     if (inst_world_texture_block(world, size, id, &owned, &block, &block_size) ||
-        inst_world_texture_shape(block, block_size, &shape) || inst_world_texture_frame_key(block, block_size, 0, &frame_key))
+        inst_world_texture_shape(block, block_size, shape) || inst_world_texture_frame_key(block, block_size, 0, &frame_key))
         goto done;
-    if (inst_world_paletted(shape.format)) {
+    if (inst_world_paletted(shape->format)) {
         if (inst_world_texture_palette(block, block_size, 0, &palette, &palette_size)) goto done;
         palette_key = inst_world_palette_key(palette, palette_size);
     }
     if (inst_images_name(name, sizeof name, frame_key, palette_key) ||
         snprintf(out, capacity, INST_IMAGES_DIR "/%s", name) >= (int)capacity)
         goto done;
-    *width = shape.width;
-    *height = shape.height;
     result = 0;
 done:
     free(owned);
@@ -298,29 +295,29 @@ static int add_part(Mesh *m, const uint8_t *world, size_t size, const uint8_t *m
     const int32_t texture = (int32_t)be32(material);
     const uint32_t flags = be32(material + 4);
     const uint32_t scale_s = be16(material + 20), scale_t = be16(material + 22);
-    uint32_t tex_w = 0, tex_h = 0;
+    InstWorldTexture shape = {0};
     InstGlbMaterial *a = &m->materials[m->part_count];
     InstGlbPart *p = &m->parts[m->part_count];
     *a = (InstGlbMaterial){.wrap_s = INST_GLB_REPEAT, .wrap_t = INST_GLB_REPEAT, .filter = INST_GLB_LINEAR,
                            .alpha_cutoff = 0.5f, .double_sided = true};
-    if (flags & FLAG_CLAMP) a->wrap_s = a->wrap_t = INST_GLB_CLAMP;
-    else if (flags & FLAG_MIRROR) a->wrap_s = a->wrap_t = INST_GLB_MIRROR;
+    inst_uv_wrap(flags, &a->wrap_s, &a->wrap_t);
     if (flags & FLAG_TRANSLUCENT) {
         a->alpha = INST_GLB_BLEND;
         a->blend_mode = 1; /* R_BLEND_ALPHA */
     }
     if (texture != TEXTURE_GROUP_NONE &&
-        texture_info(world, size, (size_t)texture, a->image, sizeof a->image, &tex_w, &tex_h)) {
+        texture_info(world, size, (size_t)texture, a->image, sizeof a->image, &shape)) {
         errno = EILSEQ;
         return -1;
     }
-    const uint32_t eff_scale_s = (flags & 0x10u) && tex_w ? (tex_w << 6) : scale_s;
-    const uint32_t eff_scale_t = (flags & 0x10u) && tex_h ? (tex_h << 6) : scale_t;
+    const uint32_t eff_scale_s = inst_uv_scale(flags, scale_s, shape.shift_s);
+    const uint32_t eff_scale_t = inst_uv_scale(flags, scale_t, shape.shift_t);
     *p = (InstGlbPart){.first_index = (uint32_t)m->index_count, .material = m->part_count, .flags = flags,
                        .mode = material[10]};
     const size_t first_vertex = m->vertex_count;
     const uint8_t *prim = texture == TEXTURE_GROUP_NONE ? material + 12 : nullptr;
-    if (decode_part(m, commands, commands_size, records, record_count, tex_w, tex_h, eff_scale_s, eff_scale_t, flags, prim))
+    if (decode_part(m, commands, commands_size, records, record_count, shape.width, shape.height, eff_scale_s,
+                    eff_scale_t, flags, prim))
         return -1;
     p->index_count = (uint32_t)(m->index_count - p->first_index);
     if (m->vertex_count > first_vertex) p->bone = m->vertices[first_vertex].joints[0];

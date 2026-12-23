@@ -1072,8 +1072,11 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         if (node->value_key && !value_line)
             return MOTECH_ERR_NOT_FOUND;
         float mid = x_right;
+        float meter_vw = 0.0f; /* the room a meter's level reads in, left of its track so it never crosses the fill */
         if (meter) {
             mid = x_right - track_w;
+            if (value_line)
+                meter_vw = fmaxf(0.0f, UI_TextMeasure(UI_AssetsFont(assets), value_line, (y1 - y0) * UI_TEXT_CAPITAL));
         } else if (row && x_right > x_left) {
             const float avail = x_right - x_left - 2.0f * gutter;
             const float natural_h = (y1 - y0) * UI_TEXT_CAPITAL;
@@ -1111,14 +1114,15 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             UI_TextBox box;
             UI_TextAlign align;
             if (part == 0) {
-                const float lx1 = row ? fmaxf(x_left + 1.0f, mid - gutter) : x_right;
+                const float lx1 = meter ? fmaxf(x_left + 1.0f, mid - 2.0f * gutter - meter_vw)
+                                  : row ? fmaxf(x_left + 1.0f, mid - gutter) : x_right;
                 box = (UI_TextBox){x_left, y0, lx1, y1};
                 align = !row && (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON || node->kind == MWUI_TABS)
                             ? UI_TEXT_CENTRE
                             : UI_TEXT_LEFT;
-            } else if (meter) { /* the level reads on its bar, centred on the track */
-                box = (UI_TextBox){x_right - track_w, y0, x_right, y1};
-                align = UI_TEXT_CENTRE;
+            } else if (meter) { /* the level reads in the gap before the track, flush against it */
+                box = (UI_TextBox){fmaxf(x_left + 1.0f, mid - gutter - meter_vw), y0, mid - gutter, y1};
+                align = UI_TEXT_RIGHT;
             } else {
                 const float rx0 = fminf(x_right - 1.0f, mid + gutter);
                 box = (UI_TextBox){rx0, y0, x_right, y1};

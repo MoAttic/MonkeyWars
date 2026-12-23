@@ -555,79 +555,15 @@ static uint8_t *lift_title_logo(const uint8_t *splash, int sw, int sh, const uin
     return out;
 }
 
-/** One font of the menu resource archive and the files it exports. */
-typedef struct {
-    unsigned index;        /**< the record of the archive's font table */
-    int cell;              /**< the square cell of the 16 by 6 atlas */
-    int baseline;          /**< the cell row a glyph's offset is measured from */
-    const char *png;       /**< the atlas file below the staging folder */
-    const char *widths;    /**< the 96 byte width table below the staging folder */
-    bool tight;            /**< crop every glyph to its inked columns and the atlas cell to the inked rows of the font */
-} ArchiveFont;
+/* Font 1 of the menu resource archive is the thin 6 pixel title prompt font. The menu font is sprite 2 of the world's
+ * sprite group and comes from inst_images_export_font. */
+#define PROMPT_FONT_PNG "fonts/prompt_font.png"
+#define PROMPT_FONT_WIDTHS "data/ui_prompt_font_widths.bin"
 
-/* Font 0 is the menu font: sharp anti-aliased proportional glyphs whose stored cell is far larger than their ink, so its
- * atlas is cropped to the ink. Font 1 is the thin 6 pixel title prompt font and keeps its stored cell. */
-static const ArchiveFont k_menu_font = {0, 16, 12, "fonts/font.png", INST_IMAGES_FONT_WIDTHS, true};
-static const ArchiveFont k_prompt_font = {1, 12, 8, "fonts/prompt_font.png", "data/ui_prompt_font_widths.bin", false};
-
-/**
- * Crops a 16 by 6 grid of square cells to the ink: each glyph keeps its inked columns left aligned, and the cell shrinks
- * to the widest glyph and to the rows between the highest and lowest inked row of any glyph.
- * @param src The grid, RGBA.
- * @param cell The side of a source cell.
- * @param cols The columns of the grid.
- * @param rows The rows of the grid.
- * @param widths In the source's inked columns per glyph, out the cropped widths.
- * @param out_w Receives the cropped cell width.
- * @param out_h Receives the cropped cell height.
- * @return The cropped grid, to free, or nullptr with errno set when the grid has no ink.
- */
-static uint8_t *crop_font_grid(const uint8_t *src, int cell, int cols, int rows, uint8_t *widths, int *out_w, int *out_h)
-{
-    const int stride = cols * cell;
-    int top = cell, bottom = -1, wide = 0;
-    int first[96] = {0};
-    for (int idx = 0; idx < cols * rows; ++idx) {
-        const int cx = (idx % cols) * cell, cy = (idx / cols) * cell;
-        int low = cell, high = -1;
-        for (int y = 0; y < cell; ++y)
-            for (int x = 0; x < cell; ++x)
-                if (src[((size_t)(cy + y) * (size_t)stride + (size_t)(cx + x)) * 4u + 3u]) {
-                    if (y < top) top = y;
-                    if (y > bottom) bottom = y;
-                    if (x < low) low = x;
-                    if (x > high) high = x;
-                }
-        first[idx] = high < 0 ? 0 : low;
-        widths[idx] = (uint8_t)(high < 0 ? 0 : high - low + 1);
-        if (widths[idx] > wide) wide = widths[idx];
-    }
-    if (bottom < 0) {
-        errno = EILSEQ;
-        return nullptr;
-    }
-    const int ch = bottom - top + 1;
-    uint8_t *out = calloc((size_t)cols * (size_t)wide * (size_t)rows * (size_t)ch * 4u, 1u);
-    if (!out) {
-        errno = ENOMEM;
-        return nullptr;
-    }
-    for (int idx = 0; idx < cols * rows; ++idx) {
-        const int cx = (idx % cols) * cell + first[idx], cy = (idx / cols) * cell + top;
-        const int ox = (idx % cols) * wide, oy = (idx / cols) * ch;
-        for (int y = 0; y < ch; ++y)
-            memcpy(out + ((size_t)(oy + y) * (size_t)(cols * wide) + (size_t)ox) * 4u,
-                   src + ((size_t)(cy + y) * (size_t)stride + (size_t)cx) * 4u, (size_t)widths[idx] * 4u);
-    }
-    *out_w = wide;
-    *out_h = ch;
-    return out;
-}
-
-/* Exports one 4bpp anti-aliased font of the menu resource archive as a 16x6 grid of square cells and its 96 glyph widths.
- * A malformed archive is EILSEQ: the game's menu text has no other source. */
-static int export_archive_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write,
-                               const ArchiveFont *font)
+/* Exports the authentic thin title prompt font (menu resource archive Font 1, 4bpp anti-aliased 6px caps) as
+ * fonts/prompt_font.png (16x6 grid of 12x12 cells) and data/ui_prompt_font_widths.bin (96 bytes).
+ * A malformed archive is EILSEQ: the prompt has no other source. */
+static int export_archive_prompt_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
 {
     enum {
         FONT_TABLE_WORD = 2,
@@ -636,13 +572,15 @@ static int export_archive_font(const char *stage, const uint8_t *rom, size_t siz
         FONT_DATA_LEN_WORD = 7,
         CHAR_DATA_WORD = 18,
         CHAR_DATA_LEN_WORD = 19,
+        PROMPT_FONT_INDEX = 1,
         FONT_RECORD_BYTES = 32,
+        CELL = 12,
+        BASELINE = 8,
         COLS = 16,
         ROWS = 6,
+        ATLAS_W = COLS * CELL,
+        ATLAS_H = ROWS * CELL,
     };
-    const int CELL = font->cell;
-    const int ATLAS_W = COLS * CELL;
-    const int ATLAS_H = ROWS * CELL;
     if (size < (size_t)ARCHIVE + 84u) {
         errno = EILSEQ;
         return -1;
@@ -655,13 +593,12 @@ static int export_archive_font(const char *stage, const uint8_t *rom, size_t siz
     const size_t fdata_len = be32(hdr + 4u * FONT_DATA_LEN_WORD);
     const size_t cdata = be32(hdr + 4u * CHAR_DATA_WORD);
     const size_t cdata_len = be32(hdr + 4u * CHAR_DATA_LEN_WORD);
-    if (ftable_len < (font->index + 1u) * FONT_RECORD_BYTES || ftable > room || ftable_len > room - ftable ||
+    if (ftable_len < (PROMPT_FONT_INDEX + 1u) * FONT_RECORD_BYTES || ftable > room || ftable_len > room - ftable ||
         fdata > room || fdata_len > room - fdata || cdata > room || cdata_len > room - cdata) {
         errno = EILSEQ;
         return -1;
     }
-    const uint8_t *frec = hdr + ftable + font->index * FONT_RECORD_BYTES;
-    const unsigned shades = ((unsigned)frec[8] << 8) | (unsigned)frec[9];
+    const uint8_t *frec = hdr + ftable + PROMPT_FONT_INDEX * FONT_RECORD_BYTES;
     const size_t gtable = be32(frec + 20);
     if (gtable > fdata_len || 96u * 8u > fdata_len - gtable) {
         errno = EILSEQ;
@@ -698,7 +635,7 @@ static int export_archive_font(const char *stage, const uint8_t *rom, size_t siz
 
         const int cx = (idx % COLS) * CELL;
         const int cy = (idx / COLS) * CELL;
-        const int y_base = font->baseline + oy;
+        const int y_base = BASELINE + oy;
         const int draw_w = gw > CELL ? CELL : gw;
         for (int row = 0; row < gh; ++row) {
             const int dy = y_base + row;
@@ -707,36 +644,14 @@ static int export_archive_font(const char *stage, const uint8_t *rom, size_t siz
                 const uint8_t byte = bits[bmap + (size_t)row * stride + (size_t)(col / 2)];
                 const unsigned nib = (col & 1) ? (byte & 0x0Fu) : (byte >> 4);
                 if (nib == 0) continue;
-                uint8_t alpha;
-                if (shades == 8u) {
-                    /* Menu Archive Font 0 uses an 8-entry palette where 0 is transparent, 1 is solid foreground,
-                     * and 2..7 step linearly down to the faintest anti-aliased edge. */
-                    if (nib >= 8u) continue;
-                    alpha = (uint8_t)(((8u - nib) * 255u + 3u) / 7u);
-                } else {
-                    alpha = (uint8_t)((nib * 255u + 7u) / 15u);
-                }
                 uint8_t *dst = atlas + ((size_t)(cy + dy) * ATLAS_W + (size_t)(cx + col)) * 4u;
                 dst[0] = 255;
                 dst[1] = 255;
                 dst[2] = 255;
-                dst[3] = alpha;
+                dst[3] = (uint8_t)((nib * 255u + 7u) / 15u);
             }
         }
         widths[idx] = (uint8_t)draw_w;
-    }
-
-    uint8_t *cropped = nullptr;
-    int out_w = ATLAS_W, out_h = ATLAS_H;
-    if (font->tight) {
-        int cell_w = 0, cell_h = 0;
-        cropped = crop_font_grid(atlas, CELL, COLS, ROWS, widths, &cell_w, &cell_h);
-        if (!cropped) {
-            free(atlas);
-            return -1;
-        }
-        out_w = COLS * cell_w;
-        out_h = ROWS * cell_h;
     }
 
     char fonts_dir[4096], data_dir[4096], path[4096];
@@ -744,24 +659,22 @@ static int export_archive_font(const char *stage, const uint8_t *rom, size_t siz
               snprintf(data_dir, sizeof data_dir, "%s/data", stage) >= (int)sizeof data_dir ||
               make_dir(fonts_dir) || make_dir(data_dir);
     if (!bad)
-        bad = snprintf(path, sizeof path, "%s/%s", stage, font->png) >= (int)sizeof path ||
-              write_rgba(path, (uint32_t)out_w, (uint32_t)out_h, cropped ? cropped : atlas, write);
+        bad = snprintf(path, sizeof path, "%s/%s", stage, PROMPT_FONT_PNG) >= (int)sizeof path ||
+              write_rgba(path, (uint32_t)ATLAS_W, (uint32_t)ATLAS_H, atlas, write);
     if (!bad)
-        bad = snprintf(path, sizeof path, "%s/%s", stage, font->widths) >= (int)sizeof path ||
+        bad = snprintf(path, sizeof path, "%s/%s", stage, PROMPT_FONT_WIDTHS) >= (int)sizeof path ||
               write(path, widths, sizeof widths);
-    free(cropped);
     free(atlas);
     return bad ? -1 : 0;
 }
 
-int inst_images_export_archive_fonts(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
+int inst_images_export_prompt_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
 {
     if (!stage || !rom || !write) {
         errno = EINVAL;
         return -1;
     }
-    if (export_archive_font(stage, rom, size, write, &k_menu_font)) return -1;
-    return export_archive_font(stage, rom, size, write, &k_prompt_font);
+    return export_archive_prompt_font(stage, rom, size, write);
 }
 
 int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
@@ -800,7 +713,7 @@ int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, 
         bad = snprintf(path, sizeof path, "%s/rock_inset.png", dir) >= (int)sizeof path ||
               write_rgba(path, iw, ih, inset, write);
     if (!bad)
-        bad = inst_images_export_archive_fonts(stage, rom, size, write);
+        bad = inst_images_export_prompt_font(stage, rom, size, write);
     free(lifted);
     free(splash);
     free(rock);
@@ -901,8 +814,12 @@ int inst_images_export_font(const char *stage, const uint8_t *world, size_t size
         return -1;
     }
     if (make_dir(data_dir)) return -1;
-    if (snprintf(path, sizeof path, "%s/hud_font.png", dir) >= (int)sizeof path ||
-        snprintf(widths_path, sizeof widths_path, "%s/" INST_IMAGES_HUD_FONT_WIDTHS, stage) >= (int)sizeof widths_path) {
+    char hud_path[4096], hud_widths_path[4096];
+    if (snprintf(path, sizeof path, "%s/font.png", dir) >= (int)sizeof path ||
+        snprintf(widths_path, sizeof widths_path, "%s/" INST_IMAGES_FONT_WIDTHS, stage) >= (int)sizeof widths_path ||
+        snprintf(hud_path, sizeof hud_path, "%s/hud_font.png", dir) >= (int)sizeof hud_path ||
+        snprintf(hud_widths_path, sizeof hud_widths_path, "%s/" INST_IMAGES_HUD_FONT_WIDTHS, stage) >=
+            (int)sizeof hud_widths_path) {
         errno = ENAMETOOLONG;
         return -1;
     }
@@ -963,6 +880,9 @@ int inst_images_export_font(const char *stage, const uint8_t *world, size_t size
         free(owned);
         if (!result) result = write_rgba(path, (uint32_t)width, (uint32_t)height, atlas, write);
         if (!result && write(widths_path, widths, sizeof widths)) result = -1;
+        /* The HUD banner font is the same sprite 2 and keeps its own pack paths. */
+        if (!result) result = write_rgba(hud_path, (uint32_t)width, (uint32_t)height, atlas, write);
+        if (!result && write(hud_widths_path, widths, sizeof widths)) result = -1;
         free(atlas);
         return result;
     }

@@ -1972,18 +1972,30 @@ void Camera_DrawViewportBorder(GameplayCamera *racer) {
     y = ((GameplayCamera *)entity)->viewTop;
     width = ((GameplayCamera *)entity)->viewWidth;
     height = ((GameplayCamera *)entity)->viewHeight;
-    HUD_BORDER_BEGIN(HUD_ANCHOR_TOP);
-    Hud_Fill(x, y, x + width, y + 1, 0, 0, 0, 255);
-    HUD_BORDER_END();
-    HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM);
-    Hud_Fill(x, y + height - 1, x + width, y + height, 0, 0, 0, 255);
-    HUD_BORDER_END();
-    HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT);
-    Hud_Fill(x, y, x + 1, y + height, 0, 0, 0, 255);
-    HUD_BORDER_END();
-    HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT);
-    Hud_Fill(x + width - 1, y, x + width + 1, y + height, 0, 0, 0, 255);
-    HUD_BORDER_END();
+    /* The border is the divider between neighbouring views. An edge that lies on the edge of the surface has no
+     * neighbour, and a black line there is a strip along the picture, so only an inner edge is drawn. */
+    const f32 surfaceW = (f32)g_hudReferenceViewportWidth;
+    const f32 surfaceH = (f32)g_hudReferenceViewportHeight;
+    if (y > 0.0f) {
+        HUD_BORDER_BEGIN(HUD_ANCHOR_TOP);
+        Hud_Fill(x, y, x + width, y + 1, 0, 0, 0, 255);
+        HUD_BORDER_END();
+    }
+    if (y + height < surfaceH) {
+        HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM);
+        Hud_Fill(x, y + height - 1, x + width, y + height, 0, 0, 0, 255);
+        HUD_BORDER_END();
+    }
+    if (x > 0.0f) {
+        HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT);
+        Hud_Fill(x, y, x + 1, y + height, 0, 0, 0, 255);
+        HUD_BORDER_END();
+    }
+    if (x + width < surfaceW) {
+        HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT);
+        Hud_Fill(x + width - 1, y, x + width + 1, y + height, 0, 0, 0, 255);
+        HUD_BORDER_END();
+    }
 }
 
 /* Posts a text as on-screen messages, one per line: when Cinema_IsSequenceActive reports it, the messages already in

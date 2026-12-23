@@ -38,7 +38,6 @@ static const char *const k_spatial_values[] = {"off", "hrtf", "surround", nullpt
 static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "INTERFACE"};
 static const char *const k_game_tabs[] = {"MATCH", "GENERAL", "N64"};
 
-#define LABEL(text) {.kind = OPT_ROW_LABEL, .caption = (text), .section = -1}
 #define OPT_TOGGLE(text, name) {.kind = OPT_ROW_TOGGLE, .caption = (text), .cvar = (name), .labels = k_onoff, .section = -1}
 #define OPT_RANGE(text, name, lo, hi, by) \
     {.kind = OPT_ROW_RANGE, .caption = (text), .cvar = (name), .min = (lo), .max = (hi), .step = (by), .section = -1}
@@ -82,10 +81,10 @@ static const OptRow k_popup_rows[] = {
     BACK,
 };
 static const OptRow k_cheat_rows[] = {
-    CHEAT("CHEAT ONE", 0),
-    CHEAT("CHEAT TWO", 1),
-    CHEAT("CHEAT THREE", 2),
-    CHEAT("CHEAT FOUR", 3),
+    CHEAT("ALL WEAPONS:", 0),
+    CHEAT("UNLIMITED AMMO:", 1),
+    CHEAT("ALL CHARACTERS:", 2),
+    CHEAT("EXTRA MODES:", 3),
     BACK,
 };
 static const OptRow k_options_rows[] = {
@@ -163,18 +162,12 @@ static const OptRow k_sound_output_rows[] = {
     BACK,
 };
 static const OptRow k_cheats_rows[] = {
-    CHEAT("CHEAT ONE", 0),
-    CHEAT("CHEAT TWO", 1),
-    CHEAT("CHEAT THREE", 2),
-    CHEAT("CHEAT FOUR", 3),
+    CHEAT("ALL WEAPONS:", 0),
+    CHEAT("UNLIMITED AMMO:", 1),
+    CHEAT("ALL CHARACTERS:", 2),
+    CHEAT("EXTRA MODES:", 3),
     OPT_TOGGLE("ENABLE ALL CHEATS:", "g_enableAllCheats"),
     OPT_TOGGLE("ENABLE ALL UNLOCKS:", "g_enableAllUnlocks"),
-    LINK("CREDITS", 20033),
-    BACK,
-};
-static const OptRow k_credits_rows[] = {
-    LABEL("MONKEYWARS"),
-    LABEL("BUILT ON MOTECH"),
     BACK,
 };
 
@@ -197,7 +190,6 @@ static const OptPage k_pages[] = {
     PAGE(20029, "Sound apply confirmation", 260.0f, k_popup_rows),
     PAGE(20030, "Apply changes confirmation", 260.0f, k_popup_rows),
     PAGE(20032, "Cheats", 260.0f, k_cheats_rows),
-    PAGE(20033, "Credits", 220.0f, k_credits_rows),
     PAGE(20034, "Audio output", 280.0f, k_sound_output_rows),
 };
 

@@ -11,6 +11,7 @@
 #include "CAMERA/CAMERA_VIEW.H"
 #include "RENDER/NATIVE_EFFECT.H"
 #include "RENDER/EFFECT_MATERIAL.H"
+#include "RENDER/EFFECT_UV.H"
 #include "PORT/GAME_FAIL.H"
 #include "motech/status.h"
 #include "renderer/r_model.h"
@@ -36,8 +37,8 @@ static struct {
     float matrix[16];
     uint32_t width;
     uint32_t height;
-    float scale_s;
-    float scale_t;
+    uint32_t scale_s; /* u0.16 gSPTexture scale, 65536 is one */
+    uint32_t scale_t;
 } s_effect;
 
 static R_Vertex *s_vertices;
@@ -76,8 +77,8 @@ void Effect_Begin(void) {
     s_effect.material = EFFECT_MATERIAL_NONE;
     s_effect.width = 1;
     s_effect.height = 1;
-    s_effect.scale_s = 1.0f;
-    s_effect.scale_t = 1.0f;
+    s_effect.scale_s = 65536u;
+    s_effect.scale_t = 65536u;
     s_effect.matrix[0] = s_effect.matrix[5] = s_effect.matrix[10] = s_effect.matrix[15] = 1.0f;
 }
 
@@ -176,16 +177,14 @@ void Effect_SetIntensity(const uint8_t *texels, uint32_t width, uint32_t height)
  * @param palette_key Palette key, 0 for a texture without a palette.
  * @param wrapS Wrap bits of s.
  * @param wrapT Wrap bits of t.
- * @param tileS Tile width the vertex s coordinates are measured on, 0 for the image width.
- * @param tileT Tile height the vertex t coordinates are measured on, 0 for the image height.
+ * @param scaleS The gSPTexture scale of s, u0.16 with 65536 as one, that the game sends with the texture.
+ * @param scaleT The gSPTexture scale of t.
  */
 void Effect_SetTextureKeys(uint64_t frame_key, uint64_t palette_key, unsigned int wrapS, unsigned int wrapT,
-                           unsigned int tileS, unsigned int tileT) {
+                           unsigned int scaleS, unsigned int scaleT) {
     s_effect.material = Effect_MaterialTexture(frame_key, palette_key, wrapS, wrapT, &s_effect.width, &s_effect.height);
-    if (tileS != 0)
-        s_effect.width = tileS;
-    if (tileT != 0)
-        s_effect.height = tileT;
+    s_effect.scale_s = scaleS;
+    s_effect.scale_t = scaleT;
 }
 
 /**
@@ -194,8 +193,8 @@ void Effect_SetTextureKeys(uint64_t frame_key, uint64_t palette_key, unsigned in
  * @param scaleT Factor in t, 65536 is one.
  */
 void Effect_SetUvScale(unsigned int scaleS, unsigned int scaleT) {
-    s_effect.scale_s = (float)scaleS / 65536.0f;
-    s_effect.scale_t = (float)scaleT / 65536.0f;
+    s_effect.scale_s = scaleS;
+    s_effect.scale_t = scaleT;
 }
 
 /**
@@ -220,8 +219,8 @@ static void convert(const void *record, const float *matrix, R_Vertex *out) {
         for (int k = 0; k < 4; ++k)
             out->color[k] = (float)s_effect.model.prim[k] / 255.0f;
     }
-    out->uv[0] = (float)v.s / 32.0f * s_effect.scale_s / (float)s_effect.width;
-    out->uv[1] = (float)v.t / 32.0f * s_effect.scale_t / (float)s_effect.height;
+    out->uv[0] = Effect_UvCoord(v.s, s_effect.scale_s, s_effect.width);
+    out->uv[1] = Effect_UvCoord(v.t, s_effect.scale_t, s_effect.height);
 }
 
 /**

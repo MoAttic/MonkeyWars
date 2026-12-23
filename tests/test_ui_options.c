@@ -53,7 +53,7 @@ static const OptRow *row_named(int owner, const char *caption, int *id) {
 }
 
 int main(void) {
-    static const int owners[] = {4, 6, 13, 28, 20001, 20002, 20005, 20007, 20028, 20029, 20030, 20032, 20033, 20034};
+    static const int owners[] = {4, 6, 13, 28, 20001, 20002, 20005, 20007, 20028, 20029, 20030, 20032, 20034};
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     char text[OPT_VALUE_BYTES];
     int id = 0, focus = 0;
@@ -78,8 +78,8 @@ int main(void) {
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
 
     UI_ScreensOptions();
-    Test_Check(s_registered == 14, "fourteen options screens register");
-    for (int i = 0; i < 14; ++i) {
+    Test_Check(s_registered == 13, "thirteen options screens register");
+    for (int i = 0; i < 13; ++i) {
         const OptPage *page = Options_PageFind(owners[i]);
         Test_Check(page && s_defs[i].owner == owners[i], "each owner has a page and a screen");
         Test_Check(s_defs[i].backdrop == UI_BACKDROP_ROCK && s_defs[i].layer == UI_LAYER_MENU,
@@ -206,7 +206,7 @@ int main(void) {
                "an unmade choice reads unset");
 
     /* Cheats go through the hooks, links open their screen, back closes through a save. */
-    row_named(28, "CHEAT TWO", &id);
+    row_named(28, "UNLIMITED AMMO:", &id);
     Test_Check(G_MenuOptionsAction(28, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0}) == MOTECH_OK && s_cheats[1] == 1,
                "a cheat turns on");
     row_named(20001, "VIDEO OPTIONS", &id);

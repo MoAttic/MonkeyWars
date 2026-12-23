@@ -12,12 +12,6 @@
 #define g_profileSlotIndices ProfilePlayerBytes()
 extern s32 Achieve_CountEarnedAchievements(s32);
 
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-#define CREDITS_LINES g_creditsLocalizedLines[g_languageIndex]
-#else
-#define CREDITS_LINES g_creditsLocalizedLines[0]
-#endif
-
 enum { PROFILE_SLOTS = 4, PROFILE_STRIDE = 400, TOTAL_ALL = 40, CODE_BUTTONS = 0x433 };
 
 /* The settings bit of each cheat, and the achievements that unlock it. */
@@ -83,14 +77,4 @@ int Cheat_Poll(void) {
 
 void Cheat_Reset(void) {
     s_coded = 0;
-}
-
-const char *Credits_Line(int i) {
-    char *text;
-
-    if (i < 0) {
-        return 0;
-    }
-    text = ((char *)(((__typeof__(CREDITS_LINES) *)(CREDITS_LINES))[i]));
-    return text;
 }

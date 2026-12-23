@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "../../../tests/test_check.h"
+#include "../../../tests/test_matrix.h"
 #include "../ui_assets.h"
 #include "../ui_scene.h"
 #include "../ui_text.h"
@@ -321,6 +322,55 @@ static void check_panels_centred(const MwuiTheme *theme, const UI_Assets *assets
                        near((root.y0 + root.y1) * 0.5f, 0.5f, 1e-3f) &&
                        (root.x1 - root.x0) * tw <= theme->spacing.panel_max_w * scale + 0.5f,
                    "a root panel is centred in both axes at its own size");
+    }
+    UI_SceneClearAll();
+}
+
+/**
+ * Checks the uniform aspect of the menu at every size of the shared matrix and at the ultrawide, super ultrawide, square
+ * and portrait shapes: the panel keeps one pixel size per design unit on both axes whatever the window shape, stands
+ * centred, and the rock wallpaper covers the whole window with one uniform zoom.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_uniform_aspect(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const TestMatrixSize extra[] = {{2560, 1080, "21:9"}, {3840, 1080, "32:9"}, {1080, 1080, "1:1"},
+                                           {800, 1280, "800x1280"}};
+    const uint8_t *rock_px = UI_AssetsRock(assets)->rgba;
+    static const MwuiNode root_panel = {.kind = MWUI_PANEL, .id = 70, MWUI_CHILDREN(g_pair_rows)};
+    float base_w = 0.0f, base_h = 0.0f;
+    const size_t total = TEST_MATRIX_SIZE_COUNT + sizeof extra / sizeof extra[0];
+    for (size_t k = 0; k < total; ++k) {
+        const TestMatrixSize *size = k < TEST_MATRIX_SIZE_COUNT ? &test_matrix_sizes[k] : &extra[k - TEST_MATRIX_SIZE_COUNT];
+        const float tw = (float)size->width, th = (float)size->height;
+        const float scale = fminf(tw / theme->design_w, th / theme->design_h);
+        const UI_Scene free_scene = {.root = &root_panel, .theme = theme, .design_w = theme->design_w,
+                                     .design_h = theme->design_h, .text = words, .backdrop = UI_BACKDROP_ROCK};
+        UI_SceneClearAll();
+        Test_Check(open_scene(UI_LAYER_MENU, &free_scene), "a rock scene with a root panel sets");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the menu draws at every matrix size");
+        UI_SceneRow panel;
+        Test_Check(row_of(UI_LAYER_MENU, 70, &panel), "the panel is listed");
+        const float pw = (panel.x1 - panel.x0) * tw / scale, ph = (panel.y1 - panel.y0) * th / scale;
+        if (k == 0) {
+            base_w = pw;
+            base_h = ph;
+        }
+        Test_Check(near(pw, base_w, base_w * 2e-3f) && near(ph, base_h, base_h * 2e-3f),
+                   "the panel is the same size in design units on both axes at every window shape");
+        Test_Check(near((panel.x0 + panel.x1) * 0.5f, 0.5f, 1e-3f) && near((panel.y0 + panel.y1) * 0.5f, 0.5f, 1e-3f),
+                   "the panel stands in the centre of the window");
+        const Draw *rock = nullptr;
+        for (int i = 0; i < rec.count && i < MAX_DRAWS && !rock; ++i)
+            rock = rec.log[i].pixels == rock_px ? &rec.log[i] : nullptr;
+        Test_Check(rock && near(rock->dst.x, 0.0f, 1e-3f) && near(rock->dst.y, 0.0f, 1e-3f) &&
+                       near(rock->dst.w, tw, tw * 1e-5f) && near(rock->dst.h, th, th * 1e-5f),
+                   "the rock fills the window edge to edge");
+        Test_Check(rock && near(rock->dst.w / rock->src.w, rock->dst.h / rock->src.h, rock->dst.w / rock->src.w * 1e-3f),
+                   "the rock zooms with one uniform scale on both axes");
     }
     UI_SceneClearAll();
 }
@@ -959,6 +1009,7 @@ int main(void)
     UI_SceneClearAll();
 
     check_panels_centred(theme, assets, &api);
+    check_uniform_aspect(theme, assets, &api);
     check_wallpapers(theme, assets, &api, &scene);
     check_lifecycle(theme, assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
     check_fade(theme, assets, &api, &scene);

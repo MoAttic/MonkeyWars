@@ -1,6 +1,7 @@
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/BOOT_MODES.H"
 #include "PORT/GAME_AUDIO.H"
+#include "ONSCRN/HUD_DRAW.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RENDERCOUNTERS.H"
 #include <stddef.h>
@@ -117,7 +118,8 @@ void Session_DrawIntroBackdrop(void) {
     height = 0;
     OnScreen_GetImageDimensions(BOOT_IMAGE_FIRST_LOGO, 0, &width, &height);
     if ((width != 0) && (height != 0)) {
-        OnScreen_DrawSpriteResource(BOOT_IMAGE_FIRST_LOGO, 0, 0, 0, (f32)g_hudReferenceViewportWidth / (f32)width, (f32)g_hudReferenceViewportHeight / (f32)height, 1, (0xffffff00u | (u8)(250)));
+        /* The picture fills its contain frame of its own aspect, so the square pixel width factor of the frame is divided out. */
+        OnScreen_DrawSpriteResource(BOOT_IMAGE_FIRST_LOGO, 0, 0, 0, (f32)g_hudReferenceViewportWidth / (f32)width / Hud_TextAspectScale(),(f32)g_hudReferenceViewportHeight / (f32)height, 1, (0xffffff00u | (u8)(250)));
     }
 }
 

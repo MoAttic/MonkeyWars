@@ -64,7 +64,6 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 20029:
     case 20030:
     case 20032:
-    case 20033:
     case 20034:
         return G_MenuOptionsAction(owner, action);
     case EXPANSIONS_SCREEN_OWNER:

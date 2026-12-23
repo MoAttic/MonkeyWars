@@ -118,11 +118,11 @@ void Effect_SetIntensity(const uint8_t *texels, uint32_t width, uint32_t height)
  * @param palette_key Palette key, 0 for a texture without a palette.
  * @param wrapS Wrap bits of s, 1 mirror, 2 clamp.
  * @param wrapT Wrap bits of t, 1 mirror, 2 clamp.
- * @param tileS Tile width in texels that the vertex s coordinates are measured on, 0 for the image width.
- * @param tileT Tile height in texels that the vertex t coordinates are measured on, 0 for the image height.
+ * @param scaleS The gSPTexture scale of s that multiplies the vertex coordinates, u0.16 with 65536 as one.
+ * @param scaleT The gSPTexture scale of t.
  */
 void Effect_SetTextureKeys(uint64_t frame_key, uint64_t palette_key, unsigned int wrapS, unsigned int wrapT,
-                           unsigned int tileS, unsigned int tileT);
+                           unsigned int scaleS, unsigned int scaleT);
 
 /**
  * Sets a factor applied to the vertex texture coordinates of the following draws.

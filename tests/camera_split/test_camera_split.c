@@ -74,7 +74,11 @@ static void layout(int count, const int *enabled, int transition, int twoPlayerP
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     for (i = 0; i < 4; i++) g_gameSettings.slots[i].enabled = enabled ? (u8)enabled[i] : 0;
     g_gameSettings.counters.transitionActive = transition;
-    g_gameSettings.twoPlayerScreenPreference = (u8)twoPlayerPref;
+    /* g_twoPlayerLayout is the one store of the choice: 0 side by side columns, 1 stacked rows. */
+    if (motech_cvar_set(motech_engine_cvars(engine), "g_twoPlayerLayout", twoPlayerPref ? "0" : "1") != MOTECH_OK) {
+        printf("FAIL: g_twoPlayerLayout refused\n");
+        failures++;
+    }
     arena.state.active.count = count;
     SET_LINK(arena.state.active.head, &arena.cams[0]);
     for (i = 0; i + 1 < count; i++) SET_LINK(arena.cams[i].next, &arena.cams[i + 1]);

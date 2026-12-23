@@ -378,6 +378,51 @@ static void check_uniform_aspect(const MwuiTheme *theme, const UI_Assets *assets
 }
 
 /**
+ * Checks that every glyph of the menu words keeps the square pixel of its atlas at every window shape, from the super
+ * ultrawide to the portrait strip and the very large target: one horizontal and one vertical scale, equal, and the glyph
+ * height the same share of the window height whatever the width.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_square_pixels(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const float sizes[8][2] = {{1920, 1080}, {2560, 1080}, {3840, 1080}, {1080, 1080},
+                                      {1337, 777},  {419, 1999},  {20000, 10984}, {1024, 768}};
+    static const MwuiNode root_panel = {.kind = MWUI_PANEL, .id = 70, MWUI_CHILDREN(g_pair_rows)};
+    const uint8_t *font_px = UI_AssetsFont(assets)->atlas->rgba;
+    float base_h = 0.0f;
+    for (int s = 0; s < 8; ++s) {
+        const float tw = sizes[s][0], th = sizes[s][1];
+        const UI_Scene scene = {.root = &root_panel, .theme = theme, .design_w = theme->design_w,
+                                .design_h = theme->design_h, .text = words, .backdrop = UI_BACKDROP_ROCK};
+        UI_SceneClearAll();
+        Test_Check(open_scene(UI_LAYER_MENU, &scene), "a menu scene sets");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the menu draws");
+        int glyphs = 0;
+        for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+            if (rec.log[i].pixels != font_px || rec.log[i].src.w <= 0.0f)
+                continue;
+            ++glyphs;
+            const float across = rec.log[i].dst.w / rec.log[i].src.w, down = rec.log[i].dst.h / rec.log[i].src.h;
+            Test_Check(near(across, down, down * 1e-3f), "a glyph has the same scale across and down");
+        }
+        Test_Check(glyphs > 0, "the menu words are drawn through the font atlas");
+        const float scale = fminf(tw / theme->design_w, th / theme->design_h);
+        UI_SceneRow panel;
+        Test_Check(row_of(UI_LAYER_MENU, 70, &panel), "the panel is listed");
+        const float panel_w = (panel.x1 - panel.x0) * tw, panel_h = (panel.y1 - panel.y0) * th;
+        if (s == 0)
+            base_h = panel_h / scale;
+        Test_Check(near(panel_h / scale, base_h, base_h * 2e-3f), "the panel is as tall in design units at every shape");
+        Test_Check(panel_w <= tw + 0.5f && panel_w <= theme->spacing.panel_max_w * scale + 0.5f,
+                   "the panel width never follows the window width");
+    }
+    UI_SceneClearAll();
+}
+
+/**
  * Checks that every backdrop covers the target and the rock leaves no pixel uncovered at three window shapes.
  * @param theme the theme
  * @param assets the assets
@@ -1019,6 +1064,7 @@ int main(void)
 
     check_panels_centred(theme, assets, &api);
     check_uniform_aspect(theme, assets, &api);
+    check_square_pixels(theme, assets, &api);
     check_wallpapers(theme, assets, &api, &scene);
     check_lifecycle(theme, assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
     check_fade(theme, assets, &api, &scene);

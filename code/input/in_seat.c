@@ -14,6 +14,7 @@ enum { FACES = 4 };
 
 typedef struct Seat {
     MoTechPromptFamily family;
+    MoTechPromptFamily pad_family; /* the family of the pad the seat plays on, the keyboard family for none */
     MoTechSeatLayout layout;
     bool reported; /* the tuning failure of the seat was logged */
 } Seat;
@@ -71,6 +72,7 @@ int IN_SeatBind(int seat, SDL_Gamepad *pad)
         return status;
     }
     seats[seat] = (Seat){.family = family,
+                         .pad_family = family,
                          .layout = family == MOTECH_PROMPT_NINTENDO ? MOTECH_SEAT_EAST_CONFIRM : MOTECH_SEAT_SOUTH_CONFIRM};
     IN_Log(MOTECH_LOG_INFO, "seat %d shows %s prompts and confirms on the %s button", seat + 1,
            motech_prompt_family_name(family), seats[seat].layout == MOTECH_SEAT_EAST_CONFIRM ? "east" : "south");
@@ -84,7 +86,29 @@ int IN_SeatBind(int seat, SDL_Gamepad *pad)
 void IN_SeatUnbind(int seat)
 {
     if (seat_ok(seat))
-        seats[seat] = (Seat){.family = MOTECH_PROMPT_KEYBOARD, .layout = MOTECH_SEAT_SOUTH_CONFIRM};
+        seats[seat] = (Seat){.family = MOTECH_PROMPT_KEYBOARD,
+                             .pad_family = MOTECH_PROMPT_KEYBOARD,
+                             .layout = MOTECH_SEAT_SOUTH_CONFIRM};
+}
+
+/**
+ * Shows the keyboard family on a seat because keyboard or mouse input arrived for it.
+ * @param seat Zero based seat 0 to 3. A seat out of range is ignored.
+ */
+void IN_SeatInputKeyboard(int seat)
+{
+    if (seat_ok(seat))
+        seats[seat].family = MOTECH_PROMPT_KEYBOARD;
+}
+
+/**
+ * Shows the family of the pad of a seat because pad input arrived for it.
+ * @param seat Zero based seat 0 to 3. A seat out of range is ignored.
+ */
+void IN_SeatInputPad(int seat)
+{
+    if (seat_ok(seat))
+        seats[seat].family = seats[seat].pad_family;
 }
 
 /**
@@ -98,6 +122,17 @@ MoTechPromptFamily IN_SeatFamily(int seat)
 }
 
 /**
+ * Gives the prompt family of the pad a seat plays on, whatever device the seat touched last.
+ * @param seat Zero based seat.
+ * @return The family of the pad, MOTECH_PROMPT_KEYBOARD for a seat with no pad, or MOTECH_PROMPT_FAMILY_COUNT for a seat
+ * out of range.
+ */
+MoTechPromptFamily IN_SeatPadFamily(int seat)
+{
+    return seat_ok(seat) ? seats[seat].pad_family : MOTECH_PROMPT_FAMILY_COUNT;
+}
+
+/**
  * Sets the prompt family of a seat.
  * @param seat Zero based seat.
  * @param family A family below MOTECH_PROMPT_FAMILY_COUNT.
@@ -108,6 +143,7 @@ int IN_SeatFamilySet(int seat, MoTechPromptFamily family)
     if (!seat_ok(seat) || (int)family < 0 || family >= MOTECH_PROMPT_FAMILY_COUNT)
         return MOTECH_ERR_INVALID;
     seats[seat].family = family;
+    seats[seat].pad_family = family;
     return MOTECH_OK;
 }
 

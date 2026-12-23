@@ -142,7 +142,7 @@ static const char *device_text(int seat)
     char *text = slot();
     if (!((IN_PadPresence() >> seat) & 1))
         return "NOT CONNECTED";
-    const char *family = motech_prompt_family_name(IN_SeatFamily(seat));
+    const char *family = motech_prompt_family_name(IN_SeatPadFamily(seat));
     size_t used = (size_t)snprintf(text, TEXT_BYTES, "CONNECTED ");
     for (size_t i = 0; family && family[i] && used + 1 < TEXT_BYTES; ++i)
         text[used++] = (char)toupper((unsigned char)family[i]);
@@ -300,7 +300,9 @@ static const MwuiNode options_rows[] = {
     {.kind = MWUI_CHOICE, .id = PLAYERS_ID_ROW_FIRST + 9, .text_key = "options.row.9", .value_key = "options.value.9"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BACK, .text_key = "players.back"},
 };
-static const MwuiNode options_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(options_rows)};
+/* The page is as wide as its longest slider label asks, so every label draws at the one row text size. A label that does
+ * not fit its row would shrink to fit, and the rows would read at two sizes. */
+static const MwuiNode options_root = {.kind = MWUI_PANEL, .min_w = PLAYERS_OPTIONS_PANEL_W, MWUI_CHILDREN(options_rows)};
 
 /* The list pages are built per open: a page lists only the targets it has and greys the rest. */
 static MwuiNode list_nodes[LIST_NODES];

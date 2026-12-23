@@ -44,12 +44,33 @@ void IN_SeatUnbind(int seat);
 MoTechPromptFamily IN_SeatFamily(int seat);
 
 /**
+ * Gives the prompt family of the pad a seat plays on, whatever device the seat touched last.
+ * @param seat Zero based seat.
+ * @return The family of the pad, MOTECH_PROMPT_KEYBOARD for a seat with no pad, or MOTECH_PROMPT_FAMILY_COUNT for a seat
+ * out of range.
+ */
+MoTechPromptFamily IN_SeatPadFamily(int seat);
+
+/**
  * Sets the prompt family of a seat, for a seat that plays on the keyboard or a scripted pad.
  * @param seat Zero based seat.
  * @param family A family below MOTECH_PROMPT_FAMILY_COUNT.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID with no change for a seat or a family out of range.
  */
 int IN_SeatFamilySet(int seat, MoTechPromptFamily family);
+
+/**
+ * Shows the keyboard family on a seat because keyboard or mouse input arrived for it. The family of the pad the seat plays
+ * on is kept, so IN_SeatInputPad brings it back.
+ * @param seat Zero based seat. A seat out of range is ignored.
+ */
+void IN_SeatInputKeyboard(int seat);
+
+/**
+ * Shows the family of the pad of a seat because pad input arrived for it. A seat with no pad stays as it is.
+ * @param seat Zero based seat. A seat out of range is ignored.
+ */
+void IN_SeatInputPad(int seat);
 
 /**
  * Gives the confirm layout of a seat.

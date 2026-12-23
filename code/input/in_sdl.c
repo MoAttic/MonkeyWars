@@ -103,6 +103,8 @@ static void emit_button(uint32_t device, uint32_t code, bool down)
  */
 static void emit_pad(int player, int index, bool down)
 {
+    if (down)
+        IN_SeatInputPad(player);
     emit_button(MOTECH_DEVICE_GAMEPAD, IN_CODE_PAD(player, index), down);
     emit_button(MOTECH_DEVICE_GAMEPAD, IN_CODE_PAD(IN_PAD_MENU_OWNER, IN_SeatMenuIndex(IN_SeatLayout(player), index)), down);
 }
@@ -276,6 +278,8 @@ void IN_SdlEvent(const SDL_Event *event)
     case SDL_EVENT_KEY_UP: {
         if (event->key.repeat)
             return;
+        if (event->key.down)
+            IN_SeatInputKeyboard(0); /* any key, bound or not, is the keyboard speaking */
         const uint32_t code = IN_KeymapKeyCode((int)event->key.scancode);
         if (code)
             emit_button(MOTECH_DEVICE_KEYBOARD, code, event->key.down);
@@ -285,6 +289,8 @@ void IN_SdlEvent(const SDL_Event *event)
     }
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP: {
+        if (event->button.down)
+            IN_SeatInputKeyboard(0);
         const uint32_t code = IN_KeymapMouseCode(event->button.button);
         if (code)
             emit_button(MOTECH_DEVICE_MOUSE, code, event->button.down);
@@ -292,10 +298,12 @@ void IN_SdlEvent(const SDL_Event *event)
     }
     case SDL_EVENT_MOUSE_MOTION: {
         const MoTechInputEvent motion = {.type = MOTECH_INPUT_MOTION, .device = MOTECH_DEVICE_MOUSE, .dx = event->motion.xrel, .dy = event->motion.yrel};
+        IN_SeatInputKeyboard(0);
         (void)queue(&motion);
         return;
     }
     case SDL_EVENT_MOUSE_WHEEL: {
+        IN_SeatInputKeyboard(0);
         const uint32_t code = event->wheel.y > 0 ? IN_CODE_WHEEL_UP : IN_CODE_WHEEL_DOWN;
         const int notches = (int)lroundf(fabsf(event->wheel.y));
         for (int i = 0; i < notches; ++i) {

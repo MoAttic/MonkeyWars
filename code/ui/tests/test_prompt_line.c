@@ -5,6 +5,7 @@
 #include "input/in_keymap.h"
 #include "input/in_life.h"
 #include "input/in_plugin.h"
+#include "input/in_sdl.h"
 #include "input/in_seat.h"
 #include "input/tests/in_test_support.h"
 #include "motech/engine.h"
@@ -81,6 +82,24 @@ static void test_pad_families_and_layouts(void) {
     expect_line("PRESS THE 'F5' KEY", MOTECH_OK, "unplugging the pad returns the line to the keyboard bind");
 }
 
+/* A pad is connected and Player 1 then touches the keyboard or the mouse: the line names the confirm key, the pad prompt
+ * returns when the pad is touched again. */
+static void test_line_follows_the_last_device(void) {
+    bind_only("f5");
+    check(IN_SeatFamilySet(0, MOTECH_PROMPT_XBOX) == MOTECH_OK, "Player 1 has an Xbox pad");
+    expect_line("PRESS THE 'A' BUTTON", MOTECH_OK, "a connected pad names its button before any key");
+    InTest_Key(SDL_SCANCODE_DOWN, true);
+    expect_line("PRESS THE 'F5' KEY", MOTECH_OK, "a key press brings the confirm key back over the pad button");
+    IN_SeatInputPad(0);
+    expect_line("PRESS THE 'A' BUTTON", MOTECH_OK, "pad input brings the pad button back");
+    SDL_Event motion = {0};
+    motion.type = SDL_EVENT_MOUSE_MOTION;
+    motion.motion.xrel = 2.0f;
+    IN_SdlEvent(&motion);
+    expect_line("PRESS THE 'F5' KEY", MOTECH_OK, "mouse motion brings the confirm key back over the pad button");
+    IN_SeatUnbind(0);
+}
+
 static void test_refusals(void) {
     char tiny[4];
     check(prompt_press_confirm(nullptr, 8) == MOTECH_ERR_INVALID && prompt_press_confirm(tiny, 0) == MOTECH_ERR_INVALID &&
@@ -97,6 +116,7 @@ int main(void) {
     check(motech_engine_register_plugin(InTest_Engine(), &info) == MOTECH_OK, "the input plugin registers");
     test_keyboard_rebinds_live();
     test_pad_families_and_layouts();
+    test_line_follows_the_last_device();
     test_refusals();
     IN_Shutdown();
     InTest_Destroy();

@@ -50,6 +50,9 @@ enum { PLAYERS_MAX_ROWS = 8 };
 /** Options rows of the Player Options page, in display order. */
 enum { PLAYERS_OPTION_ROWS = 10 };
 
+/** The width of the Player Options page in design units: the room its longest slider label, its level and its track ask. */
+#define PLAYERS_OPTIONS_PANEL_W 250.0f
+
 /** What Players_OptionTune names for the confirm button row, which edits the confirm layout of the seat and no cvar. */
 enum { PLAYERS_OPTION_LAYOUT = -2 };
 

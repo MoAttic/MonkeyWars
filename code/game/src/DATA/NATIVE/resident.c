@@ -2,6 +2,7 @@
 /* Resident values from the US revision 1 data segment. */
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MEMORY_STREAM_BUFFER.H"
+#include "COMMON/OUTPUT.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
 #include "RESMGR/STATEPAIR.H"
 
@@ -97,7 +98,9 @@ f32 g_collisionPreservedSlideFractionBase = 1.0f;
 f32 g_collisionBlendedSlideDampingBase = 1.0f;
 f32 g_collisionBlendedSlideFractionBase = 1.0f;
 f32 g_collisionSurfaceGravityScale = 10.2399998f;
-f32 g_collisionSlackThresholdFactors_de = 10.2399998f;
+f32 g_collisionSlackThresholdFactors_de[3] = {
+    10.2399998f, 1.0f, 10.2399998f,
+};
 float g_collisionCylinderRangeMargin = 1.02400005f;
 float g_collisionSegmentPolygonSlackFactor = 10.2399998f;
 float g_collisionSegmentDiskSlackFactor = 10.2399998f;

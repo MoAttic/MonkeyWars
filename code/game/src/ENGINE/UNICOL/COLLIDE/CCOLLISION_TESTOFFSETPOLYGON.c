@@ -11,14 +11,6 @@
  * as the ray's nearest hit. Adapted from CCollision_TestSegmentPolygon with its static acceptance helper.
  */
 
-
-
-
-
-
-
-extern f32 g_collisionSlackThresholdFactors_de;
-
 extern s32 CCollision_IntersectFrontPlaneFraction(SurfaceHit *,CVector3 *, CVector3 *, f32 *);
 extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
@@ -32,7 +24,7 @@ static inline s32 accepts(ActorMotion *ray, SurfaceHit *poly) {
         if ((u32)(poly->type - 5) < 2) {
             return 0;
         }
-        if (poly->t * ray->distance < -(g_collisionSlackThreshold * g_collisionSlackThresholdFactors_de)) {
+        if (poly->t * ray->distance < -(g_collisionSlackThreshold * g_collisionSlackThresholdFactors_de[0])) {
             return 0;
         }
     }

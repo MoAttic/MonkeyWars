@@ -14,15 +14,6 @@
  * motion's nearest contact. Adapted from CCollision_TestSegmentPolygon with its static acceptance helper.
  */
 
-
-
-
-
-
-
-extern f32 g_collisionSlackThresholdFactors_de[];
-
-
 extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 
 

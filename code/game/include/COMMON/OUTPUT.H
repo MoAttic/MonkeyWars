@@ -49,6 +49,10 @@ static inline void ActorMotion_StoreNearestSurfaceHit(ActorMotion *motion, const
 
 extern float g_collisionSlackThreshold;
 
+/* The slack factor of an offset polygon, the unit a cylinder test divides by the length of the motion, and the slack
+ * factor of a cylinder. */
+extern f32 g_collisionSlackThresholdFactors_de[3];
+
 extern float g_collisionContactSlackFactor;
 
 extern float g_collisionCylinderRangeMargin;

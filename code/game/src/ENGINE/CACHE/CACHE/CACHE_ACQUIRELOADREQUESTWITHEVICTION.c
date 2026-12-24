@@ -3,7 +3,6 @@
 #include "include_asm.h"
 #include "COMMON/ENTRYRECAT18V3.H"
 extern struct ResMgr g_resourceCacheManager;
-extern IntrusiveList g_resourceRecencyList;
 #include "TEXTURE/CACHE_RECYCLELOADREQUEST.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"

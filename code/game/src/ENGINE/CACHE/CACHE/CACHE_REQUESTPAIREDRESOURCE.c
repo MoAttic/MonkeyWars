@@ -23,7 +23,6 @@
 
 
 
-extern s32 g_resourceRecencyList;
 
 
 

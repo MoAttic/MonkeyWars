@@ -17,6 +17,7 @@ struct ResLink {
     void *nextLink;
     void *prevLink;
 };
+/* The node and request pools with their counters. The lists of both pools are the globals of SYSTEM/LIST.H. */
 struct ResMgr {
     void *nodes;
 #line 22
@@ -25,17 +26,12 @@ struct ResMgr {
     s32 reservedWord8;
     void *links;
 #line 25
-    IntrusiveList entries;
-    IntrusiveList recent;
     s32 enabled0;
     s32 enabled1;
     s32 reservedWord40;
     s32 reservedWord44;
     s32 selected;
     u32 reservedWord4C;
-    IntrusiveList freeLinks;
-    IntrusiveList listBAC;
-    IntrusiveList listBC0;
     s32 reservedWordBD4;
     s32 reservedWordBD8;
     s32 count;

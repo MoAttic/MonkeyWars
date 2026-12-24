@@ -2,7 +2,6 @@ extern void *g_resourceAllocationCandidate;
 #include <stddef.h>
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include <stddef.h>
-#include "COMMON/RESOURCE_CACHE.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LONE/RUNTIME_HEAP.H"
 #include "UTIL/HEAP.H"
@@ -18,10 +17,7 @@ extern void *g_resourceAllocationCandidate;
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
 
-/* The resource manager (RESOURCE_CACHE.H): the counters below are its fields. */
-extern struct ResMgr g_resourceCacheManager;
-
-/* Activates a load request: moves it from the pending to the active list and, when its node is set, looks its key up in the request hash table; an existing request with lower priority is removed from the table and finished, releasing its node's data and node when nothing else holds them, while an existing request with at least the same priority wins and this request's node is released and the request finished, returning the existing one; otherwise, or after replacing, the request is inserted, owns its node and optionally drops the node's pending reference. The hash lookup and node release are the inline forms of Cache_RetainResourceByKey's lookup and Cache_ReleasePendingResourceEntry. */
+/* Finishes a load request: moves it from g_resourceCompletionRequests to the head of g_resourcePendingRequests and, when its node is set, looks its key up in the request hash table; an existing request with lower priority is removed from the table and finished, releasing its node's data and node when nothing else holds them, while an existing request with at least the same priority wins and this request's node is released and the request finished, returning the existing one; otherwise, or after replacing, the request is inserted, owns its node and optionally drops the node's pending reference. The hash lookup and node release are the inline forms of Cache_RetainResourceByKey's lookup and Cache_ReleasePendingResourceEntry. */
 
 
 
@@ -29,7 +25,6 @@ extern struct ResMgr g_resourceCacheManager;
 
 
 
-extern s32 g_resourceRecencyList;
 extern struct { void *value; } g_resourceFreeNodeStack;
 #line 30
 
@@ -79,7 +74,7 @@ ResourceLoadRequest *Cache_FinalizeResourceLoad(s32 unused, ResourceLoadRequest 
     CachedResource *node;
 
     List_RemoveIntrusive(&g_resourceCompletionRequests, request);
-    List_PrependIntrusive((char *)&g_resourceCompletionRequests - (((ptrdiff_t)offsetof(struct ResMgr, listBC0)) - ((ptrdiff_t)offsetof(struct ResMgr, listBAC))), request);
+    List_PrependIntrusive(&g_resourcePendingRequests, request);
     if (((uintptr_t)(request->node))!= 0) {
 #line 76
         find(request->key, &existing);

@@ -35,7 +35,6 @@ extern void Cache_DetachResourceRequest(void *unused0, void *resourceCacheEntry)
 
 extern void Cache_ReleasePendingResourceEntry(s32 unused0, void *entryAddress);
 
-extern s32 g_resourceRecencyList;
 
 
 

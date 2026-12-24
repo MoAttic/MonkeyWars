@@ -24,12 +24,10 @@ extern void *g_resourceFreeNodeStack;
 #line 33
 #include "COMMON/LONE/RUNTIME_HEAP.H"
 #include "UTIL/HEAP.H"
-extern IntrusiveList g_resourceRecencyList;
 extern void *g_resourceAllocationCandidate;
 
 #include "COMMON/ENTRYRECAT18V3.H"
-/* The resource manager record at g_resourceCacheManager: node array, free-slot stack, link records, lists and its lock queue.
- * count (0xBDC) and stamp (0xC20) are the Pool fields used by Cache_AcquirePendingResourceEntry. */
+/* The resource manager record at g_resourceCacheManager: node array, load request array and counters. */
 #include "COMMON/RESOURCE_CACHE.H"
 extern u32 Defs_GetMemorySize(void);
 extern void HashTable_InitializeResourceTable(s32);

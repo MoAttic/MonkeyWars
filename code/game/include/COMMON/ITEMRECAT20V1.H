@@ -25,8 +25,7 @@ _Static_assert(sizeof(ImageTableEntry) == 8, "image table entry record");
 
 
 
-/* Resource node pool: word 0 is the free-node count, word 0x11 the frame stamp;
-   the cache record g_resourceRecencyList sits 0xBCC bytes below. */
+/* The number of free nodes in the resource node pool. */
 extern s32 g_resourceFreeNodeCount;
 
 

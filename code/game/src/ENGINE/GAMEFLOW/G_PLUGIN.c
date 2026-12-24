@@ -16,6 +16,7 @@
 #include "game/g_public.h"
 #include "input/in_look.h"
 #include "input/in_plugin.h"
+#include "motech/engine.h"
 #include "motech/input.h"
 #include "motech/interp.h"
 #include "motech/plugin.h"
@@ -104,6 +105,9 @@ int G_Init(void *self, const MoTechHost *host) {
         return loadStatus;
     }
     Game_ClockBind(hostClock, (void *)host);
+    /* The boot draws random numbers, and the engine reseeds only after this returns. The layers start
+     * from the seed of the run here, and that reseed restarts them from the same seed. */
+    Com_RngReseed(motech_engine_rng_seed(host->engine));
     ItemMenu_RestoreBootMemory();
     Game_Boot(&g_gameSession);
     return MOTECH_OK;

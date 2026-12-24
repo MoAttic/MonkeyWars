@@ -1,6 +1,7 @@
 /* Resident values from the US revision 1 data segment. */
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MEMORY_STREAM_BUFFER.H"
+#include "COMMON/PROFILE_RANK_TITLES.H"
 #include "RESMGR/STATEPAIR.H"
 
 float k_actionFadeStrengthScale = 8.5f;
@@ -10,11 +11,12 @@ f32 g_actorModelViewEffectConstants[2] = {
 };
 float g_defaultMusicGain = 1.0f;
 s32 g_controllerSetupSaved = 0;
-/** The titles of a profile by its medal count, lowest first, as Match_UpdateRankText picks them. */
-void *g_profileRankTitles[20] = {
-    "NOVICE", "NEWCOMER", "GRUNT", "SCOUT", "BRAVE", "TRACKER", "HUNTER",
-    "WARRIOR", "DARKLING", "SEEKER", "ASSASSIN", "BANE", "WARLORD", "DEATHWIND",
-    "CONQUEROR", "MASTER", "TYRANT", "WARSLAVE", "GODHAND", "CHIEFTAIN",
+char *g_profileRankTitles[PROFILE_RANK_COUNT] = {
+    "NOVICE", "NEWCOMER", "GRUNT", "SCOUT",
+    "BRAVE", "TRACKER", "HUNTER", "WARRIOR",
+    "DARKLING", "SEEKER", "ASSASSIN", "BANE",
+    "WARLORD", "DEATHWIND", "CONQUEROR", "MASTER",
+    "TYRANT", "WARSLAVE", "GODHAND", "CHIEFTAIN",
 };
 void *g_toggleListClearLabel = "OFF";
 void *g_toggleListSetLabel = "ON";

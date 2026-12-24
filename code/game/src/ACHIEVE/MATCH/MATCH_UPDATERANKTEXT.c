@@ -2,6 +2,7 @@
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/PLAYERPROFILES.H"
+#include "COMMON/PROFILE_RANK_TITLES.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 
 
@@ -81,9 +82,7 @@ void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
 
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-extern void *g_profileRankTitles[];
-#elif defined(VERSION_EU) || defined(VERSION_EU_X)
+#if defined(VERSION_EU) || defined(VERSION_EU_X)
 extern void *g_profileRank0LocalizedTitles[];
 extern void *g_profileRank1LocalizedTitles[];
 extern void *g_profileRank2LocalizedTitles[];

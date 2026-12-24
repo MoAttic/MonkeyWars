@@ -1322,8 +1322,6 @@ extern char g_SelectPromptTextGroupTwoCase14Text[];
 
 extern char g_pakAlternateActionLabel[];
 
-extern int g_profileRankTitles;
-
 extern s32 g_characterSelectionEventActorKinds;
 
 extern s32 g_matchSetupMenuResource;

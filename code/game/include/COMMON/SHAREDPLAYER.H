@@ -52,26 +52,6 @@ struct Shared_Quad {
     union { s32 w[4]; f32 f[4]; }; /* Integer transport or quaternion coefficients. */
 };
 
-/* A mount's embedded animation record and current animation selector. */
-struct Mount {
-    char pad0[0x170];
-    char animation[52];
-    s8 animationId;
-};
-
-struct Rider;
-struct Rider {
-    char pad0[0x37];
-    s8 direction;
-    char pad38[0x1C];
-    char frame[16];
-    f32 throttle;
-    char pad68[0x38];
-    CVector3 base;
-    char padAC[0x7C];
-    f32 change;
-};
-
 struct Shared_Effect;
 typedef struct Shared_Effect Shared_Effect;
 
@@ -211,9 +191,7 @@ struct Character {
 };
 _Static_assert(sizeof(struct Character) == 280, "pack record");
 struct Model;
-struct Mount;
 struct Profile;
-struct Rider;
 struct Shared_Body;
 struct Shared_Model;
 struct StateInfo;

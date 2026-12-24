@@ -12,10 +12,6 @@ struct Spawn {
     s32 kind;
     f32 size;
 };
-struct EffectSpawnModeView {
-    char pad0[0x1];
-    s8 team;
-};
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

@@ -7,13 +7,13 @@
 #include "COMMON/RENDERSORTRECORD.H"
 #include "GAME/CCOLLISION_COPYPOSITIONANDGETMODELFLAGS.H"
 
-s32 CCollision_CopyProbePosition(void *unusedActor, Triple t, void *room, s32 unusedRadius, void *outputPoint) {
+s32 CCollision_CopyProbePosition(void *unusedActor, Triple t, void *room, void *outputPoint) {
     char unused[0xB60];
     *(Triple *)outputPoint = t;
     return 1;
 }
 
-s32 CCollision_CopyPositionAndGetModelFlags(void *modelStorage, s32 unusedFlags, CVector3 t, void *unusedRoom, s32 unusedRadius, void *outputStorage) {
+s32 CCollision_CopyPositionAndGetModelFlags(void *modelStorage, CVector3 t, void *unusedRoom, void *outputStorage) {
     struct Model *model = modelStorage;
     CVector3 *output = outputStorage;
     Triple unused1;

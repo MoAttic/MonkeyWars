@@ -68,13 +68,13 @@ void Events_ApplyFlag400RadialKnockback(void *source, void *target, s32 kind, CV
 _Static_assert(sizeof(ParamsEventsStartActorEmitter) == sizeof(ContactEffectStyle), "Events_StartActorEmitter payload has the size of the handler payload");
 void Events_StartActorEmitter(void *sourceActorArg, void *targetContextArg, s32 unused2, CVector3 emitterPosition, ContactEffectStyle emitterParamsBits) {
     LevelActor * sourceActor = sourceActorArg;
-    ContextEventsStartActorEmitter * targetContext = targetContextArg;
+    LevelActor *targetContext = targetContextArg;
     ParamsEventsStartActorEmitter emitterParams;
     __builtin_memcpy(&emitterParams, &emitterParamsBits, sizeof emitterParams);
     void *resource;
 
     if ((sourceActor->kind == 1) && (sourceActor->flags & 0x300000)) {
-        resource = &((ControllerProfile *)((ControllerProfile *)(((struct Inner *)(targetContext->inner))->resource)))->effectPool;
+        resource = &((SharedPlayer *)(targetContext->behavior.animation))->controller->effectPool;
         emitterPosition.x = 0.0f;
         emitterPosition.y = 0.0f;
         emitterPosition.z = 0.0f;
@@ -144,19 +144,19 @@ void Events_PlayTeamClip(void *sourceActorArg, void *targetActorArg, s32 unusedE
 }
 
 void Events_SpawnFilteredActorEffect(void *actor, void *filterArg, s32 unusedEventKind, CVector3 position, ContactEffectStyle effectParamsBits) {
-    Filter * filter = filterArg;
+    LevelActor *filter = filterArg;
     struct IntPair effectParams;
     __builtin_memcpy(&effectParams, &effectParamsBits, sizeof effectParams);
-    EffectSpawnModeView *object = actor;
+    LevelActor *object = actor;
     Triple packedPosition;
-    switch (filter->type) {
+    switch (filter->kind) {
     case 0:
         if (object->team != effectParams.second) {
             return;
         }
         break;
     case 1:
-        if (!(filter->mask & (filter->type << effectParams.second))) {
+        if (!(filter->behavior.handle & (filter->kind << effectParams.second))) {
             return;
         }
         break;

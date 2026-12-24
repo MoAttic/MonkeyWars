@@ -42,7 +42,6 @@ struct PolytrakWordAndTripleRecord {
     int wordValue;
     Triple tripleValue;
 };
-typedef struct RootActor { char pad0[0x100]; u32 flags; } RootActor;
 typedef struct RootClip { u16 count,loopStart; char pad4[4]; f32 rate; } RootClip;
 typedef struct AngleKeys { char header[8]; s16 keys[1]; } AngleKeys;
 /* MotionPackHeader: six 4-byte words (x, pad4, z, f0C, n10, n14) = 24 bytes. */
@@ -52,15 +51,6 @@ _Static_assert(sizeof(RootClip) == 12, "root clip record");
 /* AngleKeys: 8 header bytes, then the s16 key run starting at offset 8; sizeof counts one key and rounds to 2. */
 _Static_assert(sizeof(AngleKeys) == 10, "angle keys record");
 _Static_assert(offsetof(AngleKeys, keys) == 8, "angle keys record");
-struct PolytrakScalarSampleMetadata {
-    f32 framePosition;
-    char pad4[0x4];
-    s16 frameCount;
-    char padA[0x2];
-    s32 loopStart;
-    void *animationHandle;
-#line 47
-};
 extern void Polytrak2_InitializeQuantizedArray(void *decodeArray, uintptr_t baseBitAddress, Polytrak2QuantizationRange t, int elementCount);
 extern int Polytrak2_GetPackedHighBitsSetElement(BitFieldSource *packedArray, int elementIndex);
 extern f32 Polytrak2_GetQuantizedArrayElement(DecodeArray *packedArray, s32 elementIndex);

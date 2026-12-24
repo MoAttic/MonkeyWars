@@ -43,12 +43,6 @@ typedef struct NavigationSearchNodeView NavigationSearchNodeView;
 struct NavigationStridedTableView;
 typedef struct NavigationStridedTableView NavigationStridedTableView;
 
-struct NavigationSearchGraphView;
-typedef struct NavigationSearchGraphView NavigationSearchGraphView;
-
-
-
-
 
 
 
@@ -59,22 +53,6 @@ struct NavigationStridedTableView;
 struct NavigationStridedTableView {
     s32 stride;
     char data[4];
-};
-
-struct NavigationSearchGraphView;
-struct NavigationSearchGraphView {
-    void *records;
-#line 99
-    s32 count;
-    char pad8[8];
-    void *links;
-#line 102
-    char pad14[4];
-    s32 result;
-    f32 value;
-    s32 selected;
-    void *nodes;
-#line 107
 };
 
 extern float g_portalResetSearchValue;

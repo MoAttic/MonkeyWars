@@ -27,7 +27,8 @@ extern f32 Gobjinst_GetActorHeight(StaticObject *actor);
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
 
-extern SpawnedEffectMotionView *Particle_GetLastSpawnedEffect(void *system);
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
+extern struct Shared_Particle *Particle_GetLastSpawnedEffect(void *system);
 
 extern f32 Gobjinst_GetActorRadius(StaticObject *actor);
 
@@ -69,7 +70,7 @@ extern void Cache_UnlockResource(void *, void *);
 void Simpinst_SpawnModelEffect(StaticObject *actor, void **resource) {
     CVector3 position;
     CQuatern rotation;
-    SpawnedEffectMotionView *effect;
+    struct Shared_Particle *effect;
     f32 scale;
     s32 *node;
 
@@ -85,8 +86,8 @@ void Simpinst_SpawnModelEffect(StaticObject *actor, void **resource) {
             effect = Particle_GetLastSpawnedEffect(&g_world.batchSlotPool);
             if (effect != 0) {
                 scale = g_simpleObjectViewEffectScale;
-                effect->radius = Gobjinst_GetActorRadius(actor) * scale;
-                effect->height = Gobjinst_GetActorHeight(actor) * scale;
+                effect->size.x = Gobjinst_GetActorRadius(actor) * scale;
+                effect->size.y = Gobjinst_GetActorHeight(actor) * scale;
             }
         }
     }

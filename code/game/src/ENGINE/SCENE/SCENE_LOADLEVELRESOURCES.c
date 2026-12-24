@@ -19,6 +19,7 @@ extern CNavData g_navigationGraph;
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/TRIGGER_AND_FLOAT_VALUE_OPERATIONS.H"
 #include "COMMON/WORLD.H"
+#include "COMMON/LEVEL.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "SCENE/SCENEFONTRESOURCES.H"
 #include "SCENE/SCENEACTORRESOURCES.H"
@@ -175,7 +176,7 @@ extern void Batch_InitSlotPool(struct EffectSystem *pool, void *resource);
 extern void Scene_LoadSceneLight(Shared_World *scene);
 extern void Scene_FreeSceneResources(Shared_World *sceneToFree);
 extern void Scene_UpdatePendingObjects(Shared_World *pendingWorld);
-extern void Scene_DispatchSelectedEntityKinds(Level *level);
+extern void Scene_DispatchSelectedEntityKinds(Shared_World *world);
 extern void Effect_InitEffectPool(EffectSlotPool *world);
 extern void Hud_InitializeWorldActorPools(struct RibbonWorld *world);
 extern void Hud_StartPanelMovers(void *panel);
@@ -786,7 +787,7 @@ block_122:
 
 extern s32 GetPackSectionSize(s32 *table, s32 index);
 
-void Scene_DispatchEnabledEntityTrigger(Shared_World *world, Entity *entity) {
+void Scene_DispatchEnabledEntityTrigger(Shared_World *world, LevelItem *entity) {
     s32 index;
     s32 level;
     void *mask;

@@ -26,7 +26,7 @@ extern f32 g_collisionSlackThresholdFactors_de[];
 extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 
 
-static inline s32 accepts(ActorMotion *ray, Polygon *poly) {
+static inline s32 accepts(ActorMotion *ray, SurfaceHit *poly) {
     if (poly->t <= 0.0f) {
         if (poly->kind == 7) {
             return 0;
@@ -45,7 +45,7 @@ static inline s32 accepts(ActorMotion *ray, Polygon *poly) {
 }
 
 
-s32 CCollision_TestRayCylinder(ActorMotion *ray, CVector3 *center, f32 radius, f32 top, f32 bottom, s32 clip, Polygon *poly, s32 keep) {
+s32 CCollision_TestRayCylinder(ActorMotion *ray, CVector3 *center, f32 radius, f32 top, f32 bottom, s32 clip, SurfaceHit *poly, s32 keep) {
     CVector3 delta;
     CVector3 dir;
     CVector3 perp;
@@ -85,7 +85,7 @@ s32 CCollision_TestRayCylinder(ActorMotion *ray, CVector3 *center, f32 radius, f
             poly->normal.x = poly->vertices[0].x - center->x;
             poly->normal.y = 0.0f;
             poly->normal.z = poly->vertices[0].z - center->z;
-            ActorMotion_StoreNearestPolygon(ray, poly);
+            ActorMotion_StoreNearestSurfaceHit(ray, poly);
         }
         return 1;
     }

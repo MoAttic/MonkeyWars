@@ -8,12 +8,8 @@ struct SharedPlayer;
 struct Dest;
 struct Lookup;
 struct Shared_CallbackOwner;
-struct FadedActorRenderView;
 struct ActionFadeInput;
 struct ResourceHandle;
-struct Damageable;
-struct Health;
-struct Hit;
 struct Shared_World;
 struct Rec;
 struct Opaque_OSMesgQueue;
@@ -2466,23 +2462,13 @@ typedef struct PakNotesMenuItem PakNotesMenuItem;
 struct ParamsParticleApplyDirectionalAcceleration;
 typedef struct ParamsParticleApplyDirectionalAcceleration ParamsParticleApplyDirectionalAcceleration;
 
-struct PatrolActor;
-typedef struct PatrolActor PatrolActor;
-
-struct PatrolBot;
-typedef struct PatrolBot PatrolBot;
-
-
-struct PatrolRouteSet;
-typedef struct PatrolRouteSet PatrolRouteSet;
-
-struct PickupGoalNodeList;
-typedef struct PickupGoalNodeList PickupGoalNodeList;
 
 
 
-struct Plan;
-typedef struct Plan Plan;
+
+
+
+
 
 struct Player1680;
 typedef struct Player1680 Player1680;
@@ -2508,8 +2494,6 @@ typedef struct Runtime Runtime;
 
 
 
-struct Selection;
-typedef struct Selection Selection;
 
 
 
@@ -2531,8 +2515,6 @@ struct Shared_PosePartTable;
 typedef struct Shared_PosePartTable Shared_PosePartTable;
 
 
-struct PolytrakScalarSampleMetadata;
-typedef struct PolytrakScalarSampleMetadata PolytrakScalarSampleMetadata;
 
 struct SlotDialog;
 typedef struct SlotDialog SlotDialog;
@@ -3054,64 +3036,12 @@ struct CacheEvictionNode {
 };
 struct OSTimer_s;
 
-struct CompactOptionsPageView;
 struct Label;
 struct SceneTriggerQueueOwner;
 struct PakNotesMenuItem;
 #include "COMMON/PAK_MENU.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
-struct PatrolBot;
-struct PatrolBot {
-    u8 pad0[4];
-    s32 node;
-    u8 pad8[4];
-    s32 goal;
-    u8 pad10[0x214];
-    s32 route;
-    s32 routePos;
-};
-struct PatrolActor;
-struct PatrolActor {
-    u8 pad0[0x1D8];
-    void *player;
-#line 4205
-};
-struct PatrolRouteSet;
-struct PatrolRouteSet {
-    u8 pad0[0x7C];
-    void *routeCount;
-#line 4210
-};
-struct PickupGoalNodeList;
-struct PickupGoalNodeList {
-    u8 pad0[0xC];
-    s32 count;
-    u8 pad10[8];
-    u32 selected;
-};
 struct TrackerAimActorView;
-struct Plan;
-struct Plan {
-    s32 p0;
-    s32 aimTargetFlag;
-    char p8[40];
-    void *probeParams;
-#line 4238
-    char p34[52];
-    void *currentTarget;
-#line 4240
-    char p6C[20];
-    void *approachTarget;
-#line 4242
-    s32 collisionMask;
-    s32 p88;
-    f32 aimYaw;
-    f32 aimHeight;
-    signed char routeCursor;
-    char p95[27];
-    CVector3 pos;
-    void *aimRoom;
-};
 struct Player1680;
 struct PlayerList;
 struct PlayerList {
@@ -3138,41 +3068,11 @@ struct ResultsHeadingName {
 struct ResultsHeadingName;
 #include "COMMON/RESULTS_HEADING_CHARACTER.H"
 #include "COMMON/SHAREDCALLBACK5.H"
-struct Selection;
-/* The navigation selection record. Names that two route readers give the same word share one union. The object
- * pointer list at 0x3C stays in its span until its readers move. */
-struct Selection {
-    u8 pad0[0xC];
-    s32 node; /* 0xC */
-    u8 pad10[4];
-    union {
-        s32 ids[4]; /* 0x14 */
-        int nodes[4];
-    };
-    u8 pad24[0x14];
-    union {
-        s32 count; /* 0x38 */
-        s32 objectCount;
-    };
-    u8 pad3C[0x84];
-    struct NavigationStage stages[10]; /* 0xC0 */
-    union {
-        CVector3 dirs[10]; /* 0x138 */
-        CVector3 points[10];
-    };
-    CVector3 result; /* 0x1B0 */
-    s32 stage;
-    s32 selection;
-    u8 pad1C4[4];
-    s32 matches;
-};
 struct Body;
 struct Character;
 struct Mode;
 struct Model;
-struct Mount;
 struct Profile;
-struct Rider;
 struct Shared_Body;
 struct Shared_Model;
 struct StateInfo;
@@ -3180,9 +3080,7 @@ struct Body;
 struct Character;
 struct Mode;
 struct Model;
-struct Mount;
 struct Profile;
-struct Rider;
 struct Settings;
 struct Shared_Body;
 struct Shared_Model;
@@ -3192,9 +3090,7 @@ struct Body;
 struct Character;
 struct Mode;
 struct Model;
-struct Mount;
 struct Profile;
-struct Rider;
 struct Settings;
 struct Shared_Body;
 struct Shared_Model;
@@ -3257,7 +3153,6 @@ struct Shared_PoseContext {
     void *animB;
 #line 4570
 };
-struct PolytrakScalarSampleMetadata;
 struct SlotDialog;
 struct SlotDialog {
     void *root, *main, *absent, *unavailable, *prompt;
@@ -3385,8 +3280,6 @@ struct Flagged;
 typedef struct Flagged Flagged;
 struct ImageHeader;
 typedef struct ImageHeader ImageHeader;
-struct Inner;
-typedef struct Inner Inner;
 struct Kind;
 typedef struct Kind Kind;
 struct CROMLevel_t;
@@ -3412,8 +3305,6 @@ struct Shared_ParticleColors;
 typedef struct Shared_ParticleColors Shared_ParticleColors;
 struct Shared_ParticleFade;
 typedef struct Shared_ParticleFade Shared_ParticleFade;
-struct SourceWeaponApplyScaledSideYaw;
-typedef struct SourceWeaponApplyScaledSideYaw SourceWeaponApplyScaledSideYaw;
 struct StateInfo;
 typedef struct StateInfo StateInfo;
 struct CROMSwoosh_t;

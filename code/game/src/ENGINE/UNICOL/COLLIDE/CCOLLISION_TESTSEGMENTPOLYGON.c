@@ -8,7 +8,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "ANIM/CCOLLISION_TESTSEGMENTPOLYGON.H"
 
-extern f32 CCollision_GetSurfaceHeight(Polygon *, f32, f32);
+extern f32 CCollision_GetSurfaceHeight(SurfaceHit *, f32, f32);
 
 
 extern void Graphu64_ScaleVector(void *, void *, f32);
@@ -28,13 +28,13 @@ extern void Graphu64_ScaleVector(void *, void *, f32);
 
 
 
-extern s32 CCollision_IntersectFrontPlaneFraction(PolygonCCollisionTestSegmentPolygon *, CVector3 *, CVector3 *, f32 *);
+extern s32 CCollision_IntersectFrontPlaneFraction(SurfaceHit *, CVector3 *, CVector3 *, f32 *);
 
 extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 
-extern s32 CCollision_IsPointInsidePolygon(PolygonCCollisionTestSegmentPolygon *, CVector3 *);
+extern s32 CCollision_IsPointInsidePolygon(SurfaceHit *, CVector3 *);
 
-static inline s32 accepts(ActorMotion *ray, PolygonCCollisionTestSegmentPolygon *poly) {
+static inline s32 accepts(ActorMotion *ray, SurfaceHit *poly) {
     if (poly->t <= 0.0f) {
         if (poly->kind == 7) {
             return 0;
@@ -59,7 +59,7 @@ static inline s32 accepts(ActorMotion *ray, PolygonCCollisionTestSegmentPolygon 
    x and z. The orientation is then faded by what is left of one after the air friction of the motion settings, and not at all once that
    passes one. */
 
-void CCollision_ProjectSegmentOntoSurface(ActorMotion *segment, Polygon *query) {
+void CCollision_ProjectSegmentOntoSurface(ActorMotion *segment, SurfaceHit *query) {
     f32 start;
     f32 span;
     f32 flat;
@@ -106,24 +106,7 @@ void CCollision_ClearContactNormal(ActorMotion *motion) {
     motion->contactNormal.z = 0.0f;
 }
 
-s32 CCollision_HasMatchingNormal(ActorMotion *motion, PolygonCCollisionTestSegmentPolygon *polygon) {
-    s32 same;
-
-    same = 0;
-    if ((motion->contactNormal.x == polygon->normal.x) &&
-        (motion->contactNormal.y == polygon->normal.y) &&
-        (motion->contactNormal.z == polygon->normal.z)) {
-        same = 1;
-    }
-    return same;
-}
-
-/** Copy the normal of a polygon into the contact normal of a motion. */
-void CCollision_CopyPolygonNormal(ActorMotion *motion, const Polygon *polygon) {
-    motion->contactNormal = polygon->normal;
-}
-
-s32 CCollision_TestSegmentPolygon(ActorMotion *ray, PolygonCCollisionTestSegmentPolygon *poly, s32 keep) {
+s32 CCollision_TestSegmentPolygon(ActorMotion *ray, SurfaceHit *poly, s32 keep) {
     if (CCollision_IntersectFrontPlaneFraction(poly, &ray->start, &ray->end, &poly->t) == 0) {
         return 0;
     }
@@ -135,7 +118,7 @@ s32 CCollision_TestSegmentPolygon(ActorMotion *ray, PolygonCCollisionTestSegment
         return 0;
     }
     if (keep != 0) {
-        ActorMotion_StoreNearestPolygon(ray, poly);
+        ActorMotion_StoreNearestSurfaceHit(ray, poly);
     }
     return 1;
 }

@@ -1022,7 +1022,7 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
     game = &g_gameSettings;
     if (game->local == 1 && ((uintptr_t)(actor->actor.definition))!= 0) {
 #line 980
-        if (game->fragTagEnabled == 0 || ((Shared_PlayerSettingsRecord *)(actor->record))->fragTagEnabled == 0) {
+        if (game->counters.m_bFragTagOn == 0 || ((Shared_PlayerSettingsRecord *)(actor->record))->fragTagEnabled == 0) {
 #line 981
             for (j = 1; j < 22; j++) {
                 actor->slots[j].kind = 0;

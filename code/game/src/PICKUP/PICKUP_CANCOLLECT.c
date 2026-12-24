@@ -5,6 +5,7 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/ENTRYRECATE.H"
+#include "COMMON/PICKUP_DATA_ROWS.H"
 #include "TYPES.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 
@@ -94,67 +95,63 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     }
     return ((actor)->actor.type == 1 && ((actor)->actor.flags & 0x300000) != 0);
 }
-typedef struct Handler Handler;
+#define PICKUP_ROWS(table) (s32)(sizeof(table) / sizeof((table)[0]))
 /* Dispatches an item effect with the given id to an actor that can receive it: looks the id up in each item handler table in turn (g_pickupPowerupDefinitions, g_pickupWeaponDefinitions, g_pickupHealthDefinitions, g_pickupSingleDefinitions, g_pickupAmmoDefinitions, g_pickupTargetedDefinitions and g_pickupSpecialDefinitions) and returns the first nonzero handler result, clearing the given target from every actor's two lock-on slots after the g_pickupAmmoDefinitions handler. */
-static inline Handler *find_handler(char *table, s32 count, s32 size, s32 id) {
-    Handler *entry;
-    s32 i;
-    entry = (Handler *)table;
-    i = count;
-    do {
-        if (entry->id == id) {
-            return entry;
-        }
-        i--;
-        entry = (Handler *)((char *)entry + size);
-    } while (i != -1);
-    return 0;
-}
 s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id) {
-    Handler *entry;
+    /* PICKUP_DEFINITIONS.H declares the cartridge widths; these are the row types the tables are defined with. */
+    PickupPowerupData *powerups = (PickupPowerupData *)(void *)g_pickupPowerupDefinitions;
+    PickupWeaponData *weapons = (PickupWeaponData *)(void *)g_pickupWeaponDefinitions;
+    PickupHealthData *healths = (PickupHealthData *)(void *)g_pickupHealthDefinitions;
+    PickupSingleData *singles = (PickupSingleData *)(void *)g_pickupSingleDefinitions;
+    PickupTargetedData *targeted = (PickupTargetedData *)(void *)g_pickupTargetedDefinitions;
+    PickupSpecialData *specials = (PickupSpecialData *)(void *)g_pickupSpecialDefinitions;
+    struct PickupAmmoRecord *ammo;
     SharedPlayer *other;
     s32 result;
+    s32 i;
     result = 0;
     if (actor->health != 0) {
-        entry = find_handler((char *)&g_pickupPowerupDefinitions, 3, 24, id);
-        if (entry != 0) {
-            result = ((s32 (*)(void *actor, struct Handler *entry))(entry->handle14))(actor, entry);
-#line 119
+        for (i = 0; i < PICKUP_ROWS(g_pickupPowerupDefinitions); i++) {
+            if (powerups[i].h1[0] == id) {
+                result = ((s32 (*)(SharedPlayer *, PickupPowerupData *))powerups[i].handler)(actor, &powerups[i]);
+                break;
+            }
         }
         if (result != 0) {
             return result;
         }
-        entry = find_handler((char *)&g_pickupWeaponDefinitions, 5, 20, id);
-        if (entry != 0) {
-            result = ((s32 (*)(void *actor, struct Handler *entry))(entry->handle10))(actor, entry);
-#line 126
+        for (i = 0; i < PICKUP_ROWS(g_pickupWeaponDefinitions); i++) {
+            if (weapons[i].h1[0] == id) {
+                result = ((s32 (*)(SharedPlayer *, PickupWeaponData *))weapons[i].handler)(actor, &weapons[i]);
+                break;
+            }
         }
         if (result != 0) {
             return result;
         }
-        entry = find_handler((char *)&g_pickupHealthDefinitions, 7, 24, id);
-        if (entry != 0) {
-            result = ((s32 (*)(void *actor, struct Handler *entry))(entry->handle14))(actor, entry);
-#line 133
+        for (i = 0; i < PICKUP_ROWS(g_pickupHealthDefinitions); i++) {
+            if (healths[i].h1[0] == id) {
+                result = ((s32 (*)(SharedPlayer *, PickupHealthData *))healths[i].w2.handler)(actor, &healths[i]);
+                break;
+            }
         }
         if (result != 0) {
             return result;
         }
-        entry = find_handler((char *)&g_pickupSingleDefinitions, 1, 20, id);
-        if (entry != 0) {
-            result = ((s32 (*)(void *actor, struct Handler *entry))(entry->handle10))(actor, entry);
-#line 140
+        for (i = 0; i < PICKUP_ROWS(g_pickupSingleDefinitions); i++) {
+            if (singles[i].h1[0] == id) {
+                result = ((s32 (*)(SharedPlayer *, PickupSingleData *))singles[i].handler)(actor, &singles[i]);
+                break;
+            }
         }
         if (result != 0) {
             return result;
         }
-        entry = (Handler *)Pickup_FindBonusEntry(id);
-        if (entry != 0) {
-            result = ((s32 (*)(void *actor, struct Handler *entry))(((struct PickupAmmoRecord *)entry)->w2))(actor, entry);
-#line 147
+        ammo = Pickup_FindBonusEntry(id);
+        if (ammo != 0) {
+            result = ((s32 (*)(SharedPlayer *, struct PickupAmmoRecord *))ammo->w2)(actor, ammo);
         }
         for (other = g_transientPlayerList; other != 0; other = other->next) {
-#line 149
             if (other->projectiles[0] == target) {
                 other->projectiles[0] = 0;
             } else if (other->projectiles[1] == target) {
@@ -164,18 +161,20 @@ s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id) {
         if (result != 0) {
             return result;
         }
-        entry = find_handler((char *)&g_pickupTargetedDefinitions, 15, 16, id);
-        if (entry != 0) {
-            result = ((s32 (*)(void *, struct Handler *, void *))(entry->handleC.targeted))(actor, entry, target);
-#line 161
+        for (i = 0; i < PICKUP_ROWS(g_pickupTargetedDefinitions); i++) {
+            if (targeted[i].h1[0] == id) {
+                result = ((s32 (*)(SharedPlayer *, PickupTargetedData *, void *))targeted[i].handler)(actor, &targeted[i], target);
+                break;
+            }
         }
         if (result != 0) {
             return result;
         }
-        entry = find_handler((char *)&g_pickupSpecialDefinitions, 2, 16, id);
-        if (entry != 0) {
-            result = ((s32 (*)(void *, struct Handler *))(entry->handleC.plain))(actor, entry);
-#line 168
+        for (i = 0; i < PICKUP_ROWS(g_pickupSpecialDefinitions); i++) {
+            if (specials[i].h1[0] == id) {
+                result = ((s32 (*)(SharedPlayer *, PickupSpecialData *))specials[i].handler)(actor, &specials[i]);
+                break;
+            }
         }
     }
     return result;
@@ -200,7 +199,7 @@ s32 Pickup_ApplyWeaponPickup(SharedPlayer *player, DraftPickupAB97C *pickup)
         changed = Player_AddAmmo(player, pickup->ammoType, pickup->ammoAmount);
         if (!changed) {
             Shared_Game *game = &g_gameSettings;
-            if (!(game->local && ((Shared_PlayerSettingsRecord *)player->record)->fragTagEnabled && game->fragTagEnabled)) return 0;
+            if (!(game->local && ((Shared_PlayerSettingsRecord *)player->record)->fragTagEnabled && game->counters.m_bFragTagOn)) return 0;
         }
     }
     if (g_gameSettings.local) { if (!(g_weaponInfoByType[pickup->index]->flags & 8)) return 0; }

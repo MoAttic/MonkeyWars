@@ -11,9 +11,7 @@
 struct Body;
 struct Character;
 struct Model;
-struct Mount;
 struct Profile;
-struct Rider;
 struct Shared_Body;
 struct Shared_Model;
 struct StateInfo;

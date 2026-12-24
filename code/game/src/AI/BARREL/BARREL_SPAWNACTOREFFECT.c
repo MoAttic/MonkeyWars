@@ -85,14 +85,10 @@ void Barrel_FillDamagePacket(void *packet, void *damageSource, s32 damage, f32 r
 }
 
 /* 80213ED4_8.CPP */
-extern void Barrel_StopActorLoopingSound(void *actor, void *soundState);
 extern void Actor_ApplySupportingPlatformMotion(LevelActor *, void *);
 extern void Actor_UpdateActorStateAnimation(LevelActor *, Dest *);
 
 void Barrel_UpdateActorController(LevelActor *src, Dest *dst) {
-    if ((dst->sound != 0) && (((CompactOptionsPageView *)(dst->sound))->flagWord == -1)) {
-        Barrel_StopActorLoopingSound(src, dst);
-    }
     if (dst->pending != 0) {
         dst->pending--;
         g_frameElapsedTime = 0.0f;

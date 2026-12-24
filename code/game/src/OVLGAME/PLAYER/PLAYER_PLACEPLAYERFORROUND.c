@@ -73,7 +73,7 @@ void Player_UpdateRunEndPlayer(struct SharedPlayer *player)
                 player->laps--;
             }
             if (player->laps == 0) {
-                g_gameSettings.humanWon = 0;
+                g_gameSettings.counters.humanWon = 0;
                 Playerai_EndRound(&g_gameSession.menu[0]);
             }
         }

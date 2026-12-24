@@ -24,8 +24,6 @@ extern void Scene_ClearActorLinksById(void *scene, s32 linkId);
 extern struct LevelActor *Scene_ResolveActorLinkGroup(Shared_World *obj, int id);
 
 
-struct LevelBitRecord;
-extern s32 Scene_TestLevelRecordStateBit(void *world, struct LevelBitRecord *levelBitRecord);
 
 
 
@@ -68,12 +66,6 @@ struct MemoryUsageStats;
 
 struct SharedPlayer;
 extern struct SharedPlayer *Scene_FindNearestObjectToFirstPlayer(Shared_World *world);
-
-/* Shared object layout established by level-bits consumers. */
-struct LevelBitRecord {
-    u8 padding000[0x19E];
-    u16 bitIndex; /* 0x19E */
-};
 
 #endif
 #if defined(__has_include)

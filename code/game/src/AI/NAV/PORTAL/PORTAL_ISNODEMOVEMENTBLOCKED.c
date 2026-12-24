@@ -126,31 +126,26 @@ void Portal_InitSearchNode(void *searchNode, s32 nodeKey)
   }
 }
 
-s32 Portal_FindNearestPointIndex(struct NavigationSearchGraphView *pointSet, void *point) {
+s32 Portal_FindNearestPointIndex(CNavData *pointSet, void *point) {
     CVector3 offset;
     f32 distanceSq;
     f32 bestDistanceSq;
-    void *items;
-    s32 stride;
     s32 index;
     s32 bestIndex;
 
     bestIndex = -1;
     bestDistanceSq = 0.0f;
     index = 0;
-    if (pointSet->count > 0) {
+    if (pointSet->m_nNavNodes > 0) {
         do {
-            items = ((void *)(pointSet->records));
-#line 146
-            stride = *(s32 *)items;
-            Graphu64_SubtractVectors(&offset, point, (char *)items + (index * stride + 8));
+            Graphu64_SubtractVectors(&offset, point, navigationRecord(pointSet->points, index));
             distanceSq = (offset.x * offset.x) + (offset.y * offset.y) + (offset.z * offset.z);
             if ((bestIndex < 0) || (distanceSq < bestDistanceSq)) {
                 bestIndex = index;
                 bestDistanceSq = distanceSq;
             }
             index += 1;
-        } while (index < pointSet->count);
+        } while (index < pointSet->m_nNavNodes);
     }
     return bestIndex;
 }

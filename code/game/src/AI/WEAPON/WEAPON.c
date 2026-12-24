@@ -48,8 +48,8 @@ extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode
 
 /* 80231F5C_5.CPP */
 void Weapon_SpawnTargetPlayerFireEffect(void *aiTarget, void *unused1, s32 effect) {
-    AiTarget *target = aiTarget;
-    Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(target->player)), effect);
+    LevelActor *target = aiTarget;
+    Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(target->behavior.animation)), effect);
 #line 48
 }
 
@@ -485,7 +485,7 @@ void Weapon_AdvanceSpinAndTriggerMode(void *actor, void *attack) {
 }
 
 void Weapon_ApplyScaledSideYaw(void *obj, Event *event) {
-    float v = ((struct SourceWeaponApplyScaledSideYaw *)(event->source))->speed * g_weaponSideYawSpeedScale;
+    float v = event->source->behavior.pitch * g_weaponSideYawSpeedScale;
 #line 458
 
     if (use_hd_weapon_models(g_gameSession.players->active.count)) {
@@ -552,7 +552,7 @@ void Weapon_ApplySideDependentYaw(void *object, Event *event) {
     f32 speed;
     s32 mode;
 
-    speed = ((struct SourceWeaponApplyScaledSideYaw *)(event->source))->speed;
+    speed = event->source->behavior.pitch;
 #line 520
     mode = g_gameSession.players->active.count;
     if (use_hd_weapon_models(mode)) {

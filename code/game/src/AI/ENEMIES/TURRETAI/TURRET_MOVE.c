@@ -5,6 +5,7 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/OBJ.H"
+#include "COMMON/FIELD_VEC_B0.H"
 #include "GAME/BUILDDIRECTIONMATRIX.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
@@ -45,7 +46,7 @@ extern f32 Gobjinst_GetActorHeight(SharedPlayer *);
 extern s32 CCollision_SweepPoint(SharedPlayer *, CVector3, CVector3, char *);
 
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
-void Turret_Move(LevelActor *owner, Rider *rider, s32 mode, SharedPlayer *target) {
+void Turret_Move(LevelActor *owner, Dest *rider, s32 mode, SharedPlayer *target) {
     CTurretIntelligence *segment;
     f32 throttle;
     f32 limit;
@@ -58,7 +59,7 @@ void Turret_Move(LevelActor *owner, Rider *rider, s32 mode, SharedPlayer *target
 
     segment = &((struct NavigationTrack *)(owner->definition))->segment;
 #line 62
-    throttle = rider->throttle;
+    throttle = rider->cueTimer;
     if (segment->segmentRadius != 0.0f || segment->segmentRise != 0.0f) {
         limit = segment->segmentLength / sqrtf(segment->segmentRadius * segment->segmentRadius + segment->segmentRise * segment->segmentRise);
     } else {
@@ -69,25 +70,25 @@ void Turret_Move(LevelActor *owner, Rider *rider, s32 mode, SharedPlayer *target
         break;
     case 1:
         step = limit;
-        if (rider->direction == mode) {
+        if (rider->motionPhase == mode) {
             step = -step;
         }
-        rider->change = Graphu64_ApproachValue(rider->change, step, 0.25f);
-        throttle += rider->change;
-        if (rider->direction == 0) {
+        rider->charge = Graphu64_ApproachValue(rider->charge, step, 0.25f);
+        throttle += rider->charge;
+        if (rider->motionPhase == 0) {
             if (throttle > 1.0f) {
-                rider->change = 0.0f;
-                rider->direction = mode;
+                rider->charge = 0.0f;
+                rider->motionPhase = mode;
             }
         } else if (throttle < 0.0f) {
-            rider->change = 0.0f;
-            rider->direction = 0;
+            rider->charge = 0.0f;
+            rider->motionPhase = 0;
         }
         break;
     case 2:
         if (target != 0) {
             if (segment->segmentAngle != 0.0f) {
-                Graphu64_SubtractVectors(&offset, &target->actor.position0, &rider->base);
+                Graphu64_SubtractVectors(&offset, &target->actor.position0, &rider->positionA0);
                 BuildYawMatrix(matrix, -segment->segmentAngle);
                 Graphu64_TransformPoint(matrix, &offset, &local);
                 goal = local.z / segment->segmentRadius;
@@ -100,8 +101,8 @@ void Turret_Move(LevelActor *owner, Rider *rider, s32 mode, SharedPlayer *target
             } else if (step < -limit) {
                 step = -limit;
             }
-            rider->change = Graphu64_ApproachValue(rider->change, step, 0.25f);
-            throttle += rider->change;
+            rider->charge = Graphu64_ApproachValue(rider->charge, step, 0.25f);
+            throttle += rider->charge;
         }
         break;
     }
@@ -110,15 +111,15 @@ void Turret_Move(LevelActor *owner, Rider *rider, s32 mode, SharedPlayer *target
     } else if (throttle < 0.0f) {
         throttle = 0.0f;
     }
-    rider->throttle = throttle;
-    position = rider->base;
+    rider->cueTimer = throttle;
+    position = rider->positionA0;
     position.x += segment->segmentRadius * sinf(segment->segmentAngle);
     position.y += segment->segmentRise;
     position.z += segment->segmentRadius * cosf(segment->segmentAngle);
-    Graphu64_InterpolateVector(rider->frame, throttle, &rider->base, &position);
+    Graphu64_InterpolateVector(&rider->previousPosition, throttle, &rider->positionA0, &position);
 }
 
-void AI_DynTurretGetTargetInfo(SharedPlayer *player, TurretRiderTargetView *rider, Result *result) {
+void AI_DynTurretGetTargetInfo(SharedPlayer *player, Dest *rider, CTargetInfo *result) {
     f32 nearest;
     SharedPlayer *best;
     CTurretIntelligence *segment;
@@ -152,9 +153,9 @@ void AI_DynTurretGetTargetInfo(SharedPlayer *player, TurretRiderTargetView *ride
                 }
                 if (enemy) {
                     Graphu64_SubtractVectors(&to, &other->actor.position0, &player->actor.position0);
-                    from.x = rider->aim.x;
-                    from.y = rider->aim.y;
-                    from.z = rider->aim.z;
+                    from.x = rider->tilt.x;
+                    from.y = rider->tilt.y;
+                    from.z = rider->tilt.z;
                     from = player->actor.position0;
                     from.y += Gobjinst_GetActorHeight(player) * lift;
                     to = other->actor.position0;
@@ -175,15 +176,15 @@ void AI_DynTurretGetTargetInfo(SharedPlayer *player, TurretRiderTargetView *ride
         } while (other != 0);
     }
     if (best != 0) {
-        ((rider->target) = (best));
+        ((rider->anchorTarget) = (best));
 #line 176
-        result->distance = sqrtf(nearest);
+        result->m_XZDistFrom = sqrtf(nearest);
         ((result->target) = (best));
 #line 178
     } else {
         ((result->target) = (void *)(0));
 #line 180
-        ((rider->target) = (void *)(0));
+        ((rider->anchorTarget) = (void *)(0));
 #line 181
     }
 }

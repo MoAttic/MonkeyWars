@@ -94,21 +94,12 @@ void Weaponai_InitializeSwitchForSingleRound(void *actor, struct Dest *fireState
 #include "TYPES.H"
 #include "WEAPONS/PLAYER_INVENTORY.H"
 
-typedef struct WeaponSlot {
-    u8 pad0[0x130];
-    f32 delay;
-    u8 pad134[0x13C - 0x134];
-    s32 mode13C;
-    u8 pad140[0x144 - 0x140];
-    s32 flag144;
-    f32 timer148;
-} WeaponSlot;
 s32 Particle_CountOwnerListOneEffects(s32 *, void *);
 s32 Weaponai_CanStartFiring(void *owner, void *slot) {
     LevelActor *weaponOwner = (LevelActor *)owner;
-    WeaponSlot *weaponSlot = (WeaponSlot *)slot;
+    struct Dest *weaponSlot = slot;
     SharedPlayer *player = ((SharedPlayer *)(weaponOwner->behavior.animation));
-    if (weaponSlot->delay > 0.0f || !Player_HasAmmoForMode(player, player->selectedWeapon)) return 0;
+    if (weaponSlot->chargeReserve > 0.0f || !Player_HasAmmoForMode(player, player->selectedWeapon)) return 0;
     if ((((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled == 1 && g_gameSettings.counters.m_bFragTagOn != 0) || player->jumpCooldown > 0.0f || player->locked != 0) return 0;
 #line 110
     switch ((s16)(player->selectedWeapon - 1)) {
@@ -119,17 +110,17 @@ s32 Weaponai_CanStartFiring(void *owner, void *slot) {
         if (player->icons != 2) return 0;
         break;
     case 8:
-        if (weaponSlot->timer148 > 0.0f && weaponSlot->mode13C == 2) return 0;
-        if (player->ammo[1] < 50 && weaponSlot->mode13C == 2) return 0;
+        if (weaponSlot->chargeLevel > 0.0f && weaponSlot->fireMode == 2) return 0;
+        if (player->ammo[1] < 50 && weaponSlot->fireMode == 2) return 0;
         if (player->ammo[1] < 10) {
-            if (weaponSlot->mode13C == 1) return 0;
+            if (weaponSlot->fireMode == 1) return 0;
         }
         break;
     case 11:
         if (Particle_CountOwnerListOneEffects(&g_world.batchSlotPool, player) >= 3) return 0;
         break;
     case 0:
-        if (weaponSlot->flag144 == 0) return 0;
+        if (weaponSlot->fireEnabled == 0) return 0;
         break;
     }
     return 1;

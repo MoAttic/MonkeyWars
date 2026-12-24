@@ -29,8 +29,6 @@ _Static_assert(sizeof(ImageTableEntry) == 8, "image table entry record");
    the cache record g_resourceRecencyList sits 0xBCC bytes below. */
 extern s32 g_resourceFreeNodeCount;
 
-struct FadedActorRenderView;
-typedef struct FadedActorRenderView FadedActorRenderView;
 
 struct StridedTable;
 struct StridedTable {
@@ -170,11 +168,6 @@ struct Block70 {
 struct Block70;
 typedef struct Block70 Block70;
 
-struct MenuCreationOwnerView;
-struct MenuCreationOwnerView {
-    char pad0[0x14];
-    short menuFlags;
-};
 
 union func_8020E674_S1_U8;
 typedef union func_8020E674_S1_U8 func_8020E674_S1_U8;
@@ -255,21 +248,7 @@ struct AttachmentEventTableView;
 typedef struct AttachmentEventTableView AttachmentEventTableView;
 
 
-struct BarrelTargetInfo;
-struct BarrelTargetInfo {
-    s32 type;
-    s32 reservedWordA;
-    s32 reservedWordB;
-    Triple first;
-    Triple second;
-    s32 reservedWordC;
-    Triple third;
-    Triple fourth;
-    s32 reservedWordD;
-};
 
-struct BarrelTargetInfo;
-typedef struct BarrelTargetInfo BarrelTargetInfo;
 
 
 struct MatrixF;
@@ -312,22 +291,6 @@ typedef struct AudioSynthVoiceAllocatorView AudioSynthVoiceAllocatorView;
 
 typedef signed int ( *WidgetEventHandler)(void *, signed int, signed int, signed int, signed int);
 
-struct FadedActorRenderView;
-struct FadedActorRenderView {
-    char pad0[3];
-    s8 pass;
-    u32 pad4;
-    CVector3 position0;
-    u32 pad14[2];
-    CVector3 position1;
-    u32 pad28[13];
-    CQuatern rotation;
-    char pad6C[0xB4 - 0x6C];
-    void *animation;
-#line 382
-    char padB8[0x140 - 0xB8];
-    Shared_ParticleLighting lighting[2];
-};
 
 struct ResourceSmpFlickerCreateFlickerWidget;
 struct ResourceSmpFlickerCreateFlickerWidget {
@@ -426,21 +389,6 @@ _Static_assert(sizeof(struct IntPair) == 8, "int pair record");
 
 
 
-struct Handler;
-struct Handler {
-    char pad0[4];
-    s16 id;
-    char pad6[6];
-    union {
-        void *targeted;
-        void *plain;
-#line 531
-    } handleC;
-    void *handle10;
-#line 555
-    void *handle14;
-#line 556
-};
 
 struct DialogPlayerState;
 struct DialogPlayerState {
@@ -616,9 +564,7 @@ struct Body;
 struct Character;
 struct Mode;
 struct Model;
-struct Mount;
 struct Profile;
-struct Rider;
 struct Settings;
 struct Shared_Body;
 struct Shared_Model;
@@ -646,8 +592,6 @@ struct TextBoundsText;
 
 
 
-struct Draw;
-typedef struct Draw Draw;
 
 
 struct ALMIDIEvent;
@@ -798,8 +742,6 @@ struct BoneRotationIndexPair {
     short rotationIndex;
 };
 
-struct SpawnedEffectMotionView;
-typedef struct SpawnedEffectMotionView SpawnedEffectMotionView;
 
 struct ALVoiceConfig_s;
 typedef struct ALVoiceConfig_s ALVoiceConfig_s;
@@ -845,12 +787,6 @@ struct TextEntry {
 
 
 
-struct SpawnedEffectMotionView;
-struct SpawnedEffectMotionView {
-    unsigned char pad0[0x150];
-    f32 radius;
-    f32 height;
-};
 
 struct Shape;
 struct Shape {
@@ -1208,8 +1144,6 @@ struct ImageHeader;
 
 extern float k_eventEmitterAngleConstants[2];
 
-struct ResourceShortIdView;
-typedef struct ResourceShortIdView ResourceShortIdView;
 
 
 extern int __OSGlobalIntMask;
@@ -1351,11 +1285,6 @@ struct DamagePacketWords;
 typedef struct DamagePacketWords DamagePacketWords;
 
 
-struct ResourceShortIdView;
-struct ResourceShortIdView {
-    char pad0[0x6];
-    unsigned short resourceId;
-};
 
 
 
@@ -1499,16 +1428,6 @@ extern int g_geometryTranslucentRenderMode;
 struct Link;
 typedef struct Link Link;
 
-struct Draw;
-struct Draw {
-    s32 drawModel;
-    s32 updateAnimation;
-    s32 allocationMode; /* 0x08: resource allocation request */
-    void *model;
-#line 2277
-    char reserved10[0x10];
-    IntrusiveList recycled; /* 0x20 */
-};
 
 
 
@@ -1685,8 +1604,6 @@ struct PlayerRecord {
 };
 
 
-struct MenuCreationOwnerView;
-typedef struct MenuCreationOwnerView MenuCreationOwnerView;
 #if defined(__has_include)
 #endif
 #endif

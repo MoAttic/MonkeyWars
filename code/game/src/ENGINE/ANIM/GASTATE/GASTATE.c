@@ -14,6 +14,7 @@
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "SYSTEM/POLYTRAK2_INTERPOLATEJOINTQUATERNION.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "COMMON/LEVEL_ACTOR.H"
 
 /* Switches an animation track to its pending clip when asked and the clip differs: keeps a copy of the track, loads the pending clip's resource and, when it is ready, reads its frame count and length, hands the old state to the previous track slot, restarts the track on the new clip and reports the switch; otherwise, or when not switching, it reloads the current clip and reports no switch. */
 
@@ -118,7 +119,7 @@ void Gastate_SwitchRequestedAnimation(Anim *anim, uintptr_t table, s32 key, s32 
     load(anim, table, key, current);
 }
 
-void Gastate_AdvanceRootMotion(Anim *animationChannel, CVector3 *translationDeltaOut, f32 *angleDeltaOut, RootActor *rootMotionActor) {
+void Gastate_AdvanceRootMotion(Anim *animationChannel, CVector3 *translationDeltaOut, f32 *angleDeltaOut, LevelActor *rootMotionActor) {
     CVector3 startRootPosition;
     CVector3 endRootPosition;
     f32 angleSample;

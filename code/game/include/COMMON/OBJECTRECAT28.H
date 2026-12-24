@@ -61,12 +61,6 @@ struct MenuModelScreen {
 };
 
 
-struct ObjectB8;
-struct ObjectB8 {
-    char pad[0xB8];
-    s32 value;
-};
-
 struct Pulse;
 typedef struct Pulse Pulse;
 

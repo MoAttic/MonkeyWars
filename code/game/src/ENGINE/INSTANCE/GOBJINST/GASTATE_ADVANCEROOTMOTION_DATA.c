@@ -333,7 +333,7 @@ CQuatern Gobjinst_BuildActorAimQuaternion(char *actor) {
         base.y = 0.0f;
         base.z = 0.0f;
         base.w = 0.0f;
-        Turret_BuildPlaneRot(&base, actor, (struct RotationObject *)&((LevelActor *)actor)->behavior.flags);
+        Turret_BuildPlaneRot(&base, actor, &((LevelActor *)actor)->behavior);
 #line 316
         MultiplyQuaternions(&result, &both, &base);
     } else {

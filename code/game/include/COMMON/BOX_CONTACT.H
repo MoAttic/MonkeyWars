@@ -8,25 +8,6 @@
 /* The bone matrices are the words Graphu64_PackFixedMatrix stores (upper: integer halves of two elements per word, the
  * even element high), so a reader takes an element's integer half from its word, never a halfword by address. */
 struct PackedMatrixWords;
-typedef struct ContactProjectile {
-    u8 type;
-    u8 reserved1[3];
-    u16 kind;
-    u8 reserved6[2];
-    CVector3 position;
-    u8 reserved14[8];
-    CVector3 color;
-    u8 reserved28[0x104];
-    void *owner;
-#line 41
-    u8 reserved130[4];
-    s32 ticks;
-    u8 reserved138[4];
-    void *lastHit;
-#line 45
-    u8 reserved140[12];
-    u16 contactState;
-} ContactProjectile;
 /* A collision part: its eight box corners, a sphere radius, flags and the part mask it belongs to. */
 typedef struct BoxContactTransform {
     CVector3 corners[8];

@@ -27,12 +27,12 @@ void Equip_LoadEquipmentSelections(s32 player) {
     s32 slot;
     s32 i;
 
-    if (((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[player].mode == 0) {
+    if (g_equipmentAndResultsScreen->panels[player].mode == 0) {
         return;
     }
     record = (u8 *)&g_gameSettings.playerSettings[player];
     for (column = 0; column < 8; column++) {
-        if (((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[player].mode == 1) {
+        if (g_equipmentAndResultsScreen->panels[player].mode == 1) {
             switch (column) {
             case 1:
                 source = g_loadoutColumnOneItems;
@@ -75,7 +75,7 @@ void Equip_LoadEquipmentSelections(s32 player) {
         }
         for (i = 0; i < count; i++) {
             if ((record + source[i].kind)[76] == 1) {
-                ((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[player].values[slot++] = i;
+                g_equipmentAndResultsScreen->panels[player].values[slot++] = i;
             }
         }
     }
@@ -104,7 +104,7 @@ void Equip_ApplySelectedPlayerLoadouts(void) {
         if (record[120] != 1) {
             continue;
         }
-        if (((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[i].mode != 2) {
+        if (g_equipmentAndResultsScreen->panels[i].mode != 2) {
             continue;
         }
         for (column = 0; column < 22; column++) {
@@ -130,8 +130,8 @@ void Equip_ApplySelectedPlayerLoadouts(void) {
             default:
                 continue;
             }
-            item = source[((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[i].values[column]].kind;
-            row = source + ((struct ScreenFrontendLoadEquipmentSelections *)(g_equipmentAndResultsScreen))->entries[i].values[column];
+            item = source[g_equipmentAndResultsScreen->panels[i].values[column]].kind;
+            row = source + g_equipmentAndResultsScreen->panels[i].values[column];
             (record + item)[76] = 1;
             (record + row->kind)[98] = level;
         }

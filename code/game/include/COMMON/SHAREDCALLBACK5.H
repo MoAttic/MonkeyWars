@@ -38,9 +38,7 @@ struct Body;
 struct Character;
 struct Mode;
 struct Model;
-struct Mount;
 struct Profile;
-struct Rider;
 struct Settings;
 struct Shared_Body;
 struct Shared_Model;
@@ -60,15 +58,6 @@ extern f32 g_targetPitchUpAngle;
 
 
 #include "COMMON/AIPROFILE.H"
-typedef struct AiTarget {
-    u8 pad0[0x8];
-    CVector3 position; /* 0x8 */
-    u8 pad14[0xEC];
-    u32 flags; /* 0x100: 0x300000 = may be targeted */
-    u8 pad104[0xD4];
-    void *player;
-#line 114
-} AiTarget;
 typedef struct AiBehaviourEntry { s32 id; void *enter; void *update;
     f32 speed;
     s32 mode;

@@ -85,8 +85,8 @@ s32 Achieve_AwardCharacterCompletionUnlock(s32 p) {
     record = &g_localPlayerProfiles[p];
     settings = &g_gameSettings;
     given = -1;
-    if (settings->controllerMode == 1 && settings->humanWon == 1 && g_selectedLevelId >= 35) {
-        switch (settings->slots[p].kind) {
+    if (settings->controllerMode == 1 && settings->counters.humanWon == 1 && g_selectedLevelId >= 35) {
+        switch (settings->playerSettings[p].character) {
         case 0:
             if (Player_TestAchievementFlag7(record, 17) == 0) {
                 Player_SetAchievementFlag7(record, 17);

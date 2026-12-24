@@ -34,9 +34,6 @@ typedef struct ContextB0 ContextB0;
 
 
 
-struct SurfaceHit;
-typedef struct SurfaceHit SurfaceHit;
-
 struct EntryC;
 struct EntryC {
     void *resource;
@@ -96,46 +93,6 @@ struct RayCornerBounds;
 struct RayCornerBounds {
     CVector3 corners[8];
 };
-
-struct SurfaceHit;
-struct SurfaceHit {
-    s32 word0;
-    s32 word4;
-    s32 word8;
-    s32 wordC;
-    s32 word10;
-    s32 valid; /* 0x14 */
-    CVector3 point; /* 0x18 */
-    CVector3 otherPoints[3]; /* 0x24: the other three corners of the contact polygon */
-    CVector3 normal; /* 0x48 */
-    void *input;
-#line 228
-    s32 index;
-    Block70 block10C; /* the motion block of the contact */
-    f32 blend;
-    CVector3 interpolated;
-};
-
-/* Keeps a surface hit as the nearest contact of a motion: the last 0x80 bytes of the hit are the motion block, the blend
- * and the interpolated position. */
-static inline void ActorMotion_StoreNearestSurfaceHit(ActorMotion *motion, const struct SurfaceHit *hit) {
-    motion->collisionState = hit->word0;
-    __builtin_memcpy(&motion->damping, &hit->word4, sizeof(motion->damping));
-    motion->mode = hit->word8;
-    motion->contactAuxValue = hit->wordC;
-    motion->contactValue = hit->word10;
-    motion->contactCount = hit->valid;
-    motion->contacts[0] = hit->point;
-    motion->contacts[1] = hit->otherPoints[0];
-    motion->contacts[2] = hit->otherPoints[1];
-    motion->contacts[3] = hit->otherPoints[2];
-    motion->normal = hit->normal;
-    motion->hitActor = hit->input;
-    motion->blockValue = hit->index;
-    motion->block10C = hit->block10C;
-    motion->blend = hit->blend;
-    motion->interpolated = hit->interpolated;
-}
 
 struct ContextB0;
 struct ContextB0 {

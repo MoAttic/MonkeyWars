@@ -18,14 +18,6 @@
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
 
 typedef struct DamageDefinition { s32 kind; } DamageDefinition;
-typedef struct DamageActor {
-    u8 category; char pad01[3]; u16 kind; char pad06[0x12];
-    void *definition;
-    char pad1C[0xC8]; u16 team; char padE6[0x1A]; u32 flags;
-    char pad104[0x14]; void *properties;
-    char pad11C[0x10]; void *owner;
-    char pad130[0xA8]; void *player;
-} DamageActor;
 
 #include "TYPES.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
@@ -36,11 +28,11 @@ extern s32 InstHdr_CanActorReceiveInteraction(void *);
 /* Whether source may hurt target: never itself, nor when source is a player whose hit InstHdr_CanActorReceiveInteraction refuses;
  * a stand-in (category 2) is safe when its owner is a player canDamage protects, when source owns it and it has
  * property 0x40, or for source kind 1 on team 0xCA against kind 0x14; players (category 1) go through canDamage. */
-static inline s32 canDamage(DamageActor *source, DamageActor *actor) {
+static inline s32 canDamage(LevelActor *source, LevelActor *actor) {
     if (g_gameSettings.local) {
         return 1;
     }
-    if (actor->team == source->team) {
+    if (actor->type == source->type) {
         return 0;
     }
     if (!(source->flags & 0x310000)) {
@@ -58,28 +50,28 @@ static inline s32 canDamage(DamageActor *source, DamageActor *actor) {
     }
     return 0;
 }
-s32 Events_CanDamageActor(DamageActor *source, DamageActor *target) {
-    DamageActor *owner;
-    DamageActor *standIn;
+s32 Events_CanDamageActor(LevelActor *source, LevelActor *target) {
+    LevelActor *owner;
+    Shared_Particle *standIn;
     if (source == target) {
         return 0;
     }
     if ((source->flags & 0x300000) && !InstHdr_CanActorReceiveInteraction(source)) {
         return 0;
     }
-    if (target->category != 1) {
-        if (target->category == 2) {
-            standIn = target;
-            owner = ((struct DamageActor *)(standIn->owner));
+    if (target->kind != 1) {
+        if (target->kind == 2) {
+            standIn = (Shared_Particle *)target;
+            owner = ((LevelActor *)(standIn->owner));
             if (owner) {
-                if (owner->category == 1 && !canDamage(source, owner)) {
+                if (owner->kind == 1 && !canDamage(source, owner)) {
                     return 0;
                 }
-                if (source == ((struct DamageActor *)(standIn->owner)) && (*((u32 *)(standIn->properties)) & 0x40)) {
+                if (source == owner && (standIn->desc->flags & 0x40)) {
                     return 0;
                 }
             }
-            if (standIn->kind == 20 && ((DamageDefinition *)(source->definition))->kind == 1 && source->team == 202) {
+            if (standIn->inst.type == 20 && ((DamageDefinition *)(source->definition))->kind == 1 && source->type == 202) {
                 return 0;
             }
         }
@@ -108,23 +100,6 @@ void CScene_StartEventClips(Shared_World *, void *, s32, CVector3, f32, f32);
 extern float k_damageEffectSecondScale;
 
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
-typedef struct ReactionActor {
-    u8 category; char pad01[7];
-    CVector3 position;
-    char pad14[4];
-    void *definition;
-    CVector3 velocity;
-    char pad28[0x44];
-    f32 turn;
-    char pad70[0x90];
-    u32 flags;
-    char pad104[0x6C];
-    u32 eventFlags;
-    char pad174[0x38];
-    u32 effectFlags;
-    char pad1B0[0x28];
-    void *player;
-} ReactionActor;
 
 static inline s32 isReflectShield(struct Shield *shield) {
     if (shield->effectKind == 4 || shield->effectKind == 5) {
@@ -132,14 +107,14 @@ static inline s32 isReflectShield(struct Shield *shield) {
     }
     return 0;
 }
-static inline void applyShieldReaction(ReactionActor *target, SharedPlayer *player, CVector3 position, CVector3 impulse, s32 effectKind) {
+static inline void applyShieldReaction(LevelActor *target,SharedPlayer *player, CVector3 position, CVector3 impulse, s32 effectKind) {
     CVector3 localImpulse;
     CVector3 effectPosition;
     CVector3 zero;
     CQuatern rotation;
     void *hit;
     if (player->view) {
-        player = ((SharedPlayer *)(target->player));
+        player = ((SharedPlayer *)(target->behavior.animation));
         localImpulse.x = -impulse.x;
         localImpulse.y = impulse.y;
         localImpulse.z = impulse.z;
@@ -167,40 +142,37 @@ static inline void applyShieldReaction(ReactionActor *target, SharedPlayer *play
 /* Applies a hit's reaction: a player victim gets its hit flag, the attacker's screen shake, and (when the hit is
  * absorbed) a reflect-shield spark plus sound with the impulse cancelled; walking/flying attackers then take the
  * impulse and optionally turn toward the target. */
-void Events_ApplyDamageReaction(void *sourceObject, char *targetObject, s32 absorbImpulse, CVector3 position, CVector3 impulse,
+void Events_ApplyDamageReaction(LevelActor *source, LevelActor *target, s32 absorbImpulse, CVector3 position, CVector3 impulse,
                       s32 applyTurn, struct Shield *shield, u32 hitFlags) {
-    ReactionActor *source = (ReactionActor *)sourceObject;
-    ReactionActor *target = (ReactionActor *)targetObject;
     s32 absorb = absorbImpulse;
     f32 angle;
-    if (target->category == 1) {
-        DamageActor *victim = (DamageActor *)target;
-        target->eventFlags |= 0x8000;
-        if ((source->flags & 0x300000) && ((SharedPlayer *)(source->player))->view) {
-            if (target->effectFlags & 0x4000) {
-                Gsky_StartScaledShake(((SharedPlayer *)(source->player))->view, k_damagePrimaryShakeLevel,
+    if (target->kind == 1) {
+        target->behavior.flags |= 0x8000;
+        if ((source->flags & 0x300000) && ((SharedPlayer *)(source->behavior.animation))->view) {
+            if (target->behavior.entry_flags & 0x4000) {
+                Gsky_StartScaledShake(((SharedPlayer *)(source->behavior.animation))->view, k_damagePrimaryShakeLevel,
                                  100.0f, k_damagePrimaryShakeLevel, k_damagePrimaryShakeScale, 1, position);
-            } else if (target->effectFlags & 0x2000) {
-                Gsky_StartScaledShake(((SharedPlayer *)(source->player))->view, k_damageSecondaryShakeLevel,
+            } else if (target->behavior.entry_flags & 0x2000) {
+                Gsky_StartScaledShake(((SharedPlayer *)(source->behavior.animation))->view, k_damageSecondaryShakeLevel,
                                  50.0f, k_damageSecondaryShakeLevel, k_damageSecondaryShakeScale, 1, position);
             }
         }
         if (absorb) {
-            if (shield && (victim->flags & 0x300000) &&
+            if (shield && (target->flags & 0x300000) &&
                 isReflectShield(shield)) {
-                applyShieldReaction(target, ((SharedPlayer *)(victim->player)), position, impulse, shield->effectKind);
+                applyShieldReaction(target, ((SharedPlayer *)(target->behavior.animation)), position, impulse, shield->effectKind);
             }
             impulse.x = 0.0f; impulse.y = 0.0f; impulse.z = 0.0f;
         }
-        if ((victim->flags & 0x300000) && (hitFlags & 0x200)) {
-            Link_DispatchActorLinks((struct LevelActor *)source, 16, victim);
+        if ((target->flags & 0x300000) && (hitFlags & 0x200)) {
+            Link_DispatchActorLinks(source, 16, target);
         }
     }
     if (((DamageDefinition *)(source->definition))->kind == 1 || ((DamageDefinition *)(source->definition))->kind == 11) {
-        Graphu64_AddVec3(&source->velocity, &source->velocity, &impulse);
+        Graphu64_AddVec3(&source->position1, &source->position1, &impulse);
         if (applyTurn) {
-            angle = Barrel_GetSignedAngleToPoint((TrackerAimActorView *)source, target->position);
-            source->turn += angle * k_damageTurnScale;
+            angle = Barrel_GetSignedAngleToPoint((TrackerAimActorView *)source, target->position0);
+            source->yaw += angle * k_damageTurnScale;
         }
     }
 }

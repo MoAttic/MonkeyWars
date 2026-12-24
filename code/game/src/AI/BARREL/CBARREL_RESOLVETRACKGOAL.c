@@ -8,8 +8,8 @@
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "COMMON/LEVEL_ACTOR.H"
 
-extern s32 Cbarrel_UpdateTrackerAim(LevelActor *actor, Tracker *tracker, LevelActor *target);
-extern LevelActor *Cbarrel_SelectCombatTarget(LevelActor *actor, Tracker *tracker, s32 lineOfSight, s32 combat);
+extern s32 Cbarrel_UpdateTrackerAim(LevelActor *actor, struct Dest *tracker, LevelActor *target);
+extern LevelActor *Cbarrel_SelectCombatTarget(LevelActor *actor, struct Dest *tracker, s32 lineOfSight, s32 combat);
 extern f32 Barrel_FindClearAimAngle(LevelActor *actor, CVector3 pos, LevelActor *target, f32 distance);
 extern f32 Barrel_GetSignedAngleToPoint(LevelActor *actor, CVector3 pos);
 struct Cursor;
@@ -49,7 +49,7 @@ static inline void Weapons_PlaceGoalBeside(LevelActor *actor, LevelActor *target
 /** Picks what the tracker aims at (its target, itself, a slot or home point, or the actor) and
     fills out with the kind, target, reach, goal position and its offset from the actor, both in 3D
     and flattened to the ground plane. */
-void Cbarrel_ResolveTrackGoal(LevelActor *actor, Tracker *tracker, CTargetInfo *out) {
+void Cbarrel_ResolveTrackGoal(LevelActor *actor, struct Dest *tracker, CTargetInfo *out) {
     s32 boost;
     CVector3 pos;
     CVector3 probe;
@@ -70,28 +70,28 @@ void Cbarrel_ResolveTrackGoal(LevelActor *actor, Tracker *tracker, CTargetInfo *
 #line 63
         mode = -1;
     }
-    if (tracker->team == g_world.kind1Cursor) {
-        if ((tracker->flags & 0x40000) && ((uintptr_t)(tracker->lockedTarget))== 0) {
+    if (tracker->kind1Slot == g_world.kind1Cursor) {
+        if ((tracker->flags & 0x40000) && tracker->lockedTarget == NULL) {
 #line 67
-            if (Cbarrel_UpdateTrackerAim(actor, tracker, ((LevelActor *)(tracker->target))) == 0) {
+            if (Cbarrel_UpdateTrackerAim(actor, tracker, ((LevelActor *)(tracker->combatTarget))) == 0) {
 #line 68
                 tracker->flags &= ~0x40000;
             }
         } else {
-            ((tracker->target) = (Cbarrel_SelectCombatTarget(actor, tracker, 0, 1)));
+            ((tracker->combatTarget) = (Cbarrel_SelectCombatTarget(actor, tracker, 0, 1)));
 #line 72
         }
     }
-    target = ((LevelActor *)(tracker->target));
+    target = ((LevelActor *)(tracker->combatTarget));
 #line 75
     kind = 6;
-    if (tracker->active != 0) {
+    if (tracker->health != 0) {
         if (target == 0) {
             kind = 3;
-            if (tracker->slot != 0) {
+            if (tracker->routeCursor.state != 0) {
                 kind = 4;
             }
-        } else if (target == ((LevelActor *)(tracker->self))) {
+        } else if (target == ((LevelActor *)(tracker->animation))) {
 #line 83
             kind = 2;
         } else if (*((s32 *)(target->definition)) == 5) {
@@ -113,7 +113,7 @@ void Cbarrel_ResolveTrackGoal(LevelActor *actor, Tracker *tracker, CTargetInfo *
     }
     if (target != 0) {
         if (kind == 7) {
-            Weapons_PlaceGoalBeside(actor, target, ((LevelActor *)(tracker->anchor)), &pos, &room);
+            Weapons_PlaceGoalBeside(actor, target, ((LevelActor *)(tracker->anchorTarget)), &pos, &room);
 #line 101
         } else {
             pos = target->position0;
@@ -139,17 +139,17 @@ void Cbarrel_ResolveTrackGoal(LevelActor *actor, Tracker *tracker, CTargetInfo *
         gap = Gobjinst_GetActorRadius(actor);
         switch (kind) {
             case 4:
-                loc = Playerai_GetRouteCursorPoint(&tracker->slot);
+                loc = Playerai_GetRouteCursorPoint((struct Cursor *)&tracker->routeCursor);
                 pos = loc->pos;
                 gap = 0.0f;
                 room = loc->room;
-                if (tracker->slot == 2 || tracker->slot == kind) {
+                if (tracker->routeCursor.state == 2 || tracker->routeCursor.state == kind) {
                     boost = 1;
                 }
                 break;
             case 3:
-                pos = tracker->homePos;
-                room = tracker->homeRoom;
+                pos = tracker->positionB0;
+                room = tracker->surfaceBC;
                 boost = 1;
                 break;
             case 6:
@@ -161,7 +161,7 @@ void Cbarrel_ResolveTrackGoal(LevelActor *actor, Tracker *tracker, CTargetInfo *
                 break;
         }
     }
-    Graphu64_AddVec3(&pos, &pos, &tracker->offset);
+    Graphu64_AddVec3(&pos, &pos, &tracker->goalOffset);
     if (gap > 0.0f) {
         Graphu64_SubtractVectors(&away, &actor->position0, &pos);
         angle = Graphu64_GetHorizontalAngle(&away);
@@ -173,11 +173,11 @@ void Cbarrel_ResolveTrackGoal(LevelActor *actor, Tracker *tracker, CTargetInfo *
     }
     if (boost) {
         reach = InstHdr_GetActorReach(actor);
-        probe.x = actor->position0.x + reach * sinf(tracker->angle);
-        probe.y = tracker->height;
-        probe.z = actor->position0.z + reach * cosf(tracker->angle);
+        probe.x = actor->position0.x + reach * sinf(tracker->height8C);
+        probe.y = tracker->height90;
+        probe.z = actor->position0.z + reach * cosf(tracker->height8C);
         range = Barrel_FindClearAimAngle(actor, probe, target, k_barrelClearAimSearchRange);
-        pos.y = tracker->height;
+        pos.y = tracker->height90;
     } else {
         range = Barrel_GetSignedAngleToPoint(actor, pos);
     }

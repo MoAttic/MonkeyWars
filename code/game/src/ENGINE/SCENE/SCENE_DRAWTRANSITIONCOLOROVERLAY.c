@@ -118,18 +118,18 @@ void *Scene_GetEffectCurveRecord(Shared_World *world, s32 index) {
 }
 
 /* The position goes in XMM registers as a CVector3 and the resource is the rumble pool pointer, as the callee takes them. */
-void CScene_StartEventClips(ObjectCSceneStartEventClips *scene,void *resource,s32 group,CVector3 pos,f32 scaleFirst,f32 scaleSecond) {
+void CScene_StartEventClips(Shared_World *scene,void *resource,s32 group,CVector3 pos,f32 scaleFirst,f32 scaleSecond) {
 #line 99
  s32 groupFirstIndex,groupLastIndex; void *data; s32 count; StridedTable *clipRecords; s32 i; StridedTable *clipGroups;
  f32 firstValue,secondValue;
- clipGroups=((StridedTable *)(scene->clipGroupKeys));
+ clipGroups=((StridedTable *)(scene->sectionFifteenData));
 #line 102
  firstValue=scaleFirst;secondValue=scaleSecond;
 #line 103
  data=clipGroups->data;count=clipGroups->count;
  if(Defs_FindSortedGroupRange(data,count,group,&groupFirstIndex,&groupLastIndex)) {
   for(i=groupFirstIndex;i<=groupLastIndex;i++) {
-   clipRecords=((StridedTable *)(scene->clipDefinitions));
+   clipRecords=((StridedTable *)(scene->rumbleLabels));
 #line 107
    Rumble_AllocatePoolNode(((void *)(resource)),(char *)clipRecords+(i*clipRecords->stride+8),pos,firstValue,secondValue,0);
   }

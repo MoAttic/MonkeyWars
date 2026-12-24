@@ -26,26 +26,26 @@
 
 extern s32 Scene_GetIndexedModelResource(void *, s32);
 
-void Scene_DispatchSelectedEntityKinds(Level *level) {
+void Scene_DispatchSelectedEntityKinds(Shared_World *world) {
     s32 i;
     s32 n;
     LevelItem *item;
 
     Cinema_ClearPlaybackFlag();
-    n = level->counts[0];
+    n = world->recordCount;
     for (i = 0; i < n; i++) {
-        item = &level->items[0][i];
+        item = &((LevelItem *)world->recordArray)[i];
 #line 33
         if (item->kind == 1 || item->kind == 4 || item->kind == 2 || item->kind == 10) {
-            Scene_DispatchEnabledEntityTrigger(level, item);
+            Scene_DispatchEnabledEntityTrigger(world, item);
         }
     }
-    n = level->counts[1];
+    n = world->alternateRecordCount;
     for (i = 0; i < n; i++) {
-        item = &level->items[1][i];
+        item = &((LevelItem *)world->alternateRecordArray)[i];
 #line 40
         if (item->kind == 1 || item->kind == 4 || item->kind == 2 || item->kind == 10) {
-            Scene_DispatchEnabledEntityTrigger(level, item);
+            Scene_DispatchEnabledEntityTrigger(world, item);
         }
     }
     Cinema_SetPlaybackFlag();

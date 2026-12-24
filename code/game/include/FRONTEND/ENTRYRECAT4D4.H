@@ -39,28 +39,6 @@ extern EquipmentScreen *g_equipmentAndResultsScreen;
 
 
 
-struct LoadEquipmentSelectionEntry;
-struct LoadEquipmentSelectionEntry {
-    char pad0[0x4B0];
-    s32 values[6];
-    char pad4C8[0x4CC - 0x4C8];
-    s32 mode;
-};
-
-struct LoadEquipmentSelectionEntry;
-struct ScreenFrontendLoadEquipmentSelections;
-struct ScreenFrontendLoadEquipmentSelections {
-    void *window;
-#line 25
-    s32 pad4;
-    struct LoadEquipmentSelectionEntry entries[4];
-};
-
-
-
-
-
-
 struct ResourceSmpFlickerCreateFlickerWidget;
 
 

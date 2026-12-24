@@ -66,17 +66,17 @@ void GameObject_BuildLitActorResource(void *levelActor, int **resourcePair) {
 
 typedef struct InteractionDescriptor { s32 kind; char pad4[0x10]; s32 flags; } InteractionDescriptor;
 _Static_assert(sizeof(InteractionDescriptor) == 24, "pack record");
-typedef struct InteractionLink { char pad0[0x1C]; s32 flags; char pad20[0x83C]; s32 linked; } InteractionLink;
 
 s32 InstHdr_CanActorReceiveInteraction(LevelActor *actor) {
     s32 flags;
-    InteractionLink *link;
+    SharedPlayer *player;
+    StateEntry *entry;
     s32 bit;
     switch (((InteractionDescriptor *)(actor->definition))->kind) {
     case 11:
         if (actor->kind == 1 && (actor->flags & 0x300000) != 0) {
-            link = ((InteractionLink *)(actor->behavior.animation));
-            if (g_gameSettings.local != 0 && link->linked != 0) return 0;
+            player = ((SharedPlayer *)(actor->behavior.animation));
+            if (g_gameSettings.local != 0 && player->roundResetWordA != 0) return 0;
         }
     case 8: return 1;
     case 0: return ((InteractionDescriptor *)(actor->definition))->flags & 2;
@@ -85,9 +85,9 @@ s32 InstHdr_CanActorReceiveInteraction(LevelActor *actor) {
         return actor->flags & 0x10000;
     case 1:
         if (actor->kind != 1 || (actor->flags & 0x2000) == 0) return 0;
-        link = ((InteractionLink *)(actor->behavior.entry));
-        if (link == 0) return 0;
-        bit = link->flags & 0x10000;
+        entry = ((StateEntry *)(actor->behavior.entry));
+        if (entry == 0) return 0;
+        bit = entry->flags & 0x10000;
         return !bit;
     case 4: case 5: case 7: case 10:
         if (actor->kind != 1) return 0;

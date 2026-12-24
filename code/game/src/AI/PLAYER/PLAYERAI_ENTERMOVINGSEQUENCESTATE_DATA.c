@@ -11,6 +11,8 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/BALLISTICPARAMS.H"
 #include "COMMON/OBJRECV5.H"
+#include "COMMON/AIPROFILE.H"
+#include "COMMON/LEVEL_ACTOR.H"
 #include "GAME/BUILDDIRECTIONMATRIX.H"
 extern s32 Actor_RequestActorState(void *actor, void *stateController, s32 action);
 extern void Graphu64_TransformPoint(void *matrix, void *inputPoint, void *transformedPoint);
@@ -19,21 +21,20 @@ extern void Graphu64_TransformPoint(void *matrix, void *inputPoint, void *transf
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 
-typedef struct { f32 x, y, z; } Position;
-typedef struct { u8 pad0[0x34]; Position pos; f32 height; u8 pad44[0x1A]; u8 duration; } TravelTarget;
-typedef struct { u8 pad0[0x6C]; f32 yaw; u8 pad70[0x2E4]; f32 bodyYaw; u8 pad358[0x390]; Position pos; u8 pad6F4[0x100]; f32 elapsed, targetYaw; void *target; Position start; } TravelPlayer;
 extern f32 g_playerTravelPositiveYawPeriod, g_playerTravelNegativeYawPeriod, g_playerTravelYawRiseScale, g_playerTravelYawFallScale, g_playerTravelArcHeightScale;
 
 extern void Player_UpdateViewAngles(void *, void *, void *);
 
-void Playerai_UpdateTravelSequence(TravelPlayer *player, void *body) {
+void Playerai_UpdateTravelSequence(SharedPlayer *player, void *body) {
     f32 yaw, targetYaw, distance, otherDistance, alternate, duration, t;
-    Position pos;
+    CVector3 pos;
+    ModelBlend *travel;
     Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
-    if (((TravelTarget *)(player->target)) != 0) {
-        player->elapsed += g_frameElapsedTime;
-        yaw = player->yaw;
-        targetYaw = player->targetYaw;
+    travel = (ModelBlend *)player->effectModel;
+    if (travel != 0) {
+        player->modelState += g_frameElapsedTime;
+        yaw = player->actor.yaw;
+        targetYaw = player->modelDistance;
         if (targetYaw != yaw) {
             Graphu64_WrapPeriodicValue(&yaw);
             Graphu64_WrapPeriodicValue(&targetYaw);
@@ -53,15 +54,15 @@ void Playerai_UpdateTravelSequence(TravelPlayer *player, void *body) {
             }
             Graphu64_WrapPeriodicValue(&yaw);
         }
-        player->bodyYaw = yaw;
-        player->yaw = yaw;
-        duration = (f32)(((TravelTarget *)(player->target))->duration * 15);
-        if (player->elapsed < duration) {
-            t = player->elapsed / duration;
-            pos.x = player->start.x + (((TravelTarget *)(player->target))->pos.x - player->start.x) * t;
-            pos.z = player->start.z + (((TravelTarget *)(player->target))->pos.z - player->start.z) * t;
-            pos.y = player->start.y + (((TravelTarget *)(player->target))->pos.y - player->start.y) * t + ((TravelTarget *)(player->target))->height * ((t - t * t) * g_playerTravelArcHeightScale);
-            player->pos = pos;
+        player->weapon.yaw = yaw;
+        player->actor.yaw = yaw;
+        duration = (f32)(travel->travelDuration * 15);
+        if (player->modelState < duration) {
+            t = player->modelState / duration;
+            pos.x = player->effectPosition.x + (travel->effectOffset.x - player->effectPosition.x) * t;
+            pos.z = player->effectPosition.z + (travel->effectOffset.z - player->effectPosition.z) * t;
+            pos.y = player->effectPosition.y + (travel->effectOffset.y - player->effectPosition.y) * t + travel->travelArcHeight * ((t - t * t) * g_playerTravelArcHeightScale);
+            player->movementPosition = pos;
             return;
         }
     }
@@ -76,11 +77,11 @@ extern Triple g_playerRideBaseOffset;
 extern f32 g_playerRideWaveFrequency,g_playerRideWaveInputOffset,g_playerRideWaveInputScale,g_playerRideWaveOutputOffset,g_playerRideWaveOutputScale,g_playerRideYawScale,g_playerRideSteeringScale,g_playerRideDefaultLift,g_playerRideSpeedDamping,g_playerRideReverseShakeScale,g_playerRideForwardShakeScale,g_playerRideShakeMaximum,g_playerRideShakeDuration,g_playerRideReverseLiftThreshold,g_playerRideForwardLiftThreshold,g_playerRideRaisedLift;
 void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body) {
     Matrix rotation;
-    struct Mount *mount;
+    LevelActor *mount;
     CVector3 *offset;
     Tuning *movement;
     f32 wave,yaw,unit,forward,side,bump,result,force,absolute,sway,rawForward,rawSide,time;
-    mount=((struct Mount *)(((SharedPlayer *)player)->mount));
+    mount=player->mount;
 #line 82
     wave=cosf(player->rideTime*g_playerRideWaveFrequency);
     wave=(((wave+g_playerRideWaveInputOffset)*g_playerRideWaveInputScale+g_playerRideWaveOutputOffset)*g_playerRideWaveOutputScale);
@@ -96,7 +97,7 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body) {
     Player_UpdateViewAngles(player,body,&g_playerRideViewAngleParameters);
     offset=0;
     if(player->heldInput&8) {
-        Actor_RequestActorState(mount,&mount->animation,46);
+        Actor_RequestActorState(mount,&mount->behavior,46);
         player->lift=g_playerRideDefaultLift;
         player->movementSpeed=g_playerRideInitialSpeedHalf+g_playerRideInitialSpeedHalf;
     }
@@ -116,7 +117,7 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body) {
     player->bump=result;
     if(g_playerRideBumpThreshold<result) {
         player->bump=result-g_playerRideBumpThreshold;
-        if(mount->animationId!=46) {
+        if(mount->behavior.state!=46) {
             player->movementSpeed*=g_playerRideSpeedDamping;
             player->sideSpeed*=g_playerRideSpeedDamping;
         }

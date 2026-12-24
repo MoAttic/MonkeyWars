@@ -7,13 +7,10 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MOTION_STEP.H"
 
-struct Polygon;
-typedef struct Polygon Polygon;
-
 extern float g_collisionSegmentPolygonSlackFactor;
 
-struct Polygon;
-struct Polygon {
+typedef struct SurfaceHit SurfaceHit;
+struct SurfaceHit {
     s32 type;
     f32 response; /* 0x04 */
     s32 kind;
@@ -24,33 +21,30 @@ struct Polygon {
     CVector3 normal; /* 0x48 */
     void *input;
     s32 index; /* 0x58 */
-    char pad5C[0x70];
+    Block70 block10C; /* the motion block of the contact */
     f32 t; /* 0xCC */
     CVector3 hit;
 };
 
-typedef Polygon PolygonCCollisionTestSegmentPolygon;
-
-_Static_assert(sizeof(((Polygon *)0)->pad5C) == sizeof(Block70), "the polygon payload is the motion block");
-
-/* Keeps a polygon as the nearest contact of a motion: the contact record of a motion is a polygon spread over named fields. */
-static inline void ActorMotion_StoreNearestPolygon(ActorMotion *motion, const Polygon *polygon) {
-    motion->collisionState = polygon->type;
-    motion->damping = polygon->response;
-    motion->mode = polygon->kind;
-    motion->contactAuxValue = polygon->category;
-    motion->contactValue = (s32)polygon->flags;
-    motion->contactCount = polygon->vertexCount;
-    motion->contacts[0] = polygon->vertices[0];
-    motion->contacts[1] = polygon->vertices[1];
-    motion->contacts[2] = polygon->vertices[2];
-    motion->contacts[3] = polygon->vertices[3];
-    motion->normal = polygon->normal;
-    motion->hitActor = polygon->input;
-    motion->blockValue = polygon->index;
-    __builtin_memcpy(&motion->block10C, polygon->pad5C, sizeof(motion->block10C));
-    motion->blend = polygon->t;
-    motion->interpolated = polygon->hit;
+/* Keeps a surface hit as the nearest contact of a motion: the contact record of a motion is a surface hit spread over
+ * named fields. */
+static inline void ActorMotion_StoreNearestSurfaceHit(ActorMotion *motion, const SurfaceHit *hit) {
+    motion->collisionState = hit->type;
+    motion->damping = hit->response;
+    motion->mode = hit->kind;
+    motion->contactAuxValue = hit->category;
+    motion->contactValue = (s32)hit->flags;
+    motion->contactCount = hit->vertexCount;
+    motion->contacts[0] = hit->vertices[0];
+    motion->contacts[1] = hit->vertices[1];
+    motion->contacts[2] = hit->vertices[2];
+    motion->contacts[3] = hit->vertices[3];
+    motion->normal = hit->normal;
+    motion->hitActor = hit->input;
+    motion->blockValue = hit->index;
+    motion->block10C = hit->block10C;
+    motion->blend = hit->t;
+    motion->interpolated = hit->hit;
 }
 
 extern float g_collisionSlackThreshold;

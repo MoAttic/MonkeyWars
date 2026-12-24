@@ -2,7 +2,7 @@
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
-#include "COMMON/ROUTE_CHASE_RECORDS.H"
+#include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/TRIPLE.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -28,7 +28,7 @@ extern f32 Scaled_DistanceToNode(AiController *bot, s32 node);
 extern void Nav_SteerAlongRoute(AiController *bot);
 extern void Nav_UpdateTargetSteering(AiController *bot);
 extern f32 Graphu64_GetPointDistance(CVector3 *a, CVector3 *b);
-extern s32 Portal_CollectDirectedNeighbors(RouteChaseGraph *graph, s32 from, s32 to, s32 *path, s32 flags);
+extern s32 Portal_CollectDirectedNeighbors(CNavData *graph, s32 from, s32 to, s32 *path, s32 flags);
 extern void Scaled_ClearNodeQueue(AiController *bot);
 
 void Nav_UpdateObjectArrivalChase(SharedPlayer *actor)
@@ -36,7 +36,7 @@ void Nav_UpdateObjectArrivalChase(SharedPlayer *actor)
     s32 path[64];
     AiController *bot = actor->aiController;
 #line 36
-    RouteChaseGraph *graph = &g_navigationGraph;
+    CNavData *graph = &g_navigationGraph;
     f32 dist;
     s32 i;
     s32 len;

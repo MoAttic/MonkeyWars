@@ -16,9 +16,7 @@ extern float g_movementHealthRegenerationSpeedScale;
 
 struct Character;
 struct Model;
-struct Mount;
 struct Profile;
-struct Rider;
 struct Shared_Body;
 struct Shared_Model;
 struct StateInfo;
@@ -27,9 +25,7 @@ struct TeamInfo;
 struct Body;
 struct Character;
 struct Model;
-struct Mount;
 struct Profile;
-struct Rider;
 struct SharedPlayer;
 struct Shared_Body;
 struct Shared_Model;
@@ -40,9 +36,7 @@ struct TeamInfo;
 
 struct Character;
 struct Model;
-struct Mount;
 struct Profile;
-struct Rider;
 struct Shared_Body;
 struct Shared_Model;
 struct StateInfo;
@@ -56,9 +50,7 @@ typedef struct MovementDescriptor MovementDescriptor;
 struct Body;
 struct Character;
 struct Model;
-struct Mount;
 struct Profile;
-struct Rider;
 struct SharedPlayer;
 struct Shared_Body;
 struct Shared_Model;
@@ -69,9 +61,7 @@ struct TeamInfo;
 
 struct Character;
 struct Model;
-struct Mount;
 struct Profile;
-struct Rider;
 struct Shared_Body;
 struct Shared_Model;
 struct StateInfo;
@@ -180,8 +170,6 @@ extern float g_playerFlyLeftSpeedScale;
 extern float g_movementHealthRegenerationSpeedThreshold;
 
 
-struct TargetLockTargetView;
-typedef struct TargetLockTargetView TargetLockTargetView;
 
 extern float g_playerFlyForwardSpeedDecay;
 
@@ -190,9 +178,7 @@ extern float g_playerFlyRightSpeedScale;
 struct Body;
 struct Character;
 struct Model;
-struct Mount;
 struct Profile;
-struct Rider;
 struct Shared_Body;
 struct Shared_Model;
 struct StateInfo;
@@ -205,9 +191,7 @@ extern float g_playerFlyPitchInputScale[2];
 
 struct Character;
 struct Model;
-struct Mount;
 struct Profile;
-struct Rider;
 struct Shared_Body;
 struct Shared_Model;
 struct StateInfo;
@@ -223,9 +207,7 @@ extern float g_hudPlayerMarkerHorizontalOffsets[];
 struct Body;
 struct Character;
 struct ModelBlend;
-struct Mount;
 struct Profile;
-struct Rider;
 struct Shared_Body;
 struct Shared_Model;
 struct StateInfo;
@@ -236,9 +218,7 @@ extern float g_playerFlyReverseSpeedScale;
 struct Body;
 struct Character;
 struct Model;
-struct Mount;
 struct Profile;
-struct Rider;
 struct Shared_Body;
 struct Shared_Model;
 struct StateInfo;
@@ -248,22 +228,7 @@ struct TeamInfo;
 
 
 
-struct TargetLockTargetView;
 struct ActorDefinitionFlagsView;
-struct TargetLockTargetView {
-    char pad0[0x18];
-    void *definition;
-#line 645
-    char pad18[0xE4];
-    s32 renderFlags;
-    char pad100[0x70];
-    s32 health;
-    char pad174[0x2C];
-    s8 targetLockState;
-    char pad1A4[0x437];
-    void *view;
-#line 653
-};
 
 extern float g_playerFlyStrafeAcceleration;
 
@@ -292,7 +257,6 @@ extern float g_playerFlyFallAcceleration;
 extern const f32 g_playerAimSpringAcceleration;
 extern const f32 g_playerAimSpringDamping;
 
-typedef struct DraftAimPlayer { char pad0[0x248]; CVector3 specialAim; } DraftAimPlayer;
 #line 715
 extern f32 Playerai_GetObjectOwnerHeight(struct SharedPlayer *);
 

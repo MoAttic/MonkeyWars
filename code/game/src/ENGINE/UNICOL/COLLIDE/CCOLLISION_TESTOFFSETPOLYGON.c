@@ -19,12 +19,12 @@
 
 extern f32 g_collisionSlackThresholdFactors_de;
 
-extern s32 CCollision_IntersectFrontPlaneFraction(Polygon *, CVector3 *, CVector3 *, f32 *);
+extern s32 CCollision_IntersectFrontPlaneFraction(SurfaceHit *,CVector3 *, CVector3 *, f32 *);
 extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
 extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 
-static inline s32 accepts(ActorMotion *ray, Polygon *poly) {
+static inline s32 accepts(ActorMotion *ray, SurfaceHit *poly) {
     if (poly->t <= 0.0f) {
         if (poly->kind == 7) {
             return 0;
@@ -42,7 +42,7 @@ static inline s32 accepts(ActorMotion *ray, Polygon *poly) {
     return 1;
 }
 
-s32 CCollision_TestOffsetPolygon(ActorMotion *ray, CVector3 *offset, f32 radius, Polygon *poly, s32 keep) {
+s32 CCollision_TestOffsetPolygon(ActorMotion *ray, CVector3 *offset, f32 radius, SurfaceHit *poly, s32 keep) {
     CVector3 start;
     CVector3 end;
     CVector3 shift;
@@ -70,7 +70,7 @@ s32 CCollision_TestOffsetPolygon(ActorMotion *ray, CVector3 *offset, f32 radius,
     }
     Graphu64_InterpolateVector(&poly->hit, poly->t, &ray->start, &ray->end);
     if (keep != 0) {
-        ActorMotion_StoreNearestPolygon(ray, poly);
+        ActorMotion_StoreNearestSurfaceHit(ray, poly);
     }
     return 1;
 }

@@ -137,13 +137,12 @@ void Action_UpdateBreakableProximity(LevelActor *self, u8 *hit) {
     }
 }
 
-typedef struct SoundParent { char pad0[0x5DC]; void *emitter; } SoundParent;
 extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32);
 /* The early returns are gotos to one exit label: with plain early returns EU/EU-X build beqz for the flags
  * test where the ROM has beql (delay slot annulled); this shape gives the ROM word in all five versions. */
 s32 Action_ShowTriggerMessage(LevelActor *object, Dest *guard, SharedPlayer *player) {
     ActorMotionDefinition *record;
-    SoundParent *parent;
+    SharedPlayer *parent;
     void *emitter, *fallback;
     s16 index;
     s32 callback;
@@ -154,9 +153,9 @@ s32 Action_ShowTriggerMessage(LevelActor *object, Dest *guard, SharedPlayer *pla
     if (((SharedPlayer *)player)->actor.kind != 1) goto out1;
     if ((((SharedPlayer *)player)->actor.flags & 0x300000) == 0) goto out1;
     index = record->soundIndex;
-    parent = ((SoundParent *)(((SharedPlayer *)player)->actor.behavior.animation));
+    parent = ((SharedPlayer *)(player->actor.behavior.animation));
     if (index != 0) {
-        emitter = ((void *)(parent->emitter));
+        emitter = parent->view;
         fallback = &g_gameSession.players->rendering;
         if (emitter != 0) fallback = emitter;
         Gsky_PostTargetedScreenMessage(g_gameSession.players, fallback, gameplaySoundValue(index), (intptr_t)object, gameplaySoundWeight());
@@ -183,7 +182,7 @@ extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 /* Supplies the nonnegative blend remaining after the incoming strength is
  * scaled, then applies the actor animation using the original lookup. */
 
-extern void Gobjinst_DrawActorModelWithViewEffects(FadedActorRenderView *, void *, Lookup *);
+extern void Gobjinst_DrawActorModelWithViewEffects(LevelActor *, void *, Lookup *);
 
 /** Run the object's optional update hook, then copy one of two byte pairs into the record header. */
 
@@ -340,7 +339,7 @@ void Actionai_DisableTrigger(Trigger *trigger) {
     Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 0);
 }
 
-void Actionai_DrawFadedActor(FadedActorRenderView *actor, struct ActionFadeInput *input, Lookup *lookup) {
+void Actionai_DrawFadedActor(LevelActor *actor, struct ActionFadeInput *input, Lookup *lookup) {
     f32 remaining = k_actionFadeMaximum - ((LevelActor *)input)->floorHeight * k_actionFadeStrengthScale;
     g_menuModelFillEnabled = 1;
     if (remaining < 0.0f) {

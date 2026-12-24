@@ -268,8 +268,7 @@ void SpawnAI_DispatchSpawnChoice(SpawnDispatchObject *object, SpawnDispatchOwner
                 third = (s16)Lists_ChooseWeightedTableEntry(&otherPicker);
             }
         } else {
-            /* Configuration lies 0x1288 bytes into the shared runtime block. */
-            context = Playerai_GetFirstPlayer((u8 *)&g_gameSettings - ((ptrdiff_t)offsetof(Shared_MenuData, game)));
+            context = Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
             if (!context) {
                 return;
             }

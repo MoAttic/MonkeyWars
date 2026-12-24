@@ -149,7 +149,6 @@ views-slice1 code/game/include/COMMON/RESULTS.H
 views-slice1 code/game/include/COMMON/RESULTSOPTIONSSCREEN.H
 views-slice1 code/game/include/COMMON/RESULTS_TEXT.H
 views-slice1 code/game/include/COMMON/RG.H
-views-slice1 code/game/include/COMMON/ROUTE_CHASE_RECORDS.H
 views-slice1 code/game/include/COMMON/SCENERECAT10C0.H
 views-slice1 code/game/include/COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H
 views-slice1 code/game/include/COMMON/SCENE_SECTOR_OPERATIONS.H
@@ -211,8 +210,6 @@ views-slice2 code/game/include/SOUND/TRIPLERECAT8.H
 views-slice2 code/game/include/WEAPONS/AIM_TYPES.H
 views-slice2 code/game/include/WEAPONS/BARREL_ADDACTORYAW.H
 views-slice2 code/game/include/WEAPONS/BARREL_SPAWNFLAGGEDEFFECTS.H
-views-slice2 code/game/include/WEAPONS/CBARREL_CLASSIFYTRACKTARGET.H
-views-slice2 code/game/include/WEAPONS/CBARREL_LOCKTRACKERTARGET.H
 views-slice2 code/game/include/WEAPONS/CHARGE_AND_LINKED_ACTOR_HANDLES.H
 views-slice2 code/game/include/WEAPONS/G_PLAYERSWIMCONSTANTS.H
 views-slice2 code/game/include/WEAPONS/MEASUREDRECAT1D8V1.H
@@ -231,8 +228,6 @@ views-slice2 code/game/src/AI/BARREL/BARREL_GETSIGNEDANGLETOPOINT.c
 views-slice2 code/game/src/AI/BARREL/BARREL_SPAWNACTOREFFECT.c
 views-slice2 code/game/src/AI/BARREL/BARREL_SPAWNFLAGGEDEFFECTS.c
 views-slice2 code/game/src/AI/BARREL/BARREL_UPDATETRACKGOALS.c
-views-slice2 code/game/src/AI/BARREL/CBARREL_CLASSIFYTRACKTARGET.c
-views-slice2 code/game/src/AI/BARREL/CBARREL_LOCKTRACKERTARGET.c
 views-slice2 code/game/src/AI/BARREL/CBARREL_RESOLVETRACKGOAL.c
 views-slice2 code/game/src/AI/BARREL/CBARREL_SELECTCOMBATTARGET.c
 views-slice2 code/game/src/AI/BARREL/CBARREL_TESTFLAGGEDAIMOBSTRUCTION.c

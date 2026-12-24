@@ -5,6 +5,7 @@
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "COMMON/MODEL_RENDER.H"
+#include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/OBJRECV5.H"
 #include "COMMON/GAMEPLAY_REACTION_RULES.H"
 #include "abi.h"
@@ -43,9 +44,9 @@ const float k_PlayerDrawtintedplayerEncodedWordsBlock1[4] = {
    yellow starting at alpha 128, and mode 3 draws through Gobjinst_DrawActorPartsWithViewEffects with an alpha rising with the
    time; the override is switched off afterwards. */
 extern s32 g_lightingBufferIndex;
-extern void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *, SharedPlayer *, void *, Draw *);
+extern void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *, SharedPlayer *, void *, Lookup *);
 
-void Player_DrawTintedPlayer(LevelActor *actor, void *animationContext, Draw *draw) {
+void Player_DrawTintedPlayer(LevelActor *actor, void *animationContext, Lookup *draw) {
     SharedPlayer *player;
 
     if (actor != 0) {
@@ -70,7 +71,7 @@ void Player_DrawTintedPlayer(LevelActor *actor, void *animationContext, Draw *dr
                 colour->w = ((255.0f - player->fxTime * 8.533334f) < 0.0f ? 0.0f : (255.0f - player->fxTime * 8.533334f));
                 Gobjinst_DrawActorPartsWithViewEffects(actor, player, animationContext, draw);
                 colour->w = ((255.0f - colour->w * 2.0f) < 0.0f ? 0.0f : (255.0f - colour->w * 2.0f));
-                Geometry_DrawOwnerFilteredPass(((void **)(draw->model)), player, ((void *)(actor->animationMatrices)), 1,
+                Geometry_DrawOwnerFilteredPass(((void **)(draw->value)), player, ((void *)(actor->animationMatrices)), 1,
 #line 76
                               &actor->lighting[g_lightingBufferIndex], 0, -1);
             } else if (player->fxStage == 1) {
@@ -82,7 +83,7 @@ void Player_DrawTintedPlayer(LevelActor *actor, void *animationContext, Draw *dr
                 colour->y = ((255.0f - player->fxTime * 17.0f) < 0.0f ? 0.0f : (255.0f - player->fxTime * 17.0f));
                 colour->z = 0.0f;
                 colour->w = ((128.0f - player->fxTime * 8.533334f) < 0.0f ? 0.0f : (128.0f - player->fxTime * 8.533334f));
-                Geometry_DrawOwnerFilteredPass(((void **)(draw->model)), player, ((void *)(actor->animationMatrices)), 1,
+                Geometry_DrawOwnerFilteredPass(((void **)(draw->value)), player, ((void *)(actor->animationMatrices)), 1,
 #line 87
                               &actor->lighting[g_lightingBufferIndex], 0, -1);
             } else if (player->fxStage == 3) {

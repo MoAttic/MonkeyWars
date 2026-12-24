@@ -210,25 +210,20 @@ void Barrel_FindOffsetApproachPosition(void *actor, s32 unused, void *target, Sh
     InstHdr_CopyActorPositionAndModel(target, position, positionOut, modelFlagsOut, 0, 0);
 }
 
-void Barrel_ClearTargetInfo(SharedPlayer *actorView, void *unused1, BarrelTargetInfo *targetInfo) {
-    Triple local1;
-    Triple local2;
+void Barrel_ClearTargetInfo(SharedPlayer *actorView, void *unused1, CTargetInfo *targetInfo) {
+    CVector3 position = actorView->actor.position0;
+    CVector3 zero = {0.0f, 0.0f, 0.0f};
 
-    __builtin_memcpy(&local1, &actorView->actor.position0, sizeof local1);
-    local2.x = 0;
-    local2.y = 0;
-    local2.z = 0;
-    targetInfo->type = 3;
-    targetInfo->reservedWordA = 0;
-    targetInfo->reservedWordB = 0;
-    targetInfo->first = local1;
-    targetInfo->second = local2;
-    targetInfo->reservedWordC = 0;
-    local2.y = 0;
-    local1.y = 0;
-    targetInfo->third = local1;
-    targetInfo->fourth = local2;
-    targetInfo->reservedWordD = 0;
+    targetInfo->kind = 3;
+    targetInfo->target = NULL;
+    targetInfo->m_DeltaAngle = 0.0f;
+    targetInfo->m_vTargetPos = position;
+    targetInfo->m_vDeltaTargetPos = zero;
+    targetInfo->m_DistFrom = 0.0f;
+    position.y = 0.0f;
+    targetInfo->m_vXZTargetPos = position;
+    targetInfo->m_vXZDeltaTargetPos = zero;
+    targetInfo->m_XZDistFrom = 0.0f;
 }
 
 void Barrel_SpawnEffectsFromMask(SharedPlayer *actor, s32 unused1, s32 effectMask, s32 *entry) {

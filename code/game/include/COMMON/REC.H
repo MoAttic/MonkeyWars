@@ -11,85 +11,19 @@
 
 
 
-union TriggeredPathActorPositionWords;
-union TriggeredPathActorPositionWords {
-    u8 v0;
-    f32 v1;
-};
-
 struct Dest;
 
 struct Trigger;
 
-struct MovingPlatformMotionStateView;
-
-
-
-
-struct PathMotionActorView;
-typedef struct PathMotionActorView PathMotionActorView;
-
-
 extern float k_deviceInitialCharge;
 
-
 struct LevelActor;
-
-struct PathMotionInterpolationState;
-
-
-
-
 
 struct Settings;
 typedef struct Settings Settings;
 
-union TriggeredPathActorPositionWords;
-typedef union TriggeredPathActorPositionWords TriggeredPathActorPositionWords;
-
-struct PathMotionActorView;
-
-
-
-
-
-struct MovingPlatformActorView;
-typedef struct MovingPlatformActorView MovingPlatformActorView;
-
-
 struct MovingActorGameFlagView;
 typedef struct MovingActorGameFlagView MovingActorGameFlagView;
-
-
-
-
-
-
-
-
-
-
-
-struct MovingPlatformActorView;
-
-
-
-
-
-struct MovingPlatformMotionStateView;
-typedef struct MovingPlatformMotionStateView MovingPlatformMotionStateView;
-
-
-
-
-struct PathMotionInterpolationState;
-typedef struct PathMotionInterpolationState PathMotionInterpolationState;
-
-
-struct MovingActorGameFlagView;
-
-
-struct TriggeredMotionSoundOption;
 
 typedef struct ActorMotionDefinition {
     s32 flags; /* 0x0 */

@@ -8,20 +8,6 @@
 extern float g_transitionAlphaUnsignedConversionBase;
 
 
-struct StateSceneUpdateStaticEventInstances;
-typedef struct StateSceneUpdateStaticEventInstances StateSceneUpdateStaticEventInstances;
-
-struct StateSceneUpdateStaticEventInstances;
-struct StateSceneUpdateStaticEventInstances {
-    char pad[0xB4C];
-    void *values[64];
-    s32 trackedInstanceCount;
-    char padc50[0x1A6CC];
-    f32 eventPhase;
-};
-
-
-
 struct ColorEntry;
 struct ColorEntry {
     f32 value;
@@ -37,11 +23,7 @@ _Static_assert(sizeof(struct ColorEntry) == 8, "color entry record");
 
 
 
-struct ObjectCSceneStartEventClips;
 struct StridedTable;
-
-struct ObjectCSceneStartEventClips;
-typedef struct ObjectCSceneStartEventClips ObjectCSceneStartEventClips;
 
 struct SceneActorMatchDescriptor;
 struct SceneActorMatchDescriptor {

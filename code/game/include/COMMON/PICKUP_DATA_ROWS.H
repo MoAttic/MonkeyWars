@@ -33,4 +33,17 @@ typedef struct PickupHealthData {
     unsigned short h1[4];
     PickupHealthParameters w2;
 } PickupHealthData;
+
+/* The life and targeted rows of DATA/NATIVE/game_tables.c, which lead with a native label pointer. */
+typedef struct PickupSingleData {
+    const char *label;
+    unsigned short h1[6];
+    uintptr_t handler;
+} PickupSingleData;
+
+typedef struct PickupTargetedData {
+    const char *label;
+    unsigned short h1[4];
+    uintptr_t handler;
+} PickupTargetedData;
 #endif

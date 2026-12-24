@@ -44,7 +44,7 @@ int UI_Options_GameMode(void) {
 
 /** Whether slot holds an enabled bot. */
 int UI_Options_IsBotSeated(int slot) {
-    return g_gameSettings.slots[slot].enabled == 1 && g_gameSettings.slots[slot].controller == 1;
+    return g_gameSettings.playerSettings[slot].enabled == 1 && g_gameSettings.playerSettings[slot].locked == 1;
 }
 
 /**
@@ -77,7 +77,7 @@ static int pause_loadout_player(void) {
     int player = -1;
     int i;
     for (i = 0; i < 8; i++) {
-        if (g_gameSettings.playerSettings[i].enabled == 1 && g_gameSettings.slots[i].controller == 0) {
+        if (g_gameSettings.playerSettings[i].enabled == 1 && g_gameSettings.playerSettings[i].locked == 0) {
             player = i;
             break;
         }

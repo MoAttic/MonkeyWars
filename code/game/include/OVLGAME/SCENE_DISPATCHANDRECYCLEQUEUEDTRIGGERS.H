@@ -7,12 +7,6 @@
 #include "COMMON/TRIGGER_AND_FLOAT_VALUE_OPERATIONS.H"
 #include "COMMON/LEVEL.H"
 #include "COMMON/ENTRYRECAT0V3.H"
-struct Level {
-    char pad0[0x11C0];
-    s32 counts[2];
-    char pad11C8[8];
-    LevelItem *items[2];
-};
 struct SceneFrameItemBank {
     s32 reservedWord;
     s32 count;

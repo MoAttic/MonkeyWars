@@ -54,8 +54,8 @@ void Device_ClearCollisionFlagsOnHit(void *levelActor, void *hitState) {
     LevelActor *object = levelActor;
     BreakableDefinition *nested = ((void *)(object->definition));
 #line 52
-    BreakableHitStateView *state = hitState;
-    if (state->active != 0 &&
+    Dest *state = hitState;
+    if (state->busy != 0 &&
         (nested->flags & 0x20) != 0) {
         unsigned int flags = object->flags;
         flags &= ~0x2000;
@@ -86,14 +86,4 @@ void Device_RequestAndSetActiveState(void *actor, void *requestContext) {
 
 void Device_EnableTriggerActor(Trigger *trigger) {
     Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 1);
-}
-
-/** Return the object's 0x200 status bit. */
-unsigned int Device_GetHitStateBit(void *object) {
-    struct Hit *hit = object;
-    return hit->flags & 0x200;
-}
-
-int Device_IsHitStateBitClear(Hit *hitRecord) {
-    return ((hitRecord->flags >> 9) ^ 1) & 1;
 }

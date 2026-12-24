@@ -8,6 +8,7 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/PROPGEOMETRY.H"
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "FX/ACTOR_POSE_ANGLE_TABLE.H"
@@ -16,14 +17,15 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 
 
-extern f32 Gobjinst_GetActorHeight(FadedActorRenderView *actor);
+extern f32 Gobjinst_GetActorHeight(LevelActor *actor);
 
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
 
-extern SpawnedEffectMotionView *Particle_GetLastSpawnedEffect(void *system);
+extern struct Shared_Particle *Particle_GetLastSpawnedEffect(void *system);
 
-extern f32 Gobjinst_GetActorRadius(FadedActorRenderView *actor);
+extern f32 Gobjinst_GetActorRadius(LevelActor *actor);
 
 
 extern void *g_actorTypeOperations[];
@@ -32,9 +34,9 @@ extern void *g_actorTypeOperations[];
 /* The definition takes the blend as f32, so an s32 here sends the float in the wrong register on x86_64. */
 extern void Graphu64_InterpolateQuaternionArc(void *out, f32 amount, void *firstQuaternion, void *secondQuaternion);
 
-void Gobjinst_SpawnAnimatedModelViewEffect(FadedActorRenderView *actor, ActorRenderSettings *lookup) {
+void Gobjinst_SpawnAnimatedModelViewEffect(LevelActor *actor, ActorRenderSettings *lookup) {
     CVector3 position;
-    SpawnedEffectMotionView *effect;
+    struct Shared_Particle *effect;
     f32 scale;
     s32 *node;
 
@@ -50,8 +52,8 @@ void Gobjinst_SpawnAnimatedModelViewEffect(FadedActorRenderView *actor, ActorRen
             effect = Particle_GetLastSpawnedEffect(&g_world.batchSlotPool);
             if (effect != 0) {
                 scale = g_maskedModelViewEffectTuning[1];
-                effect->radius = Gobjinst_GetActorRadius(actor) * scale;
-                effect->height = Gobjinst_GetActorHeight(actor) * scale;
+                effect->size.x = Gobjinst_GetActorRadius(actor) * scale;
+                effect->size.y = Gobjinst_GetActorHeight(actor) * scale;
             }
         }
     }

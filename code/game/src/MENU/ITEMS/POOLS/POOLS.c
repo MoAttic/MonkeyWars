@@ -178,11 +178,6 @@ void Pools_InitGroupPools(struct ScreenMessageOwner *group) {
 
 
 
-/* Calls List_RemoveIntrusive on offset 0x20 of an object and List_PrependIntrusive on offset 0xC with the second
-   argument. */
-
-
-
 void *Pools_RecycleModel(void *state) {
     struct ScreenMessageOwner *owner = state;
     GameplayCamera *object = owner->available.head;
@@ -192,11 +187,6 @@ void *Pools_RecycleModel(void *state) {
         List_AppendIntrusive(&owner->active, object);
     }
     return object;
-}
-
-void Pools_TransferPoolEntry(char *object, void *value) {
-    List_RemoveIntrusive(&((struct Draw *)object)->recycled, value);
-    List_PrependIntrusive(&((struct Draw *)object)->model, value);
 }
 #if defined(__has_include)
 #endif

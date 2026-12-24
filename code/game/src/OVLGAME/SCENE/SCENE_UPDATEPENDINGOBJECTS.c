@@ -3,6 +3,7 @@
 #include "COMMON/OBJB.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H"
+#include "COMMON/LEVEL.H"
 #include "TYPES.H"
 
 /* Sets the resource transition state and sound, while its adjacent helper refreshes the controller-option bit. */
@@ -26,7 +27,7 @@ void Scene_LoadSelectionLighting(Shared_World *state) {
 
 void Cinema_SetPlaybackFlag(void);                                  /* extern */
 void Cinema_ClearPlaybackFlag(void);                                  /* extern */
-void Scene_DispatchEnabledEntityTrigger(void *, void *);                       /* extern */
+void Scene_DispatchEnabledEntityTrigger(Shared_World *, LevelItem *);         /* extern */
 
 void Scene_UpdatePendingObjects(Shared_World *pendingWorld) {
  s32 i,n;

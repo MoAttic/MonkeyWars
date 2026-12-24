@@ -6,6 +6,7 @@
 #include "TYPES.H"
 #include "COMMON/PLAYER_WHEELS.H"
 #include "COMMON/ITEMRECAT20V1.H"
+#include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
 struct MarkerItemMenuRestoreBootMemory;
 struct MarkerItemMenuRestoreBootMemory {
     char text[15];
@@ -91,24 +92,8 @@ struct TimedEffectCallbackView;
 
 struct Bar;
 struct Bar {
-    s32 active;
-    void *script;
-#line 63
-    s32 state;
-    s32 wait;
-    f32 x;
-    f32 y;
-    f32 targetX;
-    f32 targetY;
-    f32 velX;
-    f32 velY;
-    f32 accelX;
-    f32 accelY;
-    f32 rate;
-    s32 reserved34;
-    s32 fill;
+    COverlay mover; /* the gauge keeps its shown fill amount in mover.handle */
     void *label;
-#line 70
     s32 enabled; /* 0x40 */
     s32 target;
 };

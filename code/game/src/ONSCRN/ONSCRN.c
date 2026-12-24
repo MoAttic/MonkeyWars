@@ -76,23 +76,23 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
     default:
         return;
     }
-    x = (s32) bar->x;
-    y = (s32) (bar->y + (f32) offset * scale);
+    x = (s32) bar->mover.x;
+    y = (s32) (bar->mover.y + (f32) offset * scale);
     OnScreen_SetupFillMode();
-    OnScreen_UpdateMoverScript((COverlay *)bar);
-    if (bar->state == 1) {
-        value = bar->fill;
+    OnScreen_UpdateMoverScript(&bar->mover);
+    if (bar->mover.state == 1) {
+        value = bar->mover.handle;
         if ((f32) value < target) {
             value += 8;
-            bar->fill = value;
+            bar->mover.handle = value;
             if (target < (f32) value) {
-                bar->fill = (s32) target;
+                bar->mover.handle = (s32) target;
             }
         } else if (target < (f32) value) {
             value -= 4;
-            bar->fill = value;
+            bar->mover.handle = value;
             if ((f32) value < target) {
-                bar->fill = (s32) target;
+                bar->mover.handle = (s32) target;
             }
         }
     }
@@ -101,13 +101,13 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
     right = inset + g_hudReferenceViewportWidth;
     fade = &g_gameSettings.hudFade;
     OnScreen_FillRectangle(left, (s32) ((f32) y + scale * 9.0f),
-                  left + ((right - left) * bar->fill) / 100,
+                  left + ((right - left) * bar->mover.handle) / 100,
                   (s32) ((f32) y + scale * 15.0f), red, green, blue,
                   (u8) (*fade * 180 / 255));
     if (which == 1) {
         shift = scale * 27.0f;
-        OnScreen_DrawSpriteResource(514, 0, (s16) (x + 70), (s16) (s32) (bar->y + shift), 1.0f, scale * 1.5f, which, (0xffffff00u | (u8)(*fade)));
-        OnScreen_DrawSpriteResource(515, 0, (s16) (g_hudReferenceViewportWidth + x - 109), (s16) (s32) (bar->y + shift), 1.0f, scale * 1.5f, which, (0xffffff00u | (u8)(*fade)));
+        OnScreen_DrawSpriteResource(514, 0, (s16) (x + 70), (s16) (s32) (bar->mover.y + shift), 1.0f, scale * 1.5f, which, (0xffffff00u | (u8)(*fade)));
+        OnScreen_DrawSpriteResource(515, 0, (s16) (g_hudReferenceViewportWidth + x - 109), (s16) (s32) (bar->mover.y + shift), 1.0f, scale * 1.5f, which, (0xffffff00u | (u8)(*fade)));
         OnScreen_SetupTextRendering();
         OnScreen_SetTextScale(0.4f, scale * 0.4f);
         OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 200, 200, 200);

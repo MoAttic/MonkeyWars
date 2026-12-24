@@ -22,13 +22,6 @@ extern float k_breakableDamageScale;
 
 
 
-struct BreakableHitStateView;
-struct BreakableHitStateView {
-    char pad0[0xCA];
-    s8 team;
-    char padCA[0xCB - 0xCA - sizeof(s8)];
-    s8 active;
-};
 
 struct Dest;
 
@@ -42,8 +35,6 @@ extern float k_actionMotionThreshold;
 
 
 
-struct BreakableHitStateView;
-typedef struct BreakableHitStateView BreakableHitStateView;
 
 
 
@@ -57,7 +48,6 @@ struct LevelActor;
 
 
 
-struct FadedActorRenderView;
 struct ActionFadeInput;
 struct Lookup;
 

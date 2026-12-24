@@ -17,7 +17,7 @@ void Graphu64_InterpolateVector(CVector3 *, f32, void *, void *);
  /* extern */
 void Graphu64_CrossVectors(f32 *, void *, f32 *);
 
-s32 CCollision_IntersectFrontPlaneFraction(Polygon *poly, void *start, void *segmentEnd, f32 *outputFraction) {
+s32 CCollision_IntersectFrontPlaneFraction(SurfaceHit *poly,void *start, void *segmentEnd, f32 *outputFraction) {
     f32 segmentDirection[3];
     f32 planeToStart[3];
     f32 normalDotDirection;
@@ -41,54 +41,26 @@ s32 CCollision_IntersectFrontPlaneFraction(Polygon *poly, void *start, void *seg
     return result;
 }
 
-s32 CCollision_IntersectFrontPlanePoint(Polygon *contactPlane, void *segmentStart, void *segmentEnd, void *outputPoint) {
-    f32 segmentDirection[3];
-    f32 planeToStart[3];
-    f32 hitFraction;
-    f32 normalDotDirection;
-    s32 intersectsPlane;
-
-    if (contactPlane->kind == 0) {
-        intersectsPlane = 0;
-    } else {
-        Graphu64_SubtractVectors(segmentDirection, segmentEnd, segmentStart);
-        normalDotDirection = (contactPlane->normal.x * segmentDirection[0]) + (contactPlane->normal.y * segmentDirection[1]) + (contactPlane->normal.z * segmentDirection[2]);
-        intersectsPlane = 0;
-        if (normalDotDirection >= (f32)0) {
-            hitFraction = g_frontPlaneIntersectionFallbackFraction;
-        } else {
-            Graphu64_SubtractVectors(planeToStart, segmentStart, &contactPlane->vertices[0]);
-            intersectsPlane = 1;
-            hitFraction = -((contactPlane->normal.x * planeToStart[0]) + (contactPlane->normal.y * planeToStart[1]) + (contactPlane->normal.z * planeToStart[2])) / normalDotDirection;
-        }
-    }
-    if (intersectsPlane != 0) {
-        Graphu64_InterpolateVector(outputPoint, hitFraction, segmentStart, segmentEnd);
-        return 1;
-    }
-    return 0;
-}
-
 /* extern */
-s32 CCollision_IsPointInsidePolygon(Polygon *poly, void *testPoint) {
+s32 CCollision_IsPointInsidePolygon(SurfaceHit *poly, void *testPoint) {
     f32 edgePlaneNormal[3];
     f32 edgeVector[3];
     f32 vertexToPoint[3];
     s32 vertexTotal;
-    void *vertexCursor;
+    CVector3 *vertexCursor;
     s32 remainingEdges;
-    void *previousVertex;
-    vertexTotal = ((PolygonCCollisionTestSegmentPolygon *)poly)->vertexCount;
+    CVector3 *previousVertex;
+    vertexTotal = poly->vertexCount;
     if (vertexTotal == 1) {
         return 1;
     }
-    previousVertex = &((Polygon *)poly)->vertices[vertexTotal - 1];
-    vertexCursor = ((PolygonCCollisionTestSegmentPolygon *)poly)->vertices;
+    previousVertex = &poly->vertices[vertexTotal - 1];
+    vertexCursor = poly->vertices;
     remainingEdges = vertexTotal;
     remainingEdges = remainingEdges - 1;
-    for (; remainingEdges != -1; vertexCursor += sizeof(CVector3), remainingEdges--) {
+    for (; remainingEdges != -1; vertexCursor++, remainingEdges--) {
         Graphu64_SubtractVectors(edgeVector, vertexCursor, previousVertex);
-        Graphu64_CrossVectors(edgePlaneNormal, &((PolygonCCollisionTestSegmentPolygon *)poly)->normal, edgeVector);
+        Graphu64_CrossVectors(edgePlaneNormal, &poly->normal, edgeVector);
         Graphu64_SubtractVectors(vertexToPoint, testPoint, previousVertex);
         previousVertex = vertexCursor;
         if (edgePlaneNormal[0]*vertexToPoint[0]+edgePlaneNormal[1]*vertexToPoint[1]+edgePlaneNormal[2]*vertexToPoint[2] > 0.0f) return 0;
@@ -108,15 +80,15 @@ s32 CCollision_IsPointInsideDisk(void *poly, void *point, f32 radius, void *test
     return result;
 }
 
-f32 CCollision_GetSurfaceHeight(void *query, f32 x, f32 z) {
+f32 CCollision_GetSurfaceHeight(SurfaceHit *query, f32 x, f32 z) {
     CVector3 normal;
     CVector3 point;
 
-    normal = ((SurfaceHit *)query)->normal;
+    normal = query->normal;
     if (normal.y == 0.0f) {
-        return ((SurfaceHit *)query)->point.y;
+        return query->vertices[0].y;
     }
-    point = ((SurfaceHit *)query)->point;
+    point = query->vertices[0];
     return (((point.z - z) * normal.z) + ((point.x - x) * normal.x) + (point.y * normal.y)) / normal.y;
 }
 

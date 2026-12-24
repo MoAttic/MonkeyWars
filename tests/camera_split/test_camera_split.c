@@ -72,7 +72,7 @@ static void layout(int count, const int *enabled, int transition, int twoPlayerP
     memset(&arena, 0, sizeof arena);
     g_cameraShakeEffectList = 0;
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
-    for (i = 0; i < 4; i++) g_gameSettings.slots[i].enabled = enabled ? (u8)enabled[i] : 0;
+    for (i = 0; i < 4; i++) g_gameSettings.playerSettings[i].enabled = enabled ? (u8)enabled[i] : 0;
     g_gameSettings.counters.transitionActive = transition;
     /* g_twoPlayerLayout is the one store of the choice: 0 side by side columns, 1 stacked rows. */
     if (motech_cvar_set(motech_engine_cvars(engine), "g_twoPlayerLayout", twoPlayerPref ? "0" : "1") != MOTECH_OK) {

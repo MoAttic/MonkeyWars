@@ -696,10 +696,10 @@ s32 Player_CheckScoreLimit(CPlayerPool *round) {
         game = currentGame();
         if (game->controllerMode != 0) {
             slot = 0;
-            while (game->slots[slot].enabled == 0) {
+            while (game->playerSettings[slot].enabled == 0) {
                 slot++;
             }
-            team = g_gameSettings.slots[slot].team;
+            team = g_gameSettings.playerSettings[slot].rank;
         }
         for (i = 0; (s32)i < 5; i++) {
             if (gameStatus()->mode <= gameStatus()->scores[i]) {
@@ -861,9 +861,9 @@ s32 Player_CheckTeamPointWin(CPlayerPool *world) {
     settings = currentGame();
     humanTeam = 0xFF;
     if (settings->controllerMode != 0) {
-        for (; settings->slots[i].enabled == 0; i++) {
+        for (; settings->playerSettings[i].enabled == 0; i++) {
         }
-        humanTeam = settings->slots[i].team;
+        humanTeam = settings->playerSettings[i].rank;
     }
     for (team = 0; team < 5; team++) {
         if (rules->scores[team] >= rules->otherLimit) {

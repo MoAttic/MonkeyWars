@@ -144,15 +144,15 @@ struct CCollisionInfo2_t;
 extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 
 
-extern void Plane_BuildBoxFace5(void *, RayCornerBounds *);
-extern void Plane_BuildBoxFace4(void *, RayCornerBounds *);
-extern void Plane_BuildBoxFace3(void *, RayCornerBounds *);
-extern void Plane_BuildBoxFace2(void *, RayCornerBounds *);
-extern void Plane_BuildBoxFace1(void *, RayCornerBounds *);
-extern void Plane_BuildBoxFace0(void *, RayCornerBounds *);
-extern s32 CCollision_TestSegmentDisk(void *, void *, void *, f32, s32);
-extern s32 CCollision_TestSegmentPolygon(void *, void *, s32);
-extern s32 CCollision_TestRayCylinder(void *, void *, f32, f32, f32, s32, void *, s32);
+extern void Plane_BuildBoxFace5(SurfaceHit *, RayCornerBounds *);
+extern void Plane_BuildBoxFace4(SurfaceHit *, RayCornerBounds *);
+extern void Plane_BuildBoxFace3(SurfaceHit *, RayCornerBounds *);
+extern void Plane_BuildBoxFace2(SurfaceHit *, RayCornerBounds *);
+extern void Plane_BuildBoxFace1(SurfaceHit *, RayCornerBounds *);
+extern void Plane_BuildBoxFace0(SurfaceHit *, RayCornerBounds *);
+extern s32 CCollision_TestSegmentDisk(ActorMotion *, SurfaceHit *, CVector3 *, f32, s32);
+extern s32 CCollision_TestSegmentPolygon(ActorMotion *, SurfaceHit *, s32);
+extern s32 CCollision_TestRayCylinder(ActorMotion *, CVector3 *, f32, f32, f32, s32, SurfaceHit *, s32);
 void CPlatformCollision_PushActorFromBox(ActorMotion *actor, LevelActor *owner, RayCornerBounds *bounds, SurfaceHit *query, LevelActor *input) {
     CollisionResult collision;
     CVector3 next;
@@ -165,7 +165,7 @@ void CPlatformCollision_PushActorFromBox(ActorMotion *actor, LevelActor *owner, 
     s32 hit;
 
     if (actor->velocity.y > 0.0f) {
-        query->word0 = 3;
+        query->type = 3;
         Plane_BuildBoxFace0(query, bounds);
         if (CCollision_TestSegmentPolygon(actor, query, 0)) {
             saved_collision = g_collisionCurrentActor;
@@ -200,7 +200,7 @@ void CPlatformCollision_PushActorFromBox(ActorMotion *actor, LevelActor *owner, 
         }
     }
     if (actor->velocity.y < 0.0f) {
-        query->word0 = 2;
+        query->type = 2;
         Plane_BuildBoxFace1(query, bounds);
         if (CCollision_TestSegmentPolygon(actor, query, 1)) {
             actor->flags |= 8;
@@ -208,7 +208,7 @@ void CPlatformCollision_PushActorFromBox(ActorMotion *actor, LevelActor *owner, 
         }
     }
     if (actor->velocity.x != 0.0f || actor->velocity.z != 0.0f) {
-        query->word0 = 3;
+        query->type = 3;
         Plane_BuildBoxFace2(query, bounds);
         hit = CCollision_TestSegmentPolygon(actor, query, 1);
         Plane_BuildBoxFace3(query, bounds);
@@ -244,7 +244,7 @@ void CPlatformCollision_PushActorFromCylinder(ActorMotion *actor, LevelActor *ow
 #line 240
     height = ((CollisionShapeDefinition *)entry)->radius + Gobjinst_GetActorRadius(input);
     if (actor->velocity.y > 0.0f) {
-        query->word0 = 3;
+        query->type = 3;
         Plane_BuildBoxFace0(query, bounds);
         if (CCollision_TestSegmentDisk(actor, query, owner_data, height, 0)) {
             saved_collision = g_collisionCurrentActor;
@@ -279,7 +279,7 @@ void CPlatformCollision_PushActorFromCylinder(ActorMotion *actor, LevelActor *ow
         }
     }
     if (actor->velocity.y < 0.0f) {
-        query->word0 = 2;
+        query->type = 2;
         Plane_BuildBoxFace1(query, bounds);
         if (CCollision_TestSegmentDisk(actor, query, owner_data, height, 1)) {
             actor->flags |= 8;
@@ -287,7 +287,7 @@ void CPlatformCollision_PushActorFromCylinder(ActorMotion *actor, LevelActor *ow
         }
     }
     if (actor->velocity.x != 0.0f || actor->velocity.z != 0.0f) {
-        query->word0 = 3;
+        query->type = 3;
         if (CCollision_TestRayCylinder(actor, owner_data, height,
                           bounds->corners[0].y, bounds->corners[4].y,
                           1, query, 1)) {
@@ -310,39 +310,33 @@ void CPlatformCollision_TraceShape(ActorMotion *actor, LevelActor *owner) {
 #line 302
     if ((actor->motionSettings != &g_supportingPlatformCollisionQuery) && ((((Shape *)(actor->motionSettings)))->enabled != 0)) {
         f32 value;
-        s32 *word;
-        void *owner_data;
+        CVector3 *owner_data;
 
         CPlatformCollision_BuildWorldBounds(owner, &bounds, actor, ((LevelActor *)(actor->actor)));
-        query.word4 = 0;
-#line 309
-        query.word8 = 2;
-        query.wordC = 0;
-        query.word10 = 0;
+        query.response = 0.0f;
+        query.kind = 2;
+        query.category = 0;
+        query.flags = 0;
         query.input = owner;
-#line 313
         query.index = -1;
         switch (definition->kind) {
         case 1:
-            word = &query.word0;
             owner_data = &((LevelActor *)owner)->position0;
             value = definition->value + actor->radius;
-#line 319
-            if ((actor->velocity.x != *(f32 *)&query.word4) ||
-                (actor->velocity.z != *(f32 *)&query.word4)) {
-                *word = 3;
+            if ((actor->velocity.x != query.response) || (actor->velocity.z != query.response)) {
+                query.type = 3;
                 CCollision_TestRayCylinder(actor, owner_data, value, bounds.corners[0].y,
-                              bounds.corners[4].y, 1, word, 1);
+                              bounds.corners[4].y, 1, &query, 1);
             }
             if (actor->velocity.y > 0.0f) {
-                *word = 2;
-                Plane_BuildBoxFace1(word, &bounds);
-                CCollision_TestSegmentDisk(actor, word, owner_data, value, 1);
+                query.type = 2;
+                Plane_BuildBoxFace1(&query, &bounds);
+                CCollision_TestSegmentDisk(actor, &query, owner_data, value, 1);
             }
             if (actor->velocity.y < 0.0f) {
-                *word = 9;
-                Plane_BuildBoxFace0(word, &bounds);
-                CCollision_TestSegmentDisk(actor, word, owner_data, value, 1);
+                query.type = 9;
+                Plane_BuildBoxFace0(&query, &bounds);
+                CCollision_TestSegmentDisk(actor, &query, owner_data, value, 1);
                 return;
             }
             break;
@@ -351,29 +345,28 @@ void CPlatformCollision_TraceShape(ActorMotion *actor, LevelActor *owner) {
             f32 movement;
             f32 zero;
 
-            word = &query.word0;
             movement = actor->velocity.y;
-            zero = *(f32 *)&query.word4;
+            zero = query.response;
             if (zero < movement) {
-                *word = 2;
-                Plane_BuildBoxFace1(word, &bounds);
-                CCollision_TestSegmentPolygon(actor, word, 1);
+                query.type = 2;
+                Plane_BuildBoxFace1(&query, &bounds);
+                CCollision_TestSegmentPolygon(actor, &query, 1);
             }
             if ((actor->velocity.x != zero) || (actor->velocity.z != zero)) {
-                *word = 3;
-                Plane_BuildBoxFace2(word, &bounds);
-                CCollision_TestSegmentPolygon(actor, word, 1);
-                Plane_BuildBoxFace3(word, &bounds);
-                CCollision_TestSegmentPolygon(actor, word, 1);
-                Plane_BuildBoxFace4(word, &bounds);
-                CCollision_TestSegmentPolygon(actor, word, 1);
-                Plane_BuildBoxFace5(word, &bounds);
-                CCollision_TestSegmentPolygon(actor, word, 1);
+                query.type = 3;
+                Plane_BuildBoxFace2(&query, &bounds);
+                CCollision_TestSegmentPolygon(actor, &query, 1);
+                Plane_BuildBoxFace3(&query, &bounds);
+                CCollision_TestSegmentPolygon(actor, &query, 1);
+                Plane_BuildBoxFace4(&query, &bounds);
+                CCollision_TestSegmentPolygon(actor, &query, 1);
+                Plane_BuildBoxFace5(&query, &bounds);
+                CCollision_TestSegmentPolygon(actor, &query, 1);
             }
             if (actor->velocity.y < 0.0f) {
-                *word = 9;
-                Plane_BuildBoxFace0(word, &bounds);
-                CCollision_TestSegmentPolygon(actor, word, 1);
+                query.type = 9;
+                Plane_BuildBoxFace0(&query, &bounds);
+                CCollision_TestSegmentPolygon(actor, &query, 1);
             }
             break;
         }
@@ -403,10 +396,10 @@ void CPlatformCollision_ProcessRiderMotion(ActorMotion *actor, LevelActor *input
         saved_position = actor->end;
         actor->start = riderPosition;
         Graphu64_SubtractVectors(&actor->end, &riderPosition, &actor->velocity);
-        query.word4 = 0;
-        query.word8 = 1;
-        query.wordC = 0;
-        query.word10 = 0;
+        query.response = 0.0f;
+        query.kind = 1;
+        query.category = 0;
+        query.flags = 0;
         ((query.input) = (input));
 #line 401
         query.index = -1;

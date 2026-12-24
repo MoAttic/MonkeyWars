@@ -151,7 +151,7 @@ block_25:
             player->movementSpeed *= g_playerClimbSpeedDamping;
             player->sideSpeed *= g_playerClimbSpeedDamping;
             game = &g_gameSettings;
-            if ((game->local != 0) && ((((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled != 1) || (game->fragTagEnabled == 0))) {
+            if ((game->local != 0) && ((((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled != 1) || (game->counters.m_bFragTagOn == 0))) {
 #line 151
                 surfaceFlagsOrActorKind = player->actor.motionState;
                 if (surfaceFlagsOrActorKind & 0x200) {

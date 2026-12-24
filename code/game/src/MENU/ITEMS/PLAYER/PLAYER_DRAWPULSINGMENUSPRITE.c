@@ -13,7 +13,7 @@
 #include "COMMON/MENU_ITEM_METRICS.H"
 #include "MENU/OPTION_AND_TEXT_LAYER_VIEWS.H"
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
-extern CMenuFontInfo g_menuFontStyles[];
+extern TextBoundsFont g_menuFontStyles[];
 extern void *Menu_GetListContext(s8 *);
 extern f32 g_menuTextFontHeightPadding;
 extern f32 g_menuTextFontHeightScale;
@@ -106,7 +106,7 @@ void Player_DrawPulsingMenuSprite(MenuBuildEntry *spriteState, CItemInfo *captio
            still pinned so the cache state stays the same as the sprite draw it replaces. */
         u8 *prompt = (u8 *)s_respawn_prompt;
         s32 styleIndex = RESPAWN_PROMPT_STYLE;
-        CMenuFontInfo *fontInfo;
+        TextBoundsFont *fontInfo;
         s16 centerX, textTop;
         f32 colorScale = RESPAWN_PROMPT_COLOR_SCALE;
         s32 red, green, blue, shadowRed, shadowGreen, shadowBlue;
@@ -123,7 +123,7 @@ void Player_DrawPulsingMenuSprite(MenuBuildEntry *spriteState, CItemInfo *captio
             /* The viewport of the player this menu belongs to: the camera behind the list context of the entry. */
             GameplayCamera *view = (GameplayCamera *)Menu_GetListContext(
                 (s8 *)(((MenuBuildState *)(spriteState->menu))->owner));
-            f32 textHeight = Player_MeasureRespawnPromptHeight(fontInfo->kind, ((TextBoundsFont *)fontInfo)->height,
+            f32 textHeight = Player_MeasureRespawnPromptHeight(fontInfo->kind, fontInfo->height,
                                                                g_menuTextFontHeightPadding, g_menuTextFontHeightScale,
                                                                g_hudReferenceViewportHeight);
             Player_GetRespawnPromptAnchor(caption, view->viewTop, view->viewHeight, (f32)menuStyle->y, textHeight, &centerX,

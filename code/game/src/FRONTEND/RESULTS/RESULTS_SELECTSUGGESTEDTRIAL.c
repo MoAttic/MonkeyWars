@@ -24,7 +24,7 @@ void Results_SelectSuggestedTrial(void) {
             { void *whole = (u8 *)state - ((ptrdiff_t)offsetof(Shared_Game, counters)); config = whole; }
             switch (config->controllerMode) {
             case 1:
-                preset = Achieve_CopyPreset(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection, 0, config->slots[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->player].kind);
+                preset = Achieve_CopyPreset(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection, 0, config->playerSettings[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->player].character);
                 break;
             case 2:
                 preset = Achieve_CopyPreset(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection, 1, 0);

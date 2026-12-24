@@ -189,7 +189,7 @@ extern float g_frameElapsedTime;
 
 /* The phase advances by the frame's elapsed time (g_frameElapsedTime, 0x800D2988, a variable the frame timing sets:
  * 0.5 at boot), not by a constant 1.0 (ROM 0x8028D67C: lwc1 0x2988 from 0x800D0000, then add.s). */
-void Scene_UpdateStaticEventInstances(StateSceneUpdateStaticEventInstances *scene)
+void Scene_UpdateStaticEventInstances(Shared_World *scene)
 {
   f32 nextEventPhase;
   void *object;
@@ -197,8 +197,8 @@ void Scene_UpdateStaticEventInstances(StateSceneUpdateStaticEventInstances *scen
   s32 instanceIndex;
   s32 dispatchAll;
 
-  nextEventPhase = scene->eventPhase + g_frameElapsedTime;
-  scene->eventPhase = nextEventPhase;
+  nextEventPhase = scene->elapsed + g_frameElapsedTime;
+  scene->elapsed = nextEventPhase;
   dispatchAll = 1;
   if (!(nextEventPhase > 0.0f))
   {
@@ -206,18 +206,18 @@ void Scene_UpdateStaticEventInstances(StateSceneUpdateStaticEventInstances *scen
   }
   if (dispatchAll != 0)
   {
-    scene->eventPhase = (f32) (nextEventPhase - ((f32) (((s32) nextEventPhase) + 1)));
+    scene->elapsed = (f32) (nextEventPhase - ((f32) (((s32) nextEventPhase) + 1)));
   }
   instanceIndex = (first_index = 0);
-  if (scene->trackedInstanceCount > first_index)
+  if (scene->queuedCount > first_index)
   {
     do
     {
-      object = scene->values[instanceIndex];
+      object = scene->queued[instanceIndex];
       Statinst_DispatchAttachmentEvents(object, dispatchAll);
       instanceIndex += 1;
     }
-    while (instanceIndex < scene->trackedInstanceCount);
+    while (instanceIndex < scene->queuedCount);
   }
 }
 

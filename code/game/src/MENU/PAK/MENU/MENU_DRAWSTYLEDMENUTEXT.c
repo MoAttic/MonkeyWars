@@ -36,7 +36,7 @@ void Menu_DrawMenuPanel(MenuBuildState *menu, MenuBuildEntry *text, s32 relative
 
 
 
-extern CMenuFontInfo g_menuFontStyles[];
+extern TextBoundsFont g_menuFontStyles[];
 
 
 void OnScreen_SetupFillMode(void);
@@ -59,7 +59,7 @@ void Menu_DrawStyledMenuText(MenuBuildEntry *option, CItemInfo *entry, void *unu
     s32 renderMode;
     u32 styleFlags;
     u8 shadowOffset;
-    CMenuFontInfo *fontInfo;
+    TextBoundsFont *fontInfo;
 
     (void)unusedDirection;
     shadowOffset = 1;

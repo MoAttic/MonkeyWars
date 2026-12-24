@@ -41,8 +41,6 @@ extern float k_eventLowerHeightRange;
 extern float k_teamClipFlagTwentyScale;
 
 
-struct ContextEventsStartActorEmitter;
-typedef struct ContextEventsStartActorEmitter ContextEventsStartActorEmitter;
 
 struct EventCounterParameters;
 struct EventCounterParameters {
@@ -61,34 +59,13 @@ struct Kind {
 };
 _Static_assert(sizeof(struct Kind) == 16, "pack record");
 struct Kind;
-struct Filter;
-struct Filter {
-    u8 type;
-    u8 pad[0x17B];
-    s32 mask;
-};
 
 extern float g_dynamicLightFalloffUnit;
 
 struct ParamsEventsStartActorEmitter;
 typedef struct ParamsEventsStartActorEmitter ParamsEventsStartActorEmitter;
 
-struct Filter;
-typedef struct Filter Filter;
 
-struct Inner;
-struct Inner {
-    char pad[0x698];
-    void *resource;
-#line 140
-};
-struct ContextEventsStartActorEmitter;
-struct Inner;
-struct ContextEventsStartActorEmitter {
-    char pad[0x1D8];
-    void *inner;
-#line 146
-};
 
 extern float g_dynamicLightDirectionScale;
 

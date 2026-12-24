@@ -8,6 +8,7 @@ extern int ItemMenu_SetEntry(char *, int, int, int, int, float, int, void *, voi
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/ENTRYRECATE.H"
+#include "COMMON/RESULTS.H"
 #include "MENU/PICKUP_APPLYPOWERUP.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -148,23 +149,23 @@ void Pickup_TryCollectActor(void *actor, void *pickup) {
     u16 collectedFlags;
     u16 pickupFlags;
 
-    pickupFlags = ((struct Shared_ProjectileView *)(pickup))->flags;
+    pickupFlags = ((struct EffectSlot *)(pickup))->flags;
     if (pickupFlags & 8) {
-        if (((struct Shared_ProjectileView *)(pickup))->stateFlags & 1) {
+        if (((struct EffectSlot *)(pickup))->state & 1) {
             goto block_4;
         }
     } else if (!(pickupFlags & 1)) {
 block_4:
         if (Pickup_DispatchHandler(actor, pickup, InstHdr_GetActorType(pickup)) != 0) {
 #line 157
-            collectedFlags = ((struct Shared_ProjectileView *)(pickup))->flags | 1;
-            ((struct Shared_ProjectileView *)(pickup))->flags = collectedFlags;
+            collectedFlags = ((struct EffectSlot *)(pickup))->flags | 1;
+            ((struct EffectSlot *)(pickup))->flags = collectedFlags;
             if (collectedFlags & 8) {
                 RecycleGlobalEffectNode(pickup);
                 return;
             }
             Scene_SetLevelRecordStateBit(&g_world, pickup, 1);
-            Link_DispatchObjectLinks(((void *)(((struct Shared_ProjectileView *)(pickup))->source)), 0x400, actor);
+            Link_DispatchObjectLinks(((struct EffectSlot *)(pickup))->owner, 0x400, actor);
         }
     }
 }

@@ -24,9 +24,6 @@ extern float g_quaternionOppositeDirectionThreshold;
 
 extern float g_quaternionAxisNormalizeScale;
 
-struct AttachmentEffectActorView;
-typedef struct AttachmentEffectActorView AttachmentEffectActorView;
-
 extern float g_fullFixedMatrixElement8ConversionConstants[2];
 
 extern float g_quaternionMatrixUnitScale;
@@ -147,8 +144,6 @@ struct AttachmentTable;
 extern float g_quaternionHalfAngleScale;
 
 extern float g_affineFixedMatrixElement10ConversionConstants[2];
-
-struct AttachmentEffectActorView;
 
 extern float g_affineFixedMatrixElement12ConversionConstants[2];
 

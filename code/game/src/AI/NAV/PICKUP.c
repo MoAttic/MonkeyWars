@@ -18,10 +18,10 @@
 /* Navigation selection/list/node canonical ownership remains unresolved. */
 
 extern void *Portal_GetStridedTableEntry(CNavData *, s32);
-extern s32 Nav_ComputeScaledPointCentroid(Selection *sel);
-extern s32 Nav_FindSpecialLinkedCandidate(Selection *sel);
+extern s32 Nav_ComputeScaledPointCentroid(AiController *sel);
+extern s32 Nav_FindSpecialLinkedCandidate(AiController *sel);
 
-s32 Nav_AdvancePickupRouteSelection(Selection *sel)
+s32 Nav_AdvancePickupRouteSelection(AiController *sel)
 {
     CNavData *list = &g_navigationGraph;
     Link *node;
@@ -30,24 +30,24 @@ s32 Nav_AdvancePickupRouteSelection(Selection *sel)
     if (list == 0) {
         return 1;
     }
-    if (sel->stage == 0) {
+    if (sel->node1BC == 0) {
         return Nav_FindSpecialLinkedCandidate(sel);
     }
-    if (sel->selection != -1 && sel->matches == 0) {
+    if (sel->word1C0 != -1 && sel->value1C8 == 0) {
         for (i = 0; i < list->m_nNavLinks; i++) {
             node = (Link *)Portal_GetStridedTableEntry((CNavData *)list, i);
-            if (node->from == sel->selection && node->type == 6) {
-                sel->matches++;
+            if (node->from == sel->word1C0 && node->type == 6) {
+                sel->value1C8++;
             }
         }
     }
-    if (sel->stage > 0 && sel->stage < sel->matches + 1) {
-        return Nav_AppendDirectionalRouteStage((SelectionNavAppendDirectionalRouteStage *)sel);
+    if (sel->node1BC > 0 && sel->node1BC < sel->value1C8 + 1) {
+        return Nav_AppendDirectionalRouteStage(sel);
     }
-    if (sel->stage == sel->matches + 1) {
-        return Nav_InsertPickupRouteNode((SelectionNavAppendDirectionalRouteStage *)sel);
+    if (sel->node1BC == sel->value1C8 + 1) {
+        return Nav_InsertPickupRouteNode(sel);
     }
-    if (sel->stage == sel->matches + 2) {
+    if (sel->node1BC == sel->value1C8 + 2) {
         return Nav_ComputeScaledPointCentroid(sel);
     }
     return 1;
@@ -59,7 +59,7 @@ s32 Nav_AdvancePickupRouteSelection(Selection *sel)
 extern CVector3 *Portal_GetGraphPoint(CNavData *, s32);
 extern f32 Graphu64_GetSquaredDistance(CVector3 *, CVector3 *);
 
-s32 Nav_AppendDirectionalRouteStage(SelectionNavAppendDirectionalRouteStage *sel) {
+s32 Nav_AppendDirectionalRouteStage(AiController *sel) {
     CVector3 facing;
     CVector3 *node;
     s32 i;
@@ -75,47 +75,47 @@ s32 Nav_AppendDirectionalRouteStage(SelectionNavAppendDirectionalRouteStage *sel
     route = &g_navigationGraph;
     for (; i < route->m_nNavLinks; i++) {
         link = Portal_GetStridedTableEntry(route, i);
-        if (link->from == sel->id && link->type == 6) {
+        if (link->from == sel->word1C0 && link->type == 6) {
             node = Portal_GetGraphPoint(route, link->to);
             sel->stages[stage].from = link->from;
             sel->stages[stage].to = link->to;
-            if (stage + 1 == sel->stageCount) {
+            if (stage + 1 == sel->node1BC) {
                 break;
             }
             stage++;
         }
     }
-    distance = Graphu64_GetSquaredDistance(node, Portal_GetGraphPoint(route, sel->node));
+    distance = Graphu64_GetSquaredDistance(node, Portal_GetGraphPoint(route, sel->mode));
     facing.x = facing.y = facing.z = 1.0f;
-    for (i = 0; i < sel->objectCount; i++) {
-        if (((uintptr_t)(sel->objects[i]))== 0) {
+    for (i = 0; i < sel->candidateCount; i++) {
+        if (sel->candidates[i] == 0) {
 #line 91
             break;
         }
-        sel->dirs[stage].x = node->x - ((SharedPlayer *)(sel->objects[i]))->actor.position0.x;
+        sel->stageDirections[stage].x = node->x - ((SharedPlayer *)(sel->candidates[i]))->actor.position0.x;
 #line 94
-        sel->dirs[stage].y = node->y - ((SharedPlayer *)(sel->objects[i]))->actor.position0.y;
+        sel->stageDirections[stage].y = node->y - ((SharedPlayer *)(sel->candidates[i]))->actor.position0.y;
 #line 95
-        sel->dirs[stage].z = node->z - ((SharedPlayer *)(sel->objects[i]))->actor.position0.z;
+        sel->stageDirections[stage].z = node->z - ((SharedPlayer *)(sel->candidates[i]))->actor.position0.z;
 #line 96
-        Graphu64_NormalizeVec3(&sel->dirs[stage]);
-        facing.x *= sel->dirs[stage].x;
-        facing.y *= sel->dirs[stage].y;
-        facing.z *= sel->dirs[stage].z;
+        Graphu64_NormalizeVec3(&sel->stageDirections[stage]);
+        facing.x *= sel->stageDirections[stage].x;
+        facing.y *= sel->stageDirections[stage].y;
+        facing.z *= sel->stageDirections[stage].z;
     }
     term = facing.x + facing.y + facing.z;
-    if (sel->objectCount == 1 && term < 0.0f) {
+    if (sel->candidateCount == 1 && term < 0.0f) {
         term = -term;
     }
     sel->stages[stage].distance = term * distance;
-    sel->stageCount++;
+    sel->node1BC++;
     return 0;
 }
 
 extern s32 Portal_FindLinkIndex(CNavData *list, s32 from, s32 to);
-s32 Nav_InsertPickupRouteNode(SelectionNavAppendDirectionalRouteStage *sel) {
+s32 Nav_InsertPickupRouteNode(AiController *sel) {
     CVector3 avg;
-    Shared_PickupGoalNode *info;
+    NavigationSearchNode *info;
     CVector3 *node;
     CNavData *list;
     s32 next;
@@ -126,63 +126,63 @@ s32 Nav_InsertPickupRouteNode(SelectionNavAppendDirectionalRouteStage *sel) {
 
     next = -1;
     count = 0;
-    best = sel->objectCount;
+    best = sel->candidateCount;
     list = &g_navigationGraph;
-    for (i = 0; i < sel->objectCount; i++) {
+    for (i = 0; i < sel->candidateCount; i++) {
         if (sel->stages[i].distance > count) {
             best = i;
         }
     }
-    count = sel->objectCount;
+    count = sel->candidateCount;
     if (best == count) {
-        sel->failed = 0;
-        sel->stageCount += 20;
+        sel->value1C8 = 0;
+        sel->node1BC += 20;
         return 1;
     }
     if (sel->stages[best].to < 0) {
-        sel->failed = 0;
-        sel->stageCount += 20;
+        sel->value1C8 = 0;
+        sel->node1BC += 20;
         return 1;
     }
     for (i = 0; i < 3; i++) {
-        if (sel->ids[i] == sel->id) {
-            next = sel->ids[i + 1];
+        if (sel->queue[i] == sel->word1C0) {
+            next = sel->queue[i + 1];
             break;
         }
     }
-    if (next == -1 || Portal_FindLinkIndex(list, sel->id, sel->stages[best].to) == -1 ||
+    if (next == -1 || Portal_FindLinkIndex(list, sel->word1C0, sel->stages[best].to) == -1 ||
         Portal_FindLinkIndex(list, next, sel->stages[best].to) == -1) {
-        sel->failed = 0;
-        sel->stageCount += 20;
+        sel->value1C8 = 0;
+        sel->node1BC += 20;
         return 1;
     }
     for (i = 3; i > 0; i--) {
-        if (sel->ids[i - 1] == sel->id) {
-            sel->ids[i] = sel->stages[best].to;
+        if (sel->queue[i - 1] == sel->word1C0) {
+            sel->queue[i] = sel->stages[best].to;
             break;
         }
-        sel->ids[i] = sel->ids[i - 1];
+        sel->queue[i] = sel->queue[i - 1];
     }
     avg.x = avg.y = avg.z = 0.0f;
-    for (i = 0; i < sel->objectCount; i++) {
-        avg.x += sel->dirs[i].x;
-        avg.y += sel->dirs[i].y;
-        avg.z += sel->dirs[i].z;
+    for (i = 0; i < sel->candidateCount; i++) {
+        avg.x += sel->stageDirections[i].x;
+        avg.y += sel->stageDirections[i].y;
+        avg.z += sel->stageDirections[i].z;
     }
-    count = sel->objectCount;
+    count = sel->candidateCount;
     inv = 1.0f / (f32)count;
     avg.x = avg.x * inv;
     avg.y = avg.y * inv;
     avg.z = avg.z * inv;
     info = Portal_FindSearchNode(list, sel->stages[best].to);
-    avg.x = avg.x * info->radius;
-    avg.y = avg.y * info->radius;
-    avg.z = avg.z * info->radius;
+    avg.x = avg.x * info->wait;
+    avg.y = avg.y * info->wait;
+    avg.z = avg.z * info->wait;
     node = Portal_GetGraphPoint(list, sel->stages[best].to);
-    sel->result.x = node->x + avg.x;
-    sel->result.y = node->y + avg.y;
-    sel->result.z = node->z + avg.z;
-    sel->lastNode = sel->stages[best].to;
-    sel->stageCount++;
+    sel->home.x = node->x + avg.x;
+    sel->home.y = node->y + avg.y;
+    sel->home.z = node->z + avg.z;
+    sel->word1C4 = sel->stages[best].to;
+    sel->node1BC++;
     return 0;
 }

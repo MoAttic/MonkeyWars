@@ -20,7 +20,8 @@ extern void *Cache_RequestPairedResource(s32, s32, void *, void *, s32, void *, 
 extern void Cache_UnlockResource(void *, void *);
 extern s32 Geometry_GetViewEffect(void);
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
-extern SpawnedEffectMotionView *Particle_GetLastSpawnedEffect(void *system);
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
+extern struct Shared_Particle *Particle_GetLastSpawnedEffect(void *system);
 
 static inline void spawn(LevelActor *actor) {
     CVector3 position;
@@ -32,7 +33,7 @@ static inline void spawn(LevelActor *actor) {
 }
 
 void Gobjinst_DrawTeamMaskedModel(LevelActor *actor, void *unusedShadowContext, Lookup *params) {
-    SpawnedEffectMotionView *effect;
+    struct Shared_Particle *effect;
     f32 scale;
     s32 *node;
     void *resource;
@@ -54,8 +55,8 @@ void Gobjinst_DrawTeamMaskedModel(LevelActor *actor, void *unusedShadowContext, 
             effect = Particle_GetLastSpawnedEffect(&g_world.batchSlotPool);
             if (effect != 0) {
                 scale = g_actorModelViewEffectScale;
-                effect->radius = Gobjinst_GetActorRadius(actor) * scale;
-                effect->height = Gobjinst_GetActorHeight(actor) * scale;
+                effect->size.x = Gobjinst_GetActorRadius(actor) * scale;
+                effect->size.y = Gobjinst_GetActorHeight(actor) * scale;
             }
         }
     }

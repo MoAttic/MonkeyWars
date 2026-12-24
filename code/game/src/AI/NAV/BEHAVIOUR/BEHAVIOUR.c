@@ -4,8 +4,7 @@
 #include "TYPES.H"
 #include "include_asm.h"
 
-struct Selection;
-extern int Nav_AdvancePickupRouteSelection(struct Selection *);
+extern int Nav_AdvancePickupRouteSelection(AiController *);
 static int runAdvancePickupRouteSelection(void *controller) { return Nav_AdvancePickupRouteSelection(controller); }
 extern int Nav_CheckCloseAttackRoute(AiController *);
 static int runCheckCloseAttackRoute(void *controller) { return Nav_CheckCloseAttackRoute(controller); }

@@ -15,7 +15,7 @@
 /* 80243A80.CPP */
 void CCollision_StoreContactResult(ActorMotion *);
 
-void CCollision_ProjectSegmentOntoSurface(ActorMotion *, Polygon *);
+void CCollision_ProjectSegmentOntoSurface(ActorMotion *, SurfaceHit *);
 
 void CCollision_ResetContactNormal(ActorMotion *);
 
@@ -57,7 +57,7 @@ extern void CCollision_SetUniformSweepExtent(ActorMotion *actorMotion, f32 exten
 s32 Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 pos, u32 *motionSettings) {
     ActorMotion frame;
     CCollisionInfo2_t floorProbe;
-    Polygon groundQuery;
+    SurfaceHit groundQuery;
     f32 headingCosine;
     f32 surfaceCeilingHeight;
     f32 high;

@@ -16,29 +16,6 @@ extern float g_ballisticInverseDistanceScale;
 struct NavigationStage;
 typedef struct NavigationStage NavigationStage;
 
-struct SelectionNavAppendDirectionalRouteStage;
-struct SelectionNavAppendDirectionalRouteStage {
-    char pad0[0xC];
-    s32 node;
-    char pad10[4];
-    s32 ids[4];
-    char pad24[0x14];
-    s32 objectCount;
-    void *objects[33];
-#line 44
-    NavigationStage stages[10];
-    CVector3 dirs[10];
-    CVector3 result;
-    s32 stageCount;
-    s32 id;
-    s32 lastNode;
-    s32 failed;
-};
-
-
-struct SelectionNavAppendDirectionalRouteStage;
-typedef struct SelectionNavAppendDirectionalRouteStage SelectionNavAppendDirectionalRouteStage;
-
 extern float g_ballisticAccelerationScale;
 
 struct WeightSource;

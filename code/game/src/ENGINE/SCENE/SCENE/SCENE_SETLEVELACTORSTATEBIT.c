@@ -12,6 +12,7 @@
 #include "include_asm.h"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
+#include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 
 /* SCENE_7.CPP */
 extern s32 GetPackSectionSize(s32 *table, s32 index);
@@ -94,7 +95,7 @@ void Scene_SetRecordBitForLevel(Shared_World *worldState, s32 index, s32 recordB
     base2[idx2 >> 3] &= ~mask;
 }
 
-void Scene_SetLevelRecordStateBit(void *world, struct LevelBitRecord *levelBitRecord, s32 recordIndex) {
+void Scene_SetLevelRecordStateBit(void *world, struct StaticObject *object, s32 recordIndex) {
     s32 bitIndex;
     void *levelResources;
     s32 levelIndex;
@@ -105,7 +106,7 @@ void Scene_SetLevelRecordStateBit(void *world, struct LevelBitRecord *levelBitRe
     s32 idx;
     s32 idx2;
 
-    bitIndex = levelBitRecord->bitIndex;
+    bitIndex = object->levelIndex;
     levelResources = ((void *)(((Shared_World *)(world))->bitSections));
 #line 106
     levelIndex = ((Shared_World *)(world))->level;
@@ -128,29 +129,6 @@ void Scene_SetLevelRecordStateBit(void *world, struct LevelBitRecord *levelBitRe
         idx2 += 7;
     }
     base2[idx2 >> 3] &= ~mask;
-}
-
-s32 Scene_TestLevelRecordStateBit(void *world, struct LevelBitRecord *levelBitRecord) {
-    s32 bitIndex;
-    void *levelResources;
-    s32 levelIndex;
-    void *table;
-    u8 *recordBits;
-    s32 mask;
-
-    bitIndex = levelBitRecord->bitIndex;
-    levelResources = ((void *)(((Shared_World *)(world))->bitSections));
-#line 138
-    levelIndex = ((Shared_World *)(world))->level;
-    table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), levelIndex), 1);
-    GetPackSection(table, 0);
-    GetPackSectionSize(table, 1);
-    recordBits = (u8 *) GetPackSection(table, 1);
-    mask = 1 << (bitIndex & 7);
-    if (bitIndex < 0) {
-        bitIndex += 7;
-    }
-    return (recordBits[bitIndex >> 3] & mask) != 0;
 }
 
 void Scene_SetTriggerBitForLevel(Shared_World *worldState, s32 index, s32 triggerBitIndex, s32 enabled) {

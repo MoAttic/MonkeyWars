@@ -28,24 +28,6 @@ struct AttachmentTable {
 };
 /* The attachment table header and its first byte (actor definition pack section): 4 + 106 + 1 padded to 112. */
 _Static_assert(sizeof(struct AttachmentTable) == 112, "attachment table record");
-struct AttachmentEffectActorView {
-    char pad0[0x18];
-    void *definition;
-#line 26
-    char pad18[0x188];
-    s8 action;
-    char pad1A4[0xB];
-    f32 effectThresholdValue;
-    char pad1B0[0x24];
-    void *player;
-#line 32
-    char pad1D8[0x6C];
-    Triple attachmentPosition;
-    Triple attachmentDirection;
-    Triple secondaryAttachmentPosition;
-    char pad268[0x74];
-    s32 attachmentEffectMask;
-};
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

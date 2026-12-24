@@ -113,7 +113,7 @@ s32 Cbarrel_IsTargetInViewCone(LevelActor *viewer, LevelActor *target, f32 range
   return 1;
 }
 
-s32 Cbarrel_UpdateTrackerAim(TrackerAimActorView *actor, Plan *tracker, TrackerAimActorView *candidate) {
+s32 Cbarrel_UpdateTrackerAim(TrackerAimActorView *actor, Dest *tracker, TrackerAimActorView *candidate) {
     CVector3 pos,hit;
     void *room;
     f32 unusedAimValue;
@@ -124,16 +124,16 @@ s32 Cbarrel_UpdateTrackerAim(TrackerAimActorView *actor, Plan *tracker, TrackerA
     ApproachLocation *approachLocation;
     Runtime *runtime;
 
-    if (tracker->aimTargetFlag == 0) {
+    if (tracker->health == 0) {
         targetKind = 6;
     } else if (candidate == 0) {
         targetKind = 3;
-        if (tracker->routeCursor != 0) {
+        if (tracker->routeCursor.state != 0) {
             targetKind = 4;
         }
     } else {
         targetKind = 2;
-        if (candidate != ((TrackerAimActorView *)(tracker->currentTarget))) {
+        if (candidate != ((TrackerAimActorView *)(tracker->animation))) {
 #line 135
             if (*((s32 *)(candidate->definition)) == 5) targetKind=5;
 #line 136
@@ -153,20 +153,20 @@ s32 Cbarrel_UpdateTrackerAim(TrackerAimActorView *actor, Plan *tracker, TrackerA
         room = actor->room;
         break;
     case 4:
-        approachLocation = Playerai_GetRouteCursorPoint(&tracker->routeCursor);
+        approachLocation = Playerai_GetRouteCursorPoint((struct Cursor *)&tracker->routeCursor);
         pos = approachLocation->pos;
         room = approachLocation->room;
         break;
     case 3:
-        pos = tracker->pos;
-        room = tracker->aimRoom;
+        pos = tracker->positionB0;
+        room = tracker->surfaceBC;
         break;
     case 7:
-        approach(actor,candidate,((TrackerAimActorView *)(tracker->approachTarget)),&pos,&room);
+        approach(actor,candidate,((TrackerAimActorView *)(tracker->anchorTarget)),&pos,&room);
 #line 161
         break;
     case 1:
-        resolvedRoom = CCollision_CopyPositionAndGetModelFlags(actor, tracker->collisionMask, candidate->pos, candidate->room, ((CompactOptionsPageView *)(tracker->probeParams))->flagWord, &pos);
+        resolvedRoom = CCollision_CopyPositionAndGetModelFlags(actor, candidate->pos, candidate->room, &pos);
 #line 164
         room = (void *)(intptr_t)resolvedRoom;
         if (resolvedRoom == 0) {
@@ -176,21 +176,21 @@ s32 Cbarrel_UpdateTrackerAim(TrackerAimActorView *actor, Plan *tracker, TrackerA
         }
         break;
     }
-    if (CCollision_CopyProbePosition(actor, pos, room, ((CompactOptionsPageView *)(tracker->probeParams))->flagWord, &hit) != 0) {
+    if (CCollision_CopyProbePosition(actor, pos, room, &hit) != 0) {
 #line 173
         if (Region_IsPointInTriangleXZ(((struct Node75 *)(((LevelActor *)(actor))->model)), hit.x, hit.z) != 0) {
 #line 174
-            tracker->aimHeight = hit.y;
+            tracker->height90 = hit.y;
         } else {
-            tracker->aimHeight = (f32) (hit.y + k_barrelTargetAimOffsets[0]);
+            tracker->height90 = (f32) (hit.y + k_barrelTargetAimOffsets[0]);
         }
         Graphu64_SubtractVectors(&hit, &hit, &actor->pos);
-        tracker->aimYaw = (f32) (Graphu64_GetHorizontalAngle(&hit) + k_barrelTargetAimOffsets[1]);
+        tracker->height8C = (f32) (Graphu64_GetHorizontalAngle(&hit) + k_barrelTargetAimOffsets[1]);
         return 1;
     }
     if (targetKind == 1) {
-        tracker->aimHeight = pos.y;
-        tracker->aimYaw = (f32) (actor->heading + Barrel_GetSignedAngleToPoint(actor, pos));
+        tracker->height90 = pos.y;
+        tracker->height8C = (f32) (actor->heading + Barrel_GetSignedAngleToPoint(actor, pos));
         return 1;
     }
     return 0;
@@ -213,7 +213,7 @@ extern s32 CCollision_SweepPoint(void *actor, CVector3 from, CVector3 to, void *
  * actor), keeps the nearest within g_barrelInitialBestTargetDistance that passes the territory/visibility tests
  * (Cbarrel_UpdateTrackerAim_CbarrelSelectcombattarget and a line-of-sight probe through CCollision_SweepPoint when requested), and remembers the
  * actor's position as the tracker's home when nothing qualified. */
-LevelActor *Cbarrel_SelectCombatTarget(LevelActor *actor, Tracker *tracker, s32 lineOfSight,
+LevelActor *Cbarrel_SelectCombatTarget(LevelActor *actor, Dest *tracker, s32 lineOfSight,
                                                    s32 combat) {
     LevelActor *candidates[128];
     ActorInstanceHeader saved;
@@ -227,10 +227,10 @@ LevelActor *Cbarrel_SelectCombatTarget(LevelActor *actor, Tracker *tracker, s32 
     s32 i;
     s32 blocked;
 
-    if (((uintptr_t)(tracker->lockedTarget))!= 0) {
+    if (tracker->lockedTarget != NULL) {
 #line 234
         if (combat != 0) {
-            Cbarrel_UpdateTrackerAim((TrackerAimActorView *)actor, (Plan *)tracker,
+            Cbarrel_UpdateTrackerAim((TrackerAimActorView *)actor, tracker,
                              ((TrackerAimActorView *)(tracker->lockedTarget)));
 #line 237
         }
@@ -248,7 +248,7 @@ LevelActor *Cbarrel_SelectCombatTarget(LevelActor *actor, Tracker *tracker, s32 
     }
     if (ok != 0) {
         if (combat != 0) {
-            candidate = ((LevelActor *)(tracker->self));
+            candidate = ((LevelActor *)(tracker->animation));
 #line 252
             if (candidate != 0) {
                 candidates[count++] = candidate;
@@ -286,18 +286,18 @@ LevelActor *Cbarrel_SelectCombatTarget(LevelActor *actor, Tracker *tracker, s32 
                 continue;
             }
             if (combat != 0) {
-                if (((s32 *)(actor->definition))[0] == 1 && tracker->targetingDisabled == 0) {
+                if (((s32 *)(actor->definition))[0] == 1 && tracker->motionPhase == 0) {
 #line 287
                     continue;
                 }
                 if (Insthdr_HasActorTerritory(actor) != 0) {
-                    f32 reach = Barrel_GetFlatDistanceSquared(candidate, tracker->homePos);
+                    f32 reach = Barrel_GetFlatDistanceSquared(candidate, tracker->positionB0);
                     f32 range = InstHdr_GetActorTerritoryRadius(actor);
                     if (range * InstHdr_GetActorTerritoryRadius(actor) <= reach) {
                         continue;
                     }
                 }
-                if (Cbarrel_UpdateTrackerAim((TrackerAimActorView *)actor, (Plan *)tracker,
+                if (Cbarrel_UpdateTrackerAim((TrackerAimActorView *)actor, tracker,
                                      (TrackerAimActorView *)candidate) == 0) {
                     continue;
                 }
@@ -323,9 +323,9 @@ LevelActor *Cbarrel_SelectCombatTarget(LevelActor *actor, Tracker *tracker, s32 
         }
     }
     if (combat != 0 && best == 0 &&
-        Cbarrel_UpdateTrackerAim((TrackerAimActorView *)actor, (Plan *)tracker, 0) == 0) {
-        tracker->homePos = actor->position0;
-        tracker->homeRoom = ((LevelActor *)(actor))->model;
+        Cbarrel_UpdateTrackerAim((TrackerAimActorView *)actor, tracker, 0) == 0) {
+        tracker->positionB0 = actor->position0;
+        tracker->surfaceBC = ((LevelActor *)(actor))->model;
     }
     return best;
 }

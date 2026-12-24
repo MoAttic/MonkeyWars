@@ -34,7 +34,6 @@ void MovingAI_ChooseTriggerDelay(void *levelActor, void *actorMotionState) {
     Dest *motion = actorMotionState;
     AnimationTriggerResource *resource;
     AnimationTriggerDefinition *base;
-    char *ctx;
     f32 result;
     s32 count;
     s32 delayPercent;
@@ -46,9 +45,8 @@ void MovingAI_ChooseTriggerDelay(void *levelActor, void *actorMotionState) {
     base = &resource->trigger;
     result = Graphu64_RandomBetween(base->delayMinimum, base->delayMaximum);
     motion->cueTimer = result;
-    ctx = (char *) &g_gameSettings;
-    if (((Shared_Game *)(ctx))->local != 0) {
-        count = *(s32 *) (ctx - (((ptrdiff_t)offsetof(Shared_MenuData, game)) - ((ptrdiff_t)offsetof(Shared_MenuData, sessionOptionResetMode))));
+    if (g_gameSettings.local != 0) {
+        count = g_gameSession.menu[0].m_ActiveList.count;
         if ((u32) count >= 3) {
             count -= 2;
             scaled = result * k_triggerDelayPercentScale;

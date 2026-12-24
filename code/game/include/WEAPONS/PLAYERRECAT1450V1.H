@@ -9,17 +9,12 @@ extern float g_weaponSpinClampedFeedback;
 
 extern float g_weaponFireInitialValue;
 
-struct SourceWeaponApplyScaledSideYaw;
-struct SourceWeaponApplyScaledSideYaw {
-    char pad[0x294];
-    float speed;
-};
+struct LevelActor;
 struct Event;
-struct SourceWeaponApplyScaledSideYaw;
 struct Event {
     int reservedWord;
     int side;
-    void *source;
+    struct LevelActor *source; /* the weapon actor */
 #line 57
 };
 

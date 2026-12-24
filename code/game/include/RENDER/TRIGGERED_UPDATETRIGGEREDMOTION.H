@@ -7,5 +7,5 @@ extern void Triggered_DisableTriggeredActorState(struct Trigger *trigger);
 extern void Triggered_EnableTriggeredActorState(struct Trigger *trigger);
 
 extern void Triggered_InitializeMotionState(void *object, void *state);
-s32 Triggered_SelectMotionSound(void *context, struct TriggeredMotionSoundOption *option);
+s32 Triggered_SelectMotionSound(void *context, struct Dest *option);
 #endif

@@ -3,6 +3,7 @@
 #include "COMMON/WORLD.H"
 #include "include_asm.h"
 #include "ENGINE/GHOT.H"
+#include "COMMON/LEVEL_ACTOR.H"
 
 /* Attachment event dispatch. Reference logic/order adapted to current symbols and shared types. */
 #include "FX/EXTERNS.H"
@@ -26,8 +27,9 @@ extern CQuatern Graphu64_BuildDirectionQuaternion(Triple *);
     Events_DeliverContactEffect(a, b, c, d, *(CVector3 *)&(position), VALUE_BITS(ContactEffectStyle, args))
 #line 21
 
-void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s32 attachmentsRemaining, struct MatrixF *attachmentMatrices, AttachmentEffectActorView *actor, AttachmentTable *attachmentNodes) {
+void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s32 attachmentsRemaining, struct MatrixF *attachmentMatrices, LevelActor *actor, AttachmentTable *attachmentNodes) {
     Triple pos;
+    Triple direction;
     Triple mapped;
     Triple zero;
     CQuatern rotation;
@@ -68,17 +70,18 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
                 case 32:
                     break;
                 case 64:
-                    actor->attachmentPosition = pos;
+                    __builtin_memcpy(&actor->behavior.attachmentPosition, &pos, sizeof pos);
                     actorDefinitionKind = *((s32 *)(actor->definition));
 #line 68
-                    if (((actorDefinitionKind == 1) && (actor->action == 33)) || ((actorDefinitionKind == 11) && (((SharedPlayer *)(actor->player))->actionState == 38))) {
+                    if (((actorDefinitionKind == 1) && (actor->behavior.state == 33)) || ((actorDefinitionKind == 11) && (((SharedPlayer *)(actor->behavior.animation))->actionState == 38))) {
 #line 69
                         InstHdr_CopyActorPositionAndModel(actor, pos, &mapped, &room, 0, 1);
-                        rotation = Graphu64_BuildDirectionQuaternion(&actor->attachmentDirection);
+                        __builtin_memcpy(&direction, &actor->behavior.attachmentDirection, sizeof direction);
+                        rotation = Graphu64_BuildDirectionQuaternion(&direction);
                         zero.x = 0;
                         zero.y = 0;
                         zero.z = 0;
-                        if (actor->effectThresholdValue <
+                        if (actor->behavior.stateTimer <
                             g_attachmentParticleEmissionThreshold
                         ) {
                             Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 230, *(CVector3 *)&zero, *(CQuatern *)&rotation, *(CVector3 *)&mapped, 0, -1, attachmentEffectFlags | 1);
@@ -147,7 +150,7 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
                     Barrel_SpawnActorEffect(actor, 284, pos, attachmentEffectFlags);
                     break;
                 case 0x10000000:
-                    actor->secondaryAttachmentPosition = pos;
+                    __builtin_memcpy(&actor->behavior.muzzle, &pos, sizeof pos);
                     break;
                 case 0x800000:
                     particleLifeRange = 5;

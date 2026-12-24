@@ -33,8 +33,6 @@ typedef struct AnimationTriggerResource {
 _Static_assert(sizeof(AnimationTriggerResource) == 44, "animation trigger pack record");
 
 
-extern unsigned int Device_GetHitStateBit(void *object);
-
 extern void MovingAI_ChooseTriggerDelay(void *levelActor, void *actorMotionState);
 
 
@@ -61,16 +59,6 @@ struct Damage {
 /* The damage block of an actor definition (actor definition pack section): 4 + 68 + 12 = 84 bytes. */
 _Static_assert(sizeof(struct Damage) == 84, "damage definition record");
 
-struct Health;
-struct Health {
-    u8 pad0[4];
-    s32 health;
-    s32 maxHealth;
-    u8 padC[0x118];
-    s32 model;
-    s32 time;
-};
-
 struct Trigger;
 extern void Device_EnableTriggerActor(struct Trigger *trigger);
 
@@ -81,19 +69,8 @@ extern int DamageAI_GetActivationSound(void *owner);
 struct Access_s32_40;
 typedef struct Access_s32_40 Access_s32_40;
 
-struct Hit;
-struct Hit {
-    u8 pad0[4];
-    s32 damage;
-    u8 pad8[4];
-    u32 flags;
-};
-
-struct Damageable;
-typedef struct Damageable Damageable;
-
-struct BreakableHitStateView;
-extern void DamageAI_ClearCollisionFlagsOnHit(struct LevelActor *breakableHitContext, struct BreakableHitStateView *hitState);
+struct Dest;
+extern void DamageAI_ClearCollisionFlagsOnHit(struct LevelActor *breakableHitContext, struct Dest *hitState);
 
 
 
@@ -106,9 +83,6 @@ extern void Device_DrawSpawnedModel(void *levelActor, void *spawnDispatchOwner, 
 extern void SpawnAI_InitializeActorDispatch(void *levelActor, void *actorMotionState);
 
 extern float k_triggerDelayPercentScale;
-
-struct Health;
-typedef struct Health Health;
 
 
 
@@ -127,16 +101,6 @@ struct Descriptor {
 };
 /* The descriptor of a damageable actor (actor definition pack section): 20 + 84 = 104 bytes. */
 _Static_assert(sizeof(struct Descriptor) == 104, "damageable descriptor record");
-struct Damageable;
-struct Descriptor;
-struct Damageable {
-    u8 pad0;
-    u8 stage;
-    u8 pad2[0x16];
-    void *desc;
-#line 182
-};
-
 extern void Device_ClearCollisionFlagsOnHit(void *levelActor, void *hitState);
 
 struct Access_s32_40;
@@ -145,11 +109,6 @@ struct Access_s32_40 {
     int field;
 };
 _Static_assert(sizeof(struct Access_s32_40) == 68, "pack record");
-
-extern int Device_IsHitStateBitClear(struct Hit *hitRecord);
-
-struct Hit;
-typedef struct Hit Hit;
 
 extern int DamageAI_GetDefinitionValue(void *object);
 

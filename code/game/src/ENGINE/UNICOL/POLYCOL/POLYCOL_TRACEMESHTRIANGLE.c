@@ -85,18 +85,18 @@ void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
 extern void Graphu64_CrossVectors(CVector3*,CVector3*,CVector3*);
 
 void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
-    extern s32 CCollision_TestSegmentPolygon(ActorMotion*,PolygonCCollisionTestSegmentPolygon*,s32);
+    extern s32 CCollision_TestSegmentPolygon(ActorMotion*,SurfaceHit*,s32);
     CVector3 vertex;
     CVector3 edgeA;
     CVector3 edgeB;
-    Polygon polygon;
+    SurfaceHit polygon;
     CVector3 offset;
     CCollisionInfo2_t *surface;
     ActorMotion *ray;
     s32 i;
     s32 sideType;
     CollisionVertex **cursor;
-    Polygon *base;
+    SurfaceHit *base;
     f32 shift;
     f32 px=points[1]->x;
     f32 p0x=points[0]->x;

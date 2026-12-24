@@ -6,8 +6,8 @@
 #include "COMMON/LOCALDECODERANGE.H"
 #include "SCENE/CACHE_ALLOCATEMEMORY.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "COMMON/ANIMATION_TRACK.H"
 
-typedef struct PolytrakScalarSampleMetadata AnimationFramePreparationState;
 typedef StridedTable ObjRecV1;
 
 #include "PORT/ANIM_CLIP.H"
@@ -18,16 +18,16 @@ typedef StridedTable ObjRecV1;
  * a handle that is not resident, or a resource the decoder refuses, leaves AnimInfo as the last good frame set it (an
  * AnimInfo never set holds no clip, which poses as the identity). Overwriting it with no clip would pose the identity for
  * each such frame, a one frame collapse of the actor to its bind pose. */
-void Gastate_PrepareAnimationFrames(AnimationFramePreparationState *state, AnimInfo *frames) {
+void Gastate_PrepareAnimationFrames(struct Anim *state, AnimInfo *frames) {
     const Pack_AnimClip *clip = 0;
     Pack_AnimFrames pick;
-    s32 **animationHandle = ((s32 **)(state->animationHandle));
+    s32 **animationHandle = ((s32 **)(state->resource));
 
     if (animationHandle != 0 && Cache_IsResourceRetained(animationHandle) != 0) {
-        const void *pack = *((void **)(state->animationHandle));
-        const Pack_AnimPlayState play = {state->framePosition, state->frameCount, state->loopStart};
+        const void *pack = *((void **)(state->resource));
+        const Pack_AnimPlayState play = {state->time, (s16)state->frames, state->length};
 
-        clip = Anim_ClipForResource(state->animationHandle, pack);
+        clip = Anim_ClipForResource(state->resource, pack);
         if (clip != 0 && !pack_anim_frame_select(clip, &play, &pick)) {
             clip = 0;
         }

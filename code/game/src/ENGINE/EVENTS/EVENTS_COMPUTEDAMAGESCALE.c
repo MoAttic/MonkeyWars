@@ -161,45 +161,6 @@ have:
     return scale;
 }
 
-void Events_SpawnRiderImpactEffect(SharedPlayer *target, LevelActor *actor, Triple position, CVector3 direction, s32 kind) {
-    SharedPlayer *player;
-    CVector3 v;
-    Triple point;
-    Triple zero;
-    CQuatern rotation;
-    void *unused;
-
-    if (((uintptr_t)(target->view))== 0) {
-#line 167
-        return;
-    }
-    player = ((SharedPlayer *)(actor->behavior.previousModel));
-#line 170
-    v.x = -direction.x;
-    v.y = direction.y;
-    v.z = direction.z;
-    Player_TransformPointByViewOrOwnerMatrix(player, &v);
-    v.x -= ((struct TurretRiderTargetView *)(player->view))->position.x;
-#line 175
-    v.y -= ((struct TurretRiderTargetView *)(player->view))->position.y;
-#line 176
-    v.z -= ((struct TurretRiderTargetView *)(player->view))->position.z;
-#line 177
-    rotation = Graphu64_BuildDirectionQuaternion(&v);
-    InstHdr_CopyActorPositionAndModel(actor, position, &point, &unused, 0, 1);
-    point = position;
-    ((CVector3 *)&point)->y += k_playerEventClipHeightAndAngle[0];
-    zero.x = 0;
-    zero.y = 0;
-    zero.z = 0;
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 233, *(CVector3 *)&zero, *(CQuatern *)&rotation, *(CVector3 *)&point, 0, -1, kind == 5 ? 3 : 1);
-    point.x = 0;
-    point.y = 0;
-    point.z = 0;
-    CScene_StartEventClips(&g_world, &((ControllerProfile *)((ControllerProfile *)(player->controller)))->effectPool, 3, *(CVector3 *)&point, k_playerEventClipHeightAndAngle[1], k_playerEventClipScale);
-#line 189
-}
-
 _Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_ApplyDirectDamage payload has the size of the handler payload");
 void Events_ApplyDirectDamage(void *sourceArg, void *target, s32 kind, CVector3 position, ContactEffectStyle paramsBits) {
     unsigned char * source = sourceArg;

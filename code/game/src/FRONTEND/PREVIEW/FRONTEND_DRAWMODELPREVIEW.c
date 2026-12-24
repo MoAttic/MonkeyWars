@@ -229,8 +229,8 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
    it with zero, Preview_InitModelPreview writes the same word directly and Preview_DrawModelPreview reads it. */
 
 
-void Preview_SetPreviewTransformUpdate(struct Object49C *object, s32 value) {
-    object->value = value;
+void Preview_SetPreviewTransformUpdate(ModelPreview *preview, s32 value) {
+    preview->updatePose = value;
 }
 
 /* Clears the preview model type (sub190.type = 0xFFFF), then selects the matching preview model. */

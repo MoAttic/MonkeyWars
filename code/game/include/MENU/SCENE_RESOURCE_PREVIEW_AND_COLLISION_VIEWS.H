@@ -26,16 +26,6 @@ struct Node_Items_FindPlacedObjectsByKey {
     s32 index;
     void *previous, *next;
 };
-struct ItemsPreviewStateB {
-    char pad[0x3C];
-    int resource;
-    char pad40[8];
-    int bank;
-    char pad4c[0x1B3C0];
-    int selection;
-    char pad1b410[12];
-    int changed;
-};
 #include "COMMON/SCENE_EFFECT_POOL.H"
 typedef struct CollisionBuildHeader {
     s32 count;

@@ -30,8 +30,8 @@ s32 Model_GetModelRecordCount(struct MenuModelItem *record) {
 /* Stores a value into the word at offset 0xB8 of an object. */
 
 
-void Model_SetPreviewRenderFlags(struct ObjectB8 *object, s32 value) {
-    object->value = value;
+void Model_SetPreviewRenderFlags(struct MenuModelItem *object, s32 value) {
+    object->flags = value;
 }
 
 /* Returns by value the three-word vector at offset 0x10 of an object. */

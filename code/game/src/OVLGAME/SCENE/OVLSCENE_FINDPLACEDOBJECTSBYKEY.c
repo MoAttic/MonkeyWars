@@ -18,7 +18,7 @@ extern void Cache_ReleaseResource(void *, void *);
 #include "RENDER/GETPACKSECTION.H"
 #include "SCENE/LEVEL_SECTIONS.H"
 
-/* Loads the preview resource into the sound buffer when idle, while the adjacent helper resets a changed selection. */
+/* Loads the preview resource into the sound buffer when idle. */
 
 
 extern void CResource_UnpackRequest();
@@ -27,7 +27,6 @@ extern char g_gamePersistentData[];
 extern char g_sceneCollisionStorage[];
 extern int Control_IsSnapshotActive(void);
 
-extern void Scene_SetSelection(ItemsPreviewStateB *,int,int);
 void Scene_LoadPreviewBufferB(Shared_World *state) {
  void **resource;
  int id;
@@ -37,18 +36,6 @@ void Scene_LoadPreviewBufferB(Shared_World *state) {
   memcpy(g_sceneCollisionStorage,((const void *)(*resource)),0x5000);
 #line 30
   Cache_ReleaseResource(0,resource);
- }
-}
-
-/* Loads the preview resource into the sound buffer when idle, while the adjacent helper resets a changed selection. */
-
-extern void Scene_SetSelection(ItemsPreviewStateB *,int,int);
-
-
-void Scene_ChangePreviewSelection(ItemsPreviewStateB *state,int selection) {
- if(selection!=state->selection) {
-  state->changed=0;
-  Scene_SetSelection(state,~selection,0);
  }
 }
 

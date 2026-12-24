@@ -96,7 +96,6 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
     CQuatern motionOutput;
     void *spawnProbeResult;
 
-    s8 *settingsBase;
     struct Shared_PlayerSettingsRecord *playerSettingsRecord;
     s16 firstAmmoCount;
     s16 secondAmmoCount;
@@ -139,11 +138,11 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
     u16 ammoDropActorKind;
     u16 deathEffectActorKind;
     u32 ammoPickupMode;
-    void *retiredAmmoPickup;
+    struct EffectSlot *retiredAmmoPickup;
     void *roundPlayer;
     void *nearestSpawnPoint;
     void *roundPlayerModel;
-    void *existingAmmoPickup;
+    struct EffectSlot *existingAmmoPickup;
     void *resetMessageActor;
     void *childActor;
 
@@ -169,25 +168,24 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
         flow->m_nTalsetLives = (s32) (flow->m_nTalsetLives + 1);
         playersGlobal = g_gameSession.menu;
         if (playersGlobal->count > 0) {
-            settingsBase = (s8 *)&g_gameSettings.playerSettings[0];
-            playerSettingsRecord = (struct Shared_PlayerSettingsRecord *)settingsBase;
+            playerSettingsRecord = &g_gameSettings.playerSettings[0];
             playerArrayOffset = 0;
 settings_loop:
             do {
                 roundPlayer = ((char *)(playersGlobal->m_Players))+ playerArrayOffset;
 #line 176
                 if (playerSettingsRecord->active != 0) {
-                    if (((struct Shared_PlayerSettingsView *)settingsBase)->state == 1) {
-                    ((struct SharedPlayer *)roundPlayer)->controlKind = (s32) ((struct Shared_PlayerSettingsView *)settingsBase)->state;
+                    if (g_gameSettings.counters.m_nTalsetLives == 1) {
+                    ((struct SharedPlayer *)roundPlayer)->controlKind = g_gameSettings.counters.m_nTalsetLives;
                     Player_ResetPlayerForRound(roundPlayer, playerSettingsRecord->character);
                     roundPlayerModel = ((void *)(((struct SharedPlayer *)roundPlayer)->actor.definition));
 #line 181
                     ((struct Shared_ModelView *)roundPlayerModel)->flags = (s32) (((struct Shared_ModelView *)roundPlayerModel)->flags & ~4);
                     Actor_RequestActorState(&((struct SharedPlayer *)roundPlayer)->weapon, &((struct SharedPlayer *)roundPlayer)->weapon.behavior.flags, 2);
-                    Player_PlacePlayerAtSpawnPoint(roundPlayer, ((struct Shared_PlayerSettingsView *)settingsBase)->effect, 0, 0);
+                    Player_PlacePlayerAtSpawnPoint(roundPlayer, g_gameSettings.talsetSpawnPoint, 0, 0);
                     List_RemoveIntrusive(&playersGlobal->m_FreeList, roundPlayer);
                     List_PrependIntrusive(&playersGlobal->m_ActiveList, roundPlayer);
-                    } else if (((struct Shared_PlayerSettingsView *)settingsBase)->state < 3) {
+                    } else if (g_gameSettings.counters.m_nTalsetLives < 3) {
                         Player_PlacePlayerForRound(roundPlayer);
                     }
                 }
@@ -244,13 +242,13 @@ case 7:
                     break;
                 }
                 Scene_FindModelIdIndex(&g_world, ammoPickupType);
-                existingAmmoPickup = ((void *)(((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex]));
+                existingAmmoPickup = ((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex];
 #line 244
                 if (existingAmmoPickup != 0) {
-                    ((struct Shared_ProjectileView *)existingAmmoPickup)->flags = (u16) (((struct Shared_ProjectileView *)existingAmmoPickup)->flags | 1);
-                    retiredAmmoPickup = ((void *)(((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex]));
+                    existingAmmoPickup->flags = (u16) (existingAmmoPickup->flags | 1);
+                    retiredAmmoPickup = ((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex];
 #line 247
-                    if (((struct Shared_ProjectileView *)retiredAmmoPickup)->flags & 8) {
+                    if (retiredAmmoPickup->flags & 8) {
                         RecycleGlobalEffectNode(retiredAmmoPickup);
                     } else {
                         Scene_SetLevelRecordStateBit(&g_world, retiredAmmoPickup, 1);
@@ -357,8 +355,8 @@ case 7:
             if ((((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->fragTagEnabled != 0) && (laterFlow = &g_gameSettings.counters, laterFlow->m_bCTFOn != 0)) {
 #line 349
                 if (((void *)(g_fragTagObjectiveActor)) != 0) {
-                    Actor_RequestActorState(((void *)(g_fragTagObjectiveActor)), ((struct Shared_SpecialObjectView *)((void *)(g_fragTagObjectiveActor)))->segment, 1);
-                    ((struct Shared_SpecialObjectView *)((void *)(g_fragTagObjectiveActor)))->reset = 0;
+                    Actor_RequestActorState(((void *)(g_fragTagObjectiveActor)), &g_fragTagObjectiveActor->behavior, 1);
+                    g_fragTagObjectiveActor->behavior.cueTimer = 0;
                     laterFlow->m_CTFPlayerWithFlag = 0;
                     G_SoundFlat(720);
                     resetMessageActor = ((void *)(g_transientPlayerList));

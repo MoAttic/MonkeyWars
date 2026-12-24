@@ -28,13 +28,13 @@
 
 
 
-extern s32 CCollision_IntersectFrontPlaneFraction(PolygonCCollisionTestSegmentPolygon *, CVector3 *, CVector3 *, f32 *);
+extern s32 CCollision_IntersectFrontPlaneFraction(SurfaceHit *, CVector3 *, CVector3 *, f32 *);
 
 extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 
-extern s32 CCollision_IsPointInsideDisk(PolygonCCollisionTestSegmentPolygon *, CVector3 *, f32, CVector3 *);
+extern s32 CCollision_IsPointInsideDisk(SurfaceHit *, CVector3 *, f32, CVector3 *);
 
-static inline s32 accepts(ActorMotion *ray, PolygonCCollisionTestSegmentPolygon *poly) {
+static inline s32 accepts(ActorMotion *ray, SurfaceHit *poly) {
     if (poly->t <= 0.0f) {
         if (poly->kind == 7) {
             return 0;
@@ -53,7 +53,7 @@ static inline s32 accepts(ActorMotion *ray, PolygonCCollisionTestSegmentPolygon 
 }
 
 
-s32 CCollision_TestSegmentDisk(ActorMotion *ray, PolygonCCollisionTestSegmentPolygon *poly, CVector3 *point, f32 radius, s32 keep) {
+s32 CCollision_TestSegmentDisk(ActorMotion *ray, SurfaceHit *poly,CVector3 *point, f32 radius, s32 keep) {
     if (CCollision_IntersectFrontPlaneFraction(poly, &ray->start, &ray->end, &poly->t) == 0) {
         return 0;
     }
@@ -65,7 +65,7 @@ s32 CCollision_TestSegmentDisk(ActorMotion *ray, PolygonCCollisionTestSegmentPol
         return 0;
     }
     if (keep != 0) {
-        ActorMotion_StoreNearestPolygon(ray, poly);
+        ActorMotion_StoreNearestSurfaceHit(ray, poly);
     }
     return 1;
 }

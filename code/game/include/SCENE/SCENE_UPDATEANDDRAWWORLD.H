@@ -26,12 +26,6 @@ typedef struct FloorPolygonTable {
 /* Header = stride + count = 8 and the native Node75 array follows. Node75 holds 64-bit pointers, so its size is the native struct size. */
 _Static_assert(offsetof(FloorPolygonTable, polygons) == 8, "floor polygon table record");
 _Static_assert(sizeof(FloorPolygonTable) == 2 * sizeof(s32) + sizeof(Node75), "floor polygon table record");
-struct Entity {
-    char pad0[0xF];
-    unsigned char flag;
-    char pad10[3];
-    unsigned char index;
-};
 typedef struct DraftStreamTable {
     s32 stride, count;
     union { f32 coordinates[1]; DraftStreamCell cells[1]; u8 bytes[1]; } data;

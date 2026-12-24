@@ -14,14 +14,16 @@
 #include "COMMON/WORLD.H"
 #include "COMMON/OBJRECAT30.H"
 
-/* Applies a hit to a damageable object: when its descriptor at 0x18 takes the hit (flag 1 for hits
-   without bit 0x200, flag 2 for hits with it) it lowers the health at 0x4 by the damage, not below
-   zero, turns the remaining percentage into the damage stage with the lowest threshold above it to set
-   the model and time at 0x124 and 0x128 and the stage byte, and runs Actor_RequestActorState_Damageai (kind 2 when the
-   descriptor has flag 0x40, else 1) once the health reaches zero. */
+/* Applies a hit to a damageable actor: when its definition takes the hit (flag 1 for hits without bit
+   0x200, flag 2 for hits with it) it lowers the behavior health by the damage, not below zero, turns the
+   remaining percentage into the damage stage with the lowest threshold above it to set the action timer,
+   action duration and team byte, and requests an actor state (kind 2 when the definition has flag 0x40,
+   else 1) once the health reaches zero. */
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
+#include "COMMON/GAMEPLAY_REACTIONS.H"
+#include "COMMON/LEVEL_ACTOR.H"
 
 
 
@@ -29,7 +31,7 @@
 
 
 
-void DamageAI_ApplyHitEuropeanExtended(Damageable *obj, Health *health, Hit *hit)
+void DamageAI_ApplyHitEuropeanExtended(LevelActor *obj, struct Dest *health, CDamageInfo *hit)
 {
     s32 canHit = 0;
     s32 flags;
@@ -41,9 +43,9 @@ void DamageAI_ApplyHitEuropeanExtended(Damageable *obj, Health *health, Hit *hit
     s32 kind;
     Damage *damage;
 
-    flags = ((struct Descriptor *)(obj->desc))->damage.flags;
+    flags = ((struct Descriptor *)(obj->definition))->damage.flags;
 #line 45
-    damage = &((struct Descriptor *)(obj->desc))->damage;
+    damage = &((struct Descriptor *)(obj->definition))->damage;
 #line 46
     bestIndex = canHit;
     if (flags & 1) {
@@ -53,7 +55,7 @@ void DamageAI_ApplyHitEuropeanExtended(Damageable *obj, Health *health, Hit *hit
         canHit = 1;
     }
     if (canHit) {
-        remaining = health->health - hit->damage;
+        remaining = health->health - hit->m_Hits;
         if (remaining < 0) {
             remaining = 0;
         }
@@ -67,12 +69,12 @@ void DamageAI_ApplyHitEuropeanExtended(Damageable *obj, Health *health, Hit *hit
                 bestIndex = i;
             }
         }
-        health->model = damage->model[bestIndex];
-        health->time = damage->time[bestIndex];
-        obj->stage = damage->model[bestIndex];
+        health->actionTimer = damage->model[bestIndex];
+        health->actionDuration = damage->time[bestIndex];
+        obj->team = damage->model[bestIndex];
         if (health->health == 0) {
             kind = 1;
-            if (((struct Descriptor *)(obj->desc))->damage.flags & 0x40) {
+            if (((struct Descriptor *)(obj->definition))->damage.flags & 0x40) {
 #line 74
                 kind = 2;
             }
@@ -177,10 +179,10 @@ block_10:
 }
 
 /** Clear two flags when the controlling byte and nested flag are set. */
-void DamageAI_ClearCollisionFlagsOnHit(LevelActor *breakableHitContext, BreakableHitStateView *hitState) {
+void DamageAI_ClearCollisionFlagsOnHit(LevelActor *breakableHitContext, struct Dest *hitState) {
     char *nested = ((char *)(breakableHitContext->definition));
 #line 300
-    if (hitState->active != 0 &&
+    if (hitState->busy != 0 &&
         (((struct Descriptor *)nested)->damage.flags & 0x4) != 0) {
         unsigned int flags = breakableHitContext->flags;
         flags &= ~0x2000;

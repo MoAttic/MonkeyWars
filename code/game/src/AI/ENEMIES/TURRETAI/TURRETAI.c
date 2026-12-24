@@ -27,12 +27,12 @@ void Graphu64_MultiplyAffineMatrices(f32 *, f32 *, f32 *);
 
 void SwapMatrixUpForward(struct Mtx *);
 
-static inline void alignment_from_rider(f32 *matrix, TurretRiderTargetView *rider) {
+static inline void alignment_from_rider(f32 *matrix, Dest *rider) {
     CQuatern q;
     CVector3 aim;
-    aim.x = rider->aim.x;
-    aim.y = rider->aim.y;
-    aim.z = rider->aim.z;
+    aim.x = rider->tilt.x;
+    aim.y = rider->tilt.y;
+    aim.z = rider->tilt.z;
     q = CVector3_GetDirectionRotation2(&aim);
     MatrixFromQuaternion(&q, matrix);
 }
@@ -69,7 +69,7 @@ CQuatern CVector3_GetDirectionRotation2(CVector3 *dir) {
     return q;
 }
 
-void Turret_CalcOrientMtx(LevelActor *owner, TurretRiderTargetView *rider) {
+void Turret_CalcOrientMtx(LevelActor *owner, Dest *rider) {
     CQuatern rotation;
     CQuatern combined;
     f32 model[16];
@@ -92,12 +92,12 @@ void Turret_CalcOrientMtx(LevelActor *owner, TurretRiderTargetView *rider) {
         rotation.z = 0.0f;
         rotation.w = cosf(owner->yaw * angleScale);
     } else {
-        g_turretAimSine = sinf(rider->heading * k_turretHeadingSineScale);
+        g_turretAimSine = sinf(rider->height9C * k_turretHeadingSineScale);
     }
     rotation.x = 0.0f;
     rotation.z = 0.0f;
     rotation.y = g_turretAimSine;
-    rotation.w = cosf(rider->heading * k_turretHeadingCosineScale);
+    rotation.w = cosf(rider->height9C * k_turretHeadingCosineScale);
     MultiplyQuaternions(&combined, &rotation, &owner->rotation);
     MatrixFromQuaternion(&combined, model);
     ScaleMatrixLocal(model, owner->scale.x, owner->scale.y, owner->scale.z);

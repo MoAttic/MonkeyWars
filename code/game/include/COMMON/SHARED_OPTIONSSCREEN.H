@@ -14,36 +14,6 @@ struct Shared_MenuReply {
     s32 value;
     s32 ready;
 };
-typedef struct Shared_MenuObject Shared_MenuObject;
-struct Shared_MenuObject {
-    Shared_PlayerSettingsRecord playerSettings[8];
-    u8 reservedWord;
-    u8 language;
-};
-typedef struct Shared_MenuData Shared_MenuData;
-struct Shared_MenuData {
-    union {
-        struct {
-            u8 reservedBeforeTransientPlayers[0x20];
-            void *transientPlayers;
-#line 29
-            u8 reservedBeforeResetMode[0xC];
-            s32 sessionOptionResetMode;
-            u8 reservedAfterResetMode[0x14];
-            Shared_MenuObject object;
-            s32 stage;
-            u32 reservedBeforePause[6];
-            s32 pause;
-        };
-        struct {
-            u8 reserved0000[0x5DC];
-            struct MenuCreationOwnerView dialogOwner; /* g_matchEndingTeamWheelClose */
-            u8 reserved05F2[0x1288 - 0x5DC - sizeof(struct MenuCreationOwnerView)];
-            Shared_Game game; /* g_gameSettings; language at root + 0x1809 */
-        };
-    };
-};
-
 #include "COMMON/SHAREDPLAYER.H"
 typedef void (*Shared_ContextCallback)(void *);
 typedef void (*Shared_MenuVoidCallback)(void);

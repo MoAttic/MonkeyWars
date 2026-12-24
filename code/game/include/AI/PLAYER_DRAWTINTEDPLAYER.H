@@ -5,6 +5,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 
 struct SharedPlayer;
-extern void Player_DrawTintedPlayer(LevelActor *actor, void *animationContext, Draw *draw);
+struct Lookup;
+extern void Player_DrawTintedPlayer(LevelActor *actor, void *animationContext, struct Lookup *draw);
 extern void Playerai_UpdateDamageTimers(void *actor);
 #endif

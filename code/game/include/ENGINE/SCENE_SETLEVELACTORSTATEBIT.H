@@ -6,13 +6,6 @@
 #include <stddef.h>
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/COLORENTRY.H"
-struct ObjectCSceneStartEventClips {
-    char pad[0xA8];
-    void *clipGroupKeys;
-#line 9
-    void *clipDefinitions;
-#line 10
-};
 typedef struct AnimationPoseFrameSet {
     s32 stride;
     s32 count;

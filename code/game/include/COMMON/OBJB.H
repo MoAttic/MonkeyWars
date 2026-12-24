@@ -87,15 +87,8 @@ typedef struct Face Face;
 
 
 
-struct ItemsPreviewStateB;
-
-
-
 struct Node_Items_FindPlacedObjectsByKey;
 typedef struct Node_Items_FindPlacedObjectsByKey Node_Items_FindPlacedObjectsByKey;
-
-struct ItemsPreviewStateB;
-typedef struct ItemsPreviewStateB ItemsPreviewStateB;
 
 
 

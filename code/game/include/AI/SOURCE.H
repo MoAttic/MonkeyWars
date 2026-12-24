@@ -66,7 +66,6 @@ extern float g_timedJumpRouteArrivalDistance;
 
 extern float g_actorSceneMaskTwentySecondaryLevel;
 
-struct AiTarget;
 
 
 

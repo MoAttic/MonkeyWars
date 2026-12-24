@@ -2,6 +2,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/AIPROFILE.H"
+#include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "stddef.h"
 #include "TYPES.H"
@@ -18,8 +19,8 @@
 
 s32 Cbarrel_TestTargetEyeObstruction(void *, void *, void *);
 /* Whether the target's view reports an active shield. */
-static inline s32 Weapons_TargetShielded(TargetLockTargetView *target) {
-    GameplayCamera *view = ((GameplayCamera *)(target->view));
+static inline s32 Weapons_TargetShielded(LevelActor *target) {
+    GameplayCamera *view = ((GameplayCamera *)(((SharedPlayer *)target)->view));
 #line 22
     if (view == NULL) {
         return 0;
@@ -27,20 +28,20 @@ static inline s32 Weapons_TargetShielded(TargetLockTargetView *target) {
     return view->messageList.list.count != 0;
 }
 /* Checks whether the player's current weapon can lock onto the target. Kind 0 and 7 targets never lock. */
-s32 Playerai_CanLockTarget(SharedPlayer *attacker, TargetLockTargetView *target) {
+s32 Playerai_CanLockTarget(SharedPlayer *attacker, LevelActor *target) {
     s16 weapon;
     s8 mode;
     s32 canLock;
 
     weapon = attacker->selectedWeapon;
     if (weapon == 18) {
-        if (target->renderFlags & 0x300000) {
+        if (target->flags & 0x300000) {
             if (!(((struct ActorDefinitionFlagsView *)(target->definition))->flags & 0x20)) {
 #line 37
                 return 0;
             }
-            mode = target->targetLockState;
-            if (mode == 38 || mode == weapon || target->health == 0) {
+            mode = target->behavior.state;
+            if (mode == 38 || mode == weapon || target->behavior.health == 0) {
                 return 0;
             }
             if (!Weapons_TargetShielded(target)) {
@@ -54,11 +55,11 @@ s32 Playerai_CanLockTarget(SharedPlayer *attacker, TargetLockTargetView *target)
 #line 50
                 return 0;
             }
-            mode = target->targetLockState;
+            mode = target->behavior.state;
             if (mode == 33 || mode == 52 || mode == 60 || mode == 61) {
                 return 0;
             }
-            if (target->health != 0) {
+            if (target->behavior.health != 0) {
                 return Cbarrel_TestTargetEyeObstruction(attacker, &attacker->actor.behavior, target) == 0;
             }
             return 0;
@@ -67,7 +68,7 @@ s32 Playerai_CanLockTarget(SharedPlayer *attacker, TargetLockTargetView *target)
     switch (((struct ActorDefinitionFlagsView *)(target->definition))->kind) {
 #line 63
     case 4:
-        if (target->health != 0) {
+        if (target->behavior.health != 0) {
             return Cbarrel_TestTargetEyeObstruction(attacker, &attacker->actor.behavior, target) == 0;
         }
         return 0;
@@ -76,8 +77,8 @@ s32 Playerai_CanLockTarget(SharedPlayer *attacker, TargetLockTargetView *target)
         return 0;
     case 11:
         canLock = 0;
-        mode = target->targetLockState;
-        if (mode != 38 && mode != 18 && target->health != 0 && !Weapons_TargetShielded(target)) {
+        mode = target->behavior.state;
+        if (mode != 38 && mode != 18 && target->behavior.health != 0 && !Weapons_TargetShielded(target)) {
             canLock = 1;
         }
         return canLock;
@@ -86,8 +87,7 @@ s32 Playerai_CanLockTarget(SharedPlayer *attacker, TargetLockTargetView *target)
 }
 
 #include "ENGINE/INSTANCE/GOBJINST_GETACTOROFFSETPOSITIONANDMODEL.H"
-struct TargetLockTargetView;
-extern s32 Playerai_CanLockTarget(SharedPlayer *, TargetLockTargetView *);
+extern s32 Playerai_CanLockTarget(SharedPlayer *, LevelActor *);
 extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
 extern CQuatern Gobjinst_BuildActorAimQuaternion(char *);
 extern void MultiplyQuaternions(void *, void *, void *);
@@ -131,8 +131,8 @@ CQuatern Playerai_ComputeAimRotation(SharedPlayer *player, SharedPlayer **target
                 firstSpecial = 18;
                 scale = g_playerAimPrimaryTurnScale;
                 do {
-                if (Playerai_CanLockTarget(player, other) && other != player) {
-                    if (player->selectedWeapon == firstSpecial) candidate = ((DraftAimPlayer *)other)->specialAim;
+                if (Playerai_CanLockTarget(player, &other->actor) && other != player) {
+                    if (player->selectedWeapon == firstSpecial) candidate = other->actor.behavior.attachmentPosition;
                     else {
                         candidate = other->actor.position0;
                         candidate.y += other->actor.eyeHeight;
@@ -159,8 +159,8 @@ CQuatern Playerai_ComputeAimRotation(SharedPlayer *player, SharedPlayer **target
             scale = g_playerAimSecondaryTurnScale;
             do {
             other = (SharedPlayer *)(g_playerAimCandidateActors[i]);
-            if (Playerai_CanLockTarget(player, other)) {
-                if (player->selectedWeapon == secondSpecial) candidate = ((DraftAimPlayer *)other)->specialAim;
+            if (Playerai_CanLockTarget(player, &other->actor)) {
+                if (player->selectedWeapon == secondSpecial) candidate = other->actor.behavior.attachmentPosition;
                 else {
                     candidate = other->actor.position0;
                     candidate.y += other->actor.eyeHeight;

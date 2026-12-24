@@ -170,11 +170,14 @@ void Link_RequestGlobalTrack(void *trackId) {
 #line 166
 
 void Link_CaptureActorTransform(void *actor, void *transform) {
-    (((LevelActor *) ((s8 *) actor))->flags) = (s32) ((((LevelActor *) ((s8 *) actor))->flags) | 0x40000000);
-    (((struct TriggerTargetTransformView *) ((s8 *) transform))->capturedPositionX) = (f32) (((LevelActor *) ((s8 *) actor))->position0.x);
-    (((struct TriggerTargetTransformView *) ((s8 *) transform))->capturedPositionY) = (f32) (((LevelActor *) ((s8 *) actor))->position0.y);
-    (((struct TriggerTargetTransformView *) ((s8 *) transform))->capturedPositionZ) = (f32) (((LevelActor *) ((s8 *) actor))->position0.z);
-    (((struct TriggerTargetTransformView *) ((s8 *) transform))->capturedYaw) = (f32) (((LevelActor *) ((s8 *) actor))->yaw);
+    LevelActor *source = actor;
+    Dest *behavior = transform;
+
+    source->flags |= 0x40000000;
+    behavior->initialPosition.x = source->position0.x;
+    behavior->initialPosition.y = source->position0.y;
+    behavior->initialPosition.z = source->position0.z;
+    behavior->initialHeight = source->yaw;
 }
 
 void Link_DispatchTriggerAudio(s32 actorAddress, s32 event, Trigger *trigger) {
@@ -205,7 +208,7 @@ void Link_PlayTriggerSoundCallback(int unused0, int unused1, void *trigger) {
 }
 
 void Link_SelectTriggerMusic(void *trigger) {
-    G_MusicPlay((s32) (((struct ResourceShortIdView *) ((s8 *) trigger))->resourceId));
+    G_MusicPlay(((Trigger *)trigger)->trackArgument);
 }
 
 void Link_PlayTriggerSound(void *trigger) {
@@ -228,12 +231,12 @@ extern s32 Scene_TestTriggerCounterZero(Shared_World *world, s32 id);
 extern void Scene_ActivateTriggersOfKind(Shared_World *world, s32 id);
 
 void Link_SetTriggerTrackCallback(int unused0, int unused1, void *trigger) {
-    ResourceShortIdView *triggerRecord = trigger;
-    G_MusicPlay(triggerRecord->resourceId);
+    Trigger *triggerRecord = trigger;
+    G_MusicPlay(triggerRecord->trackArgument);
 }
 
 void Link_SetTriggerTrack(void *trigger) {
-    G_MusicPlay((((struct ResourceShortIdView *) ((s8 *) trigger))->resourceId));
+    G_MusicPlay(((Trigger *)trigger)->trackArgument);
 }
 
 void Link_ClearActorStateBit(struct LevelActor *actor) {

@@ -20,7 +20,7 @@ struct COverlay {
     f32 accelX;
     f32 accelY;
     f32 rate;
-    u8 pad34[4];
+    f32 fade; /* 0x34: alpha of the HUD element this mover places, 0 to 255 */
     s32 handle; /* 0x38: resource handle initialized by the mover constructor */
 };
 struct OnScreenImageTableView {

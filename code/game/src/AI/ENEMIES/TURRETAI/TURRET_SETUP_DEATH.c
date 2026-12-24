@@ -7,8 +7,7 @@
 #include "TYPES.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 
-union NavRider;
-extern s32 Turret_TrackTarget(NavActor *actor, union NavRider *state);
+extern s32 Turret_TrackTarget(NavActor *actor, Dest *state);
 
 
 extern s32 Barrel_SpawnFlaggedEffects(void *actor, void *emittedFlags, s32 emissionFlag, s32 primaryEffectMask, s32 secondaryEffectMask);

@@ -13,11 +13,6 @@
 /* SharedPlayer.hudMovers embeds the overlay movers, so their record must be complete here. */
 #include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
 
-struct CompactOptionsPageView;
-struct CompactOptionsPageView {
-    char pad0[0xC];
-    s32 flagWord;
-};
 
 typedef struct PlayerDamageTimer {
     f32 m_DamagePerFrame;
@@ -35,9 +30,7 @@ struct Character;
 struct EffectSlot;
 struct Mode;
 struct Model;
-struct Mount;
 struct Profile;
-struct TurretRiderTargetView;
 struct Settings;
 struct SharedPlayer;
 struct Shared_Body;
@@ -249,21 +242,6 @@ struct SharedPlayer {
     COverlay hudMovers[15]; /* on screen movers of the player HUD */
 };
 
-struct TurretRiderTargetView {
-    char pad0[0x80];
-    void *target;
-#line 1529
-    char pad84[0x18];
-    f32 heading; /* 0x9C */
-    char padA0[0x88];
-    union {
-        CVector3 position;
-        struct {
-            char pad128[8];
-            CVector3 aim;
-        };
-    };
-};
 
 union func_80203908_S3_U124;
 typedef union func_80203908_S3_U124 func_80203908_S3_U124;
@@ -287,18 +265,13 @@ struct Info {
 struct Shared_Entity;
 struct Shared_Variant;
 
-struct EffectSpawnModeView;
 
 #define RW_LOCALIZED_TEXT(fixed, eu_table, eu_x_table, language) (fixed)
 
 
 struct NavigationTrack;
 
-struct CompactOptionsPageView;
-typedef struct CompactOptionsPageView CompactOptionsPageView;
 
-struct EffectSpawnModeView;
-typedef struct EffectSpawnModeView EffectSpawnModeView;
 
 #if defined(__has_include)
 #endif

@@ -19,7 +19,7 @@ extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
  * passes only when its distance to that edge is at most `radius`. Types 3 and 4 measure the distance
  * to the edge segment (clamped at its end vertex); other types measure it to the edge line and let the
  * projection run past either end by at most `radius`. */
-s32 Plane_TestPointNearPolygon(Polygon *polygon, CVector3 *point, f32 radius)
+s32 Plane_TestPointNearPolygon(SurfaceHit *polygon,CVector3 *point, f32 radius)
 {
     CVector3 outward;
     CVector3 edge;
@@ -103,13 +103,13 @@ s32 Plane_TestPointNearPolygon(Polygon *polygon, CVector3 *point, f32 radius)
 /* 802406C0.CPP */
 /* Computes the signed incline between two horizontal points projected onto a plane. */
 
-static inline f32 height(Probe *p,f32 x,f32 z) {
- CVector3 n=p->dir;
- if(n.y==0) return p->start.y;
- else {CVector3 v=p->start; return ((v.z-z)*n.z+(v.x-x)*n.x+v.y*n.y)/n.y;}
+static inline f32 height(SurfaceHit *p,f32 x,f32 z) {
+ CVector3 n=p->normal;
+ if(n.y==0) return p->vertices[0].y;
+ else {CVector3 v=p->vertices[0]; return ((v.z-z)*n.z+(v.x-x)*n.x+v.y*n.y)/n.y;}
 }
 
-f32 CPlane_GetSlopeAngle(Probe *p,f32 x0,f32 z0,f32 x1,f32 z1) {
+f32 CPlane_GetSlopeAngle(SurfaceHit *p,f32 x0,f32 z0,f32 x1,f32 z1) {
  f32 y0,y1,dx,dz,dy,h,v,r;
  if(!p)return 0;
  y0=height(p,x0,z0);y1=height(p,x1,z1);
@@ -141,14 +141,13 @@ static inline void quad_normal(SurfaceHit *quad) {
     CVector3 first;
     CVector3 second;
 
-    Graphu64_SubtractVectors(&first, &quad->otherPoints[0], &quad->point);
-    Graphu64_SubtractVectors(&second, &quad->otherPoints[1], &quad->otherPoints[0]);
+    Graphu64_SubtractVectors(&first, &quad->vertices[1], &quad->vertices[0]);
+    Graphu64_SubtractVectors(&second, &quad->vertices[2], &quad->vertices[1]);
     Graphu64_CrossVectors(&quad->normal, &second, &first);
     Graphu64_NormalizeVec3(&quad->normal);
 }
 
-void CPlane_BuildTriangleNormal(void *query) {
-    Polygon *object = query;
+void CPlane_BuildTriangleNormal(SurfaceHit *object) {
     CVector3 firstEdge;
     CVector3 secondEdge;
     CVector3 *middleVertex;
@@ -163,11 +162,11 @@ void CPlane_BuildTriangleNormal(void *query) {
 }
 
 void Plane_BuildBoxFace0(SurfaceHit *quad, CVector3 *points) {
-    quad->valid = 4;
-    quad->otherPoints[2] = points[0];
-    quad->otherPoints[1] = points[1];
-    quad->otherPoints[0] = points[2];
-    quad->point = points[3];
+    quad->vertexCount = 4;
+    quad->vertices[3] = points[0];
+    quad->vertices[2] = points[1];
+    quad->vertices[1] = points[2];
+    quad->vertices[0] = points[3];
     quad_normal(quad);
 }
 
@@ -182,11 +181,11 @@ void Plane_BuildBoxFace0(SurfaceHit *quad, CVector3 *points) {
 
 
 void Plane_BuildBoxFace1(SurfaceHit *quad, CVector3 *points) {
-    quad->valid = 4;
-    quad->otherPoints[2] = points[7];
-    quad->otherPoints[1] = points[6];
-    quad->otherPoints[0] = points[5];
-    quad->point = points[4];
+    quad->vertexCount = 4;
+    quad->vertices[3] = points[7];
+    quad->vertices[2] = points[6];
+    quad->vertices[1] = points[5];
+    quad->vertices[0] = points[4];
     quad_normal(quad);
 }
 
@@ -201,11 +200,11 @@ void Plane_BuildBoxFace1(SurfaceHit *quad, CVector3 *points) {
 
 
 void Plane_BuildBoxFace2(SurfaceHit *quad, CVector3 *points) {
-    quad->valid = 4;
-    quad->otherPoints[2] = points[3];
-    quad->otherPoints[1] = points[2];
-    quad->otherPoints[0] = points[6];
-    quad->point = points[7];
+    quad->vertexCount = 4;
+    quad->vertices[3] = points[3];
+    quad->vertices[2] = points[2];
+    quad->vertices[1] = points[6];
+    quad->vertices[0] = points[7];
     quad_normal(quad);
 }
 
@@ -220,11 +219,11 @@ void Plane_BuildBoxFace2(SurfaceHit *quad, CVector3 *points) {
 
 
 void Plane_BuildBoxFace3(SurfaceHit *quad, CVector3 *points) {
-    quad->valid = 4;
-    quad->otherPoints[2] = points[4];
-    quad->otherPoints[1] = points[5];
-    quad->otherPoints[0] = points[1];
-    quad->point = points[0];
+    quad->vertexCount = 4;
+    quad->vertices[3] = points[4];
+    quad->vertices[2] = points[5];
+    quad->vertices[1] = points[1];
+    quad->vertices[0] = points[0];
     quad_normal(quad);
 }
 
@@ -239,11 +238,11 @@ void Plane_BuildBoxFace3(SurfaceHit *quad, CVector3 *points) {
 
 
 void Plane_BuildBoxFace4(SurfaceHit *quad, CVector3 *points) {
-    quad->valid = 4;
-    quad->otherPoints[2] = points[0];
-    quad->otherPoints[1] = points[3];
-    quad->otherPoints[0] = points[7];
-    quad->point = points[4];
+    quad->vertexCount = 4;
+    quad->vertices[3] = points[0];
+    quad->vertices[2] = points[3];
+    quad->vertices[1] = points[7];
+    quad->vertices[0] = points[4];
     quad_normal(quad);
 }
 
@@ -258,22 +257,10 @@ void Plane_BuildBoxFace4(SurfaceHit *quad, CVector3 *points) {
 
 
 void Plane_BuildBoxFace5(SurfaceHit *quad, CVector3 *points) {
-    quad->valid = 4;
-    quad->otherPoints[2] = points[2];
-    quad->otherPoints[1] = points[1];
-    quad->otherPoints[0] = points[5];
-    quad->point = points[6];
+    quad->vertexCount = 4;
+    quad->vertices[3] = points[2];
+    quad->vertices[2] = points[1];
+    quad->vertices[1] = points[5];
+    quad->vertices[0] = points[6];
     quad_normal(quad);
-}
-
-s32 CPlane_IsPointBehind(Probe *object, CVector3 *testPoint) {
-    CVector3 offset;
-    s32 outside;
-
-    Graphu64_SubtractVectors(&offset, testPoint, &object->start);
-    outside = 0;
-    if (!((object->dir.x * offset.x) + (object->dir.y * offset.y) + (object->dir.z * offset.z) >= 0.0f)) {
-        outside = 1;
-    }
-    return outside;
 }

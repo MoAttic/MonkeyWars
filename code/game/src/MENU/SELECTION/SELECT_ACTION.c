@@ -74,12 +74,12 @@ static void select_sync_character(UI_SelectState *state) {
  * @param state Shared select state to fill.
  */
 static void select_sync_equipment(UI_SelectState *state) {
-    const struct ScreenFrontendLoadEquipmentSelections *screen = g_equipmentAndResultsScreen;
+    const EquipmentScreen *screen = g_equipmentAndResultsScreen;
     if (!screen || state->player < 0 || state->player >= UI_SELECT_PLAYERS) {
         return;
     }
     for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
-        const int row = (int)screen->entries[state->player].values[column];
+        const int row = (int)screen->panels[state->player].values[column];
         (void)snprintf(state->equip_name[column], UI_SELECT_TEXT, "Item %d", row);
         state->equip_level[column] = (float)(row + 1) / 8.0f;
     }

@@ -35,9 +35,9 @@ void Particle_FinishActorEffects(void *actorStorage) {
         if (actor->inst.type == 1069) {
             state = (char *)Particle_GetEffectResource(actor);
 #line 35
-            if (((ParticleAmmoRewardView *)(state))->ammoAmount != 0 && Playerai_IsPlayerInactive(state) == 0) {
-                Player_GiveAmmoWithMessage(state, ((ParticleAmmoRewardView *)(state))->ammoType,
-                               ((ParticleAmmoRewardView *)(state))->ammoAmount);
+            if (((SharedPlayer *)(state))->weapon.behavior.alternate != 0 && Playerai_IsPlayerInactive(state) == 0) {
+                Player_GiveAmmoWithMessage(state, ((SharedPlayer *)(state))->weapon.behavior.triggered,
+                               ((SharedPlayer *)(state))->weapon.behavior.alternate);
             }
             goto reset_state;
         }
@@ -45,9 +45,9 @@ void Particle_FinishActorEffects(void *actorStorage) {
 reset_state:
         state = (char *)Particle_GetEffectResource(actor);
 #line 44
-        ((ParticleAmmoRewardView *)(state))->ammoAmount = 0;
+        ((SharedPlayer *)(state))->weapon.behavior.alternate = 0;
         if (Playerai_IsPlayerInactive(state) == 0) {
-            ((ParticleAmmoRewardView *)(state))->resetFlag = 1;
+            ((SharedPlayer *)(state))->weapon.behavior.fireEnabled = 1;
         }
     }
 

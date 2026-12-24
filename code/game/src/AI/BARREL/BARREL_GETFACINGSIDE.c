@@ -32,17 +32,17 @@ const float k_BarrelGetfacingsideEncodedWordsBlock1[1] = {
 extern void *Cbarrel_SelectCombatTarget(void *,void *,s32,s32), *Playerai_GetRouteCursorPoint(void *);
 extern f32 Barrel_GetSignedAngleToPoint(void *, CVector3);
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
-static inline s32 Barrel_ClassifyAnchorTarget(LevelActor *self, Tracker *ctx, LevelActor *target) {
-    if (ctx->active == 0) {
+static inline s32 Barrel_ClassifyAnchorTarget(LevelActor *self, Dest *ctx, LevelActor *target) {
+    if (ctx->health == 0) {
         return 6;
     }
     if (target == NULL) {
-        if (ctx->slot != 0) {
+        if (ctx->routeCursor.state != 0) {
             return 4;
         }
         return 3;
     }
-    if (target == ((LevelActor *)(ctx->self))) {
+    if (target == ((LevelActor *)(ctx->animation))) {
 #line 44
         return 2;
     }
@@ -66,27 +66,27 @@ static inline s32 Barrel_ClassifyAnchorTarget(LevelActor *self, Tracker *ctx, Le
     }
     return 0;
 }
-void Barrel_FillAnchorTargetInfo(LevelActor *actor, Tracker *tracker, CTargetInfo *targetInfo) {
+void Barrel_FillAnchorTargetInfo(LevelActor *actor, Dest *tracker, CTargetInfo *targetInfo) {
     CVector3 pos;
     CVector3 delta;
     f32 height;
     s32 kind;
     LevelActor *target;
     Location *point;
-    if ((tracker->team == g_world.kind1Cursor) && !(((s32 *)(actor->definition))[1] & 0x400) && (!(tracker->flags & 0x80000) || (((uintptr_t)(tracker->lockedTarget))!= 0))) {
+    if ((tracker->kind1Slot == g_world.kind1Cursor) && !(((s32 *)(actor->definition))[1] & 0x400) && (!(tracker->flags & 0x80000) || (tracker->lockedTarget != NULL))) {
 #line 71
-        ((tracker->anchor) = (Cbarrel_SelectCombatTarget(actor, tracker, 1, 0)));
+        ((tracker->anchorTarget) = (Cbarrel_SelectCombatTarget(actor, tracker, 1, 0)));
 #line 72
     }
-    if ((*((s32 *)(actor->definition)) == 1) && (tracker->mode == 11)
+    if ((*((s32 *)(actor->definition)) == 1) && (tracker->state == 11)
 #line 74
-        && Barrel_ClassifyAnchorTarget(actor, tracker, ((LevelActor *)(tracker->target))) == 4) {
+        && Barrel_ClassifyAnchorTarget(actor, tracker, ((LevelActor *)(tracker->combatTarget))) == 4) {
 #line 75
-        target = ((LevelActor *)(tracker->target));
+        target = ((LevelActor *)(tracker->combatTarget));
 #line 76
         kind = 4;
     } else {
-        target = ((LevelActor *)(tracker->anchor));
+        target = ((LevelActor *)(tracker->anchorTarget));
 #line 79
         kind = Barrel_ClassifyAnchorTarget(actor, tracker, target);
     }
@@ -96,7 +96,7 @@ void Barrel_FillAnchorTargetInfo(LevelActor *actor, Tracker *tracker, CTargetInf
     } else {
         switch (kind) {
             case 4:
-                point = Playerai_GetRouteCursorPoint(&tracker->slot);
+                point = Playerai_GetRouteCursorPoint(&tracker->routeCursor);
                 pos = point->pos;
                 if (point->flags & 1) {
                     height = point->heading * 0.0174532942f - actor->yaw;
@@ -105,8 +105,8 @@ void Barrel_FillAnchorTargetInfo(LevelActor *actor, Tracker *tracker, CTargetInf
                 }
                 break;
             case 3:
-                pos = tracker->homePos;
-                height = tracker->homeYaw - actor->yaw;
+                pos = tracker->positionB0;
+                height = tracker->height9C - actor->yaw;
                 break;
             case 6:
                 pos = actor->position0;

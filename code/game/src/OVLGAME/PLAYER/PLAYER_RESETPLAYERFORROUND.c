@@ -357,7 +357,7 @@ void Player_InitActorHudState(SharedPlayer *actor) {
     OnScreen_InitMover(widget, -82, 16);
     OnScreen_StartMoverScript(widget, g_hudScoreInitialMoverScript);
     widget = (char *)&((SharedPlayer *)actor)->hudMovers[10];
-    (*(f32 *)((SharedPlayer *)actor)->hudMovers[9].pad34) = 255.0f;
+    ((SharedPlayer *)actor)->hudMovers[9].fade = 255.0f;
     OnScreen_InitMover(widget, -82, 68);
     OnScreen_StartMoverScript(widget, g_hudCountInitialMoverScript);
     widget = (char *)&((SharedPlayer *)actor)->hudMovers[11];

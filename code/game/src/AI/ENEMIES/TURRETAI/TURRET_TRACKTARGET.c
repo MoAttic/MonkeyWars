@@ -20,11 +20,11 @@
 #include "WEAPONS/BARREL_UPDATETRACKGOALS.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 
-void AI_DynTurretGetTargetInfo(SharedPlayer *player, TurretRiderTargetView *rider, Result *result);
+void AI_DynTurretGetTargetInfo(SharedPlayer *player, Dest *rider, CTargetInfo *result);
 
 void Graphu64_TransformDirectionTranspose(void *matrix, void *inputVector, void *outputVector);
 
-void Turret_Move(LevelActor *owner, Rider *rider, s32 mode, SharedPlayer *target);
+void Turret_Move(LevelActor *owner, Dest *rider, s32 mode, SharedPlayer *target);
 
 void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth);
 
@@ -32,18 +32,14 @@ void Barrel_StopActorLoopingSound(void *actor, void *soundState);
 
 f32 Graphu64_ApproachValue(f32 current, f32 target, f32 rate);
 
-typedef union NavRider { TurretRiderTargetView target; Rider rider; struct { char pad0[0x9C]; f32 heading; char padA0[0x124-0xA0]; f32 speed; char pad128[8]; CVector3 aim; } nav; } NavRider;
-
 /* The result workspace shared by both target searches. */
 static inline void navRotation(CQuatern *q,CVector3 *aim) {
     *q = CVector3_GetDirectionRotation2(aim); }
-typedef union NavResult { Result result; BarrelTargetInfo output; } NavResult;
-
 static inline void navProject(f32 *matrix,CVector3 *local,CVector3 *out,CVector3 *to,CVector3 *from) { Graphu64_SubtractVectors(local,to,from); Graphu64_TransformDirectionTranspose(matrix,local,out); }
 
 
 typedef struct NavWork {
-    NavResult result;
+    CTargetInfo goals[2]; /* anchor goal, tracked goal */
     NavVec origin,destination,relative;
     f32 matrix[16];
     NavVec local;
@@ -70,7 +66,7 @@ extern s32 Rumble_TestActorStateBit(void *, void *);
 
 
 
-s32 Turret_TrackTarget(NavActor *actor,NavRider *riderState) {
+s32 Turret_TrackTarget(NavActor *actor,Dest *riderState) {
     NavWork work;
     SharedPlayer *target;
     f32 heightScale;
@@ -88,20 +84,20 @@ s32 Turret_TrackTarget(NavActor *actor,NavRider *riderState) {
     inFireCone = 0;
     turret = &((struct NavigationTrack *)(actor->player.actor.definition))->segment;
 #line 92
-    work.heading = actor->player.actor.yaw - riderState->nav.heading;
+    work.heading = actor->player.actor.yaw - riderState->height9C;
     Graphu64_WrapPeriodicValue(&work.heading);
     actorKind = actor->player.actor.type;
     switch (actorKind) {                              /* irregular */
     case 1035:
-        Barrel_UpdateTrackGoals(&actor->input, riderState, &work.result.output, 0, 1);
+        Barrel_UpdateTrackGoals(&actor->owner, riderState, work.goals, 0, 1);
         break;
     case 1036:
-        AI_DynTurretGetTargetInfo(&actor->player,&riderState->target,&work.result.result);
+        AI_DynTurretGetTargetInfo(&actor->player, riderState, &work.goals[0]);
         break;
     }
-    target = ((SharedPlayer *)(riderState->target.target));
+    target = ((SharedPlayer *)(riderState->anchorTarget));
 #line 104
-    if ((target != NULL) && (work.result.result.distance <= turret->m_SightRadius)) {
+    if ((target != NULL) && (work.goals[0].m_XZDistFrom <= turret->m_SightRadius)) {
         heightScale = k_turretAimHeightScale;
         work.origin.v=actor->player.actor.position0;
         desiredSpeed=Gobjinst_GetActorHeight(&actor->player);
@@ -109,9 +105,9 @@ s32 Turret_TrackTarget(NavActor *actor,NavRider *riderState) {
         work.destination.v=target->actor.position0;
         desiredSpeed=Gobjinst_GetActorHeight(target);
         work.destination.v.y+=desiredSpeed*heightScale;
-        work.aim.v.x = riderState->nav.aim.x;
-        work.aim.v.y = riderState->nav.aim.y;
-        work.aim.v.z = riderState->nav.aim.z;
+        work.aim.v.x = riderState->tilt.x;
+        work.aim.v.y = riderState->tilt.y;
+        work.aim.v.z = riderState->tilt.z;
         /* SN Systems struct-return ABI writes directly to the caller-supplied CQuatern. */
         navRotation(&work.rotation,&work.aim.v);
         MatrixFromQuaternion(&work.rotation.x,work.matrix);
@@ -120,7 +116,7 @@ s32 Turret_TrackTarget(NavActor *actor,NavRider *riderState) {
         Graphu64_SubtractVectors(&work.relative.v, &work.destination.v, &work.origin.v);
         desiredSpeed = Graphu64_GetVerticalAngle(&work.relative.v.x);
         aimError = Barrel_GetSignedAngleToPoint(&actor->actor,work.destination.v);
-        if (work.result.result.distance <= turret->range) {
+        if (work.goals[0].m_XZDistFrom <= turret->range) {
             fireCone = turret->m_FireAngle * heightScale;
             if (aimError < 0.0f) {
                 if (!(-aimError < fireCone)) {
@@ -146,31 +142,31 @@ block_12:
                 }
             }
         }
-        Turret_Move(&actor->owner,&riderState->rider,turret->m_TargetVisibleMotionType,target);
+        Turret_Move(&actor->owner,riderState,turret->m_TargetVisibleMotionType,target);
     } else {
         desiredSpeed = 0.0f;
 
         aimError = -work.heading;
-        Turret_Move(&actor->owner,&riderState->rider,turret->m_TargetNotVisibleMotionType,target);
+        Turret_Move(&actor->owner,riderState,turret->m_TargetNotVisibleMotionType,target);
     }
 
     if(aimError<0.0f) {
         if(k_turretNegativeAimTolerance < -aimError) goto changed;
     } else if(k_turretPositiveAimTolerance < aimError) goto changed;
-    if(riderState->nav.speed != desiredSpeed) {
+    if(riderState->pitch != desiredSpeed) {
 changed:
         Barrel_SetLoopingSound(actor,riderState,3135);
     } else Barrel_StopActorLoopingSound(actor,riderState);
     Barrel_ApplyClampedTurn(actor, riderState, turret->rate, aimError);
-    riderState->nav.speed = Graphu64_ApproachValue(riderState->nav.speed, desiredSpeed, turret->rate);
+    riderState->pitch = Graphu64_ApproachValue(riderState->pitch, desiredSpeed, turret->rate);
     return inFireCone;
 }
 
-void *Turret_BuildPlaneRot(void *out, void *actor, struct RotationObject *rotation) {
+void *Turret_BuildPlaneRot(void *out, void *actor, Dest *rotation) {
     CVector3 angles;
-    angles.x = rotation->angleX;
-    angles.y = rotation->angleY;
-    angles.z = rotation->angleZ;
+    angles.x = rotation->tilt.x;
+    angles.y = rotation->tilt.y;
+    angles.z = rotation->tilt.z;
     *((CQuatern *)(out)) = CVector3_GetDirectionRotation2(&angles);
     return out;
 }

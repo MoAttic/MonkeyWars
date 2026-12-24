@@ -8,7 +8,7 @@
 extern void Scene_ReleaseCachedGeometry(void *);
 extern void Scene_CollectVisibleEffects(void *world);
 extern void Scene_ClearTransparentInstanceCount(void *object);
-extern void Scene_UpdateStaticEventInstances(StateSceneUpdateStaticEventInstances *);
+extern void Scene_UpdateStaticEventInstances(Shared_World *);
 extern s32 Scene_GetLevelActorIndex(void *container, void *);
 extern void Scene_FindSelectedTriggerRange(char *world, s32, s32, void **, s32 *);
 extern void Scene_CacheBlLevelData(Shared_World *world, s32);

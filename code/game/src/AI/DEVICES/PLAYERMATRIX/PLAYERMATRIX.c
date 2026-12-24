@@ -35,7 +35,7 @@ s32 Rumble_TestActorStateBit(void *, void *);
 
 void Triggered_UpdateTriggeredMotion(SharedPlayer *mover, Dest *rider);
 
-void Triggered_PositionPlatformRider(MovingPlatformActorView *, MovingPlatformMotionStateView *);
+void Triggered_PositionPlatformRider(SharedPlayer *mover, Dest *rider);
 
 void Device_BuildPlayerMatrix(void *object, void *state) {
     SharedPlayer *player = object;
@@ -43,8 +43,8 @@ void Device_BuildPlayerMatrix(void *object, void *state) {
     f32 orientationMatrix[16];
     f32 *matrix;
 
-    BuildRollMatrix(orientationMatrix, motionState->fireCounter);
-    PitchMatrix(orientationMatrix, motionState->restPitch);
+    BuildRollMatrix(orientationMatrix, motionState->tilt.z);
+    PitchMatrix(orientationMatrix, motionState->tilt.y);
     YawMatrix(orientationMatrix, player->actor.yaw);
     matrix = player->actor.transform;
     CopyMatrix(matrix, orientationMatrix);
@@ -68,10 +68,10 @@ void PlayerMatrix_UpdateTriggeredMotion(SharedPlayer *mover, Dest *rider) {
     if (rider->entry != 0 && ((StateEntry *)(rider->entry))->update != 0) {
         ((void (*)(void *, void *))(((StateEntry *)(rider->entry))->update))(mover, rider);
     }
-    rider->fireMode += body->progressScale * g_frameElapsedTime;
+    rider->wavePhase += body->progressScale * g_frameElapsedTime;
     Triggered_UpdateTriggeredMotion(mover, rider);
     if (rider->state != 4) {
-        Triggered_PositionPlatformRider((void *)mover, (void *)rider);
+        Triggered_PositionPlatformRider(mover, rider);
     }
 }
 

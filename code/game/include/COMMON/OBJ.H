@@ -22,8 +22,6 @@ typedef struct CTurretIntelligence_t CTurretIntelligence;
 extern float k_turretIdentityQuaternionW;
 
 
-struct Result;
-typedef struct Result Result;
 
 
 
@@ -34,19 +32,9 @@ extern float k_turretVerticalAimUpperLimit;
 
 
 
-struct TurretRiderTargetView;
-typedef struct TurretRiderTargetView TurretRiderTargetView;
 
 
 
-struct Result;
-struct Result {
-    char pad0[4];
-    void *target;
-#line 101
-    char pad8[0x38];
-    f32 distance;
-};
 
 struct CTurretIntelligence_t;
 struct CTurretIntelligence_t {
@@ -110,8 +98,6 @@ extern f32 g_turretAimSine;
 
 extern float k_turretTurnAngleScale;
 
-struct Rider;
-typedef struct Rider Rider;
 
 extern void Libsn_InstallDebuggerExceptionHooks();
 extern int Libgultra_TrwGetSr();
@@ -119,15 +105,6 @@ extern void Libgultra_TrwSetSr(int sampleRate);
 
 typedef union NavActor { SharedPlayer player; BarrelTrackActorView input; TrackerAimActorView actor; LevelActor owner; } NavActor;
 typedef struct NavVec { CVector3 v; f32 fourth; } NavVec;
-
-
-/* Shared object layout established by rotation consumers. */
-struct RotationObject {
-    u8 padding000[0x130];
-    f32 angleX; /* 0x130 */
-    f32 angleY; /* 0x134 */
-    f32 angleZ; /* 0x138 */
-};
 
 
 #if defined(__has_include)

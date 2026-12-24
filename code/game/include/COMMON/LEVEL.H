@@ -12,11 +12,6 @@ struct LevelItem {
 };
 typedef struct LevelItem LevelItem;
 
-struct Level;
-
-struct Level;
-typedef struct Level Level;
-
 #if defined(__has_include)
 #endif
 #endif

@@ -36,9 +36,6 @@ extern s16 Lists_ChooseWeightedEntry(s16 *weightedEntries);
 struct Lists18;
 typedef struct Lists18 Lists18;
 
-struct ParticleAmmoRewardView;
-typedef struct ParticleAmmoRewardView ParticleAmmoRewardView;
-
 extern void Link_SetActorStateBit(void *object);
 
 struct Trigger;
@@ -107,15 +104,6 @@ struct Trigger {
 
 struct WeightedTable;
 typedef struct WeightedTable WeightedTable;
-
-struct ParticleAmmoRewardView;
-struct ParticleAmmoRewardView {
-    char pad0[0x59C];
-    s32 resetFlag;
-    char pad59C[0x5A4 - 0x59C - sizeof(s32)];
-    s32 ammoType;
-    s32 ammoAmount;
-};
 
 
 struct Dest;

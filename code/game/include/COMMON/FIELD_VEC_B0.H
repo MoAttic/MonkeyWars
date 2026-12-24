@@ -98,12 +98,6 @@ struct Location {
 extern void Barrel_IgnoreEffectCallback(void *unused0, void *unused1, BarrelWordPair unused2);
 
 
-struct Tracker;
-typedef struct Tracker Tracker;
-
-
-
-
 extern float g_barrelFlaggedAimProbeScale;
 
 
@@ -129,53 +123,12 @@ struct Location;
 typedef struct Location Location;
 
 struct LevelActor;
-struct RouteChaseBot;
 
 
 
 
 struct CTeamSelectTeam_t;
 typedef struct CTeamSelectTeam_t CTeamSelectTeam;
-
-
-struct Tracker;
-struct Tracker {
-    s32 flags;
-    s32 active;
-    u8 pad8[0x2C];
-    s8 mode; /* 0x34 */
-    u8 pad35[2];
-    s8 targetingDisabled;
-    u8 pad38[0x30];
-    void *self;
-#line 197
-    CVector3 offset;
-    void *lockedTarget;
-#line 199
-    f32 targetTimer; /* 0x7C */
-    void *anchor;
-#line 201
-    u8 pad84[4];
-    void *target;
-#line 203
-    f32 angle;
-    f32 height;
-    s8 slot;
-    u8 pad95[7];
-    f32 homeYaw; /* 0x9C */
-    u8 padA0[0x10];
-    CVector3 homePos;
-    void *homeRoom;
-    u8 padC0[0xE];
-    s8 team;
-};
-
-
-
-
-
-
-
 
 
 

@@ -41,8 +41,6 @@ struct LayeredText {
 
 
 
-struct CMenuFontInfo_t;
-
 struct MenuRules;
 
 struct MenuRules;
@@ -86,8 +84,6 @@ struct MenuCharacterPreviewState;
 
 
 
-struct CMenuFontInfo_t;
-typedef struct CMenuFontInfo_t CMenuFontInfo;
 
 
 

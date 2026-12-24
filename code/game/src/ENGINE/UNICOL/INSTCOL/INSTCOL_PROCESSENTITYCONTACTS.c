@@ -23,6 +23,7 @@ extern int InstHdr_UsesDefaultDefinitionHandling(struct LevelActor *source);
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LONE/COLLISION_CURRENT_ACTOR.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 
 /* 8023EEF0_3.CPP */
 s32 CCollision_TestSegmentPolygon(ActorMotion *ray, BoxContactPolygon *poly, s32 keep);
@@ -38,7 +39,7 @@ s32 CInstanceCollision_TestBoxFaces(ActorMotion *ray, LevelActor *actor, CVector
     BoxContactPolygon polygon;
     CVector3 effectPosition;
     ContactEffectStyle style;
-    ContactProjectile *projectile;
+    struct Shared_Particle *projectile;
     s32 face, i, next, inside, found;
     f32 denominator, distance, fraction;
     __builtin_memset(&polygon, 0, sizeof(polygon));
@@ -100,38 +101,25 @@ s32 CInstanceCollision_TestBoxFaces(ActorMotion *ray, LevelActor *actor, CVector
         ray->blockValue = index;
         if (transform) __builtin_memcpy(&ray->block10C, transform, sizeof(ray->block10C));
         found = 1;
-        projectile = ((ContactProjectile *)(ray->actor));
-#line 96
-        if (projectile->type != 2 || (projectile->kind != 1044 && projectile->kind != 1069)) continue;
-        if (((LevelActor *)(projectile->owner))== actor) {
-#line 98
+        if (((LevelActor *)(ray->actor))->kind != 2) continue;
+        projectile = (struct Shared_Particle *)(ray->actor);
+        if (projectile->inst.type != 1044 && projectile->inst.type != 1069) continue;
+        if (projectile->owner == actor) {
             Player_ReleaseObjectHandles(((struct ItemsHandleOwner *)(actor->behavior.animation)));
-#line 99
-            ((ContactProjectile *)(ray->actor))->contactState = found;
-#line 100
+            projectile->life = found;
             return 0;
         }
-        if (((LevelActor *)(projectile->lastHit))== actor) continue;
-#line 103
-        ((projectile->lastHit) = (actor));
-#line 104
-        ((ContactProjectile *)(ray->actor))->ticks = 0;
-#line 105
-        Graphu64_InterpolateVector(&effectPosition, ray->blend, &((ContactProjectile *)(ray->actor))->position, &ray->end);
-#line 106
+        if (projectile->lastHit == actor) continue;
+        projectile->lastHit = actor;
+        projectile->target = 0;
+        Graphu64_InterpolateVector(&effectPosition, ray->blend, &projectile->inst.pos, &ray->end);
         style.kind = 5; style.flags = 0x2300; style.mode = 5;
-        style.red = ((ContactProjectile *)(ray->actor))->color.x;
-#line 108
-        style.green = ((ContactProjectile *)(ray->actor))->color.y;
-#line 109
-        style.blue = ((ContactProjectile *)(ray->actor))->color.z;
-#line 110
-        Events_DeliverContactEffect(actor, ((void *)(ray->actor)), 2, -1, effectPosition, style);
-#line 111
-        if (*((s32 *)(actor->definition)) == 11 && ((ContactProjectile *)(ray->actor))->kind == 1069) {
-#line 112
-            Particle_GetEffectResource(((void *)(ray->actor)));
-#line 113
+        style.red = projectile->inst.velocity.x;
+        style.green = projectile->inst.velocity.y;
+        style.blue = projectile->inst.velocity.z;
+        Events_DeliverContactEffect(actor, projectile, 2, -1, effectPosition, style);
+        if (*((s32 *)(actor->definition)) == 11 && projectile->inst.type == 1069) {
+            Particle_GetEffectResource(projectile);
             Player_AddImpulse(actor, 2.0f);
         }
     }
@@ -315,13 +303,6 @@ void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CV
 
 /* Collect overlapping actors, sort their contact distances, and dispatch each contact within range. */
 typedef struct SortedCandidate { void *object; f32 distance; } SortedCandidate;
-typedef struct HitOwner {
-    u8 kind;
-    u8 pad1[0x117];
-    void *rules; /* 0x118 */
-    u8 pad11C[0x10];
-    void *target; /* 0x12C */
-} HitOwner;
 extern char CInstanceCollision_SwapSortedContacts[], CInstanceCollision_CompareSortedContacts[];
 extern void PpDecom_QuickSortRecords(char *base, u32 num, u32 width, s32 (*compare)(void *, void *), void (*swap)(void *, void *));
 extern void CInstanceCollision_BuildSweepQuery(void *, void *);
@@ -331,7 +312,7 @@ void InstCol_ProcessEntityContacts(ActorMotion *self) {
     SortedCandidate list[32];
     SortedCandidate *entry;
     CVector3 *ownerPosition;
-    HitOwner *owner;
+    LevelActor *owner;
     Shared_World *world;
     Shared_Game *game;
     LevelActor *candidate;
@@ -345,15 +326,15 @@ void InstCol_ProcessEntityContacts(ActorMotion *self) {
     }
     entry = list;
     count = i = 0;
-    owner = ((HitOwner *)(self->actor));
-    ownerPosition = &((LevelActor *)self->actor)->position0;
+    owner = (LevelActor *)(self->actor);
+    ownerPosition = &owner->position0;
     world = &g_world;
     total = world->moverCount;
     for (; i < total; i++) {
         if (count >= 32) break;
         candidate = ((LevelActor *)(world->movers[i]));
 #line 337
-        if ((LevelActor *)owner == candidate) {
+        if (owner == candidate) {
             continue;
         }
         if (state->InstanceBehavior == 7 && g_collisionCurrentActor->actor == (void *)candidate) {
@@ -362,8 +343,8 @@ void InstCol_ProcessEntityContacts(ActorMotion *self) {
         if ((state->dwFlags & 0x8000) && candidate->type == 1615) {
             continue;
         }
-        if (owner->kind == 2 && ((LevelActor *)(owner->target)) == candidate) {
-            if (*((u32 *)(owner->rules)) & 0x40) {
+        if (owner->kind == 2 && ((struct Shared_Particle *)(self->actor))->owner == candidate) {
+            if (((struct Shared_Particle *)(self->actor))->desc->flags & 0x40) {
                 continue;
             }
             kind = *((s32 *)(candidate->definition));

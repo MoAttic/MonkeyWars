@@ -16,9 +16,9 @@ extern f32 Graphu64_GetHorizontalAngle(CVector3 *);
 struct Cursor;
 extern ApproachLocation *Playerai_GetRouteCursorPoint(struct Cursor *);
 /* The definition takes the position as a struct Triple of three integer words, in general registers. */
-extern s32 CCollision_CopyProbePosition(TrackerAimActorView *,struct Triple,void *,s32,CVector3 *);
-#define CCollision_CopyProbePosition(a, position, c, d, e) \
-    CCollision_CopyProbePosition(a, *(struct Triple *)&(position), c, d, e)
+extern s32 CCollision_CopyProbePosition(TrackerAimActorView *,struct Triple,void *,CVector3 *);
+#define CCollision_CopyProbePosition(a, position, c, d) \
+    CCollision_CopyProbePosition(a, *(struct Triple *)&(position), c, d)
 #line 18
 struct Node75;
 extern s32 Region_IsPointInTriangleXZ(struct Node75 *,f32,f32);

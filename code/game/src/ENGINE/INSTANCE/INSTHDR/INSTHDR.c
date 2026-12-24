@@ -1,5 +1,6 @@
 #include <math.h>
 #include "COMMON/PROBE.H"
+#include "COMMON/OUTPUT.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/OBJ.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -32,7 +33,7 @@ extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
 
 extern CQuatern Gobjinst_BuildActorDirectionTilt(char *);
 
-extern f32 CPlane_GetSlopeAngle(Probe *, f32, f32, f32, f32);
+extern f32 CPlane_GetSlopeAngle(SurfaceHit *, f32, f32, f32, f32);
 
 extern void Graphu64_InterpolateQuaternionWithLinearFallback(CQuatern *, f32, CQuatern *, CQuatern *);
 
@@ -72,7 +73,7 @@ CQuatern Insthdr_BuildActorGroundRotation(char *obj) {
     CQuatern tilt;
     CQuatern lean;
     CQuatern result;
-    Probe probe;
+    SurfaceHit probe;
     f32 slope;
     f32 sine;
     f32 cosine;
@@ -106,10 +107,10 @@ CQuatern Insthdr_BuildActorGroundRotation(char *obj) {
                 tilt = Gobjinst_BuildActorDirectionTilt(obj);
                 sine = sinf(((LevelActor *)(self))->yaw);
                 cosine = cosf(((LevelActor *)(self))->yaw);
-                probe.dir = ((LevelActor *)(self))->floorDirection;
-                probe.start.x = ((LevelActor *)(self))->position0.x;
-                probe.start.y = ((LevelActor *)(self))->floorHeight;
-                probe.start.z = ((LevelActor *)(self))->position0.z;
+                probe.normal = ((LevelActor *)(self))->floorDirection;
+                probe.vertices[0].x = ((LevelActor *)(self))->position0.x;
+                probe.vertices[0].y = ((LevelActor *)(self))->floorHeight;
+                probe.vertices[0].z = ((LevelActor *)(self))->position0.z;
                 slope = CPlane_GetSlopeAngle(&probe, ((LevelActor *)(obj))->position0.x, ((LevelActor *)(obj))->position0.z, ((LevelActor *)(obj))->position0.x - sine,
                                       ((LevelActor *)(obj))->position0.z - cosine);
                 slope = RW_MIN(slope, 25.0f) * 0.75f;

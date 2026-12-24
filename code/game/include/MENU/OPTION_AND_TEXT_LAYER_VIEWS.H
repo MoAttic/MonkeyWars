@@ -23,20 +23,6 @@ struct TextLayerMetrics {
     int height;
     int rest[7];
 };
-struct CMenuFontInfo_t {
-    s32 kind;
-    char pad0[0x8];
-    f32 scaleX;
-    f32 scaleY;
-    u8 shadowOffset;
-    u8 color0;
-    u8 color1;
-    u8 color2;
-    u8 color3;
-    u8 color4;
-    u8 color5;
-    u8 pad1B;
-};
 struct TextBoundsFont {
     s32 kind;
     f32 width;

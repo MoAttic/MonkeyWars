@@ -38,8 +38,7 @@ void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
 void Player_BuildAimMarkerMatrices(struct SharedPlayer *, CVector3 *, CVector3 *);
 CQuatern Playerai_ComputeAimRotation(void *, LevelActor **, void *);
 CQuatern Gobjinst_BuildActorAimQuaternion(char *);
-typedef struct TargetLockTargetView TargetLockTargetView;
-s32 Playerai_CanLockTarget(SharedPlayer *, TargetLockTargetView *);
+s32 Playerai_CanLockTarget(SharedPlayer *, LevelActor *);
 f32 Gobjinst_GetActorHeight(void *);
 void Playerai_UpdateAimAndLockMarker(SharedPlayer *player) {
     AimOutput aimResult;
@@ -239,7 +238,7 @@ block_15:
 #line 224
             lockedTarget = target;
             if (target != NULL) {
-                if (Playerai_CanLockTarget(player, (void *)target) == 0) {
+                if (Playerai_CanLockTarget(player, (LevelActor *)target) == 0) {
                     actor->icons = 1;
                     actor->controllerTimer = 0.0f;
                 }

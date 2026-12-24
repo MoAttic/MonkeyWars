@@ -13,63 +13,56 @@ extern void *Portal_GetGraphPoint(void *, s32);
 
 /** Find the first of an object's four nodes that starts a type-6 link, record it and return 0; return 1 when none does. */
 
-
-
-
-
-
-
-
 extern Link *Portal_GetStridedTableEntry(CNavData *, int);
 extern CNavData g_navigationGraph;
 
-s32 Nav_ComputeScaledPointCentroid(Selection *obj) {
+s32 Nav_ComputeScaledPointCentroid(AiController *obj) {
     CVector3 sum;
     s32 i;
     f32 scale;
-    Info *info;
+    NavigationSearchNode *info;
     CVector3 *base;
     void *global;
 
     sum.x = sum.y = sum.z = 0.0f;
     global = &g_navigationGraph;
-    for (i = 0; i < obj->count; i++) {
-        sum.x += obj->points[i].x;
-        sum.y += obj->points[i].y;
-        sum.z += obj->points[i].z;
+    for (i = 0; i < obj->candidateCount; i++) {
+        sum.x += obj->stageDirections[i].x;
+        sum.y += obj->stageDirections[i].y;
+        sum.z += obj->stageDirections[i].z;
     }
-    if (obj->count == 0)
+    if (obj->candidateCount == 0)
         return 1;
 
-    scale = g_pointCentroidUnitScale / (f32)obj->count;
+    scale = g_pointCentroidUnitScale / (f32)obj->candidateCount;
     sum.x *= scale;
     sum.y *= scale;
     sum.z *= scale;
-    info = Portal_FindSearchNode(global, obj->selection);
-    sum.x *= info->scale;
-    sum.y *= info->scale;
-    sum.z *= info->scale;
-    base = Portal_GetGraphPoint(global, obj->selection);
-    obj->result.x = base->x + sum.x;
-    obj->result.y = base->y + sum.y;
-    obj->result.z = base->z + sum.z;
+    info = Portal_FindSearchNode(global, obj->word1C0);
+    sum.x *= info->wait;
+    sum.y *= info->wait;
+    sum.z *= info->wait;
+    base = Portal_GetGraphPoint(global, obj->word1C0);
+    obj->home.x = base->x + sum.x;
+    obj->home.y = base->y + sum.y;
+    obj->home.z = base->z + sum.z;
     return 1;
 }
 
-int Nav_FindSpecialLinkedCandidate(Selection *obj) {
+int Nav_FindSpecialLinkedCandidate(AiController *obj) {
     int j;
     int i;
     Link *link;
     CNavData *graph = &g_navigationGraph;
 
-    obj->selection = -1;
-    obj->matches = 0;
+    obj->word1C0 = -1;
+    obj->value1C8 = 0;
     for (j = 0; j < 4; j++) {
         for (i = 0; i < graph->m_nNavLinks; i++) {
             link = Portal_GetStridedTableEntry(graph, i);
-            if (link->from == obj->nodes[j] && link->type == 6) {
-                obj->stage++;
-                obj->selection = obj->nodes[j];
+            if (link->from == obj->queue[j] && link->type == 6) {
+                obj->node1BC++;
+                obj->word1C0 = obj->queue[j];
                 return 0;
             }
         }

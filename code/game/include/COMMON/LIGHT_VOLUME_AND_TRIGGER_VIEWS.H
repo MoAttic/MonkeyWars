@@ -44,9 +44,6 @@ _Static_assert(offsetof(LightVolumeList, volumes) == 8, "light volume section");
 
 
 
-struct TriggerTargetTransformView;
-typedef struct TriggerTargetTransformView TriggerTargetTransformView;
-
 struct Record14;
 typedef struct Record14 Record14;
 
@@ -65,8 +62,6 @@ _Static_assert(offsetof(struct Record14, reserved13) == 0x13, "world trigger rec
 /* 3 words + lifetime + 6 single bytes = 12 + 2 + 6 = 20, the element stride of the world's trigger record arrays. */
 _Static_assert(sizeof(struct Record14) == 20, "world trigger record");
 
-
-struct TriggerTargetTransformView;
 
 struct Trigger;
 

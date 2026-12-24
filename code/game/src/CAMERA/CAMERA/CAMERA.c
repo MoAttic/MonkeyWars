@@ -932,7 +932,7 @@ static void Camera_SolveViewRects(struct ScreenMessageOwner *state) {
         if (grid.columns * grid.rows > shared && !spec.centre_last_row && g_gameSettings.counters.transitionActive == 0) {
             int rank = 0;
             for (int slot = 0; slot < COM_SEAT_MAX && rank < shared; slot++) {
-                if (g_gameSettings.slots[slot].enabled == 1 && s_seatSurfaces[slot].window == 0) {
+                if (g_gameSettings.playerSettings[slot].enabled == 1 && s_seatSurfaces[slot].window == 0) {
                     cells[rank++] = (unsigned char)slot;
                 }
             }

@@ -24,7 +24,7 @@ extern void Graphu64_MultiplyAffineMatrices(void *, void *, void *);
 
 
 
-extern void CPlane_BuildTriangleNormal(Polygon *query);
+extern void CPlane_BuildTriangleNormal(SurfaceHit *query);
 
 /** Swap two pairs of words. */
 void CPolyCollision_SwapHits(Hit8 *leftHit, Hit8 *rightHit) {
@@ -58,8 +58,8 @@ void CPolyCollision_TraceElementMesh(void *contextAddress) {
 }
 
 void CPolyCollision_TraceCeilingTriangle(ActorMotion *actor) {
-    extern s32 CCollision_TestSegmentPolygon(ActorMotion *, Polygon *, s32);
-    Polygon query;
+    extern s32 CCollision_TestSegmentPolygon(ActorMotion *, SurfaceHit *, s32);
+    SurfaceHit query;
     u8 *data;
     CCollisionInfo2_t *flags;
     const Shared_Surface *resource;

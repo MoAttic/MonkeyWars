@@ -17,25 +17,6 @@ extern s32 Rumble_TestActorStateBit(void *worldState, void *actorPointer);
 
 extern void Turret_LinkEffect_MakeVisible(void *turretActor);
 
-extern void MatrixFromQuaternion(f32 *, f32 *);
-
-extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
-
-extern void Graphu64_TransformDirectionTranspose(f32 *, CVector3 *, CVector3 *);
-
-extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
-
-static inline void build_rotation(struct RotationObject *object, f32 *matrix) {
-    CQuatern rotation;
-    f32 angles[3];
-
-    angles[0] = object->angleX;
-    angles[1] = object->angleY;
-    angles[2] = object->angleZ;
-    rotation = CVector3_GetDirectionRotation2(angles);
-    MatrixFromQuaternion(&rotation.x, matrix);
-}
-
 extern void RollMatrix(void *matrixStorage, f32 rollAngle);
 
 /* Returns whether a player may act on a target: never on its own linked object or an inactive
@@ -67,27 +48,6 @@ void Turret_LinkEffect_Activate(void *actor, struct Dest *state, s32 unusedArg) 
         Turret_LinkEffect_MakeVisible(actor);
         Actor_RequestActorState(actor, state, 1);
     }
-}
-
-void Turret_BuildPlaneOrient(void *unused0, struct RotationObject *object, f32 *out) {
-    CQuatern orientation;
-    f32 angles[3];
-
-    angles[0] = object->angleX;
-    angles[1] = object->angleY;
-    angles[2] = object->angleZ;
-    orientation = CVector3_GetDirectionRotation2(angles);
-    MatrixFromQuaternion(&orientation.x, out);
-}
-
-void Turret_MoveTargetIntoTurretSpace(void *unused, struct RotationObject *object, CVector3 *pivot, CVector3 *point) {
-    f32 matrix[16];
-    CVector3 offset;
-
-    build_rotation(object, matrix);
-    Graphu64_SubtractVectors(&offset, point, pivot);
-    Graphu64_TransformDirectionTranspose(matrix, &offset, point);
-    Graphu64_AddVec3(point, point, pivot);
 }
 
 void Turret_SpecialEffects(void *actor, Shared_PoseContext *event) {

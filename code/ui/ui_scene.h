@@ -138,7 +138,7 @@ enum {
 };
 
 /** Most boxes of one scene. */
-constexpr int UI_SCENE_MAX_BOXES = 256;
+constexpr int UI_SCENE_MAX_BOXES = MWUI_HIT_MAX_BOXES;
 
 /**
  * Sets the scene of a layer.

@@ -79,7 +79,6 @@ struct MwuiNode {
     int caption;          /* a label or button: 1 draws a line of a notice, caption_h tall in the amber of an idle row at the
                              archive's one font scale, with no skin and no focus bar. A button keeps its focus and its press */
     int lead;             /* a label: 1 draws its words flush left, 0 centres them */
-    int heading;          /* a label: 1 draws its words at the size of the rows beside it, 0 as tall as its box */
     float pad_x;          /* a container that wears a skin: its pad across in design units, 0 takes the skin's or the theme's */
     MwuiCells cells;      /* a child of a page: its box. A page inside a page groups children on the same grid and has none */
     int bare;             /* 1 draws a row or label with no skin and no focus bar: the focus shows in the light of its words */
@@ -141,11 +140,15 @@ float mwui_panel_cross(const MwuiNode *panel, const MwuiTheme *theme, float scal
 typedef enum { MWUI_DIR_UP, MWUI_DIR_DOWN, MWUI_DIR_LEFT, MWUI_DIR_RIGHT } MwuiDir;
 
 /* Most boxes mwui_hit reads, the most a layout writes. */
-enum { MWUI_HIT_MAX_BOXES = 256 };
+enum { MWUI_HIT_MAX_BOXES = 384 };
+
+/* The width of the track of a slider or a bar in a row, in window pixels at scale window pixels per design unit: slider_w of the
+ * theme, or a quarter of a row too narrow for it, so that the track gives way and the words keep their size. */
+float mwui_slider_track(const MwuiTheme *theme, float scale, float row_w);
 
 /* The pointer boxes of the focusable boxes with an id, in tree order, for motech_pointer_hit and motech_pointer_step. A
  * button and a text entry row are buttons, a slider keeps its track, a choice is a stepper and a tab selector is a tab. The
- * track of a slider is the right edge of its row less the theme's padding, slider_w wide, at scale window pixels per design
+ * track of a slider is the right edge of its row less the theme's padding, as wide as mwui_slider_track, at scale window pixels per design
  * unit, and it is the whole row for a null theme. Returns the box count, or -1 for a missing argument, a scale not above zero
  * with a theme or a capacity too small. */
 int mwui_pointer_boxes(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, MoTechPointerBox *out,

@@ -1015,9 +1015,8 @@ static void check_row_words(const MwuiTheme *theme, const UI_Assets *assets, con
             Test_Check(d->pixels == gold && d->color[0] == 255 && d->color[1] == 255 && d->color[2] == 255 &&
                            d->color[3] == alphas[k],
                        "a row draws the gold bank at the alpha of its state");
-            if (k > 0)
-                Test_Check(near(d->dst.w, (float)FONT_CELL_W * pixel, 1.01f) && near(d->dst.h, (float)FONT_CELL_H * pixel, 1.01f),
-                           "every row draws at the one font scale");
+            Test_Check(near(d->dst.w, (float)FONT_CELL_W * pixel, 1.01f) && near(d->dst.h, (float)FONT_CELL_H * pixel, 1.01f),
+                       "every row, heading and prompt draws at the one font scale");
         }
         Test_Check(glyphs == (int)strlen("GOBACK"), "the row draws every letter");
     }
@@ -1084,6 +1083,51 @@ static void check_windows(const MwuiTheme *theme, const UI_Assets *assets, const
     }
 }
 
+/**
+ * Checks that a single digit in a tall label of a row of columns, as the scores of a results table are, draws at the one
+ * font scale on every target and never as tall as its label.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_digit_in_tall_label(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const MwuiNode cells[] = {
+        {.kind = MWUI_LABEL, .id = 71, .text_key = "=7", .min_h = 90.0f, .weight = 1.0f},
+        {.kind = MWUI_LABEL, .id = 72, .text_key = "=0", .min_h = 90.0f, .weight = 1.0f, .lead = 1},
+        {.kind = MWUI_LABEL, .id = 73, .text_key = "=4", .min_h = 90.0f, .weight = 1.0f, .align = MWUI_ALIGN_RIGHT},
+    };
+    static const MwuiNode columns[] = {{.kind = MWUI_HBOX, .min_h = 90.0f, MWUI_CHILDREN(cells)}};
+    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 70, MWUI_CHILDREN(columns)};
+    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                            .backdrop = UI_BACKDROP_ROCK, .text = words};
+    const UI_Font *font = UI_AssetsFont(assets);
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &scene), "a row of digits sets");
+    static const float sizes[][2] = {{640, 480}, {1280, 720}, {1920, 1080}, {3840, 2160}, {2560, 1080}};
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        const float w = sizes[s][0], h = sizes[s][1];
+        const float scale = fminf(w / theme->design_w, h / theme->design_h);
+        const float line = (float)font->metrics.line_height * theme->spacing.font_px * scale;
+        const float glyph = (float)font->cell_h * line / (float)font->metrics.line_height;
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "a row of digits draws");
+        UI_SceneRow row;
+        Test_Check(row_of(UI_LAYER_MENU, 71, &row) && (row.y1 - row.y0) * h > 4.0f * line, "the label is far taller than a line");
+        int digits = 0;
+        for (int i = 0; i < rec.count; ++i) {
+            if (rec.log[i].pixels != font->banks[0]->rgba)
+                continue;
+            ++digits;
+            Test_Check(near(rec.log[i].dst.h, glyph, 1.01f), "a digit is the line height at the one font scale");
+            Test_Check(near(rec.log[i].dst.y + rec.log[i].dst.h * 0.5f, (row.y0 + row.y1) * 0.5f * h, line * 0.5f),
+                       "a digit stands in the middle of its label");
+        }
+        Test_Check(digits == 3, "each label draws its one digit");
+    }
+    UI_SceneClearAll();
+}
+
 /** The line of the fit check, rebuilt for each ratio. */
 static char g_long_line[4096];
 
@@ -1118,8 +1162,11 @@ static void check_text_fit(const MwuiTheme *theme, const UI_Assets *assets, cons
     Test_Check(open_scene(UI_LAYER_MENU, &scene) && UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "a caption sets");
     UI_SceneRow row;
     Test_Check(row_of(UI_LAYER_MENU, 9, &row), "the caption is listed");
-    const float box_w = (row.x1 - row.x0) * 1920.0f, box_h = (row.y1 - row.y0) * 1080.0f;
+    /* The words stand in the middle of the row at the one font scale, whatever the height of the row. */
     const UI_Font *font = UI_AssetsFont(assets);
+    const float box_w = (row.x1 - row.x0) * 1920.0f;
+    const float box_h = (float)font->metrics.line_height * theme->spacing.font_px * 1080.0f / theme->design_h;
+    Test_Check(box_h < (row.y1 - row.y0) * 1080.0f, "the caption stands inside its row");
     const float one = UI_TextMeasure(font, "A", box_h), per = UI_TextMeasure(font, "AA", box_h) - one;
     Test_Check(per > 0.0f, "the font advances");
     static const float ratios[] = {0.2f, 0.5f};
@@ -1675,6 +1722,7 @@ int main(void)
     check_pause_rows(theme, assets, &api, white_px, skin_px);
     check_row_words(theme, assets, &api);
     check_windows(theme, assets, &api);
+    check_digit_in_tall_label(theme, assets, &api);
     check_text_fit(theme, assets, &api);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
     check_console_frame();

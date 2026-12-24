@@ -796,7 +796,8 @@ bool UI_SceneTrack(int id, float *x0, float *x1)
             if (boxes[i].node->kind != MWUI_SLIDER || boxes[i].node->id != id)
                 continue;
             const float right = boxes[i].rect.x1 - g_layer[top].scene.theme->spacing.pad * scale;
-            const float left = right - g_layer[top].scene.theme->spacing.slider_w * scale;
+            const float left =
+                right - mwui_slider_track(g_layer[top].scene.theme, scale, boxes[i].rect.x1 - boxes[i].rect.x0);
             if (x0)
                 *x0 = left / g_target_w;
             if (x1)
@@ -1361,10 +1362,10 @@ static int draw_bars(const UI_Assets *assets, const MoTechRendererApi *r, const 
                      int n, float scale)
 {
     const float pad = scene->theme->spacing.pad * scale;
-    const float track_w = scene->theme->spacing.slider_w * scale;
     for (int i = 0; i < n; ++i) {
         if (boxes[i].node->kind != MWUI_SLIDER && boxes[i].node->kind != MWUI_BAR)
             continue;
+        const float track_w = mwui_slider_track(scene->theme, scale, boxes[i].rect.x1 - boxes[i].rect.x0);
         if (!scene->level)
             return MOTECH_ERR_CONTRACT;
         float level = scene->level(scene->user, boxes[i].node->id);
@@ -1712,26 +1713,22 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                       int n, float scale)
 {
     const float pad = scene->theme->spacing.pad * scale;
-    const float track_w = scene->theme->spacing.slider_w * scale;
     for (int i = 0; i < n; ++i) {
         const MwuiNode *node = boxes[i].node;
+        const float track_w = mwui_slider_track(scene->theme, scale, boxes[i].rect.x1 - boxes[i].rect.x0);
         if (node->kind == MWUI_IMAGE || node->kind == MWUI_VIEWPORT || node->kind == MWUI_CAP || node->kind == MWUI_FILL)
             continue;
         const bool meter = node->kind == MWUI_SLIDER || node->kind == MWUI_BAR;
         const bool row = node->kind == MWUI_CHOICE || node->kind == MWUI_TEXT_ENTRY || meter;
         const MwuiRect rc = boxes[i].rect;
-        const bool skinned = mwui_node_skin(node) != MWUI_SKIN_NONE;
         const bool pause = scene->backdrop == UI_BACKDROP_PAUSE && !node->plain;
         const UI_Font *font = node->plain || node->thin ? UI_AssetsPromptFont(assets) : UI_AssetsFont(assets);
-        /* A skinned row draws its words at the archive's one font scale, or in the middle eight tenths of a row too low for
-         * it. A pause row keeps the size its screen zooms it to. A line of a notice is as low as its words, so it has no such
-         * middle and draws at the archive's font scale up to its whole height. */
+        /* Every line draws at the archive's one font scale, as the cartridge draws every page, or in the middle eight tenths
+         * of a row too low for it. A line of a notice or of a page is as low as its words, so it has no such middle and takes
+         * up to its whole height. */
         const float row_h = rc.y1 - rc.y0;
         const float over = row_h - (float)font->metrics.line_height * scene->theme->spacing.font_px * scale;
-        const float inset_y = node->caption || node->bare  ? fmaxf(over, 0.0f) * 0.5f
-                              : !skinned && !node->heading ? 0.0f
-                              : pause       ?fminf(1.5f * scale, row_h * 0.10f)
-                                            : fmaxf(over, row_h * 0.20f) * 0.5f;
+        const float inset_y = fmaxf(over, node->caption || node->bare ? 0.0f : row_h * 0.20f) * 0.5f;
         const float y0 = rc.y0 + inset_y, y1 = rc.y1 - inset_y;
         const float x_left = row ? rc.x0 + pad : rc.x0, x_right = row ? rc.x1 - pad : rc.x1;
         const float gutter = row ? 4.0f * scale : 0.0f;
@@ -1761,6 +1758,8 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             const float vw = value_line ? fmaxf(0.0f, UI_TextMeasure(UI_AssetsFont(assets), value_line, natural_h)) : 0.0f;
             if (avail > 0.0f && lw + vw <= avail) {
                 mid = x_left + lw + (avail - lw - vw) * 0.5f + gutter;
+            } else if (vw < avail * 0.35f) {
+                mid = x_right - vw - gutter; /* a short value takes what it needs and leaves the rest to the words */
             } else if (lw + vw > 0.0f) {
                 const float share = fminf(fmaxf(lw / (lw + vw), 0.35f), 0.65f);
                 mid = x_left + (x_right - x_left) * share;

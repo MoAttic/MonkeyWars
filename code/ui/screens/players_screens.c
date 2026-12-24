@@ -512,7 +512,7 @@ static const MwuiNode hub_rows[] = {
 static const MwuiNode hub_root = {.kind = MWUI_PANEL, .min_w = PLAYERS_HUB_PANEL_W, MWUI_CHILDREN(hub_rows)};
 
 static const MwuiNode reset_rows[] = {
-    {.kind = MWUI_LABEL, .text_key = "reset.title", .heading = 1},
+    {.kind = MWUI_LABEL, .text_key = "reset.title"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_YES, .text_key = "reset.yes"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_NO, .text_key = "reset.no"},
 };
@@ -520,8 +520,8 @@ static const MwuiNode reset_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(reset_rows
 
 static const MwuiNode bind_header[BIND_CELLS] = {
     {.kind = MWUI_SPACER, .min_w = BIND_SIDE_W},
-    {.kind = MWUI_LABEL, .text_key = "bind.primary", .min_w = BIND_MIDDLE_W, .heading = 1},
-    {.kind = MWUI_LABEL, .text_key = "bind.secondary", .min_w = BIND_SIDE_W, .heading = 1},
+    {.kind = MWUI_LABEL, .text_key = "bind.primary", .min_w = BIND_MIDDLE_W},
+    {.kind = MWUI_LABEL, .text_key = "bind.secondary", .min_w = BIND_SIDE_W},
 };
 
 static const MwuiNode back_row = {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BACK, .text_key = "players.back"};

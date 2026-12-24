@@ -340,6 +340,11 @@ bool mwui_measure(const MwuiNode *root, const MwuiTheme *theme, float scale, flo
     return true;
 }
 
+float mwui_slider_track(const MwuiTheme *theme, float scale, float row_w)
+{
+    return fminf(theme->spacing.slider_w * scale, row_w * 0.25f);
+}
+
 int mwui_pointer_boxes(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, MoTechPointerBox *out,
                        int capacity)
 {
@@ -371,7 +376,7 @@ int mwui_pointer_boxes(const MwuiBox *boxes, int count, const MwuiTheme *theme, 
         MoTechViewportRect track = rect;
         if (kind == MOTECH_POINTER_SLIDER && theme) {
             const float right = b->rect.x1 - theme->spacing.pad * scale;
-            const float left = fmaxf(right - theme->spacing.slider_w * scale, b->rect.x0);
+            const float left = fmaxf(right - mwui_slider_track(theme, scale, rect.w), b->rect.x0);
             if (right > left)
                 track = (MoTechViewportRect){left, rect.y, right - left, rect.h};
         }

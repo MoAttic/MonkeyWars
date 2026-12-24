@@ -208,9 +208,7 @@ typedef struct SpawnDispatchActor {
     void *world;
     void *definition;
 #line 315
-    u8 unused1C[0x184]; s32 state; u8 unused1A4[0x148];
-    void *next;
-#line 317
+    u8 unused1C[0x184]; s32 state;
 } SpawnDispatchActor;
 typedef struct {
     u8 unused0[8]; CVector3 position; void *world; void *definition;

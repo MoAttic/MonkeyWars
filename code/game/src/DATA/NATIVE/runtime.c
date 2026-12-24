@@ -78,8 +78,6 @@ ParticleActorDefinition g_particleActorDefinition;
 f32 g_particlePitchMatrixScratch[16];
 EffectDefinitionBounds g_boundedEffectDefinition;
 ActorDefinitionHeader g_defaultEffectDefinition;
-IntrusiveList g_sceneEffectSpawnList;
-IntrusiveList g_spawnedActorList;
 struct MemoryUsageStats g_activeSequenceTargetFound;
 u32 g_nearestPlacedObjectResult[5];
 struct CNavData_t g_navigationGraph;

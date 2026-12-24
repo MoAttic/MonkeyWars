@@ -12,7 +12,7 @@ struct CAnimPool;
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/OBJRECAT5F14.H"
-struct SceneEffect;
+struct SceneActor;
 
 extern float k_teamClipFlagFortyScale;
 
@@ -74,7 +74,7 @@ extern void Events_ClearActorEventBit(void *actor, void *unused1, s32 unused2, C
 extern void Events_SetActorEffectMode(void *actor, void *unusedTarget, s32 unusedKind, CVector3 unusedPosition, ContactEffectStyle blastParams);
 
 typedef CVector3 Vec3f;
-extern struct SceneEffect *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant, s32 owner, CVector3 position, f32 scale, CVector3 direction,
+extern struct SceneActor *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant, void *owner,CVector3 position, f32 scale, CVector3 direction,
                       CVector3 color, s32 *ref);
 
 #endif

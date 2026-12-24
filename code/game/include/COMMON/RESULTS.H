@@ -5,6 +5,7 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
+#include "COMMON/LEVEL_ACTOR.H"
 #include <stddef.h>
 
 
@@ -74,16 +75,20 @@ struct SceneEffect {
     void *counter;
     void *prev;
     void *next;
-    CVector3 offset; /* 0x29C */
-    void *ref;
-    void *child; /* the effect attached to this one */
 };
 
-struct SceneEffect;
+/* A slot of the animated scene actor pool: the whole actor, then the slot's links in the pool's lists and the spawn
+ * count its spawner keeps. The links follow the actor because spawning clears and fills every field of it. */
+typedef struct SceneActor {
+    LevelActor actor;
+    void *prev;
+    void *next;
+    s32 *ref;
+} SceneActor;
 struct CAnimPool {
-    SceneEffect DynAnims[32]; /* 0x0000 */
-    IntrusiveList FreeList; /* 0x5F00 */
-    IntrusiveList UsedList; /* 0x5F14 */
+    SceneActor DynAnims[32];
+    IntrusiveList FreeList;
+    IntrusiveList UsedList;
 };
 struct EffectSlotPool;
 #define EFFECT_SLOTS 32

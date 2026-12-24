@@ -7,14 +7,10 @@
 
 
 
-void AnimPool_ReleasePooledEffect(struct CAnimPool *animationPool, struct SceneEffect *effectNode) {
-    s32 *referenceCount;
-
-    referenceCount = ((s32 *)(effectNode->ref));
-#line 14
-    effectNode->angle = 0;
-    if (referenceCount != 0) {
-        *referenceCount -= 1;
+void AnimPool_ReleasePooledEffect(struct CAnimPool *animationPool, SceneActor *effectNode) {
+    effectNode->actor.behavior.health = 0;
+    if (effectNode->ref != 0) {
+        *effectNode->ref -= 1;
     }
     List_RemoveIntrusive(&animationPool->UsedList, effectNode);
     List_AppendIntrusive(&animationPool->FreeList, effectNode);

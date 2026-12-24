@@ -551,9 +551,6 @@ typedef struct ObjRecAt40V1 ObjRecAt40V1;
 
 
 
-extern IntrusiveList g_spawnedActorList;
-
-
 extern float g_motionTrackDecodeRangeStart;
 
 

@@ -20,29 +20,27 @@ extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
 struct Shared_World;
 extern s32 Scene_FindModelIdIndex(struct Shared_World *, s32);
 extern s32 Scene_GetModelIdAtIndex(void *, s32);
-extern void Gobjinst_InitializeActor(SceneEffect *, s32, s32, s32, void *, s32, void *, f32, CVector3, s32, CVector3, CVector3);
-extern void Gobjinst_DispatchActorTypeUpdate(SceneEffect *);
-static inline SceneEffect *take_effect(struct CAnimPool *scene, s32 *ref) {
-    SceneEffect *effect;
+extern void Gobjinst_InitializeActor(LevelActor *, s32, s32, s32, void *, s32, void *, f32, CVector3, s32, CVector3, CVector3);
+extern void Gobjinst_DispatchActorTypeUpdate(LevelActor *);
+static inline SceneActor *take_effect(struct CAnimPool *scene, s32 *ref) {
+    SceneActor *effect;
     if (g_world.visibilityEnabled == 0 && (unsigned int)scene->UsedList.count >= 3) {
         return 0;
     }
-    effect = ((SceneEffect *)(scene->FreeList.head));
-#line 31
+    effect = scene->FreeList.head;
     if (effect != 0) {
         List_RemoveIntrusive(&scene->FreeList, effect);
         List_PrependIntrusive(&scene->UsedList, effect);
-        ((effect->ref) = (ref));
-#line 35
+        effect->ref = ref;
         if (ref != 0) {
             *ref += 1;
         }
     }
     return effect;
 }
-static inline SceneEffect *spawn_effect(struct CAnimPool *scene, s32 id, s32 variant, void *count, s32 owner, CVector3 position,
+static inline SceneActor *spawn_effect(struct CAnimPool *scene, s32 id, s32 variant, void *count, void *owner, CVector3 position,
                                    f32 scale, CVector3 direction, CVector3 color, s32 *ref) {
-    SceneEffect *effect;
+    SceneActor *effect;
     if (g_screenImageResourcesEnabled == 0) {
         return 0;
     }
@@ -62,8 +60,8 @@ static inline SceneEffect *spawn_effect(struct CAnimPool *scene, s32 id, s32 var
     if (effect == 0) {
         return 0;
     }
-    Gobjinst_InitializeActor(effect, id, variant, g_defaultCameraSurfaceType, count, -1, (void *)(intptr_t)owner, scale, position, 0x80000, color, direction);
-    Gobjinst_DispatchActorTypeUpdate(effect);
+    Gobjinst_InitializeActor(&effect->actor, id, variant, g_defaultCameraSurfaceType, count, -1, owner, scale, position, 0x80000, color, direction);
+    Gobjinst_DispatchActorTypeUpdate(&effect->actor);
     return effect;
 }
 #include "PORT/CENSORED_EFFECTS.H"
@@ -72,9 +70,9 @@ static inline SceneEffect *spawn_effect(struct CAnimPool *scene, s32 id, s32 var
 /* The two reads of the animation object's resources go through bounded decoders (code/assets/anim_clip.h): the
  * descriptor's section table, then the effect record of the clip pack. A descriptor or record that is cut short, or whose
  * offsets do not ascend, spawns nothing instead of being walked past its end. */
-SceneEffect *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant, s32 owner, CVector3 position, f32 scale, CVector3 direction,
+SceneActor *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant, void *owner, CVector3 position, f32 scale, CVector3 direction,
                       CVector3 color, s32 *ref) {
-    SceneEffect *effect;
+    SceneActor *effect;
     s32 id;
     s32 key;
     void **descriptor;

@@ -667,7 +667,6 @@ static inline struct IntPair scaleDamageValue(struct IntPair value, f32 scale) {
     __builtin_memcpy(&value, &damage, sizeof value);
     return value;
 }
-extern void *g_particleLinkedAttachmentEffect;
 
 #include "INSTHDR/INSTHDR_GETACTORSHADOWRADIUS.H"
 void Graphu64_ConvertMatrixToFloat(f32 *, void *);
@@ -813,9 +812,10 @@ void Particle_HitTarget(void *particle) {
 #line 808
     }
     if (!(actor->particle.flags&0x30000)) {
-        if (actor->particle.inst.type==1007 && ((LiveParticle *)(g_particleLinkedAttachmentEffect)) && ((uintptr_t)(owner->alternateAnimationMatrices)) && ((LiveParticle *)(g_particleLinkedAttachmentEffect))->particle.inst.type==1054 && action!=9) {
-#line 814
-            ((LiveParticle *)(g_particleLinkedAttachmentEffect))->particle.rot=g_collisionCurrentActor->point;
+        Shared_Particle *linked=g_world.batchSlotPool.last; /* the effect the hit spawned last */
+        /* A hit that struck no bone has no bone matrix to stick the effect to, and may have no owner. */
+        if (actor->particle.inst.type==1007 && linked && g_currentActorInstance.matrixIndex!=-1 && ((uintptr_t)(owner->alternateAnimationMatrices)) && linked->inst.type==1054 && action!=9) {
+            linked->rot=g_collisionCurrentActor->point;
             if (!hasMatrix) Graphu64_ConvertMatrixToFloat(boneMatrix, &((PackedMatrixWords *)(owner->alternateAnimationMatrices))[g_currentActorInstance.matrixIndex]);
 #line 816
             PitchMatrixLocal(boneMatrix, 3.141593f);
@@ -827,7 +827,7 @@ void Particle_HitTarget(void *particle) {
 #line 820
                 if (hit->kind==1 && (hit->flags&0x300000 || *((s32 *)(hit->definition))==2)) {
 #line 821
-                    attachParticle(&((LiveParticle *)(g_particleLinkedAttachmentEffect))->particle, boneMatrix, action);
+                    attachParticle(linked, boneMatrix, action);
                 }
             }
         }

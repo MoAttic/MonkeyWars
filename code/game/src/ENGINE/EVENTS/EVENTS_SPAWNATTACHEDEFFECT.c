@@ -50,8 +50,7 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
     Spawn spawn;
     Vec3f scale;
     Vec3f velocity;
-    SceneEffect *effect;
-    void *storage;
+    SceneActor *effect;
     SharedPlayer *partner;
 
     spawn.position = position;
@@ -75,23 +74,19 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
         velocity.y = 0;
         velocity.z = 0;
     }
-    storage = Animpool_SpawnAnimationObject(&g_world.effectPool[0], spawn.kind, (s32)(intptr_t)source->model, spawn.position, 0.0f, velocity, scale, 0);
-    effect = storage;
+    effect = Animpool_SpawnAnimationObject(&g_world.effectPool[0], spawn.kind, source->model, spawn.position, 0.0f, velocity, scale, 0);
     if (effect == 0) {
         return;
     }
     if (spawn.kind == 1036) {
-        effect->counter = Particle_GetEffectResource(host);
-        effect->offset.x = g_collisionCurrentActor->normal.x;
-        effect->offset.y = g_collisionCurrentActor->normal.y;
-        effect->offset.z = g_collisionCurrentActor->normal.z;
+        effect->actor.behavior.animation = Particle_GetEffectResource(host);
+        effect->actor.behavior.tilt = g_collisionCurrentActor->normal;
     } else if ((unsigned)(spawn.kind - 1140) < 4) {
         if (host->kind == 1 && (host->flags & 0x300000)) {
             partner = ((SharedPlayer *)(host->behavior.animation));
             if (partner != 0) {
                 partner->attachedEffect = effect;
-#line 85
-                ((f32 *)effect->matrices)[1] = partner->actor.yaw;
+                effect->actor.yaw = partner->actor.yaw;
             }
         } else {
             Animpool_ReleaseSceneEffect(effect);

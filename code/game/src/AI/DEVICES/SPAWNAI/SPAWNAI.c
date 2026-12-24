@@ -39,7 +39,7 @@ extern void *Playerai_GetFirstPlayer(void *world);
 
 extern void Lists_ClearWeightedTable(WeightedTable *object);
 
-extern SceneEffect *Animpool_SpawnSceneEffect(void *scene, s32 id, s32 variant, void *count, void *owner, CVector3 position, f32 scale, CVector3 direction, CVector3 color, s32 *ref);
+extern SceneActor *Animpool_SpawnSceneEffect(void *scene, s32 id, s32 variant, void *count, void *owner, CVector3 position, f32 scale, CVector3 direction, CVector3 color, s32 *ref);
 
 extern s32 Particle_SpawnEffectGroup(EffectSystem *sys, LevelActor *source, LevelActor *owner, s32 *refCount, void *followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
 
@@ -86,17 +86,14 @@ static __inline__ s32 spawnBlocked(void) {
 }
 
 static __inline__ s32 available(s32 id) {
-    SpawnDispatchActor *actor;
+    SceneActor *actor;
     if (id == 2127) {
-        actor = ((SpawnDispatchActor *)(g_spawnedActorList.head));
-#line 91
+        actor = g_world.effectPool[0].UsedList.head;
         while (actor) {
-            if (*((s32 *)(actor->definition)) == 4) {
-#line 93
+            if (*((s32 *)(actor->actor.definition)) == 4) {
                 return 0;
             }
-            actor = ((SpawnDispatchActor *)(actor->next));
-#line 96
+            actor = actor->next;
         }
         return Playerai_CountLocalActivePlayers(&g_gameSession.menu[0]) == 0;
     }
@@ -104,20 +101,17 @@ static __inline__ s32 available(s32 id) {
 }
 
 static __inline__ s32 availableChoice(s32 id) {
-    SpawnDispatchActor *actor;
+    SceneActor *actor;
     if (id != 2127) {
         id = 1;
         goto done;
     }
-    actor = ((SpawnDispatchActor *)(g_spawnedActorList.head));
-#line 109
+    actor = g_world.effectPool[0].UsedList.head;
     while (actor) {
-        if (*((s32 *)(actor->definition)) == 4) {
-#line 111
+        if (*((s32 *)(actor->actor.definition)) == 4) {
             return id = 0;
         }
-        actor = ((SpawnDispatchActor *)(actor->next));
-#line 114
+        actor = actor->next;
     }
     return id = Playerai_CountLocalActivePlayers(&g_gameSession.menu[0]) == 0;
 done:

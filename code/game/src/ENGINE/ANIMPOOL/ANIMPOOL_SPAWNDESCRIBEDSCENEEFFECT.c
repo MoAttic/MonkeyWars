@@ -6,15 +6,12 @@
 #include "TYPES.H"
 #include "SYSTEM/LIST.H"
 
-s32 Animpool_ReleaseSceneEffect(struct SceneEffect *node) {
-    s32 *counter;
-
-    counter = ((s32 *)(node->ref));
-#line 90
-    node->angle = 0;
-    if (counter != 0) {
-        *counter -= 1;
+/* Returns a scene actor to the free list of the world's pool and takes it off its spawner's count. */
+s32 Animpool_ReleaseSceneEffect(SceneActor *node) {
+    node->actor.behavior.health = 0;
+    if (node->ref != 0) {
+        *node->ref -= 1;
     }
-    List_RemoveIntrusive(&g_spawnedActorList, node);
-    return List_AppendIntrusive(&g_sceneEffectSpawnList, node);
+    List_RemoveIntrusive(&g_world.effectPool[0].UsedList, node);
+    return List_AppendIntrusive(&g_world.effectPool[0].FreeList, node);
 }

@@ -28,23 +28,21 @@ extern s32 Scene_FindModelIdIndex(struct Shared_World *, s32);
 
 extern s32 Scene_GetModelIdAtIndex(void *, s32);
 
-extern void Gobjinst_InitializeActor(SceneEffect *, s32, s32, s32, void *, s32, void *, f32, CVector3, s32, CVector3, CVector3);
+extern void Gobjinst_InitializeActor(LevelActor *, s32, s32, s32, void *, s32, void *, f32, CVector3, s32, CVector3, CVector3);
 
-extern void Gobjinst_DispatchActorTypeUpdate(SceneEffect *);
+extern void Gobjinst_DispatchActorTypeUpdate(LevelActor *);
 
-static inline SceneEffect *take_effect(struct CAnimPool *scene, s32 *ref) {
-    SceneEffect *effect;
+static inline SceneActor *take_effect(struct CAnimPool *scene, s32 *ref) {
+    SceneActor *effect;
 
     if (g_world.visibilityEnabled == 0 && (unsigned int)scene->UsedList.count >= 3) {
         return 0;
     }
-    effect = ((SceneEffect *)(scene->FreeList.head));
-#line 41
+    effect = scene->FreeList.head;
     if (effect != 0) {
         List_RemoveIntrusive(&scene->FreeList, effect);
         List_PrependIntrusive(&scene->UsedList, effect);
-        ((effect->ref) = (ref));
-#line 45
+        effect->ref = ref;
         if (ref != 0) {
             *ref += 1;
         }
@@ -70,9 +68,9 @@ static inline s32 overlaps(LevelActor *effect) {
     return 0;
 }
 
-SceneEffect *Animpool_SpawnSceneEffect(struct CAnimPool *scene, s32 id, s32 variant, void *count, void *owner, CVector3 position, f32 scale,
+SceneActor *Animpool_SpawnSceneEffect(struct CAnimPool *scene, s32 id, s32 variant, void *count, void *owner, CVector3 position, f32 scale,
                       CVector3 direction, CVector3 color, s32 *ref) {
-    SceneEffect *effect;
+    SceneActor *effect;
 
     if (g_screenImageResourcesEnabled == 0 || count == 0) {
         return 0;
@@ -90,42 +88,35 @@ SceneEffect *Animpool_SpawnSceneEffect(struct CAnimPool *scene, s32 id, s32 vari
     if (effect == 0) {
         return 0;
     }
-    Gobjinst_InitializeActor(effect, id, variant, g_defaultCameraSurfaceType, count, -1, owner, scale, position, 0x80000, color, direction);
-    Gobjinst_DispatchActorTypeUpdate(effect);
+    Gobjinst_InitializeActor(&effect->actor, id, variant, g_defaultCameraSurfaceType, count, -1, owner, scale, position, 0x80000, color, direction);
+    Gobjinst_DispatchActorTypeUpdate(&effect->actor);
     return effect;
 }
 
 void Animpool_UpdateSceneEffects(struct CAnimPool *scene, void *world) {
-    SceneEffect *effect;
-    SceneEffect *next;
+    SceneActor *effect;
+    SceneActor *next;
     LevelActor *actor;
 
-    effect = ((SceneEffect *)(scene->UsedList.head));
-#line 102
+    effect = scene->UsedList.head;
     if (effect == 0) {
         return;
     }
     do {
     next_effect:
-        next = ((SceneEffect *)(effect->next));
-        actor = (LevelActor *)effect;
-#line 109
+        next = effect->next;
+        actor = &effect->actor;
         if (overlaps(actor)) {
             Scene_RegisterActorInSceneLists(world, actor);
-            if (((uintptr_t)(effect->ref))!= 0 && actor->behavior.maxHealth == 0) {
-#line 112
-                *((s32 *)(effect->ref)) -= 1;
-#line 113
-                ((effect->ref) = (void *)(0));
-#line 114
+            if (effect->ref != 0 && actor->behavior.health == 0) {
+                *effect->ref -= 1;
+                effect->ref = 0;
             }
         } else {
-            actor->behavior.maxHealth = 0;
+            actor->behavior.health = 0;
             actor->flags &= ~0x200;
-            if (((uintptr_t)(effect->ref))!= 0) {
-#line 119
-                *((s32 *)(effect->ref)) -= 1;
-#line 120
+            if (effect->ref != 0) {
+                *effect->ref -= 1;
             }
             List_RemoveIntrusive(&scene->UsedList, effect);
             List_AppendIntrusive(&scene->FreeList, effect);
@@ -138,16 +129,14 @@ void Animpool_UpdateSceneEffects(struct CAnimPool *scene, void *world) {
 }
 
 void *Animpool_AcquireSceneEffect(struct CAnimPool *effectPool, s32 *referenceCount) {
-    void *acquiredEffect;
+    SceneActor *acquiredEffect;
 
     if ((g_world.visibilityEnabled != 0) || ((u32)effectPool->UsedList.count < 3)) {
-        acquiredEffect = ((void *)(effectPool->FreeList.head));
+        acquiredEffect = effectPool->FreeList.head;
         if (acquiredEffect != 0) {
             List_RemoveIntrusive(&effectPool->FreeList, acquiredEffect);
             List_PrependIntrusive(&effectPool->UsedList, acquiredEffect);
-#line 139
-            ((((SceneEffect *)(acquiredEffect))->ref) = (referenceCount));
-#line 140
+            acquiredEffect->ref = referenceCount;
             if (referenceCount != 0) {
                 *referenceCount += 1;
             }

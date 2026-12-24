@@ -206,18 +206,15 @@ void MovingAI_SpawnSceneEffectAtPosition(void *actor, Dest *spawnState, Triple e
 }
 
 s32 MovingAI_CanSpawnActorKind(s32 actorKind) {
-    SpawnDispatchActor *node;
+    SceneActor *node;
 
     if (actorKind == 2127) {
-        node = ((SpawnDispatchActor *)(g_spawnedActorList.head));
-#line 209
+        node = g_world.effectPool[0].UsedList.head;
         while (node != 0) {
-            if (*((char *)(node->definition)) == 4) {
-#line 211
+            if (*((s32 *)(node->actor.definition)) == 4) {
                 return 0;
             }
-            node = ((SpawnDispatchActor *)(node->next));
-#line 214
+            node = node->next;
         }
         return Playerai_CountLocalActivePlayers(&g_gameSession.menu[0]) == 0;
     }

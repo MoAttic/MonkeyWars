@@ -1692,8 +1692,6 @@ extern s32 g_playerSettingsPrimaryListLabels[];
 
 extern void *g_matchResult5008TextEu[];
 
-extern IntrusiveList g_sceneEffectSpawnList;
-
 extern WidgetEventHandler g_sixChoiceMenuEventHandlers;
 
 extern u8 g_soundEffectsVolumeOption_PakFormatvolumeslotone;

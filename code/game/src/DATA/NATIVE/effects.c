@@ -84,8 +84,6 @@ f32 g_particleYawMatrixScratch[16];
 float g_loadingViewMatricesUsRev1[172];
 s32 g_creditsCurrentLine;
 
-IntrusiveList g_lensFlareSources;
-void *g_particleLinkedAttachmentEffect;
 int g_persistedOptionUnlockFlags;
 #include "COMMON/OBJRECAT18V6.H"
 struct RibbonWorld g_actorParticleScene;

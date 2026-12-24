@@ -10,6 +10,8 @@
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "COMMON/LENS_FLARE.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
+#include "COMMON/WORLD.H"
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -170,17 +172,6 @@ void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 speci
     }
 }
 
-/* An object that shines a lens flare: its world position, the views that see it (bit 3 + view index),
- * a pointer to its state flags (0x80000 = flare lit) and the flare brightness (0..255). Unit-private view. */
-typedef struct FlareSource FlareSource;
-struct FlareSource {
-    CVector3 position;
-    s32 viewMask;
-    s32 *state;
-    f32 brightness;
-    FlareSource *next;
-};
-extern IntrusiveList g_lensFlareSources;
 extern void Graphu64_ProjectPoint(void *, void *, CVector3 *);
 
 /* Same body as Gsky_ProjectToScreen: project a world point through the view matrix to screen pixels. */
@@ -193,16 +184,17 @@ static inline void ProjectToScreen(FlareActor *view, CVector3 *point, f32 *scree
     *screenY = value.y * (f32)(-g_hudReferenceViewportHeight / 2) + (f32)(g_hudReferenceViewportHeight / 2);
 }
 
-/* Draws the lens flares of every lit flare source the view can see. */
+/* Draws a lens flare for every particle in the world's draw list that the view sees (flag bit 3 + view index) and whose
+ * effect sizes with its opacity, as bright as the particle's alpha (0..255). */
 void Gsky_DrawObjectFlares(FlareActor *view) {
-    FlareSource *source;
+    Shared_Particle *source;
     f32 x, y;
     s32 mask = 8 << view->index;
 
-    for (source = (FlareSource *)g_lensFlareSources.head; source != 0; source = source->next) {
-        if ((source->viewMask & mask) && (*source->state & 0x80000)) {
-            ProjectToScreen(view, &source->position, &x, &y);
-            Sky_DrawLensFlare(view, x, y, source->brightness * (1.0f / 255.0f), 0, 0);
+    for (source = g_world.batchSlotPool.groups.head; source != 0; source = source->groupNext) {
+        if ((source->flags & mask) && (source->desc->flags & PARTICLE_EFFECT_OPACITY_SIZE)) {
+            ProjectToScreen(view, &source->inst.pos, &x, &y);
+            Sky_DrawLensFlare(view, x, y, source->alpha * (1.0f / 255.0f), 0, 0);
         }
     }
 }

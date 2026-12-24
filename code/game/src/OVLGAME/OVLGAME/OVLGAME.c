@@ -6,11 +6,11 @@
 #include "COMMON/S1.H"
 
 void Ovlgame_InitializeSceneEffectPool(struct CAnimPool *animationPool) {
-    SceneEffect *sceneEffect;
+    SceneActor *sceneEffect;
     s32 i;
 
-    List_InitializeIntrusive(&animationPool->FreeList, offsetof(SceneEffect, prev), offsetof(SceneEffect, next));
-    List_InitializeIntrusive(&animationPool->UsedList, offsetof(SceneEffect, prev), offsetof(SceneEffect, next));
+    List_InitializeIntrusive(&animationPool->FreeList, offsetof(SceneActor, prev), offsetof(SceneActor, next));
+    List_InitializeIntrusive(&animationPool->UsedList, offsetof(SceneActor, prev), offsetof(SceneActor, next));
     i = 0;
     sceneEffect = animationPool->DynAnims;
     do {

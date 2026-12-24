@@ -85,9 +85,6 @@ _Static_assert(offsetof(struct ResourceEntry, count) == 6, "animation section 0 
 struct Six;
 typedef struct Six Six;
 
-/* The list Animpool_ReleaseSceneEffect appends its record to. */
-
-
 /* Shared object layout established by effect-pool consumers. */
 #include "COMMON/RESULTS.H"
 

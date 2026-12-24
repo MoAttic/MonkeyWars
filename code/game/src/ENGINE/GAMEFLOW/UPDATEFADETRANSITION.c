@@ -99,6 +99,15 @@ int Runner_LevelInPlay(void) {
     return Runner_MatchInPlay() ? g_selectedLevelId : -1;
 }
 
+/** Tells the scenario runner how many bots the player settings seat. */
+int Runner_BotsSeated(void) {
+    int bots = 0;
+    for (size_t i = 0; i < sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0]; i++) {
+        bots += g_gameSettings.playerSettings[i].enabled == 1 && g_gameSettings.playerSettings[i].locked != 0;
+    }
+    return bots;
+}
+
 /**
  * Writes the build version text shown on the debug overlay.
  */

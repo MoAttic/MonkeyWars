@@ -85,6 +85,8 @@ static int parse_step(const char *word, RunnerStep *step)
         step->kind = RUNNER_STEP_LEVEL, step->arg = (int32_t)a, step->polls = 6000;
     } else if (!strcmp(key, "boss") && a >= RUNNER_BOSS_KIND_FIRST && a < RUNNER_BOSS_KIND_FIRST + RUNNER_BOSS_KINDS) {
         step->kind = RUNNER_STEP_BOSS, step->arg = (int32_t)a, step->polls = 6000;
+    } else if (!strcmp(key, "bots") && a >= 0 && a < 2L * RUNNER_SEATS) {
+        step->kind = RUNNER_STEP_BOTS, step->arg = (int32_t)a, step->polls = 0;
     } else if (a <= 0) {
         return 0;
     } else if (!strcmp(key, "idle")) {
@@ -341,6 +343,15 @@ void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad 
             if (++script->step_poll > step->polls) fail(script, step, view, "the stage opponent kind never came,");
             return;
         }
+        case RUNNER_STEP_BOTS:
+            if (!view->match || view->bots != step->arg) {
+                char why[96];
+                (void)snprintf(why, sizeof why, "the match seats %d bots, not %d,", view->match ? view->bots : 0, (int)step->arg);
+                fail(script, step, view, why);
+                return;
+            }
+            next(script);
+            continue;
         case RUNNER_STEP_SCREEN_MARK:
             script->marked_w = view->screen_w;
             script->marked_h = view->screen_h;

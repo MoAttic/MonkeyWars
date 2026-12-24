@@ -217,7 +217,7 @@ static void fake_step(FakeGame *g, RunnerScript *s, const RunnerPad pads[RUNNER_
     }
     /* Quickmatch results focus Continue, which opens the notice of another match. Quit to its right returns to the main
      * menu. */
-    if (g->view.owner == RUNNER_OWNER_RESULTS && (pressed & RUNNER_DR)) {
+    if (g->view.owner == RUNNER_OWNER_RESULTS && (pressed & (unsigned)RUNNER_DR)) {
         g->row = 2;
     } else if (g->view.owner == RUNNER_OWNER_RESULTS && (pressed & RUNNER_A) && g->row == 1) {
         g->view.owner = RUNNER_OWNER_OPTIONS_TRANSITION;
@@ -231,6 +231,32 @@ static void fake_step(FakeGame *g, RunnerScript *s, const RunnerPad pads[RUNNER_
     } else if (g->view.owner == RUNNER_OWNER_PLAYER_STATS && (pressed & RUNNER_B)) {
         g->view.owner = RUNNER_OWNER_MAIN_MENU;
     }
+}
+
+/* The bots step passes on the count it names and fails at once on another one, or with no match. */
+static void test_bots_step(void)
+{
+    static const RunnerStep steps[] = {
+        {RUNNER_STEP_BOTS, 1, 0, 1, 0, "one bot"},
+        {RUNNER_STEP_END, 0, 0, 0, 0, "end"},
+    };
+    static const RunnerScenario scenario = {.id = "bots", .steps = steps};
+    for (int bots = 0; bots < 4; ++bots) {
+        for (int match = 0; match < 2; ++match) {
+            RunnerScript script;
+            RunnerPad pads[RUNNER_PADS];
+            const RunnerView view = {.owner = RUNNER_OWNER_NONE, .match = match, .level = 3, .bots = bots};
+            runner_script_begin(&script, &scenario);
+            runner_script_poll(&script, &view, pads);
+            const int good = match && bots == 1;
+            CHECK(script.status == (good ? RUNNER_PASSED : RUNNER_FAILED), "%d bots, match %d: %s", bots, match, script.failure);
+            CHECK(good || strstr(script.failure, "not 1"), "the failure names the count: %s", script.failure);
+        }
+    }
+    RunnerStep words[2];
+    int bad = 0;
+    CHECK(runner_steps_parse("bots=2", words, 2, &bad) == 1 && words[0].kind == RUNNER_STEP_BOTS && words[0].arg == 2,
+          "the bots word parses");
 }
 
 static void test_script(void)
@@ -290,7 +316,7 @@ static void test_script(void)
     };
     RunnerScenario advance = *results;
     advance.steps = advance_steps;
-    RunnerView prompt = {RUNNER_OWNER_CHOICE, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, NULL};
+    RunnerView prompt = {.owner = RUNNER_OWNER_CHOICE, .level = -1};
     unsigned held = 0;
     int taps = 0, after = 0;
     runner_script_begin(&script, &advance);
@@ -336,7 +362,7 @@ static void test_script(void)
     };
     RunnerScenario level = *results;
     level.steps = level_steps;
-    RunnerView playing = {RUNNER_OWNER_NONE, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, NULL};
+    RunnerView playing = {.owner = RUNNER_OWNER_NONE, .match = 1};
     runner_script_begin(&script, &level);
     for (int i = 0; i < 10; ++i) runner_script_poll(&script, &playing, pads);
     CHECK(script.status == RUNNER_RUNNING, "another level waits");
@@ -408,7 +434,7 @@ static void fake_pause_step(FakePause *g, RunnerScript *s, const RunnerPad pads[
             s->match_requested = 0;
             g->view.owner = RUNNER_OWNER_OPTIONS_TRANSITION;
         } else if (g->view.owner == RUNNER_OWNER_OPTIONS_TRANSITION && (pressed & RUNNER_A)) {
-            g->view = (RunnerView){RUNNER_OWNER_NONE, 1, 3, 480, 360, 0, 0, 0, 0, 0, 0, NULL};
+            g->view = (RunnerView){.owner = RUNNER_OWNER_NONE, .match = 1, .level = 3, .screen_w = 480, .screen_h = 360};
         }
         return;
     }
@@ -504,7 +530,7 @@ static void test_pause_screen_size(void)
     };
     RunnerScenario late = *pause;
     late.steps = late_steps;
-    RunnerView view = {RUNNER_OWNER_PAUSE_ROOT, 1, 3, 480, 360, 0, 0, 0, 0, 0, 0, NULL};
+    RunnerView view = {.owner = RUNNER_OWNER_PAUSE_ROOT, .match = 1, .level = 3, .screen_w = 480, .screen_h = 360};
     runner_script_begin(&script, &late);
     for (int i = 0; i < 100 && script.status == RUNNER_RUNNING; ++i) {
         view.screen_w = i >= 2 && i < 25 ? 284 : 480;
@@ -537,7 +563,8 @@ static void test_boss_step(void)
     RunnerScript script;
     RunnerPad pads[RUNNER_PADS];
     /* Another kind, or the right kind with no match running, does not reach it. */
-    RunnerView view = {RUNNER_OWNER_NONE, 1, 4, 0, 0, 0, 0, 0, 0, 0, 1u << (RUNNER_BOSS_MANTID - RUNNER_BOSS_KIND_FIRST), NULL};
+    RunnerView view = {.owner = RUNNER_OWNER_NONE, .match = 1, .level = 4,
+                       .boss_kinds = 1u << (unsigned)(RUNNER_BOSS_MANTID - RUNNER_BOSS_KIND_FIRST)};
     runner_script_begin(&script, &scenario);
     for (int i = 0; i < 10; ++i) runner_script_poll(&script, &view, pads);
     CHECK(script.status == RUNNER_RUNNING, "another kind waits");
@@ -869,7 +896,7 @@ static void test_console_steps(void)
     scenario.steps = steps;
     RunnerScript script;
     RunnerPad pads[RUNNER_PADS];
-    RunnerView view = {RUNNER_OWNER_MAIN_MENU, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, NULL};
+    RunnerView view = {.owner = RUNNER_OWNER_MAIN_MENU, .level = -1};
     runner_script_begin(&script, &scenario);
     runner_script_poll(&script, &view, pads);
     CHECK(script.console_requested && !strcmp(script.console_text, "mode fragtag") && script.step == 0,
@@ -911,7 +938,7 @@ static void test_console_steps(void)
     /* No match ever seated is a timeout naming it. */
     runner_script_begin(&script, &scenario);
     script.step = 2;
-    RunnerView none = {RUNNER_OWNER_MAIN_MENU, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, NULL};
+    RunnerView none = {.owner = RUNNER_OWNER_MAIN_MENU, .level = -1};
     for (int i = 0; i < 100 && script.status == RUNNER_RUNNING; ++i) runner_script_poll(&script, &none, pads);
     CHECK(script.status == RUNNER_FAILED && strstr(script.failure, "seated no match"), "never seated: %s", script.failure);
     /* A line nobody takes is a failure, not a hang. */
@@ -948,7 +975,7 @@ static int play_arms(const RunnerScenario *s, int break_at, int seat, const Runn
 {
     RunnerPad pads[RUNNER_PADS];
     RunnerArms arms[RUNNER_SEATS] = {{0}};
-    RunnerView view = {RUNNER_OWNER_MAIN_MENU, 0, 27, 0, 0, 0, 0, 0, 0, 0, 0, arms};
+    RunnerView view = {.owner = RUNNER_OWNER_MAIN_MENU, .level = 27, .arms = arms};
     int passes = 0, restarts = 0, last = -1;
     runner_script_begin(script, s);
     for (int i = 0; i < 100000 && script->status == RUNNER_RUNNING; ++i) {
@@ -1033,7 +1060,7 @@ static void test_weapon_fire(int argc, char **ids)
     if (first) {
         RunnerPad pads[RUNNER_PADS];
         const RunnerArms down[RUNNER_SEATS] = {shot_down, shot_down, shot_down, shot_down};
-        const RunnerView view = {RUNNER_OWNER_NONE, 1, 27, 0, 0, 0, 0, 0, 0, 0, 0, down};
+        const RunnerView view = {.owner = RUNNER_OWNER_NONE, .match = 1, .level = 27, .arms = down};
         runner_script_begin(&script, first);
         while (first->steps[script.step].kind != RUNNER_STEP_ARMS) ++script.step;
         for (int i = 0; i < 100000 && script.status == RUNNER_RUNNING; ++i) runner_script_poll(&script, &view, pads);
@@ -1055,6 +1082,7 @@ int main(int argc, char **argv)
     test_console_steps();
     test_stats();
     test_frozen();
+    test_bots_step();
     test_script();
     test_pause_screen_size();
     test_boss_step();

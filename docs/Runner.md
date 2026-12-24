@@ -88,9 +88,10 @@ The default set is short enough to run whole in a few minutes and leads with the
 - `4p-splitscreen-stronghold`: four views on STRONGHOLD in active combat, measured.
 - `menus`: every main menu entry and Options page and back.
 - `charselect-4p-sweep`: four cursors sweeping Character Select, each move loading a preview model, measured.
-- `create-match-1p`: one player through Character Select, Weapon Select, Arena Select with its live view and Match
-  Options into the match.
-- `match-results-1p`: the clock runs out, then Match Results, Quit Game to the Main Menu and Player Stats.
+- `create-match-1p`: one player through Character Select, Weapon Select, Arena Select with its live view, Match Options
+  and the Rumble Pak notice into a match with one bot, then Match Results and Continue back to Arena Select.
+- `create-match-2p`: two players on Character Select and Weapon Select at once, each pad with its own cursor and confirm.
+- `match-results-1p`: the clock runs out, then Match Results, Quit to the Main Menu and Player Stats.
 - `trials-1p-win`: 1 Player Trials through the profile, Character Select and the trial catalog to a trial won through
   the score limit and its results.
 - `trials-1p-cathedral-preview`: the CATHEDRAL trial (cell 5 of the trial map) won on a fresh profile, so its results open on the

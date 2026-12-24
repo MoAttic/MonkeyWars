@@ -25,6 +25,7 @@ typedef struct {
     int seated_known, seated_humans, seated_bots, seated_level, seated_kind;
     unsigned boss_kinds;    /* bit (kind - RUNNER_BOSS_KIND_FIRST) for each stage opponent kind 12 to 15 the match placed */
     const RunnerArms *arms; /* what each seat's pinned weapon did in the running weapon check, RUNNER_SEATS of them, or NULL */
+    int bots;               /* the bots the player settings seat; read only while match is 1 */
 } RunnerView;
 
 typedef enum { RUNNER_RUNNING, RUNNER_PASSED, RUNNER_FAILED } RunnerStatus;
@@ -68,7 +69,7 @@ void runner_combat_pad(int pad, long poll, RunnerPad *out);
 int runner_script_visited(const RunnerScript *script, int owner);
 /* Steps written as words, for a scenario authored or explored without a rebuild (--runner-steps). Each word is one step:
  *   owner=N  match=0|1  level=N  press=A+DD[@pads]  stick=X,Y:polls  idle=N  combat=N  measure=N  start  cheats  timeup  win
- *   mark  same  seated  boss=K (K is a stage opponent kind 12 to 15; console lines carry spaces as the note of a console step)
+ *   mark  same  seated  bots=N  boss=K (K is a stage opponent kind 12 to 15; console lines carry spaces as the note of a console step)
  * Buttons: A B Z START DU DD DL DR L R CU CD CL CR. pads is a mask (1 pad 1, F all). An END step is appended. Answers
  * the step count, or -1 with the word's index in *bad. */
 int runner_steps_parse(const char *text, RunnerStep *steps, int max, int *bad);

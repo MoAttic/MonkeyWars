@@ -414,6 +414,41 @@ static void check_seats_choose(void) {
     }
 }
 
+/** Create Match starts one player on one bot, keeps at least that one, and starts more players on none. */
+static void check_bot_default(void) {
+    const MatchOptions *options = &s_match.options;
+    for (int players = 1; players <= UI_SELECT_PLAYERS; players++) {
+        Join_ResetJoinRequestEntries();
+        open_characters(players);
+        for (int seat = 0; seat < players; seat++) {
+            (void)confirm_character(seat, ROW_FIRST);
+        }
+        for (int seat = 0; seat < players; seat++) {
+            (void)confirm_loadout(seat);
+        }
+        Test_Check(Setup_Prepare() == MOTECH_OK && act(MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + ENTRY_HOPELESS, 0) == MOTECH_OK &&
+                       UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
+                   "the arena leads to the options");
+        const int least = players == 1;
+        Test_Check(options->bots == least && options->bots_min == least && options->bots_max == UI_SELECT_PLAYERS - players &&
+                       Join_CountUsedSlots() == least,
+                   "one player starts on one bot and more players on none");
+        if (players == 1) {
+            Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_BOTS, -1) == MOTECH_OK && options->bots == 3, "the bots of one player wrap past one");
+            Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_BOTS, 1) == MOTECH_OK && options->bots == 1, "and back to one, never to none");
+        }
+        s_starts = 0;
+        Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_START, 0) == MOTECH_OK && s_starts == 1, "the notice opens");
+        int bots = 0;
+        for (int i = 0; i < 8; i++) {
+            bots += g_gameSettings.playerSettings[i].enabled && g_gameSettings.playerSettings[i].locked;
+        }
+        Test_Check(bots == least, "the match seats the bots of the options");
+        Setup_Release();
+    }
+    Join_ResetJoinRequestEntries();
+}
+
 /** The options of a Blood Lust with two players: each row turns its own setting, the numbers wrap and the bots follow. */
 static void check_options(void) {
     const MatchOptions *options = &s_match.options;
@@ -708,6 +743,7 @@ int main(void) {
                "the game starts with every limit at ten, kill friend on and no bot");
     check_character_turns();
     check_seats_choose();
+    check_bot_default();
     check_match_starts();
     check_every_arena();
     check_trials_selection();

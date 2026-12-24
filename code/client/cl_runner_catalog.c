@@ -353,8 +353,9 @@ static const RunnerStep pause_player_options_steps[] = {
     END,
 };
 
-/* Create Match for one player from the player count to a running match: a character, the weapons with the cursor on each
- * item, a Gauntlet head and then an arena with its live view, and the options with the bots made better before the start. */
+/* Create Match for one player from the player count to a running match and back: a character, the weapons with the cursor on
+ * each item, a Gauntlet head and then an arena with its live view, the options with the one bot made better, the Rumble Pak
+ * notice, the match with that one bot, its results, and Continue to Arena Select, which leads back to the main menu. */
 static const RunnerStep create_match_steps[] = {
     TO_MAIN_MENU,
     DOWN,
@@ -381,7 +382,52 @@ static const RunnerStep create_match_steps[] = {
     OPEN(RUNNER_A, RUNNER_OWNER_OPTIONS_TRANSITION, "the notice again"),
     PRESS(P1, RUNNER_A, "start the match"),
     MATCH_ON("the created match in play"),
+    {RUNNER_STEP_BOTS, P1, 0, 1, 0, "one bot, as Create Match deals it"},
     COMBAT(P1, 200, "active combat"),
+    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_TIME_UP, 0, "the clock runs out"},
+    {RUNNER_STEP_COMBAT, P1, 0, RUNNER_OWNER_RESULTS, LOAD, "until the time up ends the match"},
+    OWNER(RUNNER_OWNER_RESULTS, "Match Results"),
+    IDLE(60),
+    TAP_A("Continue"),
+    MATCH_OFF("back to the frontend"),
+    OWNER(RUNNER_OWNER_SCENARIO_SETUP, "Continue returns to Arena Select"),
+    IDLE(120),
+    OPEN(RUNNER_B, RUNNER_OWNER_CHARACTER_SELECT, "back to Character Select"),
+    OPEN(RUNNER_B, RUNNER_OWNER_MAIN_MENU, "back to the Main Menu"),
+    END,
+};
+
+/* Create Match for two players, each on the own pad: both cursors move at once, each player confirms the own character and
+ * the own weapons, and a back press takes back the confirm of its own player alone. */
+#define P2 0x2
+#define P1_P2 0x3
+static const RunnerStep create_match_2p_steps[] = {
+    TO_MAIN_MENU,
+    DOWN,
+    OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
+    DOWN,
+    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Create Match player count"),
+    DOWN,
+    OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "2 player Character Select"),
+    PRESS(P1, RUNNER_DL, "player 1 to the left"),
+    /* The character one step down keeps its own weapons. The next one turns every slot. */
+    PRESS(P2, RUNNER_DD, "player 2 down"), PRESS(P2, RUNNER_DD, "player 2 down again"), IDLE(60),
+    PRESS(P2, RUNNER_A, "player 2 confirms first"), IDLE(30),
+    PRESS(P2, RUNNER_B, "player 2 takes the confirm back"), IDLE(30),
+    OWNER(RUNNER_OWNER_CHARACTER_SELECT, "still on Character Select"),
+    PRESS(P2, RUNNER_A, "player 2 confirms again"), IDLE(30),
+    OPEN(RUNNER_A, RUNNER_OWNER_WEAPON_SELECT, "Weapon Select once player 1 confirms"),
+    {RUNNER_STEP_PRESS, P2, RUNNER_DU, 12, 4, "player 2 has no slot above the first"},
+    PRESS(P1, RUNNER_DD, "player 1 down one slot"),
+    PRESS(P2, RUNNER_DR, "player 2 turns the first item"), IDLE(60),
+    PRESS(P1_P2, RUNNER_DD, "both down"), PRESS(P1_P2, RUNNER_DD, "both down"), PRESS(P1_P2, RUNNER_DD, "both down"),
+    PRESS(P1_P2, RUNNER_DD, "both down, player 1 on OK"),
+    PRESS(P2, RUNNER_DD, "player 2 on OK"), IDLE(30),
+    PRESS(P1, RUNNER_A, "player 1 is done"), IDLE(30),
+    OWNER(RUNNER_OWNER_WEAPON_SELECT, "still on Weapon Select"),
+    PRESS(P2, RUNNER_A, "player 2 is done"),
+    OWNER(RUNNER_OWNER_SCENARIO_SETUP, "Arena Select once both are done"),
+    IDLE(60),
     END,
 };
 
@@ -492,7 +538,11 @@ static const RunnerScenario scenarios[] = {
      "Multiplayer, Create Match player count, Character Select previews"},
     {"create-match-1p", "Create Match with 1 Player", "1 player creating a match page by page", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), create_match_steps,
-     "Create Match player count, Character Select, Weapon Select, Arena Select, Match Options, the match"},
+     "Create Match player count, Character Select, Weapon Select, Arena Select, Match Options, Rumble Pak notice, the match "
+     "with one bot, Match Results, Arena Select"},
+    {"create-match-2p", "Create Match with 2 Players", "2 players choosing at once, each with the own cursor", RUNNER_SUITE_MENU, 0, 0, 1,
+     QUICK(2, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), create_match_2p_steps,
+     "2 player Character Select and Weapon Select, Arena Select"},
     {"match-results-1p", "Match Results and Player Stats", "1 player match to its time limit, Results and Player Stats", RUNNER_SUITE_GAMEPLAY, 0, 0, 1,
      QUICK(1, 0, 1, SEATS(-1, -1, -1, -1)), results_steps, "time up, Match Results, Player Stats"},
     {"trials-1p-win", "1 Player Trials Win", "1 Player Trials won through the score limit", RUNNER_SUITE_GAMEPLAY, 0, 0, 1,

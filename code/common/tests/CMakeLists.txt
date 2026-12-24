@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Co-located unit tests of the engine layer: the cvar table, the command line, the engine commands, the match seed, the
+# Co-located unit tests of the engine layer: the cvar table, the command line, the engine commands, the random layers, the
 # crash report, the math and the config file seam. cmake/test_discovery.cmake adds this directory after every library exists
 # and labels the tests unit. Each test builds from the units it names, so it never depends on how a library is composed.
 find_package(Threads REQUIRED)
@@ -24,7 +24,9 @@ com_test(math SOURCES "${qcommon}/com_math.c" LIBRARIES m)
 com_test(seat_surface SOURCES "${qcommon}/com_seat.c" "${qcommon}/com_viewport.c" "${qcommon}/com_surface.c" LIBRARIES m)
 com_test(split SOURCES "${qcommon}/com_split.c" "${qcommon}/com_seat.c" "${qcommon}/com_viewport.c"
     "${qcommon}/com_surface.c" LIBRARIES m)
-com_test(library_random SOURCES "${qcommon}/com_math.c" LIBRARIES m)
+# The two random layers: Shared against the known answers of the MoTech contract, Local by module label.
+com_test(rng_layers SOURCES "${qcommon}/com_rng.c")
+com_test(library_random SOURCES "${qcommon}/com_rng.c")
 com_test(sys_cvars SOURCES "${sys}/sys_cvars.c" "${qcommon}/com_threads.c" "${sys}/sys_jobs.c" "${sys}/sys_thread.c"
     LIBRARIES SDL3::SDL3-static Threads::Threads)
 com_test(sys_options SOURCES "${sys}/sys_options.c" "${sys}/sys_cvars.c")

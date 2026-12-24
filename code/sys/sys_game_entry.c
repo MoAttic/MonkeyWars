@@ -1507,6 +1507,7 @@ static int register_plugins(const char *fs_game) {
         return status;
     MoTechPluginInfo game = G_Plugin();
     game_inner = game.api;
+    /* The copy keeps every callback the game owns whole: init, shutdown and reseed. */
     game_api = *game_inner;
     game_api.render = game_render;
     game_api.on_input = game_input;

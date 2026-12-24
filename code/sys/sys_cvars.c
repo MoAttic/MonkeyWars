@@ -98,8 +98,6 @@ static const SysCvarRow table[] = {
     TOGGLE("g_fragTagBug", "0"),
     TOGGLE("g_flyoverRun", "0"),
     TOGGLE("g_skipIntro", "0"),
-    /* The match seed, 0 for none. Not archived, so a seeded run leaves no seed in config.cfg. */
-    {"g_rngSeed", "0", 0, SYS_KIND_RANGE, 0, 2147483647, nullptr},
     {"g_language", "en", ARCHIVE, SYS_KIND_LANGUAGE, 0, 0, nullptr},
     TOGGLE("g_censoredModels", "0"),
     {"g_baseVersion", "", ARCHIVE, SYS_KIND_BASE_VERSION, 0, 0, nullptr},

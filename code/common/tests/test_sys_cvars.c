@@ -2,10 +2,12 @@
 /* The cvar table of the engine: every cvar registers with a default its own validator accepts, a refused value leaves the
  * cvar unchanged, and the threading cvars read back as the settings of the worker pool. */
 #include "motech/cvar.h"
+#include "motech/engine.h"
 #include "qcommon/com_threads.h"
 #include "sys/sys_cvars.h"
 #include "test_check.h"
 
+#include <stdint.h>
 #include <string.h>
 
 /**
@@ -27,6 +29,26 @@ static bool takes(MoTechCvarRegistry *registry, const char *name, const char *va
         return !strcmp(cvar->string, value);
     Test_Check(status == MOTECH_ERR_INVALID && !strcmp(cvar->string, before), "a refused value leaves the cvar as it was");
     return false;
+}
+
+/** The engine owns the seed of the run, and the table leaves its 64 bit range and its refusals as they are. */
+static void check_engine_seed(void) {
+    MoTechEngine *engine = motech_engine_create(nullptr);
+    Test_Check(engine != nullptr, "engine");
+    MoTechCvarRegistry *registry = motech_engine_cvars(engine);
+    const MoTechCvar *seed = motech_cvar_find(registry, MOTECH_CVAR_G_RNGSEED);
+    Test_Check(seed != nullptr && Sys_CvarsRegister(registry) == MOTECH_OK, "the table registers beside the engine seed");
+    Test_Check(motech_cvar_find(registry, MOTECH_CVAR_G_RNGSEED) == seed && !strcmp(seed->string, "0"),
+               "a run has no pinned seed by default");
+    Test_Check(takes(registry, MOTECH_CVAR_G_RNGSEED, "18446744073709551615") &&
+                   motech_engine_rng_seed(engine) == UINT64_MAX,
+               "the seed takes the whole 64 bit range");
+    Test_Check(takes(registry, MOTECH_CVAR_G_RNGSEED, "7") &&
+                   !takes(registry, MOTECH_CVAR_G_RNGSEED, "18446744073709551616") &&
+                   !takes(registry, MOTECH_CVAR_G_RNGSEED, "-1") && !takes(registry, MOTECH_CVAR_G_RNGSEED, "7x") &&
+                   !takes(registry, MOTECH_CVAR_G_RNGSEED, ""),
+               "a seed outside 0 to 18446744073709551615 is refused");
+    motech_engine_destroy(engine);
 }
 
 /**
@@ -86,16 +108,8 @@ int main(void) {
                "a mod name is one folder name");
     Test_Check(takes(registry, SYS_CVAR_HANG_SECONDS, "0") && !takes(registry, SYS_CVAR_HANG_SECONDS, "-1"), "hang seconds");
 
-    int seed = -1;
-    Test_Check(Sys_CvarInt(registry, "g_rngSeed", &seed) == MOTECH_OK && seed == 0, "a match has no seed by default");
-    Test_Check(!(motech_cvar_find(registry, "g_rngSeed")->flags & MOTECH_CVAR_ARCHIVE), "a seed is not saved");
-    Test_Check(takes(registry, "g_rngSeed", "2147483647") && Sys_CvarInt(registry, "g_rngSeed", &seed) == MOTECH_OK &&
-                   seed == 2147483647,
-               "the seed takes the whole positive range");
-    Test_Check(takes(registry, "g_rngSeed", "7") && !takes(registry, "g_rngSeed", "2147483648") &&
-                   !takes(registry, "g_rngSeed", "9999999999") && !takes(registry, "g_rngSeed", "10000000000") &&
-                   !takes(registry, "g_rngSeed", "-1") && !takes(registry, "g_rngSeed", "07"),
-               "a seed outside 0 to 2147483647 is refused");
+    Test_Check(motech_cvar_find(registry, MOTECH_CVAR_G_RNGSEED) == nullptr, "the table does not own the seed of the run");
+    check_engine_seed();
 
     int value = -1;
     Test_Check(Sys_CvarInt(registry, SYS_CVAR_FULLSCREEN, &value) == MOTECH_OK && value == 1, "an integer reads back");

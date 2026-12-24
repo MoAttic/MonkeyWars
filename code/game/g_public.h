@@ -6,6 +6,7 @@
 #define G_PUBLIC_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "motech/engine.h"
 #include "motech/input.h"
@@ -63,6 +64,13 @@ void G_Render(void *self, double alpha);
  * @param event Normalized MoTech input event.
  */
 void G_OnInput(void *self, const MoTechInputEvent *event);
+
+/**
+ * Restarts every random sequence of the game. The engine calls it at boot, on a change of g_rngSeed and on rng_reset.
+ * @param self Opaque GameMod instance pointer.
+ * @param seed Seed of the run.
+ */
+void G_Reseed(void *self, uint64_t seed);
 
 /**
  * Releases all resources held by the MonkeyWars game module.

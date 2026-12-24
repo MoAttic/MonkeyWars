@@ -17,6 +17,7 @@
 #include "motech/fs.h"
 #include "packaging/native/inst_zip.h"
 #include "motech/pack.h"
+#include "qcommon/com_rng.h"
 #include "qcommon/com_threads.h"
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "renderer/r_host.h"
@@ -50,6 +51,41 @@ static int register_plugin(MoTechEngine *engine, const MoTechPluginInfo *info, c
         (void)fprintf(stderr, "conformance: the %s plugin was refused with status %d\n", name, status);
     }
     return status;
+}
+
+/**
+ * Runs the random number contract on its own report, then checks that the reseed hook of the game takes the seed of
+ * the engine and that each fixed tick is one step.
+ * @param engine Booted engine that holds the GameMod.
+ * @return True when the contract holds and the Shared record follows the engine.
+ */
+static bool reseed_reaches_game(MoTechEngine *engine)
+{
+    MoTechConformance report;
+    motech_conformance_init(&report, log_line, nullptr);
+    const int contract = motech_conformance_rng(&report, engine);
+    (void)fprintf(stdout, "conformance: rng passed %u failed %u skipped %u\n", (unsigned)report.passed,
+                  (unsigned)report.failed, (unsigned)report.skipped);
+    if (contract != MOTECH_OK) {
+        (void)fprintf(stderr, "conformance: first rng failure: %s\n", report.first_failure);
+        return false;
+    }
+    uint8_t bytes[COM_RNG_SNAPSHOT_BYTES] = {0};
+    if (motech_engine_reset_rng(engine) != MOTECH_OK || Com_RngSharedWrite(bytes) != MOTECH_OK) {
+        (void)fprintf(stderr, "conformance: the game was not reseeded\n");
+        return false;
+    }
+    uint64_t seed = 0;
+    for (size_t i = 0; i < sizeof seed; ++i) {
+        seed |= (uint64_t)bytes[i] << (8 * i);
+    }
+    const int ticks = motech_engine_advance(engine, 2.0 * motech_engine_fixed_dt(engine));
+    if (seed != motech_engine_rng_seed(engine) || ticks < 1 || Com_RngSharedStep() != (uint64_t)ticks) {
+        (void)fprintf(stderr, "conformance: the shared record does not follow the engine seed and its ticks\n");
+        return false;
+    }
+    (void)fprintf(stdout, "conformance: the shared record follows the engine seed and its ticks\n");
+    return true;
 }
 
 /** Shape of the pack table tree a world section holds: each table has this many entries and the tree is this deep, so
@@ -487,6 +523,10 @@ int main(int argc, char **argv)
             (void)fprintf(stderr, "conformance: first failure: %s\n", report.first_failure);
         } else {
             result = 0;
+        }
+        /* Always runs, so a failure in another area never hides the state of the random contract. */
+        if (!reseed_reaches_game(engine)) {
+            result = 1;
         }
         motech_engine_shutdown(engine);
     }

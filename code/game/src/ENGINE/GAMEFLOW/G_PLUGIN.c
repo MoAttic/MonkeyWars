@@ -1,5 +1,5 @@
 /**
- * @module MonkeyWars GameMod plugin: the MoTechGameModApi table and its five callbacks.
+ * @module MonkeyWars GameMod plugin: the MoTechGameModApi table and its six callbacks.
  *
  * G_Tick runs one retrace of the cartridge synchronously on the simulation thread and, every second retrace, builds a
  * cartridge frame and records it through R_FrameBegin and the R_Hud passes. G_Render presents on every render call: it
@@ -20,6 +20,7 @@
 #include "motech/interp.h"
 #include "motech/plugin.h"
 #include "motech/status.h"
+#include "qcommon/com_rng.h"
 #include "renderer/r_plugin.h"
 
 #include "COMMON/FRAMETIMING_RATE.H"
@@ -54,6 +55,7 @@ static const MoTechGameModApi s_api = {
     .tick = G_Tick,
     .render = G_Render,
     .on_input = G_OnInput,
+    .reseed = G_Reseed,
 };
 
 void G_Fatal(const char *format, ...) {
@@ -108,6 +110,7 @@ int G_Init(void *self, const MoTechHost *host) {
 
 void G_Tick(void *self, double fixed_dt) {
     GameModule *module = self;
+    Com_RngSharedAdvance();
     module->fixedDt = fixed_dt;
     module->retraceSpan = Game_TickRetraceSpan(fixed_dt);
     const uint32_t retraces = Game_TickRetraces(fixed_dt, &module->retraceCarry);
@@ -176,6 +179,11 @@ void G_OnInput(void *self, const MoTechInputEvent *event) {
         G_Fatal("an input event reached the game with %s", event == NULL ? "no event" : "no input map");
     }
     motech_input_handle_event(map, event);
+}
+
+void G_Reseed(void *self, uint64_t seed) {
+    (void)self;
+    Com_RngReseed(seed);
 }
 
 void G_Shutdown(void *self) {

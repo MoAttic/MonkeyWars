@@ -50,6 +50,9 @@ int main(void)
         Test_Check(Graphu64_NextRandomValue() == second[i], "the second generator repeats");
     }
 
+    Match_SeedGame(SEED + (UINT64_C(1) << 32));
+    Test_Check(Graphu64_NextRandom() != first[0], "the high half of a seed counts");
+
     g_primaryRandomSeed = 0x1234;
     g_secondaryRandomSeed = 0x5678u;
     Match_SeedGame(0);

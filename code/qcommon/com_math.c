@@ -151,16 +151,6 @@ float Com_Acos(float cosine) {
     }
     return cosine < 0 ? 3.1415927410125732f - angle : angle;
 }
-uint32_t Com_RandomNext(Com_Random *random) {
-    random->state = random->state * UINT32_C(0xa84a5b53) + UINT32_C(0x58348c2d);
-    return ((random->state << 16) | (random->state >> 16)) & UINT32_C(0x7fffffff);
-}
-float Com_RandomRange(Com_Random *random, float first, float second) {
-    uint32_t rotated = Com_RandomNext(random);
-    /* Original scale bits 0x38d1bc76 at us-rev1 0x800c9a88. */
-    float fraction = (float)(rotated % 10000) * 0x1.a378ecp-14f;
-    return fraction * first + (1.0f - fraction) * second;
-}
 
 void Com_Mat4Bounds(Com_Bounds *out, const Com_Mat4 *matrix, const Com_Bounds *bounds) {
     const float low[3] = {bounds->min.x, bounds->min.y, bounds->min.z};
@@ -180,9 +170,4 @@ void Com_Mat4Bounds(Com_Bounds *out, const Com_Mat4 *matrix, const Com_Bounds *b
         }
     }
     *out = (Com_Bounds){{minimum[0], minimum[1], minimum[2]}, {maximum[0], maximum[1], maximum[2]}};
-}
-
-uint32_t Com_LibraryRandomNext(Com_Random *random) {
-    random->state = random->state * UINT32_C(0x343fd) + UINT32_C(0x269ec3);
-    return (random->state >> 16) & UINT32_C(0x7fff);
 }

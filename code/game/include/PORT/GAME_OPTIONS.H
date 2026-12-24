@@ -4,8 +4,10 @@
  * @module Reads of the player options the game acts on. Every option is an engine cvar registered by Sys_CvarsRegister.
  */
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "motech/engine.h"
+#include "motech/rng.h"
 #include "motech/status.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
@@ -22,6 +24,19 @@ static inline int G_OptionInt(const char *name) {
         G_Fatal("the option cvar %s is not registered", name);
     }
     return value;
+}
+
+/**
+ * Reads the seed the player pinned, the g_rngSeed cvar of the engine in its whole 64 bit range.
+ * @return The seed, or 0 when the run has no pinned seed.
+ */
+static inline uint64_t G_PinnedSeed(void) {
+    const MoTechCvar *cvar = motech_cvar_find(motech_engine_cvars(Sys_Engine()), MOTECH_CVAR_G_RNGSEED);
+    uint64_t seed = 0;
+    if (!cvar || motech_rng_parse_seed(cvar->string, &seed) != MOTECH_OK) {
+        G_Fatal("the seed cvar %s holds no seed", MOTECH_CVAR_G_RNGSEED);
+    }
+    return seed;
 }
 
 static inline bool G_OptionToggle(const char *name) {

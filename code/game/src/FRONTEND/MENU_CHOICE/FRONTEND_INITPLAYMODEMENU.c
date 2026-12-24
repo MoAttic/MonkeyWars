@@ -107,7 +107,7 @@ void Frontend_StartQuickmatchPlayers(int humans) {
     CL_QuickMatchSetup setup;
 
     CL_QuickMatch_SetCharacterData(quickmatch_character_is_melee_only);
-    Match_SeedQuickmatch(G_OptionInt("g_rngSeed"));
+    Match_SeedQuickmatch(G_PinnedSeed());
     if (!CL_QuickMatch_Roll(&setup, quickmatch_arena_count)) {
         return;
     }
@@ -130,7 +130,7 @@ int Frontend_ShuffleQuickmatch(void) {
     int humans;
 
     CL_QuickMatch_SetCharacterData(quickmatch_character_is_melee_only);
-    Match_SeedQuickmatch(G_OptionInt("g_rngSeed"));
+    Match_SeedQuickmatch(G_PinnedSeed());
     if (!CL_QuickMatch_Shuffle(&setup, quickmatch_arena_count, &humans)) {
         return 0;
     }
@@ -252,7 +252,7 @@ int Frontend_RunRunnerRequest(int owner) {
     if (!Runner_TakeMatch(owner, &match)) {
         return 0;
     }
-    Match_SeedGame(G_OptionInt("g_rngSeed"));
+    Match_SeedGame(G_PinnedSeed());
     if (match.start == RUNNER_ATTRACT) {
         Random_SetupRunnerTeams(&match, &seated);
         Runner_NoteMatch(&seated);

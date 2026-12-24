@@ -2,6 +2,7 @@
 #include "qcommon/com_math.h"
 #include "test_check.h"
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -59,18 +60,6 @@ int main(void) {
     float midpoint = 0x1.304c14p-7f; /* Actual original oracle midpoint counterexample. */
     Test_Check(Com_Acos(midpoint) != acosf(midpoint),
                "sample interpolation is not a libc shortcut");
-    Com_Random random = {0};
-    const uint32_t states[] = {UINT32_C(0x58348c2d), UINT32_C(0xac13fdc4), UINT32_C(0x388c7eb9)};
-    for (size_t i = 0; i < 3; ++i) {
-        Test_Check(Com_RandomRange(&random, -0.0f, 0.0f) == 0 && random.state == states[i],
-                   "zero-amplitude RNG still advances original stream");
-    }
-    /* us-rev1 0x80274B00, probe 20261018T034531720389Z.
-     * The former 0.0001f scale produced 0x3fcb9ce3 instead. */
-    random.state = UINT32_C(0x12345678);
-    Test_Check(bits(Com_RandomRange(&random, -3.25f, 7.5f)) == UINT32_C(0x3fcb8983),
-               "original nonzero random-range result bits");
-    Test_Check(random.state == UINT32_C(0x98993d15), "original random-range state");
     puts("math: original numeric oracles, composition and native depth passed");
     return 0;
 }

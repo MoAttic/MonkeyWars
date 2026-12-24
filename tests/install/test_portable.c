@@ -5,6 +5,7 @@
 #include "../test_check.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_portable.h"
+#include <ftw.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -32,10 +33,17 @@ static const char *fresh(const char *name) {
     return dir;
 }
 
+static int remove_entry(const char *entry, const struct stat *st, int flag, struct FTW *ftw) {
+    (void)st, (void)flag, (void)ftw;
+    return remove(entry);
+}
+
 int main(int argc, char **argv) {
     Test_Check(argc == 2, "usage: test_portable WORK_DIR");
     Test_Check(snprintf(root, sizeof root, "%s", argv[1]) < (int)sizeof root, "work dir fits");
-    (void)mkdir(root, 0755);
+    /* Every program folder below is made new, so what an earlier run left goes first. */
+    Test_Check(access(root, F_OK) != 0 || nftw(root, remove_entry, 16, FTW_DEPTH | FTW_PHYS) == 0, "empty the work directory");
+    Test_Check(!mkdir(root, 0755), "work directory");
     char rom[INST_PATH];
     char user[INST_PATH];
 

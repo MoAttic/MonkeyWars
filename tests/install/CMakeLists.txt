@@ -37,9 +37,8 @@ add_executable(test_portable test_portable.c)
 target_link_libraries(test_portable PRIVATE rage_install)
 rw_warnings(test_portable)
 add_test(NAME install_portable COMMAND test_portable "${CMAKE_CURRENT_BINARY_DIR}/portable")
-add_test(NAME install_portable_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${CMAKE_CURRENT_BINARY_DIR}/portable")
-set_tests_properties(install_portable_clean PROPERTIES LABELS "install;unit" FIXTURES_SETUP install_portable_work)
-set_tests_properties(install_portable PROPERTIES LABELS "install;unit" TIMEOUT 60 FIXTURES_REQUIRED install_portable_work)
+# The test empties its own work folder, so it needs no other test before it and passes on every repeat.
+set_tests_properties(install_portable PROPERTIES LABELS "install;unit" TIMEOUT 60)
 # Pack_Mount over a generated user tree: base and a mod mount into the MoTech VFS, a mod PNG override wins, the
 # validator names a damaged file, the mod list and the ROM zip reader refuse what they must.
 add_executable(test_pack_mount test_pack_mount.c

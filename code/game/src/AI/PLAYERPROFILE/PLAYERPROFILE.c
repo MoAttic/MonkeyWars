@@ -169,6 +169,15 @@ void Player_InitializeProfileSlot(s32 profileSlot) {
     Capture_SeedProfile(profileSlot, entry);
 }
 
+/**
+ * Gives the four local profiles what a new player holds, with no player seated. The game boot calls it once.
+ */
+void Player_InitializeProfiles(void) {
+    for (s32 i = 0; i < (s32)(sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0]); i++) {
+        Player_InitializeProfile(&g_localPlayerProfiles[i]);
+    }
+}
+
 void Player_SetProfileValue14(void *profileStorage, unsigned char value) {
     ((Profile *)profileStorage)->bonus2 = value;
 }

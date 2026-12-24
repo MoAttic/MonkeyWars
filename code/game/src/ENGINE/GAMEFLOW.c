@@ -77,6 +77,7 @@ extern struct RenderBufferResources g_renderResourceRecord; /* the render buffer
 extern void Pools_ResetPlayers(void *players);
 extern void Player_ResetMenuPool(void *menu);
 extern void CCollision_Initialize(void);
+extern void Player_InitializeProfiles(void);
 extern s32 Defs_ReadResourceWord(s32 size);
 extern void Scene_LoadSceneResources(Shared_World *world, s32 resource);
 extern s16 Ovlgame_InitializeControllerSession(void);
@@ -200,6 +201,7 @@ void Game_Boot(GameSession *session) {
     }
     Pools_ResetPlayers(session->players);
     Player_ResetMenuPool(session->menu);
+    Player_InitializeProfiles();
     CCollision_Initialize();
     session->resource = Defs_ReadResourceWord(24) & 0x3FFFFFFF;
     Pools_ResetActorPools(session->players, 0);

@@ -15,6 +15,7 @@
 #include "stddef.h"
 #include "ACHIEVE/ACHIEVE.H"
 #include "COMMON/PLAYERPROFILES.H"
+#include "COMMON/VECTOR4F.H"
 
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern void Defs_SetBitValue(u8 *, s32, s32);
@@ -360,35 +361,26 @@ s32 Achieve_CountEarnedAchievements(s32 index) {
     return count;
 }
 
-void Achieve_ApplyProfileWeaponUnlocks(WeaponUnlockPlayerView *player) {
-    s32 item;
-    s32 unlockAvailable;
-    s32 i;
-    WeaponUnlockProfileView *profile;
-    Model *model;
-    s32 profileByteOffset;
-    profile = ((WeaponUnlockProfileView *)(player->profile));
-#line 367
-    if (profile->locked != 1) {
-        i = 0;
-        if (profile->present != 0) {
-            model = ((Model *)(player->model));
-#line 371
-            profileByteOffset = profile->profileIndex * 400;
-                        do {
-                item = model->slots[i];
-                if (item >= 1219) {
-                    item = item - 1219;
-                    unlockAvailable = Player_HasProfileUnlockFlag(profileByteOffset + g_localPlayerProfiles->name, item);
-                    if (unlockAvailable == 1) {
-                        player->slots[item].available = unlockAvailable;
-                        player->slots[item].slot = i;
-                    }
-                }
-                i += 1;
-            } while (i < 8);
+/** Resource id of weapon 0. A model names its weapons by resource id. */
+enum { ACHIEVE_WEAPON_BASE = 1219 };
+
+/**
+ * Gives a one player trial's human the weapons of the character that the player's profile unlocked, each in its slot.
+ * @param player Player with a definition and a settings record. A bot and an empty seat are left as they are.
+ */
+void Achieve_ApplyProfileWeaponUnlocks(SharedPlayer *player) {
+    const Shared_PlayerSettingsRecord *settings = player->record;
+
+    if (settings->locked == 1 || settings->enabled == 0) {
+        return;
+    }
+    const Model *model = player->actor.definition;
+    u8 *profile = (u8 *)&g_localPlayerProfiles[settings->slot];
+    for (s32 i = 0; i < (s32)(sizeof model->slots / sizeof model->slots[0]); i++) {
+        const s32 weapon = model->slots[i] - ACHIEVE_WEAPON_BASE;
+        if (weapon >= 0 && Player_HasProfileUnlockFlag(profile, weapon) == 1) {
+            player->slots[weapon].kind = 1;
+            player->slots[weapon].category = (s8)i;
         }
     }
 }
-
-

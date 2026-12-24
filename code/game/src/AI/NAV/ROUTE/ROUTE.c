@@ -45,51 +45,31 @@ found:
     Portal_SearchPath(graph, node);
 }
 
-void Route_ReconstructSearchPath(char *owner, s32 *output, s32 count) {
+/** Write the first count nodes of the route the last search found, nearest first and without the start node. A search
+ * that started on its goal gives that one node. A search that reached no goal leaves every entry at -1. */
+void Route_ReconstructSearchPath(void *cNavData, s32 *output, s32 count) {
+    const CNavData *graph = cNavData;
+    const NavigationSearchNode *node = graph->nodes;
     s32 i;
-    s32 done;
-    s32 value;
-    NavigationSearchNode *node;
 
     for (i = 0; i < count; i++) {
         output[i] = -1;
     }
-
-    node = ((NavigationSearchNode *)(((CNavData *)owner)->nodes));
-#line 57
-    value = ((CNavData *)owner)->result;
-    done = 0;
-    if (node == 0) {
-        goto not_found;
+    while (node != 0 && node->key != graph->result) {
+        node = node->next;
     }
-    do {
-        if (node->key == value) {
-            owner = (char *)node;
-            goto found;
-        }
-        node = ((NavigationSearchNode *)(node->next));
-#line 68
-    } while (node != 0);
-not_found:
-    owner = 0;
-found:
-    if (((uintptr_t)(((NavigationSearchNode *)owner)->parent))== 0) {
-#line 73
-        output[0] = ((NavigationSearchNode *)owner)->key;
+    if (node == 0) {
         return;
     }
-
-    while (done == 0) {
+    if (node->parent == 0) {
+        output[0] = node->key;
+        return;
+    }
+    for (; node->parent != 0; node = node->parent) {
         for (i = count - 1; i > 0; i--) {
             output[i] = output[i - 1];
         }
-        output[0] = ((NavigationSearchNode *)owner)->key;
-        owner = ((char *)(((NavigationSearchNode *)owner)->parent));
-#line 83
-        if (((uintptr_t)(((NavigationSearchNode *)owner)->parent))== 0) {
-#line 84
-            done = 1;
-        }
+        output[0] = node->key;
     }
 }
 

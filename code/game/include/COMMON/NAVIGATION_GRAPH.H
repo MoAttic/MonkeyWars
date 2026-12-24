@@ -7,7 +7,7 @@
 
 struct LevelActor;
 
-typedef struct NavigationBuffer { s32 stride; s32 reserved; u8 data[1]; } NavigationBuffer;
+typedef struct NavigationBuffer { s32 stride; s32 count; u8 data[1]; } NavigationBuffer;
 
 /* The ROM attribute word holds flags in its high half and the object id in its low half; guest memory keeps it as one
    numeric word, read through the helpers below. */
@@ -61,6 +61,8 @@ typedef struct CNavData_t {
 
 /* Resource tables store records with a runtime stride. */
 static __inline__ void *navigationRecord(NavigationBuffer *table, s32 index) { return table->data + index * table->stride; }
+/* The number of records in a table, 0 for a level without that section. The first word is the stride, not the count. */
+static __inline__ s32 navigation_record_count(const NavigationBuffer *table) { return table != 0 ? table->count : 0; }
 /* The point's flags and object id read as the one ROM attribute word (tests that span both halves). */
 static __inline__ u32 navigation_attributes(const NavigationPoint *point) {
     return point->attributes;

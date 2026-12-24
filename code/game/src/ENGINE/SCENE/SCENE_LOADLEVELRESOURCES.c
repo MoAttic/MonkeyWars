@@ -281,9 +281,9 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     void *unusedPointer8;
     void *unusedPointer9;
     struct ScreenMessageOwner *group;
-    s32 *navigationPoints;
-    s32 *navigationLinks;
-    s32 *navigationVision;
+    NavigationBuffer *navigationPoints;
+    NavigationBuffer *navigationLinks;
+    NavigationBuffer *navigationVision;
 
     void *levelActor;
     struct ScenePlayerResourceView *scene_actor_ptr;
@@ -535,12 +535,12 @@ scene_size_done:
         (((world->resources.navPointsResourceHandle)) = (navigationPointsHandle));
         navigationPoints = *(void **)navigationPointsHandle;
         (((g_navigationGraph.points)) = (void *)(((uintptr_t)(*(void **)navigationPointsHandle))));
-        (g_navigationGraph.m_nNavNodes) = navigationPoints != 0 ? *navigationPoints : 0;
+        (g_navigationGraph.m_nNavNodes) = navigation_record_count(navigationPoints);
         navigationLinksHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_LINKS, table, &CResource_UnpackRequest, &g_navigationLinksResourceName);
         (((world->resources.navLinksResourceHandle)) = (navigationLinksHandle));
         navigationLinks = *(void **)navigationLinksHandle;
         (((g_navigationGraph.m_pusNavLinks)) = (void *)(((uintptr_t)(*(void **)navigationLinksHandle))));
-        (g_navigationGraph.m_nNavLinks) = navigationLinks != 0 ? *navigationLinks : 0;
+        (g_navigationGraph.m_nNavLinks) = navigation_record_count(navigationLinks);
         List_InitializeIntrusive(&g_navigationGraph.searchNodes, offsetof(NavigationSearchNode, previous), offsetof(NavigationSearchNode, next));
         navigationPointCount = (g_navigationGraph.m_nNavNodes);
         if (navigationPointCount > 0) {
@@ -561,7 +561,7 @@ scene_size_done:
     (((world->resources.navVisionResourceHandle)) = (navigationVisionHandle));
     navigationVision = *(void **)navigationVisionHandle;
     (((g_navigationGraph.links)) = (void *)(((uintptr_t)(*(void **)navigationVisionHandle))));
-    (g_navigationGraph.visionCount) = navigationVision != 0 ? *navigationVision : 0;
+    (g_navigationGraph.visionCount) = navigation_record_count(navigationVision);
     skyLayersHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_SKY_LAYERS, table, &CResource_UnpackRequest, &s_skyLayersText);
 #line 519
     (((world->resources.skyLayersResourceHandle)) = (skyLayersHandle));

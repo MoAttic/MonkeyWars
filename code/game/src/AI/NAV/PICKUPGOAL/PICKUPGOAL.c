@@ -17,7 +17,8 @@
    otherwise it resets the controller, runs the pending release passes flagged at 0x2F4, 0x2F8 and
    0x2FC, rebuilds through Nav_SetPickupGoalWeights, loads the request, clears the controller's link word,
    reselects the active entry, copies the four link words from 0x14 and records the request as
-   committed. Always returns 1. Written from its own assembly with early returns. */
+   committed. A request no link leads to is dropped: the route stays empty and nothing is committed, and a
+   roaming controller stands down on its current node so its next think picks another goal. Always returns 1. */
 
 extern CNavData g_navigationGraph; /* the navigation graph header (NAVIGATION_GRAPH.H) */
 extern s32 Portal_FindLinkIndex(CNavData *, s32, s32);
@@ -72,11 +73,18 @@ s32 Nav_RebuildRequestedGoalRoute(void *controller) {
     Nav_SetPickupGoalWeights(controller);
     Route_ClearGoalList(base);
     Nav_AddGoalNode(base, ((AiController *)controller)->mode);
-    g_navigationGraph.result = -1;
     Route_SearchPathByKey(base, ((AiController *)controller)->current);
     Route_ReconstructSearchPath(base, &((AiController *)controller)->queue[0], 4);
     ((AiController *)controller)->node1BC = 0;
     ((AiController *)controller)->word1C0 = -1;
+    if (g_navigationGraph.result == -1) {
+        ((AiController *)controller)->routeGoal = -1;
+        if (((AiController *)controller)->goal == requested) {
+            ((AiController *)controller)->goal = current;
+            ((AiController *)controller)->mode = current;
+        }
+        return 1;
+    }
     ((AiController *)controller)->routeGoal = ((AiController *)controller)->mode;
     return 1;
 }

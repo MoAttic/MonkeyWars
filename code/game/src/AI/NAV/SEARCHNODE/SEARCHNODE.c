@@ -6,7 +6,8 @@
 #include "TYPES.H"
 #include "AI/NAV/SEARCH_NODE_STATE.H"
 
-/* A goal is both an entry in the graph and a flag on its search node. */
+/* A goal is both an entry in the graph and a flag on its search node. The list holds 64 goals, and a level with more
+ * candidate nodes than that searches for the first 64, as the cartridge does. */
 void Nav_AddGoalNode(CNavData *graph, int id) {
     for (int i = 0; i < 64; ++i) {
         if (graph->m_nGoalList[i] != -1) continue;
@@ -19,7 +20,6 @@ void Nav_AddGoalNode(CNavData *graph, int id) {
         }
         abort();
     }
-    abort();
 }
 
 int Nav_OpenSearchNode(void *navigationSearchNode) {

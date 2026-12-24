@@ -504,7 +504,8 @@ static inline NavigationSearchNode *navFindNode(CNavData *graph, s32 key) {
     return 0;
 }
 /* A* search from start over the link graph: repeatedly closes the open node with the lowest total, stores its
- * key in graph->result once it is a goal, otherwise relaxes the cost of every node it links to. */
+ * key in graph->result once it is a goal, otherwise relaxes the cost of every node it links to. The result is -1 when
+ * there is no start node or no goal can be reached from it. */
 void Portal_SearchPath(CNavData *graph, NavigationSearchNode *start) {
     s32 neighbors[64];
     s32 portals[64];
@@ -529,6 +530,10 @@ void Portal_SearchPath(CNavData *graph, NavigationSearchNode *start) {
     f32 minimum;
     NavigationSearchNode *next;
 
+    graph->result = -1;
+    if (start == 0) {
+        return;
+    }
     start->cost = 0.0f;
     initialEstimate = Portal_EstimateGoalDistance(graph, start);
     start->estimate = initialEstimate;

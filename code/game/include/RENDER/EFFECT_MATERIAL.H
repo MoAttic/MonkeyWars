@@ -14,7 +14,7 @@
  * @param wrapT Wrap bits of t, 1 mirror, 2 clamp, 0 repeat.
  * @param width Receives the image width in texels.
  * @param height Receives the image height in texels.
- * @return The material handle, never 0.
+ * @return The material handle. Any number is a valid handle, 0 too.
  */
 uint32_t Effect_MaterialTexture(uint64_t frame_key, uint64_t palette_key, unsigned int wrapS, unsigned int wrapT,
                                 uint32_t *width, uint32_t *height);
@@ -24,8 +24,14 @@ uint32_t Effect_MaterialTexture(uint64_t frame_key, uint64_t palette_key, unsign
  * @param texels Intensity bytes, row 0 on top.
  * @param width Width in texels.
  * @param height Height in texels.
- * @return The material handle, never 0.
+ * @return The material handle. Any number is a valid handle, 0 too.
  */
 uint32_t Effect_MaterialIntensity(const uint8_t *texels, uint32_t width, uint32_t height);
+
+/**
+ * Registers the material of an effect with no texture, which shows its vertex colours alone.
+ * @return The material handle. Any number is a valid handle, 0 too.
+ */
+uint32_t Effect_MaterialUntextured(void);
 
 #endif

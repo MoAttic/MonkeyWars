@@ -54,6 +54,7 @@ static void BeginParticleQuads(u32 red, u32 green, u32 blue, u32 alpha) {
     Effect_Begin();
     Effect_SetIntensity((const uint8_t *)&g_materialIntensityMaskTexture, 16, 16);
     Effect_SetBlend(R_BLEND_ALPHA);
+    Effect_SetMix(R_MIX_MASK);
     Effect_SetUvScale(0x8000u, 0x8000u);
     Effect_SetPrim(red, green, blue, alpha);
 }

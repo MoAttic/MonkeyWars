@@ -56,6 +56,7 @@ enum { PACK_IMAGE_PATH_BYTES = 128 };
  * images holds the pack path of every variation of the texture, image_count of them, null for an untextured material.
  * A draw asks for one by number (R_ModelState variation), so one wall model is stone in one arena and metal in another.
  * The first is the glTF base color image. frame_ticks is how many game frames each image shows when a draw cycles them.
+ * prim and env are the two colours of the material in the cartridge. The part flags say how the draw mixes them.
  * blend_mode is the importer's own blend selector from the material extras, 0 when the extras name none.
  */
 typedef struct R_MaterialDef {
@@ -69,6 +70,8 @@ typedef struct R_MaterialDef {
     float alpha_cutoff;
     uint32_t blend_mode;
     uint32_t cull_mode;
+    uint8_t prim[4];
+    uint8_t env[4];
 } R_MaterialDef;
 
 /** The lit slot of a vertex the game does not light. */
@@ -77,7 +80,10 @@ typedef struct R_MaterialDef {
 /** Part flag bits that choose the shading. A part with neither is lit by the light record of its draw. */
 enum {
     PACK_PART_UNSHADED = 0x02, /* the combiner has no shade term, nothing lights the vertices */
-    PACK_PART_CPU_LIT = 0x40   /* the game lights the vertices from the light volumes and the baked light */
+    PACK_PART_CPU_LIT = 0x40,  /* the game lights the vertices from the light volumes and the baked light */
+    PACK_PART_FADES = 0x100,   /* the prim alpha fades the part, and at zero the part is not drawn */
+    PACK_PART_DUOTONE = 0x400, /* the texel runs from the env colour to the prim colour */
+    PACK_PART_SIGNAL = 0x8000  /* the monochrome view draws the part in one bright colour with no texture */
 };
 
 /**

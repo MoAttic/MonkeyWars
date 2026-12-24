@@ -4,8 +4,8 @@
  * @module Effect draws: particles, ribbons, markers and masks submitted through R_RibbonDraw.
  *
  * One effect state lives on the simulation thread. A caller sets blend, depth, colours, matrix and texture, then
- * draws vertex records. The state maps onto R_ModelState: blend, zbuffer, prim, env and owner. No combine mode, no
- * render word and no display list exists. Vertices become final normalized float UVs here, never in the renderer.
+ * draws vertex records. The state maps onto R_ModelState: blend, zbuffer, mix, prim, env and owner. No render word and
+ * no display list exists. Vertices become final normalized float UVs here, never in the renderer.
  *
  * A vertex record is 16 bytes in host order: x, y, z as int16, a flag word, s and t as int16 in s10.5, then
  * red, green, blue and alpha bytes.
@@ -15,13 +15,10 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-#include "renderer/r_public.h"
+#include "renderer/r_model.h"
 
 /** Bytes of one vertex record the effect draws read. */
 #define EFFECT_VERTEX_BYTES 16u
-
-/** Material handle of an untextured effect. */
-#define EFFECT_MATERIAL_NONE 0u
 
 /**
  * Binds one frame of a texture resource as the effect texture.
@@ -47,7 +44,7 @@ void Textload_BindMaterialFrame(void *resource, unsigned int frame, unsigned int
                                 unsigned int scaleT, unsigned int wrapS, unsigned int wrapT);
 
 /**
- * Resets the effect state: no blend, depth tested, white prim, white env, no texture, identity matrix.
+ * Resets the effect state: no blend, depth tested, white prim, white env, R_MIX_MODULATE, no texture, identity matrix.
  */
 void Effect_Begin(void);
 
@@ -64,7 +61,13 @@ void Effect_SetBlend(R_BlendMode blend);
 void Effect_SetZbuffer(bool on);
 
 /**
- * Sets the primitive colour. Draws that do not use vertex colours paint with it.
+ * Sets how the following draws mix the texel, the vertex colour and the two colours.
+ * @param mix One of the R_ColorMix values.
+ */
+void Effect_SetMix(R_ColorMix mix);
+
+/**
+ * Sets the primitive colour the mix reads.
  * @param r Red byte.
  * @param g Green byte.
  * @param b Blue byte.
@@ -73,7 +76,7 @@ void Effect_SetZbuffer(bool on);
 void Effect_SetPrim(unsigned int r, unsigned int g, unsigned int b, unsigned int a);
 
 /**
- * Sets the environment colour passed to the renderer with each draw.
+ * Sets the environment colour, the dark end of the duotone mixes.
  * @param r Red byte.
  * @param g Green byte.
  * @param b Blue byte.
@@ -83,7 +86,7 @@ void Effect_SetEnv(unsigned int r, unsigned int g, unsigned int b, unsigned int 
 
 /**
  * Chooses where vertex colour comes from.
- * @param vertex True to paint with each vertex record's colour, false to paint with the primitive colour.
+ * @param vertex True to shade with each vertex record's colour, false to shade with white.
  */
 void Effect_SetVertexColor(bool vertex);
 

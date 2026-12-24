@@ -18,6 +18,13 @@
 typedef struct MoTechVfs MoTechVfs;
 struct Pack_Model;
 struct LitModel;
+struct GeometryLook;
+
+/**
+ * The texture variation of a draw that flickers: the images of a material step by the game clock as in
+ * R_VARIATION_CYCLE, counted in one byte, and the first frame of every step shows a random image.
+ */
+enum { GEOMETRY_VARIATION_FLICKER = -2 };
 
 /** Magic word that starts a model block held in a cache resource. */
 #define GEOMETRY_MODEL_BLOCK_MAGIC 0x4D444C4Bu
@@ -33,9 +40,8 @@ typedef struct GeometryDraw {
     bool bones;             /* true when matrix is the array of bone records the model selects from */
     const uint8_t *lights;  /* light record: ambient bytes at 0, diffuse bytes at +8, signed direction bytes at +16, or null */
     struct LitModel *lit;   /* light of the placed model for the vertices the game lights, or null */
-    int32_t variation;      /* texture variation of every material, as R_ModelState takes it */
-    uint8_t prim[4];        /* primitive colour */
-    uint8_t env[4];         /* environment colour */
+    int32_t variation;      /* texture variation: from 0 up, R_VARIATION_CYCLE or GEOMETRY_VARIATION_FLICKER */
+    const struct GeometryLook *look; /* one look for every part, or null to give each part the look of its material */
     R_BlendMode blend;      /* blend of the part */
     bool blend_forced;      /* true to use blend, false to take it from the part flags */
     bool zbuffer;           /* depth test */

@@ -343,6 +343,27 @@ static int read_variations(const Com_Json *material, const char *base, R_Materia
 }
 
 /**
+ * Reads one colour of a material, four bytes. A pack from before the material colours has none, and its two colour
+ * textures would all draw grey, so it is refused.
+ * @param material The glTF material object.
+ * @param key The member of its extras.
+ * @param out Receives red, green, blue and alpha.
+ * @return true when the member holds four numbers from 0 to 255.
+ */
+static bool read_color(const Com_Json *material, const char *key, uint8_t out[4])
+{
+    const Com_Json *list = Com_JsonMember(Com_JsonMember(material, "extras"), key);
+    if (!Com_JsonIsArray(list) || Com_JsonSize(list) != 4) return false;
+    for (size_t i = 0; i < 4; ++i) {
+        const Com_Json *channel = Com_JsonAt(list, i);
+        const double value = Com_JsonIsNumber(channel) ? Com_JsonGetNumber(channel) : -1.0;
+        if (!(value >= 0.0 && value <= 255.0) || value != (double)(uint8_t)value) return false;
+        out[i] = (uint8_t)value;
+    }
+    return true;
+}
+
+/**
  * Reads the images and the sampler of a material.
  * @param doc The glTF document.
  * @param material The glTF material object.
@@ -398,7 +419,9 @@ static int read_materials(const Com_Json *doc, Pack_Model *model)
         def->filter = PACK_FILTER_LINEAR;
         def->alpha_mode = PACK_ALPHA_OPAQUE;
         def->alpha_cutoff = 0.5f;
-        if (!Com_JsonIsObject(material)) return MOTECH_ERR_FORMAT;
+        if (!Com_JsonIsObject(material) || !read_color(material, "prim", def->prim) ||
+            !read_color(material, "env", def->env))
+            return MOTECH_ERR_FORMAT;
         const int status = read_material_image(doc, material, def);
         if (status != MOTECH_OK) return status;
         if (Com_JsonContains(material, "alphaMode")) {

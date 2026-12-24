@@ -17,28 +17,31 @@
 #include "RENDER/NATIVE_EFFECT.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 
-/** Part filter of the tint and blend draws: only the parts whose mode bits are all set. */
+/** Part filter of the tint draw: only the parts whose mode bits are all set. */
 static bool blend_parts(uint32_t mode, uint32_t part, void *context) {
     (void)part;
     (void)context;
     return (mode & GEOMETRY_PART_MODE_MASK) == GEOMETRY_PART_MODE_MASK;
 }
 
+/** The texture variations the tint draw runs through. */
+enum { TINT_VARIATIONS = 18 };
+
 /**
- * Draws the blend parts of a model resource in one tint colour with the fill set to the third mode.
+ * Draws the blend parts of a model resource tinted toward one colour by its alpha, one texture variation past the one the
+ * body wears.
  */
 void Geometry_DrawTintedModelParts(void **resource, void *unused, void *matrix, s32 segment, void *lights, void *textures, s32 variation, u8 r, u8 g, u8 b, u8 a) {
-    const uint8_t prim[4] = {0, 0, 0, a};
     f32 *tint;
-    g_menuModelFillEnabled = 3;
+    g_menuModelFillEnabled = GEOMETRY_FILL_TINT;
     tint = g_menuModelFillColor;
     tint[0] = r;
     tint[1] = g;
     tint[2] = b;
     tint[3] = a;
     Cache_MarkResourceInUse(0, (struct CacheResourceNode *)resource);
-    Geometry_DrawResourceParts(resource, matrix, segment, lights, variation, prim, 0, blend_parts, 0);
-    g_menuModelFillEnabled = 0;
+    Geometry_DrawResourceParts(resource, matrix, segment, lights, (variation + 1) % TINT_VARIATIONS, 0, blend_parts, 0);
+    g_menuModelFillEnabled = GEOMETRY_FILL_OFF;
 }
 extern void Geometry_ExpandModelCommands(uintptr_t unused, struct CacheResourceBlockView **res, s32 extra, s32 sentinel);
 
@@ -122,7 +125,7 @@ void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void
         return;
     GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .lights = lights, .lit = lit,
                          .variation = variation, .owner = 0};
-    Geometry_LookCurrent(&draw, 0, 0);
+    Geometry_BlendCurrent(&draw);
     for (int sweep = 0; sweep < 3; ++sweep)
         Geometry_DrawKeySweep(Geometry_ModelBlockKey(*resource), &draw, sweep, 0, 0);
 }
@@ -134,13 +137,6 @@ void Geometry_QueueModelInstance(void **resource, void *matrix, s32 segment, voi
     Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, segment, lights, lit, variation);
 }
 
-/**
- * Draws the blend parts of a model resource, the parts whose mode bits are all set.
- */
-void Geometry_DrawBlendParts(void **resource, s32 unused, void *matrix, s32 segment, void *lights, void *textures, s32 variation) {
-    Cache_MarkResourceInUse(0, (struct CacheResourceNode *)resource);
-    Geometry_DrawResourceParts(resource, matrix, segment, lights, variation, 0, 0, blend_parts, 0);
-}
 extern void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 textures, s32 variation, s32 direct);
 
 /**

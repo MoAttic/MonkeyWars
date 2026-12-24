@@ -196,7 +196,6 @@ extern Shared_MenuReply g_selectionMessageReply;
 extern const char g_statObjectIndexText[];
 extern struct CCollisionInfo2_t g_supportingPlatformCollisionQuery;
 extern const char g_textureSetsIndex[19];
-extern struct MeshMaterial g_tintedModelSharedMaterial;
 #define g_transientPlayerList (g_gameSession.menu[0].m_ActiveList.head)
 extern struct FontStyle g_tutorialStatusBars;
 extern const char g_unitScaleMultiplierAnimObjectInfoRev1Text[62];

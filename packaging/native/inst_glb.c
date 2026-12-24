@@ -270,6 +270,8 @@ static int describe(const InstGlbModel *m, size_t views[9][2], size_t total, Tex
         }
         bad = bad || put(t, ",\"doubleSided\":%s,\"extras\":{\"blend_mode\":%u", a->double_sided ? "true" : "false",
                          a->blend_mode);
+        bad = bad || put(t, ",\"prim\":[%u,%u,%u,%u],\"env\":[%u,%u,%u,%u]", a->prim[0], a->prim[1], a->prim[2],
+                         a->prim[3], a->env[0], a->env[1], a->env[2], a->env[3]);
         if (a->image_count) bad = bad || put(t, ",\"frame_ticks\":%u,\"variations\":[", a->frame_ticks);
         for (uint32_t k = 0; !bad && k < a->image_count; ++k) bad = put(t, "%s\"%s\"", k ? "," : "", a->images[k]);
         bad = bad || put(t, "%s}}", a->image_count ? "]" : "");

@@ -38,11 +38,34 @@ typedef struct R_ModelImageSource {
     void *user;
 } R_ModelImageSource;
 
+/** The texture variation of a draw that steps through the images of a material by the game clock and names none. */
+enum { R_VARIATION_CYCLE = -1 };
+
 /**
- * The texture variations of a draw below zero, which step through the images of a material by the game clock instead of
- * naming one. FLICKER wraps its step at 256, as the game counts it.
+ * How a draw mixes its texel, its shade (the vertex colour after lighting) and its two colours. In the formulas T is the
+ * texel, S the shade, P prim and E env. A duotone runs from E where the texel is black to P where it is white.
  */
-enum { R_VARIATION_CYCLE = -1, R_VARIATION_FLICKER = -2 };
+typedef enum R_ColorMix {
+    R_MIX_MODULATE = 0,  /* T * S * P in colour and in alpha */
+    R_MIX_FLAT,          /* P, with alpha P. The texel is not read */
+    R_MIX_FLAT_LIT,      /* P * S, with alpha P. The texel is not read */
+    R_MIX_TEXEL,         /* T, with alpha T * P */
+    R_MIX_TEXEL_LIT,     /* T * S, with alpha T * P */
+    R_MIX_DUOTONE,       /* (P - E) * T + E, with alpha T * P */
+    R_MIX_DUOTONE_LIT,   /* ((P - E) * T + E) * S, with alpha T * P */
+    R_MIX_DUOTONE_FADED, /* (P - E) * T + E, with alpha T * S */
+    R_MIX_MASK,          /* black, with alpha T * P */
+    R_MIX_COUNT
+} R_ColorMix;
+
+/** What a draw does to the mixed colour with env. Only R_MIX_FLAT_LIT, R_MIX_TEXEL and R_MIX_TEXEL_LIT take a fill. */
+typedef enum R_ColorFill {
+    R_FILL_NONE = 0,
+    R_FILL_FADE,      /* the alpha times the env alpha */
+    R_FILL_TINT,      /* the colour moved toward env by the env alpha */
+    R_FILL_TINT_FADE, /* the colour moved toward env by the env alpha, and the alpha times the prim alpha */
+    R_FILL_COUNT
+} R_ColorFill;
 
 /**
  * Per-draw render state for native models, ribbons, and sky domes.
@@ -50,6 +73,8 @@ enum { R_VARIATION_CYCLE = -1, R_VARIATION_FLICKER = -2 };
 typedef struct R_ModelState {
     R_Viewport view;
     R_Scissor scissor;
+    R_ColorMix mix;
+    R_ColorFill fill;
     uint8_t prim[4];
     uint8_t env[4];
     R_LightState lights;
@@ -58,9 +83,9 @@ typedef struct R_ModelState {
     const uint8_t (*vertex_light)[3];
     uint32_t vertex_light_count; /* must equal the model's lit_count when vertex_light is given */
     /* Which image of each material a model draw shows: a variation from 0 up, modulo the images of the material, or
-     * R_VARIATION_CYCLE or R_VARIATION_FLICKER. A ribbon and a sky name their texture and read neither field. */
+     * R_VARIATION_CYCLE. A ribbon and a sky name their texture and read neither field. */
     int32_t variation;
-    uint32_t clock; /* game frames since the start, which the two variations below zero step by */
+    uint32_t clock; /* game frames since the start, which R_VARIATION_CYCLE steps by */
     R_FogState fog;
     R_BlendMode blend;
     bool zbuffer;

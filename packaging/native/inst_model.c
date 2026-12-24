@@ -72,34 +72,19 @@ void inst_model_baked_light(uint32_t word, float baked[3])
     for (int k = 0; k < 3; ++k) baked[k] = (float)((int8_t)(uint8_t)(word >> (16 - 8 * k)) * 2);
 }
 
-void inst_model_vertex_look(const uint8_t *record, uint32_t flags, const uint8_t *prim, uint8_t color[4],
-                            float normal[3])
+void inst_model_vertex_look(const uint8_t *record, uint32_t flags, uint8_t color[4], float normal[3])
 {
-    if (flags & INST_MODEL_FLAG_UNSHADED) {
-        /* The combiner never reads the shade, so the vertex bytes are neither a colour nor a normal. */
-        for (int k = 0; k < 3; ++k) {
-            color[k] = prim ? prim[k] : 255;
-            normal[k] = 0.0f;
-        }
-        color[3] = prim ? prim[3] : record[15];
-        return;
-    }
-    if ((flags & INST_MODEL_FLAG_CPU_LIT) && (be16(record + 6) & INST_MODEL_VERTEX_KEEP_COLOR)) {
-        /* The game's CPU lighting skips this vertex, so the RDP shades it with the colour the record stores. */
-        for (int k = 0; k < 3; ++k) {
-            color[k] = prim ? (uint8_t)((unsigned)record[12 + k] * prim[k] / 255u) : record[12 + k];
-            normal[k] = 0.0f;
-        }
-        color[3] = prim ? prim[3] : record[15];
-        return;
-    }
-    /* A normal, which the RSP lights (G_LIGHTING on) or the game lights on the CPU (INST_MODEL_FLAG_CPU_LIT): either way
-     * the vertex starts white and the renderer shades it, never reading the bytes as a colour. */
+    /* The combiner of an unshaded part never reads the shade, so its vertex bytes are neither a colour nor a normal. The
+     * game's CPU lighting skips a vertex that keeps its colour, so the RDP shades it with the colour the record stores.
+     * Every other vertex holds a normal, which the RSP lights (G_LIGHTING on) or the game lights on the CPU: it starts
+     * white and the renderer shades it, never reading the bytes as a colour. */
+    const bool unshaded = flags & INST_MODEL_FLAG_UNSHADED;
+    const bool kept = !unshaded && (flags & INST_MODEL_FLAG_CPU_LIT) && (be16(record + 6) & INST_MODEL_VERTEX_KEEP_COLOR);
     for (int k = 0; k < 3; ++k) {
-        color[k] = prim ? prim[k] : 255;
-        normal[k] = (float)(int8_t)record[12 + k] / 127.0f;
+        color[k] = kept ? record[12 + k] : 255;
+        normal[k] = unshaded || kept ? 0.0f : (float)(int8_t)record[12 + k] / 127.0f;
     }
-    color[3] = prim ? prim[3] : record[15];
+    color[3] = 255;
 }
 
 /**
@@ -113,11 +98,10 @@ void inst_model_vertex_look(const uint8_t *record, uint32_t flags, const uint8_t
  * @param scale_s The u0.16 gSPTexture s scale of the part (inst_uv_scale), 0x10000 for a replacement s and t.
  * @param scale_t Its t scale.
  * @param flags The part material flag word that says how the vertex bytes are read.
- * @param prim Untextured material RGBA primary color, or nullptr for textured white with record alpha.
  * @return The vertex index, -1 when memory is gone or the model has too many vertices.
  */
 static int32_t add_vertex(Mesh *m, const uint8_t *record, uint16_t bone, const int16_t *st, uint32_t tex_w,
-                          uint32_t tex_h, uint32_t scale_s, uint32_t scale_t, uint32_t flags, const uint8_t *prim)
+                          uint32_t tex_h, uint32_t scale_s, uint32_t scale_t, uint32_t flags)
 {
     if (m->vertex_count >= 65535u) return -1;
     if (m->vertex_count == m->vertex_capacity) {
@@ -133,7 +117,7 @@ static int32_t add_vertex(Mesh *m, const uint8_t *record, uint16_t bone, const i
     const int16_t s = st ? st[0] : (int16_t)be16(record + 8), t = st ? st[1] : (int16_t)be16(record + 10);
     v->uv[0] = inst_uv_coord(s, scale_s, tex_w);
     v->uv[1] = inst_uv_coord(t, scale_t, tex_h);
-    inst_model_vertex_look(record, flags, prim, v->color, v->normal);
+    inst_model_vertex_look(record, flags, v->color, v->normal);
     v->baked[3] = (flags & INST_MODEL_FLAG_CPU_LIT) && !(flags & INST_MODEL_FLAG_UNSHADED) &&
                           !(be16(record + 6) & INST_MODEL_VERTEX_KEEP_COLOR)
                       ? 1.0f
@@ -174,11 +158,10 @@ static int add_index(Mesh *m, uint32_t index)
  * @param scale_s The u0.16 gSPTexture s scale of the part (inst_uv_scale).
  * @param scale_t Its t scale.
  * @param flags The part material flag word.
- * @param prim Untextured material RGBA primary color, or nullptr for textured parts.
  * @return 0 on success, -1 with errno EILSEQ for a command that cannot run and ENOMEM when memory is gone.
  */
 static int decode_part(Mesh *m, const uint8_t *in, size_t bytes, const uint8_t *records, size_t record_count,
-                       uint32_t tex_w, uint32_t tex_h, uint32_t scale_s, uint32_t scale_t, uint32_t flags, const uint8_t *prim)
+                       uint32_t tex_w, uint32_t tex_h, uint32_t scale_s, uint32_t scale_t, uint32_t flags)
 {
     int32_t slot[SLOTS];
     uint16_t bone = 0;
@@ -211,7 +194,7 @@ static int decode_part(Mesh *m, const uint8_t *in, size_t bytes, const uint8_t *
             if (m->record + n > record_count) goto bad;
             for (uint32_t k = 0; k < n; ++k) {
                 const int32_t index =
-                    add_vertex(m, records + (m->record + k) * RECORD_BYTES, bone, nullptr, tex_w, tex_h, scale_s, scale_t, flags, prim);
+                    add_vertex(m, records + (m->record + k) * RECORD_BYTES, bone, nullptr, tex_w, tex_h, scale_s, scale_t, flags);
                 if (index < 0) goto nomem;
                 if (m->baked) inst_model_baked_light(be32(m->baked + (m->record + k) * 4), m->vertices[index].baked);
                 slot[(first + k) % SLOTS] = index;
@@ -234,7 +217,7 @@ static int decode_part(Mesh *m, const uint8_t *in, size_t bytes, const uint8_t *
              * tile size and not the gSPTexture scale again */
             const InstGlbVertex old = m->vertices[slot[tag & 31]];
             const int32_t index =
-                add_vertex(m, (const uint8_t[RECORD_BYTES]){0}, old.joints[0], st, tex_w, tex_h, 65536u, 65536u, flags, prim);
+                add_vertex(m, (const uint8_t[RECORD_BYTES]){0}, old.joints[0], st, tex_w, tex_h, 65536u, 65536u, flags);
             if (index < 0) goto nomem;
             InstGlbVertex *v = &m->vertices[index];
             const float uv[2] = {v->uv[0], v->uv[1]};
@@ -333,7 +316,7 @@ done:
  * @param commands_size Their length.
  * @param records The vertex records.
  * @param record_count Their count.
- * @return 0 on success, -1 with errno set.
+ * @return 0 on success, -1 with errno set, EILSEQ for a material with a flag of INST_MODEL_FLAGS_UNSUPPORTED.
  */
 static int add_part(Mesh *m, const uint8_t *world, size_t size, const uint8_t *material, const uint8_t *commands,
                     size_t commands_size, const uint8_t *records, size_t record_count)
@@ -341,12 +324,18 @@ static int add_part(Mesh *m, const uint8_t *world, size_t size, const uint8_t *m
     const int32_t texture = (int32_t)be32(material);
     const uint32_t flags = be32(material + 4);
     const uint32_t scale_s = be16(material + 20), scale_t = be16(material + 22);
+    if (flags & INST_MODEL_FLAGS_UNSUPPORTED) {
+        errno = EILSEQ;
+        return -1;
+    }
     InstWorldTexture shape = {0};
     InstGlbMaterial *a = &m->materials[m->part_count];
     InstGlbPart *p = &m->parts[m->part_count];
     free(a->images); /* a part before this one that drew no triangle left its images in the slot */
     *a = (InstGlbMaterial){.wrap_s = INST_GLB_REPEAT, .wrap_t = INST_GLB_REPEAT, .filter = INST_GLB_LINEAR,
                            .alpha_cutoff = 0.5f, .double_sided = true};
+    memcpy(a->prim, material + 12, sizeof a->prim);
+    memcpy(a->env, material + 16, sizeof a->env);
     inst_uv_wrap(flags, &a->wrap_s, &a->wrap_t);
     if (flags & FLAG_TRANSLUCENT) {
         a->alpha = INST_GLB_BLEND;
@@ -358,9 +347,8 @@ static int add_part(Mesh *m, const uint8_t *world, size_t size, const uint8_t *m
     *p = (InstGlbPart){.first_index = (uint32_t)m->index_count, .material = m->part_count, .flags = flags,
                        .mode = material[10]};
     const size_t first_vertex = m->vertex_count;
-    const uint8_t *prim = texture == TEXTURE_GROUP_NONE ? material + 12 : nullptr;
     if (decode_part(m, commands, commands_size, records, record_count, shape.width, shape.height, eff_scale_s,
-                    eff_scale_t, flags, prim))
+                    eff_scale_t, flags))
         return -1;
     p->index_count = (uint32_t)(m->index_count - p->first_index);
     if (m->vertex_count > first_vertex) p->bone = m->vertices[first_vertex].joints[0];

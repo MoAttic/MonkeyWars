@@ -259,7 +259,10 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
 #line 257
         case 0:
         case 1:
+            Effect_SetMix(R_MIX_TEXEL);
+            break;
         case 3:
+            Effect_SetMix(R_MIX_DUOTONE);
             break;
         default:
             abort();

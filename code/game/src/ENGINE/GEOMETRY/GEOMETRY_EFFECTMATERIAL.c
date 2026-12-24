@@ -74,6 +74,7 @@ uint32_t Effect_MaterialTexture(uint64_t frame_key, uint64_t palette_key, unsign
     R_MaterialSpec def = R_MaterialDefault(texture);
     def.state.sampler.wrap_u = wrap_of(wrapS);
     def.state.sampler.wrap_v = wrap_of(wrapT);
+    def.state.sampler.filter = R_FILTER_LINEAR;
     const R_MaterialHandle material = R_RegisterMaterial(&def);
     if (material == R_MATERIAL_NONE)
         G_Fatal("Effect_MaterialTexture: the renderer refused the material of %016llx", (unsigned long long)frame_key);
@@ -88,6 +89,18 @@ uint32_t Effect_MaterialTexture(uint64_t frame_key, uint64_t palette_key, unsign
     s_kept[s_kept_count++] = (EffectKept){frame_key, palette_key, wrapS, wrapT, w, h, material, epoch};
     *width = w;
     *height = h;
+    return material;
+}
+
+/**
+ * Registers the material of an effect with no texture. The registry answers an equal material with one handle.
+ * @return The material handle.
+ */
+uint32_t Effect_MaterialUntextured(void) {
+    const R_MaterialSpec def = R_MaterialDefault(R_TEXTURE_NONE);
+    const R_MaterialHandle material = R_RegisterMaterial(&def);
+    if (material == R_MATERIAL_NONE)
+        G_Fatal("Effect_MaterialUntextured: the renderer refused the material");
     return material;
 }
 
@@ -114,6 +127,7 @@ uint32_t Effect_MaterialIntensity(const uint8_t *texels, uint32_t width, uint32_
     R_MaterialSpec def = R_MaterialDefault(texture);
     def.state.sampler.wrap_u = R_WRAP_CLAMP;
     def.state.sampler.wrap_v = R_WRAP_CLAMP;
+    def.state.sampler.filter = R_FILTER_LINEAR;
     const R_MaterialHandle material = R_RegisterMaterial(&def);
     if (material == R_MATERIAL_NONE)
         G_Fatal("Effect_MaterialIntensity: the renderer refused the material");

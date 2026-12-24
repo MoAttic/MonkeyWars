@@ -6,6 +6,7 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "assets/pack_model.h"
 #include "assets/tests/pack_fixture.h"
+#include "qcommon/com_rng.h"
 #include "qcommon/com_threads.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_model.h"
@@ -32,7 +33,7 @@ static const char wall_json[] =
     "{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"}],"
     "\"images\":[{\"uri\":\"textures/world/0.png\"}],\"textures\":[{\"source\":0}],"
     "\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"doubleSided\":true,"
-    "\"extras\":{\"blend_mode\":0,\"frame_ticks\":2,\"variations\":["
+    "\"extras\":{\"blend_mode\":0,\"prim\":[137,50,50,255],\"env\":[255,255,255,0],\"frame_ticks\":2,\"variations\":["
     "\"textures/world/0.png\",\"textures/world/1.png\",\"textures/world/2.png\",\"textures/world/3.png\","
     "\"textures/world/4.png\",\"textures/world/5.png\",\"textures/world/6.png\",\"textures/world/7.png\","
     "\"textures/world/8.png\",\"textures/world/9.png\"]}}],"
@@ -108,6 +109,7 @@ int main(void)
     const R_HostSys sys = {.present = fake_present, .capture_to_memory = fake_capture, .free_capture = fake_capture_free,
                            .render_target_size = fake_size, .update_resources = fake_resources, .render = fake_render,
                            .set_render_size = fake_size_set};
+    Com_RngReseed(7);
     Test_Check(R_PluginBind(&sys, false) == MOTECH_OK, "the fake platform binds");
     Test_Check(R_ModelBindImages(&(R_ModelImageSource){image_load, image_release, nullptr}) == MOTECH_OK, "images bind");
     Test_Check(Com_ThreadsStart(&(Com_ThreadingSettings){.worker_threads = 0}), "the job pool starts");
@@ -141,7 +143,10 @@ int main(void)
     g_gameLoopFrameCount = 7 * FRAME_TICKS;
     Test_Check(draw(R_VARIATION_CYCLE, &z) == 7, "variation -1 steps through the images by the game clock");
     g_gameLoopFrameCount = (256 + 4) * FRAME_TICKS;
-    Test_Check(draw(R_VARIATION_FLICKER, &z) == 4 && draw(R_VARIATION_CYCLE, &z) == 260 % IMAGES,
+    const int flicker = draw(GEOMETRY_VARIATION_FLICKER, &z);
+    Test_Check(flicker >= 0 && flicker < IMAGES, "variation -2 begins a step with a random image");
+    ++g_gameLoopFrameCount;
+    Test_Check(draw(GEOMETRY_VARIATION_FLICKER, &z) == 4 && draw(R_VARIATION_CYCLE, &z) == 260 % IMAGES,
                "variation -2 counts its steps in one byte");
 
     /* every level prop is placed by a matrix with two axes swapped: here y and z, so the face looks along y */

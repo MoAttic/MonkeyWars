@@ -9,6 +9,7 @@
 #include "CAMERA/CAMERA_VIEW.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
 #include "LIGHTING/LIT_MODEL.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "RENDER/GEOMETRY_PART_LIGHT.H"
 #include "PORT/GAME_FAIL.H"
@@ -23,6 +24,7 @@ extern R_ModelState g_selectPreviewState;
 extern Shared_ParticleLighting g_playerModelLighting[];
 #include "assets/pack_model.h"
 #include "motech/status.h"
+#include "qcommon/com_rng.h"
 #include "qcommon/com_threads.h"
 #include "renderer/r_model.h"
 #include "sys/sys_jobs.h"
@@ -33,6 +35,13 @@ extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
 /** Bytes of one packed matrix record. */
 enum { GEOMETRY_MATRIX_RECORD_BYTES = 64 };
 
+/** The last random image of a flickering material: the step it began and the game frame that shows it. */
+typedef struct GeometryFlicker {
+    uint8_t step;
+    uint32_t frame;
+    uint32_t image;
+} GeometryFlicker;
+
 /** One model of the registry. */
 typedef struct GeometryEntry {
     uint32_t key;
@@ -40,6 +49,7 @@ typedef struct GeometryEntry {
     uint32_t variant;
     bool loaded;
     Pack_Model pack;
+    GeometryFlicker *flicker; /* one for each material of pack */
     R_ModelHandle handle;
     void *hitboxes;
     uint32_t hitbox_bytes;
@@ -181,6 +191,9 @@ void Geometry_ModelLoad(uint32_t key) {
         Pack_ModelFree(&job.model);
         return;
     }
+    entry->flicker = calloc(job.model.material_count, sizeof *entry->flicker);
+    if (entry->flicker == NULL)
+        G_Fatal("Geometry_ModelLoad: out of memory for %u materials", job.model.material_count);
     entry->pack = job.model;
     entry->loaded = true;
     pthread_mutex_unlock(&s_lock);
@@ -197,6 +210,7 @@ void Geometry_ModelsRelease(void) {
             R_ModelRelease(entry->handle);
         if (entry->loaded)
             Pack_ModelFree(&entry->pack);
+        free(entry->flicker);
         free(entry->hitboxes);
         free(entry->attachments);
         free(entry);
@@ -313,6 +327,46 @@ static void part_light_state(uint32_t flags, const uint8_t *lights, R_LightState
 }
 
 /**
+ * Picks the image a flickering material shows. The first game frame that draws a new step shows a random image, which the
+ * local sprite stream draws so the match stream never moves. The later frames of the step show the image the step counts.
+ * @param material Material of the part.
+ * @param flicker What the material showed last.
+ * @return The number of the image.
+ */
+static int32_t flicker_image(const R_MaterialDef *material, GeometryFlicker *flicker) {
+    if (material->image_count < 2)
+        return 0;
+    const uint8_t step = (uint8_t)(g_gameLoopFrameCount / material->frame_ticks);
+    if (flicker->step != step) {
+        flicker->step = step;
+        flicker->frame = g_gameLoopFrameCount;
+        if (motech_rng_range_u32(Com_RngLocal(COM_RNG_SPRITE), 0, material->image_count, &flicker->image) != MOTECH_OK)
+            G_Fatal("Geometry: the flicker draw refused %u images", material->image_count);
+    }
+    return (int32_t)(flicker->frame == g_gameLoopFrameCount ? flicker->image : step % material->image_count);
+}
+
+/**
+ * Finds the look of a part from its material and the tint of the moment.
+ * @param pack Loaded model.
+ * @param part Part of the model.
+ * @param look Receives the look.
+ * @return False when the part faded out and is not drawn.
+ */
+static bool part_look(const Pack_Model *pack, const Pack_ModelPart *part, GeometryLook *look) {
+    const R_MaterialDef *material = &pack->materials[part->material];
+    GeometrySurface surface = {.flags = part->flags, .textured = material->image_count != 0};
+    memcpy(surface.prim, material->prim, sizeof surface.prim);
+    memcpy(surface.env, material->env, sizeof surface.env);
+    GeometryTint tint;
+    Geometry_TintCurrent(&tint);
+    const GeometryLookResult result = Geometry_PartLook(&surface, &tint, look);
+    if (result == GEOMETRY_LOOK_REFUSED)
+        G_Fatal("Geometry: a model draw names fill %d", tint.fill);
+    return result == GEOMETRY_LOOK_DRAW;
+}
+
+/**
  * Draws one part of a loaded model through R_ModelDraw.
  * @param key Cartridge source key of a loaded model.
  * @param part Part index.
@@ -324,6 +378,12 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     Pack_Model *pack = &entry->pack;
     if (part >= pack->part_count)
         G_Fatal("Geometry: model key %u has no part %u", key, part);
+    const uint32_t material = pack->parts[part].material;
+    GeometryLook look;
+    if (draw->look != NULL)
+        look = *draw->look;
+    else if (!part_look(pack, &pack->parts[part], &look))
+        return MOTECH_OK;
     if (entry->handle == R_MODEL_INVALID) {
         entry->handle = R_ModelRegister(pack);
         if (entry->handle == R_MODEL_INVALID)
@@ -346,13 +406,17 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
                 state.fog = active->fog;
         }
     }
-    memcpy(state.prim, draw->prim, sizeof state.prim);
-    memcpy(state.env, draw->env, sizeof state.env);
+    state.mix = look.mix;
+    state.fill = look.fill;
+    memcpy(state.prim, look.prim, sizeof state.prim);
+    memcpy(state.env, look.env, sizeof state.env);
     state.zbuffer = draw->zbuffer;
     state.owner = draw->owner;
-    state.variation = draw->variation;
+    state.variation = draw->variation == GEOMETRY_VARIATION_FLICKER
+                          ? flicker_image(&pack->materials[material], &entry->flicker[material])
+                          : draw->variation;
     state.clock = g_gameLoopFrameCount;
-    state.blend = draw->blend_forced ? draw->blend : (R_BlendMode)pack->materials[pack->parts[part].material].blend_mode;
+    state.blend = draw->blend_forced ? draw->blend : (R_BlendMode)pack->materials[material].blend_mode;
     part_light_state(pack->parts[part].flags, draw->lights, &state.lights);
     if (draw->lit != NULL) {
         if (draw->lit->model != key)

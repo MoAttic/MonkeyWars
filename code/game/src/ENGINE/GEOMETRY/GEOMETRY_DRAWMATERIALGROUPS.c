@@ -44,7 +44,7 @@ void Geometry_QueueReset(void) { s_queue_count = 0; }
  * @param segment Non zero when matrix is the array of bone records.
  * @param lights Light record or null.
  * @param lit Light of the placed model, which lives to the flush, or null.
- * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or R_VARIATION_FLICKER.
+ * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or GEOMETRY_VARIATION_FLICKER.
  */
 void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit,
                        int32_t variation) {
@@ -69,7 +69,7 @@ void Geometry_DrawMaterialGroups(void) {
             const QueuedDraw *q = &s_queue[i];
             GeometryDraw draw = {.matrix = q->matrix, .bones = q->bones != 0, .lights = q->lights, .lit = q->lit,
                                  .variation = q->variation, .owner = 0};
-            Geometry_LookCurrent(&draw, 0, 0);
+            Geometry_BlendCurrent(&draw);
             Geometry_DrawKeySweep(q->key, &draw, sweep, 0, 0);
         }
     }
@@ -121,21 +121,15 @@ void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 tex
 }
 
 /**
- * Draws every part of a model resource as a black translucent decal of the given alpha.
+ * Draws every part of a model resource as a black translucent decal of the given alpha, whatever its texture.
  */
 void Geometry_DrawResourceModel(s32 alpha, void **resource, void *matrix,
                      s32 segment, void *unusedLighting, const void *textureAddress, s32 variation) {
-    static const uint8_t black[4] = {0, 0, 0, 255};
-    uint8_t prim[4];
+    const GeometryLook look = {.mix = R_MIX_FLAT, .prim = {0, 0, 0, (uint8_t)(alpha & 255)}};
     const uint32_t key = Geometry_ModelBlockKey(*resource);
-    GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .variation = variation, .owner = 0};
+    const GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .variation = variation, .look = &look,
+                               .blend = R_BLEND_ALPHA, .blend_forced = true, .zbuffer = true, .owner = 0};
     Cache_MarkResourceInUse(0, resource);
-    for (int i = 0; i < 4; ++i)
-        prim[i] = black[i];
-    prim[3] = (uint8_t)(alpha & 255);
-    Geometry_LookCurrent(&draw, prim, 0);
-    draw.blend = R_BLEND_ALPHA;
-    draw.blend_forced = true;
     for (int sweep = 0; sweep < 3; ++sweep)
         Geometry_DrawKeySweep(key, &draw, sweep, 0, 0);
 }

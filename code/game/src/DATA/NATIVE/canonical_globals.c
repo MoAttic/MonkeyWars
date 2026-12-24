@@ -21,7 +21,6 @@ struct CCollisionInfo2_t g_defaultActorCollisionInfo;
 CollisionResult g_currentActorInstance;
 SpriteVertex g_particleSpriteVertices[4];
 s32 g_combineRenderSwitches[5];
-_Alignas(16) struct MeshMaterial g_tintedModelSharedMaterial;
 char *g_screenMessageSubstitutionReplacement = 0;
 struct FontStyle g_tutorialStatusBars;
 f32 g_directionMatrixUnitConstants_de[2] = {1.0f, 0.0f};

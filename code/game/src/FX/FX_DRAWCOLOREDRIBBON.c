@@ -42,6 +42,9 @@ void Fx_DrawColoredRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gameplay
 #line 30
     if (actor->flags & 2) { morph->first = actor->first; morph->second = actor->second; }
     else { morph->first = actor->first; morph->second = actor->first; }
+    Effect_SetUntextured();
+    Effect_SetMix(R_MIX_MODULATE);
+    Effect_SetPrim(255, 255, 255, 255);
     morph->scaleS = ((struct CROMSwoosh_t *)(actor->node))->scaleS * g_coloredRibbonTextureCoordinateScale;
 #line 33
     morph->scaleT = ((struct CROMSwoosh_t *)(actor->node))->scaleT * g_coloredRibbonTextureCoordinateScale;

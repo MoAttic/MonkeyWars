@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "RENDER/GEOMETRY_PART_LOOK.H"
 
 /** Part flag bits the sweeps read, as the pack stores them. */
 enum {
@@ -26,13 +27,16 @@ enum {
 typedef bool (*GeometryPartFilter)(uint32_t mode, uint32_t part, void *context);
 
 /**
- * Fills a draw with the look the global game state asks for: primitive colour and alpha overrides, the view effect
- * grey, and the menu fill colour with its blend.
- * @param draw Draw to fill. Placement fields are left alone.
- * @param prim Primitive colour of a shared material, or null for white.
- * @param env Environment colour of a shared material, or null for white.
+ * Reads what the global game state asks of every part: the fill, the primitive overrides and the monochrome view.
+ * @param tint Receives it.
  */
-void Geometry_LookCurrent(GeometryDraw *draw, const uint8_t *prim, const uint8_t *env);
+void Geometry_TintCurrent(GeometryTint *tint);
+
+/**
+ * Sets the blend and the depth test the global game state asks for: a draw with a fill blends.
+ * @param draw Draw to fill. The other fields are left alone.
+ */
+void Geometry_BlendCurrent(GeometryDraw *draw);
 
 /**
  * Draws the parts of a model resource that pass a filter, opaque parts first, then intensity parts, then translucent.
@@ -40,14 +44,13 @@ void Geometry_LookCurrent(GeometryDraw *draw, const uint8_t *prim, const uint8_t
  * @param matrix Packed matrix record, or the bone records when segment is 0.
  * @param segment Non zero when matrix is one record for the whole model.
  * @param lights Light record or null.
- * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or R_VARIATION_FLICKER.
- * @param prim Primitive colour of a shared material, or null.
- * @param env Environment colour of a shared material, or null.
+ * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or GEOMETRY_VARIATION_FLICKER.
+ * @param look One look for every part, or null to give each part the look of its material.
  * @param filter Part filter, or null to draw every part.
  * @param context Filter context.
  */
 void Geometry_DrawResourceParts(void **resource, void *matrix, int segment, void *lights, int32_t variation,
-                                const uint8_t *prim, const uint8_t *env, GeometryPartFilter filter, void *context);
+                                const GeometryLook *look, GeometryPartFilter filter, void *context);
 
 /**
  * Empties the model queue.
@@ -61,7 +64,7 @@ void Geometry_QueueReset(void);
  * @param segment Non zero when matrix is the array of bone records.
  * @param lights Light record or null.
  * @param lit Light of the placed model, which lives to the flush, or null.
- * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or R_VARIATION_FLICKER.
+ * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or GEOMETRY_VARIATION_FLICKER.
  */
 void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit,
                        int32_t variation);
@@ -73,14 +76,11 @@ void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void
  * @param matrix Packed matrix record, or the bone records when segment is non zero.
  * @param segment Non zero when matrix is the array of bone records.
  * @param lights Light record or null.
- * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or R_VARIATION_FLICKER.
- * @param prim Primitive colour of a shared material, or null.
- * @param env Environment colour of a shared material, or null.
- * @param effect True for the effect pass part choice, false for the body pass.
+ * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or GEOMETRY_VARIATION_FLICKER.
  */
 struct SharedPlayer;
 void Geometry_DrawCharacterParts(void **resource, struct SharedPlayer *owner, void *matrix, int segment, void *lights,
-                                 int32_t variation, const uint8_t *prim, const uint8_t *env, bool effect);
+                                 int32_t variation);
 
 /**
  * Draws one sweep of the parts of a model key.

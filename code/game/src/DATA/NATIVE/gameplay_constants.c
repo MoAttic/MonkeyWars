@@ -73,9 +73,6 @@ int g_frontendScreenModePaletteDefault = -2146610984;
 int g_frontendScreenModePaletteOne = -2146610960;
 int g_frontendScreenModePaletteThree = -2146610888;
 int g_frontendScreenModePaletteTwo = -2146610936;
-f32 g_geometryDefaultTintAlpha = 160.0f;
-f32 g_geometryDefaultTintColor = 80.0f;
-const f32 g_geometryOpaqueTintAlpha = 80.0f;
 float g_horizontalEdgeNormalizeScale = 1.0f;
 unsigned char g_initialDialogRowOneResource[132] __attribute__((aligned(4))) = {
     0xC4, 0x04, 0xC3, 0xD0, 0x00, 0x01, 0x24, 0xB2, 0x02, 0x20, 0x21, 0xD0,

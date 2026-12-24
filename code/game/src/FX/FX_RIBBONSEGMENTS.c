@@ -511,6 +511,7 @@ void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gamepla
     while (actor->phase >= period) actor->phase -= period;
     switch (((struct Shared_AnimFrame *)(info.frame))->kind) {
     case 3:
+        Effect_SetMix(R_MIX_DUOTONE_FADED);
         if (camera->monochrome) {
             grey = track->env[0] + track->env[1] + track->env[2];
             Effect_SetEnv(0, 0, grey / 3, 255);
@@ -523,6 +524,8 @@ void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gamepla
         break;
     case 0:
     case 1:
+        Effect_SetMix(R_MIX_MODULATE);
+        Effect_SetPrim(255, 255, 255, 255);
         break;
     default:
         abort();

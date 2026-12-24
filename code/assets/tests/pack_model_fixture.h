@@ -29,6 +29,7 @@
     "\"textures\":[{\"sampler\":0,\"source\":0}],"                                                                 \
     "\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"alphaMode\":\"MASK\","        \
     "\"alphaCutoff\":0.25,\"doubleSided\":true,\"extras\":{\"blend_mode\":3,"                                        \
+    "\"prim\":[255,40,20,178],\"env\":[60,0,0,127],"                                                            \
     "\"frame_ticks\":5,\"variations\":[" FX_MODEL_VARIATIONS "]}}],"                                              \
     "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"TEXCOORD_0\":1,\"NORMAL\":4},\"indices\":2,"                \
     "\"material\":0,\"extras\":{\"bone\":0,\"flags\":16640}}]}]}"

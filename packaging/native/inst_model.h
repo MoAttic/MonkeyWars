@@ -23,6 +23,10 @@
 #define INST_MODEL_FLAG_UNSHADED 0x02u /* the combiner has no shade term, so the vertex bytes are never read */
 #define INST_MODEL_FLAG_CPU_LIT 0x40u  /* the game lights the vertices itself (Lighting_BuildLitModel), not the RSP */
 
+/* The part material flag bits of a texture alpha from the shade and of a second texture level. No cartridge part of a
+ * supported ROM sets either, and the pack has no form for them, so an import that meets one stops. */
+#define INST_MODEL_FLAGS_UNSUPPORTED 0x3000u
+
 /* The vertex record flag bit (byte 7) that keeps the stored colour: the game's CPU lighting never rewrites it. */
 #define INST_MODEL_VERTEX_KEEP_COLOR 0x80u
 
@@ -31,16 +35,15 @@
  * in every shaded part. A part with INST_MODEL_FLAG_CPU_LIT draws with G_LIGHTING off, but only after the game wrote the
  * colour it lit from that normal into the bytes (Lighting_ApplyVertexColors), so its vertex is a white normal too. The one
  * stored colour is that of a vertex of such a part whose record flag holds INST_MODEL_VERTEX_KEEP_COLOR, which the game
- * leaves alone. A vertex of an INST_MODEL_FLAG_UNSHADED part has no shade term and neither reading applies.
+ * leaves alone. A vertex of an INST_MODEL_FLAG_UNSHADED part has no shade term and neither reading applies. The combiner
+ * takes the alpha of a part from its texture and its material, never from a vertex, so every vertex is opaque.
  *
  * @param record The 16 byte record, big endian.
  * @param flags The part material flag word.
- * @param prim Untextured material RGBA primary colour that tints the vertex, or nullptr for a textured part.
  * @param color Receives the RGBA bytes.
  * @param normal Receives the unit normal, zero for an unshaded vertex or a kept colour.
  */
-void inst_model_vertex_look(const uint8_t *record, uint32_t flags, const uint8_t *prim, uint8_t color[4],
-                            float normal[3]);
+void inst_model_vertex_look(const uint8_t *record, uint32_t flags, uint8_t color[4], float normal[3]);
 
 /**
  * Reads one packed word of the baked light. Each channel is a signed byte that counts for two, so a baked light may darken

@@ -10,6 +10,7 @@
 #include "renderer/r_model.h"
 #include "renderer/r_plugin.h"
 #include "test_check.h"
+#include "test_combiner.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -330,8 +331,18 @@ static void test_draw_and_refusals(void) {
     bad.blend = (R_BlendMode)99;
     Test_Check(R_ModelDraw(model, 0, bones, 2, &bad) == MOTECH_ERR_INVALID, "a blend out of range is refused");
     bad = s;
-    bad.variation = R_VARIATION_FLICKER - 1;
+    bad.variation = R_VARIATION_CYCLE - 1;
     Test_Check(R_ModelDraw(model, 0, bones, 2, &bad) == MOTECH_ERR_INVALID, "an unknown texture variation is refused");
+    bad = s;
+    bad.mix = R_MIX_COUNT;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &bad) == MOTECH_ERR_INVALID, "a colour mix out of range is refused");
+    bad = s;
+    bad.mix = R_MIX_TEXEL;
+    bad.fill = R_FILL_COUNT;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &bad) == MOTECH_ERR_INVALID, "a colour fill out of range is refused");
+    bad.mix = R_MIX_DUOTONE;
+    bad.fill = R_FILL_TINT;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &bad) == MOTECH_ERR_INVALID, "a fill on a two colour mix is refused");
     float broken[2][16];
     memcpy(broken, bones, sizeof broken);
     broken[0][12] = INFINITY;
@@ -388,6 +399,79 @@ static void test_draw_and_refusals(void) {
     R_FramePacketFree(&packet);
     frame_open();
     Test_Check(R_ModelRegister(&f.model) == model, "the freed slot is reused after the next frame begins");
+    frame_close(&packet);
+    R_FramePacketFree(&packet);
+}
+
+/**
+ * Every colour mix and fill on a textured part, and the mixes that never read the texel on a flat one. The wanted colours
+ * are worked out by hand for a texel of 0.5, 0.25, 0, 0.5, a shade of 0.5, 1, 1, 1, a prim of 200, 100, 0, 102 and an env of
+ * 40, 20, 100, 51.
+ */
+static void test_mixes(void) {
+    static const struct {
+        const char *what;
+        uint32_t part;
+        R_ColorMix mix;
+        R_ColorFill fill;
+        float want[4];
+    } rows[] = {
+        {"texel by shade by prim", 1, R_MIX_MODULATE, R_FILL_NONE, {50, 25, 0, 51}},
+        {"prim alone", 1, R_MIX_FLAT, R_FILL_NONE, {200, 100, 0, 102}},
+        {"prim by shade", 1, R_MIX_FLAT_LIT, R_FILL_NONE, {100, 100, 0, 102}},
+        {"prim by shade with no texture", 0, R_MIX_FLAT_LIT, R_FILL_NONE, {100, 100, 0, 102}},
+        {"the texel", 1, R_MIX_TEXEL, R_FILL_NONE, {127.5f, 63.75f, 0, 51}},
+        {"the texel by shade", 1, R_MIX_TEXEL_LIT, R_FILL_NONE, {63.75f, 63.75f, 0, 51}},
+        {"env to prim by the texel", 1, R_MIX_DUOTONE, R_FILL_NONE, {120, 40, 100, 51}},
+        {"env to prim by the texel, lit", 1, R_MIX_DUOTONE_LIT, R_FILL_NONE, {60, 40, 100, 51}},
+        {"env to prim by the texel, faded by the shade", 1, R_MIX_DUOTONE_FADED, R_FILL_NONE, {120, 40, 100, 127.5f}},
+        {"black", 1, R_MIX_MASK, R_FILL_NONE, {0, 0, 0, 51}},
+        {"a fade takes the env alpha", 1, R_MIX_TEXEL_LIT, R_FILL_FADE, {63.75f, 63.75f, 0, 10.2f}},
+        {"a tint moves a fifth of the way to env", 1, R_MIX_TEXEL, R_FILL_TINT, {110, 55, 20, 51}},
+        {"a tint fade also takes the prim alpha", 0, R_MIX_FLAT_LIT, R_FILL_TINT_FADE, {88, 84, 20, 40.8f}},
+    };
+    const float texel[4] = {0.5f, 0.25f, 0.0f, 0.5f}, shade[4] = {0.5f, 1.0f, 1.0f, 1.0f};
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    R_FramePacket packet = {0};
+    for (size_t i = 0; i < sizeof rows / sizeof *rows; ++i) {
+        R_ModelState s = plain_state(0);
+        s.mix = rows[i].mix;
+        s.fill = rows[i].fill;
+        memcpy(s.prim, (const uint8_t[4]){200, 100, 0, 102}, sizeof s.prim);
+        memcpy(s.env, (const uint8_t[4]){40, 20, 100, 51}, sizeof s.env);
+        frame_open();
+        Test_Check(R_ModelDraw(model, rows[i].part, bones, 2, &s) == MOTECH_OK, "a mix draws");
+        frame_close(&packet);
+        Test_Check(combiner_shows(&packet.list.passes[0].draw_states[0], texel, shade, rows[i].want), rows[i].what);
+        R_FramePacketFree(&packet);
+    }
+    /* The two plain looks of a world keep the short fragment bodies, and show the same colour as the whole one would. */
+    static const struct {
+        R_ColorMix mix;
+        uint32_t combiner;
+        float want[4];
+    } plain[] = {{R_MIX_TEXEL_LIT, R_COMBINER_MODULATE, {63.75f, 63.75f, 0, 127.5f}},
+                 {R_MIX_TEXEL, R_COMBINER_TEXTURE_ONLY, {127.5f, 63.75f, 0, 127.5f}}};
+    for (size_t i = 0; i < sizeof plain / sizeof *plain; ++i) {
+        R_ModelState s = plain_state(0);
+        s.mix = plain[i].mix;
+        s.prim[0] = 9; /* neither mix reads the prim colour, only its alpha */
+        frame_open();
+        Test_Check(R_ModelDraw(model, 1, bones, 2, &s) == MOTECH_OK, "an opaque texel draws");
+        frame_close(&packet);
+        const R_DrawState *ds = &packet.list.passes[0].draw_states[0];
+        Test_Check(ds->combiner_mode == plain[i].combiner && combiner_shows(ds, texel, shade, plain[i].want),
+                   "an opaque texel needs no combiner program");
+        R_FramePacketFree(&packet);
+    }
+    R_ModelRelease(model);
+    frame_open();
     frame_close(&packet);
     R_FramePacketFree(&packet);
 }
@@ -858,6 +942,7 @@ static void run(bool smp) {
     R_ModelShutdown();
     test_register_and_views();
     test_draw_and_refusals();
+    test_mixes();
     test_multibone_part();
     test_multibone_rotation();
     test_lights();

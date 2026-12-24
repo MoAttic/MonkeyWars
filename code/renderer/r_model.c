@@ -331,7 +331,7 @@ static int variations_load(const R_MaterialDef *material, Variations *out) {
  * Picks the image a draw shows of a material.
  *
  * @param v Variations of the material.
- * @param state Draw state that names the variation, and the clock the variations below zero step by.
+ * @param state Draw state that names the variation, and the clock R_VARIATION_CYCLE steps by.
  * @return The texture, or R_TEXTURE_NONE for an untextured material.
  */
 static R_TextureHandle variation_texture(const Variations *v, const R_ModelState *state) {
@@ -341,8 +341,7 @@ static R_TextureHandle variation_texture(const Variations *v, const R_ModelState
         return v->textures[0];
     if (state->variation >= 0)
         return v->textures[(uint32_t)state->variation % v->count];
-    const uint32_t step = state->clock / v->frame_ticks;
-    return v->textures[(state->variation == R_VARIATION_FLICKER ? step & 0xFFu : step) % v->count];
+    return v->textures[state->clock / v->frame_ticks % v->count];
 }
 
 /**
@@ -842,6 +841,103 @@ static int pose_for(uint64_t owner, uint32_t kind, uint32_t sub, const float giv
     return MOTECH_OK;
 }
 
+/** The four inputs of one combiner channel, (A - B) * C + D. */
+typedef struct Slots {
+    uint8_t input[4];
+} Slots;
+
+/** Both channels of one combiner cycle. */
+typedef struct Cycle {
+    Slots color;
+    Slots alpha;
+} Cycle;
+
+#define SLOTS(a, b, c, d) {{R_CI_##a, R_CI_##b, R_CI_##c, R_CI_##d}}
+
+/** Passes the first cycle on. */
+#define SLOTS_KEEP SLOTS(ZERO, ZERO, ZERO, COMBINED)
+
+/** The first cycle of every R_ColorMix. */
+static const Cycle mix_first[R_MIX_COUNT] = {
+    [R_MIX_MODULATE] = {SLOTS(TEXEL, ZERO, SHADE, ZERO), SLOTS(TEXEL, ZERO, SHADE, ZERO)},
+    [R_MIX_FLAT] = {SLOTS(ZERO, ZERO, ZERO, PRIM), SLOTS(ZERO, ZERO, ZERO, PRIM)},
+    [R_MIX_FLAT_LIT] = {SLOTS(PRIM, ZERO, SHADE, ZERO), SLOTS(ZERO, ZERO, ZERO, PRIM)},
+    [R_MIX_TEXEL] = {SLOTS(ZERO, ZERO, ZERO, TEXEL), SLOTS(TEXEL, ZERO, PRIM, ZERO)},
+    [R_MIX_TEXEL_LIT] = {SLOTS(TEXEL, ZERO, SHADE, ZERO), SLOTS(TEXEL, ZERO, PRIM, ZERO)},
+    [R_MIX_DUOTONE] = {SLOTS(PRIM, ENV, TEXEL, ENV), SLOTS(TEXEL, ZERO, PRIM, ZERO)},
+    [R_MIX_DUOTONE_LIT] = {SLOTS(PRIM, ENV, TEXEL, ENV), SLOTS(TEXEL, ZERO, PRIM, ZERO)},
+    [R_MIX_DUOTONE_FADED] = {SLOTS(PRIM, ENV, TEXEL, ENV), SLOTS(TEXEL, ZERO, SHADE, ZERO)},
+    [R_MIX_MASK] = {SLOTS(ZERO, ZERO, ZERO, ZERO), SLOTS(TEXEL, ZERO, PRIM, ZERO)},
+};
+
+/** The second cycle of every R_ColorFill. */
+static const Cycle fill_second[R_FILL_COUNT] = {
+    [R_FILL_NONE] = {SLOTS_KEEP, SLOTS_KEEP},
+    [R_FILL_FADE] = {SLOTS_KEEP, SLOTS(COMBINED, ZERO, ENV, ZERO)},
+    [R_FILL_TINT] = {SLOTS(ENV, COMBINED, ENV_ALPHA, COMBINED), SLOTS_KEEP},
+    [R_FILL_TINT_FADE] = {SLOTS(ENV, COMBINED, ENV_ALPHA, COMBINED), SLOTS(COMBINED, ZERO, PRIM, ZERO)},
+};
+
+/**
+ * Tells whether a mix takes a fill.
+ *
+ * @param mix The mix.
+ * @return True for the mixes that leave env and the second cycle free.
+ */
+static bool mix_takes_fill(R_ColorMix mix) {
+    return mix == R_MIX_FLAT_LIT || mix == R_MIX_TEXEL || mix == R_MIX_TEXEL_LIT;
+}
+
+/**
+ * Writes one combiner cycle. A surface with no texture reads one for the texel.
+ *
+ * @param ds Draw state to write.
+ * @param cycle Which cycle, 0 or 1.
+ * @param from The inputs.
+ * @param textured True when the surface has a texture.
+ */
+static void cycle_set(R_DrawState *ds, uint32_t cycle, const Cycle *from, bool textured) {
+    const Slots *channels[2] = {&from->color, &from->alpha};
+    for (uint32_t channel = 0; channel < 2; ++channel)
+        for (uint32_t slot = 0; slot < 4; ++slot) {
+            const uint32_t input = channels[channel]->input[slot];
+            ds->combine[R_COMBINE_SLOT(cycle, channel, slot)] = input == R_CI_TEXEL && !textured ? R_CI_ONE : input;
+        }
+}
+
+/**
+ * Sets the combiner of a draw from its mix, its fill and its colours. The two mixes that need no colour of the draw keep
+ * the plain fragment bodies: an opaque lit texel is the texel times the shade, and an opaque texel is the texel alone.
+ *
+ * @param s Draw state of the caller.
+ * @param textured True when the surface has a texture.
+ * @param ds Draw state of the pass.
+ */
+static void mix_set(const R_ModelState *s, bool textured, R_DrawState *ds) {
+    static const Cycle by_prim = {SLOTS(COMBINED, ZERO, PRIM, ZERO), SLOTS(COMBINED, ZERO, PRIM, ZERO)};
+    static const Cycle by_shade = {SLOTS(COMBINED, ZERO, SHADE, ZERO), SLOTS_KEEP};
+    for (int i = 0; i < 4; ++i) {
+        ds->prim_color[i] = (float)s->prim[i] / 255.0f;
+        ds->env_color[i] = (float)s->env[i] / 255.0f;
+    }
+    const bool opaque = s->prim[3] == 255 && s->fill == R_FILL_NONE;
+    if (s->mix == R_MIX_MODULATE && opaque && s->prim[0] == 255 && s->prim[1] == 255 && s->prim[2] == 255)
+        return;
+    if (s->mix == R_MIX_TEXEL_LIT && opaque)
+        return;
+    if (s->mix == R_MIX_TEXEL && opaque && textured) {
+        ds->combiner_mode = R_COMBINER_TEXTURE_ONLY;
+        return;
+    }
+    ds->combiner_mode = R_COMBINER_GUEST;
+    ds->two_cycle = true;
+    cycle_set(ds, 0, &mix_first[s->mix], textured);
+    cycle_set(ds, 1, s->mix == R_MIX_MODULATE      ? &by_prim
+                     : s->mix == R_MIX_DUOTONE_LIT ? &by_shade
+                                                   : &fill_second[s->fill],
+              textured);
+}
+
 /**
  * Builds the pass of one draw and records it in the open frame. The caller holds the lock.
  *
@@ -872,27 +968,7 @@ static int submit(const DrawArgs *args) {
         ds->blend_mode = s->blend;
         ds->depth_write = false;
     }
-    for (int i = 0; i < 4; ++i) {
-        ds->prim_color[i] = (float)s->prim[i] / 255.0f;
-        ds->env_color[i] = (float)s->env[i] / 255.0f;
-    }
-    if (s->prim[0] != 255 || s->prim[1] != 255 || s->prim[2] != 255 || s->prim[3] != 255) {
-        /* texel times shade in the first cycle, times the primitive colour in the second, in colour and in alpha */
-        const bool textured = args->material->texture_index != R_TEXTURE_NONE;
-        ds->combiner_mode = R_COMBINER_GUEST;
-        ds->two_cycle = true;
-        /* In an alpha slot a colour input reads its alpha, so both channels use the same selectors. */
-        for (uint32_t channel = 0; channel < 2; ++channel) {
-            ds->combine[R_COMBINE_SLOT(0, channel, 0)] = textured ? R_CI_TEXEL : R_CI_ONE;
-            ds->combine[R_COMBINE_SLOT(0, channel, 1)] = R_CI_ZERO;
-            ds->combine[R_COMBINE_SLOT(0, channel, 2)] = R_CI_SHADE;
-            ds->combine[R_COMBINE_SLOT(0, channel, 3)] = R_CI_ZERO;
-            ds->combine[R_COMBINE_SLOT(1, channel, 0)] = R_CI_COMBINED;
-            ds->combine[R_COMBINE_SLOT(1, channel, 1)] = R_CI_ZERO;
-            ds->combine[R_COMBINE_SLOT(1, channel, 2)] = R_CI_PRIM;
-            ds->combine[R_COMBINE_SLOT(1, channel, 3)] = R_CI_ZERO;
-        }
-    }
+    mix_set(s, args->material->texture_index != R_TEXTURE_NONE, ds);
 
     float modelview[16], model_view[16], clip[16], fix[16], folded[16];
     memcpy(modelview, view->modelview, sizeof modelview);
@@ -946,10 +1022,12 @@ static int submit(const DrawArgs *args) {
  * Checks the draw state every draw needs.
  *
  * @param state Draw state, or nullptr.
- * @return True when it is present and its colors and enums are in range.
+ * @return True when it is present, its colors and enums are in range and its mix takes its fill.
  */
 static bool state_ok(const R_ModelState *state) {
-    return state && state->blend <= R_BLEND_SCREEN && R_ValidateViewport(&state->view) &&
+    return state && state->blend <= R_BLEND_SCREEN && (uint32_t)state->mix < R_MIX_COUNT &&
+           (uint32_t)state->fill < R_FILL_COUNT && (state->fill == R_FILL_NONE || mix_takes_fill(state->mix)) &&
+           R_ValidateViewport(&state->view) &&
            R_ValidateScissor(&state->scissor) && R_ValidateFog(&state->fog) && R_ValidateLight(&state->lights);
 }
 
@@ -995,9 +1073,9 @@ static bool mirrors(const float m[16]) {
  * Checks that a model draw names a texture variation the renderer knows.
  *
  * @param state Draw state.
- * @return True for a variation from 0 up, R_VARIATION_CYCLE and R_VARIATION_FLICKER.
+ * @return True for a variation from 0 up and R_VARIATION_CYCLE.
  */
-static bool variation_ok(const R_ModelState *state) { return state->variation >= R_VARIATION_FLICKER; }
+static bool variation_ok(const R_ModelState *state) { return state->variation >= R_VARIATION_CYCLE; }
 
 /**
  * Checks that the computed vertex light of a draw covers the model.

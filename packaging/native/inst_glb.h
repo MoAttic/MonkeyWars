@@ -58,6 +58,7 @@ typedef struct {
     float alpha_cutoff;
     uint32_t blend_mode;
     bool double_sided;
+    uint8_t prim[4], env[4]; /* the two colours of the cartridge material, written as extras.prim and extras.env */
 } InstGlbMaterial;
 
 /** One audio cue fired at a frame of an animation clip. */

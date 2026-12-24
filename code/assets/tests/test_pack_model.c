@@ -34,6 +34,8 @@ static void test_load(void)
     CHECK(model.materials[0].filter == PACK_FILTER_NEAREST && model.materials[0].alpha_mode == PACK_ALPHA_MASK);
     CHECK(model.materials[0].alpha_cutoff == 0.25f && model.materials[0].cull_mode == PACK_CULL_NONE);
     CHECK(model.materials[0].blend_mode == 3);
+    CHECK(memcmp(model.materials[0].prim, (const uint8_t[4]){255, 40, 20, 178}, 4) == 0);
+    CHECK(memcmp(model.materials[0].env, (const uint8_t[4]){60, 0, 0, 127}, 4) == 0);
     CHECK(model.event_count == 1 && model.events[0].clip == 1 && model.events[0].frame == 4 &&
           model.events[0].cue == 9 && model.events[0].gain == 0.5f);
     Pack_ModelFree(&model);
@@ -60,7 +62,7 @@ static void test_joints(void)
         "{\"bufferView\":2,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"},"
         "{\"bufferView\":3,\"componentType\":5126,\"count\":2,\"type\":\"MAT4\"}],"
         "\"skins\":[{\"joints\":[0,1],\"inverseBindMatrices\":3}],"
-        "\"materials\":[{}],"
+        "\"materials\":[{\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8]}}],"
         "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"JOINTS_0\":1},\"indices\":2,"
         "\"material\":0,\"extras\":{\"bone\":0}}]}]}";
     uint8_t bin[184] = {0};
@@ -91,7 +93,7 @@ static void test_joints(void)
         "{\"bufferView\":2,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"},"
         "{\"bufferView\":3,\"componentType\":5126,\"count\":2,\"type\":\"MAT4\"}],"
         "\"skins\":[{\"joints\":[0,1],\"inverseBindMatrices\":3}],"
-        "\"materials\":[{}],"
+        "\"materials\":[{\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8]}}],"
         "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"JOINTS_0\":1},\"indices\":2,"
         "\"material\":0,\"extras\":{\"bone\":0,\"flags\":264,\"mode\":59}}]}]}";
     fx_write(root, "base", "models/0010_02.glb", file, fx_glb(file, json_mode, bin, sizeof bin));
@@ -105,7 +107,7 @@ static void test_joints(void)
         "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
         "{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"},"
         "{\"bufferView\":2,\"componentType\":5126,\"count\":3,\"type\":\"VEC4\"}],"
-        "\"materials\":[{}],"
+        "\"materials\":[{\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8]}}],"
         "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"_BAKED_LIGHT\":2},\"indices\":1,"
         "\"material\":0,\"extras\":{\"bone\":0,\"flags\":64}}]}]}";
     static const char *const json_bare =
@@ -115,7 +117,7 @@ static void test_joints(void)
         "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":6}],"
         "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
         "{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"}],"
-        "\"materials\":[{}],"
+        "\"materials\":[{\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8]}}],"
         "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1,"
         "\"material\":0,\"extras\":{\"bone\":0,\"flags\":64}}]}]}";
     uint8_t lit_bin[92] = {0};
@@ -153,19 +155,24 @@ static void test_joints(void)
 
 /**
  * Checks the texture variations of a material: a pack from before them, a first image that is not the base color image,
- * a list on an untextured material and images with no time to show are all refused.
+ * a list on an untextured material, images with no time to show and a colour that is missing or no four bytes are all
+ * refused.
  */
 static void test_variation_refusals(void)
 {
     static const char *const materials[] = {
-        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"blend_mode\":0}}",
-        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"frame_ticks\":1,\"variations\":[]}}",
-        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"frame_ticks\":1,"
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"blend_mode\":0}}",
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"frame_ticks\":1,\"variations\":[]}}",
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"frame_ticks\":1,"
         "\"variations\":[\"b.png\",\"a.png\"]}}",
-        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"frame_ticks\":0,"
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"frame_ticks\":0,"
         "\"variations\":[\"a.png\",\"b.png\"]}}",
-        "{\"extras\":{\"frame_ticks\":1,\"variations\":[\"a.png\"]}}",
-        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"frame_ticks\":0,"
+        "{\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"frame_ticks\":1,\"variations\":[\"a.png\"]}}",
+        "{}", "{\"extras\":{\"prim\":[1,2,3,4]}}", "{\"extras\":{\"prim\":[1,2,3],\"env\":[5,6,7,8]}}",
+        "{\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,256]}}",
+        "{\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,-1,8]}}",
+        "{\"extras\":{\"prim\":[1,2,3.5,4],\"env\":[5,6,7,8]}}",
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"prim\":[1,2,3,4],\"env\":[5,6,7,8],\"frame_ticks\":0,"
         "\"variations\":[\"a.png\"]}}"};
     enum { CASES = sizeof materials / sizeof *materials };
     char root[64], path[32], json[2048];

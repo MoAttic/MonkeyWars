@@ -56,5 +56,5 @@ void Geometry_ExpandModelCommands(uintptr_t unused, struct CacheResourceBlockVie
  * 0x10 groups are drawn only when the matching flag is set.
  */
 void Geometry_DrawActorModelParts(void **resource, void *owner, void *matrix, s32 segment, void *lights, void *textures, s32 variation) {
-    Geometry_DrawCharacterParts(resource, owner, matrix, segment, lights, variation, 0, 0, false);
+    Geometry_DrawCharacterParts(resource, owner, matrix, segment, lights, variation);
 }

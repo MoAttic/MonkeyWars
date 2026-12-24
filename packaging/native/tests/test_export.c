@@ -68,7 +68,8 @@ static void glb_writer(void)
                                             "textures/world/0000000000000002_0000000000000000.png"};
     InstGlbMaterial materials[2] = {{.images = images, .image_count = 2, .frame_ticks = 3, .wrap_s = INST_GLB_CLAMP,
                                      .wrap_t = INST_GLB_REPEAT, .filter = INST_GLB_LINEAR, .alpha = INST_GLB_BLEND,
-                                     .blend_mode = 1, .double_sided = true},
+                                     .blend_mode = 1, .double_sided = true, .prim = {255, 40, 20, 178},
+                                     .env = {60, 0, 0, 127}},
                                     {.wrap_s = INST_GLB_REPEAT, .wrap_t = INST_GLB_MIRROR, .filter = INST_GLB_NEAREST,
                                      .alpha = INST_GLB_MASK, .alpha_cutoff = 0.5f}};
     float bind[2][16] = {{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}};
@@ -88,12 +89,13 @@ static void glb_writer(void)
     Test_Check(strstr(json, "\"extras\":{\"events\":[{\"clip\":3,\"frame\":12,\"cue\":1120,\"gain\":0.5},{\"clip\":4,\"frame\":0,\"cue\":7,\"gain\":1}]}"),
                "the root extras hold the animation events");
     Test_Check(strstr(json, "\"images\":[{\"uri\":\"textures/world/0000000000000001_0000000000000000.png\"}]"), "a material names its first image");
-    Test_Check(strstr(json, "\"extras\":{\"blend_mode\":1,\"frame_ticks\":3,\"variations\":["
+    Test_Check(strstr(json, "\"extras\":{\"blend_mode\":1,\"prim\":[255,40,20,178],\"env\":[60,0,0,127],"
+                            "\"frame_ticks\":3,\"variations\":["
                             "\"textures/world/0000000000000001_0000000000000000.png\","
                             "\"textures/world/0000000000000002_0000000000000000.png\"]}"),
                "a textured material lists the image of every variation");
     Test_Check(strstr(json, "\"alphaMode\":\"BLEND\"") && strstr(json, "\"alphaMode\":\"MASK\",\"alphaCutoff\":0.5") &&
-                   strstr(json, "\"doubleSided\":true") && strstr(json, "\"extras\":{\"blend_mode\":0}"),
+                   strstr(json, "\"doubleSided\":true") && strstr(json, "\"extras\":{\"blend_mode\":0,\"prim\":[0,0,0,0],\"env\":[0,0,0,0]}"),
                "materials carry alpha mode, cutoff, sidedness and blend mode");
     Test_Check(strstr(json, "\"wrapS\":33071,\"wrapT\":10497,\"magFilter\":9729") && strstr(json, "\"wrapT\":33648,\"magFilter\":9728"),
                "samplers carry wrap and filter");
@@ -131,49 +133,39 @@ static void vertex_look(void)
     float normal[3];
     /* position, record flag word, s, t, then bytes that are 127, -127, 0 as a normal and 0x7F, 0x81, 0x00 as a colour */
     uint8_t lit[16] = {0, 1, 0, 2, 0, 3, 0, 0, 0, 0, 0, 0, 127, 0x81, 0, 0xC0};
-    inst_model_vertex_look(lit, 0, nullptr, color, normal);
-    Test_Check(color[0] == 255 && color[1] == 255 && color[2] == 255 && color[3] == 0xC0,
-               "an RSP lit textured vertex is white and keeps its record alpha");
+    inst_model_vertex_look(lit, 0, color, normal);
+    Test_Check(color[0] == 255 && color[1] == 255 && color[2] == 255 && color[3] == 255,
+               "an RSP lit vertex is white, and no combiner reads its record alpha");
     Test_Check(normal[0] == 1.0f && normal[1] < -0.99f && normal[2] == 0.0f, "an RSP lit vertex keeps its signed normal");
     /* the RSP lights every vertex of a G_LIGHTING part: the record flag 0x80 changes nothing there */
     uint8_t flagged[16] = {0, 1, 0, 2, 0, 3, 0, 0x80, 0, 0, 0, 0, 127, 0x81, 0, 0xC0};
-    inst_model_vertex_look(flagged, 0, nullptr, color, normal);
+    inst_model_vertex_look(flagged, 0, color, normal);
     Test_Check(color[0] == 255 && normal[0] == 1.0f && normal[1] < -0.99f,
                "a record flag 0x80 does not keep a colour in an RSP lit part");
     /* the floor of the demo arena: an up normal in a CPU lit part is a white lit vertex, never the colour 0, 127, 0 */
     uint8_t floor[16] = {0, 1, 0, 2, 0, 3, 0, 0, 0, 0, 0, 0, 0, 127, 0, 0xFF};
-    inst_model_vertex_look(floor, INST_MODEL_FLAG_CPU_LIT | 0x08u, nullptr, color, normal);
+    inst_model_vertex_look(floor, INST_MODEL_FLAG_CPU_LIT | 0x08u, color, normal);
     Test_Check(color[0] == 255 && color[1] == 255 && color[2] == 255 && color[3] == 0xFF,
                "a CPU lit textured vertex is white, not its normal bytes as a colour");
     Test_Check(normal[0] == 0.0f && normal[1] == 1.0f && normal[2] == 0.0f, "a CPU lit vertex carries its normal");
-    inst_model_vertex_look(lit, INST_MODEL_FLAG_CPU_LIT, nullptr, color, normal);
+    inst_model_vertex_look(lit, INST_MODEL_FLAG_CPU_LIT, color, normal);
     Test_Check(color[0] == 255 && color[1] == 255 && color[2] == 255 && normal[0] == 1.0f && normal[1] < -0.99f,
                "a negative normal byte of a CPU lit vertex stays a normal");
     uint8_t kept[16] = {0, 1, 0, 2, 0, 3, 0, 0x80, 0, 0, 0, 0, 0x20, 0x40, 0x80, 0xFF};
-    inst_model_vertex_look(kept, INST_MODEL_FLAG_CPU_LIT, nullptr, color, normal);
+    inst_model_vertex_look(kept, INST_MODEL_FLAG_CPU_LIT, color, normal);
     Test_Check(color[0] == 0x20 && color[1] == 0x40 && color[2] == 0x80 && color[3] == 0xFF,
                "a CPU lit vertex with record flag 0x80 keeps its stored colour, unsigned");
     Test_Check(normal[0] == 0.0f && normal[1] == 0.0f && normal[2] == 0.0f, "a kept colour has no normal");
     uint8_t bright[16] = {0, 1, 0, 2, 0, 3, 0x07, 0x80, 0, 0, 0, 0, 0xF0, 0xC8, 0x90, 0xFF};
-    inst_model_vertex_look(bright, INST_MODEL_FLAG_CPU_LIT | 0x20u, nullptr, color, normal);
+    inst_model_vertex_look(bright, INST_MODEL_FLAG_CPU_LIT | 0x20u, color, normal);
     Test_Check(color[0] == 0xF0 && color[1] == 0xC8 && color[2] == 0x90 && normal[0] == 0.0f,
                "a kept colour above 127 is not read as a negative normal, whatever the bone byte holds");
-    const uint8_t prim[4] = {0xFF, 0x80, 0x00, 0x40};
-    inst_model_vertex_look(kept, INST_MODEL_FLAG_CPU_LIT, prim, color, normal);
-    Test_Check(color[0] == 0x20 && color[1] == 0x20 && color[2] == 0 && color[3] == 0x40,
-               "a kept untextured colour is its stored colour times the primary colour");
-    inst_model_vertex_look(floor, INST_MODEL_FLAG_CPU_LIT, prim, color, normal);
-    Test_Check(color[0] == 0xFF && color[1] == 0x80 && color[2] == 0 && color[3] == 0x40 && normal[1] == 1.0f,
-               "a CPU lit untextured vertex is the primary colour with its normal");
-    inst_model_vertex_look(lit, 0, prim, color, normal);
-    Test_Check(color[0] == 0xFF && color[1] == 0x80 && color[2] == 0 && color[3] == 0x40 && normal[0] == 1.0f,
-               "an RSP lit untextured vertex is the primary colour with its normal");
-    inst_model_vertex_look(lit, INST_MODEL_FLAG_UNSHADED, nullptr, color, normal);
+    inst_model_vertex_look(lit, INST_MODEL_FLAG_UNSHADED, color, normal);
     Test_Check(color[0] == 255 && color[1] == 255 && color[2] == 255 && normal[0] == 0.0f && normal[1] == 0.0f,
-               "an unshaded textured vertex is white with no normal");
-    inst_model_vertex_look(kept, INST_MODEL_FLAG_UNSHADED | INST_MODEL_FLAG_CPU_LIT, prim, color, normal);
-    Test_Check(color[0] == 0xFF && color[1] == 0x80 && color[2] == 0 && normal[2] == 0.0f,
-               "an unshaded untextured vertex is the primary colour whatever its bytes hold");
+               "an unshaded vertex is white with no normal");
+    inst_model_vertex_look(kept, INST_MODEL_FLAG_UNSHADED | INST_MODEL_FLAG_CPU_LIT, color, normal);
+    Test_Check(color[0] == 255 && color[1] == 255 && color[2] == 255 && normal[2] == 0.0f,
+               "an unshaded vertex is white whatever its bytes hold");
 }
 
 /**
@@ -1550,8 +1542,9 @@ static void real_world(const uint8_t *world, size_t size)
                 normals_as_colours += length >= 118.0f * 118.0f && length <= 132.0f * 132.0f;
             }
             if (i == 226) {
-                /* Verify Expansion Pak (oid 226): untextured part 0 keeps prim 0x171717ff, textured parts stay white RGB
-                 * (never signed normals) and UVs normalize into [0, 1] rather than 2x2 tiling. */
+                /* Verify Expansion Pak (oid 226): untextured part 0 keeps prim 0x171717ff in its material, and its
+                 * vertices, like those of the textured parts, stay white (never signed normals). UVs normalize into [0, 1]
+                 * rather than 2x2 tiling. */
                 const char *count_pos = strstr(json, "\"count\":");
                 Test_Check(count_pos != nullptr, "expansion pak position accessor count");
                 const size_t vcount = (size_t)strtoul(count_pos + 8, nullptr, 10);
@@ -1560,7 +1553,8 @@ static void real_world(const uint8_t *world, size_t size)
                 const size_t col_off = (size_t)(vcount * 32);
                 const float *uvs = (const float *)(bin + uv_off);
                 const uint8_t *cols = bin + col_off;
-                Test_Check(cols[0] == 0x17 && cols[1] == 0x17 && cols[2] == 0x17 && cols[3] == 0xFF,
+                Test_Check(cols[0] == 255 && cols[1] == 255 && cols[2] == 255 && cols[3] == 255 &&
+                               strstr(json, "\"extras\":{\"blend_mode\":0,\"prim\":[23,23,23,255],") != nullptr,
                            "untextured casing keeps its material primary color");
                 bool saw_textured = false;
                 for (size_t v = 22; v < vcount; ++v) {
@@ -1712,6 +1706,61 @@ static void arena_dress(const uint8_t *world, size_t size, size_t arena, int wan
 }
 
 /**
+ * Checks the two colours of every two colour part of the ROM: the model of an object names the colours its material record
+ * holds, read here from the record itself, and enough of them have a coloured dark end to be told from a grey picture.
+ * @param world The world slice.
+ * @param size Its length.
+ */
+static void material_colours(const uint8_t *world, size_t size)
+{
+    enum { DUOTONE = 0x400, DUOTONES = 19 };
+    size_t objects = 0, found = 0, coloured = 0;
+    Test_Check(!inst_model_count(world, size, &objects), "the objects count");
+    for (size_t o = 0; o < objects; ++o) {
+        size_t variants = 0;
+        if (inst_model_variant_count(world, size, o, &variants)) continue;
+        for (size_t v = 0; v < variants; ++v) {
+            uint8_t *entry_owned = nullptr, *pack_owned = nullptr, *glb = nullptr;
+            const uint8_t *entry, *resource, *stream, *pack, *parts;
+            size_t entry_size, resource_size, stream_size, pack_size, parts_size, glb_size;
+            char *json = nullptr;
+            if (inst_world_group_entry(world, size, INST_MODEL_GROUP, o, &entry_owned, &entry, &entry_size)) continue;
+            if (!inst_world_pack_section(entry, entry_size, 1, &resource, &resource_size) &&
+                !inst_world_pack_section(resource, resource_size, v, &stream, &stream_size) && stream_size > 4 &&
+                !memcmp(stream, "RNC", 3) &&
+                (pack = inst_rnc_unpack_block(stream, stream_size, &pack_owned, &pack_size)) != nullptr &&
+                !inst_world_pack_section(pack, pack_size, 2, &parts, &parts_size)) {
+                for (size_t p = 0; p < inst_world_pack_count(parts, parts_size); ++p) {
+                    const uint8_t *part, *m;
+                    size_t part_size, m_size;
+                    char want[96];
+                    if (inst_world_pack_section(parts, parts_size, p, &part, &part_size) ||
+                        inst_world_pack_section(part, part_size, 0, &m, &m_size) || m_size < 24 || !(m[6] << 8 & DUOTONE))
+                        continue;
+                    const uint8_t *bin;
+                    size_t bin_size;
+                    if (!json) {
+                        Test_Check(!inst_model_build_variant(world, size, o, v, &glb, &glb_size), "a two colour model builds");
+                        glb_open(glb, glb_size, &json, &bin, &bin_size);
+                    }
+                    snprintf(want, sizeof want, "\"prim\":[%u,%u,%u,%u],\"env\":[%u,%u,%u,%u]", m[12], m[13], m[14], m[15],
+                             m[16], m[17], m[18], m[19]);
+                    Test_Check(strstr(json, want) != nullptr, "a two colour part keeps both colours of its record");
+                    coloured += m[16] != m[17] || m[17] != m[18];
+                    ++found;
+                }
+            }
+            free(json);
+            free(glb);
+            free(pack_owned);
+            free(entry_owned);
+        }
+    }
+    printf("two colour parts: %zu, %zu with a coloured dark end\n", found, coloured);
+    Test_Check(found == DUOTONES && coloured > DUOTONES / 2, "the ROM holds its nineteen two colour parts");
+}
+
+/**
  * Checks the exporters on generated data. No ROM is read.
  */
 static void synthetic_checks(void)
@@ -1754,6 +1803,7 @@ static int rom_checks(const char *path)
     Test_Check(rom && fread(rom, 1, (size_t)size, f) == (size_t)size, "read the ROM");
     fclose(f);
     real_world(rom + 0x50f768, 0x7a0ae8 - 0x50f768);
+    material_colours(rom + 0x50f768, 0x7a0ae8 - 0x50f768);
     static const struct {
         size_t level;
         int variation;

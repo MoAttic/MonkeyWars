@@ -14,6 +14,7 @@
 #include "RENDER/EFFECT_UV.H"
 #include "PORT/GAME_FAIL.H"
 #include "motech/status.h"
+#include "renderer/r_draw.h"
 #include "renderer/r_model.h"
 
 /** Unpacks one packed matrix record into 16 floats. Defined by the matrix code of the game. */
@@ -32,7 +33,7 @@ _Static_assert(sizeof(EffectRecord) == EFFECT_VERTEX_BYTES, "an effect vertex re
 /** The one effect state of the simulation thread. */
 static struct {
     R_ModelState model;
-    uint32_t material;
+    uint32_t material; /* R_MATERIAL_NONE without a texture */
     bool vertex_color;
     float matrix[16];
     uint32_t width;
@@ -66,7 +67,7 @@ static void reserve(R_Vertex **array, size_t *capacity, size_t count) {
 }
 
 /**
- * Resets the effect state: no blend, depth tested, white colours, no texture, identity matrix.
+ * Resets the effect state: no blend, depth tested, white colours, R_MIX_MODULATE, no texture, identity matrix.
  */
 void Effect_Begin(void) {
     memset(&s_effect, 0, sizeof s_effect);
@@ -74,7 +75,7 @@ void Effect_Begin(void) {
     s_effect.model.zbuffer = true;
     memset(s_effect.model.prim, 255, sizeof s_effect.model.prim);
     memset(s_effect.model.env, 255, sizeof s_effect.model.env);
-    s_effect.material = EFFECT_MATERIAL_NONE;
+    s_effect.material = R_MATERIAL_NONE;
     s_effect.width = 1;
     s_effect.height = 1;
     s_effect.scale_s = 65536u;
@@ -96,6 +97,14 @@ void Effect_SetBlend(R_BlendMode blend) {
  */
 void Effect_SetZbuffer(bool on) {
     s_effect.model.zbuffer = on;
+}
+
+/**
+ * Sets how the following draws mix the texel, the vertex colour and the two colours.
+ * @param mix One of the R_ColorMix values.
+ */
+void Effect_SetMix(R_ColorMix mix) {
+    s_effect.model.mix = mix;
 }
 
 /**
@@ -128,7 +137,7 @@ void Effect_SetEnv(unsigned int r, unsigned int g, unsigned int b, unsigned int 
 
 /**
  * Chooses where vertex colour comes from.
- * @param vertex True for the colour of each vertex record, false for the primitive colour.
+ * @param vertex True for the colour of each vertex record, false for white.
  */
 void Effect_SetVertexColor(bool vertex) {
     s_effect.vertex_color = vertex;
@@ -154,7 +163,7 @@ void Effect_SetModelview(const void *matrix) {
  * Selects no texture for the following draws.
  */
 void Effect_SetUntextured(void) {
-    s_effect.material = EFFECT_MATERIAL_NONE;
+    s_effect.material = R_MATERIAL_NONE;
     s_effect.width = 1;
     s_effect.height = 1;
 }
@@ -217,7 +226,7 @@ static void convert(const void *record, const float *matrix, R_Vertex *out) {
         out->color[3] = (float)v.a / 255.0f;
     } else {
         for (int k = 0; k < 4; ++k)
-            out->color[k] = (float)s_effect.model.prim[k] / 255.0f;
+            out->color[k] = 1.0f;
     }
     out->uv[0] = Effect_UvCoord(v.s, s_effect.scale_s, s_effect.width);
     out->uv[1] = Effect_UvCoord(v.t, s_effect.scale_t, s_effect.height);
@@ -262,7 +271,8 @@ static int submit(size_t length) {
         state.preview = active->preview;
     }
     state.owner = 0;
-    return R_RibbonDraw(s_strip, (uint32_t)length, s_effect.material, &state);
+    const uint32_t material = s_effect.material == R_MATERIAL_NONE ? Effect_MaterialUntextured() : s_effect.material;
+    return R_RibbonDraw(s_strip, (uint32_t)length, material, &state);
 }
 
 /**

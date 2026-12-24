@@ -14,6 +14,7 @@
 #include "ui/prompt_line.h"
 #include "ui/steel_caps.h"
 #include "ui_test_pack.h"
+#include <SDL3/SDL_events.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

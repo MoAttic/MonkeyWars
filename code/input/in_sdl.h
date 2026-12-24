@@ -8,10 +8,11 @@
 #ifndef IN_SDL_H
 #define IN_SDL_H
 
-#include <SDL3/SDL_events.h>
 #include <stddef.h>
 
 #include "motech/input.h"
+
+union SDL_Event;
 
 #ifdef __cplusplus
 extern "C" {
@@ -21,7 +22,7 @@ extern "C" {
  * Translates one SDL event and queues the input events it makes.
  * @param event The event as SDL delivered it.
  */
-void IN_SdlEvent(const SDL_Event *event);
+void IN_SdlEvent(const union SDL_Event *event);
 
 /**
  * Queues one event made by the plugin, such as a scripted press of the scenario runner.

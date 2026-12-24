@@ -2,6 +2,7 @@
 /* The prompt family of Player 1 follows the device of the last input: the keyboard family whenever a key, a mouse button,
  * the wheel or mouse motion arrives, and the family of the pad again when a pad button or a stick past its threshold
  * arrives. A seat with no pad stays on the keyboard family. */
+#include <SDL3/SDL_events.h>
 #include <stdio.h>
 #include <stdlib.h>
 

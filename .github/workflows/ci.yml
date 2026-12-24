@@ -34,7 +34,7 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
       - name: Install Clang and lld
         run: sh tools/ci/install-llvm.sh
-      - name: Install clang-tidy, libclang and the sanitizer runtimes
+      - name: Install clang-tidy and the sanitizer runtimes
         run: |
           set -eu
           packages=$(sh tools/ci/requirements.sh llvm ci)

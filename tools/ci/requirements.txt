@@ -99,7 +99,6 @@ appimage apt file
 
 # tools/ci/ci.sh: the clang-tidy gate and the sanitizer runtimes.
 ci llvm clang-tidy
-ci llvm libclang
 ci llvm libclang-rt
 
 # The Windows cross builds: mingw-w64 headers and runtime files, and wine for the 64-bit tests.

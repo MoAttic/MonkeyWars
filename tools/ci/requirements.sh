@@ -24,7 +24,6 @@ LC_ALL=C awk -v kind="$kind" -v wanted="$*" '
         if (tool == "clang-tidy") return "clang-tidy-@"
         if (tool == "ld.lld") return "lld-@"
         if (tool == "llvm-ar" || tool == "llvm-ranlib" || tool == "llvm-strip") return "llvm-@"
-        if (tool == "libclang") return "libclang-@-dev"
         if (tool == "libclang-rt") return "libclang-rt-@-dev"
         return ""
     }

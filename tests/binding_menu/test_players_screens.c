@@ -189,7 +189,7 @@ static void bindings_tabs(void)
         {"WEAPON SELECT", "WEAPON MODE", "FIRE", "USE ITEM", "PREVIOUS WEAPON", "NEXT WEAPON", nullptr},
         {"LOOK UP", "LOOK DOWN", "LOOK LEFT", "LOOK RIGHT", nullptr},
         {"MENU UP", "MENU DOWN", "MENU LEFT", "MENU RIGHT", nullptr},
-        {"PAUSE", "MENU CONFIRM", "MENU BACK", nullptr},
+        {"PAUSE", "MENU CONFIRM", "MENU BACK", "MENU OPTIONS", nullptr},
     };
     const float tall = height_of(PLAYERS_SCREEN_BINDINGS);
     for (int tab = 0; tab < IN_BIND_CATEGORY_COUNT; ++tab) {

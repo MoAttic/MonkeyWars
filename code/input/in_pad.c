@@ -36,6 +36,7 @@ static double pending_dx;
 static double pending_dy;
 static int number_key;
 static int wheel_notches;
+static bool wheel_up, wheel_down; /* a notch each way since the frame began */
 
 static const struct {
     int target;
@@ -92,6 +93,7 @@ void IN_PadBeginFrame(void)
 {
     ++frame_serial;
     wheel_notches = 0;
+    wheel_up = wheel_down = false;
 }
 
 /**
@@ -105,8 +107,19 @@ void IN_PadEndFrame(void)
         return;
     pending_dx += motech_input_axis_value(map, ids->mouse_x);
     pending_dy += motech_input_axis_value(map, ids->mouse_y);
-    wheel_notches = (motech_input_action_pressed(map, ids->wheel[IN_WHEEL_UP]) ? 1 : 0) -
-                    (motech_input_action_pressed(map, ids->wheel[IN_WHEEL_DOWN]) ? 1 : 0);
+    wheel_notches = (wheel_up ? 1 : 0) - (wheel_down ? 1 : 0);
+}
+
+/**
+ * Records a notch of the mouse wheel. A frame counts one notch each way at most.
+ * @param up True for a notch up.
+ */
+void IN_PadWheel(bool up)
+{
+    if (up)
+        wheel_up = true;
+    else
+        wheel_down = true;
 }
 
 /**

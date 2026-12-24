@@ -4,6 +4,8 @@
 #include "ui/mwui_input.h"
 #include "test_check.h"
 
+#include <math.h>
+
 enum { YES = 986, NO = 987, VOLUME = 5, PLAY = 6 };
 
 static const MwuiNode k_confirm_rows[] = {
@@ -111,6 +113,53 @@ static void choice_row(void)
     Test_Check(a.kind == MWUI_ACT_ACTIVATE && a.id == 31, "accept on a choice activates it, which a page takes as the next value");
 }
 
+/* The track of a slider keeps its width on a wide row and gives way on a narrow one, where the pointer finds it too. */
+static void slider_track(void)
+{
+    static const MwuiNode row = {.kind = MWUI_SLIDER, .id = 51};
+    const MwuiTheme *theme = mwui_theme_shared();
+    const float full = theme->spacing.slider_w;
+    Test_Check(fabsf(mwui_slider_track(theme, 2.0f, full * 20.0f) - full * 2.0f) < 0.01f, "a wide row holds the whole track");
+    const MwuiBox box = {.node = &row, .rect = {0, 0, full * 3.0f, 20}, .focusable = 1};
+    const float narrow = mwui_slider_track(theme, 1.0f, full * 3.0f);
+    Test_Check(narrow < full && narrow > full * 0.5f, "a narrow row leaves most of its width to the words");
+    MoTechPointerBox out;
+    Test_Check(mwui_pointer_boxes(&box, 1, theme, 1.0f, &out, 1) == 1 && fabsf(out.track.w - narrow) < 0.01f,
+               "the pointer turns the track that is drawn");
+}
+
+/* A row that names its steps leads there alone, and the options input presses the button on the strap from any row. */
+static void steps_and_strap(void)
+{
+    static const MwuiStep first = {.down = 43, .right = 99}, last = {.up = 41};
+    static const MwuiNode rows[] = {
+        {.kind = MWUI_BUTTON, .id = 41, .step = &first},
+        {.kind = MWUI_BUTTON, .id = 42},
+        {.kind = MWUI_BUTTON, .id = 43, .step = &last},
+        {.kind = MWUI_BUTTON, .id = 44, .strap = 1},
+    };
+    static const MwuiNode page = {.kind = MWUI_VBOX, MWUI_CHILDREN(rows)};
+    static const MwuiNode plain = {.kind = MWUI_VBOX, .children = rows, .child_count = 3};
+    MwuiBox b[8];
+    MwuiNav nav;
+    int n = solve(&page, b);
+    mwui_nav_init(&nav, b, n);
+    MwuiAction a = mwui_nav_input(&nav, b, n, MWUI_IN_DOWN, 0, 0);
+    Test_Check(a.kind == MWUI_ACT_FOCUS && a.id == 43, "down passes the nearest row for the one that is named");
+    a = mwui_nav_input(&nav, b, n, MWUI_IN_DOWN, 0, 0);
+    Test_Check(a.kind == MWUI_ACT_NONE && nav.focus == 43, "a direction with no row stays, though a box lies that way");
+    a = mwui_nav_input(&nav, b, n, MWUI_IN_UP, 0, 0);
+    Test_Check(a.kind == MWUI_ACT_FOCUS && a.id == 41, "up leads back");
+    a = mwui_nav_input(&nav, b, n, MWUI_IN_RIGHT, 0, 0);
+    Test_Check(a.kind == MWUI_ACT_NONE && nav.focus == 41, "a row that is not on the page is no step");
+    a = mwui_nav_input(&nav, b, n, MWUI_IN_OPTIONS, 0, 0);
+    Test_Check(a.kind == MWUI_ACT_ACTIVATE && a.id == 44, "the options input presses the strap");
+    n = solve(&plain, b);
+    mwui_nav_init(&nav, b, n);
+    a = mwui_nav_input(&nav, b, n, MWUI_IN_OPTIONS, 0, 0);
+    Test_Check(a.kind == MWUI_ACT_NONE, "a page with no strap has nothing for the options input");
+}
+
 static void refusals_and_stale_focus(void)
 {
     MwuiBox b[8];
@@ -138,6 +187,8 @@ int main(void)
     pointer();
     slider();
     choice_row();
+    slider_track();
+    steps_and_strap();
     refusals_and_stale_focus();
     return 0;
 }

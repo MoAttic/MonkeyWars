@@ -13,6 +13,7 @@
 #include "../../../tests/test_matrix.h"
 #include "../ui_assets.h"
 #include "ui_test_pack.h"
+#include "../screens/console_frame.h"
 #include "../screens/rom_text.h"
 #include "../screens/select_state.h"
 #include "../screens/trials_screens.h"
@@ -921,6 +922,36 @@ static void check_silhouette_and_fill(const MwuiTheme *theme, const UI_Assets *a
     Test_Check(top->pixels == nullptr && memcmp(top->color, opaque_black, 4) == 0 && top->dst.x == 0.0f && top->dst.y == 0.0f &&
                    top->dst.w == 1337.0f && top->dst.h == 777.0f,
                "a fill covers the whole target in opaque black");
+    /* A shade fades one way or the other, and a gold fill is the gold of the archive's lines. */
+    for (int way = -1; way <= 1; way += 2) {
+        const MwuiNode shade_node = {.kind = MWUI_FILL, .alpha = 200, .fade_down = way, .cells = {0, 0, 284, 222}};
+        const MwuiNode shade_page = {.kind = MWUI_PAGE, .children = &shade_node, .child_count = 1};
+        const UI_Scene shade = {.root = &shade_page, .theme = theme, .design_w = theme->design_w,
+                                .design_h = theme->design_h, .text = words};
+        UI_SceneClearAll();
+        Test_Check(open_scene(UI_LAYER_MENU, &shade), "a shade sets");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "a shade draws");
+        int first = 0, last = 0;
+        for (int i = 0; i < rec.count; ++i) {
+            if (rec.log[i].pixels || rec.log[i].color[3] == 255)
+                continue;
+            if (first == 0)
+                first = rec.log[i].color[3];
+            last = rec.log[i].color[3];
+        }
+        Test_Check(way > 0 ? first > 190 && last < 10 : first < 10 && last > 190, "a shade fades down or up");
+        UI_SceneClearAll();
+    }
+    static const MwuiNode gold_line = {.kind = MWUI_FILL, .gold = 1};
+    const UI_Scene gold_scene = {.root = &gold_line, .theme = theme, .design_w = theme->design_w,
+                                 .design_h = theme->design_h, .text = words};
+    Test_Check(open_scene(UI_LAYER_MENU, &gold_scene), "a gold line sets");
+    reset(-1);
+    static const uint8_t gold[4] = {0xEE, 0x9C, 0x00, 255};
+    Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK && rec.count > 0 &&
+                   memcmp(rec.log[rec.count - 1].color, gold, 4) == 0,
+               "a gold line draws in the gold of the archive");
     UI_SceneClearAll();
 }
 
@@ -1032,19 +1063,18 @@ static void check_row_words(const MwuiTheme *theme, const UI_Assets *assets, con
  */
 static void check_windows(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
 {
-    static const MwuiNode panel = {.kind = MWUI_PANEL, .weight = 1.0f, .stretch = 1};
+    static const MwuiNode panel = {.kind = MWUI_PANEL, .cells = {100, 4, 84, 214}};
     const uint8_t *rock = UI_AssetsRock(assets)->rgba;
     static const float sizes[][2] = {{320, 180}, {240, 320}, {97, 61}, {7, 5}, {1, 1}};
     static uint8_t covered[320 * 320];
     for (int window = 0; window < 2; ++window) {
+        static const MwuiCells bays[4] = {{18, 12, 66, 83}, {18, 129, 66, 80}, {200, 12, 66, 83}, {200, 129, 66, 80}};
         MwuiNode body[5] = {panel};
         for (int v = 0; v < 4; ++v)
-            body[v + 1] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = 80 + v, .window = window};
-        const MwuiNode root = {.kind = MWUI_VBOX, .children = body, .child_count = 5};
+            body[v + 1] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = 80 + v, .window = window, .cells = bays[v]};
+        const MwuiNode root = {.kind = MWUI_PAGE, .children = body, .child_count = 5};
         const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
-                                .backdrop = UI_BACKDROP_CONSOLE_WIDE, .text = words};
-        static const UI_ConsolePart parts[4] = {UI_CONSOLE_UPPER_BAY, UI_CONSOLE_LOWER_BAY, UI_CONSOLE_RIGHT_UPPER_BAY,
-                                                UI_CONSOLE_RIGHT_LOWER_BAY};
+                                .backdrop = UI_BACKDROP_ROCK, .text = words};
         for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
             const int w = (int)sizes[s][0], h = (int)sizes[s][1];
             UI_SceneClearAll();
@@ -1070,8 +1100,8 @@ static void check_windows(const MwuiTheme *theme, const UI_Assets *assets, const
                 for (int x = 0; x < w; ++x) {
                     bool open = false;
                     for (int v = 0; window && v < 4; ++v) {
-                        MwuiRect bay;
-                        open = open || (UI_ConsoleBox((float)w, (float)h, true, parts[v], &bay) && (float)x >= bay.x0 &&
+                        const MwuiRect bay = mwui_page_box((MwuiRect){0, 0, (float)w, (float)h}, bays[v]);
+                        open = open || ((float)x >= bay.x0 &&
                                         (float)x < bay.x1 && (float)y >= bay.y0 && (float)y < bay.y1);
                     }
                     Test_Check(covered[y * w + x] == (open ? 0 : layers),
@@ -1257,13 +1287,26 @@ void G_SelectSnapshot(int owner, UI_SelectState *state)
 }
 int G_TrialsCatalog(TrialsCatalog *catalog)
 {
-    /* Every third trial is still locked, so both kinds of cell are drawn. */
+    /* Every third trial is still shut and the others are open or finished, so a stage of each light is drawn. */
+    *catalog = (TrialsCatalog){.focus = 4, .fighters = 1, .loadout = {{.badge = {205, 206}, .badges = 2}}};
     for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i)
-        catalog->open[i] = i % 3 != 2;
-    catalog->focus = 4;
+        catalog->stage[i] = i % 3 == 2 ? TRIAL_STAGE_SHUT : i % 3 == 1 ? TRIAL_STAGE_PENDING : TRIAL_STAGE_FINISHED;
     return MOTECH_OK;
 }
 const char *G_TrialsName(void) { return "PROVING GROUNDS"; }
+const char *G_TrialsHeading(void) { return "TRIAL OF BASTILLE"; }
+int G_BadgesPlayer(int player, BadgesPlayer *out)
+{
+    *out = (BadgesPlayer){.name = "BETA", .rank = "ROOKIE"};
+    out->medal[player] = true;
+    return MOTECH_OK;
+}
+const char *G_BadgesMedalName(int medal) { return medal == 1 ? "A MEDAL" : ""; }
+/** The words of a strap with no input plugin to name its key. */
+int prompt_strap(const char *text, char *out, size_t capacity)
+{
+    return snprintf(out, capacity, "%s", text) < (int)capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
+}
 int G_BadgesChoices(int *player)
 {
     *player = 1;
@@ -1276,156 +1319,29 @@ int G_BadgesStat(int player, int stat, int *value)
 }
 
 /**
- * Checks the Machine Console Frame of both kinds at every matrix size: every part exists in the fit, boxes that share a cell
- * edge share the pixel edge, the bays lie inside their console and the right side mirrors the left.
- */
-static void check_console_frame(void)
-{
-    for (int kind = 0; kind < 2; ++kind) {
-        const bool wide = kind == 1;
-        for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
-            const double w = test_matrix_sizes[s].width, h = test_matrix_sizes[s].height;
-            const double unit = fmin(w / 4.0, h / 3.0);
-            const double fit_w = 4.0 * unit, fit_h = 3.0 * unit;
-            const double fit_x = (w - fit_w) * 0.5, fit_y = (h - fit_h) * 0.5;
-            Test_Check(fit_w <= w + 1e-6 && fit_h <= h + 1e-6 && (fabs(fit_w - w) < 1e-6 || fabs(fit_h - h) < 1e-6),
-                       "the fit is the largest 4 by 3 rect inside the target");
-            MwuiRect box[UI_CONSOLE_PART_COUNT];
-            bool have[UI_CONSOLE_PART_COUNT];
-            for (int p = 0; p < UI_CONSOLE_PART_COUNT; ++p)
-                have[p] = UI_ConsoleBox((float)w, (float)h, wide, (UI_ConsolePart)p, &box[p]);
-            for (int p = UI_CONSOLE_FRAME; p <= UI_CONSOLE_LOWER_BAY; ++p)
-                Test_Check(have[p], "every part of the frame has a box at every size");
-            for (int p = UI_CONSOLE_RIGHT_UPPER_BAY; p <= UI_CONSOLE_RIGHT_LOWER_BAY; ++p)
-                Test_Check(have[p] == wide, "the right bays exist on the symmetric frame only");
-            for (int p = 0; p < UI_CONSOLE_PART_COUNT; ++p) {
-                if (!have[p])
-                    continue;
-                Test_Check(box[p].x0 >= 0.0f && box[p].y0 >= 0.0f && box[p].x1 <= (float)w && box[p].y1 <= (float)h &&
-                               box[p].x1 > box[p].x0 && box[p].y1 > box[p].y0,
-                           "a part has area and lies inside the target");
-            }
-            const MwuiRect frame = box[UI_CONSOLE_FRAME], left = box[UI_CONSOLE_LEFT], right = box[UI_CONSOLE_RIGHT],
-                           screen = box[UI_CONSOLE_SCREEN], upper = box[UI_CONSOLE_UPPER_BAY],
-                           strap = box[UI_CONSOLE_STRAP], lower = box[UI_CONSOLE_LOWER_BAY];
-            Test_Check(near(frame.y0, (float)fit_y, 0.5f) && near(frame.y1, (float)(fit_y + fit_h), 0.5f) &&
-                           near(frame.x0, (float)(fit_x + fit_w * 2.0 / UI_CONSOLE_COLUMNS), 0.5f) &&
-                           near(frame.x1, (float)(fit_x + fit_w * 282.0 / UI_CONSOLE_COLUMNS), 0.5f),
-                       "the frame fills the fit from row 0 to the last row and column 2 to 282");
-            Test_Check(left.x0 == frame.x0 && right.x1 == frame.x1 && left.x1 == screen.x0 && screen.x1 == right.x0,
-                       "the consoles and the screen share their column edges");
-            Test_Check(left.y0 == frame.y0 && left.y1 == frame.y1 && screen.y0 == frame.y0 && screen.y1 == frame.y1 &&
-                           right.y0 == frame.y0 && right.y1 == frame.y1,
-                       "the consoles and the screen share the top and bottom edge of the frame");
-            Test_Check(upper.y1 == strap.y0 && strap.y1 == lower.y0 && strap.x0 == left.x0 && strap.x1 == left.x1,
-                       "the upper bay, the strap and the lower bay share their row edges and the strap stays in its console");
-            Test_Check(upper.x0 >= left.x0 && upper.x1 <= left.x1 && lower.x0 >= left.x0 && lower.x1 <= left.x1 &&
-                           upper.y0 >= left.y0 && lower.y1 <= left.y1,
-                       "each bay lies inside its console");
-            if (wide) {
-                const double mid = 2.0 * fit_x + fit_w;
-                Test_Check(fabs((double)left.x0 + (double)right.x1 - mid) <= 1.0 &&
-                               fabs((double)upper.x0 + (double)box[UI_CONSOLE_RIGHT_UPPER_BAY].x1 - mid) <= 1.0 &&
-                               fabs((double)lower.x1 + (double)box[UI_CONSOLE_RIGHT_LOWER_BAY].x0 - mid) <= 1.0 &&
-                               box[UI_CONSOLE_RIGHT_STRAP].x0 == right.x0 && box[UI_CONSOLE_RIGHT_STRAP].x1 == right.x1 &&
-                               box[UI_CONSOLE_RIGHT_UPPER_BAY].y0 == upper.y0 &&
-                               box[UI_CONSOLE_RIGHT_LOWER_BAY].y1 == lower.y1,
-                           "the right console mirrors the left one about the centre column");
-            }
-        }
-    }
-    MwuiRect none;
-    Test_Check(UI_ConsoleBox(1.0f, 1.0f, true, UI_CONSOLE_UPPER_BAY, &none) && !(none.x1 > none.x0),
-               "a part with no pixel answers an empty box");
-    Test_Check(!UI_ConsoleBox(0.0f, 480.0f, true, UI_CONSOLE_FRAME, &none) &&
-                   !UI_ConsoleBox(640.0f, -1.0f, true, UI_CONSOLE_FRAME, &none) &&
-                   !UI_ConsoleBox(640.0f, 480.0f, true, UI_CONSOLE_PART_COUNT, &none),
-               "a target with no area and a part past the list have no box");
-}
-
-/** Checks that a console tree takes its bays in order and keeps every other box inside the screen between the consoles. */
-static void check_console_solve(const MwuiTheme *theme)
-{
-    static const MwuiNode rows[] = {
-        {.kind = MWUI_LABEL, .text_key = "title"},
-        {.kind = MWUI_BUTTON, .id = 4, .text_key = "back"},
-    };
-    static const MwuiNode wide_body[] = {
-        {.kind = MWUI_PANEL, .weight = 1.0f, .stretch = 1, MWUI_CHILDREN(rows)},
-        {.kind = MWUI_VIEWPORT, .id = 61, .skin = MWUI_SKIN_FRAME_INSET},
-        {.kind = MWUI_VIEWPORT, .id = 62, .skin = MWUI_SKIN_FRAME_INSET},
-        {.kind = MWUI_VIEWPORT, .id = 63, .skin = MWUI_SKIN_FRAME_INSET},
-        {.kind = MWUI_VIEWPORT, .id = 64, .skin = MWUI_SKIN_FRAME_INSET},
-    };
-    static const MwuiNode wide_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(wide_body)};
-    static const MwuiNode narrow_root = {.kind = MWUI_VBOX, .children = wide_body, .child_count = 3};
-    static const UI_ConsolePart bays[4] = {UI_CONSOLE_UPPER_BAY, UI_CONSOLE_LOWER_BAY, UI_CONSOLE_RIGHT_UPPER_BAY,
-                                           UI_CONSOLE_RIGHT_LOWER_BAY};
-    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
-        const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
-        for (int kind = 0; kind < 2; ++kind) {
-            const bool wide = kind == 1;
-            MwuiBox boxes[UI_SCENE_MAX_BOXES];
-            float scale = 0.0f;
-            const int n = UI_ConsoleSolve(wide ? &wide_root : &narrow_root, theme, theme->design_h, wide, w, h, boxes,
-                                          UI_SCENE_MAX_BOXES, &scale);
-            Test_Check(n > 0, "a console tree solves at every size");
-            MwuiRect screen;
-            Test_Check(UI_ConsoleBox(w, h, wide, UI_CONSOLE_SCREEN, &screen), "the screen part has a box");
-            int views = 0;
-            for (int i = 0; i < n; ++i) {
-                MwuiRect bay;
-                if (boxes[i].node->kind == MWUI_VIEWPORT) {
-                    Test_Check(UI_ConsoleBox(w, h, wide, bays[views], &bay) && boxes[i].node->id == 61 + views &&
-                                   boxes[i].rect.x0 == bay.x0 && boxes[i].rect.y0 == bay.y0 &&
-                                   boxes[i].rect.x1 == bay.x1 && boxes[i].rect.y1 == bay.y1,
-                               "each viewport takes its bay of the frame in tree order");
-                    ++views;
-                    continue;
-                }
-                Test_Check(boxes[i].rect.x0 >= screen.x0 - 0.01f && boxes[i].rect.x1 <= screen.x1 + 0.01f &&
-                               boxes[i].rect.y0 >= screen.y0 - 0.01f && boxes[i].rect.y1 <= screen.y1 + 0.01f,
-                           "every row of a console tree lies inside the screen between the consoles");
-            }
-            Test_Check(views == (wide ? 4 : 2), "every viewport of the tree was placed");
-            Test_Check(near(scale * theme->design_h, 3.0f * fminf(w / 4.0f, h / 3.0f), 1e-3f * h),
-                       "the scale is the fit height over the design height");
-        }
-        MwuiBox boxes[UI_SCENE_MAX_BOXES];
-        float scale = 0.0f;
-        Test_Check(UI_ConsoleSolve(&wide_root, theme, theme->design_h, false, w, h, boxes, UI_SCENE_MAX_BOXES, &scale) < 0,
-                   "a tree with more viewports than bays does not solve");
-        Test_Check(UI_ConsoleSolve(&wide_root, theme, theme->design_h, true, 0.0f, h, boxes, UI_SCENE_MAX_BOXES, &scale) < 0,
-                   "a target with no area does not solve");
-    }
-}
-
-/**
  * Opens every screen of the slices this test links and draws it at every matrix size. A text key that answers nullptr is the
- * error of the draw, so a draw that succeeds means no registered key was left without words. The console screens must
- * place their bays on the frame and wear the sidebar and inset skins, and every other screen must wear none.
+ * error of the draw, so a draw that succeeds means no registered key was left without words. The mission tree must place its
+ * two bays on the menu grid.
  */
-static void check_registered_screens(const UI_Assets *assets, const MoTechRendererApi *api, uint8_t *const *skin_px)
+static void check_registered_screens(const UI_Assets *assets, const MoTechRendererApi *api)
 {
     UI_ScreensSelect();
     UI_ScreensTrials();
     UI_ScreensExpansions();
     static const struct {
         int owner;
-        int wide;       /* 1 on the symmetric frame, 0 on the asymmetric one, -1 on the rock */
         int first_view; /* the node id of the first bay, then one more for each next bay */
         int views;
     } screens[] = {
-        {TRIALS_OWNER_CATALOG, 0, TRIALS_ID_VIEW_UPPER, 2},
-        {TRIALS_OWNER_OPTIONS, 0, TRIALS_ID_VIEW_UPPER, 2},
-        {UI_SELECT_OWNER_JOIN, -1, 0, 0},
-        {BADGES_OWNER, -1, 0, 0},
-        {TRIALS_OWNER_SUBMENU, -1, 0, 0},
-        {TRIALS_OWNER_NOTICE, -1, 0, 0},
-        {20035, -1, 0, 0},
+        {TRIALS_OWNER_CATALOG, TRIALS_ID_VIEW_UPPER, 2},
+        {TRIALS_OWNER_OPTIONS, TRIALS_ID_VIEW_UPPER, 2},
+        {UI_SELECT_OWNER_JOIN, 0, 0},
+        {BADGES_OWNER, 0, 0},
+        {TRIALS_OWNER_SUBMENU, 0, 0},
+        {TRIALS_OWNER_NOTICE, 0, 0},
+        {20035, 0, 0},
     };
-    static const UI_ConsolePart bays[4] = {UI_CONSOLE_UPPER_BAY, UI_CONSOLE_LOWER_BAY, UI_CONSOLE_RIGHT_UPPER_BAY,
-                                           UI_CONSOLE_RIGHT_LOWER_BAY};
+    static const MwuiCells bays[2] = {CONSOLE_BAY_FIGHTER, CONSOLE_BAY_ARENA};
     for (size_t k = 0; k < sizeof screens / sizeof screens[0]; ++k) {
         UI_ScreenReset();
         UI_SceneClearAll();
@@ -1437,12 +1353,6 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
             reset(-1);
             Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK,
                        "a registered screen draws every row, so no text key of it answers nullptr");
-            const bool console = screens[k].wide >= 0;
-            /* The log keeps the first MAX_DRAWS draws: a huge target tiles the metal past it, and then the log is no proof. */
-            if (rec.count <= MAX_DRAWS)
-                Test_Check((drawn(skin_px[MWUI_SKIN_SIDEBAR]) > 0) == console &&
-                               (drawn(skin_px[MWUI_SKIN_FRAME_INSET]) > 0) == console,
-                           "only a console screen wears the sidebar and the inset skins");
             UI_SceneRow rows[UI_SCENE_MAX_BOXES];
             const int count = UI_SceneRows(UI_ScreenTop(UI_LAYER_MENU) >= 0 ? UI_LAYER_MENU : UI_LAYER_NOTICE, rows,
                                            UI_SCENE_MAX_BOXES);
@@ -1450,10 +1360,10 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
             int found = 0;
             for (int i = 0; i < count; ++i) {
                 for (int v = 0; v < screens[k].views; ++v) {
-                    MwuiRect bay;
+                    const MwuiRect bay = mwui_page_box((MwuiRect){0, 0, w, h}, bays[v]);
                     if (rows[i].id != screens[k].first_view + v)
                         continue;
-                    Test_Check(UI_ConsoleBox(w, h, screens[k].wide == 1, bays[v], &bay) && rows[i].kind == MWUI_VIEWPORT &&
+                    Test_Check(rows[i].kind == MWUI_VIEWPORT &&
                                    near(rows[i].x0 * w, bay.x0, 0.5f) && near(rows[i].y0 * h, bay.y0, 0.5f) &&
                                    near(rows[i].x1 * w, bay.x1, 0.5f) && near(rows[i].y1 * h, bay.y1, 0.5f),
                                "a console screen's viewport lies on its bay of the frame");
@@ -1503,7 +1413,10 @@ int main(void)
     UI_FontMetrics metrics;
     ui_test_metrics_fill(&metrics, FONT_CELL_W, FONT_CELL_H);
     metrics.widths[0] = 0;
-    const MoTechImage *const banks[UI_TEST_FONT_BANKS] = {&atlas, &white_atlas, &atlas};
+    /* The thin words of a page read the later banks of the font. */
+    metrics.bank_count = UI_FONT_STYLE_THIN_WHITE + 1;
+    const MoTechImage *const banks[UI_FONT_STYLE_THIN_WHITE + 1] = {&atlas, &white_atlas, &atlas, &atlas,
+                                                                    &atlas, &atlas,       &atlas};
 
     static uint8_t rock_px[ROCK_W * ROCK_H * 4], inset_px[INSET_W * INSET_H * 4];
     memset(rock_px, 200, sizeof rock_px);
@@ -1622,6 +1535,12 @@ int main(void)
     const MoTechImage picture = {8, 4, image_px};
     Test_Check(UI_AssetsAddImage(assets, "portrait", &picture) == MOTECH_OK, "a borrowed image is added under its key");
     Test_Check(UI_AssetsAddImage(assets, "portrait", &picture) == MOTECH_ERR_EXISTS, "a second add of a key is refused");
+    /* The pictures of the menu archive, which the mission tree and Badges draw. */
+    for (int i = 0; i < 220; ++i) {
+        char key[8];
+        (void)snprintf(key, sizeof key, "%04d", i);
+        Test_Check(UI_AssetsAddImage(assets, key, &picture) == MOTECH_OK, "a picture of the archive is added");
+    }
     Test_Check(UI_AssetsImage(assets, "portrait") != nullptr && UI_AssetsImage(assets, "missing") == nullptr,
                "an image is found by its key");
     static const MwuiNode cells[] = {
@@ -1725,9 +1644,7 @@ int main(void)
     check_digit_in_tall_label(theme, assets, &api);
     check_text_fit(theme, assets, &api);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
-    check_console_frame();
-    check_console_solve(theme);
-    check_registered_screens(assets, &api, skin_px);
+    check_registered_screens(assets, &api);
     Test_Check(RomText(ROM_TEXT_OK) && strcmp(RomText(ROM_TEXT_OK), "OK") == 0 && RomText(ROM_TEXT_NAME) &&
                    RomText(ROM_TEXT_CREATE_PLAYER) && !RomText(-1),
                "the cartridge strings of the sweep resolve and an unknown id answers nullptr");

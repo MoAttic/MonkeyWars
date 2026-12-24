@@ -22,6 +22,7 @@
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "MENU/MENU_MODELS.H"
+#include "MENU/PAUSELOADOUT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "audio/s_events.h"
@@ -93,6 +94,13 @@ int UI_ScreenClose(int owner) {
 int UI_ScreenRefresh(int owner) {
     s_refreshes++;
     return UI_ScreenTop(UI_LAYER_MENU) == owner ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+}
+
+int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons) {
+    (void)player;
+    (void)weapons_out;
+    (void)max_weapons;
+    return 0;
 }
 
 void G_FrontendSetModeOne(int flag) {
@@ -667,7 +675,8 @@ static void check_trials_selection(void) {
     for (int i = 0; i < 6; i++) {
         Defs_SetBitValue(g_localPlayerProfiles[0].levelFlags[0], i, 1);
     }
-    Test_Check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.open[6] && !catalog.open[7],
+    Test_Check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.stage[6] == TRIAL_STAGE_PENDING &&
+                   catalog.stage[7] < TRIAL_STAGE_PENDING,
                "the map opens the trial after the finished ones");
     Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 7, 0) == MOTECH_ERR_INVALID &&
                    UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_CATALOG,

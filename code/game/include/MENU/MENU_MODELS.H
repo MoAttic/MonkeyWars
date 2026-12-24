@@ -24,8 +24,9 @@ void Menu_PlaceLoadoutItem(struct MenuModelItem *item, s32 player);
 void Menu_DrawModels(void);
 
 /**
- * Steps the live view of the arena once a built frame. It opens its scene when the arena page or the match start notice of a
- * trial comes up, flies through an arena once the cursor has rested on it, and releases the scene when the player leaves them.
+ * Steps the live view of the arena once a built frame. It opens its scene when the arena page, the mission tree or the match
+ * start notice of a trial comes up, flies through an arena once the cursor has rested on it, and releases the scene when the
+ * player leaves them. On the mission tree and the options opened over it, it stands the fighters of the trial in the bays too.
  */
 void Menu_StepArenaView(void);
 

@@ -78,129 +78,6 @@ static bool scene_valid(const UI_Scene *scene)
            scene->backdrop < UI_BACKDROP_COUNT && scene->design_w > 0.0f && scene->design_h > 0.0f;
 }
 
-/** A span of menu grid cells, right and bottom exclusive. Cells are fractional: the art is measured to a tenth. */
-typedef struct ConsoleCells {
-    double left, top, right, bottom;
-} ConsoleCells;
-
-/*
- * The Machine Console Frame, measured on captures of the cartridge's own frame: the left rail from column 2 to 17.9, the
- * inner rail from 84.1 to 100, the strap opening from row 95 to 128.9, the lower opening from row 128.9 to the bottom rail
- * at 209.5, the right bar from column 272 to 282. These are grid cells, never pixels, and the only place the frame's shape
- * is written down. The right console of the wide frame mirrors the left one about the centre column.
- */
-static const ConsoleCells k_console_frame = {2.0, 0.0, 282.0, UI_CONSOLE_ROWS};
-static const ConsoleCells k_console_left = {2.0, 0.0, 100.0, UI_CONSOLE_ROWS};
-static const ConsoleCells k_console_upper = {18.0, 12.0, 84.1, 95.0};
-static const ConsoleCells k_console_strap = {2.0, 95.0, 100.0, 128.9};
-static const ConsoleCells k_console_lower = {17.9, 128.9, 84.1, 209.5};
-static const ConsoleCells k_console_bar = {272.0, 0.0, 282.0, UI_CONSOLE_ROWS};
-
-/**
- * Mirrors a span of cells about the centre column.
- * @return the mirrored span
- * @param c the span
- */
-static ConsoleCells console_mirror(ConsoleCells c)
-{
-    return (ConsoleCells){UI_CONSOLE_COLUMNS - c.right, c.top, UI_CONSOLE_COLUMNS - c.left, c.bottom};
-}
-
-/**
- * Gives the cells of a part of the frame.
- * @return true when this kind of frame has the part
- * @param wide true for the symmetric frame
- * @param part the part
- * @param out receives the cells
- */
-static bool console_cells(bool wide, UI_ConsolePart part, ConsoleCells *out)
-{
-    switch (part) {
-    case UI_CONSOLE_FRAME:
-        *out = k_console_frame;
-        return true;
-    case UI_CONSOLE_LEFT:
-        *out = k_console_left;
-        return true;
-    case UI_CONSOLE_RIGHT:
-        *out = wide ? console_mirror(k_console_left) : k_console_bar;
-        return true;
-    case UI_CONSOLE_SCREEN:
-        *out = (ConsoleCells){k_console_left.right, 0.0, wide ? console_mirror(k_console_left).left : k_console_bar.left,
-                              UI_CONSOLE_ROWS};
-        return true;
-    case UI_CONSOLE_UPPER_BAY:
-        *out = k_console_upper;
-        return true;
-    case UI_CONSOLE_STRAP:
-        *out = k_console_strap;
-        return true;
-    case UI_CONSOLE_LOWER_BAY:
-        *out = k_console_lower;
-        return true;
-    case UI_CONSOLE_RIGHT_UPPER_BAY:
-        *out = console_mirror(k_console_upper);
-        return wide;
-    case UI_CONSOLE_RIGHT_STRAP:
-        *out = console_mirror(k_console_strap);
-        return wide;
-    case UI_CONSOLE_RIGHT_LOWER_BAY:
-        *out = console_mirror(k_console_lower);
-        return wide;
-    case UI_CONSOLE_PART_COUNT:
-        break;
-    }
-    return false;
-}
-
-/**
- * Rounds one edge to the nearest pixel and holds it inside the target. Every edge of the frame goes through here, so two
- * boxes that share a cell edge share the pixel edge.
- * @return the edge in pixels
- * @param pixels the edge before rounding
- * @param limit the target extent on that axis
- */
-static double console_edge(double pixels, double limit)
-{
-    return floor(fmin(fmax(pixels, 0.0), limit) + 0.5);
-}
-
-/**
- * Lays the grid over a target: the centred 4:3 rect of the target, the fit.
- * @return false for a target with no area or a size that is not finite
- * @param target_w the target width
- * @param target_h the target height
- * @param x receives the left of the fit
- * @param y receives the top of the fit
- * @param w receives the width of the fit
- * @param h receives the height of the fit
- */
-static bool console_fit(float target_w, float target_h, double *x, double *y, double *w, double *h)
-{
-    if (!(target_w > 0.0f) || !(target_h > 0.0f) || !isfinite(target_w) || !isfinite(target_h))
-        return false;
-    const double unit = fmin((double)target_w / 4.0, (double)target_h / 3.0);
-    *w = 4.0 * unit;
-    *h = 3.0 * unit;
-    *x = ((double)target_w - *w) * 0.5;
-    *y = ((double)target_h - *h) * 0.5;
-    return true;
-}
-
-bool UI_ConsoleBox(float target_w, float target_h, bool wide, UI_ConsolePart part, MwuiRect *out)
-{
-    ConsoleCells c;
-    double fx, fy, fw, fh;
-    if (!out || !console_cells(wide, part, &c) || !console_fit(target_w, target_h, &fx, &fy, &fw, &fh))
-        return false;
-    const double x0 = console_edge(fx + fw / UI_CONSOLE_COLUMNS * c.left, target_w);
-    const double x1 = console_edge(fx + fw / UI_CONSOLE_COLUMNS * c.right, target_w);
-    const double y0 = console_edge(fy + fh / UI_CONSOLE_ROWS * c.top, target_h);
-    const double y1 = console_edge(fy + fh / UI_CONSOLE_ROWS * c.bottom, target_h);
-    *out = (MwuiRect){(float)x0, (float)y0, (float)x1, (float)y1};
-    return true;
-}
-
 /**
  * Tells whether a rectangle holds a pixel.
  * @param box the box
@@ -209,50 +86,6 @@ bool UI_ConsoleBox(float target_w, float target_h, bool wide, UI_ConsolePart par
 static bool has_area(MwuiRect box)
 {
     return box.x1 > box.x0 && box.y1 > box.y0;
-}
-
-int UI_ConsoleSolve(const MwuiNode *root, const MwuiTheme *theme, float design_h, bool wide, float target_w,
-                    float target_h, MwuiBox *boxes, int capacity, float *scale)
-{
-    static const UI_ConsolePart k_bays[] = {UI_CONSOLE_UPPER_BAY, UI_CONSOLE_LOWER_BAY, UI_CONSOLE_RIGHT_UPPER_BAY,
-                                            UI_CONSOLE_RIGHT_LOWER_BAY};
-    double fx, fy, fw, fh;
-    MwuiRect screen;
-    if (!root || !theme || !boxes || !scale || !(design_h > 0.0f) ||
-        !console_fit(target_w, target_h, &fx, &fy, &fw, &fh) ||
-        !UI_ConsoleBox(target_w, target_h, wide, UI_CONSOLE_SCREEN, &screen))
-        return -1;
-    const float unit = (float)fh / design_h;
-    if (!has_area(screen)) { /* a target too small for a screen column lays out nothing */
-        *scale = unit;
-        return 0;
-    }
-    float w, h;
-    if (!mwui_measure(root, theme, unit, &w, &h))
-        return -1;
-    const float room_w = screen.x1 - screen.x0, room_h = screen.y1 - screen.y0;
-    if (root->kind == MWUI_PANEL) {
-        w = mwui_panel_cross(root, theme, unit, w, room_w);
-        h = fminf(h, room_h);
-    } else {
-        w = room_w;
-        h = room_h;
-    }
-    const float x = screen.x0 + (room_w - w) * 0.5f, y = screen.y0 + (room_h - h) * 0.5f;
-    const int n = mwui_layout(root, theme, (MwuiRect){x, y, x + w, y + h}, unit, boxes, capacity);
-    if (n < 0)
-        return -1;
-    size_t bay = 0;
-    for (int i = 0; i < n; ++i) {
-        if (boxes[i].node->kind != MWUI_VIEWPORT)
-            continue;
-        const size_t bays = wide ? 4u : 2u;
-        if (bay >= bays || !UI_ConsoleBox(target_w, target_h, wide, k_bays[bay], &boxes[i].rect))
-            return -1;
-        ++bay;
-    }
-    *scale = unit;
-    return n;
 }
 
 /**
@@ -268,15 +101,6 @@ int UI_ConsoleSolve(const MwuiNode *root, const MwuiTheme *theme, float design_h
 static int solve_scene(const UI_Scene *scene, float target_w, float target_h, MwuiBox *boxes, int *count,
                        float *scale_out)
 {
-    if (scene->backdrop == UI_BACKDROP_CONSOLE || scene->backdrop == UI_BACKDROP_CONSOLE_WIDE) {
-        const int laid = UI_ConsoleSolve(scene->root, scene->theme, scene->design_h,
-                                         scene->backdrop == UI_BACKDROP_CONSOLE_WIDE, target_w, target_h, boxes,
-                                         UI_SCENE_MAX_BOXES, scale_out);
-        if (laid < 0)
-            return -1;
-        *count = laid;
-        return 1;
-    }
     /* The words of a cartridge page keep their size to its grid, which covers the centred 4:3 rectangle of the target. */
     const float scale = scene->root->kind == MWUI_PAGE
                             ? 3.0f * fminf(target_w / 4.0f, target_h / 3.0f) / scene->design_h
@@ -1165,8 +989,6 @@ static int draw_wallpaper(const UI_Assets *assets, const MoTechRendererApi *r, c
     case UI_BACKDROP_TITLE:
         return draw_title(assets, r, whole);
     case UI_BACKDROP_ROCK:
-    case UI_BACKDROP_CONSOLE:
-    case UI_BACKDROP_CONSOLE_WIDE:
         return draw_rock_screen(assets, r, whole);
     case UI_BACKDROP_LOADOUT:
         return draw_skin(assets, r, theme, MWUI_SKIN_BACKDROP, whole, scale, 255);
@@ -1299,37 +1121,7 @@ static int draw_wallpaper_open(const UI_Assets *assets, const MoTechRendererApi 
 }
 
 /**
- * Draws the metal of a Machine Console Frame over the rock: each console and each strap in the sidebar skin, whose centre
- * stays open. The bays are the viewport nodes of the tree and wear their own inset skin.
- * @return a MoTechStatus
- * @param assets the assets
- * @param r the r
- * @param theme the theme
- * @param wide true for the symmetric frame
- * @param whole the whole target
- * @param scale the scale
- */
-static int draw_console_metal(const UI_Assets *assets, const MoTechRendererApi *r, const MwuiTheme *theme, bool wide,
-                              MwuiRect whole, float scale)
-{
-    static const UI_ConsolePart k_metal[] = {UI_CONSOLE_LEFT, UI_CONSOLE_RIGHT, UI_CONSOLE_STRAP,
-                                             UI_CONSOLE_RIGHT_STRAP};
-    for (size_t i = 0; i < sizeof k_metal / sizeof k_metal[0]; ++i) {
-        MwuiRect box;
-        if (!UI_ConsoleBox(whole.x1 - whole.x0, whole.y1 - whole.y0, wide, k_metal[i], &box)) {
-            if (!wide && k_metal[i] == UI_CONSOLE_RIGHT_STRAP)
-                continue; /* the asymmetric frame has no right strap */
-            return MOTECH_ERR_CONTRACT;
-        }
-        const int status = draw_skin(assets, r, theme, MWUI_SKIN_SIDEBAR, box, scale, 255);
-        if (status != MOTECH_OK)
-            return status;
-    }
-    return MOTECH_OK;
-}
-
-/**
- * Draws what a backdrop lays over the art of its screen: the inset frame of a loadout bay and the metal of a console.
+ * Draws what a backdrop lays over the art of its screen: the inset frame of a loadout bay.
  * @return a MoTechStatus
  * @param assets the assets
  * @param r the r
@@ -1343,8 +1135,6 @@ static int draw_overlay(const UI_Assets *assets, const MoTechRendererApi *r, con
 {
     if (backdrop == UI_BACKDROP_LOADOUT)
         return draw_skin(assets, r, theme, MWUI_SKIN_FRAME_INSET, whole, scale, 255);
-    if (backdrop == UI_BACKDROP_CONSOLE || backdrop == UI_BACKDROP_CONSOLE_WIDE)
-        return draw_console_metal(assets, r, theme, backdrop == UI_BACKDROP_CONSOLE_WIDE, whole, scale);
     return MOTECH_OK;
 }
 
@@ -1387,7 +1177,7 @@ static int draw_bars(const UI_Assets *assets, const MoTechRendererApi *r, const 
 }
 
 /**
- * Draws a fill: one rectangle of the fade color, or for a fill that fades down one strip for each row of cells, each a step
+ * Draws a fill: one rectangle of the fade color or of the gold, or for a fill that fades down one strip for each row of cells, each a step
  * clearer than the one above it.
  * @return a MoTechStatus
  * @param r the r
@@ -1397,17 +1187,18 @@ static int draw_bars(const UI_Assets *assets, const MoTechRendererApi *r, const 
 static int draw_fill(const MoTechRendererApi *r, const MwuiTheme *theme, const MwuiBox *box)
 {
     const MwuiRect rc = box->rect;
-    MoTechColor color = color_of(theme->color[MWUI_COLOR_FADE]);
+    MoTechColor color = color_of(theme->color[box->node->gold ? MWUI_COLOR_GOLD : MWUI_COLOR_FADE]);
     color.a = blend_alpha(color.a, box->node);
     if (!has_area(rc))
         return MOTECH_OK;
     if (!box->node->fade_down)
         return draw_solid(r, rc, color);
     const int strips = (int)fmaxf(1.0f, fminf(ceilf(box->node->cells.h), rc.y1 - rc.y0));
-    const float top_alpha = (float)color.a, step = (rc.y1 - rc.y0) / (float)strips;
+    const float full_alpha = (float)color.a, step = (rc.y1 - rc.y0) / (float)strips;
     for (int i = 0; i < strips; ++i) {
         const float y0 = floorf(rc.y0 + (float)i * step + 0.5f), y1 = floorf(rc.y0 + (float)(i + 1) * step + 0.5f);
-        color.a = (uint8_t)lroundf(top_alpha * (1.0f - ((float)i + 0.5f) / (float)strips));
+        const float down = ((float)i + 0.5f) / (float)strips;
+        color.a = (uint8_t)lroundf(full_alpha * (box->node->fade_down > 0 ? 1.0f - down : down));
         if (!(y1 > y0) || color.a == 0)
             continue;
         const int status = draw_solid(r, (MwuiRect){rc.x0, y0, rc.x1, y1}, color);
@@ -1451,20 +1242,22 @@ static int draw_tiled_down(const MoTechRendererApi *r, const MoTechImage *image,
 /**
  * Draws every MWUI_IMAGE and MWUI_FILL node in tree order: contained images fitted inside their box and centred, covering
  * images zoomed to fill their box, both keeping the picture's aspect, stretched and tiled ones over the whole box, and fills
- * as rectangles of the fade color. A silhouette image is drawn black through its own alpha.
+ * as rectangles of the fade color. A silhouette image is drawn black through its own alpha. An image with the id of a row is
+ * a part of that row: while the row has the focus the image is lit, whatever its own alpha.
  * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND for a key the assets do not hold
  * @param assets the assets
  * @param r the r
- * @param theme the theme
+ * @param scene the scene, its focus already set
  * @param boxes the boxes
  * @param n the n
+ * @param lit the alpha of a lit image this frame
  */
-static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, const MwuiTheme *theme, const MwuiBox *boxes,
-                       int n)
+static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene, const MwuiBox *boxes,
+                       int n, uint8_t lit)
 {
     for (int i = 0; i < n; ++i) {
         if (boxes[i].node->kind == MWUI_FILL) {
-            const int filled = draw_fill(r, theme, &boxes[i]);
+            const int filled = draw_fill(r, scene->theme, &boxes[i]);
             if (filled != MOTECH_OK)
                 return filled;
             continue;
@@ -1478,13 +1271,19 @@ static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, cons
         if (!has_area(boxes[i].rect))
             continue;
         const uint8_t tone = boxes[i].node->silhouette ? 0 : 255;
-        const MoTechColor tint = {tone, tone, tone, node_alpha(boxes[i].node)};
+        const bool focused = boxes[i].node->id != 0 && boxes[i].node->id == scene->focus_id;
+        const MoTechColor tint = {tone, tone, tone, focused ? lit : node_alpha(boxes[i].node)};
         int status;
         if (boxes[i].node->fit == MWUI_FIT_COVER) {
             status = draw_part(r, image, cover_part((float)image->width, (float)image->height, bw, bh, 0.5f), boxes[i].rect,
                                tint);
         } else if (boxes[i].node->fit == MWUI_FIT_STRETCH) {
-            status = draw_part(r, image, (MoTechRect){0.0f, 0.0f, 1.0f, 1.0f}, boxes[i].rect, tint);
+            const MwuiCells part = boxes[i].node->part;
+            const float iw = (float)image->width, ih = (float)image->height;
+            status = draw_part(r, image,
+                               part.w > 0.0f ? (MoTechRect){part.x / iw, part.y / ih, part.w / iw, part.h / ih}
+                                             : (MoTechRect){0.0f, 0.0f, 1.0f, 1.0f},
+                               boxes[i].rect, tint);
         } else if (boxes[i].node->fit == MWUI_FIT_TILE_DOWN) {
             status = draw_tiled_down(r, image, &boxes[i], tint);
         } else {
@@ -1883,7 +1682,8 @@ static int draw_skins(const UI_Assets *assets, const MoTechRendererApi *r, const
 }
 
 /**
- * Draws one scene: the backdrop, the skins, the bars, the images, the keycaps and the words.
+ * Draws one scene: the backdrop, the skins, the bars, the images, the keycaps and the words. The pictures of a cartridge page
+ * are its steel and its glass, so a page draws them first and the skins and bars of its rows over them.
  * @return a MoTechStatus
  * @param assets the assets
  * @param renderer the renderer
@@ -1891,10 +1691,11 @@ static int draw_skins(const UI_Assets *assets, const MoTechRendererApi *r, const
  * @param target_w the target w
  * @param target_h the target h
  * @param pulse the opacity of the focus drawing this frame
+ * @param lit the alpha of a picture that is a part of the focused row
  * @param world_live whether a match runs behind the menu
  */
 static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer, const Frame *frame, float target_w,
-                      float target_h, uint8_t pulse, bool world_live)
+                      float target_h, uint8_t pulse, uint8_t lit, bool world_live)
 {
     const UI_Scene *scene = &frame->scene;
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
@@ -1911,12 +1712,15 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
     int status = draw_wallpaper_open(assets, renderer, scene, boxes, n, world_live, whole, scale);
     if (status == MOTECH_OK)
         status = draw_overlay(assets, renderer, scene->theme, scene->backdrop, whole, scale);
+    const bool page = scene->root->kind == MWUI_PAGE;
+    if (status == MOTECH_OK && page && words_up)
+        status = draw_images(assets, renderer, scene, boxes, n, lit);
     if (status == MOTECH_OK)
         status = draw_skins(assets, renderer, scene, boxes, n, scale, pulse);
     if (status == MOTECH_OK && words_up)
         status = draw_bars(assets, renderer, scene, boxes, n, scale);
-    if (status == MOTECH_OK && words_up)
-        status = draw_images(assets, renderer, scene->theme, boxes, n);
+    if (status == MOTECH_OK && !page && words_up)
+        status = draw_images(assets, renderer, scene, boxes, n, lit);
     if (status == MOTECH_OK && words_up)
         status = draw_caps(renderer, boxes, n, scale);
     if (status == MOTECH_OK && words_up)
@@ -1969,7 +1773,10 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
     g_target_h = target_h;
     pthread_mutex_unlock(&g_lock);
     /* The focus drawing pulses once a second between 0.7 and 1.0 of its opacity. */
-    const uint8_t pulse = (uint8_t)lroundf(255.0f * (0.85f + 0.15f * sinf(6.2831853f * phase)));
+    const float wave = sinf(6.2831853f * phase);
+    const uint8_t pulse = (uint8_t)lroundf(255.0f * (0.85f + 0.15f * wave));
+    /* The lit pictures of a row swing between the alphas the cartridge gives the stage under the cursor of its map. */
+    const uint8_t lit = (uint8_t)lroundf(185.0f + 65.0f * wave);
     /* A holding layer draws its backdrop with no panel, as the cartridge's screen holds between its close and open. */
     bool shown[UI_LAYER_COUNT];
     int first = 0; /* a scene with a window hides the scenes below it, or they would stand in the window */
@@ -1981,7 +1788,7 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
     for (int l = first; l < UI_LAYER_COUNT; ++l) {
         if (!shown[l])
             continue;
-        const int status = emit_scene(assets, renderer, &frame[l], target_w, target_h, pulse, world_live);
+        const int status = emit_scene(assets, renderer, &frame[l], target_w, target_h, pulse, lit, world_live);
         if (status != MOTECH_OK)
             return status;
     }

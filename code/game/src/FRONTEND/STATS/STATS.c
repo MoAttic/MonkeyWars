@@ -6,18 +6,36 @@
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileSlotIndices ((s8 (*)[400])ProfilePlayerBytes())
 
+#include <string.h>
+
 #include "motech/status.h"
 #include "ui/screens/trials_screens.h"
 
-/** Bytes of one player's profile record, and where its win count and achievement bits sit in it. */
+extern char *Match_UpdateRankText(s32 index);
+
+/** Bytes of one player's profile record, and where its icon count, win count and achievement bits sit in it. */
 constexpr int PROFILE_RECORD_BYTES = 400;
+constexpr int PROFILE_ICONS_OFFSET = 0x17;
 constexpr int PROFILE_WINS_OFFSET = 0x70;
 constexpr int PROFILE_MEDAL_BITS_OFFSET = 0x4A;
+/** Bytes of the name at the start of the record, with no end mark when all are used. */
+constexpr int PROFILE_NAME_BYTES = 8;
+
+/**
+ * Tells whether a profile holds a medal.
+ * @param record The profile record.
+ * @param medal The medal.
+ * @return True for an earned medal.
+ */
+static bool holds_medal(const unsigned char *record, int medal) {
+    const unsigned bits = record[PROFILE_MEDAL_BITS_OFFSET + medal / 8];
+    return (bits >> ((unsigned)medal % 8u) & 1u) != 0u;
+}
 
 /**
  * Reads one accumulated count of one local player for the Badges screen.
  * @param player Local player slot, 0 to BADGES_PLAYERS minus one.
- * @param stat BADGES_STAT_KILLS, BADGES_STAT_DEATHS, BADGES_STAT_WINS or BADGES_STAT_MEDALS.
+ * @param stat A BADGES_STAT value.
  * @param value Receives the count.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a slot, statistic or destination out of range.
  */
@@ -39,14 +57,50 @@ int G_BadgesStat(int player, int stat, int *value) {
     case BADGES_STAT_MEDALS: {
         int medals = 0;
         for (int bit = 0; bit < BADGES_MEDAL_TOTAL; bit++) {
-            medals += (record[PROFILE_MEDAL_BITS_OFFSET + bit / 8] >> (bit % 8)) & 1;
+            medals += holds_medal(record, bit);
         }
         *value = medals;
         return MOTECH_OK;
     }
+    case BADGES_STAT_ICONS:
+        *value = record[PROFILE_ICONS_OFFSET];
+        return MOTECH_OK;
     default:
         return MOTECH_ERR_INVALID;
     }
+}
+
+/**
+ * Reads the name, the rank and the medals of one local player.
+ * @param player Local player slot, 0 to BADGES_PLAYERS minus one.
+ * @param out Receives them.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a slot or destination out of range.
+ */
+int G_BadgesPlayer(int player, BadgesPlayer *out) {
+    if (!out || player < 0 || player >= BADGES_PLAYERS) {
+        return MOTECH_ERR_INVALID;
+    }
+    const unsigned char *record = ProfileStorage() + (size_t)PROFILE_RECORD_BYTES * (size_t)player;
+    static_assert(sizeof out->name > PROFILE_NAME_BYTES, "a whole name and its end mark fit");
+    memcpy(out->name, record, PROFILE_NAME_BYTES);
+    out->name[PROFILE_NAME_BYTES] = '\0';
+    out->rank = Match_UpdateRankText(player);
+    for (int medal = 0; medal < BADGES_MEDAL_TOTAL; medal++) {
+        out->medal[medal] = holds_medal(record, medal);
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Reads what a medal is given for.
+ * @param medal The medal, 0 to BADGES_MEDAL_TOTAL minus one.
+ * @return The words, or nullptr for a number that is no medal.
+ */
+const char *G_BadgesMedalName(int medal) {
+    if (medal < 0 || medal >= BADGES_MEDAL_TOTAL) {
+        return nullptr;
+    }
+    return *(const char *const *)g_focusUnlockEntries[medal].text;
 }
 
 /* Adds the current record's deltas to both running totals of each player still in play, capping each at 99999. */

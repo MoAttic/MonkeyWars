@@ -94,7 +94,7 @@ static void pad_and_menu_capture(void)
     (void)InTest_Frame();
     TEST_CHECK(UI_BindingPoll() == 1);
     const char *command = motech_config_binding(IN_Config(), "pad3");
-    TEST_CHECK(command && !strcmp(command, "+z"));
+    TEST_CHECK(command && strstr(command, "+z") && !strstr(command, "+dup") && strstr(command, "+menu_options"));
     const MoTechInputEvent release = {.type = MOTECH_INPUT_BUTTON, .device = MOTECH_DEVICE_GAMEPAD, .code = IN_CODE_PAD(2, 3), .value = 0.0f};
     TEST_CHECK(IN_SdlPush(&release) == MOTECH_OK);
     (void)InTest_Frame();
@@ -120,7 +120,7 @@ static void unbind_and_reset(void)
     TEST_CHECK(UI_BindingReset());
     const char *command = motech_config_binding(IN_Config(), "w");
     TEST_CHECK(command && strstr(command, "+p1_stick_up") && strstr(command, "+menu_up"));
-    TEST_CHECK(motech_config_binding(IN_Config(), "pad3") != nullptr && !strcmp(motech_config_binding(IN_Config(), "pad3"), "+dup"));
+    TEST_CHECK(motech_config_binding(IN_Config(), "pad3") != nullptr && !strcmp(motech_config_binding(IN_Config(), "pad3"), "+dup; +menu_options"));
     TEST_CHECK(UI_BindingError()[0] == '\0');
 }
 
@@ -159,7 +159,7 @@ static void replacing_a_key(void)
     TEST_CHECK(IN_SdlPush(&press) == MOTECH_OK);
     (void)InTest_Frame();
     TEST_CHECK(UI_BindingPoll() == 1 && !strcmp(motech_config_binding(config, "space"), "+p1_r") &&
-               !strcmp(motech_config_binding(config, "pad3"), "+r"));
+               strstr(motech_config_binding(config, "pad3"), "+r") && !strstr(motech_config_binding(config, "pad3"), "+dup"));
     const MoTechInputEvent release = {.type = MOTECH_INPUT_BUTTON, .device = MOTECH_DEVICE_GAMEPAD, .code = IN_CODE_PAD(0, 3)};
     TEST_CHECK(IN_SdlPush(&release) == MOTECH_OK);
     (void)InTest_Frame();

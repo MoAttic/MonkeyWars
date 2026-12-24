@@ -24,7 +24,8 @@ typedef enum {
     MWUI_IN_ACCEPT,
     MWUI_IN_BACK,
     MWUI_IN_POINTER_MOVE,
-    MWUI_IN_POINTER_PRESS
+    MWUI_IN_POINTER_PRESS,
+    MWUI_IN_OPTIONS /* presses the button on the strap of the page and leaves the focus where it is */
 } MwuiInput;
 
 typedef enum {
@@ -54,7 +55,7 @@ typedef struct {
 int mwui_nav_take_events(MwuiNav *nav);
 
 /* Most boxes mwui_nav_pointer reads. */
-enum { MWUI_POINTER_MAX_BOXES = 256 };
+enum { MWUI_POINTER_MAX_BOXES = MWUI_HIT_MAX_BOXES };
 
 /* Focuses the first focusable box, or none when there is none. */
 void mwui_nav_init(MwuiNav *nav, const MwuiBox *boxes, int count);

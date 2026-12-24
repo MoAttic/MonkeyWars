@@ -52,6 +52,7 @@ typedef enum {
     MWUI_COLOR_PAUSE_TEXT,     /* the tint of a pause row, white: the gold is in the archive glyphs */
     MWUI_COLOR_PAUSE_TEXT_DISABLED, /* the tint 0xE8DABC at alpha 160 of a pause row the game switched off */
     MWUI_COLOR_PAUSE_FOCUS,    /* the faint white bar under the focused pause row */
+    MWUI_COLOR_GOLD,           /* the gold of the lines, tick boxes and cursor brackets the archive draws as fills */
     MWUI_COLOR_COUNT
 } MwuiColor;
 

@@ -1320,6 +1320,7 @@ static void game_tick(void *self, double fixed_dt) {
 static const MwuiInput menu_inputs[IN_MENU_COUNT] = {
     [IN_MENU_UP] = MWUI_IN_UP,       [IN_MENU_DOWN] = MWUI_IN_DOWN,      [IN_MENU_LEFT] = MWUI_IN_LEFT,
     [IN_MENU_RIGHT] = MWUI_IN_RIGHT, [IN_MENU_CONFIRM] = MWUI_IN_ACCEPT, [IN_MENU_BACK] = MWUI_IN_BACK,
+    [IN_MENU_OPTIONS] = MWUI_IN_OPTIONS,
 };
 static bool menu_fired[IN_PLAYERS][IN_MENU_COUNT];
 

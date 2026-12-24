@@ -234,9 +234,12 @@ static const RunnerStep pause_steps[] = {
     OWNER(RUNNER_OWNER_OPTIONS_TRANSITION, "Trial match notice"),                                                  \
     IDLE(40),                                                                                                      \
     PRESS(P1, RUNNER_A, "start the match")
-/* A step on the trial map, whose 36 trials fill rows of six cells from the first trial at the top left. */
-#define MAP_RIGHT PRESS(P1, RUNNER_DR, "the next trial"), IDLE(20)
-#define MAP_DOWN PRESS(P1, RUNNER_DD, "the next row of trials"), IDLE(20)
+/* A step on the mission tree, whose cursor follows the links between the trials from the first one at the bottom. */
+#define TREE_UP PRESS(P1, RUNNER_DU, "the trial above"), IDLE(20)
+#define TREE_LEFT PRESS(P1, RUNNER_DL, "the trial on the left"), IDLE(20)
+#define TREE_RIGHT PRESS(P1, RUNNER_DR, "the trial on the right"), IDLE(20)
+/* The way to trial 9 up the middle of the tree: trials 2, 4, 13, 14 and 9. */
+#define TREE_TO_WAREHOUSE TREE_UP, TREE_UP, TREE_UP, TREE_UP, TREE_UP
 /* A boss trial: the level starts, the preset's boss opponent kind is placed, the boss fight runs in measured combat,
  * the first human wins the boss trial and the trial results open, then the results are left. */
 #define BOSS_FIGHT(level, kind)                                                                                    \
@@ -256,7 +259,7 @@ static const RunnerStep pause_steps[] = {
 /* CATHEDRAL (row 4): the Bastille shield opponent, kind 12. */
 static const RunnerStep boss_bastille_steps[] = {
     TO_BOSS_CATALOG,
-    MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
+    TREE_UP, TREE_UP,
     START_TRIAL("the CATHEDRAL trial"),
     BOSS_FIGHT(RUNNER_LEVEL_CATHEDRAL, RUNNER_BOSS_BASTILLE),
 };
@@ -264,7 +267,7 @@ static const RunnerStep boss_bastille_steps[] = {
 /* WAREHOUSE (row 9): the Mantid, kind 13. */
 static const RunnerStep boss_mantid_steps[] = {
     TO_BOSS_CATALOG,
-    MAP_DOWN, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
+    TREE_TO_WAREHOUSE,
     START_TRIAL("the WAREHOUSE trial"),
     BOSS_FIGHT(RUNNER_LEVEL_WAREHOUSE, RUNNER_BOSS_MANTID),
 };
@@ -272,7 +275,7 @@ static const RunnerStep boss_mantid_steps[] = {
 /* AMPHITHEATER (row 22): the boss, kind 14. */
 static const RunnerStep boss_boss_steps[] = {
     TO_AMPHITHEATER_CATALOG,
-    MAP_DOWN, MAP_DOWN, MAP_DOWN, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
+    TREE_TO_WAREHOUSE, TREE_RIGHT, TREE_UP, TREE_UP, TREE_UP, TREE_LEFT,
     START_TRIAL("the AMPHITHEATER trial"),
     BOSS_FIGHT(RUNNER_LEVEL_AMPHITHEATER, RUNNER_BOSS_BOSS),
 };
@@ -280,7 +283,7 @@ static const RunnerStep boss_boss_steps[] = {
 /* STARLIGHT (row 35): the Tal Set escort, kind 15. */
 static const RunnerStep boss_talset_steps[] = {
     TO_BOSS_CATALOG,
-    MAP_DOWN, MAP_DOWN, MAP_DOWN, MAP_DOWN, MAP_DOWN, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
+    TREE_TO_WAREHOUSE, TREE_LEFT, TREE_LEFT, TREE_UP, TREE_UP, TREE_UP, TREE_UP,
     START_TRIAL("the STARLIGHT trial"),
     BOSS_FIGHT(RUNNER_LEVEL_STARLIGHT, RUNNER_BOSS_TALSET),
 };
@@ -306,7 +309,7 @@ static const RunnerStep trials_steps[] = {
  * it is left. Leaving it ends the match. Continue is already focused. */
 static const RunnerStep trials_cathedral_steps[] = {
     TO_TRIAL_CATALOG,
-    MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
+    TREE_UP, TREE_UP,
     START_TRIAL("the CATHEDRAL trial"),
     {RUNNER_STEP_LEVEL, P1, 0, RUNNER_LEVEL_CATHEDRAL, LOAD, "CATHEDRAL in play"},
     COMBAT(P1, 200, "active combat"),

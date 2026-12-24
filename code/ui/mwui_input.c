@@ -149,6 +149,11 @@ MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInp
         focus_to(nav, id);
         return act(MWUI_ACT_ACTIVATE, id, 0);
     }
+    case MWUI_IN_OPTIONS:
+        for (int i = 0; i < count; i++)
+            if (boxes[i].focusable && boxes[i].node->strap && boxes[i].node->id != 0)
+                return act(MWUI_ACT_ACTIVATE, boxes[i].node->id, 0);
+        break;
     }
     return act(MWUI_ACT_NONE, 0, 0);
 }

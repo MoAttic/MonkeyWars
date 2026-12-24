@@ -413,6 +413,15 @@ int mwui_focus_step(const MwuiBox *boxes, int count, int current, MwuiDir dir)
         }
     if (!from)
         return mwui_focus_first(boxes, count);
+    if (from->node->step) {
+        const MwuiStep *step = from->node->step;
+        const int next = dir == MWUI_DIR_RIGHT ? step->right : dir == MWUI_DIR_LEFT ? step->left
+                         : dir == MWUI_DIR_UP  ? step->up    : step->down;
+        for (int i = 0; next != 0 && i < count; i++)
+            if (boxes[i].focusable && boxes[i].node->id == next)
+                return next;
+        return current;
+    }
     const float fx = (from->rect.x0 + from->rect.x1) * 0.5f;
     const float fy = (from->rect.y0 + from->rect.y1) * 0.5f;
     const int vertical = dir == MWUI_DIR_UP || dir == MWUI_DIR_DOWN;

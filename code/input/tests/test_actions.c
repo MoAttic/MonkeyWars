@@ -65,15 +65,16 @@ static void foreign_commands_are_refused(void)
 }
 
 /**
- * The plugin defines exactly the actions and axes the map can hold, with distinct ids.
+ * The map holds every action and axis of the plugin, with distinct ids.
  */
 static void map_holds_every_target(void)
 {
     MoTechInputMap *map = motech_input_create();
     IN_MapIds ids;
     TEST_CHECK(map != nullptr && IN_MapDefine(map, &ids) == MOTECH_OK);
-    TEST_CHECK(motech_input_define_action(map, "one_more") < 0); /* the plugin fills the 64 actions of the map */
-    TEST_CHECK(ids.action[0][IN_ACT_A] != ids.action[1][IN_ACT_A] && ids.menu[IN_MENU_UP] != ids.wheel[IN_WHEEL_UP]);
+    TEST_CHECK(IN_PLAYERS * IN_ACT_BUTTON_COUNT + IN_MENU_COUNT == 63); /* of the 64 actions a map takes */
+    TEST_CHECK(motech_input_define_action(map, "one_more") >= 0 && motech_input_define_action(map, "too_many") < 0);
+    TEST_CHECK(ids.action[0][IN_ACT_A] != ids.action[1][IN_ACT_A] && ids.menu[IN_MENU_UP] != ids.menu[IN_MENU_OPTIONS]);
     TEST_CHECK(ids.axis[0][IN_AXIS_MOVE_X] != ids.axis[0][IN_AXIS_MOVE_Y] && ids.mouse_x != ids.mouse_y);
     motech_input_destroy(map);
 }

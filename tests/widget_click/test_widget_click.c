@@ -101,9 +101,19 @@ void G_SelectSnapshot(int owner, UI_SelectState *state)
 int G_TrialsCatalog(TrialsCatalog *catalog)
 {
     for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i)
-        catalog->open[i] = true;
+        catalog->stage[i] = TRIAL_STAGE_PENDING;
     catalog->focus = 0;
+    catalog->fighters = 1;
     return MOTECH_OK;
+}
+
+/**
+ * Stands in for the heading of the mission tree.
+ * @return the heading
+ */
+const char *G_TrialsHeading(void)
+{
+    return "TRIAL OF";
 }
 
 /**

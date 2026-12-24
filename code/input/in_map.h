@@ -16,7 +16,6 @@ extern "C" {
 typedef struct IN_MapIds {
     int action[IN_PLAYERS][IN_ACT_BUTTON_COUNT];
     int menu[IN_MENU_COUNT];
-    int wheel[IN_WHEEL_COUNT];
     int axis[IN_PLAYERS][IN_AXIS_KIND_COUNT];
     int mouse_x;
     int mouse_y;

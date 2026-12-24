@@ -113,6 +113,27 @@ static void test_line_follows_the_last_device(void) {
     IN_SeatUnbind(0);
 }
 
+/* The strap of a console names the input that presses it: the bound key on a keyboard, the button on a pad. */
+static void test_strap_names_the_options_input(void) {
+    char line[PROMPT_LINE_BYTES];
+    IN_SeatUnbind(0);
+    InTest_Key(SDL_SCANCODE_DOWN, true);
+    motech_config_unbind_all(IN_Config());
+    check(prompt_strap("OPTIONS", line, sizeof line) == MOTECH_OK && !strcmp(line, "OPTIONS"),
+          "a strap with no key bound keeps its words alone");
+    check(IN_KeymapAssignMenu(IN_Config(), "f5", IN_MENU_OPTIONS) == MOTECH_OK &&
+              prompt_strap("OPTIONS", line, sizeof line) == MOTECH_OK &&
+              !strcmp(line, "OPTIONS " MWUI_CAP_MARK "cap/kb_f5" MWUI_CAP_MARK),
+          "the strap shows the key bound to the options input");
+    check(IN_SeatFamilySet(0, MOTECH_PROMPT_XBOX) == MOTECH_OK && prompt_strap("OPTIONS", line, sizeof line) == MOTECH_OK &&
+              strstr(line, "cap/xbox_") != nullptr,
+          "a pad shows its own button");
+    IN_SeatUnbind(0);
+    char tiny[4];
+    check(prompt_strap("OPTIONS", tiny, sizeof tiny) == MOTECH_ERR_INVALID && prompt_strap(nullptr, line, sizeof line) < 0,
+          "a buffer too short and missing words are refused");
+}
+
 static void test_refusals(void) {
     char tiny[4];
     check(prompt_press_confirm(nullptr, 8) == MOTECH_ERR_INVALID && prompt_press_confirm(tiny, 0) == MOTECH_ERR_INVALID &&
@@ -131,6 +152,7 @@ int main(void) {
     test_keyboard_rebinds_live();
     test_pad_families_and_layouts();
     test_line_follows_the_last_device();
+    test_strap_names_the_options_input();
     test_refusals();
     IN_Shutdown();
     InTest_Destroy();

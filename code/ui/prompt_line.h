@@ -38,6 +38,17 @@ int prompt_confirm_input(char *out, size_t capacity);
  */
 int prompt_press_confirm(char *out, size_t capacity);
 
+/**
+ * Writes the words on the strap of a console page and the inline keycap of the input that presses it: the first key the
+ * config binds to the options menu action, or on a pad family the button the factory binds hold it on.
+ * @param words The words of the strap.
+ * @param out Receives the line, PROMPT_LINE_BYTES is enough.
+ * @param capacity Size of out.
+ * @return MOTECH_OK, also for a keyboard with nothing bound to the action, whose line holds the words alone,
+ *         MOTECH_ERR_INVALID for a missing argument or a line that does not fit, or the status the seat family read returned.
+ */
+int prompt_strap(const char *words, char *out, size_t capacity);
+
 #ifdef __cplusplus
 }
 #endif

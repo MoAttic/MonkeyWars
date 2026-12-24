@@ -6,31 +6,42 @@
  */
 #include <ctype.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include "COMMON/PLAYERPROFILES.H"
+#include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
+#include "COMMON/RESULTS_HEADING_CHARACTER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "FRONTEND/RESULTS_MARKLINKEDTRIALSAVAILABLE.H"
+#include "MENU/PAUSELOADOUT.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
 #include "TYPES.H"
 #include "input/in_pad.h"
 #include "motech/status.h"
+#include "ui/screens/console_frame.h"
 #include "ui/screens/pak_pages.h"
+#include "ui/screens/rom_text.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
 extern struct ResultsOptionEntry g_trialCatalogueStages[];
+extern struct ResultsHeadingCharacter g_resultCharacterHeadings[];
 extern void Random_SetSelectedStage(s32 kind, s32 level);
 extern void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacity);
 extern s32 Defs_TestBit(void *bits, s32 index);
 extern void Defs_SetBitValue(u8 *bits, s32 index, s32 value);
 
 static_assert(TRIALS_LEVEL_COUNT == (int)TRIAL_CATALOGUE_COUNT, "the trial map shows every trial");
+static_assert((int)TRIALS_BADGES == (int)CONSOLE_FRAME_BADGES, "the options show the whole loadout of the mission tree");
+
+/** The neighbours of a stage in its row of g_trialCatalogueStages. */
+enum { STAGE_RIGHT, STAGE_LEFT, STAGE_UP, STAGE_DOWN };
 
 /** Controllers a Two Player Trial needs. */
 constexpr int TRIALS_PADS_NEEDED = 2;
@@ -163,20 +174,59 @@ static int trials_pads(void) {
 }
 
 /**
- * Answers the trial map: a cell under the cursor shows its name, a chosen cell starts its trial.
- * @param owner Screen the map is on, 10 or 15.
+ * Finds the seats a trial is played from.
+ * @param seats Receives them in seat order.
+ * @return How many there are: at most one, or two in a two player trial.
+ */
+static int trials_seats(int seats[TRIALS_FIGHTERS]) {
+    const int wanted = g_gameSettings.controllerMode == TRIALS_MODE_TWO_PLAYER ? TRIALS_FIGHTERS : 1;
+    int count = 0;
+    for (int i = 0; i < TRIALS_SEATS && count < wanted; i++) {
+        if (g_gameSettings.playerSettings[i].enabled == 1) {
+            seats[count++] = i;
+        }
+    }
+    return count;
+}
+
+/**
+ * Opens the options over the mission tree. They wear its console, with the fighter turning in the upper bay and the arena in
+ * the lower one, until they close and the tree is built again.
+ * @return MOTECH_OK or the refusal of the options page, which leaves the tree as it was.
+ */
+static int trials_options(void) {
+    ConsoleFrame frame = {.up = true, .turning = true, .portrait = -1};
+    int seats[TRIALS_FIGHTERS];
+    if (trials_seats(seats) > 0) {
+        frame.badges = Menu_TrialLoadout(seats[0], frame.badge, CONSOLE_FRAME_BADGES);
+    }
+    (void)snprintf(frame.heading, sizeof frame.heading, "%c%s", MWUI_LITERAL_PREFIX, G_TrialsHeading());
+    (void)snprintf(frame.name, sizeof frame.name, "%c%s", MWUI_LITERAL_PREFIX, trials_name);
+    (void)snprintf(frame.strap, sizeof frame.strap, "%c%s", MWUI_LITERAL_PREFIX, RomText(ROM_TEXT_OPTIONS));
+    ConsoleFrame_Set(&frame);
+    const int opened = UI_ScreenOpen(TRIALS_NEXT_OPTIONS);
+    if (opened != MOTECH_OK) {
+        ConsoleFrame_Set(nullptr);
+    }
+    return opened;
+}
+
+/**
+ * Answers the mission tree: the stage under the cursor shows its name, a chosen stage starts its trial, and the strap opens the
+ * options.
+ * @param owner Screen the tree is on, 10 or 15.
  * @param action Solved menu action.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the map does not own, or MOTECH_ERR_INVALID for a trial that is not open.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the tree does not own, or MOTECH_ERR_INVALID for a trial that is not open.
  */
 static int trials_catalog(int owner, const MwuiAction *action) {
-    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_BACK)) {
+    if (action->kind == MWUI_ACT_BACK) {
         return trials_character(owner);
     }
     if (action->kind != MWUI_ACT_ACTIVATE && action->kind != MWUI_ACT_FOCUS) {
         return MOTECH_OK;
     }
-    if (action->id == TRIALS_ID_BACK) {
-        return MOTECH_OK;
+    if (action->id == TRIALS_ID_OPTIONS) {
+        return action->kind == MWUI_ACT_ACTIVATE ? trials_options() : MOTECH_OK;
     }
     const int trial = action->id - TRIALS_ID_LEVEL_FIRST;
     if (trial < 0 || trial >= TRIALS_LEVEL_COUNT) {
@@ -231,18 +281,21 @@ static int trials_notice(const MwuiAction *action) {
 }
 
 /**
- * Answers the Badges screen: the player row steps through the four players, back leaves for the main menu.
+ * Answers the Badges screen: the cursor moves its brackets and the words under the grid to another medal, the strap steps
+ * through the four players and back leaves for the main menu. A medal has nothing more to open.
  * @param action Solved menu action.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
 static int trials_badges(const MwuiAction *action) {
-    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_BACK)) {
+    if (action->kind == MWUI_ACT_BACK) {
         return trials_go(BADGES_OWNER, TRIALS_NEXT_MAIN);
     }
-    if (action->id == BADGES_ID_PLAYER && (action->kind == MWUI_ACT_ACTIVATE || action->kind == MWUI_ACT_ADJUST)) {
-        const int step = action->kind == MWUI_ACT_ADJUST && action->delta < 0 ? BADGES_PLAYERS - 1 : 1;
-        badges_player = (badges_player + step) % BADGES_PLAYERS;
+    if (action->id == BADGES_ID_PLAYER && action->kind == MWUI_ACT_ACTIVATE) {
+        badges_player = (badges_player + 1) % BADGES_PLAYERS;
         return UI_ScreenRefresh(BADGES_OWNER);
+    }
+    if (action->id >= BADGES_ID_MEDAL_FIRST && action->id < BADGES_ID_MEDAL_FIRST + BADGES_MEDAL_TOTAL) {
+        return action->kind == MWUI_ACT_FOCUS ? UI_ScreenRefresh(BADGES_OWNER) : MOTECH_OK;
     }
     return action->kind == MWUI_ACT_FOCUS || action->kind == MWUI_ACT_NONE ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
 }
@@ -287,6 +340,32 @@ int G_BadgesChoices(int *player) {
 }
 
 /**
+ * Marks the stages the tree draws. A one player tree holds the first stage and those the presets of the character lead to, any
+ * other tree holds them all.
+ * @param drawn Receives a mark for each stage.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a trial with no preset.
+ */
+static int trials_drawn(bool drawn[TRIALS_LEVEL_COUNT]) {
+    const bool all = g_gameSettings.controllerMode != TRIALS_MODE_ONE_PLAYER;
+    for (int i = 0; i < TRIALS_LEVEL_COUNT; i++) {
+        drawn[i] = all || i == 0;
+    }
+    for (int i = 0; !all && i < TRIALS_LEVEL_COUNT; i++) {
+        const Preset *preset = Results_TrialPreset(i);
+        if (preset == nullptr) {
+            return MOTECH_ERR_NOT_FOUND;
+        }
+        for (size_t link = 0; link < sizeof preset->header; link++) {
+            const int linked = preset->header[link] - 1; /* a trial number plus one, 0 for no link and 0xFF for no trial */
+            if (linked >= 0 && linked < TRIALS_LEVEL_COUNT) {
+                drawn[linked] = true;
+            }
+        }
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Reads the trial map of the play mode in force from the profile of the first seated player.
  * @param catalog Receives the map.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing destination or a play mode with no trials, or MOTECH_ERR_NOT_FOUND
@@ -300,11 +379,45 @@ int G_TrialsCatalog(TrialsCatalog *catalog) {
     if (loaded != MOTECH_OK) {
         return loaded;
     }
-    for (int i = 0; i < TRIALS_LEVEL_COUNT; i++) {
-        catalog->open[i] = Defs_TestBit(g_trialCatalogue.owned, i) != 0;
+    bool drawn[TRIALS_LEVEL_COUNT];
+    const int marked = trials_drawn(drawn);
+    if (marked != MOTECH_OK) {
+        return marked;
     }
-    catalog->focus = g_trialCatalogue.selection;
+    TrialCatalogue *map = &g_trialCatalogue;
+    u8 *finished = g_localPlayerProfiles[map->player].levelFlags[g_gameSettings.controllerMode - 1];
+    const bool all = G_OptionToggle("g_enableAllUnlocks");
+    *catalog = (TrialsCatalog){.focus = map->selection};
+    for (int i = 0; i < TRIALS_LEVEL_COUNT; i++) {
+        const s32 *next = g_trialCatalogueStages[i].neighbors;
+        /* An open stage is drawn whatever the presets say: the cursor may stand on it. */
+        catalog->stage[i] = Defs_TestBit(map->owned, i) ? all || Defs_TestBit(finished, i) ? TRIAL_STAGE_FINISHED
+                                                                                           : TRIAL_STAGE_PENDING
+                            : drawn[i]                  ? TRIAL_STAGE_SHUT
+                                                        : TRIAL_STAGE_HIDDEN;
+        catalog->next[i] = (TrialNeighbours){next[STAGE_RIGHT], next[STAGE_LEFT], next[STAGE_UP], next[STAGE_DOWN]};
+    }
+    int seats[TRIALS_FIGHTERS];
+    const int seated = trials_seats(seats);
+    catalog->fighters = g_gameSettings.controllerMode == TRIALS_MODE_TWO_PLAYER ? TRIALS_FIGHTERS : 1;
+    for (int i = 0; i < seated; i++) {
+        catalog->loadout[i].badges = Menu_TrialLoadout(seats[i], catalog->loadout[i].badge, TRIALS_BADGES);
+    }
     return trials_read_name(catalog->focus);
+}
+
+/**
+ * Reads the heading of the mission tree.
+ * @return "TRIAL OF" and the name of the character of a one player trial, or no words in any other play mode.
+ */
+const char *G_TrialsHeading(void) {
+    static char heading[TRIALS_NAME_BYTES];
+    heading[0] = '\0';
+    if (g_gameSettings.controllerMode == TRIALS_MODE_ONE_PLAYER) {
+        const s32 row = Key_FindKeyIndex(g_gameSettings.playerSettings[g_trialCatalogue.player].character);
+        (void)snprintf(heading, sizeof heading, "TRIAL OF %s", *(const char *const *)g_resultCharacterHeadings[row].name);
+    }
+    return heading;
 }
 
 /**

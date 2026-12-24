@@ -131,10 +131,19 @@ typedef struct Portrait {
     s32 *flash; /* nullptr for a portrait that never flashes */
 } Portrait;
 
+/** The fighters of the mission tree in its upper and lower bay, nullptr for a bay with none. */
+static ModelPreview *s_tree_fighters[2];
+
+void Menu_ShowTreeFighters(ModelPreview *upper, ModelPreview *lower) {
+    s_tree_fighters[0] = upper;
+    s_tree_fighters[1] = lower;
+}
+
 /**
- * Collects the portraits of the character page or the loadout page, whichever is on top.
+ * Collects the portraits of the character page or the loadout page, whichever is on top, or of the mission tree. The tree's
+ * two bays are the ones of the first and the third player.
  * @param out Receives one portrait for each player, with no model for a free seat.
- * @return True when either page is on top and holds its state.
+ * @return True when a page with portraits is up and holds its state.
  */
 static bool collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
     SelectionScreenState *menu = g_characterSelectionMenu;
@@ -156,6 +165,11 @@ static bool collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
                 out[i].model = &g_equipmentAndResultsScreen->panels[i].preview;
             }
         }
+        return true;
+    }
+    if (s_tree_fighters[0] != NULL || s_tree_fighters[1] != NULL) {
+        out[0].model = s_tree_fighters[0];
+        out[2].model = s_tree_fighters[1];
         return true;
     }
     return false;

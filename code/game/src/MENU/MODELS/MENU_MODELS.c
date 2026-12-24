@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The turning models of the Create Match pages and the live view of the arena.
+ * @module The turning models of the Create Match pages, the fighters of the mission tree and the live view of the arena.
  *
  * The cartridge draws both through the one full screen camera of the menu, so a model stands where its table puts it on the
  * 284 by 222 grid. The fit lays that grid over the page, and the models land in front of the page at any window shape.
@@ -16,13 +16,19 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "CINEMA/CINEMA.H"
+#include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
+#include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
+#include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "ONSCRN/HUD_DRAW.H"
+#include "motech/status.h"
 #include "renderer/r_model.h"
 #include "ui/preview_fit.h"
+#include "ui/screens/console_frame.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
+#include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
 extern R_ModelState g_selectPreviewState;
@@ -69,7 +75,7 @@ static constexpr f32 BAY_HEAD_X = 17.0f;
 static constexpr f32 BAY_HEAD_Y = -10.0f;
 
 /** The lower bay in cells of the menu grid, where the arena shows. */
-static const MwuiCells k_arena_bay = {18, 128, 66, 79};
+static const MwuiCells k_arena_bay = CONSOLE_BAY_ARENA;
 /** The camera lens of the arena view, in degrees. */
 static constexpr float ARENA_LENS = 45.0f;
 /** The camera track an empty view waits on, and the track of arena 0. */
@@ -81,8 +87,16 @@ static constexpr int ARENA_REST_FRAMES = 20;
 static MenuModelItem s_heads[MATCH_CATEGORY_COUNT];
 static MenuModelItem s_bay_head;
 static bool s_view_open;
+static bool s_view_tree;      /* the open view is the one of the mission tree, not of the match setup */
 static int s_view_level = -1; /* the arena the view was asked for, -1 for none */
 static int s_view_rest;
+
+/** The seats of a match that can hold a player of the mission tree, and the roster placement of each of its two bays. */
+static constexpr int TREE_SEATS = 4;
+static const s32 k_fighter_placement[TRIALS_FIGHTERS] = {0, 2};
+/** The fighters of the mission tree, and which of them the loaded world has given a model. */
+static ModelPreview s_fighters[TRIALS_FIGHTERS];
+static bool s_fighter_loaded[TRIALS_FIGHTERS];
 
 /**
  * Places a turning model.
@@ -158,7 +172,7 @@ void Menu_DrawModels(void) {
         draw_loadout_items();
         return;
     }
-    if (!s_view_open || !setup_page(top)) {
+    if (!s_view_open || s_view_tree || !setup_page(top)) {
         return;
     }
     if (top == MATCH_SCREEN_SCENARIO) {
@@ -206,32 +220,82 @@ static void open_view(void) {
 void Menu_CloseArenaView(void) {
     if (s_view_open) {
         s_view_open = false;
+        s_view_tree = false;
+        Menu_ShowTreeFighters(nullptr, nullptr);
         Menu_ReleaseOptionsScene();
     }
 }
 
-void Menu_StepArenaView(void) {
-    const MatchState *match = Match_StateGet();
-    const int top = UI_ScreenTop(UI_LAYER_MENU);
-    const bool setup = setup_page(top);
+/**
+ * Shows the fighters of the mission tree: the first seated player in the upper bay, and in a two player trial the second one
+ * in the lower. A model the world does not hold yet is asked for again at the next step.
+ */
+static void show_fighters(void) {
+    const int wanted = g_gameSettings.controllerMode == 2 ? TRIALS_FIGHTERS : 1;
+    int shown = 0;
+    for (int seat = 0; seat < TREE_SEATS && shown < wanted; seat++) {
+        if (g_gameSettings.playerSettings[seat].enabled != 1) {
+            continue;
+        }
+        if (!s_fighter_loaded[shown]) {
+            s_fighter_loaded[shown] = Menu_LoadLoadoutPreview(&s_fighters[shown], g_gameSettings.playerSettings[seat].character,
+                                                              k_fighter_placement[shown]) == MOTECH_OK;
+        }
+        shown++;
+    }
+    Menu_ShowTreeFighters(shown > 0 && s_fighter_loaded[0] ? &s_fighters[0] : nullptr,
+                          shown > 1 && s_fighter_loaded[1] ? &s_fighters[1] : nullptr);
+}
 
-    if (!setup && !trial_notice()) {
+/**
+ * Finds the arena the page on top shows.
+ * @param tree True on the mission tree.
+ * @param notice True under the match start notice of a trial.
+ * @return The level, or -1 for a page that shows none: a Gauntlet, or a two player trial with a fighter in each bay.
+ */
+static int view_level(bool tree, bool notice) {
+    const MatchState *match = Match_StateGet();
+    if (notice) {
+        return g_selectedLevelId;
+    }
+    if (tree) {
+        return g_gameSettings.controllerMode == 2 ? -1 : g_trialCatalogue.selection;
+    }
+    return match->selection == 0 ? -1
+                                 : ScenarioSetup_ResolveArenaFromSelection(ScenarioSetup_CategoryToList(match->category),
+                                                                           match->selection);
+}
+
+void Menu_StepArenaView(void) {
+    const int top = UI_ScreenTop(UI_LAYER_MENU);
+    /* The options that open over the mission tree wear its console and keep its fighter and its arena in the bays. */
+    const bool tree = top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS || ConsoleFrame_Get()->turning;
+    const bool notice = trial_notice();
+
+    if (!tree && !setup_page(top) && !notice) {
         /* The bot configuration page lies over the options and comes back to them. */
         if (top != UI_SELECT_OWNER_JOIN) {
             Menu_CloseArenaView();
         }
         return;
     }
+    if (s_view_open && s_view_tree != tree) {
+        Menu_CloseArenaView();
+    }
     if (!s_view_open) {
         open_view();
+        s_view_tree = tree;
+        memset(s_fighter_loaded, 0, sizeof s_fighter_loaded);
     }
-    (void)Model_SetPreviewModel(&s_bay_head, HEAD_MODEL + match->category);
-    int level = g_selectedLevelId; /* the arena of the trial */
-    if (setup) {
-        level = match->selection == 0 ? -1
-                                      : ScenarioSetup_ResolveArenaFromSelection(ScenarioSetup_CategoryToList(match->category),
-                                                                                match->selection);
+    if (notice) {
+        Menu_ShowTreeFighters(nullptr, nullptr); /* the notice of a trial has glass where the tree has its fighter */
+    } else if (tree) {
+        show_fighters();
     }
+    if (!tree) {
+        (void)Model_SetPreviewModel(&s_bay_head, HEAD_MODEL + Match_StateGet()->category);
+    }
+    const int level = view_level(tree, notice);
     if (level != s_view_level) {
         s_view_level = level;
         s_view_rest = 0;

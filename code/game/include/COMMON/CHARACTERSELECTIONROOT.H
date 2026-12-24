@@ -108,8 +108,15 @@ int Menu_ConfirmPlayerCharacter(s32 player);
 int Menu_ReopenPlayerCharacter(s32 player);
 
 /**
+ * Sets the fighters Menu_DrawCharacterPreviews draws in the bays of the mission tree, until it is set again.
+ * @param upper The fighter of the upper bay, or nullptr for none.
+ * @param lower The fighter of the lower bay, or nullptr for none.
+ */
+void Menu_ShowTreeFighters(struct ModelPreview *upper, struct ModelPreview *lower);
+
+/**
  * Draws the bays of the character and loadout pages into the open frame: the bay of each seated player black, then the
- * portrait inside it. Draws nothing while another screen is on top. Call it once a built frame, after the world.
+ * portrait inside it. Draws the fighters of the mission tree the same way, and nothing while another screen is on top. Call it once a built frame, after the world.
  */
 void Menu_DrawCharacterPreviews(void);
 

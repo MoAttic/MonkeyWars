@@ -2,12 +2,13 @@
 /**
  * @module Node ids and the game side reads shared by the trials screens and G_MenuTrialsAction.
  *
- * The trial map (10, and 15 after the loadouts of two players), Badges (16), Trials submenu (20020) and Trials controller notice (20021)
- * are UI_Scene trees. The game answers their actions in
- * code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
+ * The mission tree (10, and 15 after the loadouts of two players), Badges (16), Trials submenu (20020) and Trials controller
+ * notice (20021) are UI_Scene trees. The game answers their actions in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
 #ifndef TRIALS_SCREENS_H
 #define TRIALS_SCREENS_H
+
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -25,44 +26,74 @@ enum {
 constexpr int BADGES_OWNER = 16;
 
 /** The counts the Badges screen reads for one player. */
-enum { BADGES_STAT_KILLS, BADGES_STAT_DEATHS, BADGES_STAT_WINS, BADGES_STAT_MEDALS };
+enum { BADGES_STAT_KILLS, BADGES_STAT_DEATHS, BADGES_STAT_WINS, BADGES_STAT_MEDALS, BADGES_STAT_ICONS };
 
-/** The players the Badges screen steps through, and the medals the cartridge counts out of. */
+/** The players the Badges screen steps through, and what the cartridge counts medals and icons out of. */
 constexpr int BADGES_PLAYERS = 4;
 constexpr int BADGES_MEDAL_TOTAL = 50;
+constexpr int BADGES_ICON_TOTAL = 36;
 
 /** Screens the trials screens hand over to. Their trees belong to other slices. */
 enum {
     TRIALS_NEXT_MAIN = 3,
     TRIALS_NEXT_CHARACTER = 7,
     TRIALS_NEXT_MATCH_START = 25,
-    TRIALS_NEXT_PAK_PROFILE = 19
+    TRIALS_NEXT_PAK_PROFILE = 19,
+    TRIALS_NEXT_OPTIONS = 20001
 };
 
-/** The trials of the game, all of them on the trial map. */
+/** The trials of the game, all of them stages of the mission tree. */
 constexpr int TRIALS_LEVEL_COUNT = 36;
 
-/** Node ids. The cells of the trial map count up from TRIALS_ID_LEVEL_FIRST. */
+/** The seats a trial is played from, and the items of a loadout the console shows. */
+constexpr int TRIALS_FIGHTERS = 2;
+constexpr int TRIALS_BADGES = 5;
+
+/** Node ids. The stages of the mission tree count up from TRIALS_ID_LEVEL_FIRST, the medals from BADGES_ID_MEDAL_FIRST. */
 enum {
     TRIALS_ID_BACK = 1,
     TRIALS_ID_ONE_PLAYER,
     TRIALS_ID_TWO_PLAYER,
     TRIALS_ID_OK,
     BADGES_ID_PLAYER,
-    TRIALS_ID_VIEW_UPPER, /* the upper bay of the Machine Console Frame: the portrait or the map */
-    TRIALS_ID_VIEW_LOWER, /* the lower bay: the 3D arena preview */
-    TRIALS_ID_LEVEL_FIRST = 100
+    TRIALS_ID_VIEW_UPPER, /* the upper bay: the fighter of the first player */
+    TRIALS_ID_VIEW_LOWER, /* the lower bay: the arena, or the fighter of the second player */
+    TRIALS_ID_OPTIONS,    /* the button on the strap, which opens the options over the tree */
+    TRIALS_ID_LEVEL_FIRST = 100,
+    BADGES_ID_MEDAL_FIRST = 200
 };
 
-/** What the trial map shows. */
+/** How a stage stands on the mission tree, dimmest first. */
+typedef enum TrialStage {
+    TRIAL_STAGE_HIDDEN = 0, /* the character never meets it: it is not drawn */
+    TRIAL_STAGE_SHUT,       /* drawn and not open yet */
+    TRIAL_STAGE_PENDING,    /* open and not finished */
+    TRIAL_STAGE_FINISHED
+} TrialStage;
+
+/** The stages the four directions lead to, negative for none. */
+typedef struct TrialNeighbours {
+    int right, left, up, down;
+} TrialNeighbours;
+
+/** The loadout of a fighter as the archive pictures of its items. */
+typedef struct TrialLoadout {
+    int badge[TRIALS_BADGES];
+    int badges;
+} TrialLoadout;
+
+/** What the mission tree shows. */
 typedef struct TrialsCatalog {
-    bool open[TRIALS_LEVEL_COUNT]; /* the trials the player may choose */
-    int focus;                     /* the trial the cursor starts on, always an open one */
+    TrialStage stage[TRIALS_LEVEL_COUNT];
+    TrialNeighbours next[TRIALS_LEVEL_COUNT];
+    int focus;                            /* the trial the cursor starts on, always an open one */
+    int fighters;                         /* 1 with the arena in the lower bay, 2 with a fighter in each */
+    TrialLoadout loadout[TRIALS_FIGHTERS];
 } TrialsCatalog;
 
 /**
- * Reads the trial map of the play mode in force from the profile of the first seated player.
- * @param catalog Receives the map.
+ * Reads the mission tree of the play mode in force from the profile of the first seated player.
+ * @param catalog Receives the tree.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing destination or a play mode with no trials, or MOTECH_ERR_NOT_FOUND
  *         when the pack lacks the presets or the name of a trial.
  * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
@@ -77,6 +108,14 @@ int G_TrialsCatalog(TrialsCatalog *catalog);
 const char *G_TrialsName(void);
 
 /**
+ * Reads the heading of the mission tree.
+ * @return "TRIAL OF" and the name of the character of a one player trial, or no words in any other play mode, valid until
+ *         the next call.
+ * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
+ */
+const char *G_TrialsHeading(void);
+
+/**
  * Reads the player the Badges screen shows.
  * @param player Receives the player slot, 0 to BADGES_PLAYERS minus one.
  * @return MOTECH_OK or MOTECH_ERR_INVALID for a missing destination.
@@ -87,12 +126,36 @@ int G_BadgesChoices(int *player);
 /**
  * Reads one accumulated count of one local player for the Badges screen.
  * @param player Local player slot, 0 to BADGES_PLAYERS minus one.
- * @param stat BADGES_STAT_KILLS, BADGES_STAT_DEATHS, BADGES_STAT_WINS or BADGES_STAT_MEDALS.
+ * @param stat A BADGES_STAT value.
  * @param value Receives the count.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a slot, statistic or destination out of range.
  * @behavior Implemented by the game in code/game/src/FRONTEND/STATS/STATS.c.
  */
 int G_BadgesStat(int player, int stat, int *value);
+
+/** Who a player of the Badges screen is and which medals that player holds. */
+typedef struct BadgesPlayer {
+    char name[9];
+    const char *rank;
+    bool medal[BADGES_MEDAL_TOTAL];
+} BadgesPlayer;
+
+/**
+ * Reads the name, the rank and the medals of one local player.
+ * @param player Local player slot, 0 to BADGES_PLAYERS minus one.
+ * @param out Receives them.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a slot or destination out of range.
+ * @behavior Implemented by the game in code/game/src/FRONTEND/STATS/STATS.c.
+ */
+int G_BadgesPlayer(int player, BadgesPlayer *out);
+
+/**
+ * Reads what a medal is given for.
+ * @param medal The medal, 0 to BADGES_MEDAL_TOTAL minus one.
+ * @return The words, or nullptr for a number that is no medal.
+ * @behavior Implemented by the game in code/game/src/FRONTEND/STATS/STATS.c.
+ */
+const char *G_BadgesMedalName(int medal);
 
 #ifdef __cplusplus
 }

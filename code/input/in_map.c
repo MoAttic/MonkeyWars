@@ -12,7 +12,7 @@ static const char *const target_names[IN_ACT_GAME_COUNT] = {
     "cleft",      "cright",     "dup",        "ddown",      "dleft",     "dright",     "stick_up",  "stick_down",
     "stick_left", "stick_right", "look_up",   "look_down",  "look_left", "look_right", "walk"};
 
-static const char *const menu_names[IN_MENU_COUNT] = {"up", "down", "left", "right", "confirm", "back"};
+static const char *const menu_names[IN_MENU_COUNT] = {"up", "down", "left", "right", "confirm", "back", "options"};
 
 static const char *const axis_names[IN_AXIS_KIND_COUNT] = {"move_x", "move_y", "look_x", "look_y", "walk"};
 
@@ -182,13 +182,7 @@ int IN_MapDefine(MoTechInputMap *map, IN_MapIds *ids)
         if (status < 0)
             return status;
     }
-    int status = define_action(map, "wheel_up", &ids->wheel[IN_WHEEL_UP]);
-    if (status < 0)
-        return status;
-    status = define_action(map, "wheel_down", &ids->wheel[IN_WHEEL_DOWN]);
-    if (status < 0)
-        return status;
-    status = define_axis(map, "mouse_x", 0, &ids->mouse_x);
+    const int status = define_axis(map, "mouse_x", 0, &ids->mouse_x);
     if (status < 0)
         return status;
     return define_axis(map, "mouse_y", 0, &ids->mouse_y);

@@ -128,6 +128,12 @@ void IN_PadBeginFrame(void);
 void IN_PadEndFrame(void);
 
 /**
+ * Records a notch of the mouse wheel for IN_WheelNotches of the frame being fed.
+ * @param up True for a notch up.
+ */
+void IN_PadWheel(bool up);
+
+/**
  * Records a number key press for the weapon wheel of the keyboard player.
  * @param number 1 to 10, where 10 is the zero key.
  */

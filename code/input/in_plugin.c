@@ -248,6 +248,9 @@ static void feed(const MoTechInputEvent *event)
             any_button_pending = true;
             if (event->device == MOTECH_DEVICE_MOUSE && event->code == IN_KeymapMouseCode(SDL_BUTTON_LEFT))
                 pointer_press_pending = true;
+            if (event->device == MOTECH_DEVICE_MOUSE &&
+                (event->code == IN_CODE_WHEEL_UP || event->code == IN_CODE_WHEEL_DOWN))
+                IN_PadWheel(event->code == IN_CODE_WHEEL_UP);
         } else if (event->type == MOTECH_INPUT_MOTION && event->device == MOTECH_DEVICE_MOUSE) {
             pointer_move_pending = true;
         }
@@ -388,7 +391,7 @@ int IN_Rumble(int player, float strength, uint32_t milliseconds)
 bool IN_MenuDown(int seat, int target)
 {
     static const int scripted[IN_MENU_COUNT] = {
-        IN_ACT_DUP, IN_ACT_DDOWN, IN_ACT_DLEFT, IN_ACT_DRIGHT, IN_ACT_A, IN_ACT_B,
+        IN_ACT_DUP, IN_ACT_DDOWN, IN_ACT_DLEFT, IN_ACT_DRIGHT, IN_ACT_A, IN_ACT_B, IN_ACT_CUP,
     };
     if (!map || seat < 0 || seat >= IN_PLAYERS || target < 0 || target >= IN_MENU_COUNT)
         return false;

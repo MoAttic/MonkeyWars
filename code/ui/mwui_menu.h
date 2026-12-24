@@ -56,6 +56,11 @@ typedef struct {
     float x, y, w, h;
 } MwuiCells;
 
+/* The rows the four directions lead to from a row, 0 for a direction that leads nowhere. */
+typedef struct {
+    int right, left, up, down;
+} MwuiStep;
+
 typedef struct MwuiNode MwuiNode;
 struct MwuiNode {
     MwuiKind kind;
@@ -85,9 +90,14 @@ struct MwuiNode {
     MwuiAlign align;      /* a label or button: where its words stand */
     int thin;             /* 1 draws the words in the thin font of the archive, its Font 1 */
     int bank;             /* the colour bank of the font the words are drawn from, 0 for its first */
-    int fade_down;        /* a fill: 1 fades it from its alpha at the top to clear at the bottom, a step for each row of cells */
     int seat;             /* a row on a page where every seat has its own cursor: the one seat, from 1, whose cursor stands
                              on it, 0 for a row of every seat */
+    int fade_down;        /* a fill: 1 fades it from its alpha at the top to clear at the bottom, a step for each row of cells,
+                             and -1 from clear at the top to its alpha at the bottom */
+    int gold;             /* a fill: 1 draws it in the gold of the archive's lines and boxes, 0 in the fade color */
+    MwuiCells part;       /* a stretched image: the part of the picture to draw in its own pixels, no width for the whole */
+    const MwuiStep *step; /* a row whose neighbours the page names: the focus moves to them alone. NULL finds the nearest row */
+    int strap;            /* a button: 1 makes it the button on the strap of a console, which the options input presses */
 };
 
 /* A text key that begins with '=' is literal text: the words after the '=' are drawn as they are and the scene's text
@@ -162,7 +172,8 @@ int mwui_focus_first(const MwuiBox *boxes, int count);
 
 /* The id of the focusable box nearest the current one in a direction, or the current id when none lies that way. A box that
  * stands in line with the current one, so that the two overlap across the direction, comes before every box that does not,
- * and of two as near the one with the nearer middle. A current id that is not focusable starts from the first focusable box. */
+ * and of two as near the one with the nearer middle. A current id that is not focusable starts from the first focusable box.
+ * A box that names its own steps moves to those rows alone, and stays when a direction names none or one that is not there. */
 int mwui_focus_step(const MwuiBox *boxes, int count, int current, MwuiDir dir);
 
 #ifdef __cplusplus

@@ -58,6 +58,7 @@ typedef enum IN_MenuTarget {
     IN_MENU_RIGHT,
     IN_MENU_CONFIRM,
     IN_MENU_BACK,
+    IN_MENU_OPTIONS, /* the button on the strap of a console page, C-up on the cartridge's pad */
     IN_MENU_COUNT
 } IN_MenuTarget;
 
@@ -78,9 +79,6 @@ enum {
     IN_PAD_ANALOG_BASE = 0x80, /* 0x80 + SDL axis: the analog value of the axis */
     IN_PAD_SCRIPT_BASE = 0xC0  /* 0xC0 + target: a scripted press from the scenario runner */
 };
-
-/** The wheel actions the mouse wheel raises as one press and release per notch. */
-enum { IN_WHEEL_UP, IN_WHEEL_DOWN, IN_WHEEL_COUNT };
 
 /* Mouse button codes of the wheel notches, above the eight buttons the config can name. */
 enum { IN_CODE_WHEEL_UP = 0x100, IN_CODE_WHEEL_DOWN = 0x101 };

@@ -56,77 +56,10 @@ enum {
     UI_BACKDROP_ROCK,
     UI_BACKDROP_LOADOUT,
     UI_BACKDROP_LIVE,
-    UI_BACKDROP_CONSOLE,
-    UI_BACKDROP_CONSOLE_WIDE,
     UI_BACKDROP_PAUSE,
     UI_BACKDROP_CLEAR, /* nothing: what lies below shows through */
     UI_BACKDROP_COUNT
 };
-
-/**
- * The Machine Console Frame, the metal console around Trial Catalog, Trial Map, Character Select and Weapon Loadout.
- * UI_BACKDROP_CONSOLE is the asymmetric kind: a left console and a narrow right bar. UI_BACKDROP_CONSOLE_WIDE is the
- * symmetric kind, whose right console mirrors the left one (NEEDS_WIDE_RIGHT_BAR). Both draw the rock under the
- * frame at one uniform scale.
- *
- * The frame lives on the cartridge's menu grid of 284 columns by 222 rows. The grid covers the one centred 4:3 rect of
- * the target, the fit. Every box is a span of grid cells and the fit alone maps it to pixels, so no pixel size is written
- * anywhere. Boxes that share a cell edge share the pixel edge, with no gap and no overlap.
- *
- * A console scene solves its tree inside the SCREEN box, at the scale of the fit height over the design height. Its
- * MWUI_VIEWPORT nodes are the 3D bays: the first viewport in tree order takes the upper bay of the left console, the
- * second the lower bay, and on a symmetric frame the third and fourth take the right console's upper and lower bays. A
- * tree with more viewports than bays does not solve.
- */
-constexpr int UI_CONSOLE_COLUMNS = 284;
-constexpr int UI_CONSOLE_ROWS = 222;
-
-/** The named parts of a Machine Console Frame. The right parts of a symmetric frame are the mirror of the left ones. */
-typedef enum UI_ConsolePart {
-    UI_CONSOLE_FRAME = 0,       /* the whole metal, every console and the screen between */
-    UI_CONSOLE_LEFT,            /* the left console, outer rail to inner rail */
-    UI_CONSOLE_RIGHT,           /* the right console of a symmetric frame, or the narrow right bar of the other */
-    UI_CONSOLE_SCREEN,          /* the columns between the consoles, where the rows live */
-    UI_CONSOLE_UPPER_BAY,       /* the left console's upper opening */
-    UI_CONSOLE_STRAP,           /* the strap across the left console */
-    UI_CONSOLE_LOWER_BAY,       /* the left console's lower opening */
-    UI_CONSOLE_RIGHT_UPPER_BAY, /* symmetric only */
-    UI_CONSOLE_RIGHT_STRAP,     /* symmetric only */
-    UI_CONSOLE_RIGHT_LOWER_BAY, /* symmetric only */
-    UI_CONSOLE_PART_COUNT
-} UI_ConsolePart;
-
-/**
- * The pixel box of one part of the frame.
- * @behavior Every edge rounds to the nearest pixel through one formula and holds inside the target, so two parts that share
- *           a cell edge share the pixel edge.
- * @param target_w the target width in pixels
- * @param target_h the target height in pixels
- * @param wide true for the symmetric frame
- * @param part the part
- * @param out receives the box, right and bottom exclusive. A part with no pixel is an empty box.
- * @return true for a part this kind has, false for a target with no area or a part the asymmetric frame lacks
- */
-bool UI_ConsoleBox(float target_w, float target_h, bool wide, UI_ConsolePart part, MwuiRect *out);
-
-/**
- * Solves a console tree for a target.
- * @behavior The tree lays out inside the SCREEN box at the scale of the fit height over design_h. A panel root is sized
- *           like a scene's panel root, any other root fills the screen. Each MWUI_VIEWPORT box then takes its bay.
- * @param root the tree
- * @param theme the theme
- * @param design_h the design height of the scene's units
- * @param wide true for the symmetric frame
- * @param target_w the target width in pixels
- * @param target_h the target height in pixels
- * @param boxes receives the boxes in tree order
- * @param capacity the capacity of boxes
- * @param scale receives the pixels per design unit
- * @return the box count, 0 for a target whose screen column holds no pixel, or -1 for a tree that does not solve, one with
- *         more viewports than bays or a capacity too small
- */
-int UI_ConsoleSolve(const MwuiNode *root, const MwuiTheme *theme, float design_h, bool wide, float target_w,
-                    float target_h, MwuiBox *boxes, int capacity, float *scale);
 
 /** Layer stack order for declarative UI screens, the lowest drawn first. */
 enum {

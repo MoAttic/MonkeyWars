@@ -610,14 +610,27 @@ static void test_boss_step(void)
             if (step->kind == RUNNER_STEP_OWNER && step->arg == RUNNER_OWNER_TRIAL_RESULTS) results_at = i;
         }
         CHECK(boss_steps == 1, "%s waits for its kind %d", s->id, bosses[b].kind);
-        /* The presses on the trial map, six cells to a row, land on the trial of the level. */
+        /* The presses on the mission tree follow the cartridge's links between the trials to the trial of the level. */
+        static const struct {
+            int from;
+            unsigned button;
+            int to;
+        } links[] = {
+            {0, RUNNER_DU, 2},   {2, RUNNER_DU, 4},   {4, RUNNER_DU, 13},  {13, RUNNER_DU, 14}, {14, RUNNER_DU, 9},
+            {9, RUNNER_DR, 15},  {15, RUNNER_DU, 16}, {16, RUNNER_DU, 19}, {19, RUNNER_DU, 20}, {20, RUNNER_DL, 22},
+            {9, RUNNER_DL, 27},  {27, RUNNER_DL, 31}, {31, RUNNER_DU, 32}, {32, RUNNER_DU, 33}, {33, RUNNER_DU, 34},
+            {34, RUNNER_DU, 35},
+        };
         int trial = -1;
         for (int i = 0; i < count; ++i) {
             const RunnerStep *step = &s->steps[i];
             if (step->kind == RUNNER_STEP_OWNER && step->arg == RUNNER_OWNER_TRIAL_CATALOG) trial = 0;
             if (step->kind != RUNNER_STEP_PRESS || trial < 0) continue;
             if (step->buttons == RUNNER_A) break;
-            trial += step->buttons == RUNNER_DR ? 1 : step->buttons == RUNNER_DD ? 6 : 1000;
+            int next = 1000; /* a press that follows no link */
+            for (size_t l = 0; l < sizeof links / sizeof links[0]; ++l)
+                if (links[l].from == trial && links[l].button == step->buttons) next = links[l].to;
+            trial = next;
         }
         CHECK(trial == bosses[b].level, "%s picks trial %d", s->id, trial);
         CHECK(level_at >= 0 && level_at < boss_at && boss_at < measure_at && measure_at < win_at && win_at < results_at,

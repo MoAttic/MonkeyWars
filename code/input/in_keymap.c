@@ -194,7 +194,7 @@ static int bind_statement(MoTechInputMap *map, const IN_MapIds *ids, MoTechInput
 }
 
 /**
- * Binds the sources the plugin itself owns: analog sticks, mouse motion, wheel and scripted presses.
+ * Binds the sources the plugin itself owns: analog sticks, mouse motion and scripted presses.
  * @param map The map to bind on.
  * @param ids The ids of the map.
  * @return MOTECH_OK or the first negative status.
@@ -236,15 +236,7 @@ static int bind_internal(MoTechInputMap *map, const IN_MapIds *ids)
     int status = motech_input_bind_axis(map, ids->mouse_x, motion_x, 1.0f, 0.0f);
     if (status < 0)
         return status;
-    status = motech_input_bind_axis(map, ids->mouse_y, motion_y, 1.0f, 0.0f);
-    if (status < 0)
-        return status;
-    const MoTechInputSource wheel_up = {MOTECH_DEVICE_MOUSE, MOTECH_INPUT_BUTTON, IN_CODE_WHEEL_UP};
-    const MoTechInputSource wheel_down = {MOTECH_DEVICE_MOUSE, MOTECH_INPUT_BUTTON, IN_CODE_WHEEL_DOWN};
-    status = motech_input_bind_action(map, ids->wheel[IN_WHEEL_UP], wheel_up);
-    if (status < 0)
-        return status;
-    return motech_input_bind_action(map, ids->wheel[IN_WHEEL_DOWN], wheel_down);
+    return motech_input_bind_axis(map, ids->mouse_y, motion_y, 1.0f, 0.0f);
 }
 
 /**
@@ -264,8 +256,6 @@ static void clear_all(MoTechInputMap *map, const IN_MapIds *ids)
         motech_input_clear_action(map, ids->menu[menu]);
         menu_pad_keys[menu] = 0;
     }
-    for (int wheel = 0; wheel < IN_WHEEL_COUNT; ++wheel)
-        motech_input_clear_action(map, ids->wheel[wheel]);
     motech_input_clear_axis(map, ids->mouse_x);
     motech_input_clear_axis(map, ids->mouse_y);
 }
@@ -382,12 +372,12 @@ static const struct {
     const char *command;
 } factory[] = {
     {"w", "+p1_stick_up; +menu_up"}, {"s", "+p1_stick_down; +menu_down"}, {"a", "+p1_stick_left; +menu_left"},
-    {"d", "+p1_stick_right; +menu_right"}, {"space", "+p1_r"}, {"tab", "+p1_a"}, {"q", "+p1_dright"},
+    {"d", "+p1_stick_right; +menu_right"}, {"space", "+p1_r"}, {"tab", "+p1_a; +menu_options"}, {"q", "+p1_dright"},
     {"e", "+p1_ddown"}, {"f", "+p1_dleft"}, {"c", "+p1_walk"}, {"escape", "+p1_start; +menu_back"},
     {"enter", "+menu_confirm"}, {"backspace", "+menu_back"}, {"up", "+menu_up"}, {"down", "+menu_down"},
     {"left", "+menu_left"}, {"right", "+menu_right"}, {"mouse1", "+p1_z; +menu_confirm"},
     {"mouse2", "+p1_b; +menu_back"}, {"pad0", "+r; +menu_confirm"}, {"pad1", "+dright; +menu_back"},
-    {"pad2", "+dleft"}, {"pad3", "+dup"}, {"pad5", "+start"}, {"pad8", "+r"}, {"pad9", "+z"},
+    {"pad2", "+dleft"}, {"pad3", "+dup; +menu_options"}, {"pad5", "+start"}, {"pad8", "+r"}, {"pad9", "+z"},
     {"pad10", "+dup; +menu_up"}, {"pad11", "+ddown; +menu_down"}, {"pad12", "+dleft; +menu_left"},
     {"pad13", "+dright; +menu_right"}, {"pad16", "+menu_left"}, {"pad17", "+menu_right"},
     {"pad18", "+menu_up"}, {"pad19", "+menu_down"}, {"pad24", "+a"}, {"pad25", "+b"}};

@@ -57,6 +57,38 @@ int prompt_confirm_input(char *out, size_t capacity)
     return write_input(out, capacity, &cap, strncmp(keys[0], "mouse", 5) ? "KEY" : "BUTTON");
 }
 
+/** The pad button the factory binds hold the options action on, the upper face button. */
+enum { OPTIONS_PAD_BUTTON = 3 };
+
+int prompt_strap(const char *words, char *out, size_t capacity)
+{
+    if (!words || !out || capacity == 0)
+        return MOTECH_ERR_INVALID;
+    out[0] = '\0';
+    InputFamily family;
+    const int status = input_menu_family(&family);
+    if (status != MOTECH_OK)
+        return status;
+    SteelCap cap;
+    int found = -1;
+    if (family != INPUT_FAMILY_KBM) {
+        found = steel_cap_for_pad_button(family, OPTIONS_PAD_BUTTON, &cap);
+    } else {
+        const char *keys[KEYS_READ];
+        const size_t count = UI_BindingMenuKeys(IN_MENU_OPTIONS, keys, KEYS_READ);
+        for (size_t i = 0; i < count && found < 0; i++)
+            if (strncmp(keys[i], "pad", 3) != 0)
+                found = steel_cap_for_key_name(keys[i], &cap);
+    }
+    char key[STEEL_CAP_KEY_MAX];
+    if (found < 0)
+        return snprintf(out, capacity, "%s", words) < (int)capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
+    if (steel_cap_key(&cap, key) != 0)
+        return MOTECH_ERR_INVALID;
+    return snprintf(out, capacity, "%s " MWUI_CAP_MARK "%s" MWUI_CAP_MARK, words, key) < (int)capacity ? MOTECH_OK
+                                                                                                       : MOTECH_ERR_INVALID;
+}
+
 int prompt_press_confirm(char *out, size_t capacity)
 {
     char input[PROMPT_LINE_BYTES];

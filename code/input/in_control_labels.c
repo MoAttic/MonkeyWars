@@ -23,7 +23,8 @@ static const char *const target_labels[IN_ACT_GAME_COUNT] = {
     [IN_ACT_LOOK_UP] = "LOOK UP",       [IN_ACT_LOOK_DOWN] = "LOOK DOWN", [IN_ACT_LOOK_LEFT] = "LOOK LEFT",
     [IN_ACT_LOOK_RIGHT] = "LOOK RIGHT", [IN_ACT_WALK] = "WALK"};
 
-static const char *const menu_labels[IN_MENU_COUNT] = {"MENU UP", "MENU DOWN", "MENU LEFT", "MENU RIGHT", "MENU CONFIRM", "MENU BACK"};
+static const char *const menu_labels[IN_MENU_COUNT] = {"MENU UP",      "MENU DOWN", "MENU LEFT",   "MENU RIGHT",
+                                                       "MENU CONFIRM", "MENU BACK", "MENU OPTIONS"};
 
 static const struct {
     int count;
@@ -35,7 +36,7 @@ static const struct {
                             GAME(IN_ACT_DRIGHT)}},
     [IN_BIND_CAMERA] = {4, {GAME(IN_ACT_LOOK_UP), GAME(IN_ACT_LOOK_DOWN), GAME(IN_ACT_LOOK_LEFT), GAME(IN_ACT_LOOK_RIGHT)}},
     [IN_BIND_MENU_NAV] = {4, {MENU(IN_MENU_UP), MENU(IN_MENU_DOWN), MENU(IN_MENU_LEFT), MENU(IN_MENU_RIGHT)}},
-    [IN_BIND_MENU_ACTIONS] = {3, {GAME(IN_ACT_START), MENU(IN_MENU_CONFIRM), MENU(IN_MENU_BACK)}},
+    [IN_BIND_MENU_ACTIONS] = {4, {GAME(IN_ACT_START), MENU(IN_MENU_CONFIRM), MENU(IN_MENU_BACK), MENU(IN_MENU_OPTIONS)}},
 };
 
 /**

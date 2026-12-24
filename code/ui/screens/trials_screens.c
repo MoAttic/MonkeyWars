@@ -1,60 +1,86 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The trial map, Trials submenu, Trials notice and Badges screens as UI_Scene trees
- * registered into the screen registry. Screen 16 is the cartridge's Badges screen that Player Stats opens: the player
- * the page shows and her KILLS, DEATHS, WINS and MEDALS out of 50, every label a cartridge string.
+ * @module The mission tree, Trials submenu, Trials notice and Badges screens as UI_Scene trees registered into the screen
+ * registry. The mission tree and Badges are cartridge pages: every box is in cells of the menu grid, read from pages 10, 15
+ * and 16 of the menu resource archive. Badges is the screen Player Stats opens: the player the page shows with the rank and
+ * the counts, and the 50 medals with the cursor on one of them.
  */
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "motech/status.h"
+#include "ui/prompt_line.h"
+#include "ui/screens/console_frame.h"
+#include "ui/screens/console_page.h"
 #include "ui/screens/rom_text.h"
+#include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
 /** The most words one screen asks for at once, each formatted into its own buffer. */
-constexpr int TRIALS_TEXT_SLOTS = 8;
+constexpr int TRIALS_TEXT_SLOTS = 12;
 constexpr int TRIALS_TEXT_SIZE = 64;
 
-/** Cells to a row of the trial map, which makes it six by six. */
-constexpr int TRIALS_MAP_COLUMNS = 6;
-/** The height of a cell in design units. */
-constexpr float TRIALS_CELL_H = 20.0f;
+/* The two console screens each keep their own nodes, since a page that closes and the one that follows are drawn at once. */
 
-/* The cells of the trial map in catalog order. A cell shows its number as literal text. */
-#define TRIALS_CELL(number)                                                                                            \
-    {.kind = MWUI_BUTTON, .id = TRIALS_ID_LEVEL_FIRST + (number) - 1, .text_key = "=" #number, .min_h = TRIALS_CELL_H}
+/** The glass and the steel of a console page with a narrow bar on its right. */
+static const MwuiNode k_console[] = {
+    PAGE_SCREEN_GLASS(90, 187),
+    PAGE_PICTURE(UI_ART_CONSOLE_LEFT, 2, 2, 100, 217),
+    PAGE_PICTURE(UI_ART_CONSOLE_BAR, 264, 5, 26, 209),
+};
+static const MwuiNode k_console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(k_console)};
 
-/* The build greys the cells of the trials that are not open yet. */
-static MwuiNode catalog_cells[TRIALS_LEVEL_COUNT] = {
-    TRIALS_CELL(1),  TRIALS_CELL(2),  TRIALS_CELL(3),  TRIALS_CELL(4),  TRIALS_CELL(5),  TRIALS_CELL(6),
-    TRIALS_CELL(7),  TRIALS_CELL(8),  TRIALS_CELL(9),  TRIALS_CELL(10), TRIALS_CELL(11), TRIALS_CELL(12),
-    TRIALS_CELL(13), TRIALS_CELL(14), TRIALS_CELL(15), TRIALS_CELL(16), TRIALS_CELL(17), TRIALS_CELL(18),
-    TRIALS_CELL(19), TRIALS_CELL(20), TRIALS_CELL(21), TRIALS_CELL(22), TRIALS_CELL(23), TRIALS_CELL(24),
-    TRIALS_CELL(25), TRIALS_CELL(26), TRIALS_CELL(27), TRIALS_CELL(28), TRIALS_CELL(29), TRIALS_CELL(30),
-    TRIALS_CELL(31), TRIALS_CELL(32), TRIALS_CELL(33), TRIALS_CELL(34), TRIALS_CELL(35), TRIALS_CELL(36),
+/** The strap: its words and the button the options input presses. */
+#define STRAP(key, row)                                                                                                 \
+    PAGE_WORDS(key, UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_LEFT, 17, 105, 64, 13),                                        \
+        {.kind = MWUI_BUTTON, .id = (row), .bare = 1, .strap = 1, .cells = {15, 103, 62, 15}}
+
+/* ---- the mission tree, owners 10 and 15 -------------------------------------------------------------------------- */
+
+static const MwuiNode k_tree_words[] = {
+    PAGE_WORDS("trials.heading", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 106, 8, 160, 9),
+    PAGE_WORDS("trials.name", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 104, 204, 160, 9),
+    STRAP("trials.strap", TRIALS_ID_OPTIONS),
 };
 
-static const MwuiNode catalog_children[] = {
-    {.kind = MWUI_LABEL, .text_key = "trials.name"},
-    {.kind = MWUI_GRID, .columns = TRIALS_MAP_COLUMNS, MWUI_CHILDREN(catalog_cells)},
-    {.kind = MWUI_BUTTON, .id = TRIALS_ID_BACK, .text_key = "trials.back"},
-};
+/** The pages of the tree screen: the console, the bays, the tree and the words. */
+enum { TREE_BAYS = 1, TREE_FIRST = 2, TREE_WORDS = TREE_FIRST + TRIAL_TREE_PAGES, TREE_PAGES = TREE_WORDS + 1 };
 
-/* Trial catalog (10) and trial map (15) wear the asymmetric Machine Console Frame: the cells are the panel in the screen,
- * the two 3D bays are MWUI_VIEWPORT nodes that take the left console's upper and lower openings in this order. */
-#define TRIALS_BAYS                                                                                                    \
-    {.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_UPPER, .skin = MWUI_SKIN_FRAME_INSET},                                \
-    {                                                                                                                  \
-        .kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_LOWER, .skin = MWUI_SKIN_FRAME_INSET                               \
+/**
+ * Gives the mission tree and puts the cursor on the stage the game suggests, or keeps it where it is.
+ * @param state Unused.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
+ * @return The root, or nullptr when the game holds no mission tree.
+ */
+static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
+    static MwuiNode bays[2 + 2 * CONSOLE_RACK_NODES], pages[TREE_PAGES], root;
+    TrialsCatalog catalog;
+    int count = 0;
+    (void)state;
+    if (G_TrialsCatalog(&catalog) != MOTECH_OK) {
+        return nullptr;
     }
+    ConsoleFrame_Set(nullptr); /* the options that opened over the tree have closed */
+    bays[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_UPPER, .window = 1, .cells = CONSOLE_BAY_FIGHTER};
+    count = ConsoleFrame_Rack(bays, count, false, catalog.loadout[0].badge, catalog.loadout[0].badges);
+    if (catalog.fighters == TRIALS_FIGHTERS) {
+        bays[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_LOWER, .window = 1, .cells = {18, 128, 34, 79}};
+        count = ConsoleFrame_Rack(bays, count, true, catalog.loadout[1].badge, catalog.loadout[1].badges);
+    } else {
+        bays[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_LOWER, .window = 1, .cells = CONSOLE_BAY_ARENA};
+    }
+    pages[0] = k_console_page;
+    pages[TREE_BAYS] = (MwuiNode){.kind = MWUI_PAGE, .children = bays, .child_count = count};
+    TrialTree_Build(&catalog, &pages[TREE_FIRST]);
+    pages[TREE_WORDS] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_tree_words)};
+    root = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(pages)};
+    *focus_id = TRIALS_ID_LEVEL_FIRST + catalog.focus;
+    return &root;
+}
 
-static const MwuiNode catalog_body[] = {
-    {.kind = MWUI_PANEL, .weight = 1.0f, .stretch = 1, MWUI_CHILDREN(catalog_children)},
-    TRIALS_BAYS,
-};
-static const MwuiNode catalog_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(catalog_body)};
+/* ---- submenu and notice ------------------------------------------------------------------------------------------- */
 
 static const MwuiNode submenu_children[] = {
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_ONE_PLAYER, .text_key = "trials.one"},
@@ -68,47 +94,6 @@ static const MwuiNode notice_children[] = {
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_OK, .text_key = "trials.ok"},
 };
 static const MwuiNode notice_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(notice_children)};
-
-static const MwuiNode badges_children[] = {
-    {.kind = MWUI_CHOICE, .id = BADGES_ID_PLAYER, .text_key = "badges.players", .value_key = "badges.player"},
-    {.kind = MWUI_LABEL, .text_key = "badges.kills"},
-    {.kind = MWUI_LABEL, .text_key = "badges.deaths"},
-    {.kind = MWUI_LABEL, .text_key = "badges.wins"},
-    {.kind = MWUI_LABEL, .text_key = "badges.medals"},
-    {.kind = MWUI_BUTTON, .id = TRIALS_ID_BACK, .text_key = "trials.back"},
-};
-static const MwuiNode badges_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(badges_children)};
-
-/**
- * Gives the Badges tree and focuses the player row.
- * @param state Unused.
- * @param focus_id Receives the first focused node id.
- * @return The constant root.
- */
-static const MwuiNode *trials_build_badges(void *state, int *focus_id) {
-    (void)state;
-    *focus_id = BADGES_ID_PLAYER;
-    return &badges_root;
-}
-
-/**
- * Gives the trial map with the trials that are not open greyed, and focuses the trial the game suggests.
- * @param state Unused.
- * @param focus_id Receives the first focused node id.
- * @return The constant root, or nullptr when the game holds no trial map.
- */
-static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
-    TrialsCatalog catalog;
-    (void)state;
-    if (G_TrialsCatalog(&catalog) != MOTECH_OK) {
-        return nullptr;
-    }
-    for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i) {
-        catalog_cells[i].disabled = !catalog.open[i];
-    }
-    *focus_id = TRIALS_ID_LEVEL_FIRST + catalog.focus;
-    return &catalog_root;
-}
 
 /**
  * Gives the Trials submenu tree and focuses the one player row.
@@ -134,59 +119,188 @@ static const MwuiNode *trials_build_notice(void *state, int *focus_id) {
     return &notice_root;
 }
 
+/* ---- Badges, owner 16 ---------------------------------------------------------------------------------------------- */
+
+/** The columns of the medal grid. The last row holds two medals under the middle columns. */
+enum { MEDAL_COLUMNS = 6, MEDAL_FULL_ROWS = 8, MEDAL_LAST_COLUMN = 2, CURSOR_PARTS = 8 };
+/** The alpha of the empty cell under a medal. */
+enum { MEDAL_CELL_ALPHA = 110 };
+
+/** The pictures of the medals, in the order of the achievements. */
+static const char *const k_medals[BADGES_MEDAL_TOTAL] = {
+    "0107", "0108", "0109", "0110", "0102", "0112", "0113", "0114", "0115", "0116", "0117", "0118", "0119",
+    "0120", "0121", "0122", "0123", "0124", "0125", "0126", "0127", "0128", "0129", "0130", "0131", "0132",
+    "0133", "0134", "0135", "0136", "0137", "0138", "0139", "0140", "0141", "0142", "0143", "0144", "0111",
+    "0146", "0147", "0148", "0106", "0104", "0105", "0103", "0150", "0151", "0149", "0145",
+};
+
+/** One count of the upper bay: its words flush left and its value flush right. */
+#define STAT_LINE(key, y)                                                                                               \
+    PAGE_WORDS(key, UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_LEFT, 20, y, 34, 9),                                            \
+        PAGE_WORDS(key ".value", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_RIGHT, 50, y, 34, 9)
+
+static const MwuiNode k_badges_bays[] = {
+    PAGE_BAY_GLASS(18, 15, 66, 80),
+    PAGE_BAY_GLASS(18, 128, 66, 79),
+};
+static const MwuiNode k_badges_words[] = {
+    {.kind = MWUI_LABEL, .text_key = "badges.name", .bare = 1, .align = MWUI_ALIGN_CENTRE, .cells = {20, 18, 62, 12}},
+    PAGE_WORDS("badges.dots", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 20, 26, 62, 10),
+    PAGE_WORDS("badges.rank", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 20, 35, 62, 9),
+    STAT_LINE("badges.wins", 45),
+    STAT_LINE("badges.kills", 55),
+    STAT_LINE("badges.deaths", 65),
+    STAT_LINE("badges.medals", 75),
+    STAT_LINE("badges.icons", 85),
+    PAGE_WORDS("badges.dots", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, 159, 66, 11),
+    PAGE_WORDS("badges.medal", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 107, 204, 158, 9),
+    STRAP("badges.strap", BADGES_ID_PLAYER),
+};
+
+/** The medal under the cursor, whose words stand under the grid. */
+static int s_medal;
+
 /**
- * Formats words into the next of a ring of buffers, so one frame can hold several live words.
- * @param format printf format with one integer argument.
- * @param number The integer argument.
- * @return The formatted words, valid for the next TRIALS_TEXT_SLOTS calls.
+ * Finds the corner of a medal's cell.
+ * @param medal The medal.
+ * @return Its box in cells, one cell wider than the picture on each side.
  */
-static const char *trials_format(const char *format, int number) {
+static MwuiCells medal_cells(int medal) {
+    const int row = medal / MEDAL_COLUMNS;
+    const int column = medal % MEDAL_COLUMNS + (row == MEDAL_FULL_ROWS ? MEDAL_LAST_COLUMN : 0);
+    return (MwuiCells){(float)(108 + 26 * column), (float)(20 + 20 * row), 20, 19};
+}
+
+/**
+ * Builds the page of the player on show. The cursor is the four gold corners around a medal, and the grid keeps it over a
+ * refresh.
+ * @param state Unused.
+ * @param focus_id Holds the medal under the cursor or 0, and receives the one to focus.
+ * @return The root, or nullptr for a player the game does not hold.
+ */
+static const MwuiNode *trials_build_badges(void *state, int *focus_id) {
+    /* The two strokes of each corner, from the corner of the cell. */
+    static const MwuiCells corners[CURSOR_PARTS] = {{0, 0, 1, 5},   {1, 0, 4, 1},   {19, 0, 1, 5},  {15, 0, 4, 1},
+                                                    {0, 14, 1, 5},  {1, 18, 4, 1},  {19, 13, 1, 5}, {16, 18, 4, 1}};
+    static MwuiNode cells[BADGES_MEDAL_TOTAL], medals[BADGES_MEDAL_TOTAL], rows[BADGES_MEDAL_TOTAL], cursor[CURSOR_PARTS];
+    static MwuiNode pages[7], root;
+    BadgesPlayer shown;
+    int player = 0, held = 0;
+    (void)state;
+    if (G_BadgesChoices(&player) != MOTECH_OK || G_BadgesPlayer(player, &shown) != MOTECH_OK) {
+        return nullptr;
+    }
+    s_medal = *focus_id >= BADGES_ID_MEDAL_FIRST && *focus_id < BADGES_ID_MEDAL_FIRST + BADGES_MEDAL_TOTAL
+                  ? *focus_id - BADGES_ID_MEDAL_FIRST
+                  : 0;
+    for (int i = 0; i < BADGES_MEDAL_TOTAL; i++) {
+        const MwuiCells at = medal_cells(i);
+        cells[i] = (MwuiNode){.kind = MWUI_IMAGE, .text_key = "0180", .fit = MWUI_FIT_STRETCH, .alpha = MEDAL_CELL_ALPHA,
+                              .cells = {at.x + 3, at.y + 2, 16, 17}};
+        rows[i] = (MwuiNode){.kind = MWUI_BUTTON, .id = BADGES_ID_MEDAL_FIRST + i, .bare = 1, .cells = at};
+        if (shown.medal[i]) {
+            medals[held++] = (MwuiNode){.kind = MWUI_IMAGE, .text_key = k_medals[i], .fit = MWUI_FIT_STRETCH,
+                                        .cells = {at.x + 2, at.y, 16, 18}};
+        }
+    }
+    for (int i = 0; i < CURSOR_PARTS; i++) {
+        const MwuiCells at = medal_cells(s_medal);
+        cursor[i] = (MwuiNode){.kind = MWUI_FILL, .gold = 1,
+                               .cells = {at.x + corners[i].x, at.y + corners[i].y, corners[i].w, corners[i].h}};
+    }
+    pages[0] = k_console_page;
+    pages[1] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_badges_bays)};
+    pages[2] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(cells)};
+    pages[3] = (MwuiNode){.kind = MWUI_PAGE, .children = medals, .child_count = held};
+    pages[4] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(rows)};
+    pages[5] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(cursor)};
+    pages[6] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_badges_words)};
+    root = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(pages)};
+    *focus_id = BADGES_ID_MEDAL_FIRST + s_medal;
+    return &root;
+}
+
+/* ---- words --------------------------------------------------------------------------------------------------------- */
+
+/**
+ * Takes the next of a ring of buffers, so one frame can hold several live words.
+ * @return The buffer, valid for the next TRIALS_TEXT_SLOTS calls.
+ */
+static char *trials_slot(void) {
     static char ring[TRIALS_TEXT_SLOTS][TRIALS_TEXT_SIZE];
     static int next;
     char *slot = ring[next];
     next = (next + 1) % TRIALS_TEXT_SLOTS;
-    (void)snprintf(slot, TRIALS_TEXT_SIZE, format, number);
     return slot;
 }
 
 /**
- * Words of one Badges key: the cartridge label with the live count of the player the page shows.
+ * Writes the words of a strap with the keycap of the input that presses it.
+ * @param rom_id The cartridge string of the strap.
+ * @return The line, or nullptr when the input cannot be read.
+ */
+static const char *trials_strap(int rom_id) {
+    char *slot = trials_slot();
+    return prompt_strap(RomText(rom_id), slot, TRIALS_TEXT_SIZE) == MOTECH_OK ? slot : nullptr;
+}
+
+/** One count of the Badges page. */
+typedef struct BadgesRow {
+    const char *key;
+    int rom_id;
+    int stat;
+    int total; /* what the count is out of, 0 for a plain count */
+} BadgesRow;
+
+static const BadgesRow k_badges_rows[] = {{"badges.wins", ROM_TEXT_WINS, BADGES_STAT_WINS, 0},
+                                          {"badges.kills", ROM_TEXT_KILLS, BADGES_STAT_KILLS, 0},
+                                          {"badges.deaths", ROM_TEXT_DEATHS, BADGES_STAT_DEATHS, 0},
+                                          {"badges.medals", ROM_TEXT_MEDALS, BADGES_STAT_MEDALS, BADGES_MEDAL_TOTAL},
+                                          {"badges.icons", ROM_TEXT_ICONS, BADGES_STAT_ICONS, BADGES_ICON_TOTAL}};
+
+/**
+ * Words of one Badges key: who the player is, the cartridge label of a count, the live count and the medal under the cursor.
  * @param key Text key of a node.
- * @return The words, or nullptr for a key the Badges page does not own or a count the game refuses.
+ * @return The words, or nullptr for a key the Badges page does not own or a read the game refuses.
  */
 static const char *badges_text(const char *key) {
-    static char ring[TRIALS_TEXT_SLOTS][TRIALS_TEXT_SIZE];
-    static int next;
-    static const struct {
-        const char *key;
-        int rom_id;
-        int stat;
-    } rows[] = {{"badges.kills", ROM_TEXT_KILLS, BADGES_STAT_KILLS},
-                {"badges.deaths", ROM_TEXT_DEATHS, BADGES_STAT_DEATHS},
-                {"badges.wins", ROM_TEXT_WINS, BADGES_STAT_WINS},
-                {"badges.medals", ROM_TEXT_MEDALS, BADGES_STAT_MEDALS}};
+    BadgesPlayer shown;
     int player = 0;
-    if (G_BadgesChoices(&player) != MOTECH_OK) {
+    if (G_BadgesChoices(&player) != MOTECH_OK || G_BadgesPlayer(player, &shown) != MOTECH_OK) {
         return nullptr;
     }
-    if (strcmp(key, "badges.players") == 0) {
-        return RomText(ROM_TEXT_PLAYERS_EQ);
+    if (strcmp(key, "badges.name") == 0) {
+        char *slot = trials_slot();
+        (void)snprintf(slot, TRIALS_TEXT_SIZE, "%s", shown.name);
+        return slot;
     }
-    if (strcmp(key, "badges.player") == 0) {
-        return trials_format("%d", player + 1);
+    if (strcmp(key, "badges.rank") == 0) {
+        return shown.rank;
     }
-    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+    if (strcmp(key, "badges.dots") == 0) {
+        return RomText(ROM_TEXT_FREE_SEAT);
+    }
+    if (strcmp(key, "badges.strap") == 0) {
+        return trials_strap(ROM_TEXT_PLAYERS);
+    }
+    if (strcmp(key, "badges.medal") == 0) {
+        return shown.medal[s_medal] ? G_BadgesMedalName(s_medal) : "";
+    }
+    for (size_t i = 0; i < sizeof k_badges_rows / sizeof k_badges_rows[0]; ++i) {
+        const BadgesRow *row = &k_badges_rows[i];
+        const size_t length = strlen(row->key);
         int value = 0;
-        if (strcmp(key, rows[i].key) != 0) {
+        if (strncmp(key, row->key, length) != 0) {
             continue;
         }
-        if (G_BadgesStat(player, rows[i].stat, &value) != MOTECH_OK) {
+        if (key[length] == '\0') {
+            return RomText(row->rom_id);
+        }
+        if (strcmp(key + length, ".value") != 0 || G_BadgesStat(player, row->stat, &value) != MOTECH_OK) {
             return nullptr;
         }
-        char *slot = ring[next];
-        next = (next + 1) % TRIALS_TEXT_SLOTS;
-        (void)snprintf(slot, TRIALS_TEXT_SIZE, "%s %d%s", RomText(rows[i].rom_id), value,
-                       rows[i].stat == BADGES_STAT_MEDALS ? RomText(ROM_TEXT_OUT_OF_50) : "");
+        char *slot = trials_slot();
+        (void)snprintf(slot, TRIALS_TEXT_SIZE, row->total ? "%d/%d" : "%d", value, row->total);
         return slot;
     }
     return nullptr;
@@ -225,6 +339,12 @@ static const char *trials_text(void *state, const char *key) {
     if (strcmp(key, "trials.name") == 0) {
         return G_TrialsName();
     }
+    if (strcmp(key, "trials.heading") == 0) {
+        return G_TrialsHeading();
+    }
+    if (strcmp(key, "trials.strap") == 0) {
+        return trials_strap(ROM_TEXT_OPTIONS);
+    }
     if (strncmp(key, "badges.", 7) == 0) {
         return badges_text(key);
     }
@@ -233,9 +353,9 @@ static const char *trials_text(void *state, const char *key) {
 
 /** The five screens of this slice, registered in owner order. */
 static const UI_ScreenDef trials_defs[] = {
-    {.owner = TRIALS_OWNER_CATALOG, .backdrop = UI_BACKDROP_CONSOLE, .layer = UI_LAYER_MENU, .name = "Trial catalog",
+    {.owner = TRIALS_OWNER_CATALOG, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trial catalog",
      .build = trials_build_catalog, .text = trials_text},
-    {.owner = TRIALS_OWNER_OPTIONS, .backdrop = UI_BACKDROP_CONSOLE, .layer = UI_LAYER_MENU,
+    {.owner = TRIALS_OWNER_OPTIONS, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
      .name = "Trial map", .build = trials_build_catalog, .text = trials_text},
     {.owner = BADGES_OWNER, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Badges",
      .build = trials_build_badges, .text = trials_text},

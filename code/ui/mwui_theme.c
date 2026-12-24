@@ -59,6 +59,7 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_PAUSE_TEXT] = 0xFFFFFFFFu,
             [MWUI_COLOR_PAUSE_TEXT_DISABLED] = 0xA0E8DABCu,
             [MWUI_COLOR_PAUSE_FOCUS] = 0x15FFFFFFu,
+            [MWUI_COLOR_GOLD] = 0xFFEE9C00u,
         },
     /* Spacing in design units of the page: panel padding, row slot, row gap, the notice line (14.25 with the gap, the 64
      * pixel pitch of a native frame at 1920 by 1080), the slider frame width, the scroll bar, the
@@ -112,7 +113,7 @@ static const char *const k_color_names[MWUI_COLOR_COUNT] = {"text", "text_focus"
                                                             "text_subtle", "backdrop_dim", "rim", "fade",
                                                             "row", "row_focus", "row_disabled",
                                                             "pause_tint", "pause_text", "pause_text_disabled",
-                                                            "pause_focus"};
+                                                            "pause_focus", "gold"};
 
 int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
 {

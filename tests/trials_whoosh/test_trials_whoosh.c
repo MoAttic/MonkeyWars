@@ -12,18 +12,24 @@
 
 #include "ACHIEVE/ACHIEVE.H"
 #include "COMMON/PLAYERPROFILES.H"
+#include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
+#include "COMMON/RESULTS_HEADING_CHARACTER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
+#include "MENU/PAUSELOADOUT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "audio/s_events.h"
 #include "input/in_pad.h"
 #include "motech/status.h"
+#include "ui/prompt_line.h"
+#include "ui/screens/console_frame.h"
 #include "ui/screens/pak_pages.h"
+#include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
@@ -164,12 +170,40 @@ int S_MusicTrack(uint32_t track, float gain, bool loop) {
 
 uint8_t IN_PadPresence(void) { return (uint8_t)pads; }
 
-/* The Badges counts: player p reads kills 100 p + 1, deaths 100 p + 2, wins 100 p + 3, medals 10 p + 4. */
+/* The Badges counts: player p reads kills 100 p + 1, deaths 100 p + 2, wins 100 p + 3, medals 10 p + 4, icons p + 5. */
 int G_BadgesStat(int player, int stat, int *value) {
-    if (!value || player < 0 || player >= BADGES_PLAYERS || stat < BADGES_STAT_KILLS || stat > BADGES_STAT_MEDALS)
+    if (!value || player < 0 || player >= BADGES_PLAYERS || stat < BADGES_STAT_KILLS || stat > BADGES_STAT_ICONS)
         return MOTECH_ERR_INVALID;
-    *value = stat == BADGES_STAT_MEDALS ? 10 * player + 4 : 100 * player + 1 + stat;
+    *value = stat == BADGES_STAT_ICONS ? player + 5 : stat == BADGES_STAT_MEDALS ? 10 * player + 4 : 100 * player + 1 + stat;
     return MOTECH_OK;
+}
+
+/* Player p is "SEAT p" and holds the first p medals. */
+int G_BadgesPlayer(int player, BadgesPlayer *out) {
+    if (!out || player < 0 || player >= BADGES_PLAYERS) return MOTECH_ERR_INVALID;
+    *out = (BadgesPlayer){.rank = "ROOKIE"};
+    (void)snprintf(out->name, sizeof out->name, "SEAT %d", player);
+    for (int i = 0; i < player; ++i) out->medal[i] = true;
+    return MOTECH_OK;
+}
+const char *G_BadgesMedalName(int medal) { return medal == 0 ? "FIRST BLOOD" : "ANOTHER MEDAL"; }
+
+/* The strap, the loadout of a seat (two items) and the name of the character on the heading. */
+int prompt_strap(const char *words, char *out, size_t capacity) {
+    return snprintf(out, capacity, "%s", words) < (int)capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
+}
+int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons) {
+    (void)player;
+    assert(max_weapons >= 2);
+    weapons_out[0] = 205;
+    weapons_out[1] = 206;
+    return 2;
+}
+static const char *heading_name = "BASTILLE";
+struct ResultsHeadingCharacter g_resultCharacterHeadings[] = {{.name = (void *)&heading_name}};
+s32 Key_FindKeyIndex(s32 key) {
+    (void)key;
+    return 0;
 }
 
 /* A fresh world with exactly one screen up. */
@@ -193,7 +227,7 @@ static int top(void) { return open_count ? open_stack[open_count - 1] : -1; }
 /* Every node of a tree: its words come back, and each focusable row is answered. */
 static int walk(const UI_ScreenDef *def, const MwuiNode *node, int *rows) {
     int ok = 1;
-    if (node->text_key && node->text_key[0] != MWUI_LITERAL_PREFIX && !def->text(def->state, node->text_key)) ok = 0;
+    if (node->kind != MWUI_IMAGE && node->text_key && node->text_key[0] != MWUI_LITERAL_PREFIX && !def->text(def->state, node->text_key)) ok = 0;
     if (node->value_key && !def->text(def->state, node->value_key)) ok = 0;
     if (node->kind == MWUI_BUTTON || node->kind == MWUI_CHOICE || node->kind == MWUI_TABS) {
         ++*rows;
@@ -222,16 +256,13 @@ static void trees(void) {
     }
 }
 
-/* The input notice sits over the live match, the trial catalog and the trial map wear the Machine Console Frame, the
- * other pages are solid rock. */
+/* The input notice sits over the live match, the other pages stand on the rock with their own steel. */
 static void backdrops(void) {
     for (int i = 0; i < def_count; ++i) {
         const int over = defs[i].owner == TRIALS_OWNER_NOTICE;
-        const int console = defs[i].owner == TRIALS_OWNER_CATALOG || defs[i].owner == TRIALS_OWNER_OPTIONS;
         char line[96];
-        snprintf(line, sizeof line, "screen %d backdrop is %s", defs[i].owner,
-                 over ? "live" : console ? "console" : "rock");
-        check(defs[i].backdrop == (over ? UI_BACKDROP_LIVE : console ? UI_BACKDROP_CONSOLE : UI_BACKDROP_ROCK), line);
+        (void)snprintf(line, sizeof line, "screen %d backdrop is %s", defs[i].owner, over ? "live" : "rock");
+        check(defs[i].backdrop == (over ? UI_BACKDROP_LIVE : UI_BACKDROP_ROCK), line);
     }
 }
 
@@ -288,8 +319,85 @@ static void moves(void) {
 /* The trials of a map as text, a digit for every open one and a dot for a locked one: the last digit of its number. */
 static const char *open_trials(const TrialsCatalog *catalog) {
     static char text[TRIALS_LEVEL_COUNT + 1];
-    for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i) text[i] = (char)(catalog->open[i] ? '0' + i % 10 : '.');
+    for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i)
+        text[i] = (char)(catalog->stage[i] >= TRIAL_STAGE_PENDING ? '0' + i % 10 : '.');
     return text;
+}
+
+/* The nodes of a tree of one kind with an id at or above a first one, none for a tree that did not build. */
+static int count_nodes(const MwuiNode *node, MwuiKind kind, int first) {
+    if (!node) return 0;
+    int count = node->kind == kind && node->id >= first;
+    for (int i = 0; i < node->child_count; ++i) count += count_nodes(&node->children[i], kind, first);
+    return count;
+}
+
+/* The mission tree with every stage open: its boxes, its links and the way the cursor walks. */
+static void mission_tree(void) {
+    static MwuiBox boxes[MWUI_HIT_MAX_BOXES];
+    static MwuiNode pages[TRIAL_TREE_PAGES];
+    const UI_ScreenDef *def = &defs[0];
+    TrialsCatalog catalog = {.fighters = 1};
+    int focus = 0, distinct = 1, inside = 1;
+
+    g_gameSettings.controllerMode = 1;
+    all_unlocks = 1;
+    const MwuiNode *root = def->build(def->state, &focus);
+    const int count =
+        root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1280, 960}, 4.0f, boxes, MWUI_HIT_MAX_BOXES) : -1;
+    check(count > 0 && count_nodes(root, MWUI_BUTTON, TRIALS_ID_LEVEL_FIRST) == TRIALS_LEVEL_COUNT,
+          "the whole tree is laid out with a row for each of the 36 stages");
+    for (int i = 0; i < count; ++i) {
+        const MwuiBox *box = &boxes[i];
+        if (!box->focusable || box->node->id < TRIALS_ID_LEVEL_FIRST) continue;
+        const float x = (box->rect.x0 + box->rect.x1) * 0.5f, y = (box->rect.y0 + box->rect.y1) * 0.5f;
+        distinct = distinct && mwui_hit(boxes, count, x, y) == box->node->id;
+        inside = inside && box->rect.x0 >= 0 && box->rect.y0 >= 0 && box->rect.x1 <= 1280 && box->rect.y1 <= 960;
+    }
+    check(distinct && inside, "each stage is on the page and takes the pointer at its own place");
+    check(count_nodes(root, MWUI_VIEWPORT, 1) == 2, "one player has a fighter in one bay and the arena in the other");
+    check(strcmp(def->text(def->state, "trials.heading"), "TRIAL OF BASTILLE") == 0, "the tree is headed by the character");
+
+    /* The cursor follows the neighbours the stage names, and a way that leads nowhere keeps it where it is. */
+    for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i) {
+        catalog.stage[i] = TRIAL_STAGE_PENDING;
+        catalog.next[i] = (TrialNeighbours){-1, -1, i + 1 < TRIALS_LEVEL_COUNT ? i + 1 : -1, i - 1};
+    }
+    TrialTree_Build(&catalog, pages);
+    const MwuiNode tree = {.kind = MWUI_PAGE, MWUI_CHILDREN(pages)};
+    const int all = mwui_layout(&tree, mwui_theme_shared(), (MwuiRect){0, 0, 1280, 960}, 4.0f, boxes, MWUI_HIT_MAX_BOXES);
+    int at = TRIALS_ID_LEVEL_FIRST;
+    for (int i = 0; i < TRIALS_LEVEL_COUNT + 3; ++i) at = mwui_focus_step(boxes, all, at, MWUI_DIR_UP);
+    check(at == TRIALS_ID_LEVEL_FIRST + 35 && mwui_focus_step(boxes, all, at, MWUI_DIR_LEFT) == at &&
+              mwui_focus_step(boxes, all, at, MWUI_DIR_DOWN) == at - 1,
+          "the cursor walks the links of the tree and stops at its end");
+
+    /* Three stages in a row: the last two shut or hidden, with the link as dim as the dimmer end. */
+    catalog = (TrialsCatalog){.stage = {TRIAL_STAGE_FINISHED, TRIAL_STAGE_SHUT}};
+    TrialTree_Build(&catalog, pages);
+    check(pages[0].child_count == 1 && pages[0].children[0].alpha == TRIAL_TREE_ALPHA_SHUT,
+          "a link is drawn only between two stages the character meets, as dim as the dimmer");
+    check(pages[1].children[0].alpha == TRIAL_TREE_ALPHA_FINISHED && pages[2].child_count == 1,
+          "a finished stage is bright and a shut one takes no cursor");
+}
+
+/* The strap opens the options over the tree, whose pages wear the console until the tree is up again. */
+static void tree_options(void) {
+    static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = 5, .text_key = "=ROW"}};
+    static const MwuiNode panel = {.kind = MWUI_PANEL, MWUI_CHILDREN(rows)};
+    const UI_ScreenDef *def = &defs[0];
+    int focus = 0;
+    stand_on(TRIALS_OWNER_CATALOG, 1);
+    g_gameSettings.playerSettings[0].enabled = 1;
+    check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTIONS, 0) == MOTECH_OK && top() == TRIALS_NEXT_OPTIONS && open_count == 2,
+          "the strap opens the options over the tree");
+    check(ConsoleFrame_Get()->up && ConsoleFrame_Get()->turning && ConsoleFrame_Get()->badges == 2 &&
+              strcmp(ConsoleFrame_Get()->heading, "=TRIAL OF BASTILLE") == 0 &&
+              strcmp(ConsoleFrame_Get()->name, "=LEVEL 0") == 0 && strcmp(ConsoleFrame_Get()->strap, "=OPTIONS") == 0 &&
+              ConsoleFrame_Wrap(&panel) != &panel,
+          "the options wear the console with the fighter, the loadout and the words of the tree");
+    check(def->build(def->state, &focus) && !ConsoleFrame_Get()->up && ConsoleFrame_Wrap(&panel) == &panel,
+          "the tree takes the console off them when it is up again");
 }
 
 /* All 36 trials are on the map. The first is always open, then the finished ones and the ones they lead to. */
@@ -306,17 +414,13 @@ static void trial_map(void) {
     g_gameSettings.controllerMode = 1;
     g_selectedLevelId = 0;
     const MwuiNode *root = def->build(def->state, &focus);
-    const MwuiNode *grid = root ? &root->children[0].children[1] : nullptr;
-    check(grid && grid->kind == MWUI_GRID && grid->child_count == 36 && focus == TRIALS_ID_LEVEL_FIRST,
-          "a new player sees all 36 trials with the cursor on the first");
-    int cells = 0, locked = 0;
-    for (int i = 0; grid && i < grid->child_count; ++i) {
-        char number[8];
-        snprintf(number, sizeof number, "=%d", i + 1);
-        cells += grid->children[i].id == TRIALS_ID_LEVEL_FIRST + i && strcmp(grid->children[i].text_key, number) == 0;
-        locked += grid->children[i].disabled;
-    }
-    check(cells == 36 && locked == 35 && !grid->children[0].disabled, "every cell has its number and only the first is open");
+    check(root && focus == TRIALS_ID_LEVEL_FIRST && count_nodes(root, MWUI_BUTTON, TRIALS_ID_LEVEL_FIRST) == 1,
+          "a new player has the cursor on the first trial, the only one that is open");
+    /* The presets lead to trials 2 and 5 alone, so one player sees no more of the tree than those. */
+    check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.stage[0] == TRIAL_STAGE_PENDING &&
+              catalog.stage[2] == TRIAL_STAGE_SHUT && catalog.stage[5] == TRIAL_STAGE_SHUT &&
+              catalog.stage[1] == TRIAL_STAGE_HIDDEN && catalog.stage[35] == TRIAL_STAGE_HIDDEN,
+          "the tree holds only the trials the character meets");
     check(strcmp(def->text(def->state, "trials.name"), "LEVEL 0") == 0, "the map names the trial under the cursor");
 
     g_localPlayerProfiles[1].levelFlags[0][0] = 1;
@@ -331,7 +435,7 @@ static void trial_map(void) {
     check(act(10, MWUI_ACT_FOCUS, TRIALS_ID_LEVEL_FIRST + 5, 0) == MOTECH_OK &&
               strcmp(def->text(def->state, "trials.name"), "LEVEL 5") == 0,
           "moving the cursor changes the name");
-    check(act(10, MWUI_ACT_FOCUS, TRIALS_ID_BACK, 0) == MOTECH_OK, "the back row takes the cursor");
+    check(catalog.stage[0] == TRIAL_STAGE_FINISHED && catalog.stage[2] == TRIAL_STAGE_PENDING, "a finished trial is marked so");
     stage_level = -1;
     check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 1, 0) == MOTECH_ERR_INVALID && stage_level == -1,
           "a locked trial does not start");
@@ -349,8 +453,9 @@ static void trial_map(void) {
     check(G_TrialsCatalog(&catalog) == MOTECH_OK && strcmp(open_trials(&catalog), "0...................................") == 0,
           "two players have their own finished trials");
     g_localPlayerProfiles[1].levelFlags[1][0] = 1;
-    check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.open[2] && preset_row == 1 && preset_column == 0,
-          "two players read the two player preset");
+    check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.stage[2] == TRIAL_STAGE_PENDING && preset_row == 1 &&
+              preset_column == 0 && catalog.stage[1] == TRIAL_STAGE_SHUT && catalog.fighters == 2,
+          "two players read the two player preset and see the whole tree");
 
     all_unlocks = 1;
     check(G_TrialsCatalog(&catalog) == MOTECH_OK && !strchr(open_trials(&catalog), '.'), "Enable All Unlocks opens every trial");
@@ -380,22 +485,32 @@ static const char *badge_words(const char *key) {
 
 /* Screen 16 is the cartridge's Badges screen: never blank, never an invented panel, every label a ROM string. */
 static void badges(void) {
-    static const char *const keys[] = {"badges.players", "badges.player", "badges.kills", "badges.deaths", "badges.wins",
-                                       "badges.medals"};
+    static const char *const keys[] = {"badges.strap", "badges.name", "badges.kills", "badges.deaths", "badges.wins",
+                                       "badges.medals", "badges.icons", "badges.rank"};
+    static MwuiBox boxes[MWUI_HIT_MAX_BOXES];
     const UI_ScreenDef *def = def_of(BADGES_OWNER);
     int focus = 0;
     const MwuiNode *root = def ? def->build(def->state, &focus) : nullptr;
-    check(root && root->child_count == 6 && focus == BADGES_ID_PLAYER, "Badges opens a tree of six rows on the player row");
+    check(root && focus == BADGES_ID_MEDAL_FIRST && count_nodes(root, MWUI_BUTTON, BADGES_ID_MEDAL_FIRST) == BADGES_MEDAL_TOTAL,
+          "Badges opens on the first of its 50 medals");
     check(def && def->backdrop == UI_BACKDROP_ROCK && strcmp(def->name, "Badges") == 0, "Badges is a rock page named Badges");
+    const int count =
+        root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1280, 960}, 4.0f, boxes, MWUI_HIT_MAX_BOXES) : -1;
+    check(count > 0 && mwui_focus_step(boxes, count, focus, MWUI_DIR_RIGHT) == BADGES_ID_MEDAL_FIRST + 1 &&
+              mwui_focus_step(boxes, count, focus, MWUI_DIR_DOWN) == BADGES_ID_MEDAL_FIRST + 6 &&
+              mwui_focus_step(boxes, count, BADGES_ID_MEDAL_FIRST + 44, MWUI_DIR_DOWN) == BADGES_ID_MEDAL_FIRST + 48,
+          "the cursor walks the grid of six columns down to the two medals of its last row");
 
     stand_on(BADGES_OWNER, 0);
     for (int player = -1; G_BadgesChoices(&player) == MOTECH_OK && player != 0;)
         (void)act(BADGES_OWNER, MWUI_ACT_ACTIVATE, BADGES_ID_PLAYER, 0);
-    check(strcmp(badge_words("badges.players"), "PLAYERS =") == 0 && strcmp(badge_words("badges.player"), "1") == 0,
-          "the player row reads the cartridge PLAYERS = and player 1");
-    check(strcmp(badge_words("badges.kills"), "KILLS 1") == 0 && strcmp(badge_words("badges.deaths"), "DEATHS 2") == 0 &&
-              strcmp(badge_words("badges.wins"), "WINS 3") == 0 && strcmp(badge_words("badges.medals"), "MEDALS 4/50") == 0,
-          "player 1 shows the KILLS, DEATHS, WINS and MEDALS out of 50 of the cartridge");
+    check(strcmp(badge_words("badges.strap"), "PLAYERS") == 0 && strcmp(badge_words("badges.name"), "SEAT 0") == 0,
+          "the strap reads the cartridge PLAYERS over the first player");
+    check(strcmp(badge_words("badges.kills"), "KILLS") == 0 && strcmp(badge_words("badges.kills.value"), "1") == 0 &&
+              strcmp(badge_words("badges.deaths.value"), "2") == 0 && strcmp(badge_words("badges.wins.value"), "3") == 0 &&
+              strcmp(badge_words("badges.medals.value"), "4/50") == 0 &&
+              strcmp(badge_words("badges.icons.value"), "5/36") == 0,
+          "player 1 shows the KILLS, DEATHS, WINS, MEDALS out of 50 and ICONS out of 36 of the cartridge");
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i) {
         const char *words = badge_words(keys[i]);
         int lower = 0;
@@ -403,25 +518,27 @@ static void badges(void) {
         check(words[0] && !lower, "a Badges word is present and drawn in capitals");
     }
     check(def_of(BADGES_OWNER)->text(nullptr, "badges.kills.today") == nullptr &&
-              def_of(BADGES_OWNER)->text(nullptr, "badges.icons") == nullptr,
+              def_of(BADGES_OWNER)->text(nullptr, "badges.shots") == nullptr,
           "an invented Badges key resolves to no word");
 
     check(act(BADGES_OWNER, MWUI_ACT_ACTIVATE, BADGES_ID_PLAYER, 0) == MOTECH_OK &&
-              strcmp(badge_words("badges.player"), "2") == 0 && strcmp(badge_words("badges.kills"), "KILLS 101") == 0,
-          "the player row steps to player 2 and their kills");
-    check(act(BADGES_OWNER, MWUI_ACT_ADJUST, BADGES_ID_PLAYER, -1) == MOTECH_OK &&
-              strcmp(badge_words("badges.player"), "1") == 0,
-          "adjusting down steps back to player 1");
-    check(act(BADGES_OWNER, MWUI_ACT_ADJUST, BADGES_ID_PLAYER, -1) == MOTECH_OK &&
-              strcmp(badge_words("badges.player"), "4") == 0 && strcmp(badge_words("badges.medals"), "MEDALS 34/50") == 0,
-          "adjusting down from player 1 wraps to player 4");
-    for (int i = 0; i < 4; ++i) (void)act(BADGES_OWNER, MWUI_ACT_ACTIVATE, BADGES_ID_PLAYER, 0);
+              strcmp(badge_words("badges.name"), "SEAT 1") == 0 && strcmp(badge_words("badges.kills.value"), "101") == 0,
+          "the strap steps to player 2 and their kills");
+    focus = BADGES_ID_MEDAL_FIRST;
+    check(def->build(def->state, &focus) && strcmp(badge_words("badges.medal"), "FIRST BLOOD") == 0,
+          "a medal the player holds says what it is for");
+    focus = BADGES_ID_MEDAL_FIRST + 7;
+    check(def->build(def->state, &focus) && focus == BADGES_ID_MEDAL_FIRST + 7 && badge_words("badges.medal")[0] == '\0' &&
+              def->text(def->state, "badges.medal"),
+          "a medal the player lacks keeps the cursor and stays unnamed");
+    check(act(BADGES_OWNER, MWUI_ACT_FOCUS, BADGES_ID_MEDAL_FIRST + 7, 0) == MOTECH_OK &&
+              act(BADGES_OWNER, MWUI_ACT_ACTIVATE, BADGES_ID_MEDAL_FIRST + 7, 0) == MOTECH_OK && top() == BADGES_OWNER,
+          "the cursor moves over the medals and none of them leaves the page");
+    for (int i = 0; i < 3; ++i) (void)act(BADGES_OWNER, MWUI_ACT_ACTIVATE, BADGES_ID_PLAYER, 0);
+    check(strcmp(badge_words("badges.name"), "SEAT 0") == 0, "the strap comes round to player 1");
     check(act(BADGES_OWNER, MWUI_ACT_ACTIVATE, 9999, 0) == MOTECH_ERR_NOT_FOUND, "Badges refuses an id it does not own");
     check(act(BADGES_OWNER, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN && open_count == 1,
           "Badges back opens the main menu");
-    stand_on(BADGES_OWNER, 0);
-    check(act(BADGES_OWNER, MWUI_ACT_ACTIVATE, TRIALS_ID_BACK, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN,
-          "the Badges back row opens the main menu");
     check(sounds == 0, "no Badges move plays an audio event");
 }
 
@@ -438,6 +555,8 @@ int main(void) {
     trees();
     backdrops();
     moves();
+    mission_tree();
+    tree_options();
     trial_map();
     badges();
     refusals();

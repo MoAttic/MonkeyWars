@@ -34,7 +34,9 @@ set(units
     "${root}/code/game/src/FRONTEND/KEY/KEY.c"
     "${root}/code/game/src/DATA/NATIVE/canonical_globals.c"
     "${root}/code/game/src/DATA/NATIVE/game_tables.c"
-    "${root}/code/game/src/DATA/NATIVE/state.c")
+    "${root}/code/game/src/DATA/NATIVE/state.c"
+    "${root}/code/ui/screens/console_frame.c"
+    "${root}/code/ui/screens/rom_text.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 set_source_files_properties(test_character_ready.c engine_seam.c PROPERTIES COMPILE_OPTIONS "-Werror")
 set(target test_character_ready)

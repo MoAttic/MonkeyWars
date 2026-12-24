@@ -419,8 +419,6 @@ struct ALFilter_s14 {
 };
 
 
-extern int g_resourceSlotLockState;
-
 struct Key;
 struct Key {
     u8 text[20];
@@ -1490,8 +1488,6 @@ struct Query {
 };
 
 struct SmpControlItemView;
-
-extern int g_resourceSlotProtected[];
 
 struct EffectColorContribution;
 

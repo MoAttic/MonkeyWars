@@ -204,7 +204,7 @@ void Cache_DrawMemoryUsage(s32 unused, s32 left, s32 top, s32 right, s32 bottom)
 
             if (!(node->flags & 0x702)) {
                 r = g = b = 0xFF;
-                if ((u32)(g_resourceCacheFrameStamp[0] - node->stamp) >= 5U) {
+                if ((u32)(g_resourceActivityState.count - node->stamp) >= 5U) {
                     Cache_DrawBar(left + 8, hi, right, lo, r, g, b);
                     Cache_DrawBar(left + 8, lo - 1, right, lo, BRIGHTEN(r), BRIGHTEN(g), BRIGHTEN(b));
                 }

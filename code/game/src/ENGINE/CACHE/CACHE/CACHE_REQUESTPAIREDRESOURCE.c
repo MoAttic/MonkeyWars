@@ -42,7 +42,7 @@ static inline void addref(CachedResource *node) {
 }
 
 static inline void stamp(CachedResource *node) {
-    node->stamp = g_resourceCacheFrameStamp[0];
+    node->stamp = g_resourceActivityState.count;
     List_MoveIntrusiveToHead(&g_resourceRecencyList, node);
 #line 66
 }

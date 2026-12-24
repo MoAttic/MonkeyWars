@@ -189,7 +189,6 @@ extern struct CCollisionInfo2_t g_portalDefaultCollisionQuery;
 extern struct CCollisionInfo2_t g_portalModeCollisionQuery;
 extern struct CCollisionInfo2_t g_portalNoModelFlagCollisionQuery;
 extern ResourceManagerState g_resourceActivityState;
-extern s32 g_resourceCacheFrameStamp[4];
 extern u32 g_resourceHashEvenIndexMask;
 extern RewardTierRow g_rewardItemTiers[51];
 extern s32 g_rewardScoreBudgets[5][5];

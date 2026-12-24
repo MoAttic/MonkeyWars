@@ -17,27 +17,15 @@ struct ResLink {
     void *nextLink;
     void *prevLink;
 };
-/* The node and request pools with their counters. The lists of both pools are the globals of SYSTEM/LIST.H. */
+/* The node and request pools and the frame slot that is being built. Each word has one home: the lists of both pools
+   with their counts are the globals of SYSTEM/LIST.H, and the frame stamp is the count of g_resourceActivityState. */
 struct ResMgr {
     void *nodes;
-#line 22
-    void *slots;
-#line 23
-    s32 reservedWord8;
     void *links;
-#line 25
-    s32 enabled0;
-    s32 enabled1;
-    s32 reservedWord40;
-    s32 reservedWord44;
-    s32 selected;
-    u32 reservedWord4C;
-    s32 reservedWordBD4;
-    s32 reservedWordBD8;
-    s32 count;
-    s32 reservedWordC1C;
-    s32 stamp;
+    s32 slotProtected[2];
+    s32 selectedSlot; /* -1 between two frames */
 };
+extern struct ResMgr g_resourceCacheManager;
 #if defined(__has_include)
 #endif
 #endif

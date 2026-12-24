@@ -10,19 +10,10 @@ extern int Cache_QueryResourceEntryCount(void);
 extern int Cache_ReadResourceEntryCount(void);
 
 
-extern int Cache_GetPendingRequestCount(void);
-
-
-
-
-extern int g_resourceEntryCount;
+extern int Cache_GetAvailableRequestCount(void);
 
 struct ResourceNodePair;
 typedef struct ResourceNodePair ResourceNodePair;
-
-extern int g_resourcePendingRequestCount;
-
-struct ResourceNodePair;
 
 extern int Cache_GetResourceEntryCount(void);
 

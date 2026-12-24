@@ -23,32 +23,37 @@ target_link_libraries(test_cache_sections PRIVATE motech_pack ${RAGE_SDL_TARGET}
 add_test(NAME test_cache_sections COMMAND test_cache_sections)
 set_tests_properties(test_cache_sections PROPERTIES TIMEOUT 20)
 
-# The request lists run in the real cache, list, hash table and heap units over the real list globals of runtime.c.
+# The request lists and the cache records run in the real cache, list, hash table and heap units over the real globals of
+# runtime.c.
 set(cache "${root}/code/game/src/ENGINE/CACHE")
-set(list_units "${cache}/CACHE/CACHE_ACQUIRELOADREQUESTWITHEVICTION.c" "${cache}/CACHE/CACHE_ALLOCATEHEAPWITHEVICTION.c"
+set(cache_units "${cache}/CACHE/CACHE.c" "${cache}/CACHE/CACHE_ACQUIRELOADREQUESTWITHEVICTION.c"
+    "${cache}/CACHE/CACHE_ALLOCATEHEAPWITHEVICTION.c" "${cache}/CACHE/CACHE_ALLOCATERESOURCEAT.c"
     "${cache}/CACHE/CACHE_ALLOCRESOURCEBLOCK.c" "${cache}/CACHE/CACHE_DRAWMEMORYUSAGE.c"
     "${cache}/CACHE/CACHE_INITIALIZERESOURCECACHE.c" "${cache}/CACHE/CACHE_LOADJOB.c"
-    "${cache}/CACHE/CACHE_REQUESTPAIREDRESOURCE.c" "${cache}/HASHTABLE/HASHTABLE.c" "${cache}/HEAP/HEAP.c"
-    "${cache}/LIST/LIST.c" "${root}/code/game/src/DATA/NATIVE/runtime.c")
-set_source_files_properties(${list_units} PROPERTIES
+    "${cache}/CACHE/CACHE_REQUESTPAIREDRESOURCE.c" "${cache}/CACHE/CACHE_RUNCOMPACTIONPASSES.c"
+    "${cache}/HASHTABLE/HASHTABLE.c" "${cache}/HEAP/HEAP.c" "${cache}/LIST/LIST.c"
+    "${root}/code/game/src/DATA/NATIVE/runtime.c")
+set_source_files_properties(${cache_units} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(test_cache_lists test_cache_lists.c ${list_units})
-target_include_directories(test_cache_lists PRIVATE "${root}/code" "${root}/tests")
-target_compile_definitions(test_cache_lists PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
-target_compile_features(test_cache_lists PRIVATE c_std_23)
-# The game headers are older C than the test's own unit. The functions the test does not call go with their sections.
-target_compile_options(test_cache_lists PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG -fno-strict-aliasing
-    -ffunction-sections -fdata-sections -idirafter "${root}/code/game/include")
-target_link_libraries(test_cache_lists PRIVATE motech_core motech_render)
-if(RAGE_SANITIZERS)
-    target_compile_options(test_cache_lists PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
-    target_link_options(test_cache_lists PRIVATE -fsanitize=address,undefined)
-endif()
-if(APPLE)
-    target_link_options(test_cache_lists PRIVATE -Wl,-dead_strip)
-else()
-    target_link_options(test_cache_lists PRIVATE -Wl,--gc-sections)
-endif()
-add_test(NAME cache_lists COMMAND test_cache_lists)
-set_tests_properties(cache_lists PROPERTIES LABELS unit TIMEOUT 10)
+foreach(name cache_lists cache_records)
+    add_executable(test_${name} test_${name}.c ${cache_units})
+    target_include_directories(test_${name} PRIVATE "${root}/code" "${root}/tests")
+    target_compile_definitions(test_${name} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+    target_compile_features(test_${name} PRIVATE c_std_23)
+    # The game headers are older C than the test's own unit. The functions the test does not call go with their sections.
+    target_compile_options(test_${name} PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG -fno-strict-aliasing
+        -ffunction-sections -fdata-sections -idirafter "${root}/code/game/include")
+    target_link_libraries(test_${name} PRIVATE motech_core motech_render)
+    if(RAGE_SANITIZERS)
+        target_compile_options(test_${name} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(test_${name} PRIVATE -fsanitize=address,undefined)
+    endif()
+    if(APPLE)
+        target_link_options(test_${name} PRIVATE -Wl,-dead_strip)
+    else()
+        target_link_options(test_${name} PRIVATE -Wl,--gc-sections)
+    endif()
+    add_test(NAME ${name} COMMAND test_${name})
+    set_tests_properties(${name} PROPERTIES LABELS unit TIMEOUT 10)
+endforeach()

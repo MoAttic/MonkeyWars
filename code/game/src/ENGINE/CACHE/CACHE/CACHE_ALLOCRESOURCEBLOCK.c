@@ -7,6 +7,7 @@
 #include "TYPES.H"
 #include "TYPES.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
+#include "SYSTEM/LIST.H"
 
 /* 802508E0_12.CPP */
 
@@ -85,30 +86,28 @@ int Cache_GetResourceActivityState(void) {
     return g_resourceActivityState.active;
 }
 
-/** Read the global word at VRAM 0x80105108. */
-
-int Cache_GetPendingRequestCount(void) {
-    return g_resourcePendingRequestCount;
+/** Returns how many load requests are available. */
+int Cache_GetAvailableRequestCount(void) {
+    return g_resourceAvailableRequests.count;
 }
 
 int Cache_GetFreeResourceNodeCount(void) {
     return g_resourceFreeNodeCount;
 }
 
-/** Return the global word at g_resourceEntryCount. */
-
+/** Returns how many nodes the cache holds. */
 int Cache_GetResourceEntryCount(void) {
-    return g_resourceEntryCount;
+    return g_resourceRecencyList.count;
 }
 
-/** Read the global word at VRAM 0x80104580. */
-
+/** Returns how many nodes the cache holds. */
 int Cache_ReadResourceEntryCount(void) {
-    return g_resourceEntryCount;
+    return g_resourceRecencyList.count;
 }
 
+/** Returns how many nodes the cache holds. */
 int Cache_QueryResourceEntryCount(void) {
-    return g_resourceEntryCount;
+    return g_resourceRecencyList.count;
 }
 
 int Cache_ReturnZero(void) {

@@ -1,6 +1,7 @@
 #include "TYPES.H"
 #include <stddef.h>
 #include "COMMON/MANAGER.H"
+#include "COMMON/RESOURCE_CACHE.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -105,17 +106,15 @@ void Cache_DrainAndCompactResources(s32 unusedHeap) {
 }
 
 void Cache_SelectResourceSlot(s32 unused, s32 resourceSlot) {
-    g_resourceSlotLockState = resourceSlot;
-    g_resourceSlotProtected[resourceSlot] = 1;
+    g_resourceCacheManager.selectedSlot = resourceSlot;
+    g_resourceCacheManager.slotProtected[resourceSlot] = 1;
 }
 
 s32 Cache_FinishResourceSlot(void) {
-    s32 *base;
     s32 result;
 
-    base = &g_resourceSlotLockState;
-    result = *(s32 *)((char *)g_resourceSlotProtected + (*base << 2));
-    *base = -1;
+    result = g_resourceCacheManager.slotProtected[g_resourceCacheManager.selectedSlot];
+    g_resourceCacheManager.selectedSlot = -1;
     return result;
 }
 
@@ -123,12 +122,10 @@ void Cache_MarkResourceInUse(s32 unused0, CacheResourceNode *resource) {
     s32 index;
     s32 mask;
     s32 flags;
-    s32 *base;
 
-    base = &g_resourceSlotLockState;
-    index = *base;
+    index = g_resourceCacheManager.selectedSlot;
 
-    if (g_resourceSlotProtected[index] != 0) {
+    if (g_resourceCacheManager.slotProtected[index] != 0) {
         mask = 0x200;
         if (index != 0) {
             mask = 0x400;

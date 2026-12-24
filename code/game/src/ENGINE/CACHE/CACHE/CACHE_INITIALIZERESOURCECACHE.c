@@ -27,13 +27,11 @@ extern void *g_resourceFreeNodeStack;
 extern void *g_resourceAllocationCandidate;
 
 #include "COMMON/ENTRYRECAT18V3.H"
-/* The resource manager record at g_resourceCacheManager: node array, load request array and counters. */
 #include "COMMON/RESOURCE_CACHE.H"
 extern u32 Defs_GetMemorySize(void);
 extern void HashTable_InitializeResourceTable(s32);
 extern int g_resourceCacheNodeCapacity;
 extern Manager g_resourceRequestManager;
-extern struct ResMgr g_resourceCacheManager;
 
 /**
  * Builds the resource cache: the node pool, the load request pool, the recency and address lists and the hash table.
@@ -53,8 +51,7 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
     ((g_resourceCacheManager.nodes) = ((struct CMemEntry *)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(struct CMemEntry))));
     ((g_resourceFreeNodeStack) = ((struct CMemEntry **)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(void *))));
     ((g_resourceCacheManager.links) = ((struct ResourceLoadRequest *)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(struct ResourceLoadRequest))));
-    g_resourceCacheManager.reservedWord44 = 0;
-    g_resourceCacheManager.reservedWord40 = 0;
+    g_resourceSlotOwners[0] = g_resourceSlotOwners[1] = 0;
     List_InitializeIntrusive(&g_resourceRecencyList, offsetof(struct CMemEntry, next), offsetof(struct CMemEntry, key));
     List_InitializeIntrusive(&g_resourcesByAddress, offsetof(struct CMemEntry, pending), offsetof(struct CMemEntry, callback));
     g_resourceFreeNodeCount = 0;
@@ -64,13 +61,12 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
         ((((void **)(g_resourceFreeNodeStack))[i]) = (node));
         g_resourceFreeNodeCount += 1;
     }
-    g_resourceCacheManager.enabled0 = g_resourceCacheManager.enabled1 = 1;
-    g_resourceCacheManager.selected = -1;
-    g_resourceCacheManager.reservedWordBD4 = 0;
-    g_resourceCacheManager.reservedWordBD8 = 0;
-    g_resourceCacheManager.reservedWord8 = 0;
-    g_resourceCacheManager.reservedWordC1C = 1;
-    g_resourceCacheManager.stamp = 0;
+    g_resourceCacheManager.slotProtected[0] = g_resourceCacheManager.slotProtected[1] = 1;
+    g_resourceCacheManager.selectedSlot = -1;
+    g_resourceSlotActivity[0] = g_resourceSlotActivity[1] = 0;
+    g_resourceAllocationCandidate = 0;
+    g_resourceActivityState.active = 1;
+    g_resourceActivityState.count = 0;
     List_InitializeIntrusive(&g_resourceAvailableRequests, offsetof(struct ResourceLoadRequest, prev), offsetof(struct ResourceLoadRequest, next));
     List_InitializeIntrusive(&g_resourcePendingRequests, offsetof(struct ResourceLoadRequest, prev), offsetof(struct ResourceLoadRequest, next));
     List_InitializeIntrusive(&g_resourceCompletionRequests, offsetof(struct ResourceLoadRequest, prev), offsetof(struct ResourceLoadRequest, next));
@@ -82,8 +78,8 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
     HashTable_InitializeResourceTable(g_resourceCacheNodeCapacity);
 }
 
-/* Reclaims one pool node: finds the first unlocked node (none of flags 0x702) in the g_resourceCompactionEntries list that
- * was last used five or more frames ago, falling back unless keep_recent is set to the first unlocked node
+/* Reclaims one pool node: walks g_resourceRecencyList from its tail, the node used longest ago, to the first unlocked node
+ * (none of flags 0x702) last used five or more frames ago, falling back unless keep_recent is set to the first unlocked node
  * even if recent; the node's resource is released through Cache_DetachResourceRequest and Heap_FreeAllocation, it is unlinked
  * from its lists, cleared, and pushed back on the free stack, returning Heap_FreeAllocation's result (0 when no
  * node could be reclaimed). */
@@ -96,10 +92,10 @@ extern void Cache_DetachResourceRequest(void *, CMemEntry *);
 static inline CMemEntry *find_stale(CMemEntry **recent) {
     CMemEntry *node;
 
-    for (node = ((CMemEntry *)(g_resourceCompactionEntries)); node != 0; node = ((CMemEntry *)(node->next))) {
+    for (node = ((CMemEntry *)(g_resourceRecencyList.tail)); node != 0; node = ((CMemEntry *)(node->next))) {
 #line 137
         if (!(node->flags & 0x702)) {
-            if ((u32)(g_resourceCacheFrameStamp[0] - node->lastUsed) >= 5) {
+            if ((u32)(g_resourceActivityState.count - node->lastUsed) >= 5) {
                 return node;
             }
             *recent = node;
@@ -108,7 +104,7 @@ static inline CMemEntry *find_stale(CMemEntry **recent) {
     }
     for (; node != 0; node = ((CMemEntry *)(node->next))) {
 #line 146
-        if (!(node->flags & 0x702) && (u32)(g_resourceCacheFrameStamp[0] - node->lastUsed) >= 5) {
+        if (!(node->flags & 0x702) && (u32)(g_resourceActivityState.count - node->lastUsed) >= 5) {
             return node;
         }
     }
@@ -139,7 +135,7 @@ static inline void *pool_alloc(s32 byteCount) {
     cacheEntry->callback = 0;
     cacheEntry->pending = 0;
     cacheEntry->owner = 0;
-    cacheEntry->lastUsed = g_resourceCacheManager.stamp;
+    cacheEntry->lastUsed = g_resourceActivityState.count;
     List_PrependIntrusive(&g_resourceRecencyList, cacheEntry);
     cacheEntry->flags |= (byteCount & 0xC);
     return cacheEntry;
@@ -173,12 +169,12 @@ void Cache_WaitForResourceSlotRelease(void) {
         if (g_resourceSlotActivity[slotCursor] == 0) {
             continue;
         }
-        if (g_resourceSlotLockState != slotCursor) {
+        if (g_resourceCacheManager.selectedSlot != slotCursor) {
             g_resourceSlotOwners[slotCursor] = 1;
             Cache_AcknowledgeResourceSlotRelease(0, slotCursor);
             continue;
         }
-        g_resourceSlotProtected[slotCursor] = 0;
+        g_resourceCacheManager.slotProtected[slotCursor] = 0;
         Cache_ClearResourceSlotProtection(0, slotCursor);
     }
 }
@@ -337,7 +333,7 @@ found:
         object = ((void *)(*(void **)value));
         object->references += 1;
         object->flags |= 0x100;
-        object->lastUsed = g_resourceCacheFrameStamp[0];
+        object->lastUsed = g_resourceActivityState.count;
         List_MoveIntrusiveToHead(&g_resourceRecencyList, object);
 #line 417
     }

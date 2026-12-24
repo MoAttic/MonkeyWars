@@ -142,7 +142,7 @@ found:
 
     if (value != 0) {
         void *object = ((void *)(*(void **)value));
-        ((CachedResource *)object)->stamp = g_resourceCacheFrameStamp[0];
+        ((CachedResource *)object)->stamp = g_resourceActivityState.count;
         List_MoveIntrusiveToHead(&g_resourceRecencyList, object);
 #line 195
     }

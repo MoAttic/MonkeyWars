@@ -3,8 +3,6 @@
 
 #define RUNTIME_ALIAS(name, base, offset) __asm__(".globl " #name "\n.set " #name ", " #base " + " #offset)
 
-int g_resourceEntryCount;
-int g_resourcePendingRequestCount;
 s32 g_controllerReturnPending;
 u32 g_frontendResourceLoadStage;
 int g_messageBufferAllocationLabelStorage[4];

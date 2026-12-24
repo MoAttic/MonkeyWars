@@ -17,10 +17,6 @@ extern void *g_resourceAllocationCandidate;
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
 
-/* The resource manager (RESOURCE_CACHE.H): the counters below are its fields. */
-extern struct ResMgr g_resourceCacheManager;
-
-
 extern void Cache_DetachResourceRequest(void *unused0, void *resourceCacheEntry);
 
 #line 22
@@ -62,7 +58,7 @@ void *Cache_AcquirePendingResourceEntry(s32 unused0, s32 requestFlags) {
     cacheEntry->callback = 0;
     cacheEntry->pending = 0;
     cacheEntry->owner = 0;
-    cacheEntry->lastUsed = g_resourceCacheManager.stamp;
+    cacheEntry->lastUsed = g_resourceActivityState.count;
     List_PrependIntrusive(&g_resourceRecencyList, cacheEntry);
     cacheEntry->flags |= (requestFlags & 0xC);
     {
@@ -160,7 +156,6 @@ void Cache_InsertResourceByAddress(s32 unused, void *object) {
 }
 
 void Cache_ClearCurrentResourceSlot(void) {
-    s32 *p = &g_resourceSlotLockState;
-    Cache_ClearResourceSlotProtection(0, *p);
-    g_resourceSlotProtected[*p] = 0;
+    Cache_ClearResourceSlotProtection(0, g_resourceCacheManager.selectedSlot);
+    g_resourceCacheManager.slotProtected[g_resourceCacheManager.selectedSlot] = 0;
 }

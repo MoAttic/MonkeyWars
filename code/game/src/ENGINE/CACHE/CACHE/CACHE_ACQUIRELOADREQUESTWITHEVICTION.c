@@ -2,7 +2,6 @@
 #include "COMMON/RESOURCE_CACHE.H"
 #include "include_asm.h"
 #include "COMMON/ENTRYRECAT18V3.H"
-extern struct ResMgr g_resourceCacheManager;
 #include "TEXTURE/CACHE_RECYCLELOADREQUEST.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -31,7 +30,7 @@ static inline ResourceLoadRequest *take(s32 active) {
 
 
 
-/* Finds an evictable entry of a list: skips entries flagged 0x702 and returns the first one untouched for at least five ticks of g_resourceCacheFrameStamp, remembering the first recently used candidate in *recent when that slot is still empty; returns null when none qualifies. */
+/* Finds an evictable entry of a list: skips entries flagged 0x702 and returns the first one untouched for at least five ticks of the frame stamp g_resourceActivityState.count, remembering the first recently used candidate in *recent when that slot is still empty; returns null when none qualifies. */
 
 
 
@@ -62,8 +61,7 @@ void Cache_ClearResourceSlotProtection(s32 unusedCache, s32 resourceSlot)
 
 void Cache_TouchResource(void *unused0, void *resource) {
     CMemEntry *animationResource = resource;
-    s32 *p = g_resourceCacheFrameStamp;
-    animationResource->lastUsed = *p;
+    animationResource->lastUsed = g_resourceActivityState.count;
     List_MoveIntrusiveToHead(&g_resourceRecencyList, resource);
 #line 78
 }
@@ -145,7 +143,7 @@ CacheEvictionNode *Cache_FindEvictableResource(s32 unused, EntryList *list, Cach
         for (; e != 0; e = ((CacheEvictionNode *)(e->next))) {
 #line 157
             if (!(e->flags & 0x702)) {
-                if ((u32)(g_resourceCacheFrameStamp[0] - e->stamp) >= 5) {
+                if ((u32)(g_resourceActivityState.count - e->stamp) >= 5) {
                     return e;
                 }
                 *recent = e;
@@ -155,7 +153,7 @@ CacheEvictionNode *Cache_FindEvictableResource(s32 unused, EntryList *list, Cach
     }
     for (; e != 0; e = ((CacheEvictionNode *)(e->next))) {
 #line 167
-        if (!(e->flags & 0x702) && (u32)(g_resourceCacheFrameStamp[0] - e->stamp) >= 5) {
+        if (!(e->flags & 0x702) && (u32)(g_resourceActivityState.count - e->stamp) >= 5) {
             return e;
         }
     }

@@ -1380,8 +1380,6 @@ extern s32 g_resourceSlotActivity[];
 
 extern s32 g_controllerAudioThreadId;
 
-extern void *g_resourceCompactionEntries;
-
 extern char g_pakSingleSaveBlockName[];
 
 extern char g_SelectPromptTextGroupFourCase11Text[];

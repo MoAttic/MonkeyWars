@@ -281,6 +281,35 @@ static void check_seat_cursors(void) {
     }
 }
 
+/** The seats have the four side bays in pairs: seats 1 and 2 side by side at the top, seats 3 and 4 below them. */
+static void check_paired_bays(void) {
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+        const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
+        static const int views[] = {UI_SELECT_ID_CHARACTER_VIEW, UI_SELECT_ID_EQUIP_VIEW};
+        for (size_t v = 0; v < sizeof views / sizeof views[0]; v++) {
+            MwuiRect bay[UI_SELECT_PLAYERS];
+            for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+                Test_Check(UI_SelectViewportRect(views[v] + i, w, h, &bay[i]) == MOTECH_OK, "every seat has a bay");
+            for (int pair = 0; pair < UI_SELECT_PLAYERS; pair += 2) {
+                const MwuiRect *left = &bay[pair], *right = &bay[pair + 1];
+                Test_Check(left->x1 < w * 0.5f && right->x0 > w * 0.5f, "a pair stands on both sides of the glass");
+                Test_Check(left->y0 == right->y0 && left->y1 == right->y1, "a pair stands side by side");
+            }
+            Test_Check(bay[0].x0 == bay[2].x0 && bay[1].x0 == bay[3].x0 && bay[0].y1 < bay[2].y0, "the second pair stands under the first");
+        }
+    }
+    for (int players = 1; players <= UI_SELECT_PLAYERS; players++) {
+        memset(&s_game, 0, sizeof s_game);
+        for (int i = 0; i < players; i++)
+            s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .cell = i, .costumes = 1};
+        open_page(UI_SELECT_OWNER_CHARACTER);
+        for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+            UI_SceneRow row;
+            Test_Check(row_of(UI_SELECT_ID_CHARACTER_VIEW + i, &row) == (i < players), "the players fill the bays in seat order");
+        }
+    }
+}
+
 /** The character page: steel consoles, the unlocked portraits, a cursor and badges for each seat and glass on a free one. */
 static void check_characters(const UI_Assets *assets) {
     static const char *const cursors[UI_SELECT_PLAYERS] = UI_ART_CURSORS;
@@ -508,6 +537,7 @@ int main(void) {
     UI_ScreensMatch();
     UI_ScreensPause();
     check_characters(assets);
+    check_paired_bays();
     check_loadouts(assets);
     check_arenas(assets);
     check_options(assets);

@@ -14,6 +14,7 @@
 #include "../ui_assets.h"
 #include "ui_test_pack.h"
 #include "../screens/console_frame.h"
+#include "../screens/results_screens.h"
 #include "../screens/rom_text.h"
 #include "../screens/select_state.h"
 #include "../screens/trials_screens.h"
@@ -1318,6 +1319,70 @@ int G_BadgesStat(int player, int stat, int *value)
     return MOTECH_OK;
 }
 
+static int g_results_seats = 2; /* the players of the finished match */
+
+/** A finished match whose values have one, two and three digits, with medals and a saved player. */
+void G_ResultsSnapshot(ResultsView *view)
+{
+    *view = (ResultsView){.goal = RESULTS_GOAL_DEATHMATCH, .seats = g_results_seats, .level = "Grim Retreat",
+                          .save = "PLAYER SAVED", .can_save = 1};
+    for (int i = 0; i < g_results_seats; ++i) {
+        view->seat[i] = (ResultsSeat){.name = "PLAYER1", .title = "NOVICE", .portrait = RESULTS_PORTRAIT_FIRST + i,
+                                      .team = RESULTS_TEAM_NONE, .frags = i ? 10 + i : 1, .deaths = i, .hit_percent = i ? i : 100,
+                                      .objective = 100 * i, .medals = i % 3, .medal = {RESULTS_MEDAL_FIRST, RESULTS_MEDAL_LAST}};
+    }
+}
+
+/**
+ * Draws the match results of one to eight players and checks that every name and value, of one digit or of three, draws at
+ * one height, that no glyph is as tall as its row and that the three actions draw at the alpha of their state.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_results_words(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    const UI_Font *font = UI_AssetsFont(assets);
+    for (g_results_seats = 1; g_results_seats <= RESULTS_MAX_SEATS; ++g_results_seats) {
+        UI_ScreenReset();
+        UI_SceneClearAll();
+        Test_Check(UI_ScreenOpen(RESULTS_OWNER_RESULTS) == MOTECH_OK, "the match results open");
+        for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS; ++tick)
+            UI_SceneTick(nullptr);
+        for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
+            const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
+            const float scale = 3.0f * fminf(w / 4.0f, h / 3.0f) / theme->design_h;
+            const float line = (float)font->metrics.line_height * theme->spacing.font_px * scale;
+            float low = INFINITY, high = 0.0f;
+            int values = 0, lit = 0, idle = 0;
+            reset(-1);
+            Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "the match results draw");
+            Test_Check(rec.count <= MAX_DRAWS, "the recorder holds the match results");
+            for (int i = 0; i < rec.count; ++i) {
+                const Draw *d = &rec.log[i];
+                lit += d->pixels == font->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba && d->color[3] == 200;
+                idle += d->pixels == font->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba && d->color[3] == 100;
+                /* The save line reads the small font at the same alpha and stands under the table. */
+                if (d->pixels != font->banks[0]->rgba || d->color[3] != RESULTS_ALPHA_VALUE ||
+                    d->dst.y >= mwui_page_box((MwuiRect){0, 0, w, h}, (MwuiCells){0, 174, 1, 1}).y0)
+                    continue;
+                ++values;
+                low = fminf(low, d->dst.h);
+                high = fmaxf(high, d->dst.h);
+            }
+            Test_Check(values >= g_results_seats * ((int)strlen("PLAYER1") + 5), "every name and value draws");
+            Test_Check(high - low <= 1.01f, "every name and value draws at one height");
+            Test_Check(high <= (float)font->cell_h * line / (float)font->metrics.line_height + 1.01f,
+                       "no digit is taller than the one font scale");
+            Test_Check(lit == (int)strlen("SAVE") && idle == (int)strlen("CONTINUEQUIT"),
+                       "the focused action is lit and the two beside it are idle");
+        }
+    }
+    g_results_seats = 2;
+    UI_ScreenReset();
+    UI_SceneClearAll();
+}
+
 /**
  * Opens every screen of the slices this test links and draws it at every matrix size. A text key that answers nullptr is the
  * error of the draw, so a draw that succeeds means no registered key was left without words. The mission tree must place its
@@ -1328,6 +1393,7 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
     UI_ScreensSelect();
     UI_ScreensTrials();
     UI_ScreensExpansions();
+    UI_ScreensResults();
     static const struct {
         int owner;
         int first_view; /* the node id of the first bay, then one more for each next bay */
@@ -1340,6 +1406,7 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
         {TRIALS_OWNER_SUBMENU, 0, 0},
         {TRIALS_OWNER_NOTICE, 0, 0},
         {20035, 0, 0},
+        {RESULTS_OWNER_RESULTS, 0, 0},
     };
     static const MwuiCells bays[2] = {CONSOLE_BAY_FIGHTER, CONSOLE_BAY_ARENA};
     for (size_t k = 0; k < sizeof screens / sizeof screens[0]; ++k) {
@@ -1645,6 +1712,7 @@ int main(void)
     check_text_fit(theme, assets, &api);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
     check_registered_screens(assets, &api);
+    check_results_words(theme, assets, &api);
     Test_Check(RomText(ROM_TEXT_OK) && strcmp(RomText(ROM_TEXT_OK), "OK") == 0 && RomText(ROM_TEXT_NAME) &&
                    RomText(ROM_TEXT_CREATE_PLAYER) && !RomText(-1),
                "the cartridge strings of the sweep resolve and an unknown id answers nullptr");

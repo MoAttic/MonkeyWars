@@ -75,7 +75,7 @@ typedef struct ResultsView {
     char level[RESULTS_LEVEL_CAPACITY];     /* the level name as the pack holds it */
     char save[RESULTS_SAVE_CAPACITY];       /* how the save of the players went, empty for no player of a card */
     int can_save;                           /* 1 when a player came from a card, which SAVE writes back to */
-    int quick;                              /* 1 for a Quickmatch match, which has no SAVE */
+    int quick;                              /* 1 for a Quickmatch match, whose SAVE stays greyed */
 } ResultsView;
 
 /**

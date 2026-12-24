@@ -2,40 +2,66 @@
 /**
  * @module Declarative UI_Scene trees for screens 17 (match results) and 18 (results model preview).
  *
- * Screen 17 is the cartridge results page: the level name, the score table and SAVE, CONTINUE and QUIT on one row under it. The
- * table holds one row per player,
- * bots included, best first: the character portrait, the name over the rank or difficulty, FRAGS, DEATHS and two columns the
- * goal of the match picks, HIT% and TAGS in a Quickmatch. After a match that gave a medal one more column shows the new
- * medals of each player, up to two. SAVE is greyed while no player came from a Controller Pak, and a Quickmatch has none.
+ * Screen 17 is the cartridge results page on the menu grid of the archive: the glass panel with the score table, gold lines
+ * between its columns, SAVE, CONTINUE and QUIT in one row in its foot and the level name in white under its right corner. The
+ * table holds one row per player, bots included, best first: the character portrait, the name over the rank or difficulty,
+ * FRAGS, DEATHS, two columns the goal of the match picks, HIT% and TAGS in a Quickmatch, and the new medals of the player, up
+ * to two. SAVE is greyed while no player came from a Controller Pak, and always after a Quickmatch, which saves nothing.
  * Opening the page plays the image 103 sweep first:
  * one node a tick, twelve black pictures and a solid black fill.
  * The model preview transform {0.3, 0.009, 3.0, -5.0, -100, -30} and the fill {150, 255} belong to the game side render.
- * No pixel size, inset or design size is written here: the scene supplies the design size and the solved boxes place
- * everything.
+ * No pixel size is written here: every box of screen 17 is in cells of the menu grid, measured on a frame of the cartridge.
  */
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "motech/status.h"
+#include "ui/screens/console_page.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/results_screens.h"
 #include "ui/ui_screen.h"
+#include "ui/ui_text.h"
 
-/** The cells of a table row, left to right. A table without a new medal ends before CELL_MEDALS. */
-enum { CELL_PORTRAIT, CELL_PLAYER, CELL_FRAGS, CELL_DEATHS, CELL_FIRST, CELL_SECOND, CELL_MEDALS, CELL_COUNT };
+/** The cells of a table row. */
+enum { CELL_PORTRAIT, CELL_NAME, CELL_TITLE, CELL_FRAGS, CELL_DEATHS, CELL_FIRST, CELL_SECOND, CELL_MEDALS, CELL_COUNT };
 
 /** The words of a table row, each in its own buffer. */
 enum { WORDS_NAME, WORDS_TITLE, WORDS_FRAGS, WORDS_DEATHS, WORDS_FIRST, WORDS_SECOND, WORDS_COUNT };
 
-/** Design units a column asks for. The heading row asks for the same, so both shrink alike and stay in line. */
-enum { RESULTS_COLUMN_W = 80, RESULTS_PLAYER_W = 160 };
-
-/** Rows of the page: the level name, the headings, the players, the save line and the row of SAVE, CONTINUE and QUIT. */
-enum { RESULTS_MAX_CHILDREN = 1 + 1 + RESULTS_MAX_SEATS + 1 + 1, RESULTS_ACTIONS = 3 };
+/** Children of the page: the glass, the headings, the players, the lines, the save line, the level name and the actions. */
+enum { RESULTS_MAX_CHILDREN = 1 + 1 + RESULTS_MAX_SEATS + 1 + 1 + 1 + 1, RESULTS_ACTIONS = 3 };
 
 /** Room of one cell's words, with the literal mark before them, and of the name of an archive picture. */
 enum { RESULTS_WORDS_CAPACITY = RESULTS_TITLE_CAPACITY + 1, RESULTS_KEY_CAPACITY = 12 };
+
+/** The rows the table has room for at the spacing of the cartridge. */
+enum { TABLE_ROWS = 4 };
+
+/** The heading line, the table and the height of a line of each font, in cells of the menu grid. */
+static constexpr float HEADING_Y = 26.0f;
+static constexpr float TABLE_Y = 40.0f;
+static constexpr float TABLE_H = 134.0f;
+static constexpr float VALUE_H = 12.0f;
+static constexpr float SMALL_H = 10.0f;
+
+/** Where each cell of a row starts and how wide it is. The heading of a value stands in the same column. */
+static const struct {
+    float x, w;
+} k_columns[CELL_COUNT] = {
+    [CELL_PORTRAIT] = {45, 22}, [CELL_NAME] = {69, 45},    [CELL_TITLE] = {69, 45},   [CELL_FRAGS] = {114, 24},
+    [CELL_DEATHS] = {139, 24},  [CELL_FIRST] = {163, 24},  [CELL_SECOND] = {190, 20}, [CELL_MEDALS] = {213, 31},
+};
+
+/** A gold line down the table. It is clear at both ends and brightest in the middle. */
+#define TABLE_LINE(x)                                                                                                   \
+    {.kind = MWUI_FILL, .gold = 1, .alpha = 140, .fade_down = -1, .cells = {(x), 40, 1, 67}},                           \
+    {.kind = MWUI_FILL, .gold = 1, .alpha = 140, .fade_down = 1, .cells = {(x), 107, 1, 67}}
+
+static const MwuiNode k_glass[] = {PAGE_SCREEN_GLASS(36, 211)};
+/** The lines right of FRAGS, DEATHS and the two columns of the goal. The last one parts the medals from the values. */
+static const MwuiNode k_lines[] = {TABLE_LINE(138), TABLE_LINE(162), TABLE_LINE(188), TABLE_LINE(210)};
 
 static ResultsView s_view;
 static int s_sweep_active;
@@ -134,85 +160,98 @@ static const MwuiNode *results_sweep_tree(void) {
 }
 
 /**
- * Builds a table cell of literal words.
+ * Marks words as literal text.
  * @param out Room for the words and their mark.
  * @param words The words.
- * @param alpha Draw alpha of 255.
- * @return The cell.
+ * @return The marked words.
  */
-static MwuiNode words_cell(char out[RESULTS_WORDS_CAPACITY], const char *words, int alpha) {
+static const char *literal(char out[RESULTS_WORDS_CAPACITY], const char *words) {
     (void)snprintf(out, RESULTS_WORDS_CAPACITY, "%c%s", MWUI_LITERAL_PREFIX, words);
-    return (MwuiNode){.kind = MWUI_LABEL, .text_key = out, .alpha = alpha, .min_w = RESULTS_COLUMN_W, .weight = 1.0f};
+    return out;
 }
 
 /**
- * Builds a table cell of a number.
+ * Writes a number as literal text.
  * @param out Room for the number and its mark.
  * @param value The number.
  * @param unit The words after the number, empty for none.
- * @return The cell.
+ * @return The marked number.
  */
-static MwuiNode number_cell(char out[RESULTS_WORDS_CAPACITY], int value, const char *unit) {
-    char number[RESULTS_TITLE_CAPACITY];
-    (void)snprintf(number, sizeof number, "%d%s", value, unit);
-    return words_cell(out, number, RESULTS_ALPHA_VALUE);
+static const char *literal_number(char out[RESULTS_WORDS_CAPACITY], int value, const char *unit) {
+    (void)snprintf(out, RESULTS_WORDS_CAPACITY, "%c%d%s", MWUI_LITERAL_PREFIX, value, unit);
+    return out;
 }
 
 /**
- * Builds a table cell of one menu archive picture. The importer names a picture by its record in four digits.
+ * Builds a line in the large gold font: a name or a value of the table.
+ * @param key The marked words.
+ * @param align Where the words stand in the box.
+ * @param cells The box.
+ * @return The label.
+ */
+static MwuiNode value_label(const char *key, MwuiAlign align, MwuiCells cells) {
+    return (MwuiNode){.kind = MWUI_LABEL, .text_key = key, .bare = 1, .alpha = RESULTS_ALPHA_VALUE, .align = align,
+                      .cells = cells};
+}
+
+/**
+ * Builds a line in the small font.
+ * @param key Its text key, or marked words.
+ * @param bank The colour bank of the font.
+ * @param align Where the words stand in the box.
+ * @param alpha Draw alpha of 255, 0 for opaque.
+ * @param cells The box.
+ * @return The label.
+ */
+static MwuiNode small_label(const char *key, UI_FontStyle bank, MwuiAlign align, int alpha, MwuiCells cells) {
+    return (MwuiNode){.kind = MWUI_LABEL, .text_key = key, .bare = 1, .thin = 1, .bank = (int)bank, .alpha = alpha,
+                      .align = align, .cells = cells};
+}
+
+/**
+ * Builds a picture of the menu archive. The importer names a picture by its record in four digits.
  * @param out Room for the picture's name.
  * @param record The archive record.
  * @param alpha Draw alpha of 255.
- * @return The cell.
+ * @param cells The box. A picture in a stack shares the box of the stack instead.
+ * @return The picture.
  */
-static MwuiNode picture_cell(char out[RESULTS_KEY_CAPACITY], int record, int alpha) {
+static MwuiNode picture_cell(char out[RESULTS_KEY_CAPACITY], int record, int alpha, MwuiCells cells) {
     (void)snprintf(out, RESULTS_KEY_CAPACITY, "%04d", record);
-    return (MwuiNode){.kind = MWUI_IMAGE, .text_key = out, .fit = MWUI_FIT_CONTAIN, .alpha = alpha,
-                      .min_w = RESULTS_COLUMN_W, .weight = 1.0f};
+    return (MwuiNode){.kind = MWUI_IMAGE, .text_key = out, .fit = MWUI_FIT_CONTAIN, .alpha = alpha, .weight = 1.0f,
+                      .cells = cells};
 }
 
 /**
  * Builds the team cell of a seat: its badge, or an empty cell for a seat of no team.
  * @param index The seat.
+ * @param cells The box.
  * @return The cell.
  */
-static MwuiNode team_cell(int index) {
+static MwuiNode team_cell(int index, MwuiCells cells) {
     const int team = s_view.seat[index].team;
     if (team == RESULTS_TEAM_NONE) {
-        return (MwuiNode){.kind = MWUI_SPACER, .min_w = RESULTS_COLUMN_W, .weight = 1.0f};
+        return (MwuiNode){.kind = MWUI_SPACER, .cells = cells};
     }
-    return picture_cell(s_badge_keys[index], Results_BadgeRecord(team), RESULTS_ALPHA_BADGE);
-}
-
-/**
- * Counts the cells of a row: the medal column stands only after a match that gave a player a medal.
- * @return CELL_COUNT, or CELL_MEDALS for a table without a new medal.
- */
-static int table_columns(void) {
-    for (int i = 0; i < s_view.seats; i++) {
-        if (s_view.seat[i].medals > 0) {
-            return CELL_COUNT;
-        }
-    }
-    return CELL_MEDALS;
+    return picture_cell(s_badge_keys[index], Results_BadgeRecord(team), RESULTS_ALPHA_BADGE, cells);
 }
 
 /**
  * Builds the medal cell of a seat: its new medals one over the other, or an empty cell for a seat without one.
  * @param index The seat.
+ * @param cells The box.
  * @return The cell.
  */
-static MwuiNode medal_cell(int index) {
+static MwuiNode medal_cell(int index, MwuiCells cells) {
     static MwuiNode pictures[RESULTS_MAX_SEATS][RESULTS_MAX_MEDALS];
     const ResultsSeat *seat = &s_view.seat[index];
     if (seat->medals == 0) {
-        return (MwuiNode){.kind = MWUI_SPACER, .min_w = RESULTS_COLUMN_W, .weight = 1.0f};
+        return (MwuiNode){.kind = MWUI_SPACER, .cells = cells};
     }
     for (int i = 0; i < seat->medals; i++) {
-        pictures[index][i] = picture_cell(s_medal_keys[index][i], seat->medal[i], RESULTS_ALPHA_MEDAL);
+        pictures[index][i] = picture_cell(s_medal_keys[index][i], seat->medal[i], RESULTS_ALPHA_MEDAL, (MwuiCells){0});
     }
-    return (MwuiNode){.kind = MWUI_VBOX, .min_w = RESULTS_COLUMN_W, .weight = 1.0f, .children = pictures[index],
-                      .child_count = seat->medals};
+    return (MwuiNode){.kind = MWUI_VBOX, .children = pictures[index], .child_count = seat->medals, .cells = cells};
 }
 
 /**
@@ -244,69 +283,79 @@ static bool seat_valid(int index) {
 }
 
 /**
- * Builds the heading row of the table.
- * @param columns The cells of a row.
+ * Builds the heading row of the table. The portrait, the name and the medals have no heading.
  * @return The row.
  */
-static MwuiNode heading_row(int columns) {
-    static MwuiNode cells[CELL_COUNT];
+static MwuiNode heading_row(void) {
+    static MwuiNode cells[CELL_MEDALS - CELL_FRAGS];
     const char *const *goal = k_goal_headings[s_view.goal];
-    const char *const keys[CELL_COUNT] = {[CELL_FRAGS] = "results.frags", [CELL_DEATHS] = "results.deaths",
-                                          [CELL_FIRST] = goal[0], [CELL_SECOND] = goal[1]};
-    for (int i = 0; i < columns; i++) {
-        cells[i] = (MwuiNode){.kind = keys[i] ? MWUI_LABEL : MWUI_SPACER, .text_key = keys[i],
-                              .min_w = i == CELL_PLAYER ? RESULTS_PLAYER_W : RESULTS_COLUMN_W, .weight = 1.0f};
+    const char *const keys[CELL_MEDALS - CELL_FRAGS] = {"results.frags", "results.deaths", goal[0], goal[1]};
+    for (int i = 0; i < CELL_MEDALS - CELL_FRAGS; i++) {
+        cells[i] = small_label(keys[i], UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 0,
+                               (MwuiCells){k_columns[CELL_FRAGS + i].x, HEADING_Y, k_columns[CELL_FRAGS + i].w, SMALL_H});
     }
-    return (MwuiNode){.kind = MWUI_HBOX, .children = cells, .child_count = columns};
+    return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(cells)};
 }
 
 /**
- * Builds the table row of a seat.
+ * Builds the table row of a seat. The name and every value share one line height, so they all draw at one size whatever the
+ * height of the row. A table of more players than TABLE_ROWS packs its rows closer.
  * @param index The seat.
- * @param columns The cells of a row.
  * @return The row.
  */
-static MwuiNode seat_row(int index, int columns) {
+static MwuiNode seat_row(int index) {
     static MwuiNode cells[RESULTS_MAX_SEATS][CELL_COUNT];
-    static MwuiNode player[RESULTS_MAX_SEATS][2];
     const ResultsSeat *seat = &s_view.seat[index];
     MwuiNode *cell = cells[index];
     char(*words)[RESULTS_WORDS_CAPACITY] = s_words[index];
+    const float pitch = TABLE_H / (float)(s_view.seats > TABLE_ROWS ? s_view.seats : TABLE_ROWS);
+    const float top = TABLE_Y + (float)index * pitch, height = 0.97f * pitch;
+    const float line_h = fminf(VALUE_H, 0.6f * pitch), title_h = fminf(SMALL_H, 0.36f * pitch);
+    const float title_y = top + height - title_h, line_y = title_y - line_h;
+    MwuiCells line[CELL_COUNT], whole[CELL_COUNT];
+    for (int i = 0; i < CELL_COUNT; i++) {
+        line[i] = (MwuiCells){k_columns[i].x, line_y, k_columns[i].w, line_h};
+        whole[i] = (MwuiCells){k_columns[i].x, top, k_columns[i].w, height};
+    }
 
-    player[index][0] = words_cell(words[WORDS_NAME], seat->name, RESULTS_ALPHA_VALUE);
-    player[index][1] = words_cell(words[WORDS_TITLE], seat->title, RESULTS_ALPHA_TITLE);
-    cell[CELL_PORTRAIT] = picture_cell(s_portrait_keys[index], seat->portrait, RESULTS_ALPHA_PORTRAIT);
-    cell[CELL_PLAYER] = (MwuiNode){.kind = MWUI_VBOX, .min_w = RESULTS_PLAYER_W, .weight = 1.0f, MWUI_CHILDREN(player[index])};
-    cell[CELL_FRAGS] = number_cell(words[WORDS_FRAGS], seat->frags, "");
-    cell[CELL_DEATHS] = number_cell(words[WORDS_DEATHS], seat->deaths, "");
+    cell[CELL_PORTRAIT] = picture_cell(s_portrait_keys[index], seat->portrait, RESULTS_ALPHA_PORTRAIT, whole[CELL_PORTRAIT]);
+    cell[CELL_NAME] = value_label(literal(words[WORDS_NAME], seat->name), MWUI_ALIGN_LEFT, line[CELL_NAME]);
+    cell[CELL_TITLE] = small_label(literal(words[WORDS_TITLE], seat->title), UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_LEFT,
+                                   RESULTS_ALPHA_TITLE,
+                                   (MwuiCells){k_columns[CELL_TITLE].x, title_y, k_columns[CELL_TITLE].w, title_h});
+    cell[CELL_FRAGS] = value_label(literal_number(words[WORDS_FRAGS], seat->frags, ""), MWUI_ALIGN_CENTRE, line[CELL_FRAGS]);
+    cell[CELL_DEATHS] = value_label(literal_number(words[WORDS_DEATHS], seat->deaths, ""), MWUI_ALIGN_CENTRE,
+                                    line[CELL_DEATHS]);
     cell[CELL_FIRST] = s_view.goal == RESULTS_GOAL_FLAGS
-                           ? team_cell(index)
-                           : number_cell(words[WORDS_FIRST], seat->hit_percent, "%");
+                           ? team_cell(index, whole[CELL_FIRST])
+                           : value_label(literal_number(words[WORDS_FIRST], seat->hit_percent, "%"), MWUI_ALIGN_RIGHT,
+                                         line[CELL_FIRST]);
     cell[CELL_SECOND] = s_view.goal == RESULTS_GOAL_TEAM_FRAGS
-                            ? team_cell(index)
-                            : number_cell(words[WORDS_SECOND], seat->objective, "");
-    cell[CELL_MEDALS] = medal_cell(index);
-    return (MwuiNode){.kind = MWUI_HBOX, .children = cell, .child_count = columns};
+                            ? team_cell(index, whole[CELL_SECOND])
+                            : value_label(literal_number(words[WORDS_SECOND], seat->objective, ""), MWUI_ALIGN_CENTRE,
+                                          line[CELL_SECOND]);
+    cell[CELL_MEDALS] = medal_cell(index, whole[CELL_MEDALS]);
+    return (MwuiNode){.kind = MWUI_PAGE, .children = cell, .child_count = CELL_COUNT};
 }
 
 /**
- * Builds the row of actions under the table: SAVE, CONTINUE and QUIT from left to right, as the cartridge places them.
+ * Builds the row of actions in the foot of the panel: SAVE, CONTINUE and QUIT in three equal slots from left to right, as
+ * the cartridge places them. SAVE keeps its slot when it is greyed.
+ * @param can_save Whether a player can be saved.
  * @return The row.
  */
-static MwuiNode action_row(void) {
+static MwuiNode action_row(bool can_save) {
     static MwuiNode actions[RESULTS_ACTIONS];
-    int count = 0;
-    if (!s_view.quick) {
-        actions[count++] = (MwuiNode){.id = RESULTS_ROW_SAVE, .text_key = "results.save.players", .disabled = !s_view.can_save};
-    }
-    actions[count++] = (MwuiNode){.id = RESULTS_ROW_CONTINUE, .text_key = "results.continue"};
-    actions[count++] = (MwuiNode){.id = RESULTS_ROW_QUIT, .text_key = "results.quit"};
-    for (int i = 0; i < count; i++) {
+    actions[0] = (MwuiNode){.id = RESULTS_ROW_SAVE, .text_key = "results.save.players", .disabled = !can_save};
+    actions[1] = (MwuiNode){.id = RESULTS_ROW_CONTINUE, .text_key = "results.continue"};
+    actions[2] = (MwuiNode){.id = RESULTS_ROW_QUIT, .text_key = "results.quit"};
+    for (int i = 0; i < RESULTS_ACTIONS; i++) {
         actions[i].kind = MWUI_BUTTON;
-        actions[i].min_w = RESULTS_COLUMN_W;
+        actions[i].bare = 1;
+        actions[i].bank = UI_FONT_STYLE_HIGHLIGHT;
         actions[i].weight = 1.0f;
     }
-    return (MwuiNode){.kind = MWUI_HBOX, .children = actions, .child_count = count};
+    return (MwuiNode){.kind = MWUI_HBOX, MWUI_CHILDREN(actions), .cells = {38, 183, 207, 16}};
 }
 
 /**
@@ -338,22 +387,26 @@ static const MwuiNode *results_build(void *state, int *focus_id) {
         (void)fprintf(stderr, "results: goal %d\n", (int)s_view.goal);
         return nullptr;
     }
-    children[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "results.level"};
-    const int columns = table_columns();
-    children[count++] = heading_row(columns);
+    children[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_glass)};
+    children[count++] = heading_row();
     for (int i = 0; i < s_view.seats; i++) {
         if (!seat_valid(i)) {
             return nullptr;
         }
-        children[count++] = seat_row(i, columns);
+        children[count++] = seat_row(i);
     }
+    children[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_lines)};
     if (s_view.save[0] != '\0') {
-        children[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "results.save", .alpha = RESULTS_ALPHA_STATUS};
+        children[count++] = small_label("results.save", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, RESULTS_ALPHA_STATUS,
+                                        (MwuiCells){38, 174, 207, 9});
     }
-    children[count++] = action_row();
-    root = (MwuiNode){.kind = MWUI_PANEL, .children = children, .child_count = count};
+    children[count++] = small_label("results.level", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_RIGHT, 0,
+                                    (MwuiCells){39, 203, 200, SMALL_H});
+    const bool can_save = s_view.can_save && !s_view.quick;
+    children[count++] = action_row(can_save);
+    root = (MwuiNode){.kind = MWUI_PAGE, .children = children, .child_count = count};
     if (*focus_id == 0) {
-        *focus_id = s_view.can_save && !s_view.quick ? RESULTS_ROW_SAVE : RESULTS_ROW_CONTINUE;
+        *focus_id = can_save ? RESULTS_ROW_SAVE : RESULTS_ROW_CONTINUE;
     }
     return &root;
 }

@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * The results slice as UI_Scene trees: the score table of screen 17 for one to eight players at every size of the test
- * matrix, its portraits, words, columns, team badges for every goal and new medals, the row of SAVE, CONTINUE and QUIT, the
+ * matrix, its portraits, words, columns, their gold lines and one line height, team badges for every goal and new medals, the
+ * level name under the panel, the row of SAVE, CONTINUE and QUIT, the
  * opening sweep, the arena page that follows, and the proof that no countdown symbol remains in the slice sources.
  */
 #include <errno.h>
@@ -17,6 +18,7 @@
 #include "ui/screens/match_ids.h"
 #include "ui/screens/results_screens.h"
 #include "ui/ui_screen.h"
+#include "ui/ui_text.h"
 
 enum { MAX_DEFS = 16 };
 
@@ -197,8 +199,26 @@ static int solve(const TestMatrixSize *size, const MwuiNode *root, MwuiBox *boxe
     return count;
 }
 
-/** The cells of a table row, left to right. */
-enum { PORTRAIT, PLAYER, FRAGS, DEATHS, FIRST, SECOND, CELLS };
+/** The cells of a table row, and the children of the page before the first row. */
+enum { PORTRAIT, NAME, TITLE, FRAGS, DEATHS, FIRST, SECOND, MEDALS, CELLS };
+enum { GLASS, HEADINGS, ROWS, HEADING_COUNT = MEDALS - FRAGS };
+
+/**
+ * Finds the solved box of a node.
+ * @param boxes The boxes.
+ * @param count The box count.
+ * @param node The node.
+ * @return Its rectangle.
+ */
+static const MwuiRect *box_of(const MwuiBox *boxes, int count, const MwuiNode *node) {
+    for (int i = 0; i < count; i++) {
+        if (boxes[i].node == node) {
+            return &boxes[i].rect;
+        }
+    }
+    Test_Check(false, "the node is solved");
+    return nullptr;
+}
 
 /**
  * The words a node shows.
@@ -239,36 +259,123 @@ static void seats_matrix(void) {
             seat(seats);
             const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
             const int count = solve(&test_matrix_sizes[s], root, boxes);
-            Test_Check(root->child_count == seats + 3, "the level, the headings, one row per player and the actions");
+            Test_Check(root->kind == MWUI_PAGE && root->child_count == seats + 5,
+                       "the glass, the headings, one row per player, the lines, the level and the actions");
             Test_Check(focus == RESULTS_ROW_CONTINUE, "the focus starts on CONTINUE");
             keys_resolve(def, root);
             Test_Check(strcmp(def->text(def->state, "results.level"), "LOST VALLEY") == 0, "the level name is upper cased");
             Test_Check(count_kind(root, MWUI_BUTTON, nullptr) == 3, "three actions");
             Test_Check(count_kind(root, MWUI_VIEWPORT, nullptr) == 0, "no box waits for a model nothing draws");
-            float left[CELLS] = {0};
-            int cells = 0;
-            for (int i = 0; i < count; i++) {
-                const MwuiBox *box = &boxes[i];
-                if (box->depth != 2 || box->node->kind == MWUI_BUTTON) {
-                    continue;
+            for (int i = 0; i < seats; i++) {
+                const MwuiNode *row = &root->children[ROWS + i];
+                Test_Check(row->child_count == CELLS, "every row holds every cell");
+                for (int c = 0; c < CELLS; c++) {
+                    const MwuiRect *at = box_of(boxes, count, &row->children[c]);
+                    Test_Check(at->x1 > at->x0 && at->y1 > at->y0, "every cell has room");
+                    if (c >= FRAGS && c < MEDALS) {
+                        const MwuiRect *heading = box_of(boxes, count, &root->children[HEADINGS].children[c - FRAGS]);
+                        Test_Check(at->x0 == heading->x0 && at->x1 == heading->x1 && at->y0 >= heading->y1,
+                                   "every value stands under its heading");
+                    }
                 }
-                const int column = cells++ % CELLS;
-                Test_Check(box->rect.x1 > box->rect.x0 && box->rect.y1 > box->rect.y0, "every cell has room");
-                if (cells <= CELLS) {
-                    left[column] = box->rect.x0;
-                }
-                Test_Check(fabsf(box->rect.x0 - left[column]) <= 0.001f * (float)test_matrix_sizes[s].width,
-                           "every cell stands under its heading");
             }
-            Test_Check(cells == CELLS * (seats + 1), "six cells a row");
         }
+    }
+}
+
+/**
+ * Every name and value of the table has a box of one height, whatever its digits and the height of its row, and none is as
+ * tall as the portrait beside it. All of them read the large font, the headings and titles the small one.
+ */
+static void uniform_height(void) {
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+        for (int seats = 1; seats <= RESULTS_MAX_SEATS; seats++) {
+            int focus = 0;
+            seat(seats);
+            s_view.seat[0].frags = 7;
+            s_view.seat[0].deaths = 0;
+            s_view.seat[0].hit_percent = 100;
+            s_view.seat[0].objective = 1;
+            const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+            const int count = solve(&test_matrix_sizes[s], root, boxes);
+            float low = INFINITY, high = 0.0f;
+            for (int i = 0; i < seats; i++) {
+                const MwuiNode *cells = root->children[ROWS + i].children;
+                const MwuiRect *portrait = box_of(boxes, count, &cells[PORTRAIT]);
+                Test_Check(cells[TITLE].bare && cells[TITLE].thin, "a title reads the small font");
+                for (int c = NAME; c < MEDALS; c++) {
+                    if (c == TITLE) {
+                        continue;
+                    }
+                    const MwuiRect *at = box_of(boxes, count, &cells[c]);
+                    const float height = at->y1 - at->y0;
+                    Test_Check(cells[c].kind == MWUI_LABEL && cells[c].bare && !cells[c].thin, "a value reads the large font");
+                    Test_Check(height < 0.75f * (portrait->y1 - portrait->y0), "a line is lower than its row");
+                    low = fminf(low, height);
+                    high = fmaxf(high, height);
+                }
+            }
+            /* The edges of a box stand on whole pixels, so two boxes of one height differ by one pixel at most. */
+            Test_Check(high - low <= 1.0f, "every name and value of the table has one height");
+        }
+    }
+}
+
+/** Four gold lines run down the table: right of FRAGS, DEATHS and both columns of the goal, and none crosses a value. */
+static void column_lines(void) {
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+        for (int seats = 1; seats <= RESULTS_MAX_SEATS; seats++) {
+            int focus = 0;
+            seat(seats);
+            const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+            const int count = solve(&test_matrix_sizes[s], root, boxes);
+            const MwuiNode *lines = &root->children[ROWS + seats];
+            const float cell = (float)test_matrix_sizes[s].height / (float)MWUI_PAGE_ROWS;
+            Test_Check(lines->kind == MWUI_PAGE && lines->child_count == 2 * HEADING_COUNT, "a line of two halves for each column");
+            for (int c = 0; c < HEADING_COUNT; c++) {
+                const MwuiNode *half = &lines->children[2 * c];
+                const MwuiRect *upper = box_of(boxes, count, &half[0]), *lower = box_of(boxes, count, &half[1]);
+                Test_Check(half[0].kind == MWUI_FILL && half[0].gold && half[0].fade_down == -1 && half[1].kind == MWUI_FILL &&
+                               half[1].gold && half[1].fade_down == 1,
+                           "a line is gold and clears to both ends");
+                Test_Check(upper->x0 == lower->x0 && upper->x1 == lower->x1 && upper->y1 == lower->y0, "the halves are one line");
+                Test_Check(upper->y0 >= box_of(boxes, count, &root->children[HEADINGS].children[c])->y1,
+                           "a line starts under its heading");
+                for (int i = 0; i < seats; i++) {
+                    const MwuiNode *value = &root->children[ROWS + i].children[FRAGS + c];
+                    Test_Check(box_of(boxes, count, value)->x1 <= upper->x1 + cell &&
+                                   box_of(boxes, count, value + 1)->x0 >= upper->x0,
+                               "a line stands between two columns");
+                }
+            }
+        }
+    }
+}
+
+/** The level name is a white line of the small font outside the panel, under its bottom right corner. */
+static void level_name(void) {
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    int focus = 0;
+    seat(4);
+    const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+    const MwuiNode *level = &root->children[root->child_count - 2];
+    shows(level, "LOST VALLEY");
+    Test_Check(level->thin && level->bank == UI_FONT_STYLE_THIN_WHITE && level->alpha == 0 && level->align == MWUI_ALIGN_RIGHT,
+               "the level name is white and ends at the right");
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+        const int count = solve(&test_matrix_sizes[s], root, boxes);
+        const MwuiRect *name = box_of(boxes, count, level), *glass = box_of(boxes, count, &root->children[GLASS].children[0]);
+        Test_Check(name->y0 >= glass->y1 && name->y1 <= boxes[0].rect.y1, "the level name stands under the panel, on the page");
+        Test_Check(name->x1 <= glass->x1 && name->x1 > glass->x1 - 0.1f * (glass->x1 - glass->x0), "it ends at the right corner");
     }
 }
 
 /** A Quickmatch of one human and three bots shows four full rows under FRAGS, DEATHS, HIT% and TAGS. */
 static void score_table(void) {
-    static const char *const headings[CELLS] = {[FRAGS] = "FRAGS", [DEATHS] = "DEATHS", [FIRST] = "HIT%", [SECOND] = "TAGS"};
-    static const char *const rows[4][7] = {
+    static const char *const headings[HEADING_COUNT] = {"FRAGS", "DEATHS", "HIT%", "TAGS"};
+    static const char *const rows[4][MEDALS] = {
         {"0020", "Player1", "NOVICE", "20", "3", "40%", "70"},
         {"0021", "Player2", "HARD", "19", "4", "41%", "71"},
         {"0022", "Player3", "HARD", "18", "5", "42%", "72"},
@@ -277,27 +384,22 @@ static void score_table(void) {
     int focus = 0;
     seat(4);
     const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
-    for (int c = 0; c < CELLS; c++) {
-        const MwuiNode *cell = &root->children[1].children[c];
-        if (headings[c]) {
-            shows(cell, headings[c]);
-        } else {
-            Test_Check(cell->kind == MWUI_SPACER, "the portrait and the name have no heading");
-        }
+    Test_Check(root->children[HEADINGS].child_count == HEADING_COUNT, "the portrait, the name and the medals have no heading");
+    for (int c = 0; c < HEADING_COUNT; c++) {
+        const MwuiNode *heading = &root->children[HEADINGS].children[c];
+        shows(heading, headings[c]);
+        Test_Check(heading->thin && heading->bank == UI_FONT_STYLE_THIN_WHITE, "a heading is white in the small font");
     }
     for (int i = 0; i < 4; i++) {
-        const MwuiNode *row = &root->children[2 + i];
-        Test_Check(row->kind == MWUI_HBOX && row->child_count == CELLS, "a row holds six cells");
-        pictures(&row->children[PORTRAIT], rows[i][0]);
+        const MwuiNode *row = &root->children[ROWS + i];
+        Test_Check(row->kind == MWUI_PAGE && row->child_count == CELLS, "a row holds its cells on the grid of the page");
+        pictures(&row->children[PORTRAIT], rows[i][PORTRAIT]);
         Test_Check(row->children[PORTRAIT].alpha == 150, "a portrait draws at alpha 150");
-        const MwuiNode *player = &row->children[PLAYER];
-        Test_Check(player->kind == MWUI_VBOX && player->child_count == 2, "the name stands over the title");
-        shows(&player->children[0], rows[i][1]);
-        shows(&player->children[1], rows[i][2]);
-        Test_Check(player->children[0].alpha == 175 && player->children[1].alpha == 115, "the name and title alphas");
-        for (int c = FRAGS; c < CELLS; c++) {
-            shows(&row->children[c], rows[i][c + 1]);
-            Test_Check(row->children[c].alpha == 175, "a value draws at alpha 175");
+        Test_Check(row->children[TITLE].cells.y + 0.01f >= row->children[NAME].cells.y + row->children[NAME].cells.h,
+                   "the name stands over the title");
+        for (int c = NAME; c < MEDALS; c++) {
+            shows(&row->children[c], rows[i][c]);
+            Test_Check(row->children[c].alpha == (c == TITLE ? 115 : 175), "a title draws at alpha 115, a name and a value at 175");
         }
     }
 }
@@ -321,11 +423,11 @@ static void goal_columns(void) {
         s_view.goal = goals[g].goal;
         s_view.seat[RESULTS_MAX_SEATS - 1].team = RESULTS_TEAM_NONE;
         const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
-        shows(&root->children[1].children[FIRST], goals[g].first);
-        shows(&root->children[1].children[SECOND], goals[g].second);
+        shows(&root->children[HEADINGS].children[FIRST - FRAGS], goals[g].first);
+        shows(&root->children[HEADINGS].children[SECOND - FRAGS], goals[g].second);
         for (int i = 0; i < RESULTS_MAX_SEATS; i++) {
-            const MwuiNode *cells = root->children[2 + i].children;
-            for (int c = FIRST; c < CELLS; c++) {
+            const MwuiNode *cells = root->children[ROWS + i].children;
+            for (int c = FIRST; c < MEDALS; c++) {
                 if (c != goals[g].badge) {
                     Test_Check(cells[c].kind == MWUI_LABEL, "a value column shows a number");
                 } else if (i == RESULTS_MAX_SEATS - 1) {
@@ -339,9 +441,9 @@ static void goal_columns(void) {
     }
 }
 
-/** A match that gave a medal adds one column of pictures, and the cells still stand under their headings at every size. */
+/** The medals of a player stand in the last column, right of the last line, at every size. */
 static void medals(void) {
-    enum { SEATS = 3, MEDALS = CELLS, COLUMNS = CELLS + 1 };
+    enum { SEATS = 3 };
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
         int focus = 0;
@@ -352,12 +454,8 @@ static void medals(void) {
         s_view.seat[2].medals = 1;
         s_view.seat[2].medal[0] = 113;
         const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
-        const MwuiNode *rows = &root->children[1];
-        for (int i = 0; i <= SEATS; i++) {
-            Test_Check(rows[i].child_count == COLUMNS, "every row holds the medal cell");
-        }
-        Test_Check(rows[0].children[MEDALS].kind == MWUI_SPACER, "the medals have no heading");
-        const MwuiNode *two = &rows[1].children[MEDALS], *one = &rows[3].children[MEDALS];
+        const MwuiNode *rows = &root->children[ROWS];
+        const MwuiNode *two = &rows[0].children[MEDALS], *one = &rows[2].children[MEDALS];
         Test_Check(two->kind == MWUI_VBOX && two->child_count == 2 && one->kind == MWUI_VBOX && one->child_count == 1,
                    "a cell holds each new medal");
         pictures(&two->children[0], "0102");
@@ -365,66 +463,53 @@ static void medals(void) {
         pictures(&one->children[0], "0113");
         Test_Check(two->children[0].alpha == 150 && two->children[1].alpha == 150 && one->children[0].alpha == 150,
                    "a medal draws at alpha 150");
-        Test_Check(rows[2].children[MEDALS].kind == MWUI_SPACER, "a player without a new medal shows none");
+        Test_Check(rows[1].children[MEDALS].kind == MWUI_SPACER, "a player without a new medal shows none");
 
         const int count = solve(&test_matrix_sizes[s], root, boxes);
-        float left[COLUMNS] = {0};
-        int cells = 0, shown = 0;
-        for (int i = 0; i < count; i++) {
-            const MwuiBox *box = &boxes[i];
-            if (box->depth == 2 && box->node->kind != MWUI_BUTTON) {
-                const int column = cells++ % COLUMNS;
-                if (cells <= COLUMNS) {
-                    left[column] = box->rect.x0;
-                }
-                Test_Check(fabsf(box->rect.x0 - left[column]) <= 0.001f * (float)test_matrix_sizes[s].width,
-                           "every cell stands under its heading");
-            } else if (box->depth == 3 && box->node->kind == MWUI_IMAGE) {
-                Test_Check(box->rect.x1 > box->rect.x0 && box->rect.y1 > box->rect.y0, "every medal has room");
-                shown++;
-            }
+        const MwuiNode *lines = &root->children[ROWS + SEATS];
+        const MwuiRect *last = box_of(boxes, count, &lines->children[lines->child_count - 1]);
+        const MwuiRect *glass = box_of(boxes, count, &root->children[GLASS].children[0]);
+        const MwuiNode *const shown[] = {&two->children[0], &two->children[1], &one->children[0]};
+        for (size_t i = 0; i < sizeof shown / sizeof shown[0]; i++) {
+            const MwuiRect *at = box_of(boxes, count, shown[i]);
+            Test_Check(at->x1 > at->x0 && at->y1 > at->y0 && at->x0 >= last->x1 && at->x1 <= glass->x1,
+                       "every medal has room between the last line and the edge of the panel");
         }
-        Test_Check(cells == COLUMNS * (SEATS + 1) && shown == 3, "the table places its cells and its three medals");
     }
 }
 
 /**
- * The results page stands in the middle of the whole frame after a match of every split combo, on 16:9 and on 4:3, and the
- * score table stands in the middle of the page. The page is laid as the scene lays it, at its own size.
+ * The panel and its actions stand in the middle of the whole frame after a match of every split combo, on 16:9 and on 4:3,
+ * within a cell of the menu grid. The page is laid as the scene lays it, over the whole frame.
  */
 static void split_combos_centred(void) {
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
     const MwuiTheme *theme = mwui_theme_shared();
     for (size_t f = 0; f < SPLIT_FRAME_COUNT; f++) {
         const float w = split_frames[f].width, h = split_frames[f].height;
-        const float scale = fminf(w / theme->design_w, h / theme->design_h);
+        const float unit = fminf(w / 4.0f, h / 3.0f), scale = 3.0f * unit / theme->design_h;
+        const float cell = 4.0f * unit / (float)MWUI_PAGE_COLUMNS;
         for (size_t c = 0; c < SPLIT_COMBO_COUNT; c++) {
             int focus = 0;
-            float page_w = 0.0f, page_h = 0.0f;
             seat(split_combos[c].views);
             const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
-            Test_Check(root->kind == MWUI_PANEL && mwui_measure(root, theme, scale, &page_w, &page_h), "the page measures");
-            page_w = mwui_panel_cross(root, theme, scale, page_w, w);
-            page_h = fminf(page_h, h);
-            const MwuiRect page = {(w - page_w) * 0.5f, (h - page_h) * 0.5f, (w + page_w) * 0.5f, (h + page_h) * 0.5f};
-            const int count = mwui_layout(root, theme, page, scale, boxes, UI_SCENE_MAX_BOXES);
-            Test_Check(count > 0, "the page solves");
-            int centred = 0;
+            const int count = mwui_layout(root, theme, (MwuiRect){0.0f, 0.0f, w, h}, scale, boxes, UI_SCENE_MAX_BOXES);
+            Test_Check(root->kind == MWUI_PAGE && count > 0, "the page solves");
             for (int i = 0; i < count; i++) {
                 const MwuiRect *box = &boxes[i].rect;
                 Test_Check(box->x0 >= 0.0f && box->y0 >= 0.0f && box->x1 <= w + 0.05f && box->y1 <= h + 0.05f,
                            "every box of the page stays in the frame");
-                if (boxes[i].depth <= 1) {
-                    Test_Check(fabsf(box->x0 + box->x1 - w) <= 0.2f, "the page and its rows stand in the middle");
-                    centred++;
-                }
             }
-            Test_Check(centred >= split_combos[c].views + 4, "the page, the level, the headings, every seat and CONTINUE were checked");
+            const MwuiNode *const middle[] = {&root->children[GLASS].children[0], &root->children[root->child_count - 1]};
+            for (size_t i = 0; i < sizeof middle / sizeof middle[0]; i++) {
+                const MwuiRect *box = box_of(boxes, count, middle[i]);
+                Test_Check(fabsf((box->x0 + box->x1 - w) * 0.5f) <= cell + 1.0f, "the panel and the actions stand in the middle");
+            }
         }
     }
 }
 
-/** The row under the table: SAVE, CONTINUE and QUIT from left to right, whole inside the page at every size. */
+/** The foot of the panel: SAVE, CONTINUE and QUIT in three equal slots, the same after every match and at every size. */
 static void action_row(void) {
     static const int full[] = {RESULTS_ROW_SAVE, RESULTS_ROW_CONTINUE, RESULTS_ROW_QUIT};
     static const char *const words[] = {"SAVE", "CONTINUE", "QUIT"};
@@ -438,19 +523,20 @@ static void action_row(void) {
                 s_view.can_save = card;
                 const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
                 const MwuiNode *row = &root->children[root->child_count - 1];
-                Test_Check(row->kind == MWUI_HBOX && row->child_count == 3 - quick && count_kind(root, MWUI_BUTTON, nullptr) == 3 - quick,
-                           "the actions stand on one row, and a Quickmatch has no SAVE");
+                Test_Check(row->kind == MWUI_HBOX && row->child_count == 3 && count_kind(root, MWUI_BUTTON, nullptr) == 3,
+                           "the three actions stand on one row");
                 for (int i = 0; i < row->child_count; i++) {
                     const MwuiNode *action = &row->children[i];
-                    Test_Check(action->id == full[i + quick] && strcmp(words_of(action), words[i + quick]) == 0,
+                    Test_Check(action->id == full[i] && strcmp(words_of(action), words[i]) == 0,
                                "the actions have the words and the order of the cartridge");
-                    Test_Check(!!action->disabled == (action->id == RESULTS_ROW_SAVE && !card), "SAVE waits for a player of a card");
+                    Test_Check(!!action->disabled == (action->id == RESULTS_ROW_SAVE && (quick || !card)),
+                               "SAVE is greyed after a Quickmatch and with no player of a card");
                 }
                 Test_Check(focus == (card && !quick ? RESULTS_ROW_SAVE : RESULTS_ROW_CONTINUE),
                            "the cursor starts on SAVE when it works, else on CONTINUE");
                 for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
                     const int count = solve(&test_matrix_sizes[s], root, boxes);
-                    const MwuiRect *page = &boxes[0].rect;
+                    const MwuiRect *panel = box_of(boxes, count, &root->children[GLASS].children[0]);
                     const MwuiRect *last = nullptr;
                     int found = 0;
                     for (int i = 0; i < count; i++) {
@@ -458,15 +544,16 @@ static void action_row(void) {
                             continue;
                         }
                         const MwuiRect *at = &boxes[i].rect;
-                        Test_Check(at->x1 > at->x0 && at->y1 > at->y0 && at->x0 >= page->x0 - 0.05f && at->x1 <= page->x1 + 0.05f &&
-                                       at->y1 <= page->y1 + 0.05f,
-                                   "every action has room inside the page");
-                        Test_Check(!last || (at->x0 >= last->x1 - 0.05f && fabsf(at->y0 - last->y0) < 0.05f),
-                                   "the actions stand side by side");
+                        Test_Check(at->x1 > at->x0 && at->y1 > at->y0 && at->x0 >= panel->x0 - 0.05f &&
+                                       at->x1 <= panel->x1 + 0.05f && at->y1 <= panel->y1 + 0.05f,
+                                   "every action has room inside the panel");
+                        Test_Check(!last || (at->x0 >= last->x1 - 0.05f && fabsf(at->y0 - last->y0) < 0.05f &&
+                                             fabsf((at->x1 - at->x0) - (last->x1 - last->x0)) < 0.05f),
+                                   "the actions stand side by side in equal slots");
                         last = at;
                         found++;
                     }
-                    Test_Check(found == 3 - quick, "every action solves");
+                    Test_Check(found == 3, "every action solves");
                 }
             }
         }
@@ -628,7 +715,8 @@ int main(int argc, char **argv) {
         {"seats_matrix", seats_matrix}, {"score_table", score_table},   {"goal_columns", goal_columns},
         {"action_row", action_row},     {"save_line", save_line},       {"arena_page", arena_page},
         {"sweep", sweep},               {"refusals", refusals},         {"no_countdown", no_countdown},
-        {"split_combos", split_combos_centred}, {"medals", medals},
+        {"split_combos", split_combos_centred}, {"medals", medals},     {"uniform_height", uniform_height},
+        {"column_lines", column_lines}, {"level_name", level_name},
     };
     if (argc != 2) {
         (void)fprintf(stderr, "usage: test_results_screen <case>\n");

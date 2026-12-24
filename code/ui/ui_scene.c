@@ -1541,8 +1541,9 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             return MOTECH_ERR_NOT_FOUND;
         if (node->value_key && !value_line)
             return MOTECH_ERR_NOT_FOUND;
-        /* On a target so small that a row of the page is under a pixel high, its box is a rounding and holds no words. */
-        if (node->bare && node->cells.h * scale < 1.0f)
+        /* On a target so small that a row of the page is under a pixel high, its box is a rounding and holds no words. A row
+         * that a box of the page places has no cells of its own, only its solved height. */
+        if (node->bare && (node->cells.h > 0.0f ? node->cells.h * scale : row_h) < 1.0f)
             continue;
         float mid = x_right;
         float meter_vw = 0.0f; /* the room a meter's level reads in, left of its track so it never crosses the fill */

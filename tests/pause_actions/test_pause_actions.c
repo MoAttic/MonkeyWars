@@ -36,6 +36,7 @@ enum { MATCH_MODE = 13, TORN_DOWN_MODE = 8 };
 
 static char s_log[256];
 static int s_quick, s_cup, s_shuffle_answer, s_stage_answer;
+static int s_audio; /* what every music call answers: MOTECH_ERR_CONTRACT is a device that did not open */
 
 /**
  * Appends one call to the log.
@@ -71,14 +72,14 @@ int UI_Options_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weap
 int S_MusicFade(float gain, uint32_t milliseconds) {
     (void)milliseconds;
     note("gain%.0f ", (double)gain);
-    return MOTECH_OK;
+    return s_audio;
 }
 
 int S_MusicTrack(uint32_t track, float gain, bool loop) {
     (void)track;
     (void)gain;
     (void)loop;
-    return MOTECH_OK;
+    return s_audio;
 }
 
 int UI_ScreenOpen(int owner) {
@@ -399,6 +400,22 @@ static void quit(void) {
                "a quit writes mode 8");
 }
 
+/** With no audio device open the pause bay still opens, and a quit still leaves for its exit screen. */
+static void quit_without_an_audio_device(void) {
+    s_audio = MOTECH_ERR_CONTRACT;
+    paused_match(1, 0);
+    Test_Check(G_PauseOpen() == MOTECH_OK && G_MatchPaused(), "the pause opens in silence");
+    s_log[0] = '\0';
+    Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_ACTIVATE, PAUSE_ROW_QUIT, 0) == MOTECH_OK &&
+                   act(PAUSE_SCREEN_QUIT, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK,
+               "the quit is taken in silence");
+    Test_Check(strcmp(s_log, "open31 release screenmode0 gain1 close31 close32 close1 open20 ") == 0,
+               "a quit in silence releases the match and opens its exit screen");
+    Test_Check(g_gameSession.mode == TORN_DOWN_MODE && g_gameSession.clockPaused == 0,
+               "a quit in silence tears the match down");
+    s_audio = MOTECH_OK;
+}
+
 int main(void) {
     options_keeps_the_clock_stopped();
     the_console_stands_with_the_pause();
@@ -406,5 +423,6 @@ int main(void) {
     quickmatch_skip();
     cup_skip();
     quit();
+    quit_without_an_audio_device();
     return 0;
 }

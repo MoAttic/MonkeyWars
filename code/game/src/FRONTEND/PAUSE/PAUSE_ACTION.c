@@ -161,8 +161,9 @@ static int pause_close_all(void) {
  */
 static int pause_confirm_quit(void) {
     const int exit_screen = pause_exit_screen();
+    /* A run whose audio device did not open has no mixer and answers MOTECH_ERR_CONTRACT: the quit goes on in silence. */
     const int music = S_MusicTrack(MUSIC_TRACK_MENU, 1.0f, true);
-    if (music != MOTECH_OK) {
+    if (music != MOTECH_OK && music != MOTECH_ERR_CONTRACT) {
         G_Fatal("pause: menu music track %d failed with status %d", (int)MUSIC_TRACK_MENU, music);
     }
     G_PauseReleaseMatch();

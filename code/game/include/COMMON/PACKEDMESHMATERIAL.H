@@ -47,8 +47,6 @@ typedef struct ResourcePayloadSizeView ResourcePayloadSizeView;
 
 struct ObjParticleMarkNearbyObjects;
 
-extern float g_packedFloatRandomScale;
-
 
 
 
@@ -78,8 +76,6 @@ extern float g_particleNearestEffectDistanceTuning[2];
 
 
 
-
-extern double g_packedFloatRandomBias;
 
 
 

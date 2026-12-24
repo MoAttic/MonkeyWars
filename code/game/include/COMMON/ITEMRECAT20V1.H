@@ -651,8 +651,6 @@ struct FrontendTextureTimerEntry {
 };
 
 
-extern int g_primaryRandomSeed;
-
 
 
 

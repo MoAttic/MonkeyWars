@@ -17,6 +17,8 @@
 #include "RENDER/LINKED_BUILDCOLOREDRIBBONVERTICES.H"
 #include "LISTS/LISTS.H"
 #include "renderer/r_interp.h"
+#include "PORT/GAME_FAIL.H"
+#include "qcommon/com_rng.h"
 
 /* Detaches an entity from linked effects while preserving their transforms and lifetimes; the unsigned offset-to-pointer cast preserves matrix-address scheduling and addition operand order. */
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
@@ -76,6 +78,17 @@ void Fx_DrawColoredRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gameplay
     }
 }
 
+/* A drawn frame pick uses the ribbon generator and never moves the match stream. */
+static s32 ribbon_random_frame(s32 count) {
+    u32 frame;
+
+    if (count <= 0 ||
+        motech_rng_range_u32(Com_RngLocal(COM_RNG_RIBBON), 0, (u32)count, &frame) != MOTECH_OK) {
+        G_Fatal("the ribbon frame draw refused a frame count of %d", count);
+    }
+    return (s32)frame;
+}
+
 /* Selects a frame using clamping, looping, ping-pong or random playback. The ribbon keeps the end point in count_up,
    the playback position in total and a random frame in cachedFrame. */
 s32 Fx_SelectAnimationFrame(ItemMenuRenderNode *state,
@@ -115,11 +128,11 @@ s32 Fx_SelectAnimationFrame(ItemMenuRenderNode *state,
         }
         break;
     case 4:
-        *selected = Graphu64_NextRandom() % *frame_count;
+        *selected = ribbon_random_frame(*frame_count);
         break;
     case 5:
         if (state->cachedFrame == -1) {
-            state->cachedFrame = Graphu64_NextRandom() % *frame_count;
+            state->cachedFrame = ribbon_random_frame(*frame_count);
         }
         *selected = state->cachedFrame;
         break;

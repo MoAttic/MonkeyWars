@@ -13,7 +13,6 @@
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RENDERCOUNTERS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
-extern int Graphu64_NextRandom(void);
 extern void Cache_MarkResourceInUse(s32 heap, void **resource);
 extern f32 g_geometryDefaultTintColor, g_geometryDefaultTintAlpha;
 extern const f32 g_geometryOpaqueTintAlpha;
@@ -32,11 +31,9 @@ static bool owner_filter(uint32_t mode, uint32_t part, void *context) {
 }
 
 /* Draws every part of a model resource in the colours of g_geometryOverrideMaterial with the fill set to the first
- * mode, skipping parts whose mode bits are all set unless the owner's flag 0x400 is set. The call advances the random
- * stream as the original did. */
+ * mode, skipping parts whose mode bits are all set unless the owner's flag 0x400 is set. */
 void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 pass) {
     const MeshMaterial *shared = &g_geometryOverrideMaterial;
-    Graphu64_NextRandom();
     g_menuModelFillEnabled = 1;
     Cache_MarkResourceInUse(0, resource);
     Geometry_DrawResourceParts(resource, matrix, segment, lights, shared->primaryColor, shared->secondaryColor, owner_filter, owner);
@@ -136,7 +133,6 @@ void Geometry_DrawModelWithSharedMaterial(void **resource, void *matrix, s32 seg
     if (matrix == 0) {
         return;
     }
-    Graphu64_NextRandom();
     shared = &g_tintedModelSharedMaterial;
     shared->secondaryColor[0] = 128;
     shared->secondaryColor[1] = 95;

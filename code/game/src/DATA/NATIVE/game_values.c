@@ -506,7 +506,6 @@ float g_particleOwnerImpactDuration[2] = {
 float g_particleAveragePositionConstants[2] = {
     0.0210526325f, 1.0f,
 };
-float g_packedFloatRandomScale = 3.05185094e-05f;
 float g_sceneElapsedTimeScaleDe = 0.087266475f;
 float g_sceneActorVisibilityDistance = 3000.0f;
 f32 g_transitionAlphaScaleTable[4] = {

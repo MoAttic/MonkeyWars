@@ -88,7 +88,7 @@ MATTABLE="$GAME_SRC/ENGINE/MATTABLE/MATTABLE.c"
 awk '
 /if \(\(u16\) packedRange == 0\) \{/ { want_next = 1; next }
 want_next {
-    if (index($0, "return *(f32 *) &baseFloatBits;")) { ok = 1 }
+    if (index($0, "return base;")) { ok = 1 }
     want_next = 0
 }
 END {

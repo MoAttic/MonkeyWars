@@ -192,9 +192,6 @@ s32 g_noteVoiceSecondaryKeyTable[6] = {
 };
 uintptr_t g_pauseMenuState = 0;
 int g_peakActiveVoiceCount = 0;
-float g_randomBlendScale = 0.000100010002f;
-float g_randomBlendUnitScale = 1.0f;
-float g_randomFloatRangeScale = 3.05185094e-05f;
 u32 g_renderFrameBufferCount = 2;
 int g_resourceLoadBusyPriority = 14;
 s32 g_resourceLoadIdlePriority = 11;

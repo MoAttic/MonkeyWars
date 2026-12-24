@@ -40,8 +40,6 @@ extern void Region_DecodePackedRegion(CGameRegion *dst, Packed *src, char *base,
 
 extern float g_wrappedAngleUpperConstants[2];
 
-extern void Graphu64_ResetRandomSeeds(void);
-
 extern float g_regionWallSlopeThreshold;
 
 extern void Graphu64_ReturnWithoutWork(void);
@@ -53,13 +51,9 @@ extern void Region_ScaleWordsToFloats(void *wordStorage);
 
 extern float g_wrappedAngleLowerConstants[2];
 
-extern s32 Graphu64_NextRandomValue(void);
-
 extern float g_cachedSurfaceDefaultNormalY;
 
 struct GeometryEdge;
-
-extern float g_randomFloatRangeScale;
 
 extern float g_regionWordToFloatScaleDe;
 
@@ -79,16 +73,9 @@ extern void Graphu64_NormalizeEdgeHorizontal(struct GeometryEdge *geometryEdge);
 
 extern float g_cachedSurfaceCeilingAverageScale;
 
-extern float g_randomBlendScale;
-
-
-extern double g_randomUnsignedFloatCorrection;
-
 extern void Graphu64_InitializeEdge(void *geometryEdge, void *startPoint, void *endPoint);
 
 extern s32 Graphu64_IntegrateBoundedInteger(s32 value, s32 step, s32 limit);
-
-extern float g_randomBlendUnitScale;
 
 extern float g_wrappedDifferenceUpperConstants[2];
 

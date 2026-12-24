@@ -24,8 +24,6 @@ void *g_cinemaSequenceState = &cinema;
 ScreenManager *g_screenManager;
 s32 g_selectedLevelId;
 u8 g_frontendSavedVideoModeIndex;
-int g_primaryRandomSeed;
-u32 g_secondaryRandomSeed;
 
 #include "COMMON/PROFILE_FIELDS.H"
 #include <stddef.h>

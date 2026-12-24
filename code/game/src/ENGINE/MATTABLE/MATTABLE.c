@@ -3,6 +3,8 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "include_asm.h"
 #include "RENDER/RUMBLE_EXPANDMESHMATERIAL.H"
+#include "qcommon/com_rng.h"
+#include <string.h>
 
 extern void Textload_LocateTextureResource(s32 *resourceId, s32 sectionIndex);
 
@@ -44,23 +46,17 @@ void Rumble_ExpandMeshMaterial(MeshMaterial *dstData, CROMSection *section) {
 f32 Rumble_SamplePackedFloatRange(s32 packedRange) {
     s32 baseFloatBits;
     s32 rangeFloatBits;
-    u32 seed;
-    s32 idx;
-    f64 randomFraction;
+    f32 base;
+    f32 spread;
 
     /* The packed word's high half is the base float's high word, its low half the spread's high word. */
     baseFloatBits = (s32) ((u32) packedRange & 0xFFFF0000);
+    memcpy(&base, &baseFloatBits, sizeof(base));
     if ((u16) packedRange == 0) {
-        return *(f32 *) &baseFloatBits;
+        return base;
     }
     rangeFloatBits = (s32) ((u32) (u16) packedRange << 16);
-    seed = (g_primaryRandomSeed * (s32) 0xA84A5B53) + (s32) 0x58348C2D;
-    idx = (s32) ((seed >> 16) & 0x7FFF);
-    randomFraction = (f64) idx;
-    g_primaryRandomSeed = seed;
-    if (idx < 0) {
-        randomFraction += g_packedFloatRandomBias;
-    }
-    return *(f32 *) &baseFloatBits + (((f32) randomFraction * *(f32 *) &rangeFloatBits) * g_packedFloatRandomScale);
+    memcpy(&spread, &rangeFloatBits, sizeof(spread));
+    return base + motech_rng_unit_f32(Com_RngSharedAuthority()) * spread;
 }
 

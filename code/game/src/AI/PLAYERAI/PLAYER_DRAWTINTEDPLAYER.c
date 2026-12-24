@@ -149,8 +149,6 @@ void Playerai_UpdateDamageTimers(void *actor) {
     }
 }
 
-s32 Graphu64_NextRandom(void); /* extern */
-
 /* Gives a player an amount of one ammunition type and announces it: the count at 0x5F4 of that type
    rises by the amount up to the type's maximum (none for type -1, the character's table at 0x108 in
    multiplayer, otherwise g_baseAmmoCapacities plus the profile's bonus bytes in g_localPlayerProfiles unless ammunition is

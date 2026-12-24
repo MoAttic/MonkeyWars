@@ -11,7 +11,7 @@
 #include "TYPES.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "TYPES.H"
-extern u32 g_secondaryRandomSeed;
+#include "qcommon/com_rng.h"
 extern f32 g_boundedIntegrationAndEaseConstants[2];
 
 
@@ -91,42 +91,14 @@ static inline CVector3 *cross_edges(CVector3 *out, Node75 *node) {
 void Graphu64_ReturnWithoutWork(void) {
 }
 
-/** Sets both generators to one seed, so a seeded match draws the same values again. */
-void Graphu64_SeedRandom(u32 seed) {
-    g_primaryRandomSeed = (s32)seed;
-    g_secondaryRandomSeed = seed;
-}
-
+/** Draws a number from 0 to 0x7FFFFFFF from the Shared authority stream. */
 s32 Graphu64_NextRandom(void) {
-    u32 seed;
-
-    seed = (g_primaryRandomSeed * 0xA84A5B53) + 0x58348C2D;
-    g_primaryRandomSeed = seed;
-    return ((seed << 16) | (seed >> 16)) & 0x7FFFFFFF;
+    return (s32)(motech_rng_next_u32(Com_RngSharedAuthority()) >> 1);
 }
 
-s32 Graphu64_NextRandomValue(void) {
-    u32 seed;
-
-    seed = (g_secondaryRandomSeed * 0xA84A5B53) + 0x58348C2D;
-    g_secondaryRandomSeed = seed;
-    return ((seed << 16) | (seed >> 16)) & 0x7FFFFFFF;
-}
-
-/** LCG PRNG step scaled into [0, range * g_randomFloatRangeScale) as a float. */
+/** Draws a float from 0 up to, not including, range from the Shared authority stream. */
 f32 Graphu64_RandomFloat(f32 range) {
-    f64 value;
-    s32 randomBits;
-    u32 seed;
-
-    seed = (g_primaryRandomSeed * 0xA84A5B53) + 0x58348C2D;
-    randomBits = (s32)((seed >> 16) & 0x7FFF);
-    value = (f64)randomBits;
-    g_primaryRandomSeed = seed;
-    if (randomBits < 0) {
-        value = value + g_randomUnsignedFloatCorrection;
-    }
-    return (f32)value * range * g_randomFloatRangeScale;
+    return motech_rng_unit_f32(Com_RngSharedAuthority()) * range;
 }
 
 f32 Graphu64_ArcCos(f32 cosineValue) {
@@ -329,17 +301,11 @@ f32 Graphu64_GetNegatedWrappedDifference(f32 angleA, f32 angleB) {
     return -difference;
 }
 
+/** Blends two bounds by one Shared authority draw. The bounds may be equal or reversed. */
 f32 Graphu64_RandomBetween(f32 shakeMin, f32 shakeMax) {
-    f32 blend;
-    u32 seed;
-    s32 randomValue;
+    f32 unit = motech_rng_unit_f32(Com_RngSharedAuthority());
 
-    seed = (g_primaryRandomSeed * 0xA84A5B53) + 0x58348C2D;
-    randomValue = ((seed << 16) | (seed >> 16)) & 0x7FFFFFFF;
-    randomValue = randomValue % 10000;
-    blend = (f32)randomValue * g_randomBlendScale;
-    g_primaryRandomSeed = seed;
-    return (blend * shakeMin) + ((g_randomBlendUnitScale - blend) * shakeMax);
+    return (unit * shakeMin) + ((1.0f - unit) * shakeMax);
 }
 
 s32 Graphu64_UpdateCountdown(f32 *countdown)

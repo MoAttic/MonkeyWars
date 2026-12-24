@@ -9,6 +9,8 @@
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
+#include "PORT/GAME_FAIL.H"
+#include "qcommon/com_rng.h"
 
 struct Shared_AnimInfo;
 
@@ -28,7 +30,17 @@ Shared_ParticleInstance *Gsky_FindScreenMessage(GameplayCamera *);
 s32 Unicol_MoveActorWithCollision(Shared_ParticleInstance *, CVector3, void *);
 void *Map_ReserveEntries(s32);
 void Cache_UnlockResource(void *, void *);
-s32 Graphu64_NextRandom(void);
+
+/* A drawn frame pick uses the sprite generator and never moves the match stream. */
+static inline s32 Particle_PickSpriteFrame(s32 count) {
+    u32 frame;
+
+    if (count <= 0 ||
+        motech_rng_range_u32(Com_RngLocal(COM_RNG_SPRITE), 0, (u32)count, &frame) != MOTECH_OK) {
+        G_Fatal("the sprite frame draw refused a frame count of %d", count);
+    }
+    return (s32)frame;
+}
 
 static inline s32 Particle_IsSpriteOccluded(Shared_Particle *particle, GameplayCamera *view) {
     Shared_ParticleInstance *inst;
@@ -188,11 +200,11 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
             }
             break;
         case 4:
-            frame = Graphu64_NextRandom() % info.count;
+            frame = Particle_PickSpriteFrame(info.count);
             break;
         case 5:
             if (particle->fixedSpriteFrame == -1) {
-                particle->fixedSpriteFrame = Graphu64_NextRandom() % info.count;
+                particle->fixedSpriteFrame = Particle_PickSpriteFrame(info.count);
             }
             frame = particle->fixedSpriteFrame;
             break;

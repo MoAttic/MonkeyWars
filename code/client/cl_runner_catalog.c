@@ -134,9 +134,9 @@ static const RunnerStep results_steps[] = {
     END,
 };
 
-/* Pause, resume from the pause menu, pause again into its tabbed options and back, then the confirmation it guards, whose
+/* Pause, resume from the pause menu, pause again into its options and back, then the confirmation it guards, whose
  * default answer keeps the match. The pause rows are Resume, Options, Next Match (the Skip Map row) and the confirmation,
- * because the Quickmatch match is a Quickmatch match and keeps that row. The tabbed options run in the
+ * because the Quickmatch match is a Quickmatch match and keeps that row. The options run in the
  * frontend's small video mode: the Pause Menu they return to, the match resumed from it and the next pause must all be
  * back at the match's screen size, or the pause panel and the match are drawn blown up. */
 static const RunnerStep pause_steps[] = {
@@ -155,16 +155,13 @@ static const RunnerStep pause_steps[] = {
     OWNER(RUNNER_OWNER_PAUSE_ROOT, "Pause Menu"),
     IDLE(40),
     DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_TABBED_OPTIONS, "Pause Tabbed Options"),
-    PRESS(P1, RUNNER_R, "next tab"),
-    IDLE(30),
-    PRESS(P1, RUNNER_R, "next tab"),
+    OPEN(RUNNER_A, RUNNER_OWNER_OPTIONS, "Pause Options"),
     IDLE(30),
     OPEN(RUNNER_B, RUNNER_OWNER_PAUSE_ROOT, "back to the Pause Menu"),
-    SCREEN_SAME("the Pause Menu after its tabbed options, at the match's screen size"),
+    SCREEN_SAME("the Pause Menu after its options, at the match's screen size"),
     PRESS(P1, RUNNER_A, "Resume"),
-    OWNER(RUNNER_OWNER_NONE, "play resumes after the tabbed options"),
-    COMBAT(ALL, 200, "active combat after the tabbed options"),
+    OWNER(RUNNER_OWNER_NONE, "play resumes after the options"),
+    COMBAT(ALL, 200, "active combat after the options"),
     SCREEN_SAME("the resumed match, at its own screen size"),
     PRESS(P1, RUNNER_START, "pause a third time"),
     OWNER(RUNNER_OWNER_PAUSE_ROOT, "Pause Menu"),
@@ -448,8 +445,8 @@ static const RunnerScenario scenarios[] = {
      "1 Player Trials STARLIGHT, Tal Set escort (kind 15), boss combat and win", RUNNER_SUITE_GAMEPLAY, 1, 1, 1,
      QUICK(1, RUNNER_LEVEL_STARLIGHT, NO_LIMIT, SEATS(-1, -1, -1, -1)), boss_talset_steps,
      "trial catalog row 35, Tal Set escort, boss combat, trial win, Trial Results"},
-    {"pause-4p", "Pause Menu and Pause Options with 4 Players", "4 player match, pause, resume, tabbed options and the confirmation", RUNNER_SUITE_GAMEPLAY, 1, 0, 1,
-     QUICK(4, 3, NO_LIMIT, SEATS(-1, -1, -1, -1)), pause_steps, "Pause Menu, Pause Tabbed Options, confirmation"},
+    {"pause-4p", "Pause Menu and Pause Options with 4 Players", "4 player match, pause, resume, options and the confirmation", RUNNER_SUITE_GAMEPLAY, 1, 0, 1,
+     QUICK(4, 3, NO_LIMIT, SEATS(-1, -1, -1, -1)), pause_steps, "Pause Menu, Pause Options, confirmation"},
     {"cheats-4p-random", "Every Cheat Code with 4 Random Characters", "Every cheat code, 4 random characters", RUNNER_SUITE_GAMEPLAY, 0, 0, 1,
      QUICK(4, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(-1, -1, -1, -1)), cheat_steps,
      "every cheat code, random characters, active combat"},

@@ -30,12 +30,14 @@ typedef struct {
 } Com_SplitSeatSurface;
 
 /**
- * Tells whether two views prefer columns over rows.
+ * Writes the two player layout into the division of a surface. Two views always divide as the layout says, whatever the
+ * shape of the surface. Any other count keeps the grid its shape asks for, and the layout only settles a tie.
  * @param layout g_twoPlayerLayout, 0 side by side or 1 stacked.
- * @param columns Receives true for columns.
- * @return COM_SPLIT_OK, or COM_SPLIT_ERR_LAYOUT for a value that names no layout.
+ * @param views Views that share the surface.
+ * @param spec The division, whose columns and prefer_columns are set.
+ * @return COM_SPLIT_OK, or COM_SPLIT_ERR_LAYOUT for a missing division or a value that names no layout.
  */
-int Com_SplitPreferColumns(int layout, bool *columns);
+int Com_SplitApplyLayout(int layout, int views, Com_ViewportSpec *spec);
 
 /**
  * Gives the controller port a seat holds. An owner whose own device is a port inside the seat range keeps it. An owner

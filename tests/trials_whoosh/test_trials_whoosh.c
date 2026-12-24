@@ -9,16 +9,18 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
 #include "audio/s_events.h"
 #include "input/in_pad.h"
 #include "motech/status.h"
+#include "ui/screens/pak_pages.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
-enum { MAX_DEFS = 16, MAX_OPEN = 8, PAK_PROFILE = 19, PRESET_BYTE = 13 };
+enum { MAX_DEFS = 16, MAX_OPEN = 8, PAK_PROFILE = 19 };
 
 static int failures;
 static void check(int ok, const char *what) {
@@ -26,9 +28,24 @@ static void check(int ok, const char *what) {
     if (!ok) ++failures;
 }
 
-/* The game data G_MenuTrialsAction reads. */
+/* The game data G_MenuTrialsAction reads, and the stage it selects. Trial n is played on level n, in kind 100 plus n here. */
 Shared_Game g_gameSettings;
-s32 g_selectedLevelId;
+#define STAGE(n) {.id = 0, .first = 100 + (n), .second = (n)}
+struct ResultsOptionEntry g_trialCatalogueStages[] = {STAGE(0), STAGE(1), STAGE(2), STAGE(3), STAGE(4), STAGE(5),
+                                                      STAGE(6), STAGE(7), STAGE(8), STAGE(9), STAGE(10)};
+static int stage_kind, stage_level, selections, selection_status, pak_trials;
+void Random_SetSelectedStage(s32 kind, s32 level);
+void Random_SetSelectedStage(s32 kind, s32 level) {
+    stage_kind = kind;
+    stage_level = level;
+}
+void Pak_BeginTrials(void) { ++pak_trials; }
+
+/* The one opener of character select, which creates the state its rows act on. */
+int G_MenuOpenCharacterSelect(void) {
+    ++selections;
+    return selection_status == MOTECH_OK ? UI_ScreenOpen(TRIALS_NEXT_CHARACTER) : selection_status;
+}
 
 /* The recording screen registry. */
 static UI_ScreenDef defs[MAX_DEFS];
@@ -153,31 +170,42 @@ static void backdrops(void) {
 static void moves(void) {
     stand_on(TRIALS_OWNER_CATALOG, 1);
     check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 3, 0) == MOTECH_OK && top() == TRIALS_NEXT_MATCH_START &&
-              open_count == 1 && g_selectedLevelId == 3,
-          "catalog trial opens screen 25 with the trial selected");
+              open_count == 1 && stage_level == 3 && stage_kind == 103,
+          "catalog trial opens screen 25 with the level and the match kind of the trial selected");
     stand_on(TRIALS_OWNER_CATALOG, 1);
-    check(act(10, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER && open_count == 1,
-          "catalog back opens character select");
+    selections = 0;
+    check(act(10, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER && open_count == 1 && selections == 1,
+          "catalog back opens character select with its state");
+    stand_on(TRIALS_OWNER_CATALOG, 1);
+    selection_status = MOTECH_ERR_NOT_FOUND;
+    check(act(10, MWUI_ACT_BACK, 0, 0) == MOTECH_ERR_NOT_FOUND && top() == TRIALS_OWNER_CATALOG && open_count == 1,
+          "a refused character select is reported and leaves the catalog up");
+    selection_status = MOTECH_OK;
     check(act(10, MWUI_ACT_ACTIVATE, 9999, 0) == MOTECH_ERR_NOT_FOUND, "catalog refuses an id it does not own");
 
     stand_on(TRIALS_OWNER_OPTIONS, 2);
+    stage_kind = stage_level = -1;
     check(act(15, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_NEXT_MATCH_START &&
-              ((unsigned char *)&g_gameSettings)[PRESET_BYTE] == 1,
-          "options start sets the preset and opens screen 25");
+              g_gameSettings.controllerMode == 2 && stage_level == 3 && stage_kind == 103,
+          "options start keeps the two player trial, selects the trial it shows and opens screen 25");
     stand_on(TRIALS_OWNER_OPTIONS, 2);
-    check(act(15, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER, "options back opens character select");
+    selections = 0;
+    check(act(15, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER && selections == 1,
+          "options back opens character select with its state");
     stand_on(TRIALS_OWNER_CATALOG, 0);
     check(act(10, MWUI_ACT_ACTIVATE, 16, 0) == MOTECH_ERR_NOT_FOUND, "the catalog does not own node 16");
     check(act(30, MWUI_ACT_BACK, 0, 0) == MOTECH_ERR_NOT_FOUND, "no Trials action answers the profile reset screen 30");
 
     stand_on(TRIALS_OWNER_SUBMENU, 0);
+    pak_trials = 0;
     check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_ONE_PLAYER, 0) == MOTECH_OK && top() == PAK_PROFILE &&
-              g_gameSettings.controllerMode == 1,
-          "submenu one player opens the Controller Pak profile");
+              g_gameSettings.controllerMode == 1 && pak_trials == 1,
+          "submenu one player opens the Controller Pak profile that leads on to character select");
     stand_on(TRIALS_OWNER_SUBMENU, 0);
+    selections = 0;
     check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_TWO_PLAYER, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER &&
-              g_gameSettings.controllerMode == 2,
-          "submenu two players opens character select");
+              g_gameSettings.controllerMode == 2 && selections == 1,
+          "submenu two players opens character select with its state");
     stand_on(TRIALS_OWNER_SUBMENU, 0);
     pads = 1;
     check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_TWO_PLAYER, 0) == MOTECH_OK && top() == TRIALS_OWNER_NOTICE &&

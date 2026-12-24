@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The pause slice screens as UI_Scene trees: the pause bay, the pause tabs page, the compact options page, the match
- * menu over the paused view, the cheats, the Rumble Pak notice of screen 25 and the two confirmations. A word is a
+ * @module The pause slice screens as UI_Scene trees: the pause bay, the compact options page, the match menu
+ * over the paused view, the cheats, the Rumble Pak notice of screen 25 and the two confirmations. A word is a
  * cartridge string that rom_text.c looks up by id, or a port word written in the word table.
  *
  * Every tree names ids and text keys and holds no position and no size: the solved MwuiBox places each row. A tree is
@@ -22,25 +22,16 @@
 typedef struct PauseTree {
     PauseView view;
     MwuiNode rows[12];
-    /* The placement of a zoomed pause panel, innermost first: the panel between two spacers, that row between two spacers
-     * in the 4:3 picture, the picture between two spacers in the window, and that row between two spacers down the window. */
-    MwuiNode across[3], down[3], letter[3], shell[3];
+    /* The placement of a pause panel: the panel between two spacers across, and that row between two spacers down. */
+    MwuiNode across[3], down[3];
     MwuiNode root;
 } PauseTree;
 
-/** The cartridge draws the pause panel 1.75 times its normal size (N64C_PAUSE_PANEL_ZOOM). */
-#define PAUSE_ZOOM 1.75f
+/** The width of a pause row in design units. With the pad of the backing the panel is 120 units wide, which is the 540
+ * pixels it measures on v1.0.40 at 1920 by 1080, with the rows at the pitch of every other menu. */
+#define PAUSE_ROW_W 102.0f
 
-/** The least width of the pause tabs panel in design units: it leaves a slider caption 154 units. */
-#define PAUSE_TAB_PANEL_W 300.0f
-
-/** The pause panel's origin in the 284 by 222 grid of the cartridge's 4:3 picture, screen mode 1. */
-enum { PAUSE_GRID_W = 284, PAUSE_GRID_H = 222, PAUSE_ORIGIN_X = 98, PAUSE_ORIGIN_Y = 69 };
-
-/** Where a zoomed pause panel sits in the 4:3 picture. */
-typedef enum { PAUSE_PLACE_ORIGIN, PAUSE_PLACE_CENTRE } PausePlace;
-
-static PauseTree s_root, s_compact, s_match, s_tab, s_rules, s_start, s_quit, s_skip;
+static PauseTree s_root, s_compact, s_match, s_rules, s_start, s_quit, s_skip;
 
 /** The lines of the Rumble Pak notice above its prompt. */
 enum { PAUSE_NOTICE_LINES = 5 };
@@ -67,19 +58,6 @@ static const PauseWord k_words[] = {
     {"confirm.skip", ROM_TEXT_SKIP_MAP_ASK, nullptr},
     {"confirm.yes", ROM_TEXT_YES, nullptr},
     {"confirm.no", ROM_TEXT_NO, nullptr},
-    /* The tab names never repeat a row of their page: SOUND OPTIONS over the volumes, CONTROLLER: over CONTROL CONFIG and
-     * PLAYER OPTIONS, OPTIONS over the blood and layout rows. The archive holds no word for the video tab. */
-    {"tab.sound", ROM_TEXT_SOUND_OPTIONS, nullptr},
-    {"tab.controls", 0, "CONTROLLER:"}, /* archive string 120 */
-    {"tab.game", ROM_TEXT_OPTIONS, nullptr},
-    {"tab.video", 0, "VIDEO"}, /* the archive has no video tab word: the video options page of this port names it */
-    {"pause.music", 0, "MUSIC VOLUME:"},       /* archive string 79 */
-    {"pause.sound_fx", 0, "SOUND FX VOLUME:"}, /* archive string 80 */
-    {"tab.page.bindings", ROM_TEXT_CONTROL_CONFIG, nullptr},
-    {"tab.page.player", ROM_TEXT_PLAYER_OPTIONS, nullptr},
-    {"tab.page.video", ROM_TEXT_RESOLUTION, nullptr},
-    {"tab.gamma", ROM_TEXT_BRIGHTNESS, nullptr},
-    {"tab.back", ROM_TEXT_GO_BACK, nullptr},
     {"compact.blood", ROM_TEXT_BLOOD_COLOR, nullptr},
     {"compact.layout", ROM_TEXT_LAYOUT_2P, nullptr},
     {"compact.gamma", ROM_TEXT_BRIGHTNESS, nullptr},
@@ -154,77 +132,26 @@ static MwuiNode pause_spacer(float weight) {
 }
 
 /**
- * The share the leading spacer takes of the room left around a panel, so the panel starts a given fraction of the room in.
- * The box lays two gaps of the theme between its three children, so the leading spacer's share is the room the panel
- * leaves less those gaps, with the first gap added back to the panel's start.
- * @param fraction The wanted start of the panel as a fraction of the room.
- * @param room The room along the axis, in design units.
- * @param panel The panel's size along the axis, in design units.
- * @param gap The theme gap inside the box that holds the panel, in design units.
- * @param outer The theme gap the picture's own box leaves at each end of the room, in design units, 0 for none.
- * @return The leading share from 0 to 1, or a value outside that range when the panel does not fit there.
- */
-static float pause_lead_share(float fraction, float room, float panel, float gap, float outer) {
-    return (fraction * room - outer - gap) / (room - 2.0f * outer - panel - 2.0f * gap);
-}
-
-/**
- * Writes the root of a zoomed pause screen: the rows in a backing panel placed inside the cartridge's 4:3 picture, and the
- * picture centred in the window. Every number is a share or a design size, never a pixel.
+ * Writes the root of a pause screen: the rows at the theme row height in a backing panel centred in the window.
  * @param tree The screen's storage.
  * @param count The rows written.
  * @param row_w The row width in design units.
- * @param place Where the panel sits in the picture.
- * @return The root, or nullptr when the panel does not fit the picture at its origin.
+ * @return The root.
  */
-static const MwuiNode *pause_zoomed(PauseTree *tree, int count, float row_w, PausePlace place) {
-    const MwuiTheme *theme = mwui_theme_shared();
-    const float row_h = PAUSE_ZOOM * theme->spacing.row_h;
-    const float gap = theme->spacing.gap;
-    const MwuiSkinPad pad = theme->skin_pad[MWUI_SKIN_PAUSE_BACKING];
-    const float picture_h = theme->design_h;
-    const float picture_w = picture_h * 4.0f / 3.0f;
+static const MwuiNode *pause_centred(PauseTree *tree, int count, float row_w) {
     for (int i = 0; i < count; i++) {
         tree->rows[i].min_w = row_w;
-        tree->rows[i].min_h = row_h;
     }
-    const float panel_w = row_w + 2.0f * pad.x;
-    const float panel_h = (float)count * row_h + (float)(count - 1) * gap + 2.0f * pad.y;
-    float lead_x = 0.5f, lead_y = 0.5f;
-    if (place == PAUSE_PLACE_ORIGIN) {
-        lead_x = pause_lead_share((float)PAUSE_ORIGIN_X / (float)PAUSE_GRID_W, picture_w, panel_w, gap, 0.0f);
-        lead_y = pause_lead_share((float)PAUSE_ORIGIN_Y / (float)PAUSE_GRID_H, picture_h, panel_h, gap, gap);
-    }
-    if (!(lead_x > 0.0f && lead_x < 1.0f && lead_y > 0.0f && lead_y < 1.0f)) {
-        return nullptr;
-    }
-    tree->across[0] = pause_spacer(lead_x);
+    tree->across[0] = pause_spacer(1.0f);
     tree->across[1] = pause_group(MWUI_PANEL, MWUI_SKIN_PAUSE_BACKING, tree->rows, count);
     tree->across[1].weight = 0.0f;
-    tree->across[2] = pause_spacer(1.0f - lead_x);
-    tree->down[0] = pause_spacer(lead_y);
+    tree->across[2] = pause_spacer(1.0f);
+    tree->down[0] = pause_spacer(1.0f);
     tree->down[1] = pause_group(MWUI_HBOX, MWUI_SKIN_NONE, tree->across, 3);
     tree->down[1].weight = 0.0f;
-    tree->down[2] = pause_spacer(1.0f - lead_y);
-    tree->letter[0] = pause_spacer(1.0f);
-    tree->letter[1] = pause_group(MWUI_VBOX, MWUI_SKIN_NONE, tree->down, 3);
-    tree->letter[1].weight = 0.0f;
-    tree->letter[1].min_w = picture_w;
-    tree->letter[2] = pause_spacer(1.0f);
-    tree->shell[0] = pause_spacer(1.0f);
-    tree->shell[1] = pause_group(MWUI_HBOX, MWUI_SKIN_NONE, tree->letter, 3);
-    tree->shell[1].weight = 0.0f;
-    /* The root box lays a gap after the first spacer and before the last, so the picture row is the picture less those two
-     * gaps. Then it fills the picture exactly in a window as tall as the design and sits centred in a taller one. */
-    tree->shell[1].min_h = picture_h - 2.0f * gap;
-    tree->shell[2] = pause_spacer(1.0f);
-    tree->root = pause_group(MWUI_VBOX, MWUI_SKIN_NONE, tree->shell, 3);
+    tree->down[2] = pause_spacer(1.0f);
+    tree->root = pause_group(MWUI_VBOX, MWUI_SKIN_NONE, tree->down, 3);
     return &tree->root;
-}
-
-/** The width of a zoomed pause row: the theme's slider width at the zoom. */
-static float pause_row_w(void) {
-    return PAUSE_ZOOM * mwui_theme_shared()->spacing.slider_w;
 }
 
 /**
@@ -245,7 +172,7 @@ static const MwuiNode *pause_build_root(void *state, int *focus_id) {
     }
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_QUIT, "pause.quit", nullptr);
     *focus_id = PAUSE_ROW_RESUME;
-    return pause_zoomed(tree, count, pause_row_w(), PAUSE_PLACE_ORIGIN);
+    return pause_centred(tree, count, PAUSE_ROW_W);
 }
 
 /**
@@ -262,7 +189,7 @@ static const MwuiNode *pause_build_confirm(PauseTree *tree, const char *title, i
     tree->rows[1] = pause_node(MWUI_BUTTON, PAUSE_ROW_NO, "confirm.no", nullptr);
     tree->rows[2] = pause_node(MWUI_BUTTON, PAUSE_ROW_YES, "confirm.yes", nullptr);
     *focus_id = PAUSE_ROW_NO;
-    return pause_zoomed(tree, 3, pause_row_w(), PAUSE_PLACE_ORIGIN);
+    return pause_centred(tree, 3, PAUSE_ROW_W);
 }
 
 /**
@@ -285,47 +212,6 @@ static const MwuiNode *pause_build_skip(void *state, int *focus_id) {
     PauseTree *tree = state;
     G_PauseSnapshot(&tree->view);
     return pause_build_confirm(tree, "confirm.skip", focus_id);
-}
-
-/**
- * Builds the pause tabs page, screen 22: the tab selector, the rows of the tab shown and Back in one panel, with the slide
- * played by the scene's open fraction.
- * @param state The screen's PauseTree.
- * @param focus_id Receives the row the focus starts on.
- * @return The root.
- */
-static const MwuiNode *pause_build_tab(void *state, int *focus_id) {
-    static const char *const names[PAUSE_TAB_COUNT] = {"tab.sound", "tab.controls", "tab.game", "tab.video"};
-    PauseTree *tree = state;
-    int count = 1;
-    G_PauseSnapshot(&tree->view);
-    switch (tree->view.tab) {
-    case PAUSE_TAB_SOUND:
-        tree->rows[count++] = pause_node(MWUI_SLIDER, PAUSE_ROW_TAB_MUSIC, "pause.music", "value.music");
-        tree->rows[count++] = pause_node(MWUI_SLIDER, PAUSE_ROW_TAB_SOUND_FX, "pause.sound_fx", "value.sound_fx");
-        break;
-    case PAUSE_TAB_CONTROLS:
-        tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_PAGE_BINDINGS, "tab.page.bindings", nullptr);
-        tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_PAGE_PLAYER, "tab.page.player", nullptr);
-        break;
-    case PAUSE_TAB_GAME:
-        tree->rows[count++] = pause_node(MWUI_CHOICE, PAUSE_ROW_BLOOD, "compact.blood", "value.blood");
-        tree->rows[count++] = pause_node(MWUI_CHOICE, PAUSE_ROW_LAYOUT, "compact.layout", "value.layout");
-        break;
-    case PAUSE_TAB_VIDEO:
-        tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_PAGE_VIDEO, "tab.page.video", nullptr);
-        tree->rows[count++] = pause_node(MWUI_SLIDER, PAUSE_ROW_TAB_GAMMA, "tab.gamma", "value.gamma");
-        break;
-    default:
-        return nullptr;
-    }
-    tree->rows[0] = pause_node(MWUI_TABS, PAUSE_ROW_TABS, names[tree->view.tab], nullptr);
-    tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_TAB_BACK, "tab.back", nullptr);
-    tree->root = pause_group(MWUI_PANEL, MWUI_SKIN_PANEL, tree->rows, count);
-    tree->root.weight = 0.0f;
-    tree->root.min_w = PAUSE_TAB_PANEL_W;
-    *focus_id = PAUSE_ROW_TABS;
-    return &tree->root;
 }
 
 /**
@@ -415,9 +301,8 @@ static const MwuiNode *pause_build_start(void *state, int *focus_id) {
     tree->rows[PAUSE_NOTICE_LINES] = pause_node(MWUI_BUTTON, PAUSE_ROW_NOTICE_START, "rumble.press", nullptr);
     tree->rows[PAUSE_NOTICE_LINES + 1] = pause_node(MWUI_LABEL, 0, "rumble.continue", nullptr);
     *focus_id = PAUSE_ROW_NOTICE_START;
-    /* The notice has seven rows and its lines are long: it takes the theme's least panel width and sits centred, as seven
-     * zoomed rows cannot start at the origin of the four row pause bay. */
-    return pause_zoomed(tree, PAUSE_NOTICE_LINES + 2, mwui_theme_shared()->spacing.panel_min_w, PAUSE_PLACE_CENTRE);
+    /* The lines of the notice are long: it takes the theme's least panel width. */
+    return pause_centred(tree, PAUSE_NOTICE_LINES + 2, mwui_theme_shared()->spacing.panel_min_w);
 }
 
 /**
@@ -448,12 +333,6 @@ static const char *pause_value(const PauseView *view, const char *key) {
     }
     if (strcmp(key, "gamma") == 0) {
         return pause_number(view->gamma * 100 / PAUSE_GAMMA_MAX);
-    }
-    if (strcmp(key, "music") == 0) {
-        return pause_number(view->music * 100 / PAUSE_VOLUME_MAX);
-    }
-    if (strcmp(key, "sound_fx") == 0) {
-        return pause_number(view->sound_fx * 100 / PAUSE_VOLUME_MAX);
     }
     if (strcmp(key, "laps") == 0) {
         return pause_number(view->laps);
@@ -515,16 +394,7 @@ static const char *pause_text(void *state, const char *key) {
  */
 static float pause_level(void *state, int id) {
     const PauseTree *tree = state;
-    if (id == PAUSE_ROW_TAB_GAMMA || id == PAUSE_ROW_GAMMA) {
-        return (float)tree->view.gamma / (float)PAUSE_GAMMA_MAX;
-    }
-    if (id == PAUSE_ROW_TAB_MUSIC) {
-        return (float)tree->view.music / (float)PAUSE_VOLUME_MAX;
-    }
-    if (id == PAUSE_ROW_TAB_SOUND_FX) {
-        return (float)tree->view.sound_fx / (float)PAUSE_VOLUME_MAX;
-    }
-    return 0.0f;
+    return id == PAUSE_ROW_GAMMA ? (float)tree->view.gamma / (float)PAUSE_GAMMA_MAX : 0.0f;
 }
 
 /**
@@ -556,7 +426,6 @@ void UI_ScreensPause(void) {
          pause_level, &s_compact},
         {PAUSE_SCREEN_MATCH, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.match", pause_build_match, pause_text, pause_level,
          &s_match},
-        {PAUSE_SCREEN_TAB, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.tab", pause_build_tab, pause_text, pause_level, &s_tab},
         {PAUSE_SCREEN_RULES, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.rules", pause_build_rules, pause_text, pause_level,
          &s_rules},
         {PAUSE_SCREEN_START, UI_BACKDROP_PAUSE, UI_LAYER_NOTICE, "pause.start", pause_build_start, pause_text,

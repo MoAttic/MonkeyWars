@@ -37,17 +37,18 @@ int Match_CuePlay(unsigned cue);
 int PlayerCount_Step(int delta);
 
 /**
- * Seats the chosen number of local players in the game settings.
- * @return MOTECH_OK or a negative MoTechStatus code.
- */
-int PlayerCount_Confirm(void);
-
-/**
- * Seats players local slots, initializes the character select state, and opens screen 7.
+ * Puts the game settings in the custom game mode for a number of local players and opens character select.
  * @param players Number of local players from 1 to 4.
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 int PlayerCount_OpenCharacterSelect(int players);
+
+/**
+ * Applies the chosen category and arena to the match that starts next. Entry 0 of a category starts a cup of random
+ * stages and draws its first one, any other entry selects its own arena and no cup.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID when the scenario screen prepared no choice or the cup has no stage.
+ */
+int Setup_Confirm(void);
 
 /** Forgets the arena catalogue sizes so the next visit prepares them again. */
 void Setup_Release(void);

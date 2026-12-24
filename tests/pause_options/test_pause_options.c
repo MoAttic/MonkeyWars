@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * The pause slice screens as UI_Scene trees: the pause bay root, the pause tabs page, the compact options page, the match menu,
- * the rule toggles, the match start notice and the two confirmations. The test registers the eight screens against a
+ * The pause slice screens as UI_Scene trees: the pause bay root, the compact options page, the match menu,
+ * the rule toggles, the match start notice and the two confirmations. The test registers the seven screens against a
  * capturing registry and a fake game snapshot, then checks each tree the build returns: the rows the game state drops or
  * greys, the focus a screen starts on, that every text key resolves, that every id is unique, and that each tree solves
  * inside the box budget of a scene at the sizes of a handheld and a wide window.
@@ -113,7 +113,7 @@ static const MwuiNode *find(const MwuiNode *node, int id) {
 }
 
 /**
- * Finds the first panel of a tree: the root of a flat page, or the backing panel inside the placement of a zoomed screen.
+ * Finds the first panel of a tree: the root of a flat page, or the backing panel inside the placement of a pause screen.
  * @param node The subtree.
  * @return The panel, or nullptr.
  */
@@ -167,7 +167,7 @@ static void check_words(const UI_ScreenDef *def, const MwuiNode *node) {
 }
 
 /**
- * Registers the eight screens into the capturing registry once.
+ * Registers the seven screens into the capturing registry once.
  */
 static void registered(void) {
     if (s_def_count == 0) {
@@ -175,11 +175,11 @@ static void registered(void) {
     }
 }
 
-/** The eight screens register once each, with a valid descriptor and no second definition. */
+/** The seven screens register once each, with a valid descriptor and no second definition. */
 static void registry(void) {
-    static const int owners[] = {1, 11, 14, 22, 23, 25, 31, 32};
+    static const int owners[] = {1, 11, 14, 23, 25, 31, 32};
     registered();
-    Test_Check(s_def_count == 8, "eight screens register");
+    Test_Check(s_def_count == 7, "seven screens register");
     for (size_t i = 0; i < sizeof owners / sizeof owners[0]; i++) {
         char why[96];
         const UI_ScreenDef *def = def_of(owners[i]);
@@ -193,25 +193,22 @@ static void registry(void) {
                    def_of(31)->backdrop == UI_BACKDROP_PAUSE && def_of(32)->backdrop == UI_BACKDROP_PAUSE,
                "the pause root, start notice and confirmations wear the pause tint");
     Test_Check(def_of(14)->backdrop == UI_BACKDROP_LIVE, "the match menu shows the live match");
-    Test_Check(def_of(11)->backdrop == UI_BACKDROP_LIVE && def_of(22)->backdrop == UI_BACKDROP_LIVE &&
-                   def_of(23)->backdrop == UI_BACKDROP_LIVE,
-               "the compact options, pause tabs page and rules show the live match");
+    Test_Check(def_of(11)->backdrop == UI_BACKDROP_LIVE && def_of(23)->backdrop == UI_BACKDROP_LIVE,
+               "the compact options and rules show the live match");
 }
 
-/** The root, confirmations and start notice draw 1.75 times larger rows, the options pages keep the theme row. */
-static void panel_zoom(void) {
-    static const int zoomed[] = {1, 25, 31, 32};
-    const MwuiTheme *theme = mwui_theme_shared();
+/** The root, confirmations and start notice wear the backing, and every pause row keeps the theme row height. */
+static void panel_rows(void) {
+    static const int backed[] = {1, 25, 31, 32};
     int focus = 0;
     registered();
     memset(&s_view, 0, sizeof s_view);
     s_view.skip_row = PAUSE_SKIP_MAP;
-    for (size_t i = 0; i < sizeof zoomed / sizeof zoomed[0]; i++) {
-        const MwuiNode *panel = panel_of(build(zoomed[i], &focus));
-        Test_Check(panel && panel->skin == MWUI_SKIN_PAUSE_BACKING, "a zoomed screen's panel wears the backing and no frame");
+    for (size_t i = 0; i < sizeof backed / sizeof backed[0]; i++) {
+        const MwuiNode *panel = panel_of(build(backed[i], &focus));
+        Test_Check(panel && panel->skin == MWUI_SKIN_PAUSE_BACKING, "a pause panel wears the backing and no frame");
         for (int c = 0; panel && c < panel->child_count; c++) {
-            Test_Check(panel->children[c].min_h == 1.75f * theme->spacing.row_h,
-                       "a zoomed screen holds rows of 1.75 times the theme row");
+            Test_Check(panel->children[c].min_h == 0.0f, "a pause row keeps the theme row height");
             Test_Check(panel->children[c].skin == MWUI_SKIN_NONE && panel->children[c].plain == 0,
                        "a pause row names no skin and is not plain");
         }
@@ -237,7 +234,7 @@ static void no_header(void) {
 }
 
 /**
- * Solves a zoomed screen in a window the way the scene does and finds its backing panel and its rows.
+ * Solves a pause screen in a window the way the scene does and finds its backing panel and its rows.
  * @param owner The screen.
  * @param width The window width in pixels.
  * @param height The window height in pixels.
@@ -248,14 +245,14 @@ static void no_header(void) {
  * @param last Receives the last row box.
  * @return The box count.
  */
-static int solve_zoomed(int owner, unsigned width, unsigned height, MwuiBox *boxes, float *scale, const MwuiBox **panel,
-                        const MwuiBox **first, const MwuiBox **last) {
+static int solve_panel(int owner, unsigned width, unsigned height, MwuiBox *boxes, float *scale, const MwuiBox **panel,
+                       const MwuiBox **first, const MwuiBox **last) {
     const MwuiTheme *theme = mwui_theme_shared();
     int focus = 0;
     const MwuiNode *root = build(owner, &focus);
     *scale = fminf((float)width / theme->design_w, (float)height / theme->design_h);
     const int count = mwui_layout(root, theme, (MwuiRect){0, 0, (float)width, (float)height}, *scale, boxes, UI_SCENE_MAX_BOXES);
-    Test_Check(count > 0, "the zoomed screen solves at this size");
+    Test_Check(count > 0, "the pause screen solves at this size");
     *panel = *first = *last = nullptr;
     for (int b = 0; b < count; b++) {
         if (boxes[b].node->kind == MWUI_PANEL) {
@@ -265,16 +262,16 @@ static int solve_zoomed(int owner, unsigned width, unsigned height, MwuiBox *box
             *last = &boxes[b];
         }
     }
-    Test_Check(*panel && *first && *last, "the zoomed screen has a backing panel and rows");
+    Test_Check(*panel && *first && *last, "the pause screen has a backing panel and rows");
     return count;
 }
 
 /**
- * The origin and the backing at the sizes of the matrix: the panel's corner lands 98 / 284 and 69 / 222 into the fitted 4:3
- * picture, the backing is the rows box plus 9.0 by 5.4 design units, no row is smaller than 1.75 times the theme row and the
- * whole thing stays inside the window, at every size including 20000x10984, 1337x777 and 419x1999.
+ * The place and the backing at the sizes of the matrix: the panel sits in the middle of the window as on v1.0.40, the backing
+ * is the rows box plus 9.0 by 5.4 design units, a row has the height of every other menu row and the whole thing stays inside
+ * the window, at every size including 20000x10984, 1337x777 and 419x1999.
  */
-static void zoomed_origin(void) {
+static void panel_centred(void) {
     static const int owners[] = {1, 31, 32};
     const MwuiTheme *theme = mwui_theme_shared();
     registered();
@@ -286,14 +283,11 @@ static void zoomed_origin(void) {
             float scale;
             memset(&s_view, 0, sizeof s_view);
             s_view.skip_row = PAUSE_SKIP_MAP;
-            (void)solve_zoomed(owners[o], w, h, boxes, &scale, &panel, &first, &last);
+            (void)solve_panel(owners[o], w, h, boxes, &scale, &panel, &first, &last);
             const float tol = 2e-5f * (float)(w > h ? w : h) + 0.05f;
-            const float picture_h = theme->design_h * scale, picture_w = picture_h * 4.0f / 3.0f;
-            const float picture_x = ((float)w - picture_w) * 0.5f, picture_y = ((float)h - picture_h) * 0.5f;
-            Test_Check(fabsf(panel->rect.x0 - (picture_x + picture_w * 98.0f / 284.0f)) <= tol,
-                       "the panel starts 98 / 284 into the fitted picture across");
-            Test_Check(fabsf(panel->rect.y0 - (picture_y + picture_h * 69.0f / 222.0f)) <= tol,
-                       "the panel starts 69 / 222 into the fitted picture down");
+            Test_Check(fabsf(panel->rect.x0 + panel->rect.x1 - (float)w) <= 2.0f * tol, "the panel is centred across");
+            Test_Check(fabsf(panel->rect.y0 + panel->rect.y1 - (float)h) <= 2.0f * tol, "the panel is centred down");
+            Test_Check(fabsf((panel->rect.x1 - panel->rect.x0) - 120.0f * scale) <= tol, "the panel is 120 design units wide");
             const MwuiSkinPad pad = theme->skin_pad[MWUI_SKIN_PAUSE_BACKING];
             Test_Check(fabsf((first->rect.x0 - panel->rect.x0) - pad.x * scale) <= tol &&
                            fabsf((panel->rect.x1 - first->rect.x1) - pad.x * scale) <= tol,
@@ -301,8 +295,8 @@ static void zoomed_origin(void) {
             Test_Check(fabsf((first->rect.y0 - panel->rect.y0) - pad.y * scale) <= tol &&
                            fabsf((panel->rect.y1 - last->rect.y1) - pad.y * scale) <= tol,
                        "the backing is the rows box plus 5.4 design units down");
-            Test_Check(fabsf((first->rect.y1 - first->rect.y0) - 1.75f * theme->spacing.row_h * scale) <= tol,
-                       "a row is 1.75 times the theme row tall");
+            Test_Check(fabsf((first->rect.y1 - first->rect.y0) - theme->spacing.row_h * scale) <= tol,
+                       "a row is as tall as the theme row");
             Test_Check(panel->rect.x0 >= 0.0f && panel->rect.y0 >= 0.0f && panel->rect.x1 <= (float)w &&
                            panel->rect.y1 <= (float)h,
                        "the panel stays inside the window");
@@ -357,65 +351,7 @@ static void confirm_focus(void) {
     Test_Check(strcmp(panel_of(skip)->children[0].text_key, "confirm.skip") == 0, "the skip question names a skip");
 }
 
-/** The pause tabs page shows the rows of the tab the selector is on, in one panel of at least 300 design units. */
-static void tab_pages(void) {
-    static const int expected[PAUSE_TAB_COUNT][2] = {{PAUSE_ROW_TAB_MUSIC, PAUSE_ROW_TAB_SOUND_FX},
-                                                     {PAUSE_ROW_PAGE_BINDINGS, PAUSE_ROW_PAGE_PLAYER},
-                                                     {PAUSE_ROW_BLOOD, PAUSE_ROW_LAYOUT},
-                                                     {PAUSE_ROW_PAGE_VIDEO, PAUSE_ROW_TAB_GAMMA}};
-    static const MwuiKind expected_kind[PAUSE_TAB_COUNT][2] = {{MWUI_SLIDER, MWUI_SLIDER},
-                                                               {MWUI_BUTTON, MWUI_BUTTON},
-                                                               {MWUI_CHOICE, MWUI_CHOICE},
-                                                               {MWUI_BUTTON, MWUI_SLIDER}};
-    int focus = 0;
-    registered();
-    const UI_ScreenDef *def = def_of(22);
-    for (int tab = 0; tab < PAUSE_TAB_COUNT; tab++) {
-        memset(&s_view, 0, sizeof s_view);
-        s_view.tab = tab;
-        const MwuiNode *root = build(22, &focus);
-        Test_Check(root->kind == MWUI_PANEL && root->skin == MWUI_SKIN_PANEL && root->min_w == 300.0f,
-                   "the tabs page is one menu panel of 300 design units");
-        const MwuiNode *tabs = find(root, PAUSE_ROW_TABS);
-        Test_Check(tabs && tabs->kind == MWUI_TABS, "the tab selector is a tabs node");
-        Test_Check(root->child_count == 4 && root->children[0].id == PAUSE_ROW_TABS &&
-                       root->children[3].id == PAUSE_ROW_TAB_BACK,
-                   "the page holds a selector, two rows and back, and no viewport");
-        const MwuiNode *page = &root->children[1];
-        for (int r = 0; r < 2 && root->child_count == 4; r++) {
-            Test_Check(page[r].id == expected[tab][r] && page[r].kind == expected_kind[tab][r] && page[r].child_count == 0,
-                       "the tab shows its own rows in order");
-            Test_Check(strcmp(def->text(def->state, page[r].text_key), def->text(def->state, tabs->text_key)) != 0,
-                       "no row repeats the words of the tab selector");
-        }
-        if (root->child_count == 4) {
-            Test_Check(strcmp(page[0].text_key, page[1].text_key) != 0, "no two rows of a page share a text key");
-            Test_Check(strcmp(def->text(def->state, page[0].text_key), def->text(def->state, page[1].text_key)) != 0,
-                       "no two rows of a page share their words");
-        }
-        Test_Check((find(root, PAUSE_ROW_TAB_GAMMA) != nullptr) == (tab == PAUSE_TAB_VIDEO), "gamma sits on the video tab only");
-        Test_Check(focus == PAUSE_ROW_TABS, "focus starts on the selector");
-    }
-    /* The four tab names are four different words. */
-    for (int a = 0; a < PAUSE_TAB_COUNT; a++) {
-        for (int b = a + 1; b < PAUSE_TAB_COUNT; b++) {
-            static const char *const names[PAUSE_TAB_COUNT] = {"tab.sound", "tab.controls", "tab.game", "tab.video"};
-            Test_Check(strcmp(def->text(def->state, names[a]), def->text(def->state, names[b])) != 0, "each tab has its own name");
-        }
-    }
-    memset(&s_view, 0, sizeof s_view);
-    s_view.music = PAUSE_VOLUME_MAX;
-    (void)build(22, &focus);
-    Test_Check(def->level(def->state, PAUSE_ROW_TAB_MUSIC) == 1.0f && def->level(def->state, PAUSE_ROW_TAB_SOUND_FX) == 0.0f,
-               "the volume sliders follow the snapshot");
-    Test_Check(strcmp(def->text(def->state, "value.music"), "100") == 0, "a full volume reads 100");
-    memset(&s_view, 0, sizeof s_view);
-    s_view.tab = PAUSE_TAB_COUNT;
-    int unused = 0;
-    Test_Check(def->build(def->state, &unused) == nullptr, "a tab out of range builds no tree");
-}
-
-/** The gamma level follows the snapshot on the compact page and the video tab. */
+/** The gamma level follows the snapshot on the compact page. */
 static void gamma_level(void) {
     registered();
     memset(&s_view, 0, sizeof s_view);
@@ -509,7 +445,7 @@ static void rumble_notice(void) {
 static void cartridge_words(void) {
     static const char *const gone[] = {"match.rule", "match.rank", "match.seat", "match.other", "match.score", "match.laps",
                                        "rules.cheat0", "rules.cheat1", "rules.cheat2", "rules.cheat3", "rules.code",
-                                       "pause.shuffle", "confirm.shuffle", "tab.page.advanced", "start.back"};
+                                       "pause.shuffle", "confirm.shuffle", "tab.sound", "tab.page.video", "start.back"};
     registered();
     memset(&s_view, 0, sizeof s_view);
     const UI_ScreenDef *def = def_of(14);
@@ -561,23 +497,20 @@ static void rom_ids_audit(void) {
 
 /** Every key of every screen resolves, every id is unique, and an unknown key is a missing word, never a default. */
 static void words_and_ids(void) {
-    static const int owners[] = {1, 11, 14, 22, 23, 25, 31, 32};
+    static const int owners[] = {1, 11, 14, 23, 25, 31, 32};
     registered();
     for (int skip = PAUSE_SKIP_HIDDEN; skip <= PAUSE_SKIP_SHUFFLE; skip++) {
-        for (int tab = 0; tab < PAUSE_TAB_COUNT; tab++) {
-            memset(&s_view, 0, sizeof s_view);
-            s_view.skip_row = skip;
-            s_view.tab = tab;
-            for (size_t i = 0; i < sizeof owners / sizeof owners[0]; i++) {
-                int focus = 0;
-                int ids[MAX_IDS];
-                int count = 0;
-                const MwuiNode *root = build(owners[i], &focus);
-                check_words(def_of(owners[i]), root);
-                collect_ids(root, ids, &count);
-                if (focus != 0) {
-                    Test_Check(find(root, focus) != nullptr, "the focus row is in the tree");
-                }
+        memset(&s_view, 0, sizeof s_view);
+        s_view.skip_row = skip;
+        for (size_t i = 0; i < sizeof owners / sizeof owners[0]; i++) {
+            int focus = 0;
+            int ids[MAX_IDS];
+            int count = 0;
+            const MwuiNode *root = build(owners[i], &focus);
+            check_words(def_of(owners[i]), root);
+            collect_ids(root, ids, &count);
+            if (focus != 0) {
+                Test_Check(find(root, focus) != nullptr, "the focus row is in the tree");
             }
         }
     }
@@ -589,7 +522,7 @@ static void words_and_ids(void) {
 
 /** Each tree solves inside the scene box budget at a handheld and a wide window, with a focusable row. */
 static void layout_fits(void) {
-    static const int owners[] = {1, 11, 14, 22, 23, 25, 31, 32};
+    static const int owners[] = {1, 11, 14, 23, 25, 31, 32};
     static const MwuiRect views[] = {{0, 0, 854, 480}, {0, 0, 3840, 1080}};
     static const float scales[] = {2.0f, 4.5f};
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
@@ -599,7 +532,6 @@ static void layout_fits(void) {
             int focus = 0;
             memset(&s_view, 0, sizeof s_view);
             s_view.skip_row = PAUSE_SKIP_MAP;
-            s_view.tab = PAUSE_TAB_VIDEO;
             const MwuiNode *root = build(owners[i], &focus);
             const int count = mwui_layout(root, mwui_theme_shared(), views[v], scales[v], boxes, UI_SCENE_MAX_BOXES);
             Test_Check(count > 0, "the tree solves inside the box budget");
@@ -644,11 +576,11 @@ int main(int argc, char **argv) {
         const char *name;
         void (*run)(void);
     } cases[] = {
-        {"registry", registry},       {"panel_zoom", panel_zoom}, {"no_header", no_header},{"root_skip", root_skip},     {"confirm_focus", confirm_focus},
-        {"tab_pages", tab_pages},     {"gamma_level", gamma_level}, {"match_rows", match_rows},
+        {"registry", registry},       {"panel_rows", panel_rows}, {"no_header", no_header},{"root_skip", root_skip},     {"confirm_focus", confirm_focus},
+        {"gamma_level", gamma_level}, {"match_rows", match_rows},
         {"rules_locked", rules_locked}, {"words_and_ids", words_and_ids}, {"layout_fits", layout_fits},
         {"rumble_notice", rumble_notice}, {"cartridge_words", cartridge_words},
-        {"rom_ids_audit", rom_ids_audit}, {"zoomed_origin", zoomed_origin}, {"pause_theme", pause_theme},
+        {"rom_ids_audit", rom_ids_audit}, {"panel_centred", panel_centred}, {"pause_theme", pause_theme},
     };
     if (argc != 2) {
         fprintf(stderr, "usage: test_pause_options <case>\n");

@@ -57,7 +57,7 @@ int main(void) {
                "camera messages use the uniform scale");
     Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
                           "SplitText_Uniform") == 1, "HUD text, names and sprite numbers use the uniform scale");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER/PLAYERAI_DRAWAMMOCOUNTERS.c", "SplitText_Uniform") == 1,
+    Test_Check(source_has(SRC_ROOT "/code/game/include/PORT/HUD_COUNTER.H", "SplitText_Uniform") == 1,
                "ammo numbers use the uniform scale");
     Test_Check(source_has(SRC_ROOT "/code/game/src/AI/CTEAMSELECT/CTEAMSELECT_DRAWTEAMICONS.c",
                           "SplitText_Uniform") == 1, "team select title uses the uniform scale");

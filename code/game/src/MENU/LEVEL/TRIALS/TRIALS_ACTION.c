@@ -5,21 +5,25 @@
  */
 #include <stdint.h>
 
+#include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
 #include "TYPES.H"
 #include "input/in_pad.h"
 #include "motech/status.h"
+#include "ui/screens/pak_pages.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
+extern struct ResultsOptionEntry g_trialCatalogueStages[];
+extern void Random_SetSelectedStage(s32 kind, s32 level);
+
 /** Controllers a Two Player Trial needs. */
 constexpr int TRIALS_PADS_NEEDED = 2;
-/** The game settings byte that picks the stage preset kind, 0 for no preset. */
-constexpr int TRIALS_SETTINGS_PRESET_BYTE = 13;
-/** The stage preset kind a Trial starts with. */
-constexpr int TRIALS_PRESET_FIRST = 1;
+/** The play modes of the two trial kinds, which also pick the stage preset the match starts with. */
+constexpr int TRIALS_MODE_ONE_PLAYER = 1;
+constexpr int TRIALS_MODE_TWO_PLAYER = 2;
 
 static int trials_level;
 /** The player the Badges screen shows. */
@@ -37,6 +41,30 @@ static int trials_go(int from, int to) {
         return closed;
     }
     return UI_ScreenOpen(to);
+}
+
+/**
+ * Leaves one screen for character select, whose selection state is created for the trial in force.
+ * @param from Owner to close. It opens again when character select refuses, so the player keeps a page.
+ * @return MOTECH_OK or the first failing status.
+ */
+static int trials_character(int from) {
+    const int closed = UI_ScreenClose(from);
+    if (closed != MOTECH_OK) {
+        return closed;
+    }
+    const int opened = G_MenuOpenCharacterSelect();
+    if (opened != MOTECH_OK) {
+        const int restored = UI_ScreenOpen(from);
+        return restored != MOTECH_OK ? restored : opened;
+    }
+    return MOTECH_OK;
+}
+
+/** Selects the stage of the chosen trial for the next match: its match kind and its level. */
+static void trials_select_stage(void) {
+    const struct ResultsOptionEntry *stage = &g_trialCatalogueStages[trials_level];
+    Random_SetSelectedStage(stage->first, stage->second);
 }
 
 /**
@@ -68,7 +96,7 @@ static int trials_pads(void) {
  */
 static int trials_catalog(const MwuiAction *action) {
     if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_BACK)) {
-        return trials_go(TRIALS_OWNER_CATALOG, TRIALS_NEXT_CHARACTER);
+        return trials_character(TRIALS_OWNER_CATALOG);
     }
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
@@ -78,7 +106,7 @@ static int trials_catalog(const MwuiAction *action) {
         return MOTECH_ERR_NOT_FOUND;
     }
     trials_level = index;
-    g_selectedLevelId = index;
+    trials_select_stage();
     return trials_go(TRIALS_OWNER_CATALOG, TRIALS_NEXT_MATCH_START);
 }
 
@@ -89,10 +117,10 @@ static int trials_catalog(const MwuiAction *action) {
  */
 static int trials_options(const MwuiAction *action) {
     if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_BACK)) {
-        return trials_go(TRIALS_OWNER_OPTIONS, TRIALS_NEXT_CHARACTER);
+        return trials_character(TRIALS_OWNER_OPTIONS);
     }
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_START) {
-        ((uint8_t *)&g_gameSettings)[TRIALS_SETTINGS_PRESET_BYTE] = TRIALS_PRESET_FIRST;
+        trials_select_stage(); /* the play mode stays: it picks the preset of the two player trial */
         return trials_go(TRIALS_OWNER_OPTIONS, TRIALS_NEXT_MATCH_START);
     }
     return action->kind == MWUI_ACT_FOCUS || action->kind == MWUI_ACT_NONE ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
@@ -108,15 +136,16 @@ static int trials_submenu(const MwuiAction *action) {
         return trials_go(TRIALS_OWNER_SUBMENU, TRIALS_NEXT_MAIN);
     }
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_ONE_PLAYER) {
-        g_gameSettings.controllerMode = 1;
+        g_gameSettings.controllerMode = TRIALS_MODE_ONE_PLAYER;
+        Pak_BeginTrials(); /* its Continue row leads on to character select */
         return trials_go(TRIALS_OWNER_SUBMENU, TRIALS_NEXT_PAK_PROFILE);
     }
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == TRIALS_ID_TWO_PLAYER) {
         if (trials_pads() < TRIALS_PADS_NEEDED) {
             return UI_ScreenOpen(TRIALS_OWNER_NOTICE);
         }
-        g_gameSettings.controllerMode = 2;
-        return trials_go(TRIALS_OWNER_SUBMENU, TRIALS_NEXT_CHARACTER);
+        g_gameSettings.controllerMode = TRIALS_MODE_TWO_PLAYER;
+        return trials_character(TRIALS_OWNER_SUBMENU);
     }
     return action->kind == MWUI_ACT_FOCUS || action->kind == MWUI_ACT_NONE ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
 }

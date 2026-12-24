@@ -123,12 +123,12 @@ void G_MenuClosed(int owner)
     (void)owner;
 }
 
-static int s_tab;
+static int s_skip_row = PAUSE_SKIP_HIDDEN;
 
 void G_PauseSnapshot(PauseView *view)
 {
     memset(view, 0, sizeof *view);
-    view->tab = s_tab;
+    view->skip_row = s_skip_row;
 }
 
 static MoTechRendererApi g_api;
@@ -244,7 +244,7 @@ int main(void)
     }
 
     /* (b) the Options pages dim the live match and never draw the rock wallpaper. */
-    static const int pages[] = {PAUSE_SCREEN_TAB, PAUSE_SCREEN_COMPACT, PAUSE_SCREEN_RULES, PAUSE_SCREEN_MATCH};
+    static const int pages[] = {PAUSE_SCREEN_COMPACT,PAUSE_SCREEN_RULES, PAUSE_SCREEN_MATCH};
     for (size_t i = 0; i < sizeof pages / sizeof pages[0]; ++i) {
         UI_SceneSetWorld(true);
         const Recorder live = draw_alone(pages[i]);
@@ -303,17 +303,14 @@ int main(void)
     }
     UI_SceneSetWorld(true);
 
-    /* (d) every tab of the pause tabs page draws at every size of the matrix. A caption under a quarter of its natural
-     * width refuses the frame at every size, so a drawn frame holds each caption at a ratio of 0.25 or more. */
-    for (s_tab = 0; s_tab < PAUSE_TAB_COUNT; ++s_tab) {
-        for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
-            UI_ScreenReset();
-            UI_SceneClearAll();
-            Test_Check(UI_ScreenOpen(PAUSE_SCREEN_TAB) == MOTECH_OK, "the tab opens");
-            draw_frame_at((float)test_matrix_sizes[i].width, (float)test_matrix_sizes[i].height);
-        }
-    }
-    s_tab = 0;
+    /* (d) the four row pause bay is the box v1.0.40 draws at 1920 by 1080: 540 by 345 pixels in the middle of the picture. */
+    s_skip_row = PAUSE_SKIP_SHUFFLE;
+    (void)draw_alone(PAUSE_SCREEN_ROOT);
+    Test_Check(fabsf(rec.backing.w - 540.0f) <= 2.0f && fabsf(rec.backing.h - 345.0f) <= 2.0f, "the pause box has the v1.0.40 size");
+    Test_Check(fabsf(rec.backing.x + rec.backing.w * 0.5f - 960.0f) <= 1.0f &&
+                   fabsf(rec.backing.y + rec.backing.h * 0.5f - 540.0f) <= 1.0f,
+               "the pause box sits in the middle");
+    s_skip_row = PAUSE_SKIP_HIDDEN;
 
     UI_ScreenReset();
     UI_SceneClearAll();

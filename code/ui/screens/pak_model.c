@@ -286,6 +286,15 @@ void Pak_Begin(void)
 }
 
 /**
+ * Starts the pages at the slot list for a one player trial.
+ */
+void Pak_BeginTrials(void)
+{
+    Pak_Begin();
+    state.trials = true;
+}
+
+/**
  * Tests which screen owns a page.
  * @param page A PakPage value.
  * @return PAK_OWNER_PAGES or PAK_OWNER_DIALOG.

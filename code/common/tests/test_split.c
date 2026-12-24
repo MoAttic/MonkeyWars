@@ -10,25 +10,28 @@ static bool near_to(float a, float b) {
 }
 
 static void test_layout(void) {
-    bool columns = false;
-    Test_Check(Com_SplitPreferColumns(0, &columns) == COM_SPLIT_OK && columns, "layout 0 is side by side columns");
-    Test_Check(Com_SplitPreferColumns(1, &columns) == COM_SPLIT_OK && !columns, "layout 1 is stacked rows");
-    Test_Check(Com_SplitPreferColumns(2, &columns) == COM_SPLIT_ERR_LAYOUT &&
-                   Com_SplitPreferColumns(-1, &columns) == COM_SPLIT_ERR_LAYOUT,
+    Com_ViewportSpec spec = {0};
+    Test_Check(Com_SplitApplyLayout(0, 3, &spec) == COM_SPLIT_OK && spec.prefer_columns && spec.columns == 0,
+               "layout 0 prefers columns and leaves three views to the shape of the surface");
+    Test_Check(Com_SplitApplyLayout(1, 3, &spec) == COM_SPLIT_OK && !spec.prefer_columns && spec.columns == 0,
+               "layout 1 prefers rows and leaves three views to the shape of the surface");
+    Test_Check(Com_SplitApplyLayout(2, 2, &spec) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyLayout(-1, 2, &spec) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyLayout(0, 2, nullptr) == COM_SPLIT_ERR_LAYOUT,
                "a value that names no layout is refused");
 
-    /* The layout reaches the grid: two views are two columns or two rows, and a change applies on the next plan. */
-    Com_ViewportSpec spec = {0};
+    /* The layout reaches the grid on every surface shape: the game lays out on 480 by 360 and on 284 by 222, which is not
+     * 4:3, so the two grids do not tie there. A change applies on the next plan. */
+    static const float shapes[][2] = {{640.0f, 480.0f}, {480.0f, 360.0f}, {284.0f, 222.0f}, {1920.0f, 1080.0f}, {419.0f, 1999.0f}};
     Com_ViewportGrid grid;
-    spec.width = 640.0f;
-    spec.height = 480.0f;
-    spec.ideal_cell_aspect = 4.0f / 3.0f;
-    spec.count = 2;
-    for (int layout = 0; layout < COM_SPLIT_LAYOUT_COUNT; ++layout) {
-        Test_Check(Com_SplitPreferColumns(layout, &spec.prefer_columns) == COM_SPLIT_OK, "layout accepted");
-        Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK, "plans");
-        Test_Check(layout == 0 ? grid.columns == 2 && grid.rows == 1 : grid.columns == 1 && grid.rows == 2,
-                   "two views divide as the layout says");
+    for (size_t s = 0; s < sizeof shapes / sizeof shapes[0]; ++s) {
+        spec = (Com_ViewportSpec){.width = shapes[s][0], .height = shapes[s][1], .ideal_cell_aspect = 4.0f / 3.0f, .count = 2};
+        for (int layout = 0; layout < COM_SPLIT_LAYOUT_COUNT; ++layout) {
+            Test_Check(Com_SplitApplyLayout(layout, 2, &spec) == COM_SPLIT_OK, "layout accepted");
+            Test_Check(Com_ViewportPlan(&spec, &grid) == COM_VIEWPORT_OK, "plans");
+            Test_Check(layout == 0 ? grid.columns == 2 && grid.rows == 1 : grid.columns == 1 && grid.rows == 2,
+                       "two views divide as the layout says");
+        }
     }
 }
 

@@ -7,6 +7,7 @@
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "PORT/MENU_SEAM.H"
 #include "TYPES.H"
 #include "motech/status.h"
 #include "ui/ui_screen.h"
@@ -23,7 +24,7 @@ constexpr int RESULTS_NEXT_CATALOG = 10;
 constexpr int RESULTS_LADDER_END = 35;
 
 /**
- * Takes down the menu screen on top and opens another.
+ * Takes down the menu screen on top and opens another. Character select opens with the selection state its rows act on.
  * @param next Owner id to open.
  * @behavior A refused close or open is reported to stderr with the owner ids and the status.
  */
@@ -36,7 +37,7 @@ static void results_switch(int next) {
             return;
         }
     }
-    const int opened = UI_ScreenOpen(next);
+    const int opened = next == RESULTS_NEXT_CHARACTER ? G_MenuOpenCharacterSelect() : UI_ScreenOpen(next);
     if (opened != MOTECH_OK) {
         (void)fprintf(stderr, "results: opening screen %d refused, status %d\n", next, opened);
     }

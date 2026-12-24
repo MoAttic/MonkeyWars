@@ -48,6 +48,7 @@ enum {
 enum {
     PAK_ID_NONE = 0,
     PAK_ID_BACK = 1,
+    PAK_ID_CONTINUE = 2,     /* the slot list of a one player trial: on to character select */
     PAK_ID_SLOT = 10,        /* + slot, 4 ids */
     PAK_ID_PROFILE = 30,     /* + profile, 4 ids */
     PAK_ID_NAME_FIELD = 50,
@@ -76,6 +77,7 @@ typedef struct PakState {
     int focus;
     char message[96];
     bool finished;
+    bool trials; /* a one player trial opened the pages, so the slot list offers Continue */
 } PakState;
 
 /**
@@ -160,6 +162,11 @@ PakState *Pak_State(void);
  * Starts the pages at the slot list.
  */
 void Pak_Begin(void);
+
+/**
+ * Starts the pages at the slot list for a one player trial, which goes on to character select from its Continue row.
+ */
+void Pak_BeginTrials(void);
 
 /**
  * Reads the card of a slot into the state: its profiles.

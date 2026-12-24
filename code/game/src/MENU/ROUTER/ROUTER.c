@@ -40,7 +40,6 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 1:
     case 11:
     case 14:
-    case 22:
     case 23:
     case 25:
     case 31:
@@ -107,7 +106,6 @@ static void router_note_world(void) {
     case PAUSE_SCREEN_ROOT:
     case PAUSE_SCREEN_COMPACT:
     case PAUSE_SCREEN_MATCH:
-    case PAUSE_SCREEN_TAB:
     case PAUSE_SCREEN_RULES:
     case PAUSE_SCREEN_START:
     case PAUSE_SCREEN_QUIT:

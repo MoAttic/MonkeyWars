@@ -250,8 +250,6 @@ static const MwuiNode *build_results_overlay(void) {
  */
 static const char *match_text(void *state, const char *key) {
     static char players[16];
-    static char category[24];
-    static char arena[24];
     static char banner[MATCH_RESULTS_NAME_CAPACITY + 16];
     const MatchState *match = state;
 
@@ -264,12 +262,13 @@ static const char *match_text(void *state, const char *key) {
         return players;
     }
     if (strcmp(key, "match.scenario.category") == 0) {
-        snprintf(category, sizeof category, "Cup %d of %d", match->category + 1, match->category_count);
-        return category;
+        /* The match type of each category, in category order, by the names the match intro shows. */
+        static const char *const types[] = {"BLOOD LUST", "TEAM BLOOD LUST", "FRAG TAG", "CAPTURE THE FLAG"};
+        return match->category >= 0 && (size_t)match->category < sizeof types / sizeof types[0] ? types[match->category]
+                                                                                                : nullptr;
     }
     if (strcmp(key, "match.scenario.arena.value") == 0) {
-        snprintf(arena, sizeof arena, "%d of %d", match->selection + 1, match->selection_count);
-        return arena;
+        return match->arena;
     }
     for (size_t i = 0; i < sizeof match_words / sizeof match_words[0]; i++) {
         if (strcmp(key, match_words[i].key) == 0) {

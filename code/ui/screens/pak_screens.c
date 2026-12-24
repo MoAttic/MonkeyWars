@@ -107,6 +107,8 @@ static void page_slots(void)
     static const char *const keys[PAK_SLOTS] = {"pak.slot.0", "pak.slot.1", "pak.slot.2", "pak.slot.3"};
     for (int i = 0; i < PAK_SLOTS; ++i)
         add_button(PAK_ID_SLOT + i, keys[i], false);
+    if (Pak_State()->trials)
+        add_button(PAK_ID_CONTINUE, "pak.continue", false);
     add_button(PAK_ID_BACK, "pak.back", false);
 }
 
@@ -206,6 +208,7 @@ static const char *fixed_text(const char *key)
     } table[] = {
         {"pak.title.name", 0, "ENTER A NAME"},
         {"pak.back", ROM_TEXT_BACK, nullptr},
+        {"pak.continue", ROM_TEXT_CONTINUE, nullptr},
         {"pak.name.caption", ROM_TEXT_NAME, nullptr},
         {"pak.letter.caption", 0, "LETTER"},
         {"pak.name.next", 0, "NEXT LETTER"},

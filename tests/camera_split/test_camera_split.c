@@ -179,6 +179,29 @@ static void test_two_players(void) {
     expect_rect("two players side by side, right", r[1], 160, 6, 156, 228);
 }
 
+/* The option decides on the game's own small grid too, 284 by 222 with no insets. It is not 4:3, so the shape of the
+ * surface alone would always stack two views there. */
+static void test_two_players_on_the_small_grid(void) {
+    const float insets[4] = {g_cameraViewportLeftInset, g_cameraViewportTopInset, g_cameraViewportRightInset,
+                             g_cameraViewportBottomInset};
+    Rect r[2];
+    g_hudReferenceViewportWidth = 284;
+    g_hudReferenceViewportHeight = 222;
+    g_cameraViewportLeftInset = g_cameraViewportTopInset = g_cameraViewportRightInset = g_cameraViewportBottomInset = 0.0f;
+    layout(2, 0, 0, 1, r);
+    expect_rect("small grid side by side, left", r[0], 0, 0, 142, 222);
+    expect_rect("small grid side by side, right", r[1], 142, 0, 142, 222);
+    layout(2, 0, 0, 0, r);
+    expect_rect("small grid stacked, top", r[0], 0, 0, 284, 111);
+    expect_rect("small grid stacked, bottom", r[1], 0, 111, 284, 111);
+    g_hudReferenceViewportWidth = 320;
+    g_hudReferenceViewportHeight = 240;
+    g_cameraViewportLeftInset = insets[0];
+    g_cameraViewportTopInset = insets[1];
+    g_cameraViewportRightInset = insets[2];
+    g_cameraViewportBottomInset = insets[3];
+}
+
 static void test_four_players(void) {
     Rect r[4];
     layout(4, 0, 0, 0, r);
@@ -198,6 +221,7 @@ int main(void) {
     test_other_counts_ignore_the_option();
     test_one_player();
     test_two_players();
+    test_two_players_on_the_small_grid();
     test_four_players();
     Sys_EngineBind(nullptr);
     motech_engine_destroy(engine);

@@ -51,6 +51,12 @@ int UI_ScreenClose(int owner) {
     closed[closed_count++] = owner;
     return MOTECH_OK;
 }
+static int selections;
+/* The one opener of character select, which creates the state its rows act on. */
+int G_MenuOpenCharacterSelect(void) {
+    ++selections;
+    return UI_ScreenOpen(7);
+}
 int UI_ScreenRefresh(int owner) {
     assert(owner == TITLE_OWNER_MAIN || owner == TITLE_OWNER_PRESS);
     if (owner == TITLE_OWNER_PRESS) {
@@ -262,7 +268,8 @@ static void test_choice_screens(void) {
     reset_world();
     action = press(TITLE_ID_PAIR_RESET);
     assert(G_MenuTitleAction(TITLE_OWNER_PAIR, &action) == MOTECH_OK);
-    assert(resets == 1 && opened_count == 1 && opened[0] == 7);
+    assert(resets == 1 && selections == 1 && opened_count == 1 && opened[0] == 7);
+    assert(closed_count == 1 && closed[0] == TITLE_OWNER_PAIR);
     reset_world();
     action = press(TITLE_ID_PAIR_KEEP);
     assert(G_MenuTitleAction(TITLE_OWNER_PAIR, &action) == MOTECH_OK);

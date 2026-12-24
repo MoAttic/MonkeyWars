@@ -3,7 +3,6 @@
  * @module Game side actions of the character select (7), equipment select (8) and join options (12) screens.
  */
 #include "PORT/MENU_SEAM.H"
-#include "../../FRONTEND/MATCH/MATCH_INTERNAL.h"
 
 #include <stdio.h>
 
@@ -181,7 +180,7 @@ static int select_equipment_action(UI_SelectState *state, const MwuiAction *acti
         }
         Equip_EndSelection();
         const int closed = UI_ScreenClose(UI_SELECT_OWNER_EQUIPMENT);
-        return closed == MOTECH_OK ? PlayerCount_OpenCharacterSelect(Match_StateGet()->players) : closed;
+        return closed == MOTECH_OK ? G_MenuOpenCharacterSelect() : closed;
     }
     if (Equip_ChoosingPlayer() < 0) {
         return MOTECH_ERR_INVALID;

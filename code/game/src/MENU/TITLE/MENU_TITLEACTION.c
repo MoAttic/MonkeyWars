@@ -20,7 +20,6 @@
 
 /* The pages the main menu leaves to. */
 enum {
-    PAGE_CHARACTER_SELECT = 7,
     PAGE_PLAYER_STATS = 16,
     PAGE_PAK = 19,
     PAGE_CHEATS = 28,
@@ -226,9 +225,11 @@ static int title_pair(const MwuiAction *action) {
         return MOTECH_OK;
     }
     switch (action->id) {
-    case TITLE_ID_PAIR_RESET:
+    case TITLE_ID_PAIR_RESET: {
         Frontend_ResetPlayedLevels();
-        return title_go(TITLE_OWNER_PAIR, PAGE_CHARACTER_SELECT);
+        const int closed = UI_ScreenClose(TITLE_OWNER_PAIR);
+        return closed != MOTECH_OK ? closed : G_MenuOpenCharacterSelect();
+    }
     case TITLE_ID_PAIR_KEEP:
         return UI_ScreenClose(TITLE_OWNER_PAIR);
     default:

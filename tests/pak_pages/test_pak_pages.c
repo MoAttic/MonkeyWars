@@ -296,6 +296,42 @@ static void clicks_walk_the_pages(void)
     TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, nullptr) == MOTECH_ERR_INVALID);
 }
 
+static int selections, selection_status;
+
+/**
+ * Stands in for the one opener of character select.
+ * @return The status the test set.
+ */
+int G_MenuOpenCharacterSelect(void)
+{
+    ++selections;
+    return selection_status;
+}
+
+/**
+ * A one player trial opens the slot list with a Continue row that leads on to character select. Any other visit has no such
+ * row and refuses its id, and a refused character select leaves the slot list up.
+ */
+static void trials_continue_to_character_select(void)
+{
+    const MwuiAction go = {.kind = MWUI_ACT_ACTIVATE, .id = PAK_ID_CONTINUE};
+    PakState *state = Pak_State();
+    Pak_Begin();
+    TEST_CHECK(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK);
+    TEST_CHECK(G_MenuPakAction(PAK_OWNER_PAGES, &go) == MOTECH_ERR_NOT_FOUND && selections == 0);
+    TEST_CHECK(UI_ScreenClose(PAK_OWNER_PAGES) == MOTECH_OK);
+
+    Pak_BeginTrials();
+    TEST_CHECK(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK);
+    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.continue"), "CONTINUE"));
+    selection_status = MOTECH_ERR_NOT_FOUND;
+    TEST_CHECK(click(PAK_ID_CONTINUE) == MOTECH_ERR_NOT_FOUND && selections == 1 && state->trials);
+    TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) == PAK_OWNER_PAGES);
+    selection_status = MOTECH_OK;
+    TEST_CHECK(click(PAK_ID_CONTINUE) == MOTECH_OK && selections == 2 && !state->trials);
+    TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) != PAK_OWNER_PAGES);
+}
+
 static const char *picked_file;
 
 /**
@@ -487,6 +523,7 @@ int main(void)
                Pak_PageText(nullptr, "pak.erase") == nullptr && Pak_PageText(nullptr, "pak.note.0") == nullptr &&
                Pak_PageText(nullptr, "pak.dex.save") == nullptr && Pak_PageText(nullptr, "pak.free") == nullptr);
     clicks_walk_the_pages();
+    trials_continue_to_character_select();
     import_player_outcomes();
     four_slots_are_independent();
     result_page_names_the_confirm_input();

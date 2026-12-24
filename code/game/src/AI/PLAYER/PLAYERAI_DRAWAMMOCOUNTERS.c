@@ -1,7 +1,7 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "TYPES.H"
-#include "PORT/SPLIT_TEXT_SCALE.H"
+#include "PORT/HUD_COUNTER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
@@ -13,69 +13,72 @@
 #include "PORT/HUD_ANCHOR.H"
 #include "debug/dbg_probe.h"
 
+/** Words of one mover script. The tables hold the script of the small screen, then the script of the match grid. */
+enum { AMMO_SCRIPT_WORDS = 12 };
+/** Sprite of the icon of the first ammo counter. The next two follow it. */
+enum { AMMO_FIRST_ICON = 3050 };
+/** Weapons at or above this number show no ammo. */
+enum { AMMO_WEAPON_END = 18 };
+
+/**
+ * Slides an ammo counter in when its count changed or its weapon was just taken.
+ * @param player The player.
+ * @param slot The counter, 0 to 2.
+ * @param changed Set while the counter must show again, cleared here.
+ * @param script Mover script of the counter on the match grid.
+ */
+static void ammo_restart(SharedPlayer *player, int slot, s32 *changed, s32 *script) {
+    if (player->ammo[slot] == player->hudMovers[slot].handle && !*changed) {
+        return;
+    }
+    OnScreen_StartMoverScript(&player->hudMovers[slot], script);
+    *changed = 0;
+    player->hudMovers[slot].handle = player->ammo[slot];
+    DBG_AMMO_PROBE(slot, player->ammo[slot]);
+}
+
+/**
+ * Draws the icon and the number of an ammo counter while its mover shows it.
+ * @param player The player.
+ * @param slot The counter, 0 to 2.
+ * @param view The view of the player.
+ * @param metrics The parts of the counter.
+ */
+static void ammo_draw(const SharedPlayer *player, int slot, const HudCounterView *view, const HudAmmoMetrics *metrics) {
+    if (!player->hudMovers[slot].active || !player->hudMovers[slot].state || player->selectedWeapon >= AMMO_WEAPON_END) {
+        return;
+    }
+    const HudAmmoPlace place = Hud_AmmoPlace(view, metrics, player->hudMovers[slot].x, player->hudMovers[slot].y);
+    OnScreen_DrawSpriteResource(AMMO_FIRST_ICON + slot, 0, place.iconX, place.iconY, place.scale, place.scale, 1,
+                                0xffffffffu);
+    OnScreen_DrawSpriteNumber(player->ammo[slot], place.numberX, place.numberY,
+                              place.scale * g_playerAmmoNumberScaleAlternate, place.scale, 1, 0, 0, 0xffffffffu);
+}
+
 void Playerai_DrawAmmoCounters(SharedPlayer *player, GameplayCamera *view) {
-    f32 sx,sy,numberScale,offset,halfWidth,x,y;
-    /* The counters are placed from the view's left edge (((SharedPlayer *)player)->hudMovers[0].x * sx + ((GameplayCamera *)view)->viewLeft). */
+    const HudCounterView area = {view->viewLeft,
+                                 view->viewTop,
+                                 view->viewWidth,
+                                 view->viewHeight,
+                                 (f32)g_hudReferenceViewportWidth,
+                                 (f32)g_hudReferenceViewportHeight,
+                                 Hud_TextAspectScale()};
+    const HudAmmoMetrics metrics[3] = {
+        {g_playerAmmoNumberOffsetAlternate, g_playerAmmoIconHalfWidth, g_playerAmmoFirstIconYOffset,
+         g_playerAmmoFirstNumberXOffset, g_playerAmmoFirstNumberYOffset},
+        {g_playerAmmoNumberOffsetAlternate, g_playerAmmoIconHalfWidth, g_playerAmmoSecondIconYOffset,
+         g_playerAmmoSecondNumberXOffset, g_playerAmmoSecondNumberYOffset},
+        {g_playerAmmoNumberOffsetAlternate, g_playerAmmoIconHalfWidth, g_playerAmmoThirdIconYOffset,
+         g_playerAmmoThirdNumberXOffset, g_playerAmmoThirdNumberYOffset},
+    };
+    /* The counters are placed from the view's left edge. */
     HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT);
-    sx=((GameplayCamera *)view)->viewWidth/(f32)g_hudReferenceViewportWidth;
-    sy=((GameplayCamera *)view)->viewHeight/(f32)g_hudReferenceViewportHeight;
-    sx=sy=SplitText_Uniform(sx,sy);
-    if (Frontend_GetScreenMode()==0) {
-        numberScale=g_playerAmmoNumberScaleStandard;
-        offset=g_playerAmmoNumberOffsetStandard;
-    } else {
-        numberScale=g_playerAmmoNumberScaleAlternate;
-        offset=g_playerAmmoNumberOffsetAlternate;
-    }
-    halfWidth=sx*g_playerAmmoIconHalfWidth*Hud_TextAspectScale();
-    if(((SharedPlayer *)player)->ammo[0]!=((SharedPlayer *)player)->hudMovers[0].handle || ((SharedPlayer *)player)->weaponChanged) {
-        if(Frontend_GetScreenMode()==0) OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[0],g_playerAmmoFirstMoverScript);
-        else OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[0],g_playerAmmoFirstMoverScript+12);
-        ((SharedPlayer *)player)->weaponChanged=0;
-        ((SharedPlayer *)player)->hudMovers[0].handle=((SharedPlayer *)player)->ammo[0]; DBG_AMMO_PROBE(0, ((SharedPlayer *)player)->ammo[0]);
-    }
-    if(((SharedPlayer *)player)->ammo[1]!=((SharedPlayer *)player)->hudMovers[1].handle || ((SharedPlayer *)player)->secondaryChanged) {
-        if(Frontend_GetScreenMode()==0) OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[1],g_playerAmmoSecondMoverScript);
-        else OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[1],g_playerAmmoSecondMoverScript+12);
-        ((SharedPlayer *)player)->secondaryChanged=0;
-        ((SharedPlayer *)player)->hudMovers[1].handle=((SharedPlayer *)player)->ammo[1]; DBG_AMMO_PROBE(1, ((SharedPlayer *)player)->ammo[1]);
-    }
-    if(((SharedPlayer *)player)->ammo[2]!=((SharedPlayer *)player)->hudMovers[2].handle || ((SharedPlayer *)player)->specialChanged) {
-        if(Frontend_GetScreenMode()==0) OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[2],g_playerAmmoThirdMoverScriptStandard);
-        else OnScreen_StartMoverScript(&((SharedPlayer *)player)->hudMovers[2],g_playerAmmoThirdMoverScriptAlternate);
-        ((SharedPlayer *)player)->specialChanged=0;
-        ((SharedPlayer *)player)->hudMovers[2].handle=((SharedPlayer *)player)->ammo[2]; DBG_AMMO_PROBE(2, ((SharedPlayer *)player)->ammo[2]);
-    }
-    if(Playerai_GetSelectedAmmoIcon(player)!=-1) {
-        if(((uintptr_t)(((SharedPlayer *)player)->hudMovers[0].active)) && ((SharedPlayer *)player)->hudMovers[0].state && ((SharedPlayer *)player)->selectedWeapon<18) {
-#line 41
-            x=((SharedPlayer *)player)->hudMovers[0].x*sx+((GameplayCamera *)view)->viewLeft;
-            y=((SharedPlayer *)player)->hudMovers[0].y*sy+((GameplayCamera *)view)->viewTop+((GameplayCamera *)view)->viewHeight;
-            x+=offset;
-            OnScreen_DrawSpriteResource(3050,0,x-halfWidth,(y-sy*g_playerAmmoFirstIconYOffset),sx,sy,1, 0xffffffffu);
-            x-=sx*g_playerAmmoFirstNumberXOffset;
-            y-=sy*g_playerAmmoFirstNumberYOffset;
-            OnScreen_DrawSpriteNumber(((SharedPlayer *)player)->ammo[0],x,y,sx*numberScale,sy,1,0,0, 0xffffffffu);
-        }
-        if(((uintptr_t)(((SharedPlayer *)player)->hudMovers[1].active)) && ((SharedPlayer *)player)->hudMovers[1].state && ((SharedPlayer *)player)->selectedWeapon<18) {
-#line 50
-            x=((SharedPlayer *)player)->hudMovers[1].x*sx+((GameplayCamera *)view)->viewLeft;
-            y=((SharedPlayer *)player)->hudMovers[1].y*sy+((GameplayCamera *)view)->viewTop+((GameplayCamera *)view)->viewHeight;
-            x+=offset;
-            OnScreen_DrawSpriteResource(3051,0,x-halfWidth,(y-sy*g_playerAmmoSecondIconYOffset),sx,sy,1, 0xffffffffu);
-            x-=sx*g_playerAmmoSecondNumberXOffset;
-            y-=sy*g_playerAmmoSecondNumberYOffset;
-            OnScreen_DrawSpriteNumber(((SharedPlayer *)player)->ammo[1],x,y,sx*numberScale,sy,1,0,0, 0xffffffffu);
-        }
-        if(((uintptr_t)(((SharedPlayer *)player)->hudMovers[2].active)) && ((SharedPlayer *)player)->hudMovers[2].state && ((SharedPlayer *)player)->selectedWeapon<18) {
-#line 59
-            x=((SharedPlayer *)player)->hudMovers[2].x*sx+((GameplayCamera *)view)->viewLeft;
-            y=((SharedPlayer *)player)->hudMovers[2].y*sy+((GameplayCamera *)view)->viewTop+((GameplayCamera *)view)->viewHeight;
-            x+=offset;
-            OnScreen_DrawSpriteResource(3052,0,x-halfWidth,(y-sy*g_playerAmmoThirdIconYOffset),sx,sy,1, 0xffffffffu);
-            x-=sx*g_playerAmmoThirdNumberXOffset;
-            y-=sy*g_playerAmmoThirdNumberYOffset;
-            OnScreen_DrawSpriteNumber(((SharedPlayer *)player)->ammo[2],x,y,sx*numberScale,sy,1,0,0, 0xffffffffu);
+    ammo_restart(player, 0, &player->weaponChanged, g_playerAmmoFirstMoverScript + AMMO_SCRIPT_WORDS);
+    ammo_restart(player, 1, &player->secondaryChanged, g_playerAmmoSecondMoverScript + AMMO_SCRIPT_WORDS);
+    ammo_restart(player, 2, &player->specialChanged, g_playerAmmoThirdMoverScriptAlternate);
+    if (Playerai_GetSelectedAmmoIcon(player) != -1) {
+        for (int slot = 0; slot < 3; slot++) {
+            ammo_draw(player, slot, &area, &metrics[slot]);
         }
     }
     HUD_ANCHOR_END();

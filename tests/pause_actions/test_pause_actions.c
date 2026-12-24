@@ -284,25 +284,28 @@ static int act(int owner, MwuiActionKind kind, int id, int delta) {
     return G_MenuPauseAction(owner, &action);
 }
 
-/** OPTIONS leaves the match clock stopped through the open, all four tabs and the way back. */
+/** OPTIONS opens the one Options page over the bay with the clock stopped, and resuming starts the clock again. */
 static void options_keeps_the_clock_stopped(void) {
     paused_match(0, 0);
     Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_ACTIVATE, PAUSE_ROW_OPTIONS, 0) == MOTECH_OK,
                "options opens");
-    Test_Check(strcmp(s_log, "close1 open22 ") == 0, "the tabs page takes the place of the bay");
-    Test_Check(g_gameSession.clockPaused == 1, "the clock stands on the tabs page");
-    for (int tab = 0; tab < PAUSE_TAB_COUNT; tab++) {
-        Test_Check(act(PAUSE_SCREEN_TAB, MWUI_ACT_ADJUST, PAUSE_ROW_TABS, 1) == MOTECH_OK,
-                   "the selector turns");
-        Test_Check(g_gameSession.clockPaused == 1, "the clock stands on every tab");
-    }
-    Test_Check(act(PAUSE_SCREEN_TAB, MWUI_ACT_BACK, 0, 0) == MOTECH_OK,
-               "back leaves the tabs page");
-    Test_Check(g_gameSession.clockPaused == 1, "the clock stands on the way back");
+    Test_Check(strcmp(s_log, "open20001 ") == 0, "the Options page opens over the bay, which stays under it");
+    Test_Check(g_gameSession.clockPaused == 1 && G_MatchPaused(), "the clock stands on the Options page");
+    Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && !G_MatchPaused(),
+               "leaving the bay runs the clock");
 
-    g_gameSession.clockPaused = 0;
-    Test_Check(G_PauseTabOpen() == MOTECH_OK && g_gameSession.clockPaused == 1,
-               "opening the tabs page stops the clock");
+    s_log[0] = '\0';
+    Test_Check(G_PauseOpen() == MOTECH_OK && strcmp(s_log, "gain0 open1 ") == 0 && G_MatchPaused(),
+               "opening the bay stops the clock");
+}
+
+/** A turned blood color reaches the running match, and a row with no cvar changes nothing. */
+static void rows_reach_the_match(void) {
+    const OptRow blood = {.cvar = "g_bloodColor"};
+    const OptRow bare = {0};
+    g_gameSettings.bloodMode = 1;
+    Test_Check(G_OptionRowMirror(&bare) == MOTECH_OK && g_gameSettings.bloodMode == 1, "a row with no cvar is left alone");
+    Test_Check(G_OptionRowMirror(&blood) == MOTECH_OK && g_gameSettings.bloodMode == 0, "the match takes the blood color");
 }
 
 /** A Quickmatch skip shuffles, releases the level, closes the pause screens and starts, with no
@@ -359,6 +362,7 @@ static void quit(void) {
 
 int main(void) {
     options_keeps_the_clock_stopped();
+    rows_reach_the_match();
     quickmatch_skip();
     cup_skip();
     quit();

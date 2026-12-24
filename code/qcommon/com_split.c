@@ -4,11 +4,12 @@
 #include <math.h>
 #include <string.h>
 
-int Com_SplitPreferColumns(int layout, bool *columns) {
-    if (columns == NULL || layout < 0 || layout >= COM_SPLIT_LAYOUT_COUNT) {
+int Com_SplitApplyLayout(int layout, int views, Com_ViewportSpec *spec) {
+    if (spec == NULL || layout < 0 || layout >= COM_SPLIT_LAYOUT_COUNT) {
         return COM_SPLIT_ERR_LAYOUT;
     }
-    *columns = layout == COM_SPLIT_LAYOUT_COLUMNS;
+    spec->prefer_columns = layout == COM_SPLIT_LAYOUT_COLUMNS;
+    spec->columns = views != 2 ? 0 : spec->prefer_columns ? 2 : 1;
     return COM_SPLIT_OK;
 }
 

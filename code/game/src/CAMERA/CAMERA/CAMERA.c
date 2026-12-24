@@ -836,9 +836,8 @@ static CameraWeaponProjection weaponProjections[2][CAMERA_MAX_VIEWS];
  * columns. */
 #define CAMERA_BASE_ASPECT (4.0f / 3.0f)
 
-/* The viewport division of the views that share the reference surface. The grid follows the surface shape and the
- * 2 PLAYER SCREEN preference (columns win a tie), and the 3 PLAYER LAYOUT option centres a short last row. No view
- * count has a branch of its own. */
+/* The viewport division of the views that share the reference surface. Two views divide as the 2 PLAYER SCREEN option
+ * says, any other count follows the surface shape, and the 3 PLAYER LAYOUT option centres a short last row. */
 static Com_ViewportSpec Camera_ViewSpec(int views) {
     Com_ViewportSpec spec = {0};
     spec.width = (float)g_hudReferenceViewportWidth;
@@ -846,7 +845,7 @@ static Com_ViewportSpec Camera_ViewSpec(int views) {
     spec.safe = (Com_ViewportSafe){g_cameraViewportLeftInset, g_cameraViewportTopInset, g_cameraViewportRightInset,
                                    g_cameraViewportBottomInset};
     spec.ideal_cell_aspect = CAMERA_BASE_ASPECT;
-    if (Com_SplitPreferColumns(G_OptionInt("g_twoPlayerLayout"), &spec.prefer_columns) != COM_SPLIT_OK) {
+    if (Com_SplitApplyLayout(G_OptionInt("g_twoPlayerLayout"), views, &spec) != COM_SPLIT_OK) {
         G_Fatal("g_twoPlayerLayout holds %d, which names no two player layout", G_OptionInt("g_twoPlayerLayout"));
     }
     spec.centre_last_row = views >= 2 && G_OptionInt("g_threePlayerLayout") != 0;

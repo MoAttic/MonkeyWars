@@ -299,16 +299,6 @@ int Frontend_RunRunnerRequest(int owner) {
     return 1;
 }
 
-void Frontend_PrepareOnePlayerTrials(void) {
-    Shared_PlayerSettingsRecord *player = &g_gameSettings.playerSettings[0];
-    player->enabled = 1;
-    player->slot = 0;
-    if (g_localPlayerProfiles[0].player < 0) {
-        Player_InitializeProfileSlot(0);
-    }
-    g_gameSettings.controllerMode = 1;
-}
-
 /* PLAYER STATS is always on the main menu. The statistics screen reads the first active profile slot, so a menu with
  * no profile yet gets a fresh slot 0 first. The next main menu build clears it again, as it does any slot of this kind. */
 void Frontend_EnsureStatsProfile(void) {
@@ -320,17 +310,6 @@ void Frontend_EnsureStatsProfile(void) {
         }
     }
     Player_InitializeProfileSlot(0);
-}
-
-void Frontend_PrepareTwoPlayerTrials(void) {
-    s32 i;
-    g_gameSettings.controllerMode = 2;
-    for (i = 0; i < 2; i++) {
-        Shared_PlayerSettingsRecord *player = &g_gameSettings.playerSettings[i];
-        player->enabled = 1;
-        player->slot = i;
-        if (g_localPlayerProfiles[i].player < 0) Player_InitializeProfileSlot(i);
-    }
 }
 
 /* Seats the first player for the One Player row of the main menu: controller mode 3, a fresh profile slot 0 that has every

@@ -98,6 +98,9 @@ int Match_ResultsOverlayStep(void);
  */
 int Match_ResultsOverlayBannerAlpha(void);
 
+/** Longest arena name the scenario screen shows, with its terminator. */
+enum { MATCH_ARENA_NAME_CAPACITY = 64 };
+
 /** The player count, arena category and arena entry the setup screens show. The game side owns every change. */
 typedef struct MatchState {
     int players;
@@ -105,6 +108,7 @@ typedef struct MatchState {
     int category_count;
     int selection;
     int selection_count;
+    char arena[MATCH_ARENA_NAME_CAPACITY]; /* the name of the entry, set with it */
 } MatchState;
 
 /**

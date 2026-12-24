@@ -129,8 +129,10 @@ static int match_scenario(const MwuiAction *action) {
     case MATCH_ROW_CATEGORY:
     case MATCH_ROW_ARENA:
         return Setup_Step(action->id, 1);
-    case MATCH_ROW_CONFIRM:
-        return UI_ScreenOpen(MATCH_SCREEN_OPTIONS);
+    case MATCH_ROW_CONFIRM: {
+        const int status = Setup_Confirm();
+        return status != MOTECH_OK ? status : UI_ScreenOpen(MATCH_SCREEN_OPTIONS);
+    }
     default:
         return MOTECH_ERR_NOT_FOUND;
     }

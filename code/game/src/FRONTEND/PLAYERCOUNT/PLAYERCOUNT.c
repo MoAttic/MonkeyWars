@@ -52,14 +52,33 @@ int PlayerCount_Step(int delta) {
     return UI_ScreenRefresh(MATCH_SCREEN_PLAYERS);
 }
 
-/**
- * Seats the chosen number of local players in the game settings.
- * @return MOTECH_OK or a negative MoTechStatus code.
- */
-int PlayerCount_Confirm(void) {
-    const MatchState *match = Match_StateGet();
+/** The play modes of the game settings that choose characters. */
+enum { PLAY_MODE_CUSTOM = 0, PLAY_MODE_ONE_PLAYER_TRIAL = 1, PLAY_MODE_TWO_PLAYER_TRIAL = 2, PLAY_MODE_GAUNTLET = 3 };
 
-    for (int i = 0; i < match->players; i++) {
+/**
+ * Counts the local players of the play mode in force.
+ * @return 1 to 4, or 0 for a mode that chooses no character.
+ */
+static int mode_players(void) {
+    switch (g_gameSettings.controllerMode) {
+    case PLAY_MODE_CUSTOM:
+        return Match_StateGet()->players;
+    case PLAY_MODE_ONE_PLAYER_TRIAL:
+    case PLAY_MODE_GAUNTLET:
+        return 1;
+    case PLAY_MODE_TWO_PLAYER_TRIAL:
+        return 2;
+    default:
+        return 0;
+    }
+}
+
+/**
+ * Seats local players in the game settings, each with a profile.
+ * @param players Number of local players.
+ */
+static void seat_players(int players) {
+    for (int i = 0; i < players; i++) {
         Shared_PlayerSettingsRecord *slot = &g_gameSettings.playerSettings[i];
 
         slot->enabled = 1;
@@ -68,23 +87,27 @@ int PlayerCount_Confirm(void) {
             Player_InitializeProfileSlot(i);
         }
     }
-    return MOTECH_OK;
 }
 
 int PlayerCount_OpenCharacterSelect(int players) {
-    MatchState *match = Match_StateGet();
+    if (players < 1 || players > UI_SELECT_PLAYERS) {
+        return MOTECH_ERR_INVALID;
+    }
+    Match_StateGet()->players = players;
+    Frontend_PrepareCustomGame(); /* a trial played before leaves its own play mode, which has another page order */
+    return G_MenuOpenCharacterSelect();
+}
+
+int G_MenuOpenCharacterSelect(void) {
+    const int players = mode_players();
     UI_SelectState *ui = UI_SelectStateGet();
     SelectionScreenState *menu;
+    int status;
 
     if (players < 1 || players > UI_SELECT_PLAYERS) {
         return MOTECH_ERR_INVALID;
     }
-    match->players = players;
-    Frontend_PrepareCustomGame(); /* a trial played before leaves its own play mode, which has another page order */
-    int status = PlayerCount_Confirm();
-    if (status != MOTECH_OK) {
-        return status;
-    }
+    seat_players(players);
     if (g_characterSelectionMenu != 0) {
         Cache_FreeMemory(g_characterSelectionMenu);
         g_characterSelectionMenu = 0;

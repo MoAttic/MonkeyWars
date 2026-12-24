@@ -20,6 +20,7 @@
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
 #include "TYPES.H"
 #include "COMMON/KILL_LINE.H"
+#include "PORT/HUD_COUNTER.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
 #include "COMMON/MATH_HELPERS.H"
 #include "stddef.h"
@@ -174,10 +175,11 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
             Playerai_DrawAmmoCounters(player, view);
         }
         n = (((SharedPlayer *)player)->health + 0xFF) >> 8;
-        x = ((SharedPlayer *)player)->hudMovers[3].x * scaleX + ((GameplayCamera *)view)->viewLeft;
+        x = Hud_CounterLeft(((GameplayCamera *)view)->viewLeft, ((SharedPlayer *)player)->hudMovers[3].x - 3.0f, scaleX,
+                            Hud_TextAspectScale());
         y = ((SharedPlayer *)player)->hudMovers[3].y * scaleY + ((GameplayCamera *)view)->viewTop + ((GameplayCamera *)view)->viewHeight;
         if (hudRules()->state == 0) { HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT);
-            OnScreen_DrawSpriteNumber(n, x - scaleX * 3.0f, y - scaleY * 4.0f, scaleX, scaleY, 1, 0, 0, (0xffffff00u | (u8)(g_gameSettings.hudFade))); HUD_ANCHOR_END();
+            OnScreen_DrawSpriteNumber(n, x, y - scaleY * 4.0f,scaleX, scaleY, 1, 0, 0, (0xffffff00u | (u8)(g_gameSettings.hudFade))); HUD_ANCHOR_END();
         }
         n = ((SharedPlayer *)player)->health;
         if (n != ((SharedPlayer *)player)->hudMovers[12].handle) {

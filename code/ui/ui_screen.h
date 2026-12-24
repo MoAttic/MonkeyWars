@@ -132,7 +132,7 @@ void UI_ScreensTitle(void);
  */
 int G_MenuOptionsSetLevel(int owner, int id, float level);
 
-/** Registers pause, pause tabs page, and match confirmation screens. */
+/** Registers pause, compact options, match menu and match confirmation screens. */
 void UI_ScreensPause(void);
 /** Registers options, video, sound, game, cheats, and credits screens. */
 void UI_ScreensOptions(void);

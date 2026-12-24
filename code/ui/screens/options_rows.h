@@ -192,6 +192,15 @@ int Options_TabAdjust(const OptPage *page, int delta);
 void Options_TabReset(const OptPage *page);
 
 /**
+ * Copies the cvar a row just changed into the game setting that still holds the same option for the running match: the blood
+ * color and the brightness.
+ * @param row The row.
+ * @return MOTECH_OK, also for a row with no such setting, or MOTECH_ERR_INVALID when the blood cvar holds no label.
+ * @behavior Implemented by the game in code/game/src/MENU/SETTINGS/SETTINGS_ACTION.c.
+ */
+int G_OptionRowMirror(const OptRow *row);
+
+/**
  * Writes config.cfg through the bound config.
  * @return MOTECH_OK or the negative status of the save.
  */

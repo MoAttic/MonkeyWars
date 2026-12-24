@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The ammo and health counters keep the size and place of the 480 by 360 match grid on every reference viewport. Header only.
+cmake_minimum_required(VERSION 3.28)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    project(RageHudCounterTests LANGUAGES C)
+    enable_testing()
+endif()
+get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+add_executable(test_hud_counter test_hud_counter.c)
+target_compile_options(test_hud_counter PRIVATE -idirafter "${root}/code/game/include")
+target_compile_definitions(test_hud_counter PRIVATE SRC_ROOT="${root}")
+set_target_properties(test_hud_counter PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_compile_options(test_hud_counter PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_link_libraries(test_hud_counter PRIVATE m)
+add_test(NAME hud_counter COMMAND test_hud_counter)
+set_tests_properties(hud_counter PROPERTIES LABELS unit TIMEOUT 10)

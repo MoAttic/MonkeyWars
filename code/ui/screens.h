@@ -38,9 +38,9 @@ enum { PAUSE_NONE, PAUSE_PAGE, PAUSE_ROOT, PAUSE_CONFIRM, PAUSE_UNATTACHED };
 #define NEEDS_RAW_BUTTONS 2u    /* the screen's own code reads the cartridge pad's L, R, C-left and C-right (the cheat code) */
 #define NEEDS_BORDER_CROP 4u    /* cartridge art whose VI overscan border is cropped in every mode */
 #define NEEDS_WIDE_RIGHT_BAR 8u /* a symmetric Machine Console Frame: the right console mirrors the left one */
-#define NEEDS_OVERLAY_CHILDREN 16u /* the options pages it opens are drawn as overlays over it (the pause tabs) */
+#define NEEDS_OVERLAY_CHILDREN 16u /* the options pages it opens are drawn as overlays over it */
 #define NEEDS_SOLID_BACKDROP 32u /* its rock covers everything drawn before it: no 3D view shows through (the
-                                    port's options pages, over the live match when opened from the pause tabs) */
+                                    port's options pages, over the live match when opened from the pause bay) */
 #define NEEDS_DPAD_STICK 64u     /* its pickers move on the stick alone: the d-pad steers them through the stick */
 #define NEEDS_PAK_QUARTERS 128u  /* a Controller Pak page: on a wide window its wood and four quarters spread out */
 
@@ -52,22 +52,6 @@ typedef struct {
     unsigned char container;
     float pause_zoom;
 } MwuiScreen;
-
-/* The container kind a rock screen draws in once the Pause Bay (owner 22) is open under it. The bay is a split rail page, so
- * what a pause session opens over it takes the bay's rails and glass, the Trial Catalog family, instead of floating in a
- * bare rock page next to them: its Quit and Restart confirmations and every cartridge page it opens. The port's own
- * options pages (NEEDS_SOLID_BACKDROP) are native panels over a solid rock and keep their own page. A screen that
- * already has a container keeps it. */
-static inline int screen_pause_bay_container(const MwuiScreen *screen, int kind, int pause_active, int bay_open)
-{
-    if (kind != SCREEN_CONTAINER_NONE || !pause_active || !bay_open || !screen ||
-        screen->backdrop != BACKDROP_ROCK)
-        return kind;
-    if (screen->pause == PAUSE_CONFIRM ||
-        (screen->pause == PAUSE_PAGE && !(screen->needs & NEEDS_SOLID_BACKDROP)))
-        return SCREEN_CONTAINER_SPLIT_RAIL;
-    return kind;
-}
 
 #define PAUSE_PANEL_ZOOM 1.0f /* the pause panel's text stays at its own compact 1x scale inside the pause box */
 
@@ -104,8 +88,6 @@ static inline const MwuiScreen *screen_find(int owner)
          NEEDS_DPAD_STICK | NEEDS_PAK_QUARTERS, CP, 0},
         {20, "Scenario and arena setup", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {21, "Match options", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {22, "Tabbed options", BACKDROP_ROCK, PAUSE_PAGE,
-         NEEDS_OVERLAY_CHILDREN | NEEDS_SOLID_BACKDROP, CS, 0},
         {23, "Team setup and bot config", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
         {24, "Press any button", BACKDROP_ORIGINAL, PAUSE_NONE,
          NEEDS_TITLE_PRESS | NEEDS_BORDER_CROP, MWUI_CN, 0},

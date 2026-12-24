@@ -39,6 +39,10 @@ int S_MusicTrack(uint32_t track, float gain, bool loop) {
     s_tracks += track == OPT_TRACK_MENU;
     return MOTECH_OK;
 }
+static bool s_paused;
+static const OptRow *s_mirrored;
+bool G_MatchPaused(void) { return s_paused; }
+int G_OptionRowMirror(const OptRow *row) { s_mirrored = row; return MOTECH_OK; }
 static int cheat_is_on(int index) { return s_cheats[index]; }
 static void cheat_set(int index, int on) { s_cheats[index] = on; }
 
@@ -227,6 +231,17 @@ int main(void) {
     Test_Check(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.1") == MOTECH_OK, "music volume lowers");
     Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0}) == MOTECH_OK && s_fades == 1,
                "music at zero fades out");
+
+    /* The same page opens over a paused match: the level is stored and ticks, and the menu track never starts there. */
+    s_paused = true;
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0}) == MOTECH_OK && s_tracks == 1 &&
+                   s_fades == 1 && s_cues == 3 && strcmp(motech_cvar_find(cvars, MOTECH_CVAR_S_MUSICVOLUME)->string, "0"),
+               "music over a paused match changes its level and starts no menu track");
+    s_paused = false;
+    const OptRow *blood_row = row_named(20005, "BLOOD COLOR:", &id);
+    Test_Check(blood_row && G_MenuOptionsAction(20005, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0}) == MOTECH_OK &&
+                   s_mirrored == blood_row,
+               "a turned row reaches the setting of the running match");
 
     /* An unregistered cvar fails fast. */
     const OptRow ghost = {.kind = OPT_ROW_TOGGLE, .caption = {.text = "GHOST"}, .cvar = "no_such_cvar", .labels = k_onoff};

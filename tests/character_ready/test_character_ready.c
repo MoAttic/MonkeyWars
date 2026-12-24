@@ -2,14 +2,18 @@
 /**
  * @file test_character_ready.c
  * @brief Create Match starts through the ready rows: left and right turn the character, accept turns the costume, the last
- * ready row opens the weapon loadout, and the last loadout opens the arena page that leads to the match.
+ * ready row opens the weapon loadout, and the last loadout opens the arena page that leads to the match. The match starts on
+ * the arena the page shows, and the Trials pages open the character page with rows that work.
  */
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "COMMON/CHARACTERSELECTIONROOT.H"
+#include "COMMON/CONTROL.H"
+#include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/PROFILE_FIELDS.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -20,7 +24,9 @@
 #include "motech/status.h"
 #include "test_check.h"
 #include "ui/screens/match_ids.h"
+#include "ui/screens/pak_pages.h"
 #include "ui/screens/select_state.h"
+#include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
 enum { STACK_DEPTH = 8, WEAPON_BASE = 1219, CHARACTERS = 20, PROFILE_COSTUMES = 0x57, HEAP_POISON = 0xA5 };
@@ -31,6 +37,12 @@ void *g_characterSelectionMenu;
 EquipmentScreen *g_equipmentAndResultsScreen;
 s32 g_menuModelFillEnabled;
 f32 g_menuModelFillColor[5];
+LevelGoal g_currentResultMode;
+struct Cup g_scenarioCupProgress;
+
+/** Every level of the game is an arena of one match kind: 0 capture the flag, 1 frag tag, 2 individual, 3 team. */
+enum { ARENAS = 36, CATEGORIES = 4, LEVEL_HOPELESS = 27, ENTRY_HOPELESS = 8 };
+static_assert(sizeof g_scenarioCupProgress.played * 8 >= 40, "the cup has a stage bit for every arena it clears");
 
 static UI_SelectState s_select;
 static MatchState s_match;
@@ -38,6 +50,9 @@ static int s_stack[STACK_DEPTH];
 static int s_depth;
 static int s_blocks;
 static int s_starts;
+static int s_started_level;
+static int s_started_kind;
+static int s_random;
 static int s_poses;
 static int s_posed;
 static uint32_t s_cue;
@@ -183,19 +198,32 @@ void Frontend_PrepareCustomGame(void) {
 }
 
 void Setup_Release(void);
-void Setup_Release(void) {
+
+/** The name of a level as the pack holds it, in small letters here so the page has to raise them. */
+void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity);
+void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity) {
+    (void)world;
+    (void)snprintf(name, (size_t)capacity, "level %d", (int)level);
 }
 
-int Setup_Step(int row, int delta);
-int Setup_Step(int row, int delta) {
-    (void)row;
-    (void)delta;
-    return MOTECH_OK;
+s32 Graphu64_NextRandom(void);
+s32 Graphu64_NextRandom(void) {
+    return s_random++;
+}
+
+void Pak_BeginTrials(void) {
+}
+
+uint8_t IN_PadPresence(void);
+uint8_t IN_PadPresence(void) {
+    return 3;
 }
 
 void Stage_StartConfiguredMatch(void);
 void Stage_StartConfiguredMatch(void) {
     s_starts++;
+    s_started_level = g_selectedLevelId;
+    s_started_kind = g_currentResultMode.kind;
 }
 
 void Frontend_StartQuickmatchPlayers(int humans);
@@ -244,8 +272,17 @@ void Join_RandomizeJoinRequestEntries(s32 count, s32 level) {
 static int act(MwuiActionKind kind, int id, int delta) {
     const MwuiAction action = {.kind = kind, .id = id, .delta = delta};
     const int top = UI_ScreenTop(UI_LAYER_MENU);
-    return top == UI_SELECT_OWNER_CHARACTER || top == UI_SELECT_OWNER_EQUIPMENT ? G_MenuSelectAction(top, &action)
-                                                                                : G_MenuMatchAction(top, &action);
+    switch (top) {
+    case UI_SELECT_OWNER_CHARACTER:
+    case UI_SELECT_OWNER_EQUIPMENT:
+        return G_MenuSelectAction(top, &action);
+    case TRIALS_OWNER_CATALOG:
+    case TRIALS_OWNER_OPTIONS:
+    case TRIALS_OWNER_SUBMENU:
+        return G_MenuTrialsAction(top, &action);
+    default:
+        return G_MenuMatchAction(top, &action);
+    }
 }
 
 /** The character page's entry of a player. */
@@ -254,8 +291,8 @@ static const SelectionScreenPlayer *entry_of(int player) {
     return &((const SelectionScreenState *)g_characterSelectionMenu)->players[player];
 }
 
-/** Opens the character page from the player count page of Create Match with a fresh profile. */
-static void open_characters(int players) {
+/** Empties the screen stack and the match, and gives every player a fresh profile with three characters. */
+static void fresh_game(void) {
     s_depth = 0;
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
@@ -264,6 +301,11 @@ static void open_characters(int players) {
     }
     memset(s_unlocked, 0, sizeof s_unlocked);
     s_unlocked[0] = s_unlocked[5] = s_unlocked[7] = true;
+}
+
+/** Opens the character page from the player count page of Create Match with a fresh profile. */
+static void open_characters(int players) {
+    fresh_game();
     g_gameSettings.controllerMode = 1; /* a trial was played before */
     g_gameSettings.playerSettings[5].enabled = 1; /* a bot of the match before */
     (void)UI_ScreenOpen(MATCH_SCREEN_PLAYERS);
@@ -357,9 +399,102 @@ static void check_match_starts(void) {
                    seats[1].weapons[12] == 0,
                "each player takes the chosen loadout into the match");
 
+    Test_Check(Setup_Prepare() == MOTECH_OK && strcmp(s_match.arena, "GAUNTLET") == 0, "the arena page opens on the cup");
+    for (int i = 0; i < ENTRY_HOPELESS; i++) {
+        Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_ARENA, 1) == MOTECH_OK, "the arena row turns");
+    }
+    Test_Check(strcmp(s_match.arena, "LEVEL 27") == 0, "the arena row names the level in capitals");
+    g_selectedLevelId = 0; /* the stage the main menu sets */
     Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_CONFIRM, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
                "the arena page leads to the match options");
     Test_Check(s_starts == 0 && act(MWUI_ACT_ACTIVATE, MATCH_ROW_START, 0) == MOTECH_OK && s_starts == 1, "the match starts");
+    Test_Check(s_started_level == LEVEL_HOPELESS && s_started_kind == 2, "the match starts on the arena the page showed");
+}
+
+/** Every arena of every category is the stage its match starts on, and entry 0 starts a cup of that category. */
+static void check_every_arena(void) {
+    static const int kinds[CATEGORIES] = {2, 3, 1, 0};
+    bool seen[ARENAS] = {false};
+    int arenas = 0;
+    fresh_game();
+    (void)UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
+    Setup_Release();
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_CONFIRM, 0) == MOTECH_ERR_INVALID && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO,
+               "a page that prepared no arena confirms nothing");
+    Test_Check(Setup_Prepare() == MOTECH_OK, "the arena page prepares its lists");
+    for (int category = 0; category < CATEGORIES; category++) {
+        Test_Check(s_match.category == category && s_match.selection == 0, "a category opens on its cup");
+        Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_CONFIRM, 0) == MOTECH_OK && g_scenarioCupProgress.index == kinds[category] &&
+                       g_scenarioCupProgress.stages == 1 && g_currentResultMode.kind == kinds[category],
+                   "entry 0 starts the cup of its category at its first stage");
+        const int cup_level = g_selectedLevelId;
+        bool cup_level_listed = false;
+        Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "back returns to the arena page");
+        for (int entry = 1; entry < s_match.selection_count; entry++) {
+            char name[32];
+            (void)act(MWUI_ACT_ADJUST, MATCH_ROW_ARENA, 1);
+            g_selectedLevelId = -1;
+            Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_CONFIRM, 0) == MOTECH_OK, "an arena confirms");
+            const int level = g_selectedLevelId;
+            Test_Check(level >= 0 && level < ARENAS && !seen[level], "each entry is an arena of its own");
+            Test_Check(g_currentResultMode.kind == kinds[category] && g_scenarioCupProgress.index == -1,
+                       "an arena plays the match kind of its category and no cup");
+            (void)snprintf(name, sizeof name, "LEVEL %d", level);
+            Test_Check(strcmp(s_match.arena, name) == 0, "the row names the arena the match starts on");
+            seen[level] = true;
+            cup_level_listed = cup_level_listed || level == cup_level;
+            arenas++;
+            (void)act(MWUI_ACT_BACK, 0, 0);
+        }
+        Test_Check(cup_level_listed, "the first stage of a cup is an arena of its category");
+        Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_CATEGORY, 1) == MOTECH_OK, "the category turns");
+    }
+    Test_Check(arenas == ARENAS, "the four categories hold every arena once");
+}
+
+/** The Trials pages open the character page with its state: the rows turn, confirm and lead on, and the play mode stays. */
+static void check_trials_selection(void) {
+    fresh_game();
+    (void)UI_ScreenOpen(TRIALS_OWNER_SUBMENU);
+    Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_TWO_PLAYER, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&
+                   g_gameSettings.controllerMode == 2,
+               "Two Player Trials opens the character page");
+    Test_Check(entry_of(0)->selectionState == 1 && entry_of(1)->selectionState == 1 && entry_of(2)->selectionState == 0,
+               "both players choose and nobody else");
+    Test_Check(act(MWUI_ACT_ADJUST, UI_SELECT_ID_CHARACTER_CHOICE, 1) == MOTECH_OK && entry_of(0)->kind == KEY_SECOND,
+               "the character row turns");
+    (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_READY, 0);
+    (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_READY + 1, 0);
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT, "the ready rows lead to the loadouts");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&
+                   g_gameSettings.controllerMode == 2 && entry_of(1)->selectionState == 1,
+               "back from the loadout stays in the two player trial");
+    (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_READY, 0);
+    (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_READY + 1, 0);
+    (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_CONFIRM, 0);
+    (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_CONFIRM, 0);
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_OPTIONS && s_blocks == 0, "the loadouts lead to the trial options");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&
+                   entry_of(0)->selectionState == 1 && entry_of(1)->selectionState == 1,
+               "back from the trial options opens a character page that works");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 0 && s_blocks == 0, "back leaves the page and releases it");
+
+    fresh_game();
+    g_gameSettings.controllerMode = 1;
+    (void)UI_ScreenOpen(TRIALS_OWNER_CATALOG);
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(0)->selectionState == 1 && entry_of(1)->selectionState == 0,
+               "back from the trial catalog seats the one player of the trial");
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_READY, 0) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_CATALOG && s_blocks == 0,
+               "the ready row leads back to the catalog");
+    Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 6, 0) == MOTECH_OK && g_selectedLevelId == 6 &&
+                   g_currentResultMode.kind == 1,
+               "a trial starts on its level in its own match kind");
+
+    fresh_game();
+    g_gameSettings.controllerMode = 4;
+    Test_Check(G_MenuOpenCharacterSelect() == MOTECH_ERR_INVALID && s_depth == 0 && s_blocks == 0,
+               "a mode that chooses no character opens nothing");
 }
 
 /** Back on the first loadout returns to the character page, and a world without the character refuses the confirm. */
@@ -410,6 +545,8 @@ int main(void) {
     check_character_turns();
     check_ready_confirms();
     check_match_starts();
+    check_every_arena();
+    check_trials_selection();
     check_way_back();
     check_fixed_loadout();
     check_no_selection();

@@ -1,7 +1,7 @@
 /**
  * @module The game side of the pause bay and its two confirmations, and the router entry of the whole pause slice.
  *
- * G_MenuPauseAction receives each solved action of screens 1, 11, 14, 22, 23, 25, 31 and 32 and acts on the game: it
+ * G_MenuPauseAction receives each solved action of screens 1, 11, 14, 23, 25, 31 and 32 and acts on the game: it
  * pauses and resumes the match clock, opens the pages, and releases the match under the pause screens when the player
  * confirms a quit or a skip.
  */
@@ -55,13 +55,8 @@ static void pause_music_gain(float gain) {
     }
 }
 
-/**
- * Shows the pause bay root over the paused match.
- * @return The status of UI_ScreenOpen.
- */
-int G_PauseShowRoot(void) {
-    g_gameSession.clockPaused = 1;
-    return UI_ScreenOpen(PAUSE_SCREEN_ROOT);
+bool G_MatchPaused(void) {
+    return g_gameSession.clockPaused != 0;
 }
 
 /**
@@ -71,7 +66,8 @@ int G_PauseShowRoot(void) {
 int G_PauseOpen(void) {
     pause_music_gain(0.0f);
     Control_SaveControllerSetup();
-    return G_PauseShowRoot();
+    g_gameSession.clockPaused = 1;
+    return UI_ScreenOpen(PAUSE_SCREEN_ROOT);
 }
 
 /** Opens the pause bay when the match asks for its pause menu. */
@@ -210,10 +206,9 @@ int G_PauseRootAction(int owner, const MwuiAction *action) {
         switch (action->id) {
         case PAUSE_ROW_RESUME:
             return pause_resume();
-        case PAUSE_ROW_OPTIONS: {
-            const int closed = UI_ScreenClose(PAUSE_SCREEN_ROOT);
-            return closed != MOTECH_OK ? closed : G_PauseTabOpen();
-        }
+        case PAUSE_ROW_OPTIONS:
+            /* The one Options page of the main menu, over the bay: its Back closes it and shows the bay again. */
+            return UI_ScreenOpen(PAUSE_PAGE_OPTIONS);
         case PAUSE_ROW_SKIP:
             return UI_ScreenOpen(PAUSE_SCREEN_SKIP);
         case PAUSE_ROW_QUIT:
@@ -251,8 +246,6 @@ int G_MenuPauseAction(int owner, const MwuiAction *action) {
         return G_PauseCompactAction(action);
     case PAUSE_SCREEN_MATCH:
         return G_PauseMatchAction(action);
-    case PAUSE_SCREEN_TAB:
-        return G_PauseTabAction(action);
     case PAUSE_SCREEN_RULES:
         return G_PauseRulesAction(action);
     case PAUSE_SCREEN_START:

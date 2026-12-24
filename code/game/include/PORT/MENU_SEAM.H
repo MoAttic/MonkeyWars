@@ -43,6 +43,19 @@ int G_MenuResultsAction(int owner, const MwuiAction *action);
 int G_MenuPakAction(int owner, const MwuiAction *action);
 
 /**
+ * Opens character select for the play mode of the game settings: it seats the players of the mode, creates the selection
+ * state the rows act on and opens the page. No caller opens the page itself, since a page with no state refuses its rows.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a mode that chooses no character, or the refusal of the state or the page.
+ */
+int G_MenuOpenCharacterSelect(void);
+
+/**
+ * Tells whether a match stands paused behind the menu.
+ * @return True from the pause bay until the match resumes or is released.
+ */
+bool G_MatchPaused(void);
+
+/**
  * Notifies game state that a declarative screen opened.
  * @param owner Screen owner identifier.
  */
@@ -55,7 +68,7 @@ void G_MenuOpened(int owner);
 void G_MenuClosed(int owner);
 
 /**
- * Steps the menu state that advances with game time: the title whoosh, the pause tab and the results countdown.
+ * Steps the menu state that advances with game time: the title whoosh and the results countdown.
  * Called once per built cartridge frame, at most thirty times a second, as the cartridge stepped its frontend.
  */
 void G_MenuFrameTick(void);

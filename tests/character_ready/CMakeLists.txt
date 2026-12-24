@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Create Match from the player count to the match start over the real game units: the character page, the loadout page, the
-# arena page and the match options. The screen stack, the audio, the profiles, the world and the heap are faked.
+# arena page with its real arena tables and the match options, and the Trials pages that lead to the character page. The
+# screen stack, the audio, the profiles, the world and the heap are faked.
 cmake_minimum_required(VERSION 3.28)
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(units
@@ -9,6 +10,14 @@ set(units
     "${root}/code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c"
     "${root}/code/game/src/FRONTEND/PLAYERCOUNT/PLAYERCOUNT.c"
     "${root}/code/game/src/FRONTEND/MATCH/MATCH.c"
+    "${root}/code/game/src/FRONTEND/SETUP/SETUP.c"
+    "${root}/code/game/src/FRONTEND/SETUP/CUP.c"
+    "${root}/code/game/src/FRONTEND/RANDOM/RANDOM_REPLACETEXTOCCURRENCES.c"
+    "${root}/code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c"
+    "${root}/code/game/src/DATA/ARENA_CATALOGUE/ARENA_CATALOGUE.c"
+    "${root}/code/game/src/DATA/NATIVE/dispatch.c"
+    "${root}/code/game/src/DATA/NATIVE/frontend.c"
+    "${root}/code/game/src/DATA/NATIVE/resident.c"
     "${root}/code/game/src/FRONTEND/EQUIP/EQUIP.c"
     "${root}/code/game/src/FRONTEND/EQUIP/EQUIP_ACTIVATEEQUIPMENTPANEL.c"
     "${root}/code/game/src/FRONTEND/EQUIP/EQUIP_SELECTION.c"

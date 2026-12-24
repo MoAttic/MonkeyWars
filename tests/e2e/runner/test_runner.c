@@ -417,13 +417,13 @@ static void fake_pause_step(FakePause *g, RunnerScript *s, const RunnerPad pads[
         if (pressed & RUNNER_DD) ++g->row;
         if ((pressed & RUNNER_A) && g->row == 1) g->view.owner = RUNNER_OWNER_NONE;
         if ((pressed & RUNNER_A) && g->row == 2) {
-            g->view.owner = RUNNER_OWNER_TABBED_OPTIONS;
+            g->view.owner = RUNNER_OWNER_OPTIONS;
             g->view.screen_w = 284, g->view.screen_h = 222;
             ++g->opened;
         }
         if ((pressed & RUNNER_A) && g->row == 4) g->view.owner = RUNNER_OWNER_CONFIRM;
         break;
-    case RUNNER_OWNER_TABBED_OPTIONS:
+    case RUNNER_OWNER_OPTIONS:
         if (pressed & RUNNER_B) {
             g->view.owner = RUNNER_OWNER_PAUSE_ROOT, g->row = 1;
             if (!g->leaks) g->view.screen_w = 480, g->view.screen_h = 360;
@@ -463,9 +463,9 @@ static void test_pause_screen_size(void)
     /* The pause pictures are timed: a window opens while the Pause Menu holds. */
     CHECK(measured_polls > 0 && measured_owner == RUNNER_OWNER_PAUSE_ROOT, "pause measured %d polls under owner %d",
           measured_polls, measured_owner);
-    CHECK(sound.opened == 1 && runner_script_visited(&script, RUNNER_OWNER_TABBED_OPTIONS) &&
+    CHECK(sound.opened == 1 && runner_script_visited(&script, RUNNER_OWNER_OPTIONS) &&
               runner_script_visited(&script, RUNNER_OWNER_CONFIRM),
-          "tabbed options opened %d", sound.opened);
+          "options opened %d", sound.opened);
     CHECK(script.marked_w == 480 && script.marked_h == 360, "marked %dx%d", script.marked_w, script.marked_h);
 
     /* A game that leaves the small mode behind fails on the Pause Menu it returns to, and the failure names both sizes. */
@@ -477,7 +477,7 @@ static void test_pause_screen_size(void)
     }
     CHECK(script.status == RUNNER_FAILED && leaky.opened == 1, "a leaked mode fails the scenario");
     CHECK(strstr(script.failure, "284x222") && strstr(script.failure, "480x360") &&
-              strstr(script.failure, "after its tabbed options"),
+              strstr(script.failure, "after its options"),
           "leak failure: %s", script.failure);
     CHECK(leaky.view.owner == RUNNER_OWNER_PAUSE_ROOT, "it fails on the Pause Menu, owner %d", leaky.view.owner);
 
@@ -485,7 +485,7 @@ static void test_pause_screen_size(void)
     int marks = 0, sames = 0, after_tabs = 0, tabs_seen = 0;
     for (size_t k = 0; k < runner_scenario_steps(pause); ++k) {
         const RunnerStep *st = &pause->steps[k];
-        tabs_seen += st->kind == RUNNER_STEP_OWNER && st->arg == RUNNER_OWNER_TABBED_OPTIONS;
+        tabs_seen += st->kind == RUNNER_STEP_OWNER && st->arg == RUNNER_OWNER_OPTIONS;
         marks += st->kind == RUNNER_STEP_SCREEN_MARK && !tabs_seen;
         sames += st->kind == RUNNER_STEP_SCREEN_SAME;
         after_tabs += st->kind == RUNNER_STEP_SCREEN_SAME && tabs_seen;

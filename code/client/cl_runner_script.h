@@ -24,6 +24,7 @@ typedef struct {
     /* The match the game last said it seated (Runner_NoteMatch), whoever asked for it. */
     int seated_known, seated_humans, seated_bots, seated_level, seated_kind;
     unsigned boss_kinds;    /* bit (kind - RUNNER_BOSS_KIND_FIRST) for each stage opponent kind 12 to 15 the match placed */
+    const RunnerArms *arms; /* what each seat's pinned weapon did in the running weapon check, RUNNER_SEATS of them, or NULL */
 } RunnerView;
 
 typedef enum { RUNNER_RUNNING, RUNNER_PASSED, RUNNER_FAILED } RunnerStatus;
@@ -47,6 +48,9 @@ typedef struct {
     const char *console_text;
     int marked_w, marked_h;                /* the screen size a SCREEN_MARK step remembered */
     int measuring;
+    int arms_condition;                    /* RUNNER_ARMS_* of the running weapon check, RUNNER_ARMS_NONE for none */
+    int arms_restart;                      /* raised to count a weapon check from here, cleared by the taker */
+    int arms_repeats;                      /* times the running pass of a weapon check began again */
     RunnerView last;
     char failure[512];
     RunnerTraceEntry trace[RUNNER_TRACE_MAX];

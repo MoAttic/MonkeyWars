@@ -197,7 +197,7 @@ static inline s32 can_fire(SharedPlayer *player) {
     if (g_gameSettings.controllerMode != 1) {
         return 1;
     }
-    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[player->playerIndex * 400], player->selectedWeapon);
+    ammo = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[player->playerIndex], player->selectedWeapon);
     if (ammo == 0) {
         G_SoundFlat(3405);
         if (((uintptr_t)(player->view))!= 0) {

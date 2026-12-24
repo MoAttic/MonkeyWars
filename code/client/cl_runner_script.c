@@ -200,6 +200,66 @@ static int plays(const RunnerStep *step, int pad)
     return (mask >> pad) & 1u;
 }
 
+/* What is wrong with a pinned weapon after a pass over one of its modes, or NULL. */
+static const char *arms_fault(const RunnerArms *seat, unsigned needs, int condition, int alternate)
+{
+    if (!seat->seated || !seat->held) return "never held its weapon";
+    if (condition == RUNNER_ARMS_LOCKED && seat->unlocked) return "has its alternate mode unlocked";
+    if (!alternate) {
+        if (condition == RUNNER_ARMS_EMPTY && (needs & RUNNER_PRIMARY_AMMO))
+            return seat->primary || seat->alternate ? "fired with no ammunition" : NULL;
+        /* The spawns decide whether an opponent stands in its sight, so it may fire or wait. */
+        if (!seat->primary) return needs & RUNNER_PRIMARY_TARGET ? NULL : "did not fire";
+        return (needs & RUNNER_PRIMARY_AMMO) && !seat->spent ? "fired without spending ammunition" : NULL;
+    }
+    if (!(needs & RUNNER_ALTERNATE)) return seat->alternate ? "entered a mode it does not have" : NULL;
+    if (condition == RUNNER_ARMS_LOCKED) return seat->alternate ? "entered its locked alternate mode" : NULL;
+    if (condition == RUNNER_ARMS_SHORT && (needs & RUNNER_ALTERNATE_AMMO))
+        return seat->alternate ? "entered its alternate mode one round short" : NULL;
+    return seat->alternate ? NULL : "never entered its alternate mode";
+}
+
+/* Whether every player of the match has had its pinned weapon raised and idle since the pads came to rest. */
+static int arms_ready(const RunnerScript *script, const RunnerView *view)
+{
+    for (int seat = 0; seat < script->scenario->match.humans && seat < RUNNER_SEATS; ++seat)
+        if (!view->arms || !view->arms[seat].ready) return 0;
+    return 1;
+}
+
+/* Fails the script on the first seat whose weapon broke the rules of the check. Answers 0 when the script stays. */
+static int arms_check(RunnerScript *script, const RunnerStep *step, const RunnerView *view)
+{
+    const RunnerMatch *match = &script->scenario->match;
+    int down = 0;
+    for (int seat = 0; view->arms && seat < match->humans && seat < RUNNER_SEATS; ++seat) down += view->arms[seat].down;
+    if (down) {
+        /* A player who was shot could not work its weapon, so neither a shot nor a refusal counts: run the pass again. */
+        if (++script->arms_repeats > RUNNER_ARMS_REPEATS) {
+            fail(script, step, view, "a player was shot down in every try,");
+            return 0;
+        }
+        while (script->scenario->steps[script->step].kind != RUNNER_STEP_ARMS) --script->step;
+        script->step_poll = 0;
+        return 0;
+    }
+    script->arms_repeats = 0;
+    for (int seat = 0; seat < match->humans && seat < RUNNER_SEATS; ++seat) {
+        const int weapon = match->loadouts[seat];
+        const char *fault = !view->arms ? "is not reported by the game"
+                                        : arms_fault(&view->arms[seat], runner_weapon_needs(weapon),
+                                                     script->arms_condition, step->kind == RUNNER_STEP_ARMS_ALTERNATE);
+        if (fault) {
+            const char *name = runner_weapon_name(weapon);
+            char why[160];
+            snprintf(why, sizeof why, "seat %d with weapon %d %s %s,", seat, weapon, name ? name : "?", fault);
+            fail(script, step, view, why);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
 {
     memset(pads, 0, sizeof(RunnerPad) * RUNNER_PADS);
@@ -223,6 +283,26 @@ void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad 
             continue;
         case RUNNER_STEP_END_ROUND:
             script->round_end_requested = step->arg;
+            next(script);
+            continue;
+        case RUNNER_STEP_ARMS:
+            script->arms_condition = step->arg;
+            if (step->arg == RUNNER_ARMS_NONE) {
+                next(script);
+                continue;
+            }
+            if (script->step_poll == 0) script->arms_restart = 1;
+            ++script->step_poll;
+            if (script->step_poll <= RUNNER_ARMS_SETTLE || !arms_ready(script, view)) {
+                if (script->step_poll > step->polls) fail(script, step, view, "a pinned weapon was never ready,");
+                return;
+            }
+            script->arms_restart = 1;
+            next(script);
+            return;
+        case RUNNER_STEP_ARMS_PRIMARY:
+        case RUNNER_STEP_ARMS_ALTERNATE:
+            if (!arms_check(script, step, view)) return;
             next(script);
             continue;
         case RUNNER_STEP_ADVANCE:

@@ -608,13 +608,74 @@ static void build_permutations(void)
     }
 }
 
+/* ---- the weapon check: every weapon fires both modes, supplied, empty, one round short and locked. Fire is Z and weapon
+ * mode is B. A mode is a toggle, a wind up, a held shot or a marker by weapon, so the alternate pass taps the mode and
+ * fires, taps it back, then holds it alone and with fire. */
+#define ARMS(condition, note) {RUNNER_STEP_ARMS, ALL, 0, condition, LOAD, note}
+#define HOLD(button, polls, note) {RUNNER_STEP_PRESS, ALL, button, 30, polls, note}
+#define PRIMARY_PASS(condition, note)                                                                             \
+    ARMS(condition, note),                                                                                       \
+    HOLD(RUNNER_Z, 150, "hold fire"),                                                                            \
+    {RUNNER_STEP_ARMS_PRIMARY, ALL, 0, 0, 0, note}
+#define ALTERNATE_PASS(condition, note)                                                                           \
+    ARMS(condition, note),                                                                                       \
+    HOLD(RUNNER_B, 6, "weapon mode"),                                                                            \
+    HOLD(RUNNER_Z, 90, "fire in the mode"),                                                                      \
+    HOLD(RUNNER_B, 6, "weapon mode back"),                                                                       \
+    HOLD(RUNNER_B, 90, "hold weapon mode"),                                                                      \
+    HOLD(RUNNER_B | RUNNER_Z, 60, "hold weapon mode and fire"),                                                  \
+    {RUNNER_STEP_ARMS_ALTERNATE, ALL, 0, 0, 0, note}
+static const RunnerStep arms_steps[] = {
+    TO_MAIN_MENU,
+    START_QUICKMATCH("Quickmatch match"),
+    PRIMARY_PASS(RUNNER_ARMS_SUPPLIED, "primary fire with ammunition"),
+    PRIMARY_PASS(RUNNER_ARMS_EMPTY, "primary fire with no ammunition"),
+    ALTERNATE_PASS(RUNNER_ARMS_SUPPLIED, "alternate fire, unlocked and supplied"),
+    ALTERNATE_PASS(RUNNER_ARMS_SHORT, "alternate fire one round short"),
+    ALTERNATE_PASS(RUNNER_ARMS_LOCKED, "alternate fire while locked"),
+    ARMS(RUNNER_ARMS_NONE, "the check ends"),
+    MATCH_ON("the match goes on"),
+    END,
+};
+static RunnerScenario arms[RUNNER_ARMS_SCENARIOS];
+static char arms_text[RUNNER_ARMS_SCENARIOS][3][PERM_TEXT];
+static int arms_built;
+
+static void build_arms(void)
+{
+    if (arms_built) return;
+    arms_built = 1;
+    for (int i = 0; i < RUNNER_ARMS_SCENARIOS; ++i) {
+        const int first = i * RUNNER_SEATS;
+        const int last = first + RUNNER_SEATS <= RUNNER_WEAPONS ? first + RUNNER_SEATS - 1 : RUNNER_WEAPONS - 1;
+        char(*t)[PERM_TEXT] = arms_text[i];
+        snprintf(t[0], PERM_TEXT, "weapon-fire-%d-%d", first, last);
+        snprintf(t[1], PERM_TEXT, "Weapon Fire of Weapons %d to %d", first, last);
+        snprintf(t[2], PERM_TEXT, "4 players on HOPELESS, both modes of weapons %d to %d in every condition", first, last);
+        RunnerScenario *s = &arms[i];
+        s->id = t[0];
+        s->name = t[1];
+        s->title = t[2];
+        s->suite = RUNNER_SUITE_GAMEPLAY;
+        s->speed = 0;
+        s->gated = 0;
+        s->priority = 2;
+        s->match = (RunnerMatch)QUICK(4, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(0, 3, 8, 5));
+        for (int seat = 0; seat < RUNNER_SEATS; ++seat) s->match.loadouts[seat] = (first + seat) % RUNNER_WEAPONS;
+        s->steps = arms_steps;
+        s->covers = "primary and alternate fire of four weapons, supplied, empty, one round short and locked";
+    }
+}
+
 #define BASE_COUNT (sizeof scenarios / sizeof scenarios[0])
-size_t runner_scenario_count(void) { return BASE_COUNT + PERM_TOTAL; }
+size_t runner_scenario_count(void) { return BASE_COUNT + PERM_TOTAL + RUNNER_ARMS_SCENARIOS; }
 const RunnerScenario *runner_scenario(size_t index)
 {
     build_permutations();
+    build_arms();
     if (index < BASE_COUNT) return &scenarios[index];
-    return index < runner_scenario_count() ? &perm[index - BASE_COUNT] : NULL;
+    if (index < BASE_COUNT + PERM_TOTAL) return &perm[index - BASE_COUNT];
+    return index < runner_scenario_count() ? &arms[index - BASE_COUNT - PERM_TOTAL] : NULL;
 }
 const RunnerScenario *runner_scenario_find(const char *id)
 {
@@ -642,6 +703,24 @@ const char *runner_weapon_name(int weapon)
 int runner_weapon_find(const char *text)
 {
     return Com_MatchWeaponFind(text);
+}
+
+unsigned runner_weapon_needs(int weapon)
+{
+    enum { BOTH = RUNNER_PRIMARY_AMMO | RUNNER_ALTERNATE | RUNNER_ALTERNATE_AMMO };
+    static const uint8_t needs[RUNNER_WEAPONS] = {
+        RUNNER_ALTERNATE, /* Warhammer: a charged swing */
+        BOTH, BOTH, BOTH, BOTH, BOTH,
+        BOTH, /* Minigun: its shield draws on energy rounds */
+        BOTH, BOTH, BOTH, BOTH,
+        RUNNER_PRIMARY_AMMO | RUNNER_ALTERNATE, /* Scorpion: its marker is free */
+        RUNNER_PRIMARY_AMMO,                    /* Napalm Gel: weapon mode sets off its gel, which is no mode */
+        BOTH, BOTH, BOTH,
+        RUNNER_ALTERNATE, RUNNER_ALTERNATE, /* Raptor Claw and Mite Bite */
+        RUNNER_PRIMARY_AMMO | RUNNER_PRIMARY_TARGET, /* Cerebral Bore */
+        RUNNER_PRIMARY_AMMO, RUNNER_PRIMARY_AMMO, RUNNER_PRIMARY_AMMO,
+    };
+    return weapon >= 0 && weapon < RUNNER_WEAPONS ? needs[weapon] : 0;
 }
 
 static void seed_fail(char *err, size_t size, const char *what, const char *value)

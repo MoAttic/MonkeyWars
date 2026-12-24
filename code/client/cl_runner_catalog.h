@@ -114,6 +114,11 @@ typedef enum {
     RUNNER_STEP_SEATED,    /* wait until the game says it seated a match (at most polls), then require that match to be the
                                scenario's (level, humans, bots, and the mode of a Quickmatch match) or fail naming both */
     RUNNER_STEP_BOSS,      /* wait until the running match placed a stage opponent of kind arg (12 to 15), at most polls */
+    RUNNER_STEP_ARMS,      /* start a weapon check in condition arg (RUNNER_ARMS_*): neutral pads while the last shot ends, until
+                               every pinned weapon was ready once, at most polls, then the counts start. RUNNER_ARMS_NONE ends the
+                               check */
+    RUNNER_STEP_ARMS_PRIMARY,   /* require of every seat what the primary mode of its weapon does in the check's condition */
+    RUNNER_STEP_ARMS_ALTERNATE, /* the same of its alternate mode */
 } RunnerStepKind;
 
 typedef struct {
@@ -163,6 +168,21 @@ int runner_demo_character(int index); /* the cartridge's demo character list, in
 enum { RUNNER_WEAPONS = 22 };
 const char *runner_weapon_name(int weapon);
 int runner_weapon_find(const char *text);
+/* What the modes of a weapon need, for the weapon check. */
+enum {
+    RUNNER_PRIMARY_AMMO = 1,    /* the primary mode spends ammunition */
+    RUNNER_PRIMARY_TARGET = 2,  /* the primary mode waits for a locked target, which a check may or may not offer */
+    RUNNER_ALTERNATE = 4,       /* the weapon has an alternate mode, which a one player trial locks until it is unlocked */
+    RUNNER_ALTERNATE_AMMO = 8,  /* the alternate mode needs ammunition */
+};
+/* The needs of a weapon id, 0 outside 0..21. */
+unsigned runner_weapon_needs(int weapon);
+/* The polls a weapon check rests at least, so shots in the air land before the next pass counts. */
+enum { RUNNER_ARMS_SETTLE = 90 };
+/* The times a pass of the weapon check begins again after a player was shot down in it. */
+enum { RUNNER_ARMS_REPEATS = 5 };
+/* The scenarios of the weapon check: four seats on one arena, each with the next weapon id, so every weapon is held once. */
+enum { RUNNER_ARMS_SCENARIOS = (RUNNER_WEAPONS + RUNNER_SEATS - 1) / RUNNER_SEATS };
 /* The seed options, shared by every command line flag that seeds a match (--runner-bots, --runner-arena,
  * --runner-characters, --runner-loadouts, --runner-viewports): each parses its value into the match. Lists are
  * comma separated, one entry per seat, and an entry of "-" or "random" keeps the cartridge's own pick. The arena is a

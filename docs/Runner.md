@@ -40,6 +40,8 @@ Other commands:
 - The run logs every change of the game's screen size. Scenario `pause-4p` uses `mark` and `same` to catch a video
   mode that leaks past the tabbed options.
 - `--runner-speed 0` runs a scenario unpaced, as fast as the host runs it.
+- `weapon-fire-0-3` to `weapon-fire-20-21` give four players one weapon id each and fire both modes supplied, empty, one
+  round short and locked. A weapon that breaks its rules fails the run by name. Run them with `ctest -L e2e_weapon_fire`.
 
 ## Random seed
 

@@ -31,6 +31,10 @@ foreach(level IN LISTS runner_level_slugs)
     endforeach()
 endforeach()
 
+# The weapon check: four weapon ids a run, all 22 of them. test_runner fails when this list and the catalog differ.
+set(runner_weapon_fire_scenarios
+    weapon-fire-0-3 weapon-fire-4-7 weapon-fire-8-11 weapon-fire-12-15 weapon-fire-16-19 weapon-fire-20-21)
+
 # The e2e suite for the runner build: cmake/test_discovery.cmake adds it once every game target exists, and it has nothing
 # to run in a build with no monkeywars_runner. Fast loop with no full gate:
 #   ninja -C <build> monkeywars_runner      incremental build of the runner variant only
@@ -56,7 +60,7 @@ find_package(Threads REQUIRED)
 target_link_libraries(test_runner PRIVATE motech_core Threads::Threads)
 rw_warnings(test_runner)
 add_test(NAME runner_catalog COMMAND test_runner "${runner_floors}" ${runner_default_scenarios}
-    --permutations ${runner_permutation_scenarios})
+    --weapon-fire ${runner_weapon_fire_scenarios} --permutations ${runner_permutation_scenarios})
 set_tests_properties(runner_catalog PROPERTIES LABELS unit TIMEOUT 10)
 add_test(NAME ci_runner_parallel COMMAND sh "${PROJECT_SOURCE_DIR}/ci/runner/test_run_parallel_scenarios.sh")
 set_tests_properties(ci_runner_parallel PROPERTIES LABELS unit TIMEOUT 30)
@@ -90,6 +94,16 @@ if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
             --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user")
         set_tests_properties(permutation_${scenario} PROPERTIES LABELS "runner;permutation" RUN_SERIAL ON TIMEOUT 120
             ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED runner_work)
+    endforeach()
+    # Every weapon in the hands of four players on a real arena: both modes supplied, empty, one round short and locked.
+    foreach(scenario IN LISTS runner_weapon_fire_scenarios)
+        add_test(NAME runner_${scenario} COMMAND monkeywars_runner --runner ${scenario}
+            --runner-report "${runner_work}/${scenario}.json"
+            --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user" # a small picture: the check reads no pixels
+            +set r_windowWidth 320 +set r_windowHeight 240)
+        set_tests_properties(runner_${scenario} PROPERTIES LABELS "runner;image;e2e_weapon_fire" RUN_SERIAL ON TIMEOUT 900
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED runner_work)
+        list(APPEND runner_runs runner_${scenario})
     endforeach()
     # What the game reached and drew at every tick to retrace 600, twice, against the recorded golden (frame-oracle.txt).
     add_test(NAME runner_frame_oracle COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_frame_oracle.sh"
@@ -135,7 +149,7 @@ if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
         list(APPEND runner_runs ${name})
     endforeach()
     # One target per slice: build only the runner variant, then run just that slice.
-    foreach(slice menus gameplay aspect resolution)
+    foreach(slice menus gameplay aspect resolution weapon_fire)
         add_custom_target(e2e-${slice}
             COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${PROJECT_BINARY_DIR}" -L e2e_${slice} --output-on-failure
             DEPENDS monkeywars_runner USES_TERMINAL)

@@ -49,6 +49,7 @@ static struct {
     unsigned boss_kinds;
     int boss_control[RUNNER_BOSS_KINDS], boss_shield[RUNNER_BOSS_KINDS], boss_count[RUNNER_BOSS_KINDS];
     int match_was_running, match_level;
+    RunnerArms arms[RUNNER_SEATS]; /* what the pinned weapons did in the running weapon check */
     /* The renderer's diagnostics (cl_runner_render.h) summed over the measured window, and the game frames at both ends of it. */
     RunnerRenderTotals render_totals;
     int window_began, window_ended;
@@ -429,6 +430,32 @@ static void print_match_rng(void) {
     fprintf(stderr, "rng: step %d %s\n", RNG_REPORT_STEP, hex);
 }
 
+/* Runs the script's weapon check on the game for this tick. A script that ended, or a match that did, ends the check. */
+static void check_arms(RunnerScript *script, int match)
+{
+    const int runs = match && script->status == RUNNER_RUNNING;
+    Weapon_CheckArms(runs ? script->arms_condition : RUNNER_ARMS_NONE, script->arms_restart, run.arms);
+    script->arms_restart = 0;
+}
+
+/* Logs what every seat of the match did in a pass of the weapon check the script just left or failed on. */
+static void print_arms(const RunnerScript *script, size_t left)
+{
+    const size_t end = script->step + (script->status == RUNNER_FAILED);
+    if (script->step < left)
+        fprintf(stderr, "runner: a player was shot down, again: %s\n", script->scenario->steps[script->step].note);
+    for (; left < end; ++left) {
+        const RunnerStep *step = &script->scenario->steps[left];
+        if (step->kind != RUNNER_STEP_ARMS_PRIMARY && step->kind != RUNNER_STEP_ARMS_ALTERNATE) continue;
+        for (int seat = 0; seat < RUNNER_SEATS; ++seat) {
+            const RunnerArms *a = &run.arms[seat];
+            const char *name = runner_weapon_name(script->scenario->match.loadouts[seat]);
+            fprintf(stderr, "runner: %s: seat %d %s held %d, primary %d, alternate %d, spent %d\n", step->note, seat,
+                    name ? name : "?", a->held, a->primary, a->alternate, a->spent);
+        }
+    }
+}
+
 /**
  * Once per simulation tick: runs the script against what the game shows and presses the scripted pads through the map.
  */
@@ -436,7 +463,7 @@ void RageRunner_Poll(void)
 {
     if (!run.scenario) return;
     {
-        RunnerView view = {RUNNER_OWNER_NONE, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
+        RunnerView view = {RUNNER_OWNER_NONE, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, NULL};
         /* The highest open notice or menu screen is the owner. The game says whether a match is in play and on which
          * level. The HUD layer holds the title backdrop between matches, so it cannot say. */
         const int notice = UI_ScreenTop(UI_LAYER_NOTICE);
@@ -467,7 +494,11 @@ void RageRunner_Poll(void)
             if (view.screen_w != run.script.last.screen_w || view.screen_h != run.script.last.screen_h)
                 fprintf(stderr, "runner: the game's screen is %dx%d at poll %ld, owner %d\n", view.screen_w,
                         view.screen_h, run.script.poll, view.owner);
+            view.arms = run.arms;
+            const size_t step = run.script.step;
             runner_script_poll(&run.script, &view, run.pads);
+            print_arms(&run.script, step);
+            check_arms(&run.script, view.match);
             if (run.script.console_requested) {
                 run.script.console_requested = 0;
                 if (run.script.console_text) enqueue_console_line(run.script.console_text);

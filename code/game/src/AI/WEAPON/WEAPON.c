@@ -347,8 +347,8 @@ void Weapon_ResetControllerAndSpin(LevelActor *actor, struct Dest *fireState) {
 }
 
 s32 Weapon_IsTriggerReleasedOrBlocked(LevelActor *actor, void *unusedFireState, SharedPlayer *actorView) {
-    s32 wasActionReady;
-    void *owner;
+    s32 wasFireRequested;
+    AiController *control;
 
     {
         f32 field = actorView->jumpCooldown;
@@ -357,11 +357,11 @@ s32 Weapon_IsTriggerReleasedOrBlocked(LevelActor *actor, void *unusedFireState, 
         }
     }
     if ((actor->flags & 0x300000) && (actorView->computerControlled != 0)) {
-        owner = ((void *)(actorView->aiController));
+        control = actorView->aiController;
 #line 337
-        wasActionReady = ((LevelActor *)owner)->behavior.actionReady;
-        ((LevelActor *)owner)->behavior.actionReady = 0;
-        return wasActionReady == 0;
+        wasFireRequested = control->fireRequested;
+        control->fireRequested = 0;
+        return wasFireRequested == 0;
     }
     if (actorView->inputFlags & 0x2000) {
         if (actorView->locked != 0) {

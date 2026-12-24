@@ -290,7 +290,7 @@ static void test_script(void)
     };
     RunnerScenario advance = *results;
     advance.steps = advance_steps;
-    RunnerView prompt = {RUNNER_OWNER_CHOICE, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
+    RunnerView prompt = {RUNNER_OWNER_CHOICE, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, NULL};
     unsigned held = 0;
     int taps = 0, after = 0;
     runner_script_begin(&script, &advance);
@@ -336,7 +336,7 @@ static void test_script(void)
     };
     RunnerScenario level = *results;
     level.steps = level_steps;
-    RunnerView playing = {RUNNER_OWNER_NONE, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    RunnerView playing = {RUNNER_OWNER_NONE, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, NULL};
     runner_script_begin(&script, &level);
     for (int i = 0; i < 10; ++i) runner_script_poll(&script, &playing, pads);
     CHECK(script.status == RUNNER_RUNNING, "another level waits");
@@ -408,7 +408,7 @@ static void fake_pause_step(FakePause *g, RunnerScript *s, const RunnerPad pads[
             s->match_requested = 0;
             g->view.owner = RUNNER_OWNER_OPTIONS_TRANSITION;
         } else if (g->view.owner == RUNNER_OWNER_OPTIONS_TRANSITION && (pressed & RUNNER_A)) {
-            g->view = (RunnerView){RUNNER_OWNER_NONE, 1, 3, 480, 360, 0, 0, 0, 0, 0, 0};
+            g->view = (RunnerView){RUNNER_OWNER_NONE, 1, 3, 480, 360, 0, 0, 0, 0, 0, 0, NULL};
         }
         return;
     }
@@ -504,7 +504,7 @@ static void test_pause_screen_size(void)
     };
     RunnerScenario late = *pause;
     late.steps = late_steps;
-    RunnerView view = {RUNNER_OWNER_PAUSE_ROOT, 1, 3, 480, 360, 0, 0, 0, 0, 0, 0};
+    RunnerView view = {RUNNER_OWNER_PAUSE_ROOT, 1, 3, 480, 360, 0, 0, 0, 0, 0, 0, NULL};
     runner_script_begin(&script, &late);
     for (int i = 0; i < 100 && script.status == RUNNER_RUNNING; ++i) {
         view.screen_w = i >= 2 && i < 25 ? 284 : 480;
@@ -537,7 +537,7 @@ static void test_boss_step(void)
     RunnerScript script;
     RunnerPad pads[RUNNER_PADS];
     /* Another kind, or the right kind with no match running, does not reach it. */
-    RunnerView view = {RUNNER_OWNER_NONE, 1, 4, 0, 0, 0, 0, 0, 0, 0, 1u << (RUNNER_BOSS_MANTID - RUNNER_BOSS_KIND_FIRST)};
+    RunnerView view = {RUNNER_OWNER_NONE, 1, 4, 0, 0, 0, 0, 0, 0, 0, 1u << (RUNNER_BOSS_MANTID - RUNNER_BOSS_KIND_FIRST), NULL};
     runner_script_begin(&script, &scenario);
     for (int i = 0; i < 10; ++i) runner_script_poll(&script, &view, pads);
     CHECK(script.status == RUNNER_RUNNING, "another kind waits");
@@ -869,7 +869,7 @@ static void test_console_steps(void)
     scenario.steps = steps;
     RunnerScript script;
     RunnerPad pads[RUNNER_PADS];
-    RunnerView view = {RUNNER_OWNER_MAIN_MENU, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
+    RunnerView view = {RUNNER_OWNER_MAIN_MENU, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, NULL};
     runner_script_begin(&script, &scenario);
     runner_script_poll(&script, &view, pads);
     CHECK(script.console_requested && !strcmp(script.console_text, "mode fragtag") && script.step == 0,
@@ -911,7 +911,7 @@ static void test_console_steps(void)
     /* No match ever seated is a timeout naming it. */
     runner_script_begin(&script, &scenario);
     script.step = 2;
-    RunnerView none = {RUNNER_OWNER_MAIN_MENU, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
+    RunnerView none = {RUNNER_OWNER_MAIN_MENU, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, NULL};
     for (int i = 0; i < 100 && script.status == RUNNER_RUNNING; ++i) runner_script_poll(&script, &none, pads);
     CHECK(script.status == RUNNER_FAILED && strstr(script.failure, "seated no match"), "never seated: %s", script.failure);
     /* A line nobody takes is a failure, not a hang. */
@@ -923,6 +923,123 @@ static void test_console_steps(void)
     RunnerStep words[4];
     CHECK(runner_steps_parse("owner=3 seated", words, 4, &bad) == 2 && words[1].kind == RUNNER_STEP_SEATED,
           "the seated word parses");
+}
+
+/* What the pinned weapons of a well behaved game do in one pass. */
+static void fake_arms(RunnerArms arms[RUNNER_SEATS], const RunnerMatch *match, int condition, int alternate)
+{
+    for (int seat = 0; seat < RUNNER_SEATS; ++seat) {
+        const unsigned needs = runner_weapon_needs(match->loadouts[seat]);
+        const int dry = condition == RUNNER_ARMS_EMPTY && (needs & RUNNER_PRIMARY_AMMO);
+        const int refused = condition == RUNNER_ARMS_LOCKED || !(needs & RUNNER_ALTERNATE) ||
+                            (condition == RUNNER_ARMS_SHORT && (needs & RUNNER_ALTERNATE_AMMO));
+        arms[seat] = (RunnerArms){.seated = 1, .ready = 1, .held = 100};
+        if (alternate) {
+            arms[seat].alternate = refused ? 0 : 20;
+        } else if (!dry && !(needs & RUNNER_PRIMARY_TARGET)) {
+            arms[seat].primary = 20;
+            arms[seat].spent = needs & RUNNER_PRIMARY_AMMO ? 3 : 0;
+        }
+    }
+}
+
+/* Plays the weapon check of a scenario against a fake game. In the pass break_at, the seat does what broken says. */
+static int play_arms(const RunnerScenario *s, int break_at, int seat, const RunnerArms *broken, RunnerScript *script)
+{
+    RunnerPad pads[RUNNER_PADS];
+    RunnerArms arms[RUNNER_SEATS] = {{0}};
+    RunnerView view = {RUNNER_OWNER_MAIN_MENU, 0, 27, 0, 0, 0, 0, 0, 0, 0, 0, arms};
+    int passes = 0, restarts = 0, last = -1;
+    runner_script_begin(script, s);
+    for (int i = 0; i < 100000 && script->status == RUNNER_RUNNING; ++i) {
+        size_t check = script->step;
+        while (s->steps[check].kind != RUNNER_STEP_END && s->steps[check].kind != RUNNER_STEP_ARMS_PRIMARY &&
+               s->steps[check].kind != RUNNER_STEP_ARMS_ALTERNATE)
+            ++check;
+        fake_arms(arms, &s->match, script->arms_condition, s->steps[check].kind == RUNNER_STEP_ARMS_ALTERNATE);
+        if (broken && passes == break_at + 1) arms[seat] = *broken;
+        runner_script_poll(script, &view, pads);
+        if (script->match_requested) script->match_requested = 0, view.owner = RUNNER_OWNER_OPTIONS_TRANSITION;
+        if (view.owner == RUNNER_OWNER_OPTIONS_TRANSITION && (pads[0].buttons & RUNNER_A))
+            view.owner = RUNNER_OWNER_NONE, view.match = 1;
+        if (script->arms_restart) {
+            script->arms_restart = 0;
+            if (++restarts % 2 == 1) ++passes;
+            CHECK(!pads[0].buttons, "the pads rest while the last shot ends");
+        }
+        if (script->arms_condition != last) last = script->arms_condition;
+    }
+    const int again = broken && broken->down;
+    CHECK(script->status != RUNNER_PASSED || (passes == 5 + again && last == RUNNER_ARMS_NONE),
+          "%d passes, condition %d at the end", passes, last);
+    return script->status == RUNNER_PASSED;
+}
+
+/* The weapon check holds every weapon once, passes a game that keeps the rules and names the weapon that breaks one. */
+static void test_weapon_fire(int argc, char **ids)
+{
+    unsigned held = 0;
+    RunnerScript script;
+    CHECK(argc == RUNNER_ARMS_SCENARIOS, "CMake lists %d weapon checks, the catalog has %d", argc, RUNNER_ARMS_SCENARIOS);
+    for (int i = 0; i < argc; ++i) {
+        const RunnerScenario *s = runner_scenario_find(ids[i]);
+        CHECK(s != NULL, "weapon check %s is in the catalog", ids[i]);
+        if (!s) continue;
+        CHECK(s->match.humans == RUNNER_SEATS && !s->gated && s->priority == 2, "%s seats four players", ids[i]);
+        for (int seat = 0; seat < RUNNER_SEATS; ++seat) held |= 1u << s->match.loadouts[seat];
+        CHECK(play_arms(s, -1, 0, NULL, &script), "%s: %s", ids[i], script.failure);
+    }
+    CHECK(held == (1u << RUNNER_WEAPONS) - 1, "every weapon is held, 0x%x", held);
+    CHECK(!runner_weapon_needs(-1) && !runner_weapon_needs(RUNNER_WEAPONS), "no needs outside the weapons");
+
+    /* Seat 1 of the first check holds the razor wind, which spends ammunition in both modes. */
+    static const struct {
+        int pass;
+        RunnerArms arms;
+        const char *failure;
+    } faults[] = {
+        {0, {1, 1, 100, 0, 0, 0, 0, 0}, "did not fire"},
+        {0, {1, 1, 100, 9, 0, 0, 0, 0}, "without spending ammunition"},
+        {0, {1, 1, 0, 0, 0, 0, 0, 0}, "never held its weapon"},
+        {1, {1, 1, 100, 1, 0, 0, 0, 0}, "fired with no ammunition"},
+        {2, {1, 1, 100, 9, 0, 9, 0, 0}, "never entered its alternate mode"},
+        {3, {1, 1, 100, 9, 1, 9, 0, 0}, "one round short"},
+        {4, {1, 1, 100, 9, 1, 9, 0, 0}, "entered its locked alternate mode"},
+        {4, {1, 1, 100, 9, 0, 9, 1, 0}, "has its alternate mode unlocked"},
+    };
+    const RunnerArms never = {.seated = 1, .ready = 0};
+    const RunnerScenario *first = runner_scenario_find("weapon-fire-0-3");
+    for (size_t i = 0; first && i < sizeof faults / sizeof faults[0]; ++i) {
+        CHECK(!play_arms(first, faults[i].pass, 1, &faults[i].arms, &script) && strstr(script.failure, faults[i].failure) &&
+                  strstr(script.failure, "seat 1 with weapon 1 "),
+              "fault %zu: %s", i, script.failure);
+    }
+    CHECK(first && !play_arms(first, 1, 1, &never, &script) && strstr(script.failure, "was never ready"), "never ready: %s",
+          script.failure);
+
+    /* The Cerebral Bore on seat 2 may find a target or none. A shot takes its round, and an empty bore fires none. */
+    const RunnerScenario *bore = runner_scenario_find("weapon-fire-16-19");
+    const RunnerArms locked_on = {1, 1, 100, 9, 0, 1, 0, 0}, free_shot = {1, 1, 100, 9, 0, 0, 0, 0};
+    CHECK(bore && bore->match.loadouts[2] == 18 && play_arms(bore, 0, 2, &locked_on, &script), "a bore with a target: %s",
+          script.failure);
+    CHECK(bore && !play_arms(bore, 0, 2, &free_shot, &script) && strstr(script.failure, "without spending"),
+          "a bore that spends nothing: %s", script.failure);
+    CHECK(bore && !play_arms(bore, 1, 2, &locked_on, &script) && strstr(script.failure, "with no ammunition"),
+          "an empty bore: %s", script.failure);
+
+    /* A pass in which a player was shot down counts for nothing: it runs again, and only a few times. */
+    const RunnerArms shot_down = {.seated = 1, .ready = 1, .held = 100, .down = 40};
+    CHECK(first && play_arms(first, 1, 1, &shot_down, &script), "a pass runs again: %s", script.failure);
+    if (first) {
+        RunnerPad pads[RUNNER_PADS];
+        const RunnerArms down[RUNNER_SEATS] = {shot_down, shot_down, shot_down, shot_down};
+        const RunnerView view = {RUNNER_OWNER_NONE, 1, 27, 0, 0, 0, 0, 0, 0, 0, 0, down};
+        runner_script_begin(&script, first);
+        while (first->steps[script.step].kind != RUNNER_STEP_ARMS) ++script.step;
+        for (int i = 0; i < 100000 && script.status == RUNNER_RUNNING; ++i) runner_script_poll(&script, &view, pads);
+        CHECK(script.status == RUNNER_FAILED && strstr(script.failure, "shot down in every try"), "always down: %s",
+              script.failure);
+    }
 }
 
 int main(int argc, char **argv)
@@ -941,11 +1058,18 @@ int main(int argc, char **argv)
     test_script();
     test_pause_screen_size();
     test_boss_step();
-    int defaults = argc - 2;
-    for (int i = 2; i < argc; ++i)
-        if (!strcmp(argv[i], "--permutations")) defaults = i - 2;
-    test_runner_list(argv[1], defaults, argv + 2);
-    test_permutations(defaults + 3 <= argc ? argc - defaults - 3 : 0, argv + defaults + 3);
+    /* The default ids, then the weapon checks after their word and the permutations after theirs. */
+    int fire = argc, perms = argc;
+    for (int i = 2; i < argc; ++i) {
+        if (!strcmp(argv[i], "--weapon-fire")) fire = i;
+        if (!strcmp(argv[i], "--permutations")) perms = i;
+    }
+    CHECK(fire < perms && perms < argc, "the weapon checks come before the permutations");
+    test_runner_list(argv[1], fire - 2, argv + 2);
+    if (fire < perms && perms < argc) {
+        test_weapon_fire(perms - fire - 1, argv + fire + 1);
+        test_permutations(argc - perms - 1, argv + perms + 1);
+    }
     if (failures) fprintf(stderr, "%d checks failed\n", failures);
     return failures != 0;
 }

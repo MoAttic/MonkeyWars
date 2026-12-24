@@ -94,6 +94,30 @@ void Random_NoteRunnerWeapon(const void *record, int selected, const char *name)
  * the weapon the seat has selected). */
 void Runner_NoteWeapon(int seat, int pinned, int selected, const char *name);
 
+/* The weapon check: a scenario puts every pinned human seat in one of these conditions, presses fire and weapon mode on
+ * the pads, then reads which modes the weapons ran. */
+enum {
+    RUNNER_ARMS_NONE,     /* no check: a pinned seat is only kept supplied */
+    RUNNER_ARMS_SUPPLIED, /* full ammunition and an unlocked alternate mode */
+    RUNNER_ARMS_EMPTY,    /* no ammunition of any class */
+    RUNNER_ARMS_SHORT,    /* one round less than one alternate use takes, the rest supplied */
+    RUNNER_ARMS_LOCKED    /* full ammunition under the one player trial rule, whose profile has not unlocked the mode */
+};
+typedef struct RunnerArms {
+    int seated;    /* 1 while the seat has a player pinned to a weapon */
+    int ready;     /* ticks that player lived with the arena flyover over and the weapon raised and idle */
+    int held;      /* ticks the seat held its pinned weapon */
+    int primary;   /* ticks in the primary firing state */
+    int alternate; /* ticks in an alternate mode: its wind up, its firing state, its held state, its marker or its shield */
+    int spent;     /* ticks that left less ammunition than the tick before */
+    int unlocked;  /* 1 when the profile of the seat holds the alternate mode of the weapon */
+    int down;      /* ticks the player was dead or stunned, which says nothing about its weapon */
+} RunnerArms;
+/* Game side (WEAPONSELECT.c), once per tick of a check: counts what every pinned seat did since the last tick, then gives
+ * it the ammunition of the condition and, while it lives, full health. restart clears the counts and puts each weapon back in its primary mode, out
+ * of a wind up that waits for the trigger. RUNNER_ARMS_NONE ends the check and restores the play mode. */
+void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS]);
+
 /* The frontend (G_MenuFrameTick) asks once per frame while the screen owner is one an idle attract demo may start
  * from. Answers 1 once per request with the match to start and fills *match. The request is a scenario step or a
  * console command (Runner_RequestMatch in code/client/cl_runner.h): one queue serves both. */

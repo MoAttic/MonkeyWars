@@ -1,6 +1,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WORLD.H"
 #include <stddef.h>
+#include <string.h>
 #include "COMMON/NAVIGATION_ACTOR_SEARCH_VIEWS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -73,8 +74,130 @@ void Weapon_SupplyAmmoClasses(SharedPlayer *actor, s32 weapon) {
     Weapon_SupplyAmmoClass(actor, ((const s16 *)(info->classes.thirdClass)));
 }
 
+/* The condition of the weapon check a runner scenario runs, and the play mode to go back to after it. */
+static s32 armsCondition = RUNNER_ARMS_NONE;
+static s32 armsPlayMode;
+
+extern s32 Player_GetProfileAchievementFlag(void *, int);
+
+extern s32 Actor_RequestActorState(void *actor, void *stateController, s32 action);
+extern int Cinema_IsSequenceActive(void);
+extern s32 Player_GetMaxHealth(void *);
+
+/* The state ids and flags a weapon shows while it waits and while it fires. */
+enum {
+    ARMS_STATE_IDLE = 2,
+    ARMS_STATE_WALK = 3,
+    ARMS_STATE_PRIMARY = 4,
+    ARMS_STATE_WIND_UP = 5,
+    ARMS_STATE_ALTERNATE = 8,
+    ARMS_STATE_HELD = 11,
+    ARMS_SHIELD = 0x10000,       /* the energy shield of the minigun */
+    ARMS_SHIELD_FLAGS = 0x18400, /* and every flag that starts with it */
+    ARMS_MINIGUN = 6,
+    ARMS_ENERGY = 1 /* the ammunition slot the shield draws on */
+};
+
+/* The rounds one alternate use of a weapon takes, as Player_HasAmmoForMode asks for them. */
+static s32 Weapon_AlternateNeed(s32 weapon, const s16 *record) {
+    switch (weapon) {
+    case 3:
+        return 25;
+    case 4:
+        return 48;
+    default:
+        return record[3];
+    }
+}
+
+/* Gives a pinned seat exactly the ammunition of the check's condition. */
+static void Weapon_ArmPinned(SharedPlayer *actor, s32 weapon) {
+    const s16 *alternate = g_weaponInfoByType[weapon]->classes.alternateClass;
+    s32 i;
+
+    for (i = 0; i < AMMO_CLASS_COUNT; i++) {
+        actor->ammo[i] = 0;
+    }
+    if (armsCondition == RUNNER_ARMS_EMPTY) {
+        return;
+    }
+    Weapon_SupplyAmmoClasses(actor, weapon);
+    if (weapon == ARMS_MINIGUN) {
+        actor->ammo[ARMS_ENERGY] = armsCondition == RUNNER_ARMS_SHORT ? 0 : 100;
+    } else if (armsCondition == RUNNER_ARMS_SHORT && alternate != 0) {
+        actor->ammo[alternate[0]] = (s16)(Weapon_AlternateNeed(weapon, alternate) - 1);
+    }
+}
+
+void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS]) {
+    static s16 given[RUNNER_SEATS][AMMO_CLASS_COUNT];
+    SharedPlayer *actor;
+    struct Dest *state;
+    RunnerArms *seat;
+    s32 weapon;
+    s32 slot;
+    s32 i;
+
+    if (condition == RUNNER_ARMS_NONE) {
+        if (armsCondition != RUNNER_ARMS_NONE) {
+            g_gameSettings.controllerMode = armsPlayMode;
+            armsCondition = RUNNER_ARMS_NONE;
+        }
+        return;
+    }
+    if (armsCondition == RUNNER_ARMS_NONE) {
+        armsPlayMode = g_gameSettings.controllerMode;
+    }
+    armsCondition = condition;
+    g_gameSettings.controllerMode = condition == RUNNER_ARMS_LOCKED ? 1 : armsPlayMode;
+    if (restart) {
+        memset(arms, 0, sizeof arms[0] * RUNNER_SEATS);
+    }
+    for (actor = g_transientPlayerList; actor != 0; actor = actor->next) {
+        slot = (s32)(actor->record - g_gameSettings.playerSettings);
+        weapon = Runner_PinnedWeapon(actor->record);
+        if (slot < 0 || slot >= RUNNER_SEATS || weapon < 0 || weapon >= 22) {
+            continue;
+        }
+        seat = &arms[slot];
+        state = &actor->weapon.behavior;
+        seat->seated = 1;
+        seat->unlocked = Player_GetProfileAchievementFlag(&g_localPlayerProfiles[actor->playerIndex], weapon) != 0;
+        /* An empty weapon is put away and raised over and over, so each seat counts its own idle ticks. */
+        seat->ready += Cinema_IsSequenceActive() == 0 && actor->health > 0 && actor->selectedWeapon == weapon &&
+                      (state->state == ARMS_STATE_IDLE || state->state == ARMS_STATE_WALK);
+        if (restart) {
+            if (state->state == ARMS_STATE_WIND_UP) {
+                Actor_RequestActorState(&actor->weapon, state, ARMS_STATE_IDLE);
+            }
+            state->fireMode = 1;
+            state->triggered = 0;
+            state->alternate = 0;
+            actor->zoomed = 0;
+            actor->zoom = 0;
+            actor->fxFlags &= ~(u32)ARMS_SHIELD_FLAGS;
+        } else {
+            seat->held += actor->selectedWeapon == weapon;
+            seat->primary += state->state == ARMS_STATE_PRIMARY;
+            seat->alternate += state->state == ARMS_STATE_WIND_UP || state->state == ARMS_STATE_ALTERNATE ||
+                               state->state == ARMS_STATE_HELD || state->fireMode == 2 || state->triggered != 0 ||
+                               (actor->fxFlags & ARMS_SHIELD) != 0;
+            for (i = 0; i < AMMO_CLASS_COUNT && actor->ammo[i] >= given[slot][i]; i++) {
+            }
+            seat->spent += i < AMMO_CLASS_COUNT;
+            seat->down += actor->health <= 0 || actor->jumpCooldown > 0.0f;
+        }
+        if (actor->health > 0) {
+            actor->health = Player_GetMaxHealth(actor);
+        }
+        Weapon_ArmPinned(actor, weapon);
+        memcpy(given[slot], actor->ammo, sizeof given[slot]);
+    }
+}
+
 /* A runner match can pin a seat to one weapon (Runner_PinnedWeapon): the seat owns it, keeps it supplied with
- * ammunition and always selects it. Answers 1 for a pinned seat, which the callers then leave alone. */
+ * ammunition and always selects it. A weapon check gives the ammunition itself. Answers 1 for a pinned seat, which the
+ * callers then leave alone. */
 int Weapon_HoldPinned(void *player) {
     SharedPlayer *actor = (SharedPlayer *)player;
     const void *record;
@@ -88,7 +211,9 @@ int Weapon_HoldPinned(void *player) {
     }
     actor->slots[weapon].kind = 1;
     actor->slots[weapon].category = 0;
-    Weapon_SupplyAmmoClasses(actor, weapon);
+    if (armsCondition == RUNNER_ARMS_NONE) {
+        Weapon_SupplyAmmoClasses(actor, weapon);
+    }
     actor->requestedWeapon = (s16)weapon;
     name = ((const char *)(*((void **)(*((void **)(g_weaponInfoByType[weapon]))))));
     Random_NoteRunnerWeapon(record, actor->selectedWeapon, name);

@@ -203,25 +203,20 @@ s32 OnScreen_DrawSpriteResource(s32 resourceId, s32 index, f32 x, f32 y, f32 sca
     return 1;
 }
 
-/* The intensity sprite of OnScreen_DrawSpriteResource (index 0, scaled) as native texture rectangles, one per tile of
- * its grid, written as tagged no-ops in the place of the guest's tile commands. env is the guest's environment colour.
- * Returns 1 when drawn. It returns 0 and writes nothing when the sprite is not an intensity grid or the renderer cannot
- * draw a tile, and the caller then draws the guest's commands. */
 /* Draws the intensity sprite of OnScreen_DrawSpriteResource (index 0, scaled) as one HUD tile per tile of its grid, tinted
- * by env. Returns 1 when drawn and 0 when the sprite is not an intensity grid or the resource is absent. */
-s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32 scaleY, const u8 env[4]) {
+ * by env. A sprite that is not an intensity grid or whose resource is absent draws nothing. */
+void OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32 scaleY, const u8 env[4]) {
     void *resourceHandle;
     void *resource;
     u8 intensity;
     TextureTileGrid *grid;
     TextureTileBlock *tile;
     f32 px, py, column, row;
-    s32 done = 0;
     const u32 tint = ((u32)env[0] << 24) | ((u32)env[1] << 16) | ((u32)env[2] << 8) | (u32)env[3];
 
     if (g_screenImageResourcesEnabled == 0 ||
         (resourceHandle = Scene_StartWorldEffect(&g_world, resourceId, 0, 1), resourceHandle == 0)) {
-        return 0;
+        return;
     }
     OnScreen_GetImageEntry(((OnScreenImageTableView **)(resourceHandle)), 0, &resource, &intensity);
     grid = resource;
@@ -238,7 +233,6 @@ s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32
                 const f32 drawn = (f32)width * scaleX * Hud_TextAspectScale();
                 height = tile->height;
                 Hud_Tile(tile->pixels, NULL, (int)width, (int)height, px, py, drawn, (f32)height * scaleY, tint);
-                done = 1;
                 px += drawn;
                 tile = (TextureTileBlock *)((u8 *)tile + ((width * height >> 1)));
                 tile++;
@@ -247,7 +241,6 @@ s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32
         }
     }
     Cache_UnlockResource(0, ((void *)(resourceHandle)));
-    return done;
 }
 
 extern u8 g_onScreenFontTextureStorage[144];

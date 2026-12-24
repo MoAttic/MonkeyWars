@@ -35,12 +35,11 @@ void Graphu64_ProjectPoint(void *matrix, void *point, CVector3 *out)
     *out = (CVector3){-0.5f, 0.0f, 0.0f};
 }
 
-s32 OnScreen_DrawFlareSpriteNative(s32 resource, s16 x, s16 y, f32 scale_x, f32 scale_y, const u8 env[4])
+void OnScreen_DrawFlareSpriteNative(s32 resource, s16 x, s16 y, f32 scale_x, f32 scale_y, const u8 env[4])
 {
     (void)x; (void)y; (void)scale_x; (void)scale_y;
     Test_Check(resource == 601, "a flare draws the flare sprite");
     alphas[sprites++] = env[3];
-    return 1;
 }
 
 static void place(int index, struct EffectEntry *effect, int flags, float alpha)

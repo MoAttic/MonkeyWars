@@ -6,7 +6,6 @@
 #include "TYPES.H"
 #include "include_asm.h"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
-#include <stdlib.h>
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "COMMON/LENS_FLARE.H"
@@ -139,7 +138,7 @@ void Sky_InitializeLensFlareState(GameplayCamera *camera) {
 typedef struct ClipView FlareActor;
 extern s32 g_hudReferenceViewportWidth;
 extern f32 Gu_Sqrtf(f32);
-extern s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32 scaleY, const u8 env[4]);
+extern void OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32 scaleY, const u8 env[4]);
 void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 special, s32 unused) {
     FlareRadii radii = k_lensFlareRadii;
     FlareAlphas alphas = k_lensFlareAlphas;
@@ -167,8 +166,7 @@ void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 speci
     for (quadIndex = 0; quadIndex < quadCount; quadIndex++) {
         const SkyFlareQuad *quad = &quads[quadIndex];
         const u8 env[4] = {(u8)quad->env[0], (u8)quad->env[1], (u8)quad->env[2], (u8)(u32)quad->env_alpha};
-        if (!OnScreen_DrawFlareSpriteNative(quad->resource, quad->x, quad->y, quad->size, quad->size, env))
-            abort();
+        OnScreen_DrawFlareSpriteNative(quad->resource, quad->x, quad->y, quad->size, quad->size, env);
     }
 }
 

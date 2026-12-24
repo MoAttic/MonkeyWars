@@ -5,6 +5,7 @@
  * @module The ROM model decoder. An object of the world's root group 0 (objects_index) holds, in its section 1, a pack
  * whose only section is the RNC stream of the model pack. The model pack has section 0 the vertex records (an eight
  * byte header, then 16 byte records: position s16 x3, a flag, s and t s16 in s10.5, colour or normal bytes x4),
+ * section 1 the baked light (a stride and a count word, then a packed 00RRGGBB word for each record, count 0 without),
  * section 2 the parts (one pack per part: the 24 byte material record, then the packed commands) and, for a skinned
  * model, section 5 {record bytes, bone count, records}. All words are big endian.
  *
@@ -40,6 +41,15 @@
  */
 void inst_model_vertex_look(const uint8_t *record, uint32_t flags, const uint8_t *prim, uint8_t color[4],
                             float normal[3]);
+
+/**
+ * Reads one packed word of the baked light. Each channel is a signed byte that counts for two, so a baked light may darken
+ * what the light volumes add.
+ *
+ * @param word The word, 00RRGGBB.
+ * @param baked Receives red, green and blue from -256 to 254, 255 being full scale.
+ */
+void inst_model_baked_light(uint32_t word, float baked[3]);
 
 /**
  * Counts the objects of the world slice.

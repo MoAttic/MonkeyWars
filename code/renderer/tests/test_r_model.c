@@ -733,6 +733,59 @@ static void test_multibone_rotation(void) {
 }
 
 /**
+ * The dynamic lights meet a wall and a floor that share an edge. A part the game lights keeps the flat normal of each
+ * face, so the light stops at the corner. A part its draw lights keeps the shared vertices and the authored normals.
+ */
+static void test_sharp_corner(void) {
+    Fixture f;
+    fixture_init(&f);
+    /* a wall in the plane z = 0, then a floor that leaves its lower edge toward +z */
+    const float corner[4][3] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    float authored[4][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 1, 0}};
+    const uint16_t index[6] = {0, 1, 2, 0, 3, 1};
+    for (int i = 0; i < 4; ++i)
+        memcpy(f.vertices[i].position, corner[i], sizeof corner[i]);
+    memcpy(f.indices, index, sizeof index);
+    f.model.normals = authored;
+    f.model.part_count = 1;
+    f.parts[0].index_count = 6;
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    const R_ModelState s = plain_state(0);
+    static const uint32_t flags[3] = {PACK_PART_CPU_LIT, PACK_PART_UNSHADED, 0};
+    for (int i = 0; i < 3; ++i) {
+        f.parts[0].flags = flags[i];
+        const R_ModelHandle model = R_ModelRegister(&f.model);
+        Test_Check(model != R_MODEL_INVALID, "the corner registers");
+        R_LightsReset();
+        R_LightsBeginFrame();
+        R_LightsAdd(0.0f, 1.0f, 1.0f, 100.0f, 1.0f, 0.2f, 0.1f, 1.0f, R_LIGHT_ROCKET);
+        R_LightsCommitFrame();
+        frame_open();
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "the corner draws");
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        const R_Mesh *mesh = &packet.list.passes[0].mesh;
+        Test_Check(mesh->normals != nullptr, "the light of the frame reaches the corner");
+        if (flags[i] == 0) {
+            Test_Check(mesh->vertex_count == 4 && near(mesh->normals[mesh->indices[3]][2], 1.0f),
+                       "a part its draw lights shares the edge and keeps the authored normals");
+        } else {
+            Test_Check(mesh->vertex_count == 6, "the edge of a wall and a floor is split");
+            for (int k = 0; k < 3; ++k)
+                Test_Check(near(mesh->normals[mesh->indices[k]][2], 1.0f) &&
+                               near(mesh->normals[mesh->indices[3 + k]][1], 1.0f),
+                           "each face keeps its own flat normal, no light bleeds round the corner");
+        }
+        R_FramePacketFree(&packet);
+        R_ModelRelease(model);
+    }
+    R_LightsReset();
+}
+
+/**
  * Runs every check against one binding of the plugin.
  *
  * @param smp True to draw on the render thread.
@@ -753,6 +806,7 @@ static void run(bool smp) {
     test_multibone_rotation();
     test_lights();
     test_vertex_lighting();
+    test_sharp_corner();
     test_owner_interpolation();
     test_sky_and_ribbon();
     R_ModelShutdown();

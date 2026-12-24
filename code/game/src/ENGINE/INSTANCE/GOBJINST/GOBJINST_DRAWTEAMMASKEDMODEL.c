@@ -9,13 +9,12 @@
 struct CacheResourceNode;
 extern void Cache_MarkResourceInUse(s32 heap, struct CacheResourceNode *resource);
 
-extern void GameObject_BuildLitActorResource();
-extern char s_actorLitModelResourceTag;
+#include "LIGHTING/LIT_MODEL.H"
+extern void GameObject_BuildLitActorResource(void *levelActor, s32 **resourcePair);
 
 
 
 extern void GameObject_DrawActorShadow(char *obj, void *unused, char *info);
-extern void *Cache_RequestPairedResource(s32, s32, void *, void *, s32, void *, void *, void *, s32);
 
 extern void Cache_UnlockResource(void *, void *);
 extern s32 Geometry_GetViewEffect(void);
@@ -47,7 +46,9 @@ void Gobjinst_DrawTeamMaskedModel(LevelActor *actor, void *unusedShadowContext, 
     if (params->drawModel == 0 || params->value == 0) {
         return;
     }
-    Geometry_DrawModelResource(((void **)(params->value)), ((void *)(actor->animationMatrices)), 1, 0, 0, actor->renderPass);
+    LitModel *light = Lighting_RequestLitModel(&actor->lightSerial, &actor->litModel, params->value, NULL, 0, actor,
+                                               GameObject_BuildLitActorResource);
+    Geometry_DrawModelResource(((void **)(params->value)), ((void *)(actor->animationMatrices)), 1, 0, light, actor->renderPass);
     if (Geometry_GetViewEffect() != 0 && *((void **)(params->value)) != 0) {
         const uint32_t key = Geometry_ModelBlockKey(*((void **)(params->value)));
         if (Geometry_ModelPartCount(key) > 0 && (Geometry_ModelPartFlags(key, 0) & 0x8000u)) {

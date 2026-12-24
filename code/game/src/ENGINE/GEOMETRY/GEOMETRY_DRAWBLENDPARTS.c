@@ -113,16 +113,21 @@ void Geometry_FlushModelBatch(void) {
 /**
  * Draws every part of a model resource at once.
  */
-void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
+void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit, s32 pass) {
     Cache_MarkResourceInUse(0, (struct CacheResourceNode *)resource);
-    Geometry_DrawResourceParts(resource, matrix, segment, lights, 0, 0, 0, 0);
+    if (matrix == NULL)
+        return;
+    GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .lights = lights, .lit = lit, .owner = 0};
+    Geometry_LookCurrent(&draw, 0, 0);
+    for (int sweep = 0; sweep < 3; ++sweep)
+        Geometry_DrawKeySweep(Geometry_ModelBlockKey(*resource), &draw, sweep, 0, 0);
 }
 
 /**
  * Queues a model resource for the next flush.
  */
-void Geometry_QueueModelInstance(void **a, void *b, s32 c, void *d, void *e, s32 f) {
-    Geometry_QueueKey(Geometry_ModelBlockKey(*a), b, c, d);
+void Geometry_QueueModelInstance(void **a, void *b, s32 c, void *d, struct LitModel *lit, s32 f) {
+    Geometry_QueueKey(Geometry_ModelBlockKey(*a), b, c, d, lit);
 }
 
 /**

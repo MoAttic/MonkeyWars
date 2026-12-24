@@ -47,6 +47,10 @@ typedef struct R_ModelState {
     uint8_t prim[4];
     uint8_t env[4];
     R_LightState lights;
+    /* The light the caller computed for each vertex the game lights itself, 255 is full scale, one entry for each lit slot
+     * of the model (Pack_Model lit_slots). It replaces lights on those vertices. Null when the draw has none. */
+    const uint8_t (*vertex_light)[3];
+    uint32_t vertex_light_count; /* must equal the model's lit_count when vertex_light is given */
     R_FogState fog;
     R_BlendMode blend;
     bool zbuffer;

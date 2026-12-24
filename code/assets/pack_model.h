@@ -64,6 +64,15 @@ typedef struct R_MaterialDef {
     uint32_t cull_mode;
 } R_MaterialDef;
 
+/** The lit slot of a vertex the game does not light. */
+#define PACK_LIT_NONE UINT32_MAX
+
+/** Part flag bits that choose the shading. A part with neither is lit by the light record of its draw. */
+enum {
+    PACK_PART_UNSHADED = 0x02, /* the combiner has no shade term, nothing lights the vertices */
+    PACK_PART_CPU_LIT = 0x40   /* the game lights the vertices from the light volumes and the baked light */
+};
+
 /**
  * One indexed mesh primitive belonging to a bone and material.
  */
@@ -92,6 +101,9 @@ typedef struct Pack_AnimEvent {
 typedef struct Pack_Model {
     R_Vertex *vertices;
     float (*normals)[3]; /* per-vertex authored normal, zero for a vertex whose colour is baked so no light shades it */
+    float (*baked)[3];   /* per-vertex signed baked light, 255 is full scale, zero without one */
+    uint32_t *lit_slots; /* per-vertex index below lit_count of a vertex the game lights, PACK_LIT_NONE for the rest */
+    uint32_t lit_count;
     uint16_t *vertex_bones; /* per-vertex bone index from JOINTS_0 component 0, or nullptr when unskinned */
     uint32_t vertex_count;
     uint16_t *indices;

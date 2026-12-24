@@ -13,7 +13,7 @@
 #include "packaging/native/inst_sprite.h"
 #include "packaging/native/inst_world.h"
 
-enum { RECORD_BYTES = 16, VERTEX_HEADER = 8, MATERIAL_BYTES = 24, SLOTS = 32, TEXTURE_GROUP_NONE = -1 };
+enum { RECORD_BYTES = 16, VERTEX_HEADER = 8, BAKED_HEADER = 8, MATERIAL_BYTES = 24, SLOTS = 32, TEXTURE_GROUP_NONE = -1 };
 
 /* The N64 part flag bits the importer reads here. The addressing and scale bits are in inst_model_uv.h. */
 enum { FLAG_TRANSLUCENT = 0x700 };
@@ -29,6 +29,7 @@ typedef struct {
     uint32_t part_count;
     uint32_t bones;
     size_t record;
+    const uint8_t *baked; /* one packed word for each vertex record, nullptr for a model with no baked light */
 } Mesh;
 
 /**
@@ -62,6 +63,11 @@ static void mesh_free(Mesh *m)
     free(m->parts);
     free(m->materials);
     *m = (Mesh){0};
+}
+
+void inst_model_baked_light(uint32_t word, float baked[3])
+{
+    for (int k = 0; k < 3; ++k) baked[k] = (float)((int8_t)(uint8_t)(word >> (16 - 8 * k)) * 2);
 }
 
 void inst_model_vertex_look(const uint8_t *record, uint32_t flags, const uint8_t *prim, uint8_t color[4],
@@ -126,6 +132,10 @@ static int32_t add_vertex(Mesh *m, const uint8_t *record, uint16_t bone, const i
     v->uv[0] = inst_uv_coord(s, scale_s, tex_w);
     v->uv[1] = inst_uv_coord(t, scale_t, tex_h);
     inst_model_vertex_look(record, flags, prim, v->color, v->normal);
+    v->baked[3] = (flags & INST_MODEL_FLAG_CPU_LIT) && !(flags & INST_MODEL_FLAG_UNSHADED) &&
+                          !(be16(record + 6) & INST_MODEL_VERTEX_KEEP_COLOR)
+                      ? 1.0f
+                      : 0.0f;
     v->joints[0] = bone;
     v->weights[0] = 1.0f;
     return (int32_t)m->vertex_count++;
@@ -201,6 +211,7 @@ static int decode_part(Mesh *m, const uint8_t *in, size_t bytes, const uint8_t *
                 const int32_t index =
                     add_vertex(m, records + (m->record + k) * RECORD_BYTES, bone, nullptr, tex_w, tex_h, scale_s, scale_t, flags, prim);
                 if (index < 0) goto nomem;
+                if (m->baked) inst_model_baked_light(be32(m->baked + (m->record + k) * 4), m->vertices[index].baked);
                 slot[(first + k) % SLOTS] = index;
             }
             m->record += n;
@@ -419,6 +430,14 @@ int inst_model_build_variant(const uint8_t *world, size_t size, size_t object, s
         goto done;
     const size_t parts_n = inst_world_pack_count(parts, parts_size);
     const size_t record_count = (vertex_bytes - VERTEX_HEADER) / RECORD_BYTES;
+    /* section 1: a stride and a count word, then one packed colour for each vertex record. A count of zero is no light. */
+    const uint8_t *baked;
+    size_t baked_bytes;
+    if (inst_world_pack_section(pack, pack_size, 1, &baked, &baked_bytes) || baked_bytes < BAKED_HEADER) goto done;
+    if (be32(baked + 4)) {
+        if ((baked_bytes - BAKED_HEADER) / 4 < record_count) goto done;
+        m.baked = baked + BAKED_HEADER;
+    }
     m.parts = calloc(parts_n ? parts_n : 1, sizeof *m.parts);
     m.materials = calloc(parts_n ? parts_n : 1, sizeof *m.materials);
     if (!m.parts || !m.materials || !parts_n) {

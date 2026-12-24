@@ -18,7 +18,8 @@
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 
-extern void Geometry_QueueModelInstance(void **, void *, s32, void *, void *, s32);
+struct LitModel;
+extern void Geometry_QueueModelInstance(void **, void *, s32, void *, struct LitModel *, s32);
 
 
 

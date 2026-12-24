@@ -259,7 +259,8 @@ void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *
         ((LevelActor *)obj)->currentTrack.time = delay;
         ((LevelActor *)obj)->flags &= ~0x400;
     }
-    ((LevelActor *)obj)->flags2E4 = Statinst_AdvanceResourceKey() << 10;
+    ((LevelActor *)obj)->lightSerial = Statinst_AdvanceResourceKey() << 10;
+    ((LevelActor *)obj)->litModel = 0;
     if (((LevelActor *)obj)->flags & 8) {
         ((((LevelActor *)obj)->behavior.draw) = (Gobjinst_DrawTeamMaskedModel));
 #line 259

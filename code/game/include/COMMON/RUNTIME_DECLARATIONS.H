@@ -194,7 +194,6 @@ extern char g_menuOptionBit14EnabledText[];
 
 extern char g_pakOperationFourStateThreeLabel[];
 
-extern char s_staticLitGeometryResourceTag[];
 
 extern ImageTableEntry g_animationEventEffectDescriptors[];
 

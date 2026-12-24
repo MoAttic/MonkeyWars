@@ -627,7 +627,7 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
     InstManifest manifest;
     Test_Check(!inst_manifest_parse((char *)input, &manifest), "read source manifest");
     free(input);
-    snprintf(manifest.extracted, sizeof manifest.extracted, "%s", "ragewars-us-rev1-pack-3");
+    snprintf(manifest.extracted, sizeof manifest.extracted, "%s", "ragewars-us-rev1-pack-4");
     InstPackSlice slices[INST_MAX_FILES];
     for (size_t i = 0; i < manifest.file_count; ++i) {
         slices[i].name = manifest.files[i].path;
@@ -652,21 +652,21 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
     inst_pack_close(target);
 }
 
-/* A pack made before the font alpha fix holds the wrong glyph pixels. Its version alone refuses it: nothing else in the
+/* A pack made before the baked light export holds models with no baked light. Its version alone refuses it: nothing else in the
  * staged pack differs. */
 static void old_pack_version_refused(const InstGame *game, const char *stage) {
-    static const char current[] = "ragewars-us-rev1-pack-3";
+    static const char current[] = "ragewars-us-rev1-pack-4";
     size_t bytes;
     char *text = (char *)slurp(path(stage, "pack.json"), &bytes);
     char *version = strstr(text, current);
     Test_Check(version != NULL, "the staged pack names the current version");
-    version[sizeof current - 2] = '2';
-    spit(path(stage, "pack.json"), text);
-    Test_Check(!inst_ragewars_pack_open(game, stage), "an old pack-2 manifest is refused");
     version[sizeof current - 2] = '3';
     spit(path(stage, "pack.json"), text);
+    Test_Check(!inst_ragewars_pack_open(game, stage), "an old pack-3 manifest is refused");
+    version[sizeof current - 2] = '4';
+    spit(path(stage, "pack.json"), text);
     InstPack *pack = inst_ragewars_pack_open(game, stage);
-    Test_Check(pack != NULL, "the restored pack-3 manifest opens");
+    Test_Check(pack != NULL, "the restored pack-4 manifest opens");
     inst_pack_close(pack);
     free(text);
 }
@@ -680,10 +680,10 @@ static void old_pk3_refused(const InstGame *game) {
         const char *what;
     } cases[] = {
         {"2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_OLDER, "a pk3 with no pack version is refused as older"},
-        {"ragewars-us-rev1-pack-2 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_OLDER,
-         "a pack-2 pk3 is refused as older"},
-        {"ragewars-us-rev1-pack-3 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_DAMAGED,
-         "a pack-3 pk3 passes the version and is checked for its media"},
+        {"ragewars-us-rev1-pack-3 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_OLDER,
+         "a pack-3 pk3 is refused as older"},
+        {"ragewars-us-rev1-pack-4 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_DAMAGED,
+         "a pack-4 pk3 passes the version and is checked for its media"},
     };
     static InstManifest manifest;
     char pk3[INST_PATH], text[1024], error[256];

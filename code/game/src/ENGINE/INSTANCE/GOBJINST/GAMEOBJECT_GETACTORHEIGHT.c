@@ -48,7 +48,7 @@ void GameObject_BuildQuaternionTranslationMatrix(f32 *m, f32 *q, f32 *t)
     m[15] = g_actorAffineMatrixHomogeneousUnit;
 }
 
-extern void *Lighting_BuildLitModel(void *a, void *b, void *c, void *d, int e, void *f);
+#include "LIGHTING/LIT_MODEL.H"
 extern void Cache_ReplaceResourcePairFirst(int a, void *b, void *c);
 #line 51
 

@@ -152,7 +152,8 @@ struct LevelActor {
     Shared_ParticleLighting lighting[2];
     struct Dest behavior;
     s32 renderFlags;
-    s32 flags2E4;
+    s32 lightSerial; /* cache serial of the actor's light */
+    u32 litModel; /* model key the serial stands for, 0 before the first draw */
     s32 boneMask; /* animated parts drawn or tested for this actor */
     u8 colorFrame; /* game frame counter of the last color update */
     s32 eventCount; /* remaining triggers of a barrel event */

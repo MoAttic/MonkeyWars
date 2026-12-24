@@ -30,7 +30,9 @@ for a ribbon), evaluated at the alpha, so the picture is the same at any display
 that published nothing is refused. A paused game replays the same bytes at one alpha.
 
 A draw whose state carries an `R_LightState` shades the model's lit vertices by ambient plus diffuse (`R_LightShadeVertex`)
-before the pass is built. A vertex with a zero authored normal has a baked colour and keeps it.
+before the pass is built. A vertex with a zero authored normal keeps its stored colour. A draw with `state.vertex_light`
+gives the vertices the game lights itself the colours the game computed from its light volumes and baked light. The count
+must match the model's `lit_count`. Dynamic lights read flat face normals on parts the game lights or no light shades.
 
 Lit passes carry the frame's dynamic lights and shadow casters, the world lights first and the viewmodel lights after
 them. `R_ModelWeaponSet(true)` marks the draws that follow as the weapon pass, lit by every light.

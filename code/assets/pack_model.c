@@ -446,6 +446,17 @@ static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *pr
         return MOTECH_ERR_FORMAT;
     for (uint32_t i = 0; i < indices.count; ++i)
         if (accessor_index(&indices, i) >= position.count) return MOTECH_ERR_FORMAT;
+    /* A part the game lights itself must carry its baked light: without it the walls would lose their colour unseen. */
+    uint32_t baked_index = 0;
+    Accessor baked = {0};
+    if (Com_JsonContains(attributes, "_BAKED_LIGHT")) {
+        if (!get_uint(attributes, "_BAKED_LIGHT", &baked_index) ||
+            accessor_open(doc, glb, baked_index, &baked) != MOTECH_OK || baked.components != 4 ||
+            baked.type != GLTF_FLOAT || baked.count != position.count)
+            return MOTECH_ERR_FORMAT;
+    } else if ((flags & PACK_PART_CPU_LIT) && !(flags & PACK_PART_UNSHADED)) {
+        return MOTECH_ERR_FORMAT;
+    }
 
     R_Vertex *vertices = realloc(model->vertices, (size_t)(model->vertex_count + position.count) * sizeof *vertices);
     if (!vertices) return MOTECH_ERR_NOMEM;
@@ -453,6 +464,13 @@ static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *pr
     float (*normals)[3] = realloc(model->normals, (size_t)(model->vertex_count + position.count) * sizeof *normals);
     if (!normals) return MOTECH_ERR_NOMEM;
     model->normals = normals;
+    float (*baked_light)[3] =
+        realloc(model->baked, (size_t)(model->vertex_count + position.count) * sizeof *baked_light);
+    if (!baked_light) return MOTECH_ERR_NOMEM;
+    model->baked = baked_light;
+    uint32_t *lit_slots = realloc(model->lit_slots, (size_t)(model->vertex_count + position.count) * sizeof *lit_slots);
+    if (!lit_slots) return MOTECH_ERR_NOMEM;
+    model->lit_slots = lit_slots;
     if (joints.data || model->vertex_bones) {
         const bool had_bones = model->vertex_bones != nullptr;
         uint16_t *vertex_bones =
@@ -483,12 +501,20 @@ static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *pr
         for (uint32_t c = 0; c < 2; ++c) vertex->uv[c] = uv.data ? accessor_float(&uv, i, c) : 0.0f;
         for (uint32_t c = 0; c < 3; ++c)
             model->normals[model->vertex_count + i][c] = normal.data ? accessor_float(&normal, i, c) : 0.0f;
+        for (uint32_t c = 0; c < 3; ++c)
+            model->baked[model->vertex_count + i][c] = baked.data ? accessor_float(&baked, i, c) : 0.0f;
+        model->lit_slots[model->vertex_count + i] = PACK_LIT_NONE;
         if (model->vertex_bones)
             model->vertex_bones[model->vertex_count + i] =
                 joints.data ? (uint16_t)accessor_joint(&joints, i, 0) : (uint16_t)bone;
     }
-    for (uint32_t i = 0; i < indices.count; ++i)
-        model->indices[model->index_count + i] = (uint16_t)(model->vertex_count + accessor_index(&indices, i));
+    /* The primitives share their accessors, so only a vertex this part draws takes a slot. */
+    for (uint32_t i = 0; i < indices.count; ++i) {
+        const uint32_t source = accessor_index(&indices, i), vertex = model->vertex_count + source;
+        model->indices[model->index_count + i] = (uint16_t)vertex;
+        if (baked.data && accessor_float(&baked, source, 3) > 0.0f && model->lit_slots[vertex] == PACK_LIT_NONE)
+            model->lit_slots[vertex] = model->lit_count++;
+    }
     model->parts[model->part_count++] =
         (Pack_ModelPart){model->index_count, indices.count, material, bone, flags, part_mode};
     model->vertex_count += position.count;
@@ -609,6 +635,8 @@ void Pack_ModelFree(Pack_Model *model)
     free(model->vertices);
     free(model->vertex_bones);
     free(model->normals);
+    free(model->baked);
+    free(model->lit_slots);
     free(model->indices);
     free(model->parts);
     free(model->materials);

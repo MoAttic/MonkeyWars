@@ -2,9 +2,10 @@
 /**
  * @module Native model, ribbon and sky submission over R_FramePass, with R_Interp owner interpolation.
  *
- * R_ModelRegister copies a Pack_Model into one compact mesh per part, keeps the authored normals (and derives smooth
- * ones where a vertex has none) for the dynamic lights and registers the material images. A draw whose state has light
- * (R_LightState) shades the lit vertices with the ambient and directional term, as the original's vertex lighting did.
+ * R_ModelRegister copies a Pack_Model into one compact mesh per part and registers the material images. The dynamic lights
+ * read the authored normals of a part its draw lights. A part the game lights itself or no light shades has the flat
+ * normal of each face instead, so light stops at a sharp corner. A draw shades the lit vertices with the colours the
+ * caller computed (vertex_light) or with the ambient and directional term of its R_LightState.
  * Every draw becomes one R_Pass of the open frame. A draw whose owner is not zero reads the poses the game published for that owner (R_InterpGlobalRecord) and evaluates them at the alpha of R_ModelAlphaSet, so
  * the picture is the same at any display rate and for any number of viewports. The frame's dynamic point lights and shadow
  * casters of r_lights.c travel with every lit pass. All storage a pass points at lives until the next R_FrameBegin.
@@ -28,8 +29,10 @@
 /** One part of a registered model: a compact mesh with its own vertices, indices and normals. */
 typedef struct ModelPart {
     R_Vertex *vertices;
-    float (*normals)[3];
-    uint8_t *lit; /* per vertex, 0 for a vertex whose colour is baked, which the directional light leaves alone */
+    float (*normals)[3];       /* what the dynamic lights read, unit length */
+    float (*shade_normals)[3]; /* what the light state of a draw reads, zero for a vertex authored without one */
+    uint8_t *lit; /* per vertex, 0 for a vertex whose colour is stored, which only the dynamic lights reach */
+    uint32_t *slots; /* per vertex, its entry of R_ModelState vertex_light, PACK_LIT_NONE for a vertex with none */
     uint32_t *indices;
     uint16_t *bones; /* per-vertex bone index when a part spans multiple bones, else nullptr */
     uint32_t vertex_count;
@@ -48,6 +51,7 @@ typedef struct Model {
     R_DrawState *states;
     uint32_t material_count;
     uint32_t bone_count;
+    uint32_t lit_count;
 } Model;
 
 /** The matrices one player view was set to. */
@@ -173,18 +177,29 @@ static void *arena_alloc(size_t bytes) {
 }
 
 /**
+ * Frees the storage of one part.
+ *
+ * @param part Part to empty.
+ */
+static void part_free(ModelPart *part) {
+    free(part->vertices);
+    free(part->normals);
+    free(part->shade_normals);
+    free(part->lit);
+    free(part->slots);
+    free(part->indices);
+    free(part->bones);
+    *part = (ModelPart){0};
+}
+
+/**
  * Frees the storage of one model.
  *
  * @param model Model to empty. The slot becomes free.
  */
 static void model_free(Model *model) {
-    for (uint32_t i = 0; i < model->part_count; ++i) {
-        free(model->parts[i].vertices);
-        free(model->parts[i].normals);
-        free(model->parts[i].lit);
-        free(model->parts[i].indices);
-        free(model->parts[i].bones);
-    }
+    for (uint32_t i = 0; i < model->part_count; ++i)
+        part_free(&model->parts[i]);
     free(model->parts);
     free(model->materials);
     free(model->states);
@@ -290,6 +305,9 @@ static bool pack_model_ok(const Pack_Model *model) {
         if (!all_finite(v->position, 3) || !all_finite(v->color, 4) || !all_finite(v->uv, 2))
             return false;
     }
+    for (uint32_t i = 0; model->lit_slots && i < model->vertex_count; ++i)
+        if (model->lit_slots[i] != PACK_LIT_NONE && model->lit_slots[i] >= model->lit_count)
+            return false;
     if (model->vertex_bones) {
         if (model->bone_count == 0)
             return false;
@@ -311,86 +329,117 @@ static bool pack_model_ok(const Pack_Model *model) {
 }
 
 /**
- * Copies one part of a pack model into a compact mesh with its own normals.
+ * Computes the unit normal of one face from its winding. A face with no area faces up.
+ *
+ * @param model Pack model.
+ * @param corner The three indices of the face.
+ * @param normal Receives the normal.
+ */
+static void face_normal(const Pack_Model *model, const uint16_t corner[3], float normal[3]) {
+    const float *a = model->vertices[corner[0]].position;
+    const float *b = model->vertices[corner[1]].position;
+    const float *c = model->vertices[corner[2]].position;
+    const float e1[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+    const float e2[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+    const float n[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
+    const float len = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    for (int axis = 0; axis < 3; ++axis)
+        normal[axis] = len > 1e-12f ? n[axis] / len : (axis == 1 ? 1.0f : 0.0f);
+}
+
+/**
+ * Copies one part of a pack model into a compact mesh with its own normals. The faces of a part the game lights itself,
+ * or no light shades, keep their own flat normals: a vertex two such faces share is split unless the faces lie in one
+ * plane. The faces of any other part share their vertices.
  *
  * @param model Pack model.
  * @param source Part to copy.
- * @param remap Scratch of model->vertex_count entries.
+ * @param head Scratch of model->vertex_count entries.
  * @param out Receives the compact part.
  * @return True on success. On failure out holds nothing to free.
  */
-static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, uint32_t *remap, ModelPart *out) {
-    memset(remap, 0xff, (size_t)model->vertex_count * sizeof *remap);
-    uint32_t used = 0;
+static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, uint32_t *head, ModelPart *out) {
+    const bool faceted = (source->flags & (PACK_PART_CPU_LIT | PACK_PART_UNSHADED)) != 0;
+    const size_t corners = source->index_count;
+    ModelPart part = {.index_count = source->index_count, .material = source->material, .bone = source->bone};
+    uint32_t *from = malloc(corners * sizeof *from); /* the pack vertex of each compact vertex */
+    uint32_t *next = malloc(corners * sizeof *next); /* the next compact vertex split from the same pack vertex */
+    part.indices = malloc(corners * sizeof *part.indices);
+    part.normals = calloc(corners, sizeof *part.normals);
+    if (!from || !next || !part.indices || !part.normals)
+        goto fail;
+    memset(head, 0xff, (size_t)model->vertex_count * sizeof *head);
     for (uint32_t i = 0; i < source->index_count; ++i) {
-        const uint32_t v = model->indices[source->first_index + i];
-        if (remap[v] == UINT32_MAX)
-            remap[v] = used++;
-    }
-    R_Vertex *vertices = malloc((size_t)used * sizeof *vertices);
-    float (*normals)[3] = calloc(used, sizeof *normals);
-    uint32_t *indices = malloc((size_t)source->index_count * sizeof *indices);
-    if (!vertices || !normals || !indices) {
-        free(vertices);
-        free(normals);
-        free(indices);
-        return false;
-    }
-    for (uint32_t v = 0; v < model->vertex_count; ++v)
-        if (remap[v] != UINT32_MAX)
-            vertices[remap[v]] = model->vertices[v];
-    for (uint32_t i = 0; i < source->index_count; ++i)
-        indices[i] = remap[model->indices[source->first_index + i]];
-    uint16_t *bones = nullptr;
-    if (model->vertex_bones) {
-        bool multi_bone = false;
-        for (uint32_t v = 0; v < model->vertex_count; ++v) {
-            if (remap[v] != UINT32_MAX && model->vertex_bones[v] != source->bone) {
-                multi_bone = true;
+        const uint16_t *face = &model->indices[source->first_index + i - i % 3u];
+        const uint32_t v = face[i % 3u];
+        float normal[3] = {0};
+        if (faceted)
+            face_normal(model, face, normal);
+        uint32_t at = head[v];
+        while (faceted && at != UINT32_MAX) {
+            const float *n = part.normals[at];
+            if (n[0] * normal[0] + n[1] * normal[1] + n[2] * normal[2] > 0.9999f)
                 break;
-            }
+            at = next[at];
         }
-        if (multi_bone) {
-            bones = malloc((size_t)used * sizeof *bones);
-            if (!bones) {
-                free(vertices);
-                free(normals);
-                free(indices);
-                return false;
-            }
-            for (uint32_t v = 0; v < model->vertex_count; ++v)
-                if (remap[v] != UINT32_MAX)
-                    bones[remap[v]] = model->vertex_bones[v];
+        if (at == UINT32_MAX) {
+            at = part.vertex_count++;
+            from[at] = v;
+            next[at] = head[v];
+            head[v] = at;
+            memcpy(part.normals[at], normal, sizeof normal);
+        }
+        part.indices[i] = at;
+    }
+    const uint32_t used = part.vertex_count;
+    part.vertices = malloc((size_t)used * sizeof *part.vertices);
+    part.shade_normals = calloc(used, sizeof *part.shade_normals);
+    part.lit = malloc(used);
+    part.slots = malloc((size_t)used * sizeof *part.slots);
+    if (!part.vertices || !part.shade_normals || !part.lit || !part.slots)
+        goto fail;
+    bool multi_bone = false;
+    for (uint32_t i = 0; i < used; ++i) {
+        part.vertices[i] = model->vertices[from[i]];
+        part.slots[i] = model->lit_slots ? model->lit_slots[from[i]] : PACK_LIT_NONE;
+        multi_bone = multi_bone || (model->vertex_bones && model->vertex_bones[from[i]] != source->bone);
+    }
+    if (multi_bone) {
+        part.bones = malloc((size_t)used * sizeof *part.bones);
+        if (!part.bones)
+            goto fail;
+        for (uint32_t i = 0; i < used; ++i)
+            part.bones[i] = model->vertex_bones[from[i]];
+    }
+    if (!faceted)
+        derive_normals(part.vertices, used, part.indices, part.index_count, part.normals);
+    /* A vertex authored with a zero normal keeps its stored colour, unless the game lights it. */
+    for (uint32_t i = 0; i < used; ++i) {
+        part.lit[i] = 1;
+        if (!model->normals) {
+            memcpy(part.shade_normals[i], part.normals[i], sizeof part.shade_normals[i]);
+            continue;
+        }
+        const float *a = model->normals[from[i]];
+        const float len = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+        if (len > 1e-6f) {
+            for (int axis = 0; axis < 3; ++axis)
+                part.shade_normals[i][axis] = a[axis] / len;
+            if (!faceted)
+                memcpy(part.normals[i], part.shade_normals[i], sizeof part.normals[i]);
+        } else {
+            part.lit[i] = part.slots[i] != PACK_LIT_NONE;
         }
     }
-    derive_normals(vertices, used, indices, source->index_count, normals);
-    /* An authored normal beats the derived one. A vertex with a zero authored normal has a baked colour and is never
-     * shaded by the directional light, but its derived normal still takes the dynamic point lights. */
-    uint8_t *lit = malloc(used ? used : 1u);
-    if (!lit) {
-        free(vertices);
-        free(normals);
-        free(indices);
-        free(bones);
-        return false;
-    }
-    memset(lit, 1, used);
-    if (model->normals) {
-        for (uint32_t v = 0; v < model->vertex_count; ++v) {
-            if (remap[v] == UINT32_MAX)
-                continue;
-            const float *a = model->normals[v];
-            const float len = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
-            if (len > 1e-6f) {
-                for (int axis = 0; axis < 3; ++axis)
-                    normals[remap[v]][axis] = a[axis] / len;
-            } else {
-                lit[remap[v]] = 0;
-            }
-        }
-    }
-    *out = (ModelPart){vertices, normals, lit, indices, bones, used, source->index_count, source->material, source->bone};
+    free(from);
+    free(next);
+    *out = part;
     return true;
+fail:
+    free(from);
+    free(next);
+    part_free(&part);
+    return false;
 }
 
 /**
@@ -405,7 +454,7 @@ R_ModelHandle R_ModelRegister(const Pack_Model *model) {
         return R_MODEL_INVALID;
     }
     Model built = {.part_count = model->part_count, .material_count = model->material_count,
-                   .bone_count = model->bone_count};
+                   .bone_count = model->bone_count, .lit_count = model->lit_slots ? model->lit_count : 0u};
     built.parts = calloc(model->part_count, sizeof *built.parts);
     built.materials = calloc(model->material_count, sizeof *built.materials);
     built.states = calloc(model->material_count, sizeof *built.states);
@@ -837,6 +886,43 @@ static bool state_ok(const R_ModelState *state) {
 }
 
 /**
+ * Shades one vertex colour of a draw: by the light the caller computed for the vertex, else by the light state.
+ *
+ * @param p Part the vertex belongs to.
+ * @param v Index of the vertex.
+ * @param m Matrix the vertex is placed with, column major.
+ * @param state Draw state.
+ * @param color Colour of the vertex, whose rgb is multiplied by the shade.
+ */
+static void vertex_shade(const ModelPart *p, uint32_t v, const float m[16], const R_ModelState *state, float color[4]) {
+    if (!p->lit[v])
+        return;
+    if (state->vertex_light && p->slots[v] != PACK_LIT_NONE) {
+        const uint8_t *light = state->vertex_light[p->slots[v]];
+        for (int k = 0; k < 3; ++k)
+            color[k] *= (float)light[k] / 255.0f;
+        return;
+    }
+    if (!state->lights.enabled)
+        return;
+    const float *n = p->shade_normals[v];
+    const float n_world[3] = {m[0] * n[0] + m[4] * n[1] + m[8] * n[2], m[1] * n[0] + m[5] * n[1] + m[9] * n[2],
+                              m[2] * n[0] + m[6] * n[1] + m[10] * n[2]};
+    R_LightShadeVertex(&state->lights, n_world, color);
+}
+
+/**
+ * Checks that the computed vertex light of a draw covers the model.
+ *
+ * @param model Live model.
+ * @param state Draw state.
+ * @return True when the draw has none or exactly one entry for each lit slot.
+ */
+static bool vertex_light_ok(const Model *model, const R_ModelState *state) {
+    return !state->vertex_light || state->vertex_light_count == model->lit_count;
+}
+
+/**
  * Draws one part of a registered model with the bone matrix of the part. The caller holds the lock.
  *
  * @param model Live model.
@@ -848,20 +934,13 @@ static bool state_ok(const R_ModelState *state) {
 static int draw_part(const Model *model, uint32_t part, const float world[16], const R_ModelState *state) {
     const ModelPart *p = &model->parts[part];
     const R_Vertex *vertices = p->vertices;
-    if (state->lights.enabled) {
+    if (state->lights.enabled || state->vertex_light) {
         R_Vertex *shaded = arena_alloc((size_t)p->vertex_count * sizeof *shaded);
         if (!shaded)
             return fail(MOTECH_ERR_NOMEM, "no memory for the lit vertices");
         memcpy(shaded, p->vertices, (size_t)p->vertex_count * sizeof *shaded);
-        for (uint32_t v = 0; v < p->vertex_count; ++v) {
-            if (!p->lit[v])
-                continue;
-            const float *n = p->normals[v];
-            const float n_world[3] = {world[0] * n[0] + world[4] * n[1] + world[8] * n[2],
-                                      world[1] * n[0] + world[5] * n[1] + world[9] * n[2],
-                                      world[2] * n[0] + world[6] * n[1] + world[10] * n[2]};
-            R_LightShadeVertex(&state->lights, n_world, shaded[v].color);
-        }
+        for (uint32_t v = 0; v < p->vertex_count; ++v)
+            vertex_shade(p, v, world, state, shaded[v].color);
         vertices = shaded;
     }
     const DrawArgs args = {.vertices = vertices,
@@ -936,9 +1015,8 @@ static int draw_part_skinned(const Model *model, uint32_t part, const float (*bo
                 tn[v][1] = 0.0f;
                 tn[v][2] = 1.0f;
             }
-            if (state->lights.enabled && p->lit[v])
-                R_LightShadeVertex(&state->lights, tn[v], dst->color);
         }
+        vertex_shade(p, v, m, state, dst->color);
     }
     float identity[16];
     R_MatrixIdentity(identity);
@@ -966,6 +1044,8 @@ int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], ui
         status = fail(MOTECH_ERR_NOT_FOUND, "the model handle is not registered");
     } else if (part >= m->part_count) {
         status = fail(MOTECH_ERR_INVALID, "the part index is outside the model");
+    } else if (!vertex_light_ok(m, state)) {
+        status = fail(MOTECH_ERR_INVALID, "the vertex light does not cover the lit vertices of the model");
     } else if (m->parts[part].bones != nullptr) {
         status = draw_part_skinned(m, part, bones, bone_count, state);
     } else if (m->parts[part].bone >= bone_count) {
@@ -1001,6 +1081,8 @@ int R_ModelDrawStatic(R_ModelHandle model, const float world[16], const R_ModelS
     float pose[16] = {0};
     if (!m)
         status = fail(MOTECH_ERR_NOT_FOUND, "the model handle is not registered");
+    else if (!vertex_light_ok(m, state))
+        status = fail(MOTECH_ERR_INVALID, "the vertex light does not cover the lit vertices of the model");
     else
         status = pose_for(state->owner, R_INTERP_SIMPLE, 0, world, pose);
     for (uint32_t i = 0; status == MOTECH_OK && m && i < m->part_count; ++i)

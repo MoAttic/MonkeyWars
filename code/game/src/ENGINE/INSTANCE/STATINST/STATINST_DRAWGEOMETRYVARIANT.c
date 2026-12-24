@@ -8,7 +8,7 @@
 #include "COMMON/LEVEL_SPAWN.H"
 #include "COMMON/PROPGEOMETRY.H"
 #include "TYPES.H"
-#include "ACTORS/LIGHTING_BUILDLITMODEL.H"
+#include "LIGHTING/LIT_MODEL.H"
 #include "SCENE/RESOURCE_BINDING_AND_FADE_VIEWS.H"
 #include "RENDER/GETPACKSECTION.H"
 extern s32 g_gameFrameCounter;
@@ -20,11 +20,7 @@ extern void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index);
 
 extern void Cache_UnlockResource(void *cache, void *resource);
 
-extern s32 g_litGeometryResourceKeyFlags;
-
 extern void Statinst_BuildLitGeometryResource(void *wanted, s32 **resourcePair);
-
-extern char s_staticLitGeometryResourceTag[];
 
 void Statinst_DrawDistanceFadedModel(void *);
 
@@ -39,7 +35,8 @@ extern void Cache_MarkResourceInUse(s32, void *);
 
 extern void Cache_ReplaceResourcePairFirst(s32 unusedCache, void *resourcePair, void *replacementResource);
 
-extern void Geometry_QueueModelInstance(void **, void *, s32, void *, void *, s32);
+struct LitModel;
+extern void Geometry_QueueModelInstance(void **, void *, s32, void *, struct LitModel *, s32);
 
 extern void Cache_UnlockResource(void *, void *);
 
@@ -120,10 +117,21 @@ int Statinst_AdvanceResourceKey(void) {
 void Statinst_BuildLitGeometryResource(void *wanted, s32 **resourcePair)
 {
   PlacedProp *binding = wanted;
-  void *sourceGeometry;
-  sourceGeometry = **(void ***)resourcePair;
-  Cache_ReplaceResourcePairFirst(0, resourcePair, ((void *)(Lighting_BuildLitModel(sourceGeometry, ((void *)(*((void **)(binding->resource)))), &binding->min, binding->transform, 0, wanted))));
-#line 140
+  void *sourceGeometry = **(void ***)resourcePair;
+  void *sectorPack = *(void **)binding->resource;
+  Cache_ReplaceResourcePairFirst(0, resourcePair,
+                                 Lighting_BuildLitModel(sourceGeometry, sectorPack, &binding->min, binding->transform, 0, wanted));
+}
+
+/**
+ * Returns the light of a placed prop for this frame, built from the volumes of its sector and its baked colours.
+ * @param owner The prop.
+ * @param geometry Cache handle of the model it shows.
+ * @return The light, or null for a model with no vertex the game lights.
+ */
+LitModel *Statinst_RequestLight(PlacedProp *owner, void **geometry) {
+    return Lighting_RequestLitModel(&owner->key, &owner->litModel, geometry, owner->resource, 8, owner,
+                                    Statinst_BuildLitGeometryResource);
 }
 
 void Statinst_DrawGeometryVariant(PlacedProp *owner, s32 unused, s32 remaining, s32 key) {
@@ -134,10 +142,11 @@ void Statinst_DrawGeometryVariant(PlacedProp *owner, s32 unused, s32 remaining, 
     if (instance == 0) {
         return;
     }
+    LitModel *light = Statinst_RequestLight(owner, instance);
     if (g_menuModelFillEnabled != 0) {
-        Geometry_DrawModelResource(instance, owner->transform, 0, 0, 0, remaining);
+        Geometry_DrawModelResource(instance, owner->transform, 0, 0, light, remaining);
     } else {
-        Geometry_QueueModelInstance(instance, owner->transform, 0, 0, 0, remaining);
+        Geometry_QueueModelInstance(instance, owner->transform, 0, 0, light, remaining);
     }
     Cache_UnlockResource(0, instance);
     owner->colorFrame = (u8)g_gameFrameCounter;

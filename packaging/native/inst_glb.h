@@ -5,7 +5,8 @@
  * @module The pack's glTF 2.0 binary writer for models and level geometry.
  *
  * One mesh holds one primitive for each part. Vertex attributes are POSITION, NORMAL, TEXCOORD_0, COLOR_0 (unsigned
- * byte, normalized), and with a skeleton JOINTS_0 and WEIGHTS_0. Indices are unsigned short. skins[0] holds the inverse
+ * byte, normalized), with a skeleton JOINTS_0 and WEIGHTS_0, and last _BAKED_LIGHT (four floats: the signed light the
+ * cartridge baked for the vertex, zero without one, and 1 for a vertex the game lights itself). Indices are unsigned short. skins[0] holds the inverse
  * bind matrices. A material names its image by pack relative uri and carries its sampler, alpha mode, double sided flag
  * and extras.blend_mode. A primitive carries extras.bone. The root extras hold the animation events.
  */
@@ -30,6 +31,7 @@ typedef struct {
     float normal[3];
     float uv[2];
     uint8_t color[4];
+    float baked[4]; /* _BAKED_LIGHT: the signed baked light, 255 is full scale, then 1 for a vertex the game lights */
     uint16_t joints[4];
     float weights[4];
 } InstGlbVertex;

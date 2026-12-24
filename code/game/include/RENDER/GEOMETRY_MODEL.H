@@ -17,6 +17,7 @@
 
 typedef struct MoTechVfs MoTechVfs;
 struct Pack_Model;
+struct LitModel;
 
 /** Magic word that starts a model block held in a cache resource. */
 #define GEOMETRY_MODEL_BLOCK_MAGIC 0x4D444C4Bu
@@ -31,6 +32,7 @@ typedef struct GeometryDraw {
     const void *matrix;     /* one packed matrix record, or an array of bone records when bones is true */
     bool bones;             /* true when matrix is the array of bone records the model selects from */
     const uint8_t *lights;  /* light record: ambient bytes at 0, diffuse bytes at +8, signed direction bytes at +16, or null */
+    struct LitModel *lit;   /* light of the placed model for the vertices the game lights, or null */
     uint8_t prim[4];        /* primitive colour */
     uint8_t env[4];         /* environment colour */
     R_BlendMode blend;      /* blend of the part */

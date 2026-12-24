@@ -95,7 +95,8 @@ struct PlacedProp {
     void *loadedResource;
     CVector3 min;
     CVector3 max;
-    s32 key;
+    s32 key; /* cache serial of the prop's light */
+    u32 litModel; /* model key the serial stands for, 0 before the first draw */
     s32 surfaceType;
     u16 flags;
     u8 colorFrame;
@@ -168,7 +169,6 @@ typedef struct OwnerStaticInstanceDrawDistanceFadedModel OwnerStaticInstanceDraw
 
 
 
-extern void Simpinst_BuildLitGeometryResource(void *wanted, s32 **resourcePair);
 extern char g_simpObjectIndexText[];
 extern char s_litVerticesText;
 

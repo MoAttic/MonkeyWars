@@ -63,7 +63,6 @@ KeyIndex code/game/include/GAME/SOUNDINFO.H
 Kind code/game/include/RENDER/RANGENODE.H
 LevelNode code/game/include/COMMON/LEVEL_SPAWN.H
 LightVolumeList code/game/include/COMMON/LIGHT_VOLUME_AND_TRIGGER_VIEWS.H
-LitColorTable code/game/src/ENGINE/LIGHTING/LIGHTING.c
 Loadout code/game/include/COMMON/LOADOUT.H
 MeasureDefinition code/game/src/ENGINE/INSTANCE/INSTHDR/INSTHDR_GETACTORSHADOWRADIUS.c
 MenuTextOwnerView code/game/include/COMMON/ITEMRECAT20V1.H

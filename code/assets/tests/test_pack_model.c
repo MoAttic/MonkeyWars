@@ -93,6 +93,36 @@ static void test_joints(void)
         "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"JOINTS_0\":1},\"indices\":2,"
         "\"material\":0,\"extras\":{\"bone\":0,\"flags\":264,\"mode\":59}}]}]}";
     fx_write(root, "base", "models/0010_02.glb", file, fx_glb(file, json_mode, bin, sizeof bin));
+    /* a part the game lights: with its baked light, and without it */
+    static const char *const json_baked =
+        "{\"asset\":{\"version\":\"2.0\"},"
+        "\"buffers\":[{\"byteLength\":92}],"
+        "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},"
+        "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":6},"
+        "{\"buffer\":0,\"byteOffset\":44,\"byteLength\":48}],"
+        "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
+        "{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"},"
+        "{\"bufferView\":2,\"componentType\":5126,\"count\":3,\"type\":\"VEC4\"}],"
+        "\"materials\":[{}],"
+        "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"_BAKED_LIGHT\":2},\"indices\":1,"
+        "\"material\":0,\"extras\":{\"bone\":0,\"flags\":64}}]}]}";
+    static const char *const json_bare =
+        "{\"asset\":{\"version\":\"2.0\"},"
+        "\"buffers\":[{\"byteLength\":92}],"
+        "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},"
+        "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":6}],"
+        "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
+        "{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"}],"
+        "\"materials\":[{}],"
+        "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1,"
+        "\"material\":0,\"extras\":{\"bone\":0,\"flags\":64}}]}]}";
+    uint8_t lit_bin[92] = {0};
+    const float light[3][4] = {{0, 0, 254, 1}, {128, -32, 0, 1}, {0, 0, 0, 0}};
+    memcpy(lit_bin, vertices, sizeof vertices);
+    memcpy(lit_bin + 36, indices, sizeof indices);
+    memcpy(lit_bin + 44, light, sizeof light);
+    fx_write(root, "base", "models/0012.glb", file, fx_glb(file, json_baked, lit_bin, sizeof lit_bin));
+    fx_write(root, "base", "models/0013.glb", file, fx_glb(file, json_bare, lit_bin, sizeof lit_bin));
     bin[36 + 4] = 2; /* out-of-range bone index */
     fx_write(root, "base", "models/0011.glb", file, fx_glb(file, json, bin, sizeof bin));
 
@@ -108,6 +138,13 @@ static void test_joints(void)
     Pack_ModelFree(&model);
     CHECK(Pack_ModelLoadVariant(vfs, 10, 3, &model) == MOTECH_ERR_NOT_FOUND);
     CHECK(Pack_ModelLoad(vfs, 11, &model) == MOTECH_ERR_FORMAT);
+    CHECK(Pack_ModelLoad(vfs, 12, &model) == MOTECH_OK);
+    CHECK(model.lit_count == 2 && model.lit_slots[0] == 0 && model.lit_slots[1] == 1 &&
+          model.lit_slots[2] == PACK_LIT_NONE);
+    CHECK(model.baked[0][2] == 254.0f && model.baked[1][0] == 128.0f && model.baked[1][1] == -32.0f);
+    Pack_ModelFree(&model);
+    CHECK(model.baked == nullptr && model.lit_slots == nullptr && model.lit_count == 0);
+    CHECK(Pack_ModelLoad(vfs, 13, &model) == MOTECH_ERR_FORMAT); /* a pack from before the baked light */
     motech_vfs_destroy(vfs);
     fx_drop(root);
 }

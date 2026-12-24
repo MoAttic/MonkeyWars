@@ -2,7 +2,6 @@
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
 #include "MENU/OPTION_AND_TEXT_LAYER_VIEWS.H"
 
-CVector3 g_vertexLightAccumulation[3072];
 int g_geometryOverrideMaterial[7];
 int g_sessionOptionResetMode;
 

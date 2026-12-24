@@ -8,7 +8,7 @@
 
 #include "CAMERA/CAMERA_VIEW.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
-#include "COMMON/SHARED_GAMESLOT.H"
+#include "LIGHTING/LIT_MODEL.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "RENDER/GEOMETRY_PART_LIGHT.H"
 #include "PORT/GAME_FAIL.H"
@@ -295,7 +295,6 @@ void *Geometry_ModelAttachments(uint32_t key) {
 /**
  * Fills the light state of one part of a draw (RENDER/GEOMETRY_PART_LIGHT.H). A G_LIGHTING part of a draw with no light
  * record is lit by the level's own light, the ambient and directional colours the level loaded and the direction it set.
- * A CPU lit part follows the level's direction and the brightness setting whatever record the draw carries.
  * @param flags Material flag word of the part.
  * @param lights Light record or null for the level's light.
  * @param out Light state to fill.
@@ -308,7 +307,7 @@ static void part_light_state(uint32_t flags, const uint8_t *lights, R_LightState
         memcpy(scene + 16, g_sceneLightDirection, 3);
         lights = scene;
     }
-    Geometry_PartLightState(flags, lights, (const int8_t *)g_sceneLightDirection, g_gameSettings.lightingGamma, out);
+    Geometry_PartLightState(flags, lights, out);
 }
 
 /**
@@ -351,6 +350,12 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     state.owner = draw->owner;
     state.blend = draw->blend_forced ? draw->blend : (R_BlendMode)pack->materials[pack->parts[part].material].blend_mode;
     part_light_state(pack->parts[part].flags, draw->lights, &state.lights);
+    if (draw->lit != NULL) {
+        if (draw->lit->model != key)
+            G_Fatal("Geometry: the light of model key %u was given to model key %u", draw->lit->model, key);
+        state.vertex_light = (const uint8_t (*)[3])LitModel_Colors(draw->lit);
+        state.vertex_light_count = draw->lit->count;
+    }
 
     const uint32_t wanted = draw->bones && pack->bone_count != 0 ? pack->bone_count : 1u;
     static float (*bones)[16];

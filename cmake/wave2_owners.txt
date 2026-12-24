@@ -362,7 +362,6 @@ views-slice2 code/game/src/PICKUP/PICKUP_APPLYPOWERUP.c
 views-slice2 code/game/src/PICKUP/PICKUP_APPLYSPECIALPICKUP.c
 views-slice2 code/game/src/PICKUP/PICKUP_CANCOLLECT.c
 
-views-slice3 code/game/include/ACTORS/VERTEX_LIGHT_AND_ACTOR_VIEWS.H
 views-slice3 code/game/include/ANIM/CCOLLISION_TESTOFFSETPOLYGON.H
 views-slice3 code/game/include/ANIM/CCOLLISION_TESTSEGMENTDISK.H
 views-slice3 code/game/include/ANIM/CCOLLISION_TESTSEGMENTPOLYGON.H

@@ -136,7 +136,9 @@ static int check(const InstGlbModel *m)
     }
     for (uint32_t i = 0; ok && i < m->vertex_count; ++i) {
         const InstGlbVertex *v = &m->vertices[i];
-        for (int k = 0; k < 3; ++k) ok = ok && isfinite(v->position[k]) && isfinite(v->normal[k]);
+        for (int k = 0; k < 3; ++k)
+            ok = ok && isfinite(v->position[k]) && isfinite(v->normal[k]);
+        for (int k = 0; k < 4; ++k) ok = ok && isfinite(v->baked[k]);
         ok = ok && isfinite(v->uv[0]) && isfinite(v->uv[1]);
         for (int k = 0; m->bone_count && k < 4; ++k) ok = ok && v->joints[k] < m->bone_count && isfinite(v->weights[k]);
     }
@@ -153,10 +155,10 @@ static int check(const InstGlbModel *m)
  * @param m The model.
  * @param bin The binary buffer.
  * @param views Receives the byte offset and length of each buffer view, in order position, normal, uv, color, joints,
- *              weights, indices, inverse bind. Pieces a model lacks have length 0.
+ *              weights, indices, inverse bind, baked light. Pieces a model lacks have length 0.
  * @return 0 on success, -1 when memory is gone.
  */
-static int fill(const InstGlbModel *m, Blob *bin, size_t views[8][2])
+static int fill(const InstGlbModel *m, Blob *bin, size_t views[9][2])
 {
     float *f = malloc((size_t)m->vertex_count * 4 * sizeof *f);
     uint16_t *j = malloc((size_t)m->vertex_count * 4 * sizeof *j);
@@ -193,6 +195,10 @@ static int fill(const InstGlbModel *m, Blob *bin, size_t views[8][2])
         views[7][1] = (size_t)m->bone_count * 64;
         if (blob_add(bin, m->bind, views[7][1])) return -1;
     }
+    views[8][0] = bin->size;
+    views[8][1] = (size_t)m->vertex_count * sizeof m->vertices[0].baked;
+    for (uint32_t i = 0; i < m->vertex_count; ++i)
+        if (blob_add(bin, m->vertices[i].baked, sizeof m->vertices[i].baked)) return -1;
     return 0;
 }
 
@@ -204,7 +210,7 @@ static int fill(const InstGlbModel *m, Blob *bin, size_t views[8][2])
  * @param t Receives the JSON.
  * @return 0 on success, -1 when memory is gone or a value is not finite.
  */
-static int describe(const InstGlbModel *m, size_t views[8][2], size_t total, Text *t)
+static int describe(const InstGlbModel *m, size_t views[9][2], size_t total, Text *t)
 {
     float lo[3] = {INFINITY, INFINITY, INFINITY}, hi[3] = {-INFINITY, -INFINITY, -INFINITY};
     for (uint32_t i = 0; i < m->vertex_count; ++i)
@@ -217,12 +223,16 @@ static int describe(const InstGlbModel *m, size_t views[8][2], size_t total, Tex
     for (uint32_t b = 0; !bad && b < m->bone_count; ++b) bad = put(t, ",%u", b + 1);
     bad = bad || put(t, "]}],\"nodes\":[{\"name\":\"mesh\",\"mesh\":0%s}", skin ? ",\"skin\":0" : "");
     for (uint32_t b = 0; !bad && b < m->bone_count; ++b) bad = put(t, ",{\"name\":\"bone%u\"}", b);
-    /* the accessors: 0 to 3 attributes, 4 and 5 joints and weights, then one per part, then the inverse bind */
+    /* the accessors: 0 to 3 attributes, 4 and 5 joints and weights, then one per part, then the inverse bind, then the
+     * baked light */
     const uint32_t attributes = skin ? 6u : 4u;
+    const uint32_t baked_accessor = attributes + m->part_count + (skin ? 1u : 0u);
+    const uint32_t baked_view = attributes + (skin ? 2u : 1u);
     bad = bad || put(t, "],\"meshes\":[{\"primitives\":[");
     for (uint32_t i = 0; !bad && i < m->part_count; ++i) {
         bad = put(t, "%s{\"attributes\":{\"POSITION\":0,\"NORMAL\":1,\"TEXCOORD_0\":2,\"COLOR_0\":3", i ? "," : "");
         if (skin) bad = bad || put(t, ",\"JOINTS_0\":4,\"WEIGHTS_0\":5");
+        bad = bad || put(t, ",\"_BAKED_LIGHT\":%u", baked_accessor);
         bad = bad || put(t, "},\"indices\":%u,\"material\":%u,\"mode\":4,\"extras\":{\"bone\":%u,\"flags\":%u,\"mode\":%u}}",
                          attributes + i, m->parts[i].material, m->parts[i].bone, m->parts[i].flags, m->parts[i].mode);
     }
@@ -285,12 +295,14 @@ static int describe(const InstGlbModel *m, size_t views[8][2], size_t total, Tex
         bad = put(t, ",{\"bufferView\":%u,\"byteOffset\":%zu,\"componentType\":5123,\"count\":%u,\"type\":\"SCALAR\"}",
                   attributes, (size_t)m->parts[i].first_index * 2, m->parts[i].index_count);
     if (skin) bad = bad || put(t, ",{\"bufferView\":%u,\"componentType\":5126,\"count\":%u,\"type\":\"MAT4\"}", attributes + 1, m->bone_count);
+    bad = bad || put(t, ",{\"bufferView\":%u,\"componentType\":5126,\"count\":%u,\"type\":\"VEC4\"}", baked_view, m->vertex_count);
     bad = bad || put(t, "],\"bufferViews\":[");
     for (uint32_t a = 0; !bad && a < attributes; ++a)
         bad = put(t, "%s{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%zu,\"target\":34962}", a ? "," : "", views[a][0],
                   views[a][1]);
     bad = bad || put(t, ",{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%zu,\"target\":34963}", views[6][0], views[6][1]);
     if (skin) bad = bad || put(t, ",{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%zu}", views[7][0], views[7][1]);
+    bad = bad || put(t, ",{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%zu,\"target\":34962}", views[8][0], views[8][1]);
     bad = bad || put(t, "],\"buffers\":[{\"byteLength\":%zu}],\"extras\":{\"events\":[", total);
     for (uint32_t i = 0; !bad && i < m->event_count; ++i) {
         bad = put(t, "%s{\"clip\":%u,\"frame\":%u,\"cue\":%u,\"gain\":", i ? "," : "", m->events[i].clip,
@@ -311,7 +323,7 @@ int inst_glb_build(const InstGlbModel *m, uint8_t **out, size_t *size)
 {
     Blob bin = {0};
     Text json = {0};
-    size_t views[8][2] = {{0}};
+    size_t views[9][2] = {{0}};
     int result = -1;
     if (!out || !size || check(m)) {
         if (!errno) errno = EINVAL;

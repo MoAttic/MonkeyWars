@@ -59,8 +59,9 @@ void Geometry_QueueReset(void);
  * @param matrix Packed matrix record, or the bone records when segment is non zero.
  * @param segment Non zero when matrix is the array of bone records.
  * @param lights Light record or null.
+ * @param lit Light of the placed model, which lives to the flush, or null.
  */
-void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights);
+void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit);
 
 /**
  * Draws a character model, choosing each part by its mode bits and the owner's fade, bonus and glow state.

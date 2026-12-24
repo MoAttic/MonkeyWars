@@ -61,7 +61,8 @@ extern s32 GetDirectoryEntry(s32 *, s32, s32);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 #line 68
 
-extern void Geometry_QueueModelInstance(void **, void *, s32, void *, void *, s32);
+struct LitModel;
+extern void Geometry_QueueModelInstance(void **, void *, s32, void *, struct LitModel *, s32);
 
 extern void Cache_UnlockResource(void *, void *);
 extern void *Map_ReserveEntries(s32);

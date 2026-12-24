@@ -35,7 +35,6 @@ float g_actorPartsViewEffectTuning[2] = {
 float g_actorBlendedViewEffectTuning[2] = {
     0.100000001f, 0.5f,
 };
-char s_actorLitModelResourceTag[] = "lit vertices";
 float g_actorModelViewEffectHeightScale = 0.5f;
 float g_actorModelViewEffectScale = 0.100000001f;
 float g_maskedModelViewEffectTuning[2] = {

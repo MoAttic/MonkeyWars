@@ -388,7 +388,6 @@ float g_simpleObjectScaleTransitionTiming[2] = {
 };
 ScalarFloatView g_simpleObjectScaleTransitionFactor = {0.466666669f};
 ScalarFloatView g_simpleObjectScaleTransitionTarget = {0.349999994f};
-char s_staticLitGeometryResourceTag[] = "lit vertices";
 f32 g_staticObjectFadeThresholdAndAlpha[2] = {
     2.14748365e+09f, 255.0f,
 };

@@ -18,12 +18,13 @@ int GetDirectoryEntry(int *, int, int);
 s32 LocatePackSection(void *, s32, s32, s32 *);
 extern s32 Scene_FindIndexedModelObject(const Shared_World *world, s32 resourceKey);
 
-/** One queued model draw: the model key, its placement and its lights. */
+/** One queued model draw: the model key, its placement, its light record and its vertex light. */
 typedef struct QueuedDraw {
     uint32_t key;
     const void *matrix;
     int bones;
     const void *lights;
+    struct LitModel *lit;
 } QueuedDraw;
 
 static QueuedDraw *s_queue;
@@ -41,8 +42,9 @@ void Geometry_QueueReset(void) { s_queue_count = 0; }
  * @param matrix Packed matrix record, or the bone records when segment is non zero.
  * @param segment Non zero when matrix is the array of bone records.
  * @param lights Light record or null.
+ * @param lit Light of the placed model, which lives to the flush, or null.
  */
-void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights) {
+void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit) {
     if (s_queue_count == s_queue_capacity) {
         const size_t grown = s_queue_capacity ? s_queue_capacity * 2u : 64u;
         QueuedDraw *moved = realloc(s_queue, grown * sizeof *moved);
@@ -51,7 +53,7 @@ void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void
         s_queue = moved;
         s_queue_capacity = grown;
     }
-    s_queue[s_queue_count++] = (QueuedDraw){key, matrix, segment, lights};
+    s_queue[s_queue_count++] = (QueuedDraw){key, matrix, segment, lights, lit};
 }
 
 /**
@@ -62,7 +64,7 @@ void Geometry_DrawMaterialGroups(void) {
     for (int sweep = 0; sweep < 3; ++sweep) {
         for (size_t i = 0; i < s_queue_count; ++i) {
             const QueuedDraw *q = &s_queue[i];
-            GeometryDraw draw = {.matrix = q->matrix, .bones = q->bones != 0, .lights = q->lights,
+            GeometryDraw draw = {.matrix = q->matrix, .bones = q->bones != 0, .lights = q->lights, .lit = q->lit,
                                  .owner = 0};
             Geometry_LookCurrent(&draw, 0, 0);
             Geometry_DrawKeySweep(q->key, &draw, sweep, 0, 0);
@@ -110,7 +112,7 @@ void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 tex
     Geometry_ModelKeyRegisterIndexedVariant((uint32_t)modelResourceKey, modelIndex, variantIndex);
     resource = Cache_RequestResource(0, modelResourceKey, modelResourceKey, modelResourceSize, 0, 0, &Geometry_ExpandModelWithSentinel, &s_simpModelText, direct);
     if (resource != 0) {
-        Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, 0, lights);
+        Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, 0, lights, NULL);
         Cache_UnlockResource(0, resource);
     }
 }

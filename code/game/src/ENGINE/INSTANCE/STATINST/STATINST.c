@@ -23,9 +23,12 @@ extern f32 g_staticObjectFadeThresholdAndAlpha[];
 /* Draws an owner model with timed descriptor selection and fade setup/reset; a named descriptor-slot reference preserves reload scheduling. */
 
 extern void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index);
+#include "LIGHTING/LIT_MODEL.H"
+extern LitModel *Statinst_RequestLight(PlacedProp *owner, void **geometry);
 
 
-extern void Geometry_QueueModelInstance(void **, void *, s32, void *, void *, s32);
+struct LitModel;
+extern void Geometry_QueueModelInstance(void **, void *, s32, void *, struct LitModel *, s32);
 
 static inline int select_key(StaticModelAnimationDescriptor *descriptor, u32 timer) {
  int key;
@@ -160,10 +163,11 @@ void Statinst_DrawDistanceFadedModel(PlacedProp *owner) {
     }
     instance = Statinst_AcquireGeometry(owner, key);
     if (instance != 0) {
+        LitModel *light = Statinst_RequestLight(owner, instance);
         if (g_menuModelFillEnabled != 0) {
-            Geometry_DrawModelResource(instance, owner->transform, 0, 0, 0, remaining);
+            Geometry_DrawModelResource(instance, owner->transform, 0, 0, light, remaining);
         } else {
-            Geometry_QueueModelInstance(instance, owner->transform, 0, 0, 0, remaining);
+            Geometry_QueueModelInstance(instance, owner->transform, 0, 0, light, remaining);
         }
         Cache_UnlockResource(0, instance);
         owner->colorFrame = (u8)g_gameFrameCounter;
@@ -188,10 +192,11 @@ void Statinst_DrawModel(PlacedProp *owner) {
     if (instance == 0) {
         return;
     }
+    LitModel *light = Statinst_RequestLight(owner, instance);
     if (g_menuModelFillEnabled != 0) {
-        Geometry_DrawModelResource(instance, owner->transform, 0, 0, 0, remaining);
+        Geometry_DrawModelResource(instance, owner->transform, 0, 0, light, remaining);
     } else {
-        Geometry_QueueModelInstance(instance, owner->transform, 0, 0, 0, remaining);
+        Geometry_QueueModelInstance(instance, owner->transform, 0, 0, light, remaining);
     }
     Cache_UnlockResource(0, instance);
     owner->colorFrame = (u8)g_gameFrameCounter;

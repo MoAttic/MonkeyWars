@@ -90,8 +90,8 @@ static void glb_writer(void)
     Test_Check(strstr(json, "\"wrapS\":33071,\"wrapT\":10497,\"magFilter\":9729") && strstr(json, "\"wrapT\":33648,\"magFilter\":9728"),
                "samplers carry wrap and filter");
     Test_Check(strstr(json, "\"min\":[0,0,0],\"max\":[1,2,0]"), "the position accessor has its bounds");
-    /* positions 36, normals 36, uvs 24, colours 12, joints 24, weights 48, indices 12, inverse bind 128 */
-    Test_Check(bin_size == 320, "the binary chunk holds every array once");
+    /* positions 36, normals 36, uvs 24, colours 12, joints 24, weights 48, indices 12, inverse bind 128, baked light 48 */
+    Test_Check(bin_size == 368, "the binary chunk holds every array once");
     Test_Check(le32(bin + 180) == 0x00010000u && le32(bin + 184) == 2u && le32(bin + 188) == 0x00010002u,
                "the indices follow the weights");
     float one;
@@ -298,7 +298,7 @@ static size_t model_frame(uint8_t *out)
     const uint8_t material[24] = {0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0x05, 0x48, 0, 0, 8, 0};
     const uint8_t *part_sections[2] = {material, commands};
     const size_t part_sizes[2] = {24, sizeof commands};
-    uint8_t part[64], meshes[128], parts[28], nodes[120], pad[8], tail[8];
+    uint8_t part[64], meshes[128], parts[28], nodes[120], baked[8 + 3 * 4], tail[8];
     const size_t part_size = pack_build(part, part_sections, part_sizes, 2);
     const uint8_t *mesh_list[1] = {part};
     const size_t mesh_sizes[1] = {part_size};
@@ -307,10 +307,11 @@ static size_t model_frame(uint8_t *out)
     put_be32(parts, 0), put_be32(parts + 4, 1);
     fill_pattern(nodes, sizeof nodes, 29);
     put_be32(nodes, 0), put_be32(nodes + 4, 1); /* one node: no more bones than the part's two */
-    fill_pattern(pad, sizeof pad, 5);
+    put_be32(baked, 4), put_be32(baked + 4, 3); /* the baked light: blue, a red that takes green away, none */
+    put_be32(baked + 8, 0x0000007Fu), put_be32(baked + 12, 0x0040F000u), put_be32(baked + 16, 0);
     fill_pattern(tail, sizeof tail, 7);
-    const uint8_t *sections[6] = {vertices, pad, meshes, parts, tail, nodes};
-    const size_t sizes[6] = {sizeof vertices, 8, meshes_size, sizeof parts, 8, sizeof nodes};
+    const uint8_t *sections[6] = {vertices, baked, meshes, parts, tail, nodes};
+    const size_t sizes[6] = {sizeof vertices, sizeof baked, meshes_size, sizeof parts, 8, sizeof nodes};
     return pack_build(out, sections, sizes, 6);
 }
 
@@ -907,6 +908,16 @@ static void synthetic_exports(void)
     float x;
     memcpy(&x, bin + 12, 4);
     Test_Check(x == 20.0f, "the second position is the second record's x");
+    Test_Check(strstr(json, "\"_BAKED_LIGHT\":") != nullptr, "every model names its baked light");
+    float baked[3][4];
+    memcpy(baked, bin + bin_size - sizeof baked, sizeof baked);
+    Test_Check(baked[0][0] == 0.0f && baked[0][1] == 0.0f && baked[0][2] == 254.0f, "a blue baked colour stays blue");
+    Test_Check(baked[1][0] == 128.0f && baked[1][1] == -32.0f && baked[1][2] == 0.0f,
+               "a baked channel is signed and may darken");
+    Test_Check(baked[2][0] == 0.0f && baked[2][1] == 0.0f && baked[2][2] == 0.0f,
+               "a record with no baked colour adds nothing");
+    Test_Check(baked[0][3] == 1.0f && baked[1][3] == 1.0f && baked[2][3] == 1.0f,
+               "every vertex of a CPU lit part is marked as one the game lights");
     char model_path[512];
     Test_Check(snprintf(model_path, sizeof model_path, "%s/models/0000.glb", stage) < (int)sizeof model_path &&
                    !stage_write(model_path, glb, glb_size),

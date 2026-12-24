@@ -7,7 +7,6 @@
 #include "COMMON/PROPGEOMETRY.H"
 #include "TYPES.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
-#include "ACTORS/LIGHTING_BUILDLITMODEL.H"
 #include "GAME/BUILDDIRECTIONMATRIX.H"
 #include "WORLD/BARREL_SPAWNACTOREFFECT_DATA.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
@@ -198,16 +197,6 @@ s32 Simpinst_SelectModelVariant(StaticObject *staticObject) {
         }
     }
     return value;
-}
-
-extern void Cache_ReplaceResourcePairFirst(s32 a, void *b, void *c);
-#line 197
-
-void Simpinst_BuildLitGeometryResource(void *wanted, s32 **resourcePair) {
-    void *sourceGeometryResource;
-    sourceGeometryResource = **(void ***)resourcePair;
-    Cache_ReplaceResourcePairFirst(0, resourcePair, ((void *)(Lighting_BuildLitModel(sourceGeometryResource, ((void *)(*((void **)(((StaticObject *)(wanted))->renderResource)))), &((StaticObject *)(wanted))->effect[0], &((StaticObject *)wanted)->matrices[g_lightingBufferIndex], 0, wanted))));
-#line 200
 }
 
 #if !(defined(VERSION_US_REV1))

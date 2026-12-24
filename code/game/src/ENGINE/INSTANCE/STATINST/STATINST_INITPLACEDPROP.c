@@ -87,5 +87,6 @@ void Statinst_InitPlacedProp(PlacedProp *prop, PlacedPropRecord *record, s32 own
 #line 86
     }
     prop->key = advancePropKey() << 10;
+    prop->litModel = 0;
     prop->colorFrame = (u8)g_gameFrameCounter - 1;
 }

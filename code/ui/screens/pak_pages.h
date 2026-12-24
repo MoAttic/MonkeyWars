@@ -164,7 +164,8 @@ PakState *Pak_State(void);
 void Pak_Begin(void);
 
 /**
- * Starts the pages at the slot list for a one player trial, which goes on to character select from its Continue row.
+ * Starts the pages at the slot list for a one player trial, which goes on to character select with the player chosen on a
+ * profile list, or with a new one from the Continue row.
  */
 void Pak_BeginTrials(void);
 
@@ -174,6 +175,14 @@ void Pak_BeginTrials(void);
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a slot with no card, or the error of the read.
  */
 int Pak_Load(int slot);
+
+/**
+ * Reads the record of a player of the card now shown. A refused card opens the result page, which leads back to the slots.
+ * @param profile Zero based profile.
+ * @param record Receives IN_PAKFMT_PROFILE_BYTES bytes in host order.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad argument, or the error of the card.
+ */
+int Pak_ProfileRead(int profile, uint8_t record[IN_PAKFMT_PROFILE_BYTES]);
 
 /**
  * Takes one action of a page and moves to the next page.

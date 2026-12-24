@@ -6,6 +6,8 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
 endif()
 add_executable(test_trials_whoosh test_trials_whoosh.c
     "${PROJECT_SOURCE_DIR}/code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c"
+    "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RESULTS/RESULTS_MARKLINKEDTRIALSAVAILABLE.c"
+    "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RESULTS/RESULTS_SELECTSUGGESTEDTRIAL.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trials_screens.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/rom_text.c"
     "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_check.c")

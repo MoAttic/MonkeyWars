@@ -2,7 +2,7 @@
 /**
  * @module Node ids and the game side reads shared by the trials screens and G_MenuTrialsAction.
  *
- * The trial catalog (10), trial options (15), Badges (16), Trials submenu (20020) and Trials controller notice (20021)
+ * The trial map (10, and 15 after the loadouts of two players), Badges (16), Trials submenu (20020) and Trials controller notice (20021)
  * are UI_Scene trees. The game answers their actions in
  * code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
@@ -39,13 +39,12 @@ enum {
     TRIALS_NEXT_PAK_PROFILE = 19
 };
 
-/** The trials a catalog lists. */
-constexpr int TRIALS_LEVEL_COUNT = 11;
+/** The trials of the game, all of them on the trial map. */
+constexpr int TRIALS_LEVEL_COUNT = 36;
 
-/** Node ids. Level buttons count up from TRIALS_ID_LEVEL_FIRST. */
+/** Node ids. The cells of the trial map count up from TRIALS_ID_LEVEL_FIRST. */
 enum {
     TRIALS_ID_BACK = 1,
-    TRIALS_ID_START,
     TRIALS_ID_ONE_PLAYER,
     TRIALS_ID_TWO_PLAYER,
     TRIALS_ID_OK,
@@ -55,13 +54,27 @@ enum {
     TRIALS_ID_LEVEL_FIRST = 100
 };
 
+/** What the trial map shows. */
+typedef struct TrialsCatalog {
+    bool open[TRIALS_LEVEL_COUNT]; /* the trials the player may choose */
+    int focus;                     /* the trial the cursor starts on, always an open one */
+} TrialsCatalog;
+
 /**
- * Reads the choice the trial options screen shows.
- * @param level Receives the selected trial, 0 to TRIALS_LEVEL_COUNT minus one.
- * @return MOTECH_OK or MOTECH_ERR_INVALID for a missing destination.
+ * Reads the trial map of the play mode in force from the profile of the first seated player.
+ * @param catalog Receives the map.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing destination or a play mode with no trials, or MOTECH_ERR_NOT_FOUND
+ *         when the pack lacks the presets or the name of a trial.
  * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
-int G_TrialsChoices(int *level);
+int G_TrialsCatalog(TrialsCatalog *catalog);
+
+/**
+ * Reads the name of the trial under the cursor.
+ * @return The name of its level in capitals, valid until the cursor moves.
+ * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
+ */
+const char *G_TrialsName(void);
 
 /**
  * Reads the player the Badges screen shows.

@@ -23,6 +23,21 @@ static const uint16_t profile_words[] = {
 static_assert(PROFILE_WORDS == 5 + 36, "profile word table");
 static_assert(0x120 + 4 <= 0x124, "the best times end where the track flags begin");
 
+/* The bytes of a new profile record that are not zero. */
+enum {
+    PROFILE_PLAYER = 0x0D,
+    PROFILE_NO_PLAYER = 0xFF,
+    PROFILE_LEVELS = 0x18,
+    PROFILE_LEVEL_COUNT = 13,
+    PROFILE_LEVEL_START = 2,
+    PROFILE_CHARACTERS = 0x51,
+    PROFILE_FIRST_CHARACTERS = 0xA1, /* characters 0, 5 and 7 */
+    PROFILE_UNLOCKS = 0x79,
+    PROFILE_FIRST_UNLOCKS = 0x1D, /* unlocks 0, 2, 3 and 4 */
+    PROFILE_SETTINGS = 0x189
+};
+static const uint8_t first_settings[] = {0, 1, 134, 132, 0};
+
 /**
  * Computes the CRC-32 (polynomial 0xEDB88320) the game stores in its notes.
  * @param data Bytes to sum.
@@ -159,6 +174,20 @@ static void profiles_to_host(uint8_t *packet)
             put_host32(p, get_be32(p));
         }
     put_host32(packet + IN_PAKFMT_PLAYER_CRC_BYTES, get_be32(packet + IN_PAKFMT_PLAYER_CRC_BYTES));
+}
+
+/**
+ * Fills one profile record with what a new player holds.
+ * @param record IN_PAKFMT_PROFILE_BYTES bytes in host order.
+ */
+void in_pakfmt_profile_blank(uint8_t *record)
+{
+    memset(record, 0, IN_PAKFMT_PROFILE_BYTES);
+    record[PROFILE_PLAYER] = PROFILE_NO_PLAYER;
+    memset(record + PROFILE_LEVELS, PROFILE_LEVEL_START, PROFILE_LEVEL_COUNT);
+    record[PROFILE_CHARACTERS] = PROFILE_FIRST_CHARACTERS;
+    record[PROFILE_UNLOCKS] = PROFILE_FIRST_UNLOCKS;
+    memcpy(record + PROFILE_SETTINGS, first_settings, sizeof first_settings);
 }
 
 /**

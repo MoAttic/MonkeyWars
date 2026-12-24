@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The trial catalog, trial options, Trials submenu, Trials notice and Badges screens as UI_Scene trees
+ * @module The trial map, Trials submenu, Trials notice and Badges screens as UI_Scene trees
  * registered into the screen registry. Screen 16 is the cartridge's Badges screen that Player Stats opens: the player
  * the page shows and her KILLS, DEATHS, WINS and MEDALS out of 50, every label a cartridge string.
  */
@@ -17,30 +17,32 @@
 constexpr int TRIALS_TEXT_SLOTS = 8;
 constexpr int TRIALS_TEXT_SIZE = 64;
 
-/* Level button keys, one per catalog row, in catalog order. */
-static const char *const trials_level_keys[TRIALS_LEVEL_COUNT] = {
-    "trials.level.0", "trials.level.1", "trials.level.2", "trials.level.3", "trials.level.4", "trials.level.5",
-    "trials.level.6", "trials.level.7", "trials.level.8", "trials.level.9", "trials.level.10"};
+/** Cells to a row of the trial map, which makes it six by six. */
+constexpr int TRIALS_MAP_COLUMNS = 6;
+/** The height of a cell in design units. */
+constexpr float TRIALS_CELL_H = 20.0f;
 
-#define TRIALS_LEVEL_ROW(index) \
-    {.kind = MWUI_BUTTON, .id = TRIALS_ID_LEVEL_FIRST + (index), .text_key = "trials.level." #index}
+/* The cells of the trial map in catalog order. A cell shows its number as literal text. */
+#define TRIALS_CELL(number)                                                                                            \
+    {.kind = MWUI_BUTTON, .id = TRIALS_ID_LEVEL_FIRST + (number) - 1, .text_key = "=" #number, .min_h = TRIALS_CELL_H}
+
+/* The build greys the cells of the trials that are not open yet. */
+static MwuiNode catalog_cells[TRIALS_LEVEL_COUNT] = {
+    TRIALS_CELL(1),  TRIALS_CELL(2),  TRIALS_CELL(3),  TRIALS_CELL(4),  TRIALS_CELL(5),  TRIALS_CELL(6),
+    TRIALS_CELL(7),  TRIALS_CELL(8),  TRIALS_CELL(9),  TRIALS_CELL(10), TRIALS_CELL(11), TRIALS_CELL(12),
+    TRIALS_CELL(13), TRIALS_CELL(14), TRIALS_CELL(15), TRIALS_CELL(16), TRIALS_CELL(17), TRIALS_CELL(18),
+    TRIALS_CELL(19), TRIALS_CELL(20), TRIALS_CELL(21), TRIALS_CELL(22), TRIALS_CELL(23), TRIALS_CELL(24),
+    TRIALS_CELL(25), TRIALS_CELL(26), TRIALS_CELL(27), TRIALS_CELL(28), TRIALS_CELL(29), TRIALS_CELL(30),
+    TRIALS_CELL(31), TRIALS_CELL(32), TRIALS_CELL(33), TRIALS_CELL(34), TRIALS_CELL(35), TRIALS_CELL(36),
+};
 
 static const MwuiNode catalog_children[] = {
-    TRIALS_LEVEL_ROW(0),
-    TRIALS_LEVEL_ROW(1),
-    TRIALS_LEVEL_ROW(2),
-    TRIALS_LEVEL_ROW(3),
-    TRIALS_LEVEL_ROW(4),
-    TRIALS_LEVEL_ROW(5),
-    TRIALS_LEVEL_ROW(6),
-    TRIALS_LEVEL_ROW(7),
-    TRIALS_LEVEL_ROW(8),
-    TRIALS_LEVEL_ROW(9),
-    TRIALS_LEVEL_ROW(10),
+    {.kind = MWUI_LABEL, .text_key = "trials.name"},
+    {.kind = MWUI_GRID, .columns = TRIALS_MAP_COLUMNS, MWUI_CHILDREN(catalog_cells)},
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_BACK, .text_key = "trials.back"},
 };
 
-/* Trial catalog (10) and trial map (15) wear the asymmetric Machine Console Frame: the rows are the panel in the screen,
+/* Trial catalog (10) and trial map (15) wear the asymmetric Machine Console Frame: the cells are the panel in the screen,
  * the two 3D bays are MWUI_VIEWPORT nodes that take the left console's upper and lower openings in this order. */
 #define TRIALS_BAYS                                                                                                    \
     {.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_UPPER, .skin = MWUI_SKIN_FRAME_INSET},                                \
@@ -53,17 +55,6 @@ static const MwuiNode catalog_body[] = {
     TRIALS_BAYS,
 };
 static const MwuiNode catalog_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(catalog_body)};
-
-static const MwuiNode options_children[] = {
-    {.kind = MWUI_LABEL, .text_key = "trials.options.level"},
-    {.kind = MWUI_BUTTON, .id = TRIALS_ID_START, .text_key = "trials.start"},
-    {.kind = MWUI_BUTTON, .id = TRIALS_ID_BACK, .text_key = "trials.back"},
-};
-static const MwuiNode options_body[] = {
-    {.kind = MWUI_PANEL, .weight = 1.0f, .stretch = 1, MWUI_CHILDREN(options_children)},
-    TRIALS_BAYS,
-};
-static const MwuiNode options_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(options_body)};
 
 static const MwuiNode submenu_children[] = {
     {.kind = MWUI_BUTTON, .id = TRIALS_ID_ONE_PLAYER, .text_key = "trials.one"},
@@ -101,27 +92,22 @@ static const MwuiNode *trials_build_badges(void *state, int *focus_id) {
 }
 
 /**
- * Gives the catalog tree and focuses the first trial.
+ * Gives the trial map with the trials that are not open greyed, and focuses the trial the game suggests.
  * @param state Unused.
  * @param focus_id Receives the first focused node id.
- * @return The constant root.
+ * @return The constant root, or nullptr when the game holds no trial map.
  */
 static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
+    TrialsCatalog catalog;
     (void)state;
-    *focus_id = TRIALS_ID_LEVEL_FIRST;
+    if (G_TrialsCatalog(&catalog) != MOTECH_OK) {
+        return nullptr;
+    }
+    for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i) {
+        catalog_cells[i].disabled = !catalog.open[i];
+    }
+    *focus_id = TRIALS_ID_LEVEL_FIRST + catalog.focus;
     return &catalog_root;
-}
-
-/**
- * Gives the trial options tree and focuses Start.
- * @param state Unused.
- * @param focus_id Receives the first focused node id.
- * @return The constant root.
- */
-static const MwuiNode *trials_build_options(void *state, int *focus_id) {
-    (void)state;
-    *focus_id = TRIALS_ID_START;
-    return &options_root;
 }
 
 /**
@@ -214,7 +200,6 @@ typedef struct TrialsWord {
 
 static const TrialsWord trials_fixed[] = {
     {"trials.back", ROM_TEXT_GO_BACK},
-    {"trials.start", ROM_TEXT_START_GAME},
     {"trials.ok", ROM_TEXT_GO_BACK},
     {"trials.one", ROM_TEXT_TRIALS_1P},
     {"trials.two", ROM_TEXT_TRIALS_2P},
@@ -229,7 +214,6 @@ static const TrialsWord trials_fixed[] = {
  */
 static const char *trials_text(void *state, const char *key) {
     (void)state;
-    int level = 0;
     if (!key) {
         return nullptr;
     }
@@ -238,29 +222,21 @@ static const char *trials_text(void *state, const char *key) {
             return RomText(trials_fixed[i].rom_id);
         }
     }
-    for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i) {
-        if (strcmp(key, trials_level_keys[i]) == 0) {
-            /* Trial catalog (10): the cartridge has no per trial name string, only TRIAL OF [CHARACTER] (105). */
-            return trials_format("TRIAL %d", i + 1);
-        }
+    if (strcmp(key, "trials.name") == 0) {
+        return G_TrialsName();
     }
     if (strncmp(key, "badges.", 7) == 0) {
         return badges_text(key);
     }
-    if (G_TrialsChoices(&level) != MOTECH_OK) {
-        return nullptr;
-    }
-    /* Trial map (15): the same port word as the catalog row, the cartridge has none. */
-    if (strcmp(key, "trials.options.level") == 0) return trials_format("TRIAL %d", level + 1);
     return nullptr;
 }
 
-/** The four screens of this slice, registered in owner order. */
+/** The five screens of this slice, registered in owner order. */
 static const UI_ScreenDef trials_defs[] = {
     {.owner = TRIALS_OWNER_CATALOG, .backdrop = UI_BACKDROP_CONSOLE, .layer = UI_LAYER_MENU, .name = "Trial catalog",
      .build = trials_build_catalog, .text = trials_text},
     {.owner = TRIALS_OWNER_OPTIONS, .backdrop = UI_BACKDROP_CONSOLE, .layer = UI_LAYER_MENU,
-     .name = "Trial map and options", .build = trials_build_options, .text = trials_text},
+     .name = "Trial map", .build = trials_build_catalog, .text = trials_text},
     {.owner = BADGES_OWNER, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Badges",
      .build = trials_build_badges, .text = trials_text},
     {.owner = TRIALS_OWNER_SUBMENU, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "Trials",
@@ -270,7 +246,7 @@ static const UI_ScreenDef trials_defs[] = {
 };
 
 /**
- * Registers the four trials screens.
+ * Registers the five trials screens.
  * @behavior A refused registration is reported to stderr with the screen name and the status, never skipped silently.
  */
 void UI_ScreensTrials(void) {

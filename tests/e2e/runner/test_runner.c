@@ -580,6 +580,16 @@ static void test_boss_step(void)
             if (step->kind == RUNNER_STEP_OWNER && step->arg == RUNNER_OWNER_TRIAL_RESULTS) results_at = i;
         }
         CHECK(boss_steps == 1, "%s waits for its kind %d", s->id, bosses[b].kind);
+        /* The presses on the trial map, six cells to a row, land on the trial of the level. */
+        int trial = -1;
+        for (int i = 0; i < count; ++i) {
+            const RunnerStep *step = &s->steps[i];
+            if (step->kind == RUNNER_STEP_OWNER && step->arg == RUNNER_OWNER_TRIAL_CATALOG) trial = 0;
+            if (step->kind != RUNNER_STEP_PRESS || trial < 0) continue;
+            if (step->buttons == RUNNER_A) break;
+            trial += step->buttons == RUNNER_DR ? 1 : step->buttons == RUNNER_DD ? 6 : 1000;
+        }
+        CHECK(trial == bosses[b].level, "%s picks trial %d", s->id, trial);
         CHECK(level_at >= 0 && level_at < boss_at && boss_at < measure_at && measure_at < win_at && win_at < results_at,
               "%s order level %d boss %d measure %d win %d results %d", s->id, level_at, boss_at, measure_at, win_at,
               results_at);

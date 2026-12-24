@@ -14,6 +14,8 @@ set(units
     "${root}/code/game/src/FRONTEND/SETUP/CUP.c"
     "${root}/code/game/src/FRONTEND/RANDOM/RANDOM_REPLACETEXTOCCURRENCES.c"
     "${root}/code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c"
+    "${root}/code/game/src/FRONTEND/RESULTS/RESULTS_MARKLINKEDTRIALSAVAILABLE.c"
+    "${root}/code/game/src/FRONTEND/RESULTS/RESULTS_SELECTSUGGESTEDTRIAL.c"
     "${root}/code/game/src/DATA/ARENA_CATALOGUE/ARENA_CATALOGUE.c"
     "${root}/code/game/src/DATA/NATIVE/dispatch.c"
     "${root}/code/game/src/DATA/NATIVE/frontend.c"

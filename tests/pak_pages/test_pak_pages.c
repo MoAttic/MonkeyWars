@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "COMMON/PLAYERPROFILES.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/MENU_SEAM.H"
 #include "in_cpak.h"
 #include "in_actions.h"
@@ -27,6 +29,9 @@
 #include "ui/ui_screen.h"
 
 enum { PLAYER_NOTE_FIRST_PAGE = 5, PROFILE_BYTES = 400 };
+
+/* The profiles of the game, which a trial loads the chosen player into. */
+struct Profile g_localPlayerProfiles[4];
 
 static uint8_t card[IN_CPAK_BYTES];
 static uint8_t container[IN_CPAK_DEX_BYTES];
@@ -332,6 +337,96 @@ static void trials_continue_to_character_select(void)
     TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) != PAK_OWNER_PAGES);
 }
 
+/**
+ * A one player trial loads the player chosen on the profile list into the first seat with everything the card holds, and goes
+ * on to character select. An empty profile still opens the name entry, a card pulled in between is reported, and outside a
+ * trial the list still edits names.
+ */
+static void trials_load_a_saved_player(void)
+{
+    static uint8_t image[IN_CPAK_BYTES];
+    uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
+    char text[96];
+    Profile *player = &g_localPlayerProfiles[0];
+    PakState *state = Pak_State();
+    selection_status = MOTECH_OK;
+    selections = 0;
+
+    /* BETA finished trials 1 and 3, holds 1234 of progress and won 7 times. */
+    memcpy(image, card, sizeof image);
+    TEST_CHECK(Pak_PlayersRead(image, 0, packet) == MOTECH_OK);
+    Profile saved;
+    memcpy(&saved, packet + PROFILE_BYTES, sizeof saved);
+    saved.levelFlags[0][0] = 5;
+    saved.progress = 1234;
+    saved.wins = 7;
+    memcpy(packet + PROFILE_BYTES, &saved, sizeof saved);
+    TEST_CHECK(Pak_PlayersWrite(image, 0, packet) == MOTECH_OK);
+    put_file("walk.bin", image, sizeof image);
+    set_card(1, "walk.bin");
+    TEST_CHECK(IN_PakReload(1) == MOTECH_OK);
+
+    Pak_BeginTrials();
+    TEST_CHECK(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK);
+    memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
+    player->player = -1;
+    TEST_CHECK(click(PAK_ID_SLOT + 1) == MOTECH_OK && state->page == PAK_PAGE_PROFILES);
+    TEST_CHECK(click(PAK_ID_PROFILE + 2) == MOTECH_OK && state->page == PAK_PAGE_NAME && selections == 0);
+    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && state->page == PAK_PAGE_PROFILES);
+
+    /* A refused character select leaves the profile list up. */
+    selection_status = MOTECH_ERR_NOT_FOUND;
+    TEST_CHECK(click(PAK_ID_PROFILE + 1) == MOTECH_ERR_NOT_FOUND && selections == 1 && state->page == PAK_PAGE_PROFILES);
+    TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) == PAK_OWNER_PAGES && state->trials);
+    selection_status = MOTECH_OK;
+    TEST_CHECK(click(PAK_ID_PROFILE + 1) == MOTECH_OK && selections == 2 && !state->trials);
+    TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) != PAK_OWNER_PAGES);
+    TEST_CHECK(!memcmp(player->name, "BETA", 5) && player->owner == 1 && player->player == 1 && player->fresh == 0);
+    TEST_CHECK(player->levelFlags[0][0] == 5 && player->progress == 1234 && player->wins == 7);
+
+    /* The card goes away while its players are listed. */
+    Pak_BeginTrials();
+    TEST_CHECK(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK);
+    TEST_CHECK(click(PAK_ID_SLOT + 1) == MOTECH_OK && state->page == PAK_PAGE_PROFILES);
+    set_card(1, "");
+    (void)IN_PakReload(1);
+    TEST_CHECK(click(PAK_ID_PROFILE) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_RESULT && selections == 2);
+    snprintf(text, sizeof text, "%s", Pak_PageText(nullptr, "pak.message"));
+    TEST_CHECK(!strcmp(text, "THE PLAYER COULD NOT BE LOADED") && !memcmp(player->name, "BETA", 5));
+    TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_SLOTS);
+    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && state->finished);
+    TEST_CHECK(Pak_ProfileRead(0, nullptr) == MOTECH_ERR_INVALID);
+}
+
+/**
+ * A player made by Create Player holds what a new player of the cartridge holds, so it can choose a character.
+ */
+static void created_player_is_a_new_player(void)
+{
+    static uint8_t blank[IN_CPAK_BYTES];
+    uint8_t record[IN_PAKFMT_PROFILE_BYTES];
+    Profile player;
+    PakState *state = Pak_State();
+    IN_CpakFormat(blank);
+    put_file("walk.bin", blank, sizeof blank);
+    set_card(1, "walk.bin");
+    TEST_CHECK(IN_PakReload(1) == MOTECH_OK);
+    Pak_Begin();
+    TEST_CHECK(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK);
+    TEST_CHECK(click(PAK_ID_SLOT + 1) == MOTECH_OK && click(PAK_ID_CREATE) == MOTECH_OK && state->page == PAK_PAGE_PROFILES);
+    for (int i = 0; i < PAK_PROFILES; ++i) {
+        TEST_CHECK(Pak_ProfileRead(i, record) == MOTECH_OK);
+        memcpy(&player, record, sizeof player);
+        TEST_CHECK(player.name[0] == 0 && player.player == -1 && player.fresh == 0 && player.levelFlags[0][0] == 0);
+        TEST_CHECK(player.achievementFlags[7] == 0xA1 && player.unlockFlags[0] == 0x1D);
+        for (size_t level = 0; level < sizeof player.levelProgress; ++level)
+            TEST_CHECK(player.levelProgress[level] == 2);
+        static const uint8_t settings[5] = {0, 1, 134, 132, 0};
+        TEST_CHECK(!memcmp(player.setting, settings, sizeof settings));
+    }
+    TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && click(PAK_ID_BACK) == MOTECH_OK && state->finished);
+}
+
 static const char *picked_file;
 
 /**
@@ -526,6 +621,8 @@ int main(void)
                Pak_PageText(nullptr, "pak.dex.save") == nullptr && Pak_PageText(nullptr, "pak.free") == nullptr);
     clicks_walk_the_pages();
     trials_continue_to_character_select();
+    trials_load_a_saved_player();
+    created_player_is_a_new_player();
     import_player_outcomes();
     four_slots_are_independent();
     result_page_names_the_confirm_input();

@@ -185,14 +185,8 @@ static const RunnerStep pause_steps[] = {
     OPEN(RUNNER_A, RUNNER_OWNER_TRIALS, "Trials"),                                                               \
     OPEN(RUNNER_A, RUNNER_OWNER_PROFILE, "1 Player Trials profile"),                                             \
     IDLE(60),                                                                                                      \
-    PRESS(P1, RUNNER_DR, "Done"),                                                                                 \
-    IDLE(20),                                                                                                      \
-    PRESS(P1, RUNNER_A, "play without saving"),                                                                   \
-    IDLE(200),                                                                                                     \
-    PRESS(P1, RUNNER_DL, "OK"),                                                                                   \
-    IDLE(20),                                                                                                      \
-    {RUNNER_STEP_ADVANCE, P1, RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, WAIT,                                    \
-     "accept, and New Game when the Controller Pak holds a profile"},                                              \
+    DOWN, IDLE(10), DOWN, IDLE(10), DOWN, IDLE(10), DOWN, IDLE(10), /* past the four slots to Continue */          \
+    PRESS(P1, RUNNER_A, "play without saving"),                                                                    \
     OWNER(RUNNER_OWNER_CHARACTER_SELECT, "Trials Character Select"),                                              \
     IDLE(40)
 #define TO_TRIAL_CATALOG                                                                                           \
@@ -205,9 +199,9 @@ static const RunnerStep pause_steps[] = {
     PRESS(P1, RUNNER_DR, "the second character"),                                                                 \
     IDLE(20),                                                                                                      \
     OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_CATALOG, "Trial catalog")
-/* A step on the catalog map from one row to its neighbour (g_trialCatalogueStages): up, or the side of index 0 (right)
- * or index 1 (left). */
-#define MAP(button, note) PRESS(P1, button, note), IDLE(20)
+/* A step on the trial map, whose 36 trials fill rows of six cells from the first trial at the top left. */
+#define MAP_RIGHT PRESS(P1, RUNNER_DR, "the next trial"), IDLE(20)
+#define MAP_DOWN PRESS(P1, RUNNER_DD, "the next row of trials"), IDLE(20)
 /* A boss trial: the level starts, the preset's boss opponent kind is placed, the boss fight runs in measured combat,
  * the first human wins the boss trial and the trial results open, then the results are left. */
 #define BOSS_FIGHT(level, kind)                                                                                    \
@@ -227,36 +221,31 @@ static const RunnerStep pause_steps[] = {
 /* CATHEDRAL (row 4): the Bastille shield opponent, kind 12. */
 static const RunnerStep boss_bastille_steps[] = {
     TO_BOSS_CATALOG,
-    MAP(RUNNER_DU, "up to CROSSROADS"),
-    MAP(RUNNER_DU, "up to CATHEDRAL"),
+    MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
     PRESS(P1, RUNNER_A, "the CATHEDRAL trial"),
     BOSS_FIGHT(RUNNER_LEVEL_CATHEDRAL, RUNNER_BOSS_BASTILLE),
 };
 
-/* WAREHOUSE (row 9): the Mantid, kind 13, five steps up from the first row. */
+/* WAREHOUSE (row 9): the Mantid, kind 13. */
 static const RunnerStep boss_mantid_steps[] = {
     TO_BOSS_CATALOG,
-    MAP(RUNNER_DU, "up"), MAP(RUNNER_DU, "up"), MAP(RUNNER_DU, "up"), MAP(RUNNER_DU, "up"),
-    MAP(RUNNER_DU, "up to WAREHOUSE"),
+    MAP_DOWN, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
     PRESS(P1, RUNNER_A, "the WAREHOUSE trial"),
     BOSS_FIGHT(RUNNER_LEVEL_WAREHOUSE, RUNNER_BOSS_MANTID),
 };
 
-/* AMPHITHEATER (row 22): the boss, kind 14. The map leads up, up, left, up, right, up, up, left, up. */
+/* AMPHITHEATER (row 22): the boss, kind 14. */
 static const RunnerStep boss_boss_steps[] = {
     TO_BOSS_CATALOG,
-    MAP(RUNNER_DU, "up"), MAP(RUNNER_DU, "up"), MAP(RUNNER_DL, "left"), MAP(RUNNER_DU, "up"),
-    MAP(RUNNER_DR, "right"), MAP(RUNNER_DU, "up"), MAP(RUNNER_DU, "up"), MAP(RUNNER_DL, "left"),
-    MAP(RUNNER_DU, "up to AMPHITHEATER"),
+    MAP_DOWN, MAP_DOWN, MAP_DOWN, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
     PRESS(P1, RUNNER_A, "the AMPHITHEATER trial"),
     BOSS_FIGHT(RUNNER_LEVEL_AMPHITHEATER, RUNNER_BOSS_BOSS),
 };
 
-/* STARLIGHT (row 35): the Tal Set escort, kind 15. The map leads up, up, left, then up five times. */
+/* STARLIGHT (row 35): the Tal Set escort, kind 15. */
 static const RunnerStep boss_talset_steps[] = {
     TO_BOSS_CATALOG,
-    MAP(RUNNER_DU, "up"), MAP(RUNNER_DU, "up"), MAP(RUNNER_DL, "left"), MAP(RUNNER_DU, "up"),
-    MAP(RUNNER_DU, "up"), MAP(RUNNER_DU, "up"), MAP(RUNNER_DU, "up"), MAP(RUNNER_DU, "up to STARLIGHT"),
+    MAP_DOWN, MAP_DOWN, MAP_DOWN, MAP_DOWN, MAP_DOWN, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
     PRESS(P1, RUNNER_A, "the STARLIGHT trial"),
     BOSS_FIGHT(RUNNER_LEVEL_STARLIGHT, RUNNER_BOSS_TALSET),
 };
@@ -281,12 +270,7 @@ static const RunnerStep trials_steps[] = {
  * under it and the frontend keeps drawing the preview. Continue is already focused. */
 static const RunnerStep trials_cathedral_steps[] = {
     TO_TRIAL_CATALOG,
-    /* The catalog is a map: each row names its neighbour per direction (g_trialCatalogueStages), and up leads from
-     * PROVING GROUNDS (row 0) to CROSSROADS (row 2) and on to CATHEDRAL (row 4). */
-    PRESS(P1, RUNNER_DU, "up to CROSSROADS"),
-    IDLE(20),
-    PRESS(P1, RUNNER_DU, "up to CATHEDRAL"),
-    IDLE(20),
+    MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
     PRESS(P1, RUNNER_A, "the CATHEDRAL trial"),
     {RUNNER_STEP_LEVEL, P1, 0, RUNNER_LEVEL_CATHEDRAL, LOAD, "CATHEDRAL in play"},
     COMBAT(P1, 200, "active combat"),

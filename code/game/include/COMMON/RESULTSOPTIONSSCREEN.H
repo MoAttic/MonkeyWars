@@ -8,50 +8,16 @@
 
 struct ResourceSmpFlickerCreateFlickerWidget;
 
-struct ResultsOptionsScreen;
-struct ResultsOptionsScreen {
-    char panels[2][0x4A8];
-    union { void *root; void *parent; };
-#line 15
-    void *nodes;
-#line 16
-    void *leftPanel;
-#line 17
-    s32 leftStep;
-    void *rightPanel;
-#line 19
-    s32 rightStep;
-    s32 state;
-    s32 slideFrames;
-    void *resource;
-#line 23
-    void *focusItem;
-#line 24
-    void *owner;
-#line 25
-    void *item155;
-#line 26
-    char text[64];
-    s32 selection;
-    void *window;
-#line 30
-    s32 modeFlag;
-    void *item;
-#line 32
-    s32 wordA58;
+/** The trials of the game, one row of g_trialCatalogueStages each. */
+enum { TRIAL_CATALOGUE_COUNT = 36, TRIAL_CATALOGUE_BYTES = 5 };
+
+/** What the trial map shows: the seat whose profile it reads, the trial under the cursor and one bit per trial. */
+typedef struct TrialCatalogue {
     s32 player;
-    void *bannerShadow;
-#line 36
-    void *banner;
-#line 37
-    s32 blinking;
-    s32 frames;
-    s32 blinkDelay;
-    u8 owned[5];
-    u8 pending[5];
-};
-
-
+    s32 selection;
+    u8 owned[TRIAL_CATALOGUE_BYTES];   /* the trials a player may choose */
+    u8 pending[TRIAL_CATALOGUE_BYTES]; /* those of them that are open and not finished */
+} TrialCatalogue;
 
 struct PlayerSettingsOptionRow;
 struct PlayerSettingsOptionRow {
@@ -63,24 +29,7 @@ struct PlayerSettingsOptionRow {
     s32 tailWords[3]; /* table data, unread: keeps the 0x70 byte stride of g_characterPortraitRecords */
 };
 
-
-
-
-
-
-
-
-
-
-struct ResultsOptionsScreen;
-
-
 struct ResourceSmpFlickerCreateFlickerWidget;
-
-
-
-
-
 
 struct Pair;
 struct Pair {
@@ -91,16 +40,7 @@ struct Pair {
     } c;
 };
 
-
-
-
-
-
 struct ResourceSmpFlickerCreateFlickerWidget;
-
-
-
-
 
 struct ResultsOptionEntry;
 struct ResultsOptionEntry {
@@ -110,21 +50,12 @@ struct ResultsOptionEntry {
     s32 neighbors[4];
 };
 
-
-
 struct TableFrontendMarkLinkedTrialsAvailable;
 struct TableFrontendMarkLinkedTrialsAvailable {
     u8 pad0;
     u8 first;
     u8 items[3];
 };
-
-
-struct ResultsOptionsScreen;
-typedef struct ResultsOptionsScreen ResultsOptionsScreen;
-
-
-
 
 #if defined(__has_include)
 #endif

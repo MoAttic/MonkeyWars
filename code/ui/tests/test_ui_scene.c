@@ -1191,7 +1191,7 @@ static float half_alpha(void *user, int id)
 }
 
 /* The game side of the screens this test registers: the registry reports the openings and closings, and the trials screens
- * read the player and trial the game holds. */
+ * read the player and the trial map the game holds. */
 int G_MenuAction(int owner, const MwuiAction *action)
 {
     (void)owner;
@@ -1200,11 +1200,15 @@ int G_MenuAction(int owner, const MwuiAction *action)
 }
 void G_MenuOpened(int owner) { (void)owner; }
 void G_MenuClosed(int owner) { (void)owner; }
-int G_TrialsChoices(int *level)
+int G_TrialsCatalog(TrialsCatalog *catalog)
 {
-    *level = 4;
+    /* Every third trial is still locked, so both kinds of cell are drawn. */
+    for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i)
+        catalog->open[i] = i % 3 != 2;
+    catalog->focus = 4;
     return MOTECH_OK;
 }
+const char *G_TrialsName(void) { return "PROVING GROUNDS"; }
 int G_BadgesChoices(int *player)
 {
     *player = 1;

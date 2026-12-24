@@ -2,14 +2,17 @@
 /**
  * @module The Controller Pak action handler of the menu router: screens 19 and 29.
  */
-#include "PORT/MENU_SEAM.H"
+#include <string.h>
 
+#include "COMMON/PLAYERPROFILES.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "PORT/MENU_SEAM.H"
 #include "motech/status.h"
 #include "ui/screens/pak_pages.h"
 #include "ui/ui_screen.h"
 
 /**
- * Leaves the pages of a one player trial for character select. The slot list opens again when character select refuses.
+ * Leaves the pages of a one player trial for character select. The page opens again when character select refuses.
  * @return MOTECH_OK or the first failing status.
  */
 static int pak_continue(void)
@@ -24,6 +27,37 @@ static int pak_continue(void)
     }
     const int restored = UI_ScreenOpen(PAK_OWNER_PAGES);
     return restored != MOTECH_OK ? restored : opened;
+}
+
+/**
+ * Tells whether a row is a player of the card that a one player trial can load.
+ * @param id Row id.
+ * @return True for a profile with a name on the profile list of a trial. An empty profile opens the name entry instead.
+ */
+static bool pak_loads_player(int id)
+{
+    const PakState *state = Pak_State();
+    return state->trials && state->page == PAK_PAGE_PROFILES && state->profile_ok && id >= PAK_ID_PROFILE &&
+           id < PAK_ID_PROFILE + PAK_PROFILES && state->profile_names[id - PAK_ID_PROFILE][0] != 0;
+}
+
+/**
+ * Loads a player of the card into the first seat, the one that plays the trial, and goes on to character select.
+ * @param profile Zero based profile.
+ * @return MOTECH_OK, or the first failing status.
+ */
+static int pak_load_player(int profile)
+{
+    uint8_t record[IN_PAKFMT_PROFILE_BYTES];
+    Profile *player = &g_localPlayerProfiles[0];
+    static_assert(sizeof *player == sizeof record, "a card holds the profile record of the game");
+    const int read = Pak_ProfileRead(profile, record);
+    if (read != MOTECH_OK)
+        return read;
+    memcpy(player, record, sizeof *player);
+    player->owner = (s8)profile;
+    player->player = (s8)Pak_State()->slot;
+    return pak_continue();
 }
 
 /**
@@ -47,6 +81,8 @@ int G_MenuPakAction(int owner, const MwuiAction *action)
     case MWUI_ACT_ACTIVATE:
         if (action->id == PAK_ID_CONTINUE && Pak_State()->trials && Pak_State()->page == PAK_PAGE_SLOTS)
             return pak_continue();
+        if (pak_loads_player(action->id))
+            return pak_load_player(action->id - PAK_ID_PROFILE);
         return Pak_Act(action->id, 0);
     case MWUI_ACT_ADJUST:
         return Pak_Act(action->id, action->delta);

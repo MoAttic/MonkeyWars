@@ -45,6 +45,13 @@ typedef enum IN_PakFmt {
 uint32_t in_pakfmt_crc32(const uint8_t *data, uint32_t bytes, uint32_t seed);
 
 /**
+ * Fills one profile record with what a new player holds: no name, no owner, the first three characters, the first four
+ * weapons, two lives of progress on every level and the first control settings.
+ * @param record IN_PAKFMT_PROFILE_BYTES bytes in host order.
+ */
+void in_pakfmt_profile_blank(uint8_t *record);
+
+/**
  * Converts a host order player packet to card bytes and seals the checksum.
  * @param packet IN_PAKFMT_PLAYER_BYTES bytes, rewritten in place.
  */

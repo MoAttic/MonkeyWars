@@ -21,6 +21,7 @@
 #include "../../code/sys/sys_public.h"
 #include "../../code/ui/mwui_theme.h"
 #include "../../code/ui/screens/results_screens.h"
+#include "../../code/ui/screens/trials_screens.h"
 #include "../../code/ui/ui_screen.h"
 #include "motech/engine.h"
 #include "motech/pointer.h"
@@ -75,6 +76,28 @@ void G_ResultsSnapshot(ResultsView *view)
     view->winner = -1;
     (void)snprintf(view->seat[0].name, sizeof view->seat[0].name, "PLAYER 1");
     (void)snprintf(view->level, sizeof view->level, "LEVEL");
+}
+
+/**
+ * Stands in for the trial map with every trial open, since the headless run has no pack and no profile.
+ * @param catalog receives the map
+ * @return MOTECH_OK
+ */
+int G_TrialsCatalog(TrialsCatalog *catalog)
+{
+    for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i)
+        catalog->open[i] = true;
+    catalog->focus = 0;
+    return MOTECH_OK;
+}
+
+/**
+ * Stands in for the name of the trial under the cursor.
+ * @return the name
+ */
+const char *G_TrialsName(void)
+{
+    return "LEVEL";
 }
 
 /**

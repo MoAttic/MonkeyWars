@@ -821,7 +821,7 @@ int g_imageSwizzleEnabled = 1;
 void *g_profileStatisticsScreen;
 void *g_courseOptionsScreen;
 void *g_characterSelectionMenu;
-ResultsOptionsScreen *g_trialCatalogueScreen;
+TrialCatalogue g_trialCatalogue;
 
 void *g_setupScreen;
 void *g_pakProfileScreenState;

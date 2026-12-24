@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Trials screens never whoosh. The four Trials screens (catalog 10, options 15, submenu 20020 and notice 20021) are UI_Scene trees and G_MenuTrialsAction answers their actions. Every move between them is a plain
+/* Trials screens never whoosh. The four Trials screens (map 10 and 15, submenu 20020 and notice 20021) are UI_Scene trees and G_MenuTrialsAction answers their actions. Every move between them is a plain
  * open and close of the screen registry with no audio event. Only screen 25, which belongs to another slice, starts the
  * match and whooshes.
  *
@@ -7,11 +7,18 @@
  * is a recording stack, the audio events count their calls, and the controllers are a bit mask. */
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "ACHIEVE/ACHIEVE.H"
+#include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/WORLD.H"
+#include "FRONTEND/RESULTSOPTIONSSCREEN.H"
+#include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "audio/s_events.h"
 #include "input/in_pad.h"
@@ -31,8 +38,14 @@ static void check(int ok, const char *what) {
 /* The game data G_MenuTrialsAction reads, and the stage it selects. Trial n is played on level n, in kind 100 plus n here. */
 Shared_Game g_gameSettings;
 #define STAGE(n) {.id = 0, .first = 100 + (n), .second = (n)}
-struct ResultsOptionEntry g_trialCatalogueStages[] = {STAGE(0), STAGE(1), STAGE(2), STAGE(3), STAGE(4), STAGE(5),
-                                                      STAGE(6), STAGE(7), STAGE(8), STAGE(9), STAGE(10)};
+#define STAGES(n) STAGE(n), STAGE((n) + 1), STAGE((n) + 2), STAGE((n) + 3), STAGE((n) + 4), STAGE((n) + 5)
+struct ResultsOptionEntry g_trialCatalogueStages[] = {STAGES(0), STAGES(6), STAGES(12), STAGES(18), STAGES(24), STAGES(30)};
+static_assert(sizeof g_trialCatalogueStages / sizeof g_trialCatalogueStages[0] == TRIALS_LEVEL_COUNT);
+TrialCatalogue g_trialCatalogue;
+struct Profile g_localPlayerProfiles[4];
+Shared_World g_world;
+s32 g_selectedLevelId;
+static int all_unlocks;
 static int stage_kind, stage_level, selections, selection_status, pak_trials;
 void Random_SetSelectedStage(s32 kind, s32 level);
 void Random_SetSelectedStage(s32 kind, s32 level) {
@@ -40,6 +53,55 @@ void Random_SetSelectedStage(s32 kind, s32 level) {
     stage_level = level;
 }
 void Pak_BeginTrials(void) { ++pak_trials; }
+
+/* The option g_enableAllUnlocks, the only one these screens read. */
+MoTechEngine *Sys_Engine(void) { return nullptr; }
+MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
+    (void)engine;
+    return nullptr;
+}
+int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
+    (void)registry;
+    assert(strcmp(name, "g_enableAllUnlocks") == 0);
+    *value = all_unlocks;
+    return MOTECH_OK;
+}
+_Noreturn void G_Fatal(const char *format, ...) {
+    (void)format;
+    abort();
+}
+
+s32 Defs_TestBit(void *bits, s32 index);
+s32 Defs_TestBit(void *bits, s32 index) { return ((const u8 *)bits)[index / 8] >> (index % 8) & 1; }
+void Defs_SetBitValue(u8 *bits, s32 index, s32 value);
+void Defs_SetBitValue(u8 *bits, s32 index, s32 value) {
+    const u8 mask = (u8)(1 << (index % 8));
+    bits[index / 8] = (u8)(value ? bits[index / 8] | mask : bits[index / 8] & ~mask);
+}
+
+/* The pack names level n "level n" in small letters, so the map has to raise them. */
+void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacity);
+void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacity) {
+    assert(world == &g_world);
+    (void)snprintf(name, (size_t)capacity, "level %d", (int)level);
+}
+
+/* The presets. A trial links to trial numbers counted from one: trial 0 leads to 2 and, by its second list, 5. Trial 35
+ * leads past the last trial with the 0xFF byte the pack holds. No other trial leads on. */
+static int preset_row, preset_column, presets_missing;
+Preset *Achieve_CopyPreset(s32 trial, s32 row, s32 column) {
+    static Preset preset;
+    preset_row = row;
+    preset_column = column;
+    preset = (Preset){0};
+    if (trial == 0) {
+        preset.header[0] = 3;
+        preset.header[2] = 6;
+    } else if (trial == 35) {
+        preset.header[0] = 0xFF;
+    }
+    return presets_missing ? nullptr : &preset;
+}
 
 /* The one opener of character select, which creates the state its rows act on. */
 int G_MenuOpenCharacterSelect(void) {
@@ -117,6 +179,10 @@ static void stand_on(int owner, int mode) {
     pads = 3;
     g_gameSettings.controllerMode = (u8)mode;
     UI_ScreenOpen(owner);
+    if (mode != 0 && (owner == TRIALS_OWNER_CATALOG || owner == TRIALS_OWNER_OPTIONS)) {
+        TrialsCatalog catalog; /* the open screen built its map */
+        assert(G_TrialsCatalog(&catalog) == MOTECH_OK);
+    }
 }
 static int act(int owner, MwuiActionKind kind, int id, int delta) {
     const MwuiAction action = {.kind = kind, .id = id, .delta = delta};
@@ -127,11 +193,11 @@ static int top(void) { return open_count ? open_stack[open_count - 1] : -1; }
 /* Every node of a tree: its words come back, and each focusable row is answered. */
 static int walk(const UI_ScreenDef *def, const MwuiNode *node, int *rows) {
     int ok = 1;
-    if (node->text_key && !def->text(def->state, node->text_key)) ok = 0;
+    if (node->text_key && node->text_key[0] != MWUI_LITERAL_PREFIX && !def->text(def->state, node->text_key)) ok = 0;
     if (node->value_key && !def->text(def->state, node->value_key)) ok = 0;
     if (node->kind == MWUI_BUTTON || node->kind == MWUI_CHOICE || node->kind == MWUI_TABS) {
         ++*rows;
-        stand_on(def->owner, 0);
+        stand_on(def->owner, 1);
         ok = ok && act(def->owner, MWUI_ACT_ACTIVATE, node->id, 0) == MOTECH_OK && sounds == 0;
     }
     for (int i = 0; i < node->child_count; ++i) ok = walk(def, &node->children[i], rows) && ok;
@@ -142,6 +208,8 @@ static void trees(void) {
     static const int owners[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS, BADGES_OWNER, TRIALS_OWNER_SUBMENU,
                                  TRIALS_OWNER_NOTICE};
     char why[96] = "";
+    all_unlocks = 1;
+    g_gameSettings.controllerMode = 1;
     UI_ScreensTrials();
     check(def_count == 5, "four Trials screens and the Badges screen register, and no profile reset screen");
     for (int i = 0; i < def_count; ++i) {
@@ -185,13 +253,13 @@ static void moves(void) {
 
     stand_on(TRIALS_OWNER_OPTIONS, 2);
     stage_kind = stage_level = -1;
-    check(act(15, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_NEXT_MATCH_START &&
-              g_gameSettings.controllerMode == 2 && stage_level == 3 && stage_kind == 103,
-          "options start keeps the two player trial, selects the trial it shows and opens screen 25");
+    check(act(15, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 35, 0) == MOTECH_OK && top() == TRIALS_NEXT_MATCH_START &&
+              g_gameSettings.controllerMode == 2 && stage_level == 35 && stage_kind == 135,
+          "the map of two players starts the last trial in the two player play mode");
     stand_on(TRIALS_OWNER_OPTIONS, 2);
     selections = 0;
     check(act(15, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER && selections == 1,
-          "options back opens character select with its state");
+          "back from the map of two players opens character select with its state");
     stand_on(TRIALS_OWNER_CATALOG, 0);
     check(act(10, MWUI_ACT_ACTIVATE, 16, 0) == MOTECH_ERR_NOT_FOUND, "the catalog does not own node 16");
     check(act(30, MWUI_ACT_BACK, 0, 0) == MOTECH_ERR_NOT_FOUND, "no Trials action answers the profile reset screen 30");
@@ -215,6 +283,86 @@ static void moves(void) {
           "notice ok returns to the submenu");
     check(act(20020, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN, "submenu back opens the main menu");
     check(sounds == 0, "no Trials move plays an audio event");
+}
+
+/* The trials of a map as text, a digit for every open one and a dot for a locked one: the last digit of its number. */
+static const char *open_trials(const TrialsCatalog *catalog) {
+    static char text[TRIALS_LEVEL_COUNT + 1];
+    for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i) text[i] = (char)(catalog->open[i] ? '0' + i % 10 : '.');
+    return text;
+}
+
+/* All 36 trials are on the map. The first is always open, then the finished ones and the ones they lead to. */
+static void trial_map(void) {
+    const UI_ScreenDef *def = &defs[0];
+    TrialsCatalog catalog;
+    int focus = 0;
+
+    all_unlocks = 0;
+    memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    g_gameSettings.playerSettings[1].enabled = 1; /* the trial is played from the second seat */
+    g_gameSettings.playerSettings[1].character = 7;
+    g_gameSettings.controllerMode = 1;
+    g_selectedLevelId = 0;
+    const MwuiNode *root = def->build(def->state, &focus);
+    const MwuiNode *grid = root ? &root->children[0].children[1] : nullptr;
+    check(grid && grid->kind == MWUI_GRID && grid->child_count == 36 && focus == TRIALS_ID_LEVEL_FIRST,
+          "a new player sees all 36 trials with the cursor on the first");
+    int cells = 0, locked = 0;
+    for (int i = 0; grid && i < grid->child_count; ++i) {
+        char number[8];
+        snprintf(number, sizeof number, "=%d", i + 1);
+        cells += grid->children[i].id == TRIALS_ID_LEVEL_FIRST + i && strcmp(grid->children[i].text_key, number) == 0;
+        locked += grid->children[i].disabled;
+    }
+    check(cells == 36 && locked == 35 && !grid->children[0].disabled, "every cell has its number and only the first is open");
+    check(strcmp(def->text(def->state, "trials.name"), "LEVEL 0") == 0, "the map names the trial under the cursor");
+
+    g_localPlayerProfiles[1].levelFlags[0][0] = 1;
+    check(G_TrialsCatalog(&catalog) == MOTECH_OK && strcmp(open_trials(&catalog), "0.2..5..............................") == 0,
+          "a finished trial opens the two it leads to");
+    check(preset_row == 0 && preset_column == 7, "one player reads the preset of the character");
+    check(catalog.focus == 0, "the cursor stays on the trial played last");
+    g_gameSettings.counters.humanWon = 1;
+    check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.focus == 2, "a win moves the cursor to the trial it leads to");
+    g_gameSettings.counters.humanWon = 0;
+
+    check(act(10, MWUI_ACT_FOCUS, TRIALS_ID_LEVEL_FIRST + 5, 0) == MOTECH_OK &&
+              strcmp(def->text(def->state, "trials.name"), "LEVEL 5") == 0,
+          "moving the cursor changes the name");
+    check(act(10, MWUI_ACT_FOCUS, TRIALS_ID_BACK, 0) == MOTECH_OK, "the back row takes the cursor");
+    stage_level = -1;
+    check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 1, 0) == MOTECH_ERR_INVALID && stage_level == -1,
+          "a locked trial does not start");
+
+    g_localPlayerProfiles[1].levelFlags[0][0] = 0;
+    g_localPlayerProfiles[1].levelFlags[0][4] = 8; /* trial 35 */
+    check(G_TrialsCatalog(&catalog) == MOTECH_OK && strcmp(open_trials(&catalog), "0..................................5") == 0,
+          "a link past the last trial opens nothing");
+    g_selectedLevelId = 20; /* the level of a match played before */
+    check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.focus == 0, "a locked level never holds the cursor");
+    g_selectedLevelId = 99;
+    check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.focus == 0, "a level that is no trial never holds the cursor");
+
+    g_gameSettings.controllerMode = 2;
+    check(G_TrialsCatalog(&catalog) == MOTECH_OK && strcmp(open_trials(&catalog), "0...................................") == 0,
+          "two players have their own finished trials");
+    g_localPlayerProfiles[1].levelFlags[1][0] = 1;
+    check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.open[2] && preset_row == 1 && preset_column == 0,
+          "two players read the two player preset");
+
+    all_unlocks = 1;
+    check(G_TrialsCatalog(&catalog) == MOTECH_OK && !strchr(open_trials(&catalog), '.'), "Enable All Unlocks opens every trial");
+    all_unlocks = 0;
+    presets_missing = 1;
+    check(G_TrialsCatalog(&catalog) == MOTECH_ERR_NOT_FOUND && def->build(def->state, &focus) == nullptr,
+          "a pack without the presets is refused");
+    presets_missing = 0;
+    g_gameSettings.controllerMode = 0;
+    check(G_TrialsCatalog(&catalog) == MOTECH_ERR_INVALID && G_TrialsCatalog(nullptr) == MOTECH_ERR_INVALID,
+          "a play mode with no trials has no map");
+    all_unlocks = 1;
 }
 
 static const UI_ScreenDef *def_of(int owner) {
@@ -290,6 +438,7 @@ int main(void) {
     trees();
     backdrops();
     moves();
+    trial_map();
     badges();
     refusals();
     if (failures) {

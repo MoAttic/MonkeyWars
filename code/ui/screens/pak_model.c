@@ -367,8 +367,34 @@ static int show(PakPage next)
     return status < 0 ? status : UI_ScreenRefresh(to);
 }
 
-/* Every result line below is a port word of the Controller Pak result page (29): the cartridge answers a failed card
+/* Every result line of this file is a port word of the Controller Pak result page (29): the cartridge answers a failed card
  * with a stack of fragments such as DAMAGED, CONTROLLER PAK and GAME CANNOT, never with a sentence this page could show. */
+
+/**
+ * Reads the record of a player of the card now shown.
+ * @param profile Zero based profile.
+ * @param record Receives IN_PAKFMT_PROFILE_BYTES bytes in host order.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad argument, or the error of the card that the result page now shows.
+ */
+int Pak_ProfileRead(int profile, uint8_t record[IN_PAKFMT_PROFILE_BYTES])
+{
+    static uint8_t image[IN_CPAK_BYTES];
+    uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
+    if (!record || profile < 0 || profile >= PAK_PROFILES)
+        return MOTECH_ERR_INVALID;
+    int status = Pak_CardRead(state.slot, image);
+    if (status >= 0)
+        status = Pak_PlayersFind(image);
+    if (status >= 0)
+        status = Pak_PlayersRead(image, status, packet);
+    if (status < 0) {
+        result(PAK_PAGE_SLOTS, "THE PLAYER COULD NOT BE LOADED");
+        const int shown = show(PAK_PAGE_RESULT);
+        return shown < 0 ? shown : status;
+    }
+    memcpy(record, packet + (size_t)profile * PROFILE_BYTES, PROFILE_BYTES);
+    return MOTECH_OK;
+}
 
 /**
  * Saves the edited name into the profile record of the card.
@@ -407,7 +433,7 @@ static int name_save(void)
 }
 
 /**
- * Writes a fresh player note with four empty profiles on the card of the slot.
+ * Writes a fresh player note with four new profiles that have no name yet on the card of the slot.
  * @return MOTECH_OK, or the error that made the result page say so.
  */
 static int player_create(void)
@@ -450,6 +476,8 @@ static int player_create(void)
     record[NOTE_FIRST_PAGE] = (uint8_t)(pages[0] >> 8);
     record[NOTE_FIRST_PAGE + 1] = (uint8_t)pages[0];
     memcpy(record + NOTE_NAME, players_title, sizeof players_title);
+    for (int i = 0; i < PAK_PROFILES; ++i)
+        in_pakfmt_profile_blank(packet + (size_t)i * PROFILE_BYTES);
     status = Pak_PlayersWrite(image, free_note, packet);
     if (status >= 0) {
         IN_CpakIndexSeal(image);

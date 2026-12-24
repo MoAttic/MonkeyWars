@@ -17,7 +17,9 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "ACHIEVE/ACHIEVE.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
+#include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "audio/s_events.h"
@@ -39,6 +41,7 @@ s32 g_menuModelFillEnabled;
 f32 g_menuModelFillColor[5];
 LevelGoal g_currentResultMode;
 struct Cup g_scenarioCupProgress;
+TrialCatalogue g_trialCatalogue;
 
 /** Every level of the game is an arena of one match kind: 0 capture the flag, 1 frag tag, 2 individual, 3 team. */
 enum { ARENAS = 36, CATEGORIES = 4, LEVEL_HOPELESS = 27, ENTRY_HOPELESS = 8 };
@@ -204,6 +207,15 @@ void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity);
 void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity) {
     (void)world;
     (void)snprintf(name, (size_t)capacity, "level %d", (int)level);
+}
+
+/** Every trial leads to the next one. */
+Preset *Achieve_CopyPreset(s32 trial, s32 row, s32 column) {
+    static Preset preset;
+    (void)row;
+    (void)column;
+    preset = (Preset){.header = {(u8)(trial + 2)}};
+    return &preset;
 }
 
 s32 Graphu64_NextRandom(void);
@@ -473,10 +485,10 @@ static void check_trials_selection(void) {
     (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_READY + 1, 0);
     (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_CONFIRM, 0);
     (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_CONFIRM, 0);
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_OPTIONS && s_blocks == 0, "the loadouts lead to the trial options");
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_OPTIONS && s_blocks == 0, "the loadouts lead to the trial map of two players");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&
                    entry_of(0)->selectionState == 1 && entry_of(1)->selectionState == 1,
-               "back from the trial options opens a character page that works");
+               "back from the trial map opens a character page that works");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 0 && s_blocks == 0, "back leaves the page and releases it");
 
     fresh_game();
@@ -487,6 +499,15 @@ static void check_trials_selection(void) {
     Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_READY, 0) == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_CATALOG && s_blocks == 0,
                "the ready row leads back to the catalog");
+    TrialsCatalog catalog;
+    for (int i = 0; i < 6; i++) {
+        Defs_SetBitValue(g_localPlayerProfiles[0].levelFlags[0], i, 1);
+    }
+    Test_Check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.open[6] && !catalog.open[7],
+               "the map opens the trial after the finished ones");
+    Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 7, 0) == MOTECH_ERR_INVALID &&
+                   UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_CATALOG,
+               "a trial that is not open does not start");
     Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 6, 0) == MOTECH_OK && g_selectedLevelId == 6 &&
                    g_currentResultMode.kind == 1,
                "a trial starts on its level in its own match kind");

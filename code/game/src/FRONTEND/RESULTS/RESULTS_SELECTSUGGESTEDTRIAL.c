@@ -1,57 +1,46 @@
-#include "TYPES.H"
-#include <stddef.h>
-#include "COMMON/SESSIONHANDLERROW.H"
-#include "COMMON/RESULTSOPTIONSSCREEN.H"
-#include "COMMON/STATERECAT91.H"
-#include "COMMON/SHARED_GAMESLOT.H"
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Picks the trial the cursor of the trial map starts on.
+ */
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
-#include "FRONTEND/ENTRYRECAT4D4.H"
-#include "ACHIEVE/ACHIEVE.H"
+#include "FRONTEND/RESULTS_MARKLINKEDTRIALSAVAILABLE.H"
+#include "TYPES.H"
+#include "motech/status.h"
 
 extern s32 Defs_TestBit(void *bitArray, s32 index);
-void Results_SelectSuggestedTrial(void) {
-    CGameStatus *state;
-    Shared_Game *config;
-    Preset *preset;
-    s32 value, choice, i;
-    ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection = g_selectedLevelId;
-    if (((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection >= 37) ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection = 0;
-    if (Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection) != 0) {
-        state = &g_gameSettings.counters;
-        if (state->humanWon != 0) {
-            /* The counters alias Game+0x5D8 in every version. */
-            { void *whole = (u8 *)state - ((ptrdiff_t)offsetof(Shared_Game, counters)); config = whole; }
-            switch (config->controllerMode) {
-            case 1:
-                preset = Achieve_CopyPreset(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection, 0, config->playerSettings[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->player].character);
-                break;
-            case 2:
-                preset = Achieve_CopyPreset(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection, 1, 0);
-                break;
-            case 3:
-                preset = Achieve_CopyPreset(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection, 3, 0);
-                break;
-            case 4:
-                preset = Achieve_CopyPreset(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection, 2, 0);
-                break;
-            default:
-                preset = Achieve_CopyPreset(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection, 0, g_gameSettings.playerSettings[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->player].character);
+
+/**
+ * Puts the cursor of the map on the trial played last, or on the first one it leads to when a human just won it. The cursor
+ * goes to the first trial when that one is not owned.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a trial with no preset.
+ */
+int Results_SelectSuggestedTrial(void) {
+    TrialCatalogue *map = &g_trialCatalogue;
+    s32 trial = g_selectedLevelId;
+
+    map->selection = 0;
+    if (trial < 0 || trial >= TRIAL_CATALOGUE_COUNT || !Defs_TestBit(map->owned, trial)) {
+        return MOTECH_OK;
+    }
+    if (g_gameSettings.counters.humanWon != 0) {
+        const Preset *preset = Results_TrialPreset(trial);
+        if (preset == nullptr) {
+            return MOTECH_ERR_NOT_FOUND;
+        }
+        trial = 0;
+        for (size_t i = 0; i < sizeof preset->header; i++) {
+            if (preset->header[i] > 0) {
+                trial = preset->header[i] - 1;
                 break;
             }
-            choice = 0;
-            if ((value = preset->header[0]) > 0) {
-                choice = value - 1;
-            } else {
-                for (i = 0; i < 3; i++) {
-                    if ((value = preset->header[i + 1]) > 0) {
-                        choice = value - 1;
-                        break;
-                    }
-                }
-            }
-            if (choice >= 37) choice = 0;
-            ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection = choice;
+        }
+        if (trial >= TRIAL_CATALOGUE_COUNT || !Defs_TestBit(map->owned, trial)) {
+            return MOTECH_OK;
         }
     }
+    map->selection = trial;
+    return MOTECH_OK;
 }

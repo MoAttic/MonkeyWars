@@ -1,73 +1,57 @@
-#include "COMMON/RESULTSOPTIONSSCREEN.H"
-#include "TYPES.H"
-#include "FRONTEND/ENTRYRECAT4D4.H"
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Opens the trials a finished trial leads to.
+ */
 #include "FRONTEND/RESULTS_MARKLINKEDTRIALSAVAILABLE.H"
+
 #include "ACHIEVE/ACHIEVE.H"
-
-/* Grants unowned unlocks for the completed game using its mode and player kind; an unsigned local carries the globals address before the category value to preserve register scheduling, and the default kind calls the table selector directly. */
-
-
-
-
-
-
-
-
-
-
-#include "COMMON/PROFILE_FIELDS.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
-#define g_activeProfileCharacterSelections ((s8 *)(SettingsStorage() + 0x150))
+#include "COMMON/SHARED_GAMESLOT.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
+#include "TYPES.H"
+#include "motech/status.h"
+
 extern s32 Defs_TestBit(void *bitArray, s32 index);
-extern void Defs_SetBitValue(u8 *, s32, s32);
+extern void Defs_SetBitValue(u8 *bitArray, s32 index, s32 value);
 
-void Results_MarkLinkedTrialsAvailable(s32 entryIndex) {
-    struct TableFrontendMarkLinkedTrialsAvailable *table;
-    unsigned int category;
-    s32 kind;
-    s32 value;
-    s32 i;
-
+/**
+ * Reads the preset a trial plays in the play mode in force: the one of the character for one player, else the one of the mode.
+ * @param trial Trial number.
+ * @return The preset, or nullptr for a play mode with no trials or a pack without the preset.
+ */
+const Preset *Results_TrialPreset(s32 trial) {
     switch (g_gameSettings.controllerMode) {
     case 1:
-        kind = g_gameSettings.playerSettings[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->player].character;
-        category = 0;
-        break;
+        return Achieve_CopyPreset(trial, 0, g_gameSettings.playerSettings[g_trialCatalogue.player].character);
     case 2:
-        category = 1;
-        kind = 0;
-        break;
+        return Achieve_CopyPreset(trial, 1, 0);
     case 3:
-        category = 3;
-        kind = 0;
-        break;
+        return Achieve_CopyPreset(trial, 3, 0);
     case 4:
-        category = 2;
-        kind = 0;
-        break;
+        return Achieve_CopyPreset(trial, 2, 0);
     default:
-        kind = g_activeProfileCharacterSelections[((ResultsOptionsScreen *)(g_trialCatalogueScreen))->player * 150];
-        table = Achieve_CopyPreset(entryIndex, 0,kind);
-#line 53
-        goto selected;
-        break;
+        return nullptr;
     }
-    table = Achieve_CopyPreset(entryIndex, category, kind);
-#line 57
-selected:
-    if ((value = table->first) > 0) {
+}
 
-        if (Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, value-1) == 0) {
-            Defs_SetBitValue(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->pending, value-1, 1);
+/**
+ * Marks the trials a finished trial leads to as pending, except those the map already owns.
+ * @param entryIndex Trial number of the finished trial.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a trial with no preset.
+ */
+int Results_MarkLinkedTrialsAvailable(s32 entryIndex) {
+    const Preset *preset = Results_TrialPreset(entryIndex);
+
+    if (preset == nullptr) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    for (size_t i = 0; i < sizeof preset->header; i++) {
+        /* A link is a trial number plus one. 0 is no link, and the presets also hold 0xFF, which names no trial. */
+        const s32 linked = preset->header[i] - 1;
+        if (linked >= 0 && linked < TRIAL_CATALOGUE_COUNT && !Defs_TestBit(g_trialCatalogue.owned, linked)) {
+            Defs_SetBitValue(g_trialCatalogue.pending, linked, 1);
         }
     }
-    for (i = 0; i < 3; i++) {
-        if ((value = table->items[i]) > 0) {
-
-            if (Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->owned, value-1) == 0) {
-                Defs_SetBitValue(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->pending, value-1, 1);
-            }
-        }
-    }
+    return MOTECH_OK;
 }

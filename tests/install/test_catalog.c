@@ -647,6 +647,37 @@ static size_t check_rows(const Pack_Pk3 *pk3, char *json)
 }
 
 /**
+ * Tells whether a table of a pack has a row of a sound id.
+ * @param json The table.
+ * @param id The sound id.
+ * @return True when it has.
+ */
+static bool has_sound(const char *json, unsigned id)
+{
+    char row[32];
+    snprintf(row, sizeof row, "{\"id\":%u,", id);
+    return strstr(json, row) != nullptr;
+}
+
+/**
+ * Holds the cue table and the whole sound bank to the ids the cartridge has. The game asks for the loops 2220 of the Razor
+ * Wind and 1840 of the Cerebral Bore. Every bank has the first and none the second, so the cartridge's Bore flies without
+ * a loop. The import must not make one up or borrow a neighbour, which are 1820 and 1850.
+ * @param pk3 The pack.
+ */
+static void sound_ids(const Pack_Pk3 *pk3)
+{
+    static const char *const tables[] = {INST_CUES_FILE, INST_CUES_BANK_FILE};
+    for (size_t i = 0; i < sizeof tables / sizeof *tables; ++i) {
+        size_t size = 0;
+        char *json = pack_text(pk3, tables[i], &size);
+        Test_Check(has_sound(json, 1820) && has_sound(json, 1850) && has_sound(json, 2220), "the bank's own ids are written");
+        Test_Check(!has_sound(json, 1840), "an id no cartridge bank holds is not made up");
+        free(json);
+    }
+}
+
+/**
  * Extracts one ROM and holds its catalog and text to the cartridge.
  * @param edition The edition.
  * @param path The ROM.
@@ -677,6 +708,7 @@ static void real_cart(const Edition *edition, const char *path, const char *work
     }
     const size_t rows = check_rows(pk3, json);
     free(json);
+    sound_ids(pk3);
     char name[64];
     Test_Check(!inst_text_path(name, sizeof name, INST_TEXT_MENU, inst_i18n_cart_code(edition->cart, 0)), "the first language");
     char *menu = pack_text(pk3, name, &size);

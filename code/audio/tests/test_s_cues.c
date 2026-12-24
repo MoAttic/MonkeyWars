@@ -71,6 +71,13 @@ int main(void)
     S_CuesFree(&table);
     CHECK(table.cues == nullptr && table.tracks == nullptr);
 
+    /* the Cerebral Bore asks for 1840, which no cartridge holds: a missing id finds nothing, never the id next to it */
+    CHECK(parse("{\"cues\":[{\"id\":1820,\"path\":\"a\",\"gain\":1,\"loop\":false," PLAIN "},"
+                "{\"id\":1850,\"path\":\"b\",\"gain\":1,\"loop\":false," PLAIN "}],\"tracks\":[]}",
+                &table, why) == MOTECH_OK);
+    CHECK(S_CuesCue(&table, 1820) && S_CuesCue(&table, 1850) && S_CuesCue(&table, 1840) == nullptr);
+    S_CuesFree(&table);
+
     /* empty arrays are a valid pack */
     CHECK(parse("{\"cues\":[],\"tracks\":[]}", &table, why) == MOTECH_OK);
     CHECK(table.cue_count == 0 && S_CuesCue(&table, 0) == nullptr);

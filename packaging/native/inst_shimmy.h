@@ -71,7 +71,8 @@ void inst_shimmy_setup(ShimmyGameDescriptor *desc, const InstShimmyPayload *payl
 bool inst_shimmy_validate_media(const char *path, char *edition_key, size_t edition_key_cap, char *edition_label,
                                 size_t edition_label_cap, char *err, size_t err_cap, void *userdata);
 
-/* ShimmyExtractMediaSetFn: lays the packs of every ROM of the set into <stage_dir>/base/packs with their record. */
+/* ShimmyExtractMediaSetFn: copies each cartridge of the set once to <stage_dir>/roms/<dump id>.z64, the inbox the game
+ * unpacks on its first launch. It extracts nothing itself. */
 bool inst_shimmy_extract_media_set(const char *const *paths, size_t path_count, const char *stage_dir,
                                    ShimmyProgressFn progress_cb, void *progress_userdata, char *err, size_t err_cap,
                                    void *userdata);

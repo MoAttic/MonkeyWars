@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The layout of unpacked assets (packaging/native/inst_layout.h) against the real ROMs: us, then de alone, a second install that
  * changes nothing, the title picture of every version, and the Shimmy setup callbacks (packaging/native/inst_shimmy.h)
- * laying a set. usage: test_layout ROM_DIR WORK_DIR
+ * filling the roms inbox. usage: test_layout ROM_DIR WORK_DIR
  * ROM_DIR holds baserom.<id>.z64 for each id of the catalogue. An empty ROM_DIR skips the test (exit 77). */
 #define _XOPEN_SOURCE 700
 #include "../test_check.h"
@@ -134,12 +134,11 @@ static void user_files_kept(const char *what) {
     }
 }
 
-/* The names inside F/packs, sorted, joined by a space. */
-static void packs_listing(char *out, size_t capacity) {
+/* The names inside a folder, sorted, joined by a space. */
+static void folder_listing(const char *dir, char *out, size_t capacity) {
     struct dirent **list;
-    int count = scandir(path(root, "packs"), &list, NULL,
-                        (int (*)(const struct dirent **, const struct dirent **))by_name);
-    Test_Check(count >= 0, "packs folder");
+    int count = scandir(dir, &list, NULL, (int (*)(const struct dirent **, const struct dirent **))by_name);
+    Test_Check(count >= 0, dir);
     out[0] = '\0';
     for (int i = 0; i < count; ++i) {
         if (strcmp(list[i]->d_name, ".") && strcmp(list[i]->d_name, ".."))
@@ -231,23 +230,32 @@ static void desktop_install(const char *work, const InstRom *rom, const InstDump
     user_files_kept("uninstall preserves player files");
 }
 
-/* Shimmy's wizard runs these: validation names the cartridge and the set lays its packs into the stage. */
-static void shimmy_setup(const char *rom_dir, const char *work) {
-    char us[INST_PATH], de[INST_PATH], stage[INST_PATH], base[INST_PATH], key[64], label[128], err[1024];
+/* Shimmy's wizard runs these: validation names the cartridge and the set drops each cartridge once into the stage's roms
+ * inbox, which the game unpacks on its first launch. */
+static void shimmy_setup(const char *rom_dir, const char *work, const InstRom *us_rom, const InstRom *de_rom) {
+    char us[INST_PATH], de[INST_PATH], stage[INST_PATH], listing[512], key[64], label[128], err[1024] = "";
     snprintf(us, sizeof us, "%s", path(rom_dir, "baserom.us.z64"));
     snprintf(de, sizeof de, "%s", path(rom_dir, "baserom.de.z64"));
     Test_Check(inst_shimmy_validate_media(us, key, sizeof key, label, sizeof label, err, sizeof err, NULL) &&
                    !strcmp(key, "us") && label[0],
                "a supported ROM is named by its cartridge");
     snprintf(stage, sizeof stage, "%s/shimmy-stage", work);
+    nftw(stage, unlink_one, 16, FTW_DEPTH | FTW_PHYS);
     const char *const set[] = {de, us, de};
     Test_Check(inst_shimmy_extract_media_set(set, 3, stage, NULL, NULL, err, sizeof err, NULL), err);
-    Test_Check(snprintf(base, sizeof base, "%s/base", stage) < (int)sizeof base, "stage base path fits");
-    const InstDump *laid[INST_LAYOUT_LIMIT];
-    size_t laid_count = 0;
-    Test_Check(!inst_layout_read(&inst_game, base, laid, INST_LAYOUT_LIMIT, &laid_count) && laid_count == 2 &&
-                   !strcmp(laid[0]->id, "us") && !strcmp(laid[1]->id, "de"),
-               "the set lays one pack per cartridge under base, in catalogue order");
+    folder_listing(stage, listing, sizeof listing);
+    Test_Check(!strcmp(listing, "roms"), "the stage holds the roms inbox and no unpacked files");
+    const char *inbox = path(stage, "roms");
+    folder_listing(inbox, listing, sizeof listing);
+    Test_Check(!strcmp(listing, "de.z64 us.z64"), "the inbox holds each cartridge once and no temporary file");
+    const InstRom *const want[] = {us_rom, de_rom};
+    const char *const name[] = {"roms/us.z64", "roms/de.z64"};
+    for (size_t i = 0; i < 2; ++i) {
+        size_t size = 0;
+        char *held = slurp(path(stage, name[i]), &size);
+        Test_Check(held && size == want[i]->size && !memcmp(held, want[i]->bytes, size), "an inbox ROM is the whole cartridge");
+        free(held);
+    }
 }
 
 int main(int argc, char **argv) {
@@ -287,7 +295,7 @@ int main(int argc, char **argv) {
     /* us */
     install(&dump[1], 1, us, 1, &result);
     Test_Check(result.count == 1 && result.laid[0] && result.record_written, "us is laid");
-    packs_listing(listing, sizeof listing);
+    folder_listing(path(root, "packs"), listing, sizeof listing);
     Test_Check(!strcmp(listing, "ROMS us"), "packs holds the record and the us pack");
     record_is("us\n");
     Test_Check(inst_layout_exists(root), "a laid install is seen as an existing install");
@@ -300,7 +308,7 @@ int main(int argc, char **argv) {
     install(&dump[4], 1, de, 1, &result);
     Test_Check(result.count == 1 && result.laid[0] && result.record_written && result.removed > 0,
                "de is laid and the us pack is removed");
-    packs_listing(listing, sizeof listing);
+    folder_listing(path(root, "packs"), listing, sizeof listing);
     Test_Check(!strcmp(listing, "ROMS de"), "only the de assets remain");
     record_is("de\n");
     Test_Check(!inst_layout_open(&inst_game, root, dump[1]), "the us pack is gone");
@@ -329,7 +337,7 @@ int main(int argc, char **argv) {
     memcpy(&roms[0], de, sizeof roms[0]);
     memcpy(&roms[1], us, sizeof roms[1]);
     install(both, 2, roms, 2, &result);
-    packs_listing(listing, sizeof listing);
+    folder_listing(path(root, "packs"), listing, sizeof listing);
     Test_Check(!strcmp(listing, "ROMS de us"), "both packs are laid");
     record_is("us\nde\n");
     snap_reset(&before);
@@ -354,7 +362,7 @@ int main(int argc, char **argv) {
     }
 
     desktop_install(argv[2], rom, dump);
-    shimmy_setup(argv[1], argv[2]);
+    shimmy_setup(argv[1], argv[2], us, de);
     for (size_t i = 0; i < 5; ++i)
         inst_rom_free(&rom[i]);
     free(before.text);

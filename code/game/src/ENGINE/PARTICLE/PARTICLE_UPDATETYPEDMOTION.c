@@ -58,6 +58,7 @@ void Particle_SteerSoundTrackingParticle(void *particle) {
     if (steeringParticle->flags & 0x10000) {
         Particle_StopSound(steeringParticle);
     } else {
+        /* No edition's sound bank holds id 1840, so the cartridge asks for this loop and plays nothing. */
         Particle_PlayAttachedSound(steeringParticle, 1840);
         target = ((LevelActor *)(steeringParticle->target));
         if ((target != 0) && (steeringParticle->time > g_particleAttractionDelay)) {

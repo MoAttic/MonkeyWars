@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The damage packets and the voice handles the weapon callbacks keep. Each test runs a few real units of the game and
+# The damage packets, the voice handles and the contact effects of the weapon callbacks. Each test runs a few real units of the game and
 # stands in for the calls they make, so neither links the game library.
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(damage_packet_units "${game}/AI/BARREL/BARREL_SPAWNACTOREFFECT.c" "${game}/AI/PLAYER/PLAYERAI_INITIALIZEPLAYERHEALTH.c"
@@ -8,11 +8,12 @@ set(damage_packet_units "${game}/AI/BARREL/BARREL_SPAWNACTOREFFECT.c" "${game}/A
 set(voice_handles_units "${game}/AI/BARREL/BARREL_SPAWNFLAGGEDEFFECTS.c"
     "${game}/AI/PLAYER/WEAPON_INITIALIZECHARGEANDSTARTUPCUES_DATA.c" "${game}/DATA/NATIVE/audio.c"
     "${game}/ENGINE/PARTICLE/PARTICLE_SPAWNINTERPOLATEDTRAIL.c" "${game}/ENGINE/PARTICLE/PARTICLE_UPDATETYPEDMOTION.c")
+set(contact_effect_units "${game}/ENGINE/UNICOL/INSTCOL/INSTCOL_PROCESSENTITYCONTACTS.c")
 set(motech_include "$<TARGET_PROPERTY:motech_core,INTERFACE_INCLUDE_DIRECTORIES>")
-set_source_files_properties(${damage_packet_units} ${voice_handles_units} "${game}/DATA/NATIVE/game_values.c" PROPERTIES
+set_source_files_properties(${damage_packet_units} ${voice_handles_units} ${contact_effect_units} "${game}/DATA/NATIVE/game_values.c" PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-foreach(name damage_packet voice_handles)
+foreach(name damage_packet voice_handles contact_effect)
     add_executable(test_${name} test_${name}.c ${${name}_units} "${game}/DATA/NATIVE/game_values.c")
     rw_warnings(test_${name})
     target_include_directories(test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests" "${motech_include}")
@@ -35,3 +36,7 @@ foreach(name damage_packet voice_handles)
     add_test(NAME ${name} COMMAND test_${name})
     set_tests_properties(${name} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
+# An out of range speed must fail the test, where the sanitizer alone prints it and goes on.
+if(RAGE_SANITIZERS)
+    target_compile_options(test_contact_effect PRIVATE -fno-sanitize-recover=undefined)
+endif()

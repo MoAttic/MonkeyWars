@@ -114,9 +114,10 @@ s32 CInstanceCollision_TestBoxFaces(ActorMotion *ray, LevelActor *actor, CVector
         projectile->target = 0;
         Graphu64_InterpolateVector(&effectPosition, ray->blend, &projectile->inst.pos, &ray->end);
         style.kind = 5; style.flags = 0x2300; style.mode = 5;
-        style.red = projectile->inst.velocity.x;
-        style.green = projectile->inst.velocity.y;
-        style.blue = projectile->inst.velocity.z;
+        /* The cartridge truncates each speed to a word and stores its low byte. Most speeds do not fit a signed byte. */
+        style.red = (s8)(s32)projectile->inst.velocity.x;
+        style.green = (s8)(s32)projectile->inst.velocity.y;
+        style.blue = (s8)(s32)projectile->inst.velocity.z;
         Events_DeliverContactEffect(actor, projectile, 2, -1, effectPosition, style);
         if (*((s32 *)(actor->definition)) == 11 && projectile->inst.type == 1069) {
             Particle_GetEffectResource(projectile);

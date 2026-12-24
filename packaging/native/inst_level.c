@@ -16,7 +16,7 @@ static const char *const root_names[INST_CART_ROOT_GROUPS] = {
     "objects_index", "scene_geometry", "object_types", "textures_index", "particle_effects", "levels_index",
     "section_06", "section_07", "warp_dests", "binaries_index", "object_types_extra", "particle_swooshes",
     "section_12", "curves", "rumble_labels", "section_15", "sprites_index", "section_17", "cinemas_index",
-    "link_group_types", nullptr, "bloodlust_levels_index", nullptr, "bloodlust_weapon_data"};
+    "link_group_types", "section_20", "bloodlust_levels_index", "section_22", "bloodlust_weapon_data"};
 
 const char *inst_level_section_name(size_t index)
 {
@@ -133,7 +133,6 @@ int inst_level_write_roots(const char *stage, const InstCartWorld *world, InstWr
     if (make_dir(top) || make_dir(dir)) return -1;
     for (unsigned g = 0; g < INST_CART_ROOT_GROUPS; ++g) {
         const InstCartBuffer *group = &world->group[g];
-        if (!root_names[g]) continue;
         if (!group->size) {
             errno = EILSEQ;
             return -1;

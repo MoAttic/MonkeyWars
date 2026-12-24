@@ -91,8 +91,9 @@ int inst_export_world(const char *stage, const uint8_t *world, size_t size, Inst
     if (mkdir(dir, 0755) && errno != EEXIST) return -1;
     for (size_t i = 0; i < objects; ++i) {
         size_t variants = 0;
-        if (inst_model_variant_count(world, size, i, &variants)) {
-            if (errno == ENOENT) continue;
+        if (inst_model_variant_count(world, size, i, &variants) || !variants) {
+            fprintf(stderr, "import: model object %zu of %zu holds no model\n", i, objects);
+            errno = EILSEQ;
             return -1;
         }
         for (size_t v = 0; v < variants; ++v) {
@@ -100,12 +101,13 @@ int inst_export_world(const char *stage, const uint8_t *world, size_t size, Inst
             size_t glb_size = 0;
             char path[4096];
             if (inst_model_build_variant(world, size, i, v, &glb, &glb_size)) {
-                if (errno == ENOENT) continue; /* an object or variant with no mesh has no model file */
+                fprintf(stderr, "import: variant %zu of model object %zu does not read\n", v, i);
+                if (errno == ENOENT) errno = EILSEQ;
                 return -1;
             }
-            const int len = v == 0 ? snprintf(path, sizeof path, "%s/%04zu.glb", dir, i)
-                                   : snprintf(path, sizeof path, "%s/%04zu_%02zu.glb", dir, i, v);
-            const int bad = len < 0 || len >= (int)sizeof path || write(path, glb, glb_size);
+            char name[64];
+            const int bad = inst_model_path(name, sizeof name, i, v) ||
+                            snprintf(path, sizeof path, "%s/%s", stage, name) >= (int)sizeof path || write(path, glb, glb_size);
             free(glb);
             if (bad) return -1;
             ++counts->models;

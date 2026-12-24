@@ -98,6 +98,15 @@ if(UNIX AND NOT ANDROID)
     rw_warnings(test_import)
     add_test(NAME install_import COMMAND test_import "${RAGE_INSTALL_ROM_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/import")
     set_tests_properties(install_import PROPERTIES LABELS install TIMEOUT 900 SKIP_RETURN_CODE 77)
+    # The asset catalog: every cartridge table entry has a row and a file, on synthetic carts and on the real ROMs.
+    add_executable(test_catalog test_catalog.c)
+    target_link_libraries(test_catalog PRIVATE rage_install_test motech_pack)
+    rw_warnings(test_catalog)
+    add_test(NAME install_catalog_unit COMMAND test_catalog --unit)
+    set_tests_properties(install_catalog_unit PROPERTIES LABELS "install;unit" TIMEOUT 10)
+    add_test(NAME install_catalog_real COMMAND test_catalog --real "${RAGE_INSTALL_ROM_DIR}"
+        "${CMAKE_CURRENT_BINARY_DIR}/catalog_real")
+    set_tests_properties(install_catalog_real PROPERTIES LABELS install TIMEOUT 900 SKIP_RETURN_CODE 77)
     # Exhaustive ROM combination, permutation, sequential overwrite, and byte-order install tests.
     add_executable(test_rom_permutations test_rom_permutations.c)
     target_link_libraries(test_rom_permutations PRIVATE rage_install_test motech_pack)

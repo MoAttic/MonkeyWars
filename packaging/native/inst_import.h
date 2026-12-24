@@ -1,16 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The ROM importer: converts cartridge assets directly into an uncompressed STORE-mode .pk3 archive
- * (or a pack directory) using the clean MoTech internal layout:
+ * using the clean MoTech internal layout:
  *   pack.json              pack identity, format version, dump SHA-256 (ZERO rom.z64!)
  *   fonts/                 menu, prompt and HUD font atlases, with data/ui_*_font*.bin metrics
  *   textures/ui/           menu skins, boot art, whoosh sweep, steel caps, and cartridge UI textures
  *   textures/world/        world textures by frame and palette key, with index.txt
+ *   textures/sprites/NNNN/ the frames of each sprite bundle
  *   models/NNNN.glb        exported 3D models
  *   levels/NNNN/           level.json and native converted sections
  *   audio/sfx/XXXXXXXX.wav mono 16-bit WAV samples
  *   audio/music/KKKK.mid   standard MIDI songs
- *   data/                  cues.json, song metadata, font widths, steel atlas json, world root sections
+ *   data/                  cues.json, sound_bank.json, song metadata, font widths, steel atlas json, world root sections
+ *   data/text/             the menu text and game messages of each language, and the HUD font's character table
+ *   data/ui/pages/         the menu page layouts
+ *   data/catalog.json      one row for each entry of each cartridge table (inst_catalog.h)
  */
 #ifndef INST_IMPORT_H
 #define INST_IMPORT_H
@@ -47,6 +51,7 @@ typedef struct {
     size_t songs;        /**< MIDI files below audio/music, each with a JSON file below data/music */
     size_t images;       /**< PNG files below textures/ui */
     size_t world_images; /**< PNG files below textures/world */
+    size_t sprites;      /**< PNG files below textures/sprites */
     size_t models;       /**< GLB files below models */
     size_t levels;       /**< folders below levels */
     size_t problems;     /**< files the validator refused, 0 after a successful import */
@@ -76,7 +81,9 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportCounts *counts, cha
 /**
  * Streams all converted cartridge assets plus pack.json directly into a new uncompressed STORE-mode .pk3 file,
  * without writing loose asset files to disk, and validates the completed archive.
- * @param rom Verified big-endian cartridge image (normalized if needed).
+ * An entry of a cartridge table that has no file in the pack fails the import (inst_catalog.h).
+ * @param rom Verified big-endian cartridge image (normalized if needed), whose dump names the cartridge.
+ * @param cart The image as it was dumped, rom->size bytes, which holds the resident text tables.
  * @param slices Cartridge slice layout ("audio", "graphics", "world").
  * @param count Slice count.
  * @param manifest_text Formatted pack.json text written as "pack.json" (may be nullptr to omit).
@@ -89,17 +96,10 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportCounts *counts, cha
  * @param err_cap Capacity of err.
  * @return 0 on success, -1 on failure (partial pk3 removed, errno set).
  */
-int inst_import_media_pk3(const InstRom *rom, const InstPackSlice *slices, size_t count,
+int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPackSlice *slices, size_t count,
                           const char *manifest_text, size_t manifest_size, const char *pk3_path,
                           InstImportProgressFn progress, void *progress_ctx, InstImportCounts *counts,
                           char *err, size_t err_cap);
-
-/**
- * Imports the audio, graphics and world slices of a verified cartridge into a directory.
- * Retained for direct exporter unit tests.
- */
-int inst_import_media(const InstRom *rom, const InstPackSlice *slices, size_t count, const char *dir,
-                      InstImportCounts *counts);
 
 /**
  * Imports only the cartridge's sounds and songs: audio/sfx, audio/music and data/music.

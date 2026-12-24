@@ -289,16 +289,12 @@ static size_t world_size(const char *name)
     return 0;
 }
 
-/** Every layout holds its own rules, the retired groups have none and the fixed sizes are the engine's structs. */
+/** Every group has a layout that holds its own rules and a name, and the fixed sizes are the engine's structs. */
 static void layout_tables(void)
 {
     for (uint32_t g = 0; g < INST_CART_ROOT_GROUPS; ++g) {
         const InstCartLayout *layout = inst_cart_root_layout(g);
-        if (g == 20 || g == 22) {
-            Test_Check(layout == nullptr && inst_level_root_name(g) == nullptr, "the retired groups have no layout and no name");
-            continue;
-        }
-        Test_Check(layout != nullptr && inst_level_root_name(g) != nullptr, "every live group has a layout and a name");
+        Test_Check(layout != nullptr && inst_level_root_name(g) != nullptr, "every group has a layout and a name");
         const int bad = inst_cart_layout_check(layout);
         Test_Check(!bad, inst_cart_error());
     }
@@ -633,9 +629,9 @@ static size_t record_of(uint8_t *out, const InstCartLayout *layout, const char *
 }
 
 /**
- * Builds the synthetic world slice: every live root group is valid for its layout, every packed group or entry is an
+ * Builds the synthetic world slice: every root group is valid for its layout, every packed group or entry is an
  * RNC stream, group 0 holds two bundles, group 3 two textures, group 5 one level, group 16 one sprite bundle and
- * group 22 holds bytes no layout could read.
+ * group 22 one name.
  * @param out Receives the slice, 64 KiB at most.
  * @return Its length.
  */
@@ -737,7 +733,8 @@ static size_t synthetic_world(uint8_t *out)
     }
     PACK_GROUP(17, leaf_build(body, 4, 1, 17));
     PACK_GROUP(19, leaf_build(body, 4, 2, 19));
-    group_size[20] = dir_empty(group[20]);
+    memset(group[20], 0, 8); /* a leaf of no records, stored as it is */
+    group_size[20] = 8;
     {
         const InstCartLayout *bl = inst_cart_root_layout(21);
         static uint8_t data[512], stream[BUFFER];
@@ -748,8 +745,7 @@ static size_t synthetic_world(uint8_t *out)
         const size_t sizes[1] = {rnc_store(stream, data, data_size)};
         group_size[21] = pack_build(group[21], list, sizes, 1);
     }
-    memset(group[22], 0xEE, 8); /* a retired group: it is never read */
-    group_size[22] = 8;
+    PACK_GROUP(22, leaf_build(body, 16, 1, 29));
     {
         const InstCartLayout *bw = inst_cart_root_layout(23);
         uint8_t first[64], second[64];
@@ -810,7 +806,7 @@ static int stage_write(const char *path, const uint8_t *bytes, size_t size)
 
 /**
  * Checks every exported .bin held by the capture against the layouts: native verify, no RNC, every level file equal to
- * its section of the level pack, no file for a retired group.
+ * its section of the level pack, a file for every root group.
  * @param levels The number of levels written.
  * @return The number of files checked.
  */
@@ -818,16 +814,10 @@ static size_t check_bins(size_t levels)
 {
     size_t files = 0;
     const InstCartLayout *lv = inst_cart_level_layout();
-    Test_Check(!capture_find("/data/world/section_20.bin") && !capture_find("/data/world/section_22.bin"),
-               "no file is written for groups 20 and 22");
     for (uint32_t g = 0; g < INST_CART_ROOT_GROUPS; ++g) {
         const InstCartLayout *layout = inst_cart_root_layout(g);
         const char *name = inst_level_root_name(g);
         char path[96];
-        if (!layout) {
-            Test_Check(!name, "a retired group has no name");
-            continue;
-        }
         snprintf(path, sizeof path, "/data/world/%s.bin", name);
         const CapturedFile *f = capture_find(path);
         Test_Check(f != nullptr, path);
@@ -905,7 +895,7 @@ static void hand_words(const InstCartWorld *world)
     Test_Check(!inst_cart_section(bundle, bundle_size, 2, &clips, &clips_size) && inst_cart_section_count(clips, clips_size) == 1,
                "the bundle has one clip");
     Test_Check(inst_cart_rnc_magic_count(models->bytes, models->size) == 0, "the model group holds no RNC stream");
-    Test_Check(world->group[20].size == 0 && world->group[22].size == 0, "the retired groups convert to nothing");
+    Test_Check(world->group[20].size == 8 && world->group[22].size == 24, "the empty group and the name convert whole");
     Test_Check(world->census.streams > 0 && world->census.rebuilt > 0 && world->census.plane_leaves > 0,
                "the synthetic world unpacks streams, rebuilds directories and reverses planes");
 }
@@ -1035,7 +1025,7 @@ static void synthetic_exports(void)
     Test_Check(!inst_level_write_all(stage, &converted, stage_write, &levels) && levels == 1, "the level exports");
     Test_Check(!inst_level_write_roots(stage, &converted, stage_write), "the root groups export");
     Test_Check(inst_level_write_roots(stage, &converted, stage_write) == -1 && errno == EEXIST, "a second export is refused");
-    Test_Check(check_bins(levels) == 22 + 13, "22 root files and 13 level files hold the contract");
+    Test_Check(check_bins(levels) == 24 + 13, "24 root files and 13 level files hold the contract");
     level_words();
     inst_cart_world_free(&converted);
 
@@ -1287,7 +1277,7 @@ static void archive_fonts(void)
     header[CHAR_DATA + 256 + 4] = 0x01; /* the second row of Font 0's P opens with index 0, then index 1 */
     (void)mkdir("export_work", 0755);
     capture_reset();
-    Test_Check(!inst_images_export_menu_font("export_work", rom, sizeof rom, capture_write), "the archive menu font exports");
+    Test_Check(!inst_images_export_archive_font("export_work", rom, sizeof rom, 0, capture_write), "the archive menu font exports");
     const CapturedFile *bank0 = capture_find("/fonts/menu_font.png");
     const CapturedFile *bank1 = capture_find("/fonts/menu_font_1.png");
     const CapturedFile *bank2 = capture_find("/fonts/menu_font_2.png");
@@ -1316,7 +1306,7 @@ static void archive_fonts(void)
                    metrics->bytes[194] == 20 && metrics->bytes[196] == 2 && metrics->bytes[198] == 3,
                "the metrics hold the signed widths, the baselines, spacing 3, line height 20, offset 2 and 3 banks");
     capture_reset();
-    Test_Check(!inst_images_export_prompt_font("export_work", rom, sizeof rom, capture_write), "the archive prompt font exports");
+    Test_Check(!inst_images_export_archive_font("export_work", rom, sizeof rom, 1, capture_write), "the archive prompt font exports");
     const CapturedFile *prompt_png = capture_find("/fonts/prompt_font.png");
     const CapturedFile *prompt_metrics = capture_find("/data/ui_prompt_font.bin");
     Test_Check(prompt_png && !memcmp(prompt_png->bytes, "\x89PNG", 4) && prompt_png->bytes[19] == 192 &&
@@ -1330,19 +1320,27 @@ static void archive_fonts(void)
     Test_Check(!capture_find("/fonts/font.png") && !capture_find("/data/ui_font_widths.bin") &&
                    !capture_find("/fonts/hud_font.png"),
                "the archive fonts leave the HUD font alone and write no sprite 2 menu font");
+    size_t fonts = 0;
+    Test_Check(!inst_images_font_count(rom, sizeof rom, &fonts) && fonts == 2, "the archive counts its own fonts");
+    char name[64];
+    Test_Check(!inst_images_font_path(name, sizeof name, 2, 3) && !strcmp(name, "fonts/font_2_3.png") &&
+                   !inst_images_font_metrics_path(name, sizeof name, 2) && !strcmp(name, "data/ui_font_2.bin"),
+               "a font past the two the menus draw is named by its number");
+    Test_Check(inst_images_export_archive_font("export_work", rom, sizeof rom, 2, capture_write) == -1 && errno == EILSEQ,
+               "a font past the table is refused");
     capture_reset();
     put_be32(header + 20, 0); /* no palette table */
-    Test_Check(inst_images_export_menu_font("export_work", rom, sizeof rom, capture_write) == -1 && errno == EILSEQ,
+    Test_Check(inst_images_export_archive_font("export_work", rom, sizeof rom, 0, capture_write) == -1 && errno == EILSEQ,
                "a font with no palette is refused");
     put_be32(header + 20, 16);
     put_be16(menu_record + 12, 0);
-    Test_Check(inst_images_export_menu_font("export_work", rom, sizeof rom, capture_write) == -1 && errno == EILSEQ,
+    Test_Check(inst_images_export_archive_font("export_work", rom, sizeof rom, 0, capture_write) == -1 && errno == EILSEQ,
                "a font with no line height is refused");
     capture_reset();
     static uint8_t bare[ARCHIVE + 0x1000];
-    Test_Check(inst_images_export_prompt_font("export_work", bare, sizeof bare, capture_write) == -1 && errno == EILSEQ,
+    Test_Check(inst_images_export_archive_font("export_work", bare, sizeof bare, 1, capture_write) == -1 && errno == EILSEQ,
                "an archive with no font table is refused for Font 1");
-    Test_Check(inst_images_export_menu_font("export_work", bare, sizeof bare, capture_write) == -1 && errno == EILSEQ,
+    Test_Check(inst_images_export_archive_font("export_work", bare, sizeof bare, 0, capture_write) == -1 && errno == EILSEQ,
                "an archive with no font table is refused for Font 0");
     capture_reset();
 }
@@ -1464,8 +1462,8 @@ static void real_world(const uint8_t *world, size_t size)
     Test_Check(!convert_bad, inst_cart_error());
     capture_reset();
     Test_Check(!inst_level_write_all("export_work", &converted, capture_write, &levels) && levels == 37, "37 levels export");
-    Test_Check(!inst_level_write_roots("export_work", &converted, capture_write), "22 root groups export");
-    Test_Check(check_bins(levels) == 22 + 37 * 13, "22 root files and 37 times 13 level files hold the contract");
+    Test_Check(!inst_level_write_roots("export_work", &converted, capture_write), "24 root groups export");
+    Test_Check(check_bins(levels) == 24 + 37 * 13, "24 root files and 37 times 13 level files hold the contract");
     capture_reset();
     size_t frames, clips;
     model_census(&converted, &frames, &clips);
@@ -1484,9 +1482,9 @@ static void real_world(const uint8_t *world, size_t size)
     Test_Check(texture_entries == 507 && sprites == 69 && bloodlust == 36, "507 texture entries, 69 sprites and 36 bloodlust levels");
     Test_Check(non_empty == 507, "all 507 texture entries hold a texture");
     /* measured on the US rev 1 ROM by the first green run of this test */
-    Test_Check(converted.census.streams == 2049 && converted.census.rebuilt == 1120 && converted.census.plane_leaves == 669 &&
+    Test_Check(converted.census.streams == 2050 && converted.census.rebuilt == 1120 && converted.census.plane_leaves == 669 &&
                    converted.census.padding_bytes == 2182,
-               "the census holds 2049 streams, 1120 rebuilt directories, 669 plane leaves and 2182 padding bytes");
+               "the census holds 2050 streams, 1120 rebuilt directories, 669 plane leaves and 2182 padding bytes");
     printf("convert: %zu streams, %zu rebuilt, %zu directories, %zu records, %zu plane leaves, %zu references, %zu padding bytes, "
            "%zu non empty textures\n",
            converted.census.streams, converted.census.rebuilt, converted.census.directories, converted.census.records,
@@ -1494,6 +1492,9 @@ static void real_world(const uint8_t *world, size_t size)
     inst_cart_world_free(&converted);
     size_t whoosh = 0;
     Test_Check(!inst_images_export_whoosh("export_work", world, size, count_write, &whoosh) && whoosh == 12, "12 whoosh frames export");
+    size_t sprites_written = 0;
+    Test_Check(!inst_images_export_sprites("export_work", world, size, count_write, &sprites_written) && sprites_written == 286,
+               "every frame of the 68 other sprite bundles exports");
     capture_reset();
     Test_Check(!inst_images_export_font("export_work", world, size, capture_write), "the game font exports");
     Test_Check(!capture_find("/fonts/font.png") && !capture_find("/data/ui_font_widths.bin"),

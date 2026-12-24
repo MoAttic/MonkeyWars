@@ -608,6 +608,8 @@ static void fixture_media(uint8_t *bytes) {
         grp_sz[18] = fixture_pack(grp[18], cn, cnsz, 38);
     }
     grp_sz[19] = fixture_rnc_group(grp[19], body, fixture_empty_leaf(body, 4));
+    grp_sz[20] = fixture_empty_leaf(grp[20], 0);
+    grp_sz[22] = fixture_rnc_group(grp[22], body, fixture_empty_leaf(body, 16));
     grp_sz[23] = fixture_rnc_group(grp[23], empty, empty_sz);
     const uint8_t *roots[24];
     for (int g = 0; g < 24; ++g)

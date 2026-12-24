@@ -2028,6 +2028,7 @@ static InstAssetsStatus set(InstAssets *a, InstAssetsStatus status, const char *
 /* Required converted files inside a Rage Wars .pk3 archive. */
 static bool pk3_media_complete(const Pack_Pk3 *pk3) {
     static const char *const required[] = {
+        "data/catalog.json",
         "data/audio/cues.json",
         "audio/music/0052.mid",
         "data/music/0052.json",
@@ -2320,7 +2321,7 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
             }
         }
         fail_point("bytes", rom->size / 2);
-        rc = inst_import_media_pk3(&normalized, recipe->layout, recipe->count, manifest_text, manifest_len, tmp_pk3,
+        rc = inst_import_media_pk3(&normalized, rom->bytes, recipe->layout, recipe->count, manifest_text, manifest_len, tmp_pk3,
                                    cb, cb_ctx, NULL, err, capacity);
         if (normalized.bytes != rom->bytes)
             free(normalized.bytes);

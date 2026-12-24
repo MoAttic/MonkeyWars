@@ -31,6 +31,9 @@
 #include "packaging/native/inst_media.h"
 
 #define INST_CUES_FILE "data/audio/cues.json"
+/* The whole sound bank: every variant of every sound id with each of its voice records, where the cue table keeps the
+ * heaviest variant alone, and the bank's preset tables. "head", "record" and the presets are the cartridge's bytes in hex. */
+#define INST_CUES_BANK_FILE "data/audio/sound_bank.json"
 /* The screens play these cues and this music track: a table without one of them is refused. 3704 3705 3709 3713 and
  * 3715 are the players, match and title screens'. The options screen's cue 1120 is not one of them: no sound bank of
  * the five editions holds a row for it, so the cartridge's own player starts nothing for it. */
@@ -150,6 +153,20 @@ int inst_cues_track_meta_path(char *out, size_t size, uint32_t id);
  */
 int inst_cues_decode(const InstPackSlice *slice, const uint8_t *audio, const InstPayload *payloads, size_t count,
                      InstCueList *cues, InstCueList *tracks);
+
+/**
+ * Builds the JSON text of the whole sound bank, the content of INST_CUES_BANK_FILE.
+ *
+ * @param slice The audio slice.
+ * @param audio The slice's bytes, slice->size of them.
+ * @param payloads The payloads of the slice from inst_payloads.
+ * @param count How many payloads.
+ * @param out Receives a malloc'd NUL terminated text, freed by the caller.
+ * @param size Receives its length without the NUL.
+ * @return 0 on success, -1 with errno EINVAL, EILSEQ for a bank that does not read whole and ENOMEM.
+ */
+int inst_cues_bank_build(const InstPackSlice *slice, const uint8_t *audio, const InstPayload *payloads, size_t count,
+                         char **out, size_t *size);
 
 /**
  * Builds the JSON text of the table.

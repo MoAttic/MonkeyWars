@@ -100,4 +100,14 @@ int inst_model_build_variant(const uint8_t *world, size_t size, size_t object, s
  * @return 0 on success. -1 with errno ENOENT for an object that has no model and EILSEQ for bytes that do not decode.
  */
 int inst_model_build(const uint8_t *world, size_t size, size_t object, uint8_t **glb, size_t *glb_size);
+/**
+ * Names the file of one model variant: models/NNNN.glb, with _VV before the ending for every variant but the first.
+ *
+ * @param out Receives the pack path.
+ * @param capacity Room in out.
+ * @param object The object.
+ * @param variant The variant.
+ * @return 0 on success, -1 when the path does not fit.
+ */
+int inst_model_path(char *out, size_t capacity, size_t object, size_t variant);
 #endif

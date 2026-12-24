@@ -68,6 +68,14 @@ SIMPLE(layout_dynamic_lights, "DynamicLights", "CROMDynamicLight_t", "2 2 1 1 1 
 SIMPLE(layout_rumble_labels, "Table", "Record", "22");
 SIMPLE(layout_rumble_keys, "Table", "Record", "4");
 
+/* Group 20, stored as it is with no record in any cartridge, and group 22, whose one record is a name of 16 bytes. The game
+ * reads neither. */
+static const InstCartType empty_types[2] = {
+    {.name = "u8", .kind = INST_CART_RECORD, .record = {.widths = "1"}},
+    {.name = "Empty", .kind = INST_CART_LEAF, .inner = 0}};
+static const InstCartLayout layout_empty = {.name = "Empty", .types = empty_types, .type_count = 2, .root = 1};
+SIMPLE(layout_names, "Names", "Name", "1111 1111 1111 1111");
+
 /* Group 1: CIntelligenceDirectory */
 enum {
     IN_CIntelligenceDirectory, IN_CIntelligence_t_Static, IN_CIntelligence_t_Enemy, IN_CIntelligence_t_Platform,
@@ -468,7 +476,9 @@ const InstCartLayout *inst_cart_root_layout(uint32_t group)
     case 17: return &layout_graphic_set_types;
     case 18: return &layout_cinemas;
     case 19: return &layout_link_group_types;
+    case 20: return &layout_empty;
     case 21: return &layout_bloodlust;
+    case 22: return &layout_names;
     case 23: return &layout_weapons;
     default: return nullptr;
     }

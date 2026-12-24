@@ -124,7 +124,7 @@ typedef struct InstCartCensus {
     size_t padding_bytes;      /* zero bytes added to align rebuilt sections */
 } InstCartCensus;
 
-/** The converted world: one native file per root group, empty for retired groups 20 and 22. */
+/** The converted world: one native file per root group. */
 typedef struct InstCartWorld {
     InstCartBuffer group[INST_CART_ROOT_GROUPS];
     InstCartCensus census;
@@ -135,7 +135,7 @@ typedef struct InstCartWorld {
 /**
  * Gives the layout of a root group.
  * @param group The group, 0 to INST_CART_ROOT_GROUPS - 1.
- * @return The layout, nullptr for retired groups 20 and 22 and for an index past the table.
+ * @return The layout, nullptr for an index past the table.
  */
 const InstCartLayout *inst_cart_root_layout(uint32_t group);
 

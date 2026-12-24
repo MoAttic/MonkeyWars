@@ -158,7 +158,7 @@ static void test_missing_root_section(const char *root) {
 static void test_root_and_levels(const char *root) {
     const CacheSectionSet *set;
     uint8_t got[40];
-    /* Root sections 0 to 19, 21 and 23 are the 22 live groups. Groups 20 and 22 are retired and have no file. */
+    /* Root sections 0 to 19, 21 and 23 are the 22 live groups. The game reads neither group 20 nor group 22. */
     put_root_section(root, 21, 24);
     set = Cache_RootSections();
     CHECK(set->count == 24);

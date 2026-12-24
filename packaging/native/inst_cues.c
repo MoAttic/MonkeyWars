@@ -6,6 +6,7 @@
 
 #include <errno.h>
 #include <math.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -55,6 +56,18 @@ void inst_cue_free(InstCueList *list)
 }
 
 /**
+ * Writes a gain as JSON in any locale.
+ * @param out Receives the number.
+ * @param gain The gain.
+ */
+static void gain_text(char out[48], float gain)
+{
+    snprintf(out, 48, "%.6g", (double)gain);
+    for (char *c = out; *c; ++c)
+        if (*c == ',') *c = '.';
+}
+
+/**
  * Appends one array of rows to the text.
  * @param text The text, grown here.
  * @param size The text length so far.
@@ -73,9 +86,7 @@ static int append_rows(char **text, size_t *size, size_t *capacity, const char *
         else {
             const InstCue *r = &list->rows[i - 1];
             char gain[48];
-            snprintf(gain, sizeof gain, "%.6g", (double)r->gain);
-            for (char *c = gain; *c; ++c)
-                if (*c == ',') *c = '.';
+            gain_text(gain, r->gain);
             char rest[192];
             if (cues)
                 snprintf(rest, sizeof rest,
@@ -397,26 +408,26 @@ static size_t preset_table(Reader *r, size_t instruments, uint32_t index, uint32
 }
 
 /**
- * Adds the row of one sound id.
+ * Adds the row of one voice record of a sound id.
  * @param r The reader.
  * @param table The sound table.
  * @param presets The voice presets.
  * @param payloads The payloads of the slice.
  * @param count How many.
  * @param id The sound id.
- * @param group The voice group of the chosen variant.
+ * @param group The voice group of the variant.
+ * @param place The record's place in the group.
  * @param cues Receives the row.
  * @return 0 on success, -1 with errno EILSEQ or ENOMEM.
  */
 static int add_sound(Reader *r, const SoundTable *table, const Presets *presets, const InstPayload *payloads, size_t count,
-                     uint32_t id, size_t group, InstCueList *cues)
+                     uint32_t id, size_t group, uint32_t place, InstCueList *cues)
 {
-    /* the first voice record of the variant */
     const uint32_t stride = get32(r, group), records = get32(r, group + 4);
-    const size_t record = group + 8;
+    const size_t record = group + 8 + (size_t)place * stride;
     const uint32_t number = get16(r, record);
     (void)get16(r, record + INST_VOICE_RECORD_BYTES - 2);
-    if (r->bad || !records || stride < INST_VOICE_RECORD_BYTES || number >= table->count || !table->offsets[number]) {
+    if (r->bad || place >= records || stride < INST_VOICE_RECORD_BYTES || number >= table->count || !table->offsets[number]) {
         errno = EILSEQ;
         return -1;
     }
@@ -493,7 +504,7 @@ static int read_sounds(Reader *r, const SoundTable *table, size_t bank, const In
             return -1;
         }
         const size_t variant = section(r, index, best);
-        if (add_sound(r, table, &presets, payloads, count, id, section(r, variant, 1), cues)) return -1;
+        if (add_sound(r, table, &presets, payloads, count, id, section(r, variant, 1), 0, cues)) return -1;
         first = last + 1;
     }
     return 0;
@@ -558,6 +569,177 @@ int inst_cues_decode(const InstPackSlice *slice, const uint8_t *audio, const Ins
     }
     free(table.offsets);
     return result;
+}
+
+/** A growing text. */
+typedef struct {
+    char *bytes;
+    size_t size, capacity;
+} BankText;
+
+/**
+ * Appends formatted text.
+ * @param t The text.
+ * @param format The text to add, 511 bytes at most.
+ * @return 0 on success, -1 with errno ENOMEM or EOVERFLOW.
+ */
+[[gnu::format(printf, 2, 3)]] static int bank_put(BankText *t, const char *format, ...)
+{
+    char piece[512];
+    va_list args;
+    va_start(args, format);
+    const int n = vsnprintf(piece, sizeof piece, format, args);
+    va_end(args);
+    if (n < 0 || (size_t)n >= sizeof piece) {
+        errno = EOVERFLOW;
+        return -1;
+    }
+    if (t->size + (size_t)n + 1 > t->capacity) {
+        const size_t capacity = t->capacity ? 2 * t->capacity : (size_t)1 << 14;
+        char *grown = realloc(t->bytes, capacity);
+        if (!grown) return -1;
+        t->bytes = grown;
+        t->capacity = capacity;
+    }
+    memcpy(t->bytes + t->size, piece, (size_t)n + 1);
+    t->size += (size_t)n;
+    return 0;
+}
+
+/**
+ * Appends cartridge bytes as a JSON string of hex digits.
+ * @param t The text.
+ * @param r The reader.
+ * @param at The slice offset.
+ * @param size The bytes.
+ * @return 0 on success, -1 with errno set.
+ */
+static int bank_hex(BankText *t, Reader *r, size_t at, size_t size)
+{
+    if (at > r->size || size > r->size - at) {
+        errno = EILSEQ;
+        return -1;
+    }
+    if (bank_put(t, "\"")) return -1;
+    for (size_t i = 0; i < size; ++i)
+        if (bank_put(t, "%02x", r->bytes[at + i])) return -1;
+    return bank_put(t, "\"");
+}
+
+/**
+ * Appends one voice record.
+ * @param t The text.
+ * @param r The reader.
+ * @param row The record's sound, as the cue table describes it.
+ * @param at The record's slice offset.
+ * @param stride Its bytes.
+ * @return 0 on success, -1 with errno set.
+ */
+static int bank_voice(BankText *t, Reader *r, const InstCue *row, size_t at, size_t stride)
+{
+    char gain[48];
+    gain_text(gain, row->gain);
+    return bank_put(t, "{\"sound\":%u,\"path\":\"%s\",\"gain\":%s,\"loop\":%s,\"loop_start\":%u,\"loop_end\":%u,", get16(r, at),
+                    row->path, gain, row->loop ? "true" : "false", row->loop_start, row->loop_end) ||
+                   bank_put(t, "\"cents\":%d,\"swing_base\":%d,\"swing_reach\":%d,\"falloff\":%d,\"record\":", row->cents,
+                            row->swing_base, row->swing_reach, row->falloff) ||
+                   bank_hex(t, r, at, stride) || bank_put(t, "}")
+               ? -1
+               : 0;
+}
+
+/**
+ * Appends one preset table.
+ * @param t The text.
+ * @param r The reader.
+ * @param name The member's name.
+ * @param at The slice offset of the first preset.
+ * @param count The presets.
+ * @return 0 on success, -1 with errno set.
+ */
+static int bank_presets(BankText *t, Reader *r, const char *name, size_t at, uint32_t count)
+{
+    if (bank_put(t, ",\n\"%s\":[", name)) return -1;
+    for (uint32_t i = 0; i < count; ++i)
+        if ((i && bank_put(t, ",")) || bank_hex(t, r, at + (size_t)i * INST_VOICE_PRESET_BYTES, INST_VOICE_PRESET_BYTES))
+            return -1;
+    return bank_put(t, "]");
+}
+
+/**
+ * Appends every variant of the sound bank.
+ * @param t The text.
+ * @param r The reader.
+ * @param table The sound table.
+ * @param instruments The slice offset of the bank's sound section.
+ * @param presets The voice presets.
+ * @param payloads The payloads of the slice.
+ * @param count How many.
+ * @return 0 on success, -1 with errno set.
+ */
+static int bank_variants(BankText *t, Reader *r, const SoundTable *table, size_t instruments, const Presets *presets,
+                         const InstPayload *payloads, size_t count)
+{
+    const size_t keys = section(r, instruments, 0), weights = section(r, instruments, 1), index = section(r, instruments, 2);
+    const uint32_t n = get32(r, keys + 4);
+    if (r->bad || !n || get32(r, weights + 4) != n || get32(r, index) != n) {
+        errno = EILSEQ;
+        return -1;
+    }
+    for (uint32_t i = 0; i < n; ++i) {
+        const uint32_t id = get32(r, keys + 8 + 4 * (size_t)i), weight = get32(r, weights + 8 + 4 * (size_t)i);
+        const size_t variant = section(r, index, i), head = section(r, variant, 0), group = section(r, variant, 1);
+        const uint32_t stride = get32(r, group), records = get32(r, group + 4);
+        if (r->bad || group < head || !records) {
+            errno = EILSEQ;
+            return -1;
+        }
+        if (bank_put(t, "%s\n{\"id\":%u,\"weight\":%d,\"head\":", i ? "," : "", id, (int32_t)weight) ||
+            bank_hex(t, r, head, group - head) || bank_put(t, ",\"voices\":["))
+            return -1;
+        for (uint32_t k = 0; k < records; ++k) {
+            InstCueList one = {0};
+            const int bad = add_sound(r, table, presets, payloads, count, id, group, k, &one) || (k && bank_put(t, ",")) ||
+                            bank_voice(t, r, one.rows, group + 8 + (size_t)k * stride, stride);
+            inst_cue_free(&one);
+            if (bad) return -1;
+        }
+        if (bank_put(t, "]}")) return -1;
+    }
+    return 0;
+}
+
+int inst_cues_bank_build(const InstPackSlice *slice, const uint8_t *audio, const InstPayload *payloads, size_t count,
+                         char **out, size_t *size)
+{
+    if (!slice || !audio || !payloads || !count || !out || !size) {
+        errno = EINVAL;
+        return -1;
+    }
+    Reader r = {.bytes = audio, .size = slice->size};
+    SoundTable table = {0};
+    BankText t = {0};
+    if (read_sound_table(&r, slice, &table)) return -1;
+    const size_t instruments = section(&r, table.samples_end, 0);
+    Presets presets = {0};
+    uint32_t distance_count = 0;
+    presets.volumes = preset_table(&r, instruments, 3, &presets.volume_count);
+    presets.pitches = preset_table(&r, instruments, 4, &presets.pitch_count);
+    const size_t distances = preset_table(&r, instruments, 5, &distance_count);
+    int bad = r.bad ? -1 : 0;
+    if (bad) errno = EILSEQ;
+    bad = bad || bank_put(&t, "{\"variants\":[") || bank_variants(&t, &r, &table, instruments, &presets, payloads, count) ||
+          bank_put(&t, "]") || bank_presets(&t, &r, "volume_presets", presets.volumes, presets.volume_count) ||
+          bank_presets(&t, &r, "pitch_presets", presets.pitches, presets.pitch_count) ||
+          bank_presets(&t, &r, "section_5_presets", distances, distance_count) || bank_put(&t, "}\n");
+    free(table.offsets);
+    if (bad) {
+        free(t.bytes);
+        return -1;
+    }
+    *out = t.bytes;
+    *size = t.size;
+    return 0;
 }
 
 /**

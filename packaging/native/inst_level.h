@@ -23,7 +23,7 @@ const char *inst_level_section_name(size_t index);
  * Names a root group of the world slice.
  *
  * @param group The group, 0 to INST_CART_ROOT_GROUPS - 1.
- * @return The name without extension, nullptr for the retired groups 20 and 22 and for an index past the table.
+ * @return The name without extension, nullptr for an index past the table.
  */
 const char *inst_level_root_name(size_t group);
 
@@ -54,12 +54,12 @@ const char *inst_level_root_name(size_t group);
 [[nodiscard]] int inst_level_write_all(const char *stage, const InstCartWorld *world, InstWriteFile write, size_t *levels);
 
 /**
- * Writes the converted root groups whole below stage/data/world. The retired groups have no file.
+ * Writes the converted root groups whole below stage/data/world.
  *
  * @param stage The staging folder.
  * @param world The converted world.
  * @param write Writes one new file.
- * @return 0 on success, -1 with errno set (EILSEQ for a live group with no bytes).
+ * @return 0 on success, -1 with errno set (EILSEQ for a group with no bytes).
  */
 [[nodiscard]] int inst_level_write_roots(const char *stage, const InstCartWorld *world, InstWriteFile write);
 #endif

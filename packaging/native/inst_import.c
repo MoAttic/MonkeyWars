@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * The ROM importer: converts cartridge audio, UI textures, boot art, fonts, world textures, models,
- * and native levels directly into an uncompressed STORE-mode .pk3 archive (or a directory for unit tests),
- * then validates every entry's checksum, header, and native binary format.
+ * native levels, text and menu layouts directly into an uncompressed STORE-mode .pk3 archive, catalogs every entry of
+ * every cartridge table, then validates every entry's checksum, header, and native binary format.
  */
 #define _XOPEN_SOURCE 700
 #include "packaging/native/inst_import.h"
@@ -19,12 +19,15 @@
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "packaging/native/inst_cart_convert.h"
+#include "packaging/native/inst_catalog.h"
+#include "packaging/native/inst_catalog_cart.h"
 #include "packaging/native/inst_cues.h"
 #include "packaging/native/inst_export.h"
 #include "packaging/native/inst_images.h"
 #include "packaging/native/inst_level.h"
 #include "packaging/native/inst_media.h"
 #include "packaging/native/inst_midi.h"
+#include "packaging/native/inst_text.h"
 #include "packaging/native/inst_texture.h"
 #include "packaging/native/inst_wav.h"
 #include "packaging/native/inst_zip.h"
@@ -86,6 +89,7 @@ static void emit_progress(InstImportProgressFn fn, void *ctx, float frac, const 
 
 typedef struct {
     InstZipWriter *zip;     /* non-null when streaming to .pk3 */
+    InstCatalog *catalog;   /* learns every file streamed to the .pk3 */
     const char *stage_root; /* prefix stripped from full paths handed to InstWriteFile */
     size_t stage_len;
     InstImportProgressFn progress;
@@ -102,7 +106,8 @@ static ImportSink *g_active_sink;
 static int sink_write_rel(ImportSink *sink, const char *rel, const uint8_t *bytes, size_t size)
 {
     if (sink->zip) {
-        if (inst_zip_writer_add(sink->zip, rel, bytes, size) != 0) return -1;
+        if (inst_zip_writer_add(sink->zip, rel, bytes, size) != 0 || inst_catalog_file(sink->catalog, rel, bytes, size))
+            return -1;
         if (sink->progress && sink->prog_est > 0) {
             ++sink->world_files_written;
             if ((sink->world_files_written & 63u) == 0u) {
@@ -127,24 +132,13 @@ static int sink_store_owned(ImportSink *sink, const char *rel, void *bytes, size
     return rc;
 }
 
-/* InstWriteFile adapter for inst_cues_write, inst_images_export_boot, inst_export_world. */
+/* InstWriteFile adapter for the exporters, which hand over a path below the scratch folder. */
 static int sink_write_full(const char *path, const uint8_t *bytes, size_t size)
 {
     ImportSink *sink = g_active_sink;
-    if (!sink || !path) {
+    if (!sink || !sink->zip || !path) {
         errno = EINVAL;
         return -1;
-    }
-    if (!sink->zip) {
-        FILE *file = fopen(path, "wbx");
-        if (!file) return -1;
-        const int bad = (size && fwrite(bytes, 1, size, file) != size) || fflush(file);
-        const int saved = errno;
-        if (fclose(file) || bad) {
-            if (bad) errno = saved;
-            return -1;
-        }
-        return 0;
     }
     if (strncmp(path, sink->stage_root, sink->stage_len) != 0 || path[sink->stage_len] != '/') {
         errno = EINVAL;
@@ -215,6 +209,10 @@ static int import_audio_into(const InstRom *rom, const InstPackSlice *slice, Imp
             }
             if (sink_store_owned(sink, rel, json, json_size)) goto done;
             counts->songs++;
+        } else if (sink->zip) { /* a staged pack folder keeps any other kind as its raw payload file */
+            fprintf(stderr, "import: audio entry %zu is of the kind %s, which has no pack file\n", i, payload->kind);
+            errno = EILSEQ;
+            goto done;
         }
         if (sink->progress && count > 0 && (i & 31u) == 0u) {
             emit_progress(sink->progress, sink->progress_ctx, 0.05f + 0.20f * ((float)i / (float)count),
@@ -229,6 +227,11 @@ static int import_audio_into(const InstRom *rom, const InstPackSlice *slice, Imp
         goto done;
     }
     if (sink_store_owned(sink, "data/music/bank.bin", bank, bank_size)) goto done;
+    char *variants = nullptr;
+    size_t variants_size = 0;
+    if (sink->zip && (inst_cues_bank_build(slice, src, list, count, &variants, &variants_size) ||
+                      sink_store_owned(sink, INST_CUES_BANK_FILE, variants, variants_size)))
+        goto done;
     result = 0;
 done:
     free(list);
@@ -247,7 +250,12 @@ static int import_images_into(const InstRom *rom, const InstPackSlice *slice, Im
     int result = -1;
     for (size_t i = 0; i < count; ++i) {
         const InstPayload *image = &list[i];
-        if (strcmp(image->kind, "image")) continue;
+        if (!strcmp(image->kind, "image_palette")) continue; /* its bytes are in its image's file */
+        if (strcmp(image->kind, "image")) {
+            fprintf(stderr, "import: menu texture data %zu is of the kind %s, which has no pack file\n", i, image->kind);
+            errno = EILSEQ;
+            goto done;
+        }
         uint8_t *png = nullptr;
         size_t png_size = 0;
         const uint8_t *palette = image->colors ? src + list[image->partner].start : nullptr;
@@ -374,61 +382,7 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportCounts *counts, cha
     return 0;
 }
 
-/* ---- Directory validator (for legacy direct-directory tests) ---- */
-
-typedef struct {
-    const MoTechVfs *vfs;
-    InstImportCounts *counts;
-    size_t problems;
-} DirCheck;
-
-static void check_dir_entry(void *user, const char *path, size_t layer)
-{
-    (void)layer;
-    DirCheck *check = user;
-    const MoTechAssetKind kind = (MoTechAssetKind)inst_import_classify_path(path);
-    if (kind == MOTECH_ASSET_UNKNOWN) {
-        fprintf(stderr, "import: %s refused by the pack validator: invalid path\n", path);
-        ++check->problems;
-        ++check->counts->problems;
-        return;
-    }
-    void *bytes = nullptr;
-    size_t size = 0;
-    if (motech_vfs_read(check->vfs, path, &bytes, &size) != MOTECH_OK) {
-        fprintf(stderr, "import: %s cannot be read back\n", path);
-        ++check->problems;
-        ++check->counts->problems;
-        return;
-    }
-    if (motech_pack_validate_data(kind, bytes, size) != MOTECH_OK || !verify_cart_binary(path, bytes, size)) {
-        ++check->problems;
-        ++check->counts->problems;
-    }
-    motech_vfs_free(bytes);
-}
-
-static int validate_dir(const char *dir, InstImportCounts *counts)
-{
-    MoTechVfs *vfs = motech_vfs_create();
-    if (!vfs) {
-        errno = ENOMEM;
-        return -1;
-    }
-    DirCheck check = {vfs, counts, 0};
-    int status = motech_vfs_add_layer(vfs, "import", dir);
-    if (status == MOTECH_OK) status = motech_vfs_list(vfs, nullptr, check_dir_entry, &check);
-    motech_vfs_destroy(vfs);
-    if (status != MOTECH_OK) {
-        errno = EIO;
-        return -1;
-    }
-    if (check.problems) {
-        errno = EBADMSG;
-        return -1;
-    }
-    return 0;
-}
+/* ---- Scratch folder ---- */
 
 static int remove_scratch_entry(const char *path, const struct stat *st, int flag, struct FTW *ftw)
 {
@@ -493,7 +447,7 @@ static int announce_prompt_font(const InstRom *rom, char *err, size_t err_cap)
     return 0;
 }
 
-int inst_import_media_pk3(const InstRom *rom, const InstPackSlice *slices, size_t count,
+int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPackSlice *slices, size_t count,
                           const char *manifest_text, size_t manifest_size, const char *pk3_path,
                           InstImportProgressFn progress, void *progress_ctx, InstImportCounts *counts,
                           char *err, size_t err_cap)
@@ -504,7 +458,8 @@ int inst_import_media_pk3(const InstRom *rom, const InstPackSlice *slices, size_
     const InstPackSlice *audio = rom && slices && pk3_path ? find_slice(slices, count, "audio") : nullptr;
     const InstPackSlice *graphics = audio ? find_slice(slices, count, "graphics") : nullptr;
     const InstPackSlice *world = graphics ? find_slice(slices, count, "world") : nullptr;
-    if (!world || !rom->bytes || audio->offset > rom->size || audio->size > rom->size - audio->offset ||
+    const InstTextFacts *facts = world && rom->dump ? inst_text_facts(rom->dump->id) : nullptr;
+    if (!facts || !cart || !rom->bytes || audio->offset > rom->size || audio->size > rom->size - audio->offset ||
         graphics->offset > rom->size || graphics->size > rom->size - graphics->offset || world->offset > rom->size ||
         world->size > rom->size - world->offset) {
         if (err && err_cap) snprintf(err, err_cap, "invalid ROM slices");
@@ -537,15 +492,19 @@ int inst_import_media_pk3(const InstRom *rom, const InstPackSlice *slices, size_
         return -1;
     }
 
+    InstCatalog *catalog = inst_catalog_new(rom->dump->id);
+    char *catalog_text = nullptr;
+    size_t catalog_size = 0;
     ImportSink sink = {
         .zip = writer,
+        .catalog = catalog,
         .stage_root = scratch,
         .stage_len = strlen(scratch),
         .progress = progress,
         .progress_ctx = progress_ctx,
         .prog_base = 0.40f,
         .prog_span = 0.45f,
-        .prog_est = 21500u,
+        .prog_est = 22000u,
         .prog_stage = "Exporting world textures, models & levels...",
     };
     g_active_sink = &sink;
@@ -553,6 +512,8 @@ int inst_import_media_pk3(const InstRom *rom, const InstPackSlice *slices, size_
     InstCueList cues = {0}, tracks = {0};
     InstExportCounts exported = {0};
     int result = -1;
+    if (err && err_cap) err[0] = 0;
+    if (!catalog) goto fail;
 
     emit_progress(progress, progress_ctx, 0.05f, "Importing audio...");
     if (import_audio_into(rom, audio, &sink, counts, &cues, &tracks)) goto fail;
@@ -564,12 +525,24 @@ int inst_import_media_pk3(const InstRom *rom, const InstPackSlice *slices, size_
     }
     emit_progress(progress, progress_ctx, 0.35f, "Writing audio cues & boot art...");
     if (inst_cues_write(scratch, &cues, &tracks, sink_write_full)) goto fail;
-    if (inst_images_export_boot(scratch, rom->bytes, rom->size, sink_write_full)) goto fail;
+    if (inst_images_export_boot(scratch, rom->bytes, rom->size, sink_write_full) ||
+        inst_text_export(scratch, facts, cart, rom->size, rom->bytes + graphics->offset, graphics->size, sink_write_full))
+        goto fail;
     emit_progress(progress, progress_ctx, 0.40f, "Exporting world textures, models & levels...");
-    if (inst_export_world(scratch, rom->bytes + world->offset, world->size, sink_write_full, &exported)) goto fail;
+    if (inst_export_world(scratch, rom->bytes + world->offset, world->size, sink_write_full, &exported) ||
+        inst_images_export_sprites(scratch, rom->bytes + world->offset, world->size, sink_write_full, &counts->sprites))
+        goto fail;
     counts->world_images = exported.images;
     counts->models = exported.models;
     counts->levels = exported.levels;
+
+    /* the catalog walks the cartridge tables on its own and refuses a pack that lacks any entry of them */
+    const InstCatalogSource source = {.rom = rom->bytes, .cart = cart, .size = rom->size, .audio = audio,
+                                      .graphics = graphics, .world = world, .facts = facts};
+    if (inst_catalog_cart(catalog, &source, err, err_cap) ||
+        inst_catalog_finish(catalog, &catalog_text, &catalog_size, err, err_cap) ||
+        inst_zip_writer_add(writer, INST_CATALOG_FILE, catalog_text, catalog_size))
+        goto fail;
 
     if (manifest_text && manifest_size) {
         emit_progress(progress, progress_ctx, 0.86f, "Writing pack.json...");
@@ -579,6 +552,8 @@ int inst_import_media_pk3(const InstRom *rom, const InstPackSlice *slices, size_
     g_active_sink = nullptr;
     inst_cue_free(&cues);
     inst_cue_free(&tracks);
+    inst_catalog_free(catalog);
+    free(catalog_text);
     remove_scratch_tree(scratch);
 
     emit_progress(progress, progress_ctx, 0.88f, "Finalizing .pk3 archive...");
@@ -604,50 +579,11 @@ fail: {
     inst_cue_free(&cues);
     inst_cue_free(&tracks);
     inst_zip_writer_abort(writer);
+    inst_catalog_free(catalog);
+    free(catalog_text);
     remove_scratch_tree(scratch);
     if (err && err_cap && !err[0]) snprintf(err, err_cap, "ROM extraction failed: %s", strerror(saved));
     errno = saved;
     return result;
 }
-}
-
-int inst_import_media(const InstRom *rom, const InstPackSlice *slices, size_t count, const char *dir,
-                      InstImportCounts *counts)
-{
-    InstImportCounts local = {0};
-    if (!counts) counts = &local;
-    *counts = (InstImportCounts){0};
-    const InstPackSlice *audio = rom && slices && dir ? find_slice(slices, count, "audio") : nullptr;
-    const InstPackSlice *graphics = audio ? find_slice(slices, count, "graphics") : nullptr;
-    const InstPackSlice *world = graphics ? find_slice(slices, count, "world") : nullptr;
-    if (!world || !rom->bytes || audio->offset > rom->size || audio->size > rom->size - audio->offset ||
-        graphics->offset > rom->size || graphics->size > rom->size - graphics->offset || world->offset > rom->size ||
-        world->size > rom->size - world->offset) {
-        errno = EINVAL;
-        return -1;
-    }
-    ImportSink sink = {.stage_root = dir, .stage_len = strlen(dir)};
-    g_active_sink = &sink;
-    InstCueList cues = {0}, tracks = {0};
-    InstExportCounts exported = {0};
-    int result = -1;
-    if (import_audio_into(rom, audio, &sink, counts, &cues, &tracks) ||
-        import_images_into(rom, graphics, &sink, counts))
-        goto done;
-    if (!counts->sounds || !counts->songs || !counts->images) {
-        errno = EILSEQ;
-        goto done;
-    }
-    if (inst_cues_write(dir, &cues, &tracks, sink_write_full) ||
-        inst_export_world(dir, rom->bytes + world->offset, world->size, sink_write_full, &exported))
-        goto done;
-    counts->world_images = exported.images;
-    counts->models = exported.models;
-    counts->levels = exported.levels;
-    result = validate_dir(dir, counts);
-done:
-    g_active_sink = nullptr;
-    inst_cue_free(&cues);
-    inst_cue_free(&tracks);
-    return result;
 }

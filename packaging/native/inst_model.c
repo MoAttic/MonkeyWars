@@ -406,6 +406,13 @@ static int model_pack(const uint8_t *entry, size_t entry_size, size_t variant, u
     return 0;
 }
 
+int inst_model_path(char *out, size_t capacity, size_t object, size_t variant)
+{
+    const int n = variant ? snprintf(out, capacity, "models/%04zu_%02zu.glb", object, variant)
+                          : snprintf(out, capacity, "models/%04zu.glb", object);
+    return n < 0 || (size_t)n >= capacity ? -1 : 0;
+}
+
 int inst_model_variant_count(const uint8_t *world, size_t size, size_t object, size_t *count)
 {
     if (!world || !count) {

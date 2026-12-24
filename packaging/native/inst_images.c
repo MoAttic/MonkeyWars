@@ -161,6 +161,30 @@ static int write_image(const char *dir, const uint8_t *copy, size_t size, size_t
     return 0;
 }
 
+int inst_images_variation_name(const uint8_t *block, size_t size, size_t frame, size_t palette, unsigned mode, char *out,
+                               size_t capacity)
+{
+    InstWorldTexture shape;
+    uint64_t frame_key, palette_key = 0;
+    if (inst_world_texture_shape(block, size, &shape) || inst_world_texture_frame_key(block, size, frame, &frame_key)) return -1;
+    if (inst_world_paletted(shape.format)) {
+        const uint8_t *source;
+        size_t bytes;
+        uint8_t keyed[32]; /* the colours a palette key covers */
+        if (inst_world_texture_palette(block, size, palette, &source, &bytes)) return -1;
+        if (bytes > sizeof keyed) bytes = sizeof keyed;
+        memcpy(keyed, source, bytes);
+        recolour(keyed, bytes, mode);
+        palette_key = inst_world_palette_key(keyed, bytes);
+    }
+    return inst_images_name(out, capacity, frame_key, palette_key);
+}
+
+unsigned inst_images_modes(unsigned format)
+{
+    return inst_world_paletted(format) && format != 3 ? INST_WORLD_COLOUR_MODES : 1u;
+}
+
 /**
  * Writes every frame of one texture entry in every palette and colour mode and adds its index lines.
  * @param dir The images/world folder.
@@ -182,7 +206,7 @@ static int export_entry(const char *dir, size_t entry, const uint8_t *block, siz
     if (!copy) return -1;
     memcpy(copy, block, size);
     const bool paletted = inst_world_paletted(shape->format);
-    const unsigned modes = !paletted ? 1u : shape->format == 3 ? 1u : INST_WORLD_COLOUR_MODES;
+    const unsigned modes = inst_images_modes(shape->format);
     for (size_t f = 0; f < shape->frames; ++f) {
         uint64_t frame_key;
         if (inst_world_texture_frame_key(block, size, f, &frame_key)) goto done;
@@ -231,7 +255,7 @@ int inst_images_export(const char *stage, const uint8_t *world, size_t size, Ins
 {
     char top[4096], dir[4096], path[4096];
     IndexText index = {0};
-    size_t local = 0, skipped = 0;
+    size_t local = 0;
     if (!written) written = &local;
     *written = 0;
     if (!stage || !world || !write || size < 4u * (INST_WORLD_GROUP_TEXTURES + 3u)) {
@@ -264,14 +288,14 @@ int inst_images_export(const char *stage, const uint8_t *world, size_t size, Ins
         if (inst_world_texture_block(world, size, i, &owned, &block, &block_size) ||
             inst_world_texture_shape(block, block_size, &shape) || (inst_world_paletted(shape.format) && !shape.palettes)) {
             free(owned);
-            ++skipped; /* an entry with no bytes or no texture shape has no file: the loader reports it by key */
-            continue;
+            fprintf(stderr, "import: world texture entry %zu of %zu holds no readable texture\n", i, count);
+            errno = EILSEQ;
+            goto done;
         }
         const int bad = export_entry(dir, i, block, block_size, &shape, &index, write, written);
         free(owned);
         if (bad) goto done;
     }
-    if (skipped) fprintf(stderr, "import: %zu of %zu world texture entries hold no readable texture\n", skipped, count);
     if (!*written) {
         errno = EILSEQ;
         goto done;
@@ -414,13 +438,13 @@ int inst_images_export_whoosh(const char *stage, const uint8_t *world, size_t si
         const uint8_t *block;
         size_t block_size = 0;
         InstWorldSpriteFiles files;
-        if (inst_world_sprite_block(world, size, i, &owned, &block, &block_size)) {
-            free(owned); /* an empty entry holds no sprite */
-            continue;
-        }
-        const int unreadable = inst_world_sprite_export(block, block_size, &files);
+        const int unreadable = inst_world_sprite_block(world, size, i, &owned, &block, &block_size) ||
+                               inst_world_sprite_export(block, block_size, &files);
         free(owned);
-        if (unreadable) continue;
+        if (unreadable) {
+            errno = EILSEQ;
+            return -1;
+        }
         int result = 0;
         if (files.id != WHOOSH_SPRITE_ID) {
             inst_world_sprite_files_free(&files);
@@ -431,7 +455,9 @@ int inst_images_export_whoosh(const char *stage, const uint8_t *world, size_t si
             result = -1;
         }
         for (size_t k = 0; !result && k < files.frames; ++k) {
-            if (snprintf(path, sizeof path, "%s/whoosh_%02zu.png", dir, k) >= (int)sizeof path) {
+            char name[64];
+            if (inst_images_sprite_path(name, sizeof name, i, files.id, k) ||
+                snprintf(path, sizeof path, "%s/%s", stage, name) >= (int)sizeof path) {
                 errno = ENAMETOOLONG;
                 result = -1;
             } else if (write(path, files.file[k].data, files.file[k].size)) {
@@ -447,16 +473,58 @@ int inst_images_export_whoosh(const char *stage, const uint8_t *world, size_t si
     return -1;
 }
 
-/**
- * Exports the boot pictures from the menu resource archive: images/ui/logo.png is the title picture of inst_title.h,
- * images/ui/rock.png the cartridge rock, record 1 of the archive's texture table, and images/ui/rock_inset.png the
- * rock's inset, record 7.
- * @param stage The staging folder, which already exists.
- * @param rom The normalised big endian ROM.
- * @param size Its length.
- * @param write Writes one new file.
- * @return 0 on success, -1 with errno set. A ROM whose archive lacks any of the three pictures is EILSEQ.
- */
+int inst_images_sprite_path(char *out, size_t capacity, size_t entry, unsigned id, size_t frame)
+{
+    const int n = id == WHOOSH_SPRITE_ID ? snprintf(out, capacity, INST_IMAGES_UI_DIR "/whoosh_%02zu.png", frame)
+                                         : snprintf(out, capacity, INST_IMAGES_SPRITES_DIR "/%04zu/f%02zu.png", entry, frame);
+    return n < 0 || (size_t)n >= capacity ? -1 : 0;
+}
+
+int inst_images_export_sprites(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, size_t *written)
+{
+    size_t count = 0, local = 0;
+    if (!written) written = &local;
+    *written = 0;
+    if (!stage || !world || !write) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (inst_world_group_count(world, size, INST_WORLD_GROUP_SPRITES, &count) || !count) {
+        errno = EILSEQ;
+        return -1;
+    }
+    for (size_t i = 0; i < count; ++i) {
+        uint8_t *owned = nullptr;
+        const uint8_t *block;
+        size_t block_size = 0;
+        InstWorldSpriteFiles files;
+        const int unreadable = inst_world_sprite_block(world, size, i, &owned, &block, &block_size) ||
+                               inst_world_sprite_export(block, block_size, &files);
+        free(owned);
+        if (unreadable) {
+            fprintf(stderr, "import: sprite bundle %zu of %zu does not read\n", i, count);
+            errno = EILSEQ;
+            return -1;
+        }
+        int result = 0;
+        for (size_t k = 0; !result && files.id != WHOOSH_SPRITE_ID && k < files.frames; ++k) {
+            char name[64], path[4096];
+            if (inst_images_sprite_path(name, sizeof name, i, files.id, k) ||
+                snprintf(path, sizeof path, "%s/%s", stage, name) >= (int)sizeof path) {
+                errno = ENAMETOOLONG;
+                result = -1;
+            } else if (write(path, files.file[k].data, files.file[k].size)) {
+                result = -1;
+            } else {
+                ++*written;
+            }
+        }
+        inst_world_sprite_files_free(&files);
+        if (result) return -1;
+    }
+    return 0;
+}
+
 /**
  * Lifts the TUROK RAGE WARS title logo and its baked drop shadow out of the 284x222 precomposed splash against the
  * aligned 284x183 rock plugged with its 67x73 inset at (18, 110). Matches the 1.0 kTitleLogoBox (31..249, 43..139) and
@@ -472,7 +540,7 @@ int inst_images_export_whoosh(const char *stage, const uint8_t *world, size_t si
  * @param ih Inset height.
  * @param out_w Receives lifted logo width.
  * @param out_h Receives lifted logo height.
- * @return Malloc'd RGBA buffer, or nullptr when the inputs are synthetic sizes smaller than the cartridge art.
+ * @return Malloc'd RGBA buffer, or nullptr when the inputs are smaller than the cartridge art or memory is gone.
  */
 static uint8_t *lift_title_logo(const uint8_t *splash, int sw, int sh, const uint8_t *rock, uint32_t rw, uint32_t rh,
                                 const uint8_t *inset, uint32_t iw, uint32_t ih, uint32_t *out_w, uint32_t *out_h)
@@ -559,17 +627,47 @@ static uint8_t *lift_title_logo(const uint8_t *splash, int sw, int sh, const uin
  * HUD font is sprite 2 of the world's sprite group and comes from inst_images_export_font. */
 enum { MENU_FONT_INDEX = 0, PROMPT_FONT_INDEX = 1, FONT_BANKS_MAX = 16 };
 
-typedef struct ArchiveFontExport {
-    unsigned index;           /* the font's place in the archive's font table */
-    const char *png;          /* pack path of bank 0 */
-    const char *bank_format;  /* printf format of the pack path of bank 1 and up */
-    const char *metrics;      /* pack path of the metrics file */
-} ArchiveFontExport;
+/* Names an archive font: the menu font, the prompt font, or a font no screen of the port draws by its number. */
+static int font_stem(char *out, size_t capacity, unsigned font)
+{
+    const int n = font == MENU_FONT_INDEX     ? snprintf(out, capacity, "menu_font")
+                  : font == PROMPT_FONT_INDEX ? snprintf(out, capacity, "prompt_font")
+                                              : snprintf(out, capacity, "font_%u", font);
+    return n < 0 || (size_t)n >= capacity ? -1 : 0;
+}
 
-static const ArchiveFontExport k_menu_font = {MENU_FONT_INDEX, "fonts/menu_font.png", "fonts/menu_font_%u.png",
-                                              "data/ui_menu_font.bin"};
-static const ArchiveFontExport k_prompt_font = {PROMPT_FONT_INDEX, "fonts/prompt_font.png", "fonts/prompt_font_%u.png",
-                                                "data/ui_prompt_font.bin"};
+int inst_images_font_path(char *out, size_t capacity, unsigned font, unsigned bank)
+{
+    char stem[32];
+    if (font_stem(stem, sizeof stem, font)) return -1;
+    const int n = bank ? snprintf(out, capacity, INST_IMAGES_FONTS_DIR "/%s_%u.png", stem, bank)
+                       : snprintf(out, capacity, INST_IMAGES_FONTS_DIR "/%s.png", stem);
+    return n < 0 || (size_t)n >= capacity ? -1 : 0;
+}
+
+int inst_images_font_metrics_path(char *out, size_t capacity, unsigned font)
+{
+    char stem[32];
+    if (font_stem(stem, sizeof stem, font)) return -1;
+    const int n = snprintf(out, capacity, "data/ui_%s.bin", stem);
+    return n < 0 || (size_t)n >= capacity ? -1 : 0;
+}
+
+int inst_images_font_count(const uint8_t *rom, size_t size, size_t *count)
+{
+    enum { TABLE_LENGTH_WORD = 3, FONT_BYTES = 32 };
+    if (!rom || !count || size < (size_t)ARCHIVE + 84u) {
+        errno = EILSEQ;
+        return -1;
+    }
+    const size_t length = be32(rom + ARCHIVE + 4u * TABLE_LENGTH_WORD);
+    if (!length || length % FONT_BYTES || length > size - ARCHIVE) {
+        errno = EILSEQ;
+        return -1;
+    }
+    *count = length / FONT_BYTES;
+    return 0;
+}
 
 /* Exports one archive font as one 16 by 6 atlas per style bank and a metrics file. The cell is the font's lineHeight
  * rounded up to a multiple of 4, grown only when a glyph needs more. A glyph bitmap is 4 bit indexed: the nibble picks an
@@ -581,7 +679,7 @@ static const ArchiveFontExport k_prompt_font = {PROMPT_FONT_INDEX, "fonts/prompt
  * The record's halfword at 8 is the palette colour count (the archive's glyphWidth), at 10 the vertical offset, at 12 the
  * line height, at 14 the bank count and at 16 the letter spacing. Any malformed record, a missing palette or a bitmap
  * outside the archive is EILSEQ: nothing is skipped quietly. */
-static int export_archive_font(const ArchiveFontExport *cfg, const char *stage, const uint8_t *rom, size_t size,
+static int export_archive_font(unsigned font, const char *stage, const uint8_t *rom, size_t size,
                                InstWriteFile write, InstFontCapture *capture)
 {
     enum {
@@ -611,7 +709,7 @@ static int export_archive_font(const ArchiveFontExport *cfg, const char *stage, 
     const size_t fdata_len = be32(hdr + 4u * FONT_DATA_LEN_WORD);
     const size_t cdata = be32(hdr + 4u * CHAR_DATA_WORD);
     const size_t cdata_len = be32(hdr + 4u * CHAR_DATA_LEN_WORD);
-    if (ftable_len < (cfg->index + 1u) * FONT_RECORD_BYTES || ftable > room || ftable_len > room - ftable ||
+    if (ftable_len / FONT_RECORD_BYTES <= font || ftable > room || ftable_len > room - ftable ||
         ctable > room || ctable_len > room - ctable || fdata > room || fdata_len > room - fdata || cdata > room ||
         cdata_len > room - cdata) {
         errno = EILSEQ;
@@ -619,7 +717,7 @@ static int export_archive_font(const ArchiveFontExport *cfg, const char *stage, 
     }
     /* The palette table holds one offset a bank, in font order. */
     size_t clut_base = 0;
-    for (unsigned f = 0; f < cfg->index; ++f) {
+    for (unsigned f = 0; f < font; ++f) {
         const int count = be16s(hdr + ftable + f * FONT_RECORD_BYTES + 14);
         if (count < 0 || count > FONT_BANKS_MAX) {
             errno = EILSEQ;
@@ -627,7 +725,7 @@ static int export_archive_font(const ArchiveFontExport *cfg, const char *stage, 
         }
         clut_base += (size_t)count;
     }
-    const uint8_t *frec = hdr + ftable + cfg->index * FONT_RECORD_BYTES;
+    const uint8_t *frec = hdr + ftable + (size_t)font * FONT_RECORD_BYTES;
     const int colours = be16s(frec + 8), vertical_offset = be16s(frec + 10), line_height = be16s(frec + 12),
               bank_count = be16s(frec + 14), letter_spacing = be16s(frec + 16);
     const size_t gtable = be32(frec + 20);
@@ -719,27 +817,26 @@ static int export_archive_font(const ArchiveFontExport *cfg, const char *stage, 
             return 0;
         }
         char pack_path[256];
-        if (bank == 0)
-            bad = snprintf(pack_path, sizeof pack_path, "%s", cfg->png) >= (int)sizeof pack_path;
-        else
-            bad = snprintf(pack_path, sizeof pack_path, cfg->bank_format, (unsigned)bank) >= (int)sizeof pack_path;
-        bad = bad || snprintf(path, sizeof path, "%s/%s", stage, pack_path) >= (int)sizeof path ||
+        bad = inst_images_font_path(pack_path, sizeof pack_path, font, (unsigned)bank) ||
+              snprintf(path, sizeof path, "%s/%s", stage, pack_path) >= (int)sizeof path ||
               write_rgba(path, (uint32_t)atlas_w, (uint32_t)atlas_h, atlas, write);
         free(atlas);
     }
+    char metrics_path[64];
     if (!bad)
-        bad = snprintf(path, sizeof path, "%s/%s", stage, cfg->metrics) >= (int)sizeof path ||
+        bad = inst_images_font_metrics_path(metrics_path, sizeof metrics_path, font) ||
+              snprintf(path, sizeof path, "%s/%s", stage, metrics_path) >= (int)sizeof path ||
               write(path, metrics, sizeof metrics);
     return bad ? -1 : 0;
 }
 
-int inst_images_export_prompt_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
+int inst_images_export_archive_font(const char *stage, const uint8_t *rom, size_t size, unsigned font, InstWriteFile write)
 {
     if (!stage || !rom || !write) {
         errno = EINVAL;
         return -1;
     }
-    return export_archive_font(&k_prompt_font, stage, rom, size, write, nullptr);
+    return export_archive_font(font, stage, rom, size, write, nullptr);
 }
 
 int inst_images_prompt_font_build(const uint8_t *rom, size_t size, InstFontCapture *capture)
@@ -749,16 +846,7 @@ int inst_images_prompt_font_build(const uint8_t *rom, size_t size, InstFontCaptu
         return -1;
     }
     *capture = (InstFontCapture){0};
-    return export_archive_font(&k_prompt_font, nullptr, rom, size, nullptr, capture);
-}
-
-int inst_images_export_menu_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
-{
-    if (!stage || !rom || !write) {
-        errno = EINVAL;
-        return -1;
-    }
-    return export_archive_font(&k_menu_font, stage, rom, size, write, nullptr);
+    return export_archive_font(PROMPT_FONT_INDEX, nullptr, rom, size, nullptr, capture);
 }
 
 int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write)
@@ -786,19 +874,20 @@ int inst_images_export_boot(const char *stage, const uint8_t *rom, size_t size, 
         return -1;
     }
     uint32_t lw = (uint32_t)w, lh = (uint32_t)h;
+    size_t fonts = 0;
+    errno = EILSEQ; /* pictures too small for the logo's box hold no title */
     uint8_t *lifted = lift_title_logo(splash, w, h, rock, rw, rh, inset, iw, ih, &lw, &lh);
-    uint8_t *logo_pixels = lifted ? lifted : splash;
-    int bad = snprintf(path, sizeof path, "%s/logo.png", dir) >= (int)sizeof path ||
-              write_rgba(path, lw, lh, logo_pixels, write);
+    int bad = !lifted || snprintf(path, sizeof path, "%s/logo.png", dir) >= (int)sizeof path ||
+              write_rgba(path, lw, lh, lifted, write);
     if (!bad)
         bad = snprintf(path, sizeof path, "%s/rock.png", dir) >= (int)sizeof path ||
               write_rgba(path, rw, rh, rock, write);
     if (!bad)
         bad = snprintf(path, sizeof path, "%s/rock_inset.png", dir) >= (int)sizeof path ||
               write_rgba(path, iw, ih, inset, write);
-    if (!bad)
-        bad = inst_images_export_prompt_font(stage, rom, size, write) ||
-              inst_images_export_menu_font(stage, rom, size, write);
+    if (!bad) bad = inst_images_font_count(rom, size, &fonts);
+    for (size_t font = 0; !bad && font < fonts; ++font)
+        bad = inst_images_export_archive_font(stage, rom, size, (unsigned)font, write);
     free(lifted);
     free(splash);
     free(rock);

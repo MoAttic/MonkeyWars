@@ -15,6 +15,7 @@
 #define INST_IMAGES_DIR "textures/world"
 #define INST_IMAGES_UI_DIR "textures/ui"
 #define INST_IMAGES_FONTS_DIR "fonts"
+#define INST_IMAGES_SPRITES_DIR "textures/sprites"
 #define INST_IMAGES_INDEX "index.txt"
 #define INST_IMAGES_NAME "%016llx_%016llx.png"
 #define INST_IMAGES_HUD_FONT_WIDTHS "data/ui_hud_font_widths.bin"
@@ -41,6 +42,29 @@ typedef int (*InstWriteFile)(const char *path, const uint8_t *bytes, size_t size
 int inst_images_name(char *out, size_t capacity, uint64_t frame_key, uint64_t palette_key);
 
 /**
+ * Names the image of one frame of a world texture in one palette and colour mode.
+ *
+ * @param block The unpacked texture resource.
+ * @param size Its length.
+ * @param frame The frame.
+ * @param palette The palette, ignored by a format that has none.
+ * @param mode The colour mode, below inst_images_modes of the format.
+ * @param out Receives the name relative to INST_IMAGES_DIR.
+ * @param capacity Room in out.
+ * @return 0 on success, -1 for a frame or palette that does not read.
+ */
+int inst_images_variation_name(const uint8_t *block, size_t size, size_t frame, size_t palette, unsigned mode, char *out,
+                               size_t capacity);
+
+/**
+ * Gives the colour modes the game draws a texture format in.
+ *
+ * @param format The format.
+ * @return The count: every mode of an RGBA16 palette, 1 for every other format.
+ */
+unsigned inst_images_modes(unsigned format);
+
+/**
  * Exports the texture group of a world slice below stage/images/world.
  *
  * @param stage The staging folder, which already exists.
@@ -48,13 +72,13 @@ int inst_images_name(char *out, size_t capacity, uint64_t frame_key, uint64_t pa
  * @param size Its length.
  * @param write Writes one new file.
  * @param written Receives the number of PNG files written, may be NULL.
- * @return 0 on success, -1 with errno set. A slice with no texture group is EILSEQ: nothing is skipped quietly.
+ * @return 0 on success, -1 with errno set. A slice with no texture group or an entry that does not read is EILSEQ.
  */
 int inst_images_export(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, size_t *written);
 
 /**
- * Exports the menu whoosh sweep, the 13 frames of sprite 103 of the world's sprite group, as
- * stage/images/ui/whoosh_00.png to whoosh_12.png.
+ * Exports the menu whoosh sweep, the 12 frames of sprite 103 of the world's sprite group, as
+ * stage/images/ui/whoosh_00.png to whoosh_11.png.
  *
  * @param stage The staging folder, which already exists.
  * @param world The world slice, big endian.
@@ -66,8 +90,33 @@ int inst_images_export(const char *stage, const uint8_t *world, size_t size, Ins
 int inst_images_export_whoosh(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, size_t *written);
 
 /**
+ * Names the picture of one frame of a sprite bundle: textures/sprites/NNNN/fNN.png by the bundle's place in the group,
+ * and textures/ui/whoosh_NN.png for the menu whoosh sweep.
+ *
+ * @param out Receives the pack path.
+ * @param capacity Room in out.
+ * @param entry The bundle's place in the sprite group.
+ * @param id The bundle's id.
+ * @param frame The frame.
+ * @return 0 on success, -1 when the path does not fit.
+ */
+int inst_images_sprite_path(char *out, size_t capacity, size_t entry, unsigned id, size_t frame);
+
+/**
+ * Exports every frame of every sprite bundle but the whoosh sweep, which inst_images_export_whoosh writes.
+ *
+ * @param stage The prefix of every written path.
+ * @param world The world slice, big endian.
+ * @param size Its length.
+ * @param write Writes one new file.
+ * @param written Receives the number of files written, may be nullptr.
+ * @return 0 on success, -1 with errno set. A bundle that does not read is EILSEQ.
+ */
+int inst_images_export_sprites(const char *stage, const uint8_t *world, size_t size, InstWriteFile write, size_t *written);
+
+/**
  * Exports the boot pictures of the menu resource archive: stage/images/ui/logo.png is the title picture,
- * stage/images/ui/rock.png the cartridge rock (archive record 1) and stage/images/ui/rock_inset.png its inset (record 7).
+ * stage/images/ui/rock.png the cartridge rock (archive record 1) and stage/images/ui/rock_inset.png its inset (record 7). Every font of the archive goes with them.
  *
  * @param stage The staging folder, which already exists.
  * @param rom The normalised big endian ROM.
@@ -112,19 +161,38 @@ int inst_images_glyph_trim(const uint8_t *rgba, int width, int height, int *firs
 int inst_images_export_skins(const char *stage, InstWriteFile write);
 
 /**
- * Exports the thin title prompt font, Font 1 of the menu resource archive, in the layout of
- * inst_images_export_menu_font with the names stage/fonts/prompt_font.png, stage/fonts/prompt_font_<n>.png and
- * stage/data/ui_prompt_font.bin. inst_images_export_boot calls this.
+ * Counts the fonts of the menu resource archive.
  *
- * @param stage The staging folder, which already exists.
  * @param rom The normalised big endian ROM.
  * @param size Its length.
- * @param write Writes one new file.
- * @return 0 on success, -1 with errno set. A ROM whose archive lacks the font is EILSEQ.
+ * @param count Receives the count.
+ * @return 0 on success, -1 with errno EILSEQ for an archive with no font table.
  */
-int inst_images_export_prompt_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write);
+int inst_images_font_count(const uint8_t *rom, size_t size, size_t *count);
 
-/** The prompt font held in memory: bank 0 of the atlas and the 200 byte metrics file inst_images_export_prompt_font writes. */
+/**
+ * Names the atlas of one style bank of an archive font: fonts/menu_font.png for font 0, fonts/prompt_font.png for font 1
+ * and fonts/font_<font>.png for any other, with _<bank> before the ending for every bank but the first.
+ *
+ * @param out Receives the pack path.
+ * @param capacity Room in out.
+ * @param font The font.
+ * @param bank The bank.
+ * @return 0 on success, -1 when the path does not fit.
+ */
+int inst_images_font_path(char *out, size_t capacity, unsigned font, unsigned bank);
+
+/**
+ * Names the metrics file of an archive font: data/ui_menu_font.bin, data/ui_prompt_font.bin or data/ui_font_<font>.bin.
+ *
+ * @param out Receives the pack path.
+ * @param capacity Room in out.
+ * @param font The font.
+ * @return 0 on success, -1 when the path does not fit.
+ */
+int inst_images_font_metrics_path(char *out, size_t capacity, unsigned font);
+
+/** The prompt font held in memory: bank 0 of the atlas and the 200 byte metrics file of the font. */
 typedef struct InstFontCapture {
     uint8_t *rgba;      /* width by height RGBA pixels, owned by the caller (free) */
     uint32_t width, height;
@@ -132,7 +200,7 @@ typedef struct InstFontCapture {
 } InstFontCapture;
 
 /**
- * Builds the thin title prompt font in memory, the same bank 0 atlas and metrics inst_images_export_prompt_font writes,
+ * Builds the thin title prompt font in memory, the bank 0 atlas and metrics of archive font 1,
  * with no file made.
  *
  * @param rom The normalised big endian ROM.
@@ -143,20 +211,21 @@ typedef struct InstFontCapture {
 int inst_images_prompt_font_build(const uint8_t *rom, size_t size, InstFontCapture *capture);
 
 /**
- * Exports the menu font, Font 0 of the menu resource archive: stage/fonts/menu_font.png and, for a font of more than one
- * style bank, stage/fonts/menu_font_1.png and up, one atlas per bank. Each is a 16 column by 6 row grid of square cells,
- * the font's lineHeight rounded up to a multiple of 4, holding the characters 32 to 127 row by row. A 4 bit glyph value
- * is an index into the bank's own palette: the entry gives the colour, and its bit 0 gives an alpha of 255 or 0. Index 0
- * is clear. stage/data/ui_menu_font.bin holds 96 signed widths, 96 signed baseline offsets, then letterSpacing, lineHeight, verticalOffset and bitmapCount as little
- * endian 16 bit values, 200 bytes. inst_images_export_boot calls this.
+ * Exports one font of the menu resource archive, one atlas for each style bank (inst_images_font_path). Each is a 16 column
+ * by 6 row grid of square cells, the font's lineHeight rounded up to a multiple of 4, holding the characters 32 to 127 row
+ * by row. A 4 bit glyph value is an index into the bank's own palette: the entry gives the colour, and its bit 0 gives an
+ * alpha of 255 or 0. Index 0 is clear. The metrics file holds 96 signed widths, 96 signed baseline offsets, then
+ * letterSpacing, lineHeight, verticalOffset and bitmapCount as little endian 16 bit values, 200 bytes.
+ * inst_images_export_boot calls this for every font.
  *
  * @param stage The staging folder, which already exists.
  * @param rom The normalised big endian ROM.
  * @param size Its length.
+ * @param font The font's place in the archive's font table.
  * @param write Writes one new file.
- * @return 0 on success, -1 with errno set. A ROM whose archive lacks Font 0 or holds a malformed record is EILSEQ.
+ * @return 0 on success, -1 with errno set. A ROM whose archive lacks the font or holds a malformed record is EILSEQ.
  */
-int inst_images_export_menu_font(const char *stage, const uint8_t *rom, size_t size, InstWriteFile write);
+int inst_images_export_archive_font(const char *stage, const uint8_t *rom, size_t size, unsigned font, InstWriteFile write);
 
 /**
  * Exports the HUD banner font from sprite 2 of the world's sprite group as stage/fonts/hud_font.png: a 16 column by 6 row

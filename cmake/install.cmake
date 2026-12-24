@@ -250,6 +250,9 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_wav.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_audio.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_import.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_catalog.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_catalog_cart.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_text.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_inbox.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_zip.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_assets.c "${install_generated}/inst_version.c"

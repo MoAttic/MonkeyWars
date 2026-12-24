@@ -15,6 +15,7 @@
 #include <sys/stat.h>
 
 #include "../test_check.h"
+#include "assets/pack_pk3.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "packaging/native/inst.h"
@@ -309,41 +310,31 @@ static void run_unit_permutations(const char *work)
 }
 
 /**
- * Counts files beneath one VFS prefix.
- * @param user Pointer to size_t counter.
- * @param path Pack path (unused).
- * @param layer Layer index (unused).
- */
-static void count_vfs_entry(void *user, const char *path, size_t layer)
-{
-    (void)path;
-    (void)layer;
-    ++*(size_t *)user;
-}
-
-/**
- * Verifies one installed user tree passes inst_assets_check and contains all required asset prefixes.
- * @param user User tree directory containing base/.
+ * Verifies one installed user tree passes inst_assets_check and that its pack holds every asset folder and the catalog.
+ * @param user User tree directory containing games/.
  * @param expected_dump Expected active dump id after extraction.
  */
 static void verify_installed_user_tree(const char *user, const char *expected_dump)
 {
     InstAssets assets;
+    char err[256] = "";
     Test_Check(inst_assets_check(&assets, &inst_game, user, nullptr) == INST_ASSETS_OK, assets.message);
-    Test_Check(assets.dump && !strcmp(assets.dump->id, expected_dump), "installed dump matches expected");
-    char base[INST_PATH];
-    snprintf(base, sizeof base, "%s/base", user);
-    MoTechVfs *vfs = motech_vfs_create();
-    Test_Check(vfs && motech_vfs_add_layer(vfs, MOTECH_PACK_BASE_DIR, base) == MOTECH_OK, "mount installed base");
-    const char *const prefixes[] = {"audio/sfx/", "audio/music/", "images/ui/", "images/world/", "models/", "levels/",
-                                    "data/world/"};
-    for (size_t i = 0; i < sizeof prefixes / sizeof prefixes[0]; ++i) {
-        size_t files = 0;
-        Test_Check(motech_vfs_list(vfs, prefixes[i], count_vfs_entry, &files) == MOTECH_OK && files > 0, prefixes[i]);
-    }
-    Test_Check(motech_vfs_exists(vfs, "data/audio/cues.json"), "cues.json exists");
-    Test_Check(motech_vfs_exists(vfs, "images/world/index.txt"), "world index exists");
-    motech_vfs_destroy(vfs);
+    Pack_Pk3 *pk3 = nullptr;
+    char path[INST_PATH];
+    snprintf(path, sizeof path, "%s/%s.pk3", assets.dir, expected_dump);
+    pk3 = Pack_Pk3Open(path, err, sizeof err);
+    Test_Check(pk3 != nullptr, err);
+    static const char *const prefixes[] = {"audio/sfx/", "audio/music/", "textures/ui/", "textures/world/", "textures/sprites/",
+                                           "models/", "levels/", "data/world/", "data/text/", "data/ui/pages/"};
+    size_t files[sizeof prefixes / sizeof prefixes[0]] = {0};
+    for (size_t i = 0; i < Pack_Pk3Count(pk3); ++i)
+        for (size_t k = 0; k < sizeof prefixes / sizeof prefixes[0]; ++k)
+            files[k] += !strncmp(Pack_Pk3Name(pk3, i), prefixes[k], strlen(prefixes[k]));
+    for (size_t k = 0; k < sizeof prefixes / sizeof prefixes[0]; ++k) Test_Check(files[k] > 0, prefixes[k]);
+    Test_Check(Pack_Pk3Exists(pk3, "data/audio/cues.json"), "cues.json exists");
+    Test_Check(Pack_Pk3Exists(pk3, "textures/world/index.txt"), "world index exists");
+    Test_Check(Pack_Pk3Exists(pk3, "data/catalog.json"), "the asset catalog exists");
+    Pack_Pk3Close(pk3);
 }
 
 /**

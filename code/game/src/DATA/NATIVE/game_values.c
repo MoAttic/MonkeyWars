@@ -133,6 +133,7 @@ float g_playerWalkFire5E56Duration = 23.0f;
 float g_playerWalkFire5E5CDuration = 8.0f;
 float g_playerWalkFire5E57Duration = 23.0f;
 float g_playerWalkFire5E59Duration = 8.0f;
+float g_playerWalkFire5E54Duration = 23.0f;
 float g_playerWalkFire5E5ADuration = 7.0f;
 float g_playerWalkFire5E55Duration = 23.0f;
 float g_playerClimbTurnZero = 0.100000001f;

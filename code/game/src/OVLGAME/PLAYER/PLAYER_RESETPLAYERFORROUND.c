@@ -153,7 +153,6 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s3
 
 #define FIELD(type, base, off) (*(type *)((char *)(base) + (off)))
 #include "COMMON/LONE/g_currentStagePreset.H"
-extern char g_roundStartModeSpecificDialogTable[], g_playerMenuDialogTable[], g_roundStartDefaultDialogTable[];
 extern s32 Control_IsSnapshotActive(void);
 extern void *Pools_RecycleModel(void *);
 extern void TeamSelect_ResetWeaponWheel(void *);
@@ -161,7 +160,6 @@ extern void TeamSelect_ResetTeamWheel(void *);
 extern int Player_GetLevelProgress(void *, s32);
 extern void Player_ResetPlayerWeapons(SharedPlayer *);
 extern void Player_ResetRespawnedPlayer(SharedPlayer *);
-extern void Menu_OpenDialog(void *, void *, intptr_t, intptr_t, intptr_t);
 /* Resets a player/actor record for a new run: marks it active, stores the character, picks up the HUD
  * object, clears the per-slot counters and weapon tables, selects the start mode from the multiplayer setting
  * and zeroes the per-player entries of the two global tables. */
@@ -180,7 +178,6 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     s32 i;
     unsigned long counterAddress;
     unsigned long counterAddress2;
-    s32 openFlag = 0;
     Control_IsSnapshotActive();
     ((SharedPlayer *)actor)->controlKind = 1;
     ((SharedPlayer *)actor)->slot = character;
@@ -266,23 +263,6 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     Player_ResetRespawnedPlayer((SharedPlayer *)actor);
     if (g_gameSettings.local != 0) {
         ((SharedPlayer *)actor)->messageNext = 0;
-    }
-    if (openFlag != 0) {
-        char *table;
-        if (g_gameSettings.local != 0) {
-            ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->character = 0;
-#line 293
-            ((SharedPlayer *)actor)->slot = 0;
-            ((SharedPlayer *)actor)->roundResetWordA = 1;
-            table = g_roundStartModeSpecificDialogTable;
-            if (g_gameSettings.counters.teams == 0) {
-                table = g_playerMenuDialogTable;
-            }
-        } else {
-            table = g_roundStartDefaultDialogTable;
-        }
-        Menu_OpenDialog((char *)&((GameplayCamera *)((SharedPlayer *)actor)->view)->messageList, table, ((intptr_t)(actor)), (intptr_t)((SharedPlayer *)actor)->controller, ((SharedPlayer *)actor)->playerIndex);
-#line 303
     }
     g_playerHitCounts[((SharedPlayer *)actor)->playerIndex] = 0;
     g_playerCountedShots[((SharedPlayer *)actor)->playerIndex] = 0;

@@ -227,12 +227,14 @@ float g_axisAngleMatrixHomogeneousScale = 1.0f;
 f32 g_boundedIntegrationAndEaseConstants[2] = {
     1.5f, 1.0f,
 };
+float g_defaultCeilingNormalY = -1.0f;
 float g_cachedSurfaceCeilingAverageScale = 0.333333343f;
 float g_regionUpQuaternionHalfAngleScale[2] = {
     0.5f, 1.0f,
 };
 float g_regionWallSlopeThreshold = 0.5f;
 float g_regionNormalDefaultUp = 1.0f;
+float g_regionCachedEdgeDefaultUp = 1.0f;
 float g_regionMissingPolygonHeight = -14336.0f;
 float g_regionVerticalPolygonMeanScale = 0.333333343f;
 f32 k_triggerSoundWeight_de = 4.0f;
@@ -598,6 +600,7 @@ void *g_resultsGoalTwoFormat = "acquire %d team frags";
 void *g_resultsTimeLimitFormat = "in %02d seconds or less";
 void *g_resultsMinutesSecondsOneFormat = "in %d minute and %02d seconds or less";
 void *g_resultsMinutesSecondsTwoFormat = "in %d minutes and %02d seconds or less";
+void *g_resultsMinutesOneFormat = "in %d minute or less";
 void *g_resultsMinutesTwoFormat = "in %d minutes or less";
 void *g_resultsPlayerOrLivesOneFormat = "with %d life";
 void *g_pakDialogTextReferenceShared1 = "with %d lives";

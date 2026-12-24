@@ -61,14 +61,6 @@ extern f32 g_rootMotionWrappedAngleScale;
 
 extern f32 g_rootMotionCurrentAngleScale;
 
-extern f64 g_rootMotionRestartUnsignedBias,g_rootMotionClampedRestartUnsignedBias,g_rootMotionEventRestartUnsignedBias,g_rootMotionPositionRestartUnsignedBias,g_rootMotionAngleRestartUnsignedBias;
-
-static __inline__ f64 unsignedDouble(u32 value,const f64 *bias) {
-    f64 result=(f64)(s32)value;
-    if ((s32)value<0) result+=*bias;
-    return result;
-}
-
 static __inline__ f32 wrapAngle(Anim *anim,f32 time) {
     s16 *keys;
     s32 first,next,last;
@@ -130,10 +122,7 @@ void Gastate_AdvanceRootMotion(Anim *animationChannel, CVector3 *translationDelt
     f32 previousFramePosition;
     f32 startRootAngle;
     f64 unusedFloat;
-    f64 clampedLoopStart;
-    f64 eventLoopStart;
-    f64 positionLoopStart;
-    f64 loopStartDouble;
+    f32 restartPosition;
     s32 followingAngleFrame;
     s32 followingEndAngleFrame;
     s32 unusedValue;
@@ -205,21 +194,18 @@ void Gastate_AdvanceRootMotion(Anim *animationChannel, CVector3 *translationDelt
         if (loopStartFrame != 0xFFFF) {
             restartFrame = loopStartFrame;
         }
-        loopStartDouble = unsignedDouble(restartFrame, &g_rootMotionRestartUnsignedBias);
-        wrappedFramePosition = ((f32) loopStartDouble + animationChannel->time) - lastFramePosition;
+        restartPosition = (f32) restartFrame;
+        wrappedFramePosition = (restartPosition + animationChannel->time) - lastFramePosition;
         animationChannel->time = wrappedFramePosition;
         if (lastFramePosition < wrappedFramePosition) {
-            clampedLoopStart = unsignedDouble(restartFrame, &g_rootMotionClampedRestartUnsignedBias);
-            animationChannel->time = (f32) clampedLoopStart;
+            animationChannel->time = restartPosition;
         }
         if ((restartFrame >= (u32)lastFrameIndex) && (animationChannel->current == animationChannel->next) && (Gastate_GetAnimationEventCount(animationChannel) == 0)) {
             animationChannel->blending = 0;
         }
-        eventLoopStart = unsignedDouble(restartFrame, &g_rootMotionEventRestartUnsignedBias);
-        Gobjinst_DispatchAnimationIntervalEvents((char *)rootMotionActor, animationChannel, (f32) eventLoopStart, animationChannel->time);
-        positionLoopStart = unsignedDouble(restartFrame, &g_rootMotionPositionRestartUnsignedBias);
-        Polytrak2_SampleVectorTrack(animationChannel, 0, (f32) positionLoopStart, &startRootPosition);
-        startRootAngle = wrapAngle(animationChannel,(f32)unsignedDouble(restartFrame,&g_rootMotionAngleRestartUnsignedBias));
+        Gobjinst_DispatchAnimationIntervalEvents((char *)rootMotionActor, animationChannel, restartPosition, animationChannel->time);
+        Polytrak2_SampleVectorTrack(animationChannel, 0, restartPosition, &startRootPosition);
+        startRootAngle = wrapAngle(animationChannel, restartPosition);
         animationChannel->active = 1;
     }
     Polytrak2_SampleVectorTrack(animationChannel, 0, animationChannel->time, &endRootPosition);

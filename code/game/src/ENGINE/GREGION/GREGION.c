@@ -20,7 +20,7 @@ static inline CVector3 *region_vertex(Node75 *polygon, s32 index) {
 }
 
 /* 8027451C_2.CPP */
-/* Returns the rotation quaternion that tilts the up axis onto a polygon's unit normal (recomputed from its edges into g_regionCachedEdgeCross and normalised into g_regionCachedUnitNormal whenever the polygon differs from the last one, straight up for no polygon), recording the half-angle sine in g_turretAimSine and giving the identity when the normal is vertical. Adapted from Region_GetCachedUpQuatDe with the cached polygon normal of Region_TestPolygonSlopeFlag replacing Graphu64_GetCachedSurfaceNormal and the default normals written through their separate cells. */
+/* Returns the rotation quaternion that tilts the up axis onto a polygon's unit normal (recomputed from its edges into g_regionCachedEdgeCross and normalised into g_regionCachedUnitNormal whenever the polygon differs from the last one, straight up for no polygon), recording the half-angle sine in g_turretAimSine and giving the identity when the normal is vertical. Adapted from Region_GetCachedUpQuatDe with the cached polygon normal of Region_TestPolygonSlopeFlag replacing Graphu64_GetCachedSurfaceNormal. */
 
 extern struct Node75 *g_regionCachedEdgePolygon;
 
@@ -57,15 +57,11 @@ CQuatern *Region_GetPolygonUpQuat(CQuatern *out, Node75 *polygon) {
     f32 scale;
 
     if (polygon == 0) {
-        *(s32 *)&g_regionCachedUnitNormal = 0;
-        g_regionNormalDefaultUpZ = 0;
-        g_regionNormalDefaultUpY = 1.0f;
+        g_regionCachedUnitNormal.x = 0.0f;
+        g_regionCachedUnitNormal.y = 1.0f;
+        g_regionCachedUnitNormal.z = 0.0f;
     } else if (polygon != g_regionCachedNormalPolygon) {
-        if (polygon == 0) {
-            *(s32 *)&g_regionCachedEdgeCross = 0;
-            g_regionEdgeDefaultUpZ = 0;
-            g_regionEdgeDefaultUpY = 1.0f;
-        } else if (polygon != g_regionCachedEdgePolygon) {
+        if (polygon != g_regionCachedEdgePolygon) {
             edge(&edge0, (CVector3 *)polygon->cur, (CVector3 *)polygon->prev);
 #line 64
             edge(&edge1, (CVector3 *)polygon->next, (CVector3 *)polygon->cur);
@@ -159,11 +155,7 @@ s32 Region_TestPolygonSlopeFlag(Node75 *polygon) {
     up.y = g_regionUpQuaternionHalfAngleScale[1];
     up.z = 0.0f;
     if (polygon != g_regionCachedNormalPolygon) {
-        if (polygon == 0) {
-            *(s32 *)&g_regionCachedEdgeCross = 0;
-            g_regionEdgeDefaultUpY = g_regionUpQuaternionHalfAngleScale[1];
-            g_regionEdgeDefaultUpZ = 0;
-        } else if (polygon != g_regionCachedEdgePolygon) {
+        if (polygon != g_regionCachedEdgePolygon) {
             edge(&edge0, (CVector3 *)polygon->cur, (CVector3 *)polygon->prev);
 #line 160
             edge(&edge1, (CVector3 *)polygon->next, (CVector3 *)polygon->cur);

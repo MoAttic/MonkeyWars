@@ -45,7 +45,6 @@ float g_respawnPlayerInitialFade = 1.0f;
 float g_respawnPlayerInitialBob = 60.0f;
 unsigned int g_gameLoopFrameCount;
 short g_playerStateDialogGroups[8];
-char g_roundStartModeSpecificDialogTable[1], g_playerMenuDialogTable[1], g_roundStartDefaultDialogTable[1];
 
 static struct GameplayCamera s_view;
 static bool s_press, s_enter, s_skip;
@@ -139,14 +138,6 @@ void Barrel_StopActorLoopingSound(LevelActor *actor, s32 *state)
     (void)state;
 }
 void Animpool_ReleaseSceneEffect(LevelActor *actor) { (void)actor; }
-void Menu_OpenDialog(void *owner, void *table, intptr_t player, intptr_t controller, intptr_t index)
-{
-    (void)owner;
-    (void)table;
-    (void)player;
-    (void)controller;
-    (void)index;
-}
 
 /** The update handler of the mode on screen. */
 static void count_update(void *session)

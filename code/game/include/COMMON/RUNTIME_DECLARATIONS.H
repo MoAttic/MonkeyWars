@@ -1530,8 +1530,6 @@ extern u8 g_debugLinkModeControl;
 
 extern char g_SelectPromptTextGroupFourCase14Text[];
 
-extern f32 g_actorAimBasisConstants[];
-
 extern void *g_pickupNavigationGoalList;
 
 extern s32 g_team1SelectedNoticesEu[];
@@ -1572,8 +1570,6 @@ extern u32 g_displayListCapacityUs;
 
 extern void *g_team3SelectedNotice;
 
-extern f32 g_regionNormalDefaultUpY;
-
 extern char g_SelectPromptTextGroupThreeCase14Text[];
 
 extern void *g_writeDestinationColor;
@@ -1594,8 +1590,6 @@ extern const float g_sequenceFallbackOscillatorValue;
 extern char g_SelectPromptTextGroupFiveCase15Text[];
 
 extern int g_artsendTextureResetWordTwo;
-
-extern s32 g_regionEdgeDefaultUpZ;
 
 extern s32 g_expansionMemoryIntroEnabled;
 
@@ -1724,8 +1718,6 @@ extern s32 g_initialMatchStartPending;
 extern char g_SelectPromptTextGroupTwoCase10Text[];
 
 extern WidgetEventHandler g_overlaySlotEventHandlersEuX;
-
-extern s32 g_regionNormalDefaultUpZ;
 
 extern f32 g_frameHeapHighAllocationStatLowerLimit[2];
 
@@ -2044,8 +2036,6 @@ extern char g_SelectPromptTextGroupOneCase6Text[];
 extern void *g_matchResult5002PlayedTextEu[];
 
 extern float g_geometryInitialScale;
-
-extern f32 g_regionEdgeDefaultUpY;
 
 extern char g_pagerExpansionDataSize[];
 

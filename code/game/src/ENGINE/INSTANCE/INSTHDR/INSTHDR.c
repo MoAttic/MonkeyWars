@@ -42,7 +42,7 @@ static inline s32 is_held(char *obj) {
 }
 
 /* Plays a sound effect for an actor at a position: snaps the position to the nearest registered emitter
- * in g_navigationGraph when there is one, draws a random direction and (except for sound 0xBD7) scales it to a
+ * in g_navigationGraph when there is one, normalizes a zero direction and (except for sound 0xBD7) scales it to a
  * velocity of 409.6, then starts the sound through SpawnModelEffect on g_modelEffectPool with the actor's id and
  * the given volume. */
 
@@ -134,7 +134,6 @@ identity:
 }
 
 void Insthdr_PlayActorGraphSound(void *actor, CVector3 pos, s32 sound, f32 volume) {
-    CVector3 up;
     CVector3 dir;
     CVector3 velocity;
     CVector3 at;
@@ -148,10 +147,7 @@ void Insthdr_PlayActorGraphSound(void *actor, CVector3 pos, s32 sound, f32 volum
     if (emitter != 0) {
         at = *emitter;
     }
-    up.x = 0.0f;
-    up.y = g_actorAimBasisConstants[1];
-    up.z = 0.0f;
-    dir.x = dir.y = dir.z = up.x;
+    dir.x = dir.y = dir.z = 0.0f;
     Graphu64_NormalizeVec3(&dir);
     velocity.x = 0.0f;
     velocity.y = 0.0f;

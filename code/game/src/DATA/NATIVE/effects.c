@@ -78,8 +78,6 @@ void * g_modelBatchResources[256];
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 struct QueuedModelInstance g_modelInstanceQueue[32];
 CVector3 g_cachedSurfaceNormal;
-f32 g_regionNormalDefaultUpY;
-s32 g_regionNormalDefaultUpZ;
 f32 g_particleYawMatrixScratch[16];
 float g_loadingViewMatricesUsRev1[172];
 s32 g_creditsCurrentLine;

@@ -61,7 +61,7 @@ static void settle(void) {
  * Presses one menu input.
  * @param input The input.
  */
-static void press(MwuiInput input) { Test_Check(UI_ScreenInput(input, 0.0f, 0.0f) == MOTECH_OK, "the menu takes the input"); }
+static void press(MwuiInput input) { Test_Check(UI_ScreenInput(input, 0, 0.0f, 0.0f) == MOTECH_OK, "the menu takes the input"); }
 
 /**
  * Checks the page on top and the row the cursor stands on.

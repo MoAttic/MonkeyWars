@@ -249,6 +249,19 @@ bool UI_SceneSettled(int layer);
 bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out);
 
 /**
+ * Applies one direction, accept or back of a seat that has its own cursor to the topmost scene.
+ * @behavior Steps from focus over the rows of every seat and the rows of this one, and leaves the focus of the layer alone. The
+ *           screen keeps the cursor of the seat, so the answer names where it goes.
+ * @param input a direction, accept or back
+ * @param seat the zero based seat, which the action carries
+ * @param focus the row the cursor of the seat stands on
+ * @param out receives the action
+ * @return false when no scene is up or its tree does not solve. A scene that closes, holds or waits for a queued change
+ *         answers true with no action.
+ */
+bool UI_SceneSeatInput(MwuiInput input, int seat, int focus, MwuiAction *out);
+
+/**
  * The same input with the pointer as fractions of the window.
  * @behavior Scales the fractions by the target of the last emit.
  * @invariant The scene takes the input at its full size even while it opens.

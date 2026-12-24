@@ -5,7 +5,7 @@
  * The console cvar in_touch (0 on every platform, never a row of an Options page) switches the bridge. While it is 1,
  * the fingers feed motech_touch_step over the layout of the window and the events it writes become seat 1 events in the
  * ring of in_sdl.c: the move stick is the left stick axes, the look finger is raw motion, and the four touch buttons are
- * the south, east, west and north pad buttons of seat 1 and of the shared menu owner. While it is 0 every finger is
+ * the south, east, west and north pad buttons of seat 1 and of its menu actions. While it is 0 every finger is
  * ignored, and a finger set that was held when it went back to 0 is released at the next finger event.
  */
 #ifndef IN_TOUCH_H

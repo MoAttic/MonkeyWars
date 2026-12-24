@@ -41,6 +41,7 @@ typedef struct {
     int id;
     int delta;
     float level; /* MWUI_ACT_LEVEL only, else 0 */
+    int seat;    /* the zero based seat the input came from, 0 for the keyboard and the pointer */
 } MwuiAction;
 
 typedef struct {

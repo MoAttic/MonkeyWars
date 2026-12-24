@@ -168,7 +168,7 @@ static const MwuiNode k_character_straps[] = {
 
 /**
  * Builds the portrait grid: its empty cells, a portrait for every character the player may choose, the question mark and
- * the cursor of each seat.
+ * the cursor of each seat, on its character or on the question mark.
  * @param state The select state.
  * @return The page.
  */
@@ -196,10 +196,10 @@ static MwuiNode build_grid(const UI_SelectState *state) {
     for (int i = UI_SELECT_PLAYERS - 1; i >= 0; i--) {
         const UI_SelectSeat *seat = &state->seat[i];
         if (seat->seated && seat->cell >= 0 && seat->cell < UI_SELECT_ROSTER) {
-            add(&page, picture(cursors[i],
-                               (MwuiCells){GRID_X + k_roster[seat->cell].x - 2, GRID_Y + k_roster[seat->cell].y - 2, GRID_CELL_W,
-                                           GRID_CELL_H},
-                               0));
+            const bool asks = state->cursor[i] == UI_SELECT_ID_CHARACTER_RANDOM;
+            const float x = asks ? random.x : GRID_X + k_roster[seat->cell].x;
+            const float y = asks ? random.y : GRID_Y + k_roster[seat->cell].y;
+            add(&page, picture(cursors[i], (MwuiCells){x - 2, y - 2, GRID_CELL_W, GRID_CELL_H}, 0));
         }
     }
     return page_of(&page);
@@ -232,9 +232,24 @@ static MwuiNode build_seats(const UI_SelectState *state) {
 }
 
 /**
- * Builds character select. The cursor stands on the character of the player who chooses.
+ * Finds the row the cursor of a player stands on. A player who confirmed keeps a cursor, which only takes the confirm back.
  * @param state The select state.
- * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
+ * @param seat The player.
+ * @return The row, or 0 for a player who has no seat.
+ */
+static int character_focus(void *state, int seat) {
+    const UI_SelectState *select = state;
+    if (seat < 0 || seat >= UI_SELECT_PLAYERS || !select->seat[seat].seated) {
+        return UI_SELECT_ID_NONE;
+    }
+    return select->cursor[seat] != UI_SELECT_ID_NONE ? select->cursor[seat]
+                                                     : UI_SELECT_ID_CHARACTER_CELL + select->seat[seat].cell;
+}
+
+/**
+ * Builds character select. The pointer shares the cursor of the first player.
+ * @param state The select state.
+ * @param focus_id Receives the row under the cursor of the first player.
  * @return The root.
  */
 static const MwuiNode *select_build_character(void *state, int *focus_id) {
@@ -242,10 +257,7 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     static MwuiNode root;
     UI_SelectState *select = state;
     G_SelectSnapshot(UI_SELECT_OWNER_CHARACTER, select);
-    if (*focus_id != UI_SELECT_ID_CHARACTER_RANDOM && *focus_id != UI_SELECT_ID_CHARACTER_COSTUME) {
-        const int seat = select->player >= 0 && select->player < UI_SELECT_PLAYERS ? select->player : 0;
-        *focus_id = UI_SELECT_ID_CHARACTER_CELL + select->seat[seat].cell;
-    }
+    *focus_id = character_focus(select, 0);
     pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_glass)};
     pages[1] = build_grid(select);
     pages[2] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_consoles)};
@@ -296,8 +308,8 @@ static const MwuiNode k_equip_straps[] = {
 };
 
 /**
- * Builds the bays and the racks of the seats: the badge of the item in each column and OK in the last slot. Only the rack of
- * the player whose turn it is takes the cursor.
+ * Builds the bays and the racks of the seats: the badge of the item in each column and OK in the last slot. The rack of a
+ * player who chooses takes the cursor of that player alone.
  * @param state The select state.
  * @return The page.
  */
@@ -306,7 +318,6 @@ static MwuiNode build_racks(const UI_SelectState *state) {
     page.count = 0;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
         const UI_SelectLoadout *loadout = &state->loadout[i];
-        const bool turn = loadout->choosing && i == state->player;
         add_bay(&page, i, loadout->seated, UI_SELECT_ID_EQUIP_VIEW);
         for (int slot = 0; slot < RACK_SLOTS; slot++) {
             const bool ok = slot == UI_SELECT_EQUIP_COLUMNS;
@@ -322,10 +333,9 @@ static MwuiNode build_racks(const UI_SelectState *state) {
             const MwuiCells at = badge_cells(i, slot);
             add(&page, (MwuiNode){.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .cells = at});
             add(&page, picture(key, at, slot == loadout->column || !loadout->choosing ? BADGE_ALPHA_CHOSEN : BADGE_ALPHA_IDLE));
-            if (turn) {
-                add(&page, (MwuiNode){.kind = ok ? MWUI_BUTTON : MWUI_CHOICE,
-                                      .id = ok ? UI_SELECT_ID_EQUIP_CONFIRM : UI_SELECT_ID_EQUIP_CHOICE + slot, .bare = 1,
-                                      .cells = slot_cells(i, slot)});
+            if (loadout->choosing) {
+                add(&page, (MwuiNode){.kind = ok ? MWUI_BUTTON : MWUI_CHOICE, .id = UI_SelectEquipRow(i, slot), .bare = 1,
+                                      .seat = i + 1, .cells = slot_cells(i, slot)});
             }
         }
     }
@@ -361,9 +371,24 @@ static MwuiNode build_items(const UI_SelectState *state) {
 }
 
 /**
- * Builds equipment select. The cursor stands on the column of the player whose turn it is.
+ * Finds the slot the cursor of a player stands on. A player who confirmed keeps a cursor, which only takes the confirm back.
  * @param state The select state.
- * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
+ * @param seat The player.
+ * @return The row, or 0 for a player who has no seat.
+ */
+static int equipment_focus(void *state, int seat) {
+    const UI_SelectState *select = state;
+    if (seat < 0 || seat >= UI_SELECT_PLAYERS || !select->loadout[seat].seated) {
+        return UI_SELECT_ID_NONE;
+    }
+    const UI_SelectLoadout *loadout = &select->loadout[seat];
+    return UI_SelectEquipRow(seat, loadout->fixed ? UI_SELECT_EQUIP_COLUMNS : loadout->column);
+}
+
+/**
+ * Builds equipment select. The pointer shares the cursor of the first player.
+ * @param state The select state.
+ * @param focus_id Receives the row under the cursor of the first player.
  * @return The root.
  */
 static const MwuiNode *select_build_equipment(void *state, int *focus_id) {
@@ -371,11 +396,7 @@ static const MwuiNode *select_build_equipment(void *state, int *focus_id) {
     static MwuiNode root;
     UI_SelectState *select = state;
     G_SelectSnapshot(UI_SELECT_OWNER_EQUIPMENT, select);
-    if (select->player >= 0 && select->player < UI_SELECT_PLAYERS) {
-        const UI_SelectLoadout *loadout = &select->loadout[select->player];
-        *focus_id = loadout->fixed || loadout->column >= UI_SELECT_EQUIP_COLUMNS ? UI_SELECT_ID_EQUIP_CONFIRM
-                                                                                 : UI_SELECT_ID_EQUIP_CHOICE + loadout->column;
-    }
+    *focus_id = equipment_focus(select, 0);
     pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_glass)};
     pages[1] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_consoles)};
     pages[2] = build_racks(select);
@@ -488,16 +509,19 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
  * @param owner Screen owner.
  * @param name Screen name.
  * @param build Tree builder.
+ * @param seat_focus Finds the cursor of each player, or nullptr for a screen with one cursor.
  * @return MOTECH_OK or the registry refusal.
  */
-static int select_register(int owner, const char *name, const MwuiNode *(*build)(void *, int *)) {
+static int select_register(int owner, const char *name, const MwuiNode *(*build)(void *, int *),
+                           int (*seat_focus)(void *, int)) {
     const UI_ScreenDef def = {.owner = owner,
                               .backdrop = UI_BACKDROP_ROCK,
                               .layer = UI_LAYER_MENU,
                               .name = name,
                               .build = build,
                               .text = select_text,
-                              .state = &s_state};
+                              .state = &s_state,
+                              .seat_focus = seat_focus};
     char why[96];
     int status = UI_ScreenCheck(&def, why, sizeof(why));
     if (status != MOTECH_OK) {
@@ -513,7 +537,7 @@ static int select_register(int owner, const char *name, const MwuiNode *(*build)
 
 /** Registers character select, equipment select and join options. */
 void UI_ScreensSelect(void) {
-    (void)select_register(UI_SELECT_OWNER_CHARACTER, "Character select", select_build_character);
-    (void)select_register(UI_SELECT_OWNER_EQUIPMENT, "Equipment and weapon select", select_build_equipment);
-    (void)select_register(UI_SELECT_OWNER_JOIN, "Bot configuration", select_build_join);
+    (void)select_register(UI_SELECT_OWNER_CHARACTER, "Character select", select_build_character, character_focus);
+    (void)select_register(UI_SELECT_OWNER_EQUIPMENT, "Equipment and weapon select", select_build_equipment, equipment_focus);
+    (void)select_register(UI_SELECT_OWNER_JOIN, "Bot configuration", select_build_join, nullptr);
 }

@@ -94,8 +94,8 @@ static void emit_button(uint32_t device, uint32_t code, bool down)
 }
 
 /**
- * Queues the events of one gamepad button, for its player and for the shared menu owner. The player keeps the physical
- * button. The menu owner gets the button the confirm layout of the seat gives the same meaning, so a seat that confirms
+ * Queues the events of one gamepad button, for its player and for the menu actions of its seat. The player keeps the
+ * physical button. The menu gets the button the confirm layout of the seat gives the same meaning, so a seat that confirms
  * on east presses the menu confirm bind with its east button.
  * @param player Zero based player.
  * @param index Pad key number.
@@ -106,7 +106,7 @@ static void emit_pad(int player, int index, bool down)
     if (down)
         IN_SeatInputPad(player);
     emit_button(MOTECH_DEVICE_GAMEPAD, IN_CODE_PAD(player, index), down);
-    emit_button(MOTECH_DEVICE_GAMEPAD, IN_CODE_PAD(IN_PAD_MENU_OWNER, IN_SeatMenuIndex(IN_SeatLayout(player), index)), down);
+    emit_button(MOTECH_DEVICE_GAMEPAD, IN_CODE_PAD(IN_PAD_MENU_SEAT + player, IN_SeatMenuIndex(IN_SeatLayout(player), index)), down);
 }
 
 /**
@@ -197,7 +197,7 @@ static void close_pad(int slot)
 {
     for (size_t i = 0; i < held_count;) {
         const uint32_t owner = (held[i].code >> 8) & 0xFFu;
-        if (held[i].device == MOTECH_DEVICE_GAMEPAD && (owner == (uint32_t)slot || owner == IN_PAD_MENU_OWNER))
+        if (held[i].device == MOTECH_DEVICE_GAMEPAD && (owner == (uint32_t)slot || owner == (uint32_t)(IN_PAD_MENU_SEAT + slot)))
             emit_button(MOTECH_DEVICE_GAMEPAD, held[i].code, false);
         else
             ++i;

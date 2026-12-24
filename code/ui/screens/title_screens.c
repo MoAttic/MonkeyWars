@@ -313,19 +313,19 @@ static void title_register(const UI_ScreenDef *def) {
 void UI_ScreensTitle(void) {
     static const UI_ScreenDef defs[] = {
         {TITLE_OWNER_BOOT, UI_BACKDROP_BLACK, UI_LAYER_MENU, "Boot and legal", legal_notice, title_words, title_level,
-         NULL},
+         NULL, NULL},
         {TITLE_OWNER_BACKDROP, UI_BACKDROP_TITLE, UI_LAYER_HUD, "Title backdrop", logo_screen, title_words,
-         title_level, NULL},
-        {TITLE_OWNER_MAIN, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Main menu", menu_layout, title_words, title_level, NULL},
+         title_level, NULL, NULL},
+        {TITLE_OWNER_MAIN, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Main menu", menu_layout, title_words, title_level, NULL, NULL},
         {TITLE_OWNER_SCROLL, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Scrolling choice", choose_list, title_words,
-         title_level, NULL},
+         title_level, NULL, NULL},
         {TITLE_OWNER_PRESS, UI_BACKDROP_TITLE, UI_LAYER_MENU, "Press any button", prompt_lines, title_words,
-         title_level, NULL},
-        {TITLE_OWNER_SIX, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Six choice", pak_menu, title_words, title_level, NULL},
+         title_level, NULL, NULL},
+        {TITLE_OWNER_SIX, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Six choice", pak_menu, title_words, title_level, NULL, NULL},
         {TITLE_OWNER_PAIR, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Paired choices", confirm_box, title_words, title_level,
-         NULL},
+         NULL, NULL},
         {TITLE_OWNER_MATCH_WIPE, UI_BACKDROP_CLEAR, UI_LAYER_COVER, "Match start wipe", match_wipe, title_words,
-         title_level, NULL},
+         title_level, NULL, NULL},
     };
     for (size_t i = 0; i < sizeof defs / sizeof defs[0]; ++i) {
         title_register(&defs[i]);

@@ -18,7 +18,7 @@ static constexpr int JOIN_REQUEST_COUNT = 3;
  * @return Request index, or -1 when the select state names no request.
  */
 static int join_edit_row(void) {
-    const int row = UI_SelectStateGet()->player;
+    const int row = UI_SelectStateGet()->bot;
 
     return row >= 0 && row < JOIN_REQUEST_COUNT ? row : -1;
 }

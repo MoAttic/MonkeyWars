@@ -125,6 +125,19 @@ const char *IN_KeymapName(size_t index)
     return ready && index < NAME_COUNT ? names[index] : nullptr;
 }
 
+/** The pad keys bound to each menu action, one bit for each pad key number. Every pad reads them for its own seat. */
+static uint32_t menu_pad_keys[IN_MENU_COUNT];
+
+/**
+ * Gives the pad keys bound to a menu action.
+ * @param target An IN_MenuTarget value.
+ * @return One bit for each pad key number, 0 for a target out of range.
+ */
+uint32_t IN_KeymapMenuPadKeys(int target)
+{
+    return target >= 0 && target < IN_MENU_COUNT ? menu_pad_keys[target] : 0u;
+}
+
 /**
  * Binds the source of one key to one parsed statement on the map.
  * @param map The map to bind on.
@@ -138,10 +151,13 @@ static int bind_statement(MoTechInputMap *map, const IN_MapIds *ids, MoTechInput
 {
     const bool pad = source.device == MOTECH_DEVICE_GAMEPAD;
     if (player == IN_PLAYER_MENU) {
-        MoTechInputSource each = source;
-        if (pad)
-            each.code = IN_CODE_PAD(IN_PAD_MENU_OWNER, source.code);
-        const int status = motech_input_bind_action(map, ids->menu[target], each);
+        if (pad) {
+            if (source.code >= IN_PAD_BUTTONS + IN_PAD_HALF_AXES)
+                return MOTECH_ERR_INVALID;
+            menu_pad_keys[target] |= 1u << source.code;
+            return MOTECH_OK;
+        }
+        const int status = motech_input_bind_action(map, ids->menu[target], source);
         return status < 0 && status != MOTECH_ERR_EXISTS ? status : MOTECH_OK;
     }
     if (player == IN_PLAYER_ANY && !pad)
@@ -244,8 +260,10 @@ static void clear_all(MoTechInputMap *map, const IN_MapIds *ids)
         for (int axis = 0; axis < IN_AXIS_KIND_COUNT; ++axis)
             motech_input_clear_axis(map, ids->axis[player][axis]);
     }
-    for (int menu = 0; menu < IN_MENU_COUNT; ++menu)
+    for (int menu = 0; menu < IN_MENU_COUNT; ++menu) {
         motech_input_clear_action(map, ids->menu[menu]);
+        menu_pad_keys[menu] = 0;
+    }
     for (int wheel = 0; wheel < IN_WHEEL_COUNT; ++wheel)
         motech_input_clear_action(map, ids->wheel[wheel]);
     motech_input_clear_axis(map, ids->mouse_x);

@@ -1316,40 +1316,32 @@ static void game_tick(void *self, double fixed_dt) {
         fprintf(stderr, "tick: the menus were refused: %s\n", motech_status_name(status));
 }
 
-/** The menu actions of the Input plugin and the menu input each one sends. */
-static const struct {
-    const char *name;
-    MwuiInput input;
-} menu_pad[] = {
-    {"menu_up", MWUI_IN_UP},       {"menu_down", MWUI_IN_DOWN},     {"menu_left", MWUI_IN_LEFT},
-    {"menu_right", MWUI_IN_RIGHT}, {"menu_confirm", MWUI_IN_ACCEPT}, {"menu_back", MWUI_IN_BACK},
+/** The menu input each menu action of the Input plugin sends. */
+static const MwuiInput menu_inputs[IN_MENU_COUNT] = {
+    [IN_MENU_UP] = MWUI_IN_UP,       [IN_MENU_DOWN] = MWUI_IN_DOWN,      [IN_MENU_LEFT] = MWUI_IN_LEFT,
+    [IN_MENU_RIGHT] = MWUI_IN_RIGHT, [IN_MENU_CONFIRM] = MWUI_IN_ACCEPT, [IN_MENU_BACK] = MWUI_IN_BACK,
 };
-enum { MENU_PAD_COUNT = sizeof menu_pad / sizeof menu_pad[0] };
-static bool menu_fired[MENU_PAD_COUNT];
-/* The scenario runner's scripted pad presses the game actions of player one. Each stands in for the menu action of the
- * same row above while a scripted pad is present. */
-static const char *const scripted_pad_actions[MENU_PAD_COUNT] = {"p1_dup", "p1_ddown", "p1_dleft", "p1_dright", "p1_a", "p1_b"};
+static bool menu_fired[IN_PLAYERS][IN_MENU_COUNT];
 
 /**
- * Sends one input to the open menu screen and names a refusal on stderr.
+ * Sends one input of a seat to the open menu screen and names a refusal on stderr.
  *
  * @param input The menu input.
- * @param x Pointer x as a fraction of the window.
- * @param y Pointer y as a fraction of the window.
+ * @param seat Zero based seat the input comes from.
  */
-static void menu_send(MwuiInput input, float x, float y) {
-    const int status = UI_ScreenInput(input, x, y);
+static void menu_send(MwuiInput input, int seat) {
+    const int status = UI_ScreenInput(input, seat, 0.0f, 0.0f);
     if (status != MOTECH_OK)
-        fprintf(stderr, "input: the menu refused input %d: %s\n", (int)input, motech_status_name(status));
+        (void)fprintf(stderr, "input: the menu refused input %d of player %d: %s\n", (int)input, seat + 1, motech_status_name(status));
 }
 
 /**
  * Drains menu actions, pointer events, and any-button presses recorded by IN_Plugin before MoTech config bindings
- * consume them, routing them to the active UI screen once per tick when the console is closed.
+ * consume them, routing them to the active UI screen once per tick when the console is closed. Each input keeps the seat it
+ * came from.
  */
 static void menu_poll_inputs(void) {
     MoTechConsole *con = engine ? motech_engine_console(engine) : nullptr;
-    const MoTechInputMap *map = IN_Map();
     /* The first tick a menu takes input after one that did not: the inputs latched while it was closed are dropped, and
      * every action held or pressed on that tick is latched until it is released. */
     static bool menu_was_taking_input;
@@ -1361,19 +1353,12 @@ static void menu_poll_inputs(void) {
         IN_PadClearPending();
     if (!taking_input || opening) {
         IN_ClearMenuInputs();
-        for (int i = 0; map && i < MENU_PAD_COUNT; ++i) {
-            const int action = motech_input_find_action(map, menu_pad[i].name);
-            const int scripted = IN_ScriptPresent(0) ? motech_input_find_action(map, scripted_pad_actions[i]) : -1;
-            const bool down = (action >= 0 && motech_input_action_down(map, action)) ||
-                              (scripted >= 0 && motech_input_action_down(map, scripted));
-            const bool edge = (action >= 0 && motech_input_action_pressed(map, action)) ||
-                              (scripted >= 0 && motech_input_action_pressed(map, scripted));
-            sys_menu_hold(&menu_fired[i], down, edge);
-        }
+        for (int seat = 0; seat < IN_PLAYERS; ++seat)
+            for (int i = 0; i < IN_MENU_COUNT; ++i)
+                sys_menu_hold(&menu_fired[seat][i], IN_MenuDown(seat, i), false);
         return;
     }
 
-    const uint32_t latched_edges = IN_ConsumeMenuEdges();
     const bool any_button = IN_ConsumeAnyButtonPress();
 
     /* Every pointer event of the tick goes through the one pointer grammar of the menus, each serial once. */
@@ -1399,28 +1384,23 @@ static void menu_poll_inputs(void) {
 
     const bool on_press_any = (UI_ScreenTop(UI_LAYER_MENU) == 24);
     bool accept_sent = pointer_sent && !on_press_any;
-    for (int i = 0; map && i < MENU_PAD_COUNT; ++i) {
-        const int action = motech_input_find_action(map, menu_pad[i].name);
-        if (action < 0)
-            continue;
-        const int scripted = IN_ScriptPresent(0) ? motech_input_find_action(map, scripted_pad_actions[i]) : -1;
-        const bool down = motech_input_action_down(map, action) || (scripted >= 0 && motech_input_action_down(map, scripted));
-        const bool edge = ((latched_edges & (1u << (unsigned)i)) != 0u) ||
-                          motech_input_action_pressed(map, action) ||
-                          (scripted >= 0 && motech_input_action_pressed(map, scripted));
-        if (sys_menu_fire(&menu_fired[i], down, edge)) {
-            /* Left click also binds +menu_confirm; avoid firing accept twice on the same click outside Press Any Button. */
-            if (pointer_sent && !on_press_any && menu_pad[i].input == MWUI_IN_ACCEPT)
+    for (int seat = 0; seat < IN_PLAYERS; ++seat) {
+        const uint32_t edges = IN_ConsumeMenuEdges(seat);
+        for (int i = 0; i < IN_MENU_COUNT; ++i) {
+            if (!sys_menu_fire(&menu_fired[seat][i], IN_MenuDown(seat, i), (edges & (1u << (unsigned)i)) != 0u))
                 continue;
-            menu_send(menu_pad[i].input, 0.0f, 0.0f);
-            if (menu_pad[i].input == MWUI_IN_ACCEPT)
-                accept_sent = true;
+            /* Left click also binds +menu_confirm of the first seat; avoid firing accept twice on the same click outside
+             * Press Any Button. */
+            if (seat == 0 && pointer_sent && !on_press_any && i == IN_MENU_CONFIRM)
+                continue;
+            menu_send(menu_inputs[i], seat);
+            accept_sent = accept_sent || i == IN_MENU_CONFIRM;
         }
     }
 
     /* On Press Any Button (owner 24), any keyboard, mouse click anywhere, or gamepad button press advances the prompt. */
     if (any_button && !accept_sent && on_press_any)
-        menu_send(MWUI_IN_ACCEPT, 0.0f, 0.0f);
+        menu_send(MWUI_IN_ACCEPT, 0);
 }
 
 /**

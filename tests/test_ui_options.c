@@ -116,7 +116,7 @@ static void holds(MoTechCvarRegistry *cvars, const char *name, const char *want)
  * @return The status of the action.
  */
 static int turn(int owner, int id, int delta) {
-    return G_MenuOptionsAction(owner, &(MwuiAction){MWUI_ACT_ADJUST, id, delta, 0});
+    return G_MenuOptionsAction(owner, &(MwuiAction){MWUI_ACT_ADJUST, id, delta, 0, 0});
 }
 
 /**
@@ -256,7 +256,7 @@ static void check_cheats_page(void) {
     s_locked = 0;
 
     row_named(20032, "CREDITS", &id);
-    Test_Check(G_MenuOptionsAction(20032, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(20032, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK &&
                    s_opened == OPT_PAGE_CREDITS,
                "CREDITS opens the credits");
     focus = 0;
@@ -369,21 +369,21 @@ int main(void) {
     /* A toggle turns and wraps. */
     const OptRow *vsync = row_named(20002, "VSYNC:", &id);
     Test_Check(vsync && Options_RowValue(vsync, text, sizeof text) == MOTECH_OK && !strcmp(text, "ON"), "vsync starts on");
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0}) == MOTECH_OK, "accept turns vsync");
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK, "accept turns vsync");
     Test_Check(!strcmp(motech_cvar_find(cvars, SYS_CVAR_VSYNC)->string, "0"), "vsync is off");
     Test_Check(s_refreshed == 1, "a turned row refreshes its page once");
 
     /* A range clamps at its end and formats percent when marked. */
     const OptRow *scale = row_named(20002, "RENDER SCALE:", &id);
     for (int i = 0; i < 40; ++i)
-        Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0}) == MOTECH_OK, "a range turns");
+        Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK, "a range turns");
     Test_Check(!strcmp(motech_cvar_find(cvars, SYS_CVAR_RENDER_SCALE)->string, "200"), "render scale clamps at 200");
     Test_Check(Options_RowValue(scale, text, sizeof text) == MOTECH_OK && !strcmp(text, "200%"),
                "render scale displays a percent sign");
     Test_Check(Options_RowLevel(scale) == 1.0f, "the slider level is full");
 
     /* Switch to GRAPHICS tab and check brightness, anti-aliasing and r_smp. */
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, OPT_TAB_ID, 1, 0}) == MOTECH_OK,
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, OPT_TAB_ID, 1, 0, 0}) == MOTECH_OK,
                "video tab switches to GRAPHICS");
     focus = OPT_TAB_ID;
     vid_tree = Options_PageBuild(video, &focus);
@@ -395,7 +395,7 @@ int main(void) {
     const OptRow *msaa = row_named(20002, "ANTI-ALIASING:", &id);
     Test_Check(msaa && Options_RowValue(msaa, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF"),
                "anti-aliasing starts OFF");
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
                    Options_RowValue(msaa, text, sizeof text) == MOTECH_OK && !strcmp(text, "2X") &&
                    !strcmp(motech_cvar_find(cvars, "r_msaa")->string, "2"),
                "anti-aliasing steps to 2X");
@@ -406,16 +406,16 @@ int main(void) {
                    Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF") &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "0"),
                "fog starts OFF with r_fog 0");
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
                    Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "ON") &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "1"),
                "fog steps to ON");
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
                    Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "VOLUMETRIC") &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "2"),
                "fog steps to VOLUMETRIC");
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0}) == MOTECH_OK &&
-                   G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK &&
+                   G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "0"),
                "fog steps back to OFF");
 
@@ -428,7 +428,7 @@ int main(void) {
     Test_Check(detail && models && !strcmp(detail->cvar, "g_weaponModels") && !strcmp(models->cvar, "g_weaponModels"),
                "both weapon rows turn g_weaponModels");
     for (int i = 0; i < 3; ++i) {
-        Test_Check(i == 0 || G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0}) == MOTECH_OK,
+        Test_Check(i == 0 || G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK,
                    "weapon detail steps");
         Test_Check(!strcmp(motech_cvar_find(cvars, "g_weaponModels")->string, weapon_values[i]),
                    "weapon detail counts 0, 1, 2");
@@ -446,7 +446,7 @@ int main(void) {
                    !strcmp(Options_RowCaption(&video->rows[id - 2]), "ENHANCED OPTIONS"),
                "r_smp sits under the Enhanced Options label");
     Test_Check(!strcmp(motech_cvar_find(cvars, "r_smp")->string, "0"), "r_smp defaults to 0");
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK &&
                    !strcmp(motech_cvar_find(cvars, "r_smp")->string, "1"),
                "r_smp turns on");
     for (int p = 0; p < Options_PageCount(); ++p)
@@ -462,10 +462,10 @@ int main(void) {
 
     /* Sound Options links to Audio Output (20034). */
     row_named(20028, "AUDIO OUTPUT >", &id);
-    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0}) == MOTECH_OK && s_opened == 20034,
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK && s_opened == 20034,
                "sound opens audio output");
     const OptRow *spatial = row_named(20034, "SPATIAL AUDIO:", &id);
-    Test_Check(spatial && G_MenuOptionsAction(20034, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0}) == MOTECH_OK &&
+    Test_Check(spatial && G_MenuOptionsAction(20034, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
                    !strcmp(motech_cvar_find(cvars, SYS_CVAR_AUDIO_SPATIAL)->string, "hrtf"),
                "spatial audio moves to hrtf");
     const OptRow *blood = row_named(4, "BLOOD COLOR:", &id);
@@ -474,35 +474,35 @@ int main(void) {
 
     /* Cheats go through the hooks, links open their screen, back closes through a save. */
     row_named(28, "UNLIMITED AMMO:", &id);
-    Test_Check(G_MenuOptionsAction(28, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0}) == MOTECH_OK && s_cheats[1] == 1,
+    Test_Check(G_MenuOptionsAction(28, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK && s_cheats[1] == 1,
                "a cheat turns on");
     row_named(20001, "VIDEO OPTIONS", &id);
-    Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0}) == MOTECH_OK && s_opened == 20002,
+    Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK && s_opened == 20002,
                "video opens");
-    Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){MWUI_ACT_ACTIVATE, 99, 0, 0}) == MOTECH_ERR_INVALID,
+    Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){MWUI_ACT_ACTIVATE, 99, 0, 0, 0}) == MOTECH_ERR_INVALID,
                "a row that does not exist is refused");
-    Test_Check(G_MenuOptionsAction(7, &(MwuiAction){MWUI_ACT_ACTIVATE, 1, 0, 0}) == MOTECH_ERR_NOT_FOUND,
+    Test_Check(G_MenuOptionsAction(7, &(MwuiAction){MWUI_ACT_ACTIVATE, 1, 0, 0, 0}) == MOTECH_ERR_NOT_FOUND,
                "another owner is not an options screen");
-    Test_Check(G_MenuOptionsAction(7, &(MwuiAction){MWUI_ACT_BACK, 0, 0, 0}) == MOTECH_ERR_NOT_FOUND && s_closed == 0,
+    Test_Check(G_MenuOptionsAction(7, &(MwuiAction){MWUI_ACT_BACK, 0, 0, 0, 0}) == MOTECH_ERR_NOT_FOUND && s_closed == 0,
                "back on another owner closes nothing");
 
     /* Volume rows play the tick cue and move the music through the audio events. */
     row_named(20028, "MUSIC:", &id);
     Test_Check(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.5") == MOTECH_OK, "music volume sets");
-    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0}) == MOTECH_OK && s_cues == 1 && s_tracks == 1,
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK && s_cues == 1 && s_tracks == 1,
                "music turns, ticks and plays the menu track");
     Test_Check(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.1") == MOTECH_OK, "music volume lowers");
-    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0}) == MOTECH_OK && s_fades == 1,
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK && s_fades == 1,
                "music at zero fades out");
 
     /* The same page opens over a paused match: the level is stored and ticks, and the menu track never starts there. */
     s_paused = true;
-    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0}) == MOTECH_OK && s_tracks == 1 &&
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK && s_tracks == 1 &&
                    s_fades == 1 && s_cues == 3 && strcmp(motech_cvar_find(cvars, MOTECH_CVAR_S_MUSICVOLUME)->string, "0"),
                "music over a paused match changes its level and starts no menu track");
     s_paused = false;
     const OptRow *blood_row = row_named(20005, "BLOOD COLOR:", &id);
-    Test_Check(blood_row && G_MenuOptionsAction(20005, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0}) == MOTECH_OK &&
+    Test_Check(blood_row && G_MenuOptionsAction(20005, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
                    s_mirrored == blood_row,
                "a turned row reaches the setting of the running match");
 

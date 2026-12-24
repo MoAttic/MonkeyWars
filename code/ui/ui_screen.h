@@ -30,6 +30,9 @@ typedef struct UI_ScreenDef {
     const char *(*text)(void *state, const char *key);
     float (*level)(void *state, int id);
     void *state;
+    /* A screen where every seat has its own cursor: answers the row the cursor of a zero based seat stands on, 0 for a seat
+     * that takes no part. nullptr for a screen whose one cursor every seat moves. */
+    int (*seat_focus)(void *state, int seat);
 } UI_ScreenDef;
 
 /**
@@ -89,13 +92,15 @@ int UI_ScreenTick(int (*play)(uint32_t cue));
 int UI_ScreenTop(int layer);
 
 /**
- * Routes one pad or pointer input through the active screen and dispatches G_MenuAction.
+ * Routes one pad or pointer input through the active screen and dispatches G_MenuAction. A seat moves its own cursor on a
+ * screen with seat cursors and the one cursor of any other screen.
  * @param input Logical menu input event.
+ * @param seat Zero based seat the input comes from, which the action carries.
  * @param window_x Normalized window X coordinate for pointer events.
  * @param window_y Normalized window Y coordinate for pointer events.
  * @return MOTECH_OK on dispatch or a negative MoTechStatus code.
  */
-int UI_ScreenInput(MwuiInput input, float window_x, float window_y);
+int UI_ScreenInput(MwuiInput input, int seat, float window_x, float window_y);
 
 /**
  * Validates a screen descriptor for completeness and contract compliance.

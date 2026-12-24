@@ -261,7 +261,7 @@ static int check_switch_at_rate(const TestMatrixRate *rate, void *user)
             continue;
         Test_Check(built_frame() == MOTECH_OK, "a frame of the switch ticks");
         if (g_frame == 3 || g_frame == MWUI_CLOSE_TICKS + 1) {
-            Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0.0f, 0.0f) == MOTECH_OK && g_actions == actions,
+            Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && g_actions == actions,
                        "a press during the close or the hold is dropped");
             ++dropped;
         }
@@ -280,7 +280,7 @@ static int check_switch_at_rate(const TestMatrixRate *rate, void *user)
     Test_Check(seconds >= built - 1.0 / (double)rate->hz - 1e-9 &&
                    seconds <= slowest + 2.0 / (double)rate->hz + (double)GAME_FRAME_MIN_RETRACES / GAME_RETRACE_HZ,
                "the switch lasts 567 ms at the 2 retrace frame, derived from the rate");
-    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0.0f, 0.0f) == MOTECH_OK && g_actions == actions + 1 && g_last_owner == OWNER_SIDE,
+    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && g_actions == actions + 1 && g_last_owner == OWNER_SIDE,
                "the opened screen takes the input again");
     return 0;
 }
@@ -319,23 +319,23 @@ static void check_move_cue(void)
     for (int i = 0; i < 20; ++i)
         (void)built_frame();
     forget_cues();
-    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0.0f, 0.0f) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 1,
+    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 1,
                "a pad move to another row sounds the cursor cue once");
-    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0.0f, 0.0f) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 1,
+    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 1,
                "a move into the edge keeps the same id and sounds nothing");
-    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0.0f, 0.0f) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 1,
+    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 1,
                "an activation of the focused row sounds no cursor cue");
-    Test_Check(UI_ScreenInput(MWUI_IN_UP, 0.0f, 0.0f) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 2,
+    Test_Check(UI_ScreenInput(MWUI_IN_UP, 0, 0.0f, 0.0f) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 2,
                "a move back sounds the cursor cue again");
-    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0.0f, 0.0f) == MOTECH_OK && UI_ScreenInput(MWUI_IN_UP, 0.0f, 0.0f) == MOTECH_OK &&
+    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && UI_ScreenInput(MWUI_IN_UP, 0, 0.0f, 0.0f) == MOTECH_OK &&
                    built_frame() == MOTECH_OK && g_cue_move == 3,
                "two moves inside one built frame sound the cue once");
     UI_SceneRow rows[8];
     Test_Check(UI_SceneRows(UI_LAYER_MENU, rows, 8) == 3, "the rows of the screen solve");
     const float x = (rows[2].x0 + rows[2].x1) * 0.5f, y = (rows[2].y0 + rows[2].y1) * 0.5f;
-    Test_Check(UI_ScreenInput(MWUI_IN_POINTER_MOVE, x, y) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 4,
+    Test_Check(UI_ScreenInput(MWUI_IN_POINTER_MOVE, 0, x, y) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 4,
                "a pointer onto another row sounds the cursor cue");
-    Test_Check(UI_ScreenInput(MWUI_IN_POINTER_MOVE, x, y) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 4,
+    Test_Check(UI_ScreenInput(MWUI_IN_POINTER_MOVE, 0, x, y) == MOTECH_OK && built_frame() == MOTECH_OK && g_cue_move == 4,
                "a pointer that stays on its row sounds nothing");
     UI_ScreenReset();
 }
@@ -515,7 +515,7 @@ int main(void)
 
     Test_Check(UI_ScreenOpen(999) == MOTECH_ERR_NOT_FOUND, "an owner with no definition does not open");
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == -1 && UI_ScreenTop(42) == -1, "no screen is open at the start");
-    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0.5f, 0.5f) == MOTECH_ERR_NOT_FOUND && g_actions == 0,
+    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.5f, 0.5f) == MOTECH_ERR_NOT_FOUND && g_actions == 0,
                "input with no screen open is refused and routes nothing");
 
     Test_Check(UI_ScreenOpen(OWNER_MAIN) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == OWNER_MAIN &&
@@ -526,13 +526,13 @@ int main(void)
                "a build that answers no tree fails and the layer keeps its screen");
 
     /* Pad input reaches G_MenuAction with the owner of the top screen. */
-    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0.0f, 0.0f) == MOTECH_OK && g_actions == 1 && g_last_owner == OWNER_MAIN &&
+    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && g_actions == 1 && g_last_owner == OWNER_MAIN &&
                    g_last_action.kind == MWUI_ACT_FOCUS && g_last_action.id == 2,
                "a pad direction routes a focus action to the game");
-    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0.0f, 0.0f) == MOTECH_OK && g_last_action.kind == MWUI_ACT_ACTIVATE &&
+    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && g_last_action.kind == MWUI_ACT_ACTIVATE &&
                    g_last_action.id == 2,
                "accept routes an activate action");
-    Test_Check(UI_ScreenInput(MWUI_IN_BACK, 0.0f, 0.0f) == MOTECH_OK && g_last_action.kind == MWUI_ACT_BACK,
+    Test_Check(UI_ScreenInput(MWUI_IN_BACK, 0, 0.0f, 0.0f) == MOTECH_OK && g_last_action.kind == MWUI_ACT_BACK,
                "back routes a back action");
 
     /* A pointer press at the centre of a row activates that row. */
@@ -540,12 +540,12 @@ int main(void)
     const int row_count = UI_SceneRows(UI_LAYER_MENU, rows, 8);
     Test_Check(row_count == 3, "the main screen solves to its panel and two buttons");
     const int before = g_actions;
-    Test_Check(UI_ScreenInput(MWUI_IN_POINTER_PRESS, (rows[1].x0 + rows[1].x1) * 0.5f, (rows[1].y0 + rows[1].y1) * 0.5f) ==
+    Test_Check(UI_ScreenInput(MWUI_IN_POINTER_PRESS, 0, (rows[1].x0 + rows[1].x1) * 0.5f, (rows[1].y0 + rows[1].y1) * 0.5f) ==
                        MOTECH_OK &&
                    g_actions == before + 1 && g_last_action.kind == MWUI_ACT_ACTIVATE && g_last_action.id == 1,
                "a pointer press on a row routes an activate action with that row's id");
     const int quiet = g_actions;
-    Test_Check(UI_ScreenInput(MWUI_IN_POINTER_PRESS, 0.001f, 0.001f) == MOTECH_OK && g_actions == quiet,
+    Test_Check(UI_ScreenInput(MWUI_IN_POINTER_PRESS, 0, 0.001f, 0.001f) == MOTECH_OK && g_actions == quiet,
                "a pointer press on nothing routes nothing");
 
     /* Refresh keeps the focus, keeps the layer settled and rebuilds the tree without replaying the open sound. */
@@ -562,13 +562,13 @@ int main(void)
     /* A second screen on the same layer covers the first and gives it back on close. */
     Test_Check(UI_ScreenOpen(OWNER_SIDE) == MOTECH_OK && settle() == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == OWNER_SIDE &&
-                   UI_ScreenInput(MWUI_IN_ACCEPT, 0.0f, 0.0f) == MOTECH_OK && g_last_owner == OWNER_SIDE &&
+                   UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && g_last_owner == OWNER_SIDE &&
                    g_last_action.id == 11,
                "a screen opened over another takes the input");
     Test_Check(UI_ScreenOpen(OWNER_NOTICE) == MOTECH_OK && UI_ScreenTop(UI_LAYER_NOTICE) == OWNER_NOTICE &&
                    UI_ScreenTop(UI_LAYER_MENU) == OWNER_SIDE && UI_SceneTopLayer() == UI_LAYER_NOTICE,
                "a notice sits on its own layer over the menu");
-    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0.0f, 0.0f) == MOTECH_OK && g_last_owner == OWNER_NOTICE,
+    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && g_last_owner == OWNER_NOTICE,
                "the notice layer takes the input before the menu");
     Test_Check(UI_ScreenClose(OWNER_NOTICE) == MOTECH_OK && UI_ScreenTop(UI_LAYER_NOTICE) == -1 &&
                    !UI_SceneSettled(UI_LAYER_NOTICE),
@@ -580,7 +580,7 @@ int main(void)
                    !UI_SceneSettled(UI_LAYER_MENU),
                "closing the side screen puts the main screen on top of the stack while the closing plays");
     Test_Check(settle() == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU) &&
-                   UI_ScreenInput(MWUI_IN_ACCEPT, 0.0f, 0.0f) == MOTECH_OK && g_last_owner == OWNER_MAIN,
+                   UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && g_last_owner == OWNER_MAIN,
                "when the closing ends the main screen shows and takes the input");
     Test_Check(g_cue_open >= 1, "an opening played the open sound through the seam");
     Test_Check(UI_ScreenClose(OWNER_SIDE) == MOTECH_ERR_NOT_FOUND, "a screen that is not open does not close");
@@ -605,7 +605,7 @@ int main(void)
                    UI_ScreenTop(UI_LAYER_MENU) == OWNER_SIDE,
                "a screen reopened during its closing is the top again");
     Test_Check(settle() == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == OWNER_SIDE &&
-                   UI_ScreenInput(MWUI_IN_ACCEPT, 0.0f, 0.0f) == MOTECH_OK && g_last_owner == OWNER_SIDE,
+                   UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && g_last_owner == OWNER_SIDE,
                "the reopened screen is not replaced when the old closing would have ended");
     Test_Check(UI_ScreenClose(OWNER_SIDE) == MOTECH_OK && settle() == MOTECH_OK, "the side screen closes again");
 

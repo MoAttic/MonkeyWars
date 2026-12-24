@@ -204,6 +204,7 @@ void Frontend_PrepareCustomGame(void) {
 }
 
 void Setup_Release(void);
+void Join_ResetJoinRequestEntries(void);
 
 /** The name of a level as the pack holds it, in small letters here so the page has to raise them. */
 void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity);
@@ -266,9 +267,9 @@ void Menu_PlaceLoadoutItem(struct MenuModelItem *item, s32 player) {
 
 /* ---- the tests -------------------------------------------------------------------------------------------------- */
 
-/** Sends one action to the page on top through the handler that owns it. */
+/** Sends one action of the seat s_seat names to the page on top through the handler that owns it. */
 static int act(MwuiActionKind kind, int id, int delta) {
-    const MwuiAction action = {.kind = kind, .id = id, .delta = delta};
+    const MwuiAction action = {.kind = kind, .id = id, .delta = delta, .seat = s_seat};
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     switch (top) {
     case UI_SELECT_OWNER_CHARACTER:
@@ -284,9 +285,22 @@ static int act(MwuiActionKind kind, int id, int delta) {
     }
 }
 
-/** Accepts the portrait of a roster row for the player whose turn it is. */
-static int confirm_character(int row) {
-    return act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + row, 0);
+/** Sends one action of a seat. */
+static int act_as(int seat, MwuiActionKind kind, int id, int delta) {
+    s_seat = seat;
+    const int status = act(kind, id, delta);
+    s_seat = 0;
+    return status;
+}
+
+/** Accepts the portrait of a roster row for a player. */
+static int confirm_character(int seat, int row) {
+    return act_as(seat, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + row, 0);
+}
+
+/** Accepts the OK of a player's rack. */
+static int confirm_loadout(int seat) {
+    return act_as(seat, MWUI_ACT_ACTIVATE, UI_SelectEquipRow(seat, UI_SELECT_EQUIP_COLUMNS), 0);
 }
 
 /** The character page's entry of a player. */
@@ -368,22 +382,48 @@ static void check_character_turns(void) {
                "back leaves the character page and releases it");
 }
 
-/** Accept on a portrait confirms the players in turn, and back takes a confirm back. */
-static void check_ready_confirms(void) {
-    open_characters(2);
-    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->player == 0, "the first player chooses first");
-    Test_Check(confirm_character(ROW_FIRST) == MOTECH_OK && entry_of(0)->selectionState == 3 &&
-                   entry_of(1)->selectionState == 1 && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
-               "accept confirms one player and waits for the other");
-    const UI_SelectState *page = shown(UI_SELECT_OWNER_CHARACTER);
-    Test_Check(page->player == 1 && page->seat[0].seated && !page->seat[0].choosing && page->seat[1].choosing && s_poses == 1 &&
-                   s_posed == 0,
-               "the turn goes to the second player and the first holds the pose");
-    (void)act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 0);
-    Test_Check(entry_of(0)->kind == KEY_FIRST && entry_of(1)->kind == KEY_SIXTH, "the cursor now moves the second player alone");
-    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(0)->selectionState == 1 && s_posed == 1 &&
-                   UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
-               "back takes the confirm back and stays on the page");
+/** Every player has an own cursor, confirms in any order and takes back the own confirm alone. */
+static void check_seats_choose(void) {
+    static const int rows[] = {ROW_FIRST, ROW_SECOND, ROW_SIXTH, ROW_EIGHTH};
+    static const s32 keys[] = {KEY_FIRST, KEY_SECOND, KEY_SIXTH, KEY_EIGHTH};
+    for (int players = 2; players <= UI_SELECT_PLAYERS; players++) {
+        open_characters(players);
+        for (int seat = 0; seat < UI_SELECT_PLAYERS; seat++) {
+            Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->seat[seat].seated == (seat < players), "the page seats the players of the match");
+            if (seat >= players) {
+                Test_Check(act_as(seat, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 0) == MOTECH_OK &&
+                               entry_of(seat)->selectionState == 0,
+                           "a pad with no seat moves nothing");
+                continue;
+            }
+            Test_Check(act_as(seat, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + rows[seat], 0) == MOTECH_OK, "a cursor moves");
+        }
+        for (int seat = 0; seat < players; seat++) {
+            Test_Check(entry_of(seat)->kind == keys[seat] && shown(UI_SELECT_OWNER_CHARACTER)->seat[seat].cell == rows[seat],
+                       "every player stands on the own character");
+        }
+        const int last = players - 1;
+        (void)act_as(last, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_RANDOM, 0);
+        for (int seat = 0; seat < players; seat++) {
+            Test_Check(s_select.cursor[seat] == (seat == last ? UI_SELECT_ID_CHARACTER_RANDOM : UI_SELECT_ID_NONE),
+                       "one cursor on the question mark moves no other");
+        }
+        s_poses = 0;
+        Test_Check(confirm_character(last, rows[last]) == MOTECH_OK && entry_of(last)->selectionState == 3 && s_poses == 1 && s_posed == 0 &&
+                       s_select.cursor[last] == UI_SELECT_ID_NONE,
+                   "the last player may confirm first and holds the pose");
+        for (int seat = 0; seat < last; seat++) {
+            Test_Check(Menu_PlayerIsChoosing(seat), "the others still choose");
+        }
+        Test_Check(act_as(last, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && entry_of(last)->kind == keys[last],
+                   "a confirmed player moves no more");
+        Test_Check(act_as(last, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(last)->selectionState == 1 && s_posed == 1 &&
+                       UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
+                   "back takes the own confirm back and stays on the page");
+        (void)confirm_character(last, rows[last]);
+        Test_Check(act_as(0, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_PLAYERS && s_blocks == 0,
+                   "back of a player with no confirm leaves the page");
+    }
 }
 
 /** The options of a Blood Lust with two players: each row turns its own setting, the numbers wrap and the bots follow. */
@@ -431,7 +471,7 @@ static void check_options(void) {
     Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_BOT_CONFIG, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_JOIN,
                "bot configuration opens");
     const s32 first = g_joinRequestEntries[0].id;
-    Test_Check(act(MWUI_ACT_ADJUST, UI_SELECT_ID_JOIN_BOT, 1) == MOTECH_OK && s_select.player == 1 &&
+    Test_Check(act(MWUI_ACT_ADJUST, UI_SELECT_ID_JOIN_BOT, 1) == MOTECH_OK && s_select.bot == 1 &&
                    act(MWUI_ACT_ADJUST, UI_SELECT_ID_JOIN_MODEL, 1) == MOTECH_OK && g_joinRequestEntries[0].id == first &&
                    shown(UI_SELECT_OWNER_JOIN)->join_model[0] != '\0',
                "the page edits the bot it names alone");
@@ -443,7 +483,7 @@ static void check_options(void) {
 static void check_match_starts(void) {
     open_characters(2);
     g_gameSettings.playerSettings[7].enabled = g_gameSettings.playerSettings[7].locked = 1; /* a bot of the match before */
-    Test_Check(confirm_character(ROW_SIXTH) == MOTECH_OK && confirm_character(ROW_SECOND) == MOTECH_OK &&
+    Test_Check(confirm_character(0, ROW_SIXTH) == MOTECH_OK && confirm_character(1, ROW_SECOND) == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT && g_characterSelectionMenu == nullptr,
                "the last confirm opens the loadout page");
     const Shared_PlayerSettingsRecord *seats = g_gameSettings.playerSettings;
@@ -455,7 +495,7 @@ static void check_match_starts(void) {
     }
 
     const EquipmentPanel *panels = g_equipmentAndResultsScreen->panels;
-    Test_Check(shown(UI_SELECT_OWNER_EQUIPMENT)->player == 0 && panels[0].values[0] == 0 && panels[0].values[1] == 1 &&
+    Test_Check(panels[0].values[0] == 0 && panels[0].values[1] == 1 &&
                    panels[0].values[2] == 0 && panels[0].values[3] == 2 && panels[0].values[4] == 0,
                "the loadout starts from the weapons of the character");
     /* The badges and the names of the cartridge's own tables, never a number in their place. */
@@ -465,7 +505,7 @@ static void check_match_starts(void) {
     } items[UI_SELECT_EQUIP_COLUMNS] = {
         {169, "ASSAULT RIFLE"}, {171, "MAG 60"}, {179, "BOOMERANG"}, {154, "EMACIATOR"}, {152, "GRENADES"}};
     for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
-        Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_EQUIP_CHOICE + column, 0) == MOTECH_OK, "the cursor walks the rack");
+        Test_Check(act(MWUI_ACT_FOCUS, UI_SelectEquipRow(0, column), 0) == MOTECH_OK, "the cursor walks the rack");
         const UI_SelectLoadout *rack = &shown(UI_SELECT_OWNER_EQUIPMENT)->loadout[0];
         if (rack->badge[column] != items[column].badge || strcmp(rack->item, items[column].name) != 0) {
             (void)fprintf(stderr, "column %d shows badge %d and \"%s\"\n", column, rack->badge[column], rack->item);
@@ -474,18 +514,24 @@ static void check_match_starts(void) {
                        strcmp(rack->item, items[column].name) == 0,
                    "a slot shows the badge of its item and the name of the one under the cursor");
     }
-    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_EQUIP_CONFIRM, 0) == MOTECH_OK &&
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SelectEquipRow(0, UI_SELECT_EQUIP_COLUMNS), 0) == MOTECH_OK &&
                    shown(UI_SELECT_OWNER_EQUIPMENT)->loadout[0].item[0] == '\0',
                "OK names no item");
-    Test_Check(act(MWUI_ACT_ADJUST, UI_SELECT_ID_EQUIP_CHOICE + 4, 1) == MOTECH_OK && panels[0].values[4] == 1,
+    Test_Check(act(MWUI_ACT_ADJUST, UI_SelectEquipRow(0, 4), 1) == MOTECH_OK && panels[0].values[4] == 1 &&
+                   panels[1].values[4] == 0,
                "a loadout column turns");
-    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_CONFIRM, 0) == MOTECH_OK &&
-                   shown(UI_SELECT_OWNER_EQUIPMENT)->player == 1 && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT,
-               "the first confirm hands the page to the second player");
-    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && shown(UI_SELECT_OWNER_EQUIPMENT)->player == 0,
-               "back returns to the first player");
-    (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_CONFIRM, 0);
-    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_CONFIRM, 0) == MOTECH_OK &&
+    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SelectEquipRow(1, 3), 0) == MOTECH_OK && panels[1].selection == 3 && panels[0].selection == 4,
+               "the second player has an own cursor");
+    Test_Check(act_as(1, MWUI_ACT_ADJUST, UI_SelectEquipRow(0, 4), 1) == MOTECH_OK && panels[0].values[4] == 1 && panels[1].values[4] == 0,
+               "a player turns nothing on the rack of another");
+    Test_Check(confirm_loadout(0) == MOTECH_OK && panels[0].state == EQUIP_PANEL_CONFIRMED && Equip_PlayerIsChoosing(1) &&
+                   UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT,
+               "the first confirm waits for the second player");
+    Test_Check(act_as(0, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Equip_PlayerIsChoosing(0) &&
+                   UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT,
+               "back takes the own confirm back");
+    (void)confirm_loadout(0);
+    Test_Check(confirm_loadout(1) == MOTECH_OK &&
                    UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && g_equipmentAndResultsScreen == nullptr && s_blocks == 0,
                "the last confirm opens the arena page and releases the loadout");
     Test_Check(seats[0].weapons[12] == 1 && seats[0].weapons[10] == 0 && seats[0].loadout[12] == 4 && seats[1].weapons[10] == 1 &&
@@ -567,16 +613,19 @@ static void check_trials_selection(void) {
                "both players choose and nobody else");
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SECOND, 0) == MOTECH_OK && entry_of(0)->kind == KEY_SECOND,
                "the cursor turns the character");
-    (void)confirm_character(ROW_SECOND);
-    (void)confirm_character(ROW_FIRST);
+    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 0) == MOTECH_OK && entry_of(0)->kind == KEY_SECOND &&
+                   entry_of(1)->kind == KEY_SIXTH,
+               "the second player of a trial has an own cursor");
+    (void)confirm_character(0, ROW_SECOND);
+    (void)confirm_character(1, ROW_FIRST);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT, "the confirms lead to the loadouts");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&
                    g_gameSettings.controllerMode == 2 && entry_of(1)->selectionState == 1,
                "back from the loadout stays in the two player trial");
-    (void)confirm_character(ROW_FIRST);
-    (void)confirm_character(ROW_FIRST);
-    (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_CONFIRM, 0);
-    (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_CONFIRM, 0);
+    (void)confirm_character(0, ROW_FIRST);
+    (void)confirm_character(1, ROW_FIRST);
+    (void)confirm_loadout(0);
+    (void)confirm_loadout(1);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_OPTIONS && s_blocks == 0, "the loadouts lead to the trial map of two players");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&
                    entry_of(0)->selectionState == 1 && entry_of(1)->selectionState == 1,
@@ -588,7 +637,7 @@ static void check_trials_selection(void) {
     (void)UI_ScreenOpen(TRIALS_OWNER_CATALOG);
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && entry_of(0)->selectionState == 1 && entry_of(1)->selectionState == 0,
                "back from the trial catalog seats the one player of the trial");
-    Test_Check(confirm_character(ROW_FIRST) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_CATALOG && s_blocks == 0,
+    Test_Check(confirm_character(0, ROW_FIRST) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_CATALOG && s_blocks == 0,
                "the confirm leads back to the catalog");
     TrialsCatalog catalog;
     for (int i = 0; i < 6; i++) {
@@ -612,12 +661,12 @@ static void check_trials_selection(void) {
 /** Back on the first loadout returns to the character page, and a world without the character refuses the confirm. */
 static void check_way_back(void) {
     open_characters(1);
-    (void)confirm_character(ROW_FIRST);
+    (void)confirm_character(0, ROW_FIRST);
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&
                    g_equipmentAndResultsScreen == nullptr && entry_of(0)->selectionState == 1 && s_blocks == 1,
                "back on the loadout page opens the character page again");
     s_world_empty = true;
-    Test_Check(confirm_character(ROW_FIRST) == MOTECH_ERR_NOT_FOUND &&
+    Test_Check(confirm_character(0, ROW_FIRST) == MOTECH_ERR_NOT_FOUND &&
                    UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER && g_equipmentAndResultsScreen == nullptr,
                "a character the world lacks is reported and the page stays");
     s_world_empty = false;
@@ -629,12 +678,12 @@ static void check_fixed_loadout(void) {
     s_unlocked[14] = true;
     (void)act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_CELL + ROW_FIXED, 0);
     Test_Check(entry_of(0)->kind == KEY_FIXED, "an unlocked character takes the cursor");
-    (void)confirm_character(ROW_FIXED);
+    (void)confirm_character(0, ROW_FIXED);
     const UI_SelectLoadout *rack = &shown(UI_SELECT_OWNER_EQUIPMENT)->loadout[0];
     Test_Check(g_equipmentAndResultsScreen->panels[0].mode == EQUIP_MODE_FIXED && rack->fixed && rack->item[0] == '\0' &&
                    rack->column == UI_SELECT_EQUIP_COLUMNS,
                "a fixed loadout offers no item and starts on OK");
-    (void)act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_CONFIRM, 0);
+    (void)confirm_loadout(0);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_SCENARIO && g_gameSettings.playerSettings[0].weapons[13] == 1 &&
                    g_gameSettings.playerSettings[0].loadout[13] == 6,
                "a fixed loadout goes into the match unchanged");
@@ -646,7 +695,7 @@ static void check_no_selection(void) {
     Test_Check(g_characterSelectionMenu == nullptr, "no selection is open");
     (void)UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER);
     Test_Check(Menu_ConfirmPlayerCharacter(0) == MOTECH_ERR_INVALID && Menu_ChoosePlayerCharacter(0, 0) == MOTECH_ERR_INVALID &&
-                   Menu_StepPlayerCostume(0) == MOTECH_ERR_INVALID && Menu_ReopenPlayerCharacter() == MOTECH_ERR_NOT_FOUND,
+                   Menu_StepPlayerCostume(0) == MOTECH_ERR_INVALID && Menu_ReopenPlayerCharacter(0) == MOTECH_ERR_NOT_FOUND,
                "nothing turns or confirms without a selection");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 0, "the page still closes");
 }
@@ -660,7 +709,7 @@ int main(void) {
                    g_gameSettings.trialOther == 10 && g_gameSettings.multiplayerRuleBytes[0] == 1 && Join_CountUsedSlots() == 0,
                "the game starts with every limit at ten, kill friend on and no bot");
     check_character_turns();
-    check_ready_confirms();
+    check_seats_choose();
     check_match_starts();
     check_every_arena();
     check_trials_selection();

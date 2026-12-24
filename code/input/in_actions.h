@@ -50,7 +50,7 @@ typedef enum IN_Target {
     IN_ACT_GAME_COUNT
 } IN_Target;
 
-/** The menu actions every player shares, bound as "+menu_<name>". */
+/** The menu actions, bound as "+menu_<name>". A bind on a pad key counts for the seat of each pad on its own. */
 typedef enum IN_MenuTarget {
     IN_MENU_UP,
     IN_MENU_DOWN,
@@ -85,8 +85,8 @@ enum { IN_WHEEL_UP, IN_WHEEL_DOWN, IN_WHEEL_COUNT };
 /* Mouse button codes of the wheel notches, above the eight buttons the config can name. */
 enum { IN_CODE_WHEEL_UP = 0x100, IN_CODE_WHEEL_DOWN = 0x101 };
 
-/* The player field of IN_CODE_PAD that every pad also uses for the shared menu actions. */
-enum { IN_PAD_MENU_OWNER = 15 };
+/* The player field of IN_CODE_PAD a pad also uses for the menu actions of its seat: this value plus the zero based seat. */
+enum { IN_PAD_MENU_SEAT = 16 };
 
 /**
  * Names a game bind target.

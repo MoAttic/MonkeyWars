@@ -26,7 +26,7 @@ enum { IN_BINDING_PAGE_ROWS = 6 };
 
 /** What one row of a bindings page binds. */
 typedef struct IN_BindRow {
-    bool menu;  /* true for an IN_MenuTarget every player shares, false for an IN_Target of one player */
+    bool menu;  /* true for an IN_MenuTarget, one bind for every seat, false for an IN_Target of one player */
     int target; /* an IN_MenuTarget or an IN_Target value */
 } IN_BindRow;
 

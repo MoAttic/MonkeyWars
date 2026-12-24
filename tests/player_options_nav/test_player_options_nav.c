@@ -68,7 +68,7 @@ static void settle(void)
  */
 static void press(MwuiInput input)
 {
-    TEST_CHECK(UI_ScreenInput(input, 0.0f, 0.0f) == MOTECH_OK);
+    TEST_CHECK(UI_ScreenInput(input, 0, 0.0f, 0.0f) == MOTECH_OK);
     settle();
 }
 

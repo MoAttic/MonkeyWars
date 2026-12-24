@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Life of the weapon loadout state (screen 8): created for the seated players, confirmed in turn, then released.
+ * @module Life of the weapon loadout state (screen 8): created for the seated players, confirmed by each, then released.
  */
 #include <string.h>
 
@@ -126,17 +126,9 @@ int Equip_BeginSelection(void) {
     return MOTECH_OK;
 }
 
-/**
- * Finds the player whose turn it is to choose a loadout.
- * @return The first player still choosing, or -1.
- */
-s32 Equip_ChoosingPlayer(void) {
-    for (s32 player = 0; g_equipmentAndResultsScreen != nullptr && player < EQUIP_PLAYERS; player++) {
-        if (g_equipmentAndResultsScreen->panels[player].state == EQUIP_PANEL_CHOOSING) {
-            return player;
-        }
-    }
-    return -1;
+bool Equip_PlayerIsChoosing(s32 player) {
+    return g_equipmentAndResultsScreen != nullptr && player >= 0 && player < EQUIP_PLAYERS &&
+           g_equipmentAndResultsScreen->panels[player].state == EQUIP_PANEL_CHOOSING;
 }
 
 /**
@@ -147,13 +139,14 @@ s32 Equip_ChoosingPlayer(void) {
 int Equip_ConfirmSelection(s32 player) {
     const int next = equip_next_page(g_gameSettings.controllerMode);
 
-    if (g_equipmentAndResultsScreen == nullptr || next < 0 || player < 0 || player >= EQUIP_PLAYERS ||
-        g_equipmentAndResultsScreen->panels[player].state != EQUIP_PANEL_CHOOSING) {
+    if (next < 0 || !Equip_PlayerIsChoosing(player)) {
         return MOTECH_ERR_INVALID;
     }
     g_equipmentAndResultsScreen->panels[player].state = EQUIP_PANEL_CONFIRMED;
-    if (Equip_ChoosingPlayer() >= 0) {
-        return MOTECH_OK;
+    for (s32 other = 0; other < EQUIP_PLAYERS; other++) {
+        if (Equip_PlayerIsChoosing(other)) {
+            return MOTECH_OK;
+        }
     }
     Equip_ApplySelectedPlayerLoadouts();
     Equip_EndSelection();
@@ -161,16 +154,11 @@ int Equip_ConfirmSelection(s32 player) {
     return MOTECH_OK;
 }
 
-/**
- * Takes back the loadout confirmed last.
- * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND.
- */
-int Equip_ReopenSelection(void) {
-    for (s32 player = EQUIP_PLAYERS - 1; g_equipmentAndResultsScreen != nullptr && player >= 0; player--) {
-        if (g_equipmentAndResultsScreen->panels[player].state == EQUIP_PANEL_CONFIRMED) {
-            g_equipmentAndResultsScreen->panels[player].state = EQUIP_PANEL_CHOOSING;
-            return MOTECH_OK;
-        }
+int Equip_ReopenSelection(s32 player) {
+    if (g_equipmentAndResultsScreen == nullptr || player < 0 || player >= EQUIP_PLAYERS ||
+        g_equipmentAndResultsScreen->panels[player].state != EQUIP_PANEL_CONFIRMED) {
+        return MOTECH_ERR_NOT_FOUND;
     }
-    return MOTECH_ERR_NOT_FOUND;
+    g_equipmentAndResultsScreen->panels[player].state = EQUIP_PANEL_CHOOSING;
+    return MOTECH_OK;
 }

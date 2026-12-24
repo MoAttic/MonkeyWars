@@ -101,10 +101,11 @@ int Menu_StepPlayerCostume(s32 player);
 int Menu_ConfirmPlayerCharacter(s32 player);
 
 /**
- * Takes back the character confirmed by the last confirmed player in slot order.
- * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when no player has confirmed.
+ * Takes back the character a player confirmed. The other players keep theirs.
+ * @param player Player slot 0 to 3.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a player who has not confirmed.
  */
-int Menu_ReopenPlayerCharacter(void);
+int Menu_ReopenPlayerCharacter(s32 player);
 
 /**
  * Draws the bays of the character and loadout pages into the open frame: the bay of each seated player black, then the

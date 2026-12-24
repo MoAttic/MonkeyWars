@@ -33,7 +33,8 @@ static uint64_t signature;
 static bool frame_open;
 static bool scanned;
 static bool console_was_open;
-static uint32_t menu_edges_pending;
+static uint32_t menu_edges_pending[IN_PLAYERS];
+static uint32_t menu_keys_held[IN_PLAYERS]; /* one bit for each pad key a pad holds, in the layout of the menus */
 static bool pointer_press_pending;
 static bool pointer_move_pending;
 static bool any_button_pending;
@@ -102,6 +103,22 @@ static void abandon(void)
 }
 
 /**
+ * Follows the pad keys each pad holds for the menu actions of its seat.
+ * @param event Any event. One that is no menu key of a pad changes nothing.
+ * @param down True to take presses, false to take releases.
+ */
+static void menu_keys_follow(const MoTechInputEvent *event, bool down)
+{
+    if (event->type != MOTECH_INPUT_BUTTON || event->device != MOTECH_DEVICE_GAMEPAD || (event->value != 0.0f) != down)
+        return;
+    const uint32_t owner = (event->code >> 8u) & 0xFFu, key = event->code & 0xFFu;
+    if (owner < IN_PAD_MENU_SEAT || owner >= IN_PAD_MENU_SEAT + IN_PLAYERS || key >= IN_PAD_BUTTONS + IN_PAD_HALF_AXES)
+        return;
+    uint32_t *held = &menu_keys_held[owner - IN_PAD_MENU_SEAT];
+    *held = down ? *held | (1u << key) : *held & ~(1u << key);
+}
+
+/**
  * Starts the frame: edges clear, console transitions release held keys and a changed bind table rebuilds the map.
  */
 static void frame_begin(void)
@@ -125,8 +142,10 @@ static void frame_begin(void)
             IN_PadClearPending();
             MoTechInputEvent releases[HELD_RELEASES_MAX];
             const size_t count = IN_SdlHeld(releases, HELD_RELEASES_MAX);
-            for (size_t i = 0; i < count; ++i)
+            for (size_t i = 0; i < count; ++i) {
                 motech_input_handle_event(map, &releases[i]);
+                menu_keys_follow(&releases[i], false);
+            }
         }
     }
     motech_input_begin_frame(map);
@@ -192,32 +211,39 @@ static void pointer_record(const MoTechInputEvent *event)
 }
 
 /**
+ * Reads the menu actions every seat holds.
+ * @param out Receives one bit for each IN_MenuTarget of each seat.
+ */
+static void menu_snapshot(uint32_t out[IN_PLAYERS])
+{
+    for (int seat = 0; seat < IN_PLAYERS; ++seat) {
+        out[seat] = 0;
+        for (int target = 0; target < IN_MENU_COUNT; ++target)
+            if (IN_MenuDown(seat, target))
+                out[seat] |= 1u << (unsigned)target;
+    }
+}
+
+/**
  * Feeds one event to the binding capture first, then to the map or, while the console is open, to its line editor.
  * @param event The event just taken from the ring.
  */
 static void feed(const MoTechInputEvent *event)
 {
+    menu_keys_follow(event, false); /* a key let go is let go, whoever takes the event */
     if (IN_CaptureFeed(event))
         return;
     if (!motech_console_is_open(console)) {
-        static const int scripted_menu_act[IN_MENU_COUNT] = {
-            IN_ACT_DUP, IN_ACT_DDOWN, IN_ACT_DLEFT, IN_ACT_DRIGHT, IN_ACT_A, IN_ACT_B,
-        };
-        const bool scripted = IN_ScriptPresent(0);
-        bool was_down[IN_MENU_COUNT];
-        for (int m = 0; m < IN_MENU_COUNT; ++m)
-            was_down[m] = motech_input_action_down(map, ids.menu[m]) ||
-                          (scripted && motech_input_action_down(map, ids.action[0][scripted_menu_act[m]]));
+        uint32_t before[IN_PLAYERS], after[IN_PLAYERS];
+        menu_snapshot(before);
         IN_PadDown pad_before;
         IN_PadSnapshot(&pad_before);
         motech_input_handle_event(map, event);
+        menu_keys_follow(event, true);
         IN_PadLatch(&pad_before);
-        for (int m = 0; m < IN_MENU_COUNT; ++m) {
-            const bool now_down = motech_input_action_down(map, ids.menu[m]) ||
-                                  (scripted && motech_input_action_down(map, ids.action[0][scripted_menu_act[m]]));
-            if (!was_down[m] && now_down)
-                menu_edges_pending |= (1u << (unsigned)m);
-        }
+        menu_snapshot(after);
+        for (int seat = 0; seat < IN_PLAYERS; ++seat)
+            menu_edges_pending[seat] |= after[seat] & ~before[seat];
         if (event->type == MOTECH_INPUT_BUTTON && event->value != 0.0f) {
             any_button_pending = true;
             if (event->device == MOTECH_DEVICE_MOUSE && event->code == IN_KeymapMouseCode(SDL_BUTTON_LEFT))
@@ -359,10 +385,24 @@ int IN_Rumble(int player, float strength, uint32_t milliseconds)
     return IN_SdlRumble(player, strength, milliseconds);
 }
 
-uint32_t IN_ConsumeMenuEdges(void)
+bool IN_MenuDown(int seat, int target)
 {
-    const uint32_t edges = menu_edges_pending;
-    menu_edges_pending = 0;
+    static const int scripted[IN_MENU_COUNT] = {
+        IN_ACT_DUP, IN_ACT_DDOWN, IN_ACT_DLEFT, IN_ACT_DRIGHT, IN_ACT_A, IN_ACT_B,
+    };
+    if (!map || seat < 0 || seat >= IN_PLAYERS || target < 0 || target >= IN_MENU_COUNT)
+        return false;
+    return (menu_keys_held[seat] & IN_KeymapMenuPadKeys(target)) != 0u ||
+           (seat == 0 && motech_input_action_down(map, ids.menu[target])) ||
+           (IN_ScriptPresent(seat) && motech_input_action_down(map, ids.action[seat][scripted[target]]));
+}
+
+uint32_t IN_ConsumeMenuEdges(int seat)
+{
+    if (seat < 0 || seat >= IN_PLAYERS)
+        return 0;
+    const uint32_t edges = menu_edges_pending[seat];
+    menu_edges_pending[seat] = 0;
     return edges;
 }
 
@@ -401,7 +441,8 @@ size_t IN_DrainPointerEvents(MoTechPointerEvent *out, size_t capacity)
 void IN_ClearMenuInputs(void)
 {
     pointer_count = 0; /* the serial keeps growing so a stream never sees one twice */
-    menu_edges_pending = 0;
+    for (int seat = 0; seat < IN_PLAYERS; ++seat)
+        menu_edges_pending[seat] = 0;
     pointer_press_pending = false;
     pointer_move_pending = false;
     any_button_pending = false;
@@ -420,6 +461,8 @@ void IN_Shutdown(void)
     if (map)
         abandon();
     IN_ClearMenuInputs();
+    for (int seat = 0; seat < IN_PLAYERS; ++seat)
+        menu_keys_held[seat] = 0;
     IN_PadClearPending();
     frame_open = scanned = console_was_open = false;
     signature = 0;

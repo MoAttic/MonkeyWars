@@ -136,7 +136,7 @@ s32 Join_RequestJoinOptionsExitAlternate(void) {
  * @return 0 on success, MOTECH_ERR_INVALID when the select state names no request.
  */
 s32 Join_CycleJoinRequestRank(s32 unused0, s32 unused1, u32 eventData, s32 eventValue) {
-    const int row = UI_SelectStateGet()->player;
+    const int row = UI_SelectStateGet()->bot;
 
     (void)unused0;
     (void)unused1;

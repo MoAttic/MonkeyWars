@@ -417,7 +417,7 @@ int main(void)
         const int count = UI_SceneRows(layer, rows, UI_SCENE_MAX_BOXES);
         if (is_press_page(owner)) {
             g_calls = 0;
-            check(UI_ScreenInput(MWUI_IN_ACCEPT, 0.5f, 0.5f) == MOTECH_OK, "screen %d takes the accept input", owner);
+            check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.5f, 0.5f) == MOTECH_OK, "screen %d takes the accept input", owner);
         } else {
             check(count > 0, "screen %d solves", owner);
             int focusable = 0;

@@ -28,6 +28,16 @@ static void read_player(int player, IN_PadFrame *frame)
 }
 
 /**
+ * Gives the edge bit of a menu action.
+ * @param target An IN_MenuTarget value.
+ * @return The bit.
+ */
+static uint32_t edge_of(int target)
+{
+    return 1u << (unsigned)target;
+}
+
+/**
  * Presses a mouse button through the SDL event path.
  * @param button SDL button number.
  * @param down True for a press.
@@ -91,30 +101,89 @@ static void mouse_and_menu_follow_binds(void)
     mouse_button(1, true);
     (void)InTest_Frame();
     read_player(0, &frame);
-    TEST_CHECK((frame.buttons & IN_PAD_Z) != 0 && IN_MenuDown(IN_MENU_CONFIRM) && IN_ActionDown(0, IN_ACT_Z));
+    TEST_CHECK((frame.buttons & (unsigned)IN_PAD_Z) != 0 && IN_MenuDown(0, IN_MENU_CONFIRM) && IN_ActionDown(0, IN_ACT_Z));
     TEST_CHECK(IN_ConsumePointerPress() && !IN_ConsumePointerPress());
-    TEST_CHECK((IN_ConsumeMenuEdges() & (1u << IN_MENU_CONFIRM)) != 0u && IN_ConsumeMenuEdges() == 0u);
+    TEST_CHECK((IN_ConsumeMenuEdges(0) & edge_of(IN_MENU_CONFIRM)) != 0u && IN_ConsumeMenuEdges(0) == 0u);
     TEST_CHECK(IN_ConsumeAnyButtonPress() && !IN_ConsumeAnyButtonPress());
     mouse_button(1, false);
     (void)InTest_Frame();
-    TEST_CHECK(!IN_MenuDown(IN_MENU_CONFIRM) && !IN_ActionDown(0, IN_ACT_Z));
+    TEST_CHECK(!IN_MenuDown(0, IN_MENU_CONFIRM) && !IN_ActionDown(0, IN_ACT_Z));
     InTest_Key(SDL_SCANCODE_UP, true);
     (void)InTest_Frame();
-    TEST_CHECK(IN_MenuDown(IN_MENU_UP) && IN_MenuPressed(IN_MENU_UP));
+    TEST_CHECK(IN_MenuDown(0, IN_MENU_UP) && !IN_MenuDown(1, IN_MENU_UP));
     /* Latched menu edge survives a subsequent zero-tick render frame before consume. */
     (void)InTest_Frame();
-    TEST_CHECK(IN_MenuDown(IN_MENU_UP) && !IN_MenuPressed(IN_MENU_UP));
-    TEST_CHECK((IN_ConsumeMenuEdges() & (1u << IN_MENU_UP)) != 0u && IN_ConsumeMenuEdges() == 0u);
+    TEST_CHECK(IN_MenuDown(0, IN_MENU_UP) && IN_ConsumeMenuEdges(1) == 0u);
+    TEST_CHECK((IN_ConsumeMenuEdges(0) & edge_of(IN_MENU_UP)) != 0u && IN_ConsumeMenuEdges(0) == 0u);
     TEST_CHECK(IN_ConsumeAnyButtonPress());
     InTest_Key(SDL_SCANCODE_UP, false);
     (void)InTest_Frame();
     /* Bound Enter key still latches IN_MENU_CONFIRM even when consumed by config bindings. */
     InTest_Key(SDL_SCANCODE_RETURN, true);
     (void)InTest_Frame();
-    TEST_CHECK((IN_ConsumeMenuEdges() & (1u << IN_MENU_CONFIRM)) != 0u);
+    TEST_CHECK((IN_ConsumeMenuEdges(0) & edge_of(IN_MENU_CONFIRM)) != 0u);
     TEST_CHECK(IN_ConsumeAnyButtonPress());
     InTest_Key(SDL_SCANCODE_RETURN, false);
     (void)InTest_Frame();
+}
+
+/**
+ * Presses or releases a pad key as the menu of a seat sees it.
+ * @param seat Zero based seat.
+ * @param key Pad key number.
+ * @param down True for a press.
+ */
+static void menu_key(int seat, int key, bool down)
+{
+    const MoTechInputEvent event = {.type = MOTECH_INPUT_BUTTON,
+                                    .device = MOTECH_DEVICE_GAMEPAD,
+                                    .code = IN_CODE_PAD(IN_PAD_MENU_SEAT + seat, key),
+                                    .value = down ? 1.0f : 0.0f};
+    TEST_CHECK(IN_SdlPush(&event) == MOTECH_OK);
+}
+
+/**
+ * Every pad drives the menu actions of its own seat: a key one pad holds hides no press of another pad, the keyboard stays
+ * with the first seat, and a rebound pad key moves for all four seats.
+ */
+static void each_pad_has_its_own_menu(void)
+{
+    enum { PAD_SOUTH = 0, PAD_WEST = 2, PAD_DPAD_DOWN = 11 };
+    IN_ClearMenuInputs();
+    menu_key(0, PAD_DPAD_DOWN, true);
+    (void)InTest_Frame();
+    for (int seat = 1; seat < IN_PLAYERS; ++seat) {
+        menu_key(seat, PAD_DPAD_DOWN, true);
+        (void)InTest_Frame();
+        for (int other = 0; other < IN_PLAYERS; ++other)
+            TEST_CHECK(IN_MenuDown(other, IN_MENU_DOWN) == (other <= seat));
+        TEST_CHECK(IN_ConsumeMenuEdges(seat) == edge_of(IN_MENU_DOWN) && IN_ConsumeMenuEdges(seat) == 0u);
+    }
+    TEST_CHECK(IN_ConsumeMenuEdges(0) == edge_of(IN_MENU_DOWN));
+    /* A tap inside one frame still leaves its edge. */
+    menu_key(2, PAD_SOUTH, true);
+    menu_key(2, PAD_SOUTH, false);
+    (void)InTest_Frame();
+    TEST_CHECK(!IN_MenuDown(2, IN_MENU_CONFIRM) && IN_ConsumeMenuEdges(2) == edge_of(IN_MENU_CONFIRM));
+    TEST_CHECK(IN_ConsumeMenuEdges(0) == 0u && IN_ConsumeMenuEdges(1) == 0u && IN_ConsumeMenuEdges(3) == 0u);
+    for (int seat = 0; seat < IN_PLAYERS; ++seat)
+        menu_key(seat, PAD_DPAD_DOWN, false);
+    (void)InTest_Frame();
+    for (int seat = 0; seat < IN_PLAYERS; ++seat)
+        TEST_CHECK(!IN_MenuDown(seat, IN_MENU_DOWN) && IN_ConsumeMenuEdges(seat) == 0u);
+
+    TEST_CHECK(IN_KeymapAssignMenu(IN_Config(), "pad2", IN_MENU_CONFIRM) == MOTECH_OK);
+    (void)InTest_Frame();
+    menu_key(3, PAD_WEST, true);
+    (void)InTest_Frame();
+    TEST_CHECK(IN_ConsumeMenuEdges(3) == edge_of(IN_MENU_CONFIRM) && !IN_MenuDown(0, IN_MENU_CONFIRM));
+    menu_key(3, PAD_WEST, false);
+    TEST_CHECK(IN_KeymapRelease(IN_Config(), "pad2", IN_PLAYER_MENU, IN_MENU_CONFIRM) == MOTECH_OK);
+    (void)InTest_Frame();
+
+    TEST_CHECK(!IN_MenuDown(-1, IN_MENU_UP) && !IN_MenuDown(IN_PLAYERS, IN_MENU_UP) && !IN_MenuDown(0, IN_MENU_COUNT));
+    TEST_CHECK(IN_ConsumeMenuEdges(-1) == 0u && IN_ConsumeMenuEdges(IN_PLAYERS) == 0u);
+    IN_ClearMenuInputs();
 }
 
 /**
@@ -355,6 +424,7 @@ int main(void)
     builds_and_registers();
     keyboard_moves_the_player();
     mouse_and_menu_follow_binds();
+    each_pad_has_its_own_menu();
     rebinding_follows_the_config();
     console_takes_the_keyboard();
     same_frame_tap_reaches_the_pad();

@@ -133,28 +133,6 @@ bool IN_ActionDown(int player, int target)
 }
 
 /**
- * Tests a menu action.
- * @param target An IN_MenuTarget value.
- * @return True while the action is held.
- */
-bool IN_MenuDown(int target)
-{
-    const IN_MapIds *ids = IN_Ids();
-    return ids && target >= 0 && target < IN_MENU_COUNT && motech_input_action_down(IN_Map(), ids->menu[target]);
-}
-
-/**
- * Tests a press edge of a menu action.
- * @param target An IN_MenuTarget value.
- * @return True when the action went down in the last polled frame.
- */
-bool IN_MenuPressed(int target)
-{
-    const IN_MapIds *ids = IN_Ids();
-    return ids && target >= 0 && target < IN_MENU_COUNT && motech_input_action_pressed(IN_Map(), ids->menu[target]);
-}
-
-/**
  * Reads the wheel of the mouse.
  * @return The notches of the last polled frame, up is positive.
  */

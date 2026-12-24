@@ -87,6 +87,8 @@ struct MwuiNode {
     int thin;             /* 1 draws the words in the thin font of the archive, its Font 1 */
     int bank;             /* the colour bank of the font the words are drawn from, 0 for its first */
     int fade_down;        /* a fill: 1 fades it from its alpha at the top to clear at the bottom, a step for each row of cells */
+    int seat;             /* a row on a page where every seat has its own cursor: the one seat, from 1, whose cursor stands
+                             on it, 0 for a row of every seat */
 };
 
 /* A text key that begins with '=' is literal text: the words after the '=' are drawn as they are and the scene's text

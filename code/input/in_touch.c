@@ -28,7 +28,7 @@ static float sent_x;
 static float sent_y;
 
 /**
- * Queues one button event of seat 1 and of the shared menu owner.
+ * Queues one button event of seat 1 and of the menu actions of seat 1.
  * @param index Pad key number, 0 to 3 for the four touch buttons.
  * @param down True for a press.
  * @return MOTECH_OK, or MOTECH_ERR_FULL.
@@ -36,7 +36,7 @@ static float sent_y;
 static int push_button(uint32_t index, bool down)
 {
     int status = MOTECH_OK;
-    const uint32_t owners[] = {SEAT_ONE, IN_PAD_MENU_OWNER};
+    const uint32_t owners[] = {SEAT_ONE, IN_PAD_MENU_SEAT + SEAT_ONE};
     for (size_t i = 0; i < sizeof owners / sizeof *owners; ++i) {
         const MoTechInputEvent event = {.type = MOTECH_INPUT_BUTTON,
                                         .device = MOTECH_DEVICE_GAMEPAD,

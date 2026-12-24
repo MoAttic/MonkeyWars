@@ -85,7 +85,7 @@ bool IN_CaptureFeed(const MoTechInputEvent *event)
         return true;
     }
     if (source.device == MOTECH_DEVICE_GAMEPAD) {
-        if (((event->code >> 8) & 0xFFu) == IN_PAD_MENU_OWNER)
+        if (((event->code >> 8u) & 0xFFu) >= IN_PAD_MENU_SEAT)
             return true;
         source.code = event->code & 0xFFu;
     }

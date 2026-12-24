@@ -20,6 +20,7 @@
 #include "ui_test_pack.h"
 #include "../archive_art.h"
 #include "../screens/match_ids.h"
+#include "../screens/pause_ids.h"
 #include "../screens/select_state.h"
 #include "../ui_scene.h"
 #include "../ui_screen.h"
@@ -259,6 +260,27 @@ static void check_reach(int first) {
     Test_Check(length == total, "the four directions reach every row of the page");
 }
 
+/** Each seat moves its own cursor from where the game keeps it, in any order, and a confirmed one can still go back. */
+static void check_seat_cursors(void) {
+    /* The characters in the four corners of the grid's first column pair, and what lies below each. */
+    static const int cells[UI_SELECT_PLAYERS] = {9, 10, 2, 0};
+    static const int below[UI_SELECT_PLAYERS] = {UI_SELECT_ID_CHARACTER_CELL + 10, UI_SELECT_ID_CHARACTER_CELL + 1,
+                                                 UI_SELECT_ID_CHARACTER_CELL, UI_SELECT_ID_CHARACTER_RANDOM};
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+        s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = i != 2, .cell = cells[i], .costumes = 1};
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    for (int i = UI_SELECT_PLAYERS - 1; i >= 0; i--) {
+        Test_Check(UI_ScreenInput(MWUI_IN_DOWN, i, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS && s_action.seat == i &&
+                       s_action.id == below[i],
+                   "each seat steps from its own character");
+        Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, i, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ACTIVATE && s_action.seat == i &&
+                       s_action.id == UI_SELECT_ID_CHARACTER_CELL + cells[i],
+                   "accept names the character the seat stands on");
+        Test_Check(UI_ScreenInput(MWUI_IN_BACK, i, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_BACK && s_action.seat == i,
+                   "back names its seat");
+    }
+}
+
 /** The character page: steel consoles, the unlocked portraits, a cursor and badges for each seat and glass on a free one. */
 static void check_characters(const UI_Assets *assets) {
     static const char *const cursors[UI_SELECT_PLAYERS] = UI_ART_CURSORS;
@@ -279,12 +301,18 @@ static void check_characters(const UI_Assets *assets) {
     Test_Check(!row_of(UI_SELECT_ID_CHARACTER_VIEW + 1, &row), "a free seat has glass and no 3D");
     Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_CHARACTER_CELL, "the cursor starts on the player's character");
     check_reach(UI_SELECT_ID_CHARACTER_CELL);
-    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS &&
-                   s_action.id == UI_SELECT_ID_CHARACTER_RANDOM,
+    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS &&
+                   s_action.id == UI_SELECT_ID_CHARACTER_RANDOM && s_action.seat == 0,
                "down from the first character is the question mark");
+    s_game.cursor[0] = UI_SELECT_ID_CHARACTER_RANDOM; /* as the game keeps it */
     Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK &&
                    UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_CHARACTER_RANDOM,
                "a refresh leaves the cursor on the question mark");
+    s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 1, 0.0f, 0.0f) == MOTECH_OK && UI_ScreenInput(MWUI_IN_BACK, 3, 0.0f, 0.0f) == MOTECH_OK &&
+                   s_action.kind == MWUI_ACT_NONE,
+               "a pad with no seat does nothing");
+    s_game.cursor[0] = UI_SELECT_ID_NONE;
 
     for (int i = 0; i < UI_SELECT_ROSTER; i++)
         s_game.open[i] = true;
@@ -297,6 +325,33 @@ static void check_characters(const UI_Assets *assets) {
         check_view(UI_SELECT_ID_CHARACTER_VIEW + i);
     }
     check_reach(UI_SELECT_ID_CHARACTER_CELL);
+    check_seat_cursors();
+}
+
+/**
+ * Checks that every seat walks its own rack and no other.
+ * @param first The first seat that still chooses.
+ * @param column The slot every cursor stands on.
+ */
+static void check_racks(int first, int column) {
+    for (int seat = 0; seat < UI_SELECT_PLAYERS; seat++) {
+        UI_SceneRow row;
+        for (int slot = 0; slot < UI_SELECT_EQUIP_ROWS; slot++)
+            Test_Check(row_of(UI_SelectEquipRow(seat, slot), &row) == (seat >= first), "a player who chooses has six rows");
+        static const MwuiInput steps[] = {MWUI_IN_UP, MWUI_IN_DOWN};
+        for (int i = 0; i < 2 && seat >= first; i++) {
+            const int next = column + (i == 0 ? -1 : 1);
+            s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+            Test_Check(UI_ScreenInput(steps[i], seat, 0.0f, 0.0f) == MOTECH_OK, "the rack takes the input");
+            if (next < 0 || next >= UI_SELECT_EQUIP_ROWS)
+                Test_Check(s_action.kind == MWUI_ACT_NONE, "the ends of a rack lead to no other rack");
+            else
+                Test_Check(s_action.kind == MWUI_ACT_FOCUS && s_action.seat == seat && s_action.id == UI_SelectEquipRow(seat, next),
+                           "a cursor steps along its own rack");
+        }
+        Test_Check(UI_ScreenInput(MWUI_IN_BACK, seat, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_BACK && s_action.seat == seat,
+                   "back works for every seat, confirmed or not");
+    }
 }
 
 /** The loadout page: the badge, the name and the wire of the item under the cursor in every seat and column. */
@@ -306,7 +361,6 @@ static void check_loadouts(const UI_Assets *assets) {
     memset(&s_game, 0, sizeof s_game);
     for (int turn = 0; turn < UI_SELECT_PLAYERS; turn++) {
         for (int column = 0; column <= UI_SELECT_EQUIP_COLUMNS; column++) {
-            s_game.player = turn;
             for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
                 s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = i >= turn, .column = column,
                                                        .badge = {169, 171, 179, 154, 152}};
@@ -316,8 +370,7 @@ static void check_loadouts(const UI_Assets *assets) {
             open_page(UI_SELECT_OWNER_EQUIPMENT);
             draw_everywhere(assets, "weapon select");
             const bool ok = column == UI_SELECT_EQUIP_COLUMNS;
-            Test_Check(UI_SceneFocus(UI_LAYER_MENU) == (ok ? UI_SELECT_ID_EQUIP_CONFIRM : UI_SELECT_ID_EQUIP_CHOICE + column),
-                       "the cursor stands on the player's column");
+            Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SelectEquipRow(0, column), "the pointer shares the cursor of the first player");
             Test_Check(shows("0169") && shows("0171") && shows("0179") && shows("0154") && shows("0152") && shows(UI_ART_OK),
                        "every item has its badge");
             Test_Check(shows(UI_ART_WIRE) == !ok, "a wire leads to the item under the cursor");
@@ -327,14 +380,15 @@ static void check_loadouts(const UI_Assets *assets) {
                 Test_Check(row_of(UI_SELECT_ID_EQUIP_ITEM_VIEW + i, &row) == (!ok && i >= turn),
                            "a player who chooses has room for the 3D item");
             }
-            check_reach(UI_SELECT_ID_EQUIP_CHOICE);
+            check_racks(turn, column);
         }
     }
     memset(&s_game, 0, sizeof s_game);
     s_game.loadout[0] = (UI_SelectLoadout){.seated = true, .choosing = true, .fixed = true, .column = UI_SELECT_EQUIP_COLUMNS};
     open_page(UI_SELECT_OWNER_EQUIPMENT);
     draw_everywhere(assets, "weapon select with a fixed loadout");
-    Test_Check(shows(UI_ART_OK) && UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_EQUIP_CONFIRM, "a fixed loadout offers OK alone");
+    Test_Check(shows(UI_ART_OK) && UI_SceneFocus(UI_LAYER_MENU) == UI_SelectEquipRow(0, UI_SELECT_EQUIP_COLUMNS),
+               "a fixed loadout offers OK alone");
 }
 
 /** The arena page: four chains with every arena on them, the chosen one lit, and the two faces of its bays. */
@@ -392,14 +446,54 @@ static void check_options(const UI_Assets *assets) {
     }
     Test_Check(UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_START, "the page opens on START GAME");
     check_reach(MATCH_ROW_START);
-    Test_Check(UI_ScreenInput(MWUI_IN_UP, 0.0f, 0.0f) == MOTECH_OK && UI_ScreenInput(MWUI_IN_UP, 0.0f, 0.0f) == MOTECH_OK &&
-                   s_action.id == MATCH_ROW_BOT_SKILL && UI_ScreenInput(MWUI_IN_LEFT, 0.0f, 0.0f) == MOTECH_OK &&
+    Test_Check(UI_ScreenInput(MWUI_IN_UP, 0, 0.0f, 0.0f) == MOTECH_OK && UI_ScreenInput(MWUI_IN_UP, 0, 0.0f, 0.0f) == MOTECH_OK &&
+                   s_action.id == MATCH_ROW_BOT_SKILL && UI_ScreenInput(MWUI_IN_LEFT, 0, 0.0f, 0.0f) == MOTECH_OK &&
                    s_action.kind == MWUI_ACT_ADJUST && s_action.delta == -1,
                "left turns the row under the cursor");
 }
 
+static int s_notice;
+
+void G_PauseSnapshot(PauseView *view) {
+    memset(view, 0, sizeof *view);
+    view->notice = s_notice;
+}
+
+/** The match start notice over the options: the steel console, the arena in its bay and the lines, with no page showing through. */
+static void check_notice(const UI_Assets *assets) {
+    UI_SceneRow rows[MAX_IDS];
+    for (s_notice = PAUSE_NOTICE_ARENA; s_notice <= PAUSE_NOTICE_GAUNTLET; s_notice++) {
+        open_page(MATCH_SCREEN_OPTIONS);
+        Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK, "the notice opens over the options");
+        for (int i = 0; i < 2 * MWUI_OPEN_TICKS; i++)
+            UI_SceneTick(nullptr);
+        draw_everywhere(assets, "the match start notice");
+        const bool arena = s_notice == PAUSE_NOTICE_ARENA;
+        Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_BAR) && shows(UI_ART_GLASS_LEFT) && shows(UI_ART_GLASS_RIGHT),
+                   "the notice stands in the steel frame");
+        /* The page under an arena would stand in its window, so it is not drawn. Under a Gauntlet the rock covers it. */
+        Test_Check(s_drawn.picture[strtol(UI_ART_CONSOLE_LEFT, nullptr, 10)] == (arena ? 1 : 2), "the page under the window is not drawn");
+        const int count = UI_SceneRows(UI_LAYER_NOTICE, rows, MAX_IDS);
+        int views = 0, presses = 0;
+        for (int i = 0; i < count; i++) {
+            presses += rows[i].id == PAUSE_ROW_NOTICE_START && rows[i].focusable;
+            if (rows[i].id != PAUSE_VIEW_NOTICE_ARENA)
+                continue;
+            const MwuiRect bay = mwui_page_box((MwuiRect){0.0f, 0.0f, 1920.0f, 1080.0f}, (MwuiCells){18, 128, 66, 79});
+            Test_Check(rows[i].kind == MWUI_VIEWPORT && fabsf(rows[i].x0 * 1920.0f - bay.x0) < 0.5f && fabsf(rows[i].y1 * 1080.0f - bay.y1) < 0.5f,
+                       "the arena stands in the lower bay");
+            views++;
+        }
+        Test_Check(views == arena && presses == 1, "an arena has its view, a Gauntlet has none, and the prompt takes the press");
+        Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 1, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ACTIVATE &&
+                       s_action.id == PAUSE_ROW_NOTICE_START && s_action.seat == 1,
+                   "any pad accepts the notice");
+        Test_Check(UI_ScreenClose(PAUSE_SCREEN_START) == MOTECH_OK, "the notice closes");
+    }
+}
+
 /**
- * Runs the checks of the four pages.
+ * Runs the checks of the four pages and the notice after them.
  * @return 0 when every check passed.
  */
 int main(void) {
@@ -412,10 +506,12 @@ int main(void) {
     UI_Assets *assets = fixture_assets();
     UI_ScreensSelect();
     UI_ScreensMatch();
+    UI_ScreensPause();
     check_characters(assets);
     check_loadouts(assets);
     check_arenas(assets);
     check_options(assets);
+    check_notice(assets);
     motech_config_unbind_all(IN_Config());
     open_page(MATCH_SCREEN_SCENARIO);
     draw_everywhere(assets, "arena select with nothing bound to confirm");

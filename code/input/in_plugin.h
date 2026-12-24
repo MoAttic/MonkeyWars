@@ -18,7 +18,7 @@ extern "C" {
 #endif
 
 #define IN_CODE_KEY(scancode) ((uint32_t)(scancode))
-#define IN_CODE_PAD(player, button) (0x10000u | (((uint32_t)(player) & 0xFFu) << 8) | ((uint32_t)(button) & 0xFFu))
+#define IN_CODE_PAD(player, button) (0x10000u | (((uint32_t)(player) & 0xFFu) << 8u) | ((uint32_t)(button) & 0xFFu))
 
 /**
  * Builds the MoTech Input plugin descriptor backed by SDL3 input polling.
@@ -48,11 +48,21 @@ MoTechInputMap *IN_Map(void);
 int IN_Rumble(int player, float strength, uint32_t milliseconds);
 
 /**
- * Consumes latched rising-edge menu action bits (indexed by IN_MenuTarget) recorded during input polling before
- * config bindings can swallow them. Survives zero-tick high-FPS render frames until drained by the game tick.
- * @return Bitmask of newly pressed IN_MenuTarget actions since the last consume.
+ * Tests a menu action of one seat. The pad of the seat holds it by the pad keys bound to the action, a scripted pad by its
+ * d-pad, A and B, and the keyboard and mouse binds count for the first seat.
+ * @param seat Zero based seat.
+ * @param target An IN_MenuTarget value.
+ * @return True while the seat holds the action, false for a seat or target out of range.
  */
-uint32_t IN_ConsumeMenuEdges(void);
+bool IN_MenuDown(int seat, int target);
+
+/**
+ * Consumes the latched rising-edge menu action bits of one seat (indexed by IN_MenuTarget) recorded during input polling
+ * before config bindings can swallow them. Survives zero-tick high-FPS render frames until drained by the game tick.
+ * @param seat Zero based seat.
+ * @return Bitmask of the IN_MenuTarget actions the seat pressed since its last consume, 0 for a seat out of range.
+ */
+uint32_t IN_ConsumeMenuEdges(int seat);
 
 /**
  * Consumes a latched left mouse button press recorded during input polling.

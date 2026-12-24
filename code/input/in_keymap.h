@@ -103,6 +103,13 @@ int IN_KeymapAssignMenu(MoTechConfig *config, const char *key, int target);
 int IN_KeymapRelease(MoTechConfig *config, const char *key, int player, int target);
 
 /**
+ * Gives the pad keys the last IN_KeymapApply bound to a menu action. Every pad reads them for its own seat.
+ * @param target An IN_MenuTarget value.
+ * @return One bit for each pad key number, 0 for a target out of range.
+ */
+uint32_t IN_KeymapMenuPadKeys(int target);
+
+/**
  * Finds the keys bound to a menu target.
  * @param config The config that holds the binds.
  * @param target An IN_MenuTarget value.

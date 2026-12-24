@@ -97,7 +97,7 @@ static void one_surface(unsigned width, unsigned height)
     drain(&events);
     TEST_CHECK(events.count == 0);
 
-    /* On: each button presses and releases the south, east, west and north key of seat 1 and of the menu owner. */
+    /* On: each button presses and releases the south, east, west and north key of seat 1 and of its menu actions. */
     set_touch(true);
     for (int i = 0; i < MOTECH_TOUCH_BUTTONS; ++i) {
         const MoTechViewportRect b = layout.buttons[i];
@@ -105,7 +105,7 @@ static void one_surface(unsigned width, unsigned height)
         const float x = (b.x + b.w / 2) / w, y = (b.y + b.h / 2) / h;
         TEST_CHECK(IN_TouchFinger(id, x, y, true) == MOTECH_OK);
         drain(&events);
-        const uint32_t seat = IN_CODE_PAD(0, i), menu = IN_CODE_PAD(IN_PAD_MENU_OWNER, i);
+        const uint32_t seat = IN_CODE_PAD(0, i), menu = IN_CODE_PAD(IN_PAD_MENU_SEAT, i);
         const MoTechInputEvent *own = find(&events, MOTECH_INPUT_BUTTON, seat);
         const MoTechInputEvent *shared = find(&events, MOTECH_INPUT_BUTTON, menu);
         TEST_CHECK(own && shared && own->value == 1.0f && shared->value == 1.0f);

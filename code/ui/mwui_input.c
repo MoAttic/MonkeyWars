@@ -40,7 +40,7 @@ int mwui_nav_take_events(MwuiNav *nav)
 
 static MwuiAction act(MwuiActionKind kind, int id, int delta)
 {
-    return (MwuiAction){kind, id, delta, 0.0f};
+    return (MwuiAction){.kind = kind, .id = id, .delta = delta};
 }
 
 /**

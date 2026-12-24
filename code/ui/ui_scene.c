@@ -610,6 +610,45 @@ bool UI_SceneInputAt(MwuiInput input, float window_x, float window_y, MwuiAction
 }
 
 /**
+ * Drops the rows that belong to the cursor of another seat.
+ * @return the count of boxes left
+ * @param boxes the boxes, packed in place
+ * @param n the n
+ * @param seat the zero based seat whose cursor moves
+ */
+static int keep_seat(MwuiBox *boxes, int n, int seat)
+{
+    int kept = 0;
+    for (int i = 0; i < n; ++i)
+        if (boxes[i].node->seat == 0 || boxes[i].node->seat == seat + 1)
+            boxes[kept++] = boxes[i];
+    return kept;
+}
+
+bool UI_SceneSeatInput(MwuiInput input, int seat, int focus, MwuiAction *out)
+{
+    *out = (MwuiAction){.kind = MWUI_ACT_NONE, .seat = seat};
+    pthread_mutex_lock(&g_lock);
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    int n = 0;
+    float scale = 0.0f;
+    const int top = top_locked();
+    if (top >= 0 && leaving_locked(&g_layer[top])) {
+        pthread_mutex_unlock(&g_lock);
+        return true;
+    }
+    const bool ok = top >= 0 && solve_scene(&g_layer[top].scene, g_target_w, g_target_h, boxes, &n, &scale) == 1;
+    if (ok) {
+        MwuiNav nav = {.focus = focus};
+        *out = mwui_nav_input(&nav, boxes, keep_seat(boxes, n, seat), input, 0.0f, 0.0f);
+        out->seat = seat;
+        g_layer[top].pending = (int)((unsigned)g_layer[top].pending | (unsigned)mwui_nav_take_events(&nav));
+    }
+    pthread_mutex_unlock(&g_lock);
+    return ok;
+}
+
+/**
  * Moves the focus or answers the action in *out. (x, y) is the pointer in target pixels.
  * @param input the input
  * @param x the x
@@ -620,7 +659,7 @@ bool UI_SceneInputAt(MwuiInput input, float window_x, float window_y, MwuiAction
 bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out)
 {
     if (out)
-        *out = (MwuiAction){MWUI_ACT_NONE, 0, 0, 0};
+        *out = (MwuiAction){.kind = MWUI_ACT_NONE};
     pthread_mutex_lock(&g_lock);
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
     int n = 0;
@@ -684,7 +723,7 @@ static int map_pointer(const MoTechPointerEvent *event, float window_w, float wi
 int UI_ScenePointer(const MoTechPointerEvent *event, float window_w, float window_h, MwuiAction *out)
 {
     if (out)
-        *out = (MwuiAction){MWUI_ACT_NONE, 0, 0, 0.0f};
+        *out = (MwuiAction){.kind = MWUI_ACT_NONE};
     if (!event || !out)
         return MOTECH_ERR_INVALID;
     pthread_mutex_lock(&g_lock);

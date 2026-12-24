@@ -437,22 +437,17 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
     return MOTECH_OK;
 }
 
-/**
- * Takes back the character confirmed by the last confirmed player in slot order.
- * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND.
- */
-int Menu_ReopenPlayerCharacter(void) {
+int Menu_ReopenPlayerCharacter(s32 player) {
     SelectionScreenState *menu = g_characterSelectionMenu;
 
-    for (s32 i = UI_SELECT_PLAYERS - 1; menu != nullptr && i >= 0; i--) {
-        if (menu->players[i].selectionState == SELECT_STATE_CONFIRMED) {
-            menu->players[i].selectionState = SELECT_STATE_CHOOSING;
-            menu->players[i].choice = 0;
-            Preview_SetPreviewTransformUpdate(&menu->players[i].model, 1);
-            return MOTECH_OK;
-        }
+    if (menu == nullptr || player < 0 || player >= UI_SELECT_PLAYERS ||
+        menu->players[player].selectionState != SELECT_STATE_CONFIRMED) {
+        return MOTECH_ERR_NOT_FOUND;
     }
-    return MOTECH_ERR_NOT_FOUND;
+    menu->players[player].selectionState = SELECT_STATE_CHOOSING;
+    menu->players[player].choice = 0;
+    Preview_SetPreviewTransformUpdate(&menu->players[player].model, 1);
+    return MOTECH_OK;
 }
 
 void Menu_RandomizeCharacterPreview(s32 player) {

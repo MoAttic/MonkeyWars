@@ -29,6 +29,8 @@ constexpr int UI_SELECT_ROSTER = 17;
 constexpr int UI_SELECT_COSTUMES = 3;
 /** Equipment columns a player turns: two of the first kind, two weapons and one of the last kind. */
 constexpr int UI_SELECT_EQUIP_COLUMNS = 5;
+/** Rows of the rack a player's loadout cursor walks: the equipment columns, then OK. */
+constexpr int UI_SELECT_EQUIP_ROWS = UI_SELECT_EQUIP_COLUMNS + 1;
 /** Longest text value, with its terminator. */
 constexpr size_t UI_SELECT_TEXT = 48;
 
@@ -37,12 +39,11 @@ enum {
     UI_SELECT_ID_NONE = 0,
     UI_SELECT_ID_CHARACTER_CELL = 100,   /* + roster row: the portrait of a character that may be chosen */
     UI_SELECT_ID_CHARACTER_RANDOM = 120, /* the question mark */
-    UI_SELECT_ID_CHARACTER_COSTUME = 121, /* the strap: turns the costume of the player who chooses */
+    UI_SELECT_ID_CHARACTER_COSTUME = 121, /* the strap: turns the costume of the player whose cursor is on it */
     UI_SELECT_ID_CHARACTER_VIEW = 130,   /* + player: the 3D preview box of that player */
-    UI_SELECT_ID_EQUIP_CHOICE = 200,     /* + column: turns the item of that column */
-    UI_SELECT_ID_EQUIP_CONFIRM = 210,
-    UI_SELECT_ID_EQUIP_VIEW = 220,       /* + player: the 3D preview box of that player's character */
-    UI_SELECT_ID_EQUIP_ITEM_VIEW = 230,  /* + player: the 3D preview box of the item under that player's cursor */
+    UI_SELECT_ID_EQUIP_ROW = 200,        /* + UI_SELECT_EQUIP_ROWS * player + row, see UI_SelectEquipRow */
+    UI_SELECT_ID_EQUIP_VIEW = 230,       /* + player: the 3D preview box of that player's character */
+    UI_SELECT_ID_EQUIP_ITEM_VIEW = 240,  /* + player: the 3D preview box of the item under that player's cursor */
     UI_SELECT_ID_JOIN_BOT = 300,
     UI_SELECT_ID_JOIN_RANK = 305,
     UI_SELECT_ID_JOIN_MODEL = 310,
@@ -50,6 +51,16 @@ enum {
     UI_SELECT_ID_JOIN_ACCEPT = 330,
     UI_SELECT_ID_JOIN_BACK = 340
 };
+
+/**
+ * The row id of a slot of a player's rack.
+ * @param player Player slot 0 to 3.
+ * @param row Equipment column, which the row turns, or UI_SELECT_EQUIP_COLUMNS for OK.
+ * @return The id.
+ */
+static inline int UI_SelectEquipRow(int player, int row) {
+    return UI_SELECT_ID_EQUIP_ROW + UI_SELECT_EQUIP_ROWS * player + row;
+}
 
 /** One player of the character screen. */
 typedef struct UI_SelectSeat {
@@ -75,9 +86,12 @@ typedef struct UI_SelectLoadout {
  * @invariant Every string is NUL terminated. An empty string is a real answer, an unknown key is not.
  */
 typedef struct UI_SelectState {
-    int player; /* the player whose turn it is, or the bot a join page edits */
+    int bot; /* the bot the join page edits */
     bool open[UI_SELECT_ROSTER]; /* the characters the profiles unlocked */
     UI_SelectSeat seat[UI_SELECT_PLAYERS];
+    /* Where the cursor of each player stands on the character screen when it is not on that player's character:
+     * UI_SELECT_ID_CHARACTER_RANDOM or UI_SELECT_ID_CHARACTER_COSTUME, else UI_SELECT_ID_NONE. The game side keeps it. */
+    int cursor[UI_SELECT_PLAYERS];
     UI_SelectLoadout loadout[UI_SELECT_PLAYERS];
     char join_bot[UI_SELECT_TEXT];
     char join_rank[UI_SELECT_TEXT];

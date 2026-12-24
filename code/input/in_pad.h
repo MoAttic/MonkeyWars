@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The game and menu readers over the MoTech input map.
+ * @module The game readers over the MoTech input map.
  *
  * Every pad read of the game goes through IN_Map. IN_PadRead composes the cartridge pad word, the stick and the
- * look input of one player from the actions and axes of the map. The menu readers give the shared menu actions.
+ * look input of one player from the actions and axes of the map. in_plugin.h has the menu actions of each seat.
  */
 #ifndef IN_PAD_H
 #define IN_PAD_H
@@ -88,20 +88,6 @@ int IN_PadRead(int player, IN_PadFrame *frame);
  * @return True while the action is held.
  */
 bool IN_ActionDown(int player, int target);
-
-/**
- * Tests a menu action.
- * @param target An IN_MenuTarget value.
- * @return True while the action is held.
- */
-bool IN_MenuDown(int target);
-
-/**
- * Tests a press edge of a menu action.
- * @param target An IN_MenuTarget value.
- * @return True when the action went down in the last polled frame.
- */
-bool IN_MenuPressed(int target);
 
 /**
  * Reads the wheel of the mouse.

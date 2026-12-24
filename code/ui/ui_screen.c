@@ -308,18 +308,27 @@ int UI_ScreenTop(int layer)
 /**
  * Routes one pad or pointer input through the topmost screen and hands the action it answers to G_MenuAction.
  * @param input the logical menu input
+ * @param seat the zero based seat it comes from
  * @param window_x the pointer x as a fraction of the window
  * @param window_y the pointer y as a fraction of the window
  * @return MOTECH_OK when the input was read, MOTECH_ERR_NOT_FOUND when no screen is open or the scene is not one a screen
  *         opened, MOTECH_ERR_CONTRACT for a tree that does not solve, or the status of G_MenuAction
  */
-int UI_ScreenInput(MwuiInput input, float window_x, float window_y)
+int UI_ScreenInput(MwuiInput input, int seat, float window_x, float window_y)
 {
     pthread_mutex_lock(&g_lock);
     const int layer = UI_SceneTopLayer();
     const int owner = layer >= 0 && g_depth[layer] > 0 ? g_stack[layer][g_depth[layer] - 1] : -1;
-    MwuiAction action = {MWUI_ACT_NONE, 0, 0, 0};
-    const bool solved = owner >= 0 && UI_SceneInputAt(input, window_x, window_y, &action);
+    const UI_ScreenDef *def = owner >= 0 ? def_locked(owner) : nullptr;
+    MwuiAction action = {.kind = MWUI_ACT_NONE};
+    bool solved = false;
+    if (def && def->seat_focus) {
+        const int focus = def->seat_focus(def->state, seat);
+        solved = focus == 0 || UI_SceneSeatInput(input, seat, focus, &action);
+    } else if (def) {
+        solved = UI_SceneInputAt(input, window_x, window_y, &action);
+        action.seat = seat;
+    }
     pthread_mutex_unlock(&g_lock);
     if (owner < 0)
         return MOTECH_ERR_NOT_FOUND;
@@ -354,7 +363,7 @@ static int apply_level(int owner, const UI_ScreenDef *def, int id, float target)
         const int dir = gap > 0.0f ? 1 : gap < 0.0f ? -1 : 0;
         if (dir == 0 || (last != 0 && dir != last))
             return MOTECH_OK;
-        const MwuiAction adjust = {MWUI_ACT_ADJUST, id, dir, 0.0f};
+        const MwuiAction adjust = {.kind = MWUI_ACT_ADJUST, .id = id, .delta = dir};
         const int status = G_MenuAction(owner, &adjust);
         if (status != MOTECH_OK)
             return status;
@@ -382,7 +391,7 @@ int UI_ScreenPointer(const MoTechPointerEvent *event, float window_w, float wind
     const int owner = layer >= 0 && g_depth[layer] > 0 ? g_stack[layer][g_depth[layer] - 1] : -1;
     const UI_ScreenDef *registered = owner >= 0 ? def_locked(owner) : nullptr;
     const UI_ScreenDef def = registered ? *registered : (UI_ScreenDef){0};
-    MwuiAction action = {MWUI_ACT_NONE, 0, 0, 0.0f};
+    MwuiAction action = {.kind = MWUI_ACT_NONE};
     const int status = owner >= 0 ? UI_ScenePointer(event, window_w, window_h, &action) : MOTECH_ERR_NOT_FOUND;
     pthread_mutex_unlock(&g_lock);
     if (status != MOTECH_OK)

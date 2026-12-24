@@ -43,19 +43,6 @@ static constexpr uint32_t SELECT_CUE_BACK = 3708;
 static const char *const k_bot_tiers[] = {"EASY", "NORMAL", "HARD"};
 
 /**
- * Finds the player whose turn it is to choose a character.
- * @return The first player still choosing, or -1.
- */
-static int choosing_character(void) {
-    for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
-        if (Menu_PlayerIsChoosing(player)) {
-            return player;
-        }
-    }
-    return -1;
-}
-
-/**
  * Copies the seats of the character page and the characters that may be chosen.
  * @param state Receives them.
  */
@@ -67,7 +54,6 @@ static void snapshot_characters(UI_SelectState *state) {
     if (!menu) {
         return;
     }
-    state->player = choosing_character();
     for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
         const SelectionScreenPlayer *slot = &menu->players[player];
         const int costumes = Menu_CountCostumes(player, slot->kind);
@@ -99,7 +85,6 @@ static void snapshot_loadouts(UI_SelectState *state) {
     if (!screen) {
         return;
     }
-    state->player = Equip_ChoosingPlayer();
     for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
         const EquipmentPanel *panel = &screen->panels[player];
         UI_SelectLoadout *loadout = &state->loadout[player];
@@ -122,17 +107,17 @@ static void snapshot_loadouts(UI_SelectState *state) {
 
 /**
  * Copies the bot the bot configuration page edits.
- * @param state Holds the bot in player and receives its words.
+ * @param state Holds the bot and receives its words.
  */
 static void snapshot_bot(UI_SelectState *state) {
     const int bots = Join_CountUsedSlots();
 
-    if (state->player < 0 || state->player >= bots) {
-        state->player = 0;
+    if (state->bot < 0 || state->bot >= bots) {
+        state->bot = 0;
     }
-    const struct PlayerJoinRequestEntry *bot = &g_joinRequestEntries[state->player];
+    const struct PlayerJoinRequestEntry *bot = &g_joinRequestEntries[state->bot];
     const bool tiered = bot->variant >= 0 && (size_t)bot->variant < sizeof k_bot_tiers / sizeof k_bot_tiers[0];
-    (void)snprintf(state->join_bot, sizeof state->join_bot, "%d", state->player + 1);
+    (void)snprintf(state->join_bot, sizeof state->join_bot, "%d", state->bot + 1);
     (void)snprintf(state->join_model, sizeof state->join_model, "%s", bot->id >= 0 ? bot->name : "");
     (void)snprintf(state->join_rank, sizeof state->join_rank, "%s", bot->id >= 0 && tiered ? k_bot_tiers[bot->variant] : "");
 }
@@ -152,16 +137,22 @@ void G_SelectSnapshot(int owner, UI_SelectState *state) {
 }
 
 /**
- * Handles one character select action. The cursor chooses the character it stands on for the player whose turn it is, accept
- * confirms it, the question mark draws one, the strap turns the costume and back takes the last confirm back before it leaves.
+ * Handles one character select action of the player it came from. The cursor chooses the character it stands on, accept
+ * confirms it, the question mark draws one and the strap turns the costume. Back takes the player's own confirm back, and
+ * leaves the page for a player who has none. A player who confirmed only goes back.
  * @param action Solved menu action.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the screen has not, or the refusal of the choice or the confirm.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the screen has not, MOTECH_ERR_INVALID for no such player, or the refusal
+ *         of the choice or the confirm.
  */
 static int select_character_action(const MwuiAction *action) {
     const int id = action->id;
+    const int player = action->seat;
+    if (player < 0 || player >= UI_SELECT_PLAYERS) {
+        return MOTECH_ERR_INVALID;
+    }
     if (action->kind == MWUI_ACT_BACK) {
         (void)Select_PlayCue(SELECT_CUE_BACK);
-        if (Menu_ReopenPlayerCharacter() == MOTECH_OK) {
+        if (Menu_ReopenPlayerCharacter(player) == MOTECH_OK) {
             return MOTECH_OK;
         }
         if (g_characterSelectionMenu) {
@@ -169,12 +160,16 @@ static int select_character_action(const MwuiAction *action) {
         }
         return UI_ScreenClose(UI_SELECT_OWNER_CHARACTER);
     }
-    const int player = choosing_character();
-    if (player < 0) {
+    if (!g_characterSelectionMenu) {
         return MOTECH_ERR_INVALID;
     }
+    if (!Menu_PlayerIsChoosing(player)) {
+        return MOTECH_OK;
+    }
+    int *cursor = &UI_SelectStateGet()->cursor[player];
     const bool accept = action->kind == MWUI_ACT_ACTIVATE;
     if (id >= UI_SELECT_ID_CHARACTER_CELL && id < UI_SELECT_ID_CHARACTER_CELL + UI_SELECT_ROSTER) {
+        *cursor = UI_SELECT_ID_NONE;
         const int chosen = Menu_ChoosePlayerCharacter(player, id - UI_SELECT_ID_CHARACTER_CELL);
         if (chosen != MOTECH_OK || !accept) {
             return chosen;
@@ -183,6 +178,7 @@ static int select_character_action(const MwuiAction *action) {
         return Menu_ConfirmPlayerCharacter(player);
     }
     if (id == UI_SELECT_ID_CHARACTER_RANDOM) {
+        *cursor = id;
         if (accept) {
             (void)Select_PlayCue(SELECT_CUE_ACCEPT);
             Menu_RandomizeCharacterPreview(player);
@@ -190,6 +186,7 @@ static int select_character_action(const MwuiAction *action) {
         return MOTECH_OK;
     }
     if (id == UI_SELECT_ID_CHARACTER_COSTUME) {
+        *cursor = id;
         if (accept) {
             (void)Select_PlayCue(SELECT_CUE_COSTUME);
             return Menu_StepPlayerCostume(player);
@@ -200,42 +197,51 @@ static int select_character_action(const MwuiAction *action) {
 }
 
 /**
- * Handles one equipment select action for the player whose turn it is.
+ * Handles one equipment select action of the player it came from, on that player's rack. Back takes the player's own confirm
+ * back, and leaves the page for a player who has none. A player who confirmed only goes back.
  * @param action Solved menu action.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the screen has not, or MOTECH_ERR_INVALID with nobody choosing.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the screen has not, or MOTECH_ERR_INVALID for no such player.
  */
 static int select_equipment_action(const MwuiAction *action) {
-    const int id = action->id;
+    const int player = action->seat;
+    if (player < 0 || player >= UI_SELECT_PLAYERS) {
+        return MOTECH_ERR_INVALID;
+    }
     if (action->kind == MWUI_ACT_BACK) {
         (void)Select_PlayCue(SELECT_CUE_BACK);
-        if (Equip_ReopenSelection() == MOTECH_OK) {
+        if (Equip_ReopenSelection(player) == MOTECH_OK) {
             return MOTECH_OK;
         }
         Equip_EndSelection();
         const int closed = UI_ScreenClose(UI_SELECT_OWNER_EQUIPMENT);
         return closed == MOTECH_OK ? G_MenuOpenCharacterSelect() : closed;
     }
-    const s32 player = Equip_ChoosingPlayer();
-    if (player < 0) {
+    if (g_equipmentAndResultsScreen == nullptr) {
         return MOTECH_ERR_INVALID;
     }
-    if (id >= UI_SELECT_ID_EQUIP_CHOICE && id < UI_SELECT_ID_EQUIP_CHOICE + UI_SELECT_EQUIP_COLUMNS) {
-        Equip_SelectEquipmentColumn(player, id - UI_SELECT_ID_EQUIP_CHOICE);
-        if (action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE) {
-            (void)Select_PlayCue(SELECT_CUE_TURN);
-            Equip_CycleEquipmentChoice(player, action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
-        }
+    const int slot = action->id - UI_SELECT_ID_EQUIP_ROW;
+    if (slot < 0 || slot >= UI_SELECT_PLAYERS * UI_SELECT_EQUIP_ROWS) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    /* The pointer reaches every rack and turns the one of its own player alone. */
+    if (slot / UI_SELECT_EQUIP_ROWS != player || !Equip_PlayerIsChoosing(player)) {
         return MOTECH_OK;
     }
-    if (id == UI_SELECT_ID_EQUIP_CONFIRM) {
-        Equip_SelectEquipmentColumn(player, UI_SELECT_EQUIP_COLUMNS);
-        if (action->kind != MWUI_ACT_ACTIVATE) {
-            return MOTECH_OK;
-        }
-        (void)Select_PlayCue(SELECT_CUE_ACCEPT);
-        return Equip_ConfirmSelection(player);
+    const int column = slot % UI_SELECT_EQUIP_ROWS;
+    Equip_SelectEquipmentColumn(player, column);
+    if (action->kind == MWUI_ACT_FOCUS) {
+        return MOTECH_OK;
     }
-    return action->kind == MWUI_ACT_FOCUS ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+    if (column < UI_SELECT_EQUIP_COLUMNS) {
+        (void)Select_PlayCue(SELECT_CUE_TURN);
+        Equip_CycleEquipmentChoice(player, action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
+        return MOTECH_OK;
+    }
+    if (action->kind != MWUI_ACT_ACTIVATE) {
+        return MOTECH_OK;
+    }
+    (void)Select_PlayCue(SELECT_CUE_ACCEPT);
+    return Equip_ConfirmSelection(player);
 }
 
 /**
@@ -259,7 +265,7 @@ static int select_join_action(UI_SelectState *state, const MwuiAction *action) {
     switch (id) {
     case UI_SELECT_ID_JOIN_BOT:
         (void)Select_PlayCue(SELECT_CUE_TURN);
-        state->player = bots > 0 ? (state->player + step + bots) % bots : 0;
+        state->bot = bots > 0 ? (state->bot + step + bots) % bots : 0;
         return MOTECH_OK;
     case UI_SELECT_ID_JOIN_MODEL:
         return step < 0 ? Frontend_SelectPreviousJoinModel(nullptr, nullptr, nullptr, 0)
@@ -274,7 +280,7 @@ static int select_join_action(UI_SelectState *state, const MwuiAction *action) {
 }
 
 int G_MenuOpenBotConfiguration(void) {
-    UI_SelectStateGet()->player = 0;
+    UI_SelectStateGet()->bot = 0;
     return UI_ScreenOpen(UI_SELECT_OWNER_JOIN);
 }
 

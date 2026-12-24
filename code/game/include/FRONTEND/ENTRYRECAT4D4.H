@@ -63,10 +63,11 @@ int Equip_BeginSelection(void);
 void Equip_EndSelection(void);
 
 /**
- * Finds the player whose turn it is to choose a loadout.
- * @return The first player still choosing, or -1 when nobody is.
+ * Tells whether a player still chooses a loadout.
+ * @param player Player slot 0 to 3.
+ * @return True for a seated player who has not confirmed.
  */
-s32 Equip_ChoosingPlayer(void);
+bool Equip_PlayerIsChoosing(s32 player);
 
 /**
  * Confirms a player's loadout. The last confirm writes every loadout to the match and opens the page that follows.
@@ -76,10 +77,11 @@ s32 Equip_ChoosingPlayer(void);
 int Equip_ConfirmSelection(s32 player);
 
 /**
- * Takes back the loadout confirmed last.
- * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when no player has confirmed.
+ * Takes back the loadout a player confirmed. The other players keep theirs.
+ * @param player Player slot 0 to 3.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a player who has not confirmed.
  */
-int Equip_ReopenSelection(void);
+int Equip_ReopenSelection(s32 player);
 
 #if defined(__has_include)
 #endif

@@ -43,7 +43,7 @@ void Simple_InitSimpleInstance(StaticObject *inst, CROMSimpleInstance *rec, s32 
     inst->resource = 0;
     inst->resourceSize = 0;
     if (rec->variation == 0xFFFF) {
-        ((inst->type) = (&g_defaultEffectDefinition));
+        ((inst->type) = (&g_defaultEffectDefinition.header));
     } else {
         ((inst->type) = (Scene_GetActorDefinition(&g_world, rec->variation)));
     }

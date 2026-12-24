@@ -35,13 +35,17 @@ typedef struct ActorDefinitionModelRecord {
 } ActorDefinitionModelRecord;
 _Static_assert(sizeof(ActorDefinitionModelRecord) == 0x2C, "model keyed actor definition size");
 
-/* The bounded variant extends the common definition with two bound values. */
+/* The definition of a scene effect, a kind 8 definition: the header, then the sizes that Gobjinst_GetActorRadius and
+ * Gobjinst_GetActorHeight read. Effect_InitEffectPool fills both shared definitions. It writes the sizes of the bounded one
+ * only, so an effect with the default definition has a radius of zero, and its flag gives it a fixed height. */
 typedef struct EffectDefinitionBounds {
     ActorDefinitionHeader header;
-    f32 boundsA;
-    f32 boundsB;
+    f32 radius;
+    f32 height;
 } EffectDefinitionBounds;
-_Static_assert(sizeof(EffectDefinitionBounds) == 32, "bounded effect definition record");
+_Static_assert(sizeof(EffectDefinitionBounds) == 32, "scene effect definition record");
+_Static_assert(offsetof(EffectDefinitionBounds, radius) == 0x18, "scene effect definition record");
+_Static_assert(offsetof(EffectDefinitionBounds, height) == 0x1C, "scene effect definition record");
 
 /* The definition every particle shares, a kind 0 definition: the header, then the sizes that Gobjinst_GetActorRadius,
  * Gobjinst_GetActorHeight and InstHdr_GetActorBaseOffset read of a kind 0 object. Batch_InitSlotPool fills the header and
@@ -58,7 +62,7 @@ _Static_assert(offsetof(ParticleActorDefinition, height) == 0x1C, "particle acto
 _Static_assert(offsetof(ParticleActorDefinition, baseOffset) == 0x20, "particle actor definition record");
 
 extern ParticleActorDefinition g_particleActorDefinition;
-extern ActorDefinitionHeader g_defaultEffectDefinition;
+extern EffectDefinitionBounds g_defaultEffectDefinition;
 extern EffectDefinitionBounds g_boundedEffectDefinition;
 #if defined(__has_include)
 #endif

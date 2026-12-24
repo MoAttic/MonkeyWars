@@ -29,15 +29,15 @@ void Effect_InitEffectPool(EffectSlotPool *world) {
     ((world->slots[EFFECT_SLOTS - 1].next) = (void *)(0));
 #line 24
     Playerai_InitializeCompactAnimationState(&g_defaultEffectDefinition);
-    ((ActorDefinitionHeader *)&g_defaultEffectDefinition)->kind = 8;
-    ((ActorDefinitionHeader *)&g_defaultEffectDefinition)->flags = 1;
-    ((ActorDefinitionHeader *)&g_defaultEffectDefinition)->send = 0;
+    g_defaultEffectDefinition.header.kind = 8;
+    g_defaultEffectDefinition.header.flags = 1;
+    g_defaultEffectDefinition.header.send = 0;
     Playerai_InitializeCompactAnimationState(&g_boundedEffectDefinition);
-    ((EffectDefinitionBounds *)&g_boundedEffectDefinition)->header.kind = 8;
-    ((EffectDefinitionBounds *)&g_boundedEffectDefinition)->header.flags = 0;
-    ((EffectDefinitionBounds *)&g_boundedEffectDefinition)->header.send = 0;
-    ((EffectDefinitionBounds *)&g_boundedEffectDefinition)->boundsA = g_effectDefinitionDefaultBounds;
-    ((EffectDefinitionBounds *)&g_boundedEffectDefinition)->boundsB = g_effectDefinitionDefaultBounds;
+    g_boundedEffectDefinition.header.kind = 8;
+    g_boundedEffectDefinition.header.flags = 0;
+    g_boundedEffectDefinition.header.send = 0;
+    g_boundedEffectDefinition.radius = g_effectDefinitionDefaultBounds;
+    g_boundedEffectDefinition.height = g_effectDefinitionDefaultBounds;
     for (i = 0; i < EFFECT_SLOTS; i++) {
         InitializeEffectSlot(&world->slots[i]);
     }

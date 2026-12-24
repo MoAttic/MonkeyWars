@@ -269,7 +269,7 @@ void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVec
   }
   else
   {
-    ((((SceneEffect *)(effectActor))->definition) = (&g_defaultEffectDefinition));
+    ((((SceneEffect *)(effectActor))->definition) = (&g_defaultEffectDefinition.header));
 #line 210
   }
   ((SceneEffect *)(effectActor))->lifetime = initialLifetime;
@@ -378,7 +378,7 @@ void UpdateEffectPool(EffectSlotPool *world) {
 }
 
 void InitializeEffectSlot(struct EffectSlot *effectSlot) {
-    ((effectSlot->definition) = (&g_defaultEffectDefinition));
+    ((effectSlot->definition) = (&g_defaultEffectDefinition.header));
 #line 306
     effectSlot->active = 3;
     effectSlot->state = 0;
@@ -413,7 +413,7 @@ void UpdateEffectMotionAndBounds(SceneEffect *effect)
     saved = effect->position;
   }
   Simpinst_UpdateModelAndScale(effect);
-  if (((ActorDefinitionHeader *)(effect->definition))!= (&g_defaultEffectDefinition))
+  if (((ActorDefinitionHeader *)(effect->definition))!= (&g_defaultEffectDefinition.header))
 #line 336
   {
     effect->rotation.x = 0.0f;

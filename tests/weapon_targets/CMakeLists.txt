@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# What a weapon aims at, how far its projectile reaches, what size it has and how its effect ends.
-foreach(name aim_candidates particle_reach particle_extent particle_finish)
+# What a weapon aims at, how far its projectile reaches, what size it and a scene effect have and how its effect ends.
+foreach(name aim_candidates particle_reach particle_extent effect_extent particle_finish)
     add_executable(test_${name} test_${name}.c)
     rw_warnings(test_${name})
     target_include_directories(test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
@@ -21,14 +21,17 @@ set(extent_units "${game}/MENU/ITEMS/BATCH/BATCH.c" "${game}/ENGINE/PARTICLE/PAR
     "${game}/ENGINE/INSTANCE/GOBJINST/GAMEOBJECT_GETACTORHEIGHT.c" "${game}/AI/PLAYERAI/PLAYERAI.c"
     "${game}/ENGINE/CACHE/LIST/LIST.c" "${game}/ENGINE/GRAPHU64/BUILDDIRECTIONMATRIX.c"
     "${game}/DATA/NATIVE/canonical_globals.c" "${game}/DATA/NATIVE/resident.c" "${game}/DATA/NATIVE/runtime.c")
-set_source_files_properties(${extent_units} PROPERTIES
+# The scene effect test runs the real pool setup and the real readers, and defines the two shared definitions itself.
+set(effect_extent_units "${game}/OVLGAME/EFFECT/EFFECT.c" "${game}/ENGINE/INSTANCE/GOBJINST/GAMEOBJECT_GETACTORHEIGHT.c")
+set_source_files_properties(${extent_units} ${effect_extent_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 target_sources(test_particle_extent PRIVATE ${extent_units})
+target_sources(test_effect_extent PRIVATE ${effect_extent_units})
 # The finish test runs one real unit and records the calls it makes.
 target_sources(test_particle_finish PRIVATE "${game}/ENGINE/PARTICLE/PARTICLE_SPAWNCHILDEFFECT.c")
 # The other functions of these units are dropped with their sections.
-foreach(target test_particle_extent test_particle_finish)
+foreach(target test_particle_extent test_effect_extent test_particle_finish)
     target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections)
     if(RAGE_SANITIZERS)
         target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)

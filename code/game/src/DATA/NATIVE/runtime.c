@@ -74,7 +74,7 @@ f32 g_turretAimSine;
 CVector3 g_cachedCeilingCrossProduct;
 CVector3 g_regionCachedEdgeCross;
 CVector3 g_regionCachedUnitNormal;
-ActorDefinitionHeader g_particleActorDefinition;
+ParticleActorDefinition g_particleActorDefinition;
 f32 g_particlePitchMatrixScratch[16];
 EffectDefinitionBounds g_boundedEffectDefinition;
 ActorDefinitionHeader g_defaultEffectDefinition;

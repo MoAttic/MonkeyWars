@@ -43,6 +43,21 @@ typedef struct EffectDefinitionBounds {
 } EffectDefinitionBounds;
 _Static_assert(sizeof(EffectDefinitionBounds) == 32, "bounded effect definition record");
 
+/* The definition every particle shares, a kind 0 definition: the header, then the sizes that Gobjinst_GetActorRadius,
+ * Gobjinst_GetActorHeight and InstHdr_GetActorBaseOffset read of a kind 0 object. Batch_InitSlotPool fills the header and
+ * nothing writes the sizes, so a particle is a point: its extent is zero. */
+typedef struct ParticleActorDefinition {
+    ActorDefinitionHeader header;
+    f32 radius;
+    f32 height;
+    f32 baseOffset;
+} ParticleActorDefinition;
+_Static_assert(sizeof(ParticleActorDefinition) == 0x24, "particle actor definition record");
+_Static_assert(offsetof(ParticleActorDefinition, radius) == 0x18, "particle actor definition record");
+_Static_assert(offsetof(ParticleActorDefinition, height) == 0x1C, "particle actor definition record");
+_Static_assert(offsetof(ParticleActorDefinition, baseOffset) == 0x20, "particle actor definition record");
+
+extern ParticleActorDefinition g_particleActorDefinition;
 extern ActorDefinitionHeader g_defaultEffectDefinition;
 extern EffectDefinitionBounds g_boundedEffectDefinition;
 #if defined(__has_include)

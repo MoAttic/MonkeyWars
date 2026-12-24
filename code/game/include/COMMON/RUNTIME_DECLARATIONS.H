@@ -236,8 +236,6 @@ extern char g_fragTagOnLabelText[];
 
 extern f32 g_sceneTransitionCinemaResponseDe;
 
-extern s32 g_particleActorDefinition;
-
 extern char g_pakOperationOneStateFourLabel[];
 
 extern char g_pakConfirmationDefaultLabel[];

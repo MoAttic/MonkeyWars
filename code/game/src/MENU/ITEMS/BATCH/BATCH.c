@@ -8,7 +8,6 @@ extern void List_InitializeIntrusive(void *list, s32 nextOffset, s32 prevOffset)
 extern void List_AppendIntrusive(void *list, void *node);
 extern void Playerai_InitializeCompactAnimationState(void *definition);
 extern void BuildPitchMatrix(void *matrix, f32 angle);
-extern s32 g_particleActorDefinition;
 
 #include <stddef.h>
 #include "COMMON/LEVEL_ACTOR.H"
@@ -73,7 +72,7 @@ void Batch_InitSlotPool(SlotPool *pool, void *resource) {
     for (i = 0; i < 3; i++) {
         List_InitializeIntrusive(&pool->lists[i], offsetof(Shared_Particle, last), offsetof(Shared_Particle, next));
     }
-    Playerai_InitializeCompactAnimationState(&g_particleActorDefinition);
+    Playerai_InitializeCompactAnimationState(&g_particleActorDefinition.header);
     for (corner = 0; corner < 4; corner++) {
         PoolVertex *v = &g_particleSpriteVertices[corner];
         switch (corner) {

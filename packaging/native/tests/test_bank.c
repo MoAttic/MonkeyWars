@@ -52,6 +52,11 @@ static void make_ctl(uint8_t *ctl) {
     be32(ctl + BANK_AT + 4, 44100); /* the sampleRate word the cartridge's synth never reads */
     be32(ctl + BANK_AT + 8, PERC_AT);
     be32(ctl + BANK_AT + 12, INST_AT);
+    ctl[PERC_AT] = 127;
+    ctl[PERC_AT + 1] = 64;
+    ctl[INST_AT] = 110;
+    ctl[INST_AT + 1] = 30;
+    be16(ctl + INST_AT + 12, 400);
     be16(ctl + PERC_AT + 14, 1);
     be32(ctl + PERC_AT + 16, SOUND_PERC);
     be16(ctl + INST_AT + 14, 1);
@@ -115,26 +120,31 @@ int main(void) {
                "the sound keeps its envelope");
     Test_Check(piano->loop_start == 8 && piano->loop_end == 40 && piano->loop_count == 0xffffffffu,
                "the sound keeps its loop points");
+    Test_Check(piano->instrument_volume == 110 && piano->instrument_pan == 30 && piano->bend_cents == 400 &&
+                   sounds[0].bend_cents == 200,
+               "the sound takes its instrument's volume, pan and bend range, 200 cents where none is named");
     Test_Check(inst_al_sounds(ctl, CTL_BYTES, 0, 1, &instruments, nullptr, 0) == -1, "a bank past the file is refused");
     Test_Check(inst_al_sounds(ctl, CTL_BYTES, 1, 0, &instruments, nullptr, 0) == -1, "a file past the container is refused");
 
     uint8_t *file = nullptr;
     size_t size = 0;
-    Test_Check(!inst_al_bank_pack(ctl, CTL_BYTES, 0, 0, SAMPLE_BASE, &file, &size) && size == 16 + 2 * 44,
+    Test_Check(!inst_al_bank_pack(ctl, CTL_BYTES, 0, 0, SAMPLE_BASE, &file, &size) && size == 16 + 2 * 48,
                "the bank packs to a header and two records");
-    Test_Check(!memcmp(file, "MWIB", 4) && le32(file + 4) == 2 && le32(file + 8) == 2 && le32(file + 12) == 2,
+    Test_Check(!memcmp(file, "MWIB", 4) && le32(file + 4) == 3 && le32(file + 8) == 2 && le32(file + 12) == 2,
                "the header names the version, instruments and sounds and no rate");
-    const uint8_t *drum = file + 16, *note = file + 16 + 44;
+    const uint8_t *drum = file + 16, *note = file + 16 + 48;
     Test_Check(le32(drum) == INST_AL_PERCUSSION && le32(drum + 4) == SAMPLE_BASE + 36 && drum[10] == 35 && drum[11] == 81,
                "the percussion record names its sample by id and its keys");
     Test_Check(le32(note) == 0 && le32(note + 4) == SAMPLE_BASE && note[12] == 60 && (int8_t)note[13] == -12 &&
                    le32(note + 16) == 5000 && le32(note + 20) == 300000 && le32(note + 24) == 120000 && note[28] == 127 &&
                    note[29] == 90 && le32(note + 32) == 8 && le32(note + 36) == 40 && le32(note + 40) == 0xffffffffu,
                "the sound record carries the root key, envelope and loop");
+    Test_Check(note[44] == 110 && note[45] == 30 && note[46] == (400 & 255) && note[47] == 400 >> 8,
+               "the sound record carries the instrument's volume, pan and bend range");
 
     /* the container's sampleRate word does not reach the bank: 22050, 44100 or 0 pack to the same bytes */
     const size_t first_size = size;
-    uint8_t first[16 + 2 * 44];
+    uint8_t first[16 + 2 * 48];
     memcpy(first, file, sizeof first);
     free(file);
     const uint32_t words[2] = {22050, 0};

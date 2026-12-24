@@ -123,12 +123,12 @@ bool G_SoundPlaying(uint32_t cue) {
 void G_MusicPlay(uint32_t track) {
     s_music = track;
     if (track == 0) {
-        (void)S_MusicFade(0.0f, 0);
+        (void)S_MusicEnd();
         return;
     }
     /* A run with no audio plugin (an offscreen run or a failed device open) has no mixer and answers MOTECH_ERR_CONTRACT. Any
      * other refusal is a broken install: a track missing from the cue table or the pack, or a song that does not parse. */
-    const int status = S_MusicTrack(track, 1.0f, true);
+    const int status = S_MusicTrack(track, 1.0f, false);
     if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT) {
         G_Fatal("music track %u did not start: %s", (unsigned)track, motech_status_name(status));
     }
@@ -138,8 +138,10 @@ uint32_t G_MusicCurrent(void) {
     return s_music;
 }
 
-void G_AudioLevel(float level) {
+void G_EffectMix(float level) {
+    /* the cartridge adds 40 of the 127 steps of a sound's effect mix at the full level (0x800C3E24) */
+    constexpr float FULL_LEVEL = 40.0f / 127.0f;
     const float clamped = level < 0.0f ? 0.0f : level > 1.0f ? 1.0f : level;
 
-    (void)S_MusicFade(clamped, 0);
+    (void)S_EffectMix(clamped * FULL_LEVEL);
 }

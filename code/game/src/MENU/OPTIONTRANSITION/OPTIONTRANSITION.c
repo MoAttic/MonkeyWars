@@ -1,8 +1,10 @@
 /**
  * @module The match start notice, screen 25, and the Quickmatch origin of a match.
  *
- * Every entry to the notice (Quickmatch, Trials and Multiplayer) shows the same UI_Scene tree. Accepting it releases the
- * setup scene under it, remembers whether Quickmatch built the match, and starts the configured match.
+ * Every entry to the notice (Quickmatch, Trials and Multiplayer) shows the same UI_Scene tree. Accepting it sounds the
+ * menu whoosh and wipes the notice and all below it to black over thirteen built frames, as the cartridge's options image
+ * transition does. The end of the wipe releases the setup scene, remembers whether Quickmatch built the match, and starts
+ * the configured match. The screen stays black until the session leaves the mode of the menu, whose own fade in follows.
  */
 #include "COMMON/ACCESS_S8_10F.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -14,9 +16,13 @@
 #include "COMMON/AIPROFILE.H"
 #include "TYPES.H"
 #include "audio/s_events.h"
+#include "COMMON/GAME_SESSION.H"
+#include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_WHOOSH_SOUND.H"
 #include "motech/status.h"
 #include "ui/screens/pause_ids.h"
+#include "ui/screens/title_state.h"
+#include "ui/ui_fade.h"
 #include "ui/ui_screen.h"
 
 extern void Stage_StartConfiguredMatch(void);
@@ -27,6 +33,12 @@ static int s_quickmatch_start;
 
 /** Set when the running match was started by Quickmatch, read once by the match exit and cleared by every match start. */
 static int s_quickmatch_origin;
+
+/** No session mode: the screen is not held black. */
+enum { NO_MODE = -1 };
+
+/** The session mode the wipe ended in, held black until the session leaves it. */
+static int s_black_mode = NO_MODE;
 
 /**
  * Marks that the next match start comes from Quickmatch, or clears the mark.
@@ -59,18 +71,30 @@ int Menu_ResolveMatchExitScreen(int screen) {
 }
 
 /**
- * Opens the match start notice. A Quickmatch entry plays the menu whoosh once.
+ * Opens the match start notice.
  * @return The status of UI_ScreenOpen.
  */
 int G_PauseOpenMatchStart(void) {
-    if (s_quickmatch_start) {
-        const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};
-        const int played = S_EventPlay(SOUND_MENU_WHOOSH, &source, nullptr);
-        if (played != MOTECH_OK) {
-            return played;
-        }
-    }
     return UI_ScreenOpen(PAUSE_SCREEN_START);
+}
+
+/**
+ * Accepts the notice: sounds the menu whoosh and starts the wipe over it. The match starts when the wipe ends.
+ * @return MOTECH_OK, or the status of the refused cue or cover, which starts nothing.
+ */
+static int pause_accept(void) {
+    const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};
+    /* A run with no audio plugin answers MOTECH_ERR_CONTRACT and wipes in silence. */
+    const int played = S_EventPlay(SOUND_MENU_WHOOSH, &source, nullptr);
+    if (played != MOTECH_OK && played != MOTECH_ERR_CONTRACT) {
+        return played;
+    }
+    MatchWipe_Start();
+    const int cut = UI_ScreenCut(TITLE_OWNER_MATCH_WIPE, UI_CUT_SETTLED);
+    if (cut != MOTECH_OK) {
+        G_Fatal("the match start wipe could not open: status %d", cut);
+    }
+    return MOTECH_OK;
 }
 
 /**
@@ -94,14 +118,45 @@ static int pause_start_match(void) {
     return UI_ScreenClose(PAUSE_SCREEN_START);
 }
 
+bool G_PauseStartBlack(void) {
+    return s_black_mode != NO_MODE && (int)g_gameSession.mode == s_black_mode;
+}
+
+void G_PauseStartTick(void) {
+    if (!G_PauseStartBlack()) {
+        s_black_mode = NO_MODE;
+    }
+    if (!MatchWipe_Active()) {
+        return;
+    }
+    int status;
+    if (MatchWipe_Step()) {
+        /* The veil takes over from the solid last frame of the wipe before any screen under it closes. */
+        s_black_mode = (int)g_gameSession.mode;
+        UI_FadeBuilt(255);
+        status = pause_start_match();
+        if (status == MOTECH_OK) {
+            status = UI_ScreenClose(TITLE_OWNER_MATCH_WIPE);
+        }
+    } else {
+        status = UI_ScreenRefresh(TITLE_OWNER_MATCH_WIPE);
+    }
+    if (status != MOTECH_OK) {
+        G_Fatal("the match start wipe failed: status %d", status);
+    }
+}
+
 /**
- * Acts on a row of the match start notice, screen 25.
+ * Acts on a row of the match start notice, screen 25. While the wipe runs every action is ignored.
  * @param action The solved action.
  * @return MOTECH_OK or the status of the screen it closed.
  */
 int G_PauseStartAction(const MwuiAction *action) {
+    if (MatchWipe_Active()) {
+        return MOTECH_OK;
+    }
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_NOTICE_START) {
-        return pause_start_match();
+        return pause_accept();
     }
     if (action->kind == MWUI_ACT_BACK) {
         s_quickmatch_start = 0;

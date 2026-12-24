@@ -11,6 +11,9 @@
 
 constexpr char CUES_PATH[] = "data/audio/cues.json";
 constexpr size_t VOICE_RECORDS = 64;
+constexpr float CENTS_MAX = 1200.0f;
+constexpr float CENTS_MIN = -6000.0f;
+constexpr uint64_t SWING_KEY = 0x5377696e67u; /* the pitch swing's own stream: what it draws is heard and never played on */
 
 typedef struct Listener {
     bool set;
@@ -21,6 +24,8 @@ typedef struct Listener {
 typedef struct VoiceRecord {
     int id; /* 0 when free */
     float base_gain;
+    float base_pitch;
+    S_CueFalloff falloff;
 } VoiceRecord;
 
 typedef struct EventState {
@@ -29,6 +34,10 @@ typedef struct EventState {
     S_CueTable table;
     Listener listeners[S_EVENT_PLAYERS];
     VoiceRecord voices[VOICE_RECORDS];
+    MoTechRng swing;
+    bool have_track; /* a numbered track is in force */
+    uint32_t track;
+    uint32_t track_fade_ms; /* of the last numbered track, 0 before the first */
 } EventState;
 
 static EventState events;
@@ -53,6 +62,7 @@ static void log_line(int level, const char *text)
 void S_EventsAttach(const MoTechHost *host)
 {
     events.host = host;
+    motech_rng_seed(&events.swing, 0, SWING_KEY);
 }
 
 /**
@@ -147,42 +157,129 @@ float S_EventPan(const float listener[3], const float forward[3], const float po
  * Computes the distance falloff.
  *
  * @param distance The distance from the listener.
- * @return The linear factor.
+ * @param kind The falloff of the cue.
+ * @return The factor, 0 to 1.
  */
-float S_EventFalloff(float distance)
+float S_EventFalloff(float distance, S_CueFalloff kind)
 {
-    if (!(distance > 0.0f))
+    if (kind == S_FALLOFF_NONE)
         return 1.0f;
-    return distance >= S_EVENT_RANGE ? 0.0f : 1.0f - distance / S_EVENT_RANGE;
+    if (kind >= S_FALLOFF_SILENT)
+        return 0.0f;
+    float range = S_EVENT_RANGE * S_EVENT_RANGE;
+    range *= kind == S_FALLOFF_PLAIN ? 1.5f : (kind == S_FALLOFF_SQUARE ? 1.25f : 1.0f);
+    const float squared = distance > 0.0f ? distance * distance : 0.0f;
+    float closeness = squared < range ? 1.0f - squared / range : 0.0f;
+    if (kind == S_FALLOFF_STEEP) {
+        closeness *= closeness;
+        closeness *= closeness;
+    }
+    return kind == S_FALLOFF_PLAIN ? closeness : closeness * closeness;
 }
 
 /**
- * Checks a source and computes its gain, pan and pitch.
+ * Splits a pan between the channels along a quarter circle.
+ *
+ * @param pan The pan from -1 to 1.
+ * @param gain Receives the gain of the louder channel.
+ * @param balance Receives the mixer pan.
+ */
+void S_EventBalance(float pan, float *gain, float *balance)
+{
+    constexpr float EIGHTH_TURN = 0.78539816340f;
+    const float side = fabsf(pan) < 1.0f ? fabsf(pan) : 1.0f;
+    const float loud = sinf((1.0f + side) * EIGHTH_TURN);
+    const float quiet = side == 1.0f ? 0.0f : cosf((1.0f + side) * EIGHTH_TURN);
+    *gain = loud;
+    *balance = side == 0.0f ? 0.0f : copysignf(1.0f - quiet / loud, pan);
+}
+
+/**
+ * Draws the pitch of one start of a cue.
+ *
+ * @param cue The cue.
+ * @param rng The generator.
+ * @return The pitch in cents.
+ */
+float S_EventCents(const S_Cue *cue, MoTechRng *rng)
+{
+    const float low = (float)(cue->swing_reach < cue->swing_base ? cue->swing_reach : cue->swing_base);
+    const float span = (float)abs(cue->swing_base - cue->swing_reach);
+    float draw[3];
+    for (size_t i = 0; i < 3; i++)
+        draw[i] = low + span * ((float)(motech_rng_next_u32(rng) >> 8) / 16777216.0f);
+    /* the cartridge draws once for the sign and again for the size, so the size may keep a sign of its own */
+    const float swing = truncf((float)cue->swing_base + (draw[0] < 0.0f ? -draw[1] : draw[2]));
+    const float cents = (float)cue->cents + swing;
+    return cents > CENTS_MAX ? CENTS_MAX : (cents < CENTS_MIN ? CENTS_MIN : cents);
+}
+
+/**
+ * Tells whether a source is well formed.
  *
  * @param source The source.
- * @param gain Receives the gain factor of the source.
- * @param pan Receives the pan.
- * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_CONTRACT for a spatial source of a listener never set.
+ * @return True for finite controls and, for a positioned sound, a listener index and a finite position.
  */
-static int resolve(const S_EventSource *source, float *gain, float *pan)
+static bool source_valid(const S_EventSource *source)
 {
     if (!source || !isfinite(source->gain) || source->gain < 0.0f || !isfinite(source->pitch) || !(source->pitch > 0.0f))
-        return MOTECH_ERR_INVALID;
-    *gain = source->gain;
-    *pan = 0.0f;
-    if (!source->spatial)
-        return MOTECH_OK;
-    if (source->player < 0 || source->player >= S_EVENT_PLAYERS || !isfinite(source->position[0]) ||
-        !isfinite(source->position[1]) || !isfinite(source->position[2]))
-        return MOTECH_ERR_INVALID;
-    const Listener *l = &events.listeners[source->player];
-    if (!l->set)
-        return MOTECH_ERR_CONTRACT;
-    const float dx = source->position[0] - l->position[0];
-    const float dy = source->position[1] - l->position[1];
-    const float dz = source->position[2] - l->position[2];
-    *gain *= S_EventFalloff(sqrtf(dx * dx + dy * dy + dz * dz));
-    *pan = S_EventPan(l->position, l->forward, source->position);
+        return false;
+    return !source->spatial ||
+           (source->player >= S_EVENT_NEAREST && source->player < S_EVENT_PLAYERS && isfinite(source->position[0]) &&
+            isfinite(source->position[1]) && isfinite(source->position[2]));
+}
+
+/**
+ * Finds the listener that hears a positioned sound.
+ *
+ * @param source The source.
+ * @param distance Receives how far the sound is from it.
+ * @return The listener, or null when the one named, or every one, was never set.
+ */
+static const Listener *hearer(const S_EventSource *source, float *distance)
+{
+    const Listener *best = nullptr;
+    for (int i = 0; i < S_EVENT_PLAYERS; i++) {
+        const Listener *l = &events.listeners[i];
+        if (!l->set || (source->player != S_EVENT_NEAREST && source->player != i))
+            continue;
+        const float dx = source->position[0] - l->position[0];
+        const float dy = source->position[1] - l->position[1];
+        const float dz = source->position[2] - l->position[2];
+        const float away = sqrtf(dx * dx + dy * dy + dz * dz);
+        if (!best || away < *distance) {
+            best = l;
+            *distance = away;
+        }
+    }
+    return best;
+}
+
+/**
+ * Computes the voice gain and pan of a source.
+ *
+ * @param source A valid source.
+ * @param base The gain of the cue.
+ * @param falloff The falloff of the cue.
+ * @param gain Receives the voice gain.
+ * @param pan Receives the mixer pan.
+ * @return MOTECH_OK or MOTECH_ERR_CONTRACT for a positioned sound with no listener set.
+ */
+static int resolve(const S_EventSource *source, float base, S_CueFalloff falloff, float *gain, float *pan)
+{
+    float volume = source->gain;
+    float side = 0.0f;
+    if (source->spatial) {
+        float distance = 0.0f;
+        const Listener *l = hearer(source, &distance);
+        if (!l)
+            return MOTECH_ERR_CONTRACT;
+        volume *= S_EventFalloff(distance, falloff);
+        side = S_EventPan(l->position, l->forward, source->position);
+    }
+    float loud;
+    S_EventBalance(side, &loud, pan);
+    *gain = base * volume * volume * loud;
     return MOTECH_OK;
 }
 
@@ -217,12 +314,9 @@ static VoiceRecord *record_of(int voice)
  */
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
 {
-    float gain;
-    float pan;
-    int rc = resolve(source, &gain, &pan);
-    if (rc != MOTECH_OK)
-        return rc;
-    rc = ensure_table();
+    if (!source_valid(source))
+        return MOTECH_ERR_INVALID;
+    int rc = ensure_table();
     if (rc != MOTECH_OK)
         return rc;
     const S_Cue *row = S_CuesCue(&events.table, cue);
@@ -232,21 +326,30 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
         log_line(MOTECH_LOG_ERROR, line);
         return MOTECH_ERR_NOT_FOUND;
     }
+    float gain;
+    float pan;
+    rc = resolve(source, row->gain, row->falloff, &gain, &pan);
+    if (rc != MOTECH_OK)
+        return rc;
     VoiceRecord *record = record_of(0);
     if (!record)
         return MOTECH_ERR_FULL;
-    const int id = S_PlayFile(row->path, row->gain * gain, pan, row->loop);
-    if (id < 0)
+    const float base_pitch = exp2f(S_EventCents(row, &events.swing) / 1200.0f);
+    const int id = row->loop ? S_PlayFileLoop(row->path, gain, pan, row->loop_start, row->loop_end)
+                             : S_PlayFile(row->path, gain, pan, false);
+    if (id < 0) {
+        char line[96 + S_CUE_PATH];
+        (void)snprintf(line, sizeof line, "audio: cue %u (%s) did not start: %s", (unsigned)cue, row->path,
+                       motech_status_name(id));
+        log_line(MOTECH_LOG_ERROR, line);
         return id;
-    if (source->pitch != 1.0f) {
-        rc = S_VoicePitch(id, source->pitch);
-        if (rc != MOTECH_OK) {
-            (void)S_VoiceStop(id);
-            return rc;
-        }
     }
-    record->id = id;
-    record->base_gain = row->gain;
+    rc = S_VoicePitch(id, base_pitch * source->pitch);
+    if (rc != MOTECH_OK) {
+        (void)S_VoiceStop(id);
+        return rc;
+    }
+    *record = (VoiceRecord){.id = id, .base_gain = row->gain, .base_pitch = base_pitch, .falloff = row->falloff};
     if (voice)
         *voice = (uint32_t)id;
     return MOTECH_OK;
@@ -307,22 +410,41 @@ int S_EventState(uint32_t voice)
  */
 int S_EventSet(uint32_t voice, const S_EventSource *source)
 {
-    float gain;
-    float pan;
-    const int rc = resolve(source, &gain, &pan);
-    if (rc != MOTECH_OK)
-        return rc;
+    if (!source_valid(source))
+        return MOTECH_ERR_INVALID;
     if (voice == 0 || voice > INT32_MAX)
         return MOTECH_ERR_NOT_FOUND;
     const VoiceRecord *record = record_of((int)voice);
     if (!record)
         return MOTECH_ERR_NOT_FOUND;
-    int set = S_VoiceGain((int)voice, record->base_gain * gain);
+    float gain;
+    float pan;
+    int set = resolve(source, record->base_gain, record->falloff, &gain, &pan);
+    if (set == MOTECH_OK)
+        set = S_VoiceGain((int)voice, gain);
     if (set == MOTECH_OK)
         set = S_VoicePan((int)voice, pan);
     if (set == MOTECH_OK)
-        set = S_VoicePitch((int)voice, source->pitch);
+        set = S_VoicePitch((int)voice, record->base_pitch * source->pitch);
     return set;
+}
+
+void S_EventsTrackLost(void)
+{
+    events.have_track = false;
+}
+
+/**
+ * Fades out the numbered track in force and forgets it.
+ *
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_MusicEnd(void)
+{
+    if (!events.have_track)
+        return MOTECH_OK;
+    events.have_track = false;
+    return S_MusicFade(0.0f, events.track_fade_ms);
 }
 
 /**
@@ -337,7 +459,9 @@ int S_MusicTrack(uint32_t track, float gain, bool loop)
 {
     if (!isfinite(gain) || gain < 0.0f || gain > 1.0f)
         return MOTECH_ERR_INVALID;
-    const int rc = ensure_table();
+    if (events.have_track && events.track == track)
+        return S_MusicFade(gain, 0);
+    int rc = ensure_table();
     if (rc != MOTECH_OK)
         return rc;
     const S_Cue *row = S_CuesTrack(&events.table, track);
@@ -347,5 +471,12 @@ int S_MusicTrack(uint32_t track, float gain, bool loop)
         log_line(MOTECH_LOG_ERROR, line);
         return MOTECH_ERR_NOT_FOUND;
     }
-    return S_MusicPlay(row->path, row->gain * gain, loop || row->loop);
+    /* the last track may still be fading after S_MusicEnd: its fade is waited for too, and the mixer skips a silent one */
+    rc = S_MusicPlay(row->path, row->gain, loop || row->loop, events.track_fade_ms);
+    if (rc != MOTECH_OK)
+        return rc;
+    events.have_track = true;
+    events.track = track;
+    events.track_fade_ms = row->fade_ms;
+    return gain == 1.0f ? MOTECH_OK : S_MusicFade(gain, 0);
 }

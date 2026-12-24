@@ -66,7 +66,8 @@ void G_SoundStopAll(void);
 bool G_SoundPlaying(uint32_t cue);
 
 /**
- * Starts a looping music track, or stops the music for track 0.
+ * Starts a music track once the one in force has faded out, or fades out to silence for track 0. The track in force plays
+ * on. A song repeats when its own row says so: the short stingers play once.
  * @param track Music track id, 0 for silence.
  */
 void G_MusicPlay(uint32_t track);
@@ -78,9 +79,9 @@ void G_MusicPlay(uint32_t track);
 uint32_t G_MusicCurrent(void);
 
 /**
- * Scales the music gain, as the underwater and fade levels do.
- * @param level Linear level from 0 to 1.
+ * Sets how much of every sound effect echoes, as the depth of the player in a marked surface does. The music keeps its level.
+ * @param level 0 for no echo to 1 for the full echo of the cartridge, 40 of 127 steps, clamped.
  */
-void G_AudioLevel(float level);
+void G_EffectMix(float level);
 
 #endif

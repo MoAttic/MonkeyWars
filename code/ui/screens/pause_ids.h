@@ -110,10 +110,21 @@ void G_PauseSnapshot(PauseView *view);
 int G_PauseOpen(void);
 
 /**
- * Opens the Rumble Pak notice, screen 25, and plays its whoosh when Quickmatch opened it.
+ * Opens the Rumble Pak notice, screen 25.
  * @return MOTECH_OK or the status of UI_ScreenOpen.
  */
 int G_PauseOpenMatchStart(void);
+
+/**
+ * Steps the wipe an accepted notice runs, one of its thirteen frames a built frame, and starts the match when it ends.
+ */
+void G_PauseStartTick(void);
+
+/**
+ * Tells whether the screen stays black between the end of the wipe and the fade in of the match.
+ * @return True until the session leaves the mode the notice was accepted in.
+ */
+bool G_PauseStartBlack(void);
 
 /** The pause bay root and its confirmations, screens 1, 31 and 32. */
 int G_PauseRootAction(int owner, const MwuiAction *action);

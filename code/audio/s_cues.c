@@ -42,17 +42,85 @@ static int by_id(const void *a, const void *b)
 }
 
 /**
+ * Reads one whole number of a row.
+ *
+ * @param row The row.
+ * @param field The member name.
+ * @param low The least value.
+ * @param high The greatest value.
+ * @param out Receives the value.
+ * @return True when the member is an integer inside the range.
+ */
+static bool read_integer(const Com_Json *row, const char *field, int64_t low, int64_t high, int64_t *out)
+{
+    const Com_Json *member = Com_JsonMember(row, field);
+    if (!Com_JsonIsInteger(member))
+        return false;
+    *out = Com_JsonGetInteger(member);
+    return *out >= low && *out <= high;
+}
+
+/**
+ * Reads the members only a sound cue has.
+ *
+ * @param row The row.
+ * @param cue The cue, its loop flag already read.
+ * @return Null, or the name of the first member that is missing or out of range.
+ */
+static const char *read_cue(const Com_Json *row, S_Cue *cue)
+{
+    int64_t start, end, cents, base, reach, falloff;
+    if (!read_integer(row, "loop_start", 0, UINT32_MAX, &start))
+        return "loop_start";
+    if (!read_integer(row, "loop_end", 0, UINT32_MAX, &end) || (cue->loop && end <= start))
+        return "loop_end";
+    if (!read_integer(row, "cents", INT16_MIN, INT16_MAX, &cents))
+        return "cents";
+    if (!read_integer(row, "swing_base", INT16_MIN, INT16_MAX, &base))
+        return "swing_base";
+    if (!read_integer(row, "swing_reach", INT16_MIN, INT16_MAX, &reach))
+        return "swing_reach";
+    if (!read_integer(row, "falloff", 0, S_FALLOFF_COUNT - 1, &falloff))
+        return "falloff";
+    cue->loop_start = (uint32_t)start;
+    cue->loop_end = (uint32_t)end;
+    cue->cents = (int32_t)cents;
+    cue->swing_base = (int32_t)base;
+    cue->swing_reach = (int32_t)reach;
+    cue->falloff = (S_CueFalloff)falloff;
+    return nullptr;
+}
+
+/**
+ * Reads the members only a music track has.
+ *
+ * @param row The row.
+ * @param track The track.
+ * @return Null, or the name of the first member that is missing or out of range.
+ */
+static const char *read_track(const Com_Json *row, S_Cue *track)
+{
+    int64_t fade;
+    if (!read_integer(row, "fade_ms", 0, UINT32_MAX, &fade))
+        return "fade_ms";
+    track->fade_ms = (uint32_t)fade;
+    return nullptr;
+}
+
+/**
  * Reads one array of rows.
  *
  * @param doc The document object.
  * @param name The array member name.
+ * @param extra Reads the members only this kind of row has.
  * @param rows Receives the sorted rows.
  * @param count Receives the row count.
  * @param why Receives the problem text.
  * @param capacity The size of why.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-static int read_rows(const Com_Json *doc, const char *name, S_Cue **rows, size_t *count, char *why, size_t capacity)
+static int read_rows(const Com_Json *doc, const char *name, const char *(*extra)(const Com_Json *, S_Cue *), S_Cue **rows,
+                     size_t *count, char *why, size_t capacity)
 {
     const Com_Json *array = Com_JsonMember(doc, name);
     if (!Com_JsonIsArray(array)) {
@@ -89,15 +157,21 @@ static int read_rows(const Com_Json *doc, const char *name, S_Cue **rows, size_t
             else
                 memcpy(out[i].path, text, length + 1);
         }
+        if (rc == MOTECH_OK) {
+            out[i].id = (uint32_t)Com_JsonGetInteger(id);
+            out[i].gain = (float)Com_JsonGetNumber(gain);
+            out[i].loop = Com_JsonGetBool(loop);
+            const char *bad = extra(row, &out[i]);
+            if (bad)
+                rc = fail(why, capacity, name, i, bad, "is missing or out of range");
+        }
         if (rc != MOTECH_OK) {
             free(out);
             return rc;
         }
-        out[i].id = (uint32_t)Com_JsonGetInteger(id);
-        out[i].gain = (float)Com_JsonGetNumber(gain);
-        out[i].loop = Com_JsonGetBool(loop);
     }
-    qsort(out, n, sizeof *out, by_id);
+    if (n > 1)
+        qsort(out, n, sizeof *out, by_id);
     for (size_t i = 1; i < n; i++) {
         if (out[i].id == out[i - 1].id) {
             if (why && capacity)
@@ -138,9 +212,9 @@ int S_CuesParse(const char *json, size_t length, S_CueTable *out, char *why, siz
         return MOTECH_ERR_FORMAT;
     }
     S_CueTable table = {0};
-    int rc = read_rows(doc, "cues", &table.cues, &table.cue_count, why, capacity);
+    int rc = read_rows(doc, "cues", read_cue, &table.cues, &table.cue_count, why, capacity);
     if (rc == MOTECH_OK)
-        rc = read_rows(doc, "tracks", &table.tracks, &table.track_count, why, capacity);
+        rc = read_rows(doc, "tracks", read_track, &table.tracks, &table.track_count, why, capacity);
     Com_JsonFree(doc);
     if (rc != MOTECH_OK) {
         S_CuesFree(&table);

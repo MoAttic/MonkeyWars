@@ -82,7 +82,18 @@ void S_Close(void);
 int S_PlayFile(const char *wav_path, float gain, float pan, bool loop);
 
 /**
- * Stops a live voice.
+ * Plays a WAV from the mounted VFS as a voice whose loop repeats a part of the sound.
+ * @param wav_path Virtual pack path such as audio/hit.wav.
+ * @param gain Linear gain, 0 to 1.
+ * @param pan Pan from -1 left to 1 right.
+ * @param loop_start First frame of the loop.
+ * @param loop_end Frame after the last one of the loop.
+ * @return The answers of S_PlayFile, and MOTECH_ERR_INVALID for a loop outside the sound.
+ */
+int S_PlayFileLoop(const char *wav_path, float gain, float pan, uint32_t loop_start, uint32_t loop_end);
+
+/**
+ * Releases a live voice: it falls to silence over a few milliseconds, so the cut makes no click.
  * @param voice Voice id.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a stale id, or MOTECH_ERR_CONTRACT while closed.
  */
@@ -124,9 +135,10 @@ bool S_VoiceActive(int voice);
  * @param midi_path Virtual pack path to the MIDI sequence file.
  * @param gain Linear playback gain multiplier.
  * @param loop True to loop seamlessly at track end.
+ * @param fade_ms How long a song still playing fades out before this one starts, 0 to replace it at once.
  * @return MOTECH_OK on success or a negative MoTechStatus error code.
  */
-int S_MusicPlay(const char *midi_path, float gain, bool loop);
+int S_MusicPlay(const char *midi_path, float gain, bool loop, uint32_t fade_ms);
 
 /**
  * Stops the currently active MIDI music stream.

@@ -134,7 +134,7 @@ foreach(cursor normal:cursor.png hover:cursor_hover.png)
 endforeach()
 add_executable(test_export test_export.c "${native}/inst_images.c" "${native}/inst_glb.c" "${native}/inst_level.c"
     "${native}/inst_cursor.c" ${export_cursor_sources}
-    "${native}/inst_cues.c" "${native}/inst_model.c" "${native}/inst_world.c" "${native}/inst_sprite.c"
+    "${native}/inst_cues.c" "${native}/inst_midi.c" "${native}/inst_model.c" "${native}/inst_world.c" "${native}/inst_sprite.c"
     "${native}/inst_png.c" "${native}/inst_title.c" "${native}/inst_cart_convert.c" "${native}/inst_cart_layouts.c"
     "${format_root}/code/assets/ui/gen/skin_pixels.c" "${format_root}/code/ui/mwui_theme.c")
 target_include_directories(test_export PRIVATE "${format_root}" "${format_root}/code" "${format_root}/code/ui"

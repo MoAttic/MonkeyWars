@@ -88,6 +88,49 @@ int TitleWhoosh_Frame(void) {
     return frame;
 }
 
+static int wipe_active;
+static int wipe_frame;
+
+/**
+ * Starts the sweep over the match start notice.
+ */
+void MatchWipe_Start(void) {
+    wipe_active = 1;
+    wipe_frame = 0;
+}
+
+/**
+ * Whether the sweep over the notice runs.
+ * @return 1 while it runs.
+ */
+int MatchWipe_Active(void) {
+    return wipe_active;
+}
+
+/**
+ * Advances the sweep over the notice one built frame.
+ * @return 1 on the step that ends it.
+ */
+int MatchWipe_Step(void) {
+    if (!wipe_active) {
+        return 0;
+    }
+    if (wipe_frame < TITLE_WHOOSH_LAST_FRAME) {
+        ++wipe_frame;
+        return 0;
+    }
+    wipe_active = 0;
+    return 1;
+}
+
+/**
+ * The frame the cover of the notice shows.
+ * @return 0 to TITLE_WHOOSH_LAST_FRAME.
+ */
+int MatchWipe_Frame(void) {
+    return wipe_frame;
+}
+
 static int prompt_ticks;
 static double prompt_phase = 1.0;
 

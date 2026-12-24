@@ -1,64 +1,93 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "audio/s_midi.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "audio/s_reverb.h"
 
 constexpr uint32_t MIN_RATE = 8000;
 constexpr uint32_t MAX_RATE = 192000;
 constexpr size_t MAX_EVENTS = 1u << 22;
+constexpr size_t MAX_TRACKS = 64;
+constexpr size_t MAX_COUNTED_LOOPS = 256;
 constexpr uint32_t DEFAULT_TEMPO_US = 500000;
-constexpr int32_t ENV_ONE = 1 << 20;
 constexpr uint8_t DRUM_CHANNEL = 9;
-constexpr uint8_t DEFAULT_CHANNEL_VOLUME = 100;
-constexpr uint32_t BANK_VERSION = 2;
+constexpr uint8_t FULL_CONTROL = 127;
+constexpr uint8_t CENTRE_PAN = 64;
+constexpr uint32_t BANK_VERSION = 3;
 constexpr uint32_t BANK_HEAD_BYTES = 16;
-constexpr uint32_t BANK_SOUND_BYTES = 44;
+constexpr uint32_t BANK_SOUND_BYTES = 48;
 constexpr uint32_t BANK_PERCUSSION = 0xffff;
 constexpr uint32_t BANK_MIN_RATE = 4000;
 constexpr uint32_t BANK_MAX_RATE = 96000;
 constexpr uint32_t LOOP_FOREVER = 0xffffffffu;
-constexpr uint32_t TIME_FOREVER = 60u * 1000000u; /* an envelope time at or above this never ends */
 constexpr size_t MAX_SOUNDS = 1u << 16;
 constexpr size_t FIXED_ONE_BITS = 32;
+constexpr float QUARTER_TURN = 1.57079632679f;
+constexpr float HALF_POWER = 0.70710678118f;
+
+/* The cartridge's sequence player forms a note volume from 7 bit controls and a 15 bit song volume with truncating
+ * shifts, so a note with every control at full scale comes out a little under full. */
+constexpr int64_t SEQUENCE_FULL_Q15 = (((127 * 127 * 127) >> 6) * (int64_t)((127LL * 32767 * 127) >> 14)) >> 15;
+constexpr float SEQUENCE_FULL_SCALE = (float)SEQUENCE_FULL_Q15 / 32768.0f;
+
+/* The importer's marks: a sequencer specific event that begins with these four bytes and a kind. */
+static const uint8_t MARK_TAG[4] = {'M', 'W', 'S', 'Q'};
+constexpr uint8_t MARK_LOOP = 0x2d;
+constexpr uint8_t MARK_ID = 0x2e;
+constexpr uint32_t MARK_LOOP_BYTES = 12;
 
 typedef enum EventType : uint8_t {
-    EV_TEMPO = 0,
-    EV_NOTE_OFF,
-    EV_VOLUME,
-    EV_ALL_OFF,
+    EV_NONE = 0, /* an event the player does not act on, kept because a loop counts the events at its target tick */
+    EV_TEMPO,
+    EV_NOTE,
+    EV_KEY_PRESSURE,
+    EV_CHANNEL_PRESSURE,
     EV_PROGRAM,
-    EV_NOTE_ON
+    EV_CONTROL,
+    EV_BEND,
+    EV_LOOP
 } EventType;
 
 typedef struct Event {
     uint32_t tick;
-    uint32_t seq;
-    uint32_t value; /* EV_TEMPO: microseconds per quarter note */
+    uint32_t value; /* EV_TEMPO: microseconds per quarter note. EV_NOTE: length in ticks. EV_LOOP: the event to go back to */
+    uint32_t slot;  /* EV_LOOP: the counter of a counted loop */
     uint8_t type;
     uint8_t channel;
-    uint8_t note;
-    uint8_t velocity; /* EV_VOLUME: the controller value */
+    uint8_t a;
+    uint8_t b; /* EV_LOOP: the repeats, 255 for a loop without end */
 } Event;
 
-struct S_MidiSong {
+typedef struct Track {
     Event *events;
-    size_t count;
+    size_t count, cap;
+} Track;
+
+struct S_MidiSong {
+    Track *tracks;
+    size_t track_count;
+    size_t event_count;
+    size_t counted_loops;
     uint32_t length;   /* ticks */
     uint32_t division; /* ticks per quarter note */
     const S_MidiBank *bank;
 };
 
-/* One sound of an instrument: the keys and velocities it answers, its root key, envelope and loop. */
+/* One sound of an instrument: the keys and velocities it answers, its root key, envelope, loop and instrument. */
 typedef struct BankSound {
     uint32_t instrument; /* the program, or BANK_PERCUSSION */
     uint32_t sample;     /* index into the bank's samples */
     uint8_t vel_min, vel_max, key_min, key_max, key_base;
     int8_t detune; /* cents */
     uint8_t pan, volume;
-    uint32_t attack_us, decay_us, release_us;
+    int32_t attack_us, decay_us, release_us; /* a negative decay never ends */
     uint8_t attack_vol, decay_vol;
     uint32_t loop_start, loop_end, loop_count; /* loop_count 0: the sound does not loop */
+    uint8_t instrument_volume, instrument_pan;
+    uint16_t bend_cents; /* what a full pitch bend adds */
 } BankSound;
 
 typedef struct BankSample {
@@ -75,6 +104,7 @@ struct S_MidiBank {
     size_t sound_count;
     BankSample *samples;
     size_t sample_count;
+    bool percussion; /* the bank has a percussion set, which channel 10 plays instead of its program */
 };
 
 typedef enum Stage : uint8_t { STAGE_ATTACK = 0, STAGE_DECAY, STAGE_SUSTAIN, STAGE_RELEASE } Stage;
@@ -89,26 +119,35 @@ typedef struct Voice {
     const BankSample *sample;
     uint64_t pos;  /* the read position in samples, 32.32 fixed point */
     uint64_t step; /* samples per output frame, 32.32 fixed point */
+    uint64_t end_tick;
     uint32_t loops_left;
-    int32_t env;
-    int32_t peak;    /* the envelope level at the end of the attack */
-    int32_t sustain; /* the envelope level the decay settles at */
-    int32_t attack_inc;
-    int32_t decay_step; /* positive: the amount the decay moves toward the sustain each frame */
-    int32_t release_dec;
+    float gain, target, gain_step;
+    uint32_t ramp; /* frames until gain reaches target */
+    float left, right, dry, wet;
 } Voice;
+
+typedef struct Channel {
+    uint8_t program, volume, expression, pan, effect;
+    int16_t bend; /* -8192 to 8191 */
+} Channel;
+
+/* Where one track stands. A loop moves next back and adds the ticks it skipped to base, so time only goes forward. */
+typedef struct Cursor {
+    size_t next;
+    uint64_t base;
+} Cursor;
 
 struct S_MidiPlayer {
     uint32_t rate;
     const S_MidiSong *song;
     bool playing;
     bool loop;
-    size_t next;
-    uint32_t tick;
+    uint64_t tick;
     uint32_t tempo_us;
     uint64_t tick_acc;
-    uint8_t channel_volume[16];
-    uint8_t channel_program[16];
+    Channel channels[16];
+    Cursor cursors[MAX_TRACKS];
+    uint8_t loop_left[MAX_COUNTED_LOOPS]; /* the repeats left of a counted loop plus one, 0 before it is met */
     Voice voices[S_MIDI_VOICES];
 };
 
@@ -255,7 +294,7 @@ static int bank_sample(S_MidiBank *bank, S_MidiSampleLoader load, void *user, ui
     int rc = load(user, id, &pcm, &frames, &rate);
     if (rc != MOTECH_OK)
         return rc;
-    if (!pcm || frames == 0 || rate < BANK_MIN_RATE || rate > BANK_MAX_RATE) {
+    if (!pcm || frames == 0 || frames > INT32_MAX || rate < BANK_MIN_RATE || rate > BANK_MAX_RATE) {
         free(pcm);
         return MOTECH_ERR_FORMAT;
     }
@@ -268,6 +307,36 @@ static int bank_sample(S_MidiBank *bank, S_MidiSampleLoader load, void *user, ui
     bank->samples[bank->sample_count] = (BankSample){.id = id, .pcm = pcm, .frames = frames, .rate = rate};
     *index = (uint32_t)bank->sample_count++;
     return MOTECH_OK;
+}
+
+/**
+ * Reads one sound record of the bank file.
+ *
+ * @param r The BANK_SOUND_BYTES bytes.
+ * @return The sound, its sample index not set.
+ */
+static BankSound read_sound(const uint8_t *r)
+{
+    return (BankSound){.instrument = le32(r),
+                       .vel_min = r[8],
+                       .vel_max = r[9],
+                       .key_min = r[10],
+                       .key_max = r[11],
+                       .key_base = r[12],
+                       .detune = (int8_t)r[13],
+                       .pan = r[14],
+                       .volume = r[15],
+                       .attack_us = (int32_t)le32(r + 16),
+                       .decay_us = (int32_t)le32(r + 20),
+                       .release_us = (int32_t)le32(r + 24),
+                       .attack_vol = r[28],
+                       .decay_vol = r[29],
+                       .loop_start = le32(r + 32),
+                       .loop_end = le32(r + 36),
+                       .loop_count = le32(r + 40),
+                       .instrument_volume = r[44],
+                       .instrument_pan = r[45],
+                       .bend_cents = (uint16_t)le16(r + 46)};
 }
 
 /**
@@ -304,28 +373,14 @@ int S_MidiBankLoad(const void *def, size_t size, S_MidiSampleLoader load, void *
     for (uint32_t i = 0; i < sounds && rc == MOTECH_OK; i++) {
         const uint8_t *r = b + BANK_HEAD_BYTES + (size_t)i * BANK_SOUND_BYTES;
         BankSound *s = &bank->sounds[i];
-        s->instrument = le32(r);
-        s->vel_min = r[8];
-        s->vel_max = r[9];
-        s->key_min = r[10];
-        s->key_max = r[11];
-        s->key_base = r[12];
-        s->detune = (int8_t)r[13];
-        s->pan = r[14];
-        s->volume = r[15];
-        s->attack_us = le32(r + 16);
-        s->decay_us = le32(r + 20);
-        s->release_us = le32(r + 24);
-        s->attack_vol = r[28];
-        s->decay_vol = r[29];
-        s->loop_start = le32(r + 32);
-        s->loop_end = le32(r + 36);
-        s->loop_count = le32(r + 40);
+        *s = read_sound(r);
         if ((s->instrument >= instruments && s->instrument != BANK_PERCUSSION) || s->key_min > s->key_max ||
-            s->vel_min > s->vel_max || s->key_base > 127 || s->attack_vol > 127 || s->decay_vol > 127 || s->volume > 127) {
+            s->vel_min > s->vel_max || s->key_base > 127 || s->attack_vol > 127 || s->decay_vol > 127 || s->volume > 127 ||
+            s->pan > 127 || s->instrument_volume > 127 || s->instrument_pan > 127) {
             rc = MOTECH_ERR_FORMAT;
             break;
         }
+        bank->percussion = bank->percussion || s->instrument == BANK_PERCUSSION;
         rc = bank_sample(bank, load, user, le32(r + 4), &s->sample);
         if (rc == MOTECH_OK && s->loop_count &&
             (s->loop_start >= s->loop_end || s->loop_end > bank->samples[s->sample].frames))
@@ -389,41 +444,175 @@ static bool read_vlq(const uint8_t *b, size_t *pos, size_t end, uint32_t *value)
 }
 
 /**
- * Appends one event to the song under construction.
+ * Appends one event to a track under construction.
  *
- * @param song The song.
- * @param cap The allocated event count, grown on demand.
- * @param ev The event, its seq is set here.
+ * @param song The song, whose event count is bounded.
+ * @param track The track.
+ * @param ev The event.
  * @return MOTECH_OK, MOTECH_ERR_FORMAT past the event limit or MOTECH_ERR_NOMEM.
  */
-static int push_event(S_MidiSong *song, size_t *cap, Event ev)
+static int push_event(S_MidiSong *song, Track *track, Event ev)
 {
-    if (song->count >= MAX_EVENTS)
+    if (song->event_count >= MAX_EVENTS)
         return MOTECH_ERR_FORMAT;
-    if (song->count == *cap) {
-        const size_t grown = *cap ? *cap * 2 : 256;
-        Event *events = realloc(song->events, grown * sizeof *events);
+    if (track->count == track->cap) {
+        const size_t grown = track->cap ? track->cap * 2 : 256;
+        Event *events = realloc(track->events, grown * sizeof *events);
         if (!events)
             return MOTECH_ERR_NOMEM;
-        song->events = events;
-        *cap = grown;
+        track->events = events;
+        track->cap = grown;
     }
-    ev.seq = (uint32_t)song->count;
-    song->events[song->count++] = ev;
+    track->events[track->count++] = ev;
+    song->event_count++;
     return MOTECH_OK;
 }
 
+/* The notes of a track that wait for their note off. Each key keeps a queue linked through the events' value fields,
+ * so an off ends the oldest note of its key. Links are event indexes plus one, 0 for none. */
+typedef struct OpenNotes {
+    uint32_t first[16][128];
+    uint32_t last[16][128];
+} OpenNotes;
+
 /**
- * Parses one track chunk into the song.
+ * Adds the track's newest event, a note, to the open notes of its key.
+ *
+ * @param open The open notes.
+ * @param track The track.
+ */
+static void note_opened(OpenNotes *open, Track *track)
+{
+    const uint32_t link = (uint32_t)track->count;
+    const Event *ev = &track->events[link - 1];
+    uint32_t *last = &open->last[ev->channel][ev->a];
+    if (*last)
+        track->events[*last - 1].value = link;
+    else
+        open->first[ev->channel][ev->a] = link;
+    *last = link;
+}
+
+/**
+ * Ends the oldest open note of a key.
+ *
+ * @param open The open notes.
+ * @param track The track.
+ * @param channel The channel.
+ * @param key The key.
+ * @param tick The tick of the note off.
+ */
+static void note_closed(OpenNotes *open, Track *track, uint8_t channel, uint8_t key, uint32_t tick)
+{
+    uint32_t *first = &open->first[channel][key];
+    if (!*first)
+        return;
+    Event *ev = &track->events[*first - 1];
+    *first = ev->value;
+    if (!*first)
+        open->last[channel][key] = 0;
+    ev->value = tick - ev->tick;
+}
+
+/**
+ * Reads one of the importer's marks.
+ *
+ * @param song The song.
+ * @param track The track.
+ * @param body The bytes of the sequencer specific event.
+ * @param len Their count.
+ * @param tick The tick of the event.
+ * @return MOTECH_OK or the failure.
+ */
+static int parse_mark(S_MidiSong *song, Track *track, const uint8_t *body, uint32_t len, uint32_t tick)
+{
+    if (len < 5 || memcmp(body, MARK_TAG, 4) != 0)
+        return MOTECH_OK;
+    if (body[4] == MARK_ID)
+        return push_event(song, track, (Event){.tick = tick, .type = EV_NONE});
+    if (body[4] != MARK_LOOP)
+        return MOTECH_OK;
+    if (len != MARK_LOOP_BYTES)
+        return MOTECH_ERR_FORMAT;
+    /* the format documents zero for a loop without end and the cartridge's songs write 255 in both count bytes */
+    const bool forever = (body[5] == 0 && body[6] == 0) || body[6] == 255;
+    const uint32_t target = be32(body + 7);
+    size_t at = 0;
+    while (at < track->count && track->events[at].tick < target)
+        at++;
+    at += body[11];
+    if (at >= track->count || track->events[at].tick != target || (forever && target == tick))
+        return MOTECH_ERR_FORMAT;
+    Event ev = {.tick = tick, .value = (uint32_t)at, .type = EV_LOOP, .b = forever ? 255 : body[6]};
+    if (!forever) {
+        if (song->counted_loops == MAX_COUNTED_LOOPS)
+            return MOTECH_ERR_FORMAT;
+        ev.slot = (uint32_t)song->counted_loops++;
+    }
+    return push_event(song, track, ev);
+}
+
+/**
+ * Turns a channel message into an event. A note off only ends its note.
+ *
+ * @param song The song.
+ * @param track The track.
+ * @param open The open notes of the track.
+ * @param status The status byte.
+ * @param a The first data byte.
+ * @param b The second data byte, 0 when the message has none.
+ * @param tick The tick of the message.
+ * @return MOTECH_OK or the failure.
+ */
+static int parse_channel(S_MidiSong *song, Track *track, OpenNotes *open, uint8_t status, uint8_t a, uint8_t b,
+                         uint32_t tick)
+{
+    Event ev = {.tick = tick, .channel = status & 0x0fu, .a = a, .b = b};
+    switch (status & 0xf0u) {
+    case 0x80:
+        note_closed(open, track, ev.channel, a, tick);
+        return MOTECH_OK;
+    case 0x90:
+        if (b == 0) {
+            note_closed(open, track, ev.channel, a, tick);
+            break;
+        }
+        ev.type = EV_NOTE;
+        const int rc = push_event(song, track, ev);
+        if (rc == MOTECH_OK)
+            note_opened(open, track);
+        return rc;
+    case 0xa0:
+        ev.type = EV_KEY_PRESSURE;
+        break;
+    case 0xb0:
+        ev.type = EV_CONTROL;
+        break;
+    case 0xc0:
+        ev.type = EV_PROGRAM;
+        break;
+    case 0xd0:
+        ev.type = EV_CHANNEL_PRESSURE;
+        break;
+    default:
+        ev.type = EV_BEND;
+        break;
+    }
+    return push_event(song, track, ev);
+}
+
+/**
+ * Parses one track chunk.
  *
  * @param song The song under construction.
- * @param cap The event capacity, grown on demand.
+ * @param track The empty track.
+ * @param open Zeroed room for the open notes.
  * @param b The file bytes.
  * @param pos The first byte of the track data.
  * @param end The first byte past the track data.
  * @return MOTECH_OK or the first failure.
  */
-static int parse_track(S_MidiSong *song, size_t *cap, const uint8_t *b, size_t pos, size_t end)
+static int parse_track(S_MidiSong *song, Track *track, OpenNotes *open, const uint8_t *b, size_t pos, size_t end)
 {
     uint64_t tick = 0;
     uint8_t running = 0;
@@ -444,6 +633,7 @@ static int parse_track(S_MidiSong *song, size_t *cap, const uint8_t *b, size_t p
             uint32_t len;
             if (!read_vlq(b, &pos, end, &len) || len > end - pos)
                 return MOTECH_ERR_FORMAT;
+            int rc = MOTECH_OK;
             if (type == 0x2f) {
                 ended = true;
             } else if (type == 0x51) {
@@ -452,10 +642,12 @@ static int parse_track(S_MidiSong *song, size_t *cap, const uint8_t *b, size_t p
                 const uint32_t us = ((uint32_t)b[pos] << 16) | ((uint32_t)b[pos + 1] << 8) | b[pos + 2];
                 if (us == 0)
                     return MOTECH_ERR_FORMAT;
-                const int rc = push_event(song, cap, (Event){.tick = (uint32_t)tick, .value = us, .type = EV_TEMPO});
-                if (rc != MOTECH_OK)
-                    return rc;
+                rc = push_event(song, track, (Event){.tick = (uint32_t)tick, .value = us, .type = EV_TEMPO});
+            } else if (type == 0x7f) {
+                rc = parse_mark(song, track, b + pos, len, (uint32_t)tick);
             }
+            if (rc != MOTECH_OK)
+                return rc;
             pos += len;
             running = 0;
             continue;
@@ -488,47 +680,20 @@ static int parse_track(S_MidiSong *song, size_t *cap, const uint8_t *b, size_t p
         pos += need;
         if ((d1 & 0x80u) || (d2 & 0x80u))
             return MOTECH_ERR_FORMAT;
-        Event ev = {.tick = (uint32_t)tick, .channel = status & 0x0fu, .note = d1, .velocity = d2};
-        if (kind == 0x90 && d2 != 0) {
-            ev.type = EV_NOTE_ON;
-        } else if (kind == 0x80 || kind == 0x90) {
-            ev.type = EV_NOTE_OFF;
-        } else if (kind == 0xc0) {
-            ev.type = EV_PROGRAM;
-        } else if (kind == 0xb0 && d1 == 7) {
-            ev.type = EV_VOLUME;
-        } else if (kind == 0xb0 && (d1 == 120 || d1 == 123)) {
-            ev.type = EV_ALL_OFF;
-        } else {
-            continue;
-        }
-        const int rc = push_event(song, cap, ev);
+        const int rc = parse_channel(song, track, open, status, d1, d2, (uint32_t)tick);
         if (rc != MOTECH_OK)
             return rc;
     }
     if (!ended)
         return MOTECH_ERR_FORMAT;
+    /* a note the file never ends lasts to the end of its track */
+    for (uint8_t channel = 0; channel < 16; channel++)
+        for (uint8_t key = 0; key < 128; key++)
+            while (open->first[channel][key])
+                note_closed(open, track, channel, key, (uint32_t)tick);
     if (tick > song->length)
         song->length = (uint32_t)tick;
     return MOTECH_OK;
-}
-
-/**
- * Orders events by tick, then by type so note offs precede note ons, then by file order.
- *
- * @param a First event.
- * @param b Second event.
- * @return Negative, zero or positive.
- */
-static int compare_events(const void *a, const void *b)
-{
-    const Event *x = a;
-    const Event *y = b;
-    if (x->tick != y->tick)
-        return x->tick < y->tick ? -1 : 1;
-    if (x->type != y->type)
-        return x->type < y->type ? -1 : 1;
-    return x->seq < y->seq ? -1 : (x->seq > y->seq);
 }
 
 /**
@@ -553,17 +718,21 @@ int S_MidiParse(const void *data, size_t size, S_MidiSong **out)
     const uint32_t format = be16(b + 8);
     const uint32_t tracks = be16(b + 10);
     const uint32_t division = be16(b + 12);
-    if (format > 1 || tracks == 0 || division == 0 || (division & 0x8000u))
+    if (format > 1 || tracks == 0 || tracks > MAX_TRACKS || division == 0 || (division & 0x8000u))
         return MOTECH_ERR_FORMAT;
     S_MidiSong *song = calloc(1, sizeof *song);
-    if (!song)
+    OpenNotes *open = malloc(sizeof *open);
+    if (song)
+        song->tracks = calloc(tracks, sizeof *song->tracks);
+    if (!song || !open || !song->tracks) {
+        free(open);
+        S_MidiFree(song);
         return MOTECH_ERR_NOMEM;
+    }
     song->division = division;
-    size_t cap = 0;
     size_t pos = 8 + (size_t)head_len;
-    uint32_t seen = 0;
     int rc = MOTECH_OK;
-    while (rc == MOTECH_OK && seen < tracks) {
+    while (rc == MOTECH_OK && song->track_count < tracks) {
         if (size - pos < 8) {
             rc = MOTECH_ERR_FORMAT;
             break;
@@ -574,18 +743,18 @@ int S_MidiParse(const void *data, size_t size, S_MidiSong **out)
             break;
         }
         if (memcmp(b + pos, "MTrk", 4) == 0) {
-            rc = parse_track(song, &cap, b, pos + 8, pos + 8 + (size_t)len);
-            seen++;
+            memset(open, 0, sizeof *open);
+            rc = parse_track(song, &song->tracks[song->track_count++], open, b, pos + 8, pos + 8 + (size_t)len);
         }
         pos += 8 + (size_t)len;
     }
+    free(open);
     if (rc == MOTECH_OK && song->length == 0)
         rc = MOTECH_ERR_FORMAT;
     if (rc != MOTECH_OK) {
         S_MidiFree(song);
         return rc;
     }
-    qsort(song->events, song->count, sizeof *song->events, compare_events);
     *out = song;
     return MOTECH_OK;
 }
@@ -599,7 +768,9 @@ void S_MidiFree(S_MidiSong *song)
 {
     if (!song)
         return;
-    free(song->events);
+    for (size_t i = 0; i < song->track_count; i++)
+        free(song->tracks[i].events);
+    free(song->tracks);
     free(song);
 }
 
@@ -607,11 +778,11 @@ void S_MidiFree(S_MidiSong *song)
  * Counts the events of a song.
  *
  * @param song The song.
- * @return The number of merged events.
+ * @return The number of events of every track, a note and its end counted once.
  */
 size_t S_MidiEventCount(const S_MidiSong *song)
 {
-    return song ? song->count : 0;
+    return song ? song->event_count : 0;
 }
 
 /**
@@ -623,6 +794,17 @@ size_t S_MidiEventCount(const S_MidiSong *song)
 uint32_t S_MidiLengthTicks(const S_MidiSong *song)
 {
     return song ? song->length : 0;
+}
+
+/**
+ * Puts every channel at the cartridge's song start: program 0, full volume and expression, centre pan, no effect.
+ *
+ * @param p The player.
+ */
+static void reset_channels(S_MidiPlayer *p)
+{
+    for (size_t i = 0; i < 16; i++)
+        p->channels[i] = (Channel){.volume = FULL_CONTROL, .expression = FULL_CONTROL, .pan = CENTRE_PAN};
 }
 
 /**
@@ -640,7 +822,7 @@ S_MidiPlayer *S_MidiPlayerCreate(uint32_t sample_rate)
         return nullptr;
     p->rate = sample_rate;
     p->tempo_us = DEFAULT_TEMPO_US;
-    memset(p->channel_volume, DEFAULT_CHANNEL_VOLUME, sizeof p->channel_volume);
+    reset_channels(p);
     return p;
 }
 
@@ -655,49 +837,64 @@ void S_MidiPlayerDestroy(S_MidiPlayer *player)
 }
 
 /**
- * Converts an envelope time to output frames.
+ * Converts an envelope time to output frames, rounded up.
  *
  * @param p The player.
  * @param microseconds The time.
- * @return The frame count, at least 1.
+ * @return The frame count, 0 for a time that is not positive.
  */
-static int64_t time_frames(const S_MidiPlayer *p, uint32_t microseconds)
+static uint32_t time_frames(const S_MidiPlayer *p, int32_t microseconds)
 {
-    const int64_t frames = (int64_t)microseconds * p->rate / 1000000;
-    return frames < 1 ? 1 : frames;
+    return microseconds <= 0 ? 0 : (uint32_t)(((uint64_t)microseconds * p->rate + 999999) / 1000000);
 }
 
 /**
- * Starts the release of a voice. The level falls to silence over the sound's release time, but never faster than two
- * milliseconds, so an instrument with no release does not click.
+ * Moves the gain of a voice to a new level.
+ *
+ * @param v The voice.
+ * @param level The level, held inside 0 to 1.
+ * @param frames The frames the move takes, 0 for at once.
+ */
+static void ramp_to(Voice *v, float level, uint32_t frames)
+{
+    v->target = level > 0.0f ? (level < 1.0f ? level : 1.0f) : 0.0f;
+    v->ramp = frames;
+    if (frames)
+        v->gain_step = (v->target - v->gain) / (float)frames;
+    else
+        v->gain = v->target;
+}
+
+/**
+ * Gives the level of a voice for the stage of its envelope. The cartridge's envelope mixer squares the product of every
+ * volume control, so a control at half scale is a quarter as strong.
  *
  * @param p The player.
  * @param v The voice.
+ * @return The linear gain, 0 to 1.
  */
-static void release_voice(const S_MidiPlayer *p, Voice *v)
+static float voice_level(const S_MidiPlayer *p, const Voice *v)
 {
-    if (!v->on || v->stage == STAGE_RELEASE)
-        return;
-    int64_t frames = time_frames(p, v->sound->release_us);
-    const int64_t floor_frames = p->rate / 500;
-    if (frames < floor_frames)
-        frames = floor_frames;
-    int64_t dec = v->env / frames;
-    v->release_dec = dec < 1 ? 1 : (int32_t)dec;
-    v->stage = STAGE_RELEASE;
+    const BankSound *s = v->sound;
+    const Channel *c = &p->channels[v->channel];
+    const uint8_t envelope = v->stage == STAGE_ATTACK || s->decay_us < 0 ? s->attack_vol : s->decay_vol;
+    const float level = (float)v->velocity / 127.0f * (float)c->volume / 127.0f * (float)c->expression / 127.0f *
+                        (float)s->volume / 127.0f * (float)s->instrument_volume / 127.0f * (float)envelope / 127.0f *
+                        SEQUENCE_FULL_SCALE;
+    return level * level;
 }
 
 /**
- * Releases every sounding voice, or only those of one channel.
+ * Adds two pans around the centre.
  *
- * @param p The player.
- * @param channel The channel, or 16 for all.
+ * @param a A pan, 0 to 127.
+ * @param b A pan, 0 to 127.
+ * @return The pan, 0 to 127.
  */
-static void release_all(S_MidiPlayer *p, unsigned channel)
+static int32_t add_pan(int32_t a, int32_t b)
 {
-    for (size_t i = 0; i < S_MIDI_VOICES; i++)
-        if (channel == 16 || p->voices[i].channel == channel)
-            release_voice(p, &p->voices[i]);
+    const int32_t pan = a + b - CENTRE_PAN;
+    return pan < 0 ? 0 : (pan > 127 ? 127 : pan);
 }
 
 /**
@@ -735,18 +932,71 @@ uint64_t S_MidiPitchStep(uint32_t sample_rate, uint32_t output_rate, int32_t cen
 }
 
 /**
- * Computes how fast a sound reads its sample for a note, from the sound's root key, detune and sample.
+ * Sets the pitch, the pan and the effect send of a voice from its sound and its channel.
  *
  * @param p The player.
- * @param bank The bank.
- * @param sound The sound.
- * @param note The MIDI note.
- * @return The step in 32.32 fixed point samples per output frame.
+ * @param v The voice.
  */
-static uint64_t sound_step(const S_MidiPlayer *p, const S_MidiBank *bank, const BankSound *sound, uint8_t note)
+static void place_voice(const S_MidiPlayer *p, Voice *v)
 {
-    const int32_t cents = ((int32_t)note - (int32_t)sound->key_base) * 100 + sound->detune;
-    return S_MidiPitchStep(bank->samples[sound->sample].rate, p->rate, cents);
+    const BankSound *s = v->sound;
+    const Channel *c = &p->channels[v->channel];
+    const int32_t cents = ((int32_t)v->note - (int32_t)s->key_base) * 100 + s->detune +
+                          (int32_t)c->bend * (int32_t)s->bend_cents / 8192;
+    v->step = S_MidiPitchStep(v->sample->rate, p->rate, cents);
+    const int32_t pan = add_pan(add_pan(s->pan, s->instrument_pan), c->pan);
+    const float angle = (float)pan * (QUARTER_TURN / 127.0f);
+    v->left = pan == 127 ? 0.0f : cosf(angle);
+    v->right = pan == 127 ? 1.0f : sinf(angle);
+    S_ReverbSplit(c->effect, &v->dry, &v->wet);
+}
+
+/**
+ * Starts the release of a voice. The level falls to silence over the sound's release time, but never faster than two
+ * milliseconds, so an instrument with no release does not click.
+ *
+ * @param p The player.
+ * @param v The voice.
+ */
+static void release_voice(const S_MidiPlayer *p, Voice *v)
+{
+    if (!v->on || v->stage == STAGE_RELEASE)
+        return;
+    const uint32_t frames = time_frames(p, v->sound->release_us);
+    const uint32_t floor_frames = p->rate / 500;
+    v->stage = STAGE_RELEASE;
+    ramp_to(v, 0.0f, frames < floor_frames ? floor_frames : frames);
+}
+
+/**
+ * Releases the voices of one channel, or of all.
+ *
+ * @param p The player.
+ * @param channel The channel, or 16 for all.
+ */
+static void release_all(S_MidiPlayer *p, unsigned channel)
+{
+    for (size_t i = 0; i < S_MIDI_VOICES; i++)
+        if (channel == 16 || p->voices[i].channel == channel)
+            release_voice(p, &p->voices[i]);
+}
+
+/**
+ * Carries a change of a channel's controls to its sounding voices.
+ *
+ * @param p The player.
+ * @param channel The channel.
+ */
+static void update_channel(S_MidiPlayer *p, uint8_t channel)
+{
+    for (size_t i = 0; i < S_MIDI_VOICES; i++) {
+        Voice *v = &p->voices[i];
+        if (!v->on || v->channel != channel)
+            continue;
+        place_voice(p, v);
+        if (v->stage != STAGE_RELEASE)
+            ramp_to(v, voice_level(p, v), v->ramp);
+    }
 }
 
 /**
@@ -770,59 +1020,121 @@ static const BankSound *find_sound(const S_MidiBank *bank, uint32_t instrument, 
 }
 
 /**
- * Starts a note on a free voice, stealing the quietest one when none is free.
+ * Starts a note on a free voice, taking the quietest one when none is free. A note of the same key still sounding is
+ * released first.
  *
  * @param p The player.
- * @param ev The note on event.
+ * @param ev The note event.
  */
 static void note_on(S_MidiPlayer *p, const Event *ev)
 {
     const S_MidiBank *bank = p->song->bank;
-    const uint32_t instrument = ev->channel == DRUM_CHANNEL ? BANK_PERCUSSION : p->channel_program[ev->channel];
-    const BankSound *sound = find_sound(bank, instrument, ev->note, ev->velocity);
-    if (!sound)
-        return;
+    /* channel 10 plays the percussion set of a bank that has one and its own program in a bank that has none */
+    const uint32_t instrument =
+        ev->channel == DRUM_CHANNEL && bank->percussion ? BANK_PERCUSSION : p->channels[ev->channel].program;
     /* a free voice first, else the quietest voice that is already dying, else the quietest of all */
     Voice *pick = nullptr;
     for (size_t i = 0; i < S_MIDI_VOICES; i++) {
         Voice *v = &p->voices[i];
-        if (!v->on) {
-            pick = v;
-            break;
-        }
-        const bool better = !pick || (v->stage == STAGE_RELEASE && pick->stage != STAGE_RELEASE) ||
-                            ((v->stage == STAGE_RELEASE) == (pick->stage == STAGE_RELEASE) && v->env < pick->env);
+        if (v->on && v->channel == ev->channel && v->note == ev->a)
+            release_voice(p, v);
+        if (pick && !pick->on)
+            continue;
+        const bool better = !pick || !v->on || (v->stage == STAGE_RELEASE && pick->stage != STAGE_RELEASE) ||
+                            ((v->stage == STAGE_RELEASE) == (pick->stage == STAGE_RELEASE) && v->gain < pick->gain);
         if (better)
             pick = v;
     }
-    const int32_t peak = (int32_t)((int64_t)ENV_ONE * sound->attack_vol / 127);
-    const int32_t sustain = sound->decay_us >= TIME_FOREVER ? peak : (int32_t)((int64_t)ENV_ONE * sound->decay_vol / 127);
-    /* an attack under two milliseconds still ramps, so the first sample of a note never steps from silence */
-    int64_t attack_frames = time_frames(p, sound->attack_us);
-    if (attack_frames < p->rate / 500)
-        attack_frames = p->rate / 500;
-    const int64_t decay_frames = time_frames(p, sound->decay_us);
-    int64_t decay = (peak > sustain ? peak - sustain : sustain - peak) / decay_frames;
+    const BankSound *sound = find_sound(bank, instrument, ev->a, ev->b);
+    if (!sound)
+        return;
     *pick = (Voice){.on = true,
                     .channel = ev->channel,
-                    .note = ev->note,
-                    .velocity = ev->velocity,
+                    .note = ev->a,
+                    .velocity = ev->b,
                     .stage = STAGE_ATTACK,
                     .sound = sound,
                     .sample = &bank->samples[sound->sample],
-                    .step = sound_step(p, bank, sound, ev->note),
-                    .loops_left = sound->loop_count,
-                    .peak = peak,
-                    .sustain = sustain,
-                    .attack_inc = (int32_t)(peak / attack_frames > 0 ? peak / attack_frames : 1),
-                    .decay_step = (int32_t)(decay > 0 ? decay : 1)};
+                    .end_tick = p->tick + ev->value,
+                    .loops_left = sound->loop_count};
+    place_voice(p, pick);
+    ramp_to(pick, voice_level(p, pick), time_frames(p, sound->attack_us));
+}
+
+/**
+ * Sets the strength of sounding notes from a pressure message.
+ *
+ * @param p The player.
+ * @param ev The event: the key and pressure of one note, or the pressure of the channel.
+ */
+static void pressure(S_MidiPlayer *p, const Event *ev)
+{
+    for (size_t i = 0; i < S_MIDI_VOICES; i++) {
+        Voice *v = &p->voices[i];
+        if (v->on && v->channel == ev->channel && (ev->type == EV_CHANNEL_PRESSURE || v->note == ev->a))
+            v->velocity = ev->type == EV_CHANNEL_PRESSURE ? ev->a : ev->b;
+    }
+    update_channel(p, ev->channel);
+}
+
+/**
+ * Applies a controller change.
+ *
+ * @param p The player.
+ * @param ev The event.
+ */
+static void control(S_MidiPlayer *p, const Event *ev)
+{
+    Channel *c = &p->channels[ev->channel];
+    switch (ev->a) {
+    case 7:
+        c->volume = ev->b;
+        break;
+    case 10:
+        c->pan = ev->b;
+        break;
+    case 11:
+        c->expression = ev->b;
+        break;
+    case 91:
+        c->effect = ev->b;
+        break;
+    case 120:
+    case 123:
+        release_all(p, ev->channel);
+        return;
+    default:
+        return;
+    }
+    update_channel(p, ev->channel);
+}
+
+/**
+ * Follows a loop mark: back to its target while repeats remain.
+ *
+ * @param p The player.
+ * @param track The track.
+ * @param cursor Where the track stands, already past the mark.
+ * @param ev The mark.
+ */
+static void follow_loop(S_MidiPlayer *p, const Track *track, Cursor *cursor, const Event *ev)
+{
+    if (ev->b != 255) {
+        uint8_t *left = &p->loop_left[ev->slot];
+        if (*left == 0)
+            *left = (uint8_t)(ev->b + 1);
+        if (--*left == 0)
+            return;
+    }
+    cursor->base += ev->tick - track->events[ev->value].tick;
+    cursor->next = ev->value;
 }
 
 /**
  * Applies one event to the player.
  *
  * @param p The player.
- * @param ev The event.
+ * @param ev The event, any but a loop.
  */
 static void apply_event(S_MidiPlayer *p, const Event *ev)
 {
@@ -830,26 +1142,22 @@ static void apply_event(S_MidiPlayer *p, const Event *ev)
     case EV_TEMPO:
         p->tempo_us = ev->value;
         break;
-    case EV_NOTE_ON:
+    case EV_NOTE:
         note_on(p, ev);
         break;
-    case EV_NOTE_OFF:
-        for (size_t i = 0; i < S_MIDI_VOICES; i++) {
-            Voice *v = &p->voices[i];
-            if (v->on && v->stage != STAGE_RELEASE && v->channel == ev->channel && v->note == ev->note) {
-                release_voice(p, v);
-                break;
-            }
-        }
-        break;
     case EV_PROGRAM:
-        p->channel_program[ev->channel] = ev->note;
+        p->channels[ev->channel].program = ev->a;
         break;
-    case EV_VOLUME:
-        p->channel_volume[ev->channel] = ev->velocity;
+    case EV_CONTROL:
+        control(p, ev);
         break;
-    case EV_ALL_OFF:
-        release_all(p, ev->channel);
+    case EV_KEY_PRESSURE:
+    case EV_CHANNEL_PRESSURE:
+        pressure(p, ev);
+        break;
+    case EV_BEND:
+        p->channels[ev->channel].bend = (int16_t)(((int32_t)ev->b << 7 | ev->a) - 8192);
+        update_channel(p, ev->channel);
         break;
     default:
         break;
@@ -857,30 +1165,63 @@ static void apply_event(S_MidiPlayer *p, const Event *ev)
 }
 
 /**
- * Applies every event due at the current tick and handles the end of the song.
+ * Applies every event due at the current tick.
+ *
+ * @param p The player.
+ * @return True when every track has ended.
+ */
+static bool run_tracks(S_MidiPlayer *p)
+{
+    bool ended = true;
+    for (size_t t = 0; t < p->song->track_count; t++) {
+        const Track *track = &p->song->tracks[t];
+        Cursor *cursor = &p->cursors[t];
+        while (cursor->next < track->count && cursor->base + track->events[cursor->next].tick <= p->tick) {
+            const Event *ev = &track->events[cursor->next++];
+            if (ev->type == EV_LOOP)
+                follow_loop(p, track, cursor, ev);
+            else
+                apply_event(p, ev);
+        }
+        ended = ended && cursor->next == track->count;
+    }
+    return ended;
+}
+
+/**
+ * Puts the song at its first tick.
+ *
+ * @param p The player.
+ */
+static void rewind_song(S_MidiPlayer *p)
+{
+    p->tick = 0;
+    p->tick_acc = 0;
+    p->tempo_us = DEFAULT_TEMPO_US;
+    memset(p->cursors, 0, sizeof p->cursors);
+    memset(p->loop_left, 0, sizeof p->loop_left);
+    reset_channels(p);
+}
+
+/**
+ * Ends the notes and applies the events due at the current tick, and handles the end of the song.
  *
  * @param p The player.
  */
 static void dispatch(S_MidiPlayer *p)
 {
-    const S_MidiSong *song = p->song;
-    while (p->next < song->count && song->events[p->next].tick <= p->tick)
-        apply_event(p, &song->events[p->next++]);
-    if (p->tick < song->length)
+    for (size_t i = 0; i < S_MIDI_VOICES; i++)
+        if (p->voices[i].on && p->voices[i].end_tick <= p->tick)
+            release_voice(p, &p->voices[i]);
+    if (!run_tracks(p) || p->tick < p->song->length)
         return;
     release_all(p, 16);
     if (!p->loop) {
         p->playing = false;
         return;
     }
-    p->next = 0;
-    p->tick = 0;
-    p->tick_acc = 0;
-    p->tempo_us = DEFAULT_TEMPO_US;
-    memset(p->channel_volume, DEFAULT_CHANNEL_VOLUME, sizeof p->channel_volume);
-    memset(p->channel_program, 0, sizeof p->channel_program);
-    while (p->next < song->count && song->events[p->next].tick <= p->tick)
-        apply_event(p, &song->events[p->next++]);
+    rewind_song(p);
+    (void)run_tracks(p);
 }
 
 /**
@@ -901,12 +1242,7 @@ int S_MidiPlayerStart(S_MidiPlayer *player, const S_MidiSong *song, bool loop)
     player->song = song;
     player->loop = loop;
     player->playing = true;
-    player->next = 0;
-    player->tick = 0;
-    player->tick_acc = 0;
-    player->tempo_us = DEFAULT_TEMPO_US;
-    memset(player->channel_volume, DEFAULT_CHANNEL_VOLUME, sizeof player->channel_volume);
-    memset(player->channel_program, 0, sizeof player->channel_program);
+    rewind_song(player);
     dispatch(player);
     return MOTECH_OK;
 }
@@ -951,104 +1287,95 @@ bool S_MidiPlayerActive(const S_MidiPlayer *player)
 static void step_clock(S_MidiPlayer *p)
 {
     p->tick_acc += (uint64_t)p->song->division * 1000000u;
-    const uint64_t per_tick = (uint64_t)p->tempo_us * p->rate;
+    uint64_t per_tick = (uint64_t)p->tempo_us * p->rate;
     while (p->playing && p->tick_acc >= per_tick) {
         p->tick_acc -= per_tick;
         p->tick++;
         dispatch(p);
-        if (!p->playing)
-            return;
+        per_tick = (uint64_t)p->tempo_us * p->rate;
     }
 }
 
 /**
- * Makes one sample of a voice and moves its envelope.
+ * Moves a voice to the next stage of its envelope once its ramp is over.
  *
  * @param p The player.
  * @param v The voice.
- * @return The sample before the channel mix scale.
  */
-static int32_t voice_sample(S_MidiPlayer *p, Voice *v)
+static void next_stage(const S_MidiPlayer *p, Voice *v)
+{
+    if (v->stage == STAGE_ATTACK) {
+        v->stage = STAGE_DECAY;
+        ramp_to(v, voice_level(p, v), v->sound->decay_us < 0 ? 0 : time_frames(p, v->sound->decay_us));
+    }
+    if (v->stage == STAGE_DECAY && v->ramp == 0)
+        v->stage = STAGE_SUSTAIN;
+    else if (v->stage == STAGE_RELEASE)
+        v->on = false;
+}
+
+/**
+ * Makes one sample of a voice and moves its envelope and its read position.
+ *
+ * @param p The player.
+ * @param v The voice.
+ * @return The sample with the voice's level applied.
+ */
+static float voice_sample(const S_MidiPlayer *p, Voice *v)
 {
     const BankSample *smp = v->sample;
     const BankSound *snd = v->sound;
+    const uint64_t index = v->pos >> FIXED_ONE_BITS;
+    /* the sample after the last one of a loop is the loop's first, so the wrap has no step */
+    const uint64_t after = v->loops_left && index + 1 == snd->loop_end ? snd->loop_start : index + 1;
+    const float a = smp->pcm[index];
+    const float b = after < smp->frames ? (float)smp->pcm[after] : 0.0f;
+    const float frac = (float)(v->pos & UINT32_MAX) / 4294967296.0f;
+    const float out = (a + (b - a) * frac) * v->gain;
+    if (v->ramp)
+        v->gain = --v->ramp ? v->gain + v->gain_step : v->target;
+    if (v->ramp == 0 && v->stage != STAGE_SUSTAIN)
+        next_stage(p, v);
+    v->pos += v->step;
     /* a looped sound wraps while loops remain, then plays out to its end */
-    if (snd->loop_count && (v->pos >> FIXED_ONE_BITS) >= snd->loop_end && v->loops_left) {
+    while (v->loops_left && (v->pos >> FIXED_ONE_BITS) >= snd->loop_end) {
         v->pos -= (uint64_t)(snd->loop_end - snd->loop_start) << FIXED_ONE_BITS;
         if (v->loops_left != LOOP_FOREVER)
             v->loops_left--;
     }
-    const uint64_t index = v->pos >> FIXED_ONE_BITS;
-    if (index >= smp->frames) {
+    if ((v->pos >> FIXED_ONE_BITS) >= smp->frames)
         v->on = false;
-        return 0;
-    }
-    const int32_t a = smp->pcm[index];
-    const int32_t b = index + 1 < smp->frames ? smp->pcm[index + 1] : a;
-    const int32_t frac = (int32_t)((v->pos >> (FIXED_ONE_BITS - 16)) & 0xffffu);
-    int32_t s = a + (int32_t)(((int64_t)(b - a) * frac) >> 16);
-    v->pos += v->step;
-    s = s * ((int32_t)v->velocity * p->channel_volume[v->channel]) / (127 * 127);
-    s = s * snd->volume / 127;
-    s = (int32_t)(((int64_t)s * v->env) >> 20) / 2;
-    switch (v->stage) {
-    case STAGE_ATTACK:
-        v->env += v->attack_inc;
-        if (v->env >= v->peak) {
-            v->env = v->peak;
-            v->stage = STAGE_DECAY;
-        }
-        break;
-    case STAGE_DECAY:
-        if (v->env > v->sustain) {
-            v->env -= v->decay_step;
-            if (v->env <= v->sustain) {
-                v->env = v->sustain;
-                v->stage = STAGE_SUSTAIN;
-            }
-        } else if (v->env < v->sustain) {
-            v->env += v->decay_step;
-            if (v->env >= v->sustain) {
-                v->env = v->sustain;
-                v->stage = STAGE_SUSTAIN;
-            }
-        } else {
-            v->stage = STAGE_SUSTAIN;
-        }
-        break;
-    case STAGE_SUSTAIN:
-        break;
-    case STAGE_RELEASE:
-        v->env -= v->release_dec;
-        if (v->env <= 0)
-            v->on = false;
-        break;
-    }
-    return s;
+    return out;
 }
 
 /**
- * Renders frames into a stereo accumulator and advances the song.
+ * Renders frames into the direct mix and the effect send and advances the song.
  *
  * @param player The player.
- * @param acc Interleaved stereo int32 frames, added to.
+ * @param mix Interleaved stereo frames in 16 bit units, added to.
+ * @param send One effect send sample a frame, added to.
  * @param frames The frame count.
- * @param gain_q12 Gain in Q12.
+ * @param gain Linear gain.
  */
-void S_MidiRender(S_MidiPlayer *player, int32_t *acc, size_t frames, int32_t gain_q12)
+void S_MidiRender(S_MidiPlayer *player, float *mix, float *send, size_t frames, float gain)
 {
-    if (!player || !acc || !S_MidiPlayerActive(player))
+    if (!player || !mix || !send || !S_MidiPlayerActive(player))
         return;
     for (size_t f = 0; f < frames; f++) {
         if (player->playing)
             step_clock(player);
-        int32_t mix = 0;
-        for (size_t i = 0; i < S_MIDI_VOICES; i++)
-            if (player->voices[i].on)
-                mix += voice_sample(player, &player->voices[i]);
-        /* No extra headroom shift here: the voice already halves its sample and the mixer's soft limiter takes the sum. */
-        const int32_t out = (int32_t)(((int64_t)mix * gain_q12) >> 12);
-        acc[f * 2u] += out;
-        acc[f * 2u + 1u] += out;
+        float left = 0.0f, right = 0.0f, effect = 0.0f;
+        for (size_t i = 0; i < S_MIDI_VOICES; i++) {
+            Voice *v = &player->voices[i];
+            if (!v->on)
+                continue;
+            const float s = voice_sample(player, v);
+            left += s * v->left * v->dry;
+            right += s * v->right * v->dry;
+            effect += s * v->wet * (v->left + v->right) * HALF_POWER;
+        }
+        mix[f * 2u] += left * gain;
+        mix[f * 2u + 1u] += right * gain;
+        send[f] += effect * gain;
     }
 }

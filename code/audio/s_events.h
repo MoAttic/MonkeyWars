@@ -8,7 +8,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "audio/s_cues.h"
 #include "motech/engine.h"
+#include "motech/rng.h"
 #include "motech/status.h"
 
 #ifdef __cplusplus
@@ -16,16 +18,20 @@ extern "C" {
 #endif
 
 constexpr int S_EVENT_PLAYERS = 8;
-constexpr float S_EVENT_RANGE = 2000.0f;
+/** The player of a positioned sound that every seat hears: the listener nearest to the sound takes it. */
+constexpr int S_EVENT_NEAREST = -1;
+/** How far a positioned sound carries with the steep falloff. */
+constexpr float S_EVENT_RANGE = 3072.0f;
 
 /**
- * Spatial and gain parameters for one audio event voice.
+ * Spatial and gain parameters for one audio event voice. gain is a volume control: like every volume of the cartridge it
+ * is squared on its way to the speaker, so half is a quarter as strong. pitch multiplies the pitch of the cue.
  */
 typedef struct S_EventSource {
     float position[3];
     float gain;
     float pitch;
-    int player;
+    int player; /* the listener of a spatial sound, 0 to S_EVENT_PLAYERS - 1 or S_EVENT_NEAREST */
     bool spatial;
 } S_EventSource;
 
@@ -72,13 +78,33 @@ int S_EventState(uint32_t voice);
 int S_EventSet(uint32_t voice, const S_EventSource *source);
 
 /**
- * Plays a numbered music track from data/audio/cues.json via S_MusicPlay.
+ * Plays a numbered music track from data/audio/cues.json via S_MusicPlay. Another numbered track still playing fades out
+ * first, over its own fade time. The track already in force is not started again, it only takes the new gain.
  * @param track Numeric music track identifier.
  * @param gain Linear gain from 0.0 to 1.0, multiplied into the track gain.
  * @param loop True to loop playback continuously. The track loops when this or its loop field is true.
  * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND.
  */
 int S_MusicTrack(uint32_t track, float gain, bool loop);
+
+/**
+ * Ends the numbered track in force: it fades out over its own fade time and the next S_MusicTrack starts afresh. Does
+ * nothing when no numbered track is in force.
+ * @return MOTECH_OK, or MOTECH_ERR_FULL or MOTECH_ERR_CONTRACT from the fade.
+ */
+int S_MusicEnd(void);
+
+/**
+ * Tells the event layer that the song in force is no numbered track. S_MusicPlay and S_MusicStop call it.
+ */
+void S_EventsTrackLost(void);
+
+/**
+ * Sets how much of every sound effect goes to the effect bus, the echo of a room or of water. Music is not touched.
+ * @param mix 0.0 for none to 1.0 for all.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_FULL or MOTECH_ERR_CONTRACT while the plugin is closed.
+ */
+int S_EffectMix(float mix);
 
 /**
  * Ramps the active music track gain over a duration in milliseconds.
@@ -124,11 +150,30 @@ void S_EventsReload(void);
 float S_EventPan(const float listener[3], const float forward[3], const float position[3]);
 
 /**
- * Computes the distance falloff gain, 1 at the listener and 0 at S_EVENT_RANGE or further.
+ * Computes the distance falloff of a volume control. The closeness is 1 less the squared distance over the squared range,
+ * and the kind of the cue shapes it and stretches the range.
  * @param distance Distance from the listener.
- * @return Linear factor from 0 to 1.
+ * @param kind The falloff of the cue.
+ * @return Factor from 0 to 1, always 1 for S_FALLOFF_NONE and 0 for S_FALLOFF_SILENT.
  */
-float S_EventFalloff(float distance);
+float S_EventFalloff(float distance, S_CueFalloff kind);
+
+/**
+ * Splits a pan between the channels along a quarter circle, so a sound keeps its power as it moves.
+ * @param pan Pan from -1 left to 1 right.
+ * @param gain Receives the gain of the louder channel, 0.7071 at the centre and 1 at a side.
+ * @param balance Receives the mixer pan that gives the other channel its share.
+ */
+void S_EventBalance(float pan, float *gain, float *balance);
+
+/**
+ * Draws the pitch of one start of a cue: its cents plus the base of its swing plus a random part of its reach, never over
+ * 1200 and never under -6000, as the cartridge draws it.
+ * @param cue The cue.
+ * @param rng The generator, advanced three draws.
+ * @return The pitch in cents.
+ */
+float S_EventCents(const S_Cue *cue, MoTechRng *rng);
 
 #ifdef __cplusplus
 }

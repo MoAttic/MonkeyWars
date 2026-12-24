@@ -291,7 +291,11 @@ int32_t inst_al_sounds(const uint8_t *ctl, int32_t len, int32_t file, int32_t ba
             break;
         }
         for (int32_t k = 0; k < sounds && !r.bad; k++) {
-            const InstAlSound s = read_sound(&r, offat(&r, io + 16 + 4 * (uint32_t)k), i < 0 ? INST_AL_PERCUSSION : (uint32_t)i);
+            InstAlSound s = read_sound(&r, offat(&r, io + 16 + 4 * (uint32_t)k), i < 0 ? INST_AL_PERCUSSION : (uint32_t)i);
+            const int32_t bend = s16at(&r, io + 12);
+            s.instrument_volume = (uint8_t)u8at(&r, io);
+            s.instrument_pan = (uint8_t)u8at(&r, io + 1);
+            s.bend_cents = (uint16_t)(bend > 0 ? bend : 200);
             if (r.bad) break;
             if (out && count < max) out[count] = s;
             count++;
@@ -313,7 +317,7 @@ static void put_le32(uint8_t *p, uint32_t v)
     p[3] = (uint8_t)(v >> 24);
 }
 
-enum { BANK_HEAD = 16, BANK_RECORD = 44, BANK_VERSION = 2 };
+enum { BANK_HEAD = 16, BANK_RECORD = 48, BANK_VERSION = 3 };
 
 int inst_al_bank_pack(const uint8_t *ctl, int32_t len, int32_t file, int32_t bank, uint32_t sample_base, uint8_t **out,
                       size_t *size)
@@ -337,6 +341,7 @@ int inst_al_bank_pack(const uint8_t *ctl, int32_t len, int32_t file, int32_t ban
         const uint32_t frames = s->wave_len / 9u * 16u;
         if (s->wave_type != INST_AL_ADPCM_WAVE || !s->wave_len || s->wave_len % 9u || s->key_min > s->key_max ||
             s->vel_min > s->vel_max || s->key_base > 127 || s->attack_vol > 127 || s->decay_vol > 127 || s->volume > 127 ||
+            s->pan > 127 || s->instrument_volume > 127 || s->instrument_pan > 127 ||
             (s->loop_count && (s->loop_start >= s->loop_end || s->loop_end > frames)))
             goto fail;
         uint8_t *r = bytes + BANK_HEAD + (size_t)i * BANK_RECORD;
@@ -358,6 +363,10 @@ int inst_al_bank_pack(const uint8_t *ctl, int32_t len, int32_t file, int32_t ban
         put_le32(r + 32, s->loop_start);
         put_le32(r + 36, s->loop_end);
         put_le32(r + 40, s->loop_count);
+        r[44] = s->instrument_volume;
+        r[45] = s->instrument_pan;
+        r[46] = (uint8_t)s->bend_cents;
+        r[47] = (uint8_t)(s->bend_cents >> 8);
     }
     free(sounds);
     *out = bytes;

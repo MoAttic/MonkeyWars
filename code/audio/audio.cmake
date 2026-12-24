@@ -11,6 +11,7 @@ add_library(rw_audio STATIC
     "${rw_audio_dir}/s_mixer.c"
     "${rw_audio_dir}/s_out_sdl.c"
     "${rw_audio_dir}/s_plugin.c"
+    "${rw_audio_dir}/s_reverb.c"
     "${rw_audio_dir}/s_thread.c")
 rage_configure_slice_target(rw_audio)
 target_link_libraries(rw_audio PUBLIC m PRIVATE SDL3::SDL3-static)

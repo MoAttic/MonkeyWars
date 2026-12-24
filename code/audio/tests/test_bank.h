@@ -19,7 +19,7 @@
 constexpr uint32_t TEST_BANK_RATE = 22050;
 constexpr size_t TEST_BANK_SAMPLE_FRAMES = 3200;
 constexpr size_t TEST_BANK_HEAD_BYTES = 16;
-constexpr size_t TEST_BANK_RECORD_BYTES = 44;
+constexpr size_t TEST_BANK_RECORD_BYTES = 48;
 constexpr size_t TEST_BANK_FILE_BYTES = TEST_BANK_HEAD_BYTES + 3 * TEST_BANK_RECORD_BYTES;
 
 /**
@@ -39,7 +39,7 @@ static void bank_put32(uint8_t *p, uint32_t v)
 /**
  * Writes one sound record of the bank file.
  *
- * @param r The 44 byte record.
+ * @param r The 48 byte record.
  * @param instrument The program or 0xffff for percussion.
  * @param sample The sample id.
  * @param key_min The lowest key.
@@ -48,7 +48,10 @@ static void bank_put32(uint8_t *p, uint32_t v)
  */
 static void bank_record(uint8_t *r, uint32_t instrument, uint32_t sample, uint8_t key_min, uint8_t key_max, bool loops)
 {
-    memset(r, 0, 44);
+    memset(r, 0, TEST_BANK_RECORD_BYTES);
+    r[44] = 127;
+    r[45] = 64;
+    r[46] = 200;
     bank_put32(r, instrument);
     bank_put32(r + 4, sample);
     r[9] = 127;
@@ -76,7 +79,7 @@ static void bank_record(uint8_t *r, uint32_t instrument, uint32_t sample, uint8_
 static void bank_file(uint8_t *out)
 {
     memcpy(out, "MWIB", 4);
-    bank_put32(out + 4, 2);
+    bank_put32(out + 4, 3);
     bank_put32(out + 8, 2);
     bank_put32(out + 12, 3);
     bank_record(out + TEST_BANK_HEAD_BYTES, 0, 7, 24, 96, true);

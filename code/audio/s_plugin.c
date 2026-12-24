@@ -11,7 +11,9 @@
 #include "audio/s_out_sdl.h"
 #include "motech/status.h"
 
-constexpr uint32_t OUTPUT_RATE = 48000;
+/* The mixer runs at the cartridge synth's own rate, as v1.0.40 does, and the SDL stream resamples to the device. Each
+ * cartridge sample then plays one frame for one frame at its recorded pitch, with no image of it above its own band. */
+constexpr uint32_t OUTPUT_RATE = 22050;
 constexpr size_t CACHE_MAX = 256;
 constexpr size_t CACHE_PATH = 128;
 
@@ -206,14 +208,49 @@ int S_PlayFile(const char *wav_path, float gain, float pan, bool loop)
 }
 
 /**
- * Stops a live voice.
+ * Plays a WAV from the pack whose loop repeats a part of it.
+ *
+ * @param wav_path The virtual path.
+ * @param gain The linear gain.
+ * @param pan The pan.
+ * @param loop_start The first frame of the loop.
+ * @param loop_end The frame after the last one of the loop.
+ * @return A voice id or a negative MoTechStatus.
+ */
+int S_PlayFileLoop(const char *wav_path, float gain, float pan, uint32_t loop_start, uint32_t loop_end)
+{
+    if (!state.mixer)
+        return MOTECH_ERR_CONTRACT;
+    if (!wav_path || !wav_path[0])
+        return MOTECH_ERR_INVALID;
+    const MoTechPcm *pcm = nullptr;
+    const int rc = cache_wav(wav_path, &pcm);
+    if (rc != MOTECH_OK)
+        return rc;
+    const MoTechPlayDesc desc = {.pcm = pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = gain, .pan = pan, .loop = true};
+    return S_MixerPlayLoop(state.mixer, &desc, loop_start, loop_end);
+}
+
+/**
+ * Releases a live voice.
  *
  * @param voice The voice id.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
 int S_VoiceStop(int voice)
 {
-    return state.mixer ? S_MixerStop(state.mixer, voice) : MOTECH_ERR_CONTRACT;
+    return state.mixer ? S_MixerRelease(state.mixer, voice) : MOTECH_ERR_CONTRACT;
+}
+
+/**
+ * Sets the share of the sound effects that goes to the effect bus.
+ *
+ * @param mix 0 for none to 1 for all.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_EffectMix(float mix)
+{
+    return state.mixer ? S_MixerSetEffect(state.mixer, mix) : MOTECH_ERR_CONTRACT;
 }
 
 /**
@@ -326,9 +363,10 @@ static int ensure_music_bank(void)
  * @param midi_path The virtual path, for example music/title.mid.
  * @param gain The linear gain.
  * @param loop True to loop.
+ * @param fade_ms How long a song still playing fades out first.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-int S_MusicPlay(const char *midi_path, float gain, bool loop)
+int S_MusicPlay(const char *midi_path, float gain, bool loop, uint32_t fade_ms)
 {
     if (!state.mixer)
         return MOTECH_ERR_CONTRACT;
@@ -348,9 +386,11 @@ int S_MusicPlay(const char *midi_path, float gain, bool loop)
     if (rc != MOTECH_OK)
         return rc;
     S_MidiSongSetBank(song, state.music_bank);
-    rc = S_MixerMusicPlay(state.mixer, song, gain, loop);
+    rc = S_MixerMusicPlay(state.mixer, song, gain, loop, fade_ms);
     if (rc != MOTECH_OK)
         S_MidiFree(song);
+    else
+        S_EventsTrackLost(); /* the song in force is no longer the numbered track the event layer started */
     return rc;
 }
 
@@ -361,6 +401,7 @@ int S_MusicPlay(const char *midi_path, float gain, bool loop)
  */
 int S_MusicStop(void)
 {
+    S_EventsTrackLost();
     return state.mixer ? S_MixerMusicStop(state.mixer) : MOTECH_ERR_CONTRACT;
 }
 
@@ -416,7 +457,7 @@ static void cmd_music(MoTechConsole *console, void *user, int argc, const char *
         motech_console_print(console, "usage: music <path.mid> [gain] [loop]");
         return;
     }
-    const int rc = S_MusicPlay(argv[1], gain, loop);
+    const int rc = S_MusicPlay(argv[1], gain, loop, 0);
     if (rc != MOTECH_OK)
         print_failure(console, argv[0], rc);
 }

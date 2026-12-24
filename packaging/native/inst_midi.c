@@ -367,27 +367,25 @@ static int write_track(Buf *out, const Track *src, int slot, const uint8_t *keep
     return body.bad || out->bad ? -1 : 0;
 }
 
-int inst_midi_write(const uint8_t *seq, size_t size, bool keep, uint8_t **out, size_t *out_size) {
+/* Reads the header and every track of a compact sequence. Returns the tracks, or null for one that is not sound. */
+static Track *read_song(const uint8_t *seq, size_t size, uint32_t offset[TRACKS], uint32_t *division, size_t *active) {
     if (size < HEAD || size > 0x01000000)
-        return -1;
-    uint32_t division = be32(seq + 4 * TRACKS);
-    if (!division || division > 32767)
-        return -1;
-    uint32_t offset[TRACKS];
-    size_t active = 0;
+        return NULL;
+    *division = be32(seq + 4 * TRACKS);
+    if (!*division || *division > 32767)
+        return NULL;
+    *active = 0;
     for (int i = 0; i < TRACKS; i++) {
         offset[i] = be32(seq + 4 * i);
         if (offset[i] && (offset[i] < HEAD || offset[i] >= size))
-            return -1;
-        active += offset[i] != 0;
+            return NULL;
+        *active += offset[i] != 0;
     }
-    if (!active)
-        return -1;
+    if (!*active)
+        return NULL;
     Track *tracks = calloc(TRACKS, sizeof *tracks);
-    Buf buf = {0};
-    int rc = -1;
     if (!tracks)
-        return -1;
+        return NULL;
     for (int i = 0; i < TRACKS; i++) {
         if (!offset[i])
             continue;
@@ -396,9 +394,38 @@ int inst_midi_write(const uint8_t *seq, size_t size, bool keep, uint8_t **out, s
             if (offset[j] > offset[i] && offset[j] < end)
                 end = offset[j];
         tracks[i].slot = i;
-        if (parse_track(seq, offset[i], end, &tracks[i]) || resolve_loops(&tracks[i]))
-            goto done;
+        if (parse_track(seq, offset[i], end, &tracks[i]) || resolve_loops(&tracks[i])) {
+            tracks_free(tracks, TRACKS);
+            return NULL;
+        }
     }
+    return tracks;
+}
+
+int inst_midi_loops(const uint8_t *seq, size_t size) {
+    uint32_t offset[TRACKS], division;
+    size_t active;
+    Track *tracks = read_song(seq, size, offset, &division, &active);
+    if (!tracks)
+        return -1;
+    int loops = 0;
+    for (int i = 0; i < TRACKS; i++)
+        for (size_t k = 0; k < tracks[i].n; k++) {
+            const Ev *e = &tracks[i].ev[k];
+            loops |= e->type == EV_LOOP && ((!e->c0 && !e->c1) || e->c1 == 255);
+        }
+    tracks_free(tracks, TRACKS);
+    return loops;
+}
+
+int inst_midi_write(const uint8_t *seq, size_t size, bool keep, uint8_t **out, size_t *out_size) {
+    uint32_t offset[TRACKS], division;
+    size_t active;
+    Track *tracks = read_song(seq, size, offset, &division, &active);
+    Buf buf = {0};
+    int rc = -1;
+    if (!tracks)
+        return -1;
     put_n(&buf, (const uint8_t *)"MThd", 4);
     put32(&buf, 6);
     put(&buf, 0);
@@ -766,7 +793,7 @@ int inst_song_json_write(const uint8_t header[INST_SONG_HEADER_BYTES], char **ou
     char *text = malloc(128);
     if (!text)
         return -1;
-    int n = snprintf(text, 128, "{\n  \"tempo\": %lu,\n  \"volume\": %u,\n  \"extra\": %u\n}\n",
+    int n = snprintf(text, 128, "{\n  \"volume\": %lu,\n  \"fade\": %u,\n  \"extra\": %u\n}\n",
                      (unsigned long)be32(header), (unsigned)header[4] << 8 | header[5],
                      (unsigned)header[6] << 8 | header[7]);
     if (n < 0 || n >= 128) {
@@ -795,21 +822,21 @@ static bool json_number(const char *text, const char *key, unsigned long limit,
 
 int inst_song_json_read(const char *text, size_t size, uint8_t header[INST_SONG_HEADER_BYTES]) {
     char *copy = malloc(size + 1);
-    unsigned long tempo, volume, extra;
+    unsigned long volume, fade, extra;
     if (!copy)
         return -1;
     memcpy(copy, text, size);
     copy[size] = 0;
-    bool ok = json_number(copy, "tempo", 0xfffffffful, &tempo) &&
-              json_number(copy, "volume", 0xffff, &volume) &&
+    bool ok = json_number(copy, "volume", 0xfffffffful, &volume) &&
+              json_number(copy, "fade", 0xffff, &fade) &&
               json_number(copy, "extra", 0xffff, &extra);
     free(copy);
     if (!ok)
         return -1;
     for (int s = 0; s < 4; s++)
-        header[s] = (uint8_t)(tempo >> (24 - 8 * s));
-    header[4] = (uint8_t)(volume >> 8);
-    header[5] = (uint8_t)volume;
+        header[s] = (uint8_t)(volume >> (24 - 8 * s));
+    header[4] = (uint8_t)(fade >> 8);
+    header[5] = (uint8_t)fade;
     header[6] = (uint8_t)(extra >> 8);
     header[7] = (uint8_t)extra;
     return 0;

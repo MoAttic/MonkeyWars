@@ -2,6 +2,7 @@
 /**
  * @module Unit test of the cue table parser for data/audio/cues.json.
  */
+#include <stdio.h>
 #include <string.h>
 
 #include "audio/s_cues.h"
@@ -21,6 +22,24 @@ static int parse(const char *text, S_CueTable *table, char *why)
     return S_CuesParse(text, strlen(text), table, why, 160);
 }
 
+/* The members of a cue that keeps its recorded pitch and does not loop. */
+#define PLAIN "\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0"
+
+/**
+ * Parses a table of one cue and tells whether it is refused with a word in the reason.
+ *
+ * @param members The members of the cue after its id, path and gain.
+ * @param word The word.
+ * @return True for a format refusal that names it.
+ */
+static bool cue_refused(const char *members, const char *word)
+{
+    char text[512], why[160];
+    S_CueTable table;
+    (void)snprintf(text, sizeof text, "{\"cues\":[{\"id\":1,\"path\":\"a\",\"gain\":1,%s}],\"tracks\":[]}", members);
+    return parse(text, &table, why) == MOTECH_ERR_FORMAT && strstr(why, word) != nullptr;
+}
+
 /**
  * Runs the cue table checks.
  *
@@ -32,14 +51,18 @@ int main(void)
     S_CueTable table;
 
     /* rows come back sorted and findable */
-    CHECK(parse("{\"cues\":[{\"id\":9,\"path\":\"audio/sfx/b.wav\",\"gain\":0.5,\"loop\":true},"
-                "{\"id\":3,\"path\":\"audio/sfx/a.wav\",\"gain\":1,\"loop\":false}],"
-                "\"tracks\":[{\"id\":2,\"path\":\"audio/music/t.mid\",\"gain\":0.75,\"loop\":true}]}",
+    CHECK(parse("{\"cues\":[{\"id\":9,\"path\":\"audio/sfx/b.wav\",\"gain\":0.5,\"loop\":true,\"loop_start\":32,"
+                "\"loop_end\":640,\"cents\":-700,\"swing_base\":-50,\"swing_reach\":50,\"falloff\":2},"
+                "{\"id\":3,\"path\":\"audio/sfx/a.wav\",\"gain\":1,\"loop\":false," PLAIN "}],"
+                "\"tracks\":[{\"id\":2,\"path\":\"audio/music/t.mid\",\"gain\":0.75,\"loop\":true,\"fade_ms\":2500}]}",
                 &table, why) == MOTECH_OK);
     CHECK(table.cue_count == 2 && table.track_count == 1);
     CHECK(table.cues[0].id == 3 && table.cues[1].id == 9);
     const S_Cue *nine = S_CuesCue(&table, 9);
     CHECK(nine && strcmp(nine->path, "audio/sfx/b.wav") == 0 && nine->loop && nine->gain == 0.5f);
+    CHECK(nine->loop_start == 32 && nine->loop_end == 640 && nine->cents == -700 && nine->swing_base == -50 &&
+          nine->swing_reach == 50 && nine->falloff == S_FALLOFF_PLAIN);
+    CHECK(S_CuesTrack(&table, 2)->fade_ms == 2500);
     CHECK(S_CuesCue(&table, 4) == nullptr);
     CHECK(S_CuesCue(&table, 2) == nullptr);
     const S_Cue *track = S_CuesTrack(&table, 2);
@@ -69,8 +92,18 @@ int main(void)
           strstr(why, "loop"));
     CHECK(parse("{\"cues\":[{\"id\":1,\"path\":\"\",\"gain\":1,\"loop\":false}],\"tracks\":[]}", &table, why) ==
           MOTECH_ERR_FORMAT);
-    CHECK(parse("{\"cues\":[],\"tracks\":[{\"id\":5,\"path\":\"a\",\"gain\":1,\"loop\":false},"
-                "{\"id\":5,\"path\":\"b\",\"gain\":1,\"loop\":false}]}",
+    /* a table an older importer wrote has no pitch: it is refused, never played at the wrong one */
+    CHECK(cue_refused("\"loop\":false", "loop_start"));
+    CHECK(cue_refused("\"loop\":true," PLAIN, "loop_end"));
+    CHECK(cue_refused("\"loop\":false,\"loop_start\":0,\"loop_end\":0", "cents"));
+    CHECK(cue_refused("\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0,"
+                      "\"falloff\":5",
+                      "falloff"));
+    CHECK(parse("{\"cues\":[],\"tracks\":[{\"id\":5,\"path\":\"a\",\"gain\":1,\"loop\":false}]}", &table, why) ==
+              MOTECH_ERR_FORMAT &&
+          strstr(why, "fade_ms"));
+    CHECK(parse("{\"cues\":[],\"tracks\":[{\"id\":5,\"path\":\"a\",\"gain\":1,\"loop\":false,\"fade_ms\":0},"
+                "{\"id\":5,\"path\":\"b\",\"gain\":1,\"loop\":false,\"fade_ms\":0}]}",
                 &table, why) == MOTECH_ERR_FORMAT &&
           strstr(why, "twice"));
     CHECK(table.cues == nullptr && table.tracks == nullptr);

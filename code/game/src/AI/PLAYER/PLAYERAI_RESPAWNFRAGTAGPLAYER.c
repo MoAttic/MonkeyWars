@@ -115,11 +115,11 @@ void Playerai_UpdateSurfaceHeightEffect(void *surface, CVector3 *position) {
 #line 118
             position->x, position->z));
         if (amount < g_playerSurfaceAudioHeightThreshold) {
-            G_AudioLevel(g_playerSurfaceAudioBaseLevel - (amount * g_playerSurfaceAudioHeightScale));
+            G_EffectMix(g_playerSurfaceAudioBaseLevel - (amount * g_playerSurfaceAudioHeightScale));
             return;
         }
     }
-    G_AudioLevel(0.0f);
+    G_EffectMix(0.0f);
 }
 
 /** Perform no work for callers at VRAM 0x8022EAF4. */

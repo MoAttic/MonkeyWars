@@ -912,11 +912,11 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         amount = (f32) ((s32) (Graphu64_GetTrianglePlaneHeight(model, pos->x, pos->z) - Region_GetPolygonHeight(model, pos->x, pos->z)));
         if (amount < 1024.0f)
         {
-          G_AudioLevel(1.0f - (amount * 0.0009765625f));
+          G_EffectMix(1.0f - (amount * 0.0009765625f));
           goto rumbled;
         }
       }
-      G_AudioLevel(0.0f);
+      G_EffectMix(0.0f);
       rumbled:
       ;
 

@@ -157,14 +157,13 @@ static const MwuiNode *prompt_lines(void *state, int *focus_id) {
 }
 
 /**
- * Builds the main menu tree, or the current whoosh frame while the sweep runs.
- * The sweep is one node a frame, thirteen frames: twelve pictures drawn in black through their own alpha, then a solid
- * black fill. Each picture covers the whole target with one uniform scale (MWUI_FIT_COVER), so no bar shows at any aspect.
- * @param state Unused.
- * @param focus_id Receives the first row, or zero during the sweep.
- * @return The root of the tree.
+ * Gives one frame of the whoosh sweep. The sweep is one node a frame, thirteen frames: twelve pictures drawn in black
+ * through their own alpha, then a solid black fill. Each picture covers the whole target with one uniform scale
+ * (MWUI_FIT_COVER), so no bar shows at any aspect.
+ * @param frame 0 to TITLE_WHOOSH_LAST_FRAME.
+ * @return A tree that holds the frame alone.
  */
-static const MwuiNode *menu_layout(void *state, int *focus_id) {
+static MwuiNode sweep_cover(int frame) {
 #define WHOOSH_FRAME(name) \
     {.kind = MWUI_IMAGE, .text_key = (name), .weight = 1.0f, .fit = MWUI_FIT_COVER, .silhouette = 1}
     static const MwuiNode sweep[TITLE_WHOOSH_LAST_FRAME + 1] = {
@@ -174,6 +173,30 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
         {.kind = MWUI_FILL, .weight = 1.0f},
     };
 #undef WHOOSH_FRAME
+    return (MwuiNode){.kind = MWUI_VBOX, .children = &sweep[frame], .child_count = 1};
+}
+
+/**
+ * Builds the wipe over the match start notice: the current frame of the sweep and nothing else.
+ * @param state Unused.
+ * @param focus_id Receives zero.
+ * @return The root of the tree.
+ */
+static const MwuiNode *match_wipe(void *state, int *focus_id) {
+    static MwuiNode cover;
+    (void)state;
+    cover = sweep_cover(MatchWipe_Frame());
+    *focus_id = TITLE_ID_NONE;
+    return &cover;
+}
+
+/**
+ * Builds the main menu tree, or the current whoosh frame while the sweep runs.
+ * @param state Unused.
+ * @param focus_id Receives the first row, or zero during the sweep.
+ * @return The root of the tree.
+ */
+static const MwuiNode *menu_layout(void *state, int *focus_id) {
     static MwuiNode cover;
     static const MwuiNode rows[] = {
         {.kind = MWUI_BUTTON, .id = TITLE_ID_MAIN_TRIALS, .text_key = "trials"},
@@ -190,7 +213,7 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(column)};
     (void)state;
     if (TitleWhoosh_Phase() != TITLE_WHOOSH_IDLE) {
-        cover = (MwuiNode){.kind = MWUI_VBOX, .children = &sweep[TitleWhoosh_Frame()], .child_count = 1};
+        cover = sweep_cover(TitleWhoosh_Frame());
         *focus_id = TITLE_ID_NONE;
         return &cover;
     }
@@ -301,6 +324,8 @@ void UI_ScreensTitle(void) {
         {TITLE_OWNER_SIX, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Six choice", pak_menu, title_words, title_level, NULL},
         {TITLE_OWNER_PAIR, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Paired choices", confirm_box, title_words, title_level,
          NULL},
+        {TITLE_OWNER_MATCH_WIPE, UI_BACKDROP_CLEAR, UI_LAYER_COVER, "Match start wipe", match_wipe, title_words,
+         title_level, NULL},
     };
     for (size_t i = 0; i < sizeof defs / sizeof defs[0]; ++i) {
         title_register(&defs[i]);

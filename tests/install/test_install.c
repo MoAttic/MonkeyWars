@@ -357,18 +357,21 @@ static void fixture_media(uint8_t *bytes) {
     menu_dword(ctl + 224 + 4, 1);
     menu_dword(audio + samples_off + 16, 0xcafe1234);
     static const uint32_t req_cues[5] = {3704u, 3705u, 3709u, 3713u, 3715u};
-    uint8_t s_keys[28] = {0}, s_weights[28] = {0}, vgroup[16] = {0}, var0[64] = {0}, pad4[4] = {0};
+    uint8_t s_keys[28] = {0}, s_weights[28] = {0}, vgroup[32] = {0}, var0[64] = {0}, pad4[4] = {0}, presets[8] = {0};
     menu_dword(s_keys + 4, 5);
     menu_dword(s_weights + 4, 5);
     for (size_t i = 0; i < 5; ++i) {
         menu_dword(s_keys + 8 + 4 * i, req_cues[i]);
         menu_dword(s_weights + 8 + 4 * i, 100);
     }
-    menu_dword(vgroup, 8);
+    /* one voice record of 24 bytes: sound 0, priority 100, no volume preset and no pitch preset */
+    menu_dword(vgroup, 24);
     menu_dword(vgroup + 4, 1);
     vgroup[12] = 100;
+    memset(vgroup + 16, 0xff, 4);
+    menu_dword(presets, 12); /* both preset tables hold no preset */
     const uint8_t *v_secs[2] = {pad4, vgroup};
-    const size_t v_sizes[2] = {4, 16};
+    const size_t v_sizes[2] = {4, sizeof vgroup};
     const size_t var_sz = fixture_pack(var0, v_secs, v_sizes, 2);
     const uint8_t *idx_secs[5] = {var0, var0, var0, var0, var0};
     const size_t idx_sizes[5] = {var_sz, var_sz, var_sz, var_sz, var_sz};
@@ -377,9 +380,9 @@ static void fixture_media(uint8_t *bytes) {
     m_seq[66] = 0x01, m_seq[67] = 0xe0;
     m_seq[69] = 0xff, m_seq[70] = 0x2f;
     const size_t s_idx_sz = fixture_pack(s_idx, idx_secs, idx_sizes, 5);
-    const uint8_t *inst_secs[3] = {s_keys, s_weights, s_idx};
-    const size_t inst_sizes[3] = {sizeof s_keys, sizeof s_weights, s_idx_sz};
-    const size_t instr_sz = fixture_pack(instr_pack, inst_secs, inst_sizes, 3);
+    const uint8_t *inst_secs[5] = {s_keys, s_weights, s_idx, presets, presets};
+    const size_t inst_sizes[5] = {sizeof s_keys, sizeof s_weights, s_idx_sz, sizeof presets, sizeof presets};
+    const size_t instr_sz = fixture_pack(instr_pack, inst_secs, inst_sizes, 5);
     menu_dword(m_keys + 4, 1);
     menu_dword(m_keys + 8, 52);
     const uint8_t *m_idx_secs[2] = {m_hdr, m_seq};
@@ -1288,7 +1291,7 @@ static void title_image(void) {
 
 static void manifest(void) {
     InstManifest m;
-    const char *text = "{\n  \"format\": 1,\n  \"game\": \"monkeywars\",\n  \"dump\": {\"id\": \"us-rev1\", \"sha256\": "
+    const char *text = "{\n  \"format\": 2,\n  \"game\": \"monkeywars\",\n  \"dump\": {\"id\": \"us-rev1\", \"sha256\": "
                        "\"5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\"},\n"
                        "  \"source_order\": \"v64\",\n  \"extracted\": \"2026-10-20T13:05:00Z monkeywars 0.2.0 1b52dd3\",\n"
                        "  \"files\": [\n    {\"path\": \"rom.z64\", \"size\": 8388608, \"sha256\": "
@@ -1301,14 +1304,14 @@ static void manifest(void) {
     Test_Check(inst_manifest_format(&m, out, sizeof out) && !strcmp(out, text), "round trip");
     Test_Check(!inst_manifest_parse("{\"format\": 99, \"anything\": at all}", &m) && m.format == 99,
                "newer format is reported, not parsed");
-    Test_Check(!inst_manifest_parse("{\"format\": 2, \"anything\": at all}", &m) && m.format == 2 && !m.file_count,
+    Test_Check(!inst_manifest_parse("{\"format\": 1, \"anything\": at all}", &m) && m.format == 1 &&!m.file_count,
                "other format is reported, not parsed");
     static const char *const bad[] = {
         "",
         "game monkeywars\n",
-        "{\"format\": 1, \"game\": \"monkeywars\"}",
-        "{\"format\": 1, \"game\": \"monkeywars\", \"dump\": {\"id\": \"x\"}}",
-        "{\"format\": 1, \"mystery\": 1}",
+        "{\"format\": 2, \"game\": \"monkeywars\"}",
+        "{\"format\": 2, \"game\": \"monkeywars\", \"dump\": {\"id\": \"x\"}}",
+        "{\"format\": 2, \"mystery\": 1}",
     };
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
         Test_Check(inst_manifest_parse(bad[i], &m) == -1, "malformed pack.json refused");

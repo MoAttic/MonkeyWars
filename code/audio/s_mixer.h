@@ -49,7 +49,17 @@ void S_MixerDestroy(S_Mixer *mixer);
 int S_MixerPlay(S_Mixer *mixer, const MoTechPlayDesc *desc);
 
 /**
- * Stops a voice.
+ * Starts a voice whose loop repeats a part of the sound, as a cartridge sample loops inside its own frames.
+ * @param mixer The mixer.
+ * @param desc The voice description, its pcm is borrowed and must outlive the voice.
+ * @param loop_start The first frame of the loop, read only when desc loops.
+ * @param loop_end The frame after the last one of the loop.
+ * @return A positive voice id, MOTECH_ERR_INVALID, also for a loop outside the sound, or MOTECH_ERR_FULL.
+ */
+int S_MixerPlayLoop(S_Mixer *mixer, const MoTechPlayDesc *desc, uint32_t loop_start, uint32_t loop_end);
+
+/**
+ * Stops a voice at once.
  * @param mixer The mixer.
  * @param voice The voice id.
  * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND for a stale id.
@@ -57,7 +67,23 @@ int S_MixerPlay(S_Mixer *mixer, const MoTechPlayDesc *desc);
 int S_MixerStop(S_Mixer *mixer, int voice);
 
 /**
- * Sets the gain of a voice.
+ * Releases a voice: it falls to silence over five milliseconds, so the cut makes no click, and then frees its slot.
+ * @param mixer The mixer.
+ * @param voice The voice id.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a stale id or MOTECH_ERR_FULL when the ring is full.
+ */
+int S_MixerRelease(S_Mixer *mixer, int voice);
+
+/**
+ * Sets how much of every sound effect goes to the effect bus instead of the direct mix. Music carries its own sends.
+ * @param mixer The mixer.
+ * @param mix 0 for none to 1 for all.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_FULL when the ring is full.
+ */
+int S_MixerSetEffect(S_Mixer *mixer, float mix);
+
+/**
+ * Sets the gain of a voice. The voice glides there over a few milliseconds, and a gain of 0 is silent at once.
  * @param mixer The mixer.
  * @param voice The voice id.
  * @param gain The linear gain, 0 to 1.
@@ -92,9 +118,10 @@ int S_MixerSetPitch(S_Mixer *mixer, int voice, float pitch);
 bool S_MixerVoiceActive(const S_Mixer *mixer, int voice);
 
 /**
- * Ramps the song gain.
+ * Ramps the fade level over the song's own gain. While a song waits for the current one to fade out, the level is the
+ * waiting song's.
  * @param mixer The mixer.
- * @param gain Target linear gain, 0 to 1.
+ * @param gain Target linear level, 0 to 1.
  * @param milliseconds Ramp time, 0 for at once.
  * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_FULL when the ring is full.
  */
@@ -106,10 +133,11 @@ int S_MixerMusicFade(S_Mixer *mixer, float gain, uint32_t milliseconds);
  * @param song The parsed song.
  * @param gain The linear gain, 0 to 1.
  * @param loop True to loop.
+ * @param fade_ms How long a song still playing fades out before this one starts, 0 to replace it at once.
  * @return MOTECH_OK, MOTECH_ERR_CONTRACT when the song has no instrument bank, or MOTECH_ERR_FULL when the ring is
  * full. On a failure the caller keeps the song.
  */
-int S_MixerMusicPlay(S_Mixer *mixer, S_MidiSong *song, float gain, bool loop);
+int S_MixerMusicPlay(S_Mixer *mixer, S_MidiSong *song, float gain, bool loop, uint32_t fade_ms);
 
 /**
  * Stops the song.

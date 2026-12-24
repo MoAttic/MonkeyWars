@@ -237,7 +237,7 @@ static void check_music_pcm_at_default_volumes(void)
     S_MidiBank *bank = bank_make();
     S_MidiSongSetBank(song, bank);
     /* the gain of a track row is 1 and the game plays the track at 1 */
-    CHECK(S_MixerMusicPlay(mixer, song, 1.0f, true) == MOTECH_OK);
+    CHECK(S_MixerMusicPlay(mixer, song, 1.0f, true, 0) == MOTECH_OK);
     constexpr size_t FRAMES = 24000; /* half a second */
     static int16_t pcm[FRAMES * 2u];
     CHECK(S_MixerMix(mixer, pcm, FRAMES) == (int)FRAMES);
@@ -259,6 +259,186 @@ static void check_music_pcm_at_default_volumes(void)
     S_MixerDestroy(mixer);
     S_MidiBankFree(bank);
     motech_cvar_registry_destroy(cvars);
+}
+
+/**
+ * Finds the largest step between two neighbouring frames of the left channel.
+ *
+ * @param buf The interleaved stereo block.
+ * @param frames The frame count.
+ * @param last The frame before the block, updated to its last one.
+ * @return The step.
+ */
+static int largest_step(const int16_t *buf, size_t frames, int *last)
+{
+    int step = 0;
+    for (size_t i = 0; i < frames; i++) {
+        const int now = buf[i * 2u];
+        step = abs(now - *last) > step ? abs(now - *last) : step;
+        *last = now;
+    }
+    return step;
+}
+
+/**
+ * Gain and pan changes and the release of a voice make no step: the game moves its sounds thirty times a second, and a gain
+ * that jumped each time was heard as crackle. A constant sound shows the gain alone.
+ *
+ * @param volume The master volume cvar, at 1.
+ * @param music The music volume cvar.
+ */
+static void check_no_clicks(const MoTechCvar *volume, const MoTechCvar *music)
+{
+    static int16_t flat[256];
+    for (size_t i = 0; i < 256; i++)
+        flat[i] = 16000;
+    const MoTechPcm pcm = {flat, 256, 1, 22050};
+    const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+    S_Mixer *m = S_MixerCreate(22050, volume, music);
+    CHECK(m != nullptr);
+    const int voice = S_MixerPlay(m, &desc);
+    CHECK(voice > 0);
+    int16_t buf[2 * 735]; /* one built game frame */
+    CHECK(S_MixerMix(m, buf, 735) == 735);
+    int last = buf[2 * 734];
+    CHECK(last == 16000);
+    static const float gains[] = {0.5f, 0.9f, 0.3f, 1.0f};
+    for (size_t i = 0; i < 4; i++) {
+        CHECK(S_MixerSetGain(m, voice, gains[i]) == MOTECH_OK);
+        CHECK(S_MixerMix(m, buf, 735) == 735);
+        CHECK(largest_step(buf, 735, &last) <= 16000 * 7 / 640 + 2); /* 0.7 of the sound over 64 frames */
+        CHECK(abs(last - (int)lrintf(16000.0f * gains[i])) <= 1);
+    }
+    CHECK(S_MixerSetPan(m, voice, 0.5f) == MOTECH_OK);
+    CHECK(S_MixerMix(m, buf, 735) == 735);
+    CHECK(largest_step(buf, 735, &last) <= 16000 / 128 + 2 && abs(last - 8000) <= 1);
+    CHECK(S_MixerRelease(m, voice) == MOTECH_OK);
+    CHECK(S_MixerVoiceActive(m, voice));
+    CHECK(S_MixerMix(m, buf, 735) == 735);
+    CHECK(largest_step(buf, 735, &last) <= 8000 / 100 && last == 0);
+    CHECK(!S_MixerVoiceActive(m, voice));
+    CHECK(S_MixerRelease(m, voice) == MOTECH_ERR_NOT_FOUND);
+    S_MixerDestroy(m);
+}
+
+/**
+ * A looped sample repeats only its loop: its attack sounds once. A voice that wrapped at the end of the file replayed the
+ * attack and the tail on every turn.
+ *
+ * @param volume The master volume cvar, at 1.
+ * @param music The music volume cvar.
+ */
+static void check_loop_region(const MoTechCvar *volume, const MoTechCvar *music)
+{
+    static int16_t sound[300];
+    for (size_t i = 0; i < 300; i++)
+        sound[i] = (int16_t)(i < 100 ? 1000 : (i < 200 ? 2000 : 3000));
+    const MoTechPcm pcm = {sound, 300, 1, 22050};
+    const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
+    S_Mixer *m = S_MixerCreate(22050, volume, music);
+    CHECK(m != nullptr);
+    CHECK(S_MixerPlayLoop(m, &desc, 200, 100) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerPlayLoop(m, &desc, 0, 301) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerPlayLoop(m, &desc, 100, 200) > 0);
+    static int16_t buf[2 * 1000];
+    CHECK(S_MixerMix(m, buf, 1000) == 1000);
+    CHECK(buf[2 * 50] == 1000);
+    for (size_t i = 100; i < 1000; i++)
+        CHECK(buf[2 * i] == 2000);
+    S_MixerDestroy(m);
+}
+
+/**
+ * The effect mix moves sound effects from the direct mix to the echo and leaves the music gain alone. The game once set the
+ * music gain with this level, and a player who stood outside every marked surface heard no music at all.
+ *
+ * @param cvars The registry of the volumes.
+ * @param volume The master volume cvar.
+ * @param music The music volume cvar.
+ */
+static void check_effect_mix(MoTechCvarRegistry *cvars, const MoTechCvar *volume, const MoTechCvar *music)
+{
+    CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "1") == MOTECH_OK);
+    S_MidiBank *bank = bank_make();
+    static int16_t dry[2 * 4096], level[2 * 4096];
+    for (int pass = 0; pass < 2; pass++) {
+        S_Mixer *m = S_MixerCreate(22050, volume, music);
+        CHECK(m != nullptr);
+        S_MidiSong *song = nullptr;
+        CHECK(S_MidiParse(SONG, sizeof SONG, &song) == MOTECH_OK);
+        S_MidiSongSetBank(song, bank);
+        CHECK(S_MixerMusicPlay(m, song, 1.0f, true, 0) == MOTECH_OK);
+        CHECK(S_MixerSetEffect(m, pass == 0 ? 0.0f : 1.0f) == MOTECH_OK);
+        CHECK(S_MixerMix(m, pass == 0 ? dry : level, 4096) == 4096);
+        S_MixerDestroy(m);
+    }
+    CHECK(memcmp(dry, level, sizeof dry) == 0);
+    S_MidiBankFree(bank);
+
+    static int16_t click[64];
+    for (size_t i = 0; i < 64; i++)
+        click[i] = 20000;
+    const MoTechPcm pcm = {click, 64, 1, 22050};
+    const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
+    S_Mixer *m = S_MixerCreate(22050, volume, music);
+    CHECK(m != nullptr);
+    CHECK(S_MixerSetEffect(m, 1.5f) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerSetEffect(m, 1.0f) == MOTECH_OK);
+    CHECK(S_MixerPlay(m, &desc) > 0);
+    static int16_t echo[2 * 22050];
+    CHECK(S_MixerMix(m, echo, 22050) == 22050);
+    /* the first section answers after its 160 samples, once the sound itself is over, and the tail dies away */
+    double early = 0.0, middle = 0.0, late = 0.0;
+    for (size_t i = 0; i < 22050; i++) {
+        const double s = fabs((double)echo[2 * i]);
+        if (i < 160)
+            early += s;
+        else if (i < 11025)
+            middle += s;
+        else
+            late += s;
+    }
+    CHECK(early == 0.0 && middle > 0.0 && late < middle);
+    S_MixerDestroy(m);
+}
+
+/**
+ * A song that follows another waits for its fade, starts at its own gain, and a fade never changes that gain.
+ *
+ * @param volume The master volume cvar, at 1.
+ * @param music The music volume cvar, at 1.
+ */
+static void check_song_change(const MoTechCvar *volume, const MoTechCvar *music)
+{
+    S_MidiBank *bank = bank_make();
+    S_Mixer *m = S_MixerCreate(22050, volume, music);
+    CHECK(m != nullptr);
+    S_MidiSong *song[2] = {nullptr, nullptr};
+    for (size_t i = 0; i < 2; i++) {
+        CHECK(S_MidiParse(SONG, sizeof SONG, &song[i]) == MOTECH_OK);
+        S_MidiSongSetBank(song[i], bank);
+    }
+    static int16_t buf[2 * 2205]; /* a tenth of a second */
+    int peak[4] = {0};
+    CHECK(S_MixerMusicPlay(m, song[0], 1.0f, true, 0) == MOTECH_OK);
+    for (int step = 0; step < 4; step++) {
+        if (step == 1)
+            CHECK(S_MixerMusicPlay(m, song[1], 0.36f, true, 100) == MOTECH_OK);
+        if (step == 3) {
+            CHECK(S_MixerMusicFade(m, 0.0f, 0) == MOTECH_OK);
+            CHECK(S_MixerMusicFade(m, 1.0f, 0) == MOTECH_OK);
+        }
+        CHECK(S_MixerMix(m, buf, 2205) == 2205);
+        /* the last fifth of each step: the fade of step 1 is nearly over there */
+        for (size_t i = 1800; i < 2205; i++)
+            peak[step] = abs(buf[2 * i]) > peak[step] ? abs(buf[2 * i]) : peak[step];
+    }
+    CHECK(peak[0] > 4000);
+    CHECK(peak[1] < peak[0] / 4);
+    CHECK(abs(peak[2] - peak[0] * 36 / 100) < peak[0] / 50);
+    CHECK(abs(peak[3] - peak[2]) < peak[0] / 50);
+    S_MixerDestroy(m);
+    S_MidiBankFree(bank);
 }
 
 /**
@@ -301,6 +481,10 @@ int main(void)
     check_resample_images(volume, music);
     check_limiter(volume, music);
     check_restart_guard(volume, music);
+    check_no_clicks(volume, music);
+    check_loop_region(volume, music);
+    check_effect_mix(cvars, volume, music);
+    check_song_change(volume, music);
 
     /* music is silent at music volume 0 and heard at 1 */
     S_Mixer *songs = S_MixerCreate(48000, volume, music);
@@ -308,12 +492,12 @@ int main(void)
     S_MidiSong *song = nullptr;
     CHECK(S_MidiParse(SONG, sizeof SONG, &song) == MOTECH_OK);
     /* a song with no instrument bank is refused and the caller keeps it */
-    CHECK(S_MixerMusicPlay(songs, song, 1.0f, false) == MOTECH_ERR_CONTRACT);
+    CHECK(S_MixerMusicPlay(songs, song, 1.0f, false, 0) == MOTECH_ERR_CONTRACT);
     S_MidiBank *bank = bank_make();
     S_MidiSongSetBank(song, bank);
     CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_VOLUME, "1") == MOTECH_OK);
     CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "1") == MOTECH_OK);
-    CHECK(S_MixerMusicPlay(songs, song, 1.0f, false) == MOTECH_OK);
+    CHECK(S_MixerMusicPlay(songs, song, 1.0f, false, 0) == MOTECH_OK);
     CHECK(audible(songs));
     CHECK(S_MixerMusicActive(songs));
     CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0") == MOTECH_OK);

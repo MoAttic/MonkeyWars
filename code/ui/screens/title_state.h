@@ -17,7 +17,8 @@ enum {
     TITLE_OWNER_SCROLL = 9,
     TITLE_OWNER_PRESS = 24,
     TITLE_OWNER_SIX = 27,
-    TITLE_OWNER_PAIR = 33
+    TITLE_OWNER_PAIR = 33,
+    TITLE_OWNER_MATCH_WIPE = 20037 /* the same sweep over the match start notice */
 };
 
 /** Node ids of the focusable rows of the title screens. */
@@ -100,6 +101,29 @@ TitleWhooshPhase TitleWhoosh_Phase(void);
  * @return 0 to TITLE_WHOOSH_LAST_FRAME, TITLE_WHOOSH_LAST_FRAME in the hold.
  */
 int TitleWhoosh_Frame(void);
+
+/**
+ * Starts the sweep that covers the match start notice, on its first frame.
+ */
+void MatchWipe_Start(void);
+
+/**
+ * Whether the sweep over the notice runs.
+ * @return 1 from MatchWipe_Start to the step that ends it.
+ */
+int MatchWipe_Active(void);
+
+/**
+ * Advances the sweep over the notice one built frame. Every frame, the solid last one too, stands for one built frame.
+ * @return 1 on the step after the last frame, which ends the sweep, else 0.
+ */
+int MatchWipe_Step(void);
+
+/**
+ * The frame the cover of the notice shows.
+ * @return 0 to TITLE_WHOOSH_LAST_FRAME.
+ */
+int MatchWipe_Frame(void);
 
 /**
  * Restarts the press prompt pulse at full peak opacity.

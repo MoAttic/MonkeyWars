@@ -83,7 +83,7 @@ int UI_ScreenTick(int (*play)(uint32_t cue));
 
 /**
  * Returns the topmost open screen owner ID on a given layer.
- * @param layer Layer identifier (UI_LAYER_HUD, UI_LAYER_MENU, or UI_LAYER_NOTICE).
+ * @param layer Layer identifier (UI_LAYER_HUD, UI_LAYER_MENU, UI_LAYER_NOTICE, or UI_LAYER_COVER).
  * @return Topmost owner ID or -1 when the layer is empty.
  */
 int UI_ScreenTop(int layer);

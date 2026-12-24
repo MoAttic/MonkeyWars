@@ -2,6 +2,7 @@
 #include "audio/s_out_sdl.h"
 
 #include <SDL3/SDL.h>
+#include <math.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,7 +12,9 @@
 
 constexpr size_t BLOCK_FRAMES = 512;
 constexpr size_t MAX_CHANNELS = 8;
-constexpr int CROSSFEED_DELAY = 16; /* samples, about 0.33 ms at 48 kHz, the head's path to the far ear */
+constexpr int CROSSFEED_ROOM = 64;          /* the most samples the far ear's delay takes, enough for 192000 Hz */
+constexpr uint32_t CROSSFEED_PER_SECOND = 3000; /* the head's path to the far ear lasts 1/3000 second */
+constexpr float CROSSFEED_KEEP = 0.65f;     /* what the far ear's low pass keeps of itself each 48000 Hz sample */
 
 struct S_OutSdl {
     SDL_AudioDeviceID id;
@@ -22,7 +25,9 @@ struct S_OutSdl {
     int spatial;       /* S_OUT_SPATIAL_* */
     int src_channels;  /* channels of the stream the callback feeds: 2, or the device's for surround */
     int device_channels;
-    int16_t delay[2][CROSSFEED_DELAY]; /* the crossfeed's delay lines, left then right */
+    int16_t delay[2][CROSSFEED_ROOM]; /* the crossfeed's delay lines, left then right */
+    int delay_frames;  /* how much of the delay lines the stream's rate uses */
+    float low_step;    /* how far the crossfeed's low pass moves each sample */
     int delay_at;
     float low[2];      /* the crossfeed's low pass state */
 };
@@ -66,9 +71,9 @@ static void crossfeed(S_OutSdl *device, int16_t *block, size_t frames)
         const float far_right = device->delay[1][slot];
         device->delay[0][slot] = block[2 * i];
         device->delay[1][slot] = block[2 * i + 1];
-        device->delay_at = (slot + 1) % CROSSFEED_DELAY;
-        device->low[0] += 0.35f * (far_right - device->low[0]);
-        device->low[1] += 0.35f * (far_left - device->low[1]);
+        device->delay_at = (slot + 1) % device->delay_frames;
+        device->low[0] += device->low_step * (far_right - device->low[0]);
+        device->low[1] += device->low_step * (far_left - device->low[1]);
         const float left = (float)block[2 * i] * 0.78f + device->low[0] * 0.30f;
         const float right = (float)block[2 * i + 1] * 0.78f + device->low[1] * 0.30f;
         block[2 * i] = clamp16(left);
@@ -198,6 +203,9 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
     device->pull = pull;
     device->context = context;
     device->spatial = config->spatial;
+    const uint32_t delay = sample_rate / CROSSFEED_PER_SECOND;
+    device->delay_frames = delay < 1 ? 1 : (delay > (uint32_t)CROSSFEED_ROOM ? CROSSFEED_ROOM : (int)delay);
+    device->low_step = 1.0f - powf(CROSSFEED_KEEP, 48000.0f / (float)sample_rate);
     atomic_init(&device->status, MOTECH_OK);
     const SDL_AudioDeviceID wanted = find_device(config->device);
     if (!wanted) {

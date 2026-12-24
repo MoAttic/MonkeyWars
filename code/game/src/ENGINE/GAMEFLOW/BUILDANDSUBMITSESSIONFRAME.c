@@ -38,6 +38,7 @@ extern u32 osVirtualToPhysical(void *);
 #include "PORT/BOOT_MODES.H"
 #include "PORT/GAME_FAIL.H"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
+#include "ui/screens/pause_ids.h"
 #include "ui/ui_fade.h"
 #include <math.h>
 #line 35
@@ -122,7 +123,8 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
                 }
             }
         }
-        UI_FadeBuilt((u8)alpha);
+        /* Between the wipe of the match start notice and the match's own fade in nothing of the menu shows. */
+        UI_FadeBuilt(G_PauseStartBlack() ? 255 : (u8)alpha);
     }
     if (g_selectionMessageStage != 0) {
         ClearDepthRect(world, 0, g_hudReferenceViewportWidth, 0, g_hudReferenceViewportHeight, 0);

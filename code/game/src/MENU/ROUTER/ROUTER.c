@@ -37,6 +37,8 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 27:
     case 33:
         return G_MenuTitleAction(owner, action);
+    case 20037:
+        return MOTECH_OK; /* the match start wipe takes every press and answers none */
     case 1:
     case 11:
     case 14:
@@ -134,6 +136,7 @@ void G_MenuOpened(int owner) {
  */
 void G_MenuFrameTick(void) {
     G_MenuTitleTick();
+    G_PauseStartTick();
     G_ResultsFrameTick();
 }
 

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Standard MIDI file parser, the cartridge instrument bank and the integer sampler that sequences a song into the mixer.
+ * @module Standard MIDI file parser, the cartridge instrument bank and the sampler that sequences a song into the mixer.
  */
 #ifndef S_MIDI_H
 #define S_MIDI_H
@@ -10,19 +10,20 @@
 
 #include "motech/status.h"
 
-constexpr size_t S_MIDI_VOICES = 32;
+constexpr size_t S_MIDI_VOICES = 64;
 
 /**
  * A parsed song.
- * @behavior Holds every channel event of every track merged into one list ordered by tick.
+ * @behavior Holds the events of each track in file order, every note with its length. The loop marks the importer writes
+ * send their own track back to an earlier event, so tracks of different lengths each repeat on their own.
  * @invariant The song is immutable after parsing, so a player may read it from another thread.
  */
 typedef struct S_MidiSong S_MidiSong;
 
 /**
  * The sequencer and synth state of one playing song.
- * @behavior Walks a song and renders its notes into an integer accumulator.
- * @invariant All mixing is integer math, so the same song yields the same bytes everywhere.
+ * @behavior Walks the tracks of a song and renders its notes. Volume, expression, pan, effect send, pitch bend and
+ * pressure act on a note as the cartridge's sequence player applies them, and the product of its volumes is squared.
  */
 typedef struct S_MidiPlayer S_MidiPlayer;
 
@@ -120,7 +121,7 @@ void S_MidiFree(S_MidiSong *song);
 /**
  * Counts the events of a song.
  * @param song The song.
- * @return The number of merged events.
+ * @return The number of events of every track, a note and its end counted once.
  */
 size_t S_MidiEventCount(const S_MidiSong *song);
 
@@ -148,7 +149,7 @@ void S_MidiPlayerDestroy(S_MidiPlayer *player);
  * Starts a song from its first tick and releases every sounding note.
  * @param player The player.
  * @param song The song, borrowed until it is replaced, stopped or the player is destroyed.
- * @param loop True to restart at the end.
+ * @param loop True to restart once every track has ended. A track with a loop without end never does.
  * @return MOTECH_OK, MOTECH_ERR_INVALID, or MOTECH_ERR_CONTRACT when the song has no bank.
  */
 int S_MidiPlayerStart(S_MidiPlayer *player, const S_MidiSong *song, bool loop);
@@ -167,12 +168,13 @@ void S_MidiPlayerStop(S_MidiPlayer *player);
 bool S_MidiPlayerActive(const S_MidiPlayer *player);
 
 /**
- * Renders frames into a stereo accumulator and advances the song.
+ * Renders frames into the direct mix and the effect send and advances the song.
  * @param player The player.
- * @param acc Interleaved stereo int32 frames, the music is added to what is there.
+ * @param mix Interleaved stereo frames in 16 bit units, the music is added to what is there.
+ * @param send One effect send sample a frame, the music's share is added to what is there.
  * @param frames The frame count.
- * @param gain_q12 Gain in Q12, 4096 is unity.
+ * @param gain Linear gain, 1 is unity.
  */
-void S_MidiRender(S_MidiPlayer *player, int32_t *acc, size_t frames, int32_t gain_q12);
+void S_MidiRender(S_MidiPlayer *player, float *mix, float *send, size_t frames, float gain);
 
 #endif

@@ -460,7 +460,7 @@ int main(void)
     bad.name = "";
     Test_Check(UI_ScreenCheck(&bad, why, sizeof why) == MOTECH_ERR_INVALID && strstr(why, "name"), "no name is refused");
     bad = good;
-    bad.backdrop = UI_BACKDROP_PAUSE + 1;
+    bad.backdrop = UI_BACKDROP_CLEAR + 1;
     Test_Check(UI_ScreenCheck(&bad, why, sizeof why) == MOTECH_ERR_INVALID && strstr(why, "backdrop"),
                "a backdrop out of range is refused");
     bad = good;

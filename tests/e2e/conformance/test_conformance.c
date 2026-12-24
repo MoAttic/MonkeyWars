@@ -336,17 +336,18 @@ static int write_pack_file(const MoTechFs *fs, const char *base, const char *fol
 static int write_music(const MoTechFs *fs, const char *base) {
     static const char cues[] =
         "{\"cues\":[],\"tracks\":["
-        "{\"id\":16,\"path\":\"music/song.mid\",\"gain\":1,\"loop\":true},"
-        "{\"id\":52,\"path\":\"music/song.mid\",\"gain\":1,\"loop\":true}]}\n";
+        "{\"id\":16,\"path\":\"music/song.mid\",\"gain\":1,\"loop\":true,\"fade_ms\":100},"
+        "{\"id\":52,\"path\":\"music/song.mid\",\"gain\":1,\"loop\":true,\"fade_ms\":100}]}\n";
     /* Format 0, one track, 96 ticks a quarter: the track ends after one quarter. */
     static const unsigned char song[] = {'M', 'T', 'h', 'd', 0,    0,    0,    6,   0,
                                          0,   0,   1,   0,   96,   'M',  'T',  'r', 'k',
                                          0,   0,   0,   4,   0x60, 0xFF, 0x2F, 0x00};
-    /* MWIB version 2, one instrument, one sound: sample 0, every velocity and key, root key 60,
-     * full volume. */
-    static const unsigned char bank[60] = {'M', 'W', 'I', 'B', 2, 0,   0,  0, 1, 0,  0,
+    /* MWIB version 3, one instrument, one sound: sample 0, every velocity and key, root key 60,
+     * full volume, an instrument of full volume at the centre. */
+    static const unsigned char bank[64] = {'M', 'W', 'I', 'B', 3, 0,   0,  0, 1, 0,  0,
                                            0,   1,   0,   0,   0, 0,   0,  0, 0, 0,  0,
-                                           0,   0,   0,   127, 0, 127, 60, 0, 0, 127};
+                                           0,   0,   0,   127, 0, 127, 60, 0, 0, 127,
+                                           [60] = 127, 64, 200};
     /* 16 bit mono PCM at 22050 Hz. */
     static const unsigned char sample[] = {
         'R', 'I', 'F', 'F', 40,  0,   0,   0,   'W',  'A',  'V', 'E', 'f',  'm',  't', ' ',

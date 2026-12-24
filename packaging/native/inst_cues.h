@@ -3,7 +3,8 @@
 #define INST_CUES_H
 /**
  * @module The audio cue table. data/audio/cues.json is an object with two arrays, "cues" and "tracks". A cue is
- * { "id", "path", "gain", "loop" } where path names a WAV file of the pack, a track the same with a MIDI file.
+ * { "id", "path", "gain", "loop", "loop_start", "loop_end", "cents", "swing_base", "swing_reach", "falloff" } where path
+ * names a WAV file of the pack, a track is { "id", "path", "gain", "loop", "fade_ms" } with a MIDI file.
  *
  * The ids are the cartridge's own. A cue id is a sound id of the sound bank, the key the game passes to its sound
  * player. A track id is a song key of the bank's sequence table. The bank is the pack the audio table's fourth word
@@ -11,8 +12,15 @@
  * entry, its second section the sorted song keys and the song headers with their sequences. A voice record names a
  * sound of the first instrument of the second bank file of the control container, counted in address order, and that
  * sound names the sample. Where a key has several variants the row names the heaviest one, the first on a tie, and
- * the first voice record of that variant. The gain is the record's volume in percent and the loop flag is set when
- * the sample has a loop record that repeats.
+ * the first voice record of that variant.
+ *
+ * A voice record holds the sound's number at byte 0, its priority at 4, its falloff kind in the top two bits of the flags
+ * at 6, a volume preset at 8 and a pitch preset at 10 (-1 for none), its volume at 15 in steps of an attenuation curve,
+ * its pitch in cents at 16 and the base and reach of a random pitch swing at 18 and 20. The gain is the volume the curve
+ * gives times the sound's own, squared, as the cartridge's envelope mixer squares it. The loop points are the sample's.
+ *
+ * A song header holds the song's volume in percent in its first word and the seconds it fades out in the upper half of a
+ * float after it. A song repeats when one of its tracks has a loop without end.
  */
 #include <stdbool.h>
 #include <stddef.h>
@@ -29,12 +37,20 @@
 #define INST_CUES_REQUIRED_CUES {3704u, 3705u, 3709u, 3713u, 3715u}
 #define INST_CUES_REQUIRED_TRACK 52u
 
+/** How a positioned sound fades with distance, the numbers the game's cue table reads. */
+enum { INST_FALLOFF_STEEP, INST_FALLOFF_SQUARE, INST_FALLOFF_PLAIN, INST_FALLOFF_NONE, INST_FALLOFF_SILENT };
+
 /** One row of the table. */
 typedef struct {
     uint32_t id;
     char path[96];
     float gain;
     bool loop;
+    uint32_t loop_start, loop_end;   /**< cues: the frames a loop repeats */
+    int32_t cents;                   /**< cues: the pitch */
+    int32_t swing_base, swing_reach; /**< cues: the random pitch each start adds */
+    int falloff;                     /**< cues: INST_FALLOFF_* */
+    uint32_t fade_ms;                /**< tracks: how long the song fades out */
     size_t source; /**< the audio slice offset of the sample or song header the row names, 0 for a row added by hand */
 } InstCue;
 
@@ -45,7 +61,7 @@ typedef struct {
 } InstCueList;
 
 /**
- * Adds a row.
+ * Adds a row. Its loop points, pitch, falloff and fade time are 0 until the caller sets them on the new last row.
  *
  * @param list The list.
  * @param id The id.
@@ -62,6 +78,33 @@ int inst_cue_add(InstCueList *list, uint32_t id, const char *path, float gain, b
  * @param list The list, may be empty.
  */
 void inst_cue_free(InstCueList *list);
+
+/**
+ * Reads the sound description of one voice record into a row.
+ *
+ * @param record The record, at least INST_VOICE_RECORD_BYTES bytes.
+ * @param volume_presets The volume presets, 12 bytes each, volume_count of them.
+ * @param volume_count How many.
+ * @param pitch_presets The pitch presets, 12 bytes each, pitch_count of them.
+ * @param pitch_count How many.
+ * @param sound_volume The volume of the sound the record names, 0 to 127.
+ * @param cue Receives the gain, pitch, swing and falloff.
+ * @return 0 on success, -1 with errno EILSEQ for a preset that is not there or a volume off the curve.
+ */
+int inst_cue_voice(const uint8_t *record, const uint8_t *volume_presets, uint32_t volume_count,
+                   const uint8_t *pitch_presets, uint32_t pitch_count, unsigned sound_volume, InstCue *cue);
+
+/** The bytes of a voice record the importer reads. */
+enum { INST_VOICE_RECORD_BYTES = 22, INST_VOICE_PRESET_BYTES = 12 };
+
+/**
+ * Reads the volume and the fade time of a song header into a row.
+ *
+ * @param header The song header, INST_SONG_HEADER_BYTES bytes.
+ * @param track Receives the gain and the fade time.
+ * @return 0 on success, -1 with errno EILSEQ for a volume over 100 percent or a fade that is not a time.
+ */
+int inst_cue_song(const uint8_t *header, InstCue *track);
 
 /**
  * Writes the pack path of the WAV file of one sample, named by the sample's place in the audio slice.

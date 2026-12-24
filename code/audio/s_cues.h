@@ -11,15 +11,31 @@
 
 constexpr size_t S_CUE_PATH = 128;
 
+/** How a positioned sound fades with distance, the kinds of the cartridge's sound records. */
+typedef enum S_CueFalloff : uint8_t {
+    S_FALLOFF_STEEP = 0, /* the eighth power of the closeness */
+    S_FALLOFF_SQUARE,    /* its square, heard a quarter further */
+    S_FALLOFF_PLAIN,     /* the closeness itself, heard half further */
+    S_FALLOFF_NONE,      /* the same everywhere */
+    S_FALLOFF_SILENT,    /* never heard as a positioned sound */
+    S_FALLOFF_COUNT
+} S_CueFalloff;
+
 /**
  * One sound cue or music track row.
- * @invariant id is unique inside its array, path is non empty and gain is finite and not negative.
+ * @invariant id is unique inside its array, path is non empty and gain is finite and not negative. loop_start is under
+ * loop_end when a cue loops.
  */
 typedef struct S_Cue {
     uint32_t id;
     char path[S_CUE_PATH];
     float gain;
     bool loop;
+    uint32_t loop_start, loop_end;    /* cues: the frames a loop repeats */
+    int32_t cents;                    /* cues: the pitch, 0 the recorded one */
+    int32_t swing_base, swing_reach;  /* cues: the cents each start adds at random, see S_EventCents */
+    S_CueFalloff falloff;             /* cues */
+    uint32_t fade_ms;                 /* tracks: how long the song fades out when another one follows */
 } S_Cue;
 
 /**

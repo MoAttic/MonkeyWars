@@ -58,7 +58,8 @@ enum {
     UI_BACKDROP_LIVE,
     UI_BACKDROP_CONSOLE,
     UI_BACKDROP_CONSOLE_WIDE,
-    UI_BACKDROP_PAUSE
+    UI_BACKDROP_PAUSE,
+    UI_BACKDROP_CLEAR /* nothing: what lies below shows through */
 };
 
 /**
@@ -131,6 +132,7 @@ enum {
     UI_LAYER_HUD = 0,
     UI_LAYER_MENU,
     UI_LAYER_NOTICE,
+    UI_LAYER_COVER, /* a wipe over everything below it */
     UI_LAYER_COUNT
 };
 
@@ -178,7 +180,7 @@ void UI_SceneClearAll(void);
 
 /**
  * The topmost layer that holds a scene.
- * @behavior Returns UI_LAYER_NOTICE, UI_LAYER_MENU or UI_LAYER_HUD, whichever is highest and held, or -1 for none. A
+ * @behavior Returns UI_LAYER_COVER, UI_LAYER_NOTICE, UI_LAYER_MENU or UI_LAYER_HUD, the highest one held, or -1. A
  *           closing scene is held until its closing ends.
  * @invariant Changes nothing.
  */

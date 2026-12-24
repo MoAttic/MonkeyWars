@@ -67,7 +67,7 @@ int main(void)
     CHECK(S_MixerSetPitch(mixer, voice, 0.0f) == MOTECH_ERR_INVALID);
     CHECK(S_MixerSetPitch(mixer, voice + 1, 1.0f) == MOTECH_ERR_NOT_FOUND);
     CHECK(S_MixerSetPitch(mixer, voice, 2.0f) == MOTECH_OK);
-    CHECK(peak(mixer, 64, 1) > 0);
+    CHECK(peak(mixer, 64, 1) == 8000);
 
     CHECK(S_MixerStop(mixer, voice) == MOTECH_OK);
     CHECK(!S_MixerVoiceActive(mixer, voice));

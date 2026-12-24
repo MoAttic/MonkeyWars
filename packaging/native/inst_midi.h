@@ -44,7 +44,17 @@ int inst_midi_write(const uint8_t *seq, size_t size, bool keep, uint8_t **out, s
 int inst_midi_read(const uint8_t *mid, size_t size, size_t room, uint8_t *seq);
 
 /**
- * Writes the JSON of a song's eight header bytes: the tempo word, the volume and the last halfword.
+ * Tells whether a compact sequence plays without end.
+ *
+ * @param seq The sequence, header and tracks.
+ * @param size Its length.
+ * @return 1 when a track has a loop without end, 0 when the song ends by itself, -1 for a sequence that is not sound.
+ */
+int inst_midi_loops(const uint8_t *seq, size_t size);
+
+/**
+ * Writes the JSON of a song's eight header bytes: the volume word in percent, the fade time as the upper halfword of a
+ * float of seconds, and the last halfword.
  *
  * @param header The big endian header.
  * @param out Receives the text, a malloc'd buffer the caller frees.

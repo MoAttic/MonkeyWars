@@ -132,14 +132,24 @@ int main(void) {
     uint8_t got[INST_SONG_HEADER_BYTES];
     char *json;
     size_t json_size;
-    Test_Check(!inst_song_json_write(header, &json, &json_size) && strstr(json, "\"tempo\": 300"),
+    Test_Check(!inst_song_json_write(header, &json, &json_size) && strstr(json, "\"volume\": 300") &&
+                   strstr(json, "\"fade\": 127"),
                "write the JSON");
     Test_Check(!inst_song_json_read(json, json_size, got) && !memcmp(got, header, sizeof header),
                "the JSON gives the header words back");
     free(json);
-    const char *bad = "{\"tempo\": 1, \"volume\": 70000, \"extra\": 0}";
-    Test_Check(inst_song_json_read(bad, strlen(bad), got) != 0,
-               "a volume that does not fit is refused");
+    const char *bad = "{\"volume\": 1, \"fade\": 70000, \"extra\": 0}";
+    Test_Check(inst_song_json_read(bad, strlen(bad), got) != 0, "a fade that does not fit is refused");
+    const char *old = "{\"tempo\": 60, \"volume\": 16416, \"extra\": 0}";
+    Test_Check(inst_song_json_read(old, strlen(old), got) != 0, "the mislabelled words of an older pack are refused");
+
+    /* a song whose only loop is counted ends, one with a loop without end does not */
+    Test_Check(inst_midi_loops(seq.d, seq.n) == 0, "a counted loop ends");
+    for (size_t i = 0; i + 4 < seq.n; i++)
+        if (seq.d[i] == 0xff && seq.d[i + 1] == 0x2d)
+            seq.d[i + 2] = seq.d[i + 3] = 255;
+    Test_Check(inst_midi_loops(seq.d, seq.n) == 1, "255 in both count bytes loops without end");
+    Test_Check(inst_midi_loops(seq.d, 40) == -1, "a cut off sequence is refused");
     puts("midi: ok");
     return 0;
 }

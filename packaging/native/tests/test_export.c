@@ -4,6 +4,7 @@
  * rev 1 image) proves the count of each product. */
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -175,6 +176,55 @@ static void vertex_look(void)
                "an unshaded untextured vertex is the primary colour whatever its bytes hold");
 }
 
+/**
+ * A voice record gives its own volume and pitch. The importer once read the priority at byte 4 as the volume and dropped
+ * the cents, so every sound played at one pitch and at a loudness of its priority.
+ */
+static void voice_record(void)
+{
+    /* sound 7, priority 80, flags of falloff 1, no presets, volume -9 steps, -1200 cents, a swing of -30 to 40 */
+    uint8_t record[INST_VOICE_RECORD_BYTES] = {0, 7, 0, 0, 80, 0, 0x40, 0, 0xff, 0xff, 0xff, 0xff,
+                                               0, 0, 0, (uint8_t)-9, 0xfb, 0x50, 0xff, 0xe2, 0, 40};
+    InstCue cue = {0};
+    Test_Check(!inst_cue_voice(record, nullptr, 0, nullptr, 0, 127, &cue), "a voice record reads");
+    const double level = floor(pow(81.0 / 90.0, 5.0) * 32000.0) / 32767.0;
+    Test_Check(fabs((double)cue.gain - level * level) < 1e-4, "the gain is the squared level of byte 15");
+    Test_Check(cue.cents == -1200 && cue.swing_base == -30 && cue.swing_reach == 40, "the pitch and its swing are kept");
+    Test_Check(cue.falloff == INST_FALLOFF_SQUARE, "the falloff is the top two bits of the flags");
+    const float loud = cue.gain;
+    record[4] = 10;
+    Test_Check(!inst_cue_voice(record, nullptr, 0, nullptr, 0, 127, &cue) && cue.gain == loud,
+               "the priority byte never changes the volume");
+    Test_Check(!inst_cue_voice(record, nullptr, 0, nullptr, 0, 0, &cue) && cue.gain == 0.0f, "a silent sound is silent");
+    record[6] = 0x08;
+    Test_Check(!inst_cue_voice(record, nullptr, 0, nullptr, 0, 127, &cue) && cue.falloff == INST_FALLOFF_NONE,
+               "the flat flag keeps one level everywhere");
+    /* the presets: 0 steps of attenuation and 600 cents, floats kept as their upper halfword */
+    const uint8_t volume[INST_VOICE_PRESET_BYTES] = {0}, pitch[INST_VOICE_PRESET_BYTES] = {0x44, 0x16};
+    record[8] = record[9] = record[10] = record[11] = 0;
+    Test_Check(!inst_cue_voice(record, volume, 1, pitch, 1, 127, &cue) && cue.cents == 600 &&
+                   fabs((double)cue.gain - pow(32000.0 / 32767.0, 2.0)) < 1e-4,
+               "a preset replaces the record's own volume and pitch");
+    Test_Check(inst_cue_voice(record, volume, 0, pitch, 1, 127, &cue) == -1 && errno == EILSEQ,
+               "a preset that is not there is refused");
+    record[8] = record[9] = record[10] = record[11] = 0xff;
+    record[15] = 100;
+    Test_Check(inst_cue_voice(record, nullptr, 0, nullptr, 0, 127, &cue) == -1, "a volume off the curve is refused");
+}
+
+/** A song header gives the volume in percent and the fade time, not a tempo and a volume. */
+static void song_header(void)
+{
+    const uint8_t header[8] = {0, 0, 0, 60, 0x40, 0x20, 0x42, 0};
+    InstCue track = {0};
+    Test_Check(!inst_cue_song(header, &track) && fabs((double)track.gain - 0.36) < 1e-6 && track.fade_ms == 2500,
+               "60 percent is a gain of 0.36 and 0x4020 is 2.5 seconds");
+    const uint8_t still[8] = {0, 0, 0, 100, 0, 0, 0, 0};
+    Test_Check(!inst_cue_song(still, &track) && track.gain == 1.0f && track.fade_ms == 100, "no fade time is a tenth of a second");
+    const uint8_t loud[8] = {0, 0, 0, 101, 0, 0, 0, 0};
+    Test_Check(inst_cue_song(loud, &track) == -1, "a volume over 100 percent is refused");
+}
+
 /** The cue table: its text, and the refusal of a table without the cue and the track the options screen plays. */
 static void cue_table(void)
 {
@@ -188,16 +238,26 @@ static void cue_table(void)
         snprintf(path, sizeof path, "audio/adpcm/%04u.wav", more[i]);
         Test_Check(!inst_cue_add(&cues, more[i], path, 1.0f, false), "add a required cue");
     }
+    cues.rows[0].loop = true;
+    cues.rows[0].loop_start = 16;
+    cues.rows[0].loop_end = 4000;
+    cues.rows[0].cents = -700;
+    cues.rows[0].swing_base = -50;
+    cues.rows[0].swing_reach = 50;
+    cues.rows[0].falloff = INST_FALLOFF_PLAIN;
     Test_Check(!inst_cue_add(&tracks, 52, "audio/sequence/0052.mid", 0.5f, true), "add a track");
+    tracks.rows[0].fade_ms = 2500;
     Test_Check(inst_cue_add(&cues, 1, "a\"b", 1.0f, false) == -1 && errno == EINVAL, "a quote in a path is refused");
     Test_Check(!inst_cues_build(&cues, &tracks, &text, &size), "the table builds");
-    Test_Check(!strcmp(text, "{\"cues\":[{\"id\":1120,\"path\":\"audio/adpcm/1120.wav\",\"gain\":1,\"loop\":false},"
-                             "{\"id\":3704,\"path\":\"audio/adpcm/3704.wav\",\"gain\":1,\"loop\":false},"
-                             "{\"id\":3705,\"path\":\"audio/adpcm/3705.wav\",\"gain\":1,\"loop\":false},"
-                             "{\"id\":3709,\"path\":\"audio/adpcm/3709.wav\",\"gain\":1,\"loop\":false},"
-                             "{\"id\":3713,\"path\":\"audio/adpcm/3713.wav\",\"gain\":1,\"loop\":false},"
-                             "{\"id\":3715,\"path\":\"audio/adpcm/3715.wav\",\"gain\":1,\"loop\":false}],"
-                             "\"tracks\":[{\"id\":52,\"path\":\"audio/sequence/0052.mid\",\"gain\":0.5,\"loop\":true}]}") &&
+#define PLAIN_CUE(id) \
+    "{\"id\":" id ",\"path\":\"audio/adpcm/" id ".wav\",\"gain\":1,\"loop\":false,\"loop_start\":0,\"loop_end\":0," \
+    "\"cents\":0,\"swing_base\":0,\"swing_reach\":0,\"falloff\":0}"
+    Test_Check(!strcmp(text, "{\"cues\":[{\"id\":1120,\"path\":\"audio/adpcm/1120.wav\",\"gain\":1,\"loop\":true,"
+                             "\"loop_start\":16,\"loop_end\":4000,\"cents\":-700,\"swing_base\":-50,\"swing_reach\":50,"
+                             "\"falloff\":2}," PLAIN_CUE("3704") "," PLAIN_CUE("3705") "," PLAIN_CUE("3709") ","
+                             PLAIN_CUE("3713") "," PLAIN_CUE("3715") "],"
+                             "\"tracks\":[{\"id\":52,\"path\":\"audio/sequence/0052.mid\",\"gain\":0.5,\"loop\":true,"
+                             "\"fade_ms\":2500}]}") &&
                    size == strlen(text),
                "the table is the pinned schema");
     free(text);
@@ -1663,6 +1723,8 @@ int main(int argc, char **argv)
     layout_tables();
     glb_writer();
     vertex_look();
+    voice_record();
+    song_header();
     cue_table();
     synthetic_exports();
     synthetic_ui();

@@ -51,12 +51,27 @@ constexpr size_t BLOCK = 4800; /* 0.1 second at 48000 Hz */
  * @param count The sample count.
  * @return The sum.
  */
-static int64_t energy(const int32_t *acc, size_t count)
+static double energy(const float *acc, size_t count)
 {
-    int64_t sum = 0;
+    double sum = 0.0;
     for (size_t i = 0; i < count; i++)
-        sum += acc[i] < 0 ? -acc[i] : acc[i];
+        sum += fabs((double)acc[i]);
     return sum;
+}
+
+static float s_send[BLOCK]; /* the effect send of the last render */
+
+/**
+ * Renders one block of the direct mix, and the effect send into s_send.
+ *
+ * @param player The player.
+ * @param block Receives 2 * BLOCK samples.
+ */
+static void render(S_MidiPlayer *player, float *block)
+{
+    memset(block, 0, 2 * BLOCK * sizeof *block);
+    memset(s_send, 0, sizeof s_send);
+    S_MidiRender(player, block, s_send, BLOCK, 1.0f);
 }
 
 /**
@@ -67,11 +82,175 @@ static int64_t energy(const int32_t *acc, size_t count)
  */
 static void run_blocks(S_MidiPlayer *player, int blocks)
 {
-    static int32_t sink[2 * BLOCK];
-    for (int i = 0; i < blocks; i++) {
-        memset(sink, 0, sizeof sink);
-        S_MidiRender(player, sink, BLOCK, 4096);
+    static float sink[2 * BLOCK];
+    for (int i = 0; i < blocks; i++)
+        render(player, sink);
+}
+
+/**
+ * Finds the largest sample of one channel of a block.
+ *
+ * @param block The block.
+ * @param channel 0 for left, 1 for right.
+ * @return The peak.
+ */
+static double block_peak(const float *block, size_t channel)
+{
+    double top = 0.0;
+    for (size_t i = 0; i < BLOCK; i++)
+        top = fmax(top, fabs((double)block[2 * i + channel]));
+    return top;
+}
+
+/**
+ * Builds a song of one track from its events, plays it on the test bank and renders one block after a number of blocks.
+ *
+ * @param events The track bytes, the end of track mark included.
+ * @param size Their count.
+ * @param skip The 0.1 second blocks to play first.
+ * @param block Receives the block.
+ */
+static void play_events(const uint8_t *events, size_t size, int skip, float *block)
+{
+    uint8_t file[512] = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0, 96, 'M', 'T', 'r', 'k'};
+    CHECK(size < 256);
+    file[21] = (uint8_t)size;
+    memcpy(file + 22, events, size);
+    S_MidiSong *song = nullptr;
+    CHECK(S_MidiParse(file, 22 + size, &song) == MOTECH_OK);
+    S_MidiBank *bank = bank_make();
+    S_MidiSongSetBank(song, bank);
+    S_MidiPlayer *player = S_MidiPlayerCreate(48000);
+    CHECK(player != nullptr);
+    CHECK(S_MidiPlayerStart(player, song, false) == MOTECH_OK);
+    run_blocks(player, skip);
+    render(player, block);
+    S_MidiPlayerDestroy(player);
+    S_MidiFree(song);
+    S_MidiBankFree(bank);
+}
+
+#define PLAY(skip, block, ...) \
+    play_events((const uint8_t[]){__VA_ARGS__}, sizeof((const uint8_t[]){__VA_ARGS__}), skip, block)
+/* A note of the test bank's sine held for ten seconds at 192 ticks a second. */
+#define HELD_NOTE(status, velocity) 0x00, status, 60, velocity, 0x8f, 0x00, 0x80 | (status & 15), 60, 0
+#define TRACK_END 0x00, 0xff, 0x2f, 0x00
+
+/**
+ * Checks that every volume control is squared, that pan and expression are heard and that the effect send is split off, as
+ * the cartridge's sequence player mixes a note. The old player took volume and velocity linearly and ignored the rest.
+ */
+static void control_checks(void)
+{
+    static float full[2 * BLOCK], half[2 * BLOCK], side[2 * BLOCK], wet[2 * BLOCK];
+    PLAY(1, full, HELD_NOTE(0x90, 127), TRACK_END);
+    const double loud = block_peak(full, 0);
+    /* a full scale note at the centre: 20000 times 0.707 times the player's own 31506 of 32768, squared */
+    CHECK(fabs(loud - 20000.0 * cos(64.0 / 127.0 * 1.5707963) * pow(31506.0 / 32768.0, 2.0)) < 60.0);
+    CHECK(energy(s_send, BLOCK) == 0.0);
+
+    PLAY(1, half, HELD_NOTE(0x90, 64), TRACK_END);
+    CHECK(fabs(block_peak(half, 0) / loud - pow(64.0 / 127.0, 2.0)) < 0.005);
+    PLAY(1, half, 0x00, 0xb0, 7, 64, HELD_NOTE(0x90, 127), TRACK_END);
+    CHECK(fabs(block_peak(half, 0) / loud - pow(64.0 / 127.0, 2.0)) < 0.005);
+    PLAY(1, half, 0x00, 0xb0, 11, 64, HELD_NOTE(0x90, 127), TRACK_END);
+    CHECK(fabs(block_peak(half, 0) / loud - pow(64.0 / 127.0, 2.0)) < 0.005);
+
+    PLAY(1, side, 0x00, 0xb0, 10, 0, HELD_NOTE(0x90, 127), TRACK_END);
+    CHECK(block_peak(side, 1) == 0.0 && fabs(block_peak(side, 0) / loud - 1.0 / cos(64.0 / 127.0 * 1.5707963)) < 0.01);
+    PLAY(1, side, 0x00, 0xb0, 10, 127, HELD_NOTE(0x90, 127), TRACK_END);
+    CHECK(block_peak(side, 0) == 0.0 && block_peak(side, 1) > loud);
+
+    PLAY(1, wet, 0x00, 0xb0, 91, 127, HELD_NOTE(0x90, 127), TRACK_END);
+    CHECK(energy(wet, 2 * BLOCK) == 0.0 && energy(s_send, BLOCK) > 0.0);
+
+    /* a full bend up of 200 cents raises the 689 Hz root by 2^(2/12) */
+    static float bent[2 * BLOCK];
+    PLAY(1, bent, 0x00, 0xe0, 127, 127, HELD_NOTE(0x90, 127), TRACK_END);
+    int changes = 0;
+    for (size_t i = 1; i < BLOCK; i++)
+        changes += (bent[2 * (i - 1)] < 0.0f) != (bent[2 * i] < 0.0f);
+    CHECK(changes >= 152 && changes <= 157);
+}
+
+/**
+ * Checks that a channel 10 track is heard on a bank without a percussion set: it plays its own program. The old player
+ * looked for the missing set and the cartridge's instrument on that channel was silent in every song.
+ */
+static void percussion_checks(void)
+{
+    uint8_t file[TEST_BANK_FILE_BYTES];
+    bank_file(file);
+    bank_put32(file + 12, 2); /* drop the percussion record */
+    S_MidiBank *bank = nullptr;
+    CHECK(S_MidiBankLoad(file, sizeof file - TEST_BANK_RECORD_BYTES, bank_load, nullptr, &bank) == MOTECH_OK);
+    S_MidiSong *song = nullptr;
+    CHECK(S_MidiParse(DRUM_SONG, sizeof DRUM_SONG, &song) == MOTECH_OK);
+    S_MidiSongSetBank(song, bank);
+    S_MidiPlayer *player = S_MidiPlayerCreate(48000);
+    CHECK(S_MidiPlayerStart(player, song, false) == MOTECH_OK);
+    static float block[2 * BLOCK];
+    run_blocks(player, 2);
+    render(player, block);
+    CHECK(energy(block, 2 * BLOCK) > 0.0);
+    S_MidiPlayerDestroy(player);
+    S_MidiFree(song);
+    S_MidiBankFree(bank);
+}
+
+/**
+ * Checks the loop marks the importer writes: a track repeats on its own while the longest track still runs. The old player
+ * skipped the marks, so a short riff sounded once and then fell silent.
+ */
+static void loop_checks(void)
+{
+    /* two tracks at 192 ticks a second: a note of 24 ticks every 96 ticks that loops without end, and a silent long one.
+     * The loop goes back to tick 0 past one event, the program change, so to the note itself. */
+    uint8_t file[] = {
+        'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 1, 0, 2, 0, 96, 'M', 'T', 'r', 'k', 0, 0, 0, 31,
+        0x00, 0xc0, 0, 0x00, 0x90, 60, 100, 0x18, 0x80, 60, 0,
+        0x48, 0xff, 0x7f, 12, 'M', 'W', 'S', 'Q', 0x2d, 255, 255, 0, 0, 0, 0, 1, 0x00, 0xff, 0x2f, 0x00,
+        'M', 'T', 'r', 'k', 0, 0, 0, 5, 0xa0, 0x00, 0xff, 0x2f, 0x00};
+    constexpr size_t LOOP_COUNT = 42;
+    constexpr size_t LOOP_SKIP = 48;
+    S_MidiSong *song = nullptr;
+    CHECK(S_MidiParse(file, sizeof file, &song) == MOTECH_OK);
+    CHECK(S_MidiEventCount(song) == 3);
+    S_MidiBank *bank = bank_make();
+    S_MidiSongSetBank(song, bank);
+    S_MidiPlayer *player = S_MidiPlayerCreate(48000);
+    CHECK(S_MidiPlayerStart(player, song, false) == MOTECH_OK);
+    static float block[2 * BLOCK];
+    /* 0.5 second a repeat: the first tenth of each holds the note and the fourth is silent, for ten seconds and more */
+    for (int repeat = 0; repeat < 25; repeat++) {
+        render(player, block);
+        CHECK(energy(block, 2 * BLOCK) > 0.0);
+        run_blocks(player, 2);
+        render(player, block);
+        CHECK(energy(block, 2 * BLOCK) == 0.0);
+        run_blocks(player, 1);
     }
+    CHECK(S_MidiPlayerActive(player));
+    S_MidiFree(song);
+
+    /* a loop counted twice plays its body three times and then ends */
+    file[LOOP_COUNT] = 0;
+    file[LOOP_COUNT + 1] = 2;
+    CHECK(S_MidiParse(file, sizeof file, &song) == MOTECH_OK);
+    S_MidiSongSetBank(song, bank);
+    CHECK(S_MidiPlayerStart(player, song, false) == MOTECH_OK);
+    for (int repeat = 0; repeat < 4; repeat++) {
+        render(player, block);
+        CHECK((energy(block, 2 * BLOCK) > 0.0) == (repeat < 3));
+        run_blocks(player, 4);
+    }
+    S_MidiPlayerDestroy(player);
+    S_MidiFree(song);
+
+    /* a loop to an event that is not there is refused */
+    file[LOOP_SKIP] = 9;
+    CHECK(S_MidiParse(file, sizeof file, &song) == MOTECH_ERR_FORMAT);
+    S_MidiBankFree(bank);
 }
 
 /**
@@ -83,15 +262,14 @@ static void run_blocks(S_MidiPlayer *player, int blocks)
  */
 static int crossings(S_MidiPlayer *player, double *square_ratio)
 {
-    static int32_t block[2 * BLOCK];
-    memset(block, 0, sizeof block);
-    S_MidiRender(player, block, BLOCK, 4096);
+    static float block[2 * BLOCK];
+    render(player, block);
     int changes = 0;
     double squares = 0.0;
     double peak = 0.0;
     for (size_t i = 1; i < BLOCK; i++) {
-        const int32_t a = block[2 * (i - 1)];
-        const int32_t b = block[2 * i];
+        const float a = block[2 * (i - 1)];
+        const float b = block[2 * i];
         if ((a < 0 && b >= 0) || (a >= 0 && b < 0))
             changes++;
         squares += (double)b * (double)b;
@@ -128,13 +306,12 @@ static void measure(const S_MidiSong *song, int *changes, double *ratio)
  */
 static bool sounds_after(const S_MidiSong *song, int skip)
 {
-    static int32_t block[2 * BLOCK];
+    static float block[2 * BLOCK];
     S_MidiPlayer *player = S_MidiPlayerCreate(48000);
     CHECK(player != nullptr);
     CHECK(S_MidiPlayerStart(player, song, false) == MOTECH_OK);
     run_blocks(player, skip);
-    memset(block, 0, sizeof block);
-    S_MidiRender(player, block, BLOCK, 4096);
+    render(player, block);
     S_MidiPlayerDestroy(player);
     return energy(block, 2 * BLOCK) > 0;
 }
@@ -243,9 +420,9 @@ static void bank_checks(void)
     memcpy(bad, file, sizeof bad);
     bank_put32(bad + TEST_BANK_HEAD_BYTES + 4, 10);
     CHECK(S_MidiBankLoad(bad, sizeof bad, bank_load, nullptr, &bank) == MOTECH_ERR_NOT_FOUND && bank == nullptr);
-    /* a version 1 bank, whose header carried the cartridge bank's unused sampleRate, is refused: import again */
+    /* a version 2 bank, whose records lack the instrument's volume, pan and bend range, is refused: import again */
     memcpy(bad, file, sizeof bad);
-    bank_put32(bad + 4, 1);
+    bank_put32(bad + 4, 2);
     CHECK(S_MidiBankLoad(bad, sizeof bad, bank_load, nullptr, &bank) == MOTECH_ERR_FORMAT && bank == nullptr);
     CHECK(S_MidiBankLoad(file, sizeof file, bank_load_low_rate, nullptr, &bank) == MOTECH_ERR_FORMAT && bank == nullptr);
     CHECK(S_MidiBankLoad(nullptr, 4, bank_load, nullptr, &bank) == MOTECH_ERR_INVALID);
@@ -261,10 +438,13 @@ int main(void)
     wav_checks();
     pitch_checks();
     bank_checks();
+    control_checks();
+    percussion_checks();
+    loop_checks();
 
     S_MidiSong *song = nullptr;
     CHECK(S_MidiParse(SONG, sizeof SONG, &song) == MOTECH_OK);
-    CHECK(S_MidiEventCount(song) == 3);
+    CHECK(S_MidiEventCount(song) == 2); /* the tempo and the note, whose off is its length */
     CHECK(S_MidiLengthTicks(song) == 192);
 
     S_MidiSong *bad = nullptr;
@@ -293,20 +473,20 @@ int main(void)
     CHECK(S_MidiPlayerStart(player, song, false) == MOTECH_OK);
     CHECK(S_MidiPlayerActive(player));
 
-    static int32_t first[2 * BLOCK];
-    static int32_t second[2 * BLOCK];
-    S_MidiRender(player, first, BLOCK, 4096);
+    static float first[2 * BLOCK];
+    static float second[2 * BLOCK];
+    render(player, first);
     CHECK(energy(first, 2 * BLOCK) > 0);
-    CHECK(first[200] == first[201]);
+    CHECK(fabs((double)first[200] / (double)first[201] - 1.0) < 0.02); /* pan 64 of 127 is a hair right of the centre */
 
     S_MidiPlayer *twin = S_MidiPlayerCreate(48000);
     CHECK(S_MidiPlayerStart(twin, song, false) == MOTECH_OK);
-    S_MidiRender(twin, second, BLOCK, 4096);
+    render(twin, second);
     CHECK(memcmp(first, second, sizeof first) == 0);
 
-    static int32_t quiet[2 * 480];
+    static float quiet[2 * 480];
     CHECK(S_MidiPlayerStart(twin, song, false) == MOTECH_OK);
-    S_MidiRender(twin, quiet, 480, 0);
+    S_MidiRender(twin, quiet, s_send, 480, 0.0f);
     CHECK(energy(quiet, 2 * 480) == 0);
 
     run_blocks(player, 40);
@@ -365,13 +545,13 @@ int main(void)
     CHECK(!sounds_after(drum, 2));
     S_MidiPlayer *drummer = S_MidiPlayerCreate(48000);
     CHECK(S_MidiPlayerStart(drummer, drum, false) == MOTECH_OK);
-    static int32_t hit[2 * BLOCK];
-    S_MidiRender(drummer, hit, BLOCK, 4096);
+    static float hit[2 * BLOCK];
+    render(drummer, hit);
     CHECK(energy(hit, 2 * BLOCK) > 0);
     S_MidiPlayerDestroy(drummer);
     S_MidiFree(drum);
 
-    /* a sound with no attack time still ramps in over two milliseconds: 20 frames in, the note is far below its peak */
+    /* a sound with no attack time stands at its full level on its first frame, so a drum keeps its hit */
     uint8_t snap[TEST_BANK_FILE_BYTES];
     bank_file(snap);
     bank_put32(snap + TEST_BANK_HEAD_BYTES + 16, 0);
@@ -382,14 +562,12 @@ int main(void)
     S_MidiSongSetBank(snap_song, snap_bank);
     S_MidiPlayer *snapper = S_MidiPlayerCreate(48000);
     CHECK(S_MidiPlayerStart(snapper, snap_song, false) == MOTECH_OK);
-    static int32_t onset[2 * BLOCK];
-    S_MidiRender(snapper, onset, BLOCK, 4096);
-    int32_t onset_peak = 0;
-    for (size_t i = 0; i < BLOCK; i++)
-        if (abs(onset[2 * i]) > onset_peak)
-            onset_peak = abs(onset[2 * i]);
-    CHECK(onset_peak > 0);
-    CHECK(abs(onset[2 * 20]) * 4 < onset_peak);
+    static float onset[2 * BLOCK];
+    render(snapper, onset);
+    const double onset_peak = block_peak(onset, 0);
+    CHECK(onset_peak > 0.0);
+    /* the sine is a quarter turn in after 8 of its samples, 17.4 frames: its first crest is already as high as any */
+    CHECK(fabs((double)onset[2 * 17]) > 0.98 * onset_peak);
     S_MidiPlayerDestroy(snapper);
     S_MidiFree(snap_song);
     S_MidiBankFree(snap_bank);

@@ -1132,6 +1132,8 @@ static int draw_wallpaper(const UI_Assets *assets, const MoTechRendererApi *r, c
                           : draw_rock_screen(assets, r, whole);
     case UI_BACKDROP_PAUSE:
         return draw_solid(r, whole, color_of(theme->color[MWUI_COLOR_PAUSE_TINT]));
+    case UI_BACKDROP_CLEAR:
+        return MOTECH_OK;
     default:
         return MOTECH_ERR_CONTRACT;
     }

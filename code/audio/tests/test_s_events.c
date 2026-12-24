@@ -41,11 +41,46 @@ int main(void)
     const float zero_forward[3] = {0, 1, 0};
     CHECK(near(S_EventPan(origin, zero_forward, right), 0.0f));
 
-    CHECK(near(S_EventFalloff(0.0f), 1.0f));
-    CHECK(near(S_EventFalloff(-5.0f), 1.0f));
-    CHECK(near(S_EventFalloff(S_EVENT_RANGE * 0.5f), 0.5f));
-    CHECK(near(S_EventFalloff(S_EVENT_RANGE), 0.0f));
-    CHECK(near(S_EventFalloff(S_EVENT_RANGE * 4.0f), 0.0f));
+    CHECK(near(S_EventFalloff(0.0f, S_FALLOFF_STEEP), 1.0f));
+    CHECK(near(S_EventFalloff(-5.0f, S_FALLOFF_STEEP), 1.0f));
+    /* at half the range the closeness is 1 - 1/4, and each kind takes its own power and range of it */
+    CHECK(near(S_EventFalloff(S_EVENT_RANGE * 0.5f, S_FALLOFF_STEEP), powf(0.75f, 8.0f)));
+    CHECK(near(S_EventFalloff(S_EVENT_RANGE * 0.5f, S_FALLOFF_SQUARE), powf(1.0f - 0.25f / 1.25f, 2.0f)));
+    CHECK(near(S_EventFalloff(S_EVENT_RANGE * 0.5f, S_FALLOFF_PLAIN), 1.0f - 0.25f / 1.5f));
+    CHECK(near(S_EventFalloff(S_EVENT_RANGE, S_FALLOFF_STEEP), 0.0f));
+    CHECK(near(S_EventFalloff(S_EVENT_RANGE * 4.0f, S_FALLOFF_PLAIN), 0.0f));
+    CHECK(near(S_EventFalloff(S_EVENT_RANGE * 4.0f, S_FALLOFF_NONE), 1.0f));
+    CHECK(near(S_EventFalloff(0.0f, S_FALLOFF_SILENT), 0.0f));
+
+    /* a pan keeps its power: the two channels are a sine and a cosine at every place */
+    for (int i = -4; i <= 4; i++) {
+        float loud, balance;
+        const float pan = (float)i / 4.0f;
+        S_EventBalance(pan, &loud, &balance);
+        const float l = loud * (balance > 0.0f ? 1.0f - balance : 1.0f);
+        const float r = loud * (balance < 0.0f ? 1.0f + balance : 1.0f);
+        CHECK(near(l * l + r * r, 1.0f));
+        CHECK(near(r, sinf((1.0f + pan) * 0.78539816f)));
+    }
+
+    /* the pitch of a cue: its cents, a swing that stays inside its reach, and the cartridge's limits */
+    MoTechRng rng;
+    motech_rng_seed(&rng, 1, 2);
+    S_Cue cue = {.cents = -700};
+    CHECK(S_EventCents(&cue, &rng) == -700.0f);
+    cue.swing_base = -50;
+    cue.swing_reach = 50;
+    float low = 0.0f, high = -5000.0f;
+    for (int i = 0; i < 2000; i++) {
+        const float cents = S_EventCents(&cue, &rng);
+        low = cents < low ? cents : low;
+        high = cents > high ? cents : high;
+    }
+    CHECK(low >= -800.0f && low < -790.0f && high <= -700.0f && high > -710.0f);
+    cue = (S_Cue){.cents = 5000};
+    CHECK(S_EventCents(&cue, &rng) == 1200.0f);
+    cue.cents = -9000;
+    CHECK(S_EventCents(&cue, &rng) == -6000.0f);
 
     /* the plugin is closed: every call is refused and nothing is silent */
     const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
@@ -59,6 +94,11 @@ int main(void)
     CHECK(S_EventPlay(1, &bad_player, &voice) == MOTECH_ERR_INVALID);
     const S_EventSource unheard = {.gain = 1.0f, .pitch = 1.0f, .player = 0, .spatial = true};
     CHECK(S_EventPlay(1, &unheard, &voice) == MOTECH_ERR_CONTRACT);
+    /* a world sound names no seat, which was once refused and left every positioned sound silent */
+    const S_EventSource anyone = {.gain = 1.0f, .pitch = 1.0f, .player = S_EVENT_NEAREST, .spatial = true};
+    CHECK(S_EventPlay(1, &anyone, &voice) == MOTECH_ERR_CONTRACT);
+    const S_EventSource no_one = {.gain = 1.0f, .pitch = 1.0f, .player = S_EVENT_NEAREST - 1, .spatial = true};
+    CHECK(S_EventPlay(1, &no_one, &voice) == MOTECH_ERR_INVALID);
     CHECK(S_EventPlay(1, &flat, &voice) == MOTECH_ERR_CONTRACT);
     CHECK(voice == 77);
     CHECK(S_EventAnim(1, -1.0f, &flat, &voice) == MOTECH_ERR_INVALID);
@@ -72,6 +112,8 @@ int main(void)
     CHECK(S_MusicTrack(1, 2.0f, false) == MOTECH_ERR_INVALID);
     CHECK(S_MusicTrack(1, 1.0f, false) == MOTECH_ERR_CONTRACT);
     CHECK(S_MusicFade(0.5f, 100) == MOTECH_ERR_CONTRACT);
+    CHECK(S_MusicEnd() == MOTECH_OK); /* no track is in force, so there is nothing to end */
+    CHECK(S_EffectMix(0.5f) == MOTECH_ERR_CONTRACT);
 
     /* a listener of a bad index is refused and the call returns */
     S_ListenerSet(-1, origin, forward);

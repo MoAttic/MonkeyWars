@@ -15,7 +15,7 @@ target_include_directories(test_results_screen PRIVATE "${PROJECT_SOURCE_DIR}" "
 target_compile_definitions(test_results_screen PRIVATE RESULTS_SOURCE_ROOT="${PROJECT_SOURCE_DIR}")
 target_link_libraries(test_results_screen PRIVATE motech_pointer motech_core m)
 target_compile_options(test_results_screen PRIVATE -Wall -Wextra -Werror -UNDEBUG)
-set(results_cases seats_matrix score_table goal_columns banner_alpha overlay_tree pak_row sweep refusals no_countdown
+set(results_cases seats_matrix score_table goal_columns banner_alpha overlay_tree pak_row quit_row sweep refusals no_countdown
     split_combos)
 foreach(test_case IN LISTS results_cases)
     add_test(NAME "results_screen_${test_case}" COMMAND test_results_screen "${test_case}")

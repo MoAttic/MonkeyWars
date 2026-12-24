@@ -221,6 +221,7 @@ void G_ResultsSnapshot(ResultsView *view) {
     view->winner = -1;
     view->goal = (ResultsGoal)g_currentResultMode.kind;
     view->trial = g_gameSettings.controllerMode != 0;
+    view->quick = Menu_IsQuickmatchMatch();
     if (view->trial) {
         (void)snprintf(view->save, sizeof view->save, "%s", Achieve_TrialSaveText());
     }
@@ -308,6 +309,8 @@ static int results_activate(int id) {
         Results_PlayFlat(RESULTS_CUE_CONFIRM);
         G_ScreenSwitch(RESULTS_SCREEN_PAK);
         return MOTECH_OK;
+    case RESULTS_ROW_QUIT:
+        return results_exit();
     default:
         return MOTECH_ERR_NOT_FOUND;
     }
@@ -375,11 +378,11 @@ void G_ResultsFrameTick(void) {
         }
     }
     if (Match_ResultsOverlayActive()) {
-        const int steps = Match_ResultsOverlayStep();
-        if (steps & MATCH_RESULTS_STEP_VOICE) {
+        const unsigned steps = (unsigned)Match_ResultsOverlayStep();
+        if ((steps & (unsigned)MATCH_RESULTS_STEP_VOICE) != 0U) {
             (void)Results_PlayFlat(RESULTS_CUE_BANNER);
         }
-        if (steps & MATCH_RESULTS_STEP_REFRESH) {
+        if ((steps & (unsigned)MATCH_RESULTS_STEP_REFRESH) != 0U) {
             (void)UI_ScreenRefresh(MATCH_SCREEN_SCENARIO);
         }
     }

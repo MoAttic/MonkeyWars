@@ -86,7 +86,7 @@ The default set is short enough to run whole in a few minutes and leads with the
 - `4p-splitscreen-stronghold`: four views on STRONGHOLD in active combat, measured.
 - `menus`: every main menu entry and Options page and back.
 - `charselect-4p-sweep`: four cursors sweeping Character Select, each move loading a preview model, measured.
-- `match-results-1p`: the clock runs out, then Match Results and Player Stats.
+- `match-results-1p`: the clock runs out, then Match Results, Quit Game to the Main Menu and Player Stats.
 - `trials-1p-win`: 1 Player Trials through the profile, Character Select and the trial catalog to a trial won through
   the score limit and its results.
 - `trials-1p-cathedral-preview`: the CATHEDRAL trial (cell 5 of the trial map) won on a fresh profile, so its results open on the

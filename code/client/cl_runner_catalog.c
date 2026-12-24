@@ -118,8 +118,9 @@ static const RunnerStep results_steps[] = {
     {RUNNER_STEP_COMBAT, ALL, 0, RUNNER_OWNER_RESULTS, LOAD, "until the time up ends the match"},
     OWNER(RUNNER_OWNER_RESULTS, "Match Results"),
     IDLE(60),
-    /* Up and Down scroll the scores. Quit returns immediately, so release A before the main menu takes input. */
-    PRESS(P1, RUNNER_DR, "from Next Game to Quit"),
+    /* The focus starts on CONTINUE, which opens another match. QUIT GAME stands under it and returns immediately, so
+     * release A before the main menu takes input. */
+    PRESS(P1, RUNNER_DD, "from Continue to Quit Game"),
     TAP_A("leave the results"),
     MATCH_OFF("back to the frontend"),
     OWNER(RUNNER_OWNER_MAIN_MENU, "a Quickmatch match returns to the Main Menu"),

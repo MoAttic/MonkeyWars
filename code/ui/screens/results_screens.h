@@ -18,6 +18,7 @@ extern "C" {
 enum {
     RESULTS_ROW_CONTINUE = 1701,
     RESULTS_ROW_PAK = 1702,
+    RESULTS_ROW_QUIT = 1703,
     RESULTS_PREVIEW_ROW_CONTINUE = 1801,
     RESULTS_PREVIEW_ROW_BACK = 1802,
     RESULTS_PREVIEW_VIEW_MODEL = 1803
@@ -69,6 +70,7 @@ typedef struct ResultsView {
     char level[RESULTS_LEVEL_CAPACITY];     /* the level name as the pack holds it */
     char save[RESULTS_SAVE_CAPACITY];       /* how the save of the players went, empty for no player of a card */
     int trial;                              /* 1 on the trial path, which offers the Controller Pak row */
+    int quick;                              /* 1 for a Quickmatch match, which offers the QUIT GAME row */
     int winner;                             /* the winning seat, or -1 for a tie or no winner */
 } ResultsView;
 

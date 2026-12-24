@@ -64,7 +64,7 @@ int G_MenuAction(int owner, const MwuiAction *action)
 }
 
 /**
- * Stands in for the finished match snapshot: one player of no team and a trial path.
+ * Stands in for the finished match snapshot: one player of no team, with the rows of a trial and of a Quickmatch.
  * @param view receives the snapshot
  */
 void G_ResultsSnapshot(ResultsView *view)
@@ -75,6 +75,7 @@ void G_ResultsSnapshot(ResultsView *view)
     view->seat[0].portrait = RESULTS_PORTRAIT_FIRST;
     view->seat[0].team = RESULTS_TEAM_NONE;
     view->trial = 1;
+    view->quick = 1;
     view->winner = -1;
     (void)snprintf(view->seat[0].name, sizeof view->seat[0].name, "PLAYER 1");
     (void)snprintf(view->level, sizeof view->level, "LEVEL");

@@ -2,9 +2,10 @@
 /*
  * The results slice as UI_Scene trees: the score table of screen 17 for one to eight players at every size of the test
  * matrix, its portraits, words, columns and team badges for every goal, the screen 20 banner alpha sequence and overlay tree,
- * the Controller Pak row of the trial path and its absence in a multiplayer match, the opening sweep, and the proof that no
- * countdown symbol remains in the slice sources.
+ * the Controller Pak row of the trial path and its absence in a multiplayer match, the QUIT GAME row of a Quickmatch, the
+ * opening sweep, and the proof that no countdown symbol remains in the slice sources.
  */
+#include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -391,11 +392,11 @@ static void overlay_tree(void) {
     Match_ResultsOverlayBegin(2, "Ana");
     Test_Check(Match_ResultsOverlayActive() == 1, "the overlay is active");
     for (int tick = 1; tick <= 40; tick++) {
-        const int steps = Match_ResultsOverlayStep();
-        const int voice = steps & MATCH_RESULTS_STEP_VOICE;
-        const int refresh = steps & MATCH_RESULTS_STEP_REFRESH;
-        Test_Check((voice != 0) == (tick == MATCH_RESULTS_BANNER_FRAME), "the winner voice plays on frame 20 only");
-        Test_Check((refresh != 0) == (tick == MATCH_RESULTS_BANNER_FRAME || tick == 35), "the tree rebuilds when the banner appears or ends");
+        const unsigned steps = (unsigned)Match_ResultsOverlayStep();
+        const bool voice = (steps & (unsigned)MATCH_RESULTS_STEP_VOICE) != 0U;
+        const bool refresh = (steps & (unsigned)MATCH_RESULTS_STEP_REFRESH) != 0U;
+        Test_Check(voice == (tick == MATCH_RESULTS_BANNER_FRAME), "the winner voice plays on frame 20 only");
+        Test_Check(refresh == (tick == MATCH_RESULTS_BANNER_FRAME || tick == 35), "the tree rebuilds when the banner appears or ends");
         Test_Check(Match_ResultsOverlayBannerAlpha() == Match_BannerAlpha(tick), "the overlay reads the banner alpha");
         const MwuiNode *root = build(MATCH_SCREEN_SCENARIO, &focus);
         Test_Check(focus == MATCH_ROW_RESULTS_QUIT, "the focus starts on QUIT GAME");
@@ -414,7 +415,7 @@ static void overlay_tree(void) {
     Test_Check(Match_ResultsOverlayActive() == 0, "the overlay ends");
     Match_ResultsOverlayBegin(-1, nullptr);
     for (int tick = 1; tick <= 40; tick++) {
-        Test_Check((Match_ResultsOverlayStep() & MATCH_RESULTS_STEP_VOICE) == 0, "a tie plays no winner voice");
+        Test_Check(((unsigned)Match_ResultsOverlayStep() & (unsigned)MATCH_RESULTS_STEP_VOICE) == 0U, "a tie plays no winner voice");
     }
     const MwuiNode *tie = build(MATCH_SCREEN_SCENARIO, &focus);
     Test_Check(count_kind(tie, MWUI_LABEL, "match.results.tie") == 1, "a tie shows the tie label");
@@ -452,6 +453,40 @@ static void pak_row(void) {
             Test_Check(s_defs[i].owner != pages[p] || strcmp(s_defs[i].text(nullptr, "results.save"), "PLAYER SAVED") == 0,
                        "the line says how the save went");
         }
+    }
+}
+
+/** A Quickmatch page has QUIT GAME under CONTINUE, both whole inside the page at every size. No other page has it. */
+static void quit_row(void) {
+    enum { QUICK_SEATS = 4 };
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    int focus = 0;
+    seat(QUICK_SEATS, 0);
+    Test_Check(find(build(RESULTS_OWNER_RESULTS, &focus), RESULTS_ROW_QUIT) == nullptr, "a match set up by hand has no quit row");
+    seat(2, 1);
+    Test_Check(find(build(RESULTS_OWNER_RESULTS, &focus), RESULTS_ROW_QUIT) == nullptr, "a trial has no quit row");
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+        seat(QUICK_SEATS, 0);
+        s_view.quick = 1;
+        const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+        Test_Check(focus == RESULTS_ROW_CONTINUE, "the focus starts on CONTINUE");
+        Test_Check(count_kind(root, MWUI_BUTTON, nullptr) == 2, "a Quickmatch offers two rows");
+        const MwuiNode *quit = &root->children[root->child_count - 1];
+        Test_Check(quit->id == RESULTS_ROW_QUIT && strcmp(words_of(quit), "QUIT GAME") == 0, "the last row is QUIT GAME");
+        const int count = solve(&test_matrix_sizes[s], root, boxes);
+        const MwuiRect *page = nullptr, *above = nullptr, *below = nullptr;
+        for (int i = 0; i < count; i++) {
+            if (boxes[i].depth == 0) {
+                page = &boxes[i].rect;
+            } else if (boxes[i].node->id == RESULTS_ROW_CONTINUE) {
+                above = &boxes[i].rect;
+            } else if (boxes[i].node->id == RESULTS_ROW_QUIT) {
+                below = &boxes[i].rect;
+            }
+        }
+        Test_Check(page && above && below, "the page and both rows solve");
+        Test_Check(above->y1 > above->y0 && below->y0 >= above->y1 && below->y1 > below->y0 && below->y1 <= page->y1 + 0.05f,
+                   "both rows have room, QUIT GAME under CONTINUE");
     }
 }
 
@@ -515,12 +550,14 @@ static char *slurp(const char *relative) {
     (void)snprintf(path, sizeof path, "%s/%s", RESULTS_SOURCE_ROOT, relative);
     FILE *file = fopen(path, "rb");
     Test_Check(file != nullptr, "the slice source opens");
-    fseek(file, 0, SEEK_END);
+    Test_Check(fseek(file, 0, SEEK_END) == 0, "the slice source has an end");
+    errno = 0;
     const long size = ftell(file);
-    rewind(file);
+    Test_Check(size > 0 && errno == 0, "the slice source has a size");
+    Test_Check(fseek(file, 0, SEEK_SET) == 0, "the slice source starts over");
     char *text = calloc((size_t)size + 1, 1);
     Test_Check(text != nullptr && fread(text, 1, (size_t)size, file) == (size_t)size, "the slice source reads");
-    fclose(file);
+    Test_Check(fclose(file) == 0, "the slice source closes");
     return text;
 }
 
@@ -564,10 +601,10 @@ int main(int argc, char **argv) {
         {"seats_matrix", seats_matrix}, {"score_table", score_table},   {"goal_columns", goal_columns},
         {"banner_alpha", banner_alpha}, {"overlay_tree", overlay_tree}, {"pak_row", pak_row},
         {"sweep", sweep},               {"refusals", refusals},         {"no_countdown", no_countdown},
-        {"split_combos", split_combos_centred},
+        {"split_combos", split_combos_centred}, {"quit_row", quit_row},
     };
     if (argc != 2) {
-        fprintf(stderr, "usage: test_results_screen <case>\n");
+        (void)fprintf(stderr, "usage: test_results_screen <case>\n");
         return EXIT_FAILURE;
     }
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
@@ -576,6 +613,6 @@ int main(int argc, char **argv) {
             return EXIT_SUCCESS;
         }
     }
-    fprintf(stderr, "unknown case %s\n", argv[1]);
+    (void)fprintf(stderr, "unknown case %s\n", argv[1]);
     return EXIT_FAILURE;
 }

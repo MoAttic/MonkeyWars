@@ -215,9 +215,12 @@ static void fake_step(FakeGame *g, RunnerScript *s, const RunnerPad pads[RUNNER_
         g->view.owner = RUNNER_OWNER_RESULTS;
         g->row = 1;
     }
-    /* Quickmatch results focus Next Game. Quit returns to the main menu. */
-    if (g->view.owner == RUNNER_OWNER_RESULTS && (pressed & RUNNER_DR)) {
+    /* Quickmatch results focus Continue, which opens the notice of another match. Quit Game under it returns to the main
+     * menu. */
+    if (g->view.owner == RUNNER_OWNER_RESULTS && (pressed & RUNNER_DD)) {
         g->row = 2;
+    } else if (g->view.owner == RUNNER_OWNER_RESULTS && (pressed & RUNNER_A) && g->row == 1) {
+        g->view.owner = RUNNER_OWNER_OPTIONS_TRANSITION;
     } else if (g->view.owner == RUNNER_OWNER_RESULTS && (pressed & RUNNER_A) && g->row == 2) {
         g->view.owner = RUNNER_OWNER_MAIN_MENU;
         g->row = 1;

@@ -1,0 +1,183 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Leaving the match results: QUIT GAME and back end a Quickmatch on the Main Menu, CONTINUE opens the next one, and a match
+ * set up by hand goes back to its setup. The match start notice marks the match as the game does. The screen stack, the
+ * wipe and the calls of the row actions are stand ins that note their use. */
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "PORT/GAME_FAIL.H"
+#include "PORT/MENU_SEAM.H"
+#include "TYPES.H"
+#include "audio/s_events.h"
+#include "motech/status.h"
+#include "test_check.h"
+#include "ui/screens/pause_ids.h"
+#include "ui/screens/results_screens.h"
+#include "ui/screens/title_state.h"
+#include "ui/ui_fade.h"
+#include "ui/ui_screen.h"
+
+enum { NO_SCREEN = -1 };
+
+/* The state the units read. */
+struct Shared_Game g_gameSettings;
+GameSession g_gameSession;
+
+static int s_top, s_starts, s_releases, s_continues, s_wipe;
+
+_Noreturn void G_Fatal(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    (void)vfprintf(stderr, format, args);
+    va_end(args);
+    exit(EXIT_FAILURE);
+}
+
+int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
+    (void)voice;
+    Test_Check(cue != 0 && source != nullptr, "a cue names its source");
+    return MOTECH_OK;
+}
+
+int UI_ScreenTop(int layer) {
+    return layer == UI_LAYER_MENU ? s_top : NO_SCREEN;
+}
+
+int UI_ScreenOpen(int owner) {
+    s_top = owner;
+    return MOTECH_OK;
+}
+
+int UI_ScreenClose(int owner) {
+    if (owner == s_top) {
+        s_top = NO_SCREEN;
+    }
+    return MOTECH_OK;
+}
+
+int UI_ScreenRefresh(int owner) {
+    (void)owner;
+    return MOTECH_OK;
+}
+
+int UI_ScreenCut(int owner, UI_CutHow how) {
+    (void)owner;
+    (void)how;
+    return MOTECH_OK;
+}
+
+void UI_FadeBuilt(uint8_t alpha) {
+    (void)alpha;
+}
+
+void MatchWipe_Start(void) {
+    s_wipe = 1;
+}
+
+int MatchWipe_Active(void) {
+    return s_wipe;
+}
+
+/** The wipe ends on its first step. */
+int MatchWipe_Step(void) {
+    s_wipe = 0;
+    return 1;
+}
+
+void Stage_StartConfiguredMatch(void);
+void Stage_StartConfiguredMatch(void) {
+    s_starts++;
+}
+
+void Control_SetControllerMode(s32 mode) {
+    (void)mode;
+}
+
+void Cinema_ReleaseSequenceContext(void) {}
+
+void Menu_ReleaseOptionsScene(void) {}
+
+void CL_QuickMatch_ClearIntroOverlay(void);
+void CL_QuickMatch_ClearIntroOverlay(void) {}
+
+void G_PauseReleaseMatch(void) {
+    s_releases++;
+}
+
+s32 ScenarioSetup_IsCupSelected(void) {
+    return 0;
+}
+
+void Random_SetMenuChoiceResult(s32 value) {
+    (void)value;
+    Test_Check(false, "no cup answers a choice");
+}
+
+void Frontend_ContinueCupOrOpenResults(void);
+void Frontend_ContinueCupOrOpenResults(void) {
+    s_continues++;
+}
+
+void Frontend_OpenControllerModeResults(void);
+void Frontend_OpenControllerModeResults(void) {
+    Test_Check(false, "no trial results open");
+}
+
+void Achieve_SelectPostResultScreen(void);
+void Achieve_SelectPostResultScreen(void) {
+    Test_Check(false, "no trial preview is left");
+}
+
+/**
+ * Starts a match through the start notice and ends it on the match results.
+ * @param quick 1 for a Quickmatch match, 0 for one set up by hand.
+ */
+static void play(int quick) {
+    const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    memset(&g_gameSession, 0, sizeof g_gameSession);
+    s_starts = s_releases = s_continues = s_wipe = 0;
+    Menu_SetQuickmatchOptionsTransition(quick);
+    s_top = PAUSE_SCREEN_START;
+    Test_Check(G_PauseStartAction(&accept) == MOTECH_OK, "the notice accepts");
+    G_PauseStartTick();
+    Test_Check(s_starts == 1 && s_top == NO_SCREEN, "the match starts and the notice closes");
+    Test_Check(Menu_IsQuickmatchMatch() == quick, "the match knows whether Quickmatch started it");
+    s_top = RESULTS_OWNER_RESULTS;
+}
+
+/**
+ * Takes one action on the match results.
+ * @param kind The action.
+ * @param id The row.
+ */
+static void act(MwuiActionKind kind, int id) {
+    const MwuiAction action = {.kind = kind, .id = id};
+    Test_Check(G_MenuResultsAction(RESULTS_OWNER_RESULTS, &action) == MOTECH_OK, "the results take the action");
+}
+
+int main(void) {
+    play(1);
+    act(MWUI_ACT_ACTIVATE, RESULTS_ROW_QUIT);
+    Test_Check(s_top == PAUSE_EXIT_MAIN_MENU, "QUIT GAME leaves a Quickmatch for the Main Menu");
+    Test_Check(s_releases == 1 && s_continues == 0, "QUIT GAME ends the match and opens no other");
+    Test_Check(Menu_IsQuickmatchMatch() == 0, "no later match counts as a Quickmatch");
+
+    play(1);
+    act(MWUI_ACT_BACK, 0);
+    Test_Check(s_top == PAUSE_EXIT_MAIN_MENU && s_releases == 1 && s_continues == 0, "back leaves as QUIT GAME does");
+
+    play(1);
+    act(MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE);
+    Test_Check(s_continues == 1 && s_releases == 1 && Menu_IsQuickmatchMatch() == 1, "CONTINUE goes on with another Quickmatch");
+
+    play(0);
+    act(MWUI_ACT_BACK, 0);
+    Test_Check(s_top == PAUSE_EXIT_MULTIPLAYER_SETUP && s_releases == 1, "a match set up by hand goes back to its setup");
+    return 0;
+}

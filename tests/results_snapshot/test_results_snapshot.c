@@ -30,6 +30,11 @@ static const char *s_easy = "EASY", *s_medium = "MEDIUM", *s_hard = "HARD";
 void *g_resultsRankTexts[] = {(void *)&s_easy, (void *)&s_medium, (void *)&s_hard};
 
 static s32 s_reason;
+static int s_quickmatch;
+
+int Menu_IsQuickmatchMatch(void) {
+    return s_quickmatch;
+}
 
 s32 Frontend_GetMatchEndReason(void) {
     return s_reason;
@@ -131,6 +136,11 @@ static void quickmatch(void) {
     bot(6, "Raptor", EASY, 7);
     bot(5, "Bastille", MEDIUM, 9);
     G_ResultsSnapshot(&view);
+    Test_Check(view.quick == 0, "a match set up by hand is no Quickmatch");
+    s_quickmatch = 1;
+    G_ResultsSnapshot(&view);
+    s_quickmatch = 0;
+    Test_Check(view.quick == 1, "a match of Quickmatch says so");
 
     order(&view, (const char *const[]){"MANTID", "BASTILLE", "PLAYER 1", "RAPTOR", nullptr});
     Test_Check(strcmp(view.level, "Bomb Shelter") == 0 && view.goal == RESULTS_GOAL_DEATHMATCH, "the level and the goal");

@@ -542,7 +542,12 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
 
 void ContPad_InitControllerInput(void *input, void *attributes) {
     ContPad_ClearControllerInput(input);
-    ((Shared_Input *)input)->shadow = attributes;
+    ((Shared_Input *)input)->controller = attributes;
+}
+
+/** Tells the pad behind a player's input where the player stands, for the rumble of effects around it. */
+void ContPad_PlaceController(void *input, CVector3 position) {
+    ((Shared_Input *)input)->controller->position = position;
 }
 
 /* 802631D0_2.CPP */

@@ -32,11 +32,9 @@ void Control_UpdateControllerRumble(ControllerProfile *profile) {
         profile->pakAmount = 0.0f;
         Rumble_FreeAllPoolNodes(&profile->effectPool);
     } else {
-        CVector3 at;
         CVector3 origin = {0.0f, 0.0f, 0.0f};
-        __builtin_memcpy(&at, &profile->connectResetWord1, sizeof(at));
         Rumble_RecycleFinishedEffectNodes(&profile->effectPool);
-        profile->pakAmount = Rumble_GetSpatialEffectLevel(&g_controllerRumblePool, at)
+        profile->pakAmount = Rumble_GetSpatialEffectLevel(&g_controllerRumblePool, profile->position)
                            + Rumble_GetSpatialEffectLevel(&profile->effectPool, origin);
     }
     f32 level = 0.0f;

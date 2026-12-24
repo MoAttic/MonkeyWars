@@ -66,9 +66,7 @@ s32 Ovlgame_ResetControllerProfile(ControllerProfile *profile, s32 port) {
     profile->pakActive = 0;
     profile->mode = 0;
     profile->reset = 0;
-    profile->connectResetWord1 = 0;
-    profile->connectResetWord2 = 0;
-    profile->connectResetWord3 = 0;
+    profile->position = (CVector3){0.0f, 0.0f, 0.0f};
     profile->stickX = 0;
     profile->stickY = 0;
     profile->previousStickX = 0;

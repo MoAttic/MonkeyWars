@@ -5,5 +5,6 @@
 #include "FX/CONTROLLER_INPUT.H"
 extern void ContPad_BuildControllerState(ControllerInput *input, struct SharedPlayer *player);
 extern void ContPad_InitControllerInput(void *input, void *attributes);
+extern void ContPad_PlaceController(void *input, CVector3 position);
 extern s32 ContPad_SwapButtonPairs(s32);
 #endif

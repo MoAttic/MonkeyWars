@@ -134,7 +134,7 @@ struct Shared_Input {
     s32 word4;
     s32 word8;
     s32 wordC;
-    struct CollisionResult *shadow;
+    struct ControllerProfile *controller;
     s32 word14;
     s32 word18;
     s32 word1C;

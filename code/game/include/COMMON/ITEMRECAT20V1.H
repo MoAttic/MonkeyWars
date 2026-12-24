@@ -1383,9 +1383,7 @@ struct ControllerProfile;
 struct ControllerProfile {
     s32 connected; /* 0x00 */
     s8 port; /* 0x04 */
-    s32 connectResetWord1; /* 0x08 */
-    s32 connectResetWord2; /* 0x0C */
-    s32 connectResetWord3; /* 0x10 */
+    CVector3 position; /* 0x08: where the player of this pad stands, for the rumble of effects around it */
     s32 inputPreviousButtons;
     s32 inputButtons; /* 0x18 */
     u32 inputPressedButtons; /* 0x1C */

@@ -714,6 +714,7 @@ const float g_playerBodyMovementConstantsUsRev1[2] = {
     0.25f, 1.3333334f,
 };
 #endif
+extern void ContPad_PlaceController(void *input, CVector3 position);
 void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
 {
   CVector3 prev;
@@ -1415,7 +1416,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     }
     player->glowDuration = left;
   }
-  (*(Shared_Input *)((SharedPlayer *)player)->tuning).shadow->origin = player->actor.position0;
+  ContPad_PlaceController(player->tuning, player->actor.position0);
 #line 1398
   if ((((SharedPlayer *)player)->computerControlled != 0) && (g_gameSettings.counters.transitionActive == 0))
   {

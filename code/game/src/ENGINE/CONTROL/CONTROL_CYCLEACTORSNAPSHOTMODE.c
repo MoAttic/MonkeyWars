@@ -79,58 +79,28 @@ void Control_SetControllerMode(s32 a) {
     }
 }
 
-void Control_SaveControllerSetup(void)
-{
-  s32 savedValueOffset;
-  s32 profileValue;
-  s32 profileIndex;
+/* The setup of every controller port is kept while the pause menu is open. */
+enum { CONTROL_PORTS = sizeof g_controllerProfiles / sizeof g_controllerProfiles[0] };
+_Static_assert(sizeof g_controllerSnapshotProfileValues / sizeof g_controllerSnapshotProfileValues[0] == CONTROL_PORTS,
+               "one saved mode for each controller port");
 
-  s32 profilesReset;
-  ControllerProfile *profileCursor;
-  profileIndex = 0;
-
-  do
-  {
-    profileValue = g_controllerProfiles[profileIndex].mode;
- do { savedValueOffset = profileIndex * 4; profileIndex += 1; *((s32 *) (((u8 *) g_controllerSnapshotProfileValues) + savedValueOffset)) = profileValue;  } while (0);
-  }
-  while (profileIndex < 4);
-  profilesReset = 0;
-  Rumble_FreeAllPoolNodes(&g_controllerRumblePool);
-  profileCursor = g_controllerProfiles;
-  do
-  {
-    Control_ResetControllerPak(profileCursor);
-    profilesReset += 1;
-    profileCursor += 1;
-  }
-  while (profilesReset < 4);
-  g_controllerSetupSaved = 1;
+/** Keeps the mode of every controller port, then resets the pads, which clears the modes. */
+void Control_SaveControllerSetup(void) {
+    for (s32 port = 0; port < CONTROL_PORTS; port++) {
+        g_controllerSnapshotProfileValues[port] = g_controllerProfiles[port].mode;
+    }
+    Rumble_FreeAllPoolNodes(&g_controllerRumblePool);
+    Control_ResetControllerProfiles();
+    g_controllerSetupSaved = 1;
 }
 
+/** Resets the pads and gives every controller port the mode Control_SaveControllerSetup kept for it. */
 void Control_RestoreControllerSetup(void) {
-    ControllerProfile *slot;
-    s32 i;
-    s32 j;
-
-    s32 savedProfileValue;
-
     if (g_controllerSetupSaved != 0) {
-        i = 0;
-        slot = g_controllerProfiles;
-        do {
-            Control_ResetControllerPak(slot);
-            i += 1;
-            slot += 1;
-        } while (i < 4);
-        j = 0;
-
-        do {
-            savedProfileValue = g_controllerSnapshotProfileValues[j];
-            j += 1;
-            g_controllerProfiles[j].mode = savedProfileValue;
-
-        } while (j < 4);
+        Control_ResetControllerProfiles();
+        for (s32 port = 0; port < CONTROL_PORTS; port++) {
+            g_controllerProfiles[port].mode = g_controllerSnapshotProfileValues[port];
+        }
         Rumble_FreeAllPoolNodes(&g_controllerRumblePool);
         g_controllerSetupSaved = 0;
     }

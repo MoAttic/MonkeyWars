@@ -188,6 +188,48 @@ static void rebind_and_reset(void)
 }
 
 /**
+ * Stands in for the cheats, which these walks never open.
+ * @param index The cheat.
+ * @return Zero: off and open.
+ */
+static int no_cheat(int index)
+{
+    (void)index;
+    return 0;
+}
+
+/**
+ * Turns no cheat.
+ * @param index The cheat.
+ * @param on The value.
+ */
+static void no_cheat_set(int index, int on)
+{
+    (void)index;
+    (void)on;
+}
+
+/**
+ * Names no monitor and no playback device.
+ * @param out The outputs, zeroed by the caller.
+ */
+static void no_outputs(OptOutputs *out)
+{
+    (void)out;
+}
+
+/**
+ * Gives no credits.
+ * @param index The line.
+ * @return Null, the end of the credits.
+ */
+static const char *no_credits(int index)
+{
+    (void)index;
+    return nullptr;
+}
+
+/**
  * Runs both walks.
  * @return Zero when every check held.
  */
@@ -198,7 +240,13 @@ int main(void)
     const MoTechPluginInfo info = IN_Plugin();
     TEST_CHECK(info.kind == MOTECH_PLUGIN_INPUT && motech_engine_register_plugin(engine, &info) == MOTECH_OK);
     (void)InTest_Frame();
-    const OptBinding binding = {.cvars = motech_engine_cvars(engine), .config = motech_engine_config(engine)};
+    const OptBinding binding = {.cvars = motech_engine_cvars(engine),
+                                .config = motech_engine_config(engine),
+                                .cheat_is_on = no_cheat,
+                                .cheat_set = no_cheat_set,
+                                .cheat_is_locked = no_cheat,
+                                .outputs = no_outputs,
+                                .credits_line = no_credits};
     TEST_CHECK(Options_Bind(&binding) == MOTECH_OK);
     UI_ScreensRegisterAll();
 

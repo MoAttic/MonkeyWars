@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The real match clock and the real Frag Tag and flag icons draw with the constants the game ships. The draws are recorded in
- * place of the renderer. The clock stands where v1.0.40 puts it, reads the round time as minutes and seconds, steps once a
+ * place of the renderer. The clock stands at its native place, reads the round time as minutes and seconds, steps once a
  * second, blinks in the last half minute and shows at the HUD fade of the options. */
 #include <math.h>
 #include <stdio.h>
@@ -105,7 +105,7 @@ static bool draw_clock(float seconds) {
     return s_number_count == 2;
 }
 
-/** The clock of one full view against the pixels of a v1.0.40 frame of 1080 lines, the same on either reference grid. */
+/** The clock of one full view against the pixels of a native frame of 1080 lines, the same on either reference grid. */
 static void check_place(const SplitGrid *grid, const SplitFrame *frame) {
     set_screen(&split_combos[0], grid, frame);
     Test_Check(draw_clock(296.5f), "a timed match draws its clock");

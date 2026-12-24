@@ -16,7 +16,7 @@ struct Profile g_localPlayerProfiles[SEATS];
 
 char *Match_UpdateRankText(s32 index);
 
-/** A title of v1.0.40 and the fewest achievements that earn it. */
+/** A rank title of the game and the fewest achievements that earn it. */
 typedef struct {
     const char *title;
     int achievements;
@@ -37,7 +37,7 @@ static void set_flag(struct Profile *profile, unsigned bit)
 static void check_table(void)
 {
     for (int rank = 0; rank < PROFILE_RANK_COUNT; ++rank) {
-        Test_Check(strcmp(g_profileRankTitles[rank], steps[rank].title) == 0, "every entry has its v1.0.40 title");
+        Test_Check(strcmp(g_profileRankTitles[rank], steps[rank].title) == 0, "every entry has its original title");
     }
 }
 

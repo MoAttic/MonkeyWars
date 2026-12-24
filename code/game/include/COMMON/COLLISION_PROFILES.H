@@ -3,12 +3,12 @@
 #include "COMMON/CCOLLISIONINFO2_T.H"
 
 /* The collision responses the player states, the triggered actors, the turrets and the breakables move with, in the
- * order v1.0.40 stores them. CCollision_Initialize fills each one from its row of g_collisionSetupTable. */
+ * order the game stores them. CCollision_Initialize fills each one from its row of g_collisionSetupTable. */
 enum CollisionProfile {
     COLLISION_PROFILE_FLOATING,
     COLLISION_PROFILE_WEAPON_LOCKED,
     COLLISION_PROFILE_TRIGGERED_MOTION,
-    /* No state, action or effect table of v1.0.40 names the UNREAD profiles. Its setup table fills them all the same. */
+    /* No state, action or effect table of the game names the UNREAD profiles. The setup table fills them all the same. */
     COLLISION_PROFILE_UNREAD_ONE,
     COLLISION_PROFILE_UNREAD_TWO,
     COLLISION_PROFILE_UNREAD_THREE,

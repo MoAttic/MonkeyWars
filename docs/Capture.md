@@ -49,7 +49,7 @@ sh tools/capture/capture.sh record 'weapon_m1_*'   # the 22 weapons at g_weaponM
 sh tools/capture/capture.sh verify                 # H.264, AAC, faststart and still sizes, with a manifest
 ```
 
-`g_weaponModels` has the numbers of v1.0.40, so a scene pairs with the reference scene of the same value:
+`g_weaponModels` picks the weapon detail, so a scene pairs with the reference scene of the same value:
 
 - 0 (high) always shows the detailed models.
 - 1 (original) shows the detailed models with one camera only, as on the cartridge.

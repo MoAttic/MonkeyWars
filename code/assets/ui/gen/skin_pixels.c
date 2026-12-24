@@ -118,7 +118,7 @@ static Texel frame_texel(const FrameStyle *s, int x, int y, int w, int h)
     return solid(ramp_at(k_edge_ramp, 7, along(m - 2, E - 4), x, y), 255);
 }
 
-/* Translucent dark-to-amber CRT scanline glass panel with a soft right/bottom drop shadow, matching v1.0.40. */
+/* Translucent dark-to-amber CRT scanline glass panel with a soft right/bottom drop shadow. */
 static Texel panel_texel(int x, int y, int w, int h)
 {
     enum { SHADOW = 5, OFFSET = 4, PANEL_BAND = 3, PANEL_RIM = 2, PANEL_TOP_LIT = 8, PANEL_FOOT = 3, PANEL_SIDE = 3 };
@@ -372,7 +372,7 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
                 t = bar_texel(&k_bar[skin], x, y, spec->width, spec->height);
                 break;
             case MWUI_SKIN_PAUSE_BACKING:
-                /* The archive's backing gradient under the panel alpha of 127 of 255, as v1.0.40 draws it: black,
+                /* The archive's backing gradient under the panel alpha of 127 of 255: black,
                  * alpha 0x38 on the top texel and 0x49 on the bottom one. */
                 t = solid(0x000000u, y == 0 ? 0x38 : 0x49);
                 break;

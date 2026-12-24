@@ -83,7 +83,7 @@ int main(void) {
     check(two[0] == 0 && two[1] == 0 && two[2] == 0 && two[3] == 0x38, "the top texel is black at alpha 0x38");
     check(two[4] == 0 && two[5] == 0 && two[6] == 0 && two[7] == 0x49, "the bottom texel is black at alpha 0x49");
 
-    /* The tint and the backing over a grey 100 match, as measured on v1.0.40: 61 outside the box, 48 at the top of the
+    /* The tint and the backing over a grey 100 match, as measured on a native frame: 61 outside the box, 48 at the top of the
      * box and 44 at its bottom. */
     const uint32_t tint = theme->color[MWUI_COLOR_PAUSE_TINT];
     check((tint >> 24) == 0x63u && (tint & 0xFFFFFFu) == 0, "the tint is black at alpha 0x63");

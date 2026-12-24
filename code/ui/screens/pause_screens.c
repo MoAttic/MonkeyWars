@@ -28,7 +28,7 @@ typedef struct PauseTree {
 } PauseTree;
 
 /** The width of a pause row in design units. With the pad of the backing the panel is 120 units wide, which is the 540
- * pixels it measures on v1.0.40 at 1920 by 1080, with the rows at the pitch of every other menu. */
+ * pixels it measures on a native frame at 1920 by 1080, with the rows at the pitch of every other menu. */
 #define PAUSE_ROW_W 102.0f
 
 static PauseTree s_root, s_compact, s_match, s_rules, s_start, s_quit, s_skip;
@@ -36,9 +36,9 @@ static PauseTree s_root, s_compact, s_match, s_rules, s_start, s_quit, s_skip;
 /** The lines of the Rumble Pak notice above its prompt. */
 enum { PAUSE_NOTICE_LINES = 5 };
 
-/** The box of the Rumble Pak notice in design units, measured on v1.0.40 at 1920 by 1080, where its glass is 847 by 656
- * pixels: the width that holds the longest line at the menu's font scale (157 archive pixels, 176.9 units), the pad beside
- * it and the blank room above the prompt. */
+/** The box of the Rumble Pak notice in design units, measured on a native frame at 1920 by 1080, where its glass is 847
+ * by 656 pixels: the width that holds the longest line at the menu's font scale (157 archive pixels, 176.9 units), the pad
+ * beside it and the blank room above the prompt. */
 #define PAUSE_NOTICE_ROW_W 177.7f
 #define PAUSE_NOTICE_PAD_X 2.5f
 #define PAUSE_NOTICE_BLANK_H 24.75f
@@ -54,7 +54,7 @@ typedef struct PauseWord {
 } PauseWord;
 
 static const PauseWord k_words[] = {
-    /* The rows of the pause root are the words v1.0.40 shows there. The cartridge strings are longer, so these are
+    /* The rows of the pause root are the native menu's own words. The cartridge strings are longer, so these are
      * port words. */
     {"pause.resume", 0, "RESUME"},
     {"pause.options", 0, "OPTIONS"},
@@ -191,7 +191,7 @@ static const MwuiNode *pause_build_root(void *state, int *focus_id) {
 static const MwuiNode *pause_build_confirm(PauseTree *tree, const char *title, int *focus_id) {
     G_PauseSnapshot(&tree->view);
     tree->rows[0] = pause_node(MWUI_LABEL, 0, title, nullptr);
-    /* NO above YES as v1.0.40 lists them, so one step down then accept confirms. */
+    /* NO stands above YES, so one step down then accept confirms. */
     tree->rows[1] = pause_node(MWUI_BUTTON, PAUSE_ROW_NO, "confirm.no", nullptr);
     tree->rows[2] = pause_node(MWUI_BUTTON, PAUSE_ROW_YES, "confirm.yes", nullptr);
     *focus_id = PAUSE_ROW_NO;

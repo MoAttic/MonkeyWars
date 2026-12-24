@@ -415,13 +415,13 @@ static void check_rumble_notice(const MwuiTheme *theme)
                        "the cap has the opacity of the words and its own colors");
         }
     }
-    /* The glass of the box is the one v1.0.40 draws at 1920 by 1080, x 534 to 1381 and y 209 to 865. The skin's soft shadow
+    /* The glass of the box is the one of a native frame at 1920 by 1080, x 534 to 1381 and y 209 to 865. The skin's soft shadow
      * takes the last 5 texels right and below. */
     (void)draw_alone(PAUSE_SCREEN_START);
     const float shadow = 5.0f * mwui_skin_texel(mwui_theme_skin(theme, MWUI_SKIN_PANEL)) * 1080.0f / theme->design_h;
     Test_Check(fabsf(rec.seen.panel_x0 - 534.0f) <= 5.0f && fabsf(rec.seen.panel_x1 - shadow - 1381.0f) <= 5.0f &&
                    fabsf(rec.seen.panel_y0 - 209.0f) <= 5.0f && fabsf(rec.seen.panel_y1 - shadow - 865.0f) <= 5.0f,
-               "the notice box has the v1.0.40 place and size");
+               "the notice box has the native place and size");
     /* A rebind shows at the next draw, and with no key bound the line is plain words. */
     bind_confirm("f5");
     draw_frame();
@@ -607,10 +607,10 @@ int main(void)
     }
     UI_SceneSetWorld(true);
 
-    /* (d) the four row pause bay is the box v1.0.40 draws at 1920 by 1080: 540 by 345 pixels in the middle of the picture. */
+    /* (d) the four row pause bay is the box of a native frame at 1920 by 1080: 540 by 345 pixels in the middle of the picture. */
     s_skip_row = PAUSE_SKIP_SHUFFLE;
     (void)draw_alone(PAUSE_SCREEN_ROOT);
-    Test_Check(fabsf(rec.backing.w - 540.0f) <= 2.0f && fabsf(rec.backing.h - 345.0f) <= 2.0f, "the pause box has the v1.0.40 size");
+    Test_Check(fabsf(rec.backing.w - 540.0f) <= 2.0f && fabsf(rec.backing.h - 345.0f) <= 2.0f, "the pause box has the native size");
     Test_Check(fabsf(rec.backing.x + rec.backing.w * 0.5f - 960.0f) <= 1.0f &&
                    fabsf(rec.backing.y + rec.backing.h * 0.5f - 540.0f) <= 1.0f,
                "the pause box sits in the middle");

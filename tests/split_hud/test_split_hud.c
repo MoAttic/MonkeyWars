@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The layout of the match HUD in all six split screen combos, on a 16:9 and a 4:3 frame and on both reference grids: the
- * kill counter keeps the right margin of v1.0.40, the kill names end beside it, every sprite keeps its shape, a ring of
+ * kill counter keeps the native right margin, the kill names end beside it, every sprite keeps its shape, a ring of
  * sprites stays in the middle of its panel and no line of text leaves its panel. */
 #include "PORT/HUD_COUNTER.H"
 
@@ -13,7 +13,7 @@
 /** The kill counter as the cartridge authors it: its mover column and row, and the digits inside the counter. */
 static const float k_mover_x = -82.0f, k_mover_y = 16.0f, k_digits = 48.0f, k_digit_width = 13.0f;
 
-/** Pixels from the first kill digit to the right edge of each panel in a v1.0.40 frame of 1080 lines. The panels of a combo
+/** Pixels from the first kill digit to the right edge of each panel in a native frame of 1080 lines. The panels of a combo
  * whose counter passes column 200 of the grid hold it 12 columns further in. */
 static const float k_margin[SPLIT_COMBO_COUNT][SPLIT_COMBO_MAX_VIEWS] = {
     {138.0f}, {51.0f, 87.0f}, {86.6f, 86.6f}, {50.6f, 86.6f, 86.6f}, {50.6f, 86.6f, 50.6f}, {50.6f, 86.6f, 50.6f, 86.6f},
@@ -41,7 +41,7 @@ static void check_panel(size_t c, const SplitFrame *frame, int index, const HudC
     /* The kill counter. */
     const HudScorePlace score = Hud_ScorePlace(view, k_mover_x, k_mover_y);
     const float digits = score.x + k_digits * score.across;
-    expect(near_to((right - digits) * px, k_margin[c][index], 1.0f), "the kills keep the v1.0.40 right margin", combo, frame,
+    expect(near_to((right - digits) * px, k_margin[c][index], 1.0f), "the kills keep the native right margin", combo, frame,
            index);
     expect(score.x > view->left && digits + 2.0f * k_digit_width * score.across <= right, "two kill digits stay in the panel",
            combo, frame, index);

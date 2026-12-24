@@ -50,7 +50,7 @@ int main(void)
         }
         ++rows;
     }
-    Test_Check(rows == ROWS, "the table has the 35 rows of v1.0.40");
+    Test_Check(rows == ROWS, "the table has the 35 rows of the game");
     for (int i = 0; i < COLLISION_PROFILE_COUNT; ++i) {
         Test_Check(filled[i], "every profile has a row");
     }

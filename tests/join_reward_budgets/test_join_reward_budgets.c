@@ -40,7 +40,7 @@ static void check_table(void)
         Test_Check(Join_GetJoinRankThreshold(0, level) == 0, "no seat has no threshold");
         for (s32 seats = 1; seats <= 5; ++seats) {
             Test_Check(g_rewardScoreBudgets[level][seats - 1] == budgets[level][seats - 1],
-                       "every budget has its v1.0.40 value");
+                       "every budget has its original value");
             Test_Check(Join_GetJoinRankThreshold(seats, level) == budgets[level][seats - 1],
                        "a threshold is the budget of its level and seat count");
         }

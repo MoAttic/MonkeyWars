@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The options page tables (matching v1.0.40 hierarchy and tabs) and the builder and adjuster that serve them.
+ * @module The options page tables (the native hierarchy and tabs) and the builder and adjuster that serve them.
  */
 #include "ui/screens/options_rows.h"
 

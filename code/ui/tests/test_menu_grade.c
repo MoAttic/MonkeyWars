@@ -29,7 +29,7 @@ static float saturation(const uint8_t rgb[3]) {
 
 static void test_grade(void) {
     check(MENU_GRADE_SATURATION == 1300 && MENU_GRADE_CONTRAST == 1120 && MENU_GRADE_LIFT == 20,
-          "the grade is the v1.0.40 saturation, contrast and lift");
+          "the grade is the native saturation, contrast and lift");
     uint8_t black[3] = {0, 0, 0};
     menu_grade_rgb(black);
     check(black[0] == black[1] && black[1] == black[2], "black stays a grey");

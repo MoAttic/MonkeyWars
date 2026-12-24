@@ -97,7 +97,7 @@ static const MwuiNode *legal_notice(void *state, int *focus_id) {
 }
 
 /*
- * Title layout weights matching v1.0.40 kTitleLayout (logo height ~0.38 with centre 0.435, prompt centre 0.855),
+ * Title layout weights of the native title page (logo height ~0.38 with centre 0.435, prompt centre 0.855),
  * compensating for the theme row_h (15) and gap (2) inside VBOX on the 240-row design grid.
  * Menu pixels display kTitlePixelAspect times as wide as tall (284x222 frame shown at 4:3).
  */

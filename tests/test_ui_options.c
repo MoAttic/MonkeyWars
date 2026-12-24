@@ -101,7 +101,7 @@ int main(void) {
     }
     Test_Check(Options_PageFind(1) == nullptr, "a screen that is not an options page has no table");
 
-    /* Options root has no header and matches the v1.0.40 rows plus EXPANSIONS. */
+    /* Options root has no header and has the native rows plus EXPANSIONS. */
     const OptPage *opt_root = Options_PageFind(20001);
     const MwuiNode *opt_tree = Options_PageBuild(opt_root, &focus);
     Test_Check(opt_tree->child_count == 7, "options root has no header and seven rows");
@@ -116,7 +116,7 @@ int main(void) {
     const OptPage *video = Options_PageFind(20002);
     Test_Check(video->tab_count == 3 && !strcmp(video->tabs[0], "DISPLAY") &&
                    !strcmp(video->tabs[1], "GRAPHICS") && !strcmp(video->tabs[2], "INTERFACE"),
-               "video options uses the three v1.0.40 tabs");
+               "video options uses the three native tabs");
     Test_Check(!row_named(20002, "FRAME INTERPOLATION", &id) && !row_named(20002, "FRAME INTERPOLATION:", &id),
                "frame interpolation is removed from video options");
     const MwuiNode *vid_tree = Options_PageBuild(video, &focus);
@@ -214,7 +214,7 @@ int main(void) {
     const OptPage *game = Options_PageFind(20005);
     Test_Check(game->tab_count == 3 && !strcmp(game->tabs[0], "MATCH") &&
                    !strcmp(game->tabs[1], "GENERAL") && !strcmp(game->tabs[2], "N64"),
-               "game options uses the three v1.0.40 tabs");
+               "game options uses the three native tabs");
 
     /* Sound Options links to Audio Output (20034). */
     row_named(20028, "AUDIO OUTPUT >", &id);

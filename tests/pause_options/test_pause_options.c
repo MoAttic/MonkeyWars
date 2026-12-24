@@ -268,7 +268,7 @@ static int solve_panel(int owner, unsigned width, unsigned height, MwuiBox *boxe
 }
 
 /**
- * The place and the backing at the sizes of the matrix: the panel sits in the middle of the window as on v1.0.40, the backing
+ * The place and the backing at the sizes of the matrix: the panel sits in the middle of the window, the backing
  * is the rows box plus 9.0 by 5.4 design units, a row has the height of every other menu row and the whole thing stays inside
  * the window, at every size including 20000x10984, 1337x777 and 419x1999.
  */
@@ -560,7 +560,7 @@ static void pause_theme(void) {
     MwuiTheme theme = *mwui_theme_shared();
     char report[256];
     Test_Check(mwui_theme_audit(&theme, report, sizeof report) == 0, report);
-    Test_Check(theme.color[MWUI_COLOR_PAUSE_TINT] == 0x63000000u, "the tint is black at the measured v1.0.40 alpha");
+    Test_Check(theme.color[MWUI_COLOR_PAUSE_TINT] == 0x63000000u, "the tint is black at the measured native alpha");
     Test_Check(theme.color[MWUI_COLOR_PAUSE_FOCUS] == 0x15FFFFFFu, "the focus bar is white at alpha 0x15");
     const MwuiSkinSpec *backing = mwui_theme_skin(&theme, MWUI_SKIN_PAUSE_BACKING);
     Test_Check(backing && backing->width == 1 && backing->height == 2, "the backing skin is one texel by two");

@@ -29,7 +29,7 @@ enum { MWUI_OPEN_TICKS = 7, MWUI_CLOSE_TICKS = 7 };
 /* The cue of a list cursor move (SmpButton_SelectNextListEntry) and of a screen leaving the stack (SmpButton focus tick). */
 enum { MWUI_SOUND_MOVE = 3713, MWUI_SOUND_LEAVE = 3700 };
 
-/* Built frames a screen change holds between the end of the close and the start of the open. Measured on the v1.0.40 clip:
+/* Built frames a screen change holds between the end of the close and the start of the open. Measured on a native clip:
  * frames 1597 to 1604 are 8 presented frames with no panel at 60 Hz, which is this hold and the last frame of the close. */
 enum { MWUI_SWITCH_HOLD_TICKS = 3 };
 

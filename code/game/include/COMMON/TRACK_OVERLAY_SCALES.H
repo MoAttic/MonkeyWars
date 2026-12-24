@@ -1,7 +1,7 @@
 #ifndef COMMON_TRACK_OVERLAY_SCALES_H
 #define COMMON_TRACK_OVERLAY_SCALES_H
 
-/* The values Track_DrawTrackOverlay turns the colour and the opacity of a track into bytes with, in the order v1.0.40
+/* The values Track_DrawTrackOverlay turns the colour and the opacity of a track into bytes with, in the order the game
  * stores them. Each scale is followed by the limit of its conversion to an unsigned integer, 2^31. */
 enum TrackOverlayScale {
     TRACK_OVERLAY_FULL_FADE,

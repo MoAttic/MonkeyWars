@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Gobjinst_MoveActorWithContactCallback moves an actor with the collision response its state row names, and sends the link
- * triggers of the floors it leaves and enters only for an actor of definition kind 1, as v1.0.40 does. */
+ * triggers of the floors it leaves and enters only for an actor of definition kind 1. */
 #include "COMMON/CCOLLISIONINFO2_T.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"

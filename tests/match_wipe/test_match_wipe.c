@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * Accepting the match start notice. v1.0.40 sounds the menu whoosh, wipes the notice to black over thirteen built frames and
- * starts the match after the last one. 1.1 once started the match at once: the menu panel folded away in the open, the
- * picture cut to black part way through a fade and the whoosh never sounded.
+ * Accepting the match start notice sounds the menu whoosh, wipes the notice to black over thirteen built frames and
+ * starts the match after the last one. A match that starts at once is the defect this guards against: the menu panel folds
+ * away in the open, the picture cuts to black part way through a fade and the whoosh never sounds.
  */
 #include <stdarg.h>
 #include <stdio.h>

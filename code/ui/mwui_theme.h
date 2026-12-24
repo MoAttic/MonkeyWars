@@ -48,7 +48,7 @@ typedef enum {
     MWUI_COLOR_ROW,          /* the tint of a menu row's gold glyphs: white at the archive's idle row alpha */
     MWUI_COLOR_ROW_FOCUS,    /* the same glyphs under the focus: white at the archive's highlighted row alpha */
     MWUI_COLOR_ROW_DISABLED, /* the same glyphs of a row the screen greys: the idle alpha at half */
-    MWUI_COLOR_PAUSE_TINT,     /* black over the whole target of a pause screen, at the measured v1.0.40 alpha */
+    MWUI_COLOR_PAUSE_TINT,     /* black over the whole target of a pause screen, at the measured native alpha */
     MWUI_COLOR_PAUSE_TEXT,     /* the tint of a pause row, white: the gold is in the archive glyphs */
     MWUI_COLOR_PAUSE_TEXT_DISABLED, /* the tint 0xE8DABC at alpha 160 of a pause row the game switched off */
     MWUI_COLOR_PAUSE_FOCUS,    /* the faint white bar under the focused pause row */

@@ -6,7 +6,7 @@
  * bots included, best first: the character portrait, the name over the rank or difficulty, FRAGS, DEATHS and two columns the
  * goal of the match picks, HIT% and TAGS in a Quickmatch. After a match that gave a medal one more column shows the new
  * medals of each player, up to two. The Controller Pak row exists only on the trial path. CONTINUE opens another match after
- * a Quickmatch, so that page alone has QUIT GAME under it, as v1.0.40 does. Opening the page plays the image 103 sweep first:
+ * a Quickmatch, so that page alone has QUIT GAME under it. Opening the page plays the image 103 sweep first:
  * one node a tick, twelve black pictures and a solid black fill.
  * The model preview transform {0.3, 0.009, 3.0, -5.0, -100, -30} and the fill {150, 255} belong to the game side render.
  * No pixel size, inset or design size is written here: the scene supplies the design size and the solved boxes place

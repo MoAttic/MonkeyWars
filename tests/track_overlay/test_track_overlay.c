@@ -82,7 +82,7 @@ static void check_table(void)
     static const float expected[] = {1.0f, 255.0f, 0x1p31f, 255.0f, 0x1p31f, 255.0f, 0x1p31f, 255.0f, 0x1p31f};
 
     for (size_t i = 0; i < sizeof expected / sizeof expected[0]; ++i) {
-        Test_Check(g_trackOverlayAlphaAndColorScales[i] == expected[i], "every entry has its v1.0.40 value");
+        Test_Check(g_trackOverlayAlphaAndColorScales[i] == expected[i], "every entry has its original value");
     }
 }
 

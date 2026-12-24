@@ -11,7 +11,7 @@
 #include "audio/s_out_sdl.h"
 #include "motech/status.h"
 
-/* The mixer runs at the cartridge synth's own rate, as v1.0.40 does, and the SDL stream resamples to the device. Each
+/* The mixer runs at the cartridge synth's own rate, and the SDL stream resamples to the device. Each
  * cartridge sample then plays one frame for one frame at its recorded pitch, with no image of it above its own band. */
 constexpr uint32_t OUTPUT_RATE = 22050;
 constexpr size_t CACHE_MAX = 256;

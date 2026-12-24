@@ -34,7 +34,7 @@ die() { echo "capture: $*" >&2; exit 2; }
 # One row a scene: NAME KIND ARGUMENTS
 #   demo BOTS CAMERAS ARENA LAYOUT2 LAYOUT3     an all bot match
 #   weapon ID MODELS                            four bots that hold one weapon, one camera, g_weaponModels MODELS
-#                                               (0 high, 1 original, 2 low, numbered as in v1.0.40)
+#                                               (0 high, 1 original, 2 low)
 #   flyover ARENA                               the camera flight before a match
 #   menu STEP...                                KEY pressed, =STILL taken, @SECONDS waited
 scenes() {

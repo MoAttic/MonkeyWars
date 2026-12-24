@@ -18,7 +18,6 @@ constexpr uint32_t CROSSFEED_PER_SECOND = 3000; /* the head's path to the far ea
 constexpr float CROSSFEED_KEEP = 0.65f;     /* what the far ear's low pass keeps of itself each 48000 Hz sample */
 
 struct S_OutSdl {
-    SDL_AudioDeviceID id;
     SDL_AudioStream *stream;
     S_OutPullFn pull;
     void *context;
@@ -230,13 +229,14 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
         goto failed;
     }
     const SDL_AudioSpec layout = {.format = SDL_AUDIO_S16, .channels = config->channels, .freq = (int)sample_rate};
-    device->id = SDL_OpenAudioDevice(wanted, config->channels ? &layout : nullptr);
-    if (!device->id) {
-        note_error("SDL_OpenAudioDevice");
+    device->stream = SDL_OpenAudioDeviceStream(wanted, config->channels ? &layout : nullptr, nullptr, nullptr);
+    if (!device->stream) {
+        note_error("SDL_OpenAudioDeviceStream");
         goto failed;
     }
+    const SDL_AudioDeviceID id = SDL_GetAudioStreamDevice(device->stream);
     SDL_AudioSpec actual;
-    if (!SDL_GetAudioDeviceFormat(device->id, &actual, nullptr)) {
+    if (!SDL_GetAudioDeviceFormat(id, &actual, nullptr)) {
         note_error("SDL_GetAudioDeviceFormat");
         goto failed;
     }
@@ -258,21 +258,16 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
     }
     device->src_channels = config->spatial == S_OUT_SPATIAL_SURROUND ? actual.channels : 2;
     const SDL_AudioSpec source = {.format = SDL_AUDIO_S16, .channels = device->src_channels, .freq = (int)sample_rate};
-    device->stream = SDL_CreateAudioStream(&source, nullptr);
-    if (!device->stream) {
-        note_error("SDL_CreateAudioStream");
+    if (!SDL_SetAudioStreamFormat(device->stream, &source, nullptr)) {
+        note_error("SDL_SetAudioStreamFormat");
         goto failed;
     }
     if (!SDL_SetAudioStreamGetCallback(device->stream, pull_audio, device)) {
         note_error("SDL_SetAudioStreamGetCallback");
         goto failed;
     }
-    if (!SDL_BindAudioStream(device->id, device->stream)) {
-        note_error("SDL_BindAudioStream");
-        goto failed;
-    }
-    if (!SDL_ResumeAudioDevice(device->id)) {
-        note_error("SDL_ResumeAudioDevice");
+    if (!SDL_ResumeAudioStreamDevice(device->stream)) {
+        note_error("SDL_ResumeAudioStreamDevice");
         goto failed;
     }
     *out = device;
@@ -280,8 +275,6 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
 failed:
     if (device->stream)
         SDL_DestroyAudioStream(device->stream);
-    if (device->id)
-        SDL_CloseAudioDevice(device->id);
     free(device);
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
     return MOTECH_ERR_IO;
@@ -297,7 +290,6 @@ void S_OutSdlClose(S_OutSdl *device)
     if (!device)
         return;
     SDL_DestroyAudioStream(device->stream);
-    SDL_CloseAudioDevice(device->id);
     free(device);
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
 }

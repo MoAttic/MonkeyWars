@@ -6,9 +6,13 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "FRONTEND/JOIN_GETJOINREQUESTRANK.H"
 #include "FRONTEND/JOIN_RANDOMIZEJOINREQUESTENTRIES.H"
+#include "COMMON/PARTICLE_LIGHTING.H"
 #include "test_check.h"
 
 #include <string.h>
+
+/* The display lists beside the shipped constants point at this light. Nothing here draws them. */
+Shared_ParticleLighting g_playerModelLighting[1];
 
 enum { LEVELS = 5, SEATS = 3, TIER_ROWS = 17, ROUNDS = 64, STUCK_DRAWS = 10001 };
 

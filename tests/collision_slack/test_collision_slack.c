@@ -4,10 +4,14 @@
  * run over the table the game ships, so a sanitizer build reports a table that is too short. */
 #include "COMMON/MOTION_STEP.H"
 #include "COMMON/OUTPUT.H"
+#include "COMMON/PARTICLE_LIGHTING.H"
 #include "test_check.h"
 
 #include <math.h>
 #include <string.h>
+
+/* The display lists beside the shipped constants point at this light. Nothing here draws them. */
+Shared_ParticleLighting g_playerModelLighting[1];
 
 #define LENGTH 100.0f
 #define RADIUS 10.0f

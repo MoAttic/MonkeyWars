@@ -210,11 +210,13 @@ void G_MenuClosed(int owner)
 }
 
 static int s_skip_row = PAUSE_SKIP_HIDDEN;
+static int s_notice = PAUSE_NOTICE_BOX;
 
 void G_PauseSnapshot(PauseView *view)
 {
     memset(view, 0, sizeof *view);
     view->skip_row = s_skip_row;
+    view->notice = s_notice;
 }
 
 static MoTechRendererApi g_api;

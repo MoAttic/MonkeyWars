@@ -21,6 +21,7 @@
 #include "renderer/r_model.h"
 #include "ui/preview_fit.h"
 #include "ui/screens/match_ids.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
 
@@ -134,12 +135,20 @@ static void draw_loadout_items(void) {
 }
 
 /**
- * Tells whether a screen is a page of the match setup that no results cover.
+ * Tells whether a screen is a page of the match setup.
  * @param owner The screen.
  * @return True for the arena page and the match options.
  */
 static bool setup_page(int owner) {
-    return (owner == MATCH_SCREEN_SCENARIO && !Match_ResultsOverlayActive()) || owner == MATCH_SCREEN_OPTIONS;
+    return owner == MATCH_SCREEN_SCENARIO || owner == MATCH_SCREEN_OPTIONS;
+}
+
+/**
+ * Tells whether the match start notice of a trial is up. The one of a match set up by hand stands over a setup page.
+ * @return True while it is.
+ */
+static bool trial_notice(void) {
+    return UI_ScreenTop(UI_LAYER_NOTICE) == PAUSE_SCREEN_START && g_gameSettings.controllerMode != 0;
 }
 
 void Menu_DrawModels(void) {
@@ -204,8 +213,9 @@ void Menu_CloseArenaView(void) {
 void Menu_StepArenaView(void) {
     const MatchState *match = Match_StateGet();
     const int top = UI_ScreenTop(UI_LAYER_MENU);
+    const bool setup = setup_page(top);
 
-    if (!setup_page(top)) {
+    if (!setup && !trial_notice()) {
         /* The bot configuration page lies over the options and comes back to them. */
         if (top != UI_SELECT_OWNER_JOIN) {
             Menu_CloseArenaView();
@@ -216,9 +226,12 @@ void Menu_StepArenaView(void) {
         open_view();
     }
     (void)Model_SetPreviewModel(&s_bay_head, HEAD_MODEL + match->category);
-    const int level = match->selection == 0 ? -1
-                                            : ScenarioSetup_ResolveArenaFromSelection(
-                                                  ScenarioSetup_CategoryToList(match->category), match->selection);
+    int level = g_selectedLevelId; /* the arena of the trial */
+    if (setup) {
+        level = match->selection == 0 ? -1
+                                      : ScenarioSetup_ResolveArenaFromSelection(ScenarioSetup_CategoryToList(match->category),
+                                                                                match->selection);
+    }
     if (level != s_view_level) {
         s_view_level = level;
         s_view_rest = 0;

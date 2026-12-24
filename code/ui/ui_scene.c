@@ -1887,6 +1887,21 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
 }
 
 /**
+ * Tells whether a tree holds a window on the 3D under the menus.
+ * @return true for a tree with a window viewport
+ * @param node the root of the tree
+ */
+static bool has_window(const MwuiNode *node)
+{
+    if (node->kind == MWUI_VIEWPORT && node->window)
+        return true;
+    for (int i = 0; i < node->child_count; ++i)
+        if (has_window(&node->children[i]))
+            return true;
+    return false;
+}
+
+/**
  * Draws every layer's scene from the HUD up through the renderer table, inside a begin_frame and end_frame the caller
  * owns. No scene draws nothing and is not an error.
  * @param assets the assets
@@ -1917,9 +1932,16 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
     pthread_mutex_unlock(&g_lock);
     /* The focus drawing pulses once a second between 0.7 and 1.0 of its opacity. */
     const uint8_t pulse = (uint8_t)lroundf(255.0f * (0.85f + 0.15f * sinf(6.2831853f * phase)));
+    /* A holding layer draws its backdrop with no panel, as the cartridge's screen holds between its close and open. */
+    bool shown[UI_LAYER_COUNT];
+    int first = 0; /* a scene with a window hides the scenes below it, or they would stand in the window */
     for (int l = 0; l < UI_LAYER_COUNT; ++l) {
-        /* A holding layer draws its backdrop with no panel, as the cartridge's screen holds between its close and open. */
-        if (!frame[l].have || (!mwui_transition_visible(&frame[l].tr) && !frame[l].holding))
+        shown[l] = frame[l].have && (mwui_transition_visible(&frame[l].tr) || frame[l].holding);
+        if (shown[l] && has_window(frame[l].scene.root))
+            first = l;
+    }
+    for (int l = first; l < UI_LAYER_COUNT; ++l) {
+        if (!shown[l])
             continue;
         const int status = emit_scene(assets, renderer, &frame[l], target_w, target_h, pulse, world_live);
         if (status != MOTECH_OK)

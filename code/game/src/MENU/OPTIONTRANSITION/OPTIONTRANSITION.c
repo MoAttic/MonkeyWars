@@ -1,7 +1,8 @@
 /**
  * @module The match start notice, screen 25, and the Quickmatch origin of a match.
  *
- * Every entry to the notice (Quickmatch, Trials and Multiplayer) shows the same UI_Scene tree. Accepting it sounds the
+ * Every entry to the notice (Quickmatch, Trials and Create Match) shows the same lines. Create Match and Trials show them in
+ * the steel console of the setup pages, with the arena of the match in the lower bay. Accepting the notice sounds the
  * menu whoosh and wipes the notice and all below it to black over thirteen built frames, as the cartridge's options image
  * transition does. The end of the wipe releases the setup scene, remembers whether Quickmatch built the match, and starts
  * the configured match. The screen stays black until the session leaves the mode of the menu, whose own fade in follows.
@@ -19,7 +20,9 @@
 #include "COMMON/GAME_SESSION.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_WHOOSH_SOUND.H"
+#include "MENU/MENU_MODELS.H"
 #include "motech/status.h"
+#include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_fade.h"
@@ -27,6 +30,7 @@
 
 extern void Stage_StartConfiguredMatch(void);
 extern void CL_QuickMatch_ClearIntroOverlay(void);
+extern void Setup_Release(void);
 
 /** Set while the notice opens a Quickmatch match, which builds its match from the main menu with no setup scene open. */
 static int s_quickmatch_start;
@@ -70,6 +74,13 @@ int Menu_ResolveMatchExitScreen(int screen) {
     return screen;
 }
 
+int G_PauseNoticeKind(void) {
+    if (s_quickmatch_start) {
+        return PAUSE_NOTICE_BOX;
+    }
+    return g_gameSettings.controllerMode == 0 && Match_StateGet()->selection == 0 ? PAUSE_NOTICE_GAUNTLET : PAUSE_NOTICE_ARENA;
+}
+
 /**
  * Opens the match start notice.
  * @return The status of UI_ScreenOpen.
@@ -104,12 +115,10 @@ static int pause_accept(void) {
 static int pause_start_match(void) {
     const int setup_open = !s_quickmatch_start;
 
-    if (g_gameSettings.controllerMode == 0 && setup_open) {
-        Cinema_ReleaseSequenceContext();
-    }
     if (setup_open) {
         CL_QuickMatch_ClearIntroOverlay();
-        Menu_ReleaseOptionsScene();
+        Menu_CloseArenaView();
+        Setup_Release();
     }
     s_quickmatch_origin = s_quickmatch_start;
     s_quickmatch_start = 0;

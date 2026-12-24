@@ -77,6 +77,13 @@ enum { PAUSE_GAMMA_MAX = 255, PAUSE_GAMMA_STEP = 17 };
 /** The most a numeric match row holds. */
 enum { PAUSE_MATCH_VALUE_MAX = 100 };
 
+/** What the match start notice stands in: a box on the rock for a Quickmatch, which has no setup page, or the steel console of
+ * the setup pages with the arena of the match or the glass of a Gauntlet in its lower bay. */
+enum { PAUSE_NOTICE_BOX = 0, PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET };
+
+/** The node id of the arena view of the match start notice. */
+enum { PAUSE_VIEW_NOTICE_ARENA = 181 };
+
 /** The cheats the rule page lists. */
 enum { PAUSE_CHEAT_COUNT = 4 };
 
@@ -93,7 +100,7 @@ typedef struct PauseView {
     int cheat_locked[PAUSE_CHEAT_COUNT];
     int cheat_need[PAUSE_CHEAT_COUNT];
     int cheat_total;
-    int quick;                           /* 1 while the notice opens a Quickmatch match */
+    int notice;                          /* PAUSE_NOTICE_* */
 } PauseView;
 
 /**
@@ -114,6 +121,12 @@ int G_PauseOpen(void);
  * @return MOTECH_OK or the status of UI_ScreenOpen.
  */
 int G_PauseOpenMatchStart(void);
+
+/**
+ * Tells what the match start notice stands in for the match it is about to start.
+ * @return PAUSE_NOTICE_BOX, PAUSE_NOTICE_ARENA or PAUSE_NOTICE_GAUNTLET.
+ */
+int G_PauseNoticeKind(void);
 
 /**
  * Steps the wipe an accepted notice runs, one of its thirteen frames a built frame, and starts the match when it ends.

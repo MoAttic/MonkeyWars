@@ -191,7 +191,7 @@ static int trials_catalog(int owner, const MwuiAction *action) {
     }
     /* The play mode stays: it picks the preset of the two player trial. */
     Random_SetSelectedStage(g_trialCatalogueStages[trial].first, g_trialCatalogueStages[trial].second);
-    return trials_go(owner, TRIALS_NEXT_MATCH_START);
+    return UI_ScreenOpen(TRIALS_NEXT_MATCH_START); /* over the map, so back from the notice is the map again */
 }
 
 /**

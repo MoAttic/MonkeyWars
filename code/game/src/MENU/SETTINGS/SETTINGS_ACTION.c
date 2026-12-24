@@ -211,7 +211,7 @@ void G_PauseSnapshot(PauseView *view) {
         view->cheat_locked[i] = Cheat_Locked(i);
         view->cheat_need[i] = Cheat_Need(i);
     }
-    view->quick = Menu_IsQuickmatchMatch();
+    view->notice = G_PauseNoticeKind();
 }
 
 /**

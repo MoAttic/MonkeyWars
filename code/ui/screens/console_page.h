@@ -2,7 +2,7 @@
 /**
  * @module The parts every console page of the cartridge shares, as nodes of an MWUI_PAGE.
  *
- * Every box is in cells of the menu grid, read from pages 7, 8 and 20 of the menu resource archive.
+ * Every box is in cells of the menu grid, read from pages 7, 8, 20 and 25 of the menu resource archive.
  */
 #ifndef UI_SCREENS_CONSOLE_PAGE_H
 #define UI_SCREENS_CONSOLE_PAGE_H
@@ -34,5 +34,16 @@
 #define PAGE_WORDS(key, bank_of_font, place, bx, by, bw, bh)                                                            \
     {.kind = MWUI_LABEL, .text_key = (key), .bare = 1, .thin = 1, .bank = (bank_of_font), .align = (place),             \
      .cells = {(bx), (by), (bw), (bh)}}
+
+/** The chrome of the match setup pages: the glass, the left console with its strap and the narrow bar. */
+#define PAGE_SETUP_CONSOLE(strap_key)                                                                                   \
+    PAGE_SCREEN_GLASS(90, 187), PAGE_BAY_GLASS(18, 15, 66, 80), PAGE_PICTURE(UI_ART_CONSOLE_LEFT, 2, 2, 100, 217),      \
+        PAGE_PICTURE(UI_ART_CONSOLE_BAR, 264, 5, 26, 209),                                                              \
+        PAGE_WORDS(strap_key, UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_LEFT, 17, 108, 33, 9)
+
+/** The lower bay of the left console, a window on the arena the game draws under the page. */
+#define PAGE_ARENA_BAY(view) {.kind = MWUI_VIEWPORT, .id = (view), .window = 1, .cells = {18, 128, 66, 79}}
+/** The lower bay for a Gauntlet, which has no one arena: glass the game draws the head of its category in front of. */
+#define PAGE_GAUNTLET_BAY PAGE_BAY_GLASS(18, 128, 66, 79)
 
 #endif

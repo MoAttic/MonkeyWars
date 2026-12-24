@@ -93,6 +93,10 @@ int Frontend_ShuffleQuickmatch(void) {
     return s_shuffle_answer;
 }
 
+int G_PauseNoticeKind(void) {
+    return PAUSE_NOTICE_BOX;
+}
+
 int Menu_IsQuickmatchMatch(void) {
     return s_quick;
 }

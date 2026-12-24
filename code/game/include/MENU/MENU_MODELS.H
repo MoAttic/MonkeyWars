@@ -24,8 +24,8 @@ void Menu_PlaceLoadoutItem(struct MenuModelItem *item, s32 player);
 void Menu_DrawModels(void);
 
 /**
- * Steps the live view of the arena once a built frame. It opens its scene when the arena page comes up, flies through an
- * arena once the cursor has rested on it, and releases the scene when the player leaves the setup pages.
+ * Steps the live view of the arena once a built frame. It opens its scene when the arena page or the match start notice of a
+ * trial comes up, flies through an arena once the cursor has rested on it, and releases the scene when the player leaves them.
  */
 void Menu_StepArenaView(void);
 

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_character_ready.c
- * @brief Create Match starts through the ready rows: left and right turn the character, accept turns the costume, the last
- * ready row opens the weapon loadout, and the last loadout opens the arena page that leads to the match. The match starts on
+ * @brief Create Match from the player count to the match start notice: every seat has its own cursor and confirm, the last
+ * confirm opens the weapon loadout, and the last loadout opens the arena page that leads to the match. The match starts on
  * the arena the page shows, and the Trials pages open the character page with rows that work.
  */
 #include <stdarg.h>
@@ -54,9 +54,7 @@ static int s_stack[STACK_DEPTH];
 static int s_depth;
 static int s_blocks;
 static int s_starts;
-static int s_views_closed;
-static int s_started_level;
-static int s_started_kind;
+static int s_seat;
 static int s_random;
 static int s_poses;
 static int s_posed;
@@ -236,11 +234,10 @@ uint8_t IN_PadPresence(void) {
     return 3;
 }
 
-void Stage_StartConfiguredMatch(void);
-void Stage_StartConfiguredMatch(void) {
+/** The match start notice, screen 25. */
+int G_PauseOpenMatchStart(void) {
     s_starts++;
-    s_started_level = g_selectedLevelId;
-    s_started_kind = g_currentResultMode.kind;
+    return MOTECH_OK;
 }
 
 void Frontend_StartQuickmatchPlayers(int humans);
@@ -265,11 +262,6 @@ void Match_ResultsOverlayEnd(void) {
 
 void Menu_PlaceLoadoutItem(struct MenuModelItem *item, s32 player) {
     Test_Check(item != nullptr && player >= 0 && player < UI_SELECT_PLAYERS, "each seat has its own item");
-}
-
-void Menu_CloseArenaView(void) {
-    Test_Check(s_starts == 0, "the arena view closes before the match starts");
-    s_views_closed++;
 }
 
 /* ---- the tests -------------------------------------------------------------------------------------------------- */
@@ -510,9 +502,10 @@ static void check_match_starts(void) {
                    UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
                "accept on a link leads to the match options");
     check_options();
-    Test_Check(s_starts == 0 && act(MWUI_ACT_ACTIVATE, MATCH_ROW_START, 0) == MOTECH_OK && s_starts == 1, "the match starts");
-    Test_Check(s_started_level == LEVEL_HOPELESS && s_started_kind == 2, "the match starts on the arena the page showed");
-    Test_Check(s_views_closed == 1, "the arena view is released before the match loads");
+    s_starts = 0;
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_START, 0) == MOTECH_OK && s_starts == 1 && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_OPTIONS,
+               "START GAME opens the match start notice over the options");
+    Test_Check(g_selectedLevelId == LEVEL_HOPELESS && g_currentResultMode.kind == 2, "the match is set to the arena the page showed");
     int bots = 0;
     for (int i = 0; i < 8; i++) {
         bots += seats[i].enabled && seats[i].locked;

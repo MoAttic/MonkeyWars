@@ -64,21 +64,13 @@ enum { CHAIN_COLUMN_LINKS = 10, CHAIN_LINKS_MAX = 16, LINK_PARTS = 4, HEAD_PARTS
 enum { CHAIN_ALPHA = 65, CHAIN_ALPHA_CHOSEN = 250 };
 
 /** The chrome of the arena and match options pages: the glass, the left console and the narrow bar. */
-static const MwuiNode match_console[] = {
-    PAGE_SCREEN_GLASS(90, 187),
-    PAGE_BAY_GLASS(18, 15, 66, 80),
-    PAGE_PICTURE(UI_ART_CONSOLE_LEFT, 2, 2, 100, 217),
-    PAGE_PICTURE(UI_ART_CONSOLE_BAR, 264, 5, 26, 209),
-    PAGE_WORDS("match.strap", UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_LEFT, 17, 108, 33, 9),
-};
+static const MwuiNode match_console[] = {PAGE_SETUP_CONSOLE("match.strap")};
 static const MwuiNode console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(match_console)};
 
 /* The lower bay is a window on the arena, or for a Gauntlet, which has no one arena, glass with the head of its category in
  * front of it. The game draws both. */
-static const MwuiNode bay_arena[] = {
-    {.kind = MWUI_VIEWPORT, .id = MATCH_VIEW_ARENA, .window = 1, .cells = {18, 128, 66, 79}},
-};
-static const MwuiNode bay_gauntlet[] = {PAGE_BAY_GLASS(18, 128, 66, 79)};
+static const MwuiNode bay_arena[] = {PAGE_ARENA_BAY(MATCH_VIEW_ARENA)};
+static const MwuiNode bay_gauntlet[] = {PAGE_GAUNTLET_BAY};
 static const MwuiNode bay_pages[2] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(bay_arena)},
                                       {.kind = MWUI_PAGE, MWUI_CHILDREN(bay_gauntlet)}};
 

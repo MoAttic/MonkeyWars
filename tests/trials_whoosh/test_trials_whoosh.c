@@ -238,8 +238,8 @@ static void backdrops(void) {
 static void moves(void) {
     stand_on(TRIALS_OWNER_CATALOG, 1);
     check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 3, 0) == MOTECH_OK && top() == TRIALS_NEXT_MATCH_START &&
-              open_count == 1 && stage_level == 3 && stage_kind == 103,
-          "catalog trial opens screen 25 with the level and the match kind of the trial selected");
+              open_count == 2 && stage_level == 3 && stage_kind == 103,
+          "catalog trial opens screen 25 over the map with the level and the match kind of the trial selected");
     stand_on(TRIALS_OWNER_CATALOG, 1);
     selections = 0;
     check(act(10, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER && open_count == 1 && selections == 1,

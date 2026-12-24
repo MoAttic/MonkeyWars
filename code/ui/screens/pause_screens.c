@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "ui/screens/console_page.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/rom_text.h"
@@ -88,6 +89,7 @@ static const PauseWord k_words[] = {
     {"rumble.line3", ROM_TEXT_RUMBLE_NOW_IF, nullptr},
     {"rumble.line4", ROM_TEXT_RUMBLE_WISH, nullptr},
     {"rumble.continue", ROM_TEXT_TO_CONTINUE, nullptr},
+    {"rumble.strap", ROM_TEXT_OPTIONS, nullptr},
 };
 
 /**
@@ -291,10 +293,33 @@ static const MwuiNode *pause_build_rules(void *state, int *focus_id) {
 static const char *const k_rumble_keys[PAUSE_NOTICE_LINES] = {"rumble.line0", "rumble.line1", "rumble.line2",
                                                               "rumble.line3", "rumble.line4"};
 
+/** One line of the notice on its cartridge page, from the corner of its words to the narrow bar. */
+#define NOTICE_LINE(node_kind, row, key, x, y)                                                                          \
+    {.kind = (node_kind), .id = (row), .text_key = (key), .bare = 1, .align = MWUI_ALIGN_LEFT, .cells = {(x), (y), 262 - (x), 12}}
+
+static const MwuiNode notice_console[] = {PAGE_SETUP_CONSOLE("rumble.strap")};
+static const MwuiNode notice_arena[] = {PAGE_ARENA_BAY(PAUSE_VIEW_NOTICE_ARENA)};
+static const MwuiNode notice_gauntlet[] = {PAGE_GAUNTLET_BAY};
+static const MwuiNode notice_lines[] = {
+    NOTICE_LINE(MWUI_LABEL, 0, "rumble.line0", 122, 65),  NOTICE_LINE(MWUI_LABEL, 0, "rumble.line1", 136, 78),
+    NOTICE_LINE(MWUI_LABEL, 0, "rumble.line2", 125, 91),  NOTICE_LINE(MWUI_LABEL, 0, "rumble.line3", 128, 104),
+    NOTICE_LINE(MWUI_LABEL, 0, "rumble.line4", 108, 118), NOTICE_LINE(MWUI_BUTTON, PAUSE_ROW_NOTICE_START, "rumble.press", 121, 156),
+    NOTICE_LINE(MWUI_LABEL, 0, "rumble.continue", 146, 170),
+};
+static const MwuiNode notice_arena_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(notice_console)},
+                                              {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_arena)},
+                                              {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_lines)}};
+static const MwuiNode notice_gauntlet_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(notice_console)},
+                                                 {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_gauntlet)},
+                                                 {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_lines)}};
+static const MwuiNode notice_arena_root = {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_arena_pages)};
+static const MwuiNode notice_gauntlet_root = {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_gauntlet_pages)};
+
 /**
  * Builds the Rumble Pak notice, screen 25: the cartridge's five lines, a blank, then its press the A button prompt over to
  * continue, with the keycap of the input Player 1 confirms with. The prompt is the row the accept press lands on, so the
- * notice has no Back row, and it reads as a line of the notice: no line of it wears a bar.
+ * notice has no Back row, and it reads as a line of the notice: no line of it wears a bar. A match set up by hand or a trial
+ * shows the lines where the cartridge has them, inside the steel console of the setup pages.
  * @param state The screen's PauseTree.
  * @param focus_id Receives the row the focus starts on.
  * @return The root.
@@ -303,6 +328,10 @@ static const MwuiNode *pause_build_start(void *state, int *focus_id) {
     PauseTree *tree = state;
     int count = 0;
     G_PauseSnapshot(&tree->view);
+    *focus_id = PAUSE_ROW_NOTICE_START;
+    if (tree->view.notice != PAUSE_NOTICE_BOX) {
+        return tree->view.notice == PAUSE_NOTICE_GAUNTLET ? &notice_gauntlet_root : &notice_arena_root;
+    }
     while (count < PAUSE_NOTICE_LINES) {
         tree->rows[count] = pause_node(MWUI_LABEL, 0, k_rumble_keys[count], nullptr);
         count++;
@@ -315,7 +344,6 @@ static const MwuiNode *pause_build_start(void *state, int *focus_id) {
         tree->rows[i].min_w = PAUSE_NOTICE_ROW_W;
         tree->rows[i].caption = tree->rows[i].kind != MWUI_SPACER;
     }
-    *focus_id = PAUSE_ROW_NOTICE_START;
     (void)pause_panel(tree, count);
     tree->root.pad_x = PAUSE_NOTICE_PAD_X;
     return &tree->root;

@@ -10,12 +10,15 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
+#include "MENU/MENU_MODELS.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "TYPES.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "test_check.h"
+#include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/title_state.h"
@@ -28,7 +31,8 @@ enum { NO_SCREEN = -1 };
 struct Shared_Game g_gameSettings;
 GameSession g_gameSession;
 
-static int s_top, s_starts, s_releases, s_continues, s_wipe;
+static int s_top, s_starts, s_releases, s_continues, s_wipe, s_saves, s_refreshes, s_cup;
+static MatchState s_match;
 
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;
@@ -98,9 +102,19 @@ void Control_SetControllerMode(s32 mode) {
     (void)mode;
 }
 
-void Cinema_ReleaseSequenceContext(void) {}
+MatchState *Match_StateGet(void) {
+    return &s_match;
+}
 
-void Menu_ReleaseOptionsScene(void) {}
+void Menu_CloseArenaView(void) {}
+
+void Setup_Release(void);
+void Setup_Release(void) {}
+
+int Achieve_SavePlayers(void) {
+    s_saves++;
+    return MOTECH_ERR_IO; /* the page names a refused card, so the row still answers */
+}
 
 void CL_QuickMatch_ClearIntroOverlay(void);
 void CL_QuickMatch_ClearIntroOverlay(void) {}

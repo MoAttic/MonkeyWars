@@ -3,7 +3,6 @@
  * @module Routes scenario, arena, match options, multiplayer and quickmatch setup screen actions.
  */
 #include "MATCH_INTERNAL.h"
-#include "MENU/MENU_MODELS.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "audio/s_events.h"
@@ -12,7 +11,6 @@
 #include "ui/ui_screen.h"
 
 extern void Frontend_StartQuickmatchPlayers(int humans);
-extern void Stage_StartConfiguredMatch(void);
 
 /**
  * Plays one cue of the match setup screens as a flat event. A run with no audio plays it in silence.
@@ -160,10 +158,7 @@ static int match_options(const MwuiAction *action) {
         return MatchOptions_Step(action->id, 1);
     }
     MatchOptions_SeatBots();
-    Menu_CloseArenaView();
-    Setup_Release();
-    Stage_StartConfiguredMatch();
-    return MOTECH_OK;
+    return G_PauseOpenMatchStart();
 }
 
 /**

@@ -10,8 +10,10 @@
 
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "MENU/MENU_MODELS.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
+#include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_fade.h"
@@ -86,11 +88,22 @@ void Stage_StartConfiguredMatch(void) {
 void CL_QuickMatch_ClearIntroOverlay(void);
 void CL_QuickMatch_ClearIntroOverlay(void) {}
 
-void Menu_ReleaseOptionsScene(void);
-void Menu_ReleaseOptionsScene(void) {}
+static MatchState s_match;
+static int s_views_closed, s_setups_released;
 
-void Cinema_ReleaseSequenceContext(void);
-void Cinema_ReleaseSequenceContext(void) {}
+MatchState *Match_StateGet(void) {
+    return &s_match;
+}
+
+void Menu_CloseArenaView(void) {
+    Test_Check(s_starts == 0, "the arena view closes before the match loads");
+    ++s_views_closed;
+}
+
+void Setup_Release(void);
+void Setup_Release(void) {
+    ++s_setups_released;
+}
 
 void Control_SetControllerMode(s32 mode);
 
@@ -128,6 +141,7 @@ int main(void) {
     G_PauseStartTick();
     Test_Check(s_starts == 1 && s_notice_closed == 1 && s_wipe_closed == 1, "the match starts after the last frame");
     Test_Check(s_black_at_start == 1, "the veil is black before the screens under it close");
+    Test_Check(s_views_closed == 1 && s_setups_released == 1, "a match set up by hand lets its setup go once");
     Test_Check(G_PauseStartBlack(), "the screen is held black while the session is still on the menu");
     G_PauseStartTick();
     Test_Check(s_starts == 1 && G_PauseStartBlack(), "the match starts once");
@@ -153,6 +167,17 @@ int main(void) {
     Test_Check(G_PauseStartAction(&accept) == MOTECH_ERR_NOT_FOUND && s_cuts == 0 && !MatchWipe_Active(),
                "a pack without the whoosh is refused and starts nothing");
     Test_Check(G_PauseStartAction(&back) == MOTECH_OK && s_notice_closed == 1, "back closes the notice");
+
+    /* The notice stands in the console of the setup pages, with the arena or the Gauntlet of the match in the lower bay. */
+    s_match.selection = 0;
+    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_GAUNTLET, "a Gauntlet shows its glass");
+    s_match.selection = 3;
+    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_ARENA, "a match shows its arena");
+    s_match.selection = 0;
+    g_gameSettings.controllerMode = 1;
+    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_ARENA, "a trial shows its arena whatever Create Match chose last");
+    Menu_SetQuickmatchOptionsTransition(1);
+    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_BOX, "a Quickmatch has no setup page and shows the box");
     puts("match wipe: ok");
     return 0;
 }

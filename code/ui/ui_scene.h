@@ -346,7 +346,8 @@ void UI_SceneSetWorld(bool live);
 /**
  * Draws the scenes.
  * @behavior Emits the backdrop, the skins, the bars, the images, the keycaps and the words of each layer's scene from the
- *           HUD up through the renderer table, inside a begin_frame and end_frame the caller owns.
+ *           HUD up through the renderer table, inside a begin_frame and end_frame the caller owns. A scene with a window
+ *           viewport shows the 3D there, so no scene below it draws.
  * @invariant Returns MOTECH_OK for no scene. A missing skin, image, word or glyph is the error of the call, nothing is
  *            substituted.
  */

@@ -1,7 +1,7 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "TYPES.H"
-#include "PORT/HUD_COUNTER.H"
+#include "PORT/HUD_VIEW.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
@@ -56,13 +56,7 @@ static void ammo_draw(const SharedPlayer *player, int slot, const HudCounterView
 }
 
 void Playerai_DrawAmmoCounters(SharedPlayer *player, GameplayCamera *view) {
-    const HudCounterView area = {view->viewLeft,
-                                 view->viewTop,
-                                 view->viewWidth,
-                                 view->viewHeight,
-                                 (f32)g_hudReferenceViewportWidth,
-                                 (f32)g_hudReferenceViewportHeight,
-                                 Hud_TextAspectScale()};
+    const HudCounterView area = Hud_ViewOf(view);
     const HudAmmoMetrics metrics[3] = {
         {g_playerAmmoNumberOffsetAlternate, g_playerAmmoIconHalfWidth, g_playerAmmoFirstIconYOffset,
          g_playerAmmoFirstNumberXOffset, g_playerAmmoFirstNumberYOffset},

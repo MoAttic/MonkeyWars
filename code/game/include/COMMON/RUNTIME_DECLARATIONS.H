@@ -2006,7 +2006,7 @@ extern char s_ammoPickupMessageSeparator[];
 
 extern s8 g_controllerPakEnabledLastByte;
 
-extern s32 g_playerMatchCountdownText;
+extern char g_playerMatchCountdownText[];
 
 extern f32 g_wrappedValueUpperConstants[2];
 

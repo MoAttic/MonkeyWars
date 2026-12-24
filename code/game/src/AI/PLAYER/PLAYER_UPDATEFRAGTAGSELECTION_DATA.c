@@ -16,6 +16,7 @@
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "GAME/BUILDDIRECTIONMATRIX.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
+#include "PORT/HUD_VIEW.H"
 
 extern void Playerai_ApplyPeriodicDamage(void *player, s32 period, s32 kind);
 
@@ -131,84 +132,29 @@ void Playerai_InitializeLivesAndRespawn(SharedPlayer *player) {
 }
 
 void Playerai_DrawHudSprite1FC(char *player, char *view) {
-    f32 x, y;
-    f32 sx, sy;
-    f32 bx, by;
-    f32 t1, t2;
-    f32 w;
-    f32 screenX, screenY;
+    const HudCounterView area = Hud_ViewOf((GameplayCamera *)view);
+    const HudSpritePlace place = Hud_CornerSprite(&area, g_playerHudSprite1FCOffset);
 
-
-    x = ((GameplayCamera *)view)->viewWidth;
-    sx = x / (f32) g_hudReferenceViewportWidth;
-    bx = sx * g_playerHudSprite1FCOffset;
-
-    y = ((GameplayCamera *)view)->viewHeight;
-    sy = y / (f32) g_hudReferenceViewportHeight;
-    by = sy * g_playerHudSprite1FCOffset;
-
-    t1 = ((GameplayCamera *)view)->viewLeft + x;
-    t2 = ((GameplayCamera *)view)->viewTop + y;
-    w = ((SharedPlayer *)player)->targetTimer;
-
-    screenX = t1 + bx;
-    screenY = t2 + by;
-
-    OnScreen_DrawSpriteResource(508, (s32) w, screenX, screenY, sx, sy, 1, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
+    OnScreen_DrawSpriteResource(508, (s32)((SharedPlayer *)player)->targetTimer, place.x, place.y, place.scaleX, place.scaleY,
+                                1, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
 }
 
 void Playerai_DrawHudSprite1FB(void *unusedPlayer, GameplayCamera *viewport)
 {
-  f32 x;
-  f32 y;
-  f32 ax;
-  f32 ay;
-  f32 sx;
-  f32 sy;
-  f32 bx;
-  f32 by;
-  f32 screenX;
-  f32 screenY;
-  x = viewport->viewWidth;
-  ax = x * g_playerHudSprite1FBCenterScale;
-  y = viewport->viewHeight;
-  ay = y * g_playerHudSprite1FBCenterScale;
-  sx = x / ((f32) g_hudReferenceViewportWidth);
-  bx = sx * g_playerHudSprite1FBOffset;
-  sy = y / ((f32) g_hudReferenceViewportHeight);
-  by = sy * g_playerHudSprite1FBOffset;
-  screenX = ((viewport->viewLeft) + ax) - bx;
-  screenY = ((viewport->viewTop) + ay) - by;
-  OnScreen_DrawSpriteResource(507, 0, viewport->viewLeft + ax - bx, screenY, sx, sy, 1, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
+  const HudCounterView area = Hud_ViewOf(viewport);
+  const f32 side = 2.0f * g_playerHudSprite1FBOffset;
+  const HudSpritePlace place = Hud_CentredSprite(&area, area.referenceWidth, area.referenceHeight, 0.0f, 0.0f, side, side, 1.0f);
+  (void)unusedPlayer;
+  OnScreen_DrawSpriteResource(507, 0, place.x, place.y, place.scaleX, place.scaleY, 1, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
 }
 
 void Playerai_DrawHudSprite201(char *player, char *view) {
-    f32 x, y;
-    f32 sx, sy;
-    f32 bx, by, cz;
-    f32 t1, t2;
-    f32 w;
-    f32 screenX, screenY;
+    const HudCounterView area = Hud_ViewOf((GameplayCamera *)view);
+    const HudSpritePlace place = Hud_CornerSprite(&area, g_playerHudSprite201Offset);
 
-
-    x = ((GameplayCamera *)view)->viewWidth;
-    sx = x / (f32) g_hudReferenceViewportWidth;
-    bx = sx * g_playerHudSprite201Offset;
-
-    y = ((GameplayCamera *)view)->viewHeight;
-    sy = y / (f32) g_hudReferenceViewportHeight;
-    by = sy * g_playerHudSprite201Offset;
-
-    cz = sy * g_playerHudSprite201HeightScale;
-
-    t1 = ((GameplayCamera *)view)->viewLeft + x;
-    t2 = ((GameplayCamera *)view)->viewTop + y;
-    w = ((SharedPlayer *)player)->targetTimer;
-
-    screenX = t1 + bx;
-    screenY = t2 + by;
-
-    OnScreen_DrawSpriteResource(513, (s32) w, screenX, screenY, sx, cz, 1, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
+    OnScreen_DrawSpriteResource(513, (s32)((SharedPlayer *)player)->targetTimer, place.x, place.y, place.scaleX,
+                                place.scaleY * g_playerHudSprite201HeightScale, 1,
+                                (0xffffff00u | (u8)(g_playerHudSpriteMode)));
 }
 
 void *Playerai_ResetProfileState(void *actorObject) {

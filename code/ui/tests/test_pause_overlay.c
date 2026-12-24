@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../../tests/split_combos.h"
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
 #include "../../game/include/PORT/MENU_SEAM.H"
@@ -180,6 +181,55 @@ static Recorder draw_alone(int owner)
     return rec;
 }
 
+/**
+ * Checks that every menu of a paused match stands in the middle of the whole frame, over the point all panels share, in the
+ * six split combos on 16:9 and on 4:3. The panels leave three reference rows clear at the bottom, so their middle lies at most
+ * two of 360 rows above the middle of the frame.
+ */
+static void check_split_combos(void)
+{
+    static const int owners[] = {PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT,  PAUSE_SCREEN_SKIP, PAUSE_SCREEN_START,
+                                 PAUSE_SCREEN_COMPACT, PAUSE_SCREEN_RULES, PAUSE_SCREEN_MATCH};
+    const SplitGrid *grid = &split_grids[0];
+    for (size_t f = 0; f < SPLIT_FRAME_COUNT; ++f) {
+        const float w = split_frames[f].width, h = split_frames[f].height;
+        for (size_t c = 0; c < SPLIT_COMBO_COUNT; ++c) {
+            Com_ViewRect views[SPLIT_COMBO_MAX_VIEWS];
+            Split_ComboRects(&split_combos[c], grid, views);
+            float left = grid->width, top = grid->height, right = 0.0f, bottom = 0.0f;
+            for (int v = 0; v < split_combos[c].views; ++v) {
+                left = fminf(left, views[v].left);
+                top = fminf(top, views[v].top);
+                right = fmaxf(right, views[v].left + views[v].width);
+                bottom = fmaxf(bottom, views[v].top + views[v].height);
+            }
+            for (size_t i = 0; i < sizeof owners / sizeof owners[0]; ++i) {
+                UI_ScreenReset();
+                UI_SceneClearAll();
+                Test_Check(UI_ScreenOpen(owners[i]) == MOTECH_OK, "the menu opens over the split match");
+                draw_frame_at(w, h);
+                UI_SceneRow rows[16];
+                const int layer = owners[i] == PAUSE_SCREEN_START ? UI_LAYER_NOTICE : UI_LAYER_MENU;
+                const int count = UI_SceneRows(layer, rows, 16);
+                Test_Check(count > 0, "the menu lists its rows");
+                for (int r = 0; r < count; ++r) {
+                    Test_Check(fabsf((rows[r].x0 + rows[r].x1) * 0.5f - 0.5f) <= 0.001f, "a row stands in the middle of the frame");
+                    Test_Check(rows[r].x0 >= 0.0f && rows[r].x1 <= 1.0f && rows[r].y0 >= 0.0f && rows[r].y1 <= 1.0f,
+                               "a row stays in the frame");
+                    Test_Check(fabsf((rows[r].x0 + rows[r].x1) * 0.5f - (left + right) * 0.5f / grid->width) <= 0.001f,
+                               "a row stands over the middle of the panels");
+                }
+                if (rec.backing_slices == 1) {
+                    const float middle = (rec.backing.y + rec.backing.h * 0.5f) / h;
+                    Test_Check(fabsf(middle - 0.5f) <= 0.001f, "the pause box stands in the middle down");
+                    Test_Check(fabsf(middle - (top + bottom) * 0.5f / grid->height) <= 2.0f / 360.0f,
+                               "the pause box stands over the middle of the panels down");
+                }
+            }
+        }
+    }
+}
+
 int main(void)
 {
     static uint8_t font_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
@@ -311,6 +361,8 @@ int main(void)
                    fabsf(rec.backing.y + rec.backing.h * 0.5f - 540.0f) <= 1.0f,
                "the pause box sits in the middle");
     s_skip_row = PAUSE_SKIP_HIDDEN;
+
+    check_split_combos();
 
     UI_ScreenReset();
     UI_SceneClearAll();

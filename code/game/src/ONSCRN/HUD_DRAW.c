@@ -304,6 +304,13 @@ float Hud_TextAspectScale(void) {
     return Hud_FitSquareWidth(s_scaleX, s_scaleY);
 }
 
+float Hud_PanelWidth(void) {
+    if (!s_passOpen) {
+        G_Fatal("the width of a HUD pass is asked with no pass open");
+    }
+    return s_panelWidth;
+}
+
 int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, const uint8_t rgba[4]) {
     return R_HudTextXY(utf8, toViewX(x), toViewY(y), scaleX * s_scaleY, scaleY * s_scaleY, rgba);
 }

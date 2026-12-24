@@ -22,6 +22,7 @@ extern char g_sceneCollisionStorage[];
 #include "RESMGR/X_PLUS.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "COMMON/ACTORRECAT5E0.H"
+#include "PORT/HUD_VIEW.H"
 #include "include_asm.h"
 
 /* 802A6AC0_4.CPP */
@@ -123,7 +124,6 @@ void ItemMenu_DrawEntries(ToggleMenu *panel, SharedPlayer *player) {
     MenuItem *slot;
     MenuItem *first;
     MenuItem *second;
-    f32 *view;
     s32 i;
     s32 swapped;
     s32 n;
@@ -132,8 +132,6 @@ void ItemMenu_DrawEntries(ToggleMenu *panel, SharedPlayer *player) {
     s16 r, g, b;
     f32 spacing;
     f32 opacity;
-    f32 sx, sy;
-    f32 x, y;
     f32 unit;
     f32 colorScale;
     f32 fadeStep;
@@ -165,12 +163,9 @@ void ItemMenu_DrawEntries(ToggleMenu *panel, SharedPlayer *player) {
     fadeStep = 0.1f;
     grid = 0.25f;
     origin = 0.75f;
-    unit = 0.5f;
 
-    view = &((GameplayCamera *)(player->view))->viewWidth;
+    const HudCounterView view = Hud_ViewOf((GameplayCamera *)(player->view));
 #line 205
-    sx = view[0] * 0.0015625f;
-    sy = view[1] * 0.0020833334f;
     for (i = 0; i < 4; i++) {
         slot = sorted[i];
         magnitude = slot->bounce;
@@ -186,13 +181,13 @@ void ItemMenu_DrawEntries(ToggleMenu *panel, SharedPlayer *player) {
                     row = n + 3;
                 }
                 row >>= 2;
-                x = view[2] + view[0]*unit + ((origin - (f32)(n-row*4)*grid)+spacing)*unit*view[0];
-                y = view[3] + view[1]*unit + (origin - (f32)(row))*unit*view[1];
                 const u32 tint = ((u32)(u8)r << 24) | ((u32)(u8)g << 16) |
                                  ((u32)(u8)b << 8) | (u8)(s32)(opacity * colorScale);
-                OnScreen_DrawSpriteResource(slot->image, slot->imageFrame,
-                x - (f32)width * sx * unit,
-                y - (f32)height * sy * unit, sx, sy, 1, tint);
+                const HudSpritePlace place =
+                    Hud_CentredSprite(&view, 640.0f, 480.0f, origin - (f32)(n - row * 4) * grid + spacing,
+                                      origin - (f32)row, (f32)width, (f32)height, 1.0f);
+                OnScreen_DrawSpriteResource(slot->image, slot->imageFrame, place.x, place.y, place.scaleX, place.scaleY, 1,
+                                            tint);
                 if (magnitude != slot->bounce && opacity < grid) {
                     spacing += grid - opacity;
                 }
@@ -205,9 +200,7 @@ void ItemMenu_DrawEntries(ToggleMenu *panel, SharedPlayer *player) {
         n = i;
         unit = 0.5f;
 
-        sx = view[0]*0.003125f;
         colorScale = (f32)(panel->timer*51);
-        sy = view[1]*0.004166667f;
         for (i = 0; i < 4; i++) {
             slot = &panel->items[i];
             if (slot->active) {
@@ -218,8 +211,9 @@ void ItemMenu_DrawEntries(ToggleMenu *panel, SharedPlayer *player) {
                         row = n + 3;
                     }
                     row >>= 2;
-                    x = view[2]+view[0]*unit+((2.0f*(f32)(n-row*4)*0.25f)+-0.75f)*unit*view[0];
-                    y = view[3]+view[1]*unit+((2.0f*(f32)(row))+-0.5f)*unit*view[1];
+                    const HudSpritePlace place =
+                        Hud_CentredSprite(&view, 320.0f, 240.0f, 0.5f * (f32)(n - row * 4) - 0.75f, 2.0f * (f32)row - 0.5f,
+                                          (f32)width, (f32)height, 1.0f);
                     if (i == panel->selected) {
                         pulse = panel->blink;
                         factor = (f32)((((f32)pulse < 0.0f ? -pulse : pulse) * 191) / 5 + 64);
@@ -236,9 +230,8 @@ void ItemMenu_DrawEntries(ToggleMenu *panel, SharedPlayer *player) {
                     const u32 tint = ((u32)(u8)r << 24) | ((u32)(u8)g << 16) |
                                      ((u32)(u8)b << 8) | (u8)(s32)(opacity * colorScale);
                     n++;
-                    OnScreen_DrawSpriteResource(slot->image, slot->imageFrame,
-                    x - (f32)width * sx * unit,
-                    y - (f32)height * sy * unit, sx, sy, 1, tint);
+                    OnScreen_DrawSpriteResource(slot->image, slot->imageFrame, place.x, place.y, place.scaleX, place.scaleY,
+                                                1, tint);
                 }
             }
         }

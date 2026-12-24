@@ -92,13 +92,39 @@ static void check_shares(void) {
                "a 4:3 target draws the cartridge's own offsets");
 }
 
+/**
+ * The kill counter of a full view keeps the right margin of v1.0.40. That build moved a right counter into the pillar of a
+ * wide target with its 4:3 offsets, so its first digit stands 46 grid units, 138 pixels at 1080 lines, from the right edge of
+ * a 16:9 frame and of a 4:3 frame. The skull starts 86 units from that edge.
+ */
+static void check_kill_counter(void) {
+    static const float widths[] = {1920.0f, 1440.0f, 2560.0f};
+    for (size_t g = 0; g < sizeof k_grids / sizeof k_grids[0]; ++g) {
+        for (size_t w = 0; w < sizeof widths / sizeof widths[0]; ++w) {
+            const Grid grid = k_grids[g];
+            const HudCounterView view = view_of(grid, 1.0f, widths[w], 1080.0f);
+            const float px = widths[w] / grid.width, py = 1080.0f / grid.height;
+            const HudScorePlace place = Hud_ScorePlace(&view, -82.0f, 16.0f);
+            Test_Check(near_to(widths[w] - (place.x + 48.0f * place.across) * px, 138.0f, 0.5f),
+                       "the kills stand 138 pixels from the right edge as on v1.0.40");
+            Test_Check(near_to(widths[w] - (place.x + 8.0f * place.across) * px, 258.0f, 0.5f),
+                       "the skull stands 258 pixels from the right edge as on v1.0.40");
+            Test_Check(near_to(place.y * py, 48.0f, 0.5f) && near_to(place.scale * py, 3.0f, 0.001f),
+                       "the counter keeps its height and its size");
+        }
+    }
+}
+
 int main(void) {
     check_full_view();
     check_shares();
+    check_kill_counter();
+    Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c", "Hud_ScorePlace") == 1,
+               "the kill counter draws at this layout");
     Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER/PLAYERAI_DRAWAMMOCOUNTERS.c", "Hud_AmmoPlace") == 1,
                "the ammo counters draw at this layout");
     Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c", "Hud_CounterLeft") == 1,
                "the health counter draws at this layout");
-    puts("hud_counter: the counters stand beside the left edge on both grids");
+    puts("hud_counter: the counters stand beside the left and the right edge on both grids");
     return 0;
 }

@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The match HUD and the menus of one player's view in all six split screen combos, on a 16:9 and a 4:3 frame.
+# test_split_hud reads the header only layout. test_split_dialog runs the real menu and weapon wheel units on recording draws.
+set(split_units "${PROJECT_SOURCE_DIR}/code/qcommon/com_split.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_seat.c"
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_viewport.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_surface.c")
+
+add_executable(test_split_hud test_split_hud.c ${split_units})
+target_include_directories(test_split_hud PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+target_compile_options(test_split_hud PRIVATE -idirafter "${PROJECT_SOURCE_DIR}/code/game/include" -Wall -Wextra -Werror)
+target_link_libraries(test_split_hud PRIVATE m)
+add_test(NAME split_hud COMMAND test_split_hud)
+set_tests_properties(split_hud PROPERTIES LABELS unit TIMEOUT 10)
+
+set(game "${PROJECT_SOURCE_DIR}/code/game/src")
+set(dialog_units "${game}/MENU/PAK/MENU/pak_menu_entries.c" "${game}/MENU/PAK/MENU/MENU_MEASUREMENUTEXT.c"
+    "${game}/MENU/PAK/MENU/MENU_DRAWSTYLEDMENUTEXT.c" "${game}/AI/CTEAMSELECT/CTEAMSELECT.c")
+set_source_files_properties(${dialog_units} PROPERTIES
+    INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
+    COMPILE_OPTIONS "-w")
+add_executable(test_split_dialog test_split_dialog.c ${dialog_units} ${split_units})
+target_include_directories(test_split_dialog PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+target_compile_definitions(test_split_dialog PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C)
+target_compile_options(test_split_dialog PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections -UNDEBUG
+    -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
+if(RAGE_SANITIZERS)
+    target_compile_options(test_split_dialog PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(test_split_dialog PRIVATE -fsanitize=address,undefined)
+endif()
+target_link_options(test_split_dialog PRIVATE -Wl,--gc-sections)
+target_link_libraries(test_split_dialog PRIVATE motech_core motech_render m)
+add_test(NAME split_dialog COMMAND test_split_dialog)
+set_tests_properties(split_dialog PROPERTIES LABELS unit TIMEOUT 10)

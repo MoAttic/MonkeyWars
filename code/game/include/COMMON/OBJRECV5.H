@@ -162,14 +162,6 @@ extern char s_playersText[];
 void Playerai_ClearPlayerResetFlags(char *);
 void Playerai_ResetAllPlayerHealth(void *);
 s32 Playerai_CountEligiblePlayers(char *);
-extern f32 g_fragTagRotatingBannerHalfWidth;
-extern f32 g_fragTagRotatingBannerSize;
-extern f32 g_fragTagRotatingViewCenterScale;
-extern f32 g_fragTagRotatingViewIconOffset;
-extern f32 g_fragTagChosenViewCenterScale;
-extern f32 g_fragTagChosenViewIconOffset;
-extern f32 g_fragTagChosenBannerHalfWidth;
-extern f32 g_fragTagChosenBannerSize;
 extern s32 g_pickupSavedMusicPlaybackEnabled;
 
 extern void Gobjinst_UpdateModelBounds(void *actorStorage, void *model);

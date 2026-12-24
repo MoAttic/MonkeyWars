@@ -198,16 +198,8 @@ float g_playerTargetFacingYawPeriod = 6.28318548f;
 float g_playerTargetFacingTurnThreshold = 1.57079637f;
 float g_playerTargetFacingBodyYawThreshold = -1.57079637f;
 float g_playerTargetFacingBodyYawPeriod = 6.28318548f;
-f32 g_fragTagRotatingBannerHalfWidth = 0.5f;
-f32 g_fragTagRotatingBannerSize = 32.0f;
-f32 g_fragTagRotatingViewCenterScale = 0.5f;
-f32 g_fragTagRotatingViewIconOffset = 32.0f;
-f32 g_fragTagChosenViewCenterScale = 0.5f;
-f32 g_fragTagChosenViewIconOffset = 32.0f;
-f32 g_fragTagChosenBannerHalfWidth = 0.5f;
-f32 g_fragTagChosenBannerSize = 32.0f;
 char g_playerModelResourceTag[] = "player anim object info";
-s32 g_playerMatchCountdownText = 973078528;
+char g_playerMatchCountdownText[] = ":";
 float g_playerMatchCountdownTimeScale = 0.0666666701f;
 float g_playerMatchCountdownDigitScales[2] = {
     0.0166666675f, 60.0f,

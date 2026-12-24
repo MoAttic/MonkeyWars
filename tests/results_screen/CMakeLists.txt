@@ -6,12 +6,16 @@ add_executable(test_results_screen test_results_screen.c
     "${PROJECT_SOURCE_DIR}/code/ui/screens/match_screens.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/rom_text.c"
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_menu.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/mwui_theme.c")
+    "${PROJECT_SOURCE_DIR}/code/ui/mwui_theme.c"
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_split.c"
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_seat.c"
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_viewport.c"
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_surface.c")
 target_include_directories(test_results_screen PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_results_screen PRIVATE RESULTS_SOURCE_ROOT="${PROJECT_SOURCE_DIR}")
 target_link_libraries(test_results_screen PRIVATE motech_pointer motech_core m)
 target_compile_options(test_results_screen PRIVATE -Wall -Wextra -Werror -UNDEBUG)
-set(results_cases seats_matrix viewport_aspect banner_alpha overlay_tree pak_row sweep badges no_countdown)
+set(results_cases seats_matrix viewport_aspect banner_alpha overlay_tree pak_row sweep badges no_countdown split_combos)
 foreach(test_case IN LISTS results_cases)
     add_test(NAME "results_screen_${test_case}" COMMAND test_results_screen "${test_case}")
     set_tests_properties("results_screen_${test_case}" PROPERTIES LABELS unit TIMEOUT 10)

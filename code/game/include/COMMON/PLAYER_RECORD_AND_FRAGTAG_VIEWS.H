@@ -11,8 +11,6 @@ struct GameplayCamera;
 extern void *Playerai_ResetProfileState(void *actorObject);
 
 
-extern float g_playerHudSprite1FBCenterScale;
-
 struct SharedPlayer;
 extern int Playerai_SelectedWeaponUsesAmmo(struct SharedPlayer *actor);
 

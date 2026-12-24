@@ -36,6 +36,8 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/TRIPLE.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
+#include "ONSCRN/HUD_DRAW.H"
+#include "PORT/SPLIT_TEXT_SCALE.H"
 
 extern void Playerai_EndRound(void *);
 s32 Player_CheckTotalScoreWin(CPlayerPool *);
@@ -73,50 +75,39 @@ extern u8 g_playerHudSpriteMode; /* MIXED Player_UpdateFragTagSelection */
 
 /* The monkey assignment icon (sprite 507) is a HUD element. The original cartridge drew it from inside this world
    update, which broke the 3D world span of the frame (a mid frame target seal on the native renderer, lost lighting
-   state in Enhanced mode). The update now only queues where the icon goes, one slot per view, and the HUD pass of that
-   view draws it through Player_DrawFragTagAssignmentIcon. A request is drawn once, then dropped, so the icon keeps
-   the cadence the update gave it. */
+   state in Enhanced mode). The update now only queues the views that show the icon, one slot per view, and the HUD pass of
+   that view places and draws it through Player_DrawFragTagAssignmentIcon. A request is drawn once, then dropped, so the
+   icon keeps the cadence the update gave it. */
 #define FRAGTAG_ICON_SLOTS 8
-typedef struct FragTagIconRequest {
-    const void *view;
-    s16 x;
-    s16 y;
-    f32 scaleX;
-    f32 scaleY;
-} FragTagIconRequest;
-static FragTagIconRequest s_fragTagIcons[FRAGTAG_ICON_SLOTS];
+static GameplayCamera *s_fragTagIconViews[FRAGTAG_ICON_SLOTS];
 
-/* Queues the icon for a view, replacing that view's earlier request. A full table drops the request. */
-static void FragTag_QueueAssignmentIcon(const void *view, s16 x, s16 y, f32 scaleX, f32 scaleY) {
-    FragTagIconRequest *slot = 0;
+extern void Playerai_DrawHudSprite1FB(void *unusedPlayer, struct GameplayCamera *viewport);
+
+/* Queues the icon for a view, once for each view. A full table drops the request. */
+static void FragTag_QueueAssignmentIcon(GameplayCamera *view) {
+    GameplayCamera **slot = 0;
     s32 i;
     for (i = 0; i < FRAGTAG_ICON_SLOTS; i++) {
-        if (s_fragTagIcons[i].view == view) {
-            slot = &s_fragTagIcons[i];
-            break;
+        if (s_fragTagIconViews[i] == view) {
+            return;
         }
-        if ((slot == 0) && (s_fragTagIcons[i].view == 0)) {
-            slot = &s_fragTagIcons[i];
+        if ((slot == 0) && (s_fragTagIconViews[i] == 0)) {
+            slot = &s_fragTagIconViews[i];
         }
     }
-    if (slot == 0) {
-        return;
+    if (slot != 0) {
+        *slot = view;
     }
-    slot->view = view;
-    slot->x = x;
-    slot->y = y;
-    slot->scaleX = scaleX;
-    slot->scaleY = scaleY;
 }
 
 /* HUD pass: draws and clears the icon queued for this view. */
 void Player_DrawFragTagAssignmentIcon(const void *view) {
     s32 i;
     for (i = 0; i < FRAGTAG_ICON_SLOTS; i++) {
-        FragTagIconRequest *slot = &s_fragTagIcons[i];
-        if ((slot->view != 0) && (slot->view == view)) {
-            slot->view = 0;
-            OnScreen_DrawSpriteResource(507, 0, slot->x, slot->y, slot->scaleX, slot->scaleY, 1, (0xffffff00u | (u8)((s32) g_playerHudSpriteMode)));
+        GameplayCamera *queued = s_fragTagIconViews[i];
+        if ((queued != 0) && (queued == view)) {
+            s_fragTagIconViews[i] = 0;
+            Playerai_DrawHudSprite1FB(0, queued);
         }
     }
 }
@@ -137,30 +128,6 @@ void Player_UpdateFragTagSelection(s8 *world) {
     s32 unusedRotatingWord;
     s32 unusedChosenWord;
     s32 unusedFlippedWord;
-    f32 scaled6x;
-    f32 scaled6y;
-    f32 scaled5x;
-    f32 scaled5y;
-    f32 scaled_x4;
-    f32 scaled_y4;
-    f32 scaled_x;
-    f32 scaled_y;
-    f32 banner_half;
-    f32 banner_size;
-    f32 allPlayersViewWidth;
-    f32 allPlayersScaleX;
-    f32 rotatingViewHeight;
-    f32 rotatingScaleY;
-    f32 chosenViewHeight;
-    f32 chosenScaleY;
-    f32 flippedViewWidth;
-    f32 flippedScaleX;
-    f32 allPlayersViewHeight;
-    f32 allPlayersScaleY;
-    f32 rotatingViewWidth;
-    f32 chosenViewWidth;
-    f32 flippedViewHeight;
-    f32 flippedScaleY;
     s32 nextRotatingPosition;
     s32 nextChosenPosition;
     s32 selectionMode;
@@ -249,8 +216,6 @@ void Player_UpdateFragTagSelection(s8 *world) {
             case 5:                                 /* switch 1 */
                 playerIndex = 0;
                 if (eligiblePlayerCount >= 0) {
-                    banner_half = g_fragTagRotatingBannerHalfWidth;
-                    banner_size = g_fragTagRotatingBannerSize;
                     do {
                         player = Playerai_GetPlayerByIndex(world, playerIndex);
                         if (player != 0) {
@@ -260,13 +225,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                 allPlayersView = ((GameplayCamera *)(player->view));
 #line 214
                                 if ((allPlayersView != 0) && (allPlayersView->messageList.list.count == 0)) {
-                                    allPlayersViewWidth = allPlayersView->viewWidth;
-                                    allPlayersViewHeight = allPlayersView->viewHeight;
-                                    scaled5x = allPlayersViewWidth * banner_half;
-                                    scaled5y = allPlayersViewHeight * banner_half;
-                                    allPlayersScaleX = allPlayersViewWidth / (f32) g_hudReferenceViewportWidth;
-                                    allPlayersScaleY = allPlayersViewHeight / (f32) g_hudReferenceViewportHeight;
-                                    FragTag_QueueAssignmentIcon(allPlayersView, (s16) (s32) ((allPlayersView->viewLeft + scaled5x) - (allPlayersScaleX * banner_size)), (s16) (s32) ((allPlayersView->viewTop + scaled5y) - (allPlayersScaleY * banner_size)), allPlayersScaleX, allPlayersScaleY);
+                                    FragTag_QueueAssignmentIcon(allPlayersView);
                                 }
                                 ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled = 1;
 #line 225
@@ -333,12 +292,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 rotatingView = ((GameplayCamera *)(rotatingPlayer->view));
 #line 283
                 if ((rotatingView != 0) && (rotatingView->messageList.list.count == 0)) {
-                    rotatingViewWidth = rotatingView->viewWidth;
-                    rotatingViewHeight = rotatingView->viewHeight;
-                    scaled_x = rotatingViewWidth * g_fragTagRotatingViewCenterScale;
-                    scaled_y = rotatingViewHeight * g_fragTagRotatingViewCenterScale;
-                    rotatingScaleY = rotatingViewHeight / (f32) g_hudReferenceViewportHeight;
-                    FragTag_QueueAssignmentIcon(rotatingView, (s16) (s32) ((rotatingView->viewLeft + scaled_x) - ((rotatingViewWidth / (f32) g_hudReferenceViewportWidth) * g_fragTagRotatingViewIconOffset)), (s16) (s32) ((rotatingView->viewTop + scaled_y) - (rotatingScaleY * g_fragTagRotatingViewIconOffset)), (rotatingViewWidth / (f32) g_hudReferenceViewportWidth), rotatingScaleY);
+                    FragTag_QueueAssignmentIcon(rotatingView);
                 }
                 rules = &g_gameSettings.counters;
                 nextRotatingPosition = rules->m_FragTagPlayerPos + 1;
@@ -419,12 +373,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                 chosenView = ((GameplayCamera *)(chosenPlayer->view));
 #line 364
                 if ((chosenView != 0) && (chosenView->messageList.list.count == 0)) {
-                    chosenViewWidth = chosenView->viewWidth;
-                    chosenViewHeight = chosenView->viewHeight;
-                    scaled_x4 = chosenViewWidth * g_fragTagChosenViewCenterScale;
-                    scaled_y4 = chosenViewHeight * g_fragTagChosenViewCenterScale;
-                    chosenScaleY = chosenViewHeight / (f32) g_hudReferenceViewportHeight;
-                    FragTag_QueueAssignmentIcon(chosenView, (s16) (s32) ((chosenView->viewLeft + scaled_x4) - ((chosenViewWidth / (f32) g_hudReferenceViewportWidth) * g_fragTagChosenViewIconOffset)), (s16) (s32) ((chosenView->viewTop + scaled_y4) - (chosenScaleY * g_fragTagChosenViewIconOffset)), (chosenViewWidth / (f32) g_hudReferenceViewportWidth), chosenScaleY);
+                    FragTag_QueueAssignmentIcon(chosenView);
                 }
                 rules = &g_gameSettings.counters;
                 nextChosenPosition = rules->m_FragTagPlayerPos + 1;
@@ -502,8 +451,6 @@ void Player_UpdateFragTagSelection(s8 *world) {
                         G_MusicPlay(g_pickupSavedMusicPlaybackEnabled);
                     }
                     playerIndex = 0;
-                    banner_half = g_fragTagChosenBannerHalfWidth;
-                    banner_size = g_fragTagChosenBannerSize;
                     do {
                         flippedPlayer = Playerai_GetPlayerByIndex(world, playerIndex);
                         if (flippedPlayer != 0) {
@@ -513,13 +460,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                 flippedView = ((GameplayCamera *)(flippedPlayer->view));
 #line 452
                                 if ((flippedView != 0) && (flippedView->messageList.list.count == 0)) {
-                                    flippedViewWidth = flippedView->viewWidth;
-                                    flippedViewHeight = flippedView->viewHeight;
-                                    scaled6x = flippedViewWidth * banner_half;
-                                    scaled6y = flippedViewHeight * banner_half;
-                                    flippedScaleX = flippedViewWidth / (f32) g_hudReferenceViewportWidth;
-                                    flippedScaleY = flippedViewHeight / (f32) g_hudReferenceViewportHeight;
-                                    FragTag_QueueAssignmentIcon(flippedView, (s16) (s32) ((flippedView->viewLeft + scaled6x) - (flippedScaleX * banner_size)), (s16) (s32) ((flippedView->viewTop + scaled6y) - (flippedScaleY * banner_size)), flippedScaleX, flippedScaleY);
+                                    FragTag_QueueAssignmentIcon(flippedView);
                                 }
                                 ((Shared_PlayerSettingsRecord *)(flippedPlayer->record))->fragTagEnabled = 1U;
 #line 463
@@ -1149,9 +1090,10 @@ void Player_DrawMatchCountdown(void *unusedPlayer, ViewState *viewState) {
 
     position = g_matchRoundCounters.timeLimit * g_playerMatchCountdownTimeScale;
     x = (f32)(s32)(position * g_playerMatchCountdownDigitScales[0]);
-    scale_x = viewState->width / (f32)g_hudReferenceViewportWidth;
     position -= x * g_playerMatchCountdownDigitScales[1];
-    scale_y = viewState->height / (f32)g_hudReferenceViewportHeight;
+    /* One scale for both axes, so the clock of a split screen is never stretched. */
+    scale_x = scale_y = SplitText_Uniform(viewState->width / (f32)g_hudReferenceViewportWidth,
+                                          viewState->height / (f32)g_hudReferenceViewportHeight);
     if ((x < g_playerMatchCountdownDigitLimit) && (position < g_playerMatchCountdownFractionLimit) &&
         ((g_gameLoopFrameCount % 15U) < 5U)) {
         return;
@@ -1172,13 +1114,15 @@ void Player_DrawMatchCountdown(void *unusedPlayer, ViewState *viewState) {
         center_y = (f32)(g_hudReferenceViewportHeight - 10) * g_playerMatchCountdownAlternatePosition[1];
     }
 
-    OnScreen_DrawSpriteNumber((s32)x, center_x - (scale_x * g_playerMatchCountdownDigitOffsets[0]),
+    /* The digits keep square pixels, so the gaps between them take the same factor and the clock stays centred. */
+    const f32 across = scale_x * Hud_TextAspectScale();
+    OnScreen_DrawSpriteNumber((s32)x, center_x - (across * g_playerMatchCountdownDigitOffsets[0]),
                    center_y, scale_x, scale_y, 1, 1, 0, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
-    OnScreen_DrawSpriteNumber((s32)position, center_x + (2.0f * scale_x),
+    OnScreen_DrawSpriteNumber((s32)position, center_x + (2.0f * across),
                    center_y, scale_x, scale_y, 1, 0, 2, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
     OnScreen_SetupTextRendering();
-    Onscrn_DrawText(&g_playerMatchCountdownText,
-                  (s32)(center_x - (scale_x * g_playerMatchCountdownDigitOffsets[1])),
+    Onscrn_DrawText(g_playerMatchCountdownText,
+                  (s32)(center_x - (across * g_playerMatchCountdownDigitOffsets[1])),
                   (s32)(center_y - (scale_y * g_playerMatchCountdownSpriteOffsets[0])),
                   0xFF, 0, 0, scale_x, scale_y);
 }

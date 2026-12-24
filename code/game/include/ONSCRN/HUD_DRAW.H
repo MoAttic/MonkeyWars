@@ -139,6 +139,12 @@ int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, c
 float Hud_TextAspectScale(void);
 
 /**
+ * Returns the width of the open pass: the whole reference viewport, or the panel of one player of a split screen.
+ * @return Width in reference pixels.
+ */
+float Hud_PanelWidth(void);
+
+/**
  * Checks the edge a HUD element is placed from. The open view is the solved view of the element, so the edge only has to
  * name one of the four sides.
  * @param anchor One of the HUD_ANCHOR_ edges, or 0 to leave the anchored element.

@@ -82,4 +82,108 @@ static inline float Hud_CounterLeft(float left, float offset, float scale, float
     return left + offset * scale * square;
 }
 
+/** Columns of the grid the cartridge lays the match counters out on. */
+#define HUD_COUNTER_GRID_W 480.0f
+/** A right counter that starts past this column of the grid stands in from the right edge of the screen. */
+#define HUD_SCORE_INSET_COLUMN 200.0f
+/** How far in it stands, in grid units. A split view does not scale it. */
+#define HUD_SCORE_INSET 12.0f
+/** Reference pixels between the kill counter and the end of the kill names. */
+#define HUD_KILL_NAME_GAP 12.0f
+/** Reference pixels a full screen line of centred text keeps clear. */
+#define HUD_LINE_MARGIN 44.0f
+
+/** A counter beside the right edge, in reference pixels. */
+typedef struct HudScorePlace {
+    float x, y;
+    float scale;  /* the scale its art is drawn at */
+    float across; /* reference columns one grid unit covers, for the offsets between its parts */
+} HudScorePlace;
+
+/** A sprite in reference pixels: its top left corner and the scale it is drawn at. */
+typedef struct HudSpritePlace {
+    float x, y;
+    float scaleX, scaleY;
+} HudSpritePlace;
+
+/**
+ * Places a counter beside the right edge of a view: the kills, the Frag Tag time and the captured flags.
+ * @param view The view.
+ * @param moverX Position of the counter from the right edge in grid units, below zero inside the view.
+ * @param moverY Position of the counter from the top edge in grid units.
+ * @return The counter in reference pixels.
+ */
+static inline HudScorePlace Hud_ScorePlace(const HudCounterView *view, float moverX, float moverY) {
+    const float scale = Hud_CounterScale(view);
+    const float right = view->left + view->width;
+    const float column = right * HUD_COUNTER_GRID_W / view->referenceWidth + moverX * Hud_CounterShare(view);
+    const float inset = column > HUD_SCORE_INSET_COLUMN ? HUD_SCORE_INSET * view->referenceHeight / HUD_COUNTER_GRID_H : 0.0f;
+    const HudScorePlace place = {right + (moverX * scale - inset) * view->square, view->top + moverY * scale, scale,
+                                 scale * view->square};
+    return place;
+}
+
+/**
+ * Gives the left edge of a kill name, which ends beside the kill counter.
+ * @param counterX Left edge of the kill counter.
+ * @param width Width of the name and of the newer names on its right, measured before the square factor.
+ * @param indent Reference pixels the names move toward the counter.
+ * @param square Hud_TextAspectScale of the target.
+ * @return The left edge in reference pixels.
+ */
+static inline float Hud_KillNameLeft(float counterX, float width, float indent, float square) {
+    return counterX + (indent - HUD_KILL_NAME_GAP - width) * square;
+}
+
+/**
+ * Places a sprite about the centre of a view. The sprite and its distance from the centre take one scale for both axes, so
+ * a ring of sprites keeps its full screen shape in every split view.
+ * @param view The view.
+ * @param gridWidth Columns of the grid the sprite is authored on.
+ * @param gridHeight Rows of that grid.
+ * @param atX Centre of the sprite across, -1 at the left edge of a 4:3 view and 1 at its right edge.
+ * @param atY Centre of the sprite down, -1 at the top edge and 1 at the bottom edge.
+ * @param width Width of the sprite in texels.
+ * @param height Height of the sprite in texels.
+ * @param size Size of the sprite, 1 for its authored size.
+ * @return The sprite in reference pixels.
+ */
+static inline HudSpritePlace Hud_CentredSprite(const HudCounterView *view, float gridWidth, float gridHeight, float atX,
+                                               float atY, float width, float height, float size) {
+    const float spanX = Hud_CounterShare(view) * view->referenceWidth;
+    const float spanY = Hud_CounterShare(view) * view->referenceHeight;
+    const float scaleX = spanX / gridWidth * size;
+    const float scaleY = spanY / gridHeight * size;
+    const HudSpritePlace place = {
+        view->left + view->width * 0.5f + (atX * spanX - width * scaleX) * 0.5f * view->square,
+        view->top + view->height * 0.5f + (atY * spanY - height * scaleY) * 0.5f, scaleX, scaleY};
+    return place;
+}
+
+/**
+ * Places a sprite from the bottom right corner of a view.
+ * @param view The view.
+ * @param offset Distance of its top left corner from the corner of the view on both axes, below zero inside the view.
+ * @return The sprite in reference pixels.
+ */
+static inline HudSpritePlace Hud_CornerSprite(const HudCounterView *view, float offset) {
+    const float share = Hud_CounterShare(view);
+    const HudSpritePlace place = {view->left + view->width + offset * share * view->square,
+                                  view->top + view->height + offset * share, share, share};
+    return place;
+}
+
+/**
+ * Gives the longest centred line a pass holds. A longer line shrinks to it. The full screen keeps the limit of the
+ * cartridge, and the panel of a split screen keeps its share of it in its own pixels, so no line leaves its panel.
+ * @param referenceWidth Width of the reference viewport.
+ * @param panelWidth Width of the open pass in reference pixels.
+ * @param square Hud_TextAspectScale of the target.
+ * @return The limit, measured before the square factor.
+ */
+static inline float Hud_LineLimit(float referenceWidth, float panelWidth, float square) {
+    const float full = referenceWidth - HUD_LINE_MARGIN;
+    return panelWidth < referenceWidth ? full * panelWidth / referenceWidth / square : full;
+}
+
 #endif

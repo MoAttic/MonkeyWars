@@ -9,6 +9,7 @@
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "MENU/MENU_BUILD_STATE.H"
 #include "COMMON/MENU_ITEM_METRICS.H"
+#include "ONSCRN/HUD_DRAW.H"
 
 /* Chooses a text style, updates its colours and scale, then draws the text. */
 /* The values Menu_DrawStyledMenuText loads by address:
@@ -204,5 +205,8 @@ void Menu_DrawMenuOptionSprite(MenuBuildEntry *option, MenuOptionBox *box, void 
     if (g_multiplayerItemRenderState != 3) {
         g_multiplayerItemRenderState = 3;
     }
-    OnScreen_DrawSpriteResource((s32)option->resource, 0, (s16)box->left, (s16)box->top, box->scaleX, box->scaleY, 1, (0xffffff00u | (u8)((s32) (fadeState->openA * (fadeState->openB * g_menuSpriteAlphaScale)))));
+    /* A picture that fills the view of its player, the tint behind the death dialog, covers the whole view on a wide target.
+     * Every other picture keeps its square pixels. */
+    const f32 scaleX = ((u32)option->flags & 0x10000000u) != 0 ? box->scaleX / Hud_TextAspectScale() : box->scaleX;
+    OnScreen_DrawSpriteResource((s32)option->resource, 0, (s16)box->left, (s16)box->top, scaleX, box->scaleY, 1, (0xffffff00u | (u8)((s32) (fadeState->openA * (fadeState->openB * g_menuSpriteAlphaScale)))));
 }

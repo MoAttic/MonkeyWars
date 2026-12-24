@@ -27,6 +27,7 @@ extern int Weapon_PickRandomArmedWeapon(void *);
 #include "MENU/TEAM/TEAM_VIEW_UPDATE_CALLBACK.H"
 #include "MENU/TEAM/WEAPON_WHEEL_RESET_AND_ANGLE_STEP.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "PORT/HUD_VIEW.H"
 
 extern s32 Playerai_PlayerHasAmmoForWeapon(void *, s32);
 
@@ -36,16 +37,12 @@ void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, SharedPla
     s32 height;
     f32 fade;
     s32 level;
-    f32 scaleX;
-    f32 scaleY;
-    f32 x;
-    f32 y;
     f32 alpha;
     s32 red;
     s16 green;
     s32 blue;
     GameplayCamera *view;
-    f32 *viewport;
+    HudCounterView area;
     Item *item;
 
     level = g_gameSettings.hudFade + 64;
@@ -54,11 +51,7 @@ void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, SharedPla
     while (--count != -1) {
         view = ((GameplayCamera *)(player->view));
 #line 53
-        scaleX = view->viewWidth * (1.0f / 320.0f);
-        scaleY = view->viewHeight * (1.0f / 240.0f);
-        viewport = &view->viewWidth;
-        x = viewport[2] + viewport[0] * 0.5f + item->position.x * 0.5f * viewport[0];
-        y = viewport[3] + viewport[1] * 0.5f + item->position.y * 0.5f * viewport[1];
+        area = Hud_ViewOf(view);
         alpha = item->width;
         if (item->icon != 0) {
             OnScreen_GetImageDimensions(item->icon, 0, &width, &height);
@@ -74,9 +67,9 @@ void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, SharedPla
             }
             const u32 tint = ((u32)(u8)red << 24) | ((u32)(u8)green << 16) |
                              ((u32)(u8)blue << 8) | (u8)(s32)(alpha * fade);
-            OnScreen_DrawSpriteResource(item->icon, 0, x - width * item->height * scaleX * 0.5f,
-                             y - height * item->height * scaleY * 0.5f,
-                             scaleX * item->height, scaleY * item->height, 1, tint);
+            const HudSpritePlace place = Hud_CentredSprite(&area, 320.0f, 240.0f, item->position.x, item->position.y,
+                                                           (f32)width, (f32)height, item->height);
+            OnScreen_DrawSpriteResource(item->icon, 0, place.x, place.y, place.scaleX, place.scaleY, 1, tint);
         }
         item++;
     }

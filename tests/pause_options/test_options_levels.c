@@ -8,6 +8,10 @@
 #include "motech/audio.h"
 #include "motech/cvar.h"
 #include "sys/sys_cvars.h"
+#include "ui/mwui_menu.h"
+#include "ui/mwui_theme.h"
+#include "ui/ui_scene.h"
+#include "../split_combos.h"
 #include "../test_check.h"
 
 #include "sys/sys_cvars.c"
@@ -41,6 +45,55 @@ static bool says_touch(const char *caption) {
         if (!strncasecmp(at, "touch", 5))
             return true;
     return false;
+}
+
+/**
+ * Every tab of every options page stands in the middle of the whole frame and over the middle of the panels of a match split
+ * in each of the six combos, on 16:9 and on 4:3. A page is laid as the scene lays it, at its own size.
+ */
+static void check_split_combos(void) {
+    static MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    const MwuiTheme *theme = mwui_theme_shared();
+    const SplitGrid *grid = &split_grids[0];
+    for (size_t f = 0; f < SPLIT_FRAME_COUNT; ++f) {
+        const float w = split_frames[f].width, h = split_frames[f].height;
+        const float scale = fminf(w / theme->design_w, h / theme->design_h);
+        for (size_t c = 0; c < SPLIT_COMBO_COUNT; ++c) {
+            Com_ViewRect views[SPLIT_COMBO_MAX_VIEWS];
+            Split_ComboRects(&split_combos[c], grid, views);
+            float left = grid->width, right = 0.0f;
+            for (int v = 0; v < split_combos[c].views; ++v) {
+                left = fminf(left, views[v].left);
+                right = fmaxf(right, views[v].left + views[v].width);
+            }
+            const float middle = (left + right) * 0.5f / grid->width * w;
+            for (int p = 0; p < Options_PageCount(); ++p) {
+                const OptPage *page = Options_PageAt(p);
+                const int tabs = page->tab_count > 0 ? page->tab_count : 1;
+                for (int t = 0; t < tabs; ++t) {
+                    int focus = 0;
+                    float page_w = 0.0f, page_h = 0.0f;
+                    Test_Check(page->tab_count <= 0 || Options_TabSet(page, t) == MOTECH_OK, "the tab sets");
+                    const MwuiNode *root = Options_PageBuild(page, &focus);
+                    Test_Check(root && root->kind == MWUI_PANEL && mwui_measure(root, theme, scale, &page_w, &page_h),
+                               "the options page is a panel and measures");
+                    page_w = mwui_panel_cross(root, theme, scale, page_w, w);
+                    page_h = fminf(page_h, h);
+                    const MwuiRect at = {(w - page_w) * 0.5f, (h - page_h) * 0.5f, (w + page_w) * 0.5f, (h + page_h) * 0.5f};
+                    const int count = mwui_layout(root, theme, at, scale, boxes, UI_SCENE_MAX_BOXES);
+                    Test_Check(count > 1, "the options page solves");
+                    for (int i = 0; i < count; ++i) {
+                        const MwuiRect *box = &boxes[i].rect;
+                        Test_Check(box->x0 >= 0.0f && box->y0 >= 0.0f && box->x1 <= w + 0.05f && box->y1 <= h + 0.05f,
+                                   "an options row stays in the frame");
+                        Test_Check(boxes[i].depth > 1 || fabsf((box->x0 + box->x1) * 0.5f - middle) <= 0.1f,
+                                   "an options row stands over the middle of the panels");
+                    }
+                }
+                Options_TabReset(page);
+            }
+        }
+    }
 }
 
 int main(void) {
@@ -132,5 +185,7 @@ int main(void) {
                "a tab past either end is refused");
     Test_Check(Options_TabSet(Options_PageFind(20001), 0) == MOTECH_ERR_INVALID, "a page with no tabs refuses a tab");
     Options_TabReset(video);
+
+    check_split_combos();
     return 0;
 }

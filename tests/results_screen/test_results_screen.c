@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "split_combos.h"
 #include "test_check.h"
 #include "test_matrix.h"
 #include "ui/screens/match_ids.h"
@@ -229,6 +230,42 @@ static void viewport_aspect(void) {
     }
 }
 
+/**
+ * The results page stands in the middle of the whole frame after a match of every split combo, on 16:9 and on 4:3, and the
+ * winner model stands in the middle of the page. The page is laid as the scene lays it, at its own size.
+ */
+static void split_combos_centred(void) {
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    const MwuiTheme *theme = mwui_theme_shared();
+    for (size_t f = 0; f < SPLIT_FRAME_COUNT; f++) {
+        const float w = split_frames[f].width, h = split_frames[f].height;
+        const float scale = fminf(w / theme->design_w, h / theme->design_h);
+        for (size_t c = 0; c < SPLIT_COMBO_COUNT; c++) {
+            int focus = 0;
+            float page_w = 0.0f, page_h = 0.0f;
+            seat(split_combos[c].views, 0);
+            const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+            Test_Check(root->kind == MWUI_PANEL && mwui_measure(root, theme, scale, &page_w, &page_h), "the page measures");
+            page_w = mwui_panel_cross(root, theme, scale, page_w, w);
+            page_h = fminf(page_h, h);
+            const MwuiRect page = {(w - page_w) * 0.5f, (h - page_h) * 0.5f, (w + page_w) * 0.5f, (h + page_h) * 0.5f};
+            const int count = mwui_layout(root, theme, page, scale, boxes, UI_SCENE_MAX_BOXES);
+            Test_Check(count > 0, "the page solves");
+            int centred = 0;
+            for (int i = 0; i < count; i++) {
+                const MwuiRect *box = &boxes[i].rect;
+                Test_Check(box->x0 >= 0.0f && box->y0 >= 0.0f && box->x1 <= w + 0.05f && box->y1 <= h + 0.05f,
+                           "every box of the page stays in the frame");
+                if (boxes[i].depth <= 1 || boxes[i].node->id == RESULTS_VIEW_MODEL) {
+                    Test_Check(fabsf(box->x0 + box->x1 - w) <= 0.2f, "the page, its rows and the winner stand in the middle");
+                    centred++;
+                }
+            }
+            Test_Check(centred >= split_combos[c].views + 4, "the heading, the winner, every seat and CONTINUE were checked");
+        }
+    }
+}
+
 /** The banner alpha reads 255 at tick 26, then 225, 195 down to 0 at tick 35, derived from the step and the first frames. */
 static void banner_alpha(void) {
     Test_Check(Match_BannerAlpha(MATCH_RESULTS_BANNER_FRAME - 1) == 0, "the banner is hidden before its frame");
@@ -407,6 +444,7 @@ int main(int argc, char **argv) {
         {"seats_matrix", seats_matrix}, {"viewport_aspect", viewport_aspect}, {"banner_alpha", banner_alpha},
         {"overlay_tree", overlay_tree}, {"pak_row", pak_row},                 {"sweep", sweep},
         {"badges", badges},             {"no_countdown", no_countdown},
+        {"split_combos", split_combos_centred},
     };
     if (argc != 2) {
         fprintf(stderr, "usage: test_results_screen <case>\n");

@@ -511,7 +511,6 @@ float g_playerCrouchClearanceBounds[2] = {-10.2399998f, 10.2399998f};
 f32 g_playerCrouchDepthAndMinimumFall[2] = {40.9599991f, 0.00100000005f};
 f32 g_playerCrouchMinimumRiseAndBaseClearance[2] = {0.00100000005f, 40.9599991f};
 float g_playerCubicComplementUnit = 1.0f;
-float g_playerHudSprite1FBCenterScale = 0.5f;
 float g_playerHudSprite1FBOffset = 32.0f;
 float g_playerJumpInputDelayLimit = 11.25f;
 unsigned char g_playerMenuDialogRomResource[36] __attribute__((aligned(4))) = {

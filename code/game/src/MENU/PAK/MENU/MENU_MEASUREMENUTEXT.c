@@ -9,6 +9,7 @@
 #include "COMMON/MENU_ABBDC_VERSIONS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "MENU/MENU_BUILD_STATE.H"
+#include "ONSCRN/HUD_DRAW.H"
 
 u32 Defs_GetMemorySize(void);
 int IsModeThirteen(void);
@@ -81,7 +82,6 @@ void Menu_MeasureMenuText(MenuBuildEntry *text, CItemInfo *metrics) {
             }
             w = count * font->width;
         }
-        metrics->width = w;
         if (text->flags & 0x08000000) {
             metrics->height = g_hudReferenceViewportHeight * g_menuTextScreenHeightScale;
         } else if (font->kind == 2 && g_hudReferenceViewportHeight >= 223) {
@@ -89,7 +89,10 @@ void Menu_MeasureMenuText(MenuBuildEntry *text, CItemInfo *metrics) {
         } else {
             metrics->height = font->height * g_hudReferenceViewportHeight * g_menuTextFontHeightScale;
         }
-        metrics->width = metrics->width * g_hudReferenceViewportWidth / 284;
+        /* The glyphs draw with square pixels, so a line covers fewer columns on a wide target. Measured at the drawn width
+         * it centres on the view of its player. */
+        metrics->width = (s32)w * g_hudReferenceViewportWidth / 284;
+        metrics->width = (s32)((f32)metrics->width * Hud_TextAspectScale());
         break;
     case 4:
         font = textBoundsFont(text);

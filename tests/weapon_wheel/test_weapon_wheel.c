@@ -92,6 +92,10 @@ void OnScreen_DrawSpriteResource(s32 a, s32 b, f32 x, f32 y, f32 sx, f32 sy, s32
     (void)rgba;
     (void)a; (void)b; (void)x; (void)y; (void)sx; (void)sy; (void)c;
 }
+/* The wheel is laid out on the match grid of a 4:3 target. */
+s32 g_hudReferenceViewportWidth = 480;
+s32 g_hudReferenceViewportHeight = 360;
+float Hud_TextAspectScale(void) { return 1.0f; }
 f32 Math_Cosf(f32 x) { return cosf(x); }
 
 static CBarrel *barrel_of(void) {

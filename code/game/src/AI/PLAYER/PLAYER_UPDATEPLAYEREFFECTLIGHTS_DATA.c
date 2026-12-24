@@ -4,6 +4,7 @@
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "TYPES.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
+#include "ONSCRN/HUD_DRAW.H"
 
 /* Draws an icon sprite for a view: icons 0x2DA, 0x2E4, 0x2BC and 0x2EF to 0x2F2 sit at the centre of
    the view's viewport, any other icon is placed at a world point projected through Gsky_ProjectToScreen_PlayerUpdateplayereffectlightsData when
@@ -41,5 +42,5 @@ void Playerai_DrawProjectedAimIcon(GameplayCamera *view, CVector3 *point, s32 ic
         }
     }
     offset = scale * size - 1.0f;
-    OnScreen_DrawSpriteResource(icon, frame, x - offset, y - offset, size, size, 1, 0xffffffffu);
+    OnScreen_DrawSpriteResource(icon, (s32)frame, x - offset * Hud_TextAspectScale(), y - offset, size, size, 1, 0xffffffffu);
 }

@@ -8,6 +8,7 @@
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "ONSCRN/ONSCRN.H"
+#include "PORT/HUD_VIEW.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -51,11 +52,7 @@ void Cteamselect_DrawTeamIcons(struct TeamMenu *menu, TeamMenuIconView *items, s
     while (--count != -1) {
         view = ((GameplayCamera *)(player->view));
 #line 49
-        scaleX = view->viewWidth * (1.0f / 320.0f);
-        scaleY = view->viewHeight * (1.0f / 240.0f);
-        viewport = &view->viewWidth;
-        x = viewport[2] + viewport[0] * 0.5f + item->position.x * 0.5f * viewport[0];
-        y = viewport[3] + viewport[1] * 0.5f + item->position.y * 0.5f * viewport[1];
+        const HudCounterView area = Hud_ViewOf(view);
         alpha = item->width;
         if (item->icon != 0) {
             OnScreen_GetImageDimensions(item->icon, 0, &width, &height);
@@ -72,9 +69,9 @@ void Cteamselect_DrawTeamIcons(struct TeamMenu *menu, TeamMenuIconView *items, s
             }
             const u32 tint = ((u32)(u8)red << 24) | ((u32)(u8)green << 16) |
                              ((u32)(u8)blue << 8) | (u8)(s32)(alpha * fade);
-            OnScreen_DrawSpriteResource(item->icon, 0, x - width * item->height * scaleX * 0.5f,
-                          y - height * item->height * scaleY * 0.5f,
-                          scaleX * item->height, scaleY * item->height, 1, tint);
+            const HudSpritePlace place = Hud_CentredSprite(&area, 320.0f, 240.0f, item->position.x, item->position.y,
+                                                           (f32)width, (f32)height, item->height);
+            OnScreen_DrawSpriteResource(item->icon, 0, place.x, place.y, place.scaleX, place.scaleY, 1, tint);
         }
         item++;
     }

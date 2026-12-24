@@ -6,7 +6,6 @@ AccelSteeringParams code/game/include/COMMON/SHARED_PARTICLEINSTANCE.H
 Access_s32_40 code/game/include/COMMON/ANIMATIONTRIGGERDEFINITION.H
 ActorActionDescriptor code/game/include/COMMON/ANIMATIONTRIGGERDEFINITION.H
 ActorAnimationEventTable code/game/include/COMMON/ITEMRECAT20V1.H
-ActorCollisionResourceView code/game/include/COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H
 ActorDefinitionFlagsView code/game/include/COMMON/ITEMRECAT20V1.H
 ActorDefinitionHeader code/game/include/COMMON/ACTOR_DEFINITION.H
 ActorDefinitionModelRecord code/game/include/COMMON/ACTOR_DEFINITION.H

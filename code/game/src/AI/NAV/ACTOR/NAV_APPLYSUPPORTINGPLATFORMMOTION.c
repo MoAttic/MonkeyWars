@@ -3,9 +3,8 @@
 #include "AI/SOURCE.H"
 #include "TYPES.H"
 #include "GAME/BUILDDIRECTIONMATRIX.H"
+#include "COMMON/CCOLLISIONINFO2_T.H"
 #include "COMMON/LEVEL_ACTOR.H"
-
-typedef struct CollisionInfo CollisionInfo;
 
 
 extern u8 *InstHdr_GetEnabledItemValue(LevelActor *item);
@@ -13,7 +12,7 @@ extern void InstHdr_GetActorTargetOffset(u8 *player, CVector3 *vector);
 extern void Graphu64_AddVec3(CVector3 *result, CVector3 *left, CVector3 *right);
 extern void Graphu64_SubtractVectors(CVector3 *result, CVector3 *left, CVector3 *right);
 extern void Graphu64_TransformPoints(MatrixF *matrix, CVector3 *points, CVector3 *out, s32 count);
-extern int Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 pos, CollisionInfo *motionSettings);
+extern int Unicol_MoveActorWithCollision(LevelActor *actor, CVector3 pos, CCollisionInfo2_t *motionSettings);
 extern void Triggered_PathMotionNoOp(void);
 
 

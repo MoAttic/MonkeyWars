@@ -1315,11 +1315,6 @@ struct Link {
     unsigned char type;
 };
 
-struct CollisionInfo;
-struct CollisionInfo {
-    s32 w[8];
-};
-
 struct OSPifRam;
 typedef struct OSPifRam OSPifRam;
 

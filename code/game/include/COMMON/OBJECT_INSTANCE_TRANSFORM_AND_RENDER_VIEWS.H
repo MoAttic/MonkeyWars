@@ -93,34 +93,7 @@ typedef struct BlendPartBlockView BlendPartBlockView;
 
 
 
-struct CollisionInfo;
-
-
-
-
 extern float g_actorGroundRotationUnitW;
-
-
-struct ActorCollisionResourceView;
-typedef struct ActorCollisionResourceView ActorCollisionResourceView;
-
-
-
-
-
-
-
-struct CollisionInfo;
-struct ActorCollisionResourceView;
-struct ActorCollisionResourceView {
-    char pad0[0xC];
-    u32 collisionInfo;
-#line 227
-};
-/* 0xC reserved bytes + the 4 byte collision info word at +0xC = 16. */
-_Static_assert(sizeof(struct ActorCollisionResourceView) == 16, "actor collision resource record");
-_Static_assert(offsetof(struct ActorCollisionResourceView, collisionInfo) == 0xC, "actor collision resource record");
-
 
 
 typedef void (*ActorBoneBoundsCallback)(void *, void *);

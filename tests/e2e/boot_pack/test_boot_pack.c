@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "assets/pack_plugin.h"
+#include "assets/pack_texture.h"
 #include "audio/s_plugin.h"
 #include "game/g_public.h"
 #include "input/in_plugin.h"
@@ -21,6 +22,7 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "renderer/r_host.h"
+#include "renderer/r_model.h"
 #include "renderer/r_plugin.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
@@ -82,6 +84,36 @@ static int register_plugin(MoTechEngine *engine, const MoTechPluginInfo *info, c
         (void)fprintf(stderr, "boot_pack: the %s plugin was refused with status %d\n", name, status);
     }
     return status;
+}
+
+/**
+ * Decodes one material image of a model for the renderer and names the image on stderr when the pack has no usable one.
+ * @param user The mounted virtual file system.
+ * @param path Pack path of the image.
+ * @param out Receives the pixels.
+ * @return MOTECH_OK or the status of the refused image.
+ */
+static int decode_material(void *user, const char *path, Pack_Image *out)
+{
+    const int status = Pack_ImageLoad(user, path, out);
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "boot_pack: the model image %s was refused with status %d\n", path, status);
+    }
+    return status;
+}
+
+/**
+ * Frees the pixels of one material image. An image without pixels was freed before and ends the run.
+ * @param user The mounted virtual file system, unused.
+ * @param image The image.
+ */
+static void free_material(void *user, Pack_Image *image)
+{
+    (void)user;
+    if (image->rgba == nullptr) {
+        exit(fail("a model image was released twice"));
+    }
+    Pack_ImageFree(image);
 }
 
 /**
@@ -155,6 +187,11 @@ int main(int argc, char **argv)
         return fail("the headless platform did not open");
     }
     int result = 1;
+    const R_ModelImageSource images = {.load = decode_material, .release = free_material, .user = vfs};
+    if (R_ModelBindImages(&images) != MOTECH_OK) {
+        (void)fprintf(stderr, "boot_pack: R_ModelBindImages failed\n");
+        goto close_platform;
+    }
     if (S_Open(Sys_Host()) != MOTECH_OK) {
         (void)fprintf(stderr, "boot_pack: S_Open failed\n");
         goto close_platform;
@@ -213,6 +250,8 @@ close_audio:
 close_platform:
     R_HostClose(platform);
     Scene_LevelsUnbind();
+    Geometry_ModelsRelease();
+    (void)R_ModelBindImages(nullptr);
     Sys_EngineBind(nullptr);
     motech_engine_destroy(engine);
     motech_vfs_destroy(vfs);

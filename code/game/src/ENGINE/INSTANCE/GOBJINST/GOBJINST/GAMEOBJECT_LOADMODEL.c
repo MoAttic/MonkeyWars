@@ -1,5 +1,6 @@
 #include "COMMON/OBJB.H"
 #line 1
+#include "COMMON/CCOLLISIONINFO2_T.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/VECTOR4F.H"
@@ -146,12 +147,10 @@ void Graphu64_InterpolateQuaternionWithLinearFallback(void *, f32, void *, f32 *
 extern f32 g_actorGroundRotationBlendRates[];
 extern f32 g_actorRotationBlendAndResourceTuning[];
 
-typedef struct CollisionInfo CollisionInfo;
-
-extern CollisionInfo g_defaultActorCollisionInfo;
+extern CCollisionInfo2_t g_defaultActorCollisionInfo;
 
 
-extern s32 Unicol_MoveActorWithCollision(void *actor, CVector3 pos, CollisionInfo *motionSettings);
+extern s32 Unicol_MoveActorWithCollision(void *actor, CVector3 pos, CCollisionInfo2_t *motionSettings);
 
 extern void Link_DispatchObjectLinks(void *objectId, s32 triggerFlags, void *actor);
 
@@ -225,34 +224,36 @@ void Gobjinst_UpdateActorGroundRotation(LevelActor *actor) {
     }
 }
 
+/* Moves an actor with the collision response of its state and reports the contact. A state whose row names no response
+   moves with the default one, as on the cartridge. */
 void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
-    CollisionInfo *collision;
+    CCollisionInfo2_t *collision;
     u16 *old_contact;
     s32 collided;
-    s32 saved;
-    void (*callback)(void *, void *, CollisionInfo *);
+    f32 saved;
+    void (*callback)(void *, void *, CCollisionInfo2_t *);
 
     if ((((LevelActor *)(actor))->flags & 0x10000) && ((LevelActor *)(actor))->behavior.entry != 0) {
         LevelActor *view = (LevelActor *)actor;
-        ActorCollisionResourceView *resource = view->behavior.entry;
+        StateEntry *state = view->behavior.entry;
         void *previous = view->model;
         u16 *current;
         s32 *definition;
-        collision = resource ? ((void *)(uintptr_t)(resource->collisionInfo)) : 0;
+        collision = state->collision;
 #line 196
         if (collision == 0) {
             collision = &g_defaultActorCollisionInfo;
         }
-        saved = collision->w[2];
+        saved = collision->GravityAcceleration;
         if ((u32)(((LevelActor *)(actor))->behavior.result - 11020) < 8) {
-            collision->w[2] = 0;
+            collision->GravityAcceleration = 0.0f;
         }
         old_contact = previous;
         collided = Unicol_MoveActorWithCollision(actor, *destination, collision);
         if (previous != view->model) view->behavior.previousModel = previous;
-        collision->w[2] = saved;
+        collision->GravityAcceleration = saved;
         current = view->model;
-        definition = view->model;
+        definition = view->definition;
         if (old_contact && current && *old_contact != *current && definition && *definition == 1) {
             Link_DispatchObjectLinks(previous, 128, actor);
             Link_DispatchObjectLinks(((void *)(view->model)), 64, actor);
@@ -263,7 +264,7 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
             Link_DispatchActorLinks(((void *)(g_currentActorInstance.actor)), 32, actor);
 #line 219
         }
-        callback = (void (*)(void *, void *, CollisionInfo *))
+        callback = (void (*)(void *, void *, CCollisionInfo2_t *))
             ((void (*)(void))(uintptr_t)(((LevelActor *)actor)->behavior.updateStatus));
 #line 221
         if (callback != 0) {

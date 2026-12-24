@@ -5,12 +5,11 @@
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/CCOLLISIONINFO2_T.H"
 #include "COMMON/LEVEL_ACTOR.H"
 
-typedef struct CollisionInfo CollisionInfo;
-
 extern f32 Gobjinst_GetActorHeight(ActorInstanceHeader *);
-extern s32 CCollision_SweepPoint(ActorInstanceHeader *actorStorage, CVector3 current, CVector3 desired, CollisionInfo *motionSettings);
+extern s32 CCollision_SweepPoint(ActorInstanceHeader *actorStorage, CVector3 current, CVector3 desired, CCollisionInfo2_t *motionSettings);
 
 s32 Cbarrel_TestFlaggedAimObstruction(ActorInstanceHeader *probingActor, void *unused, ActorInstanceHeader *target) {
     ActorInstanceHeader saved;

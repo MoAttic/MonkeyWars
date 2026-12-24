@@ -2786,7 +2786,7 @@ struct StateEntry {
     s32 id;
     void *enter;
     void *update;
-    void *collision;
+    struct CCollisionInfo2_t *collision; /* the response the actor moves with in this state */
     void *callback;
     _Alignas(uintptr_t) f32 scale;
     _Alignas(uintptr_t) s32 threshold;

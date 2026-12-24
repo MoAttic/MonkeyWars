@@ -51,7 +51,45 @@ static bool pulled_past(Mixer *mixer, uint64_t before) {
     return false;
 }
 
+/**
+ * Plays a constant sound at the mixer's rate through SDL's disk driver and checks what the device was handed: after the first
+ * sound no sample is silent. SDL mixes silence into every frame the stream comes up short.
+ *
+ * @param block The frames the device asks for at a time.
+ */
+static void check_no_hole(const char *block) {
+    const char *path = "s_test_out.raw";
+    (void)SDL_setenv_unsafe("SDL_AUDIODRIVER", "disk", 1);
+    SDL_SetHint(SDL_HINT_AUDIO_DISK_OUTPUT_FILE, path);
+    SDL_SetHint(SDL_HINT_AUDIO_DISK_TIMESCALE, "0.1");
+    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, block);
+    Mixer mixer = {0};
+    S_OutSdl *device = nullptr;
+    const S_OutSdlConfig stereo = {.device = "auto", .channels = 2, .spatial = S_OUT_SPATIAL_OFF};
+    check(S_OutSdlOpen(&device, 22050, &stereo, pull, &mixer) == MOTECH_OK && device, "the disk stream opens");
+    check(pulled_past(&mixer, 40000), "the disk stream pulls two seconds");
+    S_OutSdlClose(device);
+    size_t bytes = 0;
+    int16_t *samples = SDL_LoadFile(path, &bytes);
+    check(samples && bytes > 40000 * 4, "the device wrote its sound");
+    const size_t frames = bytes / 4;
+    size_t first = 0, holes = 0;
+    while (first < frames && samples[2 * first] < 1900)
+        ++first;
+    for (size_t i = first; i < frames; ++i)
+        holes += samples[2 * i] < 1900 || samples[2 * i + 1] < 900;
+    if (first > 64 || holes)
+        (void)fprintf(stderr, "block %s: sound from frame %zu, %zu of %zu frames silent after it\n", block, first, holes, frames);
+    check(first <= 64 && holes == 0, "the device never runs short of sound");
+    SDL_free(samples);
+    (void)SDL_RemovePath(path);
+    SDL_ResetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES);
+}
+
 int main(void) {
+    static const char *const blocks[] = {"128", "441", "512", "1024"};
+    for (size_t i = 0; i < sizeof blocks / sizeof blocks[0]; ++i)
+        check_no_hole(blocks[i]);
     (void)SDL_setenv_unsafe("SDL_AUDIODRIVER", "dummy", 1);
     Mixer mixer = {.music_position = 4242, .volume = 0.8f};
     S_OutSdl *device = nullptr;

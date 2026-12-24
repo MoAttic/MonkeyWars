@@ -12,6 +12,7 @@
 
 constexpr size_t BLOCK_FRAMES = 512;
 constexpr size_t MAX_CHANNELS = 8;
+constexpr size_t RESAMPLER_AHEAD = 8;       /* SDL's resampler reads up to seven frames past the ones it asks for, plus rounding */
 constexpr int CROSSFEED_ROOM = 64;          /* the most samples the far ear's delay takes, enough for 192000 Hz */
 constexpr uint32_t CROSSFEED_PER_SECOND = 3000; /* the head's path to the far ear lasts 1/3000 second */
 constexpr float CROSSFEED_KEEP = 0.65f;     /* what the far ear's low pass keeps of itself each 48000 Hz sample */
@@ -126,7 +127,7 @@ static void SDLCALL pull_audio(void *userdata, SDL_AudioStream *stream, int addi
     int16_t stereo[BLOCK_FRAMES * 2];
     int16_t wide[BLOCK_FRAMES * MAX_CHANNELS];
     const size_t frame_bytes = (size_t)device->src_channels * sizeof(int16_t);
-    size_t frames = ((size_t)additional + frame_bytes - 1) / frame_bytes;
+    size_t frames = ((size_t)additional + frame_bytes - 1) / frame_bytes + RESAMPLER_AHEAD;
     while (frames) {
         const size_t count = frames < BLOCK_FRAMES ? frames : BLOCK_FRAMES;
         const int rc = device->pull(device->context, stereo, count);

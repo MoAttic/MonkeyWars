@@ -1427,6 +1427,19 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
                         status);
             Test_Check(status == MOTECH_OK, "a registered screen draws at the smallest and the oddest sizes");
         }
+        /* The game refreshes a select screen after every action, so a refresh must leave the cursor on the row it is on. */
+        if (screens[k].owner == UI_SELECT_OWNER_CHARACTER || screens[k].owner == UI_SELECT_OWNER_EQUIPMENT ||
+            screens[k].owner == UI_SELECT_OWNER_JOIN) {
+            const int layer = UI_SceneTopLayer();
+            const int first = UI_SceneFocus(layer);
+            MwuiAction moved;
+            reset(-1);
+            Test_Check(UI_SceneEmit(assets, api, 640.0f, 480.0f) == MOTECH_OK, "a select screen draws");
+            Test_Check(UI_SceneInput(MWUI_IN_DOWN, 0.0f, 0.0f, &moved) && moved.kind == MWUI_ACT_FOCUS && moved.id != first,
+                       "down moves the cursor of a select screen");
+            Test_Check(UI_ScreenRefresh(screens[k].owner) == MOTECH_OK && UI_SceneFocus(layer) == moved.id,
+                       "a refresh keeps the cursor of a select screen");
+        }
         UI_ScreenReset();
         UI_SceneClearAll();
     }

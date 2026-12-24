@@ -191,6 +191,7 @@ static const RunnerStep pause_steps[] = {
     IDLE(40)
 #define TO_TRIAL_CATALOG                                                                                           \
     TO_TRIAL_CHARACTER_SELECT,                                                                                     \
+    DOWN, IDLE(20), /* from the character to the ready row */                                                      \
     OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_CATALOG, "Trial catalog")
 /* The boss trials are the presets of the second character on Trials Character Select: with the first character the
  * rows 9 and 22 place no boss, so a boss scenario moves the cursor once before it accepts. */
@@ -198,7 +199,14 @@ static const RunnerStep pause_steps[] = {
     TO_TRIAL_CHARACTER_SELECT,                                                                                     \
     PRESS(P1, RUNNER_DR, "the second character"),                                                                 \
     IDLE(20),                                                                                                      \
+    DOWN, IDLE(20), /* from the character to the ready row */                                                      \
     OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_CATALOG, "Trial catalog")
+/* The chosen trial opens its match notice (screen 25), and a press there starts it. */
+#define START_TRIAL(note)                                                                                          \
+    PRESS(P1, RUNNER_A, note),                                                                                     \
+    OWNER(RUNNER_OWNER_OPTIONS_TRANSITION, "Trial match notice"),                                                  \
+    IDLE(40),                                                                                                      \
+    PRESS(P1, RUNNER_A, "start the match")
 /* A step on the trial map, whose 36 trials fill rows of six cells from the first trial at the top left. */
 #define MAP_RIGHT PRESS(P1, RUNNER_DR, "the next trial"), IDLE(20)
 #define MAP_DOWN PRESS(P1, RUNNER_DD, "the next row of trials"), IDLE(20)
@@ -222,7 +230,7 @@ static const RunnerStep pause_steps[] = {
 static const RunnerStep boss_bastille_steps[] = {
     TO_BOSS_CATALOG,
     MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
-    PRESS(P1, RUNNER_A, "the CATHEDRAL trial"),
+    START_TRIAL("the CATHEDRAL trial"),
     BOSS_FIGHT(RUNNER_LEVEL_CATHEDRAL, RUNNER_BOSS_BASTILLE),
 };
 
@@ -230,7 +238,7 @@ static const RunnerStep boss_bastille_steps[] = {
 static const RunnerStep boss_mantid_steps[] = {
     TO_BOSS_CATALOG,
     MAP_DOWN, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
-    PRESS(P1, RUNNER_A, "the WAREHOUSE trial"),
+    START_TRIAL("the WAREHOUSE trial"),
     BOSS_FIGHT(RUNNER_LEVEL_WAREHOUSE, RUNNER_BOSS_MANTID),
 };
 
@@ -238,7 +246,7 @@ static const RunnerStep boss_mantid_steps[] = {
 static const RunnerStep boss_boss_steps[] = {
     TO_BOSS_CATALOG,
     MAP_DOWN, MAP_DOWN, MAP_DOWN, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
-    PRESS(P1, RUNNER_A, "the AMPHITHEATER trial"),
+    START_TRIAL("the AMPHITHEATER trial"),
     BOSS_FIGHT(RUNNER_LEVEL_AMPHITHEATER, RUNNER_BOSS_BOSS),
 };
 
@@ -246,14 +254,14 @@ static const RunnerStep boss_boss_steps[] = {
 static const RunnerStep boss_talset_steps[] = {
     TO_BOSS_CATALOG,
     MAP_DOWN, MAP_DOWN, MAP_DOWN, MAP_DOWN, MAP_DOWN, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
-    PRESS(P1, RUNNER_A, "the STARLIGHT trial"),
+    START_TRIAL("the STARLIGHT trial"),
     BOSS_FIGHT(RUNNER_LEVEL_STARLIGHT, RUNNER_BOSS_TALSET),
 };
 
 /* The trial match, which the first human wins through the cartridge's score limit path, and the trial results. */
 static const RunnerStep trials_steps[] = {
     TO_TRIAL_CATALOG,
-    PRESS(P1, RUNNER_A, "the first trial"),
+    START_TRIAL("the first trial"),
     MATCH_ON("trial in play"),
     COMBAT(P1, 200, "active combat"),
     {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_WIN, 0, "the first human wins the trial"},
@@ -271,7 +279,7 @@ static const RunnerStep trials_steps[] = {
 static const RunnerStep trials_cathedral_steps[] = {
     TO_TRIAL_CATALOG,
     MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
-    PRESS(P1, RUNNER_A, "the CATHEDRAL trial"),
+    START_TRIAL("the CATHEDRAL trial"),
     {RUNNER_STEP_LEVEL, P1, 0, RUNNER_LEVEL_CATHEDRAL, LOAD, "CATHEDRAL in play"},
     COMBAT(P1, 200, "active combat"),
     {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_WIN, 0, "the first human wins the trial"},

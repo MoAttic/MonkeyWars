@@ -210,21 +210,33 @@ static float select_level(void *user, int id) {
 
 /* ---- builds ----------------------------------------------------------------------------------------------------- */
 
+/**
+ * Picks the row a build focuses. An open passes no row and starts on the first one, a refresh passes the row under the
+ * cursor and keeps it.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
+ * @param first The row an open starts on.
+ */
+static void select_keep_focus(int *focus_id, int first) {
+    if (*focus_id == 0) {
+        *focus_id = first;
+    }
+}
+
 static const MwuiNode *select_build_character(void *state, int *focus_id) {
     (void)state;
-    *focus_id = UI_SELECT_ID_CHARACTER_CHOICE;
+    select_keep_focus(focus_id, UI_SELECT_ID_CHARACTER_CHOICE);
     return &k_character_root;
 }
 
 static const MwuiNode *select_build_equipment(void *state, int *focus_id) {
     (void)state;
-    *focus_id = UI_SELECT_ID_EQUIP_CHOICE;
+    select_keep_focus(focus_id, UI_SELECT_ID_EQUIP_CHOICE);
     return &k_equip_root;
 }
 
 static const MwuiNode *select_build_join(void *state, int *focus_id) {
     (void)state;
-    *focus_id = UI_SELECT_ID_JOIN_RANK;
+    select_keep_focus(focus_id, UI_SELECT_ID_JOIN_RANK);
     return &k_join_root;
 }
 

@@ -78,6 +78,14 @@ int main(void)
     CHECK(S_CuesCue(&table, 1820) && S_CuesCue(&table, 1850) && S_CuesCue(&table, 1840) == nullptr);
     S_CuesFree(&table);
 
+    /* the ids the game asks for and no cartridge has, and the ids of the cartridge next to them */
+    static const uint32_t absent[] = {1, 416, 1610, 1622, 1840};
+    static const uint32_t present[] = {0, 4, 256, 530, 1600, 1620, 1621, 1623, 1820, 1850, 2220};
+    for (size_t i = 0; i < sizeof absent / sizeof absent[0]; i++)
+        CHECK(S_CuesAbsent(absent[i]));
+    for (size_t i = 0; i < sizeof present / sizeof present[0]; i++)
+        CHECK(!S_CuesAbsent(present[i]));
+
     /* empty arrays are a valid pack */
     CHECK(parse("{\"cues\":[],\"tracks\":[]}", &table, why) == MOTECH_OK);
     CHECK(table.cue_count == 0 && S_CuesCue(&table, 0) == nullptr);

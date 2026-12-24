@@ -321,6 +321,8 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
         return rc;
     const S_Cue *row = S_CuesCue(&events.table, cue);
     if (!row) {
+        if (S_CuesAbsent(cue))
+            return MOTECH_ERR_NOT_FOUND;
         char line[96];
         (void)snprintf(line, sizeof line, "audio: cue %u is not in %s", (unsigned)cue, CUES_PATH);
         log_line(MOTECH_LOG_ERROR, line);

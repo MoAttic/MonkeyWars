@@ -69,6 +69,15 @@ int S_CuesParse(const char *json, size_t length, S_CueTable *out, char *why, siz
 const S_Cue *S_CuesCue(const S_CueTable *table, uint32_t id);
 
 /**
+ * Tells whether the game asks for a sound id that no cartridge has. A match reads the ids 1, 416, 1610 and 1622 from its data
+ * and asks for them in combat, and the flight of the Cerebral Bore asks for 1840. The sound bank of every edition holds the
+ * same ids and none of these, so there is nothing to play. The importer never writes a row for one, and a pack may add one.
+ * @param id The cue id.
+ * @return True for an id whose missing row is no fault of the pack.
+ */
+bool S_CuesAbsent(uint32_t id);
+
+/**
  * Finds a music track.
  * @param table The table.
  * @param id The track id.

@@ -193,12 +193,17 @@ static const RunnerStep pause_steps[] = {
     TO_TRIAL_CHARACTER_SELECT,                                                                                     \
     DOWN, IDLE(20), /* from the character to the ready row */                                                      \
     OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_CATALOG, "Trial catalog")
-/* The boss trials are the presets of the second character on Trials Character Select: with the first character the
- * rows 9 and 22 place no boss, so a boss scenario moves the cursor once before it accepts. */
+/* The presets of a trial differ by character, and the first character of the roster meets no boss on rows 9 and 22. The
+ * second one meets every boss but the one of row 22, which the third one meets. */
+#define NEXT_CHARACTER PRESS(P1, RUNNER_DR, "the next character"), IDLE(20)
 #define TO_BOSS_CATALOG                                                                                            \
     TO_TRIAL_CHARACTER_SELECT,                                                                                     \
-    PRESS(P1, RUNNER_DR, "the second character"),                                                                 \
-    IDLE(20),                                                                                                      \
+    NEXT_CHARACTER,                                                                                                \
+    DOWN, IDLE(20), /* from the character to the ready row */                                                      \
+    OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_CATALOG, "Trial catalog")
+#define TO_AMPHITHEATER_CATALOG                                                                                    \
+    TO_TRIAL_CHARACTER_SELECT,                                                                                     \
+    NEXT_CHARACTER, NEXT_CHARACTER,                                                                                \
     DOWN, IDLE(20), /* from the character to the ready row */                                                      \
     OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_CATALOG, "Trial catalog")
 /* The chosen trial opens its match notice (screen 25), and a press there starts it. */
@@ -244,7 +249,7 @@ static const RunnerStep boss_mantid_steps[] = {
 
 /* AMPHITHEATER (row 22): the boss, kind 14. */
 static const RunnerStep boss_boss_steps[] = {
-    TO_BOSS_CATALOG,
+    TO_AMPHITHEATER_CATALOG,
     MAP_DOWN, MAP_DOWN, MAP_DOWN, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
     START_TRIAL("the AMPHITHEATER trial"),
     BOSS_FIGHT(RUNNER_LEVEL_AMPHITHEATER, RUNNER_BOSS_BOSS),

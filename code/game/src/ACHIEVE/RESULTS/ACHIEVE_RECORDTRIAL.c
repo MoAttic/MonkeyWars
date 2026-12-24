@@ -168,6 +168,10 @@ static int save_players(void) {
     return refused;
 }
 
+/**
+ * Records a trial the humans won and saves every player that came from a card.
+ * @return MOTECH_OK, or the first refusal of a card or of a trial with no preset.
+ */
 int Achieve_RecordTrialResult(void) {
     s_save_text = "";
     if (g_gameSettings.counters.humanWon != 1) {
@@ -196,6 +200,10 @@ int Achieve_RecordTrialResult(void) {
     return save_players();
 }
 
+/**
+ * Words on how the save of the last recorded trial went.
+ * @return The words, empty when no player came from a card.
+ */
 const char *Achieve_TrialSaveText(void) {
     return s_save_text;
 }

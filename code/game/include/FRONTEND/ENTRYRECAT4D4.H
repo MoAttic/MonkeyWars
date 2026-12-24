@@ -48,6 +48,39 @@ struct ResourceSmpFlickerCreateFlickerWidget;
 
 extern void Equip_ApplySelectedPlayerLoadouts(void);
 
+/** States of a player's loadout panel. */
+enum { EQUIP_PANEL_EMPTY = 0, EQUIP_PANEL_CHOOSING = 1, EQUIP_PANEL_CONFIRMED = 2 };
+/** Modes of a player's loadout panel: the loadout of the character stands as it is, or every column turns. */
+enum { EQUIP_MODE_FIXED = 0, EQUIP_MODE_FREE = 2 };
+
+/**
+ * Creates the loadout state of the players the match roster seats, each starting from the weapons of the character.
+ * @return MOTECH_OK, MOTECH_ERR_NOMEM, or MOTECH_ERR_NOT_FOUND when the world lacks a seated character.
+ */
+int Equip_BeginSelection(void);
+
+/** Releases the loadout state. */
+void Equip_EndSelection(void);
+
+/**
+ * Finds the player whose turn it is to choose a loadout.
+ * @return The first player still choosing, or -1 when nobody is.
+ */
+s32 Equip_ChoosingPlayer(void);
+
+/**
+ * Confirms a player's loadout. The last confirm writes every loadout to the match and opens the page that follows.
+ * @param player Player slot 0 to 3.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a player who is not choosing or a play mode with no loadout page.
+ */
+int Equip_ConfirmSelection(s32 player);
+
+/**
+ * Takes back the loadout confirmed last.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when no player has confirmed.
+ */
+int Equip_ReopenSelection(void);
+
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

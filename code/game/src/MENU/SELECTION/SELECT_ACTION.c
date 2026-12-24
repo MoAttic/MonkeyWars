@@ -3,6 +3,7 @@
  * @module Game side actions of the character select (7), equipment select (8) and join options (12) screens.
  */
 #include "PORT/MENU_SEAM.H"
+#include "../../FRONTEND/MATCH/MATCH_INTERNAL.h"
 
 #include <stdio.h>
 
@@ -19,12 +20,9 @@
 
 extern void *g_characterSelectionMenu;
 
-extern void Menu_CyclePlayerCharacterVariant(s32 player);
-extern s32 Selection_ActivateCharacterSelectionMode(void);
 extern s32 Selection_DestroyCharacterSelectionMenu(void);
 extern void Equip_SelectEquipmentColumn(s32 player, s32 column);
 extern void Equip_CycleEquipmentChoice(s32 player, s32 step);
-extern s32 Frontend_ConfirmEquipmentSelection(void *unused0, void *unused1, s32 event);
 extern s32 Join_CycleJoinRequestRank(s32 unused0, s32 unused1, u32 eventData, s32 eventValue);
 extern s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unused2, s32 event);
 extern s32 Frontend_SelectPreviousJoinModel(void *unused0, void *unused1, void *unused2, s32 event);
@@ -41,6 +39,10 @@ static constexpr s32 SELECT_COSTUMES = 17;
 static constexpr u32 SELECT_JOIN_CYCLE_EVENT = 3u << 16;
 /** Cue played when a select row is accepted. */
 static constexpr uint32_t SELECT_CUE_ACCEPT = 3711;
+/** Cue played when a player moves to another character. */
+static constexpr uint32_t SELECT_CUE_CHARACTER = 3711;
+/** Cue played when a player's costume turns. */
+static constexpr uint32_t SELECT_CUE_COSTUME = 3708;
 /** Cue played when a select row turns. */
 static constexpr uint32_t SELECT_CUE_TURN = 3712;
 /** Cue played when a select page is left. */
@@ -80,6 +82,11 @@ static void select_sync_equipment(UI_SelectState *state) {
         return;
     }
     for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
+        if (screen->panels[state->player].mode == EQUIP_MODE_FIXED) {
+            state->equip_name[column][0] = '\0';
+            state->equip_level[column] = 0.0f;
+            continue;
+        }
         const int row = (int)screen->panels[state->player].values[column];
         (void)snprintf(state->equip_name[column], UI_SELECT_TEXT, "Item %d", row);
         state->equip_level[column] = (float)(row + 1) / 8.0f;
@@ -96,33 +103,64 @@ static void select_sync_join(UI_SelectState *state) {
 }
 
 /**
- * Handles one character select action.
- * @param action Solved menu action.
- * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND for an id the screen has not.
+ * Turns the loadout page to the player who chooses next.
+ * @param state Shared select state naming the player of the page.
  */
-static int select_character_action(const MwuiAction *action) {
+static void select_seat_loadout(UI_SelectState *state) {
+    const s32 player = Equip_ChoosingPlayer();
+    if (player >= 0) {
+        state->player = player;
+        select_sync_equipment(state);
+    }
+}
+
+/**
+ * Handles one character select action: left and right turn the character, accept turns the costume, the ready row confirms
+ * and back takes the last confirm back before it leaves.
+ * @param state Shared select state, which takes the first player of the loadout page.
+ * @param action Solved menu action.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the screen has not, or the refusal of the step or the confirm.
+ */
+static int select_character_action(UI_SelectState *state, const MwuiAction *action) {
     const int id = action->id;
-    if (action->kind == MWUI_ACT_BACK || id == UI_SELECT_ID_CHARACTER_BACK) {
+    if (action->kind == MWUI_ACT_BACK && Menu_ReopenPlayerCharacter() == MOTECH_OK) {
         (void)Select_PlayCue(SELECT_CUE_BACK);
-        (void)Selection_DestroyCharacterSelectionMenu();
+        return MOTECH_OK;
+    }
+    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && id == UI_SELECT_ID_CHARACTER_BACK)) {
+        (void)Select_PlayCue(SELECT_CUE_BACK);
+        if (g_characterSelectionMenu) {
+            (void)Selection_DestroyCharacterSelectionMenu();
+        }
         return UI_ScreenClose(UI_SELECT_OWNER_CHARACTER);
     }
+    if (action->kind == MWUI_ACT_FOCUS) {
+        return MOTECH_OK;
+    }
     if (id >= UI_SELECT_ID_CHARACTER_CHOICE && id < UI_SELECT_ID_CHARACTER_CHOICE + UI_SELECT_PLAYERS) {
-        if (action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE) {
-            (void)Select_PlayCue(SELECT_CUE_TURN);
-            Menu_CyclePlayerCharacterVariant(id - UI_SELECT_ID_CHARACTER_CHOICE);
+        const int player = id - UI_SELECT_ID_CHARACTER_CHOICE;
+        if (!Menu_PlayerIsChoosing(player)) {
+            return MOTECH_OK; /* an empty seat or a confirmed character does not turn */
+        }
+        if (action->kind == MWUI_ACT_ADJUST) {
+            (void)Select_PlayCue(SELECT_CUE_CHARACTER);
+            return Menu_StepPlayerCharacter(player, action->delta);
+        }
+        if (action->kind == MWUI_ACT_ACTIVATE) {
+            (void)Select_PlayCue(SELECT_CUE_COSTUME);
+            return Menu_StepPlayerCostume(player);
         }
         return MOTECH_OK;
     }
     if (id >= UI_SELECT_ID_CHARACTER_READY && id < UI_SELECT_ID_CHARACTER_READY + UI_SELECT_PLAYERS) {
-        if (action->kind == MWUI_ACT_ACTIVATE) {
-            (void)Select_PlayCue(SELECT_CUE_ACCEPT);
-            (void)Selection_ActivateCharacterSelectionMode();
+        const int player = id - UI_SELECT_ID_CHARACTER_READY;
+        if (action->kind != MWUI_ACT_ACTIVATE || !Menu_PlayerIsChoosing(player)) {
+            return MOTECH_OK;
         }
-        return MOTECH_OK;
-    }
-    if (action->kind == MWUI_ACT_FOCUS) {
-        return MOTECH_OK;
+        (void)Select_PlayCue(SELECT_CUE_ACCEPT);
+        const int status = Menu_ConfirmPlayerCharacter(player);
+        select_seat_loadout(state);
+        return status;
     }
     return MOTECH_ERR_NOT_FOUND;
 }
@@ -131,13 +169,22 @@ static int select_character_action(const MwuiAction *action) {
  * Handles one equipment select action for the active player.
  * @param state Shared select state naming the player.
  * @param action Solved menu action.
- * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND for an id the screen has not.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the screen has not, or MOTECH_ERR_INVALID with nobody choosing.
  */
-static int select_equipment_action(const UI_SelectState *state, const MwuiAction *action) {
+static int select_equipment_action(UI_SelectState *state, const MwuiAction *action) {
     const int id = action->id;
-    if (action->kind == MWUI_ACT_BACK || id == UI_SELECT_ID_EQUIP_BACK) {
+    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && id == UI_SELECT_ID_EQUIP_BACK)) {
         (void)Select_PlayCue(SELECT_CUE_BACK);
-        return UI_ScreenClose(UI_SELECT_OWNER_EQUIPMENT);
+        if (Equip_ReopenSelection() == MOTECH_OK) {
+            select_seat_loadout(state);
+            return MOTECH_OK;
+        }
+        Equip_EndSelection();
+        const int closed = UI_ScreenClose(UI_SELECT_OWNER_EQUIPMENT);
+        return closed == MOTECH_OK ? PlayerCount_OpenCharacterSelect(Match_StateGet()->players) : closed;
+    }
+    if (Equip_ChoosingPlayer() < 0) {
+        return MOTECH_ERR_INVALID;
     }
     if (id >= UI_SELECT_ID_EQUIP_CHOICE && id < UI_SELECT_ID_EQUIP_CHOICE + UI_SELECT_EQUIP_COLUMNS) {
         if (action->kind == MWUI_ACT_ADJUST || action->kind == MWUI_ACT_ACTIVATE) {
@@ -151,7 +198,9 @@ static int select_equipment_action(const UI_SelectState *state, const MwuiAction
     if (id == UI_SELECT_ID_EQUIP_CONFIRM) {
         if (action->kind == MWUI_ACT_ACTIVATE) {
             (void)Select_PlayCue(SELECT_CUE_ACCEPT);
-            (void)Frontend_ConfirmEquipmentSelection(nullptr, nullptr, state->player);
+            const int status = Equip_ConfirmSelection(state->player);
+            select_seat_loadout(state);
+            return status;
         }
         return MOTECH_OK;
     }
@@ -222,7 +271,7 @@ int G_MenuSelectAction(int owner, const MwuiAction *action) {
     }
     switch (owner) {
     case UI_SELECT_OWNER_CHARACTER:
-        status = select_character_action(action);
+        status = select_character_action(state, action);
         select_sync_character(state);
         break;
     case UI_SELECT_OWNER_EQUIPMENT:
@@ -236,7 +285,7 @@ int G_MenuSelectAction(int owner, const MwuiAction *action) {
     default:
         return MOTECH_ERR_NOT_FOUND;
     }
-    if (status == MOTECH_OK && action->kind != MWUI_ACT_BACK) {
+    if (status == MOTECH_OK) {
         const int refreshed = UI_ScreenRefresh(owner);
         if (refreshed != MOTECH_OK && refreshed != MOTECH_ERR_NOT_FOUND) {
             return refreshed;

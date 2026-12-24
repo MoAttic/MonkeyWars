@@ -28,7 +28,7 @@ struct Shared_PlayerSettingsRecord {
     u8 aimActive; /* +0x7E: aim controller active flag */
     u8 slot; /* +0x7F: Frontend_ApplyModeChoice ROM slot-number stores */
     s8 character; /* +0x80: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-    u8 variant; /* +0x81: selected costume, Menu_ApplySlotValueGfx_FrontendDrawmodelpreview */
+    u8 variant; /* +0x81: selected costume, Menu_ConfirmPlayerCharacter */
     u8 controllerFlag; /* +0x82: controller option flag */
     u8 selection; /* +0x83: selection byte of the control view */
     union {

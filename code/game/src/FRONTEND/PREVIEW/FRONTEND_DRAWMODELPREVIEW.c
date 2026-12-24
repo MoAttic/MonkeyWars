@@ -223,8 +223,8 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     return &self->copy4;
 }
 
-/* Stores a value into the word at offset 0x49C of an object; Menu_ApplySlotValueGfx_FrontendDrawmodelpreview and Frontend_ConfirmEquipmentSelection call
-   it with zero, Preview_InitModelPreview writes the same word directly and Preview_DrawModelPreview reads it. */
+/* Stores a value into the word at offset 0x49C of an object; Menu_ConfirmPlayerCharacter calls
+   it with zero, Menu_ReopenPlayerCharacter with one, Preview_InitModelPreview writes the same word directly and Preview_DrawModelPreview reads it. */
 
 
 void Preview_SetPreviewTransformUpdate(ModelPreview *preview, s32 value) {

@@ -21,11 +21,15 @@ R_ModelState g_selectPreviewState;
 /** How the menu camera is laid over the target for that box. */
 PreviewFit g_selectPreviewFit;
 #include "TYPES.H"
+#include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "PORT/MENU_SEAM.H"
 #include "PORT/SCREEN_SWITCH.H"
+
+extern s32 Selection_DestroyCharacterSelectionMenu(void);
 
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileCharacterUnlockCounts ((u8 (*)[0x190])(ProfileStorage() + 0x57))
@@ -56,25 +60,6 @@ extern s32 Defs_TestBit(void *bitArray, s32 index);
 
 extern void Defs_SetBitValue(u8 *bits, s32 index, s32 value);
 
-/* Cycles player p's choice on the screen g_characterSelectionMenu: dims the item for the current choice at 0x18
-   of p's 0x4C8-byte entry (from p's 36-byte layout row g_characterSelectionMenuEntries, cells from 0xC) to alpha 0x50
-   through Widget_SetWidgetFlag40_EquipActivateequipmentpanel(0), advances the choice modulo the count byte (at least one) found at
-   0x57 plus the index Key_GetCharacterPreviewModel gives for the entry's word at 0x10 in p's 400-byte record of
-   g_localPlayerProfiles, highlights the new choice's item with alpha 0x96 and stores it. Written from the
-   assembly with the entries as an array member of the screen. */
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 /* Activates player p's panel on the screen g_characterSelectionMenu: passes p and the frame item id from p's
    36-byte layout row g_characterSelectionMenuEntries, takes the row's cursor item into the word at 0x8
@@ -83,37 +68,6 @@ extern void Defs_SetBitValue(u8 *bits, s32 index, s32 value);
 
 
 
-
-
-
-
-
-
-
-
-
-
-/* Resets player p's choice on the screen g_characterSelectionMenu: calls Widget_SetWidgetFlag08_EquipActivateequipmentpanel(1) on the three items in
-   option cells from 0x18 of p's 36-byte layout row g_characterSelectionMenuEntries, dims the item of the current choice at 0x18 of
-   p's 0x4C8-byte entry to alpha 0x50 through Widget_SetWidgetFlag40_EquipActivateequipmentpanel(0) and resets the choice to 0; unless
-   the entry's kind at 0x10 is -1 it then calls Widget_SetWidgetFlag08_EquipActivateequipmentpanel(0) on as many of those cells as the
-   count byte (at least one) at 0x57 plus the index Key_GetCharacterPreviewModel gives for the kind in p's
-   400-byte record of g_localPlayerProfiles, and highlights the item of the choice with alpha 0x96. Adapted
-   from Menu_CyclePlayerCharacterVariant. */
-
-
-
-
-
-
-
-
-
-
-
-
-
-/* Confirms a player's character choice and, once no player is still choosing, fills the match roster and starts the game; scheduler lever: the block-scoped match pointer inside the roster loop places the hoisted match address after the loop constants, as the cartridge does. */
 
 
 
@@ -281,72 +235,159 @@ static void character_unlock_bits(u8 bits[4]) {
     }
 }
 
+/** Characters of the roster table. */
+static constexpr s32 SELECT_ROSTER = 17;
+/** Selection states of a seated player. */
+enum { SELECT_STATE_CHOOSING = 1, SELECT_STATE_CONFIRMED = 3 };
+/** Page a one player trial opens after the character, the trial catalog. */
+static constexpr int SELECT_NEXT_TRIAL_CATALOG = 10;
+/** Play mode of a one player trial. */
+static constexpr u8 SELECT_MODE_ONE_PLAYER_TRIAL = 1;
+
 /**
- * Steps a player's costume choice to the next costume the profile unlocked for the chosen character.
- * @param player Player slot 0 to 3.
+ * Finds the entry of a player who may still change the character.
+ * @param player Player slot.
+ * @return The entry, or nullptr with no open selection, for a slot out of range or for a player who is not choosing.
  */
-void Menu_CyclePlayerCharacterVariant(s32 player) {
-    s32 choice;
-    s32 count;
-
-    choice = ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice;
-    count = g_profileCharacterUnlockCounts[player][Key_GetCharacterPreviewModel(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind)];
-    if (count <= 0) {
-        count = 1;
+static SelectionScreenPlayer *choosing_entry(s32 player) {
+    SelectionScreenState *menu = g_characterSelectionMenu;
+    if (menu == nullptr || player < 0 || player >= UI_SELECT_PLAYERS ||
+        menu->players[player].selectionState != SELECT_STATE_CHOOSING) {
+        return nullptr;
     }
-    choice = (choice + 1) % count;
-    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice = choice;
+    return &menu->players[player];
 }
 
-
-/* The roster loop below walks all eight roster slots, but the selection screen keeps only four player rows: the
- * original reads rows 4 to 7 as the guest memory after them (row 4's state is the screen's footerStep; rows 5 to 7
- * lie past its 4952-byte block, in whatever the heap holds there). The recomp oracle reads the same bytes, so the
- * port keeps those reads, addressed in guest RAM from the screen's base rather than through its four-row array. */
-static SelectionScreenPlayer *selection_row(SelectionScreenState *menu, s32 i) {
-    return (SelectionScreenPlayer *)((char *)menu->players + i * (s32)sizeof(SelectionScreenPlayer));
+/**
+ * Tells whether a player is seated and still choosing a character.
+ * @param player Player slot 0 to 3.
+ * @return True while the player's character and costume may change.
+ */
+bool Menu_PlayerIsChoosing(s32 player) {
+    return choosing_entry(player) != nullptr;
 }
 
-void Menu_ApplySlotValueGfx(int player, int choice) {
-    int i;
-    int j;
-    int count;
-    Shared_PlayerSettingsRecord *slot;
-    int kind;
+/**
+ * Moves a choosing player to the next character the profiles unlocked, in roster order, with the first costume.
+ * @param player Player slot 0 to 3.
+ * @param delta Minus one or one.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or the refusal of the preview.
+ */
+int Menu_StepPlayerCharacter(s32 player, s32 delta) {
+    SelectionScreenPlayer *entry = choosing_entry(player);
+    u8 unlocked[4] = {0};
 
-    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].selectionState = 3;
-#line 326
-    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].tintFramesLeft = 1;
-    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind = choice;
-    Key_FindCharacterPreviewRow(choice);
-    Preview_SetPreviewTransformUpdate(&((SelectionScreenState *)(g_characterSelectionMenu))->players[player].model, 0);
-
-    count = 0;
-    for (j = 0; j < 4; j++) {
-        if (((SelectionScreenState *)(g_characterSelectionMenu))->players[j].selectionState == 1 || ((SelectionScreenState *)(g_characterSelectionMenu))->players[j].selectionState == 2) {
-            count++;
+    if (entry == nullptr || (delta != 1 && delta != -1)) {
+        return MOTECH_ERR_INVALID;
+    }
+    character_unlock_bits(unlocked);
+    s32 row = Key_FindCharacterPreviewRow(entry->kind);
+    for (s32 i = 1; i < SELECT_ROSTER; i++) {
+        row = (row + delta + SELECT_ROSTER) % SELECT_ROSTER;
+        if (Defs_TestBit(unlocked, row)) {
+            entry->kind = g_frontendKeyEntries[row].key;
+            entry->choice = 0;
+            return Menu_LoadCharacterPreview(entry, player);
         }
     }
-    if (count != 0) {
-        return;
-    }
+    return MOTECH_OK;
+}
 
-    slot = g_gameSettings.playerSettings;
-    for (i = 0; i < 8; i++) {
-        slot[i].enabled = 0;
-        if (selection_row(((SelectionScreenState *)(g_characterSelectionMenu)), i)->selectionState == 3) {
-            slot[i].locked = 0;
-            slot[i].enabled = 1;
-            slot[i].slot = i;
-            kind = Key_GetCharacterPreviewModel(selection_row(((SelectionScreenState *)(g_characterSelectionMenu)), i)->kind);
-            slot[i].character = kind;
-            if (g_gameSettings.controllerMode == 1) {
-                g_profileCharacterSelections[i * 400] = kind;
-            }
-            slot[i].variant = (u8)selection_row(((SelectionScreenState *)(g_characterSelectionMenu)), i)->choice;
+/**
+ * Steps a choosing player's costume to the next one the profile unlocked for the character.
+ * @param player Player slot 0 to 3.
+ * @return MOTECH_OK or MOTECH_ERR_INVALID.
+ */
+int Menu_StepPlayerCostume(s32 player) {
+    SelectionScreenPlayer *entry = choosing_entry(player);
+
+    if (entry == nullptr) {
+        return MOTECH_ERR_INVALID;
+    }
+    /* A profile counts no costume for a character it never earned one for: the first costume is always there. */
+    const s32 earned = g_profileCharacterUnlockCounts[player][Key_GetCharacterPreviewModel(entry->kind)];
+    entry->choice = (entry->choice + 1) % (earned > 0 ? earned : 1);
+    return MOTECH_OK;
+}
+
+/**
+ * Seats the match roster from the confirmed players. The four seats past the players hold nobody.
+ * @param menu Selection whose players all confirmed.
+ */
+static void seat_roster(const SelectionScreenState *menu) {
+    for (s32 i = 0; i < (s32)(sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0]); i++) {
+        Shared_PlayerSettingsRecord *slot = &g_gameSettings.playerSettings[i];
+
+        slot->enabled = 0;
+        if (i >= UI_SELECT_PLAYERS || menu->players[i].selectionState != SELECT_STATE_CONFIRMED) {
+            continue;
+        }
+        const s32 character = Key_GetCharacterPreviewModel(menu->players[i].kind);
+        slot->locked = 0;
+        slot->enabled = 1;
+        slot->slot = (u8)i;
+        slot->character = (s8)character;
+        slot->variant = (u8)menu->players[i].choice;
+        if (g_gameSettings.controllerMode == SELECT_MODE_ONE_PLAYER_TRIAL) {
+            g_profileCharacterSelections[i * 400] = (unsigned char)character;
         }
     }
-    G_ScreenSwitch(g_gameSettings.controllerMode == 1 ? 10 : 8);
+}
+
+/**
+ * Confirms a player's character. The last confirm seats the match roster and opens the page that follows.
+ * @param player Player slot 0 to 3.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or the refusal of the loadout state.
+ */
+int Menu_ConfirmPlayerCharacter(s32 player) {
+    SelectionScreenPlayer *entry = choosing_entry(player);
+    u8 unlocked[4] = {0};
+
+    if (entry == nullptr) {
+        return MOTECH_ERR_INVALID;
+    }
+    character_unlock_bits(unlocked);
+    if (!Defs_TestBit(unlocked, Key_FindCharacterPreviewRow(entry->kind))) {
+        return MOTECH_ERR_INVALID;
+    }
+    entry->selectionState = SELECT_STATE_CONFIRMED;
+    entry->tintFramesLeft = 1;
+    Preview_SetPreviewTransformUpdate(&entry->model, 0);
+    if (Menu_CountPendingCharacterSelections() != 0) {
+        return MOTECH_OK;
+    }
+    seat_roster(g_characterSelectionMenu);
+    if (g_gameSettings.controllerMode == SELECT_MODE_ONE_PLAYER_TRIAL) {
+        (void)Selection_DestroyCharacterSelectionMenu();
+        G_ScreenSwitch(SELECT_NEXT_TRIAL_CATALOG);
+        return MOTECH_OK;
+    }
+    const int status = Equip_BeginSelection();
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    (void)Selection_DestroyCharacterSelectionMenu();
+    G_FrontendSetModeOne(1);
+    G_ScreenSwitch(UI_SELECT_OWNER_EQUIPMENT);
+    return MOTECH_OK;
+}
+
+/**
+ * Takes back the character confirmed by the last confirmed player in slot order.
+ * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND.
+ */
+int Menu_ReopenPlayerCharacter(void) {
+    SelectionScreenState *menu = g_characterSelectionMenu;
+
+    for (s32 i = UI_SELECT_PLAYERS - 1; menu != nullptr && i >= 0; i--) {
+        if (menu->players[i].selectionState == SELECT_STATE_CONFIRMED) {
+            menu->players[i].selectionState = SELECT_STATE_CHOOSING;
+            menu->players[i].choice = 0;
+            Preview_SetPreviewTransformUpdate(&menu->players[i].model, 1);
+            return MOTECH_OK;
+        }
+    }
+    return MOTECH_ERR_NOT_FOUND;
 }
 
 void Menu_RandomizeCharacterPreview(s32 player) {

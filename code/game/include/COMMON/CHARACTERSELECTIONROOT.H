@@ -43,6 +43,43 @@ struct SelectionScreenPlayer;
 int Menu_LoadCharacterPreview(struct SelectionScreenPlayer *entry, s32 player);
 
 /**
+ * Tells whether a player is seated and still choosing a character.
+ * @param player Player slot 0 to 3.
+ * @return True while the player's character and costume may change.
+ */
+bool Menu_PlayerIsChoosing(s32 player);
+
+/**
+ * Moves a choosing player to the next character the profiles unlocked, in roster order, with the first costume.
+ * @param player Player slot 0 to 3.
+ * @param delta Minus one or one.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a player who is not choosing or another delta, or the refusal of the preview.
+ */
+int Menu_StepPlayerCharacter(s32 player, s32 delta);
+
+/**
+ * Steps a choosing player's costume to the next one the profile unlocked for the character.
+ * @param player Player slot 0 to 3.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a player who is not choosing.
+ */
+int Menu_StepPlayerCostume(s32 player);
+
+/**
+ * Confirms a player's character. The last confirm seats the match roster and opens the page that follows: the trial catalog
+ * in a one player trial, else the weapon loadout.
+ * @param player Player slot 0 to 3.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a player who is not choosing or a locked character, or the refusal of the
+ *         loadout state, in which case the character page stays open.
+ */
+int Menu_ConfirmPlayerCharacter(s32 player);
+
+/**
+ * Takes back the character confirmed by the last confirmed player in slot order.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when no player has confirmed.
+ */
+int Menu_ReopenPlayerCharacter(void);
+
+/**
  * Draws the character select bays into the open frame: each bay black, then the portrait of a seated player inside it.
  * Draws nothing while another screen is on top. Call it once a built frame, after the world.
  */

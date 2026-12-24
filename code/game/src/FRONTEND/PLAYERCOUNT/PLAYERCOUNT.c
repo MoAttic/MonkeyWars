@@ -21,6 +21,7 @@
 
 extern s32 Control_IsControllerConnected(s32);
 extern int Control_CountConnectedControllers(void);
+extern void Frontend_PrepareCustomGame(void);
 
 /**
  * Steps the player count of screen 26 and refreshes the screen.
@@ -79,6 +80,7 @@ int PlayerCount_OpenCharacterSelect(int players) {
         return MOTECH_ERR_INVALID;
     }
     match->players = players;
+    Frontend_PrepareCustomGame(); /* a trial played before leaves its own play mode, which has another page order */
     int status = PlayerCount_Confirm();
     if (status != MOTECH_OK) {
         return status;

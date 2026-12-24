@@ -76,6 +76,7 @@ static const MwuiNode k_equip_bars[UI_SELECT_EQUIP_COLUMNS] = {
 };
 
 static const MwuiNode k_equip_rows_all[] = {
+    {.kind = MWUI_LABEL, .text_key = "select.equip.player"},
     {.kind = MWUI_VBOX, MWUI_CHILDREN(k_equip_rows)},
     {.kind = MWUI_GRID, .columns = UI_SELECT_EQUIP_COLUMNS, MWUI_CHILDREN(k_equip_bars)},
     {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_EQUIP_CONFIRM, .text_key = "select.confirm"},
@@ -160,6 +161,11 @@ static const char *select_text(void *user, const char *key) {
         if (strcmp(key, k_words[i].key) == 0) {
             return k_words[i].rom_id ? RomText(k_words[i].rom_id) : k_words[i].text;
         }
+    }
+    if (strcmp(key, "select.equip.player") == 0) {
+        static const int players[UI_SELECT_PLAYERS] = {ROM_TEXT_PLAYER_1, ROM_TEXT_PLAYER_2, ROM_TEXT_PLAYER_3,
+                                                       ROM_TEXT_PLAYER_4};
+        return state->player >= 0 && state->player < UI_SELECT_PLAYERS ? RomText(players[state->player]) : nullptr;
     }
     int index = select_key_index(key, "select.name.", UI_SELECT_PLAYERS);
     if (index >= 0) {

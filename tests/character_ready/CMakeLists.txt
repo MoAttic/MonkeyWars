@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Create Match from the player count to the match start over the real game units: the character page, the loadout page, the
+# arena page and the match options. The screen stack, the audio, the profiles, the world and the heap are faked.
+cmake_minimum_required(VERSION 3.28)
+get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+set(units
+    "${root}/code/game/src/MENU/SELECTION/SELECT_ACTION.c"
+    "${root}/code/game/src/MENU/SELECTION/SELECTION_DESTROYCHARACTERSELECTIONMENU.c"
+    "${root}/code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c"
+    "${root}/code/game/src/FRONTEND/PLAYERCOUNT/PLAYERCOUNT.c"
+    "${root}/code/game/src/FRONTEND/MATCH/MATCH.c"
+    "${root}/code/game/src/FRONTEND/EQUIP/EQUIP.c"
+    "${root}/code/game/src/FRONTEND/EQUIP/EQUIP_ACTIVATEEQUIPMENTPANEL.c"
+    "${root}/code/game/src/FRONTEND/EQUIP/EQUIP_SELECTION.c"
+    "${root}/code/game/src/FRONTEND/KEY/KEY.c"
+    "${root}/code/game/src/DATA/NATIVE/canonical_globals.c"
+    "${root}/code/game/src/DATA/NATIVE/game_tables.c"
+    "${root}/code/game/src/DATA/NATIVE/state.c")
+set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
+set_source_files_properties(test_character_ready.c engine_seam.c PROPERTIES COMPILE_OPTIONS "-Werror")
+set(target test_character_ready)
+add_executable(${target} test_character_ready.c engine_seam.c ${units})
+target_compile_features(${target} PRIVATE c_std_23)
+target_include_directories(${target} PRIVATE "${root}/code" "${root}/tests")
+target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+# Only the functions the test reaches are linked: the rest of the game units is dropped with the sections.
+target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
+    ${RAGE_ORIGINAL_C_WARNING_FLAGS} -UNDEBUG -idirafter "${root}/code/game/include")
+if(APPLE)
+    target_link_options(${target} PRIVATE -Wl,-dead_strip)
+else()
+    target_link_options(${target} PRIVATE -Wl,--gc-sections)
+endif()
+target_link_libraries(${target} PRIVATE motech_core motech_pack motech_ui motech_render motech_input m)
+add_test(NAME character_ready COMMAND ${target})
+set_tests_properties(character_ready PROPERTIES LABELS unit TIMEOUT 10)

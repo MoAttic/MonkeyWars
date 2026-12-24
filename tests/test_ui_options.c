@@ -175,6 +175,25 @@ int main(void) {
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "0"),
                "fog steps back to OFF");
 
+    /* WEAPON DETAIL starts HIGH at g_weaponModels 0 and steps to ORIGINAL (1) and LOW (2). Game Options shows the same. */
+    static const char *const weapon_labels[] = {"HIGH", "ORIGINAL", "LOW"};
+    static const char *const weapon_values[] = {"0", "1", "2"};
+    int models_id = 0;
+    const OptRow *detail = row_named(20002, "WEAPON DETAIL:", &id);
+    const OptRow *models = row_named(20005, "WEAPON MODELS:", &models_id);
+    Test_Check(detail && models && !strcmp(detail->cvar, "g_weaponModels") && !strcmp(models->cvar, "g_weaponModels"),
+               "both weapon rows turn g_weaponModels");
+    for (int i = 0; i < 3; ++i) {
+        Test_Check(i == 0 || G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0}) == MOTECH_OK,
+                   "weapon detail steps");
+        Test_Check(!strcmp(motech_cvar_find(cvars, "g_weaponModels")->string, weapon_values[i]),
+                   "weapon detail counts 0, 1, 2");
+        Test_Check(Options_RowValue(detail, text, sizeof text) == MOTECH_OK && !strcmp(text, weapon_labels[i]),
+                   "weapon detail reads HIGH, ORIGINAL, LOW");
+        Test_Check(Options_RowValue(models, text, sizeof text) == MOTECH_OK && !strcmp(text, weapon_labels[i]),
+                   "weapon models reads HIGH, ORIGINAL, LOW");
+    }
+
     /* r_smp is the one Experimental toggle under Enhanced Options on Graphics and defaults to 0. */
     const OptRow *smp = row_named(20002, "THREADED PRESENT (EXPERIMENTAL)", &id);
     Test_Check(smp && smp->experimental && smp->kind == OPT_ROW_TOGGLE && !strcmp(smp->cvar, "r_smp"),

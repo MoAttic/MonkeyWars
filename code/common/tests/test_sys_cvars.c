@@ -85,11 +85,11 @@ int main(void) {
                    !takes(registry, "g_language", "7z"),
                "a language is a tag and auto is no tag");
     int weapon_models = -1;
-    Test_Check(Sys_CvarInt(registry, "g_weaponModels", &weapon_models) == MOTECH_OK && weapon_models == 2,
-               "weapon models default to high detail remastered");
+    Test_Check(Sys_CvarInt(registry, "g_weaponModels", &weapon_models) == MOTECH_OK && weapon_models == 0,
+               "weapon models default to high (0)");
     Test_Check(takes(registry, "g_weaponModels", "0") && takes(registry, "g_weaponModels", "1") &&
                    takes(registry, "g_weaponModels", "2") && !takes(registry, "g_weaponModels", "3"),
-               "weapon models accept original (0), enhanced (1) and remastered (2)");
+               "weapon models accept high (0), original (1) and low (2)");
     Test_Check(takes(registry, "g_bloodColor", "2") && takes(registry, "g_bloodColor", "") && !takes(registry, "g_bloodColor", "3"),
                "a game setting is empty or in range");
     int layout = -1;

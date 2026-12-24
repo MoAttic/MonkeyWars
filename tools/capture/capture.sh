@@ -34,6 +34,7 @@ die() { echo "capture: $*" >&2; exit 2; }
 # One row a scene: NAME KIND ARGUMENTS
 #   demo BOTS CAMERAS ARENA LAYOUT2 LAYOUT3     an all bot match
 #   weapon ID MODELS                            four bots that hold one weapon, one camera, g_weaponModels MODELS
+#                                               (0 high, 1 original, 2 low, numbered as in v1.0.40)
 #   flyover ARENA                               the camera flight before a match
 #   menu STEP...                                KEY pressed, =STILL taken, @SECONDS waited
 scenes() {
@@ -50,7 +51,7 @@ flyover_map08_prey flyover 8
 flyover_map12_tempered flyover 12
 badges menu Down Down =main Return @3 =grid Right =grid_right Down =grid_down
 EOF
-    for models in 0 1; do
+    for models in 1 2; do
         id=0
         for weapon in warhammer razor_wind tek_crossbow mag60 shotgun assault_rifle minigun plasma_rifle freeze_gun \
             flare_gun grenade_launcher scorpion napalm_gel emaciator inflator chest_burster raptor_claw mite_bite \

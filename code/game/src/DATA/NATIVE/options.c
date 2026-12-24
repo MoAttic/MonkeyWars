@@ -7,16 +7,16 @@
 
 #include "PORT/GAME_LOOP.H"
 
-enum { WEAPON_MODELS_ORIGINAL = 0, WEAPON_MODELS_ENHANCED = 1, WEAPON_MODELS_REMASTERED = 2 };
+enum { WEAPON_MODELS_HIGH = 0, WEAPON_MODELS_ORIGINAL = 1, WEAPON_MODELS_LOW = 2 };
 enum { CLOCK_TICKS_PER_SECOND = 46875000 };
 
 int use_hd_weapon_models(int player_weapon_class_mode) {
     const int mode = G_OptionInt("g_weaponModels");
 
-    if (mode == WEAPON_MODELS_REMASTERED) {
+    if (mode == WEAPON_MODELS_HIGH) {
         return 1;
     }
-    if (mode == WEAPON_MODELS_ORIGINAL) {
+    if (mode == WEAPON_MODELS_LOW) {
         return 0;
     }
     return player_weapon_class_mode == 1;
@@ -26,7 +26,7 @@ int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode) {
     if (!computer) {
         return use_hd_weapon_models(player_weapon_class_mode);
     }
-    return G_OptionInt("g_weaponModels") == WEAPON_MODELS_REMASTERED;
+    return G_OptionInt("g_weaponModels") == WEAPON_MODELS_HIGH;
 }
 
 int G_HudFrameRate(void) {

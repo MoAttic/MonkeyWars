@@ -73,15 +73,15 @@ static inline void G_TwoPlayerColumnsSet(bool columns) {
 }
 
 /**
- * Tells whether the player weapons draw as the enhanced and remastered models. The g_weaponModels option picks original
- * (0), enhanced (1, only for the models of the weapon class mode 1) or remastered (2).
+ * Tells whether the player weapons draw as the high detail models. The g_weaponModels option picks high (0, always),
+ * original (1, the cartridge rule: only in weapon class mode 1) or low (2, never).
  * @param player_weapon_class_mode Weapon class mode of the player.
  * @return Non zero for the high detail models.
  */
 int use_hd_weapon_models(int player_weapon_class_mode);
 
 /**
- * Same as use_hd_weapon_models for an actor, a computer player draws the high detail models for remastered only.
+ * Same as use_hd_weapon_models for an actor, a computer player draws the high detail models for high only.
  * @param computer Non zero for a computer player.
  * @param player_weapon_class_mode Weapon class mode of the player.
  * @return Non zero for the high detail models.

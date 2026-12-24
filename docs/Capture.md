@@ -49,8 +49,8 @@ sh tools/capture/capture.sh record 'weapon_m1_*'   # the 22 weapons at g_weaponM
 sh tools/capture/capture.sh verify                 # H.264, AAC, faststart and still sizes, with a manifest
 ```
 
-`g_weaponModels` is numbered another way in v1.0.40. Pair the values that show the same models:
+`g_weaponModels` has the numbers of v1.0.40, so a scene pairs with the reference scene of the same value:
 
-- 1.1 value 0 (original) with v1.0.40 value 2 (low).
-- 1.1 value 1 (enhanced, detailed with one camera) with v1.0.40 value 1 (original).
-- 1.1 value 2 (remastered) with v1.0.40 value 0 (high).
+- 0 (high) always shows the detailed models.
+- 1 (original) shows the detailed models with one camera only, as on the cartridge.
+- 2 (low) always shows the simple models.

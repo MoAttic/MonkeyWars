@@ -56,7 +56,7 @@ void Stage_StartConfiguredMatch(void) {
     CGameStatus *match;
 
     Runner_CancelRoundEnd();
-    Match_SeedGame(G_PinnedSeed());
+    G_MatchReseed();
     G_FrontendRequestClose();
     G_ScreenSwitch(STAGE_GAME_SCREEN);
     humans = 0;

@@ -6,6 +6,8 @@
 #define _POSIX_C_SOURCE 200809L /* clock_gettime */
 #endif
 #include "cl_quick_match.h"
+#include "motech/status.h"
+#include "qcommon/com_rng.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -55,20 +57,15 @@ static CL_QuickMatchSetup active_intro_setup;
 static bool active_intro_enabled;
 static int active_humans = 1;
 
-void QuickMatchRandom_Seed(QuickMatchRandom *random, uint32_t seed)
+/* A number in 0 to count - 1. An empty range stops the program. */
+static uint32_t draw_below(MoTechRng *random, uint32_t count)
 {
-    random->state = seed ? seed : 0x9e3779b9u; /* xorshift never leaves zero */
-    random->last_arena = 0;
-}
-
-uint32_t QuickMatchRandom_Below(QuickMatchRandom *random, uint32_t count)
-{
-    uint32_t x = random->state;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    random->state = x;
-    return count ? x % count : 0;
+    uint32_t ticket;
+    if (motech_rng_range_u32(random, 0, count, &ticket) != MOTECH_OK) {
+        fprintf(stderr, "quick-match: no number can be drawn below %u\n", (unsigned)count);
+        abort();
+    }
+    return ticket;
 }
 
 void QuickMatch_Defaults(QuickMatchChoices *choices)
@@ -105,7 +102,7 @@ bool QuickMatch_FromText(QuickMatchChoices *choices, const char *skill)
     return true;
 }
 
-static const QuickMatchRule *pick_weighted_rule(QuickMatchRandom *random)
+static const QuickMatchRule *pick_weighted_rule(MoTechRng *random)
 {
     uint32_t total = 0;
     uint32_t ticket;
@@ -113,7 +110,7 @@ static const QuickMatchRule *pick_weighted_rule(QuickMatchRandom *random)
     for (i = 0; i < QUICK_MATCH_RULES; ++i) {
         if (QuickMatch_Rules[i].weight > 0) total += (uint32_t)QuickMatch_Rules[i].weight;
     }
-    ticket = QuickMatchRandom_Below(random, total);
+    ticket = draw_below(random, total);
     for (i = 0; i < QUICK_MATCH_RULES; ++i) {
         const uint32_t weight = QuickMatch_Rules[i].weight > 0 ? (uint32_t)QuickMatch_Rules[i].weight : 0u;
         if (ticket < weight) return &QuickMatch_Rules[i];
@@ -122,8 +119,8 @@ static const QuickMatchRule *pick_weighted_rule(QuickMatchRandom *random)
     return &QuickMatch_Rules[QUICK_MATCH_RULES - 1];
 }
 
-bool QuickMatch_Roll(QuickMatchRandom *random, const QuickMatchChoices *choices, int (*arena_count)(int kind),
-                     CL_QuickMatchSetup *setup)
+bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices *choices,
+                     int (*arena_count)(int kind), CL_QuickMatchSetup *setup)
 {
     const QuickMatchRule *rule = pick_weighted_rule(random);
     const int arenas = arena_count(rule->kind);
@@ -131,13 +128,13 @@ bool QuickMatch_Roll(QuickMatchRandom *random, const QuickMatchChoices *choices,
     int weights[QUICK_MATCH_CHARACTERS];
     int arena, i;
     if (arenas < 1) return false;
-    if (arenas > 1 && random->last_arena >= 1 && random->last_arena <= arenas) {
-        arena = 1 + (int)QuickMatchRandom_Below(random, (uint32_t)(arenas - 1));
-        if (arena >= random->last_arena) ++arena;
+    if (arenas > 1 && *last_arena >= 1 && *last_arena <= arenas) {
+        arena = 1 + (int)draw_below(random, (uint32_t)(arenas - 1));
+        if (arena >= *last_arena) ++arena;
     } else {
-        arena = 1 + (int)QuickMatchRandom_Below(random, (uint32_t)arenas);
+        arena = 1 + (int)draw_below(random, (uint32_t)arenas);
     }
-    random->last_arena = arena;
+    *last_arena = arena;
     memset(setup, 0, sizeof *setup);
     setup->kind = rule->kind;
     setup->arena = arena;
@@ -153,7 +150,7 @@ bool QuickMatch_Roll(QuickMatchRandom *random, const QuickMatchChoices *choices,
         uint32_t total = 0, ticket;
         int pick = i, k;
         for (k = i; k < QUICK_MATCH_CHARACTERS; ++k) total += (uint32_t)weights[k];
-        ticket = QuickMatchRandom_Below(random, total);
+        ticket = draw_below(random, total);
         for (k = i; k < QUICK_MATCH_CHARACTERS; ++k) {
             if (ticket < (uint32_t)weights[k]) {
                 pick = k;
@@ -189,25 +186,15 @@ void CL_QuickMatch_LogPlayer(int character, int variant, const CL_QuickMatchSetu
             character, variant, on, CL_QUICK_WEAPON_BYTES);
 }
 
-/* One generator for the process. It is seeded from the clock at the first draw unless a seed was set before (a rig that needs
- * the starts to repeat from run to run). */
-static QuickMatchRandom process_random;
-static bool process_seeded;
-
-void Dbg_QuickMatch_SetSeed(uint32_t seed)
-{
-    QuickMatchRandom_Seed(&process_random, seed);
-    process_seeded = true;
-}
+/* The arena of the process's last draw, 0 before the first. */
+static int process_last_arena;
 
 int CL_QuickMatch_Roll(CL_QuickMatchSetup *setup, int (*arena_count)(int kind))
 {
-    QuickMatchRandom *random = &process_random;
     QuickMatchChoices now;
-    if (!process_seeded) Dbg_QuickMatch_SetSeed((uint32_t)time(NULL) * 2654435761u ^ (uint32_t)clock());
     if (have_remembered) now = remembered;
     else QuickMatch_Defaults(&now);
-    if (!QuickMatch_Roll(random, &now, arena_count, setup)) return 0;
+    if (!QuickMatch_Roll(Com_RngLocal(COM_RNG_QUICKMATCH), &process_last_arena, &now, arena_count, setup)) return 0;
     active_intro_setup = *setup;
     active_intro_enabled = true;
     fprintf(stderr, "quick-match: rule '%s' kind %d arena %d bots %d skill %d\n", setup->rule, setup->kind, setup->arena,

@@ -26,11 +26,8 @@ bool Dbg_SwitchesOn(void) {
 const char *dbg_env(DbgSwitch option) {
 #ifdef RAGE_DEBUG_SWITCHES
     static const char *const names[] = {
-        [Dbg_DebugAmmoLog] = "DBG_AMMO_LOG",
-        [Dbg_DebugQuickMatchSeed] = "RAGE_QUICKMATCH_SEED",
-        [IN_DebugInputLog] = "IN_INPUT_LOG",
-        [IN_DebugKeyScript] = "IN_KEY_SCRIPT",
-        [IN_DebugVirtualPads] = "IN_VIRTUAL_PADS",
+        [Dbg_DebugAmmoLog] = "DBG_AMMO_LOG",     [IN_DebugInputLog] = "IN_INPUT_LOG",
+        [IN_DebugKeyScript] = "IN_KEY_SCRIPT",   [IN_DebugVirtualPads] = "IN_VIRTUAL_PADS",
         [IN_DebugVpadScript] = "IN_VPAD_SCRIPT",
     };
     if (!Dbg_SwitchesOn() || (unsigned)option >= sizeof names / sizeof *names)

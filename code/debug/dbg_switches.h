@@ -14,7 +14,6 @@ extern "C" {
 /** Every diagnostic switch the product knows. */
 typedef enum DbgSwitch {
     Dbg_DebugAmmoLog,
-    Dbg_DebugQuickMatchSeed,
     IN_DebugInputLog,
     IN_DebugKeyScript,
     IN_DebugVirtualPads,

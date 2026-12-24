@@ -26,30 +26,6 @@ void Runner_CancelRoundEnd(void);
 /* Answers 1 while a match is in play, the round session of the cartridge (UPDATEFADETRANSITION.c). */
 int Runner_MatchInPlay(void);
 
-/* The match seed, the g_rngSeed cvar (G_PinnedSeed). 0 writes no generator, so every draw stays as it is without a
- * seed. Each generator holds 32 bits, so the halves of the seed are folded and a seed below 2^32 stays itself. */
-void Graphu64_SeedRandom(uint32_t seed);      /* GRAPHU64_BUILDLOOKATMATRIX.c: sets both game generators */
-void Dbg_QuickMatch_SetSeed(uint32_t seed);   /* cl_quick_match.c: sets the Quickmatch generator */
-
-static inline uint32_t Match_FoldSeed(uint64_t seed)
-{
-    return (uint32_t)(seed ^ (seed >> 32));
-}
-
-static inline void Match_SeedGame(uint64_t seed)
-{
-    if (seed != 0) {
-        Graphu64_SeedRandom(Match_FoldSeed(seed));
-    }
-}
-
-static inline void Match_SeedQuickmatch(uint64_t seed)
-{
-    if (seed != 0) {
-        Dbg_QuickMatch_SetSeed(Match_FoldSeed(seed));
-    }
-}
-
 /* Stage_PlaceStageOpponents tells the runner each stage opponent it places: the preset's opponent kind (12 Bastille
  * shield, 13 Mantid, 14 boss, 15 Tal Set escort, 16 and others), the control mode it gave the slot and the Bastille
  * shield the match counters hold after it. The runner answers nothing: it records what the trial's boss encounter was. */

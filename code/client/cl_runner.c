@@ -13,6 +13,8 @@
 #include "cl_runner_render.h"
 #include "cl_runner_rig.h"
 #include "input/in_script.h"
+#include "qcommon/com_rng.h"
+#include "motech/status.h"
 #include "ui/screens.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
@@ -406,6 +408,27 @@ static void step_console_queue(void)
     fprintf(stderr, "runner: console line typed at poll %ld: %s\n", run.script.poll, line);
 }
 
+/* The tick of a match whose Shared record is printed, so two runs of one seed can be compared by
+ * their lines. */
+enum { RNG_REPORT_STEP = 600 };
+
+/* Prints the Shared record at step RNG_REPORT_STEP of a match. A poll runs once a tick, so a match
+ * prints it once. */
+static void print_match_rng(void) {
+    if (Com_RngSharedStep() != RNG_REPORT_STEP)
+        return;
+    uint8_t bytes[COM_RNG_SNAPSHOT_BYTES];
+    if (Com_RngSharedWrite(bytes) != MOTECH_OK) {
+        fprintf(stderr, "runner: the Shared random record was not written at step %d\n",
+                RNG_REPORT_STEP);
+        abort();
+    }
+    char hex[2 * COM_RNG_SNAPSHOT_BYTES + 1];
+    for (size_t i = 0; i < COM_RNG_SNAPSHOT_BYTES; ++i)
+        snprintf(hex + 2 * i, 3, "%02x", bytes[i]);
+    fprintf(stderr, "rng: step %d %s\n", RNG_REPORT_STEP, hex);
+}
+
 /**
  * Once per simulation tick: runs the script against what the game shows and presses the scripted pads through the map.
  */
@@ -420,6 +443,7 @@ void RageRunner_Poll(void)
         view.owner = notice >= 0 ? notice : UI_ScreenTop(UI_LAYER_MENU);
         atomic_store(&run.owner, view.owner);
         view.match = Runner_MatchInPlay() != 0;
+        if (view.match) print_match_rng();
         view.level = view.match && run.seated_known ? run.seated.level : -1;
         if (run.seated_known) {
             view.seated_known = 1;

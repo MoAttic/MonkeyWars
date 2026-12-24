@@ -39,6 +39,16 @@ static inline uint64_t G_PinnedSeed(void) {
     return seed;
 }
 
+/**
+ * Restarts every random layer at a match start when the player pinned a seed, so the match repeats.
+ * An unpinned run is left alone: a reset there would make every next Quickmatch repeat the first.
+ */
+static inline void G_MatchReseed(void) {
+    if (G_PinnedSeed() != 0 && motech_engine_reset_rng(Sys_Engine()) != MOTECH_OK) {
+        G_Fatal("the engine refused to reset its random numbers at the match start");
+    }
+}
+
 static inline bool G_OptionToggle(const char *name) {
     return G_OptionInt(name) != 0;
 }

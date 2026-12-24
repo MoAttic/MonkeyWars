@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Co-located unit tests of the debug subsystem: the switch gate, the quick match seed and the ammo probe.
+# Co-located unit tests of the debug subsystem: the switch gate and the ammo probe.
 # cmake/test_discovery.cmake adds this directory after every library exists and labels the tests unit.
 add_executable(dbg_test_boot test_boot.c ../dbg_boot.c ../dbg_switches.c ../dbg_probe.c)
 target_compile_definitions(dbg_test_boot PRIVATE RAGE_DEBUG_SWITCHES=1)

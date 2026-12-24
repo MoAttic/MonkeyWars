@@ -6,6 +6,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "motech/rng.h"
+
 /* One Quickmatch match, drawn fresh on every start by code/client/cl_quick_match.c. The game side only reads it. */
 enum {
     CL_QUICK_WEAPON_BYTES = 10,
@@ -95,15 +97,6 @@ extern const QuickMatchRule QuickMatch_Rules[QUICK_MATCH_RULES];
 /* All 17 playable character ids, eligible in Quickmatch regardless of profile unlock state. */
 extern const int QuickMatch_Characters[QUICK_MATCH_CHARACTERS];
 
-/* A small seeded generator so a start can be repeated. */
-typedef struct QuickMatchRandom {
-    uint32_t state;
-    int last_arena;
-} QuickMatchRandom;
-void QuickMatchRandom_Seed(QuickMatchRandom *random, uint32_t seed);
-/* A number in 0 to count - 1. */
-uint32_t QuickMatchRandom_Below(QuickMatchRandom *random, uint32_t count);
-
 /* The weight table, one entry per QuickMatch_Characters entry, read from the character data through melee_only (nonzero
  * for a character whose weapon slots hold melee weapons alone). A NULL reader weighs every character the same. There is
  * no cap: a weight only sets how often the character is drawn. */
@@ -117,13 +110,10 @@ bool QuickMatch_SkillValid(const char *text);
 bool QuickMatch_FromText(QuickMatchChoices *choices, const char *skill);
 
 /* Draws one match: a rule from the fixed set, a random arena of that rule's type, three bots at the remembered skill and
- * every weapon switch on. arena_count(kind) is the size of the type's arena list. False when the list is empty. */
-bool QuickMatch_Roll(QuickMatchRandom *random, const QuickMatchChoices *choices, int (*arena_count)(int kind),
-                     CL_QuickMatchSetup *setup);
-
-/* Seeds the generator Quickmatch draws from, so the starts repeat from run to run. Without it the first draw seeds from the
- * clock. Only a rig sets one (debug_boot.c). */
-void Dbg_QuickMatch_SetSeed(uint32_t seed);
+ * every weapon switch on. arena_count(kind) is the size of the type's arena list. False when the list is empty.
+ * last_arena holds the arena of the draw before, 0 for none, so an arena does not come twice in a row. */
+bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices *choices,
+                     int (*arena_count)(int kind), CL_QuickMatchSetup *setup);
 
 /* The process copy the game side reads. The entry stores it once at startup. */
 void QuickMatch_Remember(const QuickMatchChoices *choices);

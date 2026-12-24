@@ -22,14 +22,6 @@ else
     lto=OFF
     build=${CI_BUILD_DIR:-build/ci-x86_64}
 fi
-# One compiler cache for every worktree: CCACHE_DIR stays the caller's, paths are relative to this repository root.
-if command -v ccache >/dev/null 2>&1; then
-    CCACHE_BASEDIR=$(pwd -P)
-    CCACHE_NOHASHDIR=1
-    CCACHE_SLOPPINESS=${CCACHE_SLOPPINESS:+$CCACHE_SLOPPINESS,}time_macros,file_macro
-    export CCACHE_BASEDIR CCACHE_NOHASHDIR CCACHE_SLOPPINESS
-fi
-
 echo "ci: repository layout"
 sh tools/ci/format-check.sh --strict
 sh tools/ci/n64_gate.sh

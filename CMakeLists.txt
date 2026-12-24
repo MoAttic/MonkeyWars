@@ -58,6 +58,7 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release" AND NOT MSVC)
             endforeach()
         endif()
     endforeach()
+    list(APPEND rage_release_path_maps ${RAGE_SOURCE_VIEW_MAPS})
     foreach(map IN LISTS rage_release_path_maps)
         add_compile_options("$<$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang>:${map}>"
                             "$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:${map}>")

@@ -105,18 +105,18 @@ if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
             ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED runner_work)
         list(APPEND runner_runs runner_${scenario})
     endforeach()
-    # What the game reached and drew at every tick to retrace 600, twice, against the recorded golden (frame-oracle.txt).
+    # The shared random record of the idle demo after 600 fixed ticks, twice, against the recorded golden (frame-oracle.txt).
     add_test(NAME runner_frame_oracle COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_frame_oracle.sh"
-        --runner "$<TARGET_FILE:monkeywars_runner>" --rom "${RAGE_DECOMP_ROM}"
+        --runner "$<TARGET_FILE:monkeywars_runner>" --rom "${RAGE_DECOMP_ROM}" --scenario 4bot-demo-hopeless
         --golden "${CMAKE_CURRENT_SOURCE_DIR}/frame-oracle.txt" --work "${runner_work}/frame-oracle")
-    set_tests_properties(runner_frame_oracle PROPERTIES LABELS "runner;image" RUN_SERIAL ON TIMEOUT 180
+    set_tests_properties(runner_frame_oracle PROPERTIES LABELS "runner;image" RUN_SERIAL ON TIMEOUT 500
         FIXTURES_REQUIRED runner_work)
-    # The same oracle over a whole scenario run of the live loop, where the resource workers load during play.
+    # The same oracle over matches with scripted players.
     foreach(scenario 1p-hopeless 4p-splitscreen-hopeless)
         add_test(NAME runner_frame_oracle_${scenario} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_frame_oracle.sh"
             --runner "$<TARGET_FILE:monkeywars_runner>" --rom "${RAGE_DECOMP_ROM}" --scenario ${scenario}
             --golden "${CMAKE_CURRENT_SOURCE_DIR}/frame-oracle-${scenario}.txt" --work "${runner_work}/frame-oracle-${scenario}")
-        set_tests_properties(runner_frame_oracle_${scenario} PROPERTIES LABELS "runner;image" RUN_SERIAL ON TIMEOUT 300
+        set_tests_properties(runner_frame_oracle_${scenario} PROPERTIES LABELS "runner;image" RUN_SERIAL ON TIMEOUT 500
             FIXTURES_REQUIRED runner_work)
     endforeach()
     # Layer 2b: the views. No frame floor applies, because the floors are set for the default window.

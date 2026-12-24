@@ -173,85 +173,84 @@ s32 Achieve_AwardCharacterCompletionUnlock(s32 p) {
 }
 
 void Achieve_UpdateUnlockTiers(s32 index) {
-    Profile *record;
-    s32 count;
+    /* The levels lie past the achievement bits, so they are reached from the start of the profile. */
+    u8 *levels = (u8 *)&g_localPlayerProfiles[index] + offsetof(Profile, achievementFlags);
+    const s32 count = count_achievements(index);
 
-    record = &g_localPlayerProfiles[index];
-    count = count_achievements(index);
     if (count >= 2) {
-        record->achievementFlags[13] = 2;
+        levels[13] = 2;
     }
     if (count >= 4) {
-        record->achievementFlags[18] = 2;
+        levels[18] = 2;
     }
     if (count >= 6) {
-        record->achievementFlags[14] = 2;
+        levels[14] = 2;
     }
     if (count >= 8) {
-        record->achievementFlags[22] = 2;
+        levels[22] = 2;
     }
     if (count >= 10) {
-        record->achievementFlags[15] = 2;
+        levels[15] = 2;
     }
     if (count >= 12) {
-        record->achievementFlags[16] = 2;
+        levels[16] = 2;
     }
     if (count >= 14) {
-        record->achievementFlags[23] = 2;
+        levels[23] = 2;
     }
     if (count >= 16) {
-        record->achievementFlags[19] = 2;
+        levels[19] = 2;
     }
     if (count >= 18) {
-        record->achievementFlags[30] = 2;
+        levels[30] = 2;
     }
     if (count >= 20) {
-        record->achievementFlags[20] = 2;
+        levels[20] = 2;
     }
     if (count >= 22) {
-        record->achievementFlags[17] = 2;
+        levels[17] = 2;
     }
     if (count >= 24) {
-        record->achievementFlags[21] = 2;
+        levels[21] = 2;
     }
     if (count >= 26) {
-        record->achievementFlags[31] = 2;
+        levels[31] = 2;
     }
     if (count >= 28) {
-        record->achievementFlags[13] = 3;
+        levels[13] = 3;
     }
     if (count >= 30) {
-        record->achievementFlags[18] = 3;
+        levels[18] = 3;
     }
     if (count >= 32) {
-        record->achievementFlags[14] = 3;
+        levels[14] = 3;
     }
     if (count >= 34) {
-        record->achievementFlags[22] = 3;
+        levels[22] = 3;
     }
     if (count >= 36) {
-        record->achievementFlags[15] = 3;
+        levels[15] = 3;
     }
     if (count >= 38) {
-        record->achievementFlags[16] = 3;
+        levels[16] = 3;
     }
     if (count >= 40) {
-        record->achievementFlags[23] = 3;
+        levels[23] = 3;
     }
     if (count >= 42) {
-        record->achievementFlags[30] = 3;
+        levels[30] = 3;
     }
     if (count >= 44) {
-        record->achievementFlags[20] = 3;
+        levels[20] = 3;
     }
     if (count >= 46) {
-        record->achievementFlags[17] = 3;
+        levels[17] = 3;
     }
     if (count >= 48) {
-        record->achievementFlags[21] = 3;
+        levels[21] = 3;
     }
     if (count >= 50) {
-        record->achievementFlags[31] = 3;
+        levels[31] = 3;
     }
 }
 

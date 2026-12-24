@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Results slice game side helpers: flat cue playback and the per frame step of the results sweep and banner.
+ * @module Results slice game side helpers: flat cue playback, the record a finished match leaves in the profiles and the per
+ * frame step of the results sweep and banner.
  */
 #ifndef FRONTEND_RESULTS_ACTION_H
 #define FRONTEND_RESULTS_ACTION_H
@@ -24,6 +25,12 @@ static inline int Results_PlayFlat(uint32_t cue) {
     const S_EventSource flat = {.position = {0.0f, 0.0f, 0.0f}, .gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};
     return S_EventPlay(cue, &flat, nullptr);
 }
+
+/**
+ * Records the finished match in the profiles of its humans: kills and deaths, and outside a trial the win of the first row of
+ * the table and the medals. The caller runs it once for each match, before screen 17 opens and before a card is saved.
+ */
+void G_ResultsRecordMatch(void);
 
 /**
  * Steps the screen 17 opening sweep and the screen 20 results overlay one built frame, refreshing the screen each shows.

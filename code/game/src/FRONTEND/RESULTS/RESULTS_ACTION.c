@@ -21,6 +21,7 @@
 #include "COMMON/SETTINGSRECAT24.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "FRONTEND/FRONTEND_ACCUMULATEPLAYERSTATISTICS.H"
 #include "FRONTEND/RESULTS_SCREEN_TEXT.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "TYPES.H"
@@ -31,7 +32,9 @@
 #include "ui/ui_screen.h"
 
 extern char *Match_UpdateRankText(s32 index);
+extern void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex);
 extern struct PlayerSettingsOptionRow g_characterPortraitRecords[];
+extern s32 g_selectedLevelId;
 
 /** Screen id the match exit resolves from, the trial page and the Controller Pak page. */
 enum { RESULTS_SCREEN_SETUP = 20, RESULTS_SCREEN_TRIALS = 15, RESULTS_SCREEN_PAK = 19 };
@@ -145,6 +148,28 @@ static int results_winner(const int *slots, int seats, int ranking) {
 }
 
 /**
+ * Lists the players of the match in the order of the table, best first.
+ * @param slots Receives the settings slots.
+ * @param ranking What the match ranks by.
+ * @return How many players there are.
+ */
+static int results_order(int slots[RESULTS_MAX_SEATS], int ranking) {
+    int seats = 0;
+    for (int slot = 0; slot < RESULTS_MAX_SEATS; slot++) {
+        const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[slot];
+        if (record->enabled != 1) {
+            continue;
+        }
+        int at = seats++;
+        for (; at > 0 && results_compare(&g_gameSettings.playerSettings[slots[at - 1]], record, ranking) > 0; at--) {
+            slots[at] = slots[at - 1];
+        }
+        slots[at] = slot;
+    }
+    return seats;
+}
+
+/**
  * Copies one player of the finished match, as ScenarioSetup_FillResultRows shows it.
  * @param slot The settings slot of the player.
  * @param seat Receives the player.
@@ -189,8 +214,8 @@ static bool results_seat(int slot, ResultsSeat *seat) {
  */
 void G_ResultsSnapshot(ResultsView *view) {
     int slots[RESULTS_MAX_SEATS];
-    int seats = 0;
     const int ranking = results_ranking();
+    const int seats = results_order(slots, ranking);
 
     memset(view, 0, sizeof *view);
     view->winner = -1;
@@ -203,17 +228,6 @@ void G_ResultsSnapshot(ResultsView *view) {
     memcpy(view->level, g_world.resources.levelNameBuffer, RESULTS_LEVEL_BYTES);
     view->level[RESULTS_LEVEL_BYTES] = '\0';
 
-    for (int slot = 0; slot < RESULTS_MAX_SEATS; slot++) {
-        const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[slot];
-        if (record->enabled != 1) {
-            continue;
-        }
-        int at = seats++;
-        for (; at > 0 && results_compare(&g_gameSettings.playerSettings[slots[at - 1]], record, ranking) > 0; at--) {
-            slots[at] = slots[at - 1];
-        }
-        slots[at] = slot;
-    }
     for (int i = 0; i < seats; i++) {
         if (!results_seat(slots[i], &view->seat[i])) {
             return;
@@ -221,6 +235,29 @@ void G_ResultsSnapshot(ResultsView *view) {
     }
     view->seats = seats;
     view->winner = results_winner(slots, seats, ranking);
+}
+
+/**
+ * Records the finished match in the profiles of its humans, as ScenarioSetup_OpenResultsScreen does: the kills and deaths of
+ * every match, then for a match that is no trial the win of the first row and the medals. A bot in the first row takes no win.
+ */
+void G_ResultsRecordMatch(void) {
+    int slots[RESULTS_MAX_SEATS];
+
+    Frontend_AccumulatePlayerStatistics();
+    if (g_gameSettings.controllerMode != 0) {
+        return;
+    }
+    if (results_order(slots, results_ranking()) == 0) {
+        (void)fprintf(stderr, "results: the finished match has no player\n");
+        return;
+    }
+    if (g_gameSettings.playerSettings[slots[0]].locked == 0 && slots[0] >= RESULTS_PROFILES) {
+        (void)fprintf(stderr, "results: human in slot %d has no profile\n", slots[0]);
+        return;
+    }
+    Match_UpdateMatchCounters(slots[0], g_selectedLevelId);
+    Frontend_AwardResultAchievements();
 }
 
 /**

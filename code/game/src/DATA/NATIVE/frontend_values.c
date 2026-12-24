@@ -152,7 +152,6 @@ void *g_gameOptionsScreenState;
 void *g_optionsShortcutScreen;
 void *g_playModeMenuState;
 void *g_matchOptionsScreen;
-void *g_matchResultBadgeScreen;
 void *g_playerCountScreen;
 void *g_pauseTimedMenu;
 void *g_residentChoiceScreen;

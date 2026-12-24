@@ -24,6 +24,7 @@
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "client/cl_quick_match.h"
 #include "COMMON/GAME_SESSION.H"
+#include "../RESULTS/RESULTS_ACTION.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/results_screens.h"
 
@@ -31,7 +32,8 @@ extern int Menu_IsQuickmatchMatch(void);
 extern int Menu_ResolveMatchExitScreen(int screen);
 extern void Frontend_StartNextQuickmatch(void);
 
-extern void *g_matchResultBadgeScreen;
+/** Players of a match that can be human, each with a local profile. */
+enum { MATCH_HUMANS = 4 };
 
 /* Clears the words at offsets 0x78 and 0x54 of g_matchRoundCounters, then calls G_ScreenSwitch with 0x14
    unless ScenarioSetup_IsCupSelected_MatchReason and ScenarioSetup_StartRandomCupStage both report something, in which case it calls
@@ -69,49 +71,6 @@ extern s32 Player_CheckTeamPointWin(GameSession *session);
 
 extern void Frontend_AwardMatchAchievements(s32 player, s32 *awarded);
 
-
-/* Refreshes each of 8 configured participants: for each slot, reads the participant id at offset
-   0xF0 + slot*4 of g_matchResultBadgeScreen; when it is not -1 and the id's 150-byte record in g_playerSettings_Achieve has
-   its byte at 0x91 clear, stores Achieve_AwardMilestoneCompletion(id) at offset 0x32C of g_matchResultBadgeScreen, calls
-   Achieve_AwardAllMilestoneAchievement(id, &g_matchResultBadgeScreen[0x110 + id*8]), and calls Achieve_UpdateUnlockTiers(id). */
-
-
-
-
-
-/* When the object g_matchResultBadgeScreen points to has a target at 0x32C and its word at 0x328 set, runs
-   Preview_DrawMenuModelItem on offset 0x20 of it with g_menuModelFillEnabled set and g_menuModelFillAlpha raised to g_resultBadgeDrawParameters[1],
-   then clears g_menuModelFillEnabled and sets g_menuModelFillAlpha to g_resultBadgeDefaultAlpha. */
-
-
-
-
-
-
-
-extern void Preview_DrawMenuModelItem(void *);
-
-/* Draws player p's badge on the screen g_matchResultBadgeScreen: looks up the group item the third argument
-   names in the screen window, picks its child 0x26C, 0x26B or 0x26A for kinds 1 to 3 and 0x26D
-   otherwise, shows it with alpha 0x96, and sets its frame at 0x2C from the rank byte at 0x92 of
-   the player's 150-byte record in g_playerSettings_Achieve, the cartridge's jump table jtbl_Frontend_ShowResultRankBadge sending
-   ranks 0 to 4 to frame 0x63, 0x62, 0x61 or 0x5F or to hiding it again with frame 0x60, which any
-   higher rank also gets. */
-
-
-/* Hides the four child items of a selected menu panel. */
-
-
-
-                            /* extern */
-
-
-enum { ITEM0 = 621, ITEM1 = 620, ITEM2 = 619, ITEM3 = 618 };
-
-/* Releases the object g_matchResultBadgeScreen holds through Cache_FreeMemory, clears g_matchResultBadgeScreen and returns zero. */
-
-
-
 extern void Pools_ResetActorPools(void *, s32);
 
 extern void Player_InitializePlayerPool(void *, s32, s32);
@@ -119,8 +78,12 @@ extern void Player_InitializePlayerPool(void *, s32, s32);
 extern void Scene_LoadLevelResources(void *, s32, s32);
 
 
-/** Records a won two player trial and opens the match results screen over the menu layer. */
+/**
+ * Records the finished match, then a won two player trial, and opens the match results screen over the menu layer. The match
+ * comes first because the trial writes each profile back to its card.
+ */
 void Frontend_InitMatchResultsMenu(void) {
+    G_ResultsRecordMatch();
     (void)Achieve_RecordTrialResult();
     ResultsSweep_Start();
     G_ScreenSwitch(17);
@@ -178,46 +141,15 @@ s32 Frontend_GetMatchEndReason(void) {
     return g_gameSettings.counters.enabled == 1;
 }
 
-void Frontend_AwardResultAchievements(void)
-{
-  s32 i;
-  MatchScoreScreen *obj;
-  int absentPlayer;
-  for (i = 0; i < 8; i++)
-  {
-    s32 val;
-    absentPlayer = -1;
-    obj = g_matchResultBadgeScreen;
-    val = obj->players[i];
-    if (val == absentPlayer)
-    {
-      continue;
-    }
-    if (g_gameSettings.playerSettings[val].locked != 0)
-    {
-      continue;
-    }
-    Frontend_AwardMatchAchievements(val, obj->icons[val]);
-    Achieve_UpdateUnlockTiers(val);
-  }
-
-}
-
-void Frontend_AwardResultMilestones(void) {
-    s32 id;
-    s32 i;
-    MatchScoreScreen *screen = g_matchResultBadgeScreen;
-
-    for (i = 0; i < 8; i += 1) {
-        id = screen->players[i];
-        if (id == -1) {
+/** Gives each human of the finished match the medals it earned and the weapon levels that follow from them. */
+void Frontend_AwardResultAchievements(void) {
+    for (s32 player = 0; player < MATCH_HUMANS; player++) {
+        const Shared_PlayerSettingsRecord *settings = &g_gameSettings.playerSettings[player];
+        s32 awarded[2];
+        if (settings->enabled != 1 || settings->locked != 0) {
             continue;
         }
-        if (g_gameSettings.playerSettings[id].locked != 0) {
-            continue;
-        }
-        screen->selection = Achieve_AwardMilestoneCompletion(id);
-        Achieve_AwardAllMilestoneAchievement(id, screen->icons[id]);
-        Achieve_UpdateUnlockTiers(id);
+        Frontend_AwardMatchAchievements(player, awarded);
+        Achieve_UpdateUnlockTiers(player);
     }
 }

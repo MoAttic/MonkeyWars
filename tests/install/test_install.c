@@ -19,6 +19,7 @@
 #include "packaging/native/inst_title.h"
 #include "packaging/native/inst_zip.h"
 #include <dirent.h>
+#include <ftw.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -2284,10 +2285,17 @@ static void shimmy_adapter(void) {
     Test_Check(!inst_shimmy_clean_shortcut("", err, sizeof err), "an empty shortcut target is refused");
 }
 
+static int remove_entry(const char *entry, const struct stat *st, int flag, struct FTW *ftw) {
+    (void)st, (void)flag, (void)ftw;
+    return remove(entry);
+}
+
 int main(int argc, char **argv) {
     Test_Check(argc == 3, "usage: test_install FIXTURES WORK");
     fixtures = argv[1];
     work = argv[2];
+    /* Every stage folder below is made new, so what an earlier run left goes first. */
+    Test_Check(access(work, F_OK) != 0 || nftw(work, remove_entry, 16, FTW_DEPTH | FTW_PHYS) == 0, "empty the work directory");
     Test_Check(!inst_user_prepare(work), "work directory");
     byte_order();
     all_variants_all_byte_orders();

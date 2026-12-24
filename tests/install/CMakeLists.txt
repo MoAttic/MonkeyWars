@@ -65,9 +65,8 @@ add_dependencies(test_glow_icon rage_glow_icon)
 rw_warnings(test_glow_icon)
 add_test(NAME install_glow_icon COMMAND test_glow_icon "${RAGE_GLOW_ICON_PNG}")
 set_tests_properties(install_glow_icon PROPERTIES LABELS "install;unit" TIMEOUT 60)
-add_test(NAME install_module_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${CMAKE_CURRENT_BINARY_DIR}/module")
-set_tests_properties(install_module_clean PROPERTIES LABELS install FIXTURES_SETUP install_module_work)
-set_tests_properties(install_module PROPERTIES LABELS install TIMEOUT 180 FIXTURES_REQUIRED install_module_work)
+# The test empties its own work folder, so it needs no other test before it and passes on every repeat.
+set_tests_properties(install_module PROPERTIES LABELS install TIMEOUT 180)
 # The game's first-run flow end to end, on the game's test variant (cmake/decomp.cmake).
 if(TARGET monkeywars_install_test)
     add_test(NAME install_game COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_game_install.sh"

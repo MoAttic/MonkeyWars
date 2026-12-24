@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The seats a player changes from Select Players, on SDL virtual pads: a player plugs in on a free pad and out again, the
+/* The seats a player changes from Select Players, on faked SDL pads: a player plugs in on a free pad and out again, the
  * players above move down, an input another player holds changes places, and the first player can play on the keyboard and
  * mouse alone. */
+#include <SDL3/SDL_error.h>
 #include <SDL3/SDL_gamepad.h>
-#include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_init.h>
+#include <SDL3/SDL_stdinc.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,11 +15,152 @@
 #include "in_test_support.h"
 #include "motech/status.h"
 
-enum { PADS = 3 };
-static const char *const names[PADS] = {"virtual one", "virtual two", "virtual three"};
+enum { PADS = 3, FIRST_ID = 11, VENDOR = 0x1209 };
+
+/** One faked pad. SDL keeps the type opaque, so the test gives it its content. */
+struct SDL_Gamepad {
+    const char *name;
+    int opens;
+    int player;
+};
+
+static SDL_Gamepad fakes[PADS] = {{"pad one", 0, -1}, {"pad two", 0, -1}, {"pad three", 0, -1}};
+static bool gamepads_started;
+
+/* The linker option --wrap sends each SDL call to the symbol in the quotes, so every fake takes that symbol. */
+SDL_InitFlags Fake_WasInit(SDL_InitFlags flags) __asm__("__wrap_SDL_WasInit");
+SDL_JoystickID *Fake_GetGamepads(int *count) __asm__("__wrap_SDL_GetGamepads");
+SDL_Gamepad *Fake_OpenGamepad(SDL_JoystickID id) __asm__("__wrap_SDL_OpenGamepad");
+void Fake_CloseGamepad(SDL_Gamepad *pad) __asm__("__wrap_SDL_CloseGamepad");
+bool Fake_SetGamepadPlayerIndex(SDL_Gamepad *pad, int player) __asm__("__wrap_SDL_SetGamepadPlayerIndex");
+const char *Fake_GetGamepadName(SDL_Gamepad *pad) __asm__("__wrap_SDL_GetGamepadName");
+SDL_GamepadType Fake_GetGamepadType(SDL_Gamepad *pad) __asm__("__wrap_SDL_GetGamepadType");
+Uint16 Fake_GetGamepadVendor(SDL_Gamepad *pad) __asm__("__wrap_SDL_GetGamepadVendor");
+Uint16 Fake_GetGamepadProduct(SDL_Gamepad *pad) __asm__("__wrap_SDL_GetGamepadProduct");
+SDL_GamepadButtonLabel Fake_GetGamepadButtonLabel(SDL_Gamepad *pad, SDL_GamepadButton button)
+    __asm__("__wrap_SDL_GetGamepadButtonLabel");
 
 /**
- * Tells which virtual pad a player holds.
+ * Tells the plugin whether the faked gamepad subsystem runs.
+ * @param flags Subsystems asked for.
+ * @return The gamepad flag when it was asked for and runs, or 0.
+ */
+SDL_InitFlags Fake_WasInit(SDL_InitFlags flags)
+{
+    return gamepads_started ? flags & SDL_INIT_GAMEPAD : 0;
+}
+
+/**
+ * Lists the faked pads in the order they were plugged in.
+ * @param count Receives the number of pads.
+ * @return The ids with a 0 after the last, which the caller frees with SDL_free.
+ */
+SDL_JoystickID *Fake_GetGamepads(int *count)
+{
+    SDL_JoystickID *ids = SDL_calloc(PADS + 1, sizeof *ids);
+    TEST_CHECK(ids != nullptr);
+    for (int i = 0; i < PADS; ++i)
+        ids[i] = (SDL_JoystickID)(FIRST_ID + i);
+    *count = PADS;
+    return ids;
+}
+
+/**
+ * Opens a faked pad.
+ * @param id Id of the pad.
+ * @return The pad, or nullptr with the SDL error set for an id no pad has.
+ */
+SDL_Gamepad *Fake_OpenGamepad(SDL_JoystickID id)
+{
+    if (id < FIRST_ID || id >= FIRST_ID + PADS) {
+        (void)SDL_SetError("no pad has the id %u", (unsigned)id);
+        return nullptr;
+    }
+    SDL_Gamepad *pad = &fakes[id - FIRST_ID];
+    ++pad->opens;
+    return pad;
+}
+
+/**
+ * Closes a faked pad, which must be open.
+ * @param pad The pad.
+ */
+void Fake_CloseGamepad(SDL_Gamepad *pad)
+{
+    TEST_CHECK(pad != nullptr && pad->opens > 0);
+    if (--pad->opens == 0)
+        pad->player = -1;
+}
+
+/**
+ * Records the player a faked pad shows on its lights.
+ * @param pad The pad.
+ * @param player Zero based player.
+ * @return True.
+ */
+bool Fake_SetGamepadPlayerIndex(SDL_Gamepad *pad, int player)
+{
+    pad->player = player;
+    return true;
+}
+
+/**
+ * Names a faked pad.
+ * @param pad The pad.
+ * @return Its name.
+ */
+const char *Fake_GetGamepadName(SDL_Gamepad *pad)
+{
+    return pad->name;
+}
+
+/**
+ * Gives the type of a faked pad.
+ * @param pad Unused, the pads are alike.
+ * @return The standard type.
+ */
+SDL_GamepadType Fake_GetGamepadType(SDL_Gamepad *pad)
+{
+    (void)pad;
+    return SDL_GAMEPAD_TYPE_STANDARD;
+}
+
+/**
+ * Gives the USB vendor of a faked pad.
+ * @param pad Unused, the pads are alike.
+ * @return The vendor id.
+ */
+Uint16 Fake_GetGamepadVendor(SDL_Gamepad *pad)
+{
+    (void)pad;
+    return VENDOR;
+}
+
+/**
+ * Gives the USB product of a faked pad.
+ * @param pad The pad.
+ * @return A product id of its own for each pad.
+ */
+Uint16 Fake_GetGamepadProduct(SDL_Gamepad *pad)
+{
+    return (Uint16)(pad - fakes + 1);
+}
+
+/**
+ * Gives the letter on a button of a faked pad.
+ * @param pad Unused, the pads are alike.
+ * @param button Button asked for, always the east one.
+ * @return The letter B.
+ */
+SDL_GamepadButtonLabel Fake_GetGamepadButtonLabel(SDL_Gamepad *pad, SDL_GamepadButton button)
+{
+    (void)pad;
+    TEST_CHECK(button == SDL_GAMEPAD_BUTTON_EAST);
+    return SDL_GAMEPAD_BUTTON_LABEL_B;
+}
+
+/**
+ * Tells which pad a player holds. A held pad is open once and shows its player.
  * @param player Zero based player.
  * @return The number of the pad, or -1 for none.
  */
@@ -26,8 +168,10 @@ static int pad_of(int player)
 {
     const char *name = IN_SdlPadName(player);
     for (int i = 0; name && i < PADS; ++i)
-        if (!strcmp(name, names[i]))
+        if (!strcmp(name, fakes[i].name)) {
+            TEST_CHECK(fakes[i].opens == 1 && fakes[i].player == player);
             return i;
+        }
     return -1;
 }
 
@@ -45,23 +189,9 @@ static bool seated(int a, int b, int c)
 
 int main(void)
 {
-    /* Only the virtual pads of the test count, whatever is plugged into the host. */
-    TEST_CHECK(SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0") &&
-               SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT, "0x1209/0x0001,0x1209/0x0002,0x1209/0x0003"));
-    TEST_CHECK(SDL_Init(SDL_INIT_GAMEPAD));
-    SDL_JoystickID ids[PADS];
-    for (int i = 0; i < PADS; ++i) {
-        SDL_VirtualJoystickDesc desc;
-        SDL_INIT_INTERFACE(&desc);
-        desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
-        desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
-        desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
-        desc.vendor_id = 0x1209;
-        desc.product_id = (Uint16)(i + 1); /* SDL names every pad of one product alike */
-        desc.name = names[i];
-        ids[i] = SDL_AttachVirtualJoystick(&desc);
-        TEST_CHECK(ids[i] != 0);
-    }
+    /* Nobody is seated before the gamepad subsystem runs. */
+    TEST_CHECK(IN_SdlScan() == 0 && seated(-1, -1, -1));
+    gamepads_started = true;
     TEST_CHECK(IN_SdlScan() == PADS && seated(0, 1, 2));
 
     /* Out of range, the first player and a state already reached. */
@@ -90,8 +220,7 @@ int main(void)
 
     IN_SdlShutdown();
     for (int i = 0; i < PADS; ++i)
-        TEST_CHECK(SDL_DetachVirtualJoystick(ids[i]));
-    SDL_Quit();
+        TEST_CHECK(fakes[i].opens == 0);
     InTest_Destroy();
     return 0;
 }

@@ -13,7 +13,12 @@ foreach(module keyboard look_math mouse)
 endforeach()
 
 # The plugin on a MoTech engine over an in memory file system: the grammar, the end to end input path and the card.
-foreach(module actions padproc plugin pak seat seat_turn touch_bridge tune)
+set(in_engine_tests actions padproc plugin pak seat touch_bridge tune)
+# The seat changes run over faked pads: the linker hands each SDL gamepad call of the seat code to the test.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    list(APPEND in_engine_tests seat_turn)
+endif()
+foreach(module ${in_engine_tests})
     add_executable(in_test_${module} test_${module}.c in_test_support.c)
     target_link_libraries(in_test_${module} PRIVATE "$<LINK_GROUP:RESCAN,rw_input,rw_sys>")
     target_include_directories(in_test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests" "${PROJECT_SOURCE_DIR}/code/input"
@@ -22,3 +27,9 @@ foreach(module actions padproc plugin pak seat seat_turn touch_bridge tune)
     add_test(NAME in_test_${module} COMMAND in_test_${module})
     set_tests_properties(in_test_${module} PROPERTIES TIMEOUT 10)
 endforeach()
+if(TARGET in_test_seat_turn)
+    foreach(call WasInit GetGamepads OpenGamepad CloseGamepad SetGamepadPlayerIndex GetGamepadName GetGamepadType
+            GetGamepadVendor GetGamepadProduct GetGamepadButtonLabel)
+        target_link_options(in_test_seat_turn PRIVATE "-Wl,--wrap=SDL_${call}")
+    endforeach()
+endif()

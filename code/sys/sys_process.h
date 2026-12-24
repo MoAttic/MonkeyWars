@@ -48,6 +48,7 @@ void Sys_SleepUntil(uint64_t deadline_ns);
 
 /**
  * Tees stderr into a session log file while it still reaches the original stderr.
+ * At exit the log holds every line written so far, and no helper that still holds stderr delays the exit.
  * @param path Log file path. The parent folder must exist.
  */
 void Sys_TeeStderr(const char *path);

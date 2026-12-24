@@ -18,6 +18,8 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
@@ -100,6 +102,7 @@ static int wake_pipe[2] = {-1, -1};
 static atomic_int wake_installed;
 static pid_t tee_child;
 static int original_stderr = -1;
+static int tee_control = -1; /* A byte sent here ends the tee. */
 
 /**
  * Gives the read end of the wake pipe.
@@ -239,7 +242,66 @@ static void write_all(int fd, const char *buffer, size_t size) {
 }
 
 /**
- * Closes the tee at exit: the child drains the pipe and the parent reaps it.
+ * Copies one read of the stream into the log and to the original stderr.
+ *
+ * @param stream Read end of the stderr pipe.
+ * @param log Log file descriptor.
+ * @param limit Most bytes to take.
+ * @return Bytes copied, 0 at the end of the stream, or -1 when the read failed.
+ */
+static ssize_t tee_copy(int stream, int log, size_t limit) {
+    char buffer[4096];
+    ssize_t got;
+    do
+        got = read(stream, buffer, limit < sizeof buffer ? limit : sizeof buffer);
+    while (got < 0 && errno == EINTR);
+    if (got > 0) {
+        write_all(STDERR_FILENO, buffer, (size_t)got);
+        write_all(log, buffer, (size_t)got);
+    }
+    return got;
+}
+
+/**
+ * The tee child's loop. A game that exits asks for the end: the tee copies what the pipe holds then and stops, since a
+ * helper the game started (a sanitizer's symbolizer, for one) can hold the pipe open until the game is gone. A game that
+ * dies asks for nothing: the tee goes on until the last writer closes the pipe, so the crash helper's lines are kept.
+ *
+ * @param stream Read end of the stderr pipe.
+ * @param control The child's end of the control socket.
+ * @param log Log file descriptor.
+ */
+static void tee_run(int stream, int control, int log) {
+    struct pollfd wait[2] = {{.fd = stream, .events = POLLIN}, {.fd = control, .events = POLLIN}};
+    for (;;) {
+        if (poll(wait, 2, -1) < 0) {
+            if (errno == EINTR)
+                continue;
+            return;
+        }
+        if (wait[1].revents) {
+            char request;
+            if (recv(control, &request, 1, 0) == 1) {
+                int left = 0;
+                if (ioctl(stream, FIONREAD, &left))
+                    return;
+                while (left > 0) {
+                    const ssize_t got = tee_copy(stream, log, (size_t)left);
+                    if (got <= 0)
+                        return;
+                    left -= (int)got;
+                }
+                return;
+            }
+            wait[1].fd = -1; /* The game died without a request. */
+        }
+        if (wait[0].revents && tee_copy(stream, log, SIZE_MAX) <= 0)
+            return;
+    }
+}
+
+/**
+ * Ends the tee at exit: gives stderr back, asks the child to finish and reaps it.
  */
 static void finish_tee(void) {
     if (!tee_child)
@@ -247,6 +309,9 @@ static void finish_tee(void) {
     fflush(stderr);
     dup2(original_stderr, STDERR_FILENO);
     close(original_stderr);
+    while (send(tee_control, "q", 1, MSG_NOSIGNAL) < 0 && errno == EINTR) {
+    }
+    close(tee_control);
     while (waitpid(tee_child, nullptr, 0) < 0 && errno == EINTR) {
     }
 }
@@ -264,53 +329,43 @@ void Sys_TeeStderr(const char *path) {
             setvbuf(stderr, nullptr, _IONBF, 0);
         return;
     }
-    int log = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644), fds[2];
-    if (log < 0)
-        return;
-    if (pipe(fds)) {
-        close(log);
-        return;
-    }
-    fflush(stderr);
-    const pid_t pid = fork();
-    if (pid < 0) {
-        close(log);
-        close(fds[0]);
-        close(fds[1]);
-        return;
+    int stream[2] = {-1, -1}, control[2] = {-1, -1};
+    const int log = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    original_stderr = fcntl(STDERR_FILENO, F_DUPFD_CLOEXEC, 3);
+    pid_t pid = -1;
+    if (log >= 0 && original_stderr >= 0 && !pipe(stream) && !socketpair(AF_UNIX, SOCK_STREAM, 0, control) &&
+        !atexit(finish_tee)) {
+        fcntl(control[0], F_SETFD, FD_CLOEXEC);
+        fflush(stderr);
+        pid = fork();
     }
     if (!pid) {
-        close(fds[1]);
+        close(stream[1]);
+        close(control[0]);
         signal(SIGINT, SIG_IGN);
         signal(SIGTERM, SIG_IGN);
         signal(SIGHUP, SIG_IGN);
         signal(SIGPIPE, SIG_IGN);
-        char buffer[4096];
-        for (ssize_t got; (got = read(fds[0], buffer, sizeof buffer)) != 0;) {
-            if (got < 0) {
-                if (errno == EINTR)
-                    continue;
-                break;
-            }
-            write_all(STDERR_FILENO, buffer, (size_t)got);
-            write_all(log, buffer, (size_t)got);
-        }
+        tee_run(stream[0], control[1], log);
         _exit(0);
     }
-    close(fds[0]);
-    close(log);
-    original_stderr = fcntl(STDERR_FILENO, F_DUPFD_CLOEXEC, 3);
-    if (original_stderr >= 0 && atexit(finish_tee) == 0) {
+    if (pid > 0) {
         tee_child = pid;
-        if (dup2(fds[1], STDERR_FILENO) >= 0)
+        tee_control = control[0];
+        if (dup2(stream[1], STDERR_FILENO) >= 0)
             setvbuf(stderr, nullptr, _IONBF, 0);
-    } else if (original_stderr >= 0) {
-        close(original_stderr);
+    } else {
+        fprintf(stderr, "log: cannot write the session log %s: %s\n", path, strerror(errno));
+        if (original_stderr >= 0)
+            close(original_stderr);
+        if (control[0] >= 0)
+            close(control[0]);
     }
-    close(fds[1]);
-    if (!tee_child)
-        while (waitpid(pid, nullptr, 0) < 0 && errno == EINTR) {
-        }
+    const int spent[] = {log, stream[0], stream[1], control[1]};
+    for (size_t i = 0; i < sizeof spent / sizeof *spent; ++i) {
+        if (spent[i] >= 0)
+            close(spent[i]);
+    }
 }
 
 /**

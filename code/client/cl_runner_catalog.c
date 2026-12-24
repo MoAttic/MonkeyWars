@@ -80,6 +80,29 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
 /* A press that opens a screen: the press, the screen it must bring, and the time the screen's whoosh takes to settle. */
 #define OPEN(button, owner, note) PRESS(P1, button, note), OWNER(owner, note), IDLE(40)
 #define DOWN PRESS(P1, RUNNER_DD, "next row")
+#define TURN PRESS(P1, RUNNER_DR, "next tab"), IDLE(10)
+
+/* Player Options from its row on the Options page through every page under it and back to Options: Select Players, Player
+ * Settings, the five tabs of Game Bindings with the reset confirmation answered No, and Input Devices. The bindings page
+ * opens on its player row over the tabs, and the longest tab has six rows between the tabs and Reset Defaults. */
+#define PLAYER_OPTIONS_TREE                                                         \
+    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_OPTIONS, "Player Options"),                 \
+    OPEN(RUNNER_A, RUNNER_OWNER_SELECT_PLAYERS, "Select Players"),                 \
+    OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_OPTIONS, "back to Player Options"),         \
+    DOWN,                                                                         \
+    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_SETTINGS, "Player Settings"),               \
+    OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_OPTIONS, "back to Player Options"),         \
+    DOWN, DOWN,                                                                   \
+    OPEN(RUNNER_A, RUNNER_OWNER_BINDINGS, "Game Bindings"),                        \
+    DOWN, TURN, TURN, TURN, TURN, TURN,                                           \
+    DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN,                                     \
+    OPEN(RUNNER_A, RUNNER_OWNER_RESET_BINDINGS, "Reset Bindings"),                 \
+    OPEN(RUNNER_A, RUNNER_OWNER_BINDINGS, "No keeps the binds"),                   \
+    OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_OPTIONS, "back to Player Options"),         \
+    DOWN, DOWN, DOWN,                                                             \
+    OPEN(RUNNER_A, RUNNER_OWNER_INPUT_DEVICES, "Input Devices"),                   \
+    OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_OPTIONS, "back to Player Options"),         \
+    OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
 
 /* Quickmatch opens its match notice (screen 25) from the main menu; a press there starts the match, as a player's does. */
 #define START_QUICKMATCH(note)                                                     \
@@ -314,6 +337,24 @@ static const RunnerStep charselect_steps[] = {
     END,
 };
 
+/* Player Options and every page under it from the Pause Menu, then play goes on. The first press of Start may land in the
+ * flight over the arena, which it only cuts short, so Start is tapped until the Pause Menu is up. */
+static const RunnerStep pause_player_options_steps[] = {
+    TO_MAIN_MENU,
+    START_QUICKMATCH("Quickmatch match"),
+    {RUNNER_STEP_ADVANCE, P1, RUNNER_START, RUNNER_OWNER_PAUSE_ROOT, WAIT, "Pause Menu"},
+    IDLE(40),
+    DOWN,
+    OPEN(RUNNER_A, RUNNER_OWNER_OPTIONS, "Pause Options"),
+    DOWN, DOWN,
+    PLAYER_OPTIONS_TREE,
+    OPEN(RUNNER_B, RUNNER_OWNER_PAUSE_ROOT, "back to the Pause Menu"),
+    PRESS(P1, RUNNER_A, "Resume"),
+    OWNER(RUNNER_OWNER_NONE, "play resumes"),
+    COMBAT(P1, 120, "active combat after Player Options"),
+    END,
+};
+
 /* Every cartridge cheat code, then a four player match of random characters in active combat. */
 static const RunnerStep cheat_steps[] = {
     TO_MAIN_MENU,
@@ -348,8 +389,7 @@ static const RunnerStep menu_steps[] = {
     OPEN(RUNNER_A, RUNNER_OWNER_SOUND, "Sound Options"),
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options"),
     DOWN, DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_CONTROLS, "Control Options"),
-    OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options"),
+    PLAYER_OPTIONS_TREE,
     DOWN, DOWN, DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_GAME, "Game Options"),
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options"),
@@ -415,7 +455,8 @@ static const RunnerScenario scenarios[] = {
     {"menus", "Every Menu Screen", "Every frontend screen", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), menu_steps,
      "Main Menu, Trials, Multiplayer, Quickmatch player count, Create Match player count, Player Stats, Options, "
-     "Video, Sound, Control, Game, Cheats"},
+     "Video, Sound, Player Options, Select Players, Player Settings, Game Bindings, Reset Bindings, Input Devices, Game, "
+     "Cheats"},
     {"charselect-4p-sweep", "Character Select with 4 Players", "4 players sweeping Character Select", RUNNER_SUITE_MENU, 1, 1, 1,
      QUICK(4, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), charselect_steps,
      "Multiplayer, Create Match player count, Character Select previews"},
@@ -446,6 +487,9 @@ static const RunnerScenario scenarios[] = {
      "trial catalog row 35, Tal Set escort, boss combat, trial win, Trial Results"},
     {"pause-4p", "Pause Menu and Pause Options with 4 Players", "4 player match, pause, resume, options and the confirmation", RUNNER_SUITE_GAMEPLAY, 1, 0, 1,
      QUICK(4, 3, NO_LIMIT, SEATS(-1, -1, -1, -1)), pause_steps, "Pause Menu, Pause Options, confirmation"},
+    {"pause-player-options", "Player Options from the Pause Menu", "1 player match, pause, every page under Player Options",
+     RUNNER_SUITE_MENU, 0, 0, 1, QUICK(1, 3, NO_LIMIT, SEATS(-1, -1, -1, -1)), pause_player_options_steps,
+     "Pause Menu, Pause Options, Player Options, Select Players, Player Settings, Game Bindings, Reset Bindings, Input Devices"},
     {"cheats-4p-random", "Every Cheat Code with 4 Random Characters", "Every cheat code, 4 random characters", RUNNER_SUITE_GAMEPLAY, 0, 0, 1,
      QUICK(4, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(-1, -1, -1, -1)), cheat_steps,
      "every cheat code, random characters, active combat"},

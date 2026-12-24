@@ -65,9 +65,7 @@ int G_MenuAction(int owner, const MwuiAction *action) {
         return Expansions_Action(action);
     case 5:
     case 20003:
-    case 20004:
     case 20013:
-    case 20017:
     case 20022:
     case 20023:
     case 20031:

@@ -505,6 +505,59 @@ static int find_statement(void *user, const char *statement)
     return state->found ? 1 : 0;
 }
 
+typedef struct ReleaseState {
+    FindState find;
+    Rebuild rebuild;
+    bool dropped;
+} ReleaseState;
+
+/**
+ * Appends one statement to the rebuilt command unless it names the target being released.
+ * @param user The ReleaseState.
+ * @param statement One trimmed statement.
+ * @return 0, or MOTECH_ERR_FULL when the rebuilt command does not fit.
+ */
+static int release_statement(void *user, const char *statement)
+{
+    ReleaseState *state = user;
+    state->find.found = false;
+    if (find_statement(&state->find, statement)) {
+        state->dropped = true;
+        return 0;
+    }
+    Rebuild *rebuild = &state->rebuild;
+    const int written = snprintf(rebuild->text + rebuild->length, sizeof rebuild->text - rebuild->length, "%s%s",
+                                 rebuild->length ? "; " : "", statement);
+    if (written < 0 || rebuild->length + (size_t)written >= sizeof rebuild->text)
+        return MOTECH_ERR_FULL;
+    rebuild->length += (size_t)written;
+    return 0;
+}
+
+/**
+ * Drops one target from one key and keeps the other statements of the key. A key left with no statement is unbound.
+ * @param config The config that holds the binds.
+ * @param key A MoTech key name.
+ * @param player Zero based player, or IN_PLAYER_MENU for a menu target. A pad key also drops the statement for the pad of
+ * every player.
+ * @param target An IN_Target value, or an IN_MenuTarget value for IN_PLAYER_MENU.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND when the key does not name the target, or a negative status from the config.
+ */
+int IN_KeymapRelease(MoTechConfig *config, const char *key, int player, int target)
+{
+    const char *command = motech_config_binding(config, key);
+    if (!command)
+        return MOTECH_ERR_NOT_FOUND;
+    ReleaseState state = {.find = {.player = player, .target = target,
+                                   .pad = player != IN_PLAYER_MENU && !strncmp(key, "pad", 3)}};
+    const int status = each_statement(command, release_statement, &state);
+    if (status < 0)
+        return status;
+    if (!state.dropped)
+        return MOTECH_ERR_NOT_FOUND;
+    return state.rebuild.length ? motech_config_bind(config, key, state.rebuild.text) : motech_config_unbind(config, key);
+}
+
 /**
  * Finds the keys bound to a target of a player.
  * @param config The config that holds the binds.

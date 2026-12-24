@@ -5,6 +5,12 @@
 
 enum { MAX_DEPTH = 32, MAX_CHILDREN = 128 };
 
+/* The focus step, in window pixels: the distance under which two middles or two edges are the same place, and the weight of
+ * the distance across the direction for a box out of line and for one in line. */
+#define FOCUS_SAME_PLACE 0.5f
+#define FOCUS_CROSS_WEIGHT 4.0f
+#define FOCUS_TIE_WEIGHT 0.001f
+
 MwuiSkin mwui_node_skin(const MwuiNode *node)
 {
     if (!node || node->plain || node->caption)
@@ -385,6 +391,7 @@ int mwui_focus_step(const MwuiBox *boxes, int count, int current, MwuiDir dir)
     const float fy = (from->rect.y0 + from->rect.y1) * 0.5f;
     const int vertical = dir == MWUI_DIR_UP || dir == MWUI_DIR_DOWN;
     int best = current;
+    int best_inline = 0;
     float best_score = 0;
     for (int i = 0; i < count; i++) {
         const MwuiBox *b = &boxes[i];
@@ -395,11 +402,17 @@ int mwui_focus_step(const MwuiBox *boxes, int count, int current, MwuiDir dir)
         const float main = vertical ? dy : dx;
         const float cross = vertical ? dx : dy;
         const float along = (dir == MWUI_DIR_DOWN || dir == MWUI_DIR_RIGHT) ? main : -main;
-        if (!(along > 0.0f))
+        /* Two boxes with one middle stand apart by the rounding of the layout at most, which is no direction. */
+        if (!(along > FOCUS_SAME_PLACE))
             continue;
-        const float score = along + 4.0f * fabsf(cross);
-        if (best == current || score < best_score) {
+        const float overlap = vertical ? fminf(from->rect.x1, b->rect.x1) - fmaxf(from->rect.x0, b->rect.x0)
+                                       : fminf(from->rect.y1, b->rect.y1) - fmaxf(from->rect.y0, b->rect.y0);
+        const int in_line = overlap > FOCUS_SAME_PLACE;
+        /* In line the middle only parts two boxes as near as each other: the cells of one row under a full width row. */
+        const float score = along + (in_line ? FOCUS_TIE_WEIGHT : FOCUS_CROSS_WEIGHT) * fabsf(cross);
+        if (best == current || in_line > best_inline || (in_line == best_inline && score < best_score)) {
             best = b->node->id;
+            best_inline = in_line;
             best_score = score;
         }
     }

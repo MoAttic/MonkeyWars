@@ -28,11 +28,11 @@ enum {
 /** The screens this slice opens or leaves for that other slices own. */
 enum {
     PAUSE_EXIT_MAIN_MENU = 3,
+    PAUSE_PAGE_PLAYER_OPTIONS = 5,
     PAUSE_EXIT_TRIAL_CATALOG = 10,
     PAUSE_EXIT_TRIAL_MAP = 15,
     PAUSE_EXIT_MULTIPLAYER_SETUP = 20,
-    PAUSE_PAGE_OPTIONS = 20001,
-    PAUSE_PAGE_BINDINGS = 20003
+    PAUSE_PAGE_OPTIONS = 20001
 };
 
 /** The node ids of the rows. Each is unique over all seven screens. */

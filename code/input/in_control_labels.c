@@ -4,70 +4,73 @@
  */
 #include "in_control_labels.h"
 
+#define GAME(value) {.menu = false, .target = (value)}
+#define MENU(value) {.menu = true, .target = (value)}
+
+static const char *const category_labels[IN_BIND_CATEGORY_COUNT] = {
+    [IN_BIND_MOVEMENT] = "MOVEMENT",
+    [IN_BIND_COMBAT] = "COMBAT",
+    [IN_BIND_CAMERA] = "CAMERA",
+    [IN_BIND_MENU_NAV] = "UI CONTROLS",
+    [IN_BIND_MENU_ACTIONS] = "MENU ACTIONS",
+};
+
 static const char *const target_labels[IN_ACT_GAME_COUNT] = {
     [IN_ACT_A] = "WEAPON SELECT",       [IN_ACT_B] = "WEAPON MODE",       [IN_ACT_Z] = "FIRE",
     [IN_ACT_R] = "JUMP",                [IN_ACT_START] = "PAUSE",         [IN_ACT_DDOWN] = "USE ITEM",
-    [IN_ACT_DLEFT] = "ALT WEAPON",      [IN_ACT_DRIGHT] = "NEXT ITEM",    [IN_ACT_STICK_UP] = "MOVE FORWARD",
+    [IN_ACT_DLEFT] = "PREVIOUS WEAPON", [IN_ACT_DRIGHT] = "NEXT WEAPON",  [IN_ACT_STICK_UP] = "MOVE FORWARD",
     [IN_ACT_STICK_DOWN] = "MOVE BACK",  [IN_ACT_STICK_LEFT] = "STRAFE LEFT", [IN_ACT_STICK_RIGHT] = "STRAFE RIGHT",
     [IN_ACT_LOOK_UP] = "LOOK UP",       [IN_ACT_LOOK_DOWN] = "LOOK DOWN", [IN_ACT_LOOK_LEFT] = "LOOK LEFT",
     [IN_ACT_LOOK_RIGHT] = "LOOK RIGHT", [IN_ACT_WALK] = "WALK"};
 
 static const char *const menu_labels[IN_MENU_COUNT] = {"MENU UP", "MENU DOWN", "MENU LEFT", "MENU RIGHT", "MENU CONFIRM", "MENU BACK"};
 
-static const int categories[IN_BIND_CATEGORY_COUNT][IN_BINDING_PAGE_ROWS + 1] = {
-    [IN_BIND_MOVEMENT] = {IN_ACT_STICK_UP, IN_ACT_STICK_DOWN, IN_ACT_STICK_LEFT, IN_ACT_STICK_RIGHT, IN_ACT_R, IN_ACT_WALK, -1},
-    [IN_BIND_COMBAT] = {IN_ACT_Z, IN_ACT_A, IN_ACT_B, IN_ACT_DDOWN, IN_ACT_DLEFT, IN_ACT_DRIGHT, -1},
-    [IN_BIND_CAMERA] = {IN_ACT_LOOK_UP, IN_ACT_LOOK_DOWN, IN_ACT_LOOK_LEFT, IN_ACT_LOOK_RIGHT, -1},
-    [IN_BIND_MENU_NAV] = {-1},
-    [IN_BIND_MENU_ACTIONS] = {IN_ACT_START, -1},
+static const struct {
+    int count;
+    IN_BindRow rows[IN_BINDING_PAGE_ROWS];
+} categories[IN_BIND_CATEGORY_COUNT] = {
+    [IN_BIND_MOVEMENT] = {6, {GAME(IN_ACT_STICK_UP), GAME(IN_ACT_STICK_DOWN), GAME(IN_ACT_STICK_LEFT),
+                              GAME(IN_ACT_STICK_RIGHT), GAME(IN_ACT_WALK), GAME(IN_ACT_R)}},
+    [IN_BIND_COMBAT] = {6, {GAME(IN_ACT_A), GAME(IN_ACT_B), GAME(IN_ACT_Z), GAME(IN_ACT_DDOWN), GAME(IN_ACT_DLEFT),
+                            GAME(IN_ACT_DRIGHT)}},
+    [IN_BIND_CAMERA] = {4, {GAME(IN_ACT_LOOK_UP), GAME(IN_ACT_LOOK_DOWN), GAME(IN_ACT_LOOK_LEFT), GAME(IN_ACT_LOOK_RIGHT)}},
+    [IN_BIND_MENU_NAV] = {4, {MENU(IN_MENU_UP), MENU(IN_MENU_DOWN), MENU(IN_MENU_LEFT), MENU(IN_MENU_RIGHT)}},
+    [IN_BIND_MENU_ACTIONS] = {3, {GAME(IN_ACT_START), MENU(IN_MENU_CONFIRM), MENU(IN_MENU_BACK)}},
 };
 
 /**
- * Names a game bind target for display.
- * @param target An IN_Target value.
- * @return The upper case label, or nullptr for a target the page does not list.
- */
-const char *IN_TargetLabel(int target)
-{
-    return target >= 0 && target < IN_ACT_GAME_COUNT ? target_labels[target] : nullptr;
-}
-
-/**
- * Names a menu bind target for display.
- * @param target An IN_MenuTarget value.
+ * Names a bindings page for display.
+ * @param category An IN_BindCategory value.
  * @return The upper case label, or nullptr for a value out of range.
  */
-const char *IN_MenuLabel(int target)
+const char *IN_CategoryLabel(int category)
 {
-    return target >= 0 && target < IN_MENU_COUNT ? menu_labels[target] : nullptr;
+    return category >= 0 && category < IN_BIND_CATEGORY_COUNT ? category_labels[category] : nullptr;
 }
 
 /**
- * Gives the page of a game bind target.
- * @param target An IN_Target value.
- * @return An IN_BindCategory value, or -1 for a target no page lists.
+ * Names the target of a row for display.
+ * @param row The row.
+ * @return The upper case label, or nullptr for a target no page lists.
  */
-int IN_TargetCategory(int target)
+const char *IN_BindRowLabel(IN_BindRow row)
 {
-    for (int category = 0; category < IN_BIND_CATEGORY_COUNT; ++category)
-        for (int i = 0; categories[category][i] >= 0; ++i)
-            if (categories[category][i] == target)
-                return category;
-    return -1;
+    if (row.target < 0 || row.target >= (row.menu ? (int)IN_MENU_COUNT : (int)IN_ACT_GAME_COUNT))
+        return nullptr;
+    return row.menu ? menu_labels[row.target] : target_labels[row.target];
 }
 
 /**
- * Lists the game targets of a page in display order.
+ * Lists the rows of a page in display order.
  * @param category An IN_BindCategory value.
- * @param out Receives up to IN_BINDING_PAGE_ROWS targets.
- * @return The number of targets written.
+ * @param out Receives up to IN_BINDING_PAGE_ROWS rows.
+ * @return The number of rows written, 0 for a category out of range.
  */
-int IN_CategoryTargets(int category, int out[IN_BINDING_PAGE_ROWS])
+int IN_CategoryRows(int category, IN_BindRow out[IN_BINDING_PAGE_ROWS])
 {
     if (category < 0 || category >= IN_BIND_CATEGORY_COUNT)
         return 0;
-    int count = 0;
-    for (; count < IN_BINDING_PAGE_ROWS && categories[category][count] >= 0; ++count)
-        out[count] = categories[category][count];
-    return count;
+    for (int i = 0; i < categories[category].count; ++i)
+        out[i] = categories[category].rows[i];
+    return categories[category].count;
 }

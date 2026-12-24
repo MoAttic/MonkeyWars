@@ -104,7 +104,7 @@ static const OptRow k_cheat_rows[] = {
 static const OptRow k_options_rows[] = {
     LINK("VIDEO OPTIONS", 20002),
     LINK(ROM(ROM_TEXT_SOUND_OPTIONS), 20028),
-    LINK(ROM(ROM_TEXT_PLAYER_OPTIONS), 20004),
+    LINK(ROM(ROM_TEXT_PLAYER_OPTIONS), 5),
     LINK("GAME OPTIONS", 20005),
     LINK(ROM(ROM_TEXT_CHEATS), 20032),
     LINK("EXPANSIONS", 20035),

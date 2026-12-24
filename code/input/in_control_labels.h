@@ -11,7 +11,7 @@
 extern "C" {
 #endif
 
-/** The pages of the bindings screen. */
+/** The pages of the bindings screen, in tab order. */
 typedef enum IN_BindCategory {
     IN_BIND_MOVEMENT,
     IN_BIND_COMBAT,
@@ -21,37 +21,36 @@ typedef enum IN_BindCategory {
     IN_BIND_CATEGORY_COUNT
 } IN_BindCategory;
 
-/** Rows on a bindings page: the most targets any category lists. */
-enum { IN_BINDING_PAGE_ROWS = 7 };
+/** Rows on a bindings page: the most rows any category lists. */
+enum { IN_BINDING_PAGE_ROWS = 6 };
+
+/** What one row of a bindings page binds. */
+typedef struct IN_BindRow {
+    bool menu;  /* true for an IN_MenuTarget every player shares, false for an IN_Target of one player */
+    int target; /* an IN_MenuTarget or an IN_Target value */
+} IN_BindRow;
 
 /**
- * Names a game bind target for display.
- * @param target An IN_Target value.
- * @return The upper case label, or nullptr for a target the page does not list.
- */
-const char *IN_TargetLabel(int target);
-
-/**
- * Names a menu bind target for display.
- * @param target An IN_MenuTarget value.
+ * Names a bindings page for display.
+ * @param category An IN_BindCategory value.
  * @return The upper case label, or nullptr for a value out of range.
  */
-const char *IN_MenuLabel(int target);
+const char *IN_CategoryLabel(int category);
 
 /**
- * Gives the page of a game bind target.
- * @param target An IN_Target value.
- * @return An IN_BindCategory value.
+ * Names the target of a row for display.
+ * @param row The row.
+ * @return The upper case label, or nullptr for a target no page lists.
  */
-int IN_TargetCategory(int target);
+const char *IN_BindRowLabel(IN_BindRow row);
 
 /**
- * Lists the game targets of a page in display order.
+ * Lists the rows of a page in display order.
  * @param category An IN_BindCategory value.
- * @param out Receives up to IN_BINDING_PAGE_ROWS targets.
- * @return The number of targets written.
+ * @param out Receives up to IN_BINDING_PAGE_ROWS rows.
+ * @return The number of rows written, 0 for a category out of range.
  */
-int IN_CategoryTargets(int category, int out[IN_BINDING_PAGE_ROWS]);
+int IN_CategoryRows(int category, IN_BindRow out[IN_BINDING_PAGE_ROWS]);
 
 #ifdef __cplusplus
 }

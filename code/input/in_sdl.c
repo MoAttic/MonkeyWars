@@ -151,6 +151,30 @@ static int slot_of(SDL_JoystickID id)
 }
 
 /**
+ * Opens a pad in an empty slot.
+ * @param slot The player slot.
+ * @param id The SDL joystick id.
+ * @return MOTECH_OK, MOTECH_ERR_IO for a pad SDL cannot open, or the refusal of the seat.
+ */
+static int open_pad_in(int slot, SDL_JoystickID id)
+{
+    SDL_Gamepad *pad = SDL_OpenGamepad(id);
+    if (!pad) {
+        IN_Log(MOTECH_LOG_ERROR, "cannot open the gamepad %u: %s", (unsigned)id, SDL_GetError());
+        return MOTECH_ERR_IO;
+    }
+    const int status = IN_SeatBind(slot, pad);
+    if (status != MOTECH_OK) {
+        SDL_CloseGamepad(pad);
+        return status;
+    }
+    pads[slot] = (Pad){.pad = pad, .id = id};
+    SDL_SetGamepadPlayerIndex(pad, slot);
+    IN_Log(MOTECH_LOG_INFO, "player %d plays on %s", slot + 1, SDL_GetGamepadName(pad));
+    return MOTECH_OK;
+}
+
+/**
  * Opens a pad in the first free slot.
  * @param id The SDL joystick id.
  * @return True when the pad was opened.
@@ -159,23 +183,9 @@ static bool open_pad(SDL_JoystickID id)
 {
     if (slot_of(id) >= 0)
         return false;
-    for (int i = 0; i < IN_PLAYERS; ++i) {
-        if (pads[i].pad)
-            continue;
-        SDL_Gamepad *pad = SDL_OpenGamepad(id);
-        if (!pad) {
-            IN_Log(MOTECH_LOG_ERROR, "cannot open the gamepad %u: %s", (unsigned)id, SDL_GetError());
-            return false;
-        }
-        if (IN_SeatBind(i, pad) != MOTECH_OK) {
-            SDL_CloseGamepad(pad);
-            return false;
-        }
-        pads[i] = (Pad){.pad = pad, .id = id};
-        SDL_SetGamepadPlayerIndex(pad, i);
-        IN_Log(MOTECH_LOG_INFO, "player %d plays on %s", i + 1, SDL_GetGamepadName(pad));
-        return true;
-    }
+    for (int i = 0; i < IN_PLAYERS; ++i)
+        if (!pads[i].pad)
+            return open_pad_in(i, id) == MOTECH_OK;
     return false;
 }
 
@@ -419,6 +429,103 @@ int IN_SdlScan(void)
         opened += open_pad(ids[i]);
     SDL_free(ids);
     return opened;
+}
+
+/**
+ * Moves the pads of players 2 to 4 down over an empty slot, so the players plugged in stay in a row.
+ * @return MOTECH_OK, or the refusal of a pad that did not open again.
+ */
+static int close_gaps(void)
+{
+    for (int slot = 1; slot < IN_PLAYERS; ++slot) {
+        int from = slot;
+        while (from < IN_PLAYERS && !pads[from].pad)
+            ++from;
+        if (from == slot)
+            continue;
+        if (from == IN_PLAYERS)
+            return MOTECH_OK;
+        const SDL_JoystickID id = pads[from].id;
+        close_pad(from);
+        const int status = open_pad_in(slot, id);
+        if (status != MOTECH_OK)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Plugs a player in on the first connected pad no player holds, or takes the pad of a player away. The players above a
+ * player that left move down.
+ * @param player Zero based player 1 to 3. The first player is always plugged in.
+ * @param on True to plug the player in.
+ * @return MOTECH_OK, also when the player is in that state already, MOTECH_ERR_INVALID for the first player or a player
+ * out of range, MOTECH_ERR_NOT_FOUND when no pad is free, or the refusal of the pad.
+ */
+int IN_SdlSeatPlug(int player, bool on)
+{
+    if (player < 1 || player >= IN_PLAYERS)
+        return MOTECH_ERR_INVALID;
+    if ((pads[player].pad != nullptr) == on)
+        return MOTECH_OK;
+    if (!on) {
+        close_pad(player);
+        return close_gaps();
+    }
+    int count = 0;
+    SDL_JoystickID *ids = SDL_GetGamepads(&count);
+    if (!ids) {
+        IN_Log(MOTECH_LOG_ERROR, "cannot list the gamepads: %s", SDL_GetError());
+        return MOTECH_ERR_IO;
+    }
+    int status = MOTECH_ERR_NOT_FOUND;
+    for (int i = 0; i < count && status == MOTECH_ERR_NOT_FOUND; ++i)
+        if (slot_of(ids[i]) < 0)
+            status = open_pad_in(player, ids[i]);
+    SDL_free(ids);
+    return status;
+}
+
+/**
+ * Turns the input of a player to the next connected one. The first player also has the keyboard and mouse alone, which
+ * frees its pad. A pad another player holds changes places with the pad of this player.
+ * @param player Zero based player.
+ * @param delta Minus one or one.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a player out of range, MOTECH_ERR_NOT_FOUND when there is no other input, or
+ * the refusal of a pad.
+ */
+int IN_SdlSeatTurn(int player, int delta)
+{
+    if (player < 0 || player >= IN_PLAYERS)
+        return MOTECH_ERR_INVALID;
+    int count = 0;
+    SDL_JoystickID *ids = SDL_GetGamepads(&count);
+    if (!ids) {
+        IN_Log(MOTECH_LOG_ERROR, "cannot list the gamepads: %s", SDL_GetError());
+        return MOTECH_ERR_IO;
+    }
+    /* Choice 0 of the first player is the keyboard and mouse alone, so its pads start one later. */
+    const int first_pad = player == 0 ? 1 : 0;
+    const int choices = count + first_pad;
+    const SDL_JoystickID own = pads[player].pad ? pads[player].id : 0;
+    int at = first_pad ? 0 : -1;
+    for (int i = 0; own && i < count; ++i)
+        if (ids[i] == own)
+            at = i + first_pad;
+    const int next = choices == 0 ? at : at < 0 ? (delta < 0 ? choices - 1 : 0) : (at + (delta < 0 ? choices - 1 : 1)) % choices;
+    const SDL_JoystickID wanted = next >= first_pad && next < choices ? ids[next - first_pad] : 0;
+    SDL_free(ids);
+    if (next == at)
+        return MOTECH_ERR_NOT_FOUND;
+    const int holder = wanted ? slot_of(wanted) : -1;
+    if (own)
+        close_pad(player);
+    if (holder >= 0)
+        close_pad(holder);
+    int status = wanted ? open_pad_in(player, wanted) : MOTECH_OK;
+    if (status == MOTECH_OK && holder >= 0 && own)
+        status = open_pad_in(holder, own);
+    return status == MOTECH_OK ? close_gaps() : status;
 }
 
 /**

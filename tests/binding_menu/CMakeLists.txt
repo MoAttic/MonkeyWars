@@ -14,6 +14,7 @@ add_executable(test_players_screens test_players_screens.c menu_seam_stub.c
 target_link_libraries(test_players_screens PRIVATE "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>")
 target_include_directories(test_players_screens PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/input"
     "${PROJECT_SOURCE_DIR}/code/input/tests" "${PROJECT_SOURCE_DIR}/code/game/include" "${PROJECT_SOURCE_DIR}/tests")
+target_compile_definitions(test_players_screens PRIVATE UI_ASSET_DIR="${PROJECT_SOURCE_DIR}/code/assets/ui")
 rw_warnings(test_players_screens)
 add_test(NAME players_screens COMMAND test_players_screens)
 set_tests_properties(players_screens PROPERTIES LABELS unit TIMEOUT 10)

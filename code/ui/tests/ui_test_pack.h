@@ -19,7 +19,7 @@
 /**
  * Loads the steel cap pack from the asset directory through a real VFS.
  * @behavior Mounts code/assets/ui as one layer and calls SteelPack_Load. Stops the test with a message on failure.
- * @invariant The VFS lives until the process ends.
+ * @invariant The pack keeps its own copy of every file, so the VFS ends with the call.
  */
 static inline void ui_test_pack_load(void)
 {
@@ -30,6 +30,7 @@ static inline void ui_test_pack_load(void)
         exit(EXIT_FAILURE);
     }
     const int status = SteelPack_Load(vfs);
+    motech_vfs_destroy(vfs);
     if (status != MOTECH_OK) {
         fprintf(stderr, "FAIL: the steel cap pack did not load, status %d\n", status);
         exit(EXIT_FAILURE);

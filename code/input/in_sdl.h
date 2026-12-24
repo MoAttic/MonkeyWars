@@ -58,6 +58,26 @@ unsigned IN_SdlDropped(void);
 int IN_SdlScan(void);
 
 /**
+ * Plugs a player in on the first connected pad no player holds, or takes the pad of a player away. The players above a
+ * player that left move down.
+ * @param player Zero based player 1 to 3. The first player is always plugged in.
+ * @param on True to plug the player in.
+ * @return MOTECH_OK, also when the player is in that state already, MOTECH_ERR_INVALID for the first player or a player
+ * out of range, MOTECH_ERR_NOT_FOUND when no pad is free, or the refusal of the pad.
+ */
+int IN_SdlSeatPlug(int player, bool on);
+
+/**
+ * Turns the input of a player to the next connected one. The first player also has the keyboard and mouse alone, which
+ * frees its pad. A pad another player holds changes places with the pad of this player.
+ * @param player Zero based player.
+ * @param delta Minus one or one.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a player out of range, MOTECH_ERR_NOT_FOUND when there is no other input, or
+ * the refusal of a pad.
+ */
+int IN_SdlSeatTurn(int player, int delta);
+
+/**
  * Tests a player slot for a connected gamepad.
  * @param player Zero based player.
  * @return True when a pad is open in the slot.

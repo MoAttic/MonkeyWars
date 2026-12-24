@@ -64,6 +64,8 @@ struct MwuiNode {
     int window;           /* a viewport: 1 leaves the wallpaper open over it, so the 3D drawn under the menu shows there */
     int caption;          /* a label or button: 1 draws a line of a notice, caption_h tall in the amber of an idle row at the
                              archive's one font scale, with no skin and no focus bar. A button keeps its focus and its press */
+    int lead;             /* a label: 1 draws its words flush left, 0 centres them */
+    int heading;          /* a label: 1 draws its words at the size of the rows beside it, 0 as tall as its box */
     float pad_x;          /* a container that wears a skin: its pad across in design units, 0 takes the skin's or the theme's */
 };
 
@@ -129,8 +131,9 @@ int mwui_hit(const MwuiBox *boxes, int count, float x, float y);
 /* The id of the first focusable box in tree order, or 0 when there is none. */
 int mwui_focus_first(const MwuiBox *boxes, int count);
 
-/* The id of the focusable box nearest the current one in a direction, or the current id when none lies that way. A current
- * id that is not focusable starts from the first focusable box. */
+/* The id of the focusable box nearest the current one in a direction, or the current id when none lies that way. A box that
+ * stands in line with the current one, so that the two overlap across the direction, comes before every box that does not,
+ * and of two as near the one with the nearer middle. A current id that is not focusable starts from the first focusable box. */
 int mwui_focus_step(const MwuiBox *boxes, int count, int current, MwuiDir dir);
 
 #ifdef __cplusplus

@@ -13,7 +13,7 @@ digit, Space, Tab, punctuation, a function key or a modifier), never from the ar
 Escape keys a pad or a TV remote sends. With no physical keyboard and mouse, the first
 gamepad plays Player 1. When it is unplugged, Player 1 has no controller until a pad returns.
 
-On-screen touch overlays are not used. **Control Options -> SELECT PLAYERS** is player first:
+On-screen touch overlays are not used. **Player Options -> SELECT PLAYERS** is player first:
 
 - **PLAYER 1** to **PLAYER 4** at the top. PLAYER N can be chosen only while PLAYER N - 1 is
   plugged in.
@@ -21,8 +21,8 @@ On-screen touch overlays are not used. **Control Options -> SELECT PLAYERS** is 
 - **INPUT** chooses the connected input that plays the player, or reads NONE.
 - **REFRESH INPUTS** rescans USB-C and Bluetooth controllers via SDL3.
 
-The gamepad shown for PLAYER N rumbles and blinks its light N times in each period, so each
-player can tell which pad is theirs. Edits play at once and are saved only on Go Back.
+**Player Options -> INPUT DEVICES -> TEST VIBRATION** rumbles the gamepad of the chosen player, so
+each player can tell which pad is theirs. PLUGGED IN and INPUT hold still while a match runs.
 
 The game's stderr goes to logcat under the tag `MonkeyWars`, including the `boot-gl`,
 `boot-present` and gamepad lines.

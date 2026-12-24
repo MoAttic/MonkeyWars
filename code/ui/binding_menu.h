@@ -24,16 +24,19 @@ enum { UI_BINDING_LABEL = 24 };
  * Starts capturing the next key, mouse button or gamepad button for a game target.
  * @param player Zero based player. A gamepad button applies to the pad of every player.
  * @param target An IN_Target value.
+ * @param replaced The key name the caught key takes the place of, or nullptr to add a key. A press on the other kind of
+ * device, pad or keyboard and mouse, adds a bind and replaces nothing.
  * @return True when the capture started, false for a bad target or while another capture runs.
  */
-bool UI_BindingCapture(int player, int target);
+bool UI_BindingCapture(int player, int target, const char *replaced);
 
 /**
  * Starts capturing the next key, mouse button or gamepad button for a menu target.
  * @param target An IN_MenuTarget value.
+ * @param replaced The key name the caught key takes the place of, or nullptr to add a key, as for UI_BindingCapture.
  * @return True when the capture started, false for a bad target or while another capture runs.
  */
-bool UI_BindingCaptureMenu(int target);
+bool UI_BindingCaptureMenu(int target, const char *replaced);
 
 /**
  * Polls the running capture and applies the key it caught.

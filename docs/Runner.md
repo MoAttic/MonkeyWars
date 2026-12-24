@@ -96,6 +96,7 @@ The default set is short enough to run whole in a few minutes and leads with the
   and STARLIGHT (stage opponent kinds 12 to 15, placed by Stage_PlaceStageOpponents). Each waits for its kind, fights
   measured, wins and leaves the results. The report's `boss` entry lists the kinds placed.
 - `pause-4p`: pause, resume, the pause tabbed options and the pause confirmation in a four player match.
+- `pause-player-options`: Player Options and every page under it from the Pause Menu of a one player match.
 - `cheats-4p-random`: every cartridge cheat code entered through its own code check, then four random characters in
   active combat.
 

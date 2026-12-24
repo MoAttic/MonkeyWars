@@ -256,7 +256,7 @@ int G_PauseCompactAction(const MwuiAction *action) {
         return UI_ScreenClose(PAUSE_SCREEN_COMPACT);
     }
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_CONTROLS) {
-        return UI_ScreenOpen(PAUSE_PAGE_BINDINGS);
+        return UI_ScreenOpen(PAUSE_PAGE_PLAYER_OPTIONS);
     }
     if (action->kind == MWUI_ACT_ADJUST && action->id == PAUSE_ROW_GAMMA) {
         const int status = pause_cvar_turn("r_brightness", action->delta < 0 ? -1 : 1);

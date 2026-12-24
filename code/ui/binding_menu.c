@@ -25,6 +25,7 @@ typedef struct Pending {
     bool menu;
     int player;
     int target;
+    char replaced[IN_CAPTURE_NAME]; /* the key the caught one takes the place of, empty for none */
 } Pending;
 
 static Pending pending;
@@ -65,31 +66,49 @@ static bool save(const char *what)
  * Starts capturing the next key, mouse button or gamepad button for a game target.
  * @param player Zero based player. A gamepad button applies to the pad of every player.
  * @param target An IN_Target value.
+ * @param replaced The key name the caught key takes the place of, or nullptr to add a key.
  * @return True when the capture started, false for a bad target or while another capture runs.
  */
-bool UI_BindingCapture(int player, int target)
+bool UI_BindingCapture(int player, int target, const char *replaced)
 {
     if (!IN_Config() || player < 0 || player >= IN_PLAYERS || !IN_TargetName(target))
         return false;
     if (!IN_CaptureBegin())
         return false;
     pending = (Pending){.menu = false, .player = player, .target = target};
+    snprintf(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
     return true;
 }
 
 /**
  * Starts capturing the next key, mouse button or gamepad button for a menu target.
  * @param target An IN_MenuTarget value.
+ * @param replaced The key name the caught key takes the place of, or nullptr to add a key.
  * @return True when the capture started, false for a bad target or while another capture runs.
  */
-bool UI_BindingCaptureMenu(int target)
+bool UI_BindingCaptureMenu(int target, const char *replaced)
 {
     if (!IN_Config() || !IN_MenuTargetName(target))
         return false;
     if (!IN_CaptureBegin())
         return false;
     pending = (Pending){.menu = true, .player = IN_PLAYER_MENU, .target = target};
+    snprintf(pending.replaced, sizeof pending.replaced, "%s", replaced ? replaced : "");
     return true;
+}
+
+/**
+ * Drops the key the caught one takes the place of. A pad button never takes the place of a key, nor a key of a pad button,
+ * so a press on the other device adds a bind.
+ * @param key The key just bound.
+ * @return MOTECH_OK, or the refusal of the config.
+ */
+static int drop_replaced(const char *key)
+{
+    const char *old = pending.replaced;
+    if (!old[0] || !strcmp(old, key) || !strncmp(old, "pad", 3) != !strncmp(key, "pad", 3))
+        return MOTECH_OK;
+    return IN_KeymapRelease(IN_Config(), old, pending.player, pending.target);
 }
 
 /**
@@ -110,6 +129,8 @@ int UI_BindingPoll(void)
         status = pending.menu ? IN_KeymapAssignMenu(IN_Config(), key, pending.target)
                               : IN_KeymapAssign(IN_Config(), key, player, pending.target);
     }
+    if (status >= 0)
+        status = drop_replaced(key);
     if (status < 0) {
         refuse("bind", status);
         return -1;

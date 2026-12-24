@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The player, bindings, input device and assignment screens: every definition registers and passes the registry
- * check, every tree builds, every text and value key has words, every focusable id is unique and the focus starts on a row.
+ * @module The Player Options pages: every definition registers and passes the registry check, every tree builds, every text
+ * and value key has words, every focusable id is unique, the focus starts on a row, and the page state edits the binds, the
+ * tuning cvars and the HUD layout it names.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,114 +12,361 @@
 #include "in_control_labels.h"
 #include "in_life.h"
 #include "in_plugin.h"
+#include "in_script.h"
 #include "in_test_support.h"
+#include "in_tune.h"
+#include "sys/sys_cvars.h"
 #include "ui/binding_menu.h"
+#include "ui/mwui_theme.h"
 #include "ui/screens/players_state.h"
+#include "ui/tests/ui_test_pack.h"
+
+enum { OWNERS = 6, IDS = 128 };
+static const int owners[OWNERS] = {PLAYERS_SCREEN_HUB,    PLAYERS_SCREEN_BINDINGS, PLAYERS_SCREEN_RESET,
+                                   PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_DEVICES,  PLAYERS_SCREEN_SETTINGS};
+
+/**
+ * Builds a page as an opening does.
+ * @param owner The page.
+ * @param focus Receives the id the focus starts on.
+ * @return The root of the tree.
+ */
+static const MwuiNode *build(int owner, int *focus)
+{
+    const UI_ScreenDef *def = Players_ScreenDef(owner);
+    TEST_CHECK(def != nullptr);
+    *focus = 0;
+    const MwuiNode *root = def->build(def->state, focus);
+    TEST_CHECK(root != nullptr && root->child_count > 0);
+    return root;
+}
+
+/**
+ * Reads the words of a text key.
+ * @param key The key.
+ * @return The words, or nullptr.
+ */
+static const char *words(const char *key)
+{
+    const UI_ScreenDef *def = Players_ScreenDef(PLAYERS_SCREEN_HUB);
+    return def->text(def->state, key);
+}
+
+/**
+ * Finds a node by its id.
+ * @param node The node to search from.
+ * @param id The id.
+ * @return The node, or nullptr.
+ */
+static const MwuiNode *find(const MwuiNode *node, int id)
+{
+    if (node->id == id)
+        return node;
+    for (int i = 0; i < node->child_count; ++i) {
+        const MwuiNode *found = find(&node->children[i], id);
+        if (found)
+            return found;
+    }
+    return nullptr;
+}
 
 /**
  * Counts the focusable nodes of a tree and checks the words of every node.
  * @param def The screen definition that gives the words.
  * @param node The node to walk.
- * @param seen Bitmap of the ids met, one bit per id below 128.
+ * @param seen The ids met.
  * @param focusable Receives the count of focusable nodes added.
- * @return True when every key has words and no focusable id repeats.
  */
-static bool walk(const UI_ScreenDef *def, const MwuiNode *node, unsigned long long seen[2], int *focusable)
+static void walk(const UI_ScreenDef *def, const MwuiNode *node, bool seen[IDS], int *focusable)
 {
-    if (node->text_key && !def->text(def->state, node->text_key))
-        return false;
-    if (node->value_key && !def->text(def->state, node->value_key))
-        return false;
+    if (node->text_key)
+        TEST_CHECK(def->text(def->state, node->text_key) != nullptr);
+    if (node->value_key)
+        TEST_CHECK(def->text(def->state, node->value_key) != nullptr);
     if (node->kind == MWUI_BUTTON || node->kind == MWUI_SLIDER || node->kind == MWUI_CHOICE || node->kind == MWUI_TABS) {
-        if (node->id <= 0 || node->id >= 128 || (seen[node->id / 64] >> (node->id % 64) & 1))
-            return false;
-        seen[node->id / 64] |= 1ull << (node->id % 64);
-        ++*focusable;
+        TEST_CHECK(node->id > 0 && node->id < IDS && !seen[node->id]);
+        seen[node->id] = true;
+        if (!node->disabled)
+            ++*focusable;
     }
     for (int i = 0; i < node->child_count; ++i)
-        if (!walk(def, &node->children[i], seen, focusable))
-            return false;
-    return true;
+        walk(def, &node->children[i], seen, focusable);
 }
 
 /**
- * Registers the screens, then checks each one.
+ * Checks one page as it stands.
+ * @param owner The page.
  */
-static void screens_register_and_build(void)
+static void check_page(int owner)
+{
+    int focus = 0;
+    const MwuiNode *root = build(owner, &focus);
+    bool seen[IDS] = {false};
+    int focusable = 0;
+    walk(Players_ScreenDef(owner), root, seen, &focusable);
+    TEST_CHECK(focusable > 0 && focus > 0 && focus < IDS && seen[focus]);
+    const MwuiNode *start = find(root, focus);
+    TEST_CHECK(start && !start->disabled);
+    /* A refresh keeps the row the focus stands on. */
+    const UI_ScreenDef *def = Players_ScreenDef(owner);
+    int kept = PLAYERS_ID_BACK;
+    TEST_CHECK(def->build(def->state, &kept) != nullptr && kept == PLAYERS_ID_BACK);
+}
+
+/**
+ * Registers the pages, then checks each one, the bindings page once for every tab.
+ */
+static void pages_register_and_build(void)
 {
     UI_ScreensPlayers();
-    static const int owners[] = {5, 20003, 20004, 20013, 20017, 20022, 20023, 20031};
-    for (size_t i = 0; i < sizeof owners / sizeof owners[0]; ++i) {
+    for (int i = 0; i < OWNERS; ++i) {
         const UI_ScreenDef *def = Players_ScreenDef(owners[i]);
-        TEST_CHECK(def != nullptr);
-        if (!def)
-            continue;
         char why[96];
-        TEST_CHECK(UI_ScreenCheck(def, why, sizeof why) == MOTECH_OK);
-        int focus = 0;
-        const MwuiNode *root = def->build(def->state, &focus);
-        TEST_CHECK(root != nullptr && root->child_count > 0 && focus > 0);
-        /* The page opens on a row or its status line, never an invented header: the reset page keeps its warning. */
-        TEST_CHECK(root && (root->children[0].kind != MWUI_LABEL ||
-                            (root->children[0].text_key && strstr(root->children[0].text_key, "title") == nullptr)));
-        unsigned long long seen[2] = {0, 0};
-        int focusable = 0;
-        TEST_CHECK(root && walk(def, root, seen, &focusable) && focusable > 0);
-        TEST_CHECK(focus > 0 && focus < 128 && (seen[focus / 64] >> (focus % 64) & 1));
+        TEST_CHECK(def != nullptr && UI_ScreenCheck(def, why, sizeof why) == MOTECH_OK);
+        check_page(owners[i]);
     }
-    TEST_CHECK(Players_ScreenDef(20001) == nullptr);
+    static const char *const tabs[] = {"MOVEMENT", "COMBAT", "CAMERA", "UI CONTROLS", "MENU ACTIONS"};
+    for (int tab = 0; tab < IN_BIND_CATEGORY_COUNT; ++tab) {
+        TEST_CHECK(Players_Category() == tab && !strcmp(words("bind.page"), tabs[tab]));
+        check_page(PLAYERS_SCREEN_BINDINGS);
+        Players_CategoryTurn(1);
+    }
+    TEST_CHECK(Players_Category() == IN_BIND_MOVEMENT);
+    Players_CategoryTurn(-1);
+    TEST_CHECK(Players_Category() == IN_BIND_MENU_ACTIONS);
+    Players_CategoryTurn(1);
+    /* The retired tuning page and the separate menu bindings page are gone. */
+    TEST_CHECK(Players_ScreenDef(20004) == nullptr && Players_ScreenDef(20017) == nullptr);
 }
 
 /**
- * The Bindings page names one row per target of the page, greys the rest and wraps its pages.
+ * The hub lists its four pages and Go Back, and the reset confirmation starts on No.
  */
-static void bindings_rows_follow_the_page(void)
+static void hub_and_reset_rows(void)
 {
-    TEST_CHECK(Players_RowTarget(PLAYERS_SCREEN_BINDINGS, 0) >= 0);
-    TEST_CHECK(Players_RowTarget(PLAYERS_SCREEN_BINDINGS, IN_BINDING_PAGE_ROWS) == -1);
-    const int first = Players_Category();
-    for (int i = 0; i < 3; ++i)
+    int focus = 0;
+    const MwuiNode *root = build(PLAYERS_SCREEN_HUB, &focus);
+    TEST_CHECK(focus == PLAYERS_ID_SELECT);
+    static const struct {
+        int id;
+        const char *text;
+    } rows[] = {{PLAYERS_ID_SELECT, "SELECT PLAYERS"}, {PLAYERS_ID_SETTINGS, "PLAYER SETTINGS"},
+                {PLAYERS_ID_BINDINGS, "GAME BINDINGS"}, {PLAYERS_ID_DEVICES, "INPUT DEVICES"}, {PLAYERS_ID_BACK, "GO BACK"}};
+    int at = 0;
+    for (int i = 0; i < root->child_count; ++i) {
+        if (root->children[i].kind == MWUI_SPACER)
+            continue;
+        TEST_CHECK(at < 5 && root->children[i].id == rows[at].id && !strcmp(words(root->children[i].text_key), rows[at].text));
+        ++at;
+    }
+    TEST_CHECK(at == 5);
+    root = build(PLAYERS_SCREEN_RESET, &focus);
+    TEST_CHECK(focus == PLAYERS_ID_NO && root->child_count == 3 && root->children[1].id == PLAYERS_ID_YES &&
+               root->children[2].id == PLAYERS_ID_NO && !strcmp(words("reset.title"), "RESET BINDINGS?"));
+}
+
+/**
+ * Gives the height of a page in design units.
+ * @param owner The page.
+ * @return The height.
+ */
+static float height_of(int owner)
+{
+    int focus = 0;
+    float w = 0.0f;
+    float h = 0.0f;
+    TEST_CHECK(mwui_measure(build(owner, &focus), mwui_theme_shared(), 1.0f, &w, &h));
+    return h;
+}
+
+/**
+ * Every tab names the targets of its page in order and stands as tall as the others.
+ */
+static void bindings_tabs(void)
+{
+    static const char *const labels[IN_BIND_CATEGORY_COUNT][IN_BINDING_PAGE_ROWS + 1] = {
+        {"MOVE FORWARD", "MOVE BACK", "STRAFE LEFT", "STRAFE RIGHT", "WALK", "JUMP", nullptr},
+        {"WEAPON SELECT", "WEAPON MODE", "FIRE", "USE ITEM", "PREVIOUS WEAPON", "NEXT WEAPON", nullptr},
+        {"LOOK UP", "LOOK DOWN", "LOOK LEFT", "LOOK RIGHT", nullptr},
+        {"MENU UP", "MENU DOWN", "MENU LEFT", "MENU RIGHT", nullptr},
+        {"PAUSE", "MENU CONFIRM", "MENU BACK", nullptr},
+    };
+    const float tall = height_of(PLAYERS_SCREEN_BINDINGS);
+    for (int tab = 0; tab < IN_BIND_CATEGORY_COUNT; ++tab) {
+        const float h = height_of(PLAYERS_SCREEN_BINDINGS);
+        TEST_CHECK(h > tall - 0.01f && h < tall + 0.01f);
+        char key[24];
+        int row = 0;
+        for (; labels[tab][row]; ++row) {
+            snprintf(key, sizeof key, "bind.row.%d", row);
+            const char *text = words(key);
+            TEST_CHECK(text && !strcmp(text, labels[tab][row]));
+        }
+        snprintf(key, sizeof key, "bind.row.%d", row);
+        TEST_CHECK(words(key) == nullptr && !Players_CaptureCell(row, 0));
         Players_CategoryTurn(1);
-    TEST_CHECK(Players_Category() == first);
-    Players_CategoryTurn(-1);
-    TEST_CHECK(Players_Category() != first);
+    }
+    TEST_CHECK(IN_CategoryLabel(-1) == nullptr && IN_CategoryLabel(IN_BIND_CATEGORY_COUNT) == nullptr);
+    IN_BindRow rows[IN_BINDING_PAGE_ROWS];
+    TEST_CHECK(IN_CategoryRows(IN_BIND_CATEGORY_COUNT, rows) == 0);
+    TEST_CHECK(IN_BindRowLabel((IN_BindRow){.menu = true, .target = IN_MENU_COUNT}) == nullptr);
+}
+
+/**
+ * The cells show the keycaps of the keyboard binds, the mouse motion that drives the look, and NONE for an empty cell.
+ */
+static void bindings_cells(void)
+{
+    TEST_CHECK(!strcmp(Players_CellKey(0, 0), "w") && Players_CellKey(0, 1) == nullptr);
+    TEST_CHECK(!strcmp(words("bind.cell.0"), MWUI_CAP_MARK "cap/kb_w" MWUI_CAP_MARK));
+    TEST_CHECK(!strcmp(words("bind.cell.1"), "NONE") && words("bind.cell.12") == nullptr);
     Players_CategoryTurn(1);
-    TEST_CHECK(Players_RowTarget(PLAYERS_SCREEN_MENU_BINDINGS, IN_MENU_COUNT - 1) == IN_MENU_COUNT - 1);
-    TEST_CHECK(Players_RowTarget(PLAYERS_SCREEN_MENU_BINDINGS, IN_MENU_COUNT) == -1);
-    TEST_CHECK(Players_PlayerSet(3) && Players_Player() == 3 && !Players_PlayerSet(4) && Players_Player() == 3);
-    Players_PlayerNext();
+    /* Previous and Next Weapon are on the mouse wheel beside their key. */
+    TEST_CHECK(!strcmp(Players_CellKey(4, 0), "f") && !strcmp(words("bind.cell.9"), MWUI_CAP_MARK "cap/mouse_wheel_up" MWUI_CAP_MARK));
+    Players_CategoryTurn(1);
+    TEST_CHECK(Players_CellKey(0, 0) == nullptr && !strcmp(words("bind.cell.0"), MWUI_CAP_MARK "cap/mouse_look_up" MWUI_CAP_MARK) &&
+               !strcmp(words("bind.cell.1"), "NONE"));
+    Players_CategoryTurn(1);
+    Players_CategoryTurn(1);
+    TEST_CHECK(!strcmp(Players_CellKey(1, 0), "enter") && !strcmp(Players_CellKey(1, 1), "mouse1"));
+    Players_CategoryTurn(1);
+}
+
+/**
+ * A capture runs on one cell at a time and ends on cancel with nothing bound.
+ */
+static void capture_starts_and_cancels(void)
+{
+    TEST_CHECK(Players_CaptureCell(0, 1) && Players_Capturing() && !strcmp(words("bind.cell.1"), "PRESS KEY"));
+    TEST_CHECK(!Players_CaptureCell(1, 0));
+    Players_CaptureCancel();
+    TEST_CHECK(!Players_Capturing() && !strcmp(words("bind.cell.1"), "NONE"));
+    TEST_CHECK(!Players_CaptureCell(0, PLAYERS_SLOTS) && !Players_CaptureCell(-1, 0) && !Players_CaptureCell(IN_BINDING_PAGE_ROWS, 0));
+}
+
+/**
+ * The keyboard page lists its five rows and each one turns its cvar.
+ */
+static void keyboard_rows(void)
+{
+    Players_PageEnter(false);
+    TEST_CHECK(Players_Player() == 0 && Players_Device() == PLAYERS_DEVICE_KEYBOARD && Players_DeviceRows() == 5);
+    static const int tunes[] = {IN_TUNE_MOUSE_SENSITIVITY, IN_TUNE_MOUSE_INVERT, IN_TUNE_WALK_MODE, IN_TUNE_WHEEL_KEY,
+                                IN_TUNE_NUMBER_KEYS};
+    for (int row = 0; row < 5; ++row) {
+        TEST_CHECK(Players_DeviceTune(row) == tunes[row]);
+        const int before = UI_BindingTuneGet(0, tunes[row]);
+        TEST_CHECK(Players_DeviceAdjust(row, 1) && UI_BindingTuneGet(0, tunes[row]) != before);
+        TEST_CHECK(Players_DeviceAdjust(row, -1) && UI_BindingTuneGet(0, tunes[row]) == before);
+    }
+    TEST_CHECK(!strcmp(words("device.value.0"), "8.0") && !strcmp(words("device.value.3"), "HOLD"));
+    TEST_CHECK(Players_DeviceAdjust(3, -1) && !strcmp(words("device.value.3"), "OFF") && Players_DeviceAdjust(3, 1));
+    TEST_CHECK(!Players_DeviceAdjust(5, 1) && Players_DeviceTune(5) == -1 && Players_DeviceTune(-1) == -1);
+    TEST_CHECK(words("device.row.5") == nullptr);
+}
+
+/**
+ * The HUD layout row turns the cvar of the player it shows and no other.
+ */
+static void hud_layout_row(void)
+{
+    MoTechCvarRegistry *cvars = motech_engine_cvars(InTest_Engine());
+    TEST_CHECK(!strcmp(words("settings.hud.value"), "CORNERS"));
+    Players_PlayerTurn(PLAYERS_SCREEN_SETTINGS, 1);
+    TEST_CHECK(Players_Player() == 1 && Players_HudTurn() == MOTECH_OK && !strcmp(words("settings.hud.value"), "CENTRE"));
+    TEST_CHECK(motech_cvar_find(cvars, "r_hudCorners2")->integer == 0 && motech_cvar_find(cvars, "r_hudCorners1")->integer == 1);
+    TEST_CHECK(Players_HudTurn() == MOTECH_OK && motech_cvar_find(cvars, "r_hudCorners2")->integer == 1);
+    Players_PlayerTurn(PLAYERS_SCREEN_SETTINGS, -1);
     TEST_CHECK(Players_Player() == 0);
 }
 
 /**
- * A capture started from a row ends on cancel and a Player Options row turns its cvar.
+ * With one player plugged in, Select Players offers that player and the seat above, and Game Bindings offers no turn. A
+ * second pad opens the next seat and its own device page.
  */
-static void capture_and_options(void)
+static void players_offered(void)
 {
-    TEST_CHECK(Players_CaptureRow(PLAYERS_SCREEN_BINDINGS, 0) && Players_Capturing());
-    TEST_CHECK(!Players_CaptureRow(PLAYERS_SCREEN_BINDINGS, 1));
-    Players_CaptureCancel();
-    TEST_CHECK(!Players_Capturing());
-    TEST_CHECK(!Players_CaptureRow(PLAYERS_SCREEN_BINDINGS, IN_BINDING_PAGE_ROWS));
-    const int before = UI_BindingTuneGet(0, Players_OptionTune(1));
-    TEST_CHECK(!Players_OptionIsSlider(1) && Players_OptionAdjust(1, 1) && UI_BindingTuneGet(0, Players_OptionTune(1)) != before);
-    TEST_CHECK(Players_OptionIsSlider(0) && Players_OptionAdjust(0, -1));
-    TEST_CHECK(!Players_OptionAdjust(PLAYERS_OPTION_ROWS, 1) && Players_OptionTune(PLAYERS_OPTION_ROWS) == -1);
+    int focus = 0;
+    const MwuiNode *root = build(PLAYERS_SCREEN_BINDINGS, &focus);
+    TEST_CHECK(find(root, PLAYERS_ID_PLAYER)->kind == MWUI_BUTTON);
+    root = build(PLAYERS_SCREEN_SELECT, &focus);
+    TEST_CHECK(find(root, PLAYERS_ID_PLAYER)->kind == MWUI_TABS && find(root, PLAYERS_ID_PLUGGED)->disabled &&
+               !find(root, PLAYERS_ID_INPUT)->disabled);
+    TEST_CHECK(!strcmp(words("select.plugged.value"), "ON") && !strcmp(words("select.input.value"), "KEYBOARD AND MOUSE"));
+    Players_PlayerTurn(PLAYERS_SCREEN_SELECT, 1);
+    TEST_CHECK(Players_Player() == 1);
+    root = build(PLAYERS_SCREEN_SELECT, &focus);
+    TEST_CHECK(!find(root, PLAYERS_ID_PLUGGED)->disabled && find(root, PLAYERS_ID_INPUT)->disabled);
+    TEST_CHECK(!strcmp(words("select.plugged.value"), "OFF") && !strcmp(words("select.input.value"), "NONE"));
+    TEST_CHECK(Players_Device() == PLAYERS_DEVICE_NONE && Players_DeviceRows() == 0 &&
+               !strcmp(words("device.name"), "NO DEVICE ASSIGNED"));
+    check_page(PLAYERS_SCREEN_DEVICES);
+    /* A page that does not offer the player goes back to one it does. */
+    (void)build(PLAYERS_SCREEN_BINDINGS, &focus);
+    TEST_CHECK(Players_Player() == 0);
+
+    TEST_CHECK(IN_ScriptPad(1, 0, 0, 0) == MOTECH_OK);
+    root = build(PLAYERS_SCREEN_BINDINGS, &focus);
+    TEST_CHECK(find(root, PLAYERS_ID_PLAYER)->kind == MWUI_TABS);
+    Players_PlayerTurn(PLAYERS_SCREEN_BINDINGS, 1);
+    TEST_CHECK(Players_Player() == 1 && Players_Device() == PLAYERS_DEVICE_PAD && Players_DeviceRows() == 11);
+    check_page(PLAYERS_SCREEN_DEVICES);
+    const UI_ScreenDef *def = Players_ScreenDef(PLAYERS_SCREEN_DEVICES);
+    for (int row = 0; row < Players_DeviceRows(); ++row) {
+        const int tune = Players_DeviceTune(row);
+        TEST_CHECK(Players_DeviceAdjust(row, 1));
+        TEST_CHECK(tune == PLAYERS_TUNE_LAYOUT || IN_TuneIsSeatRow(tune));
+        const float level = def->level(def->state, PLAYERS_ID_ROW_FIRST + row);
+        TEST_CHECK(level >= 0.0f && level <= 1.0f);
+    }
+    /* Rumble power stood at its top, so the step past it starts again at the bottom. */
+    TEST_CHECK(UI_BindingTuneGet(1, IN_TUNE_VIBRATION_STRENGTH) == 0 && UI_BindingTuneGet(0, IN_TUNE_VIBRATION_STRENGTH) == 100);
+    TEST_CHECK(!strcmp(words("device.value.10"), "EAST"));
+    /* The next player takes the turn past the ones plugged in on Select Players, never past it. */
+    Players_PlayerTurn(PLAYERS_SCREEN_SELECT, 1);
+    TEST_CHECK(Players_Player() == 2);
+    Players_PlayerTurn(PLAYERS_SCREEN_SELECT, 1);
+    TEST_CHECK(Players_Player() == 0);
 }
 
 /**
- * Runs the screen tests on a plugin built over a memory file system.
+ * Inside a match the players and their inputs hold still, and the other rows work.
+ */
+static void roster_holds_in_a_match(void)
+{
+    int focus = 0;
+    Players_PageEnter(true);
+    Players_PlayerTurn(PLAYERS_SCREEN_SELECT, 1);
+    const MwuiNode *root = build(PLAYERS_SCREEN_SELECT, &focus);
+    TEST_CHECK(find(root, PLAYERS_ID_PLUGGED)->disabled && find(root, PLAYERS_ID_INPUT)->disabled &&
+               !find(root, PLAYERS_ID_REFRESH)->disabled);
+    TEST_CHECK(Players_PlugTurn() == MOTECH_ERR_INVALID && Players_InputTurn(1) == MOTECH_ERR_INVALID);
+    Players_PageEnter(false);
+    root = build(PLAYERS_SCREEN_SELECT, &focus);
+    TEST_CHECK(!find(root, PLAYERS_ID_PLUGGED)->disabled);
+}
+
+/**
+ * Runs the page tests on a plugin built over a memory file system.
  * @return Zero when every check held.
  */
 int main(void)
 {
     TEST_CHECK(InTest_Engine() != nullptr);
+    TEST_CHECK(Sys_CvarsRegister(motech_engine_cvars(InTest_Engine())) == MOTECH_OK);
     const MoTechPluginInfo info = IN_Plugin();
     TEST_CHECK(info.kind == MOTECH_PLUGIN_INPUT && motech_engine_register_plugin(InTest_Engine(), &info) == MOTECH_OK);
     (void)InTest_Frame();
-    screens_register_and_build();
-    bindings_rows_follow_the_page();
-    capture_and_options();
+    ui_test_pack_load();
+    pages_register_and_build();
+    hub_and_reset_rows();
+    bindings_tabs();
+    bindings_cells();
+    capture_starts_and_cancels();
+    keyboard_rows();
+    hud_layout_row();
+    players_offered();
+    roster_holds_in_a_match();
     IN_Shutdown();
     InTest_Destroy();
     printf("players screens passed\n");

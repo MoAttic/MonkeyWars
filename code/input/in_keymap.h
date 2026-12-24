@@ -92,6 +92,17 @@ int IN_KeymapAssign(MoTechConfig *config, const char *key, int player, int targe
 int IN_KeymapAssignMenu(MoTechConfig *config, const char *key, int target);
 
 /**
+ * Drops one target from one key and keeps the other statements of the key. A key left with no statement is unbound.
+ * @param config The config that holds the binds.
+ * @param key A MoTech key name.
+ * @param player Zero based player, or IN_PLAYER_MENU for a menu target. A pad key also drops the statement for the pad of
+ * every player.
+ * @param target An IN_Target value, or an IN_MenuTarget value for IN_PLAYER_MENU.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND when the key does not name the target, or a negative status from the config.
+ */
+int IN_KeymapRelease(MoTechConfig *config, const char *key, int player, int target);
+
+/**
  * Finds the keys bound to a menu target.
  * @param config The config that holds the binds.
  * @param target An IN_MenuTarget value.

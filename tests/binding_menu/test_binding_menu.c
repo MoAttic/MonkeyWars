@@ -32,8 +32,8 @@ static char *saved_config(void)
  */
 static void key_capture_binds_and_saves(void)
 {
-    TEST_CHECK(UI_BindingCapture(0, IN_ACT_Z));
-    TEST_CHECK(!UI_BindingCapture(0, IN_ACT_A) && !UI_BindingCaptureMenu(IN_MENU_BACK));
+    TEST_CHECK(UI_BindingCapture(0, IN_ACT_Z, nullptr));
+    TEST_CHECK(!UI_BindingCapture(0, IN_ACT_A, nullptr) && !UI_BindingCaptureMenu(IN_MENU_BACK, nullptr));
     TEST_CHECK(UI_BindingPoll() == 0);
     InTest_Key(SDL_SCANCODE_G, true);
     (void)InTest_Frame();
@@ -73,7 +73,7 @@ static void escape_cancels(void)
 {
     const char *keys[8];
     const size_t before = UI_BindingKeys(1, IN_ACT_B, keys, 8);
-    TEST_CHECK(UI_BindingCapture(1, IN_ACT_B));
+    TEST_CHECK(UI_BindingCapture(1, IN_ACT_B, nullptr));
     InTest_Key(SDL_SCANCODE_ESCAPE, true);
     (void)InTest_Frame();
     TEST_CHECK(UI_BindingPoll() == -1);
@@ -88,7 +88,7 @@ static void escape_cancels(void)
  */
 static void pad_and_menu_capture(void)
 {
-    TEST_CHECK(UI_BindingCapture(2, IN_ACT_Z));
+    TEST_CHECK(UI_BindingCapture(2, IN_ACT_Z, nullptr));
     const MoTechInputEvent press = {.type = MOTECH_INPUT_BUTTON, .device = MOTECH_DEVICE_GAMEPAD, .code = IN_CODE_PAD(2, 3), .value = 1.0f};
     TEST_CHECK(IN_SdlPush(&press) == MOTECH_OK);
     (void)InTest_Frame();
@@ -98,7 +98,7 @@ static void pad_and_menu_capture(void)
     const MoTechInputEvent release = {.type = MOTECH_INPUT_BUTTON, .device = MOTECH_DEVICE_GAMEPAD, .code = IN_CODE_PAD(2, 3), .value = 0.0f};
     TEST_CHECK(IN_SdlPush(&release) == MOTECH_OK);
     (void)InTest_Frame();
-    TEST_CHECK(UI_BindingCaptureMenu(IN_MENU_BACK));
+    TEST_CHECK(UI_BindingCaptureMenu(IN_MENU_BACK, nullptr));
     InTest_Key(SDL_SCANCODE_G, true);
     (void)InTest_Frame();
     TEST_CHECK(UI_BindingPoll() == 1);
@@ -125,6 +125,53 @@ static void unbind_and_reset(void)
 }
 
 /**
+ * Presses and releases a key for the running capture and applies it.
+ * @param scancode The key.
+ */
+static void capture_key(int scancode)
+{
+    InTest_Key(scancode, true);
+    (void)InTest_Frame();
+    TEST_CHECK(UI_BindingPoll() == 1);
+    InTest_Key(scancode, false);
+    (void)InTest_Frame();
+}
+
+/**
+ * A caught key takes the place of the one it replaces and leaves the other uses of that key alone. A pad button never takes
+ * the place of a key, and a key pressed again on its own cell stays bound. Runs on the factory binds and restores them.
+ */
+static void replacing_a_key(void)
+{
+    MoTechConfig *config = IN_Config();
+    TEST_CHECK(UI_BindingCapture(0, IN_ACT_STICK_UP, "w"));
+    capture_key(SDL_SCANCODE_G);
+    TEST_CHECK(!strcmp(motech_config_binding(config, "g"), "+p1_stick_up") && !strcmp(motech_config_binding(config, "w"), "+menu_up"));
+    TEST_CHECK(UI_BindingCapture(0, IN_ACT_STICK_UP, "g"));
+    capture_key(SDL_SCANCODE_G);
+    TEST_CHECK(!strcmp(motech_config_binding(config, "g"), "+p1_stick_up"));
+    /* A key with no other use is unbound once it is replaced. */
+    TEST_CHECK(UI_BindingCaptureMenu(IN_MENU_CONFIRM, "enter"));
+    capture_key(SDL_SCANCODE_H);
+    TEST_CHECK(motech_config_binding(config, "enter") == nullptr && !strcmp(motech_config_binding(config, "h"), "+menu_confirm"));
+    TEST_CHECK(UI_BindingCapture(0, IN_ACT_R, "space"));
+    const MoTechInputEvent press = {.type = MOTECH_INPUT_BUTTON, .device = MOTECH_DEVICE_GAMEPAD, .code = IN_CODE_PAD(0, 3), .value = 1.0f};
+    TEST_CHECK(IN_SdlPush(&press) == MOTECH_OK);
+    (void)InTest_Frame();
+    TEST_CHECK(UI_BindingPoll() == 1 && !strcmp(motech_config_binding(config, "space"), "+p1_r") &&
+               !strcmp(motech_config_binding(config, "pad3"), "+r"));
+    const MoTechInputEvent release = {.type = MOTECH_INPUT_BUTTON, .device = MOTECH_DEVICE_GAMEPAD, .code = IN_CODE_PAD(0, 3)};
+    TEST_CHECK(IN_SdlPush(&release) == MOTECH_OK);
+    (void)InTest_Frame();
+    /* A pad key drops the statement for the pad of every player, and its menu use stays. */
+    TEST_CHECK(IN_KeymapRelease(config, "pad0", 0, IN_ACT_R) == MOTECH_OK &&
+               !strcmp(motech_config_binding(config, "pad0"), "+menu_confirm"));
+    TEST_CHECK(IN_KeymapRelease(config, "pad0", 0, IN_ACT_R) == MOTECH_ERR_NOT_FOUND &&
+               IN_KeymapRelease(config, "k", 0, IN_ACT_R) == MOTECH_ERR_NOT_FOUND);
+    TEST_CHECK(UI_BindingReset());
+}
+
+/**
  * Labels name pad buttons by position, mouse buttons by number and keys in capitals.
  */
 static void labels_are_display_text(void)
@@ -147,8 +194,8 @@ static void labels_are_display_text(void)
  */
 static void bad_targets_are_refused(void)
 {
-    TEST_CHECK(!UI_BindingCapture(IN_PLAYERS, IN_ACT_A) && !UI_BindingCapture(-1, IN_ACT_A));
-    TEST_CHECK(!UI_BindingCapture(0, IN_ACT_GAME_COUNT) && !UI_BindingCaptureMenu(IN_MENU_COUNT));
+    TEST_CHECK(!UI_BindingCapture(IN_PLAYERS, IN_ACT_A, nullptr) && !UI_BindingCapture(-1, IN_ACT_A, nullptr));
+    TEST_CHECK(!UI_BindingCapture(0, IN_ACT_GAME_COUNT, nullptr) && !UI_BindingCaptureMenu(IN_MENU_COUNT, nullptr));
     TEST_CHECK(UI_BindingPoll() == -1);
 }
 
@@ -198,6 +245,7 @@ int main(void)
     escape_cancels();
     pad_and_menu_capture();
     unbind_and_reset();
+    replacing_a_key();
     labels_are_display_text();
     bad_targets_are_refused();
     tuning_rows_edit_cvars();

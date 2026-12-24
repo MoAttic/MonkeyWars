@@ -265,6 +265,50 @@ static void focus_in_a_row(void)
     Test_Check(mwui_focus_step(boxes, n, 12, MWUI_DIR_UP) == 10, "up from the lower button picks the nearest above it");
 }
 
+/* A bindings page: a full width tab, two rows of a caption and two cells, and a full width button under them. */
+static const MwuiNode k_bind_first[] = {
+    {.kind = MWUI_LABEL, .text_key = "a", .min_w = 112, .caption = 1, .lead = 1},
+    {.kind = MWUI_BUTTON, .id = 61, .min_w = 78},
+    {.kind = MWUI_BUTTON, .id = 62, .min_w = 112},
+};
+static const MwuiNode k_bind_second[] = {
+    {.kind = MWUI_LABEL, .text_key = "b", .min_w = 112, .caption = 1, .lead = 1},
+    {.kind = MWUI_BUTTON, .id = 63, .min_w = 78},
+    {.kind = MWUI_BUTTON, .id = 64, .min_w = 112},
+};
+static const MwuiNode k_bind_rows[] = {
+    {.kind = MWUI_TABS, .id = 60, .text_key = "tab"},
+    {.kind = MWUI_HBOX, MWUI_CHILDREN(k_bind_first)},
+    {.kind = MWUI_HBOX, MWUI_CHILDREN(k_bind_second)},
+    {.kind = MWUI_BUTTON, .id = 65, .text_key = "reset"},
+};
+static const MwuiNode k_bind_page = {.kind = MWUI_PANEL, MWUI_CHILDREN(k_bind_rows)};
+
+/** Up and down keep the column of a cell and never jump over a row, left and right stay in the row. */
+static void focus_in_two_columns(void)
+{
+    static const float scales[] = {1.0f, 1.37f, 2.5f, 4.5f};
+    for (size_t i = 0; i < sizeof scales / sizeof scales[0]; i++) {
+        const float s = scales[i];
+        MwuiBox boxes[16];
+        const int n = mwui_layout(&k_bind_page, mwui_theme_shared(), (MwuiRect){3.3f, 1.7f, 3.3f + 330 * s, 1.7f + 200 * s}, s,
+                                  boxes, 16);
+        Test_Check(n == 11, "a tab, two rows of three and a button is eleven boxes");
+        Test_Check(mwui_focus_step(boxes, n, 60, MWUI_DIR_DOWN) == 61, "down from the tab takes the first cell of the first row");
+        Test_Check(mwui_focus_step(boxes, n, 61, MWUI_DIR_DOWN) == 63 && mwui_focus_step(boxes, n, 62, MWUI_DIR_DOWN) == 64,
+                   "down keeps the column");
+        Test_Check(mwui_focus_step(boxes, n, 63, MWUI_DIR_DOWN) == 65 && mwui_focus_step(boxes, n, 64, MWUI_DIR_DOWN) == 65,
+                   "down from the last row takes the button");
+        Test_Check(mwui_focus_step(boxes, n, 65, MWUI_DIR_UP) == 63, "up from the button takes the last row");
+        Test_Check(mwui_focus_step(boxes, n, 61, MWUI_DIR_UP) == 60 && mwui_focus_step(boxes, n, 62, MWUI_DIR_UP) == 60,
+                   "up from the first row takes the tab");
+        Test_Check(mwui_focus_step(boxes, n, 63, MWUI_DIR_RIGHT) == 64 && mwui_focus_step(boxes, n, 64, MWUI_DIR_LEFT) == 63,
+                   "left and right change the column in the row");
+        Test_Check(mwui_focus_step(boxes, n, 63, MWUI_DIR_LEFT) == 63 && mwui_focus_step(boxes, n, 64, MWUI_DIR_RIGHT) == 64,
+                   "left from the first cell and right from the last stay");
+    }
+}
+
 static const MwuiNode k_cells[] = {
     {.kind = MWUI_BUTTON, .id = 41}, {.kind = MWUI_BUTTON, .id = 42}, {.kind = MWUI_BUTTON, .id = 43},
     {.kind = MWUI_BUTTON, .id = 44}, {.kind = MWUI_BUTTON, .id = 45},
@@ -455,6 +499,7 @@ int main(void)
     skins_cut_into_nine();
     hit_and_focus();
     focus_in_a_row();
+    focus_in_two_columns();
     choice_and_slider_rows();
     return 0;
 }

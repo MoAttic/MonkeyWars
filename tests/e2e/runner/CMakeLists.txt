@@ -12,7 +12,7 @@ set(runner_default_scenarios
     4p-splitscreen-stronghold
     menus charselect-4p-sweep match-results-1p trials-1p-win trials-1p-cathedral-preview
     trials-1p-boss-bastille trials-1p-boss-mantid trials-1p-boss-fight trials-1p-boss-talset
-    pause-4p cheats-4p-random console-quickmatch-2p-hopeless console-quickmatch-3p-cathedral
+    pause-4p pause-player-options cheats-4p-random console-quickmatch-2p-hopeless console-quickmatch-3p-cathedral
     console-demo-3bot-stronghold)
 
 # Layer 3, permutation: every player count with every level and both Quickmatch kinds, ids match-<n>p-<level>-<kind>.
@@ -40,8 +40,8 @@ if(NOT TARGET monkeywars_runner)
     return()
 endif()
 # Slices of the default scenarios by what they exercise, as CTest labels e2e_menus and e2e_gameplay.
-set(runner_menu_scenarios menus charselect-4p-sweep pause-4p cheats-4p-random console-quickmatch-2p-hopeless
-    console-quickmatch-3p-cathedral)
+set(runner_menu_scenarios menus charselect-4p-sweep pause-4p pause-player-options cheats-4p-random
+    console-quickmatch-2p-hopeless console-quickmatch-3p-cathedral)
 # Layer 2b, view: a menu run and a split screen match at unusual aspect ratios and at high resolution, as
 # <slug>:<width>x<height>. The picture size comes from the window, so these catch layout and scaling faults.
 set(runner_aspect_views ultrawide:2560x1080 superwide:5120x1440 four-three:1024x768 square:1000x1000 portrait:800x1280

@@ -1622,8 +1622,8 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
          * middle and draws at the archive's font scale up to its whole height. */
         const float row_h = rc.y1 - rc.y0;
         const float over = row_h - (float)font->metrics.line_height * scene->theme->spacing.font_px * scale;
-        const float inset_y = node->caption ? fmaxf(over, 0.0f) * 0.5f
-                              : !skinned    ? 0.0f
+        const float inset_y = node->caption               ? fmaxf(over, 0.0f) * 0.5f
+                              : !skinned && !node->heading ? 0.0f
                               : pause       ? fminf(1.5f * scale, row_h * 0.10f)
                                             : fmaxf(over, row_h * 0.20f) * 0.5f;
         const float y0 = rc.y0 + inset_y, y1 = rc.y1 - inset_y;
@@ -1698,7 +1698,8 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                 const float lx1 = meter ? fmaxf(x_left + scale, mid - 2.0f * gutter - meter_vw)
                                   : row ? fmaxf(x_left + scale, mid - gutter) : x_right;
                 box = (UI_TextBox){x_left, y0, lx1, y1};
-                align = !row && (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON || node->kind == MWUI_TABS)
+                align = !row && !node->lead &&
+                                (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON || node->kind == MWUI_TABS)
                             ? UI_TEXT_CENTRE
                             : UI_TEXT_LEFT;
             } else if (meter) { /* the level reads in the gap before the track, flush against it */

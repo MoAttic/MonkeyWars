@@ -331,9 +331,8 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
 
     R_ModelState state = {0};
     if (g_selectPreviewState.preview) {
-        state.view = g_selectPreviewState.view;
+        /* A portrait draws in the whole target, cut to its bay. Its parts keep one depth: the caller cleared it once. */
         state.scissor = g_selectPreviewState.scissor;
-        state.preview = true;
     } else {
         const CameraViewState *active = Camera_ActiveViewState();
         if (active != NULL) {

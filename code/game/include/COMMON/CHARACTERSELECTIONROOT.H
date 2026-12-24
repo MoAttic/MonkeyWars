@@ -31,6 +31,23 @@ struct StateFlags;
 
 extern void Menu_RandomizeCharacterPreview(s32 player);
 
+struct SelectionScreenPlayer;
+
+/**
+ * Loads the preview model of the character a player's entry names, placed by the roster table for that player's panel.
+ * @param entry Entry of the player, with its character key set.
+ * @param player Player slot 0 to 3.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a slot out of range or a key the roster lacks, or MOTECH_ERR_NOT_FOUND when the
+ *         loaded world holds no such model.
+ */
+int Menu_LoadCharacterPreview(struct SelectionScreenPlayer *entry, s32 player);
+
+/**
+ * Draws the character select bays into the open frame: each bay black, then the portrait of a seated player inside it.
+ * Draws nothing while another screen is on top. Call it once a built frame, after the world.
+ */
+void Menu_DrawCharacterPreviews(void);
+
 struct StateFlags;
 
 

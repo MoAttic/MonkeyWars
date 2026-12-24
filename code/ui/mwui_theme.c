@@ -47,6 +47,11 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_BACKDROP_DIM] = 0x80000000u,
             [MWUI_COLOR_RIM] = 0xFFDA9822u,
             [MWUI_COLOR_FADE] = 0xFF000000u,
+            /* The gold of a row is in the normal glyph bank. The archive's lists draw it at alpha 200 on the highlighted item
+             * and at alpha 100 on the others, and a greyed row halves its 100. */
+            [MWUI_COLOR_ROW] = 0x64FFFFFFu,
+            [MWUI_COLOR_ROW_FOCUS] = 0xC8FFFFFFu,
+            [MWUI_COLOR_ROW_DISABLED] = 0x32FFFFFFu,
             /* Measured on v1.0.40: the archive's panel 59 corners are alpha 200 and the panel alpha of 127 of 255
              * scales them, so the match keeps 0.61 of its light. */
             [MWUI_COLOR_PAUSE_TINT] = 0x63000000u,
@@ -55,15 +60,17 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_PAUSE_TEXT_DISABLED] = 0xA0E8DABCu,
             [MWUI_COLOR_PAUSE_FOCUS] = 0x15FFFFFFu,
         },
-    /* Spacing in design units of the page: panel padding, row slot, row gap, the slider frame width, the scroll bar and the
-     * width range of a centred panel. */
+    /* Spacing in design units of the page: panel padding, row slot, row gap, the slider frame width, the scroll bar, the
+     * width range of a centred panel and the font pixel. One font pixel is one column of the archive's 284 column grid,
+     * which covers the 4:3 middle of the design: 240 * 4 / 3 / 284. */
     .spacing = {.pad = 8.0f,
                 .gap = 2.0f,
                 .row_h = 15.0f,
                 .slider_w = 78.0f,
                 .scroll_w = 8.0f,
                 .panel_min_w = 180.0f,
-                .panel_max_w = 340.0f},
+                .panel_max_w = 340.0f,
+                .font_px = 320.0f / 284.0f},
 };
 
 const MwuiTheme *mwui_theme_shared(void)
@@ -101,6 +108,7 @@ static const char *const k_skin_names[MWUI_SKIN_COUNT] = {
     "backdrop", "pause_backing"};
 static const char *const k_color_names[MWUI_COLOR_COUNT] = {"text", "text_focus", "text_disabled", "text_shadow",
                                                             "text_subtle", "backdrop_dim", "rim", "fade",
+                                                            "row", "row_focus", "row_disabled",
                                                             "pause_tint", "pause_text", "pause_text_disabled",
                                                             "pause_focus"};
 
@@ -162,5 +170,7 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
         defect(&r, "spacing panel_min_w: not above zero%s%s\n", "", "");
     if (!(sp->panel_max_w >= sp->panel_min_w))
         defect(&r, "spacing panel_max_w: below panel_min_w%s%s\n", "", "");
+    if (!(sp->font_px > 0.0f))
+        defect(&r, "spacing font_px: not above zero%s%s\n", "", "");
     return r.defects;
 }

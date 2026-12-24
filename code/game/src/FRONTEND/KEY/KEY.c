@@ -30,14 +30,17 @@ static s32 key_find_row(s32 key) {
 }
 
 /**
- * Looks up the roster index of a character key.
- * @param key Character key.
- * @return Roster index of the key, 0 when the key is not in the roster.
+ * Looks up the roster index of a character number, the number the match settings and the name tables go by.
+ * @param character Character number, never a character key.
+ * @return Roster index of the character, 0 when the roster has no such character.
  */
-s32 Key_FindKeyIndex(s32 key) {
-    const s32 row = key_find_row(key);
-
-    return row < 0 ? 0 : row;
+s32 Key_FindKeyIndex(s32 character) {
+    for (s32 i = 0; i < KEY_ROSTER_COUNT; i++) {
+        if (g_frontendKeyEntries[i].characterIndex == character) {
+            return i;
+        }
+    }
+    return 0;
 }
 
 /**

@@ -100,6 +100,15 @@ int PlayerCount_OpenCharacterSelect(int players) {
         menu->players[i].kind = kind;
         menu->players[i].selectionState = i < players ? 1 : 0;
         menu->players[i].choice = 0;
+        if (i < players) {
+            status = Menu_LoadCharacterPreview(&menu->players[i], i);
+            if (status != MOTECH_OK) {
+                (void)fprintf(stderr, "character select: no preview model for character %d of player %d: status %d\n",
+                              (int)kind, i + 1, status);
+                Cache_FreeMemory(menu);
+                return status;
+            }
+        }
         (void)snprintf(ui->character_name[i], UI_SELECT_TEXT, "%s", name ? (const char *)name : "");
         (void)snprintf(ui->character_phase[i], UI_SELECT_TEXT, i < players ? "Choose" : "");
         ui->ready[i] = 0.0f;

@@ -37,6 +37,7 @@ extern u32 osVirtualToPhysical(void *);
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/BOOT_MODES.H"
 #include "PORT/GAME_FAIL.H"
+#include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "ui/ui_fade.h"
 #include <math.h>
 #line 35
@@ -105,6 +106,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
             Hud_FitEnd();
         }
     }
+    Menu_DrawCharacterPreviews();
 #line 77
     {
         /* The veil is not drawn into the built frame, which would step it at the build rate: the build reports its alpha

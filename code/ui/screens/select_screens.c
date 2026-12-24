@@ -30,7 +30,9 @@ static UI_SelectState s_state;
 
 /* ---- character select, owner 7 ---------------------------------------------------------------------------------- */
 
-#define SELECT_BAY(p) {.kind = MWUI_VIEWPORT, .id = UI_SELECT_ID_CHARACTER_VIEW + (p), .skin = MWUI_SKIN_FRAME_INSET}
+/* The game draws the portraits before the menu, so each bay is a window in the wallpaper. */
+#define SELECT_BAY(p)                                                                                                   \
+    {.kind = MWUI_VIEWPORT, .id = UI_SELECT_ID_CHARACTER_VIEW + (p), .skin = MWUI_SKIN_FRAME_INSET, .window = 1}
 
 #define SELECT_ROWS(p, view_key, choice_key, ready_key)                                                                 \
     {.kind = MWUI_CHOICE, .id = UI_SELECT_ID_CHARACTER_CHOICE + (p), .text_key = (choice_key), .value_key = (view_key)}, \

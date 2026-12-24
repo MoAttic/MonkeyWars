@@ -1,0 +1,223 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file test_character_bays.c
+ * @brief Character select draws a portrait in the bay of every seated player, loads it from the roster table and names it.
+ */
+#include <math.h>
+#include <stdarg.h>
+#include <string.h>
+
+#include "COMMON/CHARACTERSELECTIONROOT.H"
+#include "COMMON/REQUESTRECAT10.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SELECTIONSCREENSTATE.H"
+#include "ONSCRN/HUD_DRAW.H"
+#include "PORT/GAME_FAIL.H"
+#include "motech/status.h"
+#include "renderer/r_model.h"
+#include "test_check.h"
+#include "ui/preview_fit.h"
+#include "ui/screens/select_state.h"
+#include "ui/ui_screen.h"
+
+enum { TARGET_W = 1920, TARGET_H = 1080, GRID_W = 320, GRID_H = 240 };
+
+extern R_ModelState g_selectPreviewState;
+extern PreviewFit g_selectPreviewFit;
+
+void *g_characterSelectionMenu;
+s32 g_hudReferenceViewportWidth = GRID_W;
+s32 g_hudReferenceViewportHeight = GRID_H;
+s32 g_menuModelFillEnabled;
+f32 g_menuModelFillColor[5];
+
+static int s_top;
+static int s_fills;
+static int s_clears;
+static int s_portraits;
+static int s_loads;
+static bool s_model_missing;
+static MwuiRect s_fill[UI_SELECT_PLAYERS];
+
+/** One portrait as the preview drawer saw it. */
+static struct {
+    const ModelPreview *model;
+    R_ModelState state;
+    PreviewFit fit;
+    s32 fill;
+    int clears;
+} s_portrait[UI_SELECT_PLAYERS];
+
+/** The last model the loader asked for. */
+static struct {
+    s32 kind, character, model;
+    CVector3 scale, position;
+    f32 angle;
+    s32 pitch;
+} s_load;
+
+/** The bay of a player in target pixels. */
+static MwuiRect bay_of(int player) {
+    const float x = player % 2 ? 1255.0f : 332.0f, y = player / 2 ? 628.0f : 60.0f;
+    return (MwuiRect){x, y, x + 332.0f, y + 400.0f};
+}
+
+_Noreturn void G_Fatal(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    (void)vfprintf(stderr, format, args);
+    va_end(args);
+    abort();
+}
+
+int UI_ScreenTop(int layer) {
+    return layer == UI_LAYER_MENU ? s_top : -1;
+}
+
+int UI_SelectViewportRect(int owner, int node_id, float target_w, float target_h, MwuiRect *out) {
+    Test_Check(owner == UI_SELECT_OWNER_CHARACTER && target_w == (float)TARGET_W && target_h == (float)TARGET_H,
+               "the bays are asked for at the target size");
+    *out = bay_of(node_id - UI_SELECT_ID_CHARACTER_VIEW);
+    return MOTECH_OK;
+}
+
+void Hud_TargetSize(uint32_t *width, uint32_t *height) {
+    *width = TARGET_W;
+    *height = TARGET_H;
+}
+
+void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    Test_Check(s_fills < UI_SELECT_PLAYERS && s_portraits == 0, "every bay is filled before the first portrait");
+    Test_Check(r == 0 && g == 0 && b == 0 && a == 255, "a bay is opaque black behind its portrait");
+    s_fill[s_fills++] = (MwuiRect){x0, y0, x1, y1};
+}
+
+void Hud_DepthClear(void) {
+    s_clears++;
+}
+
+void Preview_DrawModelPreview(ModelPreview *self) {
+    Test_Check(s_portraits < UI_SELECT_PLAYERS, "no more portraits than players");
+    s_portrait[s_portraits].model = self;
+    s_portrait[s_portraits].state = g_selectPreviewState;
+    s_portrait[s_portraits].fit = g_selectPreviewFit;
+    s_portrait[s_portraits].fill = g_menuModelFillEnabled;
+    s_portrait[s_portraits].clears = s_clears;
+    s_portraits++;
+}
+
+void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 previewModelId, s32 extra, CVector3 position,
+                               CVector3 facing, f32 scale, s32 pitchDegrees) {
+    (void)extra;
+    s_loads++;
+    s_load.kind = id;
+    s_load.character = modelKind;
+    s_load.model = previewModelId;
+    s_load.scale = position;
+    s_load.position = facing;
+    s_load.angle = scale;
+    s_load.pitch = pitchDegrees;
+    return s_model_missing ? NULL : &self->copy4;
+}
+
+/** Clears what the fakes counted. */
+static void reset(void) {
+    s_fills = s_clears = s_portraits = s_loads = 0;
+}
+
+/** Two seated players get a portrait each, cut to their bays and fitted to them, and every bay is backed in black. */
+static void check_draw(void) {
+    static SelectionScreenState menu;
+    memset(&menu, 0, sizeof menu);
+    menu.phase = 3;
+    menu.players[0].selectionState = 1;
+    menu.players[2].selectionState = 3;
+    menu.players[2].tintFramesLeft = 1;
+    g_characterSelectionMenu = &menu;
+    s_top = UI_SELECT_OWNER_CHARACTER;
+    reset();
+    Menu_DrawCharacterPreviews();
+    Test_Check(s_fills == UI_SELECT_PLAYERS, "all four bays are backed");
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        const MwuiRect bay = bay_of(i);
+        Test_Check(fabsf(s_fill[i].x0 * TARGET_W / GRID_W - bay.x0) < 0.01f && fabsf(s_fill[i].y1 * TARGET_H / GRID_H - bay.y1) < 0.01f,
+                   "the backing is the bay");
+    }
+    Test_Check(s_portraits == 2 && s_portrait[0].model == &menu.players[0].model && s_portrait[1].model == &menu.players[2].model,
+               "each seated player has a portrait and an empty seat has none");
+    static const int seats[2] = {0, 2};
+    for (int i = 0; i < 2; i++) {
+        const MwuiRect bay = bay_of(seats[i]);
+        const MenuScissorRect *panel = &g_menuPlayerScissorRects[seats[i]];
+        const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
+        const R_Scissor cut = s_portrait[i].state.scissor;
+        PreviewFit fit;
+        Test_Check(s_portrait[i].state.preview && s_portrait[i].state.owner == (uint64_t)(seats[i] + 1) && !s_portrait[i].state.view.enabled,
+                   "a portrait draws in the whole target as its own player");
+        Test_Check(cut.enabled && (float)cut.x == bay.x0 && (float)cut.y == bay.y0 && (float)cut.width == bay.x1 - bay.x0 &&
+                       (float)cut.height == bay.y1 - bay.y0,
+                   "a portrait is cut to its bay");
+        Test_Check(preview_fit(TARGET_W, TARGET_H, cells, bay, &fit) && memcmp(&fit, &s_portrait[i].fit, sizeof fit) == 0,
+                   "a portrait is fitted to its bay from its cartridge panel");
+        Test_Check(s_portrait[i].clears == i + 1, "one depth clear precedes each portrait");
+    }
+    Test_Check(s_portrait[0].fill == 0 && s_portrait[1].fill == 3 && menu.players[2].tintFramesLeft == 0,
+               "a choice just confirmed flashes for its frame");
+    Test_Check(!g_selectPreviewState.preview && !g_selectPreviewState.scissor.enabled && g_menuModelFillEnabled == 0,
+               "nothing of the preview state is left for the next draw");
+
+    s_top = 3;
+    reset();
+    Menu_DrawCharacterPreviews();
+    g_characterSelectionMenu = NULL;
+    s_top = UI_SELECT_OWNER_CHARACTER;
+    Menu_DrawCharacterPreviews();
+    Test_Check(s_fills == 0 && s_portraits == 0, "another screen or no selection draws nothing");
+}
+
+/** The loader takes the model and the placement of the character's row, and stops on a character it cannot load. */
+static void check_load(void) {
+    static SelectionScreenPlayer entry;
+    for (int i = 0; i < 17; i++) {
+        const CharacterRosterRow *row = &g_frontendKeyEntries[i];
+        entry.kind = row->key;
+        for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
+            Test_Check(Menu_LoadCharacterPreview(&entry, player) == MOTECH_OK, "a roster character loads");
+            Test_Check(s_load.kind == 9 && s_load.character == row->characterIndex + 911 && s_load.model == 75,
+                       "the preview is the character's own model");
+            Test_Check(s_load.scale.x == row->scale[player] && s_load.scale.y == row->scale[player] &&
+                           memcmp(&s_load.position, &row->position[player], sizeof s_load.position) == 0 &&
+                           s_load.angle == row->rotationY[player] && s_load.pitch == row->flags[player],
+                       "the preview stands where the table puts it for the player's panel");
+        }
+    }
+    reset();
+    entry.kind = 9999;
+    Test_Check(Menu_LoadCharacterPreview(&entry, 0) == MOTECH_ERR_INVALID && Menu_LoadCharacterPreview(&entry, 4) == MOTECH_ERR_INVALID &&
+                   Menu_LoadCharacterPreview(NULL, 0) == MOTECH_ERR_INVALID && s_loads == 0,
+               "a key outside the roster or a slot out of range loads nothing");
+    entry.kind = 146;
+    s_model_missing = true;
+    Test_Check(Menu_LoadCharacterPreview(&entry, 0) == MOTECH_ERR_NOT_FOUND, "a model the world lacks is reported");
+    s_model_missing = false;
+}
+
+/** The name tables go by roster row, and the match settings hold the character number: each number finds its own row. */
+static void check_names(void) {
+    for (int i = 0; i < 17; i++) {
+        Test_Check(Key_FindKeyIndex(g_frontendKeyEntries[i].characterIndex) == i, "a character number finds its own name");
+        Test_Check(Key_FindCharacterPreviewRow(g_frontendKeyEntries[i].key) == i, "a character key finds its own row");
+    }
+    Test_Check(Key_FindKeyIndex(Key_GetCharacterPreviewModel(140)) == 5, "the fourth panel's character is not named as the first");
+}
+
+/**
+ * Runs the bay checks.
+ * @return 0 when every check passed
+ */
+int main(void) {
+    check_draw();
+    check_load();
+    check_names();
+    return 0;
+}

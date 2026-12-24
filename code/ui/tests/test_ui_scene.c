@@ -36,6 +36,7 @@ typedef struct Draw {
     MoTechRect dst, src;
     uint8_t color[4];
     bool slice;
+    MoTechViewport viewport; /* the part of the target the draw is cut to, all zero for the whole target */
 } Draw;
 
 typedef struct Recorder {
@@ -47,6 +48,10 @@ typedef struct Recorder {
 } Recorder;
 
 static Recorder rec;
+
+/** The part of the target the next draws land in, all zero for the whole target, and the camera over it. */
+static MoTechViewport g_viewport;
+static MoTechCamera g_camera = {0.0f, 0.0f, 1.0f};
 
 /**
  * Clears the recording and sets which draw fails.
@@ -75,6 +80,10 @@ static int count_draw(void)
  */
 static void keep(Draw draw)
 {
+    /* The camera follows the viewport, so a draw stands at the same target pixels whatever part it is cut to. */
+    Test_Check(g_camera.zoom == 1.0f && g_camera.x == (float)g_viewport.x && g_camera.y == (float)g_viewport.y,
+               "a cut draw keeps its place on the target");
+    draw.viewport = g_viewport;
     if (rec.count < MAX_DRAWS)
         rec.log[rec.count] = draw;
     ++rec.count;
@@ -82,8 +91,31 @@ static void keep(Draw draw)
 
 OK_CALLBACK(r_begin, void *, uint32_t, uint32_t);
 OK_CALLBACK(r_clear, void *, MoTechColor);
-OK_CALLBACK(r_viewport, void *, MoTechViewport);
-OK_CALLBACK(r_camera, void *, const MoTechCamera *);
+/**
+ * Keeps the viewport of the next draws.
+ * @param self the self
+ * @param viewport the viewport
+ * @return MOTECH_OK
+ */
+static int r_viewport(void *self, MoTechViewport viewport)
+{
+    (void)self;
+    g_viewport = viewport;
+    return MOTECH_OK;
+}
+
+/**
+ * Keeps the camera of the next draws.
+ * @param self the self
+ * @param camera the camera
+ * @return MOTECH_OK
+ */
+static int r_camera(void *self, const MoTechCamera *camera)
+{
+    (void)self;
+    g_camera = *camera;
+    return MOTECH_OK;
+}
 /**
  * R quad.
  * @param self the self
@@ -942,6 +974,116 @@ static void check_pause_rows(const MwuiTheme *theme, const UI_Assets *assets, co
     UI_SceneClearAll();
 }
 
+/**
+ * Checks the rows of a menu page: every row reads the normal gold bank, at alpha 200 under the focus, 100 elsewhere and 50
+ * when greyed, at one font scale whatever the row's height, and a caption that is no row is opaque.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_row_words(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const MwuiNode rows[] = {
+        {.kind = MWUI_LABEL, .id = 60, .text_key = "back"},
+        {.kind = MWUI_BUTTON, .id = 61, .text_key = "back"},
+        {.kind = MWUI_BUTTON, .id = 62, .text_key = "back"},
+        {.kind = MWUI_BUTTON, .id = 63, .text_key = "back", .disabled = 1},
+        {.kind = MWUI_BUTTON, .id = 64, .text_key = "back", .min_h = 30.0f},
+    };
+    static const uint8_t alphas[] = {255, 200, 100, 50, 100};
+    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 59, MWUI_CHILDREN(rows)};
+    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                            .focus_id = 61, .backdrop = UI_BACKDROP_ROCK, .text = words};
+    const uint8_t *gold = UI_AssetsFont(assets)->banks[0]->rgba;
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page of rows sets");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "a page of rows draws");
+    const float pixel = 1080.0f / theme->design_h * theme->spacing.font_px;
+    Test_Check(near(pixel, 1440.0f / 284.0f, 1e-3f), "a font pixel is one column of the 284 column grid at 4:3");
+    for (size_t k = 0; k < sizeof rows / sizeof rows[0]; ++k) {
+        UI_SceneRow row;
+        Test_Check(row_of(UI_LAYER_MENU, rows[k].id, &row), "the row is listed");
+        const float y0 = row.y0 * 1080.0f, y1 = row.y1 * 1080.0f;
+        int glyphs = 0;
+        for (int i = 0; i < rec.count; ++i) {
+            const Draw *d = &rec.log[i];
+            if (d->src.w != (float)FONT_CELL_W || d->src.h != (float)FONT_CELL_H || d->dst.y < y0 - 1.0f ||
+                d->dst.y + d->dst.h > y1 + 1.0f)
+                continue;
+            ++glyphs;
+            Test_Check(d->pixels == gold && d->color[0] == 255 && d->color[1] == 255 && d->color[2] == 255 &&
+                           d->color[3] == alphas[k],
+                       "a row draws the gold bank at the alpha of its state");
+            if (k > 0)
+                Test_Check(near(d->dst.w, (float)FONT_CELL_W * pixel, 1.01f) && near(d->dst.h, (float)FONT_CELL_H * pixel, 1.01f),
+                           "every row draws at the one font scale");
+        }
+        Test_Check(glyphs == (int)strlen("GOBACK"), "the row draws every letter");
+    }
+    UI_SceneClearAll();
+}
+
+/**
+ * Checks that the wallpaper of a page with window viewports covers every pixel around them once and none of them, that the
+ * same page with no window draws one uncut wallpaper, and that the draws after the wallpaper are not cut.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_windows(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const MwuiNode panel = {.kind = MWUI_PANEL, .weight = 1.0f, .stretch = 1};
+    const uint8_t *rock = UI_AssetsRock(assets)->rgba;
+    static const float sizes[][2] = {{320, 180}, {240, 320}, {97, 61}, {7, 5}, {1, 1}};
+    static uint8_t covered[320 * 320];
+    for (int window = 0; window < 2; ++window) {
+        MwuiNode body[5] = {panel};
+        for (int v = 0; v < 4; ++v)
+            body[v + 1] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = 80 + v, .window = window};
+        const MwuiNode root = {.kind = MWUI_VBOX, .children = body, .child_count = 5};
+        const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                                .backdrop = UI_BACKDROP_CONSOLE_WIDE, .text = words};
+        static const UI_ConsolePart parts[4] = {UI_CONSOLE_UPPER_BAY, UI_CONSOLE_LOWER_BAY, UI_CONSOLE_RIGHT_UPPER_BAY,
+                                                UI_CONSOLE_RIGHT_LOWER_BAY};
+        for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+            const int w = (int)sizes[s][0], h = (int)sizes[s][1];
+            UI_SceneClearAll();
+            Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page with bays sets");
+            reset(-1);
+            Test_Check(UI_SceneEmit(assets, api, (float)w, (float)h) == MOTECH_OK, "a page with bays draws");
+            Test_Check(g_viewport.width == 0 && g_viewport.height == 0 && g_camera.x == 0.0f && g_camera.y == 0.0f,
+                       "the whole target is back after the wallpaper");
+            memset(covered, 0, sizeof covered);
+            for (int i = 0; i < rec.count; ++i) {
+                const MoTechViewport cut = rec.log[i].viewport;
+                if (rec.log[i].pixels != rock)
+                    continue;
+                Test_Check(window || cut.width == 0, "a page with no window draws its wallpaper uncut");
+                const int x1 = cut.width ? cut.x + cut.width : w, y1 = cut.width ? cut.y + cut.height : h;
+                for (int y = cut.y; y < y1; ++y)
+                    for (int x = cut.x; x < x1; ++x)
+                        ++covered[y * w + x];
+            }
+            const uint8_t layers = covered[0];
+            Test_Check(layers > 0, "the wallpaper covers the corner of the target");
+            for (int y = 0; y < h; ++y) {
+                for (int x = 0; x < w; ++x) {
+                    bool open = false;
+                    for (int v = 0; window && v < 4; ++v) {
+                        MwuiRect bay;
+                        open = open || (UI_ConsoleBox((float)w, (float)h, true, parts[v], &bay) && (float)x >= bay.x0 &&
+                                        (float)x < bay.x1 && (float)y >= bay.y0 && (float)y < bay.y1);
+                    }
+                    Test_Check(covered[y * w + x] == (open ? 0 : layers),
+                               "the wallpaper covers each pixel around the windows once and leaves every window open");
+                }
+            }
+        }
+        UI_SceneClearAll();
+    }
+}
+
 /** The line of the fit check, rebuilt for each ratio. */
 static char g_long_line[4096];
 
@@ -1518,6 +1660,8 @@ int main(void)
     check_presented_hold(assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
     check_silhouette_and_fill(theme, assets, &api, image_px);
     check_pause_rows(theme, assets, &api, white_px, skin_px);
+    check_row_words(theme, assets, &api);
+    check_windows(theme, assets, &api);
     check_text_fit(theme, assets, &api);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
     check_console_frame();

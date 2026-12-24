@@ -16,7 +16,8 @@
  * row, every cell the same size, every glyph left aligned at the top of its cell. The metrics file holds the archive
  * record: 96 signed glyph widths, 96 signed baseline offsets, then the letter spacing, the line height, the vertical
  * offset and the bank count. A line is measured by the archive rule, the sum of its glyph widths plus the letter spacing
- * times one less than its length, with no pair kerning. A character outside 32 to 127 is an error, never a blank cell.
+ * times one less than its length, with no pair kerning. A character outside 32 to 127 is an error, never a blank cell. The
+ * lettering has one case: the archive inks only some lowercase slots, so a lowercase letter measures and draws as its capital.
  */
 
 /** The columns of the atlas grid. */
@@ -35,8 +36,7 @@ constexpr size_t UI_FONT_METRICS_BYTES = UI_FONT_COUNT * 2 + 4 * 2;
 /** Which bank of the font a line draws from. */
 typedef enum UI_FontStyle {
     UI_FONT_STYLE_NORMAL = 0,
-    UI_FONT_STYLE_HIGHLIGHT,
-    UI_FONT_STYLE_DISABLED
+    UI_FONT_STYLE_HIGHLIGHT
 } UI_FontStyle;
 
 /**
@@ -125,10 +125,10 @@ int UI_TextEmit(const UI_Font *font, const MoTechRendererApi *renderer, const ch
 /**
  * Draws a line from a style bank.
  * @behavior Emits one draw_quad per inked character through the renderer table, tinted by the one color, each glyph at
- *           its baseline offset and each edge at a whole target pixel. The normal style is bank 0, the highlight style
- *           bank 1 and the disabled style the last bank.
+ *           its baseline offset and each edge at a whole target pixel. The normal style is bank 0 and the highlight style
+ *           bank 1.
  * @invariant Returns MOTECH_ERR_FORMAT for a character outside the atlas, MOTECH_ERR_FULL for a line that does not fit its
- *            box and MOTECH_ERR_INVALID for a highlight or disabled style on a font of one bank. Nothing is drawn then.
+ *            box and MOTECH_ERR_INVALID for a highlight style on a font of one bank. Nothing is drawn then.
  */
 int UI_TextEmitStyle(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
                      UI_TextAlign align, UI_FontStyle style, MoTechColor color);

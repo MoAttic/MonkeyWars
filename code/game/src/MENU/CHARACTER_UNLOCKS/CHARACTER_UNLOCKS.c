@@ -3,6 +3,7 @@ extern s32 Graphu64_NextRandom(void);
 #include "include_asm.h"
 #include "COMMON/VIDEO_DIMENSIONS.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
+#include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -13,22 +14,19 @@ extern s32 Graphu64_NextRandom(void);
 #include "ui/ui_screen.h"
 #include "motech/status.h"
 
+#include "ui/preview_fit.h"
+
 /** Model state the player preview draws with: its scissor is the solved MWUI_VIEWPORT box of the player being drawn. */
 R_ModelState g_selectPreviewState;
+/** How the menu camera is laid over the target for that box. */
+PreviewFit g_selectPreviewFit;
 #include "TYPES.H"
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
 #include "ONSCRN/HUD_DRAW.H"
+#include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/SCREEN_SWITCH.H"
 
-
-
-
-extern s32 g_hudReferenceViewportWidth;
-
-
-
-extern void Preview_DrawModelPreview(void *);
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileCharacterUnlockCounts ((u8 (*)[0x190])(ProfileStorage() + 0x57))
 
@@ -134,8 +132,6 @@ extern CharacterScreenCell g_characterSelectionMenuOptionCells[][9];
 
 
 
-extern void Preview_SetPreviewTransformUpdate(void *, int);
-
 
 /* Chooses a different enabled random character, updates its preview and selects an available costume. */
 
@@ -159,62 +155,93 @@ extern void Preview_SetPreviewTransformUpdate(void *, int);
 
 
 
-/* Draw callback of the four-player screen g_characterSelectionMenu:on draw event 1 in state 3 it clips the display list to each joined or ready player's viewport in g_menuPlayerScissorRects and draws that panel through Preview_DrawModelPreview, in the flash fill (mode 3) while the panel's flash counter runs down and in opaque white otherwise, then restores the full-screen clip and the white fill; returns zero. */
-s32 Menu_RenderPlayerCharacterPreviews(void *unusedObject, void *unusedContext, s32 event)
-{
-    s32 i;
-    if (event == 1 && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER && g_characterSelectionMenu != 0 &&
-        ((SelectionScreenState *)(g_characterSelectionMenu))->phase == 3) {
-        uint32_t targetW = 0, targetH = 0;
-        Hud_TargetSize(&targetW, &targetH);
-        if (targetW == 0 || targetH == 0) {
-            return 0;
-        }
-        g_menuModelFillEnabled = 0;
-        g_menuModelFillColor[0] = 255.0f;
-        g_menuModelFillColor[1] = 255.0f;
-        g_menuModelFillColor[2] = 255.0f;
-        g_menuModelFillColor[3] = 255.0f;
-        for (i = 0; i < 4; i++) {
-            if (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].selectionState == 1 || ((SelectionScreenState *)(g_characterSelectionMenu))->players[i].selectionState == 3) {
-                if (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].kind != -1) {
-                    MwuiRect box;
-                    if (UI_SelectViewportRect(UI_SELECT_OWNER_CHARACTER, UI_SELECT_ID_CHARACTER_VIEW + i, (float)targetW, (float)targetH, &box) != MOTECH_OK) {
-                        continue;
-                    }
-                    g_selectPreviewState.view = (R_Viewport){box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0, 0.0f, 1.0f, true};
-                    g_selectPreviewState.scissor = (R_Scissor){(int32_t)box.x0, (int32_t)box.y0, (uint32_t)(box.x1 - box.x0), (uint32_t)(box.y1 - box.y0), true};
-                    g_selectPreviewState.preview = true;
-                    g_selectPreviewState.owner = (uint64_t)(i + 1);
-                    if (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].tintFramesLeft > 0) {
-                        g_menuModelFillColor[0] = 150.0f;
-                        g_menuModelFillColor[1] = 0.0f;
-                        g_menuModelFillColor[2] = 0.0f;
-                        g_menuModelFillColor[3] = 100.0f;
-                        g_menuModelFillColor[4] = 100.0f;
-                        g_menuModelFillEnabled = 3;
-                        ((SelectionScreenState *)(g_characterSelectionMenu))->players[i].tintFramesLeft--;
-                    } else {
-                        g_menuModelFillEnabled = 0;
-                        g_menuModelFillColor[0] = 255.0f;
-                        g_menuModelFillColor[1] = 255.0f;
-                        g_menuModelFillColor[2] = 255.0f;
-                        g_menuModelFillColor[3] = 255.0f;
-                    }
-                    Preview_DrawModelPreview(((SelectionScreenState *)(g_characterSelectionMenu))->players[i].model);
-                }
-            }
-        }
-        g_menuModelFillEnabled = 0;
-        g_selectPreviewState.scissor.enabled = false;
-        g_selectPreviewState.view.enabled = false;
-        g_selectPreviewState.preview = false;
-        g_menuModelFillColor[0] = 255.0f;
-        g_menuModelFillColor[1] = 255.0f;
-        g_menuModelFillColor[2] = 255.0f;
-        g_menuModelFillColor[3] = 255.0f;
+/**
+ * Turns the fill the model drawers put over a preview to opaque white, or to the red flash of a choice just confirmed.
+ * @param flash True for the flash.
+ */
+static void preview_fill(bool flash) {
+    g_menuModelFillEnabled = flash ? 3 : 0;
+    g_menuModelFillColor[0] = flash ? 150.0f : 255.0f;
+    g_menuModelFillColor[1] = flash ? 0.0f : 255.0f;
+    g_menuModelFillColor[2] = flash ? 0.0f : 255.0f;
+    g_menuModelFillColor[3] = flash ? 100.0f : 255.0f;
+    if (flash) {
+        g_menuModelFillColor[4] = 100.0f;
     }
-    return 0;
+}
+
+/**
+ * Draws the character select bays into the open frame: each bay black, then the portrait of a seated player inside it.
+ */
+void Menu_DrawCharacterPreviews(void) {
+    SelectionScreenState *menu = g_characterSelectionMenu;
+    MwuiRect bays[UI_SELECT_PLAYERS];
+    uint32_t target_w = 0;
+    uint32_t target_h = 0;
+
+    if (menu == NULL || menu->phase != 3 || UI_ScreenTop(UI_LAYER_MENU) != UI_SELECT_OWNER_CHARACTER) {
+        return;
+    }
+    Hud_TargetSize(&target_w, &target_h);
+    const float to_grid_x = (float)g_hudReferenceViewportWidth / (float)target_w;
+    const float to_grid_y = (float)g_hudReferenceViewportHeight / (float)target_h;
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        const int status = UI_SelectViewportRect(UI_SELECT_OWNER_CHARACTER, UI_SELECT_ID_CHARACTER_VIEW + i,
+                                                 (float)target_w, (float)target_h, &bays[i]);
+        if (status != MOTECH_OK) {
+            G_Fatal("character select has no bay for player %d in a %ux%u target: status %d", i, (unsigned)target_w,
+                    (unsigned)target_h, status);
+        }
+        Hud_Fill(bays[i].x0 * to_grid_x, bays[i].y0 * to_grid_y, bays[i].x1 * to_grid_x, bays[i].y1 * to_grid_y, 0, 0, 0,
+                 255);
+    }
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        SelectionScreenPlayer *entry = &menu->players[i];
+        const MenuScissorRect *panel = &g_menuPlayerScissorRects[i];
+        const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
+
+        if (entry->selectionState != 1 && entry->selectionState != 3) {
+            continue;
+        }
+        if (!preview_fit((float)target_w, (float)target_h, cells, bays[i], &g_selectPreviewFit)) {
+            continue; /* the target is so small that the bay holds no pixel */
+        }
+        g_selectPreviewState.scissor =
+            (R_Scissor){(int32_t)bays[i].x0, (int32_t)bays[i].y0, (uint32_t)(bays[i].x1 - bays[i].x0),
+                        (uint32_t)(bays[i].y1 - bays[i].y0), true};
+        g_selectPreviewState.preview = true;
+        g_selectPreviewState.owner = (uint64_t)(i + 1);
+        preview_fill(entry->tintFramesLeft > 0);
+        if (entry->tintFramesLeft > 0) {
+            entry->tintFramesLeft--;
+        }
+        /* The parts of a portrait share one depth, cleared of the world and of the portrait before. */
+        Hud_DepthClear();
+        Preview_DrawModelPreview(&entry->model);
+    }
+    preview_fill(false);
+    g_selectPreviewState = (R_ModelState){0};
+}
+
+/**
+ * Loads the preview model of the character a player's entry names, placed by the roster table for that player's panel.
+ * @param entry Entry of the player, with its character key set.
+ * @param player Player slot 0 to 3.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOT_FOUND.
+ */
+int Menu_LoadCharacterPreview(SelectionScreenPlayer *entry, s32 player) {
+    if (entry == NULL || player < 0 || player >= UI_SELECT_PLAYERS) {
+        return MOTECH_ERR_INVALID;
+    }
+    const CharacterRosterRow *row = &g_frontendKeyEntries[Key_FindCharacterPreviewRow(entry->kind)];
+    if (row->key != entry->kind) {
+        return MOTECH_ERR_INVALID;
+    }
+    const CVector3 scale = {row->scale[player], row->scale[player], row->scale[player]};
+    return Preview_InitModelPreview(&entry->model, 9, row->characterIndex + 911, 75, 24000, scale, row->position[player],
+                                    row->rotationY[player], row->flags[player]) != NULL
+               ? MOTECH_OK
+               : MOTECH_ERR_NOT_FOUND;
 }
 
 /**
@@ -292,7 +319,7 @@ void Menu_ApplySlotValueGfx(int player, int choice) {
     ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].tintFramesLeft = 1;
     ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind = choice;
     Key_FindCharacterPreviewRow(choice);
-    Preview_SetPreviewTransformUpdate(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].model, 0);
+    Preview_SetPreviewTransformUpdate(&((SelectionScreenState *)(g_characterSelectionMenu))->players[player].model, 0);
 
     count = 0;
     for (j = 0; j < 4; j++) {
@@ -327,7 +354,6 @@ void Menu_RandomizeCharacterPreview(s32 player) {
     s32 done;
     s32 id;
     s32 kind;
-    s32 index;
     s32 costumes;
 
     u8 unlocked[4];
@@ -355,15 +381,11 @@ void Menu_RandomizeCharacterPreview(s32 player) {
     } while (!done);
     ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind = id;
     kind = Key_GetCharacterPreviewModel(id);
-    index = Key_FindCharacterPreviewRow(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind);
     {
-        CVector3 scale;
-        scale.x = g_frontendKeyEntries[index].scale[player];
-        scale.y = g_frontendKeyEntries[index].scale[player];
-        scale.z = g_frontendKeyEntries[index].scale[player];
-        Preview_InitModelPreview(((SelectionScreenState *)(g_characterSelectionMenu))->players[player].model, 9, kind + 911, 75, 24000, scale,
-                      g_frontendKeyEntries[index].position[player], g_frontendKeyEntries[index].rotationY[player],
-                      g_frontendKeyEntries[index].flags[player]);
+        const int status = Menu_LoadCharacterPreview(&((SelectionScreenState *)(g_characterSelectionMenu))->players[player], player);
+        if (status != MOTECH_OK) {
+            G_Fatal("no preview model for the random character %d of player %d: status %d", (int)id, (int)player, status);
+        }
     }
     costumes = g_profileCharacterUnlockCounts[player][kind];
     if (costumes <= 0) {

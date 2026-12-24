@@ -6,6 +6,7 @@
 #include "COMMON/OWNERRECAT8V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
+#include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
 
 struct SelectionScreenPlayer {
     void *highlight;
@@ -14,7 +15,7 @@ struct SelectionScreenPlayer {
     s32 kind;
     s32 selectionState;
     s32 choice;
-    char model[0x4C0 - 0x18];
+    ModelPreview model;
     s32 tintFramesLeft;
     s32 pad4C4;
 };

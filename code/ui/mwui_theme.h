@@ -45,6 +45,9 @@ typedef enum {
     MWUI_COLOR_BACKDROP_DIM,
     MWUI_COLOR_RIM,
     MWUI_COLOR_FADE, /* the cover the scene fades to and from, opaque black */
+    MWUI_COLOR_ROW,          /* the tint of a menu row's gold glyphs: white at the archive's idle row alpha */
+    MWUI_COLOR_ROW_FOCUS,    /* the same glyphs under the focus: white at the archive's highlighted row alpha */
+    MWUI_COLOR_ROW_DISABLED, /* the same glyphs of a row the screen greys: the idle alpha at half */
     MWUI_COLOR_PAUSE_TINT,     /* black over the whole target of a pause screen, at the measured v1.0.40 alpha */
     MWUI_COLOR_PAUSE_TEXT,     /* the tint of a pause row, white: the gold is in the archive glyphs */
     MWUI_COLOR_PAUSE_TEXT_DISABLED, /* the tint 0xE8DABC at alpha 160 of a pause row the game switched off */
@@ -90,6 +93,7 @@ typedef struct {
     float scroll_w;  /* the width of a scroll bar */
     float panel_min_w; /* the least width of a centred panel, in design units of the 426 by 240 design */
     float panel_max_w; /* the widest a centred panel grows, in the same units */
+    float font_px;     /* the design units one archive font pixel covers in a menu row */
 } MwuiSpacing;
 
 typedef struct {

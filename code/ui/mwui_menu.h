@@ -61,6 +61,7 @@ struct MwuiNode {
     float pixel_aspect;   /* an image: display width per height of one source texel, 0 for 1 */
     int alpha;            /* the draw alpha of 255 of this node's skin, image and words: 0 draws opaque, 1 to 254 blend, 255 is opaque */
     int silhouette;       /* an image: 1 draws it black through its own alpha, 0 draws the picture */
+    int window;           /* a viewport: 1 leaves the wallpaper open over it, so the 3D drawn under the menu shows there */
 };
 
 /* A text key that begins with '=' is literal text: the words after the '=' are drawn as they are and the scene's text

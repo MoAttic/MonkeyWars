@@ -19,6 +19,17 @@ static bool in_atlas(unsigned char c)
 }
 
 /**
+ * The glyph a character draws. The archive lettering has one case: only some lowercase slots hold ink, at widths of their
+ * own, so both cases of a letter are the capital's glyph.
+ * @param c a character of the atlas
+ * @return the glyph index
+ */
+static unsigned glyph_of(unsigned char c)
+{
+    return (c >= 'a' && c <= 'z' ? (unsigned)(c - 'a' + 'A') : (unsigned)c) - UI_FONT_FIRST;
+}
+
+/**
  * Sums a line in archive pixels by the archive rule: the signed glyph widths plus the letter spacing once between each
  * pair of characters, no pair kerning.
  * @param font the font
@@ -32,7 +43,7 @@ static float archive_width(const UI_Font *font, const char *line)
     for (; line[count]; count++) {
         if (!in_atlas((unsigned char)line[count]))
             return -1.0f;
-        total += font->metrics.widths[(unsigned char)line[count] - UI_FONT_FIRST];
+        total += font->metrics.widths[glyph_of((unsigned char)line[count])];
     }
     if (count > 1)
         total += (long)font->metrics.letter_spacing * (long)(count - 1);
@@ -190,8 +201,6 @@ static int bank_of(const UI_Font *font, UI_FontStyle style)
         return 0;
     case UI_FONT_STYLE_HIGHLIGHT:
         return count > 1 ? 1 : -1;
-    case UI_FONT_STYLE_DISABLED:
-        return count > 1 ? count - 1 : -1;
     }
     return -1;
 }
@@ -223,7 +232,7 @@ int UI_TextEmitStyle(const UI_Font *font, const MoTechRendererApi *renderer, con
         return laid;
     float pen = 0.0f;
     for (size_t i = 0; line[i]; i++) {
-        const unsigned index = (unsigned char)line[i] - UI_FONT_FIRST;
+        const unsigned index = glyph_of((unsigned char)line[i]);
         const float ink = (float)font->metrics.widths[index];
         if (line[i] != ' ' && ink > 0.0f) {
             const float src_x = (float)((index % UI_FONT_COLUMNS) * font->cell_w);

@@ -34,6 +34,8 @@ typedef struct ModelPreview {
     s32 pitchDegrees;
 } ModelPreview;
 extern void *Preview_InitModelPreview(ModelPreview *, s32, s32, s32, s32, CVector3, CVector3, f32, s32);
+extern void Preview_DrawModelPreview(ModelPreview *self);
+extern void Preview_SetPreviewTransformUpdate(ModelPreview *preview, s32 value);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

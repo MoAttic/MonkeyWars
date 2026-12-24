@@ -1137,6 +1137,122 @@ static int draw_wallpaper(const UI_Assets *assets, const MoTechRendererApi *r, c
     }
 }
 
+/** The most window viewports one scene holds: the bays of a symmetric console. */
+enum { WINDOWS_MAX = 4 };
+
+/** A box in whole target pixels, right and bottom exclusive. */
+typedef struct PixelBox {
+    int32_t x0, y0, x1, y1;
+} PixelBox;
+
+/**
+ * Collects the window viewports of a solved tree, cut to the target.
+ * @return the count, or -1 for a tree with more windows than WINDOWS_MAX
+ * @param boxes the boxes
+ * @param n the n
+ * @param target the target in pixels
+ * @param out receives the windows that hold a pixel
+ */
+static int find_windows(const MwuiBox *boxes, int n, PixelBox target, PixelBox out[WINDOWS_MAX])
+{
+    int count = 0;
+    for (int i = 0; i < n; ++i) {
+        if (boxes[i].node->kind != MWUI_VIEWPORT || !boxes[i].node->window || !has_area(boxes[i].rect))
+            continue;
+        PixelBox box = {(int32_t)lroundf(boxes[i].rect.x0), (int32_t)lroundf(boxes[i].rect.y0),
+                        (int32_t)lroundf(boxes[i].rect.x1), (int32_t)lroundf(boxes[i].rect.y1)};
+        box.x0 = box.x0 > target.x0 ? box.x0 : target.x0;
+        box.y0 = box.y0 > target.y0 ? box.y0 : target.y0;
+        box.x1 = box.x1 < target.x1 ? box.x1 : target.x1;
+        box.y1 = box.y1 < target.y1 ? box.y1 : target.y1;
+        if (box.x1 <= box.x0 || box.y1 <= box.y0)
+            continue;
+        if (count == WINDOWS_MAX)
+            return -1;
+        out[count++] = box;
+    }
+    return count;
+}
+
+/**
+ * Cuts the target into the boxes no window covers: a band between each two window edges, and in each band the runs between
+ * its windows.
+ * @return the count of boxes written
+ * @param target the target in pixels
+ * @param windows the windows, inside the target
+ * @param count the count of windows
+ * @param out receives the boxes, at most (2 * WINDOWS_MAX + 1) * (WINDOWS_MAX + 1)
+ */
+static int cut_windows(PixelBox target, const PixelBox *windows, int count,
+                       PixelBox out[(2 * WINDOWS_MAX + 1) * (WINDOWS_MAX + 1)])
+{
+    int written = 0;
+    for (int32_t top = target.y0; top < target.y1;) {
+        int32_t bottom = target.y1;
+        for (int i = 0; i < count; ++i) {
+            if (windows[i].y0 > top && windows[i].y0 < bottom)
+                bottom = windows[i].y0;
+            if (windows[i].y1 > top && windows[i].y1 < bottom)
+                bottom = windows[i].y1;
+        }
+        for (int32_t left = target.x0; left < target.x1;) {
+            int32_t right = target.x1, next = target.x1;
+            for (int i = 0; i < count; ++i) {
+                if (windows[i].y0 > top || windows[i].y1 <= top || windows[i].x1 <= left || windows[i].x0 >= right)
+                    continue;
+                right = windows[i].x0 > left ? windows[i].x0 : left;
+                next = windows[i].x1;
+            }
+            if (right > left)
+                out[written++] = (PixelBox){left, top, right, bottom};
+            left = next;
+        }
+        top = bottom;
+    }
+    return written;
+}
+
+/**
+ * Draws the wallpaper and leaves the window viewports of the tree open. The one picture is drawn once through each box
+ * around the windows, so it is the same at every pixel it covers.
+ * @return a MoTechStatus, MOTECH_ERR_CONTRACT for a tree with more windows than WINDOWS_MAX
+ * @param assets the assets
+ * @param r the r
+ * @param scene the scene
+ * @param boxes the boxes
+ * @param n the n
+ * @param world_live whether a match runs behind the menu
+ * @param whole the whole target
+ * @param scale the scale
+ */
+static int draw_wallpaper_open(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene,
+                               const MwuiBox *boxes, int n, bool world_live, MwuiRect whole, float scale)
+{
+    const PixelBox target = {0, 0, (int32_t)whole.x1, (int32_t)whole.y1};
+    PixelBox windows[WINDOWS_MAX];
+    const int count = find_windows(boxes, n, target, windows);
+    if (count < 0)
+        return MOTECH_ERR_CONTRACT;
+    if (count == 0)
+        return draw_wallpaper(assets, r, scene->theme, scene->backdrop, world_live, whole, scale);
+    PixelBox parts[(2 * WINDOWS_MAX + 1) * (WINDOWS_MAX + 1)];
+    const int part_count = cut_windows(target, windows, count, parts);
+    int status = MOTECH_OK;
+    for (int i = 0; status == MOTECH_OK && i < part_count; ++i) {
+        const PixelBox part = parts[i];
+        const MoTechCamera camera = {(float)part.x0, (float)part.y0, 1.0f};
+        status = r->set_viewport(r->self, (MoTechViewport){part.x0, part.y0, part.x1 - part.x0, part.y1 - part.y0});
+        if (status == MOTECH_OK)
+            status = r->set_camera(r->self, &camera);
+        if (status == MOTECH_OK)
+            status = draw_wallpaper(assets, r, scene->theme, scene->backdrop, world_live, whole, scale);
+    }
+    const MoTechCamera still = {0.0f, 0.0f, 1.0f};
+    const int viewport = r->set_viewport(r->self, (MoTechViewport){0, 0, 0, 0});
+    const int looked = r->set_camera(r->self, &still);
+    return status != MOTECH_OK ? status : viewport != MOTECH_OK ? viewport : looked;
+}
+
 /**
  * Draws the metal of a Machine Console Frame over the rock: each console and each strap in the sidebar skin, whose centre
  * stays open. The bays are the viewport nodes of the tree and wear their own inset skin.
@@ -1365,7 +1481,15 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         const bool row = node->kind == MWUI_CHOICE || node->kind == MWUI_TEXT_ENTRY || meter;
         const MwuiRect rc = boxes[i].rect;
         const bool skinned = mwui_node_skin(node) != MWUI_SKIN_NONE;
-        const float inset_y = skinned ? fminf(1.5f * scale, (rc.y1 - rc.y0) * 0.10f) : 0.0f;
+        const bool pause = scene->backdrop == UI_BACKDROP_PAUSE && !node->plain;
+        const UI_Font *font = node->plain ? UI_AssetsPromptFont(assets) : UI_AssetsFont(assets);
+        /* A skinned row draws its words at the archive's one font scale, or in the middle eight tenths of a row too low for
+         * it. A pause row keeps the size its screen zooms it to. */
+        const float row_h = rc.y1 - rc.y0;
+        const float inset_y = !skinned ? 0.0f
+                              : pause  ? fminf(1.5f * scale, row_h * 0.10f)
+                                       : fmaxf(row_h - (float)font->metrics.line_height * scene->theme->spacing.font_px * scale,
+                                               row_h * 0.20f) * 0.5f;
         const float y0 = rc.y0 + inset_y, y1 = rc.y1 - inset_y;
         const float x_left = row ? rc.x0 + pad : rc.x0, x_right = row ? rc.x1 - pad : rc.x1;
         const float gutter = row ? 4.0f * scale : 0.0f;
@@ -1399,25 +1523,27 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                 mid = (x_left + x_right) * 0.5f;
             }
         }
-        const UI_Font *font = node->plain ? UI_AssetsPromptFont(assets) : UI_AssetsFont(assets);
-        const bool focused = node->id != 0 && node->id == scene->focus_id;
-        /* The gold of the menu text is in the archive glyph banks: a row draws its style bank tinted white. A plain prompt
-         * is the one flat tint of the subtle color. */
-        UI_FontStyle style = node->disabled ? UI_FONT_STYLE_DISABLED : focused ? UI_FONT_STYLE_HIGHLIGHT : UI_FONT_STYLE_NORMAL;
+        /* The gold of the menu text is in the normal glyph bank: a row shows its state by the alpha it draws that gold at, and
+         * a caption that is no row is opaque. A plain prompt is the one flat tint of the subtle color. */
+        UI_FontStyle style = UI_FONT_STYLE_NORMAL;
         MoTechColor color = {255, 255, 255, 255};
+        if (boxes[i].focusable || node->disabled) {
+            const bool focused = node->id != 0 && node->id == scene->focus_id;
+            color = color_of(scene->theme->color[node->disabled ? MWUI_COLOR_ROW_DISABLED
+                                                 : focused      ? MWUI_COLOR_ROW_FOCUS
+                                                                : MWUI_COLOR_ROW]);
+        }
         if (node->plain) {
             float fade = (scene->level && node->id != 0) ? scene->level(scene->user, node->id) : 1.0f;
             if (!(fade > 0.0f))
                 fade = 1.0f;
             else if (fade > 1.0f)
                 fade = 1.0f;
-            style = UI_FONT_STYLE_NORMAL;
             color = color_of(scene->theme->color[MWUI_COLOR_TEXT_SUBTLE]);
             color.a = (uint8_t)lroundf((float)color.a * fade);
         }
         /* Every pause row is the white bank at full opacity, focused or not: the focus shows as a bar under the words. A
          * disabled row keeps the normal glyphs under its own tint. No row of any scene draws a shadow. */
-        const bool pause = scene->backdrop == UI_BACKDROP_PAUSE && !node->plain;
         if (pause) {
             style = node->disabled ? UI_FONT_STYLE_NORMAL : UI_FONT_STYLE_HIGHLIGHT;
             color = color_of(scene->theme->color[node->disabled ? MWUI_COLOR_PAUSE_TEXT_DISABLED : MWUI_COLOR_PAUSE_TEXT]);
@@ -1529,7 +1655,7 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
     if (frame->tr.state != MWUI_OPEN || frame->tr.x != 1.0f || frame->tr.y != 1.0f)
         apply_open(boxes, n, frame->tr.x, frame->tr.y);
     const MwuiRect whole = {0.0f, 0.0f, target_w, target_h};
-    int status = draw_wallpaper(assets, renderer, scene->theme, scene->backdrop, world_live, whole, scale);
+    int status = draw_wallpaper_open(assets, renderer, scene, boxes, n, world_live, whole, scale);
     if (status == MOTECH_OK)
         status = draw_overlay(assets, renderer, scene->theme, scene->backdrop, whole, scale);
     if (status == MOTECH_OK)

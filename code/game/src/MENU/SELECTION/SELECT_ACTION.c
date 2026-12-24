@@ -64,7 +64,8 @@ static void select_sync_character(UI_SelectState *state) {
             const u8 *name = joinTeamName((s32)slot->choice * SELECT_COSTUMES + Key_FindKeyIndex(character));
             (void)snprintf(state->character_name[player], UI_SELECT_TEXT, "%s", (const char *)name);
         }
-        (void)snprintf(state->character_phase[player], UI_SELECT_TEXT, slot->selectionState >= 3 ? "Ready" : "Choose");
+        (void)snprintf(state->character_phase[player], UI_SELECT_TEXT, "%s",
+                       slot->selectionState >= 3 ? "Ready" : slot->selectionState > 0 ? "Choose" : "");
         state->ready[player] = slot->selectionState >= 3 ? 1.0f : 0.0f;
     }
 }

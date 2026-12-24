@@ -83,22 +83,30 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
 #include "renderer/r_model.h"
 #include "PORT/GAME_FAIL.H"
 #include "motech/status.h"
+#include "ui/preview_fit.h"
 
 /** Modelview of a menu preview: the model matrices already carry the camera, so the view is the identity. */
 static const float k_preview_modelview[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
                                               0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
 
-/** The model state the select screens publish for the panel being drawn: viewport, scissor and the owner key. */
+/** The model state the select screens publish for the panel being drawn: the scissor and the owner key. */
 extern R_ModelState g_selectPreviewState;
+/** How the menu camera is laid over the target for that panel. */
+extern PreviewFit g_selectPreviewFit;
 
 /**
  * Sets the projection of the menu preview view. A panel drawn inside the select screens owns the player view its
- * g_selectPreviewState names, so four panels keep four views. Any other preview uses view zero.
- * @param projection Column-major 4x4 projection matrix of the preview camera.
+ * g_selectPreviewState names, so four panels keep four views, each fitted to its bay. Any other preview uses view zero.
+ * @param projection Column-major 4x4 float projection of the menu camera.
  */
-static void Preview_SetView(const void *projection) {
+static void Preview_SetView(const float projection[16]) {
     const int player = g_selectPreviewState.preview ? (int)g_selectPreviewState.owner - 1 : 0;
-    const int status = R_ViewSet(player, (const float *)projection, k_preview_modelview);
+    float fitted[16];
+    if (g_selectPreviewState.preview) {
+        preview_fit_project(&g_selectPreviewFit, projection, fitted);
+        projection = fitted;
+    }
+    const int status = R_ViewSet(player, projection, k_preview_modelview);
     if (status != MOTECH_OK) {
         G_Fatal("Preview_SetView: R_ViewSet refused player %d with status %d", player, status);
     }
@@ -109,15 +117,9 @@ s32 Gobjinst_UpdateActorRootDisplacement(void *);
 s32 Gobjinst_DrawVisibleCachedActor(void *, void *);
 s32 Gobjinst_RotatePoseMatrixBuffers(void *);
 s32 PitchMatrixLocal(void *, f32);
-/* Optional dedicated guest projection matrix so an in-match preview (Pause Bay) never collides with the match
- * camera's projection buffer at g_fallbackScreenMessageEmitter->matrices[g_lightingBufferIndex]. */
-static void *s_preview_proj_override;
 extern float g_frameElapsedTime;
 extern s32 g_gameLoopFrameCount;
 static PreviewIdle s_preview_idle;
-void Preview_SetProjectionOverride(void *mtx) {
-    s_preview_proj_override = mtx;
-}
 void Preview_DrawModelPreview(ModelPreview *self) {
     CVector3 local10;
     CVector3 local20;
@@ -129,10 +131,7 @@ void Preview_DrawModelPreview(ModelPreview *self) {
     if (self->modelLoaded != 0) {
         saved = g_geometryFogEffectEnabled;
         g_geometryFogEffectEnabled = 0;
-        const void *projection = s_preview_proj_override;
-        if (!projection)
-            projection = (const char *)view + offsetof(GameplayCamera, projection) + 64 * g_lightingBufferIndex;
-        Preview_SetView(projection);
+        Preview_SetView(view->viewProjection);
         local10 = self->facing;
         Graphu64_TransformPoint(view->viewOrient, &local10, &local20);
         if (Cache_GetResourceActivityState() == 0) {
@@ -174,7 +173,7 @@ void Preview_DrawModelPreview(ModelPreview *self) {
 extern void *Scene_FindActorDefinition(void *, s32, s32);
 extern void Gobjinst_InitializeActor(void *, s32, s32, s32, void *, s32, void *, f32, CVector3, s32, CVector3, CVector3);
 extern void Gobjinst_DispatchActorTypeUpdate(char *actor);
-/* Starts a menu model preview: loads the projection, spawns the model through Scene_FindActorDefinition, keeps a copy
+/* Starts a menu model preview: spawns the model through Scene_FindActorDefinition, keeps a copy
  * of its record, places it scaled to the screen and runs its first update. Returns the copy, or 0 when no model. */
 void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 previewModelId, s32 extra, CVector3 position, CVector3 facing,
                        f32 scale, s32 pitchDegrees) {
@@ -188,7 +187,6 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     PreviewActorDefinition *source;
     memset(&local60, 0, sizeof(local60));
     view = &g_gameSession.players->rendering;
-    Preview_SetView(&view->projection[g_lightingBufferIndex]);
     self->updatePose = 1;
     self->pitchDegrees = pitchDegrees;
     draw = &self->sub190;

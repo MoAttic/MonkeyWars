@@ -284,7 +284,7 @@ static void check_emit(const MoTechImage *const banks[BANKS])
                "an empty line draws nothing");
     Test_Check(UI_TextEmit(nullptr, &api, "A", box, UI_TEXT_LEFT, white) == MOTECH_ERR_INVALID, "no font is refused");
 
-    /* one tint, and the style picks the bank: normal 0, highlight 1, disabled the last */
+    /* one tint, and the style picks the bank: normal 0, highlight 1 */
     const MoTechColor tint = {200, 190, 180, 160};
     rec.quads = 0;
     Test_Check(UI_TextEmit(&font, &api, "AB", box, UI_TEXT_LEFT, tint) == MOTECH_OK && rec.quads == 2 &&
@@ -295,9 +295,29 @@ static void check_emit(const MoTechImage *const banks[BANKS])
                    rec.quads == 2 && rec.image[0] == banks[1] && rec.image[1] == banks[1],
                "the highlight style draws bank 1");
     rec.quads = 0;
-    Test_Check(UI_TextEmitStyle(&font, &api, "AB", box, UI_TEXT_LEFT, UI_FONT_STYLE_DISABLED, white) == MOTECH_OK &&
-                   rec.quads == 2 && rec.image[0] == banks[2],
-               "the disabled style draws the last bank");
+    /* The archive inks only some lowercase slots, at widths of their own: both cases draw the capital's glyph. */
+    UI_FontMetrics sparse = m;
+    for (char c = 'a'; c <= 'z'; c++)
+        sparse.widths[c - UI_FONT_FIRST] = strchr("aortm", c) ? 9 : 0;
+    UI_Font archive;
+    Test_Check(UI_FontInit(&archive, banks, &sparse) == MOTECH_OK, "a font with empty lowercase slots binds");
+    static const char *const mixed[] = {"Create Match", "Quickmatch", "Choose", "Ready"};
+    static const char *const capital[] = {"CREATE MATCH", "QUICKMATCH", "CHOOSE", "READY"};
+    static const int glyphs[] = {11, 10, 6, 5};
+    const UI_TextBox wide = {3.3f, 0.0f, 503.3f, 40.0f};
+    for (size_t k = 0; k < sizeof mixed / sizeof mixed[0]; k++) {
+        Test_Check(UI_TextMeasure(&archive, mixed[k], 20.0f) == UI_TextMeasure(&archive, capital[k], 20.0f),
+                   "a mixed case label measures as its capitals");
+        Recorder small = {0}, big = {0};
+        const MoTechRendererApi small_api = api_of(&small), big_api = api_of(&big);
+        Test_Check(UI_TextEmit(&archive, &small_api, mixed[k], wide, UI_TEXT_LEFT, white) == MOTECH_OK &&
+                       UI_TextEmit(&archive, &big_api, capital[k], wide, UI_TEXT_LEFT, white) == MOTECH_OK &&
+                       small.quads == glyphs[k] && big.quads == glyphs[k],
+                   "a mixed case label draws every letter");
+        for (int i = 0; i < small.quads; i++)
+            Test_Check(small.src[i].x == big.src[i].x && small.src[i].y == big.src[i].y && small.dst[i].x == big.dst[i].x,
+                       "each letter is the capital's glyph at the capital's place");
+    }
     UI_FontMetrics one;
     fake_metrics(&one, 1);
     UI_Font single;
@@ -305,10 +325,8 @@ static void check_emit(const MoTechImage *const banks[BANKS])
     Test_Check(UI_FontInit(&single, first_only, &one) == MOTECH_OK, "a font of one bank binds");
     rec.quads = 0;
     Test_Check(UI_TextEmitStyle(&single, &api, "AB", box, UI_TEXT_LEFT, UI_FONT_STYLE_HIGHLIGHT, white) ==
-                       MOTECH_ERR_INVALID &&
-                   UI_TextEmitStyle(&single, &api, "AB", box, UI_TEXT_LEFT, UI_FONT_STYLE_DISABLED, white) ==
                        MOTECH_ERR_INVALID && rec.quads == 0,
-               "a font with one bank has no highlight or disabled style and nothing is substituted");
+               "a font with one bank has no highlight style and nothing is substituted");
     Test_Check(UI_TextEmit(&single, &api, "AB", box, UI_TEXT_LEFT, white) == MOTECH_OK && rec.quads == 2,
                "a font of one bank draws its normal style");
 

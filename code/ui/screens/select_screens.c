@@ -127,8 +127,11 @@ static void add_bay(PageNodes *page, int seat, bool seated, int view) {
         add(page, (MwuiNode){.kind = MWUI_VIEWPORT, .id = view + seat, .window = 1, .cells = k_bay[seat]});
         return;
     }
-    add(page, (MwuiNode){.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .cells = k_bay[seat]});
-    add(page, (MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .cells = k_bay[seat]});
+    const MwuiCells bay = k_bay[seat];
+    const MwuiNode glass[] = {PAGE_BAY_GLASS(bay.x, bay.y, bay.w, bay.h)};
+    for (size_t i = 0; i < sizeof glass / sizeof glass[0]; i++) {
+        add(page, glass[i]);
+    }
     add(page, (MwuiNode){.kind = MWUI_LABEL, .text_key = "select.free", .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
                          .align = MWUI_ALIGN_LEFT, .cells = k_free[seat]});
 }

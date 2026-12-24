@@ -33,6 +33,7 @@ static struct {
     int quads, glyphs;
     int picture[RECORDS]; /* the quads that drew each archive picture */
     int part[RECORDS];    /* the alpha of the last of them */
+    int opaque[RECORDS];  /* those drawn at full alpha */
 } s_drawn;
 
 static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
@@ -99,6 +100,7 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         if (quad->image->rgba == s_pictures[i]) {
             s_drawn.picture[i]++;
             s_drawn.part[i] = quad->color.a;
+            s_drawn.opaque[i] += quad->color.a == 255;
         }
     }
     return MOTECH_OK;
@@ -215,6 +217,13 @@ static bool shows(const char *key) {
     return s_drawn.picture[atoi(key)] > 0;
 }
 
+/** Checks that the scanlines are drawn and that every one of them is blended in half over the glass under it. */
+static void check_scanlines(void) {
+    const long scanline = strtol(UI_ART_SCANLINE, nullptr, 10);
+    Test_Check(shows(UI_ART_SCANLINE) && s_drawn.opaque[scanline] == 0 && s_drawn.part[scanline] == 128,
+               "the scanlines of the glass and of every free bay are blended in half");
+}
+
 /** Checks that a 3D box lies in the scene where the game is told to draw. */
 static void check_view(int id) {
     UI_SceneRow row;
@@ -328,6 +337,7 @@ static void check_characters(const UI_Assets *assets) {
     check_view(UI_SELECT_ID_CHARACTER_VIEW);
     UI_SceneRow row;
     Test_Check(!row_of(UI_SELECT_ID_CHARACTER_VIEW + 1, &row), "a free seat has glass and no 3D");
+    check_scanlines();
     Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_CHARACTER_CELL, "the cursor starts on the player's character");
     check_reach(UI_SELECT_ID_CHARACTER_CELL);
     Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS &&
@@ -418,6 +428,7 @@ static void check_loadouts(const UI_Assets *assets) {
     draw_everywhere(assets, "weapon select with a fixed loadout");
     Test_Check(shows(UI_ART_OK) && UI_SceneFocus(UI_LAYER_MENU) == UI_SelectEquipRow(0, UI_SELECT_EQUIP_COLUMNS),
                "a fixed loadout offers OK alone");
+    check_scanlines();
 }
 
 /** The arena page: four chains with every arena on them, the chosen one lit, and the two faces of its bays. */

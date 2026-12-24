@@ -18,45 +18,55 @@ extern "C" {
 enum {
     RESULTS_ROW_CONTINUE = 1701,
     RESULTS_ROW_PAK = 1702,
-    RESULTS_VIEW_MODEL = 1704,
     RESULTS_PREVIEW_ROW_CONTINUE = 1801,
     RESULTS_PREVIEW_ROW_BACK = 1802,
     RESULTS_PREVIEW_VIEW_MODEL = 1803
 };
 
-/** Limits of the snapshot. A match seats at most four local players. */
-enum { RESULTS_MAX_SEATS = 4, RESULTS_NAME_CAPACITY = 16, RESULTS_LEVEL_CAPACITY = 64, RESULTS_STATUS_CAPACITY = 64,
+/** Limits of the snapshot. The game settings hold eight players, humans and bots. */
+enum { RESULTS_MAX_SEATS = 8, RESULTS_NAME_CAPACITY = 16, RESULTS_TITLE_CAPACITY = 32, RESULTS_LEVEL_CAPACITY = 64,
        RESULTS_SAVE_CAPACITY = 32 };
 
-/**
- * Draw alphas of the cartridge results page, of 255. The status line and the rank badges are drawn at these alphas.
- * Source: Achieve_CreateResultsScreen shows items 638 and 639 at 175, and Frontend_ShowResultRankBadge shows a badge at 0x96.
- */
-enum { RESULTS_ALPHA_STATUS = 175, RESULTS_ALPHA_BADGE = 0x96 };
+/** Draw alphas of the cartridge results page, of 255, as ScenarioSetup_FillResultRows sets them. */
+enum { RESULTS_ALPHA_STATUS = 175, RESULTS_ALPHA_VALUE = 175, RESULTS_ALPHA_TITLE = 115, RESULTS_ALPHA_PORTRAIT = 150,
+       RESULTS_ALPHA_BADGE = 0x96 };
 
-/** Frames of a rank badge image: rank 0 shows frame 0x5F and rank 4 frame 0x63. */
-enum { RESULTS_BADGE_FIRST = 0x5F, RESULTS_BADGE_LAST = 0x63, RESULTS_RANK_COUNT = 5 };
+/** The character portraits of the menu archive, first and last record. */
+enum { RESULTS_PORTRAIT_FIRST = 20, RESULTS_PORTRAIT_LAST = 36 };
 
-/** Rank of a seat whose badge stays hidden. */
-enum { RESULTS_RANK_NONE = -1 };
+/** The teams a badge names, and the team of a seat whose badge stays hidden. */
+enum { RESULTS_TEAM_COUNT = 5, RESULTS_TEAM_NONE = -1 };
+
+/** The goal of the finished match, numbered as g_currentResultMode.kind. It picks the last two columns of the table. */
+typedef enum ResultsGoal {
+    RESULTS_GOAL_FLAGS = 0,      /* TEAM and FLAGS */
+    RESULTS_GOAL_FRAG_TAG = 1,   /* HIT% and TAGS */
+    RESULTS_GOAL_DEATHMATCH = 2, /* HIT% and TAGS */
+    RESULTS_GOAL_TEAM_FRAGS = 3, /* HIT% and TEAM */
+    RESULTS_GOAL_COUNT = 4
+} ResultsGoal;
 
 /** Frames of the image 103 sweep: whoosh_00 to whoosh_11 as the importer exports them, drawn in black, then a solid one. */
 enum { RESULTS_SWEEP_FRAMES = 13 };
 
-/** One seated player of the finished match. */
+/** One player of the finished match, human or bot. */
 typedef struct ResultsSeat {
     char name[RESULTS_NAME_CAPACITY];
-    int rank;   /* 0 to RESULTS_RANK_COUNT - 1, or RESULTS_RANK_NONE */
-    int kills;
+    char title[RESULTS_TITLE_CAPACITY]; /* the profile rank of a human, the difficulty of a bot */
+    int portrait;    /* menu archive record, RESULTS_PORTRAIT_FIRST to RESULTS_PORTRAIT_LAST */
+    int team;        /* 0 to RESULTS_TEAM_COUNT - 1, or RESULTS_TEAM_NONE */
+    int frags;
     int deaths;
+    int hit_percent; /* hits per hundred counted shots, 0 for a player who fired none */
+    int objective;   /* captured flags or tags, 0 for a goal without either */
 } ResultsSeat;
 
 /** The game state screens 17 and 18 show, copied by G_ResultsSnapshot. */
 typedef struct ResultsView {
-    int seats;                              /* 1 to RESULTS_MAX_SEATS */
-    ResultsSeat seat[RESULTS_MAX_SEATS];
+    ResultsGoal goal;
+    int seats;                              /* 1 to RESULTS_MAX_SEATS, or 0 for a match the table cannot show */
+    ResultsSeat seat[RESULTS_MAX_SEATS];    /* best first */
     char level[RESULTS_LEVEL_CAPACITY];     /* the level name as the pack holds it */
-    char status[RESULTS_STATUS_CAPACITY];   /* the status line, empty for none */
     char save[RESULTS_SAVE_CAPACITY];       /* how the save of the players went, empty for no player of a card */
     int trial;                              /* 1 on the trial path, which offers the Controller Pak row */
     int winner;                             /* the winning seat, or -1 for a tie or no winner */
@@ -69,11 +79,11 @@ typedef struct ResultsView {
 void G_ResultsSnapshot(ResultsView *view);
 
 /**
- * Names the badge frame of a rank.
- * @param rank A rank from 0 to RESULTS_RANK_COUNT - 1.
- * @return The frame from RESULTS_BADGE_FIRST to RESULTS_BADGE_LAST, or -1 for a rank outside the range.
+ * Names the badge picture of a team.
+ * @param team A team from 0 to RESULTS_TEAM_COUNT - 1.
+ * @return The menu archive record of the badge, or -1 for a team outside the range.
  */
-int Results_BadgeFrame(int rank);
+int Results_BadgeRecord(int team);
 
 /** Starts the image 103 sweep that opens screen 17 on its first frame. */
 void ResultsSweep_Start(void);

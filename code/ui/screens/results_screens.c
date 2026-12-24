@@ -2,10 +2,10 @@
 /**
  * @module Declarative UI_Scene trees for screens 17 (match results) and 18 (results model preview).
  *
- * Screen 17 is the cartridge results page: the level name, the winner model in an MWUI_VIEWPORT box the game renders into,
- * one row per seated player with the rank badge, the name and the kills and deaths, the status line and CONTINUE. The
- * Controller Pak row exists only on the trial path. Opening the page plays the image 103 sweep first: one node a tick,
- * twelve black pictures and a solid black fill.
+ * Screen 17 is the cartridge results page: the level name, the score table and CONTINUE. The table holds one row per player,
+ * bots included, best first: the character portrait, the name over the rank or difficulty, FRAGS, DEATHS and two columns the
+ * goal of the match picks, HIT% and TAGS in a Quickmatch. The Controller Pak row exists only on the trial path. Opening the
+ * page plays the image 103 sweep first: one node a tick, twelve black pictures and a solid black fill.
  * The model preview transform {0.3, 0.009, 3.0, -5.0, -100, -30} and the fill {150, 255} belong to the game side render.
  * No pixel size, inset or design size is written here: the scene supplies the design size and the solved boxes place
  * everything.
@@ -19,35 +19,45 @@
 #include "ui/screens/results_screens.h"
 #include "ui/ui_screen.h"
 
-/** Design units of the winner model box. 4 to 3 is the aspect of the cartridge model preview. */
-enum { RESULTS_VIEW_W = 64, RESULTS_VIEW_H = 48 };
+/** The cells of a table row, left to right. */
+enum { CELL_PORTRAIT, CELL_PLAYER, CELL_FRAGS, CELL_DEATHS, CELL_FIRST, CELL_SECOND, CELL_COUNT };
 
-/** Rows of the page: heading, model, seats, status, continue and the trial Controller Pak row. */
-enum { RESULTS_MAX_CHILDREN = 1 + 1 + RESULTS_MAX_SEATS + 2 + 2, RESULTS_STATS_CAPACITY = 48 };
+/** The words of a table row, each in its own buffer. */
+enum { WORDS_NAME, WORDS_TITLE, WORDS_FRAGS, WORDS_DEATHS, WORDS_FIRST, WORDS_SECOND, WORDS_COUNT };
+
+/** Design units a column asks for. The heading row asks for the same, so both shrink alike and stay in line. */
+enum { RESULTS_COLUMN_W = 80, RESULTS_PLAYER_W = 160 };
+
+/** Rows of the page: the level name, the headings, the players, the save line, CONTINUE and the Controller Pak row. */
+enum { RESULTS_MAX_CHILDREN = 1 + 1 + RESULTS_MAX_SEATS + 1 + 2 };
+
+/** Room of one cell's words, with the literal mark before them, and of the name of an archive picture. */
+enum { RESULTS_WORDS_CAPACITY = RESULTS_TITLE_CAPACITY + 1, RESULTS_KEY_CAPACITY = 12 };
 
 static ResultsView s_view;
 static int s_sweep_active;
 static int s_sweep_frame;
 static char s_level_text[RESULTS_LEVEL_CAPACITY];
-static char s_stats_text[RESULTS_MAX_SEATS][RESULTS_STATS_CAPACITY];
+static char s_words[RESULTS_MAX_SEATS][WORDS_COUNT][RESULTS_WORDS_CAPACITY];
+static char s_portrait_keys[RESULTS_MAX_SEATS][RESULTS_KEY_CAPACITY];
+static char s_badge_keys[RESULTS_MAX_SEATS][RESULTS_KEY_CAPACITY];
 
-static const char *const s_badge_keys[RESULTS_RANK_COUNT] = {"rank_badge_5F", "rank_badge_60", "rank_badge_61",
-                                                             "rank_badge_62", "rank_badge_63"};
-static const char *const s_name_keys[RESULTS_MAX_SEATS] = {"results.name.0", "results.name.1", "results.name.2",
-                                                           "results.name.3"};
-static const char *const s_stats_keys[RESULTS_MAX_SEATS] = {"results.stats.0", "results.stats.1", "results.stats.2",
-                                                            "results.stats.3"};
+/** Text keys of the last two headings by goal. */
+static const char *const k_goal_headings[RESULTS_GOAL_COUNT][2] = {
+    [RESULTS_GOAL_FLAGS] = {"results.team", "results.flags"},
+    [RESULTS_GOAL_FRAG_TAG] = {"results.hit", "results.tags"},
+    [RESULTS_GOAL_DEATHMATCH] = {"results.hit", "results.tags"},
+    [RESULTS_GOAL_TEAM_FRAGS] = {"results.hit", "results.team"},
+};
 
 /**
- * Names the badge frame of a rank.
- * @param rank A rank from 0 to RESULTS_RANK_COUNT - 1.
- * @return The frame from RESULTS_BADGE_FIRST to RESULTS_BADGE_LAST, or -1 for a rank outside the range.
+ * Names the badge picture of a team, in the order Frontend_ShowResultRankBadge gives them.
+ * @param team A team from 0 to RESULTS_TEAM_COUNT - 1.
+ * @return The menu archive record of the badge, or -1 for a team outside the range.
  */
-int Results_BadgeFrame(int rank) {
-    if (rank < 0 || rank >= RESULTS_RANK_COUNT) {
-        return -1;
-    }
-    return RESULTS_BADGE_FIRST + rank;
+int Results_BadgeRecord(int team) {
+    static const int records[RESULTS_TEAM_COUNT] = {99, 98, 97, 95, 96};
+    return team >= 0 && team < RESULTS_TEAM_COUNT ? records[team] : -1;
 }
 
 void ResultsSweep_Start(void) {
@@ -120,16 +130,124 @@ static const MwuiNode *results_sweep_tree(void) {
 }
 
 /**
+ * Builds a table cell of literal words.
+ * @param out Room for the words and their mark.
+ * @param words The words.
+ * @param alpha Draw alpha of 255.
+ * @return The cell.
+ */
+static MwuiNode words_cell(char out[RESULTS_WORDS_CAPACITY], const char *words, int alpha) {
+    (void)snprintf(out, RESULTS_WORDS_CAPACITY, "%c%s", MWUI_LITERAL_PREFIX, words);
+    return (MwuiNode){.kind = MWUI_LABEL, .text_key = out, .alpha = alpha, .min_w = RESULTS_COLUMN_W, .weight = 1.0f};
+}
+
+/**
+ * Builds a table cell of a number.
+ * @param out Room for the number and its mark.
+ * @param value The number.
+ * @param unit The words after the number, empty for none.
+ * @return The cell.
+ */
+static MwuiNode number_cell(char out[RESULTS_WORDS_CAPACITY], int value, const char *unit) {
+    char number[RESULTS_TITLE_CAPACITY];
+    (void)snprintf(number, sizeof number, "%d%s", value, unit);
+    return words_cell(out, number, RESULTS_ALPHA_VALUE);
+}
+
+/**
+ * Builds a table cell of one menu archive picture. The importer names a picture by its record in four digits.
+ * @param out Room for the picture's name.
+ * @param record The archive record.
+ * @param alpha Draw alpha of 255.
+ * @return The cell.
+ */
+static MwuiNode picture_cell(char out[RESULTS_KEY_CAPACITY], int record, int alpha) {
+    (void)snprintf(out, RESULTS_KEY_CAPACITY, "%04d", record);
+    return (MwuiNode){.kind = MWUI_IMAGE, .text_key = out, .fit = MWUI_FIT_CONTAIN, .alpha = alpha,
+                      .min_w = RESULTS_COLUMN_W, .weight = 1.0f};
+}
+
+/**
+ * Builds the team cell of a seat: its badge, or an empty cell for a seat of no team.
+ * @param index The seat.
+ * @return The cell.
+ */
+static MwuiNode team_cell(int index) {
+    const int team = s_view.seat[index].team;
+    if (team == RESULTS_TEAM_NONE) {
+        return (MwuiNode){.kind = MWUI_SPACER, .min_w = RESULTS_COLUMN_W, .weight = 1.0f};
+    }
+    return picture_cell(s_badge_keys[index], Results_BadgeRecord(team), RESULTS_ALPHA_BADGE);
+}
+
+/**
+ * Tells whether the table can show a seat, and names what is wrong when it cannot.
+ * @param index The seat.
+ * @return true for a seat with a known portrait and team.
+ */
+static bool seat_valid(int index) {
+    const ResultsSeat *seat = &s_view.seat[index];
+    if (seat->portrait < RESULTS_PORTRAIT_FIRST || seat->portrait > RESULTS_PORTRAIT_LAST) {
+        (void)fprintf(stderr, "results: seat %d portrait %d\n", index, seat->portrait);
+        return false;
+    }
+    if (seat->team != RESULTS_TEAM_NONE && Results_BadgeRecord(seat->team) < 0) {
+        (void)fprintf(stderr, "results: seat %d team %d\n", index, seat->team);
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Builds the heading row of the table.
+ * @return The row.
+ */
+static MwuiNode heading_row(void) {
+    static MwuiNode cells[CELL_COUNT];
+    const char *const *goal = k_goal_headings[s_view.goal];
+    const char *const keys[CELL_COUNT] = {[CELL_FRAGS] = "results.frags", [CELL_DEATHS] = "results.deaths",
+                                          [CELL_FIRST] = goal[0], [CELL_SECOND] = goal[1]};
+    for (int i = 0; i < CELL_COUNT; i++) {
+        cells[i] = (MwuiNode){.kind = keys[i] ? MWUI_LABEL : MWUI_SPACER, .text_key = keys[i],
+                              .min_w = i == CELL_PLAYER ? RESULTS_PLAYER_W : RESULTS_COLUMN_W, .weight = 1.0f};
+    }
+    return (MwuiNode){.kind = MWUI_HBOX, MWUI_CHILDREN(cells)};
+}
+
+/**
+ * Builds the table row of a seat.
+ * @param index The seat.
+ * @return The row.
+ */
+static MwuiNode seat_row(int index) {
+    static MwuiNode cells[RESULTS_MAX_SEATS][CELL_COUNT];
+    static MwuiNode player[RESULTS_MAX_SEATS][2];
+    const ResultsSeat *seat = &s_view.seat[index];
+    MwuiNode *cell = cells[index];
+    char(*words)[RESULTS_WORDS_CAPACITY] = s_words[index];
+
+    player[index][0] = words_cell(words[WORDS_NAME], seat->name, RESULTS_ALPHA_VALUE);
+    player[index][1] = words_cell(words[WORDS_TITLE], seat->title, RESULTS_ALPHA_TITLE);
+    cell[CELL_PORTRAIT] = picture_cell(s_portrait_keys[index], seat->portrait, RESULTS_ALPHA_PORTRAIT);
+    cell[CELL_PLAYER] = (MwuiNode){.kind = MWUI_VBOX, .min_w = RESULTS_PLAYER_W, .weight = 1.0f, MWUI_CHILDREN(player[index])};
+    cell[CELL_FRAGS] = number_cell(words[WORDS_FRAGS], seat->frags, "");
+    cell[CELL_DEATHS] = number_cell(words[WORDS_DEATHS], seat->deaths, "");
+    cell[CELL_FIRST] = s_view.goal == RESULTS_GOAL_FLAGS
+                           ? team_cell(index)
+                           : number_cell(words[WORDS_FIRST], seat->hit_percent, "%");
+    cell[CELL_SECOND] = s_view.goal == RESULTS_GOAL_TEAM_FRAGS
+                            ? team_cell(index)
+                            : number_cell(words[WORDS_SECOND], seat->objective, "");
+    return (MwuiNode){.kind = MWUI_HBOX, MWUI_CHILDREN(cells[index])};
+}
+
+/**
  * Builds the results page tree from the game snapshot, or the sweep while it runs.
  * @param state Unused screen state.
  * @param focus_id Receives the row the focus starts on, or 0 during the sweep.
  * @return The root of the tree, or nullptr for a snapshot the page cannot show.
  */
 static const MwuiNode *results_build(void *state, int *focus_id) {
-    static MwuiNode seat_cells[RESULTS_MAX_SEATS][3];
-    static MwuiNode seat_rows[RESULTS_MAX_SEATS];
-    static MwuiNode view_cells[3];
-    static MwuiNode buttons[2];
     static MwuiNode children[RESULTS_MAX_CHILDREN];
     static MwuiNode root;
     int count = 0;
@@ -144,41 +262,27 @@ static const MwuiNode *results_build(void *state, int *focus_id) {
     }
     G_ResultsSnapshot(&s_view);
     if (s_view.seats < 1 || s_view.seats > RESULTS_MAX_SEATS) {
-        fprintf(stderr, "results: %d seats\n", s_view.seats);
+        (void)fprintf(stderr, "results: %d seats\n", s_view.seats);
+        return nullptr;
+    }
+    if ((unsigned)s_view.goal >= RESULTS_GOAL_COUNT) {
+        (void)fprintf(stderr, "results: goal %d\n", (int)s_view.goal);
         return nullptr;
     }
     children[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "results.level"};
-    view_cells[0] = (MwuiNode){.kind = MWUI_SPACER, .weight = 1.0f};
-    view_cells[1] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = RESULTS_VIEW_MODEL, .min_w = RESULTS_VIEW_W, .min_h = RESULTS_VIEW_H};
-    view_cells[2] = (MwuiNode){.kind = MWUI_SPACER, .weight = 1.0f};
-    children[count++] = (MwuiNode){.kind = MWUI_HBOX, MWUI_CHILDREN(view_cells)};
+    children[count++] = heading_row();
     for (int i = 0; i < s_view.seats; i++) {
-        const int rank = s_view.seat[i].rank;
-        if (rank != RESULTS_RANK_NONE && Results_BadgeFrame(rank) < 0) {
-            fprintf(stderr, "results: seat %d rank %d\n", i, rank);
+        if (!seat_valid(i)) {
             return nullptr;
         }
-        seat_cells[i][0] = rank == RESULTS_RANK_NONE ? (MwuiNode){.kind = MWUI_SPACER, .min_w = 12.0f}
-                                                      : (MwuiNode){.kind = MWUI_IMAGE, .text_key = s_badge_keys[rank], .min_w = 12.0f,
-                                                                   .fit = MWUI_FIT_CONTAIN, .alpha = RESULTS_ALPHA_BADGE};
-        seat_cells[i][1] = (MwuiNode){.kind = MWUI_LABEL, .text_key = s_name_keys[i], .weight = 1.0f};
-        seat_cells[i][2] = (MwuiNode){.kind = MWUI_LABEL, .text_key = s_stats_keys[i]};
-        seat_rows[i] = (MwuiNode){.kind = MWUI_HBOX, MWUI_CHILDREN(seat_cells[i])};
-        children[count++] = seat_rows[i];
-    }
-    if (s_view.status[0] != '\0') {
-        children[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "results.status", .alpha = RESULTS_ALPHA_STATUS};
+        children[count++] = seat_row(i);
     }
     if (s_view.save[0] != '\0') {
         children[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "results.save", .alpha = RESULTS_ALPHA_STATUS};
     }
-    int button_count = 0;
-    buttons[button_count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = RESULTS_ROW_CONTINUE, .text_key = "results.continue"};
+    children[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = RESULTS_ROW_CONTINUE, .text_key = "results.continue"};
     if (s_view.trial) {
-        buttons[button_count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = RESULTS_ROW_PAK, .text_key = "results.pak"};
-    }
-    for (int i = 0; i < button_count; i++) {
-        children[count++] = buttons[i];
+        children[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = RESULTS_ROW_PAK, .text_key = "results.pak"};
     }
     root = (MwuiNode){.kind = MWUI_PANEL, .children = children, .child_count = count};
     *focus_id = RESULTS_ROW_CONTINUE;
@@ -207,18 +311,24 @@ static const MwuiNode *preview_build(void *state, int *focus_id) {
  * @return The words, or NULL for a key this slice does not own.
  */
 static const char *results_text(void *state, const char *key) {
+    static const struct {
+        const char *key;
+        int word;
+    } words[] = {
+        {"results.pak", ROM_TEXT_CONTROLLER_PAK}, {"results.continue", ROM_TEXT_CONTINUE},
+        {"results.back", ROM_TEXT_GO_BACK},       {"results.frags", ROM_TEXT_FRAGS},
+        {"results.deaths", ROM_TEXT_DEATHS},      {"results.hit", ROM_TEXT_HIT_PERCENT},
+        {"results.tags", ROM_TEXT_TAGS},          {"results.flags", ROM_TEXT_FLAGS},
+        {"results.team", ROM_TEXT_TEAM},
+    };
     (void)state;
     if (!key) {
         return nullptr;
     }
-    if (strcmp(key, "results.pak") == 0) {
-        return RomText(ROM_TEXT_CONTROLLER_PAK);
-    }
-    if (strcmp(key, "results.continue") == 0) {
-        return RomText(ROM_TEXT_CONTINUE);
-    }
-    if (strcmp(key, "results.back") == 0) {
-        return RomText(ROM_TEXT_GO_BACK);
+    for (size_t i = 0; i < sizeof words / sizeof words[0]; i++) {
+        if (strcmp(key, words[i].key) == 0) {
+            return RomText(words[i].word);
+        }
     }
     if (strcmp(key, "results.level") == 0) {
         size_t i = 0;
@@ -228,22 +338,9 @@ static const char *results_text(void *state, const char *key) {
         s_level_text[i] = '\0';
         return s_level_text;
     }
-    if (strcmp(key, "results.status") == 0) {
-        return s_view.status;
-    }
     /* A port word: the cartridge says how a save went on its Controller Pak page only. */
     if (strcmp(key, "results.save") == 0) {
         return s_view.save;
-    }
-    for (int i = 0; i < RESULTS_MAX_SEATS; i++) {
-        if (strcmp(key, s_name_keys[i]) == 0) {
-            return s_view.seat[i].name;
-        }
-        if (strcmp(key, s_stats_keys[i]) == 0) {
-            (void)snprintf(s_stats_text[i], sizeof s_stats_text[i], "%s %d  %s %d", RomText(ROM_TEXT_KILLS),
-                           s_view.seat[i].kills, RomText(ROM_TEXT_DEATHS), s_view.seat[i].deaths);
-            return s_stats_text[i];
-        }
     }
     return nullptr;
 }
@@ -264,10 +361,10 @@ void UI_ScreensResults(void) {
                                   .text = results_text};
     int status = UI_ScreenRegister(&results);
     if (status != MOTECH_OK) {
-        fprintf(stderr, "results: screen %d refused: %d\n", RESULTS_OWNER_RESULTS, status);
+        (void)fprintf(stderr, "results: screen %d refused: %d\n", RESULTS_OWNER_RESULTS, status);
     }
     status = UI_ScreenRegister(&preview);
     if (status != MOTECH_OK) {
-        fprintf(stderr, "results: screen %d refused: %d\n", RESULTS_OWNER_PREVIEW, status);
+        (void)fprintf(stderr, "results: screen %d refused: %d\n", RESULTS_OWNER_PREVIEW, status);
     }
 }

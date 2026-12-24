@@ -18,10 +18,11 @@ extern "C" {
 
 /**
  * Decodes a PNG file held in memory.
- * @behavior Reads 8 bit gray, gray alpha, RGB, RGBA and palette images that are not interlaced, and writes RGBA8
- *           with the top row first and straight alpha. The caller releases the pixels with Pack_ImageFree.
- * @invariant On failure the image is empty. A truncated or corrupt file is MOTECH_ERR_FORMAT, an interlaced or 16 bit
- *            file is MOTECH_ERR_UNSUPPORTED, a missing argument is MOTECH_ERR_INVALID.
+ * @behavior Reads 8 bit gray, gray alpha, RGB, RGBA and palette images and 4 bit gray and palette images that are not
+ *           interlaced, and writes RGBA8 with the top row first and straight alpha. The caller releases the pixels with
+ *           Pack_ImageFree.
+ * @invariant On failure the image is empty. A truncated or corrupt file is MOTECH_ERR_FORMAT, an interlaced file
+ *            or one of another depth is MOTECH_ERR_UNSUPPORTED, a missing argument is MOTECH_ERR_INVALID.
  * @param data The PNG file bytes.
  * @param size The PNG file length.
  * @param out Receives the decoded image.

@@ -20,7 +20,7 @@ static int failures;
 #define CHECK(x)                                                                     \
     do {                                                                             \
         if (!(x)) {                                                                  \
-            fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #x);                  \
+            (void)fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #x);            \
             failures++;                                                              \
         }                                                                            \
     } while (0)

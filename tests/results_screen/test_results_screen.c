@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * The results slice as UI_Scene trees: screen 17 for one to four seated players at every size of the test matrix, the
- * model preview box that keeps its 4 to 3 aspect, the screen 20 banner alpha sequence and overlay tree, the Controller Pak row
- * of the trial path and its absence in a multiplayer match, the opening sweep, the badge frames, and the proof that no
+ * The results slice as UI_Scene trees: the score table of screen 17 for one to eight players at every size of the test
+ * matrix, its portraits, words, columns and team badges for every goal, the screen 20 banner alpha sequence and overlay tree,
+ * the Controller Pak row of the trial path and its absence in a multiplayer match, the opening sweep, and the proof that no
  * countdown symbol remains in the slice sources.
  */
 #include <math.h>
@@ -137,7 +137,7 @@ static int count_kind(const MwuiNode *node, MwuiKind kind, const char *prefix) {
  */
 static void keys_resolve(const UI_ScreenDef *def, const MwuiNode *node) {
     if (node->kind != MWUI_IMAGE) {
-        if (node->text_key) {
+        if (node->text_key && node->text_key[0] != MWUI_LITERAL_PREFIX) {
             Test_Check(def->text(def->state, node->text_key) != nullptr, "every text key resolves");
         }
         if (node->value_key) {
@@ -151,7 +151,7 @@ static void keys_resolve(const UI_ScreenDef *def, const MwuiNode *node) {
 
 /**
  * Seats players in the fake snapshot.
- * @param seats One to four.
+ * @param seats One to eight.
  * @param trial 1 for the trial path.
  */
 static void seat(int seats, int trial) {
@@ -160,12 +160,16 @@ static void seat(int seats, int trial) {
     s_view.trial = trial;
     s_view.winner = seats > 1 ? 0 : -1;
     (void)snprintf(s_view.level, sizeof s_view.level, "Lost Valley");
-    (void)snprintf(s_view.status, sizeof s_view.status, "Hunter");
+    s_view.goal = RESULTS_GOAL_DEATHMATCH;
     for (int i = 0; i < seats; i++) {
         (void)snprintf(s_view.seat[i].name, sizeof s_view.seat[i].name, "Player%d", i + 1);
-        s_view.seat[i].rank = i % RESULTS_RANK_COUNT;
-        s_view.seat[i].kills = 10 + i;
+        (void)snprintf(s_view.seat[i].title, sizeof s_view.seat[i].title, "%s", i ? "HARD" : "NOVICE");
+        s_view.seat[i].portrait = RESULTS_PORTRAIT_FIRST + i;
+        s_view.seat[i].team = i % RESULTS_TEAM_COUNT;
+        s_view.seat[i].frags = 20 - i;
         s_view.seat[i].deaths = 3 + i;
+        s_view.seat[i].hit_percent = 40 + i;
+        s_view.seat[i].objective = 70 + i;
     }
 }
 
@@ -185,7 +189,39 @@ static int solve(const TestMatrixSize *size, const MwuiNode *root, MwuiBox *boxe
     return count;
 }
 
-/** One badge row per seated player and every key resolves, at every size of the matrix. */
+/** The cells of a table row, left to right. */
+enum { PORTRAIT, PLAYER, FRAGS, DEATHS, FIRST, SECOND, CELLS };
+
+/**
+ * The words a node shows.
+ * @param node A label or button.
+ * @return The literal words of the node, or the words of its key.
+ */
+static const char *words_of(const MwuiNode *node) {
+    const UI_ScreenDef *def = def_of(RESULTS_OWNER_RESULTS);
+    Test_Check(node->text_key != nullptr, "the node has words");
+    return node->text_key[0] == MWUI_LITERAL_PREFIX ? node->text_key + 1 : def->text(def->state, node->text_key);
+}
+
+/**
+ * Requires a node to be a label of some words.
+ * @param node The node.
+ * @param words The words.
+ */
+static void shows(const MwuiNode *node, const char *words) {
+    Test_Check(node->kind == MWUI_LABEL && strcmp(words_of(node), words) == 0, words);
+}
+
+/**
+ * Requires a node to be a picture of the menu archive.
+ * @param node The node.
+ * @param key The record in four digits.
+ */
+static void pictures(const MwuiNode *node, const char *key) {
+    Test_Check(node->kind == MWUI_IMAGE && node->fit == MWUI_FIT_CONTAIN && strcmp(node->text_key, key) == 0, key);
+}
+
+/** The page holds the level, the headings, one row per player and CONTINUE, and its columns line up at every size. */
 static void seats_matrix(void) {
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
     const UI_ScreenDef *def = def_of(RESULTS_OWNER_RESULTS);
@@ -194,45 +230,110 @@ static void seats_matrix(void) {
             int focus = 0;
             seat(seats, 0);
             const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
-            (void)solve(&test_matrix_sizes[s], root, boxes);
-            Test_Check(count_kind(root, MWUI_IMAGE, "rank_badge_") == seats, "one badge row per seated player");
+            const int count = solve(&test_matrix_sizes[s], root, boxes);
+            Test_Check(root->child_count == seats + 3, "the level, the headings, one row per player and CONTINUE");
             Test_Check(focus == RESULTS_ROW_CONTINUE, "the focus starts on CONTINUE");
             keys_resolve(def, root);
             Test_Check(strcmp(def->text(def->state, "results.level"), "LOST VALLEY") == 0, "the level name is upper cased");
-            Test_Check(strcmp(def->text(def->state, "results.name.0"), "Player1") == 0, "the seat name shows");
-            Test_Check(strcmp(def->text(def->state, "results.stats.0"), "KILLS 10  DEATHS 3") == 0, "kills and deaths show");
-            Test_Check(count_kind(root, MWUI_LABEL, "results.status") == 1, "the status line shows");
             Test_Check(count_kind(root, MWUI_BUTTON, nullptr) == 1, "one multiplayer button");
+            Test_Check(count_kind(root, MWUI_VIEWPORT, nullptr) == 0, "no box waits for a model nothing draws");
+            float left[CELLS] = {0};
+            int cells = 0;
+            for (int i = 0; i < count; i++) {
+                const MwuiBox *box = &boxes[i];
+                if (box->depth != 2) {
+                    continue;
+                }
+                const int column = cells++ % CELLS;
+                Test_Check(box->rect.x1 > box->rect.x0 && box->rect.y1 > box->rect.y0, "every cell has room");
+                if (cells <= CELLS) {
+                    left[column] = box->rect.x0;
+                }
+                Test_Check(fabsf(box->rect.x0 - left[column]) <= 0.001f * (float)test_matrix_sizes[s].width,
+                           "every cell stands under its heading");
+            }
+            Test_Check(cells == CELLS * (seats + 1), "six cells a row");
         }
     }
 }
 
-/** The winner model box keeps the 4 to 3 preview aspect at every size, 20000x10984, 1337x777 and 419x1999 included. */
-static void viewport_aspect(void) {
-    MwuiBox boxes[UI_SCENE_MAX_BOXES];
-    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
-        for (int seats = 1; seats <= RESULTS_MAX_SEATS; seats++) {
-            int focus = 0;
-            seat(seats, 1);
-            const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
-            const int count = solve(&test_matrix_sizes[s], root, boxes);
-            const MwuiBox *view = nullptr;
-            for (int i = 0; i < count; i++) {
-                if (boxes[i].node->id == RESULTS_VIEW_MODEL) {
-                    view = &boxes[i];
+/** A Quickmatch of one human and three bots shows four full rows under FRAGS, DEATHS, HIT% and TAGS. */
+static void score_table(void) {
+    static const char *const headings[CELLS] = {[FRAGS] = "FRAGS", [DEATHS] = "DEATHS", [FIRST] = "HIT%", [SECOND] = "TAGS"};
+    static const char *const rows[4][7] = {
+        {"0020", "Player1", "NOVICE", "20", "3", "40%", "70"},
+        {"0021", "Player2", "HARD", "19", "4", "41%", "71"},
+        {"0022", "Player3", "HARD", "18", "5", "42%", "72"},
+        {"0023", "Player4", "HARD", "17", "6", "43%", "73"},
+    };
+    int focus = 0;
+    seat(4, 0);
+    const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+    for (int c = 0; c < CELLS; c++) {
+        const MwuiNode *cell = &root->children[1].children[c];
+        if (headings[c]) {
+            shows(cell, headings[c]);
+        } else {
+            Test_Check(cell->kind == MWUI_SPACER, "the portrait and the name have no heading");
+        }
+    }
+    for (int i = 0; i < 4; i++) {
+        const MwuiNode *row = &root->children[2 + i];
+        Test_Check(row->kind == MWUI_HBOX && row->child_count == CELLS, "a row holds six cells");
+        pictures(&row->children[PORTRAIT], rows[i][0]);
+        Test_Check(row->children[PORTRAIT].alpha == 150, "a portrait draws at alpha 150");
+        const MwuiNode *player = &row->children[PLAYER];
+        Test_Check(player->kind == MWUI_VBOX && player->child_count == 2, "the name stands over the title");
+        shows(&player->children[0], rows[i][1]);
+        shows(&player->children[1], rows[i][2]);
+        Test_Check(player->children[0].alpha == 175 && player->children[1].alpha == 115, "the name and title alphas");
+        for (int c = FRAGS; c < CELLS; c++) {
+            shows(&row->children[c], rows[i][c + 1]);
+            Test_Check(row->children[c].alpha == 175, "a value draws at alpha 175");
+        }
+    }
+}
+
+/** Each goal picks the last two columns: a team badge stands in for HIT% with flags and for TAGS with team frags. */
+static void goal_columns(void) {
+    static const struct {
+        const char *first, *second;
+        ResultsGoal goal;
+        int badge;
+    } goals[] = {
+        {"TEAM", "FLAGS", RESULTS_GOAL_FLAGS, FIRST},
+        {"HIT%", "TAGS", RESULTS_GOAL_FRAG_TAG, 0},
+        {"HIT%", "TAGS", RESULTS_GOAL_DEATHMATCH, 0},
+        {"HIT%", "TEAM", RESULTS_GOAL_TEAM_FRAGS, SECOND},
+    };
+    static const char *const badges[RESULTS_TEAM_COUNT] = {"0099", "0098", "0097", "0095", "0096"};
+    for (size_t g = 0; g < sizeof goals / sizeof goals[0]; g++) {
+        int focus = 0;
+        seat(RESULTS_MAX_SEATS, 0);
+        s_view.goal = goals[g].goal;
+        s_view.seat[RESULTS_MAX_SEATS - 1].team = RESULTS_TEAM_NONE;
+        const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+        shows(&root->children[1].children[FIRST], goals[g].first);
+        shows(&root->children[1].children[SECOND], goals[g].second);
+        for (int i = 0; i < RESULTS_MAX_SEATS; i++) {
+            const MwuiNode *cells = root->children[2 + i].children;
+            for (int c = FIRST; c < CELLS; c++) {
+                if (c != goals[g].badge) {
+                    Test_Check(cells[c].kind == MWUI_LABEL, "a value column shows a number");
+                } else if (i == RESULTS_MAX_SEATS - 1) {
+                    Test_Check(cells[c].kind == MWUI_SPACER, "a player of no team shows no badge");
+                } else {
+                    pictures(&cells[c], badges[i % RESULTS_TEAM_COUNT]);
+                    Test_Check(cells[c].alpha == 0x96, "a badge draws at alpha 0x96");
                 }
             }
-            Test_Check(view != nullptr && view->node->kind == MWUI_VIEWPORT, "the winner model viewport is solved");
-            const float w = view->rect.x1 - view->rect.x0;
-            const float h = view->rect.y1 - view->rect.y0;
-            Test_Check(h > 0.0f && fabsf(w / h - 4.0f / 3.0f) < 0.01f, "the viewport keeps the 4 to 3 aspect");
         }
     }
 }
 
 /**
  * The results page stands in the middle of the whole frame after a match of every split combo, on 16:9 and on 4:3, and the
- * winner model stands in the middle of the page. The page is laid as the scene lays it, at its own size.
+ * score table stands in the middle of the page. The page is laid as the scene lays it, at its own size.
  */
 static void split_combos_centred(void) {
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
@@ -256,12 +357,12 @@ static void split_combos_centred(void) {
                 const MwuiRect *box = &boxes[i].rect;
                 Test_Check(box->x0 >= 0.0f && box->y0 >= 0.0f && box->x1 <= w + 0.05f && box->y1 <= h + 0.05f,
                            "every box of the page stays in the frame");
-                if (boxes[i].depth <= 1 || boxes[i].node->id == RESULTS_VIEW_MODEL) {
-                    Test_Check(fabsf(box->x0 + box->x1 - w) <= 0.2f, "the page, its rows and the winner stand in the middle");
+                if (boxes[i].depth <= 1) {
+                    Test_Check(fabsf(box->x0 + box->x1 - w) <= 0.2f, "the page and its rows stand in the middle");
                     centred++;
                 }
             }
-            Test_Check(centred >= split_combos[c].views + 4, "the heading, the winner, every seat and CONTINUE were checked");
+            Test_Check(centred >= split_combos[c].views + 4, "the page, the level, the headings, every seat and CONTINUE were checked");
         }
     }
 }
@@ -383,24 +484,25 @@ static void sweep(void) {
     Test_Check(find(page, RESULTS_ROW_CONTINUE) != nullptr, "the page shows after the sweep");
 }
 
-/** Rank badges map to frames 0x5F to 0x63 and a rank outside that range refuses the page. */
-static void badges(void) {
-    for (int rank = 0; rank < RESULTS_RANK_COUNT; rank++) {
-        Test_Check(Results_BadgeFrame(rank) == RESULTS_BADGE_FIRST + rank, "a rank names its badge frame");
-    }
-    Test_Check(Results_BadgeFrame(-1) == -1 && Results_BadgeFrame(RESULTS_RANK_COUNT) == -1, "no frame outside the ranks");
-    Test_Check(RESULTS_BADGE_FIRST == 0x5F && RESULTS_BADGE_LAST == 0x63, "the badge frames run 0x5F to 0x63");
-    Test_Check(RESULTS_ALPHA_BADGE == 0x96 && RESULTS_ALPHA_STATUS == 175 && MATCH_RESULTS_PANEL_ALPHA == 210, "the cartridge alphas");
-    int focus = 0;
-    seat(2, 0);
-    s_view.seat[1].rank = RESULTS_RANK_NONE;
-    const MwuiNode *hidden = build(RESULTS_OWNER_RESULTS, &focus);
-    Test_Check(count_kind(hidden, MWUI_IMAGE, "rank_badge_") == 1, "a seat with no rank shows no badge");
-    s_view.seat[1].rank = RESULTS_RANK_COUNT;
+/** A team, portrait, goal or seat count the table does not know refuses the page. */
+static void refusals(void) {
     const UI_ScreenDef *def = def_of(RESULTS_OWNER_RESULTS);
-    Test_Check(def->build(def->state, &focus) == nullptr, "a rank outside the badges refuses the page");
+    int focus = 0;
+    Test_Check(Results_BadgeRecord(-1) == -1 && Results_BadgeRecord(RESULTS_TEAM_COUNT) == -1, "no badge outside the teams");
+    seat(2, 0);
+    s_view.seat[1].team = RESULTS_TEAM_COUNT;
+    Test_Check(def->build(def->state, &focus) == nullptr, "a team outside the badges refuses the page");
+    seat(2, 0);
+    s_view.seat[1].portrait = RESULTS_PORTRAIT_LAST + 1;
+    Test_Check(def->build(def->state, &focus) == nullptr, "a picture that is no portrait refuses the page");
+    seat(2, 0);
+    s_view.goal = RESULTS_GOAL_COUNT;
+    Test_Check(def->build(def->state, &focus) == nullptr, "an unknown goal refuses the page");
     seat(0, 0);
     Test_Check(def->build(def->state, &focus) == nullptr, "a page with no seat refuses");
+    seat(1, 0);
+    s_view.seats = RESULTS_MAX_SEATS + 1;
+    Test_Check(def->build(def->state, &focus) == nullptr, "a page with too many seats refuses");
 }
 
 /**
@@ -459,9 +561,9 @@ int main(int argc, char **argv) {
         const char *name;
         void (*run)(void);
     } cases[] = {
-        {"seats_matrix", seats_matrix}, {"viewport_aspect", viewport_aspect}, {"banner_alpha", banner_alpha},
-        {"overlay_tree", overlay_tree}, {"pak_row", pak_row},                 {"sweep", sweep},
-        {"badges", badges},             {"no_countdown", no_countdown},
+        {"seats_matrix", seats_matrix}, {"score_table", score_table},   {"goal_columns", goal_columns},
+        {"banner_alpha", banner_alpha}, {"overlay_tree", overlay_tree}, {"pak_row", pak_row},
+        {"sweep", sweep},               {"refusals", refusals},         {"no_countdown", no_countdown},
         {"split_combos", split_combos_centred},
     };
     if (argc != 2) {

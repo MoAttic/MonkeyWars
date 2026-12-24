@@ -299,7 +299,8 @@ static int paeth(int a, int b, int c)
     return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
 }
 /**
- * Reads 8 bit gray, gray alpha, RGB, RGBA and palette images that are not interlaced, and writes RGBA8.
+ * Reads 8 bit gray, gray alpha, RGB, RGBA and palette images and 4 bit gray and palette images that are not interlaced,
+ * and writes RGBA8.
  * @param data the PNG file bytes
  * @param size the PNG file length
  * @param out receives the decoded image, empty on failure
@@ -366,7 +367,8 @@ int Pack_PngDecode(const void *data, size_t size, Pack_Image *out)
     }
     if (status == MOTECH_OK && (!seen_header || w == 0 || h == 0 || w > 16384u || h > 16384u || !idat))
         status = MOTECH_ERR_FORMAT;
-    if (status == MOTECH_OK && (interlace != 0 || depth != 8))
+    const bool packed = depth == 4 && (ctype == 0 || ctype == 3); /* two samples a byte, the left one in the high bits */
+    if (status == MOTECH_OK && (interlace != 0 || (depth != 8 && !packed)))
         status = MOTECH_ERR_UNSUPPORTED;
     int channels = 0;
     if (status == MOTECH_OK) {
@@ -380,7 +382,7 @@ int Pack_PngDecode(const void *data, size_t size, Pack_Image *out)
         status = r == 0 ? MOTECH_OK : r == -2 ? MOTECH_ERR_NOMEM : MOTECH_ERR_FORMAT;
     }
     free(idat);
-    const size_t stride = (size_t)w * (size_t)channels;
+    const size_t stride = packed ? ((size_t)w + 1u) / 2u : (size_t)w * (size_t)channels;
     if (status == MOTECH_OK && raw.size != (stride + 1u) * (size_t)h)
         status = MOTECH_ERR_FORMAT;
     uint8_t *rgba = NULL;
@@ -414,7 +416,9 @@ int Pack_PngDecode(const void *data, size_t size, Pack_Image *out)
             }
             uint8_t *dst = rgba + (size_t)y * (size_t)w * 4u;
             for (uint32_t x = 0; status == MOTECH_OK && x < w; x++) {
-                const uint8_t *s = row + (size_t)x * (size_t)channels;
+                const uint8_t nibble = packed ? (uint8_t)(x & 1u ? row[x / 2u] % 16u : row[x / 2u] / 16u) : 0;
+                const uint8_t sample = ctype == 0 ? (uint8_t)(nibble * 17u) : nibble; /* gray 15 is full white */
+                const uint8_t *s = packed ? &sample : row + (size_t)x * (size_t)channels;
                 if (ctype == 6) {
                     memcpy(dst + x * 4u, s, 4);
                 } else if (ctype == 2) {

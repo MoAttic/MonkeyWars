@@ -3,6 +3,7 @@
  * @module Game side of the declarative match results (17) and results model preview (18) screens: the snapshot of the
  * finished match, the row actions and the per frame step of the opening sweep and the screen 20 winner banner.
  */
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -11,12 +12,16 @@
 
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
+#include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/MENULISTSCREEN.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
+#include "COMMON/REQUESTRECAT10.H"
+#include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SETTINGSRECAT24.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "FRONTEND/RESULTS_SCREEN_TEXT.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "TYPES.H"
 #include "motech/status.h"
@@ -26,6 +31,7 @@
 #include "ui/ui_screen.h"
 
 extern char *Match_UpdateRankText(s32 index);
+extern struct PlayerSettingsOptionRow g_characterPortraitRecords[];
 
 /** Screen id the match exit resolves from, the trial page and the Controller Pak page. */
 enum { RESULTS_SCREEN_SETUP = 20, RESULTS_SCREEN_TRIALS = 15, RESULTS_SCREEN_PAK = 19 };
@@ -36,61 +42,185 @@ enum { RESULTS_CHOICE_CUP_LEAVE = 33 };
 /** Bytes of the level name the pack holds, less the terminator. */
 enum { RESULTS_LEVEL_BYTES = 63 };
 
+/** Local profiles, one per human, and the difficulties of a bot. */
+enum { RESULTS_PROFILES = 4, RESULTS_DIFFICULTIES = 3 };
+
 /**
- * Totals one record of per opponent counters.
- * @param counters Eight counters, one per opponent slot.
- * @return The sum.
+ * Tells whether the match is scored by teams.
+ * @return true for capture the flag and team frags.
  */
-static int results_sum(const u16 counters[8]) {
-    int total = 0;
-    for (int i = 0; i < 8; i++) {
-        total += counters[i];
-    }
-    return total;
+static bool results_by_team(void) {
+    return g_currentResultMode.kind == RESULTS_GOAL_FLAGS || g_currentResultMode.kind == RESULTS_GOAL_TEAM_FRAGS;
 }
 
 /**
- * Copies the finished match: the seated human players, the level name, the winner and the trial path.
- * The winner is the seat of the highest result score, and a shared highest score is no winner.
+ * The total of a player's team: captures in capture the flag, else points.
+ * @param record The player.
+ * @return The total, or -1 for a player of no team.
+ */
+static int results_team_total(const Shared_PlayerSettingsRecord *record) {
+    const CGameStatus *status = &g_gameSettings.counters;
+    if (record->rank >= RESULTS_TEAM_COUNT) {
+        return -1;
+    }
+    return g_currentResultMode.kind == RESULTS_GOAL_FLAGS ? status->counts[record->rank] : status->scores[record->rank];
+}
+
+/**
+ * What the match ranks its players by: the limit that ended it, or the goal when no score limit did.
+ * @return MATCH_END_SCORE_LIMIT for frags, MATCH_END_TAG_LIMIT for tags or MATCH_END_POINT_TARGET for flags.
+ */
+static int results_ranking(void) {
+    const int reason = Frontend_GetMatchEndReason();
+    if (reason != MATCH_END_TIME_UP) {
+        return reason;
+    }
+    switch (g_currentResultMode.kind) {
+    case RESULTS_GOAL_FLAGS:
+        return MATCH_END_POINT_TARGET;
+    case RESULTS_GOAL_FRAG_TAG:
+        return MATCH_END_TAG_LIMIT;
+    default:
+        return MATCH_END_SCORE_LIMIT;
+    }
+}
+
+/**
+ * Orders two players by their own score, then by their frags.
+ * @param a The first player.
+ * @param b The second player.
+ * @param ranking What the match ranks by.
+ * @return Above zero when b stands before a, below zero when a stands before b, 0 for a tie.
+ */
+static int results_compare_scores(const Shared_PlayerSettingsRecord *a, const Shared_PlayerSettingsRecord *b, int ranking) {
+    int lead = 0;
+    if (ranking == MATCH_END_TAG_LIMIT) {
+        lead = b->resultScore - a->resultScore;
+    } else if (ranking == MATCH_END_POINT_TARGET) {
+        lead = b->resultAlternate - a->resultAlternate;
+    }
+    return lead != 0 ? lead : b->score - a->score;
+}
+
+/**
+ * Orders two players of the table: by the total of their team and their team in a team game, then by score.
+ * @param a The first player.
+ * @param b The second player.
+ * @param ranking What the match ranks by.
+ * @return Above zero when b stands before a, below zero when a stands before b, 0 for a tie.
+ */
+static int results_compare(const Shared_PlayerSettingsRecord *a, const Shared_PlayerSettingsRecord *b, int ranking) {
+    if (results_by_team()) {
+        const int lead = results_team_total(b) - results_team_total(a);
+        if (lead != 0) {
+            return lead;
+        }
+        if (a->rank != b->rank) {
+            return a->rank - b->rank;
+        }
+    }
+    return results_compare_scores(a, b, ranking);
+}
+
+/**
+ * Names the winner of a sorted table.
+ * @param slots The settings slots, best first.
+ * @param seats How many there are.
+ * @param ranking What the match ranks by.
+ * @return 0 for the first seat, or -1 for fewer than two seats or a tie, between teams in a team game.
+ */
+static int results_winner(const int *slots, int seats, int ranking) {
+    if (seats < 2) {
+        return -1;
+    }
+    const Shared_PlayerSettingsRecord *best = &g_gameSettings.playerSettings[slots[0]];
+    for (int i = 1; i < seats; i++) {
+        const Shared_PlayerSettingsRecord *other = &g_gameSettings.playerSettings[slots[i]];
+        if (results_by_team() ? other->rank != best->rank && results_team_total(other) == results_team_total(best)
+                              : results_compare_scores(best, other, ranking) == 0) {
+            return -1;
+        }
+    }
+    return 0;
+}
+
+/**
+ * Copies one player of the finished match, as ScenarioSetup_FillResultRows shows it.
+ * @param slot The settings slot of the player.
+ * @param seat Receives the player.
+ * @return true, or false for a human with no local profile or a bot of no known difficulty.
+ */
+static bool results_seat(int slot, ResultsSeat *seat) {
+    const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[slot];
+    if (record->locked == 0) {
+        if (slot >= RESULTS_PROFILES) {
+            (void)fprintf(stderr, "results: human in slot %d has no profile\n", slot);
+            return false;
+        }
+        const Profile *profile = &g_localPlayerProfiles[slot];
+        (void)snprintf(seat->name, sizeof seat->name, "%.*s", (int)sizeof profile->name, (const char *)profile->name);
+        (void)snprintf(seat->title, sizeof seat->title, "%s", Match_UpdateRankText(slot));
+    } else {
+        if (record->team >= RESULTS_DIFFICULTIES) {
+            (void)fprintf(stderr, "results: bot in slot %d has difficulty %d\n", slot, record->team);
+            return false;
+        }
+        (void)snprintf(seat->name, sizeof seat->name, "%.*s", (int)sizeof record->name, (const char *)record->name);
+        for (char *at = seat->name; *at != '\0'; at++) {
+            *at = (char)toupper((unsigned char)*at);
+        }
+        (void)snprintf(seat->title, sizeof seat->title, "%s", resultsRankText(record->team));
+    }
+    seat->portrait = g_characterPortraitRecords[Key_FindKeyIndex(record->character)].portrait;
+    seat->team = record->rank < RESULTS_TEAM_COUNT ? record->rank : RESULTS_TEAM_NONE;
+    seat->frags = record->score;
+    seat->deaths = record->unknown02 + record->total;
+    seat->hit_percent = g_playerCountedShots[slot] > 0 ? g_playerHitCounts[slot] * 100 / g_playerCountedShots[slot] : 0;
+    seat->objective = g_currentResultMode.kind == RESULTS_GOAL_FLAGS      ? record->resultAlternate
+                      : g_currentResultMode.kind == RESULTS_GOAL_FRAG_TAG ? record->resultScore
+                                                                          : 0;
+    return true;
+}
+
+/**
+ * Copies the finished match: every player, humans and bots, best first, the level name, the winner and the trial path. A
+ * player the table cannot show leaves no seat, and the page refuses a view without seats.
  * @param view Receives the snapshot.
  */
 void G_ResultsSnapshot(ResultsView *view) {
     int slots[RESULTS_MAX_SEATS];
-    int best = -1;
-    int tied = 0;
+    int seats = 0;
+    const int ranking = results_ranking();
 
     memset(view, 0, sizeof *view);
     view->winner = -1;
-    for (int slot = 0; slot < RESULTS_MAX_SEATS; slot++) {
-        const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[slot];
-        if (!record->enabled || record->locked != 0) {
-            continue;
-        }
-        ResultsSeat *seat = &view->seat[view->seats];
-        slots[view->seats] = slot;
-        (void)snprintf(seat->name, sizeof seat->name, "%s", (const char *)record->name);
-        seat->rank = record->rank < RESULTS_RANK_COUNT ? record->rank : RESULTS_RANK_NONE;
-        seat->kills = results_sum(record->killsNormal) + results_sum(record->killsSpecial);
-        seat->deaths = results_sum(record->deathsNormal) + results_sum(record->deathsSpecial);
-        if (best < 0 || record->resultScore > g_gameSettings.playerSettings[slots[best]].resultScore) {
-            best = view->seats;
-            tied = 0;
-        } else if (record->resultScore == g_gameSettings.playerSettings[slots[best]].resultScore) {
-            tied = 1;
-        }
-        view->seats++;
-    }
+    view->goal = (ResultsGoal)g_currentResultMode.kind;
     view->trial = g_gameSettings.controllerMode != 0;
     if (view->trial) {
         (void)snprintf(view->save, sizeof view->save, "%s", Achieve_TrialSaveText());
     }
-    if (best >= 0 && !tied && view->seats > 1) {
-        view->winner = best;
-        (void)snprintf(view->status, sizeof view->status, "%s", Match_UpdateRankText(slots[best]));
-    }
     /* The buffer Scene_LoadLevelResources filled with Scene_CopyLevelName when the level loaded. */
     memcpy(view->level, g_world.resources.levelNameBuffer, RESULTS_LEVEL_BYTES);
     view->level[RESULTS_LEVEL_BYTES] = '\0';
+
+    for (int slot = 0; slot < RESULTS_MAX_SEATS; slot++) {
+        const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[slot];
+        if (record->enabled != 1) {
+            continue;
+        }
+        int at = seats++;
+        for (; at > 0 && results_compare(&g_gameSettings.playerSettings[slots[at - 1]], record, ranking) > 0; at--) {
+            slots[at] = slots[at - 1];
+        }
+        slots[at] = slot;
+    }
+    for (int i = 0; i < seats; i++) {
+        if (!results_seat(slots[i], &view->seat[i])) {
+            return;
+        }
+    }
+    view->seats = seats;
+    view->winner = results_winner(slots, seats, ranking);
 }
 
 /**
@@ -194,6 +324,8 @@ int G_MenuResultsAction(int owner, const MwuiAction *action) {
         return owner == RESULTS_OWNER_RESULTS ? results_exit() : preview_leave();
     case MWUI_ACT_ACTIVATE:
         return owner == RESULTS_OWNER_RESULTS ? results_activate(action->id) : preview_activate(action->id);
+    case MWUI_ACT_LEVEL: /* neither page holds a slider */
+        break;
     }
     return MOTECH_ERR_INVALID;
 }

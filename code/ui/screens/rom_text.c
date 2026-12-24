@@ -73,6 +73,11 @@ static const RomWord k_rom_words[] = {
     {ROM_TEXT_RUMBLE_INSERT, "PLEASE INSERT YOUR"},
     {ROM_TEXT_BLOOD_BLUE, "BLUE BLOOD"},
     {ROM_TEXT_BLOOD_RED, "RED BLOOD"},
+    {ROM_TEXT_FRAGS, "FRAGS"},
+    {ROM_TEXT_HIT_PERCENT, "HIT%"},
+    {ROM_TEXT_TAGS, "TAGS"},
+    {ROM_TEXT_FLAGS, "FLAGS"},
+    {ROM_TEXT_TEAM, "TEAM"},
 };
 
 /**

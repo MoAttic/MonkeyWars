@@ -76,6 +76,11 @@ static void import_one(const InstDump *dump, const char *path, const char *work)
                "the HUD font and its widths are written");
     Test_Check(!motech_vfs_exists(vfs, "fonts/font.png") && !motech_vfs_exists(vfs, "data/ui_font_widths.bin"),
                "the superseded game font is gone");
+    for (const char *const *name = (const char *const[]){"0020", "0036", "0095", "0099", nullptr}; *name; ++name) {
+        char file[96];
+        (void)snprintf(file, sizeof file, "textures/ui/%s.png", *name);
+        Test_Check(motech_vfs_exists(vfs, file), "the portraits and team badges of the results table are written");
+    }
     Test_Check(motech_vfs_exists(vfs, "textures/world/index.txt"), "the world texture key index is written");
     Test_Check(motech_vfs_exists(vfs, "data/audio/cues.json"), "the cue table is written");
     Test_Check(motech_vfs_exists(vfs, "levels/0000/level.json") && motech_vfs_exists(vfs, "levels/0036/level.json") &&

@@ -72,9 +72,15 @@ enum {
     ROM_TEXT_RUMBLE_COMPATIBLE = 831,
     ROM_TEXT_RUMBLE_NOW_IF = 832,
     ROM_TEXT_RUMBLE_INSERT = 833,
+    ROM_TEXT_FRAGS = 796,
     /* The two blood colours of the cartridge's menu text pool, which the archive does not number. */
     ROM_TEXT_BLOOD_BLUE = 1001,
-    ROM_TEXT_BLOOD_RED = 1002
+    ROM_TEXT_BLOOD_RED = 1002,
+    /* The headings of the match results table, from the same unnumbered pool. */
+    ROM_TEXT_HIT_PERCENT = 1003,
+    ROM_TEXT_TAGS = 1004,
+    ROM_TEXT_FLAGS = 1005,
+    ROM_TEXT_TEAM = 1006
 };
 
 /**

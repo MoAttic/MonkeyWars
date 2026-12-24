@@ -19,6 +19,7 @@ Status `open` means the symbol is still in the source as shipped.
 | 4 bit `LoadTile` crop and pitch | erased | the retired port layer |
 | upfront soundbank decode stall | erased | the retired port layer |
 | 32 bit pad offset overlay views on runtime owners | erased | `code/game/include/COMMON/`, `code/game/src/` |
+| one random stream for draw and match code | erased | `code/qcommon/com_rng.c` |
 
 ## Fast3D 4:3 bezel and cover
 
@@ -132,3 +133,11 @@ Status `open` means the symbol is still in the source as shipped.
   `g_controllerProfiles` indexing against byte stride overruns.
 - Verified by unit tests and real ROM runner scenarios across menus, pause,
   attract demos, and 1P to 4P split screen combat.
+
+## One random stream for draw and match code
+
+- Draw code and match code shared one 32 bit stream, so what was drawn moved
+  what the match rolled next.
+- Match code now draws from the Shared layer. Sprite frames, ribbon frames and
+  the noise alpha compare draw from Local generators, which never move it. See
+  [Source Console and Loader](Source-Console-and-Loader).

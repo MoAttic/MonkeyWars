@@ -44,6 +44,15 @@ Other commands:
   run that draws no frame and finishes no draw call in 30 seconds. A host that needs longer for one frame, such as a
   quarter of one core drawing at 1080p in software, names the seconds it needs and gets the frames measured.
 
+## Random seed
+
+`+set g_rngSeed 7` pins the seed of a run. It is a 64 bit number, and 0, the default, draws a fresh one. Boot logs it
+as `rng seed N`. A pinned seed restarts every random sequence at each match start. The value is saved in `config.cfg`,
+so give the runner a scratch `--user-dir`, or set 0 again afterwards.
+
+Each match prints `rng: step 600 <48 hex digits>` once, the shared random record 600 fixed ticks after its seed. Use
+that line to compare two runs. See [Source Console and Loader](../wiki/Source-Console-and-Loader.md).
+
 ## What a run does
 
 - The intro is skipped, every character, arena and cheat option is unlocked, and the presentation is unlocked with no

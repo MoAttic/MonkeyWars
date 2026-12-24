@@ -630,7 +630,7 @@ static void encode_seal(const SysSealRange *run, int width, int height) {
 static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, size_t seal_count) {
     const uint64_t start_ns = Sys_Nanoseconds();
     /* One noise seed for the whole frame, so every pass of it shows the same static. */
-    const float noise_seed = (float)sys_noise_seed(start_ns);
+    const float noise_seed = (float)Sys_NoiseSeed();
     if (!target_ready)
         return Sys_VideoFail("draw without a render target");
     R_Pass clear_pass;

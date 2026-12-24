@@ -1168,7 +1168,7 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
     const uint64_t waited_ns = Sys_Nanoseconds();
     SysVideoFrame frame_counts = {0};
     /* One noise seed for the whole frame, so every pass of it shows the same static. */
-    const float noise_seed = (float)sys_noise_seed(start_ns);
+    const float noise_seed = (float)Sys_NoiseSeed();
     Sys_VideoStageSet("acquire command buffer");
     SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
     if (!buffer)

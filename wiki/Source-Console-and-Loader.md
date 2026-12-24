@@ -40,6 +40,26 @@ command queue and the 8191 byte `exec` file.
   from the Main Menu (a demo also from Press Any Button).
 - A match cannot be loaded from inside a running match yet.
 
+## Random numbers
+
+- `g_rngSeed` is an unsigned 64 bit decimal number, and any other text is
+  refused. At 0, the default, each boot draws a fresh seed. Boot logs the seed
+  as `rng seed N`, so setting `g_rngSeed` to N replays that run. The value is
+  archived in `config.cfg`.
+- `rng_reset` restarts every random sequence from the seed. A change of
+  `g_rngSeed` does the same at once. A match start does it too when the seed is
+  not 0.
+- `code/qcommon/com_rng.h` holds two layers over the MoTech generator.
+- Shared decides the match: the seed, a step that advances once per fixed tick
+  and one authority stream for match code. It also gives keyed draws for
+  predicted code, which nothing uses yet.
+- Local has one generator each for Quickmatch, the noise alpha compare,
+  particle sprite frames and ribbon frames. A Local draw never moves Shared and
+  is not saved.
+- The snapshot is the Shared record as 24 bytes: seed, step and authority
+  state, each lowest byte first. `Com_RngSharedWrite` writes it and
+  `Com_RngSharedRead` restores it. It holds no other match state.
+
 ## Profiles, cheats and settings
 
 - `badge`, `medal`, `icon` and `unlock` (`code/qcommon/com_award.h`) edit the
@@ -85,6 +105,7 @@ command queue and the 8191 byte `exec` file.
   read with `CL_FramerateRead`. A failed readback reports that the effective
   unlock is unknown and requires a native readback.
 - `con_scrollback` (archived) bounds the console output.
+- `g_rngSeed` (archived) pins the random seed, see Random numbers above.
 
 ## Loader
 

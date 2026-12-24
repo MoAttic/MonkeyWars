@@ -22,6 +22,7 @@
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
 #include "renderer/r_plugin.h"
+#include "sys/sys_noise_seed.h"
 
 #include "COMMON/FRAMETIMING_RATE.H"
 #include "COMMON/GAME_SESSION.H"
@@ -116,8 +117,10 @@ void G_Tick(void *self, double fixed_dt) {
     const uint32_t retraces = Game_TickRetraces(fixed_dt, &module->retraceCarry);
     Cache_PumpLoads();
     module->builtFrame = Game_Tick(&g_gameSession, retraces);
-    /* the cartridge steps its frontend once a built frame, never once a retrace */
+    /* the cartridge steps its frontend once a built frame, never once a retrace. The alpha compare
+     * noise moves with these frames too, at most 30 a second at any render rate. */
     if (module->builtFrame) {
+        Sys_NoiseSeedSet(motech_rng_next_u32(Com_RngLocal(COM_RNG_NOISE)));
         G_MenuFrameTick();
     }
     /* A scenario runner's or a console command's match starts where the idle demo starts, without the idle wait: from

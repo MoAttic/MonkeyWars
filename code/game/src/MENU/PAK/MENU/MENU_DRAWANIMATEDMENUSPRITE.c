@@ -26,10 +26,10 @@
 
 static inline void remove_item(MessageList *list, MenuBuildState *item) {
     ControllerProfile *state;
-    MenuBuildDefinition *def = (MenuBuildDefinition *)item->definition;
+    MenuBuildDefinition *def = item->definition;
 
-    if (def != NULL && def->callback1 != NULL) {
-        ((void (*)(MenuBuildState *, MessageList *))(def->callback1))(item, list);
+    if (def != NULL && def->close != NULL) {
+        def->close(item, list);
     }
     state = item->input;
     state->buttons = 0;

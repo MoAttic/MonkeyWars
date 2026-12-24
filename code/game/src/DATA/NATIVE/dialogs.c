@@ -1,16 +1,9 @@
-#include "MENU/BUILD/NATIVE.H"
+#include "COMMON/CONTROLLER_MENU_OPERATIONS.H"
+#include "MENU/BUILD/DIALOGS.H"
+#include "MENU/PAK/pak_menu_entries.H"
+#include "MULTI/MULTI_COMPLETEGAMEOVERDELAY.H"
+#include "OVLGAME/MENU_HANDLESESSIONOPTIONPAGE.H"
 #include <stddef.h>
-extern void Menu_DrawMenuEntries();
-extern void Menu_DrawMenuItemLabel();
-extern void Menu_DrawMenuOptionSprite();
-extern s32 Menu_ForwardRulesLock();
-extern s32 Menu_HandleSessionOptionPage();
-extern s32 Multi_CompleteGameOverDelay();
-extern s32 Multi_DecreaseGameOverTimer();
-extern void Player_ConfigurePlayerMenuFlags();
-extern void Player_DrawPulsingMenuSprite();
-extern s32 Player_RespawnItemPlayer();
-extern s32 Player_UpdatePlayerRespawnDelay();
 static MenuBuildItem g_playerDeathDialogSlotFirstItems[] = {
     {1, 0, 1342177280, 0, 0, 0, 0, 255, 1, 901, Menu_DrawMenuOptionSprite, NULL, NULL, 0},
     {0, 0, 1025, 0, 40, 0, 0, 255, 1, (intptr_t)&(const char *){"one     :0000                "}, Menu_DrawMenuItemLabel, NULL, NULL, 0},

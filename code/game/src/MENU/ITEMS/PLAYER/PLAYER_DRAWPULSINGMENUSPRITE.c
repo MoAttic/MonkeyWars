@@ -82,15 +82,15 @@ s32 Player_SetNestedItemFlag(void *unused, MenuBuildState *menu) {
     return 1;
 }
 
-s32 Player_RespawnItemPlayer(void *unused0, MenuBuildState *menu) {
+s32 Player_RespawnItemPlayer(MenuBuildEntry *unusedEntry, MenuBuildState *menu, MessageList *unusedList) {
     Player_PlacePlayerForRound(menu->selectionPlayer);
     return 1;
 }
 
-void Player_DrawPulsingMenuSprite(MenuBuildEntry *spriteState, CItemInfo *caption, void *unusedEventKind, MenuBuildState *menuStyle) {
+void Player_DrawPulsingMenuSprite(MenuBuildEntry *spriteState, CItemInfo *caption, CItemInfo *unusedBounds, MenuBuildState *menuStyle) {
     s32 phase;
     s32 amount;
-    (void)unusedEventKind;
+    (void)unusedBounds;
     phase = spriteState->selection = (spriteState->selection + 20) % 512;
     if (phase >= 256) {
         amount = (s32) ((f32) (512 - phase) * menuStyle->openA * menuStyle->openB);
@@ -178,7 +178,7 @@ int Player_ResumePlayerFromMenu(int unused, MenuBuildState *menu) {
     return 1;
 }
 
-s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu) {
+s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu, MessageList *unusedList) {
     CGameStatus *state;
     s32 respawnFrames;
     s32 roundFinished;

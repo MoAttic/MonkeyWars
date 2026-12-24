@@ -6,6 +6,7 @@
 #include "TYPES.H"
 #include "SYSTEM/LIST.H"
 #include "MENU/PAK/MENU_INITIALIZEMENU.H"
+#include "MENU/PAK/pak_menu_entries.H"
 
 /* Allocates a block sized for the entries of the list the parameters point at through Cache_AllocateResource, builds it with Menu_InitializeMenu from the list's own value and three parameters, registers it with List_PrependIntrusive and advances the owner's rotating counter below four, returning the block or zero. Adapted from Menu_AllocateMenu with the list read from the parameters at 0x18, a null list returning zero, and the first value read from the list at 0x20 instead of the parameters at 0x14 changed. */
 
@@ -71,7 +72,7 @@ void *Menu_CreateMenuFromParameters(MessageList *owner, MenuBuildState *params) 
         d = params->value24;
         size = (s32)(sizeof(MenuBuildState) + (size_t)list->count * sizeof(MenuBuildEntry));
         for (i = 0; i < list->count; i++) {
-            if (((MenuBuildItem *)(list->items))[i].type == 3) {
+            if (list->items[i].type == 3) {
                 size += 1152;
             }
         }
@@ -93,7 +94,6 @@ void *Menu_CreateMenuFromParameters(MessageList *owner, MenuBuildState *params) 
 }
 
 extern u8 *Menu_GetDynamicItemText(void *item);
-extern void Menu_DrawStyledMenuText(void *item, void *second, void *third, void *fourth, void *text, s32 mode);
 int Menu_CountLineChars(MenuBuildEntry *item) {
     u8 *p;
     int len;
@@ -111,24 +111,24 @@ int Menu_CountLineChars(MenuBuildEntry *item) {
     return len;
 }
 
-void Menu_DrawMenuItemLabel(MenuBuildEntry *object, void *second, void *third, void *fourth) {
-    Menu_DrawStyledMenuText(object, second, third, fourth, ((char *)(*((void **)(uintptr_t)(object->resource)))), 0);
+void Menu_DrawMenuItemLabel(MenuBuildEntry *object, CItemInfo *placed, CItemInfo *bounds, MenuBuildState *menu) {
+    Menu_DrawStyledMenuText(object, placed, bounds, menu, ((char *)(*((void **)(uintptr_t)(object->resource)))), 0);
 }
 
-void Menu_DrawLocalizedMenuItemText(MenuBuildEntry *object, void *second, void *third, void *fourth) {
-    Menu_DrawStyledMenuText(object, second, third, fourth, ((char *)(*((void **)(uintptr_t)(object->resource)))), 0);
+void Menu_DrawLocalizedMenuItemText(MenuBuildEntry *object, CItemInfo *placed, CItemInfo *bounds, MenuBuildState *menu) {
+    Menu_DrawStyledMenuText(object, placed, bounds, menu, ((char *)(*((void **)(uintptr_t)(object->resource)))), 0);
 }
 
-void Menu_DrawMenuCharacter(MenuBuildEntry *object, void *second, void *third, void *fourth) {
+void Menu_DrawMenuCharacter(MenuBuildEntry *object, CItemInfo *placed, CItemInfo *bounds, MenuBuildState *menu) {
     u8 text[2];
 
     text[0] = (u8)object->resource;
     text[1] = 0;
-    Menu_DrawStyledMenuText(object, second, third, fourth, text, 0);
+    Menu_DrawStyledMenuText(object, placed, bounds, menu, text, 0);
 }
 
-void Menu_DrawDynamicMenuText(MenuBuildEntry *object, void *second, void *third, void *fourth) {
-    Menu_DrawStyledMenuText(object, second, third, fourth, Menu_GetDynamicItemText(object), 1);
+void Menu_DrawDynamicMenuText(MenuBuildEntry *object, CItemInfo *placed, CItemInfo *bounds, MenuBuildState *menu) {
+    Menu_DrawStyledMenuText(object, placed, bounds, menu, Menu_GetDynamicItemText(object), 1);
 }
 
 PreviewWidget *Menu_SelectPreviewModel(MenuBuildEntry *widget, int selection, int kind) {

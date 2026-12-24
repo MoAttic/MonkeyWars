@@ -8,11 +8,6 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
 
-struct TextLayerMetrics;
-
-struct TextLayerMetrics;
-typedef struct TextLayerMetrics TextLayerMetrics;
-
 struct MenuCharacterPreviewState;
 typedef struct MenuCharacterPreviewState MenuCharacterPreviewState;
 

@@ -8,6 +8,7 @@
 #include "TYPES.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "MENU/MENU_BUILD_STATE.H"
+#include "MENU/PAK/pak_menu_entries.H"
 #include "COMMON/MENU_ITEM_METRICS.H"
 #include "ONSCRN/HUD_DRAW.H"
 
@@ -44,7 +45,7 @@ void OnScreen_SetupFillMode(void);
 
 /* unable to generate initializer: unknown type */
 
-void Menu_DrawStyledMenuText(MenuBuildEntry *option, CItemInfo *entry, void *unusedDirection, MenuBuildState *menu, void *text, s32 forceTileMode) {
+void Menu_DrawStyledMenuText(MenuBuildEntry *option, CItemInfo *entry, CItemInfo *unusedBounds, MenuBuildState *menu, void *text, s32 forceTileMode) {
     f32 colorScale;
     s32 scaledRed;
     s32 scaledGreen;
@@ -62,7 +63,7 @@ void Menu_DrawStyledMenuText(MenuBuildEntry *option, CItemInfo *entry, void *unu
     u8 shadowOffset;
     TextBoundsFont *fontInfo;
 
-    (void)unusedDirection;
+    (void)unusedBounds;
     shadowOffset = 1;
     if ((IsModeThirteen() == 0) || !(option->flags & 0x40000000)) {
         if (g_gameSettings.local != 0) {
@@ -166,7 +167,7 @@ block_5:
     Onscrn_DrawText(text, entry->left, entry->m_Top,(s32) (menu->openA * (menu->openB * 255.0f)), 0, (s32) shadowOffset, 1.0f, 1.0f);
 }
 
-void Menu_DrawMenuOptionSprite(MenuBuildEntry *option, MenuOptionBox *box, void *dir, MenuBuildState *fadeState) {
+void Menu_DrawMenuOptionSprite(MenuBuildEntry *option, CItemInfo *box, CItemInfo *unusedBounds, MenuBuildState *fadeState) {
     s32 boxAlpha;
     f32 right;
     f32 bottom;
@@ -174,16 +175,16 @@ void Menu_DrawMenuOptionSprite(MenuBuildEntry *option, MenuOptionBox *box, void 
     f32 height;
     s32 *active;
 
-    (void)dir;
+    (void)unusedBounds;
     if (((IsModeThirteen() != 0) && (option->flags & 0x40000000)) || ((g_gameSettings.local != 0) && ((s32)option->flags < 0) && (Defs_GetMemorySize() == 0x400000))) {
         fadeState->shadowClearRequest = 1;
         if (g_multiplayerItemRenderState != 3) {
             g_multiplayerItemRenderState = 3;
         }
         OnScreen_SetupFillMode();
-        width = (f32)box->width * box->scaleX;
-        height = (f32)box->height * box->scaleY;
-        bottom = (f32)box->top;
+        width = (f32)box->width * box->m_ScaleX;
+        height = (f32)box->height * box->m_ScaleY;
+        bottom = (f32)box->m_Top;
         right = (f32)box->left;
         right += width;
         bottom += height;
@@ -199,7 +200,7 @@ void Menu_DrawMenuOptionSprite(MenuBuildEntry *option, MenuOptionBox *box, void 
         } else {
             boxAlpha = 128;
         }
-        OnScreen_DrawBevelBox(box->left, box->top, (s32)right, (s32)bottom, 1, 0, 0, 0, 0, boxAlpha);
+        OnScreen_DrawBevelBox(box->left, box->m_Top,(s32)right, (s32)bottom, 1, 0, 0, 0, 0, boxAlpha);
         return;
     }
     if (g_multiplayerItemRenderState != 3) {
@@ -207,6 +208,6 @@ void Menu_DrawMenuOptionSprite(MenuBuildEntry *option, MenuOptionBox *box, void 
     }
     /* A picture that fills the view of its player, the tint behind the death dialog, covers the whole view on a wide target.
      * Every other picture keeps its square pixels. */
-    const f32 scaleX = ((u32)option->flags & 0x10000000u) != 0 ? box->scaleX / Hud_TextAspectScale() : box->scaleX;
-    OnScreen_DrawSpriteResource((s32)option->resource, 0, (s16)box->left, (s16)box->top, scaleX, box->scaleY, 1, (0xffffff00u | (u8)((s32) (fadeState->openA * (fadeState->openB * g_menuSpriteAlphaScale)))));
+    const f32 scaleX = ((u32)option->flags & 0x10000000u) != 0 ? box->m_ScaleX / Hud_TextAspectScale() : box->m_ScaleX;
+    OnScreen_DrawSpriteResource((s32)option->resource, 0, (s16)box->left, (s16)box->m_Top, scaleX, box->m_ScaleY, 1, (0xffffff00u | (u8)((s32) (fadeState->openA * (fadeState->openB * g_menuSpriteAlphaScale)))));
 }

@@ -17,11 +17,10 @@
 #include "MENU/BUILD/NATIVE.H"
 #include "MENU/MENU_BUILD_STATE.H"
 #include "MENU/OPTION_AND_TEXT_LAYER_VIEWS.H"
+#include "MENU/PAK/pak_menu_entries.H"
 #include "MENU/TEAMMENU.H"
 #include "split_combos.h"
 
-extern void Menu_DrawMenuEntries(MenuBuildState *menu, s8 *member);
-extern void Menu_DrawMenuOptionSprite(MenuBuildEntry *option, void *box, void *dir, MenuBuildState *fadeState);
 extern void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, SharedPlayer *player);
 
 enum { TINT_SPRITE = 901, PROMPT_SPRITE = 301, IMAGE_W = 64, IMAGE_H = 32, RECORDS = 16 };
@@ -110,7 +109,7 @@ static bool near_to(float a, float b, float slack) {
 static void check_dialog(const SplitCombo *combo, const SplitFrame *frame, int index, GameplayCamera *camera) {
     static char line[] = "KILLED BY PLAYER ONE";
     static char *words[] = {line};
-    MenuBuildItem items[3] = {{.draw = (void *)Menu_DrawMenuOptionSprite}, {.draw = (void *)record_caption}, {.draw = (void *)record_prompt}};
+    MenuBuildItem items[3] = {{.draw = Menu_DrawMenuOptionSprite}, {.draw = record_caption}, {.draw = record_prompt}};
     MenuBuildEntry entries[3] = {
         {.type = 1, .flags = 1342177280u | ENTRY_VISIBLE, .resource = TINT_SPRITE, .definition = &items[0]},
         {.type = 0, .flags = 1025u | ENTRY_VISIBLE, .y = 40, .resource = (intptr_t)words, .definition = &items[1]},
@@ -124,7 +123,7 @@ static void check_dialog(const SplitCombo *combo, const SplitFrame *frame, int i
         entries[i].menu = &menu;
     }
     s_sprite_count = 0;
-    Menu_DrawMenuEntries(&menu, (s8 *)&camera->messageList);
+    Menu_DrawMenuEntries(&menu, &camera->messageList);
 
     /* Menu coordinates are whole reference pixels, so an edge lands within two of its place. */
     const float middle = camera->viewLeft + camera->viewWidth * 0.5f;

@@ -33,7 +33,7 @@ char g_fmtDec4Pad[] = "%04d";
 void Player_MenuFlagsNoOp(void) {
 }
 
-void Player_ConfigurePlayerMenuFlags(MenuBuildState *menu) {
+void Player_ConfigurePlayerMenuFlags(MenuBuildState *menu, MessageList *unusedList) {
     MenuBuildEntry *entries = (MenuBuildEntry *)menu->entries;
     if (menu->selectionPlayer != 0) {
         menu->selectionPlayer->roundResetWordA = 1;

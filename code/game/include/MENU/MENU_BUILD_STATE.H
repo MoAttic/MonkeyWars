@@ -17,7 +17,7 @@ struct MenuBuildEntry {
     s16 x, y;
     u8 red, green, blue, alpha;
     intptr_t resource;
-    void *definition;
+    MenuBuildItem *definition;
     s32 selection;
     void *extra;
     void *menu;
@@ -31,7 +31,7 @@ struct MenuBuildState {
     void *allocation;
     MenuBuildEntry *entries;
     s32 count;
-    void *definition;
+    MenuBuildDefinition *definition;
     intptr_t value18;
     struct SharedPlayer *selectionPlayer;
     struct ControllerProfile *input;

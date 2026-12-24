@@ -62,17 +62,14 @@ void Menu_MoveMenuCursor(MenuBuildState *menu, u8 dir) {
             }
             break;
         }
-    } while ((entry->flags & 0x1800000) != 0x1800000 || ((MenuBuildItem *)(entry->definition))->initialize == NULL);
+    } while ((entry->flags & 0x1800000) != 0x1800000 || entry->definition->confirm == NULL);
 }
 
 /* Update entry callbacks, animate opening/closing, and handle the selected entry. */
 extern f32 literals_Scene_GetPlatformRoutePoint;
 extern const f32 g_pakMenuAnimationLimits[4];
 extern f32 g_menuPanelOpenRate, g_menuPanelOpenLimit, g_menuPanelCloseRate;
-typedef s32 (*PakMenuHold)(MenuBuildState *menu, void *context);
-typedef void (*PakEntryUpdate)(MenuBuildEntry *entry, MenuBuildState *menu, void *context);
-typedef s32 (*PakEntryConfirm)(MenuBuildEntry *entry, MenuBuildState *menu, void *context);
-s32 Menu_UpdateMenuEntries(MenuBuildState *menu, void *context) {
+s32 Menu_UpdateMenuEntries(MenuBuildState *menu, MessageList *list) {
     struct ControllerProfile *input = menu->input;
     s32 closeRequested = 0;
     MenuBuildEntry *entry;
@@ -81,19 +78,15 @@ s32 Menu_UpdateMenuEntries(MenuBuildState *menu, void *context) {
     s32 allowRepeat;
     s32 buttons;
     s32 state;
-    PakMenuHold hold;
-    PakEntryUpdate update;
-    PakEntryConfirm confirm;
-    hold = ((PakMenuHold)(((MenuBuildDefinition *)(menu->definition))->callback3));
-    if (hold != 0) {
-        closeRequested = hold(menu, context);
+    MenuEntryConfirmCallback *confirm;
+    if (menu->definition->hold != NULL) {
+        closeRequested = menu->definition->hold(menu, list);
     }
     i = menu->count;
     entry = ((MenuBuildEntry *)(menu->entries));
     while (--i != -1) {
-        update = ((PakEntryUpdate)(((MenuBuildItem *)(entry->definition))->update));
-        if (update != 0) {
-            update(entry, menu, context);
+        if (entry->definition->update != NULL) {
+            entry->definition->update(entry, menu, list);
         }
         entry++;
     }
@@ -185,8 +178,8 @@ s32 Menu_UpdateMenuEntries(MenuBuildState *menu, void *context) {
     if (Control_IsAButtonPressed(input) != 0 ||
         (Control_IsLeftPressed(input) != 0 && selectionFlags != 0) ||
         (Control_IsRightPressed(input) != 0 && selectionFlags != 0)) {
-        confirm = ((PakEntryConfirm)(((MenuBuildItem *)(entry->definition))->initialize));
-        if (confirm != 0 && confirm(entry, menu, context) == 0) {
+        confirm = entry->definition->confirm;
+        if (confirm != NULL && confirm(entry, menu, list) == 0) {
             return 0;
         }
         menu->state = 3;
@@ -196,19 +189,18 @@ s32 Menu_UpdateMenuEntries(MenuBuildState *menu, void *context) {
 
 
 extern void *Menu_GetListContext(s8 *);
-extern void Menu_MeasureMenuText(MenuBuildEntry *, CItemInfo *);
 extern u32 g_gameLoopFrameCount;
 extern const f32 g_menuCenterFraction;
 
 /* Lay out visible menu entries and draw their callbacks with a pulsing selection highlight. */
-void Menu_DrawMenuEntries(MenuBuildState *menu, s8 *member) {
+void Menu_DrawMenuEntries(MenuBuildState *menu, MessageList *list) {
     CItemInfo bounds, metrics, placed;
     GameplayCamera *data;
     MenuBuildEntry *entry;
     s32 i;
     f32 centerX, centerY, top, bottom, alpha;
 
-    data = (GameplayCamera *)Menu_GetListContext(member);
+    data = (GameplayCamera *)Menu_GetListContext((s8 *)list);
     bounds.left = 1024;
     bounds.right = -1024;
     bounds.m_Top = 1024;
@@ -305,8 +297,8 @@ void Menu_DrawMenuEntries(MenuBuildState *menu, s8 *member) {
                     }
                     g_multiplayerItemRenderState = -1;
                 }
-                if (((MenuBuildItem *)(entry->definition))->draw != NULL) {
-                    ((void (*)(MenuBuildEntry *, CItemInfo *, CItemInfo *, MenuBuildState *))(((MenuBuildItem *)(entry->definition))->draw))(entry, &placed, &bounds, menu);
+                if (entry->definition->draw != NULL) {
+                    entry->definition->draw(entry, &placed, &bounds, menu);
                 }
             }
         }

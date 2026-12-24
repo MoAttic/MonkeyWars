@@ -6,11 +6,10 @@
 void Player_ConfigureAndProbeControllerPak(MenuBuildState *menu);
 void Player_ConfigureControllerPakMenu(MenuBuildState *menu);
 void Player_MenuFlagsNoOp(void);
-void Player_ConfigurePlayerMenuFlags(MenuBuildState *menu);
-s32 Player_RespawnItemPlayer(void *unused, MenuBuildState *menu);
+MenuListCallback Player_ConfigurePlayerMenuFlags;
+MenuEntryConfirmCallback Player_RespawnItemPlayer;
 int Player_ResumePlayerFromMenu(int unused, MenuBuildState *menu);
-void Player_DrawPulsingMenuSprite(MenuBuildEntry *sprite, CItemInfo *caption,
-                                 void *event, MenuBuildState *style);
+MenuEntryDrawCallback Player_DrawPulsingMenuSprite;
 s32 Player_SetNestedItemFlag(void *unused, MenuBuildState *menu);
-s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu);
+MenuHoldCallback Player_UpdatePlayerRespawnDelay;
 #endif

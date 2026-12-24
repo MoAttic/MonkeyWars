@@ -11,8 +11,8 @@ target_compile_options(rw_game PRIVATE -w -Werror=unsequenced -Werror=null-deref
     ${RAGE_ORIGINAL_C_WARNING_FLAGS})
 target_compile_definitions(rw_game PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 # The units that fill the typed handler tables refuse a handler of another family.
-set_source_files_properties("${game_source_dir}/src/DATA/NATIVE/dispatch.c" "${game_source_dir}/src/DATA/NATIVE/game_tables.c"
-    "${game_source_dir}/src/DATA/NATIVE/navigation.c"
+set_source_files_properties("${game_source_dir}/src/DATA/NATIVE/dialogs.c" "${game_source_dir}/src/DATA/NATIVE/dispatch.c"
+    "${game_source_dir}/src/DATA/NATIVE/game_tables.c" "${game_source_dir}/src/DATA/NATIVE/navigation.c"
     PROPERTIES COMPILE_OPTIONS "-Werror=incompatible-function-pointer-types")
 
 # rage_game(<target> <install library>): Windows links statically as a GUI program.

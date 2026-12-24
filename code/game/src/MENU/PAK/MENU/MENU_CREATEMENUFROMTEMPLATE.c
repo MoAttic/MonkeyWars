@@ -9,8 +9,8 @@
 #include "TYPES.H"
 #include "MENU/PAK/MENU_CREATEMENUFROMTEMPLATE.H"
 #include "SYSTEM/LIST.H"
-#include "SYSTEM/LIST.H"
 #include "MENU/PAK/MENU_INITIALIZEMENU.H"
+#include "MENU/PAK/pak_menu_entries.H"
 #include "COMMON/GAME_SESSION.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
 
@@ -100,7 +100,7 @@ s32 Menu_ReturnZeroTemplateHook(void) {
 /* Returns the word at offset 0x1C of the object that offset 0x14 of a record points to. */
 
 s32 Menu_GetInnerMenuLock(MenuBuildState *outer) {
-    return ((MenuBuildDefinition *)(outer->definition))->value;
+    return outer->definition->value;
 }
 
 /* Adjusts a value from controller input and clamps or wraps it between its limits. */
@@ -175,7 +175,7 @@ void *Menu_OpenDialog(void *parent, MenuBuildDefinition *list, intptr_t player, 
     MenuBuildState *first;
 
     for (i = 0; i < list->count; i++) {
-        if (((MenuBuildItem *)(list->items))[i].type == 3) {
+        if (list->items[i].type == 3) {
             size += 1152;
         }
     }
@@ -208,7 +208,7 @@ void *Menu_CreateMenuFromTemplate(MessageList *owner, MenuBuildState *params, Me
     MenuBuildState *first;
 
     for (i = 0; i < list->count; i++) {
-        if (((MenuBuildItem *)(list->items))[i].type == 3) {
+        if (list->items[i].type == 3) {
             size += 1152;
         }
     }
@@ -241,7 +241,7 @@ void *Menu_AllocateMenu(MessageList *owner, MenuBuildState *params, MenuBuildDef
     MenuBuildState *first;
 
     for (i = 0; i < list->count; i++) {
-        if (((MenuBuildItem *)(list->items))[i].type == 3) {
+        if (list->items[i].type == 3) {
             size += 1152;
         }
     }
@@ -261,8 +261,6 @@ void *Menu_AllocateMenu(MessageList *owner, MenuBuildState *params, MenuBuildDef
     return first;
 }
 
-extern s32 Menu_UpdateMenuEntries(MenuBuildState *, MessageList *);
-
 void Menu_UpdateDialogList(MessageList *list) {
     MenuBuildState *node;
     MenuBuildState *next;
@@ -273,9 +271,9 @@ void Menu_UpdateDialogList(MessageList *list) {
         next = (MenuBuildState *)(node->next);
         if (!((node->state == 2) && (list != &g_gameSession.match.messages) && (g_gameSession.match.messages.list.count != 0))) {
             if (Menu_UpdateMenuEntries(node, list) != 0) {
-                MenuBuildDefinition *def = (MenuBuildDefinition *)node->definition;
-                if (def != NULL && def->callback1 != NULL) {
-                    ((void (*)(MenuBuildState *, MessageList *))(def->callback1))(node, list);
+                MenuBuildDefinition *def = node->definition;
+                if (def != NULL && def->close != NULL) {
+                    def->close(node, list);
                 }
                 state = node->input;
                 state->buttons = 0;
@@ -293,9 +291,9 @@ void Menu_DispatchMenuListCallback(MessageList *owner) {
     MenuBuildState *node = (MenuBuildState *)(owner->list.tail);
 
     while (node != 0) {
-        MenuBuildDefinition *def = (MenuBuildDefinition *)node->definition;
-        if (def != NULL && def->callback2 != NULL) {
-            ((void (*)(MenuBuildState *, MessageList *))(def->callback2))(node, owner);
+        MenuBuildDefinition *def = node->definition;
+        if (def != NULL && def->draw != NULL) {
+            def->draw(node, owner);
         }
         node = (MenuBuildState *)(node->prev);
     }

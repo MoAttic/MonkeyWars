@@ -15,55 +15,36 @@ s32 g_menuTintAlpha;
 #include "COMMON/MENU_TEXT.H"
 #include "COMMON/MENU_UI_PROVIDERS.H"
 
-extern void Menu_MeasureMenuText(LayeredText *, TextLayerMetrics *);
-extern void Menu_DrawMenuOptionSprite(MenuOption *option, MenuOptionBox *box, MenuOptionBox *dir, void *fadeState);
-extern void Menu_DrawStyledMenuText(LayeredText *, MenuOptionBox *, MenuOptionBox *, void *, void *, int);
+#include "MENU/PAK/pak_menu_entries.H"
 
-
-/* Measures three text layers, positions their labels, and renders the composite text. */
-void Menu_DrawLayeredMenuText(LayeredText *source, MenuOptionBox *position, MenuOptionBox *bounds, void *flags) {
-    LayeredText current;
-    TextLayerMetrics first, second, third;
-    int center;
-    LayeredText *draw;
-    center = (bounds->left + bounds->right) / 2;
-    current = *source;
-    current.mode = 0;
+/* Measures three text layers, positions their labels, and renders the composite text. The selection of the entry is the
+ * place of the knob along the bar, 0 to 255. */
+void Menu_DrawLayeredMenuText(MenuBuildEntry *entry, CItemInfo *placed, CItemInfo *bounds, MenuBuildState *menu) {
+    MenuBuildEntry current;
+    CItemInfo first = *placed, second = *placed, third = *placed;
+    char **words = (char **)entry->resource;
+    const s32 center = (bounds->left + bounds->right) / 2;
+    current = *entry;
+    current.type = 0;
     Menu_MeasureMenuText(&current, &first);
-    current = *source;
-    current.mode = 1;
-    ((current.text) = (void *)(0));
-#line 72
+    current.type = 1;
+    current.resource = 0;
     Menu_MeasureMenuText(&current, &second);
-    current = *source;
-    current.mode = 1;
-    ((current.text) = (void *)(0));
-#line 76
     Menu_MeasureMenuText(&current, &third);
-    current = *source;
-    ((current.text) = (void *)(0));
-#line 79
-    position->top += first.height;
-    if (source->flags & 1) {
-        position->left = center - (second.width + third.width) / 2;
+    current.type = entry->type;
+    placed->m_Top += first.height;
+    if (entry->flags & 1u) {
+        placed->left = center - (second.width + third.width) / 2;
     }
-    position->left += third.width / 2;
-    Menu_DrawMenuOptionSprite(&current, position, bounds, flags);
-#line 85
-    current = *source;
-    ((current.text) = (void *)(0));
-#line 87
-    position->left += (source->spacing * second.width) / 256 - third.width / 2;
-    position->top += second.height / 2 - third.height / 2;
-    Menu_DrawMenuOptionSprite(&current, position, bounds, flags);
-#line 90
-    current = *source;
-    if (source->flags & 1) {
-        position->left = center - first.width / 2;
+    placed->left += third.width / 2;
+    Menu_DrawMenuOptionSprite(&current, placed, bounds, menu);
+    placed->left += (entry->selection * second.width) / 256 - third.width / 2;
+    placed->m_Top += second.height / 2 - third.height / 2;
+    Menu_DrawMenuOptionSprite(&current, placed, bounds, menu);
+    if (entry->flags & 1u) {
+        placed->left = center - first.width / 2;
     }
-    draw = &current;
-    Menu_DrawStyledMenuText(draw, position, bounds, flags, ((void *)(RW_LOCALIZED_TEXT(((char *)(*((void **)(draw->text)))), draw->text, draw->text, g_languageIndex))), 0);
-#line 96
+    Menu_DrawStyledMenuText(entry, placed, bounds, menu, RW_LOCALIZED_TEXT(words[0], words, words, g_languageIndex), 0);
 }
 
 #include "COMMON/WORLD.H"
@@ -115,8 +96,9 @@ static inline PreviewWidget *pakLoadModel(MenuBuildEntry *entry, s32 id, s32 var
     owner->size = owner->model.size;
     return &owner->model;
 }
-/* Draws a menu entrys 3D preview model: scales it to the menu screen, loads and places the model once,n GAPS-TRIAGE.md HANDOFF.md PLAN-100.md STATUS.md TOOL-GAPS.md TOOLING-INTERIM-HANDOFF.md TYPES-PLAN.md __pycache__ archive attic attic-local backups batch-run-2.log batch-run-3.log batch-run-4.log batch-run-5.log batch-run-6.log batch1-run.log batch_cycle.sh check-batch1.log cmp cmp_acluster-34.out cmp_acluster-5C.out cmp_acluster-60.out cmp_acluster-A8.out cmp_acluster-c494-v2.out cmp_acluster-c494-v3.out cmp_acluster-c494.out cmp_acluster-d1342.out cmp_acluster-da5c2.out cmp_ceb0_reconcile.err cmp_ceb0_reconcile.json cmp_ceb0_reconcile2.out corpus cycle2.log cycle3.log cycle6.log dashboard exp gate gen_data_candidates.py gh-cred.sh gh-out gh-work ghidra-proj ghidra_12.1.4_PUBLIC_20260921.zip ghscripts handoff-archive-2026-10-12-0315.md handoff-archive-2026-10-12-1015.md handoff-archive-2026-10-12-1240.md handoff-archive-2026-10-12-1415.md handoff-archive-2026-10-12-1735.md handoff-archive-2026-10-12-1850.md handoff-archive-2026-10-12-2155.md harvest-ledger.tsv harvest_loop.py landings.tsv lanes logs makecheck-0013.log makecheck-gate2.log next.json night.log night.sh noc-free.json orch parked.txt plan_gen.py queue ref snapshots span_map.py state structs sub_acluster-D134.out sub_acluster-c494.out sub_acluster-c494b.out sub_acluster-c494c.out sub_acluster1.out t_1FD8.s t_8020.s types-census view-debt.txt work pulses the global opacity, picks the selected or idle update for the cursors row, then draws it. */
-void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, void *unused, MenuBuildState *context) {
+/* Draws the 3D preview model of a menu entry: scales it to the menu screen, loads and places the model once, pulses the
+ * global opacity, picks the selected or idle draw for the row of the cursor, then draws it. */
+void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, CItemInfo *unusedBounds, MenuBuildState *context) {
     CVector3 zero;
     CVector3 offset;
     CVector3 placed;
@@ -238,7 +220,7 @@ static inline void initializeMenuEntry(MenuBuildEntry *entry, MenuBuildItem *def
 /* Builds a menu in MENU's block from DEFINITION: copies the header, builds one entry per item with
    the private blocks packed after the entry array, stores the arguments, resets the eight highlight
    vertices of both banks from the default corner table, clears the input words, runs the definition's setup
-   callback and then the setup callback of every entry whose item asks for one (flag 0x4000000). */
+   callback and then the confirm callback of every entry whose item asks for one (flag 0x4000000). */
 void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefinition *definition, intptr_t value18, intptr_t value1C, struct ControllerProfile *input, intptr_t value24, MessageList *owner) {
     u8 *extra;
     MenuBuildEntry *entry;
@@ -289,12 +271,12 @@ void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefin
     input->history[1] = 0;
     Menu_StopMenuPulse(menu);
     Menu_StartMenuPulse(menu);
-    if (((void (*)(MenuBuildState *, MessageList *))(definition->initialize)) != 0) ((void (*)(MenuBuildState *, MessageList *))(definition->initialize))(menu, owner);
+    if (definition->initialize != NULL) definition->initialize(menu, owner);
     i = menu->count;
     entry = ((MenuBuildEntry *)(menu->entries));
     while (--i != -1) {
-        if (((MenuBuildItem *)(entry->definition))->flags & 0x4000000) {
-            if (((uintptr_t)(((MenuBuildItem *)(entry->definition))->initialize)) != 0) ((void (*)(MenuBuildEntry *, MenuBuildState *, MessageList *))(((MenuBuildItem *)(entry->definition))->initialize))(entry, menu, owner);
+        if (entry->definition->flags & 0x4000000u) {
+            if (entry->definition->confirm != NULL) (void)entry->definition->confirm(entry, menu, owner);
         }
         entry++;
     }

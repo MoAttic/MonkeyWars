@@ -88,8 +88,6 @@ extern int __osPiDevMgr;
 
 extern char g_hudScoreMoverScript;
 
-extern char g_playerRespawnCountDialog_de;
-
 extern s32 g_frontendWidgetStateChanged;
 
 extern char g_pakOperationFiveStateThreeLabel[];
@@ -1012,8 +1010,6 @@ extern const f64 g_audioFrexpZero;
 
 extern WidgetEventHandler g_frameAnimationEventHandlers;
 
-extern char g_playerDeathDialogSlotFourth;
-
 extern void Playerai_UpdateStoredRunEndPlayer(void);
 
 extern struct
@@ -1390,8 +1386,6 @@ extern char g_pakSingleSaveBlockName[];
 
 extern char g_SelectPromptTextGroupFourCase11Text[];
 
-extern char g_playerDeathDialogSlotFirst;
-
 extern float g_sinePositiveRoundingBias;
 
 extern int g_spawnActorDispatchTable;
@@ -1478,8 +1472,6 @@ extern float g_regionUpQuaternionConstants[];
 extern char g_primaryRenderMicrocodeData;
 
 extern s32 g_pakAlternateOptionEnabled;
-
-extern char g_playerDeathDialogSlotSecond;
 
 extern void *g_matchResult5004TextDe;
 
@@ -1926,8 +1918,6 @@ extern int g_frontendModeOneState;
 
 extern char g_playerFlag82OnText[];
 
-extern char g_playerRespawnDialog;
-
 extern s16 DEBUG_LINK_TRANSFER_REGISTER;
 
 extern void *g_matchResult5034TextEuX[];
@@ -1994,8 +1984,6 @@ extern s32 g_artsendTextureSelectionIndex;
 extern void *g_collisionProbeActorTwo;
 
 extern char g_compressedSequencePlayerAssertText[];
-
-extern char g_playerDeathDialogSlotThird;
 
 extern char g_frontendVideoModeRenderConfigsFirstPad0;
 

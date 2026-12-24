@@ -7,6 +7,8 @@
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/GAMEPLAY_MOVEMENT.H"
 #include "ENGINE/SCENE_MODEL_RECORD.H"
+#include "MENU/BUILD/DIALOGS.H"
+#include "MENU/PAK/MENU_CREATEMENUFROMTEMPLATE.H"
 #include "TYPES.H"
 
 /* Handles a player's death: stops the body's motion at 0x1C to 0x24 and runs Player_ReleaseObjectHandles_PlayeraiResetplayerafterdeath; in a
@@ -25,15 +27,7 @@
 
 
 
-extern char g_playerRespawnCountDialog_de;
-extern char g_playerRespawnDialog;
-extern char g_playerDeathDialogSlotFirst;
-extern char g_playerDeathDialogSlotSecond;
-extern char g_playerDeathDialogSlotThird;
-extern char g_playerDeathDialogSlotFourth;
-
 extern void Player_ReleaseObjectHandles(void *);
-extern void Menu_OpenDialog(char *, char *, intptr_t, intptr_t, intptr_t);
 extern SharedPlayer *Playerai_GetPlayerByIndex(char *, s32);
 extern void Player_PlacePlayerForRound(SharedPlayer *);
 

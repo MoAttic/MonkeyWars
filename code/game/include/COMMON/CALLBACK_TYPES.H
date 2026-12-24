@@ -5,10 +5,14 @@
  * parameter of its family, also the ones it has no use for, so each call matches the function it reaches. */
 struct ActorRenderSettings;
 struct CDamageInfo_t;
+struct CItemInfo_t;
 struct Dest;
 struct GameplayCamera;
 struct GameSession;
 struct LevelActor;
+struct MenuBuildEntry;
+struct MenuBuildState;
+struct MessageList;
 struct ResourceLoadRequest;
 struct SharedPlayer;
 struct Shared_PoseContext;
@@ -35,6 +39,15 @@ typedef void CameraModeCallback(struct GameplayCamera *camera);
 typedef void CacheDecodeCallback(uintptr_t argument, struct ResourceLoadRequest *request);
 typedef int RecordCompareCallback(void *left, void *right);
 typedef void RecordSwapCallback(void *left, void *right);
+/* A menu calls these through its definition: setup, close and draw, and the check that asks an open menu to close. */
+typedef void MenuListCallback(struct MenuBuildState *menu, struct MessageList *list);
+typedef int MenuHoldCallback(struct MenuBuildState *menu, struct MessageList *list);
+/* A menu calls these through each item. The draw takes the measured place of the entry and the bounds of the whole menu.
+ * The confirm tells whether the menu closes. */
+typedef void MenuEntryDrawCallback(struct MenuBuildEntry *entry, struct CItemInfo_t *placed, struct CItemInfo_t *bounds,
+                                   struct MenuBuildState *menu);
+typedef void MenuEntryUpdateCallback(struct MenuBuildEntry *entry, struct MenuBuildState *menu, struct MessageList *list);
+typedef int MenuEntryConfirmCallback(struct MenuBuildEntry *entry, struct MenuBuildState *menu, struct MessageList *list);
 
 /* What an actor kind runs when its record is built and when the placed actor starts. */
 struct ActorKindOperations {

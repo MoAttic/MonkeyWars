@@ -4,25 +4,6 @@
 #define MENU_OPTION_AND_TEXT_LAYER_VIEWS_H
 #include <stddef.h>
 #include "TYPES.H"
-typedef struct MenuOption {
-    u8 unobserved0[8];
-    s32 flags;
-    u8 unobservedC[8];
-    s32 resource;
-} MenuOption;
-typedef struct MenuOptionFade {
-    u8 unobserved0[48];
-    f32 fade;
-    f32 alpha;
-    s32 reservedWord;
-    s32 highlighted;
-} MenuOptionFade;
-struct TextLayerMetrics {
-    int entryIndex;
-    int width;
-    int height;
-    int rest[7];
-};
 struct TextBoundsFont {
     s32 kind;
     f32 width;

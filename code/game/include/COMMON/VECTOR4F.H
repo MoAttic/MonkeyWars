@@ -133,6 +133,8 @@ struct SharedPlayer {
     f32 modelDistance;
     void *effectModel;
     CVector3 effectPosition;
+    /* The mount a player rides and its kind. The cartridge reads both and stores only a zero mount, so they keep the zero of
+     * the cleared player array. */
     LevelActor *mount;
     s32 mountKind;
     struct Triple mountOffset;

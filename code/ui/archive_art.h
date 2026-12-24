@@ -16,6 +16,12 @@
 #define UI_ART_GLASS_LEFT "0009"
 #define UI_ART_SCANLINE "0187"
 
+/* The steel band of the Controller Pak page in its two halves, and the glow on the edges of the box in its middle. */
+#define UI_ART_BAND_RIGHT "0004"
+#define UI_ART_BAND_LEFT "0005"
+#define UI_ART_BAND_GLOW_RIGHT "0015"
+#define UI_ART_BAND_GLOW_LEFT "0016"
+
 /* The racks beside the bays, six slots each, and the plates that cover the slots of an unused rack, top to bottom. */
 #define UI_ART_RACK_RIGHT_UPPER "0011"
 #define UI_ART_RACK_LEFT_UPPER "0012"

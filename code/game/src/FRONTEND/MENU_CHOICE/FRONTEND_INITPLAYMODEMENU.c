@@ -377,6 +377,19 @@ int Frontend_ModeFadeLanded(int target) {
     return g_gameSession.mode == target && g_gameSession.phase == 1;
 }
 
+/* Tells whether the first profile has finished a one player trial, which a new game would clear. */
+int Frontend_HasPlayedLevels(void) {
+    const unsigned char *played = ProfileStorage() + 0x7e;
+    int i;
+
+    for (i = 0; i < 5; i++) {
+        if (played[i] != 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* Clears the five played level flags of the first profile, as the Reset row of the paired choices does. */
 void Frontend_ResetPlayedLevels(void) {
     memset((char *)(ProfileStorage() + 0x7e), 0, 5);

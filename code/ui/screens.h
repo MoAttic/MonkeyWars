@@ -74,7 +74,7 @@ static inline const MwuiScreen *screen_find(int owner)
         {6, "Volume options", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {7, "Character select", BACKDROP_ROCK, PAUSE_NONE, NEEDS_WIDE_RIGHT_BAR, CT, 0},
         {8, "Equipment and weapon select", BACKDROP_ROCK, PAUSE_NONE, NEEDS_WIDE_RIGHT_BAR, CT, 0},
-        {9, "Scrolling choice", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
+        {9, "New game or continue", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {10, "Trial catalog", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {11, "Compact options", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_OVERLAY_CHILDREN, MWUI_CN, 0},
         {12, "Alternate player setup", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},

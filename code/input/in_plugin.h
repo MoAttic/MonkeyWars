@@ -97,6 +97,23 @@ enum { IN_POINTER_QUEUE = 64 };
  */
 size_t IN_DrainPointerEvents(MoTechPointerEvent *out, size_t capacity);
 
+/** What a key types into a text entry. */
+typedef enum IN_TypedKey { IN_TYPED_CHAR, IN_TYPED_BACKSPACE, IN_TYPED_CONFIRM, IN_TYPED_CANCEL } IN_TypedKey;
+
+/**
+ * Takes a key a player pressed while a text entry may be up.
+ * @param key What the key types.
+ * @param ch The character of the pressed key in the player's keyboard layout for IN_TYPED_CHAR, else 0.
+ * @return True when the entry took the key. A taken key reaches no bind.
+ */
+typedef bool (*IN_TypingFn)(IN_TypedKey key, int ch);
+
+/**
+ * Sets who takes typed keys. Each key press is offered before it reaches its binds, unless the console is open.
+ * @param take The taker, or nullptr for none.
+ */
+void IN_TypingSet(IN_TypingFn take);
+
 /**
  * Clears all latched menu edges, pointer flags, queued pointer events and any-button flags (e.g. when console opens or
  * menus close).

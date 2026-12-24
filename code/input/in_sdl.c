@@ -275,6 +275,36 @@ static MoTechConsole *console(void)
     return engine ? motech_engine_console(engine) : nullptr;
 }
 
+static IN_TypingFn typing;
+
+void IN_TypingSet(IN_TypingFn take)
+{
+    typing = take;
+}
+
+/**
+ * Offers a key press to the text entry. The console comes first: while it is open no entry is typed into.
+ * @param event A key press.
+ * @return True when the entry took the key.
+ */
+static bool typed(const SDL_KeyboardEvent *event)
+{
+    MoTechConsole *c = console();
+    if (!typing || (c && motech_console_is_open(c)))
+        return false;
+    switch (event->scancode) {
+    case SDL_SCANCODE_RETURN:
+    case SDL_SCANCODE_KP_ENTER:
+        return typing(IN_TYPED_CONFIRM, 0);
+    case SDL_SCANCODE_BACKSPACE:
+        return typing(IN_TYPED_BACKSPACE, 0);
+    case SDL_SCANCODE_ESCAPE:
+        return typing(IN_TYPED_CANCEL, 0);
+    default:
+        return event->key > 0 && event->key < 128 && typing(IN_TYPED_CHAR, (int)event->key);
+    }
+}
+
 /**
  * Translates one SDL event and queues the input events it makes.
  * @param event The event as SDL delivered it.
@@ -290,6 +320,8 @@ void IN_SdlEvent(const SDL_Event *event)
             return;
         if (event->key.down)
             IN_SeatInputKeyboard(0); /* any key, bound or not, is the keyboard speaking */
+        if (event->key.down && typed(&event->key))
+            return;
         const uint32_t code = IN_KeymapKeyCode((int)event->key.scancode);
         if (code)
             emit_button(MOTECH_DEVICE_KEYBOARD, code, event->key.down);

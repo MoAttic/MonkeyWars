@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
@@ -25,6 +26,7 @@
 #include "in_test_support.h"
 #include "ui/mwui_menu.h"
 #include "ui/screens/pak_pages.h"
+#include "ui/screens/title_state.h"
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_screen.h"
 
@@ -221,6 +223,8 @@ static int every_page_builds(void)
         int focusable = 0;
         for (int i = 0; i < count; ++i) {
             const MwuiNode *node = boxes[i].node;
+            if (node->kind == MWUI_IMAGE)
+                continue; /* the key of a picture is its archive record, not words */
             TEST_CHECK(!node->text_key || Pak_PageText(nullptr, node->text_key));
             TEST_CHECK(!node->value_key || Pak_PageText(nullptr, node->value_key));
             /* Only the name entry keeps a "title" key: no page carries an invented header. */
@@ -260,6 +264,26 @@ static int click(int id)
     }
     TEST_CHECK(!"the row is not on the page");
     return MOTECH_ERR_NOT_FOUND;
+}
+
+/**
+ * Reads the message as the lines of the result page put together again.
+ * @return The words.
+ */
+static const char *message_shown(void)
+{
+    static char text[128];
+    const char *const lines[] = {"pak.line.0", "pak.line.1", "pak.line.2", "pak.line.3", "pak.line.4"};
+    text[0] = 0;
+    for (size_t i = 0; i < sizeof lines / sizeof lines[0]; ++i) {
+        const char *line = Pak_PageText(nullptr, lines[i]);
+        TEST_CHECK(line && strlen(line) <= 16);
+        if (line[0] == 0)
+            break;
+        const size_t used = strlen(text);
+        (void)snprintf(text + used, sizeof text - used, "%s%s", used ? " " : "", line);
+    }
+    return text;
 }
 
 /**
@@ -338,8 +362,8 @@ static void trials_continue_to_character_select(void)
 }
 
 /**
- * A one player trial loads the player chosen on the profile list into the first seat with everything the card holds, and goes
- * on to character select. An empty profile still opens the name entry, a card pulled in between is reported, and outside a
+ * A one player trial loads the player chosen on the profile list into the first seat with everything the card holds, and asks
+ * for a new game or to continue. An empty profile still opens the name entry, a card pulled in between is reported, and outside a
  * trial the list still edits names.
  */
 static void trials_load_a_saved_player(void)
@@ -374,13 +398,12 @@ static void trials_load_a_saved_player(void)
     TEST_CHECK(click(PAK_ID_PROFILE + 2) == MOTECH_OK && state->page == PAK_PAGE_NAME && selections == 0);
     TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && state->page == PAK_PAGE_PROFILES);
 
-    /* A refused character select leaves the profile list up. */
-    selection_status = MOTECH_ERR_NOT_FOUND;
-    TEST_CHECK(click(PAK_ID_PROFILE + 1) == MOTECH_ERR_NOT_FOUND && selections == 1 && state->page == PAK_PAGE_PROFILES);
+    /* The new game page is not registered yet, so it refuses and the profile list stays up. */
+    TEST_CHECK(click(PAK_ID_PROFILE + 1) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_PROFILES);
     TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) == PAK_OWNER_PAGES && state->trials);
-    selection_status = MOTECH_OK;
-    TEST_CHECK(click(PAK_ID_PROFILE + 1) == MOTECH_OK && selections == 2 && !state->trials);
-    TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) != PAK_OWNER_PAGES);
+    UI_ScreensTitle();
+    TEST_CHECK(click(PAK_ID_PROFILE + 1) == MOTECH_OK && selections == 0 && !state->trials);
+    TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_NEW_GAME && UI_ScreenClose(TITLE_OWNER_NEW_GAME) == MOTECH_OK);
     TEST_CHECK(!memcmp(player->name, "BETA", 5) && player->owner == 1 && player->player == 1 && player->fresh == 0);
     TEST_CHECK(player->levelFlags[0][0] == 5 && player->progress == 1234 && player->wins == 7);
 
@@ -390,8 +413,8 @@ static void trials_load_a_saved_player(void)
     TEST_CHECK(click(PAK_ID_SLOT + 1) == MOTECH_OK && state->page == PAK_PAGE_PROFILES);
     set_card(1, "");
     (void)IN_PakReload(1);
-    TEST_CHECK(click(PAK_ID_PROFILE) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_RESULT && selections == 2);
-    snprintf(text, sizeof text, "%s", Pak_PageText(nullptr, "pak.message"));
+    TEST_CHECK(click(PAK_ID_PROFILE) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_RESULT && selections == 0);
+    (void)snprintf(text, sizeof text, "%s", message_shown());
     TEST_CHECK(!strcmp(text, "THE PLAYER COULD NOT BE LOADED") && !memcmp(player->name, "BETA", 5));
     TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_SLOTS);
     TEST_CHECK(click(PAK_ID_BACK) == MOTECH_OK && state->finished);
@@ -529,7 +552,9 @@ static void import_player_outcomes(void)
 
     /* The seat shows No Players Detected over a stack of Create Player and Import Player, with no pak file name. */
     TEST_CHECK(click(PAK_ID_SLOT + 3) == MOTECH_OK && state->page == PAK_PAGE_NOPLAYERS);
-    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.noplayers"), "NO PLAYERS DETECTED"));
+    TEST_CHECK(!strcasecmp(Pak_PageText(nullptr, "pak.none.0"), "NO RAGE WARS"));
+    TEST_CHECK(!strcasecmp(Pak_PageText(nullptr, "pak.none.1"), "PLAYERS"));
+    TEST_CHECK(!strcasecmp(Pak_PageText(nullptr, "pak.none.2"), "DETECTED."));
     TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.create"), "CREATE PLAYER"));
     TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.import"), "IMPORT PLAYER"));
 
@@ -540,14 +565,14 @@ static void import_player_outcomes(void)
     /* A file that is not a Controller Pak says ERROR UNRECOGNIZED and the seat stays empty. */
     picked_file = "junk.mpk";
     TEST_CHECK(click(PAK_ID_IMPORT) == MOTECH_OK && state->page == PAK_PAGE_RESULT);
-    snprintf(text, sizeof text, "%s", Pak_PageText(nullptr, "pak.message"));
+    (void)snprintf(text, sizeof text, "%s", message_shown());
     TEST_CHECK(!strcmp(text, "ERROR UNRECOGNIZED") && !IN_PakPresent(3));
     TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_NOPLAYERS);
 
     /* A valid pak with zero players says NO PLAYERS FOUND. */
     picked_file = "empty.mpk";
     TEST_CHECK(click(PAK_ID_IMPORT) == MOTECH_OK && state->page == PAK_PAGE_RESULT && IN_PakPresent(3));
-    snprintf(text, sizeof text, "%s", Pak_PageText(nullptr, "pak.message"));
+    (void)snprintf(text, sizeof text, "%s", message_shown());
     TEST_CHECK(!strcmp(text, "NO PLAYERS FOUND") && state->players == 0);
     TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_NOPLAYERS);
 
@@ -607,7 +632,7 @@ static void four_slots_are_independent(void)
     /* The slot with no pak refuses Create Player and says so. */
     TEST_CHECK(click(PAK_ID_SLOT + 2) == MOTECH_OK && state->page == PAK_PAGE_NOPLAYERS && !state->present);
     TEST_CHECK(click(PAK_ID_CREATE) == MOTECH_ERR_NOT_FOUND && state->page == PAK_PAGE_RESULT);
-    snprintf(text, sizeof text, "%s", Pak_PageText(nullptr, "pak.message"));
+    (void)snprintf(text, sizeof text, "%s", message_shown());
     TEST_CHECK(!strcmp(text, "NO CONTROLLER PAK IN THIS SLOT"));
     TEST_CHECK(click(PAK_ID_OK) == MOTECH_OK && state->page == PAK_PAGE_NOPLAYERS);
     /* Slot 3 gets its own player too, and slot 1 keeps the one it made. */
@@ -620,6 +645,117 @@ static void four_slots_are_independent(void)
 }
 
 /**
+ * Tests whether a tree holds a node with a text key.
+ * @param node The tree.
+ * @param key The key.
+ * @return True when it does.
+ */
+static bool has_key(const MwuiNode *node, const char *key)
+{
+    if (node->text_key && !strcmp(node->text_key, key))
+        return true;
+    for (int i = 0; i < node->child_count; ++i)
+        if (has_key(&node->children[i], key))
+            return true;
+    return false;
+}
+
+/**
+ * Every message of the model breaks into short lines at its spaces and loses no word.
+ */
+static void messages_break_into_lines(void)
+{
+    static const char *const messages[] = {"ERROR UNRECOGNIZED", "NO PLAYERS FOUND", "THE CARD HAS NO ROOM FOR A PLAYER",
+                                           "THE CONTROLLER PAK COULD NOT BE READ", "THE PLAYER COULD NOT BE LOADED",
+                                           "THE PLAYER COULD NOT BE CREATED", "THE PLAYERS OF THIS CARD CANNOT BE READ",
+                                           "THE NAME COULD NOT BE SAVED TO THE CARD", "NO CONTROLLER PAK IN THIS SLOT",
+                                           "A NAME NEEDS AT LEAST ONE LETTER"};
+    PakState *state = Pak_State();
+    Pak_Begin();
+    state->page = PAK_PAGE_RESULT;
+    for (size_t i = 0; i < sizeof messages / sizeof messages[0]; ++i) {
+        int focus = 0;
+        (void)snprintf(state->message, sizeof state->message, "%s", messages[i]);
+        TEST_CHECK(Pak_PageBuild(nullptr, &focus) && focus == PAK_ID_OK && !strcmp(message_shown(), messages[i]));
+    }
+}
+
+/**
+ * Finds the box of a node with an id, or of a picture with a key.
+ * @param boxes The solved boxes.
+ * @param count How many there are.
+ * @param id The id, 0 to look for the key.
+ * @param key The key.
+ * @return The box.
+ */
+static const MwuiBox *box_of(const MwuiBox *boxes, int count, int id, const char *key)
+{
+    for (int i = 0; i < count; ++i) {
+        const MwuiNode *node = boxes[i].node;
+        if (id ? node->id == id && boxes[i].focusable : node->text_key && !strcmp(node->text_key, key))
+            return &boxes[i];
+    }
+    TEST_CHECK(!"the box is on the page");
+    return nullptr;
+}
+
+/**
+ * The pages wear the steel band of the cartridge with each player in its own quarter, the band reaches both sides of a wide
+ * window, and the cursor runs from the first player to the last row.
+ */
+static void pages_wear_the_steel_band(void)
+{
+    static MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    int focus = 0;
+    Pak_BeginTrials();
+    const MwuiNode *root = Pak_PageBuild(nullptr, &focus);
+    const int count = mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1920, 1080}, 4.0f, boxes, UI_SCENE_MAX_BOXES);
+    TEST_CHECK(count > 0 && focus == PAK_ID_SLOT);
+    const MwuiRect band = box_of(boxes, count, 0, "0005")->rect;
+    float left = 1920, right = 0;
+    for (int i = 0; i < count; ++i) {
+        const char *key = boxes[i].node->text_key;
+        if (!key || (strcmp(key, "0004") != 0 && strcmp(key, "0005") != 0))
+            continue;
+        left = boxes[i].rect.x0 < left ? boxes[i].rect.x0 : left;
+        right = boxes[i].rect.x1 > right ? boxes[i].rect.x1 : right;
+        TEST_CHECK(boxes[i].rect.y0 == band.y0 && boxes[i].rect.y1 == band.y1);
+    }
+    TEST_CHECK(left <= 0 && right >= 1920);
+    for (int slot = 0; slot < PAK_SLOTS; ++slot) {
+        const MwuiRect row = box_of(boxes, count, PAK_ID_SLOT + slot, nullptr)->rect;
+        TEST_CHECK((slot % 2 == 0) == (row.x1 < 960) && (slot < 2) == (row.y1 < 540));
+    }
+    static const int order[] = {PAK_ID_SLOT, PAK_ID_SLOT + 1, PAK_ID_SLOT + 2, PAK_ID_SLOT + 3, PAK_ID_CONTINUE, PAK_ID_BACK};
+    for (size_t i = 0; i + 1 < sizeof order / sizeof order[0]; ++i) {
+        TEST_CHECK(mwui_focus_step(boxes, count, order[i], MWUI_DIR_DOWN) == order[i + 1]);
+        TEST_CHECK(mwui_focus_step(boxes, count, order[i + 1], MWUI_DIR_UP) == order[i]);
+    }
+    TEST_CHECK(mwui_focus_step(boxes, count, PAK_ID_SLOT + 2, MWUI_DIR_RIGHT) == PAK_ID_SLOT + 3);
+}
+
+/**
+ * The profile list has a tick box for each profile, and the box of the loaded player alone is ticked while its card holds it.
+ */
+static void loaded_player_is_ticked(void)
+{
+    PakState *state = Pak_State();
+    Pak_Begin();
+    state->slot = 2;
+    (void)snprintf(state->profile_names[1], sizeof state->profile_names[1], "BETA");
+    TEST_CHECK(!Pak_Ticked(0) && !Pak_Ticked(1) && !Pak_Ticked(2));
+    Pak_Tick(1);
+    TEST_CHECK(!Pak_Ticked(0) && Pak_Ticked(1) && !Pak_Ticked(2));
+    TEST_CHECK(!strcasecmp(Pak_PageText(nullptr, "pak.profile.0"), "<EMPTY>"));
+    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.profile.1"), "BETA"));
+    state->slot = 3;
+    TEST_CHECK(!Pak_Ticked(1));
+    state->slot = 2;
+    (void)snprintf(state->profile_names[1], sizeof state->profile_names[1], "GAMMA");
+    TEST_CHECK(!Pak_Ticked(1));
+}
+
+/**
  * The result page shows the keycap of the input Player 1 confirms with, read again at every draw: a keyboard rebind and a
  * pad of another family each change the line with no rebuild.
  */
@@ -629,9 +765,10 @@ static void result_page_names_the_confirm_input(void)
     TEST_CHECK(motech_engine_register_plugin(InTest_Engine(), &info) == MOTECH_OK && IN_Config() != nullptr);
     PakState *state = Pak_State();
     state->page = PAK_PAGE_RESULT;
+    (void)snprintf(state->message, sizeof state->message, "NO PLAYERS FOUND");
     int focus = 0;
     const MwuiNode *root = Pak_PageBuild(nullptr, &focus);
-    TEST_CHECK(root && root->child_count == 3 && !strcmp(root->children[1].text_key, "pak.prompt"));
+    TEST_CHECK(root && has_key(root, "pak.prompt") && has_key(root, "pak.line.0"));
     motech_config_unbind_all(IN_Config());
     TEST_CHECK(IN_KeymapAssignMenu(IN_Config(), "f5", IN_MENU_CONFIRM) == MOTECH_OK);
     TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.prompt"),
@@ -675,6 +812,9 @@ int main(void)
     created_player_is_a_new_player();
     import_player_outcomes();
     four_slots_are_independent();
+    messages_break_into_lines();
+    pages_wear_the_steel_band();
+    loaded_player_is_ticked();
     result_page_names_the_confirm_input();
     IN_Shutdown();
     InTest_Destroy();

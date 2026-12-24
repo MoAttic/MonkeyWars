@@ -29,7 +29,16 @@ enum {
 static const uint8_t players_title[9] = {0x2B, 0x1A, 0x20, 0x1E, 0x0F, 0x30, 0x1A, 0x2B, 0x2C};
 static const char name_letters[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
+/** The player the game has loaded, kept over the visits to the pages. */
+typedef struct PakTick {
+    bool set;
+    int slot;
+    int profile;
+    char name[PAK_NAME_BYTES];
+} PakTick;
+
 static PakState state;
+static PakTick ticked;
 static PakImportFn import_fn;
 
 /**
@@ -400,6 +409,27 @@ int Pak_ProfileRead(int profile, uint8_t record[IN_PAKFMT_PROFILE_BYTES])
 }
 
 /**
+ * Ticks the player of the card now shown that the game has loaded.
+ * @param profile Zero based profile.
+ */
+void Pak_Tick(int profile)
+{
+    ticked = (PakTick){.set = true, .slot = state.slot, .profile = profile};
+    (void)snprintf(ticked.name, sizeof ticked.name, "%s", state.profile_names[profile]);
+}
+
+/**
+ * Tells whether a profile of the card now shown is the player the game has loaded.
+ * @param profile Zero based profile.
+ * @return True while the card of the slot it came from still holds that player under the same name.
+ */
+bool Pak_Ticked(int profile)
+{
+    return ticked.set && ticked.slot == state.slot && ticked.profile == profile &&
+           strcmp(ticked.name, state.profile_names[profile]) == 0;
+}
+
+/**
  * Writes a player back to the profile of the card it was loaded from and saves the card file.
  * @param slot Zero based slot of the card.
  * @param profile Zero based profile.
@@ -584,7 +614,7 @@ int Pak_Act(int id, int delta)
     } else if (id >= PAK_ID_PROFILE && id < PAK_ID_PROFILE + PAK_PROFILES) {
         state.profile = id - PAK_ID_PROFILE;
         if (!state.profile_ok) {
-            result(PAK_PAGE_PROFILES, "THIS CARD HAS NO READABLE PLAYER NOTE");
+            result(PAK_PAGE_PROFILES, "THE PLAYERS OF THIS CARD CANNOT BE READ");
             next = PAK_PAGE_RESULT;
             status = MOTECH_ERR_NOT_FOUND;
         } else {

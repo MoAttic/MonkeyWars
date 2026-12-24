@@ -404,6 +404,84 @@ static void script_pad_goes_through_the_map(void)
     TEST_CHECK(IN_ScriptPad(4, 0, 0, 0) == MOTECH_ERR_INVALID && IN_ScriptPad(0, 0, 81, 0) == MOTECH_ERR_INVALID);
 }
 
+static IN_TypedKey typed_key;
+static int typed_char, typed_count;
+static bool typed_up;
+
+/**
+ * Stands in for the name page: takes every key while it is up.
+ * @param key What the key types.
+ * @param ch Its character.
+ * @return True while the page is up.
+ */
+static bool take_typed(IN_TypedKey key, int ch)
+{
+    typed_key = key;
+    typed_char = ch;
+    typed_count += typed_up;
+    return typed_up;
+}
+
+/**
+ * Presses and lets go of a key that types a character.
+ * @param scancode The key.
+ * @param character What it types in the player's layout.
+ */
+static void type_key(int scancode, int character)
+{
+    SDL_Event event = {.key = {.type = SDL_EVENT_KEY_DOWN, .scancode = (SDL_Scancode)scancode, .key = (SDL_Keycode)character, .down = true}};
+    IN_SdlEvent(&event);
+    event.key.type = SDL_EVENT_KEY_UP;
+    event.key.down = false;
+    IN_SdlEvent(&event);
+}
+
+/**
+ * While a text entry is up each key goes to it and to no bind. With no entry, or with the console over it, the binds have the
+ * keys. TAB presses the options action of a console page, and the wheel counts a notch.
+ */
+static void typed_keys_reach_the_entry(void)
+{
+    IN_TypingSet(take_typed);
+    typed_up = true;
+    IN_ClearMenuInputs();
+    type_key(SDL_SCANCODE_W, 'w');
+    TEST_CHECK(typed_count == 1 && typed_key == IN_TYPED_CHAR && typed_char == 'w');
+    type_key(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    TEST_CHECK(typed_count == 2 && typed_key == IN_TYPED_CONFIRM);
+    type_key(SDL_SCANCODE_BACKSPACE, SDLK_BACKSPACE);
+    TEST_CHECK(typed_count == 3 && typed_key == IN_TYPED_BACKSPACE);
+    type_key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+    TEST_CHECK(typed_count == 4 && typed_key == IN_TYPED_CANCEL);
+    (void)InTest_Frame();
+    TEST_CHECK(IN_ConsumeMenuEdges(0) == 0u);
+
+    typed_up = false;
+    type_key(SDL_SCANCODE_W, 'w');
+    (void)InTest_Frame();
+    TEST_CHECK(typed_count == 4 && IN_ConsumeMenuEdges(0) == (1u << (unsigned)IN_MENU_UP));
+    type_key(SDL_SCANCODE_TAB, SDLK_TAB);
+    (void)InTest_Frame();
+    TEST_CHECK(IN_ConsumeMenuEdges(0) == (1u << (unsigned)IN_MENU_OPTIONS));
+
+    typed_up = true;
+    motech_console_set_open(motech_engine_console(InTest_Engine()), true);
+    type_key(SDL_SCANCODE_W, 'w');
+    TEST_CHECK(typed_count == 4);
+    motech_console_set_open(motech_engine_console(InTest_Engine()), false);
+    (void)InTest_Frame();
+    IN_TypingSet(nullptr);
+    IN_ClearMenuInputs();
+
+    const SDL_Event wheel = {.wheel = {.type = SDL_EVENT_MOUSE_WHEEL, .y = -1.0f}};
+    IN_SdlEvent(&wheel);
+    (void)InTest_Frame();
+    TEST_CHECK(IN_WheelNotches() == -1);
+    (void)InTest_Frame();
+    TEST_CHECK(IN_WheelNotches() == 0);
+    IN_PadClearPending();
+}
+
 /**
  * Rumble refuses what it cannot do and says why.
  */
@@ -433,6 +511,7 @@ int main(void)
     console_open_clears_pad_edges();
     every_player_and_button_keeps_a_fast_tap();
     script_pad_goes_through_the_map();
+    typed_keys_reach_the_entry();
     rumble_reports_its_refusals();
     IN_Shutdown();
     InTest_Destroy();

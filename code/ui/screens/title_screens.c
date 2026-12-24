@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The title screens as UI_Scene trees: boot and legal, title backdrop, press any button, main menu with its
- *         whoosh, scrolling choice, six choice and paired choices. Each screen builds its tree in its own function.
+ *         whoosh, new game or continue, six choice and paired choices. Each screen builds its tree in its own function.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,8 +30,7 @@ static const struct {
     {"stats", ROM_TEXT_PLAYER_STATS, nullptr},
     {"options", ROM_TEXT_OPTIONS, nullptr},
     {"quit_game", ROM_TEXT_QUIT_GAME, nullptr},
-    {"cheats", ROM_TEXT_CHEATS, nullptr},
-    {"settings", ROM_TEXT_OPTIONS, nullptr},
+    {"new_game", ROM_TEXT_NEW_GAME, nullptr},
     {"player_profiles", ROM_TEXT_CREATE_PLAYERS, nullptr},
     {"game_profiles", ROM_TEXT_LOAD_PLAYERS, nullptr},
     {"pak_notes", ROM_TEXT_MANAGE_PAK, nullptr},
@@ -221,17 +220,21 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
     return &root;
 }
 
+/** The room above GO BACK on the new game page in design units: 9 rows of the menu grid between it and CONTINUE. */
+#define NEW_GAME_GAP_H (9.0f * 240.0f / 222.0f)
+
 /**
- * Builds the scrolling choice tree.
+ * Builds the page a loaded player of the trials starts from: NEW GAME, CONTINUE and, apart from them, GO BACK.
  * @param state Unused.
- * @param focus_id Receives the first row.
+ * @param focus_id Receives CONTINUE, the row the page opens on.
  * @return The root of the tree.
  */
-static const MwuiNode *choose_list(void *state, int *focus_id) {
+static const MwuiNode *new_game_choice(void *state, int *focus_id) {
     static const MwuiNode rows[] = {
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_SCROLL_CHEATS, .text_key = "cheats"},
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_SCROLL_SETTINGS, .text_key = "settings"},
-        {.kind = MWUI_BUTTON, .id = TITLE_ID_SCROLL_BACK, .text_key = "back"},
+        {.kind = MWUI_BUTTON, .id = TITLE_ID_NEW_GAME, .text_key = "new_game"},
+        {.kind = MWUI_BUTTON, .id = TITLE_ID_NEW_CONTINUE, .text_key = "continue"},
+        {.kind = MWUI_SPACER, .min_h = NEW_GAME_GAP_H},
+        {.kind = MWUI_BUTTON, .id = TITLE_ID_NEW_BACK, .text_key = "back"},
     };
     static const MwuiNode column[] = {
         TITLE_SPACER,
@@ -240,7 +243,7 @@ static const MwuiNode *choose_list(void *state, int *focus_id) {
     };
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(column)};
     (void)state;
-    *focus_id = TITLE_ID_SCROLL_CHEATS;
+    *focus_id = TITLE_ID_NEW_CONTINUE;
     return &root;
 }
 
@@ -317,7 +320,7 @@ void UI_ScreensTitle(void) {
         {TITLE_OWNER_BACKDROP, UI_BACKDROP_TITLE, UI_LAYER_HUD, "Title backdrop", logo_screen, title_words,
          title_level, NULL, NULL},
         {TITLE_OWNER_MAIN, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Main menu", menu_layout, title_words, title_level, NULL, NULL},
-        {TITLE_OWNER_SCROLL, UI_BACKDROP_ROCK, UI_LAYER_MENU, "Scrolling choice", choose_list, title_words,
+        {TITLE_OWNER_NEW_GAME, UI_BACKDROP_ROCK, UI_LAYER_MENU, "New game or continue", new_game_choice, title_words,
          title_level, NULL, NULL},
         {TITLE_OWNER_PRESS, UI_BACKDROP_TITLE, UI_LAYER_MENU, "Press any button", prompt_lines, title_words,
          title_level, NULL, NULL},

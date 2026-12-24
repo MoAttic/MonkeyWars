@@ -185,6 +185,19 @@ int Pak_Load(int slot);
 int Pak_ProfileRead(int profile, uint8_t record[IN_PAKFMT_PROFILE_BYTES]);
 
 /**
+ * Ticks the player of the card now shown that the game has loaded. One player is ticked at a time.
+ * @param profile Zero based profile.
+ */
+void Pak_Tick(int profile);
+
+/**
+ * Tells whether a profile of the card now shown is the player the game has loaded.
+ * @param profile Zero based profile.
+ * @return True while the card of the slot it came from still holds that player under the same name.
+ */
+bool Pak_Ticked(int profile);
+
+/**
  * Writes a player back to the profile of the card it was loaded from and saves the card file.
  * @param slot Zero based slot of the card.
  * @param profile Zero based profile.

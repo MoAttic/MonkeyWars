@@ -14,7 +14,7 @@ enum {
     TITLE_OWNER_BOOT = 0,
     TITLE_OWNER_BACKDROP = 2,
     TITLE_OWNER_MAIN = 3,
-    TITLE_OWNER_SCROLL = 9,
+    TITLE_OWNER_NEW_GAME = 9, /* a loaded player of the trials: a new game or the one on the card */
     TITLE_OWNER_PRESS = 24,
     TITLE_OWNER_SIX = 27,
     TITLE_OWNER_PAIR = 33,
@@ -31,9 +31,9 @@ enum {
     TITLE_ID_MAIN_STATS,
     TITLE_ID_MAIN_OPTIONS,
     TITLE_ID_MAIN_QUIT,
-    TITLE_ID_SCROLL_CHEATS = 400,
-    TITLE_ID_SCROLL_SETTINGS,
-    TITLE_ID_SCROLL_BACK,
+    TITLE_ID_NEW_GAME = 400,
+    TITLE_ID_NEW_CONTINUE,
+    TITLE_ID_NEW_BACK,
     TITLE_ID_SIX_FIRST = 500, /* six rows: TITLE_ID_SIX_FIRST to TITLE_ID_SIX_FIRST + 5, the last one is Back */
     TITLE_ID_PAIR_RESET = 600,
     TITLE_ID_PAIR_KEEP

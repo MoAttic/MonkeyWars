@@ -51,11 +51,11 @@ int UI_ScreenClose(int owner) {
     closed[closed_count++] = owner;
     return MOTECH_OK;
 }
-static int selections;
+static int selections, selection_status, played_levels;
 /* The one opener of character select, which creates the state its rows act on. */
 int G_MenuOpenCharacterSelect(void) {
     ++selections;
-    return UI_ScreenOpen(7);
+    return selection_status == MOTECH_OK ? UI_ScreenOpen(7) : selection_status;
 }
 int UI_ScreenRefresh(int owner) {
     assert(owner == TITLE_OWNER_MAIN || owner == TITLE_OWNER_PRESS);
@@ -95,6 +95,7 @@ int S_EventState(uint32_t voice) {
 void Sys_FrameRequestQuit(void) { ++quit_calls; }
 void Frontend_EnsureStatsProfile(void) { ++stats_profiles; }
 void Frontend_ResetPlayedLevels(void) { ++resets; }
+int Frontend_HasPlayedLevels(void) { return played_levels; }
 int Frontend_BeginTitleFade(void) {
     ++fade_calls;
     return fade_answer;
@@ -117,6 +118,8 @@ void G_BootPress(void) { ++boot_presses; }
 static void reset_world(void) {
     closed_count = opened_count = refreshes = cue_plays = quit_calls = fade_calls = 0;
     stats_profiles = resets = 0;
+    selections = played_levels = 0;
+    selection_status = MOTECH_OK;
     cuts = cut_owner = 0;
     last_cue = 0;
     boot_presses = 0;
@@ -269,12 +272,39 @@ static void test_choice_screens(void) {
     action = press(TITLE_ID_PAIR_RESET);
     assert(G_MenuTitleAction(TITLE_OWNER_PAIR, &action) == MOTECH_OK);
     assert(resets == 1 && selections == 1 && opened_count == 1 && opened[0] == 7);
-    assert(closed_count == 1 && closed[0] == TITLE_OWNER_PAIR);
+    assert(closed_count == 2 && closed[0] == TITLE_OWNER_PAIR && closed[1] == TITLE_OWNER_NEW_GAME);
     reset_world();
     action = press(TITLE_ID_PAIR_KEEP);
     assert(G_MenuTitleAction(TITLE_OWNER_PAIR, &action) == MOTECH_OK);
     assert(resets == 0 && opened_count == 0 && closed_count == 1 && closed[0] == TITLE_OWNER_PAIR);
     puts("ok: six choice and paired choices");
+}
+
+/* A loaded player plays its trials on or starts them over, and a player who finished any is asked before they are lost. */
+static void test_new_game(void) {
+    reset_world();
+    const MwuiAction go_on = press(TITLE_ID_NEW_CONTINUE);
+    assert(G_MenuTitleAction(TITLE_OWNER_NEW_GAME, &go_on) == MOTECH_OK);
+    assert(resets == 0 && selections == 1 && closed_count == 1 && closed[0] == TITLE_OWNER_NEW_GAME);
+    reset_world();
+    selection_status = MOTECH_ERR_NOT_FOUND;
+    assert(G_MenuTitleAction(TITLE_OWNER_NEW_GAME, &go_on) == MOTECH_ERR_NOT_FOUND);
+    assert(opened_count == 1 && opened[0] == TITLE_OWNER_NEW_GAME); /* the player keeps a page */
+    reset_world();
+    const MwuiAction fresh = press(TITLE_ID_NEW_GAME);
+    assert(G_MenuTitleAction(TITLE_OWNER_NEW_GAME, &fresh) == MOTECH_OK);
+    assert(selections == 1 && resets == 0 && closed_count == 1); /* nothing to lose, nothing to ask */
+    reset_world();
+    played_levels = 1;
+    assert(G_MenuTitleAction(TITLE_OWNER_NEW_GAME, &fresh) == MOTECH_OK);
+    assert(selections == 0 && resets == 0 && closed_count == 0 && opened_count == 1 && opened[0] == TITLE_OWNER_PAIR);
+    const MwuiAction outs[] = {press(TITLE_ID_NEW_BACK), {.kind = MWUI_ACT_BACK}};
+    for (size_t i = 0; i < sizeof outs / sizeof outs[0]; ++i) {
+        reset_world();
+        assert(G_MenuTitleAction(TITLE_OWNER_NEW_GAME, &outs[i]) == MOTECH_OK);
+        assert(selections == 0 && closed_count == 1 && opened_count == 1 && opened[0] == 20020);
+    }
+    puts("ok: new game or continue");
 }
 
 /* The legal Continue runs the mode 20 fade toward the title and opens the backdrop when the mode lands. */
@@ -385,6 +415,7 @@ int main(void) {
     test_rows_ignored_in_sweep();
     test_main_rows();
     test_choice_screens();
+    test_new_game();
     test_boot_and_refusals();
     return 0;
 }

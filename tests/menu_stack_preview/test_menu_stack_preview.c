@@ -60,7 +60,7 @@ static int solve(const MwuiNode *root, float width, float height, MwuiBox *boxes
 
 static void test_registration(void) {
     UI_ScreensTitle();
-    static const int owners[] = {TITLE_OWNER_BOOT,  TITLE_OWNER_BACKDROP, TITLE_OWNER_MAIN, TITLE_OWNER_SCROLL,
+    static const int owners[] = {TITLE_OWNER_BOOT,  TITLE_OWNER_BACKDROP, TITLE_OWNER_MAIN, TITLE_OWNER_NEW_GAME,
                                  TITLE_OWNER_PRESS, TITLE_OWNER_SIX,      TITLE_OWNER_PAIR, TITLE_OWNER_MATCH_WIPE};
     assert(def_count == (int)(sizeof owners / sizeof owners[0]));
     for (size_t i = 0; i < sizeof owners / sizeof owners[0]; ++i) {
@@ -159,7 +159,7 @@ static void test_cartridge_words(void) {
         const char *key;
         const char *words;
     } rom[] = {{"arcade_mode", "MULTIPLAYER"}, {"stats", "PLAYER STATS"},       {"options", "OPTIONS"},
-               {"quit_game", "QUIT GAME"},     {"cheats", "CHEATS"},            {"settings", "OPTIONS"},
+               {"quit_game", "QUIT GAME"},     {"new_game", "NEW GAME"},
                {"continue", "CONTINUE"},       {"back", "GO BACK"},             {"reset", "YES"},
                {"keep", "NO"},                 {"player_profiles", "CREATE PLAYERS"},
                {"game_profiles", "LOAD PLAYERS"}, {"pak_notes", "MANAGE CONTROLLER PAK"},

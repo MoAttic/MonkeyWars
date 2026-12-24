@@ -9,18 +9,29 @@
 #include "PORT/MENU_SEAM.H"
 #include "motech/status.h"
 #include "ui/screens/pak_pages.h"
+#include "ui/screens/title_state.h"
 #include "ui/ui_screen.h"
 
 /**
- * Leaves the pages of a one player trial for character select. The page opens again when character select refuses.
+ * Opens the new game page.
+ * @return The status of the screen.
+ */
+static int open_new_game(void)
+{
+    return UI_ScreenOpen(TITLE_OWNER_NEW_GAME);
+}
+
+/**
+ * Leaves the pages of a one player trial for the next page. The page opens again when the next one refuses.
+ * @param next Opens the next page.
  * @return MOTECH_OK or the first failing status.
  */
-static int pak_continue(void)
+static int pak_leave(int (*next)(void))
 {
     const int closed = UI_ScreenClose(PAK_OWNER_PAGES);
     if (closed != MOTECH_OK)
         return closed;
-    const int opened = G_MenuOpenCharacterSelect();
+    const int opened = next();
     if (opened == MOTECH_OK) {
         Pak_Begin();
         return MOTECH_OK;
@@ -42,7 +53,8 @@ static bool pak_loads_player(int id)
 }
 
 /**
- * Loads a player of the card into the first seat, the one that plays the trial, and goes on to character select.
+ * Loads a player of the card into the first seat, the one that plays the trial, and asks whether to start a new game or play
+ * its trials on.
  * @param profile Zero based profile.
  * @return MOTECH_OK, or the first failing status.
  */
@@ -57,7 +69,8 @@ static int pak_load_player(int profile)
     memcpy(player, record, sizeof *player);
     player->owner = (s8)profile;
     player->player = (s8)Pak_State()->slot;
-    return pak_continue();
+    Pak_Tick(profile);
+    return pak_leave(open_new_game);
 }
 
 /**
@@ -80,7 +93,7 @@ int G_MenuPakAction(int owner, const MwuiAction *action)
         return MOTECH_OK;
     case MWUI_ACT_ACTIVATE:
         if (action->id == PAK_ID_CONTINUE && Pak_State()->trials && Pak_State()->page == PAK_PAGE_SLOTS)
-            return pak_continue();
+            return pak_leave(G_MenuOpenCharacterSelect);
         if (pak_loads_player(action->id))
             return pak_load_player(action->id - PAK_ID_PROFILE);
         return Pak_Act(action->id, 0);

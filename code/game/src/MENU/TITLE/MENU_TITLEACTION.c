@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Game side of the title screens: boot and legal, title, press any button, main menu with its whoosh, scrolling
- *         choice, six choice and paired choices. G_MenuTitleAction answers one solved action of a screen and
+ * @module Game side of the title screens: boot and legal, title, press any button, main menu with its whoosh, new game or
+ *         continue, six choice and paired choices. G_MenuTitleAction answers one solved action of a screen and
  *         G_MenuTitleTick steps the whoosh once a game tick.
  */
 #include "PORT/BOOT_SEQUENCE.H"
@@ -22,7 +22,6 @@
 enum {
     PAGE_PLAYER_STATS = 16,
     PAGE_PAK = 19,
-    PAGE_CHEATS = 28,
     PAGE_OPTIONS = 20001,
     PAGE_MULTIPLAYER = 20018,
     PAGE_TRIALS = 20020
@@ -42,6 +41,7 @@ static LandingKind landing;
 
 extern void Frontend_EnsureStatsProfile(void);
 extern void Frontend_ResetPlayedLevels(void);
+extern int Frontend_HasPlayedLevels(void);
 extern int Frontend_BeginTitleFade(void);
 extern int Frontend_BeginModeFade(int target);
 extern int Frontend_ModeFadeLanded(int target);
@@ -167,24 +167,42 @@ static int title_menu(const MwuiAction *action) {
 }
 
 /**
- * Answers an action on the scrolling choice.
+ * Leaves the new game page for character select. The page opens again when character select refuses.
+ * @return MOTECH_OK or the first failing status.
+ */
+static int title_start_trials(void) {
+    const int closed = UI_ScreenClose(TITLE_OWNER_NEW_GAME);
+    if (closed != MOTECH_OK) {
+        return closed;
+    }
+    const int opened = G_MenuOpenCharacterSelect();
+    if (opened != MOTECH_OK) {
+        const int restored = UI_ScreenOpen(TITLE_OWNER_NEW_GAME);
+        return restored != MOTECH_OK ? restored : opened;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Answers an action on the new game page. CONTINUE plays the loaded player's trials on, NEW GAME starts them over: a player
+ * who has finished any is asked first. GO BACK leaves for the Trials menu.
  * @param action The solved action.
  * @return MOTECH_OK or the status of the screen change.
  */
-static int title_scroll(const MwuiAction *action) {
+static int title_new_game(const MwuiAction *action) {
     if (action->kind == MWUI_ACT_BACK) {
-        return UI_ScreenClose(TITLE_OWNER_SCROLL);
+        return title_go(TITLE_OWNER_NEW_GAME, PAGE_TRIALS);
     }
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
     }
     switch (action->id) {
-    case TITLE_ID_SCROLL_CHEATS:
-        return title_go(TITLE_OWNER_SCROLL, PAGE_CHEATS);
-    case TITLE_ID_SCROLL_SETTINGS:
-        return title_go(TITLE_OWNER_SCROLL, PAGE_OPTIONS);
-    case TITLE_ID_SCROLL_BACK:
-        return UI_ScreenClose(TITLE_OWNER_SCROLL);
+    case TITLE_ID_NEW_GAME:
+        return Frontend_HasPlayedLevels() ? UI_ScreenOpen(TITLE_OWNER_PAIR) : title_start_trials();
+    case TITLE_ID_NEW_CONTINUE:
+        return title_start_trials();
+    case TITLE_ID_NEW_BACK:
+        return title_go(TITLE_OWNER_NEW_GAME, PAGE_TRIALS);
     default:
         return MOTECH_ERR_INVALID;
     }
@@ -213,7 +231,8 @@ static int title_six(const MwuiAction *action) {
 }
 
 /**
- * Answers an action on the paired choices: Reset clears the played levels and opens the character select, Keep goes back.
+ * Answers an action on the paired choices: Reset clears the played levels and opens the character select in place of the new
+ * game page under it, Keep goes back to that page.
  * @param action The solved action.
  * @return MOTECH_OK or the status of the screen change.
  */
@@ -228,7 +247,7 @@ static int title_pair(const MwuiAction *action) {
     case TITLE_ID_PAIR_RESET: {
         Frontend_ResetPlayedLevels();
         const int closed = UI_ScreenClose(TITLE_OWNER_PAIR);
-        return closed != MOTECH_OK ? closed : G_MenuOpenCharacterSelect();
+        return closed != MOTECH_OK ? closed : title_start_trials();
     }
     case TITLE_ID_PAIR_KEEP:
         return UI_ScreenClose(TITLE_OWNER_PAIR);
@@ -257,8 +276,8 @@ int G_MenuTitleAction(int owner, const MwuiAction *action) {
         return title_press(action);
     case TITLE_OWNER_MAIN:
         return title_menu(action);
-    case TITLE_OWNER_SCROLL:
-        return title_scroll(action);
+    case TITLE_OWNER_NEW_GAME:
+        return title_new_game(action);
     case TITLE_OWNER_SIX:
         return title_six(action);
     case TITLE_OWNER_PAIR:

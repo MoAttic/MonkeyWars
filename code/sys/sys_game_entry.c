@@ -76,6 +76,7 @@
 #include "sys_process.h"
 #include "sys_public.h"
 #include "ui/mwui_theme.h"
+#include "ui/name_entry.h"
 #include "ui/screens/expansions_screen.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pak_pages.h"
@@ -1337,6 +1338,33 @@ static void menu_send(MwuiInput input, int seat) {
 }
 
 /**
+ * Offers a typed key to the name page of the Controller Pak.
+ *
+ * @param key What the key types.
+ * @param ch Its character, for a character.
+ * @return True when the page took the key.
+ */
+static bool name_page_take(IN_TypedKey key, int ch) {
+    static const int kinds[] = {[IN_TYPED_CHAR] = NAME_KEY_CHAR,
+                                [IN_TYPED_BACKSPACE] = UI_NAME_KEY_BACKSPACE,
+                                [IN_TYPED_CONFIRM] = NAME_KEY_CONFIRM,
+                                [IN_TYPED_CANCEL] = UI_NAME_KEY_CANCEL};
+    return name_entry_offer(kinds[key], ch) != 0;
+}
+
+/**
+ * Applies the keys typed since the last tick to the name page. The one keyboard of the menus types for the slot whose name is
+ * up, whoever that slot belongs to.
+ */
+static void name_page_poll(void) {
+    const PakState *pak = Pak_State();
+    name_entry_tick(pak->page == PAK_PAGE_NAME && UI_ScreenTop(UI_LAYER_MENU) == PAK_OWNER_PAGES ? pak->slot : -1);
+    const int status = Pak_Keys();
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "input: the name page refused a typed key: %s\n", motech_status_name(status));
+}
+
+/**
  * Drains menu actions, pointer events, and any-button presses recorded by IN_Plugin before MoTech config bindings
  * consume them, routing them to the active UI screen once per tick when the console is closed. Each input keeps the seat it
  * came from.
@@ -1349,6 +1377,7 @@ static void menu_poll_inputs(void) {
     const bool taking_input = UI_SceneActive() && !(con && motech_console_is_open(con));
     const bool opening = taking_input && !menu_was_taking_input;
     menu_was_taking_input = taking_input;
+    name_page_poll();
     /* Taps made in a menu never reach the game, which reads no pad while a menu holds the input. */
     if (taking_input)
         IN_PadClearPending();
@@ -1487,6 +1516,7 @@ static int bind_assets(void) {
     };
     Expansions_Bind(&exp_hooks);
     Pak_ImportSet(Sys_PickAndLoadControllerPak);
+    IN_TypingSet(name_page_take);
     UI_ScreensRegisterAll(); /* a screen that is refused stops the process, so there is no status to carry */
     return MOTECH_OK;
 }

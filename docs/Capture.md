@@ -1,0 +1,56 @@
+# Comparison captures
+
+A comparison run leaves pictures of exact game ticks, so two builds, or one build on two machines, can be compared
+picture for picture.
+
+## Stills on game ticks
+
+```sh
+monkeywars +set g_rngSeed 7 +set cl_shotDir /tmp/shots +set cl_flyoverShots 30,60,90 +set cl_matchShots 30,150,300
+```
+
+- `cl_flyoverShots` lists ticks of the arena flyover. A tick is the position of its camera, thirty a second.
+- `cl_matchShots` lists ticks since play began, one for each frame the game builds, thirty a second.
+- Each list is up to 64 rising numbers joined by commas.
+- `cl_shotDir` is the folder of the stills, `flyover_000030.ppm` and `match_000150.ppm`. It must exist.
+
+While a list is set the game runs in lockstep at normal speed: one tick a picture, and the flyover moves by the frame
+time and not by the clock. The log names each still with its camera position and ends with one line:
+
+```
+capture: complete, 6 written, 0 failed, 0 missed
+```
+
+A still that could not be written or was never reached makes that line `INCOMPLETE` and the exit code 1. The settings are
+read once at the start and are never saved. A list needs `r_smp 0`, the default.
+
+## Seeded badges
+
+`+set g_badgeSeed 7` fills every new player profile with the badges, medals, trials, character unlocks and statistics of
+that seed. The Controller Pak screens read a card file, so the same players come as a card. The build writes the tool to
+`host-tools/pak_fixture`:
+
+```sh
+pak_fixture 7 card.mpk
+monkeywars +set in_pak1 /path/to/card.mpk
+```
+
+One seed gives the same bytes on every platform.
+
+## Recording the scenes
+
+`tools/capture/capture.sh` records one clip and its stills for each scene and only records again what changed. Its head
+lists the settings.
+
+```sh
+export MW_EXE=/usr/games/monkeywars MW_USER=/path/to/installed-user MW_OUT=/path/to/captures MW_JOBS=2
+sh tools/capture/capture.sh record                 # every scene that changed
+sh tools/capture/capture.sh record 'weapon_m1_*'   # the 22 weapons at g_weaponModels 1
+sh tools/capture/capture.sh verify                 # H.264, AAC, faststart and still sizes, with a manifest
+```
+
+`g_weaponModels` is numbered another way in v1.0.40. Pair the values that show the same models:
+
+- 1.1 value 0 (original) with v1.0.40 value 2 (low).
+- 1.1 value 1 (enhanced, detailed with one camera) with v1.0.40 value 1 (original).
+- 1.1 value 2 (remastered) with v1.0.40 value 0 (high).

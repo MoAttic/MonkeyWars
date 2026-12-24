@@ -130,6 +130,7 @@ typedef struct SysFrameHooks {
     void (*picture)(int interpolated);     /* after each frame, interpolated is 1 when no simulation tick ran */
     void (*simulated)(int live);           /* once per simulation tick of a frame, or once with 0 when none ran */
     unsigned (*speed)(void);               /* 1 real time, 0 one tick a frame unpaced, more ticks a frame */
+    bool (*lockstep)(void);                /* true paces one tick a picture in real time. The same answer all run */
 } SysFrameHooks;
 
 /**

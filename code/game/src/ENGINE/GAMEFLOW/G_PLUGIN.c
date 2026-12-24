@@ -29,6 +29,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "ITEMMENU/ITEMMENU.H"
 #include "ONSCRN/HUD_DRAW.H"
+#include "PORT/CAPTURE.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_LOOP.H"
 #include "PORT/LOAD_SOURCE.H"
@@ -121,7 +122,12 @@ void G_Tick(void *self, double fixed_dt) {
     module->fixedDt = fixed_dt;
     module->retraceSpan = Game_TickRetraceSpan(fixed_dt);
     const uint32_t retraces = Game_TickRetraces(fixed_dt, &module->retraceCarry);
-    Cache_PumpLoads();
+    /* A tick capture waits for the reads: how many ticks a load lasts would else move every seeded draw after it. */
+    if (Capture_FixedStep()) {
+        Cache_WaitForResourceLoads();
+    } else {
+        Cache_PumpLoads();
+    }
     module->builtFrame = Game_Tick(&g_gameSession, retraces);
     /* the cartridge steps its frontend once a built frame, never once a retrace. The alpha compare
      * noise moves with these frames too, at most 30 a second at any render rate. */

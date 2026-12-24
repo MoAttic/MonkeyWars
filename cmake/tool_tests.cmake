@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The script tests of tools/, cmake/ and tools/ci, and the data table checks that need no game build.
 rage_host_tool(RAGE_GEN_PROMPT_MARKS gen_prompt_marks tools/gen_prompt_marks.c)
+# The seeded Controller Pak card writer of the capture scripts.
+rage_host_tool(RAGE_PAK_FIXTURE pak_fixture tools/pak_fixture.c "${CMAKE_CURRENT_SOURCE_DIR}/code/input/in_pak_seed.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/code/input/in_cpak.c" "${CMAKE_CURRENT_SOURCE_DIR}/code/input/in_pakfmt.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/code/qcommon/com_badge_seed.c")
 
 # rage_script_test(<name> <script> [args...]): a shell script test with the unit label.
 function(rage_script_test name script)
@@ -9,6 +13,7 @@ function(rage_script_test name script)
 endfunction()
 
 rage_script_test(test_labels cmake/test_test_labels.sh)
+rage_script_test(capture_scenes tools/capture/test_capture.sh)
 add_test(NAME dep_archive COMMAND "${CMAKE_COMMAND}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/dep-archive-test"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_dep_archive.cmake")
 set_tests_properties(dep_archive PROPERTIES LABELS unit)

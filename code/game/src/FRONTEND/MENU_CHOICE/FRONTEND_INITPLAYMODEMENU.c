@@ -6,6 +6,7 @@
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/PLAYERPROFILES.H"
+#include "PORT/CAPTURE.H"
 #include "PORT/CHEATS.H"
 
 
@@ -73,6 +74,7 @@ void G_MenuTitleEnter(void) {
             g_profileSlotEnabledFlags[i * sizeof(Profile)] = 0;
         }
         memset((char *)&g_localPlayerProfiles[i] + ((ptrdiff_t)offsetof(Profile, levelFlags[1])), 0, 5);
+        Capture_SeedProfile(i, &g_localPlayerProfiles[i]);
     }
 }
 

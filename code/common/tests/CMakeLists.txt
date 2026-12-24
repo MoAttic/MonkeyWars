@@ -40,6 +40,12 @@ com_test(sys_commands SOURCES "${sys}/sys_commands.c" "${qcommon}/com_award.c" "
     "${qcommon}/com_matchspec.c")
 com_test(matchspec SOURCES "${qcommon}/com_matchspec.c" "${qcommon}/com_matchcmd.c" "${client}/cl_runner_catalog.c"
     "${client}/cl_runner_match.c" LIBRARIES Threads::Threads)
+# The still capture on game ticks and the seeded badges, with the Controller Pak card built from the same seed.
+com_test(tick_capture SOURCES "${client}/cl_capture.c" "${qcommon}/com_tick_shot.c" "${qcommon}/com_badge_seed.c"
+    LIBRARIES m)
+com_test(badge_seed SOURCES "${client}/cl_capture.c" "${qcommon}/com_tick_shot.c" "${qcommon}/com_badge_seed.c"
+    "${PROJECT_SOURCE_DIR}/code/input/in_pak_seed.c" "${PROJECT_SOURCE_DIR}/code/input/in_cpak.c"
+    "${PROJECT_SOURCE_DIR}/code/input/in_pakfmt.c" LIBRARIES m)
 
 # The crash report test installs the real capture in child processes, so it takes the repository root.
 com_test(crash_report SOURCES "${sys}/sys_crash.c" LIBRARIES shimmy SDL3::SDL3-static Threads::Threads

@@ -362,6 +362,7 @@ int Sys_FrameRun(MoTechEngine *engine) {
     Sys_PerfSet(perf_log != 0);
     if (hooks.live_open)
         hooks.live_open();
+    const bool lockstep = hooks.lockstep && hooks.lockstep();
     while (!Sys_FrameQuitRequested()) {
         /* The one seam: every setting written since the last frame is applied before any input, simulation or draw. */
         if (reconcile_fn) {
@@ -387,7 +388,7 @@ int Sys_FrameRun(MoTechEngine *engine) {
         }
         const unsigned speed = hooks.speed ? hooks.speed() : 1u;
         int ticks = 0;
-        if (speed == 1u) {
+        if (speed == 1u && !lockstep) {
             ticks = motech_engine_frame(engine);
         } else {
             /* A rig that sets the pace gives the engine exact steps: one tick a frame, or speed ticks a frame. */
@@ -429,7 +430,7 @@ int Sys_FrameRun(MoTechEngine *engine) {
                 hooks.simulated(0);
         }
         Sys_CrashFrame();
-        deadline = speed == 0u ? 0 : pace(deadline, cap_hz());
+        deadline = speed == 0u ? 0 : pace(deadline, lockstep ? (unsigned)lround(fixed_hz) : cap_hz());
         Sys_PerfFrame(Sys_Nanoseconds());
     }
     Sys_PerfSet(false);

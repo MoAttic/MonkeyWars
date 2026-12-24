@@ -64,6 +64,14 @@ extern "C" {
 #define SYS_CVAR_NO_DIALOG "com_noDialog"
 /** 1 prints one performance line a second on stderr: pictures, frame times, passes a picture and process memory. */
 #define SYS_CVAR_PERF_LOG "com_perfLog"
+/** Ticks of the arena flyover that leave a still, comma separated, thirty a second. Read when the run starts. */
+#define SYS_CVAR_FLYOVER_SHOTS "cl_flyoverShots"
+/** Ticks since play began that leave a still, comma separated, thirty a second. Read when the run starts. */
+#define SYS_CVAR_MATCH_SHOTS "cl_matchShots"
+/** The folder the stills are written to. */
+#define SYS_CVAR_SHOT_DIR "cl_shotDir"
+/** Above 0 fills every new player profile with the badges, statistics and unlocks of that seed. */
+#define SYS_CVAR_BADGE_SEED "g_badgeSeed"
 /** UDP port a host listens on and a join uses when the address names none. The passphrase of a match has no cvar: it
  * stays in memory and never reaches config.cfg. */
 #define SYS_CVAR_NET_PORT "net_port"

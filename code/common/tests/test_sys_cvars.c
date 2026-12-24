@@ -138,6 +138,15 @@ int main(void) {
     int no_dialog = -1;
     Test_Check(Sys_CvarInt(registry, SYS_CVAR_NO_DIALOG, &no_dialog) == MOTECH_OK && no_dialog == 0,
                "dialogs are allowed by default");
+    static const char *const capture_cvars[] = {SYS_CVAR_FLYOVER_SHOTS, SYS_CVAR_MATCH_SHOTS, SYS_CVAR_SHOT_DIR};
+    for (size_t i = 0; i < sizeof capture_cvars / sizeof *capture_cvars; ++i) {
+        const MoTechCvar *cvar = motech_cvar_find(registry, capture_cvars[i]);
+        Test_Check(cvar && !cvar->string[0] && !(cvar->flags & MOTECH_CVAR_ARCHIVE),
+                   "a capture setting is empty by default and never saved");
+    }
+    Test_Check(takes(registry, SYS_CVAR_BADGE_SEED, "2147483647") && takes(registry, SYS_CVAR_BADGE_SEED, "0") &&
+                   !takes(registry, SYS_CVAR_BADGE_SEED, "-1") && !takes(registry, SYS_CVAR_BADGE_SEED, "x"),
+               "a badge seed is a whole number from 0");
 
     Com_ThreadingSettings settings;
     Test_Check(Com_ThreadingSettingsRead(registry, &settings) && settings.worker_threads == -1 && !settings.smp,

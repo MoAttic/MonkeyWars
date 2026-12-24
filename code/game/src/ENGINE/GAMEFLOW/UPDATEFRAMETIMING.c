@@ -14,6 +14,11 @@
 #include "RENDER/UPDATEFADETRANSITION.H"
 #include "SCENE/CACHE_RUNCOMPACTIONPASSES.H"
 #include "PORT/GAME_LOOP.H"
+#include "COMMON/SHARED_OPTIONSSCREEN.H"
+#include "COMMON/WORLD.H"
+#include "PORT/CAPTURE.H"
+#include "PORT/RUNNER_MATCH.H"
+extern u32 g_gameFrameCounter;
 #line 15
 
 
@@ -35,8 +40,16 @@ static inline s32 idlePause(GameSession *world) {
  }
  return 0;
 }
+/* Tells the still capture where the frame just built stands: the flyover camera or the match in play. */
+static void noteBuiltFrame(int drawn) {
+    const int playing = Runner_MatchInPlay();
+    const int flyover = playing && Cinema_IsSequenceActive() != 0;
+    Capture_FrameBuilt(flyover, flyover ? ((Shared_MenuContext *)g_cinemaSequenceState)->time : 0.0f,
+                       playing && !flyover && g_world.frozen == 0, drawn);
+}
 /* Update the frame timestep, render the frame, and advance the session mode. */
 void UpdateFrameTiming(GameSession *world) {
+    const u32 framesBuilt = g_gameFrameCounter;
     f32 scaledFrameTime;
     f32 unusedTimingFloat1;
     s32 unusedTimingWord2;
@@ -91,11 +104,11 @@ block_10:
     g_frameTimingTicks = (int)Game_FrameTimingTicks(g_lastFrameRetraceCount, g_previousFrameRetraceCount,
                                                     g_secondPreviousFrameRetraceCount, g_thirdPreviousFrameRetraceCount);
     g_frameElapsedTime = Game_FrameElapsedUnits((u32)g_frameTimingTicks, g_displayedFramebufferAndRefreshRate[1]);
-    if (Cinema_IsSequenceInWindow() != 0) {
+    if (Cinema_IsSequenceInWindow() != 0 && !Capture_FixedStep()) {
         g_frameElapsedTime = scaledFrameTime;
     }
 #if defined(VERSION_DE)
-    if (Cinema_IsSequenceInWindow() != 0) {
+    if (Cinema_IsSequenceInWindow() != 0 && !Capture_FixedStep()) {
         g_frameElapsedTime = g_frameElapsedTime * g_systemTimeFrameRate[0];
     }
 #endif
@@ -103,6 +116,7 @@ block_10:
     ((g_currentTaskFrame) = (((Frame *)(g_gameSession.ring.current))));
 #line 121
     BuildAndSubmitSessionFrame(world);
+    noteBuiltFrame(g_gameFrameCounter != framesBuilt);
     world->transitionTime = world->transitionTime + g_frameElapsedTime;
     AdvanceGameClock(world);
     idle=idlePause(world);

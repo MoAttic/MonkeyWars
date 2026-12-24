@@ -19,6 +19,7 @@
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "WEAPONS/PLAYER_BUILDWEAPONHANDTRANSFORM.H"
 #include "PORT/AWARDS.H"
+#include "PORT/CAPTURE.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 
 void Player_SetProfileValue14(void *profileStorage, unsigned char value);
@@ -165,6 +166,7 @@ void Player_InitializeProfileSlot(s32 profileSlot) {
     g_profileSlotSettingsByte79[offset] = config[121];
     g_profileSlotSettingsByte7A[offset] = config[122];
     g_profileSlotSettingsByte82[offset] = config[130];
+    Capture_SeedProfile(profileSlot, entry);
 }
 
 void Player_SetProfileValue14(void *profileStorage, unsigned char value) {

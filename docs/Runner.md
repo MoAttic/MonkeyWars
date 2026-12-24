@@ -103,7 +103,7 @@ The default set is short enough to run whole in a few minutes and leads with the
 - `pause-4p`: pause, resume, the pause tabbed options and the pause confirmation in a four player match.
 - `pause-player-options`: Player Options and every page under it from the Pause Menu of a one player match.
 - `cheats-4p-random`: every cartridge cheat code entered through its own code check, then four random characters in
-  active combat.
+  active combat. Its test draws at 320x240.
 
 ## The attract demo
 

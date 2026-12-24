@@ -74,9 +74,15 @@ if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
         FIXTURES_REQUIRED runner_clean)
     set(runner_runs)
     foreach(scenario IN LISTS runner_default_scenarios)
+        # The cheats run is long and neither reads a pixel nor holds a frame floor, so it draws a small picture. The
+        # 4p-splitscreen scenarios hold four views at the full size.
+        set(runner_picture)
+        if(scenario STREQUAL "cheats-4p-random")
+            set(runner_picture +set r_windowWidth 320 +set r_windowHeight 240)
+        endif()
         add_test(NAME runner_${scenario} COMMAND monkeywars_runner --runner ${scenario}
             --runner-report "${runner_work}/${scenario}.json" --runner-floors "${runner_floors}"
-            --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user")
+            --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user" ${runner_picture})
         if(scenario IN_LIST runner_menu_scenarios)
             set(runner_slice e2e_menus)
         else()

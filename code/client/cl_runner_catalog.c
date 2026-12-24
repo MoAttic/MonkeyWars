@@ -576,7 +576,7 @@ static const RunnerScenario scenarios[] = {
     {"pause-player-options", "Player Options from the Pause Menu", "1 player match, pause, every page under Player Options",
      RUNNER_SUITE_MENU, 0, 0, 1, QUICK(1, 3, NO_LIMIT, SEATS(-1, -1, -1, -1)), pause_player_options_steps,
      "Pause Menu, Pause Options, Player Options, Select Players, Player Settings, Game Bindings, Reset Bindings, Input Devices"},
-    {"cheats-4p-random", "Every Cheat Code with 4 Random Characters", "Every cheat code, 4 random characters", RUNNER_SUITE_GAMEPLAY, 0, 0, 1,
+    {"cheats-4p-random", "Every Cheat Code with 4 Random Characters", "Every cheat code, 4 random characters", RUNNER_SUITE_GAMEPLAY, 1, 0, 1,
      QUICK(4, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(-1, -1, -1, -1)), cheat_steps,
      "every cheat code, random characters, active combat"},
     /* The in game console starts the match: its commands are typed as key events, and the game must seat what they asked for. */

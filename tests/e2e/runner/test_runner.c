@@ -71,6 +71,8 @@ static void test_catalog(void)
         for (size_t other = 0; other < i; ++other)
             CHECK(strcmp(runner_scenario(other)->name, s->name), "%s name is its own", s->id);
         CHECK(s->speed == 0 || s->speed == 1, "%s speed", s->id);
+        /* Unpaced, each of its 1200 ticks of combat draws a picture of four views, which a software renderer cannot do in time. */
+        if (!strcmp(s->id, "cheats-4p-random")) CHECK(s->speed == 1, "%s is paced in real time", s->id);
         const RunnerMatch *m = &s->match;
         CHECK(runner_level_name(m->level) != NULL, "%s level", s->id);
         if (m->start == RUNNER_ATTRACT) {

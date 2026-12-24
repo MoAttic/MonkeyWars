@@ -1,0 +1,93 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The messages of a match intro: the level name, the goal and the limit. A level name of any length stays inside the buffer
+ * of the intro and ends in a terminator. The real game library runs over a pack held in memory. */
+#include "COMMON/LEVEL_GOAL.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/SHARED_OPTIONSSCREEN.H"
+#include "COMMON/STATERECAT91.H"
+#include "SCENE/LEVEL_SECTIONS.H"
+#include "motech/fs.h"
+#include "motech/pack.h"
+#include "motech/status.h"
+#include "test_check.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+extern void Scene_ShowResultsGoal(void);
+extern struct Preset *g_currentStagePreset;
+
+enum { LEVEL = 27, MODE_NO_GOAL = 0, MODE_TIME_TRIAL = 3, GOAL_LAPS = 1, LINE = 40 };
+
+static const char k_root[] = "pack";
+static const char k_nameFile[] = "pack/levels/0027/section_08.bin";
+static const char *level_name;
+
+static MoTechFsKind memory_kind(void *, const char *path)
+{
+    if (strcmp(path, k_root) == 0) return MOTECH_FS_DIR;
+    return strcmp(path, k_nameFile) == 0 ? MOTECH_FS_FILE : MOTECH_FS_MISSING;
+}
+
+/* The section holds the bytes of the name and no terminator. */
+static int memory_read(void *, const char *path, size_t max, void **data, size_t *size)
+{
+    const size_t length = strlen(level_name);
+    if (strcmp(path, k_nameFile) != 0) return MOTECH_ERR_NOT_FOUND;
+    Test_Check(length <= max, "the name fits a pack section");
+    char *bytes = calloc(length + 1, 1);
+    if (bytes == nullptr) return MOTECH_ERR_NOMEM;
+    memcpy(bytes, level_name, length + 1);
+    *data = bytes;
+    *size = length;
+    return MOTECH_OK;
+}
+
+/* Shows the intro of a level with this name and gives its messages. */
+static const struct Shared_MenuContext *show(const char *name)
+{
+    level_name = name;
+    Scene_ShowResultsGoal();
+    return g_cinemaSequenceState;
+}
+
+int main(void)
+{
+    static const char long_name[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    const MoTechFs memory = {.kind = memory_kind, .read = memory_read};
+    struct Preset preset = {.laps = 2, .timeLimit = 95};
+    MoTechVfs *vfs = motech_vfs_create();
+
+    Test_Check(vfs != nullptr, "the pack is created");
+    motech_vfs_set_fs(vfs, &memory);
+    Test_Check(motech_vfs_add_layer(vfs, "pack", k_root) == MOTECH_OK && Scene_LevelsBind(vfs) == MOTECH_OK,
+               "the pack is mounted");
+    g_selectedLevelId = LEVEL;
+    g_currentStagePreset = &preset;
+    g_currentResultMode.kind = GOAL_LAPS;
+
+    g_gameSettings.controllerMode = MODE_TIME_TRIAL;
+    const struct Shared_MenuContext *intro = show("HOPELESS");
+    Test_Check(intro->messageCount == 3 && strcmp(intro->messages[0], "HOPELESS") == 0, "the level name is the first line");
+    Test_Check(strcmp(intro->messages[1], "tag the monkey 2 times") == 0, "the goal is the second line");
+    Test_Check(strcmp(intro->messages[2], "in 1 minute and 35 seconds or less") == 0, "the limit is the third line");
+
+    g_gameSettings.controllerMode = MODE_NO_GOAL;
+    intro = show("");
+    Test_Check(intro->messageCount == 1 && intro->messages[0][0] == '\0', "a level with an empty name shows an empty line");
+
+    /* One byte short of the line, the exact line, one byte over it, and a name longer than the buffer. */
+    static const size_t lengths[] = {LINE - 2, LINE - 1, LINE, LINE + 1, sizeof long_name - 1};
+    for (size_t i = 0; i < sizeof lengths / sizeof lengths[0]; i++) {
+        char name[sizeof long_name] = "";
+        const size_t shown = lengths[i] < LINE - 1 ? lengths[i] : LINE - 1;
+        memcpy(name, long_name, lengths[i]);
+        intro = show(name);
+        Test_Check(strlen(intro->messages[0]) == shown && memcmp(intro->messages[0], long_name, shown) == 0,
+                   "a long level name is cut to the line");
+    }
+    motech_vfs_destroy(vfs);
+    puts("results_goal: ok");
+    return 0;
+}

@@ -524,10 +524,6 @@ void Scene_UpdateSelectionTransition(Shared_World *scene)
 #include "COMMON/MENU_TEXT.H"
 #include "COMMON/RESULTS_TEXT.H"
 extern void Cache_ReleaseResource(void *, void *);
-typedef struct ResultsText {
-    void *text;
-    s32 length;
-} ResultsText;
 typedef struct LevelChallenge {
     u8 reservedBytes2[4];
     u8 character;     /* 0x4: the opponent's character key */
@@ -538,7 +534,6 @@ typedef struct LevelChallenge {
 _Static_assert(sizeof(LevelChallenge) == 22, "level challenge record");
 #include "COMMON/LONE/g_currentStagePreset.H"
 extern struct ResultsHeadingCharacter g_resultCharacterHeadings[];
-extern char g_levelNameText[];
 extern char g_resultsNameFormat_de[];
 
 extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
@@ -549,17 +544,12 @@ extern void *g_characterPreviewTextReferenceShared1, *g_characterPreviewTextRefe
     *g_pakDialogTextReferenceShared1, *g_resultsGoalLabelFormat, *g_resultsGoalValueFormat, *g_slotSelectionTextReferenceShared4;
 extern void Cinema_AddMessage(char *);
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
-#include "SCENE/LEVEL_SECTIONS.H"
 
 extern int Player_GetLevelProgress(Profile *, s32);
 extern void Scene_ReleaseCachedLevelData(Shared_World *);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern s32 Key_FindKeyIndex(s32);
-/* Level section 8 of the pack schema holds the level name. */
-static inline void copyLevelName(Shared_World *world, s32 level, char *out, s32 limit) {
-    (void)world;
-    Cache_LevelSectionCopy((uint32_t)level, 8, out, limit);
-}
+extern void Scene_CopyLevelName(Shared_World *world, s32 type, void *levelName, s32 maximumBytes);
 static inline LevelChallenge *findLevelChallenge(Shared_World *world, s32 level) {
     s32 size;
     void **index;
@@ -598,7 +588,7 @@ missing:
 
 /* Print the level name, then the goal line and the mode's detail line of the results screen. */
 void Scene_ShowResultsGoal(void) {
-    char name[40];
+    char name[40] = "";
     char goal[40];
     LevelGoal *levelGoal;
     u8 mode;
@@ -609,7 +599,8 @@ void Scene_ShowResultsGoal(void) {
     struct ResultsHeadingCharacter *character;
 
     Cinema_ClearMessageCount();
-    copyLevelName(&g_world, g_selectedLevelId, name, 63);
+    /* The copy fills its whole limit, so the limit leaves the last byte of the buffer as the terminator. */
+    Scene_CopyLevelName(&g_world, g_selectedLevelId, name, (s32)sizeof name - 1);
     Cinema_AddMessage(name);
     if (currentGame()->controllerMode == 0) {
         char modeLine[NATIVE_QUICK_INTRO_LINE_CAPACITY];

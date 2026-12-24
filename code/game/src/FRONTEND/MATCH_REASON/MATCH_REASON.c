@@ -99,13 +99,7 @@ void Frontend_ContinueCupOrOpenResults(void) {
         return;
     }
     if (ScenarioSetup_IsCupSelected() == 0 || ScenarioSetup_StartRandomCupStage() == 0) {
-        const int screen = Menu_ResolveMatchExitScreen(20);
-        if (screen == MATCH_SCREEN_SCENARIO) {
-            ResultsView view;
-            G_ResultsSnapshot(&view);
-            Match_ResultsOverlayBegin(view.winner, view.winner >= 0 ? view.seat[view.winner].name : nullptr);
-        }
-        G_ScreenSwitch(screen);
+        G_ScreenSwitch(Menu_ResolveMatchExitScreen(MATCH_SCREEN_SCENARIO));
     } else {
         Stage_StartConfiguredMatch();
     }

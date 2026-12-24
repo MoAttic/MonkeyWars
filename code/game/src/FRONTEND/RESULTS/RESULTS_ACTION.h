@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Results slice game side helpers: flat cue playback, the record a finished match leaves in the profiles and the per
- * frame step of the results sweep and banner.
+ * frame step of the results sweep.
  */
 #ifndef FRONTEND_RESULTS_ACTION_H
 #define FRONTEND_RESULTS_ACTION_H
@@ -11,10 +11,7 @@
 #include "audio/s_events.h"
 
 /** Cue ids of the results menu sounds in data/audio/cues.json. */
-enum {
-    RESULTS_CUE_CONFIRM = 3704,
-    RESULTS_CUE_BANNER = 3705
-};
+enum { RESULTS_CUE_CONFIRM = 3704 };
 
 /**
  * Plays one flat, non spatial menu cue.
@@ -34,8 +31,7 @@ static inline int Results_PlayFlat(uint32_t cue) {
 void G_ResultsRecordMatch(void);
 
 /**
- * Steps the screen 17 opening sweep and the screen 20 results overlay one built frame, refreshing the screen each shows.
- * The overlay plays the winner voice cue on the frame its banner appears.
+ * Steps the screen 17 opening sweep one built frame and refreshes the screen.
  */
 void G_ResultsFrameTick(void);
 

@@ -105,20 +105,28 @@ int main(void)
     Test_Check(bit(player->slotLevels[player->slot], 6), "its reward is taken");
     Test_Check(s_saves == 1 && s_save_slot == 2 && s_save_profile == 1 && bit(s_saved.levelFlags[0], 6),
                "the player goes back to the slot and profile it came from with the trial finished");
-    Test_Check(strcmp(Achieve_TrialSaveText(), "PLAYER SAVED") == 0, "the results say the player is saved");
+    Test_Check(strcmp(Achieve_SaveText(), "PLAYER SAVED") == 0, "the results say the player is saved");
 
     s_save_status = MOTECH_ERR_CONTRACT;
     Test_Check(Achieve_RecordTrialResult() == MOTECH_ERR_CONTRACT &&
-                   strcmp(Achieve_TrialSaveText(), "THE PLAYER COULD NOT BE SAVED") == 0,
+                   strcmp(Achieve_SaveText(), "THE PLAYER COULD NOT BE SAVED") == 0,
                "a refused card is reported and shown");
 
     won(1, 6);
     g_gameSettings.counters.humanWon = 0;
     Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && !bit(player->levelFlags[0], 6) && s_saves == 0 &&
-                   Achieve_TrialSaveText()[0] == '\0',
+                   Achieve_SaveText()[0] == '\0',
                "a lost trial records and saves nothing");
     won(0, 6);
-    Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && s_saves == 0, "a match that is no trial saves nothing");
+    Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && s_saves == 0, "a match that is no trial saves nothing by itself");
+    Test_Check(Achieve_CanSavePlayers() && Achieve_SavePlayers() == MOTECH_OK && s_saves == 1 && s_save_slot == 2 &&
+                   s_save_profile == 1 && strcmp(Achieve_SaveText(), "PLAYER SAVED") == 0,
+               "SAVE after a match writes the player back to its card");
+    g_localPlayerProfiles[0].fresh = 1;
+    Test_Check(!Achieve_CanSavePlayers() && Achieve_SavePlayers() == MOTECH_OK && s_saves == 1, "a player made for the visit has no card");
+    g_localPlayerProfiles[0].fresh = 0;
+    g_gameSettings.playerSettings[0].locked = 1;
+    Test_Check(!Achieve_CanSavePlayers(), "a bot has no card");
     won(1, 6);
     g_localPlayerProfiles[0].fresh = 1;
     Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && bit(player->levelFlags[0], 6) && s_saves == 0,

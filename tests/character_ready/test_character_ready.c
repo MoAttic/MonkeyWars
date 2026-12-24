@@ -247,18 +247,6 @@ void Frontend_StartQuickmatchPlayers(int humans) {
     Test_Check(false, "Create Match never starts a quickmatch");
 }
 
-int Menu_ResolveMatchExitScreen(int screen);
-int Menu_ResolveMatchExitScreen(int screen) {
-    return screen;
-}
-
-int Match_ResultsOverlayActive(void) {
-    return 0;
-}
-
-void Match_ResultsOverlayEnd(void) {
-}
-
 /* ---- the 3D of the pages ----------------------------------------------------------------------------------------- */
 
 void Menu_PlaceLoadoutItem(struct MenuModelItem *item, s32 player) {
@@ -630,7 +618,8 @@ static void check_trials_selection(void) {
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&
                    entry_of(0)->selectionState == 1 && entry_of(1)->selectionState == 1,
                "back from the trial map opens a character page that works");
-    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 0 && s_blocks == 0, "back leaves the page and releases it");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_NEXT_MAIN && s_blocks == 0,
+               "back releases the page, and with none under it the main menu opens");
 
     fresh_game();
     g_gameSettings.controllerMode = 1;
@@ -658,8 +647,17 @@ static void check_trials_selection(void) {
                "a mode that chooses no character opens nothing");
 }
 
-/** Back on the first loadout returns to the character page, and a world without the character refuses the confirm. */
+/** Back on the first loadout returns to the character page, and a world without the character refuses the confirm. The arena
+ * page a finished match returns to has no page under it, and still leads back. */
 static void check_way_back(void) {
+    fresh_game();
+    s_match.players = 1;
+    (void)UI_ScreenOpen(MATCH_SCREEN_SCENARIO);
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&
+                   entry_of(0)->selectionState == 1,
+               "back from the arena page after a match opens a character page that works");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_NEXT_MAIN && s_blocks == 0,
+               "and back again the main menu");
     open_characters(1);
     (void)confirm_character(0, ROW_FIRST);
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER &&
@@ -697,7 +695,7 @@ static void check_no_selection(void) {
     Test_Check(Menu_ConfirmPlayerCharacter(0) == MOTECH_ERR_INVALID && Menu_ChoosePlayerCharacter(0, 0) == MOTECH_ERR_INVALID &&
                    Menu_StepPlayerCostume(0) == MOTECH_ERR_INVALID && Menu_ReopenPlayerCharacter(0) == MOTECH_ERR_NOT_FOUND,
                "nothing turns or confirms without a selection");
-    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 0, "the page still closes");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_NEXT_MAIN, "the page still closes");
 }
 
 /**

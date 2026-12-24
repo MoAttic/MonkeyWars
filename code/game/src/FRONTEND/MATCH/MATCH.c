@@ -88,22 +88,13 @@ static int match_quickmatch(const MwuiAction *action) {
 }
 
 /**
- * Handles one action of the results overlay of screen 20. Quit ends the overlay and opens the screen the match exit
- * resolves to: the setup page, or the main menu after a Quickmatch.
- * @param action Solved menu action.
+ * Leaves the scenario and arena screen (20). A match that ended leaves no page under it, and character select opens then.
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
-static int match_results_quit(const MwuiAction *action) {
-    if (action->kind != MWUI_ACT_BACK && !(action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_RESULTS_QUIT)) {
-        return MOTECH_OK;
-    }
-    Match_ResultsOverlayEnd();
-    const int screen = Menu_ResolveMatchExitScreen(MATCH_SCREEN_SCENARIO);
-    if (screen == MATCH_SCREEN_SCENARIO) {
-        return UI_ScreenRefresh(MATCH_SCREEN_SCENARIO);
-    }
-    G_ScreenSwitch(screen);
-    return MOTECH_OK;
+static int match_scenario_back(void) {
+    Setup_Release();
+    const int closed = UI_ScreenClose(MATCH_SCREEN_SCENARIO);
+    return closed != MOTECH_OK || UI_ScreenTop(UI_LAYER_MENU) >= 0 ? closed : G_MenuOpenCharacterSelect();
 }
 
 /**
@@ -112,12 +103,8 @@ static int match_results_quit(const MwuiAction *action) {
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
 static int match_scenario(const MwuiAction *action) {
-    if (Match_ResultsOverlayActive()) {
-        return match_results_quit(action);
-    }
     if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_BACK)) {
-        Setup_Release();
-        return UI_ScreenClose(MATCH_SCREEN_SCENARIO);
+        return match_scenario_back();
     }
     if (action->kind == MWUI_ACT_FOCUS) {
         /* The cursor chooses the arena it stands on. On the strap, or on no row, the arena stays. */

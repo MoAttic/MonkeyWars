@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Leaving the match results: QUIT GAME and back end a Quickmatch on the Main Menu, CONTINUE opens the next one, and a match
- * set up by hand goes back to its setup. The match start notice marks the match as the game does. The screen stack, the
+/* Leaving the match results: QUIT and back end a Quickmatch on the Main Menu, CONTINUE opens the next one, and a match set up
+ * by hand goes back to its setup, also out of a cup. SAVE writes the players back and stays. The match start notice marks the match as the game does. The screen stack, the
  * wipe and the calls of the row actions are stand ins that note their use. */
 #include <stdarg.h>
 #include <stdio.h>
@@ -65,7 +65,7 @@ int UI_ScreenClose(int owner) {
 }
 
 int UI_ScreenRefresh(int owner) {
-    (void)owner;
+    s_refreshes += owner == RESULTS_OWNER_RESULTS;
     return MOTECH_OK;
 }
 
@@ -123,13 +123,9 @@ void G_PauseReleaseMatch(void) {
     s_releases++;
 }
 
-s32 ScenarioSetup_IsCupSelected(void) {
-    return 0;
-}
-
-void Random_SetMenuChoiceResult(s32 value) {
-    (void)value;
-    Test_Check(false, "no cup answers a choice");
+void ScenarioSetup_SetCupCategory(s32 value);
+void ScenarioSetup_SetCupCategory(s32 value) {
+    s_cup = value;
 }
 
 void Frontend_ContinueCupOrOpenResults(void);
@@ -155,7 +151,8 @@ static void play(int quick) {
     const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     memset(&g_gameSession, 0, sizeof g_gameSession);
-    s_starts = s_releases = s_continues = s_wipe = 0;
+    s_starts = s_releases = s_continues = s_wipe = s_saves = s_refreshes = 0;
+    s_cup = 2; /* a cup with stages left */
     Menu_SetQuickmatchOptionsTransition(quick);
     s_top = PAUSE_SCREEN_START;
     Test_Check(G_PauseStartAction(&accept) == MOTECH_OK, "the notice accepts");
@@ -178,13 +175,13 @@ static void act(MwuiActionKind kind, int id) {
 int main(void) {
     play(1);
     act(MWUI_ACT_ACTIVATE, RESULTS_ROW_QUIT);
-    Test_Check(s_top == PAUSE_EXIT_MAIN_MENU, "QUIT GAME leaves a Quickmatch for the Main Menu");
-    Test_Check(s_releases == 1 && s_continues == 0, "QUIT GAME ends the match and opens no other");
+    Test_Check(s_top == PAUSE_EXIT_MAIN_MENU, "QUIT leaves a Quickmatch for the Main Menu");
+    Test_Check(s_releases == 1 && s_continues == 0, "QUIT ends the match and opens no other");
     Test_Check(Menu_IsQuickmatchMatch() == 0, "no later match counts as a Quickmatch");
 
     play(1);
     act(MWUI_ACT_BACK, 0);
-    Test_Check(s_top == PAUSE_EXIT_MAIN_MENU && s_releases == 1 && s_continues == 0, "back leaves as QUIT GAME does");
+    Test_Check(s_top == PAUSE_EXIT_MAIN_MENU && s_releases == 1 && s_continues == 0, "back leaves as QUIT does");
 
     play(1);
     act(MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE);
@@ -193,5 +190,14 @@ int main(void) {
     play(0);
     act(MWUI_ACT_BACK, 0);
     Test_Check(s_top == PAUSE_EXIT_MULTIPLAYER_SETUP && s_releases == 1, "a match set up by hand goes back to its setup");
+
+    play(0);
+    act(MWUI_ACT_ACTIVATE, RESULTS_ROW_QUIT);
+    Test_Check(s_top == PAUSE_EXIT_MULTIPLAYER_SETUP && s_cup == -1 && s_continues == 0, "QUIT ends a cup on the arena page");
+
+    play(0);
+    act(MWUI_ACT_ACTIVATE, RESULTS_ROW_SAVE);
+    Test_Check(s_saves == 1 && s_refreshes == 1 && s_top == RESULTS_OWNER_RESULTS && s_releases == 0 && s_continues == 0,
+               "SAVE writes the players back, shows how it went and stays on the results");
     return 0;
 }

@@ -39,6 +39,9 @@ static constexpr uint32_t SELECT_CUE_TURN = 3712;
 /** Cue played when a select page is left. */
 static constexpr uint32_t SELECT_CUE_BACK = 3708;
 
+/** The main menu, which character select goes back to with no page under it. */
+static constexpr int SELECT_NEXT_MAIN_MENU = 3;
+
 /** The tiers a bot of the reward table comes in, as the results name them. */
 static const char *const k_bot_tiers[] = {"EASY", "NORMAL", "HARD"};
 
@@ -158,7 +161,9 @@ static int select_character_action(const MwuiAction *action) {
         if (g_characterSelectionMenu) {
             (void)Selection_DestroyCharacterSelectionMenu();
         }
-        return UI_ScreenClose(UI_SELECT_OWNER_CHARACTER);
+        /* A match or a trial that ended leaves no page under this one. */
+        const int closed = UI_ScreenClose(UI_SELECT_OWNER_CHARACTER);
+        return closed != MOTECH_OK || UI_ScreenTop(UI_LAYER_MENU) >= 0 ? closed : UI_ScreenOpen(SELECT_NEXT_MAIN_MENU);
     }
     if (!g_characterSelectionMenu) {
         return MOTECH_ERR_INVALID;

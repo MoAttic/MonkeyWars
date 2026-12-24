@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * The results slice as UI_Scene trees: the score table of screen 17 for one to eight players at every size of the test
- * matrix, its portraits, words, columns, team badges for every goal and new medals, the screen 20 banner alpha sequence and
- * overlay tree, the Controller Pak row of the trial path and its absence in a multiplayer match, the QUIT GAME row of a
- * Quickmatch, the opening sweep, and the proof that no countdown symbol remains in the slice sources.
+ * matrix, its portraits, words, columns, team badges for every goal and new medals, the row of SAVE, CONTINUE and QUIT, the
+ * opening sweep, the arena page that follows, and the proof that no countdown symbol remains in the slice sources.
  */
 #include <errno.h>
 #include <math.h>
@@ -164,13 +163,10 @@ static void keys_resolve(const UI_ScreenDef *def, const MwuiNode *node) {
 /**
  * Seats players in the fake snapshot.
  * @param seats One to eight.
- * @param trial 1 for the trial path.
  */
-static void seat(int seats, int trial) {
+static void seat(int seats) {
     memset(&s_view, 0, sizeof s_view);
     s_view.seats = seats;
-    s_view.trial = trial;
-    s_view.winner = seats > 1 ? 0 : -1;
     (void)snprintf(s_view.level, sizeof s_view.level, "Lost Valley");
     s_view.goal = RESULTS_GOAL_DEATHMATCH;
     for (int i = 0; i < seats; i++) {
@@ -233,27 +229,27 @@ static void pictures(const MwuiNode *node, const char *key) {
     Test_Check(node->kind == MWUI_IMAGE && node->fit == MWUI_FIT_CONTAIN && strcmp(node->text_key, key) == 0, key);
 }
 
-/** The page holds the level, the headings, one row per player and CONTINUE, and its columns line up at every size. */
+/** The page holds the level, the headings, one row per player and the actions, and its columns line up at every size. */
 static void seats_matrix(void) {
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
     const UI_ScreenDef *def = def_of(RESULTS_OWNER_RESULTS);
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
         for (int seats = 1; seats <= RESULTS_MAX_SEATS; seats++) {
             int focus = 0;
-            seat(seats, 0);
+            seat(seats);
             const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
             const int count = solve(&test_matrix_sizes[s], root, boxes);
-            Test_Check(root->child_count == seats + 3, "the level, the headings, one row per player and CONTINUE");
+            Test_Check(root->child_count == seats + 3, "the level, the headings, one row per player and the actions");
             Test_Check(focus == RESULTS_ROW_CONTINUE, "the focus starts on CONTINUE");
             keys_resolve(def, root);
             Test_Check(strcmp(def->text(def->state, "results.level"), "LOST VALLEY") == 0, "the level name is upper cased");
-            Test_Check(count_kind(root, MWUI_BUTTON, nullptr) == 1, "one multiplayer button");
+            Test_Check(count_kind(root, MWUI_BUTTON, nullptr) == 3, "three actions");
             Test_Check(count_kind(root, MWUI_VIEWPORT, nullptr) == 0, "no box waits for a model nothing draws");
             float left[CELLS] = {0};
             int cells = 0;
             for (int i = 0; i < count; i++) {
                 const MwuiBox *box = &boxes[i];
-                if (box->depth != 2) {
+                if (box->depth != 2 || box->node->kind == MWUI_BUTTON) {
                     continue;
                 }
                 const int column = cells++ % CELLS;
@@ -279,7 +275,7 @@ static void score_table(void) {
         {"0023", "Player4", "HARD", "17", "6", "43%", "73"},
     };
     int focus = 0;
-    seat(4, 0);
+    seat(4);
     const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
     for (int c = 0; c < CELLS; c++) {
         const MwuiNode *cell = &root->children[1].children[c];
@@ -321,7 +317,7 @@ static void goal_columns(void) {
     static const char *const badges[RESULTS_TEAM_COUNT] = {"0099", "0098", "0097", "0095", "0096"};
     for (size_t g = 0; g < sizeof goals / sizeof goals[0]; g++) {
         int focus = 0;
-        seat(RESULTS_MAX_SEATS, 0);
+        seat(RESULTS_MAX_SEATS);
         s_view.goal = goals[g].goal;
         s_view.seat[RESULTS_MAX_SEATS - 1].team = RESULTS_TEAM_NONE;
         const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
@@ -349,7 +345,7 @@ static void medals(void) {
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
         int focus = 0;
-        seat(SEATS, 0);
+        seat(SEATS);
         s_view.seat[0].medals = 2;
         s_view.seat[0].medal[0] = RESULTS_MEDAL_FIRST;
         s_view.seat[0].medal[1] = RESULTS_MEDAL_LAST;
@@ -376,7 +372,7 @@ static void medals(void) {
         int cells = 0, shown = 0;
         for (int i = 0; i < count; i++) {
             const MwuiBox *box = &boxes[i];
-            if (box->depth == 2) {
+            if (box->depth == 2 && box->node->kind != MWUI_BUTTON) {
                 const int column = cells++ % COLUMNS;
                 if (cells <= COLUMNS) {
                     left[column] = box->rect.x0;
@@ -405,7 +401,7 @@ static void split_combos_centred(void) {
         for (size_t c = 0; c < SPLIT_COMBO_COUNT; c++) {
             int focus = 0;
             float page_w = 0.0f, page_h = 0.0f;
-            seat(split_combos[c].views, 0);
+            seat(split_combos[c].views);
             const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
             Test_Check(root->kind == MWUI_PANEL && mwui_measure(root, theme, scale, &page_w, &page_h), "the page measures");
             page_w = mwui_panel_cross(root, theme, scale, page_w, w);
@@ -428,79 +424,66 @@ static void split_combos_centred(void) {
     }
 }
 
-/** The banner alpha reads 255 at tick 26, then 225, 195 down to 0 at tick 35, derived from the step and the first frames. */
-static void banner_alpha(void) {
-    Test_Check(Match_BannerAlpha(MATCH_RESULTS_BANNER_FRAME - 1) == 0, "the banner is hidden before its frame");
-    Test_Check(Match_BannerAlpha(MATCH_RESULTS_BANNER_FRAME) == 255, "the banner shows on its frame");
-    Test_Check(Match_BannerAlpha(26) == 255, "255 at tick 26");
-    Test_Check(Match_BannerAlpha(27) == 225, "225 at tick 27");
-    Test_Check(Match_BannerAlpha(28) == 195, "195 at tick 28");
-    for (int tick = MATCH_RESULTS_FADE_FRAME; tick < 40; tick++) {
-        int expected = 255 - MATCH_RESULTS_FADE_STEP * (tick - MATCH_RESULTS_FADE_FRAME);
-        expected = expected < 0 ? 0 : expected;
-        Test_Check(Match_BannerAlpha(tick) == expected, "the fade runs 30 alpha a frame");
-    }
-    Test_Check(Match_BannerAlpha(34) == 15, "15 at tick 34");
-    Test_Check(Match_BannerAlpha(35) == 0, "0 at tick 35");
-    Test_Check(Match_BannerAlpha(36) == 0, "0 stays 0");
-}
-
-/** The overlay holds four viewports at alpha 210, the tie label or the banner, and QUIT GAME. */
-static void overlay_tree(void) {
-    const UI_ScreenDef *def = def_of(MATCH_SCREEN_SCENARIO);
-    int focus = 0;
-    Match_ResultsOverlayBegin(2, "Ana");
-    Test_Check(Match_ResultsOverlayActive() == 1, "the overlay is active");
-    for (int tick = 1; tick <= 40; tick++) {
-        const unsigned steps = (unsigned)Match_ResultsOverlayStep();
-        const bool voice = (steps & (unsigned)MATCH_RESULTS_STEP_VOICE) != 0U;
-        const bool refresh = (steps & (unsigned)MATCH_RESULTS_STEP_REFRESH) != 0U;
-        Test_Check(voice == (tick == MATCH_RESULTS_BANNER_FRAME), "the winner voice plays on frame 20 only");
-        Test_Check(refresh == (tick == MATCH_RESULTS_BANNER_FRAME || tick == 35), "the tree rebuilds when the banner appears or ends");
-        Test_Check(Match_ResultsOverlayBannerAlpha() == Match_BannerAlpha(tick), "the overlay reads the banner alpha");
-        const MwuiNode *root = build(MATCH_SCREEN_SCENARIO, &focus);
-        Test_Check(focus == MATCH_ROW_RESULTS_QUIT, "the focus starts on QUIT GAME");
-        for (int i = 0; i < MATCH_RESULTS_PANELS; i++) {
-            const MwuiNode *panel = find(root, MATCH_VIEW_RESULTS_1 + i);
-            Test_Check(panel != nullptr && panel->kind == MWUI_VIEWPORT, "four model panels");
+/** The row under the table: SAVE, CONTINUE and QUIT from left to right, whole inside the page at every size. */
+static void action_row(void) {
+    static const int full[] = {RESULTS_ROW_SAVE, RESULTS_ROW_CONTINUE, RESULTS_ROW_QUIT};
+    static const char *const words[] = {"SAVE", "CONTINUE", "QUIT"};
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    for (int seats = 1; seats <= RESULTS_MAX_SEATS; seats++) {
+        for (int quick = 0; quick < 2; quick++) {
+            for (int card = 0; card < 2; card++) {
+                int focus = 0;
+                seat(seats);
+                s_view.quick = quick;
+                s_view.can_save = card;
+                const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+                const MwuiNode *row = &root->children[root->child_count - 1];
+                Test_Check(row->kind == MWUI_HBOX && row->child_count == 3 - quick && count_kind(root, MWUI_BUTTON, nullptr) == 3 - quick,
+                           "the actions stand on one row, and a Quickmatch has no SAVE");
+                for (int i = 0; i < row->child_count; i++) {
+                    const MwuiNode *action = &row->children[i];
+                    Test_Check(action->id == full[i + quick] && strcmp(words_of(action), words[i + quick]) == 0,
+                               "the actions have the words and the order of the cartridge");
+                    Test_Check(!!action->disabled == (action->id == RESULTS_ROW_SAVE && !card), "SAVE waits for a player of a card");
+                }
+                Test_Check(focus == (card && !quick ? RESULTS_ROW_SAVE : RESULTS_ROW_CONTINUE),
+                           "the cursor starts on SAVE when it works, else on CONTINUE");
+                for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+                    const int count = solve(&test_matrix_sizes[s], root, boxes);
+                    const MwuiRect *page = &boxes[0].rect;
+                    const MwuiRect *last = nullptr;
+                    int found = 0;
+                    for (int i = 0; i < count; i++) {
+                        if (boxes[i].node->kind != MWUI_BUTTON) {
+                            continue;
+                        }
+                        const MwuiRect *at = &boxes[i].rect;
+                        Test_Check(at->x1 > at->x0 && at->y1 > at->y0 && at->x0 >= page->x0 - 0.05f && at->x1 <= page->x1 + 0.05f &&
+                                       at->y1 <= page->y1 + 0.05f,
+                                   "every action has room inside the page");
+                        Test_Check(!last || (at->x0 >= last->x1 - 0.05f && fabsf(at->y0 - last->y0) < 0.05f),
+                                   "the actions stand side by side");
+                        last = at;
+                        found++;
+                    }
+                    Test_Check(found == 3 - quick, "every action solves");
+                }
+            }
         }
-        Test_Check(find(root, MATCH_ROW_RESULTS_QUIT) != nullptr, "the quit row stays");
-        const int banner = count_kind(root, MWUI_LABEL, "match.results.banner");
-        Test_Check(banner == (tick >= MATCH_RESULTS_BANNER_FRAME && tick < 35 ? 1 : 0), "the banner shows from frame 20 until its alpha is 0");
-        Test_Check(count_kind(root, MWUI_LABEL, "match.results.tie") == 0, "no tie label with a winner");
-        keys_resolve(def, root);
     }
-    Test_Check(strcmp(def->text(def->state, "match.results.banner"), "Ana WINS") == 0, "the banner names the winner");
-    Match_ResultsOverlayEnd();
-    Test_Check(Match_ResultsOverlayActive() == 0, "the overlay ends");
-    Match_ResultsOverlayBegin(-1, nullptr);
-    for (int tick = 1; tick <= 40; tick++) {
-        Test_Check(((unsigned)Match_ResultsOverlayStep() & (unsigned)MATCH_RESULTS_STEP_VOICE) == 0U, "a tie plays no winner voice");
-    }
-    const MwuiNode *tie = build(MATCH_SCREEN_SCENARIO, &focus);
-    Test_Check(count_kind(tie, MWUI_LABEL, "match.results.tie") == 1, "a tie shows the tie label");
-    Test_Check(count_kind(tie, MWUI_LABEL, "match.results.banner") == 0, "a tie shows no banner");
-    Match_ResultsOverlayEnd();
-    const MwuiNode *setup = build(MATCH_SCREEN_SCENARIO, &focus);
-    Test_Check(find(setup, MATCH_ROW_ENTRY) != nullptr, "the plain setup page shows again after the overlay");
+    int kept = RESULTS_ROW_QUIT;
+    seat(2);
+    s_view.can_save = 1;
+    (void)build(RESULTS_OWNER_RESULTS, &kept);
+    Test_Check(kept == RESULTS_ROW_QUIT, "a refresh leaves the cursor on its action");
 }
 
-/** The Controller Pak row exists on the trial path and is absent in a multiplayer match. */
-static void pak_row(void) {
-    int focus = 0;
-    seat(1, 1);
-    const MwuiNode *trial = build(RESULTS_OWNER_RESULTS, &focus);
-    Test_Check(find(trial, RESULTS_ROW_PAK) != nullptr, "the trial path offers the Controller Pak row");
-    Test_Check(find(trial, RESULTS_ROW_CONTINUE) != nullptr, "the trial path offers CONTINUE");
-    seat(2, 0);
-    const MwuiNode *match = build(RESULTS_OWNER_RESULTS, &focus);
-    Test_Check(find(match, RESULTS_ROW_PAK) == nullptr, "the multiplayer path has no Controller Pak row");
-    Test_Check(find(match, RESULTS_ROW_CONTINUE) != nullptr, "the multiplayer path offers CONTINUE");
-
-    /* Both results pages gain one line when a player went back to a card, and none without one. */
+/** Both results pages gain one line once a player went back to a card, and none without one. */
+static void save_line(void) {
     static const int pages[] = {RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW};
     for (size_t p = 0; p < sizeof pages / sizeof pages[0]; p++) {
-        seat(1, 1);
+        int focus = 0;
+        seat(1);
         const int rows = build(pages[p], &focus)->child_count;
         (void)snprintf(s_view.save, sizeof s_view.save, "PLAYER SAVED");
         const MwuiNode *saved = build(pages[p], &focus);
@@ -516,44 +499,18 @@ static void pak_row(void) {
     }
 }
 
-/** A Quickmatch page has QUIT GAME under CONTINUE, both whole inside the page at every size. No other page has it. */
-static void quit_row(void) {
-    enum { QUICK_SEATS = 4 };
-    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+/** The arena page is the plain setup page, with nothing of a finished match on it. */
+static void arena_page(void) {
     int focus = 0;
-    seat(QUICK_SEATS, 0);
-    Test_Check(find(build(RESULTS_OWNER_RESULTS, &focus), RESULTS_ROW_QUIT) == nullptr, "a match set up by hand has no quit row");
-    seat(2, 1);
-    Test_Check(find(build(RESULTS_OWNER_RESULTS, &focus), RESULTS_ROW_QUIT) == nullptr, "a trial has no quit row");
-    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
-        seat(QUICK_SEATS, 0);
-        s_view.quick = 1;
-        const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
-        Test_Check(focus == RESULTS_ROW_CONTINUE, "the focus starts on CONTINUE");
-        Test_Check(count_kind(root, MWUI_BUTTON, nullptr) == 2, "a Quickmatch offers two rows");
-        const MwuiNode *quit = &root->children[root->child_count - 1];
-        Test_Check(quit->id == RESULTS_ROW_QUIT && strcmp(words_of(quit), "QUIT GAME") == 0, "the last row is QUIT GAME");
-        const int count = solve(&test_matrix_sizes[s], root, boxes);
-        const MwuiRect *page = nullptr, *above = nullptr, *below = nullptr;
-        for (int i = 0; i < count; i++) {
-            if (boxes[i].depth == 0) {
-                page = &boxes[i].rect;
-            } else if (boxes[i].node->id == RESULTS_ROW_CONTINUE) {
-                above = &boxes[i].rect;
-            } else if (boxes[i].node->id == RESULTS_ROW_QUIT) {
-                below = &boxes[i].rect;
-            }
-        }
-        Test_Check(page && above && below, "the page and both rows solve");
-        Test_Check(above->y1 > above->y0 && below->y0 >= above->y1 && below->y1 > below->y0 && below->y1 <= page->y1 + 0.05f,
-                   "both rows have room, QUIT GAME under CONTINUE");
-    }
+    const MwuiNode *setup = build(MATCH_SCREEN_SCENARIO, &focus);
+    Test_Check(find(setup, MATCH_ROW_ENTRY) != nullptr && focus >= MATCH_ROW_ENTRY && count_kind(setup, MWUI_LABEL, "match.results") == 0,
+               "the arena page opens on its arenas");
 }
 
 /** The image 103 sweep covers the page one node a tick for 13 ticks, ends solid black, then the page shows. */
 static void sweep(void) {
     int focus = 0;
-    seat(2, 0);
+    seat(2);
     Test_Check(ResultsSweep_Active() == 0, "no sweep before the page opens");
     ResultsSweep_Start();
     Test_Check(RESULTS_SWEEP_FRAMES == 13, "the sweep runs 13 frames");
@@ -584,28 +541,28 @@ static void refusals(void) {
     const UI_ScreenDef *def = def_of(RESULTS_OWNER_RESULTS);
     int focus = 0;
     Test_Check(Results_BadgeRecord(-1) == -1 && Results_BadgeRecord(RESULTS_TEAM_COUNT) == -1, "no badge outside the teams");
-    seat(2, 0);
+    seat(2);
     s_view.seat[1].team = RESULTS_TEAM_COUNT;
     Test_Check(def->build(def->state, &focus) == nullptr, "a team outside the badges refuses the page");
-    seat(2, 0);
+    seat(2);
     s_view.seat[1].portrait = RESULTS_PORTRAIT_LAST + 1;
     Test_Check(def->build(def->state, &focus) == nullptr, "a picture that is no portrait refuses the page");
     static const int strangers[] = {RESULTS_MEDAL_FIRST - 1, RESULTS_MEDAL_LAST + 1};
     for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; i++) {
-        seat(2, 0);
+        seat(2);
         s_view.seat[1].medals = 1;
         s_view.seat[1].medal[0] = strangers[i];
         Test_Check(def->build(def->state, &focus) == nullptr, "a picture that is no medal refuses the page");
     }
-    seat(2, 0);
+    seat(2);
     s_view.seat[1].medals = RESULTS_MAX_MEDALS + 1;
     Test_Check(def->build(def->state, &focus) == nullptr, "a seat with too many medals refuses the page");
-    seat(2, 0);
+    seat(2);
     s_view.goal = RESULTS_GOAL_COUNT;
     Test_Check(def->build(def->state, &focus) == nullptr, "an unknown goal refuses the page");
-    seat(0, 0);
+    seat(0);
     Test_Check(def->build(def->state, &focus) == nullptr, "a page with no seat refuses");
-    seat(1, 0);
+    seat(1);
     s_view.seats = RESULTS_MAX_SEATS + 1;
     Test_Check(def->build(def->state, &focus) == nullptr, "a page with too many seats refuses");
 }
@@ -669,9 +626,9 @@ int main(int argc, char **argv) {
         void (*run)(void);
     } cases[] = {
         {"seats_matrix", seats_matrix}, {"score_table", score_table},   {"goal_columns", goal_columns},
-        {"banner_alpha", banner_alpha}, {"overlay_tree", overlay_tree}, {"pak_row", pak_row},
+        {"action_row", action_row},     {"save_line", save_line},       {"arena_page", arena_page},
         {"sweep", sweep},               {"refusals", refusals},         {"no_countdown", no_countdown},
-        {"split_combos", split_combos_centred}, {"quit_row", quit_row}, {"medals", medals},
+        {"split_combos", split_combos_centred}, {"medals", medals},
     };
     if (argc != 2) {
         (void)fprintf(stderr, "usage: test_results_screen <case>\n");

@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The real results snapshot of a finished match: bots stand in the table beside humans, every number comes from the record
- * the cartridge page reads, the best player stands first for each goal, tied teams stay in slot order, and a tie has no
- * winner. */
+ * the cartridge page reads, the best player stands first for each goal, and tied teams stay in slot order. */
 #include <stdio.h>
 #include <string.h>
 
@@ -52,8 +51,15 @@ char *Match_UpdateRankText(s32 index) {
     return ranks[index];
 }
 
-const char *Achieve_TrialSaveText(void) {
-    return "PLAYER SAVED";
+static const char *s_saved = "";
+static bool s_can_save;
+
+const char *Achieve_SaveText(void) {
+    return s_saved;
+}
+
+bool Achieve_CanSavePlayers(void) {
+    return s_can_save;
 }
 
 /**
@@ -146,8 +152,7 @@ static void quickmatch(void) {
 
     order(&view, (const char *const[]){"MANTID", "BASTILLE", "PLAYER 1", "RAPTOR", nullptr});
     Test_Check(strcmp(view.level, "Bomb Shelter") == 0 && view.goal == RESULTS_GOAL_DEATHMATCH, "the level and the goal");
-    Test_Check(!view.trial && view.save[0] == '\0', "a Quickmatch is no trial");
-    Test_Check(view.winner == 0, "the first row wins");
+    Test_Check(!view.can_save && view.save[0] == '\0', "nobody came from a card and nothing was saved");
     Test_Check(strcmp(view.seat[0].title, "HARD") == 0 && strcmp(view.seat[1].title, "MEDIUM") == 0 &&
                    strcmp(view.seat[2].title, "NOVICE") == 0 && strcmp(view.seat[3].title, "EASY") == 0,
                "a bot shows its difficulty and a human its rank");
@@ -175,7 +180,7 @@ static void frag_tag(void) {
     order(&view, (const char *const[]){"ANA", "SYRA", nullptr});
 }
 
-/** A team game keeps teams together, the best team first, and a tie of the two best teams has no winner. */
+/** A team game keeps teams together, the best team first. */
 static void teams(void) {
     ResultsView view;
     match(RESULTS_GOAL_TEAM_FRAGS);
@@ -188,11 +193,10 @@ static void teams(void) {
     g_gameSettings.counters.counts[1] = 99;
     G_ResultsSnapshot(&view);
     order(&view, (const char *const[]){"SYRA", "BEN", "ANA", "RAPTOR", nullptr});
-    Test_Check(view.seat[0].team == 0 && view.seat[2].team == 1 && view.winner == 0, "the teams and the winner");
+    Test_Check(view.seat[0].team == 0 && view.seat[2].team == 1, "the teams");
     g_gameSettings.counters.scores[1] = 30;
     G_ResultsSnapshot(&view);
     order(&view, (const char *const[]){"ANA", "BEN", "RAPTOR", "SYRA", nullptr});
-    Test_Check(view.winner == -1, "two teams of one total tie");
 
     match(RESULTS_GOAL_FLAGS);
     human(0, "ANA", 9)->rank = 0;
@@ -224,7 +228,7 @@ static void tied_teams(void) {
         }
         G_ResultsSnapshot(&view);
         order(&view, (const char *const[]){"BEN", "ANA", "RAPTOR", "SYRA", nullptr});
-        Test_Check(view.seat[0].team == 1 && view.seat[2].team == 0 && view.winner == -1, "the first row is of the later team");
+        Test_Check(view.seat[0].team == 1 && view.seat[2].team == 0, "the first row is of the later team");
     }
     match(RESULTS_GOAL_TEAM_FRAGS);
     human(0, "ANA", 1);
@@ -234,30 +238,30 @@ static void tied_teams(void) {
     order(&view, (const char *const[]){"SYRA", "ANA", "BEN", nullptr});
 }
 
-/** A shared best score and a match of one player have no winner. */
-static void no_winner(void) {
+/** A match of one player has one row, and players of one score keep their slots. */
+static void shared_score(void) {
     ResultsView view;
     match(RESULTS_GOAL_DEATHMATCH);
     human(0, "ANA", 5);
     G_ResultsSnapshot(&view);
-    Test_Check(view.seats == 1 && view.winner == -1, "one player wins nothing");
+    Test_Check(view.seats == 1, "one player has one row");
     bot(7, "Syra", EASY, 5);
     G_ResultsSnapshot(&view);
     order(&view, (const char *const[]){"ANA", "SYRA", nullptr});
-    Test_Check(view.winner == -1, "a shared best score is a tie");
 }
 
-/** A trial names its save. A human with no profile and a bot of no known difficulty leave no seat. */
-static void trial_and_refusals(void) {
+/** The page names a save and offers one. A human with no profile and a bot of no known difficulty leave no seat. */
+static void save_and_refusals(void) {
     ResultsView view;
     match(RESULTS_GOAL_DEATHMATCH);
-    g_gameSettings.controllerMode = 2;
     human(0, "ANA", 5);
+    s_saved = "PLAYER SAVED";
+    s_can_save = true;
     G_ResultsSnapshot(&view);
-    Test_Check(view.trial == 1 && strcmp(view.save, "PLAYER SAVED") == 0, "a trial says how its save went");
+    Test_Check(view.can_save == 1 && strcmp(view.save, "PLAYER SAVED") == 0, "the page offers a save and says how one went");
     bot(7, "Syra", HARD + 1, 1);
     G_ResultsSnapshot(&view);
-    Test_Check(view.seats == 0 && view.winner == -1, "a difficulty past HARD is refused");
+    Test_Check(view.seats == 0, "a difficulty past HARD is refused");
     match(RESULTS_GOAL_DEATHMATCH);
     g_gameSettings.playerSettings[4].enabled = 1;
     G_ResultsSnapshot(&view);
@@ -269,7 +273,7 @@ int main(void) {
     frag_tag();
     teams();
     tied_teams();
-    no_winner();
-    trial_and_refusals();
+    shared_score();
+    save_and_refusals();
     return 0;
 }

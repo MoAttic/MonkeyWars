@@ -33,7 +33,7 @@ enum { BADGE_NONE = -1, BADGE_BASTILLE = 45, BADGE_MANTID, BADGE_SYMBIONT, BADGE
 /** Achievement counts that open the second and third unlock group. */
 enum { GROUP_TWO_COUNT = 18, GROUP_THREE_COUNT = 36 };
 
-/** How the save of the last recorded trial went. */
+/** How the last save since the match ended went. */
 static const char *s_save_text = "";
 
 /**
@@ -142,24 +142,38 @@ static int record_timed(int seat) {
 }
 
 /**
- * Writes each human that came from a Controller Pak back to the slot and profile of the card it was loaded from.
- * @return MOTECH_OK, or the first refusal of a card.
+ * Tells whether a seat holds a human that came from a Controller Pak. A profile with the fresh flag was made for this visit
+ * and belongs to no card.
+ * @param seat Seat 0 to TRIAL_SEATS minus one.
+ * @return True for a player with a card to go back to.
  */
-static int save_players(void) {
+static bool seat_has_card(int seat) {
+    return seat_is_human(seat) && g_localPlayerProfiles[seat].player >= 0 && g_localPlayerProfiles[seat].fresh == 0;
+}
+
+bool Achieve_CanSavePlayers(void) {
+    for (int seat = 0; seat < TRIAL_SEATS; seat++) {
+        if (seat_has_card(seat)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int Achieve_SavePlayers(void) {
     int refused = MOTECH_OK;
 
     for (int seat = 0; seat < TRIAL_SEATS; seat++) {
         const Profile *profile = &g_localPlayerProfiles[seat];
         uint8_t record[IN_PAKFMT_PROFILE_BYTES];
         static_assert(sizeof *profile == sizeof record, "a card holds the profile record of the game");
-        /* A profile with the fresh flag was made for this visit and belongs to no card. */
-        if (!seat_is_human(seat) || profile->player < 0 || profile->fresh != 0) {
+        if (!seat_has_card(seat)) {
             continue;
         }
         memcpy(record, profile, sizeof record);
         const int saved = Pak_PlayerSave(profile->player, profile->owner, record);
         if (saved != MOTECH_OK) {
-            (void)fprintf(stderr, "trial results: saving player %d to the card in slot %d refused, status %d\n", seat + 1,
+            (void)fprintf(stderr, "results: saving player %d to the card in slot %d refused, status %d\n", seat + 1,
                           profile->player + 1, saved);
             refused = refused != MOTECH_OK ? refused : saved;
         }
@@ -197,13 +211,9 @@ int Achieve_RecordTrialResult(void) {
     default:
         return MOTECH_OK;
     }
-    return save_players();
+    return Achieve_SavePlayers();
 }
 
-/**
- * Words on how the save of the last recorded trial went.
- * @return The words, empty when no player came from a card.
- */
-const char *Achieve_TrialSaveText(void) {
+const char *Achieve_SaveText(void) {
     return s_save_text;
 }

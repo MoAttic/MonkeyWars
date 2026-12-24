@@ -17,7 +17,7 @@ extern "C" {
 /** Focusable row and viewport ids of the results screens, the ids G_MenuResultsAction receives. */
 enum {
     RESULTS_ROW_CONTINUE = 1701,
-    RESULTS_ROW_PAK = 1702,
+    RESULTS_ROW_SAVE = 1702,
     RESULTS_ROW_QUIT = 1703,
     RESULTS_PREVIEW_ROW_CONTINUE = 1801,
     RESULTS_PREVIEW_ROW_BACK = 1802,
@@ -74,9 +74,8 @@ typedef struct ResultsView {
     ResultsSeat seat[RESULTS_MAX_SEATS];    /* best first */
     char level[RESULTS_LEVEL_CAPACITY];     /* the level name as the pack holds it */
     char save[RESULTS_SAVE_CAPACITY];       /* how the save of the players went, empty for no player of a card */
-    int trial;                              /* 1 on the trial path, which offers the Controller Pak row */
-    int quick;                              /* 1 for a Quickmatch match, which offers the QUIT GAME row */
-    int winner;                             /* the winning seat, or -1 for a tie or no winner */
+    int can_save;                           /* 1 when a player came from a card, which SAVE writes back to */
+    int quick;                              /* 1 for a Quickmatch match, which has no SAVE */
 } ResultsView;
 
 /**

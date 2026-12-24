@@ -7,13 +7,25 @@
 /**
  * Records a trial the humans won: the finished trial, the reward of its preset, the boss badge and the unlocks that follow,
  * then saves every player that came from a card. A lost trial and a match that is no trial change nothing.
- * @return MOTECH_OK, or the first refusal of a card, which Achieve_TrialSaveText then names.
+ * @return MOTECH_OK, or the first refusal of a card, which Achieve_SaveText then names.
  */
 int Achieve_RecordTrialResult(void);
 
 /**
- * Words on how the save of the last recorded trial went.
- * @return The words, empty when no player came from a card.
+ * Tells whether a human of the match came from a Controller Pak, so a save has a card to go to.
+ * @return true when one did.
  */
-const char *Achieve_TrialSaveText(void);
+bool Achieve_CanSavePlayers(void);
+
+/**
+ * Writes each human that came from a Controller Pak back to the slot and profile of the card it was loaded from.
+ * @return MOTECH_OK, also with no such player, or the first refusal of a card, which Achieve_SaveText then names.
+ */
+int Achieve_SavePlayers(void);
+
+/**
+ * Words on how the last save since the match ended went.
+ * @return The words, empty when nothing was saved.
+ */
+const char *Achieve_SaveText(void);
 #endif

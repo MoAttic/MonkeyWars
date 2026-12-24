@@ -2,11 +2,12 @@
 /**
  * @module Declarative UI_Scene trees for screens 17 (match results) and 18 (results model preview).
  *
- * Screen 17 is the cartridge results page: the level name, the score table and CONTINUE. The table holds one row per player,
+ * Screen 17 is the cartridge results page: the level name, the score table and SAVE, CONTINUE and QUIT on one row under it. The
+ * table holds one row per player,
  * bots included, best first: the character portrait, the name over the rank or difficulty, FRAGS, DEATHS and two columns the
  * goal of the match picks, HIT% and TAGS in a Quickmatch. After a match that gave a medal one more column shows the new
- * medals of each player, up to two. The Controller Pak row exists only on the trial path. CONTINUE opens another match after
- * a Quickmatch, so that page alone has QUIT GAME under it. Opening the page plays the image 103 sweep first:
+ * medals of each player, up to two. SAVE is greyed while no player came from a Controller Pak, and a Quickmatch has none.
+ * Opening the page plays the image 103 sweep first:
  * one node a tick, twelve black pictures and a solid black fill.
  * The model preview transform {0.3, 0.009, 3.0, -5.0, -100, -30} and the fill {150, 255} belong to the game side render.
  * No pixel size, inset or design size is written here: the scene supplies the design size and the solved boxes place
@@ -30,8 +31,8 @@ enum { WORDS_NAME, WORDS_TITLE, WORDS_FRAGS, WORDS_DEATHS, WORDS_FIRST, WORDS_SE
 /** Design units a column asks for. The heading row asks for the same, so both shrink alike and stay in line. */
 enum { RESULTS_COLUMN_W = 80, RESULTS_PLAYER_W = 160 };
 
-/** Rows of the page: the level name, the headings, the players, the save line, CONTINUE, the Controller Pak and QUIT GAME. */
-enum { RESULTS_MAX_CHILDREN = 1 + 1 + RESULTS_MAX_SEATS + 1 + 3 };
+/** Rows of the page: the level name, the headings, the players, the save line and the row of SAVE, CONTINUE and QUIT. */
+enum { RESULTS_MAX_CHILDREN = 1 + 1 + RESULTS_MAX_SEATS + 1 + 1, RESULTS_ACTIONS = 3 };
 
 /** Room of one cell's words, with the literal mark before them, and of the name of an archive picture. */
 enum { RESULTS_WORDS_CAPACITY = RESULTS_TITLE_CAPACITY + 1, RESULTS_KEY_CAPACITY = 12 };
@@ -289,9 +290,30 @@ static MwuiNode seat_row(int index, int columns) {
 }
 
 /**
+ * Builds the row of actions under the table: SAVE, CONTINUE and QUIT from left to right, as the cartridge places them.
+ * @return The row.
+ */
+static MwuiNode action_row(void) {
+    static MwuiNode actions[RESULTS_ACTIONS];
+    int count = 0;
+    if (!s_view.quick) {
+        actions[count++] = (MwuiNode){.id = RESULTS_ROW_SAVE, .text_key = "results.save.players", .disabled = !s_view.can_save};
+    }
+    actions[count++] = (MwuiNode){.id = RESULTS_ROW_CONTINUE, .text_key = "results.continue"};
+    actions[count++] = (MwuiNode){.id = RESULTS_ROW_QUIT, .text_key = "results.quit"};
+    for (int i = 0; i < count; i++) {
+        actions[i].kind = MWUI_BUTTON;
+        actions[i].min_w = RESULTS_COLUMN_W;
+        actions[i].weight = 1.0f;
+    }
+    return (MwuiNode){.kind = MWUI_HBOX, .children = actions, .child_count = count};
+}
+
+/**
  * Builds the results page tree from the game snapshot, or the sweep while it runs.
  * @param state Unused screen state.
- * @param focus_id Receives the row the focus starts on, or 0 during the sweep.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus: a page starts on SAVE when a player can
+ *        be saved, else on CONTINUE. It is 0 during the sweep.
  * @return The root of the tree, or nullptr for a snapshot the page cannot show.
  */
 static const MwuiNode *results_build(void *state, int *focus_id) {
@@ -328,15 +350,11 @@ static const MwuiNode *results_build(void *state, int *focus_id) {
     if (s_view.save[0] != '\0') {
         children[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "results.save", .alpha = RESULTS_ALPHA_STATUS};
     }
-    children[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = RESULTS_ROW_CONTINUE, .text_key = "results.continue"};
-    if (s_view.trial) {
-        children[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = RESULTS_ROW_PAK, .text_key = "results.pak"};
-    }
-    if (s_view.quick) {
-        children[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = RESULTS_ROW_QUIT, .text_key = "results.quit"};
-    }
+    children[count++] = action_row();
     root = (MwuiNode){.kind = MWUI_PANEL, .children = children, .child_count = count};
-    *focus_id = RESULTS_ROW_CONTINUE;
+    if (*focus_id == 0) {
+        *focus_id = s_view.can_save && !s_view.quick ? RESULTS_ROW_SAVE : RESULTS_ROW_CONTINUE;
+    }
     return &root;
 }
 
@@ -366,11 +384,11 @@ static const char *results_text(void *state, const char *key) {
         const char *key;
         int word;
     } words[] = {
-        {"results.pak", ROM_TEXT_CONTROLLER_PAK}, {"results.continue", ROM_TEXT_CONTINUE},
+        {"results.save.players", ROM_TEXT_SAVE}, {"results.continue", ROM_TEXT_CONTINUE},
         {"results.back", ROM_TEXT_GO_BACK},       {"results.frags", ROM_TEXT_FRAGS},
         {"results.deaths", ROM_TEXT_DEATHS},      {"results.hit", ROM_TEXT_HIT_PERCENT},
         {"results.tags", ROM_TEXT_TAGS},          {"results.flags", ROM_TEXT_FLAGS},
-        {"results.team", ROM_TEXT_TEAM},          {"results.quit", ROM_TEXT_QUIT_GAME},
+        {"results.team", ROM_TEXT_TEAM},          {"results.quit", ROM_TEXT_QUIT},
     };
     (void)state;
     if (!key) {

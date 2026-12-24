@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Game side of the declarative match results (17) and results model preview (18) screens: the snapshot of the
- * finished match, the row actions and the per frame step of the opening sweep and the screen 20 winner banner.
+ * finished match, the row actions and the per frame step of the opening sweep.
  */
 #include <ctype.h>
 #include <stdio.h>
@@ -36,12 +36,13 @@ extern void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex);
 extern struct PlayerSettingsOptionRow g_characterPortraitRecords[];
 extern int g_resultAchievementBadgeImages[];
 extern s32 g_selectedLevelId;
+extern void ScenarioSetup_SetCupCategory(s32 value);
 
-/** Screen id the match exit resolves from, the trial page and the Controller Pak page. */
-enum { RESULTS_SCREEN_SETUP = 20, RESULTS_SCREEN_TRIALS = 15, RESULTS_SCREEN_PAK = 19 };
+/** Screen id the match exit resolves from, and the trial page. */
+enum { RESULTS_SCREEN_SETUP = 20, RESULTS_SCREEN_TRIALS = 15 };
 
-/** Random menu choice result that leaves a cup for the next stage. */
-enum { RESULTS_CHOICE_CUP_LEAVE = 33 };
+/** The cup category of a match that plays no cup. */
+enum { RESULTS_NO_CUP = -1 };
 
 /** Bytes of the level name the pack holds, less the terminator. */
 enum { RESULTS_LEVEL_BYTES = 63 };
@@ -161,28 +162,6 @@ static void results_sort(int *slots, int seats, int ranking,
 }
 
 /**
- * Names the winner of a sorted table.
- * @param slots The settings slots, best first.
- * @param seats How many there are.
- * @param ranking What the match ranks by.
- * @return 0 for the first seat, or -1 for fewer than two seats or a tie, between teams in a team game.
- */
-static int results_winner(const int *slots, int seats, int ranking) {
-    if (seats < 2) {
-        return -1;
-    }
-    const Shared_PlayerSettingsRecord *best = &g_gameSettings.playerSettings[slots[0]];
-    for (int i = 1; i < seats; i++) {
-        const Shared_PlayerSettingsRecord *other = &g_gameSettings.playerSettings[slots[i]];
-        if (results_by_team() ? other->rank != best->rank && results_team_total(other) == results_team_total(best)
-                              : results_compare_scores(best, other, ranking) == 0) {
-            return -1;
-        }
-    }
-    return 0;
-}
-
-/**
  * Lists the players of the match in the order of the table, best first, as ScenarioSetup_SortResultsPlayers does. A team game
  * sorts by team total, then by score between neighbours of one team, so teams of one total stay mixed in slot order.
  * @param slots Receives the settings slots.
@@ -249,8 +228,8 @@ static bool results_seat(int slot, ResultsSeat *seat) {
 }
 
 /**
- * Copies the finished match: every player, humans and bots, best first, the level name, the winner and the trial path. A
- * player the table cannot show leaves no seat, and the page refuses a view without seats.
+ * Copies the finished match: every player, humans and bots, best first, the level name and how the save of the players went.
+ * A player the table cannot show leaves no seat, and the page refuses a view without seats.
  * @param view Receives the snapshot.
  */
 void G_ResultsSnapshot(ResultsView *view) {
@@ -259,13 +238,10 @@ void G_ResultsSnapshot(ResultsView *view) {
     const int seats = results_order(slots, ranking);
 
     memset(view, 0, sizeof *view);
-    view->winner = -1;
     view->goal = (ResultsGoal)g_currentResultMode.kind;
-    view->trial = g_gameSettings.controllerMode != 0;
     view->quick = Menu_IsQuickmatchMatch();
-    if (view->trial) {
-        (void)snprintf(view->save, sizeof view->save, "%s", Achieve_TrialSaveText());
-    }
+    view->can_save = Achieve_CanSavePlayers();
+    (void)snprintf(view->save, sizeof view->save, "%s", Achieve_SaveText());
     /* The buffer Scene_LoadLevelResources filled with Scene_CopyLevelName when the level loaded. */
     memcpy(view->level, g_world.resources.levelNameBuffer, RESULTS_LEVEL_BYTES);
     view->level[RESULTS_LEVEL_BYTES] = '\0';
@@ -276,7 +252,6 @@ void G_ResultsSnapshot(ResultsView *view) {
         }
     }
     view->seats = seats;
-    view->winner = results_winner(slots, seats, ranking);
 }
 
 /**
@@ -309,8 +284,8 @@ void G_ResultsRecordMatch(void) {
 }
 
 /**
- * Continues from the results: a trial returns to the trial page and a match opens the next quickmatch, the next cup stage
- * or the screen 20 results overlay.
+ * Continues from the results: a trial returns to the trial page and a match opens the next quickmatch, the next cup stage or
+ * the arena page.
  * @return MOTECH_OK.
  */
 static int results_continue(void) {
@@ -325,15 +300,12 @@ static int results_continue(void) {
 }
 
 /**
- * Leaves the results: a cup returns the leave choice, otherwise the exit screen of the match mode opens.
+ * Leaves the results for the exit screen of the match mode, and a cup with stages left ends there.
  * @return MOTECH_OK.
  */
 static int results_exit(void) {
     Results_PlayFlat(RESULTS_CUE_CONFIRM);
-    if (ScenarioSetup_IsCupSelected() == 1) {
-        Random_SetMenuChoiceResult(RESULTS_CHOICE_CUP_LEAVE);
-        return MOTECH_OK;
-    }
+    ScenarioSetup_SetCupCategory(RESULTS_NO_CUP);
     G_PauseReleaseMatch();
     if (g_gameSettings.controllerMode == 0) {
         G_ScreenSwitch(Menu_ResolveMatchExitScreen(RESULTS_SCREEN_SETUP));
@@ -341,6 +313,16 @@ static int results_exit(void) {
         G_ScreenSwitch(RESULTS_SCREEN_TRIALS);
     }
     return MOTECH_OK;
+}
+
+/**
+ * Writes the players that came from a card back to it. The page then says how the save went.
+ * @return MOTECH_OK, also for a refused card, which the page names, or the refusal of the refresh.
+ */
+static int results_save(void) {
+    Results_PlayFlat(RESULTS_CUE_CONFIRM);
+    (void)Achieve_SavePlayers();
+    return UI_ScreenRefresh(RESULTS_OWNER_RESULTS);
 }
 
 /**
@@ -352,10 +334,8 @@ static int results_activate(int id) {
     switch (id) {
     case RESULTS_ROW_CONTINUE:
         return results_continue();
-    case RESULTS_ROW_PAK:
-        Results_PlayFlat(RESULTS_CUE_CONFIRM);
-        G_ScreenSwitch(RESULTS_SCREEN_PAK);
-        return MOTECH_OK;
+    case RESULTS_ROW_SAVE:
+        return results_save();
     case RESULTS_ROW_QUIT:
         return results_exit();
     default:
@@ -422,15 +402,6 @@ void G_ResultsFrameTick(void) {
         (void)ResultsSweep_Step();
         if (UI_ScreenRefresh(RESULTS_OWNER_RESULTS) != MOTECH_OK) {
             ResultsSweep_Reset();
-        }
-    }
-    if (Match_ResultsOverlayActive()) {
-        const unsigned steps = (unsigned)Match_ResultsOverlayStep();
-        if ((steps & (unsigned)MATCH_RESULTS_STEP_VOICE) != 0U) {
-            (void)Results_PlayFlat(RESULTS_CUE_BANNER);
-        }
-        if ((steps & (unsigned)MATCH_RESULTS_STEP_REFRESH) != 0U) {
-            (void)UI_ScreenRefresh(MATCH_SCREEN_SCENARIO);
         }
     }
 }

@@ -465,11 +465,9 @@ command_done:
     return handled;
 }
 
-/* Team ids that may always pick up items (Pickup_CanCollect reads the same pair). */
-extern s32 g_playerSpecialModelIds[2];
 extern int Player_AddAmmo(void *, int, int);
 /* Powerup pickup handler (g_pickupPowerupDefinitions rows). A powerup the player already holds, or any pickup in a tag match by a
-   player not on one of the g_playerSpecialModelIds teams, only gives the pickup feedback. Otherwise the powerup takes weapon key
+   player without one of the first two g_playerSpecialModelIds models, only gives the pickup feedback. Otherwise the powerup takes weapon key
    3 or 7, whichever no action slot uses yet (none free: refused, returns 0); outside tag matches it becomes the
    pending weapon. Then the feedback plays and the entry's ammunition is added. Returns 1 when taken. */
 int Pickup_HandlePowerWeaponPickup(SharedPlayer *player, const PickupPowerupRow *row)

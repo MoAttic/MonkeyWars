@@ -41,7 +41,7 @@ struct Profile g_localPlayerProfiles[4];
 s32 g_pickupSavedMusicPlaybackEnabled;
 int g_fragTagModelId = IT_MODEL;
 int g_characterModelIds[17] = {BODY_MODEL};
-s32 g_playerSpecialModelIds[2];
+s32 g_playerSpecialModelIds[3] = {1121, 1122, IT_MODEL};
 float g_frameElapsedTime;
 
 static SharedPlayer s_players[PLAYERS];

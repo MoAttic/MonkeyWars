@@ -561,7 +561,6 @@ char g_playerSecondaryLightPattern[8] = {
 char g_playerAlternateModeLightPattern[8] = {
     3, -1, 0, 64, 0, 0, 0, -1,
 };
-int g_playerDeathEffectModelIds[2] = {1122, 3};
 u32 g_playerAmmoFirstMoverScript[24] = {
     0x00000003, 0x00000078, 0xffffffe0, 0x00000002, 0x00000002, 0x00000060, 0x00000004, 0x0004cccc,
     0x00000002, 0x00000060, 0x00000006, 0x00000000, 0x00000003, 0x00000078, 0xffffffd2, 0x00000002,

@@ -136,12 +136,11 @@ s32 Playerai_FindHighestScoringPlayerIndex(struct CPlayerPool_t *game) {
 
 /** Return the animation-table offset selected by the actor state. */
 s32 Playerai_SelectCharacterSound(struct SharedPlayer *player, s32 baseSoundId) {
-    s32 *types = &g_fragTagModelId;
     u16 type = player->actor.type;
     char *state;
     s32 offset;
 
-    if (type == types[0]) {
+    if (type == g_playerSpecialModelIds[2]) {
         switch (g_gameSettings.counters.m_nFragTagSkin) {
         case 0:
             offset = 1300;
@@ -157,9 +156,9 @@ s32 Playerai_SelectCharacterSound(struct SharedPlayer *player, s32 baseSoundId) 
             offset = 1300;
             break;
         }
-    } else if (type == types[-2]) {
+    } else if (type == g_playerSpecialModelIds[0]) {
         offset = 400;
-    } else if (type == types[-1]) {
+    } else if (type == g_playerSpecialModelIds[1]) {
         offset = 1000;
     } else {
         state = ((char *)(player->record));

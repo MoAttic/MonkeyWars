@@ -27,7 +27,7 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     s32 noState7;
     s32 i;
     id = InstHdr_GetActorType(prop);
-    if (actor->actor.type != 1 || (actor->actor.flags & 0x300000) == 0) {
+    if (actor->actor.kind != 1 || (actor->actor.flags & 0x300000) == 0) {
         return 0;
     }
     if (actor->health == 0) {

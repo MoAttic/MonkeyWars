@@ -734,7 +734,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, void *animationContext, L
         if (g_gameSettings.local) {
             if (((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled && g_gameSettings.counters.m_bFragTagOn && player->health == 0) return;
 #line 701
-            if (g_gameSettings.local && (player->roundResetWordB || player->actor.type == g_playerDeathEffectModelIds[0]) &&
+            if (g_gameSettings.local && (player->roundResetWordB || player->actor.type == g_playerSpecialModelIds[1]) &&
                 player->health == 0) return;
         }
         if (player->fxFlags & 0x20) Player_DrawTintedPlayer(actor, animationContext, context);

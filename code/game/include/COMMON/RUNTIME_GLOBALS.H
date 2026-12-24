@@ -182,7 +182,6 @@ extern const char g_particleSwooshes[18];
 extern CVector3 g_particleTertiaryContactPosition;
 extern struct CCollisionInfo2_t g_playerCollisionProbe;
 extern f32 g_playerDamageAndDistanceConstants;
-extern int g_playerDeathEffectModelIds[2];
 extern struct ActionState g_playerSpecialAnimationTable[];
 extern const float g_playerSwimConstants[34];
 extern struct CCollisionInfo2_t g_portalAlternateCollisionQuery;

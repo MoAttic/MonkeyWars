@@ -925,8 +925,8 @@ extern int g_profileRank15LocalizedTitles[];
 
 extern f32 g_audioSampleTimeConstants[2];
 
-/* Character IDs: movement also reads the third word at g_fragTagModelId. */
-extern s32 g_playerSpecialModelIds[];
+/* The models of the special players. The third one is the Frag Tag model, g_fragTagModelId. */
+extern s32 g_playerSpecialModelIds[3];
 
 extern s32 g_optionsTransitionEventCodes;
 

@@ -11,7 +11,7 @@
 extern s32 Pickup_CanCollect(void *prop, SharedPlayer *actor);
 extern s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id);
 
-enum { MAX_HEALTH = 100 << 8, CAPACITY = 200 };
+enum { MAX_HEALTH = 100 << 8, CAPACITY = 200, BODY_MODEL = 1120 };
 
 /* The character definition: max health for Player_GetMaxHealth, ammunition capacities at 0x108, here with room for
  * every ammunition class. */
@@ -32,7 +32,8 @@ static void reset_player(void)
     character.health.health = 100;
     for (int i = 0; i < 7; i++)
         character.ammo.capacity[i] = CAPACITY;
-    player.actor.type = 1;
+    player.actor.kind = 1;
+    player.actor.type = BODY_MODEL;
     player.actor.flags = 0x300000;
     player.actor.definition = &character;
     player.record = (void *)&settings;
@@ -139,6 +140,9 @@ static void check_specials_and_refusals(void)
     reset_player();
     player.actor.flags = 0;
     Test_Check(!can_collect(g_pickupWeaponDefinitions[0].head.id), "a disabled actor collects nothing");
+    reset_player();
+    player.actor.kind = 2;
+    Test_Check(!can_collect(g_pickupWeaponDefinitions[0].head.id), "an actor that is no player collects nothing");
 }
 
 /**

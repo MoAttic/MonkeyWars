@@ -535,7 +535,6 @@ extern float g_audioTransformSecondaryScale;
 extern int g_libsnHostTransportMode;
 extern float g_weaponWheelInitialSlotScale;
 extern float g_teamWheelInitialSlotScale;
-extern int g_playerDeathEffectModelIds[2];
 extern Triple g_playerRideBaseOffset;
 extern float g_playerRideBumpThreshold;
 extern float g_cameraViewportBottomInset;

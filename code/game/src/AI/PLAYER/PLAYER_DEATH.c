@@ -423,7 +423,7 @@ case 7:
 #line 405
         }
         G_SoundFlat(530);
-        if ((((struct SharedPlayer *)player)->roundResetWordB != 0) || (deathEffectActorKind = ((struct SharedPlayer *)player)->actor.type, (deathEffectActorKind == g_playerDeathEffectModelIds[0])) || (deathEffectActorKind == g_playerDeathEffectModelIds[1])) {
+        if ((((struct SharedPlayer *)player)->roundResetWordB != 0) || (deathEffectActorKind = ((struct SharedPlayer *)player)->actor.type, (deathEffectActorKind == g_playerSpecialModelIds[1])) || (deathEffectActorKind == g_playerSpecialModelIds[2])) {
             spawnVector.x = player->actor.position0.x;
             spawnVector.y = player->actor.position0.y + g_playerDeathHeightOffsets.projectile;
             deathEffectFlags = 1;

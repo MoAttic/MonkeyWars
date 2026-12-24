@@ -313,8 +313,8 @@ int g_characterModelIds[17] = {
     1120, 1120, 1120, 1120, 1120, 1120, 1120, 1120,
     1120,
 };
-s32 g_playerSpecialModelIds[1] = {
-    1121,
+s32 g_playerSpecialModelIds[3] = {
+    1121, 1122, 1123,
 };
 int g_fragTagModelId = 1123;
 u32 g_hudStatusWidgetMoverScriptFour[15] = {

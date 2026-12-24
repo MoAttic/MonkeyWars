@@ -1,5 +1,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WORLD.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
@@ -43,7 +44,7 @@ void Simpinst_UpdateModelAndScale(void *staticObject) {
     ((StaticObject *)(o))->material = (((PropGeometry *)((((StaticObject *)(o))->type))))->material;
 #line 45
 
-    if (g_simpleObjectPauseState == 0) {
+    if (g_gameSession.clockPaused == 0) {
         char *state = ((char *)(((StaticObject *)(o))->type));
 #line 48
         if (*(s32 *)state == 12) {

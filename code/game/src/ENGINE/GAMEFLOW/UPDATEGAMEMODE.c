@@ -51,7 +51,7 @@ extern void Cinema_RequestSequenceFade(void);
 extern void Session_ResetMode4Effects(void);
 
 static int SkipBootSequence(GameSession *session) {
-    if (g_attractTimeoutEnabled || g_gameSettings.counters.transitionActive ||
+    if (g_gameSettings.counters.transitionActive ||
         (!Boot_ModeIsIntro(session->mode) && session->mode != BOOT_MODE_TRANSITION))
         return 0;
     const int skip_intro = G_BootSkip();
@@ -120,7 +120,7 @@ void UpdateGameMode(void *session) {
         fn(session);
         field = ((GameSession *)session)->mode;
     }
-    if (field >= 13 && field < 20 && !g_attractTimeoutEnabled && !g_gameSettings.counters.transitionActive)
+    if (field >= 13 && field < 20 && !g_gameSettings.counters.transitionActive)
         UpdateArenaSequence(field);
 #line 58
     if (field != 20 && g_gameModeTransitionFrames != 0) {

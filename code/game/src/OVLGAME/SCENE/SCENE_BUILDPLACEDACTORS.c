@@ -67,7 +67,7 @@ extern void Cache_UnlockResource(void *, void *);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 
 /* Runs Scene_LoadPreviewBufferA_SceneBuildplacedactors and Scene_LoadPreviewBufferB_SceneBuildplacedactors on a large state block, then clears its word at offset
-   0x1B444, sets the word at 0x1B448 to 0x15 and copies g_menuOptionAvailabilityFlags into the word at 0x1B44C. */
+   0x1B444, sets the word at 0x1B448 to 0x15 and copies g_gameSettings.unlockedLevels into the word at 0x1B44C. */
 
 
 extern void Scene_LoadPreviewBufferA(Shared_World *);
@@ -333,7 +333,7 @@ void Scene_InitPreview(Shared_World *world, s32 level) {
     Scene_LoadPreviewBufferB(world);
     world->previewState = 0;
     world->previewTimer = 21;
-    world->previewStart = g_menuOptionAvailabilityFlags;
+    world->previewStart = g_gameSettings.unlockedLevels;
 }
 
 extern void Cache_ReleaseResource(void *, void *); /* extern */

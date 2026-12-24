@@ -91,7 +91,6 @@ GameState g_gameStateBlock;
 u32 g_mode4TextureEffectState[16];
 IntrusiveList g_cameraShakeEffectList;
 
-s32 g_attractTimeoutEnabled;
 unsigned long long g_previousFrameSystemTime;
 int g_frameTimingTicks;
 int g_frontendEntryState;

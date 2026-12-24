@@ -1,0 +1,273 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The attract run is one word, g_gameSettings.counters.transitionActive. The setup of the demo match writes it, and the
+ * real draw, input, update and player reset units all follow it. The engine calls are recorded. */
+#include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/PROFILE_FIELDS.H"
+#include "COMMON/SESSION_CALLBACKS.H"
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/WORLD.H"
+#include "PORT/BOOT_MODES.H"
+#include "test_check.h"
+
+#include <stdio.h>
+#include <string.h>
+
+extern void DrawSessionWithAttractTimeout(void *session);
+extern void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 target);
+extern void UpdateGameMode(void *session);
+extern void Player_ResetPlayerForRound(void *player, s32 character);
+
+enum {
+    MATCH_MODE = 11, ARENA_MODE = 14, FADE_MODE = 20, FADING_IN = 1, FADING_OUT = 2,
+    FIRST_LOGO = BOOT_MODE_FIRST_LOGO, TITLE = BOOT_MODE_TITLE, ENTER_TARGET = 13, CANCEL_TARGET = 9
+};
+
+/* The state the units read. */
+Shared_World g_world;
+GameSession g_gameSession;
+struct Shared_Game g_gameSettings;
+struct Profile g_localPlayerProfiles[4];
+struct ControllerProfile g_combinedControllerProfile;
+struct SessionCallbacks g_sessionCallbacks[21];
+struct Preset *g_currentStagePreset;
+f32 g_snapshotModeTransitionTimer = 1.0f;
+s32 g_sessionUpdateResetFlag;
+int g_sessionUpdateCount;
+int g_gameModeTransitionFrames;
+int g_playerHitCounts[8];
+int g_playerCountedShots[28];
+float g_respawnPlayerInitialFade = 1.0f;
+float g_respawnPlayerInitialBob = 60.0f;
+unsigned int g_gameLoopFrameCount;
+short g_playerStateDialogGroups[8];
+char g_roundStartModeSpecificDialogTable[1], g_playerMenuDialogTable[1], g_roundStartDefaultDialogTable[1];
+
+static struct GameplayCamera s_view;
+static bool s_press, s_enter, s_skip;
+static int s_boots, s_ends, s_updates, s_brains;
+
+unsigned char *SettingsStorage(void) { return (unsigned char *)&g_gameSettings; }
+
+bool G_SequenceTake(void)
+{
+    const bool taken = s_press;
+    s_press = false;
+    return taken;
+}
+bool G_SequenceEnterTake(void)
+{
+    const bool taken = s_enter;
+    s_enter = false;
+    return taken;
+}
+bool G_SequencePending(void) { return false; }
+void G_SequenceEnd(void) { ++s_ends; }
+void G_BootStart(void) { ++s_boots; }
+bool G_BootSkip(void) { return s_skip; }
+int UI_ScreenTop(int layer)
+{
+    (void)layer;
+    return -1;
+}
+int UI_ScreenClose(int owner)
+{
+    (void)owner;
+    return -1;
+}
+int UI_ScreenOpen(int owner)
+{
+    (void)owner;
+    return -1;
+}
+void R_InterpGlobalReset(void) {}
+void Frontend_RequestScreenMode(s32 value) { (void)value; }
+void Scene_UpdateAndDrawWorld(void *world) { (void)world; }
+void Gsky_DrawPlayerListNoOp(void) {}
+void OnScreen_DrawStatusBars(void *hud) { (void)hud; }
+void Tengine_UpdateArtsendTexturePreview(void) {}
+void DrawSessionFade(GameSession *session) { (void)session; }
+s32 Cinema_IsSequenceIdle(void) { return 0; }
+int Cinema_IsSequenceActive(void) { return 0; }
+void Cinema_RequestSequenceFade(void) {}
+s32 CCinema_ProcessPendingTrack(void) { return 0; }
+s32 Control_IsSnapshotActive(void) { return 0; }
+void Control_TickSnapshotCountdown(void) {}
+void Session_ResetMode4Effects(void) {}
+void AdvanceBootOnPress(GameSession *session) { (void)session; }
+void UpdateFrameTiming(void *session) { (void)session; }
+void *Pools_RecycleModel(void *state)
+{
+    (void)state;
+    return &s_view;
+}
+void TeamSelect_ResetWeaponWheel(void *menu) { (void)menu; }
+void TeamSelect_ResetTeamWheel(void *menu) { (void)menu; }
+int Player_GetLevelProgress(void *profile, s32 character)
+{
+    (void)profile;
+    (void)character;
+    return 0;
+}
+void Player_ResetPlayerWeapons(SharedPlayer *player) { (void)player; }
+void Playerai_ClearDamageTimers(SharedPlayer *player) { (void)player; }
+void Playerai_InitializePlayerHealth(SharedPlayer *player) { (void)player; }
+void Playerai_InitializeMovementAndAim(void *player) { (void)player; }
+void Control_SetProfileMode(void *profile, int mode)
+{
+    (void)profile;
+    (void)mode;
+}
+void Nav_ResetPlayerState(void *brain)
+{
+    (void)brain;
+    ++s_brains;
+}
+int IsModeThirteen(void) { return 0; }
+uint32_t G_SoundFlat(uint32_t cue)
+{
+    (void)cue;
+    return 0;
+}
+void Barrel_StopActorLoopingSound(LevelActor *actor, s32 *state)
+{
+    (void)actor;
+    (void)state;
+}
+void Animpool_ReleaseSceneEffect(LevelActor *actor) { (void)actor; }
+void Menu_OpenDialog(void *owner, void *table, intptr_t player, intptr_t controller, intptr_t index)
+{
+    (void)owner;
+    (void)table;
+    (void)player;
+    (void)controller;
+    (void)index;
+}
+
+/** The update handler of the mode on screen. */
+static void count_update(void *session)
+{
+    (void)session;
+    ++s_updates;
+}
+
+/** Puts the session in a mode with the attract word of the record set or clear. */
+static GameSession *start(int mode, s32 attract)
+{
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    memset(&g_gameSession, 0, sizeof g_gameSession);
+    memset(&g_combinedControllerProfile, 0, sizeof g_combinedControllerProfile);
+    s_press = s_enter = s_skip = false;
+    s_boots = s_ends = s_updates = 0;
+    g_gameSession.mode = mode;
+    g_gameSettings.counters.transitionActive = attract;
+    return &g_gameSession;
+}
+
+/** Draws the session once at a time with the buttons held. */
+static void draw(GameSession *session, f32 time, s32 buttons)
+{
+    session->transitionTime = time;
+    g_combinedControllerProfile.buttons = buttons;
+    DrawSessionWithAttractTimeout(session);
+}
+
+static bool left_for(const GameSession *session, int target)
+{
+    return session->mode == FADE_MODE && session->target == target && session->transitionTime == 0.0f &&
+           g_gameSettings.counters.transitionActive == 0;
+}
+
+/** The attract run ends on a press, on a button after its start and at its end, and a played match never does. */
+static void check_draw(void)
+{
+    GameSession *session = start(MATCH_MODE, 0);
+    s_press = true;
+    draw(session, 700.0f, 1);
+    Test_Check(session->mode == MATCH_MODE && s_press && s_boots == 0, "a played match has no attract end");
+
+    session = start(MATCH_MODE, 1);
+    draw(session, 29.0f, 1);
+    Test_Check(session->mode == MATCH_MODE && g_gameSettings.counters.transitionActive == 1,
+               "a button at the start of the attract run is dropped");
+    draw(session, 31.0f, 0);
+    Test_Check(session->mode == MATCH_MODE && g_gameSettings.counters.transitionActive == 1, "the attract run goes on");
+    draw(session, 31.0f, 1);
+    Test_Check(left_for(session, TITLE) && s_boots == 0, "a button ends the attract run on the title");
+
+    session = start(MATCH_MODE, 1);
+    s_press = true;
+    draw(session, 5.0f, 0);
+    Test_Check(left_for(session, TITLE) && s_ends == 1, "a press ends the attract run on the title");
+
+    session = start(MATCH_MODE, 1);
+    draw(session, 676.0f, 0);
+    Test_Check(left_for(session, FIRST_LOGO) && s_boots == 1, "the end of the attract run starts the boot over");
+}
+
+/** The enter press of a played match is taken and the one of an attract run is left. */
+static void check_input(void)
+{
+    GameSession *session = start(MATCH_MODE, 0);
+    s_enter = true;
+    HandleSessionTransitionInput(session, CANCEL_TARGET, ENTER_TARGET);
+    Test_Check(!s_enter && session->mode == FADE_MODE && session->target == ENTER_TARGET, "a played match takes the press");
+
+    session = start(MATCH_MODE, 1);
+    s_enter = true;
+    HandleSessionTransitionInput(session, CANCEL_TARGET, ENTER_TARGET);
+    Test_Check(s_enter && session->mode == MATCH_MODE, "an attract run leaves the press");
+}
+
+/** The boot skip and the end of the arena sequence wait for the attract run. */
+static void check_update(void)
+{
+    g_sessionCallbacks[FIRST_LOGO].update = (void *)count_update;
+    g_sessionCallbacks[ARENA_MODE].update = (void *)count_update;
+
+    GameSession *session = start(FIRST_LOGO, 0);
+    s_skip = true;
+    UpdateGameMode(session);
+    Test_Check(session->phase == FADING_OUT && session->target == TITLE && s_updates == 0, "the skipped boot goes to the title");
+    session = start(FIRST_LOGO, 1);
+    s_skip = true;
+    UpdateGameMode(session);
+    Test_Check(session->phase == 0 && s_updates == 1, "an attract run is no boot to skip");
+
+    session = start(ARENA_MODE, 0);
+    UpdateGameMode(session);
+    Test_Check(s_updates == 1 && s_ends == 1, "a played arena ends the sequence");
+    session = start(ARENA_MODE, 1);
+    UpdateGameMode(session);
+    Test_Check(s_updates == 1 && s_ends == 0, "an attract run keeps its sequence");
+}
+
+/** The computer plays every player of an attract run, and each keeps the view it is shown in. */
+static void check_players(void)
+{
+    static SharedPlayer player;
+    for (s32 attract = 0; attract < 2; ++attract) {
+        (void)start(MATCH_MODE, attract);
+        memset(&player, 0, sizeof player);
+        player.record = &g_gameSettings.playerSettings[0];
+        s_brains = 0;
+        Player_ResetPlayerForRound(&player, 3);
+        Test_Check(player.computerControlled == attract, "the computer plays the players of an attract run only");
+        Test_Check(s_brains == attract, "a player of an attract run starts with a fresh brain");
+        Test_Check((void *)player.view == (void *)&s_view, "a shown player keeps its view");
+    }
+}
+
+int main(void)
+{
+    check_draw();
+    check_input();
+    check_update();
+    check_players();
+    (void)printf("settings_attract: draw, input, update and players follow the attract word of the settings record\n");
+    return 0;
+}

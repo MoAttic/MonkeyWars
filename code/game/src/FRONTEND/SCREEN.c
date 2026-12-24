@@ -25,7 +25,6 @@ extern s32 g_frontendCurrentVideoModeIndex;
 extern FrontendVideoDimensions g_frontendRegionVideoModes[2][5];
 extern struct FrontendVideoModeParameters g_frontendDefaultVideoModes[];
 extern RecGobjinstSampleBoneTranslation g_frontendVideoModeRenderConfigs[];
-extern u8 g_frontendSavedVideoModeIndex;
 static inline void set_config(int a,int b,int c,int d,int e) {
         g_frontendViDitherFilterEnabled = a;
         g_geometryAntialiasingEnabled = b;
@@ -51,7 +50,7 @@ void Frontend_ApplyVideoMode(void) {
         } else {
             g_frontendCurrentVideoModeIndex = 0;
         }
-        g_frontendSavedVideoModeIndex = (u8)g_frontendCurrentVideoModeIndex;
+        g_gameSettings.resolution = (u8)g_frontendCurrentVideoModeIndex;
     }
     switch(CONSOLE_TV_TYPE) {
     case 1: videoMode=&((struct FrontendVideoModeParameters *)g_frontendRegionVideoModes)[g_frontendCurrentVideoModeIndex];break;
@@ -146,7 +145,7 @@ void Frontend_UpdateScreenMode(void) {
         } else {
             g_frontendCurrentVideoModeIndex = 0;
         }
-        g_frontendSavedVideoModeIndex = (u8)g_frontendCurrentVideoModeIndex;
+        g_gameSettings.resolution = (u8)g_frontendCurrentVideoModeIndex;
     }
     if ((g_selectionMessageStage < 5) && (g_frontendActiveVideoModeIndex != g_frontendCurrentVideoModeIndex)) {
         Frontend_ApplyVideoMode();

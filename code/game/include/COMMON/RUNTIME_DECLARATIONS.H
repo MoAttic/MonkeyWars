@@ -892,8 +892,6 @@ extern char g_centsToPitchRatioConstants[];
 
 extern f32 k_playerMenuSpriteScaleConstants[2];
 
-extern u8 g_frontendSavedVideoModeIndex;
-
 extern char g_SelectPromptTextGroupFourCase1Text[];
 
 extern WidgetEventHandler g_optionsTransitionEventCallbacks;
@@ -981,8 +979,6 @@ extern s32 g_flickerWidgetEventActorKinds;
 extern char g_playerModelResourceTag[];
 
 extern ScalarFloatView g_playerDamageTimerFrameScale;
-
-extern s32 g_campaignCompletionMenuEnabled;
 
 extern Ctx g_piInterruptManager;
 
@@ -1276,8 +1272,6 @@ extern s32 g_sliderWidgetEventIds;
 extern s32 g_weaponReleaseSpinApproachRate;
 
 extern s32 g_controllerSetupSaved;
-
-extern s32 g_attractTimeoutEnabled;
 
 extern FieldRow g_resultsEventIds[];
 

@@ -29,7 +29,7 @@ extern void Events_ApplyDamageEvent(void *, void *, s32, CVector3, Shared_Damage
 extern void CScene_StartEventClips(void *, void *, s32, CVector3, f32, f32);
 #line 22
 
-/* Plays an effect at a position through SoundElement_PlayPositionedSoundWithScale unless the global g_simpleObjectPauseState is set, selecting the target from the given object's type and team masks and choosing the scale from the global option flags. Adapted from Events_PlayClipEvent with the null object test and case 2 removed, a team test for case 0, a mask test for case 1, and the scale constants changed. */
+/* Plays an effect at a position through SoundElement_PlayPositionedSoundWithScale unless g_gameSession.clockPaused is set, selecting the target from the given object's type and team masks and choosing the scale from the global option flags. Adapted from Events_PlayClipEvent with the null object test and case 2 removed, a team test for case 0, a mask test for case 1, and the scale constants changed. */
 
 
 

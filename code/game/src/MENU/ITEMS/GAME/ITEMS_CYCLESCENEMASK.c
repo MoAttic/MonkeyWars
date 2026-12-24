@@ -18,7 +18,7 @@
 extern s32 g_controllerPakProbeState;
 
 /* Returns the name the object at offset 0x5D8 of an actor's owner holds, falling back to
-   g_playerPartnerNameFallback when the actor has no owner or the owner has no such object. */
+   g_gameSettings.defaults when the actor has no owner or the owner has no such object. */
 
 
 
@@ -36,7 +36,7 @@ extern unsigned int Control_IsAButtonPressed(struct ControllerProfile *profile);
 
 
 
-/* Replaces the signed byte at offset 0x7B of the second argument's owner settings (or the defaults g_playerPartnerNameFallback) with what Menu_AdjustValue returns for the second argument, that byte, 1, 0, 1 and 1, returning zero. Adapted from Items_AdjustPlayerOption7E with the settings byte made the signed byte at 0x7B. */
+/* Replaces the signed byte at offset 0x7B of the second argument's owner settings (or the defaults g_gameSettings.defaults) with what Menu_AdjustValue returns for the second argument, that byte, 1, 0, 1 and 1, returning zero. Adapted from Items_AdjustPlayerOption7E with the settings byte made the signed byte at 0x7B. */
 
 
 
@@ -48,7 +48,7 @@ extern unsigned int Control_IsAButtonPressed(struct ControllerProfile *profile);
 
 extern s32 Menu_AdjustValue(void *, s32, s32, s32, s32, s32);
 
-/* Points an option field at the text g_playerOption7BText0 when the signed byte at offset 0x7B of the second argument's owner settings (or the defaults g_playerPartnerNameFallback) is zero and at g_playerOption7BText1 when it is one, returning zero. Adapted from Items_SelectPlayerOption7EText with the settings byte made the signed byte at 0x7B and the texts changed. */
+/* Points an option field at the text g_playerOption7BText0 when the signed byte at offset 0x7B of the second argument's owner settings (or the defaults g_gameSettings.defaults) is zero and at g_playerOption7BText1 when it is one, returning zero. Adapted from Items_SelectPlayerOption7EText with the settings byte made the signed byte at 0x7B and the texts changed. */
 
 
 
@@ -62,7 +62,7 @@ extern s32 Menu_AdjustValue(void *, s32, s32, s32, s32, s32);
 
 
 
-/* Replaces the byte at offset 0x7C of the second argument's owner settings (or the defaults g_playerPartnerNameFallback) with what Menu_AdjustValue returns for the second argument, that byte, 1, 0, 1 and 1, and returns zero. */
+/* Replaces the byte at offset 0x7C of the second argument's owner settings (or the defaults g_gameSettings.defaults) with what Menu_AdjustValue returns for the second argument, that byte, 1, 0, 1 and 1, and returns zero. */
 
 
 
@@ -72,7 +72,7 @@ extern s32 Menu_AdjustValue(void *, s32, s32, s32, s32, s32);
 
 
 
-/* Points a field's text at g_playerOption7CText0 when the byte at offset 0x7C of the settings the second argument's owner holds (or of the defaults g_playerPartnerNameFallback without an owner or settings) is zero, at g_playerOption7CText1 when it is one, and leaves it otherwise, returning zero. Adapted from Items_SelectPlayerFlag82Text with the settings pointer checked for null, the byte offset 0x7C, and a nested test over the texts g_playerOption7CText0 and g_playerOption7CText1 changed. */
+/* Points a field's text at g_playerOption7CText0 when the byte at offset 0x7C of the settings the second argument's owner holds (or of the defaults g_gameSettings.defaults without an owner or settings) is zero, at g_playerOption7CText1 when it is one, and leaves it otherwise, returning zero. Adapted from Items_SelectPlayerFlag82Text with the settings pointer checked for null, the byte offset 0x7C, and a nested test over the texts g_playerOption7CText0 and g_playerOption7CText1 changed. */
 
 
 
@@ -85,7 +85,7 @@ extern s32 Menu_AdjustValue(void *, s32, s32, s32, s32, s32);
 
 
 
-/* Replaces the byte at offset 0x7D of the second argument's owner settings (or the defaults g_playerPartnerNameFallback) with what Menu_AdjustValue returns for the second argument, that byte, 1, 0, 1 and 1, and returns zero. Adapted from Items_AdjustPlayerOption7C with the settings byte 0x7D changed. */
+/* Replaces the byte at offset 0x7D of the second argument's owner settings (or the defaults g_gameSettings.defaults) with what Menu_AdjustValue returns for the second argument, that byte, 1, 0, 1 and 1, and returns zero. Adapted from Items_AdjustPlayerOption7C with the settings byte 0x7D changed. */
 
 
 
@@ -95,7 +95,7 @@ extern s32 Menu_AdjustValue(void *, s32, s32, s32, s32, s32);
 
 
 
-/* Points an option field at the text g_playerOption7DText0 when the byte at offset 0x7D of the second argument's owner settings (or the defaults g_playerPartnerNameFallback) is zero and at g_playerOption7DText1 when it is one, returning zero. */
+/* Points an option field at the text g_playerOption7DText0 when the byte at offset 0x7D of the second argument's owner settings (or the defaults g_gameSettings.defaults) is zero and at g_playerOption7DText1 when it is one, returning zero. */
 
 
 
@@ -109,7 +109,7 @@ extern s32 Menu_AdjustValue(void *, s32, s32, s32, s32, s32);
 
 
 
-/* Replaces the byte at offset 0x7E of the second argument's owner settings (or the defaults g_playerPartnerNameFallback) with what Menu_AdjustValue returns for the second argument, that byte, 1, 0, 1 and 1, and returns zero. Adapted from Items_AdjustPlayerOption7C with the settings byte 0x7E changed. */
+/* Replaces the byte at offset 0x7E of the second argument's owner settings (or the defaults g_gameSettings.defaults) with what Menu_AdjustValue returns for the second argument, that byte, 1, 0, 1 and 1, and returns zero. Adapted from Items_AdjustPlayerOption7C with the settings byte 0x7E changed. */
 
 
 
@@ -119,7 +119,7 @@ extern s32 Menu_AdjustValue(void *, s32, s32, s32, s32, s32);
 
 
 
-/* Points an option field at the text g_playerOption7EText0 when the byte at offset 0x7E of the second argument's owner settings (or the defaults g_playerPartnerNameFallback) is zero and at g_playerOption7EText1 when it is one, returning zero. Adapted from Items_SelectPlayerOption7DText with the settings byte 0x7E and the texts g_playerOption7EText0 and g_playerOption7EText1 changed. */
+/* Points an option field at the text g_playerOption7EText0 when the byte at offset 0x7E of the second argument's owner settings (or the defaults g_gameSettings.defaults) is zero and at g_playerOption7EText1 when it is one, returning zero. Adapted from Items_SelectPlayerOption7DText with the settings byte 0x7E and the texts g_playerOption7EText0 and g_playerOption7EText1 changed. */
 
 
 
@@ -153,7 +153,7 @@ void Items_ResetScreenModeFadeCooldown(void) {
 }
 
 char *Items_GetPlayerSettingsText(MenuBuildState *actor) {
-    char *name = (char *)g_playerPartnerNameFallback;
+    char *name = (char *)&g_gameSettings.defaults;
 
     if (actor->selectionPlayer != NULL && actor->selectionPlayer->record != NULL) {
 #line 155
@@ -206,7 +206,7 @@ s32 Items_SelectSceneMaskText(MenuBuildEntry *item) {
 }
 
 s32 Items_AdjustPlayerOption7B(void *first, MenuBuildState *holder) {
-    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
+    Shared_PlayerSettingsRecord *settings = &g_gameSettings.defaults;
 
     if (holder->selectionPlayer != NULL && holder->selectionPlayer->record != NULL) {
 #line 203
@@ -218,7 +218,7 @@ s32 Items_AdjustPlayerOption7B(void *first, MenuBuildState *holder) {
 }
 
 s32 Items_AdjustPlayerOption7C(void *first, MenuBuildState *holder) {
-    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
+    Shared_PlayerSettingsRecord *settings = &g_gameSettings.defaults;
 
     if (holder->selectionPlayer != NULL && holder->selectionPlayer->record != NULL) {
 #line 230
@@ -230,7 +230,7 @@ s32 Items_AdjustPlayerOption7C(void *first, MenuBuildState *holder) {
 }
 
 s32 Items_AdjustPlayerOption7D(void *first, MenuBuildState *holder) {
-    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
+    Shared_PlayerSettingsRecord *settings = &g_gameSettings.defaults;
 
     if (holder->selectionPlayer != NULL && holder->selectionPlayer->record != NULL) {
 #line 257
@@ -242,7 +242,7 @@ s32 Items_AdjustPlayerOption7D(void *first, MenuBuildState *holder) {
 }
 
 s32 Items_AdjustPlayerOption7E(void *first, MenuBuildState *holder) {
-    Shared_PlayerSettingsRecord *settings = (Shared_PlayerSettingsRecord *)g_playerPartnerNameFallback;
+    Shared_PlayerSettingsRecord *settings = &g_gameSettings.defaults;
 
     if (holder->selectionPlayer != NULL && holder->selectionPlayer->record != NULL) {
 #line 284

@@ -25,8 +25,7 @@ void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 ta
     s32 pending;
     s32 *flags;
 
-    if ((session->mode == 11 || session->mode == 12) &&
-        !g_attractTimeoutEnabled && !g_gameSettings.counters.transitionActive) {
+    if ((session->mode == 11 || session->mode == 12) && !g_gameSettings.counters.transitionActive) {
         if (G_SequenceEnterTake()) {
             BeginModeTransition(session, target);
             return;
@@ -82,16 +81,16 @@ void DrawSessionWithAttractTimeout(void *session) {
     f32 value;
 
     state = session;
-    if (g_attractTimeoutEnabled == 1 && G_SequenceTake()) {
-        g_attractTimeoutEnabled = 0;
+    if (g_gameSettings.counters.transitionActive == 1 && G_SequenceTake()) {
+        g_gameSettings.counters.transitionActive = 0;
         ReturnFromAttract(state);
     }
 #line 67
-    if (g_attractTimeoutEnabled == 1) {
+    if (g_gameSettings.counters.transitionActive == 1) {
         value = state->transitionTime;
         if (g_attractTimeoutBegin < value) {
             if (g_attractTimeoutFinish < value) {
-                g_attractTimeoutEnabled = 0;
+                g_gameSettings.counters.transitionActive = 0;
                 G_BootStart();
 #line 72
 
@@ -100,7 +99,7 @@ void DrawSessionWithAttractTimeout(void *session) {
                 BeginModeTransition(state, 1);
                 state->transitionTime = 0;
             } else if (g_combinedControllerProfile.buttons != 0) {
-                g_attractTimeoutEnabled = 0;
+                g_gameSettings.counters.transitionActive = 0;
 
                 G_ScreenSwitch(2);
                 BeginModeTransition(state, 8);

@@ -5,7 +5,7 @@
 #include "OVLGAME/SHAREDRECAT224.H"
 #include "PORT/GAME_OPTIONS.H"
 
-#define MENU_OPTION_AVAILABILITY_FLAGS (G_OptionToggle("g_enableAllCheats") ? -1 : g_menuOptionAvailabilityFlags)
+#define MENU_OPTION_AVAILABILITY_FLAGS (G_OptionToggle("g_enableAllCheats") ? -1 : g_gameSettings.unlockedLevels)
 
 /* Updates the option item's flag bit and selects its associated text pointer. */
 s32 Option_UpdateOptionBit0Item(TextBoundsText *optionItem) {
@@ -58,7 +58,7 @@ s32 Option_ToggleOptionBit2(void) {
 }
 
 /* Refreshes option item item from bit 0x4 of the option words: the item's flag 0x1000000 at 0x8
-   follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit2EnabledText when the bit is
+   follows the bit in g_gameSettings.unlockedLevels, and its text pointer at 0x14 becomes g_menuOptionBit2EnabledText when the bit is
    set in g_gameSettings.flags and g_menuOptionBit2DisabledText otherwise; returns zero. */
 
 
@@ -88,7 +88,7 @@ s32 Option_ToggleOptionBit3(void) {
 }
 
 /* Refreshes option item item from bit 0x8 of the option words: the item's flag 0x1000000 at 0x8
-   follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit3EnabledText when the bit is
+   follows the bit in g_gameSettings.unlockedLevels, and its text pointer at 0x14 becomes g_menuOptionBit3EnabledText when the bit is
    set in g_gameSettings.flags and g_menuOptionBit3DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
@@ -118,7 +118,7 @@ s32 Option_ToggleOptionBit4(void) {
 }
 
 /* Refreshes option item item from bit 0x10 of the option words: the item's flag 0x1000000 at 0x8
-   follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit4EnabledText when the bit is
+   follows the bit in g_gameSettings.unlockedLevels, and its text pointer at 0x14 becomes g_menuOptionBit4EnabledText when the bit is
    set in g_gameSettings.flags and g_menuOptionBit4DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
@@ -148,7 +148,7 @@ s32 Option_ToggleOptionBit5(void) {
 }
 
 /* Refreshes option item item from bit 0x20 of the option words: the item's flag 0x1000000 at 0x8
-   follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit5EnabledText when the bit is
+   follows the bit in g_gameSettings.unlockedLevels, and its text pointer at 0x14 becomes g_menuOptionBit5EnabledText when the bit is
    set in g_gameSettings.flags and g_menuOptionBit5DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
@@ -178,7 +178,7 @@ s32 Option_ToggleOptionBit6(void) {
 }
 
 /* Refreshes option item item from bit 0x40 of the option words: the item's flag 0x1000000 at 0x8
-   follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit6EnabledText when the bit is
+   follows the bit in g_gameSettings.unlockedLevels, and its text pointer at 0x14 becomes g_menuOptionBit6EnabledText when the bit is
    set in g_gameSettings.flags and g_menuOptionBit6DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
@@ -208,7 +208,7 @@ s32 Option_ToggleOptionBit7(void) {
 }
 
 /* Refreshes option item item from bit 0x80 of the option words: the item's flag 0x1000000 at 0x8
-   follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit7EnabledText when the bit is
+   follows the bit in g_gameSettings.unlockedLevels, and its text pointer at 0x14 becomes g_menuOptionBit7EnabledText when the bit is
    set in g_gameSettings.flags and g_menuOptionBit7DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
@@ -238,7 +238,7 @@ s32 Option_ToggleOptionBit8(void) {
 }
 
 /* Refreshes option item item from bit 0x100 of the option words: the item's flag 0x1000000 at 0x8
-   follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit8EnabledText when the bit is
+   follows the bit in g_gameSettings.unlockedLevels, and its text pointer at 0x14 becomes g_menuOptionBit8EnabledText when the bit is
    set in g_gameSettings.flags and g_menuOptionBit8DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
@@ -268,7 +268,7 @@ s32 Option_ToggleOptionBit9(void) {
 }
 
 /* Refreshes option item item from bit 0x200 of the option words: the item's flag 0x1000000 at 0x8
-   follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit9EnabledText when the bit is
+   follows the bit in g_gameSettings.unlockedLevels, and its text pointer at 0x14 becomes g_menuOptionBit9EnabledText when the bit is
    set in g_gameSettings.flags and g_menuOptionBit9DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
@@ -298,7 +298,7 @@ s32 Option_ToggleOptionBit10(void) {
 }
 
 /* Refreshes option item item from bit 0x400 of the option words: the item's flag 0x1000000 at 0x8
-   follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit10EnabledText when the bit is
+   follows the bit in g_gameSettings.unlockedLevels, and its text pointer at 0x14 becomes g_menuOptionBit10EnabledText when the bit is
    set in g_gameSettings.flags and g_menuOptionBit10DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
@@ -328,7 +328,7 @@ s32 Option_ToggleOptionBit11(void) {
 }
 
 /* Refreshes option item item from bit 0x800 of the option words: the item's flag 0x1000000 at 0x8
-   follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit11EnabledText when the bit is
+   follows the bit in g_gameSettings.unlockedLevels, and its text pointer at 0x14 becomes g_menuOptionBit11EnabledText when the bit is
    set in g_gameSettings.flags and g_menuOptionBit11DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
@@ -358,7 +358,7 @@ s32 Option_ToggleOptionBit12(void) {
 }
 
 /* Refreshes option item item from bit 0x1000 of the option words: the item's flag 0x1000000 at 0x8
-   follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit12EnabledText when the bit is
+   follows the bit in g_gameSettings.unlockedLevels, and its text pointer at 0x14 becomes g_menuOptionBit12EnabledText when the bit is
    set in g_gameSettings.flags and g_menuOptionBit12DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
@@ -388,7 +388,7 @@ s32 Option_ToggleOptionBit13(void) {
 }
 
 /* Refreshes option item item from bit 0x2000 of the option words: the item's flag 0x1000000 at 0x8
-   follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit13EnabledText when the bit is
+   follows the bit in g_gameSettings.unlockedLevels, and its text pointer at 0x14 becomes g_menuOptionBit13EnabledText when the bit is
    set in g_gameSettings.flags and g_menuOptionBit13DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
@@ -418,7 +418,7 @@ s32 Option_ToggleOptionBit14(void) {
 }
 
 /* Refreshes option item item from bit 0x4000 of the option words: the item's flag 0x1000000 at 0x8
-   follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit14EnabledText when the bit is
+   follows the bit in g_gameSettings.unlockedLevels, and its text pointer at 0x14 becomes g_menuOptionBit14EnabledText when the bit is
    set in g_gameSettings.flags and g_menuOptionBit14DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 
@@ -448,7 +448,7 @@ s32 Option_ToggleOptionBit15(void) {
 }
 
 /* Refreshes option item item from bit 0x8000 of the option words: the item's flag 0x1000000 at 0x8
-   follows the bit in g_menuOptionAvailabilityFlags, and its text pointer at 0x14 becomes g_menuOptionBit15EnabledText when the bit is
+   follows the bit in g_gameSettings.unlockedLevels, and its text pointer at 0x14 becomes g_menuOptionBit15EnabledText when the bit is
    set in g_gameSettings.flags and g_menuOptionBit15DisabledText otherwise; returns zero. Adapted from Option_UpdateOptionBit2Item with the bit changed. */
 
 

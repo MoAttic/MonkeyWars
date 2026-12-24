@@ -5,7 +5,6 @@
 #include "COMMON/CHARACTERSELECTIONROOT.H"
 
 s32 g_controllerSnapshotProfileValues[4];
-s32 g_campaignCompletionMenuEnabled;
 struct PakRecord g_controllerPakChannelRecords[4];
 int g_controllerPakChannelStates[4];
 int g_controllerPakChannelStatuses[4];

@@ -9,7 +9,6 @@ s32 g_controllerReturnPending;
 u32 g_frontendResourceLoadStage;
 int g_messageBufferAllocationLabelStorage[4];
 unsigned char g_runtimeHeapStart[1];
-unsigned char g_playerPartnerNameFallback[150] __attribute__((aligned(8)));
 
 s32 g_pakCancelStateWord;
 s32 g_pakMenuPromptAccepted;

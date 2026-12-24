@@ -187,7 +187,7 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     if (((SharedPlayer *)actor)->computerControlled == 0) {
         ((SharedPlayer *)actor)->view = Pools_RecycleModel(g_gameSession.players);
 #line 207
-        if (g_attractTimeoutEnabled != 0) { /* g_frontendScreenStatus + 6340 */
+        if (g_gameSettings.counters.transitionActive != 0) {
             ((SharedPlayer *)actor)->computerControlled = 1;
         }
     } else {

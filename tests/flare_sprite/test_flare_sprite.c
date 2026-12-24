@@ -44,13 +44,13 @@ void *Scene_StartWorldEffect(void *world, s32 id, s32 flags, s32 extra)
     requested[requests++] = id;
     if (id == absent) return nullptr;
     locks++;
-    return &loaded;
+    return (void *)&loaded;
 }
 
 void Cache_UnlockResource(void *cache, void *resource)
 {
     (void)cache;
-    Test_Check(resource == &loaded, "the sprite that was loaded is unlocked");
+    Test_Check(resource == (void *)&loaded, "the sprite that was loaded is unlocked");
     locks--;
 }
 
@@ -59,11 +59,10 @@ float Hud_TextAspectScale(void)
     return 1.0f;
 }
 
-void Hud_Tile(const uint8_t *pixels, const uint8_t *opacity, int width, int height, float x, float y, float w, float h,
-              uint32_t rgba)
+void Hud_Tile(const uint8_t *, const uint8_t *, int width, int height, float x, float, float, float, uint32_t)
 {
-    (void)pixels; (void)opacity; (void)y; (void)w; (void)h; (void)rgba;
-    Test_Check(width == TILE_WIDTH && height == TILE_HEIGHT && tiles < SPRITES, "a sprite draws its one tile");
+    Test_Check(width == TILE_WIDTH && height == TILE_HEIGHT && x > 0.0f && tiles < SPRITES,
+               "a sprite draws its one tile inside the view");
     tile_x[tiles++] = x;
 }
 

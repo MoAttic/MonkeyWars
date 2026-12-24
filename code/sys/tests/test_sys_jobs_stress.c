@@ -6,10 +6,12 @@
 #include <stdlib.h>
 
 /* Many producers flood a small bounded pool from their own threads, each with its own fence, while jobs spawn and wait
- * on children. Every job must run exactly once, every fence must end done, and the counters must add up. Run with the
- * thread sanitizer this also proves the pool free of data races. */
+ * on children. Every job must run exactly once, every fence must end done, and the counters must add up, both after the
+ * flood and the moment any single fence reads done. Run with the thread sanitizer this also proves the pool free of
+ * data races. */
 
 enum { PRODUCERS = 6, JOBS_PER_PRODUCER = 20000, SLOTS = PRODUCERS * JOBS_PER_PRODUCER, SPAWNERS = 64 };
+enum { FENCE_ROUNDS = 20000 };
 
 static _Atomic uint8_t hits[SLOTS];
 static _Atomic int spawned;
@@ -56,6 +58,18 @@ static int produce(void *context) {
     return Sys_JobFenceDone(&fence) ? 0 : 1;
 }
 
+/* Spins on the fence without helping, so a worker finishes each job and the read lands right behind its decrement. */
+static void check_counters_follow_fence(Sys_Jobs *jobs) {
+    for (int i = 0; i < FENCE_ROUNDS; ++i) {
+        Sys_JobFence fence = {0};
+        Test_Check(Sys_JobsSubmit(jobs, count_spawn, NULL, &fence), "an idle pool takes a job");
+        while (!Sys_JobFenceDone(&fence)) {
+        }
+        const Sys_JobsStats stats = Sys_JobsGetStats(jobs);
+        Test_Check(stats.completed == stats.submitted, "a done fence means its job is counted");
+    }
+}
+
 int main(void) {
     Sys_Jobs *jobs = Sys_JobsCreate(Sys_JobsResolveWorkers(4, Sys_CpuCount()), 64);
     Test_Check(jobs != NULL, "pool starts");
@@ -86,6 +100,7 @@ int main(void) {
     Test_Check(stats.submitted + (uint64_t)fallback >= (uint64_t)SLOTS, "every job was taken or run by its producer");
     Test_Check(stats.completed == stats.submitted, "every taken job completed");
     Test_Check(Sys_JobsQueued(jobs) == 0, "the queue ends empty");
+    check_counters_follow_fence(jobs);
     Sys_JobsDestroy(jobs);
     return EXIT_SUCCESS;
 }

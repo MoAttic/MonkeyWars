@@ -8,8 +8,9 @@
 
 /* One mutex guards the ring of queued jobs and the counters. Workers sleep on `work` while the ring is empty. Threads
  * in Sys_JobsWait sleep on `progress`, which every finished and every queued job broadcasts, so a waiter either sees its
- * fence done or finds a job to run. A fence is touched last by the decrement that finishes its job, so its owner may
- * free it the moment it reads done. */
+ * fence done or finds a job to run. A finished job is counted before its fence drops, both under the mutex, so a thread
+ * that saw the fence done reads counters that include the job. The decrement is the last touch of a fence, so its owner
+ * may free it the moment it reads done. */
 
 /* The threads the engine keeps for itself whatever the pool size: simulation, render and present, audio. */
 enum { RESERVED_THREADS = 3 };
@@ -76,12 +77,12 @@ unsigned Sys_JobsResolveWorkers(int requested, unsigned cpus) {
  */
 static void run_job(Sys_Jobs *jobs, Job job, bool assisted) {
     job.run(job.context);
-    if (job.fence)
-        atomic_fetch_sub_explicit(&job.fence->pending, 1u, memory_order_acq_rel);
     Sys_MutexLock(jobs->mutex);
     jobs->stats.completed++;
     if (assisted)
         jobs->stats.assisted++;
+    if (job.fence)
+        atomic_fetch_sub_explicit(&job.fence->pending, 1u, memory_order_acq_rel);
     Sys_CondBroadcast(jobs->progress);
     Sys_MutexUnlock(jobs->mutex);
 }

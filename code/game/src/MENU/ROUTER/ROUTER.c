@@ -101,10 +101,14 @@ int G_MenuAction(int owner, const MwuiAction *action) {
 }
 
 /**
- * Tells the scene whether a live match is behind the menu. The pause screens open only over a running match, so the
- * match is live exactly while the top screen of the menu layer is one of them.
+ * Tells the scene whether a live match is behind the menu: while a match stands paused, whatever options page is open over the
+ * pause, and while the top screen of the menu layer is one of the pause screens, which open only over a running match.
  */
 static void router_note_world(void) {
+    if (G_MatchPaused()) {
+        UI_SceneSetWorld(true);
+        return;
+    }
     switch (UI_ScreenTop(UI_LAYER_MENU)) {
     case PAUSE_SCREEN_ROOT:
     case PAUSE_SCREEN_COMPACT:

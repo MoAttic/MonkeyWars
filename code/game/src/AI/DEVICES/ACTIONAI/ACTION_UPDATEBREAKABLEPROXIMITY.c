@@ -314,9 +314,9 @@ void Actionai_SetDrawHandler(struct LevelActor *unused0, struct Dest *motionStat
 #line 329
 }
 
-/** Clear two flag groups when the object's 0x1B0 field exceeds a tunable. */
+/** Clears two flags of an actor once it has been in its state for longer than the motion threshold. */
 void Actionai_ClearMotionFlags(LevelActor *object, struct Dest *unusedBehavior) {
-    if (object->behavior.motionThreshold > k_actionMotionThreshold) {
+    if (object->behavior.stateTimer > k_actionMotionThreshold) {
         int flags = object->flags;
         flags &= ~0x2000;
         flags &= ~0x100;

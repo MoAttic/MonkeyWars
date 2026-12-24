@@ -36,7 +36,6 @@ struct Dest {
     u32 old_entry_flags;
     u32 entry_flags;
     f32 stateTimer;
-    f32 motionThreshold;
     CVector3 initialPosition;
     CVector3 previousPosition;
     f32 initialHeight;
@@ -179,7 +178,7 @@ _Static_assert(offsetof(LevelActor, resourceWindow) == 0xE0, "level actor layout
 _Static_assert(offsetof(LevelActor, flags) == 0x100, "level actor layout");
 _Static_assert(offsetof(LevelActor, behavior) == 0x16C, "level actor layout");
 _Static_assert(offsetof(struct Dest, health) == 4, "level actor behavior layout");
-_Static_assert(offsetof(struct Dest, twistAxis) == 0x120, "level actor behavior layout");
+_Static_assert(offsetof(struct Dest, twistAxis) == 0x11C, "level actor behavior layout");
 #endif
 /* SharedPlayer embeds two LevelActor records, so its header follows the complete type. */
 #include "COMMON/VECTOR4F.H"

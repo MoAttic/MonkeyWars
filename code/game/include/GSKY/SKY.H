@@ -1,8 +1,9 @@
 #ifndef GSKY_SKY_H
 #define GSKY_SKY_H
 #include "COMMON/DESCRIPTORRECAT29.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "SCHED/SKY_POSTSCREENMESSAGE.H"
-extern void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view);
+extern void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, GameplayCamera *view);
 extern void *Sky_AllocateEffectNode(Scene *sceneOwner);
 extern void Sky_ReleaseEffectNode(Scene *scene, void *effectNode);
 extern void Sky_SwapEntries(void *leftRecord, void *rightRecord);

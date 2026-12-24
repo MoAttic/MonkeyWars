@@ -199,7 +199,7 @@ void Turret_Setup(LevelActor *actor, Dest *turret) {
         turret->pitch = 0.0f;
     }
     turret->actionTimer = 0;
-    turret->motionThreshold = record->eventThreshold;
+    turret->cueTimer = record->eventThreshold;
 
     if (Rumble_TestActorStateBit(&g_world, actor) == 0) {
         if (record->flags & 0x1000) {

@@ -1,0 +1,168 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The sky layers of a view are drawn through the camera record: its height sorts them, its far corners span the fan, its
+ * third clip plane cuts the fan and its monochrome flag hides them. The real sky, plane and sort units run, the textures
+ * and the draws are recorded here. */
+#include "ANIM/ANIMATION_FRAME.H"
+#include "COMMON/DESCRIPTORRECAT29.H"
+#include "COMMON/FRUSTUM.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
+#include "CAMERA/CAMERA_VIEW.H"
+#include "assets/pack_texture.h"
+#include "motech/status.h"
+#include "renderer/r_draw.h"
+#include "renderer/r_model.h"
+#include "test_check.h"
+
+extern void Sky_DrawDepthSortedSceneEffects(Scene *scene, GameplayCamera *view);
+
+enum { SEAT = 2, LAYERS = 2, FAN_VERTICES = 12, SKY_TEXTURE = 9, HANDLE = 7 };
+
+float g_planeParallelSegmentFraction = -1.0f;
+
+/* A fan seen from below: the centre lies under the mean of the four corners. */
+static GameplayCamera view = {
+    .position = {500.0f, 50.0f, 500.0f},
+    .corners = {{0.0f, 0.0f, 0.0f}, {-100.0f, 10.0f, -100.0f}, {100.0f, 10.0f, -100.0f},
+                {-100.0f, 10.0f, 100.0f}, {100.0f, 10.0f, 100.0f}},
+};
+static const CameraViewState solved = {.preview = true, .valid = true};
+static CROMSkyLayer descriptor = {.texture = SKY_TEXTURE, .textureScale = 1.0f, .alpha = 255};
+static struct SkyLayerRuntimeView low, high;
+static Scene scene;
+static u8 frame[4] = {2, 1, 4, 4};
+static s32 pack_entries;
+static void *loaded = &pack_entries;
+static uint8_t pixels[4];
+
+static const struct SkyLayerRuntimeView *drawn[LAYERS];
+static R_Vertex fans[LAYERS][FAN_VERTICES];
+static int draws, locks;
+
+s32 **Textload_RequestTextureVariation(s32 *texture, s32 variation)
+{
+    (void)texture; (void)variation;
+    ++locks;
+    return (s32 **)&loaded;
+}
+
+void Textload_ReadTextureAnimationInfo(void *resource, Shared_AnimInfo *info)
+{
+    Test_Check(resource == (void *)&loaded, "the frames read are those of the requested texture");
+    *info = (Shared_AnimInfo){.count = 1, .frame = frame};
+}
+
+void Cache_UnlockResource(void *heap, struct CacheResourceNode *resource)
+{
+    (void)heap;
+    Test_Check((void *)resource == (void *)&loaded, "the texture that was requested is unlocked");
+    --locks;
+}
+
+void *GetPackSection(void *table, s32 index)
+{
+    (void)index;
+    return table;
+}
+
+int Camera_PlayerOf(const void *camera)
+{
+    Test_Check(camera == &view, "the player is asked for the camera that draws");
+    return SEAT;
+}
+
+const CameraViewState *Camera_ViewState(int player)
+{
+    Test_Check(player == SEAT, "the view state is that of the player of the camera");
+    return &solved;
+}
+
+MoTechVfs *Scene_LevelsVfs(void)
+{
+    return nullptr;
+}
+
+int Pack_TextureLoad(MoTechVfs *vfs, uint64_t frame_key, uint64_t palette_key, Pack_Image *out)
+{
+    (void)vfs; (void)palette_key;
+    Test_Check(frame_key == SKY_TEXTURE * UINT64_C(0x100000000), "the first frame of the layer texture is loaded");
+    *out = (Pack_Image){1, 1, pixels};
+    return MOTECH_OK;
+}
+
+void Pack_ImageFree(Pack_Image *image)
+{
+    Test_Check(image->rgba == pixels, "the loaded image is released");
+}
+
+R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8)
+{
+    (void)width; (void)height; (void)rgba8;
+    return HANDLE;
+}
+
+int R_SkyDraw(const R_Vertex *fan, uint32_t count, R_TextureHandle texture, const R_ModelState *state)
+{
+    Test_Check(draws < LAYERS && count == FAN_VERTICES, "each layer draws its four triangles once");
+    Test_Check(texture == HANDLE && state->preview, "a layer draws its texture with the solved view");
+    drawn[draws] = (const struct SkyLayerRuntimeView *)(uintptr_t)state->owner;
+    for (int i = 0; i < FAN_VERTICES; i++) fans[draws][i] = fan[i];
+    ++draws;
+    return MOTECH_OK;
+}
+
+_Noreturn void G_Fatal(const char *format, ...)
+{
+    (void)fprintf(stderr, "FAIL: the sky stopped the run: %s\n", format);
+    exit(EXIT_FAILURE);
+}
+
+static void draw(void)
+{
+    draws = 0;
+    Sky_DrawDepthSortedSceneEffects(&scene, &view);
+    Test_Check(locks == 0, "every requested texture is unlocked");
+}
+
+static bool vertex_at(int layer, int vertex, float x, float y, float z)
+{
+    const float *position = fans[layer][vertex].position;
+    return position[0] == x && position[1] == y && position[2] == z;
+}
+
+int main(void)
+{
+    low = (struct SkyLayerRuntimeView){
+        .next = &high, .descriptor = &descriptor, .throttle = 1.0f, .textureScale = 1.0f, .opacity = 1.0f, .depth = 20.0f};
+    high = low;
+    high.next = nullptr;
+    high.depth = 80.0f;
+    scene.active.head = &low;
+    scene.active.count = LAYERS;
+
+    /* The five other planes would cut the fan at 10, were one of them read. */
+    for (int i = 0; i < 6; i++) view.clipPlanes[i] = (CQuatern){1.0f, 0.0f, 0.0f, 10.0f};
+    view.clipPlanes[2].w = 1000.0f;
+    draw();
+    Test_Check(draws == LAYERS && drawn[0] == &high && drawn[1] == &low, "the layer above the camera draws first");
+    Test_Check(vertex_at(0, 0, 0.0f, 80.0f, 0.0f) && vertex_at(1, 0, 0.0f, 20.0f, 0.0f),
+               "a fan lies at the height of its layer");
+    Test_Check(vertex_at(0, 1, -100.0f, 80.0f, -100.0f) && vertex_at(0, 2, -100.0f, 80.0f, 100.0f) &&
+                   vertex_at(0, 7, 100.0f, 80.0f, 100.0f) && vertex_at(0, 8, 100.0f, 80.0f, -100.0f),
+               "a fan spans the far corners of the camera");
+
+    view.clipPlanes[2].w = 50.0f;
+    draw();
+    Test_Check(draws == LAYERS && vertex_at(0, 1, -100.0f, 80.0f, -100.0f) && vertex_at(0, 7, 50.0f, 80.0f, 50.0f) &&
+                   vertex_at(0, 8, 50.0f, 80.0f, -50.0f),
+               "the third clip plane of the camera cuts the fan");
+
+    view.position.y = 90.0f;
+    draw();
+    Test_Check(draws == LAYERS, "layers below the camera are drawn");
+
+    view.monochrome = 1;
+    draw();
+    Test_Check(draws == 0, "a monochrome view draws no sky layer");
+    puts("sky_layers: ok");
+    return 0;
+}

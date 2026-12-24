@@ -2,6 +2,7 @@
 /* A lens flare skips each sprite that cannot be drawn and goes on with the next one. The real Sky_DrawLensFlare and the real
  * sprite drawer run, the resource requests and the HUD tiles are recorded here. */
 #include "COMMON/DESCRIPTORRECAT29.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LENS_FLARE.H"
 #include "COMMON/LONE/SCREEN_IMAGE_RESOURCES_ENABLED.H"
@@ -14,7 +15,7 @@
 
 #include <stddef.h>
 
-extern void Sky_DrawLensFlare(struct ClipView *actor, f32 x, f32 y, f32 intensity, s32 special, s32 unused);
+extern void Sky_DrawLensFlare(const GameplayCamera *camera, f32 x, f32 y, f32 intensity, s32 special, s32 unused);
 
 enum { SOURCE_SPRITE = 600, FLARE_SPRITE = 601, SPRITES = 7, GRID_OFFSET = 16, TILE_WIDTH = 4, TILE_HEIGHT = 2 };
 
@@ -32,7 +33,7 @@ static union {
     u8 bytes[GRID_OFFSET + offsetof(TextureTileGrid, blocks) + sizeof(TextureTileBlock) + TILE_WIDTH * TILE_HEIGHT / 2];
 } image;
 static void *loaded = &image;
-static struct ClipView view;
+static GameplayCamera view;
 static s32 requested[SPRITES], absent;
 static f32 tile_x[SPRITES];
 static int requests, tiles, locks;

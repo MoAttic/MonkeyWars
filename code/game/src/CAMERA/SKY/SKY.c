@@ -171,7 +171,7 @@ extern void Cache_UnlockResource(void *, CacheResourceNode *);
 extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
 
 /* Clip and draw a textured translucent fan at the object's depth. */
-void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
+void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, GameplayCamera *view) {
     Shared_AnimInfo animation;
     CVector3 points[5];
     u8 center[3], rim[3];
@@ -215,7 +215,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                 abort();
             }
             depth = object->depth;
-            distance = view->fan[0].y - depth;
+            distance = view->corners[0].y - depth;
             fade = descriptor->alpha;
             if (distance < 0.0f) distance = -distance;
             if (distance < descriptor->fadeDepth) {
@@ -226,12 +226,12 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
             }
             fade *= object->throttle * object->opacity;
             for (i = 0; i < 5; i++) {
-                points[i].x = view->fan[i].x;
+                points[i].x = view->corners[i].x;
                 points[i].y = depth;
-                points[i].z = view->fan[i].z;
+                points[i].z = view->corners[i].z;
             }
             for (i = 1; i < 5; i++) {
-                t = Visdata_GetPlaneSegmentFraction(view->clipPlane, &points[0].x, &points[i].x);
+                t = Visdata_GetPlaneSegmentFraction(&view->clipPlanes[2].x, &points[0].x, &points[i].x);
                 if (t >= 0.0f && t < 1.0f) {
                     points[i].x = points[0].x + t * (points[i].x - points[0].x);
                     points[i].z = points[0].z + t * (points[i].z - points[0].z);
@@ -251,8 +251,8 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                     fanInput.points[i][1] = points[i].y;
                     fanInput.points[i][2] = points[i].z;
                 }
-                fanInput.fan_centre_y = view->fan[0].y;
-                fanInput.fan_rim_y_sum = view->fan[1].y + view->fan[2].y + view->fan[3].y + view->fan[4].y;
+                fanInput.fan_centre_y = view->corners[0].y;
+                fanInput.fan_rim_y_sum = view->corners[1].y + view->corners[2].y + view->corners[3].y + view->corners[4].y;
                 for (i = 0; i < 3; i++) {
                     fanInput.centre[i] = center[i];
                     fanInput.rim[i] = rim[i];
@@ -467,7 +467,7 @@ void Sky_UpdateSceneEffects(Scene *scene, GameplayCamera *host) {
 
 extern void Textload_LocateTextureResource(s32 *textureResource, s32 sectionIndex);
 
-void Sky_DrawDepthSortedSceneEffects(Scene *scene, ClipView *view) {
+void Sky_DrawDepthSortedSceneEffects(Scene *scene, GameplayCamera *view) {
     void *near[4];
     void *far[4];
     SkyLayerRuntimeView *object;
@@ -475,14 +475,14 @@ void Sky_DrawDepthSortedSceneEffects(Scene *scene, ClipView *view) {
     s32 farCount;
     s32 i;
 
-    if (scene->active.count == 0 || view->hidden != 0) {
+    if (scene->active.count == 0 || view->monochrome != 0) {
         return;
     }
     nearCount = 0;
     farCount = 0;
     for (object = ((SkyLayerRuntimeView *)(scene->active.head)); object != 0; object = ((SkyLayerRuntimeView *)(object->next))) {
 #line 402
-        if (object->depth > view->depth) {
+        if (object->depth > view->position.y) {
             ((near[nearCount++]) = (object));
         } else {
             ((far[farCount++]) = (object));

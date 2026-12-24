@@ -15,7 +15,7 @@ typedef struct ResidentEventHandlerEntry {
 /* A row whose actor kind is this matches every actor. */
 #define RESIDENT_EVENT_ANY_ACTOR 30000
 
-/* The resident event tables (each version's aliases.txt, derived from its row symbols; tools/test_event_tables.py):
+/* The resident event tables (each version's aliases.txt, derived from its row symbols):
  * each is an array of the rows above, ended by a row whose
  * handler is null. The original walks a table through three parallel scalars (the first row's event, kind and
  * handler); declared as one array, every row the dispatch reads lies inside the declared object. */

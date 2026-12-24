@@ -4,9 +4,11 @@
 /**
  * @module The random numbers of the game, in two layers over the MoTech generator.
  *
- * Shared decides the match: one 24 byte record that travels with every snapshot. Keyed draws serve code a predicted
- * input command can reach, the authority stream serves code only the host runs. Local serves the client and the menus:
- * one generator per module, which never moves the Shared record and is never saved with the match.
+ * Shared decides the match: one 28 byte record that travels with every snapshot. Keyed draws serve code a predicted
+ * input command can reach, the authority stream serves code only the host runs. The event generator is the second
+ * generator of the original game, which picks the Frag Tag skin, the ammo a death drops, the death reaction and the
+ * special pickup. Local serves the client and the menus: one generator per module, which never moves the Shared record
+ * and is never saved with the match.
  *
  * Com_RngReseed starts both layers and the engine calls it at boot. Any other call before it stops the program, there
  * is no default seed. Both layers belong to the simulation thread.
@@ -20,8 +22,8 @@
 extern "C" {
 #endif
 
-/** Bytes of a Shared snapshot: the seed, the step and the authority state, each with the lowest byte first. */
-#define COM_RNG_SNAPSHOT_BYTES 24u
+/** Bytes of a Shared snapshot: the seed, the step, the authority state and the 4 byte event state, lowest byte first. */
+#define COM_RNG_SNAPSHOT_BYTES 28u
 
 /** The modules that own a Local generator. Each one is keyed by its label in com_rng.c. */
 typedef enum Com_RngModule {
@@ -33,7 +35,8 @@ typedef enum Com_RngModule {
 } Com_RngModule;
 
 /**
- * Restarts the Shared record at step 0 and every Local generator from one seed.
+ * Restarts the Shared record at step 0 and every Local generator from one seed. The original game never seeds its event
+ * generator, so every seed starts it alike: past the three draws its boot and its menu screens make.
  * @param seed Seed of the run.
  */
 void Com_RngReseed(uint64_t seed);
@@ -61,6 +64,12 @@ void Com_RngSharedAdvance(void);
  * @return The authority stream inside the Shared record, so each draw lands in the next snapshot.
  */
 [[nodiscard]] MoTechRng *Com_RngSharedAuthority(void);
+
+/**
+ * Draws from the event generator. A draw leaves the authority stream unchanged and the other way round.
+ * @return A number from 0 to 0x7FFF.
+ */
+[[nodiscard]] uint32_t Com_RngSharedEvent(void);
 
 /**
  * Writes the Shared record in its canonical byte form, equal on every platform.

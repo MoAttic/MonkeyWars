@@ -135,7 +135,7 @@ extern void Cache_DrainAndCompactResources(s32);
 extern void *Cache_RequestWordCountedResourcePinned(s32, void *, s32, void *);
 extern void **Cache_RequestPackSection(s32 cacheAddress, void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, void *loadTag);
 #include "SCENE/LEVEL_SECTIONS.H"
-extern int Graphu64_NextRandom(void);
+#include "COMMON/GAMEPLAY_REACTION_RULES.H"
 
 /* Level section numbers of the pack schema (levels/NNNN/<name>.bin). */
 enum {
@@ -732,7 +732,7 @@ loop_114:
         }
     } else {
 block_122:
-        g_gameSettings.counters.m_nFragTagSkin = Graphu64_NextRandom() % 3;
+        MatchRules_DrawFragTagSkin(&g_gameSettings.counters);
     }
     (world->mode) = 2;
     Scene_UpdatePendingObjects(table);

@@ -197,7 +197,6 @@ extern void *g_tagKillerMessage, *g_tagVictimMessage, *g_captureFlagKillerMessag
 static inline char *reactionText(void *text, Shared_Game *settings) { (void)settings; return ((char *)(*(void **)text)); }
 extern void CopyString(char *,const char *);
 #include "COMMON/KILL_LINE.H"
-extern int Graphu64_NextRandom(void);
 extern void Gsky_PostScaledScreenMessage(void *,void *,char *,f32);
 static inline void nextMessage(s32 *next) {
     (*next)++;
@@ -559,7 +558,7 @@ block_88:
                             if (damagedPlayer != 0) {
                                 ((damagedPlayer->lastKiller) = (creditedPlayer));
 #line 548
-                                damagedPlayer->deathReactionVariant = (s32) (Graphu64_NextRandom() % 7);
+                                damagedPlayer->deathReactionVariant = (s32) (Graphu64_NextEventRandom() % 7);
                             }
                             if (killerPlayerIndex == victimPlayerIndex) {
                                 suicideStatistics = ((void *)(damagedPlayer->record));

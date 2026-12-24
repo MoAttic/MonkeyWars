@@ -5,8 +5,15 @@
 #include <stdlib.h>
 
 #include "motech/shared_random.h"
+#include "motech/status.h"
 
-static_assert(COM_RNG_SNAPSHOT_BYTES == MOTECH_SHARED_RANDOM_BYTES, "a snapshot holds the whole Shared record");
+/** The event generator of the original game: its step, its increment and the state its data section starts with. The
+ * original draws once for each level it loads. The boot, the Controller Pak screen and the profile screen load one each,
+ * and a reseed starts past those three. */
+enum : uint32_t { EVENT_MULTIPLIER = 0x343FD, EVENT_INCREMENT = 0x269EC3, EVENT_START = 1, EVENT_BOOT_DRAWS = 3 };
+
+static_assert(COM_RNG_SNAPSHOT_BYTES == MOTECH_SHARED_RANDOM_BYTES + sizeof(uint32_t),
+              "a snapshot holds the MoTech record and the event state");
 
 static const char *const module_labels[COM_RNG_MODULE_COUNT] = {
     [COM_RNG_QUICKMATCH] = "monkeywars.quickmatch",
@@ -16,6 +23,7 @@ static const char *const module_labels[COM_RNG_MODULE_COUNT] = {
 };
 
 static MoTechSharedRandom shared_random;
+static uint32_t event_state;
 static MoTechRng local_random[COM_RNG_MODULE_COUNT];
 static bool seeded;
 
@@ -30,8 +38,17 @@ static void require_seed(const char *caller) {
     }
 }
 
+/** Moves the event generator one step and gives bits 16 to 30 of its new state. */
+static uint32_t event_next(void) {
+    event_state = event_state * EVENT_MULTIPLIER + EVENT_INCREMENT;
+    return event_state >> 16 & 0x7FFFu;
+}
+
 void Com_RngReseed(uint64_t seed) {
     motech_shared_random_start(&shared_random, seed);
+    event_state = EVENT_START;
+    for (uint32_t i = 0; i < EVENT_BOOT_DRAWS; ++i)
+        (void)event_next();
     for (size_t i = 0; i < COM_RNG_MODULE_COUNT; ++i)
         motech_rng_seed(&local_random[i], seed, motech_rng_key(module_labels[i]));
     seeded = true;
@@ -57,14 +74,34 @@ MoTechRng *Com_RngSharedAuthority(void) {
     return motech_shared_random_authority(&shared_random);
 }
 
+uint32_t Com_RngSharedEvent(void) {
+    require_seed(__func__);
+    return event_next();
+}
+
 int Com_RngSharedWrite(uint8_t *bytes) {
     require_seed(__func__);
-    return motech_shared_random_write(&shared_random, bytes);
+    const int status = motech_shared_random_write(&shared_random, bytes);
+    if (status != MOTECH_OK)
+        return status;
+    for (size_t i = 0; i < sizeof event_state; ++i)
+        bytes[MOTECH_SHARED_RANDOM_BYTES + i] = (uint8_t)(event_state >> 8 * i);
+    return MOTECH_OK;
 }
 
 int Com_RngSharedRead(const uint8_t *bytes, size_t size) {
     require_seed(__func__);
-    return motech_shared_random_read(&shared_random, bytes, size);
+    if (!bytes)
+        return MOTECH_ERR_INVALID;
+    if (size != COM_RNG_SNAPSHOT_BYTES)
+        return MOTECH_ERR_FORMAT;
+    const int status = motech_shared_random_read(&shared_random, bytes, MOTECH_SHARED_RANDOM_BYTES);
+    if (status != MOTECH_OK)
+        return status;
+    event_state = 0;
+    for (size_t i = 0; i < sizeof event_state; ++i)
+        event_state |= (uint32_t)bytes[MOTECH_SHARED_RANDOM_BYTES + i] << 8 * i;
+    return MOTECH_OK;
 }
 
 MoTechRng *Com_RngLocal(Com_RngModule module) {

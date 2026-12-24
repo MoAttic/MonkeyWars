@@ -2,6 +2,7 @@
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 extern int Graphu64_NextRandom(void);
+extern s32 Graphu64_NextEventRandom(void);
 #include "COMMON/WORLD.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_WORLDFUNC.H"
@@ -262,12 +263,12 @@ case 7:
                 } else if (ammoDropActorKind == g_playerSpecialModelIds[1]) {
                     hasAmmoDrop = 0;
                 } else {
-                    switch (Graphu64_NextRandom() % 3) {            /* switch 2; irregular */
+                    switch (Graphu64_NextEventRandom() % 3) {            /* switch 2; irregular */
                     case 0:                         /* switch 2 */
                         firstAmmoCount = ((struct SharedPlayer *)player)->ammo[0];
                         firstAmmoDrop = 0;
                         if (firstAmmoCount != 0) {
-                            firstAmmoRandom = Graphu64_NextRandom();
+                            firstAmmoRandom = Graphu64_NextEventRandom();
                             firstAmmoQuotient = firstAmmoRandom / firstAmmoCount;
                             if (firstAmmoCount == 0) {
 
@@ -289,7 +290,7 @@ case 7:
                         secondAmmoCount = ((struct SharedPlayer *)player)->ammo[1];
                         secondAmmoDrop = 0;
                         if (secondAmmoCount != 0) {
-                            secondAmmoRandom = Graphu64_NextRandom();
+                            secondAmmoRandom = Graphu64_NextEventRandom();
                             secondAmmoQuotient = secondAmmoRandom / secondAmmoCount;
                             if (secondAmmoCount == 0) {
 
@@ -311,7 +312,7 @@ case 7:
                         thirdAmmoCount = ((struct SharedPlayer *)player)->ammo[2];
                         thirdAmmoDrop = 0;
                         if (thirdAmmoCount != 0) {
-                            thirdAmmoRandom = Graphu64_NextRandom();
+                            thirdAmmoRandom = Graphu64_NextEventRandom();
                             thirdAmmoQuotient = thirdAmmoRandom / thirdAmmoCount;
                             if (thirdAmmoCount == 0) {
 
@@ -428,19 +429,19 @@ case 7:
             spawnVector.y = player->actor.position0.y + g_playerDeathHeightOffsets.projectile;
             deathEffectFlags = 1;
             spawnVector.z = player->actor.position0.z;
-            signedMotionRandomX = Graphu64_NextRandom();
+            signedMotionRandomX = Graphu64_NextEventRandom();
             motionRandomX = signedMotionRandomX;
             if (motionRandomX < 0) {
                 signedMotionRandomX = motionRandomX + 1023;
             }
             motionVector.x = (f32) (motionRandomX - ((signedMotionRandomX >> 10) << 10)) - g_playerDeathMotionCenter;
-            signedMotionRandomY = Graphu64_NextRandom();
+            signedMotionRandomY = Graphu64_NextEventRandom();
             motionRandomY = signedMotionRandomY;
             if (motionRandomY < 0) {
                 signedMotionRandomY = motionRandomY + 1023;
             }
             motionVector.y = (f32) (motionRandomY - ((signedMotionRandomY >> 10) << 10)) - g_playerDeathMotionCenter;
-            signedMotionRandomZ = Graphu64_NextRandom();
+            signedMotionRandomZ = Graphu64_NextEventRandom();
             motionRandomZ = signedMotionRandomZ;
             if (motionRandomZ < 0) {
                 signedMotionRandomZ = motionRandomZ + 1023;

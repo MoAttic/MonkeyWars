@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The Shared layer of com_rng against the known answers of the MoTech contract: the record after a reseed, the step,
- * keyed draws in any order, the authority stream and the 24 byte snapshot. Neither layer moves the other, and a call
- * before the first reseed stops the program. */
+ * keyed draws in any order, the authority stream, the event generator and the 28 byte snapshot. Neither layer moves the
+ * other, and a call before the first reseed stops the program. */
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
@@ -34,6 +34,9 @@ static void early_keyed(void) {
 }
 static void early_authority(void) {
     (void)Com_RngSharedAuthority();
+}
+static void early_event(void) {
+    (void)Com_RngSharedEvent();
 }
 static void early_write(void) {
     uint8_t bytes[COM_RNG_SNAPSHOT_BYTES];
@@ -68,6 +71,7 @@ static void check_unseeded(void) {
     expect_abort(early_step, "a step read before the first reseed stops the program");
     expect_abort(early_keyed, "a keyed draw before the first reseed stops the program");
     expect_abort(early_authority, "an authority draw before the first reseed stops the program");
+    expect_abort(early_event, "an event draw before the first reseed stops the program");
     expect_abort(early_write, "a snapshot write before the first reseed stops the program");
     expect_abort(early_read, "a snapshot read before the first reseed stops the program");
     expect_abort(early_local, "a local draw before the first reseed stops the program");
@@ -78,10 +82,12 @@ static void check_unseeded(void) {
 static void check_record(void) {
     static const uint8_t started[COM_RNG_SNAPSHOT_BYTES] = {0xEF, 0xCD, 0xAB, 0x90, 0x78, 0x56, 0x34, 0x12,
                                                             0,    0,    0,    0,    0,    0,    0,    0,
-                                                            0x5F, 0x65, 0xA9, 0xB5, 0x17, 0xC5, 0xD9, 0x32};
+                                                            0x5F, 0x65, 0xA9, 0xB5, 0x17, 0xC5, 0xD9, 0x32,
+                                                            0x3A, 0x87, 0xBE, 0x18};
     static const uint8_t moved[COM_RNG_SNAPSHOT_BYTES] = {0xEF, 0xCD, 0xAB, 0x90, 0x78, 0x56, 0x34, 0x12,
                                                           3,    0,    0,    0,    0,    0,    0,    0,
-                                                          0x89, 0x5D, 0x3E, 0xB4, 0x8A, 0xB8, 0x48, 0x6F};
+                                                          0x89, 0x5D, 0x3E, 0xB4, 0x8A, 0xB8, 0x48, 0x6F,
+                                                          0x3A, 0x87, 0xBE, 0x18};
     uint8_t bytes[COM_RNG_SNAPSHOT_BYTES];
     Com_RngReseed(SEED);
     snapshot(bytes);
@@ -96,6 +102,21 @@ static void check_record(void) {
     Com_RngReseed(SEED);
     snapshot(bytes);
     Test_Check(!memcmp(bytes, started, sizeof bytes), "the same seed starts the same record again");
+}
+
+/** Event draws give the original game's sequence for every seed, apart from the authority stream. */
+static void check_event(void) {
+    static const uint32_t expected[] = {26500, 19169, 15724, 11478, 29358, 26962, 24464, 5705};
+    for (uint64_t seed = 1; seed < 4; ++seed) {
+        Com_RngReseed(seed);
+        const uint64_t authority = Com_RngSharedAuthority()->state;
+        for (size_t i = 0; i < sizeof expected / sizeof expected[0]; ++i)
+            Test_Check(Com_RngSharedEvent() == expected[i], "every seed draws the original event sequence");
+        Test_Check(Com_RngSharedAuthority()->state == authority, "event draws leave the authority stream alone");
+    }
+    Com_RngReseed(SEED);
+    (void)motech_rng_next_u32(Com_RngSharedAuthority());
+    Test_Check(Com_RngSharedEvent() == expected[0], "authority draws leave the event generator alone");
 }
 
 /** Keyed draws give the known answers in any order and leave the record alone. */
@@ -114,19 +135,20 @@ static void check_keyed(void) {
     Test_Check(!memcmp(before, after, sizeof before), "keyed draws leave the record unchanged");
 }
 
-/** Runs the steps of a match and keeps one keyed and one authority draw of each. */
-static void run_steps(uint32_t draws[ROLLBACK_STEPS][2]) {
+/** Runs the steps of a match and keeps one keyed, one authority and one event draw of each. */
+static void run_steps(uint32_t draws[ROLLBACK_STEPS][3]) {
     for (uint32_t i = 0; i < ROLLBACK_STEPS; ++i) {
         Com_RngSharedAdvance();
         MoTechRng rng = Com_RngSharedKeyed(Com_RngSharedStep(), i % ENTITIES, TAG);
         draws[i][0] = motech_rng_next_u32(&rng);
         draws[i][1] = motech_rng_next_u32(Com_RngSharedAuthority());
+        draws[i][2] = Com_RngSharedEvent();
     }
 }
 
 /** A snapshot that is read back replays the match, and a refused one changes nothing. */
 static void check_rollback(void) {
-    static uint32_t first[ROLLBACK_STEPS][2], second[ROLLBACK_STEPS][2];
+    static uint32_t first[ROLLBACK_STEPS][3], second[ROLLBACK_STEPS][3];
     uint8_t saved[COM_RNG_SNAPSHOT_BYTES], end[COM_RNG_SNAPSHOT_BYTES], again[COM_RNG_SNAPSHOT_BYTES];
     Com_RngReseed(SEED);
     Com_RngSharedAdvance();
@@ -165,6 +187,7 @@ int main(void) {
     check_unseeded();
 #endif
     check_record();
+    check_event();
     check_keyed();
     check_rollback();
     check_isolation();

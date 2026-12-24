@@ -96,6 +96,11 @@ s32 Graphu64_NextRandom(void) {
     return (s32)(motech_rng_next_u32(Com_RngSharedAuthority()) >> 1);
 }
 
+/** Draws a number from 0 to 0x7FFF from the Shared event generator. */
+s32 Graphu64_NextEventRandom(void) {
+    return (s32)Com_RngSharedEvent();
+}
+
 /** Draws a float from 0 up to, not including, range from the Shared authority stream. */
 f32 Graphu64_RandomFloat(f32 range) {
     return motech_rng_unit_f32(Com_RngSharedAuthority()) * range;

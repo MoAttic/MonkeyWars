@@ -53,11 +53,15 @@ command queue and the 8191 byte `exec` file.
 - Shared decides the match: the seed, a step that advances once per fixed tick
   and one authority stream for match code. It also gives keyed draws for
   predicted code, which nothing uses yet.
+- Shared also holds the event generator, the second generator of the original
+  game. It picks the Frag Tag skin at each level load, the ammo a death drops,
+  the death reaction and the special pickup. No seed changes it, so every
+  pinned match starts with the same skin.
 - Local has one generator each for Quickmatch, the noise alpha compare,
   particle sprite frames and ribbon frames. A Local draw never moves Shared and
   is not saved.
-- The snapshot is the Shared record as 24 bytes: seed, step and authority
-  state, each lowest byte first. `Com_RngSharedWrite` writes it and
+- The snapshot is the Shared record as 28 bytes: seed, step, authority state
+  and event state, each lowest byte first. `Com_RngSharedWrite` writes it and
   `Com_RngSharedRead` restores it. It holds no other match state.
 
 ## Profiles, cheats and settings

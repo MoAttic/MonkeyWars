@@ -64,7 +64,7 @@ typedef Shared_MenuBonusColumn MenuBonusColumn;
 #define g_playerPickupProfileCounters ((MenuBonusColumn *)(ProfileStorage() + 0x17))
 
 #include "COMMON/PROFILE_FIELDS.H"
-extern int Graphu64_NextRandom(void);
+extern s32 Graphu64_NextEventRandom(void);
 #define g_playerAmmoBonusProfileCounters ((MenuBonusColumn *)(ProfileStorage() + 0x14))
 
 
@@ -242,7 +242,7 @@ case_BD8:
                     }
                 } else {
                     preservedReactionFlags = recipientActor->fxFlags & 0x6000;
-                    selectedReaction = 1 << (Graphu64_NextRandom() % 13);
+                    selectedReaction = 1 << (Graphu64_NextEventRandom() % 13);
                     recipientActor->fxFlags = selectedReaction;
                     if (selectedReaction & 0x20) {
                         recipientActor->fxStage = -1;

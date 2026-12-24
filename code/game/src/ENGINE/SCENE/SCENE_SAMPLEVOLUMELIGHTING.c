@@ -499,9 +499,11 @@ void Scene_UpdateSelectionTransition(Shared_World *scene)
             id = transitionId(scene);
             Scene_LoadLevelResources(scene, id, scene->selectionFlags);
             settings = &g_gameSettings;
-            if (scene->previewStart != (s32)settings->flags && IsModeThirteen()) {
+            /* The notice compares the word Scene_InitPreview kept at the round start, so a round that changes no option
+             * shows none. */
+            if (scene->previewStart != settings->unlockedLevels && IsModeThirteen()) {
                 Gsky_PostScaledScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, ((u8 *)(g_optionFlagsChangedMessageText)), 4.0f);
-                scene->previewStart = (s32)settings->flags;
+                scene->previewStart = settings->unlockedLevels;
             }
         } else {
             scene->selectionTimer += g_frameElapsedTime;

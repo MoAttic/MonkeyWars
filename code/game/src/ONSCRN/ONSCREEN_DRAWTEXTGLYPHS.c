@@ -79,7 +79,8 @@ f32 OnScreen_FitLine(const u8 *text, s32 language, f32 limit, f32 *scale)
 /**
  * Draws one line of game text through R_HudText in the font of the language. The renderer reads its glyphs from the
  * font cache, so a glyph it lacks is first handed over from the font resource. Width and height carry independent
- * horizontal and vertical glyph scales.
+ * horizontal and vertical glyph scales. The original game blends each glyph from the primitive to the environment colour
+ * by the first row of the font texture, which is white, so a line shows in the environment colour.
  * @param text Game text, one byte a character, ended by a null or a newline.
  * @param x Left edge of the line.
  * @param y Top edge of the line.
@@ -103,9 +104,9 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
         x += style->shadowX * (g_hudReferenceViewportWidth * HUD_PER_REF_W) * Hud_TextAspectScale();
         y += style->shadowY * (g_hudReferenceViewportHeight * HUD_PER_REF_H);
     } else {
-        rgba[0] = (uint8_t)style->primR;
-        rgba[1] = (uint8_t)style->primG;
-        rgba[2] = (uint8_t)style->primB;
+        rgba[0] = (uint8_t)style->envR;
+        rgba[1] = (uint8_t)style->envG;
+        rgba[2] = (uint8_t)style->envB;
     }
     font = ((void *)(uintptr_t)(Scene_StartWorldEffect(&g_world, fonts[language].resource, 16, 1)));
     if (!font)

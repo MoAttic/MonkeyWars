@@ -9,6 +9,7 @@
 #include "motech/engine.h"
 #include "motech/rng.h"
 #include "motech/status.h"
+#include "qcommon/com_rng.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "PORT/GAME_FAIL.H"
@@ -42,11 +43,18 @@ static inline uint64_t G_PinnedSeed(void) {
 /**
  * Restarts every random layer at a match start when the player pinned a seed, so the match repeats.
  * An unpinned run is left alone: a reset there would make every next Quickmatch repeat the first.
+ * The intro and title levels have each drawn one event number before the first match loads, so a pinned match starts past
+ * those two and its level load makes the sixth event draw, as in the original game.
  */
 static inline void G_MatchReseed(void) {
-    if (G_PinnedSeed() != 0 && motech_engine_reset_rng(Sys_Engine()) != MOTECH_OK) {
+    if (G_PinnedSeed() == 0) {
+        return;
+    }
+    if (motech_engine_reset_rng(Sys_Engine()) != MOTECH_OK) {
         G_Fatal("the engine refused to reset its random numbers at the match start");
     }
+    (void)Com_RngSharedEvent();
+    (void)Com_RngSharedEvent();
 }
 
 static inline bool G_OptionToggle(const char *name) {

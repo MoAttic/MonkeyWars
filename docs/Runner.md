@@ -47,7 +47,7 @@ Other commands:
 as `rng seed N`. A pinned seed restarts every random sequence at each match start. The value is saved in `config.cfg`,
 so give the runner a scratch `--user-dir`, or set 0 again afterwards.
 
-`rng: step 600 <48 hex digits>` is the shared random record 600 fixed ticks after its seed. With a pinned seed each
+`rng: step 600 <56 hex digits>` is the shared random record 600 fixed ticks after its seed. With a pinned seed each
 match that reaches it prints it once. Unpinned, it counts from boot. Use it to compare two runs. See [Source Console and Loader](../wiki/Source-Console-and-Loader.md).
 
 ## What a run does

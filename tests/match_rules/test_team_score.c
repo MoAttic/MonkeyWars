@@ -69,7 +69,7 @@ s32 Player_GetPlayerIndex(void *pool, void *player) {
     (void)pool;
     return (s32)((SharedPlayer *)player - s_players);
 }
-s32 Graphu64_NextRandom(void) { return 0; }
+s32 Graphu64_NextEventRandom(void) { return 0; }
 void *Portal_FindSearchNode(void *graph, s32 current) {
     (void)graph;
     (void)current;

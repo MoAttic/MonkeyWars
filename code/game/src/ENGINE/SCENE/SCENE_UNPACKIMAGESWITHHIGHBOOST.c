@@ -13,7 +13,7 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "WORLD/SCENE_UNPACKIMAGESWITHHIGHBOOST.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-extern int Graphu64_NextRandom(void);
+#include "COMMON/GAMEPLAY_REACTION_RULES.H"
 
 /* Collects platform actors, records the special actor and selects one of three random states. */
 
@@ -33,7 +33,7 @@ void Scene_CollectSecondarySpecialActors(Shared_World *scene) {
   actor++;
 
  }while(++i<scene->actorCount);
- g_gameSettings.counters.m_nFragTagSkin=Graphu64_NextRandom()%3;
+ MatchRules_DrawFragTagSkin(&g_gameSettings.counters);
 }
 
 /* Remaps every 4-bit pixel of every image in each of the 256 entries of a table through the given

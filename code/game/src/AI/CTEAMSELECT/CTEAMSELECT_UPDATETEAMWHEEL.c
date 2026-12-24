@@ -8,7 +8,7 @@
 
 /* Runs a player's team selection menu each frame unless a menu is paused (Cinema_IsSequenceActive): while the
    game is ending (g_matchEndingTeamWheelClose) an open menu is closed through TeamSelect_CloseTeamWheel; a closed menu opens through
-   Cteamselect_InitTeamChoices when team selection g_teamScoringEnabled is on and the player has no team yet (0xFF at 0x92 of its
+   Cteamselect_InitTeamChoices when team selection g_gameSettings.counters.teams is on and the player has no team yet (0xFF at 0x92 of its
    controls); while it is open the player is held (0x11B4, 0x11B8) and shielded for 2, and the team slot
    under the stick (Cteamselect_GetFourWayStickSlot) becomes the hovered entry at 0x70, moving the cursor at 0x6C and
    choosing the entry's team for the player unless the entry is disabled or flagged 0x8000; the menu

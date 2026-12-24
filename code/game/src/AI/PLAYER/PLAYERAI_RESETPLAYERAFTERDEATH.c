@@ -10,8 +10,8 @@
 #include "TYPES.H"
 
 /* Handles a player's death: stops the body's motion at 0x1C to 0x24 and runs Player_ReleaseObjectHandles_PlayeraiResetplayerafterdeath; in a
-   single player game (g_motionVisibilitySettings) a player with limited lives at 0x1450 gets the death menu for its
-   profile slot 0 to 3 on its view, and when g_selectedProfileHealthOptionEnabled asks and the player is out of a team game, once
+   single player game (g_gameSettings.local) a player with limited lives at 0x1450 gets the death menu for its
+   profile slot 0 to 3 on its view, and when g_gameSettings.counters.enabled asks and the player is out of a team game, once
    every active player among the first eight is out the team is revived through Player_PlacePlayerForRound (every
    active player in mode 2 when the mode 14 leader is down, and the leader in modes below 3); in
    multiplayer the view shows the respawn menu, g_playerRespawnCountDialog when the player has a respawn count at 0x5EA

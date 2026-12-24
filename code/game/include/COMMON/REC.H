@@ -22,9 +22,6 @@ struct LevelActor;
 struct Settings;
 typedef struct Settings Settings;
 
-struct MovingActorGameFlagView;
-typedef struct MovingActorGameFlagView MovingActorGameFlagView;
-
 typedef struct ActorMotionDefinition {
     s32 flags; /* 0x0 */
     u16 radial; /* 0x4 */

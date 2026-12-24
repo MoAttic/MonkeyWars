@@ -35,7 +35,6 @@ struct RouteCursorState;
 
 void Particle_RetireOwnedActors(void *, void *);
 void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 damageFlags, s32 kind);
-extern s32 g_teamScores[];
 
 s32 Playerai_SelectCharacterSound(SharedPlayer *, s32);
 void Playerai_ResetDamageTimers(void *);

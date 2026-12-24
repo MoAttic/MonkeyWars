@@ -14,7 +14,7 @@
 #include "MENU/PAK_LOAD.H"
 #include "COMMON/STATERECAT91.H"
 
-/* Starts a player's run: in a multiplayer session (g_motionVisibilitySettings) picks the lap count from the chosen track through Player_GetLevelProgress_MatchGetresulttext in mode 1 or from the loaded course in mode 4 for a human player, sets the run type at 0x5EA (1, or 3 in single player), clears 0x13C8 and 0x85C around Player_ResetRespawnedPlayer, then starts its vehicle through Player_PlacePlayerAtSpawnPoint with model 0xC1D for a computer player in state 12 during stage 9 and its own model otherwise, doubled when g_playerCount is two or more. */
+/* Starts a player's run: in a multiplayer session (g_gameSettings.local) picks the lap count from the chosen track through Player_GetLevelProgress_MatchGetresulttext in mode 1 or from the loaded course in mode 4 for a human player, sets the run type at 0x5EA (1, or 3 in single player), clears 0x13C8 and 0x85C around Player_ResetRespawnedPlayer, then starts its vehicle through Player_PlacePlayerAtSpawnPoint with model 0xC1D for a computer player in state 12 during stage 9 and its own model otherwise, doubled when g_playerCount is two or more. */
 
 
 
@@ -32,12 +32,11 @@ extern void Playerai_EndRound(void *);
 #include "COMMON/GAME_SESSION.H"
 #define g_gameControllerMode (*((u8 *)(SettingsStorage() + 0xd)))
  /* MIXED Player_PlacePlayerForRound */
-extern u8 g_motionVisibilitySettings; /* MIXED Player_PlacePlayerForRound */
 void Player_PlacePlayerForRound(SharedPlayer *player) {
     s32 scale;
 
     scale = (g_gameSession.menu[0].count >= 2) * 2;
-    if (g_motionVisibilitySettings != 0) {
+    if (g_gameSettings.local != 0) {
         if (g_gameControllerMode == 1 && player->computerControlled == 0) {
             player->laps = ((u8)Player_GetLevelProgress(&g_localPlayerProfiles[player->playerIndex], player->record->character) >> 1) + 1;
 #line 38

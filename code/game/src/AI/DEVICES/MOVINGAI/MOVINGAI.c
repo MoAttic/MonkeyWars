@@ -145,8 +145,6 @@ extern s32 Gobjinst_RequestAnimationKind(void *a, s32 c, s32 flag);
 
 extern s32 Cinema_GetSequenceRequest(void);
 
-extern MovingActorGameFlagView g_motionVisibilitySettings;
-
 void MovingAI_EnableTriggerActor(Trigger *trigger) {
     Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 1);
 }
@@ -247,7 +245,7 @@ void MovingAI_InitializeMotionDispatch(LevelActor *actor, Dest *motionState) {
     flags |= 0x02000000;
     flags2 = flags | 0x20000;
     actor->flags = flags2;
-    if (g_motionVisibilitySettings.gameFlag == 0) {
+    if (g_gameSettings.local == 0) {
         actor->flags = flags2 | 0x10000000;
     }
     if ((actor->type == 1107) && (Cinema_GetSequenceRequest() == 111)) {

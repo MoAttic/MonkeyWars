@@ -49,7 +49,7 @@ void Playerai_EndRound(void *roundContext);
 
 
 
-/* Clears g_fragTagSelectionState, runs Control_DisableControllerPakDe on the value at 0x4 of the menu's widget and then Control_ResetControllerPakDe and Control_SetProfileModeDe(widget, 1) on the widget itself, clears the flag at 0x85C of the owner at 0x1C, and returns 1. */
+/* Clears g_gameSettings.counters.m_FragTagMode, runs Control_DisableControllerPakDe on the value at 0x4 of the menu's widget and then Control_ResetControllerPakDe and Control_SetProfileModeDe(widget, 1) on the widget itself, clears the flag at 0x85C of the owner at 0x1C, and returns 1. */
 
 
 

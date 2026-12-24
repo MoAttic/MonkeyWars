@@ -844,7 +844,7 @@ extern void Player_SetPlayerResetPosition(void *, CVector3 *);
 extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 
 /* Reacts to a particle striking the current attachment target. The target picks the impact slot (slot 5 becomes slot 4
- * and sets flag 2). Under the controlled-impact mode (g_motionVisibilitySettings) descriptor slot 12 or 10 fires its event, particle
+ * and sets flag 2). Under the controlled-impact mode (g_gameSettings.local) descriptor slot 12 or 10 fires its event, particle
  * and sound at the particle. Otherwise slots 0, 2 and 3 leave a mark when the descriptor has flag 0x800000; a particle
  * whose response byte is 8 is handed to a kind 1 owner (flag 0x20000) or expires; types 0x56, 0x126, 0xCD and 0xF move
  * to the impact point and release their swooshes and light; then the particle is pushed off the surface along the hit

@@ -24,8 +24,8 @@ void Player_ReleaseObjectHandles(SharedPlayer *player) {
     player->startupSoundNode = 0;
 }
 
-/* Stores the second argument at 0x5E0 of the actor, calls Playerai_InitializePlayerHealth and Player_ResetPlayerWeapons on it, then starts sound g_world_AchieveUpdateresultsscreen for it through Scene_ChangeInstanceModel with 0x66, g_fragTagModelId or its type's entry of g_characterModelIds chosen by the options g_motionVisibilitySettings and g_resultExitPending.
-   Adapted from Playerai_UpdateCharacterModel with a leading field store and two calls added and the g_gameSettings offsets changed to the symbols g_motionVisibilitySettings and g_resultExitPending. */
+/* Stores the second argument at 0x5E0 of the actor, calls Playerai_InitializePlayerHealth and Player_ResetPlayerWeapons on it, then starts sound g_world_AchieveUpdateresultsscreen for it through Scene_ChangeInstanceModel with 0x66, g_fragTagModelId or its type's entry of g_characterModelIds chosen by g_gameSettings.local and g_gameSettings.counters.m_bFragTagOn.
+   Adapted from Playerai_UpdateCharacterModel with a leading field store and two calls added. */
 
 
 extern void Playerai_InitializePlayerHealth(void *);
@@ -49,7 +49,7 @@ void Player_StartPlayerAnimation(SharedPlayer *animatedPlayer, s32 animationStat
     Player_ResetPlayerWeapons(animatedPlayer);
     if (g_gameSettings.local == 0) {
         modelResource = 102;
-    } else if (g_resultExitPending != 0 && (((Shared_PlayerSettingsRecord *)(animatedPlayer->record)))->fragTagEnabled != 0) {
+    } else if (g_gameSettings.counters.m_bFragTagOn != 0 && (((Shared_PlayerSettingsRecord *)(animatedPlayer->record)))->fragTagEnabled != 0) {
 #line 51
         modelResource = g_fragTagModelId;
     } else {

@@ -1565,7 +1565,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
 }
 
 /* Player_SetPlayerState_PlayerUpdateplayercamera.CPP */
-/* Switches a player to a new state unless option g_motionVisibilitySettings is on, Playerai_IsRoundEndState refuses and the
+/* Switches a player to a new state unless option g_gameSettings.local is on, Playerai_IsRoundEndState refuses and the
    state is not 0x13 to 0x15: keeps the previous state and timer, clears flag 0x800000, runs the new
    state's entry handler from the player's state table at 0x13B4, loads the state's timer and its
    nonzero parameter at 0x86C, and returns 1 with the counter at 0x658 cleared when the handler left

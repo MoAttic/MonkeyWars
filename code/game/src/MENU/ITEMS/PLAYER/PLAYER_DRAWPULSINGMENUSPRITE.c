@@ -62,7 +62,7 @@ s32 Playerai_IsPlayerInactive(void *);
  /* extern */
 
 
-/* Points a field's text at g_fragTagOnLabelText when the option g_resultExitPending is set and at g_fragTagOffLabelText otherwise, and returns
+/* Points a field's text at g_fragTagOnLabelText when the option g_gameSettings.counters.m_bFragTagOn is set and at g_fragTagOffLabelText otherwise, and returns
    zero: the label an option menu shows for that option. */
 
 

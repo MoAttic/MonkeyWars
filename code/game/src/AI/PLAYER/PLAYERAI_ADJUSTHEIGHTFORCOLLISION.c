@@ -38,7 +38,7 @@ extern s32 Unicol_SweepActorMotion(void *actor, CVector3 startPosition, CVector3
 
 
 /* Updates a player's charge effect: cancels the charge and moves its effect to state 3 when the
-   current weapon's entry in g_weaponInfoByType has no ammunition, the charge is off, or g_resultExitPending is set with
+   current weapon's entry in g_weaponInfoByType has no ammunition, the charge is off, or g_gameSettings.counters.m_bFragTagOn is set with
    the player's controller flag at 0x8F; while the button at 0x5E4 is held and charging it targets
    g_playerWeaponChargeBlendTarget, then runs the effect through Playerai_EmptyWeaponEffectHook, eases the level toward the target by half
    through Graphu64_EaseValueToward and clears a level below g_playerWeaponChargeBlendCutoff once the target is zero. */

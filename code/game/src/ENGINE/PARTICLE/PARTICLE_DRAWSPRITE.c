@@ -2,6 +2,7 @@
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "RENDER/NATIVE_EFFECT.H"
@@ -69,7 +70,7 @@ static inline s32 Particle_GetSpriteViewMode(Shared_Particle *particle) {
 #line 73
         if (particle->flags & 2) {
             mode = 2;
-        } else if (g_particleSpriteViewMode == 2) {
+        } else if (g_gameSettings.bloodMode == 2) {
             mode = 1;
         }
     }

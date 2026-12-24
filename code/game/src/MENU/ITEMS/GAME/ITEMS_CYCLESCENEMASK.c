@@ -133,7 +133,7 @@ extern s32 Menu_AdjustValue(void *, s32, s32, s32, s32, s32);
 
 
 
-/* Replaces the option byte g_particleSpriteViewMode with what Menu_AdjustValue returns for the second argument, that
+/* Replaces the option byte g_gameSettings.bloodMode with what Menu_AdjustValue returns for the second argument, that
    byte, 1, 0, 2 and 1, and returns zero. */
 
 

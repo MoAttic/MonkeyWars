@@ -19,7 +19,7 @@
 /* Finds the hit box of an object nearest a point: with the object's bone matrices (0xB4, else 0xB8) and its
  * hit-box resource from Gobjinst_RequestAnimatedModelVariant, each box whose mask matches the object's mask 0x17C has the average
  * of its eight corners carried through its bone matrix, and the box whose center lies nearest the point is
- * copied out, taking weight 1 for a controlled actor unless the global option g_motionVisibilitySettings is set. The
+ * copied out, taking weight 1 for a controlled actor unless the global option g_gameSettings.local is set. The
  * resource is released afterwards; returns whether a box was found. */
 
 

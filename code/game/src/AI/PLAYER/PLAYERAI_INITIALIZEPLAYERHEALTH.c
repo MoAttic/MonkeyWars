@@ -158,7 +158,7 @@ _Static_assert(sizeof(ActorTemplate) == 264, "pack record");
 struct Shared_World;
 extern void *Scene_FindActorDefinition(struct Shared_World *, s32, s32);
 
-/* g_resultExitPending and g_selectedProfileHealthOptionEnabled are game option words, read through an option view. */
+/* m_bFragTagOn and enabled of g_gameSettings.counters are game option words, read through an option view. */
 typedef struct { s32 enabled; } GameOption;
 static inline s32 optionEnabled(GameOption *option) {
     return option->enabled;

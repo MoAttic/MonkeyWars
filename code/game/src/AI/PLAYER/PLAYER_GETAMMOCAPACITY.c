@@ -30,9 +30,6 @@
 extern int Cinema_IsSequenceInWindow(void);
 
 
-extern struct MemoryUsageStats g_playerRoundEndSignal;
-
-
 extern void Rumble_FreeAllPoolNodes(s32 *);
 
 
@@ -208,7 +205,7 @@ void Playerai_EndRound(void *roundContext) {
         }
     }
 
-    g_playerRoundEndSignal.value = 1;
+    g_gameSettings.counters.elapsed = 1;
     node = (SharedPlayer *)(pool->m_ActiveList.head);
     while (node != 0) {
         node->roundResetWordA = 0;

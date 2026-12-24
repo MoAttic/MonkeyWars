@@ -50,7 +50,7 @@ void Player_DrawPlayerModel(void *player, void *camera) {
 
     value = 102;
     if (g_gameSettings.local != 0) {
-        if ((g_resultExitPending != 0) &&
+        if ((g_gameSettings.counters.m_bFragTagOn != 0) &&
             (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->fragTagEnabled != 0)) {
 #line 52
             value = g_fragTagModelId;

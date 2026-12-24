@@ -617,8 +617,6 @@ extern char g_pakAlternateOperationHeadingLabel[];
 
 extern const f64 k_xmathFractionIntegralBias;
 
-extern s32 g_fragTagSelectSoundVariant;
-
 extern void *g_frontendResourceImagePool[];
 
 extern void *g_sourcePixelIndexBuffer;
@@ -1146,8 +1144,6 @@ extern char g_actorParticleScene;
 
 extern int g_frontendScreenModePaletteTwo;
 
-extern s32 g_selectedProfileHealthOptionEnabled;
-
 extern FieldRow g_settingsColumnEventIds[];
 
 extern f32 g_audioRoundedSampleTimeConstants[2];
@@ -1410,8 +1406,6 @@ extern void *g_resourceCompactionEntries;
 
 extern char g_pakSingleSaveBlockName[];
 
-extern s32 g_teamScoringEnabled;
-
 extern char g_SelectPromptTextGroupFourCase11Text[];
 
 extern char g_playerDeathDialogSlotFirst;
@@ -1452,8 +1446,6 @@ extern char g_primaryRenderMicrocodeText;
 extern s32 g_flickerWidgetEventIds;
 
 extern f32 k_barrelEffectQuaternionValues[];
-
-extern u8 g_particleSpriteViewMode;
 
 extern f32 k_barrelSecondarySoundRandomMinimum;
 
@@ -1520,8 +1512,6 @@ extern s32 g_pointLightSavedBufferOffset;
 extern s32 g_frontendArchiveResident;
 
 extern FieldRow g_pakProfileHandlerKinds[];
-
-extern s32 g_resultReplayPending;
 
 extern s32 g_extraOptionsEventCodes;
 
@@ -2188,8 +2178,6 @@ extern float g_sineExceptionalResult;
 extern void *g_playerOption7DText0;
 
 extern char g_alternateRenderMicrocodeText;
-
-extern s32 g_fragTagSelectionState;
 
 extern s32 g_selectionMenuHandlerEvents;
 

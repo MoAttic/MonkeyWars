@@ -187,7 +187,7 @@ s32 TeamSelect_GetEightWayStickSlot(SharedPlayer *player) {
 
 /* 80217388_6.CPP */
 /* Runs a player's weapon menu each frame: the menu button (0x8000 of the controller at 0x698) counts
-   only while Playerai_IsRoundEndState allows and the controller is not paused through g_resultExitPending, which instead
+   only while Playerai_IsRoundEndState allows and the controller is not paused through g_gameSettings.counters.m_bFragTagOn, which instead
    closes the menu (state 3), as does holding the button while the value at 0x4 is positive; from a
    closed state holding it clears the pending weapon at 0xCC0, rebuilds the menu through TeamSelect_InitWeaponChoices
    and opens it, while releasing it with a weapon pending outside category 8 rebuilds it and marks it

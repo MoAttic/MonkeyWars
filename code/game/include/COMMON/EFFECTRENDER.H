@@ -101,8 +101,6 @@ extern void *g_particleLinkedAttachmentEffect;
 extern CVector3 g_spawnReferencePosition;
 extern int g_cameraShakeEffectList;
 extern int g_playerAlternateActionModifierEnabled;
-extern int g_fragTagSelectionClearedFlag;
-extern int g_playerRespawnHealth;
 extern unsigned long long g_previousFrameSystemTime;
 extern int g_frameTimingTicks;
 extern int g_frontendEntryState;

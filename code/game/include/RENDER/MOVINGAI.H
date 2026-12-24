@@ -20,9 +20,6 @@ struct PathMotionWaypoint {
     f32 pauseDuration;
 };
 _Static_assert(sizeof(struct PathMotionWaypoint) == 0x38, "path motion waypoint record");
-struct MovingActorGameFlagView {
-    u8 gameFlag;
-};
 extern int MovingAI_GetDeviceHealth(void *unused0, struct Dest *deviceState);
 extern void MovingAI_DisableTriggerActor(struct Trigger *trigger);
 extern void MovingAI_InitializeMotionDispatch(struct LevelActor *actor, struct Dest *motionState);

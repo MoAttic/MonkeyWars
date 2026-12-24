@@ -565,17 +565,17 @@ block_88:
 #line 554
                                 statisticsValue = suicideScoreStatistics->score - 1;
                                 suicideScoreStatistics->score = (u16) statisticsValue;
-                                statisticsValue = g_teamScoringEnabled;
+                                statisticsValue = g_gameSettings.counters.teams;
                                 if (statisticsValue != 0) {
                                     suicideTeam = ((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank;
 #line 559
 
                                     if (suicideTeam >= 0) {
                                         if (suicideTeam < 5) {
-                                            teamScoreSlot = &g_teamScores[suicideTeam];
+                                            teamScoreSlot = &g_gameSettings.counters.scores[suicideTeam];
 
-                                            if (g_resultReplayPending == 0) {
-                                                if (g_resultExitPending != 0) {
+                                            if (g_gameSettings.counters.m_bCTFOn == 0) {
+                                                if (g_gameSettings.counters.m_bFragTagOn != 0) {
 
                                                 } else {
                                                     goto block_134;
@@ -606,7 +606,7 @@ block_88:
 #line 587
                                         statisticsValue = specialScoreStatistics->score + 1;
                                         specialScoreStatistics->score = (u16) statisticsValue;
-                                        statisticsValue = g_teamScoringEnabled;
+                                        statisticsValue = g_gameSettings.counters.teams;
                                         if (statisticsValue != 0) {
                                             specialKillerTeam = ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->rank;
 #line 592
@@ -615,7 +615,7 @@ block_88:
 
                                             if (specialKillerTeam >= 0) {
                                                 if (specialKillerTeam < 5) {
-                                                    first_score_slot = &g_teamScores[specialKillerTeam];
+                                                    first_score_slot = &g_gameSettings.counters.scores[specialKillerTeam];
 
                                                     teamScoreSlot = first_score_slot;
                                                     if (score_owner_6 != specialKillerTeam) {
@@ -635,7 +635,7 @@ block_88:
                                     }
                                 } else {
 block_124:
-                                    if (g_teamScoringEnabled != 0) {
+                                    if (g_gameSettings.counters.teams != 0) {
                                         killerTeamStatistics = ((void *)(creditedPlayer->record));
 #line 617
                                         if (killerTeamStatistics->rank == ((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank) {
@@ -649,7 +649,7 @@ block_124:
 #line 624
                                         killerScoreStatistics->score = (u16) (killerScoreStatistics->score + 1);
                                     }
-                                    if (g_teamScoringEnabled != 0) {
+                                    if (g_gameSettings.counters.teams != 0) {
                                         killerTeam = ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->rank;
 #line 628
                                         score_owner_8 = ((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank;
@@ -657,7 +657,7 @@ block_124:
 
                                         if (killerTeam >= 0) {
                                             if (killerTeam < 5) {
-                                                teamScoreSlot = &g_teamScores[killerTeam];
+                                                teamScoreSlot = &g_gameSettings.counters.scores[killerTeam];
 
                                                 if (score_owner_8 != killerTeam) {
                                                     *teamScoreSlot = *teamScoreSlot + 1;

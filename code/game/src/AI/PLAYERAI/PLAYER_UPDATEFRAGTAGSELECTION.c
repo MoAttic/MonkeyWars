@@ -61,7 +61,7 @@ void * Playerai_GetEligiblePlayerByIndex(void *, u32);
 /* Provider passes the position identity as a 32-bit address; see SoundElement_PlaySoundAtPosition_PlayerUpdatefragtagselection
  * and the published Weapon_UpdateIdleWeaponSelection caller. */
 
-/* Advances an elimination round when rule g_resultReplayPending is on and not paused (Cinema_IsSequenceActive,
+/* Advances an elimination round when rule g_gameSettings.counters.m_bCTFOn is on and not paused (Cinema_IsSequenceActive,
    Cinema_IsSequenceInWindow): counts the players still in, clears g_ctfWaitingPlayerFlag while one is waiting, then by the
    round state at 0x84 of g_matchRoundCounters revives the first waiting player (crediting a point in state 1,
    scheduling g_ctfMode = 3 otherwise) or moves to state 2, and ends the round through Playerai_EndRound
@@ -162,13 +162,13 @@ void Player_UpdateFragTagSelection(s8 *world) {
         }
         eligiblePlayerCount = Playerai_CountEligiblePlayers(world);
         if (eligiblePlayerCount > 0) {
-            state = g_fragTagSelectionState;
+            state = g_gameSettings.counters.m_FragTagMode;
             switch (state) {
             case 0:
             default:
                 Playerai_ClearPlayerResetFlags(world);
                 Playerai_ResetAllPlayerHealth(world);
-                g_fragTagSelectionState = 1;
+                g_gameSettings.counters.m_FragTagMode = 1;
                 return;
             case 1:
                 Playerai_ResetAllPlayerHealth(world);
@@ -228,7 +228,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                 }
                                 ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled = 1;
 #line 225
-                                switch (g_fragTagSelectSoundVariant) {
+                                switch (g_gameSettings.counters.m_nFragTagSkin) {
                                 case 0:
                                     G_SoundAt(6305, player->actor.position0, -1);
                                     break;
@@ -245,9 +245,9 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                 Actor_RequestActorState(&player->weapon, &player->weapon.behavior, 1);
                                 Player_PlacePlayerAtSpawnPoint(player, player->currentItem, 0, 1);
                                 Playerai_InitializePlayerHealth(player);
-                                player->health = (s32) g_playerRespawnHealth;
+                                player->health = g_gameSettings.counters.mask;
                             } else {
-                                if ((g_selectedProfileHealthOptionEnabled != 0) && (playerProfile->controlMode != 0)) {
+                                if ((g_gameSettings.counters.enabled != 0) && (playerProfile->controlMode != 0)) {
                                     initialCharacter = playerProfile->character;
                                     if (initialCharacter == 11) {
                                     restoredHealth = 0x19000;
@@ -276,7 +276,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                     } while (eligiblePlayerCount >= (s32) playerIndex);
                 }
                 Playerai_ClearPlayerResetFlags(world);
-                g_fragTagSelectionState = 6;
+                g_gameSettings.counters.m_FragTagMode = 6;
                 return;
             case 3:
                 case3_entry = &g_gameSettings.counters;
@@ -301,7 +301,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                     rules->m_FragTagMode = 7;
                     ((Shared_PlayerSettingsRecord *)(rotatingPlayer->record))->fragTagEnabled = 1U;
 #line 299
-                    switch (g_fragTagSelectSoundVariant) {
+                    switch (g_gameSettings.counters.m_nFragTagSkin) {
                     case 0:
                         G_SoundAt(6305, rotatingPlayer->actor.position0, -1);
                         break;
@@ -328,7 +328,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                         if (rotatingPlayerProfile->fragTagEnabled != 0) {
                             rotatingPlayer->health = (s32) case3_loop->mask;
                         } else {
-                            ruleOrRandomValue = g_selectedProfileHealthOptionEnabled;
+                            ruleOrRandomValue = g_gameSettings.counters.enabled;
                             if ((ruleOrRandomValue != 0) && (rotatingPlayerProfile->controlMode != 0)) {
                                 ruleOrRandomValue = rotatingPlayerProfile->character;
                                 if (ruleOrRandomValue == 11) {
@@ -382,7 +382,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                     rules->m_FragTagMode = 7;
                     ((Shared_PlayerSettingsRecord *)(chosenPlayer->record))->fragTagEnabled = 1U;
 #line 380
-                    switch (g_fragTagSelectSoundVariant) {
+                    switch (g_gameSettings.counters.m_nFragTagSkin) {
                     case 0:
                         G_SoundAt(6305, chosenPlayer->actor.position0, -1);
                         break;
@@ -409,7 +409,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                         if (chosenPlayerProfile->fragTagEnabled != 0) {
                             chosenPlayer->health = (s32) case4_loop->mask;
                         } else {
-                            ruleOrRandomValue = g_selectedProfileHealthOptionEnabled;
+                            ruleOrRandomValue = g_gameSettings.counters.enabled;
                             if ((ruleOrRandomValue != 0) && (chosenPlayerProfile->controlMode != 0)) {
                                 ruleOrRandomValue = chosenPlayerProfile->character;
                                 if (ruleOrRandomValue == 11) {
@@ -463,7 +463,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                 }
                                 ((Shared_PlayerSettingsRecord *)(flippedPlayer->record))->fragTagEnabled = 1U;
 #line 463
-                                switch (g_fragTagSelectSoundVariant) {
+                                switch (g_gameSettings.counters.m_nFragTagSkin) {
                                 case 0:
                                     G_SoundAt(6305, flippedPlayer->actor.position0, -1);
                                     break;
@@ -493,7 +493,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                 flippedPlayer->health = (s32) case6_active_rules->mask;
                                 flippedPlayer->actor.behavior.health = (s32) case6_active_rules->mask;
                             } else {
-                                if ((g_selectedProfileHealthOptionEnabled != 0) && (flippedProfile->controlMode != 0)) {
+                                if ((g_gameSettings.counters.enabled != 0) && (flippedProfile->controlMode != 0)) {
                                     flippedCharacter = flippedProfile->character;
                                     if (flippedCharacter == 11) {
                                     restoredHealth = 0x19000;
@@ -520,12 +520,12 @@ void Player_UpdateFragTagSelection(s8 *world) {
                         }
                         playerIndex += 1;
                     } while ((s32) playerIndex < 8);
-                    g_fragTagSelectionState = 7;
+                    g_gameSettings.counters.m_FragTagMode = 7;
                     return;
                 }
                 goto state_end;
             case 7:
-                g_fragTagSelectionClearedFlag = 0;
+                g_gameSettings.counters.m_FragTagFlipTimer = 0;
                 goto state_end;
             }
 state_end:;
@@ -693,7 +693,7 @@ extern int Player_GetPlayerIndex(CPlayerPool *,SharedPlayer *);
    it at 0xCC9: outside a cutscene (Menu_CountLiveNodes_PlayerUpdatefragtagselection) the time limit at 0x14 of the rules counts down by
    the frame time while Playerai_CountActivePlayers says the clock runs and ends the match when it expires (clearing
    humanWon at 0xA8 of the rules in trial kind 3); outside a cutscene a score limit reached through Player_CheckScoreLimit
-   ends it while the rules' limit at 0x18 is set and 0x54 is clear; and when g_selectedProfileHealthOptionEnabled asks, it counts
+   ends it while the rules' limit at 0x18 is set and 0x54 is clear; and when g_gameSettings.counters.enabled asks, it counts
    the active players among the first eight and how many of them are out, ending the match once all
    are out, directly or, when a mode 14 player takes part, only after the rules' round count at 0x9C
    reaches 3, marking humanWon. */

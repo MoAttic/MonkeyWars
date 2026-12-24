@@ -20,7 +20,7 @@ extern void Turret_LinkEffect_MakeVisible(void *turretActor);
 extern void RollMatrix(void *matrixStorage, f32 rollAngle);
 
 /* Returns whether a player may act on a target: never on its own linked object or an inactive
-   target, always when the team rule g_teamScoringEnabled is off, otherwise only across different teams. */
+   target, always when the team rule g_gameSettings.counters.teams is off, otherwise only across different teams. */
 
 
 

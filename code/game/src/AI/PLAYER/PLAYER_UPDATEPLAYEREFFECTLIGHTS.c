@@ -14,7 +14,6 @@
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 
-extern u8 g_playerAimHudEnabled; /* MIXED Playerai_DrawAimHud */
 void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
     s32 icon;
     s32 show;
@@ -69,7 +68,7 @@ void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
     icon = player->target;
     show = 1;
     if (icon == 730 && g_gameSettings.local != 0) {
-        show = g_playerAimHudEnabled;
+        show = g_gameSettings.bonusIcon;
     }
     if (icon != -1) {
         switch (icon) {
@@ -102,7 +101,7 @@ void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
     icon = player->carried;
     show = 1;
     if (icon == 730 && g_gameSettings.local != 0) {
-        show = g_playerAimHudEnabled;
+        show = g_gameSettings.bonusIcon;
     }
     if (icon != -1) {
         switch (icon) {

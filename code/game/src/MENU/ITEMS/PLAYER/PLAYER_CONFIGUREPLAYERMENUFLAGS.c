@@ -13,7 +13,7 @@ extern int Menu_CountLineChars(void *);
 #include "COMMON/RUNTIME_GLOBALS.H"
 
 /* Sets bit 24 of the flag word at offset 0x120 of the object at offset 0xC of a record when
-   g_resultExitPending is set, and clears it otherwise. */
+   g_gameSettings.counters.m_bFragTagOn is set, and clears it otherwise. */
 
 
 

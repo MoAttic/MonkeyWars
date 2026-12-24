@@ -206,14 +206,6 @@ float g_playerMatchCountdownDigitScales[2] = {
 };
 float g_playerMatchCountdownDigitLimit = 1.0f;
 float g_playerMatchCountdownFractionLimit = 30.0f;
-float g_playerMatchCountdownCenterXScale = 0.5f;
-float g_playerMatchCountdownSpriteScale = 0.800000012f;
-f32 g_playerMatchCountdownStandardPosition[2] = {
-    10.0f, 0.5f,
-};
-f32 g_playerMatchCountdownAlternatePosition[2] = {
-    20.0f, 0.5f,
-};
 float g_playerMatchCountdownDigitOffsets[2] = {
     7.0f, 6.0f,
 };

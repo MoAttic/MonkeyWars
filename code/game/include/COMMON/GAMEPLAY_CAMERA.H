@@ -163,6 +163,9 @@ struct Shared_CameraModeCallback {
     s32 pad; /* +0x4: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
 };
 
+/* The match clock, drawn once a frame at the size of the first view. */
+extern void Playerai_DrawViewMatchCountdown(void *roundContext, const GameplayCamera *view);
+extern void Player_DrawMatchCountdown(void *unusedPlayer, const GameplayCamera *view);
 
 #if defined(__has_include)
 #endif

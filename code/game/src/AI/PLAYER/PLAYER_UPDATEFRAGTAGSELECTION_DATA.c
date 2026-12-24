@@ -39,8 +39,6 @@ extern float g_frameElapsedTime;
 
 extern int Player_GetLevelProgress(char *, int);
 
-extern u8 g_playerHudSpriteMode;
-
 extern s32 g_hudReferenceViewportWidth;
 
 
@@ -136,7 +134,7 @@ void Playerai_DrawHudSprite1FC(char *player, char *view) {
     const HudSpritePlace place = Hud_CornerSprite(&area, g_playerHudSprite1FCOffset);
 
     OnScreen_DrawSpriteResource(508, (s32)((SharedPlayer *)player)->targetTimer, place.x, place.y, place.scaleX, place.scaleY,
-                                1, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
+                                1, (0xffffff00u | g_gameSettings.hudFade));
 }
 
 void Playerai_DrawHudSprite1FB(void *unusedPlayer, GameplayCamera *viewport)
@@ -145,7 +143,7 @@ void Playerai_DrawHudSprite1FB(void *unusedPlayer, GameplayCamera *viewport)
   const f32 side = 2.0f * g_playerHudSprite1FBOffset;
   const HudSpritePlace place = Hud_CentredSprite(&area, area.referenceWidth, area.referenceHeight, 0.0f, 0.0f, side, side, 1.0f);
   (void)unusedPlayer;
-  OnScreen_DrawSpriteResource(507, 0, place.x, place.y, place.scaleX, place.scaleY, 1, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
+  OnScreen_DrawSpriteResource(507, 0, place.x, place.y, place.scaleX, place.scaleY, 1, (0xffffff00u | g_gameSettings.hudFade));
 }
 
 void Playerai_DrawHudSprite201(char *player, char *view) {
@@ -154,7 +152,7 @@ void Playerai_DrawHudSprite201(char *player, char *view) {
 
     OnScreen_DrawSpriteResource(513, (s32)((SharedPlayer *)player)->targetTimer, place.x, place.y, place.scaleX,
                                 place.scaleY * g_playerHudSprite201HeightScale, 1,
-                                (0xffffff00u | (u8)(g_playerHudSpriteMode)));
+                                (0xffffff00u | g_gameSettings.hudFade));
 }
 
 void *Playerai_ResetProfileState(void *actorObject) {

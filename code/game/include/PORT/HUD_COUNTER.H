@@ -93,7 +93,7 @@ static inline float Hud_CounterLeft(float left, float offset, float scale, float
 /** Reference pixels a full screen line of centred text keeps clear. */
 #define HUD_LINE_MARGIN 44.0f
 
-/** A counter beside the right edge, in reference pixels. */
+/** A counter beside the right edge, or the match clock, in reference pixels. */
 typedef struct HudScorePlace {
     float x, y;
     float scale;  /* the scale its art is drawn at */
@@ -119,6 +119,25 @@ static inline HudScorePlace Hud_ScorePlace(const HudCounterView *view, float mov
     const float column = right * HUD_COUNTER_GRID_W / view->referenceWidth + moverX * Hud_CounterShare(view);
     const float inset = column > HUD_SCORE_INSET_COLUMN ? HUD_SCORE_INSET * view->referenceHeight / HUD_COUNTER_GRID_H : 0.0f;
     const HudScorePlace place = {right + (moverX * scale - inset) * view->square, view->top + moverY * scale, scale,
+                                 scale * view->square};
+    return place;
+}
+
+/** Row of the grid the match clock starts on when one view fills the screen. */
+#define HUD_CLOCK_ROW 20.0f
+/** Row of the grid it starts on in a split screen, across the middle where the views meet. */
+#define HUD_CLOCK_SPLIT_ROW 175.0f
+
+/**
+ * Places the match clock across the middle of the screen, in the scale of one view.
+ * @param view The first view.
+ * @param views How many views the screen holds.
+ * @return The centre column and the top row of the clock in reference pixels, and its scale.
+ */
+static inline HudScorePlace Hud_ClockPlace(const HudCounterView *view, int views) {
+    const float scale = Hud_CounterScale(view);
+    const float row = views == 1 ? HUD_CLOCK_ROW : HUD_CLOCK_SPLIT_ROW;
+    const HudScorePlace place = {view->referenceWidth * 0.5f, row * view->referenceHeight / HUD_COUNTER_GRID_H, scale,
                                  scale * view->square};
     return place;
 }

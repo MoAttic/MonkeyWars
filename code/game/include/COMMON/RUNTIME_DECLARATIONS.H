@@ -400,8 +400,6 @@ extern char g_scenarioCatalogueLinkedWidgetIds;
 
 extern u8 g_debugLinkHandshakeControl;
 
-extern f32 g_playerMatchCountdownStandardPosition[];
-
 extern void *g_collisionProbeActorOne;
 
 extern char g_SelectPromptTextGroupFiveCase8Text[];
@@ -454,8 +452,6 @@ extern f32 k_screenMessageValueIncreaseMarker;
 extern char g_controllerQueryStatus[];
 
 extern s32 g_controllerPakProbeActive;
-
-extern f32 g_playerMatchCountdownAlternatePosition[];
 
 extern float g_attachmentParticleLifetimeScale;
 

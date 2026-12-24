@@ -19,7 +19,7 @@
 /* Draws one of the two gauges of the head-up panel, the first at hud->bars[0] and the second at
    hud->bars[1]: steps the gauge's scripted mover, walks its shown amount toward the gauge's target
    count by eight a frame up or four a frame down without passing it, fills the bar from x+80 to the
-   right margin in the gauge's own colour at the options fade g_playerHudSpriteMode times 180/255, and draws the
+   right margin in the gauge's own colour at the options fade g_gameSettings.hudFade times 180/255, and draws the
    gauge's label at the bar's left edge. The first gauge also draws its two end caps, at the screen
    edges, unit width and one and a half times the panel scale. */
 

@@ -37,7 +37,7 @@
 #include "COMMON/TRIPLE.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "ONSCRN/HUD_DRAW.H"
-#include "PORT/SPLIT_TEXT_SCALE.H"
+#include "PORT/HUD_VIEW.H"
 
 extern void Playerai_EndRound(void *);
 s32 Player_CheckTotalScoreWin(CPlayerPool *);
@@ -71,7 +71,6 @@ void * Playerai_GetEligiblePlayerByIndex(void *, u32);
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_gameControllerMode (*((u8 *)(SettingsStorage() + 0xd)))
  /* MIXED Player_UpdateFragTagSelection */
-extern u8 g_playerHudSpriteMode; /* MIXED Player_UpdateFragTagSelection */
 
 /* The monkey assignment icon (sprite 507) is a HUD element. The original cartridge drew it from inside this world
    update, which broke the 3D world span of the frame (a mid frame target seal on the native renderer, lost lighting
@@ -1067,13 +1066,8 @@ void Playerai_DrawPlayerModelsForView(CPlayerPool *game, void *view) {
     Geometry_FlushModelBatch();
 }
 
-void Player_DrawMatchCountdown(void *unusedPlayer, ViewState *viewState) {
+void Player_DrawMatchCountdown(void *unusedPlayer, const GameplayCamera *view) {
     f32 x;
-    f32 y;
-    f32 center_x;
-    f32 center_y;
-    f32 scale_x;
-    f32 scale_y;
     f32 position;
 
     if (Cinema_IsSequenceActive() != 0) {
@@ -1082,8 +1076,6 @@ void Player_DrawMatchCountdown(void *unusedPlayer, ViewState *viewState) {
     if (Cinema_IsSequenceInWindow() != 0) {
         return;
     }
-    /* The countdown is the round time at 0x14 of g_matchRoundCounters (0x801468B4), which the original addresses
-       from g_playerHudSpriteMode's page. */
     if (g_matchRoundCounters.timeLimit <= 0.0f) {
         return;
     }
@@ -1091,40 +1083,23 @@ void Player_DrawMatchCountdown(void *unusedPlayer, ViewState *viewState) {
     position = g_matchRoundCounters.timeLimit * g_playerMatchCountdownTimeScale;
     x = (f32)(s32)(position * g_playerMatchCountdownDigitScales[0]);
     position -= x * g_playerMatchCountdownDigitScales[1];
-    /* One scale for both axes, so the clock of a split screen is never stretched. */
-    scale_x = scale_y = SplitText_Uniform(viewState->width / (f32)g_hudReferenceViewportWidth,
-                                          viewState->height / (f32)g_hudReferenceViewportHeight);
     if ((x < g_playerMatchCountdownDigitLimit) && (position < g_playerMatchCountdownFractionLimit) &&
         ((g_gameLoopFrameCount % 15U) < 5U)) {
         return;
     }
 
-    if (g_gameSession.players->active.count == 1) {
-        if (g_frontendCurrentVideoModeIndex == 0) {
-            center_x = (f32)g_hudReferenceViewportWidth * g_playerMatchCountdownCenterXScale;
-            scale_x *= g_playerMatchCountdownSpriteScale;
-            center_y = g_playerMatchCountdownStandardPosition[0];
-            scale_y *= g_playerMatchCountdownSpriteScale;
-        } else {
-            center_y = g_playerMatchCountdownAlternatePosition[0];
-            center_x = (f32)g_hudReferenceViewportWidth * g_playerMatchCountdownStandardPosition[1];
-        }
-    } else {
-        center_x = (f32)g_hudReferenceViewportWidth * g_playerMatchCountdownAlternatePosition[1];
-        center_y = (f32)(g_hudReferenceViewportHeight - 10) * g_playerMatchCountdownAlternatePosition[1];
-    }
-
     /* The digits keep square pixels, so the gaps between them take the same factor and the clock stays centred. */
-    const f32 across = scale_x * Hud_TextAspectScale();
-    OnScreen_DrawSpriteNumber((s32)x, center_x - (across * g_playerMatchCountdownDigitOffsets[0]),
-                   center_y, scale_x, scale_y, 1, 1, 0, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
-    OnScreen_DrawSpriteNumber((s32)position, center_x + (2.0f * across),
-                   center_y, scale_x, scale_y, 1, 0, 2, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
+    const HudCounterView area = Hud_ViewOf(view);
+    const HudScorePlace clock = Hud_ClockPlace(&area, g_gameSession.players->active.count);
+    const u32 tint = 0xffffff00u | g_gameSettings.hudFade;
+    OnScreen_DrawSpriteNumber((s32)x, clock.x - (clock.across * g_playerMatchCountdownDigitOffsets[0]),
+                   clock.y, clock.scale, clock.scale, 1, 1, 0, tint);
+    OnScreen_DrawSpriteNumber((s32)position, clock.x + (2.0f * clock.across),
+                   clock.y, clock.scale, clock.scale, 1, 0, 2, tint);
     OnScreen_SetupTextRendering();
-    Onscrn_DrawText(g_playerMatchCountdownText,
-                  (s32)(center_x - (across * g_playerMatchCountdownDigitOffsets[1])),
-                  (s32)(center_y - (scale_y * g_playerMatchCountdownSpriteOffsets[0])),
-                  0xFF, 0, 0, scale_x, scale_y);
+    Onscrn_DrawTextF(g_playerMatchCountdownText, clock.x - (clock.across * g_playerMatchCountdownDigitOffsets[1]),
+                  clock.y - (clock.scale * g_playerMatchCountdownSpriteOffsets[0]),
+                  0xFF, 0, 0, clock.scale, clock.scale);
 }
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)

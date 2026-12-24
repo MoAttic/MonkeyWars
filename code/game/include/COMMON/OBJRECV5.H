@@ -57,13 +57,6 @@ struct TeamInfo;
 struct LevelActor;
 extern void Playerai_UpdateMountedMovement(SharedPlayer *player,struct LevelActor *body);
 
-struct ViewState;
-struct ViewState {
-    u8 bytes[668];
-    f32 width;
-    f32 height;
-};
-
 
 
 
@@ -78,7 +71,6 @@ extern float g_playerTargetFacingNegativeWrapThreshold;
 
 
 
-extern float g_playerMatchCountdownCenterXScale;
 
 
 
@@ -103,7 +95,6 @@ struct TransientPlayerDamagePacket {
     int amount;
 };
 
-extern float g_playerMatchCountdownSpriteScale;
 
 
 
@@ -124,9 +115,6 @@ struct TeamInfo;
 
 struct TransientPlayerDamagePacket;
 typedef struct TransientPlayerDamagePacket TransientPlayerDamagePacket;
-
-struct ViewState;
-typedef struct ViewState ViewState;
 
 struct CPlayerPool_t;
 extern s32 Playerai_FindHighestScoringPlayerIndex(struct CPlayerPool_t *game);

@@ -94,7 +94,6 @@ CVector3 g_spawnReferencePosition;
 void *g_spawnReferenceFloorPolygon;
 u32 g_uiPointTransform[253];
 int g_playerAlternateActionModifierEnabled;
-u8 g_playerHudSpriteMode;
 u8 g_particleSpriteViewMode;
 u8 g_motionVisibilitySettings;
 u8 g_playerAimHudEnabled;

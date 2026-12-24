@@ -55,8 +55,6 @@ extern void Gsky_LoadProjectionMatrix(void *cameraAddress);
 extern void Player_DrawHeadsUpDisplay(void *player, void *view);
 
 
-extern void Player_DrawMatchCountdown(void *, void *);
-
 /* Returns the leading team: for each player in the list from 0x20 it adds the player's kills of the
    seven other players (the shorts at 0x3C of its stats at 0x5D8) to the total of its team byte at
    0x92, returning 0 at once for a player without a team (0xFF), then returns the first team 0 to 4
@@ -498,7 +496,7 @@ void Playerai_UpdateViewPlayerProjection(void *roundContext, void *entity) {
 #endif
 }
 
-void Playerai_DrawViewMatchCountdown(void *roundContext, void *viewState) { Player_DrawMatchCountdown(roundContext, viewState); }
+void Playerai_DrawViewMatchCountdown(void *roundContext, const GameplayCamera *view) { Player_DrawMatchCountdown(roundContext, view); }
 
 void *Playerai_GetFirstPlayer(void *world) {
     CPlayerPool *pool = world;

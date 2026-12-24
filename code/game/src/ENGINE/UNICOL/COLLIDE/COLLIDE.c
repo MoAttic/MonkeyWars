@@ -42,10 +42,10 @@ void CCollision_ApplySetupTable(CCollisionSetup_t *setupTable)
     CCollisionSetup_t *setup = setupTable;
     s32 counter = -1;
 
-    if (((uintptr_t)(setup->m_pCollInfo))!= 0) {
+    if (setup->m_pCollInfo != NULL) {
 #line 46
         do {
-            CCollisionInfo2_t *info = ((CCollisionInfo2_t *)(setup->m_pCollInfo));
+            CCollisionInfo2_t *info = setup->m_pCollInfo;
 #line 48
 
             CollisionResult *record = g_collisionCurrentActor;
@@ -67,7 +67,7 @@ void CCollision_ApplySetupTable(CCollisionSetup_t *setupTable)
             info->AirFriction = setup->m_AirFriction;
             info->WaterFriction = setup->m_WaterFriction;
             setup += 1;
-        } while (((uintptr_t)(setup->m_pCollInfo))!= 0);
+        } while (setup->m_pCollInfo != NULL);
 #line 68
     }
 }

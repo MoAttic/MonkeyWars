@@ -747,7 +747,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   struct Shared_Model *newModel;
   LevelActor *entry;
   struct Shared_PickupDef *def;
-  s32 *stateFlags;
+  CCollisionInfo2_t *collisionInfo;
   s32 ground;
   s32 flag;
   s32 hit;
@@ -1017,7 +1017,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     }
     held = ((LevelActor *)actor)->motionState & 0xC0000;
     flag = held != 0;
-    stateFlags = ((s32 *)(((struct ActionState *)((SharedPlayer *)player)->character)[((SharedPlayer *)player)->actionState].flags));
+    collisionInfo = ((struct ActionState *)((SharedPlayer *)player)->character)[((SharedPlayer *)player)->actionState].collisionInfo;
 #line 1017
     if (((SharedPlayer *)player)->forceCrouch != 0)
 #line 1018
@@ -1060,11 +1060,11 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     ((SharedPlayer *)player)->crouch = moved;
     if ((lo <= change) && (change <= 10.24f))
     {
-      *stateFlags |= 0x80;
+      collisionInfo->dwFlags |= 0x80;
     }
     else
     {
-      *stateFlags &= ~0x80;
+      collisionInfo->dwFlags &= ~0x80;
     }
     {
       f32 target = 0.0f;
@@ -1132,7 +1132,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       {
         ((SharedPlayer *)player)->movementPosition = player->actor.position0;
       }
-      hit = Unicol_MoveActorWithCollision(&actor->actor, player->movementPosition, (ActorMotion *)stateFlags);
+      hit = Unicol_MoveActorWithCollision(&actor->actor, player->movementPosition, (u32 *)collisionInfo);
       actor->actor.flags &= ~0x10000;
     }
     else
@@ -1162,8 +1162,8 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       {
         Link_DispatchObjectLinks(((StateFlags *)(g_collisionProbeActorOne)), linkFlags | 4, actor);
       }
-      Player_TryThrowSelectedActor(player, actor, stateFlags);
-      Player_ReturnZeroStub(player, actor, stateFlags);
+      Player_TryThrowSelectedActor(player, actor, (s32 *)collisionInfo);
+      Player_ReturnZeroStub(player, actor, (s32 *)collisionInfo);
       if ((g_playerMovementRuleMode == 2) && (((u32) (((u16) ((SharedPlayer *)player)->actionState) - 5)) < 2))
       {
         if (((LevelActor *)actor)->position1.y > 0.0f)
@@ -2300,7 +2300,7 @@ block_31:
     player->movementPosition.z = (f32) (player->movementPosition.z + ((v38.z + v48.z) * ((SharedPlayer *)player)->movementTimeScale));
     if (body->position1.y < 0.0f) {
         Graphu64_AddVec3(&v58, &v38, &v48);
-        body->position1.y = (f32) (body->position1.y - (((RibbonClockNode *)(((struct ActionState *)((SharedPlayer *)player)->character)[((SharedPlayer *)player)->actionState].flags))->time * (sqrtf((v58.x * v58.x) + (v58.y * v58.y) + (v58.z * v58.z)) / (movementProfile->speedLimit * 4.0f)) * ((SharedPlayer *)player)->movementTimeScale));
+        body->position1.y = (f32) (body->position1.y - (((struct ActionState *)((SharedPlayer *)player)->character)[((SharedPlayer *)player)->actionState].collisionInfo->GravityAcceleration * (sqrtf((v58.x * v58.x) + (v58.y * v58.y) + (v58.z * v58.z)) / (movementProfile->speedLimit * 4.0f)) * ((SharedPlayer *)player)->movementTimeScale));
     }
     Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, ((((SharedPlayer *)player)->sideSpeed * 1.8f) + (player->stick * 16.0f)) * 0.01745329424738884f, 0.04f);
     if (boostApplied != 0) {

@@ -17,6 +17,7 @@ typedef struct CCollisionInfo2_t {
     f32 AirFriction;
     f32 WaterFriction;
 } CCollisionInfo2_t;
+_Static_assert(sizeof(CCollisionInfo2_t) == 28, "collision response record");
 
 #if defined(__has_include)
 #endif

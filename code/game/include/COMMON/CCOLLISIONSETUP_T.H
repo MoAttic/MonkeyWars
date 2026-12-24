@@ -9,7 +9,7 @@
  * collision info it fills and the values copied into it; the behaviours are ints here
  * and bytes in CCollisionInfo2_t. A row whose m_pCollInfo is 0 ends the table. */
 typedef struct CCollisionSetup_t {
-    void *m_pCollInfo;
+    CCollisionInfo2_t *m_pCollInfo;
 #line 11
     u32 m_dwFlags;
     int m_InstanceBehavior;

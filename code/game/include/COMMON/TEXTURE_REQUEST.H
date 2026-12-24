@@ -5,7 +5,7 @@
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 struct ResourceHandleView;
 extern s32 g_textureVariationBypassEnabled;
-extern void Textload_PrepareTextureVariation(s32 index, struct ResourceHandleView *resource);
+extern void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 extern char s_textureText[];
 /* Request the texture resource for this bank and variation. */
 static __inline__ void *rw_request_texture(s32 *resource, s32 variation, s32 wait)

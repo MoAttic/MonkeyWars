@@ -79,7 +79,12 @@ typedef struct PakModelDefinition {
 #include "COMMON/MENU_ITEM_METRICS.H"
 extern s32 g_lightingBufferIndex, g_hudReferenceViewportWidth, g_gameLoopFrameCount;
 extern f32 literals_Scene_GetPlatformRoutePoint;
-extern u8 Bound_DrawActorWithRedMenuEffect[], Bound_DrawActorWithMenuLighting[];
+extern void Bound_DrawActorWithRedMenuEffect(struct LevelActor *levelActor,
+                                             struct Dest *behavior,
+                                             struct ActorRenderSettings *settings);
+extern void Bound_DrawActorWithMenuLighting(struct LevelActor *levelActor,
+                                            struct Dest *behavior,
+                                            struct ActorRenderSettings *settings);
 #include <string.h>
 extern u8 *Scene_FindActorDefinition(void *, s32, s32);
 extern void Graphu64_TransformPoint(void *, CVector3 *, CVector3 *);
@@ -87,7 +92,7 @@ extern void Gobjinst_InitializeActor(u8 *, s32, s32, s32, u8 *, s32, void *, f32
 extern void Gobjinst_DispatchActorTypeUpdate(u8 *);
 extern s32 Cache_GetResourceActivityState(void);
 extern void Cache_SetResourceActivityState(unsigned int);
-extern void Scene_ChangeInstanceModel(void *, u8 *, s32, s32);
+extern void Scene_ChangeInstanceModel(struct Shared_World *world, void *drawnActor, s32 modelId, s32 extra);
 extern void Gobjinst_RotatePoseMatrixBuffers(u8 *);
 extern void Gobjinst_UpdateActorRootDisplacement(u8 *);
 extern void Gobjinst_DrawVisibleCachedActor(void *object, void *camera);

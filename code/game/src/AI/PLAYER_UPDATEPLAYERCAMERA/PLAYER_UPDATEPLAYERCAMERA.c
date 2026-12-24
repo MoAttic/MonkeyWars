@@ -664,7 +664,9 @@ extern void Barrel_FillDamagePacket(void *, void *, s32, f32, s32, void *);
 extern void TeamSelect_UpdateDraftPanel(void *, void *, int);
 extern void Cteamselect_UpdateTeamWheel(void *, void *, void *);
 extern void Playerai_EmptyWeaponEffectHook(void *, void *);
-extern void Playerai_ApplyDamagePacket(void *, void *, void *);
+extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
+                                       struct Dest *behavior,
+                                       struct CDamageInfo_t *damageInfo);
 extern void Player_UpdatePlayerEffectLights(void *);
 extern void Player_UpdateMovementSpeedFactor(void *actorView, void *bodyActor, PlayerGroundContactView *ground);
 extern s32 Player_GetAmmoCapacity(void *, s32);
@@ -761,7 +763,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   s32 count;
   s32 drain;
   s32 flags;
-  void (*update)(void *, void *);
+  PlayerStateCallback *update;
   s32 cur;
   s32 held;
   f32 goal;
@@ -983,7 +985,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     }
     if ((Cinema_IsSequenceInWindow() == 0) || (((u32) (((u16) ((SharedPlayer *)player)->actionState) - 22)) < 12))
     {
-      update = ((void (*)(void *, void *))(((struct ActionState *)((SharedPlayer *)player)->character)[((SharedPlayer *)player)->actionState].update));
+      update = ((struct ActionState *)((SharedPlayer *)player)->character)[((SharedPlayer *)player)->actionState].update;
 #line 984
       if (update != 0)
       {
@@ -1288,7 +1290,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
 #line 1275
       }
     }
-    ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, player, sound, player->animationId);
+    Scene_ChangeInstanceModel(&g_world, player, sound, player->animationId);
     if (player->previousAnimationId != player->animationId)
     {
       if ((Gobjinst_RequestAnimationKind(actor, player->animationId, 0) == 0) && (Cinema_IsSequenceInWindow() != 0))
@@ -1430,7 +1432,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
     SharedPlayer *view = (SharedPlayer *)player;
     WeaponRecord *weapon = g_weaponInfoByType[view->selectedWeapon];
     const uintptr_t *states = weapon->states;
-    ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &view->weapon,
+    Scene_ChangeInstanceModel(&g_world, &view->weapon,
                                                                 weapon->fields.model + offset, (s32)states[4]);
   }
 #line 1411
@@ -1583,7 +1585,7 @@ s32 Player_FlyoverHoldsIdle(void) {
 }
 
 s32 Player_SetPlayerState(SharedPlayer *player, void *stateContext, s32 state) {
-    void (*enter)(void *, void *);
+    PlayerStateCallback *enter;
     s32 parameter;
 
     if (state == 3 && Player_FlyoverHoldsIdle() != 0) {
@@ -1596,7 +1598,7 @@ s32 Player_SetPlayerState(SharedPlayer *player, void *stateContext, s32 state) {
     ((SharedPlayer *)player)->previousTimer = ((SharedPlayer *)player)->stateTimer;
     ((SharedPlayer *)player)->actionState = state;
     player->actor.flags &= ~0x800000;
-    enter = ((void (*)(void *, void *))(((struct ActionState *)((SharedPlayer *)player)->character)[state].enter));
+    enter = ((struct ActionState *)((SharedPlayer *)player)->character)[state].enter;
 #line 1554
     if (enter != 0) {
         enter(player, stateContext);

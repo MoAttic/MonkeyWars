@@ -2,6 +2,7 @@
 #line 1
 #ifndef TYPES_H
 #define TYPES_H
+#include "COMMON/CALLBACK_TYPES.H"
 
 struct ControllerProfile;
 
@@ -55,7 +56,7 @@ struct AiController;
 
 extern s32 Nav_SelectStationaryObjectGoal(struct AiController *controller);
 
-extern void Nav_ResetPatrolRouteSelection(void *object);
+extern void Nav_ResetPatrolRouteSelection(struct SharedPlayer *sharedPlayer);
 
 extern void Nav_SelectFlaggedRoamingGoal(void *actor);
 
@@ -69,19 +70,19 @@ extern void Playerai_StopSecondaryAttachedSound(void *player);
 
 struct LevelActor;
 
-extern void Player_ZeroBodyVelocity(void *unusedContext, struct LevelActor *actor);
+extern void Player_ZeroBodyVelocity(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
-extern void Player_UpdateJumpAirMotion(void *player, void *body);
+extern void Player_UpdateJumpAirMotion(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
-extern void Player_BeginLateralLeap(void *movementState, struct LevelActor *actorMotion);
+extern void Player_BeginLateralLeap(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
-extern void Player_AbsorbImpact(void *player, struct LevelActor *actor);
+extern void Player_AbsorbImpact(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
-extern void Player_DampMotion(void *actorState, void *levelActor);
+extern void Player_DampMotion(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
-extern void Player_ResetMovementInput(void *motionPlayerState, struct LevelActor *actor);
+extern void Player_ResetMovementInput(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
-extern void Player_ResetObjectVelocity(void *unused, void *object);
+extern void Player_ResetObjectVelocity(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
 extern void Player_InitializeProfileSlot(s32 profileIndex);
 

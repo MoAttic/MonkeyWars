@@ -15,7 +15,8 @@
 s32 InstHdr_GetActorMotionState(void *);
 extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
 /* Updates swimming turn, pitch, stride motion, sounds, and animation. */
-void Player_UpdateSwimmingState(SharedPlayer *player, SharedPlayer *body) {
+void Player_UpdateSwimmingState(SharedPlayer *player, struct LevelActor *bodyActor) {
+    SharedPlayer *body = (SharedPlayer *)bodyActor;
     Shared_Game *game;
     f32 detachDistance;
     f32 jumpHeadingOffset;

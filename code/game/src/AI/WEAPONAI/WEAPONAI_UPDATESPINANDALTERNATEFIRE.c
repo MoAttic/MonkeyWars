@@ -170,7 +170,7 @@ void Weaponai_UpdateSpinAndAlternateFire(LevelActor *actor, struct Dest *fire) {
     }
 }
 
-void Weaponai_SelectReleasedFireState(void *actor, void *stateController) {
+void Weaponai_SelectReleasedFireState(struct LevelActor *actor, struct Dest *stateController) {
     s16 weaponMode;
     s32 fireMode;
     SharedPlayer *value;

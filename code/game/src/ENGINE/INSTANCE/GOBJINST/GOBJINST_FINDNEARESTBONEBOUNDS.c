@@ -3,7 +3,6 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#include "COMMON/LONE/ACTOR_DEFINITION_TABLE.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -43,7 +42,6 @@ extern void Graphu64_ConvertMatrixToFloat(f32 *, char *);
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 
 
-extern void *g_actorTypeOperations[];
 
 
 
@@ -132,7 +130,7 @@ void Gobjinst_DispatchActorTypeUpdate(char *actor)
     s32 count;
     s32 limit;
     char *object;
-    TypeEntry *entry;
+    struct ActorKindOperations *entry;
 
     type = ((struct ActorDefinitionFlagsView *)(((struct LevelActor *)(actor))->definition))->kind;
 #line 123
@@ -143,7 +141,7 @@ zero_entry:
     entry = 0;
     goto selected;
 special_entry:
-    entry = (TypeEntry *)g_actorDefinitionTable;
+    entry = &g_actorDefinitionTable;
     goto selected;
 valid_type:
     if (type == 11) {
@@ -164,13 +162,11 @@ valid_type:
             } while (i < limit);
         }
     }
-    entry = ((TypeEntry *)(g_actorTypeOperations[type]));
+    entry = g_actorTypeOperations[type];
 
 selected:
-    if (entry != 0 && ((uintptr_t)(entry->callback))!= 0) {
-#line 155
-        ((void (*)(void *, void *))(entry->callback))(actor, &((LevelActor *)actor)->behavior.flags);
-#line 156
+    if (entry != 0 && entry->start != 0) {
+        entry->start((LevelActor *)actor, &((LevelActor *)actor)->behavior);
     }
     if ((((struct LevelActor *)(actor))->flags & 0x08000000) != 0) {
         (((struct LevelActor *)(actor))->behavior.busy)++;
@@ -205,7 +201,6 @@ void Gobjinst_InitializePlacedActor(void *actorStorage, LevelPlacedActorRecord *
 
 void Gobjinst_UpdateModelBounds(void *actorStorage, void *model) {
     LevelActor *actor = actorStorage;
-    ActorBoneBoundsCallback fn = ((ActorBoneBoundsCallback)(actor->behavior.callback11C));
-    fn(actorStorage, &actor->behavior.flags);
+    actor->behavior.callback11C(actor, &actor->behavior);
     Graphu64_TransformBoundingBox((f32 (*)[4])actor->transform, ((ModelBoundingBox *)(model)), (ModelBoundingBox *)&actor->bounds);
 }

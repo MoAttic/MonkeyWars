@@ -16,7 +16,7 @@ extern s32 Playerai_IsSpeedAboveThreshold(struct SharedPlayer *actor);
 
 
 
-extern void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *player);
+extern void Playerai_ApplyRangedPitchToMatrix(float (*boneMatrix)[4], struct Shared_PoseContext *poseEvent);
 
 
 
@@ -43,13 +43,13 @@ extern float g_playerForceMarkerBasisScale;
 
 
 
-extern void Playerai_UpdateSequence74RunEndPose(void *);
+extern void Playerai_UpdateSequence74RunEndPose(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
 
 struct PlayerRangedPitchLimits;
 typedef struct PlayerRangedPitchLimits PlayerRangedPitchLimits;
 
-extern void Playerai_ResetPlayerWeaponLock(void *lockedPlayerState);
+extern void Playerai_ResetPlayerWeaponLock(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
 extern float g_playerOffsetMarkerScale;
 
@@ -82,7 +82,7 @@ extern void Playerai_EmptyImpactSoundHook(void);
 
 extern float g_playerCrouchClearanceBounds[2];
 
-extern void Playerai_ClearPlayerWeaponLock(void *lockedPlayerState);
+extern void Playerai_ClearPlayerWeaponLock(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
 extern void Playerai_InitializeStateBlendTarget(struct SharedPlayer *player);
 
@@ -102,10 +102,10 @@ extern float k_playerState15EffectValue;
 
 extern s32 Playerai_IsStateThreeLowerAnimationGroup(struct SharedPlayer *player);
 
-extern void Playerai_ApplyLinkedProjectileStatus(void * unused1, int unused2, void *projectileEvent);
+extern void Playerai_ApplyLinkedProjectileStatus(struct LevelActor *levelActor, struct Dest *behavior, void *contact);
 
 
-extern void Playerai_OffsetActorForState15(SharedPlayer *actor, struct LevelActor *positionedObject);
+extern void Playerai_OffsetActorForState15(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
 
 

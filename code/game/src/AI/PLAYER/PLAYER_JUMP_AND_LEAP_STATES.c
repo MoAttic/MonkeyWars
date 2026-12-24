@@ -51,19 +51,21 @@ extern f32 InstHdr_GetShadowGroundHeight(void *object, s32 mode);
 
 extern int g_globalGameplayFlags;
 
-void Player_StartMovingOnStickInput(struct SharedPlayer *player, void *bodyActor) {
+void Player_StartMovingOnStickInput(struct SharedPlayer *player, struct LevelActor *bodyActor) {
     if ((player->movementSpeed != 0.0f) || (player->sideSpeed != 0.0f)) {
         Player_SetPlayerState(player, bodyActor, 3);
     }
 }
 
-void Player_EmptyHandlerAfterStartMovingOnStickInput_de(void) {
+void Player_EmptyHandlerAfterStartMovingOnStickInput_de(struct SharedPlayer *unusedSharedPlayer,
+                                                        struct LevelActor *unusedBodyActor) {
 }
 
-void Player_EmptyHandlerBeforeUpdateGroundMoveState_de(void) {
+void Player_EmptyHandlerBeforeUpdateGroundMoveState_de(struct SharedPlayer *unusedSharedPlayer,
+                                                       struct LevelActor *unusedBodyActor) {
 }
 
-void Player_UpdateGroundMoveState(struct SharedPlayer *player, void *bodyActor) {
+void Player_UpdateGroundMoveState(struct SharedPlayer *player, struct LevelActor *bodyActor) {
     f32 x;
     f32 y;
     f32 zero;
@@ -102,7 +104,7 @@ void Player_UpdateGroundMoveState(struct SharedPlayer *player, void *bodyActor) 
     }
 }
 
-void Player_BeginJump(SharedPlayer *player, void *bodyActor) {
+void Player_BeginJump(SharedPlayer *player, struct LevelActor *bodyActor) {
     CVector3 vector;
     f32 scale;
     u8 *result;
@@ -148,7 +150,7 @@ void Player_BeginJump(SharedPlayer *player, void *bodyActor) {
     }
 }
 
-void Player_UpdateJumpAscent(void *player, LevelActor *actor) {
+void Player_UpdateJumpAscent(struct SharedPlayer *player, LevelActor *actor) {
     f32 scale;
 
     scale = g_playerJumpAscentSpeedScale;
@@ -185,7 +187,7 @@ finish:
     Player_UpdateJumpAirMotion(player, actor);
 }
 
-void Player_UpdateJumpAirMotion(void *player, void *body) {
+void Player_UpdateJumpAirMotion(struct SharedPlayer *player, struct LevelActor *body) {
     s32 value;
 
     Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, 0.0f, 0.25f);
@@ -215,7 +217,7 @@ set_value:
     }
 }
 
-void Player_BeginLateralLeap(void *movementState, LevelActor *actorMotion) {
+void Player_BeginLateralLeap(struct SharedPlayer *movementState, LevelActor *actorMotion) {
     if ((((SharedPlayer *) movementState)->strafe) < 0.0f) {
         (((SharedPlayer *) movementState)->sideSpeed) = (f32) g_playerLateralLeapNegativeInputSpeed;
     } else {
@@ -224,7 +226,7 @@ void Player_BeginLateralLeap(void *movementState, LevelActor *actorMotion) {
     actorMotion->position1.y = (f32) g_playerLateralLeapInitialVerticalSpeed;
 }
 
-void Player_UpdateLateralLeap(void *player, LevelActor *actor) {
+void Player_UpdateLateralLeap(struct SharedPlayer *player, LevelActor *actor) {
     f32 currentLateralSpeed;
 
     currentLateralSpeed = ((SharedPlayer *)player)->sideSpeed;
@@ -239,7 +241,7 @@ void Player_UpdateLateralLeap(void *player, LevelActor *actor) {
 #line 236
 }
 
-void Player_UpdateLeapMotion(void *player, void *body) {
+void Player_UpdateLeapMotion(struct SharedPlayer *player, struct LevelActor *body) {
     Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, 0.0f, 0.25f);
 #line 240
     Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
@@ -252,7 +254,7 @@ void Player_UpdateLeapMotion(void *player, void *body) {
     }
 }
 
-void Player_ClearGlobalFlagBit(void) {
+void Player_ClearGlobalFlagBit(struct SharedPlayer *unusedSharedPlayer, struct LevelActor *unusedBodyActor) {
     int *p = &g_globalGameplayFlags;
     *p &= 0xFFEFFFFF;
 }

@@ -29,7 +29,7 @@ extern int g_weaponHandMirrorX;
 extern float g_weaponMarkerDeltaScale;
 
 
-extern void Weaponai_InitializeSwitchForSingleRound(void *actor, struct Dest *fireState);
+extern void Weaponai_InitializeSwitchForSingleRound(struct LevelActor *levelActor, struct Dest *behavior);
 
 
 extern float g_ammoCostSecondMessageDuration;

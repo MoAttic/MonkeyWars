@@ -2,7 +2,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/ACTORRESOURCEHEADER.H"
-#include "COMMON/LONE/ACTOR_DEFINITION_TABLE.H"
 #include "COMMON/SHARED_WORLDFUNC.H"
 #include "TYPES.H"
 #include "COMMON/VECTOR4F.H"
@@ -28,7 +27,6 @@ extern struct Shared_Particle *Particle_GetLastSpawnedEffect(void *system);
 extern f32 Gobjinst_GetActorRadius(LevelActor *actor);
 
 
-extern void *g_actorTypeOperations[];
 
 
 /* The definition takes the blend as f32, so an s32 here sends the float in the wrong register on x86_64. */

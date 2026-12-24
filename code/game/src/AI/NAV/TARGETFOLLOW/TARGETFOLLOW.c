@@ -23,7 +23,7 @@ extern void Nav_RunBehaviorHandler(void *);
 extern void Nav_SteerAlongRoute(void *);
 extern void Nav_UpdatePlayerSteering(void *controller);
 
-void Nav_UpdateTargetRouteFollow(void *actorObject)
+void Nav_UpdateTargetRouteFollow(struct SharedPlayer *actorObject)
 {
     SharedPlayer *actor = actorObject;
     AiController *state;

@@ -56,7 +56,7 @@ extern s32 CCollision_IntersectSegmentRectangle(ActorMotion *, CQuatern *, f32 *
 
 extern void CPolyCollision_TraceElementMesh(ContextB0 *);
 
-extern void PpDecom_QuickSortRecords(char *, u32, u32, void *, void *);
+#include "ANIM/PPDECOM_SELECTIONSORTRANGE.H"
 
 s32 CPolyCollision_TraceBoxFaces(ActorMotion *ray, void *unusedPlatform, void *corners, s32 *quad) {
     s32 result;

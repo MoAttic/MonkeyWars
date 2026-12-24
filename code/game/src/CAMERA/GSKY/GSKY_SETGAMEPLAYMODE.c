@@ -2,22 +2,20 @@
 #include "COMMON/VIEWFLAGS.H"
 #include "TYPES.H"
 
-typedef void (*FuncPtr)(void);
-
-extern void *g_cameraGameplayModeCallbacks[][2];
+extern CameraModeCallback *g_cameraGameplayModeCallbacks[][2];
 
 
 
 
 void Gsky_SetGameplayMode(void *gameplayCamera, s16 requestedMode) {
-    FuncPtr fn;
+    CameraModeCallback *fn;
 
     ((GameplayCamera *)gameplayCamera)->mode = requestedMode;
     ((GameplayCamera *)gameplayCamera)->elapsed = 0;
     ((GameplayCamera *)gameplayCamera)->state = 0;
     ((GameplayCamera *)gameplayCamera)->stateCounter = 0;
-    fn = ((FuncPtr)(g_cameraGameplayModeCallbacks[((GameplayCamera *)gameplayCamera)->mode][0]));
+    fn = g_cameraGameplayModeCallbacks[((GameplayCamera *)gameplayCamera)->mode][0];
     if (fn != 0) {
-        ((void (*)(void *))fn)(gameplayCamera);
+        fn(gameplayCamera);
     }
 }

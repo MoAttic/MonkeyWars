@@ -19,17 +19,21 @@ extern void Control_SetProfileMode(void *, int);
 extern f32 g_respawnPlayerInitialPartScale;
 /* ROM offsets of the actor part tables: each version names its own copies. */
 #if defined(VERSION_US_REV1)
-extern void Gobjinst_BuildActorTransform();
+extern void Gobjinst_BuildActorTransform(struct LevelActor *levelActor, struct Dest *behavior);
 
-extern void Playerai_ApplyRangedPitchToMatrix();
+extern void Playerai_ApplyRangedPitchToMatrix(float (*boneMatrix)[4], struct Shared_PoseContext *poseEvent);
 
-extern void Playerai_ApplyDamagePacket();
+extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
+                                       struct Dest *behavior,
+                                       struct CDamageInfo_t *damageInfo);
 
-extern void Playerai_ApplyLinkedProjectileStatus();
+extern void Playerai_ApplyLinkedProjectileStatus(struct LevelActor *levelActor, struct Dest *behavior, void *contact);
 
-extern void Player_DrawPlayerBodyAndWeapon();
+extern void Player_DrawPlayerBodyAndWeapon(struct LevelActor *levelActor,
+                                           struct Dest *behavior,
+                                           struct ActorRenderSettings *settings);
 
-extern void Player_BuildWeaponHandTransform();
+extern void Player_BuildWeaponHandTransform(struct LevelActor *levelActor, struct Dest *behavior);
 #define ACTORPART_T28C Gobjinst_BuildActorTransform
 #define ACTORPART_T290 Playerai_ApplyRangedPitchToMatrix
 #define ACTORPART_T280 Playerai_ApplyDamagePacket

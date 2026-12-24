@@ -125,8 +125,8 @@ static __inline__ s32 copySpawnId(s32 id) {
     return id;
 }
 
-static __inline__ void spawn(SpawnDispatchObject *object, s32 id,
-        CVector3 position, SpawnDispatchOwner *owner, void *world) {
+static __inline__ void spawn(LevelActor *object, s32 id,
+        CVector3 position, Dest *owner, void *world) {
     SpawnDispatchActor *actor;
     id = copySpawnId(id);
     if (id == 3031 && g_gameSettings.counters.m_bCTFOn && spawnBlocked()) {
@@ -138,17 +138,17 @@ static __inline__ void spawn(SpawnDispatchObject *object, s32 id,
             return;
         }
     }
-    actor = SpawnModelEffect(&g_world.system11778, &owner->spawn, id,
-        object->rotation, position, (intptr_t)world, 0);
+    actor = SpawnModelEffect(&g_world.system11778, &owner->actionTimer, id,
+        object->position1, position, (intptr_t)world, 0);
 #line 142
     if (actor) {
         actor->state = 0;
-        owner->remaining--;
+        owner->actionDuration--;
         Barrel_SpawnActorEffect(actor, 285, actor->position, 0);
     }
 }
 
-static __inline__ void spawnSelected(SpawnDispatchObject *object, SpawnDispatchOwner *owner, s32 id,
+static __inline__ void spawnSelected(LevelActor *object, Dest *owner, s32 id,
         void *world, CVector3 position) {
     SpawnDispatchActor *actor;
     if (id == 3031 && g_gameSettings.counters.m_bCTFOn && spawnBlocked()) {
@@ -160,36 +160,36 @@ static __inline__ void spawnSelected(SpawnDispatchObject *object, SpawnDispatchO
             return;
         }
     }
-    actor = SpawnModelEffect(&g_world.system11778, &owner->spawn, id,
-        object->rotation, position, (intptr_t)world, 0);
+    actor = SpawnModelEffect(&g_world.system11778, &owner->actionTimer, id,
+        object->position1, position, (intptr_t)world, 0);
 #line 163
     if (actor) {
         actor->state = 0;
-        owner->remaining--;
+        owner->actionDuration--;
         Barrel_SpawnActorEffect(actor, 285, actor->position, 0);
     }
 }
 
-static __inline__ void spawnParticles(SpawnDispatchObject *object, SpawnDispatchOwner *owner,
+static __inline__ void spawnParticles(LevelActor *object, Dest *owner,
         CVector3 position, CVector3 velocity, s32 type, void *entry, void *world) {
     if (Animpool_SpawnSceneEffect(&g_world.effectPool[0], type, 0, entry, world, position,
 #line 173
-            object->scale, object->rotation, velocity, &owner->spawn)) {
-        owner->remaining--;
+            object->yaw, object->position1, velocity, &owner->actionTimer)) {
+        owner->actionDuration--;
     }
 }
 
-static __inline__ void spawnGroup(SpawnDispatchObject *object, SpawnDispatchOwner *owner,
+static __inline__ void spawnGroup(LevelActor *object, Dest *owner,
         CVector3 position, s32 count) {
-    owner->remaining -= Particle_SpawnEffectGroup((EffectSystem *)&g_world.batchSlotPool, (LevelActor *)object, (LevelActor *)object, &owner->spawn,
-            0, count, object->rotation, object->motion, position, 0, -1, 0);
+    owner->actionDuration -= Particle_SpawnEffectGroup((EffectSystem *)&g_world.batchSlotPool, object, object, &owner->actionTimer,
+            0, count, object->position1, object->rotation, position, 0, -1, 0);
 }
 
 extern s32 Rumble_TestActorStateBit(void *, void *);
 
 /* Retained ROM words preceding this unit's generated jump table. */
 
-void SpawnAI_DispatchSpawnChoice(SpawnDispatchObject *object, SpawnDispatchOwner *owner) {
+void SpawnAI_DispatchSpawnChoice(LevelActor *object, Dest *owner) {
     CVector3 position;
     CVector3 velocity;
     WeightedTable picker;
@@ -207,11 +207,11 @@ void SpawnAI_DispatchSpawnChoice(SpawnDispatchObject *object, SpawnDispatchOwner
 
     definition = &((SpawnDispatchDefinition *)(object->definition))->spawn;
 #line 210
-    position = object->position;
-    world = ((void *)(object->world));
+    position = object->position0;
+    world = object->model;
 #line 212
     if (world) {
-        height = Region_GetPolygonHeight(world, object->position.x, object->position.z);
+        height = Region_GetPolygonHeight(world, object->position0.x, object->position0.z);
         if (position.y < height) {
             position.y = height;
         }
@@ -314,7 +314,7 @@ void SpawnAI_DispatchSpawnChoice(SpawnDispatchObject *object, SpawnDispatchOwner
     }
 }
 
-void SpawnAI_InitializeActorDispatch(void *levelActor, void *actorMotionState) {
+void SpawnAI_InitializeActorDispatch(struct LevelActor *levelActor, struct Dest *actorMotionState) {
     LevelActor *actor = levelActor;
     Dest *state = actorMotionState;
     BreakableDefinition *inner = ((BreakableDefinition *)(actor->definition));
@@ -349,7 +349,7 @@ void SpawnAI_InitializeActionDelay(LevelActor *actor, struct Dest *action) {
     actor->flags &= ~0x100;
 }
 
-void SpawnAI_InvokeActiveActorCallback(void *actor, Dest *callbackRecord) {
+void SpawnAI_InvokeActiveActorCallback(struct LevelActor *actor, Dest *callbackRecord) {
     StateEntry *holder;
     s32 different;
 
@@ -357,7 +357,7 @@ void SpawnAI_InvokeActiveActorCallback(void *actor, Dest *callbackRecord) {
     if (different == 0) {
         holder = ((StateEntry *)(callbackRecord->entry));
         if ((holder != 0) && (holder->update != 0)) {
-            ((void (*)(void *actor, Dest *linkEvent))(holder->update))(actor, callbackRecord);
+            holder->update(actor, callbackRecord);
         }
     }
 }

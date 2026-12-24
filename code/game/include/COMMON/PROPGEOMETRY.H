@@ -176,7 +176,7 @@ extern char s_litVerticesText;
 #line 192
 extern char s_statModelsIndexText[];
 extern char s_statModelText[];
-extern void Geometry_ExpandBasicModel(uintptr_t unused, void *modelResource);
+extern void Geometry_ExpandBasicModel(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 extern char s_staticObjectResourceTag[];
 

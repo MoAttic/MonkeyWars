@@ -17,7 +17,9 @@
 #include "RENDER/SHARED_REACTIONINTERACTION.H"
 #include "test_check.h"
 
-extern void Playerai_ApplyDamagePacket(SharedPlayer *body, void *damageState, struct Shared_ReactionInteraction *packet);
+extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
+                                       struct Dest *behavior,
+                                       struct CDamageInfo_t *damageInfo);
 
 enum { KILLER, VICTIM, PLAYERS, TEAMS = 5, START_POINTS = 10, PLAYER_ACTOR = 0x300000 };
 
@@ -121,7 +123,7 @@ static void land_kill(Rules rules, int victim, u8 killer_team, u8 victim_team, u
     }
     s_players[victim].record->fragTagEnabled = victim_is_it;
     struct Shared_ReactionInteraction packet = {.sourceObject = &s_players[KILLER].actor, .damage = 1};
-    Playerai_ApplyDamagePacket(&s_players[victim], NULL, &packet);
+    Playerai_ApplyDamagePacket(&s_players[victim].actor, NULL, (struct CDamageInfo_t *)&packet);
 }
 
 /** Checks that one team moved by some points and that no other word of the score and count rows moved. */

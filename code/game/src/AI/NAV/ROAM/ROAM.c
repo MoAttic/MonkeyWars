@@ -40,7 +40,8 @@ extern void Nav_UpdatePlayerSteering(void *);
 
 
 
-void Nav_UpdateRoamingWithJumps(LevelActor *actorContext) {
+void Nav_UpdateRoamingWithJumps(struct SharedPlayer *sharedPlayer) {
+    LevelActor *actorContext = (LevelActor *)sharedPlayer;
     void *actor = ((SharedPlayer *)actorContext)->aiController;
 #line 44
     void *player;
@@ -120,8 +121,9 @@ store_c:
 
 
 
-void Nav_InitRoamingWithJumps(LevelActor *actorStorage)
+void Nav_InitRoamingWithJumps(struct SharedPlayer *sharedPlayer)
 {
+    LevelActor *actorStorage = (LevelActor *)sharedPlayer;
     void *actor = ((SharedPlayer *)actorStorage)->aiController;
 #line 124
 

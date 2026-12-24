@@ -48,7 +48,7 @@ void SelectSpawnAfterCredits(void *scene, s32 spawnIndex) {
 }
 
 /* Initializes the game state for a new game phase with sessionAddress as the phase identifier. */
-void Session_InitializeMode16Credits(void *sessionAddress) {
+void Session_InitializeMode16Credits(struct GameSession *sessionAddress) {
     g_creditsReturnToFrontend = 0;
     g_creditsCurrentLine = 0;
     g_creditsScrollPosition = (f32)g_hudReferenceViewportHeight;
@@ -59,7 +59,7 @@ void Session_InitializeMode16Credits(void *sessionAddress) {
     ResetPlayerItems(sessionAddress, 130);
 }
 
-void Session_HandleMode16CreditsInput(void *session) {
+void Session_HandleMode16CreditsInput(struct GameSession *session) {
     s32 *p;
 
     if (g_creditsReturnToFrontend != 0) {
@@ -75,7 +75,7 @@ void Session_HandleMode16CreditsInput(void *session) {
     }
 }
 
-void Session_DrawMode16Credits(void *session) {
+void Session_DrawMode16Credits(struct GameSession *session) {
     DrawSessionWithAttractTimeout(((void *)(session)));
 #line 77
     DrawCreditsLines();
@@ -83,7 +83,7 @@ void Session_DrawMode16Credits(void *session) {
 }
 
 /* Initializes the game state for a new game phase with sessionAddress and updates the game state flag. */
-void Session_InitializeMode17Credits(void *sessionAddress) {
+void Session_InitializeMode17Credits(struct GameSession *sessionAddress) {
     Shared_Game *game = &g_gameSettings;
 
     game->local = 0;
@@ -99,7 +99,7 @@ void Session_InitializeMode17Credits(void *sessionAddress) {
     g_creditsSelectSpawnOnExit = 0;
 }
 
-void Session_HandleMode17CreditsInput(void *session) {
+void Session_HandleMode17CreditsInput(struct GameSession *session) {
     if (g_creditsReturnToFrontend != 0) {
         HandleSessionTransitionInput(((GameSession *)(session)), 1, 1);
 #line 101
@@ -112,7 +112,7 @@ void Session_HandleMode17CreditsInput(void *session) {
     }
 }
 
-void Session_DrawMode17Credits(void *session) {
+void Session_DrawMode17Credits(struct GameSession *session) {
     DrawSessionWithAttractTimeout(((void *)(session)));
 #line 112
     DrawCreditsLines();

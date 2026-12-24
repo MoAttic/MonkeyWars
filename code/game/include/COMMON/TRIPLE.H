@@ -552,7 +552,6 @@ extern int g_curvePredictorFirstCoefficients[];
 extern int g_curvePredictorSecondCoefficients[];
 extern float g_arcCosLowerSamples[];
 extern float g_arcCosUpperSamples[];
-extern int g_actorTriggerDispatchTables[];
 extern float g_particleInitialMotionValue;
 extern int g_ribbonBlendResourceTable[];
 extern void *g_gameplayResetMessage;

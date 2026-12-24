@@ -304,7 +304,7 @@ void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CV
 /* Collect overlapping actors, sort their contact distances, and dispatch each contact within range. */
 typedef struct SortedCandidate { void *object; f32 distance; } SortedCandidate;
 extern char CInstanceCollision_SwapSortedContacts[], CInstanceCollision_CompareSortedContacts[];
-extern void PpDecom_QuickSortRecords(char *base, u32 num, u32 width, s32 (*compare)(void *, void *), void (*swap)(void *, void *));
+#include "ANIM/PPDECOM_SELECTIONSORTRANGE.H"
 extern void CInstanceCollision_BuildSweepQuery(void *, void *);
 void InstCol_ProcessEntityContacts(ActorMotion *self) {
     CCollisionInfo2_t *state = self->motionSettings;

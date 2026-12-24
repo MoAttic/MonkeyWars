@@ -134,7 +134,7 @@ extern void Geometry_DrawResourceModel(s32, void **, void *, s32, void *, const 
 
 extern CVector3 *Region_GetNodeEdgeCross(CVector3 *out, Node75 *node);
 
-extern void Geometry_ExpandExtendedModel(uintptr_t unused, void *modelResource);
+extern void Geometry_ExpandExtendedModel(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 extern char s_animModelIndexText;
 extern char s_animatedModelText;
 #if defined(__has_include)

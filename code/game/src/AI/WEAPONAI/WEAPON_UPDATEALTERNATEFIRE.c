@@ -125,7 +125,7 @@ static inline s32 can_toggle_mode(SharedPlayer *player) {
     }
     return allowed;
 }
-void Weaponai_UpdateAlternateFire(void *actor, void *attack) {
+void Weaponai_UpdateAlternateFire(struct LevelActor *actor, struct Dest *attack) {
     LevelActor *weapon = actor;
     SharedPlayer *player = (SharedPlayer *)((char *)(weapon->behavior.animation));
     s32 action = g_weaponActionRecords[player->actionState].action;

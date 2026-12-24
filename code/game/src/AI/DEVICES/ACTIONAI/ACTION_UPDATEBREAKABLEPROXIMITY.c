@@ -36,7 +36,7 @@ extern void Playerai_UpdateTeamScore(void *, void *, s32);
 typedef struct LvDelta {
     f32 x, y, z;
 } LvDelta;
-void Action_UpdateBreakableProximity(LevelActor *self, u8 *hit) {
+void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
     u8 *state = (u8 *)&((ActorDefinitionHeader *)(self->definition))->flags;
 #line 45
     u16 kind = self->type;
@@ -53,16 +53,16 @@ void Action_UpdateBreakableProximity(LevelActor *self, u8 *hit) {
     switch (kind) {
     case 1614:
         player = (SharedPlayer *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
-        if (player != 0 && player->health != 0 && LV_FIELD(hit, s8, 54) != LV_FIELD(hit, s8, 52)) {
+        if (player != 0 && player->health != 0 && hit->requestedState != hit->state) {
             table = (u8 *)&g_gameSettings.counters;
             profile = (u8 *)player->record;
-            if (LV_FIELD(table, s32, 104) == 0 && LV_FIELD(hit, s32, 300) == 0) {
+            if (LV_FIELD(table, s32, 104) == 0 && hit->triggered == 0) {
                 if (LV_FIELD(profile, u8, 143) == 1) {
                     LV_FIELD(profile, u8, 143) = 0;
                     LV_FIELD(profile, u8, 144) = 1;
 #line 64
                     LV_FIELD(table, s32, 116) = 1;
-                    LV_FIELD(hit, s32, 300) = 1;
+                    hit->triggered = 1;
                     G_SoundFlat(3597);
                 }
             }
@@ -72,7 +72,7 @@ void Action_UpdateBreakableProximity(LevelActor *self, u8 *hit) {
     case 1620:
     case 1621:
     case 1622:
-        if (LV_FIELD(hit, s8, 54) == LV_FIELD(hit, s8, 52)) {
+        if (hit->requestedState == hit->state) {
             return;
         }
         player = (SharedPlayer *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
@@ -123,12 +123,12 @@ void Action_UpdateBreakableProximity(LevelActor *self, u8 *hit) {
         }
         break;
     }
-    if (LV_FIELD(hit, s8, 203) != 0) {
+    if (hit->busy != 0) {
         if (LV_FIELD(state, u32, 0) & 2) {
             t1 = self->flags & ~0x2000;
             self->flags = t1 & ~0x100;
         }
-        if (LV_FIELD(hit, s32, 296) != 0) {
+        if (hit->actionDuration != 0) {
             Actor_RequestActorState(self, hit, 0);
         }
         if (self->type == 1612) {
@@ -186,21 +186,19 @@ extern void Gobjinst_DrawActorModelWithViewEffects(LevelActor *, void *, Lookup 
 
 /** Run the object's optional update hook, then copy one of two byte pairs into the record header. */
 
-void Actionai_CopyTrackBytes(char *ownerRecord, char *eventRecord) {
-    LevelActor *owner = (void *)ownerRecord;
-    Dest *event = (void *)eventRecord;
+void Actionai_CopyTrackBytes(LevelActor *owner, Dest *event) {
     char *base = &(((struct NavigationTrack *)(owner->definition)))->segment;
     StateEntry *hook = ((StateEntry *)(event->entry));
 
     if (hook != 0 && hook->update != 0) {
-        ((void (*)(void *, void *))(hook->update))(ownerRecord, eventRecord);
+        hook->update(owner, event);
     }
     if (event->state == 0) {
-        ownerRecord[1] = base[14];
-        ownerRecord[3] = base[15];
+        owner->team = base[14];
+        owner->renderPass = base[15];
     } else {
-        ownerRecord[1] = base[26];
-        ownerRecord[3] = base[27];
+        owner->team = base[26];
+        owner->renderPass = base[27];
     }
 }
 
@@ -220,7 +218,8 @@ void Actionai_InitBreakableMotion(LevelActor *actor, Dest *motionState) {
 }
 
 /** Update actor state and clear flags for the relevant actor classes. */
-void Action_ActivateBreakableState(SharedPlayer *actor, void *state) {
+void Action_ActivateBreakableState(struct LevelActor *levelActor, struct Dest *state) {
+    SharedPlayer *actor = (SharedPlayer *)levelActor;
     s32 flags;
 
     if (Rumble_TestActorStateBit(&g_world, actor) == 1) {
@@ -243,7 +242,7 @@ void Action_ActivateBreakableState(SharedPlayer *actor, void *state) {
 }
 
 /* The kind-10 actor initializer installs the state table containing this callback. */
-s32 Actionai_UpdateTriggerFlag(LevelActor *actor) {
+s32 Actionai_UpdateTriggerFlag(LevelActor *actor, struct Dest *unusedBehavior) {
     void *resource = ((void *)(actor->definition));
 #line 266
     BreakableDefinition *definition = resource;
@@ -258,13 +257,13 @@ s32 Actionai_UpdateTriggerFlag(LevelActor *actor) {
     return val;
 }
 
-void Action_ClearBreakableState(void *actor, void *actorMotionState) {
+void Action_ClearBreakableState(struct LevelActor *actor, struct Dest *actorMotionState) {
     Dest *state = actorMotionState;
     Rumble_SetActorStateBit(&g_world, actor, 0);
     Link_DispatchActorLinks(actor, 0x200000, actor);
 }
 
-s32 Actionai_UpdateHealthFlag(LevelActor *actor) {
+s32 Actionai_UpdateHealthFlag(LevelActor *actor, struct Dest *unusedBehavior) {
     s32 val;
 
     val = (((BreakableDefinition *)(actor->definition)))->health;
@@ -279,7 +278,7 @@ s32 Actionai_UpdateHealthFlag(LevelActor *actor) {
     return val;
 }
 
-void Action_SetBreakableState(void *actor) {
+void Action_SetBreakableState(struct LevelActor *actor, struct Dest *unusedBehavior) {
     BreakableDefinition *breakableDefinition;
     s32 hitFlags;
     s32 masked;
@@ -309,14 +308,14 @@ void Action_SetBreakableState(void *actor) {
     }
 }
 
-void Actionai_SetDrawHandler(void *unused0, void *motionState) {
+void Actionai_SetDrawHandler(struct LevelActor *unused0, struct Dest *motionState) {
     Dest *state = motionState;
     ((state->draw) = (&Actionai_DrawFadedActor));
 #line 329
 }
 
 /** Clear two flag groups when the object's 0x1B0 field exceeds a tunable. */
-void Actionai_ClearMotionFlags(LevelActor *object) {
+void Actionai_ClearMotionFlags(LevelActor *object, struct Dest *unusedBehavior) {
     if (object->behavior.motionThreshold > k_actionMotionThreshold) {
         int flags = object->flags;
         flags &= ~0x2000;
@@ -325,22 +324,22 @@ void Actionai_ClearMotionFlags(LevelActor *object) {
     }
 }
 
-void Action_RequestStateOn(void *a, void *b) {
+void Action_RequestStateOn(struct LevelActor *a, struct Dest *b, struct Trigger *unusedTriggerRecord) {
     Actor_RequestActorState(a, b, 1); }
 
 void Actionai_EnableTrigger(Trigger *trigger) {
     Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 1);
 }
 
-void Action_RequestStateOff(void *a, void *b) {
+void Action_RequestStateOff(struct LevelActor *a, struct Dest *b, struct Trigger *unusedTriggerRecord) {
     Actor_RequestActorState(a, b, 0); }
 
 void Actionai_DisableTrigger(Trigger *trigger) {
     Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 0);
 }
 
-void Actionai_DrawFadedActor(LevelActor *actor, struct ActionFadeInput *input, Lookup *lookup) {
-    f32 remaining = k_actionFadeMaximum - ((LevelActor *)input)->floorHeight * k_actionFadeStrengthScale;
+void Actionai_DrawFadedActor(LevelActor *actor, Dest *input, struct ActorRenderSettings *lookup) {
+    f32 remaining = k_actionFadeMaximum - input->stateTimer * k_actionFadeStrengthScale;
     g_menuModelFillEnabled = 1;
     if (remaining < 0.0f) {
         remaining = 0.0f;

@@ -124,7 +124,7 @@ struct GameplayCamera {
     char projection[2][64]; /* +0x380: double-buffered projection matrices */
     Lights lights[2]; /* +0x400: double-buffered lights */
     u16 hudPerspNorm; /* +0x440: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-    char hudProjection[3][64]; /* +0x448: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
+    _Alignas(u32) char hudProjection[3][64]; /* fixed matrices, written as words. +0x448: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
     s32 lastKey;
     f32 blendTime;
     u8 color[4], secondaryColor[4];
@@ -156,12 +156,6 @@ struct GameplayCamera {
 
 
 
-typedef struct Shared_CameraModeCallback Shared_CameraModeCallback;
-struct Shared_CameraModeCallback {
-    void *fn;
-#line 203
-    s32 pad; /* +0x4: src/Camera_UpdateViewProjectionAndEffects_GameplayCamera.c */
-};
 
 /* The match clock, drawn once a frame at the size of the first view. */
 extern void Playerai_DrawViewMatchCountdown(void *roundContext, const GameplayCamera *view);

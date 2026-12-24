@@ -238,7 +238,7 @@ extern s32 Defs_FindSortedValue(void *entries, s32 entryCount, s32 value);
 extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
 
 
-extern void CResource_UnpackRequest();
+extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 
 s32 Scene_TestTriggerCounterZero(void *world, s32 triggerIndex) {
@@ -273,7 +273,7 @@ void *Scene_RequestBinaryResourceByKey(Shared_World *world, s32 resourceId, s32 
  * picks the effect's behaviour table (ids 5 and 7 have their own, everything else the default), sets
  * the loop/priority bits 0x4 or 0x18 from the id's range, and queues it through Cache_RequestResource. */
 
-extern void CResource_UnpackRequest();
+extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 extern void Scene_UnpackImagesWithLowBoost();
 extern void Scene_UnpackImagesWithHighBoost();

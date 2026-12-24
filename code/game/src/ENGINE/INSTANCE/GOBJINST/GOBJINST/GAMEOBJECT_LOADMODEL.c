@@ -66,7 +66,7 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
             node = ((void *)(*(void **)resource2));
 #line 62
             modelBounds = GetPackSection(node, 0);
-            ((void (*)(void *, void *))(((LevelActor *)actorStorage)->behavior.callback11C))(actorStorage, &((LevelActor *)actorStorage)->behavior.flags);
+            ((LevelActor *)actorStorage)->behavior.callback11C(actorStorage, &((LevelActor *)actorStorage)->behavior);
 #line 63
             Graphu64_TransformBoundingBox(&((LevelActor *)actorStorage)->transform, modelBounds, &((LevelActor *)actorStorage)->bounds);
 #line 64
@@ -181,7 +181,7 @@ void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor) {
     resource = Cache_RequestResource(0, actor->resource, actor->resource, actor->resourceFlags, 0, 0, 0, s_actorModelAllocationTag, 1);
     if (resource != 0) {
         box = GetPackSection(((void *)(*(void **)resource)), 0);
-        ((void (*)(void *, void *))(actor->behavior.callback11C))(actor, &actor->behavior.flags);
+        actor->behavior.callback11C(actor, &actor->behavior);
         Graphu64_TransformBoundingBox((f32 (*)[4])actor->transform, box, (ModelBoundingBox *)&actor->bounds);
         Cache_UnlockResource(0, (void *)resource);
     }
@@ -231,7 +231,6 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
     u16 *old_contact;
     s32 collided;
     f32 saved;
-    void (*callback)(void *, void *, CCollisionInfo2_t *);
 
     if ((((LevelActor *)(actor))->flags & 0x10000) && ((LevelActor *)(actor))->behavior.entry != 0) {
         LevelActor *view = (LevelActor *)actor;
@@ -264,11 +263,8 @@ void Gobjinst_MoveActorWithContactCallback(char *actor, CVector3 *destination) {
             Link_DispatchActorLinks(((void *)(g_currentActorInstance.actor)), 32, actor);
 #line 219
         }
-        callback = (void (*)(void *, void *, CCollisionInfo2_t *))
-            ((void (*)(void))(uintptr_t)(((LevelActor *)actor)->behavior.updateStatus));
-#line 221
-        if (callback != 0) {
-            callback(actor, &((LevelActor *)actor)->behavior.flags, collision);
+        if (view->behavior.updateStatus != 0) {
+            view->behavior.updateStatus(view, &view->behavior, collision);
         }
     } else {
         ((LevelActor *)(actor))->position0 = *destination;

@@ -1,13 +1,14 @@
 #ifndef AI_NAV_FARTHEST_H
 #define AI_NAV_FARTHEST_H
+#include "COMMON/CALLBACK_TYPES.H"
 #include "COMMON/SELF.H"
-extern void Nav_UpdateRetreatMovement(void *actorObject);
-extern void Nav_InitCombatTargetApproach(void *actor);
-extern void Nav_SeekUnclaimedMarker(void *actor);
-extern void Nav_SeekNearbyUnrestrictedGoal(struct LevelActor *actor);
+extern void Nav_UpdateRetreatMovement(struct SharedPlayer *sharedPlayer);
+extern void Nav_InitCombatTargetApproach(struct SharedPlayer *sharedPlayer);
+extern void Nav_SeekUnclaimedMarker(struct SharedPlayer *sharedPlayer);
+extern void Nav_SeekNearbyUnrestrictedGoal(struct SharedPlayer *sharedPlayer);
 struct SharedPlayer;
-extern void Nav_ApproachCombatTargetAlongRoute(struct SharedPlayer *actor);
-extern void Nav_InitRetreatMovement(struct LevelActor *actor);
-extern void Nav_InitNearbyUnrestrictedGoal(struct LevelActor *actor);
-extern void Nav_InitUnclaimedMarkerSearch(void *actor);
+extern void Nav_ApproachCombatTargetAlongRoute(struct SharedPlayer *sharedPlayer);
+extern void Nav_InitRetreatMovement(struct SharedPlayer *sharedPlayer);
+extern void Nav_InitNearbyUnrestrictedGoal(struct SharedPlayer *sharedPlayer);
+extern void Nav_InitUnclaimedMarkerSearch(struct SharedPlayer *sharedPlayer);
 #endif

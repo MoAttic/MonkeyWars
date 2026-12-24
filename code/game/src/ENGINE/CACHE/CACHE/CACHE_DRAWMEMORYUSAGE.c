@@ -32,7 +32,7 @@ extern struct { void *value; } g_resourceFreeNodeStack;
 extern void HashTable_SetResourceByKey(s32, ResourceLoadRequest *);
 
 static inline void find(s32 key, ResourceLoadRequest **out) {
-    CacheHashEntry *node = ((CacheHashEntry *)(g_resourceHashBuckets)) + (((key << 5) ^ ((u32)key >> 1) ^ ((u32)key >> 9) ^ ((u32)key >> 17)) & g_resourceHashEvenIndexMask);
+    CacheHashEntry *node = ((CacheHashEntry *)(g_resourceHashBuckets)) + ((((u32)key << 5) ^ ((u32)key >> 1) ^ ((u32)key >> 9) ^ ((u32)key >> 17)) & g_resourceHashEvenIndexMask);
 
     if (node->key == key) {
         *out = ((ResourceLoadRequest *)(node->value));

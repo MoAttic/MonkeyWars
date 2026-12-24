@@ -173,7 +173,8 @@ void Polytrak2_SampleRotationTrack(struct Anim *anim, s32 index, f32 time, CQuat
     }
 }
 
-void Polytrak2_DecodeScalarSamples(uintptr_t *stream, ScalarSampleOutput *out, s32 count) {
+void Polytrak2_DecodeScalarSamples(uintptr_t *stream, float *samples, s32 count) {
+    ScalarSampleOutput *out = (ScalarSampleOutput *)samples;
     ScalarSampleDecodeState decode;
     f32 first;
     f32 second;
@@ -234,14 +235,14 @@ void Polytrak2_DecodeScalarSamples(uintptr_t *stream, ScalarSampleOutput *out, s
 
 /* Expand each encoded track, optionally smooth its four channels in place,
  * then normalize quaternion samples. */
-extern void Bitarray_ExpandCurveSamples(uintptr_t *stream, f32 *out, s32 frames);
+extern void Bitarray_ExpandCurveSamples(uintptr_t *stream, float *samples, int count);
 typedef struct {
     s32 count;
     s32 offsets[1];
 } AnimationSampleTable;
 
 s32 Polytrak2_ExpandAnimationTracks(const void *source, AnimationSampleTable *buffer, s32 tracks, s32 channels, s32 radius, s32 encoding) {
-    void (*decode)(void *, void *, s32) = 0;
+    TrackSampleDecoder *decode = 0;
     uintptr_t stream;
     uintptr_t *cursor;
     s32 i, index, j, offset, frames;
@@ -249,13 +250,13 @@ s32 Polytrak2_ExpandAnimationTracks(const void *source, AnimationSampleTable *bu
     f32 total, weight;
     switch (encoding) {
     case 0:
-        decode = (void (*)(void *, void *, s32))Bitarray_ExpandCurveSamples;
+        decode = Bitarray_ExpandCurveSamples;
         break;
     case 1:
-        decode = (void (*)(void *, void *, s32))Polytrak2_DecodeScalarSamples;
+        decode = Polytrak2_DecodeScalarSamples;
         break;
     case 2:
-        decode = (void (*)(void *, void *, s32))Bitarray_ReadStridedFloatSamples;
+        decode = Bitarray_ReadStridedFloatSamples;
         break;
     }
     buffer->count = tracks;

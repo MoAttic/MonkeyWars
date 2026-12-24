@@ -43,7 +43,6 @@ struct Shared_PoseFlags {
     s32 mode;
 };
 typedef f32 PoseMatrix[4][4];
-typedef void (*PoseCallback)(PoseMatrix, Shared_PoseContext *);
 
 extern char g_actorRotationBlendAndResourceTuning;
 
@@ -476,10 +475,8 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
                     trans.x = trans.y = 0.0f;
                 }
                 quatToMtx(m, &rot, &trans);
-                if (((uintptr_t)(actor->behavior.updateAngle))!= 0) {
-#line 437
-                    ((PoseCallback)(actor->behavior.updateAngle))(m, &ctx);
-#line 438
+                if (actor->behavior.updateAngle != 0) {
+                    actor->behavior.updateAngle(m, &ctx);
                 }
                 Graphu64_MultiplyAffineMatrices(*cur, m, *parent);
                 if (actor->behavior.state12) {
@@ -646,7 +643,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
     ActorRenderSettings context;
 
 
-    if (!(object->flags & 0x40000) || ((void (*)(LevelActor *, void *, ActorRenderSettings *))(object->behavior.draw)) == 0) {
+    if (!(object->flags & 0x40000) || object->behavior.draw == 0) {
         return;
     }
     if (!(object->flags & 0x2000)) {
@@ -660,7 +657,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
     model = GetPackSection(((void *)(*(void **)mem)), 0);
 #line 647
     if (g_gameSession.clockPaused != 0) {
-        ((void (*)(LevelActor *, void *))(object->behavior.callback11C))(object, &object->behavior.flags);
+        object->behavior.callback11C(object, &object->behavior);
         Graphu64_TransformBoundingBox((f32 (*)[4])object->transform, model, (ModelBoundingBox *)&object->bounds);
 #line 650
     }
@@ -715,7 +712,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
 
     context.shadowOffset = offset;
     context.pad = 0;
-    ((void (*)(LevelActor *, void *, ActorRenderSettings *))(object->behavior.draw))(object, &object->behavior.flags, &context);
+    object->behavior.draw(object, &object->behavior, &context);
 #line 710
     Cache_UnlockResource(0, first);
     if (second != 0) {

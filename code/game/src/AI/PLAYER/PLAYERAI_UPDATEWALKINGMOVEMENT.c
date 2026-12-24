@@ -9,7 +9,7 @@ extern void Player_UpdateViewAngles(SharedPlayer *,LevelActor *,char *);
 extern float g_frameElapsedTime;
 extern f32 g_playerWalkingCrouchThreshold,g_playerWalkingCrouchReleaseThreshold,g_playerWalkingJumpDelayLimit,g_playerWalkingStepSpeedThreshold,g_playerWalkingStepInterval,g_playerWalkAnimationSwapTime,g_playerWalkFireFA0Duration,g_playerWalkFire1004Duration,g_playerWalkFire5E5BDuration,g_playerWalkFire5E56Duration,g_playerWalkFire5E5CDuration,g_playerWalkFire5E57Duration,g_playerWalkFire5E59Duration,g_playerWalkFire5E54Duration,g_playerWalkFire5E5ADuration,g_playerWalkFire5E55Duration;
 /* State callbacks receive an opaque actor context. */
-void Playerai_UpdateWalkingMovement(void *playerContext, void *bodyContext) {
+void Playerai_UpdateWalkingMovement(struct SharedPlayer *playerContext, struct LevelActor *bodyContext) {
     SharedPlayer *player = playerContext;
     LevelActor *body = bodyContext;
     f32 strafeSpeed;

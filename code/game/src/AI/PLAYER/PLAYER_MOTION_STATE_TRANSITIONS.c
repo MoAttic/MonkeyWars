@@ -94,7 +94,7 @@ int Player_ReturnZeroStub(void *unused0, void *unused1, s32 *unused2) {
     return 0;
 }
 
-void Player_ZeroBodyVelocity(void *unusedPlayer, LevelActor *actor) {
+void Player_ZeroBodyVelocity(struct SharedPlayer *unusedPlayer, LevelActor *actor) {
     actor->position1.x = 0;
     actor->position1.y = 0;
     actor->position1.z = 0;

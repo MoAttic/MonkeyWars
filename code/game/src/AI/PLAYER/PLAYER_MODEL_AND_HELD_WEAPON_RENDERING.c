@@ -62,7 +62,7 @@ void Player_DrawPlayerModel(void *player, void *camera) {
 #line 57
         }
     }
-    ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, player, value,
+    Scene_ChangeInstanceModel(&g_world, player, value,
                   ((SharedPlayer *)player)->animationId);
 
 

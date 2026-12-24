@@ -16,7 +16,7 @@
 
 extern void ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly, s32 lry, s32 interlaced);
 
-void Session_DrawFullscreenBackdrop(void *unused) {
+void Session_DrawFullscreenBackdrop(struct GameSession *unused) {
     s32 width;
     s32 height;
     ClearDepthRect(unused, 0, SCREEN_WD, 0, SCREEN_HT, 0);

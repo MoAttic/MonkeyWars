@@ -20,7 +20,7 @@ extern void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index);
 
 extern void Cache_UnlockResource(void *cache, void *resource);
 
-extern void Statinst_BuildLitGeometryResource(void *wanted, s32 **resourcePair);
+extern void Statinst_BuildLitGeometryResource(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 void Statinst_DrawDistanceFadedModel(void *);
 
@@ -114,8 +114,10 @@ int Statinst_AdvanceResourceKey(void) {
     return g_staticObjectResourceSerial;
 }
 
-void Statinst_BuildLitGeometryResource(void *wanted, s32 **resourcePair)
+void Statinst_BuildLitGeometryResource(uintptr_t argument, struct ResourceLoadRequest *loadRequest)
 {
+    void *wanted = (void *)argument;
+    s32 **resourcePair = (s32 **)loadRequest;
   PlacedProp *binding = wanted;
   void *sourceGeometry = **(void ***)resourcePair;
   void *sectorPack = *(void **)binding->resource;

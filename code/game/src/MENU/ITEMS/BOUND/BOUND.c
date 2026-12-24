@@ -12,12 +12,12 @@
 /* Calls Gobjinst_DrawMaskedModelWithLighting with its three arguments and the table g_defaultParticleLighting as the fourth. */
 extern void Gobjinst_DrawMaskedModelWithLighting(void *, void *, void *, void *);
 
-void Bound_DrawActorWithMenuLighting(void *first, void *second, void *third) {
+void Bound_DrawActorWithMenuLighting(struct LevelActor *first, struct Dest *second, struct ActorRenderSettings *third) {
     Gobjinst_DrawMaskedModelWithLighting(first, second, third, &g_defaultParticleLighting);
 }
 
 extern void Gobjinst_DrawActorModelWithViewEffects(LevelActor *, void *, void *);
-void Bound_DrawActorWithRedMenuEffect(LevelActor *object, void *context, void *lookup) {
+void Bound_DrawActorWithRedMenuEffect(LevelActor *object, struct Dest *context, struct ActorRenderSettings *lookup) {
  g_menuModelFillEnabled=3;
  object->lighting[g_lightingBufferIndex]=g_defaultParticleLighting;
  g_menuModelFillColor[0]=(255.0f);

@@ -124,7 +124,9 @@ static inline s32 groupHas(Shared_World *world, s32 n) {
     mask = 1 << (n & 7);
     return bits[n / 8] & mask;
 }
-void Scene_UnpackVisibilityGeometry(Shared_World *world, void ***handle) {
+void Scene_UnpackVisibilityGeometry(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
+    Shared_World *world = (Shared_World *)argument;
+    void ***handle = (void ***)loadRequest;
     void *node;
     struct IntPair *l0;
     struct IntPair *l1;

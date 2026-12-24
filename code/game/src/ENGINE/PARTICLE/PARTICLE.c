@@ -273,7 +273,7 @@ void Particle_Update(Shared_Particle *particle) {
         if (particle->size.x < 0.0f || particle->size.y < 0.0f || particle->size.z < 0.0f) {
             Particle_DispatchParticleContactEvents(particle);
             Particle_Release(&g_world.batchSlotPool, particle);
-            ((void (*)(Shared_Particle *))Particle_StopSound)(particle);
+            Particle_StopSound(particle);
             g_frameElapsedTime = savedStep;
             return;
         }
@@ -772,7 +772,7 @@ void Particle_HitTarget(void *particle) {
 #line 769
     if (source->kind==1) {
         owner=source;
-        if (((uintptr_t)(owner->behavior.updateStatus))) ((void (*)(void *, void *, void *))(owner->behavior.updateStatus))(owner, &owner->behavior.flags, actor);
+        if (owner->behavior.updateStatus != 0) owner->behavior.updateStatus(owner, &owner->behavior, actor);
 #line 772
         if (InstHdr_ReturnUnusedActorStatus()) enabled=0;
         if (owner->behavior.flags&2) enabled=0;

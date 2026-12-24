@@ -64,7 +64,7 @@ static inline s32 can_fire(char *player) {
     return ammo;
 }
 
-void Weaponai_TryEnterAlternateStateEight(LevelActor *actor, void *attack) {
+void Weaponai_TryEnterAlternateStateEight(LevelActor *actor, struct Dest *attack) {
     char *player;
     s32 action;
 

@@ -39,7 +39,7 @@ typedef struct WeaponRecord {
     WeaponRecordClasses classes;
     WeaponRecordBounds bounds;
     void *states; /* the animation table of the weapon */
-    void *update;
-    void *draw; /* the draw callback */
+    ActorPoseCallback *update; /* turns the bones of the weapon model */
+    ActorStateCallback *draw; /* runs once a frame after the state of the weapon */
 } WeaponRecord;
 #endif

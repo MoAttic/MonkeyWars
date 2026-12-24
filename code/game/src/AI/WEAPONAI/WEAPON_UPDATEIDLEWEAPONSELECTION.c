@@ -18,7 +18,7 @@
 
 extern int Weaponai_FindNextUsableWeapon(void *player);
 
-void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, void *weaponFireState) {
+void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, struct Dest *weaponFireState) {
     s32 state;
     void *actor;
     CGameStatus *audio;

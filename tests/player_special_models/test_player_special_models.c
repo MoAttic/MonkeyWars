@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The special player models of the real table, seen through the real pickup, voice, aim HUD and walking code. Each check
  * also runs an ordinary player, so a reader that misses its entry fails here. */
+#include "COMMON/CALLBACK_TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ACTOR_DEFINITION.H"
 #include "COMMON/AIPROFILE.H"
@@ -13,7 +14,7 @@
 extern s32 Pickup_CanCollect(void *prop, SharedPlayer *actor);
 extern s32 Playerai_SelectCharacterSound(SharedPlayer *player, s32 baseSoundId);
 extern void Playerai_DrawAimHud(SharedPlayer *player, void *view);
-extern void Playerai_UpdateWalkingMovement(void *playerContext, void *bodyContext);
+extern void Playerai_UpdateWalkingMovement(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 
 enum { BODY_MODEL = 1120, FIRST_MODEL = 1121, SECOND_MODEL = 1122, FRAG_TAG_MODEL = 1123, VOICE = 5015 };
 

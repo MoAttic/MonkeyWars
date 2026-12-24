@@ -18,11 +18,6 @@
 #include "COMMON/GAMEPLAY_SOUND_TABLE.H"
 #include "TYPES.H"
 #include "COMMON/NAVIGATION_NODE_AND_ROUTE_VIEWS.H"
-typedef void (*NavPrimaryFn)(LevelActor *, void *, Trigger *);
-typedef void (*NavSecondaryFn)(Trigger *);
-typedef struct NavCallbackPair { void *primary; void *secondary; } NavCallbackPair;
-
-extern void *g_actorTriggerDispatchTables[];
 
 extern s32 g_gameLoopFrameCount;
 
@@ -32,11 +27,11 @@ extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32
 extern s32 Track_RequestTrackByKey(s32);
 extern void Scene_SetTriggerStateBit(Shared_World *world, Trigger *trigger, s32 arg);
 void Link_DispatchTrigger(Trigger *trigger) {
-    NavCallbackPair *table;
+    struct ActorTriggerOperations *table;
     void *fallback;
     u8 index;
     s32 callback;
-    table = ((NavCallbackPair *)(g_actorTriggerDispatchTables[trigger->table]));
+    table = g_actorTriggerDispatchTables[trigger->table];
     if (table != 0) {
         if (g_gameSettings.local == 0) {
             fallback = ((void *)(g_gameSession.players->active.head));
@@ -61,15 +56,10 @@ void Link_DispatchTrigger(Trigger *trigger) {
         }
         table += trigger->entry;
         if (trigger->owner == g_world.level) {
-            NavPrimaryFn fn;
-            LevelActor *actor;
-            fn = ((NavPrimaryFn)(table->primary));
-            actor = &((LevelActor *)(g_world.actors))[trigger->actor];
-            if (fn != 0) fn(actor, &actor->behavior, trigger);
-        } else {
-            NavSecondaryFn fn;
-            fn = ((NavSecondaryFn)(table->secondary));
-            if (fn != 0) fn(trigger);
+            LevelActor *actor = &((LevelActor *)(g_world.actors))[trigger->actor];
+            if (table->actor != 0) table->actor(actor, &actor->behavior, trigger);
+        } else if (table->level != 0) {
+            table->level(trigger);
         }
     }
 }
@@ -142,17 +132,19 @@ void Link_DispatchTriggerExit(Record14 *trigger) {
 
 /* Clears bits 0x2000 and 0x100 of the flag word at offset 0x100 of an object. */
 
-void Link_ClearActorFlagMask(struct LevelActor *object) {
+void Link_ClearActorFlagMask(struct LevelActor *object,
+                             struct Dest *unusedBehavior,
+                             struct Trigger *unusedTriggerRecord) {
     object->flags &= ~0x2000;
     object->flags &= ~0x100;
 }
 
-void Link_SetActorFlagMask(LevelActor *actor) {
+void Link_SetActorFlagMask(LevelActor *actor, struct Dest *unusedBehavior, struct Trigger *unusedTriggerRecord) {
     Gobjinst_AdvanceActorRootMotion(actor);
     actor->flags = (s32) (actor->flags | 0x2100);
 }
 
-void Link_RequestOwnerTrack(void *owner, void *unused1, void *trackId) {
+void Link_RequestOwnerTrack(struct LevelActor *owner, struct Dest *unused1, struct Trigger *trackId) {
     (void)unused1;
     if (g_world.mode == 4) {
         Scene_ResetTransitionViewport();
@@ -160,7 +152,7 @@ void Link_RequestOwnerTrack(void *owner, void *unused1, void *trackId) {
     }
 }
 
-void Link_RequestGlobalTrack(void *trackId) {
+void Link_RequestGlobalTrack(struct Trigger *trackId) {
     if (g_world.mode == 4) {
         Scene_ResetTransitionViewport();
         Track_RequestTrackByIds(0, (TrackRequestIds *)trackId);
@@ -168,7 +160,7 @@ void Link_RequestGlobalTrack(void *trackId) {
 }
 #line 166
 
-void Link_CaptureActorTransform(void *actor, void *transform) {
+void Link_CaptureActorTransform(struct LevelActor *actor, struct Dest *transform, struct Trigger *unusedTriggerRecord) {
     LevelActor *source = actor;
     Dest *behavior = transform;
 
@@ -179,7 +171,7 @@ void Link_CaptureActorTransform(void *actor, void *transform) {
     behavior->initialHeight = source->yaw;
 }
 
-void Link_DispatchTriggerAudio(s32 actorAddress, s32 event, Trigger *trigger) {
+void Link_DispatchTriggerAudio(struct LevelActor *actorAddress, struct Dest *event, Trigger *trigger) {
     if (trigger->trackArgument >= 256) {
         G_SoundFlat(trigger->trackArgument);
         return;
@@ -187,7 +179,8 @@ void Link_DispatchTriggerAudio(s32 actorAddress, s32 event, Trigger *trigger) {
     G_MusicPlay(trigger->trackArgument);
 }
 
-void Link_DeactivateActorState(struct LevelActor *actor, s32 *stateFlags) {
+void Link_DeactivateActorState(struct LevelActor *actor, struct Dest *behavior, struct Trigger *unusedTriggerRecord) {
+    s32 *stateFlags = (s32 *)&behavior->flags;
     s32 flags;
 
     Barrel_StopActorLoopingSound(actor, stateFlags);
@@ -201,16 +194,16 @@ void Link_DeactivateActorState(struct LevelActor *actor, s32 *stateFlags) {
     }
 }
 
-void Link_PlayTriggerSoundCallback(int unused0, int unused1, void *trigger) {
+void Link_PlayTriggerSoundCallback(struct LevelActor *unused0, struct Dest *unused1, struct Trigger *trigger) {
     Trigger *triggerRecord = trigger;
     G_SoundFlat(triggerRecord->trackArgument);
 }
 
-void Link_SelectTriggerMusic(void *trigger) {
+void Link_SelectTriggerMusic(struct Trigger *trigger) {
     G_MusicPlay(((Trigger *)trigger)->trackArgument);
 }
 
-void Link_PlayTriggerSound(void *trigger) {
+void Link_PlayTriggerSound(struct Trigger *trigger) {
     G_SoundFlat(((Trigger *)trigger)->trackArgument);
 }
 
@@ -229,21 +222,25 @@ extern s32 Scene_TestTriggerCounterZero(Shared_World *world, s32 id);
 
 extern void Scene_ActivateTriggersOfKind(Shared_World *world, s32 id);
 
-void Link_SetTriggerTrackCallback(int unused0, int unused1, void *trigger) {
+void Link_SetTriggerTrackCallback(struct LevelActor *unused0, struct Dest *unused1, struct Trigger *trigger) {
     Trigger *triggerRecord = trigger;
     G_MusicPlay(triggerRecord->trackArgument);
 }
 
-void Link_SetTriggerTrack(void *trigger) {
+void Link_SetTriggerTrack(struct Trigger *trigger) {
     G_MusicPlay(((Trigger *)trigger)->trackArgument);
 }
 
-void Link_ClearActorStateBit(struct LevelActor *actor) {
+void Link_ClearActorStateBit(struct LevelActor *actor,
+                             struct Dest *unusedBehavior,
+                             struct Trigger *unusedTriggerRecord) {
     actor->flags &= ~0x10000;
 }
 
 /** Set flag 0x10000 in the word at offset 0x100. */
-void Link_SetActorStateBit(void *object) {
+void Link_SetActorStateBit(struct LevelActor *object,
+                           struct Dest *unusedBehavior,
+                           struct Trigger *unusedTriggerRecord) {
     LevelActor *actor = object;
     actor->flags |= 0x10000;
 }

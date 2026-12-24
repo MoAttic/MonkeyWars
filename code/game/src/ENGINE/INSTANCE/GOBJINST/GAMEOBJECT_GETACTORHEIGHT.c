@@ -52,7 +52,9 @@ void GameObject_BuildQuaternionTranslationMatrix(f32 *m, f32 *q, f32 *t)
 extern void Cache_ReplaceResourcePairFirst(int a, void *b, void *c);
 #line 51
 
-void GameObject_BuildLitActorResource(void *levelActor, int **resourcePair) {
+void GameObject_BuildLitActorResource(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
+    void *levelActor = (void *)argument;
+    int **resourcePair = (int **)loadRequest;
     struct LevelActor *object = levelActor;
     int *deref1;
     void *deref2;

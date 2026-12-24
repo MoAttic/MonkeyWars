@@ -541,7 +541,7 @@ extern struct ResultsHeadingCharacter g_resultCharacterHeadings[];
 extern char g_levelNameText[];
 extern char g_resultsNameFormat_de[];
 
-extern void CResource_UnpackRequest();
+extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 extern void *g_characterPreviewTextReferenceShared1, *g_characterPreviewTextReferenceShared2, *g_characterPreviewTextReferenceShared3, *g_characterPreviewTextReferenceShared4, *g_characterPreviewTextReferenceShared5, *g_resultsRoundsOneFormat, *g_resultsRoundsTwoFormat,
     *g_resultsRoundsThreeFormat, *g_resultsLapsOneFormat, *g_resultsLapsTwoFormat, *g_resultsLapsThreeFormat, *g_resultsLapsFourFormat, *g_resultsLapsFiveFormat, *g_resultsGoalOneFormat,

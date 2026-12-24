@@ -494,7 +494,7 @@ void Nav_UpdateVisiblePursuit(SharedPlayer *actor) {
 }
 
 /* 802106E0_14.CPP */
-void Nav_InitPursuitStrafe(void *closeAttackActor) {
+void Nav_InitPursuitStrafe(struct SharedPlayer *closeAttackActor) {
     SharedPlayer *actor = closeAttackActor;
     SharedPlayer *level1 = ((SharedPlayer *)(actor->actor.behavior.animation));
 #line 434

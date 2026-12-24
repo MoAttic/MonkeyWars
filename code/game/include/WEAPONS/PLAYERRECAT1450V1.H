@@ -55,7 +55,9 @@ extern s32 Weapon_IsPrimarySwitchGroup(s32 weaponId);
 
 struct Dest;
 struct Lookup;
-extern void Weapon_DrawWeaponLookupModel(void *actor, struct Dest *weaponState, struct Lookup *lookup);
+extern void Weapon_DrawWeaponLookupModel(struct LevelActor *levelActor,
+                                         struct Dest *behavior,
+                                         struct ActorRenderSettings *settings);
 
 extern float g_chargedAlternateSecondMessageDuration;
 

@@ -61,7 +61,7 @@ void Gsky_GetFloorSurfaceShake(void *gameplayCamera, CVector3 *out) {
 }
 
 /** Preserve the empty hook at VRAM 0x80239FBC. */
-void Gsky_FloorSurfaceNoOp(void) {
+void Gsky_FloorSurfaceNoOp(struct GameplayCamera *unusedCamera) {
 }
 
 void Gsky_DrawViewportEffectNoOp(void) {

@@ -229,7 +229,7 @@ s32 Particle_RandomInclusiveCount(s32 maximumCount) {
 
 void Particle_AdvanceRandomWhenNonzero(f32 advanceCondition) {
     if (advanceCondition != 0.0f) {
-        ((s32 (*)())Graphu64_RandomFloat)();
+        Graphu64_RandomFloat(advanceCondition);
     }
 }
 

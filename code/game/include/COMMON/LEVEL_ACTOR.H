@@ -64,12 +64,12 @@ struct Dest {
     void *sound;
     u8 pending;
     s16 channel;
-    void *enter;
-    void *draw;
-    void *hit;
-    void *updateStatus;
-    void *callback11C;
-    void *updateAngle;
+    ActorStateCallback *enter;
+    ActorDrawCallback *draw;
+    ActorHitCallback *hit;
+    ActorContactCallback *updateStatus;
+    ActorStateCallback *callback11C; /* builds the transform */
+    ActorPoseCallback *updateAngle;
     s32 fireSequence;
     s32 actionTimer;
     f32 pitch;

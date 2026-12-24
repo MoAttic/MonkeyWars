@@ -104,7 +104,7 @@ s32 Note_ReadNoteData(s32 slot, s32 noteIndex, void *destination, s32 length)
   }
   buf = Cache_AllocateResource(0, size, 35, g_pakReadScratchNoteName);
   addr = *buf;
-  ((void (*)(s32))Control_AcquireControllerLock)(1);
+  (void)Control_AcquireControllerLock(1);
   Control_ReadControllerStates();
   result = g_controllerPakChannelStatuses[slot];
   g_controllerPakFrontendState = 2;
@@ -167,7 +167,7 @@ s32 Note_RepairIdIfNeeded(s32 channel) {
     if (g_controllerPakChannelStates[channel] != 3) {
         return -2;
     }
-    ((void (*)(s32))Control_AcquireControllerLock)(1);
+    (void)Control_AcquireControllerLock(1);
     Control_ReadControllerStates();
     result = g_controllerPakChannelStatuses[channel];
     g_controllerPakFrontendState = 2;
@@ -187,7 +187,7 @@ s32 Note_RepairId(s32 channel) {
     if (g_controllerPakChannelStates[channel] != 3) {
         return -2;
     }
-    ((void (*)(s32))Control_AcquireControllerLock)(1);
+    (void)Control_AcquireControllerLock(1);
     Control_ReadControllerStates();
     g_controllerPakFrontendState = 2;
     result = IN_PfsCheckId(channel);

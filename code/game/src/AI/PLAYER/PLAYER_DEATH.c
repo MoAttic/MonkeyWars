@@ -680,7 +680,7 @@ extern void Playerai_StartDamageTimer(void *obj, f32 target, f32 rate, void *sou
 extern void Playerai_AddReactionReserve(void *actor, f32 amount, void *source);
 extern void Player_StartSourceEffect(void *actor, void *effectSource);
 
-void Playerai_ApplyProjectileStatus(void *playerObject, void *unused1, s32 unused2, void *projectileEvent) {
+void Playerai_ApplyProjectileStatus(void *playerObject, void *projectileEvent) {
     SharedPlayer *actor = playerObject;
     Shared_Particle *event = projectileEvent;
     CGameStatus *audio;

@@ -49,7 +49,7 @@ extern void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransitio
 /* Scene_ResetTransitionViewport: types.declaration: solved callee prototype */
 
 
-void Session_ResetMode4Effects(void) {
+void Session_ResetMode4Effects(struct GameSession *unusedGameSession) {
     g_mode4TextureEffectState = 0;
     Textload_SetTextureEffect(0U);
 }
@@ -60,7 +60,7 @@ void Session_AdvanceToModeEight(struct GameSession *session) {
     CheckTimedSessionTransition(session, 12.0f, eight, eight);
 }
 
-void Session_DrawMode4Backdrop(void) {
+void Session_DrawMode4Backdrop(struct GameSession *unusedGameSession) {
     s32 width;
     s32 height;
 
@@ -74,36 +74,36 @@ void Session_DrawMode4Backdrop(void) {
     }
 }
 
-void Session_ResetMode5Items(void *sessionAddress) {
+void Session_ResetMode5Items(struct GameSession *sessionAddress) {
     Scene_ResetTransitionViewport();
     ResetPlayerItems(sessionAddress, 90);
 }
 
-void Session_HandleMode5Input(void *session) {
+void Session_HandleMode5Input(struct GameSession *session) {
     HandleSessionTransitionInput(((GameSession *)(session)), 7, 7);
 #line 79
 }
 
-void Session_DrawMode5Session(void *session) {
+void Session_DrawMode5Session(struct GameSession *session) {
     DrawSessionWithAttractTimeout(((void *)(session)));
 #line 83
     OnMode5DrawComplete(session);
 }
 
 /** Perform no operation. */
-void Session_InitializeMode6(void) {
+void Session_InitializeMode6(struct GameSession *unusedGameSession) {
 }
 
 /** Perform no operation. */
-void Session_UpdateMode6(void) {
+void Session_UpdateMode6(struct GameSession *unusedGameSession) {
 }
 
 /** Perform no operation. */
-void Session_DrawMode6(void) {
+void Session_DrawMode6(struct GameSession *unusedGameSession) {
 }
 
 /** Thin wrapper calling SoundElement_SetMusicPlaybackEnabled with a fixed argument. */
-void Session_SetMode7AudioState(void) {
+void Session_SetMode7AudioState(struct GameSession *unusedGameSession) {
     G_MusicPlay(MUSIC_TRACK_TITLE);
 }
 
@@ -139,7 +139,7 @@ void AdvanceBootOnPress(GameSession *session) {
     SetTransitionTarget(session, next);
 }
 #line 107
-void Session_InitializeMode8Scene(void *owner) {
+void Session_InitializeMode8Scene(struct GameSession *owner) {
     ResetSessionPlayerPools(owner, 0, 0);
     Scene_LoadLevelResources(&g_world, 0, 0);
     g_gameSettings.counters.transitionActive = 0;
@@ -157,7 +157,7 @@ void Session_InitializeMode8Scene(void *owner) {
     G_MusicPlay(MUSIC_TRACK_MENU);
 }
 
-void Session_UpdateMode8(void) {
+void Session_UpdateMode8(struct GameSession *unusedGameSession) {
 }
 
 /** Thin wrapper around Session_DrawSessionWithRoundTimeout. */
@@ -170,23 +170,23 @@ void Session_DrawMode8Session(GameSession *session) {
 
                                                   /* size = 0x18 */
 
-void Session_ResetMode9Items(void *sessionAddress) {
+void Session_ResetMode9Items(struct GameSession *sessionAddress) {
     g_modeFourFrameCounter += 1;
     Scene_ResetTransitionViewport();
     Cinema_SetResponse(0.5f);
     ResetPlayerItems(sessionAddress, 111);
 }
 
-void Session_HandleMode9Input(void *session) {
+void Session_HandleMode9Input(struct GameSession *session) {
     HandleSessionTransitionInput(((GameSession *)(session)), 7, 8);
 #line 137
 }
 
-void Session_DrawMode9Session(void *session) {
+void Session_DrawMode9Session(struct GameSession *session) {
     DrawSessionWithAttractTimeout(session);
 }
 
-void Session_ResetMode11Items(void *sessionAddress) {
+void Session_ResetMode11Items(struct GameSession *sessionAddress) {
     Scene_ResetTransitionViewport();
     ResetPlayerItems(sessionAddress, 111);
 }

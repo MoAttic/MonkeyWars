@@ -58,7 +58,7 @@ void Note_ProbeStatus(s32 kind)
     PakRecord *cur;
     s32 ready;
 
-    ((void (*)(s32))Control_AcquireControllerLock)(1);
+    (void)Control_AcquireControllerLock(1);
     Control_ReadControllerStates();
     g_controllerPakFrontendState = 2;
 

@@ -3,247 +3,255 @@
 #include "COMMON/GAMEPLAY_SOUND_ENTRY.H"
 #include "COMMON/WEAPON_RECORD.H"
 #include "COMMON/RESULTS_HEADING_CHARACTER.H"
+#include "COMMON/CALLBACK_TYPES.H"
 
-extern void Action_ActivateBreakableState();
-extern void Action_ClearBreakableState();
-extern void Action_DisableTriggerActor();
-extern void Action_EnableTriggerActor();
-extern void Action_RequestActiveState();
-extern void Action_RequestInactiveState();
-extern void Action_RequestStateOff();
-extern void Action_RequestStateOn();
-extern void Action_SetEnterHandler();
-extern void Action_ToggleActorState();
-extern void Actionai_DisableTrigger();
-extern void Actionai_EnableTrigger();
-extern void Actionai_InitBreakableMotion();
-extern void DamageAI_InitializeDispatch();
-extern void DamageAI_RequestCurrentActorState();
-extern void Device_EnableTriggerActor();
-extern void Device_RequestAndSetActiveState();
-extern void Gsky_FloorSurfaceNoOp();
-extern void Link_CaptureActorTransform();
-extern void Link_ClearActorFlagMask();
-extern void Link_ClearActorStateBit();
-extern void Link_DeactivateActorState();
-extern void Link_DispatchTriggerAudio();
-extern void Link_PlayTriggerSound();
-extern void Link_PlayTriggerSoundCallback();
-extern void Link_RequestGlobalTrack();
-extern void Link_RequestOwnerTrack();
-extern void Link_SelectTriggerMusic();
-extern void Link_SetActorFlagMask();
-extern void Link_SetActorStateBit();
-extern void Link_SetTriggerTrack();
-extern void Link_SetTriggerTrackCallback();
-extern void MovingAI_ClearActorStateActive();
-extern void MovingAI_DisableTriggerActor();
-extern void MovingAI_EnableTriggerActor();
-extern void MovingAI_InitializeDeviceHealth();
-extern void MovingAI_InitializeMotionDispatch();
-extern void MovingAI_SetActorStateActive();
-extern void PlayerMatrix_ActivateMotion();
-extern void PlayerMatrix_ClearCollisionBit();
-extern void PlayerMatrix_ClearUnsupportedOpenFlag();
-extern void PlayerMatrix_DeactivateMotion();
-extern void PlayerMatrix_DisableEventActor();
-extern void PlayerMatrix_EnableCollisionFlags();
-extern void PlayerMatrix_EnableEventActor();
-extern void PlayerMatrix_MarkCloseRequested();
-extern void PlayerMatrix_MarkOpenAndResetTimer();
-extern void PlayerMatrix_RequestClose();
-extern void PlayerMatrix_RequestOpen();
-extern void Player_AimPreviousPositionAtReset();
-extern void Player_BeginJump();
-extern void Player_ClearGlobalFlagBit();
-extern void Player_EmptyHandlerAfterAimPreviousPositionAtReset_de();
-extern void Player_EmptyHandlerAfterResetObjectVelocity_de();
-extern void Player_EmptyHandlerAfterResetStunFlags_de();
-extern void Player_EmptyHandlerAfterStartMovingOnStickInput_de();
-extern void Player_EmptyHandlerBeforeAimPreviousPositionAtReset_de();
-extern void Player_EmptyHandlerBeforeUpdateGroundMoveState_de();
-extern void Player_ResetStunAndReleaseHandles();
-extern void Player_ResetStunFlags();
-extern void Player_StartMovingOnStickInput();
-extern void Player_UpdateFloatPose();
-extern void Player_UpdateFloatingState();
-extern void Player_UpdateFlyMode();
-extern void Player_UpdateGroundMoveState();
-extern void Player_UpdateJumpAscent();
-extern void Player_UpdateLateralLeap();
-extern void Player_UpdateLeapMotion();
-extern void Player_UpdateStandingState();
-extern void Player_UpdateSwimmingState();
-extern void Player_UpdateWadingState();
-extern void Playerai_BeginRoundEndWait();
-extern void Playerai_ClearPlayerWeaponLock();
-extern void Playerai_EnterMovingSequenceState();
-extern void Playerai_EnterStoppedSequenceState();
-extern void Playerai_InitializeActorModelEffect();
-extern void Playerai_NoopRoundEndWaitFirst_de();
-extern void Playerai_NoopRoundEndWaitSecond_de();
-extern void Playerai_NoopShortSequenceWaitFirst_de();
-extern void Playerai_NoopShortSequenceWaitSecond_de();
-extern void Playerai_OffsetActorForState15();
-extern void Playerai_RequestTrackFifty();
-extern void Playerai_ResetPlayerAfterDeath();
-extern void Playerai_ResetPlayerWeaponLock();
-extern void Playerai_SetRunEndFlag();
-extern void Playerai_StartPlayerSequence60();
-extern void Playerai_StartPlayerSequence71();
-extern void Playerai_StartPlayerSequence72();
-extern void Playerai_StartPlayerSequence73();
-extern void Playerai_StartPlayerSequence74();
-extern void Playerai_StartSequence11();
-extern void Playerai_StartSequence12();
-extern void Playerai_StartSequence13();
-extern void Playerai_StartSequence14();
-extern void Playerai_StartSequence15();
-extern void Playerai_StartSequence20();
-extern void Playerai_StartSequence30();
-extern void Playerai_StartSequence40();
-extern void Playerai_StartSequence50();
-extern void Playerai_StartSequence70();
-extern void Playerai_StartSequenceTen();
-extern void Playerai_UpdateHazardDamage();
-extern void Playerai_UpdateRoundEndViewAngles();
-extern void Playerai_UpdateRoundEndWait();
-extern void Playerai_UpdateRunEndTransition();
-extern void Playerai_UpdateSequence11Wait();
-extern void Playerai_UpdateSequence12Wait();
-extern void Playerai_UpdateSequence13Wait();
-extern void Playerai_UpdateSequence14Wait();
-extern void Playerai_UpdateSequence15Wait();
-extern void Playerai_UpdateSequence20Wait();
-extern void Playerai_UpdateSequence30Wait();
-extern void Playerai_UpdateSequence40Wait();
-extern void Playerai_UpdateSequence50Wait();
-extern void Playerai_UpdateSequence60RunEndPose();
-extern void Playerai_UpdateSequence60Wait();
-extern void Playerai_UpdateSequence70Wait();
-extern void Playerai_UpdateSequence71RunEndPose();
-extern void Playerai_UpdateSequence72RunEndPose();
-extern void Playerai_UpdateSequence73RunEndPose();
-extern void Playerai_UpdateSequence74RunEndPose();
-extern void Playerai_UpdateTargetFacing();
-extern void Playerai_UpdateTravelSequence();
-extern void Playerai_UpdateWalkingMovement();
-extern void Session_AdvanceIntroForMemorySize();
-extern void Session_AdvanceToModeEight();
-extern void Session_AdvanceToModeFive();
-extern void Session_AdvanceToModeFour();
-extern void Session_ClearSessionPlayerPools();
-extern void Session_DrawCenteredIntroText();
-extern void Session_DrawFullscreenBackdrop();
-extern void Session_DrawIntroBackdrop();
-extern void Session_DrawMode10Session();
-extern void Session_DrawMode11Session();
-extern void Session_DrawMode12Session();
-extern void Session_DrawMode15Revision1();
-extern void Session_DrawMode16Credits();
-extern void Session_DrawMode17Credits();
-extern void Session_DrawMode18();
-extern void Session_DrawMode19();
-extern void Session_DrawMode4Backdrop();
-extern void Session_DrawMode5Session();
-extern void Session_DrawMode6();
-extern void Session_DrawMode8Session();
-extern void Session_DrawMode9Session();
-extern void Session_DrawRoundTimeoutSession();
-extern void Session_DrawSessionWithRoundTimeout();
-extern void Session_DrawTransitionMode();
-extern void Session_EnterPendingSessionMode();
-extern void Session_UpdateBootPakProbe();
-extern void Session_HandleMode10Input();
-extern void Session_HandleMode11Input();
-extern void Session_HandleMode12Input();
-extern void Session_HandleMode16CreditsInput();
-extern void Session_HandleMode17CreditsInput();
-extern void Session_HandleMode5Input();
-extern void Session_HandleMode7Transition();
-extern void Session_HandleMode9Input();
-extern void Session_InitializeMode15Revision1();
-extern void Session_InitializeMode16Credits();
-extern void Session_InitializeMode17Credits();
-extern void Session_InitializeMode18();
-extern void Session_InitializeMode19();
-extern void Session_InitializeMode2();
-extern void Session_InitializeMode6();
-extern void Session_InitializeMode8Scene();
-extern void Session_InitializeTransitionMode();
-extern void Session_ResetMode10Items();
-extern void Session_ResetMode11Items();
-extern void Session_ResetMode12Items();
-extern void Session_ResetMode4Effects();
-extern void Session_ResetMode5Items();
-extern void Session_ResetMode9Items();
-extern void Session_ResetSceneForIntro();
-extern void Session_ResumeSelectedSession();
-extern void Session_SetMode7AudioState();
-extern void Session_SetupLoadingBackdropRev1();
-extern void Session_StartRound();
-extern void Session_UpdateActiveSession();
-extern void Session_UpdateMode15Revision1();
-extern void Session_UpdateMode18();
-extern void Session_UpdateMode19();
-extern void Session_UpdateMode6();
-extern void Session_UpdateMode8();
-extern void SpawnAI_InitializeActionDelay();
-extern void SpawnAI_InitializeActorDispatch();
-extern void Triggered_ClearCollisionAndActivate();
-extern void Triggered_DeactivateForSequence();
-extern void Triggered_DisableTriggeredActorState();
-extern void Triggered_EnableTriggeredActorState();
-extern void Triggered_InitializeMotionState();
-extern void Triggered_ResetMotionState();
-extern void Triggered_SetPairedDefinitionBytes();
-extern void Triggered_StartTriggerAnimation();
-extern void Turret_Construct();
-extern void Turret_LinkEffect_Activate();
-extern void Turret_LinkEffect_MakeVisible();
-extern void Turret_Setup();
-extern void Weapon_AdvanceSpinAndTriggerMode();
-extern void Weapon_ApplyScaledSideYaw();
-extern void Weapon_ApplySideDependentYaw();
-extern void Weapon_ApproachSpinPhaseAndRelease();
-extern void Weapon_EaseSpinForActionFive();
-extern void Weapon_EmptyAlternateFireHook();
-extern void Weapon_EmptyChargeStateHook();
-extern void Weapon_EnterChargeStateWithCues();
-extern void Weapon_InitializeChargeAndStartupCues();
-extern void Weapon_InitializeChargeForWeaponEight();
-extern void Weapon_InitializeChargeForWeaponFive();
-extern void Weapon_InitializeFireStateCallbacks();
-extern void Weapon_PlayStartupCue80C();
-extern void Weapon_PlayStartupCue9E2();
-extern void Weapon_ReleaseHandlesAndExitState39();
-extern void Weapon_ReleaseLinkedActorHandles();
-extern void Weapon_RequestReleaseOnEnabledEvent();
-extern void Weapon_ResetControllerAndSpin();
-extern void Weapon_SetDelayAndRequestStateEight();
-extern void Weapon_TranslateEventSixByPitch();
-extern void Weapon_UpdateAlternateTriggerCompletion();
-extern void Weapon_UpdateHeldAlternateFire();
-extern void Weapon_UpdateIdleWeaponSelection();
-extern void Weapon_UpdateNormalFireAction();
-extern void Weapon_UpdateSpecialFireAndAmmo();
-extern void Weapon_UpdateTriggerReleaseState();
-extern void Weaponai_DecaySpinAndActivateEffect();
-extern void Weaponai_InitializeSwitchForSingleRound();
-extern void Weaponai_SelectReleasedFireState();
-extern void Weaponai_SettleSpinToThirdTurn();
-extern void Weaponai_ToggleFiringModeWithAmmoCheck();
-extern void Weaponai_TryEnterAlternateAmmoMode();
-extern void Weaponai_TryEnterAlternateStateEight();
-extern void Weaponai_TryEnterAmmoCostState();
-extern void Weaponai_TryEnterChargedAlternateMode();
-extern void Weaponai_UpdateAlternateFire();
-extern void Weaponai_UpdateAnimatedFiringMode();
-extern void Weaponai_UpdateChargeAndRepeatCue();
-extern void Weaponai_UpdateForceMarkerTrigger();
-extern void Weaponai_UpdateHeldFire();
-extern void Weaponai_UpdateSpinAndAlternateFire();
-extern void Weaponai_UpdateSpinAndRepeatCue();
+extern ActorStateCallback Action_ActivateBreakableState;
+extern ActorStateCallback Action_SetEnterHandler;
+extern ActorStateCallback Action_ToggleActorState;
+extern ActorStateCallback Actionai_InitBreakableMotion;
+extern ActorStateCallback DamageAI_InitializeDispatch;
+extern ActorStateCallback DamageAI_RequestCurrentActorState;
+extern ActorStateCallback MovingAI_InitializeDeviceHealth;
+extern ActorStateCallback MovingAI_InitializeMotionDispatch;
+extern ActorStateCallback SpawnAI_InitializeActionDelay;
+extern ActorStateCallback SpawnAI_InitializeActorDispatch;
+extern ActorStateCallback Triggered_InitializeMotionState;
+extern ActorStateCallback Triggered_ResetMotionState;
+extern ActorStateCallback Turret_Construct;
+extern ActorStateCallback Turret_Setup;
+extern ActorStateCallback Weapon_AdvanceSpinAndTriggerMode;
+extern ActorStateCallback Weapon_ApproachSpinPhaseAndRelease;
+extern ActorStateCallback Weapon_EaseSpinForActionFive;
+extern ActorStateCallback Weapon_EmptyAlternateFireHook;
+extern ActorStateCallback Weapon_EmptyChargeStateHook;
+extern ActorStateCallback Weapon_EnterChargeStateWithCues;
+extern ActorStateCallback Weapon_InitializeChargeAndStartupCues;
+extern ActorStateCallback Weapon_InitializeChargeForWeaponEight;
+extern ActorStateCallback Weapon_InitializeChargeForWeaponFive;
+extern ActorStateCallback Weapon_InitializeFireStateCallbacks;
+extern ActorStateCallback Weapon_PlayStartupCue80C;
+extern ActorStateCallback Weapon_PlayStartupCue9E2;
+extern ActorStateCallback Weapon_ReleaseHandlesAndExitState39;
+extern ActorStateCallback Weapon_ReleaseLinkedActorHandles;
+extern ActorStateCallback Weapon_RequestReleaseOnEnabledEvent;
+extern ActorStateCallback Weapon_ResetControllerAndSpin;
+extern ActorStateCallback Weapon_SetDelayAndRequestStateEight;
+extern ActorStateCallback Weapon_UpdateAlternateTriggerCompletion;
+extern ActorStateCallback Weapon_UpdateHeldAlternateFire;
+extern ActorStateCallback Weapon_UpdateIdleWeaponSelection;
+extern ActorStateCallback Weapon_UpdateNormalFireAction;
+extern ActorStateCallback Weapon_UpdateSpecialFireAndAmmo;
+extern ActorStateCallback Weapon_UpdateTriggerReleaseState;
+extern ActorStateCallback Weaponai_DecaySpinAndActivateEffect;
+extern ActorStateCallback Weaponai_InitializeSwitchForSingleRound;
+extern ActorStateCallback Weaponai_SelectReleasedFireState;
+extern ActorStateCallback Weaponai_SettleSpinToThirdTurn;
+extern ActorStateCallback Weaponai_ToggleFiringModeWithAmmoCheck;
+extern ActorStateCallback Weaponai_TryEnterAlternateAmmoMode;
+extern ActorStateCallback Weaponai_TryEnterAlternateStateEight;
+extern ActorStateCallback Weaponai_TryEnterAmmoCostState;
+extern ActorStateCallback Weaponai_TryEnterChargedAlternateMode;
+extern ActorStateCallback Weaponai_UpdateAlternateFire;
+extern ActorStateCallback Weaponai_UpdateAnimatedFiringMode;
+extern ActorStateCallback Weaponai_UpdateChargeAndRepeatCue;
+extern ActorStateCallback Weaponai_UpdateForceMarkerTrigger;
+extern ActorStateCallback Weaponai_UpdateHeldFire;
+extern ActorStateCallback Weaponai_UpdateSpinAndAlternateFire;
+extern ActorStateCallback Weaponai_UpdateSpinAndRepeatCue;
+extern ActorPoseCallback Weapon_ApplyScaledSideYaw;
+extern ActorPoseCallback Weapon_ApplySideDependentYaw;
+extern ActorPoseCallback Weapon_TranslateEventSixByPitch;
+extern ActorTriggerCallback Action_RequestActiveState;
+extern ActorTriggerCallback Action_RequestInactiveState;
+extern ActorTriggerCallback Action_RequestStateOff;
+extern ActorTriggerCallback Action_RequestStateOn;
+extern ActorTriggerCallback Device_RequestAndSetActiveState;
+extern ActorTriggerCallback Link_CaptureActorTransform;
+extern ActorTriggerCallback Link_ClearActorFlagMask;
+extern ActorTriggerCallback Link_ClearActorStateBit;
+extern ActorTriggerCallback Link_DeactivateActorState;
+extern ActorTriggerCallback Link_DispatchTriggerAudio;
+extern ActorTriggerCallback Link_PlayTriggerSoundCallback;
+extern ActorTriggerCallback Link_RequestOwnerTrack;
+extern ActorTriggerCallback Link_SetActorFlagMask;
+extern ActorTriggerCallback Link_SetActorStateBit;
+extern ActorTriggerCallback Link_SetTriggerTrackCallback;
+extern ActorTriggerCallback MovingAI_ClearActorStateActive;
+extern ActorTriggerCallback MovingAI_SetActorStateActive;
+extern ActorTriggerCallback PlayerMatrix_ActivateMotion;
+extern ActorTriggerCallback PlayerMatrix_ClearCollisionBit;
+extern ActorTriggerCallback PlayerMatrix_DeactivateMotion;
+extern ActorTriggerCallback PlayerMatrix_EnableCollisionFlags;
+extern ActorTriggerCallback PlayerMatrix_MarkCloseRequested;
+extern ActorTriggerCallback PlayerMatrix_MarkOpenAndResetTimer;
+extern ActorTriggerCallback PlayerMatrix_RequestClose;
+extern ActorTriggerCallback PlayerMatrix_RequestOpen;
+extern ActorTriggerCallback Triggered_ClearCollisionAndActivate;
+extern ActorTriggerCallback Triggered_DeactivateForSequence;
+extern ActorTriggerCallback Triggered_SetPairedDefinitionBytes;
+extern ActorTriggerCallback Triggered_StartTriggerAnimation;
+extern ActorTriggerCallback Turret_LinkEffect_Activate;
+extern ActorTriggerCallback Turret_LinkEffect_MakeVisible;
+extern LevelTriggerCallback Action_DisableTriggerActor;
+extern LevelTriggerCallback Action_EnableTriggerActor;
+extern LevelTriggerCallback Actionai_DisableTrigger;
+extern LevelTriggerCallback Actionai_EnableTrigger;
+extern LevelTriggerCallback Device_EnableTriggerActor;
+extern LevelTriggerCallback Link_PlayTriggerSound;
+extern LevelTriggerCallback Link_RequestGlobalTrack;
+extern LevelTriggerCallback Link_SelectTriggerMusic;
+extern LevelTriggerCallback Link_SetTriggerTrack;
+extern LevelTriggerCallback MovingAI_DisableTriggerActor;
+extern LevelTriggerCallback MovingAI_EnableTriggerActor;
+extern LevelTriggerCallback PlayerMatrix_DisableEventActor;
+extern LevelTriggerCallback PlayerMatrix_EnableEventActor;
+extern LevelTriggerCallback Triggered_DisableTriggeredActorState;
+extern LevelTriggerCallback Triggered_EnableTriggeredActorState;
+extern PlayerStateCallback Player_AbsorbImpact;
+extern PlayerStateCallback Player_AimPreviousPositionAtReset;
+extern PlayerStateCallback Player_BeginJump;
+extern PlayerStateCallback Player_BeginLateralLeap;
+extern PlayerStateCallback Player_ClearGlobalFlagBit;
+extern PlayerStateCallback Player_DampMotion;
+extern PlayerStateCallback Player_EmptyHandlerAfterAimPreviousPositionAtReset_de;
+extern PlayerStateCallback Player_EmptyHandlerAfterResetObjectVelocity_de;
+extern PlayerStateCallback Player_EmptyHandlerAfterResetStunFlags_de;
+extern PlayerStateCallback Player_EmptyHandlerAfterStartMovingOnStickInput_de;
+extern PlayerStateCallback Player_EmptyHandlerBeforeAimPreviousPositionAtReset_de;
+extern PlayerStateCallback Player_EmptyHandlerBeforeUpdateGroundMoveState_de;
+extern PlayerStateCallback Player_ResetMovementInput;
+extern PlayerStateCallback Player_ResetObjectVelocity;
+extern PlayerStateCallback Player_ResetStunAndReleaseHandles;
+extern PlayerStateCallback Player_ResetStunFlags;
+extern PlayerStateCallback Player_StartMovingOnStickInput;
+extern PlayerStateCallback Player_UpdateFloatPose;
+extern PlayerStateCallback Player_UpdateFloatingState;
+extern PlayerStateCallback Player_UpdateFlyMode;
+extern PlayerStateCallback Player_UpdateGroundMoveState;
+extern PlayerStateCallback Player_UpdateJumpAirMotion;
+extern PlayerStateCallback Player_UpdateJumpAscent;
+extern PlayerStateCallback Player_UpdateLateralLeap;
+extern PlayerStateCallback Player_UpdateLeapMotion;
+extern PlayerStateCallback Player_UpdateStandingState;
+extern PlayerStateCallback Player_UpdateSwimmingState;
+extern PlayerStateCallback Player_UpdateWadingState;
+extern PlayerStateCallback Player_ZeroBodyVelocity;
+extern PlayerStateCallback Playerai_BeginRoundEndWait;
+extern PlayerStateCallback Playerai_ClearPlayerWeaponLock;
+extern PlayerStateCallback Playerai_EnterMovingSequenceState;
+extern PlayerStateCallback Playerai_EnterStoppedSequenceState;
+extern PlayerStateCallback Playerai_InitializeActorModelEffect;
+extern PlayerStateCallback Playerai_NoopRoundEndWaitFirst_de;
+extern PlayerStateCallback Playerai_NoopRoundEndWaitSecond_de;
+extern PlayerStateCallback Playerai_NoopShortSequenceWaitFirst_de;
+extern PlayerStateCallback Playerai_NoopShortSequenceWaitSecond_de;
+extern PlayerStateCallback Playerai_OffsetActorForState15;
+extern PlayerStateCallback Playerai_RequestTrackFifty;
+extern PlayerStateCallback Playerai_ResetPlayerAfterDeath;
+extern PlayerStateCallback Playerai_ResetPlayerWeaponLock;
+extern PlayerStateCallback Playerai_SetRunEndFlag;
+extern PlayerStateCallback Playerai_StartPlayerSequence60;
+extern PlayerStateCallback Playerai_StartPlayerSequence71;
+extern PlayerStateCallback Playerai_StartPlayerSequence72;
+extern PlayerStateCallback Playerai_StartPlayerSequence73;
+extern PlayerStateCallback Playerai_StartPlayerSequence74;
+extern PlayerStateCallback Playerai_StartSequence11;
+extern PlayerStateCallback Playerai_StartSequence12;
+extern PlayerStateCallback Playerai_StartSequence13;
+extern PlayerStateCallback Playerai_StartSequence14;
+extern PlayerStateCallback Playerai_StartSequence15;
+extern PlayerStateCallback Playerai_StartSequence20;
+extern PlayerStateCallback Playerai_StartSequence30;
+extern PlayerStateCallback Playerai_StartSequence40;
+extern PlayerStateCallback Playerai_StartSequence50;
+extern PlayerStateCallback Playerai_StartSequence70;
+extern PlayerStateCallback Playerai_StartSequenceTen;
+extern PlayerStateCallback Playerai_UpdateHazardDamage;
+extern PlayerStateCallback Playerai_UpdateRoundEndViewAngles;
+extern PlayerStateCallback Playerai_UpdateRoundEndWait;
+extern PlayerStateCallback Playerai_UpdateRunEndTransition;
+extern PlayerStateCallback Playerai_UpdateSequence11Wait;
+extern PlayerStateCallback Playerai_UpdateSequence12Wait;
+extern PlayerStateCallback Playerai_UpdateSequence13Wait;
+extern PlayerStateCallback Playerai_UpdateSequence14Wait;
+extern PlayerStateCallback Playerai_UpdateSequence15Wait;
+extern PlayerStateCallback Playerai_UpdateSequence20Wait;
+extern PlayerStateCallback Playerai_UpdateSequence30Wait;
+extern PlayerStateCallback Playerai_UpdateSequence40Wait;
+extern PlayerStateCallback Playerai_UpdateSequence50Wait;
+extern PlayerStateCallback Playerai_UpdateSequence60RunEndPose;
+extern PlayerStateCallback Playerai_UpdateSequence60Wait;
+extern PlayerStateCallback Playerai_UpdateSequence70Wait;
+extern PlayerStateCallback Playerai_UpdateSequence71RunEndPose;
+extern PlayerStateCallback Playerai_UpdateSequence72RunEndPose;
+extern PlayerStateCallback Playerai_UpdateSequence73RunEndPose;
+extern PlayerStateCallback Playerai_UpdateSequence74RunEndPose;
+extern PlayerStateCallback Playerai_UpdateTargetFacing;
+extern PlayerStateCallback Playerai_UpdateTravelSequence;
+extern PlayerStateCallback Playerai_UpdateWalkingMovement;
+extern SessionCallback Session_AdvanceIntroForMemorySize;
+extern SessionCallback Session_AdvanceToModeEight;
+extern SessionCallback Session_AdvanceToModeFive;
+extern SessionCallback Session_AdvanceToModeFour;
+extern SessionCallback Session_ClearSessionPlayerPools;
+extern SessionCallback Session_DrawCenteredIntroText;
+extern SessionCallback Session_DrawFullscreenBackdrop;
+extern SessionCallback Session_DrawIntroBackdrop;
+extern SessionCallback Session_DrawMode10Session;
+extern SessionCallback Session_DrawMode11Session;
+extern SessionCallback Session_DrawMode12Session;
+extern SessionCallback Session_DrawMode15Revision1;
+extern SessionCallback Session_DrawMode16Credits;
+extern SessionCallback Session_DrawMode17Credits;
+extern SessionCallback Session_DrawMode18;
+extern SessionCallback Session_DrawMode19;
+extern SessionCallback Session_DrawMode4Backdrop;
+extern SessionCallback Session_DrawMode5Session;
+extern SessionCallback Session_DrawMode6;
+extern SessionCallback Session_DrawMode8Session;
+extern SessionCallback Session_DrawMode9Session;
+extern SessionCallback Session_DrawRoundTimeoutSession;
+extern SessionCallback Session_DrawSessionWithRoundTimeout;
+extern SessionCallback Session_DrawTransitionMode;
+extern SessionCallback Session_EnterPendingSessionMode;
+extern SessionCallback Session_HandleMode10Input;
+extern SessionCallback Session_HandleMode11Input;
+extern SessionCallback Session_HandleMode12Input;
+extern SessionCallback Session_HandleMode16CreditsInput;
+extern SessionCallback Session_HandleMode17CreditsInput;
+extern SessionCallback Session_HandleMode5Input;
+extern SessionCallback Session_HandleMode7Transition;
+extern SessionCallback Session_HandleMode9Input;
+extern SessionCallback Session_InitializeFrontendScreenState;
+extern SessionCallback Session_InitializeMode15Revision1;
+extern SessionCallback Session_InitializeMode16Credits;
+extern SessionCallback Session_InitializeMode17Credits;
+extern SessionCallback Session_InitializeMode18;
+extern SessionCallback Session_InitializeMode19;
+extern SessionCallback Session_InitializeMode2;
+extern SessionCallback Session_InitializeMode6;
+extern SessionCallback Session_InitializeMode8Scene;
+extern SessionCallback Session_InitializeTransitionMode;
+extern SessionCallback Session_ResetMode10Items;
+extern SessionCallback Session_ResetMode11Items;
+extern SessionCallback Session_ResetMode12Items;
+extern SessionCallback Session_ResetMode4Effects;
+extern SessionCallback Session_ResetMode5Items;
+extern SessionCallback Session_ResetMode9Items;
+extern SessionCallback Session_ResetSceneForIntro;
+extern SessionCallback Session_ResumeSelectedSession;
+extern SessionCallback Session_SetMode7AudioState;
+extern SessionCallback Session_SetupLoadingBackdropRev1;
+extern SessionCallback Session_StartRound;
+extern SessionCallback Session_UpdateActiveSession;
+extern SessionCallback Session_UpdateBootPakProbe;
+extern SessionCallback Session_UpdateMode15Revision1;
+extern SessionCallback Session_UpdateMode18;
+extern SessionCallback Session_UpdateMode19;
+extern SessionCallback Session_UpdateMode6;
+extern SessionCallback Session_UpdateMode8;
+extern CameraModeCallback Gsky_FloorSurfaceNoOp;
+
 
 #include "COMMON/SESSION_CALLBACKS.H"
 struct SessionCallbacks g_sessionCallbacks[] = {
@@ -270,9 +278,8 @@ struct SessionCallbacks g_sessionCallbacks[] = {
     {Session_InitializeTransitionMode, Session_EnterPendingSessionMode, Session_DrawTransitionMode},
 };
 
-struct Operation { void *first, *second; };
-struct Operation g_actorDefinitionTable = {Weapon_InitializeFireStateCallbacks, NULL};
-static struct Operation actorOperations[] = {
+struct ActorKindOperations g_actorDefinitionTable = {Weapon_InitializeFireStateCallbacks, NULL};
+static struct ActorKindOperations actorOperations[] = {
     {NULL, NULL},
     {NULL, NULL},
     {Triggered_InitializeMotionState, Triggered_ResetMotionState},
@@ -290,20 +297,20 @@ static struct Operation actorOperations[] = {
     {NULL, NULL},
 };
 
-void * g_actorTypeOperations[] = {
+struct ActorKindOperations *g_actorTypeOperations[] = {
     NULL, NULL, &actorOperations[2], &actorOperations[3],
     &actorOperations[4], NULL, &actorOperations[6], &actorOperations[7],
     NULL, &actorOperations[9], &actorOperations[10], NULL,
     NULL, NULL, NULL,
 };
 
-struct Operation g_cameraGameplayModeCallbacks[] = {
+CameraModeCallback *g_cameraGameplayModeCallbacks[][2] = {
     {NULL, Gsky_FloorSurfaceNoOp},
 };
 
-struct Operation g_cameraModeCallbacks[] = {{Gsky_FloorSurfaceNoOp, NULL}};
-static struct Operation emptyTrigger;
-static struct Operation triggers2[] = {
+CameraModeCallback *g_cameraModeCallbacks[] = {Gsky_FloorSurfaceNoOp};
+static struct ActorTriggerOperations emptyTrigger;
+static struct ActorTriggerOperations triggers2[] = {
     {NULL, NULL}, {PlayerMatrix_RequestOpen, NULL},
     {PlayerMatrix_RequestClose, NULL}, {PlayerMatrix_DeactivateMotion, PlayerMatrix_DisableEventActor},
     {PlayerMatrix_ActivateMotion, PlayerMatrix_EnableEventActor}, {PlayerMatrix_EnableCollisionFlags, NULL},
@@ -312,44 +319,44 @@ static struct Operation triggers2[] = {
     {Link_DeactivateActorState, NULL},
 };
 
-static struct Operation triggers3[] = {
+static struct ActorTriggerOperations triggers3[] = {
     {NULL, NULL}, {MovingAI_SetActorStateActive, MovingAI_EnableTriggerActor},
     {MovingAI_ClearActorStateActive, MovingAI_DisableTriggerActor},
 };
 
-static struct Operation triggers4[] = {
+static struct ActorTriggerOperations triggers4[] = {
     {NULL, NULL}, {Turret_LinkEffect_Activate, NULL},
     {Turret_LinkEffect_MakeVisible, NULL}, {NULL, NULL},
     {NULL, NULL}, {NULL, NULL},
     {NULL, NULL}, {NULL, NULL},
-    {Action_ClearBreakableState, NULL},
+    {NULL, NULL},
 };
 
-static struct Operation triggers6[] = {
+static struct ActorTriggerOperations triggers6[] = {
     {NULL, NULL}, {Action_RequestInactiveState, Action_EnableTriggerActor},
     {Action_RequestActiveState, Action_DisableTriggerActor}, {NULL, NULL},
     {NULL, NULL}, {NULL, NULL},
     {NULL, NULL}, {NULL, NULL},
 };
 
-static struct Operation triggers7[] = {
+static struct ActorTriggerOperations triggers7[] = {
     {NULL, NULL}, {Device_RequestAndSetActiveState, Device_EnableTriggerActor},
     {Link_ClearActorStateBit, NULL}, {Link_SetActorStateBit, NULL},
     {Link_ClearActorFlagMask, NULL}, {Link_SetActorFlagMask, NULL},
     {Link_CaptureActorTransform, NULL}, {Link_DeactivateActorState, NULL},
 };
 
-static struct Operation triggers9[] = {
+static struct ActorTriggerOperations triggers9[] = {
     {NULL, NULL}, {Triggered_StartTriggerAnimation, NULL},
     {Triggered_ClearCollisionAndActivate, Triggered_EnableTriggeredActorState}, {Triggered_DeactivateForSequence, Triggered_DisableTriggeredActorState},
     {Link_RequestOwnerTrack, Link_RequestGlobalTrack}, {Link_PlayTriggerSoundCallback, Link_PlayTriggerSound},
     {Link_DispatchTriggerAudio, Link_SelectTriggerMusic}, {Link_SetTriggerTrackCallback, Link_SetTriggerTrack},
     {Triggered_SetPairedDefinitionBytes, NULL}, {NULL, NULL},
     {NULL, NULL}, {NULL, NULL},
-    {NULL, NULL}, {NULL, PlayerMatrix_ClearUnsupportedOpenFlag},
+    {NULL, NULL}, {NULL, NULL},
 };
 
-static struct Operation triggers10[] = {
+static struct ActorTriggerOperations triggers10[] = {
     {NULL, NULL}, {Action_RequestStateOn, Actionai_EnableTrigger},
     {Action_RequestStateOff, Actionai_DisableTrigger}, {Link_RequestOwnerTrack, Link_RequestGlobalTrack},
     {Link_ClearActorFlagMask, NULL}, {Link_PlayTriggerSoundCallback, Link_PlayTriggerSound},
@@ -358,7 +365,7 @@ static struct Operation triggers10[] = {
     {Link_SetActorFlagMask, NULL},
 };
 
-void * g_actorTriggerDispatchTables[] = {
+struct ActorTriggerOperations *g_actorTriggerDispatchTables[] = {
     &emptyTrigger, &emptyTrigger, triggers2, triggers3,
     triggers4, &emptyTrigger, triggers6, triggers7,
     &emptyTrigger, triggers9, triggers10, &emptyTrigger,

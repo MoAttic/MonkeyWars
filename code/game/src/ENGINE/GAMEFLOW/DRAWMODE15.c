@@ -2,18 +2,18 @@
 #include "COMMON/OBJRECAT26DD8.H"
 #include "RENDER/DRAWMODE15.H"
 
-void Session_UpdateActiveSession(void) {
+void Session_UpdateActiveSession(struct GameSession *unusedGameSession) {
 }
 #if defined(VERSION_US_REV1)
-void Session_InitializeMode15Revision1(void) {
-}
-#endif
-#if defined(VERSION_US_REV1)
-void Session_UpdateMode15Revision1(void) {
+void Session_InitializeMode15Revision1(struct GameSession *unusedGameSession) {
 }
 #endif
 #if defined(VERSION_US_REV1)
-void Session_DrawMode15Revision1(void) {
+void Session_UpdateMode15Revision1(struct GameSession *unusedGameSession) {
+}
+#endif
+#if defined(VERSION_US_REV1)
+void Session_DrawMode15Revision1(struct GameSession *unusedGameSession) {
 }
 #endif
 

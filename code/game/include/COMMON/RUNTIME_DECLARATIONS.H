@@ -2,13 +2,13 @@
 #line 1
 #ifndef COMMON_RUNTIME_DECLARATIONS_H
 #define COMMON_RUNTIME_DECLARATIONS_H
+#include "COMMON/CALLBACK_TYPES.H"
 struct SharedPlayer;
 #include "COMMON/RUNTIME_GLOBALS.H"
 
 struct Dest;
 struct Lookup;
 struct Shared_CallbackOwner;
-struct ActionFadeInput;
 struct ResourceHandle;
 struct Shared_World;
 struct Rec;
@@ -152,9 +152,11 @@ extern int g_profileRank9LocalizedTitles[];
 
 extern void *g_peripheralHandleList;
 
-extern void *g_cameraGameplayModeCallbacks[][2];
+extern CameraModeCallback *g_cameraGameplayModeCallbacks[][2];
 
-extern void Weapon_DrawWeaponLookupModel(void *actorStorage, struct Dest *weaponState, struct Lookup *lookup);
+extern void Weapon_DrawWeaponLookupModel(struct LevelActor *levelActor,
+                                         struct Dest *behavior,
+                                         struct ActorRenderSettings *settings);
 
 extern ScalarFloatView k_floorShakeVerticalBlend;
 
@@ -213,7 +215,7 @@ extern s32 g_playerSettingsSecondaryListLabels[];
 
 extern char g_menuOptionBit5EnabledText[];
 
-extern void MovingAI_InvokeOwnerCallback(void *callbackContext, struct Dest *callbackOwner);
+extern void MovingAI_InvokeOwnerCallback(struct LevelActor *levelActor, struct Dest *behavior);
 
 extern SessionInitializeHandler g_sessionInitializeHandlers[];
 
@@ -282,7 +284,7 @@ extern s32 g_toggleListSetLabel[];
 
 extern char g_SelectModalPromptLabelCase1Text[];
 
-extern void Polytrak2_RebuildExpandedAnimationResource(s32 unused, struct ResourceHandle **handle);
+extern void Polytrak2_RebuildExpandedAnimationResource(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 extern char g_SelectPromptTextGroupTwoCase1Text[];
 
@@ -290,7 +292,7 @@ extern char g_geometryInitialScaleMatrix;
 
 extern int g_profileRank4LocalizedTitles[];
 
-extern void PlayerMatrix_UpdateTriggeredMotion(struct SharedPlayer *mover, struct Dest *rider);
+extern void PlayerMatrix_UpdateTriggeredMotion(struct LevelActor *levelActor, struct Dest *behavior);
 
 extern char g_staticDataRegionStart;
 
@@ -676,7 +678,7 @@ extern float g_materialCurrentStrengthScales[2];
 
 extern void *g_pakSaveMenuProfileChannelLabels[];
 
-extern void Geometry_ExpandModelWithSentinel(uintptr_t, void *);
+extern void Geometry_ExpandModelWithSentinel(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 extern char g_cameraViewDisplayListSecond_de;
 
@@ -818,7 +820,7 @@ extern f32 g_weaponChargeEntryCueAndRate[2];
 
 extern u32 g_sourceGreenMask;
 
-extern void Action_InvokeOwnerCallback(void *callbackContext, struct Dest *callbackOwner);
+extern void Action_InvokeOwnerCallback(struct LevelActor *levelActor, struct Dest *behavior);
 
 extern s16 DEBUG_LINK_DATA_REGISTER;
 
@@ -828,9 +830,11 @@ extern char g_SelectPromptTextGroupTwoCase2Text[];
 
 extern char g_ownerModeOneText[];
 
-extern void Device_DrawSpawnedModel(void *levelActor, void *spawnDispatchOwner, void *modelLookup);
+extern void Device_DrawSpawnedModel(struct LevelActor *levelActor,
+                                    struct Dest *behavior,
+                                    struct ActorRenderSettings *settings);
 
-extern void SpawnAI_InvokeActiveActorCallback(void *actor, struct Dest *callbackRecord);
+extern void SpawnAI_InvokeActiveActorCallback(struct LevelActor *levelActor, struct Dest *behavior);
 
 extern s32 g_pakDefaultPreviewNameText;
 
@@ -846,7 +850,7 @@ extern void *g_profileRank2LocalizedTitles[];
 
 extern void *g_matchResult5010TextEu[];
 
-extern void Statinst_BuildLitGeometryResource(void *wanted, s32 **resourcePair);
+extern void Statinst_BuildLitGeometryResource(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 extern s32 g_frontendCurrentVideoModeIndex;
 
@@ -864,7 +868,7 @@ extern WidgetEventHandler g_sliderWidgetEventHandlers;
 
 extern char g_pakStatusDefaultLabel[];
 
-extern void Scene_BuildPlacedInstances(struct Shared_World *world, void ***handle);
+extern void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 extern int g_profileRank5LocalizedTitles[];
 
@@ -1098,7 +1102,7 @@ extern FieldRow g_settingsColumnEventKinds[];
 
 extern s32 g_pakRecheckRequested;
 
-extern void DamageAI_InvokeOwnerCallback(void *callbackContext, struct Dest *callbackOwner);
+extern void DamageAI_InvokeOwnerCallback(struct LevelActor *levelActor, struct Dest *behavior);
 
 extern char g_nearestPlacedObjectResult;
 
@@ -1116,7 +1120,7 @@ struct EmacRecord {
 
 extern char g_pakOperationTwoStateFourLabel[];
 
-extern void Actionai_CopyTrackBytes(char *ownerRecord, char *eventRecord);
+extern void Actionai_CopyTrackBytes(struct LevelActor *levelActor, struct Dest *behavior);
 
 extern f32 k_xmathVectorAngleWrapConstants[2];
 
@@ -1185,7 +1189,9 @@ extern char g_SelectPromptTextGroupThreeCase1Text[];
 
 extern void *g_matchResult5027TextDe;
 
-extern void Triggered_DrawAnimatedVariants(char *actor, void *renderContext, struct Rec *info);
+extern void Triggered_DrawAnimatedVariants(struct LevelActor *levelActor,
+                                           struct Dest *behavior,
+                                           struct ActorRenderSettings *settings);
 
 extern s32 g_multiplayerItemRenderState;
 
@@ -1336,7 +1342,7 @@ extern const f64 g_sinePolynomialCoefficients[5];
 
 extern void *g_matchResult5053TextDe;
 
-extern void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController);
+extern void Weaponai_UpdateCallbacksAndTimers(struct LevelActor *levelActor, struct Dest *behavior);
 
 extern s32 g_modelBatchResourceCount;
 
@@ -1682,7 +1688,7 @@ extern char s_ammoPickupPluralSuffix[];
 
 extern s32 g_resourceHashBucketCount;
 
-extern void Device_BuildPlayerMatrix(void *object, void *state);
+extern void Device_BuildPlayerMatrix(struct LevelActor *levelActor, struct Dest *behavior);
 
 extern char g_pakAlternateOperationDescriptionLabel[];
 
@@ -2779,13 +2785,12 @@ struct Dest;
 struct LevelActor;
 struct StateEntry;
 
-typedef s32 ( *StateCallback)(struct LevelActor *, struct Dest *);
 struct StateEntry {
     s32 id;
-    void *enter;
-    void *update;
+    ActorStateCallback *enter;
+    ActorStateCallback *update;
     struct CCollisionInfo2_t *collision; /* the response the actor moves with in this state */
-    void *callback;
+    void *callback; /* an animation kind, a list of them or an ActorAnimationCallback */
     _Alignas(uintptr_t) f32 scale;
     _Alignas(uintptr_t) s32 threshold;
     _Alignas(uintptr_t) u32 flags;

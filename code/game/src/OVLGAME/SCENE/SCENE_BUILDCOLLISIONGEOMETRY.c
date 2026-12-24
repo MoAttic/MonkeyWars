@@ -39,7 +39,9 @@ static inline s32 testBit(s32 n, u8 *bits) {
     return bits[n / 8] & mask;
 }
 
-void Scene_BuildCollisionGeometry(Shared_World *world, CollisionBuildMeshHandle **handle) {
+void Scene_BuildCollisionGeometry(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
+    Shared_World *world = (Shared_World *)argument;
+    CollisionBuildMeshHandle **handle = (CollisionBuildMeshHandle **)loadRequest;
     s32 size0;
     s32 size1;
     s32 size3;
@@ -112,8 +114,7 @@ void Scene_BuildCollisionGeometry(Shared_World *world, CollisionBuildMeshHandle 
             }
             for (j = 0; j < ntris; j++) {
                 tri = &tris[j];
-                /* The caller supplies a sixth bounds value; the decoder uses the first five. */
-                ((void (*)(CGameRegion *,Packed *,char *,int,char *,int))Region_DecodePackedRegion)(&tri->canonical, &face[j], (char*)verts, nverts, (char*)tris, ntris);
+                Region_DecodePackedRegion(&tri->canonical, &face[j], (char*)verts, nverts, (char*)tris);
                 for (i = 0; i < 3; i++) {
                     y = ((CollisionBuildVertex *)(tri->fields.v[i]))->y;
 #line 117

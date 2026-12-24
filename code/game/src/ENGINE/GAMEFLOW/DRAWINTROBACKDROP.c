@@ -83,7 +83,7 @@ void Session_InitializeFrontendScreenState(GameSession *gameSession) {
 
 /* Runs the probe a tick. Once all four slots were looked at the screen closes and the boot goes on to the first logo
  * (BOOT_MODE_FIRST_LOGO). No pak is disabled. */
-void Session_UpdateBootPakProbe(void *session) {
+void Session_UpdateBootPakProbe(struct GameSession *session) {
     if (g_pakRecheckRequested == 0) {
         if (PakBoot_Tick(Session_ProbePakSlot)) {
             g_pakRecheckRequested = 1;
@@ -103,7 +103,7 @@ void Session_DrawRoundTimeoutSession(GameSession *session) {
     Session_DrawSessionWithRoundTimeout(session);
 }
 
-void Session_ResetSceneForIntro(void *owner) {
+void Session_ResetSceneForIntro(struct GameSession *owner) {
     GameSession *session = owner;
     G_MusicPlay(0);
     g_gameSettings.counters.transitionActive = 0;
@@ -141,7 +141,7 @@ void Session_AdvanceIntroForMemorySize(GameSession *session) {
     }
 }
 
-void Session_DrawIntroBackdrop(void) {
+void Session_DrawIntroBackdrop(struct GameSession *unusedGameSession) {
     s32 width;
     s32 height;
 
@@ -154,7 +154,7 @@ void Session_DrawIntroBackdrop(void) {
     }
 }
 
-void Session_ClearSessionPlayerPools(void *owner) {
+void Session_ClearSessionPlayerPools(struct GameSession *owner) {
     ResetSessionPlayerPools(owner, 0, 0);
 }
 
@@ -165,7 +165,7 @@ void Session_AdvanceToModeFour(struct GameSession *value) {
 }
 
 /** Preserve the empty hook at VRAM 0x80294120. */
-void Session_InitializeMode2(void) {
+void Session_InitializeMode2(struct GameSession *unusedGameSession) {
 }
 
 void Session_AdvanceToModeFive(struct GameSession *session)

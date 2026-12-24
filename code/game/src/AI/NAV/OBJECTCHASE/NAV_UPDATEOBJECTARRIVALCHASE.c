@@ -87,7 +87,7 @@ void Nav_UpdateObjectArrivalChase(SharedPlayer *actor)
 #endif
 
 /* 80212C90_9.CPP */
-void Nav_ResetObjectArrivalChase(void *actor) {
+void Nav_ResetObjectArrivalChase(struct SharedPlayer *actor) {
     void *brain;
     brain = ((SharedPlayer *)actor)->aiController;
 #line 86

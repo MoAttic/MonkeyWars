@@ -44,7 +44,7 @@ struct AnimationInfo;
 
 
 struct ResourceHandleView;
-extern void Textload_PrepareTextureVariation(s32 index, struct ResourceHandleView *resource);
+extern void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 extern s32 g_artsendNextTextureHoldCount;
 

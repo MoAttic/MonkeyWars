@@ -24,7 +24,7 @@ extern void TranslateMatrix(void *, f32, f32, f32);
 extern void SwapMatrixUpForward(void *);
 
 
-void Gobjinst_BuildActorTransform(void *levelActor) {
+void Gobjinst_BuildActorTransform(struct LevelActor *levelActor, struct Dest *unusedBehavior) {
     CQuatern trig;
     CQuatern product;
     CQuatern copy;
@@ -173,7 +173,9 @@ extern s32 g_lightingBufferIndex;
 extern void GameObject_DrawActorShadow(char *obj, void *unused, char *info);
 extern void Gobjinst_SpawnAnimatedModelViewEffect(void *actor, void *lookup);
 
-void Gobjinst_DrawMaskedModel(void *actor, void *unusedShadowContext, void *renderSettings) {
+void Gobjinst_DrawMaskedModel(struct LevelActor *actor,
+                              struct Dest *unusedShadowContext,
+                              struct ActorRenderSettings *renderSettings) {
     s8 index;
     s32 one;
 

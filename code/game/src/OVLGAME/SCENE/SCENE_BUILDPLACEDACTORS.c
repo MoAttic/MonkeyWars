@@ -133,7 +133,9 @@ static s32 Scene_PrefetchPlacedActorModels(PlacedActorBuild *build) {
     return 0;
 }
 
-void Scene_BuildPlacedActors(Shared_World *world, struct CacheResourceBlockView **handle) {
+void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
+    Shared_World *world = (Shared_World *)argument;
+    struct CacheResourceBlockView **handle = (struct CacheResourceBlockView **)loadRequest;
     PlacedActorBuild *build = &s_placedActorBuild;
     Shared_Placed *spawns = build->spawns;
     Shared_Placed extra;
@@ -345,7 +347,7 @@ extern void Cache_ReleaseResource(void *, void *); /* extern */
 extern s32 Control_IsSnapshotActive(void); /* extern */
 
 
-extern void CResource_UnpackRequest();
+extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 
 void Scene_LoadPreviewBufferA(Shared_World *previewToLoad) {

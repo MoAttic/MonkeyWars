@@ -99,12 +99,12 @@ void Nav_SetPickupGoalWeights(void *arg) {
     u8 *node;
     u8 *link;
     s32 i;
-    u8 *tbl = (u8 *)&g_world.batchSlotPool;
+    struct EffectSystem *effects = (struct EffectSystem *)&g_world.batchSlotPool;
     if (ctrl == 0) {
         return;
     }
     for (i = 0; i < 3; i++) {
-        for (node = ((u8 *)(((IntrusiveList *)(tbl + ((char *)&((struct EffectSystem *)0)->lists - (char *)0) + i * sizeof(IntrusiveList)))->head)); node != 0; node = ((u8 *)(((Shared_Particle *)node)->next))) {
+        for (node = effects->lists[i].head; node != 0; node = ((u8 *)(((Shared_Particle *)node)->next))) {
 #line 98
             switch (((Shared_Particle *)node)->inst.type) {
             case 1054:

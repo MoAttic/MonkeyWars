@@ -17,7 +17,7 @@
  * @param argument Decoder context or numeric bank id taken from the request owner.
  * @param request Load request whose node holds the bytes to decode.
  */
-typedef void (*CacheDecodeFn)(uintptr_t argument, ResourceLoadRequest *request);
+typedef CacheDecodeCallback *CacheDecodeFn;
 
 /**
  * Binds the load queue to the shared worker pool. Called once from G_Init.

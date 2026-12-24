@@ -93,18 +93,17 @@ void Actor_ApplyActorDefinition(Dest *actor, void *def, CVector3 position, Level
  * definition, installs this version's two behaviour tables, seeds the position, height and scale copies,
  * the sentinel indices (-1) and the unit scales, clears the attach count and its flag bit, runs the
  * optional spawn callback, and sets the attach count when the source has bit 27 of its flags. */
-typedef struct ActorSpawnCallbacks {
-    void *onSpawn;
-} ActorSpawnCallbacks;
 #if defined(VERSION_US_REV1)
-extern void Gobjinst_BuildActorTransform();
-extern void Gobjinst_DrawMaskedModel();
+extern void Gobjinst_BuildActorTransform(struct LevelActor *levelActor, struct Dest *behavior);
+extern void Gobjinst_DrawMaskedModel(struct LevelActor *levelActor,
+                                     struct Dest *behavior,
+                                     struct ActorRenderSettings *settings);
 #else
 extern char ACTOR_TABLE_A;
 extern char ACTOR_TABLE_B;
 #endif
 extern f32 Region_GetPolygonHeight(void *, f32, f32);
-void Actor_InitSpawnedActor(LevelActor *source, Dest *actor, ActorSpawnCallbacks *callbacks) {
+void Actor_InitSpawnedActor(LevelActor *source, Dest *actor, const struct ActorKindOperations *operations) {
     void *saved;
     void *surface;
     f32 scale;
@@ -175,8 +174,8 @@ void Actor_InitSpawnedActor(LevelActor *source, Dest *actor, ActorSpawnCallbacks
     actor->entry_scale = scale;
     actor->flags &= ~1;
     actor->initialScale = scale;
-    if (callbacks != NULL && ((void (*)(LevelActor *, Dest *))(callbacks->onSpawn)) != NULL) {
-        ((void (*)(LevelActor *, Dest *))(callbacks->onSpawn))(source, actor);
+    if (operations != NULL && operations->initialize != NULL) {
+        operations->initialize(source, actor);
     }
     bits = 0x8000000;
     if (source->flags & bits) {

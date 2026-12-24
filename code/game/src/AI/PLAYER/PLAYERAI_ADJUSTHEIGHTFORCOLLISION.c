@@ -176,7 +176,7 @@ clamp:
     actor->swim = actor->swim + blendStep;
 }
 
-void Playerai_ApplyRangedPitchToMatrix(void *matrix, void *poseEvent) {
+void Playerai_ApplyRangedPitchToMatrix(float (*matrix)[4], struct Shared_PoseContext *poseEvent) {
     PlayerRangedPitchLimits *range;
     SharedPlayer *actor;
     s32 value;

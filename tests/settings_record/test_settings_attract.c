@@ -96,7 +96,7 @@ void Cinema_RequestSequenceFade(void) {}
 s32 CCinema_ProcessPendingTrack(void) { return 0; }
 s32 Control_IsSnapshotActive(void) { return 0; }
 void Control_TickSnapshotCountdown(void) {}
-void Session_ResetMode4Effects(void) {}
+void Session_ResetMode4Effects(GameSession *session) { (void)session; }
 void AdvanceBootOnPress(GameSession *session) { (void)session; }
 void UpdateFrameTiming(void *session) { (void)session; }
 void *Pools_RecycleModel(void *state)
@@ -140,7 +140,7 @@ void Barrel_StopActorLoopingSound(LevelActor *actor, s32 *state)
 void Animpool_ReleaseSceneEffect(LevelActor *actor) { (void)actor; }
 
 /** The update handler of the mode on screen. */
-static void count_update(void *session)
+static void count_update(GameSession *session)
 {
     (void)session;
     ++s_updates;
@@ -217,8 +217,8 @@ static void check_input(void)
 /** The boot skip and the end of the arena sequence wait for the attract run. */
 static void check_update(void)
 {
-    g_sessionCallbacks[FIRST_LOGO].update = (void *)count_update;
-    g_sessionCallbacks[ARENA_MODE].update = (void *)count_update;
+    g_sessionCallbacks[FIRST_LOGO].update = count_update;
+    g_sessionCallbacks[ARENA_MODE].update = count_update;
 
     GameSession *session = start(FIRST_LOGO, 0);
     s_skip = true;

@@ -1,18 +1,19 @@
 #ifndef SOUND_PLAYERAI_OFFSETACTORFORSTATE15_H
 #define SOUND_PLAYERAI_OFFSETACTORFORSTATE15_H
-extern void Playerai_UpdateSequence15Wait(void *);
-extern void Playerai_UpdateSequence72RunEndPose(void *);
-extern void Playerai_UpdateSequence20Wait(void *);
-extern void Playerai_UpdateSequence40Wait(void *);
-extern void Playerai_UpdateSequence50Wait(void *);
-extern void Playerai_UpdateSequence13Wait(void *);
-extern void Playerai_UpdateSequence73RunEndPose(void *);
-extern void Playerai_UpdateSequence60Wait(void *);
-extern void Playerai_UpdateSequence60RunEndPose(void *);
-extern void Playerai_UpdateSequence70Wait(void *);
-extern void Playerai_UpdateSequence71RunEndPose(void *);
-extern void Playerai_UpdateSequence12Wait(void *);
-extern void Playerai_UpdateSequence14Wait(void *);
-extern void Playerai_UpdateSequence11Wait(void *);
-extern void Playerai_UpdateSequence30Wait(void *);
+#include "COMMON/CALLBACK_TYPES.H"
+extern void Playerai_UpdateSequence15Wait(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateSequence72RunEndPose(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateSequence20Wait(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateSequence40Wait(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateSequence50Wait(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateSequence13Wait(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateSequence73RunEndPose(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateSequence60Wait(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateSequence60RunEndPose(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateSequence70Wait(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateSequence71RunEndPose(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateSequence12Wait(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateSequence14Wait(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateSequence11Wait(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
+extern void Playerai_UpdateSequence30Wait(struct SharedPlayer *sharedPlayer, struct LevelActor *bodyActor);
 #endif

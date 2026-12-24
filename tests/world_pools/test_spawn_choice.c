@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* SpawnAI_DispatchSpawnChoice offers the one of a kind spawn 2127 only while no actor of kind 4 lives in the world's pool
  * and no local player is active, for a fixed spawn and for a weighted choice. The real unit runs, its calls are recorded. */
+#include "COMMON/CALLBACK_TYPES.H"
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -17,7 +18,7 @@
 
 #include <string.h>
 
-extern void SpawnAI_DispatchSpawnChoice(SpawnDispatchObject *object, SpawnDispatchOwner *owner);
+extern void SpawnAI_DispatchSpawnChoice(struct LevelActor *levelActor, struct Dest *behavior);
 
 enum { ONE_OF_A_KIND = 2127, OTHER = 2128, KIND_PLAIN = 1, KIND_UNIQUE = 4, KIND_MODEL = 8, FIXED = 0, CHOICE = 2, FROM_SIX = 0x80 };
 
@@ -32,6 +33,8 @@ SpawnChoice g_spawnChoiceTableSix[] = {{ONE_OF_A_KIND, 10}, {OTHER, 10}, {-1, 0}
 static struct ActorDefinitionFlagsView plain = {.kind = KIND_PLAIN}, unique = {.kind = KIND_UNIQUE};
 static s32 model_kind = KIND_MODEL;
 static int players, spawns, offered_unique, offered_other;
+static LevelActor object = {.position1 = {1.0f, 2.0f, 3.0f}};
+static struct Dest owner;
 
 void *Scene_GetActorDefinition(void *world, s32 index) { (void)world; (void)index; return &model_kind; }
 int Scene_GetModelIdAtIndex(void *world, int index) { (void)world; (void)index; return ONE_OF_A_KIND; }
@@ -40,11 +43,13 @@ s32 Playerai_CountLocalActivePlayers(CPlayerPool *pool)
     Test_Check(pool == &g_gameSession.menu[0], "the players are those of the session");
     return players;
 }
-void *SpawnModelEffect(char *container, s32 *counter, s32 kind, CVector3 rotation, CVector3 position, intptr_t owner,
+void *SpawnModelEffect(char *container, s32 *counter, s32 kind, CVector3 rotation, CVector3 position, intptr_t world,
                        f32 lifetime)
 {
-    (void)container; (void)counter; (void)rotation; (void)position; (void)owner; (void)lifetime;
+    (void)container; (void)position; (void)world; (void)lifetime;
     Test_Check(kind == ONE_OF_A_KIND, "the fixed spawn is the one asked for");
+    Test_Check(counter == &owner.actionTimer, "the spawn counts on the behavior of its actor");
+    Test_Check(memcmp(&rotation, &object.position1, sizeof rotation) == 0, "the spawn turns as its actor");
     ++spawns;
     return nullptr;
 }
@@ -90,8 +95,6 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, LevelActor *source, LevelActor 
 static void dispatch(int kind)
 {
     static SpawnDispatchDefinition definition;
-    static SpawnDispatchObject object;
-    static SpawnDispatchOwner owner;
 
     definition.spawn.kind = kind;
     definition.spawn.flags = kind == CHOICE ? FROM_SIX : 0;

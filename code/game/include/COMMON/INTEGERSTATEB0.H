@@ -8,7 +8,7 @@ extern int g_frontendScreenInitialized;
 struct GameSession;
 #include "COMMON/GAME_SESSION.H"
 
-extern void Session_DrawSessionWithRoundTimeout(GameSession *session);
+extern void Session_DrawSessionWithRoundTimeout(struct GameSession *gameSession);
 
 
 

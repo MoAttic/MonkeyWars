@@ -69,7 +69,7 @@ extern double k_screenMessageScaleDivisorStep;
 
 
 
-extern void Gsky_FloorSurfaceNoOp(void);
+extern void Gsky_FloorSurfaceNoOp(struct GameplayCamera *camera);
 
 
 extern void Gsky_InitializeShakeChannel(void *channelStorage);

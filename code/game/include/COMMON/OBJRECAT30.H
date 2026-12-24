@@ -48,7 +48,6 @@ struct LevelActor;
 
 
 
-struct ActionFadeInput;
 struct Lookup;
 
 /* Definition fields used by breakable-actor flag setup. */

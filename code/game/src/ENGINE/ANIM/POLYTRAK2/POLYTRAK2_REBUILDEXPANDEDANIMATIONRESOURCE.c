@@ -98,7 +98,8 @@ static inline s32 motion_storage(s32 channels, s32 frames) {
 
 
 /* Rebuild the resource motion blocks, then replace the original handle. */
-void Polytrak2_RebuildExpandedAnimationResource(s32 unused, ResourceHandle **handle) {
+void Polytrak2_RebuildExpandedAnimationResource(uintptr_t unusedArgument, struct ResourceLoadRequest *loadRequest) {
+    ResourceHandle **handle = (ResourceHandle **)loadRequest;
     s32 bytes0, bytes1, bytes2, bytes3, bytes4, bytes5, bytes6;
     s32 fetchedRotationBytes, fetchedTranslationBytes;
     ResourceBlock *source;

@@ -86,7 +86,7 @@ void Statinst_InitPlacedProp(PlacedProp *prop, PlacedPropRecord *record, s32 own
         ((prop->segment) = (segments + (uintptr_t)record->segment * sizeof(Node75)));
 #line 86
     }
-    prop->key = advancePropKey() << 10;
+    prop->key = (s32)((u32)advancePropKey() << 10);
     prop->litModel = 0;
     prop->colorFrame = (u8)g_gameFrameCounter - 1;
 }

@@ -463,7 +463,7 @@ void Sky_UpdateSceneEffects(Scene *scene, GameplayCamera *host) {
 /* 8023A284_7.CPP */
 /* Sorts and draws scene translucent objects in two groups around the view depth. */
 
-extern void PpDecom_QuickSortRecords(char *, u32, u32, void *, void *);
+#include "ANIM/PPDECOM_SELECTIONSORTRANGE.H"
 
 extern void Textload_LocateTextureResource(s32 *textureResource, s32 sectionIndex);
 

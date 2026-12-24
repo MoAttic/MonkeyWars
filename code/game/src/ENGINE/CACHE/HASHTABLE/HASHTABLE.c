@@ -92,7 +92,7 @@ void HashTable_RemoveResourceByKey(s32 resourceKey) {
     CacheHashEntry *entryToClear;
 
     key = resourceKey;
-    entryToClear = ((CacheHashEntry *)(g_resourceHashBuckets)) + (((key << 5) ^ ((u32)key >> 1) ^
+    entryToClear = ((CacheHashEntry *)(g_resourceHashBuckets)) + ((((u32)key << 5) ^ ((u32)key >> 1) ^
                             ((u32)key >> 9) ^ ((u32)key >> 17)) &
                            g_resourceHashEvenIndexMask);
     previousEntry = 0;

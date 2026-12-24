@@ -130,7 +130,6 @@ s32 Scaled_SetBehaviourState(AiController *controller, s32 behaviourId) {
     AiBehaviourTable *node;
     AiBehaviourEntry *entry;
     AiBehaviourEntry *found;
-    void (*callback)(SharedPlayer *, s32);
 
     node = controller->table;
 #line 125
@@ -154,9 +153,7 @@ s32 Scaled_SetBehaviourState(AiController *controller, s32 behaviourId) {
     if (found == 0) return 0;
     ((controller->behaviour) = (found));
 #line 143
-    callback = ((void (*)(SharedPlayer *, s32))(found->enter));
-#line 144
-    if (callback != 0) callback(((SharedPlayer *)(controller->player)), 0);
+    if (found->enter != 0) found->enter(controller->player);
 #line 145
     return 1;
 }

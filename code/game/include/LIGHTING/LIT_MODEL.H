@@ -90,9 +90,6 @@ void Lighting_AnimateModel(LitModel *lit, s32 frame);
 void *Lighting_BuildLitModel(void *modelResource, void *lightResource, void *bounds, void *matrices, s32 skinned,
                              void *wanted);
 
-/** Decoder that replaces a queued model with its light, called with the owner of the model and the resource pair. */
-typedef void (*LitModelDecoder)(void *owner, s32 **resourcePair);
-
 /**
  * Returns the light of a placed model for this frame, building it when the model, the brightness or the owner is new.
  * @param serial Cache serial of the owner. It moves on when the owner shows another model.
@@ -105,6 +102,6 @@ typedef void (*LitModelDecoder)(void *owner, s32 **resourcePair);
  * @return The light, or null for a model with no vertex the game lights.
  */
 LitModel *Lighting_RequestLitModel(s32 *serial, u32 *shown, void **geometry, void *sector, s32 mode, void *owner,
-                                   LitModelDecoder decoder);
+                                   CacheDecodeCallback *decoder);
 
 #endif

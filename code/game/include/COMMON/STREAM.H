@@ -9,7 +9,8 @@ typedef struct ScalarSampleOutput ScalarSampleOutput;
 
 struct ScalarSampleOutput;
 
-extern void Polytrak2_DecodeScalarSamples(uintptr_t *stream, ScalarSampleOutput *out, s32 count);
+typedef void TrackSampleDecoder(uintptr_t *stream, f32 *samples, s32 count);
+extern void Polytrak2_DecodeScalarSamples(uintptr_t *stream, float *samples, int count);
 
 
 

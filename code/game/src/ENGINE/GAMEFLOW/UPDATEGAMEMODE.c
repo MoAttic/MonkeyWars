@@ -35,7 +35,6 @@ void SetTransitionTarget(GameSession *object, int value) {
     object->target = value;
 }
 
-typedef void (*SessionUpdateHandler)(void *);
 
 
 extern void UpdateFrameTiming(void *world);
@@ -48,7 +47,7 @@ extern s32 Cinema_IsSequenceActive(void);
 extern void Cinema_RequestSequenceFade(void);
 #include "PORT/BOOT_MODES.H"
 #include "PORT/BOOT_SEQUENCE.H"
-extern void Session_ResetMode4Effects(void);
+extern void Session_ResetMode4Effects(struct GameSession *gameSession);
 
 static int SkipBootSequence(GameSession *session) {
     if (g_gameSettings.counters.transitionActive ||
@@ -59,7 +58,7 @@ static int SkipBootSequence(GameSession *session) {
     /* The skipped intro ran the init of mode 4, the last one before the title, and that init clears the texture
        effect the data section starts with (every CI palette drawn through the monochrome recolour). The skip runs
        the same init, so the title never draws in green noise. */
-    Session_ResetMode4Effects();
+    Session_ResetMode4Effects(session);
     if (session->mode == BOOT_MODE_TRANSITION) {
         if (skip_intro && session->target == BOOT_MODE_PAK_PROBE) {
             session->target = BOOT_MODE_TITLE;
@@ -98,14 +97,14 @@ static void UpdateArenaSequence(s32 mode) {
 #line 44
 void UpdateGameMode(void *session) {
     s32 field;
-    SessionUpdateHandler fn;
+    SessionCallback *fn;
 
     if (g_sessionUpdateResetFlag != 0) {
         g_sessionUpdateResetFlag = 0;
     }
     Control_TickSnapshotCountdown();
     field = ((GameSession *)session)->mode;
-    fn = ((SessionUpdateHandler)(g_sessionCallbacks[field].update));
+    fn = g_sessionCallbacks[field].update;
 #line 54
     if (SkipBootSequence(session)) {
         fn = 0;

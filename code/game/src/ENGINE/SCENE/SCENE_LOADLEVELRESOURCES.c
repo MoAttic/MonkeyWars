@@ -181,11 +181,11 @@ extern void Effect_InitEffectPool(EffectSlotPool *world);
 extern void Hud_InitializeWorldActorPools(struct RibbonWorld *world);
 extern void Hud_StartPanelMovers(void *panel);
 
-extern void CResource_UnpackRequest();
-extern void Scene_UnpackVisibilityGeometry();
-extern void Scene_BuildCollisionGeometry();
-extern void Scene_BuildPlacedActors();
-extern void Scene_ResolveFrameItemReferences();
+extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
+extern void Scene_UnpackVisibilityGeometry(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
+extern void Scene_BuildCollisionGeometry(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
+extern void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
+extern void Scene_ResolveFrameItemReferences(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 extern unsigned char g_resourceCacheWorker[];
 extern unsigned char g_spatialSoundPoolNodes[];
 
@@ -871,7 +871,9 @@ static inline s32 Engine_TestInstanceBit(Shared_World *world, StaticObject *inst
 /* Builds a level's placed instances into one pool block of five sections: props (efficient then static records),
  * simple instances (flagged when the level's instance mask has their bit), light volumes, and a copy of the bit set.
  * Each simple instance then takes its lighting from the volumes at half its actor height. */
-void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
+void Scene_BuildPlacedInstances(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
+    Shared_World *world = (Shared_World *)argument;
+    void ***handle = (void ***)loadRequest;
     SceneLightVolume *volumeList[128];
     CVector3 position;
     Pack *bitSet;

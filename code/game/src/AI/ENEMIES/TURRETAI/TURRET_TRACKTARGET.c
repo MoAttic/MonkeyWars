@@ -220,9 +220,10 @@ void Turret_Setup(LevelActor *actor, Dest *turret) {
     turret->requestedState = 0;
 }
 
-void Turret_Advance(char *actor, Dest *state) {
+void Turret_Advance(struct LevelActor *levelActor, Dest *state) {
+    char *actor = (char *)levelActor;
     if (state->entry != 0 && ((StateEntry *)(state->entry))->update != 0) {
-        ((void (*)(void *, void *))(((StateEntry *)(state->entry))->update))(actor, state);
+        ((StateEntry *)(state->entry))->update((LevelActor *)actor, state);
     }
     if (((LevelActor *)(actor))->type == 1036) {
         state->restPitch += g_frameElapsedTime;
@@ -233,7 +234,7 @@ void Turret_Advance(char *actor, Dest *state) {
 }
 
 /** Return the nested record's field, or a fallback constant when zero. */
-int Turret_Anim_ACTIVATE(LevelActor *owner) {
+int Turret_Anim_ACTIVATE(LevelActor *owner, struct Dest *unusedBehavior) {
     int activationAnimation = (((struct MenuRules *)(owner->definition)))->locked;
 #line 244
     if (activationAnimation != 0) {
@@ -242,7 +243,7 @@ int Turret_Anim_ACTIVATE(LevelActor *owner) {
     return 12100;
 }
 
-void Turret_Code_ACTIVATE(void *a, struct Dest *b) {
+void Turret_Code_ACTIVATE(struct LevelActor *a, struct Dest *b) {
     if (b->busy != 0) {
         Actor_RequestActorState(a, b, 62);
     }

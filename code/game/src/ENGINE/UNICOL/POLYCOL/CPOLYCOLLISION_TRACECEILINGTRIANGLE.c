@@ -27,13 +27,17 @@ extern void Graphu64_MultiplyAffineMatrices(void *, void *, void *);
 extern void CPlane_BuildTriangleNormal(SurfaceHit *query);
 
 /** Swap two pairs of words. */
-void CPolyCollision_SwapHits(Hit8 *leftHit, Hit8 *rightHit) {
+void CPolyCollision_SwapHits(void *left, void *right) {
+    Hit8 *leftHit = (Hit8 *)left;
+    Hit8 *rightHit = (Hit8 *)right;
     Hit8 temporary = *leftHit;
     *leftHit = *rightHit;
     *rightHit = temporary;
 }
 
-s32 CPolyCollision_CompareHitFractions(Hit8 *a, Hit8 *b) {
+s32 CPolyCollision_CompareHitFractions(void *left, void *right) {
+    Hit8 *a = (Hit8 *)left;
+    Hit8 *b = (Hit8 *)right;
     s32 order;
     order = 1;
     if ((a->t) < (b->t)) {

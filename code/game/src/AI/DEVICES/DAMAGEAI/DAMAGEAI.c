@@ -9,8 +9,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "COMMON/FUNCPTR.H"
-#include "COMMON/SHARED_VOIDCALLBACK.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/OBJRECAT30.H"
 
@@ -91,20 +89,16 @@ extern s32 Rumble_TestActorStateBit(void *, void *);
 
 
 /** Initialize the dest record's vtable-like fields from source's flag byte. */
-void DamageAI_InitializeDispatch(LevelActor *source, void *dest) {
-    ((((SpawnDispatchOwner *)dest)->callbacks) = (&g_damageDispatchTable));
-#line 221
-    ((((SpawnDispatchOwner *)dest)->update) = (&DamageAI_InvokeOwnerCallback));
-#line 222
-    ((((SpawnDispatchOwner *)dest)->draw) = (&Device_DrawSpawnedModel));
-#line 223
-    ((((SpawnDispatchOwner *)dest)->hit) = (&DamageAI_ApplyHitEuropeanExtended));
-#line 224
-    ((SpawnDispatchOwner *)dest)->spawn = 0;
-    ((SpawnDispatchOwner *)dest)->remaining = source->renderPass;
+void DamageAI_InitializeDispatch(LevelActor *source, Dest *dest) {
+    dest->table = &g_damageDispatchTable;
+    dest->enter = DamageAI_InvokeOwnerCallback;
+    dest->draw = Device_DrawSpawnedModel;
+    dest->hit = DamageAI_ApplyHitEuropeanExtended;
+    dest->actionTimer = 0;
+    dest->actionDuration = source->renderPass;
 }
 
-void DamageAI_RequestCurrentActorState(LevelActor *actor, void *requestContext) {
+void DamageAI_RequestCurrentActorState(LevelActor *actor, struct Dest *requestContext) {
     if (Rumble_TestActorStateBit(&g_world, actor) == 1) {
         Actor_RequestActorState(actor, requestContext, 1);
     } else {
@@ -113,18 +107,17 @@ void DamageAI_RequestCurrentActorState(LevelActor *actor, void *requestContext) 
     }
 }
 
-void DamageAI_InvokeOwnerCallback(void *callbackContext, Dest *callbackOwner) {
+void DamageAI_InvokeOwnerCallback(struct LevelActor *callbackContext, Dest *callbackOwner) {
     StateEntry *obj = ((StateEntry *)(callbackOwner->entry));
     if (obj != 0) {
-        FuncPtr fn = ((FuncPtr)(obj->update));
-        if (fn != 0) {
-            ((void (*)(void *, Dest *))fn)(callbackContext, callbackOwner);
+        if (obj->update != 0) {
+            obj->update(callbackContext, callbackOwner);
         }
     }
 }
 
 /** Return the nested record's field, or a fallback constant when zero. */
-int DamageAI_GetActivationSound(void *owner) {
+int DamageAI_GetActivationSound(struct LevelActor *owner, struct Dest *unusedBehavior) {
     int activationSound = (((Hold5324 *)(((LevelActor *)owner)->definition)))->r.sound;
 #line 250
     if (activationSound != 0) {
@@ -133,12 +126,12 @@ int DamageAI_GetActivationSound(void *owner) {
     return 21300;
 }
 
-int DamageAI_GetActivationMode(void *actor) {
+int DamageAI_GetActivationMode(struct LevelActor *actor, struct Dest *unusedBehavior) {
     return ((Hold54E0 *)(((LevelActor *)actor)->definition))->r.activationMode;
 #line 258
 }
 
-void DamageAI_ActivateActor(LevelActor *actor, s32 *activationContext) {
+void DamageAI_ActivateActor(LevelActor *actor, Dest *activationContext) {
     s32 mode;
     Rec5324 *rec;
     Shared_World *pFlag;
@@ -148,7 +141,7 @@ void DamageAI_ActivateActor(LevelActor *actor, s32 *activationContext) {
     pFlag = &g_world;
     Rumble_SetActorStateBit(pFlag, actor, 1);
     Link_DispatchActorLinks(actor, 0x40000, actor);
-    if (activationContext[1] == 0) {
+    if (activationContext->health == 0) {
         actor->flags = actor->flags & 0xFFFEFFFF;
     }
     if (rec->activationMode == 0) {
@@ -192,7 +185,7 @@ void DamageAI_ClearCollisionFlagsOnHit(LevelActor *breakableHitContext, struct D
 }
 
 /** Return the word at offset 0x40 through the pointer stored at offset 0x18. */
-int DamageAI_GetDefinitionValue(void *object) {
+int DamageAI_GetDefinitionValue(struct LevelActor *object, struct Dest *unusedBehavior) {
     return (((struct Access_s32_40 *)(((LevelActor *) object)->definition)))->field;
 #line 312
 }

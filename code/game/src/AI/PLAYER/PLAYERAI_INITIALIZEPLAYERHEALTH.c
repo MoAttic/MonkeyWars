@@ -38,9 +38,11 @@ extern void Gsky_StartEmitter(char *, f32, f32, f32, f32, s32, CVector3);
     Gsky_StartEmitter(obj, ax, ay, az, scale, value, *(CVector3 *)&(pos))
 #line 36
 extern void Barrel_FillDamagePacket(Slot *, SharedPlayer *, s32, f32, s32, void *);
-extern void Playerai_ApplyDamagePacket(SharedPlayer *, char *, Slot *);
+extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
+                                       struct Dest *behavior,
+                                       struct CDamageInfo_t *damageInfo);
 
-void Playerai_UpdateHazardDamage(SharedPlayer *player) {
+void Playerai_UpdateHazardDamage(SharedPlayer *player, struct LevelActor *unusedBodyActor) {
     Slot hit;
     GameplayCamera *view;
     SharedPlayer *owner;
@@ -104,7 +106,7 @@ extern f32 Graphu64_GetHorizontalAngle(CVector3 *);
 
 
 
-void Playerai_UpdateTargetFacing(void *player, void *body) {
+void Playerai_UpdateTargetFacing(struct SharedPlayer *player, struct LevelActor *body) {
     CQuatern aimRotation;
     Shared_Quad aimWords;
     CVector3 toTarget;

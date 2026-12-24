@@ -26,8 +26,9 @@ extern void Nav_SteerAlongRoute(AiController *bot);
 extern void Nav_RunBehaviorHandler(AiController *bot);
 extern void Nav_UpdatePlayerSteering(AiController *bot);
 
-void Nav_UpdatePatrolRoute(LevelActor *actor)
+void Nav_UpdatePatrolRoute(struct SharedPlayer *sharedPlayer)
 {
+    LevelActor *actor = (LevelActor *)sharedPlayer;
     AiController *bot = ((AiController *)(((SharedPlayer *)(actor->behavior.animation))->aiController));
 #line 44
     CNavData *nodes = &g_navigationGraph;
@@ -75,7 +76,7 @@ void Nav_UpdatePatrolRoute(LevelActor *actor)
 
 
 /* Reset the two bot state words reached through the actor and player records. */
-void Nav_ResetPatrolRouteSelection(void *object) {
+void Nav_ResetPatrolRouteSelection(struct SharedPlayer *object) {
     LevelActor *actor = object;
     AiController *bot = ((AiController *)(((SharedPlayer *)(actor->behavior.animation))->aiController));
 #line 92

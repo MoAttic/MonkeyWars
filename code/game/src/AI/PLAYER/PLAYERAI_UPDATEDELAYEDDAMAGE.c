@@ -5,7 +5,9 @@
 #include "TYPES.H"
 
 extern void Barrel_FillDamagePacket(void *packet, void *damageSource, s32 damage, f32 radius, s32 damageFlags, void *shield);
-extern void Playerai_ApplyDamagePacket(void *attacker, void *damageState, void *packet);
+extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
+                                       struct Dest *behavior,
+                                       struct CDamageInfo_t *damageInfo);
 extern float g_frameElapsedTime;
 
 

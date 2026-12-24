@@ -59,8 +59,6 @@ struct BlendPartBlockView {
 };
 
 
-struct TypeEntry;
-typedef struct TypeEntry TypeEntry;
 
 
 
@@ -75,13 +73,6 @@ typedef struct SineTable SineTable;
 extern float g_actorBlendedViewEffectScale;
 
 
-struct TypeEntry;
-struct TypeEntry {
-    void *data;
-#line 158
-    void *callback;
-#line 159
-};
 
 struct LevelPlacedActorRecord;
 
@@ -96,7 +87,6 @@ typedef struct BlendPartBlockView BlendPartBlockView;
 extern float g_actorGroundRotationUnitW;
 
 
-typedef void (*ActorBoneBoundsCallback)(void *, void *);
 extern void Graphu64_TransformBoundingBox(f32 m[4][4], ModelBoundingBox *box, ModelBoundingBox *out);
 
 extern void Gobjinst_AdvanceActorRootMotion(void *);

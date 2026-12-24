@@ -20,19 +20,19 @@ s32 Animpool_ReleaseSceneEffect(void *);
 
 extern s32 Rumble_TestActorStateBit(void *, void *);
 
-void Turret_Code_IDLE(void *actor, void *state) {
+void Turret_Code_IDLE(struct LevelActor *actor, struct Dest *state) {
     if (Turret_TrackTarget(actor, state) != 0) {
         Actor_RequestActorState(actor, state, 63);
     }
 }
 
-void Turret_Code_FIRE(void *actor, void *state) {
+void Turret_Code_FIRE(struct LevelActor *actor, struct Dest *state) {
     if (Turret_TrackTarget(actor, state) == 0) {
         Actor_RequestActorState(actor, state, 62);
     }
 }
 
-void Turret_Setup_DEATH(void *actor, void *state) {
+void Turret_Setup_DEATH(struct LevelActor *actor, struct Dest *state) {
     LevelActor *actorView = actor;
     Dest *stateView = state;
     ActorMotionDefinition *motion;
@@ -60,7 +60,9 @@ void Turret_Code_DEATH(LevelActor *actor, Dest *state) {
     }
 }
 
-void Turret_LinkEffect_MakeVisible(LevelActor *actor) {
+void Turret_LinkEffect_MakeVisible(LevelActor *actor,
+                                   struct Dest *unusedBehavior,
+                                   struct Trigger *unusedTriggerRecord) {
     if (Rumble_TestActorStateBit(&g_world, actor) == 0) {
         actor->flags |= 0x2100;
     }

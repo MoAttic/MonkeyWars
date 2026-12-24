@@ -10,7 +10,7 @@ struct CacheResourceNode;
 extern void Cache_MarkResourceInUse(s32 heap, struct CacheResourceNode *resource);
 
 #include "LIGHTING/LIT_MODEL.H"
-extern void GameObject_BuildLitActorResource(void *levelActor, s32 **resourcePair);
+extern void GameObject_BuildLitActorResource(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 
 
@@ -31,7 +31,10 @@ static inline void spawn(LevelActor *actor) {
                   actor->position1, actor->rotation, position, 0, -1, 0);
 }
 
-void Gobjinst_DrawTeamMaskedModel(LevelActor *actor, void *unusedShadowContext, Lookup *params) {
+void Gobjinst_DrawTeamMaskedModel(LevelActor *actor,
+                                  struct Dest *unusedShadowContext,
+                                  struct ActorRenderSettings *settings) {
+    Lookup *params = (Lookup *)settings;
     struct Shared_Particle *effect;
     f32 scale;
     s32 *node;

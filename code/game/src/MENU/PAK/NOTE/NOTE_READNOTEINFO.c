@@ -107,7 +107,7 @@ static inline s32 Note_ReadFileIntoBuffer(s32 ch, s32 file_no, void *dst, s32 si
     }
     handle = Cache_AllocateResource(0, blocks, 35, g_pakReadScratchNoteName);
     buf = ((void *)(*(void **)handle));
-    ((void (*)(s32))Control_AcquireControllerLock)(1);
+    (void)Control_AcquireControllerLock(1);
     Control_ReadControllerStates();
     result = g_controllerPakChannelStatuses[ch];
     g_controllerPakFrontendState = 2;
@@ -160,7 +160,7 @@ s32 Note_DeleteNote(s32 ch, s32 index) {
     if (g_controllerPakChannelStates[ch] != 3) {
         return -2;
     }
-    ((void (*)(s32))Control_AcquireControllerLock)(1);
+    (void)Control_AcquireControllerLock(1);
     Control_ReadControllerStates();
     result = g_controllerPakChannelStatuses[ch];
     g_controllerPakFrontendState = 2;

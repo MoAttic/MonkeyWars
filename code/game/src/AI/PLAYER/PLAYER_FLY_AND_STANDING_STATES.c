@@ -53,7 +53,7 @@ static inline s32 try_jump(SharedPlayer *player, LevelActor *body) {
     return 0;
 }
 
-void Player_UpdateFlyMode(void *player, void *bodyActor) {
+void Player_UpdateFlyMode(struct SharedPlayer *player, struct LevelActor *bodyActor) {
     LevelActor *body = bodyActor;
     CVector3 direction;
     f32 held;

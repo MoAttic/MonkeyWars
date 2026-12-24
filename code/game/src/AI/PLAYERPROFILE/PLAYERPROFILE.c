@@ -423,7 +423,8 @@ s32 Player_TestAchievementFlag7(Profile *record, s32 index) {
     return Defs_TestBit(&record->achievementFlags[7], index);
 }
 
-void Player_BuildWeaponHandTransform(char *weaponActor) {
+void Player_BuildWeaponHandTransform(struct LevelActor *levelActor, struct Dest *unusedBehavior) {
+    char *weaponActor = (char *)levelActor;
     CVector3 position;
     Matrix worldMatrix;
     CVector3 scaledOffset;

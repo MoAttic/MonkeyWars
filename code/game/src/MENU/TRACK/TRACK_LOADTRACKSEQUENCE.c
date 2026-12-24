@@ -50,7 +50,8 @@ static inline void setTimes(f32 *a,f32 *b,f32 *c,f32 *t) {
     *c=*t;
 }
 
-static void track_build_resource_splines(s32 unused, struct CacheResourceBlockView **handle) {
+static void track_build_resource_splines(uintptr_t unusedArgument, struct ResourceLoadRequest *loadRequest) {
+    struct CacheResourceBlockView **handle = (struct CacheResourceBlockView **)loadRequest;
     struct CacheResourceBlockView *output;
     void *source, *a, *b, *c, *part, *extra;
     Pack *pack, *dest;

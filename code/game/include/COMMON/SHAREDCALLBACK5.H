@@ -58,7 +58,7 @@ extern f32 g_targetPitchUpAngle;
 
 
 #include "COMMON/AIPROFILE.H"
-typedef struct AiBehaviourEntry { s32 id; void *enter; void *update;
+typedef struct AiBehaviourEntry { s32 id; PlayerBehaviorCallback *enter; PlayerBehaviorCallback *update;
     f32 speed;
     s32 mode;
     s32 reserved1C;

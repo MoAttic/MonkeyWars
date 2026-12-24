@@ -21,7 +21,7 @@ extern void Cache_ReleaseResource(void *, void *);
 /* Loads the preview resource into the sound buffer when idle. */
 
 
-extern void CResource_UnpackRequest();
+extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 extern char g_gamePersistentData[];
 extern char g_sceneCollisionStorage[];

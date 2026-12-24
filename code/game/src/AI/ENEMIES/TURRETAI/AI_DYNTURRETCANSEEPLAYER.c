@@ -15,7 +15,9 @@
 
 extern s32 Rumble_TestActorStateBit(void *worldState, void *actorPointer);
 
-extern void Turret_LinkEffect_MakeVisible(void *turretActor);
+extern void Turret_LinkEffect_MakeVisible(struct LevelActor *levelActor,
+                                          struct Dest *behavior,
+                                          struct Trigger *triggerRecord);
 
 extern void RollMatrix(void *matrixStorage, f32 rollAngle);
 
@@ -42,15 +44,15 @@ extern f32 Gobjinst_GetActorHeight(SharedPlayer *);
 
 extern s32 CCollision_SweepPoint(SharedPlayer *, CVector3, CVector3, char *);
 
-void Turret_LinkEffect_Activate(void *actor, struct Dest *state, s32 unusedArg) {
+void Turret_LinkEffect_Activate(LevelActor *actor, struct Dest *state, struct Trigger *unusedArg) {
     if ((Rumble_TestActorStateBit(&g_world, actor) == 0) &&
         (state->state == 0)) {
-        Turret_LinkEffect_MakeVisible(actor);
+        Turret_LinkEffect_MakeVisible(actor, state, unusedArg);
         Actor_RequestActorState(actor, state, 1);
     }
 }
 
-void Turret_SpecialEffects(void *actor, Shared_PoseContext *event) {
+void Turret_SpecialEffects(float (*actor)[4], Shared_PoseContext *event) {
     LevelActor *eventOwner;
     CTurretIntelligence *turretInfo;
     struct NavigationTrack *track;
@@ -68,7 +70,7 @@ void Turret_SpecialEffects(void *actor, Shared_PoseContext *event) {
     }
 }
 
-void Turret_DecreaseHealth(void *actor, Dest *state, CDamageInfo *damage) {
+void Turret_DecreaseHealth(struct LevelActor *actor, Dest *state, CDamageInfo *damage) {
     s32 health;
 
     health = state->health - damage->m_Hits;

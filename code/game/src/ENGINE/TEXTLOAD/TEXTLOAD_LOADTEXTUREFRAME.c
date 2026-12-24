@@ -20,7 +20,9 @@ typedef struct {
 } Resource;
 
 /* Recolours the RGBA5551 frames of a resource by the global or per-resource colour mode, then rebuilds it as a three-part block holding the header, one selected entry of list 1 and one of list 2. */
-void Textload_PrepareTextureVariation(s32 textureResource, Resource *handle) {
+void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
+    s32 textureResource = (s32)argument;
+    Resource *handle = (Resource *)loadRequest;
     u32 size;
     s32 rem1;
     s32 rem2;

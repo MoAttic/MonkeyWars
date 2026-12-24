@@ -58,5 +58,5 @@ void Player_StartPlayerAnimation(SharedPlayer *animatedPlayer, s32 animationStat
         animatedPlayer->actor.renderPass = (((Shared_PlayerSettingsRecord *)(animatedPlayer->record)))->variant;
 #line 55
     }
-    ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, animatedPlayer, modelResource, animatedPlayer->animationId);
+    Scene_ChangeInstanceModel(&g_world, animatedPlayer, modelResource, animatedPlayer->animationId);
 }

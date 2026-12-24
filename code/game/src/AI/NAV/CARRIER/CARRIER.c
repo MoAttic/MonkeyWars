@@ -8,7 +8,8 @@
 #include "AI/NAV/CARRIER.H"
 #include "COMMON/GAME_SESSION.H"
 
-void Nav_InitCarrierRoute(LevelActor *actor) {
+void Nav_InitCarrierRoute(struct SharedPlayer *sharedPlayer) {
+    LevelActor *actor = (LevelActor *)sharedPlayer;
     AiController *controller;
     controller = ((SharedPlayer *)(actor->behavior.animation))->aiController;
 #line 13
@@ -28,7 +29,8 @@ extern void Nav_UpdateTargetSteering(s32 *);
 
 
 
-void Nav_FollowMarkerCarrierRoute(LevelActor *actor) {
+void Nav_FollowMarkerCarrierRoute(struct SharedPlayer *sharedPlayer) {
+    LevelActor *actor = (LevelActor *)sharedPlayer;
     AiController *controller;
     void *v0;
 

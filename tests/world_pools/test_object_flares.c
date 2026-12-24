@@ -2,6 +2,7 @@
 /* Gsky_DrawObjectFlares walks the particle draw list of the world: it draws a flare for each particle this view sees whose
  * effect carries the flag, as bright as the particle is opaque. The real unit runs, its draws are recorded here. */
 #include "COMMON/DESCRIPTORRECAT29.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/LENS_FLARE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
@@ -10,7 +11,7 @@
 
 #include <string.h>
 
-extern void Gsky_DrawObjectFlares(struct ClipView *view);
+extern void Gsky_DrawObjectFlares(GameplayCamera *view);
 
 enum { VIEW = 1, SEEN = 8 << VIEW, SEEN_BY_OTHER = 8, SPRITES = 7, PARTICLES = 5 };
 
@@ -21,7 +22,7 @@ const FlareRadii k_lensFlareRadii = {{32, 32, 32, 32, 32, 32, 32}};
 const FlareAlphas k_lensFlareAlphas = {{100, 100, 100, 100, 100, 100, 100}};
 const FlareColors k_lensFlareColors;
 
-static struct ClipView view;
+static GameplayCamera view;
 static struct EffectEntry flaring = {.flags = PARTICLE_EFFECT_OPACITY_SIZE}, dull;
 static Shared_Particle particles[PARTICLES];
 static const void *projected[PARTICLES];

@@ -172,7 +172,7 @@ extern void Scene_SwapDistanceSortEntries();
 extern s32 Scene_CompareDistanceDescending();
 typedef struct SortEntry { void * object; f32 distance; } SortEntry;
 extern void Gsky_GetObjectPositionAt260(void *, void *);
-extern void PpDecom_QuickSortRecords(void *, s32, s32, void *, void *);
+#include "ANIM/PPDECOM_SELECTIONSORTRANGE.H"
 extern void Statinst_DrawForGameMode(void *);
 extern void Simple_DrawCachedModel(void *);
 extern void Gobjinst_DrawVisibleCachedActor(void *, void *);

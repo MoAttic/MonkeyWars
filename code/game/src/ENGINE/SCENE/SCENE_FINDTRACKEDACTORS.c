@@ -38,7 +38,7 @@ extern void Scene_ReleaseCachedLevelData(Shared_World *world);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 
 
-extern void CResource_UnpackRequest();
+extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 
 extern void Cache_UnlockResource(void *cacheContext, void *resource);

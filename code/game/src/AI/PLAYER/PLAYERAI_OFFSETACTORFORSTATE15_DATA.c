@@ -36,7 +36,7 @@ s32 CCinema_RequestTrackWithCallbacks(s32, void *, s32 *);
 
 
 
-void Playerai_BeginRoundEndWait(SharedPlayer *widget) {
+void Playerai_BeginRoundEndWait(SharedPlayer *widget, struct LevelActor *unusedBodyActor) {
     s32 clearedActorFlags;
 
     widget->roundEndWait = 0;
@@ -59,7 +59,7 @@ void Playerai_BeginRoundEndWait(SharedPlayer *widget) {
     }
 }
 
-void Playerai_UpdateRoundEndWait(SharedPlayer *player) {
+void Playerai_UpdateRoundEndWait(SharedPlayer *player, struct LevelActor *unusedBodyActor) {
     f32 wait;
     f32 waitLimit;
     CGameStatus *mode;
@@ -94,21 +94,21 @@ void Playerai_UpdateRoundEndWait(SharedPlayer *player) {
     }
 }
 
-void Playerai_NoopRoundEndWaitFirst_de(void) {
+void Playerai_NoopRoundEndWaitFirst_de(struct SharedPlayer *unusedSharedPlayer, struct LevelActor *unusedBodyActor) {
 }
 
-void Playerai_NoopRoundEndWaitSecond_de(void) {
+void Playerai_NoopRoundEndWaitSecond_de(struct SharedPlayer *unusedSharedPlayer, struct LevelActor *unusedBodyActor) {
 }
 
-void Playerai_UpdateRoundEndViewAngles(void *player, void *body) {
+void Playerai_UpdateRoundEndViewAngles(struct SharedPlayer *player, struct LevelActor *body) {
     Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
 }
 
 /** Perform no operation. */
-void Playerai_NoopRoundEndViewAngles_de(void) {
+void Playerai_NoopRoundEndViewAngles_de(struct SharedPlayer *unusedSharedPlayer, struct LevelActor *unusedBodyActor) {
 }
 
-void Playerai_UpdateShortSequenceWait(void *player) {
+void Playerai_UpdateShortSequenceWait(struct SharedPlayer *player, struct LevelActor *unusedBodyActor) {
     SharedPlayer *actor = player;
     if (actor->sequenceBusy == 0) {
         if ((actor->stateTimer & 0x8000) == 0) {
@@ -120,18 +120,20 @@ void Playerai_UpdateShortSequenceWait(void *player) {
     }
 }
 
-void Playerai_NoopShortSequenceWaitFirst_de(void) {
+void Playerai_NoopShortSequenceWaitFirst_de(struct SharedPlayer *unusedSharedPlayer,
+                                            struct LevelActor *unusedBodyActor) {
 }
 
-void Playerai_NoopShortSequenceWaitSecond_de(void) {
+void Playerai_NoopShortSequenceWaitSecond_de(struct SharedPlayer *unusedSharedPlayer,
+                                             struct LevelActor *unusedBodyActor) {
 }
 
 /** Set bit 0x20 in the word at object offset 0x122C. */
-void Playerai_SetRunEndFlag(struct SharedPlayer *player) {
+void Playerai_SetRunEndFlag(struct SharedPlayer *player, struct LevelActor *unusedBodyActor) {
     player->fxFlags |= 0x20;
 }
 
-void Playerai_UpdateRunEndTransition(void *runEndPlayer)
+void Playerai_UpdateRunEndTransition(struct SharedPlayer *runEndPlayer, struct LevelActor *unusedBodyActor)
 {
   f32 elapsedTime;
   elapsedTime = ((SharedPlayer *)(runEndPlayer))->stateTime;
@@ -154,7 +156,7 @@ void Playerai_UpdateRunEndTransition(void *runEndPlayer)
 #line 149
 }
 
-void Playerai_RequestTrackFifty(void *requestValue) {
+void Playerai_RequestTrackFifty(struct SharedPlayer *requestValue, struct LevelActor *unusedBodyActor) {
     g_playerTrackFiftyRequest = requestValue;
     CCinema_RequestTrackWithCallbacks(80, 0, &Playerai_UpdateStoredRunEndPlayer);
 }
@@ -175,4 +177,4 @@ void Playerai_UpdateSequenceWait(void *player) {
     }
 }
 
-void Playerai_StartSequenceTen(void *a, void *b) { Playerai_TryStartPlayerSequence(a, b, 10); }
+void Playerai_StartSequenceTen(struct SharedPlayer *a, struct LevelActor *b) { Playerai_TryStartPlayerSequence(a, b, 10); }

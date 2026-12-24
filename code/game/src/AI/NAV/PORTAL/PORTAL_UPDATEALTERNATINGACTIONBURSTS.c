@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WORLD.H"
@@ -86,10 +87,10 @@ void Portal_DispatchActorBehavior(void *controller)
         }
     }
 case_0:
-        Portal_UpdateTimedActionBurst(state, (char *)&g_actorBehaviorActionConfigs[type] + mode * ((char *)&((AiConfig *)0)->alternateDelayBase - (char *)0));
+        Portal_UpdateTimedActionBurst(state, (char *)&g_actorBehaviorActionConfigs[type] + mode * (s32)offsetof(AiConfig, alternateDelayBase));
         goto dispatched;
 case_1:
-        Portal_UpdateHeldActionBurst(state, (char *)&g_actorBehaviorActionConfigs[type] + mode * ((char *)&((AiConfig *)0)->alternateDelayBase - (char *)0));
+        Portal_UpdateHeldActionBurst(state, (char *)&g_actorBehaviorActionConfigs[type] + mode * (s32)offsetof(AiConfig, alternateDelayBase));
         goto dispatched;
 case_2:
         ((AiController *)state)->actionFlagFrames = 1;

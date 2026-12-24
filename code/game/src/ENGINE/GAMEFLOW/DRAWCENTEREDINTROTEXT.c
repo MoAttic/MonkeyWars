@@ -11,6 +11,6 @@
 #else
 #define LINES_TEXT ((char *)(g_introTextLines))
 #endif
-void Session_DrawCenteredIntroText(void *state) {
+void Session_DrawCenteredIntroText(struct GameSession *state) {
     DrawTextLines(state, 1, LINES_TEXT, g_hudReferenceViewportWidth / 2, 5, 10, 0.75f, 1.0f);
 }

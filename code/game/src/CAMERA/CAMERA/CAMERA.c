@@ -985,8 +985,7 @@ typedef struct Lights CameraFrameLights;
 
 
 
-typedef struct Shared_CameraModeCallback CameraModeCallbackEntry;
-extern CameraModeCallbackEntry g_cameraModeCallbacks[];
+extern CameraModeCallback *g_cameraModeCallbacks[];
 
 
 /* unable to generate initializer: unknown type; const */
@@ -1006,7 +1005,7 @@ void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
     f32 horizontalFlipMatrix[16];
     f32 matrix[16];
     f32 hudProjectionMatrix[16];
-    s32 (*modeCallback)(s8 *);
+    CameraModeCallback *modeCallback;
     f32 farPlaneDistance;
     f32 projectionOrFloorScale;
     f32 baseHorizontalSlope;
@@ -1063,7 +1062,7 @@ actor_found:
     Camera_BlendEnvironmentColors(camera);
     camera->dirty = 1;
     if (Cinema_IsSequenceInWindow() == 0) {
-        modeCallback = ((s32 (*)(s8 *))(g_cameraModeCallbacks[camera->mode].fn));
+        modeCallback = g_cameraModeCallbacks[camera->mode];
 #line 840
         if (modeCallback != 0) {
             modeCallback(camera);
@@ -1497,7 +1496,7 @@ extern void Scene_DrawWorldParticles(char *, char *);
 #include "PORT/PARTICLE_PASS.H"
 extern void Scene_DrawWorldParticlesPass(char *, char *, ParticlePass);
 extern void Fx_DrawLinkedGeometry(void *, char *);
-extern void Gsky_DrawObjectFlares(char *);
+extern void Gsky_DrawObjectFlares(GameplayCamera *view);
 extern void Playerai_DrawViewPlayer(void *, char *);
 
 
@@ -1536,11 +1535,11 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
     }
     Scene_DrawWorldParticlesPass(world, view, worldPass);
     Fx_DrawLinkedGeometry(&g_actorParticleScene, view);
-    Gsky_DrawObjectFlares(view);
+    Gsky_DrawObjectFlares((GameplayCamera *)view);
     if (Cinema_IsSequenceInWindow() == 0 && IsModeThirteen() != 0) {
         const GameplayCamera *camera = (const GameplayCamera *)view;
         CameraWeaponProjection *weaponProjection = Camera_GetWeaponProjection(camera);
-        static char weaponRecord[64];
+        static _Alignas(u32) char weaponRecord[64]; /* a fixed matrix, written as words */
         const int player = camera_owner_port(find_owner((GameplayCamera *)view));
         bool weaponActive = false;
         if (weaponProjection != 0 && weaponProjection->camera == camera) {

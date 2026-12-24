@@ -223,7 +223,7 @@ void Track_RequestTrackByName(char *name) {
 #line 209
         n = *((s32 *)(g_world.trackBundle)) - 1;
         for (; i < n; i++) {
-            if (((s32 (*)(char *, char *))CompareByteStrings)(name, entries[i].name) == 0) {
+            if (CompareByteStrings((u8 *)name, (u8 *)entries[i].name) == 0) {
                 ((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0 = entries[i].id8;
                 id = entries[i].id0;
                 ((Shared_MenuContext *)(g_cinemaSequenceState))->resourceDC = i;

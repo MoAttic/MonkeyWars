@@ -199,7 +199,8 @@ int Weapon_CheckSinglePlayerFirePermission(SharedPlayer *player) {
 /* 80231F5C_7.CPP */
 extern void Playerai_StartSecondaryAttachedSound(SharedPlayer *actor, s32 soundId);
 
-void Weapon_InitializeChargeForWeaponFive(SharedPlayer *actorView, struct Dest *fireState) {
+void Weapon_InitializeChargeForWeaponFive(struct LevelActor *levelActor, struct Dest *fireState) {
+    SharedPlayer *actorView = (SharedPlayer *)levelActor;
     SharedPlayer *weaponOwner;
     s16 idx;
 
@@ -216,7 +217,10 @@ void Weapon_InitializeChargeForWeaponFive(SharedPlayer *actorView, struct Dest *
 extern s32 Menu_CountLiveNodes(void *head);
 extern short Playerai_GetWeaponAmmo(void *actor, int weaponId);
 
-void Weapon_DrawWeaponLookupModel(void *actorStorage, Dest *weaponState, Lookup *lookup) {
+void Weapon_DrawWeaponLookupModel(struct LevelActor *actorStorage,
+                                  Dest *weaponState,
+                                  struct ActorRenderSettings *settings) {
+    Lookup *lookup = (Lookup *)settings;
     void *actor;
     void *resource;
     s32 result;
@@ -263,7 +267,7 @@ extern void Weapon_ApplySwitchAndRequestIdle(void *actor, void *fireState);
 #else
 #endif
 
-void Weapon_InitializeFireStateCallbacks(void *actor, void *fireState) {
+void Weapon_InitializeFireStateCallbacks(struct LevelActor *actor, struct Dest *fireState) {
     f32 k = g_weaponFireInitialValue;
 
     ((((Dest *)fireState)->table) = (&g_weaponFireStateCallbackTable));
@@ -368,12 +372,13 @@ s32 Weapon_IsTriggerReleasedOrBlocked(LevelActor *actor, void *unusedFireState, 
     return 1;
 }
 
-void Weapon_ReleaseLinkedActorHandles(void *weaponActor) {
+void Weapon_ReleaseLinkedActorHandles(struct LevelActor *weaponActor, struct Dest *unusedBehavior) {
     Player_ReleaseObjectHandles(((void *)((((LevelActor *)(weaponActor))->behavior.animation))));
 #line 352
 }
 
-void Weapon_InitializeChargeForWeaponEight(SharedPlayer *actorView, struct Dest *fireState) {
+void Weapon_InitializeChargeForWeaponEight(struct LevelActor *levelActor, struct Dest *fireState) {
+    SharedPlayer *actorView = (SharedPlayer *)levelActor;
     void *weaponOwner;
     s16 idx;
 
@@ -386,7 +391,7 @@ void Weapon_InitializeChargeForWeaponEight(SharedPlayer *actorView, struct Dest 
     }
 }
 
-void Weapon_UpdateTriggerReleaseState(void *actor, void *attack) {
+void Weapon_UpdateTriggerReleaseState(struct LevelActor *actor, struct Dest *attack) {
     SharedPlayer *state;
 
     state = ((SharedPlayer *)(((LevelActor *)actor)->behavior.animation));
@@ -428,7 +433,7 @@ void Weapon_UpdateTriggerReleaseState(void *actor, void *attack) {
 extern int Weaponai_FindNextUsableWeapon(void *player);
 
 
-void Weapon_ReleaseHandlesAndExitState39(void *weaponActor) {
+void Weapon_ReleaseHandlesAndExitState39(struct LevelActor *weaponActor, struct Dest *unusedBehavior) {
     void *weaponOwner = ((LevelActor *)weaponActor)->behavior.animation;
     Player_ReleaseObjectHandles(weaponOwner);
 #line 411
@@ -438,7 +443,7 @@ void Weapon_ReleaseHandlesAndExitState39(void *weaponActor) {
     }
 }
 
-void Weapon_PlayStartupCue9E2(void *weaponActor) {
+void Weapon_PlayStartupCue9E2(struct LevelActor *weaponActor, struct Dest *unusedBehavior) {
     void *weaponOwner;
     weaponOwner = ((void *)((((LevelActor *)(weaponActor))->behavior.animation)));
 #line 419
@@ -447,7 +452,7 @@ void Weapon_PlayStartupCue9E2(void *weaponActor) {
     }
 }
 
-void Weapon_AdvanceSpinAndTriggerMode(void *actor, void *attack) {
+void Weapon_AdvanceSpinAndTriggerMode(struct LevelActor *actor, struct Dest *attack) {
     f32 spinStep;
     f32 feedbackSpinStep;
     SharedPlayer *value;
@@ -484,20 +489,20 @@ void Weapon_AdvanceSpinAndTriggerMode(void *actor, void *attack) {
     }
 }
 
-void Weapon_ApplyScaledSideYaw(void *obj, Event *event) {
-    float v = event->source->behavior.pitch * g_weaponSideYawSpeedScale;
+void Weapon_ApplyScaledSideYaw(float (*obj)[4], Shared_PoseContext *event) {
+    float v = ((LevelActor *)event->actor)->behavior.pitch * g_weaponSideYawSpeedScale;
 #line 458
 
     if (use_hd_weapon_models(g_gameSession.players->active.count)) {
-        if (event->side == 2) {
+        if (event->index == 2) {
             YawMatrixLocal(obj, -v);
         }
-    } else if (event->side == 0) {
+    } else if (event->index == 0) {
         YawMatrixLocal(obj, -v);
     }
 }
 
-void Weapon_UpdateNormalFireAction(void *actor, struct Dest *attack) {
+void Weapon_UpdateNormalFireAction(struct LevelActor *actor, struct Dest *attack) {
     char *o = (char *) actor;
     void *weaponOwner;
     s16 idx;
@@ -518,7 +523,8 @@ void Weapon_UpdateNormalFireAction(void *actor, struct Dest *attack) {
     }
 }
 
-void Weapon_InitializeChargeAndStartupCues(SharedPlayer *actorView, struct Dest *fireState) {
+void Weapon_InitializeChargeAndStartupCues(struct LevelActor *levelActor, struct Dest *fireState) {
+    SharedPlayer *actorView = (SharedPlayer *)levelActor;
     SharedPlayer *cueOwner;
     SharedPlayer *weaponOwner;
     s16 index;
@@ -548,15 +554,15 @@ void Weapon_InitializeChargeAndStartupCues(SharedPlayer *actorView, struct Dest 
     }
 }
 
-void Weapon_ApplySideDependentYaw(void *object, Event *event) {
+void Weapon_ApplySideDependentYaw(float (*object)[4], Shared_PoseContext *event) {
     f32 speed;
     s32 mode;
 
-    speed = event->source->behavior.pitch;
+    speed = ((LevelActor *)event->actor)->behavior.pitch;
 #line 520
     mode = g_gameSession.players->active.count;
     if (use_hd_weapon_models(mode)) {
-        switch (event->side) {
+        switch (event->index) {
         case 1:
             YawMatrixLocal(object, -speed);
             break;
@@ -564,7 +570,7 @@ void Weapon_ApplySideDependentYaw(void *object, Event *event) {
             YawMatrixLocal(object, speed * 2.0f);
             break;
         }
-    } else if (event->side == 0) {
+    } else if (event->index == 0) {
         YawMatrixLocal(object, -speed * 2.0f);
     }
 }
@@ -581,7 +587,8 @@ extern s32 Particle_CountOwnerListOneEffects(void *, void *);
 extern f32 Graphu64_ApproachValue(f32, f32, f32);
 #line 546
 
-void Weapon_EnterChargeStateWithCues(SharedPlayer *actor, struct Dest *fireState) {
+void Weapon_EnterChargeStateWithCues(struct LevelActor *levelActor, struct Dest *fireState) {
+    SharedPlayer *actor = (SharedPlayer *)levelActor;
     void *player;
     void *weaponOwner;
     s16 index;
@@ -616,19 +623,19 @@ void Weapon_EnterChargeStateWithCues(SharedPlayer *actor, struct Dest *fireState
     }
 }
 
-void Weapon_EmptyChargeStateHook(void) {
+void Weapon_EmptyChargeStateHook(struct LevelActor *unusedLevelActor, struct Dest *unusedBehavior) {
 }
 
-void Weapon_SetDelayAndRequestStateEight(void *actor, struct Shared_Particle *particle) {
-    particle->lifetime = g_weaponStateEightDelay;
-    Actor_RequestActorState(actor, particle, 8);
+void Weapon_SetDelayAndRequestStateEight(LevelActor *actor, struct Dest *fireState) {
+    fireState->chargeLevel = g_weaponStateEightDelay;
+    Actor_RequestActorState(actor, fireState, 8);
 }
 
 /** Perform the no-op callback at VRAM 0x80233334. */
-void Weapon_EmptyAlternateFireHook(void) {
+void Weapon_EmptyAlternateFireHook(struct LevelActor *unusedLevelActor, struct Dest *unusedBehavior) {
 }
 
-void Weapon_UpdateHeldAlternateFire(void *weaponActor, void *attack) {
+void Weapon_UpdateHeldAlternateFire(struct LevelActor *weaponActor, struct Dest *attack) {
     void *actor;
 
     actor = ((void *)(((LevelActor *)weaponActor)->behavior.animation));
@@ -657,7 +664,7 @@ void Weapon_UpdateHeldAlternateFire(void *weaponActor, void *attack) {
     }
 }
 
-void Weapon_UpdateSpecialFireAndAmmo(void *weaponActor, void *attack) {
+void Weapon_UpdateSpecialFireAndAmmo(struct LevelActor *weaponActor, struct Dest *attack) {
     void *actor;
     s16 idx;
     s32 value;
@@ -687,13 +694,13 @@ void Weapon_UpdateSpecialFireAndAmmo(void *weaponActor, void *attack) {
     }
 }
 
-void Weapon_RequestReleaseOnEnabledEvent(void *a, struct Dest *b) {
+void Weapon_RequestReleaseOnEnabledEvent(struct LevelActor *a, struct Dest *b) {
     if (b->busy != 0) {
         Actor_RequestActorState(a, b, 2);
     }
 }
 
-void Weapon_PlayStartupCue80C(void *weaponActor) {
+void Weapon_PlayStartupCue80C(struct LevelActor *weaponActor, struct Dest *unusedBehavior) {
     void *weaponOwner;
     weaponOwner = ((void *)((((LevelActor *)(weaponActor))->behavior.animation)));
 #line 655
@@ -716,7 +723,7 @@ void Weapon_UpdateAlternateTriggerCompletion(LevelActor *actor, struct Dest *fir
     }
 }
 
-void Weapon_EaseSpinForActionFive(void *actor, void *fireState) {
+void Weapon_EaseSpinForActionFive(struct LevelActor *actor, struct Dest *fireState) {
     f32 spinStep;
     f32 feedbackSpinStep;
     SharedPlayer *value;
@@ -750,7 +757,7 @@ void Weapon_EaseSpinForActionFive(void *actor, void *fireState) {
     controller->effectPool.baseLevel = (f32) g_weaponActionFiveClampedFeedback;
 }
 
-void Weapon_ApproachSpinPhaseAndRelease(void *actor, struct Dest *fireState) {
+void Weapon_ApproachSpinPhaseAndRelease(struct LevelActor *actor, struct Dest *fireState) {
     f32 nextSpinStep;
     f32 target;
 
@@ -768,7 +775,7 @@ void Weapon_ApproachSpinPhaseAndRelease(void *actor, struct Dest *fireState) {
     }
 }
 
-void Weapon_TranslateEventSixByPitch(void *matrix, void *eventStorage) {
+void Weapon_TranslateEventSixByPitch(float (*matrix)[4], struct Shared_PoseContext *eventStorage) {
     Shared_PoseContext *event = eventStorage;
     if (event->index == 6) {
         LevelActor *actor = ((LevelActor *)(event->actor));

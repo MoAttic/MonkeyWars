@@ -36,7 +36,9 @@ extern s16 Lists_ChooseWeightedEntry(s16 *weightedEntries);
 struct Lists18;
 typedef struct Lists18 Lists18;
 
-extern void Link_SetActorStateBit(void *object);
+extern void Link_SetActorStateBit(struct LevelActor *levelActor,
+                                  struct Dest *behavior,
+                                  struct Trigger *triggerRecord);
 
 struct Trigger;
 typedef struct Trigger Trigger;
@@ -51,9 +53,13 @@ struct Lists18 {
     ListLinkHeader inactive;
 };
 
-extern void Link_SetTriggerTrackCallback(int unused0, int unused1, void *trigger);
+extern void Link_SetTriggerTrackCallback(struct LevelActor *levelActor,
+                                         struct Dest *behavior,
+                                         struct Trigger *triggerRecord);
 
-extern void Link_ClearActorStateBit(struct LevelActor *actor);
+extern void Link_ClearActorStateBit(struct LevelActor *levelActor,
+                                    struct Dest *behavior,
+                                    struct Trigger *triggerRecord);
 
 struct WeightedTable;
 struct WeightedTable {
@@ -68,7 +74,7 @@ extern void Lists_InitFromPool(ListHeader *lists, void *pool, s32 stride, s32 co
 
 
 
-extern void Link_SetTriggerTrack(void *trigger);
+extern void Link_SetTriggerTrack(struct Trigger *triggerRecord);
 
 struct Trigger;
 struct Trigger {

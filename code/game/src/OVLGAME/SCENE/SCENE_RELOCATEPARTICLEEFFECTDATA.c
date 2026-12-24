@@ -68,7 +68,8 @@ void Scene_DispatchAndRecycleQueuedTriggers(Shared_World *scene) {
     }
 }
 
-void Scene_RelocateParticleEffectData(uintptr_t world, void ***handle) {
+void Scene_RelocateParticleEffectData(uintptr_t world, struct ResourceLoadRequest *loadRequest) {
+    void ***handle = (void ***)loadRequest;
     void *obj;
     EffectBlock *group;
     EffectEntry *entries;
@@ -98,7 +99,8 @@ void Scene_RelocateParticleEffectData(uintptr_t world, void ***handle) {
     }
 }
 
-void Scene_ScaleDefinitionFields(s32 unused0, void ***handle) {
+void Scene_ScaleDefinitionFields(uintptr_t unusedArgument, struct ResourceLoadRequest *loadRequest) {
+    void ***handle = (void ***)loadRequest;
     f32 scale;
     void *obj;
     Ent *ent;
@@ -140,7 +142,9 @@ void Scene_ScaleDefinitionFields(s32 unused0, void ***handle) {
     }
 }
 
-void Scene_ResolveFrameItemReferences(Shared_World *scene, void ***handle) {
+void Scene_ResolveFrameItemReferences(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
+    Shared_World *scene = (Shared_World *)argument;
+    void ***handle = (void ***)loadRequest;
     if (Ppdecom_UnpackResource(handle, 0) != 0) {
         ((scene->routeCount) = (*((void **)(*(void **)handle))));
 #line 182

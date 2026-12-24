@@ -59,11 +59,10 @@ extern int InstHdr_GetActorMotionIndex(void *record);
 
 
 
-extern void *g_actorTypeOperations[];
 
-extern char g_actorDefinitionTable;
-
-extern void Gobjinst_DrawTeamMaskedModel();
+extern void Gobjinst_DrawTeamMaskedModel(struct LevelActor *levelActor,
+                                         struct Dest *behavior,
+                                         struct ActorRenderSettings *settings);
 
 struct Shared_World;
 extern s32 Scene_FindModelIdIndex(struct Shared_World *, s32);
@@ -78,7 +77,7 @@ extern void Gobjinst_QueueAnimation(char *, s32);
 
 extern void Graphu64_IdentityMatrix(char *);
 
-extern void Actor_InitSpawnedActor(LevelActor *, struct Dest *, void *);
+extern void Actor_InitSpawnedActor(LevelActor *, struct Dest *, const struct ActorKindOperations *);
 
 extern void Playerai_InitializeRouteCursor(struct RouteCursorState *, s32, CVector3 *);
 
@@ -86,7 +85,7 @@ extern void Gobjinst_LoadModel(char *, void *, s32, s32);
 extern void Gobjinst_PrefetchModel(void *, s32, s32, void **, s32 *);
 
 
-static inline void *body_setup(char *obj) {
+static inline struct ActorKindOperations *body_setup(char *obj) {
     u32 kind;
     s32 i;
     char *player;
@@ -108,7 +107,7 @@ static inline void *body_setup(char *obj) {
             }
         }
     }
-    return ((void *)(g_actorTypeOperations[kind]));
+    return g_actorTypeOperations[kind];
 }
 
 extern s32 g_lookupAIAnimTypeAnimObjectInfoText[];
@@ -259,7 +258,7 @@ void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *
         ((LevelActor *)obj)->currentTrack.time = delay;
         ((LevelActor *)obj)->flags &= ~0x400;
     }
-    ((LevelActor *)obj)->lightSerial = Statinst_AdvanceResourceKey() << 10;
+    ((LevelActor *)obj)->lightSerial = (s32)((u32)Statinst_AdvanceResourceKey() << 10);
     ((LevelActor *)obj)->litModel = 0;
     if (((LevelActor *)obj)->flags & 8) {
         ((((LevelActor *)obj)->behavior.draw) = (Gobjinst_DrawTeamMaskedModel));

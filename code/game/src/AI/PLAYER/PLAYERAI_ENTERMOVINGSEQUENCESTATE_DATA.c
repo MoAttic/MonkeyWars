@@ -25,7 +25,7 @@ extern f32 g_playerTravelPositiveYawPeriod, g_playerTravelNegativeYawPeriod, g_p
 
 extern void Player_UpdateViewAngles(void *, void *, void *);
 
-void Playerai_UpdateTravelSequence(SharedPlayer *player, void *body) {
+void Playerai_UpdateTravelSequence(SharedPlayer *player, struct LevelActor *body) {
     f32 yaw, targetYaw, distance, otherDistance, alternate, duration, t;
     CVector3 pos;
     ModelBlend *travel;

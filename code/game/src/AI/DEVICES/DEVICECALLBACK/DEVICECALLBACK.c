@@ -26,7 +26,7 @@ extern void Geometry_QueueModelInstance(void **, void *, s32, void *, struct Lit
 
 extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 
-void Device_RespondToActivation(LevelActor *actor, void *responseContext) {
+void Device_RespondToActivation(LevelActor *actor, struct Dest *responseContext) {
     Rec54E0 *rec;
 
     rec = &((Hold54E0 *)(actor->definition))->r;
@@ -51,7 +51,7 @@ void Device_RespondToActivation(LevelActor *actor, void *responseContext) {
 }
 
 /** Clear two flags when the controlling byte and nested flag are set. */
-void Device_ClearCollisionFlagsOnHit(void *levelActor, void *hitState) {
+void Device_ClearCollisionFlagsOnHit(struct LevelActor *levelActor, struct Dest *hitState) {
     LevelActor *object = levelActor;
     BreakableDefinition *nested = ((void *)(object->definition));
 #line 52
@@ -67,20 +67,18 @@ void Device_ClearCollisionFlagsOnHit(void *levelActor, void *hitState) {
 
 /* Draw callback installed by DamageAI_InitializeDispatch; the animation lookup is
  * the same third callback argument consumed by Gobjinst_DrawActorModelWithViewEffects. */
-void Device_DrawSpawnedModel(void *levelActor, void *spawnDispatchOwner, void *modelLookup) {
-    LevelActor *actor = levelActor;
-    SpawnDispatchOwner *owner = spawnDispatchOwner;
-    Lookup *lookup = modelLookup;
-
-    actor->behavior.handle = 1 << owner->spawn;
-    if (lookup->drawModel != 0) {
-        Geometry_QueueModelInstance(((void **)(lookup->value)), ((void *)(actor->animationMatrices)), 1,
+void Device_DrawSpawnedModel(LevelActor *actor, Dest *owner, ActorRenderSettings *settings) {
+    actor->behavior.handle = 1 << owner->actionTimer;
+    if (settings->drawModel != 0) {
+        Geometry_QueueModelInstance(settings->view, ((void *)(actor->animationMatrices)), 1,
 #line 72
-                        &actor->lighting[g_lightingBufferIndex], 0, owner->remaining);
+                        &actor->lighting[g_lightingBufferIndex], 0, owner->actionDuration);
     }
 }
 
-void Device_RequestAndSetActiveState(void *actor, void *requestContext) {
+void Device_RequestAndSetActiveState(struct LevelActor *actor,
+                                     struct Dest *requestContext,
+                                     struct Trigger *unusedTriggerRecord) {
     Actor_RequestActorState(actor, requestContext, 1);
     Rumble_SetActorStateBit(&g_world, actor, 1);
 }

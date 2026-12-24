@@ -63,7 +63,7 @@ static void BootFrame_Open(int mode) {
     Hud_FitBegin((uint32_t)width, (uint32_t)height);
 }
 void BuildAndSubmitSessionFrame(GameSession *world) {
-    void (*draw)(GameSession *);
+    SessionCallback *draw;
     f32 updatedFade;
     f32 fadeLimit;
     f32 fade;
@@ -95,7 +95,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     Control_TrackControllerPakChanges();
     Camera_UpdateViewportLayoutAndBounds(g_gameSession.players);
     CommitSessionInputs(world);
-    draw = ((void (*)(GameSession *))(g_sessionCallbacks[world->mode].draw));
+    draw = g_sessionCallbacks[world->mode].draw;
 #line 74
     if (draw != 0) {
         const int framed = Boot_ModeIsFramed((int)world->mode);

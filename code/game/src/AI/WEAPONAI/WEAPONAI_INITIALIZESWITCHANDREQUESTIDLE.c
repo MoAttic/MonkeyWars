@@ -55,7 +55,7 @@ void Weaponai_InitializeSwitchAndRequestIdle(void *actor, void *weaponFireState)
     Actor_RequestActorState(actor, weaponFireState, 0);
 }
 
-void Weaponai_InitializeSwitchForSingleRound(void *actor, struct Dest *fireState) {
+void Weaponai_InitializeSwitchForSingleRound(struct LevelActor *actor, struct Dest *fireState) {
     s16 nextWeapon;
     u16 nextWeaponUnsigned;
     void *messageOwner;

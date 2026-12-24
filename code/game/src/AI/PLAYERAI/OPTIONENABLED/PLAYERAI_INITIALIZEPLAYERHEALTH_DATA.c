@@ -1,6 +1,7 @@
+#include "COMMON/CALLBACK_TYPES.H"
 #include <stdint.h>
 #include "DATA/WEAPON_CALLBACKS/ADDRLOW_WEAPONAI_INITIALIZESWITCHFORSINGLEROUND.H"
-extern void Weapon_ResetControllerAndSpin(void *actor, void *fireState);
+extern void Weapon_ResetControllerAndSpin(struct LevelActor *levelActor, struct Dest *behavior);
 #include "DATA/WEAPON_CALLBACKS/ADDRLOW_WEAPON_RELEASEHANDLESANDEXITSTATE39.H"
 #include "DATA/WEAPON_CALLBACKS/PLAYER_HEALTH_CALLBACK_LABELS.H"
 #include "DATA/OVL1_F/WEAPON_CHARGE_CALLBACK_ADDRESS.H"

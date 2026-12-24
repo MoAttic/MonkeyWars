@@ -1,33 +1,35 @@
 #include "COMMON/SHAREDCALLBACK5.H"
+#include "COMMON/CALLBACK_TYPES.H"
 
-extern void Nav_ResetPatrolRouteSelection(void *object);
-extern void Nav_UpdatePatrolRoute();
-extern void Nav_InitTargetFollowing();
-extern void Nav_UpdateTargetRouteFollow();
-extern void Nav_InitRoamingWithJumps();
-extern void Nav_UpdateRoamingWithJumps();
-extern void Nav_InitPursuitStrafe();
-extern void Nav_UpdatePursuitStrafe();
-extern void Nav_InitRangedCombat();
-extern void Nav_UpdateRangedCombat();
-extern void Nav_InitCloseCombat();
-extern void Nav_UpdateCloseCombat();
-extern void Nav_InitCombatTargetApproach();
-extern void Nav_ApproachCombatTargetAlongRoute();
-extern void Nav_InitRetreatMovement();
-extern void Nav_UpdateRetreatMovement();
-extern void Nav_ResetObjectArrivalChase();
-extern void Nav_UpdateObjectArrivalChase();
-extern void Nav_InitUnclaimedMarkerSearch();
-extern void Nav_SeekUnclaimedMarker();
-extern void Nav_InitCarrierRoute();
-extern void Nav_FollowMarkerCarrierRoute();
-extern void Nav_InitTimedJumpRoute();
-extern void Nav_UpdateTransientJumpRoute();
-extern void Nav_InitNearbyUnrestrictedGoal();
-extern void Nav_SeekNearbyUnrestrictedGoal();
-extern void Nav_InitVisiblePursuit();
-extern void Nav_UpdateVisiblePursuit();
+extern PlayerBehaviorCallback Nav_ApproachCombatTargetAlongRoute;
+extern PlayerBehaviorCallback Nav_FollowMarkerCarrierRoute;
+extern PlayerBehaviorCallback Nav_InitCarrierRoute;
+extern PlayerBehaviorCallback Nav_InitCloseCombat;
+extern PlayerBehaviorCallback Nav_InitCombatTargetApproach;
+extern PlayerBehaviorCallback Nav_InitNearbyUnrestrictedGoal;
+extern PlayerBehaviorCallback Nav_InitPursuitStrafe;
+extern PlayerBehaviorCallback Nav_InitRangedCombat;
+extern PlayerBehaviorCallback Nav_InitRetreatMovement;
+extern PlayerBehaviorCallback Nav_InitRoamingWithJumps;
+extern PlayerBehaviorCallback Nav_InitTargetFollowing;
+extern PlayerBehaviorCallback Nav_InitTimedJumpRoute;
+extern PlayerBehaviorCallback Nav_InitUnclaimedMarkerSearch;
+extern PlayerBehaviorCallback Nav_InitVisiblePursuit;
+extern PlayerBehaviorCallback Nav_ResetObjectArrivalChase;
+extern PlayerBehaviorCallback Nav_ResetPatrolRouteSelection;
+extern PlayerBehaviorCallback Nav_SeekNearbyUnrestrictedGoal;
+extern PlayerBehaviorCallback Nav_SeekUnclaimedMarker;
+extern PlayerBehaviorCallback Nav_UpdateCloseCombat;
+extern PlayerBehaviorCallback Nav_UpdateObjectArrivalChase;
+extern PlayerBehaviorCallback Nav_UpdatePatrolRoute;
+extern PlayerBehaviorCallback Nav_UpdatePursuitStrafe;
+extern PlayerBehaviorCallback Nav_UpdateRangedCombat;
+extern PlayerBehaviorCallback Nav_UpdateRetreatMovement;
+extern PlayerBehaviorCallback Nav_UpdateRoamingWithJumps;
+extern PlayerBehaviorCallback Nav_UpdateTargetRouteFollow;
+extern PlayerBehaviorCallback Nav_UpdateTransientJumpRoute;
+extern PlayerBehaviorCallback Nav_UpdateVisiblePursuit;
+
 
 AiBehaviourTable g_playerDefaultBehaviorTable = {
     .entries = {

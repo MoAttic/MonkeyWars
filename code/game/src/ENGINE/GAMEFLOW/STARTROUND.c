@@ -33,36 +33,36 @@ extern s32 g_gameLoopFrameCount;
 
 extern void ResetSessionPlayerPools(void *session, s32 count, s32 force_active);
 
-void Session_HandleMode11Input(void *session) {
+void Session_HandleMode11Input(struct GameSession *session) {
     HandleSessionTransitionInput(((GameSession *)(session)), 12, 12);
 #line 37
 }
 
-void Session_DrawMode11Session(void *session) { DrawSessionWithAttractTimeout(session); }
+void Session_DrawMode11Session(struct GameSession *session) { DrawSessionWithAttractTimeout(session); }
 
-void Session_ResetMode10Items(void *sessionAddress) {
+void Session_ResetMode10Items(struct GameSession *sessionAddress) {
     Scene_ResetTransitionViewport();
     ResetPlayerItems(sessionAddress, 111);
 }
 
-void Session_HandleMode10Input(void *session) {
+void Session_HandleMode10Input(struct GameSession *session) {
     HandleSessionTransitionInput(((GameSession *)(session)), 13, 8);
 #line 48
 }
 
-void Session_DrawMode10Session(void *session) { DrawSessionWithAttractTimeout(session); }
+void Session_DrawMode10Session(struct GameSession *session) { DrawSessionWithAttractTimeout(session); }
 
-void Session_ResetMode12Items(void *sessionAddress) {
+void Session_ResetMode12Items(struct GameSession *sessionAddress) {
     Scene_ResetTransitionViewport();
     ResetPlayerItems(sessionAddress, ((GameSession *)sessionAddress)->selector + 601);
 }
 
-void Session_HandleMode12Input(void *session) {
+void Session_HandleMode12Input(struct GameSession *session) {
     HandleSessionTransitionInput(((GameSession *)(session)), 13, 13);
 #line 59
 }
 
-void Session_DrawMode12Session(void *session) { DrawSessionWithAttractTimeout(session); }
+void Session_DrawMode12Session(struct GameSession *session) { DrawSessionWithAttractTimeout(session); }
 
 void Session_ResumeSelectedSession(GameSession *unused) {
     void *dst;

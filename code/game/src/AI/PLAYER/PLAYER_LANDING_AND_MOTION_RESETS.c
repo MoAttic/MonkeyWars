@@ -42,7 +42,7 @@ extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 
 extern void Player_ReleaseObjectHandles(SharedPlayer *player);
 
-void Player_AbsorbImpact(void *player, LevelActor *actor) {
+void Player_AbsorbImpact(struct SharedPlayer *player, LevelActor *actor) {
     f32 value;
     f32 minimum;
     ((SharedPlayer *)player)->movementSpeed *= g_playerImpactHorizontalDamping;
@@ -76,7 +76,7 @@ void Player_AbsorbImpact(void *player, LevelActor *actor) {
 
 
 
-void Player_DampMotion(void *actorState, void *levelActor) {
+void Player_DampMotion(struct SharedPlayer *actorState, struct LevelActor *levelActor) {
     SharedPlayer *actor = actorState;
     LevelActor *other = levelActor;
     actor->movementSpeed = actor->movementSpeed * (g_playerMotionDamping);
@@ -84,7 +84,7 @@ void Player_DampMotion(void *actorState, void *levelActor) {
     other->position1.y = other->position1.y * (g_playerMotionDamping);
 }
 
-void Player_UpdateFloatPose(void *playerState, LevelActor *actor) {
+void Player_UpdateFloatPose(struct SharedPlayer *playerState, LevelActor *actor) {
     SharedPlayer *player;
     s32 busy;
     f32 x;
@@ -118,7 +118,7 @@ void Player_UpdateFloatPose(void *playerState, LevelActor *actor) {
     }
 }
 
-void Player_ResetMovementInput(void *motionPlayerState, LevelActor *actor)
+void Player_ResetMovementInput(struct SharedPlayer *motionPlayerState, LevelActor *actor)
 {
   f32 roundEndMovementScale;
   f32 *movementScale;
@@ -134,7 +134,7 @@ void Player_ResetMovementInput(void *motionPlayerState, LevelActor *actor)
   actor->position1.z = 0;
 }
 
-void Player_ResetObjectVelocity(void *unused, void *object) {
+void Player_ResetObjectVelocity(struct SharedPlayer *unused, struct LevelActor *object) {
     LevelActor *actor = object;
     actor->position1.x = 0.0f;
     actor->position1.y = 0.0f;
@@ -142,14 +142,16 @@ void Player_ResetObjectVelocity(void *unused, void *object) {
 }
 
 /** Perform no operation. */
-void Player_EmptyHandlerAfterResetObjectVelocity_de(void) {
+void Player_EmptyHandlerAfterResetObjectVelocity_de(struct SharedPlayer *unusedSharedPlayer,
+                                                    struct LevelActor *unusedBodyActor) {
 }
 
 /** Perform no operation. */
-void Player_EmptyHandlerBeforeAimPreviousPositionAtReset_de(void) {
+void Player_EmptyHandlerBeforeAimPreviousPositionAtReset_de(struct SharedPlayer *unusedSharedPlayer,
+                                                            struct LevelActor *unusedBodyActor) {
 }
 
-void Player_AimPreviousPositionAtReset(void *aimPlayerState) {
+void Player_AimPreviousPositionAtReset(struct SharedPlayer *aimPlayerState, struct LevelActor *unusedBodyActor) {
     CVector3 vector;
     CVector3 *weaponAimPositionPtr;
 
@@ -160,10 +162,11 @@ void Player_AimPreviousPositionAtReset(void *aimPlayerState) {
     Graphu64_AddVec3(&((SharedPlayer *)aimPlayerState)->movementPosition, weaponAimPositionPtr, &vector);
 }
 
-void Player_EmptyHandlerAfterAimPreviousPositionAtReset_de(void) {
+void Player_EmptyHandlerAfterAimPreviousPositionAtReset_de(struct SharedPlayer *unusedSharedPlayer,
+                                                           struct LevelActor *unusedBodyActor) {
 }
 
-void Player_ResetStunAndReleaseHandles(void *widget) {
+void Player_ResetStunAndReleaseHandles(struct SharedPlayer *widget, struct LevelActor *unusedBodyActor) {
     LevelActor *actor = widget;
     SharedPlayer *player = widget;
     actor->flags &= 0xFF7FFFFF;
@@ -178,7 +181,7 @@ void Player_EmptyHandlerAfterResetStunAndReleaseHandles_de(void) {
 }
 
 /** Reset two object fields and replace the control word's mode bit. */
-void Player_ResetStunFlags(void *actorState) {
+void Player_ResetStunFlags(struct SharedPlayer *actorState, struct LevelActor *unusedBodyActor) {
     SharedPlayer *actor = actorState;
     actor->actor.flags &= 0xFF7FFFFF;
     actor->jumpCooldown = 0;
@@ -187,5 +190,6 @@ void Player_ResetStunFlags(void *actorState) {
 }
 
 /** Perform the no-op callback at VRAM 0x8022D278. */
-void Player_EmptyHandlerAfterResetStunFlags_de(void) {
+void Player_EmptyHandlerAfterResetStunFlags_de(struct SharedPlayer *unusedSharedPlayer,
+                                               struct LevelActor *unusedBodyActor) {
 }

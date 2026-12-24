@@ -105,7 +105,7 @@ void Barrel_UpdateActorController(LevelActor *src, Dest *dst) {
             Actor_ApplySupportingPlatformMotion(src, dst);
         }
         if (dst->enter != 0) {
-            ((void (*)(LevelActor *, Dest *))(dst->enter))(src, dst);
+            dst->enter(src, dst);
         }
         Actor_UpdateActorStateAnimation(src, dst);
         if (*((s32 *)(src->definition)) != 2) {

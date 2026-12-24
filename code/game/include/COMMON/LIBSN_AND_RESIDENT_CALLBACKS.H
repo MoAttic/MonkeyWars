@@ -9,10 +9,12 @@ struct CDamageInfo_t;
 struct LevelActor;
 struct Shared_PoseContext;
 
-extern void Turret_Advance(char *actor, struct Dest *state);
-extern void Turret_DecreaseHealth(void *actor, struct Dest *state, struct CDamageInfo_t *damage);
-extern void Turret_CalcOrientMtx(struct LevelActor *owner, struct Dest *rider);
-extern void Turret_SpecialEffects(void *actor, struct Shared_PoseContext *event);
+extern void Turret_Advance(struct LevelActor *levelActor, struct Dest *behavior);
+extern void Turret_DecreaseHealth(struct LevelActor *levelActor,
+                                  struct Dest *behavior,
+                                  struct CDamageInfo_t *damageInfo);
+extern void Turret_CalcOrientMtx(struct LevelActor *levelActor, struct Dest *behavior);
+extern void Turret_SpecialEffects(float (*boneMatrix)[4], struct Shared_PoseContext *poseEvent);
 
 extern void PitchMatrix(void *matrixStorage, f32 pitchAngle);
 #endif

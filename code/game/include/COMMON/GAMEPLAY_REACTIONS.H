@@ -44,7 +44,9 @@ _Static_assert(sizeof(struct Shared_ReactionFlags) == 88, "reaction flags record
 
 extern f32 gReactionReserveMaximum;
 struct SharedPlayer;
-extern void Playerai_ApplyDamagePacket(struct SharedPlayer *, void *, Shared_ReactionInteraction *);
+extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
+                                       struct Dest *behavior,
+                                       struct CDamageInfo_t *damageInfo);
 extern void Player_PostKillMessages(struct SharedPlayer *, struct SharedPlayer *, Shared_ReactionInteraction *);
 #if defined(__has_include)
 #endif

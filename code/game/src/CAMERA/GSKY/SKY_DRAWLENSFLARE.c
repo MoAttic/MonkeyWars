@@ -135,11 +135,10 @@ void Sky_InitializeLensFlareState(GameplayCamera *camera) {
 }
 
 /* 80238670.CPP */
-typedef struct ClipView FlareActor;
 extern s32 g_hudReferenceViewportWidth;
 extern f32 Gu_Sqrtf(f32);
 extern void OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32 scaleY, const u8 env[4]);
-void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 special, s32 unused) {
+void Sky_DrawLensFlare(const GameplayCamera *camera, f32 x, f32 y, f32 intensity, s32 special, s32 unused) {
     FlareRadii radii = k_lensFlareRadii;
     FlareAlphas alphas = k_lensFlareAlphas;
     FlareColors colors = k_lensFlareColors;
@@ -148,7 +147,7 @@ void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 speci
     size_t quadCount;
     size_t quadIndex;
     s32 i;
-    if (intensity == 0.0f || actor->hidden) return;
+    if (intensity == 0.0f || camera->monochrome) return;
     input.x = x;
     input.y = y;
     input.intensity = intensity;
@@ -173,7 +172,7 @@ void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 speci
 extern void Graphu64_ProjectPoint(void *, void *, CVector3 *);
 
 /* Same body as Gsky_ProjectToScreen: project a world point through the view matrix to screen pixels. */
-static inline void ProjectToScreen(FlareActor *view, CVector3 *point, f32 *screenX, f32 *screenY) {
+static inline void ProjectToScreen(GameplayCamera *view, CVector3 *point, f32 *screenX, f32 *screenY) {
     CVector3 value;
     f32 half;
     Graphu64_ProjectPoint(view->viewProjection, point, &value);
@@ -184,7 +183,7 @@ static inline void ProjectToScreen(FlareActor *view, CVector3 *point, f32 *scree
 
 /* Draws a lens flare for every particle in the world's draw list that the view sees (flag bit 3 + view index) and whose
  * effect sizes with its opacity, as bright as the particle's alpha (0..255). */
-void Gsky_DrawObjectFlares(FlareActor *view) {
+void Gsky_DrawObjectFlares(GameplayCamera *view) {
     Shared_Particle *source;
     f32 x, y;
     s32 mask = 8 << view->index;

@@ -207,13 +207,13 @@ void *Lighting_BuildLitModel(void *modelResource, void *lightResource, void *bou
 }
 
 LitModel *Lighting_RequestLitModel(s32 *serial, u32 *shown, void **geometry, void *sector, s32 mode, void *owner,
-                                   LitModelDecoder decoder) {
+                                   CacheDecodeCallback *decoder) {
     const u32 key = Geometry_ModelBlockKey(*geometry);
     if (Geometry_ModelPack(key)->lit_count == 0)
         return NULL;
     if (*shown != key) {
         if (*shown != 0)
-            *serial = Statinst_AdvanceResourceKey() << 10;
+            *serial = (s32)((u32)Statinst_AdvanceResourceKey() << 10);
         *shown = key;
     }
     CachedResource *resource =

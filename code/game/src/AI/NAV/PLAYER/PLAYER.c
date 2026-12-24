@@ -103,7 +103,7 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
     Scaled_UpdateTargetPitch(brain);
     if (brain->behaviour->update != 0) {
 #line 115
-        ((void (*)(SharedPlayer *, s32))(brain->behaviour->update))(((SharedPlayer *)(brain->player)), 0);
+        brain->behaviour->update(brain->player);
 #line 116
     }
     if (brain->attackedTimer > 0) {

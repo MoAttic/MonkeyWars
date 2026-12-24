@@ -253,7 +253,11 @@ int Playerai_IsPlayerInactive(void *);
 void Particle_ReleaseOwnerListOneEffects(void *, void *);
 
 
-void Playerai_ApplyDamagePacket(SharedPlayer *attacker, void *damageState, struct Shared_ReactionInteraction *packet) {
+void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
+                                struct Dest *damageState,
+                                struct CDamageInfo_t *damageInfo) {
+    SharedPlayer *attacker = (SharedPlayer *)levelActor;
+    struct Shared_ReactionInteraction *packet = (struct Shared_ReactionInteraction *)damageInfo;
     f32 facingSine;
     f32 sourceForwardProjection;
     f32 accumulatedStun;
@@ -685,8 +689,11 @@ reaction_statistics_done:
 
 extern void **Gobjinst_RequestAnimatedModelVariant(LevelActor *, s32);
 extern void Cache_UnlockResource(void *, void *);
-void Player_DrawPlayerBodyAndWeapon(LevelActor *actor, void *animationContext, Lookup *context)
+void Player_DrawPlayerBodyAndWeapon(LevelActor *actor,
+                                    struct Dest *animationContext,
+                                    struct ActorRenderSettings *settings)
 {
+    Lookup *context = (Lookup *)settings;
     SharedPlayer *player;
     void **resource;
     s32 temporaryFlag, model;

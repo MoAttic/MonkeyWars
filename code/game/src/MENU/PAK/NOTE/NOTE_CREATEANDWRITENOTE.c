@@ -163,7 +163,7 @@ s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *fi
     if (g_controllerPakChannelStates[ch] != 3) {
         return -2;
     }
-    ((void (*)(s32))Control_AcquireControllerLock)(1);
+    (void)Control_AcquireControllerLock(1);
     Control_ReadControllerStates();
     result = g_controllerPakChannelStatuses[ch];
     g_controllerPakFrontendState = 2;

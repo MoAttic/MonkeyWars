@@ -14,7 +14,6 @@
 #include "COMMON/LONE/g_currentStagePreset.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "COMMON/SHARED_VOIDCALLBACK.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/LISTHEADER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -29,7 +28,7 @@
 
 extern s32 Rumble_TestActorStateBit(void *, void *);
 
-void MovingAI_ChooseTriggerDelay(void *levelActor, void *actorMotionState) {
+void MovingAI_ChooseTriggerDelay(struct LevelActor *levelActor, struct Dest *actorMotionState) {
     LevelActor *actor = levelActor;
     Dest *motion = actorMotionState;
     AnimationTriggerResource *resource;
@@ -101,7 +100,7 @@ void MovingAI_UpdateTriggerDelay(LevelActor *actor, Dest *motionState) {
     }
 }
 
-void MovingAI_RequestInactiveOnEvent(void *a, struct Dest *b) {
+void MovingAI_RequestInactiveOnEvent(struct LevelActor *a, struct Dest *b) {
     if (b->busy != 0) {
         Actor_RequestActorState(a, b, 0);
     }
@@ -112,7 +111,9 @@ int MovingAI_IsActorStateActive(void *actor) {
 #line 110
 }
 
-void MovingAI_SetActorStateActive(void *actor) {
+void MovingAI_SetActorStateActive(struct LevelActor *actor,
+                                  struct Dest *unusedBehavior,
+                                  struct Trigger *unusedTriggerRecord) {
     Rumble_SetActorStateBit(&g_world, actor, 1);
 }
 
@@ -149,7 +150,9 @@ void MovingAI_EnableTriggerActor(Trigger *trigger) {
     Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 1);
 }
 
-void MovingAI_ClearActorStateActive(void *actor) {
+void MovingAI_ClearActorStateActive(struct LevelActor *actor,
+                                    struct Dest *unusedBehavior,
+                                    struct Trigger *unusedTriggerRecord) {
     Rumble_SetActorStateBit(&g_world, actor, 0);
 }
 
@@ -263,21 +266,20 @@ void MovingAI_InitializeDeviceHealth(LevelActor *actor, Dest *deviceState) {
     }
 }
 
-void MovingAI_InvokeOwnerCallback(void *callbackContext, Dest *callbackOwner) {
+void MovingAI_InvokeOwnerCallback(struct LevelActor *callbackContext, Dest *callbackOwner) {
     StateEntry *obj = ((StateEntry *)(callbackOwner->entry));
     if (obj != 0) {
-        Shared_VoidCallback fn = ((Shared_VoidCallback)(obj->update));
-        if (fn != 0) {
-            ((void (*)(void *, Dest *))fn)(callbackContext, callbackOwner);
+        if (obj->update != 0) {
+            obj->update(callbackContext, callbackOwner);
         }
     }
 }
 
-int MovingAI_GetDeviceHealth(void *unused0, Dest *deviceState) {
+int MovingAI_GetDeviceHealth(struct LevelActor *unused0, Dest *deviceState) {
     return deviceState->actionTimer;
 }
 
-void MovingAI_DeviceHealthNoOp(void) {
+void MovingAI_DeviceHealthNoOp(struct LevelActor *unusedLevelActor, struct Dest *unusedBehavior) {
 }
 
 /* 800C6BC4.CPP */

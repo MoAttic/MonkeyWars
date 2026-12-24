@@ -9,7 +9,6 @@
 #include "particle/INSTHDR.H"
 #include "WEAPONS/BARREL_SPAWNFLAGGEDEFFECTS.H"
 #include "WEAPONS/BARREL_FILLWORDPAIR.H"
-#include "COMMON/FUNCPTR.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/OBJRECAT4V6.H"
 #include "COMMON/OBJECTRECAT28.H"
@@ -25,7 +24,7 @@
 /* 80213ED4_19.CPP */
 void Barrel_AddActorYaw(LevelActor *actor, f32 yawDelta) {
     actor->yaw = (f32) (actor->yaw + yawDelta);
-    ((s32 (*)(void *))Graphu64_WrapPeriodicValue)(&actor->yaw);
+    Graphu64_WrapPeriodicValue(&actor->yaw);
 }
 
 /* 80213ED4_20.CPP */
@@ -89,13 +88,10 @@ s16 Barrel_ReadLoopingSequenceValue(BarrelSequenceCursor *sequence) {
     return (s16) value;
 }
 
-/* Runs the hook with the arguments this function was called with: its callers pass the actor, its hook state
- * and the damage record, and the hook reads them from the same argument registers. */
+/** Runs the damage hook of an actor, when its behavior has one. */
 void Barrel_RunDamageHook(void *actor, struct Dest *callbackState, void *damage) {
-    FuncPtr fn = ((FuncPtr)(callbackState->hit));
-#line 94
-    if (fn != 0) {
-        ((void (*)(void *, void *, void *))fn)(actor, callbackState, damage);
+    if (callbackState->hit != 0) {
+        callbackState->hit(actor, callbackState, damage);
     }
 }
 

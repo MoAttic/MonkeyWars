@@ -95,7 +95,7 @@ extern void Nav_SelectPlayerState(void *controller);
 
 extern f32 Scaled_DistanceToNode(s32 *, s32);
 
-void Nav_InitCombatTargetApproach(void *actor) {
+void Nav_InitCombatTargetApproach(struct SharedPlayer *actor) {
     void *brain;
     brain = ((SharedPlayer *)actor)->aiController;
 #line 96
@@ -147,7 +147,8 @@ void Nav_ApproachCombatTargetAlongRoute(SharedPlayer *actor)
 }
 
 /** Reset the inner record via Scaled_ResetBehaviorState, then override two of its fields. */
-void Nav_InitRetreatMovement(LevelActor *actor) {
+void Nav_InitRetreatMovement(struct SharedPlayer *sharedPlayer) {
+    LevelActor *actor = (LevelActor *)sharedPlayer;
     SharedPlayer *level1 = ((SharedPlayer *)actor);
 #line 141
     AiController *inner = level1->aiController;
@@ -158,7 +159,7 @@ void Nav_InitRetreatMovement(LevelActor *actor) {
     inner->mode = -1;
 }
 
-void Nav_UpdateRetreatMovement(void *actorObject)
+void Nav_UpdateRetreatMovement(struct SharedPlayer *actorObject)
 {
     AiController *brain;
     SharedPlayer *actor = actorObject;
@@ -200,7 +201,8 @@ void Nav_UpdateRetreatMovement(void *actorObject)
 }
 
 /** Reset the inner record's flag fields, then clear its state via Scaled_ResetBehaviorState. */
-void Nav_InitNearbyUnrestrictedGoal(LevelActor *actor) {
+void Nav_InitNearbyUnrestrictedGoal(struct SharedPlayer *sharedPlayer) {
+    LevelActor *actor = (LevelActor *)sharedPlayer;
     SharedPlayer *level1 = ((SharedPlayer *)actor);
 #line 188
     AiController *inner = level1->aiController;
@@ -211,8 +213,9 @@ void Nav_InitNearbyUnrestrictedGoal(LevelActor *actor) {
     inner->behaviorResetFlag = 0;
 }
 
-void Nav_SeekNearbyUnrestrictedGoal(LevelActor *actor)
+void Nav_SeekNearbyUnrestrictedGoal(struct SharedPlayer *sharedPlayer)
 {
+    LevelActor *actor = (LevelActor *)sharedPlayer;
     AiController *state;
     CNavData *table;
     NavigationPoint *entry;
@@ -257,7 +260,7 @@ void Nav_SeekNearbyUnrestrictedGoal(LevelActor *actor)
     }
 }
 
-void Nav_InitUnclaimedMarkerSearch(void *actor) {
+void Nav_InitUnclaimedMarkerSearch(struct SharedPlayer *actor) {
     void *brain;
     brain = ((SharedPlayer *)actor)->aiController;
 #line 241
@@ -266,7 +269,7 @@ void Nav_InitUnclaimedMarkerSearch(void *actor) {
     ((AiController *)brain)->behaviorResetFlag = 0;
 }
 
-void Nav_SeekUnclaimedMarker(void *actorStorage) {
+void Nav_SeekUnclaimedMarker(struct SharedPlayer *actorStorage) {
     void **rec;
     void *v0;
 

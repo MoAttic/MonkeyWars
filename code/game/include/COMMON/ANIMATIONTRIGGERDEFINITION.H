@@ -33,7 +33,7 @@ typedef struct AnimationTriggerResource {
 _Static_assert(sizeof(AnimationTriggerResource) == 44, "animation trigger pack record");
 
 
-extern void MovingAI_ChooseTriggerDelay(void *levelActor, void *actorMotionState);
+extern void MovingAI_ChooseTriggerDelay(struct LevelActor *levelActor, struct Dest *behavior);
 
 
 struct ActionInfo;
@@ -60,17 +60,17 @@ struct Damage {
 _Static_assert(sizeof(struct Damage) == 84, "damage definition record");
 
 struct Trigger;
-extern void Device_EnableTriggerActor(struct Trigger *trigger);
+extern void Device_EnableTriggerActor(struct Trigger *triggerRecord);
 
 extern void Action_RaiseMotionSpeed(void *unused, char *object, float value);
 
-extern int DamageAI_GetActivationSound(void *owner);
+extern int DamageAI_GetActivationSound(struct LevelActor *levelActor, struct Dest *behavior);
 
 struct Access_s32_40;
 typedef struct Access_s32_40 Access_s32_40;
 
 struct Dest;
-extern void DamageAI_ClearCollisionFlagsOnHit(struct LevelActor *breakableHitContext, struct Dest *hitState);
+extern void DamageAI_ClearCollisionFlagsOnHit(struct LevelActor *levelActor, struct Dest *behavior);
 
 
 
@@ -78,9 +78,11 @@ extern void DamageAI_ClearCollisionFlagsOnHit(struct LevelActor *breakableHitCon
 
 extern float k_spawnActionMaximumDelay;
 
-extern void Device_DrawSpawnedModel(void *levelActor, void *spawnDispatchOwner, void *modelLookup);
+extern void Device_DrawSpawnedModel(struct LevelActor *levelActor,
+                                    struct Dest *behavior,
+                                    struct ActorRenderSettings *settings);
 
-extern void SpawnAI_InitializeActorDispatch(void *levelActor, void *actorMotionState);
+extern void SpawnAI_InitializeActorDispatch(struct LevelActor *levelActor, struct Dest *behavior);
 
 extern float k_triggerDelayPercentScale;
 
@@ -101,7 +103,7 @@ struct Descriptor {
 };
 /* The descriptor of a damageable actor (actor definition pack section): 20 + 84 = 104 bytes. */
 _Static_assert(sizeof(struct Descriptor) == 104, "damageable descriptor record");
-extern void Device_ClearCollisionFlagsOnHit(void *levelActor, void *hitState);
+extern void Device_ClearCollisionFlagsOnHit(struct LevelActor *levelActor, struct Dest *behavior);
 
 struct Access_s32_40;
 struct Access_s32_40 {
@@ -110,15 +112,15 @@ struct Access_s32_40 {
 };
 _Static_assert(sizeof(struct Access_s32_40) == 68, "pack record");
 
-extern int DamageAI_GetDefinitionValue(void *object);
+extern int DamageAI_GetDefinitionValue(struct LevelActor *levelActor, struct Dest *behavior);
 
 
 
 
 struct LevelActor;
-extern void DamageAI_InitializeDispatch(struct LevelActor *source, void *dest);
+extern void DamageAI_InitializeDispatch(struct LevelActor *levelActor, struct Dest *behavior);
 
-extern int DamageAI_GetActivationMode(void *actor);
+extern int DamageAI_GetActivationMode(struct LevelActor *levelActor, struct Dest *behavior);
 
 struct ActorActionDescriptor;
 struct ActorActionDescriptor {
@@ -210,25 +212,6 @@ typedef struct SpawnDispatchActor {
 #line 315
     u8 unused1C[0x184]; s32 state;
 } SpawnDispatchActor;
-typedef struct {
-    u8 unused0[8]; CVector3 position; void *world; void *definition;
-#line 320
-    CVector3 rotation; u8 unused28[0x34]; CQuatern motion; f32 scale;
-} SpawnDispatchObject;
-typedef struct {
-    u8 unused0[0x2C];
-    void *callbacks;
-#line 325
-    u8 unused30[0x108 - 0x30];
-    void *update;
-#line 327
-    void *draw;
-#line 328
-    void *hit;
-#line 329
-    u8 unused114[0x10];
-    s32 spawn, remaining;
-} SpawnDispatchOwner;
 typedef struct { u8 unused0[0x1D]; u8 enabled; } SpawnDispatchConfig;
 extern s32 Player_IsAmmoPickupBelowCapacity(void *context, s32 pickupType);
 extern int Playerai_IsHealthBelowThreshold(struct SharedPlayer *object, s32 unused1);

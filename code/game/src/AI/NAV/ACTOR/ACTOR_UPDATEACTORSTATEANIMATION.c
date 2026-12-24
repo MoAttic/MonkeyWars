@@ -36,7 +36,7 @@ void Actor_UpdateActorStateAnimation(LevelActor *src, Dest *dst) {
                 if (animation <= UINT16_MAX || animation == UINTPTR_MAX)
                     kind = (s16)animation;
                 else if (Defs_IsAddressInCodeRanges(animation))
-                    kind = ((s32 (*)(LevelActor *, Dest *))entry->callback)(src, dst);
+                    kind = ((ActorAnimationCallback *)entry->callback)(src, dst);
                 else if (Defs_IsAddressInStaticRanges(animation))
                     kind = Gobjinst_ChooseAvailableAnimationKind(src, entry->callback, dst->state_result);
                 else
@@ -160,10 +160,8 @@ s32 Actor_RequestActorState(void *actor, void *stateController, s32 action) {
 #line 148
         Barrel_StopActorLoopingSound(actor, stateController);
     }
-    if (((uintptr_t)(entry->enter))!= 0) {
-#line 151
-        ((void (*)(LevelActor *, struct Dest *))(entry->enter))(actor, stateController);
-#line 152
+    if (entry->enter != 0) {
+        entry->enter(actor, stateController);
     }
     flags = entry->flags;
     ((Dest *)stateController)->entry_flags = flags;

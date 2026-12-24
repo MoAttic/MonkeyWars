@@ -3,7 +3,6 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "COMMON/SHARED_VOIDCALLBACK.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/REC.H"
@@ -22,11 +21,11 @@ typedef struct BreakableContactRule {
 } BreakableContactRule;
 
 /* The hit record carries its team in byte 2 and its active flag in byte 3 of resourceKey. */
-#define HIT_TEAM(hit) ((s8)((hit)->resourceKey >> 16))
-#define HIT_ACTIVE(hit) ((s8)((hit)->resourceKey >> 24))
+#define HIT_TEAM(hit) ((hit)->state_result)
+#define HIT_ACTIVE(hit) ((hit)->busy)
 
-/* Apply the descriptor hit rule, then update the contact response timer. The timer is floorHeight and its limit is rotation.z. */
-void Action_UpdateBreakableHit(LevelActor *ctx, LevelActor *hit) {
+/* Apply the descriptor hit rule, then update the contact response timer. The timer is stateTimer and its limit is cueTimer. */
+void Action_UpdateBreakableHit(LevelActor *ctx, Dest *hit) {
     BreakableContactRule *rule = (BreakableContactRule *)(&(((ActorDefinitionHeader *)(ctx->definition)))->flags);
 #line 37
     ResourceManagerState eventState;
@@ -59,14 +58,14 @@ void Action_UpdateBreakableHit(LevelActor *ctx, LevelActor *hit) {
     }
     if ((rule->flags & 1) && HIT_ACTIVE(hit) != 0) {
         f32 timeLimit = rule->limit;
-        if (timeLimit == 0.0f || hit->rotation.z < timeLimit) {
-            if (hit->rotation.z == 0.0f) {
-                hit->floorHeight = 0.0f;
+        if (timeLimit == 0.0f || hit->cueTimer < timeLimit) {
+            if (hit->cueTimer == 0.0f) {
+                hit->stateTimer = 0.0f;
             }
-            hit->rotation.z = timeLimit;
+            hit->cueTimer = timeLimit;
         }
     }
-    if (hit->rotation.z != 0.0f && hit->rotation.z <= hit->floorHeight) {
+    if (hit->cueTimer != 0.0f && hit->cueTimer <= hit->stateTimer) {
         Actor_RequestActorState(ctx, hit, 1);
     }
 }
@@ -97,7 +96,7 @@ extern void Events_DispatchCallback(void *sourceActor, void *targetActor, s32 ev
 
 extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 
-void Action_ResolveBreakableHit(void *breakableHitContext, LevelActor *hitState) {
+void Action_ResolveBreakableHit(LevelActor *breakableHitContext, Dest *hitState) {
     ResourceManagerState local;
     s8 factor;
     f32 scale;
@@ -131,14 +130,14 @@ void Action_ResolveBreakableHit(void *breakableHitContext, LevelActor *hitState)
     }
 }
 
-void Action_SetEnterHandler(void *unused0, Dest *dispatchState) {
+void Action_SetEnterHandler(struct LevelActor *unused0, Dest *dispatchState) {
     ((dispatchState->table) = (&g_actionEnterDispatchTable));
 #line 140
     ((dispatchState->enter) = (&Action_InvokeOwnerCallback));
 #line 141
 }
 
-void Action_ToggleActorState(void *actor, void *requestContext) {
+void Action_ToggleActorState(struct LevelActor *actor, struct Dest *requestContext) {
     s32 different = Rumble_TestActorStateBit(&g_world, actor) != 1;
 
     if (different == 0) {
@@ -148,17 +147,16 @@ void Action_ToggleActorState(void *actor, void *requestContext) {
     }
 }
 
-void Action_InvokeOwnerCallback(void *callbackContext, Dest *callbackOwner) {
+void Action_InvokeOwnerCallback(struct LevelActor *callbackContext, Dest *callbackOwner) {
     StateEntry *obj = ((StateEntry *)(callbackOwner->entry));
     if (obj != 0) {
-        Shared_VoidCallback fn = ((Shared_VoidCallback)(obj->update));
-        if (fn != 0) {
-            ((void (*)(void *, Dest *))fn)(callbackContext, callbackOwner);
+        if (obj->update != 0) {
+            obj->update(callbackContext, callbackOwner);
         }
     }
 }
 
-void Action_ActivateActorAndClearMotion(void *actor, Dest *motionState) {
+void Action_ActivateActorAndClearMotion(struct LevelActor *actor, Dest *motionState) {
     ResourceManagerState local;
     Shared_World *flag;
 
@@ -176,7 +174,7 @@ void Action_ActivateActorAndClearMotion(void *actor, Dest *motionState) {
     }
 }
 
-void Action_DeactivateBreakable(LevelActor *breakableHitContext) {
+void Action_DeactivateBreakable(LevelActor *breakableHitContext, struct Dest *unusedBehavior) {
     ResourceManagerState local;
     Shared_World *flag;
 
@@ -193,14 +191,14 @@ void Action_DeactivateBreakable(LevelActor *breakableHitContext) {
     }
 }
 
-void Action_RequestInactiveState(void *a, void *b) {
+void Action_RequestInactiveState(struct LevelActor *a, struct Dest *b, struct Trigger *unusedTriggerRecord) {
     Actor_RequestActorState(a, b, 0); }
 
 void Action_EnableTriggerActor(Trigger *trigger) {
     Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 1);
 }
 
-void Action_RequestActiveState(void *a, void *b) {
+void Action_RequestActiveState(struct LevelActor *a, struct Dest *b, struct Trigger *unusedTriggerRecord) {
     Actor_RequestActorState(a, b, 1); }
 
 void Action_DisableTriggerActor(Trigger *trigger) {

@@ -105,7 +105,7 @@ void Playerai_UpdateCharacterModel(void *actor) {
         ((SharedPlayer *)actor)->actor.renderPass = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->variant;
 #line 96
     }
-    ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, actor, modelKind, ((SharedPlayer *)actor)->animationId);
+    Scene_ChangeInstanceModel(&g_world, actor, modelKind, ((SharedPlayer *)actor)->animationId);
 }
 
 void Playerai_UpdateHeldWeaponModel(SharedPlayer *actor) {
@@ -119,7 +119,7 @@ void Playerai_UpdateHeldWeaponModel(SharedPlayer *actor) {
     }
     modelOffset = use_hd_weapon_models(g_gameSession.players->active.count) ? 0 : 23;
 after:
-    ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &((SharedPlayer *)actor)->weapon,
+    Scene_ChangeInstanceModel(&g_world, &((SharedPlayer *)actor)->weapon,
         g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon]->fields.model + modelOffset,
         (s32)((uintptr_t *)(g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon]->states))[4]);
 #line 114

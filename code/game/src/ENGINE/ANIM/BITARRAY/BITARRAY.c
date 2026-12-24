@@ -60,7 +60,7 @@ void Bitarray_ExpandCurveSamples(uintptr_t *stream, f32 *out, s32 frames)
     *stream = cursor;
 }
 
-void Bitarray_ReadStridedFloatSamples(uintptr_t *bitCursor, void *sampleRecords, s32 sampleCount)
+void Bitarray_ReadStridedFloatSamples(uintptr_t *bitCursor, float *sampleRecords, s32 sampleCount)
 {
   int firstSampleIndex;
   s32 rawSampleBits;

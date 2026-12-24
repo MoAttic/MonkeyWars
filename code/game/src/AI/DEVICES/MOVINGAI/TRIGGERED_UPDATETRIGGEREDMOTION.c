@@ -34,7 +34,7 @@ extern void GameObject_DrawActorShadow(char *obj, void *unused, char *info);
 struct SharedTrackObject;
 extern void Track_RequestTrackByIds(LevelActor *owner, TrackRequestIds *obj);
 
-void Triggered_StartTriggerAnimation(void *actor, void *motionState, Trigger *trigger) {
+void Triggered_StartTriggerAnimation(struct LevelActor *actor, struct Dest *motionState, Trigger *trigger) {
     extern void Rumble_SetActorStateBit(Shared_World *a, void *b, int c);
     MovingAI_RequestMotionAnimation(actor, motionState, trigger->trackArgument);
     ((LevelActor *)actor)->flags = ((LevelActor *)actor)->flags | 0x2100;
@@ -42,7 +42,9 @@ void Triggered_StartTriggerAnimation(void *actor, void *motionState, Trigger *tr
     Rumble_SetActorStateBit(&g_world, actor, 0);
 }
 
-void Triggered_ClearCollisionAndActivate(LevelActor *actor) {
+void Triggered_ClearCollisionAndActivate(LevelActor *actor,
+                                         struct Dest *unusedBehavior,
+                                         struct Trigger *unusedTriggerRecord) {
     extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
     s32 v = actor->flags;
     v &= ~0x2000;
@@ -55,7 +57,8 @@ void Triggered_EnableTriggeredActorState(Trigger *trigger) {
     Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 1);
 }
 
-void Triggered_DeactivateForSequence(LevelActor *actor, s32 *sequenceFlags) {
+void Triggered_DeactivateForSequence(LevelActor *actor, struct Dest *behavior, struct Trigger *unusedTriggerRecord) {
+    s32 *sequenceFlags = (s32 *)&behavior->flags;
     extern void Rumble_SetActorStateBit(Shared_World *, void *, s32);
     actor->flags |= 0x2100;
     if (Cinema_IsSequenceInWindow() != 0) {
@@ -83,7 +86,7 @@ void Triggered_RequestTrackById(void *trackRequest) {
 #line 80
 
 /** Copy the source byte at offset 7 into two fields under object offset 0x18. */
-void Triggered_SetPairedDefinitionBytes(LevelActor *actor, int unusedContext, Trigger *triggerRecord) {
+void Triggered_SetPairedDefinitionBytes(LevelActor *actor, struct Dest *unusedContext, Trigger *triggerRecord) {
     void *inner = ((void *)(actor->definition));
 #line 84
     ((ActorDefinitionHeader *)inner)->first = (s8)triggerRecord->trackArgument;
@@ -92,7 +95,11 @@ void Triggered_SetPairedDefinitionBytes(LevelActor *actor, int unusedContext, Tr
     ((ActorDefinitionHeader *)inner)->second = (s8)triggerRecord->trackArgument;
 }
 
-void Triggered_DrawAnimatedVariants(char *actor, void *renderContext, struct Rec *info) {
+void Triggered_DrawAnimatedVariants(struct LevelActor *levelActor,
+                                    struct Dest *renderContext,
+                                    struct ActorRenderSettings *settingsRecord) {
+    char *actor = (char *)levelActor;
+    struct Rec *info = (struct Rec *)settingsRecord;
     struct ActorRenderSettings *settings = (struct ActorRenderSettings *)info;
     int i;
     int n;
@@ -283,9 +290,9 @@ f32 Barrel_GetSignedAngleToPoint(void *, CVector3);
 
 extern char g_triggeredMotionDispatchTable;
 
-extern void PlayerMatrix_UpdateTriggeredMotion(SharedPlayer *mover, Dest *rider);
+extern void PlayerMatrix_UpdateTriggeredMotion(struct LevelActor *levelActor, struct Dest *behavior);
 
-extern void Device_BuildPlayerMatrix(void *object, void *state);
+extern void Device_BuildPlayerMatrix(struct LevelActor *levelActor, struct Dest *behavior);
 
 extern f32 k_triggeredInitialMotionScale;
 
@@ -359,7 +366,8 @@ struct Cursor;
 /* Warning: Gap in callee-saved word stack region.
  * Saved: [0x40, 0x44, 0x48, 0x4c, 0x50, 0x54, 0x58, 0x68, 0x6c], gap at: 0x5c. */
 /* Steers an actor along path nodes, blending direction, speed and orientation as it advances waypoints. */
-void Triggered_AdvancePathMotion(SharedPlayer *actor, Dest *pathState) {
+void Triggered_AdvancePathMotion(struct LevelActor *levelActor, Dest *pathState) {
+    SharedPlayer *actor = (SharedPlayer *)levelActor;
     LevelActor *path = &actor->actor;
     Triple initial;
     CVector3 vec0;
@@ -521,7 +529,7 @@ void Triggered_PathMotionNoOp(void) {
 }
 
 /* Picks the motion sound from the behavior record's platform phase and, at rest, its action state. */
-s32 Triggered_SelectMotionSound(void *context, Dest *option) {
+s32 Triggered_SelectMotionSound(struct LevelActor *context, Dest *option) {
     s32 result;
     switch (option->motionPhase) {
     case 3:
@@ -554,7 +562,7 @@ void Triggered_TestActorStateCallback(void *actorHandle) {
 #line 547
 }
 
-void Triggered_InitializeMotionState(void *object, void *state)
+void Triggered_InitializeMotionState(struct LevelActor *object, struct Dest *state)
 {
     SharedPlayer *actor = object;
     Dest *motionState = state;
@@ -594,7 +602,7 @@ void Triggered_InitializeMotionState(void *object, void *state)
     }
 }
 
-void Triggered_ResetMotionState(void *object, void *state) {
+void Triggered_ResetMotionState(struct LevelActor *object, struct Dest *state) {
     SharedPlayer *player = object;
     Dest *motionState = state;
     motionState->state = 0;

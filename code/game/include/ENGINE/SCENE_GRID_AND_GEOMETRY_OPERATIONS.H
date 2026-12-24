@@ -1,5 +1,6 @@
 #ifndef ENGINE_SCENE_GRID_AND_GEOMETRY_OPERATIONS_H
 #define ENGINE_SCENE_GRID_AND_GEOMETRY_OPERATIONS_H
+#include "COMMON/CALLBACK_TYPES.H"
 #include "COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H"
 #include "SCENE/SCENE_UPDATEANDDRAWWORLD.H"
 #include "COMMON/GLOBALS.H"
@@ -10,6 +11,6 @@ extern void Scene_RequestVisibleGridSections(Shared_World *);
 extern void Scene_BuildCachedGeometry(Shared_World *world);
 extern const char s_gridSectionText[];
 extern void Scene_DrawCachedOpaqueGeometry(Shared_World *scene, void *camera);
-extern void Scene_BuildPlacedActors(Shared_World *world, struct CacheResourceBlockView * *handle);
+extern void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 extern void Scene_InitPreview(Shared_World *world, s32 level);
 #endif

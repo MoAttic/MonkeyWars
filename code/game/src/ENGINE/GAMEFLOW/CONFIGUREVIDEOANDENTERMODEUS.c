@@ -12,7 +12,7 @@
 
 /* 802944E8_5.CPP */
 /** Perform the no-op callback at VRAM 0x80294ABC. */
-void Session_InitializeTransitionMode(void) {
+void Session_InitializeTransitionMode(struct GameSession *unusedGameSession) {
 }
 
 #if defined(VERSION_US)
@@ -45,8 +45,8 @@ void ConfigureVideoAndEnterModeUs(char *state) {
 #if !(defined(VERSION_US))
 
 
-void Session_EnterPendingSessionMode(void *gameSession) {
-    void (*callback)(void *gameSession);
+void Session_EnterPendingSessionMode(struct GameSession *gameSession) {
+    SessionCallback *callback;
     s32 index;
 
     if ((g_gameModeTransitionFrames == 2) &&
@@ -57,7 +57,7 @@ void Session_EnterPendingSessionMode(void *gameSession) {
         Cinema_EndSequence();
         G_SoundStopExcept(SOUND_MODE_ENTRY_KEPT_KEY);
         Control_SetControllerMode(0);
-        callback = ((void (*)(void *))(g_sessionCallbacks[((struct GameSession *)gameSession)->mode].initialize));
+        callback = g_sessionCallbacks[((struct GameSession *)gameSession)->mode].initialize;
 #line 71
         if (callback != 0) {
             callback(gameSession);
@@ -67,30 +67,30 @@ void Session_EnterPendingSessionMode(void *gameSession) {
 #endif
 
 /* 802944E8_9.CPP */
-void Session_DrawTransitionMode(void) {
+void Session_DrawTransitionMode(struct GameSession *unusedGameSession) {
 }
 #if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void Session_InitializeMode18(void) {
-}
-#endif
-#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void Session_UpdateMode18(void) {
+void Session_InitializeMode18(struct GameSession *unusedGameSession) {
 }
 #endif
 #if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void Session_DrawMode18(void) {
+void Session_UpdateMode18(struct GameSession *unusedGameSession) {
 }
 #endif
 #if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void Session_InitializeMode19(void) {
+void Session_DrawMode18(struct GameSession *unusedGameSession) {
 }
 #endif
 #if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void Session_UpdateMode19(void) {
+void Session_InitializeMode19(struct GameSession *unusedGameSession) {
 }
 #endif
 #if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-void Session_DrawMode19(void) {
+void Session_UpdateMode19(struct GameSession *unusedGameSession) {
+}
+#endif
+#if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
+void Session_DrawMode19(struct GameSession *unusedGameSession) {
 }
 #endif
 

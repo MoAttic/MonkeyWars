@@ -61,9 +61,9 @@ void Link_DispatchActorLinks(void *touched, s32 event, void *actor)
 
 static void state_enter(void) {}
 
-static void handle_contact(void *actor, void *behavior, CCollisionInfo2_t *response)
+static void handle_contact(LevelActor *mover, struct Dest *behavior, void *response)
 {
-    Test_Check(behavior == &((LevelActor *)actor)->behavior, "the handler gets the behavior of the actor");
+    Test_Check(behavior == &mover->behavior, "the handler gets the behavior of the actor");
     seen.handled = response;
 }
 

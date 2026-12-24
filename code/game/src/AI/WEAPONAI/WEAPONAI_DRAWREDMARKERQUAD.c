@@ -204,7 +204,7 @@ s32 Weaponai_NextAvailableWeapon(SharedPlayer *player) {
     return result;
 }
 
-void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController) {
+void Weaponai_UpdateCallbacksAndTimers(struct LevelActor *actorStorage, struct Dest *stateController) {
     LevelActor *weapon = actorStorage;
     Dest *fireState = stateController;
     void *actor;
@@ -215,7 +215,7 @@ void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController
     f32 zero;
     f32 timer;
     StateEntry *callback_owner;
-    void (*callback)(void *, void *);
+    ActorStateCallback *callback;
 
     actor = weapon->behavior.animation;
     index = ((SharedPlayer *)(actor))->actionState;
@@ -256,13 +256,13 @@ void Weaponai_UpdateCallbacksAndTimers(void *actorStorage, void *stateController
 
     callback_owner = ((StateEntry *)(fireState->entry));
     if (callback_owner != 0) {
-        callback = ((void (*)(void *, void *))(callback_owner->update));
+        callback = callback_owner->update;
         if (callback != 0) {
             callback(actorStorage, stateController);
         }
     }
 
-    callback = ((void (*)(void *, void *))(g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon]->draw));
+    callback = g_weaponInfoByType[((SharedPlayer *)actor)->selectedWeapon]->draw;
     if (callback != 0) {
         callback(actorStorage, stateController);
     }

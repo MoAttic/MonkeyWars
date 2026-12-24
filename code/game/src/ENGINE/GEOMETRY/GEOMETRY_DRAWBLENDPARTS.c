@@ -45,21 +45,24 @@ extern void Geometry_ExpandModelCommands(uintptr_t unused, struct CacheResourceB
 /**
  * Cache decoder of a basic model.
  */
-void Geometry_ExpandBasicModel(uintptr_t unused, void *modelResource) {
+void Geometry_ExpandBasicModel(uintptr_t unused, struct ResourceLoadRequest *loadRequest) {
+    void *modelResource = (void *)loadRequest;
     Geometry_ExpandModelCommands(unused, ((struct CacheResourceBlockView **)(uintptr_t)(modelResource)), 0, 0);
 }
 
 /**
  * Cache decoder of a model with a sentinel section.
  */
-void Geometry_ExpandModelWithSentinel(uintptr_t unused, void *modelResource) {
+void Geometry_ExpandModelWithSentinel(uintptr_t unused, struct ResourceLoadRequest *loadRequest) {
+    void *modelResource = (void *)loadRequest;
     Geometry_ExpandModelCommands(unused, ((struct CacheResourceBlockView **)(uintptr_t)(modelResource)), 0, 1);
 }
 
 /**
  * Cache decoder of an extended model.
  */
-void Geometry_ExpandExtendedModel(uintptr_t unused, void *modelResource) {
+void Geometry_ExpandExtendedModel(uintptr_t unused, struct ResourceLoadRequest *loadRequest) {
+    void *modelResource = (void *)loadRequest;
     Geometry_ExpandModelCommands(unused, ((struct CacheResourceBlockView **)(uintptr_t)(modelResource)), 1, 0);
 }
 

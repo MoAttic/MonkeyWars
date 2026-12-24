@@ -27,6 +27,16 @@ extern "C" {
 #define OPT_VALUE_BYTES 48
 /** Cue played when a slider row turns. */
 #define OPT_CUE_TICK 1120u
+/** Owner of the credits roll the Cheats page opens. */
+#define OPT_PAGE_CREDITS 20033
+/** Lines of the credits shown at once. */
+#define OPT_CREDITS_SHOWN 10
+/** Game frames a credits line stands before the roll moves up by one. */
+#define OPT_CREDITS_TICKS 36
+/** Most monitors or playback devices the rows list. */
+#define OPT_OUTPUT_MAX 16
+/** Most bytes of a monitor or playback device name. */
+#define OPT_OUTPUT_NAME 128
 /** Music track the options pages play. */
 #define OPT_TRACK_MENU 52u
 
@@ -38,6 +48,11 @@ typedef enum OptRowKind {
     OPT_ROW_FRACTION,  /**< A cvar from 0 to 1 in tenths, drawn as a slider shown in percent. */
     OPT_ROW_CHOICE,    /**< A cvar that takes one of the labels, by index or by the matching values text. */
     OPT_ROW_CHEAT,     /**< One of the game cheats, read and written through the bound cheat hooks. */
+    OPT_ROW_RESOLUTION, /**< The window size over the two size cvars, greyed with the display's size outside a window. */
+    OPT_ROW_FRAME_RATE, /**< The frame cap over its cvar and the unlock that lets it hold. */
+    OPT_ROW_MONITOR,    /**< The monitor by number and name, greyed in a window and with one monitor. */
+    OPT_ROW_AUDIO_DEVICE, /**< The playback device by name, AUTO for the system default. */
+    OPT_ROW_CREDIT,    /**< One line of the credits roll, target lines below its top. Never focused. */
     OPT_ROW_LINK,      /**< Opens the options screen named by target. */
     OPT_ROW_SAVE,      /**< Writes config.cfg and closes the page. */
     OPT_ROW_BACK       /**< Writes config.cfg and closes the page. */
@@ -46,6 +61,7 @@ typedef enum OptRowKind {
 /**
  * The words of a row: the cartridge string of a given id, or for a word the cartridge lacks the port's literal. A caption
  * sets one of the two and the builder fails on a row that sets neither or a string id the cartridge table does not hold.
+ * A credits line alone sets neither, since its words come from the roll.
  */
 typedef struct OptCaption {
     const char *text; /**< A port word the cartridge has no string for, or nullptr. */
@@ -60,7 +76,7 @@ typedef struct OptRow {
     int min, max, step;             /**< Range limits and step. */
     const char *const *labels;      /**< Choice labels, nullptr terminated. */
     const char *const *values;      /**< Choice cvar texts, or nullptr when the cvar holds the label index. */
-    int target;                     /**< Screen owner a link opens or the cheat index. */
+    int target;                     /**< Screen owner a link opens, the cheat index or the credits line. */
     int section;                    /**< Tab index on a tabbed page, or -1 to show on every tab. */
     bool percent;                   /**< Format a whole range value with a trailing percent sign. */
     bool experimental;              /**< The row is marked Experimental in its caption. */
@@ -75,20 +91,35 @@ typedef struct OptPage {
     float min_w;
     const OptRow *rows;
     int count;
+    bool start_on_back;             /**< The cursor opens on the last row, GO BACK, in place of the first. */
 } OptPage;
 
-/** Hooks and stores the options rows read and write. */
+/** The outputs of the machine, as the rows show them. */
+typedef struct OptOutputs {
+    int monitor_count;                             /**< Monitors named, 0 with no window. */
+    char monitor[OPT_OUTPUT_MAX][OPT_OUTPUT_NAME]; /**< Names in the order the display cvar counts. */
+    unsigned display_w, display_h;                 /**< Size of the display the window is on, 0 when unknown. */
+    int device_count;                              /**< Playback devices named, 0 with no audio. */
+    char device[OPT_OUTPUT_MAX][OPT_OUTPUT_NAME];  /**< Names the audio device cvar takes, each once. */
+} OptOutputs;
+
+/** Hooks and stores the options rows read and write. Every member is required. */
 typedef struct OptBinding {
     MoTechCvarRegistry *cvars;
     MoTechConfig *config;
     int (*cheat_is_on)(int index);
     void (*cheat_set)(int index, int on);
+    int (*cheat_is_locked)(int index);
+    /** Fills the outputs of the machine as they are now. The struct comes zeroed. */
+    void (*outputs)(OptOutputs *out);
+    /** Gives a line of the credits, or nullptr for the one past the last. No call goes further. */
+    const char *(*credits_line)(int index);
 } OptBinding;
 
 /**
  * Binds the options rows to the live registry, config and cheat hooks.
  * @param binding Borrowed binding that outlives every options screen.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID when the registry or config is missing.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID when a member is missing.
  */
 int Options_Bind(const OptBinding *binding);
 
@@ -123,7 +154,8 @@ const char *Options_RowCaption(const OptRow *row);
 /**
  * Builds the node tree of a page from its table.
  * @param page Page table.
- * @param focus_id Receives the id of the first focusable row.
+ * @param focus_id Holds the id the cursor stands on, 0 for a page that opens. Receives the same id while a row that
+ *        takes the cursor has it, else the row the page opens on.
  * @return The root node, valid until the next build of the same page, or nullptr for an unknown page.
  */
 const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id);
@@ -148,7 +180,8 @@ float Options_RowLevel(const OptRow *row);
  * Turns one row by a step.
  * @param row Row table entry.
  * @param delta Minus one or one.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing cvar, or the status the cvar validator refused with.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing cvar, MOTECH_ERR_UNSUPPORTED for a greyed output row, or the
+ *         status the cvar validator refused with.
  */
 int Options_RowAdjust(const OptRow *row, int delta);
 
@@ -190,6 +223,12 @@ int Options_TabAdjust(const OptPage *page, int delta);
  * @param page Page table.
  */
 void Options_TabReset(const OptPage *page);
+
+/** Puts the credits roll back to its first line, as when its page opens. */
+void Options_CreditsReset(void);
+
+/** Steps the credits roll by one game frame. It stops with the last line at the bottom. */
+void Options_CreditsTick(void);
 
 /**
  * Copies the cvar a row just changed into the game setting that still holds the same option for the running match: the blood

@@ -172,6 +172,22 @@ static SDL_AudioDeviceID find_device(const char *name)
     return found;
 }
 
+int S_OutSdlDevices(char names[][S_OUT_DEVICE_NAME], int capacity)
+{
+    int count = 0, written = 0;
+    SDL_AudioDeviceID *devices = SDL_WasInit(SDL_INIT_AUDIO) ? SDL_GetAudioPlaybackDevices(&count) : nullptr;
+    for (int i = 0; devices && i < count && written < capacity; ++i) {
+        const char *name = SDL_GetAudioDeviceName(devices[i]);
+        bool skip = !name || !name[0] || strlen(name) >= S_OUT_DEVICE_NAME || strchr(name, '"');
+        for (int seen = 0; seen < written && !skip; ++seen)
+            skip = !strcmp(names[seen], name);
+        if (!skip)
+            (void)snprintf(names[written++], S_OUT_DEVICE_NAME, "%s", name);
+    }
+    SDL_free(devices);
+    return written;
+}
+
 /**
  * Opens a playback device with a layout and a spatial mode and starts it. The mixer behind the pull function is not
  * touched, so a caller that reopens the device keeps its music, voices and volumes.

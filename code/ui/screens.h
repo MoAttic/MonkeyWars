@@ -18,7 +18,7 @@ extern "C" {
 
 enum { BACKDROP_NONE, BACKDROP_ORIGINAL, BACKDROP_ROCK };
 
-/* Layout kind for the Enhanced Menus console screens. A rock page with no console (the
+/* Layout kind for the console screens. A rock page with no console (the
  * Main Menu and every options page) is NONE: its stone covers the whole window behind its panel,
  * which the solved tree of its screen places. */
 enum {
@@ -117,6 +117,7 @@ static inline const MwuiScreen *screen_find(int owner)
         {20030, "Apply changes confirmation", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20031, "Player settings", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20032, "Cheats", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP | NEEDS_RAW_BUTTONS, MWUI_CN, 0},
+        {20033, "Credits", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20034, "Audio output", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20035, "Expansions", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20036, "Accessing Controller Pak", BACKDROP_NONE, PAUSE_NONE, 0, MWUI_CN, 0},

@@ -78,3 +78,7 @@ int Cheat_Poll(void) {
 void Cheat_Reset(void) {
     s_coded = 0;
 }
+
+const char *Credits_Line(int i) {
+    return i < 0 ? 0 : ((const char *const *)g_creditsLocalizedLines[0])[i];
+}

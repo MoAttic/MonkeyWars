@@ -609,30 +609,6 @@
       "defaults": {
         "n64/expansion_pak": "true"
       }
-    },
-    {
-      "id": "enhanced_menus",
-      "label": "Menu Style",
-      "group": "Gameplay",
-      "advanced": true,
-      "help": "Switch between enhanced PC menus and the original menu layout.",
-      "choices": [
-        {
-          "label": "Enhanced PC Menus",
-          "set": {
-            "menu/enhanced": "true"
-          }
-        },
-        {
-          "label": "Original Menus",
-          "set": {
-            "menu/enhanced": "false"
-          }
-        }
-      ],
-      "defaults": {
-        "menu/enhanced": "true"
-      }
     }
   ],
   "saves": [

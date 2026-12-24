@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Registers the thirteen options screens from their row tables.
+ * @module Registers the fourteen options screens from their row tables.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,7 +14,7 @@ static char s_value_text[32][OPT_MAX_ROWS][OPT_VALUE_BYTES];
 /**
  * Builds the node tree of one options screen.
  * @param state The page table.
- * @param focus_id Receives the first focusable row id.
+ * @param focus_id Holds the kept row id, 0 on opening, and receives the row the cursor stands on.
  * @return The root node.
  */
 static const MwuiNode *options_build(void *state, int *focus_id) {

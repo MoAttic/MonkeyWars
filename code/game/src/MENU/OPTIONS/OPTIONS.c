@@ -129,6 +129,10 @@ int G_MenuOptionsAction(int owner, const MwuiAction *action) {
     case OPT_ROW_TOGGLE:
     case OPT_ROW_CHOICE:
     case OPT_ROW_CHEAT:
+    case OPT_ROW_RESOLUTION:
+    case OPT_ROW_FRAME_RATE:
+    case OPT_ROW_MONITOR:
+    case OPT_ROW_AUDIO_DEVICE:
         return row_turn(owner, row, action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
     default:
         return MOTECH_OK;

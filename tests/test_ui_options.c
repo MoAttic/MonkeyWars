@@ -45,6 +45,17 @@ bool G_MatchPaused(void) { return s_paused; }
 int G_OptionRowMirror(const OptRow *row) { s_mirrored = row; return MOTECH_OK; }
 static int cheat_is_on(int index) { return s_cheats[index]; }
 static void cheat_set(int index, int on) { s_cheats[index] = on; }
+static int s_locked;
+static int cheat_is_locked(int index) { return index < s_locked; }
+static OptOutputs s_machine;
+static void outputs(OptOutputs *out) { *out = s_machine; }
+/* Twelve lines, so a roll of ten moves up twice. */
+static const char *credits_line(int index) {
+    static const char *const lines[] = {"        TEAM", "", "TWO", "THREE", "FOUR", "FIVE", "SIX",
+                                        "SEVEN",        "EIGHT", "NINE", "TEN", "ELEVEN", nullptr};
+    Test_Check(index >= 0 && index <= 12, "the roll never reads past the end of the credits");
+    return lines[index];
+}
 
 static const OptRow *row_named(int owner, const char *caption, int *id) {
     const OptPage *page = Options_PageFind(owner);
@@ -56,8 +67,234 @@ static const OptRow *row_named(int owner, const char *caption, int *id) {
     return nullptr;
 }
 
+/**
+ * Finds the node of a row in the tree a page builds now.
+ * @param owner Page owner id.
+ * @param id Row id.
+ * @param focus Holds the kept cursor and receives the cursor of the page.
+ * @return The node, or nullptr when the active tab does not show the row.
+ */
+static const MwuiNode *node_of(int owner, int id, int *focus) {
+    const MwuiNode *root = Options_PageBuild(Options_PageFind(owner), focus);
+    for (int i = 0; root && i < root->child_count; ++i)
+        if (root->children[i].id == id)
+            return &root->children[i];
+    return nullptr;
+}
+
+/**
+ * Checks the text a row shows.
+ * @param row Row table entry.
+ * @param want The text.
+ */
+static void reads(const OptRow *row, const char *want) {
+    char text[OPT_VALUE_BYTES] = "";
+    const int status = Options_RowValue(row, text, sizeof text);
+    if (status != MOTECH_OK || strcmp(text, want))
+        fprintf(stderr, "row reads '%s' (status %d), wanted '%s'\n", text, status, want);
+    Test_Check(status == MOTECH_OK && !strcmp(text, want), "the row reads its setting");
+}
+
+/**
+ * Checks the text of a cvar.
+ * @param cvars Registry.
+ * @param name Cvar name.
+ * @param want The text.
+ */
+static void holds(MoTechCvarRegistry *cvars, const char *name, const char *want) {
+    const char *text = motech_cvar_find(cvars, name)->string;
+    if (strcmp(text, want))
+        fprintf(stderr, "%s holds '%s', wanted '%s'\n", name, text, want);
+    Test_Check(!strcmp(text, want), "the cvar holds the setting");
+}
+
+/**
+ * Turns a row through the options action.
+ * @param owner Page owner id.
+ * @param id Row id.
+ * @param delta Minus one or one.
+ * @return The status of the action.
+ */
+static int turn(int owner, int id, int delta) {
+    return G_MenuOptionsAction(owner, &(MwuiAction){MWUI_ACT_ADJUST, id, delta, 0});
+}
+
+/**
+ * RESOLUTION, FRAME RATE and MONITOR on the Display tab.
+ * @param cvars Registry.
+ */
+static void check_display(MoTechCvarRegistry *cvars) {
+    int size_id = 0, rate_id = 0, monitor_id = 0, focus = 0;
+    const OptRow *size = row_named(20002, "RESOLUTION:", &size_id);
+    const OptRow *rate = row_named(20002, "FRAME RATE:", &rate_id);
+    const OptRow *monitor = row_named(20002, "MONITOR:", &monitor_id);
+    Test_Check(size && rate && monitor && size->section == 0 && rate->section == 0 && monitor->section == 0,
+               "the Display tab shows the resolution, the frame rate and the monitor");
+    Options_TabReset(Options_PageFind(20002));
+
+    /* Outside a window the resolution is the display's own: shown, greyed and refused. */
+    s_machine = (OptOutputs){.monitor_count = 2, .display_w = 2560, .display_h = 1440};
+    strcpy(s_machine.monitor[0], "DELL U2720Q");
+    strcpy(s_machine.monitor[1], "Samsung Odyssey G9 Ultra Wide");
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_FULLSCREEN, "1") == MOTECH_OK, "borderless sets");
+    Test_Check(node_of(20002, size_id, &focus)->disabled, "the resolution is greyed outside a window");
+    reads(size, "AUTO 2560X1440");
+    Test_Check(turn(20002, size_id, 1) == MOTECH_ERR_UNSUPPORTED &&
+                   Options_RowSetLevel(size, 1.0f) == MOTECH_ERR_UNSUPPORTED,
+               "a greyed resolution refuses a turn and a level");
+    holds(cvars, SYS_CVAR_WINDOW_WIDTH, "640");
+
+    /* The monitor reads its number and name, cut to its column, and steps around. */
+    Test_Check(!node_of(20002, monitor_id, &focus)->disabled && node_of(20002, monitor_id, &focus)->kind == MWUI_CHOICE,
+               "the monitor is a list and no slider");
+    reads(monitor, "1: DELL U2720Q");
+    Test_Check(turn(20002, monitor_id, 1) == MOTECH_OK, "the monitor turns");
+    holds(cvars, SYS_CVAR_DISPLAY, "1");
+    reads(monitor, "2: SAMSUNG ODYSSEY G...");
+    Test_Check(turn(20002, monitor_id, 1) == MOTECH_OK, "the monitor wraps");
+    holds(cvars, SYS_CVAR_DISPLAY, "0");
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_DISPLAY, "5") == MOTECH_OK, "a monitor that is gone stays saved");
+    reads(monitor, "6: NOT CONNECTED");
+    Test_Check(turn(20002, monitor_id, -1) == MOTECH_OK, "a monitor that is gone turns to the first");
+    holds(cvars, SYS_CVAR_DISPLAY, "0");
+    s_machine.monitor_count = 1;
+    Test_Check(node_of(20002, monitor_id, &focus)->disabled && turn(20002, monitor_id, 1) == MOTECH_ERR_UNSUPPORTED,
+               "one monitor is greyed");
+    reads(monitor, "1: DELL U2720Q");
+    s_machine = (OptOutputs){0};
+    Test_Check(node_of(20002, monitor_id, &focus)->disabled, "no monitor is greyed");
+    reads(monitor, "NONE");
+    reads(size, "AUTO");
+
+    /* In a window the resolution steps through its sizes, both cvars at once, and the monitor is greyed. */
+    s_machine = (OptOutputs){.monitor_count = 2};
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_FULLSCREEN, "0") == MOTECH_OK, "windowed sets");
+    Test_Check(!node_of(20002, size_id, &focus)->disabled && node_of(20002, monitor_id, &focus)->disabled,
+               "a window frees the resolution and greys the monitor");
+    reads(size, "640X480");
+    Test_Check(turn(20002, size_id, 1) == MOTECH_OK, "the resolution steps up");
+    reads(size, "960X720");
+    holds(cvars, SYS_CVAR_WINDOW_WIDTH, "960");
+    holds(cvars, SYS_CVAR_WINDOW_HEIGHT, "720");
+    Test_Check(turn(20002, size_id, -1) == MOTECH_OK && turn(20002, size_id, -1) == MOTECH_OK, "it steps down and wraps");
+    reads(size, "3840X2160");
+    Test_Check(turn(20002, size_id, 1) == MOTECH_OK, "it wraps up");
+    reads(size, "640X480");
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, "1700") == MOTECH_OK &&
+                   motech_cvar_set(cvars, SYS_CVAR_WINDOW_HEIGHT, "1000") == MOTECH_OK,
+               "a size of no entry sets");
+    reads(size, "1700X1000");
+    Test_Check(turn(20002, size_id, -1) == MOTECH_OK, "a size of no entry steps to its neighbour");
+    reads(size, "1600X900");
+    Test_Check(Options_RowSetLevel(size, 0.0f) == MOTECH_OK, "a level picks a size");
+    reads(size, "640X480");
+
+    /* The frame rate names each cap and turns the unlock on, since a cap holds only with it. */
+    static const char *const names[] = {"AUTO", "30 FPS (ORIGINAL)", "60 FPS", "120 FPS", "UNLIMITED"};
+    static const char *const caps[] = {"auto", "30", "60", "120", "max"};
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, "60") == MOTECH_OK &&
+                   motech_cvar_set(cvars, SYS_CVAR_FPS_UNLOCK, "0") == MOTECH_OK,
+               "a cap that does not hold sets");
+    for (int i = 0; i < 5; ++i) {
+        reads(rate, names[i]);
+        Test_Check(turn(20002, rate_id, 1) == MOTECH_OK, "the frame rate turns");
+        holds(cvars, SYS_CVAR_FPS_CAP, caps[(i + 1) % 5]);
+        holds(cvars, SYS_CVAR_FPS_UNLOCK, "1");
+    }
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, "144") == MOTECH_OK, "a cap of no entry sets");
+    reads(rate, "144 FPS");
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, "0") == MOTECH_OK, "a cap of zero sets");
+    reads(rate, "UNLIMITED");
+    Test_Check(turn(20002, rate_id, 1) == MOTECH_OK, "unlimited wraps");
+    reads(rate, "AUTO");
+}
+
+/**
+ * AUDIO DEVICE on the Audio Output page.
+ * @param cvars Registry.
+ */
+static void check_audio_device(MoTechCvarRegistry *cvars) {
+    int id = 0, focus = 0;
+    const OptRow *device = row_named(20034, "AUDIO DEVICE:", &id);
+    s_machine = (OptOutputs){.device_count = 2};
+    strcpy(s_machine.device[0], "USB Headset");
+    strcpy(s_machine.device[1], "Caf\xC3\xA9 Speakers");
+    Test_Check(device && id == 1 && node_of(20034, id, &focus)->kind == MWUI_CHOICE, "the audio device leads its page");
+    reads(device, "AUTO");
+    Test_Check(turn(20034, id, 1) == MOTECH_OK, "the device turns");
+    holds(cvars, SYS_CVAR_AUDIO_DEVICE, "USB Headset");
+    reads(device, "USB HEADSET");
+    Test_Check(turn(20034, id, 1) == MOTECH_OK, "the device turns again");
+    holds(cvars, SYS_CVAR_AUDIO_DEVICE, "Caf\xC3\xA9 Speakers");
+    reads(device, "CAF? SPEAKERS");
+    s_machine.device_count = 0;
+    reads(device, "CAF? SPEAKERS");
+    Test_Check(turn(20034, id, 1) == MOTECH_OK, "an unplugged device turns to AUTO");
+    holds(cvars, SYS_CVAR_AUDIO_DEVICE, "auto");
+    Test_Check(turn(20034, id, -1) == MOTECH_OK, "with no device AUTO is the one entry");
+    holds(cvars, SYS_CVAR_AUDIO_DEVICE, "auto");
+}
+
+/** The rows, cursor and locks of Cheats, and the credits roll it opens. */
+static void check_cheats_page(void) {
+    static const char *const captions[] = {"ALL WEAPONS:",       "UNLIMITED AMMO:",     "ALL CHARACTERS:", "EXTRA MODES:",
+                                           "ENABLE ALL CHEATS:", "ENABLE ALL UNLOCKS:", "CREDITS",         "GO BACK"};
+    const OptPage *cheats = Options_PageFind(20032);
+    const OptPage *credits = Options_PageFind(OPT_PAGE_CREDITS);
+    char text[OPT_VALUE_BYTES];
+    int id = 0, focus = 0;
+    Test_Check(cheats->count == 8, "cheats has six toggles, CREDITS and GO BACK");
+    for (int i = 0; i < cheats->count; ++i)
+        Test_Check(!strcmp(Options_RowCaption(&cheats->rows[i]), captions[i]), "the cheats rows stand in order");
+    Test_Check(Options_PageBuild(cheats, &focus) && focus == 8, "cheats opens on GO BACK");
+    focus = 3;
+    Test_Check(Options_PageBuild(cheats, &focus) && focus == 3, "a rebuilt page keeps its cursor");
+    s_locked = 3;
+    Test_Check(node_of(20032, 3, &focus)->disabled && !node_of(20032, 4, &focus)->disabled, "a locked cheat is greyed");
+    focus = 3;
+    Test_Check(Options_PageBuild(cheats, &focus) && focus == 8, "a cursor on a row that was greyed goes to GO BACK");
+    s_locked = 0;
+
+    row_named(20032, "CREDITS", &id);
+    Test_Check(G_MenuOptionsAction(20032, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0}) == MOTECH_OK &&
+                   s_opened == OPT_PAGE_CREDITS,
+               "CREDITS opens the credits");
+    focus = 0;
+    const MwuiNode *root = Options_PageBuild(credits, &focus);
+    Test_Check(root && root->child_count == OPT_CREDITS_SHOWN + 1 && focus == OPT_CREDITS_SHOWN + 1,
+               "credits shows ten lines and stands on GO BACK");
+    for (int i = 0; i < OPT_CREDITS_SHOWN; ++i)
+        Test_Check(root->children[i].kind == MWUI_LABEL && options_text((void *)credits, root->children[i].text_key),
+                   "each credits line is a label with a text");
+    Options_CreditsReset();
+    reads(&credits->rows[0], "TEAM");
+    reads(&credits->rows[9], "NINE");
+    for (int i = 1; i < OPT_CREDITS_TICKS; ++i)
+        Options_CreditsTick();
+    reads(&credits->rows[0], "TEAM");
+    Options_CreditsTick();
+    Test_Check(Options_RowValue(&credits->rows[0], text, sizeof text) == MOTECH_OK && !text[0], "the roll moves up a line");
+    for (int i = 0; i < OPT_CREDITS_TICKS * 5; ++i)
+        Options_CreditsTick();
+    reads(&credits->rows[0], "TWO");
+    reads(&credits->rows[9], "ELEVEN");
+    Options_CreditsReset();
+    reads(&credits->rows[0], "TEAM");
+}
+
+/**
+ * The menu style switch no code read is gone from the rows and from the cvar table.
+ * @param cvars Registry.
+ */
+static void check_no_menu_style(const MoTechCvarRegistry *cvars) {
+    int id = 0;
+    Test_Check(!motech_cvar_find(cvars, "ui_enhancedMenus"), "the menu style cvar is gone");
+    for (int p = 0; p < Options_PageCount(); ++p)
+        Test_Check(!row_named(Options_PageAt(p)->owner, "ENHANCED MENUS:", &id), "no page shows ENHANCED MENUS");
+}
+
 int main(void) {
-    static const int owners[] = {4, 6, 13, 28, 20001, 20002, 20005, 20007, 20028, 20029, 20030, 20032, 20034};
+    static const int owners[] = {4, 6, 13, 28, 20001, 20002, 20005, 20007, 20028, 20029, 20030, 20032, 20033, 20034};
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     char text[OPT_VALUE_BYTES];
     int id = 0, focus = 0;
@@ -78,16 +315,21 @@ int main(void) {
     Test_Check(Options_Bind(&(OptBinding){.cvars = cvars}) == MOTECH_ERR_INVALID, "a binding with no config is refused");
     static int config_stand_in;
     OptBinding binding = {.cvars = cvars, .config = (MoTechConfig *)&config_stand_in,
-                          .cheat_is_on = cheat_is_on, .cheat_set = cheat_set};
+                          .cheat_is_on = cheat_is_on, .cheat_set = cheat_set, .cheat_is_locked = cheat_is_locked,
+                          .outputs = outputs, .credits_line = credits_line};
+    OptBinding partial = binding;
+    partial.outputs = nullptr;
+    Test_Check(Options_Bind(&partial) == MOTECH_ERR_INVALID, "a binding with no outputs is refused");
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
 
     UI_ScreensOptions();
-    Test_Check(s_registered == 13, "thirteen options screens register");
-    for (int i = 0; i < 13; ++i) {
+    Test_Check(s_registered == 14, "fourteen options screens register");
+    for (int i = 0; i < 14; ++i) {
         const OptPage *page = Options_PageFind(owners[i]);
         Test_Check(page && s_defs[i].owner == owners[i], "each owner has a page and a screen");
         Test_Check(s_defs[i].backdrop == UI_BACKDROP_ROCK && s_defs[i].layer == UI_LAYER_MENU,
                    "each options page is solid rock on the menu layer");
+        focus = 0;
         const MwuiNode *root = s_defs[i].build(s_defs[i].state, &focus);
         Test_Check(root && root->child_count >= 1 && focus >= 1, "each page builds a tree with a focus");
         for (int r = 0; r < page->count; ++r) {
@@ -143,8 +385,10 @@ int main(void) {
     /* Switch to GRAPHICS tab and check brightness, anti-aliasing and r_smp. */
     Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, OPT_TAB_ID, 1, 0}) == MOTECH_OK,
                "video tab switches to GRAPHICS");
+    focus = OPT_TAB_ID;
     vid_tree = Options_PageBuild(video, &focus);
     Test_Check(!strcmp(vid_tree->children[0].text_key, "GRAPHICS"), "GRAPHICS tab is active");
+    Test_Check(focus == OPT_TAB_ID, "a turned tab keeps the cursor on the tabs");
     const OptRow *bright = row_named(20002, "BRIGHTNESS:", &id);
     Test_Check(bright && Options_RowValue(bright, text, sizeof text) == MOTECH_OK && !strcmp(text, "50%"),
                "brightness displays 50%");
@@ -261,6 +505,11 @@ int main(void) {
     Test_Check(blood_row && G_MenuOptionsAction(20005, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0}) == MOTECH_OK &&
                    s_mirrored == blood_row,
                "a turned row reaches the setting of the running match");
+
+    check_display(cvars);
+    check_audio_device(cvars);
+    check_cheats_page();
+    check_no_menu_style(cvars);
 
     /* An unregistered cvar fails fast. */
     const OptRow ghost = {.kind = OPT_ROW_TOGGLE, .caption = {.text = "GHOST"}, .cvar = "no_such_cvar", .labels = k_onoff};

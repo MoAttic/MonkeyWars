@@ -99,7 +99,6 @@ static const SysCvarRow table[] = {
     TOGGLE("r_menuRemasteredLook", "1"),
     TOGGLE("ui_menuCursor", "1"),
     TOGGLE("ui_smoothFilter", "1"),
-    TOGGLE("ui_enhancedMenus", "1"),
     RANGE("in_controlScheme", "2", 0, 2),
     TOGGLE("g_fragTagBug", "0"),
     TOGGLE("g_flyoverRun", "0"),

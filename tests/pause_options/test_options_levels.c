@@ -20,6 +20,9 @@
 static int s_cheats[4];
 static int cheat_is_on(int index) { return s_cheats[index]; }
 static void cheat_set(int index, int on) { s_cheats[index] = on; }
+static int cheat_is_locked(int index) { (void)index; return 0; }
+static void outputs(OptOutputs *out) { out->monitor_count = 1; }
+static const char *credits_line(int index) { return index < 40 ? "LINE" : nullptr; }
 
 /**
  * Finds a row by cvar name on one page.
@@ -105,7 +108,8 @@ int main(void) {
                    motech_cvar_register(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.5", MOTECH_CVAR_ARCHIVE) != nullptr,
                "the volume cvars register");
     OptBinding binding = {.cvars = cvars, .config = (MoTechConfig *)&config_stand_in, .cheat_is_on = cheat_is_on,
-                          .cheat_set = cheat_set};
+                          .cheat_set = cheat_set, .cheat_is_locked = cheat_is_locked, .outputs = outputs,
+                          .credits_line = credits_line};
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
 
     /* Every option row has a registered cvar and no row of any page is a touch row. */
@@ -116,7 +120,10 @@ int main(void) {
             const bool valued = row->kind == OPT_ROW_TOGGLE || row->kind == OPT_ROW_RANGE ||
                                 row->kind == OPT_ROW_FRACTION || row->kind == OPT_ROW_CHOICE;
             Test_Check(!valued || (row->cvar && motech_cvar_find(cvars, row->cvar)), "every option row has a cvar");
-            Test_Check(!says_touch(Options_RowCaption(row)), "no desktop options page holds a touch row");
+            /* A credits line takes its words from the roll and is the one row with no caption. */
+            const char *caption = Options_RowCaption(row);
+            Test_Check((caption == nullptr) == (row->kind == OPT_ROW_CREDIT), "every row but a credits line has a caption");
+            Test_Check(!caption || !says_touch(caption), "no desktop options page holds a touch row");
             Test_Check(!row->cvar || !says_touch(row->cvar), "no row binds a touch cvar");
         }
         for (int t = 0; t < page->tab_count; ++t)

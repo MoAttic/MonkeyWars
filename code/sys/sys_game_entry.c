@@ -22,6 +22,7 @@
 #include "assets/pack_png.h"
 #include "assets/pack_texture.h"
 #include "audio/s_events.h"
+#include "audio/s_out_sdl.h"
 #include "audio/s_plugin.h"
 #include "client/cl_capture.h"
 #include "client/cl_runner.h"
@@ -1073,6 +1074,13 @@ static int live_reconcile(void *user) {
     if (refused > 0)
         snprintf(expansion_notice, sizeof expansion_notice, "REFUSED %s: %s", SysLive_DomainName(live.refusals[0].domain),
                  live.refusals[0].error);
+    /* A refused setting went back to its last value, which can grey other rows of the options page that shows it. */
+    const int top = UI_ScreenTop(UI_LAYER_MENU);
+    if (refused > 0 && Options_PageFind(top)) {
+        const int status = UI_ScreenRefresh(top);
+        if (status != MOTECH_OK)
+            fprintf(stderr, "live: options page %d did not refresh: %s\n", top, motech_status_name(status));
+    }
     return MOTECH_OK;
 }
 
@@ -1426,6 +1434,30 @@ static void game_input(void *self, const MoTechInputEvent *event) {
     game_inner->on_input(self, event);
 }
 
+static_assert((int)OPT_OUTPUT_NAME == (int)S_OUT_DEVICE_NAME, "a device name fits its options row");
+
+/**
+ * Fills the monitors and playback devices the options rows name. A run with no window or no audio has none.
+ *
+ * @param out Receives the outputs, zeroed by the caller.
+ */
+static void options_outputs(OptOutputs *out) {
+    Sys_MonitorInfo monitors[OPT_OUTPUT_MAX];
+    Sys_DisplayInfo info;
+    size_t count = 0;
+    R_SmpDrain();
+    if (Sys_GetTopology(monitors, OPT_OUTPUT_MAX, &count, nullptr, 0, nullptr, 0)) {
+        out->monitor_count = count < OPT_OUTPUT_MAX ? (int)count : OPT_OUTPUT_MAX;
+        for (int i = 0; i < out->monitor_count; ++i)
+            snprintf(out->monitor[i], sizeof out->monitor[i], "%s", monitors[i].name);
+    }
+    if (Sys_GetDisplayInfo(&info)) {
+        out->display_w = info.desktop_width;
+        out->display_h = info.desktop_height;
+    }
+    out->device_count = S_OutSdlDevices(out->device, OPT_OUTPUT_MAX);
+}
+
 /**
  * Binds the mounted pack to every consumer that reads assets: the model renderer images, the model registry, the level
  * sections, the options rows and the menu pictures.
@@ -1450,7 +1482,10 @@ static int bind_assets(void) {
     options = (OptBinding){.cvars = motech_engine_cvars(engine),
                            .config = motech_engine_config(engine),
                            .cheat_is_on = Cheat_IsOn,
-                           .cheat_set = Cheat_Set};
+                           .cheat_set = Cheat_Set,
+                           .cheat_is_locked = Cheat_Locked,
+                           .outputs = options_outputs,
+                           .credits_line = Credits_Line};
     status = Options_Bind(&options);
     if (status != MOTECH_OK) {
         fprintf(stderr, "plugins: the options rows were refused: %s\n", motech_status_name(status));

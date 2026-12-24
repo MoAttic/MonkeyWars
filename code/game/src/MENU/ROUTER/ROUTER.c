@@ -12,6 +12,7 @@
 #include "ui/ui_screen.h"
 #include "sys/sys_thread.h"
 #include "ui/screens/expansions_screen.h"
+#include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/title_state.h"
 
@@ -59,6 +60,7 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 20029:
     case 20030:
     case 20032:
+    case OPT_PAGE_CREDITS:
     case 20034:
         return G_MenuOptionsAction(owner, action);
     case EXPANSIONS_SCREEN_OWNER:
@@ -126,6 +128,9 @@ void G_MenuOpened(int owner) {
     if (owner == ROUTER_OWNER_MAIN_MENU) {
         G_MenuTitleEnter();
     }
+    if (owner == OPT_PAGE_CREDITS) {
+        Options_CreditsReset();
+    }
     router_note_world();
 }
 
@@ -136,6 +141,9 @@ void G_MenuFrameTick(void) {
     G_MenuTitleTick();
     G_PauseStartTick();
     G_ResultsFrameTick();
+    if (UI_ScreenTop(UI_LAYER_MENU) == OPT_PAGE_CREDITS) {
+        Options_CreditsTick();
+    }
 }
 
 /** Frontend mode flag set by the screens that open and close the frontend. */

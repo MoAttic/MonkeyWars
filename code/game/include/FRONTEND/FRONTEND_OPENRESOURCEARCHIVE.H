@@ -7,9 +7,4 @@ extern void Node_AssignObjectWordAt2C(void *object, int value);
 extern void Node_NoOperation(void);
 extern s32 Node_MeasureTextPrefix(s32 font, u8 *text, s32 length);
 extern void Node_SetDisplayClipBounds(s32 width, s32 height);
-extern int mwui_enhanced_menus(void);
-#define NODE_WRAP_PREPARE(node, added) \
-    if ((((WidgetLayout *)(node))->flags & 0x100) && mwui_enhanced_menus()) { \
-        ((WidgetLayout *)(added))->alpha = 255; \
-    }
 #endif

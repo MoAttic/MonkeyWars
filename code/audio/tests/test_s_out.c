@@ -97,6 +97,14 @@ int main(void) {
     check(S_OutSdlOpen(&device, 48000, &first, pull, &mixer) == MOTECH_OK && device, "the default stream opens");
     check(S_OutSdlChannels(device) >= 1, "the device reports its channels");
     check(pulled_past(&mixer, 0), "the device pulls the mixer");
+    char names[4][S_OUT_DEVICE_NAME] = {""};
+    const int named = S_OutSdlDevices(names, 4);
+    check(named >= 1 && named <= 4 && names[0][0], "the open audio names its playback devices");
+    check(S_OutSdlDevices(names, 0) == 0, "no room takes no name");
+    S_OutSdlClose(device);
+    check(S_OutSdlDevices(names, 4) == 0, "closed audio names no device");
+    const S_OutSdlConfig by_name = {.device = names[0], .channels = 0, .spatial = S_OUT_SPATIAL_OFF};
+    check(S_OutSdlOpen(&device, 48000, &by_name, pull, &mixer) == MOTECH_OK && device, "a listed name opens its device");
     S_OutSdlClose(device);
 
     /* Reopen with a stereo crossfeed over the same mixer. */

@@ -25,5 +25,7 @@ int Cheat_Poll(void);
 void Cheat_UnlockAll(void);
 /* The code is cleared, as when the screen opens. */
 void Cheat_Reset(void);
+/* Line i of the cartridge's credits, or a null pointer for the one past the last. No call goes further. */
+const char *Credits_Line(int i);
 
 #endif

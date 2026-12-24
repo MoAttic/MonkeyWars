@@ -49,6 +49,18 @@ typedef struct S_OutSdlConfig {
 [[nodiscard]] int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *config, S_OutPullFn pull,
                                void *context);
 
+/** Most bytes of a playback device name. */
+enum { S_OUT_DEVICE_NAME = 128 };
+
+/**
+ * Names the playback devices S_OutSdlOpen takes. Two devices of one name are listed once, since a name opens the first of
+ * them. A name too long for the list, or with a double quote that would end the value on its config.cfg line, is left out.
+ * @param names Receives the names.
+ * @param capacity Names the caller has room for.
+ * @return The names written, 0 while the audio is closed.
+ */
+int S_OutSdlDevices(char names[][S_OUT_DEVICE_NAME], int capacity);
+
 /**
  * Reports the channels the device opened with.
  * @param device The device.

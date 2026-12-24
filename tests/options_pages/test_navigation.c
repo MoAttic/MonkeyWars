@@ -1,0 +1,167 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The options pages walked with the pad through the real screen stack, router and options actions: Cheats opens on GO BACK,
+ * its cursor moves and turns rows, Credits opens and closes, and a turned tab keeps the cursor on the tabs. Only the
+ * settings behind the cheats, the outputs and the credits text are stand ins. */
+#include <stdio.h>
+#include <string.h>
+
+#include "PORT/MENU_SEAM.H"
+#include "motech/audio.h"
+#include "motech/cvar.h"
+#include "sys/sys_cvars.h"
+#include "test_check.h"
+#include "ui/screens/options_rows.h"
+#include "ui/ui_scene.h"
+#include "ui/ui_screen.h"
+
+enum { PAGE_OPTIONS = 20001, PAGE_VIDEO = 20002, PAGE_GAME = 20005, PAGE_CHEATS = 20032, SETTLE_TICKS = 200 };
+
+static MoTechCvarRegistry *s_cvars;
+static int s_cheats[4];
+
+static int cheat_is_on(int index) { return s_cheats[index]; }
+static void cheat_set(int index, int on) { s_cheats[index] = on; }
+/** Every cheat is locked until ENABLE ALL CHEATS opens them, as for a player with no achievement. */
+static int cheat_is_locked(int index) {
+    (void)index;
+    return !strcmp(motech_cvar_find(s_cvars, "g_enableAllCheats")->string, "0");
+}
+static void outputs(OptOutputs *out) {
+    out->monitor_count = 1;
+    snprintf(out->monitor[0], sizeof out->monitor[0], "Panel");
+}
+static const char *credits_line(int index) {
+    static const char *const lines[] = {"TEAM", "ONE", nullptr};
+    return lines[index < 2 ? index : 2];
+}
+
+/**
+ * Gives the row id of a caption.
+ * @param owner Page owner id.
+ * @param caption The caption.
+ * @return The id, 0 when the page has no such row.
+ */
+static int id_of(int owner, const char *caption) {
+    const OptPage *page = Options_PageFind(owner);
+    for (int i = 0; page && i < page->count; ++i)
+        if (Options_RowCaption(&page->rows[i]) && !strcmp(Options_RowCaption(&page->rows[i]), caption))
+            return i + 1;
+    return 0;
+}
+
+/** Runs the screen change that is under way to its end. */
+static void settle(void) {
+    int events = 0;
+    for (int i = 0; i < SETTLE_TICKS; ++i)
+        UI_SceneTick(&events);
+    Test_Check(UI_SceneSettled(UI_LAYER_MENU), "the screen change ends");
+}
+
+/**
+ * Presses one menu input.
+ * @param input The input.
+ */
+static void press(MwuiInput input) { Test_Check(UI_ScreenInput(input, 0.0f, 0.0f) == MOTECH_OK, "the menu takes the input"); }
+
+/**
+ * Checks the page on top and the row the cursor stands on.
+ * @param owner Page owner id.
+ * @param id Row id.
+ * @param what Description of the check.
+ */
+static void at(int owner, int id, const char *what) {
+    if (UI_ScreenTop(UI_LAYER_MENU) != owner || UI_SceneFocus(UI_LAYER_MENU) != id)
+        fprintf(stderr, "page %d row %d, wanted page %d row %d\n", UI_ScreenTop(UI_LAYER_MENU),
+                UI_SceneFocus(UI_LAYER_MENU), owner, id);
+    Test_Check(id > 0 && UI_ScreenTop(UI_LAYER_MENU) == owner && UI_SceneFocus(UI_LAYER_MENU) == id, what);
+}
+
+/** Opens Cheats from Options and walks it with every cheat locked, then open. */
+static void check_cheats(void) {
+    Test_Check(UI_ScreenOpen(PAGE_OPTIONS) == MOTECH_OK, "options opens");
+    settle();
+    while (UI_SceneFocus(UI_LAYER_MENU) != id_of(PAGE_OPTIONS, "CHEATS"))
+        press(MWUI_IN_DOWN);
+    press(MWUI_IN_ACCEPT);
+    settle();
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "GO BACK"), "cheats opens on GO BACK");
+    press(MWUI_IN_DOWN);
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "GO BACK"), "down from the last row stays");
+    press(MWUI_IN_UP);
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "CREDITS"), "up reaches CREDITS");
+    press(MWUI_IN_UP);
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "ENABLE ALL UNLOCKS:"), "up reaches ENABLE ALL UNLOCKS");
+    press(MWUI_IN_UP);
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "ENABLE ALL CHEATS:"), "up reaches ENABLE ALL CHEATS");
+    press(MWUI_IN_UP);
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "ENABLE ALL CHEATS:"), "a locked cheat takes no cursor");
+
+    press(MWUI_IN_ACCEPT);
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "ENABLE ALL CHEATS:"), "a turned toggle keeps the cursor");
+    Test_Check(!cheat_is_locked(0), "accept turns ENABLE ALL CHEATS on");
+    static const char *const cheats[] = {"EXTRA MODES:", "ALL CHARACTERS:", "UNLIMITED AMMO:", "ALL WEAPONS:"};
+    static const int indices[] = {3, 2, 1, 0};
+    for (int i = 0; i < 4; ++i) {
+        press(MWUI_IN_UP);
+        at(PAGE_CHEATS, id_of(PAGE_CHEATS, cheats[i]), "up reaches each open cheat");
+        press(i & 1 ? MWUI_IN_RIGHT : MWUI_IN_ACCEPT);
+        at(PAGE_CHEATS, id_of(PAGE_CHEATS, cheats[i]), "a turned cheat keeps the cursor");
+        Test_Check(s_cheats[indices[i]] == 1, "accept and right turn the cheat on");
+    }
+    press(MWUI_IN_DOWN);
+    at(PAGE_CHEATS, id_of(PAGE_CHEATS, "UNLIMITED AMMO:"), "down leaves ALL WEAPONS");
+}
+
+/** Opens Credits from Cheats. */
+static void check_credits(void) {
+    while (UI_SceneFocus(UI_LAYER_MENU) != id_of(PAGE_CHEATS, "CREDITS"))
+        press(MWUI_IN_DOWN);
+    press(MWUI_IN_ACCEPT);
+    settle();
+    at(OPT_PAGE_CREDITS, id_of(OPT_PAGE_CREDITS, "GO BACK"), "credits opens on GO BACK");
+    UI_ScreenReset();
+}
+
+/**
+ * Turns the tabs of a page all the way round and checks that the cursor stays on them.
+ * @param owner Page owner id.
+ */
+static void check_tabs(int owner) {
+    const OptPage *page = Options_PageFind(owner);
+    Options_TabReset(page);
+    Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the tabbed page opens");
+    settle();
+    press(MWUI_IN_UP);
+    at(owner, OPT_TAB_ID, "up reaches the tabs");
+    for (int i = 0; i < page->tab_count; ++i) {
+        press(MWUI_IN_RIGHT);
+        at(owner, OPT_TAB_ID, "right turns the tab and keeps the cursor on it");
+    }
+    press(MWUI_IN_LEFT);
+    at(owner, OPT_TAB_ID, "left turns the tab and keeps the cursor on it");
+    press(MWUI_IN_ACCEPT);
+    at(owner, OPT_TAB_ID, "accept turns the tab and keeps the cursor on it");
+    UI_ScreenReset();
+}
+
+int main(void) {
+    static int config_stand_in;
+    s_cvars = motech_cvar_registry_create();
+    Test_Check(Sys_CvarsRegister(s_cvars) == MOTECH_OK, "the cvar table registers");
+    const OptBinding binding = {.cvars = s_cvars,
+                                .config = (MoTechConfig *)&config_stand_in,
+                                .cheat_is_on = cheat_is_on,
+                                .cheat_set = cheat_set,
+                                .cheat_is_locked = cheat_is_locked,
+                                .outputs = outputs,
+                                .credits_line = credits_line};
+    Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
+    UI_ScreensOptions();
+    check_cheats();
+    check_credits();
+    check_tabs(PAGE_VIDEO);
+    check_tabs(PAGE_GAME);
+    Test_Check(!strcmp(motech_cvar_find(s_cvars, "r_brightness")->string, "50"), "turning tabs leaves the brightness alone");
+    motech_cvar_registry_destroy(s_cvars);
+    return 0;
+}

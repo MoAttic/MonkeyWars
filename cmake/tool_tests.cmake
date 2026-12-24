@@ -23,7 +23,7 @@ foreach(ci publish commit_msg release_workflow match_markers)
     endif()
 endforeach()
 foreach(ci native_module_lint javadoc_lint release_scan android_signing android_apk format_check tidy_gate layer_audit
-        unit_duration_gate)
+        unit_duration_gate requirements)
     rage_script_test(ci_${ci} tools/ci/test_${ci}.sh)
 endforeach()
 rage_script_test(ci_proof_build tools/ci/test_proof_build.sh)

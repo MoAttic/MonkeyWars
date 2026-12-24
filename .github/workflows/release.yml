@@ -38,11 +38,17 @@ jobs:
       - name: Install base tools
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git gh cmake
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Install release tools
+        run: |
+          set -eu
+          packages=$(sh tools/ci/requirements.sh apt prepare)
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
       - name: Check repository layout
         run: sh tools/ci/format-check.sh --strict
       - name: Check commit message
@@ -155,7 +161,7 @@ jobs:
       - name: Install base tools
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg git
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -175,14 +181,9 @@ jobs:
       - name: Install Linux build dependencies
         run: |
           set -eu
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            cmake ninja-build libc6-dev libc6-dev-i386 libgcc-14-dev lib32gcc-14-dev libstdc++-14-dev lib32stdc++-14-dev \
-            ccache pkg-config jq file binutils desktop-file-utils \
-            libgl-dev libopengl-dev libegl-dev libgles-dev \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev xvfb \
-            libwayland-dev wayland-protocols libxkbcommon-dev libfreetype-dev libfontconfig1-dev \
-            libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libdrm-dev libgbm-dev zlib1g-dev
+          packages=$(sh tools/ci/requirements.sh apt build ccache shaders linux linux-x86_64 linux-test appimage)
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
       - name: Install Clang and lld
         run: sh tools/ci/install-llvm.sh
       - name: Build, test, and pack Linux portable archive
@@ -235,7 +236,7 @@ jobs:
       - name: Install base tools
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg git
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -245,14 +246,9 @@ jobs:
           set -eu
           dpkg --add-architecture i386
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            lsb-release file binutils \
-            cmake ninja-build libc6-dev libc6-dev-i386 libgcc-14-dev lib32gcc-14-dev libstdc++-14-dev lib32stdc++-14-dev \
-            ccache pkg-config jq desktop-file-utils \
-            libgl-dev:i386 libopengl-dev:i386 libegl-dev:i386 libgles-dev:i386 \
-            libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 libxcursor-dev:i386 libxi-dev:i386 libxfixes-dev:i386 libxss-dev:i386 \
-            libwayland-dev:i386 wayland-protocols libxkbcommon-dev:i386 libfreetype-dev:i386 libfontconfig1-dev:i386 \
-            libasound2-dev:i386 libpulse-dev:i386 libdbus-1-dev:i386 libudev-dev:i386 libdrm-dev:i386 libgbm-dev:i386 zlib1g-dev:i386
+          packages=$(sh tools/ci/requirements.sh apt build shaders linux linux-i386)
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
       - name: Install Clang and lld
         run: sh tools/ci/install-llvm.sh
       - name: Build, test, and pack 32-bit Linux portable archive and setup
@@ -295,7 +291,7 @@ jobs:
       - name: Install base tools
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg git
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -315,10 +311,9 @@ jobs:
       - name: Install Windows cross-build dependencies
         run: |
           set -eu
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            cmake ninja-build libc6-dev libgcc-14-dev libstdc++-14-dev gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 wine64 time ccache \
-            pkg-config jq unzip
+          packages=$(sh tools/ci/requirements.sh apt build ccache shaders windows-x86_64)
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
       - name: Install Clang and lld
         run: sh tools/ci/install-llvm.sh
       - name: Build, test, and pack Windows portable zip
@@ -366,7 +361,7 @@ jobs:
       - name: Install base tools
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg git
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -386,10 +381,9 @@ jobs:
       - name: Install 32-bit Windows cross-build dependencies
         run: |
           set -eu
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            cmake ninja-build libc6-dev libgcc-14-dev libstdc++-14-dev gcc-mingw-w64-i686 g++-mingw-w64-i686 time ccache \
-            pkg-config jq unzip
+          packages=$(sh tools/ci/requirements.sh apt build ccache shaders windows-i686)
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
       - name: Install Clang and lld
         run: sh tools/ci/install-llvm.sh
       - name: Build and pack 32-bit Windows portable zip and setup
@@ -443,7 +437,7 @@ jobs:
       - name: Install base tools
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg git unzip
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -470,20 +464,9 @@ jobs:
       - name: Install Android build dependencies and SDK
         run: |
           set -eu
-          need=""
-          command -v cmake >/dev/null || need="$need cmake"
-          command -v ninja >/dev/null || need="$need ninja-build"
-          command -v ccache >/dev/null || need="$need ccache"
-          command -v javac >/dev/null || need="$need default-jdk-headless"
-          command -v glslangValidator >/dev/null || need="$need glslang-tools"
-          [ -x /usr/bin/time ] || need="$need time"
-          command -v pkg-config >/dev/null || need="$need pkg-config"
-          command -v jq >/dev/null || need="$need jq"
-          if [ -n "$need" ]; then
-            apt-get update
-            # shellcheck disable=SC2086
-            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $need
-          fi
+          packages=$(sh tools/ci/requirements.sh apt build ccache android)
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
           if [ ! -d "$ANDROID_HOME/ndk/29.0.14206865" ] || [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
             sh tools/ci/android-sdk.sh "$ANDROID_HOME"
           fi
@@ -538,7 +521,7 @@ jobs:
       - name: Install base tools
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg git unzip
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -558,15 +541,9 @@ jobs:
       - name: Install packaging dependencies and SDK
         run: |
           set -eu
-          need=""
-          command -v cmake >/dev/null || need="$need cmake"
-          command -v javac >/dev/null || need="$need default-jdk-headless"
-          [ -x /usr/bin/time ] || need="$need time"
-          if [ -n "$need" ]; then
-            apt-get update
-            # shellcheck disable=SC2086
-            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $need
-          fi
+          packages=$(sh tools/ci/requirements.sh apt android-package android)
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
           if [ ! -d "$ANDROID_HOME/ndk/29.0.14206865" ] || [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
             sh tools/ci/android-sdk.sh "$ANDROID_HOME"
           fi
@@ -627,12 +604,17 @@ jobs:
       - name: Install base tools
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates curl gnupg git gh unzip cmake ninja-build libc6-dev libgcc-14-dev libstdc++-14-dev
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Install release tools
+        run: |
+          set -eu
+          packages=$(sh tools/ci/requirements.sh apt build publish)
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
       - uses: actions/download-artifact@v8
         with:
           pattern: installer-*

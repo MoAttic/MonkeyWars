@@ -1,0 +1,138 @@
+# Every package, tool, toolchain pin and source pin the builds need, one entry per line: role kind item.
+# kind is apt (a Debian 13 package), llvm (a tool or runtime of the pinned LLVM), toolchain (name=version) or
+# dep (name=repository@commit). tools/ci/requirements.sh prints them and tools/ci/test_requirements.sh checks them.
+
+# The first step of a workflow job, before the checkout brings this file in. The workflows repeat these two names.
+bootstrap apt ca-certificates
+bootstrap apt git
+
+# tools/ci/install-llvm.sh: the package key and the one compiler of every platform.
+llvm toolchain llvm=23
+llvm apt ca-certificates
+llvm apt curl
+llvm apt gnupg
+llvm llvm clang
+llvm llvm clang++
+llvm llvm ld.lld
+llvm llvm llvm-ar
+llvm llvm llvm-ranlib
+llvm llvm llvm-strip # Android libraries ship stripped
+
+# Every job that compiles.
+build apt cmake
+build apt ninja-build
+build apt libc6-dev
+build apt libgcc-14-dev
+build apt libstdc++-14-dev
+
+# The release jobs that keep a compiler cache.
+ccache apt ccache
+
+# Every desktop build: glslangValidator, cmake/shaders.cmake.
+shaders apt glslang-tools
+
+# Both Linux builds: programs and host tools of the build machine.
+linux apt pkgconf
+linux apt binutils # readelf and nm in the bundle and release checks
+linux apt jq
+linux apt libwayland-bin # wayland-scanner
+linux apt wayland-protocols
+linux apt zlib1g-dev # the ROM fixture tool, cmake/install.cmake
+
+# The 64-bit Linux build: SDL3 and the Shimmy setup window.
+linux-x86_64 apt libgl-dev
+linux-x86_64 apt libopengl-dev
+linux-x86_64 apt libegl-dev
+linux-x86_64 apt libgles-dev
+linux-x86_64 apt libx11-dev
+linux-x86_64 apt libxext-dev
+linux-x86_64 apt libxrandr-dev
+linux-x86_64 apt libxcursor-dev
+linux-x86_64 apt libxi-dev
+linux-x86_64 apt libxfixes-dev
+linux-x86_64 apt libxss-dev
+linux-x86_64 apt libwayland-dev
+linux-x86_64 apt libxkbcommon-dev
+linux-x86_64 apt libfreetype-dev
+linux-x86_64 apt libfontconfig-dev
+linux-x86_64 apt libasound2-dev
+linux-x86_64 apt libpulse-dev
+linux-x86_64 apt libdbus-1-dev
+linux-x86_64 apt libudev-dev
+linux-x86_64 apt libdrm-dev
+linux-x86_64 apt libgbm-dev
+
+# The 32-bit Linux build: the 32-bit C and C++ runtime files and the same libraries for i386.
+linux-i386 apt libc6-dev-i386
+linux-i386 apt lib32gcc-14-dev
+linux-i386 apt lib32stdc++-14-dev
+linux-i386 apt libgl-dev:i386
+linux-i386 apt libopengl-dev:i386
+linux-i386 apt libegl-dev:i386
+linux-i386 apt libgles-dev:i386
+linux-i386 apt libx11-dev:i386
+linux-i386 apt libxext-dev:i386
+linux-i386 apt libxrandr-dev:i386
+linux-i386 apt libxcursor-dev:i386
+linux-i386 apt libxi-dev:i386
+linux-i386 apt libxfixes-dev:i386
+linux-i386 apt libxss-dev:i386
+linux-i386 apt libwayland-dev:i386
+linux-i386 apt libxkbcommon-dev:i386
+linux-i386 apt libfreetype-dev:i386
+linux-i386 apt libfontconfig-dev:i386
+linux-i386 apt libasound2-dev:i386
+linux-i386 apt libpulse-dev:i386
+linux-i386 apt libdbus-1-dev:i386
+linux-i386 apt libudev-dev:i386
+linux-i386 apt libdrm-dev:i386
+linux-i386 apt libgbm-dev:i386
+
+# The slice tests of the 64-bit Linux build: an X server and a software Vulkan device.
+linux-test apt xvfb
+linux-test apt mesa-vulkan-drivers
+
+# tools/ci/appimagetool.sh and tools/ci/pack-appimage.sh. appimagetool stops without the file command.
+appimage apt curl
+appimage apt desktop-file-utils
+appimage apt file
+
+# tools/ci/ci.sh: the clang-tidy gate and the sanitizer runtimes.
+ci llvm clang-tidy
+ci llvm libclang
+ci llvm libclang-rt
+
+# The Windows cross builds: mingw-w64 headers and runtime files, and wine for the 64-bit tests.
+windows-x86_64 apt gcc-mingw-w64-x86-64
+windows-x86_64 apt g++-mingw-w64-x86-64
+windows-x86_64 apt wine64
+windows-x86_64 apt zlib1g-dev # the ROM fixture tool, cmake/install.cmake
+windows-i686 apt gcc-mingw-w64-i686
+windows-i686 apt g++-mingw-w64-i686
+
+# tools/ci/android-sdk.sh, and the APK packaging that compiles nothing.
+android toolchain android-ndk=29.0.14206865
+android toolchain android-platform=android-35
+android toolchain android-build-tools=35.0.0
+android apt curl
+android apt unzip
+android apt default-jdk-headless
+android-package apt cmake
+
+# The release workflow around the builds, and the wiki mirror.
+prepare apt cmake
+prepare apt gh
+publish apt curl
+publish apt gh
+publish apt unzip
+wiki apt rsync
+
+# tools/ci/install-smoke.sh compiles its ROM fixtures. The deb names its own runtime packages.
+smoke apt libc6-dev
+smoke apt zlib1g-dev
+
+# Pinned sources, fetched once into RAGE_DEPS_DIR for offline builds.
+source dep SDL3=https://github.com/libsdl-org/SDL.git@7f3ae3d57459e59943a4ecfefc8f6277ec6bf540
+source dep MoTech=https://github.com/MoAttic/MoTech.git@abd27d5b17fb37b807b6504a8a1a88700ab0a8ca
+source dep shimmy=https://github.com/MoAttic/Shimmy.git@0d30acc614feacc802d5d0d5f54f0dad44f844b1
+source dep lus_stb=https://github.com/nothings/stb.git@0bc88af4de5fb022db643c2d8e549a0927749354

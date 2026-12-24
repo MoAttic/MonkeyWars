@@ -1,8 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # install-smoke job body, as root inside a clean debian:trixie container:
-# install the i386 GL runtime, install the deb from PACKAGE_DIR, and run tests/install/smoke.sh against the shipped
-# game with generated fake dumps (--version, refused ROMs exit 3 and create no assets).
+# install the pinned Clang and the smoke role of tools/ci/requirements.txt, install the deb from PACKAGE_DIR with the
+# runtime packages its own Depends names, and run tests/install/smoke.sh against the shipped game with generated fake
+# dumps (--version, refused ROMs exit 3 and create no assets).
 # --unpack runs those CLI checks on the unpacked deb without apt or root.
 # Usage: tools/ci/install-smoke.sh [--unpack] PACKAGE_DIR [WORK_DIR]
 set -eu
@@ -23,8 +24,12 @@ if [ "$extract_only" = 0 ]; then
     if [ "$deb_arch" = i386 ]; then
         dpkg --add-architecture i386
     fi
-    apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -q gcc libc6-dev zlib1g-dev "libc6:$deb_arch" "libopengl0:$deb_arch" "libgl1:$deb_arch" "libegl1:$deb_arch" "libgl1-mesa-dri:$deb_arch"
+    sh "$here/tools/ci/install-llvm.sh"
+    CC=/usr/lib/llvm-$(sh "$here/tools/ci/requirements.sh" toolchain llvm)/bin/clang
+    export CC
+    packages=$(sh "$here/tools/ci/requirements.sh" apt smoke)
+    # shellcheck disable=SC2086
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends $packages
 fi
 if [ "$extract_only" = 1 ]; then
     set -- "$pkgs"/monkeywars_*_"$deb_arch".deb

@@ -3,7 +3,8 @@
 # The CI test job in one script: layout, commit messages, build, unit and install tests, Clang diagnostics.
 # .github/workflows/ci.yml runs this script and nothing else, so a pass here is a pass there.
 # Run it before every push: JOBS=8 sh tools/ci/ci.sh
-# It needs the packages ci.yml installs and tools/ci/install-llvm.sh (Clang, libclang, lld). A missing tool stops the run.
+# It needs the packages ci.yml installs from tools/ci/requirements.txt and tools/ci/install-llvm.sh (Clang, lld). A missing
+# tool stops the run.
 # A first argument --full (or CI_FULL=1) runs the full gates, as a release or nightly run does.
 # CI_COMMITS lists the commits whose messages are checked (default: HEAD). Arguments go to the CMake configure.
 set -eu
@@ -29,6 +30,7 @@ sh tools/ci/test_runtime_overlay_lint.sh
 sh tools/ci/runtime-overlay-lint.sh
 sh tools/ci/test_wiki.sh
 sh tools/ci/test_release_workflow.sh
+sh tools/ci/test_requirements.sh
 
 echo "ci: commit messages"
 tmp=$(mktemp)

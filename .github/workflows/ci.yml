@@ -21,22 +21,25 @@ jobs:
       - name: Install base tools
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg git
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
           fetch-depth: 0
       - name: Install build dependencies
         run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            cmake ninja-build libc6-dev libgcc-14-dev libstdc++-14-dev pkg-config jq \
-            libgl-dev libopengl-dev libegl-dev libgles-dev \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev xvfb \
-            libwayland-dev wayland-protocols libxkbcommon-dev libfreetype-dev libfontconfig1-dev \
-            libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libdrm-dev libgbm-dev zlib1g-dev
-      - name: Install Clang, libclang and lld
+          set -eu
+          packages=$(sh tools/ci/requirements.sh apt build shaders linux linux-x86_64 linux-test)
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
+      - name: Install Clang and lld
         run: sh tools/ci/install-llvm.sh
+      - name: Install clang-tidy, libclang and the sanitizer runtimes
+        run: |
+          set -eu
+          packages=$(sh tools/ci/requirements.sh llvm ci)
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
       - name: Run the CI gate
         env:
           EVENT_NAME: ${{ github.event_name }}

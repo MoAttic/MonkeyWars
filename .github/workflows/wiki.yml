@@ -24,10 +24,16 @@ jobs:
       - name: Install base tools
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git rsync
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Install the mirror tools
+        run: |
+          set -eu
+          packages=$(sh tools/ci/requirements.sh apt wiki)
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
       - name: Check the wiki pages
         run: sh tools/ci/test_wiki.sh
       - name: Mirror wiki to the GitHub Wiki

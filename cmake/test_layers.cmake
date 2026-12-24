@@ -69,7 +69,7 @@ rage_test_layer(unit code/game/src/ENGINE/CACHE/tests test_cache_sections)
 rage_test_layer(audit .
     bundle_check shimmy_no_x11 install_package_version release_audit test_labels
     ci_release_workflow ci_android_signing ci_format_check ci_commit_msg ci_native_module_lint
-    ci_android_apk ci_javadoc_lint ci_tidy_gate ci_layer_audit ci_unit_duration_gate
+    ci_android_apk ci_javadoc_lint ci_tidy_gate ci_layer_audit ci_unit_duration_gate ci_requirements
     # These compile C with Clang or scan the repository in a shell, around 100 ms on a busy host: audit work, not unit work.
     ci_release_scan ci_proof_build ci_playing_roms build_host_tools dep_archive
     prompt_marks controller_pak_write_order glyph_advance)

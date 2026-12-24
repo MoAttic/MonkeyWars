@@ -14,7 +14,7 @@ export HOME="$WORK/home"
 export XDG_DATA_HOME="$WORK/home/.local/share"
 export XDG_CONFIG_HOME="$WORK/home/.config"
 FIX="$WORK/fixtures"
-cc -std=c11 -O2 "$HERE/make_fixtures.c" -lz -o "$WORK/make_fixtures"
+"${CC:-cc}" -std=c11 -O2 "$HERE/make_fixtures.c" -lz -o "$WORK/make_fixtures"
 for kind in good v64 n64 pal other-game truncated zip badzip noise; do
     "$WORK/make_fixtures" fake-rom --kind "$kind" --out "$FIX/$kind.z64"
 done

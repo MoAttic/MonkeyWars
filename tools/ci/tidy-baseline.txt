@@ -22,6 +22,7 @@ code/audio/s_audio_runtime.c 21
 code/audio/s_bank.c 1
 code/audio/s_compact.c 11
 code/audio/s_ctl.c 7
+code/audio/s_events.c 1
 code/audio/s_game_players.c 12
 code/audio/s_out_hrtf.c 1
 code/audio/s_out_sdl.c 12
@@ -72,13 +73,17 @@ code/game/include/COMMON/AUDIO_ENVELOPE_INTERNAL.H 3
 code/game/include/COMMON/AUDIO_SEQUENCE_INTERNAL.H 5
 code/game/include/COMMON/INTEGERSTATE530.H 1
 code/game/include/COMMON/ITEMRECAT20V1.H 9
+code/game/include/COMMON/LEVEL_ACTOR.H 1
 code/game/include/COMMON/MENU_ITEM_METRICS.H 1
 code/game/include/COMMON/MODEL_BONE_FLAGS.H 1
+code/game/include/COMMON/NAVIGATION_GRAPH.H 3
 code/game/include/COMMON/OSVISCALE.H 2
 code/game/include/COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H 6
 code/game/include/COMMON/RUNTIME_DECLARATIONS.H 10
 code/game/include/COMMON/SESSIONHANDLERROW.H 1
 code/game/include/COMMON/UNSIGNED_QUOTIENT.H 1
+code/game/include/COMMON/VECTOR4F.H 1
+code/game/include/COMMON/WORLD.H 1
 code/game/include/FRONTEND/ARCHIVEDATA.H 4
 code/game/include/TYPES.H 5
 code/game/src/ACHIEVE/RESULTS/ACHIEVE_CREATERESULTSSCREEN.c 10
@@ -215,11 +220,13 @@ code/qcommon/com_main.c 12
 code/qcommon/com_matchcmd.c 1
 code/qcommon/com_matchspec.c 5
 code/qcommon/com_rollback.c 1
+code/qcommon/com_seat.h 1
 code/qcommon/com_settings.c 9
 code/qcommon/com_sha256.c 7
 code/qcommon/com_sim.c 4
 code/qcommon/com_simloop.c 1
 code/qcommon/com_snapshot.c 8
+code/qcommon/com_split.h 1
 code/qcommon/com_threads.c 1
 code/qcommon/pack_mods.c 97
 code/renderer/r_console.c 10
@@ -302,8 +309,11 @@ code/ui/panel_shadow.h 1
 code/ui/prompt_marks.c 1
 code/ui/rail_plate.c 2
 code/ui/screens.h 4
+code/ui/screens/match_ids.h 1
+code/ui/screens/pause_ids.h 1
 code/ui/screens/players_state.h 1
 code/ui/screens/title_state.h 1
+code/ui/screens/trials_screens.h 1
 code/ui/steel_caps.c 24
 code/ui/tests/test_mwui_draw.c 5
 code/ui/ui_frontend.c 28
@@ -321,6 +331,7 @@ code/ui/ui_options_rows.h 16
 code/ui/ui_options_sound.c 3
 code/ui/ui_options_video_adv.c 10
 code/ui/ui_pointer.h 1
+code/ui/ui_scene.c 18
 code/ui/ui_text.h 1
 code/ui/tests/test_menu.c 64
 code/ui/tests/test_prompt_marks.c 2
@@ -330,8 +341,9 @@ code/ui/tests/test_title_prompt_main.c 1
 code/ui/tests/test_ui_archive.c 67
 code/ui/tests/test_ui_image.c 45
 code/ui/tests/test_ui_mesh.c 7
-code/ui/tests/test_ui_scene.c 6
+code/ui/tests/test_ui_scene.c 27
 code/ui/tests/ui_test_pack.h 2
+packaging/native/tests/export_support.h 12
 tests/anim_pose_guest64/test_anim_pose_guest64.c 1
 tests/audio_dsp/test_audio_dsp.c 45
 tests/binding_menu/test_binding_menu.c 2
@@ -387,6 +399,7 @@ tests/hud_anchor/test_camera_border.c 11
 tests/hud_anchor/test_hud_spans.c 2
 tests/hud_reference/test_hud_reference.c 3
 tests/install/test_boot_input.c 15
+tests/install/test_catalog.c 33
 tests/install/test_frag_tag_score.c 3
 tests/install/test_game2.c 5
 tests/install/test_glow_icon.c 8
@@ -425,6 +438,7 @@ tests/quickmatch_screen25/test_setup_indicators.c 1
 tests/quickmatch_screen25/test_stack_pin_balance_guest64.c 9
 tests/restartable_decoder/test_restartable_decoder.c 2
 tests/results_goal_guest64/test_results_goal_guest64.c 9
+tests/results_record/test_results_record.c 3
 tests/scene_release_guest64/test_scene_release_guest64.c 4
 tests/scene_sort_guest64/test_scene_sort_guest64.c 2
 tests/settings_persistence/persist.h 1
@@ -467,8 +481,10 @@ tests/test_ui_options.c 353
 tests/test_weapon_particles.c 10
 tests/test_world_seal.c 4
 tests/textmeasure/test_textmeasure.c 15
+tests/trial_weapons/test_trial_record.c 2
 tests/trials_whoosh/test_trials_whoosh.c 12
 tests/trigger_range_guest64/test_trigger_range_guest64.c 3
 tests/vector_param_abi_guest64/test_vector_param_abi_guest64.c 3
 tests/weapon_viewmodel_guest64/test_weapon_viewmodel_guest64.c 4
 tests/weapon_wheel/test_weapon_wheel.c 5
+tests/widget_click/test_widget_click.c 1

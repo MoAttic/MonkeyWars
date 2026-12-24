@@ -201,7 +201,8 @@ static int solve(const TestMatrixSize *size, const MwuiNode *root, MwuiBox *boxe
 
 /** The cells of a table row, and the children of the page before the first row. */
 enum { PORTRAIT, NAME, TITLE, FRAGS, DEATHS, FIRST, SECOND, MEDALS, CELLS };
-enum { GLASS, HEADINGS, ROWS, HEADING_COUNT = MEDALS - FRAGS };
+enum { GLASS, HEADINGS, ROWS };
+enum { HEADING_COUNT = MEDALS - FRAGS };
 
 /**
  * Finds the solved box of a node.
@@ -335,7 +336,7 @@ static void column_lines(void) {
             const float cell = (float)test_matrix_sizes[s].height / (float)MWUI_PAGE_ROWS;
             Test_Check(lines->kind == MWUI_PAGE && lines->child_count == 2 * HEADING_COUNT, "a line of two halves for each column");
             for (int c = 0; c < HEADING_COUNT; c++) {
-                const MwuiNode *half = &lines->children[2 * c];
+                const MwuiNode *half = &lines->children[(size_t)c * 2u];
                 const MwuiRect *upper = box_of(boxes, count, &half[0]), *lower = box_of(boxes, count, &half[1]);
                 Test_Check(half[0].kind == MWUI_FILL && half[0].gold && half[0].fade_down == -1 && half[1].kind == MWUI_FILL &&
                                half[1].gold && half[1].fade_down == 1,

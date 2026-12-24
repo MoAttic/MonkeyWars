@@ -82,6 +82,7 @@ void Scene_LoadSceneResources(Shared_World *sceneToLoad, s32 cartridgeBankKey) {
     Scene_ResetSelectionState((char *)sceneToLoad);
     world->level = -1;
     world->resources.dynamicLightPool.m_ActiveList.head = 0;
+    world->eventPhase = 0;
     world->elapsed = 0;
     world->offset.x = 0;
     world->offset.y = 0;

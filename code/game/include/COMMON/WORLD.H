@@ -116,6 +116,7 @@ typedef struct Shared_World {
     void *levelInfo;
     s16 lightDirection[3];
     f32 elapsed;
+    f32 eventPhase; /* the static events' own phase, apart from the world clock above */
     s32 visibilityEnabled;
     s32 level;
     s32 selectionState;

@@ -188,7 +188,8 @@ void Scene_ClearSceneObjectCounts(void *object) {
 extern float g_frameElapsedTime;
 
 /* The phase advances by the frame's elapsed time (g_frameElapsedTime, 0x800D2988, a variable the frame timing sets:
- * 0.5 at boot), not by a constant 1.0 (ROM 0x8028D67C: lwc1 0x2988 from 0x800D0000, then add.s). */
+ * 0.5 at boot), not by a constant 1.0 (ROM 0x8028D67C: lwc1 0x2988 from 0x800D0000, then add.s). The queued objects
+ * share this one phase of the scene. The world clock turns the pickups and is not touched. */
 void Scene_UpdateStaticEventInstances(Shared_World *scene)
 {
   f32 nextEventPhase;
@@ -197,8 +198,8 @@ void Scene_UpdateStaticEventInstances(Shared_World *scene)
   s32 instanceIndex;
   s32 dispatchAll;
 
-  nextEventPhase = scene->elapsed + g_frameElapsedTime;
-  scene->elapsed = nextEventPhase;
+  nextEventPhase = scene->eventPhase + g_frameElapsedTime;
+  scene->eventPhase = nextEventPhase;
   dispatchAll = 1;
   if (!(nextEventPhase > 0.0f))
   {
@@ -206,7 +207,7 @@ void Scene_UpdateStaticEventInstances(Shared_World *scene)
   }
   if (dispatchAll != 0)
   {
-    scene->elapsed = (f32) (nextEventPhase - ((f32) (((s32) nextEventPhase) + 1)));
+    scene->eventPhase = (f32) (nextEventPhase - ((f32) (((s32) nextEventPhase) + 1)));
   }
   instanceIndex = (first_index = 0);
   if (scene->queuedCount > first_index)

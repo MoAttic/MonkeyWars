@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The six dialogs a match opens over a dead player, from their real tables through the real menu units: each one is built,
  * opened, drawn and confirmed, so every handler of the tables runs through the callback field that holds it. A sanitizer
- * build stops at a handler whose type is not the type of its field. The engine calls are recorded. */
+ * build stops at a handler whose type is not the type of its field, and at a write past the entries of a dialog: each menu
+ * block is a heap block of the exact size the game allocates. The engine calls are recorded. */
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "TYPES.H"
@@ -28,10 +30,12 @@ enum {
     MENU_CONFIRMED = 3,
     MENU_CLOSING = 4,
     CHOICE_NO = 2,
-    /* The setup of the death dialogs writes the flags of entries up to number 15. */
-    ENTRY_ROOM = 16,
+    DEATH_PROMPT = 2,
+    DEATH_ENTRIES = 3,
     TICKS = 20
 };
+/* The two flags of an entry that is drawn and can be selected. */
+static const u32 k_entry_shown = 0x01800000u;
 
 /* The state the units read. */
 s32 g_hudReferenceViewportWidth = 284;
@@ -113,23 +117,22 @@ s32 Playerai_IsPlayerInactive(void *) { return 0; }
 void Player_PlacePlayerForRound(void *) { ++s_seen.respawns; }
 void Match_ResetMatchControllerState(void *) { ++s_seen.resets; }
 
-/* A menu block with its entries behind it, as the cache hands it out. */
-static struct {
-    MenuBuildState menu;
-    MenuBuildEntry entries[ENTRY_ROOM];
-} s_block;
+/* The open menu with its entries behind it, as the cache hands it out. */
+static MenuBuildState *s_menu;
 static GameplayCamera s_camera = {.viewWidth = 284.0f, .viewHeight = 222.0f};
 static SharedPlayer s_player;
 static struct ControllerProfile s_pad;
 
-/** Builds a dialog over the player and gives its menu. */
+/** Builds a dialog over the player, in a block with room for its own entries and no more, and gives its menu. */
 static MenuBuildState *build(MenuBuildDefinition *dialog) {
     static void *allocation;
-    memset(&s_block, 0, sizeof s_block);
+    free(s_menu);
+    s_menu = calloc(1, sizeof *s_menu + (size_t)dialog->count * sizeof *s_menu->entries);
+    Test_Check(s_menu != NULL, "the menu block is allocated");
     memset(&s_seen, 0, sizeof s_seen);
     memset(&s_player, 0, sizeof s_player);
-    Menu_InitializeMenu(&s_block.menu, &allocation, dialog, 0, (intptr_t)&s_player, &s_pad, 0, &s_camera.messageList);
-    return &s_block.menu;
+    Menu_InitializeMenu(s_menu, &allocation, dialog, 0, (intptr_t)&s_player, &s_pad, 0, &s_camera.messageList);
+    return s_menu;
 }
 
 /** Runs a menu until it reaches a state. */
@@ -148,7 +151,9 @@ static void confirm(MenuBuildState *menu) {
 
 /** The death dialog: a setup, a respawn check each tick, a tint, a caption and a prompt that respawns the player. */
 static void check_death_dialog(MenuBuildDefinition *dialog) {
+    Test_Check(dialog->count == DEATH_ENTRIES, "the death dialog has three entries");
     MenuBuildState *menu = build(dialog);
+    Test_Check((menu->entries[DEATH_PROMPT].flags & k_entry_shown) == k_entry_shown, "the setup shows the respawn prompt");
     Test_Check(s_player.roundResetWordA == 1, "the setup of the death dialog marks the player");
     run_to(menu, MENU_OPEN);
     dialog->draw(menu, &s_camera.messageList);
@@ -198,6 +203,7 @@ int main(void) {
     check_death_dialog(&g_playerDeathDialogSlotFourth);
     check_continue_dialog();
     check_wait_dialog();
+    free(s_menu);
     (void)puts("dialog_handlers: every handler of the six dialogs runs through its own field");
     return 0;
 }

@@ -31,11 +31,7 @@ void Join_RandomizeJoinRequestEntries(s32 count, s32 level) {
         *p-- = 0;
     }
     last = count - 1;
-    if (count <= 0) {
-        budget = 0;
-    } else {
-        budget = g_rewardScoreBudgets[level * 5 + last];
-    }
+    budget = g_rewardScoreBudgets[level][last];
     for (i = 0; i < count; i++) {
         points[i] = 5;
         budget -= 5;

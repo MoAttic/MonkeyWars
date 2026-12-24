@@ -73,7 +73,7 @@ s32 Join_GetJoinRankThreshold(s32 column, s32 row) {
     if (column <= 0) {
         return 0;
     }
-    return g_rewardScoreBudgets[row * 5 + previous];
+    return g_rewardScoreBudgets[row][previous];
 }
 
 s32 Join_ScoreJoinRequestEntries(void) {

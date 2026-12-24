@@ -58,7 +58,7 @@ s32 Join_GetJoinRequestRank(void) {
         return 0;
     }
     for (i = 0; i < 5; i++) {
-        if (g_rewardScoreBudgets[i * 5 + count - 1] >= score) {
+        if (g_rewardScoreBudgets[i][count - 1] >= score) {
             rank = i;
             break;
         }

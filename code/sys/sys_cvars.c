@@ -8,6 +8,7 @@
 #include <string.h>
 #include <strings.h>
 
+#include "audio/s_mixer.h"
 #include "motech/session.h"
 #include "motech/status.h"
 
@@ -69,6 +70,9 @@ static const SysCvarRow table[] = {
     {SYS_CVAR_AUDIO_DEVICE, "auto", ARCHIVE, SYS_KIND_HARDWARE, 0, 0, nullptr},
     CHOICE(SYS_CVAR_AUDIO_CHANNELS, "auto", channel_choices),
     CHOICE(SYS_CVAR_AUDIO_SPATIAL, "off", spatial_choices),
+    /* The Sound page shows both volumes in a run that never opens audio too, so they do not wait for the audio plugin. */
+    {MOTECH_CVAR_S_VOLUME, S_MIXER_DEFAULT_VOLUME, ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME, ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     RANGE("r_brightness", "50", 0, 100),
     RANGE("r_textureFilter", "0", 0, 2),
     RANGE("r_msaa", "0", 0, 8),

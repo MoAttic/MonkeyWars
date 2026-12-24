@@ -299,10 +299,10 @@ int main(void) {
     char text[OPT_VALUE_BYTES];
     int id = 0, focus = 0;
     Test_Check(Sys_CvarsRegister(cvars) == MOTECH_OK, "the cvar table registers");
-    Test_Check(motech_cvar_register(cvars, MOTECH_CVAR_S_VOLUME, "1", MOTECH_CVAR_ARCHIVE) != nullptr &&
-                   motech_cvar_register(cvars, MOTECH_CVAR_S_MUSICVOLUME, "1", MOTECH_CVAR_ARCHIVE) != nullptr,
-               "the volume cvars register");
-    /* Every real option of every page is backed by a registered cvar, so none is a row without a setting. */
+    Test_Check(motech_cvar_set(cvars, MOTECH_CVAR_S_VOLUME, "1") == MOTECH_OK &&
+                   motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "1") == MOTECH_OK,
+               "the table holds the volume cvars with no audio open");
+    /* Every real option of every page is backed by a cvar of the table, so no page refuses its frame for a missing setting. */
     for (int p = 0; p < Options_PageCount(); ++p) {
         for (int r = 0; r < Options_PageAt(p)->count; ++r) {
             const OptRow *row = &Options_PageAt(p)->rows[r];

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The cvar table of the engine: every cvar registers with a default its own validator accepts, a refused value leaves the
  * cvar unchanged, and the threading cvars read back as the settings of the worker pool. */
+#include "audio/s_mixer.h"
 #include "motech/cvar.h"
 #include "motech/engine.h"
 #include "qcommon/com_threads.h"
@@ -62,6 +63,15 @@ int main(void) {
     Test_Check(Sys_CvarsRegister(registry) == MOTECH_OK, "the table registers");
     Test_Check(Sys_CvarsRegister(registry) == MOTECH_OK, "a second registration is the same table");
     Test_Check(Sys_CvarsRegister(nullptr) == MOTECH_ERR_INVALID, "no registry is refused");
+    const MoTechCvar *volume = motech_cvar_find(registry, MOTECH_CVAR_S_VOLUME);
+    const MoTechCvar *music = motech_cvar_find(registry, MOTECH_CVAR_S_MUSICVOLUME);
+    Test_Check(volume && music && !strcmp(volume->string, S_MIXER_DEFAULT_VOLUME) &&
+                   !strcmp(music->string, S_MIXER_DEFAULT_MUSIC_VOLUME),
+               "both volumes stand at the mixer's defaults before any audio opens");
+    Test_Check(takes(registry, MOTECH_CVAR_S_VOLUME, "0.3") &&
+                   motech_cvar_register(registry, MOTECH_CVAR_S_VOLUME, S_MIXER_DEFAULT_VOLUME, MOTECH_CVAR_ARCHIVE) == volume &&
+                   !strcmp(volume->string, "0.3"),
+               "the audio plugin finds the volume the player saved");
     int default_mode = -1;
     Test_Check(Sys_CvarInt(registry, SYS_CVAR_FULLSCREEN, &default_mode) == MOTECH_OK && default_mode == 1,
                "the window mode defaults to borderless desktop fullscreen, never an exclusive mode switch");

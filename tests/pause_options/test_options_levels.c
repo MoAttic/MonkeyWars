@@ -104,9 +104,9 @@ int main(void) {
     char text[OPT_VALUE_BYTES];
     static int config_stand_in;
     Test_Check(Sys_CvarsRegister(cvars) == MOTECH_OK, "the cvar table registers");
-    Test_Check(motech_cvar_register(cvars, MOTECH_CVAR_S_VOLUME, "0.5", MOTECH_CVAR_ARCHIVE) != nullptr &&
-                   motech_cvar_register(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.5", MOTECH_CVAR_ARCHIVE) != nullptr,
-               "the volume cvars register");
+    Test_Check(motech_cvar_set(cvars, MOTECH_CVAR_S_VOLUME, "0.5") == MOTECH_OK &&
+                   motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.5") == MOTECH_OK,
+               "the table holds the volume cvars with no audio open");
     OptBinding binding = {.cvars = cvars, .config = (MoTechConfig *)&config_stand_in, .cheat_is_on = cheat_is_on,
                           .cheat_set = cheat_set, .cheat_is_locked = cheat_is_locked, .outputs = outputs,
                           .credits_line = credits_line};

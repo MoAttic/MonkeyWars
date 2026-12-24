@@ -483,13 +483,6 @@ struct StateFlags {
 
 struct OSMesgQueue;
 
-struct Desc;
-struct Desc {
-    char pad[0x108];
-    s32 caps[4];
-};
-_Static_assert(sizeof(struct Desc) == 280, "pack record");
-
 struct PlayerOptions;
 
 

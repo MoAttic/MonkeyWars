@@ -170,11 +170,16 @@ struct StateInfo {
     s32 pad14;
 };
 struct Body;
+/* Ammunition classes: bullets, energy, explosives, cerebral bore, PFM mine, sentry turret and iron claw. */
+enum { AMMO_CLASS_COUNT = 7 };
+/* The player definition (actor definition pack section): 392 bytes. */
 struct Character {
     char pad0[0x108];
-    s32 caps[4]; /* 0x108: per ammo type maximum */
+    s32 caps[AMMO_CLASS_COUNT]; /* 0x108: maximum of each ammunition class */
+    char pad124[0x188 - 0x124];
 };
-_Static_assert(sizeof(struct Character) == 280, "pack record");
+_Static_assert(sizeof(struct Character) == 392, "pack record");
+_Static_assert(__builtin_offsetof(struct Character, caps) == 0x108, "pack record");
 struct Model;
 struct Profile;
 struct Shared_Body;

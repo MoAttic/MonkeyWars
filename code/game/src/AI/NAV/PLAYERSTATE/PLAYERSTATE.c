@@ -20,7 +20,6 @@ s32 Nav_GetWeaponPickupGoalClass(void *);
 short Playerai_GetWeaponClassId(void *, int);
 short Playerai_GetWeaponAmmo(void *, int);
 s32 Player_GetMaxHealth(void *);
-s32 Player_GetAmmoCapacity(void *, s32);
 
 /* Choose the next AI state from game objectives, supplies and the current target. */
 s32 Nav_SelectPlayerState(AiController *controller) {

@@ -669,7 +669,6 @@ extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
                                        struct CDamageInfo_t *damageInfo);
 extern void Player_UpdatePlayerEffectLights(void *);
 extern void Player_UpdateMovementSpeedFactor(void *actorView, void *bodyActor, PlayerGroundContactView *ground);
-extern s32 Player_GetAmmoCapacity(void *, s32);
 extern void Playerai_UpdateReactionReserve(void *);
 extern void Playerai_UpdateDelayedDamage(void *);
 extern void Playerai_SetInheritedMotionFlags(void *, void *, int);
@@ -1734,12 +1733,8 @@ s32 Player_HasAmmoForMode(void *object, s32 weaponNumber)
 
 
 /* 8021CD70_10.CPP */
-/* Adds ammunition to a player's weapon slot: computes the slot's cap as Player_IsAmmoPickupBelowCapacity does (zero for
-   no slot, the character's cap unless option g_gameControllerMode is 1, otherwise g_baseAmmoCapacities's cap plus the
-   profile bonus from g_localPlayerProfiles unless the flag at 0x1450 is set), and when the slot has room it
-   selects weapon 1, 5 or 4 at 0xCC0 for slots 0, 1 and 2 if the slot was empty and ammunition is
-   added, then adds the amount clamped to the cap. Returns whether the slot had room. Adapted from
-   Player_IsAmmoPickupBelowCapacity with the count read once into an int and the weapon selection as a switch. */
+/* Adds ammunition of one class to a player, up to Player_GetAmmoCapacity. When the class was empty, bullets, energy and
+   explosives select weapon 1, 5 or 4. Returns whether the class had room, which is never for class -1. */
 
 #include "COMMON/PICKUP_DEFINITIONS.H"
 
@@ -1750,24 +1745,11 @@ s32 Player_AddAmmo(void *player, s32 slot, s32 amount) {
     s32 total;
     s32 have;
 
-    count = (&((SharedPlayer *)(player))->ammo[0] + slot);
     if (slot == -1) {
-        cap = 0;
-    } else if (g_gameSettings.controllerMode != 1) {
-        cap = (((Desc *)(((SharedPlayer *)(player))->actor.definition)))->caps[slot];
-#line 1698
-    } else {
-        cap = g_baseAmmoCapacities[slot];
-        if (((SharedPlayer *)(player))->computerControlled == 0) {
-            if (slot == 0) {
-                cap += g_localPlayerProfiles[((SharedPlayer *)(player))->playerIndex].bonus0;
-            } else if (slot == 1) {
-                cap += g_localPlayerProfiles[((SharedPlayer *)(player))->playerIndex].bonus1;
-            } else if (slot == 2) {
-                cap += g_localPlayerProfiles[((SharedPlayer *)(player))->playerIndex].bonus2;
-            }
-        }
+        return 0;
     }
+    count = &((SharedPlayer *)(player))->ammo[slot];
+    cap = Player_GetAmmoCapacity(player, slot);
     have = *count;
     room = have < cap;
     if (room) {
@@ -1793,46 +1775,16 @@ s32 Player_AddAmmo(void *player, s32 slot, s32 amount) {
     return room;
 }
 
-/* Returns whether a player can take more ammunition for a pickup: looks up the pickup's weapon slot
-   through Pickup_FindWeapon, takes the cap as zero for no slot, the character's cap at 0x108 when option
-   g_gameControllerMode is not 1, or otherwise g_baseAmmoCapacities's cap raised, unless the flag at 0x1450 is set, by the
-   player profile's bonus byte for slots 0, 1 and 2 in g_localPlayerProfiles, and compares the slot's count at
-   0x5F4 against it. */
+/* Returns whether a player holds less ammunition of a pickup's class than Player_GetAmmoCapacity. A pickup that is no
+   ammunition returns 0. */
 
 s32 Player_IsAmmoPickupBelowCapacity(void *context, s32 pickupType) {
-    const PickupWeaponRow *pickup;
-    s32 slot;
-    s16 *count;
-    s32 cap;
-    s32 base;
+    const PickupWeaponRow *pickup = Pickup_FindWeapon(pickupType);
 
-    pickup = Pickup_FindWeapon(pickupType);
-    if (pickup == 0) {
+    if (pickup == 0 || pickup->ammoSlot == -1) {
         return 0;
     }
-    slot = pickup->ammoSlot;
-    count = (&((SharedPlayer *)(context))->ammo[0] + slot);
-    if (slot == -1) {
-        cap = 0;
-    } else {
-        if (g_gameSettings.controllerMode != 1) {
-            base = (((Desc *)(((SharedPlayer *)(context))->actor.definition)))->caps[slot];
-#line 1759
-        } else {
-            base = g_baseAmmoCapacities[slot];
-            if (((SharedPlayer *)(context))->computerControlled == 0) {
-                if (slot == 0) {
-                    base += g_localPlayerProfiles[((SharedPlayer *)(context))->playerIndex].bonus0;
-                } else if (slot == 1) {
-                    base += g_localPlayerProfiles[((SharedPlayer *)(context))->playerIndex].bonus1;
-                } else if (slot == 2) {
-                    base += g_localPlayerProfiles[((SharedPlayer *)(context))->playerIndex].bonus2;
-                }
-            }
-        }
-        cap = base;
-    }
-    return *count < cap;
+    return ((SharedPlayer *)context)->ammo[pickup->ammoSlot] < Player_GetAmmoCapacity(context, pickup->ammoSlot);
 }
 
 /* Starts a player's ducking states from input: with button 0x1000 held and the player not already

@@ -7,14 +7,9 @@ struct SharedPlayer;
 #include "COMMON/ACTIVE.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
-struct Loadout;
-struct Loadout {
-    char pad0[0x108];
-    int capacity[1];
-};
-_Static_assert(sizeof(struct Loadout) == 268, "pack record");
-struct Loadout;
 
+/* Returns the most ammunition of a class a player can hold, and 0 for class -1, no ammunition. */
+extern int Player_GetAmmoCapacity(SharedPlayer *player, int ammoClass);
 
 
 struct CacheResourceBlockView;

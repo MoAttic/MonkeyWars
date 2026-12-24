@@ -151,45 +151,21 @@ void Playerai_UpdateDamageTimers(void *actor) {
     }
 }
 
-/* Gives a player an amount of one ammunition type and announces it: the count at 0x5F4 of that type
-   rises by the amount up to the type's maximum (none for type -1, the character's table at 0x108 in
-   multiplayer, otherwise g_baseAmmoCapacities plus the profile's bonus bytes in g_localPlayerProfiles unless ammunition is
-   unlimited at 0x1450), and the message "<amount> <type name>" with a plural suffix for more than one
-   is built and shown through Playerai_PostMessageHistoryEntry. */
+/* Gives a player an amount of one ammunition type, up to Player_GetAmmoCapacity, and announces it: the message
+   "<amount> <type name>" with a plural suffix for more than one is shown through Playerai_PostMessageHistoryEntry. */
 
 extern const char *Weapon_GetIndexedTableValue(int tableIndex);
 extern void Playerai_PostMessageHistoryEntry(SharedPlayer *, char *, f32);
-
-static inline s32 max_ammo(SharedPlayer *player, s32 type) {
-    s32 max;
-
-    if (type == -1) {
-        return 0;
-    }
-    if (g_gameSettings.controllerMode != 1) {
-        max = ((struct Character *)(player->actor.definition))->caps[type];
-#line 207
-    } else {
-        max = g_baseAmmoCapacities[type];
-        if (player->computerControlled == 0) {
-            if (type == 0) {
-                max += g_localPlayerProfiles[player->playerIndex].bonus0;
-            } else if (type == 1) {
-                max += g_localPlayerProfiles[player->playerIndex].bonus1;
-            } else if (type == 2) {
-                max += g_localPlayerProfiles[player->playerIndex].bonus2;
-            }
-        }
-    }
-    return max;
-}
 
 void Player_GiveAmmoWithMessage(SharedPlayer *player, s32 type, s32 amount) {
     char number[8];
     char message[32];
 
     if (amount != 0) {
-        player->ammo[type] = ((player->ammo[type] + amount) < (max_ammo(player, type)) ? (player->ammo[type] + amount) : (max_ammo(player, type)));
+        const s32 total = player->ammo[type] + amount;
+        const s32 capacity = Player_GetAmmoCapacity(player, type);
+
+        player->ammo[type] = (s16)(total < capacity ? total : capacity);
         snprintf(number, sizeof number, "%d", amount);
         snprintf(message, sizeof message, "%s%s%s%s", number, (const char *)s_ammoPickupMessageSeparator,
                  Weapon_GetIndexedTableValue(type), amount >= 2 ? (const char *)s_ammoPickupPluralSuffix : "");

@@ -135,11 +135,6 @@ typedef struct Tuning Tuning;
 extern float g_playerFlyStrafeSpeedDecay;
 
 
-struct Desc;
-typedef struct Desc Desc;
-
-
-
 struct PlayerSequenceResourceView;
 struct PlayerSequenceResourceView {
     char pad0[0x44];
@@ -160,8 +155,6 @@ typedef struct PlayerSequenceResourceView PlayerSequenceResourceView;
 
 struct PlayerGroundContactView;
 typedef struct PlayerGroundContactView PlayerGroundContactView;
-
-struct Desc;
 
 extern float g_playerFlyPositiveYawPeriod;
 

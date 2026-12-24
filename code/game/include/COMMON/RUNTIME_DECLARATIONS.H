@@ -2158,7 +2158,7 @@ extern void *g_matchResult5057TextDe;
 
 extern int g_profileRank14LocalizedTitles[];
 
-extern int g_baseAmmoCapacities[];
+extern int g_baseAmmoCapacities[AMMO_CLASS_COUNT];
 
 extern s32 g_barrelPrimaryFlagSoundTable[];
 
@@ -2365,9 +2365,6 @@ typedef struct SceneLoadResourcesView SceneLoadResourcesView;
 
 struct ListScreenModel;
 typedef struct ListScreenModel ListScreenModel;
-
-struct Loadout;
-typedef struct Loadout Loadout;
 
 
 

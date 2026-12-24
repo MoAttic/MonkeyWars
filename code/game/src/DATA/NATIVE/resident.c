@@ -307,8 +307,8 @@ float g_maskedImageRectangleCoordinateScale = 4.0f;
 
 float g_weaponWheelInitialSlotScale = 0.25f;
 float g_teamWheelInitialSlotScale = 0.25f;
-int g_baseAmmoCapacities[8] = {
-    50, 50, 5, 1, 3, 1, 1, 5415,
+int g_baseAmmoCapacities[AMMO_CLASS_COUNT] = {
+    50, 50, 5, 1, 3, 1, 1,
 };
 s32 g_pickupSavedMusicPlaybackEnabled = 0;
 int g_characterModelIds[17] = {

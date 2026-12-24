@@ -99,7 +99,6 @@ struct TransientPlayerDamagePacket {
 
 
 struct Body;
-struct Desc;
 struct Model;
 struct Profile;
 struct Shared_Body;

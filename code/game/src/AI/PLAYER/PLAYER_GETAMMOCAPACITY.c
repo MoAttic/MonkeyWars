@@ -434,7 +434,7 @@ int Player_GetAmmoCapacity(SharedPlayer *player, int slot) {
         return 0;
     }
     if (g_gameSettings.controllerMode != 1) {
-        value = ((struct Loadout *)(player->actor.definition))->capacity[slot];
+        value = ((struct Character *)(player->actor.definition))->caps[slot];
 #line 466
     } else {
         value = g_baseAmmoCapacities[slot];

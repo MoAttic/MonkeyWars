@@ -22,7 +22,7 @@ static SharedPlayer player;
 static Shared_PlayerSettingsRecord settings;
 static union {
     ActorHealthDefinition health;
-    struct { char unused[0x108]; int capacity[7]; } ammo;
+    struct Character record;
 } character;
 
 /** Gives the test a living player of a model, outside a Frag Tag match. */
@@ -37,7 +37,7 @@ static void reset_player(u16 model)
     player.actor.flags = 0x300000;
     player.actor.definition = &character;
     player.record = &settings;
-    player.health = 100 << 8;
+    player.health = 100 * 256;
 }
 
 static void check_table(void)

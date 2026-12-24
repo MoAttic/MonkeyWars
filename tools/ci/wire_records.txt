@@ -122,7 +122,6 @@ Shared_ParticleLighting code/game/include/COMMON/PARTICLE_LIGHTING.H
 Shared_PosePartEntry code/game/include/COMMON/RUNTIME_DECLARATIONS.H
 Rec54E0 code/game/include/COMMON/ANIMATIONTRIGGERDEFINITION.H
 BoxContactTransform code/game/include/COMMON/BOX_CONTACT.H
-AmmoPickupDefinition code/game/include/COMMON/ENTRYRECATE.H
 Attachment code/game/include/COMMON/RUNTIME_DECLARATIONS.H
 AttachmentEffectBinding code/game/include/ENGINE/GHOT.H
 AttachmentTable code/game/include/ENGINE/GHOT.H

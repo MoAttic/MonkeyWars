@@ -35,12 +35,6 @@ typedef struct EffectCallbackRow {
 struct WeaponAction {
     s16 action;
 };
-/* An ammo pickup definition row: its source word, the id and ammo drop halfwords, and its apply handler. */
-struct PickupAmmoRecord {
-    u32 w0;
-    u16 h1[8];
-    uintptr_t w2;
-};
 struct EmacRecord;
 /* A loadout menu row: the item, its name text id, the weapon kind and its label text. */
 typedef struct EquipEntry {
@@ -187,7 +181,6 @@ extern CVector3 g_particleSecondaryContactPosition;
 extern SpriteVertex g_particleSpriteVertices[4];
 extern const char g_particleSwooshes[18];
 extern CVector3 g_particleTertiaryContactPosition;
-extern struct PickupAmmoRecord g_pickupAmmoDefinitions[16];
 extern struct CCollisionInfo2_t g_playerCollisionProbe;
 extern f32 g_playerDamageAndDistanceConstants;
 extern int g_playerDeathEffectModelIds[2];

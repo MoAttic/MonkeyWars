@@ -14,6 +14,8 @@
 #include "include_asm.h"
 #include "COMMON/RESPONSE.H"
 #include "MENU/PICKUP_HANDLEITEMUPDATE.H"
+#include "COMMON/PICKUP_DEFINITIONS.H"
+#include "COMMON/MENU_ABBDC_VERSIONS.H"
 
 /* 802ABDBC_16.CPP */
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
@@ -21,81 +23,27 @@
 
 extern int Player_AddAmmo(void *, int, int);
 
-/** Apply a three-channel effect descriptor and its optional payloads. */
-s32 Pickup_ApplyAmmoBundle(SharedPlayer *player, MultiChannelItemEffect *ammoBundle) {
-    void *resource;
-    s32 sound;
-    s32 callback;
-
-    Player_AddAmmo(player, 0, ammoBundle->effect.index);
-    Player_AddAmmo(player, 1, ammoBundle->effect.argument);
-    Player_AddAmmo(player, 2, ammoBundle->third);
-
-    resource = ((void *)(ammoBundle->effect.resource));
-#line 34
-    sound = ammoBundle->effect.sound;
-    callback = ammoBundle->effect.callback;
-    if (((uintptr_t)(player->view))!= 0) {
-#line 37
-        Gsky_StartFade(((void *)(player->view)),
-#line 38
-                      128, 50, 50, 75, 0, 0, 2);
-        if (resource != 0) {
-            Camera_PostScreenMessage(g_gameSession.players,
-                          ((struct GameplayCamera *)(player->view)),
-#line 42
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-                          ((void **)resource)[g_languageIndex]);
-#else
-                          ((void *)(*(void **)resource)));
-#endif
-        }
+/** Add the pack's three ammunition counts and announce it. */
+s32 Pickup_ApplyAmmoBundle(SharedPlayer *player, const PickupBundleRow *row) {
+    for (s32 i = 0; i < 3; i++) {
+        Player_AddAmmo(player, i, row->ammo[i]);
     }
-    if (sound != 0) {
-        G_SoundAt(sound,
-                      player->actor.position0, -1);
-    }
-    if (callback != 0) {
-        G_SoundFlat(callback);
-    }
+    Pickup_ShowFeedback(player, &row->head);
     return 1;
 }
 
-void *Pickup_FindBonusEntry(s32 bonusId) {
-    s32 i;
-
-    for (i = 0; i < 16; i++) {
-        if (g_pickupAmmoDefinitions[i].h1[0] == bonusId) {
-            return &g_pickupAmmoDefinitions[i];
+void Pickup_ShowFeedback(SharedPlayer *player, const PickupHeader *head) {
+    if (player->view != 0) {
+        Gsky_StartFade((void *)player->view, 128, 50, 50, 75, 0, 0, 2);
+        if (head->label != 0) {
+            Camera_PostScreenMessage(g_gameSession.players, (void *)player->view, (void *)head->label[MENU_LANGUAGE]);
         }
     }
-    return 0;
-}
-
-/** Apply optional resource, sound, and callback effects for an actor. */
-void Pickup_ShowFeedback(void *recipientActor, void *resource, s32 sound, s32 callback) {
-    if (((uintptr_t)(((SharedPlayer *)recipientActor)->view))!= 0) {
-#line 81
-        Gsky_StartFade(((void *)(((SharedPlayer *)recipientActor)->view)),
-#line 82
-                      128, 50, 50, 75, 0, 0, 2);
-        if (resource != 0) {
-            Camera_PostScreenMessage(g_gameSession.players,
-                          ((struct GameplayCamera *)(((SharedPlayer *)recipientActor)->view)),
-#line 86
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
-                          ((void **)resource)[g_gameSettings.language]);
-#else
-                          ((void *)(*(void **)resource)));
-#endif
-        }
+    if (head->sound != 0) {
+        G_SoundAt(head->sound, player->actor.position0, -1);
     }
-    if (sound != 0) {
-        G_SoundAt((s16)sound,
-                      ((LevelActor *)recipientActor)->position0, -1);
-    }
-    if (callback != 0) {
-        G_SoundFlat(callback);
+    if (head->event != 0) {
+        G_SoundFlat(head->event);
     }
 }
 

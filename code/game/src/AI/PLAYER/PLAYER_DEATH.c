@@ -132,9 +132,9 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
     s32 signedMotionRandomY;
     s32 signedMotionRandomZ;
     s32 movingAtDeath;
-    struct PickupAmmoRecord *thirdAmmoDropRecord;
-    struct PickupAmmoRecord *firstAmmoDropRecord;
-    struct PickupAmmoRecord *secondAmmoDropRecord;
+    PickupBundleRow *thirdAmmoDropRecord;
+    PickupBundleRow *firstAmmoDropRecord;
+    PickupBundleRow *secondAmmoDropRecord;
     u16 ammoDropActorKind;
     u16 deathEffectActorKind;
     u32 ammoPickupMode;
@@ -280,9 +280,9 @@ case 7:
                         if (firstAmmoDrop != 0) {
                             hasAmmoDrop = 1;
                             firstAmmoDropRecord = &g_pickupAmmoDefinitions[((struct SharedPlayer *)player)->projectileBase + ((struct SharedPlayer *)player)->projectileIndex];
-                            firstAmmoDropRecord->h1[4] = (s16) firstAmmoDrop;
-                            firstAmmoDropRecord->h1[5] = 0;
-                            firstAmmoDropRecord->h1[6] = 0;
+                            firstAmmoDropRecord->ammo[0] = (s16) firstAmmoDrop;
+                            firstAmmoDropRecord->ammo[1] = 0;
+                            firstAmmoDropRecord->ammo[2] = 0;
                         }
                         break;
                     case 1:                         /* switch 2 */
@@ -302,9 +302,9 @@ case 7:
                         if (secondAmmoDrop != 0) {
                             hasAmmoDrop = 1;
                             secondAmmoDropRecord = &g_pickupAmmoDefinitions[((struct SharedPlayer *)player)->projectileBase + ((struct SharedPlayer *)player)->projectileIndex];
-                            secondAmmoDropRecord->h1[5] = (s16) secondAmmoDrop;
-                            secondAmmoDropRecord->h1[4] = 0;
-                            secondAmmoDropRecord->h1[6] = 0;
+                            secondAmmoDropRecord->ammo[1] = (s16) secondAmmoDrop;
+                            secondAmmoDropRecord->ammo[0] = 0;
+                            secondAmmoDropRecord->ammo[2] = 0;
                         }
                         break;
                     case 2:                         /* switch 2 */
@@ -324,9 +324,9 @@ case 7:
                         if (thirdAmmoDrop != 0) {
                             hasAmmoDrop = 1;
                             thirdAmmoDropRecord = &g_pickupAmmoDefinitions[((struct SharedPlayer *)player)->projectileBase + ((struct SharedPlayer *)player)->projectileIndex];
-                            thirdAmmoDropRecord->h1[6] = (s16) thirdAmmoDrop;
-                            thirdAmmoDropRecord->h1[4] = 0;
-                            thirdAmmoDropRecord->h1[5] = 0;
+                            thirdAmmoDropRecord->ammo[2] = (s16) thirdAmmoDrop;
+                            thirdAmmoDropRecord->ammo[0] = 0;
+                            thirdAmmoDropRecord->ammo[1] = 0;
                         }
                         break;
                     }

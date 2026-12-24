@@ -1,4 +1,0 @@
-#ifndef DATA_COMMON_G_PICKUPHEALTHDEFINITIONS_H
-#define DATA_COMMON_G_PICKUPHEALTHDEFINITIONS_H
-extern int Pickup_ApplyHealth();
-#endif

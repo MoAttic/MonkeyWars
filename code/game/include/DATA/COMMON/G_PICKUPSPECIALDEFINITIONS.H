@@ -1,4 +1,0 @@
-#ifndef DATA_COMMON_G_PICKUPSPECIALDEFINITIONS_H
-#define DATA_COMMON_G_PICKUPSPECIALDEFINITIONS_H
-extern char Pickup_ApplySpecialPickup[];
-#endif

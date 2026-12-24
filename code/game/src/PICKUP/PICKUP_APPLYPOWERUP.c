@@ -9,141 +9,15 @@ extern int ItemMenu_SetEntry(char *, int, int, int, int, float, int, void *, voi
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/ENTRYRECATE.H"
 #include "COMMON/RESULTS.H"
-#include "MENU/PICKUP_APPLYPOWERUP.H"
+#include "COMMON/PICKUP_DEFINITIONS.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-
-void *Pickup_FindPowerupEntry(s32 itemId) {
-    char *v1;
-    s32 i;
-
-    v1 = (char *)&g_pickupPowerupDefinitions;
-    i = 3;
-    do {
-        i -= 1;
-        if (((struct PowerupIdEntry *)(v1))->id != itemId) {
-            v1 += sizeof(PickupDefinition24);
-        } else {
-            return v1;
-        }
-    } while (i != -1);
-    return 0;
-}
-
-
-
-
-
-void *Pickup_FindAmmoEntry(s32 pickupId) {
-    char *v1;
-    s32 i;
-
-    v1 = (char *)&g_pickupWeaponDefinitions;
-    i = 5;
-    do {
-        i -= 1;
-        if (((struct PowerupIdEntry *)(v1))->id != pickupId) {
-            v1 += sizeof(PickupWeaponRow);
-        } else {
-            return v1;
-        }
-    } while (i != -1);
-    return 0;
-}
-
-
-
-
-
-void *Pickup_FindHealthEntry(s32 pickupId) {
-    char *v1;
-    s32 i;
-
-    v1 = (char *)&g_pickupHealthDefinitions;
-    i = 7;
-    do {
-        i -= 1;
-        if (((struct PowerupIdEntry *)(v1))->id != pickupId) {
-            v1 += sizeof(PickupDefinition24);
-        } else {
-            return v1;
-        }
-    } while (i != -1);
-    return 0;
-}
-
-
-
-
-
-void *Pickup_FindSingleEntry(s32 pickupId) {
-    char *v1;
-    s32 i;
-
-    v1 = (char *)&g_pickupSingleDefinitions;
-    i = 1;
-    do {
-        i -= 1;
-        if (((struct PowerupIdEntry *)(v1))->id != pickupId) {
-            v1 += sizeof(PickupWeaponRow);
-        } else {
-            return v1;
-        }
-    } while (i != -1);
-    return 0;
-}
-
-
-
-
-
-void *Pickup_FindTargetedEntry(s32 pickupId) {
-    char *v1;
-    s32 i;
-
-    v1 = (char *)&g_pickupTargetedDefinitions;
-    i = 15;
-    do {
-        i -= 1;
-        if (((struct PowerupIdEntry *)(v1))->id != pickupId) {
-            v1 += sizeof(PowerupIdEntry);
-        } else {
-            return v1;
-        }
-    } while (i != -1);
-    return 0;
-}
-
-
-
-
-
-void *Pickup_FindSpecialEntry(s32 pickupId) {
-    char *v1;
-    s32 i;
-
-    v1 = (char *)&g_pickupSpecialDefinitions;
-    i = 2;
-    do {
-        i -= 1;
-        if (((struct PowerupIdEntry *)(v1))->id != pickupId) {
-            v1 += sizeof(PowerupIdEntry);
-        } else {
-            return v1;
-        }
-    } while (i != -1);
-    return 0;
-}
 
 extern int InstHdr_GetActorType(void *prop);
 extern s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id);
 extern void RecycleGlobalEffectNode(void *node);
 extern void Scene_SetLevelRecordStateBit(void *world, void *levelBitRecord, s32 recordIndex);
 extern void Link_DispatchObjectLinks(void *triggerKey, s32 triggerFlags, void *actor);
-
-
-
-
 
 void Pickup_TryCollectActor(void *actor, void *pickup) {
     u16 collectedFlags;
@@ -173,141 +47,48 @@ block_4:
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 extern int Player_AddAmmo(void *, int, int);
 
-
-/** Apply an effect descriptor's optional setup, resource, sound, and callback. */
-s32 Pickup_ApplyAmmo(void *player, void *pickupEntry) {
-    void *resource;
-    s32 sound;
-    s32 callback;
-    if (((struct PowerupIdEntry *)(pickupEntry))->index != -1) {
-        Player_AddAmmo(player, ((struct PowerupIdEntry *)(pickupEntry))->index,
-                      ((struct PowerupIdEntry *)(pickupEntry))->argument);
+/** Add the row's ammunition and announce it. */
+s32 Pickup_ApplyAmmo(SharedPlayer *player, const PickupWeaponRow *row) {
+    if (row->ammoSlot != -1) {
+        Player_AddAmmo(player, row->ammoSlot, row->ammoCount);
     }
-
-    resource = ((void *)(((PowerupIdEntry *)pickupEntry)->resource));
-#line 187
-    sound = ((struct PowerupIdEntry *)(pickupEntry))->sound;
-    callback = ((struct PowerupIdEntry *)(pickupEntry))->callback;
-    if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
-#line 190
-        Gsky_StartFade(((void *)(((SharedPlayer *)(player))->view)),
-#line 191
-                      128, 50, 50, 75, 0, 0, 2);
-        if (resource != 0) {
-            Camera_PostScreenMessage(g_gameSession.players,
-                          ((struct GameplayCamera *)(((SharedPlayer *)(player))->view)),
-#line 195
-                          ((void *)(*(void **)resource)));
-        }
-    }
-    if (sound != 0) {
-        G_SoundAt(sound,
-                      ((SharedPlayer *)player)->actor.position0, -1);
-    }
-    if (callback != 0) {
-        G_SoundFlat(callback);
-    }
+    Pickup_ShowFeedback(player, &row->head);
     return 1;
 }
 
 extern s32 Player_GetMaxHealth(void *player);
 
+/** Heal a living player up to the maximum. */
+s32 Pickup_ApplyHealth(SharedPlayer *player, const PickupHealthRow *row) {
+    s32 limit;
 
-/** Advance a timed effect and apply its optional resource, sound, and callback. */
-s32 Pickup_ApplyHealth(void *player, void *pickup) {
-    s32 result;
-    void *resource;
-    s32 sound;
-    s32 callback;
-
-    result = 0;
-    if (((SharedPlayer *)(player))->health > 0) {
-        s32 limit;
-
-        ((SharedPlayer *)(player))->health +=
-            ((struct TimedItemEffect *)(pickup))->amount << 8;
-        limit = Player_GetMaxHealth(player);
-        if (((SharedPlayer *)(player))->health < limit) {
-            limit = ((SharedPlayer *)(player))->health;
-        }
-        result = 1;
-        ((SharedPlayer *)(player))->health = limit;
-        ((SharedPlayer *)(player))->actor.behavior.health = limit;
+    if (player->health <= 0) {
+        return 0;
     }
-
-    if (result != 0) {
-        resource = ((void *)(((PowerupIdEntry *)pickup)->resource));
-#line 241
-        sound = ((struct TimedItemEffect *)(pickup))->sound;
-        callback = ((struct TimedItemEffect *)(pickup))->callback;
-        if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
-#line 244
-            Gsky_StartFade(((void *)(((SharedPlayer *)(player))->view)),
-#line 245
-                          128, 50, 50, 75, 0, 0, 2);
-            if (resource != 0) {
-                Camera_PostScreenMessage(g_gameSession.players,
-                              ((struct GameplayCamera *)(((SharedPlayer *)(player))->view)),
-#line 249
-                          ((void *)(*(void **)resource)));
-            }
-        }
-        if (sound != 0) {
-            G_SoundAt(sound,
-                          ((SharedPlayer *)player)->actor.position0, -1);
-        }
-        if (callback != 0) {
-            G_SoundFlat(callback);
-        }
+    player->health += row->amount << 8;
+    limit = Player_GetMaxHealth(player);
+    if (player->health < limit) {
+        limit = player->health;
     }
-    return result;
+    player->health = limit;
+    player->actor.behavior.health = limit;
+    Pickup_ShowFeedback(player, &row->head);
+    return 1;
 }
 
-
-
-
-
-/** Apply an accumulating effect descriptor and its optional payloads. */
-s32 Pickup_ApplyLifePoints(void *player, void *pickup) {
-    void *resource;
-    s32 sound;
-    s32 callback;
+/** Add life force points. A hundred of them buy a life, up to nine. */
+s32 Pickup_ApplyLifePoints(SharedPlayer *player, const PickupLifeRow *row) {
     s32 amount;
 
-    amount = ((SharedPlayer *)(player))->fraction +
-             (u16)((struct PowerupIdEntry *)(pickup))->index;
-    ((SharedPlayer *)(player))->fraction = amount;
+    amount = player->fraction + row->points;
+    player->fraction = amount;
     if ((s16)amount >= 100) {
-        ((SharedPlayer *)(player))->fraction = amount - 100;
-        if (((SharedPlayer *)(player))->runType < 9) {
-            ((SharedPlayer *)(player))->runType =
-                (u16)((SharedPlayer *)(player))->runType + 1;
+        player->fraction = amount - 100;
+        if (player->runType < 9) {
+            player->runType = (u16)player->runType + 1;
         }
     }
-
-    resource = ((void *)(((PowerupIdEntry *)pickup)->resource));
-#line 292
-    sound = ((struct PowerupIdEntry *)(pickup))->sound;
-    callback = ((struct PowerupIdEntry *)(pickup))->callback;
-    if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
-#line 295
-        Gsky_StartFade(((void *)(((SharedPlayer *)(player))->view)),
-#line 296
-                      128, 50, 50, 75, 0, 0, 2);
-        if (resource != 0) {
-            Camera_PostScreenMessage(g_gameSession.players,
-                          ((struct GameplayCamera *)(((SharedPlayer *)(player))->view)),
-#line 300
-                          ((void *)(*(void **)resource)));
-        }
-    }
-    if (sound != 0) {
-        G_SoundAt(sound,
-                      ((SharedPlayer *)player)->actor.position0, -1);
-    }
-    if (callback != 0) {
-        G_SoundFlat(callback);
-    }
+    Pickup_ShowFeedback(player, &row->head);
     return 1;
 }
 
@@ -315,12 +96,10 @@ s32 Pickup_ApplyLifePoints(void *player, void *pickup) {
 
 extern void Pickup_ToggleEffectAndFlash(void);
 extern void Pickup_HandleItemUpdate(void);
-#include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/ACTOR_DEFINITION.H"
 
 typedef struct PickupPowerupDefinitionView PickupPowerupDefinitionView;
 typedef struct PickupPowerupPayloadView PickupPowerupPayloadView;
-typedef struct ActivationSlot ActivationSlot;
 struct PickupPowerupDefinitionView {
     ActorDefinitionHeader header;
     void *payloadRecord;
@@ -330,23 +109,14 @@ struct PickupPowerupPayloadView { char pad[0x14]; EffectAmount payload; };
 /* The pickup definition payload (pickup definition pack section): 12 + 4 = 16 and 20 + 16 = 36 bytes. */
 _Static_assert(sizeof(EffectAmount) == 16, "effect amount record");
 _Static_assert(sizeof(struct PickupPowerupPayloadView) == 36, "pickup powerup payload record");
-struct ActivationSlot {
-    void *resource;
-    u16 pickupId;
-    s16 soundId;
-    s16 dialogGroupId;
-};
 
-/** Apply a scripted effect command and its optional sound callbacks. */
-s32 Pickup_ApplyPowerup(SharedPlayer *player, ActivationSlot *pickup, PickupPowerupDefinitionView *effectDefinition) {
-    void **resource;
+/** Apply a timed effect. pickup is the collected actor, whose definition holds the effect amount. */
+s32 Pickup_ApplyPowerup(SharedPlayer *player, const PickupTimedRow *row, void *pickup) {
     EffectAmount *state_value;
-    s32 sound;
-    s32 callback;
     s16 command;
 
-    state_value = &((PickupPowerupPayloadView *)(effectDefinition->payloadRecord))->payload;
-    command = pickup->pickupId - 1800;
+    state_value = &((PickupPowerupPayloadView *)(((PickupPowerupDefinitionView *)pickup)->payloadRecord))->payload;
+    command = row->head.id - 1800;
     switch (command) {
     case 0:
         player->shield = 120.0f;
@@ -365,28 +135,6 @@ s32 Pickup_ApplyPowerup(SharedPlayer *player, ActivationSlot *pickup, PickupPowe
 
     default: break;
     }
-
-    resource = ((void **)(pickup->resource));
-    sound = pickup->soundId;
-    callback = pickup->dialogGroupId;
-    if (((void *)(player->view)) != 0) {
-        Gsky_StartFade(((void *)(player->view)),
-                      128, 50, 50, 75, 0, 0, 2);
-        if (resource != 0) {
-            Camera_PostScreenMessage(g_gameSession.players,
-                          ((void *)(player->view)),
-                          ((void *)(*(void **)resource)));
-        }
-    }
-    if (sound != 0) {
-        G_SoundAt(sound,
-                      player->actor.position0, -1);
-    }
-    if (callback != 0) {
-        G_SoundFlat(callback);
-    }
+    Pickup_ShowFeedback(player, &row->head);
     return 1;
 }
-#if defined(__has_include)
-#endif
-/* end of guest layout checks */

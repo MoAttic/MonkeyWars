@@ -1,4 +1,0 @@
-#ifndef DATA_COMMON_G_PICKUPWEAPONDEFINITIONS_H
-#define DATA_COMMON_G_PICKUPWEAPONDEFINITIONS_H
-extern char Pickup_ApplyAmmo[];
-#endif

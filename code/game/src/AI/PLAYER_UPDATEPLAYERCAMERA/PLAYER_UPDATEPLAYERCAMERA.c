@@ -1738,7 +1738,7 @@ s32 Player_HasAmmoForMode(void *object, s32 weaponNumber)
    added, then adds the amount clamped to the cap. Returns whether the slot had room. Adapted from
    Player_IsAmmoPickupBelowCapacity with the count read once into an int and the weapon selection as a switch. */
 
-extern void *Pickup_FindAmmoEntry(s32);
+#include "COMMON/PICKUP_DEFINITIONS.H"
 
 s32 Player_AddAmmo(void *player, s32 slot, s32 amount) {
     s16 *count;
@@ -1791,23 +1791,23 @@ s32 Player_AddAmmo(void *player, s32 slot, s32 amount) {
 }
 
 /* Returns whether a player can take more ammunition for a pickup: looks up the pickup's weapon slot
-   through Pickup_FindAmmoEntry, takes the cap as zero for no slot, the character's cap at 0x108 when option
+   through Pickup_FindWeapon, takes the cap as zero for no slot, the character's cap at 0x108 when option
    g_gameControllerMode is not 1, or otherwise g_baseAmmoCapacities's cap raised, unless the flag at 0x1450 is set, by the
    player profile's bonus byte for slots 0, 1 and 2 in g_localPlayerProfiles, and compares the slot's count at
    0x5F4 against it. */
 
 s32 Player_IsAmmoPickupBelowCapacity(void *context, s32 pickupType) {
-    void *pickup;
+    const PickupWeaponRow *pickup;
     s32 slot;
     s16 *count;
     s32 cap;
     s32 base;
 
-    pickup = Pickup_FindAmmoEntry(pickupType);
+    pickup = Pickup_FindWeapon(pickupType);
     if (pickup == 0) {
         return 0;
     }
-    slot = ((AmmoPickupDefinition *)(pickup))->slot;
+    slot = pickup->ammoSlot;
     count = (&((SharedPlayer *)(context))->ammo[0] + slot);
     if (slot == -1) {
         cap = 0;

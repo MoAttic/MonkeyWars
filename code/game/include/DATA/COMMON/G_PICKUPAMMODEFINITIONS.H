@@ -1,4 +1,0 @@
-#ifndef DATA_COMMON_G_PICKUPAMMODEFINITIONS_H
-#define DATA_COMMON_G_PICKUPAMMODEFINITIONS_H
-extern int Pickup_ApplyAmmoBundle();
-#endif

@@ -51,7 +51,7 @@ struct SharedPlayer {
     s16 runType;
     s32 currentItem;
     s32 pendingItem;
-    s16 ammo[4];
+    s16 ammo[7]; /* one count per ammunition class */
     s16 actionEnabled;
     Shared_Slot slots[22];
     s16 selectedWeapon;

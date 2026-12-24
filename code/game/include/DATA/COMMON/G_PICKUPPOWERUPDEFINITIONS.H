@@ -1,4 +1,0 @@
-#ifndef DATA_COMMON_G_PICKUPPOWERUPDEFINITIONS_H
-#define DATA_COMMON_G_PICKUPPOWERUPDEFINITIONS_H
-extern int Pickup_HandlePowerWeaponPickup();
-#endif

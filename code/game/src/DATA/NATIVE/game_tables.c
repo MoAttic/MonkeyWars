@@ -58,8 +58,6 @@ extern int MovingAI_InitializeMotionDispatch();
 extern int MovingAI_RequestInactiveOnEvent();
 extern int MovingAI_SetActorStateActive();
 extern int MovingAI_UpdateTriggerDelay();
-extern s32 Pickup_ApplyLifePoints(void *player, void *pickup);
-extern int Pickup_ApplyPowerup();
 extern int PlayerMatrix_ActivateMotion();
 extern int PlayerMatrix_AdvanceClosing();
 extern int PlayerMatrix_AdvanceOpening();
@@ -831,26 +829,4 @@ struct Cheat g_encodedCheatDefinitions[] = {
     {"FSMLPVRUAYO", "mmmm... tasty frooty stripes", 32768, 1},
     {"BDUBV@IED@\\BCCG\\QEZRZQ", "big cheat activated", 4294967295, 1},
     {"J@LFWRIILLXMYAY@B]V", "janes cheat activated", 67160032, 1},
-};
-struct { void *label; u16 fields[6]; void *apply; } g_pickupSingleDefinitions[] = {
-    {NULL, {1705, 1, 0, 0, 1, 0}, Pickup_ApplyLifePoints},
-    {NULL, {1706, 1, 0, 0, 10, 0}, Pickup_ApplyLifePoints},
-};
-struct { void *label; u16 fields[4]; void *apply; } g_pickupTargetedDefinitions[] = {
-    {"invincibility", {1800, 1, 299, 0}, Pickup_ApplyPowerup},
-    {"plane walker", {1801, 1, 299, 0}, Pickup_ApplyPowerup},
-    {"flashlight", {1802, 1, 299, 0}, Pickup_ApplyPowerup},
-    {"flashlight battery", {1803, 1, 299, 0}, Pickup_ApplyPowerup},
-    {"breath of life", {4380, 1, 299, 0}, Pickup_ApplyPowerup},
-    {"eye of truth", {4381, 1, 299, 0}, Pickup_ApplyPowerup},
-    {"leap of faith", {4382, 1, 299, 0}, Pickup_ApplyPowerup},
-    {"whispers", {4383, 1, 299, 0}, Pickup_ApplyPowerup},
-    {"heart of fire", {4384, 1, 299, 0}, Pickup_ApplyPowerup},
-    {"blue eagle feather", {4400, 1, 299, 0}, Pickup_ApplyPowerup},
-    {"grey eagle feather", {4401, 1, 299, 0}, Pickup_ApplyPowerup},
-    {"brown eagle feather", {4402, 1, 299, 0}, Pickup_ApplyPowerup},
-    {"purple eagle feather", {4403, 1, 299, 0}, Pickup_ApplyPowerup},
-    {"red eagle feather", {4404, 1, 299, 0}, Pickup_ApplyPowerup},
-    {"nuke weapon part", {4500, 1, 299, 0}, Pickup_ApplyPowerup},
-    {"InfraRed Goggles", {1807, 1, 299, 0}, Pickup_ApplyPowerup},
 };

@@ -42,6 +42,7 @@ struct Shared_MenuBonusColumn {
 };
 
 #include "COMMON/PICKUP_VIEWS.H"
+#include "COMMON/PICKUP_DEFINITIONS.H"
 #include "COMMON/GAME_SESSION.H"
 
 #line 304
@@ -97,7 +98,6 @@ extern int Graphu64_NextRandom(void);
 
            /* const */
 
-typedef SpecialPickupDefinition ObjRecV9;
 typedef CGameStatus ObjRecV12;
 typedef Shared_PlayerSettingsRecord ObjRecV13;
 typedef SharedPlayer ObjRecV3;
@@ -110,14 +110,12 @@ typedef SharedPlayer ObjRecV3;
    (0x1398..0x13C1). A handled pickup then flashes the view, posts the row text, plays its sound and raises its
    event. Returns 1 when handled. */
 
-s32 Pickup_ApplySpecialPickup(SharedPlayer *recipientActor, ObjRecV9 *pickupActor) {
+s32 Pickup_ApplySpecialPickup(SharedPlayer *recipientActor, const PickupSpecialRow *row) {
     f32 zeroReactionValue;
     f32 loopBonus;
     f32 old_unk11E4;
     f32 flashAlpha;
     f32 flashDuration;
-    s32 soundId;
-    s32 feedbackDialogId;
     s16 pickupId;
     s32 preservedReactionFlags;
     s32 selectedReaction;
@@ -130,7 +128,6 @@ s32 Pickup_ApplySpecialPickup(SharedPlayer *recipientActor, ObjRecV9 *pickupActo
     register s32 playerIndex;
     s32 unusedPickupScratch;
     s32 handled;
-    u8 **feedbackText;
     u8 previousFlagState;
     void *messageCamera;
     void *messageCamera10;
@@ -151,7 +148,7 @@ s32 Pickup_ApplySpecialPickup(SharedPlayer *recipientActor, ObjRecV9 *pickupActo
 
     handled = 0;
     if (recipientActor->health > 0) {
-        pickupId = pickupActor->id;
+        pickupId = row->head.id;
         {
             if (pickupId < 5023) {
                 if (pickupId < 5017) {
@@ -463,90 +460,43 @@ command_done:
         ;
     }
     if (handled != 0) {
-        feedbackText = ((u8 **)(pickupActor->text));
-        soundId = pickupActor->sound;
-        feedbackDialogId = pickupActor->event;
-        if (((void *)(recipientActor->view)) != 0) {
-            Gsky_StartFade(((void *)(recipientActor->view)), 128, 50, 50, 75, 0, 0, 2);
-            if (feedbackText != 0) {
-                Camera_PostScreenMessage(g_gameSession.players, ((void *)(recipientActor->view)), ((u8 *)(((void **)feedbackText)[MENU_LANGUAGE])));
-            }
-        }
-        if (soundId != 0) {
-            G_SoundAt(soundId, recipientActor->actor.position0, -1);
-        }
-        if (feedbackDialogId != 0) {
-            G_SoundFlat((s32) feedbackDialogId);
-        }
+        Pickup_ShowFeedback(recipientActor, &row->head);
     }
     return handled;
 }
 
-/* A g_pickupPowerupDefinitions powerup row (0x18 bytes, three rows): the item entry head shared with the other item tables,
-   the action slot the powerup fills, the ammunition it grants and its pickup handler. */
-#line 622
-typedef struct PowerupEntry {
-    void *text; /* 0x0: pickup message, one per language */
-    s16 id; /* 0x4: item id looked up by Pickup_DispatchHandler */
-    s16 sound; /* 0x6 */
-    s16 event; /* 0x8 */
-    s16 reservedA; /* 0xA */
-    s16 slot; /* 0xC: row in Player.actions */
-    s16 ammoSlot; /* 0xE: Player.ammo index for Player_AddAmmo_PickupApplyspecialpickup */
-    s16 ammoCount; /* 0x10 */
-    s16 reserved12; /* 0x12 */
-    void *handle; /* 0x14 */
-} PowerupEntry;
 /* Team ids that may always pick up items (Pickup_CanCollect reads the same pair). */
 extern s32 g_playerSpecialModelIds[2];
 extern int Player_AddAmmo(void *, int, int);
-/* Pickup feedback: flash the player's view, post the entry's message in the current language,
-   play its sound at the player and raise its event. */
-static inline void announcePowerup(SharedPlayer *player, PowerupEntry *entry)
-{
-    void **text = ((void **)(entry->text));
-    s32 sound = entry->sound;
-    s32 event = entry->event;
-    if (((uintptr_t)(player->view))) {
-#line 644
-        Gsky_StartFade(((void *)(player->view)), 128, 50, 50, 75, 0, 0, 2);
-#line 645
-        if (text) Camera_PostScreenMessage(g_gameSession.players, ((struct GameplayCamera *)(player->view)), ((u8 *)(text[MENU_LANGUAGE])));
-#line 646
-    }
-    if (sound) G_SoundAt(sound, player->actor.position0, -1);
-    if (event) G_SoundFlat(event);
-}
 /* Powerup pickup handler (g_pickupPowerupDefinitions rows). A powerup the player already holds, or any pickup in a tag match by a
    player not on one of the g_playerSpecialModelIds teams, only gives the pickup feedback. Otherwise the powerup takes weapon key
    3 or 7, whichever no action slot uses yet (none free: refused, returns 0); outside tag matches it becomes the
    pending weapon. Then the feedback plays and the entry's ammunition is added. Returns 1 when taken. */
-s32 Pickup_HandlePowerWeaponPickup(SharedPlayer *player, PowerupEntry *entry)
+int Pickup_HandlePowerWeaponPickup(SharedPlayer *player, const PickupPowerupRow *row)
 {
     s32 key3Free = 1, key7Free = 1, i;
-    s32 skipAmmo = 0;
-    if (player->slots[entry->slot].category != -1 &&
+    if (player->slots[row->slot].category != -1 &&
         (!((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled || !g_gameSettings.counters.m_bFragTagOn || player->actor.type == g_playerSpecialModelIds[0] ||
 #line 660
          player->actor.type == g_playerSpecialModelIds[1])) {
-        announcePowerup(player, entry);
+        Pickup_ShowFeedback(player, &row->head);
     } else {
         for (i = 0; i < 22; i++) {
             if (player->slots[i].category == 3) key3Free = 0;
             else if (player->slots[i].category == 7) key7Free = 0;
         }
-        player->slots[entry->slot].kind = 1;
+        player->slots[row->slot].kind = 1;
         if (key3Free || key7Free) {
             if (!((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled || !g_gameSettings.counters.m_bFragTagOn) {
 #line 670
                 player->pendingWeapon = key3Free ? 3 : 7;
-                player->slots[entry->slot].category = key3Free ? 3 : 7;
+                player->slots[row->slot].category = key3Free ? 3 : 7;
             }
         } else {
             return 0;
         }
-        announcePowerup(player, entry);
-        if (!skipAmmo) Player_AddAmmo(player, entry->ammoSlot, entry->ammoCount);
+        Pickup_ShowFeedback(player, &row->head);
+        Player_AddAmmo(player, row->ammoSlot, row->ammoCount);
     }
     return 1;
 }

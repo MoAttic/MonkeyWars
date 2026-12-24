@@ -198,15 +198,6 @@ extern void OnScreen_SetTextColors(int red, int green, int blue, int shadowRed, 
 
 extern void OnScreen_SetTextScale(float scaleX, float scaleY);
 
-extern s32 Pickup_ApplyAmmo(void *player, void *pickupEntry);
-
-extern s32 Pickup_ApplyLifePoints(void *player, void *pickup);
-
-
-struct MultiChannelItemEffect;
-
-extern s32 Pickup_ApplyAmmoBundle(struct SharedPlayer *player, struct MultiChannelItemEffect *ammoBundle);
-
 extern void osUnmapTLB(int tlbIndex);
 #include "COMMON/AUDIO_SEQUENCE_INTERNAL.H"
 

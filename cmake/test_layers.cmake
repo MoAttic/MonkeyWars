@@ -24,7 +24,7 @@ function(rage_test_layer_dirs out dir)
 endfunction()
 rage_test_layer_dirs(rage_test_layer_known "${CMAKE_SOURCE_DIR}")
 
-# rage_test_layer(<layer> <source dir> <test>...): the tests of that directory trade unit and install for the layer.
+# rage_test_layer(<layer> <source dir> <test>...): the tests of that directory trade their layer label for this one.
 function(rage_test_layer layer dir)
     cmake_path(ABSOLUTE_PATH dir BASE_DIRECTORY "${CMAKE_SOURCE_DIR}" NORMALIZE)
     string(REGEX REPLACE "/$" "" dir "${dir}")
@@ -44,7 +44,9 @@ function(rage_test_layer layer dir)
 endfunction()
 
 rage_test_layer(slice .
-    sys_test_pipeline_prewarm sys_test_audio_exit settings_persistence install_x11_dialogs)
+    sys_test_pipeline_prewarm sys_test_audio_exit settings_persistence install_x11_dialogs
+    # Whole prepack screens rendered in software at up to 3840x2160.
+    prepack)
 rage_test_layer(slice code/common/tests com_test_crash_report com_test_sim_determinism_sweep
     com_test_inputlatch_sweep)
 rage_test_layer(slice code/sys/tests sys_test_jobs_stress)
@@ -54,9 +56,15 @@ rage_test_layer(slice code/common/tests com_test_simloop_stress)
 # The tests that read a real ROM (RAGE_INSTALL_ROM_DIR) are slice tests: a fast test mocks the ROM.
 rage_test_layer(slice tests/install install_game install_game2 install_module install_world_pack install_media_pack
     install_import install_rom_permutations_real install_layout install_packs_no_first_run)
-rage_test_layer(slice packaging/native/tests pack_world)
+rage_test_layer(slice packaging/native/tests pack_world pack_export_rom)
 rage_test_layer(slice code/assets/tests assets_test_particle_sounds_rom assets_test_model_events_rom)
-rage_test_layer(slice code/audio/tests s_test_audio_stall s_test_audio_clock_sweep)
+rage_test_layer(slice code/audio/tests s_test_audio_stall s_test_audio_clock_sweep
+    # Seconds of sound through the SDL disk and dummy devices, in device time.
+    s_test_out)
+# Every render of every matrix rate through the renderer plugin.
+rage_test_layer(slice tests/framerate framerate_cadence)
+# The section cache runs over faked level, job pool and fatal seams, so it belongs to the fast gate.
+rage_test_layer(unit code/game/src/ENGINE/CACHE/tests test_cache_sections)
 
 rage_test_layer(audit .
     bundle_check shimmy_no_x11 install_package_version release_audit test_labels
@@ -65,3 +73,5 @@ rage_test_layer(audit .
     # These compile C with Clang or scan the repository in a shell, around 100 ms on a busy host: audit work, not unit work.
     ci_release_scan ci_proof_build ci_playing_roms build_host_tools dep_archive
     prompt_marks controller_pak_write_order glyph_advance)
+# The self test of the parallel runner script. tools/ci/ci.sh leaves names that start with runner_ out of the audit run.
+rage_test_layer(audit tests/e2e/runner ci_runner_parallel)

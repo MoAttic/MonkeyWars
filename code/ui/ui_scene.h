@@ -66,7 +66,7 @@ enum {
 /**
  * The Machine Console Frame, the metal console around Trial Catalog, Trial Map, Character Select and Weapon Loadout.
  * UI_BACKDROP_CONSOLE is the asymmetric kind: a left console and a narrow right bar. UI_BACKDROP_CONSOLE_WIDE is the
- * symmetric kind, whose right console mirrors the left one (N64C_NEEDS_WIDE_RIGHT_BAR). Both draw the rock under the
+ * symmetric kind, whose right console mirrors the left one (NEEDS_WIDE_RIGHT_BAR). Both draw the rock under the
  * frame at one uniform scale.
  *
  * The frame lives on the cartridge's menu grid of 284 columns by 222 rows. The grid covers the one centred 4:3 rect of

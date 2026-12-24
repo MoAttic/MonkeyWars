@@ -75,7 +75,7 @@ int main(int argc, char **argv) {
         draws[p].indices = indices;
         draws[p].index_count = quads * 6u;
         draws[p].material = material;
-        (void)R_FogSetLevel(R_FOG_LEVEL_N64);
+        (void)R_FogSetLevel(R_FOG_LEVEL_LINEAR);
         draws[p].fog = (R_FogState){.enabled = true, .mode = R_FOG_LINEAR_DEPTH, .color = {0.3f, 0.3f, 0.4f, 1.0f},
                                     .near_plane = 0.2f, .far_plane = 1.0f};
         /* A player's share of the frame: the whole of it, halves or quarters, in design space so it scales. */

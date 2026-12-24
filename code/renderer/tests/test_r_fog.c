@@ -27,7 +27,7 @@ static void test_levels(void)
 {
     const R_FogState submitted = cartridge_fog();
 
-    CHECK(R_FogSetLevel(R_FOG_LEVEL_N64) && R_FogGetLevel() == R_FOG_LEVEL_N64);
+    CHECK(R_FogSetLevel(R_FOG_LEVEL_LINEAR) && R_FogGetLevel() == R_FOG_LEVEL_LINEAR);
     R_FogState on = R_FogResolve(&submitted);
     CHECK(on.enabled && on.mode == R_FOG_LINEAR_DEPTH && on.near_plane == 0.5f && on.far_plane == 1.0f);
     CHECK(R_ValidateFog(&on));
@@ -54,10 +54,10 @@ static void test_levels(void)
 
 static void test_refuses_other_levels(void)
 {
-    CHECK(R_FogSetLevel(R_FOG_LEVEL_N64));
+    CHECK(R_FogSetLevel(R_FOG_LEVEL_LINEAR));
     CHECK(!R_FogSetLevel(-1));
     CHECK(!R_FogSetLevel(R_FOG_LEVEL_VOLUMETRIC + 1));
-    CHECK(R_FogGetLevel() == R_FOG_LEVEL_N64);
+    CHECK(R_FogGetLevel() == R_FOG_LEVEL_LINEAR);
     R_FogSetLevel(R_FOG_LEVEL_OFF);
 }
 

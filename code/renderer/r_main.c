@@ -203,7 +203,7 @@ R_FogState R_FogResolve(const R_FogState *submitted) {
     const int level = R_FogGetLevel();
     if (level == R_FOG_LEVEL_OFF || !fog.enabled) {
         fog.enabled = false;
-    } else if (level == R_FOG_LEVEL_N64) {
+    } else if (level == R_FOG_LEVEL_LINEAR) {
         if (fog.mode == R_FOG_VOLUMETRIC)
             fog.enabled = false;
     } else if (fog.mode == R_FOG_LINEAR_DEPTH) {

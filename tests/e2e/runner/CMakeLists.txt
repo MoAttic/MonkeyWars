@@ -58,8 +58,8 @@ rw_warnings(test_runner)
 add_test(NAME runner_catalog COMMAND test_runner "${runner_floors}" ${runner_default_scenarios}
     --permutations ${runner_permutation_scenarios})
 set_tests_properties(runner_catalog PROPERTIES LABELS unit TIMEOUT 10)
-add_test(NAME runner_parallel_script COMMAND sh "${PROJECT_SOURCE_DIR}/ci/runner/test_run_parallel_scenarios.sh")
-set_tests_properties(runner_parallel_script PROPERTIES LABELS unit TIMEOUT 30)
+add_test(NAME ci_runner_parallel COMMAND sh "${PROJECT_SOURCE_DIR}/ci/runner/test_run_parallel_scenarios.sh")
+set_tests_properties(ci_runner_parallel PROPERTIES LABELS unit TIMEOUT 30)
 
 if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
     set(runner_work "${CMAKE_CURRENT_BINARY_DIR}/runs")

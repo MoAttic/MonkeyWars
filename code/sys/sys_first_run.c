@@ -69,7 +69,7 @@ static bool pick_file_dialog(const SDL_DialogFileFilter *filters, int filter_cou
 bool Sys_PickRomDialog(char *out_path, size_t out_cap)
 {
     static const SDL_DialogFileFilter filters[] = {
-        {"N64 ROMs", "z64;v64;n64;rom;bin;zip"},
+        {"Game ROMs", "z64;v64;n64;rom;bin;zip"},
         {"All files", "*"},
     };
     return pick_file_dialog(filters, 2, out_path, out_cap);
@@ -100,7 +100,7 @@ bool Sys_FirstRunPromptRom(const char *user_dir, const char *initial_notice, Sys
     for (;;) {
         const SysPrepackScreen screen = {
             .title = "MonkeyWars needs your game data",
-            .body = "No Turok Rage Wars pack is installed yet. Choose your N64 ROM file to extract it now, "
+            .body = "No Turok Rage Wars pack is installed yet. Choose your ROM file to extract it now, "
                     "or drop your ROM files into your roms folder:",
             .detail = folder[0] ? folder : nullptr,
             .notice = notice[0] ? notice : nullptr,

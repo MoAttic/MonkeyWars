@@ -207,7 +207,7 @@ int UI_FrameEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, con
 {
     int status = UI_SceneEmit(assets, renderer, target_w, target_h);
     /* The session veil covers the whole frame the scenes drew, the title and every menu screen, and lies under the
-     * startup bar and the console, as SetN64_DrawSessionFade covers the frame the cartridge built. */
+     * startup bar and the console, as the cartridge fades the whole frame it built. */
     if (status == MOTECH_OK)
         status = UI_FadeEmit(renderer, target_w, target_h);
     if (status == MOTECH_OK && g_overlay.active)

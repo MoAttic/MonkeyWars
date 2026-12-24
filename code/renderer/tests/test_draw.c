@@ -203,7 +203,7 @@ int main(void) {
                                 .near_plane = 0.2f, .far_plane = 0.9f};
         d[1].material = mp;
         d[1].model[12] = 2.0f;
-        Test_Check(R_FogSetLevel(R_FOG_LEVEL_N64), "the fog level is set to On");
+        Test_Check(R_FogSetLevel(R_FOG_LEVEL_LINEAR), "the fog level is set to On");
         const R_Draw *ptrs[2] = {&d[0], &d[1]};
         const float clear[4] = {0.1f, 0.2f, 0.3f, 1.0f};
         R_CommandList list = {0};
@@ -263,7 +263,7 @@ int main(void) {
                        list.passes[0].fog.enabled && list.passes[0].fog.mode == R_FOG_VOLUMETRIC &&
                        list.passes[0].fog.near_plane > 0.0f && !list.passes[1].fog.enabled && R_Validate(&list),
                    "fog level Volumetric makes the smooth fog of a draw");
-        Test_Check(R_FogSetLevel(R_FOG_LEVEL_N64), "the fog level is set back to On");
+        Test_Check(R_FogSetLevel(R_FOG_LEVEL_LINEAR), "the fog level is set back to On");
         R_Free(&list);
         R_Begin(&list, clear);
         Test_Check(R_BuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_THREE_POINT) &&

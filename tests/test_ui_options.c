@@ -210,7 +210,7 @@ int main(void) {
             if (Options_PageAt(p)->rows[r].cvar && !strcmp(Options_PageAt(p)->rows[r].cvar, "r_smp"))
                 Test_Check(Options_PageAt(p)->owner == 20002, "r_smp lives on Video Options Graphics only");
 
-    /* Game Options is tabbed MATCH, GENERAL, N64. */
+    /* Game Options has a match, a general and a console hardware tab. */
     const OptPage *game = Options_PageFind(20005);
     Test_Check(game->tab_count == 3 && !strcmp(game->tabs[0], "MATCH") &&
                    !strcmp(game->tabs[1], "GENERAL") && !strcmp(game->tabs[2], "N64"),

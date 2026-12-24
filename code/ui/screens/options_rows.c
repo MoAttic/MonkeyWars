@@ -149,7 +149,7 @@ static const OptRow k_game_rows[] = {
     SEC_TOGGLE(1, "CENSORED MODELS:", "g_censoredModels"),
     SEC_CHOICE(1, "WEAPON MODELS:", "g_weaponModels", k_weapons),
     SEC_TOGGLE(1, "ENHANCED MENUS:", "ui_enhancedMenus"),
-    /* Tab 2: N64 */
+    /* Tab 2: the console hardware */
     SEC_TOGGLE(2, "EXPANSION PAK:", SYS_CVAR_EXPANSION_PAK),
     BACK,
 };

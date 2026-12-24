@@ -9,7 +9,7 @@
 
 static const SysPrepackScreen k_rom_screen = {
     .title = "MonkeyWars needs your game data",
-    .body = "No Turok Rage Wars pack is installed yet. Choose your N64 ROM file to extract it now, "
+    .body = "No Turok Rage Wars pack is installed yet. Choose your ROM file to extract it now, "
             "or drop your ROM files into your roms folder:\nThen start the game again.",
     .detail = "/home/player/.local/share/MonkeyWars/with/a/very/long/path/that/must/wrap/or/break/roms",
     .notice = "This ROM is not a supported dump (checksum mismatch).",

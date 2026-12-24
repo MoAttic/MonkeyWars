@@ -1712,13 +1712,9 @@ static void arena_dress(const uint8_t *world, size_t size, size_t arena, int wan
 }
 
 /**
- * Runs the synthetic checks and, with a ROM, the real ones.
- *
- * @param argc One when no ROM path is given.
- * @param argv The path of a big endian USA rev 1 ROM, or empty to use RAGE_TEST_ROM.
- * @return 0 when every check holds, 77 when no ROM is available.
+ * Checks the exporters on generated data. No ROM is read.
  */
-int main(int argc, char **argv)
+static void synthetic_checks(void)
 {
     layout_tables();
     glb_writer();
@@ -1734,7 +1730,17 @@ int main(int argc, char **argv)
     glyph_trim();
     theme_table();
     bar_pixels();
-    const char *path = argc > 1 && argv[1][0] ? argv[1] : getenv("RAGE_TEST_ROM");
+}
+
+/**
+ * Checks the exporters on a real ROM.
+ *
+ * @param path The path of a big endian USA rev 1 ROM, or empty to use RAGE_TEST_ROM.
+ * @return 0 when every check holds, 77 when no ROM is available.
+ */
+static int rom_checks(const char *path)
+{
+    if (!path[0]) path = getenv("RAGE_TEST_ROM");
     if (!path || !path[0]) {
         puts("export: no ROM given, the real ROM checks are skipped");
         return SKIPPED;
@@ -1787,5 +1793,19 @@ int main(int argc, char **argv)
     }
     capture_reset();
     free(rom);
+    return 0;
+}
+
+/**
+ * Runs the synthetic checks, or the real ROM checks when an argument is given.
+ *
+ * @param argc One for the synthetic checks, two for the ROM checks.
+ * @param argv The ROM path of rom_checks.
+ * @return 0 when every check holds, 77 when the ROM checks have no ROM.
+ */
+int main(int argc, char **argv)
+{
+    if (argc > 1) return rom_checks(argv[1]);
+    synthetic_checks();
     return 0;
 }

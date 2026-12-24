@@ -18,11 +18,13 @@
 #include "TYPES.H"
 #include "FRONTEND/FRONTEND_OPENGAMEPLAYFRONTEND.H"
 #include "FRONTEND/SCREEN.H"
+#include "MENU/PAUSELOADOUT.H"
 #include "PORT/MUSIC_TRACKS.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/GAME_FAIL.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
+#include "ui/screens/console_frame.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
 
@@ -60,13 +62,25 @@ bool G_MatchPaused(void) {
 }
 
 /**
- * Opens the pause bay over the running match.
+ * Runs the match clock again. The options pages take the pause's console off with it.
+ */
+static void pause_end(void) {
+    g_gameSession.clockPaused = 0;
+    ConsoleFrame_Set(nullptr);
+}
+
+/**
+ * Opens the pause bay over the running match. Every options page opened from it wears the steel console, with the portrait and
+ * the loadout of the player who paused in its upper bay and the match in its lower one.
  * @return MOTECH_OK or the status of UI_ScreenOpen.
  */
 int G_PauseOpen(void) {
+    ConsoleFrame frame = {.up = true, .portrait = -1};
     pause_music_gain(0.0f);
     Control_SaveControllerSetup();
     g_gameSession.clockPaused = 1;
+    frame.badges = UI_Options_GetPauseLoadout(&frame.portrait, frame.badge, CONSOLE_FRAME_BADGES);
+    ConsoleFrame_Set(&frame);
     return UI_ScreenOpen(PAUSE_SCREEN_ROOT);
 }
 
@@ -90,7 +104,7 @@ static void pause_release_level(void) {
 void G_PauseReleaseMatch(void) {
     pause_release_level();
     Frontend_RequestScreenMode(0);
-    g_gameSession.clockPaused = 0;
+    pause_end();
     g_gameSession.mode = PAUSE_MATCH_TORN_DOWN;
     pause_music_gain(1.0f);
 }
@@ -100,7 +114,7 @@ void G_PauseReleaseMatch(void) {
  * @return The status of UI_ScreenClose.
  */
 static int pause_resume(void) {
-    g_gameSession.clockPaused = 0;
+    pause_end();
     pause_music_gain(1.0f);
     G_FrontendSetModeOne(2);
     Control_RestoreControllerSetup();
@@ -173,7 +187,7 @@ static int pause_confirm_skip(void) {
     } else {
         next = ScenarioSetup_StartRandomCupStage() != 0;
     }
-    g_gameSession.clockPaused = 0;
+    pause_end();
     if (next) {
         pause_release_level();
         pause_music_gain(1.0f);

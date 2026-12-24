@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "ui/mwui_menu.h"
+#include "ui/screens/console_frame.h"
 #include "ui/screens/rom_text.h"
 #include "ui/ui_screen.h"
 
@@ -73,8 +74,6 @@ static const MwuiNode *expansions_build(void *state, int *focus_id)
 
     static MwuiNode kids[9];
     static MwuiNode panel;
-    static MwuiNode col[3];
-    static MwuiNode root;
 
     int n = 0;
     kids[n++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "exp.packs"};
@@ -87,13 +86,8 @@ static const MwuiNode *expansions_build(void *state, int *focus_id)
     kids[n++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXP_ID_BACK, .text_key = "exp.back"};
 
     panel = (MwuiNode){.kind = MWUI_PANEL, .min_w = 300.0f, .children = kids, .child_count = n};
-    col[0] = (MwuiNode){.kind = MWUI_SPACER, .weight = 1.0f};
-    col[1] = panel;
-    col[2] = (MwuiNode){.kind = MWUI_SPACER, .weight = 1.0f};
-    root = (MwuiNode){.kind = MWUI_VBOX, .children = col, .child_count = 3};
-
     *focus_id = EXP_ID_ADD_ROM;
-    return &root;
+    return ConsoleFrame_Wrap(&panel);
 }
 
 static const char *expansions_text(void *state, const char *key)
@@ -132,7 +126,7 @@ void UI_ScreensExpansions(void)
 {
     const UI_ScreenDef def = {
         .owner = EXPANSIONS_SCREEN_OWNER,
-        .backdrop = UI_BACKDROP_ROCK,
+        .backdrop = UI_BACKDROP_LIVE,
         .layer = UI_LAYER_MENU,
         .name = "Expansions",
         .build = expansions_build,

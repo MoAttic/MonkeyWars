@@ -18,6 +18,8 @@
 #include "PORT/MENU_SEAM.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
+#include "MENU/PAUSELOADOUT.H"
+#include "ui/screens/console_frame.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
@@ -53,6 +55,17 @@ _Noreturn void G_Fatal(const char *format, ...) {
     (void)vfprintf(stderr, format, args);
     va_end(args);
     exit(EXIT_FAILURE);
+}
+
+/** The archive pictures of the seat that paused: its portrait and the first of its two items. */
+enum { PORTRAIT = 26, BADGE = 205 };
+
+int UI_Options_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons) {
+    Test_Check(max_weapons == CONSOLE_FRAME_BADGES, "the pause asks for as many items as the console shows");
+    *portrait_out = PORTRAIT;
+    weapons_out[0] = BADGE;
+    weapons_out[1] = BADGE + 1;
+    return 2;
 }
 
 int S_MusicFade(float gain, uint32_t milliseconds) {
@@ -303,6 +316,28 @@ static void options_keeps_the_clock_stopped(void) {
                "opening the bay stops the clock");
 }
 
+/** The options pages of a paused match wear the console with the portrait and the loadout, and lose it with the pause. */
+static void the_console_stands_with_the_pause(void) {
+    static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = 5, .text_key = "=ROW"}};
+    static const MwuiNode panel = {.kind = MWUI_PANEL, MWUI_CHILDREN(rows)};
+    paused_match(0, 0);
+    ConsoleFrame_Set(nullptr);
+    Test_Check(ConsoleFrame_Wrap(&panel) == &panel, "a page of the main menu wears no console");
+    Test_Check(G_PauseOpen() == MOTECH_OK, "the pause opens");
+    const ConsoleFrame *frame = ConsoleFrame_Get();
+    Test_Check(frame->up && !frame->turning && frame->portrait == PORTRAIT && frame->badges == 2 && frame->badge[1] == BADGE + 1,
+               "the console holds the portrait and the loadout of the player who paused");
+    const MwuiNode *framed = ConsoleFrame_Wrap(&panel);
+    Test_Check(framed && framed != &panel && framed->kind == MWUI_PAGE && ConsoleFrame_Wrap(&panel) == framed,
+               "a page of the pause stands on the glass and keeps its nodes over a rebuild");
+    Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && !ConsoleFrame_Get()->up,
+               "leaving the pause takes the console off");
+    paused_match(1, 0);
+    Test_Check(G_PauseOpen() == MOTECH_OK && ConsoleFrame_Get()->up, "the pause opens again");
+    G_PauseReleaseMatch();
+    Test_Check(!ConsoleFrame_Get()->up, "a match that is torn down takes the console off");
+}
+
 /** A turned blood color reaches the running match, and a row with no cvar changes nothing. */
 static void rows_reach_the_match(void) {
     const OptRow blood = {.cvar = "g_bloodColor"};
@@ -366,6 +401,7 @@ static void quit(void) {
 
 int main(void) {
     options_keeps_the_clock_stopped();
+    the_console_stands_with_the_pause();
     rows_reach_the_match();
     quickmatch_skip();
     cup_skip();

@@ -25,6 +25,7 @@
 #include "ui/binding_menu.h"
 #include "ui/hud.h"
 #include "ui/mwui_theme.h"
+#include "ui/screens/console_frame.h"
 #include "ui/screens/players_state.h"
 #include "ui/screens/rom_text.h"
 #include "ui/steel_caps.h"
@@ -679,7 +680,7 @@ static const MwuiNode *build_of(void *state, int *focus_id)
     }
     if (opening)
         *focus_id = first;
-    return root;
+    return ConsoleFrame_Wrap(root);
 }
 
 /**
@@ -707,7 +708,7 @@ static const char *name_of(int owner)
 void UI_ScreensPlayers(void)
 {
     for (int i = 0; i < SCREEN_COUNT; ++i) {
-        defs[i] = (UI_ScreenDef){.owner = owners[i], .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
+        defs[i] = (UI_ScreenDef){.owner = owners[i], .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_MENU,
                                  .name = name_of(owners[i]), .build = build_of, .text = text_of, .level = level_of,
                                  .state = &owners[i]};
         char why[96] = "";

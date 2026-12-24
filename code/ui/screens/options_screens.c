@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "ui/screens/console_frame.h"
 #include "ui/screens/options_rows.h"
 #include "ui/ui_screen.h"
 
@@ -12,13 +13,13 @@
 static char s_value_text[32][OPT_MAX_ROWS][OPT_VALUE_BYTES];
 
 /**
- * Builds the node tree of one options screen.
+ * Builds the node tree of one options screen, on the glass of the console when it opened over a page that has one.
  * @param state The page table.
  * @param focus_id Holds the kept row id, 0 on opening, and receives the row the cursor stands on.
  * @return The root node.
  */
 static const MwuiNode *options_build(void *state, int *focus_id) {
-    return Options_PageBuild(state, focus_id);
+    return ConsoleFrame_Wrap(Options_PageBuild(state, focus_id));
 }
 
 /**
@@ -60,7 +61,7 @@ void UI_ScreensOptions(void) {
         const OptPage *page = Options_PageAt(i);
         UI_ScreenDef def = {
             .owner = page->owner,
-            .backdrop = UI_BACKDROP_ROCK,
+            .backdrop = UI_BACKDROP_LIVE, /* the paused match, or the rock when none stands behind the page */
             .layer = UI_LAYER_MENU,
             .name = page->name,
             .build = options_build,

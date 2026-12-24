@@ -14,7 +14,7 @@
 #define TEST_CHECK(condition) \
     do { \
         if (!(condition)) { \
-            fprintf(stderr, "FAIL %s:%d: %s\n", __func__, __LINE__, #condition); \
+            (void)fprintf(stderr, "FAIL %s:%d: %s\n", __func__, __LINE__, #condition); \
             exit(EXIT_FAILURE); \
         } \
     } while (0)

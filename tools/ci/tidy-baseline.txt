@@ -329,7 +329,7 @@ code/ui/tests/test_ui_mesh.c 7
 code/ui/tests/test_ui_scene.c 6
 tests/anim_pose_guest64/test_anim_pose_guest64.c 1
 tests/audio_dsp/test_audio_dsp.c 45
-tests/binding_menu/test_binding_menu.c 25
+tests/binding_menu/test_binding_menu.c 2
 tests/camera_split/camera_far_gl.c 2
 tests/camera_split/test_camera_far.c 2
 tests/camera_split/test_camera_split.c 5

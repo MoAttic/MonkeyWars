@@ -42,13 +42,28 @@ static void key_capture_binds_and_saves(void)
     const size_t count = UI_BindingKeys(0, IN_ACT_Z, keys, 8);
     bool has_g = false;
     for (size_t i = 0; i < count; ++i)
-        has_g |= !strcmp(keys[i], "g");
+        has_g = has_g || !strcmp(keys[i], "g");
     TEST_CHECK(has_g);
     char *text = saved_config();
     TEST_CHECK(text && strstr(text, "+p1_z") != nullptr);
     free(text);
     InTest_Key(SDL_SCANCODE_G, false);
     (void)InTest_Frame();
+}
+
+/**
+ * The saved text ends right after the last byte of the file, so a search for a missing command stops there.
+ */
+static void saved_text_ends_with_the_file(void)
+{
+    size_t size = 0;
+    const uint8_t *file = InTest_File("config.cfg", &size);
+    TEST_CHECK(file && size > 0);
+    char *text = saved_config();
+    TEST_CHECK(text && text[size] == '\0' && strlen(text) == size);
+    TEST_CHECK(memcmp(text, file, size) == 0);
+    TEST_CHECK(strstr(text, "+no_such_command") == nullptr);
+    free(text);
 }
 
 /**
@@ -179,6 +194,7 @@ int main(void)
     TEST_CHECK(info.kind == MOTECH_PLUGIN_INPUT && motech_engine_register_plugin(InTest_Engine(), &info) == MOTECH_OK);
     (void)InTest_Frame();
     key_capture_binds_and_saves();
+    saved_text_ends_with_the_file();
     escape_cancels();
     pad_and_menu_capture();
     unbind_and_reset();
@@ -188,6 +204,6 @@ int main(void)
     cap_node_carries_the_key();
     IN_Shutdown();
     InTest_Destroy();
-    printf("binding menu passed\n");
+    (void)printf("binding menu passed\n");
     return 0;
 }

@@ -52,13 +52,13 @@ static MoTechFsKind mem_kind(void *self, const char *path)
 }
 
 /**
- * Reads a file.
+ * Reads a file. The copy ends in one extra NUL byte, as MoTechFs promises, so a caller may read it as text.
  * @param self Unused.
  * @param path Path to read.
  * @param max Largest size accepted.
  * @param data Receives a heap copy.
- * @param size Receives the size.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND or MOTECH_ERR_FULL.
+ * @param size Receives the size without the extra byte.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND, MOTECH_ERR_FULL or MOTECH_ERR_NOMEM.
  */
 static int mem_read(void *self, const char *path, size_t max, void **data, size_t *size)
 {
@@ -68,8 +68,12 @@ static int mem_read(void *self, const char *path, size_t max, void **data, size_
         return MOTECH_ERR_NOT_FOUND;
     if (file->size > max)
         return MOTECH_ERR_FULL;
-    *data = malloc(file->size ? file->size : 1);
-    memcpy(*data, file->data, file->size);
+    char *bytes = malloc(file->size + 1);
+    if (!bytes)
+        return MOTECH_ERR_NOMEM;
+    memcpy(bytes, file->data, file->size);
+    bytes[file->size] = '\0';
+    *data = bytes;
     *size = file->size;
     return MOTECH_OK;
 }
@@ -95,7 +99,7 @@ static int mem_write(void *self, const char *path, const void *data, size_t size
     file->data = malloc(size ? size : 1);
     memcpy(file->data, data, size);
     file->size = size;
-    snprintf(file->path, sizeof file->path, "%s", path);
+    (void)snprintf(file->path, sizeof file->path, "%s", path);
     return MOTECH_OK;
 }
 

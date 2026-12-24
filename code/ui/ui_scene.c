@@ -1430,6 +1430,138 @@ static int draw_caps(const MoTechRendererApi *r, const MwuiBox *boxes, int n, fl
     return MOTECH_OK;
 }
 
+/** The most bytes of words on one side of an inline keycap, the end mark included. */
+enum { CAP_SIDE_BYTES = 64 };
+
+/** A line cut at its inline keycap. */
+typedef struct CapLine {
+    char head[CAP_SIDE_BYTES]; /* the words before the cap */
+    char tail[CAP_SIDE_BYTES]; /* the words after it */
+    SteelCap cap;
+} CapLine;
+
+/** The widths of a cut line in target pixels. */
+typedef struct CapSpans {
+    float head, cap, tail; /* the words before the cap, the cap, the words after it */
+    float lead, trail;     /* the room between the head and the cap, and between the cap and the tail */
+} CapSpans;
+
+/**
+ * Cuts a line at its inline keycap.
+ * @return 1 for a line with a cap, 0 for plain words, or MOTECH_ERR_FORMAT for a mark with no partner, a second cap, a key
+ *         that names no cap or words too long to hold
+ * @param line the line
+ * @param cut receives the parts of a line with a cap
+ */
+static int cut_line(const char *line, CapLine *cut)
+{
+    const char mark = MWUI_CAP_MARK[0];
+    const char *open = strchr(line, mark);
+    if (!open)
+        return 0;
+    const char *close = strchr(open + 1, mark);
+    if (!close || strchr(close + 1, mark))
+        return MOTECH_ERR_FORMAT;
+    const size_t head = (size_t)(open - line), key_bytes = (size_t)(close - open - 1), tail = strlen(close + 1);
+    char key[STEEL_CAP_KEY_MAX];
+    if (head >= sizeof cut->head || tail >= sizeof cut->tail || key_bytes >= sizeof key)
+        return MOTECH_ERR_FORMAT;
+    memcpy(cut->head, line, head);
+    cut->head[head] = '\0';
+    memcpy(cut->tail, close + 1, tail + 1);
+    memcpy(key, open + 1, key_bytes);
+    key[key_bytes] = '\0';
+    return steel_cap_from_key(key, &cut->cap) == 0 ? 1 : MOTECH_ERR_FORMAT;
+}
+
+/**
+ * Measures a cut line. The cap is one glyph of the line, as tall as the line: the letter spacing stands between it and the
+ * words on either side, with the steel cap's own trailing gap before the words that follow.
+ * @return the width of the line in target pixels, or a negative value for words the font cannot measure
+ * @param font the font
+ * @param cut the cut line
+ * @param glyph_h the glyph box height
+ * @param spans receives the widths of the parts
+ */
+static float measure_cut(const UI_Font *font, const CapLine *cut, float glyph_h, CapSpans *spans)
+{
+    const float archive_px = glyph_h / (float)font->metrics.line_height;
+    const float spacing = (float)font->metrics.letter_spacing * archive_px;
+    int cap_w = 0, cap_h = 0;
+    steel_cap_size(&cut->cap, &cap_w, &cap_h);
+    *spans = (CapSpans){.cap = glyph_h * (float)cap_w / (float)cap_h};
+    if (cut->head[0]) {
+        spans->head = UI_TextMeasure(font, cut->head, glyph_h);
+        spans->lead = spacing;
+    }
+    if (cut->tail[0]) {
+        spans->tail = UI_TextMeasure(font, cut->tail, glyph_h);
+        spans->trail =
+            spacing + (float)steel_cap_inline_trail_gap(&cut->cap, font->metrics.letter_spacing) * archive_px;
+    }
+    if (spans->head < 0.0f || spans->tail < 0.0f)
+        return -1.0f;
+    return spans->head + spans->lead + spans->cap + spans->trail + spans->tail;
+}
+
+/**
+ * Measures a line of a row, its inline keycap included.
+ * @return the width in target pixels, or a negative value for a line that cannot be measured
+ * @param font the font
+ * @param line the line
+ * @param glyph_h the glyph box height
+ */
+static float measure_line(const UI_Font *font, const char *line, float glyph_h)
+{
+    CapLine cut;
+    CapSpans spans;
+    const int found = cut_line(line, &cut);
+    if (found == 0)
+        return UI_TextMeasure(font, line, glyph_h);
+    return found > 0 && glyph_h > 0.0f ? measure_cut(font, &cut, glyph_h, &spans) : -1.0f;
+}
+
+/**
+ * Draws a line of a row: plain words through the font, a line with a keycap as its words, the cap and its words. The cap
+ * takes the opacity of the words and keeps its own colors.
+ * @return a MoTechStatus, MOTECH_ERR_FORMAT for a broken cap mark
+ * @param font the font
+ * @param r the r
+ * @param line the line
+ * @param box the box fit_box answered for the line
+ * @param align the align
+ * @param style the style bank
+ * @param color the tint
+ */
+static int emit_line(const UI_Font *font, const MoTechRendererApi *r, const char *line, UI_TextBox box,
+                     UI_TextAlign align, UI_FontStyle style, MoTechColor color)
+{
+    CapLine cut;
+    const int found = cut_line(line, &cut);
+    if (found < 0)
+        return found;
+    if (found == 0)
+        return UI_TextEmitStyle(font, r, line, box, align, style, color);
+    CapSpans spans;
+    const float h = box.y1 - box.y0, width = measure_cut(font, &cut, h, &spans);
+    if (width < 0.0f)
+        return MOTECH_ERR_FORMAT;
+    const float left = roundf(align == UI_TEXT_CENTRE  ? (box.x0 + box.x1 - width) * 0.5f
+                              : align == UI_TEXT_RIGHT ? box.x1 - width
+                                                       : box.x0);
+    const float cap_x = left + spans.head + spans.lead, tail_x = cap_x + spans.cap + spans.trail;
+    /* a pixel of room past the words: the layout refuses a box a rounding error too narrow */
+    int status = UI_TextEmitStyle(font, r, cut.head, (UI_TextBox){left, box.y0, left + spans.head + 1.0f, box.y1},
+                                  UI_TEXT_LEFT, style, color);
+    if (status == MOTECH_OK)
+        status = steel_cap_emit(&cut.cap, r, (MoTechRect){cap_x, box.y0, spans.cap, h},
+                                (MoTechColor){255, 255, 255, color.a});
+    if (status == MOTECH_OK)
+        status = UI_TextEmitStyle(font, r, cut.tail, (UI_TextBox){tail_x, box.y0, tail_x + spans.tail + 1.0f, box.y1},
+                                  UI_TEXT_LEFT, style, color);
+    return status;
+}
+
 /**
  * Fits a line to its box by the one scale of the archive: a line wider than its box at the box height is drawn in a box
  * that is shorter by the same ratio, centred on the same middle, so every glyph keeps its archive proportion. A line that
@@ -1447,7 +1579,7 @@ static int fit_box(const UI_Font *font, const char *line, UI_TextBox *box, bool 
     *draws = false;
     if (!(box_h > 0.0f))
         return MOTECH_OK;
-    const float natural = UI_TextMeasure(font, line, box_h);
+    const float natural = measure_line(font, line, box_h);
     if (natural > 0.0f && !(box_w >= natural * k_fit_floor))
         return MOTECH_ERR_FULL;
     float h = box_h;
@@ -1486,12 +1618,14 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         const bool pause = scene->backdrop == UI_BACKDROP_PAUSE && !node->plain;
         const UI_Font *font = node->plain ? UI_AssetsPromptFont(assets) : UI_AssetsFont(assets);
         /* A skinned row draws its words at the archive's one font scale, or in the middle eight tenths of a row too low for
-         * it. A pause row keeps the size its screen zooms it to. */
+         * it. A pause row keeps the size its screen zooms it to. A line of a notice is as low as its words, so it has no such
+         * middle and draws at the archive's font scale up to its whole height. */
         const float row_h = rc.y1 - rc.y0;
-        const float inset_y = !skinned ? 0.0f
-                              : pause  ? fminf(1.5f * scale, row_h * 0.10f)
-                                       : fmaxf(row_h - (float)font->metrics.line_height * scene->theme->spacing.font_px * scale,
-                                               row_h * 0.20f) * 0.5f;
+        const float over = row_h - (float)font->metrics.line_height * scene->theme->spacing.font_px * scale;
+        const float inset_y = node->caption ? fmaxf(over, 0.0f) * 0.5f
+                              : !skinned    ? 0.0f
+                              : pause       ? fminf(1.5f * scale, row_h * 0.10f)
+                                            : fmaxf(over, row_h * 0.20f) * 0.5f;
         const float y0 = rc.y0 + inset_y, y1 = rc.y1 - inset_y;
         const float x_left = row ? rc.x0 + pad : rc.x0, x_right = row ? rc.x1 - pad : rc.x1;
         const float gutter = row ? 4.0f * scale : 0.0f;
@@ -1526,10 +1660,13 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             }
         }
         /* The gold of the menu text is in the normal glyph bank: a row shows its state by the alpha it draws that gold at, and
-         * a caption that is no row is opaque. A plain prompt is the one flat tint of the subtle color. */
+         * a caption that is no row is opaque. Every line of a notice is an idle row, the one that takes the press too. A plain
+         * prompt is the one flat tint of the subtle color. */
         UI_FontStyle style = UI_FONT_STYLE_NORMAL;
         MoTechColor color = {255, 255, 255, 255};
-        if (boxes[i].focusable || node->disabled) {
+        if (node->caption) {
+            color = color_of(scene->theme->color[MWUI_COLOR_ROW]);
+        } else if (boxes[i].focusable || node->disabled) {
             const bool focused = node->id != 0 && node->id == scene->focus_id;
             color = color_of(scene->theme->color[node->disabled ? MWUI_COLOR_ROW_DISABLED
                                                  : focused      ? MWUI_COLOR_ROW_FOCUS
@@ -1575,7 +1712,7 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             bool draws = false;
             int status = fit_box(font, line, &box, &draws);
             if (status == MOTECH_OK && draws)
-                status = UI_TextEmitStyle(font, r, line, box, align, style, color);
+                status = emit_line(font, r, line, box, align, style, color);
             if (status != MOTECH_OK)
                 return status;
         }
@@ -1601,7 +1738,7 @@ static int draw_skins(const UI_Assets *assets, const MoTechRendererApi *r, const
         const MwuiRect rc = boxes[i].rect;
         if (!(rc.x1 > rc.x0) || !(rc.y1 > rc.y0))
             continue;
-        if (boxes[i].node->plain)
+        if (boxes[i].node->plain || boxes[i].node->caption)
             continue;
         const bool focused = boxes[i].focusable && scene->focus_id != 0 && boxes[i].node->id == scene->focus_id;
         /* A pause scene draws its panels and one flat bar under the focused row: no row skin and no focus bar skin. */

@@ -51,7 +51,7 @@ void G_PauseSnapshot(PauseView *view) {
     *view = s_view;
 }
 
-static const char *s_input = "'F5' KEY";
+static const char *s_input = MWUI_CAP_MARK "cap/kb_f5" MWUI_CAP_MARK " KEY";
 static int s_input_status = MOTECH_OK;
 
 /**
@@ -189,17 +189,18 @@ static void registry(void) {
     Test_Check(def_of(25)->layer == UI_LAYER_NOTICE, "the start notice sits on the notice layer");
     Test_Check(def_of(31)->layer == UI_LAYER_MENU && def_of(32)->layer == UI_LAYER_MENU,
                "the confirmations sit on the menu layer of the pause bay");
-    Test_Check(def_of(1)->backdrop == UI_BACKDROP_PAUSE && def_of(25)->backdrop == UI_BACKDROP_PAUSE &&
-                   def_of(31)->backdrop == UI_BACKDROP_PAUSE && def_of(32)->backdrop == UI_BACKDROP_PAUSE,
-               "the pause root, start notice and confirmations wear the pause tint");
+    Test_Check(def_of(1)->backdrop == UI_BACKDROP_PAUSE && def_of(31)->backdrop == UI_BACKDROP_PAUSE &&
+                   def_of(32)->backdrop == UI_BACKDROP_PAUSE,
+               "the pause root and confirmations wear the pause tint");
+    Test_Check(def_of(25)->backdrop == UI_BACKDROP_ROCK, "the start notice stands on the rock, which hides the menu under it");
     Test_Check(def_of(14)->backdrop == UI_BACKDROP_LIVE, "the match menu shows the live match");
     Test_Check(def_of(11)->backdrop == UI_BACKDROP_LIVE && def_of(23)->backdrop == UI_BACKDROP_LIVE,
                "the compact options and rules show the live match");
 }
 
-/** The root, confirmations and start notice wear the backing, and every pause row keeps the theme row height. */
+/** The root and confirmations wear the backing, and every pause row keeps the theme row height. */
 static void panel_rows(void) {
-    static const int backed[] = {1, 25, 31, 32};
+    static const int backed[] = {1, 31, 32};
     int focus = 0;
     registered();
     memset(&s_view, 0, sizeof s_view);
@@ -406,27 +407,37 @@ static void rules_locked(void) {
                "the cheats page holds the four cheats and back, no code entry row");
 }
 
-/** Screen 25 is the cartridge's Rumble Pak notice: its five lines, its press the A button prompt and no Back row. */
+/** Screen 25 is the cartridge's Rumble Pak notice in one menu panel: its five lines, a blank, its press the A button prompt
+ * with the keycap of the confirm input, and no Back row. */
 static void rumble_notice(void) {
     static const char *const lines[] = {"THIS GAME IS RUMBLE", "PAK COMPATIBLE.", "PLEASE INSERT YOUR",
                                         "RUMBLE PAK NOW IF", "YOU WISH TO PLAY WITH IT."};
     int focus = 0;
     registered();
     memset(&s_view, 0, sizeof s_view);
-    const MwuiNode *whole = build(25, &focus);
-    const MwuiNode *root = panel_of(whole);
+    const MwuiNode *root = build(25, &focus);
     const UI_ScreenDef *def = def_of(25);
-    Test_Check(root->child_count == 7, "five lines, the prompt and the continue line");
+    Test_Check(root->kind == MWUI_PANEL && mwui_node_skin(root) == MWUI_SKIN_PANEL, "the notice is one menu panel");
+    Test_Check(root->child_count == 8 && root->children[5].kind == MWUI_SPACER,
+               "five lines, a blank, the prompt and the continue line");
+    for (int i = 0; i < root->child_count; i++) {
+        Test_Check(root->children[i].caption == (i != 5) && mwui_node_skin(&root->children[i]) == MWUI_SKIN_NONE,
+                   "every line is a caption of the notice, with no skin");
+    }
+    /* YOU WISH TO PLAY WITH IT. is 157 pixels of the archive's font: a narrower row would shrink that line alone. */
+    Test_Check(root->children[4].min_w >= 157.0f * mwui_theme_shared()->spacing.font_px,
+               "the longest line fits its row at the menu's font scale");
     for (int i = 0; i < 5; i++) {
         Test_Check(root->children[i].kind == MWUI_LABEL && strcmp(def->text(def->state, root->children[i].text_key), lines[i]) == 0,
                    "a Rumble Pak line is the cartridge's own text");
     }
     Test_Check(focus == PAUSE_ROW_NOTICE_START && find(root, PAUSE_ROW_NOTICE_START)->kind == MWUI_BUTTON &&
-                   strcmp(def->text(def->state, find(root, PAUSE_ROW_NOTICE_START)->text_key), "PRESS THE 'F5' KEY") == 0,
-               "the prompt names the confirm input of Player 1 and takes the focus");
+                   strcmp(def->text(def->state, find(root, PAUSE_ROW_NOTICE_START)->text_key),
+                          "PRESS THE " MWUI_CAP_MARK "cap/kb_f5" MWUI_CAP_MARK " KEY") == 0,
+               "the prompt shows the keycap of Player 1's confirm input and takes the focus");
     const char *key = find(root, PAUSE_ROW_NOTICE_START)->text_key;
-    s_input = "'START' BUTTON";
-    Test_Check(strcmp(def->text(def->state, key), "PRESS THE 'START' BUTTON") == 0,
+    s_input = MWUI_CAP_MARK "cap/xbox_a" MWUI_CAP_MARK " BUTTON";
+    Test_Check(strcmp(def->text(def->state, key), "PRESS THE " MWUI_CAP_MARK "cap/xbox_a" MWUI_CAP_MARK " BUTTON") == 0,
                "the same tree names a new input the next time it is drawn");
     s_input = "NO KEY BOUND TO CONFIRM";
     s_input_status = MOTECH_ERR_NOT_FOUND;
@@ -434,9 +445,9 @@ static void rumble_notice(void) {
                "a keyboard with no confirm key says so");
     s_input_status = MOTECH_ERR_INVALID;
     Test_Check(def->text(def->state, key) == nullptr, "a failed read is a missing word, never a default");
-    s_input = "'F5' KEY";
+    s_input = MWUI_CAP_MARK "cap/kb_f5" MWUI_CAP_MARK " KEY";
     s_input_status = MOTECH_OK;
-    Test_Check(strcmp(def->text(def->state, root->children[6].text_key), "TO CONTINUE") == 0, "the prompt reads on to TO CONTINUE");
+    Test_Check(strcmp(def->text(def->state, root->children[7].text_key), "TO CONTINUE") == 0, "the prompt reads on to TO CONTINUE");
     Test_Check(def->text(def->state, "start.line0") == nullptr && def->text(def->state, "start.start") == nullptr,
                "the invented start notice words are gone");
 }

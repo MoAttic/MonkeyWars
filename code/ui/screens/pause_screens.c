@@ -36,6 +36,13 @@ static PauseTree s_root, s_compact, s_match, s_rules, s_start, s_quit, s_skip;
 /** The lines of the Rumble Pak notice above its prompt. */
 enum { PAUSE_NOTICE_LINES = 5 };
 
+/** The box of the Rumble Pak notice in design units, measured on v1.0.40 at 1920 by 1080, where its glass is 847 by 656
+ * pixels: the width that holds the longest line at the menu's font scale (157 archive pixels, 176.9 units), the pad beside
+ * it and the blank room above the prompt. */
+#define PAUSE_NOTICE_ROW_W 177.7f
+#define PAUSE_NOTICE_PAD_X 2.5f
+#define PAUSE_NOTICE_BLANK_H 24.75f
+
 /**
  * One text key and the words it shows: the cartridge string id, or for a string rom_text.c does not number the words
  * themselves with the id of the US rev 1 menu archive in the comment (rom_id 0).
@@ -135,12 +142,11 @@ static MwuiNode pause_spacer(float weight) {
  * Writes the root of a pause screen: the rows at the theme row height in a backing panel centred in the window.
  * @param tree The screen's storage.
  * @param count The rows written.
- * @param row_w The row width in design units.
  * @return The root.
  */
-static const MwuiNode *pause_centred(PauseTree *tree, int count, float row_w) {
+static const MwuiNode *pause_centred(PauseTree *tree, int count) {
     for (int i = 0; i < count; i++) {
-        tree->rows[i].min_w = row_w;
+        tree->rows[i].min_w = PAUSE_ROW_W;
     }
     tree->across[0] = pause_spacer(1.0f);
     tree->across[1] = pause_group(MWUI_PANEL, MWUI_SKIN_PAUSE_BACKING, tree->rows, count);
@@ -172,7 +178,7 @@ static const MwuiNode *pause_build_root(void *state, int *focus_id) {
     }
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_QUIT, "pause.quit", nullptr);
     *focus_id = PAUSE_ROW_RESUME;
-    return pause_centred(tree, count, PAUSE_ROW_W);
+    return pause_centred(tree, count);
 }
 
 /**
@@ -189,7 +195,7 @@ static const MwuiNode *pause_build_confirm(PauseTree *tree, const char *title, i
     tree->rows[1] = pause_node(MWUI_BUTTON, PAUSE_ROW_NO, "confirm.no", nullptr);
     tree->rows[2] = pause_node(MWUI_BUTTON, PAUSE_ROW_YES, "confirm.yes", nullptr);
     *focus_id = PAUSE_ROW_NO;
-    return pause_centred(tree, 3, PAUSE_ROW_W);
+    return pause_centred(tree, 3);
 }
 
 /**
@@ -286,23 +292,33 @@ static const char *const k_rumble_keys[PAUSE_NOTICE_LINES] = {"rumble.line0", "r
                                                               "rumble.line3", "rumble.line4"};
 
 /**
- * Builds the Rumble Pak notice, screen 25: the cartridge's five lines, then its press the A button prompt over to
- * continue, naming the input Player 1 confirms with. The prompt row is the one the accept press lands on, so the notice has no Back row.
+ * Builds the Rumble Pak notice, screen 25: the cartridge's five lines, a blank, then its press the A button prompt over to
+ * continue, with the keycap of the input Player 1 confirms with. The prompt is the row the accept press lands on, so the
+ * notice has no Back row, and it reads as a line of the notice: no line of it wears a bar.
  * @param state The screen's PauseTree.
  * @param focus_id Receives the row the focus starts on.
  * @return The root.
  */
 static const MwuiNode *pause_build_start(void *state, int *focus_id) {
     PauseTree *tree = state;
+    int count = 0;
     G_PauseSnapshot(&tree->view);
-    for (int i = 0; i < PAUSE_NOTICE_LINES; i++) {
-        tree->rows[i] = pause_node(MWUI_LABEL, 0, k_rumble_keys[i], nullptr);
+    while (count < PAUSE_NOTICE_LINES) {
+        tree->rows[count] = pause_node(MWUI_LABEL, 0, k_rumble_keys[count], nullptr);
+        count++;
     }
-    tree->rows[PAUSE_NOTICE_LINES] = pause_node(MWUI_BUTTON, PAUSE_ROW_NOTICE_START, "rumble.press", nullptr);
-    tree->rows[PAUSE_NOTICE_LINES + 1] = pause_node(MWUI_LABEL, 0, "rumble.continue", nullptr);
+    tree->rows[count] = pause_spacer(0.0f);
+    tree->rows[count++].min_h = PAUSE_NOTICE_BLANK_H;
+    tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_NOTICE_START, "rumble.press", nullptr);
+    tree->rows[count++] = pause_node(MWUI_LABEL, 0, "rumble.continue", nullptr);
+    for (int i = 0; i < count; i++) {
+        tree->rows[i].min_w = PAUSE_NOTICE_ROW_W;
+        tree->rows[i].caption = tree->rows[i].kind != MWUI_SPACER;
+    }
     *focus_id = PAUSE_ROW_NOTICE_START;
-    /* The lines of the notice are long: it takes the theme's least panel width. */
-    return pause_centred(tree, PAUSE_NOTICE_LINES + 2, mwui_theme_shared()->spacing.panel_min_w);
+    (void)pause_panel(tree, count);
+    tree->root.pad_x = PAUSE_NOTICE_PAD_X;
+    return &tree->root;
 }
 
 /**
@@ -428,7 +444,8 @@ void UI_ScreensPause(void) {
          &s_match},
         {PAUSE_SCREEN_RULES, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.rules", pause_build_rules, pause_text, pause_level,
          &s_rules},
-        {PAUSE_SCREEN_START, UI_BACKDROP_PAUSE, UI_LAYER_NOTICE, "pause.start", pause_build_start, pause_text,
+        /* The notice stands on the rock, which covers the menu that opened it. */
+        {PAUSE_SCREEN_START, UI_BACKDROP_ROCK, UI_LAYER_NOTICE, "pause.start", pause_build_start, pause_text,
          pause_level, &s_start},
         {PAUSE_SCREEN_QUIT, UI_BACKDROP_PAUSE, UI_LAYER_MENU, "pause.quit", pause_build_quit, pause_text, pause_level,
          &s_quit},

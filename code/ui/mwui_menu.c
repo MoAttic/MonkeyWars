@@ -7,7 +7,7 @@ enum { MAX_DEPTH = 32, MAX_CHILDREN = 128 };
 
 MwuiSkin mwui_node_skin(const MwuiNode *node)
 {
-    if (!node || node->plain)
+    if (!node || node->plain || node->caption)
         return MWUI_SKIN_NONE;
     if (node->skin != MWUI_SKIN_NONE)
         return node->skin;
@@ -69,9 +69,9 @@ static Border border_of(const MwuiNode *n, const MwuiTheme *theme, float scale)
     const MwuiSkinSpec *spec = is_container(n) ? mwui_theme_skin(theme, skin) : NULL;
     if (!spec)
         return b;
-    /* A skin may keep its own pad: 0 on an axis takes the theme's. */
+    /* A node may keep its own pad across, then a skin its own: 0 on an axis takes the theme's. */
     const MwuiSkinPad own = theme->skin_pad[skin];
-    const float pad_x = (own.x > 0.0f ? own.x : theme->spacing.pad) * scale;
+    const float pad_x = (n->pad_x > 0.0f ? n->pad_x : own.x > 0.0f ? own.x : theme->spacing.pad) * scale;
     const float pad_y = (own.y > 0.0f ? own.y : theme->spacing.pad) * scale;
     const float cell = mwui_skin_texel(spec) * scale; /* window pixels a source texel covers */
     b.l = (float)spec->inset_left * cell + pad_x;
@@ -153,7 +153,7 @@ static Size measure(const MwuiNode *n, const MwuiTheme *theme, float scale, int 
         s.h = theme->spacing.row_h * scale;
     } else if (n->kind != MWUI_SPACER && n->kind != MWUI_VIEWPORT) {
         s.w = theme->spacing.slider_w * scale;
-        s.h = theme->spacing.row_h * scale;
+        s.h = (n->caption ? theme->spacing.caption_h : theme->spacing.row_h) * scale;
     }
     if (n->min_w * scale > s.w)
         s.w = n->min_w * scale;

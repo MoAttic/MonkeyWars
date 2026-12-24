@@ -17,9 +17,10 @@ extern "C" {
 enum { PROMPT_LINE_BYTES = 64 };
 
 /**
- * Writes the name of the input Player 1 confirms with, quoted, and the noun of that input: "'ENTER' KEY",
- * "'MOUSE 1' BUTTON" or "'B' BUTTON". The keyboard family reads the first key the config binds to the confirm menu
- * action. A pad family reads the button its seat layout presses for confirm.
+ * Writes the input Player 1 confirms with as an inline keycap (MWUI_CAP_MARK around the image key of its steel cap) and
+ * the noun of that input: the cap "cap/kb_enter" and KEY, "cap/mouse_left" and BUTTON or "cap/switch_b" and BUTTON. The
+ * keyboard family reads the first key the config binds to the confirm menu action. A pad family reads the button its seat
+ * layout presses for confirm. The steel cap pack must be loaded.
  * @param out Receives the words, PROMPT_LINE_BYTES is enough.
  * @param capacity Size of out.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND with out holding "NO KEY BOUND TO CONFIRM" when the keyboard binds nothing to
@@ -29,7 +30,7 @@ enum { PROMPT_LINE_BYTES = 64 };
 int prompt_confirm_input(char *out, size_t capacity);
 
 /**
- * Writes "PRESS THE <input>" of prompt_confirm_input: "PRESS THE 'ENTER' KEY" for a keyboard bound to Enter.
+ * Writes "PRESS THE <input>" of prompt_confirm_input: PRESS THE, the Enter keycap and KEY for a keyboard bound to Enter.
  * @param out Receives the line, PROMPT_LINE_BYTES is enough.
  * @param capacity Size of out.
  * @return The status of prompt_confirm_input, with out holding the line the player should read for MOTECH_OK and

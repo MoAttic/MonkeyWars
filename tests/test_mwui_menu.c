@@ -75,7 +75,8 @@ static void audit_finds_defects(void)
     t = *mwui_theme_shared();
     t.spacing.gap = 0.0f;
     t.spacing.row_h = -2.0f;
-    Test_Check(mwui_theme_audit(&t, NULL, 0) == 2, "spacing at or below zero is a defect");
+    t.spacing.caption_h = 0.0f;
+    Test_Check(mwui_theme_audit(&t, NULL, 0) == 3, "spacing at or below zero is a defect");
     Test_Check(mwui_theme_audit(NULL, report, (int)sizeof report) == 1, "a missing theme is one defect");
     t = *mwui_theme_shared();
     t.name = "";
@@ -417,8 +418,29 @@ static void cap_and_fit_nodes(void)
                "an image fits by containing unless it asks to cover and a node stretches only when it asks");
 }
 
+/** A caption is a low line with no skin that still takes the focus as a button, and a panel may set its own pad across. */
+static void caption_lines_and_pad(void)
+{
+    MwuiBox boxes[3];
+    const MwuiTheme *t = mwui_theme_shared();
+    const MwuiSkinSpec *p = mwui_theme_skin(t, MWUI_SKIN_PANEL);
+    static const MwuiNode rows[] = {{.kind = MWUI_LABEL, .text_key = "a", .caption = 1},
+                                    {.kind = MWUI_BUTTON, .id = 7, .text_key = "b", .caption = 1}};
+    static const MwuiNode page = {.kind = MWUI_PANEL, .pad_x = 3.0f, MWUI_CHILDREN(rows)};
+    Test_Check(mwui_layout(&page, t, (MwuiRect){0, 0, 300, 200}, 1.0f, boxes, 3) == 3, "a panel of two captions is three boxes");
+    Test_Check(near(boxes[1].rect.y1 - boxes[1].rect.y0, t->spacing.caption_h) &&
+                   near(boxes[2].rect.y0 - boxes[1].rect.y0, t->spacing.caption_h + t->spacing.gap),
+               "captions stack at the notice line pitch");
+    Test_Check(mwui_node_skin(&rows[1]) == MWUI_SKIN_NONE && boxes[2].focusable && !boxes[1].focusable,
+               "a caption button wears no skin and keeps its focus");
+    Test_Check(near(boxes[1].rect.x0, (float)p->inset_left * mwui_skin_texel(p) + 3.0f) &&
+                   near(boxes[1].rect.y0, (float)p->inset_top * mwui_skin_texel(p) + t->spacing.pad),
+               "a panel's own pad holds across and leaves the theme's pad down");
+}
+
 int main(void)
 {
+    caption_lines_and_pad();
     new_node_kinds();
     backdrop_skins();
     panels_centre_in_boxes();

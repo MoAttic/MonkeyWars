@@ -62,11 +62,18 @@ struct MwuiNode {
     int alpha;            /* the draw alpha of 255 of this node's skin, image and words: 0 draws opaque, 1 to 254 blend, 255 is opaque */
     int silhouette;       /* an image: 1 draws it black through its own alpha, 0 draws the picture */
     int window;           /* a viewport: 1 leaves the wallpaper open over it, so the 3D drawn under the menu shows there */
+    int caption;          /* a label or button: 1 draws a line of a notice, caption_h tall in the amber of an idle row at the
+                             archive's one font scale, with no skin and no focus bar. A button keeps its focus and its press */
+    float pad_x;          /* a container that wears a skin: its pad across in design units, 0 takes the skin's or the theme's */
 };
 
 /* A text key that begins with '=' is literal text: the words after the '=' are drawn as they are and the scene's text
  * callback is not asked. */
 #define MWUI_LITERAL_PREFIX '='
+
+/* A line may hold one keycap among its words: the image key of a steel cap ("cap/kb_enter") between two of these marks.
+ * The cap is drawn in place of the marks and the key, as tall as the line. */
+#define MWUI_CAP_MARK "\002"
 
 /* Declares the children of a node from a constant array in one place. */
 #define MWUI_CHILDREN(array) .children = (array), .child_count = (int)(sizeof(array) / sizeof((array)[0]))

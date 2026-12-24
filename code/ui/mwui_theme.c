@@ -60,12 +60,14 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_PAUSE_TEXT_DISABLED] = 0xA0E8DABCu,
             [MWUI_COLOR_PAUSE_FOCUS] = 0x15FFFFFFu,
         },
-    /* Spacing in design units of the page: panel padding, row slot, row gap, the slider frame width, the scroll bar, the
+    /* Spacing in design units of the page: panel padding, row slot, row gap, the notice line (14.25 with the gap, the 64
+     * pixel pitch v1.0.40 measures at 1920 by 1080), the slider frame width, the scroll bar, the
      * width range of a centred panel and the font pixel. One font pixel is one column of the archive's 284 column grid,
      * which covers the 4:3 middle of the design: 240 * 4 / 3 / 284. */
     .spacing = {.pad = 8.0f,
                 .gap = 2.0f,
                 .row_h = 15.0f,
+                .caption_h = 12.25f,
                 .slider_w = 78.0f,
                 .scroll_w = 8.0f,
                 .panel_min_w = 180.0f,
@@ -162,6 +164,8 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
         defect(&r, "spacing gap: not above zero%s%s\n", "", "");
     if (!(sp->row_h > 0.0f))
         defect(&r, "spacing row_h: not above zero%s%s\n", "", "");
+    if (!(sp->caption_h > 0.0f))
+        defect(&r, "spacing caption_h: not above zero%s%s\n", "", "");
     if (!(sp->slider_w > 0.0f))
         defect(&r, "spacing slider_w: not above zero%s%s\n", "", "");
     if (!(sp->scroll_w > 0.0f))

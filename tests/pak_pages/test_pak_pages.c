@@ -21,9 +21,9 @@
 #include "in_pakfmt.h"
 #include "in_plugin.h"
 #include "in_test_support.h"
-#include "ui/button_icons.h"
 #include "ui/mwui_menu.h"
 #include "ui/screens/pak_pages.h"
+#include "ui/tests/ui_test_pack.h"
 #include "ui/ui_screen.h"
 
 enum { PLAYER_NOTE_FIRST_PAGE = 5, PROFILE_BYTES = 400 };
@@ -476,8 +476,8 @@ static void four_slots_are_independent(void)
 }
 
 /**
- * The result page names the input Player 1 confirms with, read again at every draw: a keyboard rebind and a pad of
- * another family each change the words with no rebuild.
+ * The result page shows the keycap of the input Player 1 confirms with, read again at every draw: a keyboard rebind and a
+ * pad of another family each change the line with no rebuild.
  */
 static void result_page_names_the_confirm_input(void)
 {
@@ -490,14 +490,15 @@ static void result_page_names_the_confirm_input(void)
     TEST_CHECK(root && root->child_count == 3 && !strcmp(root->children[1].text_key, "pak.prompt"));
     motech_config_unbind_all(IN_Config());
     TEST_CHECK(IN_KeymapAssignMenu(IN_Config(), "f5", IN_MENU_CONFIRM) == MOTECH_OK);
-    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.prompt"), "PRESS THE 'F5' KEY TO CONTINUE"));
+    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.prompt"),
+                       "PRESS THE " MWUI_CAP_MARK "cap/kb_f5" MWUI_CAP_MARK " KEY TO CONTINUE"));
     motech_config_unbind_all(IN_Config());
     TEST_CHECK(IN_KeymapAssignMenu(IN_Config(), "space", IN_MENU_CONFIRM) == MOTECH_OK);
-    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.prompt"), "PRESS THE 'SPACE' KEY TO CONTINUE"));
+    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.prompt"),
+                       "PRESS THE " MWUI_CAP_MARK "cap/kb_space" MWUI_CAP_MARK " KEY TO CONTINUE"));
     TEST_CHECK(IN_SeatFamilySet(0, MOTECH_PROMPT_PLAYSTATION) == MOTECH_OK);
-    char want[96];
-    snprintf(want, sizeof want, "PRESS THE '%s' BUTTON TO CONTINUE", button_icon_label(INPUT_FAMILY_PS4, PROMPT_CONFIRM));
-    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.prompt"), want));
+    TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.prompt"),
+                       "PRESS THE " MWUI_CAP_MARK "cap/ps_cross" MWUI_CAP_MARK " BUTTON TO CONTINUE"));
     IN_SeatUnbind(0);
     motech_config_unbind_all(IN_Config());
     TEST_CHECK(!strcmp(Pak_PageText(nullptr, "pak.prompt"), "NO KEY BOUND TO CONFIRM"));
@@ -509,6 +510,7 @@ static void result_page_names_the_confirm_input(void)
  */
 int main(void)
 {
+    ui_test_pack_load();
     TEST_CHECK(InTest_Engine() != nullptr);
     const MoTechPluginInfo info = IN_Plugin();
     TEST_CHECK(info.kind == MOTECH_PLUGIN_INPUT);

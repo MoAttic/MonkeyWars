@@ -89,6 +89,7 @@ typedef struct {
     float pad;       /* between a panel's border and its children */
     float gap;       /* between two siblings in a box */
     float row_h;     /* the height of a label, button or slider row */
+    float caption_h; /* the height of a line of a notice: with the gap, the line pitch of the archive's notices */
     float slider_w;  /* the least width of a slider */
     float scroll_w;  /* the width of a scroll bar */
     float panel_min_w; /* the least width of a centred panel, in design units of the 426 by 240 design */

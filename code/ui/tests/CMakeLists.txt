@@ -46,8 +46,11 @@ if(TARGET rw_ui)
     target_sources(ui_test_button_icons PRIVATE "${PROJECT_SOURCE_DIR}/code/input/tests/in_test_support.c")
     target_include_directories(ui_test_button_icons PRIVATE "${PROJECT_SOURCE_DIR}/code/input"
         "${PROJECT_SOURCE_DIR}/code/input/tests")
-    # The confirm line reads the config binds and the seat of Player 1 through the same plugin support.
-    target_sources(ui_test_prompt_line PRIVATE "${PROJECT_SOURCE_DIR}/code/input/tests/in_test_support.c")
-    target_include_directories(ui_test_prompt_line PRIVATE "${PROJECT_SOURCE_DIR}/code/input"
-        "${PROJECT_SOURCE_DIR}/code/input/tests")
+    # The confirm line, and the Rumble Pak notice that shows it, read the config binds and the seat of Player 1 through the
+    # same plugin support.
+    foreach(name prompt_line pause_overlay)
+        target_sources(ui_test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code/input/tests/in_test_support.c")
+        target_include_directories(ui_test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code/input"
+            "${PROJECT_SOURCE_DIR}/code/input/tests")
+    endforeach()
 endif()

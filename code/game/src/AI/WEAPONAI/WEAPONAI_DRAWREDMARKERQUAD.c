@@ -26,11 +26,12 @@ extern s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType
 
 
 
+/* Draws the red beam of a weapon's holder, the player at 0x1D8 of the weapon, and the dot where the beam ends. */
 void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
     LevelActor *actor=object;
     SharedPlayer *node;
     s32 red, alpha;
-    node=actor->behavior.previousModel;
+    node=actor->behavior.animation;
 #line 33
     if(node->markerState) {
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)node, R_INTERP_MARKER, 2, 0,

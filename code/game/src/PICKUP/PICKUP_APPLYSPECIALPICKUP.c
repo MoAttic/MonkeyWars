@@ -487,7 +487,7 @@ int Pickup_HandlePowerWeaponPickup(SharedPlayer *player, const PickupPowerupRow 
         if (key3Free || key7Free) {
             if (!((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled || !g_gameSettings.counters.m_bFragTagOn) {
 #line 670
-                player->pendingWeapon = key3Free ? 3 : 7;
+                player->weaponWheel.m_DisplaySlot = key3Free ? 3 : 7;
                 player->slots[row->slot].category = key3Free ? 3 : 7;
             }
         } else {

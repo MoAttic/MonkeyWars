@@ -10,14 +10,6 @@ extern float g_weaponSpinClampedFeedback;
 extern float g_weaponFireInitialValue;
 
 struct LevelActor;
-struct Event;
-struct Event {
-    int reservedWord;
-    int side;
-    struct LevelActor *source; /* the weapon actor */
-#line 57
-};
-
 extern float g_weaponSpinNegativeFeedbackLimit;
 
 extern float g_weaponSpinPositiveOutputScale;
@@ -33,9 +25,6 @@ extern float g_weaponTriggerStunThreshold;
 extern void Weaponai_ApplyWeaponSwitch(void *part, void *body);
 
 
-
-struct Event;
-typedef struct Event Event;
 
 
 extern s32 Weapon_IsSpecialSwitchGroup(s32 weaponId);

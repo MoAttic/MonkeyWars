@@ -39,7 +39,6 @@ extern void Fx_DetachParticleSwooshes(void *effectWorld, void *detachedEntity);
 
 extern void Particle_Release(void *a, void *b);
 
-extern CVector3 g_particleZeroVector;
 
 
 
@@ -244,7 +243,7 @@ void Particle_SpawnAtSharedContactPoint(Shared_Particle *source, s32 kind) {
     CVector3 pos;
 
     if ((*((s32 *)(source->desc)) & 0x10) != 0) {
-        pos = g_particleZeroVector;
+        pos = g_currentActorInstance.direction;
     } else {
         pos = source->inst.velocity;
     }
@@ -253,7 +252,7 @@ void Particle_SpawnAtSharedContactPoint(Shared_Particle *source, s32 kind) {
                   source->owner,
                   source->ownerId,
                   source->target, kind,
-                  pos, q, g_particlePrimaryContactPosition, 0, g_particlePrimaryContactRoom,
+                  pos, q, g_currentActorInstance.materialHitPosition, 0, g_currentActorInstance.materialHitSpace,
                   (source->flags & 0x200006) | 1);
 }
 
@@ -262,7 +261,7 @@ void Particle_SpawnWithModeMinusThree(Shared_Particle *source, s32 kind) {
     CVector3 position;
 
     if ((*((s32 *)(source->desc)) & 0x10) != 0) {
-        position = g_particleZeroVector;
+        position = g_currentActorInstance.direction;
     } else {
         position = source->inst.velocity;
     }
@@ -271,7 +270,7 @@ void Particle_SpawnWithModeMinusThree(Shared_Particle *source, s32 kind) {
                   source->owner,
                   source->ownerId,
                   source->target, kind,
-                  position, rotation, g_particleSecondaryContactPosition, 0, -3,
+                  position, rotation, g_currentActorInstance.spaceHitPosition, 0, -3,
                   (source->flags & 0x200006) | 1);
 }
 
@@ -280,7 +279,7 @@ void Particle_SpawnWithModeMinusTwo(Shared_Particle *source, s32 kind) {
     CVector3 position;
 
     if ((*((s32 *)(source->desc)) & 0x10) != 0) {
-        position = g_particleZeroVector;
+        position = g_currentActorInstance.direction;
     } else {
         position = source->inst.velocity;
     }
@@ -289,7 +288,7 @@ void Particle_SpawnWithModeMinusTwo(Shared_Particle *source, s32 kind) {
                   source->owner,
                   source->ownerId,
                   source->target, kind,
-                  position, rotation, g_particleSecondaryContactPosition, 0, -2,
+                  position, rotation, g_currentActorInstance.spaceHitPosition, 0, -2,
                   (source->flags & 0x200006) | 1);
 }
 
@@ -298,7 +297,7 @@ void Particle_SpawnWithModeMinusFive(Shared_Particle *source, s32 kind) {
     CVector3 position;
 
     if (*((s32 *)(source->desc)) & 0x10) {
-        position = g_particleZeroVector;
+        position = g_currentActorInstance.direction;
     } else {
         position = source->inst.velocity;
     }
@@ -307,7 +306,7 @@ void Particle_SpawnWithModeMinusFive(Shared_Particle *source, s32 kind) {
                   source->owner,
                   source->ownerId,
                   source->target, kind,
-                  position, rotation, *(CVector3 *)&g_particleTertiaryContactPosition, 0, -5,
+                  position, rotation, g_currentActorInstance.typedHitPosition, 0, -5,
                   (source->flags & 0x200006) | 1);
 }
 
@@ -377,7 +376,7 @@ void Particle_FlagKind86ModeTwo(void *particle, s32 mode) {
 void Particle_CaptureSharedTrailState(void *particle) {
     ((Shared_Particle *)particle)->flags |= 0x20000;
     *(CVector3 *)&((Shared_Particle *)particle)->inst.pos = g_currentActorInstance.origin;
-    *(CVector3 *)&((Shared_Particle *)particle)->inst.velocity = g_currentActorInstance.pointHitPosition;
+    *(CVector3 *)&((Shared_Particle *)particle)->inst.velocity = g_currentActorInstance.direction;
 }
 
 void Particle_AttachToCurrentTarget(void *particle, f32 *attachmentMatrix, s32 attachmentMode) {

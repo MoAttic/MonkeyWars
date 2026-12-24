@@ -19,6 +19,22 @@ typedef struct MarkerItemMenuRestoreBootMemory MarkerItemMenuRestoreBootMemory;
 struct EffectBoneNode;
 typedef struct EffectBoneNode EffectBoneNode;
 
+/* One segment of a ribbon trail: the ribbon's list links it, the pool of the ribbon world holds it. */
+typedef struct RibbonSegment {
+    struct RibbonSegment *prev;
+    struct RibbonSegment *next;
+    f32 value; /* the time it still shows */
+    s32 wordC;
+    CVector3 position;
+    f32 scale;
+    f32 scaleB;
+    f32 scaleC;
+    s32 matrices[2][16]; /* the fixed matrix of each frame buffer */
+    f32 phase; /* its place along the texture */
+    f32 segmentLength; /* the way to the next segment */
+    struct Shared_Particle *attachedEntity; /* the shot it follows, or -1 for one more frame after the shot is gone */
+} RibbonSegment;
+
 struct ItemMenuRenderNode;
 struct ItemMenuRenderNode {
     void *prev;
@@ -42,7 +58,7 @@ struct ItemMenuRenderNode {
     s32 cachedFrame; /* 0x38: the animation frame a random-frame ribbon keeps, -1 while unset */
     u32 flags;
     struct RibbonSegment *vertices;
-    struct RibbonClockNode *clock; /* +0x44 */
+    struct RibbonSegment *tail; /* +0x44: the newest segment, the vertices, tail and vertexCount are one list header */
     s32 vertexCount; /* 0x48 */
     /* The ribbon lifetime readers keep one word at 0x4C and one at 0x50 under their own names. */
     union {
@@ -59,7 +75,7 @@ _Static_assert(offsetof(struct ItemMenuRenderNode, first) == 0x0C, "ribbon node 
 _Static_assert(offsetof(struct ItemMenuRenderNode, model) == 0x14, "ribbon node record");
 _Static_assert(offsetof(struct ItemMenuRenderNode, object) == 0x1C, "ribbon node record");
 _Static_assert(offsetof(struct ItemMenuRenderNode, phase) == 0x28, "ribbon node record");
-_Static_assert(offsetof(struct ItemMenuRenderNode, clock) == 0x44, "ribbon node record");
+_Static_assert(offsetof(struct ItemMenuRenderNode, tail) == 0x44, "ribbon node record");
 _Static_assert(offsetof(struct ItemMenuRenderNode, amount) == 0x4C, "ribbon node record");
 _Static_assert(offsetof(struct ItemMenuRenderNode, clearedWord) == 0x50, "ribbon node record");
 _Static_assert(sizeof(struct ItemMenuRenderNode) == 0x54, "ribbon node record");
@@ -84,7 +100,6 @@ struct RibbonNodeLists {
 };
 
 
-struct Node44;
 
 
 
@@ -150,7 +165,7 @@ typedef struct TimedEffect {
 } TimedEffect;
 struct RibbonWorld {
     struct RibbonVertexPool vertexPool;
-    u64 actors[96][23];
+    RibbonSegment actors[96];
     RibbonNodeList actorList;
     struct ItemMenuRenderNode shapes[32];
     RibbonNodeLists lists;

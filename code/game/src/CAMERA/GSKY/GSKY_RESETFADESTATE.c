@@ -1,14 +1,14 @@
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 
-extern float k_cameraFadeResetValue;
+extern float k_cameraFadeResetValue[2];
 
 
 
 /** Reset the object fields from 0xFC through 0x118. */
 void Gsky_ResetFadeState(void *cameraStorage) {
     GameplayCamera *state = cameraStorage;
-    float value = k_cameraFadeResetValue;
+    float value = k_cameraFadeResetValue[0];
     state->fadeParameterMode = 0;
     state->fadeParameterState = 0;
     state->fadeParameterOne = 0;

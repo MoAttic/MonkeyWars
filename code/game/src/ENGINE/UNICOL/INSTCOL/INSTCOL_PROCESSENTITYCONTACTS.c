@@ -199,7 +199,7 @@ void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CV
         count = table->count;
         for (i = 0; i < count; i++) {
             part = (BoxContactTransform *)((char *)table + (i * table->stride + 8));
-            if (!(part->mask & actor->boneMask)) {
+            if (!(part->mask & actor->behavior.handle)) {
                 continue;
             }
             if (driven) {

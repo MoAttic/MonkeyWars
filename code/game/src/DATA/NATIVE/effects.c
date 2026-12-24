@@ -38,16 +38,6 @@ u8 g_playerSequenceSavedViewBytes[4];
 
 UnitVtx g_weaponRedMarkerVertices[4];
 struct CCollisionInfo2_t g_effectRenderDefaults;
-int g_damageShieldSelection;
-struct Shield g_damageFallbackShield;
-u8 g_particleAttachmentModeFlags;
-void *g_collisionProbeActorOne;
-int g_particlePrimaryContactRoom;
-int g_particleContactMode;
-CVector3 g_particleZeroVector;
-CVector3 g_particleSharedInitialDirection;
-int g_playerMovementRuleMode;
-u8 g_particleOwnerEffectFlags[72];
 CCollisionInfo2_t g_primaryCollisionContext;
 CCollisionInfo2_t g_globalGameplayFlags;
 CCollisionInfo2_t g_secondaryCollisionContext;

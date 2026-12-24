@@ -5,7 +5,7 @@
 #include "TYPES.H"
 #include "CAMERA/GSKY_RESETHEADBOB.H"
 
-extern f32 k_cameraInitialBobRateY;
+extern f32 k_cameraInitialBobRateY[2];
 
 
 
@@ -17,7 +17,7 @@ void Gsky_ResetHeadBob(GameplayCamera *camera) {
         f32 f0 = k_cameraInitialBobAmplitudeX;
         f32 f1 = k_cameraInitialBobAmplitudeY;
         f32 f2 = k_cameraInitialBobRateX;
-        f32 f3 = k_cameraInitialBobRateY;
+        f32 f3 = k_cameraInitialBobRateY[0];
 
         camera->bobPhaseX = 0;
         camera->bobPhaseY = 0;

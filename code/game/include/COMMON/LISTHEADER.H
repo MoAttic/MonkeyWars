@@ -103,7 +103,6 @@ typedef struct WeightedTable WeightedTable;
 struct Dest;
 extern s32 Action_ShowTriggerMessage(struct LevelActor *object, struct Dest *guard, struct SharedPlayer *actor);
 
-extern CVector3 g_particleZeroVector;
 
 #endif
 #if defined(__has_include)

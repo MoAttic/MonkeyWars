@@ -75,8 +75,6 @@ static inline f32 Particle_GetPlayerTargetDistanceSquared(Shared_Particle *parti
 }
 
 
-extern CVector3 g_particleZeroVector;
-
 extern unsigned char Region_GetModelBlendByte59(const u16 *);
 
 #include "SYSTEM/EVENTS_DELIVERCONTACTEFFECT.H"
@@ -89,7 +87,7 @@ extern CQuatern Graphu64_BuildDirectionQuaternion(CVector3 *);
 
 extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
 extern void Particle_Release(void *, void *);
-/* Picks an animation slot from a global mode, then plays the slot's effect, spawns its object at the owner or a fixed position, plays its sound, and flags the owner. Adapted from Particle_HandleMaterialContact, with the slot chosen by a switch on g_particleContactMode (the extra case below 7 that shares the default body is needed for the decision tree; its value is not recoverable), the constant triple, one argument, the dropped Graphu64_ScaleVector call, and the final test changed. */
+/* Picks an animation slot from a global mode, then plays the slot's effect, spawns its object at the owner or a fixed position, plays its sound, and flags the owner. Adapted from Particle_HandleMaterialContact, with the slot chosen by a switch on the material of the contact (the extra case below 7 that shares the default body is needed for the decision tree; its value is not recoverable), the constant triple, one argument, the dropped Graphu64_ScaleVector call, and the final test changed. */
 
 
 
@@ -424,12 +422,12 @@ void Particle_HandleInitialMaterialContact(Shared_Particle *particle) {
         sound = events->sounds[surfaceIndex];
 #line 435
         if (effectId != 0xFFFF) {
-            Events_DeliverContactEffect(particle, particle, effectId, -1, g_particlePrimaryContactPosition, VALUE_BITS(ContactEffectStyle, pair));
+            Events_DeliverContactEffect(particle, particle, effectId, -1, g_currentActorInstance.materialHitPosition, VALUE_BITS(ContactEffectStyle, pair));
         }
         if (kind != 0xFFFF) {
             if ((((EffectEntry *)(particle->desc))->flags & 0x10) != 0) {
 #line 440
-                position = g_particleZeroVector;
+                position = g_currentActorInstance.direction;
             } else {
                 position = particle->inst.velocity;
             }
@@ -440,12 +438,12 @@ void Particle_HandleInitialMaterialContact(Shared_Particle *particle) {
                           ((s32 *)(particle->ownerId)),
                           particle->target, kind,
 #line 449
-                          position, *(CQuatern *)&rotation, g_particlePrimaryContactPosition, 0,
-                          g_particlePrimaryContactRoom,
+                          position, *(CQuatern *)&rotation, g_currentActorInstance.materialHitPosition, 0,
+                          g_currentActorInstance.materialHitSpace,
                           (particle->flags & 0x200006) | 1);
         }
         if (sound != 0xFFFF) {
-            G_SoundAt((s16)sound, g_particlePrimaryContactPosition, -1);
+            G_SoundAt((s16)sound, g_currentActorInstance.materialHitPosition, -1);
         }
     }
 skip_effects:
@@ -471,7 +469,7 @@ void Particle_HandleTypedContact(Shared_Particle *particle) {
     EffectEntry *desc;
     struct IntPair *eventParameters;
 
-    switch (g_particleContactMode) {
+    switch (g_currentActorInstance.contactAuxValue) {
     case 1:
     default:
         surfaceKind = 1;
@@ -495,12 +493,12 @@ void Particle_HandleTypedContact(Shared_Particle *particle) {
     sound = events->sounds[surfaceIndex];
 #line 500
     if (effectId != 0xFFFF) {
-        Events_DeliverContactEffect(particle, particle, effectId, -1, g_particleTertiaryContactPosition, VALUE_BITS(ContactEffectStyle, pair));
+        Events_DeliverContactEffect(particle, particle, effectId, -1, g_currentActorInstance.typedHitPosition, VALUE_BITS(ContactEffectStyle, pair));
     }
     if (kind != 0xFFFF) {
         if ((((EffectEntry *)(particle->desc))->flags & 0x10) != 0) {
 #line 505
-            position = g_particleZeroVector;
+            position = g_currentActorInstance.direction;
         } else {
             position = particle->inst.velocity;
         }
@@ -511,12 +509,12 @@ void Particle_HandleTypedContact(Shared_Particle *particle) {
                       ((s32 *)(particle->ownerId)),
                       particle->target, kind,
 #line 514
-                      position, *(CQuatern *)&rotation, g_particleTertiaryContactPosition, 0,
+                      position, *(CQuatern *)&rotation, g_currentActorInstance.typedHitPosition, 0,
                       -5,
                       (particle->flags & 0x200006) | 1);
     }
     if (sound != 0xFFFF) {
-        G_SoundAt((s16)sound, g_particleTertiaryContactPosition, -1);
+        G_SoundAt((s16)sound, g_currentActorInstance.typedHitPosition, -1);
     }
     particle->flags |= 0x200;
     if ((((EffectEntry *)(particle->desc))->flags & 0x20000) != 0) {
@@ -559,12 +557,12 @@ void Particle_HandleSelectedSurfaceContact(Shared_Particle *particle) {
     sound = events->sounds[surfaceIndex];
 #line 557
     if (effectId != 0xFFFF) {
-        Events_DeliverContactEffect(particle, particle, effectId, -1, g_particleSecondaryContactPosition, VALUE_BITS(ContactEffectStyle, pair));
+        Events_DeliverContactEffect(particle, particle, effectId, -1, g_currentActorInstance.spaceHitPosition, VALUE_BITS(ContactEffectStyle, pair));
     }
     if (kind != 0xFFFF) {
         if ((((EffectEntry *)(particle->desc))->flags & 0x10) != 0) {
 #line 562
-            position = g_particleZeroVector;
+            position = g_currentActorInstance.direction;
         } else {
             position = particle->inst.velocity;
         }
@@ -575,12 +573,12 @@ void Particle_HandleSelectedSurfaceContact(Shared_Particle *particle) {
                       ((s32 *)(particle->ownerId)),
                       particle->target, kind,
 #line 571
-                      position, *(CQuatern *)&rotation, g_particleSecondaryContactPosition, 0,
+                      position, *(CQuatern *)&rotation, g_currentActorInstance.spaceHitPosition, 0,
                       -3,
                       (particle->flags & 0x200006) | 1);
     }
     if (sound != 0xFFFF) {
-        G_SoundAt((s16)sound, g_particleSecondaryContactPosition, -1);
+        G_SoundAt((s16)sound, g_currentActorInstance.spaceHitPosition, -1);
     }
     Graphu64_ScaleVector(&particle->rotSpeed, &particle->rotSpeed,
                   particle->rotationScale);
@@ -620,12 +618,12 @@ void Particle_HandleMaterialContact(Shared_Particle *particle) {
     sound = events->sounds[surfaceIndex];
 #line 612
     if (effectId != 0xFFFF) {
-        Events_DeliverContactEffect(particle, particle, effectId, -1, g_particleSecondaryContactPosition, VALUE_BITS(ContactEffectStyle, pair));
+        Events_DeliverContactEffect(particle, particle, effectId, -1, g_currentActorInstance.spaceHitPosition, VALUE_BITS(ContactEffectStyle, pair));
     }
     if (kind != 0xFFFF) {
         if ((((EffectEntry *)(particle->desc))->flags & 0x10) != 0) {
 #line 617
-            position = g_particleZeroVector;
+            position = g_currentActorInstance.direction;
         } else {
             position = particle->inst.velocity;
         }
@@ -636,12 +634,12 @@ void Particle_HandleMaterialContact(Shared_Particle *particle) {
                       ((s32 *)(particle->ownerId)),
                       particle->target, kind,
 #line 626
-                      position, *(CQuatern *)&rotation, g_particleSecondaryContactPosition, 0,
+                      position, *(CQuatern *)&rotation, g_currentActorInstance.spaceHitPosition, 0,
                       -2,
                       (particle->flags & 0x200006) | 1);
     }
     if (sound != 0xFFFF) {
-        G_SoundAt((s16)sound, g_particleSecondaryContactPosition, -1);
+        G_SoundAt((s16)sound, g_currentActorInstance.spaceHitPosition, -1);
     }
     Graphu64_ScaleVector(&particle->rotSpeed, &particle->rotSpeed,
                   particle->rotationScale);
@@ -748,7 +746,7 @@ void Particle_HitTarget(void *particle) {
                         }
                     }
                     if (actor->particle.inst.type==86 || actor->particle.inst.type==2 || actor->particle.inst.type==294 || actor->particle.inst.type==15 ||
-                        special || (actor->particle.inst.type==11 && (g_particleAttachmentModeFlags&3)==1)) {
+                        special || (actor->particle.inst.type==11 && (g_currentActorInstance.bounds.attachmentMode&3)==1)) {
                         attachParticle(&actor->particle, boneMatrix, action);
                         if (actor->particle.activeSwooshes) {
                             Particle_UpdateMatrix(actor);
@@ -838,7 +836,6 @@ void Particle_HitTarget(void *particle) {
     }
 }
 
-extern u32 g_particleOwnerEffectFlags;
 extern void Fx_SpawnImpactMark(void *, CVector3, CVector3, s32, void *);
 extern void Player_SetPlayerResetPosition(void *, CVector3 *);
 extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
@@ -903,10 +900,10 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
             break;
         }
         if (particle->mode1 == 8 || particle->mode2 == 8) {
-            if ((g_particleOwnerEffectFlags & 0x1000000) && (owner = ((LevelActor *)(particle->owner))) && owner->kind == 1 && (owner->flags & 0x300000)) {
+            if ((g_currentActorInstance.contactValue & 0x1000000) && (owner = ((LevelActor *)(particle->owner))) && owner->kind == 1 && (owner->flags & 0x300000)) {
                 particle->flags |= 0x20000;
                 particle->inst.pos = g_currentActorInstance.origin;
-                particle->inst.velocity = g_particleZeroVector;
+                particle->inst.velocity = g_currentActorInstance.direction;
                 Player_SetPlayerResetPosition(owner->behavior.animation, &particle->inst.pos);
             } else {
                 particle->life = 1;
@@ -916,7 +913,7 @@ void Particle_ApplyImpactResponse(Shared_Particle *particle) {
             particle->inst.type == 15) {
             particle->flags |= 0x20000;
             particle->inst.pos = g_currentActorInstance.origin;
-            particle->inst.velocity = g_particleZeroVector;
+            particle->inst.velocity = g_currentActorInstance.direction;
             if (particle->activeSwooshes) {
                 Particle_UpdateMatrix(particle);
                 Fx_DetachParticleSwooshes(&g_actorParticleScene, particle);

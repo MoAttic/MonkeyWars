@@ -41,6 +41,7 @@ void Weaponai_InitializeSwitchAndRequestIdle(void *actor, void *weaponFireState)
         }
         ((SharedPlayer *)state)->selectedWeapon = unsigned_index;
         ((struct Dest *)weaponFireState)->table = g_weaponInfoByType[(s16)unsigned_index]->states;
+        ((struct Dest *)weaponFireState)->updateAngle = g_weaponInfoByType[(s16)unsigned_index]->update;
         owner = ((void *)(((SharedPlayer *)state)->view));
 #line 42
         if ((owner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {
@@ -76,6 +77,7 @@ void Weaponai_InitializeSwitchForSingleRound(struct LevelActor *actor, struct De
         }
         ((SharedPlayer *)player)->selectedWeapon = nextWeaponUnsigned;
         fireState->table = g_weaponInfoByType[(s16)nextWeaponUnsigned]->states;
+        fireState->updateAngle = g_weaponInfoByType[(s16)nextWeaponUnsigned]->update;
         messageOwner = ((void *)(((SharedPlayer *)player)->view));
 #line 75
         if ((messageOwner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {

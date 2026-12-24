@@ -317,6 +317,7 @@ void Weaponai_ApplyWeaponSwitch(void *part, void *body) {
         }
         ((SharedPlayer *)state)->selectedWeapon = unsigned_index;
         ((struct Dest *)body)->table = g_weaponInfoByType[(s16)unsigned_index]->states;
+        ((struct Dest *)body)->updateAngle = g_weaponInfoByType[(s16)unsigned_index]->update;
         owner = ((void *)(((SharedPlayer *)state)->view));
 #line 310
         if ((owner != 0) && ((u32)g_gameLoopFrameCount >= 5U)) {

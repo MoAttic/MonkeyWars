@@ -38,11 +38,11 @@ s32 Nav_ComputeScaledPointCentroid(AiController *obj) {
     sum.x *= scale;
     sum.y *= scale;
     sum.z *= scale;
-    info = Portal_FindSearchNode(global, obj->word1C0);
+    info = Portal_FindSearchNode(global, obj->word1C4);
     sum.x *= info->wait;
     sum.y *= info->wait;
     sum.z *= info->wait;
-    base = Portal_GetGraphPoint(global, obj->word1C0);
+    base = Portal_GetGraphPoint(global, obj->word1C4);
     obj->home.x = base->x + sum.x;
     obj->home.y = base->y + sum.y;
     obj->home.z = base->z + sum.z;

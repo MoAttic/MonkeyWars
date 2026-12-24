@@ -1146,7 +1146,7 @@ void Playerai_ToggleForceMarkerEuropean(SharedPlayer *player, s32 attract) {
 /* 80225D10_6.CPP */
 static inline s32 playerHasForce(SharedPlayer *player, f32 zero) { s32 value = 0; if (zero < player->zoom) value = 1; return value; }
 void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject) {
-    LevelActor *body = bodyObject;
+    Shared_Particle *body = bodyObject;
     SharedPlayer *player;
     s32 changed;
     CVector3 delta, direction;
@@ -1160,7 +1160,7 @@ void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject) {
         one = g_playerForceMarkerUnit;
     do {
         if (player->controlKind != 0 && playerHasForce(player, zero)) {
-            Graphu64_SubtractVectors(&delta, &player->aimPosition, &body->position0);
+            Graphu64_SubtractVectors(&delta, &player->aimPosition, &body->inst.pos);
             distance = (delta.x * delta.x + delta.y * delta.y) + delta.z * delta.z;
             Graphu64_NormalizeVec3(&delta);
             changed = 1;
@@ -1168,7 +1168,7 @@ void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject) {
                 force = g_playerForceMarkerStrength / distance;
                 if (g_frameElapsedTime < one) force *= g_frameElapsedTime;
                 if (player->zoomMode == 0) force = -force;
-                direction = body->position1;
+                direction = body->inst.velocity;
                 Graphu64_NormalizeVec3(&direction);
                 dot = delta.x * direction.x + delta.y * direction.y;
                 dot += delta.z * direction.z;
@@ -1178,16 +1178,16 @@ void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject) {
                 force *= dot;
                 Graphu64_ScaleVector(&delta, &delta, force);
             }
-            Graphu64_AddVec3(&body->position1, &body->position1, &delta);
+            Graphu64_AddVec3(&body->inst.velocity, &body->inst.velocity, &delta);
         }
         player = ((SharedPlayer *)(player->next));
 #line 1187
     } while (player != 0);
     }
     if (changed != 0) {
-        delta = body->position1;
+        delta = body->inst.velocity;
         Graphu64_NormalizeVec3(&delta);
-        body->focus = delta;
+        body->direction = delta;
     }
 }
 

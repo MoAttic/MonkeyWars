@@ -1,3 +1,4 @@
+#include <string.h>
 #include "COMMON/VECTOR4F.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -256,17 +257,16 @@ void Fx_DetachEffectObject(ItemMenuRenderNode *state) {
     }
 }
 
-void Fx_UpdateChildTransform(Node44 *parentNode, void *childNode) {
+void Fx_UpdateChildTransform(ItemMenuRenderNode *ribbon, RibbonSegment *child) {
     f32 local[16];
     f32 scale;
     Shared_Particle *entry;
-    ChildB4 *child = childNode;
 
     entry = child->attachedEntity;
 #line 308
     if (entry != 0) {
         if (entry == (void *)-1) {
-            child->mat[g_lightingBufferIndex] = child->mat[g_lightingBufferIndex ^ 1];
+            memcpy(child->matrices[g_lightingBufferIndex], child->matrices[g_lightingBufferIndex ^ 1], sizeof child->matrices[0]);
             child->attachedEntity = 0;
 #line 312
         } else {
@@ -279,14 +279,14 @@ void Fx_UpdateChildTransform(Node44 *parentNode, void *childNode) {
             }
             ScaleMatrixLocal(local, scale, scale, scale);
             Graphu64_ClampMatrixToFixedRange(local);
-            Graphu64_GetMatrixTranslation((char *)local, &child->pos);
-            if (parentNode->flags & 4) {
-                Graphu64_GetMatrixScale(local, &child->rot);
+            Graphu64_GetMatrixTranslation((char *)local, &child->position);
+            if (ribbon->flags & 4) {
+                Graphu64_GetMatrixScale(local, &child->scale);
             } else {
-                Graphu64_ConvertMatrixToFixed(local, child->mat[g_lightingBufferIndex].m);
+                Graphu64_ConvertMatrixToFixed(local, child->matrices[g_lightingBufferIndex]);
             }
         }
-        child->remainingLifetime = ((DefC *)(parentNode->definition))->segmentLifetime;
+        child->value = ((DefC *)(ribbon->node))->segmentLifetime;
 #line 328
     }
 }

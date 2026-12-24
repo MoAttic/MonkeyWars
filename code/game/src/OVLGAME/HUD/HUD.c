@@ -29,7 +29,7 @@ typedef struct HudTables {
 
 
 /* Initialises the actor world: builds the two list pools (0x20 shapes of 0x54 bytes, 3 tails of 0x1C), links the
- * 96 actors of 0xB8 bytes into the actor list, empties the record list and its 10 cells, links the 100 records of
+ * 96 ribbon segments into the actor list, empties the record list and its 10 cells, links the 100 records of
  * 0x50 bytes into it, clears the mode and cursor words and finishes through Fx_UpdateEffectLists. */
 void Hud_InitializeWorldActorPools(RibbonWorld *world) {
     s32 i;
@@ -38,7 +38,7 @@ void Hud_InitializeWorldActorPools(RibbonWorld *world) {
     Lists_InitFromPool(&world->timerLists, world->timers, sizeof(world->timers[0]), 3);
     Lists_ClearHeader(&world->actorList);
     for (i = 0; i < 96; i++) {
-        Lists_Append(&world->actorList, world->actors[i]);
+        Lists_Append(&world->actorList, &world->actors[i]);
     }
     List_InitializeIntrusive(&world->recordList, 0, sizeof(void *));
     for (i = 0; i < 10; i++) {

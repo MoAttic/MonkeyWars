@@ -81,7 +81,7 @@ block_7:
             initialVelocityZ = steeringParticle->inst.velocity.z;
             initialSpeed = sqrtf((initialVelocityX * initialVelocityX) + (initialVelocityY * initialVelocityY) + (initialVelocityZ * initialVelocityZ));
 
-            targetPosition = target->behavior.muzzle;
+            targetPosition = target->behavior.attachmentPosition;
             Graphu64_SubtractVectors(&offsetToTarget, &targetPosition, &steeringParticle->inst.pos);
             amount = sqrtf((offsetToTarget.x * offsetToTarget.x) + (offsetToTarget.y * offsetToTarget.y) + (offsetToTarget.z * offsetToTarget.z));
             if (amount < g_particleAttractionMinimumDistance) {

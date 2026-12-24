@@ -67,7 +67,7 @@ void Events_IncrementNearbyPlayerCounter(void *sourceActorArg, void *playerArg, 
     f32 dist;
 
     if (sourceActor->kind == 1 && (sourceActor->flags & 0x300000) != 0) {
-        owner = ((SharedPlayer *)(sourceActor->owner));
+        owner = (SharedPlayer *)sourceActor->behavior.animation;
         if (owner->score != 0) {
             range = (f32)blastParams.first * k_nearbyPlayerBlastConstants[1];
             Graphu64_SubtractVectors(&delta, &owner->actor.position0, &player->actor.position0);

@@ -309,7 +309,7 @@ void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDam
         sourceKind = damageSource->actor.kind;
         if (sourceKind != 1) {
             if (sourceKind == 2) {
-                projectileOwner = ((SharedPlayer *)(damageSource->actor.owner));
+                projectileOwner = ((Shared_Particle *)damageSource)->owner;
 #line 315
                 if ((projectileOwner != 0) && (projectileOwner->actor.kind == 1)) {
                     if (projectileOwner->actor.flags & 0x300000) {

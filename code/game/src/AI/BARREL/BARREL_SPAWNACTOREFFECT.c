@@ -65,11 +65,11 @@ void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
                   position, rotation, *(CVector3 *)&copiedInput, 0, -1, mode);
 
     if ((((LevelActor *)actor)->kind == 1) && (typedActor->type == 1036)) {
-        value = typedActor->eventCount - 1;
+        value = typedActor->behavior.actionDuration - 1;
         if (value < 0) {
             value = 0;
         }
-        typedActor->eventCount = value;
+        typedActor->behavior.actionDuration = value;
     }
 }
 
@@ -94,7 +94,7 @@ void Barrel_UpdateActorController(LevelActor *src, Dest *dst) {
         g_frameElapsedTime = 0.0f;
         return;
     }
-    if ((src->behavior.health != 0) && (src->definition != 0)) {
+    if ((src->behavior.table != 0) && (src->definition != 0)) {
         if (*((s32 *)(src->definition)) == 2) {
             dst->initialPosition = src->position0;
             dst->initialHeight = src->yaw;

@@ -285,7 +285,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
                         }
                         if (controller->linkTraversalPhase == 5) {
                             controller->destination = goal->position;
-                            ((SharedPlayer *)player)->inputFlags |= 0x10;
+                            ((SharedPlayer *)player)->actionFlags |= 0x10;
                             controller->linkTraversalPhase = 6;
                             return;
                         }
@@ -317,7 +317,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
 #line 313
                                 controller->destination = ((LevelActor *)(node->platform))->position0;
 #line 314
-                                ((SharedPlayer *)player)->inputFlags |= 0x10;
+                                ((SharedPlayer *)player)->actionFlags |= 0x10;
                                 controller->linkTraversalPhase = 2;
                                 return;
                             }
@@ -357,7 +357,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
                             if (Graphu64_GetPointDistance(&((LevelActor *)(node->platform))->position0, &node->endpoint) < g_platformExitEndpointDistance) {
 #line 348
                                 controller->destination = point->position;
-                                ((SharedPlayer *)player)->inputFlags |= 0x10;
+                                ((SharedPlayer *)player)->actionFlags |= 0x10;
                             } else {
                                 controller->destination = point->position;
                                 controller->holdMovement = 1;

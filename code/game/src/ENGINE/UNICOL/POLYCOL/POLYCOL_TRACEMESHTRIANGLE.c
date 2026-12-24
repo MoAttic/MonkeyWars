@@ -26,8 +26,8 @@
 
 /**
  * Traces one part of a collision element mesh against the sweep in the context.
- * The corners point at the live float vertices of the pack model so a hit still refers to the mesh. A part whose
- * material is double sided traces its triangles both ways, as the sweep kinds 1, 7 and 8 do.
+ * The corners point at the live float vertices of the pack model so a hit still refers to the mesh. A part flagged
+ * double sided traces its triangles both ways, as the sweep kinds 1, 7 and 8 do.
  * @param context Collision query holding the sweep, the element transform and the reach.
  * @param mesh The element mesh, a loaded Pack_Model.
  * @param index Part index inside the model.
@@ -39,13 +39,9 @@ void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
                 model != NULL ? (unsigned)model->part_count : 0u);
     }
     const Pack_ModelPart *part = &model->parts[index];
-    if (part->material >= model->material_count) {
-        G_Fatal("collision part %u names material %u of %u", (unsigned)index, (unsigned)part->material,
-                (unsigned)model->material_count);
-    }
     ActorMotion *ray = context->ray;
-    /* Bit 4 of the query flags marks a double sided surface, which is a material that culls nothing. */
-    context->flags = model->materials[part->material].cull_mode == 0 ? 4u : 0u;
+    /* The flag word of the part: 4 marks a double sided surface, 0x10000000 a wall to climb, and the top bits its surface. */
+    context->flags = part->flags;
     const int reverse = (context->flags & 4) || context->kind == 1 || context->kind == 7 || context->kind == 8;
     for (u32 i = 0; i < part->index_count; i += 3) {
         CollisionVertex vertices[3];

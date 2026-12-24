@@ -276,7 +276,7 @@ void Weapon_InitializeFireStateCallbacks(struct LevelActor *actor, struct Dest *
 #line 256
     ((((Dest *)fireState)->draw) = (&Weapon_DrawWeaponLookupModel));
 #line 257
-    ((Dest *)fireState)->actionTimer = 0;
+    ((Dest *)fireState)->pitch = 0;
     ((Dest *)fireState)->charge = 0;
     ((Dest *)fireState)->chargeReserve = 0;
     ((Dest *)fireState)->fireCounter = 0;
@@ -516,7 +516,7 @@ void Weapon_UpdateNormalFireAction(struct LevelActor *actor, struct Dest *attack
     if (Player_HasAmmoForMode(weaponOwner, ((SharedPlayer *)weaponOwner)->selectedWeapon) == 0) {
         ((SharedPlayer *)weaponOwner)->requestedWeapon = Weaponai_FindNextUsableWeapon(weaponOwner);
     } else {
-        ((LevelActor *)actor)->eventCount = 1;
+        attack->fireMode = 1;
         if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !(((SharedPlayer *)o)->actor.flags & 0x400)) {
             Actor_RequestActorState(actor, attack, action);
         }

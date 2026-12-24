@@ -267,10 +267,10 @@ loop_49:
                         if (frame.hitActor->kind != 1) goto no_attach;
                         attachedActor = frame.hitActor;
                         actor->attached = attachedActor;
-                        flags = attachedActor->flags;
-                        attachedActor->flags = (s32) (flags | 0x20);
+                        flags = attachedActor->motionState;
+                        attachedActor->motionState = (s32) (flags | 0x20);
                         if (frame.actorFlags != 0) {
-                            attachedActor->flags = (s32) (flags | 0x60);
+                            attachedActor->motionState = (s32) (flags | 0x60);
                         }
                         attachmentFlags = (frame.flags & ~3) | 2;
                         goto attach_done;

@@ -44,7 +44,7 @@ void Action_UpdateBreakableHit(LevelActor *ctx, Dest *hit) {
                 triggerResponse = 1;
             } else {
                 if (ctx->currentTrack.frames < 3 && (ctx->flags & 0x400)) {
-                    triggerResponse = ctx->flaggedHitCount * damageScale <= ctx->blendTime;
+                    triggerResponse = ctx->blendFrames * damageScale <= ctx->blendTime;
                 } else {
                     triggerResponse = ctx->currentTrack.frames * damageScale <= ctx->currentTrack.time;
                 }
@@ -118,7 +118,7 @@ void Action_ResolveBreakableHit(LevelActor *breakableHitContext, Dest *hitState)
         } else if (HIT_ACTIVE(hitState) != 0 &&!(((LevelActor *)(breakableHitContext))->flags & 0x400)) {
             destroy = 1;
         } else if (((LevelActor *)(breakableHitContext))->currentTrack.frames < 3 && (((LevelActor *)(breakableHitContext))->flags & 0x400)) {
-            destroy = ((LevelActor *)(breakableHitContext))->flaggedHitCount * scale <= ((LevelActor *)(breakableHitContext))->blendTime;
+            destroy = ((LevelActor *)(breakableHitContext))->blendFrames * scale <= ((LevelActor *)(breakableHitContext))->blendTime;
         } else {
             destroy = ((LevelActor *)(breakableHitContext))->currentTrack.frames * scale <= ((LevelActor *)(breakableHitContext))->currentTrack.time;
         }

@@ -79,7 +79,7 @@ void Playerai_SelectAlternateWeapon(SharedPlayer *player) {
     if (g_gameSettings.local != 0) {
         return;
     }
-    if (player->weaponLocked != 0) {
+    if (player->weaponWheel.m_QuickSelect != 0) {
         if (player->weaponWheel.m_Mode != 0) {
             return;
         }

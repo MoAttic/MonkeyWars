@@ -58,7 +58,6 @@ typedef struct ParticleKindIdEntry ParticleKindIdEntry;
 
 
 
-extern int g_particleContactMode;
 
 
 
@@ -143,8 +142,9 @@ struct Shared_ParticleEvents {
     u16 sounds[14];
 };
 extern void *GetPackSection(void *table, s32 index);
+/* A pack reference of an effect record is a byte offset into section 0 of the pack. Offset 0 names its first record. */
 static inline void *Effect_PackRef(void *resource, u32 ref) {
-    return (resource != 0 && ref != 0) ? (char *)GetPackSection(resource, 0) + ref : 0;
+    return resource != 0 ? (char *)GetPackSection(resource, 0) + ref : 0;
 }
 struct Shared_Particle;
 struct Shared_Particle {
@@ -202,7 +202,6 @@ struct Shared_Particle {
     u8 prim[3];
     u8 env[3];
     u8 opacity;
-    u8 drawWhenHidden;
     u8 activeSwooshes; /* CParticle_t m_ActiveSwooshes */
     u8 releaseRequested; /* an effect asked to be released */
     f32 initialMotion; /* the motion scale the effect starts with */

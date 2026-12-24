@@ -243,7 +243,7 @@ block_15:
                     actor->controllerTimer = 0.0f;
                 }
                 if (actor->selectedWeapon == 18) {
-                    aimResult.xyz = lockedTarget->focus;
+                    aimResult.xyz = lockedTarget->behavior.attachmentPosition;
                 } else {
                     aimResult.xyz = lockedTarget->position0;
                     aimResult.xyz.y = aimResult.xyz.y + lockedTarget->eyeHeight;

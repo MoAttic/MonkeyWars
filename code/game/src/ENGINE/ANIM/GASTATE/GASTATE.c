@@ -201,12 +201,12 @@ void Gastate_AdvanceRootMotion(Anim *animationChannel, CVector3 *translationDelt
             animationChannel->time = restartPosition;
         }
         if ((restartFrame >= (u32)lastFrameIndex) && (animationChannel->current == animationChannel->next) && (Gastate_GetAnimationEventCount(animationChannel) == 0)) {
-            animationChannel->blending = 0;
+            animationChannel->active = 0;
         }
         Gobjinst_DispatchAnimationIntervalEvents((char *)rootMotionActor, animationChannel, restartPosition, animationChannel->time);
         Polytrak2_SampleVectorTrack(animationChannel, 0, restartPosition, &startRootPosition);
         startRootAngle = wrapAngle(animationChannel, restartPosition);
-        animationChannel->active = 1;
+        animationChannel->blending = 1;
     }
     Polytrak2_SampleVectorTrack(animationChannel, 0, animationChannel->time, &endRootPosition);
     angleSample = animationChannel->time;

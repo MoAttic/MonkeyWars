@@ -71,7 +71,7 @@ reset_state:
     }
 }
 
-/* Spawns an effect for an actor through Particle_SpawnEffectGroup: the rotation comes from the fixed direction g_particleZeroVector or the actor's own facing, and the spawn point is the actor's position, or when the actor carries a horizontal offset the negated offset turned by the actor's angle, carried through its parent transform when it has one, and added to the position; the flags passed are the given flags with the actor's bits 0x200006. Adapted from Particle_HandleInitialMaterialContact with the offset reads as static inline getters and a stack state briefly made current in g_collisionCurrentActor. */
+/* Spawns an effect for an actor through Particle_SpawnEffectGroup: the rotation comes from the direction of the last hit or the actor's own facing, and the spawn point is the actor's position, or when the actor carries a horizontal offset the negated offset turned by the actor's angle, carried through its parent transform when it has one, and added to the position; the flags passed are the given flags with the actor's bits 0x200006. Adapted from Particle_HandleInitialMaterialContact with the offset reads as static inline getters and a stack state briefly made current in g_collisionCurrentActor. */
 
 
 
@@ -92,7 +92,7 @@ static inline f32 offset_x(Shared_Particle *actor) {
 #line 89
         return 0.0f;
     }
-    return actor->rot.y;
+    return actor->rot.x;
 }
 
 static inline f32 offset_y(Shared_Particle *actor) {
@@ -100,7 +100,7 @@ static inline f32 offset_y(Shared_Particle *actor) {
 #line 96
         return 0.0f;
     }
-    return actor->rot.z;
+    return actor->rot.y;
 }
 
 void Particle_SpawnChildEffect(Shared_Particle *actor, s32 model, s32 spawnMode, s32 flags) {
@@ -117,7 +117,7 @@ void Particle_SpawnChildEffect(Shared_Particle *actor, s32 model, s32 spawnMode,
 
     if (actor->desc->flags & 0x10) {
 #line 114
-        direction = g_particleZeroVector;
+        direction = g_currentActorInstance.direction;
     } else {
         direction = actor->inst.velocity;
     }
@@ -128,7 +128,7 @@ void Particle_SpawnChildEffect(Shared_Particle *actor, s32 model, s32 spawnMode,
         offset.x = -offset_x(actor);
         offset.y = -offset_y(actor);
         offset.z = 0.0f;
-        BuildRollMatrix(matrix, actor->rotSpeed.x);
+        BuildRollMatrix(matrix, actor->rot.z);
 #line 126
         Graphu64_TransformPoint(matrix, &offset, &turned);
         parent = Particle_ParentTransform(actor, 0);
@@ -142,7 +142,7 @@ void Particle_SpawnChildEffect(Shared_Particle *actor, s32 model, s32 spawnMode,
         point = moved;
         g_collisionCurrentActor = &g_currentActorInstance;
     }
-    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor->ownerId, actor->target, NULL, model,
+    Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor->owner, actor->ownerId, actor->target, model,
 #line 139
                   direction, rotation, point, 0, spawnMode, flags | (actor->flags & 0x200006));
 }

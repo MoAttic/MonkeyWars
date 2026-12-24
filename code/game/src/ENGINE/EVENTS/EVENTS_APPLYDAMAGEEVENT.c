@@ -193,8 +193,6 @@ extern void Barrel_RunDamageHook(void *, struct Dest *, CDamageInfo *);
 extern s32 Particle_HasKindOneEntry(LevelActor *);
 extern s32 Particle_HasKindZeroEntry(LevelActor *);
 extern s32 Particle_HasKindTwoEntry(LevelActor *);
-extern s32 g_damageShieldSelection;
-extern struct Shield g_damageFallbackShield;
 static inline void storeActorHealth(LevelActor *actor, s32 value) { actor->behavior.health = value; }
 static inline void storePlayerHealth(SharedPlayer *player, s32 value) {
     player->health = value;
@@ -289,8 +287,8 @@ static inline f32 scaleHit(LevelActor *self, LevelActor *target, CVector3 positi
         if (target->modelIndex == 1028 || target->modelIndex == 1026) {
             special = 1;
         }
-        if (target->kind == 2 && ((void *)(g_currentActorInstance.actor)) == (void *)self && g_damageShieldSelection != -1 && !special) {
-            shield = &g_damageFallbackShield;
+        if (target->kind == 2 && ((void *)(g_currentActorInstance.actor)) == (void *)self && g_currentActorInstance.matrixIndex != -1 && !special) {
+            shield = &g_currentActorInstance.bounds;
             falloff = 0;
             goto have;
         }
@@ -368,7 +366,7 @@ void Events_ApplyDamageEvent(LevelActor *source, LevelActor *target, s32 kind, C
             category = target->kind;
             if (category == 2) {
                 projectile = target;
-                owner = ((LevelActor *)(target->owner));
+                owner = ((Shared_Particle *)target)->owner;
 #line 414
                 if ((owner != NULL) && (owner->kind == 1)) {
                     if (owner->flags & 0x300000) {

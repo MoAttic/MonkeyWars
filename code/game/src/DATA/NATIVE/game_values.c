@@ -5,6 +5,7 @@
 #include "RESMGR/STATEPAIR.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
+#include "RENDER/RIBBON_SHAPES.H"
 
 float k_turretInitialRange = 1.0f;
 f32 k_turretInitialSpeeds[2] = {
@@ -346,7 +347,7 @@ float g_cameraMessageLineOffsetScale = 9.0f;
 float k_cameraInitialBobAmplitudeX = 0.200000003f;
 float k_cameraInitialBobAmplitudeY = 0.100000001f;
 float k_cameraInitialBobRateX = 1.57079649f;
-f32 k_cameraInitialBobRateY = 1.30899704f;
+f32 k_cameraInitialBobRateY[2] = {1.30899704f, 0.1f};
 float g_cinemaHighResolutionMessageScale = 0.5f;
 float g_cinemaLowResolutionMessageScale = 0.5f;
 float g_cinemaFirstMessageScale = 1.0f;
@@ -394,7 +395,8 @@ float k_damageSecondaryShakeLevel = 10.0f;
 float k_damageEffectHeightOffset = 12.0f;
 float k_damageEffectSecondScale = 1.0f;
 float k_damageTurnScale = 0.5f;
-float k_damageEventScaleConstants = 0.5f;
+const f32 k_damageEventScaleConstants[16] = {0.5f, 0.04f, 1.0f, 1.0f, 1.0f, 1.0f, 0.04f, 102.399994f,
+                                             0.666667f, 0.25f, 75.0f, 11.0f, 0.666667f, 0.25f, 75.0f, 11.0f};
 float k_damageDefaultScale = 1.0f;
 float k_clipEventDefaultScale = 1.0f;
 float k_clipEventFlagFortyScale = 2.5f;
@@ -597,11 +599,9 @@ u32 g_hudSquadMoverScript[11] = {
 CVector3 g_playerRideOffset = {0.0f, 16.0f, 0.0f};
 s32 g_playerAnimatedSpriteScaleX = 1073741824;
 f32 g_playerRideInitialSpeedHalf = 34.5599976f;
-f32 g_hudSpriteVerticalOffsets[3] = {
-    3.14085777e-38f, 3.14077397e-38f, -0.25f,
-};
-f32 g_hudSpriteHorizontalOffsets[8] = {
-    -118.0f, 74.0f, 74.0f, -118.0f, -132.0f, -132.0f, 64.0f, 64.0f,
+/* The place of each corner of the hit flash from the middle of the view: across, then down. */
+const f32 g_hudFlashCornerOffsets[2][4] = {
+    {-118.0f, 74.0f, 74.0f, -118.0f}, {-132.0f, -132.0f, 64.0f, 64.0f},
 };
 float g_hudPlayerMarkerHorizontalOffsets[3] = {
     24.0f, -12.0f, -48.0f,
@@ -741,8 +741,16 @@ f32 k_xmathAtanQuadrantOffsets[4] = {
     0.0f, 3.14159274f, 0.0f, -3.14159274f,
 };
 int g_uiFrameCounter = 0;
-int g_ribbonBlendResourceTable[6] = {
-    -2146620240, -2146620200, -2146620160, -2146620040, -2146619920, -2146619880,
+/* A line, a closed pentagon and a short line, each before the point it shrinks to. */
+static const RibbonCorner ribbonLine[2] = {{{5.0f, 0.0f, 0.0f}}, {{-5.0f, 0.0f, 0.0f}}};
+static const RibbonCorner ribbonPentagon[6] = {
+    {{5.0f, 0.0f, 0.0f}}, {{1.54508460f, 4.75528240f, 0.0f}}, {{-4.04508448f, 2.93892598f, 0.0f}},
+    {{-4.04508448f, -2.93892598f, 0.0f}}, {{1.54508460f, -4.75528240f, 0.0f}}, {{5.0f, 0.0f, 0.0f}},
+};
+static const RibbonCorner ribbonShortLine[2] = {{{0.0f, 1.0f, 0.0f}}, {{0.0f, -1.0f, 0.0f}}};
+static const RibbonCorner ribbonPoint[6];
+const RibbonCorner *const g_ribbonBlendResourceTable[RIBBON_SHAPES] = {
+    ribbonLine, ribbonPoint, ribbonPentagon, ribbonPoint, ribbonShortLine, ribbonPoint,
 };
 void *g_introTextLines = "";
 void *g_gameplayResetMessage = "Flag returned";

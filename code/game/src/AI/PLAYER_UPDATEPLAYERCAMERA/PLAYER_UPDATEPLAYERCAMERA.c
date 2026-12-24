@@ -102,10 +102,10 @@ static void draw_flash(GameplayCamera *view, u32 tint) {
     }
     const int corners = hud_corners_on(G_OptionInt("r_hudCorners"), G_OptionInt(seat_cvar));
     for (k = 0; k < 4; ++k) {
-        const float dx = g_hudSpriteVerticalOffsets[k + 4];
+        const float dx = g_hudFlashCornerOffsets[0][k];
         const HudCorner corner = hud_flash_corner(((GameplayCamera *)view)->viewLeft, ((GameplayCamera *)view)->viewTop, ((GameplayCamera *)view)->viewWidth, ((GameplayCamera *)view)->viewHeight,
                                                   g_hudReferenceViewportWidth, g_hudReferenceViewportHeight,
-                                                  dx, g_hudSpriteHorizontalOffsets[k + 4], corners);
+                                                  dx, g_hudFlashCornerOffsets[1][k], corners);
         HUD_ANCHOR_BEGIN(HUD_ANCHOR_FLASH_FROM_CENTRE(dx));
         OnScreen_DrawFlashCorner(k, &corner, tint);
         HUD_ANCHOR_END();
@@ -977,10 +977,10 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       }
       player->targetZoom = target;
       Playerai_EmptyWeaponEffectHook(&player->effect, player);
-      Graphu64_EaseValueToward(&((SharedPlayer *)player)->zoomed, target, 0.5f);
-      if ((target == 0.0f) && (((SharedPlayer *)player)->zoomed < 0.01f))
+      Graphu64_EaseValueToward(&player->smoothedZoom, target, 0.5f);
+      if ((target == 0.0f) && (player->smoothedZoom < 0.01f))
       {
-        ((SharedPlayer *)player)->zoomed = 0.0f;
+        player->smoothedZoom = 0.0f;
       }
     }
     if ((Cinema_IsSequenceInWindow() == 0) || (((u32) (((u16) ((SharedPlayer *)player)->actionState) - 22)) < 12))
@@ -1160,13 +1160,13 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       {
         Link_DispatchActorLinks(((u8 *)(g_currentActorInstance.actor)), soundFlags | 2, actor);
       }
-      if (((StateFlags *)(g_collisionProbeActorOne)) != 0)
+      if (((StateFlags *)(g_currentActorInstance.materialHit)) != 0)
       {
-        Link_DispatchObjectLinks(((StateFlags *)(g_collisionProbeActorOne)), linkFlags | 4, actor);
+        Link_DispatchObjectLinks(((StateFlags *)(g_currentActorInstance.materialHit)), linkFlags | 4, actor);
       }
       Player_TryThrowSelectedActor(player, actor, (s32 *)collisionInfo);
       Player_ReturnZeroStub(player, actor, (s32 *)collisionInfo);
-      if ((g_playerMovementRuleMode == 2) && (((u32) (((u16) ((SharedPlayer *)player)->actionState) - 5)) < 2))
+      if ((g_currentActorInstance.kind == 2) && (((u32) (((u16) ((SharedPlayer *)player)->actionState) - 5)) < 2))
       {
         if (((LevelActor *)actor)->position1.y > 0.0f)
         {
@@ -1774,13 +1774,13 @@ s32 Player_AddAmmo(void *player, s32 slot, s32 amount) {
         if (have == 0 && amount > 0) {
             switch (slot) {
             case 0:
-                ((SharedPlayer *)(player))->pendingWeapon = 1;
+                ((SharedPlayer *)(player))->weaponWheel.m_DisplaySlot = 1;
                 break;
             case 1:
-                ((SharedPlayer *)(player))->pendingWeapon = 5;
+                ((SharedPlayer *)(player))->weaponWheel.m_DisplaySlot = 5;
                 break;
             case 2:
-                ((SharedPlayer *)(player))->pendingWeapon = 4;
+                ((SharedPlayer *)(player))->weaponWheel.m_DisplaySlot = 4;
                 break;
             }
         }

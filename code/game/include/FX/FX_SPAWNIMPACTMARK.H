@@ -9,7 +9,7 @@ extern void Fx_AccumulateEffectComponents(EffectColorContribution *);
 extern void Fx_ClampScalarRange(f32 *);
 extern void Fx_AddTimedCallback(void *owner, void (*callback)(void *), void *data, s32 remainingCalls, f32 interval);
 extern void Fx_ResolveEntryResource(void *unused, void *, void *);
-extern void Fx_UpdateChildTransform(Node44 *, void *);
+extern void Fx_UpdateChildTransform(struct ItemMenuRenderNode *ribbon, struct RibbonSegment *segment);
 extern void Fx_UpdateNodeFractions(void *);
 extern void Fx_DrawEffectGeometry(void *pool, void *, void *camera);
 extern void Fx_AppendAttachedTransform(void *, void *, void *, void *);

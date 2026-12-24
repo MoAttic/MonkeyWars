@@ -57,7 +57,7 @@ static void check_powerups(void)
         Test_Check(Pickup_DispatchHandler(&player, nullptr, row->head.id) == 1, "a powerup is taken");
         Test_Check(player.slots[row->slot].category == 3, "a powerup takes weapon key 3");
         Test_Check(player.ammo[row->ammoSlot] == row->ammoCount, "a powerup grants its ammunition");
-        Test_Check(player.actionEnabled == 0 && player.slots[0].category == -1 && player.slots[1].category == -1,
+        Test_Check(player.slots[0].category == -1 && player.slots[1].category == -1,
                    "powerup ammunition stays inside the ammunition counts");
         Test_Check(!can_collect(row->head.id), "a held powerup is not collectable");
     }

@@ -52,7 +52,6 @@ struct SharedPlayer {
     s32 currentItem;
     s32 pendingItem;
     s16 ammo[7]; /* one count per ammunition class */
-    s16 actionEnabled;
     Shared_Slot slots[22];
     s16 selectedWeapon;
     s16 queuedAction;
@@ -70,8 +69,7 @@ struct SharedPlayer {
     f32 shield;
     f32 secondEffectTime;
     f32 powerupCountdown;
-    void *rangeNodes[3];
-    u8 tuning[16];
+    _Alignas(void *) u8 tuning[16]; /* the input record starts here */
     struct ControllerProfile *controller;
     f32 stick;
     f32 pitchInput;
@@ -79,8 +77,10 @@ struct SharedPlayer {
     f32 liftInput;
     s32 inputFlags;
     s32 actionFlags;
+    s32 previousInput;
     s32 heldInput;
-    f32 movementSpeed;
+    s32 buttonState;
+    _Alignas(void *) f32 movementSpeed; /* the first field past the input record */
     f32 sideSpeed;
     f32 verticalSpeed;
     f32 lastVerticalSpeed;
@@ -149,8 +149,6 @@ struct SharedPlayer {
     s32 previousAnimationId;
     struct Shared_Effect effect;
     CBarrel weaponWheel;
-    s32 weaponLocked;
-    s32 pendingWeapon;
     TeamMenu teamWheel;
     CItemMenu toggleMenu;
     s32 selection;
@@ -236,8 +234,6 @@ struct SharedPlayer {
     s32 killHistoryIndex;
     u16 forceMarkerCounter;
     s32 messageNext;
-    s32 shots;
-    CQuatern rotation;
     CVector3 smoothVelocity; /* eased velocity the camera and body follow */
     COverlay hudMovers[15]; /* on screen movers of the player HUD */
 };

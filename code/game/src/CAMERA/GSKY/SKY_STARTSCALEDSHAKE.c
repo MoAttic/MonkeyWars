@@ -8,7 +8,7 @@
 
 
 
-extern f32 k_cameraInitialBobRateY[];
+extern f32 k_cameraInitialBobRateY[2];
 
 
 

@@ -49,7 +49,7 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
     if (attachmentsRemaining != -1) {
         do {
             effectBinding = (void *)&effectAttachments->effectMask;
-            if (effectBinding->effectMask & actor->attachmentEffectMask) {
+            if (effectBinding->effectMask & actor->renderFlags) {
                 attachmentNodeIndex = effectBinding->boneIndex;
                 node = attachmentNodes->bytes + attachmentNodeIndex * attachmentNodes->stride;
                 attachmentEffectFlags = (*node == 5) * 2;

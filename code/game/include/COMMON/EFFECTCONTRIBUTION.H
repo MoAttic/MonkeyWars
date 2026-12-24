@@ -25,22 +25,6 @@ typedef struct EffectContribution {
 struct AnimationFrameDefinition;
 typedef struct AnimationFrameDefinition AnimationFrameDefinition;
 
-/* One segment of a ribbon trail. Fx_AllocateRibbonSegment and Fx_AppendRibbonSegment return it. */
-struct RibbonSegment {
-    struct RibbonSegment *prev;
-    struct RibbonSegment *next;
-    f32 value; /* 0x8 */
-    s32 wordC;
-    CVector3 position; /* 0x10 */
-    f32 scale; /* 0x1C */
-    f32 scaleB; /* 0x20 */
-    f32 scaleC; /* 0x24 */
-    f32 matrices[2][16]; /* 0x28: double-buffered transforms, [0][0] and [1][0] are the fixed matrix words */
-    f32 phase; /* 0xA8 */
-    f32 segmentLength; /* 0xAC */
-    s32 clearedWord; /* 0xB0 */
-};
-typedef struct RibbonSegment RibbonSegment;
 
 struct Shade;
 typedef struct Shade Shade;
@@ -60,9 +44,6 @@ typedef struct Particle Particle;
 struct DefC;
 typedef struct DefC DefC;
 
-struct ChildB4;
-typedef struct ChildB4 ChildB4;
-
 struct DefC;
 struct DefC {
     f32 initialLifetime;
@@ -70,39 +51,6 @@ struct DefC {
     f32 segmentLifetime;
 };
 
-struct ChildB4;
-struct ChildB4 {
-    struct ChildB4 *parent;
-    struct ChildB4 *next;
-    f32 remainingLifetime;
-    int pc;
-    CVector3 pos;
-    CVector3 rot;
-    Matrix mat[2];
-    f32 fraction; /* 0xA8 */
-    f32 length; /* 0xAC */
-    struct Shared_Particle *attachedEntity;
-};
-
-struct Node44;
-struct Node44 {
-    int previousAddress;
-    void *next;
-#line 148
-    void *definition;
-#line 149
-    char pc[16];
-    struct Shared_Particle *attachedEntity;
-    int p20;
-    f32 lifetime;
-    char p28[20];
-    int flags;
-    void *segments;
-    f32 totalLength; /* 0x4C */
-};
-
-struct Node44;
-typedef struct Node44 Node44;
 
 extern float g_ribbonDistancePhaseScale;
 

@@ -431,7 +431,7 @@ block_47:
                 sourceKind = damageSource->kind;
                 if (sourceKind != 1) {
                     if (sourceKind == 2) {
-                        projectileOwner = ((SharedPlayer *)(damageSource->owner));
+                        projectileOwner = ((Shared_Particle *)damageSource)->owner;
 #line 437
                         reaction_source = damageSource;
                         if (projectileOwner != 0) {
@@ -860,16 +860,16 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
     player->carriedPosition.z = 0;
     player->carriedVelocity.x = 0;
     player->carriedVelocity.y = 0;
-    player->rotation.x = player->rotation.y = player->rotation.z = zero;
-    player->rotation.w = tail_value;
+    player->aimRotation.x = player->aimRotation.y = player->aimRotation.z = zero;
+    player->aimRotation.w = tail_value;
     player->candidateTarget = 0;
     player->target = -1;
     player->targetPosition.x = zero;
     player->targetPosition.y = zero;
+    player->targetPosition.z = zero;
     player->smoothVelocity.x = zero;
     player->smoothVelocity.y = zero;
     player->smoothVelocity.z = zero;
-    player->aimRotation.x = player->aimRotation.y = player->aimRotation.z = player->aimRotation.w = zero;
     Player_SetPlayerState(player, player, type);
     player->mount = 0;
     player->rideTime = zero;
@@ -929,7 +929,7 @@ void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
     }
     if (aimPlayer->selectedWeapon != 0 && aimPlayer->selectedWeapon != 16) goto spawn;
 fire:
-    if (weapon) aim = aimPlayer->rotation;
+    if (weapon) aim = aimPlayer->aimRotation;
     if (aimPlayer->selectedWeapon != 0 && aimPlayer->selectedWeapon != 16) {
         ammo = &aimPlayer->ammo[mode[0]];
         *ammo -= (u16)mode[3];
@@ -995,9 +995,9 @@ spawn:
 #line 947
                      direction, &aimPlayer->aimPoint, -1, (aimPlayer->actor.motionState&0x1000)?5:1);
     if (effect == 1044 || effect == 1069) {
-        s32 shots = aimPlayer->shots - 1;
+        s32 shots = aimPlayer->weapon.behavior.fireEnabled - 1;
         if (shots < 0) shots = 0;
-        aimPlayer->shots = shots;
+        aimPlayer->weapon.behavior.fireEnabled = shots;
     }
     if (aimPlayer->selectedWeapon != 9 && aimPlayer->selectedWeapon != 21 && aimPlayer->selectedWeapon != 20)
         g_playerCountedShots[aimPlayer->playerIndex]++;
@@ -1114,7 +1114,7 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
         weaponInfo = g_weaponInfoByType[actor->requestedWeapon];
         actor->weapon.behavior.table = weaponInfo->states;
         weaponInfo = g_weaponInfoByType[actor->selectedWeapon];
-        actor->weapon.behavior.actionTimer = (s32)(intptr_t)weaponInfo->update;
+        actor->weapon.behavior.updateAngle = weaponInfo->update;
     }
 }
 

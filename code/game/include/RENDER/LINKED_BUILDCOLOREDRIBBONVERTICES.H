@@ -3,5 +3,5 @@
 #include "RENDER/RIBBON_DRAW.H"
 #include "RENDER/ANIMATION_FRAME_AND_RIBBON_VIEWS.H"
 #include "COMMON/OBJRECAT18V6.H"
-void Fx_BuildColoredRibbonVertices(ItemMenuRenderNode *actor, RibbonClockNode *clock, Vtx *vertices, Morph *morph);
+void Fx_BuildColoredRibbonVertices(ItemMenuRenderNode *actor, RibbonSegment *segment, Vtx *vertices, Morph *morph);
 #endif

@@ -387,10 +387,10 @@ void Particle_DrawRenderListPass(EffectSystem *world, GameplayCamera *view, Part
                     if (((EffectEntry *)(node->desc))->flags & 0x100000) {
                         Particle_DrawGroundShadow(node, view);
                     }
-                    if (!node->drawWhenHidden || built) break;
+                    if (!node->activeSwooshes || built) break;
                     skipAttached = ((EffectEntry *)(node->desc))->flags & 0x10000;
                 } else {
-                    if (!node->drawWhenHidden || built) break;
+                    if (!node->activeSwooshes || built) break;
                     if (g_gameSession.players->active.count == 1) {
                         camera = g_gameSession.players->active.head;
                         Graphu64_TransformPoint(camera->worldToView, &node->inst.pos, &transformed);

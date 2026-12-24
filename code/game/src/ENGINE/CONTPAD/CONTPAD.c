@@ -552,6 +552,11 @@ void ContPad_PlaceController(void *input, CVector3 position) {
 
 /* 802631D0_2.CPP */
 /** Clear the object's fields, preserving the field at offset 0x10. */
+/* A player holds its input record in the fields from tuning on: it ends before the movement state. */
+_Static_assert(offsetof(struct SharedPlayer, inputFlags) - offsetof(struct SharedPlayer, tuning) == offsetof(Shared_Input, held),
+               "the held buttons of the input record");
+_Static_assert(offsetof(struct SharedPlayer, movementSpeed) - offsetof(struct SharedPlayer, tuning) == sizeof(Shared_Input),
+               "the input record covers no movement field");
 void ContPad_ClearControllerInput(void *object) {
     Shared_Input *input = object;
     input->word0 = 0;

@@ -135,7 +135,7 @@ extern f32 g_playerSecondLightRadius;
 extern char g_playerEffectLightPatternUsRev1[], g_playerSecondaryLightPattern[], g_playerModeLightPatternUsRev1[], g_playerAlternateModeLightPattern[];
 #include "renderer/r_particle_lights.h"
 /* The kind of a g_dynamicLightPool light, named by the descriptor it was allocated with: the range light patterns
- * (rangeNodes 0 and 1) and the mode light patterns (rangeNodes 2) below are the player's own, every other descriptor
+ * (effectLights 0 and 1) and the mode light patterns (effectLights 2) below are the player's own, every other descriptor
  * is a level light record an effect shines. */
 s32 Player_EffectLightKind(const void *pattern) {
     if (pattern == g_playerEffectLightPatternUsRev1 || pattern == g_playerSecondaryLightPattern) {
@@ -246,7 +246,7 @@ void Player_UpdatePlayerEffectLights(SharedPlayer *player) {
 #line 239
             placePlayerLight(player, light, 0.0f, &g_playerRangeLightHeight, &g_playerRangeLightRadius);
         }
-        if ((player->inputFlags & 0x20) && ((uintptr_t)(player->effectLights[2]))!= 0) {
+        if ((player->actionFlags & 0x20) && ((uintptr_t)(player->effectLights[2]))!= 0) {
 #line 242
             struct CDLight_t *entry = ((struct CDLight_t *)(player->effectLights[2]));
 #line 243

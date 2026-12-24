@@ -316,9 +316,9 @@ void Player_InitActorHudState(SharedPlayer *actor) {
     Control_SetProfileMode(((SharedPlayer *)actor)->controller, 1);
 #line 340
     actor->powerupCountdown = 0;
-    actor->rangeNodes[0] = 0;
-    actor->rangeNodes[1] = 0;
-    actor->rangeNodes[2] = 0;
+    actor->effectLights[0] = 0;
+    actor->effectLights[1] = 0;
+    actor->effectLights[2] = 0;
     widget = (char *)&((SharedPlayer *)actor)->hudMovers[0];
     OnScreen_InitMover(widget, 120, 96);
     OnScreen_StartMoverScript(widget, g_hudStatusWidgetMoverScriptOne);

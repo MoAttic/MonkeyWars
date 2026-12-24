@@ -159,21 +159,6 @@ struct Body {
 };
 _Static_assert(sizeof(struct Body) == 40, "pack record");
 
-struct RibbonClockNode;
-typedef struct RibbonClockNode RibbonClockNode;
-
-struct RibbonClockNode;
-struct RibbonClockNode {
-    struct RibbonClockNode *next;
-#line 303
-    struct RibbonClockNode *prev;
-#line 304
-    f32 time;
-    s32 matrix[2][16];
-    f32 offset;
-    f32 length;
-};
-
 struct StateInfo;
 struct StateInfo {
     void *enter;

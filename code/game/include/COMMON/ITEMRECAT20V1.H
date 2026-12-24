@@ -796,7 +796,8 @@ typedef struct UnitVtx UnitVtx;
 
 struct Shield {
     CVector3 corners[8]; /* +0x00: the eight box corners */
-    char pad60[0x66 - 0x60];
+    char pad60[0x65 - 0x60];
+    u8 attachmentMode; /* 0x65: the low two bits are 1 where an effect may stick */
     char effectKind; /* 0x66: impact response variant (4 or 5) */
     u8 reserved67;
     f32 factor;

@@ -273,7 +273,7 @@ void Nav_UpdateCloseCombat(SharedPlayer *actor) {
                 return;
             }
             near = dist + 10000.0f;
-            range = (f32)brain->distance;
+            range = (f32)brain->distance2E0;
             if (near < 0.0f) {
                 if (range < -near) {
                     goto fwd;

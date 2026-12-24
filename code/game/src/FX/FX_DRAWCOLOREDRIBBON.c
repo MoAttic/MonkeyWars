@@ -1,5 +1,6 @@
 #include "COMMON/WORLD.H"
 #include <stddef.h>
+#include <string.h>
 #include "include_asm.h"
 #include "COMMON/EFFECTCONTRIBUTION.H"
 #include "COMMON/OBJRECAT18V6.H"
@@ -32,7 +33,7 @@ extern void *Fx_AppendRibbonSegment(void *, void *, void *);
 void Fx_DrawColoredRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, GameplayCamera *camera) {
     Morph storage;
     Morph *morph = &storage;
-    RibbonClockNode *clock, *next;
+    RibbonSegment *segment, *next;
     Vtx *vertices;
     u32 count;
     ((morph->blends) = (((struct CROMSwoosh_t *)(actor->node))->blends));
@@ -45,34 +46,34 @@ void Fx_DrawColoredRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gameplay
 #line 33
     morph->scaleT = ((struct CROMSwoosh_t *)(actor->node))->scaleT * g_coloredRibbonTextureCoordinateScale;
 #line 34
-    clock = actor->clock;
+    segment = actor->tail;
 #line 35
-    next = ((RibbonClockNode *)(clock->next));
+    next = segment->prev;
 #line 36
     count = ((struct CROMSwoosh_t *)(actor->node))->count;
 #line 37
-    R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)clock, R_INTERP_RIBBON, 0, (uint64_t)(uintptr_t)actor,
-                                    (uintptr_t)&clock->matrix[g_lightingBufferIndex],
-                                    &clock->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-    while (clock != 0 && next != 0 && 0.0f < clock->time && 0.0f < next->time) {
+    R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)segment, R_INTERP_RIBBON, 0, (uint64_t)(uintptr_t)actor,
+                                    (uintptr_t)&segment->matrices[g_lightingBufferIndex],
+                                    &segment->matrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
+    while (segment != 0 && next != 0 && 0.0f < segment->value && 0.0f < next->value) {
         vertices = ((Vtx *)(Fx_AllocateRibbonVertices(pool, count)));
 #line 41
         if (vertices == 0) break;
-        Fx_BuildColoredRibbonVertices(actor, clock, vertices, &storage);
+        Fx_BuildColoredRibbonVertices(actor, segment, vertices, &storage);
         const void *first = vertices;
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)next, R_INTERP_RIBBON, 0, (uint64_t)(uintptr_t)actor,
-                                        (uintptr_t)&next->matrix[g_lightingBufferIndex],
-                                        &next->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
+                                        (uintptr_t)&next->matrices[g_lightingBufferIndex],
+                                        &next->matrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
         vertices = ((Vtx *)(uintptr_t)(Fx_AllocateRibbonVertices(pool, count)));
 #line 46
         if (vertices == 0) return;
         Fx_BuildColoredRibbonVertices(actor, next, vertices, &storage);
-        Effect_SetOwner((uint64_t)(uintptr_t)clock);
-        Effect_Check(Effect_DrawRibbon(first, vertices, &clock->matrix[g_lightingBufferIndex],
-                                       &next->matrix[g_lightingBufferIndex], count,
+        Effect_SetOwner((uint64_t)(uintptr_t)segment);
+        Effect_Check(Effect_DrawRibbon(first, vertices, &segment->matrices[g_lightingBufferIndex],
+                                       &next->matrices[g_lightingBufferIndex], count,
                                        ((struct CROMSwoosh_t *)(actor->node))->closed != 0));
-        clock = next;
-        next = ((RibbonClockNode *)(clock->next));
+        segment = next;
+        next = segment->prev;
 #line 65
 
     }
@@ -150,15 +151,15 @@ void Fx_DetachParticleSwooshes(RibbonWorld *effectWorld, Shared_Particle *detach
     u8 ribbonReferences;
     Shared_Particle *attachedEntity;
     Shared_Particle *ribbonEntity;
-    ChildB4 *segment;
-    Node44 *ribbon;
-    ribbon = (Node44 *)effectWorld->lists.inactive.head;
+    RibbonSegment *segment;
+    ItemMenuRenderNode *ribbon;
+    ribbon = effectWorld->lists.inactive.head;
 #line 142
     if (ribbon != 0) {
         do {
             effectFlags = ribbon->flags;
             if (effectFlags & 8) {
-                segment = ((ChildB4 *)(ribbon->segments));
+                segment = ribbon->vertices;
 #line 147
                 if (segment != 0) {
 loop_4:
@@ -166,7 +167,7 @@ loop_4:
 #line 150
                         if (detachedEntity != 0) {
                             if (detachedEntity == (void *)-1) {
-                                segment->mat[g_lightingBufferIndex] = segment->mat[g_lightingBufferIndex ^ 1];
+                                memcpy(segment->matrices[g_lightingBufferIndex], segment->matrices[g_lightingBufferIndex ^ 1], sizeof segment->matrices[0]);
                                 segment->attachedEntity = 0;
 #line 154
                             } else {
@@ -178,14 +179,14 @@ loop_4:
                                 }
                                 ScaleMatrixLocal(&localMatrix, scale, scale, scale);
                                 Graphu64_ClampMatrixToFixedRange(&localMatrix);
-                                Graphu64_GetMatrixTranslation(&localMatrix, &segment->pos);
+                                Graphu64_GetMatrixTranslation(&localMatrix, &segment->position);
                                 if (ribbon->flags & 4) {
-                                    Graphu64_GetMatrixScale(&localMatrix, &segment->rot);
+                                    Graphu64_GetMatrixScale(&localMatrix, &segment->scale);
                                 } else {
-                                    Graphu64_ConvertMatrixToFixed(&localMatrix, &segment->mat[g_lightingBufferIndex]);
+                                    Graphu64_ConvertMatrixToFixed(&localMatrix, segment->matrices[g_lightingBufferIndex]);
                                 }
                             }
-                            segment->remainingLifetime = (f32) ((DefC *)(ribbon->definition))->segmentLifetime;
+                            segment->value = (f32) ((DefC *)(ribbon->node))->segmentLifetime;
 #line 170
                         }
                         segment->attachedEntity = (void *)-1;
@@ -197,12 +198,12 @@ loop_4:
                         goto loop_4;
                     }
                 }
-            } else if (ribbon->attachedEntity == detachedEntity) {
+            } else if (ribbon->object == detachedEntity) {
 #line 179
                 if (effectFlags & 2) {
                     PackedMatrixWords *matrix = &detachedEntity->mtx[g_lightingBufferIndex];
 #line 183
-                    if (ribbon->lifetime > 0.0f) {
+                    if (ribbon->value > 0.0f) {
                     Graphu64_ConvertMatrixToFloat(&localMatrix, matrix);
                     entityScale = g_detachedRibbonEntityScale;
                     if (detachedEntity->desc->rangeModeFlag != 0) {
@@ -214,7 +215,7 @@ loop_4:
                     Fx_AppendRibbonSegment(&g_actorParticleScene, ribbon, &localMatrix);
                 }
                 }
-                attachedEntity = ribbon->attachedEntity;
+                attachedEntity = ribbon->object;
 #line 196
                 if (attachedEntity != 0) {
                     if (ribbon->flags & 1) {
@@ -224,7 +225,7 @@ loop_4:
                         }
                     }
                     if (ribbon->flags & 2) {
-                        ribbonEntity = ribbon->attachedEntity;
+                        ribbonEntity = ribbon->object;
 #line 205
                         ribbonReferences = ribbonEntity->activeSwooshes;
                         if (ribbonReferences != 0) {
@@ -232,15 +233,15 @@ loop_4:
                         }
                     }
                 }
-                ((ribbon->attachedEntity) = (void *)(0));
+                ((ribbon->object) = (void *)(0));
 #line 212
-                minimumLifetime = ((DefC *)(ribbon->definition))->minimumLifetime;
+                minimumLifetime = ((DefC *)(ribbon->node))->minimumLifetime;
 #line 213
-                if (ribbon->lifetime < minimumLifetime) {
-                    ribbon->lifetime = minimumLifetime;
+                if (ribbon->value < minimumLifetime) {
+                    ribbon->value = minimumLifetime;
                 }
             }
-            ribbon = ((Node44 *)(ribbon->next));
+            ribbon = ribbon->next;
 #line 218
         } while (ribbon != 0);
     }
@@ -260,7 +261,7 @@ extern void Graphu64_IdentityMatrix(void *);
 
 static inline ItemMenuRenderNode *FX_FIND_NODE(RibbonWorld *world, Shared_Particle *actor) {
     ItemMenuRenderNode *it;
-    void *owner = actor->ownerId;
+    void *owner = actor->owner;
     s32 kind = actor->inst.type;
     for (it = world->lists.inactive.head; it; it = it->next) {
         if (it->object == owner && it->contextId == kind) return it;
@@ -272,7 +273,7 @@ void Fx_AttachActorRibbon(RibbonWorld *world, Shared_Particle *actor, s32 resour
     EffectResource *resource;
     void *first, *second;
     f32 matrix[4][4];
-    ChildB4 *instance;
+    RibbonSegment *instance;
     if (actor->desc->flags & 0x10000) {
         node = FX_FIND_NODE(world, actor);
     } else {
@@ -282,13 +283,13 @@ void Fx_AttachActorRibbon(RibbonWorld *world, Shared_Particle *actor, s32 resour
         node = (ItemMenuRenderNode *)Lists_MoveHeadToInactiveList((struct Lists18 *)&world->lists);
         if (node) {
         resource = Scene_GetLinkedResourceSection(&g_world, resourceId);
-        first = ((void *)(((void **)g_ribbonBlendResourceTable)[resource->first]));
-        second = ((void *)(((void **)g_ribbonBlendResourceTable)[resource->second]));
+        first = (void *)g_ribbonBlendResourceTable[resource->first];
+        second = (void *)g_ribbonBlendResourceTable[resource->second];
         Lists_ClearHeader(&node->vertices);
         node->flags = 2;
         if (actor->desc->flags & 0x10000) {
             node->flags = 10;
-            node->object = actor->ownerId;
+            node->object = actor->owner;
             node->contextId = actor->inst.type;
         } else {
             node->object = actor;

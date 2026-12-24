@@ -1,10 +1,6 @@
 #include "GAMEFLOW/GAMEFLOW.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/WORLD.H"
-/* A pack reference of an effect record is a byte offset into section 0 of the pack: resolve it, zero stays zero. */
-static inline void *effect_ref(void *resource, u32 ref) {
-    return ref != 0 ? (char *)GetPackSection(resource, 0) + ref : 0;
-}
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/GAME_AUDIO.H"
 #include <math.h>
@@ -68,7 +64,7 @@ void Particle_SpawnInterpolatedTrail(Shared_Particle *actor) {
         s32 i;
         s8 count;
         void *system;
-        count = ((struct TrailState *)effect_ref(g_world.batchSlotPool.resource, actor->desc->generalRef))->count;
+        count = ((struct TrailState *)Effect_PackRef(g_world.batchSlotPool.resource, actor->desc->generalRef))->count;
 #line 65
         if (count > 0) {
                 position = actor->inst.velocity;
@@ -156,7 +152,7 @@ void Particle_Release(EffectSystem *owner, Shared_Particle *releasedEffect) {
 void *Particle_FindOwnerEntry(EffectSystem *effectSystem, void *ownerId, EffectEntry *effectEntry) {
     void *record;
 
-    record = ((void *)(((struct EffectParams *)(effect_ref(effectSystem->resource, effectEntry->generalRef)))->listIndex[effectSystem->lists].head));
+    record = ((void *)(((struct EffectParams *)(Effect_PackRef(effectSystem->resource, effectEntry->generalRef)))->listIndex[effectSystem->lists].head));
 #line 214
     if (effectEntry != 0) {
         if (record != 0) {
@@ -365,7 +361,7 @@ void Particle_UpdateForcesAndMotion(Shared_Particle *effect)
     CVector3 *velocity;
 
     Playerai_ApplyPlayerForces(&g_gameSession.menu[0], effect);
-    acceleration = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(g_world.batchSlotPool.resource, ((struct EffectEntry *)(effect->desc))->physicsRef)))->acceleration);
+    acceleration = Menu_ExpandFloatHighWord(((struct EffectMotion *)(Effect_PackRef(g_world.batchSlotPool.resource, ((struct EffectEntry *)(effect->desc))->physicsRef)))->acceleration);
 #line 410
     if (acceleration != 0.0f) {
         direction = effect->direction;
@@ -376,7 +372,7 @@ void Particle_UpdateForcesAndMotion(Shared_Particle *effect)
         y = effect->inst.velocity.y;
         z = effect->inst.velocity.z;
         speed = sqrtf(x * x + y * y + z * z);
-        limit = Menu_ExpandFloatHighWord(((struct EffectMotion *)(effect_ref(g_world.batchSlotPool.resource, ((struct EffectEntry *)(effect->desc))->physicsRef)))->speedLimit);
+        limit = Menu_ExpandFloatHighWord(((struct EffectMotion *)(Effect_PackRef(g_world.batchSlotPool.resource, ((struct EffectEntry *)(effect->desc))->physicsRef)))->speedLimit);
 #line 420
         if (acceleration > 0.0f) {
             if (!(limit < speed)) goto finished;

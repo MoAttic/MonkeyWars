@@ -258,7 +258,7 @@ s32 Playerai_CountLocalActivePlayers(CPlayerPool *context) {
     s32 count = 0;
     if (record != 0) {
         do {
-            if (record->actionEnabled != 0 && record->computerControlled == 0) {
+            if (record->ammo[5] != 0 && record->computerControlled == 0) {
                 count += 1;
             }
             record = ((SharedPlayer *)(record->next));

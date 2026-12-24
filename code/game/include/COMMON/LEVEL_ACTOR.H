@@ -23,7 +23,7 @@ struct Dest {
     u32 flags;
     s32 health;
     s32 maxHealth;
-    s32 handle;
+    s32 handle; /* mask of the body parts drawn and hit */
     s8 level;
     u8 state12, state13;
     s8 state14[4];
@@ -142,7 +142,6 @@ struct LevelActor {
     struct Anim currentTrack;
     struct Anim previousTrack;
     f32 blendTime;
-    s16 flaggedHitCount; /* breakable actors: hits counted while the flagged hit rule applies */
     u8 state138;
     u8 state139;
     u8 shadowAlpha;
@@ -150,15 +149,11 @@ struct LevelActor {
     f32 blend;
     Shared_ParticleLighting lighting[2];
     struct Dest behavior;
-    s32 renderFlags;
+    s32 renderFlags; /* the attachments that are on */
     s32 lightSerial; /* cache serial of the actor's light */
     u32 litModel; /* model key the serial stands for, 0 before the first draw */
-    s32 boneMask; /* animated parts drawn or tested for this actor */
     u8 colorFrame; /* game frame counter of the last color update */
-    s32 eventCount; /* remaining triggers of a barrel event */
     s32 frameValue;
-    void *owner; /* the actor that launched this one */
-    CVector3 focus;
     f32 effectOffsetBase; /* effect actors: base of the spawn offset */
     f32 effectOffsetScale; /* effect actors: scale of the spawn offset */
     f32 initialSecondaryAngle; /* path actors: the angles and speeds the interpolation starts from */
@@ -166,7 +161,6 @@ struct LevelActor {
     f32 initialTertiaryAngle;
     f32 movementSpeed;
     f32 pauseRemaining;
-    s32 attachmentEffectMask; /* attachment actors: the effects the attachment enables */
     CVector3 previousDirection; /* path actors: direction blended from */
     f32 directionBlend;
     CVector3 pathDirection;
@@ -176,7 +170,7 @@ struct LevelActor {
 _Static_assert(offsetof(LevelActor, definition) == 0x18, "level actor layout");
 _Static_assert(offsetof(LevelActor, resourceWindow) == 0xE0, "level actor layout");
 _Static_assert(offsetof(LevelActor, flags) == 0x100, "level actor layout");
-_Static_assert(offsetof(LevelActor, behavior) == 0x16C, "level actor layout");
+_Static_assert(offsetof(LevelActor, behavior) == 0x168, "level actor layout");
 _Static_assert(offsetof(struct Dest, health) == 4, "level actor behavior layout");
 _Static_assert(offsetof(struct Dest, twistAxis) == 0x11C, "level actor behavior layout");
 #endif

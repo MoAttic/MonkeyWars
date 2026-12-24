@@ -6,6 +6,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/EFFECTCONTRIBUTION.H"
 #include "COMMON/SHAREDPLAYER.H"
+#include "RENDER/RIBBON_SHAPES.H"
 struct AnimationFrameDefinition {
     u8 definition_prefix[30];
     u8 mode;
@@ -14,9 +15,9 @@ struct Morph {
     s32 count;
     void *blends;
 #line 68
-    void *first;
+    const RibbonCorner *first;
 #line 69
-    void *second;
+    const RibbonCorner *second;
 #line 70
     union { f32 firstFrame; f32 scaleS; };
     union { f32 secondFrame; f32 scaleT; };

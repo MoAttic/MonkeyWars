@@ -392,7 +392,6 @@ extern char g_scenarioCatalogueLinkedWidgetIds;
 
 extern u8 g_debugLinkHandshakeControl;
 
-extern void *g_collisionProbeActorOne;
 
 extern char g_SelectPromptTextGroupFiveCase8Text[];
 
@@ -804,7 +803,7 @@ extern s32 g_controllerSnapshotProfileValues[4];
 
 extern void *g_matchResult5009TextEu[];
 
-extern f32 g_hudSpriteHorizontalOffsets[];
+extern const f32 g_hudFlashCornerOffsets[2][4];
 
 extern s32 g_frontendKeepCurrentVideoModeOnce;
 
@@ -1683,7 +1682,6 @@ extern void Device_BuildPlayerMatrix(struct LevelActor *levelActor, struct Dest 
 extern char g_pakAlternateOperationDescriptionLabel[];
 
 
-extern f32 g_hudSpriteVerticalOffsets[];
 
 extern void *g_matchResult5001TextDe;
 
@@ -1979,7 +1977,6 @@ extern char g_SelectPromptTextGroupTwoStateOtherText[];
 
 extern s32 g_artsendTextureSelectionIndex;
 
-extern void *g_collisionProbeActorTwo;
 
 extern char g_compressedSequencePlayerAssertText[];
 

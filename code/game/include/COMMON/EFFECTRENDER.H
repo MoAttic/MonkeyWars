@@ -84,12 +84,6 @@ extern int g_playerHitCounts[];
 extern int g_playerCountedShots[];
 /* Effect render defaults, copied as the complete 0x1C-byte record. */
 extern struct CCollisionInfo2_t g_effectRenderDefaults;
-extern int g_damageShieldSelection;
-extern unsigned char g_damageShieldSelectionLowByte;
-/* Effect direction vector: ROM callers copy the three words at +0/+4/+8. */
-extern CVector3 g_particleSharedInitialDirection;
-extern int g_playerMovementRuleMode;
-extern int g_particleOwnerEffectFlags;
 extern void *g_audioFrameTasks[];
 extern int g_audioSamplesPerFrame;
 extern int g_audioCommandBufferSamples;

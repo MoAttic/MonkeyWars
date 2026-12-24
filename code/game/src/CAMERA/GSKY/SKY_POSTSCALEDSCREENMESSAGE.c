@@ -19,7 +19,7 @@ extern void Graphu64_SubtractVectors(CVector3 *out, CVector3 *a, CVector3 *b);
 
 
 
-extern f32 k_cameraFadeResetValue[];
+extern f32 k_cameraFadeResetValue[2];
 
 
 static inline void set_emitter(CShake *node, f32 a, f32 b, f32 c, f32 scale, s32 value, CVector3 pos)

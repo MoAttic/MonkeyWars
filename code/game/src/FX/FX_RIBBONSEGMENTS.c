@@ -5,6 +5,7 @@
  */
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "ANIM/ANIMATION_FRAME.H"
 #include "include_asm.h"
@@ -75,7 +76,7 @@ void *Fx_AppendRibbonSegment(void *effectSystem, void *ribbon, void *local) {
     if (segment != 0) {
         owner->clearedWord = 0;
         segment->value = ((struct TexturedRibbonResourceView *)owner->node)->total;
-        segment->clearedWord = 0;
+        segment->attachedEntity = 0;
         Graphu64_GetMatrixTranslation(local, &segment->position);
         if (owner->flags & 4) {
             Graphu64_GetMatrixScale(local, &segment->scale);
@@ -144,11 +145,11 @@ static void Fx_ShadeRibbonVertex(Vtx *out, const Blend *blend, f32 t) {
 /**
  * Computes the weight of the second key frame of a ribbon row.
  * @param actor Ribbon actor.
- * @param clock Clock node the row belongs to.
+ * @param segment Segment the row belongs to.
  * @return Weight of the second key frame.
  */
-static f32 Fx_RibbonRowWeight(ItemMenuRenderNode *actor, RibbonClockNode *clock) {
-    f32 weight = 0.5f - cosf(clock->time / ((struct CROMSwoosh_t *)(actor->node))->total * 3.1415927f) * 0.5f;
+static f32 Fx_RibbonRowWeight(ItemMenuRenderNode *actor, RibbonSegment *segment) {
+    f32 weight = 0.5f - cosf(segment->value / ((struct CROMSwoosh_t *)(actor->node))->total * 3.1415927f) * 0.5f;
     if (actor->value <= ((struct CROMSwoosh_t *)(actor->node))->span) {
         weight = weight * (0.5f - cosf(actor->value / ((struct CROMSwoosh_t *)(actor->node))->span * 3.1415927f) * 0.5f);
     }
@@ -158,21 +159,22 @@ static f32 Fx_RibbonRowWeight(ItemMenuRenderNode *actor, RibbonClockNode *clock)
 /**
  * Builds the vertex row of a coloured ribbon between its two key frames.
  * @param actor Ribbon actor.
- * @param clock Clock node the row belongs to.
+ * @param segment Segment the row belongs to.
  * @param out Receives the row.
  * @param morph Key frame description of the ribbon.
  */
-void Fx_BuildColoredRibbonVertices(ItemMenuRenderNode *actor, RibbonClockNode *clock, Vtx *out, Morph *morph) {
+void Fx_BuildColoredRibbonVertices(ItemMenuRenderNode *actor, RibbonSegment *segment, Vtx *out, Morph *morph) {
     f32 a[3];
     f32 b[3];
-    const f32 t = 1.0f - Fx_RibbonRowWeight(actor, clock);
+    const f32 t = 1.0f - Fx_RibbonRowWeight(actor, segment);
     Blend *blend = ((Blend *)(morph->blends));
     s32 count = morph->count;
 
     while (--count != -1) {
-        Key *key = &((struct Key *)(morph->second))[blend->second];
-        Graphu64_ScaleVector(a, &((struct Key *)(morph->first))[blend->first], morph->firstFrame);
-        Graphu64_ScaleVector(b, key, morph->secondFrame);
+        CVector3 second = morph->second[blend->second].position;
+        CVector3 first = morph->first[blend->first].position;
+        Graphu64_ScaleVector(a, &first, morph->firstFrame);
+        Graphu64_ScaleVector(b, &second, morph->secondFrame);
         out->x = (s16) (a[0] + t * (b[0] - a[0]));
         out->y = (s16) (a[1] + t * (b[1] - a[1]));
         out->z = (s16) (a[2] + t * (b[2] - a[2]));
@@ -185,23 +187,24 @@ void Fx_BuildColoredRibbonVertices(ItemMenuRenderNode *actor, RibbonClockNode *c
 /**
  * Builds the vertex row of a textured ribbon between its two key frames.
  * @param actor Ribbon actor.
- * @param clock Clock node the row belongs to.
+ * @param segment Segment the row belongs to.
  * @param out Receives the row.
  * @param scale Texture offset of the row along the ribbon.
  * @param morph Key frame description of the ribbon.
  */
-static void Fx_BuildTexturedRibbonVertices(ItemMenuRenderNode *actor, RibbonClockNode *clock, Vtx *out, f32 scale, Morph *morph) {
+static void Fx_BuildTexturedRibbonVertices(ItemMenuRenderNode *actor, RibbonSegment *segment, Vtx *out, f32 scale, Morph *morph) {
     f32 a[3];
     f32 b[3];
-    const f32 t = 1.0f - Fx_RibbonRowWeight(actor, clock);
+    const f32 t = 1.0f - Fx_RibbonRowWeight(actor, segment);
     f32 fade = 0.0f;
     Blend *blend = ((Blend *)(morph->blends));
     s32 count = morph->count;
 
     while (--count != -1) {
-        Key *key = &((struct Key *)(morph->second))[blend->second];
-        Graphu64_ScaleVector(a, &((struct Key *)(morph->first))[blend->first], morph->firstFrame);
-        Graphu64_ScaleVector(b, key, morph->secondFrame);
+        CVector3 second = morph->second[blend->second].position;
+        CVector3 first = morph->first[blend->first].position;
+        Graphu64_ScaleVector(a, &first, morph->firstFrame);
+        Graphu64_ScaleVector(b, &second, morph->secondFrame);
         out->x = (s16) (a[0] + t * (b[0] - a[0]));
         out->y = (s16) (a[1] + t * (b[1] - a[1]));
         out->z = (s16) (a[2] + t * (b[2] - a[2]));
@@ -402,7 +405,7 @@ void Fx_UpdateRibbonMatrices(void *ribbon, void *camera) {
  * @param node Node that follows the source.
  * @param source Effect the node follows.
  */
-static void Fx_UpdateLinkedSource(Node44 *owner, ChildB4 *node, Shared_Particle *source) {
+static void Fx_UpdateLinkedSource(ItemMenuRenderNode *owner, RibbonSegment *node, Shared_Particle *source) {
     f32 matrix[16];
     f32 scale;
     Graphu64_ConvertMatrixToFloat(matrix, &source->mtx[g_lightingBufferIndex]);
@@ -412,11 +415,11 @@ static void Fx_UpdateLinkedSource(Node44 *owner, ChildB4 *node, Shared_Particle 
     }
     ScaleMatrixLocal(matrix, scale, scale, scale);
     Graphu64_ClampMatrixToFixedRange(matrix);
-    Graphu64_GetMatrixTranslation((char *)matrix, &node->pos.x);
+    Graphu64_GetMatrixTranslation((char *)matrix, &node->position);
     if (owner->flags & 4) {
-        Graphu64_GetMatrixScale(matrix, &node->rot.x);
+        Graphu64_GetMatrixScale(matrix, &node->scale);
     } else {
-        Graphu64_ConvertMatrixToFixed(matrix, node->mat[g_lightingBufferIndex].m);
+        Graphu64_ConvertMatrixToFixed(matrix, node->matrices[g_lightingBufferIndex]);
     }
 }
 
@@ -426,42 +429,42 @@ static void Fx_UpdateLinkedSource(Node44 *owner, ChildB4 *node, Shared_Particle 
  * @param owner Linked node chain.
  */
 void Fx_UpdateLinkedNodeTransforms(void *ownerChain) {
-    Node44 *owner = ownerChain;
-    ChildB4 *node;
-    ChildB4 *parent;
+    ItemMenuRenderNode *owner = ownerChain;
+    RibbonSegment *node;
+    RibbonSegment *parent;
     Shared_Particle *source;
     s32 changed = 0;
     CVector3 delta;
-    owner->totalLength = 0.0f;
-    for (node = (ChildB4 *)owner->segments; node != 0; node = node->next) {
+    owner->length = 0.0f;
+    for (node = owner->vertices; node != 0; node = node->next) {
         source = node->attachedEntity;
         if (source != 0) {
             if (source == (void *)-1) {
-                node->mat[g_lightingBufferIndex] = node->mat[g_lightingBufferIndex ^ 1];
+                memcpy(node->matrices[g_lightingBufferIndex], node->matrices[g_lightingBufferIndex ^ 1], sizeof node->matrices[0]);
                 node->attachedEntity = 0;
             } else {
                 Fx_UpdateLinkedSource(owner, node, source);
             }
             changed = 1;
-            node->remainingLifetime = ((DefC *)owner->definition)->segmentLifetime;
+            node->value = ((DefC *)owner->node)->segmentLifetime;
         }
-        parent = node->parent;
+        parent = node->prev;
         if (parent != 0) {
             f32 length;
-            Graphu64_SubtractVectors(&delta, &node->pos, &parent->pos);
+            Graphu64_SubtractVectors(&delta, &node->position, &parent->position);
             length = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
-            parent->length = length;
-            owner->totalLength += length;
+            parent->segmentLength = length;
+            owner->length += length;
         }
     }
     if (changed) {
-        owner->lifetime = ((DefC *)owner->definition)->initialLifetime;
+        owner->value = ((DefC *)owner->node)->initialLifetime;
     }
 }
 
 /**
  * Draws a textured ribbon: spaces the texture along the tail by length, picks the animation frame, sets the colours
- * (greyscale on a monochrome camera), then emits two vertex rows per clock node and the strip between them.
+ * (greyscale on a monochrome camera), then emits two vertex rows per segment and the strip between them.
  * @param pool Vertex arena the rows are allocated from.
  * @param actor Ribbon actor.
  * @param camera Camera the ribbon is drawn for.
@@ -472,7 +475,7 @@ void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gamepla
     struct Shared_AnimInfo *anim;
     void *model;
     struct CROMSwoosh_t *track;
-    RibbonClockNode *clock, *next, *node;
+    RibbonSegment *segment, *next, *node;
     Vtx *vertices;
     f32 offset;
     f32 period;
@@ -483,9 +486,9 @@ void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gamepla
     used = 0;
     if (track->kind == 2 && 0.0f < actor->length) {
         offset = 0.0f;
-        for (node = ((RibbonClockNode *)(actor->vertices)); node != 0; node = ((RibbonClockNode *)(node->prev))) {
-            node->offset = offset / actor->length;
-            offset += node->length;
+        for (node = actor->vertices; node != 0; node = node->next) {
+            node->phase = offset / actor->length;
+            offset += node->segmentLength;
         }
     }
     model = Textload_RequestTextureVariation(&actor->model, -1);
@@ -524,36 +527,36 @@ void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gamepla
     default:
         abort();
     }
-    clock = ((RibbonClockNode *)(actor->clock));
+    segment = actor->tail;
     count = track->count;
-    next = ((RibbonClockNode *)(clock->next));
+    next = segment->prev;
     frame = Fx_SelectAnimationFrame(actor, (AnimationFrameDefinition *)track, &info.count);
     Textload_BindEffectFrame(model, frame, 0xFFFF, 0xFFFF, 0);
-    R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)clock, R_INTERP_RIBBON, 1, (uint64_t)(uintptr_t)actor,
-                                    (uintptr_t)&clock->matrix[g_lightingBufferIndex],
-                                    &clock->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-    while (clock != 0 && next != 0 && 0.0f < clock->time && 0.0f < next->time && used + count * 2 < 32) {
+    R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)segment, R_INTERP_RIBBON, 1, (uint64_t)(uintptr_t)actor,
+                                    (uintptr_t)&segment->matrices[g_lightingBufferIndex],
+                                    &segment->matrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
+    while (segment != 0 && next != 0 && 0.0f < segment->value && 0.0f < next->value && used + count * 2 < 32) {
         f32 scale;
         vertices = ((Vtx *)(uintptr_t)(Fx_AllocateRibbonVertices(pool, count)));
         if (vertices == 0) break;
-        Fx_BuildTexturedRibbonVertices(actor, clock, vertices, clock->offset, &storage);
+        Fx_BuildTexturedRibbonVertices(actor, segment, vertices, segment->phase, &storage);
         const void *first = vertices;
         used += count;
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)next, R_INTERP_RIBBON, 1, (uint64_t)(uintptr_t)actor,
-                                        (uintptr_t)&next->matrix[g_lightingBufferIndex],
-                                        &next->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
+                                        (uintptr_t)&next->matrices[g_lightingBufferIndex],
+                                        &next->matrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
         vertices = ((Vtx *)(uintptr_t)(Fx_AllocateRibbonVertices(pool, count)));
         if (vertices == 0) break;
-        scale = next->offset;
-        while (clock->offset < scale) scale -= period;
+        scale = next->phase;
+        while (segment->phase < scale) scale -= period;
         Fx_BuildTexturedRibbonVertices(actor, next, vertices, scale, &storage);
         used += count;
-        Effect_SetOwner((uint64_t)(uintptr_t)clock);
-        Effect_Check(Effect_DrawRibbon(first, vertices, &clock->matrix[g_lightingBufferIndex],
-                                       &next->matrix[g_lightingBufferIndex], count,
+        Effect_SetOwner((uint64_t)(uintptr_t)segment);
+        Effect_Check(Effect_DrawRibbon(first, vertices, &segment->matrices[g_lightingBufferIndex],
+                                       &next->matrices[g_lightingBufferIndex], count,
                                        track->closed != 0));
-        clock = next;
-        next = ((RibbonClockNode *)(clock->next));
+        segment = next;
+        next = segment->prev;
     }
     Cache_UnlockResource(0, model);
 }

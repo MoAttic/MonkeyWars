@@ -90,10 +90,11 @@ typedef struct CollisionResult {
     void *pointHit;
     void *pointHitModel;
     CVector3 pointHitPosition;
-    s32 materialHit;
+    void *materialHit;
     CVector3 materialHitPosition;
+    s32 materialHitSpace; /* the frame an effect of this hit is placed in */
     s32 surfaceHitKind;
-    s32 spaceHit;
+    void *spaceHit;
     CVector3 spaceHitPosition;
     void *typedHit;
     CVector3 typedHitPosition;
@@ -174,12 +175,8 @@ extern const char g_pakFormatInt06[5];
 extern const char g_pakPakStateNoteName[16];
 extern struct CCollisionInfo2_t g_particleCollisionProbeResult;
 extern const char g_particleEffects[17];
-extern CVector3 g_particlePrimaryContactPosition;
-extern int g_particlePrimaryContactRoom;
-extern CVector3 g_particleSecondaryContactPosition;
 extern SpriteVertex g_particleSpriteVertices[4];
 extern const char g_particleSwooshes[18];
-extern CVector3 g_particleTertiaryContactPosition;
 extern struct CCollisionInfo2_t g_playerCollisionProbe;
 extern f32 g_playerDamageAndDistanceConstants;
 extern struct ActionState g_playerSpecialAnimationTable[];

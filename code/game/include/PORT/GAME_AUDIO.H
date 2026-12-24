@@ -66,6 +66,14 @@ void G_SoundStopAll(void);
 bool G_SoundPlaying(uint32_t cue);
 
 /**
+ * Tells whether one voice still plays the cue it was started with.
+ * @param voice Handle from G_SoundFlat or G_SoundAt, 0 never plays.
+ * @param cue Cue id.
+ * @return True while that voice is active and plays the cue.
+ */
+bool G_SoundVoicePlays(uint32_t voice, uint32_t cue);
+
+/**
  * Starts a music track once the one in force has faded out, or fades out to silence for track 0. The track in force plays
  * on. A song repeats when its own row says so: the short stingers play once.
  * @param track Music track id, 0 for silence.

@@ -4,6 +4,7 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/FIELD_VEC_B0.H"
+#include "COMMON/GAMEPLAY_REACTIONS.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
@@ -74,14 +75,12 @@ void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple input, s32 unused0) {
 }
 
 /* 80213ED4_7.CPP */
-void Barrel_FillDamagePacket(void *packet, void *damageSource, s32 damage, f32 radius, s32 damageFlags, void *shield) {
-    u32 radiusBits;
-    __builtin_memcpy(&radiusBits, &radius, sizeof(radiusBits));
-    (((struct DamagePacketWords *) ((s8 *) packet))->source) = damageSource;
-    (((struct DamagePacketWords *) ((s8 *) packet))->damage) = damage;
-    (((struct DamagePacketWords *) ((s8 *) packet))->radiusBits) = (s32)radiusBits;
-    (((struct DamagePacketWords *) ((s8 *) packet))->damageFlags) = damageFlags;
-    (((struct DamagePacketWords *) ((s8 *) packet))->shield) = shield;
+void Barrel_FillDamagePacket(CDamageInfo *packet, void *damageSource, s32 damage, f32 radius, s32 damageFlags, void *shield) {
+    packet->target = damageSource;
+    packet->m_Hits = damage;
+    packet->m_Radius = radius;
+    packet->flags = damageFlags;
+    packet->m_pNode = shield;
 }
 
 /* 80213ED4_8.CPP */

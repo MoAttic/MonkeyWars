@@ -901,10 +901,10 @@ void Playerai_StopInactivePlayerSounds(char *game) {
 #line 889
     while (actor != 0) {
         if (Cinema_IsSequenceInWindow() != 0 || actor->runType == 0) {
-            G_SoundStop((uint32_t)(uintptr_t)(actor->firstHandle));
+            G_SoundStop(actor->firstHandle);
 #line 895
             actor->firstHandle = 0;
-            G_SoundStop((uint32_t)(uintptr_t)(actor->startupSoundNode));
+            G_SoundStop(actor->startupSoundNode);
 #line 898
             actor->startupSoundNode = 0;
         } else if (g_gameSession.clockPaused == 0) {

@@ -187,7 +187,6 @@ extern f32 Gobjinst_GetRootMeanSquareScale(void *);
 extern s32 Gobjinst_FindNearestBoneBounds(void *, CVector3, struct Shield *);
 extern f32 Graphu64_GetPointDistance(CVector3 *, CVector3 *);
 extern f32 Events_GetActorSizeScale(u8 *);
-extern void Barrel_FillDamagePacket(CDamageInfo *, void *, s32, f32, s32, void *);
 extern s32 Player_GetMaxHealth(void *);
 extern void Barrel_RunDamageHook(void *, struct Dest *, CDamageInfo *);
 extern s32 Particle_HasKindOneEntry(LevelActor *);

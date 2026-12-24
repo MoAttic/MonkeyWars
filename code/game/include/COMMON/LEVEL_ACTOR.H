@@ -60,7 +60,7 @@ struct Dest {
     s8 secondaryLevel;
     s32 actionReady;
     CVector3 muzzle;
-    void *sound;
+    u32 sound; /* voice handle of the loop playing now, 0 for none */
     u8 pending;
     s16 channel;
     ActorStateCallback *enter;

@@ -30,6 +30,7 @@
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/INTEGERSTATE244.H"
+#include "COMMON/GAMEPLAY_REACTIONS.H"
 #include "DATA/WEAPON_CALLBACKS/PLAYERAI_INITIALIZEPLAYERHEALTH.H"
 
 /* The callee takes the position as a CVector3, in XMM registers. The Triple holds the same three words. */
@@ -37,13 +38,9 @@ extern void Gsky_StartEmitter(char *, f32, f32, f32, f32, s32, CVector3);
 #define Gsky_StartEmitter(obj, ax, ay, az, scale, value, pos) \
     Gsky_StartEmitter(obj, ax, ay, az, scale, value, *(CVector3 *)&(pos))
 #line 36
-extern void Barrel_FillDamagePacket(Slot *, SharedPlayer *, s32, f32, s32, void *);
-extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
-                                       struct Dest *behavior,
-                                       struct CDamageInfo_t *damageInfo);
 
 void Playerai_UpdateHazardDamage(SharedPlayer *player, struct LevelActor *unusedBodyActor) {
-    Slot hit;
+    CDamageInfo hit;
     GameplayCamera *view;
     SharedPlayer *owner;
     f32 alpha;

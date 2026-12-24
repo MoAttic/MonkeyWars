@@ -120,6 +120,18 @@ bool G_SoundPlaying(uint32_t cue) {
     return false;
 }
 
+bool G_SoundVoicePlays(uint32_t voice, uint32_t cue) {
+    if (voice == 0) {
+        return false;
+    }
+    for (int i = 0; i < VOICE_SLOTS; ++i) {
+        if (s_slots[i].voice == voice) {
+            return s_slots[i].cue == cue && S_EventState(voice);
+        }
+    }
+    return false;
+}
+
 void G_MusicPlay(uint32_t track) {
     s_music = track;
     if (track == 0) {

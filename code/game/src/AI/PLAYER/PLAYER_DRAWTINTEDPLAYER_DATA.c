@@ -15,11 +15,9 @@ void Playerai_UpdateReactionReserve(void *player) {
 }
 
 #include "COMMON/GAMEPLAY_REACTIONS.H"
-#include "RENDER/SHARED_REACTIONINTERACTION.H"
-extern void Barrel_FillDamagePacket(Shared_ReactionInteraction *, void *, s32, f32, s32, void *);
 
 void Playerai_AddReactionReserve(SharedPlayer *actor, f32 amount, void *source) {
-    Shared_ReactionInteraction packet;
+    CDamageInfo packet;
     f32 value;
     f32 limited;
     value = actor->reserve + amount;

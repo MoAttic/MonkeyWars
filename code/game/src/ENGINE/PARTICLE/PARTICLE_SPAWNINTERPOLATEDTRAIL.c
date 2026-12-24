@@ -84,25 +84,23 @@ void Particle_SpawnInterpolatedTrail(Shared_Particle *actor) {
 }
 
 
+/* Keeps one looping sound on a particle: the voice goes on while it still plays the sound asked for, and a voice that
+ * ended or plays another sound is stopped and started again. */
 void Particle_PlayAttachedSound(void *soundParticle, s32 soundId) {
     Shared_Particle *p = soundParticle;
-    void *node;
 
-    node = p->sound;
-    if (node != 0) {
-        if (((CacheResourceNode *)node)->flags == soundId && ((CacheResourceNode *)node)->references != -1) {
-            return;
-        }
-        Particle_StopSound(soundParticle);
+    if (G_SoundVoicePlays(p->sound, soundId)) {
+        return;
     }
-    p->sound = (void *)(uintptr_t)G_SoundAt(soundId, p->inst.pos, -1);
+    Particle_StopSound(p);
+    p->sound = G_SoundAt(soundId, p->inst.pos, -1);
 }
 
 void Particle_StopSound(void *a) {
     Shared_Particle *p = a;
-    if (((uintptr_t)(p->sound)) != 0) {
-        G_SoundStop((uint32_t)(uintptr_t)(p->sound));
-        p->sound = NULL;
+    if (p->sound != 0) {
+        G_SoundStop(p->sound);
+        p->sound = 0;
     }
 }
 

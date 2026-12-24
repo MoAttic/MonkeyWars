@@ -660,13 +660,9 @@ void Player_UpdateHealthRegeneration(SharedPlayer *p) {
 
 extern void Portal_UpdateActorCurrentNode(void *, void *);
 extern void Actor_ApplySupportingPlatformMotion(void *, void *);
-extern void Barrel_FillDamagePacket(void *, void *, s32, f32, s32, void *);
 extern void TeamSelect_UpdateDraftPanel(void *, void *, int);
 extern void Cteamselect_UpdateTeamWheel(void *, void *, void *);
 extern void Playerai_EmptyWeaponEffectHook(void *, void *);
-extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
-                                       struct Dest *behavior,
-                                       struct CDamageInfo_t *damageInfo);
 extern void Player_UpdatePlayerEffectLights(void *);
 extern void Player_UpdateMovementSpeedFactor(void *actorView, void *bodyActor, PlayerGroundContactView *ground);
 extern void Playerai_UpdateReactionReserve(void *);
@@ -998,8 +994,8 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
       if ((material->flags & 0x4000) && (((SharedPlayer *)player)->health > 0))
       {
         Player_SetPlayerState(player, player, 32);
-        Barrel_FillDamagePacket(scratch.damage, 0, 0x3E700, 25.599998f, 128, 0);
-        Playerai_ApplyDamagePacket(player, &player->actor.behavior.flags, scratch.damage);
+        Barrel_FillDamagePacket(&scratch.damage, 0, 0x3E700, 25.599998f, 128, 0);
+        Playerai_ApplyDamagePacket(player, &player->actor.behavior.flags, &scratch.damage);
       }
       if (material->flags & 0x80000)
       {
@@ -1008,8 +1004,8 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
         {
           if (((SharedPlayer *)player)->health > 0)
           {
-            Barrel_FillDamagePacket(scratch.damage, 0, material->sound << 8, 25.599998f, 128, 0);
-            Playerai_ApplyDamagePacket(player, &player->actor.behavior.flags, scratch.damage);
+            Barrel_FillDamagePacket(&scratch.damage, 0, material->sound << 8, 25.599998f, 128, 0);
+            Playerai_ApplyDamagePacket(player, &player->actor.behavior.flags, &scratch.damage);
           }
           player->effectCountdown = material->timer;
         }

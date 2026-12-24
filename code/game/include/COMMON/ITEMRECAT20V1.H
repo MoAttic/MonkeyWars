@@ -718,9 +718,6 @@ struct __OSContRequesFormat {
 
 
 
-struct Slot;
-typedef struct Slot Slot;
-
 struct BoneRotationIndexPair;
 struct BoneRotationIndexPair {
     s16 translation;
@@ -957,15 +954,6 @@ typedef struct ActorDefinitionFlagsView ActorDefinitionFlagsView;
 struct ActorInstanceHeader;
 typedef struct ActorInstanceHeader ActorInstanceHeader;
 
-struct DamagePacketWords;
-struct DamagePacketWords {
-    void *source;
-    s32 damage;
-    s32 radiusBits;
-    s32 damageFlags;
-    void *shield;
-};
-
 struct UnitVtx;
 struct UnitVtx {
     s16 x;
@@ -1041,12 +1029,6 @@ struct SmpControlItemView {
     u16 kind;
     u8 alpha;
 };
-
-struct Slot;
-struct Slot {
-    char data[24];
-};
-
 
 typedef void ( *VoidCallback)(void);
 
@@ -1266,9 +1248,6 @@ struct ALEventListItem {
     s32 delta;
     ALEvent evt;
 };
-
-struct DamagePacketWords;
-typedef struct DamagePacketWords DamagePacketWords;
 
 
 

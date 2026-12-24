@@ -49,29 +49,16 @@ void Particle_SteerSoundTrackingParticle(void *particle) {
     f32 acceleratedVelocityX;
     f32 amount;
 
-    s32 unusedValue;s32 id;
+    s32 unusedValue;
     CVector3 *unusedPointer1;
     LevelActor *target;
     CVector3 *steeredDirection;
-    SteeringSound *sound;
     SteeringSettings *motion;
 
     if (steeringParticle->flags & 0x10000) {
-        if (((uintptr_t)(steeringParticle->sound))!= 0) {
-            G_SoundStop((uint32_t)(uintptr_t)(((void *)(steeringParticle->sound))));
-            ((steeringParticle->sound) = (void *)(0));
-        }
+        Particle_StopSound(steeringParticle);
     } else {
-        id=1840;sound = ((SteeringSound *)(steeringParticle->sound));
-        if (sound != 0) {
-            if ((sound->id != id) || (sound->handle == -1)) {
-                Particle_StopSound(steeringParticle);
-                goto block_7;
-            }
-        } else {
-block_7:
-            ((steeringParticle->sound) = ((void *)(uintptr_t)G_SoundAt(1840, steeringParticle->inst.pos, -1)));
-        }
+        Particle_PlayAttachedSound(steeringParticle, 1840);
         target = ((LevelActor *)(steeringParticle->target));
         if ((target != 0) && (steeringParticle->time > g_particleAttractionDelay)) {
             direction = &steeringParticle->direction;
@@ -176,25 +163,13 @@ void Particle_SteerHoming(void *particle) {
     f32 accel;
     f32 limit;
     f32 speed2;
-    s32 id;
     CVector3 *velocity;
-    SteeringSound *sound;
     SteeringSettings *motion;
     q78 = Graphu64_BuildDirectionQuaternion(&homing->direction);
     speed = sqrtf(homing->inst.velocity.x * homing->inst.velocity.x + homing->inst.velocity.y * homing->inst.velocity.y +
                              homing->inst.velocity.z * homing->inst.velocity.z);
     owner = ((LevelActor *)(homing->owner))->behavior.animation;
-    id = 2220;
-    sound = ((SteeringSound *)(homing->sound));
-    if (sound != 0) {
-        if ((sound->id != id) || (sound->handle == -1)) {
-            Particle_StopSound(homing);
-            goto create_sound;
-        }
-    } else {
-create_sound:
-        ((homing->sound) = ((void *)(uintptr_t)G_SoundAt(2220, homing->inst.pos, -1)));
-    }
+    Particle_PlayAttachedSound(homing, 2220);
     if (homing->target != 0) {
         if (homing->time >= g_homingParticleSteeringStartTime) {
             homing->target = NULL;

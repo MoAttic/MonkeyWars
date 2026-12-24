@@ -156,8 +156,8 @@ struct SharedPlayer {
     void *rumbleEffect; /* the rumble effect of the player, cleared when the weapon changes */
     s32 locked;
     s32 frozen;
-    void *firstHandle;
-    void *startupSoundNode;
+    u32 firstHandle; /* voice handle of the primary attached sound, 0 for none */
+    u32 startupSoundNode; /* voice handle of the secondary attached sound, 0 for none */
     f32 soundTime;
     s32 squadFrame;
     s32 countFrame;

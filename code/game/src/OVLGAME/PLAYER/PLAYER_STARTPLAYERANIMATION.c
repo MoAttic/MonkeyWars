@@ -17,9 +17,9 @@
 
 
 void Player_ReleaseObjectHandles(SharedPlayer *player) {
-    G_SoundStop((uint32_t)(uintptr_t)(((void *)(player->firstHandle))));
+    G_SoundStop(player->firstHandle);
     player->firstHandle = 0;
-    G_SoundStop((uint32_t)(uintptr_t)(((void *)(player->startupSoundNode))));
+    G_SoundStop(player->startupSoundNode);
 #line 22
     player->startupSoundNode = 0;
 }

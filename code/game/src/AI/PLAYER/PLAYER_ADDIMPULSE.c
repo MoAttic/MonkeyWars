@@ -1,3 +1,4 @@
+#include "COMMON/GAMEPLAY_REACTIONS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/INTEGERSTATE1250.H"
@@ -8,10 +9,6 @@
 
 /* Decreases a float field at offset 0x12C0 by the given amount, clamps it from below at a floor, and when it reaches the floor builds and dispatches an event. Adapted from Playerai_AddReactionReserve, with the add, the clamp direction, the constant, the third argument (a field plus 0x1900), and a duplicated clamp assignment (which keeps the constant reloaded rather than held in a register) changed. */
 
-extern void Barrel_FillDamagePacket(void *packet, void *damageSource, s32 damage, f32 radius, s32 damageFlags, void *shield);
-extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
-                                       struct Dest *behavior,
-                                       struct CDamageInfo_t *damageInfo);
 
 
 
@@ -19,7 +16,7 @@ extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
 
 
 void Player_DrainReserveAndDamage(void *actor, f32 amount, void *damageSource) {
-    Slot damage;
+    CDamageInfo damage;
     f32 reserveValue;
     f32 clampedReserve;
 

@@ -44,6 +44,9 @@ _Static_assert(sizeof(struct Shared_ReactionFlags) == 88, "reaction flags record
 
 extern f32 gReactionReserveMaximum;
 struct SharedPlayer;
+/* Fills a damage packet. The packet holds two pointers, so its storage is always a whole CDamageInfo. */
+extern void Barrel_FillDamagePacket(CDamageInfo *packet, void *damageSource, s32 damage, f32 radius,
+                                    s32 damageFlags, void *shield);
 extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
                                        struct Dest *behavior,
                                        struct CDamageInfo_t *damageInfo);

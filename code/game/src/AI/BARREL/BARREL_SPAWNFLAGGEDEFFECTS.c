@@ -125,7 +125,7 @@ void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth) {
 
     /* The sound field holds the voice handle of the loop playing now, which a new loop replaces. */
     fallback = -1;
-    G_SoundStop((uint32_t)(uintptr_t)(((Dest *)stateController)->sound));
+    G_SoundStop(((Dest *)stateController)->sound);
 
     kind = *(u8 *)actor;
     if (kind != 0) {
@@ -139,7 +139,7 @@ void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth) {
 #line 148
     }
 
-    ((((Dest *)stateController)->sound) = ((void *)(uintptr_t)G_SoundAt(sixth, *(&((LevelActor *)actor)->position0), fallback)));
+    ((Dest *)stateController)->sound = G_SoundAt(sixth, ((LevelActor *)actor)->position0, fallback);
 #line 153
 }
 
@@ -159,15 +159,15 @@ void Barrel_StopActorLoopingSound(void *actor, void *soundState) {
         break;
     }
 
-    if (((uintptr_t)(((Dest *)soundState)->sound))!= 0) {
+    if (((Dest *)soundState)->sound != 0) {
 #line 171
         G_SoundStopOwner(owner);
 #line 172
-        if (((uintptr_t)(((Dest *)soundState)->sound))!= 0) {
+        if (((Dest *)soundState)->sound != 0) {
 #line 173
-            G_SoundStop((uint32_t)(uintptr_t)(((Dest *)soundState)->sound));
+            G_SoundStop(((Dest *)soundState)->sound);
 #line 174
-            ((((Dest *)soundState)->sound) = (void *)(0));
+            ((Dest *)soundState)->sound = 0;
 #line 175
         }
     }

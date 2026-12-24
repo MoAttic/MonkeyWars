@@ -8,6 +8,7 @@
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/OBJRECV5.H"
 #include "COMMON/GAMEPLAY_REACTION_RULES.H"
+#include "COMMON/GAMEPLAY_REACTIONS.H"
 #include "abi.h"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -96,13 +97,8 @@ void Player_DrawTintedPlayer(LevelActor *actor, void *animationContext, Lookup *
     }
 }
 
-extern void Barrel_FillDamagePacket(void *packet, void *damageSource, s32 damage, f32 radius, s32 damageFlags, void *shield);
-extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
-                                       struct Dest *behavior,
-                                       struct CDamageInfo_t *damageInfo);
-
 void Playerai_UpdateDamageTimers(void *actor) {
-    Slot damage;
+    CDamageInfo damage;
     f32 scaledTotalDamage;
     f32 damageProgressValue;
     f32 damageUnitScale;
@@ -144,9 +140,9 @@ void Playerai_UpdateDamageTimers(void *actor) {
                     frameDamage = g_playerDamageTimerFrameDefault.value;
                 }
             }
-            Barrel_FillDamagePacket((void *)&damage, damageEffect->m_pDamageSource,
+            Barrel_FillDamagePacket(&damage, damageEffect->m_pDamageSource,
                           (s32)frameDamage, 25.599998f, 0x100080, 0);
-            Playerai_ApplyDamagePacket(actor, &((SharedPlayer *)(actor))->actor.behavior, (void *)&damage);
+            Playerai_ApplyDamagePacket(actor, &((SharedPlayer *)(actor))->actor.behavior, &damage);
         }
     }
 }

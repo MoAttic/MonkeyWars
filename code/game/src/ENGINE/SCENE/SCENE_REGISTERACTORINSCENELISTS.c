@@ -467,7 +467,6 @@ void Scene_ClearActorLinksById(void *scene, s32 linkId) {
 #line 437
 }
 
-extern void Barrel_FillDamagePacket(CDamageInfo *event, void *target, s32 damage, f32 radius, s32 flags, void *shield);
 extern void Barrel_RunDamageHook(LevelActor *actor, s32 *behavior, CDamageInfo *event);
 void Scene_ApplyDamageToTypeOneActors(Shared_World *world, s32 damage, s32 flags) {
     CDamageInfo event;

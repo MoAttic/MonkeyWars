@@ -210,7 +210,7 @@ struct Shared_Particle {
     void *next; /* next particle in that list */
     void *drawLast; /* previous particle in the draw list */
     void *groupNext; /* next particle in the draw list */
-    void *sound; /* attached looping sound handle */
+    u32 sound; /* voice handle of the attached looping sound, 0 for none */
     f32 speed; /* the speed a scaled side yaw weapon effect starts with */
     struct LevelActor *lastHit; /* the last actor a contact projectile struck */
 };
@@ -263,7 +263,6 @@ enum ParticleAlignment {
 
 
 
-typedef struct SteeringSound {u32 header[2];s32 handle,id;} SteeringSound;
 typedef struct SteeringSettings {u8 pad0[0x10];u16 acceleration,speed;} SteeringSettings;
 typedef struct CVector3_t AccelSteeringVec;
 typedef struct { char pad[16]; u16 accel, limit; } AccelSteeringParams;

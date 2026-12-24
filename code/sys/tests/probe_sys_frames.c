@@ -10,6 +10,55 @@
 #include <stdlib.h>
 #include <string.h>
 
+/** What one draw of every pipeline state took. */
+typedef struct Round {
+    uint64_t total, worst; /* nanoseconds */
+    unsigned drawn;
+} Round;
+
+/**
+ * Draws one frame in each pipeline state.
+ * @param mesh The quad every frame draws.
+ * @param round Receives the times.
+ * @return True when every frame was drawn.
+ */
+static bool draw_states(const R_Mesh *mesh, Round *round) {
+    static const float black[] = {0, 0, 0, 1};
+    bool ok = true;
+    *round = (Round){0};
+    for (unsigned index = 0; ok && index < SYS_PIPELINE_STATES; ++index) {
+        SysPipelineState wanted;
+        (void)sys_pipeline_state(index, &wanted);
+        R_DrawState state = R_DrawStateFromMaterial(&mesh->materials[0]);
+        state.depth_test = wanted.depth_test;
+        state.depth_write = wanted.depth_write;
+        state.cull_mode = wanted.cull;
+        state.blend_mode = wanted.blend;
+        R_CommandList commands;
+        R_Begin(&commands, black);
+        R_Pass pass;
+        R_PassInit(&pass);
+        pass.clear_flags = R_CLEAR_ALL;
+        memcpy(pass.clear_color, black, sizeof black);
+        pass.mesh = *mesh;
+        pass.has_mesh = true;
+        pass.draw_states = &state;
+        pass.draw_state_count = 1;
+        ok = R_SubmitPass(&commands, &pass);
+        if (ok) {
+            const uint64_t start = Sys_Nanoseconds();
+            ok = Sys_Render(&commands);
+            const uint64_t took = Sys_Nanoseconds() - start;
+            round->total += took;
+            ++round->drawn;
+            if (took > round->worst)
+                round->worst = took;
+        }
+        R_Free(&commands);
+    }
+    return ok;
+}
+
 int main(void) {
     const Sys_Config config = {.application_id = "probe-sys-frames", .window_title = "probe", .width = 1920, .height = 1080};
     uint64_t t0 = Sys_Nanoseconds();
@@ -73,58 +122,34 @@ int main(void) {
         pass.mesh = mesh;
         pass.has_mesh = true;
         ok = R_SubmitPass(&commands, &pass) && Sys_Render(&commands);
+        R_Free(&commands);
         printf("probe: frame %u render %llu ms\n", frame, (unsigned long long)((Sys_Nanoseconds() - t0) / 1000000u));
         fflush(stdout);
     }
     /* The first draw of each pipeline state: a software device may build the state's shader when it first runs it. */
-    uint64_t worst = 0, total = 0;
-    unsigned drawn = 0;
-    for (unsigned index = 0; ok && index < SYS_PIPELINE_STATES; ++index) {
-        {
-                SysPipelineState wanted;
-                (void)sys_pipeline_state(index, &wanted);
-                R_DrawState state = R_DrawStateFromMaterial(&materials[0]);
-                state.depth_test = wanted.depth_test;
-                state.depth_write = wanted.depth_write;
-                state.cull_mode = wanted.cull;
-                state.blend_mode = wanted.blend;
-                R_CommandList commands;
-                const float black[] = {0, 0, 0, 1};
-                R_Begin(&commands, black);
-                R_Pass pass;
-                R_PassInit(&pass);
-                pass.clear_flags = R_CLEAR_ALL;
-                memcpy(pass.clear_color, black, sizeof black);
-                pass.mesh = mesh;
-                pass.has_mesh = true;
-                pass.draw_states = &state;
-                pass.draw_state_count = 1;
-                ok = R_SubmitPass(&commands, &pass);
-                if (ok) {
-                    t0 = Sys_Nanoseconds();
-                    ok = Sys_Render(&commands);
-                    const uint64_t took = Sys_Nanoseconds() - t0;
-                    total += took;
-                    ++drawn;
-                    if (took > worst)
-                        worst = took;
-                }
+    Round first = {0}, second = {0};
+    ok = ok && draw_states(&mesh, &first);
+    printf("probe: %u states drawn, total %llu ms, worst %llu ms\n", first.drawn,
+           (unsigned long long)(first.total / 1000000u), (unsigned long long)(first.worst / 1000000u));
+    /* Init drew every state once, so the first draw of a state here is a cached one. Scale the software Vulkan bound
+     * with the state count (63 states was 0.5 s prepared vs 9.4 s unprepared; 84+ states scales linearly). A loaded host
+     * passes that bound with prepared states too. The same draws once more tell the two apart: they cost what the first
+     * ones did, where a state that had to be built cost about 19 times as much. */
+    enum { UNPREPARED_FACTOR = 4 };
+    const uint64_t limit_ms = (uint64_t)first.drawn * 60u > 3000u ? (uint64_t)first.drawn * 60u : 3000u;
+    if (ok && first.total > limit_ms * 1000000u) {
+        ok = draw_states(&mesh, &second);
+        printf("probe: a slow host, the same states again total %llu ms\n", (unsigned long long)(second.total / 1000000u));
+        if (first.total > second.total * UNPREPARED_FACTOR) {
+            printf("probe: FAIL, the first draws of %u states took %llu ms: the pipelines were not prepared at init\n",
+                   first.drawn, (unsigned long long)(first.total / 1000000u));
+            ok = false;
         }
     }
-    printf("probe: %u states drawn, total %llu ms, worst %llu ms\n", drawn, (unsigned long long)(total / 1000000u),
-           (unsigned long long)(worst / 1000000u));
     t0 = Sys_Nanoseconds();
     const bool warmed = Sys_PrewarmPipelines();
     printf("probe: prewarm %s %llu ms\n", warmed ? "ok" : "failed", (unsigned long long)((Sys_Nanoseconds() - t0) / 1000000u));
     t0 = Sys_Nanoseconds();
     Sys_Shutdown();
-    /* Init drew every state once, so the first draw of a state here is a cached one. Scale the software Vulkan bound
-     * with the state count (63 states was 0.5 s prepared vs 9.4 s unprepared; 84+ states scales linearly). */
-    const uint64_t limit_ms = (uint64_t)drawn * 60u > 3000u ? (uint64_t)drawn * 60u : 3000u;
-    if (ok && total > limit_ms * 1000000u) {
-        printf("probe: FAIL, the first draws of %u states took %llu ms: the pipelines were not prepared at init\n", drawn,
-               (unsigned long long)(total / 1000000u));
-        ok = false;
-    }
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

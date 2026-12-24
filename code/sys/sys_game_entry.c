@@ -1620,10 +1620,11 @@ static bool capture_start(bool threaded, char *error, size_t capacity) {
 /**
  * Gives each picture to the scenario runner and the still capture.
  *
- * @param interpolated 1 when no simulation tick ran for the picture.
+ * @param interpolated 1 when no simulation tick ran for the picture. Neither reads it.
  */
 static void frame_picture(int interpolated) {
-    RageRunner_Picture(interpolated);
+    (void)interpolated;
+    RageRunner_Picture();
     CL_CapturePicture();
 }
 

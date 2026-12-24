@@ -150,27 +150,6 @@ int runner_floor_met(const RunnerFloor *floor, const RunnerStats *stats)
     return stats->frames > 0 && stats->min_fps >= floor->min_fps && stats->p1_fps >= floor->p1_fps;
 }
 
-int runner_frozen_note(RunnerFrozen *frozen, uint64_t game_frame, int paused, uint64_t hash)
-{
-    if (!paused) {
-        frozen->have = 0;
-        return 0;
-    }
-    ++frozen->presents;
-    int flicker = 0;
-    if (frozen->have && frozen->game_frame == game_frame) {
-        ++frozen->compared;
-        if (frozen->hash != hash) {
-            ++frozen->flickers;
-            flicker = 1;
-        }
-    }
-    frozen->have = 1;
-    frozen->game_frame = game_frame;
-    frozen->hash = hash;
-    return flicker;
-}
-
 void runner_json_string(FILE *f, const char *text)
 {
     fputc('"', f);

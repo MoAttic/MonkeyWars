@@ -30,7 +30,7 @@
 #include <sys/resource.h>
 #endif
 
-enum { FRAME_CAPACITY = 1u << 18, FLOORS_MAX = 64, ARGS_EXTRA = 24, STEPS_MAX = 256, PIXEL_W = 284, PIXEL_H = 222 };
+enum { FRAME_CAPACITY = 1u << 18, FLOORS_MAX = 64, ARGS_EXTRA = 24, STEPS_MAX = 256 };
 
 static struct {
     const RunnerScenario *scenario;
@@ -55,17 +55,7 @@ static struct {
     int window_began, window_ended;
     unsigned long long frames_begin, frames_end;
     double cpu_begin, cpu_end; /* process CPU time (ms) at both ends of the measured window */
-    /* --runner-frame-hashes FILE: one line per game frame, the hash of the game's own picture, so two builds of the
-     * same scenario can be compared picture for picture. */
-    FILE *hash_file;
-    unsigned long long hash_frames;
-    /* --runner-present-hashes FILE: one line per picture the window shows: its number, whether it was interpolated, the
-     * game frame it shows, whether the pause menu was up and the hash of its pixels. The pictures of one game frame under
-     * the pause are checked against each other (runner_frozen_note) and the report counts the ones that differ. */
-    FILE *present_file;
-    unsigned long long present_count, game_frames;
-    RunnerFrozen frozen;
-    atomic_int owner; /* the screen the game showed at the last pad poll */
+    unsigned long long game_frames; /* the frames that ran the simulation */
     /* crossing threads */
     atomic_int measuring, ended, reported, status;
     /* window thread */
@@ -271,16 +261,6 @@ int RageRunner_Boot(int *argc, char ***argv)
         const char *value = i + 1 < n ? in[i + 1] : NULL;
         if (!strcmp(in[i], "--runner") && value) scenario = in[++i];
         else if (!strcmp(in[i], "--runner-report") && value) run.report_path = in[++i];
-        else if (!strcmp(in[i], "--runner-frame-hashes") && value) {
-            run.hash_file = fopen(in[++i], "w");
-            if (run.hash_file) setvbuf(run.hash_file, NULL, _IOLBF, 0);
-            else fprintf(stderr, "runner: cannot write %s\n", in[i]);
-        }
-        else if (!strcmp(in[i], "--runner-present-hashes") && value) {
-            run.present_file = fopen(in[++i], "w");
-            if (run.present_file) setvbuf(run.present_file, NULL, _IOLBF, 0);
-            else fprintf(stderr, "runner: cannot write %s\n", in[i]);
-        }
         else if (!strcmp(in[i], "--runner-floors") && value) run.floors_path = in[++i];
         else if (!strcmp(in[i], "--runner-speed") && value) run.speed = atoi(in[++i]);
         else if (!strcmp(in[i], "--runner-steps") && value) steps_text = in[++i];
@@ -468,7 +448,6 @@ void RageRunner_Poll(void)
          * level. The HUD layer holds the title backdrop between matches, so it cannot say. */
         const int notice = UI_ScreenTop(UI_LAYER_NOTICE);
         view.owner = notice >= 0 ? notice : UI_ScreenTop(UI_LAYER_MENU);
-        atomic_store(&run.owner, view.owner);
         view.match = Runner_MatchInPlay() != 0;
         if (view.match) print_match_rng();
         view.level = Runner_LevelInPlay();
@@ -726,10 +705,6 @@ static void write_report(void)
     fprintf(f, ",\n \"cpu\": {\"ms\": %.1f, \"ms_per_picture\": %.2f, \"ms_per_game_frame\": %.2f, "
                "\"game_frames\": %llu}",
             cpu_ms, cpu_ms / pictures, game_frames ? cpu_ms / (double)game_frames : 0.0, game_frames);
-    if (run.present_file)
-        fprintf(f, ",\n \"pause_flicker\": {\"presents\": %llu, \"compared\": %llu, \"flickers\": %llu, \"pictures\": %llu}",
-                (unsigned long long)run.frozen.presents, (unsigned long long)run.frozen.compared,
-                (unsigned long long)run.frozen.flickers, run.present_count);
     if (floor) fprintf(f, ",\n \"floor\": {\"min_fps\": %.2f, \"p1_fps\": %.2f}", floor->min_fps, floor->p1_fps);
     fprintf(f, ",\n \"requested\": ");
     print_match(f, &run.scenario->match);
@@ -765,30 +740,6 @@ static void write_report(void)
     if (fclose(f)) atomic_store(&run.status, 1);
 }
 
-static RunnerFrameHost frame_host;
-
-/**
- * Binds the frame owner's picture reader.
- * @param host The reader table, copied. nullptr removes it.
- */
-void RageRunner_BindFrame(const RunnerFrameHost *host)
-{
-    frame_host = host ? *host : (RunnerFrameHost){0};
-}
-
-/**
- * Reads the presented picture through the bound frame owner.
- * @param width Width of the scaled picture.
- * @param height Height of the scaled picture.
- * @param quiet Nonzero to suppress the log line of a missing picture.
- * @param shown Nonzero for the window's picture.
- * @return The picture (caller frees), or nullptr when none was rendered or no frame owner is bound.
- */
-static uint32_t *read_presented(uint32_t width, uint32_t height, int quiet, int shown)
-{
-    return frame_host.read_presented ? frame_host.read_presented(width, height, quiet, shown) : nullptr;
-}
-
 /**
  * Gives the speed of the run.
  * @return The simulation speed multiplier, 1 when no scenario runs.
@@ -816,28 +767,9 @@ void RageRunner_LiveOpen(void)
     run.start_ns = SDL_GetTicksNS();
 }
 
-/* The picture the window just showed, hashed (FNV-1a over the pixels read at the size of the pixel check), and checked
- * against the one before it when the pause menu is up. */
-static void note_presented_picture(int interpolated)
-{
-    uint32_t *picture = read_presented(PIXEL_W, PIXEL_H, 1, 1);
-    if (!picture) return;
-    unsigned long long hash = 1469598103934665603ull;
-    for (int i = 0; i < PIXEL_W * PIXEL_H; ++i) {
-        hash ^= picture[i];
-        hash *= 1099511628211ull;
-    }
-    free(picture);
-    const int paused = atomic_load(&run.owner) == RUNNER_OWNER_PAUSE_ROOT;
-    const int flicker = runner_frozen_note(&run.frozen, run.game_frames, paused, hash);
-    fprintf(run.present_file, "%llu %d %llu %d %016llx%s\n", run.present_count++, interpolated, run.game_frames, paused, hash,
-            flicker ? " flicker" : "");
-}
-
-void RageRunner_Picture(int interpolated)
+void RageRunner_Picture(void)
 {
     if (!run.scenario) return;
-    if (run.present_file) note_presented_picture(interpolated);
     const uint64_t now = SDL_GetTicksNS();
     /* The renderer's own diagnostics of the picture, summed over the measured window. The renderer times no GPU
      * pass the runner can read, so the GPU series stays zero. */
@@ -877,24 +809,9 @@ void RageRunner_LiveClose(void)
     }
 }
 
-/* The game's own picture of the frame, hashed (FNV-1a over the pixels read at PIXEL_W x PIXEL_H). */
-static void hash_game_picture(void)
-{
-    uint32_t *picture = read_presented(PIXEL_W, PIXEL_H, 1, 0);
-    if (!picture) return;
-    unsigned long long hash = 1469598103934665603ull;
-    for (int i = 0; i < PIXEL_W * PIXEL_H; ++i) {
-        hash ^= picture[i];
-        hash *= 1099511628211ull;
-    }
-    fprintf(run.hash_file, "%llu %016llx\n", run.hash_frames++, hash);
-    free(picture);
-}
-
 void RageRunner_UnlockCheck(int live)
 {
     if (live) __atomic_fetch_add(&run.game_frames, 1ull, __ATOMIC_RELAXED);
-    if (live && run.hash_file) hash_game_picture();
 }
 
 int RageRunner_Exit(int status)

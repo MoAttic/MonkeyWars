@@ -26,14 +26,17 @@ enum {
 
 /** Limits of the snapshot. The game settings hold eight players, humans and bots. */
 enum { RESULTS_MAX_SEATS = 8, RESULTS_NAME_CAPACITY = 16, RESULTS_TITLE_CAPACITY = 32, RESULTS_LEVEL_CAPACITY = 64,
-       RESULTS_SAVE_CAPACITY = 32 };
+       RESULTS_SAVE_CAPACITY = 32, RESULTS_MAX_MEDALS = 2 };
 
 /** Draw alphas of the cartridge results page, of 255, as ScenarioSetup_FillResultRows sets them. */
 enum { RESULTS_ALPHA_STATUS = 175, RESULTS_ALPHA_VALUE = 175, RESULTS_ALPHA_TITLE = 115, RESULTS_ALPHA_PORTRAIT = 150,
-       RESULTS_ALPHA_BADGE = 0x96 };
+       RESULTS_ALPHA_BADGE = 0x96, RESULTS_ALPHA_MEDAL = 150 };
 
 /** The character portraits of the menu archive, first and last record. */
 enum { RESULTS_PORTRAIT_FIRST = 20, RESULTS_PORTRAIT_LAST = 36 };
+
+/** The medal pictures of the menu archive, first and last record. */
+enum { RESULTS_MEDAL_FIRST = 102, RESULTS_MEDAL_LAST = 151 };
 
 /** The teams a badge names, and the team of a seat whose badge stays hidden. */
 enum { RESULTS_TEAM_COUNT = 5, RESULTS_TEAM_NONE = -1 };
@@ -60,6 +63,8 @@ typedef struct ResultsSeat {
     int deaths;
     int hit_percent; /* hits per hundred counted shots, 0 for a player who fired none */
     int objective;   /* captured flags or tags, 0 for a goal without either */
+    int medals;      /* medals this match gave the player, 0 to RESULTS_MAX_MEDALS */
+    int medal[RESULTS_MAX_MEDALS]; /* menu archive records, RESULTS_MEDAL_FIRST to RESULTS_MEDAL_LAST */
 } ResultsSeat;
 
 /** The game state screens 17 and 18 show, copied by G_ResultsSnapshot. */

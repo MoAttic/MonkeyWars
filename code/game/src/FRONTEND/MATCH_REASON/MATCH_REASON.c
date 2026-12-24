@@ -141,15 +141,17 @@ s32 Frontend_GetMatchEndReason(void) {
     return g_gameSettings.counters.enabled == 1;
 }
 
-/** Gives each human of the finished match the medals it earned and the weapon levels that follow from them. */
-void Frontend_AwardResultAchievements(void) {
+/**
+ * Gives each human of the finished match the medals it earned and the weapon levels that follow from them.
+ * @param awarded Receives the first two new medals of each human by player, -1 for none. Other players are left as they are.
+ */
+void Frontend_AwardResultAchievements(s32 awarded[][2]) {
     for (s32 player = 0; player < MATCH_HUMANS; player++) {
         const Shared_PlayerSettingsRecord *settings = &g_gameSettings.playerSettings[player];
-        s32 awarded[2];
         if (settings->enabled != 1 || settings->locked != 0) {
             continue;
         }
-        Frontend_AwardMatchAchievements(player, awarded);
+        Frontend_AwardMatchAchievements(player, awarded[player]);
         Achieve_UpdateUnlockTiers(player);
     }
 }

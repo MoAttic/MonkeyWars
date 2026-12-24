@@ -28,7 +28,8 @@ static inline int Results_PlayFlat(uint32_t cue) {
 
 /**
  * Records the finished match in the profiles of its humans: kills and deaths, and outside a trial the win of the first row of
- * the table and the medals. The caller runs it once for each match, before screen 17 opens and before a card is saved.
+ * the table and the medals, which the table then shows. The caller runs it once for each match, before screen 17 opens and
+ * before a card is saved.
  */
 void G_ResultsRecordMatch(void);
 

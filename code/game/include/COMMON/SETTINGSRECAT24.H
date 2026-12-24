@@ -30,7 +30,7 @@ struct ResourceBank {
     u16 ids[20];
 };
 
-extern void Frontend_AwardResultAchievements(void);
+extern void Frontend_AwardResultAchievements(s32 awarded[][2]);
 
 
 

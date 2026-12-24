@@ -34,6 +34,7 @@
 extern char *Match_UpdateRankText(s32 index);
 extern void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex);
 extern struct PlayerSettingsOptionRow g_characterPortraitRecords[];
+extern int g_resultAchievementBadgeImages[];
 extern s32 g_selectedLevelId;
 
 /** Screen id the match exit resolves from, the trial page and the Controller Pak page. */
@@ -47,6 +48,17 @@ enum { RESULTS_LEVEL_BYTES = 63 };
 
 /** Local profiles, one per human, and the difficulties of a bot. */
 enum { RESULTS_PROFILES = 4, RESULTS_DIFFICULTIES = 3 };
+
+/** The mark of a medal place that stays empty. */
+enum { RESULTS_NO_MEDAL = -1 };
+
+/** The medals each profile earned in the last recorded match, in the order the match gave them. */
+static s32 s_new_medals[RESULTS_PROFILES][RESULTS_MAX_MEDALS] = {
+    {RESULTS_NO_MEDAL, RESULTS_NO_MEDAL},
+    {RESULTS_NO_MEDAL, RESULTS_NO_MEDAL},
+    {RESULTS_NO_MEDAL, RESULTS_NO_MEDAL},
+    {RESULTS_NO_MEDAL, RESULTS_NO_MEDAL},
+};
 
 /**
  * Tells whether the match is scored by teams.
@@ -106,23 +118,46 @@ static int results_compare_scores(const Shared_PlayerSettingsRecord *a, const Sh
 }
 
 /**
- * Orders two players of the table: by the total of their team and their team in a team game, then by score.
+ * Orders two players by the total of their teams alone. Teams of one total tie, whatever their numbers are.
+ * @param a The first player.
+ * @param b The second player.
+ * @param ranking Unused, a team total does not depend on it.
+ * @return Above zero when b stands before a, below zero when a stands before b, 0 for a tie.
+ */
+static int results_compare_totals(const Shared_PlayerSettingsRecord *a, const Shared_PlayerSettingsRecord *b, int ranking) {
+    (void)ranking;
+    return results_team_total(b) - results_team_total(a);
+}
+
+/**
+ * Orders two players of one team by score. Players of two teams, and players of no team, keep their places.
  * @param a The first player.
  * @param b The second player.
  * @param ranking What the match ranks by.
- * @return Above zero when b stands before a, below zero when a stands before b, 0 for a tie.
+ * @return Above zero when b stands before a, below zero when a stands before b, 0 to leave both.
  */
-static int results_compare(const Shared_PlayerSettingsRecord *a, const Shared_PlayerSettingsRecord *b, int ranking) {
-    if (results_by_team()) {
-        const int lead = results_team_total(b) - results_team_total(a);
-        if (lead != 0) {
-            return lead;
+static int results_compare_mates(const Shared_PlayerSettingsRecord *a, const Shared_PlayerSettingsRecord *b, int ranking) {
+    return a->rank == b->rank && a->rank < RESULTS_TEAM_COUNT ? results_compare_scores(a, b, ranking) : 0;
+}
+
+/**
+ * Moves each player up past the neighbours it stands before. Players that tie keep their order.
+ * @param slots The settings slots, sorted in place.
+ * @param seats How many there are.
+ * @param ranking What the match ranks by.
+ * @param compare Orders two neighbours, above zero when the second stands before the first.
+ */
+static void results_sort(int *slots, int seats, int ranking,
+                         int (*compare)(const Shared_PlayerSettingsRecord *, const Shared_PlayerSettingsRecord *, int)) {
+    const Shared_PlayerSettingsRecord *records = g_gameSettings.playerSettings;
+    for (int i = 1; i < seats; i++) {
+        const int slot = slots[i];
+        int at = i;
+        for (; at > 0 && compare(&records[slots[at - 1]], &records[slot], ranking) > 0; at--) {
+            slots[at] = slots[at - 1];
         }
-        if (a->rank != b->rank) {
-            return a->rank - b->rank;
-        }
+        slots[at] = slot;
     }
-    return results_compare_scores(a, b, ranking);
 }
 
 /**
@@ -148,7 +183,8 @@ static int results_winner(const int *slots, int seats, int ranking) {
 }
 
 /**
- * Lists the players of the match in the order of the table, best first.
+ * Lists the players of the match in the order of the table, best first, as ScenarioSetup_SortResultsPlayers does. A team game
+ * sorts by team total, then by score between neighbours of one team, so teams of one total stay mixed in slot order.
  * @param slots Receives the settings slots.
  * @param ranking What the match ranks by.
  * @return How many players there are.
@@ -156,15 +192,15 @@ static int results_winner(const int *slots, int seats, int ranking) {
 static int results_order(int slots[RESULTS_MAX_SEATS], int ranking) {
     int seats = 0;
     for (int slot = 0; slot < RESULTS_MAX_SEATS; slot++) {
-        const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[slot];
-        if (record->enabled != 1) {
-            continue;
+        if (g_gameSettings.playerSettings[slot].enabled == 1) {
+            slots[seats++] = slot;
         }
-        int at = seats++;
-        for (; at > 0 && results_compare(&g_gameSettings.playerSettings[slots[at - 1]], record, ranking) > 0; at--) {
-            slots[at] = slots[at - 1];
-        }
-        slots[at] = slot;
+    }
+    if (results_by_team()) {
+        results_sort(slots, seats, ranking, results_compare_totals);
+        results_sort(slots, seats, ranking, results_compare_mates);
+    } else {
+        results_sort(slots, seats, ranking, results_compare_scores);
     }
     return seats;
 }
@@ -185,6 +221,11 @@ static bool results_seat(int slot, ResultsSeat *seat) {
         const Profile *profile = &g_localPlayerProfiles[slot];
         (void)snprintf(seat->name, sizeof seat->name, "%.*s", (int)sizeof profile->name, (const char *)profile->name);
         (void)snprintf(seat->title, sizeof seat->title, "%s", Match_UpdateRankText(slot));
+        for (int i = 0; i < RESULTS_MAX_MEDALS; i++) {
+            if (s_new_medals[slot][i] != RESULTS_NO_MEDAL) {
+                seat->medal[seat->medals++] = g_resultAchievementBadgeImages[s_new_medals[slot][i]];
+            }
+        }
     } else {
         if (record->team >= RESULTS_DIFFICULTIES) {
             (void)fprintf(stderr, "results: bot in slot %d has difficulty %d\n", slot, record->team);
@@ -241,10 +282,16 @@ void G_ResultsSnapshot(ResultsView *view) {
 /**
  * Records the finished match in the profiles of its humans, as ScenarioSetup_OpenResultsScreen does: the kills and deaths of
  * every match, then for a match that is no trial the win of the first row and the medals. A bot in the first row takes no win.
+ * The table shows the medals of this match until the next one is recorded.
  */
 void G_ResultsRecordMatch(void) {
     int slots[RESULTS_MAX_SEATS];
 
+    for (int player = 0; player < RESULTS_PROFILES; player++) {
+        for (int i = 0; i < RESULTS_MAX_MEDALS; i++) {
+            s_new_medals[player][i] = RESULTS_NO_MEDAL;
+        }
+    }
     Frontend_AccumulatePlayerStatistics();
     if (g_gameSettings.controllerMode != 0) {
         return;
@@ -258,7 +305,7 @@ void G_ResultsRecordMatch(void) {
         return;
     }
     Match_UpdateMatchCounters(slots[0], g_selectedLevelId);
-    Frontend_AwardResultAchievements();
+    Frontend_AwardResultAchievements(s_new_medals);
 }
 
 /**

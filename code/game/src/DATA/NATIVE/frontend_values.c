@@ -10,7 +10,12 @@ f32 g_actorModelViewEffectConstants[2] = {
 };
 float g_defaultMusicGain = 1.0f;
 s32 g_controllerSetupSaved = 0;
-void *g_profileRankTitles = "NOVICE";
+/** The titles of a profile by its medal count, lowest first, as Match_UpdateRankText picks them. */
+void *g_profileRankTitles[20] = {
+    "NOVICE", "NEWCOMER", "GRUNT", "SCOUT", "BRAVE", "TRACKER", "HUNTER",
+    "WARRIOR", "DARKLING", "SEEKER", "ASSASSIN", "BANE", "WARLORD", "DEATHWIND",
+    "CONQUEROR", "MASTER", "TYRANT", "WARSLAVE", "GODHAND", "CHIEFTAIN",
+};
 void *g_toggleListClearLabel = "OFF";
 void *g_toggleListSetLabel = "ON";
 void *g_optionsFirstListPrimaryLabel = "RED";

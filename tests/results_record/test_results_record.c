@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Opening the match results records the finished match once: kills and deaths, then the win and the arena of the first row,
- * then the medals, which already count this match. The real game records. The card and the screen stack are stand ins that
- * note their calls. */
+ * then the medals, which already count this match and show in the table until the next match. The real game records. The card
+ * and the screen stack are stand ins that note their calls. */
 #include <string.h>
 
 #include "COMMON/EFFECTRENDER.H"
@@ -19,11 +19,15 @@
 #include "ui/ui_screen.h"
 
 extern void Player_InitializeProfiles(void);
+extern void Defs_SetBitValue(u8 *bitArray, s32 index, s32 value);
 
 enum { SLOTS = 8, ARENA = 6, BOSS_ARENA = 9, SHOTS = 80, CAP = 99999, NO_TEAM = 0xFF, MODE_TWO_PLAYER_TRIAL = 2 };
 
 /** Medals of the match: two wins in the arena, five suicides, a thousand kills and a match with no death. */
 enum { MEDAL_ARENA = ARENA, MEDAL_SUICIDES = 39, MEDAL_KILLS = 41, MEDAL_NO_DEATH = 44 };
+
+/** The menu archive pictures of those medals. */
+enum { PICTURE_ARENA = 113, PICTURE_SUICIDES = 146, PICTURE_KILLS = 148, PICTURE_NO_DEATH = 105 };
 
 /** The first weapon level, in profile bytes counted from the first medal bit. Two medals raise it to 2. */
 enum { FIRST_WEAPON_LEVEL = 13 };
@@ -81,6 +85,34 @@ static int count_of(int player, int stat)
 static bool medal(int player, int medal)
 {
     return g_localPlayerProfiles[player].achievementFlags[medal / 8] >> (medal % 8) & 1;
+}
+
+/**
+ * Requires the new medals of one row of the results table.
+ * @param row The row, 0 for the best player.
+ * @param first The picture of the first medal, or 0 for none.
+ * @param second The picture of the second medal, or 0 for none.
+ */
+static void row_medals(int row, int first, int second)
+{
+    ResultsView view;
+    G_ResultsSnapshot(&view);
+    Test_Check(row < view.seats, "the table holds the row");
+    const ResultsSeat *seat = &view.seat[row];
+    Test_Check(seat->medals == (first != 0) + (second != 0) && seat->medal[0] == first && seat->medal[1] == second,
+               "the row shows the medals this match gave");
+}
+
+/**
+ * Requires the title under the name of one row of the results table.
+ * @param row The row, 0 for the best player.
+ * @param title The title.
+ */
+static void row_title(int row, const char *title)
+{
+    ResultsView view;
+    G_ResultsSnapshot(&view);
+    Test_Check(row < view.seats && strcmp(view.seat[row].title, title) == 0, title);
 }
 
 /** Ends a deathmatch of ten minutes and twenty frags on its clock, with new profiles and no player yet. */
@@ -142,12 +174,57 @@ static void two_humans(void)
                "the medals of the winner count this win and these kills");
     Test_Check(medal(1, MEDAL_SUICIDES) && medal(1, MEDAL_NO_DEATH) && count_of(1, BADGES_STAT_MEDALS) == 2,
                "the other human earns its own medals");
+    row_medals(0, PICTURE_ARENA, PICTURE_KILLS);
+    row_medals(1, PICTURE_SUICIDES, PICTURE_NO_DEATH);
+    row_medals(2, 0, 0);
+    row_title(0, "NEWCOMER");
+    row_title(1, "NEWCOMER");
     for (int player = 0; player < BADGES_PLAYERS; player++) {
         const u8 *bytes = (const u8 *)&g_localPlayerProfiles[player] + offsetof(Profile, achievementFlags);
         Test_Check(bytes[FIRST_WEAPON_LEVEL] == (player < 2 ? 2 : bytes[FIRST_WEAPON_LEVEL + 1]),
                    "two medals raise the first weapon and no other profile");
     }
     Test_Check(s_saves == 0, "a match that is no trial writes no card");
+
+    Frontend_InitMatchResultsMenu();
+    row_medals(0, 0, 0);
+    row_medals(1, 0, 0);
+}
+
+/** Two teams of one total tie: the win goes to the first row, the human of the lower slot, whatever the team numbers are. */
+static void tied_teams(void)
+{
+    match();
+    g_currentResultMode.kind = RESULTS_GOAL_TEAM_FRAGS;
+    seat(0, 0, 4, 2)->rank = 1;
+    seat(1, 0, 9, 2)->rank = 0;
+    g_gameSettings.counters.scores[0] = 9;
+    g_gameSettings.counters.scores[1] = 9;
+    Frontend_InitMatchResultsMenu();
+    Test_Check(count_of(0, BADGES_STAT_WINS) == 1 && count_of(1, BADGES_STAT_WINS) == 0, "the lower slot stands first in a tie");
+}
+
+/** The medals of a profile raise its title through all twenty, at the counts the cartridge uses. */
+static void titles(void)
+{
+    static const struct {
+        const char *title;
+        int medals; /* the lowest count that gives it */
+    } ranks[] = {
+        {"NOVICE", 0},     {"NEWCOMER", 2},   {"GRUNT", 4},     {"SCOUT", 6},     {"BRAVE", 8},
+        {"TRACKER", 10},   {"HUNTER", 12},    {"WARRIOR", 14},  {"DARKLING", 16}, {"SEEKER", 18},
+        {"ASSASSIN", 20},  {"BANE", 22},      {"WARLORD", 25},  {"DEATHWIND", 28}, {"CONQUEROR", 31},
+        {"MASTER", 34},    {"TYRANT", 37},    {"WARSLAVE", 40}, {"GODHAND", 45},  {"CHIEFTAIN", 50},
+    };
+    match();
+    seat(0, 0, 0, 0);
+    int held = 0;
+    for (size_t i = 0; i < sizeof ranks / sizeof ranks[0]; i++) {
+        for (; held < ranks[i].medals; held++) {
+            Defs_SetBitValue(g_localPlayerProfiles[0].achievementFlags, held, 1);
+        }
+        row_title(0, ranks[i].title);
+    }
 }
 
 /** A bot in the first row takes no win, and the humans still earn their medals. */
@@ -162,6 +239,9 @@ static void bot_wins(void)
         Test_Check(count_of(player, BADGES_STAT_WINS) == 0, "no human wins a match a bot won");
     }
     Test_Check(!medal(0, MEDAL_NO_DEATH) && medal(1, MEDAL_NO_DEATH), "the medal goes to the human who never died");
+    row_medals(0, 0, 0);
+    row_medals(1, 0, 0);
+    row_medals(2, PICTURE_NO_DEATH, 0);
 }
 
 /** One human against bots wins the match and earns no arena and no medal, which need two humans. */
@@ -191,6 +271,8 @@ static void trial(void)
         Frontend_InitMatchResultsMenu();
         Test_Check(count_of(0, BADGES_STAT_KILLS) == 12 && count_of(0, BADGES_STAT_DEATHS) == 3, "a trial adds its kills and deaths");
         Test_Check(count_of(0, BADGES_STAT_WINS) == 0 && !medal(1, MEDAL_NO_DEATH), "a trial gives no match win and no match medal");
+        row_medals(0, 0, 0);
+        row_medals(1, 0, 0);
         Test_Check(s_saves == won, "only a won trial writes the card");
     }
     Test_Check(s_saved.wins == 12 && s_saved.deaths == 3, "the card holds the kills and deaths of the trial");
@@ -219,6 +301,8 @@ static void limits(void)
 int main(void)
 {
     two_humans();
+    tied_teams();
+    titles();
     bot_wins();
     one_human();
     trial();

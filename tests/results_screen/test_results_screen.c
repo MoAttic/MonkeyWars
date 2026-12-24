@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * The results slice as UI_Scene trees: the score table of screen 17 for one to eight players at every size of the test
- * matrix, its portraits, words, columns and team badges for every goal, the screen 20 banner alpha sequence and overlay tree,
- * the Controller Pak row of the trial path and its absence in a multiplayer match, the QUIT GAME row of a Quickmatch, the
- * opening sweep, and the proof that no countdown symbol remains in the slice sources.
+ * matrix, its portraits, words, columns, team badges for every goal and new medals, the screen 20 banner alpha sequence and
+ * overlay tree, the Controller Pak row of the trial path and its absence in a multiplayer match, the QUIT GAME row of a
+ * Quickmatch, the opening sweep, and the proof that no countdown symbol remains in the slice sources.
  */
 #include <errno.h>
 #include <math.h>
@@ -332,6 +332,55 @@ static void goal_columns(void) {
     }
 }
 
+/** A match that gave a medal adds one column of pictures, and the cells still stand under their headings at every size. */
+static void medals(void) {
+    enum { SEATS = 3, MEDALS = CELLS, COLUMNS = CELLS + 1 };
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+        int focus = 0;
+        seat(SEATS, 0);
+        s_view.seat[0].medals = 2;
+        s_view.seat[0].medal[0] = RESULTS_MEDAL_FIRST;
+        s_view.seat[0].medal[1] = RESULTS_MEDAL_LAST;
+        s_view.seat[2].medals = 1;
+        s_view.seat[2].medal[0] = 113;
+        const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+        const MwuiNode *rows = &root->children[1];
+        for (int i = 0; i <= SEATS; i++) {
+            Test_Check(rows[i].child_count == COLUMNS, "every row holds the medal cell");
+        }
+        Test_Check(rows[0].children[MEDALS].kind == MWUI_SPACER, "the medals have no heading");
+        const MwuiNode *two = &rows[1].children[MEDALS], *one = &rows[3].children[MEDALS];
+        Test_Check(two->kind == MWUI_VBOX && two->child_count == 2 && one->kind == MWUI_VBOX && one->child_count == 1,
+                   "a cell holds each new medal");
+        pictures(&two->children[0], "0102");
+        pictures(&two->children[1], "0151");
+        pictures(&one->children[0], "0113");
+        Test_Check(two->children[0].alpha == 150 && two->children[1].alpha == 150 && one->children[0].alpha == 150,
+                   "a medal draws at alpha 150");
+        Test_Check(rows[2].children[MEDALS].kind == MWUI_SPACER, "a player without a new medal shows none");
+
+        const int count = solve(&test_matrix_sizes[s], root, boxes);
+        float left[COLUMNS] = {0};
+        int cells = 0, shown = 0;
+        for (int i = 0; i < count; i++) {
+            const MwuiBox *box = &boxes[i];
+            if (box->depth == 2) {
+                const int column = cells++ % COLUMNS;
+                if (cells <= COLUMNS) {
+                    left[column] = box->rect.x0;
+                }
+                Test_Check(fabsf(box->rect.x0 - left[column]) <= 0.001f * (float)test_matrix_sizes[s].width,
+                           "every cell stands under its heading");
+            } else if (box->depth == 3 && box->node->kind == MWUI_IMAGE) {
+                Test_Check(box->rect.x1 > box->rect.x0 && box->rect.y1 > box->rect.y0, "every medal has room");
+                shown++;
+            }
+        }
+        Test_Check(cells == COLUMNS * (SEATS + 1) && shown == 3, "the table places its cells and its three medals");
+    }
+}
+
 /**
  * The results page stands in the middle of the whole frame after a match of every split combo, on 16:9 and on 4:3, and the
  * score table stands in the middle of the page. The page is laid as the scene lays it, at its own size.
@@ -519,7 +568,7 @@ static void sweep(void) {
     Test_Check(find(page, RESULTS_ROW_CONTINUE) != nullptr, "the page shows after the sweep");
 }
 
-/** A team, portrait, goal or seat count the table does not know refuses the page. */
+/** A team, portrait, medal, goal or seat count the table does not know refuses the page. */
 static void refusals(void) {
     const UI_ScreenDef *def = def_of(RESULTS_OWNER_RESULTS);
     int focus = 0;
@@ -530,6 +579,16 @@ static void refusals(void) {
     seat(2, 0);
     s_view.seat[1].portrait = RESULTS_PORTRAIT_LAST + 1;
     Test_Check(def->build(def->state, &focus) == nullptr, "a picture that is no portrait refuses the page");
+    static const int strangers[] = {RESULTS_MEDAL_FIRST - 1, RESULTS_MEDAL_LAST + 1};
+    for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; i++) {
+        seat(2, 0);
+        s_view.seat[1].medals = 1;
+        s_view.seat[1].medal[0] = strangers[i];
+        Test_Check(def->build(def->state, &focus) == nullptr, "a picture that is no medal refuses the page");
+    }
+    seat(2, 0);
+    s_view.seat[1].medals = RESULTS_MAX_MEDALS + 1;
+    Test_Check(def->build(def->state, &focus) == nullptr, "a seat with too many medals refuses the page");
     seat(2, 0);
     s_view.goal = RESULTS_GOAL_COUNT;
     Test_Check(def->build(def->state, &focus) == nullptr, "an unknown goal refuses the page");
@@ -601,7 +660,7 @@ int main(int argc, char **argv) {
         {"seats_matrix", seats_matrix}, {"score_table", score_table},   {"goal_columns", goal_columns},
         {"banner_alpha", banner_alpha}, {"overlay_tree", overlay_tree}, {"pak_row", pak_row},
         {"sweep", sweep},               {"refusals", refusals},         {"no_countdown", no_countdown},
-        {"split_combos", split_combos_centred}, {"quit_row", quit_row},
+        {"split_combos", split_combos_centred}, {"quit_row", quit_row}, {"medals", medals},
     };
     if (argc != 2) {
         (void)fprintf(stderr, "usage: test_results_screen <case>\n");

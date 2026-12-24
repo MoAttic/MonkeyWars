@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The real results snapshot of a finished match: bots stand in the table beside humans, every number comes from the record
- * the cartridge page reads, the best player stands first for each goal, and a tie has no winner. */
+ * the cartridge page reads, the best player stands first for each goal, tied teams stay in slot order, and a tie has no
+ * winner. */
 #include <stdio.h>
 #include <string.h>
 
@@ -25,6 +26,7 @@ struct Profile g_localPlayerProfiles[4];
 struct PlayerSettingsOptionRow g_characterPortraitRecords[ROSTER];
 int g_playerHitCounts[8];
 int g_playerCountedShots[28];
+int g_resultAchievementBadgeImages[52];
 
 static const char *s_easy = "EASY", *s_medium = "MEDIUM", *s_hard = "HARD";
 void *g_resultsRankTexts[] = {(void *)&s_easy, (void *)&s_medium, (void *)&s_hard};
@@ -189,7 +191,7 @@ static void teams(void) {
     Test_Check(view.seat[0].team == 0 && view.seat[2].team == 1 && view.winner == 0, "the teams and the winner");
     g_gameSettings.counters.scores[1] = 30;
     G_ResultsSnapshot(&view);
-    order(&view, (const char *const[]){"SYRA", "BEN", "ANA", "RAPTOR", nullptr});
+    order(&view, (const char *const[]){"ANA", "BEN", "RAPTOR", "SYRA", nullptr});
     Test_Check(view.winner == -1, "two teams of one total tie");
 
     match(RESULTS_GOAL_FLAGS);
@@ -201,6 +203,35 @@ static void teams(void) {
     G_ResultsSnapshot(&view);
     order(&view, (const char *const[]){"SYRA", "ANA", nullptr});
     Test_Check(view.seat[0].objective == 2, "the captured flags show");
+}
+
+/**
+ * Teams of one total stand in slot order, not by team number. Only neighbours of one team change places by score, and a
+ * player of no team keeps its slot order below every team.
+ */
+static void tied_teams(void) {
+    static const ResultsGoal goals[] = {RESULTS_GOAL_TEAM_FRAGS, RESULTS_GOAL_FLAGS};
+    ResultsView view;
+    for (size_t g = 0; g < sizeof goals / sizeof goals[0]; g++) {
+        match(goals[g]);
+        human(0, "ANA", 3)->rank = 1;
+        human(1, "BEN", 9)->rank = 1;
+        bot(6, "Raptor", EASY, 5)->rank = 0;
+        bot(7, "Syra", EASY, 20)->rank = 1;
+        for (int team = 0; team < 2; team++) {
+            g_gameSettings.counters.scores[team] = 32;
+            g_gameSettings.counters.counts[team] = 2;
+        }
+        G_ResultsSnapshot(&view);
+        order(&view, (const char *const[]){"BEN", "ANA", "RAPTOR", "SYRA", nullptr});
+        Test_Check(view.seat[0].team == 1 && view.seat[2].team == 0 && view.winner == -1, "the first row is of the later team");
+    }
+    match(RESULTS_GOAL_TEAM_FRAGS);
+    human(0, "ANA", 1);
+    human(1, "BEN", 9);
+    bot(7, "Syra", EASY, 0)->rank = 3;
+    G_ResultsSnapshot(&view);
+    order(&view, (const char *const[]){"SYRA", "ANA", "BEN", nullptr});
 }
 
 /** A shared best score and a match of one player have no winner. */
@@ -237,6 +268,7 @@ int main(void) {
     quickmatch();
     frag_tag();
     teams();
+    tied_teams();
     no_winner();
     trial_and_refusals();
     return 0;

@@ -1,6 +1,7 @@
 /* Resident values from the US revision 1 data segment. */
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MEMORY_STREAM_BUFFER.H"
+#include "COMMON/TRACK_OVERLAY_SCALES.H"
 #include "RESMGR/STATEPAIR.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
@@ -780,9 +781,9 @@ float g_trackLinearInterpolationConstants[2] = {
 };
 double g_trackOverlayWidthUnsignedBias = 4294967296.0;
 double g_trackOverlayHeightUnsignedBias = 4294967296.0;
-float g_trackOverlayAlphaAndColorScales = 1.0f;
-float g_trackOverlayGreenScale = 255.0f;
-float g_trackOverlayBlueAndAlphaScales = 255.0f;
+float g_trackOverlayAlphaAndColorScales[TRACK_OVERLAY_SCALE_COUNT] = {
+    1.0f, 255.0f, 2147483648.0f, 255.0f, 2147483648.0f, 255.0f, 2147483648.0f, 255.0f, 2147483648.0f,
+};
 float g_gradientQuadProjectionDepth = -100.0f;
 float g_textureRectangleInclusivePixelOffset = 1.0f;
 float g_textureRectangleDerivativeScale = 1024.0f;

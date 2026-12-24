@@ -8,6 +8,7 @@
 #include "COMMON/ENTRYRECAT8V4.H"
 #include "COMMON/LIGHT_VOLUME_AND_TRIGGER_VIEWS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/TRACK_OVERLAY_SCALES.H"
 #include "COMMON/TRIPLE.H"
 #include "MENU/TRACK_EVALUATETRACKOPACITY.H"
 #include "MENU/TRACK_EVALUATETRACKCOLOR.H"
@@ -30,11 +31,19 @@ static inline u32 toUnsigned(f32 v,f32 limit) {
 }
 static inline f32 unsignedWidth(u32 v) { f64 d=(s32)v; if((s32)v<0)d+=g_trackOverlayWidthUnsignedBias; return (f32)d; }
 static inline f32 unsignedHeight(u32 v) { f64 d=(s32)v; if((s32)v<0)d+=g_trackOverlayHeightUnsignedBias; return (f32)d; }
+/* Scales one channel to a byte. The entry after a scale is the limit of its conversion. */
+static inline u8 channelByte(f32 channel,enum TrackOverlayScale entry) {
+    const f32 scale=g_trackOverlayAlphaAndColorScales[entry];
+    f32 value=channel*scale;
+    if(!(value<=scale))value=scale;
+    if(!(0.0f<=value))value=0.0f;
+    return (u8)toUnsigned(value,g_trackOverlayAlphaAndColorScales[entry+1]);
+}
 void Track_DrawTrackOverlay(GameplayCamera *camera) {
     CVector3 color,baseColor;
     u8 rgba[4];
     u32 width,height,right,bottom;
-    f32 alpha,scale,value;
+    f32 alpha,scale;
     if(((Shared_MenuContext *)(g_cinemaSequenceState))->active) {
         width = toUnsigned(camera->viewLeft, 0.0f);
         height = toUnsigned(camera->viewTop, 0.0f);
@@ -49,25 +58,12 @@ void Track_DrawTrackOverlay(GameplayCamera *camera) {
             color.x=baseColor.x*scale;
             color.y=baseColor.y*scale;
             color.z=baseColor.z*scale;
-            alpha+=g_trackOverlayAlphaAndColorScales-scale;
+            alpha+=g_trackOverlayAlphaAndColorScales[TRACK_OVERLAY_FULL_FADE]-scale;
         }
-        value=color.x*((f32 *)&g_trackOverlayAlphaAndColorScales)[1];
-        if(!(value<=((f32 *)&g_trackOverlayAlphaAndColorScales)[1]))value=((f32 *)&g_trackOverlayAlphaAndColorScales)[1];
-        if(!(0.0f<=value))value=0.0f;
-        rgba[0]=(u8)toUnsigned(value,((f32 *)&g_trackOverlayGreenScale)[-1]);
-        value=color.y*g_trackOverlayGreenScale;
-        if(!(value<=g_trackOverlayGreenScale))value=g_trackOverlayGreenScale;
-        if(!(0.0f<=value))value=0.0f;
-        rgba[1]=(u8)toUnsigned(value,((f32 *)&g_trackOverlayGreenScale)[1]);
-        value=color.z*g_trackOverlayBlueAndAlphaScales;
-        if(!(value<=g_trackOverlayBlueAndAlphaScales))value=g_trackOverlayBlueAndAlphaScales;
-        if(!(0.0f<=value))value=0.0f;
-        rgba[2]=(u8)toUnsigned(value,((f32 *)&g_trackOverlayBlueAndAlphaScales)[1]);
-        value=alpha*((f32 *)&g_trackOverlayBlueAndAlphaScales)[2];
-        if(!(value<=((f32 *)&g_trackOverlayBlueAndAlphaScales)[2]))value=((f32 *)&g_trackOverlayBlueAndAlphaScales)[2];
-        if(!(0.0f<=value))value=0.0f;
-        rgba[3]=(u8)toUnsigned(value,((f32 *)&g_trackOverlayAlphaAndColorScales)[8]);
-        value=0.0f;
+        rgba[0]=channelByte(color.x,TRACK_OVERLAY_RED_SCALE);
+        rgba[1]=channelByte(color.y,TRACK_OVERLAY_GREEN_SCALE);
+        rgba[2]=channelByte(color.z,TRACK_OVERLAY_BLUE_SCALE);
+        rgba[3]=channelByte(alpha,TRACK_OVERLAY_ALPHA_SCALE);
         {
             extern s32 Cinema_IsSequenceInWindow(void);
             extern void CCinema_DrawMessages(void);

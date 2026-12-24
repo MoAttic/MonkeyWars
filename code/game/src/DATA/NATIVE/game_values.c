@@ -240,7 +240,8 @@ float g_playerModelBlendRate = 0.200000003f;
 float g_playerHudSprite1FCOffset = -50.0f;
 float g_playerHudSprite201Offset = -50.0f;
 float g_playerHudSprite201HeightScale = 1.5f;
-float g_playerEyeMarkerYawAndHeight = 0.0174532942f;
+/* The marker over a team mate: radians for each degree of its turn, and its height over the eye. */
+const struct ScalarPair g_playerEyeMarkerYawAndHeight = {0.0174532942f, 20.0f};
 float g_playerJumpInitialSpeedScale = 389.119995f;
 float g_playerJumpInitialSpeedScaleSpecial = 481.279999f;
 float g_playerJumpAscentSpeedScale = 389.119995f;

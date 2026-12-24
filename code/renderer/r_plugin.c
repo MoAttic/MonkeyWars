@@ -591,7 +591,8 @@ int R_FrameReplay(uint32_t width, uint32_t height) {
 }
 
 /**
- * Appends a native pass. Native passes draw before the 2D calls of the frame, in submission order.
+ * Appends a native pass. Native passes draw before the 2D calls of the frame, in submission order, and the ones marked as
+ * overlays after them.
  *
  * @param pass Pass to record. Its texture table must be the one the platform holds.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame, for an invalid pass or after a 2D call.
@@ -635,6 +636,36 @@ static int sync_table(void) {
 }
 
 /**
+ * Submits the recorded native passes of one kind in the order they were recorded. The overlays start on a clear depth, so
+ * nothing of the world hides them.
+ *
+ * @param overlay True for the passes that lie over the 2D draws, false for the ones under them.
+ * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when the command list refused a pass.
+ */
+static int submit_native(bool overlay) {
+    bool first = true;
+    for (size_t i = 0; i < frame.pass_count; ++i) {
+        if (frame.passes[i].overlay != overlay)
+            continue;
+        if (frame.passes[i].has_mesh) {
+            frame.passes[i].mesh.textures = frame.build.table;
+            frame.passes[i].mesh.texture_count = frame.build.table_count;
+        }
+        /* The late latch shifts a copy: the recorded pass stays as built, so a replay latches its own offset. An overlay
+         * belongs to the menu and holds the view as it was. */
+        R_Pass shown = frame.passes[i];
+        if (!overlay)
+            latch_pass(&shown);
+        else if (first)
+            shown.clear_flags |= R_CLEAR_DEPTH;
+        first = false;
+        if (!R_SubmitPass(&frame.commands, &shown))
+            return fail(MOTECH_ERR_CONTRACT, "a native pass was refused by the command list");
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Turns the recording into one command list and uploads the textures it needs.
  *
  * @return MOTECH_OK with frame.commands ready to draw, MOTECH_ERR_CONTRACT when the list was refused, or
@@ -649,17 +680,9 @@ static int build_commands(void) {
     int status = sync_table();
     if (status != MOTECH_OK)
         return status;
-    for (size_t i = 0; i < frame.pass_count; ++i) {
-        if (frame.passes[i].has_mesh) {
-            frame.passes[i].mesh.textures = frame.build.table;
-            frame.passes[i].mesh.texture_count = frame.build.table_count;
-        }
-        /* The late latch shifts a copy: the recorded pass stays as built, so a replay latches its own offset. */
-        R_Pass shown = frame.passes[i];
-        latch_pass(&shown);
-        if (!R_SubmitPass(&frame.commands, &shown))
-            return fail(MOTECH_ERR_CONTRACT, "a native pass was refused by the command list");
-    }
+    status = submit_native(false);
+    if (status != MOTECH_OK)
+        return status;
     const int flushed = flush_batch();
     if (flushed != MOTECH_OK)
         return flushed;
@@ -669,6 +692,10 @@ static int build_commands(void) {
             return fail(MOTECH_ERR_CONTRACT, "the 2D draws were refused by the pass builder");
         note_table_change();
     }
+    /* The table may have grown with the 2D draws, so the overlays are pointed at it last. */
+    status = submit_native(true);
+    if (status != MOTECH_OK)
+        return status;
     if (frame.upload_pending) {
         const R_Mesh resources = R_BuildResources(&frame.build);
         if (!frame.sys->update_resources(&resources, frame.upload_first))

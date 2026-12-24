@@ -58,6 +58,17 @@ int Setup_Prepare(void) {
 }
 
 /**
+ * The input Player 1 confirms with, as the arena page asks for it.
+ * @param out Receives the keycap and its noun.
+ * @param capacity Room in out.
+ * @return MOTECH_OK.
+ */
+int prompt_confirm_input(char *out, size_t capacity) {
+    (void)snprintf(out, capacity, "%s", MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " KEY");
+    return MOTECH_OK;
+}
+
+/**
  * Registers every screen of the slice once.
  */
 static void registered(void) {
@@ -471,7 +482,7 @@ static void overlay_tree(void) {
     Test_Check(count_kind(tie, MWUI_LABEL, "match.results.banner") == 0, "a tie shows no banner");
     Match_ResultsOverlayEnd();
     const MwuiNode *setup = build(MATCH_SCREEN_SCENARIO, &focus);
-    Test_Check(find(setup, MATCH_ROW_ARENA) != nullptr, "the plain setup page shows again after the overlay");
+    Test_Check(find(setup, MATCH_ROW_ENTRY) != nullptr, "the plain setup page shows again after the overlay");
 }
 
 /** The Controller Pak row exists on the trial path and is absent in a multiplayer match. */

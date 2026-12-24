@@ -280,7 +280,6 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, GameplayCamera *view)
                     }
                     state.view = viewState->viewport;
                     state.scissor = viewState->scissor;
-                    state.preview = viewState->preview;
                     state.prim[0] = state.prim[1] = state.prim[2] = state.prim[3] = 255;
                     state.env[0] = state.env[1] = state.env[2] = state.env[3] = 255;
                     state.blend = R_BLEND_ALPHA;

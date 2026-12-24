@@ -25,7 +25,7 @@ static GameplayCamera view = {
     .corners = {{0.0f, 0.0f, 0.0f}, {-100.0f, 10.0f, -100.0f}, {100.0f, 10.0f, -100.0f},
                 {-100.0f, 10.0f, 100.0f}, {100.0f, 10.0f, 100.0f}},
 };
-static const CameraViewState solved = {.preview = true, .valid = true};
+static const CameraViewState solved = {.scissor = {8, 16, 32, 64, true}, .valid = true};
 static CROMSkyLayer descriptor = {.texture = SKY_TEXTURE, .textureScale = 1.0f, .alpha = 255};
 static struct SkyLayerRuntimeView low, high;
 static Scene scene;
@@ -103,7 +103,9 @@ R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t
 int R_SkyDraw(const R_Vertex *fan, uint32_t count, R_TextureHandle texture, const R_ModelState *state)
 {
     Test_Check(draws < LAYERS && count == FAN_VERTICES, "each layer draws its four triangles once");
-    Test_Check(texture == HANDLE && state->preview, "a layer draws its texture with the solved view");
+    Test_Check(texture == HANDLE && state->scissor.enabled && state->scissor.x == solved.scissor.x &&
+                   state->scissor.width == solved.scissor.width,
+               "a layer draws its texture with the solved view");
     drawn[draws] = (const struct SkyLayerRuntimeView *)(uintptr_t)state->owner;
     for (int i = 0; i < FAN_VERTICES; i++) fans[draws][i] = fan[i];
     ++draws;

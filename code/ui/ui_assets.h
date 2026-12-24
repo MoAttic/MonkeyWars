@@ -44,8 +44,8 @@
 /** The wallpaper images a backdrop draws. */
 typedef enum { UI_ART_ROCK = 0, UI_ART_ROCK_INSET, UI_ART_COUNT } UI_AssetsArt;
 
-/** The most images, beyond the skins and the font, one asset set holds. */
-constexpr int UI_ASSETS_MAX_IMAGES = 96;
+/** The most images, beyond the skins and the font, one asset set holds: the 201 pictures of the menu archive and the port's. */
+constexpr int UI_ASSETS_MAX_IMAGES = 256;
 
 /** The longest image key, with its NUL. */
 constexpr int UI_ASSETS_KEY_MAX = 64;

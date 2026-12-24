@@ -89,7 +89,8 @@ typedef struct R_ModelState {
     R_FogState fog;
     R_BlendMode blend;
     bool zbuffer;
-    bool preview;
+    bool preview; /* the game's mark of a menu portrait or model, which the renderer draws as any other */
+    bool overlay; /* draws over the 2D of the frame, among parts that share a depth of their own */
     uint64_t owner;
 } R_ModelState;
 

@@ -394,12 +394,12 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     if (g_selectPreviewState.preview) {
         /* A portrait draws in the whole target, cut to its bay. Its parts keep one depth: the caller cleared it once. */
         state.scissor = g_selectPreviewState.scissor;
+        state.overlay = g_selectPreviewState.overlay;
     } else {
         const CameraViewState *active = Camera_ActiveViewState();
         if (active != NULL) {
             state.view = active->viewport;
             state.scissor = active->scissor;
-            state.preview = active->preview;
             /* A level without fog, a menu backdrop and a preview draw unfogged. The renderer's fog level then decides
              * whether the distance fog shows, and the view's screen and underwater tints are not part of it. */
             if (g_geometryFogEffectEnabled != 0)

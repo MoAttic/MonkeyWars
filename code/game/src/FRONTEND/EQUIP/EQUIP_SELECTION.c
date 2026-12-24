@@ -4,8 +4,10 @@
  */
 #include <string.h>
 
+#include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
+#include "MENU/MENU_MODELS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
@@ -26,6 +28,10 @@ static constexpr s32 EQUIP_PLAYERS = 4;
 static constexpr s32 EQUIP_CHARACTER_CLASS = 11;
 /** Weapon slots a character definition lists. */
 static constexpr s32 EQUIP_CHARACTER_SLOTS = 8;
+/** The place of the cursor past the item columns, on OK. */
+static constexpr s32 EQUIP_COLUMN_OK = 5;
+
+extern void Equip_SelectEquipmentColumn(s32 player, s32 column);
 
 /**
  * Tells whether a character keeps its own weapons and turns no column.
@@ -79,7 +85,9 @@ static int equip_seat(s32 player) {
     panel->mode = equip_is_fixed(record->character) ? EQUIP_MODE_FIXED : EQUIP_MODE_FREE;
     panel->state = EQUIP_PANEL_CHOOSING;
     Equip_LoadEquipmentSelections(player);
-    return MOTECH_OK;
+    Menu_PlaceLoadoutItem((struct MenuModelItem *)g_equipmentAndResultsScreen->badges[player], player);
+    Equip_SelectEquipmentColumn(player, panel->mode == EQUIP_MODE_FIXED ? EQUIP_COLUMN_OK : 0);
+    return Menu_LoadLoadoutPreview(&panel->preview, record->character, player);
 }
 
 /** Releases the loadout state. */

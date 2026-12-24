@@ -73,6 +73,24 @@ enum {
     ROM_TEXT_RUMBLE_NOW_IF = 832,
     ROM_TEXT_RUMBLE_INSERT = 833,
     ROM_TEXT_FRAGS = 796,
+    /* The archive ends the first two in an equals sign and the button it names. The strap shows the word alone. */
+    ROM_TEXT_SKINS = 86,
+    ROM_TEXT_DEFAULT = 91,
+    ROM_TEXT_FREE_SEAT = 89,
+    ROM_TEXT_PLAYS_ALL = 724,
+    ROM_TEXT_RANDOMLY = 739,
+    ROM_TEXT_THE_GAUNTLET = 740,
+    ROM_TEXT_MISSION_TREE = 741,
+    ROM_TEXT_MAPS_IN_THE = 744,
+    ROM_TEXT_AS_A_SERIES = 747,
+    ROM_TEXT_TO_SELECT = 749,
+    ROM_TEXT_A_MAP = 750,
+    ROM_TEXT_TIME_LIMIT = 756,
+    ROM_TEXT_MIN = 758,
+    ROM_TEXT_KILL_FRIEND = 765,
+    ROM_TEXT_BOT_CONFIGURATION = 767,
+    ROM_TEXT_BOTS = 771,
+    ROM_TEXT_BOT_SKILL = 772,
     /* The two blood colours of the cartridge's menu text pool, which the archive does not number. */
     ROM_TEXT_BLOOD_BLUE = 1001,
     ROM_TEXT_BLOOD_RED = 1002,
@@ -80,7 +98,13 @@ enum {
     ROM_TEXT_HIT_PERCENT = 1003,
     ROM_TEXT_TAGS = 1004,
     ROM_TEXT_FLAGS = 1005,
-    ROM_TEXT_TEAM = 1006
+    ROM_TEXT_TEAM = 1006,
+    /* The bot skills, from the same unnumbered pool. */
+    ROM_TEXT_NOVICE = 1007,
+    ROM_TEXT_EASY = 1008,
+    ROM_TEXT_NORMAL = 1009,
+    ROM_TEXT_VETERAN = 1010,
+    ROM_TEXT_EXPERT = 1011
 };
 
 /**

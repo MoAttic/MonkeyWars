@@ -53,7 +53,7 @@ static int setup_name_entry(MatchState *match) {
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a category with no arenas, or MOTECH_ERR_NOT_FOUND for a level with no name.
  */
 static int setup_load_entries(MatchState *match) {
-    match->category_count = MATCH_ARENA_CATEGORIES;
+    match->category_count = MATCH_CATEGORY_COUNT;
     match->selection_count = ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(match->category));
     if (match->selection_count <= 0) {
         return MOTECH_ERR_INVALID;
@@ -89,34 +89,19 @@ void Setup_Release(void) {
     match->selection_count = 0;
 }
 
-/**
- * Steps the arena category or entry of the scenario screen and refreshes it.
- * @param row MATCH_ROW_CATEGORY or MATCH_ROW_ARENA.
- * @param delta Plus or minus one.
- * @return MOTECH_OK or a negative MoTechStatus code.
- */
-int Setup_Step(int row, int delta) {
+int Setup_Choose(int row) {
     MatchState *match = Match_StateGet();
-    int status;
+    const int category = (row - MATCH_ROW_ENTRY) / MATCH_ENTRY_STRIDE;
+    const int entry = (row - MATCH_ROW_ENTRY) % MATCH_ENTRY_STRIDE;
 
-    if (row == MATCH_ROW_CATEGORY) {
-        match->category = (match->category + delta + MATCH_ARENA_CATEGORIES) % MATCH_ARENA_CATEGORIES;
-        match->selection = 0;
-        status = setup_load_entries(match);
-    } else if (row == MATCH_ROW_ARENA) {
-        match->selection = (match->selection + delta + match->selection_count) % match->selection_count;
-        status = setup_name_entry(match);
-    } else {
+    if (row < MATCH_ROW_ENTRY || category >= MATCH_CATEGORY_COUNT ||
+        entry >= ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(category))) {
         return MOTECH_ERR_NOT_FOUND;
     }
-    if (status != MOTECH_OK) {
-        return status;
-    }
-    status = Match_CuePlay(MATCH_CUE_ARENA_STEP);
-    if (status != MOTECH_OK) {
-        return status;
-    }
-    return UI_ScreenRefresh(MATCH_SCREEN_SCENARIO);
+    match->category = category;
+    match->selection = entry;
+    const int status = setup_load_entries(match);
+    return status != MOTECH_OK ? status : UI_ScreenRefresh(MATCH_SCREEN_SCENARIO);
 }
 
 int Setup_Confirm(void) {

@@ -15,12 +15,9 @@ extern "C" {
 /** Audio cues of the match setup screens, numbered as data/audio/cues.json names them. */
 enum {
     MATCH_CUE_COUNT_STEP = 3713,
-    MATCH_CUE_ARENA_STEP = 3709,
+    MATCH_CUE_OPTION_STEP = 3712,
     MATCH_CUE_SCENARIO_OPEN = 3704
 };
-
-/** Arena categories the scenario screen pages through. */
-enum { MATCH_ARENA_CATEGORIES = 4 };
 
 /**
  * Plays one cue of the match setup screens as a flat event.
@@ -54,12 +51,30 @@ int Setup_Confirm(void);
 void Setup_Release(void);
 
 /**
- * Steps the arena category or entry of the scenario screen and refreshes it.
- * @param row MATCH_ROW_CATEGORY or MATCH_ROW_ARENA.
- * @param delta Plus or minus one.
+ * Sets the match to the entry a row of the scenario screen stands for, names it and refreshes the screen.
+ * @param row MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + entry.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a row that is no entry or a level with no name, or the refusal of the refresh.
+ */
+int Setup_Choose(int row);
+
+/**
+ * Reads the rules and the bots into the shared state, deals the bots a match with one local player must have and opens the
+ * match options screen.
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
-int Setup_Step(int row, int delta);
+int MatchOptions_Open(void);
+
+/**
+ * Turns a row of the match options screen by one and refreshes it. Every number wraps at its ends.
+ * @param row MATCH_ROW_LIMIT + a MatchLimit, MATCH_ROW_KILL_FRIEND, MATCH_ROW_BOTS or MATCH_ROW_BOT_SKILL.
+ * @param delta Below zero turns back, any other value turns forward.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for another row, MOTECH_ERR_INVALID for a limit the match type does not use, or the
+ *         refusal of the cue or the refresh.
+ */
+int MatchOptions_Step(int row, int delta);
+
+/** Frees the seats the bots of an earlier match hold and seats the bots of this one. */
+void MatchOptions_SeatBots(void);
 
 #ifdef __cplusplus
 }

@@ -21,7 +21,7 @@
 void Camera_SeatSurfaceSet(int seat, int window, float width, float height);
 
 /**
- * The viewport, scissor and preview flag of one player view.
+ * The viewport, scissor and fog of one player view.
  */
 typedef struct CameraViewState {
     R_Viewport viewport;
@@ -29,7 +29,6 @@ typedef struct CameraViewState {
     /** The cartridge's distance fog of the view: the fog colour and the near edge the camera blends. Draws copy it
      *  when the level has fog, and the renderer's fog level decides whether it shows. */
     R_FogState fog;
-    bool preview;
     bool valid;
 } CameraViewState;
 

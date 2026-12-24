@@ -216,7 +216,6 @@ extern float g_playerDamagePrimaryModeScale;
 extern float g_playerDamageSecondaryFixedPointScale;
 extern float g_playerDamageSecondaryModeScale;
 extern float g_playerReactionReserveTarget;
-extern float g_playerEyeMarkerYawAndHeight;
 extern float k_playerRecordDefaultPair;
 extern float k_playerRecordDefaultVectorValues;
 extern float k_playerRecordDefaultScalar;

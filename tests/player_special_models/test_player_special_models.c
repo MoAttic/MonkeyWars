@@ -47,6 +47,14 @@ static void check_table(void)
     Test_Check(g_playerSpecialModelIds[1] == SECOND_MODEL, "the second special model");
     Test_Check(g_playerSpecialModelIds[2] == FRAG_TAG_MODEL, "the third special model");
     Test_Check(g_fragTagModelId == g_playerSpecialModelIds[2], "the third special model is the Frag Tag model");
+    /* Every character of the roster has a model, the two special ones included. */
+    enum { SPECIAL_CHARACTER = 17 };
+    for (int character_index = 0; character_index < SPECIAL_CHARACTER; character_index++)
+        Test_Check(g_characterModelIds[character_index] == BODY_MODEL, "an ordinary character wears the shared body");
+    Test_Check(sizeof g_characterModelIds / sizeof g_characterModelIds[0] == SPECIAL_CHARACTER + 2 &&
+                   g_characterModelIds[SPECIAL_CHARACTER] == FIRST_MODEL &&
+                   g_characterModelIds[SPECIAL_CHARACTER + 1] == SECOND_MODEL,
+               "characters 17 and 18 wear the first two special models");
 }
 
 /** The first two models collect what an ordinary full player leaves. */

@@ -1,0 +1,427 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file test_create_match.c
+ * @brief The four Create Match pages with everything on them: each opens, solves and draws every picture and word at every
+ *        size, no line is refused as too wide, the 3D has its room and the cursor reaches every row.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "../../../tests/test_check.h"
+#include "../../../tests/test_matrix.h"
+#include "input/in_actions.h"
+#include "input/in_keymap.h"
+#include "input/in_life.h"
+#include "input/in_plugin.h"
+#include "input/tests/in_test_support.h"
+#include "motech/engine.h"
+#include "ui_test_pack.h"
+#include "../archive_art.h"
+#include "../screens/match_ids.h"
+#include "../screens/select_state.h"
+#include "../ui_scene.h"
+#include "../ui_screen.h"
+
+/** The archive has 201 pictures. The fixture font is wider than any letter of the cartridge fonts: 9 pixels less 2 of spacing. */
+enum { RECORDS = 201, PICTURE = 8, GLYPH_W = 9, GLYPH_CELL = 12, FONT_LINE = 10, FONT_BANKS = 7, MAX_IDS = 512 };
+
+/** What the last draw of a page asked of the renderer. */
+static struct {
+    int quads, glyphs;
+    int picture[RECORDS]; /* the quads that drew each archive picture */
+    int part[RECORDS];    /* the alpha of the last of them */
+} s_drawn;
+
+static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
+static uint8_t s_font[(UI_FONT_COLUMNS * GLYPH_CELL) * (UI_FONT_ROWS * GLYPH_CELL) * 4];
+static UI_SelectState s_game;
+static MwuiAction s_action;
+
+/* ---- the game behind the pages ----------------------------------------------------------------------------------- */
+
+void G_SelectSnapshot(int owner, UI_SelectState *state) {
+    (void)owner;
+    *state = s_game;
+}
+
+int Setup_Prepare(void) {
+    return MOTECH_OK;
+}
+
+int G_MenuAction(int owner, const MwuiAction *action) {
+    (void)owner;
+    s_action = *action;
+    return MOTECH_OK;
+}
+
+void G_MenuOpened(int owner) {
+    (void)owner;
+}
+
+void G_MenuClosed(int owner) {
+    (void)owner;
+}
+
+/* ---- the renderer ------------------------------------------------------------------------------------------------ */
+
+static int r_begin(void *self, uint32_t w, uint32_t h) {
+    (void)self, (void)w, (void)h;
+    return MOTECH_OK;
+}
+static int r_clear(void *self, MoTechColor color) {
+    (void)self, (void)color;
+    return MOTECH_OK;
+}
+static int r_viewport(void *self, MoTechViewport viewport) {
+    (void)self, (void)viewport;
+    return MOTECH_OK;
+}
+static int r_camera(void *self, const MoTechCamera *camera) {
+    (void)self, (void)camera;
+    return MOTECH_OK;
+}
+static int r_quad(void *self, const MoTechQuad *quad) {
+    (void)self;
+    /* A letter of a line a few pixels long can round to no width. */
+    const bool glyph = quad->image && quad->image->rgba == s_font;
+    Test_Check(isfinite(quad->dst.x) && isfinite(quad->dst.y) && isfinite(quad->dst.w) && isfinite(quad->dst.h),
+               "every quad has a place");
+    Test_Check(glyph ? quad->dst.w >= 0.0f && quad->dst.h >= 0.0f : quad->dst.w > 0.0f && quad->dst.h > 0.0f,
+               "every picture and fill has a size");
+    s_drawn.quads++;
+    if (!quad->image)
+        return MOTECH_OK;
+    s_drawn.glyphs += quad->image->rgba == s_font;
+    for (int i = 0; i < RECORDS; i++) {
+        if (quad->image->rgba == s_pictures[i]) {
+            s_drawn.picture[i]++;
+            s_drawn.part[i] = quad->color.a;
+        }
+    }
+    return MOTECH_OK;
+}
+static int r_slice(void *self, const MoTech9Slice *slice) {
+    (void)self, (void)slice;
+    return MOTECH_OK;
+}
+static int r_mesh(void *self, const MoTechMesh *mesh) {
+    (void)self, (void)mesh;
+    return MOTECH_OK;
+}
+static int r_end(void *self) {
+    (void)self;
+    return MOTECH_OK;
+}
+static int r_read(void *self, uint8_t *out, size_t capacity, uint32_t *w, uint32_t *h) {
+    (void)self, (void)out, (void)capacity, (void)w, (void)h;
+    return MOTECH_OK;
+}
+
+static const MoTechRendererApi k_api = {&s_drawn, r_begin, r_clear, r_viewport, r_camera, r_quad,
+                                        r_slice,  r_mesh,  r_end,   r_read,     r_end};
+
+/**
+ * Builds assets that hold every archive picture under the key the importer gives it.
+ * @return The assets.
+ */
+static UI_Assets *fixture_assets(void) {
+    static uint8_t art_px[2][16 * 16 * 4];
+    static MoTechImage skins[MWUI_SKIN_COUNT];
+    static MoTechImage atlas = {UI_FONT_COLUMNS * GLYPH_CELL, UI_FONT_ROWS * GLYPH_CELL, s_font};
+    static MoTechImage pictures[RECORDS];
+    const MoTechImage *banks[FONT_BANKS];
+    const MoTechImage art[UI_ART_COUNT] = {{16, 16, art_px[0]}, {16, 16, art_px[1]}};
+    UI_FontMetrics metrics;
+    UI_Assets *assets = nullptr;
+
+    memset(s_font, 255, sizeof s_font);
+    memset(art_px, 120, sizeof art_px);
+    ui_test_metrics_fill(&metrics, GLYPH_W, FONT_LINE);
+    metrics.letter_spacing = -2;
+    metrics.bank_count = FONT_BANKS;
+    for (int i = 0; i < FONT_BANKS; i++)
+        banks[i] = &atlas;
+    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++) {
+        const MwuiSkinSpec *spec = mwui_theme_skin(mwui_theme_shared(), (MwuiSkin)i);
+        uint8_t *pixels = calloc((size_t)spec->width * (size_t)spec->height, 4);
+        Test_Check(pixels != nullptr, "skin pixels");
+        skins[i] = (MoTechImage){(uint32_t)spec->width, (uint32_t)spec->height, pixels};
+    }
+    Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK, "the assets wrap the fixture");
+    for (int i = 0; i < RECORDS; i++) {
+        char key[8];
+        (void)snprintf(key, sizeof key, "%04d", i);
+        memset(s_pictures[i], 200, sizeof s_pictures[i]);
+        pictures[i] = (MoTechImage){PICTURE, PICTURE, s_pictures[i]};
+        Test_Check(UI_AssetsAddImage(assets, key, &pictures[i]) == MOTECH_OK, "one set holds the whole archive");
+    }
+    return assets;
+}
+
+/* ---- the pages --------------------------------------------------------------------------------------------------- */
+
+/** Opens a page and runs its opening to the end. */
+static void open_page(int owner) {
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the page opens");
+    for (int i = 0; i < 2 * MWUI_OPEN_TICKS; i++)
+        UI_SceneTick(nullptr);
+}
+
+/**
+ * Draws the open page at every size of the matrix and at the smallest and oddest ones, then once at 1920 by 1080, which the
+ * checks that follow read.
+ * @param assets The assets.
+ * @param what The page and its state.
+ */
+static void draw_everywhere(const UI_Assets *assets, const char *what) {
+    static const float odd[][2] = {{1, 1}, {32, 9}, {96, 96}, {1024, 768}, {3440, 1440}, {1080, 1920}, {1920, 1080}};
+    int refused = 0;
+    for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT + sizeof odd / sizeof odd[0]; i++) {
+        const bool table = i < TEST_MATRIX_SIZE_COUNT;
+        const float w = table ? (float)test_matrix_sizes[i].width : odd[i - TEST_MATRIX_SIZE_COUNT][0];
+        const float h = table ? (float)test_matrix_sizes[i].height : odd[i - TEST_MATRIX_SIZE_COUNT][1];
+        memset(&s_drawn, 0, sizeof s_drawn);
+        const int status = UI_SceneEmit(assets, &k_api, w, h);
+        if (status != MOTECH_OK) {
+            (void)fprintf(stderr, "%s at %gx%g: %s\n", what, (double)w, (double)h, motech_status_name(status));
+            refused++;
+        }
+    }
+    Test_Check(refused == 0, "no frame of a Create Match page is refused");
+    Test_Check(s_drawn.glyphs > 0, "the page draws its words");
+}
+
+/** Finds a row of the open page by its id, the one the cursor can stand on before a label of the same row. */
+static bool row_of(int id, UI_SceneRow *out) {
+    UI_SceneRow rows[MAX_IDS];
+    const int count = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
+    bool found = false;
+    for (int i = 0; i < count; i++) {
+        if (rows[i].id == id && (!found || rows[i].focusable)) {
+            *out = rows[i];
+            found = true;
+        }
+    }
+    return found;
+}
+
+/** Tells whether a picture was drawn in the last draw. */
+static bool shows(const char *key) {
+    return s_drawn.picture[atoi(key)] > 0;
+}
+
+/** Checks that a 3D box lies in the scene where the game is told to draw. */
+static void check_view(int id) {
+    UI_SceneRow row;
+    MwuiRect rect;
+    Test_Check(row_of(id, &row) && row.kind == MWUI_VIEWPORT, "the page leaves room for the 3D");
+    Test_Check(UI_SelectViewportRect(id, 1920.0f, 1080.0f, &rect) == MOTECH_OK && fabsf(row.x0 * 1920.0f - rect.x0) < 0.5f &&
+                   fabsf(row.y0 * 1080.0f - rect.y0) < 0.5f && fabsf(row.x1 * 1920.0f - rect.x1) < 0.5f &&
+                   fabsf(row.y1 * 1080.0f - rect.y1) < 0.5f,
+               "the game draws its 3D where the page leaves the room");
+}
+
+/**
+ * Walks the cursor from every row in every direction and checks that it reaches all of them.
+ * @param first The row the walk starts from.
+ */
+static void check_reach(int first) {
+    UI_SceneRow rows[MAX_IDS];
+    const int count = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
+    int queue[MAX_IDS], length = 0, total = 0;
+    MwuiBox boxes[MAX_IDS];
+    static MwuiNode nodes[MAX_IDS];
+    for (int i = 0; i < count; i++) {
+        if (!rows[i].focusable)
+            continue;
+        nodes[total] = (MwuiNode){.kind = MWUI_BUTTON, .id = rows[i].id};
+        boxes[total] = (MwuiBox){.node = &nodes[total], .focusable = 1,
+                                 .rect = {rows[i].x0 * 1920.0f, rows[i].y0 * 1080.0f, rows[i].x1 * 1920.0f, rows[i].y1 * 1080.0f}};
+        total++;
+    }
+    queue[length++] = first;
+    for (int at = 0; at < length; at++) {
+        for (int dir = MWUI_DIR_UP; dir <= MWUI_DIR_RIGHT; dir++) {
+            const int next = mwui_focus_step(boxes, total, queue[at], (MwuiDir)dir);
+            bool known = false;
+            for (int i = 0; i < length; i++)
+                known = known || queue[i] == next;
+            if (!known)
+                queue[length++] = next;
+        }
+    }
+    if (length != total)
+        (void)fprintf(stderr, "the cursor reaches %d of %d rows\n", length, total);
+    Test_Check(length == total, "the four directions reach every row of the page");
+}
+
+/** The character page: steel consoles, the unlocked portraits, a cursor and badges for each seat and glass on a free one. */
+static void check_characters(const UI_Assets *assets) {
+    static const char *const cursors[UI_SELECT_PLAYERS] = UI_ART_CURSORS;
+    memset(&s_game, 0, sizeof s_game);
+    s_game.open[0] = s_game.open[1] = s_game.open[5] = s_game.open[7] = true;
+    s_game.seat[0] = (UI_SelectSeat){.seated = true, .choosing = true, .cell = 0, .costume = 1, .costumes = 3};
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    draw_everywhere(assets, "character select with one player");
+    Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_RIGHT) && shows(UI_ART_GLASS_LEFT) && shows(UI_ART_GLASS_RIGHT),
+               "the steel bays stand on both sides of the glass");
+    Test_Check(s_drawn.picture[atoi(UI_ART_CELL)] == 18, "the grid has eighteen cells");
+    Test_Check(shows("0035") && shows("0022") && shows("0032") && shows("0027") && shows(UI_ART_PORTRAIT_RANDOM) && !shows("0021"),
+               "the unlocked characters and the question mark have their portraits and a locked one has none");
+    Test_Check(shows(cursors[0]) && !shows(cursors[1]), "each seated player has a cursor");
+    Test_Check(s_drawn.part[160] == 35 && s_drawn.part[161] == 255 && s_drawn.part[156] == 35, "the worn costume is lit");
+    check_view(UI_SELECT_ID_CHARACTER_VIEW);
+    UI_SceneRow row;
+    Test_Check(!row_of(UI_SELECT_ID_CHARACTER_VIEW + 1, &row), "a free seat has glass and no 3D");
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_CHARACTER_CELL, "the cursor starts on the player's character");
+    check_reach(UI_SELECT_ID_CHARACTER_CELL);
+    Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS &&
+                   s_action.id == UI_SELECT_ID_CHARACTER_RANDOM,
+               "down from the first character is the question mark");
+    Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK &&
+                   UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_CHARACTER_RANDOM,
+               "a refresh leaves the cursor on the question mark");
+
+    for (int i = 0; i < UI_SELECT_ROSTER; i++)
+        s_game.open[i] = true;
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+        s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .cell = 4 * i, .costumes = 3};
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    draw_everywhere(assets, "character select with four players and every character");
+    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+        Test_Check(shows(cursors[i]), "four players have four cursors");
+        check_view(UI_SELECT_ID_CHARACTER_VIEW + i);
+    }
+    check_reach(UI_SELECT_ID_CHARACTER_CELL);
+}
+
+/** The loadout page: the badge, the name and the wire of the item under the cursor in every seat and column. */
+static void check_loadouts(const UI_Assets *assets) {
+    /* The longest name of the loadout tables. */
+    static const char longest[] = "CHEST BURSTER";
+    memset(&s_game, 0, sizeof s_game);
+    for (int turn = 0; turn < UI_SELECT_PLAYERS; turn++) {
+        for (int column = 0; column <= UI_SELECT_EQUIP_COLUMNS; column++) {
+            s_game.player = turn;
+            for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+                s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = i >= turn, .column = column,
+                                                       .badge = {169, 171, 179, 154, 152}};
+                if (column < UI_SELECT_EQUIP_COLUMNS)
+                    (void)snprintf(s_game.loadout[i].item, sizeof s_game.loadout[i].item, "%s", longest);
+            }
+            open_page(UI_SELECT_OWNER_EQUIPMENT);
+            draw_everywhere(assets, "weapon select");
+            const bool ok = column == UI_SELECT_EQUIP_COLUMNS;
+            Test_Check(UI_SceneFocus(UI_LAYER_MENU) == (ok ? UI_SELECT_ID_EQUIP_CONFIRM : UI_SELECT_ID_EQUIP_CHOICE + column),
+                       "the cursor stands on the player's column");
+            Test_Check(shows("0169") && shows("0171") && shows("0179") && shows("0154") && shows("0152") && shows(UI_ART_OK),
+                       "every item has its badge");
+            Test_Check(shows(UI_ART_WIRE) == !ok, "a wire leads to the item under the cursor");
+            for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+                UI_SceneRow row;
+                check_view(UI_SELECT_ID_EQUIP_VIEW + i);
+                Test_Check(row_of(UI_SELECT_ID_EQUIP_ITEM_VIEW + i, &row) == (!ok && i >= turn),
+                           "a player who chooses has room for the 3D item");
+            }
+            check_reach(UI_SELECT_ID_EQUIP_CHOICE);
+        }
+    }
+    memset(&s_game, 0, sizeof s_game);
+    s_game.loadout[0] = (UI_SelectLoadout){.seated = true, .choosing = true, .fixed = true, .column = UI_SELECT_EQUIP_COLUMNS};
+    open_page(UI_SELECT_OWNER_EQUIPMENT);
+    draw_everywhere(assets, "weapon select with a fixed loadout");
+    Test_Check(shows(UI_ART_OK) && UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_EQUIP_CONFIRM, "a fixed loadout offers OK alone");
+}
+
+/** The arena page: four chains with every arena on them, the chosen one lit, and the two faces of its bays. */
+static void check_arenas(const UI_Assets *assets) {
+    static const int entries[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
+    MatchState *match = Match_StateGet();
+    UI_SceneRow row;
+    for (int category = 0; category < MATCH_CATEGORY_COUNT; category++) {
+        for (int entry = 0; entry < entries[category]; entry += entry == 0 ? 1 : entries[category] - 2) {
+            match->category = category;
+            match->selection = entry;
+            /* The longest name of a level. */
+            (void)snprintf(match->arena, sizeof match->arena, "%s", entry == 0 ? "GAUNTLET" : "PROVING GROUNDS");
+            open_page(MATCH_SCREEN_SCENARIO);
+            draw_everywhere(assets, "arena select");
+            Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_BAR) && !shows(UI_ART_CONSOLE_RIGHT),
+                       "one console and the narrow bar frame the chains");
+            Test_Check(s_drawn.picture[atoi(UI_ART_LINK_LEFT)] == 36 && s_drawn.picture[atoi(UI_ART_LINK_RIGHT)] == 36,
+                       "the chains have a link for each of the 36 arenas");
+            Test_Check(UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + entry,
+                       "the cursor stands on the chosen entry");
+            Test_Check(row_of(MATCH_VIEW_ARENA, &row) == (entry != 0), "one arena shows live and a Gauntlet shows glass");
+        }
+    }
+    for (int category = 0; category < MATCH_CATEGORY_COUNT; category++) {
+        for (int entry = 0; entry < MATCH_ENTRY_STRIDE; entry++)
+            Test_Check(row_of(MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + entry, &row) == (entry < entries[category]),
+                       "every entry of a category is a row and nothing past it");
+    }
+    check_reach(MATCH_ROW_ENTRY);
+}
+
+/** The options page: its eight settings, START GAME and GO BACK, and the cursor passes over the limits that do not count. */
+static void check_options(const UI_Assets *assets) {
+    static const int rows[] = {MATCH_ROW_LIMIT + MATCH_LIMIT_FRAG, MATCH_ROW_LIMIT + MATCH_LIMIT_TIME,
+                               MATCH_ROW_LIMIT + MATCH_LIMIT_TAG,  MATCH_ROW_LIMIT + MATCH_LIMIT_FLAG,
+                               MATCH_ROW_KILL_FRIEND,              MATCH_ROW_BOTS,
+                               MATCH_ROW_BOT_SKILL,                MATCH_ROW_BOT_CONFIG,
+                               MATCH_ROW_START,                    MATCH_ROW_BACK};
+    MatchState *match = Match_StateGet();
+    match->selection = 1;
+    for (int skill = 0; skill < MATCH_SKILL_COUNT; skill++) {
+        match->options = (MatchOptions){.limit = {100, 100, 100, 100}, .limit_off = {0, 0, 1, 1}, .kill_friend = skill & 1,
+                                        .bots = 3, .bots_min = 1, .bots_max = 3, .skill = skill};
+        open_page(MATCH_SCREEN_OPTIONS);
+        draw_everywhere(assets, "match options");
+    }
+    float last = -1.0f;
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
+        UI_SceneRow row;
+        Test_Check(row_of(rows[i], &row) && row.y0 > last, "the ten rows stand in the order of the page");
+        Test_Check(row.focusable == (rows[i] != MATCH_ROW_LIMIT + MATCH_LIMIT_TAG && rows[i] != MATCH_ROW_LIMIT + MATCH_LIMIT_FLAG),
+                   "the cursor takes the rows of the match type alone");
+        last = row.y0;
+    }
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_START, "the page opens on START GAME");
+    check_reach(MATCH_ROW_START);
+    Test_Check(UI_ScreenInput(MWUI_IN_UP, 0.0f, 0.0f) == MOTECH_OK && UI_ScreenInput(MWUI_IN_UP, 0.0f, 0.0f) == MOTECH_OK &&
+                   s_action.id == MATCH_ROW_BOT_SKILL && UI_ScreenInput(MWUI_IN_LEFT, 0.0f, 0.0f) == MOTECH_OK &&
+                   s_action.kind == MWUI_ACT_ADJUST && s_action.delta == -1,
+               "left turns the row under the cursor");
+}
+
+/**
+ * Runs the checks of the four pages.
+ * @return 0 when every check passed.
+ */
+int main(void) {
+    ui_test_pack_load();
+    Test_Check(InTest_Engine() != nullptr, "the test engine builds before the plugin that reads it");
+    const MoTechPluginInfo info = IN_Plugin();
+    Test_Check(motech_engine_register_plugin(InTest_Engine(), &info) == MOTECH_OK, "the input plugin registers");
+    motech_config_unbind_all(IN_Config());
+    Test_Check(IN_KeymapAssignMenu(IN_Config(), "enter", IN_MENU_CONFIRM) == MOTECH_OK, "Enter confirms");
+    UI_Assets *assets = fixture_assets();
+    UI_ScreensSelect();
+    UI_ScreensMatch();
+    check_characters(assets);
+    check_loadouts(assets);
+    check_arenas(assets);
+    check_options(assets);
+    motech_config_unbind_all(IN_Config());
+    open_page(MATCH_SCREEN_SCENARIO);
+    draw_everywhere(assets, "arena select with nothing bound to confirm");
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    UI_AssetsFree(assets);
+    IN_Shutdown();
+    return 0;
+}

@@ -188,21 +188,15 @@ int UI_TextLayout(const UI_Font *font, const char *line, UI_TextBox box, UI_Text
 }
 
 /**
- * Picks the bank a style draws from.
+ * Picks the bank a style draws from. A style is the number of its bank.
  * @param font the font
  * @param style the style
  * @return the bank index, or a negative value when the font has no bank for the style
  */
 static int bank_of(const UI_Font *font, UI_FontStyle style)
 {
-    const int count = font->metrics.bank_count;
-    switch (style) {
-    case UI_FONT_STYLE_NORMAL:
-        return 0;
-    case UI_FONT_STYLE_HIGHLIGHT:
-        return count > 1 ? 1 : -1;
-    }
-    return -1;
+    const int bank = (int)style;
+    return bank >= 0 && bank < font->metrics.bank_count ? bank : -1;
 }
 
 /**

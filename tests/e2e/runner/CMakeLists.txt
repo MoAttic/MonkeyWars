@@ -10,7 +10,7 @@ set(runner_floors "${CMAKE_CURRENT_SOURCE_DIR}/fps-floors.txt")
 set(runner_default_scenarios
     4bot-demo-hopeless 1p-hopeless 2p-splitscreen-hopeless 3p-splitscreen-hopeless 4p-splitscreen-hopeless
     4p-splitscreen-stronghold
-    menus charselect-4p-sweep match-results-1p trials-1p-win trials-1p-cathedral-preview
+    menus charselect-4p-sweep create-match-1p match-results-1p trials-1p-win trials-1p-cathedral-preview
     trials-1p-boss-bastille trials-1p-boss-mantid trials-1p-boss-fight trials-1p-boss-talset
     pause-4p pause-player-options cheats-4p-random console-quickmatch-2p-hopeless console-quickmatch-3p-cathedral
     console-demo-3bot-stronghold)
@@ -40,7 +40,7 @@ if(NOT TARGET monkeywars_runner)
     return()
 endif()
 # Slices of the default scenarios by what they exercise, as CTest labels e2e_menus and e2e_gameplay.
-set(runner_menu_scenarios menus charselect-4p-sweep pause-4p pause-player-options cheats-4p-random
+set(runner_menu_scenarios menus charselect-4p-sweep create-match-1p pause-4p pause-player-options cheats-4p-random
     console-quickmatch-2p-hopeless console-quickmatch-3p-cathedral)
 # Layer 2b, view: a menu run and a split screen match at unusual aspect ratios and at high resolution, as
 # <slug>:<width>x<height>. The picture size comes from the window, so these catch layout and scaling faults.

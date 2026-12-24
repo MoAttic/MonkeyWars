@@ -191,6 +191,25 @@ static void run(bool smp) {
     Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count == 2, "the packet holds both passes");
     R_FramePacketFree(&packet);
 
+    /* A preview is recorded with the world and drawn over the menu, whatever was recorded after it. */
+    Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK, "a frame with an overlay");
+    R_Pass preview, above;
+    R_PassInit(&preview);
+    preview.clear_flags = R_CLEAR_NONE;
+    preview.overlay = true;
+    R_PassInit(&above);
+    above.clear_flags = R_CLEAR_NONE;
+    Test_Check(R_FramePass(&world) == MOTECH_OK && R_FramePass(&preview) == MOTECH_OK && R_FramePass(&above) == MOTECH_OK &&
+                   R_FramePass(&preview) == MOTECH_OK && api->draw_quad(api->self, &dot) == MOTECH_OK,
+               "the world, a preview, another world pass, a second part of the preview and a 2D draw");
+    Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count == 5 && !packet.list.passes[0].overlay &&
+                   !packet.list.passes[1].overlay && packet.list.passes[1].clear_flags == R_CLEAR_NONE &&
+                   packet.list.passes[2].has_mesh && packet.list.passes[3].overlay && packet.list.passes[4].overlay,
+               "the preview is drawn last, over the 2D draw");
+    Test_Check(packet.list.passes[3].clear_flags == R_CLEAR_DEPTH && packet.list.passes[4].clear_flags == R_CLEAR_NONE,
+               "the parts of a preview share one depth, cleared of the world");
+    R_FramePacketFree(&packet);
+
     R_PluginShutdown();
     Test_Check(atomic_load(&rendered) > before && atomic_load(&presented) >= 1 && atomic_load(&uploads) >= 1,
                "the platform drew, presented and uploaded");

@@ -50,12 +50,39 @@ int Menu_LoadCharacterPreview(struct SelectionScreenPlayer *entry, s32 player);
 bool Menu_PlayerIsChoosing(s32 player);
 
 /**
- * Moves a choosing player to the next character the profiles unlocked, in roster order, with the first costume.
- * @param player Player slot 0 to 3.
- * @param delta Minus one or one.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a player who is not choosing or another delta, or the refusal of the preview.
+ * Tells which characters the profiles unlocked for the play mode in force.
+ * @param open Receives one answer for each of the seventeen rows of the roster table.
  */
-int Menu_StepPlayerCharacter(s32 player, s32 delta);
+void Menu_OpenCharacters(bool open[]);
+
+/**
+ * Gives a choosing player the character of a roster row. Another character starts in its first costume.
+ * @param player Player slot 0 to 3.
+ * @param row Row of the roster table.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a player who is not choosing, a row out of range or a locked character, or the
+ *         refusal of the preview.
+ */
+int Menu_ChoosePlayerCharacter(s32 player, s32 row);
+
+/**
+ * Counts the costumes a player's profile holds for a character.
+ * @param player Player slot 0 to 3.
+ * @param key Character key.
+ * @return The count, at least 1.
+ */
+s32 Menu_CountCostumes(s32 player, s32 key);
+
+struct ModelPreview;
+
+/**
+ * Loads the portrait of a seated player's character for the loadout page.
+ * @param model Receives the preview.
+ * @param character Character number of the match settings.
+ * @param player Player slot 0 to 3.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a slot out of range or a character the roster lacks, or MOTECH_ERR_NOT_FOUND when
+ *         the loaded world holds no such model.
+ */
+int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 player);
 
 /**
  * Steps a choosing player's costume to the next one the profile unlocked for the character.
@@ -80,8 +107,8 @@ int Menu_ConfirmPlayerCharacter(s32 player);
 int Menu_ReopenPlayerCharacter(void);
 
 /**
- * Draws the character select bays into the open frame: each bay black, then the portrait of a seated player inside it.
- * Draws nothing while another screen is on top. Call it once a built frame, after the world.
+ * Draws the bays of the character and loadout pages into the open frame: the bay of each seated player black, then the
+ * portrait inside it. Draws nothing while another screen is on top. Call it once a built frame, after the world.
  */
 void Menu_DrawCharacterPreviews(void);
 

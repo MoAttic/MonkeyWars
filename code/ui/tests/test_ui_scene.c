@@ -1200,6 +1200,14 @@ int G_MenuAction(int owner, const MwuiAction *action)
 }
 void G_MenuOpened(int owner) { (void)owner; }
 void G_MenuClosed(int owner) { (void)owner; }
+/** The bot the configuration page shows. */
+void G_SelectSnapshot(int owner, UI_SelectState *state)
+{
+    (void)owner;
+    snprintf(state->join_bot, sizeof state->join_bot, "1");
+    snprintf(state->join_rank, sizeof state->join_rank, "NORMAL");
+    snprintf(state->join_model, sizeof state->join_model, "TUROK");
+}
 int G_TrialsCatalog(TrialsCatalog *catalog)
 {
     /* Every third trial is still locked, so both kinds of cell are drawn. */
@@ -1347,7 +1355,7 @@ static void check_console_solve(const MwuiTheme *theme)
 
 /**
  * Opens every screen of the slices this test links and draws it at every matrix size. A text key that answers nullptr is the
- * error of the draw, so a draw that succeeds means no registered key was left without words. The four console screens must
+ * error of the draw, so a draw that succeeds means no registered key was left without words. The console screens must
  * place their bays on the frame and wear the sidebar and inset skins, and every other screen must wear none.
  */
 static void check_registered_screens(const UI_Assets *assets, const MoTechRendererApi *api, uint8_t *const *skin_px)
@@ -1361,8 +1369,6 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
         int first_view; /* the node id of the first bay, then one more for each next bay */
         int views;
     } screens[] = {
-        {UI_SELECT_OWNER_CHARACTER, 1, UI_SELECT_ID_CHARACTER_VIEW, 4},
-        {UI_SELECT_OWNER_EQUIPMENT, 1, UI_SELECT_ID_EQUIP_VIEW, 1},
         {TRIALS_OWNER_CATALOG, 0, TRIALS_ID_VIEW_UPPER, 2},
         {TRIALS_OWNER_OPTIONS, 0, TRIALS_ID_VIEW_UPPER, 2},
         {UI_SELECT_OWNER_JOIN, -1, 0, 0},
@@ -1373,15 +1379,6 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
     };
     static const UI_ConsolePart bays[4] = {UI_CONSOLE_UPPER_BAY, UI_CONSOLE_LOWER_BAY, UI_CONSOLE_RIGHT_UPPER_BAY,
                                            UI_CONSOLE_RIGHT_LOWER_BAY};
-    UI_SelectState *state = UI_SelectStateGet();
-    for (int p = 0; p < UI_SELECT_PLAYERS; ++p) {
-        snprintf(state->character_name[p], sizeof state->character_name[p], "TUROK");
-        snprintf(state->character_phase[p], sizeof state->character_phase[p], "READY");
-    }
-    for (int c = 0; c < UI_SELECT_EQUIP_COLUMNS; ++c)
-        snprintf(state->equip_name[c], sizeof state->equip_name[c], "NONE");
-    snprintf(state->join_rank, sizeof state->join_rank, "NOVICE");
-    snprintf(state->join_model, sizeof state->join_model, "TUROK");
     for (size_t k = 0; k < sizeof screens / sizeof screens[0]; ++k) {
         UI_ScreenReset();
         UI_SceneClearAll();
@@ -1428,8 +1425,7 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
             Test_Check(status == MOTECH_OK, "a registered screen draws at the smallest and the oddest sizes");
         }
         /* The game refreshes a select screen after every action, so a refresh must leave the cursor on the row it is on. */
-        if (screens[k].owner == UI_SELECT_OWNER_CHARACTER || screens[k].owner == UI_SELECT_OWNER_EQUIPMENT ||
-            screens[k].owner == UI_SELECT_OWNER_JOIN) {
+        if (screens[k].owner == UI_SELECT_OWNER_JOIN) {
             const int layer = UI_SceneTopLayer();
             const int first = UI_SceneFocus(layer);
             MwuiAction moved;

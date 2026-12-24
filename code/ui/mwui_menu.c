@@ -13,7 +13,7 @@ enum { MAX_DEPTH = 32, MAX_CHILDREN = 128 };
 
 MwuiSkin mwui_node_skin(const MwuiNode *node)
 {
-    if (!node || node->plain || node->caption)
+    if (!node || node->plain || node->caption || node->bare)
         return MWUI_SKIN_NONE;
     if (node->skin != MWUI_SKIN_NONE)
         return node->skin;
@@ -35,11 +35,12 @@ MwuiSkin mwui_node_skin(const MwuiNode *node)
 /**
  * Tells whether a node holds children.
  * @param n the node
- * @return 1 for a panel, box or grid, else 0
+ * @return 1 for a panel, box, grid or page, else 0
  */
 static int is_container(const MwuiNode *n)
 {
-    return n->kind == MWUI_PANEL || n->kind == MWUI_VBOX || n->kind == MWUI_HBOX || n->kind == MWUI_GRID;
+    return n->kind == MWUI_PANEL || n->kind == MWUI_VBOX || n->kind == MWUI_HBOX || n->kind == MWUI_GRID ||
+           n->kind == MWUI_PAGE;
 }
 
 /**
@@ -119,7 +120,10 @@ static Size measure(const MwuiNode *n, const MwuiTheme *theme, float scale, int 
     Size s = {0, 0};
     if (depth > MAX_DEPTH)
         return s;
-    if (n->kind == MWUI_GRID) {
+    if (n->kind == MWUI_PAGE) { /* a page fills the room it is given: its cells follow from that room */
+        s.w = 0;
+        s.h = 0;
+    } else if (n->kind == MWUI_GRID) {
         const Border b = border_of(n, theme, scale);
         const float gap = theme->spacing.gap * scale;
         float cell_w = 0, cell_h = 0;
@@ -197,6 +201,16 @@ typedef struct {
     int written;
 } Solve;
 
+MwuiRect mwui_page_box(MwuiRect page, MwuiCells cells)
+{
+    const float unit = fminf((page.x1 - page.x0) / 4.0f, (page.y1 - page.y0) / 3.0f);
+    const float w = 4.0f * unit, h = 3.0f * unit;
+    const float x = (page.x0 + page.x1 - w) * 0.5f, y = (page.y0 + page.y1 - h) * 0.5f;
+    const float cell_w = w / (float)MWUI_PAGE_COLUMNS, cell_h = h / (float)MWUI_PAGE_ROWS;
+    return (MwuiRect){floorf(x + cells.x * cell_w + 0.5f), floorf(y + cells.y * cell_h + 0.5f),
+                      floorf(x + (cells.x + cells.w) * cell_w + 0.5f), floorf(y + (cells.y + cells.h) * cell_h + 0.5f)};
+}
+
 static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth)
 {
     MwuiBox *box = &s->out[s->written++];
@@ -206,6 +220,13 @@ static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth)
     box->focusable = is_focusable(n);
     if (!is_container(n))
         return;
+    if (n->kind == MWUI_PAGE) {
+        for (int i = 0; i < n->child_count; i++) {
+            const MwuiNode *child = &n->children[i];
+            place(s, child, child->kind == MWUI_PAGE ? rect : mwui_page_box(rect, child->cells), depth + 1);
+        }
+        return;
+    }
     const Border b = border_of(n, s->theme, s->scale);
     MwuiRect in = {rect.x0 + b.l, rect.y0 + b.t, rect.x1 - b.r, rect.y1 - b.b};
     if (in.x1 < in.x0)

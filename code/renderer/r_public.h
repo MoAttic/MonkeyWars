@@ -247,6 +247,8 @@ typedef struct R_Pass {
      * before the lights see them. weapon_pass shades the first person weapon by all the lights, with its own highlight. */
     bool lit;
     bool weapon_pass;
+    /* A pass of the menu's 3D previews: the frame draws it over the 2D draws and not under them. */
+    bool overlay;
     float model[16];
     const R_LightSet *lights;
 } R_Pass;

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Create Match from the player count to the match start over the real game units: the character page, the loadout page, the
-# arena page with its real arena tables and the match options, and the Trials pages that lead to the character page. The
+# arena page with its real arena tables, the match options with the real bot dealer, and the Trials pages that lead to the character page. The
 # screen stack, the audio, the profiles, the world and the heap are faked.
 cmake_minimum_required(VERSION 3.28)
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -10,6 +10,14 @@ set(units
     "${root}/code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c"
     "${root}/code/game/src/FRONTEND/PLAYERCOUNT/PLAYERCOUNT.c"
     "${root}/code/game/src/FRONTEND/MATCH/MATCH.c"
+    "${root}/code/game/src/FRONTEND/MATCH/MATCH_OPTIONS.c"
+    "${root}/code/game/src/FRONTEND/JOIN/FRONTEND_SELECTNEXTJOINMODEL.c"
+    "${root}/code/game/src/FRONTEND/JOIN/JOIN_CYCLEJOINREQUESTRANK.c"
+    "${root}/code/game/src/FRONTEND/JOIN/JOIN_GETJOINREQUESTRANK.c"
+    "${root}/code/game/src/FRONTEND/JOIN/JOIN_RANDOMIZEJOINREQUESTENTRIES.c"
+    "${root}/code/game/src/FRONTEND/JOIN/JOIN_UPDATEJOINREQUESTDISPLAY.c"
+    "${root}/code/game/src/DATA/FRONTEND/I/CONSTANTS/G_REWARDITEMTIERS.c"
+    "${root}/code/game/src/DATA/NATIVE/runtime.c"
     "${root}/code/game/src/FRONTEND/SETUP/SETUP.c"
     "${root}/code/game/src/FRONTEND/SETUP/CUP.c"
     "${root}/code/game/src/FRONTEND/RANDOM/RANDOM_REPLACETEXTOCCURRENCES.c"

@@ -129,7 +129,8 @@ struct CacheResourceBlockView g_frontendClipBounds;
 struct t_resource g_frontendResourceState;
 BufferPool g_frontendResourceScreenCount;
 void *g_frontendResourceScreenFlags;
-struct PlayerJoinRequestEntry g_joinRequestEntries[3];
+/* No bot waits for a seat: an entry with an id of 0 or more is one. */
+struct PlayerJoinRequestEntry g_joinRequestEntries[3] = {{.id = -1}, {.id = -1}, {.id = -1}};
 struct Cup g_scenarioCupProgress;
 LevelGoal g_currentResultMode;
 s32 g_initialMatchStartPending;

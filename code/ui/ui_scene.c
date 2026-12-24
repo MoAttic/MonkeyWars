@@ -277,7 +277,10 @@ static int solve_scene(const UI_Scene *scene, float target_w, float target_h, Mw
         *count = laid;
         return 1;
     }
-    const float scale = fminf(target_w / scene->design_w, target_h / scene->design_h);
+    /* The words of a cartridge page keep their size to its grid, which covers the centred 4:3 rectangle of the target. */
+    const float scale = scene->root->kind == MWUI_PAGE
+                            ? 3.0f * fminf(target_w / 4.0f, target_h / 3.0f) / scene->design_h
+                            : fminf(target_w / scene->design_w, target_h / scene->design_h);
     float w, h;
     if (!mwui_measure(scene->root, scene->theme, scale, &w, &h))
         return -1;
@@ -1344,9 +1347,71 @@ static int draw_bars(const UI_Assets *assets, const MoTechRendererApi *r, const 
 }
 
 /**
+ * Draws a fill: one rectangle of the fade color, or for a fill that fades down one strip for each row of cells, each a step
+ * clearer than the one above it.
+ * @return a MoTechStatus
+ * @param r the r
+ * @param theme the theme
+ * @param box the solved fill
+ */
+static int draw_fill(const MoTechRendererApi *r, const MwuiTheme *theme, const MwuiBox *box)
+{
+    const MwuiRect rc = box->rect;
+    MoTechColor color = color_of(theme->color[MWUI_COLOR_FADE]);
+    color.a = blend_alpha(color.a, box->node);
+    if (!has_area(rc))
+        return MOTECH_OK;
+    if (!box->node->fade_down)
+        return draw_solid(r, rc, color);
+    const int strips = (int)fmaxf(1.0f, fminf(ceilf(box->node->cells.h), rc.y1 - rc.y0));
+    const float top_alpha = (float)color.a, step = (rc.y1 - rc.y0) / (float)strips;
+    for (int i = 0; i < strips; ++i) {
+        const float y0 = floorf(rc.y0 + (float)i * step + 0.5f), y1 = floorf(rc.y0 + (float)(i + 1) * step + 0.5f);
+        color.a = (uint8_t)lroundf(top_alpha * (1.0f - ((float)i + 0.5f) / (float)strips));
+        if (!(y1 > y0) || color.a == 0)
+            continue;
+        const int status = draw_solid(r, (MwuiRect){rc.x0, y0, rc.x1, y1}, color);
+        if (status != MOTECH_OK)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Draws a picture stretched across a box and repeated down it, one picture row to a row of cells. The last copy is cut.
+ * @return a MoTechStatus, MOTECH_ERR_CONTRACT for a box with no cells
+ * @param r the r
+ * @param image the picture
+ * @param box the solved image
+ * @param tint the tint, alpha included
+ */
+static int draw_tiled_down(const MoTechRendererApi *r, const MoTechImage *image, const MwuiBox *box, MoTechColor tint)
+{
+    const MwuiRect rc = box->rect;
+    const float rows = box->node->cells.h, image_h = (float)image->height;
+    if (!(rows > 0.0f))
+        return MOTECH_ERR_CONTRACT;
+    const float cell = (rc.y1 - rc.y0) / rows;
+    for (float at = 0.0f; at < rows; at += image_h) {
+        const float used = fminf(image_h, rows - at);
+        const float y0 = floorf(rc.y0 + at * cell + 0.5f), y1 = floorf(rc.y0 + (at + used) * cell + 0.5f);
+        if (!(y1 > y0))
+            continue;
+        const MoTechQuad q = {.dst = {rc.x0, y0, rc.x1 - rc.x0, y1 - y0},
+                              .src = {0.0f, 0.0f, (float)image->width, used},
+                              .image = image,
+                              .color = tint};
+        const int status = r->draw_quad(r->self, &q);
+        if (status != MOTECH_OK)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Draws every MWUI_IMAGE and MWUI_FILL node in tree order: contained images fitted inside their box and centred, covering
- * images zoomed to fill their box, both keeping the picture's aspect, and fills as solid rectangles of the fade color. A
- * silhouette image is drawn black through its own alpha.
+ * images zoomed to fill their box, both keeping the picture's aspect, stretched and tiled ones over the whole box, and fills
+ * as rectangles of the fade color. A silhouette image is drawn black through its own alpha.
  * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND for a key the assets do not hold
  * @param assets the assets
  * @param r the r
@@ -1359,11 +1424,9 @@ static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, cons
 {
     for (int i = 0; i < n; ++i) {
         if (boxes[i].node->kind == MWUI_FILL) {
-            if (has_area(boxes[i].rect)) {
-                const int filled = draw_solid(r, boxes[i].rect, color_of(theme->color[MWUI_COLOR_FADE]));
-                if (filled != MOTECH_OK)
-                    return filled;
-            }
+            const int filled = draw_fill(r, theme, &boxes[i]);
+            if (filled != MOTECH_OK)
+                return filled;
             continue;
         }
         if (boxes[i].node->kind != MWUI_IMAGE)
@@ -1380,6 +1443,10 @@ static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, cons
         if (boxes[i].node->fit == MWUI_FIT_COVER) {
             status = draw_part(r, image, cover_part((float)image->width, (float)image->height, bw, bh, 0.5f), boxes[i].rect,
                                tint);
+        } else if (boxes[i].node->fit == MWUI_FIT_STRETCH) {
+            status = draw_part(r, image, (MoTechRect){0.0f, 0.0f, 1.0f, 1.0f}, boxes[i].rect, tint);
+        } else if (boxes[i].node->fit == MWUI_FIT_TILE_DOWN) {
+            status = draw_tiled_down(r, image, &boxes[i], tint);
         } else {
             const float px_aspect = boxes[i].node->pixel_aspect > 0.0f ? boxes[i].node->pixel_aspect : 1.0f;
             const float disp_w = (float)image->width * px_aspect;
@@ -1616,15 +1683,15 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         const MwuiRect rc = boxes[i].rect;
         const bool skinned = mwui_node_skin(node) != MWUI_SKIN_NONE;
         const bool pause = scene->backdrop == UI_BACKDROP_PAUSE && !node->plain;
-        const UI_Font *font = node->plain ? UI_AssetsPromptFont(assets) : UI_AssetsFont(assets);
+        const UI_Font *font = node->plain || node->thin ? UI_AssetsPromptFont(assets) : UI_AssetsFont(assets);
         /* A skinned row draws its words at the archive's one font scale, or in the middle eight tenths of a row too low for
          * it. A pause row keeps the size its screen zooms it to. A line of a notice is as low as its words, so it has no such
          * middle and draws at the archive's font scale up to its whole height. */
         const float row_h = rc.y1 - rc.y0;
         const float over = row_h - (float)font->metrics.line_height * scene->theme->spacing.font_px * scale;
-        const float inset_y = node->caption               ? fmaxf(over, 0.0f) * 0.5f
+        const float inset_y = node->caption || node->bare  ? fmaxf(over, 0.0f) * 0.5f
                               : !skinned && !node->heading ? 0.0f
-                              : pause       ? fminf(1.5f * scale, row_h * 0.10f)
+                              : pause       ?fminf(1.5f * scale, row_h * 0.10f)
                                             : fmaxf(over, row_h * 0.20f) * 0.5f;
         const float y0 = rc.y0 + inset_y, y1 = rc.y1 - inset_y;
         const float x_left = row ? rc.x0 + pad : rc.x0, x_right = row ? rc.x1 - pad : rc.x1;
@@ -1639,6 +1706,9 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             return MOTECH_ERR_NOT_FOUND;
         if (node->value_key && !value_line)
             return MOTECH_ERR_NOT_FOUND;
+        /* On a target so small that a row of the page is under a pixel high, its box is a rounding and holds no words. */
+        if (node->bare && node->cells.h * scale < 1.0f)
+            continue;
         float mid = x_right;
         float meter_vw = 0.0f; /* the room a meter's level reads in, left of its track so it never crosses the fill */
         if (meter) {
@@ -1662,11 +1732,12 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         /* The gold of the menu text is in the normal glyph bank: a row shows its state by the alpha it draws that gold at, and
          * a caption that is no row is opaque. Every line of a notice is an idle row, the one that takes the press too. A plain
          * prompt is the one flat tint of the subtle color. */
-        UI_FontStyle style = UI_FONT_STYLE_NORMAL;
+        UI_FontStyle style = (UI_FontStyle)node->bank;
         MoTechColor color = {255, 255, 255, 255};
         if (node->caption) {
             color = color_of(scene->theme->color[MWUI_COLOR_ROW]);
-        } else if (boxes[i].focusable || node->disabled) {
+        } else if (boxes[i].focusable || node->disabled || (node->bare && node->id != 0)) {
+            /* A bare label with the id of a row is a part of that row and lights up with it. */
             const bool focused = node->id != 0 && node->id == scene->focus_id;
             color = color_of(scene->theme->color[node->disabled ? MWUI_COLOR_ROW_DISABLED
                                                  : focused      ? MWUI_COLOR_ROW_FOCUS
@@ -1702,6 +1773,10 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                                 (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON || node->kind == MWUI_TABS)
                             ? UI_TEXT_CENTRE
                             : UI_TEXT_LEFT;
+                if (node->align != MWUI_ALIGN_AUTO)
+                    align = node->align == MWUI_ALIGN_LEFT    ? UI_TEXT_LEFT
+                            : node->align == MWUI_ALIGN_RIGHT ? UI_TEXT_RIGHT
+                                                              : UI_TEXT_CENTRE;
             } else if (meter) { /* the level reads in the gap before the track, flush against it */
                 box = (UI_TextBox){fmaxf(x_left + scale, mid - gutter - meter_vw), y0, mid - gutter, y1};
                 align = UI_TEXT_RIGHT;
@@ -1739,7 +1814,7 @@ static int draw_skins(const UI_Assets *assets, const MoTechRendererApi *r, const
         const MwuiRect rc = boxes[i].rect;
         if (!(rc.x1 > rc.x0) || !(rc.y1 > rc.y0))
             continue;
-        if (boxes[i].node->plain || boxes[i].node->caption)
+        if (boxes[i].node->plain || boxes[i].node->caption || boxes[i].node->bare)
             continue;
         const bool focused = boxes[i].focusable && scene->focus_id != 0 && boxes[i].node->id == scene->focus_id;
         /* A pause scene draws its panels and one flat bar under the focused row: no row skin and no focus bar skin. */

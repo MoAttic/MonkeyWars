@@ -11,6 +11,7 @@
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
+#include "FRONTEND/ENTRYRECAT4D4.H"
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/GAME_FAIL.H"
 #include "motech/status.h"
@@ -26,6 +27,7 @@ extern R_ModelState g_selectPreviewState;
 extern PreviewFit g_selectPreviewFit;
 
 void *g_characterSelectionMenu;
+EquipmentScreen *g_equipmentAndResultsScreen;
 s32 g_hudReferenceViewportWidth = GRID_W;
 s32 g_hudReferenceViewportHeight = GRID_H;
 s32 g_menuModelFillEnabled;
@@ -74,9 +76,8 @@ int UI_ScreenTop(int layer) {
     return layer == UI_LAYER_MENU ? s_top : -1;
 }
 
-int UI_SelectViewportRect(int owner, int node_id, float target_w, float target_h, MwuiRect *out) {
-    Test_Check(owner == UI_SELECT_OWNER_CHARACTER && target_w == (float)TARGET_W && target_h == (float)TARGET_H,
-               "the bays are asked for at the target size");
+int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect *out) {
+    Test_Check(target_w == (float)TARGET_W && target_h == (float)TARGET_H, "the bays are asked for at the target size");
     *out = bay_of(node_id - UI_SELECT_ID_CHARACTER_VIEW);
     return MOTECH_OK;
 }
@@ -137,15 +138,15 @@ static void check_draw(void) {
     s_top = UI_SELECT_OWNER_CHARACTER;
     reset();
     Menu_DrawCharacterPreviews();
-    Test_Check(s_fills == UI_SELECT_PLAYERS, "all four bays are backed");
-    for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        const MwuiRect bay = bay_of(i);
+    static const int seats[2] = {0, 2};
+    Test_Check(s_fills == 2, "the bays of the seated players are backed and a free seat keeps its glass");
+    for (int i = 0; i < 2; i++) {
+        const MwuiRect bay = bay_of(seats[i]);
         Test_Check(fabsf(s_fill[i].x0 * TARGET_W / GRID_W - bay.x0) < 0.01f && fabsf(s_fill[i].y1 * TARGET_H / GRID_H - bay.y1) < 0.01f,
                    "the backing is the bay");
     }
     Test_Check(s_portraits == 2 && s_portrait[0].model == &menu.players[0].model && s_portrait[1].model == &menu.players[2].model,
                "each seated player has a portrait and an empty seat has none");
-    static const int seats[2] = {0, 2};
     for (int i = 0; i < 2; i++) {
         const MwuiRect bay = bay_of(seats[i]);
         const MenuScissorRect *panel = &g_menuPlayerScissorRects[seats[i]];
@@ -173,6 +174,23 @@ static void check_draw(void) {
     s_top = UI_SELECT_OWNER_CHARACTER;
     Menu_DrawCharacterPreviews();
     Test_Check(s_fills == 0 && s_portraits == 0, "another screen or no selection draws nothing");
+
+    /* The loadout page shows the same portraits: the player who still chooses and the one who is done. */
+    static EquipmentScreen loadout;
+    memset(&loadout, 0, sizeof loadout);
+    loadout.panels[1].state = EQUIP_PANEL_CHOOSING;
+    loadout.panels[3].state = EQUIP_PANEL_CONFIRMED;
+    g_equipmentAndResultsScreen = &loadout;
+    s_top = UI_SELECT_OWNER_EQUIPMENT;
+    reset();
+    Menu_DrawCharacterPreviews();
+    Test_Check(s_fills == 2 && s_portraits == 2 && s_portrait[0].model == &loadout.panels[1].preview &&
+                   s_portrait[1].model == &loadout.panels[3].preview && s_portrait[0].fill == 0,
+               "the loadout page draws the portrait of every seated player");
+    g_equipmentAndResultsScreen = NULL;
+    reset();
+    Menu_DrawCharacterPreviews();
+    Test_Check(s_fills == 0 && s_portraits == 0, "a loadout page with no state draws nothing");
 }
 
 /** The loader takes the model and the placement of the character's row, and stops on a character it cannot load. */

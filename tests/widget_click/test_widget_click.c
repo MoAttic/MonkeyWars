@@ -21,6 +21,7 @@
 #include "../../code/sys/sys_public.h"
 #include "../../code/ui/mwui_theme.h"
 #include "../../code/ui/screens/results_screens.h"
+#include "../../code/ui/screens/select_state.h"
 #include "../../code/ui/screens/trials_screens.h"
 #include "../../code/ui/ui_screen.h"
 #include "motech/engine.h"
@@ -79,6 +80,19 @@ void G_ResultsSnapshot(ResultsView *view)
     view->winner = -1;
     (void)snprintf(view->seat[0].name, sizeof view->seat[0].name, "PLAYER 1");
     (void)snprintf(view->level, sizeof view->level, "LEVEL");
+}
+
+/**
+ * Stands in for the match setup: one player who chooses a character and then a loadout.
+ * @param owner the screen owner
+ * @param state receives the snapshot
+ */
+void G_SelectSnapshot(int owner, UI_SelectState *state)
+{
+    (void)owner;
+    state->open[0] = true;
+    state->seat[0] = (UI_SelectSeat){.seated = true, .choosing = true, .costumes = 1};
+    state->loadout[0] = (UI_SelectLoadout){.seated = true, .choosing = true};
 }
 
 /**

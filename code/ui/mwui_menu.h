@@ -2,7 +2,8 @@
 /* The declarative menu framework. A screen is a constant tree of nodes in the style of Godot's Control scenes: a panel
  * wears a 9 rect skin, a vertical or horizontal box stacks its children, and a label, button or slider is a leaf. The
  * tree names ids, skins and text keys and holds no pixel position, no inset and no color: the theme table
- * (mwui_theme.h) holds those, and mwui_layout solves every rect from the window.
+ * (mwui_theme.h) holds those, and mwui_layout solves every rect from the window. A cartridge page is the one container that
+ * places its children itself, in cells of the archive's menu grid.
  *
  * Pure C, no SDL, no GL, no file reads, no allocation. The caller passes the output array and the layout answers how many
  * boxes it wrote, or -1 when the array was too small, never a cut tree. A box wearing a skin is drawn with draw_9slice
@@ -35,12 +36,25 @@ typedef enum {
     MWUI_VIEWPORT,  /* reserves a box the game renders into: it draws only its skin, if any */
     MWUI_BAR,       /* a meter row: its caption left, a track filled to the scene level of its id and its value right */
     MWUI_CAP,       /* a keycap: value_key names the binding, drawn as the steel cap that binding shows, never focused */
-    MWUI_FILL       /* a solid opaque rectangle of the fade color, never focused */
+    MWUI_FILL,      /* a solid opaque rectangle of the fade color, never focused */
+    MWUI_PAGE       /* a cartridge page: places each child at its cells of the archive's menu grid, never focused */
 } MwuiKind;
 
 /* How an MWUI_IMAGE fills its box. CONTAIN keeps the whole picture inside the box. COVER fills the box and crops the
- * picture's overflow, with one uniform scale. */
-typedef enum { MWUI_FIT_CONTAIN = 0, MWUI_FIT_COVER } MwuiFit;
+ * picture's overflow, with one uniform scale. STRETCH fills the box with the whole picture. TILE_DOWN stretches the picture
+ * across the box and repeats it down, one picture pixel to a row of cells, for a child of a page. */
+typedef enum { MWUI_FIT_CONTAIN = 0, MWUI_FIT_COVER, MWUI_FIT_STRETCH, MWUI_FIT_TILE_DOWN } MwuiFit;
+
+/* Where the words of a label or button stand in its box. AUTO is the place of its kind. */
+typedef enum { MWUI_ALIGN_AUTO = 0, MWUI_ALIGN_LEFT, MWUI_ALIGN_CENTRE, MWUI_ALIGN_RIGHT } MwuiAlign;
+
+/* The menu grid of the cartridge's archive. An MWUI_PAGE lays it over the centred 4:3 rectangle of its own box. */
+enum { MWUI_PAGE_COLUMNS = 284, MWUI_PAGE_ROWS = 222 };
+
+/* A box of a page in cells of the menu grid. */
+typedef struct {
+    float x, y, w, h;
+} MwuiCells;
 
 typedef struct MwuiNode MwuiNode;
 struct MwuiNode {
@@ -67,6 +81,12 @@ struct MwuiNode {
     int lead;             /* a label: 1 draws its words flush left, 0 centres them */
     int heading;          /* a label: 1 draws its words at the size of the rows beside it, 0 as tall as its box */
     float pad_x;          /* a container that wears a skin: its pad across in design units, 0 takes the skin's or the theme's */
+    MwuiCells cells;      /* a child of a page: its box. A page inside a page groups children on the same grid and has none */
+    int bare;             /* 1 draws a row or label with no skin and no focus bar: the focus shows in the light of its words */
+    MwuiAlign align;      /* a label or button: where its words stand */
+    int thin;             /* 1 draws the words in the thin font of the archive, its Font 1 */
+    int bank;             /* the colour bank of the font the words are drawn from, 0 for its first */
+    int fade_down;        /* a fill: 1 fades it from its alpha at the top to clear at the bottom, a step for each row of cells */
 };
 
 /* A text key that begins with '=' is literal text: the words after the '=' are drawn as they are and the scene's text
@@ -83,6 +103,10 @@ struct MwuiNode {
 typedef struct {
     float x0, y0, x1, y1;
 } MwuiRect;
+
+/* The box of some cells of a page that fills a box: the grid covers the centred 4:3 rectangle of the page. Each edge is on a
+ * whole pixel, so two boxes that share a cell edge share the pixel edge. The game draws its 3D where this puts it. */
+MwuiRect mwui_page_box(MwuiRect page, MwuiCells cells);
 
 typedef struct {
     const MwuiNode *node;

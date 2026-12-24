@@ -4,6 +4,7 @@
  */
 #include "PORT/MENU_SEAM.H"
 #include "../../FRONTEND/RESULTS/RESULTS_ACTION.h"
+#include "MENU/MENU_MODELS.H"
 
 #include <stdint.h>
 
@@ -144,6 +145,7 @@ void G_MenuFrameTick(void) {
     if (UI_ScreenTop(UI_LAYER_MENU) == OPT_PAGE_CREDITS) {
         Options_CreditsTick();
     }
+    Menu_StepArenaView();
 }
 
 /** Frontend mode flag set by the screens that open and close the frontend. */

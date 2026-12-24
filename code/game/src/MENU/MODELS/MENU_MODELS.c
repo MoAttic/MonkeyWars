@@ -1,0 +1,232 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The turning models of the Create Match pages and the live view of the arena.
+ *
+ * The cartridge draws both through the one full screen camera of the menu, so a model stands where its table puts it on the
+ * 284 by 222 grid. The fit lays that grid over the page, and the models land in front of the page at any window shape.
+ */
+#include "MENU/MENU_MODELS.H"
+
+#include <string.h>
+
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
+#include "COMMON/OBJECTRECAT28.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/WORLD.H"
+#include "CINEMA/CINEMA.H"
+#include "FRONTEND/ENTRYRECAT4D4.H"
+#include "ONSCRN/HUD_DRAW.H"
+#include "renderer/r_model.h"
+#include "ui/preview_fit.h"
+#include "ui/screens/match_ids.h"
+#include "ui/screens/select_state.h"
+#include "ui/ui_screen.h"
+
+extern R_ModelState g_selectPreviewState;
+extern PreviewFit g_selectPreviewFit;
+extern s32 g_hudReferenceViewportWidth;
+
+extern s32 Frontend_InitModelPreviewTransform(StateFrontendInitModelPreviewTransform *preview, s32 modelId, CVector3 scale,
+                                              CVector3 position);
+extern void Frontend_SetPreviewRotation(MenuModelItem *item, CVector3 rotation);
+extern void Frontend_SetPreviewRotationSpeed(MenuModelItem *item, CVector3 speed);
+extern void Preview_DrawMenuModelItem(MenuModelItem *item);
+extern s32 Model_SetPreviewModel(MenuModelItem *item, s32 model);
+extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
+extern int ScenarioSetup_CategoryToList(int category);
+extern void Pools_ResetActorPools(void *, s32);
+extern void Player_InitializePlayerPool(void *, s32, s32);
+extern s32 Track_RequestTrackByKey(s32);
+extern void Scene_SetSelection(void *, s32, s32);
+extern void Cinema_ReleaseSequenceContext(void);
+extern s32 Cache_GetResourceActivityState(void);
+extern void Cache_SetResourceActivityState(unsigned int);
+extern void Menu_ReleaseOptionsScene(void);
+extern void Menu_SetOptionsSceneSelection(int key);
+
+/** The degrees a model turns in a built frame. */
+static constexpr f32 MODEL_TURN = 5.0f;
+
+/** Placement of the loadout items, by seat. */
+static constexpr f32 ITEM_SCALE = 0.0035f;
+static constexpr f32 ITEM_DEPTH = -100.0f;
+static const f32 k_item_y[UI_SELECT_PLAYERS] = {28.0f, 12.0f, -3.0f, -18.0f};
+/** The angle between the items of two seats, so they do not turn as one. */
+static constexpr f32 ITEM_SEAT_ANGLE = 45.0f;
+
+/** The head of category 0. The heads follow each other in category order. */
+static constexpr s32 HEAD_MODEL = 3750;
+static constexpr f32 HEAD_DEPTH = -50.0f;
+static constexpr f32 HEAD_SCALE = 0.018f;
+static constexpr f32 HEAD_Y = 13.0f;
+static const f32 k_head_x[MATCH_CATEGORY_COUNT] = {0.0f, -6.0f, -13.0f, -19.0f};
+/** The large head in the lower bay. */
+static constexpr f32 BAY_HEAD_SCALE = 0.04f;
+static constexpr f32 BAY_HEAD_X = 17.0f;
+static constexpr f32 BAY_HEAD_Y = -10.0f;
+
+/** The lower bay in cells of the menu grid, where the arena shows. */
+static const MwuiCells k_arena_bay = {18, 128, 66, 79};
+/** The camera lens of the arena view, in degrees. */
+static constexpr float ARENA_LENS = 45.0f;
+/** The camera track an empty view waits on, and the track of arena 0. */
+static constexpr s32 TRACK_IDLE = 637;
+static constexpr s32 TRACK_FIRST_ARENA = 601;
+/** The built frames the cursor rests on an arena before the view loads it. */
+static constexpr int ARENA_REST_FRAMES = 20;
+
+static MenuModelItem s_heads[MATCH_CATEGORY_COUNT];
+static MenuModelItem s_bay_head;
+static bool s_view_open;
+static int s_view_level = -1; /* the arena the view was asked for, -1 for none */
+static int s_view_rest;
+
+/**
+ * Places a turning model.
+ * @param item Receives the placement.
+ * @param model Model id, 0 for none yet.
+ * @param scale Its scale on every axis.
+ * @param position Where it stands before the menu camera.
+ * @param angle The angle it starts from, in degrees.
+ */
+static void place(MenuModelItem *item, s32 model, f32 scale, CVector3 position, f32 angle) {
+    memset(item, 0, sizeof *item);
+    (void)Frontend_InitModelPreviewTransform((StateFrontendInitModelPreviewTransform *)item, model,
+                                             (CVector3){scale, scale, scale}, position);
+    Frontend_SetPreviewRotation(item, (CVector3){0.0f, angle, 0.0f});
+    Frontend_SetPreviewRotationSpeed(item, (CVector3){0.0f, MODEL_TURN, 0.0f});
+}
+
+void Menu_PlaceLoadoutItem(MenuModelItem *item, s32 player) {
+    place(item, 0, ITEM_SCALE, (CVector3){0.0f, k_item_y[player], ITEM_DEPTH}, ITEM_SEAT_ANGLE * (f32)player);
+}
+
+/**
+ * Draws a model in front of the page.
+ * @param item The model.
+ */
+static void draw_model(MenuModelItem *item) {
+    uint32_t target_w = 0, target_h = 0;
+    const MwuiRect grid = {0.0f, 0.0f, PREVIEW_GRID_COLUMNS, PREVIEW_GRID_ROWS};
+
+    Hud_TargetSize(&target_w, &target_h);
+    const MwuiRect page = mwui_page_box((MwuiRect){0.0f, 0.0f, (float)target_w, (float)target_h},
+                                        (MwuiCells){0.0f, 0.0f, PREVIEW_GRID_COLUMNS, PREVIEW_GRID_ROWS});
+    if (!preview_fit((float)target_w, (float)target_h, grid, page, &g_selectPreviewFit)) {
+        return; /* the target is so small that the page holds no pixel */
+    }
+    g_selectPreviewState = (R_ModelState){.preview = true, .overlay = true, .owner = 1};
+    Preview_DrawMenuModelItem(item);
+    g_selectPreviewState = (R_ModelState){0};
+}
+
+/** Draws the item under the cursor of every player who still chooses a loadout. */
+static void draw_loadout_items(void) {
+    for (s32 i = 0; g_equipmentAndResultsScreen != nullptr && i < UI_SELECT_PLAYERS; i++) {
+        const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[i];
+        if (panel->state == EQUIP_PANEL_CHOOSING && panel->mode != EQUIP_MODE_FIXED &&
+            panel->selection < UI_SELECT_EQUIP_COLUMNS) {
+            draw_model((MenuModelItem *)g_equipmentAndResultsScreen->badges[i]);
+        }
+    }
+}
+
+/**
+ * Tells whether a screen is a page of the match setup that no results cover.
+ * @param owner The screen.
+ * @return True for the arena page and the match options.
+ */
+static bool setup_page(int owner) {
+    return (owner == MATCH_SCREEN_SCENARIO && !Match_ResultsOverlayActive()) || owner == MATCH_SCREEN_OPTIONS;
+}
+
+void Menu_DrawModels(void) {
+    const int top = UI_ScreenTop(UI_LAYER_MENU);
+
+    if (top == UI_SELECT_OWNER_EQUIPMENT) {
+        draw_loadout_items();
+        return;
+    }
+    if (!s_view_open || !setup_page(top)) {
+        return;
+    }
+    if (top == MATCH_SCREEN_SCENARIO) {
+        for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
+            draw_model(&s_heads[i]);
+        }
+    }
+    if (Match_StateGet()->selection == 0) {
+        draw_model(&s_bay_head);
+    }
+}
+
+/** Puts the arena view over the lower bay. The camera takes its box on the reference screen the target stretches. */
+static void place_view(void) {
+    uint32_t target_w = 0, target_h = 0;
+
+    Hud_TargetSize(&target_w, &target_h);
+    const MwuiRect bay = mwui_page_box((MwuiRect){0.0f, 0.0f, (float)target_w, (float)target_h}, k_arena_bay);
+    const float to_x = (float)g_hudReferenceViewportWidth / (float)target_w;
+    const float to_y = (float)g_hudReferenceViewportHeight / (float)target_h;
+    Cinema_SetViewport((int)((bay.x1 - bay.x0) * to_x + 0.5f), (int)((bay.y1 - bay.y0) * to_y + 0.5f),
+                       (int)(bay.x0 * to_x + 0.5f), (int)(bay.y0 * to_y + 0.5f));
+}
+
+/** Opens the scene of the arena view: the heads in place, the camera over the lower bay and one actor pool on the idle track. */
+static void open_view(void) {
+    for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
+        place(&s_heads[i], HEAD_MODEL + i, HEAD_SCALE, (CVector3){k_head_x[i], HEAD_Y, HEAD_DEPTH}, 0.0f);
+    }
+    place(&s_bay_head, HEAD_MODEL, BAY_HEAD_SCALE, (CVector3){BAY_HEAD_X, BAY_HEAD_Y, HEAD_DEPTH}, 0.0f);
+    Cinema_SetLoopMode(1);
+    Cinema_SetResponse(ARENA_LENS);
+    place_view();
+    Pools_ResetActorPools(g_gameSession.players, 1);
+    Player_InitializePlayerPool(g_gameSession.menu, 1, 0);
+    Scene_SetSelection(&g_world, ~Track_RequestTrackByKey(TRACK_IDLE), 0);
+    if (Cache_GetResourceActivityState() == 0) { /* an idle cache loads nothing the scene asks for */
+        Cache_SetResourceActivityState(1);
+    }
+    s_view_open = true;
+    s_view_level = -1;
+    s_view_rest = 0;
+}
+
+void Menu_CloseArenaView(void) {
+    if (s_view_open) {
+        s_view_open = false;
+        Menu_ReleaseOptionsScene();
+    }
+}
+
+void Menu_StepArenaView(void) {
+    const MatchState *match = Match_StateGet();
+    const int top = UI_ScreenTop(UI_LAYER_MENU);
+
+    if (!setup_page(top)) {
+        /* The bot configuration page lies over the options and comes back to them. */
+        if (top != UI_SELECT_OWNER_JOIN) {
+            Menu_CloseArenaView();
+        }
+        return;
+    }
+    if (!s_view_open) {
+        open_view();
+    }
+    (void)Model_SetPreviewModel(&s_bay_head, HEAD_MODEL + match->category);
+    const int level = match->selection == 0 ? -1
+                                            : ScenarioSetup_ResolveArenaFromSelection(
+                                                  ScenarioSetup_CategoryToList(match->category), match->selection);
+    if (level != s_view_level) {
+        s_view_level = level;
+        s_view_rest = 0;
+        Cinema_ReleaseSequenceContext();
+        return;
+    }
+    if (level >= 0 && s_view_rest < ARENA_REST_FRAMES && ++s_view_rest == ARENA_REST_FRAMES) {
+        place_view();
+        Menu_SetOptionsSceneSelection(level + TRACK_FIRST_ARENA);
+    }
+}

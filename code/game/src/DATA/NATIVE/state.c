@@ -15,7 +15,10 @@ s32 g_systemBootMarkerComparison;
 char g_buildVersionTextBuffer[32];
 u64 g_graphicsTaskYieldBuffer[3072 / sizeof(u64)];
 GameSession g_gameSession;
-Shared_Game g_gameSettings;
+/* The rules a match starts from until a player changes them: every limit at ten, and friends can be killed. */
+Shared_Game g_gameSettings = {
+    .laps = 10, .players = 10, .trialOther = 10, .trialScore = 10, .multiplayerRuleBytes = {1},
+};
 unsigned char *SettingsStorage(void)
 {
     return (unsigned char *)&g_gameSettings;

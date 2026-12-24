@@ -6,6 +6,7 @@ extern s32 Graphu64_NextRandom(void);
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
+#include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
@@ -124,37 +125,75 @@ static void preview_fill(bool flash) {
     }
 }
 
+/** One portrait to draw: the model of a seated player, and the frames its flash has left. */
+typedef struct Portrait {
+    ModelPreview *model;
+    s32 *flash; /* nullptr for a portrait that never flashes */
+} Portrait;
+
 /**
- * Draws the character select bays into the open frame: each bay black, then the portrait of a seated player inside it.
+ * Collects the portraits of the character page or the loadout page, whichever is on top.
+ * @param out Receives one portrait for each player, with no model for a free seat.
+ * @return True when either page is on top and holds its state.
+ */
+static bool collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
+    SelectionScreenState *menu = g_characterSelectionMenu;
+    const int top = UI_ScreenTop(UI_LAYER_MENU);
+
+    memset(out, 0, UI_SELECT_PLAYERS * sizeof out[0]);
+    if (top == UI_SELECT_OWNER_CHARACTER && menu != NULL && menu->phase == 3) {
+        for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+            SelectionScreenPlayer *entry = &menu->players[i];
+            if (entry->selectionState == 1 || entry->selectionState == 3) {
+                out[i] = (Portrait){&entry->model, &entry->tintFramesLeft};
+            }
+        }
+        return true;
+    }
+    if (top == UI_SELECT_OWNER_EQUIPMENT && g_equipmentAndResultsScreen != NULL) {
+        for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+            if (g_equipmentAndResultsScreen->panels[i].state != EQUIP_PANEL_EMPTY) {
+                out[i].model = &g_equipmentAndResultsScreen->panels[i].preview;
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Draws the bays of the character and loadout pages into the open frame: the bay of each seated player black, then the
+ * portrait inside it.
  */
 void Menu_DrawCharacterPreviews(void) {
-    SelectionScreenState *menu = g_characterSelectionMenu;
+    Portrait portraits[UI_SELECT_PLAYERS];
     MwuiRect bays[UI_SELECT_PLAYERS];
     uint32_t target_w = 0;
     uint32_t target_h = 0;
 
-    if (menu == NULL || menu->phase != 3 || UI_ScreenTop(UI_LAYER_MENU) != UI_SELECT_OWNER_CHARACTER) {
+    if (!collect_portraits(portraits)) {
         return;
     }
     Hud_TargetSize(&target_w, &target_h);
     const float to_grid_x = (float)g_hudReferenceViewportWidth / (float)target_w;
     const float to_grid_y = (float)g_hudReferenceViewportHeight / (float)target_h;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        const int status = UI_SelectViewportRect(UI_SELECT_OWNER_CHARACTER, UI_SELECT_ID_CHARACTER_VIEW + i,
-                                                 (float)target_w, (float)target_h, &bays[i]);
+        const int status = UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + i, (float)target_w, (float)target_h, &bays[i]);
         if (status != MOTECH_OK) {
-            G_Fatal("character select has no bay for player %d in a %ux%u target: status %d", i, (unsigned)target_w,
+            G_Fatal("the select pages have no bay for player %d in a %ux%u target: status %d", i, (unsigned)target_w,
                     (unsigned)target_h, status);
         }
-        Hud_Fill(bays[i].x0 * to_grid_x, bays[i].y0 * to_grid_y, bays[i].x1 * to_grid_x, bays[i].y1 * to_grid_y, 0, 0, 0,
-                 255);
+        if (portraits[i].model != NULL) {
+            Hud_Fill(bays[i].x0 * to_grid_x, bays[i].y0 * to_grid_y, bays[i].x1 * to_grid_x, bays[i].y1 * to_grid_y, 0, 0, 0,
+                     255);
+        }
     }
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        SelectionScreenPlayer *entry = &menu->players[i];
         const MenuScissorRect *panel = &g_menuPlayerScissorRects[i];
         const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
+        s32 *flash = portraits[i].flash;
 
-        if (entry->selectionState != 1 && entry->selectionState != 3) {
+        if (portraits[i].model == NULL) {
             continue;
         }
         if (!preview_fit((float)target_w, (float)target_h, cells, bays[i], &g_selectPreviewFit)) {
@@ -165,16 +204,39 @@ void Menu_DrawCharacterPreviews(void) {
                         (uint32_t)(bays[i].y1 - bays[i].y0), true};
         g_selectPreviewState.preview = true;
         g_selectPreviewState.owner = (uint64_t)(i + 1);
-        preview_fill(entry->tintFramesLeft > 0);
-        if (entry->tintFramesLeft > 0) {
-            entry->tintFramesLeft--;
+        preview_fill(flash != NULL && *flash > 0);
+        if (flash != NULL && *flash > 0) {
+            (*flash)--;
         }
         /* The parts of a portrait share one depth, cleared of the world and of the portrait before. */
         Hud_DepthClear();
-        Preview_DrawModelPreview(&entry->model);
+        Preview_DrawModelPreview(portraits[i].model);
     }
     preview_fill(false);
     g_selectPreviewState = (R_ModelState){0};
+}
+
+/**
+ * Loads the preview model of a roster row, placed by the roster table for a player's panel.
+ * @param model Receives the preview.
+ * @param row Row of the roster table.
+ * @param player Player slot 0 to 3.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when the loaded world holds no such model.
+ */
+static int load_portrait(ModelPreview *model, const CharacterRosterRow *row, s32 player) {
+    const CVector3 scale = {row->scale[player], row->scale[player], row->scale[player]};
+    return Preview_InitModelPreview(model, 9, row->characterIndex + 911, 75, 24000, scale, row->position[player],
+                                    row->rotationY[player], row->flags[player]) != NULL
+               ? MOTECH_OK
+               : MOTECH_ERR_NOT_FOUND;
+}
+
+int Menu_LoadLoadoutPreview(ModelPreview *model, s32 character, s32 player) {
+    if (model == NULL || player < 0 || player >= UI_SELECT_PLAYERS) {
+        return MOTECH_ERR_INVALID;
+    }
+    const CharacterRosterRow *row = &g_frontendKeyEntries[Key_FindKeyIndex(character)];
+    return row->characterIndex == character ? load_portrait(model, row, player) : MOTECH_ERR_INVALID;
 }
 
 /**
@@ -191,11 +253,7 @@ int Menu_LoadCharacterPreview(SelectionScreenPlayer *entry, s32 player) {
     if (row->key != entry->kind) {
         return MOTECH_ERR_INVALID;
     }
-    const CVector3 scale = {row->scale[player], row->scale[player], row->scale[player]};
-    return Preview_InitModelPreview(&entry->model, 9, row->characterIndex + 911, 75, 24000, scale, row->position[player],
-                                    row->rotationY[player], row->flags[player]) != NULL
-               ? MOTECH_OK
-               : MOTECH_ERR_NOT_FOUND;
+    return load_portrait(&entry->model, row, player);
 }
 
 /**
@@ -267,30 +325,39 @@ bool Menu_PlayerIsChoosing(s32 player) {
     return choosing_entry(player) != nullptr;
 }
 
-/**
- * Moves a choosing player to the next character the profiles unlocked, in roster order, with the first costume.
- * @param player Player slot 0 to 3.
- * @param delta Minus one or one.
- * @return MOTECH_OK, MOTECH_ERR_INVALID or the refusal of the preview.
- */
-int Menu_StepPlayerCharacter(s32 player, s32 delta) {
+void Menu_OpenCharacters(bool open[]) {
+    u8 unlocked[4] = {0};
+
+    character_unlock_bits(unlocked);
+    for (s32 row = 0; row < SELECT_ROSTER; row++) {
+        open[row] = Defs_TestBit(unlocked, row) != 0;
+    }
+}
+
+int Menu_ChoosePlayerCharacter(s32 player, s32 row) {
     SelectionScreenPlayer *entry = choosing_entry(player);
     u8 unlocked[4] = {0};
 
-    if (entry == nullptr || (delta != 1 && delta != -1)) {
+    if (entry == nullptr || row < 0 || row >= SELECT_ROSTER) {
         return MOTECH_ERR_INVALID;
     }
     character_unlock_bits(unlocked);
-    s32 row = Key_FindCharacterPreviewRow(entry->kind);
-    for (s32 i = 1; i < SELECT_ROSTER; i++) {
-        row = (row + delta + SELECT_ROSTER) % SELECT_ROSTER;
-        if (Defs_TestBit(unlocked, row)) {
-            entry->kind = g_frontendKeyEntries[row].key;
-            entry->choice = 0;
-            return Menu_LoadCharacterPreview(entry, player);
-        }
+    if (!Defs_TestBit(unlocked, row)) {
+        return MOTECH_ERR_INVALID;
     }
-    return MOTECH_OK;
+    if (entry->kind == g_frontendKeyEntries[row].key) {
+        return MOTECH_OK; /* the costume stays with the character */
+    }
+    entry->kind = g_frontendKeyEntries[row].key;
+    entry->choice = 0;
+    return Menu_LoadCharacterPreview(entry, player);
+}
+
+s32 Menu_CountCostumes(s32 player, s32 key) {
+    /* A profile counts no costume for a character it never earned one for: the first costume is always there. */
+    const s32 earned = g_profileCharacterUnlockCounts[player][Key_GetCharacterPreviewModel(key)];
+
+    return earned > 0 ? earned : 1;
 }
 
 /**
@@ -304,9 +371,7 @@ int Menu_StepPlayerCostume(s32 player) {
     if (entry == nullptr) {
         return MOTECH_ERR_INVALID;
     }
-    /* A profile counts no costume for a character it never earned one for: the first costume is always there. */
-    const s32 earned = g_profileCharacterUnlockCounts[player][Key_GetCharacterPreviewModel(entry->kind)];
-    entry->choice = (entry->choice + 1) % (earned > 0 ? earned : 1);
+    entry->choice = (entry->choice + 1) % Menu_CountCostumes(player, entry->kind);
     return MOTECH_OK;
 }
 

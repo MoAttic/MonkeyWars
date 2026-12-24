@@ -11,7 +11,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#include "FRONTEND/JOIN_PLAYER_NAMES.H"
 #include "PORT/MENU_SEAM.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "TYPES.H"
@@ -100,7 +99,6 @@ int PlayerCount_OpenCharacterSelect(int players) {
 
 int G_MenuOpenCharacterSelect(void) {
     const int players = mode_players();
-    UI_SelectState *ui = UI_SelectStateGet();
     SelectionScreenState *menu;
     int status;
 
@@ -120,8 +118,6 @@ int G_MenuOpenCharacterSelect(void) {
     menu->phase = 3;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
         const s32 kind = (s32)((u32 *)g_characterSelectionMenuEntries)[i * 9];
-        const s32 character = Key_GetCharacterPreviewModel(kind);
-        const u8 *name = joinTeamName(Key_FindKeyIndex(character));
         menu->players[i].kind = kind;
         menu->players[i].selectionState = i < players ? 1 : 0;
         menu->players[i].choice = 0;
@@ -134,9 +130,6 @@ int G_MenuOpenCharacterSelect(void) {
                 return status;
             }
         }
-        (void)snprintf(ui->character_name[i], UI_SELECT_TEXT, "%s", name ? (const char *)name : "");
-        (void)snprintf(ui->character_phase[i], UI_SELECT_TEXT, i < players ? "Choose" : "");
-        ui->ready[i] = 0.0f;
     }
     g_characterSelectionMenu = menu;
     G_FrontendSetModeOne(1);

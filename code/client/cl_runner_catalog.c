@@ -215,20 +215,18 @@ static const RunnerStep pause_steps[] = {
     IDLE(40)
 #define TO_TRIAL_CATALOG                                                                                           \
     TO_TRIAL_CHARACTER_SELECT,                                                                                     \
-    DOWN, IDLE(20), /* from the character to the ready row */                                                      \
     OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_CATALOG, "Trial catalog")
 /* The presets of a trial differ by character, and the first character of the roster meets no boss on rows 9 and 22. The
- * second one meets every boss but the one of row 22, which the third one meets. */
-#define NEXT_CHARACTER PRESS(P1, RUNNER_DR, "the next character"), IDLE(20)
+ * second one meets every boss but the one of row 22, which the third one meets. The cursor starts on the portrait of the
+ * first one. The second stands to its left and one down, the third above it. */
 #define TO_BOSS_CATALOG                                                                                            \
     TO_TRIAL_CHARACTER_SELECT,                                                                                     \
-    NEXT_CHARACTER,                                                                                                \
-    DOWN, IDLE(20), /* from the character to the ready row */                                                      \
+    PRESS(P1, RUNNER_DL, "left of the first character"), IDLE(20),                                                 \
+    PRESS(P1, RUNNER_DD, "down to the second character"), IDLE(20),                                                \
     OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_CATALOG, "Trial catalog")
 #define TO_AMPHITHEATER_CATALOG                                                                                    \
     TO_TRIAL_CHARACTER_SELECT,                                                                                     \
-    NEXT_CHARACTER, NEXT_CHARACTER,                                                                                \
-    DOWN, IDLE(20), /* from the character to the ready row */                                                      \
+    PRESS(P1, RUNNER_DU, "up to the third character"), IDLE(20),                                                   \
     OPEN(RUNNER_A, RUNNER_OWNER_TRIAL_CATALOG, "Trial catalog")
 /* The chosen trial opens its match notice (screen 25), and a press there starts it. */
 #define START_TRIAL(note)                                                                                          \
@@ -355,6 +353,35 @@ static const RunnerStep pause_player_options_steps[] = {
     END,
 };
 
+/* Create Match for one player from the player count to a running match: a character, the weapons with the cursor on each
+ * item, a Gauntlet head and then an arena with its live view, and the options with the bots made better before the start. */
+static const RunnerStep create_match_steps[] = {
+    TO_MAIN_MENU,
+    DOWN,
+    OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
+    DOWN,
+    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Create Match player count"),
+    OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "1 player Character Select"),
+    PRESS(P1, RUNNER_DL, "another character"), IDLE(60),
+    OPEN(RUNNER_A, RUNNER_OWNER_WEAPON_SELECT, "Weapon Select"),
+    PRESS(P1, RUNNER_DR, "another item"), IDLE(60),
+    DOWN, IDLE(30), DOWN, IDLE(30), DOWN, IDLE(30), DOWN, IDLE(30), DOWN, IDLE(30), /* the four other items, then OK */
+    OPEN(RUNNER_A, RUNNER_OWNER_SCENARIO_SETUP, "Arena Select on the Gauntlet"),
+    IDLE(60),
+    DOWN, IDLE(30),
+    PRESS(P1, RUNNER_DD, "the second arena"),
+    IDLE(300), /* the live view loads its arena once the cursor rests */
+    OPEN(RUNNER_A, RUNNER_OWNER_MATCH_OPTIONS, "Match Options"),
+    PRESS(P1, RUNNER_DU, "to Bot Configuration"), IDLE(10),
+    PRESS(P1, RUNNER_DU, "to Bot Skill"), IDLE(10),
+    PRESS(P1, RUNNER_DR, "a better bot"), IDLE(30),
+    DOWN, IDLE(10), DOWN, IDLE(10),
+    PRESS(P1, RUNNER_A, "Start Game"),
+    MATCH_ON("the created match in play"),
+    COMBAT(P1, 200, "active combat"),
+    END,
+};
+
 /* Every cartridge cheat code, then a four player match of random characters in active combat. */
 static const RunnerStep cheat_steps[] = {
     TO_MAIN_MENU,
@@ -460,6 +487,9 @@ static const RunnerScenario scenarios[] = {
     {"charselect-4p-sweep", "Character Select with 4 Players", "4 players sweeping Character Select", RUNNER_SUITE_MENU, 1, 1, 1,
      QUICK(4, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), charselect_steps,
      "Multiplayer, Create Match player count, Character Select previews"},
+    {"create-match-1p", "Create Match with 1 Player", "1 player creating a match page by page", RUNNER_SUITE_MENU, 0, 0, 1,
+     QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), create_match_steps,
+     "Create Match player count, Character Select, Weapon Select, Arena Select, Match Options, the match"},
     {"match-results-1p", "Match Results and Player Stats", "1 player match to its time limit, Results and Player Stats", RUNNER_SUITE_GAMEPLAY, 0, 0, 1,
      QUICK(1, 0, 1, SEATS(-1, -1, -1, -1)), results_steps, "time up, Match Results, Player Stats"},
     {"trials-1p-win", "1 Player Trials Win", "1 Player Trials won through the score limit", RUNNER_SUITE_GAMEPLAY, 0, 0, 1,

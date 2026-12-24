@@ -482,8 +482,32 @@ static void caption_lines_and_pad(void)
                "a panel's own pad holds across and leaves the theme's pad down");
 }
 
+/** A page lays the menu grid over the centred 4:3 of its box, at any shape, and a page inside it shares that grid. */
+static void page_cells(void)
+{
+    static const MwuiNode inner[] = {{.kind = MWUI_BUTTON, .id = 21, .bare = 1, .cells = {142, 111, 142, 111}}};
+    static const MwuiNode nodes[] = {{.kind = MWUI_IMAGE, .id = 20, .text_key = "a", .cells = {0, 0, 142, 222}},
+                                     {.kind = MWUI_PAGE, MWUI_CHILDREN(inner)},
+                                     {.kind = MWUI_LABEL, .id = 22, .text_key = "b", .bare = 1, .cells = {142, 0, 142, 111}}};
+    static const MwuiNode page = {.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
+    static const float sizes[][2] = {{1920, 1080}, {1024, 768}, {419, 1999}, {1337, 777}, {3, 2}};
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        const float w = sizes[i][0], h = sizes[i][1], unit = fminf(w / 4.0f, h / 3.0f);
+        MwuiBox b[5];
+        Test_Check(mwui_layout(&page, mwui_theme_shared(), (MwuiRect){0, 0, w, h}, 1.0f, b, 5) == 5, "a page is its nodes");
+        Test_Check(near(b[1].rect.x1, b[4].rect.x0) && near(b[3].rect.x0, b[1].rect.x1) && near(b[3].rect.y0, b[4].rect.y1),
+                   "boxes that share a cell edge share the pixel edge, across a page inside the page");
+        Test_Check(fabsf(b[1].rect.x0 - (w - 4.0f * unit) * 0.5f) <= 0.5f && fabsf(b[3].rect.x1 - (w + 4.0f * unit) * 0.5f) <= 0.5f &&
+                       fabsf(b[1].rect.y1 - (h + 3.0f * unit) * 0.5f) <= 0.5f,
+                   "the grid covers the centred 4:3 of the page");
+        Test_Check(b[3].focusable && mwui_node_skin(&inner[0]) == MWUI_SKIN_NONE && !b[0].focusable,
+                   "a bare button wears no skin and keeps its focus");
+    }
+}
+
 int main(void)
 {
+    page_cells();
     caption_lines_and_pad();
     new_node_kinds();
     backdrop_skins();

@@ -1857,15 +1857,8 @@ void Camera_DrawActiveViews(void *owner, void *world)
     for (racer = ((GameplayCamera *)(cameras->active.head)); racer != 0;) {
 #line 1686
         const int player = camera_owner_port(find_owner((GameplayCamera *)racer));
-        const int is_menu_preview = Cinema_IsSequenceInWindow() != 0 && G_FrontendActive();
-        if (is_menu_preview) {
-            s_viewStates[player].preview = true;
-        }
         HUD_PANEL_BEGIN_PLAYER(cameras->active.count, player, racer->viewLeft, racer->viewTop, racer->viewWidth, racer->viewHeight); Camera_SetupViewportAndFog(racer);
         Camera_DrawWorldViewLayers((char *) racer, ((char *)(uintptr_t)(world)));
-        if (is_menu_preview) {
-            s_viewStates[player].preview = false;
-        }
 #line 1829
         if (racer->monochrome != 0) {
             Gsky_DrawViewportEffectNoOp();

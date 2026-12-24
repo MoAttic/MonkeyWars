@@ -311,10 +311,11 @@ int g_baseAmmoCapacities[AMMO_CLASS_COUNT] = {
     50, 50, 5, 1, 3, 1, 1,
 };
 s32 g_pickupSavedMusicPlaybackEnabled = 0;
-int g_characterModelIds[17] = {
+/* The model of each character. Characters 17 and 18 are the first two special players. */
+int g_characterModelIds[19] = {
     1120, 1120, 1120, 1120, 1120, 1120, 1120, 1120,
     1120, 1120, 1120, 1120, 1120, 1120, 1120, 1120,
-    1120,
+    1120, 1121, 1122,
 };
 s32 g_playerSpecialModelIds[3] = {
     1121, 1122, 1123,

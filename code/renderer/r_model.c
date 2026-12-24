@@ -989,7 +989,8 @@ static int submit(const DrawArgs *args) {
     pass.scissor = s->scissor;
     pass.fog = R_FogResolve(&s->fog);
     pass.lighting = s->lights;
-    pass.clear_flags = s->preview ? R_CLEAR_DEPTH : R_CLEAR_NONE;
+    pass.clear_flags = R_CLEAR_NONE;
+    pass.overlay = s->overlay;
     memcpy(pass.projection.matrix, folded, sizeof folded);
     pass.mesh = (R_Mesh){.vertices = args->vertices,
                          .vertex_count = args->vertex_count,

@@ -268,7 +268,6 @@ static int submit(size_t length) {
     if (active != NULL) {
         state.view = active->viewport;
         state.scissor = active->scissor;
-        state.preview = active->preview;
     }
     state.owner = 0;
     const uint32_t material = s_effect.material == R_MATERIAL_NONE ? Effect_MaterialUntextured() : s_effect.material;

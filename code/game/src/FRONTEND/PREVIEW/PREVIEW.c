@@ -13,7 +13,14 @@
 #include "COMMON/OBJECTRECAT28.H"
 #include "abi.h"
 #include "TYPES.H"
+#include "PORT/GAME_FAIL.H"
+#include "motech/status.h"
 #include "renderer/r_model.h"
+#include "ui/preview_fit.h"
+
+/** The model state and the fit a Create Match page publishes for the model it draws. */
+extern R_ModelState g_selectPreviewState;
+extern PreviewFit g_selectPreviewFit;
 
 /** Modelview of a menu model item: its matrices already carry the camera, so the view is the identity. */
 static const float k_item_modelview[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
@@ -61,7 +68,14 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
  if (item->model != -1) {
   Combine_ConfigurePrimitiveRenderFlags(0x33335);
   Geometry_InitializeModelRenderState();
-  (void)R_ViewSet(0, (const float *)((const char *)&g_gameSession.players->rendering + offsetof(GameplayCamera, projection) + 64 * g_lightingBufferIndex), k_item_modelview);
+  const float *projection = g_gameSession.players->rendering.viewProjection;
+  float fitted[16];
+  if (g_selectPreviewState.preview) { /* a model of a page stands on the grid of the page */
+   preview_fit_project(&g_selectPreviewFit, projection, fitted);
+   projection = fitted;
+  }
+  const int status = R_ViewSet(0, projection, k_item_modelview);
+  if (status != MOTECH_OK) G_Fatal("Preview_DrawMenuModelItem: R_ViewSet refused the view with status %d", status);
 #line 65
   position=item->position;
   Graphu64_TransformPoint(g_gameSession.players->rendering.viewOrient,&position,&transformed);

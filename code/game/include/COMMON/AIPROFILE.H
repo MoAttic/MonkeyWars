@@ -127,7 +127,8 @@ struct ActorModelIndexView {
 _Static_assert(sizeof(struct ActorModelIndexView) == 42, "pack record");
 
 
-extern int g_characterModelIds[];
+/* The model of each character, by the character index of its definition. */
+extern int g_characterModelIds[19];
 
 struct CollisionQuery;
 struct CollisionQuery {

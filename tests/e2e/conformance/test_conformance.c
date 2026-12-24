@@ -192,53 +192,57 @@ static int write_directory(const char *folder, const char *name, uint32_t count,
 }
 
 /**
- * Appends one pack table tree to a buffer: the word count, one offset per entry from the table start, the total size,
- * then the entries.
- * @param buffer Growing buffer of the section.
- * @param size Bytes used in the buffer.
- * @param depth Levels of tables still to write, 0 for a zeroed leaf.
- * @return Bytes this node took, or 0 when memory ran out.
+ * Counts the bytes of one pack table tree.
+ * @param depth Levels of tables, 0 for a zeroed leaf.
+ * @return Bytes of the whole tree.
  */
-static size_t append_table(unsigned char **buffer, size_t *size, int depth)
+static size_t table_bytes(int depth)
 {
-    const size_t start = *size;
-    const size_t header = depth == 0 ? WORLD_LEAF_BYTES : (2 + WORLD_FANOUT) * sizeof(uint32_t);
-    unsigned char *grown = realloc(*buffer, start + header);
-    if (grown == nullptr) {
-        return 0;
+    size_t bytes = WORLD_LEAF_BYTES;
+    for (int level = 0; level < depth; ++level) {
+        bytes = (2 + WORLD_FANOUT) * sizeof(uint32_t) + WORLD_FANOUT * bytes;
     }
-    memset(grown + start, 0, header);
-    *buffer = grown;
-    *size = start + header;
+    return bytes;
+}
+
+/**
+ * Fills one pack table tree in place: the word count, one offset per entry from the table start, the total size, then
+ * the entries. The caller allocates the whole tree once: AddressSanitizer copies a block each time it grows, so a tree
+ * grown node by node takes minutes there.
+ * @param table Zeroed memory of table_bytes(depth) bytes.
+ * @param depth Levels of tables to write, 0 for a leaf, which stays zeroed.
+ */
+static void fill_table(unsigned char *table, int depth)
+{
     if (depth == 0) {
-        return header;
+        return;
     }
     uint32_t words[2 + WORLD_FANOUT] = {WORLD_FANOUT};
-    for (int entry = 0; entry < WORLD_FANOUT; ++entry) {
-        words[1 + entry] = (uint32_t)(*size - start);
-        if (append_table(buffer, size, depth - 1) == 0) {
-            return 0;
-        }
+    const size_t entry_bytes = table_bytes(depth - 1);
+    for (int entry = 0; entry <= WORLD_FANOUT; ++entry) {
+        words[1 + entry] = (uint32_t)(sizeof words + (size_t)entry * entry_bytes);
     }
-    words[1 + WORLD_FANOUT] = (uint32_t)(*size - start);
-    memcpy(*buffer + start, words, header);
-    return *size - start;
+    memcpy(table, words, sizeof words);
+    for (int entry = 0; entry < WORLD_FANOUT; ++entry) {
+        fill_table(table + words[1 + entry], depth - 1);
+    }
 }
 
 /**
  * Writes one section file holding a pack table tree.
  * @param folder Folder of the file.
  * @param name Section name without the extension.
+ * @param depth Levels of tables in the tree.
  * @return MOTECH_OK, or MOTECH_ERR_IO when the file cannot be written.
  */
 static int write_empty_table(const char *folder, const char *name, int depth)
 {
-    unsigned char *tree = nullptr;
-    size_t size = 0;
-    if (append_table(&tree, &size, depth) == 0) {
-        free(tree);
+    const size_t size = table_bytes(depth);
+    unsigned char *tree = calloc(1, size);
+    if (tree == nullptr) {
         return MOTECH_ERR_IO;
     }
+    fill_table(tree, depth);
     char path[1200];
     (void)snprintf(path, sizeof path, "%s/%s.bin", folder, name);
     FILE *file = fopen(path, "wb");

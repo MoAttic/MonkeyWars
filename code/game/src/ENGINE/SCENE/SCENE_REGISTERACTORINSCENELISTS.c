@@ -348,7 +348,7 @@ LevelActor *Scene_FindNearestMatchingActor(Shared_World *world, LevelActor *self
 #line 326
             continue;
         }
-        if (activeOnly && obj->behavior.maxHealth == 0) {
+        if (activeOnly && obj->behavior.health == 0) {
             continue;
         }
         dx = self->position0.x - obj->position0.x;

@@ -204,14 +204,6 @@ _Static_assert(sizeof(Hold54E0) == 84, "pack record");
 typedef struct { s16 id, weight; } SpawnChoice;
 typedef struct { u32 flags; s32 kind; u8 unused8[0xC]; s16 id, selector; CVector3 velocity; s16 count; } SpawnDefinition;
 typedef struct { u8 unused0[0x14]; SpawnDefinition spawn; } SpawnDispatchDefinition;
-typedef struct SpawnDispatchActor {
-    u8 unused0[8];
-    Triple position;
-    void *world;
-    void *definition;
-#line 315
-    u8 unused1C[0x184]; s32 state;
-} SpawnDispatchActor;
 typedef struct { u8 unused0[0x1D]; u8 enabled; } SpawnDispatchConfig;
 extern s32 Player_IsAmmoPickupBelowCapacity(void *context, s32 pickupType);
 extern int Playerai_IsHealthBelowThreshold(struct SharedPlayer *object, s32 unused1);

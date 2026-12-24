@@ -122,12 +122,12 @@ extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 
 /* Spawns effect kind at an actor's position through SpawnModelEffect in g_modelEffectPool's list: kind 0xBD7
    is skipped while both of g_matchRoundCounters's flags at 0x78 and 0x80 are set, and kind 0x1388 is offset by
-   the variant byte at g_currentStagePreset when option g_gameControllerMode is 1 (skipped for variant 0); a spawned node
-   has its word at 0x1A0 cleared, takes one charge from the owner and starts effect 0x11D at its own
-   position through Barrel_SpawnActorEffect_Movingai. */
+   the variant byte at g_currentStagePreset when option g_gameControllerMode is 1 (skipped for variant 0); a spawned effect
+   starts to grow from the first frame, takes one charge from the owner and starts effect 0x11D at its own
+   position through Barrel_SpawnActorEffect. */
 
 /* The callees take every vector as a CVector3, in XMM registers. The Triples hold the same three words. */
-extern SpawnDispatchActor *SpawnModelEffect(char *, void *, s32, CVector3, CVector3, s32, f32);
+extern SceneEffect *SpawnModelEffect(char *, void *, s32, CVector3, CVector3, s32, f32);
 #define SpawnModelEffect(a, b, c, rotation, position, owner, lifetime) \
     SpawnModelEffect(a, b, c, rotation, *(CVector3 *)&(position), owner, lifetime)
 
@@ -161,7 +161,7 @@ void MovingAI_DisableTriggerActor(Trigger *trigger) {
 }
 
 void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, Dest *owner, Params params, s32 kind) {
-    SpawnDispatchActor *node;
+    SceneEffect *effect;
     CGameStatus *settings;
 
     if (kind == 3031) {
@@ -176,12 +176,12 @@ void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, Dest *owner, Params 
             return;
         }
     }
-    node = SpawnModelEffect(&g_world.system11778, &owner->actionTimer, kind,
+    effect = SpawnModelEffect(&g_world.system11778, &owner->actionTimer, kind,
                          actor->position1, params.v, params.w, 0.0f);
-    if (node != 0) {
-        node->state = 0;
+    if (effect != 0) {
+        effect->scaleTime = 0.0f;
         owner->actionDuration -= 1;
-        Barrel_SpawnActorEffect(node, 285, node->position, 0);
+        Barrel_SpawnActorEffect(effect, 285, *(Triple *)&effect->position, 0);
     }
 }
 

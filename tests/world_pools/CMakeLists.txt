@@ -4,10 +4,13 @@ set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(spawn_choice_unit "${game}/AI/DEVICES/SPAWNAI/SPAWNAI.c")
 set(object_flares_unit "${game}/CAMERA/GSKY/SKY_DRAWLENSFLARE.c")
 set(attached_effect_unit "${game}/ENGINE/EVENTS/EVENTS_SPAWNATTACHEDEFFECT.c")
-set_source_files_properties(${spawn_choice_unit} ${object_flares_unit} ${attached_effect_unit} PROPERTIES
+set(moving_spawn_unit "${game}/AI/DEVICES/MOVINGAI/MOVINGAI.c")
+set(nearest_actor_unit "${game}/ENGINE/SCENE/SCENE_REGISTERACTORINSCENELISTS.c")
+set_source_files_properties(${spawn_choice_unit} ${object_flares_unit} ${attached_effect_unit} ${moving_spawn_unit}
+    ${nearest_actor_unit} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-foreach(name scene_actor_pool linked_effect spawn_choice object_flares attached_effect)
+foreach(name scene_actor_pool linked_effect spawn_choice object_flares attached_effect moving_spawn nearest_actor)
     add_executable(test_${name} test_${name}.c ${${name}_unit})
     target_include_directories(test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(test_${name} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
@@ -21,7 +24,7 @@ endforeach()
 target_link_libraries(test_scene_actor_pool PRIVATE rw_engine)
 target_link_libraries(test_linked_effect PRIVATE rw_engine)
 # The others run one real unit and record the calls it makes. The unit's other functions are dropped with their sections.
-foreach(name spawn_choice object_flares attached_effect)
+foreach(name spawn_choice object_flares attached_effect moving_spawn nearest_actor)
     target_compile_options(test_${name} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections)
     if(RAGE_SANITIZERS)
         target_compile_options(test_${name} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)

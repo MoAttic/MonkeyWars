@@ -22,10 +22,10 @@
 static_assert(IN_WEAPON_PORTS == WEAPON_PORTS, "the weapon wheel ports match");
 
 typedef struct PlayerState {
+    uint64_t edge_frame; /* the frame whose edges this player already used */
     IN_WalkLatch walk;
     IN_WheelKey wheel;
     WeaponWheelInput weapon;
-    uint64_t edge_frame; /* the frame whose edges this player already used */
     uint16_t pending;    /* the pad bits that went down since the last read, even when they came back up */
 } PlayerState;
 
@@ -74,7 +74,7 @@ void IN_PadLatch(const IN_PadDown *before)
     IN_PadDown after;
     IN_PadSnapshot(&after);
     for (int player = 0; player < IN_PLAYERS; ++player)
-        players[player].pending |= (uint16_t)(after.down[player] & ~before->down[player]);
+        players[player].pending |= (uint16_t)((unsigned)after.down[player] & ~(unsigned)before->down[player]);
 }
 
 /**
@@ -194,9 +194,9 @@ static bool step_weapon(int player, uint16_t *buttons, IN_Stick *move, IN_Stick 
     const IN_WheelStep step = IN_WheelKeyStep(&state->wheel, &tuning, key, click, cancel);
     const bool held = step.held;
     const bool keys = held && tuning.wheel_pick == IN_WHEEL_PICK_KEYS;
-    *buttons &= (uint16_t)~IN_PAD_A;
+    *buttons &= (uint16_t)~(unsigned)IN_PAD_A;
     if (step.click_used || (held && tuning.wheel_key == IN_WHEEL_KEY_TOGGLE))
-        *buttons &= IN_PAD_START;
+        *buttons &= (uint16_t)IN_PAD_START;
     IN_Stick pick = aim;
     if (keys) {
         const float length = hypotf(move->x, move->y);
@@ -207,11 +207,11 @@ static bool step_weapon(int player, uint16_t *buttons, IN_Stick *move, IN_Stick 
     WeaponWheelInput *input = &state->weapon;
     const bool opening = held && !input->held;
     input->active = 1;
-    input->pressed |= opening;
+    input->pressed = input->pressed || opening;
     input->held = held;
     input->cancel = (input->cancel && !opening) || step.cancel;
     if (held) {
-        *buttons &= (uint16_t)~(IN_PAD_LEFT | IN_PAD_RIGHT);
+        *buttons &= (uint16_t)~((unsigned)IN_PAD_LEFT | (unsigned)IN_PAD_RIGHT);
         input->direct = 0;
         if (!keys) {
             input->mouse_x += (float)pixels.x * gain;
@@ -252,8 +252,8 @@ int IN_PadRead(int player, IN_PadFrame *frame)
     buttons |= state->pending;
     state->pending = 0;
     if (player == 0 && fresh) {
-        buttons |= wheel_notches > 0 ? IN_PAD_LEFT : 0;
-        buttons |= wheel_notches < 0 ? IN_PAD_RIGHT : 0;
+        buttons |= wheel_notches > 0 ? (uint16_t)IN_PAD_LEFT : 0u;
+        buttons |= wheel_notches < 0 ? (uint16_t)IN_PAD_RIGHT : 0u;
     }
     const IN_PadTuning pad = IN_TunePad(player);
     const IN_KeyboardTuning keyboard = IN_TuneKeyboard();
@@ -289,10 +289,10 @@ int IN_PadRead(int player, IN_PadFrame *frame)
         pending_dx = pending_dy = 0;
     }
     /* Use Item sends the cartridge's L bit. The layout has no L or D-Up action. */
-    const bool use_item = (buttons & IN_PAD_DOWN) != 0;
-    buttons &= (uint16_t)~(IN_PAD_L | IN_PAD_UP | IN_PAD_DOWN);
+    const bool use_item = ((unsigned)buttons & (unsigned)IN_PAD_DOWN) != 0u;
+    buttons &= (uint16_t)~((unsigned)IN_PAD_L | (unsigned)IN_PAD_UP | (unsigned)IN_PAD_DOWN);
     if (use_item)
-        buttons |= IN_PAD_L;
+        buttons |= (uint16_t)IN_PAD_L;
     if (step_weapon(player, &buttons, &move, (IN_Stick){shaped.x, shaped.y}, pixels, fresh)) {
         aim = (IN_Stick){0};
         mouse = (NativeMouseLook){0};
@@ -343,7 +343,7 @@ uint8_t IN_PadPresence(void)
 {
     uint8_t bits = 0;
     for (int player = 0; player < IN_PLAYERS; ++player)
-        bits |= (uint8_t)(has_controller(player) ? 1u << player : 0u);
+        bits |= (uint8_t)(has_controller(player) ? 1u << (unsigned)player : 0u);
     return bits;
 }
 

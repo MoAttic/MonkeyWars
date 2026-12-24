@@ -159,7 +159,8 @@ MoTechEngine *InTest_Engine(void)
     if (engine)
         return engine;
     memory_fs = (MoTechFs){.kind = mem_kind, .read = mem_read, .write = mem_write, .mkdir = mem_mkdir, .list = mem_list, .remove_all = mem_remove};
-    const MoTechEngineConfig config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
+    const MoTechEngineConfig config = {.table = {(uint32_t)sizeof(MoTechEngineConfig),
+                                                 ((uint32_t)MOTECH_ABI_MAJOR << 16u) | (uint32_t)MOTECH_ABI_MINOR},
                                        .tick_rate = SYS_ENGINE_TICK_RATE,
                                        .fs = &memory_fs};
     engine = motech_engine_create(&config);

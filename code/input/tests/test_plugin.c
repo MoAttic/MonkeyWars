@@ -202,7 +202,7 @@ static void rebinding_follows_the_config(void)
     const size_t count = IN_KeymapKeysFor(IN_Config(), 0, IN_ACT_A, keys, 8);
     bool has_x = false;
     for (size_t i = 0; i < count; ++i)
-        has_x |= !strcmp(keys[i], "x");
+        has_x = has_x || !strcmp(keys[i], "x");
     TEST_CHECK(count >= 2 && has_x);
     char *text = nullptr;
     TEST_CHECK(motech_config_render(IN_Config(), &text) == MOTECH_OK && strstr(text, "+p1_a") != nullptr);
@@ -251,12 +251,12 @@ static void same_frame_tap_reaches_the_pad(void)
     (void)InTest_Frame();
     TEST_CHECK(!IN_ActionDown(0, IN_ACT_START));
     read_player(0, &frame);
-    TEST_CHECK((frame.buttons & IN_PAD_START) != 0);
+    TEST_CHECK(((unsigned)frame.buttons & (unsigned)IN_PAD_START) != 0u);
     read_player(0, &frame);
-    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+    TEST_CHECK(((unsigned)frame.buttons & (unsigned)IN_PAD_START) == 0u);
     (void)InTest_Frame();
     read_player(0, &frame);
-    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+    TEST_CHECK(((unsigned)frame.buttons & (unsigned)IN_PAD_START) == 0u);
 }
 
 /**
@@ -272,12 +272,12 @@ static void fast_tap_survives_render_frames(void)
     for (int i = 0; i < 32; ++i)
         (void)InTest_Frame();
     read_player(0, &frame);
-    TEST_CHECK((frame.buttons & IN_PAD_START) != 0);
+    TEST_CHECK(((unsigned)frame.buttons & (unsigned)IN_PAD_START) != 0u);
     read_player(0, &frame);
-    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+    TEST_CHECK(((unsigned)frame.buttons & (unsigned)IN_PAD_START) == 0u);
     (void)InTest_Frame();
     read_player(0, &frame);
-    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+    TEST_CHECK(((unsigned)frame.buttons & (unsigned)IN_PAD_START) == 0u);
 }
 
 /**
@@ -289,14 +289,14 @@ static void held_key_does_not_stick(void)
     InTest_Key(SDL_SCANCODE_ESCAPE, true);
     (void)InTest_Frame();
     read_player(0, &frame);
-    TEST_CHECK((frame.buttons & IN_PAD_START) != 0);
+    TEST_CHECK(((unsigned)frame.buttons & (unsigned)IN_PAD_START) != 0u);
     (void)InTest_Frame();
     read_player(0, &frame);
-    TEST_CHECK((frame.buttons & IN_PAD_START) != 0);
+    TEST_CHECK(((unsigned)frame.buttons & (unsigned)IN_PAD_START) != 0u);
     InTest_Key(SDL_SCANCODE_ESCAPE, false);
     (void)InTest_Frame();
     read_player(0, &frame);
-    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+    TEST_CHECK(((unsigned)frame.buttons & (unsigned)IN_PAD_START) == 0u);
 }
 
 /**
@@ -312,18 +312,18 @@ static void console_open_clears_pad_edges(void)
     motech_console_set_open(console, true);
     (void)InTest_Frame();
     read_player(0, &frame);
-    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+    TEST_CHECK(((unsigned)frame.buttons & (unsigned)IN_PAD_START) == 0u);
     motech_console_set_open(console, false);
     (void)InTest_Frame();
     read_player(0, &frame);
-    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+    TEST_CHECK(((unsigned)frame.buttons & (unsigned)IN_PAD_START) == 0u);
     /* An explicit clear drops a latched tap as well. */
     InTest_Key(SDL_SCANCODE_ESCAPE, true);
     InTest_Key(SDL_SCANCODE_ESCAPE, false);
     (void)InTest_Frame();
     IN_PadClearPending();
     read_player(0, &frame);
-    TEST_CHECK((frame.buttons & IN_PAD_START) == 0);
+    TEST_CHECK(((unsigned)frame.buttons & (unsigned)IN_PAD_START) == 0u);
 }
 
 /**
@@ -388,13 +388,15 @@ static void script_pad_goes_through_the_map(void)
     IN_ContStatus status[IN_PLAYERS];
     IN_PadStatusAll(status);
     TEST_CHECK(status[1].errno_ == IN_CONT_NO_CONTROLLER && status[1].type == 0);
-    TEST_CHECK(IN_ScriptPad(1, IN_PAD_START | IN_PAD_CUP, 40, -20) == MOTECH_OK);
+    TEST_CHECK(IN_ScriptPad(1, (uint16_t)((unsigned)IN_PAD_START | (unsigned)IN_PAD_CUP), 40, -20) == MOTECH_OK);
     TEST_CHECK(InTest_Frame() >= 3);
     read_player(1, &frame);
-    TEST_CHECK(frame.connected && (frame.buttons & IN_PAD_START) && (frame.buttons & IN_PAD_CUP));
+    TEST_CHECK(frame.connected && ((unsigned)frame.buttons & (unsigned)IN_PAD_START) != 0u &&
+               ((unsigned)frame.buttons & (unsigned)IN_PAD_CUP) != 0u);
     TEST_CHECK(frame.stick_x > 0 && frame.stick_y < 0);
     IN_PadReadAll(pads);
-    TEST_CHECK(pads[1].errno_ == 0 && (pads[1].button & IN_PAD_START) && pads[2].errno_ == IN_CONT_NO_CONTROLLER);
+    TEST_CHECK(pads[1].errno_ == 0 && ((unsigned)pads[1].button & (unsigned)IN_PAD_START) != 0u &&
+               pads[2].errno_ == IN_CONT_NO_CONTROLLER);
     IN_PadStatusAll(status);
     TEST_CHECK(status[1].type == IN_CONT_TYPE_STANDARD && (IN_PadPresence() & 2u) != 0);
     TEST_CHECK(IN_ScriptPad(1, 0, 0, 0) == MOTECH_OK);

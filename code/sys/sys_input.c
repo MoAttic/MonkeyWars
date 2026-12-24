@@ -35,7 +35,7 @@ static bool set_relative(bool captured)
     if (mouse_captured == captured)
         return true;
     if (!SDL_SetWindowRelativeMouseMode(sys_window, captured)) {
-        fprintf(stderr, "sys_input: relative mouse mode %d refused: %s\n", captured, SDL_GetError());
+        (void)fprintf(stderr, "sys_input: relative mouse mode %d refused: %s\n", captured, SDL_GetError());
         return false;
     }
     mouse_captured = captured;
@@ -155,7 +155,7 @@ bool Sys_ConsolePoll(char *line, size_t capacity)
     static bool discard;
     struct pollfd descriptor = {.fd = STDIN_FILENO, .events = POLLIN};
     for (size_t i = 0; i < sizeof(pending); ++i) {
-        if (poll(&descriptor, 1, 0) <= 0 || !(descriptor.revents & POLLIN))
+        if (poll(&descriptor, 1, 0) <= 0 || ((unsigned)descriptor.revents & (unsigned)POLLIN) == 0u)
             break;
         char value;
         if (read(STDIN_FILENO, &value, 1) != 1)

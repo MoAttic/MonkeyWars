@@ -298,7 +298,8 @@ static const MoTechInputApi input_api = {.self = nullptr, .poll = poll};
  */
 MoTechPluginInfo IN_Plugin(void)
 {
-    const MoTechPluginInfo info = {.table = MOTECH_TABLE_HEADER(MoTechPluginInfo),
+    const MoTechPluginInfo info = {.table = {(uint32_t)sizeof(MoTechPluginInfo),
+                                             ((uint32_t)MOTECH_ABI_MAJOR << 16u) | (uint32_t)MOTECH_ABI_MINOR},
                                    .kind = MOTECH_PLUGIN_INPUT,
                                    .api_size = sizeof input_api,
                                    .name = "monkeywars-input",

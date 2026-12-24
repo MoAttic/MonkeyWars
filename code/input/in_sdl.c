@@ -196,7 +196,7 @@ static bool open_pad(SDL_JoystickID id)
 static void close_pad(int slot)
 {
     for (size_t i = 0; i < held_count;) {
-        const uint32_t owner = (held[i].code >> 8) & 0xFFu;
+        const uint32_t owner = (held[i].code >> 8u) & 0xFFu;
         if (held[i].device == MOTECH_DEVICE_GAMEPAD && (owner == (uint32_t)slot || owner == (uint32_t)(IN_PAD_MENU_SEAT + slot)))
             emit_button(MOTECH_DEVICE_GAMEPAD, held[i].code, false);
         else
@@ -326,7 +326,7 @@ void IN_SdlEvent(const SDL_Event *event)
         if (code)
             emit_button(MOTECH_DEVICE_KEYBOARD, code, event->key.down);
         if (event->key.down && event->key.scancode >= SDL_SCANCODE_1 && event->key.scancode <= SDL_SCANCODE_0)
-            IN_PadNumberKey(event->key.scancode - SDL_SCANCODE_1 + 1);
+            IN_PadNumberKey((int)(event->key.scancode - SDL_SCANCODE_1) + 1);
         return;
     }
     case SDL_EVENT_MOUSE_BUTTON_DOWN:

@@ -166,7 +166,7 @@ static char *slot_text(void)
 static int row_of(const char *key, const char *prefix)
 {
     const size_t length = strlen(prefix);
-    if (strncmp(key, prefix, length))
+    if (strncmp(key, prefix, length) != 0)
         return -1;
     char *end = nullptr;
     const long row = strtol(key + length, &end, 10);
@@ -180,7 +180,7 @@ static int row_of(const char *key, const char *prefix)
  */
 static bool plugged(int index)
 {
-    return ((IN_PadPresence() >> index) & 1) != 0;
+    return (((unsigned)IN_PadPresence() >> (unsigned)index) & 1u) != 0u;
 }
 
 /**
@@ -300,10 +300,10 @@ static const char *device_value_text(const DeviceRow *row)
     char *text = slot_text();
     switch (row->format) {
     case FORMAT_CHOICE: return row->choices[value - minimum];
-    case FORMAT_TENTHS: snprintf(text, TEXT_BYTES, "%d.%d", value / 10, value % 10); break;
+    case FORMAT_TENTHS: (void)snprintf(text, TEXT_BYTES, "%d.%d", value / 10, value % 10); break;
     case FORMAT_PERCENT:
-    case FORMAT_BAR: snprintf(text, TEXT_BYTES, "%d%%", value); break;
-    case FORMAT_NUMBER: snprintf(text, TEXT_BYTES, "%d", value); break;
+    case FORMAT_BAR: (void)snprintf(text, TEXT_BYTES, "%d%%", value); break;
+    case FORMAT_NUMBER: (void)snprintf(text, TEXT_BYTES, "%d", value); break;
     }
     return text;
 }
@@ -422,7 +422,7 @@ static const char *cell_text(int row, int slot)
     if (!image)
         return "NONE";
     char *text = slot_text();
-    snprintf(text, TEXT_BYTES, MWUI_CAP_MARK "%s" MWUI_CAP_MARK, image);
+    (void)snprintf(text, TEXT_BYTES, MWUI_CAP_MARK "%s" MWUI_CAP_MARK, image);
     return text;
 }
 
@@ -603,8 +603,8 @@ static const MwuiNode *build_devices(void)
     if (pad)
         device_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_VIBRATE, .text_key = "device.vibrate"};
     for (int i = 0; i < rows; ++i) {
-        snprintf(device_keys[i][0], sizeof device_keys[i][0], "device.row.%d", i);
-        snprintf(device_keys[i][1], sizeof device_keys[i][1], "device.value.%d", i);
+        (void)snprintf(device_keys[i][0], sizeof device_keys[i][0], "device.row.%d", i);
+        (void)snprintf(device_keys[i][1], sizeof device_keys[i][1], "device.value.%d", i);
         device_nodes[count++] = (MwuiNode){.kind = row[i].format == FORMAT_BAR ? MWUI_SLIDER : MWUI_CHOICE,
                                            .id = PLAYERS_ID_ROW_FIRST + i, .text_key = device_keys[i][0],
                                            .value_key = device_keys[i][1]};
@@ -630,11 +630,11 @@ static const MwuiNode *build_bindings(void)
     bind_nodes[count++] = (MwuiNode){.kind = MWUI_HBOX, MWUI_CHILDREN(bind_header)};
     for (int row = 0; row < listed; ++row) {
         MwuiNode *cells = bind_cells[row];
-        snprintf(bind_keys[row][0], sizeof bind_keys[row][0], "bind.row.%d", row);
+        (void)snprintf(bind_keys[row][0], sizeof bind_keys[row][0], "bind.row.%d", row);
         cells[0] = (MwuiNode){.kind = MWUI_LABEL, .text_key = bind_keys[row][0], .min_w = BIND_SIDE_W, .caption = 1, .lead = 1};
         for (int slot = 0; slot < PLAYERS_SLOTS; ++slot) {
             const int cell = row * PLAYERS_SLOTS + slot;
-            snprintf(bind_keys[row][1 + slot], sizeof bind_keys[row][1 + slot], "bind.cell.%d", cell);
+            (void)snprintf(bind_keys[row][1 + slot], sizeof bind_keys[row][1 + slot], "bind.cell.%d", cell);
             cells[1 + slot] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_ROW_FIRST + cell,
                                          .text_key = bind_keys[row][1 + slot], .min_w = slot ? BIND_SIDE_W : BIND_MIDDLE_W};
         }
@@ -716,7 +716,7 @@ void UI_ScreensPlayers(void)
         if (status == MOTECH_OK)
             status = UI_ScreenRegister(&defs[i]);
         if (status != MOTECH_OK) {
-            fprintf(stderr, "players screen %d refused: %s (%s)\n", owners[i], motech_status_name(status), why);
+            (void)fprintf(stderr, "players screen %d refused: %s (%s)\n", owners[i], motech_status_name(status), why);
             abort();
         }
     }
@@ -957,7 +957,7 @@ void Players_CapturePoll(void)
         return;
     capture_row = -1;
     if (result < 0 && UI_BindingError()[0])
-        fprintf(stderr, "players menu bind refused: %s\n", UI_BindingError());
+        (void)fprintf(stderr, "players menu bind refused: %s\n", UI_BindingError());
 }
 
 /**

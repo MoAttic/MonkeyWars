@@ -19,7 +19,7 @@ static int g_failures;
 static void check(int cond, const char *msg) {
     ++g_checks;
     if (!cond) {
-        fprintf(stderr, "FAIL: %s\n", msg);
+        (void)fprintf(stderr, "FAIL: %s\n", msg);
         ++g_failures;
     }
 }
@@ -273,8 +273,8 @@ static void test_player_prompt_caps(void) {
     int shown = 0;
     for (size_t i = 0; i < count; ++i) {
         steel_cap_for_key_name(keys[i], &want);
-        shown |= !strcmp(cap.icon, want.icon) && !strcmp(cap.code, want.code) &&
-                 noun == (strncmp(keys[i], "mouse", 5) ? PROMPT_NOUN_KEY : PROMPT_NOUN_BUTTON);
+        shown = shown || (!strcmp(cap.icon, want.icon) && !strcmp(cap.code, want.code) &&
+                          noun == (strncmp(keys[i], "mouse", 5) ? PROMPT_NOUN_KEY : PROMPT_NOUN_BUTTON));
     }
     check(shown, "a keyboard shows a key the config binds to confirm, read as a key or a button");
     /* A key the player binds to confirm is among the keys the keyboard can show. */
@@ -282,7 +282,7 @@ static void test_player_prompt_caps(void) {
     const size_t after = IN_KeymapMenuKeysFor(config, IN_MENU_CONFIRM, keys, STEEL_BIND_KEYS_MAX);
     int has_q = 0;
     for (size_t i = 0; i < after; ++i)
-        has_q |= !strcmp(keys[i], "q");
+        has_q = has_q || !strcmp(keys[i], "q");
     check(has_q, "the config lists q for confirm");
     /* A pad ignores the keyboard and mouse binds. */
     steel_cap_for_prompt(INPUT_FAMILY_PS4, PROMPT_CONFIRM, &want);
@@ -318,7 +318,7 @@ static void test_one_prompt_table(void) {
             }
             check(name && name[0], "every prompt names a cap");
             /* The art of the row when the pack has it, else a blank cap that shows the row's label. */
-            check(cap.icon[0] ? !strcmp(cap.icon, name) : !strcmp(cap.code, label),
+            check(cap.icon[0] ? (name && !strcmp(cap.icon, name)) : (label && !strcmp(cap.code, label)),
                   "the cap drawn for a prompt is its row's cap, or its row's label when the art is missing");
             check(cap.icon[0] != 0, "the pack has the art every row names");
         }

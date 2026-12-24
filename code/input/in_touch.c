@@ -232,7 +232,7 @@ bool IN_TouchEvent(const SDL_Event *event)
         }
     }
     const uint64_t raw = event->tfinger.fingerID;
-    const int status = IN_TouchFinger((uint32_t)(raw ^ (raw >> 32)), event->tfinger.x, event->tfinger.y, down);
+    const int status = IN_TouchFinger((uint32_t)(raw ^ (raw >> 32u)), event->tfinger.x, event->tfinger.y, down);
     if (status < 0)
         IN_Log(MOTECH_LOG_ERROR, "a finger sample is refused: %s", motech_status_name(status));
     return true;

@@ -173,6 +173,7 @@ code/game/src/UI/TSMOS/SCREENS/PAKINTERFACESCREEN/PAKINTERFACE_HANDLENEXTPANELSE
 code/game/src/UI/TSMOS/SCREENS/PAKINTERFACESCREEN/PAKINTERFACE_MOVENAMECURSORFORWARD.c 2
 code/game/src/UI/TSMOS/SCREENS/PAKINTERFACESCREEN/PAKINTERFACE_SAVEPLAYERRECORDS.c 2
 code/game/src/UI/TSMOS/SMP/SMP_SLIDER/SMP_SLIDER.c 7
+code/input/in_actions.h 1
 code/input/in_assign.c 17
 code/input/in_binds.c 6
 code/input/in_binds.h 1
@@ -301,6 +302,8 @@ code/ui/panel_shadow.h 1
 code/ui/prompt_marks.c 1
 code/ui/rail_plate.c 2
 code/ui/screens.h 4
+code/ui/screens/players_state.h 1
+code/ui/screens/title_state.h 1
 code/ui/steel_caps.c 24
 code/ui/tests/test_mwui_draw.c 5
 code/ui/ui_frontend.c 28
@@ -318,6 +321,7 @@ code/ui/ui_options_rows.h 16
 code/ui/ui_options_sound.c 3
 code/ui/ui_options_video_adv.c 10
 code/ui/ui_pointer.h 1
+code/ui/ui_text.h 1
 code/ui/tests/test_menu.c 64
 code/ui/tests/test_prompt_marks.c 2
 code/ui/tests/test_steel_caps.c 10
@@ -327,6 +331,7 @@ code/ui/tests/test_ui_archive.c 67
 code/ui/tests/test_ui_image.c 45
 code/ui/tests/test_ui_mesh.c 7
 code/ui/tests/test_ui_scene.c 6
+code/ui/tests/ui_test_pack.h 2
 tests/anim_pose_guest64/test_anim_pose_guest64.c 1
 tests/audio_dsp/test_audio_dsp.c 45
 tests/binding_menu/test_binding_menu.c 2

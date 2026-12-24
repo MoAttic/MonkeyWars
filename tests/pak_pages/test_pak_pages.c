@@ -46,7 +46,7 @@ static uint8_t container[IN_CPAK_DEX_BYTES];
 static void set_card(int player, const char *path)
 {
     char name[16];
-    snprintf(name, sizeof name, "in_pak%d", player + 1);
+    (void)snprintf(name, sizeof name, "in_pak%d", player + 1);
     TEST_CHECK(motech_cvar_set(motech_engine_cvars(InTest_Engine()), name, path) == MOTECH_OK);
 }
 
@@ -91,7 +91,7 @@ static void build_card(void)
     in_pakfmt_players_encode(packet);
     for (unsigned page = 0, done = 0; page < PAK_PLAYER_NOTE_PAGES; ++page, done += IN_CPAK_PAGE) {
         const unsigned take = IN_PAKFMT_PLAYER_BYTES - done < IN_CPAK_PAGE ? IN_PAKFMT_PLAYER_BYTES - done : IN_CPAK_PAGE;
-        memcpy(card + (PLAYER_NOTE_FIRST_PAGE + page) * IN_CPAK_PAGE, packet + done, take);
+        memcpy(card + ((size_t)PLAYER_NOTE_FIRST_PAGE + page) * (size_t)IN_CPAK_PAGE, packet + done, take);
         if (take < IN_CPAK_PAGE)
             break;
     }
@@ -104,7 +104,8 @@ static void build_card(void)
 static void build_container(void)
 {
     memset(container, 0, sizeof container);
-    memcpy(container, IN_CPAK_DEX_MAGIC, IN_CPAK_DEX_MAGIC_BYTES);
+    for (size_t i = 0; i < IN_CPAK_DEX_MAGIC_BYTES; ++i)
+        container[i] = (uint8_t)IN_CPAK_DEX_MAGIC[i];
     for (unsigned i = IN_CPAK_DEX_MAGIC_BYTES; i < IN_CPAK_DEX_HEADER; ++i)
         container[i] = (uint8_t)(i * 31u + 7u);
     memcpy(container + IN_CPAK_DEX_HEADER, card, IN_CPAK_BYTES);
@@ -124,13 +125,13 @@ static void dexdrive_is_byte_exact(void)
     TEST_CHECK(Pak_CardWrite(0, image) == MOTECH_OK);
     const uint8_t *file = InTest_File("dex.bin", &size);
     TEST_CHECK(file && size == IN_CPAK_DEX_BYTES && !memcmp(file, container, sizeof container));
-    image[0x1234] ^= 0xFF;
+    image[0x1234] = (uint8_t)((unsigned)image[0x1234] ^ 0xFFu);
     TEST_CHECK(Pak_CardWrite(0, image) == MOTECH_OK);
     file = InTest_File("dex.bin", &size);
     TEST_CHECK(file && size == IN_CPAK_DEX_BYTES && !memcmp(file, container, IN_CPAK_DEX_HEADER) &&
-               file[IN_CPAK_DEX_HEADER + 0x1234] == (uint8_t)(card[0x1234] ^ 0xFF));
+               file[IN_CPAK_DEX_HEADER + 0x1234] == (uint8_t)((unsigned)card[0x1234] ^ 0xFFu));
     TEST_CHECK(IN_PakShutdown() == MOTECH_OK && Pak_CardRead(0, again) == MOTECH_OK && !memcmp(again, image, IN_CPAK_BYTES));
-    image[0x1234] ^= 0xFF;
+    image[0x1234] = (uint8_t)((unsigned)image[0x1234] ^ 0xFFu);
     TEST_CHECK(Pak_CardWrite(0, image) == MOTECH_OK);
     file = InTest_File("dex.bin", &size);
     TEST_CHECK(file && !memcmp(file, container, sizeof container));
@@ -148,7 +149,7 @@ static void players_note_is_found(void)
     memcpy(image + 0x340, image + 0x300, 0x20); /* the player note moves to a later note slot */
     memset(image + 0x300, 0, 0x20);
     TEST_CHECK(Pak_PlayersFind(image) == 2);
-    image[0x340 + 0x10] ^= 0x01; /* a note with another title is not the player note */
+    image[0x340 + 0x10] = (uint8_t)((unsigned)image[0x340 + 0x10] ^ 0x01u); /* a note with another title is not the player note */
     TEST_CHECK(Pak_PlayersFind(image) == MOTECH_ERR_NOT_FOUND);
     IN_CpakFormat(image);
     TEST_CHECK(Pak_PlayersFind(image) == MOTECH_ERR_NOT_FOUND);
@@ -166,15 +167,17 @@ static void players_edit_through_the_checksum(void)
     TEST_CHECK(Pak_PlayersRead(image, 0, packet) == MOTECH_OK);
     TEST_CHECK(Pak_NameText(packet, text) && !strcmp(text, "ALPHA"));
     TEST_CHECK(Pak_NameText(packet + PROFILE_BYTES, text) && !strcmp(text, "BETA"));
-    TEST_CHECK(Pak_NameText(packet + 2 * PROFILE_BYTES, text) && text[0] == 0);
-    memset(packet + 2 * PROFILE_BYTES, 0, PAK_NAME_CHARS);
-    memcpy(packet + 2 * PROFILE_BYTES, "BOB 7", 5);
+    TEST_CHECK(Pak_NameText(packet + (size_t)2 * PROFILE_BYTES, text) && text[0] == 0);
+    memset(packet + (size_t)2 * PROFILE_BYTES, 0, PAK_NAME_CHARS);
+    static const uint8_t bob7[5] = {'B', 'O', 'B', ' ', '7'};
+    memcpy(packet + (size_t)2 * PROFILE_BYTES, bob7, sizeof bob7);
     TEST_CHECK(Pak_PlayersWrite(image, 0, packet) == MOTECH_OK);
-    TEST_CHECK(Pak_PlayersRead(image, 0, packet) == MOTECH_OK && Pak_NameText(packet + 2 * PROFILE_BYTES, text) &&
+    TEST_CHECK(Pak_PlayersRead(image, 0, packet) == MOTECH_OK && Pak_NameText(packet + (size_t)2 * PROFILE_BYTES, text) &&
                !strcmp(text, "BOB 7"));
     packet[0] = 0x01;
     TEST_CHECK(Pak_NameText(packet, text) == false);
-    image[PLAYER_NOTE_FIRST_PAGE * IN_CPAK_PAGE + 3] ^= 0x40;
+    image[PLAYER_NOTE_FIRST_PAGE * IN_CPAK_PAGE + 3] =
+        (uint8_t)((unsigned)image[PLAYER_NOTE_FIRST_PAGE * IN_CPAK_PAGE + 3] ^ 0x40u);
     TEST_CHECK(Pak_PlayersRead(image, 0, packet) == MOTECH_ERR_CONTRACT);
     char name[PAK_NAME_BYTES] = "A       ";
     Pak_NameStep(name, 0, 1);
@@ -215,7 +218,7 @@ static int every_page_builds(void)
     for (int page = 0; page < PAK_PAGE_COUNT; ++page) {
         int focus = 0;
         state->page = (PakPage)page;
-        snprintf(state->message, sizeof state->message, "A MESSAGE");
+        (void)snprintf(state->message, sizeof state->message, "A MESSAGE");
         const MwuiNode *root = Pak_PageBuild(nullptr, &focus);
         TEST_CHECK(root && root->child_count > 0 && focus != 0);
         const int count = mwui_layout(root, theme, (MwuiRect){0, 0, 1280, 960}, 3.0f, boxes, UI_SCENE_MAX_BOXES);
@@ -425,6 +428,26 @@ static void trials_load_a_saved_player(void)
  * A player goes back into its own profile of the card file and nothing else changes. Another card, another name, an empty slot
  * and a card with no players are refused and stay as they are.
  */
+static bool profiles_equal(const uint8_t *bytes, const Profile *want)
+{
+    Profile got;
+    memcpy(&got, bytes, sizeof got);
+    return !memcmp(got.name, want->name, sizeof got.name) && got.time == want->time && got.owner == want->owner &&
+           got.player == want->player && got.fresh == want->fresh && got.slot == want->slot &&
+           got.progress == want->progress && got.bonus2 == want->bonus2 && got.bonus0 == want->bonus0 &&
+           got.bonus1 == want->bonus1 && got.count == want->count &&
+           !memcmp(got.levelProgress, want->levelProgress, sizeof got.levelProgress) && got.rank == want->rank &&
+           !memcmp(got.plays, want->plays, sizeof got.plays) &&
+           !memcmp(got.achievementFlags, want->achievementFlags, sizeof got.achievementFlags) &&
+           !memcmp(got.kindFlags, want->kindFlags, sizeof got.kindFlags) && got.wins == want->wins &&
+           got.kills == want->kills && got.deaths == want->deaths && got.statisticsTail == want->statisticsTail &&
+           !memcmp(got.unlockFlags, want->unlockFlags, sizeof got.unlockFlags) && got.groupFlags == want->groupFlags &&
+           !memcmp(got.levelFlags, want->levelFlags, sizeof got.levelFlags) &&
+           !memcmp(got.times, want->times, sizeof got.times) && got.trackFlags == want->trackFlags &&
+           !memcmp(got.slotLevels, want->slotLevels, sizeof got.slotLevels) &&
+           !memcmp(got.setting, want->setting, sizeof got.setting);
+}
+
 static void player_saves_to_its_card(void)
 {
     static uint8_t image[IN_CPAK_BYTES], before[IN_CPAK_BYTES], blank[IN_CPAK_BYTES];
@@ -444,9 +467,9 @@ static void player_saves_to_its_card(void)
     const uint8_t *file = InTest_File("walk.bin", &size);
     TEST_CHECK(file && size == IN_CPAK_DEX_BYTES && !memcmp(file, container, IN_CPAK_DEX_HEADER));
     memcpy(image, file + IN_CPAK_DEX_HEADER, sizeof image);
-    TEST_CHECK(Pak_PlayersRead(image, 0, again) == MOTECH_OK && !memcmp(again + PROFILE_BYTES, &player, sizeof player));
+    TEST_CHECK(Pak_PlayersRead(image, 0, again) == MOTECH_OK && profiles_equal(again + PROFILE_BYTES, &player));
     TEST_CHECK(!memcmp(again, packet, PROFILE_BYTES) &&
-               !memcmp(again + 2 * PROFILE_BYTES, packet + 2 * PROFILE_BYTES, 2 * PROFILE_BYTES + 4));
+               !memcmp(again + (size_t)2 * PROFILE_BYTES, packet + (size_t)2 * PROFILE_BYTES, (size_t)2 * PROFILE_BYTES + 4));
     TEST_CHECK(IN_PakShutdown() == MOTECH_OK && Pak_Load(1) == MOTECH_OK && !strcmp(Pak_State()->profile_names[1], "BETA"));
 
     TEST_CHECK(Pak_CardRead(1, before) == MOTECH_OK);
@@ -518,7 +541,7 @@ static int fake_picker(int slot, char *label, size_t label_cap)
         (void)IN_PakReload(slot);
         return MOTECH_ERR_FORMAT;
     }
-    snprintf(label, label_cap, "%s", picked_file);
+    (void)snprintf(label, label_cap, "%s", picked_file);
     return MOTECH_OK;
 }
 
@@ -607,7 +630,7 @@ static void four_slots_are_independent(void)
     char text[96];
     IN_CpakFormat(blank);
     for (int slot = 0; slot < PAK_SLOTS; ++slot) {
-        snprintf(path, sizeof path, "slot%d.mpk", slot);
+        (void)snprintf(path, sizeof path, "slot%d.mpk", slot);
         if (slot != 2) /* the test file system holds eight files */
             put_file(path, blank, sizeof blank);
         set_card(slot, slot == 2 ? "" : path);
@@ -618,7 +641,7 @@ static void four_slots_are_independent(void)
     TEST_CHECK(UI_ScreenOpen(PAK_OWNER_PAGES) == MOTECH_OK);
     PakState *state = Pak_State();
     for (int slot = 0; slot < PAK_SLOTS; ++slot) {
-        snprintf(text, sizeof text, "%s", Pak_PageText(nullptr, slot == 0 ? "pak.slot.0" : slot == 1 ? "pak.slot.1" : slot == 2 ? "pak.slot.2" : "pak.slot.3"));
+        (void)snprintf(text, sizeof text, "%s", Pak_PageText(nullptr, slot == 0 ? "pak.slot.0" : slot == 1 ? "pak.slot.1" : slot == 2 ? "pak.slot.2" : "pak.slot.3"));
         TEST_CHECK(text_is_clean(text) && strstr(text, slot == 2 ? "NO PAK" : "PAK READY"));
         TEST_CHECK(Pak_CardRead(slot, before[slot]) == (slot == 2 ? MOTECH_ERR_NOT_FOUND : MOTECH_OK));
     }

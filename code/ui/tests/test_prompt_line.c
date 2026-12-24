@@ -28,7 +28,7 @@ static int g_failures;
 static void check(int cond, const char *msg) {
     ++g_checks;
     if (!cond) {
-        fprintf(stderr, "FAIL: %s\n", msg);
+        (void)fprintf(stderr, "FAIL: %s\n", msg);
         ++g_failures;
     }
 }
@@ -44,8 +44,8 @@ static void expect_line(const char *want, int want_status, const char *msg) {
     const int status = prompt_press_confirm(line, sizeof line);
     check(status == want_status && !strcmp(line, want), msg);
     check(strchr(line, '\'') == nullptr, "no line quotes the name of an input");
-    if (strcmp(line, want))
-        fprintf(stderr, "  got [%s] status %d, want [%s]\n", line, status, want);
+    if (strcmp(line, want) != 0)
+        (void)fprintf(stderr, "  got [%s] status %d, want [%s]\n", line, status, want);
 }
 
 static void test_keyboard_rebinds_live(void) {

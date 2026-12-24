@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Numerical tests of the gamepad processing: dead zones, curves, ratio, invert, trigger threshold, vibration. */
+#include <string.h>
+
 #include "input/in_padproc.h"
 #include "input/in_seat.h"
 #include "test_check.h"
@@ -207,7 +209,11 @@ static void seat_layout_and_family(void)
     Test_Check(IN_SeatLayout(0) == MOTECH_SEAT_SOUTH_CONFIRM && IN_SeatLayoutSet(2, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_OK &&
                    IN_SeatLayout(2) == MOTECH_SEAT_EAST_CONFIRM && IN_SeatLayout(0) == MOTECH_SEAT_SOUTH_CONFIRM,
                "a layout belongs to one seat");
-    Test_Check(IN_SeatLayoutSet(4, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_ERR_INVALID && IN_SeatLayoutSet(1, (MoTechSeatLayout)5) == MOTECH_ERR_INVALID,
+    const unsigned char bad_raw[sizeof(MoTechSeatLayout)] = {5};
+    MoTechSeatLayout bad_layout;
+    memcpy(&bad_layout, bad_raw, sizeof bad_layout);
+    Test_Check(IN_SeatLayoutSet(4, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_ERR_INVALID &&
+                   IN_SeatLayoutSet(1, bad_layout) == MOTECH_ERR_INVALID,
                "a seat or a layout out of range is refused");
     static const MoTechPromptFamily want[4] = {MOTECH_PROMPT_XBOX, MOTECH_PROMPT_PLAYSTATION, MOTECH_PROMPT_NINTENDO, MOTECH_PROMPT_CLASSIC};
     for (int seat = 0; seat < 4; ++seat)

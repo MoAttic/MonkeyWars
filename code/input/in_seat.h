@@ -10,11 +10,12 @@
 #ifndef IN_SEAT_H
 #define IN_SEAT_H
 
-#include <SDL3/SDL_gamepad.h>
 #include <stdint.h>
 
 #include "motech/prompt.h"
 #include "motech/seat.h"
+
+struct SDL_Gamepad;
 
 #ifdef __cplusplus
 extern "C" {
@@ -27,7 +28,7 @@ extern "C" {
  * @param pad The open pad, read once for its type, ids and button label. The seat keeps no handle.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a seat out of range, a null pad or a pad type MoTech does not know.
  */
-int IN_SeatBind(int seat, SDL_Gamepad *pad);
+int IN_SeatBind(int seat, struct SDL_Gamepad *pad);
 
 /**
  * Releases the pad of a seat. The seat reads as the keyboard family with the south confirm layout again.

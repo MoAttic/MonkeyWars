@@ -4,6 +4,8 @@
  */
 #include "in_seat.h"
 
+#include <SDL3/SDL_gamepad.h>
+
 #include "in_actions.h"
 #include "in_log.h"
 #include "in_tune.h"

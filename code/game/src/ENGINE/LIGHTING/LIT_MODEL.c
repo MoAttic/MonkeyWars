@@ -7,6 +7,7 @@
 #include "LIGHTING/LIT_MODEL.H"
 
 #include "COMMON/MANAGER.H"
+#include "COMMON/PARTICLE_LIGHTING.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "PORT/GAME_FAIL.H"
@@ -33,7 +34,6 @@ extern int g_vertexLightingMode;
 extern s32 g_litGeometryResourceKeyFlags;
 extern s32 g_gameFrameCounter;
 extern s8 g_lightAnimationOffsetTable[];
-extern u8 g_sceneLightDirection[];
 
 enum {
     LIT_VOLUME_LIMIT = 64,        /* the volumes one query returns at most */

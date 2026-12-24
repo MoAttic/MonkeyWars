@@ -2,6 +2,7 @@
 /* Resident values from the US revision 1 data segment. */
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MEMORY_STREAM_BUFFER.H"
+#include "COMMON/PARTICLE_LIGHTING.H"
 #include "RESMGR/STATEPAIR.H"
 
 CVector3 k_turretUpDirection = {0.0f, 1.0f, 0.0f};
@@ -388,8 +389,8 @@ s32 g_pointLightSavedBufferOffset = 0;
 u8 g_savedPlayerModelLighting[4] = {
     56, 56, 56, 0,
 };
-u8 g_savedSecondaryMenuByteOptions[2] = {
-    255, 255,
+u8 g_savedSecondaryMenuByteOptions[4] = {
+    255, 255, 255, 0,
 };
 u8 g_sceneLightDirection[8] = {
     214, 30, 220, 0, 0, 0, 0, 0,

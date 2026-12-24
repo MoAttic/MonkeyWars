@@ -176,8 +176,6 @@ extern char g_menuOptionBit10EnabledText[];
 
 extern char g_triggeredMotionDispatchTable;
 
-extern u8 g_savedSecondaryMenuByteOptions[];
-
 extern ScalarFloatView g_controllerEffectTimeRetreatScale;
 
 extern ScalarFloatView g_directionVerticalThreshold;
@@ -202,8 +200,6 @@ extern char g_playerGroundViewAngleParameters;
 extern s32 g_profileGameSpeedSelection;
 
 extern char g_SelectPromptTextGroupOneCase14Text[];
-
-extern u8 g_savedSecondaryMenuByteOptions[];
 
 extern const f64 g_cosinePolynomialCoefficients[5];
 
@@ -265,8 +261,6 @@ extern char g_sceneUnpackRequestSpare[];
 extern f32 g_teamWheelScalePoolPrefix[2];
 
 extern u32 g_cartridgeRomBaseAddress;
-
-extern u8 g_savedPlayerModelLighting[];
 
 extern s32 g_destinationColorIndex;
 
@@ -526,8 +520,6 @@ extern s32 g_motionTrackDecodeTranslation;
 
 extern char g_pakAlternatePromptDefaultLabel[];
 
-extern u8 g_sceneLightDirection[];
-
 extern void *g_matchResult5030TextEu[];
 
 extern char *g_matchResult5027TextEuX[];
@@ -707,8 +699,6 @@ extern char g_SelectPromptTextGroupTwoCase4Text[];
 extern f32 g_simpleObjectViewEffectRotationAndHeight[2];
 
 extern int g_profileRank12LocalizedTitles[];
-
-extern u8 g_savedPlayerModelLighting[];
 
 extern UnitLight g_pointLightBuffer[];
 
@@ -1081,8 +1071,6 @@ extern u8 g_controllerLastCommand;
 
 struct FrontendVideoModeParameters;
 extern struct FrontendVideoModeParameters g_frontendDefaultVideoModes[];
-
-extern u8 g_secondaryMenuByteOptions[];
 
 extern f32 g_encodedTextCursorTiming[];
 
@@ -1513,8 +1501,6 @@ extern char g_SelectPromptTextGroupThreeCase8Text[];
 
 extern void *g_matchResult5010TextDe;
 
-extern u8 g_savedSecondaryMenuByteOptionTwo[];
-
 extern s32 g_modelInstanceQueueCount;
 
 extern char g_pakOperationThreeStateOneLabel[];
@@ -1808,8 +1794,6 @@ extern void *g_pakScannedChannelNumberLabels[];
 
 struct UnitVtx;
 extern struct UnitVtx g_playerAimMarkerVertices[];
-
-extern u8 g_secondaryMenuByteOptionTwo[];
 
 extern f32 g_particleYawMatrixScratch[16];
 

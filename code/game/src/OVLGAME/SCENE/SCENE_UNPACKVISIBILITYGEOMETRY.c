@@ -7,6 +7,7 @@
 #include "COMMON/STATERECAT34.H"
 #include "COMMON/SOUNDINFO.H"
 #include "COMMON/OBJB.H"
+#include "COMMON/PARTICLE_LIGHTING.H"
 #include "MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H"
 #include "COMMON/S1.H"
 #include "TYPES.H"
@@ -24,9 +25,6 @@ extern void *g_spawnReferenceFloorPolygon;
 
 /* Loads a scene's light into the global light g_playerModelLighting: copies the ambient and directional colours from the scene's light settings (bytes 0xD and 0xA) into both colour copies and the direction bytes from 0x11, then scales the direction to g_lightDirectionLength_SceneUnpackvisibilitygeometry in length through Gu_Sqrtf_TurretMove and Graphu64_ScaleVector and stores it as shorts at 0x1B2B4 of the scene. */
 extern u8 g_playerModelLighting[];
-extern u8 g_savedPlayerModelLighting[];
-extern u8 g_savedSecondaryMenuByteOptions[];
-extern u8 g_sceneLightDirection[];
 extern void Graphu64_ScaleVector(f32 *, f32 *, f32);
 void Scene_LoadSceneLight(Shared_World *scene) {
     s32 i;

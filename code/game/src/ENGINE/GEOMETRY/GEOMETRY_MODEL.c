@@ -21,7 +21,6 @@ extern uint32_t g_gameLoopFrameCount;
 
 extern R_ModelState g_selectPreviewState;
 extern Shared_ParticleLighting g_playerModelLighting[];
-extern unsigned char g_sceneLightDirection[];
 #include "assets/pack_model.h"
 #include "motech/status.h"
 #include "qcommon/com_threads.h"

@@ -28,8 +28,8 @@ extern void Player_GiveAmmoWithMessage(void *player, s32 type, s32 amount);
 void Particle_FinishActorEffects(void *actorStorage) {
     Shared_Particle *actor = actorStorage;
     char *state;
-    char *owner;
     char *resource;
+    const struct Shared_ParticleEvents *events;
 
     if (actor->inst.type != 1044) {
         if (actor->inst.type == 1069) {
@@ -64,15 +64,10 @@ reset_state:
     }
 
     Particle_StopSound(actor);
-    owner = ((char *)(actor->desc));
-#line 62
-    if ((((struct ParticleFinishSoundView *)(((LevelActor *) owner)->definition)))->firstSoundId != 0xFFFF) {
-#line 63
+    /* An effect with a sound on event 11 or 13 silences its voices when it ends. */
+    events = Effect_PackRef(g_world.batchSlotPool.resource, actor->desc->impactRef);
+    if (events->sounds[11] != 0xFFFF || events->sounds[13] != 0xFFFF) {
         G_SoundStopOwner((intptr_t)actor);
-    }
-    if ((((struct ParticleFinishSoundView *)(((LevelActor *) owner)->definition)))->secondSoundId != 0xFFFF) {
-        G_SoundStopOwner((intptr_t)actor);
-#line 67
     }
 }
 

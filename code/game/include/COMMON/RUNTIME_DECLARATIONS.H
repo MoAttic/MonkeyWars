@@ -406,8 +406,6 @@ extern char g_SelectPromptTextGroupFiveCase8Text[];
 
 extern char g_frontendVideoModeRenderConfigsFirstZ;
 
-extern void *g_playerAimCandidateActors[];
-
 extern FieldRow g_resultsActorEventIds[];
 
 extern char g_SelectPromptTextGroupThreeCase4Text[];
@@ -2884,7 +2882,11 @@ struct EffectMotion {
     u16 waterFriction;
     u16 acceleration; /* 0x10: encoded, Menu_ExpandFloatHighWord_RuntimeDeclarations */
     u16 speedLimit; /* 0x12: encoded, Menu_ExpandFloatHighWord_RuntimeDeclarations */
+    u16 collisionReach; /* 0x14: encoded, the reach the particle sweeps the world with (InstHdr_GetActorReach) */
 };
+/* CROMParticlePhysics_t in packaging/native/inst_cart_layouts.c: widths 4 4 then seven 2 = 22 bytes. */
+_Static_assert(sizeof(struct EffectMotion) == 22, "pack particle physics record");
+_Static_assert(offsetof(struct EffectMotion, collisionReach) == 0x14, "pack particle physics record");
 struct EffectParams;
 struct EffectParams {
     s16 lifeBase;

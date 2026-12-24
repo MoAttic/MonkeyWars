@@ -158,7 +158,7 @@ CQuatern Playerai_ComputeAimRotation(SharedPlayer *player, SharedPlayer **target
             secondSpecial = 18;
             scale = g_playerAimSecondaryTurnScale;
             do {
-            other = (SharedPlayer *)(g_playerAimCandidateActors[i]);
+            other = (SharedPlayer *)(g_world.registered[i]);
             if (Playerai_CanLockTarget(player, &other->actor)) {
                 if (player->selectedWeapon == secondSpecial) candidate = other->actor.behavior.attachmentPosition;
                 else {

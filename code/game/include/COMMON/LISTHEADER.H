@@ -64,19 +64,7 @@ struct WeightedTable {
 
 
 
-struct ParticleFinishSoundView;
-typedef struct ParticleFinishSoundView ParticleFinishSoundView;
-
 extern void Lists_InitFromPool(ListHeader *lists, void *pool, s32 stride, s32 count);
-
-struct ParticleFinishSoundView;
-struct ParticleFinishSoundView {
-    unsigned char padding_0[190];
-    u16 firstSoundId;
-    unsigned char padding_C0[2];
-    u16 secondSoundId;
-};
-_Static_assert(sizeof(struct ParticleFinishSoundView) == 196, "pack record");
 
 
 

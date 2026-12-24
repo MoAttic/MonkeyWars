@@ -118,15 +118,13 @@ typedef struct MeasureDefinition {
     f32 valueF0;
 } MeasureDefinition;
 _Static_assert(sizeof(MeasureDefinition) == 244, "pack record");
-typedef struct MeasureResource {
-    char pad0[0x14];
-    u16 packedValue;
-} MeasureResource;
-/* The animation measure record of a model pack section: 20 + 2 = 22 bytes. */
-_Static_assert(sizeof(MeasureResource) == 22, "measure resource record");
 
+/* The reach an object sweeps the world with. A particle (kind 2) is no level actor: its reach is in the physics part of
+ * its effect record, which every spawned effect has. */
 f32 InstHdr_GetActorReach(LevelActor *object) {
     MeasureDefinition *definition;
+    const Shared_Particle *particle;
+    const struct EffectMotion *motion;
 top:
     definition = ((MeasureDefinition *)(object->definition));
     switch (definition->kind) {
@@ -144,7 +142,9 @@ top:
         return definition->value18;
     default:
         if (object->kind == 2) {
-            return Menu_ExpandFloatHighWord(((MeasureResource *)object->currentTrack.resource->resource)->packedValue);
+            particle = (const Shared_Particle *)object;
+            motion = Effect_PackRef(g_world.batchSlotPool.resource, particle->desc->physicsRef);
+            return Menu_ExpandFloatHighWord(motion->collisionReach);
         }
         return 0.0f;
     }

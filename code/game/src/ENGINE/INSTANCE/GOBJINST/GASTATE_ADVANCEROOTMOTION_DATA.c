@@ -386,7 +386,7 @@ CQuatern Gobjinst_BuildAssistedAimQuaternion(char *actor, CVector3 point, CQuate
     bestDot = cosf(cone * 0.008726647f);
     count = g_world.registeredCount;
     for (; i < count; i++) {
-        entity = ((char *)(g_playerAimCandidateActors[i]));
+        entity = ((char *)(g_world.registered[i]));
         if (entity == actor || (((LevelActor *)(entity))->flags & 1) || ((LevelActor *)(entity))->behavior.health == 0) {
             continue;
         }

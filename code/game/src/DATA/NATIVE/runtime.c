@@ -78,7 +78,6 @@ ActorDefinitionHeader g_particleActorDefinition;
 f32 g_particlePitchMatrixScratch[16];
 EffectDefinitionBounds g_boundedEffectDefinition;
 ActorDefinitionHeader g_defaultEffectDefinition;
-void * g_playerAimCandidateActors[194];
 IntrusiveList g_sceneEffectSpawnList;
 IntrusiveList g_spawnedActorList;
 struct MemoryUsageStats g_activeSequenceTargetFound;

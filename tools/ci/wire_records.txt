@@ -75,7 +75,6 @@ NavigationTrack code/game/include/COMMON/OBJ.H
 Pack code/game/include/COMMON/LOCALDECODERANGE.H
 ParticleEffectRelocationFrame code/game/include/OVLGAME/SCENE_DISPATCHANDRECYCLEQUEUEDTRIGGERS.H
 ParticleEffectRelocationSlot code/game/include/COMMON/RUNTIME_DECLARATIONS.H
-ParticleFinishSoundView code/game/include/COMMON/LISTHEADER.H
 PathMotionWaypoint code/game/include/RENDER/MOVINGAI.H
 Shield code/game/include/COMMON/ITEMRECAT20V1.H
 PlacedObjectKeys code/game/src/OVLGAME/SCENE/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c
@@ -132,7 +131,6 @@ HorizontalMovementSurfaceView code/game/include/CAMERA/GAMEOBJECT_MOVETOXZKEEPHE
 ImageHeader code/game/include/COMMON/ITEMRECAT20V1.H
 ImageTableEntry code/game/include/COMMON/ITEMRECAT20V1.H
 LevelChallenge code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c
-MeasureResource code/game/src/ENGINE/INSTANCE/INSTHDR/INSTHDR_GETACTORSHADOWRADIUS.c
 ModelAttachmentEffect code/game/include/ENGINE/GHOT.H
 NameSlotModel code/game/include/MULTI/SETUP_SETUPNAMESPINNER.H
 NameSlotPart code/game/include/MULTI/SETUP_SETUPNAMESPINNER.H

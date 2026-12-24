@@ -46,7 +46,12 @@ static void test_find_by_cart_language_and_id(void) {
 static void test_generated_table(void) {
     static const char *const carts[] = {"us-rev1", "us", "eu", "eu-x", "de"};
     PromptMark mark;
+    const PromptMarkSet *last = prompt_mark_sets;
 
+    while (last->cart)
+        ++last;
+    check((size_t)(last - prompt_mark_sets) == sizeof carts / sizeof *carts && !last->marks && last->count == 0,
+          "an empty row ends the table after the installable carts");
     for (size_t i = 0; i < sizeof carts / sizeof *carts; ++i) {
         const PromptMarkSet *set = prompt_mark_sets;
         while (set->cart && strcmp(set->cart, carts[i]))

@@ -14,7 +14,7 @@ extern void Graphu64_IdentityMatrix(Matrix *);
 extern void RollMatrix(Matrix *, f32);
 extern void Cteamselect_DrawTeamIcons(TeamMenu *, TeamMenuIconView *, s32, void *);
 
-void Cteamselect_DrawTeamWheel(TeamMenu *menu, s32 unused1, void *player) {
+void Cteamselect_DrawTeamWheel(TeamMenu *menu, void *unused1, void *player) {
     Matrix matrix;
     CVector3 position;
     TeamMenuIconView items[4];

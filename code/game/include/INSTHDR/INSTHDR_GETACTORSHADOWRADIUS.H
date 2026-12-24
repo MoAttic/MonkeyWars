@@ -7,7 +7,7 @@ extern f32 InstHdr_GetActorShadowRadius(LevelActor *actor);
 extern f32 InstHdr_GetInactiveActorHeight(LevelActor *actor);
 extern float InstHdr_GetTypeOneResourceValue50(void *object);
 extern void InstHdr_ProjectPositionToActorGround(void *actor, void *, void *);
-extern int InstHdr_GetTypeOneItemValue(void *actorStorage);
+extern void *InstHdr_GetTypeOneItemValue(void *actorStorage);
 extern f32 InstHdr_GetActorTargetHeight(u8 *);
 extern int InstHdr_GetActorMotionFlags(void *levelActor);
 extern float InstHdr_ReturnUnusedActorFloat(void);

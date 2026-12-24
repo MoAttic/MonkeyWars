@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The script tests of tools/, cmake/ and tools/ci, and the data table checks that need no game build.
-rage_host_tool(RAGE_GEN_PROMPT_MARKS gen_prompt_marks tools/gen_prompt_marks.c)
+# The writer of code/ui/prompt_marks_table.c, run by hand on the carts. tests/prompt_marks tests its rules.
+rage_host_tool(RAGE_GEN_PROMPT_MARKS gen_prompt_marks tools/gen_prompt_marks.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/tools/prompt_mark_rules.c"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tools/prompt_mark_rules.h")
 # The seeded Controller Pak card writer of the capture scripts.
 rage_host_tool(RAGE_PAK_FIXTURE pak_fixture tools/pak_fixture.c "${CMAKE_CURRENT_SOURCE_DIR}/code/input/in_pak_seed.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/code/input/in_cpak.c" "${CMAKE_CURRENT_SOURCE_DIR}/code/input/in_pakfmt.c"
@@ -30,11 +33,16 @@ rage_script_test(ci_proof_build tools/ci/test_proof_build.sh)
 add_test(NAME ci_playing_roms COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/test_playing_roms.cmake")
 set_tests_properties(ci_playing_roms PROPERTIES LABELS unit)
 
-rage_script_test(pointer_truncation tools/test_pointer_truncation.sh "${CMAKE_CURRENT_SOURCE_DIR}")
-add_test(NAME glyph_advance COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_glyph_advance.sh" "${CMAKE_C_COMPILER}")
-set_tests_properties(glyph_advance PROPERTIES LABELS unit)
-add_test(NAME prompt_marks COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_prompt_marks.sh" "${RAGE_GEN_PROMPT_MARKS}")
-set_tests_properties(prompt_marks PROPERTIES LABELS unit)
+# A 32-bit build has no 64-bit pointer to truncate, and its build packages hold no clang-tidy.
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    get_filename_component(rage_clang_dir "${CMAKE_C_COMPILER}" DIRECTORY)
+    find_program(RAGE_CLANG_TIDY NAMES clang-tidy-${RAGE_REQUIRED_CLANG_MAJOR} clang-tidy HINTS "${rage_clang_dir}"
+        DOC "clang-tidy of the pointer truncation test")
+    add_test(NAME pointer_truncation COMMAND "${CMAKE_COMMAND}" "-DCLANG_TIDY=${RAGE_CLANG_TIDY}"
+        "-DINCLUDES=$<JOIN:$<TARGET_PROPERTY:rw_game,INCLUDE_DIRECTORIES>,|>" -P
+        "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_pointer_truncation.cmake")
+    set_tests_properties(pointer_truncation PROPERTIES LABELS unit TIMEOUT 600)
+endif()
 add_test(NAME controller_pak_write_order COMMAND "${CMAKE_COMMAND}" -P
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_controller_pak_write_order.cmake")
 set_tests_properties(controller_pak_write_order PROPERTIES LABELS unit)

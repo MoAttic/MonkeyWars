@@ -279,16 +279,7 @@ void TextLoad_SelectNextArtsendPage(void) {
     }
 }
 
-int TextLoad_GetArtsendTextureOverride(void) {
-    return ((int)((uintptr_t)(g_artsendTextureViewer.textureOverride)));
-#line 282
-}
-
-int TextLoad_GetArtsendPaletteOverride(void) {
-    return ((int)((uintptr_t)(g_artsendTextureViewer.paletteOverride)));
-#line 286
-}
-
+#line 288
 /** Compute a bit mask from the byte at offset 2 of the global record. */
 int TextLoad_GetArtsendPrimaryButtonMask(void) {
     return 1 << ((FrontendInputSelector *)(g_artsendTextureViewer.selector))->primaryButton;

@@ -189,14 +189,14 @@ void InstHdr_ProjectPositionToActorGround(void *actor, void *position, void *pos
 #line 198
 }
 
-/** Return offset 0x34 only when the type byte at offset 0 is 1. */
-int InstHdr_GetTypeOneItemValue(void *actorStorage) {
+/** Return the attached object of an actor of kind 1, and null for any other kind. */
+void *InstHdr_GetTypeOneItemValue(void *actorStorage) {
     LevelActor *item = actorStorage;
     if (item->kind == 1) {
-        return ((int)((uintptr_t)(item->attached)));
+        return item->attached;
 #line 205
     }
-    return 0;
+    return NULL;
 }
 
 /** Return the low three mode bits when the record type is one. */

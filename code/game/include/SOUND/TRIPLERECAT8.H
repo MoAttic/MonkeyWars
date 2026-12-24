@@ -9,7 +9,7 @@ struct ActorSurfaceSampleVector;
 typedef struct ActorSurfaceSampleVector ActorSurfaceSampleVector;
 
 
-extern int InstHdr_GetTypeOneItemValue(void *actorStorage);
+extern void *InstHdr_GetTypeOneItemValue(void *actorStorage);
 
 
 

@@ -75,7 +75,7 @@ static int top_locked(void)
 static bool scene_valid(const UI_Scene *scene)
 {
     return scene && scene->root && scene->theme && scene->text && scene->backdrop >= UI_BACKDROP_BLACK &&
-           scene->backdrop <= UI_BACKDROP_PAUSE && scene->design_w > 0.0f && scene->design_h > 0.0f;
+           scene->backdrop < UI_BACKDROP_COUNT && scene->design_w > 0.0f && scene->design_h > 0.0f;
 }
 
 /** A span of menu grid cells, right and bottom exclusive. Cells are fractional: the art is measured to a tenth. */

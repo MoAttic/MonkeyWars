@@ -14,6 +14,7 @@
 #include "../../../tests/test_matrix.h"
 #include "../../game/include/PORT/MENU_SEAM.H"
 #include "../screens/pause_ids.h"
+#include "../screens/title_state.h"
 #include "../ui_assets.h"
 #include "ui_test_pack.h"
 #include "../ui_scene.h"
@@ -31,6 +32,9 @@ typedef struct Recorder {
     MoTechRect backing;      /* the last backing slice's rectangle */
     int dim_glyphs;          /* glyph quads that are not white at alpha 255 */
     int focus_quads;         /* flat quads in the pause focus colour */
+    int sweep_quads;         /* pictures of the match start wipe */
+    int black_quads;         /* flat opaque black quads that cover the whole target */
+    bool cover_last;         /* the newest draw belongs to the wipe */
     float target_w, target_h;
 } Recorder;
 
@@ -58,14 +62,19 @@ OK_CALLBACK(r_reload, void *);
 static int r_quad(void *self, const MoTechQuad *q)
 {
     Recorder *r = self;
+    const bool whole = q->dst.x == 0.0f && q->dst.y == 0.0f && q->dst.w == r->target_w && q->dst.h == r->target_h;
+    const bool sweep = q->image != nullptr && q->image->width == 1 && q->image->height == 1;
+    const bool black = q->image == nullptr && whole && q->color.r == 0 && q->color.g == 0 && q->color.b == 0 && q->color.a == 255;
+    r->sweep_quads += sweep;
+    r->black_quads += black;
+    r->cover_last = sweep || black;
     if (q->src.w == (float)INK_W && q->src.h == (float)CELL_H) {
         ++r->glyphs;
         if (q->color.r != 255 || q->color.g != 255 || q->color.b != 255 || q->color.a != 255)
             ++r->dim_glyphs;
     } else if (q->image != nullptr && q->image == UI_AssetsRock(g_assets)) {
         ++r->rock_quads;
-    } else if (q->image == nullptr && q->dst.x == 0.0f && q->dst.y == 0.0f && q->dst.w == r->target_w &&
-               q->dst.h == r->target_h) {
+    } else if (q->image == nullptr && whole) {
         const uint32_t tint = mwui_theme_shared()->color[MWUI_COLOR_PAUSE_TINT];
         if (q->color.r == (uint8_t)(tint >> 16) && q->color.g == (uint8_t)(tint >> 8) && q->color.b == (uint8_t)tint &&
             q->color.a == (uint8_t)(tint >> 24))
@@ -89,6 +98,7 @@ static int r_slice(void *self, const MoTech9Slice *s)
 {
     Recorder *r = self;
     ++r->slices;
+    r->cover_last = false;
     if (s->image != nullptr && s->image == UI_AssetsSkin(g_assets, MWUI_SKIN_PAUSE_BACKING)) {
         ++r->backing_slices;
         r->backing = s->dst;
@@ -182,6 +192,46 @@ static Recorder draw_alone(int owner)
 }
 
 /**
+ * Checks the match start wipe on the real registry, scene and trees: it opens over the notice at once, draws nothing but its
+ * own frame above the notice, takes every built frame and leaves nothing behind.
+ */
+static void check_match_wipe(void)
+{
+    static uint8_t whoosh_px[TITLE_WHOOSH_LAST_FRAME][4];
+    MoTechImage whoosh[TITLE_WHOOSH_LAST_FRAME];
+    for (int i = 0; i < TITLE_WHOOSH_LAST_FRAME; ++i) {
+        char key[16];
+        (void)snprintf(key, sizeof key, "whoosh_%02d", i);
+        whoosh[i] = (MoTechImage){1, 1, whoosh_px[i]};
+        Test_Check(UI_AssetsAddImage(g_assets, key, &whoosh[i]) == MOTECH_OK, "a sweep picture is held");
+    }
+    const Recorder notice = draw_alone(PAUSE_SCREEN_START);
+    MatchWipe_Start();
+    Test_Check(UI_ScreenCut(TITLE_OWNER_MATCH_WIPE, UI_CUT_SETTLED) == MOTECH_OK, "the wipe opens over the notice");
+    Test_Check(UI_ScreenTop(UI_LAYER_NOTICE) == PAUSE_SCREEN_START && UI_SceneTopLayer() == UI_LAYER_COVER,
+               "the notice stays open under the wipe");
+    for (int frame = 0; frame <= TITLE_WHOOSH_LAST_FRAME; ++frame) {
+        Test_Check(MatchWipe_Frame() == frame, "the wipe stands on the frame");
+        draw_frame();
+        const bool solid = frame == TITLE_WHOOSH_LAST_FRAME;
+        Test_Check(rec.glyphs == notice.glyphs && rec.backing_slices == notice.backing_slices && rec.rock_quads == 0,
+                   "the notice shows through the clear backdrop");
+        Test_Check(rec.sweep_quads == (solid ? 0 : 1) && rec.black_quads == (solid ? 1 : 0),
+                   "one sweep picture draws, or the solid black of the last frame");
+        Test_Check(rec.cover_last, "the wipe draws above everything");
+        if (!solid) {
+            Test_Check(MatchWipe_Step() == 0 && UI_ScreenRefresh(TITLE_OWNER_MATCH_WIPE) == MOTECH_OK, "the wipe moves on");
+        }
+    }
+    Test_Check(MatchWipe_Step() == 1, "the wipe ends after its last frame");
+    Test_Check(UI_ScreenClose(PAUSE_SCREEN_START) == MOTECH_OK && UI_ScreenClose(TITLE_OWNER_MATCH_WIPE) == MOTECH_OK,
+               "the notice and the wipe close");
+    draw_frame();
+    Test_Check(!UI_SceneActive() && rec.glyphs == 0 && rec.slices == 0 && rec.sweep_quads == 0 && rec.black_quads == 0,
+               "nothing is left on the screen");
+}
+
+/**
  * Checks that every menu of a paused match stands in the middle of the whole frame, over the point all panels share, in the
  * six split combos on 16:9 and on 4:3. The panels leave three reference rows clear at the bottom, so their middle lies at most
  * two of 360 rows above the middle of the frame.
@@ -256,6 +306,7 @@ int main(void)
                                 r_slice, r_mesh,  r_end,   r_read,     r_reload};
 
     UI_ScreensPause();
+    UI_ScreensTitle();
     UI_SceneSetWorld(true);
 
     /* (a) a confirmation draws alone over the pause bay, and closing it shows the bay again. */
@@ -363,6 +414,7 @@ int main(void)
     s_skip_row = PAUSE_SKIP_HIDDEN;
 
     check_split_combos();
+    check_match_wipe();
 
     UI_ScreenReset();
     UI_SceneClearAll();

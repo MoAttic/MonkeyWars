@@ -13,7 +13,7 @@
 #include "../../game/include/PORT/MENU_SEAM.H"
 #include "../ui_screen.h"
 
-enum { OWNER_MAIN = 101, OWNER_SIDE = 102, OWNER_NOTICE = 103, OWNER_HUD = 104, OWNER_BROKEN = 105, OWNER_BAR = 106 };
+enum { OWNER_MAIN = 101, OWNER_SIDE = 102, OWNER_NOTICE = 103, OWNER_HUD = 104, OWNER_BROKEN = 105, OWNER_BAR = 106, OWNER_EVERY = 200 };
 
 static int g_actions, g_opened_count, g_closed_count;
 static int g_last_owner = -1;
@@ -447,6 +447,25 @@ static void check_cut(void)
 }
 
 /**
+ * Checks that a definition the check accepts also opens: every backdrop on every layer, opened, cut to and refreshed.
+ */
+static void check_every_backdrop(void)
+{
+    for (int layer = 0; layer < UI_LAYER_COUNT; ++layer) {
+        for (int backdrop = 0; backdrop < UI_BACKDROP_COUNT; ++backdrop) {
+            const int owner = OWNER_EVERY + layer * UI_BACKDROP_COUNT + backdrop;
+            const UI_ScreenDef def = {.owner = owner, .backdrop = backdrop, .layer = layer, .name = "every",
+                                      .build = build_side, .text = echo};
+            Test_Check(UI_ScreenRegister(&def) == MOTECH_OK, "a definition with any backdrop registers");
+            Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "a registered screen opens");
+            Test_Check(UI_ScreenCut(owner, UI_CUT_SETTLED) == MOTECH_OK && UI_ScreenRefresh(owner) == MOTECH_OK,
+                       "a registered screen can be cut to and refreshed");
+            UI_ScreenReset();
+        }
+    }
+}
+
+/**
  * Runs the registry checks.
  * @return 0 when every check passes
  */
@@ -460,7 +479,7 @@ int main(void)
     bad.name = "";
     Test_Check(UI_ScreenCheck(&bad, why, sizeof why) == MOTECH_ERR_INVALID && strstr(why, "name"), "no name is refused");
     bad = good;
-    bad.backdrop = UI_BACKDROP_CLEAR + 1;
+    bad.backdrop = UI_BACKDROP_COUNT;
     Test_Check(UI_ScreenCheck(&bad, why, sizeof why) == MOTECH_ERR_INVALID && strstr(why, "backdrop"),
                "a backdrop out of range is refused");
     bad = good;
@@ -624,6 +643,7 @@ int main(void)
     check_move_cue();
     check_leave_cue();
     check_cut();
+    check_every_backdrop();
     puts("ui_screen: ok");
     return 0;
 }

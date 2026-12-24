@@ -27,7 +27,7 @@
  * The scene.
  * @behavior Names the tree, the theme, the surface the theme is laid for and the words and levels of the rows.
  * @invariant The tree and the theme outlive the scene. design_w and design_h are above zero. backdrop is one of
- *            UI_BACKDROP_BLACK to UI_BACKDROP_PAUSE.
+ *            UI_BACKDROP_BLACK up to, not including, UI_BACKDROP_COUNT.
  */
 typedef struct UI_Scene {
     const MwuiNode *root;
@@ -59,7 +59,8 @@ enum {
     UI_BACKDROP_CONSOLE,
     UI_BACKDROP_CONSOLE_WIDE,
     UI_BACKDROP_PAUSE,
-    UI_BACKDROP_CLEAR /* nothing: what lies below shows through */
+    UI_BACKDROP_CLEAR, /* nothing: what lies below shows through */
+    UI_BACKDROP_COUNT
 };
 
 /**

@@ -575,8 +575,8 @@ static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, co
                "a live match is dimmed edge to edge");
     UI_SceneSetWorld(false);
 
-    paper.backdrop = UI_BACKDROP_PAUSE + 1;
-    Test_Check(!UI_SceneSet(UI_LAYER_HUD, &paper), "a backdrop past pause is refused");
+    paper.backdrop = UI_BACKDROP_COUNT;
+    Test_Check(!UI_SceneSet(UI_LAYER_HUD, &paper), "a backdrop past the last one is refused");
     paper.backdrop = -1;
     Test_Check(!UI_SceneSet(UI_LAYER_HUD, &paper), "a negative backdrop is refused");
     UI_SceneClearAll();

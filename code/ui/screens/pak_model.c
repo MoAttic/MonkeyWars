@@ -20,7 +20,10 @@ enum {
     NOTE_FIRST_PAGE = 6,
     NOTE_COMPANY = 4,
     NOTE_NAME = 0x10,
-    PROFILE_BYTES = IN_PAKFMT_PROFILE_BYTES
+    PROFILE_BYTES = IN_PAKFMT_PROFILE_BYTES,
+    PROFILE_CARD_NUMBER = 8, /* the card a player belongs to, as the packet names it */
+    PACKET_CARD_NUMBER = IN_PAKFMT_PLAYER_CRC_BYTES,
+    CARD_NUMBER_BYTES = 4
 };
 
 static const uint8_t players_title[9] = {0x2B, 0x1A, 0x20, 0x1E, 0x0F, 0x30, 0x1A, 0x2B, 0x2C};
@@ -394,6 +397,38 @@ int Pak_ProfileRead(int profile, uint8_t record[IN_PAKFMT_PROFILE_BYTES])
     }
     memcpy(record, packet + (size_t)profile * PROFILE_BYTES, PROFILE_BYTES);
     return MOTECH_OK;
+}
+
+/**
+ * Writes a player back to the profile of the card it was loaded from and saves the card file.
+ * @param slot Zero based slot of the card.
+ * @param profile Zero based profile.
+ * @param record IN_PAKFMT_PROFILE_BYTES bytes in host order.
+ * @return MOTECH_OK once the card file holds the record, or the refusal pak_pages.h names.
+ */
+int Pak_PlayerSave(int slot, int profile, const uint8_t record[IN_PAKFMT_PROFILE_BYTES])
+{
+    static uint8_t image[IN_CPAK_BYTES];
+    uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
+    if (!record || slot < 0 || slot >= PAK_SLOTS || profile < 0 || profile >= PAK_PROFILES)
+        return MOTECH_ERR_INVALID;
+    int status = Pak_CardRead(slot, image);
+    if (status < 0)
+        return status;
+    const int note = Pak_PlayersFind(image);
+    if (note < 0)
+        return note;
+    status = Pak_PlayersRead(image, note, packet);
+    if (status < 0)
+        return status;
+    /* The player keeps the number of the card it came from and its name. A card that holds neither is another card. */
+    uint8_t *held = packet + (size_t)profile * PROFILE_BYTES;
+    if (memcmp(record + PROFILE_CARD_NUMBER, packet + PACKET_CARD_NUMBER, CARD_NUMBER_BYTES) != 0 ||
+        memcmp(record, held, PAK_NAME_CHARS) != 0)
+        return MOTECH_ERR_CONTRACT;
+    memcpy(held, record, PROFILE_BYTES);
+    status = Pak_PlayersWrite(image, note, packet);
+    return status < 0 ? status : Pak_CardWrite(slot, image);
 }
 
 /**

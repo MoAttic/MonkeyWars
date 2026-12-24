@@ -40,9 +40,6 @@ Other commands:
 - The run logs every change of the game's screen size. Scenario `pause-4p` uses `mark` and `same` to catch a video
   mode that leaks past the tabbed options.
 - `--runner-speed 0` runs a scenario unpaced, as fast as the host runs it.
-- `--runner-hang <seconds>` sets the crash handler's hang watchdog for the run, 0 turns it off. The watchdog aborts a
-  run that draws no frame and finishes no draw call in 30 seconds. A host that needs longer for one frame, such as a
-  quarter of one core drawing at 1080p in software, names the seconds it needs and gets the frames measured.
 
 ## Random seed
 
@@ -93,8 +90,8 @@ The default set is short enough to run whole in a few minutes and leads with the
 - `trials-1p-win`: 1 Player Trials through the profile, Character Select and the trial catalog to a trial won through
   the score limit and its results.
 - `trials-1p-cathedral-preview`: the CATHEDRAL trial (cell 5 of the trial map) won on a fresh profile, so its results open on the
-  Results model preview with the reward model and badge. The match ends under the preview, the frontend keeps drawing
-  it, and the results are left for the trial catalog.
+  Results model preview with the reward model and badge. The preview stays up until it is left, which ends the match
+  and opens the trial catalog.
 - `trials-1p-boss-bastille`, `-mantid`, `-fight` and `-talset`: the boss trials on CATHEDRAL, WAREHOUSE, AMPHITHEATER
   and STARLIGHT (stage opponent kinds 12 to 15, placed by Stage_PlaceStageOpponents). Each waits for its kind, fights
   measured, wins and leaves the results. The report's `boss` entry lists the kinds placed.

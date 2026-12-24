@@ -185,6 +185,17 @@ int Pak_Load(int slot);
 int Pak_ProfileRead(int profile, uint8_t record[IN_PAKFMT_PROFILE_BYTES]);
 
 /**
+ * Writes a player back to the profile of the card it was loaded from and saves the card file.
+ * @param slot Zero based slot of the card.
+ * @param profile Zero based profile.
+ * @param record IN_PAKFMT_PROFILE_BYTES bytes in host order.
+ * @return MOTECH_OK once the card file holds the record, MOTECH_ERR_INVALID for a bad argument, MOTECH_ERR_NOT_FOUND for no
+ *         card or no players on it, MOTECH_ERR_CONTRACT for a damaged note or another player in that profile, which is never
+ *         overwritten, or the error of the write.
+ */
+int Pak_PlayerSave(int slot, int profile, const uint8_t record[IN_PAKFMT_PROFILE_BYTES]);
+
+/**
  * Takes one action of a page and moves to the next page.
  * @param id A PAK_ID value.
  * @param delta Plus or minus one for a turned row, zero otherwise.

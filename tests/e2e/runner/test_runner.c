@@ -349,8 +349,8 @@ static void test_script(void)
     for (int i = 0; i < 100 && script.status == RUNNER_RUNNING; ++i) runner_script_poll(&script, &playing, pads);
     CHECK(script.status == RUNNER_FAILED && strstr(script.failure, "timed out"), "level timeout: %s", script.failure);
 
-    /* The CATHEDRAL results scenario checks its level, waits on the Results model preview through the match's end and
-     * leaves it for the trial catalog. */
+    /* The CATHEDRAL results scenario checks its level, waits on the Results model preview, and leaving it ends the match
+     * and opens the trial catalog. */
     const RunnerScenario *cathedral = runner_scenario_find("trials-1p-cathedral-preview");
     CHECK(cathedral && cathedral->priority == 1, "cathedral scenario in the default set");
     if (cathedral) {
@@ -359,7 +359,7 @@ static void test_script(void)
             const RunnerStep *st = &cathedral->steps[k];
             level_step += st->kind == RUNNER_STEP_LEVEL && st->arg == RUNNER_LEVEL_CATHEDRAL;
             preview_waits += st->kind == RUNNER_STEP_OWNER && st->arg == RUNNER_OWNER_TRIAL_RESULTS;
-            match_off += st->kind == RUNNER_STEP_MATCH && st->arg == 0 && preview_waits == 1;
+            match_off += st->kind == RUNNER_STEP_MATCH && st->arg == 0 && preview_waits == 2;
             catalog_after += st->kind == RUNNER_STEP_OWNER && st->arg == RUNNER_OWNER_TRIAL_CATALOG && preview_waits == 2;
         }
         CHECK(level_step == 1 && preview_waits == 2 && match_off == 1 && catalog_after == 1,

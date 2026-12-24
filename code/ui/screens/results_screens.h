@@ -25,7 +25,8 @@ enum {
 };
 
 /** Limits of the snapshot. A match seats at most four local players. */
-enum { RESULTS_MAX_SEATS = 4, RESULTS_NAME_CAPACITY = 16, RESULTS_LEVEL_CAPACITY = 64, RESULTS_STATUS_CAPACITY = 64 };
+enum { RESULTS_MAX_SEATS = 4, RESULTS_NAME_CAPACITY = 16, RESULTS_LEVEL_CAPACITY = 64, RESULTS_STATUS_CAPACITY = 64,
+       RESULTS_SAVE_CAPACITY = 32 };
 
 /**
  * Draw alphas of the cartridge results page, of 255. The status line and the rank badges are drawn at these alphas.
@@ -50,18 +51,19 @@ typedef struct ResultsSeat {
     int deaths;
 } ResultsSeat;
 
-/** The game state screen 17 shows, copied by G_ResultsSnapshot. */
+/** The game state screens 17 and 18 show, copied by G_ResultsSnapshot. */
 typedef struct ResultsView {
     int seats;                              /* 1 to RESULTS_MAX_SEATS */
     ResultsSeat seat[RESULTS_MAX_SEATS];
     char level[RESULTS_LEVEL_CAPACITY];     /* the level name as the pack holds it */
     char status[RESULTS_STATUS_CAPACITY];   /* the status line, empty for none */
+    char save[RESULTS_SAVE_CAPACITY];       /* how the save of the players went, empty for no player of a card */
     int trial;                              /* 1 on the trial path, which offers the Controller Pak row */
     int winner;                             /* the winning seat, or -1 for a tie or no winner */
 } ResultsView;
 
 /**
- * Copies the game state screen 17 shows.
+ * Copies the game state screens 17 and 18 show.
  * @param view Receives the snapshot.
  */
 void G_ResultsSnapshot(ResultsView *view);

@@ -9,6 +9,8 @@
 #include "PORT/MENU_SEAM.H"
 #include "RESULTS_ACTION.h"
 
+#include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
+#include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/MENULISTSCREEN.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
@@ -79,6 +81,9 @@ void G_ResultsSnapshot(ResultsView *view) {
         view->seats++;
     }
     view->trial = g_gameSettings.controllerMode != 0;
+    if (view->trial) {
+        (void)snprintf(view->save, sizeof view->save, "%s", Achieve_TrialSaveText());
+    }
     if (best >= 0 && !tied && view->seats > 1) {
         view->winner = best;
         (void)snprintf(view->status, sizeof view->status, "%s", Match_UpdateRankText(slots[best]));
@@ -142,6 +147,17 @@ static int results_activate(int id) {
 }
 
 /**
+ * Leaves the one player results: ends the match under them and opens the screen that follows, the trial map.
+ * @return MOTECH_OK.
+ */
+static int preview_leave(void) {
+    Results_PlayFlat(RESULTS_CUE_CONFIRM);
+    G_PauseReleaseMatch();
+    Achieve_SelectPostResultScreen();
+    return MOTECH_OK;
+}
+
+/**
  * Handles one activated row of the results model preview.
  * @param id Row id from results_screens.h.
  * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND for an id the page does not hold.
@@ -150,8 +166,7 @@ static int preview_activate(int id) {
     switch (id) {
     case RESULTS_PREVIEW_ROW_CONTINUE:
     case RESULTS_PREVIEW_ROW_BACK:
-        Results_PlayFlat(RESULTS_CUE_CONFIRM);
-        return UI_ScreenClose(RESULTS_OWNER_PREVIEW);
+        return preview_leave();
     default:
         return MOTECH_ERR_NOT_FOUND;
     }
@@ -176,7 +191,7 @@ int G_MenuResultsAction(int owner, const MwuiAction *action) {
     case MWUI_ACT_ADJUST:
         return MOTECH_OK;
     case MWUI_ACT_BACK:
-        return owner == RESULTS_OWNER_RESULTS ? results_exit() : UI_ScreenClose(RESULTS_OWNER_PREVIEW);
+        return owner == RESULTS_OWNER_RESULTS ? results_exit() : preview_leave();
     case MWUI_ACT_ACTIVATE:
         return owner == RESULTS_OWNER_RESULTS ? results_activate(action->id) : preview_activate(action->id);
     }

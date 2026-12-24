@@ -399,6 +399,55 @@ static void trials_load_a_saved_player(void)
 }
 
 /**
+ * A player goes back into its own profile of the card file and nothing else changes. Another card, another name, an empty slot
+ * and a card with no players are refused and stay as they are.
+ */
+static void player_saves_to_its_card(void)
+{
+    static uint8_t image[IN_CPAK_BYTES], before[IN_CPAK_BYTES], blank[IN_CPAK_BYTES];
+    uint8_t packet[IN_PAKFMT_PLAYER_BYTES], again[IN_PAKFMT_PLAYER_BYTES];
+    size_t size = 0;
+    Profile player;
+    put_file("walk.bin", container, sizeof container);
+    set_card(1, "walk.bin");
+    TEST_CHECK(IN_PakReload(1) == MOTECH_OK && Pak_CardRead(1, before) == MOTECH_OK);
+    TEST_CHECK(Pak_PlayersRead(before, 0, packet) == MOTECH_OK);
+    memcpy(&player, packet + PROFILE_BYTES, sizeof player);
+    player.levelFlags[0][0] = 0x15;
+    player.times[7] = 90;
+    TEST_CHECK(Pak_PlayerSave(1, 1, (const uint8_t *)&player) == MOTECH_OK);
+
+    /* The bytes are in the file, behind the DexDrive header, and read back after the cards are dropped from memory. */
+    const uint8_t *file = InTest_File("walk.bin", &size);
+    TEST_CHECK(file && size == IN_CPAK_DEX_BYTES && !memcmp(file, container, IN_CPAK_DEX_HEADER));
+    memcpy(image, file + IN_CPAK_DEX_HEADER, sizeof image);
+    TEST_CHECK(Pak_PlayersRead(image, 0, again) == MOTECH_OK && !memcmp(again + PROFILE_BYTES, &player, sizeof player));
+    TEST_CHECK(!memcmp(again, packet, PROFILE_BYTES) &&
+               !memcmp(again + 2 * PROFILE_BYTES, packet + 2 * PROFILE_BYTES, 2 * PROFILE_BYTES + 4));
+    TEST_CHECK(IN_PakShutdown() == MOTECH_OK && Pak_Load(1) == MOTECH_OK && !strcmp(Pak_State()->profile_names[1], "BETA"));
+
+    TEST_CHECK(Pak_CardRead(1, before) == MOTECH_OK);
+    Profile other = player;
+    other.levelFlags[0][0] = 0xFF;
+    other.name[0] = 'Z';
+    TEST_CHECK(Pak_PlayerSave(1, 1, (const uint8_t *)&other) == MOTECH_ERR_CONTRACT);
+    other = player;
+    other.levelFlags[0][0] = 0xFF;
+    other.time = 99; /* the number of another card */
+    TEST_CHECK(Pak_PlayerSave(1, 1, (const uint8_t *)&other) == MOTECH_ERR_CONTRACT);
+    TEST_CHECK(Pak_CardRead(1, image) == MOTECH_OK && !memcmp(image, before, sizeof image));
+    TEST_CHECK(Pak_PlayerSave(4, 1, (const uint8_t *)&player) == MOTECH_ERR_INVALID &&
+               Pak_PlayerSave(1, 4, (const uint8_t *)&player) == MOTECH_ERR_INVALID &&
+               Pak_PlayerSave(1, 1, nullptr) == MOTECH_ERR_INVALID);
+    IN_CpakFormat(blank);
+    put_file("walk.bin", blank, sizeof blank);
+    TEST_CHECK(IN_PakReload(1) == MOTECH_OK && Pak_PlayerSave(1, 1, (const uint8_t *)&player) == MOTECH_ERR_NOT_FOUND);
+    set_card(1, "");
+    (void)IN_PakReload(1);
+    TEST_CHECK(Pak_PlayerSave(1, 1, (const uint8_t *)&player) == MOTECH_ERR_NOT_FOUND);
+}
+
+/**
  * A player made by Create Player holds what a new player of the cartridge holds, so it can choose a character.
  */
 static void created_player_is_a_new_player(void)
@@ -622,6 +671,7 @@ int main(void)
     clicks_walk_the_pages();
     trials_continue_to_character_select();
     trials_load_a_saved_player();
+    player_saves_to_its_card();
     created_player_is_a_new_player();
     import_player_outcomes();
     four_slots_are_independent();

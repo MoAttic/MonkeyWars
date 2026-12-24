@@ -23,7 +23,7 @@
 enum { RESULTS_VIEW_W = 64, RESULTS_VIEW_H = 48 };
 
 /** Rows of the page: heading, model, seats, status, continue and the trial Controller Pak row. */
-enum { RESULTS_MAX_CHILDREN = 1 + 1 + RESULTS_MAX_SEATS + 1 + 2, RESULTS_STATS_CAPACITY = 48 };
+enum { RESULTS_MAX_CHILDREN = 1 + 1 + RESULTS_MAX_SEATS + 2 + 2, RESULTS_STATS_CAPACITY = 48 };
 
 static ResultsView s_view;
 static int s_sweep_active;
@@ -79,7 +79,7 @@ int ResultsSweep_Frame(void) {
     return s_sweep_frame;
 }
 
-/* Screen 18: the results model preview. A viewport over a continue row and a back row. */
+/* Screen 18: the results model preview. A viewport over the save line, a continue row and a back row. */
 static const MwuiNode s_preview_rows[] = {
     {.kind = MWUI_BUTTON, .id = RESULTS_PREVIEW_ROW_CONTINUE, .text_key = "results.continue"},
     {.kind = MWUI_BUTTON, .id = RESULTS_PREVIEW_ROW_BACK, .text_key = "results.back"},
@@ -90,7 +90,14 @@ static const MwuiNode s_preview_children[] = {
     {.kind = MWUI_VBOX, MWUI_CHILDREN(s_preview_rows)},
 };
 
+static const MwuiNode s_preview_saved_children[] = {
+    {.kind = MWUI_VIEWPORT, .id = RESULTS_PREVIEW_VIEW_MODEL, .weight = 1.0f},
+    {.kind = MWUI_LABEL, .text_key = "results.save", .alpha = RESULTS_ALPHA_STATUS},
+    {.kind = MWUI_VBOX, MWUI_CHILDREN(s_preview_rows)},
+};
+
 static const MwuiNode s_preview_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(s_preview_children)};
+static const MwuiNode s_preview_saved_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(s_preview_saved_children)};
 
 /**
  * Builds the sweep tree: the current frame of the image 103 sweep over the whole target with one uniform scale, in black
@@ -162,6 +169,9 @@ static const MwuiNode *results_build(void *state, int *focus_id) {
     if (s_view.status[0] != '\0') {
         children[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "results.status", .alpha = RESULTS_ALPHA_STATUS};
     }
+    if (s_view.save[0] != '\0') {
+        children[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "results.save", .alpha = RESULTS_ALPHA_STATUS};
+    }
     int button_count = 0;
     buttons[button_count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = RESULTS_ROW_CONTINUE, .text_key = "results.continue"};
     if (s_view.trial) {
@@ -179,14 +189,15 @@ static const MwuiNode *results_build(void *state, int *focus_id) {
  * Builds the results model preview tree.
  * @param state Unused screen state.
  * @param focus_id Receives the row the focus starts on.
- * @return The constant root of the tree.
+ * @return The constant root of the tree, with the save line when a player of a card took part.
  */
 static const MwuiNode *preview_build(void *state, int *focus_id) {
     (void)state;
     if (focus_id) {
         *focus_id = RESULTS_PREVIEW_ROW_CONTINUE;
     }
-    return &s_preview_root;
+    G_ResultsSnapshot(&s_view);
+    return s_view.save[0] != '\0' ? &s_preview_saved_root : &s_preview_root;
 }
 
 /**
@@ -219,6 +230,10 @@ static const char *results_text(void *state, const char *key) {
     }
     if (strcmp(key, "results.status") == 0) {
         return s_view.status;
+    }
+    /* A port word: the cartridge says how a save went on its Controller Pak page only. */
+    if (strcmp(key, "results.save") == 0) {
+        return s_view.save;
     }
     for (int i = 0; i < RESULTS_MAX_SEATS; i++) {
         if (strcmp(key, s_name_keys[i]) == 0) {

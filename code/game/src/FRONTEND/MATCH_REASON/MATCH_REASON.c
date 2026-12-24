@@ -1,3 +1,4 @@
+#include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "PORT/SCREEN_SWITCH.H"
@@ -118,8 +119,9 @@ extern void Player_InitializePlayerPool(void *, s32, s32);
 extern void Scene_LoadLevelResources(void *, s32, s32);
 
 
-/** Opens the match results screen over the menu layer. */
+/** Records a won two player trial and opens the match results screen over the menu layer. */
 void Frontend_InitMatchResultsMenu(void) {
+    (void)Achieve_RecordTrialResult();
     ResultsSweep_Start();
     G_ScreenSwitch(17);
 }

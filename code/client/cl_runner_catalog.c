@@ -270,12 +270,13 @@ static const RunnerStep trials_steps[] = {
     IDLE(60),
     PRESS(P1, RUNNER_A, "leave the results"),
     MATCH_OFF("back to the frontend"),
+    OWNER(RUNNER_OWNER_TRIAL_CATALOG, "back on the trial map"),
     IDLE(120),
     END,
 };
 
-/* The CATHEDRAL trial on a fresh profile: its results open on the Results model preview (screen 18), the match ends
- * under it and the frontend keeps drawing the preview. Continue is already focused. */
+/* The CATHEDRAL trial on a fresh profile: its results open on the Results model preview (screen 18), which stays up until
+ * it is left. Leaving it ends the match. Continue is already focused. */
 static const RunnerStep trials_cathedral_steps[] = {
     TO_TRIAL_CATALOG,
     MAP_RIGHT, MAP_RIGHT, MAP_RIGHT, MAP_RIGHT,
@@ -285,10 +286,10 @@ static const RunnerStep trials_cathedral_steps[] = {
     {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_WIN, 0, "the first human wins the trial"},
     {RUNNER_STEP_COMBAT, P1, 0, RUNNER_OWNER_TRIAL_RESULTS, LOAD, "until the win ends the trial"},
     OWNER(RUNNER_OWNER_TRIAL_RESULTS, "Results model preview"),
-    MATCH_OFF("the match ends under the results preview"),
     IDLE(600),
     OWNER(RUNNER_OWNER_TRIAL_RESULTS, "the reward model preview still drawn"),
     TAP_A("continue to the trial catalog"),
+    MATCH_OFF("the match ends with its results"),
     OWNER(RUNNER_OWNER_TRIAL_CATALOG, "back to the trial catalog"),
     END,
 };

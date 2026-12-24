@@ -1,0 +1,201 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Records a won trial in the profiles of its players, as the cartridge does when its trial results open, and writes
+ * the players that came from a Controller Pak back to it.
+ */
+#include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "ACHIEVE/ACHIEVE.H"
+#include "COMMON/PLAYERPROFILES.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "TYPES.H"
+#include "motech/status.h"
+#include "ui/screens/pak_pages.h"
+
+extern s32 Defs_TestBit(void *bitArray, s32 index);
+extern void Defs_SetBitValue(u8 *bitArray, s32 index, s32 value);
+extern void Achieve_MarkLevelPlayed(s32 slot);
+extern s32 Achieve_AwardCharacterCompletionUnlock(s32 player);
+extern s32 Match_ApplyLevelCompletionReward(s32 index);
+extern f32 g_resultTimeToSeconds;
+
+/** Play modes that keep finished trials. */
+enum { TRIAL_ONE_PLAYER = 1, TRIAL_TWO_PLAYER = 2, TRIAL_TIMED = 3, TRIAL_CAMPAIGN = 4 };
+/** Seats that can hold a player with a profile, and the last trial of the ladder. */
+enum { TRIAL_SEATS = 4, TRIAL_LAST = 35 };
+/** Achievements of the four boss trials, on levels 4, 9, 22 and 35. */
+enum { BADGE_NONE = -1, BADGE_BASTILLE = 45, BADGE_MANTID, BADGE_SYMBIONT, BADGE_TAL_SET };
+/** Achievement counts that open the second and third unlock group. */
+enum { GROUP_TWO_COUNT = 18, GROUP_THREE_COUNT = 36 };
+
+/** How the save of the last recorded trial went. */
+static const char *s_save_text = "";
+
+/**
+ * Tells whether a seat holds a human of the match.
+ * @param seat Seat 0 to TRIAL_SEATS minus one.
+ * @return True for an enabled seat that is no bot.
+ */
+static bool seat_is_human(int seat) {
+    const Shared_PlayerSettingsRecord *settings = &g_gameSettings.playerSettings[seat];
+    return settings->enabled == 1 && settings->locked == 0;
+}
+
+/**
+ * Finds the player of a one player trial.
+ * @return The first enabled seat, or seat 0 when none is.
+ */
+static int first_seat(void) {
+    for (int seat = 0; seat < TRIAL_SEATS; seat++) {
+        if (g_gameSettings.playerSettings[seat].enabled == 1) {
+            return seat;
+        }
+    }
+    return 0;
+}
+
+/**
+ * Finds the achievement of a boss trial.
+ * @param level Level id of the trial.
+ * @return The achievement, or BADGE_NONE for a trial with no boss.
+ */
+static int boss_badge(s32 level) {
+    switch (level) {
+    case 4:
+        return BADGE_BASTILLE;
+    case 9:
+        return BADGE_MANTID;
+    case 22:
+        return BADGE_SYMBIONT;
+    case TRIAL_LAST:
+        return BADGE_TAL_SET;
+    default:
+        return BADGE_NONE;
+    }
+}
+
+/**
+ * Records a won one player trial. The last trial opens the next character and starts the ladder over.
+ * @param seat Seat of the player.
+ */
+static void record_one_player(int seat) {
+    Profile *profile = &g_localPlayerProfiles[seat];
+    const int badge = boss_badge(g_selectedLevelId);
+
+    Achieve_MarkLevelPlayed(seat);
+    /* The reward is given once for each trial and save slot: a trial won before answers with no reward. */
+    (void)Match_ApplyLevelCompletionReward(seat);
+    if (badge != BADGE_NONE && !Defs_TestBit(profile->achievementFlags, badge)) {
+        Defs_SetBitValue(profile->achievementFlags, badge, 1);
+        Achieve_UpdateUnlockTiers(seat);
+    }
+    if (profile->count >= GROUP_TWO_COUNT) {
+        Defs_SetBitValue(&profile->groupFlags, 1, 1);
+    }
+    if (profile->count >= GROUP_THREE_COUNT) {
+        Defs_SetBitValue(&profile->groupFlags, 2, 1);
+    }
+    if (g_selectedLevelId >= TRIAL_LAST) {
+        Defs_SetBitValue(profile->kindFlags, g_gameSettings.playerSettings[seat].character, 1);
+        memset(profile->levelFlags[0], 0, sizeof profile->levelFlags[0]);
+        (void)Achieve_AwardCharacterCompletionUnlock(seat);
+    }
+}
+
+/** Records a won two player trial for each human: the boss milestone, the award for all four and the finished trial. */
+static void record_two_players(void) {
+    for (int seat = 0; seat < TRIAL_SEATS; seat++) {
+        s32 award = BADGE_NONE;
+        if (!seat_is_human(seat)) {
+            continue;
+        }
+        (void)Achieve_AwardMilestoneCompletion(seat);
+        Achieve_AwardAllMilestoneAchievement(seat, &award);
+        Achieve_UpdateUnlockTiers(seat);
+        Achieve_MarkLevelPlayed(seat);
+    }
+}
+
+/**
+ * Records a won timed trial and keeps the shortest time the player needed.
+ * @param seat Seat of the player.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a trial with no preset.
+ */
+static int record_timed(int seat) {
+    s32 *best = &g_localPlayerProfiles[seat].times[g_selectedLevelId];
+    const Preset *preset = Achieve_CopyPreset(g_selectedLevelId, 3, 0);
+
+    if (preset == nullptr) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    const s32 used = preset->time - (s32)(g_gameSettings.counters.timeLimit * g_resultTimeToSeconds);
+    Achieve_MarkLevelPlayed(seat);
+    if (*best == 0 || used < *best) {
+        *best = used;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Writes each human that came from a Controller Pak back to the slot and profile of the card it was loaded from.
+ * @return MOTECH_OK, or the first refusal of a card.
+ */
+static int save_players(void) {
+    int refused = MOTECH_OK;
+
+    for (int seat = 0; seat < TRIAL_SEATS; seat++) {
+        const Profile *profile = &g_localPlayerProfiles[seat];
+        uint8_t record[IN_PAKFMT_PROFILE_BYTES];
+        static_assert(sizeof *profile == sizeof record, "a card holds the profile record of the game");
+        /* A profile with the fresh flag was made for this visit and belongs to no card. */
+        if (!seat_is_human(seat) || profile->player < 0 || profile->fresh != 0) {
+            continue;
+        }
+        memcpy(record, profile, sizeof record);
+        const int saved = Pak_PlayerSave(profile->player, profile->owner, record);
+        if (saved != MOTECH_OK) {
+            (void)fprintf(stderr, "trial results: saving player %d to the card in slot %d refused, status %d\n", seat + 1,
+                          profile->player + 1, saved);
+            refused = refused != MOTECH_OK ? refused : saved;
+        }
+        s_save_text = refused != MOTECH_OK ? "THE PLAYER COULD NOT BE SAVED" : "PLAYER SAVED";
+    }
+    return refused;
+}
+
+int Achieve_RecordTrialResult(void) {
+    s_save_text = "";
+    if (g_gameSettings.counters.humanWon != 1) {
+        return MOTECH_OK;
+    }
+    switch (g_gameSettings.controllerMode) {
+    case TRIAL_ONE_PLAYER:
+        record_one_player(first_seat());
+        break;
+    case TRIAL_TWO_PLAYER:
+        record_two_players();
+        break;
+    case TRIAL_TIMED: {
+        const int recorded = record_timed(first_seat());
+        if (recorded != MOTECH_OK) {
+            return recorded;
+        }
+        break;
+    }
+    case TRIAL_CAMPAIGN:
+        Achieve_MarkLevelPlayed(first_seat());
+        break;
+    default:
+        return MOTECH_OK;
+    }
+    return save_players();
+}
+
+const char *Achieve_TrialSaveText(void) {
+    return s_save_text;
+}

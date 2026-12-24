@@ -5,6 +5,7 @@
 #include <stdio.h>
 
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
+#include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MENU_SEAM.H"
@@ -44,9 +45,10 @@ static void results_switch(int next) {
 }
 
 /**
- * Releases the controller state and opens the one player results screen.
+ * Records the finished trial and opens the one player results screen, which says how the save of the player went.
  */
 void Achieve_OpenResultsFrontend(void) {
+    (void)Achieve_RecordTrialResult();
     results_switch(RESULTS_SCREEN);
 }
 

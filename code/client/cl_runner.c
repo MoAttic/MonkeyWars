@@ -437,14 +437,14 @@ void RageRunner_Poll(void)
     if (!run.scenario) return;
     {
         RunnerView view = {RUNNER_OWNER_NONE, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
-        /* The highest open notice or menu screen is the owner. The game says whether a match is in play, and the seated
-         * level is its arena. The HUD layer holds the title backdrop between matches, so it cannot say. */
+        /* The highest open notice or menu screen is the owner. The game says whether a match is in play and on which
+         * level. The HUD layer holds the title backdrop between matches, so it cannot say. */
         const int notice = UI_ScreenTop(UI_LAYER_NOTICE);
         view.owner = notice >= 0 ? notice : UI_ScreenTop(UI_LAYER_MENU);
         atomic_store(&run.owner, view.owner);
         view.match = Runner_MatchInPlay() != 0;
         if (view.match) print_match_rng();
-        view.level = view.match && run.seated_known ? run.seated.level : -1;
+        view.level = Runner_LevelInPlay();
         if (run.seated_known) {
             view.seated_known = 1;
             view.seated_humans = run.seated.humans;

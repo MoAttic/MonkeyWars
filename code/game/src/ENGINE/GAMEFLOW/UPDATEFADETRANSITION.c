@@ -94,6 +94,11 @@ int Runner_MatchInPlay(void) {
     return g_gameSession.mode == 13 || g_gameSession.mode == 14;
 }
 
+/** Tells the scenario runner the level id of the match in play, whoever started it, or -1 with no match. */
+int Runner_LevelInPlay(void) {
+    return Runner_MatchInPlay() ? g_selectedLevelId : -1;
+}
+
 /**
  * Writes the build version text shown on the debug overlay.
  */

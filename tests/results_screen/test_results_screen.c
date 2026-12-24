@@ -334,6 +334,24 @@ static void pak_row(void) {
     const MwuiNode *match = build(RESULTS_OWNER_RESULTS, &focus);
     Test_Check(find(match, RESULTS_ROW_PAK) == nullptr, "the multiplayer path has no Controller Pak row");
     Test_Check(find(match, RESULTS_ROW_CONTINUE) != nullptr, "the multiplayer path offers CONTINUE");
+
+    /* Both results pages gain one line when a player went back to a card, and none without one. */
+    static const int pages[] = {RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW};
+    for (size_t p = 0; p < sizeof pages / sizeof pages[0]; p++) {
+        seat(1, 1);
+        const int rows = build(pages[p], &focus)->child_count;
+        (void)snprintf(s_view.save, sizeof s_view.save, "PLAYER SAVED");
+        const MwuiNode *saved = build(pages[p], &focus);
+        int lines = 0;
+        for (int i = 0; i < saved->child_count; i++) {
+            lines += saved->children[i].text_key && strcmp(saved->children[i].text_key, "results.save") == 0;
+        }
+        Test_Check(saved->child_count == rows + 1 && lines == 1, "a saved player adds one line to the results");
+        for (int i = 0; i < s_def_count; i++) {
+            Test_Check(s_defs[i].owner != pages[p] || strcmp(s_defs[i].text(nullptr, "results.save"), "PLAYER SAVED") == 0,
+                       "the line says how the save went");
+        }
+    }
 }
 
 /** The image 103 sweep covers the page one node a tick for 13 ticks, ends solid black, then the page shows. */

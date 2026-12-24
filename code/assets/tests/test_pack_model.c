@@ -11,7 +11,7 @@ static void test_load(void)
 {
     char root[64];
     fx_tree(root, sizeof root);
-    uint8_t file[2048];
+    uint8_t file[4096];
     fx_write(root, "base", "models/0007.glb", file, fx_model(file, 2));
     MoTechVfs *vfs = fx_mount(root, nullptr);
     Pack_Model model;
@@ -27,7 +27,9 @@ static void test_load(void)
     CHECK(model.bone_count == 1 && model.bind[0][0] == 1.0f && model.bind[0][5] == 1.0f && model.bind[0][1] == 0.0f);
     CHECK(model.vertex_bones == nullptr);
     CHECK(model.material_count == 1);
-    CHECK(strcmp(model.materials[0].image_path, "textures/ui/skin.png") == 0);
+    CHECK(model.materials[0].image_count == 2 && model.materials[0].frame_ticks == 5);
+    CHECK(strcmp(model.materials[0].images[0], "textures/ui/skin.png") == 0);
+    CHECK(strcmp(model.materials[0].images[1], "textures/ui/skin_1.png") == 0);
     CHECK(model.materials[0].wrap_u == PACK_WRAP_CLAMP && model.materials[0].wrap_v == PACK_WRAP_REPEAT);
     CHECK(model.materials[0].filter == PACK_FILTER_NEAREST && model.materials[0].alpha_mode == PACK_ALPHA_MASK);
     CHECK(model.materials[0].alpha_cutoff == 0.25f && model.materials[0].cull_mode == PACK_CULL_NONE);
@@ -75,7 +77,7 @@ static void test_joints(void)
 
     char root[64];
     fx_tree(root, sizeof root);
-    uint8_t file[2048];
+    uint8_t file[4096];
     fx_write(root, "base", "models/0010.glb", file, fx_glb(file, json, bin, sizeof bin));
     static const char *const json_mode =
         "{\"asset\":{\"version\":\"2.0\"},"
@@ -150,13 +152,58 @@ static void test_joints(void)
 }
 
 /**
+ * Checks the texture variations of a material: a pack from before them, a first image that is not the base color image,
+ * a list on an untextured material and images with no time to show are all refused.
+ */
+static void test_variation_refusals(void)
+{
+    static const char *const materials[] = {
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"blend_mode\":0}}",
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"frame_ticks\":1,\"variations\":[]}}",
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"frame_ticks\":1,"
+        "\"variations\":[\"b.png\",\"a.png\"]}}",
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"frame_ticks\":0,"
+        "\"variations\":[\"a.png\",\"b.png\"]}}",
+        "{\"extras\":{\"frame_ticks\":1,\"variations\":[\"a.png\"]}}",
+        "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"extras\":{\"frame_ticks\":0,"
+        "\"variations\":[\"a.png\"]}}"};
+    enum { CASES = sizeof materials / sizeof *materials };
+    char root[64], path[32], json[2048];
+    uint8_t file[4096], bin[44] = {0};
+    const uint16_t indices[3] = {0, 1, 2};
+    memcpy(bin + 36, indices, sizeof indices);
+    fx_tree(root, sizeof root);
+    for (int i = 0; i < CASES; ++i) {
+        snprintf(json, sizeof json,
+                 "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":44}],"
+                 "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},"
+                 "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":6}],"
+                 "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
+                 "{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"}],"
+                 "\"images\":[{\"uri\":\"a.png\"}],\"textures\":[{\"source\":0}],\"materials\":[%s],"
+                 "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1,\"material\":0}]}]}",
+                 materials[i]);
+        snprintf(path, sizeof path, "models/%04d.glb", i);
+        fx_write(root, "base", path, file, fx_glb(file, json, bin, sizeof bin));
+    }
+    MoTechVfs *vfs = fx_mount(root, nullptr);
+    Pack_Model model;
+    for (uint32_t i = 0; i + 1 < CASES; ++i) CHECK(Pack_ModelLoad(vfs, i, &model) == MOTECH_ERR_FORMAT);
+    CHECK(Pack_ModelLoad(vfs, CASES - 1, &model) == MOTECH_OK); /* one image needs no time */
+    CHECK(model.materials[0].image_count == 1);
+    Pack_ModelFree(&model);
+    motech_vfs_destroy(vfs);
+    fx_drop(root);
+}
+
+/**
  * Checks that each kind of defect fails with its status and leaves the model empty.
  */
 static void test_refusals(void)
 {
     char root[64];
     fx_tree(root, sizeof root);
-    uint8_t file[2048];
+    uint8_t file[4096];
     size_t size = fx_model(file, 7);
     fx_write(root, "base", "models/0001.glb", file, size);
     size = fx_model(file, 2);
@@ -186,6 +233,7 @@ int main(void)
 {
     test_load();
     test_joints();
+    test_variation_refusals();
     test_refusals();
     return failures ? 1 : 0;
 }

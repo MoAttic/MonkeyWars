@@ -7,6 +7,9 @@
 
 #include "pack_fixture.h"
 
+/** The texture variations of the fixture material. */
+#define FX_MODEL_VARIATIONS "\"textures/ui/skin.png\",\"textures/ui/skin_1.png\""
+
 /** The glTF JSON of the fixture model, the binary chunk is 168 bytes. */
 #define FX_MODEL_JSON                                                                                              \
     "{\"asset\":{\"version\":\"2.0\"},"                                                                            \
@@ -25,13 +28,14 @@
     "\"samplers\":[{\"wrapS\":33071,\"wrapT\":10497,\"magFilter\":9728}],"                                         \
     "\"textures\":[{\"sampler\":0,\"source\":0}],"                                                                 \
     "\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"alphaMode\":\"MASK\","        \
-    "\"alphaCutoff\":0.25,\"doubleSided\":true,\"extras\":{\"blend_mode\":3}}],"                                   \
+    "\"alphaCutoff\":0.25,\"doubleSided\":true,\"extras\":{\"blend_mode\":3,"                                        \
+    "\"frame_ticks\":5,\"variations\":[" FX_MODEL_VARIATIONS "]}}],"                                              \
     "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"TEXCOORD_0\":1,\"NORMAL\":4},\"indices\":2,"                \
     "\"material\":0,\"extras\":{\"bone\":0,\"flags\":16640}}]}]}"
 
 /**
  * Builds the fixture model.
- * @param out The file buffer, at least 1024 bytes.
+ * @param out The file buffer, at least 4096 bytes.
  * @param last_index The third index of the triangle, 2 for a valid file and 7 for an index past the vertices.
  * @return The file size.
  */

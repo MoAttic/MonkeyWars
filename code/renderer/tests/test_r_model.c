@@ -162,6 +162,7 @@ typedef struct Fixture {
     uint16_t indices[6];
     Pack_ModelPart parts[2];
     R_MaterialDef materials[2];
+    char wall[1][PACK_IMAGE_PATH_BYTES];
     Pack_Model model;
 } Fixture;
 
@@ -183,7 +184,9 @@ static void fixture_init(Fixture *f) {
     memcpy(f->indices, index, sizeof index);
     f->parts[0] = (Pack_ModelPart){.first_index = 0, .index_count = 3, .material = 0, .bone = 0, .flags = 0};
     f->parts[1] = (Pack_ModelPart){.first_index = 3, .index_count = 3, .material = 1, .bone = 1, .flags = 0};
-    strcpy(f->materials[1].image_path, "images/world/wall.png");
+    strcpy(f->wall[0], "images/world/wall.png");
+    f->materials[1].images = f->wall;
+    f->materials[1].image_count = 1;
     f->materials[0].wrap_u = f->materials[0].wrap_v = R_WRAP_REPEAT;
     f->materials[0].cull_mode = PACK_CULL_NONE;
     f->materials[1].wrap_u = f->materials[1].wrap_v = R_WRAP_CLAMP;
@@ -257,9 +260,12 @@ static void test_register_and_views(void) {
     Test_Check(R_ModelBindImages(&(R_ModelImageSource){nullptr, image_release, nullptr}) == MOTECH_ERR_INVALID,
                "a source without load is refused");
     Test_Check(R_ModelBindImages(&source) == MOTECH_OK, "an image source binds");
-    strcpy(f.materials[1].image_path, "images/world/missing.png");
+    strcpy(f.wall[0], "images/world/missing.png");
     Test_Check(R_ModelRegister(&f.model) == R_MODEL_INVALID, "a missing image is refused, never a white texture");
-    strcpy(f.materials[1].image_path, "images/world/wall.png");
+    strcpy(f.wall[0], "images/world/wall.png");
+    f.materials[1].image_count = 2;
+    Test_Check(R_ModelRegister(&f.model) == R_MODEL_INVALID, "several images with no time to show are refused");
+    f.materials[1].image_count = 1;
     f.parts[1].index_count = 6;
     Test_Check(R_ModelRegister(&f.model) == R_MODEL_INVALID, "a part past the index array is refused");
     f.parts[1].index_count = 3;
@@ -323,6 +329,9 @@ static void test_draw_and_refusals(void) {
     R_ModelState bad = s;
     bad.blend = (R_BlendMode)99;
     Test_Check(R_ModelDraw(model, 0, bones, 2, &bad) == MOTECH_ERR_INVALID, "a blend out of range is refused");
+    bad = s;
+    bad.variation = R_VARIATION_FLICKER - 1;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &bad) == MOTECH_ERR_INVALID, "an unknown texture variation is refused");
     float broken[2][16];
     memcpy(broken, bones, sizeof broken);
     broken[0][12] = INFINITY;
@@ -786,6 +795,53 @@ static void test_sharp_corner(void) {
 }
 
 /**
+ * A lava light under a placement that mirrors the model. The flat normal of a face the game lights follows the winding
+ * of the face as placed, so it turns round. The authored normal of a part its draw lights does not.
+ */
+static void test_mirrored_faces(void) {
+    Fixture f;
+    fixture_init(&f);
+    float authored[4][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
+    uint16_t vertex_bones[4] = {0, 1, 0, 1};
+    f.model.normals = authored;
+    view_with(0, 0.0f, 0.0f);
+    const R_ModelState s = plain_state(0);
+    R_LightsReset();
+    R_LightsBeginFrame();
+    R_LightsAdd(0.0f, 0.0f, 10.0f, 100.0f, 1.0f, 0.2f, 0.1f, 1.0f, R_LIGHT_LAVA);
+    R_LightsCommitFrame();
+    for (int skinned = 0; skinned < 2; ++skinned) {
+        f.model.vertex_bones = skinned ? vertex_bones : nullptr;
+        for (int lit = 0; lit < 2; ++lit) {
+            f.parts[0].flags = lit ? PACK_PART_CPU_LIT : 0u;
+            const R_ModelHandle model = R_ModelRegister(&f.model);
+            Test_Check(model != R_MODEL_INVALID, "the face registers");
+            for (int mirror = 0; mirror < 2; ++mirror) {
+                float bones[2][16];
+                translation(bones[0], 0.0f, 0.0f, 0.0f);
+                bones[0][0] = mirror ? -1.0f : 1.0f;
+                memcpy(bones[1], bones[0], sizeof bones[1]);
+                frame_open();
+                Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "the face draws");
+                R_FramePacket packet = {0};
+                frame_close(&packet);
+                const R_Pass *pass = &packet.list.passes[0];
+                Test_Check(pass->lit, "the light reaches the face");
+                for (uint32_t i = 0; i < pass->mesh.vertex_count; ++i) {
+                    const float *n = pass->mesh.normals[i];
+                    const float z = pass->model[2] * n[0] + pass->model[6] * n[1] + pass->model[10] * n[2];
+                    Test_Check(near(z, lit && mirror ? -1.0f : 1.0f),
+                               "only the face normal of a mirrored placement turns round");
+                }
+                R_FramePacketFree(&packet);
+            }
+            R_ModelRelease(model);
+        }
+    }
+    R_LightsReset();
+}
+
+/**
  * Runs every check against one binding of the plugin.
  *
  * @param smp True to draw on the render thread.
@@ -807,6 +863,7 @@ static void run(bool smp) {
     test_lights();
     test_vertex_lighting();
     test_sharp_corner();
+    test_mirrored_faces();
     test_owner_interpolation();
     test_sky_and_ribbon();
     R_ModelShutdown();

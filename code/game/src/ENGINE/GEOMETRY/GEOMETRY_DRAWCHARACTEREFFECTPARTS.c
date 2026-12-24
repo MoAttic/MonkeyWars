@@ -18,10 +18,10 @@ extern f32 g_geometryDefaultTintColor, g_geometryDefaultTintAlpha;
 extern const f32 g_geometryOpaqueTintAlpha;
 
 /** Draws every part of a model resource in the colours of the shared tint material. */
-void Geometry_DrawSharedMaterialModel(void **resource, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
+void Geometry_DrawSharedMaterialModel(void **resource, void *matrix, s32 segment, void *lights, void *textures, s32 variation) {
     const MeshMaterial *shared = &g_tintedModelSharedMaterial;
     Cache_MarkResourceInUse(0, resource);
-    Geometry_DrawResourceParts(resource, matrix, segment, lights, shared->primaryColor, shared->secondaryColor, 0, 0);
+    Geometry_DrawResourceParts(resource, matrix, segment, lights, variation, shared->primaryColor, shared->secondaryColor, 0, 0);
 }
 
 /** Part filter of Geometry_DrawOwnerFilteredPass: the owner's flag 0x400 lets the fade parts through. */
@@ -32,11 +32,11 @@ static bool owner_filter(uint32_t mode, uint32_t part, void *context) {
 
 /* Draws every part of a model resource in the colours of g_geometryOverrideMaterial with the fill set to the first
  * mode, skipping parts whose mode bits are all set unless the owner's flag 0x400 is set. */
-void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 pass) {
+void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 variation) {
     const MeshMaterial *shared = &g_geometryOverrideMaterial;
     g_menuModelFillEnabled = 1;
     Cache_MarkResourceInUse(0, resource);
-    Geometry_DrawResourceParts(resource, matrix, segment, lights, shared->primaryColor, shared->secondaryColor, owner_filter, owner);
+    Geometry_DrawResourceParts(resource, matrix, segment, lights, variation, shared->primaryColor, shared->secondaryColor, owner_filter, owner);
 }
 
 /** Context of the character part filter: the owner's profile and the three flags its state computed. */
@@ -102,18 +102,18 @@ static void character_flags(struct SharedPlayer *owner, CharacterFilter *out) {
 /**
  * Draws a character model, choosing each part by its mode bits and the owner's fade, bonus and glow state.
  */
-void Geometry_DrawCharacterParts(void **resource, struct SharedPlayer *owner, void *matrix, s32 segment, void *lights, const uint8_t *prim, const uint8_t *env, bool effect) {
+void Geometry_DrawCharacterParts(void **resource, struct SharedPlayer *owner, void *matrix, s32 segment, void *lights, int32_t variation, const uint8_t *prim, const uint8_t *env, bool effect) {
     CharacterFilter filter = {.effect = effect};
     character_flags(owner, &filter);
     Cache_MarkResourceInUse(0, resource);
-    Geometry_DrawResourceParts(resource, matrix, segment, lights, prim, env, character_filter, &filter);
+    Geometry_DrawResourceParts(resource, matrix, segment, lights, variation, prim, env, character_filter, &filter);
 }
 
 /**
  * Draws the character parts of the effect pass in the shared tint colours with the default tint fill, choosing each
  * part by its mode bits.
  */
-void Geometry_DrawCharacterEffectParts(void **resource, struct SharedPlayer *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 pass) {
+void Geometry_DrawCharacterEffectParts(void **resource, struct SharedPlayer *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 variation) {
     const MeshMaterial *shared = &g_tintedModelSharedMaterial;
     if (matrix == 0) {
         return;
@@ -121,14 +121,14 @@ void Geometry_DrawCharacterEffectParts(void **resource, struct SharedPlayer *own
     g_menuModelFillColor[0] = g_menuModelFillColor[1] = g_menuModelFillColor[2] = g_geometryDefaultTintColor;
     g_menuModelFillColor[3] = g_geometryDefaultTintAlpha;
     g_menuModelFillEnabled = 3;
-    Geometry_DrawCharacterParts(resource, owner, matrix, segment, lights, shared->primaryColor, shared->secondaryColor, true);
+    Geometry_DrawCharacterParts(resource, owner, matrix, segment, lights, variation, shared->primaryColor, shared->secondaryColor, true);
     g_menuModelFillEnabled = 0;
 }
 
 /**
  * Draws every part of a model resource in the gold tint colours of the shared material with the opaque tint alpha.
  */
-void Geometry_DrawModelWithSharedMaterial(void **resource, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
+void Geometry_DrawModelWithSharedMaterial(void **resource, void *matrix, s32 segment, void *lights, void *textures, s32 variation) {
     MeshMaterial *shared;
     if (matrix == 0) {
         return;
@@ -145,5 +145,5 @@ void Geometry_DrawModelWithSharedMaterial(void **resource, void *matrix, s32 seg
     g_menuModelFillColor[3] = g_geometryOpaqueTintAlpha;
     g_menuModelFillEnabled = 1;
     Cache_MarkResourceInUse(0, resource);
-    Geometry_DrawResourceParts(resource, matrix, segment, lights, shared->primaryColor, shared->secondaryColor, 0, 0);
+    Geometry_DrawResourceParts(resource, matrix, segment, lights, variation, shared->primaryColor, shared->secondaryColor, 0, 0);
 }

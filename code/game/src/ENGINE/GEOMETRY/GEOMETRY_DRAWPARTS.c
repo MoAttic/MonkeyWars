@@ -115,17 +115,19 @@ void Geometry_DrawKeySweep(uint32_t key, const GeometryDraw *draw, int sweep, Ge
  * @param matrix Packed matrix record, or the bone records when segment is non zero.
  * @param segment Non zero when matrix is the array of bone records.
  * @param lights Light record or null.
+ * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or R_VARIATION_FLICKER.
  * @param prim Primitive colour of a shared material, or null.
  * @param env Environment colour of a shared material, or null.
  * @param filter Part filter, or null to draw every part.
  * @param context Filter context.
  */
-void Geometry_DrawResourceParts(void **resource, void *matrix, int segment, void *lights, const uint8_t *prim,
-                                const uint8_t *env, GeometryPartFilter filter, void *context) {
+void Geometry_DrawResourceParts(void **resource, void *matrix, int segment, void *lights, int32_t variation,
+                                const uint8_t *prim, const uint8_t *env, GeometryPartFilter filter, void *context) {
     if (matrix == NULL)
         return;
     const uint32_t key = Geometry_ModelBlockKey(*resource);
-    GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .lights = lights, .owner = 0};
+    GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .lights = lights, .variation = variation,
+                         .owner = 0};
     Geometry_LookCurrent(&draw, prim, env);
     for (int sweep = 0; sweep < 3; ++sweep)
         Geometry_DrawKeySweep(key, &draw, sweep, filter, context);

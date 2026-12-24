@@ -110,6 +110,22 @@ static void le32(uint8_t *p, uint32_t v)
 }
 
 /**
+ * Checks the images of a material: paths that end inside their room, need no JSON escape and are not empty, and a time
+ * for each when there is more than one.
+ * @param a The material.
+ * @return True when they can be written.
+ */
+static bool images_ok(const InstGlbMaterial *a)
+{
+    bool ok = !a->image_count || (a->images && (a->image_count == 1 || a->frame_ticks));
+    for (uint32_t k = 0; ok && k < a->image_count; ++k) {
+        ok = a->images[k][0] && memchr(a->images[k], 0, sizeof a->images[k]) && !strpbrk(a->images[k], "\"\\");
+        for (const char *c = a->images[k]; ok && *c; ++c) ok = (unsigned char)*c >= 0x20;
+    }
+    return ok;
+}
+
+/**
  * Checks that a model holds together before anything is written.
  * @param m The model.
  * @return 0 when it does, -1 with errno EINVAL otherwise.
@@ -128,11 +144,10 @@ static int check(const InstGlbModel *m)
     }
     for (uint32_t i = 0; ok && i < m->material_count; ++i) {
         const InstGlbMaterial *a = &m->materials[i];
-        ok = memchr(a->image, 0, sizeof a->image) && !strpbrk(a->image, "\"\\") && a->alpha <= INST_GLB_BLEND &&
+        ok = images_ok(a) && a->alpha <= INST_GLB_BLEND &&
              (a->wrap_s == INST_GLB_REPEAT || a->wrap_s == INST_GLB_CLAMP || a->wrap_s == INST_GLB_MIRROR) &&
              (a->wrap_t == INST_GLB_REPEAT || a->wrap_t == INST_GLB_CLAMP || a->wrap_t == INST_GLB_MIRROR) &&
              (a->filter == INST_GLB_NEAREST || a->filter == INST_GLB_LINEAR);
-        for (const char *c = a->image; ok && *c; ++c) ok = (unsigned char)*c >= 0x20;
     }
     for (uint32_t i = 0; ok && i < m->vertex_count; ++i) {
         const InstGlbVertex *v = &m->vertices[i];
@@ -248,25 +263,28 @@ static int describe(const InstGlbModel *m, size_t views[9][2], size_t total, Tex
         const InstGlbMaterial *a = &m->materials[i];
         static const char *const mode[] = {"OPAQUE", "MASK", "BLEND"};
         bad = put(t, "%s{\"pbrMetallicRoughness\":{", i ? "," : "");
-        if (a->image[0]) bad = bad || put(t, "\"baseColorTexture\":{\"index\":%u},", textures++);
+        if (a->image_count) bad = bad || put(t, "\"baseColorTexture\":{\"index\":%u},", textures++);
         bad = bad || put(t, "\"metallicFactor\":0,\"roughnessFactor\":1},\"alphaMode\":\"%s\"", mode[a->alpha]);
         if (a->alpha == INST_GLB_MASK) {
             bad = bad || put(t, ",\"alphaCutoff\":") || put_float(t, a->alpha_cutoff);
         }
-        bad = bad || put(t, ",\"doubleSided\":%s,\"extras\":{\"blend_mode\":%u}}", a->double_sided ? "true" : "false",
+        bad = bad || put(t, ",\"doubleSided\":%s,\"extras\":{\"blend_mode\":%u", a->double_sided ? "true" : "false",
                          a->blend_mode);
+        if (a->image_count) bad = bad || put(t, ",\"frame_ticks\":%u,\"variations\":[", a->frame_ticks);
+        for (uint32_t k = 0; !bad && k < a->image_count; ++k) bad = put(t, "%s\"%s\"", k ? "," : "", a->images[k]);
+        bad = bad || put(t, "%s}}", a->image_count ? "]" : "");
     }
     bad = bad || put(t, "]");
     if (textures) {
         bad = bad || put(t, ",\"textures\":[");
         for (uint32_t i = 0, k = 0; !bad && i < m->material_count; ++i)
-            if (m->materials[i].image[0]) {
+            if (m->materials[i].image_count) {
                 bad = put(t, "%s{\"sampler\":%u,\"source\":%u}", k ? "," : "", i, k);
                 ++k;
             }
         bad = bad || put(t, "],\"images\":[");
         for (uint32_t i = 0, k = 0; !bad && i < m->material_count; ++i)
-            if (m->materials[i].image[0]) bad = put(t, "%s{\"uri\":\"%s\"}", k++ ? "," : "", m->materials[i].image);
+            if (m->materials[i].image_count) bad = put(t, "%s{\"uri\":\"%s\"}", k++ ? "," : "", m->materials[i].images[0]);
         bad = bad || put(t, "]");
     }
     bad = bad || put(t, ",\"samplers\":[");

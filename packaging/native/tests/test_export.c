@@ -23,6 +23,7 @@
 #include "packaging/native/inst_png.h"
 #include "packaging/native/inst_level.h"
 #include "packaging/native/inst_model.h"
+#include "packaging/native/inst_sprite.h"
 #include "packaging/native/inst_world.h"
 #include "mwui_theme.h"
 #include "skin_pixels.h"
@@ -62,7 +63,9 @@ static void glb_writer(void)
     const uint16_t indices[6] = {0, 1, 2, 0, 2, 1};
     const InstGlbPart parts[2] = {{.first_index = 0, .index_count = 3, .material = 0, .bone = 1, .flags = 0x48, .mode = 8},
                                   {.first_index = 3, .index_count = 3, .material = 1, .bone = 0, .flags = 0x4000}};
-    InstGlbMaterial materials[2] = {{.image = "textures/world/0000000000000001_0000000000000000.png", .wrap_s = INST_GLB_CLAMP,
+    char images[2][INST_GLB_IMAGE_BYTES] = {"textures/world/0000000000000001_0000000000000000.png",
+                                            "textures/world/0000000000000002_0000000000000000.png"};
+    InstGlbMaterial materials[2] = {{.images = images, .image_count = 2, .frame_ticks = 3, .wrap_s = INST_GLB_CLAMP,
                                      .wrap_t = INST_GLB_REPEAT, .filter = INST_GLB_LINEAR, .alpha = INST_GLB_BLEND,
                                      .blend_mode = 1, .double_sided = true},
                                     {.wrap_s = INST_GLB_REPEAT, .wrap_t = INST_GLB_MIRROR, .filter = INST_GLB_NEAREST,
@@ -83,9 +86,13 @@ static void glb_writer(void)
     Test_Check(strstr(json, "\"extras\":{\"bone\":1,\"flags\":72,\"mode\":8}"), "a primitive carries bone, flags and mode");
     Test_Check(strstr(json, "\"extras\":{\"events\":[{\"clip\":3,\"frame\":12,\"cue\":1120,\"gain\":0.5},{\"clip\":4,\"frame\":0,\"cue\":7,\"gain\":1}]}"),
                "the root extras hold the animation events");
-    Test_Check(strstr(json, "\"images\":[{\"uri\":\"textures/world/0000000000000001_0000000000000000.png\"}]"), "a material names its image");
+    Test_Check(strstr(json, "\"images\":[{\"uri\":\"textures/world/0000000000000001_0000000000000000.png\"}]"), "a material names its first image");
+    Test_Check(strstr(json, "\"extras\":{\"blend_mode\":1,\"frame_ticks\":3,\"variations\":["
+                            "\"textures/world/0000000000000001_0000000000000000.png\","
+                            "\"textures/world/0000000000000002_0000000000000000.png\"]}"),
+               "a textured material lists the image of every variation");
     Test_Check(strstr(json, "\"alphaMode\":\"BLEND\"") && strstr(json, "\"alphaMode\":\"MASK\",\"alphaCutoff\":0.5") &&
-                   strstr(json, "\"doubleSided\":true") && strstr(json, "\"extras\":{\"blend_mode\":1}"),
+                   strstr(json, "\"doubleSided\":true") && strstr(json, "\"extras\":{\"blend_mode\":0}"),
                "materials carry alpha mode, cutoff, sidedness and blend mode");
     Test_Check(strstr(json, "\"wrapS\":33071,\"wrapT\":10497,\"magFilter\":9729") && strstr(json, "\"wrapT\":33648,\"magFilter\":9728"),
                "samplers carry wrap and filter");
@@ -105,6 +112,9 @@ static void glb_writer(void)
     model.part_count = 0;
     Test_Check(inst_glb_build(&model, &glb, &size) == -1 && errno == EINVAL, "a model with no part is refused");
     model.part_count = 2;
+    materials[0].frame_ticks = 0;
+    Test_Check(inst_glb_build(&model, &glb, &size) == -1 && errno == EINVAL, "two images with no time are refused");
+    materials[0].frame_ticks = 3;
     materials[0].wrap_s = 7;
     Test_Check(inst_glb_build(&model, &glb, &size) == -1 && errno == EINVAL, "a sampler code outside glTF is refused");
 }
@@ -278,6 +288,30 @@ static size_t model_metadata(uint8_t *out)
 }
 
 /**
+ * Copies one entry of the first variation list of a GLB's JSON.
+ * @param json The JSON text.
+ * @param index The entry.
+ * @param out Receives the image path.
+ * @return 0 on success, -1 when the list ends before the entry.
+ */
+static int variation_of(const char *json, size_t index, char out[INST_GLB_IMAGE_BYTES])
+{
+    const char *at = strstr(json, "\"variations\":[");
+    const char *end = at ? strchr(at, ']') : nullptr;
+    if (!end) return -1;
+    at = strchr(at, '[') + 1;
+    for (; index; --index) {
+        at = memchr(at, ',', (size_t)(end - at));
+        if (!at) return -1;
+        ++at;
+    }
+    const char *close = strchr(at + 1, '"');
+    if (*at != '"' || !close || close - at > INST_GLB_IMAGE_BYTES) return -1;
+    snprintf(out, INST_GLB_IMAGE_BYTES, "%.*s", (int)(close - at - 1), at + 1);
+    return 0;
+}
+
+/**
  * Builds one model frame of the synthetic world: a triangle on two bones.
  * @param out Receives the frame, an uncompressed section directory of six sections.
  * @return Its length.
@@ -295,7 +329,7 @@ static size_t model_frame(uint8_t *out)
         r[12] = 1, r[13] = 2, r[14] = 3, r[15] = 255;
     }
     const uint8_t commands[] = {0x40, 0x01, 0x20, 0x03, 0x80, 0x22, 0x00};
-    const uint8_t material[24] = {0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0x05, 0x48, 0, 0, 8, 0};
+    const uint8_t material[24] = {0, 0, 0, 1, 0, 0, 0x05, 0x48, 0, 0, 8, 0};
     const uint8_t *part_sections[2] = {material, commands};
     const size_t part_sizes[2] = {24, sizeof commands};
     uint8_t part[64], meshes[128], parts[28], nodes[120], baked[8 + 3 * 4], tail[8];
@@ -390,7 +424,7 @@ static size_t group_models(uint8_t *out)
 static size_t group_textures(uint8_t *out)
 {
     static uint8_t block32[BUFFER], block4[BUFFER], stream32[BUFFER], stream4[BUFFER];
-    const uint8_t info32[6] = {2, 0, 1, 1, 0, 0}, info4[6] = {1, 0, 1, 1, 0, 0};
+    const uint8_t info32[6] = {2, 0, 1, 1, 0, 0}, info4[6] = {1, 4, 1, 1, 0, 0};
     uint8_t frame32[16], frame4[2] = {0x12, 0x21};
     for (int i = 0; i < 16; ++i) frame32[i] = (uint8_t)(i * 9);
     uint8_t red[32] = {0}, blue[32] = {0}, palettes[256], frames32[64], frames4[64], empty[8];
@@ -810,7 +844,7 @@ static void hand_words(const InstCartWorld *world)
                    !inst_cart_section(meshes, meshes_size, 0, &mesh, &mesh_size) &&
                    !inst_cart_section(mesh, mesh_size, 0, &material, &material_size),
                "the material of the first part is reachable in the native bundle");
-    Test_Check(material_size == 24 && material[0] == 0xFF && material[3] == 0xFF && material[4] == 0x48 &&
+    Test_Check(material_size == 24 && material[0] == 1 && material[3] == 0 && material[4] == 0x48 &&
                    material[5] == 0x05 && material[6] == 0 && material[7] == 0 && material[10] == 8 && material[11] == 0,
                "the 24 byte material holds its flag word little endian and its mode byte in place");
     Test_Check(inst_cart_section_count(frames, frames_size) == 1, "the bundle has one frame");
@@ -903,6 +937,16 @@ static void synthetic_exports(void)
     glb_open(glb, glb_size, &json, &bin, &bin_size);
     Test_Check(strstr(json, "\"extras\":{\"bone\":1,\"flags\":1352,\"mode\":8}"), "the part carries its bone, flag word and mode");
     Test_Check(strstr(json, "\"alphaMode\":\"BLEND\""), "flag 0x700 makes a translucent material");
+    Test_Check(strstr(json, "\"frame_ticks\":4,\"variations\":["), "the material carries the time of its images");
+    char worn[2][INST_GLB_IMAGE_BYTES];
+    Test_Check(!variation_of(json, 0, worn[0]) && !variation_of(json, 1, worn[1]) && variation_of(json, 2, worn[1]) &&
+                   !variation_of(json, 1, worn[1]) && strcmp(worn[0], worn[1]),
+               "one frame in two palettes is two variations");
+    for (int i = 0; i < 2; ++i) {
+        char file[INST_GLB_IMAGE_BYTES + 1];
+        snprintf(file, sizeof file, "/%s", worn[i]);
+        Test_Check(capture_find(file) != nullptr, "every variation names an exported image");
+    }
     Test_Check(strstr(json, "\"skins\":[{\"inverseBindMatrices\":") && strstr(json, "\"joints\":[1,2]"), "two bones make a skin of two joints");
     Test_Check(strstr(json, "\"count\":3,\"type\":\"VEC3\"") != nullptr, "three vertices");
     float x;
@@ -1483,6 +1527,130 @@ static void real_world(const uint8_t *world, size_t size)
     Test_Check(normals_as_colours == 0, "no model vertex draws its normal as a colour");
 }
 
+/** The first image and the wanted one of a texture of ten variations. */
+typedef struct {
+    char first[INST_GLB_IMAGE_BYTES], wanted[INST_GLB_IMAGE_BYTES];
+} Dress;
+
+/**
+ * Names two images of every world texture of ten frames in ten palettes from the texture itself.
+ * @param world The world slice.
+ * @param size Its length.
+ * @param want The wanted variation.
+ * @param out Receives the names.
+ * @param capacity Room in out.
+ * @return The number of such textures.
+ */
+static size_t dresses(const uint8_t *world, size_t size, size_t want, Dress *out, size_t capacity)
+{
+    size_t textures = 0, found = 0;
+    Test_Check(!inst_world_group_count(world, size, INST_WORLD_GROUP_TEXTURES, &textures), "the textures count");
+    for (size_t t = 0; t < textures; ++t) {
+        uint8_t *owned = nullptr;
+        const uint8_t *texture = nullptr;
+        size_t length = 0;
+        InstWorldTexture shape = {0};
+        Test_Check(!inst_world_texture_block(world, size, t, &owned, &texture, &length) &&
+                       !inst_world_texture_shape(texture, length, &shape),
+                   "a texture reads");
+        if (shape.frames == 10 && shape.palettes == 10 && inst_world_paletted(shape.format)) {
+            Test_Check(found < capacity, "room for the textures of ten variations");
+            const size_t number[2] = {0, want};
+            char *const name[2] = {out[found].first, out[found].wanted};
+            for (int i = 0; i < 2; ++i) {
+                const uint8_t *palette = nullptr;
+                size_t bytes = 0;
+                uint64_t key = 0;
+                Test_Check(!inst_world_texture_frame_key(texture, length, number[i], &key) &&
+                               !inst_world_texture_palette(texture, length, number[i], &palette, &bytes),
+                           "a variation has a frame and a palette");
+                snprintf(name[i], INST_GLB_IMAGE_BYTES, INST_IMAGES_DIR "/" INST_IMAGES_NAME, (unsigned long long)key,
+                         (unsigned long long)inst_world_palette_key(palette, bytes));
+            }
+            ++found;
+        }
+        free(owned);
+    }
+    return found;
+}
+
+/**
+ * Checks the dress of one arena: which texture variation its props ask for, and that the model of a wall of ten
+ * variations lists the frame and the palette of that variation, read straight from the texture, at that place. Some
+ * textures repeat an image, so not every wall differs from the first variation, but walls of each arena must.
+ * @param world The world slice.
+ * @param size Its length.
+ * @param arena The level number.
+ * @param want The variation most of its props name.
+ */
+static void arena_dress(const uint8_t *world, size_t size, size_t arena, int want)
+{
+    enum { LEVELS = 5, SETS = 5, INTELLIGENCE = 1, OBJECT_AT = 8, RECORD_AT = 14, MODEL_AT = 14, VARIATION_AT = 18 };
+    uint8_t *level_owned = nullptr, *records_owned = nullptr;
+    const uint8_t *level = nullptr, *sets = nullptr, *packed = nullptr, *records = nullptr;
+    size_t level_size = 0, sets_size = 0, packed_size = 0, records_size = 0, props = 0, dressed = 0, walls = 0, changed = 0;
+    static Dress known[32];
+    const size_t known_count = dresses(world, size, (size_t)want, known, sizeof known / sizeof *known);
+    Test_Check(!inst_world_group_entry(world, size, LEVELS, arena, &level_owned, &level, &level_size) &&
+                   !inst_world_pack_section(level, level_size, SETS, &sets, &sets_size) &&
+                   !inst_world_pack_section(world, size, INTELLIGENCE, &packed, &packed_size) &&
+                   (records = inst_rnc_unpack_block(packed, packed_size, &records_owned, &records_size)) != nullptr,
+               "an arena and the prop records unpack");
+    for (size_t s = 0; s < inst_world_pack_count(sets, sets_size); ++s) {
+        uint8_t *set_owned = nullptr;
+        const uint8_t *set = nullptr, *placed = nullptr;
+        size_t set_size = 0, placed_size = 0;
+        Test_Check(!inst_world_pack_section(sets, sets_size, s, &packed, &packed_size) &&
+                       (set = inst_rnc_unpack_block(packed, packed_size, &set_owned, &set_size)) != nullptr,
+                   "a set of placed models unpacks");
+        if (inst_world_pack_section(set, set_size, 0, &placed, &placed_size)) {
+            free(set_owned);
+            continue; /* a sector with no placed model */
+        }
+        /* the records lie in byte planes: byte k of record p is at k times the count plus p */
+        const size_t count = (size_t)placed[4] << 24 | (size_t)placed[5] << 16 | (size_t)placed[6] << 8 | placed[7];
+        for (size_t p = 0; p < count; ++p) {
+            const uint8_t *b = placed + 8 + p, *record = nullptr;
+            const size_t object = (size_t)b[OBJECT_AT * count] << 8 | b[(OBJECT_AT + 1) * count];
+            const size_t number = (size_t)b[RECORD_AT * count] << 8 | b[(RECORD_AT + 1) * count];
+            size_t record_size = 0, models = 0, glb_size = 0;
+            Test_Check(!inst_world_pack_section(records, records_size, number, &record, &record_size) && record_size == 40,
+                       "a prop names its record");
+            const int variation = (int8_t)record[VARIATION_AT];
+            ++props;
+            dressed += variation == want;
+            if (variation != want) continue;
+            uint8_t *glb = nullptr;
+            char *json, listed[INST_GLB_IMAGE_BYTES], first[INST_GLB_IMAGE_BYTES];
+            const uint8_t *bin;
+            size_t bin_size;
+            Test_Check(!inst_model_variant_count(world, size, object, &models) && models &&
+                           !inst_model_build_variant(world, size, object, record[MODEL_AT] % models, &glb, &glb_size),
+                       "the model of a prop builds");
+            glb_open(glb, glb_size, &json, &bin, &bin_size);
+            size_t length = 0;
+            while (!variation_of(json, length, listed)) ++length;
+            if (length == 10) {
+                Test_Check(!variation_of(json, 0, first) && !variation_of(json, (size_t)want, listed), "a wall lists both images");
+                bool matched = false;
+                for (size_t k = 0; !matched && k < known_count; ++k)
+                    matched = !strcmp(first, known[k].first) && !strcmp(listed, known[k].wanted);
+                Test_Check(matched, "a wall lists the frame and the palette its texture holds for the variation");
+                changed += strcmp(first, listed) != 0;
+                ++walls;
+            }
+            free(json);
+            free(glb);
+        }
+        free(set_owned);
+    }
+    printf("arena %zu: %zu of %zu props wear variation %d, %zu of them walls of ten, %zu unlike variation 0\n", arena, dressed,
+           props, want, walls, changed);
+    Test_Check(dressed * 2 > props && walls && changed, "most props of the arena wear its own variation");
+    free(records_owned);
+    free(level_owned);
+}
+
 /**
  * Runs the synthetic checks and, with a ROM, the real ones.
  *
@@ -1518,6 +1686,12 @@ int main(int argc, char **argv)
     Test_Check(rom && fread(rom, 1, (size_t)size, f) == (size_t)size, "read the ROM");
     fclose(f);
     real_world(rom + 0x50f768, 0x7a0ae8 - 0x50f768);
+    static const struct {
+        size_t level;
+        int variation;
+    } arenas[] = {{0, 8}, {8, 3}, {12, 3}, {27, 8}}; /* Proving Grounds, Prey, Tempered, Hopeless */
+    for (size_t i = 0; i < sizeof arenas / sizeof *arenas; ++i)
+        arena_dress(rom + 0x50f768, 0x7a0ae8 - 0x50f768, arenas[i].level, arenas[i].variation);
     capture_reset();
     Test_Check(!inst_images_export_boot("export_work", rom, (size_t)size, capture_write), "the logo and rock pictures export");
     const CapturedFile *rock = capture_find("/textures/ui/rock.png");

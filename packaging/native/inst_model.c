@@ -26,7 +26,8 @@ typedef struct {
     size_t index_count, index_capacity;
     InstGlbPart *parts;
     InstGlbMaterial *materials;
-    uint32_t part_count;
+    uint32_t part_count; /* parts that draw a triangle */
+    uint32_t part_total; /* room in parts and materials */
     uint32_t bones;
     size_t record;
     const uint8_t *baked; /* one packed word for each vertex record, nullptr for a model with no baked light */
@@ -61,6 +62,7 @@ static void mesh_free(Mesh *m)
     free(m->vertices);
     free(m->indices);
     free(m->parts);
+    for (uint32_t i = 0; m->materials && i < m->part_total; ++i) free(m->materials[i].images);
     free(m->materials);
     *m = (Mesh){0};
 }
@@ -255,33 +257,66 @@ nomem:
 }
 
 /**
- * Resolves the image path and pixel dimensions of a texture in the world's texture group: frame 0 in palette 0.
+ * Names the image of one texture variation. The game draws variation n as frame n modulo the frames in palette n modulo
+ * the palettes.
+ * @param block The unpacked texture resource.
+ * @param size Its length.
+ * @param shape The shape of the texture.
+ * @param variation The variation.
+ * @param out Receives the pack relative path.
+ * @return 0 on success, -1 when the frame or the palette does not read.
+ */
+static int variation_path(const uint8_t *block, size_t size, const InstWorldTexture *shape, size_t variation,
+                          char out[INST_GLB_IMAGE_BYTES])
+{
+    uint64_t frame_key, palette_key = 0;
+    char name[48];
+    if (inst_world_texture_frame_key(block, size, variation % shape->frames, &frame_key)) return -1;
+    if (inst_world_paletted(shape->format)) {
+        const uint8_t *palette;
+        size_t palette_size;
+        if (!shape->palettes ||
+            inst_world_texture_palette(block, size, variation % shape->palettes, &palette, &palette_size))
+            return -1;
+        palette_key = inst_world_palette_key(palette, palette_size);
+    }
+    if (inst_images_name(name, sizeof name, frame_key, palette_key)) return -1;
+    return snprintf(out, INST_GLB_IMAGE_BYTES, INST_IMAGES_DIR "/%s", name) < INST_GLB_IMAGE_BYTES ? 0 : -1;
+}
+
+/**
+ * Resolves the image path of every variation of a texture in the world's texture group and its pixel dimensions. The
+ * variations repeat after the least common multiple of the frames and the palettes.
  * @param world The world slice.
  * @param size Its length.
  * @param id The entry of the texture group.
- * @param out Receives the pack relative path.
- * @param capacity Room in out.
+ * @param material Receives the images and the time each one shows.
  * @param shape Receives the texture's pixel size and its info shift bytes.
- * @return 0 on success, -1 when the texture does not read.
+ * @return 0 on success, -1 with errno EILSEQ when the texture does not read and ENOMEM when memory is gone.
  */
-static int texture_info(const uint8_t *world, size_t size, size_t id, char *out, size_t capacity, InstWorldTexture *shape)
+static int texture_info(const uint8_t *world, size_t size, size_t id, InstGlbMaterial *material, InstWorldTexture *shape)
 {
     uint8_t *owned = nullptr;
-    const uint8_t *block, *palette;
-    size_t block_size, palette_size;
-    uint64_t frame_key, palette_key = 0;
-    char name[48];
+    const uint8_t *block;
+    size_t block_size;
     int result = -1;
+    errno = EILSEQ;
     if (inst_world_texture_block(world, size, id, &owned, &block, &block_size) ||
-        inst_world_texture_shape(block, block_size, shape) || inst_world_texture_frame_key(block, block_size, 0, &frame_key))
+        inst_world_texture_shape(block, block_size, shape))
         goto done;
-    if (inst_world_paletted(shape->format)) {
-        if (inst_world_texture_palette(block, block_size, 0, &palette, &palette_size)) goto done;
-        palette_key = inst_world_palette_key(palette, palette_size);
+    size_t count = shape->frames;
+    if (inst_world_paletted(shape->format) && shape->palettes)
+        while (count % shape->palettes) count += shape->frames;
+    if (count > 1 && !shape->frame_ticks) goto done;
+    material->images = calloc(count, sizeof *material->images);
+    if (!material->images) {
+        errno = ENOMEM;
+        goto done;
     }
-    if (inst_images_name(name, sizeof name, frame_key, palette_key) ||
-        snprintf(out, capacity, INST_IMAGES_DIR "/%s", name) >= (int)capacity)
-        goto done;
+    for (size_t i = 0; i < count; ++i)
+        if (variation_path(block, block_size, shape, i, material->images[i])) goto done;
+    material->image_count = (uint32_t)count;
+    material->frame_ticks = shape->frame_ticks;
     result = 0;
 done:
     free(owned);
@@ -309,6 +344,7 @@ static int add_part(Mesh *m, const uint8_t *world, size_t size, const uint8_t *m
     InstWorldTexture shape = {0};
     InstGlbMaterial *a = &m->materials[m->part_count];
     InstGlbPart *p = &m->parts[m->part_count];
+    free(a->images); /* a part before this one that drew no triangle left its images in the slot */
     *a = (InstGlbMaterial){.wrap_s = INST_GLB_REPEAT, .wrap_t = INST_GLB_REPEAT, .filter = INST_GLB_LINEAR,
                            .alpha_cutoff = 0.5f, .double_sided = true};
     inst_uv_wrap(flags, &a->wrap_s, &a->wrap_t);
@@ -316,11 +352,7 @@ static int add_part(Mesh *m, const uint8_t *world, size_t size, const uint8_t *m
         a->alpha = INST_GLB_BLEND;
         a->blend_mode = 1; /* R_BLEND_ALPHA */
     }
-    if (texture != TEXTURE_GROUP_NONE &&
-        texture_info(world, size, (size_t)texture, a->image, sizeof a->image, &shape)) {
-        errno = EILSEQ;
-        return -1;
-    }
+    if (texture != TEXTURE_GROUP_NONE && texture_info(world, size, (size_t)texture, a, &shape)) return -1;
     const uint32_t eff_scale_s = inst_uv_scale(flags, scale_s, shape.shift_s);
     const uint32_t eff_scale_t = inst_uv_scale(flags, scale_t, shape.shift_t);
     *p = (InstGlbPart){.first_index = (uint32_t)m->index_count, .material = m->part_count, .flags = flags,
@@ -440,6 +472,7 @@ int inst_model_build_variant(const uint8_t *world, size_t size, size_t object, s
     }
     m.parts = calloc(parts_n ? parts_n : 1, sizeof *m.parts);
     m.materials = calloc(parts_n ? parts_n : 1, sizeof *m.materials);
+    m.part_total = (uint32_t)parts_n;
     if (!m.parts || !m.materials || !parts_n) {
         errno = parts_n ? ENOMEM : ENOENT;
         goto done;

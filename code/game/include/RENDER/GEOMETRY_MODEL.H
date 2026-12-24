@@ -33,6 +33,7 @@ typedef struct GeometryDraw {
     bool bones;             /* true when matrix is the array of bone records the model selects from */
     const uint8_t *lights;  /* light record: ambient bytes at 0, diffuse bytes at +8, signed direction bytes at +16, or null */
     struct LitModel *lit;   /* light of the placed model for the vertices the game lights, or null */
+    int32_t variation;      /* texture variation of every material, as R_ModelState takes it */
     uint8_t prim[4];        /* primitive colour */
     uint8_t env[4];         /* environment colour */
     R_BlendMode blend;      /* blend of the part */

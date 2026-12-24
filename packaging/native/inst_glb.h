@@ -7,8 +7,10 @@
  * One mesh holds one primitive for each part. Vertex attributes are POSITION, NORMAL, TEXCOORD_0, COLOR_0 (unsigned
  * byte, normalized), with a skeleton JOINTS_0 and WEIGHTS_0, and last _BAKED_LIGHT (four floats: the signed light the
  * cartridge baked for the vertex, zero without one, and 1 for a vertex the game lights itself). Indices are unsigned short. skins[0] holds the inverse
- * bind matrices. A material names its image by pack relative uri and carries its sampler, alpha mode, double sided flag
- * and extras.blend_mode. A primitive carries extras.bone. The root extras hold the animation events.
+ * bind matrices. A material names its first image by pack relative uri and carries its sampler, alpha mode, double sided
+ * flag and extras.blend_mode. A textured material lists the image of every texture variation in extras.variations and the
+ * game frames each one shows in extras.frame_ticks. A primitive carries extras.bone. The root extras hold the animation
+ * events.
  */
 #include <stdbool.h>
 #include <stddef.h>
@@ -43,9 +45,14 @@ typedef struct {
     uint32_t mode;  /* the N64 part material mode byte, written as primitive extras.mode */
 } InstGlbPart;
 
-/** One material. image is a pack relative PNG path, empty for an untextured material. */
+/** Room for one image path, its end included. */
+enum { INST_GLB_IMAGE_BYTES = 128 };
+
+/** One material. images holds the pack relative PNG path of every texture variation, none for an untextured material. */
 typedef struct {
-    char image[128];
+    char (*images)[INST_GLB_IMAGE_BYTES];
+    uint32_t image_count;
+    uint32_t frame_ticks; /* game frames each image shows when a draw cycles them, not 0 with more than one image */
     uint32_t wrap_s, wrap_t, filter;
     InstGlbAlpha alpha;
     float alpha_cutoff;

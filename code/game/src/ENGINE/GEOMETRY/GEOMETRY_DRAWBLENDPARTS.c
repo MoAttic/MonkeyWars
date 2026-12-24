@@ -27,7 +27,7 @@ static bool blend_parts(uint32_t mode, uint32_t part, void *context) {
 /**
  * Draws the blend parts of a model resource in one tint colour with the fill set to the third mode.
  */
-void Geometry_DrawTintedModelParts(void **resource, void *unused, void *matrix, s32 segment, void *lights, void *textures, s32 pass, u8 r, u8 g, u8 b, u8 a) {
+void Geometry_DrawTintedModelParts(void **resource, void *unused, void *matrix, s32 segment, void *lights, void *textures, s32 variation, u8 r, u8 g, u8 b, u8 a) {
     const uint8_t prim[4] = {0, 0, 0, a};
     f32 *tint;
     g_menuModelFillEnabled = 3;
@@ -37,7 +37,7 @@ void Geometry_DrawTintedModelParts(void **resource, void *unused, void *matrix, 
     tint[2] = b;
     tint[3] = a;
     Cache_MarkResourceInUse(0, (struct CacheResourceNode *)resource);
-    Geometry_DrawResourceParts(resource, matrix, segment, lights, prim, 0, blend_parts, 0);
+    Geometry_DrawResourceParts(resource, matrix, segment, lights, variation, prim, 0, blend_parts, 0);
     g_menuModelFillEnabled = 0;
 }
 extern void Geometry_ExpandModelCommands(uintptr_t unused, struct CacheResourceBlockView **res, s32 extra, s32 sentinel);
@@ -113,11 +113,12 @@ void Geometry_FlushModelBatch(void) {
 /**
  * Draws every part of a model resource at once.
  */
-void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit, s32 pass) {
+void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit, s32 variation) {
     Cache_MarkResourceInUse(0, (struct CacheResourceNode *)resource);
     if (matrix == NULL)
         return;
-    GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .lights = lights, .lit = lit, .owner = 0};
+    GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .lights = lights, .lit = lit,
+                         .variation = variation, .owner = 0};
     Geometry_LookCurrent(&draw, 0, 0);
     for (int sweep = 0; sweep < 3; ++sweep)
         Geometry_DrawKeySweep(Geometry_ModelBlockKey(*resource), &draw, sweep, 0, 0);
@@ -126,31 +127,31 @@ void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void
 /**
  * Queues a model resource for the next flush.
  */
-void Geometry_QueueModelInstance(void **a, void *b, s32 c, void *d, struct LitModel *lit, s32 f) {
-    Geometry_QueueKey(Geometry_ModelBlockKey(*a), b, c, d, lit);
+void Geometry_QueueModelInstance(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit, s32 variation) {
+    Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, segment, lights, lit, variation);
 }
 
 /**
  * Draws the blend parts of a model resource, the parts whose mode bits are all set.
  */
-void Geometry_DrawBlendParts(void **resource, s32 unused, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
+void Geometry_DrawBlendParts(void **resource, s32 unused, void *matrix, s32 segment, void *lights, void *textures, s32 variation) {
     Cache_MarkResourceInUse(0, (struct CacheResourceNode *)resource);
-    Geometry_DrawResourceParts(resource, matrix, segment, lights, 0, 0, blend_parts, 0);
+    Geometry_DrawResourceParts(resource, matrix, segment, lights, variation, 0, 0, blend_parts, 0);
 }
-extern void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 textures, s32 pass, s32 direct);
+extern void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 textures, s32 variation, s32 direct);
 
 /**
  * Queues a model by index and loads it at once.
  */
-void Geometry_QueueDirectModel(s32 model, void *matrix, void *lights, s32 textures, s32 pass) {
-    Geometry_QueueModelById(model, matrix, lights, textures, pass, 1);
+void Geometry_QueueDirectModel(s32 model, void *matrix, void *lights, s32 textures, s32 variation) {
+    Geometry_QueueModelById(model, matrix, lights, textures, variation, 1);
 }
 
 /**
  * Queues a model by index and lets the cache load it.
  */
-void Geometry_QueueDeferredModel(s32 modelIndex, void *matrix, void *lights, s32 textures, s32 pass) {
-    Geometry_QueueModelById(modelIndex, matrix, lights, textures, pass, 0);
+void Geometry_QueueDeferredModel(s32 modelIndex, void *matrix, void *lights, s32 textures, s32 variation) {
+    Geometry_QueueModelById(modelIndex, matrix, lights, textures, variation, 0);
 }
 
 /**

@@ -134,7 +134,7 @@ LitModel *Statinst_RequestLight(PlacedProp *owner, void **geometry) {
                                     Statinst_BuildLitGeometryResource);
 }
 
-void Statinst_DrawGeometryVariant(PlacedProp *owner, s32 unused, s32 remaining, s32 key) {
+void Statinst_DrawGeometryVariant(PlacedProp *owner, s32 unused, s32 variation, s32 key) {
     void *instance;
     (void)unused;
 
@@ -144,9 +144,9 @@ void Statinst_DrawGeometryVariant(PlacedProp *owner, s32 unused, s32 remaining, 
     }
     LitModel *light = Statinst_RequestLight(owner, instance);
     if (g_menuModelFillEnabled != 0) {
-        Geometry_DrawModelResource(instance, owner->transform, 0, 0, light, remaining);
+        Geometry_DrawModelResource(instance, owner->transform, 0, 0, light, variation);
     } else {
-        Geometry_QueueModelInstance(instance, owner->transform, 0, 0, light, remaining);
+        Geometry_QueueModelInstance(instance, owner->transform, 0, 0, light, variation);
     }
     Cache_UnlockResource(0, instance);
     owner->colorFrame = (u8)g_gameFrameCounter;

@@ -16,7 +16,7 @@
  */
 static void put_level(const char *root, const char *layer, const char *json, bool with_links)
 {
-    uint8_t file[2048];
+    uint8_t file[4096];
     const size_t size = fx_model(file, 2);
     fx_write(root, layer, "levels/0003/level.glb", file, size);
     fx_write(root, layer, "levels/0003/level.json", json, strlen(json));
@@ -63,7 +63,7 @@ static void test_refusals(void)
     char root[64];
     fx_tree(root, sizeof root);
     put_level(root, "base", LEVEL_JSON, false);
-    uint8_t file[2048];
+    uint8_t file[4096];
     const size_t size = fx_model(file, 2);
     fx_write(root, "base", "levels/0004/level.glb", file, size);
     const char *wrong = "{\"id\":5,\"geometry\":\"levels/0004/level.glb\",\"sections\":[]}";

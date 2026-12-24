@@ -16,6 +16,9 @@
 /* Whether the loaded level has distance fog. The level loader sets it from the level flags. */
 extern int g_geometryFogEffectEnabled;
 
+/* Game frames since the start. The animated textures step by it. */
+extern uint32_t g_gameLoopFrameCount;
+
 extern R_ModelState g_selectPreviewState;
 extern Shared_ParticleLighting g_playerModelLighting[];
 extern unsigned char g_sceneLightDirection[];
@@ -348,6 +351,8 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     memcpy(state.env, draw->env, sizeof state.env);
     state.zbuffer = draw->zbuffer;
     state.owner = draw->owner;
+    state.variation = draw->variation;
+    state.clock = g_gameLoopFrameCount;
     state.blend = draw->blend_forced ? draw->blend : (R_BlendMode)pack->materials[pack->parts[part].material].blend_mode;
     part_light_state(pack->parts[part].flags, draw->lights, &state.lights);
     if (draw->lit != NULL) {

@@ -117,7 +117,7 @@ struct StaticModelAnimationDescriptor {
     s8 key;
     s8 key2;
     char pad10[2];
-    s8 argument;
+    s8 variation; /* texture variation of the prop, which dresses one model for each arena */
     char pad13[0x24 - 0x13];
     s32 period;
 };

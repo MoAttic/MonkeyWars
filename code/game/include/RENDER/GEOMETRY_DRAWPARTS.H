@@ -40,13 +40,14 @@ void Geometry_LookCurrent(GeometryDraw *draw, const uint8_t *prim, const uint8_t
  * @param matrix Packed matrix record, or the bone records when segment is 0.
  * @param segment Non zero when matrix is one record for the whole model.
  * @param lights Light record or null.
+ * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or R_VARIATION_FLICKER.
  * @param prim Primitive colour of a shared material, or null.
  * @param env Environment colour of a shared material, or null.
  * @param filter Part filter, or null to draw every part.
  * @param context Filter context.
  */
-void Geometry_DrawResourceParts(void **resource, void *matrix, int segment, void *lights, const uint8_t *prim,
-                                const uint8_t *env, GeometryPartFilter filter, void *context);
+void Geometry_DrawResourceParts(void **resource, void *matrix, int segment, void *lights, int32_t variation,
+                                const uint8_t *prim, const uint8_t *env, GeometryPartFilter filter, void *context);
 
 /**
  * Empties the model queue.
@@ -60,8 +61,10 @@ void Geometry_QueueReset(void);
  * @param segment Non zero when matrix is the array of bone records.
  * @param lights Light record or null.
  * @param lit Light of the placed model, which lives to the flush, or null.
+ * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or R_VARIATION_FLICKER.
  */
-void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit);
+void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit,
+                       int32_t variation);
 
 /**
  * Draws a character model, choosing each part by its mode bits and the owner's fade, bonus and glow state.
@@ -70,13 +73,14 @@ void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void
  * @param matrix Packed matrix record, or the bone records when segment is non zero.
  * @param segment Non zero when matrix is the array of bone records.
  * @param lights Light record or null.
+ * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or R_VARIATION_FLICKER.
  * @param prim Primitive colour of a shared material, or null.
  * @param env Environment colour of a shared material, or null.
  * @param effect True for the effect pass part choice, false for the body pass.
  */
 struct SharedPlayer;
 void Geometry_DrawCharacterParts(void **resource, struct SharedPlayer *owner, void *matrix, int segment, void *lights,
-                                 const uint8_t *prim, const uint8_t *env, bool effect);
+                                 int32_t variation, const uint8_t *prim, const uint8_t *env, bool effect);
 
 /**
  * Draws one sweep of the parts of a model key.

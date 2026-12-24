@@ -128,7 +128,7 @@ block_20:
 
 void Statinst_DrawDistanceFadedModel(PlacedProp *owner) {
     StaticModelAnimationDescriptor *descriptor;
-    s32 remaining;
+    s32 variation;
     s32 key;
     void *instance;
     CachedResource *resource;
@@ -141,7 +141,7 @@ void Statinst_DrawDistanceFadedModel(PlacedProp *owner) {
     }
     descriptor = ((StaticModelAnimationDescriptor *)(owner->model));
 #line 146
-    remaining = descriptor->argument;
+    variation = descriptor->variation;
     key = select_key(descriptor, owner->animationTimer);
     if (key == -1) {
         if (owner->fade <= 0) {
@@ -165,9 +165,9 @@ void Statinst_DrawDistanceFadedModel(PlacedProp *owner) {
     if (instance != 0) {
         LitModel *light = Statinst_RequestLight(owner, instance);
         if (g_menuModelFillEnabled != 0) {
-            Geometry_DrawModelResource(instance, owner->transform, 0, 0, light, remaining);
+            Geometry_DrawModelResource(instance, owner->transform, 0, 0, light, variation);
         } else {
-            Geometry_QueueModelInstance(instance, owner->transform, 0, 0, light, remaining);
+            Geometry_QueueModelInstance(instance, owner->transform, 0, 0, light, variation);
         }
         Cache_UnlockResource(0, instance);
         owner->colorFrame = (u8)g_gameFrameCounter;
@@ -177,7 +177,7 @@ void Statinst_DrawDistanceFadedModel(PlacedProp *owner) {
 }
 
 void Statinst_DrawModel(PlacedProp *owner) {
-    s32 remaining;
+    s32 variation;
     void *instance;
     CachedResource *resource;
     s32 *header;
@@ -186,7 +186,7 @@ void Statinst_DrawModel(PlacedProp *owner) {
     if (owner->flags & 0x40) {
         return;
     }
-    remaining = ((struct StaticModelAnimationDescriptor *)(owner->model))->argument;
+    variation = ((struct StaticModelAnimationDescriptor *)(owner->model))->variation;
 #line 208
     instance = Statinst_AcquireGeometry(owner, ((struct StaticModelAnimationDescriptor *)(owner->model))->key);
     if (instance == 0) {
@@ -194,9 +194,9 @@ void Statinst_DrawModel(PlacedProp *owner) {
     }
     LitModel *light = Statinst_RequestLight(owner, instance);
     if (g_menuModelFillEnabled != 0) {
-        Geometry_DrawModelResource(instance, owner->transform, 0, 0, light, remaining);
+        Geometry_DrawModelResource(instance, owner->transform, 0, 0, light, variation);
     } else {
-        Geometry_QueueModelInstance(instance, owner->transform, 0, 0, light, remaining);
+        Geometry_QueueModelInstance(instance, owner->transform, 0, 0, light, variation);
     }
     Cache_UnlockResource(0, instance);
     owner->colorFrame = (u8)g_gameFrameCounter;

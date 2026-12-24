@@ -4,8 +4,10 @@
  *
  * R_ModelRegister copies a Pack_Model into one compact mesh per part and registers the material images. The dynamic lights
  * read the authored normals of a part its draw lights. A part the game lights itself or no light shades has the flat
- * normal of each face instead, so light stops at a sharp corner. A draw shades the lit vertices with the colours the
+ * normal of each face instead, so light stops at a sharp corner. That normal follows the winding of the face as it is
+ * placed, so a placement that mirrors the model turns it round. A draw shades the lit vertices with the colours the
  * caller computed (vertex_light) or with the ambient and directional term of its R_LightState.
+ * A material keeps the image of every texture variation, and each draw names the one it shows.
  * Every draw becomes one R_Pass of the open frame. A draw whose owner is not zero reads the poses the game published for that owner (R_InterpGlobalRecord) and evaluates them at the alpha of R_ModelAlphaSet, so
  * the picture is the same at any display rate and for any number of viewports. The frame's dynamic point lights and shadow
  * casters of r_lights.c travel with every lit pass. All storage a pass points at lives until the next R_FrameBegin.
@@ -30,6 +32,7 @@
 typedef struct ModelPart {
     R_Vertex *vertices;
     float (*normals)[3];       /* what the dynamic lights read, unit length */
+    float (*mirrored)[3];      /* the flat face normals under a mirrored placement, nullptr for authored normals */
     float (*shade_normals)[3]; /* what the light state of a draw reads, zero for a vertex authored without one */
     uint8_t *lit; /* per vertex, 0 for a vertex whose colour is stored, which only the dynamic lights reach */
     uint32_t *slots; /* per vertex, its entry of R_ModelState vertex_light, PACK_LIT_NONE for a vertex with none */
@@ -41,6 +44,13 @@ typedef struct ModelPart {
     uint32_t bone;
 } ModelPart;
 
+/** The registered image of every texture variation of one material. */
+typedef struct Variations {
+    R_TextureHandle *textures; /* nullptr for an untextured material */
+    uint32_t count;
+    uint32_t frame_ticks;
+} Variations;
+
 /** One registered model. */
 typedef struct Model {
     bool used;
@@ -48,6 +58,7 @@ typedef struct Model {
     ModelPart *parts;
     uint32_t part_count;
     R_Material *materials;
+    Variations *variations; /* one entry for each material */
     R_DrawState *states;
     uint32_t material_count;
     uint32_t bone_count;
@@ -184,6 +195,7 @@ static void *arena_alloc(size_t bytes) {
 static void part_free(ModelPart *part) {
     free(part->vertices);
     free(part->normals);
+    free(part->mirrored);
     free(part->shade_normals);
     free(part->lit);
     free(part->slots);
@@ -201,6 +213,9 @@ static void model_free(Model *model) {
     for (uint32_t i = 0; i < model->part_count; ++i)
         part_free(&model->parts[i]);
     free(model->parts);
+    for (uint32_t i = 0; model->variations && i < model->material_count; ++i)
+        free(model->variations[i].textures);
+    free(model->variations);
     free(model->materials);
     free(model->states);
     *model = (Model){0};
@@ -248,27 +263,30 @@ static void derive_normals(const R_Vertex *vertices, uint32_t vertex_count, cons
  * Checks one pack material against the enums the draw state takes.
  *
  * @param material Pack material.
- * @return True when every field is in range and the image path ends inside its buffer.
+ * @return True when every field is in range, every image has a path that ends inside its buffer and several images have a
+ *         time to show.
  */
 static bool material_ok(const R_MaterialDef *material) {
-    return memchr(material->image_path, '\0', sizeof material->image_path) != nullptr &&
-           material->wrap_u <= R_WRAP_MIRROR && material->wrap_v <= R_WRAP_MIRROR &&
+    if (material->image_count && (!material->images || (material->image_count > 1 && !material->frame_ticks)))
+        return false;
+    for (uint32_t i = 0; i < material->image_count; ++i)
+        if (!material->images[i][0] || !memchr(material->images[i], '\0', sizeof material->images[i]))
+            return false;
+    return material->wrap_u <= R_WRAP_MIRROR && material->wrap_v <= R_WRAP_MIRROR &&
            material->filter <= R_FILTER_LINEAR && material->alpha_mode <= R_ALPHA_BLEND &&
            material->blend_mode <= R_BLEND_SCREEN && material->cull_mode <= R_CULL_BACK &&
            isfinite(material->alpha_cutoff) && material->alpha_cutoff >= 0.0f && material->alpha_cutoff <= 1.0f;
 }
 
 /**
- * Loads and registers the image of a pack material.
+ * Loads and registers one image of a pack material.
  *
- * @param path Pack path of the image, empty for an untextured material.
- * @param texture Receives the texture handle, or R_TEXTURE_NONE for an empty path.
+ * @param path Pack path of the image.
+ * @param texture Receives the texture handle.
  * @return MOTECH_OK, MOTECH_ERR_CONTRACT without a bound source, the failure of the load, or MOTECH_ERR_NOMEM.
  */
 static int material_texture(const char *path, R_TextureHandle *texture) {
     *texture = R_TEXTURE_NONE;
-    if (path[0] == '\0')
-        return MOTECH_OK;
     if (!images.load || !images.release)
         return fail(MOTECH_ERR_CONTRACT, "a model has a textured material and no image source is bound");
     Pack_Image image = {0};
@@ -285,6 +303,46 @@ static int material_texture(const char *path, R_TextureHandle *texture) {
     }
     images.release(images.user, &image);
     return result;
+}
+
+/**
+ * Loads and registers the image of every texture variation of a pack material.
+ *
+ * @param material Pack material that material_ok accepts.
+ * @param out Receives the variations, empty for an untextured material. The caller frees its textures, also on failure.
+ * @return MOTECH_OK, MOTECH_ERR_NOMEM or the failure of material_texture.
+ */
+static int variations_load(const R_MaterialDef *material, Variations *out) {
+    *out = (Variations){.frame_ticks = material->frame_ticks};
+    if (!material->image_count)
+        return MOTECH_OK;
+    out->textures = malloc((size_t)material->image_count * sizeof *out->textures);
+    if (!out->textures)
+        return MOTECH_ERR_NOMEM;
+    for (; out->count < material->image_count; ++out->count) {
+        const int status = material_texture(material->images[out->count], &out->textures[out->count]);
+        if (status != MOTECH_OK)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Picks the image a draw shows of a material.
+ *
+ * @param v Variations of the material.
+ * @param state Draw state that names the variation, and the clock the variations below zero step by.
+ * @return The texture, or R_TEXTURE_NONE for an untextured material.
+ */
+static R_TextureHandle variation_texture(const Variations *v, const R_ModelState *state) {
+    if (!v->count)
+        return R_TEXTURE_NONE;
+    if (v->count == 1)
+        return v->textures[0];
+    if (state->variation >= 0)
+        return v->textures[(uint32_t)state->variation % v->count];
+    const uint32_t step = state->clock / v->frame_ticks;
+    return v->textures[(state->variation == R_VARIATION_FLICKER ? step & 0xFFu : step) % v->count];
 }
 
 /**
@@ -411,8 +469,16 @@ static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, ui
         for (uint32_t i = 0; i < used; ++i)
             part.bones[i] = model->vertex_bones[from[i]];
     }
-    if (!faceted)
+    if (faceted) {
+        part.mirrored = malloc((size_t)used * sizeof *part.mirrored);
+        if (!part.mirrored)
+            goto fail;
+        for (uint32_t i = 0; i < used; ++i)
+            for (int axis = 0; axis < 3; ++axis)
+                part.mirrored[i][axis] = -part.normals[i][axis];
+    } else {
         derive_normals(part.vertices, used, part.indices, part.index_count, part.normals);
+    }
     /* A vertex authored with a zero normal keeps its stored colour, unless the game lights it. */
     for (uint32_t i = 0; i < used; ++i) {
         part.lit[i] = 1;
@@ -457,18 +523,20 @@ R_ModelHandle R_ModelRegister(const Pack_Model *model) {
                    .bone_count = model->bone_count, .lit_count = model->lit_slots ? model->lit_count : 0u};
     built.parts = calloc(model->part_count, sizeof *built.parts);
     built.materials = calloc(model->material_count, sizeof *built.materials);
+    built.variations = calloc(model->material_count, sizeof *built.variations);
     built.states = calloc(model->material_count, sizeof *built.states);
     uint32_t *remap = malloc((size_t)model->vertex_count * sizeof *remap);
-    bool ok = built.parts && built.materials && built.states && remap;
+    bool ok = built.parts && built.materials && built.variations && built.states && remap;
     uint32_t parts_done = 0;
     for (uint32_t i = 0; ok && i < model->material_count; ++i) {
         const R_MaterialDef *pack = &model->materials[i];
-        R_TextureHandle texture = R_TEXTURE_NONE;
-        if (material_texture(pack->image_path, &texture) != MOTECH_OK) {
+        if (variations_load(pack, &built.variations[i]) != MOTECH_OK) {
             ok = false;
             break;
         }
-        built.materials[i] = (R_Material){.texture_index = texture,
+        /* The first image makes the draw state a textured one. Each draw then puts in the image of its own variation. */
+        const Variations *v = &built.variations[i];
+        built.materials[i] = (R_Material){.texture_index = v->count ? v->textures[0] : R_TEXTURE_NONE,
                                           .wrap_u = pack->wrap_u,
                                           .wrap_v = pack->wrap_v,
                                           .filter = pack->filter,
@@ -912,6 +980,26 @@ static void vertex_shade(const ModelPart *p, uint32_t v, const float m[16], cons
 }
 
 /**
+ * Tells whether a matrix mirrors what it places: the winding of a face then runs the other way round.
+ *
+ * @param m Matrix, column major.
+ * @return True for a negative determinant of its upper three rows and columns.
+ */
+static bool mirrors(const float m[16]) {
+    return m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) +
+               m[8] * (m[1] * m[6] - m[5] * m[2]) <
+           0.0f;
+}
+
+/**
+ * Checks that a model draw names a texture variation the renderer knows.
+ *
+ * @param state Draw state.
+ * @return True for a variation from 0 up, R_VARIATION_CYCLE and R_VARIATION_FLICKER.
+ */
+static bool variation_ok(const R_ModelState *state) { return state->variation >= R_VARIATION_FLICKER; }
+
+/**
  * Checks that the computed vertex light of a draw covers the model.
  *
  * @param model Live model.
@@ -943,12 +1031,14 @@ static int draw_part(const Model *model, uint32_t part, const float world[16], c
             vertex_shade(p, v, world, state, shaded[v].color);
         vertices = shaded;
     }
+    R_Material material = model->materials[p->material];
+    material.texture_index = variation_texture(&model->variations[p->material], state);
     const DrawArgs args = {.vertices = vertices,
-                           .normals = (const float(*)[3])p->normals,
+                           .normals = (const float(*)[3])(p->mirrored && mirrors(world) ? p->mirrored : p->normals),
                            .indices = p->indices,
                            .vertex_count = p->vertex_count,
                            .index_count = p->index_count,
-                           .material = &model->materials[p->material],
+                           .material = &material,
                            .base = &model->states[p->material],
                            .world = world,
                            .sky = false,
@@ -989,7 +1079,7 @@ static int draw_part_skinned(const Model *model, uint32_t part, const float (*bo
             const int status = pose_for(state->owner, R_INTERP_ACTOR_BONE, b, bones[b], world_bones[b]);
             if (status != MOTECH_OK)
                 return status;
-            ready[b] = 1;
+            ready[b] = p->mirrored && mirrors(world_bones[b]) ? 2 : 1; /* 2 for a bone that turns the face normals */
         }
         const float *m = world_bones[b];
         const R_Vertex *src = &p->vertices[v];
@@ -1001,7 +1091,8 @@ static int draw_part_skinned(const Model *model, uint32_t part, const float (*bo
         memcpy(dst->color, src->color, sizeof dst->color);
         memcpy(dst->uv, src->uv, sizeof dst->uv);
         if (tn) {
-            const float nx = p->normals[v][0], ny = p->normals[v][1], nz = p->normals[v][2];
+            const float *n = ready[b] == 2 ? p->mirrored[v] : p->normals[v];
+            const float nx = n[0], ny = n[1], nz = n[2];
             const float rx = m[0] * nx + m[4] * ny + m[8] * nz;
             const float ry = m[1] * nx + m[5] * ny + m[9] * nz;
             const float rz = m[2] * nx + m[6] * ny + m[10] * nz;
@@ -1020,12 +1111,14 @@ static int draw_part_skinned(const Model *model, uint32_t part, const float (*bo
     }
     float identity[16];
     R_MatrixIdentity(identity);
+    R_Material material = model->materials[p->material];
+    material.texture_index = variation_texture(&model->variations[p->material], state);
     const DrawArgs args = {.vertices = tx,
                            .normals = (const float(*)[3])tn,
                            .indices = p->indices,
                            .vertex_count = p->vertex_count,
                            .index_count = p->index_count,
-                           .material = &model->materials[p->material],
+                           .material = &material,
                            .base = &model->states[p->material],
                            .world = identity,
                            .sky = false,
@@ -1035,8 +1128,8 @@ static int draw_part_skinned(const Model *model, uint32_t part, const float (*bo
 
 int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], uint32_t bone_count,
                 const R_ModelState *state) {
-    if (!state_ok(state) || !bones)
-        return fail(MOTECH_ERR_INVALID, "a model draw needs a state and bones");
+    if (!state_ok(state) || !variation_ok(state) || !bones)
+        return fail(MOTECH_ERR_INVALID, "a model draw needs a state, a known texture variation and bones");
     pthread_mutex_lock(&lock);
     const Model *m = model_at(model);
     int status = MOTECH_OK;
@@ -1073,8 +1166,8 @@ int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], ui
  *         a missing view or an owner that published no pose, or MOTECH_ERR_NOMEM.
  */
 int R_ModelDrawStatic(R_ModelHandle model, const float world[16], const R_ModelState *state) {
-    if (!state_ok(state) || !world || !all_finite(world, 16))
-        return fail(MOTECH_ERR_INVALID, "a static model draw needs a state and a finite world matrix");
+    if (!state_ok(state) || !variation_ok(state) || !world || !all_finite(world, 16))
+        return fail(MOTECH_ERR_INVALID, "a static model draw needs a state, a known texture variation and a finite world matrix");
     pthread_mutex_lock(&lock);
     const Model *m = model_at(model);
     int status = MOTECH_OK;

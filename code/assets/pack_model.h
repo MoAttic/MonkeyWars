@@ -48,13 +48,20 @@ _Static_assert(PACK_ALPHA_OPAQUE == R_ALPHA_OPAQUE && PACK_ALPHA_MASK == R_ALPHA
                "PACK_ALPHA must match R_AlphaMode");
 _Static_assert(PACK_CULL_NONE == R_CULL_NONE && PACK_CULL_BACK == R_CULL_BACK, "PACK_CULL must match R_CullMode");
 
+/** Room for one image path of a material, its end included. */
+enum { PACK_IMAGE_PATH_BYTES = 128 };
+
 /**
  * Material description parsed from a pack GLB model.
- * image_path is the pack path of the base color image (the image URI), empty for an untextured material.
+ * images holds the pack path of every variation of the texture, image_count of them, null for an untextured material.
+ * A draw asks for one by number (R_ModelState variation), so one wall model is stone in one arena and metal in another.
+ * The first is the glTF base color image. frame_ticks is how many game frames each image shows when a draw cycles them.
  * blend_mode is the importer's own blend selector from the material extras, 0 when the extras name none.
  */
 typedef struct R_MaterialDef {
-    char image_path[128];
+    char (*images)[PACK_IMAGE_PATH_BYTES];
+    uint32_t image_count;
+    uint32_t frame_ticks;
     uint32_t wrap_u;
     uint32_t wrap_v;
     uint32_t filter;

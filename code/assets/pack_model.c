@@ -315,25 +315,54 @@ static bool wrap_of(uint32_t code, uint32_t *out)
 }
 
 /**
- * Reads the base color image and sampler of a material.
+ * Reads the texture variations of a textured material: the image paths and how long each shows when a draw cycles them.
+ * A pack from before the variations has no list, and its walls would all wear the first image, so it is refused.
+ * @param material The glTF material object.
+ * @param base The path of the base color image, which must be the first variation.
+ * @param def The material being filled.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
+ */
+static int read_variations(const Com_Json *material, const char *base, R_MaterialDef *def)
+{
+    const Com_Json *extras = Com_JsonMember(material, "extras");
+    const Com_Json *list = Com_JsonMember(extras, "variations");
+    const size_t count = Com_JsonIsArray(list) ? Com_JsonSize(list) : 0;
+    if (!count || count > UINT32_MAX || !get_uint(extras, "frame_ticks", &def->frame_ticks) ||
+        (count > 1 && def->frame_ticks == 0))
+        return MOTECH_ERR_FORMAT;
+    def->images = calloc(count, sizeof *def->images);
+    if (!def->images) return MOTECH_ERR_NOMEM;
+    for (size_t i = 0; i < count; ++i) {
+        size_t length = 0;
+        const char *path = Com_JsonGetString(Com_JsonAt(list, i), &length);
+        if (!path || length >= sizeof def->images[i] || !motech_pack_path_valid(path)) return MOTECH_ERR_FORMAT;
+        memcpy(def->images[i], path, length + 1);
+        def->image_count = (uint32_t)(i + 1);
+    }
+    return strcmp(def->images[0], base) == 0 ? MOTECH_OK : MOTECH_ERR_FORMAT;
+}
+
+/**
+ * Reads the images and the sampler of a material.
  * @param doc The glTF document.
  * @param material The glTF material object.
  * @param def The material being filled, which holds the glTF defaults on entry.
- * @return MOTECH_OK or MOTECH_ERR_FORMAT.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
  */
 static int read_material_image(const Com_Json *doc, const Com_Json *material, R_MaterialDef *def)
 {
     const Com_Json *base = Com_JsonMember(Com_JsonMember(material, "pbrMetallicRoughness"), "baseColorTexture");
-    if (!Com_JsonContains(Com_JsonMember(material, "pbrMetallicRoughness"), "baseColorTexture")) return MOTECH_OK;
+    if (!Com_JsonContains(Com_JsonMember(material, "pbrMetallicRoughness"), "baseColorTexture"))
+        return Com_JsonContains(Com_JsonMember(material, "extras"), "variations") ? MOTECH_ERR_FORMAT : MOTECH_OK;
     uint32_t texture_index = 0, source = 0, sampler = 0;
     const Com_Json *texture = nullptr;
     if (!get_uint(base, "index", &texture_index) || !(texture = item(Com_JsonMember(doc, "textures"), texture_index)) ||
         !get_uint(texture, "source", &source))
         return MOTECH_ERR_FORMAT;
-    size_t length = 0;
-    const char *uri = Com_JsonGetString(Com_JsonMember(item(Com_JsonMember(doc, "images"), source), "uri"), &length);
-    if (!uri || length >= sizeof def->image_path || !motech_pack_path_valid(uri)) return MOTECH_ERR_FORMAT;
-    memcpy(def->image_path, uri, length + 1);
+    const char *uri = Com_JsonGetString(Com_JsonMember(item(Com_JsonMember(doc, "images"), source), "uri"), nullptr);
+    if (!uri) return MOTECH_ERR_FORMAT;
+    const int status = read_variations(material, uri, def);
+    if (status != MOTECH_OK) return status;
     if (!Com_JsonContains(texture, "sampler")) return MOTECH_OK;
     const Com_Json *entry = nullptr;
     uint32_t wrap_s = GLTF_REPEAT, wrap_t = GLTF_REPEAT, mag = GLTF_LINEAR;
@@ -369,7 +398,9 @@ static int read_materials(const Com_Json *doc, Pack_Model *model)
         def->filter = PACK_FILTER_LINEAR;
         def->alpha_mode = PACK_ALPHA_OPAQUE;
         def->alpha_cutoff = 0.5f;
-        if (!Com_JsonIsObject(material) || read_material_image(doc, material, def) != MOTECH_OK) return MOTECH_ERR_FORMAT;
+        if (!Com_JsonIsObject(material)) return MOTECH_ERR_FORMAT;
+        const int status = read_material_image(doc, material, def);
+        if (status != MOTECH_OK) return status;
         if (Com_JsonContains(material, "alphaMode")) {
             const char *mode = Com_JsonGetString(Com_JsonMember(material, "alphaMode"), nullptr);
             if (mode && strcmp(mode, "OPAQUE") == 0) def->alpha_mode = PACK_ALPHA_OPAQUE;
@@ -639,6 +670,7 @@ void Pack_ModelFree(Pack_Model *model)
     free(model->lit_slots);
     free(model->indices);
     free(model->parts);
+    for (uint32_t i = 0; i < model->material_count; ++i) free(model->materials[i].images);
     free(model->materials);
     free(model->bind);
     free(model->events);

@@ -39,6 +39,12 @@ typedef struct R_ModelImageSource {
 } R_ModelImageSource;
 
 /**
+ * The texture variations of a draw below zero, which step through the images of a material by the game clock instead of
+ * naming one. FLICKER wraps its step at 256, as the game counts it.
+ */
+enum { R_VARIATION_CYCLE = -1, R_VARIATION_FLICKER = -2 };
+
+/**
  * Per-draw render state for native models, ribbons, and sky domes.
  */
 typedef struct R_ModelState {
@@ -51,6 +57,10 @@ typedef struct R_ModelState {
      * of the model (Pack_Model lit_slots). It replaces lights on those vertices. Null when the draw has none. */
     const uint8_t (*vertex_light)[3];
     uint32_t vertex_light_count; /* must equal the model's lit_count when vertex_light is given */
+    /* Which image of each material a model draw shows: a variation from 0 up, modulo the images of the material, or
+     * R_VARIATION_CYCLE or R_VARIATION_FLICKER. A ribbon and a sky name their texture and read neither field. */
+    int32_t variation;
+    uint32_t clock; /* game frames since the start, which the two variations below zero step by */
     R_FogState fog;
     R_BlendMode blend;
     bool zbuffer;

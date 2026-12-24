@@ -55,6 +55,6 @@ void Geometry_ExpandModelCommands(uintptr_t unused, struct CacheResourceBlockVie
  * part must equal the bits for its variant or be a fade or bonus part whose flag is set, otherwise the 0x38, 0x30 and
  * 0x10 groups are drawn only when the matching flag is set.
  */
-void Geometry_DrawActorModelParts(void **resource, void *owner, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
-    Geometry_DrawCharacterParts(resource, owner, matrix, segment, lights, 0, 0, false);
+void Geometry_DrawActorModelParts(void **resource, void *owner, void *matrix, s32 segment, void *lights, void *textures, s32 variation) {
+    Geometry_DrawCharacterParts(resource, owner, matrix, segment, lights, variation, 0, 0, false);
 }

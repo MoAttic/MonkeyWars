@@ -39,6 +39,7 @@ typedef struct {
     unsigned format;                /* the info byte 0: 0 CI8, 1 CI4, 2 RGBA32, 3 CI4 with IA16 colours, 4 RGBA16, 5 I4 */
     unsigned width, height;         /* pixels: the log2 bytes of the info, or the tile lists' for 4 and 5 */
     unsigned shift_s, shift_t;      /* the info bytes 2 and 3 as stored: the log2 sizes the game derives tile scales from */
+    unsigned frame_ticks;           /* the info byte 1: game frames each frame shows when a draw cycles them */
     size_t frames, palettes;
     size_t frame_bytes;             /* the first frame's length */
 } InstWorldTexture;

@@ -18,13 +18,14 @@ int GetDirectoryEntry(int *, int, int);
 s32 LocatePackSection(void *, s32, s32, s32 *);
 extern s32 Scene_FindIndexedModelObject(const Shared_World *world, s32 resourceKey);
 
-/** One queued model draw: the model key, its placement, its light record and its vertex light. */
+/** One queued model draw: the model key, its placement, its light record, its vertex light and its texture variation. */
 typedef struct QueuedDraw {
     uint32_t key;
     const void *matrix;
     int bones;
     const void *lights;
     struct LitModel *lit;
+    int8_t variation; /* the game queues it as one signed byte */
 } QueuedDraw;
 
 static QueuedDraw *s_queue;
@@ -43,8 +44,10 @@ void Geometry_QueueReset(void) { s_queue_count = 0; }
  * @param segment Non zero when matrix is the array of bone records.
  * @param lights Light record or null.
  * @param lit Light of the placed model, which lives to the flush, or null.
+ * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or R_VARIATION_FLICKER.
  */
-void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit) {
+void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit,
+                       int32_t variation) {
     if (s_queue_count == s_queue_capacity) {
         const size_t grown = s_queue_capacity ? s_queue_capacity * 2u : 64u;
         QueuedDraw *moved = realloc(s_queue, grown * sizeof *moved);
@@ -53,7 +56,7 @@ void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void
         s_queue = moved;
         s_queue_capacity = grown;
     }
-    s_queue[s_queue_count++] = (QueuedDraw){key, matrix, segment, lights, lit};
+    s_queue[s_queue_count++] = (QueuedDraw){key, matrix, segment, lights, lit, (int8_t)variation};
 }
 
 /**
@@ -65,7 +68,7 @@ void Geometry_DrawMaterialGroups(void) {
         for (size_t i = 0; i < s_queue_count; ++i) {
             const QueuedDraw *q = &s_queue[i];
             GeometryDraw draw = {.matrix = q->matrix, .bones = q->bones != 0, .lights = q->lights, .lit = q->lit,
-                                 .owner = 0};
+                                 .variation = q->variation, .owner = 0};
             Geometry_LookCurrent(&draw, 0, 0);
             Geometry_DrawKeySweep(q->key, &draw, sweep, 0, 0);
         }
@@ -86,9 +89,9 @@ void Geometry_ModelKeyRegisterIndexedResource(uint32_t key, int32_t resource_key
 
 /**
  * Queues a model by object index: finds the model resource of the index and variant, registers its key and queues the
- * draw.
+ * draw in the given texture variation.
  */
-void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 textures, s32 pass, s32 direct) {
+void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 textures, s32 variation, s32 direct) {
     s32 *modelVariantTable;
     s32 modelResourceSize;
     s32 **objectIndexResource;
@@ -112,7 +115,7 @@ void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 tex
     Geometry_ModelKeyRegisterIndexedVariant((uint32_t)modelResourceKey, modelIndex, variantIndex);
     resource = Cache_RequestResource(0, modelResourceKey, modelResourceKey, modelResourceSize, 0, 0, &Geometry_ExpandModelWithSentinel, &s_simpModelText, direct);
     if (resource != 0) {
-        Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, 0, lights, NULL);
+        Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, 0, lights, NULL, variation);
         Cache_UnlockResource(0, resource);
     }
 }
@@ -121,11 +124,11 @@ void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 tex
  * Draws every part of a model resource as a black translucent decal of the given alpha.
  */
 void Geometry_DrawResourceModel(s32 alpha, void **resource, void *matrix,
-                     s32 segment, void *unusedLighting, const void *textureAddress, s32 unusedMode) {
+                     s32 segment, void *unusedLighting, const void *textureAddress, s32 variation) {
     static const uint8_t black[4] = {0, 0, 0, 255};
     uint8_t prim[4];
     const uint32_t key = Geometry_ModelBlockKey(*resource);
-    GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .owner = 0};
+    GeometryDraw draw = {.matrix = matrix, .bones = segment != 0, .variation = variation, .owner = 0};
     Cache_MarkResourceInUse(0, resource);
     for (int i = 0; i < 4; ++i)
         prim[i] = black[i];

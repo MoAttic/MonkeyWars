@@ -439,8 +439,6 @@ extern char g_SelectPromptTextGroupFiveCase4Text[];
 
 extern f32 k_screenMessageValueIncreaseMarker;
 
-extern char g_controllerQueryStatus[];
-
 extern s32 g_controllerPakProbeActive;
 
 extern float g_attachmentParticleLifetimeScale;
@@ -1767,8 +1765,6 @@ extern ScalarFloatView g_controllerEffectRandomRangeScale;
 #include "COMMON/LEGACY_COLLISION_ACTOR.H"
 
 extern signed char g_geometryMaterialLightDirection[3];
-
-extern unsigned char g_controllerPakStatusBytes[];
 
 extern u8 g_imageLowBoostNibbleRemap[];
 

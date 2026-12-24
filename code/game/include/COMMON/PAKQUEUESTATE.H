@@ -59,6 +59,7 @@ extern void Control_PollControllerPaks(void);
 extern int Control_IsButtonAPressed(struct ControllerProfile *controllerProfile);
 extern void Control_ResetControllerPak(struct ControllerProfile *pakProfile);
 
+extern int Control_IsControllerConnected(int controllerPort);
 extern int Control_IsControllerPakPresent(int controllerPort);
 
 

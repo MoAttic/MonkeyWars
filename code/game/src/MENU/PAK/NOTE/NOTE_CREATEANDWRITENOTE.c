@@ -11,6 +11,7 @@
 #include "COMMON/RECORDRECAT1C.H"
 #include "MENU/PAK/NOTE_REFRESHNOTES.H"
 #include "COMMON/ENTRYRECAT0V3.H"
+#include "COMMON/CONTROLLER_STATUS.H"
 #include "input/in_pfs.h"
 
 /* Refreshes the cached directory of the Controller Pak on channel ch: when the directory buffer
@@ -90,7 +91,7 @@ s32 Note_RefreshNotes(s32 ch) {
 s32 Note_UpdateStatus(s32 ch) {
     s32 tries;
     s32 result;
-    if(g_controllerQueryStatus[ch * 4 + 3] != 0) {
+    if(g_controllerQueryStatus[ch].errno_ != 0) {
         g_controllerPakChannelStatuses[ch]=-2;
         return 0;
     }
@@ -133,7 +134,7 @@ void Note_ProbeAllChannels(void) {
     g_controllerPakFrontendState = 2;
     for (channel = 0; channel < 4; channel++) {
         record = &g_controllerPakChannelRecords[channel];
-        if (g_controllerQueryStatus[channel * 4 + 3] != 0) {
+        if (g_controllerQueryStatus[channel].errno_ != 0) {
             present = 0;
             record->present = 0;
         } else {

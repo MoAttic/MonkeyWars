@@ -1,6 +1,7 @@
 #include "COMMON/RECORDRECAT1C.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ENTRYRECAT0V3.H"
+#include "COMMON/CONTROLLER_STATUS.H"
 #include "input/in_pfs.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/CACHE_ALLOCATERESOURCE.H"
@@ -62,7 +63,7 @@ void Note_ProbeStatus(s32 kind)
     g_controllerPakFrontendState = 2;
 
     cur = &g_controllerPakChannelRecords[kind];
-    if (g_controllerQueryStatus[kind * 4 + 3] != 0) {
+    if (g_controllerQueryStatus[kind].errno_ != 0) {
         cur->present = 0;
         ready = 0;
     } else {

@@ -7,6 +7,7 @@
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/CONTREADFORMAT.H"
 #include "COMMON/INTEGERSTATE530.H"
+#include "COMMON/CONTROLLER_STATUS.H"
 
 Shared_World g_world;
 char g_systemBootMarker;
@@ -48,7 +49,7 @@ struct ControllerProfile g_controllerProfiles[4];
 ContPad g_controllerPadData[4];
 u8 g_controllerPakEnabledBytes[4];
 s8 g_controllerPakFrontendState;
-char g_controllerQueryStatus[16];
+IN_ContStatus g_controllerQueryStatus[IN_PLAYERS];
 atomic_bool g_controllerReadLock;
 OSMesgQueue g_controllerSiMessageQueue;
 OSMesg g_controllerSiMessageBuffer[2];

@@ -63,7 +63,6 @@ struct RumbleEffectNode g_controllerRumbleNodes[8];
 struct ControllerProfile g_botControllerProfile;
 s32 g_controllerPakProbePending[4];
 short g_firstConnectedControllerPort;
-u8 g_controllerPakStatusBytes[4];
 int g_controllerPakState[4];
 s32 g_controllerPakReinitializePending[6];
 Snapshot g_controllerActorSnapshot;

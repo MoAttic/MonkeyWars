@@ -4,6 +4,7 @@
 #include "COMMON/WORLD.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/PAKQUEUESTATE.H"
+#include "COMMON/CONTROLLER_STATUS.H"
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/ACTORRECAT5E0.H"
@@ -232,17 +233,17 @@ s32 Control_PeekPakChange(s32 controllerPort) {
 }
 
 int Control_IsControllerConnected(int controllerPort) {
-    return ((g_controllerQueryStatus[controllerPort * 4 + 3] >> 3) ^ 1) & 1;
+    return !(g_controllerQueryStatus[controllerPort].errno_ & IN_CONT_NO_CONTROLLER);
 }
 
 int Control_IsControllerPakPresent(int controllerPort) {
-    return g_controllerPakStatusBytes[controllerPort * 4] & 1;
+    return g_controllerQueryStatus[controllerPort].status & IN_CONT_CARD_ON;
 }
 
 s32 Control_AnyControllerConnected(void) {
     s32 i = 0;
     while (1) {
-        if (!(((g_controllerQueryStatus[i * 4 + 3] >> 3) ^ 1) & 1)) {
+        if (!Control_IsControllerConnected(i)) {
             i += 1;
             if (i >= 4) {
                 return 0;
@@ -260,7 +261,7 @@ s32 Control_CountConnectedControllers(void) {
     count = 0;
     i = 0;
     do {
-        if (((g_controllerQueryStatus[i * 4 + 3] >> 3) ^ 1) & 1) {
+        if (Control_IsControllerConnected(i)) {
             count += 1;
         }
         i += 1;
@@ -275,7 +276,7 @@ s32 Control_FindConnectedControllerPort(s32 connectedOrdinal) {
     connectedCount = 0;
     controllerPort = 0;
 loop_1:
-    if (((g_controllerQueryStatus[controllerPort * 4 + 3] >> 3) ^ 1) & 1) {
+    if (Control_IsControllerConnected(controllerPort)) {
         connectedCount += 1;
     }
     if ((connectedCount - 1) != connectedOrdinal) {

@@ -10,7 +10,7 @@
 #include "COMMON/THREAD_IDENTIFIER_VIEW.H"
 #include "TYPES.H"
 #include "COMMON/CONTROLLER_READ_IMPORTS.H"
-#include "input/in_pad.h"
+#include "COMMON/CONTROLLER_STATUS.H"
 #include "motech/engine.h"
 #include "sys/sys_thread.h"
 /* Reads the four controllers once per frame and folds them into the combined input record g_combinedControllerProfile.
@@ -29,7 +29,7 @@ extern ContPad g_controllerPadData[4];
 static void Control_FollowPortPresence(void) {
     s32 i;
 
-    IN_PadStatusAll((IN_ContStatus *)g_controllerQueryStatus);
+    IN_PadStatusAll(g_controllerQueryStatus);
     for (i = 0; i < 4; i++) {
         s32 mode = g_controllerProfiles[i].mode;
 
@@ -92,7 +92,7 @@ void Control_ReadControllerStates(void) {
         g_combinedControllerProfile.previousStickY = (s32)(g_combinedControllerProfile.previousStickY * scale);
         break;
     case 1:
-        IN_PadStatusAll((IN_ContStatus *)g_controllerQueryStatus);
+        IN_PadStatusAll(g_controllerQueryStatus);
         for (i = 0; i < 4; i++) {
             Control_RefreshControllerConnection(&g_controllerProfiles[i]);
         }
@@ -100,7 +100,7 @@ void Control_ReadControllerStates(void) {
     case 2:
         break;
     case 3:
-        IN_PadStatusAll((IN_ContStatus *)g_controllerQueryStatus);
+        IN_PadStatusAll(g_controllerQueryStatus);
         break;
     }
 }
@@ -190,7 +190,7 @@ void Control_RefreshControllerConnection(ControllerProfile *profile) {
     s32 i;
 
     type = profile->port;
-    bit = ((g_controllerQueryStatus[type * 4 + 3] >> 3) ^ 1) & 1;
+    bit = Control_IsControllerConnected(type);
     if (bit != 0 && profile->connected == 0) {
         i = 0;
         profile->port = type;
@@ -216,7 +216,7 @@ void Control_RefreshControllerConnection(ControllerProfile *profile) {
             profile->buttonHistory[i].held = 0;
             i += 1;
         } while (i < 32);
-        bit2 = ((g_controllerQueryStatus[type * 4 + 3] >> 3) ^ 1) & 1;
+        bit2 = Control_IsControllerConnected(type);
         profile->pakAmount = 0;
         profile->pakTimer = 0;
         profile->connected = bit2;

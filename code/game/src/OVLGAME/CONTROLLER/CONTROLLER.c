@@ -15,7 +15,7 @@
 #include "TYPES.H"
 #include "COMMON/PAKQUEUESTATE.H"
 #include "COMMON/THREAD_IDENTIFIER_VIEW.H"
-#include "input/in_pad.h"
+#include "COMMON/CONTROLLER_STATUS.H"
 
 /* Resets the controller and profile state for a new session: reinitialises the input buffers and stream through Rumble_InitPoolNodes_Controller, IN_PadStatusAll and IN_PadPresence, frees the controller read lock, then for slots 3 down to 0 clears the slot's three state words, refreshes its pad through Control_DisableControllerPakDe and counts the profiles Ovlgame_ResetControllerProfile accepts in g_connectedControllerProfileCount, remembering the lowest accepted slot in g_firstConnectedControllerPort; finally checks the profile just below slot 0 with mode 4, marks the session reset and returns the remembered slot. */
 
@@ -36,7 +36,7 @@ s16 Ovlgame_InitializeControllerSession(void) {
 
     Rumble_InitPoolNodes(&g_controllerRumblePool, g_controllerRumbleNodes, 8);
     g_controllerPakFrontendState = 2;
-    IN_PadStatusAll((IN_ContStatus *)g_controllerQueryStatus);
+    IN_PadStatusAll(g_controllerQueryStatus);
     g_controllerPresenceBits[0] = IN_PadPresence();
     g_controllerAudioThreadId = -1;
     atomic_store(&g_controllerReadLock, false);
@@ -83,7 +83,7 @@ s32 Ovlgame_ResetControllerProfile(ControllerProfile *profile, s32 port) {
         profile->buttonHistory[i].repeat = 48;
         profile->buttonHistory[i].held = 0;
     }
-    connected = port < 4 && ((g_controllerQueryStatus[port * 4 + 3] >> 3) ^ 1) & 1;
+    connected = port < IN_PLAYERS && Control_IsControllerConnected(port);
     profile->pakAmount = 0;
     profile->pakTimer = 0;
     profile->connected = connected;

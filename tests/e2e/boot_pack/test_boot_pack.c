@@ -24,6 +24,7 @@
 #include "renderer/r_plugin.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
+#include "sys/sys_public.h"
 #include "ui/ui_screen.h"
 
 enum { SKIPPED = 77, TICKS = 10, LEVELS = 37, ROOT_SECTIONS = 24 };
@@ -124,7 +125,10 @@ int main(int argc, char **argv)
         motech_vfs_destroy(vfs);
         return fail("Scene_LevelsBind failed");
     }
-    MoTechEngineConfig engine_config = {.config_dir = config, .fs = fs};
+    const MoTechEngineConfig engine_config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
+                                              .tick_rate = SYS_ENGINE_TICK_RATE,
+                                              .config_dir = config,
+                                              .fs = fs};
     MoTechEngine *engine = motech_engine_create(&engine_config);
     if (engine == nullptr) {
         motech_vfs_destroy(vfs);

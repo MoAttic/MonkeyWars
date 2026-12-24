@@ -12,6 +12,7 @@
 #include "in_plugin.h"
 #include "in_sdl.h"
 #include "sys/sys_engine.h"
+#include "sys/sys_public.h"
 
 enum { FILES_MAX = 8, PATH_MAX_BYTES = 128 };
 
@@ -154,7 +155,9 @@ MoTechEngine *InTest_Engine(void)
     if (engine)
         return engine;
     memory_fs = (MoTechFs){.kind = mem_kind, .read = mem_read, .write = mem_write, .mkdir = mem_mkdir, .list = mem_list, .remove_all = mem_remove};
-    const MoTechEngineConfig config = {.fs = &memory_fs};
+    const MoTechEngineConfig config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
+                                       .tick_rate = SYS_ENGINE_TICK_RATE,
+                                       .fs = &memory_fs};
     engine = motech_engine_create(&config);
     return engine;
 }

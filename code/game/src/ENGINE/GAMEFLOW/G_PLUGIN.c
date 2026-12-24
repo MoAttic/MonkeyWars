@@ -51,6 +51,7 @@ typedef struct GameModule {
 static GameModule s_module;
 
 static const MoTechGameModApi s_api = {
+    .table = MOTECH_TABLE_HEADER(MoTechGameModApi),
     .self = &s_module,
     .init = G_Init,
     .shutdown = G_Shutdown,
@@ -86,8 +87,9 @@ static double hostClock(void *user) {
 
 MoTechPluginInfo G_Plugin(void) {
     return (MoTechPluginInfo){
+        .table = MOTECH_TABLE_HEADER(MoTechPluginInfo),
         .kind = MOTECH_PLUGIN_GAMEMOD,
-        .abi_version = MOTECH_ABI_VERSION,
+        .api_size = sizeof s_api,
         .name = "monkeywars",
         .api = &s_api,
     };

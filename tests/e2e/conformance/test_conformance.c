@@ -15,6 +15,7 @@
 #include "motech/conformance.h"
 #include "motech/engine.h"
 #include "motech/fs.h"
+#include "motech/net.h"
 #include "packaging/native/inst_zip.h"
 #include "motech/pack.h"
 #include "qcommon/com_rng.h"
@@ -22,8 +23,10 @@
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "renderer/r_host.h"
 #include "renderer/r_plugin.h"
+#include "shimmy/netudp.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
+#include "sys/sys_public.h"
 #include "ui/ui_screen.h"
 
 /**
@@ -51,6 +54,56 @@ static int register_plugin(MoTechEngine *engine, const MoTechPluginInfo *info, c
         (void)fprintf(stderr, "conformance: the %s plugin was refused with status %d\n", name, status);
     }
     return status;
+}
+
+/**
+ * Checks one netplay cvar: its default, one value it takes and one it refuses. The default is put back.
+ * @param cvars Registry that holds the cvar.
+ * @param name Cvar name.
+ * @param def Expected default.
+ * @param good Value the cvar takes.
+ * @param bad Value the cvar refuses.
+ * @return True when all three hold.
+ */
+static bool net_cvar_holds(MoTechCvarRegistry *cvars, const char *name, const char *def, const char *good, const char *bad)
+{
+    const char *text = Sys_CvarText(cvars, name);
+    const bool holds = text != nullptr && strcmp(text, def) == 0 && motech_cvar_set(cvars, name, good) == MOTECH_OK &&
+                       motech_cvar_set(cvars, name, bad) == MOTECH_ERR_INVALID &&
+                       strcmp(Sys_CvarText(cvars, name), good) == 0 && motech_cvar_set(cvars, name, def) == MOTECH_OK;
+    if (!holds) {
+        (void)fprintf(stderr, "conformance: the cvar %s does not hold its contract\n", name);
+    }
+    return holds;
+}
+
+/**
+ * Checks the netplay settings and that the linked UDP backend hands out a whole table of this ABI.
+ * @param cvars Registry of the engine.
+ * @return True when the settings and the backend hold.
+ */
+static bool netplay_is_ready(MoTechCvarRegistry *cvars)
+{
+    bool ready = net_cvar_holds(cvars, SYS_CVAR_NET_PORT, "27960", "65535", "0");
+    ready = net_cvar_holds(cvars, SYS_CVAR_NET_SCOPE, "lan", "direct", "internet") && ready;
+    ready = net_cvar_holds(cvars, SYS_CVAR_NET_NAME, "Player", "Thirty one bytes is the longest", "Thirty two bytes is one too long") && ready;
+    ready = net_cvar_holds(cvars, SYS_CVAR_NET_NAME, "Player", "Mo", "a\"b") && ready;
+    ready = net_cvar_holds(cvars, SYS_CVAR_NET_MAX_PEERS, "7", "1", "8") && ready;
+    ShimmyNetUdp *transport = nullptr;
+    MoTechNetApi api = {0};
+    int status = shimmy_netudp_create(&transport);
+    if (status == MOTECH_OK) {
+        status = shimmy_netudp_api(transport, &api);
+    }
+    if (status == MOTECH_OK) {
+        status = motech_table_check(&api.table, sizeof api);
+    }
+    shimmy_netudp_destroy(transport);
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "conformance: the UDP backend was refused with status %d\n", status);
+        return false;
+    }
+    return ready;
 }
 
 /**
@@ -435,7 +488,10 @@ int main(int argc, char **argv)
         motech_vfs_destroy(vfs);
         return 1;
     }
-    MoTechEngineConfig engine_config = {.config_dir = config, .fs = fs};
+    const MoTechEngineConfig engine_config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
+                                              .tick_rate = SYS_ENGINE_TICK_RATE,
+                                              .config_dir = config,
+                                              .fs = fs};
     MoTechEngine *engine = motech_engine_create(&engine_config);
     if (engine == nullptr) {
         (void)fprintf(stderr, "conformance: motech_engine_create failed\n");
@@ -526,6 +582,9 @@ int main(int argc, char **argv)
         }
         /* Always runs, so a failure in another area never hides the state of the random contract. */
         if (!reseed_reaches_game(engine)) {
+            result = 1;
+        }
+        if (!netplay_is_ready(motech_engine_cvars(engine))) {
             result = 1;
         }
         motech_engine_shutdown(engine);

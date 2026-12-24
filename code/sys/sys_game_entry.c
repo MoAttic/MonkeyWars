@@ -1556,7 +1556,9 @@ static int run_engine(const SysOptions *options, const char *base) {
     char error[512];
     int result = EXIT_RUNTIME;
     bool window = false, commands = false, booted = false;
-    const MoTechEngineConfig config = {.fixed_hz = SYS_ENGINE_TICK_HZ, .fs = motech_fs_posix()};
+    const MoTechEngineConfig config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
+                                       .tick_rate = SYS_ENGINE_TICK_RATE,
+                                       .fs = motech_fs_posix()};
     engine = motech_engine_create(&config);
     if (!engine) {
         fprintf(stderr, "engine: cannot create the MoTech engine\n");
@@ -1725,7 +1727,9 @@ int Sys_Main(int argc, char **argv) {
     install_crash_reporter(options.user_dir, Sys_CrashDetectHeadless());
 #endif
     if (options.item_count > 0) {
-        const MoTechEngineConfig check_cfg = {.fixed_hz = SYS_ENGINE_TICK_HZ, .fs = motech_fs_posix()};
+        const MoTechEngineConfig check_cfg = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
+                                              .tick_rate = SYS_ENGINE_TICK_RATE,
+                                              .fs = motech_fs_posix()};
         MoTechEngine *check_engine = motech_engine_create(&check_cfg);
         if (!check_engine) {
             Sys_CrashUninstall();

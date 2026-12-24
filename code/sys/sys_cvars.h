@@ -64,6 +64,20 @@ extern "C" {
 #define SYS_CVAR_NO_DIALOG "com_noDialog"
 /** 1 prints one performance line a second on stderr: pictures, frame times, passes a picture and process memory. */
 #define SYS_CVAR_PERF_LOG "com_perfLog"
+/** UDP port a host listens on and a join uses when the address names none. The passphrase of a match has no cvar: it
+ * stays in memory and never reaches config.cfg. */
+#define SYS_CVAR_NET_PORT "net_port"
+/** Who may reach a hosted match: lan for local addresses alone, direct for any address. */
+#define SYS_CVAR_NET_SCOPE "net_scope"
+/** Name the other players of a match see. */
+#define SYS_CVAR_NET_NAME "net_name"
+/** Most peers that may join a hosted match. The host itself is not counted. */
+#define SYS_CVAR_NET_MAX_PEERS "sv_maxPeers"
+
+/** Longest player name in bytes, without the end of the text. */
+#define SYS_NET_NAME_MAX 31
+/** The highest peer limit a host accepts: eight players, one of them on the host. */
+#define SYS_NET_PEERS_MAX 7
 
 /** The highest monitor index the display cvar accepts. */
 #define SYS_DISPLAY_MAX 15

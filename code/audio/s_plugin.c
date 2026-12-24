@@ -124,8 +124,9 @@ static const MoTechAudioApi audio_api = {&state, api_play_pcm, api_stop_voice, a
  */
 MoTechPluginInfo S_Plugin(void)
 {
-    return (MoTechPluginInfo){.kind = MOTECH_PLUGIN_AUDIO,
-                              .abi_version = MOTECH_ABI_VERSION,
+    return (MoTechPluginInfo){.table = MOTECH_TABLE_HEADER(MoTechPluginInfo),
+                              .kind = MOTECH_PLUGIN_AUDIO,
+                              .api_size = sizeof audio_api,
                               .name = "monkeywars.audio",
                               .api = &audio_api};
 }

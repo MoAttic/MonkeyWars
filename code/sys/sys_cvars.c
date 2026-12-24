@@ -8,7 +8,11 @@
 #include <string.h>
 #include <strings.h>
 
+#include "motech/session.h"
 #include "motech/status.h"
+
+static_assert(SYS_NET_NAME_MAX < MOTECH_SESSION_NAME_BYTES, "a session carries every accepted player name");
+static_assert(SYS_NET_PEERS_MAX <= MOTECH_SESSION_PEERS_MAX, "a session holds every accepted peer limit");
 
 /** How a cvar value is checked before it is stored. */
 typedef enum SysCvarKind {
@@ -21,7 +25,8 @@ typedef enum SysCvarKind {
     SYS_KIND_LANGUAGE,
     SYS_KIND_BASE_VERSION,
     SYS_KIND_MOD_NAME,
-    SYS_KIND_FPS_CAP
+    SYS_KIND_FPS_CAP,
+    SYS_KIND_PLAYER_NAME
 } SysCvarKind;
 
 /** One row of the cvar table: the name, the default and the check its value passes. */
@@ -38,6 +43,7 @@ typedef struct SysCvarRow {
 static const char *const renderer_choices[] = {"auto", "opengl", "vulkan", "software", nullptr};
 static const char *const channel_choices[] = {"auto", "mono", "stereo", "5.1", "7.1", nullptr};
 static const char *const spatial_choices[] = {"off", "hrtf", "surround", nullptr};
+static const char *const scope_choices[] = {"lan", "direct", nullptr};
 
 #define ARCHIVE MOTECH_CVAR_ARCHIVE
 #define TOGGLE(name, def) {name, def, ARCHIVE, SYS_KIND_TOGGLE, 0, 1, nullptr}
@@ -121,6 +127,10 @@ static const SysCvarRow table[] = {
     {"in_pak2", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     {"in_pak3", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     {"in_pak4", "", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    RANGE(SYS_CVAR_NET_PORT, "27960", 1, 65535),
+    CHOICE(SYS_CVAR_NET_SCOPE, "lan", scope_choices),
+    {SYS_CVAR_NET_NAME, "Player", ARCHIVE, SYS_KIND_PLAYER_NAME, 0, 0, nullptr},
+    RANGE(SYS_CVAR_NET_MAX_PEERS, "7", 1, SYS_NET_PEERS_MAX),
 };
 
 /**
@@ -160,6 +170,21 @@ static bool hardware_name(const char *text) {
     size_t length = 0;
     for (; text[length]; ++length)
         if ((unsigned char)text[length] < ' ' || text[length] == 127 || length >= 127)
+            return false;
+    return length > 0;
+}
+
+/**
+ * Tests a player name: one to SYS_NET_NAME_MAX bytes of printable text without a double quote, which would end the
+ * value on its config.cfg line.
+ *
+ * @param text Value text.
+ * @return True when the text is a player name.
+ */
+static bool player_name(const char *text) {
+    size_t length = 0;
+    for (; text[length]; ++length)
+        if ((unsigned char)text[length] < ' ' || text[length] == 127 || text[length] == '"' || length >= SYS_NET_NAME_MAX)
             return false;
     return length > 0;
 }
@@ -280,6 +305,8 @@ static bool validate(void *user, const char *value) {
         unsigned hz;
         return Sys_FpsCapParse(value, &hz);
     }
+    case SYS_KIND_PLAYER_NAME:
+        return player_name(value);
     }
     return false;
 }

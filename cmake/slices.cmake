@@ -17,6 +17,11 @@ set(RAGE_MOTECH_CORE_LIBS
     motech_prompt
     motech_interp
     motech_viewport
+    motech_net
+    motech_participant
+    motech_sim
+    motech_rollback
+    motech_session
 )
 
 function(rage_configure_slice_target target_name)
@@ -76,7 +81,7 @@ function(rage_define_slices sdl_target)
     rage_slice_library(rw_sys
         GLOB code/sys/*.c code/qcommon/*.c code/debug/*.c
         EXCLUDE "code/sys/sys_(video|gpu|world_seal|input|audio)[^/]*$" "code/sys/sys_game_entry\\.c$" "${qcommon_assets}"
-        LINK ${sdl_target} shimmy Threads::Threads)
+        LINK ${sdl_target} shimmy shimmy_netudp Threads::Threads)
     rage_slice_library(rw_assets
         GLOB code/assets/*.c code/qcommon/pack_mods*.c code/qcommon/com_fs*.c code/qcommon/com_file.c
             code/qcommon/com_json*.c

@@ -269,7 +269,11 @@ static const MoTechInputApi input_api = {.self = nullptr, .poll = poll};
  */
 MoTechPluginInfo IN_Plugin(void)
 {
-    const MoTechPluginInfo info = {MOTECH_PLUGIN_INPUT, MOTECH_ABI_VERSION, "monkeywars-input", &input_api};
+    const MoTechPluginInfo info = {.table = MOTECH_TABLE_HEADER(MoTechPluginInfo),
+                                   .kind = MOTECH_PLUGIN_INPUT,
+                                   .api_size = sizeof input_api,
+                                   .name = "monkeywars-input",
+                                   .api = &input_api};
     if (map)
         return info;
     MoTechEngine *engine = Sys_Engine();

@@ -620,8 +620,9 @@ MoTechPluginInfo Pack_Plugin(MoTechVfs *vfs)
         motech_vfs_pack_api(vfs, &pack_api);
     }
     return (MoTechPluginInfo){
+        .table = MOTECH_TABLE_HEADER(MoTechPluginInfo),
         .kind = MOTECH_PLUGIN_PACK,
-        .abi_version = MOTECH_ABI_VERSION,
+        .api_size = sizeof pack_api,
         .name = "monkeywars-pack",
         .api = vfs ? &pack_api : nullptr,
     };

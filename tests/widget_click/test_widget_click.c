@@ -18,6 +18,7 @@
 #include "../../code/game/include/PORT/MENU_SEAM.H"
 #include "../../code/sys/sys_cvars.h"
 #include "../../code/sys/sys_engine.h"
+#include "../../code/sys/sys_public.h"
 #include "../../code/ui/mwui_theme.h"
 #include "../../code/ui/screens/results_screens.h"
 #include "../../code/ui/ui_screen.h"
@@ -358,7 +359,9 @@ static int sweep_window(int owner, int layer, const UI_SceneRow *rows, int count
  */
 int main(void)
 {
-    const MoTechEngineConfig cfg = {.fixed_hz = 60.0, .fs = motech_fs_posix()};
+    const MoTechEngineConfig cfg = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
+                                    .tick_rate = SYS_ENGINE_TICK_RATE,
+                                    .fs = motech_fs_posix()};
     MoTechEngine *engine = motech_engine_create(&cfg);
     Test_Check(engine != nullptr, "engine created");
     Sys_EngineBind(engine);

@@ -1037,8 +1037,9 @@ const MoTechRendererApi *R_RendererApi(void) {
  */
 MoTechPluginInfo R_Plugin(void) {
     return (MoTechPluginInfo){
+        .table = MOTECH_TABLE_HEADER(MoTechPluginInfo),
         .kind = MOTECH_PLUGIN_RENDERER,
-        .abi_version = MOTECH_ABI_VERSION,
+        .api_size = sizeof(MoTechRendererApi),
         .name = R_PLUGIN_NAME,
         .api = R_RendererApi(),
     };

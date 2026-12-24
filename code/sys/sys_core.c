@@ -110,8 +110,13 @@ bool Sys_Init(const Sys_Config *config) {
     }
     sys_headless = config->headless;
     SDL_SetAssertionHandler(assertion_handler, NULL);
-    if (config->offscreen && !config->headless && !SDL_GetHint(SDL_HINT_VIDEO_DRIVER))
-        (void)SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
+    if (config->offscreen && !config->headless) {
+        if (!SDL_GetHint(SDL_HINT_VIDEO_DRIVER))
+            (void)SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
+        /* The mixer and the music run as in a window, on a device that makes no sound and that every host has. */
+        if (!SDL_GetHint(SDL_HINT_AUDIO_DRIVER))
+            (void)SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
+    }
     SDL_InitFlags flags = config->headless ? 0 : SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD;
     (void)snprintf(message, sizeof(message), "Sys_Init: SDL_Init begin headless=%s flags=0x%x",
                    config->headless ? "true" : "false", (unsigned)flags);

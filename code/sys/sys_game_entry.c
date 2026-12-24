@@ -1715,13 +1715,10 @@ static int run_engine(const SysOptions *options, const char *base) {
         (void)IN_PakReload(0);
         boot_cpak_path[0] = '\0';
     }
-    if (!Sys_VideoDriverOffscreen()) {
-        const int audio_rc = S_Open(motech_engine_host(engine));
-        if (audio_rc == MOTECH_OK)
-            audio_open = true;
-        else
-            fprintf(stderr, "audio: open failed: %s\n", motech_status_name(audio_rc));
-    }
+    const int audio_rc = S_Open(motech_engine_host(engine));
+    audio_open = audio_rc == MOTECH_OK;
+    if (!audio_open)
+        fprintf(stderr, "audio: open failed: %s\n", motech_status_name(audio_rc));
     if (!live_start()) {
         fprintf(stderr, "live: the live apply seam did not start\n");
         goto done;

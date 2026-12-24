@@ -138,7 +138,7 @@ void G_MusicPlay(uint32_t track) {
         (void)S_MusicEnd();
         return;
     }
-    /* A run with no audio plugin (an offscreen run or a failed device open) has no mixer and answers MOTECH_ERR_CONTRACT. Any
+    /* A run whose audio device did not open has no mixer and answers MOTECH_ERR_CONTRACT, and the open named why. Any
      * other refusal is a broken install: a track missing from the cue table or the pack, or a song that does not parse. */
     const int status = S_MusicTrack(track, 1.0f, false);
     if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT) {

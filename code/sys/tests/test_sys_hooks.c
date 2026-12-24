@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The Sys video settings and the event hook, with no window and no device: the brightness range and its getter, the
  * texture filter a pass is sampled with, the render target scale filter, the three window modes as SDL is told them, and
- * Sys_SetEventHook seeing every event Sys_PollInput pumps, in order, until it is removed. */
+ * Sys_SetEventHook seeing every event Sys_PollInput pumps, in order, until it is removed. An offscreen start picks its
+ * audio driver too. */
 #include "sys/sys_local.h"
 #include "sys/sys_video_policy.h"
 #include <math.h>
@@ -154,7 +155,25 @@ static void test_scaled_target(void) {
           "an empty window, no scale or an overflow is refused");
 }
 
+/** An offscreen start plays on SDL's silent device, and on the driver the environment names when it names one. */
+static void test_offscreen_audio(void) {
+    const Sys_Config config = {
+        .application_id = "test-sys-hooks", .window_title = "hooks", .width = 64, .height = 48, .offscreen = true};
+    static const char *const wanted[] = {"disk", "dummy"};
+    for (size_t i = 0; i < SDL_arraysize(wanted); ++i) {
+        SDL_Environment *environment = SDL_GetEnvironment();
+        check(i == 0 ? SDL_SetEnvironmentVariable(environment, "SDL_AUDIODRIVER", wanted[i], true)
+                     : SDL_UnsetEnvironmentVariable(environment, "SDL_AUDIODRIVER"),
+              "the environment is set");
+        check(Sys_Init(&config), "an offscreen start");
+        const char *driver = SDL_GetCurrentAudioDriver();
+        check(driver && !strcmp(driver, wanted[i]), "an offscreen start has its audio driver");
+        Sys_Shutdown();
+    }
+}
+
 int main(void) {
+    test_offscreen_audio();
     test_exclusive_size();
     test_scaled_target();
     test_brightness();

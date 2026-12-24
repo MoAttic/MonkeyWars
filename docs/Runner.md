@@ -37,8 +37,8 @@ Other commands:
 - `--runner-steps "<words>"` replaces a scenario's script with steps written as words, to explore a screen or
   author a new script without a rebuild. The words are listed in `cl_runner_script.h`.
   `mark` keeps the game's screen size and `same` fails unless the size is the marked one again.
-- The run logs every change of the game's screen size. Scenario `pause-4p` uses `mark` and `same` to catch a video
-  mode that leaks past the tabbed options.
+- The run logs every change of the game's screen size. `pause-4p` uses `mark` and `same` to catch a
+  video mode that leaks past the options.
 - `--runner-speed 0` runs a scenario unpaced, as fast as the host runs it.
 - `weapon-fire-0-3` to `weapon-fire-20-21` give four players one weapon id each and fire both modes supplied, empty, one
   round short and locked. A weapon that breaks its rules fails the run by name. Run them with `ctest -L e2e_weapon_fire`.
@@ -56,6 +56,8 @@ match that reaches it prints it once. Unpinned, it counts from boot. Use it to c
 
 - The intro is skipped, every character, arena and cheat option is unlocked, and the presentation is unlocked with no
   cap and no vsync.
+- An offscreen run mixes its sound and music on SDL's silent `dummy` device, unless `SDL_AUDIODRIVER` names another. A
+  test fails when its log holds a refused menu frame, a refused music track or an audio device that did not open.
 - The script waits on what the game shows, the screen owner of `code/ui/screens.h` and whether a match runs, and
   never on a count of frames. A screen that does not come fails the run and names the step.
 - Matches start where the cartridge starts its own idle demo (`Tsmos_UpdateFrontend`), with no idle wait. The attract
@@ -66,19 +68,15 @@ match that reaches it prints it once. Unpinned, it counts from boot. Use it to c
 - Active combat pads run, turn, strafe, fire, jump and switch weapons, each pad on its own phase, and never pause.
 - Every picture that reaches the window is timed while the script measures. The report holds the minimum and maximum
   FPS first, then the 1 percent low, 5 percent low, median and mean FPS, the 95th and 99th percentile and longest frame
-  times, the peak resident memory and every screen the run showed. The run's last line and the summary table show the
-  minimum and maximum FPS side by side.
-- The report's `render` entry sums what the renderer drew over the measured window, from the diagnostics of each
-  picture shown: items, fills, texture rectangles, draws, passes and the draws it skipped. It is read through the
-  runner's render hooks (`cl_runner_render.h`).
-- `r_renderScale` applies to every 3D view the same way: at a scale other than native each view, alone or in a split
-  screen, is drawn into the world target at that scale, sealed there and filtered back over its own clip. A single
-  view at 2X draws, seals and filters four times the pixels of the native picture, and so does each view of a split
-  screen, which is why a scaled run costs the same per picture whatever the view count.
+  times, the peak resident memory and every screen the run showed.
+- The report's `render` entry sums the items, fills, texture rectangles, draws, passes and skipped draws of the
+  measured window, read through `cl_runner_render.h`.
+- `r_renderScale` draws every 3D view, alone or in a split screen, into the world target at that scale, seals it there
+  and filters it back over its own clip. A scaled run costs the same per picture whatever the view count.
 
 ## The default set
 
-The default set is short enough to run whole in a few minutes and leads with the trouble level HOPELESS.
+The default set leads with the trouble level HOPELESS.
 
 - `4bot-demo-hopeless`: the cartridge's own attract demo with four bots on HOPELESS, measured.
 - `1p-hopeless`: one fullscreen view on HOPELESS with the human pad in active combat and bots in the other seats,

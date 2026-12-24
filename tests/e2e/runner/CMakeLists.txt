@@ -154,6 +154,9 @@ if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
             ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED runner_work)
         list(APPEND runner_runs ${name})
     endforeach()
+    # A frame the menus refused to draw, a refused music track or a closed audio plugin fails the scenario that logged it.
+    set_tests_properties(${runner_runs} PROPERTIES
+        FAIL_REGULAR_EXPRESSION "the menus were refused|music refused|audio: open failed")
     # One target per slice: build only the runner variant, then run just that slice.
     foreach(slice menus gameplay aspect resolution weapon_fire)
         add_custom_target(e2e-${slice}

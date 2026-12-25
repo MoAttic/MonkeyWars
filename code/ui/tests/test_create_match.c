@@ -956,14 +956,16 @@ static void check_arrows_and_closing(const UI_Assets *assets) {
 }
 
 /**
- * Runs the checks of the four pages and the notice after them, or with the argument "cast" the pages that hold pack characters.
+ * Runs the checks of the four pages and the notice after them, with the argument "cast" the pages that hold pack characters,
+ * or with "loadout" the weapon select page.
  * @param argc The argument count.
  * @param argv The arguments.
  * @return 0 when every check passed.
  */
 int main(int argc, char **argv) {
     const bool cast = argc == 2 && strcmp(argv[1], "cast") == 0;
-    Test_Check(argc == 1 || cast, "the one argument this test takes is cast");
+    const bool loadout = argc == 2 && strcmp(argv[1], "loadout") == 0;
+    Test_Check(argc == 1 || cast || loadout, "the one argument this test takes is cast or loadout");
     ui_test_pack_load();
     Test_Check(InTest_Engine() != nullptr, "the test engine builds before the plugin that reads it");
     const MoTechPluginInfo info = IN_Plugin();
@@ -974,8 +976,13 @@ int main(int argc, char **argv) {
     UI_ScreensSelect();
     UI_ScreensMatch();
     UI_ScreensPause();
-    if (cast) {
-        check_cast(assets);
+    if (cast || loadout) {
+        if (cast) {
+            check_cast(assets);
+        } else {
+            check_loadouts(assets);
+            check_wires(assets);
+        }
         UI_ScreenReset();
         UI_SceneClearAll();
         UI_AssetsFree(assets);
@@ -986,8 +993,6 @@ int main(int argc, char **argv) {
     check_paired_bays();
     check_bay_crop();
     check_widescreen(assets);
-    check_loadouts(assets);
-    check_wires(assets);
     check_arenas(assets);
     check_options(assets);
     check_steel(assets);

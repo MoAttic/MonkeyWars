@@ -1,0 +1,882 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Which cue the game starts, where and how loud, for weapons, contacts, movement, characters and
+ * match events. The real game units and the real voice bookkeeping (DATA/NATIVE/audio.c) run. The
+ * audio backend below records every start and stop, and the calls that only present pictures or
+ * drive other actors are inert.
+ *
+ * The climb footstep table is indexed with the character slot and holds entries 1 to 14, so the
+ * footstep cases use only those. "probe-stride <slot>" runs one footstep for any slot, to look at
+ * the others under a sanitizer. */
+#include "COMMON/BOX_CONTACT.H"
+#include "COMMON/CHANNEL.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "COMMON/GAMEPLAY_SOUND_TABLE.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/PICKUP_DEFINITIONS.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/SHARED_PARTICLEINSTANCE.H"
+#include "COMMON/WORLD.H"
+#include "PORT/GAME_AUDIO.H"
+#include "RENDER/PLAYER_CONTROLLER_RESET_VIEWS.H"
+#include "audio/s_events.h"
+#include "test_check.h"
+
+#include <stdint.h>
+#include <string.h>
+
+extern f32 g_frameElapsedTime;
+extern s32 g_playerSpecialModelIds[3];
+extern f32 g_playerClimbStridePeriod;
+
+extern void Playerai_StartPrimaryAttachedSound(SharedPlayer *, s32);
+extern void Playerai_StartSecondaryAttachedSound(SharedPlayer *, s32);
+extern void Player_ReleaseObjectHandles(SharedPlayer *);
+extern int Weapon_CheckSinglePlayerFirePermission(SharedPlayer *);
+extern void Weaponai_TryEnterAmmoCostState(LevelActor *, struct Dest *);
+extern void Weaponai_TryEnterChargedAlternateMode(LevelActor *, struct Dest *);
+extern void Weaponai_UpdateHeldFire(LevelActor *, struct Dest *);
+extern void Weapon_UpdateTriggerReleaseState(struct LevelActor *, struct Dest *);
+extern void Particle_HandleTypedContact(Shared_Particle *);
+extern void Particle_HandleMaterialContact(Shared_Particle *);
+extern void Particle_HandleSelectedSurfaceContact(Shared_Particle *);
+extern void Events_PlayClipEvent(void *, void *, s32, CVector3, ContactEffectStyle);
+extern void Events_StopClipEvent(void *, void *, s32, CVector3, ContactEffectStyle);
+extern void Events_PlayTeamClip(void *, void *, s32, CVector3, ContactEffectStyle);
+extern void Events_PostGameplayMessage(void *, void *, s32, CVector3, ContactEffectStyle);
+extern void Player_AbsorbImpact(struct SharedPlayer *, LevelActor *);
+extern void Player_BeginJump(SharedPlayer *, struct LevelActor *);
+extern void Player_UpdateFloatingState(SharedPlayer *, LevelActor *);
+extern void Player_UpdateWadingState(SharedPlayer *, LevelActor *);
+extern void Player_UpdateSwimmingState(SharedPlayer *, struct LevelActor *);
+extern s32 Playerai_SelectCharacterSound(struct SharedPlayer *, s32);
+extern void Player_ApplyPlayerDamage(void *, void *, s32, s32, s32);
+extern void Scene_SetSelection(void *, int, int);
+extern void Pickup_ShowFeedback(struct SharedPlayer *, const PickupHeader *);
+
+/* ---- recording audio backend
+ * ------------------------------------------------------------------------------------- */
+
+enum { LOG_CAPACITY = 4096, VOICES = 4096, NO_CUE = 0 };
+
+typedef struct Entry {
+    uint32_t tick;
+    uint32_t cue;
+    uint32_t stop;
+    uint32_t spatial;
+    float position[3];
+    float gain;
+    float pitch;
+} Entry;
+
+static Entry s_log[LOG_CAPACITY];
+static int s_count;
+static uint32_t s_tick;
+static uint32_t s_cueOfVoice[VOICES];
+static bool s_playing[VOICES];
+static uint32_t s_voices;
+
+int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
+    Test_Check(s_count < LOG_CAPACITY && s_voices + 1 < VOICES, "the recording holds the run");
+    Entry *entry = &s_log[s_count++];
+    *entry = (Entry){.tick = s_tick,
+                     .cue = cue,
+                     .spatial = source->spatial,
+                     .gain = source->gain,
+                     .pitch = source->pitch};
+    if (source->spatial) {
+        memcpy(entry->position, source->position, sizeof entry->position);
+    }
+    ++s_voices;
+    s_cueOfVoice[s_voices] = cue;
+    s_playing[s_voices] = true;
+    *voice = s_voices;
+    return 0;
+}
+
+int S_EventStop(uint32_t voice) {
+    Test_Check(s_count < LOG_CAPACITY && voice < VOICES, "the recording holds the stop");
+    s_log[s_count++] = (Entry){.tick = s_tick, .cue = s_cueOfVoice[voice], .stop = 1};
+    s_playing[voice] = false;
+    return 0;
+}
+
+int S_EventState(uint32_t voice) {
+    return voice < VOICES && s_playing[voice];
+}
+
+/* ---- inert presentation and actor calls
+ * -------------------------------------------------------------------------- */
+
+static uint32_t s_weaponOwned;
+static s32 s_surfaceKind;
+static s32 s_slope;
+static s32 s_random;
+static uint32_t s_requestedState;
+static struct Shared_ParticleEvents s_events;
+
+void *GetPackSection(void *table, s32 index) {
+    return &s_events;
+}
+s32 Region_GetModelBlendByte58(s32 unused) {
+    return s_surfaceKind;
+}
+s32 Region_GetModelBlendByte59(s32 unused) {
+    return s_surfaceKind + 1;
+}
+s32 Region_TestPolygonSlopeFlag(s32 unused) {
+    return s_slope;
+}
+void Player_SetPlayerState(void *player, void *body, s32 state) {
+    s_requestedState = (uint32_t)state;
+}
+void Player_UpdateViewAngles(void *player, void *body, void *parameters) {}
+void Player_UpdateFlyingThrustAndBoost(void *player, void *body, void *parameters) {}
+void Player_UpdateGroundThrustAndBoost(void *player, void *body, void *parameters) {}
+void TeamSelect_EmptyWeaponWheelHook(void) {}
+void Gsky_ResetHeadBob(void *camera) {}
+void Gsky_PostTargetedScreenMessage(void) {}
+CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, GameplayCamera *pool,
+                                      u8 *text) {
+    return NULL;
+}
+s32 Player_HasAmmoForMode(void *player, s32 weapon) {
+    return 1;
+}
+s32 Player_GetProfileAchievementFlag(void *profile, s32 weapon) {
+    return (s32)((s_weaponOwned >> (uint32_t)weapon) & 1U);
+}
+s32 Player_GetPlayerIndex(void *menu, void *player) {
+    return 0;
+}
+s32 Weaponai_TryRequestFiringState(void *actor, void *state) {
+    return 0;
+}
+void Actor_RequestActorState(void *actor, void *state, s32 next) {
+    s_requestedState = (uint32_t)next;
+}
+void Playerai_BeginHeldAlternateFire(void *player) {}
+s32 Cinema_IsSequenceActive(void) {
+    return 0;
+}
+s32 Playerai_IsRoundEndState(void *actor) {
+    return 0;
+}
+int Graphu64_NextRandom(void) {
+    return s_random;
+}
+s32 Graphu64_NextEventRandom(void) {
+    return 0;
+}
+f32 Graphu64_RandomFloat(f32 range) {
+    return 0.0f;
+}
+void *InstHdr_GetEnabledItemValue(void *actor) {
+    return NULL;
+}
+s32 InstHdr_GetActorMotionState(void *actor) {
+    return 0;
+}
+void Control_SetProfileMode(void *controller, s32 mode) {}
+void Link_DispatchActorLinks(void *source, s32 kind, void *actor) {}
+void Playerai_ResetDamageTimers(void *player) {}
+void Particle_ReleaseOwnerListTwoEffects(void *system, void *owner) {}
+
+/* ---- one fresh world per case
+ * ------------------------------------------------------------------------------------ */
+
+typedef struct Rig {
+    SharedPlayer player;
+    SharedPlayer other;
+    GameplayCamera camera;
+    struct Shared_PlayerSettingsRecord record;
+    struct Dest attack;
+    union {
+        max_align_t align;
+        unsigned char bytes[1024];
+    } definition, effect, particle;
+} Rig;
+
+static Rig s_rig;
+static int s_fill;
+
+static const CVector3 ACTOR_AT = {128.0f, -64.0f, 32.5f};
+static const CVector3 CAMERA_AT = {-16.0f, 200.0f, 7.25f};
+
+/* Every byte of the rig holds the poison first, so a read of a field no case set shows up as a
+ * changed digest. */
+static SharedPlayer *fresh_player(void) {
+    G_SoundStopAll();
+    memset(&s_rig, s_fill, sizeof s_rig);
+    memset(&g_gameSettings.counters, 0, sizeof g_gameSettings.counters);
+    g_gameSettings.flags = 0;
+    g_gameSettings.local = 0;
+    g_gameSettings.controllerMode = 1;
+    g_gameSession.clockPaused = 0;
+    g_gameSession.menu[0].m_ActiveList.head = NULL;
+    g_world.frozen = 0;
+    g_world.selectionValues[0] = 0;
+    s_weaponOwned = UINT32_MAX;
+    s_surfaceKind = 0;
+    s_slope = 0;
+    s_random = 1;
+    s_requestedState = 0;
+
+    SharedPlayer *player = &s_rig.player;
+    memset(&s_rig.definition, 0, sizeof s_rig.definition);
+    memset(&s_rig.record, 0, sizeof s_rig.record);
+    s_rig.camera.position = CAMERA_AT;
+    player->record = (void *)&s_rig.record;
+    player->view = 0;
+    player->actor.definition = (void *)&s_rig.definition;
+    player->actor.position0 = ACTOR_AT;
+    player->actor.type = 1;
+    player->actor.motionState = 0;
+    player->actor.flags = 0;
+    player->actor.behavior.animation = (void *)player;
+    player->actor.currentTrack.blending = 0;
+    player->actionState = 0;
+    player->animationId = 0;
+    player->computerControlled = 0;
+    player->playerIndex = 0;
+    player->selectedWeapon = 0;
+    player->jumpCooldown = 0.0f;
+    player->health = 25600;
+    player->inputFlags = 0;
+    player->actionFlags = 0;
+    player->firstHandle = 0;
+    player->startupSoundNode = 0;
+    player->mount = 0;
+    player->shield = 0.0f;
+    player->fxFlags = 0;
+    player->parent = 0;
+    player->roundResetWordB = 0;
+    player->slot = 1;
+    player->specialState = 0;
+    player->crouch = 0.0f;
+    return player;
+}
+
+/* ---- digest
+ * ------------------------------------------------------------------------------------------------------
+ */
+
+static uint64_t hash_bytes(uint64_t hash, const void *data, size_t size) {
+    const unsigned char *bytes = data;
+    for (size_t i = 0; i < size; i++) {
+        hash = (hash ^ bytes[i]) * 1099511628211ULL;
+    }
+    return hash;
+}
+
+static const uint64_t DIGEST_SEED = 14695981039346656037ULL;
+/* Every recording of the run, folded in as it is cleared. */
+static uint64_t s_runDigest;
+
+static uint64_t log_digest(void) {
+    uint64_t hash = hash_bytes(DIGEST_SEED, &s_count, sizeof s_count);
+    return hash_bytes(hash, s_log, (size_t)s_count * sizeof s_log[0]);
+}
+
+static void clear_log(void) {
+    const uint64_t done = log_digest();
+    s_runDigest = hash_bytes(s_runDigest, &done, sizeof done);
+    s_count = 0;
+    s_tick = 0;
+}
+
+/* A run starts with no voice, no recording and its own poison. */
+static void fresh_run(int fill) {
+    G_SoundStopAll();
+    s_count = 0;
+    s_tick = 0;
+    s_voices = 0;
+    s_runDigest = DIGEST_SEED;
+    s_fill = fill;
+}
+
+/* ---- expectations
+ * ------------------------------------------------------------------------------------------------
+ */
+
+static void expect_none(const char *what) {
+    Test_Check(s_count == 0, what);
+}
+
+static void expect_flat(int index, uint32_t cue, const char *what) {
+    Test_Check(index < s_count && s_log[index].cue == cue && !s_log[index].stop &&
+                   !s_log[index].spatial && s_log[index].gain == 1.0f && s_log[index].pitch == 1.0f,
+               what);
+}
+
+static void expect_at(int index, uint32_t cue, CVector3 at, float gain, const char *what) {
+    Test_Check(index < s_count && s_log[index].cue == cue && !s_log[index].stop &&
+                   s_log[index].spatial && s_log[index].position[0] == at.x &&
+                   s_log[index].position[1] == at.y && s_log[index].position[2] == at.z &&
+                   s_log[index].gain == gain && s_log[index].pitch == 1.0f,
+               what);
+}
+
+static void expect_stop(int index, uint32_t cue, const char *what) {
+    Test_Check(index < s_count && s_log[index].stop && s_log[index].cue == cue, what);
+}
+
+/* ---- weapons
+ * -----------------------------------------------------------------------------------------------------
+ */
+
+static void dry_fire_of_every_weapon(void) {
+    for (s32 weapon = 0; weapon < 22; weapon++) {
+        SharedPlayer *player = fresh_player();
+        player->selectedWeapon = (s16)weapon;
+        clear_log();
+        Test_Check(Weapon_CheckSinglePlayerFirePermission(player) == 1, "an owned weapon may fire");
+        expect_none("an owned weapon makes no refusal sound");
+        s_weaponOwned = ~(1U << (uint32_t)weapon);
+        Test_Check(Weapon_CheckSinglePlayerFirePermission(player) == 0,
+                   "a locked weapon is refused");
+        Test_Check(s_count == 1, "a refusal makes one sound");
+        expect_flat(0, 3405, "a locked weapon clicks");
+        player->computerControlled = 1;
+        Test_Check(Weapon_CheckSinglePlayerFirePermission(player) == 1 && s_count == 1,
+                   "a bot never clicks");
+        player->computerControlled = 0;
+        player->jumpCooldown = 1.0f;
+        Test_Check(Weapon_CheckSinglePlayerFirePermission(player) == 0 && s_count == 1,
+                   "a cooling weapon is silent");
+    }
+}
+
+static void fire_and_charge(void) {
+    SharedPlayer *player = fresh_player();
+    player->inputFlags = 0x4000;
+    player->computerControlled = 1;
+    player->ammo[0] = 25;
+    clear_log();
+    Weaponai_TryEnterAmmoCostState(&player->actor, &s_rig.attack);
+    Test_Check(s_count == 1 && s_requestedState == 11, "a paid shot fires once");
+    expect_at(0, 1070, ACTOR_AT, 1.0f, "the shot sounds at the shooter");
+
+    player->ammo[0] = 24;
+    clear_log();
+    Weaponai_TryEnterAmmoCostState(&player->actor, &s_rig.attack);
+    expect_none("too little ammunition without a new press is silent");
+    player->actionFlags = 0x4000;
+    Weaponai_TryEnterAmmoCostState(&player->actor, &s_rig.attack);
+    Test_Check(s_count == 1, "one click per press");
+    expect_flat(0, 3405, "too little ammunition clicks");
+
+    for (int viewed = 0; viewed < 2; viewed++) {
+        player = fresh_player();
+        player->actionFlags = 0x4000;
+        player->computerControlled = 1;
+        player->ammo[1] = 50;
+        player->view = viewed ? (void *)&s_rig.camera : NULL;
+        s_rig.attack.fireMode = 1;
+        clear_log();
+        Weaponai_TryEnterChargedAlternateMode(&player->actor, &s_rig.attack);
+        Test_Check(s_count == 1, "a charged shot starts one cue");
+        expect_at(0, 2851, viewed ? CAMERA_AT : ACTOR_AT, 1.0f,
+                  "the charge sounds at the view, else at the body");
+    }
+
+    player = fresh_player();
+    player->selectedWeapon = 5;
+    s_rig.attack.busy = 1;
+    clear_log();
+    Weaponai_UpdateHeldFire(&player->actor, &s_rig.attack);
+    Test_Check(s_count == 1, "letting go of the held weapon makes one sound");
+    expect_at(0, 1120, ACTOR_AT, 1.0f, "the wind down sounds at the shooter");
+
+    player = fresh_player();
+    player->selectedWeapon = 8;
+    s_rig.attack.busy = 1;
+    Playerai_StartSecondaryAttachedSound(player, 2620);
+    clear_log();
+    Weapon_UpdateTriggerReleaseState((struct LevelActor *)&player->actor, &s_rig.attack);
+    Test_Check(s_count == 2, "a released weapon plays its tail and ends its loop");
+    expect_at(0, 2622, ACTOR_AT, 1.0f, "the release tail");
+    expect_stop(1, 2620, "the loop stops on release");
+}
+
+static void attached_cues_and_round_reset(void) {
+    SharedPlayer *player = fresh_player();
+    clear_log();
+    Playerai_StartPrimaryAttachedSound(player, 901);
+    Playerai_StartSecondaryAttachedSound(player, 902);
+    Playerai_StartPrimaryAttachedSound(player, 903);
+    Test_Check(s_count == 4, "a new primary cue ends the old one");
+    expect_at(0, 901, ACTOR_AT, 1.0f, "primary attached cue");
+    expect_at(1, 902, ACTOR_AT, 1.0f, "secondary attached cue");
+    expect_stop(2, 901, "the old primary stops");
+    expect_at(3, 903, ACTOR_AT, 1.0f, "the new primary cue");
+    Test_Check(!G_SoundPlaying(901) && G_SoundPlaying(902) && G_SoundPlaying(903),
+               "what plays after the swap");
+
+    g_world.frozen = 1;
+    Playerai_StartPrimaryAttachedSound(player, 904);
+    g_world.frozen = 0;
+    g_gameSession.clockPaused = 1;
+    Playerai_StartSecondaryAttachedSound(player, 905);
+    g_gameSession.clockPaused = 0;
+    Test_Check(s_count == 4, "a frozen world and a paused clock start nothing");
+
+    clear_log();
+    Player_ReleaseObjectHandles(player);
+    Test_Check(s_count == 2 && player->firstHandle == 0 && player->startupSoundNode == 0,
+               "a reset drops both voices");
+    expect_stop(0, 903, "primary released");
+    expect_stop(1, 902, "secondary released");
+    Player_ReleaseObjectHandles(player);
+    G_SoundStopAll();
+    Test_Check(s_count == 2, "a second reset has nothing left to stop");
+}
+
+/* ---- contacts and explosions
+ * ------------------------------------------------------------------------------------- */
+
+typedef void (*Contact)(Shared_Particle *);
+
+static Shared_Particle *fresh_particle(void) {
+    fresh_player();
+    Shared_Particle *particle = (Shared_Particle *)s_rig.particle.bytes;
+    struct EffectEntry *effect = (struct EffectEntry *)s_rig.effect.bytes;
+    memset(&s_rig.effect, 0, sizeof s_rig.effect);
+    memset(&s_events, 0, sizeof s_events);
+    for (int i = 0; i < 14; i++) {
+        s_events.particles[i] = 0xFFFF;
+        s_events.effects[i] = 0xFFFF;
+        s_events.sounds[i] = (u16)(1000 + i);
+    }
+    particle->desc = effect;
+    particle->flags = 0;
+    particle->mode1 = 0;
+    particle->mode2 = 0;
+    g_world.batchSlotPool.resource = (void *)&s_events;
+    g_currentActorInstance.typedHitPosition = ACTOR_AT;
+    g_currentActorInstance.spaceHitPosition = CAMERA_AT;
+    return particle;
+}
+
+static void surface_contacts(void) {
+    static const struct {
+        s32 contact;
+        uint32_t cue;
+    } typed[] = {{1, 1001}, {7, 1007}, {8, 1008}, {3, 1001}};
+    for (size_t i = 0; i < sizeof typed / sizeof typed[0]; i++) {
+        Shared_Particle *particle = fresh_particle();
+        g_currentActorInstance.contactAuxValue = typed[i].contact;
+        clear_log();
+        Particle_HandleTypedContact(particle);
+        Test_Check(s_count == 1, "a typed contact makes one sound");
+        expect_at(0, typed[i].cue, ACTOR_AT, 1.0f, "typed contact cue and place");
+    }
+    /* Surface kinds 0 to 13 of the level. Kind 10 takes the plain kind 0. */
+    for (s32 kind = 0; kind < 14; kind++) {
+        const uint32_t cue = kind == 10 ? 1000 : 1000 + (uint32_t)kind;
+        Shared_Particle *particle = fresh_particle();
+        s_surfaceKind = kind - 1; /* the stub of byte 59 adds one */
+        clear_log();
+        Particle_HandleMaterialContact(particle);
+        Test_Check(s_count == 1, "a material contact makes one sound");
+        expect_at(0, cue, CAMERA_AT, 1.0f, "material contact cue and place");
+        for (s32 slope = 0; slope < 2; slope++) {
+            particle = fresh_particle();
+            s_slope = slope;
+            s_surfaceKind = slope ? kind - 1 : kind;
+            clear_log();
+            Particle_HandleSelectedSurfaceContact(particle);
+            Test_Check(s_count == 1, "a surface contact makes one sound");
+            expect_at(0, cue, CAMERA_AT, 1.0f, "floor and slope read their own surface");
+        }
+    }
+    Shared_Particle *particle = fresh_particle();
+    s_events.sounds[2] = 0xFFFF;
+    s_surfaceKind = 1;
+    clear_log();
+    Particle_HandleMaterialContact(particle);
+    expect_none("a silent surface stays silent");
+}
+
+static ContactEffectStyle style(const void *data, size_t size) {
+    ContactEffectStyle bits;
+    memset(&bits, 0, sizeof bits);
+    memcpy(&bits, data, size);
+    return bits;
+}
+
+static void explosions_and_alerts(void) {
+    const struct {
+        s16 mode, cue;
+    } clip = {0, 2100};
+    const ContactEffectStyle clipBits = style(&clip, sizeof clip);
+    float gains[3];
+
+    for (int i = 0; i < 3; i++) {
+        SharedPlayer *player = fresh_player();
+        *(u8 *)&player->actor = 1;
+        *(s32 *)s_rig.definition.bytes = 1;
+        g_gameSettings.flags = i == 0 ? 0 : i == 1 ? 0x20 : 0x40;
+        clear_log();
+        Events_PlayClipEvent(NULL, &player->actor, 0, CAMERA_AT, clipBits);
+        Test_Check(s_count == 1 && s_log[0].cue == 2100 && s_log[0].spatial,
+                   "the explosion sounds once");
+        Test_Check(s_log[0].position[0] == CAMERA_AT.x && s_log[0].position[2] == CAMERA_AT.z,
+                   "where it happened");
+        gains[i] = s_log[0].gain;
+    }
+    Test_Check(gains[0] != gains[1] && gains[1] != gains[2] && gains[0] != gains[2],
+               "match options scale the blast");
+
+    fresh_player();
+    clear_log();
+    g_gameSession.clockPaused = 1;
+    Events_PlayClipEvent(NULL, NULL, 0, ACTOR_AT, clipBits);
+    expect_none("a paused clock holds the explosion back");
+    g_gameSession.clockPaused = 0;
+    Events_PlayClipEvent(NULL, NULL, 0, ACTOR_AT, clipBits);
+    Test_Check(s_count == 1, "an explosion with no actor still sounds");
+
+    const struct {
+        s32 first, second;
+    } flat = {2555, 0};
+    clear_log();
+    Events_StopClipEvent(NULL, NULL, 0, ACTOR_AT, style(&flat, sizeof flat));
+    Test_Check(s_count == 1, "one flat cue");
+    expect_flat(0, 2555, "the flat clip event");
+
+    /* The flag alert reaches the teams whose bit the watcher holds. */
+    for (s32 team = 0; team < 3; team++) {
+        const struct {
+            s16 half, value;
+            s32 team;
+        } alert = {0, 720, team};
+        SharedPlayer *player = fresh_player();
+        *(u8 *)&player->actor = 1;
+        *(s32 *)s_rig.definition.bytes = 0;
+        player->actor.behavior.handle = 2; /* the bit of team 1 */
+        clear_log();
+        Events_PlayTeamClip(NULL, &player->actor, 0, ACTOR_AT, style(&alert, sizeof alert));
+        Test_Check(s_count == (team == 1), "only the watched team is alerted");
+        if (team == 1) {
+            Test_Check(s_log[0].cue == 720 && s_log[0].spatial, "the alert cue");
+        }
+    }
+}
+
+/* ---- movement
+ * ----------------------------------------------------------------------------------------------------
+ */
+
+static void landing_and_jump(void) {
+    for (int water = 0; water < 2; water++) {
+        SharedPlayer *player = fresh_player();
+        player->actor.motionState = water ? 0x8000 : 0;
+        player->actor.position1.y = -10.0f;
+        clear_log();
+        Player_AbsorbImpact(player, &player->actor);
+        Test_Check(s_count == 1, "one landing sound");
+        expect_at(0, water ? 730 : 732, ACTOR_AT, 1.0f, "landing cue by surface");
+    }
+
+    static const uint32_t shouts[] = {6305, 6505, 6405};
+    for (s32 skin = 0; skin < 3; skin++) {
+        SharedPlayer *player = fresh_player();
+        s_rig.record.fragTagEnabled = 1;
+        g_gameSettings.counters.m_bFragTagOn = 1;
+        g_gameSettings.counters.m_nFragTagSkin = skin;
+        clear_log();
+        Player_BeginJump(player, (struct LevelActor *)&player->actor);
+        Test_Check(s_count == 1, "one tagged jump shout");
+        expect_at(0, shouts[skin], ACTOR_AT, 1.0f, "jump shout by tag skin");
+        s_rig.record.fragTagEnabled = 0;
+        Player_BeginJump(player, (struct LevelActor *)&player->actor);
+        Test_Check(s_count == 1, "an untagged jump is silent");
+    }
+}
+
+static void water_exit(void) {
+    for (int shallow = 0; shallow < 2; shallow++) {
+        SharedPlayer *player = fresh_player();
+        player->actor.motionState = shallow ? 1 : 0;
+        player->stateTime = 3.0f;
+        player->verticalSpeed = 0.0f;
+        player->movementSpeed = 0.0f;
+        player->soundTime = 0.0f;
+        g_frameElapsedTime = 1.0f;
+        clear_log();
+        Player_UpdateFloatingState(player, &player->actor);
+        Test_Check(s_count == 1 && s_requestedState == (shallow ? 2U : 10U),
+                   "leaving the water sounds once");
+        expect_at(0, 734, ACTOR_AT, 1.0f, "the splash of leaving the water");
+    }
+}
+
+static SharedPlayer *footstep_player(s32 slot, u32 surface) {
+    SharedPlayer *player = fresh_player();
+    g_gameSettings.local = 1;
+    player->slot = slot;
+    player->actor.motionState = (s32)(0x100U | surface);
+    player->stick = 0.0f;
+    player->turnAccumulator = 0.0f;
+    player->pitchInput = 0.0f;
+    player->pitch = 0.0f;
+    player->kickPitch = 0.0f;
+    player->zoomed = 1;
+    player->jumpDelay = 0.0f;
+    player->strideSign = 1.0f;
+    player->strideRoll = 0.0f;
+    player->liftInput = 1.0f;
+    player->strafe = 0.0f;
+    player->movementSpeed = 4.0f;
+    player->sideSpeed = 0.0f;
+    player->stateTime = g_playerClimbStridePeriod + 1.0f;
+    return player;
+}
+
+static uint32_t footstep(s32 slot, u32 surface) {
+    SharedPlayer *player = footstep_player(slot, surface);
+    clear_log();
+    Player_UpdateSwimmingState(player, (struct LevelActor *)&player->actor);
+    Test_Check(s_count == 1, "one footstep per stride");
+    expect_at(0, s_log[0].cue, ACTOR_AT, 1.0f, "a footstep sounds at the climber");
+    return s_log[0].cue;
+}
+
+static void footsteps(void) {
+    static const u32 surfaces[] = {0x200, 0x400, 0x800};
+    static const s32 entries[] = {11, 12, 13};
+    for (int i = 0; i < 3; i++) {
+        const uint32_t marked = footstep(entries[i], 0);
+        for (s32 slot = 1; slot <= 14; slot++) {
+            Test_Check(footstep(slot, surfaces[i]) == marked,
+                       "a marked surface sounds the same for every character");
+        }
+    }
+    SharedPlayer *player = footstep_player(3, 0);
+    s_rig.record.fragTagEnabled = 1;
+    g_gameSettings.counters.m_bFragTagOn = 1;
+    clear_log();
+    Player_UpdateSwimmingState(player, (struct LevelActor *)&player->actor);
+    expect_none("the tagged player takes silent steps");
+    player = footstep_player(3, 0);
+    g_gameSettings.local = 0;
+    clear_log();
+    Player_UpdateSwimmingState(player, (struct LevelActor *)&player->actor);
+    expect_none("single player takes silent steps");
+}
+
+/* ---- characters and match events
+ * --------------------------------------------------------------------------------- */
+
+static void character_voices(void) {
+    static const s32 offsets[] = {0,   1100, 200,  300,  1200, 100,  600, 900, 800,
+                                  700, 500,  1600, 1700, 1800, 1900, 700, 1800};
+    for (s32 character = 0; character < 17; character++) {
+        SharedPlayer *player = fresh_player();
+        s_rig.record.character = (s8)character;
+        player->actionState = 2;
+        clear_log();
+        Player_ApplyPlayerDamage(player, NULL, 200, 0, 0);
+        Test_Check(s_count == 1, "a hit makes one pain cry");
+        expect_at(0, (uint32_t)(5005 + offsets[character]), ACTOR_AT, 1.0f,
+                  "pain cry by character");
+        Player_ApplyPlayerDamage(player, NULL, 200, 0, 0);
+        Test_Check(s_count == 1, "a cry already playing is not restarted");
+        s_random = 0;
+        G_SoundStopAll();
+        clear_log();
+        Player_ApplyPlayerDamage(player, NULL, 200, 0, 0);
+        expect_none("some hits are silent");
+
+        player->health = 100;
+        clear_log();
+        Player_ApplyPlayerDamage(player, NULL, 200, 0, 0);
+        Test_Check(s_count == 2, "a death plays the cry and the sting");
+        expect_at(0, (uint32_t)(5015 + offsets[character]), ACTOR_AT, 1.0f,
+                  "death cry by character");
+        expect_flat(1, 530, "the death sting");
+        Player_ApplyPlayerDamage(player, NULL, 200, 0, 0);
+        Test_Check(s_count == 2, "the dead die once");
+    }
+    for (int which = 0; which < 3; which++) {
+        for (s32 skin = 0; skin < 3; skin++) {
+            static const s32 tagged[] = {1300, 1500, 1400};
+            SharedPlayer *player = fresh_player();
+            player->actor.type = (u16)g_playerSpecialModelIds[which];
+            g_gameSettings.counters.m_nFragTagSkin = skin;
+            const s32 offset = which == 0 ? 400 : which == 1 ? 1000 : tagged[skin];
+            Test_Check(Playerai_SelectCharacterSound(player, 5005) == 5005 + offset,
+                       "special model voice");
+        }
+    }
+}
+
+static void match_events(void) {
+    /* The flag carrier dies: the flag alert, the cry and the sting. */
+    SharedPlayer *player = fresh_player();
+    player->actionState = 2;
+    player->health = 100;
+    s_rig.record.fragTagEnabled = 1;
+    g_gameSettings.counters.m_bCTFOn = 1;
+    g_gameSettings.local = 1;
+    memset(player->ammo, 0, sizeof player->ammo);
+    memset(&s_rig.other, 0, sizeof s_rig.other);
+    g_fragTagObjectiveActor = (void *)&s_rig.other;
+    clear_log();
+    Player_ApplyPlayerDamage(player, NULL, 200, 0, 0);
+    Test_Check(s_count == 3 && s_rig.record.fragTagEnabled == 0,
+               "the carrier's death returns the flag");
+    expect_flat(0, 720, "flag returned alert");
+    expect_at(1, 5015, ACTOR_AT, 1.0f, "carrier death cry");
+    expect_flat(2, 530, "death sting");
+    g_fragTagObjectiveActor = NULL;
+
+    for (int mode = 0; mode < 3; mode++) {
+        for (int selection = 998; selection < 1000; selection++) {
+            fresh_player();
+            clear_log();
+            Scene_SetSelection(&g_world, selection, mode);
+            Test_Check(s_count == (mode == 2 && selection != 999), "only a real transition sounds");
+            if (s_count != 0) {
+                expect_flat(0, 540, "transition cue");
+            }
+        }
+    }
+    g_world.frozen = 0;
+
+    static const struct {
+        s16 sound, event;
+    } pickups[] = {{0, 0}, {350, 0}, {0, 351}, {356, 357}};
+    for (size_t i = 0; i < sizeof pickups / sizeof pickups[0]; i++) {
+        player = fresh_player();
+        PickupHeader head = {0};
+        head.sound = pickups[i].sound;
+        head.event = pickups[i].event;
+        clear_log();
+        Pickup_ShowFeedback(player, &head);
+        Test_Check(s_count == (head.sound != 0) + (head.event != 0),
+                   "a pickup plays the cues its row names");
+        if (head.sound != 0) {
+            expect_at(0, (uint32_t)head.sound, ACTOR_AT, 1.0f, "pickup cue at the player");
+        }
+        if (head.event != 0) {
+            expect_flat(s_count - 1, (uint32_t)head.event, "pickup announcement");
+        }
+    }
+
+    const s32 hook = g_gameplaySoundTable[0].hook;
+    for (s32 cue = 0; cue < 2; cue++) {
+        player = fresh_player();
+        g_gameplaySoundTable[0].hook = cue * 740;
+        clear_log();
+        Events_PostGameplayMessage(NULL, &player->actor, 0, ACTOR_AT,
+                                   style(&(s32){0}, sizeof(s32)));
+        Test_Check(s_count == cue, "a message plays its hook cue when it has one");
+        if (cue != 0) {
+            expect_flat(0, 740, "message cue");
+        }
+    }
+    g_gameplaySoundTable[0].hook = hook;
+}
+
+/* ---- determinism matrix
+ * ------------------------------------------------------------------------------------------ */
+
+enum { RATES = 4, KINDS = 3, SECONDS = 4 };
+
+static const int TICK_RATES[RATES] = {37, 60, 144, 984};
+
+/* One climber, one wader and one swimmer, each for four seconds of thirty units. */
+static uint64_t movement_run(int kind, int rate, s32 slot) {
+    SharedPlayer *player = footstep_player(slot, 0);
+    g_gameSettings.local = 1;
+    player->soundTime = 0.0f;
+    player->verticalSpeed = 6.0f;
+    g_frameElapsedTime = 30.0f / (float)rate;
+    if (kind == 0) {
+        player->stateTime = 0.0f;
+    } else {
+        player->stateTime = 0.0f;
+        player->movementSpeed = 2.0f;
+        player->liftInput = 0.0f;
+        player->actor.motionState = kind == 1 ? 0x2000 : 0x1000;
+    }
+    clear_log();
+    for (int tick = 0; tick < rate * SECONDS; tick++) {
+        s_tick = (uint32_t)tick;
+        player->actor.position0.x = ACTOR_AT.x + (float)tick / (float)rate;
+        if (kind == 0) {
+            player->actor.motionState = 0x100;
+            player->movementSpeed = 4.0f;
+            player->stateTime += g_frameElapsedTime;
+            Player_UpdateSwimmingState(player, (struct LevelActor *)&player->actor);
+        } else if (kind == 1) {
+            Player_UpdateWadingState(player, &player->actor);
+        } else {
+            Player_UpdateFloatingState(player, &player->actor);
+        }
+    }
+    Test_Check(s_count > 0 && s_count < rate * SECONDS / 4,
+               "movement cues keep their own cadence, not the tick rate");
+    return log_digest();
+}
+
+static void cue_tour(void) {
+    dry_fire_of_every_weapon();
+    fire_and_charge();
+    attached_cues_and_round_reset();
+    surface_contacts();
+    explosions_and_alerts();
+    landing_and_jump();
+    water_exit();
+    footsteps();
+    character_voices();
+    match_events();
+}
+
+static void determinism_matrix(void) {
+    static const int fills[] = {0xA5, 0x5A};
+    uint64_t digest[2][KINDS][RATES];
+    uint64_t other[2];
+    for (int run = 0; run < 2; run++) {
+        fresh_run(fills[run]);
+        for (int kind = 0; kind < KINDS; kind++) {
+            for (int rate = 0; rate < RATES; rate++) {
+                digest[run][kind][rate] = movement_run(kind, TICK_RATES[rate], 3);
+            }
+        }
+        other[run] = movement_run(0, TICK_RATES[1], 10);
+    }
+    Test_Check(memcmp(digest[0], digest[1], sizeof digest[0]) == 0 && other[0] == other[1],
+               "poisoned fresh runs emit identical cues");
+    for (int a = 0; a < KINDS * RATES; a++) {
+        for (int b = a + 1; b < KINDS * RATES; b++) {
+            Test_Check((&digest[0][0][0])[a] != (&digest[0][0][0])[b],
+                       "another movement or rate emits other cues");
+        }
+    }
+    /* The table holds its own id at entry 10. */
+    Test_Check(other[0] != digest[0][0][1],
+               "the character with its own table entry takes other steps");
+}
+
+int main(int argc, char **argv) {
+    fresh_run(0xA5);
+    if (argc == 3 && strcmp(argv[1], "probe-stride") == 0) {
+        printf("slot %s cue %u\n", argv[2], footstep((s32)strtol(argv[2], NULL, 10), 0));
+        return 0;
+    }
+    cue_tour();
+    clear_log();
+    const uint64_t first = s_runDigest;
+    fresh_run(0x5A);
+    cue_tour();
+    clear_log();
+    Test_Check(s_runDigest == first, "every cue of the tour is the same in either poison");
+    determinism_matrix();
+    puts("game_sound_cues_determinism: ok");
+    return 0;
+}

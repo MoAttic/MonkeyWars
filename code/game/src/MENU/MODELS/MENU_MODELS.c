@@ -42,7 +42,6 @@ extern s32 Frontend_InitModelPreviewTransform(StateFrontendInitModelPreviewTrans
 extern void Frontend_SetPreviewRotation(MenuModelItem *item, CVector3 rotation);
 extern void Frontend_SetPreviewRotationSpeed(MenuModelItem *item, CVector3 speed);
 extern void Preview_DrawMenuModelItem(MenuModelItem *item);
-extern s32 Model_SetPreviewModel(MenuModelItem *item, s32 model);
 extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
 extern int ScenarioSetup_CategoryToList(int category);
 extern void Pools_ResetActorPools(void *, s32);
@@ -71,11 +70,6 @@ static constexpr f32 HEAD_DEPTH = -50.0f;
 static constexpr f32 HEAD_SCALE = 0.018f;
 static constexpr f32 HEAD_Y = 13.0f;
 static const f32 k_head_x[MATCH_CATEGORY_COUNT] = {0.0f, -6.0f, -13.0f, -19.0f};
-/** The large head in the lower bay. */
-static constexpr f32 BAY_HEAD_SCALE = 0.04f;
-static constexpr f32 BAY_HEAD_X = 17.0f;
-static constexpr f32 BAY_HEAD_Y = -10.0f;
-
 /** The lower bay in cells of the menu grid, where the arena shows. */
 static const MwuiCells k_arena_bay = CONSOLE_BAY_ARENA;
 /** The camera lens of the arena view, in degrees. */
@@ -87,7 +81,6 @@ static constexpr s32 TRACK_FIRST_ARENA = 601;
 static constexpr int ARENA_REST_FRAMES = 20;
 
 static MenuModelItem s_heads[MATCH_CATEGORY_COUNT];
-static MenuModelItem s_bay_head;
 static bool s_view_open;
 static bool s_view_tree;      /* the open view is the one of the mission tree, not of the match setup */
 static int s_view_level = -1; /* the arena the view was asked for, -1 for none */
@@ -141,18 +134,17 @@ static void draw_model_in(MenuModelItem *item, MwuiRect page, float w, float h) 
 }
 
 /**
- * Draws a model in front of a console page. The camera's picture is 4:3 and as tall as the page, so it is 12 cells wider than
- * the grid.
+ * Draws a model in front of a console page, in the middle of the window. The camera's picture is 4:3 and as tall as the page,
+ * so it is 12 cells wider than the grid.
  * @param item The model.
- * @param hold Where the model stays on a wide window.
  */
-static void draw_model(MenuModelItem *item, MwuiHold hold) {
+static void draw_model(MenuModelItem *item) {
     static const MwuiCells picture = {-6, 0, MWUI_PAGE_ROWS * 4 / 3, MWUI_PAGE_ROWS};
     uint32_t target_w = 0, target_h = 0;
 
     Hud_TargetSize(&target_w, &target_h);
     const float w = (float)target_w, h = (float)target_h;
-    draw_model_in(item, mwui_square_box((MwuiRect){0.0f, 0.0f, w, h}, &k_console_widen, picture, hold), w, h);
+    draw_model_in(item, mwui_square_box((MwuiRect){0.0f, 0.0f, w, h}, &k_console_widen, picture, MWUI_HOLD_CENTRE), w, h);
 }
 
 /** Draws the item under the cursor of every player who still chooses a loadout. */
@@ -197,16 +189,11 @@ void Menu_DrawModels(void) {
         draw_loadout_items();
         return;
     }
-    if (!s_view_open || s_view_tree || !setup_page(top)) {
+    if (!s_view_open || s_view_tree || top != MATCH_SCREEN_SCENARIO) {
         return;
     }
-    if (top == MATCH_SCREEN_SCENARIO) {
-        for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
-            draw_model(&s_heads[i], MWUI_HOLD_CENTRE);
-        }
-    }
-    if (Match_StateGet()->selection == 0) {
-        draw_model(&s_bay_head, MWUI_HOLD_LEFT);
+    for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
+        draw_model(&s_heads[i]);
     }
 }
 
@@ -228,7 +215,6 @@ static void open_view(void) {
     for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
         place(&s_heads[i], HEAD_MODEL + i, HEAD_SCALE, (CVector3){k_head_x[i], HEAD_Y, HEAD_DEPTH}, 0.0f);
     }
-    place(&s_bay_head, HEAD_MODEL, BAY_HEAD_SCALE, (CVector3){BAY_HEAD_X, BAY_HEAD_Y, HEAD_DEPTH}, 0.0f);
     Cinema_SetLoopMode(1);
     Cinema_SetResponse(ARENA_LENS);
     place_view();
@@ -317,9 +303,6 @@ void Menu_StepArenaView(void) {
         Menu_ShowTreeFighters(nullptr, nullptr); /* the notice of a trial has glass where the tree has its fighter */
     } else if (tree) {
         show_fighters();
-    }
-    if (!tree) {
-        (void)Model_SetPreviewModel(&s_bay_head, HEAD_MODEL + Match_StateGet()->category);
     }
     const int level = view_level(tree, notice);
     if (level != s_view_level) {

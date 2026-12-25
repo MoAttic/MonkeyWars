@@ -506,7 +506,7 @@ static const MwuiNode *select_build_equipment(void *state, int *focus_id) {
 /** One line of what the upper bay says. */
 #define JOIN_LINE(key, y) PAGE_WORDS(key, UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, y, 66, 10)
 
-static const MwuiNode k_join_glass[] = {PAGE_SCREEN_GLASS(90, 187)};
+static const MwuiNode k_join_glass[] = {PAGE_SETUP_GLASS};
 static const MwuiNode k_join_left[] = {
     PAGE_BAY_GLASS(18, 15, 66, 80),
     PAGE_CONSOLE_LEFT,
@@ -748,5 +748,5 @@ void UI_ScreensSelect(void) {
                           character_focus);
     (void)select_register(UI_SELECT_OWNER_EQUIPMENT, UI_BACKDROP_BLACK, "Equipment and weapon select",
                           select_build_equipment, equipment_focus);
-    (void)select_register(UI_SELECT_OWNER_JOIN, UI_BACKDROP_ROCK, "Bot configuration", select_build_join, nullptr);
+    (void)select_register(UI_SELECT_OWNER_JOIN, UI_BACKDROP_BLACK, "Bot configuration", select_build_join, nullptr);
 }

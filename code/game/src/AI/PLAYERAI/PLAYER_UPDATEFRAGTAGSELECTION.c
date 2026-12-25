@@ -38,6 +38,8 @@
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/HUD_VIEW.H"
+#include "ui/screens/pause_ids.h"
+#include "ui/ui_screen.h"
 
 extern void Playerai_EndRound(void *);
 s32 Player_CheckTotalScoreWin(CPlayerPool *);
@@ -1083,6 +1085,9 @@ void Player_DrawMatchCountdown(void *unusedPlayer, const GameplayCamera *view) {
         return;
     }
     if (g_matchRoundCounters.timeLimit <= 0.0f) {
+        return;
+    }
+    if (g_gameSession.clockPaused != 0 && !PauseShowsHud(UI_ScreenTop(UI_LAYER_MENU))) {
         return;
     }
 

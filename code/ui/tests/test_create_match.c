@@ -738,6 +738,9 @@ static void check_steel(const UI_Assets *assets) {
         Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the console page draws");
         check_held(UI_ART_CONSOLE_LEFT, (MwuiCells){2, 2, 100, 217}, MWUI_HOLD_LEFT, w, h);
         check_held(UI_ART_CONSOLE_BAR, (MwuiCells){264, 5, 26, 209}, MWUI_HOLD_RIGHT, w, h);
+        const MwuiRect glass = mwui_square_box((MwuiRect){0.0f, 0.0f, w, h}, &k_console_widen, (MwuiCells){90, 18, 187, 184},
+                                               MWUI_HOLD_SPAN);
+        Test_Check(same_box(s_drawn.rock, glass, 1.0f), "the rock shows in the glass alone");
     }
     const MwuiRect wide = mwui_square_box((MwuiRect){0.0f, 0.0f, 2560.0f, 1080.0f}, &k_console_widen,
                                           (MwuiCells){0, 0, MWUI_PAGE_COLUMNS, 1}, MWUI_HOLD_SPAN);

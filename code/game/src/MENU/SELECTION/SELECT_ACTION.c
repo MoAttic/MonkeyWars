@@ -124,7 +124,7 @@ static void snapshot_bots(UI_SelectState *state) {
         const struct PlayerJoinRequestEntry *entry = &g_joinRequestEntries[i];
         UI_SelectBot *bot = &state->join[i];
         const bool tiered = entry->variant >= 0 && (size_t)entry->variant < sizeof k_bot_tiers / sizeof k_bot_tiers[0];
-        bot->cell = Key_FindCharacterPreviewRow(entry->id);
+        bot->cell = Key_FindKeyIndex(entry->id);
         bot->team = entry->word8;
         (void)snprintf(bot->name, sizeof bot->name, "%s", entry->name);
         (void)snprintf(bot->tier, sizeof bot->tier, "%s", tiered ? k_bot_tiers[entry->variant] : "");

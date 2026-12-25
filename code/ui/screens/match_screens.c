@@ -61,8 +61,7 @@ static const MwuiNode match_left[] = {PAGE_SETUP_LEFT("match.strap")};
 static const MwuiNode match_console[] = {PAGE_SETUP_CONSOLE(match_left)};
 static const MwuiNode console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(match_console)};
 
-/* The lower bay is a window on the arena, or for a Gauntlet, which has no one arena, glass with the head of its category in
- * front of it. The game draws both. */
+/* The lower bay is a window on the arena the game draws, or for a Gauntlet, which has no one arena, empty glass. */
 static const MwuiNode bay_arena[] = {PAGE_ARENA_BAY(MATCH_VIEW_ARENA)};
 static const MwuiNode bay_gauntlet[] = {PAGE_GAUNTLET_BAY};
 static const MwuiNode bay_pages[2] = {{.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_arena)},
@@ -465,10 +464,12 @@ static void match_register(const UI_ScreenDef *def) {
 
 /** Registers scenario, arena, match options, multiplayer and quickmatch setup screens. */
 void UI_ScreensMatch(void) {
-    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_SCENARIO, .type = &UI_SCREEN_CONSOLE, .backdrop = UI_BACKDROP_ROCK,
-                                         .layer = UI_LAYER_MENU, .name = "Scenario and arena setup",
-                                         .build = build_scenario, .text = match_text, .state = &match_state});
-    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_OPTIONS, .type = &UI_SCREEN_CONSOLE, .backdrop = UI_BACKDROP_ROCK,
+    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_SCENARIO, .type = &UI_SCREEN_CONSOLE,
+                                         .backdrop = UI_BACKDROP_BLACK, .layer = UI_LAYER_MENU,
+                                         .name = "Scenario and arena setup", .build = build_scenario, .text = match_text,
+                                         .state = &match_state});
+    match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_OPTIONS, .type = &UI_SCREEN_CONSOLE,
+                                         .backdrop = UI_BACKDROP_BLACK,
                                          .layer = UI_LAYER_MENU, .name = "Match options",
                                          .build = build_options, .text = match_text, .state = &match_state});
     match_register(&(const UI_ScreenDef){.owner = MATCH_SCREEN_PLAYERS, .type = &UI_SCREEN_MENU, .backdrop = UI_BACKDROP_ROCK,

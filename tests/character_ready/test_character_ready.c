@@ -542,6 +542,8 @@ static void check_options(void) {
                    g_joinRequestEntries[0].id == first && shown(UI_SELECT_OWNER_JOIN)->bots == 2 &&
                    shown(UI_SELECT_OWNER_JOIN)->join[1].name[0] != '\0',
                "the page edits the bot of its row alone");
+    Test_Check(shown(UI_SELECT_OWNER_JOIN)->join[1].cell == Key_FindKeyIndex(g_joinRequestEntries[1].id),
+               "a bot shows the portrait of its character number");
     Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_JOIN_TEAM, 0) == MOTECH_OK &&
                    g_joinRequestEntries[1].word8 == (team + 1) % UI_SELECT_TEAMS &&
                    shown(UI_SELECT_OWNER_JOIN)->join[1].team == g_joinRequestEntries[1].word8,

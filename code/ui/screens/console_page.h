@@ -105,13 +105,19 @@ enum { PAGE_CHROME_FIGHTERS = 1, PAGE_CHROME_ARMOURY, PAGE_CHROME_SETUP, PAGE_CH
     PAGE_BAY_GLASS(18, 15, 66, 80), PAGE_CONSOLE_LEFT,                                                                  \
         PAGE_WORDS(strap_key, UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_RIGHT, 18, 108, 42, 9), PAGE_STRAP_BUTTON
 
+/** The glass of a match setup page: a pane of the rock under it. The page around it is black, as on the cartridge. */
+#define PAGE_SETUP_GLASS                                                                                                \
+    {.kind = MWUI_FILL, .rock = 1, .hold = MWUI_HOLD_SPAN, .cells = {90, 18, 187, 184}}, PAGE_SCREEN_GLASS(90, 187)
+
 /** The chrome of the match setup pages: the glass, the left side and the narrow bar. */
 #define PAGE_SETUP_CONSOLE(left)                                                                                        \
-    PAGE_SCREEN_GLASS(90, 187), {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(left)}, PAGE_CONSOLE_BAR
+    PAGE_SETUP_GLASS, {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(left)}, PAGE_CONSOLE_BAR
 
 /** The lower bay of the left console, a window on the arena the game draws under the page. */
 #define PAGE_ARENA_BAY(view) {.kind = MWUI_VIEWPORT, .id = (view), .window = 1, .cells = {18, 128, 66, 79}}
-/** The lower bay for a Gauntlet, which has no one arena: glass the game draws the head of its category in front of. */
-#define PAGE_GAUNTLET_BAY PAGE_BAY_GLASS(18, 128, 66, 79)
+/** The lower bay for a Gauntlet, which has no one arena: glass with the four dots of an empty bay. */
+#define PAGE_GAUNTLET_BAY                                                                                               \
+    PAGE_BAY_GLASS(18, 128, 66, 79),                                                                                    \
+        PAGE_WORDS("=. . . .", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, 158, 66, 12)
 
 #endif

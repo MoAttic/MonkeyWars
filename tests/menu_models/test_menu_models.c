@@ -47,7 +47,6 @@ static uint32_t s_width, s_height;
 static bool s_wide_page; /* the page box fills the window, else it is the centred 4:3 of it */
 static int s_top;
 static int s_draws;
-static int s_left_held; /* the models held with the left console */
 static MatchState s_match;
 
 /** The box of the whole page in the window of the case under test. */
@@ -74,7 +73,7 @@ MwuiRect mwui_page_box(MwuiRect page, MwuiCells cells) {
  * test. */
 MwuiRect mwui_square_box(MwuiRect page, const MwuiWiden *widen, MwuiCells cells, MwuiHold hold) {
     (void)widen;
-    s_left_held += hold == MWUI_HOLD_LEFT && cells.w == (float)(MWUI_PAGE_ROWS * 4 / 3);
+    (void)hold;
     return cells.w == (float)(MWUI_PAGE_ROWS * 4 / 3) ? page_of_window() : mwui_page_box(page, cells);
 }
 
@@ -222,7 +221,7 @@ void Menu_SetOptionsSceneSelection(int key) {
     (void)key;
 }
 
-/** Draws the item of the one player who chooses a loadout, and the four heads and the bay head of the arena page. */
+/** Draws the item of the one player who chooses a loadout, and the four heads of the arena page. */
 static void check_window(void) {
     static EquipmentScreen equipment;
 
@@ -238,10 +237,8 @@ static void check_window(void) {
     s_top = MATCH_SCREEN_SCENARIO;
     Menu_StepArenaView();
     s_draws = 0;
-    s_left_held = 0;
     Menu_DrawModels();
-    Test_Check(s_draws == MATCH_CATEGORY_COUNT + 1, "the arena page draws the category heads and the bay head");
-    Test_Check(s_left_held == 1, "the bay head alone stays with the left console");
+    Test_Check(s_draws == MATCH_CATEGORY_COUNT, "the arena page draws the category heads alone");
 }
 
 /**

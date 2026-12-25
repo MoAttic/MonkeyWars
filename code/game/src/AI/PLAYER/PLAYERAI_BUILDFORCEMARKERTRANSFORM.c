@@ -8,6 +8,7 @@
 #include "COMMON/WORLD.H"
 #include "COMMON/OBJRECV5.H"
 #include "TYPES.H"
+#include <math.h>
 
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 
@@ -33,20 +34,22 @@ void *Playerai_FindNearestForceMarker(CPlayerPool *forcePlayerList, void *positi
     CVector3 markerDelta;
     SharedPlayer *node;
     void *bestNode;
-    f32 bestDist;
-    f32 distSq;
+    /* Double: the square of a finite float overflows a float. */
+    double bestDist;
+    double distSq;
 
     node = (SharedPlayer *)(forcePlayerList->m_ActiveList.head);
 #line 39
-    bestDist = 0.0f;
+    bestDist = 0.0;
     bestNode = 0;
     if (node != 0) {
         do {
             if (node->controlKind != 0 &&
                 node->zoom != 0.0f) {
                 Graphu64_SubtractVectors(&markerDelta, position, &node->aimPosition);
-                distSq = markerDelta.x * markerDelta.x + markerDelta.y * markerDelta.y + markerDelta.z * markerDelta.z;
-                if (bestNode == 0 || distSq < bestDist) {
+                distSq = (double)markerDelta.x * markerDelta.x + (double)markerDelta.y * markerDelta.y +
+                         (double)markerDelta.z * markerDelta.z;
+                if (!isnan(distSq) && (bestNode == 0 || distSq < bestDist)) {
                     bestNode = node;
                     bestDist = distSq;
                 }
@@ -109,6 +112,11 @@ void Playerai_ResetDamageTimers(void *player) {
    times g_playerDamageTimerDurationScale and the step to target over duration. */
 void Playerai_StartDamageTimer(void *obj, float target, float rate, void *source, int tag) {
     SharedPlayer *player = (SharedPlayer *)obj;
+    const float frames = rate * g_playerDamageTimerDurationScale;
+    /* A duration that is not a number would hold its slot for good, and one of zero divides by zero. */
+    if (!isfinite(target) || !isfinite(frames) || !(frames > 0.0f)) {
+        return;
+    }
     for (int i = 0; i < 5; i++) {
         PlayerDamageTimer *t = &player->damageTimers[i];
         if (t->m_FramesRemaining <= 0.0f) {
@@ -116,7 +124,7 @@ void Playerai_StartDamageTimer(void *obj, float target, float rate, void *source
             t->m_TotalDamage = target;
             t->m_DamageIssued = 0.0f;
             t->m_bIsInflator = tag;
-            t->m_FramesRemaining = rate * g_playerDamageTimerDurationScale;
+            t->m_FramesRemaining = frames;
             t->m_DamagePerFrame = target / t->m_FramesRemaining;
             return;
         }

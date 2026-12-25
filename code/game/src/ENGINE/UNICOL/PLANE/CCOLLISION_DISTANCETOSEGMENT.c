@@ -17,27 +17,20 @@
 
 
 
-extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
-
 f32 CCollision_DistanceToSegment(CVector3 *a, CVector3 *b, CVector3 *p) {
-    extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
-    CVector3 offset;
-    CVector3 dir;
-    f32 value;
-    f32 len;
+    /* Double: the products of two finite floats overflow a float. */
+    const double dirX = (double)b->x - a->x, dirY = (double)b->y - a->y, dirZ = (double)b->z - a->z;
+    double x = (double)p->x - a->x, y = (double)p->y - a->y, z = (double)p->z - a->z;
+    const double along = dirX * x + dirY * y + dirZ * z;
 
-    Graphu64_SubtractVectors(&offset, p, a);
-    Graphu64_SubtractVectors(&dir, b, a);
-    value = dir.x * offset.x + dir.y * offset.y + dir.z * offset.z;
-    if (!(value < 0.0f)) {
-        len = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z;
-        if (!(len <= value)) {
-            Graphu64_ScaleVector(&dir, &dir, value / len);
-        }
-        Graphu64_SubtractVectors(&offset, &offset, &dir);
+    if (!(along < 0.0)) {
+        const double len = dirX * dirX + dirY * dirY + dirZ * dirZ;
+        const double share = len <= along ? 1.0 : along / len;
+        x -= dirX * share;
+        y -= dirY * share;
+        z -= dirZ * share;
     }
-    value = offset.x * offset.x + offset.y * offset.y + offset.z * offset.z;
-    return sqrtf(value);
+    return (f32)sqrt(x * x + y * y + z * z);
 }
 
 #if defined(VERSION_US)

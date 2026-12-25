@@ -70,7 +70,8 @@ void Playerai_DrawAmmoCounters(SharedPlayer *player, GameplayCamera *view) {
     ammo_restart(player, 0, &player->weaponChanged, g_playerAmmoFirstMoverScript + AMMO_SCRIPT_WORDS);
     ammo_restart(player, 1, &player->secondaryChanged, g_playerAmmoSecondMoverScript + AMMO_SCRIPT_WORDS);
     ammo_restart(player, 2, &player->specialChanged, g_playerAmmoThirdMoverScriptAlternate);
-    if (Playerai_GetSelectedAmmoIcon(player) != -1) {
+    /* The icon lookup reads the weapon table by this index, so the range check comes first. */
+    if ((unsigned)player->selectedWeapon < AMMO_WEAPON_END && Playerai_GetSelectedAmmoIcon(player) != -1) {
         for (int slot = 0; slot < 3; slot++) {
             ammo_draw(player, slot, &area, &metrics[slot]);
         }

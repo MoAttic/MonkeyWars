@@ -173,9 +173,9 @@ typedef struct Item {
 static void mix(void *context) {
     Item *item = context;
     uint64_t x = item->input + UINT64_C(0x9E3779B97F4A7C15);
-    x = (x ^ (x >> 30)) * UINT64_C(0xBF58476D1CE4E5B9);
-    x = (x ^ (x >> 27)) * UINT64_C(0x94D049BB133111EB);
-    item->output = x ^ (x >> 31);
+    x = (x ^ (x >> 30u)) * UINT64_C(0xBF58476D1CE4E5B9);
+    x = (x ^ (x >> 27u)) * UINT64_C(0x94D049BB133111EB);
+    item->output = x ^ (x >> 31u);
 }
 
 static uint64_t batch(unsigned workers, size_t capacity, unsigned char poison) {

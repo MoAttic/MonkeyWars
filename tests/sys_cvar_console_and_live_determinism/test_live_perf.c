@@ -286,7 +286,7 @@ static void capture_end(Capture *capture) {
     (void)fflush(stderr);
     Test_Check(dup2(capture->saved, STDERR_FILENO) >= 0, "restore");
     (void)close(capture->saved);
-    rewind(capture->file);
+    Test_Check(fseek(capture->file, 0L, SEEK_SET) == 0, "back to the first line");
 }
 
 static int compare_us(const void *a, const void *b) {
@@ -304,7 +304,7 @@ static void expect_line(Capture *capture, const char *expected, Digest *digest) 
     char *memory = strstr(line, " rss_mib=");
     Test_Check(memory != NULL, "the memory numbers");
     *memory = '\0';
-    if (strcmp(line, expected)) {
+    if (strcmp(line, expected) != 0) {
         (void)fprintf(stderr, "got      %s\nexpected %s\n", line, expected);
         Test_Check(false, "the line of the second");
     }
@@ -332,12 +332,13 @@ static void perf_rate(unsigned hz, unsigned char poison, Digest *digest) {
         uint64_t sum = 0;
         for (size_t i = 0; i < count; ++i)
             sum += samples[i];
+        /* The nearest rank below, in whole samples. */
+        const size_t p99 = (count - 1) * 99 / 100;
         (void)snprintf(expected[reports], sizeof expected[reports],
                        "perf: t=%zu pictures=%zu fps=%.1f ms_avg=%.2f ms_p99=%.2f ms_max=%.2f "
                        "passes=%.1f batches=%.1f vertices=%.0f indices=%.0f",
                        reports + 1, count, (double)count * 1e9 / (double)(now - second),
-                       (double)sum / (double)count / 1000.0,
-                       (double)samples[(count - 1) * 99 / 100] / 1000.0,
+                       (double)sum / (double)count / 1000.0, (double)samples[p99] / 1000.0,
                        (double)samples[count - 1] / 1000.0, 3.0, 37.0, 984.0, 1337.0);
         ++reports;
         second = now;

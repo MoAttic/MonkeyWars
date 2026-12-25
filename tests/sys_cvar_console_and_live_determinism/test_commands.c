@@ -119,8 +119,10 @@ static void tokens(MoTechConsole *console) {
     Test_Check(run(console, "\"\"") == MOTECH_ERR_NOT_FOUND, "an empty name is unknown");
 
     char many[256] = "probe";
-    for (size_t at = 5; at < 105; at += 2)
-        memcpy(many + at, " x", 2);
+    for (size_t at = 5; at < 105; at += 2) {
+        many[at] = ' ';
+        many[at + 1] = 'x';
+    }
     Test_Check(run(console, many) == MOTECH_OK && game.argc == 32, "words past 32 are dropped");
 
     static char huge[20000];

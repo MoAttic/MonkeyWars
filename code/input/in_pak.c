@@ -19,6 +19,7 @@ enum { PATH_MAX_BYTES = 512, QUIET_CALLS = 30 };
 typedef struct PakSlot {
     const MoTechCvar *cvar;
     char path[PATH_MAX_BYTES];
+    char *refused; /* the over long path already reported */
     uint8_t ram[IN_CPAK_BYTES];
     uint8_t dex_header[IN_CPAK_DEX_HEADER];
     bool loaded;  /* the load ran, with or without a card */
@@ -133,7 +134,7 @@ static PakSlot *slot_of(int player)
         return nullptr;
     PakSlot *slot = &slots[player];
     const char *path = slot->cvar ? slot->cvar->string : "";
-    if (!slot->loaded || strcmp(slot->path, path) != 0) {
+    if (!slot->loaded || strcmp(slot->refused ? slot->refused : slot->path, path) != 0) {
         if (slot->ok && slot->dirty && save_slot(slot) != MOTECH_OK)
             return slot;
         slot->loaded = true;
@@ -143,11 +144,14 @@ static PakSlot *slot_of(int player)
         slot->failing = false;
         slot->quiet = 0;
         slot->path[0] = '\0';
+        free(slot->refused);
+        slot->refused = nullptr;
         if (path[0] && strlen(path) < sizeof slot->path) {
             (void)snprintf(slot->path, sizeof slot->path, "%s", path);
             load_slot(slot);
         } else if (path[0]) {
             IN_Log(MOTECH_LOG_ERROR, "the path of in_pak%d is too long", player + 1);
+            slot->refused = strdup(path);
         }
     }
     return slot->ok ? slot : nullptr;
@@ -222,8 +226,11 @@ int IN_PakFlush(int force)
 int IN_PakShutdown(void)
 {
     const int result = IN_PakFlush(1);
-    for (int player = 0; player < IN_PLAYERS; ++player)
+    for (int player = 0; player < IN_PLAYERS; ++player) {
         slots[player].loaded = slots[player].ok = slots[player].dirty = false;
+        free(slots[player].refused);
+        slots[player].refused = nullptr;
+    }
     return result;
 }
 

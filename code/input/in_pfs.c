@@ -153,11 +153,14 @@ int32_t IN_PfsStatus(int player)
 
 /**
  * Checks and repairs the file system of the card and makes it usable for the other calls.
+ * A call that fails leaves the player uninitialised, also after an earlier call that succeeded.
  * @param player Zero based player.
  * @return 0, or a PFS_ERR code.
  */
 int32_t IN_PfsInit(int player)
 {
+    if (player >= 0 && player < IN_PLAYERS)
+        initialized[player] = false;
     const int32_t status = IN_PfsStatus(player);
     if (status)
         return status;

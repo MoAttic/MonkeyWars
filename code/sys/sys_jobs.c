@@ -3,6 +3,7 @@
 #include "sys/sys_thread.h"
 #include <errno.h>
 #include <limits.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -136,6 +137,9 @@ Sys_Jobs *Sys_JobsCreate(unsigned workers, size_t capacity) {
         workers = SYS_JOBS_MAX_WORKERS;
     if (!capacity)
         capacity = SYS_JOBS_DEFAULT_CAPACITY;
+    /* A ring whose byte size does not fit size_t never reaches the allocator. */
+    if (capacity > SIZE_MAX / sizeof(Job))
+        return NULL;
     Sys_Jobs *jobs = calloc(1, sizeof *jobs);
     if (!jobs)
         return NULL;

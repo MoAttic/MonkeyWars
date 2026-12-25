@@ -1,49 +1,9 @@
-#include <stdint.h>
 #include "COMMON/OSVISCALE.H"
 #include "TYPES.H"
-
-/* 800E4610.CPP */
-#if defined(VERSION_US_REV1)
-/* ROM-grounded data: src/rw_menu_event_match_E5210_us_rev1.c */
-unsigned int g_VimgrWords2[2] = {
-    0x00000E06, 0x00000003,
-};
-#endif
-
-/* 800E4618.CPP */
-#if defined(VERSION_US_REV1)
-/* ROM-grounded data: rodata/unresolved/800E4604_unclaimed_E5210_unclaimed_E5218 */
-extern char g_Frontend_InitPlayModeMenuPackedAddress242[];
-#line 16
-uintptr_t g_VimgrPointerWords1[1] = {
-    (uintptr_t)g_Frontend_InitPlayModeMenuPackedAddress242,
-};
-#line 19
-
-extern char g_Frontend_TabOptionsEvent02PlayModeEvent01HandlerPackedAddress24[];
-extern char g_Frontend_DestroyPlayModeMenuPackedAddress242[];
-extern char g_Frontend_HandlePlayModeShortcutPackedAddress242[];
-extern char g_Frontend_ConsumePlayModeEventPackedAddress242[];
-#line 24
-uintptr_t g_MenuEventHandlersPointerWords7[15] = {
-    0x00000E03, 0x00000003, (uintptr_t)g_Frontend_DestroyPlayModeMenuPackedAddress242, 0x00000002, 0x00000003, (uintptr_t)g_Frontend_ConsumePlayModeEventPackedAddress242, 0x00000001, 0x00000003,
-    (uintptr_t)g_Frontend_TabOptionsEvent02PlayModeEvent01HandlerPackedAddress24, 0x0000000A, 0x00000003, (uintptr_t)g_Frontend_HandlePlayModeShortcutPackedAddress242, 0x00000000, 0x00000000, 0x00000000,
-};
-#line 28
-#endif
-
-/* 800E4658.CPP */
-#if defined(VERSION_US_REV1)
-unsigned int g_VimgrWords1[10] = {
-    0x00000E03, 0x00000020, 0x800D74F0, 0x800D74FC, 0x800D74F8, 0x800D74F4, 0x800D74F8, 0x800D74F4,
-    0x800D74FC, 0x800D74F0,
-};
-#endif
 
 /* 800E4AA0.CPP */
 #if defined(VERSION_EU)
 VideoDeviceManager g_videoDeviceManager = { 0 };
-u32 g_videoDeviceManagerNextWord = 0x63726564;
 OSViMode g_videoInterfaceModeTable[45] = {
     { 0x2, { 0x311E, 0x140, 0x3E52239, 0x20D, 0xC15, 0xC150C15, 0x6C02EC, 0x200, 0x0 }, {
         { 0x280, 0x400, 0x2501FF, 0xE0204, 0x2 },

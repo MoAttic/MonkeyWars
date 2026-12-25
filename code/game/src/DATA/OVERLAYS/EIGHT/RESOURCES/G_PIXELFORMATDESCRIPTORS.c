@@ -1,27 +1,5 @@
-#include <stdint.h>
-#include "DATA/GFXDATA/EVENT_HANDLER_CODE_TARGETS.H"
-#include "include_asm.h"
 #include "COMMON/FORMAT.H"
 #include "DATA/PIXEL_FORMAT/G_PIXELFORMATDESCRIPTORS.H"
-
-/* 800E2AD0.CPP */
-#if defined(VERSION_US_REV1)
-#line 8
-uintptr_t g_EventHandlersPointerWords1[18] = {
-    0x00000005, 0x00007530, (uintptr_t)g_eventHandlerCodeTargetId5, 0x00000006, 0x00007530, (uintptr_t)g_eventHandlerCodeTargetId6, 0x00000007, 0x00007530,
-    (uintptr_t)g_eventHandlerCodeTargetId7, 0x00000008, 0x00007530, (uintptr_t)g_eventHandlerCodeTargetId8, 0x00000E03, 0x00007530, (uintptr_t)g_eventHandlerCodeTargetIdE03, 0x00000000,
-    0x00000000, 0x00000000,
-};
-#line 13
-#endif
-
-/* 800E2B18.CPP */
-#if defined(VERSION_US_REV1)
-/* ROM-grounded data: rodata/unresolved/800E2AD0_unclaimed_E3718 */
-unsigned int g_GPixelformatdescriptorsWords1[2] = {
-    0xC2A00000, 0x00000000,
-};
-#endif
 
 /* 800E2B18_2.CPP */
 #if defined(VERSION_US) || defined(VERSION_US_REV1)
@@ -63,19 +41,4 @@ Format g_pixelFormatDescriptors[36] = {
     { 34, 0, 4, 4, 4, { 0xF, 0x0, 0x0, 0x0 }, { -4, -8, -8, -8 } },
     { 35, 0, 8, 8, 8, { 0xFF, 0x0, 0x0, 0x0 }, { 0, -8, -8, -8 } },
 };
-#endif
-
-#if defined(VERSION_US)
-char s_GPixelformatdescriptorsALBOWTText[16] =
-    "\000A\\\240\000\000\000\000L_BOWT\000\000";
-#endif
-
-/* 800E3270.CPP */
-#if defined(VERSION_US_REV1)
-/* ROM-grounded data: rodata/unresolved/800E2AD0_unclaimed_E3718_unclaimed_E3E70 */
-#line 73
-uintptr_t g_GPixelformatdescriptorsPointerWords1[4] = {
-    (uintptr_t)g_pixelFormatPointerWordsCodeTarget, 0x00000000, 0x00000089, 0x0000008A,
-};
-#line 76
 #endif

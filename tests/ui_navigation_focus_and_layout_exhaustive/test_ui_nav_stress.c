@@ -93,9 +93,9 @@ static void stress_theme(void) {
     Test_Check(audit(nullptr) == 1, "a missing theme is one defect");
     Test_Check(mwui_theme_skin(shared, MWUI_SKIN_NONE) == nullptr &&
                    mwui_theme_skin(shared, MWUI_SKIN_COUNT) == nullptr &&
-                   mwui_theme_skin(nullptr, MWUI_SKIN_PANEL) == nullptr,
+                   mwui_theme_skin(nullptr, MWUI_SKIN_BUTTON) == nullptr,
                "no spec outside the skins");
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; ++i) {
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; ++i) {
         MwuiTheme t = *shared;
         t.skin[i].pack_path = "";
         Test_Check(audit(&t) >= 1, "a skin with no path");
@@ -590,7 +590,7 @@ static int lent_read(void *self, const char *path, size_t max, void **data, size
         *size = bytes - 1;
         return MOTECH_OK;
     }
-    const MoTechFs *real = motech_fs_posix();
+    const MoTechFs *real = motech_fs_host();
     return real->read(real->self, path, max, data, size);
 }
 
@@ -612,7 +612,7 @@ static void try_atlas(MoTechVfs *vfs, const char *atlas) {
 }
 
 static void stress_pack(void) {
-    MoTechFs lent = *motech_fs_posix();
+    MoTechFs lent = *motech_fs_host();
     lent.read = lent_read;
     MoTechVfs *vfs = motech_vfs_create();
     Test_Check(vfs != nullptr, "a vfs");

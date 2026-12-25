@@ -185,7 +185,7 @@ UI_Assets *fixture_assets(void) {
     art[UI_ART_ROCK] = (MoTechImage){ROCK_W, ROCK_H, pixels(ROCK_W, ROCK_H, 200)};
     art[UI_ART_ROCK_INSET] = (MoTechImage){INSET_W, INSET_H, pixels(INSET_W, INSET_H, 90)};
     const MwuiTheme *theme = mwui_theme_shared();
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; ++i) {
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; ++i) {
         const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)i);
         skins[i] = (MoTechImage){(uint32_t)spec->width, (uint32_t)spec->height,
                                  pixels((size_t)spec->width, (size_t)spec->height, i * 7 + 3)};

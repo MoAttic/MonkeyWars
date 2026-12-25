@@ -77,6 +77,10 @@ int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value
     *value = g_fragTagToggle;
     return MOTECH_OK;
 }
+int UI_ScreenTop(int layer) {
+    (void)layer;
+    return -1;
+}
 _Noreturn void G_Fatal(const char *format, ...) {
     (void)format;
     abort();

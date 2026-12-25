@@ -244,7 +244,7 @@ static void transition_run(Det *det, const void *arg) {
     MwuiTransition now, before;
     DET_POISON(now);
     DET_POISON(before);
-    mwui_transition_init(&now);
+    Test_Check(mwui_transition_init(&now, MWUI_MOTION_EXPAND) == MOTECH_OK, "a panel starts");
     before = now;
     Hash h = hash_start();
     unsigned ticks = 0;
@@ -261,11 +261,11 @@ static void transition_run(Det *det, const void *arg) {
             ++ticks;
         }
         const double phase = (double)(frame * MENU_HZ % hz) / (double)hz;
-        const MwuiTransition shown = mwui_transition_at(&before, &now, phase);
+        const MwuiPose shown = mwui_transition_at(&before, &now, phase);
         Test_Check(shown.x >= 0.0f && shown.x <= 1.0f && shown.y >= 0.0f && shown.y <= 1.2f,
                    "every blend stays inside the curves");
-        hash_int(&h, (int)shown.state);
-        hash_int(&h, mwui_transition_visible(&shown));
+        hash_int(&h, shown.moving);
+        hash_int(&h, shown.visible);
         hash_f32(&h, shown.x);
         hash_f32(&h, shown.y);
     }

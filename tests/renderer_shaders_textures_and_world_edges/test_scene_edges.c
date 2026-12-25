@@ -75,8 +75,8 @@ static void lights_clamp_and_cap(void) {
 
 static void lights_settings_and_sources(void) {
     R_LightsReset();
-    Test_Check(R_LightsClampMode(INT_MIN) == R_LIGHT_MODE_CLASSIC &&
-                   R_LightsClampMode(INT_MAX) == R_LIGHT_MODE_ENHANCED,
+    Test_Check(R_LightsClampMode(INT_MIN) == R_LIGHT_MODE_AUTHENTIC &&
+                   R_LightsClampMode(INT_MAX) == R_LIGHT_MODE_DYNAMIC,
                "mode clamps");
     Test_Check(R_LightsClampShadowQuality(INT_MIN) == R_SHADOW_OFF &&
                    R_LightsClampShadowQuality(INT_MAX) == R_SHADOW_HIGH,
@@ -90,10 +90,11 @@ static void lights_settings_and_sources(void) {
     R_LightsDropSource(0);
     R_LightsDropSource(99);
     Test_Check(committed().count == 0, "an upgrade to nothing visible drops the source light");
-    R_LightsSetEnabled(0);
+    R_LightsSetWeaponLighting(0);
+    R_LightsSetPropLighting(0);
     R_LightFrame off;
     R_LightsSnapshot(&off);
-    Test_Check(!off.enabled && off.count == 0, "disabled shows none");
+    Test_Check(!off.weapon_lighting && !off.prop_lighting && off.count == 0, "disabled shows none");
     R_LightsReset();
 }
 
@@ -281,15 +282,10 @@ static void views_refuse_hostile_matrices(void) {
         poisoned[b * 5] = bad_values[b];
         Test_Check(R_ViewSet(0, poisoned, m) == MOTECH_ERR_INVALID, "non finite projection");
         Test_Check(R_ViewSet(0, m, poisoned) == MOTECH_ERR_INVALID, "non finite modelview");
-        Test_Check(R_ModelAlphaSet(bad_values[b]) == MOTECH_ERR_INVALID, "non finite alpha");
     }
     Test_Check(R_ViewGet(0, NULL, NULL) == MOTECH_ERR_NOT_FOUND, "nothing stored");
     Test_Check(R_ViewSet(INT_MAX, m, m) == MOTECH_OK && R_ViewGet(INT_MAX, NULL, NULL) == MOTECH_OK,
                "any player");
-    Test_Check(R_ModelAlphaSet(-0.5f) == MOTECH_ERR_INVALID &&
-                   R_ModelAlphaSet(1.5f) == MOTECH_ERR_INVALID &&
-                   R_ModelAlphaSet(1.0f) == MOTECH_OK,
-               "alpha span");
     Test_Check(R_ModelRegister(NULL) == R_MODEL_INVALID, "no model");
     R_ModelRelease(R_MODEL_INVALID);
     R_ModelShutdown();

@@ -11,7 +11,6 @@
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "test_check.h"
-#include "ui/menu_grade.h"
 #include "ui/mwui_input.h"
 #include "ui/mwui_menu.h"
 #include "ui/mwui_theme.h"
@@ -100,20 +99,20 @@ static void check_fade(void) {
     CHECK(UI_FadeEmit(&k_renderer, 1.0f, 1.0f) == MOTECH_OK && g_quads == 0);
 }
 
-static void check_panel(const MwuiTransition *t) {
-    CHECK(t->x >= 0.0f && t->x <= 1.0f);
-    CHECK(t->y >= 0.049f && t->y <= 1.201f);
+static void check_panel(MwuiPose pose) {
+    CHECK(pose.x >= 0.0f && pose.x <= 1.0f);
+    CHECK(pose.y >= 0.049f && pose.y <= 1.201f);
 }
 
 static void check_transition(void) {
-    mwui_transition_init(nullptr);
+    CHECK(mwui_transition_init(nullptr, MWUI_MOTION_EXPAND) == MOTECH_ERR_INVALID);
     mwui_transition_show(nullptr);
     CHECK(mwui_transition_open(nullptr) == 0 && mwui_transition_close(nullptr) == 0);
-    CHECK(mwui_transition_step(nullptr) == 0 && !mwui_transition_visible(nullptr));
+    CHECK(mwui_transition_step(nullptr) == 0 && !mwui_transition_pose(nullptr).visible);
 
     for (size_t r = 0; r < COUNT(k_rates); r++) {
         MwuiTransition now;
-        mwui_transition_init(&now);
+        CHECK(mwui_transition_init(&now, MWUI_MOTION_EXPAND) == MOTECH_OK);
         MwuiTransition before = now;
         CHECK(mwui_transition_open(&now) == MWUI_EVENT_OPEN_SOUND &&
               mwui_transition_open(&now) == 0);
@@ -124,36 +123,32 @@ static void check_transition(void) {
                 before = now;
                 (void)mwui_transition_step(&now);
             }
-            const MwuiTransition drawn = mwui_transition_at(&before, &now, ticks - floor(ticks));
-            check_panel(&drawn);
+            check_panel(mwui_transition_at(&before, &now, ticks - floor(ticks)));
         }
-        CHECK(now.state == MWUI_OPEN && now.x == 1.0f && now.y == 1.0f);
+        const MwuiPose open = mwui_transition_pose(&now);
+        CHECK(open.visible && !open.moving && open.x == 1.0f && open.y == 1.0f);
         CHECK(mwui_transition_close(&now) == MWUI_EVENT_CLOSE_SOUND &&
               mwui_transition_close(&now) == 0);
         for (int tick = 0; tick < MWUI_CLOSE_TICKS; tick++) {
-            check_panel(&now);
+            check_panel(mwui_transition_pose(&now));
             (void)mwui_transition_step(&now);
         }
-        CHECK(now.state == MWUI_CLOSED && !mwui_transition_visible(&now));
+        CHECK(!mwui_transition_pose(&now).visible);
     }
 
-    const MwuiTransition a = {MWUI_OPENING, 0.0f, 0.05f}, b = {MWUI_OPENING, 1.0f, 1.0f};
+    MwuiTransition a, b;
+    CHECK(mwui_transition_init(&a, MWUI_MOTION_EXPAND) == MOTECH_OK &&
+          mwui_transition_init(&b, MWUI_MOTION_EXPAND) == MOTECH_OK);
+    mwui_transition_show(&b);
     CHECK(mwui_transition_at(&a, &b, NAN).x == 0.0f && mwui_transition_at(&a, &b, -5.0).x == 0.0f);
     CHECK(mwui_transition_at(&a, &b, INFINITY).x == 1.0f);
-    CHECK(mwui_transition_at(nullptr, &b, 1.0).state == MWUI_CLOSED);
-    CHECK(mwui_transition_at(&a, nullptr, 1.0).state == MWUI_CLOSED);
+    CHECK(!mwui_transition_at(nullptr, &b, 1.0).visible);
+    CHECK(!mwui_transition_at(&a, nullptr, 1.0).visible);
 
-    static const float wild[] = {NAN, INFINITY, -INFINITY, 1.0e30f, -1.0f, 2.0f};
+    static const int wild[] = {INT_MIN, -1, MWUI_MOTION_COUNT, INT_MAX};
     for (size_t i = 0; i < COUNT(wild); i++) {
-        for (int closing = 0; closing < 2; closing++) {
-            MwuiTransition t = {closing ? MWUI_CLOSING : MWUI_OPENING, wild[i], wild[i]};
-            const MwuiTransition drawn = mwui_transition_at(&t, &t, 0.5);
-            CHECK(isfinite(drawn.x) && isfinite(drawn.y));
-            const MwuiLifecycle end = closing ? MWUI_CLOSED : MWUI_OPEN;
-            for (int tick = 0; tick < 400 && t.state != end; tick++)
-                (void)mwui_transition_step(&t);
-            CHECK(t.state == end);
-        }
+        CHECK(mwui_transition_init(&b, (MwuiMotion)hostile(wild[i])) == MOTECH_ERR_INVALID);
+        CHECK(mwui_transition_pose(&b).visible);
     }
 }
 
@@ -321,7 +316,7 @@ static void check_prompt_marks(void) {
 static void load_pack(void) {
     MoTechVfs *vfs = motech_vfs_create();
     CHECK(vfs != nullptr);
-    motech_vfs_set_fs(vfs, motech_fs_posix());
+    motech_vfs_set_fs(vfs, motech_fs_host());
     CHECK(motech_vfs_add_layer(vfs, "ui", UI_ASSET_DIR) == MOTECH_OK);
     CHECK(SteelPack_Load(vfs) == MOTECH_OK);
     motech_vfs_destroy(vfs);
@@ -500,7 +495,7 @@ static void check_theme(void) {
     static const int ids[] = {INT_MIN, -1, MWUI_SKIN_NONE, MWUI_SKIN_COUNT, INT_MAX};
     for (size_t i = 0; i < COUNT(ids); i++)
         CHECK(mwui_theme_skin(theme, (MwuiSkin)hostile(ids[i])) == nullptr);
-    CHECK(mwui_theme_skin(nullptr, MWUI_SKIN_PANEL) == nullptr &&
+    CHECK(mwui_theme_skin(nullptr, MWUI_SKIN_BUTTON) == nullptr &&
           mwui_node_skin(nullptr) == MWUI_SKIN_NONE);
     CHECK(mwui_theme_audit(theme, nullptr, 0) == 0);
 
@@ -515,33 +510,7 @@ static void check_theme(void) {
     CHECK(mwui_theme_audit(nullptr, report, (int)sizeof report) == 1);
 }
 
-static void check_grade_and_filter(void) {
-    menu_grade_rgb(nullptr);
-    menu_grade_image(nullptr, 100);
-    menu_shadow_image(nullptr);
-    uint8_t pixels[12] = {0, 0, 0, 7, 255, 255, 255, 0, 128, 128, 128, 255};
-    menu_grade_image(pixels, 0);
-    menu_grade_image(pixels, SIZE_MAX);
-    CHECK(pixels[8] == 128);
-    menu_grade_image(pixels, 3);
-    CHECK(pixels[0] == 0 && pixels[2] == 0 && pixels[3] == 7 && pixels[4] == 255 &&
-          pixels[6] == 255);
-    CHECK(pixels[7] == 0 && pixels[8] == pixels[9] && pixels[9] == pixels[10] && pixels[11] == 255);
-
-    const float least = 1.0f - (float)MENU_SHADOW_STRENGTH / 100.0f - 0.0001f;
-    static const float sizes[][2] = {{0, 0}, {1, 1}, {1337, 777}, {419, 1999}};
-    for (size_t i = 0; i < COUNT(sizes); i++) {
-        const float w = sizes[i][0], h = sizes[i][1];
-        const float at[] = {-1.0e30f, 0.0f, w * 0.5f, w, 1.0e30f};
-        for (size_t x = 0; x < COUNT(at); x++) {
-            const float light = menu_shadow_light(at[x], h * 0.5f, w, h);
-            CHECK(light >= least && light <= 1.0f);
-        }
-        CHECK(fabsf(menu_shadow_light(0, 0, w, h) - menu_shadow_light(w, h, w, h)) < 0.001f);
-    }
-    CHECK(menu_shadow_light(NAN, 0, 10, 10) == 1.0f &&
-          menu_shadow_light(0, 0, INFINITY, 10) == 1.0f);
-
+static void check_filter(void) {
     static const int modes[] = {INT_MIN, -1, 2, INT_MAX};
     for (size_t i = 0; i < COUNT(modes); i++) {
         UI_FilterSet(UI_FILTER_SHARP);
@@ -581,7 +550,7 @@ int main(void) {
     check_steel_caps();
     check_menu();
     check_theme();
-    check_grade_and_filter();
+    check_filter();
     check_screens();
     return 0;
 }

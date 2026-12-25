@@ -14,11 +14,11 @@ FixtureLog g_log;
 Preset *g_preset;
 s32 g_preset_row, g_preset_column;
 
-static UI_ScreenDef s_screens[2];
+static UI_ScreenDef s_screens[3];
 static int s_screen_count;
 
 int UI_ScreenRegister(const UI_ScreenDef *def) {
-    Test_Check(s_screen_count < 2, "the results register two screens");
+    Test_Check(s_screen_count < 3, "the results register two screens and their sweep");
     s_screens[s_screen_count++] = *def;
     return MOTECH_OK;
 }
@@ -40,9 +40,15 @@ int UI_ScreenClose(int owner) {
     return MOTECH_OK;
 }
 
+int UI_ScreenCut(int owner, UI_CutHow how) {
+    (void)how;
+    g_log.top = owner;
+    return MOTECH_OK;
+}
+
 int UI_ScreenRefresh(int owner) {
-    g_log.refreshes += owner == RESULTS_OWNER_RESULTS;
-    return g_log.refresh_status;
+    g_log.refreshes += owner == RESULTS_OWNER_WIPE;
+    return MOTECH_OK;
 }
 
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
@@ -102,7 +108,7 @@ Preset *Achieve_CopyPreset(s32 key, s32 row, s32 column) {
 
 void Fixture_Match(ResultsGoal goal, int poison) {
     g_log = (FixtureLog){
-        .top = NO_SCREEN, .cup = 99, .refresh_status = MOTECH_OK, .reason = MATCH_END_TIME_UP};
+        .top = NO_SCREEN, .cup = 99, .reason = MATCH_END_TIME_UP};
     g_preset = nullptr;
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
     Player_InitializeProfiles();

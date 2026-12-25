@@ -274,7 +274,7 @@ int main(void) {
     order();
     missing_folders();
     Mods_Close();
-    const MoTechFs *fs = motech_fs_posix();
+    const MoTechFs *fs = motech_fs_host();
     Test_Check(fs->remove_all(fs->self, root) == MOTECH_OK, "the work folder is removed");
     return 0;
 }

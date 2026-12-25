@@ -233,12 +233,7 @@ static void test_values_that_are_not_finite(void) {
         mesh_init(&m);
         m.vertices[0].uv[1] = bad[i];
         Test_Check(refused(&m), "a texture coordinate that is not finite is refused");
-        Test_Check(R_ModelAlphaSet(bad[i]) == MOTECH_ERR_INVALID, "an alpha that is not finite is refused");
     }
-    Test_Check(R_ModelAlphaSet(-FLT_MIN) == MOTECH_ERR_INVALID &&
-                   R_ModelAlphaSet(nextafterf(1.0f, 2.0f)) == MOTECH_ERR_INVALID,
-               "an alpha just outside 0 to 1 is refused");
-    Test_Check(R_ModelAlphaSet(0.0f) == MOTECH_OK && R_ModelAlphaSet(1.0f) == MOTECH_OK, "both alpha ends are taken");
 }
 
 static void test_views(void) {

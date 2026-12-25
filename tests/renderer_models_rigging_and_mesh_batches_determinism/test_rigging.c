@@ -184,7 +184,6 @@ static void test_owner_poses(void) {
     view_at(0, 0.0f, 0.0f);
     publish(7, R_INTERP_ACTOR_BONE, CHAIN - 1, 1.0f);
     publish(7, R_INTERP_ACTOR_BONE, CHAIN - 1, 2.0f);
-    Test_Check(R_ModelAlphaSet(0.5f) == MOTECH_OK, "alpha halfway");
     R_ModelState s = state_of(TARGET, TARGET);
     s.owner = 7;
     frame_open(TARGET, TARGET);
@@ -200,8 +199,8 @@ static void test_owner_poses(void) {
                "a refused part leaves nothing in the frame");
     for (size_t part = 0; part < CHAIN - 1; ++part)
         Test_Check(
-            vertex_at(&packet.list.passes[0].mesh.vertices[part * 3u], 1.5f, (float)part * 3.0f),
-            "each bone is halfway between its two ticks");
+            vertex_at(&packet.list.passes[0].mesh.vertices[part * 3u], 2.0f, (float)part * 3.0f),
+            "each bone stands at its newest tick");
     R_FramePacketFree(&packet);
 
     publish(8, R_INTERP_SIMPLE, 1, 4.0f);
@@ -211,7 +210,7 @@ static void test_owner_poses(void) {
     Test_Check(R_ModelDrawStatic(model, bones[0], &s) == MOTECH_OK, "a posed static model draws");
     packet = frame_close();
     for (uint32_t part = 0; part < CHAIN; ++part)
-        Test_Check(vertex_at(&packet.list.passes[0].mesh.vertices[(size_t)part * 3u], 5.0f, 0.0f),
+        Test_Check(vertex_at(&packet.list.passes[0].mesh.vertices[(size_t)part * 3u], 6.0f, 0.0f),
                    "a static draw places every part by the one pose");
     R_FramePacketFree(&packet);
     stage_close();

@@ -94,12 +94,12 @@ void fx_tree(char root[FX_PATH]) {
 }
 
 void fx_drop(const char *root) {
-    const MoTechFs *fs = motech_fs_posix();
+    const MoTechFs *fs = motech_fs_host();
     CHECK(fs->remove_all(fs->self, root) == MOTECH_OK);
 }
 
 void fx_put(const char *root, const char *rel, const void *data, size_t size) {
-    if (motech_fs_write_file(motech_fs_posix(), root, rel, data, size) != MOTECH_OK) {
+    if (motech_fs_write_file(motech_fs_host(), root, rel, data, size) != MOTECH_OK) {
         (void)fprintf(stderr, "cannot write %s\n", rel);
         exit(2);
     }
@@ -118,7 +118,7 @@ void fx_pk3(const char *root, const char *rel, const FxEntry *entries, size_t co
 void fx_mkdir(const char *root, const char *rel) {
     char path[FX_PATH];
     fx_join(path, root, rel);
-    if (motech_fs_mkdirs(motech_fs_posix(), path) != MOTECH_OK)
+    if (motech_fs_mkdirs(motech_fs_host(), path) != MOTECH_OK)
         exit(2);
 }
 

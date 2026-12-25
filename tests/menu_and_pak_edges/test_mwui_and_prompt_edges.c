@@ -29,11 +29,25 @@ static int near(float a, float b)
     return fabsf(a - b) < 1e-3f;
 }
 
+/* A closed panel that grows from its middle. */
+static MwuiTransition panel(void)
+{
+    MwuiTransition t;
+    Test_Check(mwui_transition_init(&t, MWUI_MOTION_EXPAND) == MOTECH_OK, "a panel starts");
+    return t;
+}
+
+/* True while the panel stays in the range of its curves. */
+static bool in_range(MwuiPose pose)
+{
+    return pose.x >= 0.0f && pose.x <= 1.0f && pose.y >= 0.05f - 1e-4f && pose.y <= 1.2f + 1e-4f;
+}
+
 /* Renders one whole opening or closing at a rate. The caller's clock steps the menu at 30 Hz and every render blends. */
 static void play(MwuiTransition *now, unsigned rate, int closing)
 {
     MwuiTransition before = *now;
-    float last_x = before.x;
+    float last_x = mwui_transition_pose(&before).x;
     unsigned ticks = 0;
     int ends = 0;
     const int end = closing ? MWUI_EVENT_CLOSED : MWUI_EVENT_OPENED;
@@ -49,7 +63,7 @@ static void play(MwuiTransition *now, unsigned rate, int closing)
             }
         }
         const double phase = (double)(frame * MENU_HZ % rate) / (double)rate;
-        const MwuiTransition shown = mwui_transition_at(&before, now, phase);
+        const MwuiPose shown = mwui_transition_at(&before, now, phase);
         Test_Check(shown.x >= 0.0f && shown.x <= 1.0f && shown.y >= 0.05f - 1e-4f && shown.y <= 1.2f + 1e-4f,
                    "a render stays inside the curve");
         Test_Check(closing ? shown.x <= last_x + 1e-5f : shown.x + 1e-5f >= last_x, "the width never turns back");
@@ -62,12 +76,13 @@ static void odd_render_rates(void)
 {
     static const unsigned rates[] = {30, 31, 37, 984};
     for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r) {
-        MwuiTransition t;
-        mwui_transition_init(&t);
+        MwuiTransition t = panel();
         play(&t, rates[r], 0);
-        Test_Check(t.state == MWUI_OPEN && near(t.x, 1.0f) && near(t.y, 1.0f), "the panel ends open");
+        const MwuiPose open = mwui_transition_pose(&t);
+        Test_Check(open.visible && !open.moving && near(open.x, 1.0f) && near(open.y, 1.0f), "the panel ends open");
         play(&t, rates[r], 1);
-        Test_Check(t.state == MWUI_CLOSED && t.x == 0.0f && near(t.y, 0.05f), "the panel ends closed");
+        const MwuiPose shut = mwui_transition_pose(&t);
+        Test_Check(!shut.visible && shut.x == 0.0f && near(shut.y, 0.05f), "the panel ends closed");
     }
 }
 
@@ -76,51 +91,55 @@ static void reversals_at_every_tick(void)
 {
     for (int closing = 0; closing < 2; ++closing) {
         for (int at = 0; at <= MWUI_OPEN_TICKS; ++at) {
-            MwuiTransition t;
+            MwuiTransition t = panel();
             if (closing) {
                 mwui_transition_show(&t);
                 mwui_transition_close(&t);
             } else {
-                mwui_transition_init(&t);
                 mwui_transition_open(&t);
             }
             for (int i = 0; i < at; ++i)
                 mwui_transition_step(&t);
-            const float x = t.x, y = t.y;
             const int sound = closing ? mwui_transition_open(&t) : mwui_transition_close(&t);
             Test_Check(sound == (closing ? MWUI_EVENT_OPEN_SOUND : MWUI_EVENT_CLOSE_SOUND), "a reversal plays its sound");
-            Test_Check(t.x == x && t.y == y, "a reversal does not move the panel");
+            Test_Check(in_range(mwui_transition_pose(&t)), "a reversal keeps the panel in range");
+            const int end = closing ? MWUI_EVENT_OPENED : MWUI_EVENT_CLOSED;
             int ticks = 0, ends = 0;
-            while (t.state != (closing ? MWUI_OPEN : MWUI_CLOSED) && ticks < 40) {
-                ends += mwui_transition_step(&t) != 0;
-                ++ticks;
+            for (int i = 1; i <= 40; ++i) {
+                const int event = mwui_transition_step(&t);
+                Test_Check(event == 0 || event == end, "a reversed lifecycle ends the new way");
+                if (event != 0) {
+                    ++ends;
+                    ticks = i;
+                }
+                Test_Check(in_range(mwui_transition_pose(&t)), "a reversed panel stays in range");
             }
             Test_Check(ends == 1 && ticks <= MWUI_OPEN_TICKS + 1, "a reversed lifecycle ends once and soon");
         }
     }
-    MwuiTransition t;
-    mwui_transition_init(&t);
+    MwuiTransition t = panel();
     for (int i = 0; i < 100; ++i) {
         if (i % 2 != 0)
             mwui_transition_close(&t);
         else
             mwui_transition_open(&t);
         mwui_transition_step(&t);
-        Test_Check(t.x >= 0.0f && t.x <= 1.0f && t.y >= 0.0f && t.y <= 1.2f + 1e-4f, "flapping stays in range");
+        Test_Check(in_range(mwui_transition_pose(&t)), "flapping stays in range");
     }
 }
 
 /* A bad phase or a missing tick never reaches the picture. */
 static void broken_phases(void)
 {
-    const MwuiTransition a = {MWUI_OPENING, 0.0f, 0.05f}, b = {MWUI_OPENING, 1.0f, 1.0f};
+    const MwuiTransition a = panel();
+    MwuiTransition b = panel();
+    mwui_transition_show(&b);
     static const double phases[] = {-0.0, -1.0, -1e300, (double)NAN, -(double)INFINITY};
     for (size_t i = 0; i < sizeof phases / sizeof phases[0]; ++i)
         Test_Check(mwui_transition_at(&a, &b, phases[i]).x == 0.0f, "a low or broken phase shows the tick before");
     Test_Check(mwui_transition_at(&a, &b, (double)INFINITY).x == 1.0f && mwui_transition_at(&a, &b, 1e300).x == 1.0f,
                "a high phase shows the newest tick");
-    Test_Check(mwui_transition_at(&a, NULL, 0.5).state == MWUI_CLOSED &&
-                   mwui_transition_at(NULL, &b, 0.5).state == MWUI_CLOSED,
+    Test_Check(!mwui_transition_at(&a, NULL, 0.5).visible && !mwui_transition_at(NULL, &b, 0.5).visible,
                "one missing tick shows a closed panel");
     Test_Check(mwui_transition_at(&a, NULL, 0.5).x == 0.0f && near(mwui_transition_at(NULL, &b, 0.5).y, 0.05f),
                "a closed panel has no extent");
@@ -192,7 +211,7 @@ static void broken_dimensions(void)
                    mwui_layout(NULL, theme, view, 1.0f, boxes, BOXES) == -1 &&
                    mwui_layout(&k_panel, NULL, view, 1.0f, boxes, BOXES) == -1,
                "a short or missing argument is refused");
-    MwuiSkinSpec spec = theme->skin[MWUI_SKIN_PANEL];
+    MwuiSkinSpec spec = theme->skin[MWUI_SKIN_BUTTON];
     static const float texels[] = {0.0f, -1.0f, NAN, -INFINITY};
     for (size_t i = 0; i < sizeof texels / sizeof texels[0]; ++i) {
         spec.texel = texels[i];
@@ -206,7 +225,8 @@ static void broken_dimensions(void)
 static void audit_report_is_bounded(void)
 {
     static const MwuiTheme empty;
-    enum { DEFECTS = 42, ROOM = 2048 };
+    /* The name, the design size, one path a skin, every colour, the equal text colours and 11 spacings. */
+    enum { DEFECTS = 2 + (MWUI_SKIN_COUNT - 1) + MWUI_COLOR_COUNT + 1 + 11 - 1, ROOM = 2048 };
     static const int capacities[] = {INT_MIN, -1, 0, 1, 2, 17, 64, ROOM};
     static char report[ROOM + 8];
     for (size_t i = 0; i < sizeof capacities / sizeof capacities[0]; ++i) {
@@ -246,10 +266,10 @@ static void audit_refuses_broken_numbers(void)
     theme.spacing.panel_min_w = NAN; /* also no floor for the widest panel */
     Test_Check(mwui_theme_audit(&theme, NULL, 0) == 2, "a panel width that is no number breaks the range too");
     theme = *mwui_theme_shared();
-    theme.skin[MWUI_SKIN_PANEL].texel = NAN;
+    theme.skin[MWUI_SKIN_BUTTON].texel = NAN;
     theme.skin_pad[MWUI_SKIN_PAUSE_BACKING].x = NAN;
-    theme.skin_pad[MWUI_SKIN_PANEL].y = -INFINITY;
-    theme.skin[MWUI_SKIN_TAB].pack_path = "";
+    theme.skin_pad[MWUI_SKIN_BUTTON].y = -INFINITY;
+    theme.skin[MWUI_SKIN_CONSOLE].pack_path = "";
     theme.name = "";
     Test_Check(mwui_theme_audit(&theme, NULL, 0) == 5, "a broken texel, pads, path and name are defects");
 }

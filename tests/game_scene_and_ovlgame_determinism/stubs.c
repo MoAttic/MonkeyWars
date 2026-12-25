@@ -69,6 +69,14 @@ void Cache_UnlockResource(int32_t cache, void *resource) {
     Run_Value(g_stubRun, 1);
 }
 
+void R_RigClear(void) {}
+
+/* Every level is one of the cartridge, whose intro is mode 12. */
+int32_t G_LevelIntroMode(int32_t key) {
+    (void)key;
+    return 12;
+}
+
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list arguments;
 

@@ -621,7 +621,7 @@ static void bind_pages(void) {
 
     /* Every seat in turn on the pages that offer all four, both ways round. */
     for (int i = 1; i <= IN_PLAYERS; ++i) {
-        Players_PlayerTurn(PLAYERS_SCREEN_SETTINGS, 1);
+        Players_PlayerTurn(PLAYERS_SCREEN_DEVICES, 1);
         TEST_CHECK(Players_Player() == i % IN_PLAYERS);
     }
     for (int i = IN_PLAYERS - 1; i >= 0; --i) {

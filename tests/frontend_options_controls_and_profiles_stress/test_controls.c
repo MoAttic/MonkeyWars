@@ -321,7 +321,7 @@ static void look_refuses_non_numbers(void) {
                    input.turn.y == 0.0);
         const NativeMouseLook step = IN_LookTakeStep(0);
         TEST_CHECK(step.x == 0.0 && step.y == 0.0);
-        const NativeMouseLook late = IN_LookLateOffset(0, bad[i]);
+        const NativeMouseLook late = IN_LookLateOffset(0);
         TEST_CHECK(isfinite(late.x) && isfinite(late.y));
         const NativeMouseLook angles = IN_LookMouseAngles((NativeMouseLook){bad[i], bad[i]});
         TEST_CHECK(angles.x == 0.0 && angles.y == 0.0);
@@ -330,11 +330,11 @@ static void look_refuses_non_numbers(void) {
         TEST_CHECK(IN_LookScheme(hostile[i], 2) == 0 && IN_LookScheme(0, hostile[i]) == 0);
         TEST_CHECK(IN_LookCurrentScheme(hostile[i]) == 0 &&
                    !IN_ModernInputRead(hostile[i]).has_sample);
-        TEST_CHECK(IN_LookLateOffset(hostile[i], 0.5).x == 0.0 &&
+        TEST_CHECK(IN_LookLateOffset(hostile[i]).x == 0.0 &&
                    IN_LookTakeStep(hostile[i]).x == 0.0);
         IN_LookClear(hostile[i]);
     }
-    TEST_CHECK(IN_LookLatePrimary(nullptr, 0.5) == 0);
+    TEST_CHECK(IN_LookLatePrimary(nullptr) == 0);
 }
 
 /**

@@ -48,6 +48,16 @@ int Seam_LiveBlocks(void) {
     return s_blocks;
 }
 
+/* No results sweep runs, and every level is one of the cartridge, whose intro is mode 12. */
+int ResultsSweep_Active(void) {
+    return 0;
+}
+
+int32_t G_LevelIntroMode(int32_t key) {
+    (void)key;
+    return 12;
+}
+
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;
 

@@ -97,11 +97,12 @@ static void test_null_and_ranges(void) {
     Test_Check(!frame.has_camera && frame.count == 0, "a NULL camera sets no camera");
     R_LightsSetMode(INT32_MAX);
     R_LightsSetShadowQuality(INT32_MIN);
-    Test_Check(R_LightsMode() == R_LIGHT_MODE_ENHANCED && R_LightsShadowQuality() == R_SHADOW_OFF,
+    Test_Check(R_LightsMode() == R_LIGHT_MODE_DYNAMIC && R_LightsShadowQuality() == R_SHADOW_OFF,
                "settings clamp");
-    R_LightsSetEnabled(0);
+    R_LightsSetWeaponLighting(0);
+    R_LightsSetPropLighting(0);
     R_LightsSnapshot(&frame);
-    Test_Check(!frame.enabled && frame.count == 0 && frame.mode == R_LIGHT_MODE_ENHANCED,
+    Test_Check(!frame.weapon_lighting && !frame.prop_lighting && frame.count == 0 && frame.mode == R_LIGHT_MODE_DYNAMIC,
                "off shows no light");
     R_LightsReset();
 }

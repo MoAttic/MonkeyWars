@@ -12,6 +12,10 @@
 #include <unistd.h>
 
 #include "PORT/GAME_FAIL.H"
+#include "assets/pack_additive.h"
+#include "level/level_build.h"
+#include "level/level_draw.h"
+#include "level/level_root.h"
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "motech/pack.h"
 #include "motech/status.h"
@@ -107,6 +111,37 @@ int Pack_LevelSection(const Pack_Level *level, const char *name, const uint8_t *
         }
     }
     return MOTECH_ERR_NOT_FOUND;
+}
+
+/* No additive pack is mounted, so no level is a pack arena and no root group grows. */
+const Pack_Arena *Pack_ArenaByLevel(uint32_t level) {
+    (void)level;
+    return NULL;
+}
+
+int Level_Open(MoTechVfs *vfs, uint32_t level, Level **out, char *why, size_t capacity) {
+    (void)vfs, (void)level, (void)out, (void)why, (void)capacity;
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+void Level_Close(Level *level) {
+    (void)level;
+}
+
+const LevelBytes *Level_Section(const Level *level, int section) {
+    (void)level, (void)section;
+    return NULL;
+}
+
+void Level_SetInPlay(const Level *level) {
+    (void)level;
+}
+
+void LevelDraw_Release(void) {}
+
+int LevelRoot_Extend(MoTechVfs *vfs, int group, void **bytes, size_t *size, char *why, size_t capacity) {
+    (void)vfs, (void)group, (void)bytes, (void)size, (void)why, (void)capacity;
+    return MOTECH_OK;
 }
 
 static void write_root_tree(const char *root) {
@@ -257,7 +292,7 @@ int main(void) {
     write_root_tree(root);
     MoTechVfs *vfs = motech_vfs_create();
     CHECK(vfs != NULL);
-    motech_vfs_set_fs(vfs, motech_fs_posix());
+    motech_vfs_set_fs(vfs, motech_fs_host());
     CHECK(motech_vfs_add_layer(vfs, "pack", root) == MOTECH_OK);
     s_pool = Sys_JobsCreate(1, 0);
     CHECK(s_pool != NULL);

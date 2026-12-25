@@ -458,6 +458,12 @@ float Hud_TextAspectScale(void) {
     return 1.0f;
 }
 
+/* No screen is up. */
+int UI_ScreenTop(int layer) {
+    (void)layer;
+    return -1;
+}
+
 /* Every option reads off. */
 void *Sys_Engine(void) {
     return NULL;

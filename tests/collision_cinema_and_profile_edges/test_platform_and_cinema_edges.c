@@ -19,6 +19,7 @@
 
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -102,6 +103,10 @@ void Cache_ReleaseResource(void *cache, void *resource) {
 }
 void Cache_SetResourceActivityState(unsigned int channel) {
     (void)channel;
+}
+_Noreturn void G_Fatal(const char *format, ...) {
+    (void)fprintf(stderr, "the units stopped the game: %s\n", format);
+    abort();
 }
 void Menu_ProcessTrackItemEvents(void) {}
 s32 Track_LoadTrackSequence(s32 resource) {

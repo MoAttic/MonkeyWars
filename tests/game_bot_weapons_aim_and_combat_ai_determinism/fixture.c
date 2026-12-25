@@ -40,6 +40,10 @@ void **Cache_AllocateResource(int group, int size, int kind, char *name) {
     return &playerMemory;
 }
 
+int ResultsSweep_Active(void) {
+    return 0;
+}
+
 void Bots_Start(BotSetup setup) {
     PlayerList list;
     Test_Check(setup.count > 0 && setup.count <= BOTS, "a supported number of bots");

@@ -447,7 +447,7 @@ static int live_step(void *context) {
     const MoTechEngineConfig config = {
         .table = {(uint32_t)sizeof(MoTechEngineConfig), MOTECH_ABI_MAJOR << 16u | MOTECH_ABI_MINOR},
         .tick_rate = SYS_ENGINE_TICK_RATE,
-        .fs = motech_fs_posix()};
+        .fs = motech_fs_host()};
     engine = motech_engine_create(&config);
     Test_Check(engine && register_all_cvars(motech_engine_cvars(engine)), "engine");
     Test_Check(live_reconcile(nullptr) == MOTECH_OK, "nothing dirty reconciles");

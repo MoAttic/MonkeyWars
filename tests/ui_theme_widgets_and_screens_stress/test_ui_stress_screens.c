@@ -402,7 +402,8 @@ static void registry_refusals(void) {
                                .layer = UI_LAYER_HUD,
                                .name = "stress",
                                .build = null_build,
-                               .text = words};
+                               .text = words,
+                               .type = &UI_SCREEN_MENU};
     UI_ScreenDef bad[8];
     for (int i = 0; i < 8; ++i)
         bad[i] = good;
@@ -469,7 +470,7 @@ int main(void) {
         .table = {(uint32_t)sizeof(MoTechEngineConfig),
                   ((uint32_t)MOTECH_ABI_MAJOR << 16u) | (uint32_t)MOTECH_ABI_MINOR},
         .tick_rate = SYS_ENGINE_TICK_RATE,
-        .fs = motech_fs_posix()};
+        .fs = motech_fs_host()};
     MoTechEngine *engine = motech_engine_create(&cfg);
     check(engine != nullptr, "engine created");
     Sys_EngineBind(engine);

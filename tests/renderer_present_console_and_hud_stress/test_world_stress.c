@@ -466,15 +466,17 @@ static void light_lifetimes(void) {
     R_LightsUpgradeSource(9, NAN, 0, 0, 40, 1, 1, 1, 1, 2, 0, 0, 0);
     Test_Check(commit_frame().count == 0, "a source that decays to nothing is removed");
 
-    R_LightsSetEnabled(-5);
+    R_LightsSetWeaponLighting(-5);
+    R_LightsSetPropLighting(INT32_MIN);
     R_LightsSetMode(INT32_MIN);
     R_LightsSetShadowQuality(INT32_MAX);
-    Test_Check(R_LightsEnabled() == 1 && R_LightsMode() == R_LIGHT_MODE_CLASSIC &&
-                   R_LightsShadowQuality() == R_SHADOW_HIGH && !R_LightsDynamicActive(1, -1),
+    Test_Check(R_LightsWeaponLighting() == 1 && R_LightsPropLighting() == 1 &&
+                   R_LightsMode() == R_LIGHT_MODE_AUTHENTIC && R_LightsShadowQuality() == R_SHADOW_HIGH,
                "settings clamp");
-    R_LightsSetEnabled(0);
+    R_LightsSetWeaponLighting(0);
+    R_LightsSetPropLighting(0);
     R_LightsSnapshot(&f);
-    Test_Check(f.enabled == 0 && f.count == 0 && f.shadow_quality == R_SHADOW_HIGH,
+    Test_Check(f.weapon_lighting == 0 && f.prop_lighting == 0 && f.count == 0 && f.shadow_quality == R_SHADOW_HIGH,
                "off shows nothing");
     R_LightsReset();
 }
@@ -682,11 +684,6 @@ static void model_edges(void) {
     R_FramePacketFree(&packet);
     free(strip);
 
-    Test_Check(R_ModelAlphaSet(-0.0f) == MOTECH_OK &&
-                   R_ModelAlphaSet(nextafterf(1.0f, 2.0f)) == MOTECH_ERR_INVALID &&
-                   R_ModelAlphaSet(nextafterf(0.0f, -1.0f)) == MOTECH_ERR_INVALID &&
-                   R_ModelAlphaSet(1.0f) == MOTECH_OK,
-               "alpha is exactly 0 to 1");
     R_ModelRelease(UINT32_MAX);
     R_ModelRelease(model);
 }

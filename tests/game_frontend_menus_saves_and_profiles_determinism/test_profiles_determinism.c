@@ -72,6 +72,12 @@ int UI_ScreenClose(int owner) {
     return MOTECH_OK;
 }
 
+int UI_ScreenCut(int owner, UI_CutHow how) {
+    (void)how;
+    s_top = owner;
+    return MOTECH_OK;
+}
+
 int UI_ScreenRefresh(int owner) {
     return owner == s_top ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
 }

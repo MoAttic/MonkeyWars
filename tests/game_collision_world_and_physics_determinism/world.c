@@ -357,6 +357,11 @@ void InstCol_ProcessEntityContacts(ActorMotion *motion) {
     (void)motion;
 }
 
+/* The world of the test is no pack arena, so it has no mesh. */
+void Level_TraceMesh(ActorMotion *ray) {
+    (void)ray;
+}
+
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list arguments;
 

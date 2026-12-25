@@ -53,6 +53,7 @@ extern void Random_SetupRandomTeams(void);
 extern int Frontend_BeginTitleFade(void);
 extern int Frontend_BeginModeFade(int target);
 extern void Frontend_InitMatchResultsMenu(void);
+extern void G_ResultsFrameTick(void);
 extern int G_MenuResultsAction(int owner, const MwuiAction *action);
 extern int G_MenuTitleAction(int owner, const MwuiAction *action);
 extern int G_MenuPauseAction(int owner, const MwuiAction *action);
@@ -211,6 +212,30 @@ bool G_FrontendActive(void) {
 
 void UI_FadeBuilt(uint8_t alpha) {
     mix_value(&s_flow_hash, alpha);
+}
+
+/* The 3D of a menu page draws at once. */
+bool UI_SceneSettled(int layer) {
+    (void)layer;
+    return true;
+}
+
+/* The sweep over a finished match, which covers the screen for a few built frames. */
+enum { SWEEP_FRAMES = 3 };
+static int s_sweep;
+
+void ResultsSweep_Start(void) {
+    s_sweep = SWEEP_FRAMES;
+    note("sweep ");
+}
+
+int ResultsSweep_Step(void) {
+    s_sweep -= s_sweep > 0;
+    return s_sweep > 0;
+}
+
+int ResultsSweep_Active(void) {
+    return s_sweep > 0;
 }
 
 /* The frame draws are the only readers of the reference viewport, so they alone feed the draw
@@ -390,6 +415,7 @@ static void match_begin(GameSession *session) {
 static void tick(void) {
     (void)Game_Tick(&g_gameSession);
     G_MenuTitleTick();
+    G_ResultsFrameTick();
     mix_value(&s_flow_hash, g_gameSession.mode);
     mix_value(&s_flow_hash, g_gameSession.target);
     mix_value(&s_flow_hash, g_gameSession.phase);
@@ -634,16 +660,21 @@ static void skipped_intro_lands_on_main(void) {
                "a skipped intro lands on the main menu");
 }
 
-/* The title has no idle timer: nothing but the runner starts the demo. */
-static void idle_title_stays(void) {
+/* A press page left alone starts the demo, which ends the boot sequence's hold on the press. */
+static void idle_title_starts_the_demo(void) {
     boot(0xA5);
     boot_presses();
-    s_log[0] = '\0';
-    steps(4000);
+    s_random = 7;
+    steps(TITLE_ATTRACT_IDLE_TICKS / 2);
     Test_Check(g_gameSession.mode == MODE_TITLE &&
                    UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_PRESS &&
-                   g_gameSettings.counters.transitionActive == 0 && count_of("start ") == 0,
-               "two idle times past the demo timeout leave the title where it was");
+                   g_gameSettings.counters.transitionActive == 0,
+               "half the wait leaves the title where it was");
+    for (int i = 0; i < 4000 && g_gameSession.mode != MODE_MATCH; i++) {
+        step();
+    }
+    Test_Check(g_gameSession.mode == MODE_MATCH && g_gameSettings.counters.transitionActive == 1,
+               "the whole wait starts the demo");
 }
 
 /* The demo as the attract runner request starts it. */
@@ -898,7 +929,8 @@ static void full_loop(void) {
         steps(20);
         g_currentResultMode = (LevelGoal){.kind = 2};
         Frontend_InitMatchResultsMenu();
-        steps(4);
+        Test_Check(UI_ScreenTop(UI_LAYER_MENU) != PAGE_RESULTS, "the sweep comes before the results");
+        steps(SWEEP_FRAMES + 1);
         Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAGE_RESULTS, "the results are up");
         press_start(1);
         Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAGE_RESULTS, "Start cannot pause the results");
@@ -934,15 +966,19 @@ static void invalid_input_is_refused(void) {
                    G_MenuTitleAction(TITLE_OWNER_MAIN, &action) == MOTECH_ERR_INVALID,
                "unknown screens, rows and missing actions are refused");
     s_log[0] = '\0';
+    /* The router sends a press to the page on top alone. */
     for (int i = 0; i < 20; i++) {
-        Test_Check(act_title(TITLE_OWNER_PRESS, MWUI_ACT_ACTIVATE, TITLE_ID_PRESS) == MOTECH_OK,
-                   "a repeated press");
+        if (UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_PRESS) {
+            Test_Check(act_title(TITLE_OWNER_PRESS, MWUI_ACT_ACTIVATE, TITLE_ID_PRESS) == MOTECH_OK,
+                       "a repeated press");
+        }
         step();
     }
-    Test_Check(Frontend_BeginTitleFade() == 0, "a second fade is refused while one runs");
     steps(400);
     Test_Check(count_of("cut3.") == 1 && UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_MAIN,
                "twenty presses open one main menu once");
+    Test_Check(Frontend_BeginTitleFade() == 1 && Frontend_BeginTitleFade() == 0,
+               "a second fade is refused while one runs");
 }
 
 /* One input of the determinism matrix, and the digests it gives. */
@@ -1044,7 +1080,7 @@ int main(int argc, char **argv) {
         fresh(boot_reaches_the_title);
         fresh(early_press_is_dropped);
         fresh(skipped_intro_lands_on_main);
-        fresh(idle_title_stays);
+        fresh(idle_title_starts_the_demo);
     } else if (strcmp(which, "demo") == 0) {
         fresh(demo_button_abort);
         fresh(demo_press_abort);

@@ -74,6 +74,7 @@ void Scene_ReleaseCachedGeometry(void *scene) {
     (void)scene;
 }
 void G_SoundStopAll(void) {}
+void R_RigClear(void) {}
 uint32_t G_SoundFlat(uint32_t cue) {
     Test_Check(cue == 540U, "the selection cue plays");
     sounds++;

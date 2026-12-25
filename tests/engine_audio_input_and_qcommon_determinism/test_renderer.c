@@ -126,8 +126,7 @@ static void passes_scenario(Det *det, int poison, uint32_t index) {
 static void lights_scenario(Det *det, int poison, uint32_t index) {
     const uint32_t hz = det_rates[index];
     R_LightsReset();
-    R_LightsSetEnabled(1);
-    R_LightsSetMode(R_LIGHT_MODE_HYBRID);
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LightsSetShadowQuality(R_SHADOW_HIGH);
     uint32_t state = 43u;
     static R_LightFrame frame;

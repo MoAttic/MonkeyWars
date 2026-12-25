@@ -142,6 +142,20 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
     return MOTECH_OK;
 }
 
+/** The picture of the loadout items: the middle half of the target. */
+int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out) {
+    *out = (MwuiRect){target_w * 0.25f, target_h * 0.25f, target_w * 0.75f, target_h * 0.75f};
+    return MOTECH_OK;
+}
+
+/** A console page over the whole target. */
+MwuiRect mwui_square_box(MwuiRect page, const MwuiWiden *widen, MwuiCells cells, MwuiHold hold) {
+    (void)widen;
+    (void)cells;
+    (void)hold;
+    return page;
+}
+
 void Hud_TargetSize(uint32_t *width, uint32_t *height) {
     *width = g_seam.width;
     *height = g_seam.height;

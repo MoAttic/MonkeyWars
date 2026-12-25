@@ -189,12 +189,11 @@ static inline void scene_translation(float m[16], float x, float y, float z) {
     m[14] = z;
 }
 
-/* Publishes the two ticks around the picture at a fixed instant of 0.1234 seconds and sets the
- * alpha between them, so each tick rate places the actor elsewhere. */
+/* Publishes the two newest ticks at a fixed instant of 0.1234 seconds, so each tick rate places the
+ * actor elsewhere. */
 static inline void scene_publish(uint32_t tick_rate) {
     const double ticks = 0.1234 * (double)tick_rate;
     const uint32_t tick = (uint32_t)ticks;
-    Test_Check(R_ModelAlphaSet((float)(ticks - (double)tick)) == MOTECH_OK, "the alpha is set");
     R_InterpGlobalReset();
     for (uint32_t step = 0; step < 2; ++step) {
         float m[16];
@@ -208,7 +207,6 @@ static inline void scene_lights(bool on) {
     R_LightsReset();
     if (!on)
         return;
-    R_LightsSetEnabled(1);
     R_LightsBeginFrame();
     R_LightsSetCamera((const float[3]){0, 0, 10}, (const float[3]){0, 0, -1});
     R_LightsAdd(1.0f, 1.0f, 2.0f, 200.0f, 1.0f, 0.5f, 0.2f, 1.0f, R_LIGHT_ROCKET | R_LIGHT_SHADOW);

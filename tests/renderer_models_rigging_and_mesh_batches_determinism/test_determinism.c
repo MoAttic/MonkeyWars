@@ -149,7 +149,6 @@ static uint64_t run_scene(const Input *in, uint8_t poison) {
         R_InterpGlobalReset();
         publish(tick, in->hz);
         publish((uint64_t)tick + 1u, in->hz);
-        Test_Check(R_ModelAlphaSet((float)(ticks - tick)) == MOTECH_OK, "alpha is set");
         R_LightsBeginFrame();
         R_LightsSetCamera((const float[3]){0, 1, 20}, (const float[3]){0, 0, -1});
         R_LightsAdd((float)moment * 20.0f, 1.0f, 2.0f, 200.0f, 1.0f, 0.5f, 0.2f, 1.0f,

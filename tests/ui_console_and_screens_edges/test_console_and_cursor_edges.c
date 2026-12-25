@@ -114,7 +114,7 @@ static UI_Assets *fixture_assets(void)
     static MoTechImage skins[MWUI_SKIN_COUNT];
     static const MoTechImage atlas = {UI_FONT_COLUMNS * CELL_W, UI_FONT_ROWS * CELL_H, s_font};
     memset(s_font, 255, sizeof s_font);
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++) {
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
         const MwuiSkinSpec *spec = mwui_theme_skin(mwui_theme_shared(), (MwuiSkin)i);
         skin_px[i] = calloc((size_t)spec->width * (size_t)spec->height, 4);
         Test_Check(skin_px[i] != nullptr, "skin pixels");
@@ -305,7 +305,7 @@ static void check_cursor(void)
     MoTechVfs *empty = motech_vfs_create();
     MoTechVfs *vfs = motech_vfs_create();
     Test_Check(empty && vfs, "two VFS");
-    motech_vfs_set_fs(vfs, motech_fs_posix());
+    motech_vfs_set_fs(vfs, motech_fs_host());
     Test_Check(motech_vfs_add_layer(vfs, "ui", UI_ASSET_DIR) == MOTECH_OK, "the asset directory mounts");
     check_cursor_unloaded(empty);
 

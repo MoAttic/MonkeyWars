@@ -212,32 +212,30 @@ void Case_TrialMap(void) {
  * refuses a refresh. */
 void Case_Sweep(void) {
     const UI_ScreenDef *def = Fixture_Screen(RESULTS_OWNER_RESULTS);
+    const UI_ScreenDef *wipe = Fixture_Screen(RESULTS_OWNER_WIPE);
     Fixture_Match(RESULTS_GOAL_DEATHMATCH, 0xA5);
     Fixture_Human(0, "ANA", 1);
     Frontend_InitMatchResultsMenu();
-    Test_Check(g_log.top == RESULTS_OWNER_RESULTS && ResultsSweep_Active(),
-               "the results open under the sweep");
+    Test_Check(g_log.top == RESULTS_OWNER_WIPE && g_log.opened == 0 && ResultsSweep_Active(),
+               "the sweep comes before the results");
     for (int tick = 1; tick <= RESULTS_SWEEP_FRAMES; tick++) {
-        int focus = RESULTS_ROW_QUIT;
-        const MwuiNode *cover = def->build(def->state, &focus);
+        int focus = 0;
+        const MwuiNode *cover = wipe->build(wipe->state, &focus);
         Test_Check(cover != nullptr && cover->child_count == 1 && focus == 0,
                    "no row can be picked under the sweep");
         G_ResultsFrameTick();
         Test_Check(ResultsSweep_Active() == (tick < RESULTS_SWEEP_FRAMES) &&
-                       g_log.refreshes == tick,
+                       g_log.refreshes == (tick < RESULTS_SWEEP_FRAMES ? tick : tick - 1) &&
+                       g_log.opened == (tick == RESULTS_SWEEP_FRAMES),
                    "one frame a tick");
     }
     G_ResultsFrameTick();
-    Test_Check(g_log.refreshes == RESULTS_SWEEP_FRAMES, "a finished sweep refreshes nothing");
+    Test_Check(g_log.refreshes == RESULTS_SWEEP_FRAMES - 1 && g_log.opened == 1 &&
+                   g_log.top == RESULTS_OWNER_RESULTS,
+               "a finished sweep refreshes nothing");
     int focus = 0;
     Test_Check(def->build(def->state, &focus) != nullptr && focus == RESULTS_ROW_CONTINUE,
                "then the page takes the focus");
-
-    ResultsSweep_Start();
-    g_log.refresh_status = MOTECH_ERR_NOT_FOUND;
-    G_ResultsFrameTick();
-    Test_Check(!ResultsSweep_Active() && ResultsSweep_Frame() == 0,
-               "a refused refresh stops the sweep");
 
     /* A bot of no known difficulty leaves the page nothing to show. */
     Fixture_Bot(7, "BAD", 1)->team = 3;

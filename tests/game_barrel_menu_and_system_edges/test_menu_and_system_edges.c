@@ -46,7 +46,8 @@ static UI_ScreenDef screen(int owner, const char *name) {
                           .layer = UI_LAYER_MENU,
                           .name = name,
                           .build = build,
-                          .text = text};
+                          .text = text,
+                          .type = &UI_SCREEN_MENU};
 }
 
 static void test_definitions(void) {

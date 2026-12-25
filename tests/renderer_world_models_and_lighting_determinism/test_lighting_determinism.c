@@ -19,7 +19,8 @@ static void lighting_reset(void) {
 }
 
 static void det_frame(Det *d, const R_LightFrame *f) {
-    det_u64(d, (uint64_t)f->enabled);
+    det_u64(d, (uint64_t)f->weapon_lighting);
+    det_u64(d, (uint64_t)f->prop_lighting);
     det_u64(d, (uint64_t)f->count);
     for (int i = 0; i < f->count; ++i) {
         const R_DynamicLight *l = &f->lights[i];
@@ -135,7 +136,7 @@ static void world_lit_pass(Det *d, const R_LightSet *set, const Det_Case *at) {
 static uint64_t lighting_scenario(const void *input) {
     const Lighting *in = input;
     Det d = det_start();
-    R_LightsSetMode(R_LIGHT_MODE_ENHANCED);
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LightsSetShadowQuality(99);
     /* A tenth of a second of play, the lights lit for the first half and fading over the rest. */
     const int frames = (int)(in->at.hz / 10) + 2;
@@ -170,13 +171,14 @@ static uint64_t lighting_scenario(const void *input) {
     R_LightsFinishFrame();
     R_LightFrame lf = snapshot();
     Test_Check(lf.count == 0 && lf.caster_count == 0, "a menu frame clears the gameplay lights");
-    R_LightsSetEnabled(0);
+    R_LightsSetWeaponLighting(0);
+    R_LightsSetPropLighting(0);
     lf = snapshot();
-    Test_Check(!lf.enabled && lf.count == 0, "switched off shows nothing");
+    Test_Check(!lf.weapon_lighting && !lf.prop_lighting && lf.count == 0, "switched off shows nothing");
     det_frame(&d, &lf);
     R_LightsReset();
     lf = snapshot();
-    Test_Check(lf.count == 0 && lf.mode == R_LIGHT_MODE_HYBRID && lf.shadow_quality == R_SHADOW_OFF,
+    Test_Check(lf.count == 0 && lf.mode == R_LIGHT_MODE_AUTHENTIC && lf.shadow_quality == R_SHADOW_OFF,
                "a reset returns the defaults");
     det_frame(&d, &lf);
     return d.hash;

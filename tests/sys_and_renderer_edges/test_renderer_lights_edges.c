@@ -203,26 +203,27 @@ static void test_sources(void) {
 static void test_settings_and_tail(void) {
     R_LightsReset();
     R_LightsSetMode(INT_MIN);
-    Test_Check(R_LightsMode() == R_LIGHT_MODE_CLASSIC, "a mode below the span");
+    Test_Check(R_LightsMode() == R_LIGHT_MODE_AUTHENTIC, "a mode below the span");
     R_LightsSetMode(INT_MAX);
-    Test_Check(R_LightsMode() == R_LIGHT_MODE_ENHANCED, "a mode above the span");
+    Test_Check(R_LightsMode() == R_LIGHT_MODE_DYNAMIC, "a mode above the span");
     R_LightsSetShadowQuality(INT_MIN);
     Test_Check(R_LightsShadowQuality() == R_SHADOW_OFF, "a quality below the span");
     R_LightsSetShadowQuality(INT_MAX);
     Test_Check(R_LightsShadowQuality() == R_SHADOW_HIGH, "a quality above the span");
-    Test_Check(!R_LightsDynamicActive(0, INT_MAX) && !R_LightsDynamicActive(1, INT_MIN) &&
-                   R_LightsDynamicActive(-1, INT_MAX),
-               "the switch and the mode together");
 
-    R_LightsSetEnabled(-5);
-    Test_Check(R_LightsEnabled() == 1, "any nonzero switches on");
-    R_LightsSetEnabled(0);
+    R_LightsSetWeaponLighting(-5);
+    R_LightsSetPropLighting(INT_MIN);
+    Test_Check(R_LightsWeaponLighting() == 1 && R_LightsPropLighting() == 1, "any nonzero switches on");
+    R_LightsSetWeaponLighting(0);
+    R_LightsSetPropLighting(0);
     begin_at_origin();
     add_white(0.0f, 100.0f, 1.0f, R_LIGHT_WORLD);
     const R_LightFrame off = commit();
-    Test_Check(!off.enabled && off.count == 0 && off.mode == R_LIGHT_MODE_ENHANCED, "off shows no light");
+    Test_Check(!off.weapon_lighting && !off.prop_lighting && off.count == 0 && off.mode == R_LIGHT_MODE_DYNAMIC,
+               "off shows no light");
     R_LightsReset();
-    Test_Check(R_LightsEnabled() && R_LightsMode() == R_LIGHT_MODE_HYBRID && R_LightsShadowQuality() == R_SHADOW_OFF,
+    Test_Check(R_LightsWeaponLighting() && R_LightsPropLighting() && R_LightsMode() == R_LIGHT_MODE_AUTHENTIC &&
+                   R_LightsShadowQuality() == R_SHADOW_OFF,
                "a reset restores the settings");
 
     Test_Check(R_LightsTailFrames(INT_MIN) == 0 && R_LightsTailFrames(0) == 0, "no age, no tail");
@@ -303,7 +304,7 @@ static void test_lava_full_table_and_reuse(void) {
     Test_Check(R_LavaEmit(first[0], first[1], first[2], NAN) == R_LAVA_MAX_LIGHTS, "lava shines at a broken time");
     const R_LightFrame frame = commit();
     Test_Check(frame.count == R_LAVA_MAX_LIGHTS && frame.lights[0].flags == R_LIGHT_LAVA, "as lava lights");
-    R_LightsSetEnabled(0);
+    R_LightsSetPropLighting(0);
     Test_Check(R_LavaEmit(first[0], first[1], first[2], 0.0f) == 0, "lights off shows no lava");
 
     R_LightsReset();

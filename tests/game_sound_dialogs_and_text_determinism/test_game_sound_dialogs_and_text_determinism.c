@@ -216,6 +216,13 @@ void R_FontLanguageSet(int language) {
 float Hud_TextAspectScale(void) {
     return 1.0f;
 }
+/* One target pixel is one reference unit. */
+float Hud_TargetX(float x) {
+    return x;
+}
+float Hud_TargetY(float y) {
+    return y;
+}
 int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY,
                const uint8_t rgba[4]) {
     glyph_lines++;
@@ -293,8 +300,6 @@ static void reset(int poison, int width, int height) {
     g_tutorialStatusBars.envR = 255;
     g_tutorialStatusBars.envG = 200;
     g_tutorialStatusBars.envB = 100;
-    g_tutorialStatusBars.shadowX = 2;
-    g_tutorialStatusBars.shadowY = 2;
     last_cue = 0;
     last_gain = 0.0f;
     cue_count = glyph_lines = glyphs_remembered = 0;

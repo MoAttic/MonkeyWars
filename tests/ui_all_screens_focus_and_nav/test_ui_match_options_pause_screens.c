@@ -26,7 +26,7 @@ static const int k_picking[] = {
 /* The screens that build from the row the cursor is on, besides the options pages. */
 static const int k_keeping[] = {
     MATCH_SCREEN_SCENARIO, MATCH_SCREEN_OPTIONS,  PLAYERS_SCREEN_HUB,     PLAYERS_SCREEN_BINDINGS,
-    PLAYERS_SCREEN_RESET,  PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_DEVICES, PLAYERS_SCREEN_SETTINGS};
+    PLAYERS_SCREEN_RESET,  PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_DEVICES};
 
 static PauseView g_pause;
 static int g_calls;

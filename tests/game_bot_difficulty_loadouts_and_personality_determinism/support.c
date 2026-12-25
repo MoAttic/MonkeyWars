@@ -180,6 +180,12 @@ unsigned char *ProfileStorage(void) {
     return (unsigned char *)g_localPlayerProfiles;
 }
 void TitleWhoosh_Reset(void) {}
+void G_BootPress(void) {}
+void G_SequenceBegin(void) {}
+_Noreturn void G_Fatal(const char *format, ...) {
+    (void)fprintf(stderr, "the units stopped the game: %s\n", format);
+    abort();
+}
 void ScenarioSetup_SetCupCategory(int category) {
     (void)category;
 }

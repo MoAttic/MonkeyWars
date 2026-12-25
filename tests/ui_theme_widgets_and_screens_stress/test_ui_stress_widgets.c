@@ -343,7 +343,7 @@ static void theme_audit(void) {
     check(mwui_theme_audit(nullptr, report, sizeof report) == 1 && report[0] != '\0',
           "no theme is one defect");
     check(mwui_theme_audit(nullptr, nullptr, 0) == 1, "no theme and no report");
-    check(mwui_theme_skin(nullptr, MWUI_SKIN_PANEL) == nullptr, "no theme, no skin");
+    check(mwui_theme_skin(nullptr, MWUI_SKIN_BUTTON) == nullptr, "no theme, no skin");
     check(mwui_theme_skin(shared, MWUI_SKIN_NONE) == nullptr &&
               mwui_theme_skin(shared, (MwuiSkin)opaque(-1)) == nullptr &&
               mwui_theme_skin(shared, MWUI_SKIN_COUNT) == nullptr &&
@@ -367,22 +367,22 @@ static void theme_audit(void) {
 /* ---- lifecycle ---- */
 
 static void transitions(void) {
-    for (int state = MWUI_CLOSED; state <= MWUI_CLOSING; ++state)
-        for (size_t a = 0; a < HOSTILE_COUNT; ++a)
-            for (size_t b = 0; b < HOSTILE_COUNT; ++b) {
-                MwuiTransition t = {(MwuiLifecycle)state, k_hostile[a], k_hostile[b]};
-                int ticks = 0;
-                while ((t.state == MWUI_OPENING || t.state == MWUI_CLOSING) && ticks < 400) {
-                    (void)mwui_transition_step(&t);
-                    ++ticks;
-                }
-                check(ticks < 400, "state %d from %g %g ends", state, (double)k_hostile[a],
-                      (double)k_hostile[b]);
-            }
+    for (int motion = MWUI_MOTION_EXPAND; motion < MWUI_MOTION_COUNT; ++motion) {
+        MwuiTransition t;
+        check(mwui_transition_init(&t, (MwuiMotion)motion) == MOTECH_OK, "motion %d starts", motion);
+        for (int closing = 0; closing < 2; ++closing) {
+            (void)(closing ? mwui_transition_close(&t) : mwui_transition_open(&t));
+            int ticks = 0;
+            while (mwui_transition_step(&t) == 0 && ticks < 400)
+                ++ticks;
+            check(ticks < 400, "motion %d ends", motion);
+            check(mwui_transition_pose(&t).visible == !closing, "motion %d ends the way it went", motion);
+        }
+    }
     for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT + 1; ++r) {
         const unsigned hz = r < TEST_MATRIX_RATE_COUNT ? test_matrix_rates[r].hz : 1u;
         MwuiTransition now, before;
-        mwui_transition_init(&now);
+        check(mwui_transition_init(&now, MWUI_MOTION_EXPAND) == MOTECH_OK, "a panel starts");
         check(mwui_transition_open(&now) == MWUI_EVENT_OPEN_SOUND &&
                   mwui_transition_open(&now) == 0,
               "one open sound");
@@ -401,24 +401,27 @@ static void transitions(void) {
                     check(mwui_transition_close(&now) == MWUI_EVENT_CLOSE_SOUND,
                           "one close sound at %u Hz", hz);
             }
-            const MwuiTransition at = mwui_transition_at(&before, &now, since);
+            const MwuiPose at = mwui_transition_at(&before, &now, since);
             check(at.x >= 0.0f && at.x <= 1.2f && at.y >= 0.0f && at.y <= 1.2001f,
                   "the blend stays in range at %u Hz", hz);
         }
-        check(opened == 1 && closed == 1 && !mwui_transition_visible(&now),
+        check(opened == 1 && closed == 1 && !mwui_transition_pose(&now).visible,
               "%u Hz opens and closes once", hz);
     }
-    const MwuiTransition a = {MWUI_OPEN, 0.0f, 0.0f}, b = {MWUI_OPEN, 1.0f, 1.0f};
+    MwuiTransition a, b;
+    check(mwui_transition_init(&a, MWUI_MOTION_EXPAND) == MOTECH_OK &&
+              mwui_transition_init(&b, MWUI_MOTION_EXPAND) == MOTECH_OK,
+          "two panels start");
+    mwui_transition_show(&b);
     for (size_t i = 0; i < HOSTILE_COUNT; ++i) {
-        const MwuiTransition at = mwui_transition_at(&a, &b, (double)k_hostile[i]);
+        const MwuiPose at = mwui_transition_at(&a, &b, (double)k_hostile[i]);
         check(at.x >= 0.0f && at.x <= 1.0f, "phase %g is clamped", (double)k_hostile[i]);
     }
-    check(mwui_transition_at(nullptr, &b, 0.5).state == MWUI_CLOSED,
-          "a blend of nothing is closed");
-    mwui_transition_init(nullptr);
+    check(!mwui_transition_at(nullptr, &b, 0.5).visible, "a blend of nothing is closed");
+    check(mwui_transition_init(nullptr, MWUI_MOTION_EXPAND) == MOTECH_ERR_INVALID, "no panel starts");
     mwui_transition_show(nullptr);
     check(!mwui_transition_open(nullptr) && !mwui_transition_close(nullptr) &&
-              !mwui_transition_step(nullptr) && !mwui_transition_visible(nullptr),
+              !mwui_transition_step(nullptr) && !mwui_transition_pose(nullptr).visible,
           "no panel, no event");
 }
 
@@ -890,12 +893,12 @@ static int lent_read(void *self, const char *path, size_t max, void **data, size
         *size = g_atlas_size;
         return MOTECH_OK;
     }
-    const MoTechFs *real = motech_fs_posix();
+    const MoTechFs *real = motech_fs_host();
     return real->read(real->self, path, max, data, size);
 }
 
 static int load_pack(const char *atlas, size_t size) {
-    MoTechFs lent = *motech_fs_posix();
+    MoTechFs lent = *motech_fs_host();
     lent.read = lent_read;
     MoTechVfs *vfs = motech_vfs_create();
     motech_vfs_set_fs(vfs, &lent);
@@ -929,7 +932,7 @@ static void damaged_pack(const char *atlas, size_t size, const char *what, size_
 }
 
 static void hostile_pack(void) {
-    const MoTechFs *fs = motech_fs_posix();
+    const MoTechFs *fs = motech_fs_host();
     void *data = nullptr;
     size_t size = 0;
     check(fs->read(fs->self, UI_ASSET_DIR "/data/ui/buttons/atlas.json", 1u << 20u, &data, &size) ==

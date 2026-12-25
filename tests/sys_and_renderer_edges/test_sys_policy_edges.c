@@ -198,20 +198,6 @@ static void test_window_modes(void) {
     Test_Check(!Sys_WindowPlanFor(unknown, &plan), "an unknown mode is refused");
     Test_Check(plan.fullscreen && plan.exclusive, "a refusal leaves the plan");
     Test_Check(Sys_WindowModeOf(false, true) == SYS_WINDOW_WINDOWED, "a window is never exclusive");
-
-    int w = -7;
-    int h = -7;
-    Test_Check(!Sys_ExclusiveModeSize(640, 480, 0, 777, &w, &h), "no desktop width");
-    Test_Check(!Sys_ExclusiveModeSize(640, 480, 1337, 0, &w, &h), "no desktop height");
-    Test_Check(!Sys_ExclusiveModeSize(640, 480, (uint32_t)INT32_MAX + 1u, 777, &w, &h), "a desktop past int");
-    Test_Check(!Sys_ExclusiveModeSize(640, 480, 1337, UINT32_MAX, &w, &h), "a desktop past int high");
-    Test_Check(w == -7 && h == -7, "a refusal leaves the size");
-    Test_Check(Sys_ExclusiveModeSize(0, 0, 1337, 777, &w, &h) && w == 1337 && h == 777, "no size is the desktop");
-    Test_Check(Sys_ExclusiveModeSize(UINT32_MAX, 419, 20000, 10984, &w, &h) && w == 20000 && h == 419,
-               "each axis is cut on its own");
-    Test_Check(Sys_ExclusiveModeSize(UINT32_MAX, UINT32_MAX, INT32_MAX, INT32_MAX, &w, &h) && w == INT32_MAX &&
-                   h == INT32_MAX,
-               "the largest desktop");
 }
 
 static void test_scaled_target(void) {

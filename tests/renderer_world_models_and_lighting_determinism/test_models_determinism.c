@@ -265,7 +265,6 @@ static uint64_t scene_scenario(const void *input) {
     R_LightsAdd(9, 0, 0, 20, 1, 1, 1, 1, R_LIGHT_MUZZLE | R_LIGHT_VIEWMODEL);
     R_LightsAddCaster(0, 0, 0, 12);
     R_LightsCommitFrame();
-    Test_Check(R_ModelAlphaSet((float)(when - tick)) == MOTECH_OK, "the alpha is set");
     for (uint32_t player = 0; player < s->players; ++player) {
         R_ModelWeaponSet(false);
         draw_view(s, &(Assets){model, flare, icon, tick}, player);

@@ -126,6 +126,14 @@ int UI_ScreenTop(int layer) {
     (void)layer;
     return -1;
 }
+int TextLoad_GetArtsendPrimaryButtonMask(void) {
+    const FrontendInputSelector *selector = g_artsendTextureViewer.selector;
+    return (int)(1U << selector->primaryButton);
+}
+int TextLoad_GetArtsendSecondaryButtonMask(void) {
+    const FrontendInputSelector *selector = g_artsendTextureViewer.selector;
+    return (int)(1U << selector->secondaryButton);
+}
 void Control_ReadControllerStates(void) {}
 int Cinema_IsSequenceInWindow(void) {
     return s_window;

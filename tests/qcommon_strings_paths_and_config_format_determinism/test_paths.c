@@ -23,7 +23,7 @@
 static char work[64];
 
 static void remove_work(void) {
-    const MoTechFs *fs = motech_fs_posix();
+    const MoTechFs *fs = motech_fs_host();
     Test_Check(fs->remove_all(fs->self, work) == MOTECH_OK, "the work folder is removed");
 }
 

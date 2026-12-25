@@ -292,7 +292,7 @@ static UI_Assets *make_assets(void) {
         g_font_px[i] = (uint8_t)(i * 13u);
     for (size_t i = 0; i < sizeof g_portrait_px; ++i)
         g_portrait_px[i] = (uint8_t)(i * 29u);
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; ++i) {
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; ++i) {
         const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)i);
         const size_t bytes = (size_t)spec->width * (size_t)spec->height * 4u;
         uint8_t *px = malloc(bytes);
@@ -500,8 +500,8 @@ static void run_theme(void) {
     static MwuiTheme broken;
     broken = *theme;
     broken.design_w = 0.0f;
-    broken.skin[MWUI_SKIN_PANEL].pack_path = broken.skin[MWUI_SKIN_BUTTON].pack_path;
-    broken.skin[MWUI_SKIN_TAB].inset_left = 400;
+    broken.skin[MWUI_SKIN_FOCUS_BAR].pack_path = broken.skin[MWUI_SKIN_BUTTON].pack_path;
+    broken.skin[MWUI_SKIN_CONSOLE].inset_left = 400;
     broken.color[MWUI_COLOR_TEXT] = 0;
     broken.spacing.pad = -1.0f;
     static const int capacities[] = {1, 2, 7, 64, 4096};

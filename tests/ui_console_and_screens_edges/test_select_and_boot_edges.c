@@ -306,27 +306,24 @@ static void check_equipment_page(const UI_Assets *assets)
 
 static void check_join_page(const UI_Assets *assets)
 {
-    s_game = (UI_SelectState){0};
+    /* Bots with no words still have their rows. */
+    s_game = (UI_SelectState){.bots = UI_SELECT_BOTS};
     open_screen(assets, UI_SELECT_OWNER_JOIN);
-    Test_Check(spelled("BOT") && spelled("CHARACTER") && spelled("RANDOMIZE") && spelled("CONFIRM"),
-               "empty values leave the labels of the rows");
-    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_JOIN_BOT, "the cursor starts on the bot");
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_JOIN_ROW, "the cursor starts on the first bot");
     Test_Check(press(MWUI_IN_UP, 0) == 0, "up from the first row does not wrap");
     Test_Check(press(MWUI_IN_LEFT, 0) == 1 && s_action.kind == MWUI_ACT_ADJUST && s_action.delta == -1,
-               "left turns the bot back");
+               "left turns the character back");
     Test_Check(press(MWUI_IN_RIGHT, 0) == 1 && s_action.kind == MWUI_ACT_ADJUST && s_action.delta == 1,
-               "right turns the bot on");
-    static const int below[] = {UI_SELECT_ID_JOIN_MODEL, UI_SELECT_ID_JOIN_RANDOM, UI_SELECT_ID_JOIN_ACCEPT,
-                                UI_SELECT_ID_JOIN_BACK};
-    for (size_t i = 0; i < sizeof below / sizeof below[0]; i++)
-        Test_Check(press(MWUI_IN_DOWN, 0) == 1 && s_action.id == below[i], "down steps one row");
+               "right turns the character on");
+    for (int bot = 1; bot < UI_SELECT_BOTS; bot++)
+        Test_Check(press(MWUI_IN_DOWN, 0) == 1 && s_action.id == UI_SELECT_ID_JOIN_ROW + bot, "down steps one bot");
     Test_Check(press(MWUI_IN_DOWN, 0) == 0, "down from the last row does not wrap");
 
-    (void)snprintf(s_game.join_bot, sizeof s_game.join_bot, "ADON");
-    (void)snprintf(s_game.join_rank, sizeof s_game.join_rank, "RANK 7");
-    (void)snprintf(s_game.join_model, sizeof s_game.join_model, "CAMPAIGNER");
+    (void)snprintf(s_game.join[0].name, sizeof s_game.join[0].name, "ADON");
+    (void)snprintf(s_game.join[0].tier, sizeof s_game.join[0].tier, "EASY");
+    (void)snprintf(s_game.join[1].name, sizeof s_game.join[1].name, "CAMPAIGNER");
     open_screen(assets, UI_SELECT_OWNER_JOIN);
-    Test_Check(spelled("ADON") && spelled("RANK7") && spelled("CAMPAIGNER"), "the values show");
+    Test_Check(spelled("ADON") && spelled("EASY") && spelled("CAMPAIGNER"), "the values show");
 }
 
 /* ---- the expansions page ----------------------------------------------------------------------------------------- */
@@ -562,7 +559,7 @@ static UI_Assets *fixture_assets(void)
     static const MoTechImage atlas = {UI_FONT_COLUMNS * CELL_W, UI_FONT_ROWS * CELL_H, s_font};
     static const MoTechImage one = {1, 1, pixel};
     memset(s_font, 255, sizeof s_font);
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++) {
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
         const MwuiSkinSpec *spec = mwui_theme_skin(mwui_theme_shared(), (MwuiSkin)i);
         skin_px[i] = calloc((size_t)spec->width * (size_t)spec->height, 4);
         Test_Check(skin_px[i] != nullptr, "skin pixels");

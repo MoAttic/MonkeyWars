@@ -252,7 +252,7 @@ void matrix_suite(const char *self) {
         CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
         void *data = nullptr;
         size_t size = 0;
-        const MoTechFs *fs = motech_fs_posix();
+        const MoTechFs *fs = motech_fs_host();
         CHECK(fs->read(fs->self, paths[i], 1u << 20u, &data, &size) == MOTECH_OK && size > 1000);
         if (i == 0) {
             first = data;

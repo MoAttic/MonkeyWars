@@ -136,29 +136,14 @@ static void ammunition(void) {
 }
 
 extern const char s_systembootdoneText[];
-extern const float g_Onscrn1Words1[];
-extern const float k_intensityTextureFourAsWord[];
 extern const float g_maskedImageTextureCoordinateScaleWordsUsRev1[];
 extern const float g_OnScreen_DrawStatusBarsConstantWords[];
-extern unsigned char g_GamecoreTrailingBytesBlock2[], g_GamecoreTrailingBytesBlock3[];
-extern unsigned char g_SystemTrailingBytes[], g_SystemTrailingBytesBlock2[],
-    g_SystemTrailingBytesBlock3[];
-extern unsigned char g_ItemmenuTrailingBytes[];
 
 static void constants(void) {
     Test_Check(strcmp(s_systembootdoneText, "systembootdone") == 0, "the boot text is terminated");
-    Test_Check(g_Onscrn1Words1[0] == 1.0f && k_intensityTextureFourAsWord[0] == 4.0f &&
-                   g_maskedImageTextureCoordinateScaleWordsUsRev1[0] == 4.0f &&
+    Test_Check(g_maskedImageTextureCoordinateScaleWordsUsRev1[0] == 4.0f &&
                    g_OnScreen_DrawStatusBarsConstantWords[0] == 0.7f,
                "the on screen constants");
-    Test_Check(
-        g_GamecoreTrailingBytesBlock2[0] == 0x27 && g_GamecoreTrailingBytesBlock2[11] == 0x54 &&
-            g_GamecoreTrailingBytesBlock3[0] == 0x8E && g_GamecoreTrailingBytesBlock3[11] == 0x05,
-        "the gamecore regional bytes are whole");
-    Test_Check(g_SystemTrailingBytes[0] == 0x8F && g_SystemTrailingBytes[11] == 0x18 &&
-                   g_SystemTrailingBytesBlock2[7] == 0x25 &&
-                   g_SystemTrailingBytesBlock3[7] == 0x14 && g_ItemmenuTrailingBytes[3] == 0x12,
-               "the system and item menu regional bytes are whole");
 }
 
 void Test_Data(void) {

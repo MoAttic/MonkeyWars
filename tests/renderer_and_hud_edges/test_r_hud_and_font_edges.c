@@ -5,7 +5,6 @@
 #include "renderer/r_hud.h"
 #include "renderer/r_plugin.h"
 #include "test_check.h"
-#include "ui/menu_grade.h"
 #include "ui/ui_fade.h"
 
 #include <math.h>
@@ -347,52 +346,6 @@ static void check_fade_emit(void) {
     UI_FadeReset();
 }
 
-static void check_menu_grade(void) {
-    menu_grade_rgb(NULL);
-    menu_grade_image(NULL, 4);
-    uint8_t untouched[4] = {1, 2, 3, 4};
-    menu_grade_image(untouched, 0);
-    Test_Check(untouched[0] == 1 && untouched[3] == 4, "no texels grade nothing");
-
-    int last = 0;
-    for (int value = 0; value < 256; ++value) {
-        uint8_t rgb[3] = {(uint8_t)value, (uint8_t)value, (uint8_t)value};
-        menu_grade_rgb(rgb);
-        Test_Check(rgb[0] == rgb[1] && rgb[1] == rgb[2] && rgb[0] >= last, "greys stay grey and keep their order");
-        last = rgb[0];
-    }
-    static const uint8_t primaries[][3] = {{255, 0, 0}, {0, 255, 0}, {0, 0, 255},
-                                           {255, 255, 0}, {0, 255, 255}, {255, 0, 255}};
-    for (size_t i = 0; i < sizeof primaries / sizeof primaries[0]; ++i) {
-        uint8_t rgb[3];
-        memcpy(rgb, primaries[i], sizeof rgb);
-        menu_grade_rgb(rgb);
-        Test_Check(memcmp(rgb, primaries[i], sizeof rgb) == 0, "a full primary or secondary is already at the limit");
-    }
-}
-
-static void check_menu_shadow(void) {
-    const float dimmest = 1.0f - (float)MENU_SHADOW_STRENGTH / 100.0f;
-    static const float broken[] = {NAN, INFINITY, -INFINITY};
-    for (size_t i = 0; i < sizeof broken / sizeof broken[0]; ++i) {
-        const float bad = broken[i];
-        Test_Check(menu_shadow_light(bad, 1.0f, 640.0f, 360.0f) == 1.0f &&
-                       menu_shadow_light(1.0f, bad, 640.0f, 360.0f) == 1.0f &&
-                       menu_shadow_light(1.0f, 1.0f, bad, 360.0f) == 1.0f &&
-                       menu_shadow_light(1.0f, 1.0f, 640.0f, bad) == 1.0f,
-                   "a position or size that is not finite darkens nothing");
-    }
-    Test_Check(fabsf(menu_shadow_light(-500.0f, 180.0f, 640.0f, 360.0f) - dimmest) < 1e-5f &&
-                   fabsf(menu_shadow_light(9000.0f, 180.0f, 640.0f, 360.0f) - dimmest) < 1e-5f,
-               "a position past the window reads as its edge");
-    static const float empty[] = {0.0f, -640.0f};
-    for (size_t i = 0; i < sizeof empty / sizeof empty[0]; ++i) {
-        const float light = menu_shadow_light(0.5f, 0.5f, empty[i], empty[i]);
-        Test_Check(light >= dimmest && light <= 1.0f, "an empty window still gives a light in range");
-    }
-    menu_shadow_image(NULL);
-}
-
 int main(void) {
     const R_HostSys sys = {.present = fake_present,
                            .capture_to_memory = fake_capture,
@@ -409,8 +362,6 @@ int main(void) {
     check_hud_text_colors();
     check_fade_rates();
     check_fade_emit();
-    check_menu_grade();
-    check_menu_shadow();
     R_PluginShutdown();
     R_PluginShutdown();
     R_FontClear();

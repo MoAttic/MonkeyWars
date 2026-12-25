@@ -100,7 +100,8 @@ static uint64_t run(int poison, const TestMatrixSize *size, unsigned hz, int fir
         mix_int(ResultsSweep_Active());
         mix_int(ResultsSweep_Frame());
     }
-    Test_Check(swept == RESULTS_SWEEP_FRAMES - 1 && g_log.refreshes == RESULTS_SWEEP_FRAMES,
+    Test_Check(swept == RESULTS_SWEEP_FRAMES - 1 && g_log.refreshes == RESULTS_SWEEP_FRAMES - 1 &&
+                   g_log.top == RESULTS_OWNER_RESULTS,
                "the sweep lasts the same ticks at every rate");
 
     G_ResultsSnapshot(&view);

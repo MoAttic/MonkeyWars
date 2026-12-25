@@ -177,7 +177,7 @@ static inline void uco_assets_open(UcoAssets *fx) {
         fx->metrics.widths[i] = UCO_CELL_W;
     fx->metrics.line_height = UCO_CELL_H;
     fx->metrics.bank_count = UCO_BANKS;
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; ++i) {
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; ++i) {
         const MwuiSkinSpec *spec = mwui_theme_skin(mwui_theme_shared(), (MwuiSkin)i);
         fx->skin_pixels[i] = calloc((size_t)spec->width * (size_t)spec->height, 4);
         Test_Check(fx->skin_pixels[i] != nullptr, "a skin allocates");

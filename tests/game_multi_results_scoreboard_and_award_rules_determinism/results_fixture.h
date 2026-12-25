@@ -33,8 +33,7 @@ typedef struct FixtureLog {
     int cup;            /* the cup category set last, 99 while none was */
     int exit_from;      /* the screen the match exit resolved from */
     int character_pick; /* character selects opened */
-    int refreshes;      /* refreshes of screen 17 */
-    int refresh_status; /* what a refresh answers */
+    int refreshes;      /* refreshes of the sweep */
     int saves;          /* cards written */
     int cues;           /* menu cues played */
     int quick;          /* what Menu_IsQuickmatchMatch answers */

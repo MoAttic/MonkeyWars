@@ -66,7 +66,7 @@ static void look_players_out_of_range(void)
         IN_LookClear(player);
         const IN_ModernInput input = IN_ModernInputRead(player);
         const NativeMouseLook step = IN_LookTakeStep(player);
-        const NativeMouseLook late = IN_LookLateOffset(player, 0.5);
+        const NativeMouseLook late = IN_LookLateOffset(player);
         Test_Check(!input.has_sample && input.mouse.x == 0.0 && input.move.x == 0.0f, "no input");
         Test_Check(step.x == 0.0 && step.y == 0.0 && late.x == 0.0 && late.y == 0.0, "no angles");
         Test_Check(!IN_LookScheme(player, 2) && IN_LookCurrentScheme(player) == 0, "no scheme");
@@ -138,7 +138,7 @@ static void look_refuses_without_losing(void)
     Test_Check(step.x == 0.0 && step.y == 0.0, "the next tick drops a step nobody took");
 }
 
-/** The late offset at any alpha is a number, and the primary offset is the first player who moved. */
+/** The late offset is every count since the tick, and the primary offset is the first player who moved. */
 static void late_offsets(void)
 {
     for (int player = 0; player < IN_PLAYERS; ++player) {
@@ -146,16 +146,15 @@ static void late_offsets(void)
         IN_LookClear(player);
     }
     NativeMouseLook offset = {9.0, 9.0};
-    Test_Check(!IN_LookLatePrimary(&offset, 1.0) && offset.x == 0.0 && offset.y == 0.0, "nobody moved");
-    Test_Check(!IN_LookLatePrimary(NULL, 1.0), "no output");
+    Test_Check(!IN_LookLatePrimary(&offset) && offset.x == 0.0 && offset.y == 0.0, "nobody moved");
+    Test_Check(!IN_LookLatePrimary(NULL), "no output");
     IN_ModernInputSample(3, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){30.0, 0.0});
     IN_ModernInputSample(2, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){20.0, 0.0});
-    static const double alphas[] = {0.0, 1.0, -5.0, 5.0, NAN, INFINITY, -INFINITY, DBL_TRUE_MIN};
-    for (size_t i = 0; i < sizeof alphas / sizeof alphas[0]; ++i) {
-        const NativeMouseLook late = IN_LookLateOffset(2, alphas[i]);
-        Test_Check(near(late.x, radians_of(20.0)) && late.y == 0.0, "every count since the tick at any alpha");
+    for (int picture = 0; picture < 3; ++picture) {
+        const NativeMouseLook late = IN_LookLateOffset(2);
+        Test_Check(near(late.x, radians_of(20.0)) && late.y == 0.0, "every count since the tick on each picture");
     }
-    Test_Check(IN_LookLatePrimary(&offset, 1.0) && near(offset.x, radians_of(20.0)), "the lower player wins");
+    Test_Check(IN_LookLatePrimary(&offset) && near(offset.x, radians_of(20.0)), "the lower player wins");
 }
 
 /** Mouse reports at one rate and game ticks at another: no count is lost or turned twice. */
@@ -181,7 +180,7 @@ static void rates(int mouse_hz, int tick_hz)
     read += last.mouse.x;
     turned += last.turn.x;
     Test_Check(read == (double)mouse_hz && near(turned, radians_of((double)mouse_hz)), "every count once");
-    const NativeMouseLook late = IN_LookLateOffset(0, 1.0);
+    const NativeMouseLook late = IN_LookLateOffset(0);
     Test_Check(late.x == 0.0 && late.y == 0.0, "nothing is left over after the last tick");
 }
 

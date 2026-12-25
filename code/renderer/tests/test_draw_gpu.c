@@ -562,9 +562,14 @@ int main(int argc, char **argv) {
     plain_draw.lit = true;
     memcpy(plain_draw.model, lit_draw.model, sizeof plain_draw.model);
     memcpy(plain_draw.projection, lit_draw.projection, sizeof plain_draw.projection);
+    /* The hue rules are those of a textured surface, so both quads take a white texture. */
+    const uint8_t white_texels[16] = {255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
+    const R_MaterialSpec white_def = R_MaterialDefault(R_RegisterTexture(2, 2, white_texels));
+    lit_draw.material = plain_draw.material = R_RegisterMaterial(&white_def);
+    /* The camera faces the weapon quad, so no outline lift reaches it. */
     const R_LightSet weapon_rig = {.lights = &sun, .light_count = 1, .world_light_count = 1, .rig_count = 1,
-                                   .rig_ambient = {0.2f, 0.2f, 0.2f}, .rig_fog_near = 100000.0f,
-                                   .rig_fog_far = 200000.0f, .rig_on = true};
+                                   .camera = {-49.6f, 0.0f, 100.0f}, .rig_ambient = {0.2f, 0.2f, 0.2f},
+                                   .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = true};
     R_BuildSetLights(&build, &weapon_rig);
     rig_marks.on = true;
     rig_marks.self_lit = false;

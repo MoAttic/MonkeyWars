@@ -1,0 +1,207 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The rows that a pack arena adds to the root world sections. The arena list and the arena reader are faked seams, the
+ * virtual file system is the real one over a generated tree. */
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+#include "assets/pack_additive.h"
+#include "assets/pack_arena.h"
+#include "level/level_build.h"
+#include "level/level_root.h"
+#include "motech/status.h"
+
+static int failures;
+#define CHECK(x) do { if (!(x)) { fprintf(stderr, "level_root:%d: %s\n", __LINE__, #x); failures++; } } while (0)
+
+static const Pack_Arena s_yard = {.level = 64, .pack = "fixture", .id = "yard", .name = "fixture:yard",
+                                  .directory = "levels/fixture/yard"};
+static bool s_installed;
+static float s_deck[2][3] = {{-1, -0.5f, -2}, {1, 0, 2}};
+
+const Pack_Arena *Pack_ArenaByLevel(uint32_t level) { return s_installed && level == 64 ? &s_yard : nullptr; }
+
+int Pack_ArenaLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity) {
+    static Pack_Lift lift = {.stops = {{0, 0, 0}, {3, 4, 0}}, .speed = 1, .rest = {2, 4}};
+    (void)vfs; (void)directory; (void)why; (void)capacity;
+    lift.mesh.verts = s_deck;
+    lift.mesh.vert_count = 2;
+    *out = (Pack_ArenaFile){.lifts = &lift, .lift_count = 1};
+    return MOTECH_OK;
+}
+
+void Pack_ArenaFree(Pack_ArenaFile *file) { *file = (Pack_ArenaFile){0}; }
+
+static void put(const char *root, const char *relative, const void *bytes, size_t size) {
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s", root, relative);
+    for (char *slash = strchr(path + strlen(root) + 1, '/'); slash; slash = strchr(slash + 1, '/')) {
+        *slash = 0;
+        mkdir(path, 0700);
+        *slash = '/';
+    }
+    FILE *file = fopen(path, "wb");
+    CHECK(file != nullptr);
+    if (!file) return;
+    fwrite(bytes, 1, size, file);
+    fclose(file);
+}
+
+static const char k_spawns[] =
+    "{\"schema\":\"motech.spawns/1\",\"bounds\":{\"low\":[-10,-3,-10],\"high\":[10,10,10]},\"starts\":["
+    "{\"position\":[1,0,2],\"yaw\":0.5},{\"position\":[2,0,2],\"yaw\":0},{\"position\":[3,0,2],\"yaw\":0},"
+    "{\"position\":[4,0,2],\"yaw\":0},{\"position\":[5,0,2],\"yaw\":0},{\"position\":[6,0,2],\"yaw\":0}],"
+    "\"items\":[{\"kind\":\"health\",\"position\":[0,0,1],\"seconds\":10},"
+    "{\"kind\":\"ammo\",\"position\":[0,0,2],\"seconds\":20},{\"kind\":\"weapon\",\"position\":[0,0,3],\"seconds\":0}],"
+    "\"kill\":[{\"low\":[4,-4,4],\"high\":[6,0,6]}]}";
+
+/* A directory of count children of one size each, with the child number in every byte. */
+static void numbered(LevelBytes *out, uint32_t count, size_t size, uint32_t wide, size_t wide_size) {
+    static uint8_t bytes[200][120];
+    LevelBytes children[200] = {0};
+    for (uint32_t i = 0; i < count; i++) {
+        memset(bytes[i], (int)i, sizeof bytes[i]);
+        children[i] = (LevelBytes){.data = bytes[i], .size = i == wide ? wide_size : size};
+    }
+    Level_Directory(out, children, count);
+}
+
+static void put_tree(const char *root) {
+    LevelBytes definitions = {0}, levels = {0}, six = {0}, seven = {0}, warps = {0}, leaf[2] = {0};
+    uint8_t counters[32] = {7}, rows[60] = {0};
+    const int32_t keys[3] = {3010, 3020, 6000};
+    numbered(&definitions, 152, 64, 151, 120);
+    numbered(&levels, 37, 8, 0, 8);
+    const LevelBytes top[2] = {levels, {.data = counters, .size = sizeof counters}};
+    Level_Directory(&six, top, 2);
+    Level_Directory(&seven, top, 1);
+    Level_Leaf(&leaf[0], keys, 4, 3, false);
+    Level_Leaf(&leaf[1], rows, 20, 3, false);
+    Level_Directory(&warps, leaf, 2);
+    put(root, "data/world/scene_geometry.bin", definitions.data, definitions.size);
+    put(root, "data/world/levels_index.bin", levels.data, levels.size);
+    put(root, "data/world/section_06.bin", six.data, six.size);
+    put(root, "data/world/section_07.bin", seven.data, seven.size);
+    put(root, "data/world/warp_dests.bin", warps.data, warps.size);
+    put(root, "levels/fixture/yard/spawns.json", k_spawns, strlen(k_spawns));
+    LevelBytes *const made[] = {&definitions, &levels, &six, &seven, &warps, &leaf[0], &leaf[1]};
+    for (size_t i = 0; i < sizeof made / sizeof made[0]; i++) Level_BytesFree(made[i]);
+}
+
+static uint32_t word(const uint8_t *at) {
+    uint32_t value;
+    memcpy(&value, at, sizeof value);
+    return value;
+}
+
+static float real(const uint8_t *at) {
+    float value;
+    memcpy(&value, at, sizeof value);
+    return value;
+}
+
+static const uint8_t *child(const uint8_t *at, uint32_t index) { return at + word(at + 4 + 4 * index); }
+
+static bool near(float a, float b) { return a - b < 0.01f && b - a < 0.01f; }
+
+/* Reads one root section and extends it. */
+static uint8_t *extended(MoTechVfs *vfs, int group, const char *name) {
+    char path[96], why[256] = "";
+    void *bytes = nullptr;
+    size_t size = 0;
+    snprintf(path, sizeof path, "data/world/%s.bin", name);
+    CHECK(motech_vfs_read(vfs, path, &bytes, &size) == MOTECH_OK);
+    CHECK(LevelRoot_Extend(vfs, group, &bytes, &size, why, sizeof why) == MOTECH_OK);
+    return bytes;
+}
+
+static void test_definitions(MoTechVfs *vfs) {
+    uint8_t *out = extended(vfs, 1, "scene_geometry");
+    CHECK(word(out) == 156);
+    /* MOVINGAI.c:45, MovingAI_ChooseTriggerDelay draws the wait between the floats at 32 and 36. */
+    CHECK(real(child(out, 152) + 32) == 150 && real(child(out, 152) + 36) == 150);
+    CHECK(real(child(out, 153) + 32) == 300 && real(child(out, 154) + 36) == 0);
+    CHECK(child(out, 152)[0] == 149 && child(out, 153)[0] == 147 && child(out, 154)[0] == 141);
+    const uint8_t *lift = child(out, 155);
+    CHECK(lift[0] == 151);
+    /* GAMEOBJECT_GETACTORHEIGHT.c:172 reads 0x1C to 0x28 for the reach. PLTFMCOL.c:60-82 reads the box at 0x14 on:
+     * full width 0x20, height 0x24, full depth 0x28 and the centre at 0x2C, its top at centre plus height. */
+    CHECK(near(real(lift + 0x1C), 100) && near(real(lift + 0x20), 100) && near(real(lift + 0x24), 25));
+    CHECK(near(real(lift + 0x28), 200) && near(real(lift + 0x2C), 0) && near(real(lift + 0x30), -25));
+    /* TRIGGERED_UPDATETRIGGEREDMOTION.c:325-328: rise 0x40, and radius 0x44 along angle 0x48. */
+    CHECK(near(real(lift + 0x40), 200) && near(real(lift + 0x44), 150) && near(real(lift + 0x48), 1.5708f));
+    /* PLAYERMATRIX.c, PlayerMatrix_AdvanceOpening divides the frame time by 0x4C, the trip in time units.
+     * PlayerMatrix_UpdateOpeningDelay and UpdateClosingDelay wait for 0x60 and 0x64. */
+    CHECK(near(real(lift + 0x4C), 75) && near(real(lift + 0x60), 30) && near(real(lift + 0x64), 60));
+    free(out);
+}
+
+static void test_level_tables(MoTechVfs *vfs) {
+    uint8_t *index = extended(vfs, 5, "levels_index");
+    CHECK(word(index) == 96 && child(index, 36)[0] == 36 && word(index + 4 + 4 * 95) == word(index + 4 + 4 * 96));
+    free(index);
+    uint8_t *six = extended(vfs, 6, "section_06");
+    const uint8_t *levels = child(six, 0);
+    CHECK(word(six) == 2 && word(levels) == 96 && child(six, 1)[0] == 7 && child(levels, 36)[0] == 36);
+    const uint8_t *yard = child(levels, 64);
+    CHECK(word(yard) == 3);
+    /* The start has no state bit, the 3 items and the lift have one. */
+    CHECK(word(child(child(yard, 0), 0)) == 5 && child(child(yard, 0), 1)[0] == 0x1E);
+    CHECK(word(child(child(yard, 1), 0)) == 0 && word(child(child(yard, 2), 0)) == 0);
+    free(six);
+    uint8_t *seven = extended(vfs, 7, "section_07");
+    const uint8_t *regions = child(child(child(seven, 0), 64), 0);
+    CHECK(word(child(regions, 0)) == LEVEL_ROOT_REGIONS);
+    CHECK(word(regions + 12) - word(regions + 8) == 2736);
+    free(seven);
+}
+
+static void test_warps(MoTechVfs *vfs) {
+    uint8_t *out = extended(vfs, 8, "warp_dests");
+    const uint8_t *keys = child(out, 0), *rows = child(out, 1);
+    CHECK(word(keys + 4) == 9 && word(rows) == 20 && word(rows + 4) == 9);
+    CHECK(word(keys + 8 + 4) == 3020 && word(keys + 8 + 8) == 3650 && word(keys + 8 + 32) == 6000);
+    const uint8_t *start = rows + 8 + 2 * 20;
+    CHECK(real(start) == 50 && real(start + 8) == 100 && real(start + 12) == 0.5f);
+    CHECK(word(start + 16) == (64u | 0xFFFF0000u));
+    free(out);
+}
+
+static void test_refusals(MoTechVfs *vfs, const char *root) {
+    char why[256] = "", text[sizeof k_spawns];
+    LevelSpawns spawns;
+    CHECK(LevelRoot_Spawns(vfs, s_yard.directory, &spawns, why, sizeof why) == MOTECH_OK);
+    CHECK(spawns.start_count == 6 && spawns.item_count == 3 && spawns.kill_count == 1);
+    memcpy(text, k_spawns, sizeof text);
+    memcpy(strstr(text, "\"ammo\"") + 1, "rock", 4);
+    put(root, "bad/spawns.json", text, strlen(text));
+    CHECK(LevelRoot_Spawns(vfs, "bad", &spawns, why, sizeof why) != MOTECH_OK);
+    CHECK(strstr(why, "bad/spawns.json") != nullptr);
+    CHECK(LevelRoot_Spawns(vfs, "absent", &spawns, why, sizeof why) != MOTECH_OK);
+}
+
+int main(void) {
+    char root[] = "/tmp/level_root.XXXXXX";
+    CHECK(mkdtemp(root) != nullptr);
+    put_tree(root);
+    MoTechVfs *vfs = motech_vfs_create();
+    CHECK(motech_vfs_add_layer(vfs, "base", root) == MOTECH_OK);
+
+    void *bytes = root;
+    size_t size = 4;
+    char why[64];
+    CHECK(LevelRoot_Extend(vfs, 8, &bytes, &size, why, sizeof why) == MOTECH_OK);
+    CHECK(bytes == root && size == 4);
+
+    s_installed = true;
+    test_definitions(vfs);
+    test_level_tables(vfs);
+    test_warps(vfs);
+    test_refusals(vfs, root);
+    motech_vfs_destroy(vfs);
+    return failures != 0;
+}

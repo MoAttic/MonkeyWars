@@ -37,6 +37,8 @@ void Triggered_UpdateTriggeredMotion(SharedPlayer *mover, Dest *rider);
 
 void Triggered_PositionPlatformRider(SharedPlayer *mover, Dest *rider);
 
+extern void G_LevelThingsLift(LevelActor *mover, struct Dest *rider);
+
 void Device_BuildPlayerMatrix(struct LevelActor *object, struct Dest *state) {
     SharedPlayer *player = object;
     Dest *motionState = state;
@@ -74,6 +76,7 @@ void PlayerMatrix_UpdateTriggeredMotion(struct LevelActor *levelActor, Dest *rid
     if (rider->state != 4) {
         Triggered_PositionPlatformRider(mover, rider);
     }
+    G_LevelThingsLift(levelActor, rider);
 }
 
 void PlayerMatrix_ClearUnsupportedOpenFlag(struct LevelActor *actor, struct Dest *behavior) {

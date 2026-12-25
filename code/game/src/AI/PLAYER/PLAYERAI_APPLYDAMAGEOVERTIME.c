@@ -43,6 +43,7 @@ extern void GameObject_DrawBlobShadow(void *actor, CVector3 *offset, s32 raised)
 
 
 extern void Playerai_ApplyPeriodicHazardDamage(void *player, void *unused);
+extern void G_LevelThingsKill(SharedPlayer *player);
 
 /** Report whether the nested pointer's word at 0x564 is nonzero. */
 int Playerai_HasActiveView(void *object) {
@@ -163,6 +164,7 @@ void Playerai_SetInheritedMotionFlags(void *player, void *source, s32 enabled) {
     s32 flag_8000;
     s32 flag_10000;
 
+    G_LevelThingsKill(object);
     if (enabled != 0) {
         flags = argument->motionState;
         flag_1000 = flags & 0x1000;

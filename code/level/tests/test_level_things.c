@@ -1,0 +1,135 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The placed actors of a pack arena, its kill boxes and its lifts. The arena list and the arena reader are faked
+ * seams, the virtual file system is the real one over a generated tree. */
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+#include "assets/pack_additive.h"
+#include "assets/pack_arena.h"
+#include "level/level_things.h"
+#include "motech/status.h"
+
+static int failures;
+#define CHECK(x) do { if (!(x)) { fprintf(stderr, "level_things:%d: %s\n", __LINE__, #x); failures++; } } while (0)
+
+static const Pack_Arena s_yard = {.level = 64, .pack = "fixture", .id = "yard", .name = "fixture:yard",
+                                  .directory = "levels/fixture/yard"};
+
+const Pack_Arena *Pack_ArenaByLevel(uint32_t level) { return level == 64 ? &s_yard : nullptr; }
+
+int Pack_ArenaLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity) {
+    (void)vfs; (void)directory; (void)out; (void)why; (void)capacity;
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+void Pack_ArenaFree(Pack_ArenaFile *file) { (void)file; }
+
+static void put(const char *root, const char *relative, const void *bytes, size_t size) {
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s", root, relative);
+    for (char *slash = strchr(path + strlen(root) + 1, '/'); slash; slash = strchr(slash + 1, '/')) {
+        *slash = 0;
+        mkdir(path, 0700);
+        *slash = '/';
+    }
+    FILE *file = fopen(path, "wb");
+    CHECK(file != nullptr);
+    if (!file) return;
+    fwrite(bytes, 1, size, file);
+    fclose(file);
+}
+
+static const char k_spawns[] =
+    "{\"schema\":\"motech.spawns/1\",\"bounds\":{\"low\":[-10,-3,-10],\"high\":[10,10,10]},\"starts\":["
+    "{\"position\":[1,0,2],\"yaw\":1.5707964},{\"position\":[2,0,2],\"yaw\":0},{\"position\":[3,0,2],\"yaw\":0},"
+    "{\"position\":[4,0,2],\"yaw\":0},{\"position\":[5,0,2],\"yaw\":0},{\"position\":[6,0,2],\"yaw\":0}],"
+    "\"items\":[{\"kind\":\"health\",\"position\":[0,0,1],\"seconds\":10}],"
+    "\"kill\":[{\"low\":[4,-4,4],\"high\":[6,0,6]}]}";
+
+/* Row number of a leaf in byte planes. */
+static void row_of(const LevelBytes *leaf, uint32_t count, uint32_t number, uint8_t out[40]) {
+    for (uint32_t j = 0; j < 40; j++) out[j] = leaf->data[8 + j * count + number];
+}
+
+static uint16_t half(const uint8_t *at) {
+    uint16_t value;
+    memcpy(&value, at, sizeof value);
+    return value;
+}
+
+static float real(const uint8_t *at) {
+    float value;
+    memcpy(&value, at, sizeof value);
+    return value;
+}
+
+static void test_actors(MoTechVfs *vfs) {
+    static Pack_Lift lift = {.stops = {{2, 1, 3}, {2, 4, 3}}};
+    const Pack_ArenaFile file = {.lifts = &lift, .lift_count = 1};
+    const LevelSource source = {.vfs = vfs, .arena = &s_yard, .file = &file};
+    LevelBytes actors = {0};
+    char why[256] = "";
+    uint8_t row[40];
+    uint32_t count = 0;
+    CHECK(LevelThings_Build(&source, &actors, why, sizeof why) == MOTECH_OK);
+    memcpy(&count, actors.data + 4, sizeof count);
+    CHECK(count == 3 && actors.size >= 8 + 3 * 40);
+    /* The fields of LevelPlacedActorRecord: object 28, type 30, region 32, definition 34, angle 36, flags 38. */
+    row_of(&actors, count, 0, row);
+    CHECK(half(row + 28) == 174 && half(row + 30) == 1120 && half(row + 32) == 0xFFFF && half(row + 34) == 79);
+    CHECK(half(row + 36) == 16384 && row[38] == 4 && row[39] == 255);
+    CHECK(real(row + 4) == 50 && real(row + 12) == 100 && real(row + 16) == 0.5f);
+    row_of(&actors, count, 1, row);
+    CHECK(half(row + 28) == 274 && half(row + 30) == 1604 && half(row + 34) == 152 && row[38] == 1);
+    row_of(&actors, count, 2, row);
+    CHECK(half(row + 28) == 297 && half(row + 30) == 1602 && half(row + 34) == 153);
+    CHECK(real(row + 4) == 100 && real(row + 8) == 50 && real(row + 12) == 150);
+    Level_BytesFree(&actors);
+}
+
+static void test_kills(void) {
+    const float inside[3] = {250, -100, 250}, above[3] = {250, 1, 250}, beside[3] = {199, -100, 250};
+    CHECK(LevelThings_InBoxes(64, inside));
+    CHECK(!LevelThings_InBoxes(64, above) && !LevelThings_InBoxes(64, beside));
+    CHECK(!LevelThings_InBoxes(65, inside) && !LevelThings_InBoxes(3, inside));
+    CHECK(!LevelThings_Kills(inside)); /* no pack arena is in play, as on a cartridge level */
+}
+
+static void test_lifts(void) {
+    const float moved[3] = {0, 120, 0};
+    float offset[3] = {9, 9, 9};
+    uint32_t lift = 0;
+    CHECK(!LevelThings_LiftRuns(0, false) && LevelThings_LiftRuns(0, true));
+    CHECK(!LevelThings_LiftRuns(0, true) && LevelThings_LiftRuns(0, false));
+    LevelThings_LiftSet(0, moved);
+    LevelThings_LiftGet(0, offset);
+    CHECK(offset[1] == 120 && offset[0] == 0);
+    LevelThings_Register(64, 1, 1, nullptr, 0); /* a new match finds every lift at rest */
+    LevelThings_LiftGet(0, offset);
+    CHECK(offset[1] == 0);
+    CHECK(!LevelThings_LiftOf(2, &lift));
+}
+
+int main(void) {
+    char root[] = "/tmp/level_things.XXXXXX";
+    const uint32_t definitions = 152;
+    float low[3], high[3];
+    char why[256] = "";
+    CHECK(mkdtemp(root) != nullptr);
+    put(root, "data/world/scene_geometry.bin", &definitions, sizeof definitions);
+    put(root, "levels/fixture/yard/spawns.json", k_spawns, strlen(k_spawns));
+    MoTechVfs *vfs = motech_vfs_create();
+    CHECK(motech_vfs_add_layer(vfs, "base", root) == MOTECH_OK);
+    CHECK(LevelThings_Bounds(vfs, s_yard.directory, low, high, why, sizeof why) == MOTECH_OK);
+    CHECK(low[1] == -3 && high[0] == 10);
+    test_actors(vfs);
+    test_kills();
+    test_lifts();
+    motech_vfs_destroy(vfs);
+    return failures != 0;
+}

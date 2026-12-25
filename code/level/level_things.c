@@ -1,0 +1,140 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/** @module The placed actors of a pack arena in the 40 byte rows of section 3, its kill boxes and its lifts. */
+#include "level/level_things.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "assets/pack_additive.h"
+#include "assets/pack_arena.h"
+#include "motech/status.h"
+
+/* One placed actor as LevelPlacedActorRecord reads it. */
+typedef struct Row {
+    uint32_t id;
+    float position[3], scale[3];
+    uint16_t object, type, region, definition;
+    int16_t angle;
+    uint8_t flags, owner;
+} Row;
+static_assert(sizeof(Row) == 40, "placed actor row");
+
+typedef struct Things {
+    uint32_t items, lifts, kill_count;
+    LevelSpawnKill kills[LEVEL_ROOT_KILLS];
+} Things;
+
+static Things s_things[PACK_LEVEL_LIMIT - PACK_LEVEL_FIRST];
+static float s_offset[LEVEL_ROOT_LIFTS][3];
+static bool s_runs[LEVEL_ROOT_LIFTS];
+
+int LevelThings_Bounds(MoTechVfs *vfs, const char *directory, float low[3], float high[3], char *why, size_t capacity) {
+    LevelSpawns spawns;
+    const int status = LevelRoot_Spawns(vfs, directory, &spawns, why, capacity);
+    if (status == MOTECH_OK) {
+        memcpy(low, spawns.low, sizeof spawns.low);
+        memcpy(high, spawns.high, sizeof spawns.high);
+    }
+    return status;
+}
+
+/* A row of the base form: half scale, no region, no owner. The position comes in metres. */
+static Row row(const float position[3], uint16_t object, uint16_t type, uint16_t definition, uint8_t flags) {
+    Row out = {.id = UINT32_MAX, .scale = {0.5f, 0.5f, 0.5f}, .object = object, .type = type, .region = UINT16_MAX,
+               .definition = definition, .flags = flags, .owner = UINT8_MAX};
+    for (int k = 0; k < 3; k++) out.position[k] = position[k] * LEVEL_UNITS_PER_METRE;
+    return out;
+}
+
+int LevelThings_Build(const LevelSource *source, LevelBytes *actors, char *why, size_t capacity) {
+    LevelSpawns spawns;
+    uint32_t first = 0;
+    const uint32_t lifts = source->file->lift_count;
+    int status = LevelRoot_Spawns(source->vfs, source->arena->directory, &spawns, why, capacity);
+    if (status == MOTECH_OK) {
+        status = LevelRoot_FirstDefinition(source->vfs, source->arena->level, &first, why, capacity);
+    }
+    if (status != MOTECH_OK) return status;
+    if (lifts > LEVEL_ROOT_LIFTS || first + spawns.item_count + lifts > UINT16_MAX) {
+        snprintf(why, capacity, "%s: too many lifts or definitions", source->arena->name);
+        return MOTECH_ERR_INVALID;
+    }
+    const uint32_t count = 1 + spawns.item_count + lifts;
+    Row *rows = calloc(count, sizeof *rows);
+    if (!rows) {
+        snprintf(why, capacity, "%s: no memory", source->arena->name);
+        return MOTECH_ERR_NOMEM;
+    }
+    /* Actor 0 is the start: every fighter is built from it. Its heading is radians in 16 bits of a turn. */
+    rows[0] = row(spawns.starts[0].position, 174, 1120, 79, 4);
+    rows[0].angle = (int16_t)lrintf(remainderf(spawns.starts[0].yaw, 6.2831853f) * 10430.06f);
+    for (uint32_t i = 0; i < spawns.item_count; i++) {
+        rows[1 + i] = row(spawns.items[i].position, 274, 1604, (uint16_t)(first + i), 1);
+    }
+    for (uint32_t i = 0; i < lifts; i++) {
+        const uint32_t at = spawns.item_count + i;
+        rows[1 + at] = row(source->file->lifts[i].stops[0], 297, 1602, (uint16_t)(first + at), 1);
+    }
+    Level_Leaf(actors, rows, sizeof *rows, count, true);
+    free(rows);
+    if (actors->failed) {
+        snprintf(why, capacity, "%s: no memory", source->arena->name);
+        return MOTECH_ERR_NOMEM;
+    }
+    LevelThings_Register(source->arena->level, spawns.item_count, lifts, spawns.kills, spawns.kill_count);
+    return MOTECH_OK;
+}
+
+void LevelThings_Register(uint32_t level, uint32_t items, uint32_t lifts, const LevelSpawnKill *kills,
+                          uint32_t kill_count) {
+    Things *things = &s_things[level - PACK_LEVEL_FIRST];
+    *things = (Things){.items = items, .lifts = lifts, .kill_count = kill_count};
+    if (kill_count) memcpy(things->kills, kills, kill_count * sizeof *kills);
+    memset(s_offset, 0, sizeof s_offset);
+    memset(s_runs, 0, sizeof s_runs);
+}
+
+bool LevelThings_InBoxes(uint32_t level, const float feet[3]) {
+    if (level < PACK_LEVEL_FIRST || level >= PACK_LEVEL_LIMIT) return false;
+    const Things *things = &s_things[level - PACK_LEVEL_FIRST];
+    for (uint32_t i = 0; i < things->kill_count; i++) {
+        int k = 0;
+        while (k < 3 && feet[k] >= things->kills[i].low[k] * LEVEL_UNITS_PER_METRE &&
+               feet[k] <= things->kills[i].high[k] * LEVEL_UNITS_PER_METRE) {
+            k++;
+        }
+        if (k == 3) return true;
+    }
+    return false;
+}
+
+bool LevelThings_Kills(const float feet[3]) {
+    const Level *level = Level_InPlay();
+    return level && LevelThings_InBoxes(Level_ArenaOf(level)->level, feet);
+}
+
+bool LevelThings_LiftOf(uint32_t actor, uint32_t *lift) {
+    const Level *level = Level_InPlay();
+    if (!level) return false;
+    const Things *things = &s_things[Level_ArenaOf(level)->level - PACK_LEVEL_FIRST];
+    const uint32_t first = 1 + things->items;
+    if (actor < first || actor - first >= things->lifts) return false;
+    *lift = actor - first;
+    return true;
+}
+
+void LevelThings_LiftSet(uint32_t lift, const float offset[3]) {
+    if (lift < LEVEL_ROOT_LIFTS) memcpy(s_offset[lift], offset, sizeof s_offset[lift]);
+}
+
+void LevelThings_LiftGet(uint32_t lift, float offset[3]) {
+    for (int k = 0; k < 3; k++) offset[k] = lift < LEVEL_ROOT_LIFTS ? s_offset[lift][k] : 0.0f;
+}
+
+bool LevelThings_LiftRuns(uint32_t lift, bool runs) {
+    if (lift >= LEVEL_ROOT_LIFTS || s_runs[lift] == runs) return false;
+    s_runs[lift] = runs;
+    return true;
+}

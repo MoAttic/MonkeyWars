@@ -11,9 +11,9 @@
 
 
 extern void Portal_ResetSearchState(CNavData *graph);
-extern void Route_ClearGoalList(CNavData *list);
+extern void Route_ClearGoalList(void *graph);
 extern s32 Nav_AddPickupGoalsByObjectIds(s32 *ids);
-extern void Route_SearchPathByKey(CNavData *list, s32 key);
+extern void Route_SearchPathByKey(void *graph, s32 key);
 extern void *Portal_FindSearchNode(void *, s32);
 extern void Route_ReconstructSearchPath(void *, s32 *, s32);
 

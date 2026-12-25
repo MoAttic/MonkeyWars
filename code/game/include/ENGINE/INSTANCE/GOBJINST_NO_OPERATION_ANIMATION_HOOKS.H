@@ -3,5 +3,4 @@
 #include "COMMON/ACTORRESOURCEHEADER.H"
 extern void Gobjinst_NoOperationAnimationHook(void);
 extern void Gobjinst_NoOperationAnimationHookUs(void);
-extern void Gobjinst_NoOperationAnimationHookAlternateUs(void);
 #endif

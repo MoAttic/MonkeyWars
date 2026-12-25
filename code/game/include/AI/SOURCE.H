@@ -66,24 +66,9 @@ extern float g_timedJumpRouteArrivalDistance;
 
 extern float g_actorSceneMaskTwentySecondaryLevel;
 
-
-
-
-
-
-extern int g_navigationNodeCount;
-
 extern float g_actorSceneMaskTwentyHealthScale;
 
 extern float g_actorSceneMaskEightHealthLimits[2];
-
-
-
-
-
-
-
-
 
 extern f32 InstHdr_GetActorTargetHeight(u8 *player);
 #if defined(__has_include)

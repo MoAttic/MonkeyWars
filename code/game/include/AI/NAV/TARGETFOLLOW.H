@@ -7,5 +7,4 @@ struct SharedPlayer;
 extern void Nav_InitTargetFollowing(struct SharedPlayer *sharedPlayer);
 
 extern void Nav_UpdateTargetRouteFollow(struct SharedPlayer *sharedPlayer);
-extern void Nav_ResetTargetFollowStateDe(void * object);
 #endif

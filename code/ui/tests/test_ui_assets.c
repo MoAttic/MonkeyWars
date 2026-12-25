@@ -212,7 +212,8 @@ int main(void)
     check_refused_sizes(&fixture);
     check_portraits(&fixture);
     check_edge_fill();
-    check_rock(&fixture, 1337, 777);
-    check_rock(&fixture, 419, 1999);
+    /* A wide and a tall rock of odd sides, past the enlargement limit, thin so the healing of each texel stays quick. */
+    check_rock(&fixture, 1337, 199);
+    check_rock(&fixture, 137, 1999);
     return 0;
 }

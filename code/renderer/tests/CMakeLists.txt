@@ -17,13 +17,14 @@ foreach(module renderer interp_camera)
     rw_warnings(r_test_${module})
     add_test(NAME r_test_${module} COMMAND r_test_${module})
 endforeach()
-# The MoTech renderer plugin on a fake platform, bound with r_smp 0 and again with r_smp 1 inside one run. No engine is
-# created, so Sys_Host answers nullptr and the plugin logs to stderr.
+# The MoTech renderer plugin on a fake platform: r_test_plugin binds with r_smp 0. r_test_plugin_smp binds with r_smp 1 and
+# starts real render threads, so cmake/test_layers.cmake moves it to the slice layer.
 add_executable(r_test_plugin test_r_plugin.c)
 target_link_libraries(r_test_plugin PRIVATE rw_engine)
 target_include_directories(r_test_plugin PRIVATE "${PROJECT_SOURCE_DIR}/tests")
 rw_warnings(r_test_plugin)
-add_test(NAME r_test_plugin COMMAND r_test_plugin)
+add_test(NAME r_test_plugin COMMAND r_test_plugin inline)
+add_test(NAME r_test_plugin_smp COMMAND r_test_plugin smp)
 # The immutable frame packet queue between the simulation and present threads. The stress test runs two threads for
 # twenty thousand frames per mode, so cmake/test_layers.cmake moves it to the slice layer.
 foreach(module framequeue framequeue_stress)

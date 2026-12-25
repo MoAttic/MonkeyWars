@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Unit test of the renderer plugin on a fake platform, run with r_smp 0 and again with r_smp 1.
+ * @module Test of the renderer plugin on a fake platform, with the r_smp 0 and r_smp 1 checks apart.
  */
 #include "renderer/r_plugin.h"
 #include "renderer/r_smp.h"
@@ -828,13 +828,21 @@ static void picture_settings(bool smp) {
     motech_engine_destroy(engine);
 }
 
-int main(void) {
+/**
+ * Runs one half of the checks: "inline" draws on the calling thread alone, "smp" starts real render threads.
+ */
+int main(int argc, char **argv) {
+    const bool inline_half = argc == 2 && strcmp(argv[1], "inline") == 0;
+    Test_Check(inline_half || (argc == 2 && strcmp(argv[1], "smp") == 0), "usage: r_test_plugin inline|smp");
+    if (inline_half) {
+        picture_settings(false);
+        replay(false);
+        run(false);
+        return 0;
+    }
     startup_thread_failure();
-    picture_settings(false);
     picture_settings(true);
-    replay(false);
     replay(true);
-    run(false);
     run(true);
     live_switch(false);
     live_switch(true);

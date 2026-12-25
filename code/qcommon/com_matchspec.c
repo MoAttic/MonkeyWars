@@ -525,3 +525,37 @@ bool Com_MatchSpecParse(Com_MatchSpec *spec, const char *text, char *err, size_t
     return true;
 }
 
+static const struct {
+    const char *name;
+    int trial;
+} bosses[] = {{"bastille", 4}, {"mantid", 9}, {"symbiont", 22}, {"talset", 35}};
+
+int Com_BossFind(const char *name) {
+    for (size_t i = 0; name && i < sizeof bosses / sizeof bosses[0]; ++i)
+        if (!strcmp(name, bosses[i].name))
+            return bosses[i].trial;
+    return -1;
+}
+
+bool Com_TrialSpecParse(Com_TrialSpec *spec, bool boss, const char *target, const char *character, char *err,
+                        size_t err_size) {
+    Com_TrialSpec work = {.character = COM_TRIAL_CHARACTER_AUTO, .boss = boss};
+    if (!spec || !target)
+        return refuse(err, err_size, "no trial");
+    if (boss) {
+        work.trial = Com_BossFind(target);
+        if (work.trial < 0)
+            return refuse(err, err_size, "no such boss: \"%s\"", target);
+    } else if (!Com_MatchParseInt(target, 0, COM_MATCH_LEVELS - 1, &work.trial)) {
+        return refuse(err, err_size, "no such trial: \"%s\"", target);
+    }
+    if (character) {
+        work.character = Com_MatchCharacterFind(character);
+        if (work.character < 0 ||
+            (work.character >= COM_TRIAL_LOCKED_FIRST && work.character <= COM_TRIAL_LOCKED_LAST))
+            return refuse(err, err_size, "no such trial character: \"%s\"", character);
+    }
+    *spec = work;
+    return true;
+}
+

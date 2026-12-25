@@ -124,22 +124,50 @@ size_t Com_MatchSpecFormat(const Com_MatchSpec *spec, char *out, size_t capacity
  * validated; on any refusal spec is unchanged and err says why. */
 bool Com_MatchSpecParse(Com_MatchSpec *spec, const char *text, char *err, size_t err_size);
 
-/* The console: map, mode, players, bots, weapons, demo and matchspec commands over one pending spec, and endmatch. A
- * command that names a match to run hands the validated spec to start; start answers false with a reason when it cannot.
- * endmatch calls end, which answers false with a reason when no match is in play. */
+/* A one player trial to launch: the trial is the arena id 0..35. */
+typedef struct {
+    int trial;
+    int character; /* roster id, or COM_TRIAL_CHARACTER_AUTO */
+    bool boss;     /* the character's preset must seat the boss of the trial; auto picks the first that does */
+} Com_TrialSpec;
+
+enum {
+    COM_TRIAL_CHARACTER_AUTO = -1,
+    COM_TRIAL_LOCKED_FIRST = 11, /* characters 11 to 14 are the bosses, which a one player trial never offers */
+    COM_TRIAL_LOCKED_LAST = 14
+};
+
+/* The trial of a boss by name: bastille 4, mantid 9, symbiont 22, talset 35. -1 when none matches. */
+int Com_BossFind(const char *name);
+/* Reads a launch: target is a boss name when boss is set, else a trial number 0 to 35. character is a roster id outside
+ * 11 to 14, or nullptr for auto. False, with the reason in err and *spec unchanged, on a refusal. */
+bool Com_TrialSpecParse(Com_TrialSpec *spec, bool boss, const char *target, const char *character, char *err,
+                        size_t err_size);
+
+/* The console: map, mode, players, bots, weapons, demo and matchspec commands over one pending spec, endmatch, and the
+ * trial and boss launches. A command that names a match to run hands the validated spec to start; start answers false
+ * with a reason when it cannot. trial and boss hand theirs to start_trial the same way. endmatch calls end, which answers
+ * false with a reason when no match is in play. */
 typedef bool (*Com_MatchStartFn)(void *context, const Com_MatchSpec *spec, char *err, size_t err_size);
 typedef bool (*Com_MatchEndFn)(void *context, char *err, size_t err_size);
+typedef bool (*Com_TrialStartFn)(void *context, const Com_TrialSpec *spec, char *err, size_t err_size);
 typedef struct {
     MoTechConsole *console;
     Com_MatchSpec spec; /* the pending spec the commands edit */
     Com_MatchStartFn start;
     Com_MatchEndFn end;
+    Com_TrialStartFn start_trial;
     void *context;
 } Com_MatchConsole;
 /* Registers the commands through motech_console_register. False, with none registered, when one name is taken or memory
  * runs out. The struct must outlive the registration: the commands carry its address. */
 bool Com_MatchConsoleInit(Com_MatchConsole *match, MoTechConsole *console, Com_MatchStartFn start, Com_MatchEndFn end,
-                          void *context);
+                          Com_TrialStartFn start_trial, void *context);
+/* Runs the arguments of the trial command (boss false) or the boss command (boss true), without the command name,
+ * through Com_TrialSpecParse and hands the result to start_trial. False, with the reason in err, when the arguments are
+ * refused, no game is running or start_trial refuses. The g_trial and g_boss cvars call it too. */
+bool Com_MatchConsoleTrial(Com_MatchConsole *match, bool boss, int argc, const char *const *argv, char *err,
+                           size_t err_size);
 /* Runs the demo command's arguments (without the command name) on the pending spec through Com_MatchSpecDemoArgs and
  * hands the result to start. The pending spec is left alone. False, with the reason in err, when the arguments are
  * refused, no game is running or start refuses. The +demo command line option calls it too. */

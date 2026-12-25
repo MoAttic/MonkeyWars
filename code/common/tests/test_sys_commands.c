@@ -143,6 +143,27 @@ static bool fake_start(void *context, const Com_MatchSpec *spec, char *err, size
     return true;
 }
 
+static int trials_started;
+static Com_TrialSpec trial_spec;
+
+/**
+ * Fake trial launch: counts the launches handed to it and keeps the last.
+ *
+ * @param context Unused.
+ * @param spec The checked launch.
+ * @param err Unused.
+ * @param err_size Unused.
+ * @return Always true.
+ */
+static bool fake_trial(void *context, const Com_TrialSpec *spec, char *err, size_t err_size) {
+    (void)context;
+    (void)err;
+    (void)err_size;
+    ++trials_started;
+    trial_spec = *spec;
+    return true;
+}
+
 static int ended;
 static bool in_play;
 
@@ -186,6 +207,7 @@ int main(void) {
     MoTechConsole *console = motech_engine_console(engine);
     motech_console_set_output(console, capture, nullptr);
     const size_t builtin = motech_console_command_count(console);
+    MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
 
     const SysCheatOps cheats = {CHEATS, fake_is_on, fake_set, fake_need, fake_total, fake_locked, fake_unlock_all};
     const Com_AwardStore awards = {fake_present, fake_get, fake_award_set};
@@ -197,8 +219,15 @@ int main(void) {
                    motech_console_command_count(console) == builtin,
                "a missing hook is refused and registers nothing");
 
+    Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_ERR_NOT_FOUND &&
+                   motech_console_command_count(console) == builtin,
+               "without the launch cvars the commands are refused and leave nothing");
+    Test_Check(Sys_CommandCvarsRegister(cvars) == MOTECH_OK, "the launch cvars register");
+    Test_Check(!(motech_cvar_find(cvars, SYS_CVAR_TRIAL)->flags & MOTECH_CVAR_ARCHIVE) &&
+                   !(motech_cvar_find(cvars, SYS_CVAR_BOSS)->flags & MOTECH_CVAR_ARCHIVE),
+               "they are never archived");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "the commands register");
-    Test_Check(motech_console_command_count(console) == builtin + 1 + 1 + 14 + 4, "quit, cheat, 14 match and 4 award commands");
+    Test_Check(motech_console_command_count(console) == builtin + 1 + 1 + 16 + 4, "quit, cheat, 16 match and 4 award commands");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_ERR_CONTRACT, "a second registration is refused");
 
     (void)motech_console_exec(console, "quit");
@@ -274,6 +303,25 @@ int main(void) {
     (void)motech_console_exec(console, "demo 4 4");
     Test_Check(started == 3 && started_spec.bots == 4 && started_spec.viewports == 4, "the demo command starts 4 cameras");
     Sys_CommandsUnregister(engine);
+
+    /* The launch cvars: set before the commands register, as +set does, and set while they run. */
+    live.start_trial = fake_trial;
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_BOSS, "talset") == MOTECH_OK && trials_started == 0,
+               "a boss named before the commands waits for them");
+    Test_Check(Sys_CommandsRegister(engine, &live) == MOTECH_OK && trials_started == 1 && trial_spec.trial == 35 &&
+                   trial_spec.boss && !motech_cvar_find(cvars, SYS_CVAR_BOSS)->string[0],
+               "registration launches it once and empties the cvar");
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_BOSS, "talset") == MOTECH_OK && trials_started == 2,
+               "the same boss launches again");
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_TRIAL, "0") == MOTECH_OK && trials_started == 3 && trial_spec.trial == 0 &&
+                   !trial_spec.boss,
+               "g_trial launches a trial");
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_TRIAL, "36") == MOTECH_ERR_INVALID &&
+                   motech_cvar_set(cvars, SYS_CVAR_BOSS, "4") == MOTECH_ERR_INVALID && trials_started == 3,
+               "a value that names nothing is refused");
+    Sys_CommandsUnregister(engine);
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_TRIAL, "1") == MOTECH_OK && trials_started == 3,
+               "unregistered commands launch nothing");
 
     motech_engine_destroy(engine);
     return 0;

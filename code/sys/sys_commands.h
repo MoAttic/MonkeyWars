@@ -8,6 +8,7 @@
 
 #include <stdbool.h>
 
+#include "motech/cvar.h"
 #include "motech/engine.h"
 #include "qcommon/com_award.h"
 #include "qcommon/com_matchspec.h"
@@ -36,16 +37,29 @@ typedef struct SysCheatOps {
 typedef struct SysCommandHooks {
     Com_MatchStartFn start_match;       /* starts a validated match, nullptr says no game is running */
     Com_MatchEndFn end_match;           /* ends the match in play, nullptr says no game is running */
-    void *match_context;
+    Com_TrialStartFn start_trial;       /* launches a one player trial, nullptr says no game is running */
+    void *match_context;                /* passed to the three match calls */
     const Com_AwardStore *awards;       /* the four player profiles */
     void *award_context;
     const SysCheatOps *cheats;          /* the cartridge cheats */
 } SysCommandHooks;
 
+/** Session cvar that launches the trial of an arena id when set, "" otherwise. */
+#define SYS_CVAR_TRIAL "g_trial"
+/** Session cvar that launches the fight of a boss name when set, "" otherwise. */
+#define SYS_CVAR_BOSS "g_boss"
+
+/**
+ * Registers g_trial and g_boss with their checks. Call with the other cvars, before +set is applied.
+ * @param registry Registry owned by the engine.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID when a cvar or its check is refused.
+ */
+[[nodiscard]] int Sys_CommandCvarsRegister(MoTechCvarRegistry *registry);
+
 /**
  * Registers quit, map, mode, players, bots, weapons, views, skill, timelimit, fraglimit, taglimit, characters, demo,
- * matchspec, endmatch, badge, medal, icon, unlock and cheat on the console of the engine. A name already taken refuses
- * the call.
+ * trial, boss, matchspec, endmatch, badge, medal, icon, unlock and cheat on the console of the engine, and watches
+ * g_trial and g_boss. A name already taken or a cvar not registered refuses the call.
  * @param engine Engine whose console takes the commands.
  * @param hooks What the game lends them.
  * @return MOTECH_OK, or a negative MoTechStatus when a name is taken or a hook is missing, with no command left.

@@ -129,6 +129,68 @@ static void cheat_command(MoTechConsole *console, void *user, int argc, const ch
     say(console, "usage: cheat <list|on|off|toggle|unlock> [n|all]");
 }
 
+static const struct {
+    const char *name;
+    bool boss;
+} launch_cvars[] = {{SYS_CVAR_TRIAL, false}, {SYS_CVAR_BOSS, true}};
+#define LAUNCH_CVARS (sizeof launch_cvars / sizeof launch_cvars[0])
+
+/**
+ * The check of a launch cvar: empty, or a target the command of the same name takes.
+ *
+ * @param user The launch_cvars row.
+ * @param value Offered text.
+ * @return True when the cvar may take the value.
+ */
+static bool launch_valid(void *user, const char *value) {
+    const bool *boss = user;
+    Com_TrialSpec spec;
+    return !value[0] || Com_TrialSpecParse(&spec, *boss, value, nullptr, nullptr, 0);
+}
+
+/**
+ * Launches the trial a launch cvar names, then empties it so the same value can launch again.
+ *
+ * @param user The cvar registry.
+ * @param cvar The cvar that changed.
+ * @param old_value Unused.
+ */
+static void launch_changed(void *user, const MoTechCvar *cvar, const char *old_value) {
+    (void)old_value;
+    if (!cvar || !cvar->string[0])
+        return;
+    MoTechCvarRegistry *cvars = user;
+    for (size_t i = 0; i < LAUNCH_CVARS; ++i) {
+        if (strcmp(cvar->name, launch_cvars[i].name) != 0)
+            continue;
+        char err[LINE] = "";
+        const char *const argv[] = {cvar->string};
+        if (!Com_MatchConsoleTrial(&match_console, launch_cvars[i].boss, 1, argv, err, sizeof err))
+            say(match_console.console, "%s: %s", launch_cvars[i].name, err[0] ? err : "couldn't start the trial");
+        (void)motech_cvar_set(cvars, launch_cvars[i].name, "");
+        return;
+    }
+}
+
+/**
+ * Registers the launch cvars, which are never archived.
+ *
+ * @param registry Registry owned by the engine.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID when a cvar or its check is refused.
+ */
+int Sys_CommandCvarsRegister(MoTechCvarRegistry *registry) {
+    if (!registry)
+        return MOTECH_ERR_INVALID;
+    for (size_t i = 0; i < LAUNCH_CVARS; ++i)
+        if (!motech_cvar_register(registry, launch_cvars[i].name, "", 0) ||
+            motech_cvar_set_validator(registry, launch_cvars[i].name, launch_valid,
+                                      (void *)&launch_cvars[i].boss) != MOTECH_OK) {
+            fprintf(stderr, "cvars: cannot register %s\n", launch_cvars[i].name);
+            return MOTECH_ERR_INVALID;
+        }
+    return MOTECH_OK;
+}
+
 /**
  * Registers the engine commands.
  *
@@ -153,7 +215,8 @@ int Sys_CommandsRegister(MoTechEngine *engine, const SysCommandHooks *hooks) {
         (void)motech_console_unregister(console, "quit");
         return MOTECH_ERR_EXISTS;
     }
-    if (!Com_MatchConsoleInit(&match_console, console, hooks->start_match, hooks->end_match, hooks->match_context)) {
+    if (!Com_MatchConsoleInit(&match_console, console, hooks->start_match, hooks->end_match, hooks->start_trial,
+                              hooks->match_context)) {
         (void)motech_console_unregister(console, "cheat");
         (void)motech_console_unregister(console, "quit");
         return MOTECH_ERR_EXISTS;
@@ -165,6 +228,17 @@ int Sys_CommandsRegister(MoTechEngine *engine, const SysCommandHooks *hooks) {
         return MOTECH_ERR_EXISTS;
     }
     commands_live = true;
+    MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
+    for (size_t i = 0; i < LAUNCH_CVARS; ++i) {
+        const int status = motech_cvar_observe(cvars, launch_cvars[i].name, launch_changed, cvars);
+        if (status != MOTECH_OK) {
+            Sys_CommandsUnregister(engine);
+            return status;
+        }
+    }
+    /* A +set or a script gave a value before the commands were there to see it change. */
+    for (size_t i = 0; i < LAUNCH_CVARS; ++i)
+        launch_changed(cvars, motech_cvar_find(cvars, launch_cvars[i].name), "");
     return MOTECH_OK;
 }
 
@@ -206,6 +280,9 @@ void Sys_CommandsUnregister(MoTechEngine *engine) {
     if (!commands_live || !engine)
         return;
     MoTechConsole *console = motech_engine_console(engine);
+    MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
+    for (size_t i = 0; i < LAUNCH_CVARS; ++i)
+        (void)motech_cvar_unobserve(cvars, launch_cvars[i].name, launch_changed, cvars);
     Com_AwardConsoleShutdown(&award_console);
     Com_MatchConsoleShutdown(&match_console);
     (void)motech_console_unregister(console, "cheat");

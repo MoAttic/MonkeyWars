@@ -294,6 +294,9 @@ int Frontend_RunRunnerRequest(int owner) {
     if (!Runner_TakeMatch(owner, &match)) {
         return 0;
     }
+    if (match.start == RUNNER_TRIAL) {
+        return Frontend_StartTrial(match.level, match.characters[0], match.boss);
+    }
     G_MatchReseed();
     if (match.start == RUNNER_ATTRACT) {
         Random_SetupRunnerTeams(&match, &seated);

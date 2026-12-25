@@ -35,6 +35,10 @@ command queue and the 8191 byte `exec` file.
 - Console commands: `map`, `mode`, `players`, `bots`, `weapons`, `views`,
   `skill`, `timelimit`, `fraglimit`, `taglimit`, `characters`, `demo`,
   `matchspec`. `map` and `demo` hand the spec to the game.
+- `trial <0-35> [character]` and `boss <bastille|mantid|symbiont|talset>
+  [character]` launch a one player trial from the main menu or Press Any Button.
+  The cvars `g_trial` and `g_boss` do the same when set, also by `+set`. They
+  are never saved and empty themselves. A launched player writes no card.
 - `code/sys/n64/match_bridge.c` turns the spec into the game's match request.
   `Frontend_RunRunnerRequest` takes a console request after the runner one,
   from the Main Menu (a demo also from Press Any Button).

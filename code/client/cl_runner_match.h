@@ -44,6 +44,15 @@ void Runner_MatchToSpec(Com_MatchSpec *spec, const RunnerMatch *match);
 bool Runner_RequestMatch(const Com_MatchSpec *spec, char *err, size_t err_size);
 
 /**
+ * A console command or a launch cvar asks for a one player trial. It replaces an older request. Any thread.
+ * @param spec The launch.
+ * @param err Receives the reason of a refusal.
+ * @param err_size Size of err.
+ * @return True when the request is pending, false with the reason in err for a trial outside the arenas.
+ */
+bool Runner_RequestTrial(const Com_TrialSpec *spec, char *err, size_t err_size);
+
+/**
  * Tests for a console request the frontend has not taken.
  * @return True while a request waits.
  */
@@ -56,7 +65,7 @@ void Runner_CancelMatch(void);
 
 /**
  * The frontend's side of a console request: the idle demo starts from the main menu or Press Any Button, and a
- * Quickmatch match from the main menu.
+ * Quickmatch match from the main menu. A trial starts from either.
  * @param owner The screen owner the frontend shows.
  * @param match Receives the request when it starts from this owner.
  * @return 1 once per request when it was taken, else 0.

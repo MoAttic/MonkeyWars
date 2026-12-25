@@ -415,8 +415,8 @@ static void console(void) {
     const size_t builtin = motech_console_command_count(common.console);
     Com_MatchConsole console;
     Starts starts = {0};
-    Test_Check(Com_MatchConsoleInit(&console, common.console, fake_start, nullptr, &starts), "console registers");
-    Test_Check(motech_console_command_count(common.console) == builtin + 14 &&
+    Test_Check(Com_MatchConsoleInit(&console, common.console, fake_start, nullptr, nullptr, &starts), "console registers");
+    Test_Check(motech_console_command_count(common.console) == builtin + 16 &&
                    motech_console_has_command(common.console, "map") &&
                    strstr(motech_console_help(common.console, "demo"), "demo"),
                "its commands register and carry help");
@@ -425,8 +425,8 @@ static void console(void) {
                    strstr(motech_console_help(common.console, "views"), "camera count"),
                "the demo help names its arguments and the camera range");
     Com_MatchConsole second;
-    Test_Check(!Com_MatchConsoleInit(&second, common.console, nullptr, nullptr, nullptr) &&
-                   motech_console_command_count(common.console) == builtin + 14,
+    Test_Check(!Com_MatchConsoleInit(&second, common.console, nullptr, nullptr, nullptr, nullptr) &&
+                   motech_console_command_count(common.console) == builtin + 16,
                "a second console is refused and registers nothing");
 
     line(&common, "map hopeless");
@@ -526,7 +526,7 @@ static void console(void) {
     Com_MatchConsoleShutdown(&console);
     Test_Check(motech_console_command_count(common.console) == builtin && !motech_console_has_command(common.console, "map"),
                "shutdown unregisters them");
-    Test_Check(Com_MatchConsoleInit(&console, common.console, nullptr, nullptr, nullptr), "and they register again");
+    Test_Check(Com_MatchConsoleInit(&console, common.console, nullptr, nullptr, nullptr, nullptr), "and they register again");
     line(&common, "map 0");
     Test_Check(strstr(last_line(&common), "no game is running"), "no game running");
     line(&common, "demo 3 2");
@@ -547,7 +547,7 @@ static void runner_console_scenarios(void) {
         host_open(&ctx);
         Com_MatchConsole con;
         Starts starts = {0};
-        Test_Check(Com_MatchConsoleInit(&con, ctx.console, fake_start, nullptr, &starts), "console registers");
+        Test_Check(Com_MatchConsoleInit(&con, ctx.console, fake_start, nullptr, nullptr, &starts), "console registers");
         size_t typed = 0;
         for (const RunnerStep *step = scenario->steps; step->kind != RUNNER_STEP_END; ++step) {
             if (step->kind != RUNNER_STEP_CONSOLE) continue;
@@ -594,7 +594,77 @@ static void round_end(void) {
     Test_Check(clock == 90.0f, "a new match drops a request no round took");
 }
 
+/* The boss and trial launches: the parser, the two commands and the pending request the frontend takes. */
+typedef struct {
+    size_t starts;
+    Com_TrialSpec last;
+} Trials;
+static bool fake_trial(void *context, const Com_TrialSpec *spec, char *err, size_t err_size) {
+    (void)err;
+    (void)err_size;
+    Trials *trials = context;
+    ++trials->starts;
+    trials->last = *spec;
+    return true;
+}
+
+static void trial_launches(void) {
+    Test_Check(Com_BossFind("bastille") == 4 && Com_BossFind("mantid") == 9 && Com_BossFind("symbiont") == 22 &&
+                   Com_BossFind("talset") == 35 && Com_BossFind("turok") == -1,
+               "the four bosses by name");
+    Host host;
+    host_open(&host);
+    Com_MatchConsole con;
+    Trials trials = {0};
+    Test_Check(Com_MatchConsoleInit(&con, host.console, nullptr, nullptr, fake_trial, &trials), "console registers");
+    line(&host, "boss mantid");
+    Test_Check(trials.starts == 1 && trials.last.trial == 9 && trials.last.boss &&
+                   trials.last.character == COM_TRIAL_CHARACTER_AUTO,
+               "boss launches its trial with the character left to the game");
+    line(&host, "trial 0 2");
+    Test_Check(trials.starts == 2 && trials.last.trial == 0 && !trials.last.boss && trials.last.character == 2,
+               "trial launches with a character");
+    line(&host, "trial 35");
+    Test_Check(trials.starts == 3 && trials.last.trial == 35, "the last trial");
+    static const struct {
+        const char *text, *why;
+    } refused[] = {
+        {"trial", "usage: trial"},
+        {"trial 36", "no such trial"},
+        {"trial -1", "no such trial"},
+        {"trial hopeless", "no such trial"},
+        {"trial 1 11", "no such trial character"},
+        {"trial 1 14", "no such trial character"},
+        {"trial 1 19", "no such trial character"},
+        {"boss", "usage: boss"},
+        {"boss 4", "no such boss"},
+        {"boss talset 1 2", "usage: boss"},
+    };
+    for (size_t i = 0; i < sizeof refused / sizeof *refused; ++i) {
+        line(&host, refused[i].text);
+        Test_Check(strstr(last_line(&host), refused[i].why) && trials.starts == 3,
+                   "a bad launch says why and starts nothing");
+    }
+    Com_MatchConsoleShutdown(&con);
+    host_close(&host);
+
+    char err[64] = "";
+    RunnerMatch match;
+    const Com_TrialSpec spec = {.trial = 22, .character = COM_TRIAL_CHARACTER_AUTO, .boss = true};
+    const Com_TrialSpec outside = {.trial = 36};
+    Test_Check(!Runner_RequestTrial(&outside, err, sizeof err) && strstr(err, "no such trial") && !Runner_MatchPending(),
+               "a trial outside the arenas queues nothing");
+    Test_Check(Runner_RequestTrial(&spec, err, sizeof err) && Runner_MatchPending(), "a trial is queued");
+    Test_Check(!Runner_TakeConsoleMatch(RUNNER_OWNER_MAIN_MENU + 1000, &match) && Runner_MatchPending(),
+               "it waits for a screen it can start from");
+    Test_Check(Runner_TakeConsoleMatch(RUNNER_OWNER_PRESS_ANY_BUTTON, &match) && match.start == RUNNER_TRIAL &&
+                   match.level == 22 && match.boss == 1 && match.characters[0] == -1 && match.humans == 1 &&
+                   !Runner_MatchPending(),
+               "it starts once, from the press prompt too");
+}
+
 int main(void) {
+    trial_launches();
     round_end();
     runner_console_scenarios();
     names();

@@ -396,6 +396,69 @@ bool Com_MatchConsoleDemo(Com_MatchConsole *match, int argc, const char *const *
 }
 
 /**
+ * The trial command: launches a one player trial.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void trial_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    Com_MatchConsole *match = user;
+    char err[ERR] = "";
+    if (argc < 2 || argc > 3)
+        say(match, "usage: trial <0-35> [character]");
+    else if (!Com_MatchConsoleTrial(match, false, argc - 1, argv + 1, err, sizeof err))
+        say(match, "trial: %s", err[0] ? err : "couldn't start the trial");
+}
+
+/**
+ * The boss command: launches the trial of a boss.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void boss_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    Com_MatchConsole *match = user;
+    char err[ERR] = "";
+    if (argc < 2 || argc > 3)
+        say(match, "usage: boss <bastille|mantid|symbiont|talset> [character]");
+    else if (!Com_MatchConsoleTrial(match, true, argc - 1, argv + 1, err, sizeof err))
+        say(match, "boss: %s", err[0] ? err : "couldn't start the boss fight");
+}
+
+/**
+ * Parses a trial or boss launch and hands it to the start callback.
+ *
+ * @param match The match console.
+ * @param boss True for a boss name, false for a trial number.
+ * @param argc Argument count without the command name, 1 or 2.
+ * @param argv The target and the optional character.
+ * @param err Receives the reason of a refusal.
+ * @param err_size Size of err.
+ * @return True when the launch was handed to start_trial.
+ */
+bool Com_MatchConsoleTrial(Com_MatchConsole *match, bool boss, int argc, const char *const *argv, char *err,
+                           size_t err_size) {
+    Com_TrialSpec spec;
+    if (argc < 1 || argc > 2) {
+        (void)snprintf(err, err_size, "takes a target and an optional character");
+        return false;
+    }
+    if (!Com_TrialSpecParse(&spec, boss, argv[0], argc == 2 ? argv[1] : nullptr, err, err_size))
+        return false;
+    if (!match->start_trial) {
+        (void)snprintf(err, err_size, "no game is running");
+        return false;
+    }
+    return match->start_trial(match->context, &spec, err, err_size);
+}
+
+/**
  * The matchspec command: prints the pending spec on one line.
  *
  * @param console The console that ran it.
@@ -430,6 +493,8 @@ static const struct {
     {"characters", "characters <id,...> : set one character per seat, 0-18 or pack:character, - for random", characters_command},
     {"demo", "demo [players [cameras [arena [mode]]]] : start a bots only demo, players 2-6 bots, cameras 1 to players or 4",
      demo_command},
+    {"trial", "trial <0-35> [character] : start a one player trial", trial_command},
+    {"boss", "boss <bastille|mantid|symbiont|talset> [character] : start a boss fight", boss_command},
     {"matchspec", "matchspec : print the pending match spec", matchspec_command},
     {"endmatch", "endmatch : end the match in play as its time limit does", endmatch_command},
 };
@@ -442,14 +507,16 @@ static const struct {
  * @param console Console that takes the commands.
  * @param start Callback that starts a validated match.
  * @param end Callback that ends the match in play.
- * @param context Passed to start and end.
+ * @param start_trial Callback that launches a trial.
+ * @param context Passed to every callback.
  * @return True when every command registered, false with none registered otherwise.
  */
 bool Com_MatchConsoleInit(Com_MatchConsole *match, MoTechConsole *console, Com_MatchStartFn start, Com_MatchEndFn end,
-                          void *context) {
+                          Com_TrialStartFn start_trial, void *context) {
     if (!match || !console)
         return false;
-    *match = (Com_MatchConsole){.console = console, .start = start, .end = end, .context = context};
+    *match = (Com_MatchConsole){
+        .console = console, .start = start, .end = end, .start_trial = start_trial, .context = context};
     Com_MatchSpecDefault(&match->spec);
     for (size_t i = 0; i < MATCH_COMMANDS; ++i)
         if (motech_console_has_command(console, match_commands[i].name)) {

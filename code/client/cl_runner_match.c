@@ -84,6 +84,27 @@ bool Runner_RequestMatch(const Com_MatchSpec *spec, char *err, size_t err_size)
 }
 
 /**
+ * A console command or a launch cvar asks for a one player trial. It replaces an older request. Any thread.
+ * @param spec The launch.
+ * @param err Receives the reason of a refusal.
+ * @param err_size Size of err.
+ * @return True when the request is pending, false with the reason in err for a trial outside the arenas.
+ */
+bool Runner_RequestTrial(const Com_TrialSpec *spec, char *err, size_t err_size)
+{
+    if (!spec || spec->trial < 0 || spec->trial >= COM_MATCH_LEVELS) {
+        (void)snprintf(err, err_size, "no such trial");
+        return false;
+    }
+    pthread_mutex_lock(&lock);
+    pending = (RunnerMatch){.start = RUNNER_TRIAL, .humans = 1, .level = spec->trial, .boss = spec->boss};
+    pending.characters[0] = spec->character;
+    waiting = true;
+    pthread_mutex_unlock(&lock);
+    return true;
+}
+
+/**
  * Tests for a console request the frontend has not taken.
  * @return True while a request waits.
  */
@@ -153,9 +174,9 @@ int Runner_TakeConsoleMatch(int owner, RunnerMatch *match)
         return 0;
     pthread_mutex_lock(&lock);
     if (waiting) {
-        const bool ready = pending.start == RUNNER_ATTRACT
-                               ? owner == RUNNER_OWNER_MAIN_MENU || owner == RUNNER_OWNER_PRESS_ANY_BUTTON
-                               : owner == RUNNER_OWNER_MAIN_MENU;
+        const bool ready = pending.start == RUNNER_QUICKMATCH
+                               ? owner == RUNNER_OWNER_MAIN_MENU
+                               : owner == RUNNER_OWNER_MAIN_MENU || owner == RUNNER_OWNER_PRESS_ANY_BUTTON;
         if (ready) {
             *match = pending;
             waiting = false;

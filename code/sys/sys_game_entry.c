@@ -114,14 +114,14 @@ static SysLive live;
 static SysLivePlatform live_platform;
 
 /**
- * Registers every cvar the game names before config.cfg, default.cfg or a +set line is read: the options table and the
- * update check pair.
+ * Registers every cvar the game names before config.cfg, default.cfg or a +set line is read: the options table, the
+ * launch pair and the update check pair.
  *
  * @param registry Registry owned by the engine.
  * @return True when every cvar registered.
  */
 static bool register_all_cvars(MoTechCvarRegistry *registry) {
-    if (Sys_CvarsRegister(registry) != MOTECH_OK)
+    if (Sys_CvarsRegister(registry) != MOTECH_OK || Sys_CommandCvarsRegister(registry) != MOTECH_OK)
         return false;
     if (!Update_Register(registry)) {
         (void)fprintf(stderr, "cvars: cannot register the update check cvars\n");
@@ -727,6 +727,30 @@ static bool console_start_match(void *context, const Com_MatchSpec *spec, char *
     motech_console_print(console, line);
     motech_console_print(console, spec->players ? "It starts when the game is on the main menu."
                                                : "It starts when the game is on the main menu or Press Any Button.");
+    return true;
+}
+
+/**
+ * Starts a trial the console asked for: the game takes it from the main menu or Press Any Button.
+ *
+ * @param context Unused.
+ * @param spec The checked launch.
+ * @param error Receives the refusal text.
+ * @param capacity Size of the error buffer.
+ * @return True when the trial was queued.
+ */
+static bool console_start_trial(void *context, const Com_TrialSpec *spec, char *error, size_t capacity) {
+    (void)context;
+    if (!Runner_RequestTrial(spec, error, capacity))
+        return false;
+    char line[128], character[16] = "auto";
+    if (spec->character != COM_TRIAL_CHARACTER_AUTO)
+        snprintf(character, sizeof character, "%d", spec->character);
+    snprintf(line, sizeof line, "%s queued: trial %d %s, character %s", spec->boss ? "boss fight" : "trial", spec->trial,
+             Com_MatchLevelName(spec->trial), character);
+    MoTechConsole *console = motech_engine_console(engine);
+    motech_console_print(console, line);
+    motech_console_print(console, "It starts when the game is on the main menu or Press Any Button.");
     return true;
 }
 
@@ -1836,6 +1860,7 @@ static int run_engine(const SysOptions *options, const char *base) {
     const SysCheatOps cheats = {CHEAT_COUNT, Cheat_IsOn, Cheat_Set, Cheat_Need, Cheat_Total, Cheat_Locked,
                                 Cheat_UnlockAll};
     const SysCommandHooks hooks = {.start_match = console_start_match, .end_match = console_end_match,
+                                   .start_trial = console_start_trial,
                                    .awards = &awards, .cheats = &cheats};
     if (Sys_CommandsRegister(engine, &hooks) != MOTECH_OK) {
         (void)fprintf(stderr, "console: cannot register the engine commands\n");

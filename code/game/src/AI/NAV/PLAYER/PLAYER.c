@@ -1,6 +1,7 @@
 #include <math.h>
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/BOSS_STATE.H"
 #include "COMMON/VECTOR4F.H"
 #include "include_asm.h"
 #include "COMMON/SHAREDCALLBACK5.H"
@@ -141,17 +142,14 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
             if (((SharedPlayer *)brain->player)->record->character == 11) {
 #line 149
                 OnScreen_SetFirstBarTarget(&g_tutorialStatusBars, tutorial->m_nBastilleShield);
-                if (tutorial->m_nBastilleTimer > 0) {
-                    tutorial->m_nBastilleTimer--;
+                if (Boss_BastilleStunTick(tutorial)) {
                     ContPad_ClearControllerInput(((SharedPlayer *)brain->player)->tuning);
 #line 153
                     brain->fireRequested = 0;
                     brain->actionFlagFrames = 0;
                 }
-                if (tutorial->m_nBastilleTimer == 0 && ((SharedPlayer *)brain->player)->health > 0) {
+                if (Boss_BastilleRestore(tutorial, ((SharedPlayer *)brain->player)->health)) {
 #line 157
-                    tutorial->m_nBastilleShield = 100;
-                    tutorial->m_nBastilleTimer = -1;
                     Player_SetPlayerState(((SharedPlayer *)(brain->player)), ((void *)(brain->player)), 2);
 #line 160
                 }

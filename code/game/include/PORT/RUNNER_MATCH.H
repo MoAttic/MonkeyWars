@@ -44,13 +44,14 @@ void Runner_NoteStageOpponent(int kind, int control_mode, int shield);
 enum {
     RUNNER_SEATS = 6,  /* fighters of a match */
     RUNNER_HUMANS = 4,
-    /* The two ways the cartridge starts a match without a player building it. */
+    /* The ways a match starts without a player building it. */
     RUNNER_ATTRACT = 0,  /* Random_SetupRandomTeams then Stage_StartConfiguredMatch: bots only, the title demo */
-    RUNNER_QUICKMATCH = 1 /* Frontend_StartQuickmatchPlayers: humans first, bots in the other seats */
+    RUNNER_QUICKMATCH = 1, /* Frontend_StartQuickmatchPlayers: humans first, bots in the other seats */
+    RUNNER_TRIAL = 2 /* Frontend_StartTrial: the one player trial of level, characters[0] or -1 for auto */
 };
 
 typedef struct RunnerMatch {
-    int start;   /* RUNNER_ATTRACT or RUNNER_QUICKMATCH */
+    int start;   /* RUNNER_ATTRACT, RUNNER_QUICKMATCH or RUNNER_TRIAL */
     int humans;  /* 0 for the attract demo, 1 to 4 for Quickmatch */
     int bots;    /* attract: 2 to 6 seated bots. Quickmatch: 0 to 6 minus humans */
     int level;   /* the level id g_selectedLevelId holds (0 PROVING GROUNDS to 35 STARLIGHT, or a pack arena) */
@@ -62,7 +63,13 @@ typedef struct RunnerMatch {
     int viewports; /* the split screen views: attract gives them to its first bots, 0 keeps the cartridge's draw;
                     * Quickmatch gives the ones past the humans to its first bots */
     int loadouts[RUNNER_SEATS]; /* one per seat: the weapon id the seat starts with and keeps, -1 for the cartridge's own */
+    int boss; /* RUNNER_TRIAL: 1 refuses a character whose preset seats no boss */
 } RunnerMatch;
+
+/* Game side (TRIAL_START.c): seats a new player and starts the one player trial of the arena id as the cartridge does.
+ * character is a roster id or -1: a boss launch then takes the first one whose preset seats the boss, any other takes 0.
+ * Answers 1 when the trial started, 0 after saying why not. */
+int Frontend_StartTrial(int trial, int character, int boss);
 
 /* The player settings slots, and the slot of the first attract seat. */
 enum { RUNNER_SLOTS = 8, RUNNER_ATTRACT_SLOT = 4 };

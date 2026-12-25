@@ -10,6 +10,7 @@ extern s32 Graphu64_NextEventRandom(void);
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/BOSS_STATE.H"
 #include "COMMON/ROUND_STATE_VARIANTS.H"
 
 /* Player state, projectiles, effects and linked-actor transitions. */
@@ -162,7 +163,7 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
 #line 166
         && (((Shared_PlayerSettingsRecord *)(((struct SharedPlayer *)player)->record))->character == 14)) {
 #line 167
-        flow->m_nTalsetLives = (s32) (flow->m_nTalsetLives + 1);
+        const bool talsetRises = Boss_TalsetFall(flow);
         playersGlobal = g_gameSession.menu;
         if (playersGlobal->count > 0) {
             playerSettingsRecord = &g_gameSettings.playerSettings[0];
@@ -182,7 +183,7 @@ settings_loop:
                     Player_PlacePlayerAtSpawnPoint(roundPlayer, g_gameSettings.talsetSpawnPoint, 0, 0);
                     List_RemoveIntrusive(&playersGlobal->m_FreeList, roundPlayer);
                     List_PrependIntrusive(&playersGlobal->m_ActiveList, roundPlayer);
-                    } else if (g_gameSettings.counters.m_nTalsetLives < 3) {
+                    } else if (talsetRises) {
                         Player_PlacePlayerForRound(roundPlayer);
                     }
                 }
@@ -198,7 +199,7 @@ block_13:
                 if (i < loopLimit) goto settings_loop;
             } while (0);
         }
-        if (g_gameSettings.counters.m_nTalsetLives < 3) {
+        if (talsetRises) {
             ((struct SharedPlayer *)player)->roundResetWordB = 0;
             Player_SetPlayerState(player, attacker, 46);
             return;
@@ -548,21 +549,8 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
     if (state->enabled != 0 &&
         ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->character == 11 && state->m_nBastilleShield > 0) {
 #line 576
-        state->m_nBastilleShield -= amount / 256;
-        if (state->m_nBastilleShield <= 0) {
-            state->m_nBastilleShield = 0;
-            switch (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->team) {
+        if (Boss_BastilleHit(state, ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->team, amount)) {
 #line 580
-            case 0:
-                state->m_nBastilleTimer = 75;
-                break;
-            case 1:
-            case 2:
-                state->m_nBastilleTimer = 60;
-                break;
-            default:
-                break;
-            }
             Player_SetPlayerState(player, player, 45);
         }
         amount = 0;

@@ -20,6 +20,8 @@ void truncating(void *p, const char *text, void (*call)(void)) {
     use(NARROW(p)); /* TRUNCATES */
     s32 implicit = (uintptr_t)p; /* TRUNCATES */
     use(implicit);
+    use((unsigned long)p); /* TRUNCATES */
+    use((long)text + 5); /* TRUNCATES */
 }
 
 void clean(void *p, const char *text, uint64_t size) {

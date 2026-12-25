@@ -1,7 +1,8 @@
 # The compiler flags of cmake/game.cmake refuse a pointer cast straight to a narrow integer. This check refuses the same
 # cast through uintptr_t, such as (int)(uintptr_t)p, which no compiler flag reports. cmake/test_pointer_truncation.cmake
-# tests it and runs it over the game code.
-Checks: '-*,custom-pointer-truncation'
+# tests it and runs it over the game code. It also refuses a pointer cast written as long or unsigned long: that type holds
+# an address on Linux and loses half of it on 64-bit Windows.
+Checks: '-*,custom-pointer-truncation,custom-pointer-to-long'
 WarningsAsErrors: '*'
 HeaderFilterRegex: '.*'
 CustomChecks:
@@ -18,4 +19,14 @@ CustomChecks:
     Diagnostic:
       - BindName: cast
         Message: a native pointer is narrowed to an integer that cannot hold a 64-bit address
+        Level: Warning
+  - Name: pointer-to-long
+    Query: |
+      match cStyleCastExpr(
+        hasType(anyOf(asString("long"), asString("unsigned long"))),
+        hasSourceExpression(hasType(hasCanonicalType(pointerType())))
+      ).bind("cast")
+    Diagnostic:
+      - BindName: cast
+        Message: a native pointer is narrowed to long, which holds 32 bits on 64-bit Windows
         Level: Warning

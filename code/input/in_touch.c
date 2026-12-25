@@ -26,9 +26,10 @@ static MoTechTouchPoint fingers[MOTECH_TOUCH_MAX_FINGERS];
 static size_t finger_count;
 static float sent_x;
 static float sent_y;
+static uint32_t owed_releases; /* bit n: the ring refused the release of touch button n */
 
 /**
- * Queues one button event of seat 1 and of the menu actions of seat 1.
+ * Queues one button event of seat 1 and of the menu actions of seat 1. A release the ring refuses is remembered.
  * @param index Pad key number, 0 to 3 for the four touch buttons.
  * @param down True for a press.
  * @return MOTECH_OK, or MOTECH_ERR_FULL.
@@ -43,6 +44,31 @@ static int push_button(uint32_t index, bool down)
                                         .code = IN_CODE_PAD(owners[i], index),
                                         .value = down ? 1.0f : 0.0f};
         const int result = IN_SdlPush(&event);
+        if (result < 0)
+            status = result;
+    }
+    if (status >= 0)
+        owed_releases &= ~(1u << index);
+    else if (!down)
+        owed_releases |= 1u << index;
+    return status;
+}
+
+/**
+ * Queues again every refused release of a button that no finger holds.
+ * @return MOTECH_OK, or MOTECH_ERR_FULL.
+ */
+static int settle_buttons(void)
+{
+    uint32_t due = owed_releases;
+    for (size_t i = 0; i < state.count; ++i)
+        if (state.fingers[i].role == MOTECH_TOUCH_ROLE_BUTTON)
+            due &= ~(1u << state.fingers[i].button);
+    int status = MOTECH_OK;
+    for (uint32_t index = 0; index < MOTECH_TOUCH_BUTTONS; ++index) {
+        if (!(due & (1u << index)))
+            continue;
+        const int result = push_button(index, false);
         if (result < 0)
             status = result;
     }
@@ -121,10 +147,11 @@ static int settle_stick(void)
  * Steps the touch controls over a finger set and queues the events.
  * @param points The fingers that are down.
  * @param count Number of fingers.
+ * @param retry True to queue the refused button releases again. A first touch leaves them for a later sample.
  * @param applied Receives true when the step took the set, even when the ring then refused an event.
  * @return MOTECH_OK, or a negative status. The state is unchanged when the step refused the set.
  */
-static int step(const MoTechTouchPoint *points, size_t count, bool *applied)
+static int step(const MoTechTouchPoint *points, size_t count, bool retry, bool *applied)
 {
     *applied = false;
     if (!state_ready) {
@@ -139,8 +166,11 @@ static int step(const MoTechTouchPoint *points, size_t count, bool *applied)
     if (status < 0)
         return status;
     *applied = true;
+    const int released = retry ? settle_buttons() : MOTECH_OK;
     const int delivered = deliver(&events);
     const int settled = settle_stick();
+    if (released < 0)
+        return released;
     return delivered < 0 ? delivered : settled;
 }
 
@@ -171,12 +201,12 @@ int IN_TouchSurface(float width, float height)
  */
 void IN_TouchReset(void)
 {
-    if (!layout_ready || !state_ready || (state.count == 0 && sent_x == 0.0f && sent_y == 0.0f)) {
+    if (!layout_ready || !state_ready || (state.count == 0 && sent_x == 0.0f && sent_y == 0.0f && !owed_releases)) {
         finger_count = 0;
         return;
     }
     bool applied;
-    const int status = step(nullptr, 0, &applied);
+    const int status = step(nullptr, 0, true, &applied);
     if (status < 0)
         IN_Log(MOTECH_LOG_ERROR, "the touch release failed: %s", motech_status_name(status));
     finger_count = 0;
@@ -216,7 +246,7 @@ int IN_TouchFinger(uint32_t id, float x, float y, bool down)
         next[count++] = (MoTechTouchPoint){id, x, y, true};
     }
     bool applied;
-    const int status = step(next, count, &applied);
+    const int status = step(next, count, known, &applied);
     if (applied) {
         memcpy(fingers, next, count * sizeof *next);
         finger_count = count;

@@ -140,12 +140,12 @@ static int lent_read(void *self, const char *path, size_t max, void **data, size
         *size = strlen(copy);
         return MOTECH_OK;
     }
-    const MoTechFs *real = motech_fs_posix();
+    const MoTechFs *real = motech_fs_host();
     return real->read(real->self, path, max, data, size);
 }
 
 static int load_pack(const char *atlas) {
-    MoTechFs lent = *motech_fs_posix();
+    MoTechFs lent = *motech_fs_host();
     lent.read = lent_read;
     MoTechVfs *vfs = motech_vfs_create();
     motech_vfs_set_fs(vfs, &lent);
@@ -160,7 +160,7 @@ static int load_pack(const char *atlas) {
 
 /* A reloaded pack, as a mod switch loads one, must reach the caps the emitter already composed. */
 static void emit_follows_a_reload(void) {
-    const MoTechFs *fs = motech_fs_posix();
+    const MoTechFs *fs = motech_fs_host();
     void *data = nullptr;
     size_t size = 0;
     Test_Check(fs->read(fs->self, UI_ASSET_DIR "/data/ui/buttons/atlas.json", 1u << 20u, &data,
@@ -224,7 +224,7 @@ static void console_keeps_geometry_finite(void) {
     const MwuiTheme *theme = mwui_theme_shared();
     static uint8_t *px[MWUI_SKIN_COUNT];
     MoTechImage skins[MWUI_SKIN_COUNT] = {0};
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++) {
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
         const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)i);
         px[i] = calloc((size_t)spec->width * (size_t)spec->height, 4);
         skins[i] = (MoTechImage){(uint32_t)spec->width, (uint32_t)spec->height, px[i]};
@@ -268,7 +268,7 @@ static void fade_transition_and_cursor(void) {
     static const unsigned rates[] = {1, 37, 984};
     for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r) {
         MwuiTransition before, now;
-        mwui_transition_init(&before);
+        Test_Check(mwui_transition_init(&before, MWUI_MOTION_EXPAND) == MOTECH_OK, "a transition starts");
         now = before;
         (void)mwui_transition_open(&now);
         for (int tick = 0; tick < MWUI_OPEN_TICKS; ++tick) {
@@ -276,13 +276,13 @@ static void fade_transition_and_cursor(void) {
             (void)mwui_transition_step(&now);
             for (unsigned frame = 0; frame <= rates[r]; frame += rates[r] > 37 ? 41 : 1) {
                 const double phase = (double)frame / (double)rates[r];
-                const MwuiTransition at = mwui_transition_at(&before, &now, phase);
+                const MwuiPose at = mwui_transition_at(&before, &now, phase);
                 check(isfinite(at.x) && isfinite(at.y), "a blended panel is finite");
                 check(UI_FadeAlphaAt(10, 200, phase) >= 10 && UI_FadeAlphaAt(10, 200, phase) <= 200,
                       "a blended veil stays between its ends");
             }
         }
-        check(now.state == MWUI_OPEN, "the opening ends");
+        check(now.page.phase == MOTECH_UI_OPEN, "the opening ends");
     }
     check(UI_FadeAlphaAt(10, 200, NAN) == 10 && UI_FadeAlphaAt(10, 200, INFINITY) == 200,
           "a broken phase is clamped");
@@ -350,7 +350,8 @@ static int ok_cue(uint32_t cue) {
 
 static void screen_refusals(void) {
     UI_ScreenDef def = {
-        .owner = 901, .layer = UI_LAYER_MENU, .name = "edge", .build = build, .text = echo};
+        .owner = 901, .layer = UI_LAYER_MENU, .name = "edge", .build = build, .text = echo,
+        .type = &UI_SCREEN_MENU};
     char why[4] = "xyz";
     check(UI_ScreenCheck(nullptr, why, 0) == MOTECH_ERR_INVALID && strcmp(why, "xyz") == 0,
           "a zero capacity buffer is left alone");

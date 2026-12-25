@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * Focus across rebuilds, refused snapshots and ids out of range for the menu assets, the colour
- * grade, the prompt caps, the results screens and the mission tree.
+ * Focus across rebuilds, refused snapshots and ids out of range for the menu assets, the prompt
+ * caps, the results screens and the mission tree.
  */
 #include <limits.h>
 #include <math.h>
@@ -12,7 +12,6 @@
 #include "motech/status.h"
 #include "test_check.h"
 #include "ui/button_icons.h"
-#include "ui/menu_grade.h"
 #include "ui/prompt_marks.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/rom_text.h"
@@ -212,27 +211,7 @@ static void check_tree(void) {
     }
 }
 
-static void check_grade_and_filter(void) {
-    static const float odd[] = {NAN,  INFINITY, -INFINITY, -1e30f,  -1.0f,
-                                0.0f, 1.0f,     419.0f,    1999.0f, 1e30f};
-    enum { ODD = sizeof odd / sizeof odd[0] };
-    for (int x = 0; x < ODD; x++)
-        for (int y = 0; y < ODD; y++)
-            for (int w = 0; w < ODD; w++) {
-                const float light = menu_shadow_light(odd[x], odd[y], odd[w], odd[ODD - 1 - w]);
-                Test_Check(light >= 1.0f - (float)MENU_SHADOW_STRENGTH / 100.0f - 1e-5f &&
-                               light <= 1.0f,
-                           "the edge shadow stays within its strength");
-            }
-    uint8_t texel[4] = {255, 0, 1, 7};
-    menu_grade_image(texel, SIZE_MAX);
-    Test_Check(texel[0] == 255 && texel[2] == 1, "a texel count past any buffer touches nothing");
-    menu_grade_image(texel, 1);
-    Test_Check(texel[3] == 7, "the alpha is left alone");
-    menu_grade_image(nullptr, 1);
-    menu_grade_rgb(nullptr);
-    menu_shadow_image(nullptr);
-
+static void check_filter_and_reason(void) {
     UI_FilterSet(INT_MIN);
     Test_Check(UI_FilterGet() == UI_FILTER_SMOOTH && UI_FilterLinear(),
                "an unknown filter is smooth");
@@ -298,7 +277,7 @@ static void check_assets_reload(void) {
     const MoTechImage *const banks[UI_TEST_FONT_BANKS] = {&atlas, &atlas, &atlas};
     const MoTechImage art[UI_ART_COUNT] = {{1, 1, one}, {1, 1, one}};
     MoTechImage skins[MWUI_SKIN_COUNT] = {0};
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++)
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++)
         skins[i] = (MoTechImage){1, 1, one};
     UI_FontMetrics metrics;
     ui_test_metrics_fill(&metrics, CELL_W, CELL_H);
@@ -334,7 +313,7 @@ int main(void) {
     check_focus_kept();
     check_results_bounds();
     check_tree();
-    check_grade_and_filter();
+    check_filter_and_reason();
     check_marks();
     check_icons();
     check_assets_reload();

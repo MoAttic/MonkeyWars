@@ -7,9 +7,10 @@ add_executable(test_pause_and_match_focus_fixes test_pause_and_match_focus_fixes
     "${PROJECT_SOURCE_DIR}/code/ui/screens/rom_text.c"
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_menu.c"
     "${PROJECT_SOURCE_DIR}/code/ui/mwui_theme.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_check.c")
+    "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_check.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_type.c")
 target_include_directories(test_pause_and_match_focus_fixes PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code")
-target_link_libraries(test_pause_and_match_focus_fixes PRIVATE motech_pointer motech_core m)
+target_link_libraries(test_pause_and_match_focus_fixes PRIVATE motech_pointer motech_core motech_ui m)
 target_compile_options(test_pause_and_match_focus_fixes PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 foreach(test_case IN ITEMS compact match rules players)
     add_test(NAME "pause_and_match_focus_${test_case}" COMMAND test_pause_and_match_focus_fixes "${test_case}")

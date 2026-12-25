@@ -76,22 +76,22 @@ void Items_SetDefaultPlayerName(u8 *record) {
     switch ((signed char)record[127]) {
     case 0:
     default:
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < 9; i++) {
             (record + i)[132] = ((u8 *)(g_defaultPlayerNameOne))[i];
         }
         return;
     case 1:
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < 9; i++) {
             (record + i)[132] = ((u8 *)(g_defaultPlayerNameTwo))[i];
         }
         return;
     case 2:
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < 9; i++) {
             (record + i)[132] = ((u8 *)(g_defaultPlayerNameThree))[i];
         }
         return;
     case 3:
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < 9; i++) {
             (record + i)[132] = ((u8 *)(g_defaultPlayerNameFour))[i];
         }
         return;

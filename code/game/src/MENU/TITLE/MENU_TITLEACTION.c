@@ -229,11 +229,10 @@ static int title_six(const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
     }
-    const int row = action->id - TITLE_ID_SIX_FIRST;
-    if (row < 0 || row > 5) {
+    if (action->id < TITLE_ID_SIX_FIRST || action->id > TITLE_ID_SIX_FIRST + 5) {
         return MOTECH_ERR_INVALID;
     }
-    if (row == 5) {
+    if (action->id == TITLE_ID_SIX_FIRST + 5) {
         return UI_ScreenClose(TITLE_OWNER_SIX);
     }
     return title_go(TITLE_OWNER_SIX, PAGE_PAK);

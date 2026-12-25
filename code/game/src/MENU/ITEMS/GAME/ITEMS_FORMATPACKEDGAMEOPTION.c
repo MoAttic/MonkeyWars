@@ -55,7 +55,8 @@ s32 Items_FormatPackedGameOption(LayeredText *field) {
         const s32 chars = Menu_CountLineChars(field);
         /* The number takes the last two columns: a shorter line has none for it. */
         if (chars >= 2) {
-            Defs_FormatIntegerValue(text + (chars - 2), g_fmtDec2Pad, value);
+            /* Two columns hold at most 99: a wider number would run past the line. */
+            Defs_FormatIntegerValue(text + (chars - 2), g_fmtDec2Pad, value > 99 ? 99 : value);
         }
     }
     return 0;

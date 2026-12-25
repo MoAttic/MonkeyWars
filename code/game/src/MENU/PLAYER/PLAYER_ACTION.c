@@ -75,9 +75,9 @@ static int devices(int id, int delta)
     }
     if (id == PLAYERS_ID_VIBRATE)
         return Players_VibrationTest();
-    const int row = id - PLAYERS_ID_ROW_FIRST;
-    if (row < 0 || row >= Players_DeviceRows())
+    if (id < PLAYERS_ID_ROW_FIRST || id - PLAYERS_ID_ROW_FIRST >= Players_DeviceRows())
         return MOTECH_ERR_NOT_FOUND;
+    const int row = id - PLAYERS_ID_ROW_FIRST;
     if (!Players_DeviceAdjust(row, delta < 0 ? -1 : 1)) {
         (void)fprintf(stderr, "players menu setting %d of player %d refused: %s\n", row + 1, Players_Player() + 1, UI_BindingError());
         return MOTECH_ERR_INVALID;

@@ -30,13 +30,13 @@ extern void Cache_UnlockResource(void *unused, CacheResourceNode *resource);
 enum {
     ALIGNMENT = 16,
     HEADER = (int)sizeof(HeapArenaBlock),
-    ARENA_BYTES = 1 << 16,
+    ARENA_BYTES = 65536,
     ARENA_FREE = ARENA_BYTES - HEADER,
     CHURN_SLOTS = 48,
     CHURN_STEPS = 4000,
     TABLE_CAPACITY = 16,
-    CACHE_HEAP_BYTES = 1 << 20,
-    CACHE_BLOCK_BYTES = 1 << 14
+    CACHE_HEAP_BYTES = 1048576,
+    CACHE_BLOCK_BYTES = 16384
 };
 
 static alignas(16) char s_arena[ARENA_BYTES + ALIGNMENT];
@@ -68,7 +68,7 @@ _Noreturn void G_Fatal(const char *format, ...) {
 
 static u32 draw(u32 *state) {
     *state = *state * 1664525U + 1013904223U;
-    return *state >> 8;
+    return *state >> 8U;
 }
 
 /** Walks every block and the free list, and returns the free bytes. */
@@ -187,7 +187,7 @@ static void test_heap_at_address(void) {
                "a taken address is refused");
     Test_Check(Heap_AllocateAtAddress((void *)&heap, middle + 16, 0) == NULL,
                "an address inside a block is refused");
-    char *first = s_arena + 2 * HEADER;
+    char *first = s_arena + (ptrdiff_t)2 * HEADER;
     Test_Check(Heap_AllocateAtAddress((void *)&heap, first, 4096 - 3 * HEADER) == first,
                "a gap is filled exactly");
     check_heap(&heap, "an exact gap leaves the free list");
@@ -240,7 +240,7 @@ static void test_heap_churn(void) {
 }
 
 static u32 home_slot(u32 key) {
-    return ((key << 5) ^ (key >> 1) ^ (key >> 9) ^ (key >> 17)) & g_resourceHashEvenIndexMask;
+    return ((key << 5U) ^ (key >> 1U) ^ (key >> 9U) ^ (key >> 17U)) & g_resourceHashEvenIndexMask;
 }
 
 static void *find_key(u32 key) {

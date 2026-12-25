@@ -320,16 +320,21 @@ static void test_combined_sticks(void) {
 }
 
 static void test_contpad(void) {
-    const s32 pairs = 0x10000 | 8 | 0x80000 | 4;
-    for (s32 i = 0; i < 16; i++) {
-        const s32 buttons =
-            (i & 1 ? 0x10000 : 0) | (i & 2 ? 8 : 0) | (i & 4 ? 0x80000 : 0) | (i & 8 ? 4 : 0);
+    static const u32 paired[] = {0x10000U, 8U, 0x80000U, 4U};
+    const u32 pairs = 0x9000CU;
+    for (u32 i = 0; i < 16U; i++) {
+        u32 set = 0;
+        for (u32 bit = 0; bit < 4U; bit++) {
+            set += (i >> bit) % 2U * paired[bit];
+        }
+        const s32 buttons = (s32)set;
         Test_Check(ContPad_SwapButtonPairs(ContPad_SwapButtonPairs(buttons)) == buttons,
                    "a swap undoes itself");
     }
     Test_Check(ContPad_SwapButtonPairs(-1) == -1 && ContPad_SwapButtonPairs(0) == 0,
                "all and none stay");
-    Test_Check(ContPad_SwapButtonPairs(~pairs) == ~pairs, "other bits stay");
+    const s32 others = (s32)(UINT32_MAX - pairs);
+    Test_Check(ContPad_SwapButtonPairs(others) == others, "other bits stay");
 
     struct Shared_Input input;
     ControllerProfile pad;
@@ -538,14 +543,14 @@ static void test_matrix_pool(void) {
     for (int frame = 0; frame < 2; frame++) {
         g_lightingBufferIndex = frame;
         Map_ResetFramePool(pool);
-        unsigned char *start = entries + frame * 8 * 64;
+        unsigned char *start = entries + (ptrdiff_t)frame * 8 * 64;
         Test_Check(Map_ReserveEntries(0) == NULL && Map_ReserveEntries(-1) == NULL &&
                        Map_ReserveEntries(INT_MIN) == NULL && Map_ReserveEntries(9) == NULL &&
                        Map_ReserveEntries(INT_MAX) == NULL && pool->remaining == 8,
                    "a bad count takes nothing");
         Test_Check(Map_ReserveEntries(7) == start && Map_ReserveEntries(2) == NULL,
                    "one too many is refused");
-        Test_Check(Map_ReserveEntries(1) == start + 7 * 64 && pool->remaining == 0,
+        Test_Check(Map_ReserveEntries(1) == start + (ptrdiff_t)7 * 64 && pool->remaining == 0,
                    "the last entry is given out");
         Test_Check(Map_ReserveEntries(1) == NULL, "an empty pool gives nothing");
     }
@@ -627,7 +632,7 @@ static void test_links(void) {
                "no mask match or a spent trigger does nothing");
     trigger.action = 0;
     Link_DispatchMatchingTriggers(&trigger, 1, 0, 0, 0, 0, NULL);
-    Test_Check(s_level_calls == 2 && s_stored == 1 && (trigger.flags.bytes.state & 0x10),
+    Test_Check(s_level_calls == 2 && s_stored == 1 && trigger.flags.bytes.state == 0x10,
                "a match fires");
     Link_DispatchMatchingTriggers(&trigger, 1, 0, 0, 0, 0, NULL);
     Test_Check(s_level_calls == 2, "a fired trigger does not fire again");
@@ -669,7 +674,7 @@ static void test_art_override(void) {
                    Tengine_QueryArtsendOverride(INT_MAX) == 0,
                "an unknown selector gives 0");
     Test_Check(Tengine_QueryArtsendOverride(0x103) == 1 &&
-                   Tengine_QueryArtsendOverride(0x104) == 1 << 30,
+                   Tengine_QueryArtsendOverride(0x104) == 1073741824,
                "a button selector gives its mask");
     static const int masks[] = {8, 4, 32, 4, 16, 4, 0, 0};
     static const u8 modes[] = {0, 1, 2, 3, 4, 5, 6, 255};

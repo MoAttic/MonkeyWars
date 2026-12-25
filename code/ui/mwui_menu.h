@@ -48,7 +48,7 @@ typedef enum { MWUI_FIT_CONTAIN = 0, MWUI_FIT_COVER, MWUI_FIT_STRETCH, MWUI_FIT_
 /* Where the words of a label or button stand in its box. AUTO is the place of its kind. */
 typedef enum { MWUI_ALIGN_AUTO = 0, MWUI_ALIGN_LEFT, MWUI_ALIGN_CENTRE, MWUI_ALIGN_RIGHT } MwuiAlign;
 
-/* The menu grid of the cartridge's archive. An MWUI_PAGE lays it over the centred 4:3 rectangle of its own box. */
+/* The menu grid of the cartridge's archive. An MWUI_PAGE stretches it over the whole of its own box. */
 enum { MWUI_PAGE_COLUMNS = 284, MWUI_PAGE_ROWS = 222 };
 
 /* A box of a page in cells of the menu grid. */
@@ -115,8 +115,9 @@ typedef struct {
     float x0, y0, x1, y1;
 } MwuiRect;
 
-/* The box of some cells of a page that fills a box: the grid covers the centred 4:3 rectangle of the page. Each edge is on a
- * whole pixel, so two boxes that share a cell edge share the pixel edge. The game draws its 3D where this puts it. */
+/* The box of some cells of a page that fills a box: the grid covers the whole page, so it stretches with a wide window. Each
+ * edge is on a whole pixel, so two boxes that share a cell edge share the pixel edge. The game draws its 3D where this puts
+ * it. */
 MwuiRect mwui_page_box(MwuiRect page, MwuiCells cells);
 
 typedef struct {

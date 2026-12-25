@@ -7,6 +7,9 @@
 #include <math.h>
 #include <string.h>
 
+/* Defined in the game's frontend data at this alignment, which the compiler must not assume to be wider. */
+extern _Alignas(8) unsigned char g_menuModelPreviewLighting[24];
+
 static int near(float a, float b)
 {
     return fabsf(a - b) < 1e-3f;
@@ -482,7 +485,7 @@ static void caption_lines_and_pad(void)
                "a panel's own pad holds across and leaves the theme's pad down");
 }
 
-/** A page lays the menu grid over the centred 4:3 of its box, at any shape, and a page inside it shares that grid. */
+/** A page stretches the menu grid over the whole of its box, at any shape, and a page inside it shares that grid. */
 static void page_cells(void)
 {
     static const MwuiNode inner[] = {{.kind = MWUI_BUTTON, .id = 21, .bare = 1, .cells = {142, 111, 142, 111}}};
@@ -490,23 +493,33 @@ static void page_cells(void)
                                      {.kind = MWUI_PAGE, MWUI_CHILDREN(inner)},
                                      {.kind = MWUI_LABEL, .id = 22, .text_key = "b", .bare = 1, .cells = {142, 0, 142, 111}}};
     static const MwuiNode page = {.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
-    static const float sizes[][2] = {{1920, 1080}, {1024, 768}, {419, 1999}, {1337, 777}, {3, 2}};
+    static const float sizes[][2] = {{1920, 1080}, {1024, 768}, {20000, 10984}, {419, 1999}, {1337, 777}, {3, 2}};
     for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
-        const float w = sizes[i][0], h = sizes[i][1], unit = fminf(w / 4.0f, h / 3.0f);
+        const float w = sizes[i][0], h = sizes[i][1];
         MwuiBox b[5];
         Test_Check(mwui_layout(&page, mwui_theme_shared(), (MwuiRect){0, 0, w, h}, 1.0f, b, 5) == 5, "a page is its nodes");
         Test_Check(near(b[1].rect.x1, b[4].rect.x0) && near(b[3].rect.x0, b[1].rect.x1) && near(b[3].rect.y0, b[4].rect.y1),
                    "boxes that share a cell edge share the pixel edge, across a page inside the page");
-        Test_Check(fabsf(b[1].rect.x0 - (w - 4.0f * unit) * 0.5f) <= 0.5f && fabsf(b[3].rect.x1 - (w + 4.0f * unit) * 0.5f) <= 0.5f &&
-                       fabsf(b[1].rect.y1 - (h + 3.0f * unit) * 0.5f) <= 0.5f,
-                   "the grid covers the centred 4:3 of the page");
+        Test_Check(near(b[1].rect.x0, 0.0f) && near(b[1].rect.y0, 0.0f) && near(b[3].rect.x1, w) && near(b[1].rect.y1, h),
+                   "the grid fills the whole page, with no 4:3 clamp");
         Test_Check(b[3].focusable && mwui_node_skin(&inner[0]) == MWUI_SKIN_NONE && !b[0].focusable,
                    "a bare button wears no skin and keeps its focus");
     }
 }
 
+/** The lights of the 3D character preview: two ambient greys, two brighter light colours and the direction that shades the
+ * bottom right of the model. */
+static void preview_lighting(void)
+{
+    static const unsigned char want[24] = {150, 150, 150, 0, 150, 150, 150, 0, 200, 200, 200, 0,
+                                           200, 200, 200, 0, 0,   0,   50,  0, 0,   0,   0,   0};
+    Test_Check(memcmp(g_menuModelPreviewLighting, want, sizeof want) == 0,
+               "the character preview keeps its subtle bottom right shading");
+}
+
 int main(void)
 {
+    preview_lighting();
     page_cells();
     caption_lines_and_pad();
     new_node_kinds();

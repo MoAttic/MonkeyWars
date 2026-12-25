@@ -118,20 +118,19 @@ static Texel frame_texel(const FrameStyle *s, int x, int y, int w, int h)
     return solid(ramp_at(k_edge_ramp, 7, along(m - 2, E - 4), x, y), 255);
 }
 
-/* The menu panel: black glass at the alpha of the original menu box, a gold rim that cuts the four corners on the diagonal
- * and a ribbed grip rail down each side. The rails stand in the side cells the skin tiles, whose 48 rows hold a whole number
- * of ribs, so a panel of any height carries them unbroken. */
-static Texel panel_texel(int x, int y, int w, int h, uint32_t gold)
+/* The menu panel: soft scanline glass near the alpha of the original menu box, its four corners cut on the diagonal and a
+ * low contrast ribbed grip rail down each side. The scanline bands and the ribs share one 6 texel pitch, and the 48 rows the
+ * skin tiles hold a whole number of them, so a panel of any height carries both unbroken. */
+static Texel panel_texel(int x, int y, int w, int h)
 {
-    enum { PANEL_EDGE = 8, CUT = 6, RIM = 2, RAIL_END = 6, RIB = 6, RIB_LIT = 3, GLASS_ALPHA = 192 };
+    enum { PANEL_EDGE = 8, CUT = 6, RAIL_START = 2, RAIL_END = 6, PITCH = 6, BAND = 3, DARK_ALPHA = 192, LIT_ALPHA = 180 };
     const int cx = imin(x, w - 1 - x), cy = imin(y, h - 1 - y);
     if (cx + cy < CUT)
         return (Texel){0, 0, 0, 0};
-    if (cx < RIM || cy < RIM || cx + cy < CUT + RIM)
-        return solid(gold, 255);
-    if (cx < RAIL_END && y >= PANEL_EDGE && y < h - PANEL_EDGE)
-        return solid((y - PANEL_EDGE) % RIB < RIB_LIT ? k_gun[9] : k_gun[1], 255);
-    return solid(0x000000u, GLASS_ALPHA);
+    const int first = (y + 2 * PITCH - PANEL_EDGE) % PITCH < BAND; /* the rows above PANEL_EDGE keep the phase */
+    if (cx >= RAIL_START && cx < RAIL_END && y >= PANEL_EDGE && y < h - PANEL_EDGE)
+        return solid(first ? k_gun[6] : k_gun[2], 255);
+    return first ? solid(0x000000u, DARK_ALPHA) : solid(k_gun[1], LIT_ALPHA);
 }
 
 static const FrameStyle k_inset = {14, 0, 1, 0x0C1014u, 0}; /* the bay is clear: the backdrop shows through */
@@ -220,7 +219,7 @@ static Texel clear_texel(void)
     return (Texel){0, 0, 0, 0};
 }
 
-/* Soft translucent warm gold glow bar under the focused row, feathered smoothly with no hard border. */
+/* Faint muted gold glow bar under the focused row, feathered smoothly with no hard border. */
 static Texel focus_glow_texel(int x, int y, int w, int h, unsigned peak_alpha)
 {
     const float fx = (float)imin(x, w - 1 - x) / (float)(w > 2 ? (w - 1) / 3 : 1);
@@ -230,7 +229,7 @@ static Texel focus_glow_texel(int x, int y, int w, int h, unsigned peak_alpha)
     const float sx = tx * tx * (3.0f - 2.0f * tx);
     const float sy = ty * ty * (3.0f - 2.0f * ty);
     const unsigned a = (unsigned)((float)peak_alpha * sx * sy + 0.5f);
-    return (Texel){224, 160, 42, a};
+    return (Texel){184, 136, 56, a};
 }
 
 /* Thin amber-outlined slider track with a dark translucent interior. */
@@ -308,7 +307,7 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
             Texel t;
             switch (skin) {
             case MWUI_SKIN_PANEL:
-                t = panel_texel(x, y, spec->width, spec->height, theme->color[MWUI_COLOR_GOLD]);
+                t = panel_texel(x, y, spec->width, spec->height);
                 break;
             case MWUI_SKIN_FRAME_INSET:
                 t = frame_texel(&k_inset, x, y, spec->width, spec->height);
@@ -335,10 +334,10 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
                 t = clear_texel();
                 break;
             case MWUI_SKIN_BUTTON_FOCUS:
-                t = focus_glow_texel(x, y, spec->width, spec->height, 36);
+                t = focus_glow_texel(x, y, spec->width, spec->height, 24);
                 break;
             case MWUI_SKIN_FOCUS_BAR:
-                t = focus_glow_texel(x, y, spec->width, spec->height, 64);
+                t = focus_glow_texel(x, y, spec->width, spec->height, 44);
                 break;
             case MWUI_SKIN_SLIDER_TRACK:
                 t = slider_track_texel(x, y, spec->width, spec->height);

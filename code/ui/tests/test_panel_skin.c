@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The menu panel skin: black glass in a gold rim with cut corners and a ribbed grip rail down each side, cut into nine so
- * the corners and rails keep their size at every window size. */
+/* The menu panel skin: soft scanline glass with cut corners and a ribbed grip rail down each side, no gold rim, cut into
+ * nine so the corners and rails keep their size at every window size. The focus glow and the text tints are muted. */
 #include "motech/ui.h"
 #include "mwui_theme.h"
 #include "skin_pixels.h"
@@ -27,28 +27,40 @@ static const uint8_t *at(int x, int y) {
     return g_px + 4 * ((size_t)y * W + (size_t)x);
 }
 
-static int is_gold(int x, int y, uint32_t gold) {
-    const uint8_t *p = at(x, y);
-    return p[0] == (uint8_t)(gold >> 16u) && p[1] == (uint8_t)(gold >> 8u) && p[2] == (uint8_t)gold && p[3] == 255;
-}
-
-/* The four corners are cut on the diagonal and the gold rim follows the cut and every edge. */
-static void cut_corners(uint32_t gold) {
+/* The four corners are cut on the diagonal and no gold or yellow rim or bar stands anywhere on the panel. */
+static void cut_corners(void) {
     int clear = 1, mirrored = 1;
     for (int y = 0; y < H; ++y) {
         for (int x = 0; x < W; ++x) {
             const int cx = x < W - 1 - x ? x : W - 1 - x, cy = y < H - 1 - y ? y : H - 1 - y;
             clear = clear && (at(x, y)[3] == 0) == (cx + cy < CUT);
-            mirrored = mirrored && at(x, y)[3] == at(W - 1 - x, y)[3] && at(x, y)[3] == at(x, H - 1 - y)[3];
+            mirrored = mirrored && (at(x, y)[3] == 0) == (at(W - 1 - x, y)[3] == 0) &&
+                       (at(x, y)[3] == 0) == (at(x, H - 1 - y)[3] == 0);
         }
     }
     check(clear, "exactly the corner triangles are cut away, so no shadow or square corner is left");
     check(mirrored, "the four corners are one cut");
-    check(is_gold(CUT, 0, gold) && is_gold(0, CUT, gold) && is_gold(CUT / 2, CUT / 2, gold), "the rim follows the cut");
-    check(is_gold(32, 0, gold) && is_gold(32, 1, gold) && is_gold(32, H - 1, gold) && is_gold(32, H - 2, gold),
-          "the top and bottom rim are two texels of gold");
-    check(is_gold(0, 32, gold) && is_gold(1, 32, gold) && is_gold(W - 1, 32, gold), "the sides carry the rim");
-    check(!is_gold(32, 2, gold) && at(32, 32)[3] == 192 && at(32, 32)[0] == 0, "the middle is black glass at alpha 192");
+    int yellow = 0;
+    for (int y = 0; y < H; ++y) {
+        for (int x = 0; x < W; ++x)
+            yellow += at(x, y)[3] != 0 && at(x, y)[0] > at(x, y)[2] + 16;
+    }
+    check(yellow == 0, "no texel is gold or yellow, so no top bar and no rim");
+}
+
+/* Soft scanline glass: two near black bands three texels tall, close in shade and alpha, from the top edge to the bottom. */
+static void scanline_glass(void) {
+    int soft = 1, periodic = 1;
+    for (int y = 0; y < H; ++y) {
+        const uint8_t *p = at(32, y);
+        const int dark = (y + 2 * RIB - EDGE) % RIB < RIB_LIT;
+        soft = soft && p[0] == (dark ? 0 : 0x10) && p[1] == p[0] && p[2] == p[0] && p[3] == (dark ? 192 : 180);
+        /* the outer columns are glass too, clear of the cut in these rows */
+        if (y >= CUT && y < H - CUT)
+            periodic = periodic && at(0, y)[0] == p[0] && at(0, y)[3] == p[3] && at(W - 1, y)[3] == p[3];
+    }
+    check(soft, "the glass alternates muted bands of black at alpha 192 and 0x10 grey at alpha 180");
+    check(periodic && TILE_ROWS % RIB == 0, "the bands run to both side edges and tile unbroken");
 }
 
 /* The grip rails: ribs down both side cells, whole across the tiled rows and absent from the middle and the corners. */
@@ -62,7 +74,29 @@ static void grip_rails(void) {
     check(ribs == TILE_ROWS / RIB_LIT - 1, "a rib is three texels lit and three dark");
     check(matched, "both sides carry the same opaque rail");
     check(periodic && TILE_ROWS % RIB == 0, "the tiled rows hold a whole number of ribs");
-    check(at(32, EDGE)[0] == 0 && at(3, H - 3)[0] == 0, "no rib stands in the middle or in a corner cell");
+    check(at(3, EDGE)[0] == 0x39 && at(3, EDGE + RIB_LIT)[0] == 0x18, "the ribs are a muted low contrast pair");
+    check(at(32, EDGE)[3] < 255 && at(3, H - 3)[3] < 255, "no rib stands in the middle or in a corner cell");
+}
+
+/* The focus glow is a faint muted gold and every text tint stays under full white. */
+static void muted_focus_and_text(const MwuiTheme *theme) {
+    static uint8_t glow[48 * 24 * 4];
+    static const struct {
+        MwuiSkin skin;
+        int width, height, peak;
+    } glows[] = {{MWUI_SKIN_FOCUS_BAR, 48, 12, 44}, {MWUI_SKIN_BUTTON_FOCUS, 48, 24, 24}};
+    for (size_t i = 0; i < sizeof glows / sizeof glows[0]; ++i) {
+        const size_t bytes = (size_t)glows[i].width * (size_t)glows[i].height * 4u;
+        check(skin_pixels(theme, glows[i].skin, glow, sizeof glow) == bytes, "a focus glow renders");
+        const uint8_t *mid = glow + 4 * ((size_t)(glows[i].height / 2) * (size_t)glows[i].width + (size_t)glows[i].width / 2u);
+        check(mid[0] == 184 && mid[1] == 136 && mid[2] == 56 && mid[3] == glows[i].peak, "the focus glow is soft and muted");
+    }
+    check(theme->color[MWUI_COLOR_TEXT] == 0xFF94682Cu && theme->color[MWUI_COLOR_TEXT_FOCUS] == 0xFFC89434u &&
+              theme->color[MWUI_COLOR_TEXT_SUBTLE] == 0xFFBAB4A4u,
+          "the plain text colors are muted");
+    check(theme->color[MWUI_COLOR_ROW] == 0x64FFFFFFu && theme->color[MWUI_COLOR_ROW_FOCUS] == 0xC8FFFFFFu &&
+              theme->color[MWUI_COLOR_ROW_DISABLED] == 0x32FFFFFFu,
+          "the row glyphs keep the cartridge's own tint and alphas");
 }
 
 /* Cut into nine at every matrix size: the corners and rails keep their share of the window and never fall under a pixel. */
@@ -95,8 +129,10 @@ int main(void) {
 
     check(spec->inset_left == EDGE && spec->inset_right == EDGE && spec->inset_top == EDGE && spec->inset_bottom == EDGE,
           "the corner and rail cells are 8 texels");
-    cut_corners(theme->color[MWUI_COLOR_GOLD]);
+    cut_corners();
+    scanline_glass();
     grip_rails();
+    muted_focus_and_text(theme);
     sizes(theme, spec);
 
     /* The pause backing: one texel across and two down, black, alpha 0x38 on the top texel and 0x49 on the bottom one. */

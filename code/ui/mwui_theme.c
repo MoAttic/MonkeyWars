@@ -11,7 +11,7 @@ static const MwuiTheme k_shared = {
     .design_h = 240.0f,
     .skin =
         {
-            /* Black glass in a cut corner gold rim with a ribbed grip rail down each side. */
+            /* Soft scanline glass with cut corners and a ribbed grip rail down each side. */
             [MWUI_SKIN_PANEL] = {"textures/ui/frame.png", 64, 64, 8, 8, 8, 8, 0.5f,
                                   (int)((unsigned)MWUI_TILE_EDGES | (unsigned)MWUI_TILE_CENTRE_Y)},
             /* The console drawer: 14 texel side edges, a 15 texel lip, no top edge. */
@@ -39,11 +39,11 @@ static const MwuiTheme k_shared = {
     .skin_pad = {[MWUI_SKIN_PAUSE_BACKING] = {9.0f, 5.4f}},
     .color =
         {
-            [MWUI_COLOR_TEXT] = 0xFFA86C1Eu,
-            [MWUI_COLOR_TEXT_FOCUS] = 0xFFEAA418u,
+            [MWUI_COLOR_TEXT] = 0xFF94682Cu,
+            [MWUI_COLOR_TEXT_FOCUS] = 0xFFC89434u,
             [MWUI_COLOR_TEXT_DISABLED] = 0xFF7A6848u,
             [MWUI_COLOR_TEXT_SHADOW] = 0xA0000000u,
-            [MWUI_COLOR_TEXT_SUBTLE] = 0xFFE0D9C7u,
+            [MWUI_COLOR_TEXT_SUBTLE] = 0xFFBAB4A4u,
             [MWUI_COLOR_BACKDROP_DIM] = 0x80000000u,
             [MWUI_COLOR_RIM] = 0xFFDA9822u,
             [MWUI_COLOR_FADE] = 0xFF000000u,

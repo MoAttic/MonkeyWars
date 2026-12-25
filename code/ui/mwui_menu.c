@@ -203,12 +203,11 @@ typedef struct {
 
 MwuiRect mwui_page_box(MwuiRect page, MwuiCells cells)
 {
-    const float unit = fminf((page.x1 - page.x0) / 4.0f, (page.y1 - page.y0) / 3.0f);
-    const float w = 4.0f * unit, h = 3.0f * unit;
-    const float x = (page.x0 + page.x1 - w) * 0.5f, y = (page.y0 + page.y1 - h) * 0.5f;
-    const float cell_w = w / (float)MWUI_PAGE_COLUMNS, cell_h = h / (float)MWUI_PAGE_ROWS;
-    return (MwuiRect){floorf(x + cells.x * cell_w + 0.5f), floorf(y + cells.y * cell_h + 0.5f),
-                      floorf(x + (cells.x + cells.w) * cell_w + 0.5f), floorf(y + (cells.y + cells.h) * cell_h + 0.5f)};
+    const float cell_w = (page.x1 - page.x0) / (float)MWUI_PAGE_COLUMNS;
+    const float cell_h = (page.y1 - page.y0) / (float)MWUI_PAGE_ROWS;
+    return (MwuiRect){floorf(page.x0 + cells.x * cell_w + 0.5f), floorf(page.y0 + cells.y * cell_h + 0.5f),
+                      floorf(page.x0 + (cells.x + cells.w) * cell_w + 0.5f),
+                      floorf(page.y0 + (cells.y + cells.h) * cell_h + 0.5f)};
 }
 
 static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth)

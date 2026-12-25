@@ -120,8 +120,8 @@ static Change run_change(void) {
         int events = 0;
         UI_SceneTick(&events);
         change.ticks++;
-        change.closes += (events & MWUI_EVENT_CLOSE_SOUND) != 0;
-        change.opens += (events & MWUI_EVENT_OPEN_SOUND) != 0;
+        change.closes += ((unsigned)events & (unsigned)MWUI_EVENT_CLOSE_SOUND) != 0U;
+        change.opens += ((unsigned)events & (unsigned)MWUI_EVENT_OPEN_SOUND) != 0U;
     } while (!UI_SceneSettled(UI_LAYER_MENU) && change.ticks < MOST_TICKS);
     return change;
 }

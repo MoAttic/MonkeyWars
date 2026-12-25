@@ -6,16 +6,10 @@
 1 code/sys/shaders/triangle.frag
 1 code/sys/sys_first_run.c
 1 code/ui/screens/options_rows.c
-1 packaging/android/README.md
-1 packaging/android/android.cmake
-1 packaging/android/apk.cmake
-1 packaging/android/build.sh
-1 packaging/android/tests/test_build.sh
 2 packaging/native/inst_glb.h
 3 packaging/native/inst_inbox.c
 1 packaging/native/inst_inbox.h
 1 packaging/native/inst_model.c
-1 packaging/native/inst_shimmy.c
 4 recomplauncher.json
 1 tests/test_ui_options.c
 5 tools/ci/sdk-deny.txt

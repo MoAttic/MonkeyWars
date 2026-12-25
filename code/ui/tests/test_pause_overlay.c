@@ -150,13 +150,13 @@ static int r_quad(void *self, const MoTechQuad *q)
         ++r->rock_quads;
     } else if (q->image == nullptr && whole) {
         const uint32_t tint = mwui_theme_shared()->color[MWUI_COLOR_PAUSE_TINT];
-        if (q->color.r == (uint8_t)(tint >> 16) && q->color.g == (uint8_t)(tint >> 8) && q->color.b == (uint8_t)tint &&
-            q->color.a == (uint8_t)(tint >> 24))
+        if (q->color.r == (uint8_t)(tint >> 16u) && q->color.g == (uint8_t)(tint >> 8u) && q->color.b == (uint8_t)tint &&
+            q->color.a == (uint8_t)(tint >> 24u))
             ++r->tint_quads;
     } else if (q->image == nullptr) {
         const uint32_t bar = mwui_theme_shared()->color[MWUI_COLOR_PAUSE_FOCUS];
-        if (q->color.r == (uint8_t)(bar >> 16) && q->color.g == (uint8_t)(bar >> 8) && q->color.b == (uint8_t)bar &&
-            q->color.a == (uint8_t)(bar >> 24))
+        if (q->color.r == (uint8_t)(bar >> 16u) && q->color.g == (uint8_t)(bar >> 8u) && q->color.b == (uint8_t)bar &&
+            q->color.a == (uint8_t)(bar >> 24u))
             ++r->focus_quads;
     }
     return MOTECH_OK;

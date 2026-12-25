@@ -15,12 +15,12 @@ static int g_failures;
 static void check(int cond, const char *msg) {
     ++g_checks;
     if (!cond) {
-        fprintf(stderr, "FAIL: %s\n", msg);
+        (void)fprintf(stderr, "FAIL: %s\n", msg);
         ++g_failures;
     }
 }
 
-enum { W = 64, H = 64, EDGE = 8, CUT = 6, TILE_ROWS = 48, RIB = 6 };
+enum { W = 64, H = 64, EDGE = 8, CUT = 6, TILE_ROWS = 48, RIB = 6, RIB_LIT = 3 };
 static uint8_t g_px[W * H * 4];
 
 static const uint8_t *at(int x, int y) {
@@ -29,7 +29,7 @@ static const uint8_t *at(int x, int y) {
 
 static int is_gold(int x, int y, uint32_t gold) {
     const uint8_t *p = at(x, y);
-    return p[0] == (uint8_t)(gold >> 16) && p[1] == (uint8_t)(gold >> 8) && p[2] == (uint8_t)gold && p[3] == 255;
+    return p[0] == (uint8_t)(gold >> 16u) && p[1] == (uint8_t)(gold >> 8u) && p[2] == (uint8_t)gold && p[3] == 255;
 }
 
 /* The four corners are cut on the diagonal and the gold rim follows the cut and every edge. */
@@ -38,8 +38,8 @@ static void cut_corners(uint32_t gold) {
     for (int y = 0; y < H; ++y) {
         for (int x = 0; x < W; ++x) {
             const int cx = x < W - 1 - x ? x : W - 1 - x, cy = y < H - 1 - y ? y : H - 1 - y;
-            clear &= (at(x, y)[3] == 0) == (cx + cy < CUT);
-            mirrored &= at(x, y)[3] == at(W - 1 - x, y)[3] && at(x, y)[3] == at(x, H - 1 - y)[3];
+            clear = clear && (at(x, y)[3] == 0) == (cx + cy < CUT);
+            mirrored = mirrored && at(x, y)[3] == at(W - 1 - x, y)[3] && at(x, y)[3] == at(x, H - 1 - y)[3];
         }
     }
     check(clear, "exactly the corner triangles are cut away, so no shadow or square corner is left");
@@ -56,10 +56,10 @@ static void grip_rails(void) {
     int ribs = 0, matched = 1, periodic = 1;
     for (int y = EDGE; y < EDGE + TILE_ROWS; ++y) {
         ribs += y > EDGE && at(3, y)[0] != at(3, y - 1)[0];
-        matched &= at(3, y)[0] == at(W - 4, y)[0] && at(3, y)[3] == 255;
-        periodic &= at(3, y)[0] == at(3, EDGE + (y - EDGE) % RIB)[0];
+        matched = matched && at(3, y)[0] == at(W - 4, y)[0] && at(3, y)[3] == 255;
+        periodic = periodic && at(3, y)[0] == at(3, EDGE + (y - EDGE) % RIB)[0];
     }
-    check(ribs == TILE_ROWS / 3 - 1, "a rib is three texels lit and three dark");
+    check(ribs == TILE_ROWS / RIB_LIT - 1, "a rib is three texels lit and three dark");
     check(matched, "both sides carry the same opaque rail");
     check(periodic && TILE_ROWS % RIB == 0, "the tiled rows hold a whole number of ribs");
     check(at(32, EDGE)[0] == 0 && at(3, H - 3)[0] == 0, "no rib stands in the middle or in a corner cell");
@@ -79,7 +79,7 @@ static void sizes(const MwuiTheme *theme, const MwuiSkinSpec *spec) {
               test_matrix_sizes[i].label);
         check(cell[3].w > 0.0f && cell[3].h > 0.0f && cell[5].x + cell[5].w <= box.w + 1e-3f * box.w,
               "both rails stand inside the panel");
-        check((float)(RIB / 2) * texel >= 1.0f, "a rib covers at least a pixel");
+        check((float)RIB_LIT * texel >= 1.0f, "a rib covers at least a pixel");
     }
 }
 

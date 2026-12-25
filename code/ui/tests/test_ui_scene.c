@@ -1095,8 +1095,11 @@ static void check_windows(const MwuiTheme *theme, const UI_Assets *assets, const
                     for (int x = cut.x; x < x1; ++x)
                         ++covered[y * w + x];
             }
-            const uint8_t layers = covered[0];
-            Test_Check(layers > 0, "the wallpaper covers the corner of the target");
+            /* A bay of a tiny target can reach its corner, so the count is that of the most covered pixel. */
+            uint8_t layers = 0;
+            for (int i = 0; i < w * h; ++i)
+                layers = covered[i] > layers ? covered[i] : layers;
+            Test_Check(layers > 0, "the wallpaper covers the target around the windows");
             for (int y = 0; y < h; ++y) {
                 for (int x = 0; x < w; ++x) {
                     bool open = false;

@@ -6,6 +6,9 @@
 
 #if defined(VERSION_US_REV1)
 
+extern int TextLoad_GetArtsendPrimaryButtonMask(void);
+extern int TextLoad_GetArtsendSecondaryButtonMask(void);
+
 
 
 
@@ -29,6 +32,7 @@ intptr_t Tengine_QueryArtsendOverride(s32 overrideSelector) {
         case 3: goto sw_outer_0x104;
         case 4: goto sw_outer_0x105;
         case 5: goto sw_outer_0x106;
+        default: goto sw_outer_default;
         }
     }
     do {
@@ -38,10 +42,10 @@ intptr_t Tengine_QueryArtsendOverride(s32 overrideSelector) {
         return (intptr_t)g_artsendTextureViewer.paletteOverride;
 #line 39
     sw_outer_0x103:
-        return 1 << ((FrontendInputSelector *)(g_artsendTextureViewer.selector))->primaryButton;
+        return (intptr_t)TextLoad_GetArtsendPrimaryButtonMask();
 #line 41
     sw_outer_0x104:
-        return 1 << ((FrontendInputSelector *)(g_artsendTextureViewer.selector))->secondaryButton;
+        return (intptr_t)TextLoad_GetArtsendSecondaryButtonMask();
 #line 43
     sw_outer_0x105:
         {
@@ -57,6 +61,7 @@ intptr_t Tengine_QueryArtsendOverride(s32 overrideSelector) {
         case 3: goto sw_inner_1;
         case 4: goto sw_inner_4;
         case 5: goto sw_inner_1;
+        default: goto zero;
         }
     }
     do {

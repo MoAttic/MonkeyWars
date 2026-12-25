@@ -1,5 +1,6 @@
 #include "COMMON/OBJRECAT5F14.H"
 #include "TYPES.H"
+#include "PORT/GAME_FAIL.H"
 
 void AnimPool_InitializeBitReader(BitReader *reader, void *data) {
     reader->data = data;
@@ -9,40 +10,35 @@ void AnimPool_InitializeBitReader(BitReader *reader, void *data) {
 s32 CBitReader_ReadBits(BitReader *reader, s32 bitCount);
 
 s32 AnimPool_ReadSignedBits(BitReader *reader, s32 bitCount) {
-    s32 val;
-    s32 i;
-    s32 mask;
+    u32 val;
 
-    val = CBitReader_ReadBits(reader, bitCount);
-    mask = 1 << (bitCount - 1);
-    if (val & mask) {
-        i = bitCount;
-        if (bitCount < 32) {
-            do {
-                val |= 1 << i;
-                i += 1;
-            } while (i < 32);
-        }
+    val = (u32)CBitReader_ReadBits(reader, bitCount);
+    if (bitCount > 0 && bitCount < 32 && (val & (1U << (u32)(bitCount - 1))) != 0U) {
+        val |= ~0U << (u32)bitCount;
     }
-    return val;
+    return (s32)val;
 }
 
 /** Reads bitCount bits (LSB first) from the bitstream at reader, advancing its bit position. */
 s32 CBitReader_ReadBits(BitReader *reader, s32 bitCount) {
     s32 bitPos;
     s32 i;
-    s32 result;
+    u32 result;
 
+    if (bitCount > 32) {
+        G_Fatal("CBitReader_ReadBits: %d bits do not fit a word", (int)bitCount);
+    }
     i = 0;
-    result = 0;
+    result = 0U;
     if (bitCount > 0) {
         do {
             bitPos = reader->bitPos;
-            result |= (((s32) *(((u8 *)(reader->data))+ (bitPos >> 3)) >> (bitPos & 7)) & 1) << i;
+            const u32 byte = *(((u8 *)(reader->data)) + ((u32)bitPos >> 3U));
+            result |= ((byte >> ((u32)bitPos & 7U)) & 1U) << (u32)i;
 #line 43
             i += 1;
             reader->bitPos = (s32) (bitPos + 1);
         } while (i < bitCount);
     }
-    return result;
+    return (s32)result;
 }

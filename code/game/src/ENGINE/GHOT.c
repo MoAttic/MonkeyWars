@@ -27,6 +27,16 @@ extern CQuatern Graphu64_BuildDirectionQuaternion(Triple *);
     Events_DeliverContactEffect(a, b, c, d, *(CVector3 *)&(position), VALUE_BITS(ContactEffectStyle, args))
 #line 21
 
+/** A lifetime as the signed halfword of the effect. A model of no particle scale divides to infinity, which takes the
+ *  longest life, and to no number at all, which takes none. */
+s16 Ghot_ParticleLifetime(f32 lifetime);
+s16 Ghot_ParticleLifetime(f32 lifetime) {
+    if (!(lifetime > (f32)INT16_MIN)) {
+        return lifetime != lifetime ? 0 : INT16_MIN;
+    }
+    return lifetime < (f32)INT16_MAX ? (s16)(s32)lifetime : INT16_MAX;
+}
+
 void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s32 attachmentsRemaining, struct MatrixF *attachmentMatrices, LevelActor *actor, AttachmentTable *attachmentNodes) {
     Triple pos;
     Triple direction;
@@ -49,9 +59,9 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
     if (attachmentsRemaining != -1) {
         do {
             effectBinding = (void *)&effectAttachments->effectMask;
-            if (effectBinding->effectMask & actor->renderFlags) {
+            if ((effectBinding->effectMask & (u32)actor->renderFlags) != 0U) {
                 attachmentNodeIndex = effectBinding->boneIndex;
-                node = attachmentNodes->bytes + attachmentNodeIndex * attachmentNodes->stride;
+                node = attachmentNodes->bytes + (ptrdiff_t)attachmentNodeIndex * attachmentNodes->stride;
                 attachmentEffectFlags = (*node == 5) * 2;
                 Graphu64_TransformPoint(&attachmentMatrices[attachmentNodeIndex], effectAttachments, &pos);
                 Graphu64_ScaleVector(&pos, &pos, 0.000015258789f);
@@ -84,9 +94,9 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
                         if (actor->behavior.stateTimer <
                             g_attachmentParticleEmissionThreshold
                         ) {
-                            Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 230, *(CVector3 *)&zero, *(CQuatern *)&rotation, *(CVector3 *)&mapped, 0, -1, attachmentEffectFlags | 1);
+                            Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 230, *(CVector3 *)&zero, *(CQuatern *)&rotation, *(CVector3 *)&mapped, 0, -1, (s32)((u32)attachmentEffectFlags | 1U));
                         }
-                        Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 138, *(CVector3 *)&zero, *(CQuatern *)&rotation, *(CVector3 *)&mapped, 0, -1, attachmentEffectFlags | 1);
+                        Particle_SpawnEffectGroup((struct EffectSystem *)&g_world.batchSlotPool, actor, actor, 0, 0, 138, *(CVector3 *)&zero, *(CQuatern *)&rotation, *(CVector3 *)&mapped, 0, -1, (s32)((u32)attachmentEffectFlags | 1U));
                     }
                     break;
                 case 128:
@@ -164,10 +174,12 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
                 case 0x4000000:
                     particleLifeRange = 20;
                     break;
+                default:
+                    break;
                 }
                 if (particleLifeRange != 0) {
                     actorParticleScale = Gobjinst_GetModelParticleScale(actor);
-                    params.fields.lifeRange = particleLifeRange << 8;
+                    params.fields.lifeRange = (s16)(particleLifeRange * 256);
                     params.fields.countRange = 0;
                     params.fields.countBase = 0;
                     params.fields.modifier = 0;
@@ -175,7 +187,7 @@ void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s3
                     lifetime = g_attachmentParticleLifetimeBase;
                     lifetime /= actorParticleScale;
                     lifetime *= g_attachmentParticleLifetimeScale;
-                    params.fields.lifeBase = (s16)(s32)lifetime;
+                    params.fields.lifeBase = Ghot_ParticleLifetime(lifetime);
                     Events_DeliverContactEffect(actor, actor, 3, -1, pos, params);
                 }
             }

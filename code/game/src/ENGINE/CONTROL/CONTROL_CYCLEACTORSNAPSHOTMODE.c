@@ -80,6 +80,9 @@ void Control_SetControllerMode(s32 a) {
     }
 }
 
+/* The players a snapshot holds. */
+enum { CONTROL_SNAPSHOT_PLAYERS = sizeof g_controllerActorSnapshot.blocks / sizeof g_controllerActorSnapshot.blocks[0] };
+
 /* The setup of every controller port is kept while the pause menu is open. */
 enum { CONTROL_PORTS = sizeof g_controllerProfiles / sizeof g_controllerProfiles[0] };
 _Static_assert(sizeof g_controllerSnapshotProfileValues / sizeof g_controllerSnapshotProfileValues[0] == CONTROL_PORTS,
@@ -194,7 +197,7 @@ void Control_RestoreActorSnapshot(void) {
 
     list = &g_gameSession.menu[0];
     snapshot = &g_controllerActorSnapshot;
-    for (i = 0; i < list->count; i++, list = &g_gameSession.menu[0]) {
+    for (i = 0; i < list->count && i < CONTROL_SNAPSHOT_PLAYERS; i++, list = &g_gameSession.menu[0]) {
         actor = &((SharedPlayer *)(list->m_Players))[i];
 #line 227
         __builtin_memcpy(&actor->slot, &snapshot->blocks[i], sizeof(Block70));
@@ -226,7 +229,7 @@ void Control_SaveActorSnapshot(void) {
 
     list = &g_gameSession.menu[0];
     snapshot = &g_controllerActorSnapshot;
-    for (i = 0; i < list->count; i++) {
+    for (i = 0; i < list->count && i < CONTROL_SNAPSHOT_PLAYERS; i++) {
         actor = &((SharedPlayer *)(list->m_Players))[i];
 #line 258
         __builtin_memcpy(&snapshot->blocks[i], &actor->slot, sizeof(Block70));
@@ -291,8 +294,16 @@ float Control_SampleEffectCurve(SampledEffectCurveState *p) {
 #line 316
 
     switch (c->type) {
-    case 0:
-        return (f32)c->samples[(int)(p->time * 16.0f / c->length)] * (1.0f / 255.0f);
+    case 0: {
+        /* A finished curve holds its last sample. One without a length, or a time that is no number, has none. */
+        if (!(c->length > 0.0f)) {
+            return 0.0f;
+        }
+        const f32 position = p->time * 16.0f / c->length;
+        const int last = (int)(sizeof c->samples / sizeof c->samples[0]) - 1;
+        const int index = !(position > 0.0f) ? 0 : position < (f32)last ? (int)position : last;
+        return (f32)c->samples[index] * (1.0f / 255.0f);
+    }
     case 1:
         return p->value;
     default:

@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "include_asm.h"
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -15,7 +16,7 @@
 void Map_ResetFramePool(void *batch) {
     EntryBlock *pool = batch;
     pool->remaining = pool->half;
-    pool->next = (u8 *)pool->entries + pool->half * g_lightingBufferIndex * 64;
+    pool->next = (u8 *)pool->entries + (ptrdiff_t)pool->half * g_lightingBufferIndex * 64;
 }
 
 void *Map_ReserveEntries(s32 count) {
@@ -23,7 +24,7 @@ void *Map_ReserveEntries(s32 count) {
     void *start;
     if (count <= 0 || count > pool->remaining) return 0;
     start = pool->next;
-    pool->next += count * 64;
+    pool->next += (ptrdiff_t)count * 64;
     pool->remaining -= count;
     return start;
 }

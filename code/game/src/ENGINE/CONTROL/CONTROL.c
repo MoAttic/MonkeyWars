@@ -24,6 +24,13 @@ extern float g_controllerInputScale;
 /* 80263760_6.CPP */
 extern void Rumble_FreeAllPoolNodes(void *);
 
+/** The combined stick of all ports: the sum scaled, held within the reach of one stick. */
+s8 Control_CombineStick(s32 sum);
+s8 Control_CombineStick(s32 sum) {
+    const s32 scaled = (s32)((f32)sum * g_controllerInputScale);
+    return (s8)(scaled < -80 ? -80 : scaled > 80 ? 80 : scaled);
+}
+
 /* The rumble motor runs for this long after each tick that asks for it, so a lost tick lets it stop by itself. */
 enum { CONTROL_RUMBLE_MILLISECONDS = 100 };
 
@@ -77,54 +84,50 @@ void Control_ResetControllerPak(ControllerProfile *profile) {
 
 /** Report whether flag 0x1000 is set in the word at offset 0xB4. */
 int Control_IsStartPressed(struct ControllerProfile *object) {
-    int flags = object->pressedButtons & 0x1000;
-    return flags != 0;
+    return (object->pressedButtons & 0x1000U) != 0U;
 }
 
 int Control_IsStartButtonSet(struct ControllerProfile *effect) {
-    int flag = effect->pressedButtons & 0x1000;
-    return flag != 0;
+    return (effect->pressedButtons & 0x1000U) != 0U;
 }
 
 /** Return the high bit of the byte at object offset 0xB6. */
 unsigned int Control_IsAButtonPressed(struct ControllerProfile *profile) {
-    return ((u8)(profile->pressedButtons >> 8)) >> 7;
+    return (profile->pressedButtons >> 15U) & 1U;
 }
 
 /** Report whether any of the selected object flag bytes are set. */
 int Control_IsLeftPressed(struct ControllerProfile *object) {
-    return (object->buttonState & 0x20202) != 0;
+    return (object->buttonState & 0x20202U) != 0U;
 }
 
 /** Report whether any selected status bit is set. */
 int Control_IsRightPressed(struct ControllerProfile *object) {
-    return (object->buttonState & 0x40101) != 0;
+    return (object->buttonState & 0x40101U) != 0U;
 }
 
 int Control_IsNavUp(void *controllerProfile) {
     ControllerProfile *profile = controllerProfile;
-    int flag = profile->buttonState & 0x10808;
-    return flag != 0;
+    return (profile->buttonState & 0x10808U) != 0U;
 }
 
 int Control_IsNavDown(void *controllerProfile) {
     ControllerProfile *profile = controllerProfile;
-    int flag = profile->buttonState & 0x80404;
-    return flag != 0;
+    return (profile->buttonState & 0x80404U) != 0U;
 }
 
 int Control_IsButtonBSet(struct ControllerProfile *effect) {
-    int flag = effect->pressedButtons & 0x4000;
-    return flag != 0;
+    return (effect->pressedButtons & 0x4000U) != 0U;
 }
 
 int Control_IsButtonAPressed(struct ControllerProfile *controllerProfile) {
-    return ((u8)(controllerProfile->pressedButtons >> 8)) >> 7;
+    return (int)((controllerProfile->pressedButtons >> 15U) & 1U);
 }
 
 static void Control_ClearInputSample(ControllerProfile *profile) {
     profile->stickX = profile->stickY = 0;
-    profile->inputButtons = profile->inputPreviousButtons = profile->inputPressedButtons = 0;
+    profile->inputButtons = profile->inputPreviousButtons = 0;
+    profile->inputPressedButtons = 0U;
     profile->inputHistory[0] = profile->inputHistory[1] = profile->inputHistory[2] = 0;
 }
 
@@ -149,10 +152,8 @@ void Control_CommitControllerInputs(void) {
         }
         /* The cartridge sums into signed bytes before scaling. Sum in wide
            locals so two deflected sticks cannot reverse the combined direction. */
-        x = (int)(x * g_controllerInputScale);
-        y = (int)(y * g_controllerInputScale);
-        g_combinedControllerProfile.stickX = x < -80 ? -80 : x > 80 ? 80 : x;
-        g_combinedControllerProfile.stickY = y < -80 ? -80 : y > 80 ? 80 : y;
+        g_combinedControllerProfile.stickX = Control_CombineStick(x);
+        g_combinedControllerProfile.stickY = Control_CombineStick(y);
         Control_CommitProfileInput(&g_combinedControllerProfile);
     }
 }
@@ -233,11 +234,11 @@ s32 Control_PeekPakChange(s32 controllerPort) {
 }
 
 int Control_IsControllerConnected(int controllerPort) {
-    return !(g_controllerQueryStatus[controllerPort].errno_ & IN_CONT_NO_CONTROLLER);
+    return ((u32)g_controllerQueryStatus[controllerPort].errno_ & (u32)IN_CONT_NO_CONTROLLER) == 0U;
 }
 
 int Control_IsControllerPakPresent(int controllerPort) {
-    return g_controllerQueryStatus[controllerPort].status & IN_CONT_CARD_ON;
+    return (int)((u32)g_controllerQueryStatus[controllerPort].status & (u32)IN_CONT_CARD_ON);
 }
 
 s32 Control_AnyControllerConnected(void) {

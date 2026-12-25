@@ -25,14 +25,14 @@ s32 Ppdecom_UnpackResource(void **handle, s32 retainUncompressed) {
     sourceBlock = ((ResourcePayloadSizeView *)(*(void **)handle));
     packedHeader = ((RncCompressedResourceHeaderView *)(sourceBlock->payload));
 #line 28
-    if ((packedHeader->magicAndMethod & ~0xFF) == 0x524E4300) {
+    if (((u32)packedHeader->magicAndMethod & ~0xFFU) == 0x524E4300U) {
         G_Fatal("Ppdecom_UnpackResource: a compressed resource reached the game, the importer stores every resource unpacked");
     } else if (retainUncompressed == 0) {
-        block = Cache_AllocResourceBlock(0, handle, sourceBlock->byteCount);
+        block = (void **)Cache_AllocResourceBlock(0, (void *)handle, sourceBlock->byteCount);
         if (block != NULL) {
             copySourceBlock = ((ResourcePayloadSizeView *)(*(void **)handle));
             succeeded = 1;
-            memcpy(((void *)(*(void **)block)), ((const void *)(copySourceBlock->payload)), copySourceBlock->byteCount);
+            memcpy(*block, ((const void *)(copySourceBlock->payload)), copySourceBlock->byteCount);
 #line 56
         } else {
             succeeded = 0;
@@ -41,7 +41,7 @@ s32 Ppdecom_UnpackResource(void **handle, s32 retainUncompressed) {
         succeeded = 1;
         goto done;
     }
-    Cache_ReplaceResourceBlock(0, handle, block);
+    Cache_ReplaceResourceBlock(0, handle, (void *)block);
 done:
     return succeeded;
 }

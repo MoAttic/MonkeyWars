@@ -17,7 +17,7 @@ static inline void skip_sample_bits(s32 width) {
     u32 previous = g_curveSampleBitWindow;
     s32 available = g_curveSampleBitCount_de;
     s32 remaining = available - width;
-    u32 shifted = previous >> width;
+    u32 shifted = previous >> (u32)width;
     g_curveSampleBitWindow = shifted;
     g_curveSampleBitCount_de = remaining;
     if (remaining < 25) {
@@ -25,17 +25,17 @@ static inline void skip_sample_bits(s32 width) {
         u32 next = *cursor++;
         ((g_curveSampleByteCursor) = (cursor));
         g_curveSampleBitCount_de = remaining + 8;
-        g_curveSampleBitWindow = shifted | (next << remaining);
+        g_curveSampleBitWindow = shifted | (next << (u32)remaining);
     }
 }
 
 /* Takes the next 6-bit predictor code (2-bit coefficient pair index, 4-bit shift) from the control stream. */
 static inline u32 read_predictor_code(void) {
     u32 previous = g_curvePredictorBitWindow;
-    u32 bits = previous & 63;
+    u32 bits = previous & 63U;
     s32 available = g_curvePredictorBitCount;
     s32 remaining = available - 6;
-    u32 shifted = previous >> 6;
+    u32 shifted = previous >> 6U;
     g_curvePredictorBitWindow = shifted;
     g_curvePredictorBitCount = remaining;
     if (remaining < 25) {
@@ -43,21 +43,22 @@ static inline u32 read_predictor_code(void) {
         u32 next = *cursor++;
         ((g_curvePredictorByteCursor) = (cursor));
         g_curvePredictorBitCount = remaining + 8;
-        g_curvePredictorBitWindow = shifted | (next << remaining);
+        g_curvePredictorBitWindow = shifted | (next << (u32)remaining);
     }
     return bits;
 }
 
 /* Takes a signed width-bit delta from the sample stream and scales it by 1 << shift. */
 static inline s32 read_scaled_delta(s32 width, s32 shift) {
-    u32 mask = (1U << width) - 1;
-    u16 encoded = (u16)g_curveSampleBitWindow;
-    s32 value = encoded & mask;
+    u32 mask = (1U << (u32)width) - 1U;
+    const u32 encoded = (u16)g_curveSampleBitWindow;
+    const u32 value = encoded & mask;
+    const s32 scale = (s32)(1U << (u32)shift);
     skip_sample_bits(width);
-    if (encoded & ((mask + 1) >> 1)) {
-        return (s16)(value | ~mask) * (1 << shift);
+    if ((encoded & ((mask + 1U) >> 1U)) != 0U) {
+        return (s16)(value | ~mask) * scale;
     }
-    return value * (1 << shift);
+    return (s32)value * scale;
 }
 
 /* Decodes count samples: each group of 4 takes a 6-bit predictor code (2-bit coefficient pair
@@ -82,18 +83,20 @@ void Curve_DecodeThreeBitSamples(s16 *out, s32 count) {
             group = 3;
             word = g_curvePredictorBitWindow;
             code = read_predictor_code();
-            range = word & 15;
+            range = word & 15U;
             word = code;
             shift = range;
-            first = g_curvePredictorFirstCoefficients[word >> 4];
-            second = g_curvePredictorSecondCoefficients[word >> 4];
+            first = g_curvePredictorFirstCoefficients[word >> 4U];
+            second = g_curvePredictorSecondCoefficients[word >> 4U];
         }
         delta = read_scaled_delta(3, shift);
-        predicted = previous * first + older * second;
+        /* A stream can drive the filter past 32 bits. The sum wraps there, as the cartridge arithmetic does. */
+        predicted = (s32)(u32)((int64_t)previous * first + (int64_t)older * second);
         older = previous;
-        delta += predicted >> 16;
+        /* The high halfword, sign extended: the prediction's whole part. */
+        delta = (s32)((u32)delta + (u32)(s32)(s16)((u32)predicted >> 16U));
         previous = delta;
-        total = sample + delta;
+        total = (s32)((u32)sample + (u32)delta);
         sample = total;
         if (total <= 32767) {
             clamped = total;
@@ -105,7 +108,7 @@ void Curve_DecodeThreeBitSamples(s16 *out, s32 count) {
         if (total >= -32768) {
             clamped = total;
         }
-        *out++ = clamped;
+        *out++ = (s16)clamped;
     }
 }
 
@@ -124,30 +127,30 @@ s32 Curve_DecodePackedChannels(s16 **destinations, void *encoded, s32 channel_co
     s32 i;
     u32 last_byte;
 
-    sample_count = *packed++ << 8;
-    sample_count |= *packed++;
+    sample_count = (s32)((u32)*packed++ << 8U);
+    sample_count = (s32)((u32)sample_count | *packed++);
     control_bits = ((sample_count + 3) / 4) * 6;
     sample_bytes = packed + control_bits / 8;
     g_curveSampleBitWindow = sample_bytes[0];
-    g_curveSampleBitWindow |= sample_bytes[1] << 8;
-    g_curveSampleBitWindow |= sample_bytes[2] << 16;
-    shift = control_bits & 7;
+    g_curveSampleBitWindow |= (u32)sample_bytes[1] << 8U;
+    g_curveSampleBitWindow |= (u32)sample_bytes[2] << 16U;
+    shift = (s32)((u32)control_bits & 7U);
     last_byte = sample_bytes[3];
-    last_byte <<= 24;
+    last_byte <<= 24U;
     g_curveSampleBitCount_de = 32 - shift;
     ((g_curveSampleByteCursor) = (sample_bytes + 4));
-    g_curveSampleBitWindow = (g_curveSampleBitWindow | last_byte) >> shift;
+    g_curveSampleBitWindow = (g_curveSampleBitWindow | last_byte) >> (u32)shift;
 
     for (i = 0; i < channel_count; i++) {
         u32 tail;
         cursor = packed;
         g_curvePredictorBitWindow = *cursor++;
-        g_curvePredictorBitWindow |= *cursor++ << 8;
-        g_curvePredictorBitWindow |= *cursor++ << 16;
+        g_curvePredictorBitWindow |= (u32)*cursor++ << 8U;
+        g_curvePredictorBitWindow |= (u32)*cursor++ << 16U;
         tail = *cursor++;
         g_curvePredictorBitCount = 32;
         ((g_curvePredictorByteCursor) = (cursor));
-        tail <<= 24;
+        tail <<= 24U;
         g_curvePredictorBitWindow |= tail;
         Curve_DecodeThreeBitSamples(channels[i], sample_count);
 #line 152

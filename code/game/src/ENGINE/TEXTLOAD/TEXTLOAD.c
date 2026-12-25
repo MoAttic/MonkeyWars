@@ -118,37 +118,30 @@ void TextLoad_ApplyArtsendPaletteOverride(s32 resource, s32 **palette) {
 void TextLoad_SelectNextArtsendTexture(void) {
     s32 requestedTexture;
 
-    if (g_artsendNextTextureHoldCount++ >= 3) {
+    if (g_artsendNextTextureHoldCount++ >= 3 && g_artsendTextureSelection.count > 0) {
         requestedTexture = g_artsendTextureSelection.index + 1;
         g_artsendNextTextureHoldCount = 0;
         g_artsendTextureSelection.changed = 1;
-        g_artsendTextureSelection.index = requestedTexture;
         g_artsendTextureSelection.index = requestedTexture % g_artsendTextureSelection.count;
     }
 }
 
 /* 80294C64_10.CPP */
 
-void TextLoad_SelectPreviousArtsendTexture(void) {
-    s32 requestedTexture;
-    s32 positiveTexture;
-    s32 wrappedTexture;
-    s32 *p;
-    s32 old;
+/* Steps the viewer selection by step items, wrapped into the item count. A viewer of no items keeps its selection. */
+static void step_selection(s32 step) {
+    struct ArtsendTextureMenuState *viewer = &g_artsendTextureViewer;
+    if (viewer->active <= 0) {
+        return;
+    }
+    const s32 wrapped = (viewer->selectionIndex + step + viewer->active) % viewer->active;
+    viewer->selectionIndex = wrapped < 0 ? -wrapped : wrapped;
+    viewer->titleWasShown = 1;
+}
 
-    old = g_artsendPreviousTextureHoldCount++;
-    if (old >= 3) {
-        p = &g_artsendTextureViewer.selectionIndex;
-        requestedTexture = p[0] - 1;
-        positiveTexture = requestedTexture + p[-1];
-        wrappedTexture = positiveTexture % p[-1];
-        p[2] = 1;
-        *(volatile s32 *)&p[0] = requestedTexture;
-        p[0] = wrappedTexture;
-        if ((f32) wrappedTexture < 0.0f) {
-            wrappedTexture = -wrappedTexture;
-        }
-        p[0] = wrappedTexture;
+void TextLoad_SelectPreviousArtsendTexture(void) {
+    if (g_artsendPreviousTextureHoldCount++ >= 3) {
+        step_selection(-1);
         g_artsendPreviousTextureHoldCount = 0;
     }
 }
@@ -228,25 +221,8 @@ void TextLoad_IncreaseArtsendSelectionValue(void) {
 }
 
 void TextLoad_SelectPreviousArtsendPage(void) {
-    s32 requestedPage;
-    s32 positivePage;
-    s32 wrappedPage;
-    s32 *p;
-    s32 old;
-
-    old = g_artsendPreviousPageHoldCount++;
-    if (old >= 3) {
-        p = &g_artsendTextureViewer.selectionIndex;
-        requestedPage = p[0] - 5;
-        positivePage = requestedPage + p[-1];
-        wrappedPage = positivePage % p[-1];
-        *(volatile s32 *)&p[0] = requestedPage;
-        p[0] = wrappedPage;
-        if ((f32) wrappedPage < 0.0f) {
-            wrappedPage = -wrappedPage;
-        }
-        p[0] = wrappedPage;
-        p[2] = 1;
+    if (g_artsendPreviousPageHoldCount++ >= 3) {
+        step_selection(-5);
         g_artsendPreviousPageHoldCount = 0;
     }
 }
@@ -260,36 +236,28 @@ void TextLoad_SelectPreviousArtsendPage(void) {
  * the index is set. Ported verbatim from the legacy branch source (byte-exact in that build). */
 
 void TextLoad_SelectNextArtsendPage(void) {
-    s32 requestedPage;
-    s32 pageCount;
-    s32 wrappedPage;
-    s32 *p;
-    s32 old;
-
-    old = g_artsendNextPageHoldCount++;
-    if (old >= 3) {
-        p = &g_artsendTextureViewer.selectionIndex;
-        requestedPage = p[0] + 5;
-        pageCount = p[-1];
-        wrappedPage = requestedPage % pageCount;
+    if (g_artsendNextPageHoldCount++ >= 3) {
+        step_selection(5);
         g_artsendNextPageHoldCount = 0;
-        p[2] = 1;
-        *(volatile s32 *)&p[0] = requestedPage;
-        p[0] = wrappedPage;
     }
+}
+
+/* The mask of one button number of the mapping. A number past the word names no button. */
+static int button_mask(u8 button) {
+    return button < 32U ? (int)(1U << button) : 0;
 }
 
 #line 288
 /** Compute a bit mask from the byte at offset 2 of the global record. */
 int TextLoad_GetArtsendPrimaryButtonMask(void) {
-    return 1 << ((FrontendInputSelector *)(g_artsendTextureViewer.selector))->primaryButton;
+    return button_mask(((FrontendInputSelector *)(g_artsendTextureViewer.selector))->primaryButton);
 #line 291
 }
 
 int TextLoad_GetArtsendSecondaryButtonMask(void) {
     unsigned char shift = ((FrontendInputSelector *)(g_artsendTextureViewer.selector))->secondaryButton;
 #line 295
-    return 1 << shift;
+    return button_mask(shift);
 }
 
 /** Return the mode mask selected by the global record's leading byte. */
@@ -307,6 +275,7 @@ int TextLoad_GetArtsendModeMask(void) {
         case 3: goto sw_mode_1;
         case 4: goto sw_mode_4;
         case 5: goto sw_mode_1;
+        default: goto sw_mode_default;
         }
     }
     do {

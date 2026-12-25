@@ -12,5 +12,5 @@ void **Textload_RequestTextureVariationSync(s32 *resource, s32 variation)
 /* Request a texture resource with asynchronous loading. */
 s32 **Textload_RequestTextureVariation(s32 *resource, s32 variation)
 {
-    return rw_request_texture(resource, variation, 0);
+    return (s32 **)rw_request_texture(resource, variation, 0);
 }

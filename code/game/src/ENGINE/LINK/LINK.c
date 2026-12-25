@@ -22,8 +22,8 @@ f32 Link_GetLightAnimationOffset(void *link)
   u32 animationSeedValue;
   s32 idx;
   animationSeedValue = volume->animationSeed;
-  idx = g_gameFrameCounter + ((((animationSeedValue % 7) & 0xFF) + 1) * 16);
-  idx = idx % 90;
+  /* Unsigned: the frame counter wraps, and a negative index would read before the table. */
+  idx = (s32)(((u32)g_gameFrameCounter + (((animationSeedValue % 7U) + 1U) * 16U)) % 90U);
   return (f32) g_lightAnimationOffsetTable[idx];
 }
 
@@ -60,7 +60,7 @@ void Link_ApplyPackedVertexDeltas(void *table, s32 count, CVector3 *vtx) {
     s32 zero;
     s32 i;
     s32 *d;
-    s32 w;
+    u32 w;
     s32 dx;
     s32 dy;
     s32 dz;
@@ -71,12 +71,17 @@ void Link_ApplyPackedVertexDeltas(void *table, s32 count, CVector3 *vtx) {
         zero = 0;
         i = zero;
         d = t->deltas;
+        /* The table holds one word for each vertex it moves. A longer vertex list keeps its tail. */
+        if (count > t->count) {
+            count = t->count;
+        }
         if (count > zero) {
             do {
-                w = d[i];
-                dx = (s32)((u32)(w & 0xFF0000) << 8) >> 23;
-                dy = ((s32)((u32)w << 16) >> 24) * 2;
-                dz = (s32)((u32)w << 24) >> 23;
+                w = (u32)d[i];
+                /* Three signed bytes, each a step of two units. */
+                dx = (s32)(s8)(w >> 16U) * 2;
+                dy = (s32)(s8)(w >> 8U) * 2;
+                dz = (s32)(s8)w * 2;
                 vtx[i].x += (f32)dx;
                 vtx[i].y += (f32)dy;
                 vtx[i].z += (f32)dz;

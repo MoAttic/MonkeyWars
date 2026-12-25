@@ -16,6 +16,7 @@
 
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "COMMON/GAMEPLAY_SOUND_TABLE.H"
+#include "PORT/GAME_FAIL.H"
 #include "TYPES.H"
 #include "COMMON/NAVIGATION_NODE_AND_ROUTE_VIEWS.H"
 
@@ -26,11 +27,25 @@ extern s32 g_gameLoopFrameCount;
 extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32);
 extern s32 Track_RequestTrackByKey(s32);
 extern void Scene_SetTriggerStateBit(Shared_World *world, Trigger *trigger, s32 arg);
+/** The number of trigger tables in g_actorTriggerDispatchTables. */
+enum { LINK_TRIGGER_TABLES = 15 };
+
+/* The level actor a trigger of this level names. */
+static LevelActor *trigger_actor(const Trigger *trigger) {
+    if ((s32)trigger->actor >= g_world.actorCount) {
+        G_Fatal("trigger names actor %d of %d", (int)trigger->actor, (int)g_world.actorCount);
+    }
+    return &((LevelActor *)(g_world.actors))[trigger->actor];
+}
+
 void Link_DispatchTrigger(Trigger *trigger) {
     struct ActorTriggerOperations *table;
     void *fallback;
     u8 index;
     s32 callback;
+    if (trigger->table >= LINK_TRIGGER_TABLES) {
+        G_Fatal("Link_DispatchTrigger: trigger table %d of %d", (int)trigger->table, (int)LINK_TRIGGER_TABLES);
+    }
     table = g_actorTriggerDispatchTables[trigger->table];
     if (table != 0) {
         if (g_gameSettings.local == 0) {
@@ -56,7 +71,7 @@ void Link_DispatchTrigger(Trigger *trigger) {
         }
         table += trigger->entry;
         if (trigger->owner == g_world.level) {
-            LevelActor *actor = &((LevelActor *)(g_world.actors))[trigger->actor];
+            LevelActor *actor = trigger_actor(trigger);
             if (table->actor != 0) table->actor(actor, &actor->behavior, trigger);
         } else if (table->level != 0) {
             table->level(trigger);
@@ -82,10 +97,11 @@ void Link_DispatchActorLinks(struct LevelActor *actor, s32 event, void *context)
     uintptr_t triggers;
     s32 triggerCount;
 
-    if (!(actor->flags & 0x80000)) {
+    if (((u32)actor->flags & 0x80000U) == 0U) {
         Scene_FindActorTriggerRange(&g_world, actor, &triggers, &triggerCount);
         if (triggerCount != 0) {
-            Link_DispatchMatchingTriggers(((Trigger *)(triggers)), triggerCount, 0, event & 0x3FC1FF, event & 0x400000, 0x400000, context);
+            Link_DispatchMatchingTriggers(((Trigger *)(triggers)), triggerCount, 0, (s32)((u32)event & 0x3FC1FFU),
+                                          (s32)((u32)event & 0x400000U), 0x400000, context);
 #line 100
         }
     }
@@ -99,7 +115,8 @@ void Link_DispatchObjectLinks(void *actorAddress, s32 event, void *actor) {
         u16 *triggerIds = actorAddress;
         Scene_FindAlternateTriggerRange(&g_world, triggerIds, &triggers, &triggerCount);
         if (triggerCount != 0) {
-            Link_DispatchMatchingTriggers(((Trigger *)(triggers)), triggerCount, 0, event & 0x7FF, event & 0x3800, 14336, actor);
+            Link_DispatchMatchingTriggers(((Trigger *)(triggers)), triggerCount, 0, (s32)((u32)event & 0x7FFU),
+                                          (s32)((u32)event & 0x3800U), 14336, actor);
 #line 112
         }
     }
@@ -108,9 +125,9 @@ void Link_DispatchObjectLinks(void *actorAddress, s32 event, void *actor) {
 void Link_ActivateTrigger(void *trigger) {
     Trigger *object = trigger;
 
-    object->flags.bytes.state |= 0x10;
+    object->flags.bytes.state |= 0x10U;
     Scene_SetTriggerStateBit(&g_world, trigger, 1);
-    if ((g_world.mode == 4) && (object->flags.bytes.state & 2)) {
+    if ((g_world.mode == 4) && ((u32)object->flags.bytes.state & 2U) != 0U) {
         Scene_QueueTriggerTimer(&g_world, trigger);
         return;
     }
@@ -121,7 +138,7 @@ void Link_DispatchTriggerExit(Record14 *trigger) {
     Record14 copy;
     u8 *bytes = (u8 *)trigger;
 
-    bytes[14] |= 0x20;
+    bytes[14] |= 0x20U;
     if (bytes[17] == 1) {
         copy = *trigger;
         copy.mode = 2;
@@ -135,13 +152,13 @@ void Link_DispatchTriggerExit(Record14 *trigger) {
 void Link_ClearActorFlagMask(struct LevelActor *object,
                              struct Dest *unusedBehavior,
                              struct Trigger *unusedTriggerRecord) {
-    object->flags &= ~0x2000;
-    object->flags &= ~0x100;
+    object->flags = (s32)((u32)object->flags & ~0x2000U);
+    object->flags = (s32)((u32)object->flags & ~0x100U);
 }
 
 void Link_SetActorFlagMask(LevelActor *actor, struct Dest *unusedBehavior, struct Trigger *unusedTriggerRecord) {
     Gobjinst_AdvanceActorRootMotion(actor);
-    actor->flags = (s32) (actor->flags | 0x2100);
+    actor->flags = (s32)((u32)actor->flags | 0x2100U);
 }
 
 void Link_RequestOwnerTrack(struct LevelActor *owner, struct Dest *unused1, struct Trigger *trackId) {
@@ -164,7 +181,7 @@ void Link_CaptureActorTransform(struct LevelActor *actor, struct Dest *transform
     LevelActor *source = actor;
     Dest *behavior = transform;
 
-    source->flags |= 0x40000000;
+    source->flags = (s32)((u32)source->flags | 0x40000000U);
     behavior->initialPosition.x = source->position0.x;
     behavior->initialPosition.y = source->position0.y;
     behavior->initialPosition.z = source->position0.z;
@@ -184,12 +201,12 @@ void Link_DeactivateActorState(struct LevelActor *actor, struct Dest *behavior, 
     s32 flags;
 
     Barrel_StopActorLoopingSound(actor, stateFlags);
-    *stateFlags |= 0x20;
-    flags = actor->flags & 0xFFFEFFFF;
-    flags = flags & ~0x2000;
-    flags = flags & ~0x100;
+    *stateFlags = (s32)((u32)*stateFlags | 0x20U);
+    flags = (s32)((u32)actor->flags & 0xFFFEFFFFU);
+    flags = (s32)((u32)flags & ~0x2000U);
+    flags = (s32)((u32)flags & ~0x100U);
     actor->flags = flags;
-    if (flags & 0x80000) {
+    if (((u32)flags & 0x80000U) != 0U) {
         Animpool_ReleaseSceneEffect(actor);
     }
 }
@@ -234,7 +251,7 @@ void Link_SetTriggerTrack(struct Trigger *trigger) {
 void Link_ClearActorStateBit(struct LevelActor *actor,
                              struct Dest *unusedBehavior,
                              struct Trigger *unusedTriggerRecord) {
-    actor->flags &= ~0x10000;
+    actor->flags = (s32)((u32)actor->flags & ~0x10000U);
 }
 
 /** Set flag 0x10000 in the word at offset 0x100. */
@@ -242,7 +259,7 @@ void Link_SetActorStateBit(struct LevelActor *object,
                            struct Dest *unusedBehavior,
                            struct Trigger *unusedTriggerRecord) {
     LevelActor *actor = object;
-    actor->flags |= 0x10000;
+    actor->flags = (s32)((u32)actor->flags | 0x10000U);
 }
 
 void Link_DispatchMatchingTriggers(Trigger *triggers, s32 count, s32 require, s32 enter, s32 exclude, s32 group, struct SharedPlayer *arg) {
@@ -261,9 +278,9 @@ void Link_DispatchMatchingTriggers(Trigger *triggers, s32 count, s32 require, s3
         if (!usable) {
             continue;
         }
-        active = 1;
-        if (!(trigger->flags.bytes.state & 0x20) && enter != 0 && (trigger->mask & enter)) {
-            trigger->flags.bytes.state |= 0x40;
+        const u32 mask = (u32)trigger->mask;
+        if (((u32)trigger->flags.bytes.state & 0x20U) == 0U && enter != 0 && (mask & (u32)enter) != 0U) {
+            trigger->flags.bytes.state |= 0x40U;
             if (trigger->flags.bytes.id != 0) {
                 if (Scene_TestTriggerKindFlags(world, trigger->flags.bytes.id) != 0) {
                     Scene_DispatchSecondaryTriggersOfKind(world, trigger->flags.bytes.id);
@@ -271,21 +288,13 @@ void Link_DispatchMatchingTriggers(Trigger *triggers, s32 count, s32 require, s3
             } else {
                 Link_DispatchTriggerExit(trigger);
             }
-            active = 1;
         }
-        if (require != 0) {
-            active = 0;
-            if (trigger->mask & require) {
-                active = 1;
-            }
-        }
-        if (enter != 0 && !(trigger->mask & enter)) {
+        /* A trigger is active when its mask meets every mask that was asked for. */
+        active = !((require != 0 && (mask & (u32)require) == 0U) || (enter != 0 && (mask & (u32)enter) == 0U));
+        if ((mask & (u32)group) != 0U && (mask & (u32)group & (u32)exclude) == 0U) {
             active = 0;
         }
-        if ((trigger->mask & group) && !(trigger->mask & group & exclude)) {
-            active = 0;
-        }
-        if ((trigger->flags.bytes.state & 0x11) == 0x10) {
+        if (((u32)trigger->flags.bytes.state & 0x11U) == 0x10U) {
             active = 0;
         }
         if (Link_CheckTriggerMessage(trigger, arg) == 0) {
@@ -295,9 +304,9 @@ void Link_DispatchMatchingTriggers(Trigger *triggers, s32 count, s32 require, s3
             continue;
         }
         if (trigger->flags.bytes.id != 0) {
-            if (!(trigger->flags.bytes.state & 0x80)) {
+            if (((u32)trigger->flags.bytes.state & 0x80U) == 0U) {
                 Scene_SetTriggerStateBit(world, trigger, 1);
-                trigger->flags.bytes.state |= 0x80;
+                trigger->flags.bytes.state |= 0x80U;
                 Scene_DecrementTriggerCounter(world, trigger->flags.bytes.id);
                 if (Scene_TestTriggerCounterZero(world, trigger->flags.bytes.id) != 0) {
                     Scene_ActivateTriggersOfKind(world, trigger->flags.bytes.id);
@@ -316,11 +325,9 @@ s32 Link_CheckTriggerMessage(void *trigger, struct SharedPlayer *player) {
     LevelActor *platform;
 
     if (object->owner == g_world.level) {
-        if (player != 0) {
-            platform = &((LevelActor *)(g_world.actors))[object->actor];
-            if ((object->table == 10) && (object->entry == 1)) {
-                return Action_ShowTriggerMessage(platform, &platform->behavior, player);
-            }
+        if (player != 0 && (object->table == 10) && (object->entry == 1)) {
+            platform = trigger_actor(object);
+            return Action_ShowTriggerMessage(platform, &platform->behavior, player);
         }
         return 1;
     }

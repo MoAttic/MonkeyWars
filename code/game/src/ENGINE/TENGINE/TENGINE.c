@@ -59,6 +59,9 @@ void Tengine_LoadSelectedTexture(void) {
 #line 48
     textures = GetPackSection(entries, 1);
     palettes = GetPackSection(entries, 2);
+    if (*textures <= 0 || *palettes <= 0) {
+        G_Fatal("texture resource %d holds %d textures and %d palettes", (int)key - 1, (int)*textures, (int)*palettes);
+    }
     while (g_artsendTextureViewer.selectionValue < 0) {
         g_artsendTextureViewer.selectionValue += *textures;
     }
@@ -88,10 +91,10 @@ void Tengine_LoadSelectedTexture(void) {
                 break;
             }
         }
-        snprintf(g_artsendTextureViewer.displayData, sizeof g_artsendTextureViewer.displayData, "tex %d frm %d of %d, %s", g_artsendTextureViewer.selectionIndex, frame,
+        (void)snprintf(g_artsendTextureViewer.displayData, sizeof g_artsendTextureViewer.displayData, "tex %d frm %d of %d, %s", g_artsendTextureViewer.selectionIndex, frame,
                          *textures, name);
     } else {
-        snprintf(g_artsendTextureViewer.displayData, sizeof g_artsendTextureViewer.displayData, "tex %d frm %d of %d", g_artsendTextureViewer.selectionIndex, texture,
+        (void)snprintf(g_artsendTextureViewer.displayData, sizeof g_artsendTextureViewer.displayData, "tex %d frm %d of %d",g_artsendTextureViewer.selectionIndex, texture,
                          *textures);
     }
     g_artsendTextureViewer.frameCount = 0;
@@ -148,8 +151,10 @@ void Tengine_UpdateArtsendTexturePreview(void) {
     struct ArtsendTextureSelection *selection;
 
 
-    if (g_textureVariationBypassEnabled != 0) {
-        if (g_controllerProfiles[0].buttons & 0x10) {
+    /* The selection wraps by the texture count, so a pack of none has nothing to view. */
+    if (g_textureVariationBypassEnabled != 0 && g_artsendTextureSelection.count > 0) {
+        const u32 buttons = (u32)g_controllerProfiles[0].buttons;
+        if ((buttons & 0x10U) != 0U) {
             if (g_artsendToggleButtonHeld == 0) {
                 if (g_artsendTextureViewer.alternateTitle == 0) {
                     Camera_PostScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, s_artsendActivatedText);
@@ -163,8 +168,8 @@ void Tengine_UpdateArtsendTexturePreview(void) {
         } else {
             g_artsendToggleButtonHeld = 0;
         }
-        if (g_controllerProfiles[0].buttons & 0x2000) {
-            if (g_controllerProfiles[0].buttons & 0x200) {
+        if ((buttons & 0x2000U) != 0U) {
+            if ((buttons & 0x200U) != 0U) {
                 count_0 = g_artsendPreviousFrameHoldCount;
                 previousFrameHold = count_0;
                 count_0 += 1;
@@ -175,7 +180,7 @@ void Tengine_UpdateArtsendTexturePreview(void) {
                     g_artsendTextureFrameSelection -= 1;
                 }
             }
-            if (g_controllerProfiles[0].buttons & 0x100) {
+            if ((buttons & 0x100U) != 0U) {
                 count_1 = g_artsendNextFrameHoldCount;
                 nextFrameHold = count_1;
                 count_1 += 1;
@@ -187,7 +192,7 @@ void Tengine_UpdateArtsendTexturePreview(void) {
                 }
             }
         } else {
-            if (g_controllerProfiles[0].buttons & 0x200) {
+            if ((buttons & 0x200U) != 0U) {
                 count_2 = g_artsendPreviousTextureHoldCount;
                 previousTextureHold = count_2;
                 count_2 += 1;
@@ -207,7 +212,7 @@ void Tengine_UpdateArtsendTexturePreview(void) {
                     g_artsendPreviousTextureHoldCount = 0;
                 }
             }
-            if (g_controllerProfiles[0].buttons & 0x100) {
+            if ((buttons & 0x100U) != 0U) {
                 count_3 = g_artsendNextTextureHoldCount;
                 nextTextureHold = count_3;
                 count_3 += 1;
@@ -221,7 +226,7 @@ void Tengine_UpdateArtsendTexturePreview(void) {
                     g_artsendTextureSelectionIndex = wrappedSelection;
                 }
             }
-            if (g_controllerProfiles[0].buttons & 0x400) {
+            if ((buttons & 0x400U) != 0U) {
                 count_4 = g_artsendPreviousPageHoldCount;
                 previousPageHold = count_4;
                 count_4 += 1;
@@ -241,7 +246,7 @@ void Tengine_UpdateArtsendTexturePreview(void) {
                     g_artsendPreviousPageHoldCount = 0;
                 }
             }
-            if (g_controllerProfiles[0].buttons & 0x800) {
+            if ((buttons & 0x800U) != 0U) {
                 count_5 = g_artsendNextPageHoldCount;
                 nextPageHold = count_5;
                 count_5 += 1;

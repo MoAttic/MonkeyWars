@@ -15,6 +15,7 @@
 #include "CINEMA/CINEMA.H"
 #include "include_asm.h"
 #include "CAMERA/CCINEMA_UPDATESEQUENCE.H"
+#include "PORT/GAME_FAIL.H"
 
 /* 80243A80_8.CPP */
 /** Read the word at offset 0x38 from the globally selected record. */
@@ -169,7 +170,7 @@ int Cinema_IsSequenceFlagTwoSet(void) {
         return 0;
     }
     record = ((Shared_MenuContext *)(g_cinemaSequenceState));
-    if ((record->spec.flags & 2) != 0) {
+    if (((u32)record->spec.flags & 2U) != 0U) {
         return 1;
     }
     return 0;
@@ -177,28 +178,12 @@ int Cinema_IsSequenceFlagTwoSet(void) {
 
 int Cinema_GetActiveSettingOne(void) {
     Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
-    int cond = record->active != 0;
-    if (cond) {
-        if (record) {
-            return record->spec.settings[1];
-        } else {
-            return record->spec.settings[1];
-        }
-    }
-    return 0;
+    return record->active != 0 ? (int)record->spec.settings[1] : 0;
 }
 
 int Cinema_GetActiveSettingZero(void) {
     Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
-    int cond = record->active != 0;
-    if (cond) {
-        if (record) {
-            return record->spec.settings[0];
-        } else {
-            return record->spec.settings[0];
-        }
-    }
-    return 0;
+    return record->active != 0 ? (int)record->spec.settings[0] : 0;
 }
 
 void Cinema_SetLetterboxState(void *letterboxEnabled) {
@@ -251,19 +236,19 @@ static int s_viewportAsked[4];
 static int s_viewportAskedValid;
 
 /* Writes the viewport into the record's tail and into the running camera, which copied it when the sequence began. */
-static void Cinema_ApplyViewport(int width, int height, int left, int top) {
+static void Cinema_ApplyViewport(const int viewport[4]) {
     Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     GameplayCamera *camera;
-    record->loopBounds[2] = height;
-    record->loopBounds[1] = width;
-    record->loopBounds[3] = left;
-    record->loopBounds[4] = top;
+    record->loopBounds[2] = viewport[1];
+    record->loopBounds[1] = viewport[0];
+    record->loopBounds[3] = viewport[2];
+    record->loopBounds[4] = viewport[3];
     camera = g_gameSession.players->active.head;
     if (camera != 0 && record->sequenceStarted != 0) {
-        camera->viewWidth = (f32)width;
-        camera->viewHeight = (f32)height;
-        camera->viewLeft = (f32)left;
-        camera->viewTop = (f32)top;
+        camera->viewWidth = (f32)viewport[0];
+        camera->viewHeight = (f32)viewport[1];
+        camera->viewLeft = (f32)viewport[2];
+        camera->viewTop = (f32)viewport[3];
     }
 }
 
@@ -281,23 +266,30 @@ void Cinema_SuspendViewport(void) {
         s_viewportAsked[3] = record->loopBounds[4];
         s_viewportAskedValid = 1;
     }
-    Cinema_ApplyViewport(1, 1, g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
+    const int parked[4] = {1, 1, g_hudReferenceViewportWidth, g_hudReferenceViewportHeight};
+    Cinema_ApplyViewport(parked);
 }
 
 /* The page is gone: the last hold puts back what was asked for. */
 void Cinema_ResumeViewport(void) {
-    if (s_viewportHolds == 0 || --s_viewportHolds != 0) {
+    if (s_viewportHolds == 0) {
         return;
     }
-    if (s_viewportAskedValid) {
+    s_viewportHolds--;
+    if (s_viewportHolds == 0 && s_viewportAskedValid) {
         s_viewportAskedValid = 0;
-        Cinema_ApplyViewport(s_viewportAsked[0], s_viewportAsked[1], s_viewportAsked[2], s_viewportAsked[3]);
+        Cinema_ApplyViewport(s_viewportAsked);
     }
 }
 
 /** Store four incoming words into the global record's tail fields. */
 void Cinema_SetViewport(int viewportWidth, int viewportHeight, int viewportLeft, int viewportTop) {
     Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
+    /* A viewport of no size would give the sequence camera an aspect that is no number: hold it at one pixel. */
+    if (viewportWidth < 1 || viewportHeight < 1) {
+        viewportWidth = 1;
+        viewportHeight = 1;
+    }
     if (s_viewportHolds != 0) {
         s_viewportAsked[0] = viewportWidth;
         s_viewportAsked[1] = viewportHeight;
@@ -315,7 +307,11 @@ void Cinema_SetViewport(int viewportWidth, int viewportHeight, int viewportLeft,
 void Cinema_AddMessage(const char *goal) {
     Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     int idx = record->messageCount;
-    snprintf(record->messages[idx], sizeof record->messages[idx], "%s", goal);
+    const int lines = (int)(sizeof record->messages / sizeof record->messages[0]);
+    if (idx < 0 || idx >= lines) {
+        G_Fatal("Cinema_AddMessage: line %d of %d", idx, lines);
+    }
+    (void)snprintf(record->messages[idx], sizeof record->messages[idx], "%s", goal);
     record = ((Shared_MenuContext *)(g_cinemaSequenceState));
     record->messageCount = record->messageCount + 1;
 }

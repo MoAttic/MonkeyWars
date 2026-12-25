@@ -28,6 +28,19 @@ extern s32 Weaponai_NextAvailableWeapon(void *player);
 extern s32 Playerai_IsRoundEndState(void *player);
 extern s32 Cinema_IsSequenceActive(void);
 
+/* The button words of an input record are signed fields that hold bit sets. */
+static int has_bits(s32 word, u32 bits) {
+    return ((u32)word & bits) != 0U;
+}
+
+static void set_bits(s32 *word, u32 bits) {
+    *word = (s32)((u32)*word | bits);
+}
+
+static void clear_bits(s32 *word, u32 bits) {
+    *word = (s32)((u32)*word & ~bits);
+}
+
 static int apply_native_control_scheme(Shared_PlayerSettingsRecord *profile, int port) {
     if (port < 0) return 0;
     /* Every player runs Modern (scheme 2, BIND_PC) with legacy look-spring and button-remap off so Player Options
@@ -52,14 +65,14 @@ static s16 previous_available_weapon(SharedPlayer *player) {
     const s16 current = player->selectedWeapon;
     const int slots = sizeof player->slots / sizeof player->slots[0];
     if ((unsigned)current >= (unsigned)slots) return current;
-    const int selected = player->slots[current].category;
+    const int selected = (int)player->slots[current].category;
     const int anchor = selected >= FIRST_CATEGORY && selected <= CATEGORY_COUNT ? selected : FIRST_CATEGORY;
     int step;
     for (step = 1; step < CATEGORY_COUNT + (selected != anchor); ++step) {
         const int category = FIRST_CATEGORY + (anchor - FIRST_CATEGORY + CATEGORY_COUNT - step) % CATEGORY_COUNT;
         int slot;
         for (slot = 0; slot < slots && player->slots[slot].category != category; ++slot) {}
-        if (slot < slots && weapon_is_selectable(player, slot)) return slot;
+        if (slot < slots && weapon_is_selectable(player, slot)) return (s16)slot;
     }
     return current;
 }
@@ -102,7 +115,7 @@ static WeaponInventory available_weapons(SharedPlayer *actor) {
         for (at = inventory.count; at > 0 && inventory.weapon[at - 1] != 0 &&
              actor->slots[inventory.weapon[at - 1]].category > action.category; --at)
             inventory.weapon[at] = inventory.weapon[at - 1];
-        inventory.weapon[at] = weapon;
+        inventory.weapon[at] = (s16)weapon;
         ++inventory.count;
     }
     return inventory;
@@ -129,7 +142,7 @@ static void open_weapon_wheel(WeaponGesture *gesture, CBarrel *barrel, SharedPla
     TeamSelect_InitWeaponChoices(barrel, 1, (SharedPlayer *)player);
     barrel->m_Mode = 1;
     if (barrel->m_Selected < 0 && (unsigned)current < WEAPON_TYPES) {
-        const int currentSlot = actor->slots[current].category;
+        const int currentSlot = (int)actor->slots[current].category;
         if ((unsigned)currentSlot < 8 && barrel->m_WeaponList[currentSlot].m_Weapon >= 0)
             barrel->m_Selected = currentSlot;
     }
@@ -222,7 +235,7 @@ static int update_weapon_gesture(SharedPlayer *player, int port, WeaponWheelInpu
             if ((unsigned)(input.direct - 1) < (unsigned)inventory.count)
                 actor->requestedWeapon = inventory.weapon[input.direct - 1];
         } else {
-            actor->requestedWeapon = cycle_weapon(&inventory, anchor, cycle);
+            actor->requestedWeapon = (s16)cycle_weapon(&inventory, anchor, cycle);
         }
         if (gesture->open) close_weapon_wheel(barrel);
         gesture->blocked = input.held;
@@ -239,7 +252,7 @@ static int update_weapon_gesture(SharedPlayer *player, int port, WeaponWheelInpu
         } else {
             if (!input.cancel && gesture->open && gesture->target >= 0 && gesture->target != current &&
                 weapon_is_selectable(actor, gesture->target))
-                actor->requestedWeapon = gesture->target;
+                actor->requestedWeapon = (s16)gesture->target;
             if (gesture->open) close_weapon_wheel(barrel);
             gesture->tracking = gesture->open = 0;
         }
@@ -248,30 +261,33 @@ static int update_weapon_gesture(SharedPlayer *player, int port, WeaponWheelInpu
 }
 
 static int apply_modern_actions(SharedPlayer *player, ControllerInput *input, int port) {
-    enum { ITEM_MENU_BUTTON = 0x0020, NEXT_WEAPON = 0x0100, PREVIOUS_WEAPON = 0x0200 };
+    const u32 ITEM_MENU_BUTTON = 0x0020U, NEXT_WEAPON = 0x0100U, PREVIOUS_WEAPON = 0x0200U;
     SharedPlayer *weapons = (SharedPlayer *)player;
     const u8 itemMenuState = *(const u8 *)&((const SharedPlayer *)player)->toggleMenu;
-    const int itemMenuActive = (input->buttons & ITEM_MENU_BUTTON) != 0 || itemMenuState != 0;
+    const int itemMenuActive = has_bits(input->buttons, ITEM_MENU_BUTTON) || itemMenuState != 0;
     const WeaponWheelInput weaponInput = IN_TakeWeaponInput(port);
     if (Cinema_IsSequenceActive() != 0 && weaponInput.pressed) {
-        input->pressedButtons |= 0x8000;
+        set_bits(&input->pressedButtons, 0x8000U);
     }
-    const int cycle = itemMenuActive ? 0 : (input->pressedButtons & PREVIOUS_WEAPON ? -1 : (input->pressedButtons & NEXT_WEAPON ? 1 : 0));
+    const int cycle = itemMenuActive ? 0
+                      : has_bits(input->pressedButtons, PREVIOUS_WEAPON) ? -1
+                      : has_bits(input->pressedButtons, NEXT_WEAPON)     ? 1
+                                                                         : 0;
     const int selecting = update_weapon_gesture(player, port, weaponInput, cycle);
     if (!itemMenuActive && !weaponInput.active && !player->locked && weapons->health > 0 &&
         (unsigned)weapons->selectedWeapon < sizeof weapons->slots / sizeof weapons->slots[0]) {
         if (cycle < 0)
             weapons->requestedWeapon = previous_available_weapon(weapons);
         else if (cycle > 0)
-            weapons->requestedWeapon = Weaponai_NextAvailableWeapon(weapons);
+            weapons->requestedWeapon = (s16)Weaponai_NextAvailableWeapon(weapons);
     }
     if (!itemMenuActive) {
-        const unsigned consumed = NEXT_WEAPON | PREVIOUS_WEAPON;
-        input->buttons &= ~consumed;
-        input->pressedButtons &= ~consumed;
-        input->history[0] &= ~consumed;
-        input->history[1] &= ~consumed;
-        input->buttonState &= ~consumed;
+        const u32 consumed = NEXT_WEAPON | PREVIOUS_WEAPON;
+        clear_bits(&input->buttons, consumed);
+        clear_bits(&input->pressedButtons, consumed);
+        clear_bits(&input->history[0], consumed);
+        clear_bits(&input->history[1], consumed);
+        clear_bits(&input->buttonState, consumed);
     }
     return selecting;
 }
@@ -284,10 +300,7 @@ extern void ContPad_ClearControllerInput(void *object);
    forward for the profile's control mode (pitch steps scale with the profile sensitivity, the frame time
    g_frameElapsedTime and the player's 0x7EC damping; mode 1 recentres the pitch through Graphu64_DecayToZero while
    moving), then writes the cubic-shaped turn and strafe and the pitch and forward copies.
-   The ROM keeps two pieces of dead source: a first per-mode table choice that the reset to NULL
-   overrides, and a pitch-mode test whose two arms are the same. gcc deletes the dead stores and the
-   merged branches, but their tests still load controlMode once more and keep the profile live
-   in a saved register across Graphu64_DecayToZero. */
+ */
 void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) {
     Shared_PlayerSettingsRecord *profile;
     f32 forward;
@@ -329,14 +342,6 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
     pitchStep = (f32)profile->sensitivity * 0.0078125f - 1.0f;
     pitchStep = pitchStep * 0.75f + 1.0f;
     pitchStep *= g_frameElapsedTime * (sensitivity * 0.1f);
-    switch (profile->profileMode) {
-    case 0:
-        remap = g_controllerButtonRemap;
-        break;
-    case 1:
-        remap = g_controllerButtonRemap;
-        break;
-    }
     remap = NULL;
     if (profile->profileMode < 2) {
         if (profile->profileMode >= 0 && profile->remap == 1) {
@@ -353,57 +358,57 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
             do {
                 sourceButtons = remap->source;
                 mappedButtons = remap->mapped;
-                if (controller->buttons & sourceButtons) {
-                    input->buttons |= mappedButtons;
+                if (has_bits(controller->buttons, (u32)sourceButtons)) {
+                    set_bits(&input->buttons, (u32)mappedButtons);
                 }
-                if (controller->pressedButtons & sourceButtons) {
-                    input->pressedButtons |= mappedButtons;
+                if ((controller->pressedButtons & (u32)sourceButtons) != 0U) {
+                    set_bits(&input->pressedButtons, (u32)mappedButtons);
                 }
-                if (controller->history[0] & sourceButtons) {
-                    input->history[0] |= mappedButtons;
+                if (has_bits(controller->history[0], (u32)sourceButtons)) {
+                    set_bits(&input->history[0], (u32)mappedButtons);
                 }
-                if (controller->history[1] & sourceButtons) {
-                    input->history[1] |= mappedButtons;
+                if (has_bits(controller->history[1], (u32)sourceButtons)) {
+                    set_bits(&input->history[1], (u32)mappedButtons);
                 }
                 remap++;
-                if (controller->buttonState & sourceButtons) {
-                    input->buttonState |= mappedButtons;
+                if ((controller->buttonState & (u32)sourceButtons) != 0U) {
+                    set_bits(&input->buttonState, (u32)mappedButtons);
                 }
             } while (remap->source != 0);
         }
     } else {
         input->buttons = controller->buttons;
-        input->pressedButtons = controller->pressedButtons;
+        input->pressedButtons = (s32)controller->pressedButtons;
         input->history[0] = controller->history[0];
         input->history[1] = controller->history[1];
-        input->buttonState = controller->buttonState;
+        input->buttonState = (s32)controller->buttonState;
     }
     controlMode = profile->profileMode;
     switch (controlMode) {
     case 0:
         strafeButtons = input->buttons;
-        if (strafeButtons & 1) {
+        if (has_bits(strafeButtons, 1U)) {
             input->strafe = 1.0f;
-        } else if (strafeButtons & 2) {
+        } else if (has_bits(strafeButtons, 2U)) {
             input->strafe = -1.0f;
         } else {
             input->strafe = 0.0f;
         }
         forwardButtons = input->buttons;
-        input->turn = controller->previousStickX * 0.0125f;
-        if (forwardButtons & 8) {
+        input->turn = (f32)controller->previousStickX * 0.0125f;
+        if (has_bits(forwardButtons, 8U)) {
             input->forward = 1.0f;
-        } else if (forwardButtons & 4) {
+        } else if (has_bits(forwardButtons, 4U)) {
             input->forward = -1.0f;
         } else {
             input->forward = 0.0f;
         }
         if (profile->pitchMode != 0) {
-            input->pitch = controller->previousStickY * 0.0125f;
+            input->pitch = (f32)controller->previousStickY * 0.0125f;
         } else if (player->locked == 0) {
             stickY = controller->previousStickY;
             if (stickY != 0) {
-                input->pitch += pitchStep * 0.0125f * stickY;
+                input->pitch += pitchStep * 0.0125f * (f32)stickY;
             }
             pitch = input->pitch;
             if (1.0f < pitch) {
@@ -415,29 +420,29 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
         break;
     case 1:
         moveButtons = input->buttons;
-        input->turn = controller->previousStickX * 0.0125f;
-        if (moveButtons & 1) {
+        input->turn = (f32)controller->previousStickX * 0.0125f;
+        if (has_bits(moveButtons, 1U)) {
             input->strafe = 1.0f;
-        } else if (moveButtons & 2) {
+        } else if (has_bits(moveButtons, 2U)) {
             input->strafe = -1.0f;
         } else {
             input->strafe = 0.0f;
         }
         if (player->locked == 0) {
-            input->forward = controller->previousStickY * 0.0125f;
+            input->forward = (f32)controller->previousStickY * 0.0125f;
         } else {
             input->forward = 0.0f;
         }
         pitchButtons = input->buttons;
-        if (!(pitchButtons & 0x10)) {
-            if (pitchButtons & 8) {
+        if (!has_bits(pitchButtons, 0x10U)) {
+            if (has_bits(pitchButtons, 8U)) {
                 nextPitch = input->pitch + pitchStep * 0.75f;
                 pitchLimit = 1.0f;
                 if (pitchLimit < nextPitch) {
                     nextPitch = pitchLimit;
                 }
                 input->pitch = nextPitch;
-            } else if (pitchButtons & 4) {
+            } else if (has_bits(pitchButtons, 4U)) {
                 nextPitch = input->pitch - pitchStep * 0.75f;
                 pitchLimit = -1.0f;
                 if (nextPitch < pitchLimit) {
@@ -461,11 +466,11 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
 
         const int selectingWeapon = nativePort >= 0 && apply_modern_actions(player, input, nativePort);
         /* C directions are look actions in PC, including for held and edge readers. */
-        input->buttons &= ~0xF;
-        input->pressedButtons &= ~0xF;
-        input->history[0] &= ~0xF;
-        input->history[1] &= ~0xF;
-        input->buttonState &= ~0xF;
+        clear_bits(&input->buttons, 0xFU);
+        clear_bits(&input->pressedButtons, 0xFU);
+        clear_bits(&input->history[0], 0xFU);
+        clear_bits(&input->history[1], 0xFU);
+        clear_bits(&input->buttonState, 0xFU);
         input->forward = 0.0f;
         input->strafe = 0.0f;
         input->turn = 0.0f;
@@ -473,13 +478,13 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
             const IN_ModernInput modern = IN_ModernInputRead(nativePort);
             if (!player->locked) {
                 /* Recorded pads still supply the cartridge stick bytes. */
-                input->forward = modern.has_sample ? modern.move.y : controller->previousStickY * 0.0125f;
-                input->strafe = modern.has_sample ? modern.move.x : controller->previousStickX * 0.0125f;
+                input->forward = modern.has_sample ? modern.move.y : (f32)controller->previousStickY * 0.0125f;
+                input->strafe = modern.has_sample ? modern.move.x : (f32)controller->previousStickX * 0.0125f;
                 if (!selectingWeapon && !(0.0f < player->jumpCooldown)) {
                     const NativeMouseLook turn = modern.turn;
                     const double stick_step = IN_LOOK_STICK_DEGREES_PER_CLOCK_UNIT * IN_LOOK_RAD_PER_DEGREE * g_frameElapsedTime;
-                    const double digital_x = IN_LOOK_DIGITAL_LEVEL * (((buttons & 1) != 0) - ((buttons & 2) != 0));
-                    const double digital_y = IN_LOOK_DIGITAL_LEVEL * (((buttons & 4) != 0) - ((buttons & 8) != 0));
+                    const double digital_x = IN_LOOK_DIGITAL_LEVEL * (has_bits(buttons, 1U) - has_bits(buttons, 2U));
+                    const double digital_y = IN_LOOK_DIGITAL_LEVEL * (has_bits(buttons, 4U) - has_bits(buttons, 8U));
                     IN_LookStage(nativePort, (NativeMouseLook){
                         turn.x + (modern.aim.x + digital_x) * stick_step,
                         turn.y + (modern.aim.y + digital_y) * stick_step,
@@ -499,17 +504,19 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
             f32 horizontal = (f32)profile->yawSensitivity * 0.0078125f - 1.0f;
             f32 yawScale = horizontal * 0.5f + 0.875f;
             f32 yawStep = g_frameElapsedTime * (sensitivity * 0.1f) * 0.75f;
-            input->forward = controller->previousStickY * 0.0125f;
-            input->strafe = controller->previousStickX * 0.0125f;
-            input->turn += ((buttons & 1) != 0) * yawStep * yawScale;
-            input->turn -= ((buttons & 2) != 0) * yawStep * yawScale;
-            input->pitch += ((buttons & 4) != 0) * pitchStep * 0.75f;
-            input->pitch -= ((buttons & 8) != 0) * pitchStep * 0.75f;
+            input->forward = (f32)controller->previousStickY * 0.0125f;
+            input->strafe = (f32)controller->previousStickX * 0.0125f;
+            input->turn += (f32)has_bits(buttons, 1U) * yawStep * yawScale;
+            input->turn -= (f32)has_bits(buttons, 2U) * yawStep * yawScale;
+            input->pitch += (f32)has_bits(buttons, 4U) * pitchStep * 0.75f;
+            input->pitch -= (f32)has_bits(buttons, 8U) * pitchStep * 0.75f;
             if (input->pitch > 1.0f) input->pitch = 1.0f;
             if (input->pitch < -1.0f) input->pitch = -1.0f;
         }
         break;
     }
+    default:
+        break;
     }
     strafe = input->strafe;
     strafeSquared = strafe * strafe;
@@ -526,13 +533,8 @@ void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) 
     } else {
         input->shapedTurn = turn * turnSquared;
     }
-    if (profile->pitchMode != 0) {
-        input->shapedForward = input->forward;
-        input->shapedPitch = input->pitch;
-    } else {
-        input->shapedForward = input->forward;
-        input->shapedPitch = input->pitch;
-    }
+    input->shapedForward = input->forward;
+    input->shapedPitch = input->pitch;
     if (controlMode == 2) {
         input->shapedForward = input->forward * input->forward * input->forward;
         /* PC pad look retains its linear response. */
@@ -576,27 +578,10 @@ void ContPad_ClearControllerInput(void *object) {
 
 s32 ContPad_SwapButtonPairs(s32 buttons)
 {
-  int secondSourceMask;
-  s32 remappedButtons;
-  secondSourceMask = 0x80000;
-  remappedButtons = buttons & 0xFFF6FFF3;
-  if (buttons & 0x10000)
-  {
-    remappedButtons |= 8;
-  }
-  if (buttons & 8)
-  {
-    remappedButtons = remappedButtons | 0x10000;
-  }
-  if (buttons & secondSourceMask)
-  {
-    remappedButtons |= 4;
-  }
-  if (buttons & 4)
-  {
-    remappedButtons |= 0x80000;
-  }
-  return remappedButtons;
+  /* Exchanges bit 3 with bit 16 and bit 2 with bit 19. */
+  const u32 bits = (u32)buttons;
+  return (s32)((bits & 0xFFF6FFF3U) | ((bits & 0x10000U) >> 13U) | ((bits & 8U) << 13U) |
+               ((bits & 0x80000U) >> 17U) | ((bits & 4U) << 17U));
 }
 
 #if defined(VERSION_US)

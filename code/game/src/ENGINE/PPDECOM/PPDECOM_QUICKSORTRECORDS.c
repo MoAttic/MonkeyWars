@@ -20,14 +20,14 @@ void PpDecom_QuickSortRecords(char *base, u32 num, u32 width, RecordCompareCallb
     }
     stkptr = 0;
     lo = base;
-    hi = base + width * (num - 1);
+    hi = base + (size_t)width * (num - 1);
 recurse:
-    size = (hi - lo) / width + 1;
+    size = (u32)((size_t)(hi - lo) / width + 1);
     if (size <= 8) {
-        PpDecom_SelectionSortRange(lo, hi, width, compare, swap);
+        PpDecom_SelectionSortRange(lo, hi, (s32)width, compare, swap);
 #line 28
     } else {
-        swap(lo + (size / 2) * width, lo);
+        swap(lo + (size_t)(size / 2) * width, lo);
         loguy = lo;
         higuy = hi + width;
         for (;;) {

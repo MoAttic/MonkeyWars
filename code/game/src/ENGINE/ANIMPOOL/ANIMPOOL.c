@@ -85,20 +85,20 @@ SceneActor *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant, 
     id = Scene_FindModelIdIndex(&g_world, variant);
     if (id != -1) {
         key = GetDirectoryEntry(((void *)(((uintptr_t)((uintptr_t)(g_world.indexedDirectory))))), g_world.indexedBank, id);
-        descriptor = Cache_RequestResource(0, key, key, 24, 0, 0, 0, &s_animObjectIndexText, 1);
+        descriptor = (void **)Cache_RequestResource(0, key, key, 24,0, 0, 0, &s_animObjectIndexText, 1);
         if (descriptor != 0) {
-            if (Anim_LocateSection(*(void **)descriptor, key, 0, &clipKey, &size) != 0) {
-                resource = Cache_RequestResource(0, clipKey, clipKey, size, 0, 0, 0, &s_animObjectInfoText, 1);
+            if (Anim_LocateSection(*descriptor, key, 0, &clipKey, &size) != 0) {
+                resource = (void **)Cache_RequestResource(0, clipKey, clipKey, size, 0, 0, 0, &s_animObjectInfoText, 1);
                 if (resource != 0) {
-                    if (Anim_ObjectInfoForResource(*(void **)resource, info) != 0) {
+                    if (Anim_ObjectInfoForResource(*resource, info) != 0) {
                         count = Scene_GetActorDefinition(&g_world, info[0]);
                         Graphu64_ScaleVector(&color, &color, Menu_ExpandFloatHighWord(info[1]));
                         effect = spawn_effect(scene, id, variant, count, owner, position, scale, direction, color, ref);
                     }
-                    Cache_UnlockResource(0, resource);
+                    Cache_UnlockResource(0, (struct CacheResourceNode *)resource);
                 }
             }
-            Cache_UnlockResource(0, descriptor);
+            Cache_UnlockResource(0, (struct CacheResourceNode *)descriptor);
         }
     }
     return effect;

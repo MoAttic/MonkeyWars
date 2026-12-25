@@ -114,7 +114,7 @@ void Animpool_UpdateSceneEffects(struct CAnimPool *scene, void *world) {
             }
         } else {
             actor->behavior.health = 0;
-            actor->flags &= ~0x200;
+            actor->flags = (s32)((u32)actor->flags & ~0x200U);
             if (effect->ref != 0) {
                 *effect->ref -= 1;
             }

@@ -8,7 +8,7 @@ extern void Cache_MarkResourceInUse(s32 heap, void **resource);
 void *GetSizedPackSection(void *packAddress, s32 sectionIndex, s32 *sectionSizeOut);
 
 /** Size handed to the key functions for a last section of unknown end: they read only the bytes the key covers. */
-#define TEXTLOAD_OPEN_SECTION_BYTES ((size_t)1 << 20)
+#define TEXTLOAD_OPEN_SECTION_BYTES ((size_t)1 << 20U)
 
 /**
  * Finds the bytes of one section of a pack and its readable size. A last section has no closing offset, so it is
@@ -37,7 +37,7 @@ static const uint8_t *section_bytes(void *pack, s32 index, size_t *size) {
  * @param wrapT Wrap bits of t.
  */
 void Textload_BindMaterialFrame(void *resource, u32 frame, u32 palette, u32 scaleS, u32 scaleT, u32 wrapS, u32 wrapT) {
-    Cache_MarkResourceInUse(0, resource);
+    Cache_MarkResourceInUse(0, (void **)resource);
     void *pack = *(void **)resource;
     if (!pack)
         G_Fatal("Textload_BindMaterialFrame: texture resource %p has no pack", resource);

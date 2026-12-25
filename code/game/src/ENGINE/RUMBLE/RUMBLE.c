@@ -54,7 +54,8 @@ f32 Rumble_GetSpatialEffectLevel(RumbleNodePoolView *pool, CVector3 position) {
         }
     }
     limit = 1.0f;
-    if (!(limit < value) && value < 0.0f) {
+    /* A level that is no number drives no motor. */
+    if (!(value > 0.0f)) {
         return 0.0f;
     }
     return limit < value ? limit : value;
@@ -77,9 +78,9 @@ static inline void init(RumbleEffectNode *node, Clip *key, CVector3 position, f3
     node->position = position;
     node->value0 = value0;
     node->value1 = value1;
-    ((node->owner) = (owner));
+    ((node->owner) = (void *)(owner));
     if (owner != 0) {
-        ((*(void **)owner) = (node));
+        *owner = node;
     }
     bind(&node->amplitudeHandle, key->mode);
     bind(&node->lifetimeHandle, key->frames);
@@ -97,9 +98,9 @@ void Rumble_InitEffectNode(RumbleEffectNode *effectNode, Clip *effectClip, CVect
     effectNode->position = effectPosition;
     effectNode->value0 = valueStart;
     effectNode->value1 = valueEnd;
-    ((effectNode->owner) = (ownerSlot));
+    ((effectNode->owner) = (void *)(ownerSlot));
     if (ownerSlot != 0) {
-        ((*(void **)ownerSlot) = (effectNode));
+        *ownerSlot = effectNode;
     }
     Control_InitializeCurvePlayer(&effectNode->amplitudeHandle,
                   Scene_GetEffectCurveRecord(&g_world, effectClip->mode));
@@ -124,15 +125,8 @@ void Rumble_SetEffectOwnerSlot(void *effectNode, int ownerSlotAddress) {
 }
 
 s32 Rumble_TestEffectHandleCompletion(RumbleEffectNode *effectNode) {
-    s32 result;
-
-    result = 0;
-    if (Control_AdvanceEffectCurve(&effectNode->amplitudeHandle) != 0) {
-        result = 1;
-    } else if (Control_AdvanceEffectCurve(&effectNode->lifetimeHandle) != 0) {
-        result = 1;
-    }
-    return result;
+    return Control_AdvanceEffectCurve(&effectNode->amplitudeHandle) != 0 ||
+           Control_AdvanceEffectCurve(&effectNode->lifetimeHandle) != 0;
 }
 
 f32 Rumble_EvaluateSpatialEffectNode(f32 *effectNode, u32 positionXBits, u32 positionYBits, u32 positionZBits) {
@@ -148,7 +142,8 @@ f32 Rumble_EvaluateSpatialEffectNode(f32 *effectNode, u32 positionXBits, u32 pos
     dy = *(f32 *)&positionYBits - effectNode[4];
     dz = *(f32 *)&positionZBits - effectNode[5];
     magnitude = sqrtf((dx * dx) + (dy * dy) + (dz * dz));
-    if ((magnitude == 0.0f) || ((limit = effectNode[6]) == 0.0f)) {
+    limit = effectNode[6];
+    if ((magnitude == 0.0f) || (limit == 0.0f)) {
         factor = g_spatialEffectCenterGain;
     } else {
         factor = 0.0f;

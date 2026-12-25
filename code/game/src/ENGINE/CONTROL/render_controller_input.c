@@ -26,6 +26,13 @@ extern ContPad g_controllerPadData[4];
  * request the cartridge makes at start. Read the status again and let each profile follow it, as the query state does,
  * keeping the profile's mode: a pad that appears in a menu keeps that menu's context. Without it the player count page
  * and the character select see only the ports present at start. */
+extern s8 Control_CombineStick(s32 sum);
+
+/* ORs button bits into a signed button word. */
+static inline void or_word(s32 *into, s32 bits) {
+    *into = (s32)((u32)*into | (u32)bits);
+}
+
 static void Control_FollowPortPresence(void) {
     s32 i;
 
@@ -40,7 +47,6 @@ static void Control_FollowPortPresence(void) {
 void Control_ReadControllerStates(void) {
     ControllerProfile *summary;
     s32 i;
-    f32 scale;
 
     switch (g_controllerPakFrontendState) {
     case 0:
@@ -65,31 +71,32 @@ void Control_ReadControllerStates(void) {
         g_combinedControllerProfile.inputHistory[1] = 0;
         g_combinedControllerProfile.inputHistory[2] = 0;
         summary = &g_combinedControllerProfile;
+        /* Sum in words. A sum in the signed bytes of the record can reverse the direction of two deflected sticks. */
+        s32 stickX = 0, stickY = 0, previousStickX = 0, previousStickY = 0;
         for (i = 0; i < 4; i++) {
             Control_UpdateControllerInput(&g_controllerProfiles[i], g_controllerPadData[i].stick_x, g_controllerPadData[i].stick_y,
                              g_controllerPadData[i].button);
-            summary->connected |= g_controllerProfiles[i].connected;
-            summary->stickX += g_controllerProfiles[i].stickX;
-            summary->stickY += g_controllerProfiles[i].stickY;
-            summary->previousStickX += g_controllerProfiles[i].previousStickX;
-            summary->previousStickY += g_controllerProfiles[i].previousStickY;
-            summary->buttons |= g_controllerProfiles[i].buttons;
+            or_word(&summary->connected, g_controllerProfiles[i].connected);
+            stickX += g_controllerProfiles[i].stickX;
+            stickY += g_controllerProfiles[i].stickY;
+            previousStickX += g_controllerProfiles[i].previousStickX;
+            previousStickY += g_controllerProfiles[i].previousStickY;
+            or_word(&summary->buttons, g_controllerProfiles[i].buttons);
             summary->pressedButtons |= g_controllerProfiles[i].pressedButtons;
-            summary->history[0] |= g_controllerProfiles[i].history[0];
-            summary->history[1] |= g_controllerProfiles[i].history[1];
+            or_word(&summary->history[0], g_controllerProfiles[i].history[0]);
+            or_word(&summary->history[1], g_controllerProfiles[i].history[1]);
             summary->buttonState |= g_controllerProfiles[i].buttonState;
-            summary->inputButtons |= g_controllerProfiles[i].inputButtons;
-            summary->inputPreviousButtons |= g_controllerProfiles[i].inputPreviousButtons;
+            or_word(&summary->inputButtons, g_controllerProfiles[i].inputButtons);
+            or_word(&summary->inputPreviousButtons, g_controllerProfiles[i].inputPreviousButtons);
             summary->inputPressedButtons |= g_controllerProfiles[i].inputPressedButtons;
-            summary->inputHistory[0] |= g_controllerProfiles[i].inputHistory[0];
-            summary->inputHistory[1] |= g_controllerProfiles[i].inputHistory[1];
-            summary->inputHistory[2] |= g_controllerProfiles[i].inputHistory[2];
+            or_word(&summary->inputHistory[0], g_controllerProfiles[i].inputHistory[0]);
+            or_word(&summary->inputHistory[1], g_controllerProfiles[i].inputHistory[1]);
+            or_word(&summary->inputHistory[2], g_controllerProfiles[i].inputHistory[2]);
         }
-        scale = g_controllerInputScale;
-        g_combinedControllerProfile.stickX = (s32)(g_combinedControllerProfile.stickX * scale);
-        g_combinedControllerProfile.stickY = (s32)(g_combinedControllerProfile.stickY * scale);
-        g_combinedControllerProfile.previousStickX = (s32)(g_combinedControllerProfile.previousStickX * scale);
-        g_combinedControllerProfile.previousStickY = (s32)(g_combinedControllerProfile.previousStickY * scale);
+        summary->stickX = Control_CombineStick(stickX);
+        summary->stickY = Control_CombineStick(stickY);
+        summary->previousStickX = Control_CombineStick(previousStickX);
+        summary->previousStickY = Control_CombineStick(previousStickY);
         break;
     case 1:
         IN_PadStatusAll(g_controllerQueryStatus);
@@ -101,6 +108,8 @@ void Control_ReadControllerStates(void) {
         break;
     case 3:
         IN_PadStatusAll(g_controllerQueryStatus);
+        break;
+    default:
         break;
     }
 }
@@ -141,6 +150,8 @@ void Control_PollControllerPaks(void) {
             case 2:
             case 3:
                 g_controllerPakFrontendState = 0;
+                break;
+            default:
                 break;
             }
             g_controllerAudioThreadId = -1;
@@ -189,11 +200,10 @@ void Control_RefreshControllerConnection(ControllerProfile *profile) {
     s32 bit2;
     s32 i;
 
-    type = profile->port;
+    type = (s32)profile->port;
     bit = Control_IsControllerConnected(type);
     if (bit != 0 && profile->connected == 0) {
         i = 0;
-        profile->port = type;
         profile->connected = 0;
         profile->pakActive = 0;
         profile->mode = 0;
@@ -231,15 +241,15 @@ void Control_UpdateControllerInput(ControllerProfile *state, s8 x, s8 y, u32 but
     ControllerButtonHistory *button;
     s32 i;
     if (state->connected == 0) return;
-    buttons &= 0xFFFF;
-    if (x < -30) buttons |= 0x20000;
-    else if (x > 30) buttons |= 0x40000;
-    if (y < -30) buttons |= 0x80000;
-    else if (y > 30) buttons |= 0x10000;
-    if (x > 0) { x = x - 3; if (x < 0) x = 0; }
-    else { x = x + 3; if (x > 0) x = 0; }
-    if (y > 0) { y = y - 3; if (y < 0) y = 0; }
-    else { y = y + 3; if (y > 0) y = 0; }
+    buttons &= 0xFFFFU;
+    if (x < -30) buttons |= 0x20000U;
+    else if (x > 30) buttons |= 0x40000U;
+    if (y < -30) buttons |= 0x80000U;
+    else if (y > 30) buttons |= 0x10000U;
+    if (x > 0) { x = (s8)(x - 3); if (x < 0) x = 0; }
+    else { x = (s8)(x + 3); if (x > 0) x = 0; }
+    if (y > 0) { y = (s8)(y - 3); if (y < 0) y = 0; }
+    else { y = (s8)(y + 3); if (y > 0) y = 0; }
     /* fakematch: the one-shot loop weights fx's references by loop depth, so gcc's global allocator gives fx
        $f0 and fy $f1 (plain `fx = x; fy = y;` swaps them); no plain source form found that does it. */
     do { fx = x; } while (0);
@@ -250,40 +260,40 @@ void Control_UpdateControllerInput(ControllerProfile *state, s8 x, s8 y, u32 but
     if (80.0f < fx) fx = 80.0f;
     if (fy < -80.0f) fy = -80.0f;
     if (80.0f < fy) fy = 80.0f;
-    old = state->inputButtons;
-    state->stickX = (s32)fx;
-    state->stickY = (s32)fy;
-    state->inputButtons = buttons;
-    state->inputPreviousButtons = old;
+    old = (u32)state->inputButtons;
+    state->stickX = (s8)fx;
+    state->stickY = (s8)fy;
+    state->inputButtons = (s32)buttons;
+    state->inputPreviousButtons = (s32)old;
     pressed = (old ^ buttons) & buttons;
     state->inputPressedButtons |= pressed;
-    state->inputHistory[2] |= pressed;
+    or_word(&state->inputHistory[2], (s32)pressed);
     mask = 1;
     button = state->buttonHistory;
     i = 19;
     do {
-        if (pressed & mask) {
+        if ((pressed & mask) != 0U) {
             if ((s8)button->age < 30) {
                 button->age = 0;
                 button->taps++;
-                if (button->taps > 1) { state->inputHistory[1] |= mask; button->taps = 0; }
+                if (button->taps > 1) { or_word(&state->inputHistory[1], (s32)mask); button->taps = 0; }
             } else { button->taps = 1; button->age = 0; }
         }
         button->age++;
         if ((s8)button->age > 30) button->age = 30;
-        if (buttons & mask) {
+        if ((buttons & mask) != 0U) {
             if ((s8)button->held >= 0) button->held += 2;
             button->repeat--;
-            if ((s8)button->repeat < 0) { button->repeat += 5; state->inputHistory[2] |= mask; }
+            if ((s8)button->repeat < 0) { button->repeat += 5; or_word(&state->inputHistory[2], (s32)mask); }
         } else {
             if ((u8)button->held < 17) {
-                if (!(state->inputPreviousButtons & mask)) button->held = 0;
-                else { state->inputHistory[0] |= mask; button->held = 0; }
+                if (((u32)state->inputPreviousButtons & mask) == 0U) button->held = 0;
+                else { or_word(&state->inputHistory[0], (s32)mask); button->held = 0; }
             } else button->held = 0;
-            state->inputHistory[2] &= ~mask;
+            state->inputHistory[2] = (s32)((u32)state->inputHistory[2] & ~mask);
             button->repeat = 48;
         }
         button++;
-        mask <<= 1;
+        mask <<= 1U;
     } while (i-- != 0);
 }

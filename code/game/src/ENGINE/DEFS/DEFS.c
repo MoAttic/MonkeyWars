@@ -1,8 +1,7 @@
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
 #include <stdio.h>
 #include <math.h>
+#include <stdint.h>
+#include <string.h>
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "include_asm.h"
 #include "SYSTEM/DEFS.H"
@@ -56,7 +55,7 @@ void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount) {
 
     if (byteCount != 0) {
         destinationCursor = split;
-        if ((((uintptr_t)(source)) | ((uintptr_t)(split)) | (uintptr_t)byteCount) & 3) {
+        if (((((uintptr_t)(source)) | ((uintptr_t)(split)) | (uintptr_t)byteCount) & 3U) != 0U) {
 #line 77
             sourceCursor = source;
             if (split < source) {
@@ -79,7 +78,7 @@ void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount) {
             }
         } else {
             if (split < source) {
-                byteCount >>= 2;
+                byteCount /= 4;
                 do {
                     *(u32 *)split = *(u32 *)source;
                     source += 4;
@@ -87,7 +86,7 @@ void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount) {
                     split += 4;
                 } while (byteCount != 0);
             } else {
-                byteCount >>= 2;
+                byteCount /= 4;
                 split += (byteCount * 4) - 4;
                 source += (byteCount * 4) - 4;
                 do {
@@ -102,65 +101,27 @@ void Defs_MoveMemory(u8 *split, u8 *source, s32 byteCount) {
 }
 
 s32 Defs_CompareMemory(u8 *leftBytes, u8 *rightBytes, s32 byteCount) {
-    u8 *end = leftBytes + byteCount;
-
-    if (byteCount >= 4 && !(((uintptr_t)(leftBytes)) & 3) && !(((uintptr_t)(rightBytes)) & 3)) {
-#line 124
-        end -= 4;
-        if (end < leftBytes) {
-            end += 4;
-            goto byte_loop;
-        }
-word_loop:
-        if (*(u32 *)leftBytes != *(u32 *)rightBytes) {
-            goto word_mismatch;
-        }
-        leftBytes += 4;
-        goto word_continue;
-word_mismatch:
-        leftBytes -= 4;
-        rightBytes -= 4;
-        goto word_done;
-word_continue:
-        rightBytes += 4;
-        if (leftBytes <= end) {
-            goto word_loop;
-        }
-word_done:
-        end += 4;
+    if (byteCount <= 0) {
+        return 0;
     }
-
-byte_loop:
-    while (leftBytes < end) {
-        u8 left = *leftBytes;
-        u8 right = *rightBytes;
-
-        if (left != right) {
-            if (left < right) {
-                return -1;
-            }
-            return 1;
-        }
-        leftBytes++;
-        rightBytes++;
-    }
-    return 0;
+    const int order = memcmp(leftBytes, rightBytes, (size_t)byteCount);
+    return order < 0 ? -1 : order > 0 ? 1 : 0;
 }
 
 s32 Defs_FindSortedValue(void *entries, s32 entryCount, s32 value) {
     u32 middleIndex;
     u32 lowerIndex;
 
-    if (entryCount != 0) {
+    if (entryCount > 0) {
         entryCount--;
         lowerIndex = 0;
         if (entryCount != 0) {
             do {
-                middleIndex = (u32)(lowerIndex + entryCount) >> 1;
+                middleIndex = (lowerIndex + (u32)entryCount) >> 1U;
                 if ((u32)*((s32 *)entries + middleIndex) < (u32)value) {
                     lowerIndex = middleIndex + 1;
                 } else {
-                    entryCount = middleIndex;
+                    entryCount = (s32)middleIndex;
                 }
             } while (lowerIndex < (u32)entryCount);
         }
@@ -178,21 +139,21 @@ s32 Defs_FindSortedGroupRange(u32 *keys, s32 entryCount, u32 group, s32 *firstOu
     s32 upperIndex;
     s32 found;
 
-    if (entryCount != 0) {
+    if (entryCount > 0) {
         upperIndex = entryCount - 1;
         lowerIndex = 0;
         if (upperIndex != 0) {
             do {
-                middleIndex = (u32)(lowerIndex + upperIndex) >> 1;
+                middleIndex = (lowerIndex + (u32)upperIndex) >> 1U;
                 if (keys[middleIndex] < group) {
                     lowerIndex = middleIndex + 1;
                 } else {
-                    upperIndex = middleIndex;
+                    upperIndex = (s32)middleIndex;
                 }
             } while (lowerIndex < (u32)upperIndex);
         }
         if (keys[lowerIndex] == group) {
-            found = lowerIndex;
+            found = (s32)lowerIndex;
         } else {
             found = -1;
         }
@@ -219,82 +180,50 @@ s32 Defs_FindSortedGroupRange(u32 *keys, s32 entryCount, u32 group, s32 *firstOu
 }
 
 int Defs_GetBitArrayByteCount(int bitCount) {
-    int result = bitCount + 7;
-    if (result < 0) {
-        result = bitCount + 14;
-    }
-    return result >> 3;
+    return bitCount <= 0 ? 0 : (bitCount - 1) / 8 + 1;
 }
 
-s32 Defs_TestBit(void *bitArray, s32 index)
-{
-  s32 byteIndex;
-  s32 bitIndex;
-  s32 roundedBitIndex;
-  u8 *byteAddress;
-  int bitMask;
-  roundedBitIndex = index;
-  bitIndex = roundedBitIndex;
-  if (bitIndex < 0)
-  {
-    roundedBitIndex = bitIndex + 7;
-  }
-  byteIndex = roundedBitIndex >> 3;
-  bitMask = 1 << (bitIndex - (byteIndex * 8));
-  byteAddress = (u8 *)bitArray + byteIndex;
-  return (*byteAddress & bitMask) != 0;
+/* The mask of a bit inside its byte. */
+static u8 bit_mask(s32 index) {
+    return (u8)(1U << ((u32)index & 7U));
+}
+
+/* The byte that holds a bit that is about to change. A negative index names a byte before the array. */
+static u8 *writable_bit_byte(u8 *bitArray, s32 index) {
+    if (index < 0) {
+        G_Fatal("bit %d lies before its bit array", (int)index);
+    }
+    return bitArray + index / 8;
+}
+
+s32 Defs_TestBit(void *bitArray, s32 index) {
+    /* A lookup that found no row asks for bit -1, which is never set. */
+    if (index < 0) {
+        return 0;
+    }
+    return ((u32)((const u8 *)bitArray)[index / 8] & bit_mask(index)) != 0U;
 }
 
 void Defs_SetBitValue(u8 *bitArray, s32 index, s32 found) {
-    s32 byteIdx;
-    s32 mask;
-
-    byteIdx = index / 8;
-    mask = 1 << (index % 8);
+    u8 *const byte = writable_bit_byte(bitArray, index);
     if (found != 0) {
-        bitArray[byteIdx] |= mask;
+        *byte |= bit_mask(index);
         return;
     }
-    bitArray[byteIdx] &= ~mask;
+    *byte &= (u8)~bit_mask(index);
 }
 
-void Defs_ToggleBit(u8 *bitArrayAddress, s32 index)
-{
-  s32 byteIndex;
-  s32 bitIndex;
-  s32 roundedBitIndex;
-  u8 *byteAddress;
-  int bitMask;
-  roundedBitIndex = index;
-  bitIndex = roundedBitIndex;
-  if (bitIndex < 0)
-  {
-    roundedBitIndex = bitIndex + 7;
-  }
-  byteIndex = roundedBitIndex >> 3;
-  bitMask = 1 << (bitIndex - (byteIndex * 8));
-  byteAddress = bitArrayAddress + byteIndex;
-#line 292
-  *byteAddress ^= bitMask;
+void Defs_ToggleBit(u8 *bitArrayAddress, s32 index) {
+    *writable_bit_byte(bitArrayAddress, index) ^= bit_mask(index);
 }
 
 f32 Defs_CosineEase(f32 fraction)
 {
-  f32 clampBound;
-  f32 clampedFraction;
-  clampedFraction = fraction;
-  if (clampedFraction < 0.0f)
+  /* A fraction that is no number starts the ease. */
+  f32 clampedFraction = fraction > 0.0f ? fraction : 0.0f;
+  if (g_cosineEaseUpperBound < clampedFraction)
   {
-    clampBound = 0.0f;
-    clampedFraction = clampBound;
-  }
-  else
-  {
-    clampBound = g_cosineEaseUpperBound;
-    if (clampBound < clampedFraction)
-    {
-      clampedFraction = clampBound;
-    }
+    clampedFraction = g_cosineEaseUpperBound;
   }
   return (g_cosineEaseOutputConstants[0] - cosf(clampedFraction * g_cosineEaseAngleScale)) * (g_cosineEaseOutputConstants[1]);
 }
@@ -307,19 +236,19 @@ enum { DEFS_FORMAT_BYTES = 32 };
 
 /** Formats one value into buffer. */
 void Defs_FormatIntegerValue(char *buffer, const char *format, s32 value) {
-    snprintf(buffer, DEFS_FORMAT_BYTES, format, value);
+    (void)snprintf(buffer, DEFS_FORMAT_BYTES, format, value);
 }
 /** Formats one value into buffer. */
 void Defs_FormatSingleInteger(char *buffer, const char *format, s32 value) {
-    snprintf(buffer, DEFS_FORMAT_BYTES, format, value);
+    (void)snprintf(buffer, DEFS_FORMAT_BYTES, format, value);
 }
 /** Formats three values into buffer. */
 void Defs_FormatThreeIntegers(char *buffer, const char *format, s32 a, s32 b, s32 c) {
-    snprintf(buffer, DEFS_FORMAT_BYTES, format, a, b, c);
+    (void)snprintf(buffer, DEFS_FORMAT_BYTES, format, a, b, c);
 }
 /** Formats four values into buffer. */
 void Defs_FormatFourIntegers(char *buffer, const char *format, s32 a, s32 b, s32 c, s32 d) {
-    snprintf(buffer, DEFS_FORMAT_BYTES, format, a, b, c, d);
+    (void)snprintf(buffer, DEFS_FORMAT_BYTES, format, a, b, c, d);
 }
 
 /**
@@ -335,13 +264,31 @@ s32 Defs_ReadResourceWord(s32 byteOffset) {
     return Cache_SectionKey(Cache_RootSections(), 0);
 }
 
+/* The slots of g_pointLightBuffer. Each view fills eight of them. */
+enum { DEFS_POINT_LIGHT_SLOTS = 64, DEFS_VIEW_LIGHTS = 8 };
+
+/* A view space coordinate as the halfword of a light: held at the ends of its range, zero for no number. */
+static s16 light_coordinate(f32 value) {
+    if (!(value > (f32)INT16_MIN)) {
+        return value != value ? 0 : INT16_MIN;
+    }
+    return value < (f32)INT16_MAX ? (s16)value : INT16_MAX;
+}
+
+/* A faded colour channel as its byte, held in 0 to 255. */
+static u8 light_channel(f32 value) {
+    if (!(value > 0.0f)) {
+        return 0;
+    }
+    return value < 255.0f ? (u8)value : 255;
+}
+
 void Defs_SetupPointLights(char *view) {
     struct CDLight_t *node;
     LightData *data;
     f32 position[4];
     f32 out[4];
     s32 i;
-    s32 x;
 
     {
         const GameplayCamera *cam = (const GameplayCamera *)view;
@@ -356,6 +303,10 @@ void Defs_SetupPointLights(char *view) {
         g_pointLightBufferOffset += 8;
         return;
     }
+    if (g_pointLightBufferOffset < 0 || g_pointLightBufferOffset > DEFS_POINT_LIGHT_SLOTS - DEFS_VIEW_LIGHTS) {
+        G_Fatal("Defs_SetupPointLights: the view starts at light slot %d of %d", (int)g_pointLightBufferOffset,
+                (int)DEFS_POINT_LIGHT_SLOTS);
+    }
     for (i = 0; i < 8; i++) {
         if (node != 0 && node->m_bEnabled != 0) {
             data = ((LightData *)(node->m_pROMLight));
@@ -364,15 +315,14 @@ void Defs_SetupPointLights(char *view) {
             position[1] = node->y;
             position[2] = node->z;
             Graphu64_TransformPoint((char *)&((GameplayCamera *)view)->worldToView, position, out);
-            x = out[0];
-            g_pointLightBuffer[i + g_pointLightBufferOffset].dir[0] = -x;
-            g_pointLightBuffer[i + g_pointLightBufferOffset].dir[1] = out[1];
-            g_pointLightBuffer[i + g_pointLightBufferOffset].dir[2] = -(s32)out[2];
-            g_pointLightBuffer[i + g_pointLightBufferOffset].color[3] = data->color[3] * node->m_ColorFade;
-            g_pointLightBuffer[i + g_pointLightBufferOffset].color[2] = data->color[0] * node->m_ColorFade;
-            g_pointLightBuffer[i + g_pointLightBufferOffset].color[1] = data->color[1] * node->m_ColorFade;
-            g_pointLightBuffer[i + g_pointLightBufferOffset].color[0] = data->color[2] * node->m_ColorFade;
-            g_pointLightBuffer[i + g_pointLightBufferOffset].falloff = data->falloff;
+            g_pointLightBuffer[i + g_pointLightBufferOffset].dir[0] = light_coordinate(-out[0]);
+            g_pointLightBuffer[i + g_pointLightBufferOffset].dir[1] = light_coordinate(out[1]);
+            g_pointLightBuffer[i + g_pointLightBufferOffset].dir[2] = light_coordinate(-out[2]);
+            g_pointLightBuffer[i + g_pointLightBufferOffset].color[3] = light_channel((f32)data->color[3] * node->m_ColorFade);
+            g_pointLightBuffer[i + g_pointLightBufferOffset].color[2] = light_channel((f32)data->color[0] * node->m_ColorFade);
+            g_pointLightBuffer[i + g_pointLightBufferOffset].color[1] = light_channel((f32)data->color[1] * node->m_ColorFade);
+            g_pointLightBuffer[i + g_pointLightBufferOffset].color[0] = light_channel((f32)data->color[2] * node->m_ColorFade);
+            g_pointLightBuffer[i + g_pointLightBufferOffset].falloff = (s16)data->falloff;
             g_pointLightBuffer[i + g_pointLightBufferOffset].near = data->near;
             g_pointLightBuffer[i + g_pointLightBufferOffset].range = 32640;
             {

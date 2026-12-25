@@ -29,10 +29,10 @@ void Rumble_ExpandMeshMaterial(MeshMaterial *dstData, CROMSection *section) {
     dstData->width = section->width;
     dstData->height = section->height;
     dstData->mode = section->mode;
-    if (section->flags & 0x40) {
-        value = (section->renderMode * 2) | 1;
+    if (((u32)section->flags & 0x40U) != 0U) {
+        value = (s16)(((u32)section->renderMode << 1U) | 1U);
     } else {
-        value = section->renderMode * 2;
+        value = (s16)((u32)section->renderMode << 1U);
     }
     dstData->renderMode = value;
     reference = section->textureId;
@@ -55,7 +55,7 @@ f32 Rumble_SamplePackedFloatRange(s32 packedRange) {
     if ((u16) packedRange == 0) {
         return base;
     }
-    rangeFloatBits = (s32) ((u32) (u16) packedRange << 16);
+    rangeFloatBits = (s32) ((u32) (u16) packedRange << 16U);
     memcpy(&spread, &rangeFloatBits, sizeof(spread));
     return base + motech_rng_unit_f32(Com_RngSharedAuthority()) * spread;
 }

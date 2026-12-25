@@ -7,26 +7,31 @@
 #include "COMMON/WORLDSORTENTRY.H"
 #include "TYPES.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "PORT/GAME_FAIL.H"
 
 
 extern s32 GetPackSectionSize(s32 *table, s32 index);
+
+/* The byte of the state bits of one actor. The section holds one bit for each actor of the level. */
+static u8 *actor_state_byte(void *table, s32 index) {
+    const s32 bytes = GetPackSectionSize(table, 1);
+    if (index / 8 >= bytes) {
+        G_Fatal("actor %d has no state bit: the level holds %d bytes of them", (int)index, (int)bytes);
+    }
+    return (u8 *)GetPackSection(table, 1) + index / 8;
+}
 
 void Rumble_SetActorStateBit(Shared_World *world, void *actor, s32 enabled) {
     LevelActor *entry;
     LevelActor *cond;
     void *levelStateSections;
     void *table;
-    u8 *base1;
-    u8 *base2;
     s32 levelIndex;
-    s32 mask;
     s32 index;
-    s32 idx;
-    s32 idx2;
     s32 lastOffset;
     char *first;
 
-    if (!(((LevelActor *)actor)->flags & 0x80000)) {
+    if (((u32)((LevelActor *)actor)->flags & 0x80000U) == 0U) {
         first = (char *)world->actors;
         index = -1;
         if ((char *)actor >= first) {
@@ -52,31 +57,20 @@ void Rumble_SetActorStateBit(Shared_World *world, void *actor, s32 enabled) {
     cond = ((LevelActor *)(entry->definition));
 #line 51
     if ((u32) (cond->kind - 9) < 2) {
-        if (cond->modelIndex & 0x200) {
+        if (((u32)cond->modelIndex & 0x200U) != 0U) {
             return;
         }
     }
     levelStateSections = ((void *)(world->bitSections));
 #line 57
     table = GetPackSection(GetPackSection(GetPackSection(levelStateSections, 0), levelIndex), 0);
-    GetPackSection(table, 0);
-    GetPackSectionSize(table, 1);
-    base1 = (u8 *) GetPackSection(table, 1);
-    base2 = base1;
-    mask = 1 << (index & 7);
+    u8 *const byte = actor_state_byte(table, index);
+    const u32 mask = 1U << ((u32)index & 7U);
     if (enabled != 0) {
-        idx = index;
-        if (index < 0) {
-            idx = index + 7;
-        }
-        base1[idx >> 3] |= mask;
+        *byte |= (u8)mask;
         return;
     }
-    idx2 = index;
-    if (idx2 < 0) {
-        idx2 += 7;
-    }
-    base2[idx2 >> 3] &= ~mask;
+    *byte &= (u8)~mask;
 }
 
 s32 Rumble_TestActorStateBit(void *worldState, void *actorPointer) {
@@ -84,15 +78,12 @@ s32 Rumble_TestActorStateBit(void *worldState, void *actorPointer) {
     LevelActor *actor = actorPointer;
     void *levelStateSections;
     void *table;
-    u8 *base;
     s32 levelIndex;
-    s32 mask;
     s32 index;
-    s32 i;
     s32 lastOffset;
     char *first;
 
-    if (!(actor->flags & 0x80000)) {
+    if (((u32)actor->flags & 0x80000U) == 0U) {
         first = (char *)world->actors;
         index = -1;
         if ((char *)actorPointer >= first) {
@@ -113,13 +104,5 @@ s32 Rumble_TestActorStateBit(void *worldState, void *actorPointer) {
 #line 108
     levelIndex = world->level;
     table = GetPackSection(GetPackSection(GetPackSection(levelStateSections, 0), levelIndex), 0);
-    GetPackSection(table, 0);
-    GetPackSectionSize(table, 1);
-    base = (u8 *) GetPackSection(table, 1);
-    mask = 1 << (index & 7);
-    i = index;
-    if (i < 0) {
-        i += 7;
-    }
-    return (base[i >> 3] & mask) != 0;
+    return ((u32)*actor_state_byte(table, index) & (1U << ((u32)index & 7U))) != 0U;
 }

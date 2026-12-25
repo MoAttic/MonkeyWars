@@ -3,6 +3,7 @@
 #include "include_asm.h"
 #include "TYPES.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "PORT/GAME_FAIL.H"
 
 extern s32 g_texturePaletteOverrideEnabled;
 
@@ -60,11 +61,14 @@ void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadReq
         rem2 = 0;
     }
     list1 = GetPackSection(obj, 1);
+    if (*list1 <= 0) {
+        G_Fatal("Textload_PrepareTextureVariation: the texture resource holds %d frames", (int)*list1);
+    }
     rem1 = textureResource % *list1;
     if (g_texturePaletteOverrideEnabled != 0) {
         mode = 4;
     } else {
-        mode = handle->flags >> 30;
+        mode = (s32)(handle->flags >> 30U);
     }
     if (mode != 0) {
         kind = *(u8 *)GetPackSection(obj, 0);
@@ -72,31 +76,32 @@ void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadReq
             for (i = 0; i < count; i++) {
                 /* The palette entries are big endian RGBA5551 pixels, the bytes the installer wrote and keyed its PNGs by. */
                 u8 *data = ((u8 *)(GetSizedPackSection(list2, i, &size)));
-                n = size >> 1;
+                n = (s32)((u32)size >> 1U);
                 for (j = 0; j < n; j++) {
-                    u32 pixel = ((u32)data[j * 2] << 8) | data[j * 2 + 1];
-                    u32 r = (pixel >> 8) & 0xF8;
-                    u32 g = (pixel >> 3) & 0xF8;
-                    u32 b = (pixel << 2) & 0xF8;
-                    u32 a = pixel & 1;
+                    u8 *const texel = data + (size_t)j * 2;
+                    u32 pixel = ((u32)texel[0] << 8U) | texel[1];
+                    u32 r = (pixel >> 8U) & 0xF8U;
+                    u32 g = (pixel >> 3U) & 0xF8U;
+                    u32 b = (pixel << 2U) & 0xF8U;
+                    u32 a = pixel & 1U;
                     switch (mode) {
                     case 1:
-                        pixel = (g << 8) | (r << 3) | (b >> 2) | a;
+                        pixel = (g << 8U) | (r << 3U) | (b >> 2U) | a;
                         break;
                     case 2:
-                        pixel = (r << 8) | (r << 3) | (b >> 2) | a;
+                        pixel = (r << 8U) | (r << 3U) | (b >> 2U) | a;
                         break;
                     case 3:
-                        pixel = (g << 8) | (g << 3) | (b >> 2) | a;
+                        pixel = (g << 8U) | (g << 3U) | (b >> 2U) | a;
                         break;
                     case 4:
-                        pixel = (r + b + g) / 12 | a;
+                        pixel = (r + b + g) / 12U | a;
                         break;
                     default:
                         continue;
                     }
-                    data[j * 2] = (u8)(pixel >> 8);
-                    data[j * 2 + 1] = (u8)pixel;
+                    texel[0] = (u8)(pixel >> 8U);
+                    texel[1] = (u8)pixel;
                 }
             }
         }
@@ -111,11 +116,11 @@ void Textload_PrepareTextureVariation(uintptr_t argument, struct ResourceLoadReq
     } else {
         len2 = 8;
     }
-    total = ((len0 + 7) & ~7) + 24;
+    total = (s32)(((u32)len0 + 7U) & ~7U) + 24;
     off1 = total;
-    total += (len1 + 7) & ~7;
+    total += (s32)(((u32)len1 + 7U) & ~7U);
     off2 = total;
-    total += (len2 + 7) & ~7;
+    total += (s32)(((u32)len2 + 7U) & ~7U);
     res = Cache_AllocResourceBlock(0, handle, total);
     if (res != 0) {
         hdr = ((s32 *)(*(void **)res));

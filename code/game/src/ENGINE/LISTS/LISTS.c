@@ -230,6 +230,10 @@ s16 Lists_ChooseWeightedEntry(s16 *weightedEntries) {
             entry += 2;
         } while (*entry != -1);
     }
+    /* A table with no weight offers no choice. */
+    if (total <= 0) {
+        return -1;
+    }
     random = Graphu64_NextRandom();
     entry = start;
     value = random % total;
@@ -257,7 +261,7 @@ s32 Lists_AppendWeightedEntry(WeightedTable *table, s16 value, s16 weight)
   }
   table->entries[entryIndex][0] = value;
   table->entries[table->count][1] = weight;
-  table->count = ((u16) table->count) + 1;
+  table->count = (s16)(table->count + 1);
   return 1;
 }
 s16 Lists_ChooseWeightedTableEntry(WeightedTable *weightedTable) {
@@ -278,6 +282,9 @@ s16 Lists_ChooseWeightedTableEntry(WeightedTable *weightedTable) {
             total += entry[1];
             entry += 2;
         } while (*entry != -1);
+    }
+    if (total <= 0) {
+        return -1;
     }
     random = Graphu64_NextRandom();
     entry = start;

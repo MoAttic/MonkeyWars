@@ -705,7 +705,7 @@ static void real_cart(const Edition *edition, const char *path, const char *work
     InstRom rom;
     size_t size = 0;
     snprintf(user, sizeof user, "%s/user-%s", work, edition->cart);
-    Test_Check(motech_fs_posix()->remove_all(motech_fs_posix()->self, user) == MOTECH_OK && !inst_user_prepare(user), "a clean user tree");
+    Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, user) == MOTECH_OK && !inst_user_prepare(user), "a clean user tree");
     Test_Check(inst_rom_load(&rom, &inst_game, path) == INST_ROM_SUPPORTED && !strcmp(rom.dump->id, edition->cart), edition->cart);
     Test_Check(!inst_assets_extract_pk3(&inst_game, user, &rom, nullptr, nullptr, nullptr, pack, sizeof pack, err, sizeof err), err);
     inst_rom_free(&rom);
@@ -754,7 +754,7 @@ static void real_cart(const Edition *edition, const char *path, const char *work
     free(pairs);
     printf("catalog %s: %zu rows, %zu files\n", edition->cart, rows, Pack_Pk3Count(pk3));
     Pack_Pk3Close(pk3);
-    Test_Check(motech_fs_posix()->remove_all(motech_fs_posix()->self, user) == MOTECH_OK, "the user tree is removed");
+    Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, user) == MOTECH_OK, "the user tree is removed");
 }
 
 /**

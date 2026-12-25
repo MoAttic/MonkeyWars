@@ -329,12 +329,12 @@ static MoTechFsKind vfs_fs_kind(void *self, const char *path)
 {
     PackContext *ctx = (PackContext *)self;
     const char *rel = strip_virtual(path);
-    if (!rel) return motech_fs_posix()->kind(motech_fs_posix()->self, path);
+    if (!rel) return motech_fs_host()->kind(motech_fs_host()->self, path);
     if (!*rel) return MOTECH_FS_DIR;
 
     pack_mutex_lock(&ctx->mutex);
     MoTechFsKind found = MOTECH_FS_MISSING;
-    const MoTechFs *posix = motech_fs_posix();
+    const MoTechFs *posix = motech_fs_host();
     for (size_t i = ctx->stack.count; i-- > 0;) {
         const PackLayer *l = &ctx->stack.layers[i];
         if (l->kind == PACK_LAYER_PK3) {
@@ -363,12 +363,12 @@ static int vfs_fs_read(void *self, const char *path, size_t max, void **data, si
 {
     PackContext *ctx = (PackContext *)self;
     const char *rel = strip_virtual(path);
-    if (!rel) return motech_fs_posix()->read(motech_fs_posix()->self, path, max, data, size);
+    if (!rel) return motech_fs_host()->read(motech_fs_host()->self, path, max, data, size);
     if (!*rel) return MOTECH_ERR_INVALID;
 
     pack_mutex_lock(&ctx->mutex);
     int rc = MOTECH_ERR_NOT_FOUND;
-    const MoTechFs *posix = motech_fs_posix();
+    const MoTechFs *posix = motech_fs_host();
     for (size_t i = ctx->stack.count; i-- > 0;) {
         const PackLayer *l = &ctx->stack.layers[i];
         if (l->kind == PACK_LAYER_PK3) {
@@ -423,11 +423,11 @@ static int vfs_fs_list(void *self, const char *dir, MoTechFsNameFn fn, void *use
 {
     PackContext *ctx = (PackContext *)self;
     const char *rel = strip_virtual(dir);
-    if (!rel) return motech_fs_posix()->list(motech_fs_posix()->self, dir, fn, user);
+    if (!rel) return motech_fs_host()->list(motech_fs_host()->self, dir, fn, user);
 
     ListCollector col = {0};
     pack_mutex_lock(&ctx->mutex);
-    const MoTechFs *posix = motech_fs_posix();
+    const MoTechFs *posix = motech_fs_host();
     for (size_t i = 0; i < ctx->stack.count && col.err == MOTECH_OK; ++i) {
         const PackLayer *l = &ctx->stack.layers[i];
         if (l->kind == PACK_LAYER_PK3) {
@@ -459,19 +459,19 @@ static int vfs_fs_list(void *self, const char *dir, MoTechFsNameFn fn, void *use
 static int vfs_fs_write(void *self, const char *path, const void *data, size_t size)
 {
     (void)self;
-    return motech_fs_posix()->write(motech_fs_posix()->self, path, data, size);
+    return motech_fs_host()->write(motech_fs_host()->self, path, data, size);
 }
 
 static int vfs_fs_mkdir(void *self, const char *path)
 {
     (void)self;
-    return motech_fs_posix()->mkdir(motech_fs_posix()->self, path);
+    return motech_fs_host()->mkdir(motech_fs_host()->self, path);
 }
 
 static int vfs_fs_remove_all(void *self, const char *path)
 {
     (void)self;
-    return motech_fs_posix()->remove_all(motech_fs_posix()->self, path);
+    return motech_fs_host()->remove_all(motech_fs_host()->self, path);
 }
 
 static PackContext *find_context(const MoTechVfs *vfs)

@@ -129,7 +129,7 @@ static void the_carry_gives_way_as_alpha_rises(void)
     motech_look_tick(&latch);
     motech_look_tick(&latch);
     motech_look_picture(&latch, 0.0, &shown);
-    Test_Check(NEAR(shown.yaw, 0.004), "a second tick with no picture loses nothing");
+    Test_Check(NEAR(shown.yaw, 0.0), "a tick with no picture since the last one drops the older carry");
     motech_look_picture(&latch, NAN, &shown);
     Test_Check(NEAR(shown.yaw, 0.0), "a bad alpha reads as 1");
 }

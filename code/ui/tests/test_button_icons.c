@@ -51,7 +51,7 @@ static void test_initial_defaults_are_keyboard(void) {
 }
 
 static void test_family_detection(void) {
-    /* The family comes from MoTech: the pad type, the east face label and its classic pad table. A name is never read. */
+    /* The family comes from MoTech: the pad type, the east face label and its controller table. A name is never read. */
     static const struct { int type; unsigned vendor, product; int east_a; InputFamily want; const char *what; } pads[] = {
         {MOTECH_PAD_XBOX360, 0, 0, 0, INPUT_FAMILY_XBOX, "Xbox 360 by type"},
         {MOTECH_PAD_XBOXONE, 0, 0, 0, INPUT_FAMILY_XBOX, "Xbox One by type"},
@@ -64,10 +64,10 @@ static void test_family_detection(void) {
         {MOTECH_PAD_PS4, 0, 0, 0, INPUT_FAMILY_PS4, "PS4 by type"},
         {MOTECH_PAD_PS5, 0, 0, 0, INPUT_FAMILY_PS4, "PS5 by type"},
         {MOTECH_PAD_PS3, 0, 0, 0, INPUT_FAMILY_PS4, "PS3 by type"},
-        /* The classic table takes precedence over the type: the Nintendo Online classic pad is a Pro to SDL. */
+        /* The controller table takes precedence over the type: the Nintendo Online classic pad is a Pro to SDL. */
         {MOTECH_PAD_NINTENDO_PRO, 0x057e, 0x2019, 1, INPUT_FAMILY_LEGACY, "Nintendo Online classic by ids"},
         {MOTECH_PAD_STANDARD, 0x289b, 0x0022, 0, INPUT_FAMILY_LEGACY, "Raphnet adapter, any product"},
-        {MOTECH_PAD_STANDARD, 0x057e, 0x2009, 0, INPUT_FAMILY_XBOX, "the same vendor and another product is not classic"},
+        {MOTECH_PAD_STANDARD, 0x057e, 0x2009, 0, INPUT_FAMILY_SWITCH, "a Switch Pro is Nintendo by ids, not classic"},
     };
     for (size_t i = 0; i < sizeof pads / sizeof *pads; ++i) {
         InputFamily got = INPUT_FAMILY_KBM;

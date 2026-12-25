@@ -80,8 +80,8 @@ function(rage_define_slices sdl_target)
     set(qcommon_assets "code/qcommon/(pack_mods|com_fs|com_file|com_json)")
     rage_slice_library(rw_sys
         GLOB code/sys/*.c code/qcommon/*.c code/debug/*.c
-        EXCLUDE "code/sys/sys_(video|gpu|world_seal|input|audio)[^/]*$" "code/sys/sys_game_entry\\.c$" "${qcommon_assets}"
-        LINK ${sdl_target} shimmy shimmy_netudp Threads::Threads)
+        EXCLUDE "code/sys/sys_(video|gpu|world_seal|input|audio)[^/]*$" "code/sys/sys_(game_entry|profiler)\\.c$" "${qcommon_assets}"
+        LINK ${sdl_target} shimmy motech_netudp Threads::Threads)
     rage_slice_library(rw_assets
         GLOB code/assets/*.c code/qcommon/pack_mods*.c code/qcommon/com_fs*.c code/qcommon/com_file.c
             code/qcommon/com_json*.c

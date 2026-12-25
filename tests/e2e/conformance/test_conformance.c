@@ -11,6 +11,7 @@
 #include "assets/pack_plugin.h"
 #include "audio/s_plugin.h"
 #include "game/g_public.h"
+#include "COMMON/FIXED_STEP.H"
 #include "input/in_plugin.h"
 #include "motech/conformance.h"
 #include "motech/engine.h"
@@ -18,12 +19,12 @@
 #include "motech/net.h"
 #include "packaging/native/inst_zip.h"
 #include "motech/pack.h"
+#include "motech_netudp.h"
 #include "qcommon/com_rng.h"
 #include "qcommon/com_threads.h"
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "renderer/r_host.h"
 #include "renderer/r_plugin.h"
-#include "shimmy/netudp.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "sys/sys_public.h"
@@ -54,6 +55,19 @@ static int register_plugin(MoTechEngine *engine, const MoTechPluginInfo *info, c
         (void)fprintf(stderr, "conformance: the %s plugin was refused with status %d\n", name, status);
     }
     return status;
+}
+
+/**
+ * Runs the game's tick for a step of the game's own rate. The engine checks also tick the engine at rates of their own,
+ * which the game, fixed at its rate, never runs.
+ * @param self The game's own state.
+ * @param fixed_dt Length of the tick in seconds.
+ */
+static void own_rate_tick(void *self, double fixed_dt)
+{
+    if (Game_IsFixedStep(fixed_dt)) {
+        G_Tick(self, fixed_dt);
+    }
 }
 
 /**
@@ -89,16 +103,16 @@ static bool netplay_is_ready(MoTechCvarRegistry *cvars)
     ready = net_cvar_holds(cvars, SYS_CVAR_NET_NAME, "Player", "Thirty one bytes is the longest", "Thirty two bytes is one too long") && ready;
     ready = net_cvar_holds(cvars, SYS_CVAR_NET_NAME, "Player", "Mo", "a\"b") && ready;
     ready = net_cvar_holds(cvars, SYS_CVAR_NET_MAX_PEERS, "7", "1", "8") && ready;
-    ShimmyNetUdp *transport = nullptr;
+    MoTechNetUdp *transport = nullptr;
     MoTechNetApi api = {0};
-    int status = shimmy_netudp_create(&transport);
+    int status = motech_netudp_create(&transport);
     if (status == MOTECH_OK) {
-        status = shimmy_netudp_api(transport, &api);
+        status = motech_netudp_api(transport, &api);
     }
     if (status == MOTECH_OK) {
         status = motech_table_check(&api.table, sizeof api);
     }
-    shimmy_netudp_destroy(transport);
+    motech_netudp_destroy(transport);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "conformance: the UDP backend was refused with status %d\n", status);
         return false;
@@ -453,7 +467,7 @@ int main(int argc, char **argv)
     (void)snprintf(overrides, sizeof overrides, "%s/overrides/ragewars", work);
     (void)snprintf(config, sizeof config, "%s/config", work);
     (void)snprintf(scratch, sizeof scratch, "%s/scratch", work);
-    const MoTechFs *fs = motech_fs_posix();
+    const MoTechFs *fs = motech_fs_host();
     if (motech_fs_mkdirs(fs, games_dir) != MOTECH_OK || motech_fs_mkdirs(fs, overrides) != MOTECH_OK ||
         motech_fs_mkdirs(fs, config) != MOTECH_OK || motech_fs_mkdirs(fs, scratch) != MOTECH_OK) {
         (void)fprintf(stderr, "conformance: cannot create %s\n", work);
@@ -547,14 +561,13 @@ int main(int argc, char **argv)
         return 1;
     }
     MoTechPluginInfo pack = Pack_Plugin(vfs);
-    MoTechPluginInfo renderer = R_Plugin();
     MoTechPluginInfo input = IN_Plugin();
     MoTechPluginInfo audio = S_Plugin();
     MoTechPluginInfo game = G_Plugin();
-    status = register_plugin(engine, &pack, "Pack");
-    if (status == MOTECH_OK) {
-        status = register_plugin(engine, &renderer, "Renderer");
-    }
+    MoTechGameModApi game_api = *(const MoTechGameModApi *)game.api;
+    game_api.tick = own_rate_tick;
+    game.api = &game_api;
+    status =register_plugin(engine, &pack, "Pack");
     if (status == MOTECH_OK) {
         status = register_plugin(engine, &input, "Input");
     }
@@ -577,6 +590,10 @@ int main(int argc, char **argv)
     if (status == MOTECH_OK) {
         MoTechConformance report;
         motech_conformance_init(&report, log_line, nullptr);
+        /* The renderer is checked here, before any tick: a booted game holds its frame open between ticks, and the
+         * check opens and ends frames of its own. run_all then finds no renderer and checks the engine's reference. */
+        const MoTechPluginInfo renderer = R_Plugin();
+        (void)motech_conformance_render(&report, (const MoTechRendererApi *)renderer.api);
         int run = motech_conformance_run_all(&report, engine, scratch);
         (void)fprintf(stdout, "conformance: passed %u failed %u skipped %u\n", (unsigned)report.passed,
                       (unsigned)report.failed, (unsigned)report.skipped);

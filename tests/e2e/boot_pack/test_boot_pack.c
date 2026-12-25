@@ -51,7 +51,7 @@ static int fail(const char *what)
 static int import_rom(const char *rom_path, const char *user)
 {
     char err[512] = "";
-    if (motech_fs_posix()->remove_all(motech_fs_posix()->self, user) != MOTECH_OK) {
+    if (motech_fs_host()->remove_all(motech_fs_host()->self, user) != MOTECH_OK) {
         return fail("cannot clean the work folder");
     }
     if (inst_user_prepare(user) != 0) {
@@ -139,7 +139,7 @@ int main(int argc, char **argv)
     if (import_rom(rom_path, user) != 0) {
         return 1;
     }
-    const MoTechFs *fs = motech_fs_posix();
+    const MoTechFs *fs = motech_fs_host();
     if (motech_fs_mkdirs(fs, config) != MOTECH_OK) {
         return fail("cannot create the config folder");
     }

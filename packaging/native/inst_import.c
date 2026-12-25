@@ -119,7 +119,7 @@ static int sink_write_rel(ImportSink *sink, const char *rel, const uint8_t *byte
         }
         return 0;
     }
-    const int status = motech_fs_write_file(motech_fs_posix(), sink->stage_root, rel, bytes, size);
+    const int status = motech_fs_write_file(motech_fs_host(), sink->stage_root, rel, bytes, size);
     if (status == MOTECH_OK) return 0;
     errno = status == MOTECH_ERR_NOMEM ? ENOMEM : EIO;
     return -1;

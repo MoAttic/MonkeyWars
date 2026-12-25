@@ -42,7 +42,7 @@ static void make_png(uint8_t out[33], uint32_t width, uint32_t height)
  */
 static void put(const char *root, const char *rel, const void *data, size_t size)
 {
-    Test_Check(motech_fs_write_file(motech_fs_posix(), root, rel, data, size) == MOTECH_OK, rel);
+    Test_Check(motech_fs_write_file(motech_fs_host(), root, rel, data, size) == MOTECH_OK, rel);
 }
 
 /**
@@ -53,7 +53,7 @@ static void write_base(const char *user)
 {
     char dir[4096], pk3[4096], err[256] = "";
     snprintf(dir, sizeof dir, "%s/games/ragewars", user);
-    Test_Check(motech_fs_mkdirs(motech_fs_posix(), dir) == MOTECH_OK, "games/ragewars dir");
+    Test_Check(motech_fs_mkdirs(motech_fs_host(), dir) == MOTECH_OK, "games/ragewars dir");
     snprintf(pk3, sizeof pk3, "%s/us-rev1.pk3", dir);
     InstZipWriter *w = inst_zip_writer_create(pk3, err, sizeof err);
     Test_Check(w != NULL, err);
@@ -142,8 +142,8 @@ int main(int argc, char **argv)
     Test_Check(argc == 2, "usage: test_pack_mount WORK");
     char user[4096];
     snprintf(user, sizeof user, "%s/user", argv[1]);
-    Test_Check(motech_fs_posix()->remove_all(motech_fs_posix()->self, user) == MOTECH_OK, "clean work");
-    Test_Check(motech_fs_mkdirs(motech_fs_posix(), user) == MOTECH_OK, "work tree");
+    Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, user) == MOTECH_OK, "clean work");
+    Test_Check(motech_fs_mkdirs(motech_fs_host(), user) == MOTECH_OK, "work tree");
     mounts(user);
     mod_list(user);
     zip_refusals(user);

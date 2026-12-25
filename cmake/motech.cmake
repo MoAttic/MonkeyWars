@@ -4,9 +4,45 @@ set(MOTECH_BUILD_PHYSICS ON CACHE BOOL "" FORCE)
 set(MOTECH_BUILD_JOLT OFF CACHE BOOL "" FORCE)
 set(MOTECH_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(MOTECH_GIT_URL "https://github.com/MoAttic/MoTech.git" CACHE STRING "MoTech repository URL")
-set(MOTECH_GIT_TAG "abd27d5b17fb37b807b6504a8a1a88700ab0a8ca" CACHE STRING "Pinned MoTech commit SHA")
+set(MOTECH_GIT_TAG "6ddf6fa919c1c93fa1421773854a589c0f86c44a" CACHE STRING "Pinned MoTech commit SHA")
+
+# The engine profiler: Debug and RelWithDebInfo builds on 64 bit Linux carry it, every other build holds none of it.
+set(RAGE_PROFILER OFF)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|aarch64)$"
+        AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND CMAKE_BUILD_TYPE MATCHES "^(Debug|RelWithDebInfo)$")
+    set(RAGE_PROFILER ON)
+endif()
+set(MOTECH_PROFILE ${RAGE_PROFILER} CACHE BOOL "" FORCE)
+# Function times come from Clang's XRay runtime, which cannot link beside AddressSanitizer: both carry the same
+# sanitizer support code. A sanitizer build keeps the zones, memory owners and counters.
+set(RAGE_PROFILER_XRAY OFF)
+if(RAGE_PROFILER AND CMAKE_C_COMPILER_ID STREQUAL "Clang" AND NOT RAGE_SANITIZERS)
+    set(RAGE_PROFILER_XRAY ON)
+    add_compile_options($<$<COMPILE_LANGUAGE:C>:-fxray-instrument>) # function times of the engine and the game
+endif()
+set(MOTECH_PROFILER_XRAY ${RAGE_PROFILER_XRAY} CACHE BOOL "" FORCE)
+
+# rage_profiler_attach(<target>): builds the profiler start into a program, with the function names beside it.
+function(rage_profiler_attach target)
+    target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/sys_profiler.c")
+    target_link_libraries(${target} PRIVATE motech_profiler)
+    if(RAGE_PROFILER_XRAY)
+        find_program(RAGE_LLVM_XRAY NAMES llvm-xray-23 llvm-xray REQUIRED)
+        target_compile_definitions(${target} PRIVATE SYS_PROFILER_MAP="${target}.xraymap")
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND "${RAGE_LLVM_XRAY}" extract --symbolize "$<TARGET_FILE:${target}>"
+                -o "$<TARGET_FILE_DIR:${target}>/${target}.xraymap"
+            VERBATIM)
+    endif()
+endfunction()
 
 rage_dep(MoTech "${MOTECH_GIT_URL}" "${MOTECH_GIT_TAG}" GIT_SHALLOW FALSE)
 set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
 FetchContent_MakeAvailable(MoTech)
+# The UDP network plugin is its own project inside the engine source and builds against the engine's motech_net.
+add_subdirectory("${motech_SOURCE_DIR}/plugins/netudp" "${CMAKE_BINARY_DIR}/_deps/motech_netudp-build" EXCLUDE_FROM_ALL)
+if(RAGE_PROFILER)
+    add_subdirectory("${motech_SOURCE_DIR}/plugins/profiler" "${CMAKE_BINARY_DIR}/_deps/motech_profiler-build"
+        EXCLUDE_FROM_ALL)
+endif()
 unset(CMAKE_COMPILE_WARNING_AS_ERROR)

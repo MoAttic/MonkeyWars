@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "motech/font.h"
+#include "motech/rom_screen.h"
 #include "motech/status.h"
 #include "sys/sys_public.h"
 
@@ -317,6 +318,105 @@ static float block_height(const Block *b) {
     return hgt;
 }
 
+/* The share of the height the ROM loader layout takes. The notice, drop folder and hint stand below it. */
+static const float k_rom_layout_share = 0.82f;
+
+/** Wraps one footer text into left aligned lines from *y down, and counts its glyphs. */
+static bool draw_footer(uint8_t *rgba, uint32_t w, uint32_t h, const char *text, float size, float x, float maxw,
+                        float *y, Rgb color, SysPrepackFrame *frame, char *err, size_t err_cap) {
+    if (!text || !text[0])
+        return true;
+    if (!count_ink(text, &frame->glyphs_expected, "footer", err, err_cap))
+        return false;
+    Lines lines = {0};
+    bool ok = wrap_text(text, size, maxw, &lines, err, err_cap);
+    for (size_t i = 0; ok && i < lines.n; ++i) {
+        char *buf = malloc(lines.v[i].len + 1u);
+        if (!buf) {
+            (void)snprintf(err, err_cap, "out of memory drawing text");
+            ok = false;
+            break;
+        }
+        memcpy(buf, lines.v[i].text, lines.v[i].len);
+        buf[lines.v[i].len] = '\0';
+        const long drawn = draw_text(rgba, w, h, buf, size, x, *y + motech_font_ascent(size), color, 1.0f, err, err_cap);
+        free(buf);
+        if (drawn < 0)
+            ok = false;
+        else
+            frame->glyphs_drawn += (size_t)drawn;
+        *y += motech_font_line_height(size);
+    }
+    free(lines.v);
+    return ok;
+}
+
+/** The color a line of the ROM loader screen takes from its role. */
+static Rgb rom_line_color(MoTechRomLineRole role) {
+    switch (role) {
+    case MOTECH_ROM_LINE_LOGO:
+    case MOTECH_ROM_LINE_PROMPT:
+        return k_gold;
+    case MOTECH_ROM_LINE_CODES:
+        return k_detail;
+    case MOTECH_ROM_LINE_COPY:
+        return k_text;
+    }
+    return k_text;
+}
+
+/** Draws the MoTech terminal ROM loader screen on black. The whole frame is the select target. */
+static bool render_rom_loader(uint8_t *rgba, uint32_t width, uint32_t height, const SysPrepackScreen *screen,
+                              const SysPrepackInput *input, SysPrepackFrame *frame, char *err, size_t err_cap) {
+    MoTechRomScreen rom;
+    const float layout_h = (float)height * k_rom_layout_share;
+    const int laid = motech_rom_screen_layout((float)width, layout_h, &rom);
+    if (laid != MOTECH_OK) {
+        (void)snprintf(err, err_cap, "the ROM screen layout refused %ux%u (status %d)", (unsigned)width,
+                       (unsigned)height, laid);
+        return false;
+    }
+    for (size_t i = 0; i < (size_t)width * height; ++i) {
+        uint8_t *p = rgba + i * 4u;
+        p[0] = p[1] = p[2] = 0;
+        p[3] = 255;
+    }
+    for (size_t i = 0; i < MOTECH_ROM_SCREEN_LINES; ++i) {
+        const MoTechRomLine *line = &rom.lines[i];
+        if (!count_ink(line->text, &frame->glyphs_expected, "ROM screen", err, err_cap))
+            return false;
+        const long drawn = draw_text(rgba, width, height, line->text, line->size, line->x, line->baseline_y,
+                                     rom_line_color(line->role), 1.0f, err, err_cap);
+        if (drawn < 0)
+            return false;
+        frame->glyphs_drawn += (size_t)drawn;
+    }
+    if (!input->cursor_hidden)
+        fill_rect(rgba, width, height, (int)rom.cursor.x, (int)rom.cursor.y, (int)rom.cursor.w, (int)rom.cursor.h,
+                  k_gold, 1.0f);
+
+    const float largest = (float)height * 0.022f;
+    const float size = rom.lines[1].size < largest ? rom.lines[1].size : largest;
+    float y = layout_h;
+    char folder[1100] = "";
+    if (screen->detail && screen->detail[0])
+        (void)snprintf(folder, sizeof folder, "Or drop it into %s", screen->detail);
+    if (!draw_footer(rgba, width, height, screen->notice, size, rom.safe.x, rom.safe.w, &y, k_notice, frame, err,
+                     err_cap) ||
+        !draw_footer(rgba, width, height, folder, size, rom.safe.x, rom.safe.w, &y, k_detail, frame, err, err_cap) ||
+        !draw_footer(rgba, width, height, screen->hint, size, rom.safe.x, rom.safe.w, &y, k_detail, frame, err,
+                     err_cap))
+        return false;
+    frame->button[0] = (SysPrepackRect){0, 0, (int)width, (int)height};
+    frame->button_count = 1;
+    if (frame->glyphs_drawn != frame->glyphs_expected) {
+        (void)snprintf(err, err_cap, "drew %zu glyphs of %zu: some are missing", frame->glyphs_drawn,
+                       frame->glyphs_expected);
+        return false;
+    }
+    return true;
+}
+
 bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const SysPrepackScreen *screen,
                        const SysPrepackInput *input, SysPrepackFrame *frame, char *err, size_t err_cap) {
     char fallback[8];
@@ -325,14 +425,16 @@ bool Sys_PrepackRender(uint8_t *rgba, uint32_t width, uint32_t height, const Sys
         err_cap = sizeof fallback;
     }
     err[0] = '\0';
-    if (!rgba || !screen || !screen->title || !screen->primary || !input || !frame || width < 64u || height < 64u ||
-        width > PREPACK_MAX_SIDE || height > PREPACK_MAX_SIDE) {
+    if (!rgba || !screen || (!screen->rom_loader && (!screen->title || !screen->primary)) || !input || !frame ||
+        width < 64u || height < 64u || width > PREPACK_MAX_SIDE || height > PREPACK_MAX_SIDE) {
         (void)snprintf(err, err_cap,
                        "prepack render needs a buffer of 64x64 to %ux%u, a title, a primary button and state",
                        (unsigned)PREPACK_MAX_SIDE, (unsigned)PREPACK_MAX_SIDE);
         return false;
     }
     memset(frame, 0, sizeof *frame);
+    if (screen->rom_loader)
+        return render_rom_loader(rgba, width, height, screen, input, frame, err, err_cap);
     const char *strings[] = {screen->title, screen->body, screen->detail, screen->notice,
                              screen->primary, screen->secondary, screen->hint};
     static const char *const names[] = {"title", "body", "detail", "notice", "primary", "secondary", "hint"};
@@ -721,8 +823,21 @@ SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
     uint32_t cur_w = 0, cur_h = 0;
     bool dirty = true;
     char err[256];
+    MoTechRomBlink blink = {0};
+    uint64_t blinked_at = SDL_GetTicksNS();
 
     for (;;) {
+        if (screen->rom_loader) {
+            const uint64_t now = SDL_GetTicksNS();
+            if (motech_rom_blink_advance(&blink, (double)(now - blinked_at) / 1e9) != MOTECH_OK) {
+                (void)fprintf(stderr, "prepack: the cursor blink was refused\n");
+                break;
+            }
+            blinked_at = now;
+            const bool hidden = !motech_rom_blink_visible(&blink);
+            dirty = dirty || hidden != input.cursor_hidden;
+            input.cursor_hidden = hidden;
+        }
         uint32_t w = 0, h = 0;
         if (!presenter_size(&pres, &w, &h)) {
             (void)fprintf(stderr, "prepack: the window has no drawable size\n");

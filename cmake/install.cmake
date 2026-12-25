@@ -124,9 +124,6 @@ rage_dep(shimmy https://github.com/MoAttic/Shimmy.git 0d30acc614feacc802d5d0d5f5
 set(BUILD_TESTING OFF)
 set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
 FetchContent_MakeAvailable(shimmy)
-# The UDP network backend is its own project in the same source, which the root build leaves out. It needs motech_net, so
-# cmake/motech.cmake comes first.
-add_subdirectory("${shimmy_SOURCE_DIR}/netudp" "${CMAKE_BINARY_DIR}/_deps/shimmy_netudp-build" EXCLUDE_FROM_ALL)
 unset(CMAKE_COMPILE_WARNING_AS_ERROR)
 unset(BUILD_TESTING)
 if(TARGET SDL3-static AND DEFINED sdl3_SOURCE_DIR)

@@ -90,7 +90,7 @@ static bool printable(const char *text, size_t length)
  */
 static int display_name(const char *user, const char *id, char **name)
 {
-    const MoTechFs *fs = motech_fs_posix();
+    const MoTechFs *fs = motech_fs_host();
     char path[PATH_BYTES];
     if (snprintf(path, sizeof path, "%s/" MOTECH_PACK_MODS_DIR "/%s/mod.json", user, id) >= (int)sizeof path)
         return MOTECH_ERR_INVALID;
@@ -132,7 +132,7 @@ typedef struct {
 static int collect(void *user, const char *entry)
 {
     Listing *listing = user;
-    const MoTechFs *fs = motech_fs_posix();
+    const MoTechFs *fs = motech_fs_host();
     char path[PATH_BYTES];
     if (snprintf(path, sizeof path, "%s/" MOTECH_PACK_MODS_DIR "/%s", listing->user, entry) >= (int)sizeof path ||
         fs->kind(fs->self, path) != MOTECH_FS_DIR)
@@ -169,7 +169,7 @@ int Mods_Open(const char *user, const char *fs_game, ModSave save)
     save_choice = save;
     int status = add_choice(copy_text(""), copy_text("Vanilla"));
     char dir[PATH_BYTES];
-    const MoTechFs *fs = motech_fs_posix();
+    const MoTechFs *fs = motech_fs_host();
     if (status == MOTECH_OK && snprintf(dir, sizeof dir, "%s/" MOTECH_PACK_MODS_DIR, user) >= (int)sizeof dir)
         status = MOTECH_ERR_INVALID;
     if (status == MOTECH_OK && fs->kind(fs->self, dir) == MOTECH_FS_DIR) {

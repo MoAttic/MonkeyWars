@@ -431,7 +431,7 @@ int main(void)
 {
     const MoTechEngineConfig cfg = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
                                     .tick_rate = SYS_ENGINE_TICK_RATE,
-                                    .fs = motech_fs_posix()};
+                                    .fs = motech_fs_host()};
     MoTechEngine *engine = motech_engine_create(&cfg);
     Test_Check(engine != nullptr, "engine created");
     Sys_EngineBind(engine);

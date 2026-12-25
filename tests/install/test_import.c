@@ -45,7 +45,7 @@ static void import_one(const InstDump *dump, const char *path, const char *work)
 {
     char user[INST_PATH], err[512] = "";
     snprintf(user, sizeof user, "%s/user-%s", work, dump->id);
-    Test_Check(motech_fs_posix()->remove_all(motech_fs_posix()->self, user) == MOTECH_OK, "clean work");
+    Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, user) == MOTECH_OK, "clean work");
     Test_Check(!inst_user_prepare(user), "user tree");
     InstRom rom;
     Test_Check(inst_rom_load(&rom, &inst_game, path) == INST_ROM_SUPPORTED, "a supported ROM");

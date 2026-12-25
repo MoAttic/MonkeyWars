@@ -59,7 +59,7 @@ double G_FramePhase(double alpha);
 void G_Render(void *self, double alpha);
 
 /**
- * Delivers one engine input event to the active game or menu handler.
+ * Takes one engine input event at the top of a tick. The Input plugin has already applied it to its map.
  * @param self Opaque GameMod instance pointer.
  * @param event Normalized MoTech input event.
  */
@@ -71,6 +71,21 @@ void G_OnInput(void *self, const MoTechInputEvent *event);
  * @param seed Seed of the run.
  */
 void G_Reseed(void *self, uint64_t seed);
+
+/**
+ * Names the tick state the engine saves, restores and hashes for the game, which is none.
+ * @param self Opaque GameMod instance pointer.
+ * @param out Receives an empty set.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID without out.
+ */
+int G_State(void *self, MoTechStateSet *out);
+
+/**
+ * Receives a tick event. The game emits none, so one that arrives stops the process.
+ * @param self Opaque GameMod instance pointer.
+ * @param event The event.
+ */
+void G_OnEvent(void *self, const MoTechTickEvent *event);
 
 /**
  * Releases all resources held by the MonkeyWars game module.

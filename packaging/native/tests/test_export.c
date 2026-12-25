@@ -1044,7 +1044,7 @@ static void synthetic_exports(void)
     }
     Test_Check(bad_paths == 0, "every written path is a pack path");
     capture_reset();
-    Test_Check(motech_fs_posix()->remove_all(motech_fs_posix()->self, stage) == MOTECH_OK, "clean the stage folder");
+    Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, stage) == MOTECH_OK, "clean the stage folder");
     stage_root = nullptr;
 
     /* a slice that does not fit the layouts is refused */

@@ -75,6 +75,18 @@ static void sim_reseed(void *self, uint64_t seed) {
     (void)seed;
 }
 
+static int sim_state(void *self, MoTechStateSet *out) {
+    (void)self;
+    *out = (MoTechStateSet){0};
+    return MOTECH_OK;
+}
+
+static void sim_event(void *self, const MoTechTickEvent *event) {
+    (void)self;
+    (void)event;
+    Test_Check(false, "a module that emits no event receives none");
+}
+
 static const MoTechGameModApi s_api = {
     /* NOLINTNEXTLINE(bugprone-signed-bitwise): the engine's table header macro */
     .table = MOTECH_TABLE_HEADER(MoTechGameModApi),
@@ -85,6 +97,8 @@ static const MoTechGameModApi s_api = {
     .render = sim_render,
     .on_input = sim_input,
     .reseed = sim_reseed,
+    .state = sim_state,
+    .on_event = sim_event,
 };
 
 /**

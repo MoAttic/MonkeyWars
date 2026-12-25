@@ -78,7 +78,7 @@ static int fake_list(void *self, const char *dir, MoTechFsNameFn fn, void *user)
     return MOTECH_OK;
 }
 
-const MoTechFs *motech_fs_posix(void) {
+const MoTechFs *motech_fs_host(void) {
     static const MoTechFs fs = {.kind = fake_kind, .read = fake_read, .list = fake_list};
     return &fs;
 }

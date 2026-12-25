@@ -400,7 +400,7 @@ static void check_metrics_file(void)
     Test_Check(remove(path) == 0 || errno == ENOENT, "no metrics file is left over");
 
     MoTechVfs *vfs = motech_vfs_create();
-    motech_vfs_set_fs(vfs, motech_fs_posix());
+    motech_vfs_set_fs(vfs, motech_fs_host());
     Test_Check(vfs && motech_vfs_add_layer(vfs, "scratch", dir) == MOTECH_OK, "the scratch mounts");
     UI_FontMetrics out;
     memset(&out, 0x5A, sizeof out);

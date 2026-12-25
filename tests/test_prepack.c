@@ -155,6 +155,36 @@ static void test_notice_and_small(void) {
     }
 }
 
+static void test_rom_loader(void) {
+    const SysPrepackScreen loader = {
+        .rom_loader = true,
+        .detail = "/home/player/.local/share/MonkeyWars/roms",
+        .notice = "This ROM is not a supported dump (checksum mismatch).",
+        .hint = "Enter, click or A to select    Esc or B to quit",
+    };
+    const uint32_t sizes[][2] = {{640, 360}, {1280, 720}, {1920, 1080}, {3840, 2160}, {800, 1280}};
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
+        const uint32_t w = sizes[i][0], h = sizes[i][1];
+        uint8_t *rgba;
+        SysPrepackFrame frame;
+        render_native(w, h, &loader, &rgba, &frame);
+        Test_Check(frame.glyphs_drawn == frame.glyphs_expected && frame.glyphs_drawn > 100, "the whole screen is drawn");
+        Test_Check(frame.button_count == 1 && Sys_PrepackHit(&frame, 1.0f, 1.0f) == 0 &&
+                       Sys_PrepackHit(&frame, (float)w - 1.0f, (float)h - 1.0f) == 0,
+                   "the whole window selects");
+        Test_Check(rgba[0] == 0 && rgba[1] == 0 && rgba[2] == 0 && rgba[3] == 255, "the screen is black");
+
+        uint8_t *dark = malloc((size_t)w * h * 4u);
+        Test_Check(dark != nullptr, "buffer allocates");
+        const SysPrepackInput hidden = {.hover = -1, .cursor_hidden = true};
+        char err[256];
+        Test_Check(Sys_PrepackRender(dark, w, h, &loader, &hidden, &frame, err, sizeof err), "the dark half draws");
+        Test_Check(memcmp(rgba, dark, (size_t)w * h * 4u) != 0, "the cursor blinks");
+        free(dark);
+        free(rgba);
+    }
+}
+
 static SDL_Event key(SDL_Keycode k) {
     SDL_Event e;
     memset(&e, 0, sizeof e);
@@ -245,6 +275,7 @@ int main(void) {
     test_layout_native(3840, 2160);
     test_notice_and_small();
     test_fails_fast();
+    test_rom_loader();
     test_input();
     puts("prepack: ok");
     return 0;

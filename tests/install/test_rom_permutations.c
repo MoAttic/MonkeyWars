@@ -269,8 +269,8 @@ static void run_unit_permutations(const char *work)
         if (mask == (1u << EDITION_COUNT) - 1u) {
             char dir[INST_PATH];
             snprintf(dir, sizeof dir, "%s/unit-i18n", work);
-            Test_Check(motech_fs_mkdirs(motech_fs_posix(), work) == MOTECH_OK, "create unit work dir");
-            Test_Check(motech_fs_posix()->remove_all(motech_fs_posix()->self, dir) == MOTECH_OK, "clean unit i18n");
+            Test_Check(motech_fs_mkdirs(motech_fs_host(), work) == MOTECH_OK, "create unit work dir");
+            Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, dir) == MOTECH_OK, "clean unit i18n");
             Test_Check(inst_i18n_set_write(set, dir) == 0, "write combined 5-edition i18n");
             InstI18nSet *reloaded = inst_i18n_set_new();
             size_t skipped = 0;
@@ -365,7 +365,7 @@ static int run_real_rom_permutations(const char *rom_dir, const char *work)
     /* 0-ROM empty tree must report INST_ASSETS_MISSING cleanly. */
     char empty_user[INST_PATH];
     snprintf(empty_user, sizeof empty_user, "%s/empty-user", work);
-    Test_Check(motech_fs_posix()->remove_all(motech_fs_posix()->self, empty_user) == MOTECH_OK, "clean empty user");
+    Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, empty_user) == MOTECH_OK, "clean empty user");
     Test_Check(!inst_user_prepare(empty_user), "prepare empty user");
     InstAssets empty_assets;
     Test_Check(inst_assets_check(&empty_assets, &inst_game, empty_user, nullptr) == INST_ASSETS_MISSING,
@@ -377,7 +377,7 @@ static int run_real_rom_permutations(const char *rom_dir, const char *work)
     for (size_t i = 0; i < count; ++i) {
         Test_Check(inst_rom_load(&loaded[i], &inst_game, found[i].rom_path) == INST_ROM_SUPPORTED, found[i].dump->id);
         check_byte_order_permutations(loaded[i].bytes, 4096);
-        Test_Check(motech_fs_posix()->remove_all(motech_fs_posix()->self, found[i].pack_dir) == MOTECH_OK,
+        Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, found[i].pack_dir) == MOTECH_OK,
                    "clean stage");
         Test_Check(!inst_user_prepare(found[i].pack_dir), "prepare stage");
         char err[512] = "";
@@ -436,7 +436,7 @@ static int run_real_rom_permutations(const char *rom_dir, const char *work)
         for (size_t b = 0; b < count; ++b) {
             if (a == b) continue;
             char err[512] = "";
-            Test_Check(motech_fs_posix()->remove_all(motech_fs_posix()->self, pair_user) == MOTECH_OK, "clean pair");
+            Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, pair_user) == MOTECH_OK, "clean pair");
             Test_Check(!inst_user_prepare(pair_user), "prepare pair");
             Test_Check(!inst_assets_extract(&inst_game, pair_user, &loaded[a], nullptr, err, sizeof err), err);
             verify_installed_user_tree(pair_user, found[a].dump->id);

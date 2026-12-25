@@ -1,5 +1,5 @@
 /**
- * @module MonkeyWars GameMod plugin: the MoTechGameModApi table and its six callbacks.
+ * @module MonkeyWars GameMod plugin: the MoTechGameModApi table and its eight callbacks.
  *
  * G_Tick runs one fixed simulation step synchronously on the simulation thread and, every second step, builds a game
  * frame and records it through R_FrameBegin and the R_Hud passes. G_Render presents on every render call: it
@@ -15,7 +15,6 @@
 
 #include "game/g_public.h"
 #include "input/in_look.h"
-#include "input/in_plugin.h"
 #include "motech/engine.h"
 #include "motech/input.h"
 #include "motech/interp.h"
@@ -24,6 +23,7 @@
 #include "qcommon/com_rng.h"
 #include "renderer/r_plugin.h"
 #include "sys/sys_noise_seed.h"
+#include "sys/sys_public.h"
 
 #include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAME_SESSION.H"
@@ -59,6 +59,8 @@ static const MoTechGameModApi s_api = {
     .render = G_Render,
     .on_input = G_OnInput,
     .reseed = G_Reseed,
+    .state = G_State,
+    .on_event = G_OnEvent,
 };
 
 void G_Fatal(const char *format, ...) {
@@ -76,13 +78,14 @@ void G_Fatal(const char *format, ...) {
 }
 
 /**
- * Reads the engine clock for the frame timing.
- * @param user The MoTechHost the engine lent to the game.
- * @return Seconds from the engine monotonic clock.
+ * Reads the platform clock for the frame build timing and the frame rate readout. Both run inside a tick, where the
+ * engine clock is refused, and neither feeds the simulation.
+ * @param user Unused.
+ * @return Seconds from the platform monotonic clock.
  */
-static double hostClock(void *user) {
-    const MoTechHost *host = user;
-    return host->clock(host);
+static double frameClock(void *user) {
+    (void)user;
+    return (double)Sys_Nanoseconds() / 1e9;
 }
 
 MoTechPluginInfo G_Plugin(void) {
@@ -107,7 +110,7 @@ int G_Init(void *self, const MoTechHost *host) {
         host->log(host, 0, "the shared worker pool is absent, the game cannot start its load queue");
         return loadStatus;
     }
-    Game_ClockBind(hostClock, (void *)host);
+    Game_ClockBind(frameClock, nullptr);
     /* The boot draws random numbers, and the engine reseeds only after this returns. The layers start
      * from the seed of the run here, and that reseed restarts them from the same seed. */
     Com_RngReseed(motech_engine_rng_seed(host->engine));
@@ -188,12 +191,23 @@ void G_Render(void *self, double alpha) {
 }
 
 void G_OnInput(void *self, const MoTechInputEvent *event) {
+    /* The Input plugin feeds its map as it hands each event out, so the tick has nothing left to apply. */
     (void)self;
-    MoTechInputMap *map = IN_Map();
-    if (event == NULL || map == NULL) {
-        G_Fatal("an input event reached the game with %s", event == NULL ? "no event" : "no input map");
+    (void)event;
+}
+
+int G_State(void *self, MoTechStateSet *out) {
+    (void)self;
+    if (out == NULL) {
+        return MOTECH_ERR_INVALID;
     }
-    motech_input_handle_event(map, event);
+    *out = (MoTechStateSet){0}; /* the game hands the engine no tick state to save or compare */
+    return MOTECH_OK;
+}
+
+void G_OnEvent(void *self, const MoTechTickEvent *event) {
+    (void)self;
+    G_Fatal("a tick event of kind %u reached the game, which emits none", event == NULL ? 0u : (unsigned)event->kind);
 }
 
 void G_Reseed(void *self, uint64_t seed) {

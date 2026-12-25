@@ -254,7 +254,7 @@ int main(void) {
         return 1;
     }
     vfs = motech_vfs_create();
-    motech_vfs_set_fs(vfs, motech_fs_posix());
+    motech_vfs_set_fs(vfs, motech_fs_host());
     CHECK(vfs != NULL && motech_vfs_add_layer(vfs, "pack", root) == MOTECH_OK);
     CHECK(Scene_LevelsBind(NULL) == MOTECH_ERR_INVALID);
     CHECK(Scene_LevelsBind(vfs) == MOTECH_OK && Scene_LevelsVfs() == vfs);

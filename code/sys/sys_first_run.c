@@ -120,13 +120,9 @@ bool Sys_FirstRunPromptRom(const char *user_dir, const char *initial_notice, Sys
 
     for (;;) {
         const SysPrepackScreen screen = {
-            .title = "MonkeyWars needs your game data",
-            .body = "No Turok Rage Wars pack is installed yet. Choose your ROM file to extract it now, "
-                    "or drop your ROM files into your roms folder:",
+            .rom_loader = true,
             .detail = folder[0] ? folder : nullptr,
             .notice = notice[0] ? notice : nullptr,
-            .primary = "Select ROM",
-            .secondary = "Quit",
             .hint = "Enter, click or A to select    Esc or B to quit",
         };
         const SysPrepackAction act = Sys_PrepackShow(&screen);

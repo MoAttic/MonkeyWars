@@ -16,7 +16,7 @@ retain their original notices and licenses. See PROVENANCE.md for data origin.
 | SDL3 libm | Included in the SDL pin | Sun permissive notice retained in each applicable source/header |
 | SDL3 HIDAPI Autoconf macros | Unused by this CMake build | GPL-2.0-or-later with their stated exceptions; original notices retained |
 | Pixel Sagas Turok font (title wordmark) | Free font by Pixel Sagas, https://www.pixelsagas.com/; rendered into docs/assets/monkeywars-logo.png and the setup wizard (font files not redistributed) | SIL Open Font License 1.1; packaging/linux/licenses/pixel-sagas-turok/OFL.txt |
-| Monocypher | 4.0.2, unchanged in the UDP backend of the installer kit source (`netudp/vendor/monocypher`), fetched by CMake | BSD-2-Clause or CC0-1.0; packaging/linux/licenses/monocypher/LICENCE.txt |
+| Monocypher | 4.0.2, unchanged in the UDP plugin of the engine source (`plugins/netudp/vendor/monocypher`), fetched by CMake | BSD-2-Clause or CC0-1.0; packaging/linux/licenses/monocypher/LICENCE.txt |
 
 GPL-2.0-or-later permits selecting GPL version 3 when combining the audio
 primitives with the project. No GPL-2.0-only code was found in the tracked tree.
@@ -30,8 +30,8 @@ media and fonts are neither linked nor shipped here (the upstream test notices
 include public-domain/permissive test code, OFL-1.1 font data, and separately
 licensed sample media). These are not part of the project's GPL grant.
 
-Every build fetches, never copies: MoTech (the engine core, pinned in `cmake/motech.cmake`), SDL3, the installer kit
-with its UDP backend (MIT, pinned in `cmake/install.cmake`)
+Every build fetches, never copies: MoTech (the engine core and its UDP plugin, pinned in `cmake/motech.cmake`), SDL3,
+the installer kit (MIT, pinned in `cmake/install.cmake`)
 and stb 0bc88af (MIT or public domain). The game source itself is owned code in code/game (PROVENANCE.md). The audio
 origin record is in PROVENANCE.md.
 

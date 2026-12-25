@@ -38,13 +38,13 @@ static int lent_read(void *self, const char *path, size_t max, void **data, size
         *size = strlen(copy);
         return MOTECH_OK;
     }
-    const MoTechFs *real = motech_fs_posix();
+    const MoTechFs *real = motech_fs_host();
     return real->read(real->self, path, max, data, size);
 }
 
 static int load(const char *atlas)
 {
-    MoTechFs lent = *motech_fs_posix();
+    MoTechFs lent = *motech_fs_host();
     lent.read = lent_read;
     MoTechVfs *vfs = motech_vfs_create();
     motech_vfs_set_fs(vfs, &lent);
@@ -111,7 +111,7 @@ static void test_damaged_atlas(const char *atlas)
 
 int main(void)
 {
-    const MoTechFs *fs = motech_fs_posix();
+    const MoTechFs *fs = motech_fs_host();
     void *data = nullptr;
     size_t size = 0;
     if (fs->read(fs->self, UI_ASSET_DIR "/data/ui/buttons/atlas.json", 1u << 20u, &data, &size) != MOTECH_OK) {

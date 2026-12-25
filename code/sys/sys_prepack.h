@@ -19,7 +19,8 @@
 extern "C" {
 #endif
 
-/** The text of one screen. Every string is printable ASCII (see Sys_PrepackAscii) and the strings may be null except title. */
+/** The text of one screen. Every string is printable ASCII (see Sys_PrepackAscii) and the strings may be null except title.
+ * With rom_loader set the screen is MoTech's terminal ROM loader, which reads only notice, detail and hint. */
 typedef struct SysPrepackScreen {
     const char *title;     /* one heading line, wrapped when the window is narrow */
     const char *body;      /* the explanation, a newline starts a new paragraph */
@@ -29,6 +30,7 @@ typedef struct SysPrepackScreen {
     const char *secondary; /* label of the second button, null for a single button screen */
     const char *hint;      /* the line of input hints under the buttons */
     bool error;            /* true tints the accent rule ember instead of gold */
+    bool rom_loader;       /* true draws the terminal ROM loader: the whole window selects, detail is the drop folder */
 } SysPrepackScreen;
 
 /** A pixel rectangle. */
@@ -49,6 +51,7 @@ typedef struct SysPrepackInput {
     int focus;          /* the button the keyboard or gamepad would activate */
     int hover;          /* the button under the cursor, -1 for none */
     bool axis_latched;  /* a stick push already moved the focus */
+    bool cursor_hidden; /* the ROM loader cursor is in the dark half of its blink */
 } SysPrepackInput;
 
 /** What an event asks for. */

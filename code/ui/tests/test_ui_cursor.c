@@ -134,7 +134,7 @@ int main(void)
 {
     MoTechVfs *vfs = motech_vfs_create();
     Test_Check(vfs != nullptr, "the VFS is created");
-    motech_vfs_set_fs(vfs, motech_fs_posix());
+    motech_vfs_set_fs(vfs, motech_fs_host());
     mount(vfs, nullptr);
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     Test_Check(cvars && motech_cvar_register(cvars, UI_CURSOR_CVAR, "1", 0), "ui_menuCursor registers");

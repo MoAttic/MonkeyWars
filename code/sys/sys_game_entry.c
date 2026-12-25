@@ -74,6 +74,7 @@
 #include "sys_menu_fire.h"
 #include "sys_options.h"
 #include "sys_process.h"
+#include "sys_profiler.h"
 #include "sys_public.h"
 #include "ui/mwui_theme.h"
 #include "ui/name_entry.h"
@@ -1434,17 +1435,6 @@ static void menu_poll_inputs(void) {
         menu_send(MWUI_IN_ACCEPT, 0);
 }
 
-/**
- * Runs the game's input for unbound events. Menu actions and pointer presses are drained every tick by menu_poll_inputs
- * from edges latched in IN_Plugin so bound keys in config.cfg are never swallowed before reaching menus.
- *
- * @param self The game's own state.
- * @param event The event the engine drained.
- */
-static void game_input(void *self, const MoTechInputEvent *event) {
-    game_inner->on_input(self, event);
-}
-
 static_assert((int)OPT_OUTPUT_NAME == (int)S_OUT_DEVICE_NAME, "a device name fits its options row");
 
 /**
@@ -1555,10 +1545,9 @@ static int register_plugins(const char *fs_game) {
         return status;
     MoTechPluginInfo game = G_Plugin();
     game_inner = game.api;
-    /* The copy keeps every callback the game owns whole: init, shutdown and reseed. */
+    /* The copy keeps every callback the game owns whole: init, shutdown, on_input, reseed, state and on_event. */
     game_api = *game_inner;
     game_api.render = game_render;
-    game_api.on_input = game_input;
     game_api.tick = game_tick;
     game.api = &game_api;
     const struct {
@@ -1641,7 +1630,7 @@ static int run_engine(const SysOptions *options, const char *base) {
     bool window = false, commands = false, booted = false;
     const MoTechEngineConfig config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
                                        .tick_rate = SYS_ENGINE_TICK_RATE,
-                                       .fs = motech_fs_posix()};
+                                       .fs = motech_fs_host()};
     engine = motech_engine_create(&config);
     if (!engine) {
         fprintf(stderr, "engine: cannot create the MoTech engine\n");
@@ -1817,7 +1806,7 @@ int Sys_Main(int argc, char **argv) {
     if (options.item_count > 0) {
         const MoTechEngineConfig check_cfg = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
                                               .tick_rate = SYS_ENGINE_TICK_RATE,
-                                              .fs = motech_fs_posix()};
+                                              .fs = motech_fs_host()};
         MoTechEngine *check_engine = motech_engine_create(&check_cfg);
         if (!check_engine) {
             Sys_CrashUninstall();
@@ -1846,7 +1835,8 @@ int Sys_Main(int argc, char **argv) {
     if (Sys_WakeInstall())
         fprintf(stderr, "%s: no quit signal handler, SIGTERM ends the run without saving\n", inst_game.game);
 #endif
-    code = run_engine(&options, base);
+    code = Sys_ProfilerStart(user_dir, base, inst_game.version) == MOTECH_OK ? run_engine(&options, base) : EXIT_RUNTIME;
+    Sys_ProfilerStop();
     Sys_WakeReset();
     Sys_CrashUninstall();
     return RageRunner_Exit(code);

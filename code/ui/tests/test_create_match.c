@@ -19,6 +19,7 @@
 #include "motech/engine.h"
 #include "ui_test_pack.h"
 #include "../archive_art.h"
+#include "../preview_fit.h"
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
 #include "../screens/select_state.h"
@@ -319,6 +320,39 @@ static void check_paired_bays(void) {
     }
 }
 
+/**
+ * At every size the camera fitted to a seat's bay puts the corners of its cartridge panel on the corners of the bay, and
+ * the bay, which is the scissor, is whole pixels on the target and clear of the racks beside it.
+ */
+static void check_bay_crop(void) {
+    static const MwuiCells panels[UI_SELECT_PLAYERS] = {{18, 15, 34, 79}, {232, 15, 35, 79}, {18, 128, 34, 79}, {232, 128, 35, 79}};
+    static const MwuiCells racks[UI_SELECT_PLAYERS] = {{52, 13, 33, 83}, {199, 13, 33, 83}, {52, 126, 33, 81}, {199, 126, 33, 81}};
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+        const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
+        for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+            MwuiRect bay;
+            Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + i, w, h, &bay) == MOTECH_OK, "every seat has a bay");
+            Test_Check(bay.x0 >= 0.0f && bay.y0 >= 0.0f && bay.x1 <= w && bay.y1 <= h && bay.x0 == floorf(bay.x0) &&
+                           bay.y0 == floorf(bay.y0) && bay.x1 == floorf(bay.x1) && bay.y1 == floorf(bay.y1),
+                       "a bay is whole pixels on the target");
+            const MwuiRect rack = mwui_page_box((MwuiRect){0.0f, 0.0f, w, h}, racks[i]);
+            Test_Check(bay.x1 <= rack.x0 || bay.x0 >= rack.x1, "a bay stops at its rack");
+            const MwuiCells c = panels[i];
+            const MwuiRect panel = {c.x, c.y, c.x + c.w, c.y + c.h};
+            PreviewFit fit;
+            Test_Check(preview_fit(w, h, panel, bay, &fit), "the panel fits its bay");
+            const float left = fit.scale_x * (panel.x0 / PREVIEW_GRID_COLUMNS * 2.0f - 1.0f) + fit.offset_x;
+            const float right = fit.scale_x * (panel.x1 / PREVIEW_GRID_COLUMNS * 2.0f - 1.0f) + fit.offset_x;
+            const float top = fit.scale_y * (1.0f - panel.y0 / PREVIEW_GRID_ROWS * 2.0f) + fit.offset_y;
+            const float bottom = fit.scale_y * (1.0f - panel.y1 / PREVIEW_GRID_ROWS * 2.0f) + fit.offset_y;
+            /* a bay's edges are rounded to pixels, so the uniform scale may miss an edge by up to one */
+            Test_Check(fabsf((left + 1.0f) * 0.5f * w - bay.x0) <= 1.0f && fabsf((right + 1.0f) * 0.5f * w - bay.x1) <= 1.0f &&
+                           fabsf((1.0f - top) * 0.5f * h - bay.y0) <= 1.0f && fabsf((1.0f - bottom) * 0.5f * h - bay.y1) <= 1.0f,
+                       "the camera shows the whole cartridge panel in the bay and nothing narrower");
+        }
+    }
+}
+
 /** The character page: steel consoles, the unlocked portraits, a cursor and badges for each seat and glass on a free one. */
 static void check_characters(const UI_Assets *assets) {
     static const char *const cursors[UI_SELECT_PLAYERS] = UI_ART_CURSORS;
@@ -549,6 +583,7 @@ int main(void) {
     UI_ScreensPause();
     check_characters(assets);
     check_paired_bays();
+    check_bay_crop();
     check_loadouts(assets);
     check_arenas(assets);
     check_options(assets);

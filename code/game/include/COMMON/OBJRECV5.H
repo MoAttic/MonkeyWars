@@ -153,7 +153,7 @@ extern s32 g_pickupSavedMusicPlaybackEnabled;
 
 extern void Gobjinst_UpdateModelBounds(void *actorStorage, void *model);
 
-extern void Playerai_AddReactionReserve(void *actor, f32 amount, void *source);
+extern void Playerai_AddReactionReserve(struct SharedPlayer *actor, f32 amount, void *source);
 
 extern void Playerai_DrawCachedModelAndShadow(void *actorIn, s32 shadowMode);
 extern s32 Gobjinst_BuildAnimatedPose(void *actorStorage, s32 resourceRequestMode);

@@ -215,8 +215,9 @@ static void pass_checks(void) {
     Test_Check(R_HudBegin(0, &repeat_view) == MOTECH_OK &&
                    R_HudFill(20.0f, 20.0f, 30.0f, 30.0f, repeat_rgba) == MOTECH_OK && R_HudEnd() == MOTECH_OK,
                "second player 0 HUD segment in the same frame keeps the first alive");
-    Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count == 2,
-               "both player 0 HUD segments survive to frame end");
+    Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count == 1 &&
+                   packet.list.passes[0].mesh.batch_count == 1 && packet.list.passes[0].mesh.vertex_count == 8,
+               "both player 0 HUD segments survive to frame end, joined into one batch");
     R_FramePacketFree(&packet);
 
     /* Distinct textures drawn across separate HUD passes must keep their global registry handles. */
@@ -238,18 +239,19 @@ static void pass_checks(void) {
     Test_Check(R_HudBegin(0, &repeat_view) == MOTECH_OK &&
                    R_HudImage(t_blue, &q, white, R_BLEND_ALPHA) == MOTECH_OK && R_HudEnd() == MOTECH_OK,
                "second pass draws blue");
-    Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count == 2, "two textured passes survive");
-    if (packet.list.pass_count == 2) {
-        const R_Pass *p0 = &packet.list.passes[0];
-        const R_Pass *p1 = &packet.list.passes[1];
-        const uint32_t i0 = p0->mesh.materials[0].texture_index;
-        const uint32_t i1 = p1->mesh.materials[0].texture_index;
-        Test_Check(i0 == t_red && i0 < p0->mesh.texture_count && p0->mesh.textures[i0].rgba8[0] == 255 &&
-                       p0->mesh.textures[i0].rgba8[2] == 0,
-                   "first pass indexes the red texture globally");
-        Test_Check(i1 == t_blue && i1 < p1->mesh.texture_count && p1->mesh.textures[i1].rgba8[0] == 0 &&
-                       p1->mesh.textures[i1].rgba8[2] == 255,
-                   "second pass indexes the blue texture globally");
+    Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count == 1 &&
+                   packet.list.passes[0].mesh.batch_count == 2,
+               "two textures make two batches of one pass");
+    if (packet.list.pass_count == 1 && packet.list.passes[0].mesh.batch_count == 2) {
+        const R_Mesh *mesh = &packet.list.passes[0].mesh;
+        const uint32_t i0 = mesh->materials[0].texture_index;
+        const uint32_t i1 = mesh->materials[1].texture_index;
+        Test_Check(i0 == t_red && i0 < mesh->texture_count && mesh->textures[i0].rgba8[0] == 255 &&
+                       mesh->textures[i0].rgba8[2] == 0,
+                   "the first batch indexes the red texture globally");
+        Test_Check(i1 == t_blue && i1 < mesh->texture_count && mesh->textures[i1].rgba8[0] == 0 &&
+                       mesh->textures[i1].rgba8[2] == 255,
+                   "the second batch indexes the blue texture globally");
     }
     R_FramePacketFree(&packet);
 }

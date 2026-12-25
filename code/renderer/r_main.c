@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "r_draw.h"
 #include "r_public.h"
 #include <math.h>
 #include <stdatomic.h>
@@ -8,10 +9,44 @@
 
 static_assert(sizeof(R_Vertex) == 9 * sizeof(float), "vertex layout must be packed");
 
+/* The arrays of one joined pass. They are kept when the list is emptied, so a steady frame allocates nothing. */
+typedef struct {
+    R_Vertex *vertices;
+    float (*normals)[3];
+    uint32_t *indices;
+    R_Batch *batches;
+    R_Material *materials;
+    R_DrawState *states;
+    size_t vertex_capacity, normal_capacity, index_capacity, batch_capacity, material_capacity, state_capacity;
+} Joined;
+
+/* The one allocation behind list->passes: the joined arrays, then the passes. */
+typedef struct {
+    Joined *slots;
+    size_t made, capacity, used;
+    R_Pass passes[];
+} PassBlock;
+
+static PassBlock *block_of(const R_CommandList *list) {
+    return list->passes ? (PassBlock *)(void *)((unsigned char *)list->passes - offsetof(PassBlock, passes)) : NULL;
+}
+
 void R_Free(R_CommandList *list) {
     if (!list)
         return;
-    free(list->passes);
+    PassBlock *block = block_of(list);
+    for (size_t i = 0; block && i < block->made; ++i) {
+        Joined *slot = &block->slots[i];
+        free(slot->vertices);
+        free(slot->normals);
+        free(slot->indices);
+        free(slot->batches);
+        free(slot->materials);
+        free(slot->states);
+    }
+    if (block)
+        free(block->slots);
+    free(block);
     *list = (R_CommandList){0};
 }
 
@@ -306,11 +341,194 @@ bool R_ValidatePass(const R_Pass *pass) {
     return true;
 }
 
+static bool floats_equal(const float *a, const float *b, size_t count) {
+    for (size_t i = 0; i < count; ++i)
+        if (a[i] != b[i])
+            return false;
+    return true;
+}
+
+static bool viewport_equal(const R_Viewport *a, const R_Viewport *b) {
+    return a->enabled == b->enabled && (!a->enabled || (a->x == b->x && a->y == b->y && a->width == b->width &&
+                                                         a->height == b->height && a->min_depth == b->min_depth &&
+                                                         a->max_depth == b->max_depth));
+}
+
+static bool scissor_equal(const R_Scissor *a, const R_Scissor *b) {
+    return a->enabled == b->enabled &&
+           (!a->enabled || (a->x == b->x && a->y == b->y && a->width == b->width && a->height == b->height));
+}
+
+static bool fog_equal(const R_FogState *a, const R_FogState *b) {
+    return a->enabled == b->enabled &&
+           (!a->enabled || (a->mode == b->mode && a->mix == b->mix && a->near_plane == b->near_plane &&
+                            a->far_plane == b->far_plane && floats_equal(a->color, b->color, 4)));
+}
+
+static R_DrawState batch_state(const R_Pass *pass, const R_Batch *batch) {
+    return pass->draw_state_count > 0 ? pass->draw_states[batch->draw_state_index]
+                                      : R_DrawStateFromMaterial(&pass->mesh.materials[batch->material_index]);
+}
+
+/* True when every batch of the pass has this depth test, so a join never changes which passes the world seal follows. */
+static bool depth_uniform(const R_Pass *pass, bool depth_test) {
+    for (size_t i = 0; i < pass->mesh.batch_count; ++i)
+        if (batch_state(pass, &pass->mesh.batches[i]).depth_test != depth_test)
+            return false;
+    return true;
+}
+
+static bool is_joined(const PassBlock *block, const R_Pass *last) {
+    return block->used && last->has_mesh && last->mesh.vertices == block->slots[block->used - 1].vertices;
+}
+
+/* True when next draws exactly as it would at the end of last. lighting is not compared: a pass's light state is already
+ * in its vertex colours and no backend reads it. */
+static bool joins(const PassBlock *block, const R_Pass *last, const R_Pass *next) {
+    if (!last->has_mesh || !next->has_mesh || next->clear_flags != R_CLEAR_NONE || last->overlay != next->overlay ||
+        last->lit != next->lit || last->weapon_pass != next->weapon_pass ||
+        last->texture_filter != next->texture_filter || last->mesh.textures != next->mesh.textures ||
+        last->mesh.texture_count != next->mesh.texture_count ||
+        (uint64_t)last->mesh.vertex_count + next->mesh.vertex_count > UINT32_MAX ||
+        (uint64_t)last->mesh.index_count + next->mesh.index_count > UINT32_MAX ||
+        !floats_equal(last->projection.matrix, next->projection.matrix, 16) ||
+        !viewport_equal(&last->viewport, &next->viewport) || !scissor_equal(&last->scissor, &next->scissor) ||
+        !fog_equal(&last->fog, &next->fog))
+        return false;
+    if (next->lit && (last->lights != next->lights || !floats_equal(last->model, next->model, 16)))
+        return false;
+    const bool depth_test = batch_state(last, &last->mesh.batches[0]).depth_test;
+    /* A joined pass is uniform already, so only a pass still on its caller's arrays is walked. */
+    return (is_joined(block, last) || depth_uniform(last, depth_test)) && depth_uniform(next, depth_test);
+}
+
+static bool reserve(void **items, size_t *capacity, size_t need, size_t item_size) {
+    if (need <= *capacity)
+        return true;
+    size_t grown = *capacity ? *capacity : 64u;
+    while (grown < need) {
+        if (grown > SIZE_MAX / 2u)
+            return false;
+        grown *= 2u;
+    }
+    if (grown > SIZE_MAX / item_size)
+        return false;
+    void *bigger = realloc(*items, grown * item_size);
+    if (!bigger)
+        return false;
+    *items = bigger;
+    *capacity = grown;
+    return true;
+}
+
+static bool joined_reserve(Joined *slot, size_t vertices, size_t indices, size_t batches, bool lit) {
+    return reserve((void **)&slot->vertices, &slot->vertex_capacity, vertices, sizeof(*slot->vertices)) &&
+           (!lit || reserve((void **)&slot->normals, &slot->normal_capacity, vertices, sizeof(*slot->normals))) &&
+           reserve((void **)&slot->indices, &slot->index_capacity, indices, sizeof(*slot->indices)) &&
+           reserve((void **)&slot->batches, &slot->batch_capacity, batches, sizeof(*slot->batches)) &&
+           reserve((void **)&slot->materials, &slot->material_capacity, batches, sizeof(*slot->materials)) &&
+           reserve((void **)&slot->states, &slot->state_capacity, batches, sizeof(*slot->states));
+}
+
+/* Points a pass at its joined arrays. Each batch has its own material and draw state entry, at its own index. */
+static void joined_point(R_Pass *pass, const Joined *slot) {
+    pass->mesh.vertices = slot->vertices;
+    pass->mesh.normals = pass->lit ? (const float(*)[3])slot->normals : NULL;
+    pass->mesh.indices = slot->indices;
+    pass->mesh.batches = slot->batches;
+    pass->mesh.materials = slot->materials;
+    pass->mesh.material_count = pass->mesh.batch_count;
+    pass->draw_states = slot->states;
+    pass->draw_state_count = pass->mesh.batch_count;
+}
+
+/* Copies the mesh of from behind what into already holds in slot, which has room for it. */
+static void joined_append(Joined *slot, R_Pass *into, const R_Pass *from) {
+    const size_t base_vertex = into->mesh.vertex_count, base_index = into->mesh.index_count;
+    memcpy(slot->vertices + base_vertex, from->mesh.vertices, from->mesh.vertex_count * sizeof(*slot->vertices));
+    if (from->lit)
+        memcpy(slot->normals + base_vertex, from->mesh.normals, from->mesh.vertex_count * sizeof(*slot->normals));
+    for (size_t i = 0; i < from->mesh.index_count; ++i)
+        slot->indices[base_index + i] = from->mesh.indices[i] + (uint32_t)base_vertex;
+    size_t count = into->mesh.batch_count;
+    for (size_t i = 0; i < from->mesh.batch_count; ++i) {
+        const R_Batch *batch = &from->mesh.batches[i];
+        const R_Material *material = &from->mesh.materials[batch->material_index];
+        const R_DrawState state = batch_state(from, batch);
+        if (count && slot->materials[count - 1].texture_index == material->texture_index &&
+            R_DrawStateEqual(&slot->states[count - 1], &state)) {
+            slot->batches[count - 1].index_count += batch->index_count;
+            continue;
+        }
+        slot->materials[count] = *material;
+        slot->states[count] = state;
+        slot->batches[count] = (R_Batch){.first_index = (uint32_t)base_index + batch->first_index,
+                                         .index_count = batch->index_count,
+                                         .material_index = (uint32_t)count,
+                                         .draw_state_index = (uint32_t)count};
+        ++count;
+    }
+    into->mesh.vertex_count += from->mesh.vertex_count;
+    into->mesh.index_count += from->mesh.index_count;
+    into->mesh.batch_count = count;
+}
+
+/* Joins next into the last pass of the list. False when memory ran out, with the list drawing what it drew before. */
+static bool join_pass(R_CommandList *list, const R_Pass *next) {
+    PassBlock *block = block_of(list);
+    R_Pass *last = &list->passes[list->pass_count - 1];
+    const bool owned = is_joined(block, last);
+    if (!owned && block->used == block->made) {
+        const size_t had = block->capacity;
+        if (!reserve((void **)&block->slots, &block->capacity, block->made + 1, sizeof(*block->slots)))
+            return false;
+        memset(block->slots + had, 0, (block->capacity - had) * sizeof(*block->slots));
+        ++block->made;
+    }
+    Joined *slot = &block->slots[owned ? block->used - 1 : block->used];
+    const bool room = joined_reserve(slot, last->mesh.vertex_count + next->mesh.vertex_count,
+                                     last->mesh.index_count + next->mesh.index_count,
+                                     last->mesh.batch_count + next->mesh.batch_count, next->lit);
+    if (owned)
+        joined_point(last, slot); /* a grown array moved, whether or not all of them grew */
+    if (!room)
+        return false;
+    if (!owned) {
+        const R_Pass own = *last;
+        last->mesh.vertex_count = last->mesh.index_count = last->mesh.batch_count = 0;
+        joined_append(slot, last, &own);
+        ++block->used;
+    }
+    joined_append(slot, last, next);
+    joined_point(last, slot);
+    return true;
+}
+
+static bool append_pass(R_CommandList *list, const R_Pass *pass) {
+    PassBlock *block = block_of(list);
+    if (block && !list->pass_count)
+        block->used = 0; /* the list was emptied: its joined arrays are free again */
+    if (list->pass_count >= list->pass_capacity) {
+        const size_t capacity = list->pass_capacity ? list->pass_capacity * 2 : 4;
+        if (capacity <= list->pass_capacity || capacity > (SIZE_MAX - sizeof(PassBlock)) / sizeof(R_Pass))
+            return false;
+        PassBlock *grown = realloc(block, sizeof(PassBlock) + capacity * sizeof(R_Pass));
+        if (!grown)
+            return false;
+        if (!block)
+            *grown = (PassBlock){0};
+        list->passes = grown->passes;
+        list->pass_capacity = capacity;
+    }
+    list->passes[list->pass_count++] = *pass;
+    return true;
+}
+
 bool R_SubmitPass(R_CommandList *list, const R_Pass *pass) {
-    if (!list)
+    if (!list || !pass)
         return false;
     /* A pass with the texture table of the pass before it, in the same list, need not walk the table again. */
-    if (pass && pass->has_mesh && list->pass_count && list->passes[list->pass_count - 1].has_mesh) {
+    if (pass->has_mesh &&list->pass_count && list->passes[list->pass_count - 1].has_mesh) {
         known_textures = list->passes[list->pass_count - 1].mesh.textures;
         known_texture_count = list->passes[list->pass_count - 1].mesh.texture_count;
     }
@@ -319,18 +537,41 @@ bool R_SubmitPass(R_CommandList *list, const R_Pass *pass) {
     known_texture_count = 0;
     if (!valid)
         return false;
-    if (list->pass_count >= list->pass_capacity) {
-        const size_t capacity = list->pass_capacity ? list->pass_capacity * 2 : 4;
-        if (capacity <= list->pass_capacity || capacity > SIZE_MAX / sizeof(R_Pass))
-            return false;
-        R_Pass *grown = realloc(list->passes, capacity * sizeof(R_Pass));
-        if (!grown)
-            return false;
-        list->passes = grown;
-        list->pass_capacity = capacity;
+    if (list->pass_count && joins(block_of(list), &list->passes[list->pass_count - 1], pass))
+        return join_pass(list, pass);
+    return append_pass(list, pass);
+}
+
+R_ListMark R_ListMarkGet(const R_CommandList *list) {
+    R_ListMark mark = {.pass_count = list->pass_count};
+    if (!list->pass_count)
+        return mark;
+    const PassBlock *block = block_of(list);
+    mark.last = list->passes[list->pass_count - 1];
+    mark.joined = block->used;
+    mark.owned = is_joined(block, &mark.last);
+    if (mark.last.has_mesh)
+        mark.batch = mark.last.mesh.batches[mark.last.mesh.batch_count - 1];
+    return mark;
+}
+
+void R_ListRewind(R_CommandList *list, const R_ListMark *mark) {
+    list->pass_count = mark->pass_count;
+    if (!mark->pass_count)
+        return;
+    PassBlock *block = block_of(list);
+    R_Pass *last = &list->passes[mark->pass_count - 1];
+    block->used = mark->joined;
+    if (!mark->owned) {
+        *last = mark->last; /* back on its caller's arrays */
+        return;
     }
-    list->passes[list->pass_count++] = *pass;
-    return true;
+    Joined *slot = &block->slots[mark->joined - 1];
+    last->mesh.vertex_count = mark->last.mesh.vertex_count;
+    last->mesh.index_count = mark->last.mesh.index_count;
+    last->mesh.batch_count = mark->last.mesh.batch_count;
+    slot->batches[mark->last.mesh.batch_count - 1].index_count = mark->batch.index_count;
+    joined_point(last, slot);
 }
 
 static size_t mesh_texture_bytes(const R_Mesh *mesh) {

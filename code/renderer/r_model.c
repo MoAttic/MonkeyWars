@@ -8,7 +8,8 @@
  * placed, so a placement that mirrors the model turns it round. A draw shades the lit vertices with the colours the
  * caller computed (vertex_light) or with the ambient and directional term of its R_LightState.
  * A material keeps the image of every texture variation, and each draw names the one it shows.
- * Every draw becomes one R_Pass of the open frame. A draw whose owner is not zero reads the poses the game published for that owner (R_InterpGlobalRecord) and evaluates them at the alpha of R_ModelAlphaSet, so
+ * Every draw submits one R_Pass of the open frame with its vertices already placed in the world, so the draws of one view
+ * share one camera matrix and the command list joins them. A draw whose owner is not zero reads the poses the game published for that owner (R_InterpGlobalRecord) and evaluates them at the alpha of R_ModelAlphaSet, so
  * the picture is the same at any display rate and for any number of viewports. The frame's dynamic point lights and shadow
  * casters of r_lights.c travel with every lit pass. All storage a pass points at lives until the next R_FrameBegin.
  */
@@ -96,15 +97,14 @@ typedef struct FrameLights {
 
 /** Everything one draw needs to become a pass. */
 typedef struct DrawArgs {
-    const R_Vertex *vertices;
+    const R_Vertex *vertices; /* in the world, the space the lights are in */
     const float (*normals)[3];
     const uint32_t *indices;
     uint32_t vertex_count;
     uint32_t index_count;
     const R_Material *material;
     const R_DrawState *base;
-    const float *world;     /* model matrix, column major, the space the lights are in */
-    bool sky;               /* the view keeps its rotation and loses its translation, and nothing writes depth */
+    bool sky;              /* the view keeps its rotation and loses its translation, and nothing writes depth */
     const R_ModelState *state;
 } DrawArgs;
 
@@ -971,13 +971,12 @@ static int submit(const DrawArgs *args) {
     }
     mix_set(s, args->material->texture_index != R_TEXTURE_NONE, ds);
 
-    float modelview[16], model_view[16], clip[16], fix[16], folded[16];
+    float modelview[16], clip[16], fix[16], folded[16];
     memcpy(modelview, view->modelview, sizeof modelview);
     if (args->sky) {
         modelview[12] = modelview[13] = modelview[14] = 0.0f;
     }
-    R_MatrixMultiply(model_view, modelview, args->world);
-    R_MatrixMultiply(clip, view->projection, model_view);
+    R_MatrixMultiply(clip, view->projection, modelview);
     /* GL clip depth runs from -w to w. The GPU backend's runs from 0 to w. */
     R_MatrixIdentity(fix);
     fix[10] = 0.5f;
@@ -1011,7 +1010,6 @@ static int submit(const DrawArgs *args) {
         if (frame_lights.set.light_count > 0) {
             pass.lit = true;
             pass.weapon_pass = weapon_pass;
-            memcpy(pass.model, args->world, sizeof pass.model);
             pass.lights = &frame_lights.set;
             pass.mesh.normals = args->normals;
         }
@@ -1091,39 +1089,97 @@ static bool vertex_light_ok(const Model *model, const R_ModelState *state) {
 }
 
 /**
- * Draws one part of a registered model with the bone matrix of the part. The caller holds the lock.
+ * Moves a position by an affine matrix.
+ *
+ * @param m Matrix, column major.
+ * @param from Position to move.
+ * @param to Receives the moved position. It may be from.
+ */
+static void place(const float m[16], const float from[3], float to[3]) {
+    const float x = from[0], y = from[1], z = from[2];
+    to[0] = m[0] * x + m[4] * y + m[8] * z + m[12];
+    to[1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+    to[2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+}
+
+/**
+ * Turns a normal by the upper three rows and columns of a matrix and makes it unit length. A normal the matrix flattens
+ * faces +z.
+ *
+ * @param m Matrix, column major.
+ * @param n Normal to turn.
+ * @param out Receives the turned normal.
+ */
+static void turn(const float m[16], const float n[3], float out[3]) {
+    const float r[3] = {m[0] * n[0] + m[4] * n[1] + m[8] * n[2], m[1] * n[0] + m[5] * n[1] + m[9] * n[2],
+                        m[2] * n[0] + m[6] * n[1] + m[10] * n[2]};
+    const float len = sqrtf(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+    for (int axis = 0; axis < 3; ++axis)
+        out[axis] = isfinite(len) && len > 1e-12f ? r[axis] / len : (axis == 2 ? 1.0f : 0.0f);
+}
+
+/** The matrices that place the vertices of a part. */
+typedef struct Placement {
+    const uint16_t *bones;       /* the matrix of each vertex, or nullptr when the first matrix places them all */
+    const float (*matrices)[16];
+    const uint8_t *mirrored;     /* for each matrix, 1 when it turns the face normals round */
+} Placement;
+
+/**
+ * Places the vertices of one part in the world, shades them and draws them. The caller holds the lock.
  *
  * @param model Live model.
  * @param part Index of the part.
- * @param world Matrix the part is drawn with, column major.
+ * @param at The placement, which covers every bone it names.
  * @param state Draw state.
- * @return MOTECH_OK or the failure of submit.
+ * @return MOTECH_OK, MOTECH_ERR_NOMEM or the failure of submit.
  */
-static int draw_part(const Model *model, uint32_t part, const float world[16], const R_ModelState *state) {
+static int draw_placed(const Model *model, uint32_t part, const Placement *at, const R_ModelState *state) {
     const ModelPart *p = &model->parts[part];
-    const R_Vertex *vertices = p->vertices;
-    if (state->lights.enabled || state->vertex_light) {
-        R_Vertex *shaded = arena_alloc((size_t)p->vertex_count * sizeof *shaded);
-        if (!shaded)
-            return fail(MOTECH_ERR_NOMEM, "no memory for the lit vertices");
-        memcpy(shaded, p->vertices, (size_t)p->vertex_count * sizeof *shaded);
-        for (uint32_t v = 0; v < p->vertex_count; ++v)
-            vertex_shade(p, v, world, state, shaded[v].color);
-        vertices = shaded;
+    lights_fill();
+    const bool lit = frame_lights.set.light_count > 0;
+    R_Vertex *placed = arena_alloc((size_t)p->vertex_count * sizeof *placed);
+    float (*normals)[3] = lit ? arena_alloc((size_t)p->vertex_count * sizeof *normals) : nullptr;
+    if (!placed || (lit && !normals))
+        return fail(MOTECH_ERR_NOMEM, "no memory for the placed vertices");
+    for (uint32_t v = 0; v < p->vertex_count; ++v) {
+        const uint32_t b = at->bones ? at->bones[v] : 0u;
+        const float *m = at->matrices[b];
+        placed[v] = p->vertices[v];
+        place(m, p->vertices[v].position, placed[v].position);
+        if (lit)
+            turn(m, p->mirrored && at->mirrored[b] ? p->mirrored[v] : p->normals[v], normals[v]);
+        vertex_shade(p, v, m, state, placed[v].color);
     }
     R_Material material = model->materials[p->material];
     material.texture_index = variation_texture(&model->variations[p->material], state);
-    const DrawArgs args = {.vertices = vertices,
-                           .normals = (const float(*)[3])(p->mirrored && mirrors(world) ? p->mirrored : p->normals),
+    const DrawArgs args = {.vertices = placed,
+                           .normals = (const float(*)[3])normals,
                            .indices = p->indices,
                            .vertex_count = p->vertex_count,
                            .index_count = p->index_count,
                            .material = &material,
                            .base = &model->states[p->material],
-                           .world = world,
                            .sky = false,
                            .state = state};
     return submit(&args);
+}
+
+/**
+ * Draws one part of a registered model with one matrix. The caller holds the lock.
+ *
+ * @param model Live model.
+ * @param part Index of the part.
+ * @param world Matrix the part is drawn with, column major.
+ * @param state Draw state.
+ * @return MOTECH_OK or the failure of draw_placed.
+ */
+static int draw_part(const Model *model, uint32_t part, const float world[16], const R_ModelState *state) {
+    float matrix[1][16];
+    memcpy(matrix[0], world, sizeof matrix[0]);
+    const uint8_t mirrored = mirrors(world) ? 1u : 0u;
+    const Placement at = {.bones = nullptr, .matrices = (const float(*)[16])matrix, .mirrored = &mirrored};
+    return draw_placed(model, part, &at, state);
 }
 
 /**
@@ -1144,66 +1200,26 @@ static int draw_part_skinned(const Model *model, uint32_t part, const float (*bo
     const ModelPart *p = &model->parts[part];
     float (*world_bones)[16] = arena_alloc((size_t)bone_count * sizeof *world_bones);
     uint8_t *ready = arena_alloc((size_t)bone_count);
-    R_Vertex *tx = arena_alloc((size_t)p->vertex_count * sizeof *tx);
-    float (*tn)[3] = p->normals ? arena_alloc((size_t)p->vertex_count * sizeof *tn) : nullptr;
-    if (!world_bones || !ready || !tx || (p->normals && !tn))
-        return fail(MOTECH_ERR_NOMEM, "no memory for skinned vertices");
+    uint8_t *mirrored = arena_alloc((size_t)bone_count);
+    if (!world_bones || !ready || !mirrored)
+        return fail(MOTECH_ERR_NOMEM, "no memory for the bone matrices");
     memset(ready, 0, (size_t)bone_count);
     for (uint32_t v = 0; v < p->vertex_count; ++v) {
         const uint32_t b = p->bones[v];
         if (b >= bone_count)
             return fail(MOTECH_ERR_INVALID, "the bones do not cover a vertex bone of the part");
-        if (!ready[b]) {
-            if (!all_finite(bones[b], 16))
-                return fail(MOTECH_ERR_INVALID, "a bone matrix is not finite");
-            const int status = pose_for(state->owner, R_INTERP_ACTOR_BONE, b, bones[b], world_bones[b]);
-            if (status != MOTECH_OK)
-                return status;
-            ready[b] = p->mirrored && mirrors(world_bones[b]) ? 2 : 1; /* 2 for a bone that turns the face normals */
-        }
-        const float *m = world_bones[b];
-        const R_Vertex *src = &p->vertices[v];
-        R_Vertex *dst = &tx[v];
-        const float x = src->position[0], y = src->position[1], z = src->position[2];
-        dst->position[0] = m[0] * x + m[4] * y + m[8] * z + m[12];
-        dst->position[1] = m[1] * x + m[5] * y + m[9] * z + m[13];
-        dst->position[2] = m[2] * x + m[6] * y + m[10] * z + m[14];
-        memcpy(dst->color, src->color, sizeof dst->color);
-        memcpy(dst->uv, src->uv, sizeof dst->uv);
-        if (tn) {
-            const float *n = ready[b] == 2 && p->mirrored ? p->mirrored[v] : p->normals[v];
-            const float nx = n[0], ny = n[1], nz = n[2];
-            const float rx = m[0] * nx + m[4] * ny + m[8] * nz;
-            const float ry = m[1] * nx + m[5] * ny + m[9] * nz;
-            const float rz = m[2] * nx + m[6] * ny + m[10] * nz;
-            const float len = sqrtf(rx * rx + ry * ry + rz * rz);
-            if (isfinite(len) && len > 1e-12f) {
-                tn[v][0] = rx / len;
-                tn[v][1] = ry / len;
-                tn[v][2] = rz / len;
-            } else {
-                tn[v][0] = 0.0f;
-                tn[v][1] = 0.0f;
-                tn[v][2] = 1.0f;
-            }
-        }
-        vertex_shade(p, v, m, state, dst->color);
+        if (ready[b])
+            continue;
+        if (!all_finite(bones[b], 16))
+            return fail(MOTECH_ERR_INVALID, "a bone matrix is not finite");
+        const int status = pose_for(state->owner, R_INTERP_ACTOR_BONE, b, bones[b], world_bones[b]);
+        if (status != MOTECH_OK)
+            return status;
+        mirrored[b] = mirrors(world_bones[b]) ? 1u : 0u;
+        ready[b] = 1u;
     }
-    float identity[16];
-    R_MatrixIdentity(identity);
-    R_Material material = model->materials[p->material];
-    material.texture_index = variation_texture(&model->variations[p->material], state);
-    const DrawArgs args = {.vertices = tx,
-                           .normals = (const float(*)[3])tn,
-                           .indices = p->indices,
-                           .vertex_count = p->vertex_count,
-                           .index_count = p->index_count,
-                           .material = &material,
-                           .base = &model->states[p->material],
-                           .world = identity,
-                           .sky = false,
-                           .state = state};
-    return submit(&args);
+    const Placement at = {.bones = p->bones, .matrices = (const float(*)[16])world_bones, .mirrored = mirrored};
+    return draw_placed(model, part, &at, state);
 }
 
 int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], uint32_t bone_count,
@@ -1351,9 +1367,11 @@ int R_RibbonDraw(const R_Vertex *vertices, uint32_t count, R_MaterialHandle mate
     if (status == MOTECH_OK && !strip_copy(vertices, count, false, &copy, &indices, &index_count))
         status = fail(MOTECH_ERR_NOMEM, "no memory for the ribbon");
     if (status == MOTECH_OK) {
+        for (uint32_t i = 0; i < count; ++i)
+            place(pose, copy[i].position, copy[i].position);
         const DrawArgs args = {.vertices = copy, .normals = nullptr, .indices = indices, .vertex_count = count,
-                               .index_count = index_count, .material = &surface, .base = &spec.state, .world = pose,
-                               .sky = false, .state = state};
+                               .index_count = index_count, .material = &surface, .base = &spec.state, .sky = false,
+                               .state = state};
         status = submit(&args);
     }
     pthread_mutex_unlock(&lock);
@@ -1385,15 +1403,13 @@ int R_SkyDraw(const R_Vertex *fan, uint32_t count, R_TextureHandle texture, cons
     R_Vertex *copy = nullptr;
     uint32_t *indices = nullptr;
     uint32_t index_count = 0;
-    float identity[16];
-    R_MatrixIdentity(identity);
     int status = MOTECH_OK;
     if (!strip_copy(fan, count, true, &copy, &indices, &index_count))
         status = fail(MOTECH_ERR_NOMEM, "no memory for the sky");
     if (status == MOTECH_OK) {
         const DrawArgs args = {.vertices = copy, .normals = nullptr, .indices = indices, .vertex_count = count,
-                               .index_count = index_count, .material = &surface, .base = &base, .world = identity,
-                               .sky = true, .state = state};
+                               .index_count = index_count, .material = &surface, .base = &base, .sky = true,
+                               .state = state};
         status = submit(&args);
     }
     pthread_mutex_unlock(&lock);

@@ -33,14 +33,26 @@ static Index material_index;
 static uint64_t registry_generation; /* moves whenever a texture is added or the registry is cleared */
 static uint64_t registry_epoch;      /* moves only when the registry is cleared, so a table that grows keeps its epoch */
 
-static uint64_t fnv_bytes(uint64_t hash, const void *data, size_t size) {
-    const unsigned char *bytes = data;
-    for (size_t i = 0; i < size; ++i)
-        hash = (hash ^ bytes[i]) * 1099511628211ull;
-    return hash;
+/* One FNV style step over a whole word. The fold brings the high bits down, because the index uses the low ones. */
+static uint64_t hash_word(uint64_t hash, uint64_t word) {
+    hash = (hash ^ word) * 1099511628211ull;
+    return hash ^ (hash >> 32);
 }
 
-static uint64_t fnv_u32(uint64_t hash, uint32_t value) { return fnv_bytes(hash, &value, sizeof(value)); }
+/* Texel data is hashed eight bytes a step: a model registration hashes every one of its images. Equality is confirmed
+ * byte for byte, so the hash only has to spread. */
+static uint64_t hash_bytes(uint64_t hash, const uint8_t *bytes, size_t size) {
+    for (; size >= sizeof(uint64_t); bytes += sizeof(uint64_t), size -= sizeof(uint64_t)) {
+        uint64_t word;
+        memcpy(&word, bytes, sizeof(word));
+        hash = hash_word(hash, word);
+    }
+    uint64_t tail = 0;
+    memcpy(&tail, bytes, size);
+    return size ? hash_word(hash, tail) : hash;
+}
+
+static uint64_t fnv_u32(uint64_t hash, uint32_t value) { return hash_word(hash, value); }
 
 static uint64_t fnv_float(uint64_t hash, float value) {
     uint32_t bits;
@@ -107,7 +119,7 @@ R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t
     uint64_t hash = 1469598103934665603ull;
     hash = fnv_u32(hash, width);
     hash = fnv_u32(hash, height);
-    hash = fnv_bytes(hash, rgba8, bytes);
+    hash = hash_bytes(hash, rgba8, bytes);
     const TextureKey key = {width, height, rgba8};
     pthread_mutex_lock(&lock);
     R_TextureHandle handle = R_TEXTURE_NONE;
@@ -196,28 +208,22 @@ static uint64_t material_hash(const R_MaterialSpec *def) {
     return hash;
 }
 
-static bool material_equal(const R_MaterialSpec *a, const R_MaterialSpec *b) {
-    if (a->state.tile_shift_s != b->state.tile_shift_s || a->state.tile_shift_t != b->state.tile_shift_t ||
-        a->state.two_cycle != b->state.two_cycle || a->state.tint_amount != b->state.tint_amount ||
-        memcmp(a->state.tint_color, b->state.tint_color, sizeof(a->state.tint_color)) ||
-        memcmp(a->state.prim_color, b->state.prim_color, sizeof(a->state.prim_color)) ||
-        memcmp(a->state.env_color, b->state.env_color, sizeof(a->state.env_color)) ||
-        memcmp(a->state.combine, b->state.combine, sizeof(a->state.combine)))
-        return false;
-    return a->texture == b->texture && a->state.depth_test == b->state.depth_test &&
-           a->state.depth_write == b->state.depth_write && a->state.cull_mode == b->state.cull_mode &&
-           a->state.blend_mode == b->state.blend_mode &&
-           a->state.alpha_compare == b->state.alpha_compare &&
-           a->state.alpha_cutoff == b->state.alpha_cutoff &&
-           a->state.combiner_mode == b->state.combiner_mode &&
-           a->state.glyph_shadow_strength == b->state.glyph_shadow_strength &&
-           a->state.sampler.wrap_u == b->state.sampler.wrap_u &&
-           a->state.sampler.wrap_v == b->state.sampler.wrap_v &&
-           a->state.sampler.filter == b->state.sampler.filter;
+bool R_DrawStateEqual(const R_DrawState *a, const R_DrawState *b) {
+    return a->depth_test == b->depth_test && a->depth_write == b->depth_write && a->cull_mode == b->cull_mode &&
+           a->blend_mode == b->blend_mode && a->alpha_compare == b->alpha_compare &&
+           a->alpha_cutoff == b->alpha_cutoff && a->combiner_mode == b->combiner_mode &&
+           a->glyph_shadow_strength == b->glyph_shadow_strength && a->sampler.wrap_u == b->sampler.wrap_u &&
+           a->sampler.wrap_v == b->sampler.wrap_v && a->sampler.filter == b->sampler.filter &&
+           a->tile_shift_s == b->tile_shift_s && a->tile_shift_t == b->tile_shift_t && a->two_cycle == b->two_cycle &&
+           a->tint_amount == b->tint_amount && !memcmp(a->tint_color, b->tint_color, sizeof(a->tint_color)) &&
+           !memcmp(a->prim_color, b->prim_color, sizeof(a->prim_color)) &&
+           !memcmp(a->env_color, b->env_color, sizeof(a->env_color)) &&
+           !memcmp(a->combine, b->combine, sizeof(a->combine));
 }
 
 static bool material_match(uint32_t entry, const void *key) {
-    return material_equal(&materials[entry]->def, key);
+    const R_MaterialSpec *def = key;
+    return materials[entry]->def.texture == def->texture && R_DrawStateEqual(&materials[entry]->def.state, &def->state);
 }
 
 R_MaterialHandle R_RegisterMaterial(const R_MaterialSpec *def) {
@@ -536,8 +542,8 @@ R_Draw *R_DrawFromQuadsInto(void *memory, const R_DrawQuad *quads, size_t count,
     return result;
 }
 
-/* Native draws as renderer passes. Each draw becomes one pass, so each keeps its own matrices, viewport, scissor and
- * fog. The texture table is the registry in handle order, so a material's texture handle is its table index and the
+/* Native draws as renderer passes. Each draw is submitted as one pass with its own matrices, viewport, scissor and fog,
+ * and R_SubmitPass joins the neighbours that share them. The texture table is the registry in handle order, so a material's texture handle is its table index and the
  * table only changes when a texture is added. */
 
 /* A new frame hands its normal blocks back for reuse. They are kept, so a steady frame allocates none. */
@@ -769,7 +775,7 @@ bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *dra
         return false;
     float fix[16];
     clip_fix(fix);
-    size_t first_new = list->pass_count;
+    const R_ListMark mark = R_ListMarkGet(list);
     bool clear_depth_next = false;
     for (size_t i = 0; i < count; ++i) {
         const R_Draw *draw = draws[i];
@@ -974,7 +980,7 @@ bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *dra
     }
     return true;
 fail:
-    list->pass_count = first_new;
+    R_ListRewind(list, &mark);
     return false;
 }
 

@@ -1,0 +1,190 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* R_SubmitPass joins neighbouring passes that draw alike: what joins, what keeps passes apart, the rewind of a list's
+ * end, the reuse of the joined arrays and a large frame. */
+#include "renderer/r_draw.h"
+#include "test_check.h"
+#include <string.h>
+#include <time.h>
+
+enum { MANY = 4000, QUADS = 347 };
+
+static const R_Vertex triangle[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}},
+                                     {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}},
+                                     {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
+static const uint32_t corners[3] = {0, 1, 2};
+static const uint8_t texel[4] = {9, 9, 9, 255};
+static const R_Texture table[2] = {{1, 1, texel}, {1, 1, texel}};
+static const R_Texture other_table[2] = {{1, 1, texel}, {1, 1, texel}};
+static const R_Material flat = {.texture_index = 0};
+static const R_Material second = {.texture_index = 1};
+static const R_Batch whole = {.index_count = 3};
+
+static R_Pass pass_with(const R_Material *material) {
+    R_Pass pass;
+    R_PassInit(&pass);
+    pass.has_mesh = true;
+    pass.mesh = (R_Mesh){.vertices = triangle, .vertex_count = 3, .indices = corners, .index_count = 3,
+                         .textures = table, .texture_count = 2, .materials = material, .material_count = 1,
+                         .batches = &whole, .batch_count = 1};
+    return pass;
+}
+
+static void test_join_and_order(void) {
+    R_CommandList list = {0};
+    const R_Pass a = pass_with(&flat), b = pass_with(&second);
+    Test_Check(R_SubmitPass(&list, &a) && list.passes[0].mesh.vertices == triangle, "a lone pass keeps its arrays");
+    Test_Check(R_SubmitPass(&list, &a) && R_SubmitPass(&list, &b) && R_SubmitPass(&list, &a) && R_Validate(&list),
+               "four alike passes are submitted");
+    const R_Mesh *mesh = &list.passes[0].mesh;
+    Test_Check(list.pass_count == 1 && mesh->vertex_count == 12 && mesh->index_count == 12, "they are one pass");
+    Test_Check(mesh->batch_count == 3 && mesh->batches[0].index_count == 6 && mesh->batches[1].first_index == 6 &&
+                   mesh->batches[2].first_index == 9,
+               "a texture change starts a batch and the order of the triangles is kept");
+    Test_Check(mesh->materials[mesh->batches[1].material_index].texture_index == 1 &&
+                   mesh->materials[mesh->batches[2].material_index].texture_index == 0,
+               "each batch keeps its texture");
+    Test_Check(mesh->indices[3] == 3 && mesh->indices[11] == 11, "indices follow their vertices");
+    Test_Check(corners[0] == 0 && whole.index_count == 3, "the caller's arrays are not written");
+    R_Free(&list);
+}
+
+/* Each change keeps the second pass apart from the first. */
+static void test_boundaries(void) {
+    static R_DrawState untested;
+    untested = R_DrawStateFromMaterial(&flat);
+    untested.depth_test = false;
+    static const float normals[3][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
+    static const R_LightSet lights = {0};
+    enum { CLEAR, VIEWPORT, SCISSOR, PROJECTION, FOG, OVERLAY, LIT, FILTER, DEPTH, TABLE, NO_MESH, CHANGES };
+    for (int change = 0; change < CHANGES; ++change) {
+        R_CommandList list = {0};
+        const R_Pass first = pass_with(&flat);
+        R_Pass next = pass_with(&flat);
+        switch (change) {
+        case CLEAR: next.clear_flags = R_CLEAR_DEPTH; break;
+        case VIEWPORT: next.viewport = (R_Viewport){0, 0, 8, 8, 0.0f, 1.0f, true}; break;
+        case SCISSOR: next.scissor = (R_Scissor){0, 0, 8, 8, true}; break;
+        case PROJECTION: next.projection.matrix[12] = 1.0f; break;
+        case FOG: next.fog = (R_FogState){.enabled = true, .far_plane = 1.0f}; break;
+        case OVERLAY: next.overlay = true; break;
+        case LIT:
+            next.lit = true;
+            next.lights = &lights;
+            next.mesh.normals = normals;
+            break;
+        case FILTER: next.texture_filter = R_TEXFILTER_POINT; break;
+        case DEPTH:
+            next.draw_states = &untested;
+            next.draw_state_count = 1;
+            break;
+        case TABLE: next.mesh.textures = other_table; break;
+        default: next.has_mesh = false; break;
+        }
+        Test_Check(R_SubmitPass(&list, &first) && R_SubmitPass(&list, &next) && list.pass_count == 2,
+                   "a changed pass state keeps two passes");
+        R_Free(&list);
+    }
+}
+
+static void test_lit_join(void) {
+    static const float up[3][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
+    static const float side[3][3] = {{1, 0, 0}, {1, 0, 0}, {1, 0, 0}};
+    static const R_LightSet lights = {0};
+    R_CommandList list = {0};
+    R_Pass a = pass_with(&flat);
+    a.lit = true;
+    a.lights = &lights;
+    a.mesh.normals = up;
+    R_Pass b = a;
+    b.mesh.normals = side;
+    Test_Check(R_SubmitPass(&list, &a) && R_SubmitPass(&list, &b) && list.pass_count == 1 && R_Validate(&list),
+               "lit passes of one light set join");
+    Test_Check(list.passes[0].mesh.normals[0][2] == 1.0f && list.passes[0].mesh.normals[3][0] == 1.0f,
+               "each vertex keeps its normal");
+    b.weapon_pass = true;
+    Test_Check(R_SubmitPass(&list, &b) && list.pass_count == 2, "the weapon pass stays apart");
+    R_Free(&list);
+}
+
+static void test_rewind(void) {
+    R_CommandList list = {0};
+    const R_Pass a = pass_with(&flat);
+    R_Pass apart = pass_with(&flat);
+    apart.projection.matrix[12] = 1.0f;
+    Test_Check(R_SubmitPass(&list, &a), "a pass");
+    R_ListMark mark = R_ListMarkGet(&list);
+    Test_Check(R_SubmitPass(&list, &a) && R_SubmitPass(&list, &apart), "a join and a new pass");
+    R_ListRewind(&list, &mark);
+    Test_Check(list.pass_count == 1 && list.passes[0].mesh.vertices == triangle && list.passes[0].mesh.index_count == 3,
+               "a rewind puts a lone pass back on its own arrays");
+    Test_Check(R_SubmitPass(&list, &a), "a join");
+    mark = R_ListMarkGet(&list);
+    Test_Check(R_SubmitPass(&list, &a) && R_SubmitPass(&list, &apart), "more on a joined pass");
+    R_ListRewind(&list, &mark);
+    Test_Check(list.pass_count == 1 && list.passes[0].mesh.index_count == 6 && list.passes[0].mesh.batch_count == 1 &&
+                   list.passes[0].mesh.batches[0].index_count == 6 && R_Validate(&list),
+               "a rewind shortens a joined pass to what it held");
+    R_Free(&list);
+}
+
+static void test_large_frames(void) {
+    R_CommandList list = {0};
+    const R_Pass a = pass_with(&flat), b = pass_with(&second);
+    const float clear[4] = {0, 0, 0, 1};
+    const R_Vertex *kept = NULL;
+    struct timespec start, end;
+    (void)timespec_get(&start, TIME_UTC);
+    for (int frame = 0; frame < 3; ++frame) {
+        R_BeginKeep(&list, clear);
+        bool all = true;
+        for (int i = 0; i < MANY; ++i)
+            all = all && R_SubmitPass(&list, (i / 1000) % 2 ? &b : &a);
+        Test_Check(all && list.pass_count == 1 && list.passes[0].mesh.batch_count == 4 &&
+                       list.passes[0].mesh.index_count == (size_t)MANY * 3,
+                   "thousands of draws are one pass with a batch for each run of one texture");
+        Test_Check(R_Validate(&list), "the joined list is valid");
+        if (frame == 1)
+            kept = list.passes[0].mesh.vertices;
+        if (frame == 2)
+            Test_Check(list.passes[0].mesh.vertices == kept, "a steady frame reuses the joined arrays");
+    }
+    (void)timespec_get(&end, TIME_UTC);
+    const double seconds = (double)(end.tv_sec - start.tv_sec) + (double)(end.tv_nsec - start.tv_nsec) * 1e-9;
+    Test_Check(seconds < 0.1, "three large frames take under 100 ms");
+    R_Free(&list);
+}
+
+/* The 2D path: one native draw a glyph comes out as one pass and one batch. */
+static void test_built_draws(void) {
+    R_RegistryClear();
+    R_MaterialSpec def = R_MaterialDefault(R_RegisterTexture(1, 1, texel));
+    def.state.depth_test = def.state.depth_write = false;
+    const R_MaterialHandle material = R_RegisterMaterial(&def);
+    const R_DrawQuad quad = {.width = 8, .height = 8, .src_width = 1, .src_height = 1, .color = {1, 1, 1, 1}};
+    R_Draw *draw = R_DrawFromQuads(&quad, 1, material, 320.0f, 240.0f, NULL);
+    const R_Draw *draws[QUADS];
+    for (int i = 0; i < QUADS; ++i)
+        draws[i] = draw;
+    R_CommandList list = {0};
+    R_Build build = {0};
+    const float clear[4] = {0, 0, 0, 1};
+    Test_Check(draw && R_BuildPasses(&list, &build, draws, QUADS, 640, 480, clear, R_TEXFILTER_HARDWARE),
+               "the draws build");
+    Test_Check(list.pass_count == 1 && list.passes[0].clear_flags == R_CLEAR_ALL && list.passes[0].mesh.batch_count == 1 &&
+                   list.passes[0].mesh.index_count == (size_t)QUADS * 6 && R_Validate(&list),
+               "347 alike draws are one pass and one batch");
+    R_Free(&list);
+    R_BuildRelease(&build);
+    R_DrawFree(draw);
+    R_RegistryClear();
+}
+
+int main(void) {
+    test_join_and_order();
+    test_boundaries();
+    test_lit_join();
+    test_rewind();
+    test_large_frames();
+    test_built_draws();
+    return 0;
+}

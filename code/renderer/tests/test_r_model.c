@@ -352,23 +352,25 @@ static void test_draw_and_refusals(void) {
     Test_Check(R_ModelDraw(model, 1, bones, 2, &s) == MOTECH_OK, "part 1 draws");
     R_FramePacket packet = {0};
     frame_close(&packet);
-    Test_Check(packet.list.pass_count == 2, "two draws are two passes");
-    const R_Pass *p0 = &packet.list.passes[0], *p1 = &packet.list.passes[1];
-    Test_Check(p0->has_mesh && p0->mesh.index_count == 3 && p0->mesh.vertex_count == 3, "part 0 is a compact mesh");
-    Test_Check(near(p0->projection.matrix[12], 5.0f) && near(p0->projection.matrix[13], 0.0f),
+    Test_Check(packet.list.pass_count == 1, "two parts of one view are one pass");
+    const R_Pass *p = &packet.list.passes[0];
+    Test_Check(p->has_mesh && p->mesh.batch_count == 2 && p->mesh.index_count == 6 && p->mesh.vertex_count == 6,
+               "each part is a compact mesh with its own batch");
+    Test_Check(near(p->mesh.vertices[0].position[0], 5.0f) && near(p->mesh.vertices[0].position[1], 0.0f),
                "bone 0 places part 0");
-    Test_Check(near(p0->projection.matrix[10], 0.5f) && near(p0->projection.matrix[14], 0.5f),
-               "depth maps from GL clip to GPU clip");
-    Test_Check(near(p1->projection.matrix[13], 7.0f) && near(p1->projection.matrix[12], 0.0f),
+    Test_Check(near(p->projection.matrix[10], 0.5f) && near(p->projection.matrix[14], 0.5f) &&
+                   near(p->projection.matrix[12], 0.0f),
+               "the pass holds the camera alone, with depth mapped from GL clip to GPU clip");
+    Test_Check(near(p->mesh.vertices[3].position[0], 1.0f) && near(p->mesh.vertices[3].position[1], 7.0f),
                "bone 1 places part 1");
-    Test_Check(p0->mesh.materials[0].texture_index == R_TEXTURE_NONE && p1->mesh.materials[0].texture_index != R_TEXTURE_NONE &&
-                   p1->mesh.texture_count > p1->mesh.materials[0].texture_index,
+    Test_Check(p->mesh.materials[0].texture_index == R_TEXTURE_NONE && p->mesh.materials[1].texture_index != R_TEXTURE_NONE &&
+                   p->mesh.texture_count > p->mesh.materials[1].texture_index,
                "the flat and the textured material keep their images");
-    Test_Check(p0->draw_states[0].depth_test && p0->draw_states[0].depth_write, "the depth buffer follows the state");
-    Test_Check(p0->draw_states[0].cull_mode == R_CULL_NONE && p1->draw_states[0].cull_mode == R_CULL_BACK,
+    Test_Check(p->draw_states[0].depth_test && p->draw_states[0].depth_write, "the depth buffer follows the state");
+    Test_Check(p->draw_states[0].cull_mode == R_CULL_NONE && p->draw_states[1].cull_mode == R_CULL_BACK,
                "material cull modes match R_CullMode");
-    Test_Check(!p0->lit, "with no dynamic light a pass is not lit");
-    Test_Check(p0->viewport.enabled && near(p0->viewport.width, (float)TARGET), "the viewport is the state's");
+    Test_Check(!p->lit, "with no dynamic light a pass is not lit");
+    Test_Check(p->viewport.enabled && near(p->viewport.width, (float)TARGET), "the viewport is the state's");
     R_FramePacketFree(&packet);
 
     /* A static draw puts every part under one world matrix. */
@@ -380,10 +382,12 @@ static void test_draw_and_refusals(void) {
     s.prim[3] = 128;
     Test_Check(R_ModelDrawStatic(model, world, &s) == MOTECH_OK, "a static draw with a blend and a tint");
     frame_close(&packet);
-    Test_Check(packet.list.pass_count == 4, "two parts twice are four passes");
-    Test_Check(near(packet.list.passes[1].projection.matrix[12], 2.0f) && near(packet.list.passes[1].projection.matrix[13], 3.0f),
+    Test_Check(packet.list.pass_count == 1 && packet.list.passes[0].mesh.batch_count == 4,
+               "two parts twice are one pass of four batches");
+    Test_Check(near(packet.list.passes[0].mesh.vertices[3].position[0], 3.0f) &&
+                   near(packet.list.passes[0].mesh.vertices[3].position[1], 3.0f),
                "every part takes the world matrix");
-    const R_DrawState *tinted = &packet.list.passes[2].draw_states[0];
+    const R_DrawState *tinted = &packet.list.passes[0].draw_states[2];
     Test_Check(tinted->blend_mode == R_BLEND_ADDITIVE && !tinted->depth_write && tinted->combiner_mode == R_COMBINER_GUEST &&
                    tinted->two_cycle && near(tinted->prim_color[3], 128.0f / 255.0f),
                "a blend and a primitive colour reach the draw state");
@@ -567,7 +571,9 @@ static void test_vertex_lighting(void) {
     Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a draw with no light state");
     R_FramePacket packet = {0};
     frame_close(&packet);
-    Test_Check(packet.list.pass_count == 3, "three draws are three passes");
+    Test_Check(packet.list.pass_count == 1 && packet.list.passes[0].mesh.batch_count == 1 &&
+                   packet.list.passes[0].mesh.index_count == 9,
+               "three draws of one look are one batch");
     const R_Vertex *facing = packet.list.passes[0].mesh.vertices;
     Test_Check(near(facing[0].color[0], 0.5f * 0.75f) && near(facing[0].color[1], 1.0f * 0.75f) &&
                    near(facing[0].color[2], 1.0f),
@@ -576,10 +582,10 @@ static void test_vertex_lighting(void) {
                "a baked vertex keeps its stored colour under the light");
     Test_Check(near(facing[2].color[0], 1.0f * 0.75f) && near(facing[2].color[3], 1.0f),
                "an authored normal is normalised and alpha is untouched");
-    const R_Vertex *behind = packet.list.passes[1].mesh.vertices;
+    const R_Vertex *behind = facing + 3;
     Test_Check(near(behind[0].color[0], 0.5f * 0.25f) && near(behind[0].color[2], 0.25f),
                "a vertex facing away keeps only the ambient term");
-    const R_Vertex *unlit = packet.list.passes[2].mesh.vertices;
+    const R_Vertex *unlit = facing + 6;
     Test_Check(near(unlit[0].color[0], 0.5f) && near(unlit[0].color[1], 1.0f) && near(unlit[1].color[1], 0.25f),
                "with no light state the stored vertex colours reach the pass untouched");
     R_FramePacketFree(&packet);
@@ -620,7 +626,8 @@ static void test_owner_interpolation(void) {
         Test_Check(packet.list.pass_count == (size_t)players, "one pass per player");
         for (int p = 1; p <= players; ++p) {
             const float *m = packet.list.passes[p - 1].projection.matrix;
-            Test_Check(near(m[12], (float)p * 10.0f + 2.5f), "the pose is the quarter way between the two ticks");
+            Test_Check(near(packet.list.passes[p - 1].mesh.vertices[0].position[0], (float)p * 10.0f + 2.5f),
+                       "the pose is the quarter way between the two ticks");
             Test_Check(near(m[13], -(float)p), "the pass uses the view of its own player");
         }
         R_FramePacketFree(&packet);
@@ -635,7 +642,7 @@ static void test_owner_interpolation(void) {
         frame_open();
         Test_Check(R_ModelDraw(model, 0, given, 2, &s1) == MOTECH_OK, "a draw at an end");
         frame_close(&packet);
-        Test_Check(near(packet.list.passes[0].projection.matrix[12], 10.0f + (float)end * 10.0f), "the end is exact");
+        Test_Check(near(packet.list.passes[0].mesh.vertices[0].position[0], 10.0f + (float)end * 10.0f), "the end is exact");
         R_FramePacketFree(&packet);
     }
     frame_open();
@@ -644,13 +651,13 @@ static void test_owner_interpolation(void) {
     const R_ModelState untracked = plain_state(0);
     Test_Check(R_ModelDraw(model, 0, given, 2, &untracked) == MOTECH_OK, "owner zero draws the matrices given");
     frame_close(&packet);
-    Test_Check(near(packet.list.passes[0].projection.matrix[12], -999.0f), "an untracked draw is not interpolated");
+    Test_Check(near(packet.list.passes[0].mesh.vertices[0].position[0], -999.0f), "an untracked draw is not interpolated");
     R_FramePacketFree(&packet);
 
     /* A paused game runs no tick. The same alpha draws the same bytes on every picture, and a held tick that publishes
      * the pose again changes nothing. */
     Test_Check(R_ModelAlphaSet(0.37f) == MOTECH_OK, "a pause alpha");
-    unsigned char first[16 * sizeof(float)];
+    unsigned char first[3 * sizeof(R_Vertex)];
     for (int picture = 0; picture < 64; ++picture) {
         if (picture == 32) {
             for (uint32_t bone = 0; bone < 2; ++bone) {
@@ -663,8 +670,8 @@ static void test_owner_interpolation(void) {
         Test_Check(R_ModelDraw(model, 0, given, 2, &s1) == MOTECH_OK, "a frozen picture draws");
         frame_close(&packet);
         if (picture == 0)
-            memcpy(first, packet.list.passes[0].projection.matrix, sizeof first);
-        Test_Check(memcmp(first, (const unsigned char *)packet.list.passes[0].projection.matrix, sizeof first) == 0,
+            memcpy(first, packet.list.passes[0].mesh.vertices, sizeof first);
+        Test_Check(memcmp(first, (const unsigned char *)packet.list.passes[0].mesh.vertices, sizeof first) == 0,
                    "a frozen frame replays the same bytes");
         R_FramePacketFree(&packet);
     }
@@ -680,7 +687,7 @@ static void test_owner_interpolation(void) {
     const R_ModelState cut = plain_state(1002);
     Test_Check(R_ModelDraw(model, 0, given, 2, &cut) == MOTECH_OK, "a cut owner draws");
     frame_close(&packet);
-    Test_Check(near(packet.list.passes[0].projection.matrix[12], 5000.0f), "a cut owner shows no smear");
+    Test_Check(near(packet.list.passes[0].mesh.vertices[0].position[0], 5000.0f), "a cut owner shows no smear");
     R_FramePacketFree(&packet);
     Test_Check(R_ModelAlphaSet(1.0f) == MOTECH_OK, "alpha back to the newest tick");
 }

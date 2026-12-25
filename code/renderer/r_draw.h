@@ -32,6 +32,26 @@ R_MaterialSpec R_MaterialDefault(R_TextureHandle texture);
 R_MaterialHandle R_RegisterMaterial(const R_MaterialSpec *def);
 bool R_MaterialFromHandle(R_MaterialHandle material, R_MaterialSpec *out);
 
+/* True when two draw states set the pipeline and the shader alike, compared field by field so padding never matters. */
+bool R_DrawStateEqual(const R_DrawState *a, const R_DrawState *b);
+
+/* R_SubmitPass joins a pass into the last pass of the list when both draw with the same camera, viewport, scissor, fog,
+ * lighting set, texture table, filter and depth use, and the new one clears nothing. The order of the triangles is kept,
+ * and neighbouring batches with one texture and draw state become one. The list then holds its own copy of the joined
+ * arrays until it is emptied or freed. A submitted pass must not point into the list itself.
+ *
+ * A mark is the state of a list's end, so a caller that submits several passes can take all of them back. It holds for
+ * a rewind past passes submitted after it. */
+typedef struct {
+    size_t pass_count;
+    size_t joined; /* joined passes the list held */
+    bool owned;    /* the last pass already drew from the list's own arrays */
+    R_Pass last;
+    R_Batch batch; /* the last batch of the last pass, which a later pass may lengthen */
+} R_ListMark;
+R_ListMark R_ListMarkGet(const R_CommandList *list);
+void R_ListRewind(R_CommandList *list, const R_ListMark *mark);
+
 /* Drops every texture and material. Handles from before are dead. For shutdown and tests. */
 void R_RegistryClear(void);
 /* A number that moves whenever a texture is added or the registry is cleared. */
@@ -179,8 +199,8 @@ size_t R_DrawQuadsBytes(size_t count);
  * result is the memory itself and is never freed with R_DrawFree. NULL when invalid. */
 R_Draw *R_DrawFromQuadsInto(void *memory, const R_DrawQuad *quads, size_t count, R_MaterialHandle material,
                                         float ref_width, float ref_height, const R_Scissor *scissor);
-/* Native draws as passes of a renderer command list, for the GPU backend (Sys_Render). Each draw becomes one pass with
- * its own matrices (model, view and projection folded into one, with depth moved from GL clip to GPU clip), viewport,
+/* Native draws as passes of a renderer command list, for the GPU backend (Sys_Render). Each draw is submitted as one pass
+ * (which R_SubmitPass may join to the one before it) with its own matrices (model, view and projection folded into one, with depth moved from GL clip to GPU clip), viewport,
  * scissor and fog. A build holds the arrays those passes point into and the texture table, so keep it alive until the
  * list is drawn. It grows with use and has no fixed count. Start it zeroed. */
 typedef struct {
@@ -215,7 +235,7 @@ typedef struct {
 void R_BuildRelease(R_Build *build);
 /* Sets the frame's lights. A lit draw is refused while none are set. Pass NULL to clear them. */
 void R_BuildSetLights(R_Build *build, const R_LightSet *lights);
-/* Appends one pass per draw to the list, which must hold no mesh. The first pass of an empty list clears colour and
+/* Submits one pass per draw to the list, which must hold no mesh. The first pass of an empty list clears colour and
  * depth to clear when it is given. A draw the backend cannot make yet (the guest's own matrices, dynamic lights) or an
  * invalid draw refuses the whole call and leaves the list as it was. The draws are borrowed until the list is drawn. */
 bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *draws, size_t count,

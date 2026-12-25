@@ -423,19 +423,21 @@ int main(int argc, char **argv) {
     /* The level rig on the same grey quad: ambient 0.2 and a sun of 0.6 slanting down, 0.8 along the normal and so 0.85
      * wrapped. Lit, the quad is 0.4 * (0.2 + 0.6 * 0.85) = 0.284, which is 72. A body whose centre stands 92 units above
      * the pixel along the sun's ray, as a standing fighter's does above its feet, leaves 0.35 of the sun: 0.151, which is
-     * 39. A body 193 units above, on the next ledge up, leaves no mark. A self lit quad keeps its 102. */
+     * 39. So does one whose ray passes only its shins, 20 units out from the pixel: the shadow starts at the feet. A body
+     * 193 units above, on the next ledge up, leaves no mark. A self lit quad keeps its 102. */
     static const struct {
-        float above;
+        float above, out; /* the body's centre from the pixel: up, and toward the viewer */
         bool self_lit;
         int level;
         const char *what;
-    } rig_rows[] = {{92.0f, false, 72 - 33, "a standing fighter shadows its floor"},
-                    {193.0f, false, 72, "a body on a ledge leaves no mark on the floor under it"},
-                    {92.0f, true, 102, "a self lit surface takes neither the rig's light nor a shadow"}};
+    } rig_rows[] = {{92.0f, 92.0f / 0.6f * 0.8f, false, 72 - 33, "a standing fighter shadows its floor"},
+                    {92.0f, 20.0f, false, 72 - 33, "a fighter's shadow starts at its feet"},
+                    {193.0f, 193.0f / 0.6f * 0.8f, false, 72, "a body on a ledge leaves no mark on the floor under it"},
+                    {92.0f, 92.0f / 0.6f * 0.8f, true, 102,
+                     "a self lit surface takes neither the rig's light nor a shadow"}};
     const R_PointLight sun = {{0, 0, 0}, 0.0f, {0.6f, 0.6f, 0.6f}, 1.0f, 0.0f, -0.6f, -0.8f, -2.0f};
     for (size_t i = 0; i < sizeof rig_rows / sizeof rig_rows[0]; ++i) {
-        const float along = rig_rows[i].above / 0.6f;
-        const R_ShadowCaster body = {{-49.6f, 0.6f * along, 0.8f * along}, 41.0f};
+        const R_ShadowCaster body = {{-49.6f, rig_rows[i].above, rig_rows[i].out}, 41.0f};
         const R_LightSet rigged = {.lights = &sun, .light_count = 1, .world_light_count = 1, .casters = &body,
                                    .caster_count = 1, .rig_count = 1, .rig_ambient = {0.2f, 0.2f, 0.2f},
                                    .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = true,

@@ -252,9 +252,14 @@ float rig_shadow(vec3 worldPos, vec3 toward) {
     for (int c = 0; c < casterCount; ++c) {
         vec4 caster = caster_at(c);
         vec3 oc = caster.xyz - worldPos;
-        float proj = dot(oc, toward);
+        /* The body is a post from its feet to its head, so its shadow starts at the feet and leans away from the light.
+         * This is the height over the centre where the ray toward the light passes nearest to the post. */
+        float level = max(1.0 - toward.y * toward.y, 1e-3);
+        float at = clamp((dot(oc, toward) * toward.y - oc.y) / level, -caster.w * 2.25, caster.w * 1.25);
+        vec3 nearest = oc + vec3(0.0, at, 0.0);
+        float proj = dot(nearest, toward);
         if (proj > 2.0) {
-            float perp = sqrt(max(dot(oc, oc) - proj * proj, 0.0));
+            float perp = sqrt(max(dot(nearest, nearest) - proj * proj, 0.0));
             float cast_here = mix(0.35, 1.0, smoothstep(caster.w * 0.65, caster.w * 1.25, perp));
             /* The level does not block this shadow, so it fades out by height below the body. A standing fighter's feet
              * are a little over two radii under its centre, at any slant of the light. A body on a ledge leaves no mark

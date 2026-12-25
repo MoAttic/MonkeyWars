@@ -65,11 +65,11 @@ const char *IN_BindRowLabel(IN_BindRow row)
  * Lists the rows of a page in display order.
  * @param category An IN_BindCategory value.
  * @param out Receives up to IN_BINDING_PAGE_ROWS rows.
- * @return The number of rows written, 0 for a category out of range.
+ * @return The number of rows written, 0 for a category out of range or a null out.
  */
 int IN_CategoryRows(int category, IN_BindRow out[IN_BINDING_PAGE_ROWS])
 {
-    if (category < 0 || category >= IN_BIND_CATEGORY_COUNT)
+    if (!out || category < 0 || category >= IN_BIND_CATEGORY_COUNT)
         return 0;
     for (int i = 0; i < categories[category].count; ++i)
         out[i] = categories[category].rows[i];

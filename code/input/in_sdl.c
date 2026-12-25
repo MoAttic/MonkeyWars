@@ -10,6 +10,7 @@
 #include <SDL3/SDL_keyboard.h>
 #include <math.h>
 #include <stdatomic.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "in_actions.h"
@@ -45,6 +46,7 @@ static _Atomic size_t ring_tail;
 static _Atomic unsigned dropped;
 static Held held[HELD_MAX];
 static size_t held_count;
+static float wheel_rest; /* the wheel travel short of a whole notch, as fine wheels and touchpads send it */
 
 /**
  * Queues one event, dropping it and counting the drop when the ring is full.
@@ -176,7 +178,8 @@ static int open_pad_in(int slot, SDL_JoystickID id)
     }
     pads[slot] = (Pad){.pad = pad, .id = id};
     SDL_SetGamepadPlayerIndex(pad, slot);
-    IN_Log(MOTECH_LOG_INFO, "player %d plays on %s", slot + 1, SDL_GetGamepadName(pad));
+    const char *name = SDL_GetGamepadName(pad);
+    IN_Log(MOTECH_LOG_INFO, "player %d plays on %s", slot + 1, name ? name : "an unnamed gamepad");
     return MOTECH_OK;
 }
 
@@ -196,6 +199,17 @@ static bool open_pad(SDL_JoystickID id)
 }
 
 /**
+ * Tells a press of the scenario runner from a press of a device. The runner keeps its own record of what it holds, so no
+ * device event releases its presses.
+ * @param button A held button.
+ * @return True for a scripted press.
+ */
+static bool scripted(Held button)
+{
+    return button.device == MOTECH_DEVICE_GAMEPAD && (button.code & 0xFFu) >= IN_PAD_SCRIPT_BASE;
+}
+
+/**
  * Releases every held button of a player, centres its deflected axes and closes the pad.
  * @param slot The player slot.
  */
@@ -204,7 +218,8 @@ static void close_pad(int slot)
     /* Downwards, since a release moves the last held button into its place and a refused one stays where it is. */
     for (size_t i = held_count; i-- > 0;) {
         const uint32_t owner = (held[i].code >> 8u) & 0xFFu;
-        if (held[i].device == MOTECH_DEVICE_GAMEPAD && (owner == (uint32_t)slot || owner == (uint32_t)(IN_PAD_MENU_SEAT + slot)))
+        if (held[i].device == MOTECH_DEVICE_GAMEPAD && !scripted(held[i]) &&
+            (owner == (uint32_t)slot || owner == (uint32_t)(IN_PAD_MENU_SEAT + slot)))
             emit_button(MOTECH_DEVICE_GAMEPAD, held[i].code, false);
     }
     for (int axis = 0; axis < SDL_GAMEPAD_AXIS_COUNT; ++axis) {
@@ -332,6 +347,24 @@ static bool typed(const SDL_KeyboardEvent *event)
 }
 
 /**
+ * Turns wheel travel into notch presses. Travel short of a notch waits for more in the same direction.
+ * @param travel Finite wheel travel, up is positive.
+ */
+static void wheel_travel(float travel)
+{
+    if ((travel > 0 && wheel_rest < 0) || (travel < 0 && wheel_rest > 0))
+        wheel_rest = 0;
+    wheel_rest += fmaxf(-(float)WHEEL_NOTCHES_MAX, fminf((float)WHEEL_NOTCHES_MAX, travel));
+    const float whole = truncf(wheel_rest);
+    wheel_rest -= whole;
+    const uint32_t code = whole > 0 ? IN_CODE_WHEEL_UP : IN_CODE_WHEEL_DOWN;
+    for (int i = abs((int)whole); i > 0; --i) {
+        emit_button(MOTECH_DEVICE_MOUSE, code, true);
+        emit_button(MOTECH_DEVICE_MOUSE, code, false);
+    }
+}
+
+/**
  * Translates one SDL event and queues the input events it makes.
  * @param event The event as SDL delivered it.
  */
@@ -370,18 +403,11 @@ void IN_SdlEvent(const SDL_Event *event)
         (void)queue(&motion);
         return;
     }
-    case SDL_EVENT_MOUSE_WHEEL: {
+    case SDL_EVENT_MOUSE_WHEEL:
         IN_SeatInputKeyboard(0);
-        if (!isfinite(event->wheel.y))
-            return;
-        const uint32_t code = event->wheel.y > 0 ? IN_CODE_WHEEL_UP : IN_CODE_WHEEL_DOWN;
-        const int notches = (int)lroundf(fminf(fabsf(event->wheel.y), (float)WHEEL_NOTCHES_MAX));
-        for (int i = 0; i < notches; ++i) {
-            emit_button(MOTECH_DEVICE_MOUSE, code, true);
-            emit_button(MOTECH_DEVICE_MOUSE, code, false);
-        }
+        if (isfinite(event->wheel.y))
+            wheel_travel(event->wheel.y);
         return;
-    }
     case SDL_EVENT_TEXT_INPUT: {
         MoTechConsole *c = console();
         if (c && motech_console_is_open(c))
@@ -412,8 +438,10 @@ void IN_SdlEvent(const SDL_Event *event)
         return;
     }
     case SDL_EVENT_WINDOW_FOCUS_LOST:
+        wheel_rest = 0;
         for (size_t i = held_count; i-- > 0;)
-            emit_button(held[i].device, held[i].code, false);
+            if (!scripted(held[i]))
+                emit_button(held[i].device, held[i].code, false);
         return;
     default:
         return;
@@ -677,5 +705,6 @@ void IN_SdlShutdown(void)
         if (pads[i].pad)
             close_pad(i);
     held_count = 0;
+    wheel_rest = 0;
     atomic_store(&ring_tail, atomic_load(&ring_head));
 }

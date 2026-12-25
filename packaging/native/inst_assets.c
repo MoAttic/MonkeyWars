@@ -1106,9 +1106,10 @@ static int build_overlay(InstPack *pack, const char *dir, size_t world_index, co
         free(words);
         words = malloc(4 * (n + 1));
         InstPackPatch *more = realloc(patches, (patch_count + n + 1) * sizeof *patches);
+        if (more)
+            patches = more; /* the old block is gone: done frees this one even when words failed */
         if (!words || !more)
             goto done;
-        patches = more;
         if (member_read_raw(world, gs + 4, words, 4 * (n + 1)))
             goto done;
         const uint32_t origin = (uint32_t)(world->offset + gs);

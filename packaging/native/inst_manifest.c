@@ -363,7 +363,7 @@ static bool remap_item(Cursor *c, void *e) { return remap_entry(c, e); }
 /* Entries of one group list ascend by index and by start, so the directory is walked once. */
 static bool ascending(const InstWorldEntry *e, size_t count) {
     for (size_t i = 1; i < count; i++)
-        if (e[i].index <= e[i - 1].index || e[i].start < e[i - 1].start + e[i - 1].size)
+        if (e[i].index <= e[i - 1].index || e[i].start < (uint64_t)e[i - 1].start + e[i - 1].size)
             return false;
     return true;
 }

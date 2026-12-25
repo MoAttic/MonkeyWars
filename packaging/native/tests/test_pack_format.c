@@ -297,6 +297,9 @@ static void world(void) {
     snprintf(json, sizeof json, "%s, \"textures\": [{\"index\": 4, \"start\": 10, \"size\": 8, \"info\": [0,1,2,3,4,5,6,7], "
              "\"frames\": 1, \"palettes\": 0}]}}", head);
     refuses(json, "the world textures are no part of the descriptor");
+    (void)snprintf(json, sizeof json, "%s, \"sprites\": [{\"index\": 4, \"start\": 4294967280, \"size\": 32, \"id\": 5, \"tags\": \"0\"}, "
+             "{\"index\": 5, \"start\": 30, \"size\": 8, \"id\": 6, \"tags\": \"0\"}]}}", head);
+    refuses(json, "an entry that ends past 32 bits does not wrap before the next one");
     snprintf(json, sizeof json, "%s, \"sprites\": [{\"index\": 1, \"start\": 10, \"size\": 8, \"id\": 5, \"tags\": \"012\"}]}}", head);
     refuses(json, "a tag is 0 or 1");
     snprintf(json, sizeof json, "%s, \"sprites\": [{\"index\": 1, \"start\": 10, \"size\": 8, \"id\": 70000, \"tags\": \"01\"}]}}", head);

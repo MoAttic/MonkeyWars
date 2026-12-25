@@ -168,6 +168,11 @@ int main(void) {
     make_ctl(ctl);
     be32(ctl + SOUND_0 + 4, 0);
     Test_Check(inst_al_bank_pack(ctl, CTL_BYTES, 0, 0, SAMPLE_BASE, &file, &size) == -1, "a sound with no keymap is refused");
+    make_ctl(ctl);
+    Test_Check(inst_al_waves(ctl, CTL_BYTES, nullptr, 0) == 2, "the container lists its two waves");
+    be32(ctl, 2);
+    be32(ctl + 12, 0x1000);
+    Test_Check(inst_al_waves(ctl, CTL_BYTES, nullptr, 0) == -1, "a second file outside the container is refused");
     puts("bank: ok");
     return 0;
 }

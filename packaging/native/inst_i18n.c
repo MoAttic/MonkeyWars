@@ -3,6 +3,7 @@
 #include "packaging/native/inst_i18n.h"
 #include <dirent.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -328,7 +329,13 @@ static bool read_number(Cursor *c, int *out)
         c->bad = true;
         return false;
     }
-    *out = atoi(text);
+    errno = 0;
+    const long value = strtol(text, NULL, 10);
+    if (errno || value < INT_MIN || value > INT_MAX) {
+        c->bad = true;
+        return false;
+    }
+    *out = (int)value;
     return true;
 }
 

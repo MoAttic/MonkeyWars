@@ -261,6 +261,38 @@ static void cue_table(void)
     inst_cue_free(&other);
 }
 
+static void slice_word(uint8_t *p, uint32_t v)
+{
+    for (unsigned i = 0; i < 4; ++i)
+        p[i] = (uint8_t)(v >> (24U - 8U * i));
+}
+
+/** A damaged audio slice is refused: no leak of the sound table, no walk of a key count the slice cannot hold. */
+static void hostile_audio_slice(void)
+{
+    /* the slice's head, a container of one sound at 32, the sample table at 96 and the sound bank at 104 */
+    uint8_t audio[256] = {0};
+    const uint32_t words[][2] = {{0, 32},    {4, 96},    {8, 96},    {12, 104},  {16, 104},  {32, 2},    {44, 16},
+                                 {52, 24},   {68, 40},   {104, 1},   {108, 8},   {112, 5},   {116, 128}, {120, 32},
+                                 {124, 40},  {128, 48},  {132, 56},  {148, ~0u}, {152, ~0u}, {244, ~0u}};
+    for (size_t i = 0; i < sizeof words / sizeof words[0]; ++i)
+        slice_word(audio + words[i][0], words[i][1]);
+    audio[51] = audio[57] = audio[87] = 1; /* one bank, one instrument, one sound */
+    const InstPackSlice slice = {"audio", 0, sizeof audio};
+    const InstPayload payload = {.start = 96, .size = 8, .kind = "adpcm"};
+    InstCueList cues = {0}, tracks = {0};
+    Test_Check(inst_cues_decode(&slice, audio, &payload, 1, &cues, &tracks) == -1 && errno == EILSEQ,
+               "more sound keys than the slice holds are refused");
+    inst_cue_free(&cues);
+    inst_cue_free(&tracks);
+    audio[86] = 0x10; /* 4096 sounds, whose offsets run past the slice */
+    audio[87] = 0;
+    char *text = nullptr;
+    size_t size = 0;
+    Test_Check(inst_cues_bank_build(&slice, audio, &payload, 1, &text, &size) == -1 && errno == EILSEQ && !text,
+               "a sound table past the slice is refused");
+}
+
 /**
  * Gives the size of a named type of a layout.
  * @param layout The layout.
@@ -1769,6 +1801,7 @@ static void synthetic_checks(void)
     voice_record();
     song_header();
     cue_table();
+    hostile_audio_slice();
     synthetic_exports();
     synthetic_ui();
     cursor_export();

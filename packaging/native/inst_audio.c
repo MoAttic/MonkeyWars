@@ -210,7 +210,10 @@ int32_t inst_al_waves(const uint8_t *ctl, int32_t len, InstAlWave *out, int32_t 
     if (!w.done) return -1;
     for (int32_t f = 0; f < count && !w.r.bad; f++) {
         uint32_t o = 0;
-        ctl_file(ctl, len, f, &o);
+        if (!ctl_file(ctl, len, f, &o)) {
+            w.r.bad = 1; /* a file outside the container, never read offset 0 in its place */
+            break;
+        }
         if (!wfresh(&w, o)) continue;
         const int32_t n = s16at(&w.r, o + 2);
         if (n < 0 || n > 256) {

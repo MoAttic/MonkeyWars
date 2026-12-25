@@ -60,7 +60,47 @@ static bool has(const uint8_t *m, size_t n, const uint8_t *needle, size_t k) {
     return false;
 }
 
+/* A MIDI file of one track with a division of 480. */
+static size_t one_track(uint8_t *out, const uint8_t *events, size_t n) {
+    const uint8_t head[] = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 1, 0, 1, 1, 0xe0, 'M', 'T', 'r', 'k'};
+    memcpy(out, head, sizeof head);
+    be32(out + sizeof head, (uint32_t)n);
+    memcpy(out + sizeof head + 4, events, n);
+    return sizeof head + 4 + n;
+}
+
+#define TRACK(out, ...) one_track(out, (const uint8_t[]){__VA_ARGS__}, sizeof((const uint8_t[]){__VA_ARGS__}))
+
+static void hostile_files(void) {
+    uint8_t mid[128], back[256], header[INST_SONG_HEADER_BYTES];
+
+    /* two notes of one key overlap: the first note off ends the first note on */
+    size_t n = TRACK(mid, 0x00, 0x90, 0x3c, 0x40, 0x0a, 0x90, 0x3c, 0x40, 0x0a, 0x80, 0x3c, 0x00, 0x14, 0x80,
+                     0x3c, 0x00, 0x00, 0xff, 0x2f, 0x00);
+    const uint8_t notes[] = {0x00, 0x90, 0x3c, 0x40, 0x14, 0x0a, 0x3c, 0x40, 0x1e, 0x1e, 0xff, 0x2f};
+    Test_Check(!inst_midi_read(mid, n, sizeof back, back) && !memcmp(back + 68, notes, sizeof notes),
+               "overlapping notes keep their own lengths");
+
+    n = TRACK(mid, 0x00, 0xfe, 0x01, 0x01, 0x00, 0xff, 0x2f, 0x00);
+    Test_Check(inst_midi_read(mid, n, sizeof back, back) != 0, "a system message is no channel event");
+
+    /* a text event is left out, so its delta joins the next one past what a track can say */
+    n = TRACK(mid, 0xff, 0xff, 0xff, 0x7f, 0xff, 0x01, 0x00, 0xff, 0xff, 0xff, 0x7f, 0xc0, 0x05, 0x00, 0xff, 0x2f,
+              0x00);
+    Test_Check(inst_midi_read(mid, n, sizeof back, back) != 0, "a delta too long for a track is refused");
+
+    n = TRACK(mid, 0x00, 0xff, 0x2f, 0x00);
+    be32(mid + 4, 0xfffffff8u);
+    Test_Check(inst_midi_read(mid, n, sizeof back, back) != 0, "a header longer than the file is refused");
+
+    const char *negative = "{\"volume\": -1, \"fade\": 0, \"extra\": 0}";
+    Test_Check(inst_song_json_read(negative, strlen(negative), header) != 0, "a negative word is refused");
+    const char *huge = "{\"volume\": 99999999999999999999999, \"fade\": 0, \"extra\": 0}";
+    Test_Check(inst_song_json_read(huge, strlen(huge), header) != 0, "a word past every limit is refused");
+}
+
 int main(void) {
+    hostile_files();
     Seq seq;
     make_sequence(&seq);
     uint8_t *plain, *kept;

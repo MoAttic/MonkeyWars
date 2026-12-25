@@ -123,6 +123,8 @@ int main(void) {
     Test_Check(inst_wav_read(bad, sizeof bad, FRAMES, book, NP, back) != 0,
                "a file that is no RIFF is refused");
     Test_Check(inst_wav_read(wav, 20, FRAMES, book, NP, back) != 0, "a cut off file is refused");
+    Test_Check(inst_wav_read(wav, size, SIZE_MAX / INST_WAV_FRAME_SAMPLES + 1, book, NP, back) != 0,
+               "a frame count whose samples overflow is refused");
     free(wav);
     free(edit);
     puts("wav: ok");

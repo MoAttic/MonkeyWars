@@ -191,20 +191,15 @@ static int dynamic_block(Inflate *s)
             lengths[i++] = (uint8_t)sym;
             continue;
         }
-        int repeat, value = 0;
+        int value = 0;
         if (sym == 16) {
             if (!i) return -1;
             value = lengths[i - 1];
-            repeat = need(s, 2);
-            repeat += 3;
-        } else if (sym == 17) {
-            repeat = need(s, 3);
-            repeat += 3;
-        } else {
-            repeat = need(s, 7);
-            repeat += 11;
         }
-        if (repeat < 3 || i + repeat > nlen + ndist) return -1;
+        const int extra = need(s, sym == 16 ? 2 : sym == 17 ? 3 : 7);
+        if (extra < 0) return -1;
+        int repeat = extra + (sym == 18 ? 11 : 3);
+        if (i + repeat > nlen + ndist) return -1;
         while (repeat--) lengths[i++] = (uint8_t)value;
     }
     if (!lengths[256] || build(&lit, lengths, nlen) || build(&dist, lengths + nlen, ndist)) return -1;

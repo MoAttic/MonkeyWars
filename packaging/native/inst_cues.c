@@ -482,7 +482,8 @@ static int read_sounds(Reader *r, const SoundTable *table, size_t bank, const In
     Presets presets = {0};
     presets.volumes = preset_table(r, instruments, 3, &presets.volume_count);
     presets.pitches = preset_table(r, instruments, 4, &presets.pitch_count);
-    if (r->bad || !n || get32(r, weights + 4) != n || get32(r, index) != n) {
+    /* the keys lie in the slice: a count past them would walk billions of zero words */
+    if (r->bad || !n || n > (r->size - keys - 8) / 4 || get32(r, weights + 4) != n || get32(r, index) != n) {
         errno = EILSEQ;
         return -1;
     }
@@ -719,7 +720,10 @@ int inst_cues_bank_build(const InstPackSlice *slice, const uint8_t *audio, const
     Reader r = {.bytes = audio, .size = slice->size};
     SoundTable table = {0};
     BankText t = {0};
-    if (read_sound_table(&r, slice, &table)) return -1;
+    if (read_sound_table(&r, slice, &table)) {
+        free(table.offsets);
+        return -1;
+    }
     const size_t instruments = section(&r, table.samples_end, 0);
     Presets presets = {0};
     uint32_t distance_count = 0;

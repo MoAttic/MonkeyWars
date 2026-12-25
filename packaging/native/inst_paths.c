@@ -71,6 +71,10 @@ int inst_user_dir(char *out, size_t capacity, const char *option, const char *re
 
 static int make_dirs(const char *path) {
     char buf[INST_PATH];
+    if (!*path) {
+        errno = ENOENT; /* the walk below starts at the second byte */
+        return -1;
+    }
     if (copy_dir(buf, sizeof buf, path, NULL)) {
         errno = ENAMETOOLONG;
         return -1;

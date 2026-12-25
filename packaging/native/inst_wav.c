@@ -134,8 +134,8 @@ static void encode_frame(uint8_t *out, int16_t last[16], const int16_t *book, in
 
 int inst_wav_read(const uint8_t *wav, size_t size, size_t frames, const int16_t *book, int np,
                   uint8_t *adpcm) {
-    if (!frames || np < 1 || np > 16 || size < 12 || memcmp(wav, "RIFF", 4) ||
-        memcmp(wav + 8, "WAVE", 4))
+    if (!frames || frames > SIZE_MAX / FRAME_SAMPLES || np < 1 || np > 16 || size < 12 ||
+        memcmp(wav, "RIFF", 4) != 0 || memcmp(wav + 8, "WAVE", 4) != 0)
         return -1;
     const uint8_t *data = NULL, *keep = NULL;
     size_t data_size = 0, keep_size = 0;

@@ -1,10 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "packaging/native/inst_midi.h"
+#include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { TRACKS = 16, HEAD = 68, MAX_EVENTS = 1 << 20 };
+/* MAX_DELTA is the largest number the four byte variable length form holds. */
+enum { TRACKS = 16, HEAD = 68, MAX_EVENTS = 0x100000, MAX_DELTA = 0x0fffffff };
 /* the sequencer specific events of this file begin with the four bytes MWSQ and one of these */
 enum { MARK_LOOP = 0x2d, MARK_ID = 0x2e, MARK_SLOT = 0x54, MARK_KEEP = 0x45 };
 enum { EV_CH, EV_TEMPO, EV_ID, EV_LOOP, EV_OFF, EV_END };
@@ -15,7 +18,7 @@ typedef struct {
     size_t pos;           /* where the event's delta time starts in the compact bytes */
     size_t order;
     uint8_t type, status, a, b, c0, c1, skip;
-    bool pos_ok, used;
+    bool pos_ok;
 } Ev;
 
 typedef struct {
@@ -175,20 +178,27 @@ static int parse_track(const uint8_t *d, size_t offset, size_t end, Track *t) {
 }
 
 /* A loop names the event it restarts at by its tick and by how many events at that tick come before
- * it. */
+ * it. Events are in order of place and of tick, so both are found without a walk of the whole track. */
 static int resolve_loops(Track *t) {
     for (size_t i = 0; i < t->n; i++) {
         Ev *loop = &t->ev[i];
         if (loop->type != EV_LOOP)
             continue;
-        size_t j = 0;
-        while (j < i && !(t->ev[j].pos_ok && t->ev[j].pos == loop->value))
+        size_t j = 0, high = i;
+        while (j < high) {
+            const size_t middle = j + (high - j) / 2;
+            if (t->ev[middle].pos < loop->value)
+                j = middle + 1;
+            else
+                high = middle;
+        }
+        while (j < i && t->ev[j].pos == loop->value && !t->ev[j].pos_ok)
             j++;
-        if (j == i)
+        if (j == i || t->ev[j].pos != loop->value)
             return -1;
         size_t skip = 0;
-        for (size_t k = 0; k < j; k++)
-            skip += t->ev[k].tick == t->ev[j].tick;
+        while (skip < j && skip <= 255 && t->ev[j - skip - 1].tick == t->ev[j].tick)
+            skip++;
         if (skip > 255)
             return -1;
         loop->value = t->ev[j].tick;
@@ -535,6 +545,8 @@ static int parse_midi_track(const uint8_t *m, size_t start, size_t end, Track *t
         } else {
             uint8_t first = byte;
             if (byte >= 0x80) {
+                if (byte >= 0xf0)
+                    return -1; /* a system message has no channel, 0xfe would read as a copy marker */
                 status = byte;
                 if (p >= end)
                     return -1;
@@ -573,13 +585,13 @@ static int parse_midi(const uint8_t *m, size_t n, Track **out, size_t *count, ui
     *out = NULL;
     *count = 0;
     *keep = NULL;
-    if (n < 14 || memcmp(m, "MThd", 4) || be32(m + 4) < 6)
+    if (n < 14 || memcmp(m, "MThd", 4) != 0 || be32(m + 4) < 6 || be32(m + 4) > n - 8)
         return -1;
     uint32_t d = (uint32_t)m[12] << 8 | m[13];
     if (!d || d >= 0x8000)
         return -1;
     *division = d;
-    size_t p = 8 + be32(m + 4);
+    size_t p = 8 + (size_t)be32(m + 4);
     Track *tracks = calloc(TRACKS, sizeof *tracks);
     if (!tracks)
         return -1;
@@ -608,29 +620,46 @@ fail:
     return -1;
 }
 
+/* The length of each note: from its note on to the next note off of that key and channel that no
+ * earlier note on took, or to the end of the track. The open notes of each key wait in a queue. */
+static int note_lengths(Track *t) {
+    enum { KEYS = 2048 }; /* 128 keys on each of 16 channels */
+    uint32_t last = 0;
+    for (size_t i = 0; i < t->n; i++)
+        last = t->ev[i].tick > last ? t->ev[i].tick : last;
+    size_t *next = malloc((t->n + (size_t)2 * KEYS) * sizeof *next);
+    if (!next)
+        return -1;
+    size_t *head = next + t->n, *tail = head + KEYS;
+    for (size_t k = 0; k < KEYS; k++)
+        head[k] = SIZE_MAX;
+    for (size_t i = 0; i < t->n; i++) {
+        Ev *e = &t->ev[i];
+        const size_t key = (size_t)(e->status & 15U) * 128 + e->a;
+        if (e->type == EV_CH && (unsigned)e->status >> 4U == 9) {
+            e->value = last - e->tick;
+            next[i] = SIZE_MAX;
+            if (head[key] == SIZE_MAX)
+                head[key] = i;
+            else
+                next[tail[key]] = i;
+            tail[key] = i;
+        } else if (e->type == EV_OFF && head[key] != SIZE_MAX) {
+            Ev *on = &t->ev[head[key]];
+            on->value = e->tick - on->tick;
+            head[key] = next[head[key]];
+        }
+    }
+    free(next);
+    return 0;
+}
+
 /* One track's compact bytes, appended to out. Copy markers are not made: every byte of the track is
  * written out. */
 static int encode_track(Buf *out, Track *t) {
     size_t start = out->n;
-    /* the length of each note: from its note on to the next note off of that key and channel */
-    uint32_t last = 0;
-    for (size_t i = 0; i < t->n; i++)
-        last = t->ev[i].tick > last ? t->ev[i].tick : last;
-    for (size_t i = 0; i < t->n; i++) {
-        Ev *on = &t->ev[i];
-        if (on->type != EV_CH || on->status >> 4 != 9)
-            continue;
-        on->value = last - on->tick;
-        for (size_t j = i + 1; j < t->n; j++) {
-            Ev *off = &t->ev[j];
-            if (off->type == EV_OFF && !off->used && off->a == on->a &&
-                (off->status & 15) == (on->status & 15)) {
-                off->used = true;
-                on->value = off->tick - on->tick;
-                break;
-            }
-        }
-    }
+    if (note_lengths(t))
+        return -1;
     size_t *place = calloc(t->n + 1, sizeof *place);
     size_t *kept =
         calloc(t->n + 1, sizeof *kept); /* the events written, by their place in the track */
@@ -646,6 +675,10 @@ static int encode_track(Buf *out, Track *t) {
         place[written] = out->n - start;
         kept[written++] = i;
         Buf *b = out;
+        /* skipped events add their deltas up, past what a track can say */
+        if (e->tick - previous > MAX_DELTA ||
+            (e->type == EV_CH && (unsigned)e->status >> 4U == 9 && e->value > MAX_DELTA))
+            goto done;
         put_var(b, e->tick - previous, true);
         previous = e->tick;
         if (e->type == EV_CH) {
@@ -680,9 +713,14 @@ static int encode_track(Buf *out, Track *t) {
             put(b, 0xff);
         } else if (e->type == EV_LOOP) {
             /* the first event at the target tick, then skip more: the event the loop restarts at */
-            size_t at = 0;
-            while (at + 1 < written && t->ev[kept[at]].tick != e->value)
-                at++;
+            size_t at = 0, high = written - 1;
+            while (at < high) {
+                const size_t middle = at + (high - at) / 2;
+                if (t->ev[kept[middle]].tick < e->value)
+                    at = middle + 1;
+                else
+                    high = middle;
+            }
             at += e->skip;
             if (at + 1 >= written || t->ev[kept[at]].tick != e->value)
                 goto done;
@@ -815,9 +853,14 @@ static bool json_number(const char *text, const char *key, unsigned long limit,
     at = strchr(at + strlen(name), ':');
     if (!at)
         return false;
-    char *end;
-    *value = strtoul(at + 1, &end, 10);
-    return end != at + 1 && *value <= limit;
+    do
+        at++;
+    while (isspace((unsigned char)*at));
+    if (!isdigit((unsigned char)*at))
+        return false; /* strtoul would take a sign and wrap a negative number */
+    errno = 0;
+    *value = strtoul(at, NULL, 10);
+    return !errno && *value <= limit;
 }
 
 int inst_song_json_read(const char *text, size_t size, uint8_t header[INST_SONG_HEADER_BYTES]) {

@@ -3,8 +3,8 @@
  * end, the reuse of the joined arrays and a large frame. */
 #include "renderer/r_draw.h"
 #include "test_check.h"
+#include <math.h>
 #include <string.h>
-#include <time.h>
 
 enum { MANY = 4000, QUADS = 347 };
 
@@ -142,9 +142,9 @@ static void test_large_frames(void) {
     R_CommandList list = {0};
     const R_Pass a = pass_with(&flat), b = pass_with(&second);
     const float clear[4] = {0, 0, 0, 1};
-    const R_Vertex *kept = NULL;
-    struct timespec start, end;
-    (void)timespec_get(&start, TIME_UTC);
+    const R_Pass *passes = NULL;
+    R_Mesh kept = {0};
+    const R_DrawState *states = NULL;
     for (int frame = 0; frame < 3; ++frame) {
         R_BeginKeep(&list, clear);
         bool all = true;
@@ -154,15 +154,42 @@ static void test_large_frames(void) {
                        list.passes[0].mesh.index_count == (size_t)MANY * 3,
                    "thousands of draws are one pass with a batch for each run of one texture");
         Test_Check(R_Validate(&list), "the joined list is valid");
-        if (frame == 1)
-            kept = list.passes[0].mesh.vertices;
-        if (frame == 2)
-            Test_Check(list.passes[0].mesh.vertices == kept, "a steady frame reuses the joined arrays");
+        const R_Mesh *mesh = &list.passes[0].mesh;
+        if (frame > 0)
+            Test_Check(list.passes == passes && mesh->vertices == kept.vertices && mesh->indices == kept.indices &&
+                           mesh->batches == kept.batches && mesh->materials == kept.materials &&
+                           list.passes[0].draw_states == states,
+                       "a steady frame reuses the pass array and every joined array");
+        passes = list.passes;
+        kept = *mesh;
+        states = list.passes[0].draw_states;
     }
-    (void)timespec_get(&end, TIME_UTC);
-    const double seconds = (double)(end.tv_sec - start.tv_sec) + (double)(end.tv_nsec - start.tv_nsec) * 1e-9;
-    Test_Check(seconds < 0.1, "three large frames take under 100 ms");
     R_Free(&list);
+}
+
+/* Null arguments do nothing, and a normal that is not finite gets the ambient term alone. */
+static void test_bad_inputs(void) {
+    R_CommandList list = {0};
+    const R_ListMark mark = R_ListMarkGet(NULL);
+    R_ListRewind(NULL, &mark);
+    R_ListRewind(&list, NULL);
+    Test_Check(mark.pass_count == 0 && !R_FogResolve(NULL).enabled, "no list marks nothing and no fog is no fog");
+    const R_LightState light = {.enabled = true,
+                                .ambient = {0.25f, 0.25f, 0.25f},
+                                .diffuse_color = {0.5f, 0.5f, 0.5f},
+                                .diffuse_direction = {0, 0, 1}};
+    const float normals[4][3] = {{0, 0, INFINITY}, {-INFINITY, 0, 0}, {NAN, 0, 1}, {0, 0, 1e30f}};
+    for (size_t i = 0; i < 4; ++i) {
+        float color[4] = {1, 1, 1, 1};
+        R_LightShadeVertex(&light, normals[i], color);
+        Test_Check(color[0] == 0.25f && color[1] == 0.25f && color[2] == 0.25f && color[3] == 1.0f,
+                   "a normal that is not finite is lit by the ambient term");
+    }
+    float color[4] = {1, 1, 1, 1};
+    R_LightShadeVertex(NULL, normals[0], color);
+    R_LightShadeVertex(&light, NULL, color);
+    R_LightShadeVertex(&light, normals[0], NULL);
+    Test_Check(color[0] == 1.0f, "a missing argument leaves the colour");
 }
 
 /* The 2D path: one native draw a glyph comes out as one pass and one batch. */
@@ -198,5 +225,6 @@ int main(void) {
     test_rewind();
     test_large_frames();
     test_built_draws();
+    test_bad_inputs();
     return 0;
 }

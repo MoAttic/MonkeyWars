@@ -234,6 +234,8 @@ int R_FogGetLevel(void) {
 }
 
 R_FogState R_FogResolve(const R_FogState *submitted) {
+    if (!submitted)
+        return (R_FogState){0};
     R_FogState fog = *submitted;
     const int level = R_FogGetLevel();
     if (level == R_FOG_LEVEL_OFF || !fog.enabled) {
@@ -286,9 +288,12 @@ bool R_ValidateLight(const R_LightState *light) {
 }
 
 void R_LightShadeVertex(const R_LightState *light, const float normal[3], float color[4]) {
+    if (!light || !normal || !color)
+        return;
     const float length = sqrtf(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
     float facing = 0.0f;
-    if (length > 1e-12f) {
+    /* A normal that is not finite, or whose length overflows, gets the ambient term alone: inf / inf is NaN. */
+    if (length > 1e-12f && isfinite(length)) {
         const float *d = light->diffuse_direction;
         facing = (normal[0] * d[0] + normal[1] * d[1] + normal[2] * d[2]) / length;
         if (facing < 0.0f)
@@ -520,7 +525,7 @@ bool R_SubmitPass(R_CommandList *list, const R_Pass *pass) {
     if (!list || !pass)
         return false;
     /* A pass with the texture table of the pass before it, in the same list, need not walk the table again. */
-    if (pass->has_mesh &&list->pass_count && list->passes[list->pass_count - 1].has_mesh) {
+    if (list->pass_count && pass->has_mesh && list->passes[list->pass_count - 1].has_mesh) {
         known_textures = list->passes[list->pass_count - 1].mesh.textures;
         known_texture_count = list->passes[list->pass_count - 1].mesh.texture_count;
     }
@@ -535,8 +540,8 @@ bool R_SubmitPass(R_CommandList *list, const R_Pass *pass) {
 }
 
 R_ListMark R_ListMarkGet(const R_CommandList *list) {
-    R_ListMark mark = {.pass_count = list->pass_count};
-    if (!list->pass_count)
+    R_ListMark mark = {.pass_count = list ? list->pass_count : 0};
+    if (!mark.pass_count)
         return mark;
     const PassBlock *block = block_of(list);
     mark.last = list->passes[list->pass_count - 1];
@@ -548,6 +553,8 @@ R_ListMark R_ListMarkGet(const R_CommandList *list) {
 }
 
 void R_ListRewind(R_CommandList *list, const R_ListMark *mark) {
+    if (!list || !mark)
+        return;
     list->pass_count = mark->pass_count;
     if (!mark->pass_count)
         return;

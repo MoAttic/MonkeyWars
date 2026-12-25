@@ -35,6 +35,10 @@ extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 extern s32 CCollision_IsPointInsidePolygon(SurfaceHit *, CVector3 *);
 
 static inline s32 accepts(ActorMotion *ray, SurfaceHit *poly) {
+    /* NaN fails every ordered comparison, so the rejections below would let it through. */
+    if (!isfinite(poly->t) || !isfinite(ray->blend) || !isfinite(ray->distance)) {
+        return 0;
+    }
     if (poly->t <= 0.0f) {
         if (poly->kind == 7) {
             return 0;
@@ -114,6 +118,10 @@ s32 CCollision_TestSegmentPolygon(ActorMotion *ray, SurfaceHit *poly, s32 keep) 
         return 0;
     }
     Graphu64_InterpolateVector(&poly->hit, poly->t, &ray->start, &ray->end);
+    /* A finite fraction of an infinite segment has no point, and the edge tests would take a NaN point as inside. */
+    if (!isfinite(poly->hit.x) || !isfinite(poly->hit.y) || !isfinite(poly->hit.z)) {
+        return 0;
+    }
     if (CCollision_IsPointInsidePolygon(poly, &poly->hit) == 0) {
         return 0;
     }

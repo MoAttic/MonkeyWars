@@ -70,7 +70,7 @@ void Gobjinst_NoOperation(void) {
 
 void Gobjinst_QueueAnimation(void *actorStorage, unsigned int animationIndex)
 {
-  ((struct LevelActor *)(actorStorage))->currentTrack.next = animationIndex;
+  ((struct LevelActor *)(actorStorage))->currentTrack.next = (s16)animationIndex;
   ((struct LevelActor *)(actorStorage))->currentTrack.blending = 0;
   if ((((struct LevelActor *)(actorStorage))->currentTrack.current) != animationIndex)
   {
@@ -83,7 +83,7 @@ void Gobjinst_RestartAnimation(void *actorAnimationState) {
     actor->currentTrack.active = 1;
     actor->currentTrack.time = 0;
     actor->currentTrack.blending = 0;
-    actor->flags &= ~0x400;
+    actor->flags = (s32)((u32)actor->flags & ~0x400U);
 }
 
 extern s32 Gobjinst_ChooseAnimationVariant(void *, s32, s32);
@@ -101,7 +101,7 @@ s32 Gobjinst_RequestAnimationKind(void *a, s32 c, s32 flag) {
 extern void Gobjinst_QueueAnimation(void *actor, u32 animationId);
 
 s32 Gobjinst_RequestAnimationIndex(void *levelActor, s32 animationIndex, s32 allowDuringBlend) {
-    if (animationIndex < 0 || (allowDuringBlend == 0 && (((struct LevelActor *)(levelActor))->flags & 0x400))) {
+    if (animationIndex < 0 || (allowDuringBlend == 0 && ((u32)((struct LevelActor *)(levelActor))->flags & 0x400U))) {
         return 0;
     }
     Gobjinst_QueueAnimation(levelActor, (u32) animationIndex);
@@ -140,7 +140,7 @@ s32 Gobjinst_BuildAnimatedPose(void *actorStorage, s32 resourceRequestMode)
   void *value;
   s32 result;
   result = 0;
-  if ((((struct LevelActor *)(actorStorage))->flags) & 0x40000)
+  if ((u32)(((struct LevelActor *)(actorStorage))->flags) & 0x40000U)
   {
     resource = Cache_RequestResource(0, ((struct LevelActor *)(actorStorage))->resource, ((struct LevelActor *)(actorStorage))->resource, ((struct LevelActor *)(actorStorage))->resourceFlags, 0, 0, 0, (&g_actorAnimatedModelResourceTuning) + 4, resourceRequestMode);
     if (resource == 0)
@@ -153,7 +153,7 @@ s32 Gobjinst_BuildAnimatedPose(void *actorStorage, s32 resourceRequestMode)
       value = *entry;
       result = Gobjinst_BuildActorPose(actorStorage, ((void *)(value)), GetPackSection(*(void **)resource, 0));
 #line 161
-      Cache_UnlockResource(0, entry);
+      Cache_UnlockResource(0, (void *)entry);
     }
     Cache_UnlockResource(0, resource);
 #line 164
@@ -166,7 +166,7 @@ void Gobjinst_RotatePoseMatrixBuffers(void *actorRenderState) {
     actor->alternateAnimationMatrices = actor->animationMatrices;
     actor->animationMatrices = NULL;
     actor->shadow = NULL;
-    actor->flags &= ~0x200;
+    actor->flags = (s32)((u32)actor->flags & ~0x200U);
 }
 
 extern s32 g_lightingBufferIndex;
@@ -177,22 +177,21 @@ void Gobjinst_DrawMaskedModel(struct LevelActor *actor,
                               struct Dest *unusedShadowContext,
                               struct ActorRenderSettings *renderSettings) {
     s8 index;
-    s32 one;
 
     index = ((struct LevelActor *)(actor))->team;
-    if (index != -1) {
-        ((struct LevelActor *)(actor))->behavior.handle = 1 << index;
+    /* The team is the bit of the part mask: no team (-1) and any other number without a bit draw nothing. */
+    if (index >= 0 && index < 32) {
+        ((struct LevelActor *)(actor))->behavior.handle = (s32)(1U << (u32)index);
         if (((struct ActorRenderSettings *)(renderSettings))->drawShadow != 0) {
             GameObject_DrawActorShadow(actor, NULL, renderSettings);
 #line 191
         }
         if (*(s32 *)renderSettings != 0) {
-            one = 1;
             Geometry_DrawModelResource(((void **)(((struct ActorRenderSettings *)(renderSettings))->view)),
 #line 195
-                          ((void *)(((struct LevelActor *)(actor))->animationMatrices)), one,
+                          ((void *)(((struct LevelActor *)(actor))->animationMatrices)), 1,
 #line 196
-                          (char *)&((LevelActor *)actor)->lighting + (((g_lightingBufferIndex << one) + g_lightingBufferIndex) << 3),
+                          &((LevelActor *)actor)->lighting[g_lightingBufferIndex],
                           0, ((struct LevelActor *)(actor))->renderPass);
             Gobjinst_SpawnAnimatedModelViewEffect(actor, renderSettings);
         }
@@ -202,24 +201,22 @@ void Gobjinst_DrawMaskedModel(struct LevelActor *actor,
 
 void Gobjinst_DrawMaskedModelWithLighting(void *actor, void *unusedShadowContext, void *renderSettings, Block24 *lighting) {
     s8 index;
-    s32 one;
 
     _Static_assert(sizeof(Block24) == sizeof(Shared_ParticleLighting), "lighting block size");
     __builtin_memcpy(&((LevelActor *)actor)->lighting[g_lightingBufferIndex], lighting, sizeof(Block24));
     index = ((struct LevelActor *)(actor))->team;
-    if (index != -1) {
-        ((struct LevelActor *)(actor))->behavior.handle = 1 << index;
+    if (index >= 0 && index < 32) {
+        ((struct LevelActor *)(actor))->behavior.handle = (s32)(1U << (u32)index);
         if (((struct ActorRenderSettings *)(renderSettings))->drawShadow != 0) {
             GameObject_DrawActorShadow(actor, NULL, renderSettings);
 #line 214
         }
         if (*(s32 *)renderSettings != 0) {
-            one = 1;
             Geometry_DrawModelResource(((void **)(((struct ActorRenderSettings *)(renderSettings))->view)),
 #line 218
-                          ((void *)(((struct LevelActor *)(actor))->animationMatrices)), one,
+                          ((void *)(((struct LevelActor *)(actor))->animationMatrices)), 1,
 #line 219
-                          (char *)&((LevelActor *)actor)->lighting + (((g_lightingBufferIndex << one) + g_lightingBufferIndex) << 3),
+                          &((LevelActor *)actor)->lighting[g_lightingBufferIndex],
                           0, ((struct LevelActor *)(actor))->renderPass);
             Gobjinst_SpawnAnimatedModelViewEffect(actor, renderSettings);
         }

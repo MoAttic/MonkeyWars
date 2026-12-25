@@ -41,6 +41,79 @@ static bool cue_refused(const char *members, const char *word)
 }
 
 /**
+ * Parses a table of one cue row and one path and returns the status.
+ *
+ * @param id The id as written.
+ * @param path The path as written, between its quotes.
+ * @param gain The gain as written.
+ * @return The parse status. A table is released.
+ */
+static int parse_row(const char *id, const char *path, const char *gain)
+{
+    char text[1024], why[160];
+    S_CueTable table;
+    (void)snprintf(text, sizeof text,
+                   "{\"cues\":[{\"id\":%s,\"path\":\"%s\",\"gain\":%s,\"loop\":false," PLAIN "}],\"tracks\":[]}", id, path,
+                   gain);
+    const int rc = parse(text, &table, why);
+    CHECK(rc == MOTECH_OK || (table.cues == nullptr && table.cue_count == 0));
+    S_CuesFree(&table);
+    return rc;
+}
+
+/**
+ * Checks values at and past the limits of every member, and calls with missing arguments.
+ */
+static void check_limits(void)
+{
+    char why[160];
+    S_CueTable table;
+
+    CHECK(parse_row("4294967295", "a", "0") == MOTECH_OK);
+    CHECK(parse_row("4294967296", "a", "1") == MOTECH_ERR_FORMAT);
+    CHECK(parse_row("1.5", "a", "1") == MOTECH_ERR_FORMAT);
+    CHECK(parse_row("1", "a", "1e39") == MOTECH_ERR_FORMAT);
+    CHECK(parse_row("1", "a", "1e999") == MOTECH_ERR_FORMAT);
+    CHECK(parse_row("1", "a", "NaN") == MOTECH_ERR_FORMAT);
+    CHECK(parse_row("1", "a", "Infinity") == MOTECH_ERR_FORMAT);
+    CHECK(parse_row("1", "a\\u0000b", "1") == MOTECH_ERR_FORMAT);
+
+    char path[S_CUE_PATH + 1];
+    memset(path, 'p', sizeof path);
+    path[S_CUE_PATH - 1] = '\0';
+    CHECK(parse_row("1", path, "1") == MOTECH_OK);
+    path[S_CUE_PATH - 1] = 'p';
+    path[S_CUE_PATH] = '\0';
+    CHECK(parse_row("1", path, "1") == MOTECH_ERR_FORMAT);
+
+    CHECK(cue_refused("\"loop\":true,\"loop_start\":984,\"loop_end\":984", "loop_end"));
+    CHECK(cue_refused("\"loop\":false,\"loop_start\":-1,\"loop_end\":0", "loop_start"));
+    CHECK(cue_refused("\"loop\":false,\"loop_start\":4294967296,\"loop_end\":0", "loop_start"));
+    CHECK(cue_refused("\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":32768", "cents"));
+    CHECK(cue_refused("\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":-32769", "swing_base"));
+    CHECK(cue_refused("\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,"
+                      "\"swing_reach\":32768",
+                      "swing_reach"));
+    CHECK(cue_refused("\"loop\":false,\"loop_start\":0,\"loop_end\":0,\"cents\":0,\"swing_base\":0,\"swing_reach\":0,"
+                      "\"falloff\":-1",
+                      "falloff"));
+    CHECK(parse("{\"cues\":[],\"tracks\":[{\"id\":5,\"path\":\"a\",\"gain\":1,\"loop\":false,\"fade_ms\":-1}]}", &table,
+                why) == MOTECH_ERR_FORMAT &&
+          strstr(why, "fade_ms"));
+    CHECK(parse("{\"cues\":[7],\"tracks\":[]}", &table, why) == MOTECH_ERR_FORMAT && strstr(why, "object"));
+
+    /* the problem text is optional and is cut to its room */
+    CHECK(S_CuesParse("[]", 2, &table, nullptr, 0) == MOTECH_ERR_FORMAT);
+    char tiny[4] = "xyz";
+    CHECK(S_CuesParse("[]", 2, &table, tiny, 0) == MOTECH_ERR_FORMAT && strcmp(tiny, "xyz") == 0);
+    CHECK(S_CuesParse("[]", 2, &table, tiny, sizeof tiny) == MOTECH_ERR_FORMAT && strlen(tiny) == sizeof tiny - 1);
+    CHECK(S_CuesParse("", 0, &table, why, sizeof why) == MOTECH_ERR_FORMAT);
+
+    CHECK(S_CuesCue(nullptr, 0) == nullptr && S_CuesTrack(nullptr, 0) == nullptr);
+    S_CuesFree(nullptr);
+}
+
+/**
  * Runs the cue table checks.
  *
  * @return 0 when every check passes.
@@ -149,5 +222,6 @@ int main(void)
 
     CHECK(S_CuesParse(nullptr, 0, &table, why, sizeof why) == MOTECH_ERR_INVALID);
     CHECK(S_CuesParse("{}", 2, nullptr, why, sizeof why) == MOTECH_ERR_INVALID);
+    check_limits();
     return 0;
 }

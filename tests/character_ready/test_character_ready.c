@@ -982,6 +982,43 @@ static void check_pack_character(void) {
     g_joinRequestEntries[0] = bot;
 }
 
+/** An action from a seat outside the four, or on an id its page has not, is refused and turns nothing. */
+static void check_hostile_actions(void) {
+    static const int seats[] = {-1, UI_SELECT_PLAYERS, INT32_MAX, INT32_MIN};
+    static const MwuiActionKind kinds[] = {MWUI_ACT_FOCUS, MWUI_ACT_ACTIVATE, MWUI_ACT_ADJUST, MWUI_ACT_BACK};
+    const int blocks = s_blocks;
+    open_characters(2);
+    const s32 kind = entry_of(0)->kind;
+    for (size_t s = 0; s < sizeof seats / sizeof seats[0]; s++) {
+        for (size_t k = 0; k < sizeof kinds / sizeof kinds[0]; k++) {
+            Test_Check(act_as(seats[s], kinds[k], UI_SELECT_ID_CHARACTER_CELL + ROW_SIXTH, 1) == MOTECH_ERR_INVALID,
+                       "a seat outside the four is refused on the character page");
+        }
+    }
+    Test_Check(act(MWUI_ACT_ACTIVATE, -1, 0) == MOTECH_ERR_NOT_FOUND && act(MWUI_ACT_ACTIVATE, INT32_MAX, 0) == MOTECH_ERR_NOT_FOUND &&
+                   entry_of(0)->kind == kind && entry_of(0)->selectionState == 1,
+               "an id the character page has not is refused");
+    Test_Check(G_MenuSelectAction(UI_SELECT_OWNER_CHARACTER, nullptr) == MOTECH_ERR_INVALID, "a missing action is refused");
+
+    (void)confirm_character(0, ROW_FIRST);
+    (void)confirm_character(1, ROW_SECOND);
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT, "the confirms lead to the loadouts");
+    const int column = g_equipmentAndResultsScreen->panels[0].selection;
+    for (size_t s = 0; s < sizeof seats / sizeof seats[0]; s++) {
+        for (size_t k = 0; k < sizeof kinds / sizeof kinds[0]; k++) {
+            Test_Check(act_as(seats[s], kinds[k], UI_SelectEquipRow(0, 0), 1) == MOTECH_ERR_INVALID,
+                       "a seat outside the four is refused on the loadout page");
+        }
+    }
+    Test_Check(act(MWUI_ACT_ACTIVATE, 0, 0) == MOTECH_ERR_NOT_FOUND &&
+                   act(MWUI_ACT_ACTIVATE, UI_SelectEquipRow(UI_SELECT_PLAYERS, 0), 0) == MOTECH_ERR_NOT_FOUND &&
+                   act(MWUI_ACT_ACTIVATE, INT32_MAX, 0) == MOTECH_ERR_NOT_FOUND &&
+                   g_equipmentAndResultsScreen->panels[0].selection == column && Equip_PlayerIsChoosing(0),
+               "a row past the racks is refused");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_blocks == blocks,
+               "back releases both pages");
+}
+
 /**
  * Runs the Create Match checks.
  * @return 0 when every check passed
@@ -1005,5 +1042,6 @@ int main(void) {
     check_viewports();
     check_medals();
     check_pack_character();
+    check_hostile_actions();
     return 0;
 }

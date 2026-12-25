@@ -219,6 +219,39 @@ static void check_powerups(void)
     Pickup_ShowFeedback(nullptr, nullptr);
 }
 
+/** Ammunition stops at the capacity, a pickup of no class adds none and a dead player is not healed. */
+static void check_ammo_and_health_edges(void)
+{
+    SharedPlayer *player = reset();
+    PickupWeaponRow weapon = {{nullptr, 0, 0, 0}};
+    weapon.ammoSlot = -1;
+    weapon.ammoCount = 50;
+    static SharedPlayer before;
+    before = *player;
+    Test_Check(Pickup_ApplyAmmo(player, &weapon) == 1 && same_bytes(&before, player, sizeof before),
+               "a pickup of no ammunition class adds nothing");
+    weapon.ammoSlot = AMMO_CLASS_COUNT - 1;
+    player->ammo[AMMO_CLASS_COUNT - 1] = CAPACITY - 1;
+    Test_Check(Pickup_ApplyAmmo(player, &weapon) == 1 && player->ammo[AMMO_CLASS_COUNT - 1] == CAPACITY,
+               "the last class stops at its capacity");
+
+    const PickupBundleRow bundle = {{nullptr, 0, 0, 0}, {INT16_MAX, 0, 1}, Pickup_ApplyAmmoBundle};
+    player->ammo[0] = 0;
+    player->ammo[2] = CAPACITY;
+    Test_Check(Pickup_ApplyAmmoBundle(player, &bundle) == 1 && player->ammo[0] == CAPACITY && player->ammo[1] == 0 &&
+                   player->ammo[2] == CAPACITY,
+               "a bundle stops each class at its capacity");
+
+    const PickupHealthRow health = {{nullptr, 0, 0, 0}, 1, 100, Pickup_ApplyHealth};
+    static const s32 dead[] = {0, -1, INT32_MIN};
+    for (size_t i = 0; i < sizeof dead / sizeof dead[0]; i++) {
+        player->health = dead[i];
+        Test_Check(Pickup_ApplyHealth(player, &health) == 0 && player->health == dead[i], "a dead player is not healed");
+    }
+    player->health = MAX_HEALTH;
+    Test_Check(Pickup_ApplyHealth(player, &health) == 1 && player->health == MAX_HEALTH, "full health stays full");
+}
+
 /**
  * Runs the pickup handler checks.
  *
@@ -231,6 +264,7 @@ int main(void)
     check_bonus_items();
     check_caps();
     check_powerups();
+    check_ammo_and_health_edges();
     puts("pickup apply: ok");
     return 0;
 }

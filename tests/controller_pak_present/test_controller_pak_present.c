@@ -8,9 +8,13 @@
 #include "input/in_script.h"
 #include "test_check.h"
 
+#include <stdint.h>
 #include <string.h>
 
 extern void Control_EnableAllControllerPaks(void);
+extern void Control_DisableAllControllerPaks(void);
+extern void Control_EnableControllerPak(int controllerPort);
+extern void Control_DisableControllerPak(int controllerPort);
 extern s32 Control_TakePakChange(s32 controllerPort);
 
 static MoTechCvarRegistry *cvars;
@@ -52,6 +56,51 @@ static void check_cards(unsigned mask)
     IN_PadStatusAll(g_controllerQueryStatus);
     for (int port = 0; port < IN_PLAYERS; port++)
         Test_Check(Control_IsControllerPakPresent(port) == (int)(mask >> port & 1u), "the port reports its own card");
+}
+
+/** Queries the pads and tracks the cards once a frame for one second. */
+static void run_second(int hz)
+{
+    for (int frame = 0; frame < hz; frame++) {
+        IN_PadStatusAll(g_controllerQueryStatus);
+        Control_TrackControllerPakChanges();
+    }
+}
+
+/** A card held in, pulled and put back over whole seconds raises one change at any frame rate. */
+static void check_rate(int hz)
+{
+    Control_DisableAllControllerPaks();
+    Control_TrackControllerPakChanges();
+    Control_EnableAllControllerPaks();
+    for (int port = 0; port < IN_PLAYERS; port++) {
+        set_card(port, true);
+        run_second(hz);
+        Test_Check(Control_TakePakChange(port) == 0, "a card that stays in raises no change");
+        set_card(port, false);
+        run_second(hz);
+        Test_Check(Control_TakePakChange(port) == 0, "a card that stays out raises no change");
+        set_card(port, true);
+        run_second(hz);
+        Control_DisableControllerPak(port);
+        Test_Check(Control_TakePakChange(port) == 0, "a disabled port reports no change");
+        Control_EnableControllerPak(port);
+        Test_Check(Control_TakePakChange(port) == 1, "the change waits to be taken");
+        run_second(hz);
+        Test_Check(Control_TakePakChange(port) == 0, "one return raises one change");
+        set_card(port, false);
+    }
+}
+
+/** A script for a pad that does not exist, or a stick past its travel, is refused, and so is a missing storage. */
+static void check_refusals(void)
+{
+    Test_Check(IN_ScriptPad(-1, 0, 0, 0) == MOTECH_ERR_INVALID && IN_ScriptPad(IN_PLAYERS, 0, 0, 0) == MOTECH_ERR_INVALID &&
+                   IN_ScriptPad(INT32_MAX, 0, 0, 0) == MOTECH_ERR_INVALID &&
+                   IN_ScriptPad(0, 0, 81, 0) == MOTECH_ERR_INVALID && IN_ScriptPad(0, 0, 0, -81) == MOTECH_ERR_INVALID,
+               "a bad script is refused");
+    Test_Check(IN_PakInit(nullptr, &card_files) == MOTECH_ERR_INVALID && IN_PakInit(cvars, nullptr) == MOTECH_ERR_INVALID,
+               "the card slots need a registry and files");
 }
 
 int main(void)
@@ -102,6 +151,9 @@ int main(void)
         set_card(port, false);
         IN_PadStatusAll(g_controllerQueryStatus);
     }
+    check_rate(984);
+    check_rate(37);
+    check_refusals();
     motech_cvar_registry_destroy(cvars);
     return 0;
 }

@@ -41,6 +41,28 @@ int main(void)
     memset(level.m_Direction, 0, sizeof level.m_Direction);
     Scene_LoadSceneLight(&scene);
     Test_Check(scene.lightDirection[1] == -76 && scene.lightDirection[2] == 101, "a level with no direction keeps the last one");
+
+    /* The ends of the signed bytes and a direction of length one all come out at the full length. */
+    static const struct {
+        signed char in[3];
+        short out[3];
+    } ends[] = {
+        {{-128, 0, 0}, {-127, 0, 0}},
+        {{0, 127, 0}, {0, 127, 0}},
+        {{0, 0, -1}, {0, 0, -127}},
+        {{-128, -128, -128}, {-73, -73, -73}},
+    };
+    for (size_t i = 0; i < sizeof ends / sizeof ends[0]; i++) {
+        memcpy(level.m_Direction, ends[i].in, sizeof level.m_Direction);
+        memset(level.m_AmbientLight, 0, sizeof level.m_AmbientLight);
+        memset(level.m_DirectionalLight, 255, sizeof level.m_DirectionalLight);
+        Scene_LoadSceneLight(&scene);
+        Test_Check(scene.lightDirection[0] == ends[i].out[0] && scene.lightDirection[1] == ends[i].out[1] &&
+                       scene.lightDirection[2] == ends[i].out[2],
+                   "an extreme direction is scaled to full length");
+        Test_Check(colour_is(g_savedPlayerModelLighting, 0, 0, 0) && colour_is(g_savedSecondaryMenuByteOptions, 255, 255, 255),
+                   "black and white are saved whole");
+    }
     puts("scene_light: ok");
     return 0;
 }

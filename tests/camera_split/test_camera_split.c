@@ -231,6 +231,57 @@ static void test_three_players_at_frame_rates(void) {
     }
 }
 
+/* One and two views at the extreme sizes: one keeps the whole frame, two cut the inset area in the direction the option
+ * names whatever the shape of the frame. */
+static void test_fewer_players_at_dynamic_sizes(void) {
+    Rect r[2];
+    for (size_t f = 0; f < sizeof split_dynamic_frames / sizeof *split_dynamic_frames; f++) {
+        const SplitFrame *frame = &split_dynamic_frames[f];
+        const float wide = frame->width - 8.0f, tall = frame->height - 12.0f;
+        g_hudReferenceViewportWidth = (s32)frame->width;
+        g_hudReferenceViewportHeight = (s32)frame->height;
+        layout(1, 0, 0, 0, r);
+        expect_near(frame->name, r[0], (Rect){0.0f, 0.0f, frame->width, frame->height});
+        layout(2, 0, 0, 1, r);
+        expect_near(frame->name, r[0], (Rect){4.0f, 6.0f, wide * 0.5f, tall});
+        expect_near(frame->name, r[1], (Rect){4.0f + wide * 0.5f, 6.0f, wide * 0.5f, tall});
+        layout(2, 0, 0, 0, r);
+        expect_near(frame->name, r[0], (Rect){4.0f, 6.0f, wide, tall * 0.5f});
+        expect_near(frame->name, r[1], (Rect){4.0f, 6.0f + tall * 0.5f, wide, tall * 0.5f});
+    }
+    g_hudReferenceViewportWidth = 320;
+    g_hudReferenceViewportHeight = 240;
+}
+
+/* No player camera, or a damaged count below zero, leaves the rendering camera on the whole reference screen. */
+static void test_no_views(void) {
+    static const int counts[] = {0, -1};
+    for (size_t i = 0; i < sizeof counts / sizeof *counts; i++) {
+        memset(&arena, 0, sizeof arena);
+        arena.state.active.count = counts[i];
+        Camera_UpdateViewportLayoutAndBounds(&arena.state);
+        const GameplayCamera *whole = &arena.state.rendering;
+        EXPECT(whole->viewLeft == 0 && whole->viewTop == 0 && whole->viewWidth == 320 && whole->viewHeight == 240,
+               "%d views: the rendering camera lost the reference screen", counts[i]);
+        EXPECT(arena.cams[0].viewWidth == 0, "%d views: a view off the list was written", counts[i]);
+    }
+}
+
+/* A value the 3 PLAYER LAYOUT option cannot hold still leaves three views on one of its three places. */
+static void test_hostile_placement_values(void) {
+    static const char *const values[] = {"-1", "3", "2147483647", "-2147483648", "nan", "inf", ""};
+    Rect r[3];
+    for (size_t i = 0; i < sizeof values / sizeof *values; i++) {
+        set_three_player_layout(COM_SPLIT_PLACE_LEFT);
+        (void)motech_cvar_set(motech_engine_cvars(engine), "g_threePlayerLayout", values[i]);
+        layout(3, 0, 0, 0, r);
+        EXPECT(r[2].left == k_third_left[0] || r[2].left == k_third_left[1] || r[2].left == k_third_left[2],
+               "\"%s\" put the third view at %g", values[i], r[2].left);
+        EXPECT(r[2].top == 120 && r[2].width == 156 && r[2].height == 114, "\"%s\" resized the third view", values[i]);
+    }
+    set_three_player_layout(COM_SPLIT_PLACE_LEFT);
+}
+
 static void test_one_player(void) {
     Rect r[1];
     layout(1, 0, 0, 0, r);
@@ -293,6 +344,9 @@ int main(void) {
     test_two_players();
     test_two_players_on_the_small_grid();
     test_four_players();
+    test_fewer_players_at_dynamic_sizes();
+    test_no_views();
+    test_hostile_placement_values();
     Sys_EngineBind(nullptr);
     motech_engine_destroy(engine);
     if (failures) { (void)printf("%d failure(s)\n", failures); return 1; }

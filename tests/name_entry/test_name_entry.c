@@ -13,6 +13,7 @@
 #include "test_check.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <string.h>
 
 extern s32 Setup_AppendNameCharacter(MenuBuildEntry *textEntry, MenuRules *menuRules);
@@ -195,9 +196,65 @@ static void check_debug_text(void)
     field.get = (void *)number;
     widget.resource = (intptr_t)&field;
     Test_Check(strcmp(Menu_GetDynamicItemText(&widget), "5.00") == 0, "the value is scaled and formatted");
+    static const int unknown[] = {-1, 9, INT32_MAX};
+    for (size_t i = 0; i < sizeof unknown / sizeof unknown[0]; i++) {
+        field.type = unknown[i];
+        Test_Check(strcmp(Menu_GetDynamicItemText(&widget), "0.00") == 0, "a value of no known type reads as zero");
+    }
     field.get = nullptr;
     Test_Check(Menu_GetDynamicItemText(&widget)[0] == '\0', "a field with no reader has no text");
     Test_Check(Menu_GetDynamicItemText(nullptr)[0] == '\0', "no item has no text");
+}
+
+/** A damaged spinner, a player before the list and a menu with no entries write no name. */
+static void check_hostile(void)
+{
+    static NameSpinnerEntry before[SPINNERS];
+    static const s32 damaged[][2] = {{-1, 0}, {0, -1}, {INT32_MIN, 0}, {0, INT32_MAX}, {8, 0}, {0, 8}};
+    for (size_t i = 0; i < sizeof damaged / sizeof damaged[0]; i++) {
+        reset(0);
+        g_multiplayerNameEntryStates[0].count = damaged[i][0];
+        g_multiplayerNameEntryStates[0].value = damaged[i][1];
+        memcpy(before, g_multiplayerNameEntryStates, sizeof before);
+        append(0, 'Z');
+        Test_Check(same_bytes(before, g_multiplayerNameEntryStates, sizeof before), "a damaged spinner takes no character");
+    }
+
+    reset(0);
+    g_gameSession.menu[0].m_Players = &players[1];
+    memset(g_multiplayerNameEntryStates, 0x5A, sizeof g_multiplayerNameEntryStates);
+    memcpy(before, g_multiplayerNameEntryStates, sizeof before);
+    append(0, 'Z');
+    Setup_SetupNameSpinner(&menu);
+    (void)Setup_UpdateNameCursor(nullptr, &menu);
+    Test_Check(same_bytes(before, g_multiplayerNameEntryStates, sizeof before), "a player before the list has no spinner");
+    Test_Check(model.part[0].flags == HIGHLIGHT, "and the first slot is highlighted");
+
+    reset(0);
+    menu.entries = nullptr;
+    memcpy(before, g_multiplayerNameEntryStates, sizeof before);
+    Setup_SetupNameSpinner(&menu);
+    static MenuBuildEntry empty;
+    static MenuRules rules;
+    rules.player = &players[0];
+    (void)Setup_AppendNameCharacter(&empty, &rules);
+    Test_Check(same_bytes(before, g_multiplayerNameEntryStates, sizeof before), "a menu or an entry with nothing writes nothing");
+
+    spin(0, "AB");
+    menu.selected = 0;
+    s_left = 1;
+    (void)Setup_UpdateNameCursor(nullptr, &menu);
+    s_left = 0;
+    Test_Check(g_multiplayerNameEntryStates[0].value == 2, "the keys move no cursor on another row");
+
+    g_gameSettings.counters.m_GameOverTimer = (float)GAME_TIME_UNITS_PER_SECOND;
+    g_frameElapsedTime = 0.0f;
+    Multi_DecreaseGameOverTimer(nullptr, nullptr, nullptr);
+    Test_Check(g_gameSettings.counters.m_GameOverTimer == (float)GAME_TIME_UNITS_PER_SECOND, "no time passes in no time");
+    g_frameElapsedTime = INFINITY;
+    Multi_DecreaseGameOverTimer(nullptr, nullptr, nullptr);
+    Test_Check(g_gameSettings.counters.m_GameOverTimer == 0.0f, "an endless frame stops at zero");
+    g_frameElapsedTime = 0.0f;
 }
 
 /**
@@ -213,6 +270,7 @@ int main(void)
     check_rate(984);
     check_rate(37);
     check_debug_text();
+    check_hostile();
     puts("name entry: ok");
     return 0;
 }

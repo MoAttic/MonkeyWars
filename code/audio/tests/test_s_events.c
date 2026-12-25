@@ -140,6 +140,65 @@ static void check_added_cues(void)
 }
 
 /**
+ * Checks that values that are not numbers, out of range handles and bad listeners are refused.
+ */
+static void check_hostile(void)
+{
+    static const MoTechHost host = {.log = count_error};
+    const float origin[3] = {0, 0, 0};
+    const float forward[3] = {0, 0, 1};
+    const float not_a_number[3] = {0, NAN, 0};
+    const float endless[3] = {0, 0, INFINITY};
+    const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
+
+    S_EventsAttach(&host);
+    errors = 0;
+    S_ListenerSet(INT32_MIN, origin, forward);
+    S_ListenerSet(INT32_MAX, origin, forward);
+    S_ListenerSet(0, nullptr, forward);
+    S_ListenerSet(0, origin, nullptr);
+    S_ListenerSet(0, not_a_number, forward);
+    S_ListenerSet(0, origin, endless);
+    CHECK(errors == 6);
+
+    static const float wrong[] = {NAN, INFINITY, -INFINITY, -1.0f};
+    for (size_t i = 0; i < sizeof wrong / sizeof wrong[0]; i++) {
+        const S_EventSource gain = {.gain = wrong[i], .pitch = 1.0f};
+        const S_EventSource pitch = {.gain = 1.0f, .pitch = wrong[i]};
+        CHECK(S_EventPlay(1, &gain, nullptr) == MOTECH_ERR_INVALID);
+        CHECK(S_EventPlay(1, &pitch, nullptr) == MOTECH_ERR_INVALID);
+        CHECK(S_EventSet(5, &gain) == MOTECH_ERR_INVALID);
+        CHECK(S_EventAnim(1, wrong[i], &flat, nullptr) == MOTECH_ERR_INVALID);
+        CHECK(S_MusicTrack(1, wrong[i], false) == MOTECH_ERR_INVALID);
+    }
+    for (int axis = 0; axis < 3; axis++) {
+        S_EventSource lost = {.gain = 1.0f, .pitch = 1.0f, .player = S_EVENT_NEAREST, .spatial = true};
+        lost.position[axis] = NAN;
+        CHECK(S_EventPlay(1, &lost, nullptr) == MOTECH_ERR_INVALID);
+        lost.position[axis] = INFINITY;
+        CHECK(S_EventPlay(1, &lost, nullptr) == MOTECH_ERR_INVALID);
+    }
+
+    CHECK(S_EventStop(UINT32_MAX) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_EventState(UINT32_MAX) == 0);
+    CHECK(S_EventSet(UINT32_MAX, &flat) == MOTECH_ERR_NOT_FOUND);
+    CHECK(S_EventSet(0, &flat) == MOTECH_ERR_NOT_FOUND);
+
+    static const float pans[] = {2.0f, -2.0f, INFINITY, -INFINITY, NAN};
+    for (size_t i = 0; i < sizeof pans / sizeof pans[0]; i++) {
+        float loud = NAN, balance = NAN;
+        S_EventBalance(pans[i], &loud, &balance);
+        CHECK(near(loud, 1.0f) && near(fabsf(balance), 1.0f));
+    }
+    CHECK(near(S_EventFalloff(INFINITY, S_FALLOFF_PLAIN), 0.0f));
+    CHECK(near(S_EventFalloff(-INFINITY, S_FALLOFF_PLAIN), 1.0f));
+    CHECK(near(S_EventFalloff(0.0f, S_FALLOFF_COUNT), 0.0f));
+    const float above[3] = {0, 10, 0};
+    CHECK(near(S_EventPan(origin, forward, above), 0.0f));
+    S_EventsDetach();
+}
+
+/**
  * Runs the event checks.
  *
  * @return 0 when every check passes.
@@ -246,5 +305,6 @@ int main(void)
     S_EventsDetach();
     check_missing_cues();
     check_added_cues();
+    check_hostile();
     return 0;
 }

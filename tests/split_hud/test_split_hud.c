@@ -7,6 +7,7 @@
  * corner icon or a line of text inside a panel. */
 #include "PORT/HUD_COUNTER.H"
 
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 
@@ -164,6 +165,46 @@ static void check_refusals(void) {
     spec.count = 0;
     Test_Check(Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, &spec, cells) == COM_SPLIT_ERR_SURFACE,
                "a division of no views is refused");
+    Test_Check(Com_SplitApplyPlacement(INT_MIN, &spec, cells) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyPlacement(INT_MAX, &spec, cells) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyLayout(-1, 2, &spec) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyLayout(COM_SPLIT_LAYOUT_COUNT, 2, &spec) == COM_SPLIT_ERR_LAYOUT &&
+                   Com_SplitApplyLayout(COM_SPLIT_LAYOUT_ROWS, 2, NULL) == COM_SPLIT_ERR_LAYOUT,
+               "a layout value outside its range is refused");
+    static const int counts[] = {-1, COM_VIEWPORT_MAX_CELLS + 1, INT_MIN, INT_MAX};
+    for (size_t i = 0; i < sizeof counts / sizeof *counts; ++i) {
+        spec.count = counts[i];
+        Test_Check(Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, &spec, cells) == COM_SPLIT_ERR_SURFACE,
+                   "a count of views outside the contract is refused");
+    }
+    spec.count = 3;
+    static const float sizes[] = {0.0f, -1.0f, NAN, INFINITY};
+    for (size_t i = 0; i < sizeof sizes / sizeof *sizes; ++i) {
+        spec.width = sizes[i];
+        Test_Check(Com_SplitApplyPlacement(COM_SPLIT_PLACE_RIGHT, &spec, cells) == COM_SPLIT_ERR_SURFACE,
+                   "a viewport with no usable size is refused");
+    }
+}
+
+/** The fit of a picture stays inside a target of any size, and a target or scale of nothing is refused. */
+static void check_fit_edges(void) {
+    HudFitFrame fit;
+    for (size_t f = 0; f < sizeof split_dynamic_frames / sizeof *split_dynamic_frames; ++f) {
+        const uint32_t width = (uint32_t)split_dynamic_frames[f].width;
+        const uint32_t height = (uint32_t)split_dynamic_frames[f].height;
+        Test_Check(Hud_FitContain(width, height, 480, 360, &fit), "an extreme target has a fit");
+        Test_Check(fit.x >= 0.0f && fit.y >= 0.0f && fit.x + fit.width <= split_dynamic_frames[f].width + 0.01f &&
+                       fit.y + fit.height <= split_dynamic_frames[f].height + 0.01f &&
+                       near_to(fit.width / fit.height, 4.0f / 3.0f, 0.001f),
+                   "the fit keeps the shape inside the target");
+    }
+    Test_Check(!Hud_FitContain(0, 777, 480, 360, &fit) && !Hud_FitContain(1337, 0, 480, 360, &fit) &&
+                   !Hud_FitContain(1337, 777, 0, 360, &fit) && !Hud_FitContain(1337, 777, 480, 0, &fit) &&
+                   !Hud_FitContain(1337, 777, 480, 360, NULL),
+               "an empty target, picture or result is refused");
+    Test_Check(Hud_FitSquareWidth(0.0f, 1.0f) == 1.0f && Hud_FitSquareWidth(-1.0f, 1.0f) == 1.0f &&
+                   Hud_FitSquareWidth(NAN, 1.0f) == 1.0f,
+               "a scale of nothing leaves the width alone");
 }
 
 int main(void) {
@@ -182,6 +223,7 @@ int main(void) {
         check_rate(split_rates[r]);
     }
     check_refusals();
+    check_fit_edges();
     (void)printf("split_hud: %d checks over %zu combos, 5 frames and 2 grids\n", s_checks, SPLIT_COMBO_COUNT);
     return 0;
 }

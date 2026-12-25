@@ -44,10 +44,18 @@ int main(void) {
 
     check_amounts(requirements, sizeof requirements / sizeof requirements[0]);
     check_amounts(costs, sizeof costs / sizeof costs[0]);
+    static_assert(sizeof requirements / sizeof requirements[0] == 25, "every requirement row is listed");
+    static_assert(sizeof capacities / sizeof capacities[0] == 45, "every capacity row from 15 to 59 is listed");
+    static_assert(sizeof costs / sizeof costs[0] == 21, "every cost row is listed");
+    bool used[sizeof capacity_of / sizeof capacity_of[0]] = {false};
     for (size_t i = 0; i < sizeof capacities / sizeof capacities[0]; ++i) {
         const unsigned short slot = capacities[i][0];
         Test_Check(slot < sizeof capacity_of / sizeof capacity_of[0], "a capacity row names a slot class");
         Test_Check(capacities[i][1] == capacity_of[slot], "every row of a class holds the same count");
+        used[slot] = true;
+    }
+    for (size_t slot = 0; slot < sizeof used / sizeof used[0]; ++slot) {
+        Test_Check(used[slot], "every slot class has a row");
     }
     puts("ammo_tables: ok");
     return 0;

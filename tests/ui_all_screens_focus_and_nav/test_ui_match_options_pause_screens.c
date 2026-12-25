@@ -1,0 +1,315 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The match, options, pause and players screens, opened through the real registry. Every pad input
+ * rebuilds the page as the game does after an action, rows that vanish leave the cursor on a row
+ * that exists, the pointer hits and misses at odd window sizes, and a game state out of range is
+ * refused. Only the game side of the seam is faked. */
+#include <limits.h>
+#include <math.h>
+#include <stdint.h>
+
+#include "game/include/PORT/MENU_SEAM.H"
+#include "motech/pointer.h"
+#include "motech/viewport.h"
+#include "test_check.h"
+#include "ui/mwui_theme.h"
+#include "ui/screens/match_ids.h"
+#include "ui/screens/options_rows.h"
+#include "ui/screens/pause_ids.h"
+#include "ui/screens/players_state.h"
+#include "ui/ui_screen.h"
+
+/* The pause, match and count screens choose their own row on every build. */
+static const int k_picking[] = {
+    PAUSE_SCREEN_ROOT,        PAUSE_SCREEN_COMPACT,   PAUSE_SCREEN_MATCH, PAUSE_SCREEN_RULES,
+    PAUSE_SCREEN_START,       PAUSE_SCREEN_QUIT,      PAUSE_SCREEN_SKIP,  MATCH_SCREEN_PLAYERS,
+    MATCH_SCREEN_MULTIPLAYER, MATCH_SCREEN_QUICKMATCH};
+/* The screens that build from the row the cursor is on, besides the options pages. */
+static const int k_keeping[] = {
+    MATCH_SCREEN_SCENARIO, MATCH_SCREEN_OPTIONS,  PLAYERS_SCREEN_HUB,     PLAYERS_SCREEN_BINDINGS,
+    PLAYERS_SCREEN_RESET,  PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_DEVICES, PLAYERS_SCREEN_SETTINGS};
+
+static PauseView g_pause;
+static int g_calls;
+static uint64_t g_serial;
+
+int G_MenuAction(int owner, const MwuiAction *action) {
+    (void)owner;
+    (void)action;
+    ++g_calls;
+    return MOTECH_OK;
+}
+
+void G_MenuOpened(int owner) {
+    (void)owner;
+}
+
+void G_MenuClosed(int owner) {
+    (void)owner;
+}
+
+void G_PauseSnapshot(PauseView *view) {
+    *view = g_pause;
+}
+
+int Setup_Prepare(void) {
+    return MOTECH_OK;
+}
+
+int Match_CuePlay(unsigned cue) {
+    (void)cue;
+    return MOTECH_OK;
+}
+
+static int layer_of(int owner) {
+    for (int layer = 0; layer < UI_LAYER_COUNT; ++layer)
+        if (UI_ScreenTop(layer) == owner)
+            return layer;
+    return -1;
+}
+
+static int open_alone(int owner) {
+    UI_ScreenReset();
+    Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the screen opens");
+    const int layer = layer_of(owner);
+    Test_Check(layer >= 0, "the screen tops its layer");
+    return layer;
+}
+
+static int focusable_rows(int layer, UI_SceneRow out[UI_SCENE_MAX_BOXES]) {
+    UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+    const int count = UI_SceneRows(layer, rows, UI_SCENE_MAX_BOXES);
+    Test_Check(count >= 0, "the tree solves");
+    int kept = 0;
+    for (int i = 0; i < count; ++i)
+        if (rows[i].focusable)
+            out[kept++] = rows[i];
+    return kept;
+}
+
+static bool on_a_row(int layer) {
+    UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+    const int count = focusable_rows(layer, rows);
+    for (int i = 0; i < count; ++i)
+        if (rows[i].id == UI_SceneFocus(layer))
+            return true;
+    return count == 0;
+}
+
+/* Every input of the pad, several times over, with the rebuild the game asks for after each one. */
+static void walk(int owner, bool keeps) {
+    static const MwuiInput inputs[] = {MWUI_IN_DOWN,   MWUI_IN_DOWN, MWUI_IN_RIGHT,  MWUI_IN_LEFT,
+                                       MWUI_IN_ACCEPT, MWUI_IN_DOWN, MWUI_IN_UP,     MWUI_IN_BACK,
+                                       MWUI_IN_RIGHT,  MWUI_IN_UP,   MWUI_IN_ACCEPT, MWUI_IN_LEFT};
+    const int layer = open_alone(owner);
+    Test_Check(on_a_row(layer), "an opened screen starts on a row");
+    for (size_t i = 0; i < 2 * sizeof inputs / sizeof inputs[0]; ++i) {
+        Test_Check(UI_ScreenInput(inputs[i % (sizeof inputs / sizeof inputs[0])], 0, 0.5f, 0.5f) ==
+                       MOTECH_OK,
+                   "the screen takes the input");
+        const int before = UI_SceneFocus(layer);
+        Test_Check(UI_ScreenRefresh(owner) == MOTECH_OK, "the screen rebuilds");
+        Test_Check(!keeps || UI_SceneFocus(layer) == before,
+                   "a rebuild keeps the cursor on its row");
+        Test_Check(on_a_row(layer), "a rebuild leaves the cursor on a row");
+    }
+}
+
+static int send(MoTechPointerEventKind kind, float x, float y, float w, float h) {
+    const MoTechPointerEvent event = {
+        .serial = ++g_serial, .kind = kind, .button = MOTECH_POINTER_PRIMARY, .point = {x, y}};
+    g_calls = 0;
+    return UI_ScreenPointer(&event, w, h);
+}
+
+static void pointer(int owner) {
+    static const float sizes[][2] = {{1, 1}, {1337, 777}, {419, 1999}};
+    const float aspect = mwui_theme_shared()->design_w / mwui_theme_shared()->design_h;
+    const int layer = open_alone(owner);
+    UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+    const int count = focusable_rows(layer, rows);
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        const float w = sizes[s][0], h = sizes[s][1];
+        MoTechViewportRect fit;
+        Test_Check(motech_viewport_fit(w, h, aspect, &fit) == MOTECH_OK,
+                   "the picture fits the window");
+        for (int i = 0; i < count; ++i) {
+            const float x = fit.x + 0.5f * (rows[i].x0 + rows[i].x1) * fit.w;
+            const float y = fit.y + 0.5f * (rows[i].y0 + rows[i].y1) * fit.h;
+            Test_Check(send(MOTECH_POINTER_MOVE, x, y, w, h) == MOTECH_OK &&
+                           UI_SceneFocus(layer) == rows[i].id,
+                       "a pointer on a row takes the cursor there");
+        }
+        const int before = UI_SceneFocus(layer);
+        const MoTechPointerEventKind kinds[] = {MOTECH_POINTER_MOVE, MOTECH_POINTER_PRESS,
+                                                MOTECH_POINTER_RELEASE};
+        for (size_t k = 0; k < sizeof kinds / sizeof kinds[0]; ++k)
+            Test_Check(send(kinds[k], -3.0f * w, -3.0f * h, w, h) == MOTECH_OK && g_calls == 0,
+                       "a pointer outside the window reaches nothing");
+        Test_Check(UI_SceneFocus(layer) == before, "a miss leaves the cursor");
+    }
+    static const float bad[][2] = {{0, 0}, {-1, 480}, {NAN, 480}, {640, INFINITY}};
+    for (size_t s = 0; s < sizeof bad / sizeof bad[0]; ++s)
+        Test_Check(send(MOTECH_POINTER_MOVE, 1, 1, bad[s][0], bad[s][1]) != MOTECH_OK &&
+                       g_calls == 0,
+                   "a window of no size is refused");
+    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, -1, 0.5f, 0.5f) == MOTECH_ERR_INVALID &&
+                   UI_ScreenInput(MWUI_IN_ACCEPT, 0, NAN, 0.5f) == MOTECH_ERR_INVALID &&
+                   UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.5f, INFINITY) == MOTECH_ERR_INVALID &&
+                   g_calls == 0,
+               "a bad seat or point is refused");
+}
+
+/* Each tab of an options page drops the rows of the others, so the cursor has to move off a row
+ * that left. */
+static void options_tabs(const OptPage *page) {
+    const int layer = open_alone(page->owner);
+    for (int tab = 0; tab < page->tab_count; ++tab) {
+        for (int step = 0; step < 3; ++step)
+            Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.5f, 0.5f) == MOTECH_OK, "down is taken");
+        Test_Check(Options_TabSet(page, tab) == MOTECH_OK &&
+                       UI_ScreenRefresh(page->owner) == MOTECH_OK,
+                   "the tab turns");
+        Test_Check(on_a_row(layer), "a tab change leaves the cursor on a row");
+    }
+    Test_Check(Options_TabSet(page, -1) == MOTECH_ERR_INVALID &&
+                   Options_TabSet(page, page->tab_count) == MOTECH_ERR_INVALID &&
+                   Options_TabAdjust(page, 0) == MOTECH_ERR_INVALID &&
+                   Options_TabAdjust(page, INT_MIN) == MOTECH_ERR_INVALID,
+               "a tab out of range is refused");
+    Options_TabReset(page);
+}
+
+static void options_edges(void) {
+    Test_Check(!Options_PageAt(-1) && !Options_PageAt(Options_PageCount()) &&
+                   !Options_PageAt(INT_MAX) && !Options_PageFind(-1) &&
+                   !Options_PageBuild(nullptr, nullptr),
+               "no page stands outside the table");
+    for (int i = 0; i < Options_PageCount(); ++i) {
+        const OptPage *page = Options_PageAt(i);
+        walk(page->owner, true);
+        pointer(page->owner);
+        if (page->tab_count > 0)
+            options_tabs(page);
+        static const int stale[] = {0, -1, OPT_MAX_ROWS + 1, 9999, INT_MAX};
+        for (size_t k = 0; k < sizeof stale / sizeof stale[0]; ++k) {
+            int focus = stale[k];
+            Test_Check(Options_PageBuild(page, &focus) && (stale[k] == 0 || focus != stale[k]),
+                       "a row that is not on the page is not kept");
+        }
+    }
+}
+
+/* Rows that vanish or lock while the cursor is on them. */
+static void vanishing_rows(void) {
+    g_pause.skip_row = PAUSE_SKIP_MAP;
+    int layer = open_alone(PAUSE_SCREEN_ROOT);
+    for (int i = 0; i < 2; ++i)
+        Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.5f, 0.5f) == MOTECH_OK, "down is taken");
+    Test_Check(UI_SceneFocus(layer) == PAUSE_ROW_SKIP, "the cursor reaches the skip row");
+    g_pause.skip_row = PAUSE_SKIP_HIDDEN;
+    Test_Check(UI_ScreenRefresh(PAUSE_SCREEN_ROOT) == MOTECH_OK && on_a_row(layer),
+               "the skip row leaves");
+
+    for (unsigned locked = 0; locked < 1U << (unsigned)PAUSE_CHEAT_COUNT; ++locked) {
+        for (unsigned i = 0; i < PAUSE_CHEAT_COUNT; ++i)
+            g_pause.cheat_locked[i] = (locked >> i) & 1U ? 1 : 0;
+        layer = open_alone(PAUSE_SCREEN_RULES);
+        Test_Check(on_a_row(layer), "locked cheats are never under the cursor");
+    }
+    g_pause = (PauseView){0};
+
+    layer = open_alone(PLAYERS_SCREEN_BINDINGS);
+    for (int turn = 0; turn < 8; ++turn) {
+        for (int i = 0; i <= turn; ++i)
+            Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.5f, 0.5f) == MOTECH_OK, "down is taken");
+        Players_CategoryTurn(turn < 4 ? 1 : -1);
+        Test_Check(UI_ScreenRefresh(PLAYERS_SCREEN_BINDINGS) == MOTECH_OK,
+                   "the bindings tab turns");
+        Test_Check(UI_ScreenInput(MWUI_IN_DOWN, 0, 0.5f, 0.5f) == MOTECH_OK && on_a_row(layer),
+                   "the cursor finds a row of the new tab");
+    }
+    layer = open_alone(PLAYERS_SCREEN_DEVICES);
+    Players_PlayerTurn(PLAYERS_SCREEN_DEVICES, INT_MIN);
+    Players_DeviceTurn();
+    Test_Check(UI_ScreenRefresh(PLAYERS_SCREEN_DEVICES) == MOTECH_OK && on_a_row(layer),
+               "another device shows");
+    static const int rows[] = {-1, 64, INT_MIN, INT_MAX};
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i)
+        Test_Check(Players_DeviceTune(rows[i]) == -1 && !Players_DeviceAdjust(rows[i], 1) &&
+                       !Players_CellKey(rows[i], 0) && !Players_CellKey(0, rows[i]) &&
+                       !Players_CaptureCell(rows[i], 0),
+                   "a players row out of range does nothing");
+}
+
+static void refused_state(void) {
+    static const PauseView bad[] = {{.skip_row = -1},
+                                    {.skip_row = PAUSE_SKIP_SHUFFLE + 1},
+                                    {.blood = 2},
+                                    {.layout = -1},
+                                    {.gamma = INT_MIN},
+                                    {.gamma = PAUSE_GAMMA_MAX + 1},
+                                    {.notice = PAUSE_NOTICE_GAUNTLET + 1}};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        UI_ScreenReset();
+        g_pause = bad[i];
+        Test_Check(UI_ScreenOpen(PAUSE_SCREEN_COMPACT) == MOTECH_ERR_CONTRACT &&
+                       layer_of(PAUSE_SCREEN_COMPACT) < 0,
+                   "a pause state out of range is refused");
+    }
+    g_pause = (PauseView){
+        .gamma = PAUSE_GAMMA_MAX, .laps = INT_MAX, .players = INT_MIN, .count = INT_MAX};
+    (void)open_alone(PAUSE_SCREEN_MATCH);
+    (void)open_alone(PAUSE_SCREEN_COMPACT);
+    for (int notice = PAUSE_NOTICE_BOX; notice <= PAUSE_NOTICE_GAUNTLET; ++notice) {
+        g_pause = (PauseView){.notice = notice};
+        Test_Check(on_a_row(open_alone(PAUSE_SCREEN_START)), "each notice has its prompt row");
+    }
+    g_pause = (PauseView){0};
+
+    MatchState *match = Match_StateGet();
+    static const int chosen[][2] = {{-1, 0}, {MATCH_CATEGORY_COUNT, 0}, {0, -1}, {0, 17},
+                                    {3, 5},  {INT_MAX, INT_MIN}};
+    for (size_t i = 0; i < sizeof chosen / sizeof chosen[0]; ++i) {
+        UI_ScreenReset();
+        match->category = chosen[i][0];
+        match->selection = chosen[i][1];
+        Test_Check(UI_ScreenOpen(MATCH_SCREEN_SCENARIO) == MOTECH_ERR_CONTRACT,
+                   "an arena out of range is refused");
+    }
+    static const int last[MATCH_CATEGORY_COUNT] = {16, 10, 6, 4};
+    for (int category = 0; category < MATCH_CATEGORY_COUNT; ++category) {
+        match->category = category;
+        match->selection = last[category];
+        const int layer = open_alone(MATCH_SCREEN_SCENARIO);
+        Test_Check(UI_SceneFocus(layer) ==
+                       MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + last[category],
+                   "the chosen arena is under the cursor");
+    }
+    match->category = 0;
+    match->selection = 0;
+    match->options.skill = INT_MAX;
+    for (int i = 0; i < MATCH_LIMIT_COUNT; ++i)
+        match->options.limit_off[i] = 1;
+    Test_Check(on_a_row(open_alone(MATCH_SCREEN_OPTIONS)), "every limit off leaves the other rows");
+    match->options = (MatchOptions){0};
+}
+
+int main(void) {
+    UI_ScreensRegisterAll();
+
+    g_pause = (PauseView){.skip_row = PAUSE_SKIP_MAP, .count = 2, .count_cap = 4};
+    for (size_t i = 0; i < sizeof k_keeping / sizeof k_keeping[0]; ++i) {
+        walk(k_keeping[i], true);
+        pointer(k_keeping[i]);
+    }
+    for (size_t i = 0; i < sizeof k_picking / sizeof k_picking[0]; ++i) {
+        walk(k_picking[i], false);
+        pointer(k_picking[i]);
+    }
+    options_edges();
+    vanishing_rows();
+    refused_state();
+
+    UI_ScreenReset();
+    return 0;
+}

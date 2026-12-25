@@ -34,10 +34,7 @@ extern s32 Animpool_ReleaseSceneEffect(void *effect);
 
 
 
-/* The callee takes both vectors as CVector3, in XMM registers. The Triples hold the same three words. */
-extern void *SpawnModelEffect(void *, void *, s32, CVector3, CVector3, s32, f32);
-#define SpawnModelEffect(a, b, c, rotation, position, owner, lifetime) \
-    SpawnModelEffect(a, b, c, *(CVector3 *)&(rotation), *(CVector3 *)&(position), owner, lifetime)
+#include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 #line 33
 #include "PORT/CENSORED_EFFECTS.H"
 
@@ -108,7 +105,7 @@ void Events_SpawnPositionedEffect(void *unused0, void *targetActorArg, s32 unuse
     scale.x = effectParams.scale;
     scale.y = effectParams.scale;
     scale.z = effectParams.scale;
-    (void)((uintptr_t)(SpawnModelEffect(&g_world.system11778, 0, effectParams.id, zero, targetActor->vec, 0, 0.0f)));
+    (void)((uintptr_t)(SpawnModelEffect((char *)&g_world.system11778, 0, effectParams.id, *(CVector3 *)&zero, *(CVector3 *)&targetActor->vec, NULL, 0.0f)));
 #line 104
 }
 

@@ -10,6 +10,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 #include "test_check.h"
 
 #include <string.h>
@@ -25,11 +26,13 @@ struct Preset *g_currentStagePreset;
 static LevelActor spawner;
 static SceneEffect *next_effect;
 static int spawns, started_effects;
+static Node75 spawn_room;
 
-SceneEffect *SpawnModelEffect(char *container, void *counter, s32 kind, CVector3 rotation, CVector3 position, s32 region,
-                              f32 lifetime)
+void *SpawnModelEffect(char *container, s32 *counter, s32 kind, CVector3 rotation, CVector3 position, void *room,
+                       f32 lifetime)
 {
-    (void)rotation; (void)region; (void)lifetime;
+    (void)rotation; (void)lifetime;
+    Test_Check(room == &spawn_room, "the item starts in the room it was asked for");
     Test_Check(container == (char *)&g_world.system11778, "the item comes from the world's pool");
     Test_Check(counter == &spawner.behavior.actionTimer && kind == ITEM, "the item counts on its spawner");
     Test_Check(position.x == 1.0f && position.y == 2.0f && position.z == 3.0f, "the item starts where it was asked for");
@@ -51,7 +54,7 @@ void Barrel_SpawnActorEffect(void *actor, s32 kind, Triple position, s32 mode)
 static void spawn(SceneEffect *effect)
 {
     const CVector3 position = {1.0f, 2.0f, 3.0f};
-    Params params = {.w = 0};
+    Params params = {.room = &spawn_room};
 
     memcpy(&params.v, &position, sizeof params.v);
     next_effect = effect;

@@ -40,7 +40,7 @@ void Pickup_TryCollectActor(void *actor, void *pickup) {
         return;
     }
     Scene_SetLevelRecordStateBit(&g_world, pickup, 1);
-    Link_DispatchObjectLinks(((struct EffectSlot *)(pickup))->owner, 0x400, actor);
+    Link_DispatchObjectLinks(((struct EffectSlot *)(pickup))->room, 0x400, actor);
 }
 
 #include "COMMON/MENU_MATCH_GLOBALS.H"

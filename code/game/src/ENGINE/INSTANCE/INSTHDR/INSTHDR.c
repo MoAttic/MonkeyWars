@@ -61,7 +61,7 @@ extern CVector3 *Portal_GetGraphPoint(void *, s32);
 
 extern void Graphu64_ScaleVector(void *, void *, f32);
 
-extern void *SpawnModelEffect(void *, void *, s32, CVector3, CVector3, s32, f32);
+#include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 
 
 /* Callers write the lean through a pointer (the MIPS hidden result pointer); a native host cannot call a
@@ -143,7 +143,7 @@ void Insthdr_PlayActorGraphSound(void *actor, CVector3 pos, s32 sound, f32 volum
     emitter = Portal_GetGraphPoint(&g_navigationGraph, Portal_FindNearestPointIndex(&g_navigationGraph, &pos));
     request.position = pos;
     at = request.position;
-    request.owner = ((LevelActor *)actor)->model;
+    request.room = ((LevelActor *)actor)->model;
     if (emitter != 0) {
         at = *emitter;
     }
@@ -155,7 +155,7 @@ void Insthdr_PlayActorGraphSound(void *actor, CVector3 pos, s32 sound, f32 volum
     if (sound != 3031) {
         Graphu64_ScaleVector(&velocity, &dir, 409.59998f);
     }
-    SpawnModelEffect(&g_world.system11778, 0, sound, velocity, at, request.owner, volume);
+    SpawnModelEffect((char *)&g_world.system11778, 0, sound, velocity, at, request.room, volume);
 #line 157
 }
 

@@ -20,7 +20,7 @@ extern float g_actorAffineMatrixHomogeneousUnit;
 struct SoundRequest;
 struct SoundRequest {
     CVector3 position;
-    s32 owner;
+    void *room;
 };
 
 extern float g_actorBoneAimUpY;

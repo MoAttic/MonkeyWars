@@ -11,10 +11,7 @@
 #include "COMMON/APPROACHLOCATION.H"
 extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
 
-/* The callee takes both vectors as CVector3, in XMM registers. The Triples hold the same three words. */
-extern void * SpawnModelEffect(void *, void *, s32, CVector3, CVector3, s32, f32);
-#define SpawnModelEffect(a, b, c, rotation, position, owner, lifetime) \
-    SpawnModelEffect(a, b, c, *(CVector3 *)&(rotation), *(CVector3 *)&(position), owner, lifetime)
+#include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 #line 15
 
 
@@ -26,13 +23,13 @@ extern s32 GetDirectoryEntry(s32 *directory, s32 bankOffset, s32 level);
 
 extern void Link_ActivateTrigger(void *trigger);
 
-void Scene_SpawnUnrotatedEffect(Shared_World *world, s32 ownerId, Triple position, s32 modelId, f32 lifetime) {
+void Scene_SpawnUnrotatedEffect(Shared_World *world, void *room, Triple position, s32 modelId, f32 lifetime) {
     Triple zero;
 
     zero.x = 0;
     zero.y = 0;
     zero.z = 0;
-    SpawnModelEffect(&world->system11778, 0, modelId, zero, position, ownerId, lifetime);
+    SpawnModelEffect((char *)&world->system11778, 0, modelId, *(CVector3 *)&zero, *(CVector3 *)&position, room, lifetime);
 #line 32
 }
 

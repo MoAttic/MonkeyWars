@@ -27,6 +27,7 @@
 #include "COMMON/PROPGEOMETRY.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "WORLD/BARREL_SPAWNACTOREFFECT_DATA.H"
+#include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 
 /* 8028FD2C_4.CPP */
 s32 GetPackSize(s32 *bitSet) {
@@ -208,8 +209,10 @@ _Static_assert(offsetof(struct EffectSlot, flags) == offsetof(struct StaticObjec
 _Static_assert(offsetof(struct EffectSlot, lights) == offsetof(struct StaticObject, lights), "EffectSlot.lights matches StaticObject");
 _Static_assert(offsetof(struct EffectSlot, cached) == offsetof(struct StaticObject, cached), "EffectSlot.cached matches StaticObject");
 _Static_assert(offsetof(struct EffectSlot, next) == offsetof(SceneEffect, next), "EffectSlot.next matches SceneEffect");
+_Static_assert(offsetof(SceneEffect, room) == offsetof(struct StaticObject, room), "SceneEffect.room matches StaticObject");
+_Static_assert(offsetof(SceneEffect, definition) == offsetof(struct StaticObject, type), "SceneEffect.definition matches StaticObject");
 
-void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVector3 rotation, CVector3 position, intptr_t effectOwner, f32 initialLifetime)
+void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVector3 rotation, CVector3 position, void *room, f32 initialLifetime)
 {
   CVector3 center;
   s32 type;
@@ -292,7 +295,7 @@ void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVec
   ((SceneEffect *)(effectActor))->animation = -1;
   ((SceneEffect *)(effectActor))->frame = 0;
   ((SceneEffect *)(effectActor))->frameState = 0;
-  ((SceneEffect *)(effectActor))->owner = (void *)effectOwner;
+  ((SceneEffect *)(effectActor))->room = room;
   ((SceneEffect *)(effectActor))->boundsState = 0;
   ((SceneEffect *)(effectActor))->flags = 0x1A;
   ((SceneEffect *)(effectActor))->maxZ = (f32) (far_z + 81.92f);

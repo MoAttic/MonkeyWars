@@ -940,7 +940,7 @@ struct QuadENGDrawNumericWidgetChildren {
 struct Params;
 struct Params {
     Triple v;
-    s32 w;
+    void *room;
 };
 
 struct CacheResourceNode;

@@ -477,13 +477,13 @@ f32 Playerai_GetDefinedActorHeight(LevelActor *actor) {
 }
 
 int Playerai_SetPositionAndFloor(void *player, void *newPosition) {
-    int flag;
+    void *room;
     CVector3 *src;
     src = newPosition;
-    flag = Scene_FindFloorPolygon(&g_world, src);
+    room = Scene_FindFloorPolygon(&g_world, src);
     ((LevelActor *)player)->position0 = *src;
-    ((LevelActor *)player)->model = flag;
+    ((LevelActor *)player)->model = room;
     ((SharedPlayer *)player)->weapon.position0 = *src;
-    ((SharedPlayer *)player)->weapon.model = flag;
-    return flag != 0;
+    ((SharedPlayer *)player)->weapon.model = room;
+    return room != 0;
 }

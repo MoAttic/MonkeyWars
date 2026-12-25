@@ -56,7 +56,7 @@ s32 Particle_SpawnEffectGroup(void *, void *, void *, s32 *, void *, s32, CVecto
 void Particle_ReleaseOwnerListTwoEffects(void *, void *);
 s32 Scene_FindModelIdIndex(struct Shared_World *, s32);
 void Scene_SetLevelRecordStateBit(void *, void *, s32);
-void *SpawnModelEffect(void *, s32 *, s32, CVector3, CVector3, s32, f32); /* extern */
+#include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 struct EffectPoolNode;
 void RecycleGlobalEffectNode(struct EffectPoolNode *);
 void Player_ResetPlayerForRound(void *, int);         /* extern */
@@ -253,7 +253,7 @@ case 7:
                         RecycleGlobalEffectNode(retiredAmmoPickup);
                     } else {
                         Scene_SetLevelRecordStateBit(&g_world, retiredAmmoPickup, 1);
-                        Link_DispatchObjectLinks(((void *)(((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex]->owner)), 0x400, player);
+                        Link_DispatchObjectLinks(((void *)(((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex]->room)), 0x400, player);
 #line 252
                     }
                 }
@@ -341,7 +341,7 @@ case 7:
                     spawnVector.x = 0;
                     spawnVector.y = 0.0f;
                     spawnVector.z = 0;
-                    spawnedAmmoPickup = SpawnModelEffect(&g_world.system11778, 0, ammoPickupType, spawnVector, spawnPosition, 0, 0);
+                    spawnedAmmoPickup = SpawnModelEffect((char *)&g_world.system11778, 0, ammoPickupType, spawnVector, spawnPosition, NULL, 0);
                     if (spawnedAmmoPickup != 0) {
                         spawnPosition.y += g_playerDeathHeightOffsets.spawn;
                         ((((struct SharedPlayer *)player)->projectiles[((struct SharedPlayer *)player)->projectileIndex]) = ((void *)spawnedAmmoPickup));

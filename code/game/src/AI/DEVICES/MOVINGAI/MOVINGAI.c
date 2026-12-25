@@ -127,9 +127,7 @@ extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
    position through Barrel_SpawnActorEffect. */
 
 /* The callees take every vector as a CVector3, in XMM registers. The Triples hold the same three words. */
-extern SceneEffect *SpawnModelEffect(char *, void *, s32, CVector3, CVector3, s32, f32);
-#define SpawnModelEffect(a, b, c, rotation, position, owner, lifetime) \
-    SpawnModelEffect(a, b, c, rotation, *(CVector3 *)&(position), owner, lifetime)
+#include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 
 extern void *Animpool_SpawnSceneEffect(void *scene, s32 effectId, s32 variant, void *count,
                          void *owner, CVector3 position, f32 scale, CVector3 direction,
@@ -176,8 +174,8 @@ void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, Dest *owner, Params 
             return;
         }
     }
-    effect = SpawnModelEffect(&g_world.system11778, &owner->actionTimer, kind,
-                         actor->position1, params.v, params.w, 0.0f);
+    effect = SpawnModelEffect((char *)&g_world.system11778, &owner->actionTimer, kind,
+                         actor->position1, *(CVector3 *)&params.v, params.room, 0.0f);
     if (effect != 0) {
         effect->scaleTime = 0.0f;
         owner->actionDuration -= 1;

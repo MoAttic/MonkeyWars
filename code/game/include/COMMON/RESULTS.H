@@ -34,7 +34,7 @@ struct SceneEffect {
     s8 material;
     s16 model;
     CVector3 position;
-    void *owner;
+    void *room; /* floor polygon, StaticObject.room */
     void *definition;
     CVector3 rotation;
     CVector3 motionAngles;
@@ -100,7 +100,7 @@ struct EffectSlot {
     s8 material;
     s16 model;
     CVector3 position;
-    void *owner;
+    void *room; /* floor polygon, StaticObject.room */
     void *definition;
     CVector3 rotation;
     CVector3 motionAngles;

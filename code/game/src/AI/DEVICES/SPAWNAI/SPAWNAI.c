@@ -43,7 +43,7 @@ extern SceneActor *Animpool_SpawnSceneEffect(void *scene, s32 id, s32 variant, v
 
 extern s32 Particle_SpawnEffectGroup(EffectSystem *sys, LevelActor *source, LevelActor *owner, s32 *refCount, void *followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
 
-extern void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 effectId, CVector3 rotation, CVector3 position, intptr_t effectOwner, f32 initialLifetime);
+#include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 
 
 static __inline__ SpawnChoice *spawnTable0(void) {
@@ -138,8 +138,8 @@ static __inline__ void spawn(LevelActor *object, s32 id,
             return;
         }
     }
-    effect = SpawnModelEffect(&g_world.system11778, &owner->actionTimer, id,
-        object->position1, position, (intptr_t)world, 0);
+    effect = SpawnModelEffect((char *)&g_world.system11778, &owner->actionTimer, id,
+        object->position1, position, world, 0);
 #line 142
     if (effect) {
         effect->scaleTime = 0.0f;
@@ -160,8 +160,8 @@ static __inline__ void spawnSelected(LevelActor *object, Dest *owner, s32 id,
             return;
         }
     }
-    effect = SpawnModelEffect(&g_world.system11778, &owner->actionTimer, id,
-        object->position1, position, (intptr_t)world, 0);
+    effect = SpawnModelEffect((char *)&g_world.system11778, &owner->actionTimer, id,
+        object->position1, position, world, 0);
 #line 163
     if (effect) {
         effect->scaleTime = 0.0f;

@@ -2,6 +2,7 @@
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include <stdint.h>
 #include <stddef.h>
+#include <string.h>
 extern void Control_SetProfileMode(void *, int);
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -180,8 +181,6 @@ typedef struct PlayerRoundStats {
  /* MIXED Player_ResetPlayerForRound */
 void Player_ResetPlayerForRound(void *actor, s32 character) {
     s32 i;
-    unsigned long counterAddress;
-    unsigned long counterAddress2;
     Control_IsSnapshotActive();
     ((SharedPlayer *)actor)->controlKind = 1;
     ((SharedPlayer *)actor)->slot = character;
@@ -217,18 +216,9 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     ((SharedPlayer *)actor)->slots[14].category = 6;
 #endif
     ((SharedPlayer *)actor)->fraction = 0;
-    i = 5;
-    counterAddress = (unsigned long)actor + i;
-    do {
-        *(u8 *)(counterAddress + ((ptrdiff_t)offsetof(SharedPlayer, eventCounters[0]))) = 0;
-        counterAddress--;
-    } while (--i >= 0);
-    i = 5;
-    counterAddress2 = (unsigned long)actor + i;
-    do {
-        *(u8 *)(counterAddress2 + ((ptrdiff_t)offsetof(SharedPlayer, eventCounters[1]))) = 0;
-        counterAddress2--;
-    } while (--i >= 0);
+    /* The first six bytes of both event counter sets start the round at zero. */
+    memset((u8 *)actor + offsetof(SharedPlayer, eventCounters[0]), 0, 6);
+    memset((u8 *)actor + offsetof(SharedPlayer, eventCounters[1]), 0, 6);
     if (g_gameSettings.local != 0) {
         if (g_gameControllerMode == 1 && ((SharedPlayer *)actor)->computerControlled == 0) {
             u32 value = Player_GetLevelProgress(&g_localPlayerProfiles[((SharedPlayer *)actor)->playerIndex], ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->character);

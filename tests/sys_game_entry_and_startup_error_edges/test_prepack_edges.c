@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The prepack screen's refusals to show (sys/sys_prepack.c): no display, no window, no renderer, no
- * drawable size and a present that fails. The game window and the SDL calls that fail are link time
+/* The prepack screen's refusals to show (sys/sys_prepack.c): no display, no window, no renderer and a
+ * present that fails, and the wait of a window too small to draw. The game window and the SDL calls that fail are link time
  * stubs. */
 #include <SDL3/SDL.h>
 
@@ -40,6 +40,11 @@ EDGE_STUB(bool, Sys_VideoSize, uint32_t *width, uint32_t *height) {
     return true;
 }
 
+EDGE_STUB(bool, Sys_GetDisplayInfo, Sys_DisplayInfo *info) {
+    *info = (Sys_DisplayInfo){.monitor_count = 1, .max_texture = 16384};
+    return true;
+}
+
 EDGE_STUB(bool, Sys_VideoPresentRgba, const uint8_t *rgba, uint32_t width, uint32_t height) {
     ++stub.presents;
     stub.pixels = edge_hash(UINT64_C(0xcbf29ce484222325), rgba, (size_t)width * height * 4u);
@@ -74,6 +79,12 @@ EDGE_STUB(bool, SDL_GetWindowSizeInPixels, SDL_Window *window, int *width, int *
 static const SysPrepackScreen screen = {
     .title = "Game data needed", .primary = "Select ROM", .secondary = "Quit"};
 
+/* Queues a quit, which ends the next screen that waits. The events must be up before it. */
+static void queue_quit(void) {
+    SDL_Event quit = {.type = SDL_EVENT_QUIT};
+    Test_Check(SDL_PushEvent(&quit), "push the quit");
+}
+
 /* A video driver that does not exist, then one with no window or no renderer to give. */
 static void no_window(void) {
     stub_reset();
@@ -92,27 +103,29 @@ static void no_window(void) {
     Test_Check(Sys_PrepackShow(&screen) == SYS_PREPACK_NONE && !SDL_WasInit(SDL_INIT_VIDEO),
                "no renderer");
     stub.renderer_ok = true;
+    Test_Check(real_SDL_InitSubSystem(SDL_INIT_EVENTS), "events");
     for (int zero = 0; zero < 2; ++zero) {
         stub.size_zero = zero != 0;
-        Test_Check(Sys_PrepackShow(&screen) == SYS_PREPACK_NONE && !SDL_WasInit(SDL_INIT_VIDEO),
-                   "a window of its own with no drawable size");
+        queue_quit();
+        Test_Check(Sys_PrepackShow(&screen) == SYS_PREPACK_CANCEL && !SDL_WasInit(SDL_INIT_VIDEO),
+                   "a window of its own with no drawable size waits for the quit");
     }
+    SDL_QuitSubSystem(SDL_INIT_EVENTS);
     Test_Check(!unsetenv("SDL_VIDEODRIVER"), "environment");
 }
 
 static uint64_t game_window(void) {
     stub_reset();
     stub.in_game = true;
+    Test_Check(real_SDL_InitSubSystem(SDL_INIT_EVENTS), "events");
     static const uint32_t sizes[][2] = {{0, 0}, {63, 64}, {64, 63}};
     for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
         stub.width = sizes[i][0];
         stub.height = sizes[i][1];
-        Test_Check(Sys_PrepackShow(&screen) == SYS_PREPACK_NONE && stub.presents == 0,
-                   "no drawable size");
+        queue_quit();
+        Test_Check(Sys_PrepackShow(&screen) == SYS_PREPACK_CANCEL && stub.presents == 0,
+                   "a window too small to draw presents nothing and waits");
     }
-    stub.width = stub.height = 40000;
-    Test_Check(Sys_PrepackShow(&screen) == SYS_PREPACK_NONE && stub.presents == 0,
-               "a frame too large to draw is not presented");
 
     stub.width = 320;
     stub.height = 200;
@@ -127,9 +140,7 @@ static uint64_t game_window(void) {
     /* The smallest drawable frame, ended by a quit that is already queued. */
     stub.present_ok = true;
     stub.width = stub.height = 64;
-    Test_Check(real_SDL_InitSubSystem(SDL_INIT_EVENTS), "events");
-    SDL_Event quit = {.type = SDL_EVENT_QUIT};
-    Test_Check(SDL_PushEvent(&quit), "push the quit");
+    queue_quit();
     Test_Check(Sys_PrepackShow(&screen) == SYS_PREPACK_CANCEL, "a quit cancels the screen");
     Test_Check(Sys_Window() != nullptr, "the game window is not closed by the screen");
     SDL_Quit();

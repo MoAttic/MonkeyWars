@@ -2,6 +2,7 @@
 /* Hostile names, values, run lines, console lines and config text against sys_cvars.c,
  * sys_options.c and sys_commands.c. */
 #include "audio/s_mixer.h"
+#include "motech/audio_options.h"
 #include "motech/config.h"
 #include "motech/console.h"
 #include "motech/engine.h"
@@ -99,7 +100,7 @@ static void text_limits(MoTechCvarRegistry *cvars) {
     offer_length(cvars, SYS_CVAR_NET_NAME, 'n', SYS_NET_NAME_MAX + 1, false);
     offer_length(cvars, SYS_CVAR_ADAPTER, 'a', 127, true);
     offer_length(cvars, SYS_CVAR_ADAPTER, 'a', 128, false);
-    offer_length(cvars, SYS_CVAR_AUDIO_DEVICE, 'd', 4096, false);
+    offer_length(cvars, MOTECH_CVAR_S_DEVICE, 'd', 4096, false);
     offer_length(cvars, SYS_CVAR_FS_GAME, 'm', 63, true);
     offer_length(cvars, SYS_CVAR_FS_GAME, 'm', 64, false);
     offer_length(cvars, "g_baseVersion", 'b', 15, true);
@@ -136,8 +137,8 @@ static void number_limits(MoTechCvarRegistry *cvars) {
         offer(cvars, SYS_CVAR_BADGE_SEED, bad[i], false);
     }
     offer(cvars, SYS_CVAR_WINDOW_WIDTH, "1", true);
-    offer(cvars, SYS_CVAR_WINDOW_WIDTH, "16384", true);
-    offer(cvars, SYS_CVAR_WINDOW_WIDTH, "16385", false);
+    offer(cvars, SYS_CVAR_WINDOW_WIDTH, "100000", true);
+    offer(cvars, SYS_CVAR_WINDOW_WIDTH, "100001", false);
     offer(cvars, SYS_CVAR_BADGE_SEED, "2147483648", false);
     offer(cvars, SYS_CVAR_WORKER_THREADS, "-1", true);
     offer(cvars, SYS_CVAR_WORKER_THREADS, "-2", false);
@@ -270,8 +271,8 @@ static void config_text(MoTechEngine *engine) {
                                  "seta r_fov 77\n"
                                  "seta r_fpsCap \"1"; /* the file ends inside a quote */
     Test_Check(motech_config_load_text(config, broken) != MOTECH_OK, "a broken config is reported");
-    Test_Check(!strcmp(value_of(cvars, "r_windowWidth"), "640") &&
-                   !strcmp(value_of(cvars, "r_windowHeight"), "480") &&
+    Test_Check(!strcmp(value_of(cvars, "r_windowWidth"), "0") &&
+                   !strcmp(value_of(cvars, "r_windowHeight"), "0") &&
                    !strcmp(value_of(cvars, "r_fpsCap"), "auto") &&
                    !strcmp(value_of(cvars, "r_vsync"), "1") &&
                    !strcmp(value_of(cvars, "r_brightness"), "50") &&

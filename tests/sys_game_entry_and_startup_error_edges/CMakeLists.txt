@@ -37,8 +37,8 @@ sys_edge_test(test_frame_edges WRAP Sys_Init Sys_Shutdown Sys_GetDisplayInfo Sys
     Sys_SetPresentMode Sys_PollInput Sys_SleepUntil SDL_AddEventWatch)
 add_test(NAME sys_edges_frame COMMAND test_frame_edges)
 
-sys_edge_test(test_prepack_edges WRAP Sys_Window Sys_VideoSize Sys_VideoPresentRgba SDL_InitSubSystem SDL_CreateWindow
-    SDL_CreateRenderer SDL_GetWindowSize SDL_GetWindowSizeInPixels)
+sys_edge_test(test_prepack_edges WRAP Sys_Window Sys_VideoSize Sys_GetDisplayInfo Sys_VideoPresentRgba
+    SDL_InitSubSystem SDL_CreateWindow SDL_CreateRenderer SDL_GetWindowSize SDL_GetWindowSizeInPixels)
 add_test(NAME sys_edges_prepack COMMAND test_prepack_edges)
 
 set_tests_properties(sys_edges_frame sys_edges_prepack PROPERTIES LABELS unit TIMEOUT 20)

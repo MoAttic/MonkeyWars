@@ -27,7 +27,6 @@ enum Call {
     LIGHTING,
     FOG,
     FOV,
-    AUDIO,
     MODS,
     DIRTY,
     CALLS
@@ -40,7 +39,6 @@ typedef struct Fake {
     unsigned refusals_left;
     SysDisplay display;
     SysPresentation presentation;
-    int audio_channels, audio_spatial;
     unsigned samples;
 } Fake;
 
@@ -105,9 +103,11 @@ static bool msaa(void *user, unsigned samples, char *error, size_t capacity) {
     fake->samples = samples;
     return record(fake, MSAA, samples, 0, error, capacity);
 }
-static void lighting(void *user, bool enabled, int mode, int shadow) {
+static void lighting(void *user, int mode, bool weapon, bool prop, int shadow, bool bump) {
     Fake *fake = user;
-    digest_number(&fake->digest, enabled);
+    digest_number(&fake->digest, weapon);
+    digest_number(&fake->digest, prop);
+    digest_number(&fake->digest, bump);
     (void)record(fake, LIGHTING, (uint64_t)(int64_t)mode, (uint64_t)(int64_t)shadow, NULL, 0);
 }
 static void fog(void *user, int level) {
@@ -115,13 +115,6 @@ static void fog(void *user, int level) {
 }
 static void fov(void *user, int player, int degrees) {
     (void)record(user, FOV, (uint64_t)(int64_t)player, (uint64_t)(int64_t)degrees, NULL, 0);
-}
-static bool audio(void *user, const SysLiveAudio *want, char *error, size_t capacity) {
-    Fake *fake = user;
-    fake->audio_channels = want->channels;
-    fake->audio_spatial = want->spatial;
-    digest_text(&fake->digest, want->device);
-    return record(fake, AUDIO, (uint64_t)want->channels, (uint64_t)want->spatial, error, capacity);
 }
 static bool mods(void *user, const char *fs_game, char *error, size_t capacity) {
     Fake *fake = user;
@@ -156,8 +149,7 @@ static uint64_t live_sequence(unsigned char poison) {
     forget(&fake);
     SysLivePlatform platform = {&fake,         threading,    backend,    monitor,        display,
                                 scale_smooth,  presentation, brightness, texture_filter, msaa,
-                                lighting,      fog,          fov,        audio,          mods,
-                                textures_dirty};
+                                lighting,      fog,          fov,        mods,           textures_dirty};
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     Test_Check(cvars && Sys_CvarsRegister(cvars) == MOTECH_OK, "cvars");
     SysLive live;
@@ -186,7 +178,7 @@ static uint64_t live_sequence(unsigned char poison) {
     }
 
     forget(&fake);
-    Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, "20000") == MOTECH_ERR_INVALID &&
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, "100001") == MOTECH_ERR_INVALID &&
                    motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, "1") == MOTECH_ERR_INVALID &&
                    SysLive_Reconcile(&live) == 0 && !total_calls(&fake),
                "a refused write dirties nothing");
@@ -194,20 +186,14 @@ static uint64_t live_sequence(unsigned char poison) {
     /* Every domain at once. */
     set(cvars, SYS_CVAR_WORKER_THREADS, "3");
     set(cvars, SYS_CVAR_RENDERER, "software");
-    set(cvars, SYS_CVAR_AUDIO_CHANNELS, "7.1");
-    set(cvars, SYS_CVAR_AUDIO_SPATIAL, "surround");
     set(cvars, SYS_CVAR_FS_GAME, "mod_1");
     set(cvars, "r_fov3", "90");
-    Test_Check(SysLive_Collect(&live) == 5, "five domains are dirty");
+    Test_Check(SysLive_Collect(&live) == 4, "four domains are dirty");
     Test_Check(SysLive_Reconcile(&live) == 0, "all apply");
     Test_Check(fake.calls[THREADING] == 1 && fake.calls[BACKEND] == 1 && fake.calls[DISPLAY] == 1 &&
                    fake.calls[PRESENTATION] == 1 && fake.calls[MSAA] == 1 && fake.samples == 1 &&
-                   fake.calls[FOV] == 2 && fake.calls[AUDIO] == 1 && fake.calls[MODS] == 1 &&
-                   fake.calls[DIRTY] == 2,
+                   fake.calls[FOV] == 2 && fake.calls[MODS] == 1 && fake.calls[DIRTY] == 2,
                "each domain applies once");
-    Test_Check(fake.audio_channels == SYS_LIVE_CHANNELS_7_1 &&
-                   fake.audio_spatial == SYS_LIVE_SPATIAL_SURROUND,
-               "the audio output");
 
     /* A write and its undo before the reconcile still applies the domain. */
     set(cvars, "r_msaa", "4");
@@ -238,11 +224,18 @@ static uint64_t live_sequence(unsigned char poison) {
     Test_Check(!strcmp(Sys_CvarText(cvars, SYS_CVAR_RENDERER), "software"), "the backend is back");
     digest_text(&fake.digest, live.refusals[0].error);
 
-    set(cvars, SYS_CVAR_AUDIO_CHANNELS, "mono");
-    fake.refuse = AUDIO;
+    /* The last field of view cvar has a rollback value like the first. */
+    set(cvars, "r_fov8", "110");
+    fake.refuse = MSAA;
+    fake.refusals_left = 1;
+    Test_Check(SysLive_Reconcile(&live) == 1 && !strcmp(Sys_CvarText(cvars, "r_fov8"), "0"),
+               "a refused graphics change puts every field of view back");
+
+    set(cvars, SYS_CVAR_FS_GAME, "mod_2");
+    fake.refuse = MODS;
     fake.refusals_left = 2;
     forget(&fake);
-    Test_Check(SysLive_Reconcile(&live) == -1 && live.failed && fake.calls[AUDIO] == 2,
+    Test_Check(SysLive_Reconcile(&live) == -1 && live.failed && fake.calls[MODS] == 2,
                "a refused rollback is an unknown state");
 
     set(cvars, "r_brightness", "0");

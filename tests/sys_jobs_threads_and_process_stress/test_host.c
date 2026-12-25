@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "motech/audio_options.h"
 #include "motech/engine.h"
 #include "motech/status.h"
 #include "sys/sys_commands.h"
@@ -228,13 +229,13 @@ static void test_cvar_values(void) {
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     Test_Check(cvars && Sys_CvarsRegister(cvars) == MOTECH_OK, "the table registers");
     check_limit(cvars, SYS_CVAR_ADAPTER, 127);
-    check_limit(cvars, SYS_CVAR_AUDIO_DEVICE, 127);
+    check_limit(cvars, MOTECH_CVAR_S_DEVICE, 127);
     check_limit(cvars, SYS_CVAR_NET_NAME, SYS_NET_NAME_MAX);
     check_limit(cvars, SYS_CVAR_FS_GAME, 63);
     check_limit(cvars, "g_baseVersion", 15);
     const char *const widths[] = {
-        "",    " 1",  "1 ",  "01",  "-1",    "+1",    "0",
-        "1.0", "1e3", "nan", "inf", "16385", "20000", "99999999999999999999"};
+        "",    " 1",  "1 ",  "01",  "-1",     "+1",
+        "1.0", "1e3", "nan", "inf", "100001", "99999999999999999999"};
     for (size_t i = 0; i < sizeof widths / sizeof *widths; ++i)
         Test_Check(!set(cvars, SYS_CVAR_WINDOW_WIDTH, widths[i]), "a damaged width is refused");
     Test_Check(!set(cvars, SYS_CVAR_NET_NAME, "a\"b") && !set(cvars, SYS_CVAR_NET_NAME, "a\nb") &&
@@ -349,13 +350,13 @@ static void test_live(void) {
     Test_Check(set(cvars, SYS_CVAR_WINDOW_WIDTH, "1337") && SysLive_Reconcile(&live) == 1,
                "a silent refusal");
     Test_Check(live.refusal_count == 1 && live.refusals[0].error[0] && !live.failed &&
-                   !strcmp(Sys_CvarText(cvars, SYS_CVAR_WINDOW_WIDTH), "640"),
+                   !strcmp(Sys_CvarText(cvars, SYS_CVAR_WINDOW_WIDTH), "0"),
                "is given a reason and rolled back");
 
     char error[SYS_LIVE_ERROR] = "";
-    Test_Check(!SysLive_Apply(nullptr, SYS_LIVE_AUDIO, cvars, error, sizeof error) && error[0],
+    Test_Check(!SysLive_Apply(nullptr, SYS_LIVE_DISPLAY, cvars, error, sizeof error) && error[0],
                "no platform");
-    Test_Check(!SysLive_Apply(nullptr, SYS_LIVE_AUDIO, cvars, nullptr, 0), "and no error buffer");
+    Test_Check(!SysLive_Apply(nullptr, SYS_LIVE_DISPLAY, cvars, nullptr, 0), "and no error buffer");
     SysLivePlatform platform = {0};
     for (size_t i = 0; i < 4; ++i) {
         Test_Check(!SysLive_Apply(&platform, outside[i], cvars, error, sizeof error) &&
@@ -364,12 +365,10 @@ static void test_live(void) {
     }
     SysDisplay display;
     SysPresentation presentation;
-    SysLiveAudio audio;
     Test_Check(!SysLive_ReadDisplay(nullptr, &display) && !SysLive_ReadDisplay(cvars, nullptr) &&
                    !SysLive_ReadDisplay(bare, &display) &&
                    !SysLive_ReadPresentation(nullptr, &presentation) &&
-                   !SysLive_ReadPresentation(bare, &presentation) &&
-                   !SysLive_ReadAudio(cvars, nullptr) && !SysLive_ReadAudio(bare, &audio),
+                   !SysLive_ReadPresentation(bare, &presentation),
                "reads with a hole are refused");
     motech_cvar_registry_destroy(bare);
     motech_cvar_registry_destroy(cvars);

@@ -210,11 +210,9 @@ static void live_apply(void) {
 
     SysDisplay shown;
     SysPresentation presentation;
-    SysLiveAudio audio;
     Test_Check(!SysLive_ReadDisplay(nullptr, &shown) && !SysLive_ReadDisplay(cvars, nullptr) &&
                    !SysLive_ReadPresentation(nullptr, &presentation) &&
-                   !SysLive_ReadPresentation(cvars, nullptr) &&
-                   !SysLive_ReadAudio(nullptr, &audio) && !SysLive_ReadAudio(cvars, nullptr),
+                   !SysLive_ReadPresentation(cvars, nullptr),
                "missing arguments");
     Test_Check(!SysLive_Apply(nullptr, SYS_LIVE_DISPLAY, cvars, error, sizeof error) &&
                    strstr(error, "no platform"),
@@ -260,26 +258,30 @@ static void live_apply(void) {
     }
 
     static const char *const graphics[] = {
-        "r_brightness",   "r_textureFilter", "r_msaa", "r_dynamicLighting",
-        "r_lightingMode", "r_shadowQuality", "r_fov",  "r_fog",
-        "r_fov1",         "r_fov2",          "r_fov3", "r_fov4",
-        "r_fov5",         "r_fov6",          "r_fov7", "r_fov8"};
+        "r_brightness",
+        "r_textureFilter",
+        "r_msaa",
+        "r_levelDynamicLighting",
+        "r_weaponDynamicLighting",
+        "r_propDynamicLighting",
+        "r_bumpMaps",
+        "r_shadowQuality",
+        "r_fov",
+        "r_fog",
+        "r_fov1",
+        "r_fov2",
+        "r_fov3",
+        "r_fov4",
+        "r_fov5",
+        "r_fov6",
+        "r_fov7",
+        "r_fov8"};
     for (size_t i = 0; i < sizeof graphics / sizeof graphics[0]; ++i)
         set(cvars, graphics[i], "0");
     set(cvars, "r_msaa", "-2147483648");
     Test_Check(!SysLive_Apply(&platform, SYS_LIVE_GRAPHICS, cvars, error, sizeof error) &&
                    state.samples == 1,
                "a negative sample count is off");
-
-    set(cvars, SYS_CVAR_AUDIO_DEVICE, "auto");
-    set(cvars, SYS_CVAR_AUDIO_CHANNELS, "5.1 ");
-    set(cvars, SYS_CVAR_AUDIO_SPATIAL, "off");
-    Test_Check(!SysLive_ReadAudio(cvars, &audio), "a layout with a blank");
-    set(cvars, SYS_CVAR_AUDIO_CHANNELS, "7.1");
-    Test_Check(SysLive_ReadAudio(cvars, &audio) && audio.channels == SYS_LIVE_CHANNELS_7_1,
-               "seven one");
-    set(cvars, SYS_CVAR_AUDIO_SPATIAL, "");
-    Test_Check(!SysLive_ReadAudio(cvars, &audio), "an empty mode");
 
     set(cvars, SYS_CVAR_FPS_UNLOCK, "1");
     set(cvars, SYS_CVAR_VSYNC, "1");

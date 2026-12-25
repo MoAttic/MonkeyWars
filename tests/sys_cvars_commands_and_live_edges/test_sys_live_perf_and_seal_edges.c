@@ -98,7 +98,7 @@ static void transitions(void) {
     Test_Check(SysLive_Reconcile(&live) == SYS_LIVE_DOMAIN_COUNT &&
                    live.refusal_count == SYS_LIVE_REFUSALS && !live.failed,
                "the refusal list holds every domain");
-    Test_Check(!strcmp(live.refusals[6].error, "the platform refused the change without a reason"),
+    Test_Check(!strcmp(live.refusals[SYS_LIVE_REFUSALS - 1].error, "the platform refused the change without a reason"),
                "a silent refusal gets a reason");
     Test_Check(SysLive_Reconcile(&live) == 0 && live.refusal_count == 0,
                "the next call starts with no refusal");
@@ -150,9 +150,8 @@ static void reads_and_apply(void) {
                "one byte of room");
 
     MoTechCvarRegistry *bare = motech_cvar_registry_create();
-    SysLiveAudio audio;
     Test_Check(bare && !SysLive_ReadDisplay(bare, &display) &&
-                   !SysLive_ReadPresentation(bare, &want) && !SysLive_ReadAudio(bare, &audio),
+                   !SysLive_ReadPresentation(bare, &want),
                "an empty registry reads nothing");
     for (int domain = 0; domain < SYS_LIVE_DOMAIN_COUNT; ++domain) {
         text[0] = '\0';

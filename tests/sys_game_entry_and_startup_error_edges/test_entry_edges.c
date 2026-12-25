@@ -426,14 +426,6 @@ static int import_step(void *context) {
 static int live_step(void *context) {
     (void)context;
     char error[256] = "";
-    const SysLiveAudio quiet = {
-        .device = "auto", .channels = SYS_LIVE_CHANNELS_AUTO, .spatial = SYS_LIVE_SPATIAL_OFF};
-    SysLiveAudio other = quiet;
-    other.channels = SYS_LIVE_CHANNELS_AUTO + 1;
-    Test_Check(live_audio(nullptr, &quiet, error, sizeof error),
-               "the defaults need no audio output");
-    Test_Check(!live_audio(nullptr, &other, error, sizeof error) && strstr(error, "not open"),
-               "no audio output");
     Test_Check(!live_brightness(nullptr, -1, error, sizeof error) &&
                    !live_brightness(nullptr, 101, error, sizeof error),
                "brightness out of range");

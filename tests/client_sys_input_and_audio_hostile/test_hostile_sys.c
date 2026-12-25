@@ -353,14 +353,11 @@ static int platform_calls;
 static void live_apply_refuses_without_settings(void) {
     SysDisplay display;
     SysPresentation presentation;
-    SysLiveAudio audio;
     CHECK(!SysLive_ReadDisplay(nullptr, &display) &&
           !SysLive_ReadPresentation(nullptr, &presentation));
-    CHECK(!SysLive_ReadAudio(nullptr, &audio));
     MoTechCvarRegistry *empty = motech_cvar_registry_create();
     CHECK(empty != nullptr);
     CHECK(!SysLive_ReadDisplay(empty, &display) && !SysLive_ReadPresentation(empty, &presentation));
-    CHECK(!SysLive_ReadAudio(empty, &audio));
     SysLivePlatform platform = {0}; /* never called: every domain stops at its missing cvars */
     char error[64];
     for (int domain = 0; domain <= SYS_LIVE_DOMAIN_COUNT; ++domain) {
@@ -369,8 +366,8 @@ static void live_apply_refuses_without_settings(void) {
         CHECK(error[0] != '\0' && memchr(error, '\0', sizeof error) != nullptr);
         CHECK(!SysLive_Apply(&platform, (SysLiveDomain)domain, empty, nullptr, 0));
     }
-    CHECK(!SysLive_Apply(nullptr, SYS_LIVE_AUDIO, empty, error, 1) && error[0] == '\0');
-    CHECK(!SysLive_Apply(&platform, SYS_LIVE_AUDIO, nullptr, error, sizeof error));
+    CHECK(!SysLive_Apply(nullptr, SYS_LIVE_DISPLAY, empty, error, 1) && error[0] == '\0');
+    CHECK(!SysLive_Apply(&platform, SYS_LIVE_DISPLAY, nullptr, error, sizeof error));
     CHECK(platform_calls == 0);
     motech_cvar_registry_destroy(empty);
 }

@@ -41,4 +41,6 @@ sys_edge_test(test_prepack_edges WRAP Sys_Window Sys_VideoSize Sys_GetDisplayInf
     SDL_InitSubSystem SDL_CreateWindow SDL_CreateRenderer SDL_GetWindowSize SDL_GetWindowSizeInPixels)
 add_test(NAME sys_edges_prepack COMMAND test_prepack_edges)
 
-set_tests_properties(sys_edges_frame sys_edges_prepack PROPERTIES LABELS unit TIMEOUT 20)
+set_tests_properties(sys_edges_frame PROPERTIES LABELS unit TIMEOUT 20)
+# It opens windows of SDL's dummy driver.
+set_tests_properties(sys_edges_prepack PROPERTIES LABELS slice TIMEOUT 20)

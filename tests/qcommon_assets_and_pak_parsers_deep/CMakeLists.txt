@@ -21,7 +21,7 @@ function(deep_test name)
         target_link_options(${target} PRIVATE -fsanitize=address,undefined)
     endif()
     add_test(NAME qapp_deep_${name} COMMAND ${target})
-    set_tests_properties(qapp_deep_${name} PROPERTIES LABELS unit TIMEOUT 20)
+    set_tests_properties(qapp_deep_${name} PROPERTIES LABELS slice TIMEOUT 20)
 endfunction()
 
 deep_test(json SOURCES "${qcommon}/com_json.c" LIBRARIES m)

@@ -336,7 +336,7 @@ int main(void) {
     }
     hostile_coordinates();
     saturated_ring();
-    TEST_CHECK(SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy"));
+    TEST_CHECK(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "dummy", SDL_HINT_OVERRIDE));
     TEST_CHECK(SDL_Init(SDL_INIT_VIDEO));
     window_events();
     SDL_Quit();

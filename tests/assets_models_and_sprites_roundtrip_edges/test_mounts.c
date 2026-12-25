@@ -419,12 +419,13 @@ static void test_many_layers_and_churn(void) {
     motech_vfs_destroy(vfs);
     CHECK(open_descriptors() == before);
 
-    /* two mounted stacks at once, released oldest first */
+    /* the additive packs hold one stack, so a second one is refused until the first is released */
     MoTechVfs *first = motech_vfs_create();
     MoTechVfs *second = motech_vfs_create();
     CHECK(Pack_Mount(first, tree.path, nullptr) == MOTECH_OK);
-    CHECK(Pack_Mount(second, tree.path, "many") == MOTECH_OK);
+    CHECK(Pack_Mount(second, tree.path, "many") == MOTECH_ERR_EXISTS);
     Pack_Unmount(first);
+    CHECK(Pack_Mount(second, tree.path, "many") == MOTECH_OK);
     CHECK(strcmp(read_text(second, "data/who.txt"), "39") == 0);
     Pack_Unmount(second);
     motech_vfs_destroy(first);

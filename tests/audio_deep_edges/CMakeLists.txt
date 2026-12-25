@@ -10,3 +10,5 @@ rw_warnings(test_audio_thread_edges)
 add_test(NAME audio_deep_reverb_and_midi_edges COMMAND test_reverb_and_midi_edges)
 add_test(NAME audio_deep_thread_edges COMMAND test_audio_thread_edges)
 set_tests_properties(audio_deep_reverb_and_midi_edges audio_deep_thread_edges PROPERTIES LABELS unit TIMEOUT 10)
+# It waits on real threads.
+set_tests_properties(audio_deep_thread_edges PROPERTIES LABELS slice)

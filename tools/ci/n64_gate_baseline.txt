@@ -11,8 +11,10 @@
 1 packaging/native/inst_inbox.h
 1 packaging/native/inst_model.c
 4 recomplauncher.json
+3 tests/frontend_options_controls_and_profiles_stress/test_cards.c
+7 tests/packaging_cues_midi_model_and_sprites_determinism/suite_text_inbox.c
+2 tests/packaging_inbox_cues_and_text_edges/test_inbox.c
+6 tests/packaging_zip_rom_png_and_manifest_determinism/det_rom.c
 1 tests/test_ui_options.c
 5 tools/ci/sdk-deny.txt
 2 tools/gen_prompt_marks.c
-2 wiki/Engine-Quirks-Erased.md
-2 wiki/Source-Console-and-Loader.md

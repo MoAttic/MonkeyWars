@@ -13,7 +13,7 @@ function(roundtrip_test name)
     target_compile_definitions(${target} PRIVATE _GNU_SOURCE)
     rw_warnings(${target})
     add_test(NAME assets_roundtrip_${name} COMMAND ${target})
-    set_tests_properties(assets_roundtrip_${name} PROPERTIES TIMEOUT 60 LABELS unit)
+    set_tests_properties(assets_roundtrip_${name} PROPERTIES TIMEOUT 60 LABELS slice)
 endfunction()
 
 roundtrip_test(mounts "${assets}/pack_plugin.c" "${assets}/pack_additive.c" "${qcommon}/pack_mods.c" "${qcommon}/com_json.c")

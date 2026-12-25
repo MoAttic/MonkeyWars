@@ -20,6 +20,8 @@ foreach(module routing seats)
     add_test(NAME input_tick_${module} COMMAND test_input_tick_${module})
     set_tests_properties(input_tick_${module} PROPERTIES LABELS unit TIMEOUT 20)
 endforeach()
+# It plugs virtual pads into SDL's own gamepad subsystem.
+set_tests_properties(input_tick_seats PROPERTIES LABELS slice)
 
 # One test for each odd tick rate keeps every test short. Each runs all the odd sizes in freshly forked processes.
 foreach(rate 37 60 144 984)

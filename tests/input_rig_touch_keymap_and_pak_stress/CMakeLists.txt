@@ -11,3 +11,5 @@ foreach(module rig touch keymap pak)
     add_test(NAME input_stress_${module} COMMAND ${target})
     set_tests_properties(input_stress_${module} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
+# Both start a real SDL subsystem.
+set_tests_properties(input_stress_rig input_stress_touch PROPERTIES LABELS slice)

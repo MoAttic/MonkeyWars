@@ -143,7 +143,7 @@ static void hostile_lines(void) {
     for (size_t i = 0; i < sizeof bad_key / sizeof *bad_key; ++i)
         TEST_CHECK(load_key(bad_key[i]) == MOTECH_ERR_INVALID);
     char longest[4096];
-    memset(longest, '#', sizeof longest - 1);
+    memset(longest, '1', sizeof longest - 1);
     longest[sizeof longest - 1] = '\0';
     TEST_CHECK(load_pad(longest) == MOTECH_ERR_INVALID && load_key(longest) == MOTECH_ERR_INVALID);
     static const char nul_line[] = "1 1 a\0 down\n";

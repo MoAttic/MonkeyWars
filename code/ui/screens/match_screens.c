@@ -281,12 +281,19 @@ static const MwuiNode *build_multiplayer(void *state, int *focus_id) {
 /**
  * Builds the multiplayer player count screen tree.
  * @param state Unused.
- * @param focus_id Receives the first focused row.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus: an open
+ * starts on 1 player.
  * @return The tree root.
  */
 static const MwuiNode *build_players(void *state, int *focus_id) {
     (void)state;
+    const int kept = *focus_id;
     *focus_id = MATCH_ROW_PLAYERS_1;
+    for (int i = 0; i < players_root.child_count; i++) {
+        if (players_rows[i].id == kept) {
+            *focus_id = kept;
+        }
+    }
     return &players_root;
 }
 

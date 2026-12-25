@@ -183,6 +183,23 @@ static bool pause_snapshot(PauseTree *tree) {
 }
 
 /**
+ * Keeps the cursor over a rebuild of a flat page.
+ * @param rows The rows written, each with an id.
+ * @param count The rows written.
+ * @param focus The row under the cursor, 0 for none.
+ * @param fallback The default row.
+ * @return focus when it names a row of the page the cursor can stand on, else fallback.
+ */
+static int pause_keep_focus(const MwuiNode *rows, int count, int focus, int fallback) {
+    for (int i = 0; i < count; i++) {
+        if (rows[i].id == focus && !rows[i].disabled) {
+            return focus;
+        }
+    }
+    return fallback;
+}
+
+/**
  * Builds the pause bay root, screen 1.
  * @param state The screen's PauseTree.
  * @param focus_id Receives the row the focus starts on.
@@ -247,7 +264,8 @@ static const MwuiNode *pause_build_skip(void *state, int *focus_id) {
 /**
  * Builds the compact options page, screen 11.
  * @param state The screen's PauseTree.
- * @param focus_id Receives the row the focus starts on.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus: an open
+ * starts on Blood Color.
  * @return The root.
  */
 static const MwuiNode *pause_build_compact(void *state, int *focus_id) {
@@ -260,14 +278,16 @@ static const MwuiNode *pause_build_compact(void *state, int *focus_id) {
     tree->rows[2] = pause_node(MWUI_SLIDER, PAUSE_ROW_GAMMA, "compact.gamma", "value.gamma");
     tree->rows[3] = pause_node(MWUI_BUTTON, PAUSE_ROW_CONTROLS, "compact.controls", nullptr);
     tree->rows[4] = pause_node(MWUI_BUTTON, PAUSE_ROW_COMPACT_BACK, "compact.back", nullptr);
-    *focus_id = PAUSE_ROW_BLOOD;
+    *focus_id = pause_keep_focus(tree->rows, 5, *focus_id, PAUSE_ROW_BLOOD);
     return pause_panel(tree, 5);
 }
 
 /**
- * Builds the match menu, screen 14. A numeric row the match kind does not use keeps its place and is greyed.
+ * Builds the match menu, screen 14. A numeric row the match kind does not use keeps its place and
+ * is greyed.
  * @param state The screen's PauseTree.
- * @param focus_id Receives the row the focus starts on.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus: an open
+ * starts on Start Game.
  * @return The root.
  */
 static const MwuiNode *pause_build_match(void *state, int *focus_id) {
@@ -285,14 +305,16 @@ static const MwuiNode *pause_build_match(void *state, int *focus_id) {
     tree->rows[4] = pause_node(MWUI_CHOICE, PAUSE_ROW_COUNT, "match.count", "value.count");
     tree->rows[5] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_START, "match.start", nullptr);
     tree->rows[6] = pause_node(MWUI_BUTTON, PAUSE_ROW_MATCH_BACK, "match.back", nullptr);
-    *focus_id = PAUSE_ROW_MATCH_START;
+    *focus_id = pause_keep_focus(tree->rows, 7, *focus_id, PAUSE_ROW_MATCH_START);
     return pause_panel(tree, 7);
 }
 
 /**
- * Builds the rule toggles, screen 23. A cheat the achievements have not earned is greyed and cannot be turned.
+ * Builds the rule toggles, screen 23. A cheat the achievements have not earned is greyed and cannot
+ * be turned.
  * @param state The screen's PauseTree.
- * @param focus_id Receives the row the focus starts on.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus: an open
+ * starts on the first open cheat, or on Go Back when none is open.
  * @return The root.
  */
 static const MwuiNode *pause_build_rules(void *state, int *focus_id) {
@@ -313,7 +335,8 @@ static const MwuiNode *pause_build_rules(void *state, int *focus_id) {
         }
     }
     tree->rows[PAUSE_CHEAT_COUNT] = pause_node(MWUI_BUTTON, PAUSE_ROW_RULES_BACK, "rules.back", nullptr);
-    *focus_id = first > 0 ? first : PAUSE_ROW_RULES_BACK;
+    *focus_id = pause_keep_focus(tree->rows, PAUSE_CHEAT_COUNT + 1, *focus_id,
+                                 first > 0 ? first : PAUSE_ROW_RULES_BACK);
     return pause_panel(tree, PAUSE_CHEAT_COUNT + 1);
 }
 

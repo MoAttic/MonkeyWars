@@ -142,10 +142,10 @@ static void check_edge_fill(void)
     UI_AssetsEdgeFill(px, 0, 0);
 }
 
-/* A cast of one, fixture:scout, whose icon is a picture of the port's own. All of the cast is faked, so none of the real one
- * is linked. */
+/* A cast of one, fixture:scout, whose portrait is a picture of the port's own. All of the cast is faked, so none of the
+ * real one is linked. */
 static const Pack_Character g_scout = {
-    .pack = "fixture", .id = "scout", .title = "SCOUT", .icon = "textures/ui/button.png"};
+    .pack = "fixture", .id = "scout", .title = "SCOUT", .portrait = "textures/ui/button.png"};
 
 size_t Pack_CastCount(void)
 {

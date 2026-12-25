@@ -1,7 +1,8 @@
 # Clean rewrite rules
 
 These rules bind every native module written new under `code/`. Old modules are brought to them as they are rewritten.
-`tools/ci/check.sh` enforces each rule on the files that a change adds, never on files it only edits.
+`tools/ci/check.sh` runs the build and docblock lints below on the files that a change adds, never on files it only
+edits.
 
 ## One build
 
@@ -35,7 +36,8 @@ lint does not require one. Static functions follow the same rule.
 - Unit tests sit beside the code in `code/<subsys>/tests`, one `CMakeLists.txt` per subsystem, label `unit`. The
   template is `code/renderer/tests/CMakeLists.txt`.
 - End to end suites sit in `tests/e2e/<suite>`, label `e2e`. The runner suite adds the slice labels `e2e_menus`,
-  `e2e_gameplay`, `e2e_aspect` and `e2e_resolution`, and the targets `e2e-<slice>`.
+  `e2e_gameplay`, `e2e_aspect`, `e2e_resolution`, `e2e_weapon_fire` and `e2e_weapon_detail`. Each but the last also has
+  a target, such as `e2e-menus`.
 - A test directory declares tests with `add_test` and sets no gate label. `cmake/test_discovery.cmake` adds the
   directory and appends the label.
 

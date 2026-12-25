@@ -4,5 +4,4 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
 extern void *g_soundOptionsScreen;
-extern s32 Menu_CreateSoundOptionsScreen(void);
 #endif

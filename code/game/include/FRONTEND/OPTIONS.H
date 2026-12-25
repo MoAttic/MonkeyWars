@@ -7,8 +7,6 @@
 
 
 
-extern s32 CTrialCatalogue_DispatchOptionsEvent(void *eventObject, s32 eventId, s32 eventPayload, s32 eventValue, s32 eventExtra);
-
 struct MatchOptionsScreen;
 struct MatchOptionsScreen {
     s32 transition[7];

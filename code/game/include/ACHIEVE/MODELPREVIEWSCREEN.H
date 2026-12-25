@@ -11,7 +11,8 @@
 
 extern void *g_resultsModelPreviewScreen;
 
-extern s32 Model_SetPreviewModel(void *,s32);
+struct MenuModelItem;
+extern s32 Model_SetPreviewModel(struct MenuModelItem *record, s32 count);
 
 
 #if defined(VERSION_DE)

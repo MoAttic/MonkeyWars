@@ -11,8 +11,6 @@ typedef struct TextSprite {
     u16 glyph;
     u16 pad16;
 } TextSprite;
-/* Arena allocator, also used as a pointer-returning API by Image_EmitMatrix. */
-extern void *ESmem_AllocateFrameHeapHigh(s32 size);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

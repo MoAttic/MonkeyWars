@@ -35,20 +35,6 @@ typedef struct OptionEditState OptionEditState;
 
 
 
-#if defined(VERSION_DE) || defined(VERSION_US_REV1)
-s32 Pak_UpdateFirstVolumeLabel(struct LayeredText *field);
-#endif
-
-
-#if defined(VERSION_DE) || defined(VERSION_US_REV1)
-s32 Pak_FormatMusicPreview(struct LayeredText *field);
-#endif
-
-
-#if defined(VERSION_DE) || defined(VERSION_US_REV1)
-s32 Pak_UpdateThirdVolumeLabel(struct LayeredText *field);
-#endif
-
 extern void *g_volumeZeroMinimumLabelFixed;
 extern void *g_volumeZeroMaximumLabelFixed;
 extern void *g_volumeZeroNeutralLabelFixed;
@@ -58,7 +44,7 @@ extern void *g_volumeZeroNeutralLabels[];
 extern char g_volumePositiveStepFormat[];
 extern char g_volumeNegativeStepFormat[];
 extern const char g_pakFormatSpacedInt2[6];
-extern char g_pakFormatSpacedInt3[];
+extern const char g_pakFormatSpacedInt3[5];
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 extern void *g_volumeOneMinimumLabel[];
@@ -71,7 +57,7 @@ extern void *g_volumeOneNeutralLabel;
 #endif
 
 extern void *g_musicPreviewFixedValueText;
-extern char g_musicPreviewValueFormat_de[];
+extern const char g_musicPreviewValueFormat_de[4];
 
 
 extern void *g_packedButtonOptionZeroText;

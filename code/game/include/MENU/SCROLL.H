@@ -29,8 +29,6 @@ struct MenuListWidget {
 };
 
 
-extern s32 SmpButton_DispatchListEvent(void *actor, s32 event, s32 itemId, s32 value, s32 context);
-
 struct SequenceTicksPerQuarterView;
 
 

@@ -39,7 +39,7 @@ typedef struct {
  */
 static uint32_t be32(const uint8_t *p)
 {
-    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+    return (uint32_t)p[0] << 24U | (uint32_t)p[1] << 16U | (uint32_t)p[2] << 8U | (uint32_t)p[3];
 }
 
 /** Refuses the data. @return -1 with errno EILSEQ. */
@@ -209,7 +209,7 @@ fail:
 static int put(Text *t, const char *bytes, size_t size)
 {
     if (t->size + size + 1 > t->capacity) {
-        size_t capacity = t->capacity ? 2 * t->capacity : (size_t)1 << 14;
+        size_t capacity = t->capacity ? 2 * t->capacity : (size_t)1 << 14U;
         while (capacity < t->size + size + 1) capacity *= 2;
         char *grown = realloc(t->bytes, capacity);
         if (!grown) return -1;
@@ -248,7 +248,7 @@ static int put_string(Text *t, const InstTextString *s)
         size_t n = 1;
         if (c < 0x20 || c == 0x7f) n = (size_t)snprintf(piece, sizeof piece, "\\u%04x", c);
         else if (c == '"' || c == '\\') piece[0] = '\\', piece[1] = (char)c, n = 2;
-        else if (c >= 0x80) piece[0] = (char)(0xc0 | c >> 6), piece[1] = (char)(0x80 | (c & 0x3f)), n = 2;
+        else if (c >= 0x80) piece[0] = (char)(0xc0U | (unsigned)c >> 6U), piece[1] = (char)(0x80U | ((unsigned)c & 0x3fU)), n = 2;
         else piece[0] = (char)c;
         if (put(t, piece, n)) return -1;
     }
@@ -371,7 +371,7 @@ static int write_pairs(const char *stage, const InstTextFacts *facts, const uint
     for (size_t i = 0; !bad && i < facts->hud_pair_count; ++i) {
         char piece[24];
         const uint8_t *pair = rom + facts->hud_pairs + 2 * i;
-        snprintf(piece, sizeof piece, "%s[%u,%u]", i ? "," : "", pair[0], pair[1]);
+        (void)snprintf(piece, sizeof piece, "%s[%u,%u]", i ? "," : "", pair[0], pair[1]);
         bad = put_text(&t, piece);
     }
     bad = bad || put_text(&t, "]}\n") || write_file(stage, INST_TEXT_HUD_FILE, (const uint8_t *)t.bytes, t.size, write);

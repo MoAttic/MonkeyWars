@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#define _POSIX_C_SOURCE 200809L
 #include "packaging/native/inst_world.h"
 #include "packaging/native/inst_png.h"
 #include "packaging/native/inst_sprite.h"
@@ -8,20 +7,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef _WIN32
-#include <direct.h>
-#define make_dir(path) _mkdir(path)
-#else
-#include <sys/stat.h>
-#define make_dir(path) mkdir((path), 0755)
-#endif
 
 enum { SKIPPED = 77 };
 
 static void put32(uint8_t *p, uint32_t v) {
-    p[0] = (uint8_t)(v >> 24);
-    p[1] = (uint8_t)(v >> 16);
-    p[2] = (uint8_t)(v >> 8);
+    p[0] = (uint8_t)(v >> 24U);
+    p[1] = (uint8_t)(v >> 16U);
+    p[2] = (uint8_t)(v >> 8U);
     p[3] = (uint8_t)v;
 }
 
@@ -43,7 +35,7 @@ static size_t make_pack(uint8_t *out, const uint8_t *const *sections, const size
 /* A texture resource: info, one frame of the given length, and palettes of 512 bytes each. */
 static size_t make_texture(uint8_t *out, unsigned format, unsigned log_w, unsigned log_h, size_t frame_bytes,
                            size_t frames, size_t palettes) {
-    static uint8_t frame[1 << 16], frame_pack[1 << 17], palette_pack[4096], palette[512];
+    static uint8_t frame[1U << 16U], frame_pack[1U << 17U], palette_pack[4096], palette[512];
     uint8_t info[8] = {(uint8_t)format, 1, (uint8_t)log_w, (uint8_t)log_h, 0xff, 0, 0, 0};
     const uint8_t *frame_sections[4];
     size_t frame_sizes[4];
@@ -65,7 +57,7 @@ static size_t make_texture(uint8_t *out, unsigned format, unsigned log_w, unsign
 }
 
 static void synthetic(void) {
-    static uint8_t block[1 << 18];
+    static uint8_t block[1U << 18U];
     InstWorldTexture t;
     size_t n;
 
@@ -128,17 +120,29 @@ static void synthetic(void) {
     uint8_t few[256] = {0};
     put32(few, 17);
     for (unsigned i = 0; i <= 18; ++i)
-        put32(few + 4 + 4 * i, 4 * 20);
+        put32(few + 4 + (size_t)4 * i, 4 * 20);
     Test_Check(inst_world_audit(few, sizeof few, &audit) == -1 || audit.textures == 0, "a world of empty groups has no textures");
     uint8_t one[256] = {0};
     put32(one, 3);
     Test_Check(inst_world_audit(one, sizeof one, &audit) == -1, "a world with fewer than 17 groups is refused");
+
+    /* nothing at all, and counts and offsets far past the block */
+    InstWorldSpriteFiles files;
+    Test_Check(inst_world_texture_shape(block, 0, &t) == -1 && inst_world_audit(one, 0, &audit) == -1 &&
+                   inst_world_sprite_export(one, 0, &files) == -1 && !inst_world_pack_count(one, 0),
+               "an empty block is refused");
+    put32(one, UINT32_MAX);
+    Test_Check(!inst_world_pack_count(one, sizeof one) && inst_world_texture_shape(one, sizeof one, &t) == -1,
+               "a count far past the block is refused");
+    n = make_texture(block, 0, 3, 3, 64, 1, 1);
+    put32(block + 8, UINT32_MAX);
+    Test_Check(inst_world_texture_shape(block, n, &t) == -1, "an offset far past the block is refused");
 }
 
 /* A texture resource of one frame of the given bytes and, when given, one palette of the given bytes. */
 static size_t texture_of(uint8_t *out, unsigned format, unsigned log_w, unsigned log_h, const uint8_t *frame,
                          size_t frame_bytes, const uint8_t *palette, size_t palette_bytes) {
-    static uint8_t frame_pack[1 << 13], palette_pack[1024];
+    static uint8_t frame_pack[1U << 13U], palette_pack[1024];
     const uint8_t info[8] = {(uint8_t)format, 1, (uint8_t)log_w, (uint8_t)log_h, 0, 0, 0, 0};
     const uint8_t *fs[1] = {frame}, *ps[1] = {palette};
     const size_t fz[1] = {frame_bytes}, pz[1] = {palette_bytes};
@@ -149,7 +153,7 @@ static size_t texture_of(uint8_t *out, unsigned format, unsigned log_w, unsigned
     return make_pack(out, top, sizes, palette ? 3 : 2);
 }
 
-static uint8_t scratch[1 << 14];
+static uint8_t scratch[1U << 14U];
 
 /* Every format decodes to the RGBA the RDP samples, once, here. */
 static void decode(void) {
@@ -197,7 +201,7 @@ static void decode(void) {
     i4[36] = 0xA0;
     n = texture_of(scratch, 5, 2, 2, i4, sizeof i4, NULL, 0);
     Test_Check(inst_world_texture_rgba(scratch, n, 0, 0, &image) == 0 && image.width == 64 && image.height == 64 &&
-                   image.rgba[0] == 0x11 && image.rgba[3] == 0x11 && image.rgba[4] == 0xFF && image.rgba[64 * 4] == 0xAA,
+                   image.rgba[0] == 0x11 && image.rgba[3] == 0x11 && image.rgba[4] == 0xFF && image.rgba[(size_t)64 * 4] == 0xAA,
                "an I4 frame reads at 64x64, the high nibble first, with its odd rows unswapped");
     free(image.rgba);
     /* refusals */
@@ -258,8 +262,8 @@ static InstWorldFile frame_png(unsigned width, unsigned height, const uint8_t *e
     image.rows = malloc(image.stride * height);
     for (size_t i = 0; i < (size_t)width * height; ++i) {
         unsigned v = (unsigned)(i * 7 + seed) % 5;
-        image.rows[4 * i] = white || v & 1 ? 255 : 0;
-        image.rows[4 * i + 1] = white || v & 2 ? 255 : 0;
+        image.rows[4 * i] = white || v & 1U ? 255 : 0;
+        image.rows[4 * i + 1] = white || v & 2U ? 255 : 0;
         image.rows[4 * i + 2] = white || v == 4 ? 255 : 0;
         image.rows[4 * i + 3] = (uint8_t)(17 * ((i + seed) % 16));
     }
@@ -300,7 +304,7 @@ static void sprites(void) {
 
     /* the low colour bits and the padding of the tiles ride in the private chunk */
     unsigned width = 12, height = 8;
-    size_t pad_pixels = 4 * height; /* 16 columns for 12 */
+    size_t pad_pixels = (size_t)4 * height; /* 16 columns for 12 */
     size_t extra_size = 4 + 4 * 2 + pad_pixels * 3;
     uint8_t *extra = calloc(extra_size, 1);
     put32(extra, 2);
@@ -402,7 +406,7 @@ static void sprites(void) {
     InstWorldSpriteFiles none;
     Test_Check(inst_world_sprite_export(bundle, 4, &none) == -1 && !none.file, "a bundle too small is not exported");
     uint8_t copy[8192];
-    Test_Check(size <= sizeof copy, "room for the copy");
+    Test_Check(size < sizeof copy, "room for the copy and one byte after it");
     memcpy(copy, bundle, size);
     copy[7] = 1;
     Test_Check(inst_world_sprite_export(copy, size, &none) == -1, "a header with the last word set is not exported");
@@ -477,7 +481,7 @@ static void real_sprites(const uint8_t *world, size_t size, size_t count) {
         free(owned);
     }
     printf("world: %zu sprites of %zu frames through their PNG files and back exactly, %zu not exported\n", exact, frames, bad);
-    fflush(stdout);
+    (void)fflush(stdout);
     Test_Check(exact == count && !bad && frames == 298, "all 69 sprites and 298 frames come back byte for byte");
     Test_Check(sprite_alpha_frames == 23, "the 12 frames of entry 3 and the 11 of entry 2 were checked for alpha");
 }
@@ -519,7 +523,7 @@ static void real_textures(const uint8_t *world, size_t size, size_t count) {
     }
     printf("world: %zu textures decode to %zu RGBA images, %zu empty, by format %zu %zu %zu %zu %zu %zu\n", decoded, images,
            empty, formats[0], formats[1], formats[2], formats[3], formats[4], formats[5]);
-    fflush(stdout);
+    (void)fflush(stdout);
     Test_Check(decoded + empty == count, "every world texture decodes in every frame and palette");
 }
 
@@ -579,10 +583,10 @@ int main(int argc, char **argv) {
     Test_Check(f != NULL, "open the ROM");
     Test_Check(!fseek(f, 0, SEEK_END), "seek");
     long size = ftell(f);
-    Test_Check(size == 8 * 1024 * 1024 && !fseek(f, 0, SEEK_SET), "an 8 MiB ROM");
+    Test_Check(size == 8L * 1024 * 1024 &&!fseek(f, 0, SEEK_SET), "an 8 MiB ROM");
     uint8_t *rom = malloc((size_t)size);
     Test_Check(rom && fread(rom, 1, (size_t)size, f) == (size_t)size, "read the ROM");
-    fclose(f);
+    Test_Check(!fclose(f), "close the ROM");
     InstWorldAudit audit;
     Test_Check(inst_world_audit(rom + 0x50f768, 0x7a0ae8 - 0x50f768, &audit) == 0, "the world slice has its groups");
     printf("world: %zu textures (%zu empty, %zu read), %zu frames, %zu palettes, formats", audit.textures,
@@ -590,7 +594,7 @@ int main(int argc, char **argv) {
     for (unsigned i = 0; i < INST_WORLD_FORMATS; ++i)
         printf(" %u:%zu", i, audit.formats[i]);
     printf(", %zu sprites (%zu read), %zu sprite frames\n", audit.sprites, audit.sprites_read, audit.sprite_frames);
-    fflush(stdout);
+    (void)fflush(stdout);
     Test_Check(audit.textures == 507 && audit.textures_read + audit.textures_empty == 507, "all 507 world textures read");
     Test_Check(audit.sprites == 69 && audit.sprites_read == 69, "all 69 sprites decode");
     real_textures(rom + 0x50f768, 0x7a0ae8 - 0x50f768, audit.textures);
@@ -599,7 +603,7 @@ int main(int argc, char **argv) {
         printf("world: the ROM holds %zu texture resources, %zu in the world slice, by format %zu %zu %zu %zu %zu %zu\n",
                scan.found, scan.in_world, scan.formats[0], scan.formats[1], scan.formats[2], scan.formats[3],
                scan.formats[4], scan.formats[5]);
-        fflush(stdout);
+        (void)fflush(stdout);
         Test_Check(scan.found == audit.textures && scan.in_world == audit.textures,
                    "every texture resource of the ROM is in the world's texture group, which the installer exports");
     }

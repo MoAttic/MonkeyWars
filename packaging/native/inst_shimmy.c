@@ -83,7 +83,7 @@ static bool write_file(const char *path, const uint8_t *bytes, size_t size, bool
                        size_t err_cap) {
     char tmp[INST_PATH];
     if (snprintf(tmp, sizeof tmp, "%s.tmp", path) >= (int)sizeof tmp) {
-        snprintf(err, err_cap, "Path too long: %.400s", path);
+        (void)snprintf(err, err_cap, "Path too long: %.400s", path);
         return false;
     }
     FILE *f = fopen(tmp, "wb");
@@ -102,7 +102,7 @@ static bool write_file(const char *path, const uint8_t *bytes, size_t size, bool
         ok = false;
     if (!ok) {
         (void)remove(tmp);
-        snprintf(err, err_cap, "Cannot write %.400s: %.100s", path, strerror(errno));
+        (void)snprintf(err, err_cap, "Cannot write %.400s: %.100s", path, strerror(errno));
     }
     return ok;
 }
@@ -148,11 +148,11 @@ bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *in
     const InstShimmyPayload *payload = userdata;
     char path[INST_PATH];
     if (!payload || !payload->game || !payload->game_size) {
-        snprintf(err, err_cap, "This setup carries no game program.");
+        (void)snprintf(err, err_cap, "This setup carries no game program.");
         return false;
     }
     if (!shimmy_desktop_clean_binary_path(desc, install_dir, path, sizeof path)) {
-        snprintf(err, err_cap, "Install folder path too long: %.400s", install_dir);
+        (void)snprintf(err, err_cap, "Install folder path too long: %.400s", install_dir);
         return false;
     }
     if (!write_file(path, payload->game, payload->game_size, true, err, err_cap))
@@ -166,7 +166,7 @@ bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *in
         if (!files[i].bytes)
             continue;
         if (snprintf(path, sizeof path, "%s/%s", install_dir, files[i].name) >= (int)sizeof path) {
-            snprintf(err, err_cap, "Install folder path too long: %.400s", install_dir);
+            (void)snprintf(err, err_cap, "Install folder path too long: %.400s", install_dir);
             return false;
         }
         if (!write_file(path, files[i].bytes, files[i].size, false, err, err_cap))
@@ -178,7 +178,7 @@ bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *in
 /* package_version.cmake writes a prerelease as 1.0.0~beta.1 for Debian ordering. Shimmy reads
  * SemVer "-". */
 static void semver(const char *in, char *out, size_t cap) {
-    snprintf(out, cap, "%s", in ? in : "");
+    (void)snprintf(out, cap, "%s", in ? in : "");
     char *tilde = strchr(out, '~');
     if (tilde)
         *tilde = '-';
@@ -206,7 +206,7 @@ int inst_shimmy_user_dir(const char *option, char *out, size_t capacity, char *e
     if (effective) {
         if (!inst_user_dir(out, capacity, effective, NULL))
             return 0;
-        snprintf(err, err_size, "user folder refused: %s: give a shorter folder", effective);
+        (void)snprintf(err, err_size, "user folder refused: %s: give a shorter folder", effective);
         return -1;
     }
     ShimmyPaths paths;
@@ -214,7 +214,7 @@ int inst_shimmy_user_dir(const char *option, char *out, size_t capacity, char *e
         return -1;
     if (!inst_user_dir(out, capacity, NULL, paths.user_dir))
         return 0;
-    snprintf(err, err_size, "user folder refused: %s: install to a shorter folder", paths.user_dir);
+    (void)snprintf(err, err_size, "user folder refused: %s: install to a shorter folder", paths.user_dir);
     return -1;
 }
 
@@ -232,7 +232,7 @@ bool inst_shimmy_paths(const char *option, ShimmyPaths *paths, char *err, size_t
         snprintf(paths->user_dir, sizeof paths->user_dir, "%s", user) >= (int)sizeof paths->user_dir ||
         snprintf(paths->crash_dir, sizeof paths->crash_dir, "%s/" SHIMMY_CRASH_DIR_NAME, user) >=
             (int)sizeof paths->crash_dir) {
-        snprintf(err, err_size, "user folder refused: %s: give a shorter folder", effective);
+        (void)snprintf(err, err_size, "user folder refused: %s: give a shorter folder", effective);
         return false;
     }
     return true;
@@ -250,7 +250,7 @@ bool inst_shimmy_clean_shortcut(const char *binary_path, char *err, size_t err_s
     if (shimmy_desktop_validate_clean_exec(binary_path, cause, sizeof cause))
         return true;
     if (err && err_size)
-        snprintf(err, err_size,
+        (void)snprintf(err, err_size,
                  "shortcut refused: %s: choose an install folder without quotes or shell symbols",
                  cause);
     return false;

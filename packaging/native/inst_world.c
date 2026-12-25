@@ -7,7 +7,7 @@
 #include <string.h>
 
 static uint32_t word(const uint8_t *p) {
-    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+    return (uint32_t)p[0] << 24U | (uint32_t)p[1] << 16U | (uint32_t)p[2] << 8U | (uint32_t)p[3];
 }
 
 static void put32(uint8_t *p, uint32_t v);
@@ -36,9 +36,9 @@ static size_t section_count(const uint8_t *pack, size_t size) {
 }
 
 static void put32(uint8_t *p, uint32_t v) {
-    p[0] = (uint8_t)(v >> 24);
-    p[1] = (uint8_t)(v >> 16);
-    p[2] = (uint8_t)(v >> 8);
+    p[0] = (uint8_t)(v >> 24U);
+    p[1] = (uint8_t)(v >> 16U);
+    p[2] = (uint8_t)(v >> 8U);
     p[3] = (uint8_t)v;
 }
 
@@ -144,14 +144,14 @@ size_t inst_world_pack_count(const uint8_t *pack, size_t size) {
 }
 
 static uint8_t widen(unsigned five) {
-    return (uint8_t)(five << 3 | five >> 2);
+    return (uint8_t)(five << 3U | five >> 2U);
 }
 
 static void rgba16(unsigned v, uint8_t *o) {
-    o[0] = widen(v >> 11 & 31);
-    o[1] = widen(v >> 6 & 31);
-    o[2] = widen(v >> 1 & 31);
-    o[3] = v & 1 ? 255 : 0;
+    o[0] = widen(v >> 11U & 31U);
+    o[1] = widen(v >> 6U & 31U);
+    o[2] = widen(v >> 1U & 31U);
+    o[3] = v & 1U ? 255 : 0;
 }
 
 /* The log2 sizes a texture is sampled at: the info's, or level 0 of the tile lists for formats 4 and 5. */
@@ -213,7 +213,7 @@ int inst_world_texture_rgba(const uint8_t *block, size_t size, size_t frame, siz
         return -1;
     const bool tmem = format == 4 || format == 5;
     for (size_t y = 0; y < h; ++y) {
-        const size_t swap = tmem && (y & 1) ? 4 : 0;
+        const size_t swap = tmem && (y & 1U) ? 4 : 0;
         for (size_t x = 0; x < w; ++x) {
             uint8_t *o = rgba + 4 * (y * w + x);
             unsigned index;
@@ -223,32 +223,32 @@ int inst_world_texture_rgba(const uint8_t *block, size_t size, size_t frame, siz
                 continue;
             case 4: {
                 const size_t at = (y * row + 2 * x) ^ swap;
-                rgba16((unsigned)texels[at] << 8 | texels[at + 1], o);
+                rgba16((unsigned)texels[at] << 8U | (unsigned)texels[at + 1], o);
                 continue;
             }
             case 5: {
                 const uint8_t b = texels[(y * row + x / 2) ^ swap];
-                const unsigned n = x & 1 ? b & 15u : b >> 4;
-                memset(o, (int)(n << 4 | n), 4);
+                const unsigned n = x & 1U ? (unsigned)b & 15U : (unsigned)b >> 4U;
+                memset(o, (int)(n << 4U | n), 4);
                 continue;
             }
             case 0:
                 index = texels[y * row + x];
                 break;
             default: /* CI4, the high nibble first */
-                index = x & 1 ? texels[y * row + x / 2] & 15u : texels[y * row + x / 2] >> 4;
+                index = x & 1U ? (unsigned)texels[y * row + x / 2] & 15U : (unsigned)texels[y * row + x / 2] >> 4U;
                 break;
             }
             if (2u * index + 1u >= colour_size) { /* past a short palette: transparent black */
                 memset(o, 0, 4);
                 continue;
             }
-            const uint8_t *c = colours + 2 * index;
+            const uint8_t *c = colours + (size_t)2 * index;
             if (format == 3) { /* IA16 colours: intensity then alpha */
                 o[0] = o[1] = o[2] = c[0];
                 o[3] = c[1];
             } else {
-                rgba16((unsigned)c[0] << 8 | c[1], o);
+                rgba16((unsigned)c[0] << 8U | (unsigned)c[1], o);
             }
         }
     }
@@ -298,7 +298,7 @@ static size_t tile_heights(unsigned height, unsigned *out) {
 }
 
 static unsigned half_word(const uint8_t *p) {
-    return (unsigned)p[0] << 8 | p[1];
+    return (unsigned)p[0] << 8U | (unsigned)p[1];
 }
 
 /* One frame's grid: header, then each tile as its width, height, colour words (kind 0) and opacity nibbles. Returns the
@@ -332,15 +332,15 @@ static int sprite_frame_export(const uint8_t *b, size_t n, size_t grid, unsigned
             const uint8_t *pixels = b + pos + 8, *opacity = pixels + (tag ? 0 : area * 2);
             for (size_t k = 0; k < area; ++k) {
                 size_t x = c * SPRITE_TILE + k % wd[c], y = r * SPRITE_TILE + k / wd[c];
-                unsigned alpha = k & 1 ? opacity[k >> 1] & 15u : opacity[k >> 1] >> 4;
+                unsigned alpha = k & 1U ? (unsigned)opacity[k >> 1U] & 15U : (unsigned)opacity[k >> 1U] >> 4U;
                 unsigned colour = tag ? 0 : half_word(pixels + 2 * k);
                 if (x < width) {
                     uint8_t *px = canvas + (y * width + x) * 4;
-                    px[0] = tag ? 255 : widen(colour >> 11 & 31);
-                    px[1] = tag ? 255 : widen(colour >> 6 & 31);
-                    px[2] = tag ? 255 : widen(colour >> 1 & 31);
+                    px[0] = tag ? 255 : widen(colour >> 11U & 31U);
+                    px[1] = tag ? 255 : widen(colour >> 6U & 31U);
+                    px[2] = tag ? 255 : widen(colour >> 1U & 31U);
                     px[3] = (uint8_t)(alpha * 17);
-                    if (!tag && !(colour & 1)) {
+                    if (!tag && !(colour & 1U)) {
                         if (zero_count == zero_cap) {
                             zero_cap = zero_cap ? 2 * zero_cap : 64;
                             uint32_t *more = realloc(zeros, zero_cap * sizeof *zeros);
@@ -353,11 +353,11 @@ static int sprite_frame_export(const uint8_t *b, size_t n, size_t grid, unsigned
                 } else {
                     uint8_t *px = pad + (y * pad_width + (x - width)) * pad_unit;
                     if (!tag) {
-                        px[0] = (uint8_t)(colour >> 8);
+                        px[0] = (uint8_t)(colour >> 8U);
                         px[1] = (uint8_t)colour;
                     }
                     px[pad_unit - 1] = (uint8_t)alpha;
-                    padded |= colour || alpha;
+                    padded = padded || colour || alpha;
                 }
             }
             pos += 8 + bytes;
@@ -445,14 +445,16 @@ static int sprite_frame_import(const InstWorldFile *file, unsigned tag, uint8_t 
     if (!flags)
         goto done;
     if (image.extra) {
-        if (image.extra_size < 4 || (zero_count = word(image.extra)) > (image.extra_size - 4) / 4 ||
-            (tag && zero_count) || (image.extra_size - 4 - 4 * zero_count != 0 && image.extra_size - 4 - 4 * zero_count != pad_bytes))
+        if (image.extra_size < 4)
+            goto done;
+        zero_count = word(image.extra);
+        if (zero_count > (image.extra_size - 4) / 4 || (tag && zero_count) || (image.extra_size - 4 - 4 * zero_count != 0 && image.extra_size - 4 - 4 * zero_count != pad_bytes))
             goto done;
         for (size_t i = 0; i < zero_count; ++i) {
             size_t at = word(image.extra + 4 + 4 * i);
             if (at >= (size_t)width * height)
                 goto done;
-            flags[at / 8] |= (uint8_t)(1u << (at % 8));
+            flags[at / 8] = (uint8_t)((unsigned)flags[at / 8] | 1U << (unsigned)(at % 8));
         }
         if (image.extra_size - 4 - 4 * zero_count == pad_bytes && pad_bytes)
             pad = image.extra + 4 + 4 * zero_count;
@@ -467,13 +469,13 @@ static int sprite_frame_import(const InstWorldFile *file, unsigned tag, uint8_t 
     if (!grid)
         goto done;
     size_t pos = 8;
-    grid[0] = (uint8_t)(nc >> 8);
+    grid[0] = (uint8_t)(nc >> 8U);
     grid[1] = (uint8_t)nc;
-    grid[2] = (uint8_t)(nr >> 8);
+    grid[2] = (uint8_t)(nr >> 8U);
     grid[3] = (uint8_t)nr;
-    grid[4] = (uint8_t)(width >> 8);
+    grid[4] = (uint8_t)(width >> 8U);
     grid[5] = (uint8_t)width;
-    grid[6] = (uint8_t)(height >> 8);
+    grid[6] = (uint8_t)(height >> 8U);
     grid[7] = (uint8_t)height;
     for (size_t r = 0; r < nr; ++r)
         for (size_t c = 0; c < nc; ++c) {
@@ -489,19 +491,20 @@ static int sprite_frame_import(const InstWorldFile *file, unsigned tag, uint8_t 
                     const uint8_t *px = image.rows + (y * width + x) * channels;
                     alpha = channels == 4 ? px[3] : 255;
                     size_t at = y * width + x;
-                    colour = (unsigned)(px[0] >> 3) << 11 | (unsigned)(px[1] >> 3) << 6 | (unsigned)(px[2] >> 3) << 1 |
-                             ((flags[at / 8] >> (at % 8) & 1) ? 0u : 1u);
+                    colour = (unsigned)px[0] >> 3U << 11U | (unsigned)px[1] >> 3U << 6U | (unsigned)px[2] >> 3U << 1U |
+                             (((unsigned)flags[at / 8] >> (unsigned)(at % 8) & 1U) ? 0U : 1U);
                     alpha = (alpha + 8) / 17;
                 } else {
                     const uint8_t *px = pad ? pad + (y * pad_width + (x - width)) * pad_unit : NULL;
                     alpha = px ? px[pad_unit - 1] : 0;
-                    colour = px && !tag ? (unsigned)px[0] << 8 | px[1] : 0;
+                    colour = px && !tag ? (unsigned)px[0] << 8U | (unsigned)px[1] : 0U;
                 }
                 if (!tag) {
-                    pixels[2 * k] = (uint8_t)(colour >> 8);
+                    pixels[2 * k] = (uint8_t)(colour >> 8U);
                     pixels[2 * k + 1] = (uint8_t)colour;
                 }
-                opacity[k >> 1] = (uint8_t)(opacity[k >> 1] | (k & 1 ? (alpha > 15 ? 15 : alpha) : (alpha > 15 ? 15 : alpha) << 4));
+                const unsigned nib = alpha > 15U ? 15U : alpha;
+                opacity[k >> 1U] = (uint8_t)((unsigned)opacity[k >> 1U] | (k & 1U ? nib : nib << 4U));
             }
             pos += 8 + (tag ? area / 2 : area * 2 + area / 2);
         }
@@ -521,7 +524,7 @@ int inst_world_sprite_import(const InstWorldSpriteFiles *in, uint8_t **bundle, s
     *size = 0;
     if (!in->frames || in->frames > SPRITE_FRAMES || !in->file || !in->tags)
         return -1;
-    uint8_t **grids = calloc(in->frames, sizeof *grids);
+    uint8_t **grids = (uint8_t **)calloc(in->frames, sizeof *grids);
     size_t *sizes = calloc(in->frames, sizeof *sizes), total = 8 + 8 * in->frames;
     int result = -1;
     if (!grids || !sizes)
@@ -534,9 +537,9 @@ int inst_world_sprite_import(const InstWorldSpriteFiles *in, uint8_t **bundle, s
     uint8_t *out = calloc(total, 1);
     if (!out)
         goto done;
-    out[0] = (uint8_t)(in->frames >> 8);
+    out[0] = (uint8_t)(in->frames >> 8U);
     out[1] = (uint8_t)in->frames;
-    out[2] = (uint8_t)(in->id >> 8);
+    out[2] = (uint8_t)((unsigned)in->id >> 8U);
     out[3] = (uint8_t)in->id;
     size_t pos = 8 + 8 * in->frames;
     for (size_t f = 0; f < in->frames; ++f) {
@@ -551,7 +554,7 @@ int inst_world_sprite_import(const InstWorldSpriteFiles *in, uint8_t **bundle, s
 done:
     for (size_t f = 0; grids && f < in->frames; ++f)
         free(grids[f]);
-    free(grids);
+    free((void *)grids);
     free(sizes);
     return result;
 }
@@ -605,7 +608,7 @@ int inst_world_audit(const uint8_t *world, size_t size, InstWorldAudit *audit) {
         size_t unpacked;
         const uint8_t *bundle = inst_rnc_unpack_block(entry, entry_size, &owned, &unpacked);
         if (bundle && unpacked >= 2)
-            audit->sprite_frames += (size_t)bundle[0] << 8 | bundle[1];
+            audit->sprite_frames += (size_t)bundle[0] << 8U | (size_t)bundle[1];
         free(owned);
     }
     return 0;

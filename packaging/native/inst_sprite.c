@@ -8,11 +8,11 @@
 #define RNC_UNPACK_LIMIT (16u * 1024u * 1024u)
 
 static uint32_t be32(const uint8_t *p) {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+    return ((uint32_t)p[0] << 24U) | ((uint32_t)p[1] << 16U) | ((uint32_t)p[2] << 8U) | (uint32_t)p[3];
 }
 
 static uint16_t be16(const uint8_t *p) {
-    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+    return (uint16_t)(((unsigned)p[0] << 8U) | (unsigned)p[1]);
 }
 
 uint16_t inst_rnc_crc16(const uint8_t *data, size_t size) {
@@ -20,7 +20,7 @@ uint16_t inst_rnc_crc16(const uint8_t *data, size_t size) {
     for (size_t i = 0; i < size; ++i) {
         crc ^= data[i];
         for (int bit = 0; bit < 8; ++bit)
-            crc = (crc & 1u) ? ((crc >> 1) ^ 0xA001u) : (crc >> 1);
+            crc = (crc & 1U) ? ((crc >> 1U) ^ 0xA001U) : (crc >> 1U);
     }
     return (uint16_t)crc;
 }
@@ -39,7 +39,7 @@ typedef struct {
 typedef struct {
     const uint8_t *p, *end, *data_end;
     uint32_t buf;
-    int cnt;
+    unsigned cnt;
 } Rnc1Bits;
 
 static uint32_t rnc1_byte(const Rnc1Bits *b, const uint8_t *at) {
@@ -47,10 +47,10 @@ static uint32_t rnc1_byte(const Rnc1Bits *b, const uint8_t *at) {
 }
 
 static uint32_t rnc1_word(const Rnc1Bits *b) {
-    return b->p + 2 <= b->end ? rnc1_byte(b, b->p) | (rnc1_byte(b, b->p + 1) << 8) : 0u;
+    return b->p + 2 <= b->end ? rnc1_byte(b, b->p) | (rnc1_byte(b, b->p + 1) << 8U) : 0u;
 }
 
-static bool rnc1_get(Rnc1Bits *b, int n, uint32_t *out) {
+static bool rnc1_get(Rnc1Bits *b, unsigned n, uint32_t *out) {
     while (b->cnt < n) {
         if (b->p + 2 > b->end)
             return false;
@@ -65,7 +65,7 @@ static bool rnc1_get(Rnc1Bits *b, int n, uint32_t *out) {
 }
 
 static uint32_t rnc1_peek16(const Rnc1Bits *b) {
-    return (b->buf | (rnc1_word(b) << b->cnt)) & 0xFFFFu;
+    return (b->buf | (rnc1_word(b) << b->cnt)) & 0xFFFFU;
 }
 
 static bool rnc1_read_table(Rnc1Bits *b, Rnc1Table *t) {
@@ -81,18 +81,18 @@ static bool rnc1_read_table(Rnc1Bits *b, Rnc1Table *t) {
         len[i] = (uint8_t)v;
     }
     uint32_t next = 0, step = 0x80000000u;
-    for (int bits = 1; bits <= 15; ++bits, step >>= 1) {
+    for (unsigned bits = 1; bits <= 15; ++bits, step >>= 1U) {
         for (uint32_t i = 0; i < n; ++i) {
             if (len[i] != bits)
                 continue;
             if (t->count == 16)
                 return false;
             uint32_t rev = 0;
-            for (int k = 0; k < bits; ++k)
-                if (next & (0x80000000u >> k))
-                    rev |= 1u << k;
+            for (unsigned k = 0; k < bits; ++k)
+                if (next & (0x80000000U >> k))
+                    rev |= 1U << k;
             t->leaf[t->count++] =
-                (Rnc1Leaf){(uint16_t)((1u << bits) - 1u), (uint16_t)rev, (uint8_t)bits, (uint8_t)i};
+                (Rnc1Leaf){(uint16_t)((1U << bits) - 1U), (uint16_t)rev, (uint8_t)bits, (uint8_t)i};
             next += step;
         }
     }
@@ -114,9 +114,9 @@ static bool rnc1_symbol(Rnc1Bits *b, const Rnc1Table *t, uint32_t *out) {
         if (v > 17)
             return false;
         uint32_t extra = 0;
-        if (!rnc1_get(b, (int)v - 1, &extra))
+        if (!rnc1_get(b, v - 1U, &extra))
             return false;
-        v = (1u << (v - 1)) | extra;
+        v = (1U << (v - 1U)) | extra;
     }
     *out = v;
     return true;
@@ -134,7 +134,7 @@ static bool rnc1_unpack(const uint8_t *src, size_t packed_size, uint8_t *dst, si
         if (!rnc1_read_table(&b, &t[0]) || !rnc1_read_table(&b, &t[1]) ||
             !rnc1_read_table(&b, &t[2]) || !rnc1_get(&b, 16, &raw_runs))
             return false;
-        uint32_t runs = (raw_runs - 1u) & 0xFFFFu;
+        uint32_t runs = (raw_runs - 1U) & 0xFFFFU;
         for (;;) {
             uint32_t lit = 0;
             if (!rnc1_symbol(&b, &t[0], &lit))
@@ -163,7 +163,7 @@ static bool rnc1_unpack(const uint8_t *src, size_t packed_size, uint8_t *dst, si
 typedef struct {
     const uint8_t *p, *end;
     uint32_t buf;
-    int cnt;
+    unsigned cnt;
 } Rnc2Bits;
 
 static bool rnc2_byte(Rnc2Bits *b, uint32_t *out) {
@@ -180,7 +180,7 @@ static bool rnc2_bit(Rnc2Bits *b, uint32_t *out) {
         b->cnt = 8;
     }
     --b->cnt;
-    *out = (b->buf >> b->cnt) & 1u;
+    *out = (b->buf >> b->cnt) & 1U;
     return true;
 }
 
@@ -211,7 +211,7 @@ static bool rnc2_distance(Rnc2Bits *b, uint32_t *out) {
     }
     if (!rnc2_byte(b, &low))
         return false;
-    *out = (high << 8) + low + 1u;
+    *out = (high << 8U) + low + 1U;
     return true;
 }
 
@@ -388,7 +388,7 @@ uint8_t *inst_sprite_decode_bundle(const uint8_t *bundle, size_t size, int frame
                 return NULL;
             }
             const size_t area = (size_t)tw * (size_t)th;
-            const size_t payload = tag ? (area >> 1) : (area * 2u + (area >> 1));
+            const size_t payload = tag ? (area >> 1U) : (area * 2U + (area >> 1U));
             if (len - pos - 8u < payload) {
                 free(owned);
                 return NULL;
@@ -431,7 +431,7 @@ uint8_t *inst_sprite_decode_bundle(const uint8_t *bundle, size_t size, int frame
             const uint32_t tw = be32(buf + pos);
             const uint32_t th = be32(buf + pos + 4u);
             const size_t area = (size_t)tw * (size_t)th;
-            const size_t op_bytes = area >> 1;
+            const size_t op_bytes = area >> 1U;
             const uint8_t *pixels = buf + pos + 8u;
             if (!tag) {
                 const uint8_t *opacity = pixels + area * 2u;
@@ -445,11 +445,11 @@ uint8_t *inst_sprite_decode_bundle(const uint8_t *bundle, size_t size, int frame
                             continue;
                         const size_t p = (size_t)dy * tw + dx;
                         const uint16_t word = be16(pixels + p * 2u);
-                        const uint8_t r8 = (uint8_t)(((word >> 11) & 31u) * 255u / 31u);
-                        const uint8_t g8 = (uint8_t)(((word >> 6) & 31u) * 255u / 31u);
-                        const uint8_t b8 = (uint8_t)(((word >> 1) & 31u) * 255u / 31u);
-                        const uint8_t ob = (p >> 1) < op_bytes ? opacity[p >> 1] : 0xFFu;
-                        const uint8_t nib = (p & 1u) ? (ob & 0x0Fu) : (ob >> 4);
+                        const uint8_t r8 = (uint8_t)((((unsigned)word >> 11U) & 31U) * 255U / 31U);
+                        const uint8_t g8 = (uint8_t)((((unsigned)word >> 6U) & 31U) * 255U / 31U);
+                        const uint8_t b8 = (uint8_t)((((unsigned)word >> 1U) & 31U) * 255U / 31U);
+                        const unsigned ob = (p >> 1U) < op_bytes ? opacity[p >> 1U] : 0xFFU;
+                        const unsigned nib = (p & 1U) ? (ob & 0x0FU) : (ob >> 4U);
                         uint8_t *dst = rgba + ((size_t)py * out_w + px) * 4u;
                         dst[0] = r8;
                         dst[1] = g8;
@@ -468,8 +468,8 @@ uint8_t *inst_sprite_decode_bundle(const uint8_t *bundle, size_t size, int frame
                         if (px >= out_w)
                             continue;
                         const size_t p = (size_t)dy * tw + dx;
-                        const uint8_t ob = (p >> 1) < op_bytes ? pixels[p >> 1] : 0u;
-                        const uint8_t nib = (p & 1u) ? (ob & 0x0Fu) : (ob >> 4);
+                        const unsigned ob = (p >> 1U) < op_bytes ? pixels[p >> 1U] : 0U;
+                        const unsigned nib = (p & 1U) ? (ob & 0x0FU) : (ob >> 4U);
                         uint8_t *dst = rgba + ((size_t)py * out_w + px) * 4u;
                         dst[0] = 255;
                         dst[1] = 255;
@@ -492,16 +492,16 @@ uint8_t *inst_sprite_decode_bundle(const uint8_t *bundle, size_t size, int frame
 
 static uint8_t *decode_from_bank(const uint8_t *rom, size_t size, size_t bank, uint32_t resource_id,
                                  int frame, int *width, int *height) {
-    if (bank >= size || size - bank < 4u * 20u)
+    if (bank >= size || size - bank < (size_t)4 * 20u)
         return NULL;
     const uint32_t entry_count = be32(rom + bank);
     if (entry_count < 18u || entry_count > 512u ||
         (size_t)(entry_count + 2u) * 4u > size - bank)
         return NULL;
-    const uint32_t off16 = be32(rom + bank + 4u * 17u);
-    const uint32_t off16_end = be32(rom + bank + 4u * 18u);
-    const uint32_t off17 = be32(rom + bank + 4u * 18u);
-    const uint32_t off17_end = be32(rom + bank + 4u * 19u);
+    const uint32_t off16 = be32(rom + bank + (size_t)4 * 17u);
+    const uint32_t off16_end = be32(rom + bank + (size_t)4 * 18u);
+    const uint32_t off17 = be32(rom + bank + (size_t)4 * 18u);
+    const uint32_t off17_end = be32(rom + bank + (size_t)4 * 19u);
     const size_t bank_room = size - bank;
     if (off16 >= off16_end || off16_end > bank_room || off17 >= off17_end || off17_end > bank_room)
         return NULL;
@@ -548,35 +548,35 @@ static uint8_t *decode_from_bank(const uint8_t *rom, size_t size, size_t bank, u
 }
 
 /* HUD alpha is a multiple of 17. Use 1 to mark exterior pixels once. */
-static void mark_clear(uint8_t *rgba, int i, int *queue, int *tail) {
-    if (!rgba[4 * i + 3]) {
+static void mark_clear(uint8_t *rgba, size_t i, size_t *queue, size_t *tail, size_t capacity) {
+    if (*tail < capacity && !rgba[4 * i + 3]) {
         rgba[4 * i + 3] = 1;
         queue[(*tail)++] = i;
     }
 }
 
 static bool matte_monkey(uint8_t *rgba, int w, int h) {
-    const int n = w * h;
-    int *queue = malloc((size_t)n * sizeof *queue);
+    const size_t stride = (size_t)w, n = stride * (size_t)h;
+    size_t *queue = malloc(n * sizeof *queue);
     if (!queue)
         return false;
-    int tail = 0;
-    for (int i = 0; i < n; ++i)
-        if (i < w || i >= n - w || i % w == 0 || i % w == w - 1)
-            mark_clear(rgba, i, queue, &tail);
-    for (int head = 0; head < tail; ++head) {
-        const int i = queue[head];
-        if (i >= w)
-            mark_clear(rgba, i - w, queue, &tail);
-        if (i < n - w)
-            mark_clear(rgba, i + w, queue, &tail);
-        if (i % w)
-            mark_clear(rgba, i - 1, queue, &tail);
-        if (i % w != w - 1)
-            mark_clear(rgba, i + 1, queue, &tail);
+    size_t tail = 0;
+    for (size_t i = 0; i < n; ++i)
+        if (i < stride || i >= n - stride || i % stride == 0 || i % stride == stride - 1)
+            mark_clear(rgba, i, queue, &tail, n);
+    for (size_t head = 0; head < tail; ++head) {
+        const size_t i = queue[head];
+        if (i >= stride)
+            mark_clear(rgba, i - stride, queue, &tail, n);
+        if (i < n - stride)
+            mark_clear(rgba, i + stride, queue, &tail, n);
+        if (i % stride)
+            mark_clear(rgba, i - 1, queue, &tail, n);
+        if (i % stride != stride - 1)
+            mark_clear(rgba, i + 1, queue, &tail, n);
     }
     free(queue);
-    for (int i = 0; i < n; ++i) {
+    for (size_t i = 0; i < n; ++i) {
         uint8_t *p = rgba + 4 * i;
         if (p[3] == 1) {
             memset(p, 0, 4);
@@ -599,7 +599,7 @@ uint8_t *inst_sprite_decode(const uint8_t *rom, size_t size, uint32_t resource_i
         const size_t table = audio_tables[i];
         if (size < table + 28u)
             continue;
-        const size_t bank = (size_t)(be32(rom + table + 24u) & 0x3FFFFFFFu);
+        const size_t bank = (size_t)(be32(rom + table + 24u) & 0x3FFFFFFFU);
         if (!bank || bank >= size)
             continue;
         uint8_t *pixels = decode_from_bank(rom, size, bank, resource_id, frame, width, height);

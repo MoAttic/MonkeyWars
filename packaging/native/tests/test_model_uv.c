@@ -45,7 +45,13 @@ int main(void)
                "a 32 texel tile scales by 2048 and a 64 texel tile by 4096");
     Test_Check(inst_uv_scale(INST_UV_FLAG_TILE_SIZED, 0, 10) == 0, "a shift past the u0.16 range has no scale");
     Test_Check(inst_uv_scale(0, 0, 5) == 0, "no scale and no tile size flag is a zero scale");
-    Test_Check(inst_uv_scale(INST_UV_FLAG_CLAMP | INST_UV_FLAG_MIRROR, 0, 5) == 0, "the addressing bits set no scale");
+    Test_Check(inst_uv_scale((uint32_t)INST_UV_FLAG_CLAMP | (uint32_t)INST_UV_FLAG_MIRROR, 0, 5) == 0,
+               "the addressing bits set no scale");
+    /* Oversized and corrupt inputs. */
+    Test_Check(inst_uv_scale(INST_UV_FLAG_TILE_SIZED, 0, UINT32_MAX) == 0, "a corrupt shift has no scale");
+    Test_Check(inst_uv_scale(0, 0x18000u, 5) == 0x8000u, "a material scale keeps its u0.16 bits");
+    Test_Check(isfinite(inst_uv_coord(INT16_MIN, UINT32_MAX, 1)) && isfinite(inst_uv_coord(INT16_MAX, 65536u, UINT32_MAX)),
+               "extreme coordinates, scales and sizes stay finite");
 
     /* s10.5 texels become image units: 32 raw units are one texel. */
     Test_Check(near(inst_uv_coord(32, 65536u, 32), 1.0f / 32.0f), "one texel of a 32 texel tile");
@@ -68,9 +74,9 @@ int main(void)
     Test_Check(s == INST_GLB_CLAMP && t == INST_GLB_CLAMP, "the clamp bit clamps both axes");
     inst_uv_wrap(INST_UV_FLAG_MIRROR, &s, &t);
     Test_Check(s == INST_GLB_MIRROR && t == INST_GLB_MIRROR, "the mirror bit mirrors both axes");
-    inst_uv_wrap(INST_UV_FLAG_MIRROR | INST_UV_FLAG_CLAMP, &s, &t);
+    inst_uv_wrap((uint32_t)INST_UV_FLAG_MIRROR | (uint32_t)INST_UV_FLAG_CLAMP, &s, &t);
     Test_Check(s == INST_GLB_CLAMP && t == INST_GLB_CLAMP, "clamp and mirror together clamp, the mask is 0");
-    inst_uv_wrap(INST_UV_FLAG_TILE_SIZED | 0x2u | 0x40u, &s, &t);
+    inst_uv_wrap((uint32_t)INST_UV_FLAG_TILE_SIZED | 0x2u | 0x40u, &s, &t);
     Test_Check(s == INST_GLB_REPEAT && t == INST_GLB_REPEAT, "the other flag bits leave a part repeating");
 
     /* The arena floor: a 32 texel tile, tile sized material. The vertices run 0 to 32767 and cover the tile once, so the

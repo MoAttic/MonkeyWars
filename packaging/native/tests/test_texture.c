@@ -7,7 +7,7 @@
 static void fill(uint8_t *p, size_t n, unsigned seed) {
     for (size_t i = 0; i < n; ++i) {
         seed = seed * 1664525u + 1013904223u;
-        p[i] = (uint8_t)(seed >> 24);
+        p[i] = (uint8_t)(seed >> 24U);
     }
 }
 
@@ -24,7 +24,8 @@ static void round_trip(unsigned bits, unsigned width, unsigned height, unsigned 
     memset(palette_back, 0xaa, sizeof palette_back);
     Test_Check(inst_texture_decode(bits, width, height, colors, png, size, back, colors ? palette_back : NULL) == 0, what);
     Test_Check(!memcmp(pixels, back, pixel_bytes) && back[pixel_bytes] == 0xaa, what);
-    Test_Check(!memcmp(palette, palette_back, 2 * colors) && palette_back[2 * colors] == 0xaa, what);
+    const size_t palette_bytes = (size_t)2 * colors;
+    Test_Check(!memcmp(palette, palette_back, palette_bytes) && palette_back[palette_bytes] == 0xaa, what);
     free(png);
     free(pixels);
     free(back);
@@ -62,7 +63,8 @@ static void shapes(void) {
     /* rows are padded to 8 bytes: (w + 7) & ~7 pixels at 8 bits, (w + 15) & ~15 at 4, (w + 3) & ~3 at 16, (w + 1) & ~1 at 32 */
     for (unsigned w = 1; w <= 70; ++w) {
         Test_Check(inst_texture_row_bytes(8, w) == ((w + 7) & ~7u) && inst_texture_row_bytes(4, w) == ((w + 15) & ~15u) / 2 &&
-                       inst_texture_row_bytes(16, w) == ((w + 3) & ~3u) * 2 && inst_texture_row_bytes(32, w) == ((w + 1) & ~1u) * 4,
+                       inst_texture_row_bytes(16, w) == (size_t)((w + 3) & ~3u) * 2 &&
+                       inst_texture_row_bytes(32, w) == (size_t)((w + 1) & ~1u) * 4,
                    "the row stride of every width");
         Test_Check(inst_texture_row_bytes(8, w) % 8 == 0 && inst_texture_row_bytes(4, w) % 8 == 0 &&
                        inst_texture_row_bytes(16, w) % 8 == 0 && inst_texture_row_bytes(32, w) % 8 == 0,
@@ -110,8 +112,8 @@ static void every_sixteen_bit_pixel(void) {
     uint8_t pixels[2 * 4096], back[2 * 4096];
     for (unsigned base = 0; base < 65536; base += 4096) {
         for (unsigned i = 0; i < 4096; ++i) {
-            pixels[2 * i] = (uint8_t)((base + i) >> 8);
-            pixels[2 * i + 1] = (uint8_t)(base + i);
+            pixels[2 * (size_t)i] = (uint8_t)((base + i) >> 8U);
+            pixels[2 * (size_t)i + 1] = (uint8_t)(base + i);
         }
         uint8_t *png;
         size_t size;
@@ -243,8 +245,8 @@ static void decode_refusals(void) {
     Test_Check(inst_texture_decode(8, 4, 4, 5, png, size, pixels, palette) == -1, "a palette shorter than the colours is refused");
     Test_Check(inst_texture_decode(8, 4, 4, 4, png, size, pixels, NULL) == -1, "no room for the palette is refused");
     /* the alpha of a colour with no tRNS entry is opaque, the two given are 255 and 0 */
-    Test_Check(inst_texture_decode(8, 4, 4, 4, png, size, pixels, palette) == 0 && (palette[1] & 1) && !(palette[3] & 1) &&
-                   (palette[5] & 1) && (palette[7] & 1),
+    Test_Check(inst_texture_decode(8, 4, 4, 4, png, size, pixels, palette) == 0 && ((unsigned)palette[1] & 1u) &&
+                   !((unsigned)palette[3] & 1u) && ((unsigned)palette[5] & 1u) && ((unsigned)palette[7] & 1u),
                "alpha bits follow tRNS and default to opaque");
     free(png);
 
@@ -252,7 +254,7 @@ static void decode_refusals(void) {
     uint8_t wide[16];
     Test_Check(inst_texture_decode(32, 2, 2, 0, png, size, wide, NULL) == 0 && wide[3] == 255 && wide[7] == 255,
                "an RGB PNG reads as opaque 32 bit");
-    Test_Check(inst_texture_decode(16, 2, 2, 0, png, size, wide, NULL) == 0 && (wide[1] & 1), "and as opaque 16 bit");
+    Test_Check(inst_texture_decode(16, 2, 2, 0, png, size, wide, NULL) == 0 && ((unsigned)wide[1] & 1u), "and as opaque 16 bit");
     free(png);
     png = make_png(2, 2, 8, INST_PNG_RGBA, 0, 0, &size);
     Test_Check(inst_texture_decode(8, 2, 2, 0, png, size, wide, NULL) == -1, "colour where gray is expected is refused");
@@ -305,7 +307,7 @@ static void alpha_threshold(void) {
         size_t size;
         Test_Check(inst_png_write(&image, &png, &size) == 0 && inst_texture_decode(16, 1, 1, 0, png, size, out, NULL) == 0,
                    "an edited PNG decodes");
-        Test_Check((out[1] & 1) == (alpha >= 128 ? 1u : 0u), "the alpha bit is set from 128 up");
+        Test_Check(((unsigned)out[1] & 1u) == (alpha >= 128 ? 1u : 0u), "the alpha bit is set from 128 up");
         free(png);
     }
 }
@@ -319,6 +321,31 @@ static void encode_refusals(void) {
     Test_Check(inst_texture_encode(8, 4, 4, 4, pixels, palette, &png, &size) == 0, "a palette is taken");
     free(png);
     Test_Check(inst_texture_decode(16, 4, 4, 0, NULL, 0, pixels, NULL) == -1, "no file is refused");
+}
+
+/* Sides of 0 or past the most, and a file cut short anywhere, are refused before a pixel is touched. */
+static void hostile_inputs(void) {
+    static const unsigned sides[] = {0, INST_PNG_MAX_SIDE + 1, UINT32_MAX};
+    uint8_t pixels[64] = {0}, *png;
+    size_t size;
+    for (unsigned i = 0; i < sizeof sides / sizeof *sides; ++i) {
+        Test_Check(inst_texture_encode(8, sides[i], 1, 0, pixels, NULL, &png, &size) == -1 && !png && !size &&
+                       inst_texture_encode(8, 1, sides[i], 0, pixels, NULL, &png, &size) == -1 && !png && !size,
+                   "a side out of range is not encoded");
+        Test_Check(inst_texture_decode(8, sides[i], 1, 0, (const uint8_t *)"", 0, pixels, NULL) == -1 &&
+                       inst_texture_decode(8, 1, sides[i], 0, (const uint8_t *)"", 0, pixels, NULL) == -1,
+                   "a side out of range is not decoded");
+    }
+    png = make_png(4, 4, 8, INST_PNG_GRAY, 0, 0, &size);
+    for (size_t cut = 0; cut < size; ++cut) {
+        /* an exact size copy, so a read past the cut is a read past the buffer */
+        uint8_t *shorter = malloc(cut ? cut : 1);
+        Test_Check(shorter != NULL, "a truncated copy");
+        memcpy(shorter, png, cut);
+        Test_Check(inst_texture_decode(8, 4, 4, 0, shorter, cut, pixels, NULL) == -1, "a file cut short is refused");
+        free(shorter);
+    }
+    free(png);
 }
 
 /**
@@ -336,5 +363,6 @@ int main(void)
     decode_refusals();
     alpha_threshold();
     encode_refusals();
+    hostile_inputs();
     return 0;
 }

@@ -334,13 +334,12 @@ static void test_screen_helpers(void) {
         g_hudReferenceViewportWidth = sizes[i][0];
         g_hudReferenceViewportHeight = sizes[i][1];
         Gsky_ProjectToScreen(&camera, &centre, &x, &y);
-        /* The halves are whole pixels, as the unit takes them. */
-        const s32 half_width = sizes[i][0] / 2;
-        const s32 half_height = sizes[i][1] / 2;
-        Test_Check(x == (f32)half_width && y == (f32)half_height,
+        const f32 half_width = (f32)sizes[i][0] * 0.5f;
+        const f32 half_height = (f32)sizes[i][1] * 0.5f;
+        Test_Check(x == half_width && y == half_height,
                    "the centre projects to the middle");
         Gsky_ProjectToScreen(&camera, &corner, &x, &y);
-        Test_Check(x == 2.0f * (f32)half_width && y == 0.0f,
+        Test_Check(x == 2.0f * half_width && y == 0.0f,
                    "the far corner projects to the top right");
     }
     CVector3 target = {3.0f, 4.0f, 0.0f};

@@ -266,15 +266,13 @@ static void check_projection(void)
     for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
         g_hudReferenceViewportWidth = sizes[i].width;
         g_hudReferenceViewportHeight = sizes[i].height;
-        const int even_width = sizes[i].width - (sizes[i].width % 2);
-        const int even_height = sizes[i].height - (sizes[i].height % 2);
-        const float right = (float)even_width, bottom = (float)even_height;
+        const float right = (float)sizes[i].width, bottom = (float)sizes[i].height;
         CVector3 top_left = {-1.0f, 1.0f, 0.0f}, bottom_right = {1.0f, -1.0f, 0.0f};
         float x, y;
         Gsky_ProjectToScreen(&camera, &top_left, &x, &y);
         Test_Check(x == 0.0f && y == 0.0f, "the upper left corner of clip space");
         Gsky_ProjectToScreen(&camera, &bottom_right, &x, &y);
-        Test_Check(x == right && y == bottom, "the lower right corner, at twice the integer half");
+        Test_Check(x == right && y == bottom, "the lower right corner is the whole size");
     }
     g_hudReferenceViewportWidth = 0;
     g_hudReferenceViewportHeight = 0;

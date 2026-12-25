@@ -199,14 +199,14 @@ static void check_projection_to_screen(void) {
     const struct {
         int width, height;
         float right, bottom;
-    } expected[] = {{1, 1, 0, 0}, {1337, 777, 1336, 776}, {419, 1999, 418, 1998}};
+    } expected[] = {{1, 1, 1, 1}, {1337, 777, 1337, 777}, {419, 1999, 419, 1999}};
     for (size_t i = 0; i < sizeof expected / sizeof expected[0]; i++) {
         g_hudReferenceViewportWidth = expected[i].width;
         g_hudReferenceViewportHeight = expected[i].height;
         s_projected = (CVector3){1.0f, -1.0f, 0.0f};
         Gsky_ProjectToScreen(&camera, nullptr, &x, &y);
         Test_Check(x == expected[i].right && y == expected[i].bottom,
-                   "the far corner halves odd sizes downward");
+                   "the far corner is the whole size, odd or even");
         s_projected = (CVector3){-1.0f, 1.0f, 0.0f};
         Gsky_ProjectToScreen(&camera, nullptr, &x, &y);
         Test_Check(x == 0.0f && y == 0.0f, "the near corner is the origin");

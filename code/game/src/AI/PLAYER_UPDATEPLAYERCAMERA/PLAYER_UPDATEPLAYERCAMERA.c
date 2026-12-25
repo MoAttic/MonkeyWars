@@ -284,7 +284,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                 }
                 if (res != NULL) {
                     s16 *resData = ((s16 *)(*(void **)res));
-                    frames = (resData != NULL) ? *resData : 1;
+                    frames = (resData != NULL && *resData > 0) ? *resData : 1;
                     Cache_UnlockResource(0, res);
                 }
                 place = Hud_ScorePlace(&area, ((SharedPlayer *)player)->hudMovers[9].x, ((SharedPlayer *)player)->hudMovers[9].y);
@@ -405,7 +405,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                     res = ((void *)(Scene_StartWorldEffect(&g_world, 509, 0, 1)));
                     if (res != NULL) {
                         s16 *resData = ((s16 *)(*(void **)res));
-                        if (resData != NULL) {
+                        if (resData != NULL && *resData > 0) {
                             n = *resData;
                         }
                         Cache_UnlockResource(0, res);
@@ -451,7 +451,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                     res = ((void *)(Scene_StartWorldEffect(&g_world, 513, 0, 1)));
                     if (res != NULL) {
                         s16 *resData = ((s16 *)(*(void **)res));
-                        if (resData != NULL) {
+                        if (resData != NULL && *resData > 0) {
                             frames = *resData;
                         }
                         Cache_UnlockResource(0, res);

@@ -68,7 +68,7 @@ void Device_ClearCollisionFlagsOnHit(struct LevelActor *levelActor, struct Dest 
 /* Draw callback installed by DamageAI_InitializeDispatch; the animation lookup is
  * the same third callback argument consumed by Gobjinst_DrawActorModelWithViewEffects. */
 void Device_DrawSpawnedModel(LevelActor *actor, Dest *owner, ActorRenderSettings *settings) {
-    actor->behavior.handle = 1 << owner->actionTimer;
+    actor->behavior.handle = (s32)(1u << ((u32)owner->actionTimer & 31u));
     if (settings->drawModel != 0) {
         Geometry_QueueModelInstance(settings->view, ((void *)(actor->animationMatrices)), 1,
 #line 72

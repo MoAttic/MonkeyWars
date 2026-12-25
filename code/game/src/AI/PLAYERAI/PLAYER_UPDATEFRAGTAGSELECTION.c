@@ -619,6 +619,15 @@ static inline Shared_Game *currentGame(void) {
 static inline CGameStatus *gameStatus(void) {
     return &g_gameSettings.counters;
 }
+/* The rank of the first enabled player, or 0xFF when no player is enabled. */
+static inline s32 firstEnabledRank(const Shared_Game *game) {
+    for (u32 slot = 0; slot < sizeof game->playerSettings / sizeof game->playerSettings[0]; slot++) {
+        if (game->playerSettings[slot].enabled != 0) {
+            return game->playerSettings[slot].rank;
+        }
+    }
+    return 0xFF;
+}
 /* Returns 1 when a team (team rounds) or a player has reached the score limit. With a controller
    mode set, humanWon records whether the human team or a human player got there; in mode 1 a
    computer winner does not end the round. */
@@ -626,7 +635,6 @@ s32 Player_CheckScoreLimit(CPlayerPool *round) {
     Shared_Game *game;
     SharedPlayer *player;
     u32 team, i;
-    u32 slot;
     u8 mode;
     if (Cinema_IsSequenceActive() || Cinema_IsSequenceInWindow()
         || (gameStatus()->mode == 0 && (gameStatus()->teams || !G_OptionToggle("g_fragTagBug")))
@@ -643,11 +651,7 @@ s32 Player_CheckScoreLimit(CPlayerPool *round) {
         team = 0xFF;
         game = currentGame();
         if (game->controllerMode != 0) {
-            slot = 0;
-            while (game->playerSettings[slot].enabled == 0) {
-                slot++;
-            }
-            team = g_gameSettings.playerSettings[slot].rank;
+            team = firstEnabledRank(game);
         }
         for (i = 0; (s32)i < 5; i++) {
             if (gameStatus()->mode <= gameStatus()->scores[i]) {
@@ -797,7 +801,6 @@ s32 Player_CheckTeamPointWin(CPlayerPool *world) {
     CGameStatus *rules;
     Shared_Game *settings;
     s32 humanTeam;
-    s32 i;
     s32 team;
     s32 kind;
 
@@ -805,13 +808,10 @@ s32 Player_CheckTeamPointWin(CPlayerPool *world) {
     if (rules->otherLimit == 0) {
         return 0;
     }
-    i = 0;
     settings = currentGame();
     humanTeam = 0xFF;
     if (settings->controllerMode != 0) {
-        for (; settings->playerSettings[i].enabled == 0; i++) {
-        }
-        humanTeam = settings->playerSettings[i].rank;
+        humanTeam = firstEnabledRank(settings);
     }
     for (team = 0; team < 5; team++) {
         if (rules->scores[team] >= rules->otherLimit) {

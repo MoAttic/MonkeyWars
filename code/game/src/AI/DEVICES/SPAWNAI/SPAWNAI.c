@@ -218,6 +218,9 @@ void SpawnAI_DispatchSpawnChoice(LevelActor *object, Dest *owner) {
     switch (definition->kind) {
     case 0:
         entry = Scene_GetActorDefinition(&g_world, definition->selector);
+        if (!entry) {
+            return;
+        }
         switch (*entry) {
         case 8:
             id = Scene_GetModelIdAtIndex(&g_world, definition->id);

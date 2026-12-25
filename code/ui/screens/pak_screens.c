@@ -109,16 +109,31 @@ static void add_row(int id, const char *key, MwuiCells cells, const MwuiStep *st
 
 /**
  * Gives a box of the quarter of the card now shown.
- * @param x Cells from the left of the quarter.
- * @param y Cells from its top.
- * @param w Width in cells.
- * @param h Height in cells.
+ * @param box The box in cells from the corner of the quarter.
  * @return The box on the page.
  */
-static MwuiCells at(float x, float y, float w, float h)
+static MwuiCells at(MwuiCells box)
 {
     const MwuiCells corner = k_quarter[Pak_State()->slot];
-    return (MwuiCells){corner.x + x, corner.y + y, w, h};
+    return (MwuiCells){corner.x + box.x, corner.y + box.y, box.w, box.h};
+}
+
+/**
+ * Tells whether the pages can show the state: the slot, profile and cursor index their tables and every string ends.
+ * @param s The state.
+ * @return true for a state the pages can show.
+ */
+static bool state_valid(const PakState *s)
+{
+    if (s->slot < 0 || s->slot >= PAK_SLOTS || s->profile < 0 || s->profile >= PAK_PROFILES || s->cursor < 0 ||
+        s->cursor >= PAK_NAME_CHARS || !memchr(s->name, '\0', sizeof s->name) ||
+        !memchr(s->message, '\0', sizeof s->message))
+        return false;
+    for (int i = 0; i < PAK_PROFILES; ++i) {
+        if (!memchr(s->profile_names[i], '\0', sizeof s->profile_names[i]))
+            return false;
+    }
+    return true;
 }
 
 /**
@@ -207,16 +222,16 @@ static void page_profiles(void)
     for (int i = 0; i < PAK_PROFILES; ++i) {
         const int id = PAK_ID_PROFILE + i;
         const float y = tops[i];
-        add((MwuiNode){.kind = MWUI_BUTTON, .id = id, .cells = at(0, y, QUARTER_W, ROW_H)});
-        add_gold(at(4, y, 2, 8));
-        add_gold(at(11, y, 2, 8));
-        add_gold(at(6, y, 5, 2));
-        add_gold(at(6, y + 6, 5, 2));
+        add((MwuiNode){.kind = MWUI_BUTTON, .id = id, .cells = at((MwuiCells){0, y, QUARTER_W, ROW_H})});
+        add_gold(at((MwuiCells){4, y, 2, 8}));
+        add_gold(at((MwuiCells){11, y, 2, 8}));
+        add_gold(at((MwuiCells){6, y, 5, 2}));
+        add_gold(at((MwuiCells){6, y + 6, 5, 2}));
         if (Pak_Ticked(i))
-            add_gold(at(6, y + 2, 5, 4));
-        add_words(keys[i], id, MWUI_ALIGN_LEFT, at(18, y, QUARTER_W - 18, ROW_H));
+            add_gold(at((MwuiCells){6, y + 2, 5, 4}));
+        add_words(keys[i], id, MWUI_ALIGN_LEFT, at((MwuiCells){18, y, QUARTER_W - 18, ROW_H}));
     }
-    add_row(PAK_ID_BACK, "pak.done", at(17, 61, 36, 9), nullptr);
+    add_row(PAK_ID_BACK, "pak.done", at((MwuiCells){17, 61, 36, 9}), nullptr);
 }
 
 /**
@@ -226,21 +241,23 @@ static void page_name(void)
 {
     static const char *const letters[PAK_NAME_CHARS] = {"pak.char.0", "pak.char.1", "pak.char.2", "pak.char.3",
                                                         "pak.char.4", "pak.char.5", "pak.char.6", "pak.char.7"};
-    add_words("pak.title.name", 0, MWUI_ALIGN_CENTRE, at(0, 0, QUARTER_W, ROW_H));
-    add((MwuiNode){.kind = MWUI_TEXT_ENTRY, .id = PAK_ID_NAME_FIELD, .bare = 1, .cells = at(0, 12, QUARTER_W + 5, 16)});
+    add_words("pak.title.name", 0, MWUI_ALIGN_CENTRE, at((MwuiCells){0, 0, QUARTER_W, ROW_H}));
+    add((MwuiNode){.kind = MWUI_TEXT_ENTRY, .id = PAK_ID_NAME_FIELD, .bare = 1,
+                   .cells = at((MwuiCells){0, 12, QUARTER_W + 5, 16})});
     for (int i = 0; i < PAK_NAME_CHARS; ++i) {
         const float x = 2.0f + 9.0f * (float)i;
         add((MwuiNode){.kind = MWUI_LABEL, .id = PAK_ID_NAME_FIELD, .text_key = letters[i], .bare = 1,
-                       .align = MWUI_ALIGN_CENTRE, .cells = at(x - 1, 13, 10, 11)});
-        add_gold(at(x, 25, 8, i == Pak_State()->cursor ? 3 : 1)); /* the letter that is typed next stands on a heavy line */
+                       .align = MWUI_ALIGN_CENTRE, .cells = at((MwuiCells){x - 1, 13, 10, 11})});
+        /* The letter that is typed next stands on a heavy line. */
+        add_gold(at((MwuiCells){x, 25, 8, i == Pak_State()->cursor ? 3 : 1}));
     }
-    add_gold(at(0, 33, 75, 2));
-    add((MwuiNode){.kind = MWUI_CHOICE, .id = PAK_ID_NAME_LETTER, .cells = at(0, 38, QUARTER_W, ROW_H)});
-    add_words("pak.letter", PAK_ID_NAME_LETTER, MWUI_ALIGN_CENTRE, at(0, 38, QUARTER_W, ROW_H));
-    add_row(PAK_ID_NAME_NEXT, "pak.name.next", at(0, 46, QUARTER_W, ROW_H), nullptr);
-    add_row(PAK_ID_NAME_DELETE, "pak.name.delete", at(0, 54, QUARTER_W, ROW_H), nullptr);
-    add_row(PAK_ID_NAME_OK, "pak.done", at(0, 62, QUARTER_W, ROW_H), nullptr);
-    add_row(PAK_ID_BACK, "pak.back", at(0, 70, QUARTER_W, ROW_H), nullptr);
+    add_gold(at((MwuiCells){0, 33, 75, 2}));
+    add((MwuiNode){.kind = MWUI_CHOICE, .id = PAK_ID_NAME_LETTER, .cells = at((MwuiCells){0, 38, QUARTER_W, ROW_H})});
+    add_words("pak.letter", PAK_ID_NAME_LETTER, MWUI_ALIGN_CENTRE, at((MwuiCells){0, 38, QUARTER_W, ROW_H}));
+    add_row(PAK_ID_NAME_NEXT, "pak.name.next", at((MwuiCells){0, 46, QUARTER_W, ROW_H}), nullptr);
+    add_row(PAK_ID_NAME_DELETE, "pak.name.delete", at((MwuiCells){0, 54, QUARTER_W, ROW_H}), nullptr);
+    add_row(PAK_ID_NAME_OK, "pak.done", at((MwuiCells){0, 62, QUARTER_W, ROW_H}), nullptr);
+    add_row(PAK_ID_BACK, "pak.back", at((MwuiCells){0, 70, QUARTER_W, ROW_H}), nullptr);
 }
 
 /**
@@ -287,9 +304,9 @@ static void page_result(void)
             (void)fprintf(stderr, "pak page: the message \"%s\" has more than %d lines\n", Pak_State()->message, MESSAGE_LINES);
             abort();
         }
-        add_words(keys[i], 0, MWUI_ALIGN_CENTRE, at(-4, y, QUARTER_W + 8, ROW_H));
+        add_words(keys[i], 0, MWUI_ALIGN_CENTRE, at((MwuiCells){-4, y, QUARTER_W + 8, ROW_H}));
     }
-    add_row(PAK_ID_OK, "pak.ok", at(17, 62, 36, 9), nullptr);
+    add_row(PAK_ID_OK, "pak.ok", at((MwuiCells){17, 62, 36, 9}), nullptr);
     add_words("pak.prompt", 0, MWUI_ALIGN_CENTRE, (MwuiCells){42, 206, 200, 11});
 }
 
@@ -298,11 +315,11 @@ static void page_result(void)
  */
 static void page_noplayers(void)
 {
-    add_words("pak.none.0", 0, MWUI_ALIGN_CENTRE, at(-4, 0, QUARTER_W + 8, ROW_H));
-    add_words("pak.none.1", 0, MWUI_ALIGN_CENTRE, at(-4, 10, QUARTER_W + 8, ROW_H));
-    add_words("pak.none.2", 0, MWUI_ALIGN_CENTRE, at(-4, 20, QUARTER_W + 8, ROW_H));
-    add_row(PAK_ID_CREATE, "pak.create", at(-2, 37, QUARTER_W + 4, 10), nullptr);
-    add_row(PAK_ID_IMPORT, "pak.import", at(-2, 51, QUARTER_W + 4, 10), nullptr);
+    add_words("pak.none.0", 0, MWUI_ALIGN_CENTRE, at((MwuiCells){-4, 0, QUARTER_W + 8, ROW_H}));
+    add_words("pak.none.1", 0, MWUI_ALIGN_CENTRE, at((MwuiCells){-4, 10, QUARTER_W + 8, ROW_H}));
+    add_words("pak.none.2", 0, MWUI_ALIGN_CENTRE, at((MwuiCells){-4, 20, QUARTER_W + 8, ROW_H}));
+    add_row(PAK_ID_CREATE, "pak.create", at((MwuiCells){-2, 37, QUARTER_W + 4, 10}), nullptr);
+    add_row(PAK_ID_IMPORT, "pak.import", at((MwuiCells){-2, 51, QUARTER_W + 4, 10}), nullptr);
 }
 
 /**
@@ -315,7 +332,7 @@ const MwuiNode *Pak_PageBuild(void *state, int *focus_id)
 {
     const PakPage page = Pak_State()->page;
     (void)state;
-    if ((int)page < 0 || page >= PAK_PAGE_COUNT)
+    if ((unsigned)page >= PAK_PAGE_COUNT || !state_valid(Pak_State()))
         return nullptr;
     s_page = &s_pages[page];
     s_page->count = 0;
@@ -398,6 +415,8 @@ static int key_number(const char *key, const char *prefix, int limit)
 static const char *dynamic_text(const char *key)
 {
     const PakState *s = Pak_State();
+    if (!state_valid(s))
+        return nullptr;
     char *out = ring_next();
     const int player = key_number(key, "pak.player.", PAK_SLOTS);
     const int slot = key_number(key, "pak.slot.", PAK_SLOTS);
@@ -426,7 +445,7 @@ static const char *dynamic_text(const char *key)
         const int status = prompt_press_confirm(line, sizeof line);
         if (status != MOTECH_OK && status != MOTECH_ERR_NOT_FOUND)
             return nullptr;
-        (void)snprintf(out, TEXT_BYTES, status == MOTECH_OK ? "%s TO CONTINUE" : "%s", line);
+        (void)snprintf(out, TEXT_BYTES, "%s%s", line, status == MOTECH_OK ? " TO CONTINUE" : "");
     } else {
         return nullptr;
     }

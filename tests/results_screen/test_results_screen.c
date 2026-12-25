@@ -6,6 +6,7 @@
  * opening sweep, the arena page that follows, and the proof that no countdown symbol remains in the slice sources.
  */
 #include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -129,15 +130,22 @@ int Setup_Prepare(void) {
     return MOTECH_OK;
 }
 
+/** What the fake confirm input answers. */
+static int s_input_status = MOTECH_OK;
+
 /**
- * The input Player 1 confirms with, as the arena page asks for it.
- * @param out Receives the keycap and its noun.
+ * The input Player 1 confirms with, as the arena page asks for it. A failed query writes nothing.
+ * @param out Receives the keycap and its noun, or the plain words for no bound key.
  * @param capacity Room in out.
- * @return MOTECH_OK.
+ * @return The status the test set.
  */
 int prompt_confirm_input(char *out, size_t capacity) {
-    (void)snprintf(out, capacity, "%s", MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " KEY");
-    return MOTECH_OK;
+    if (s_input_status == MOTECH_OK) {
+        (void)snprintf(out, capacity, "%s", MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " KEY");
+    } else if (s_input_status == MOTECH_ERR_NOT_FOUND) {
+        (void)snprintf(out, capacity, "%s", "NO KEY BOUND");
+    }
+    return s_input_status;
 }
 
 /**
@@ -726,12 +734,129 @@ static void bots_only(void) {
 }
 #endif
 
+/** Both setup pages solve the same way twice at every size of the matrix. */
+static void setup_pages_at_every_size(void) {
+    static const int owners[] = {MATCH_SCREEN_SCENARIO, MATCH_SCREEN_OPTIONS};
+    static MwuiBox first[UI_SCENE_MAX_BOXES], again[UI_SCENE_MAX_BOXES];
+    for (size_t o = 0; o < sizeof owners / sizeof owners[0]; o++) {
+        for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+            int focus = 0;
+            const int count = solve(&test_matrix_sizes[s], build(owners[o], &focus), first);
+            const int kept = focus;
+            Test_Check(solve(&test_matrix_sizes[s], build(owners[o], &focus), again) == count && focus == kept,
+                       "a rebuild keeps the box count and the cursor");
+            for (int i = 0; i < count; i++) {
+                const MwuiRect *a = &first[i].rect, *b = &again[i].rect;
+                Test_Check(a->x0 == b->x0 && a->y0 == b->y0 && a->x1 == b->x1 && a->y1 == b->y1, "a rebuild keeps every box");
+                Test_Check(isfinite(a->x0) && isfinite(a->y0) && isfinite(a->x1) && isfinite(a->y1), "every box is finite");
+            }
+        }
+    }
+}
+
+/** A category or entry outside the chains refuses the arena page, and every entry inside them builds. */
+static void setup_state_bounds(void) {
+    static const int entries[MATCH_CATEGORY_COUNT] = {17, 11, 7, 5};
+    static const int bad_categories[] = {INT_MIN, -1, MATCH_CATEGORY_COUNT, INT_MAX};
+    const UI_ScreenDef *def = def_of(MATCH_SCREEN_SCENARIO);
+    MatchState *match = Match_StateGet();
+    int focus = 0;
+    for (int category = 0; category < MATCH_CATEGORY_COUNT; category++) {
+        match->category = category;
+        for (match->selection = 0; match->selection < entries[category]; match->selection++) {
+            focus = 0;
+            (void)build(MATCH_SCREEN_SCENARIO, &focus);
+            Test_Check(focus == MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + match->selection,
+                       "the cursor stands on the chosen entry");
+        }
+        Test_Check(def->build(def->state, &focus) == nullptr, "an entry past the chain refuses the page");
+        match->selection = -1;
+        Test_Check(def->build(def->state, &focus) == nullptr, "a negative entry refuses the page");
+    }
+    match->selection = 0;
+    for (size_t i = 0; i < sizeof bad_categories / sizeof bad_categories[0]; i++) {
+        match->category = bad_categories[i];
+        Test_Check(def->build(def->state, &focus) == nullptr, "an unknown category refuses the page");
+    }
+    match->category = 0;
+}
+
+/** The setup words show whole numbers at their extremes and refuse what names no value. */
+static void setup_words_bounds(void) {
+    const UI_ScreenDef *def = def_of(MATCH_SCREEN_OPTIONS);
+    MatchState *match = Match_StateGet();
+    match->options.limit[MATCH_LIMIT_FRAG] = INT_MIN;
+    match->options.limit[MATCH_LIMIT_FLAG] = INT_MAX;
+    match->options.bots = INT_MIN;
+    match->players = INT_MIN;
+    Test_Check(strcmp(def->text(def->state, "match.options.value.0"), "-2147483648") == 0, "a limit is never cut");
+    Test_Check(strcmp(def->text(def->state, "match.options.value.3"), "2147483647") == 0, "a limit is never cut");
+    Test_Check(strcmp(def->text(def->state, "match.options.bots.value"), "-2147483648") == 0, "the bots are never cut");
+    Test_Check(strcmp(def->text(def->state, "match.players.value"), "-2147483648") == 0, "the players are never cut");
+    static const char *const strangers[] = {"match.options.value.4", "match.options.value.", "match.options.value.00",
+                                            "match.options.", "match.nothing", ""};
+    for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; i++) {
+        Test_Check(def->text(def->state, strangers[i]) == nullptr, "a key that names no value has no words");
+    }
+    Test_Check(def->text(def->state, nullptr) == nullptr, "no key has no words");
+    match->options.skill = MATCH_SKILL_COUNT;
+    Test_Check(def->text(def->state, "match.options.skill.value") == nullptr, "a skill past the last has no words");
+    match->options.skill = -1;
+    Test_Check(def->text(def->state, "match.options.skill.value") == nullptr, "a negative skill has no words");
+    memset(match->arena, 'A', sizeof match->arena);
+    Test_Check(def->text(def->state, "match.scenario.arena.value") == nullptr, "an arena name that does not end is refused");
+    *match = (MatchState){.players = 1};
+}
+
+/** The arena prompt follows the confirm input, and a failed query shows no words. */
+static void setup_prompt(void) {
+    const UI_ScreenDef *def = def_of(MATCH_SCREEN_SCENARIO);
+    Test_Check(strcmp(def->text(def->state, "match.prompt.press"), "PRESS " MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK) == 0,
+               "the first line holds the keycap");
+    Test_Check(strcmp(def->text(def->state, "match.prompt.input"), "KEY") == 0, "the second line holds the noun");
+    s_input_status = MOTECH_ERR_NOT_FOUND;
+    Test_Check(strcmp(def->text(def->state, "match.prompt.press"), "NO KEY BOUND") == 0, "no bound key says so");
+    Test_Check(strcmp(def->text(def->state, "match.prompt.input"), "") == 0, "and leaves the second line empty");
+    s_input_status = MOTECH_ERR_IO;
+    Test_Check(def->text(def->state, "match.prompt.press") == nullptr, "a failed query shows no first line");
+    Test_Check(def->text(def->state, "match.prompt.input") == nullptr, "a failed query shows no second line");
+    s_input_status = MOTECH_OK;
+}
+
 /** The arena page is the plain setup page, with nothing of a finished match on it. */
 static void arena_page(void) {
     int focus = 0;
     const MwuiNode *setup = build(MATCH_SCREEN_SCENARIO, &focus);
     Test_Check(find(setup, MATCH_ROW_ENTRY) != nullptr && focus >= MATCH_ROW_ENTRY && count_kind(setup, MWUI_LABEL, "match.results") == 0,
                "the arena page opens on its arenas");
+    setup_pages_at_every_size();
+    setup_state_bounds();
+    setup_words_bounds();
+    setup_prompt();
+}
+
+/** The sweep steps on game ticks alone: any display rate shows the frame of the tick and ends after the same ticks. */
+static void sweep_at_every_rate(void) {
+    enum { TICKS_PER_SECOND = 60 };
+    seat(2);
+    for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT; r++) {
+        const unsigned hz = test_matrix_rates[r].hz;
+        unsigned ticks = 0;
+        ResultsSweep_Start();
+        for (unsigned draw = 0; ResultsSweep_Active(); draw++) {
+            while (ResultsSweep_Active() && ticks < draw * TICKS_PER_SECOND / hz) {
+                (void)ResultsSweep_Step();
+                ticks++;
+            }
+            if (ResultsSweep_Active()) {
+                int focus = 0;
+                (void)build(RESULTS_OWNER_RESULTS, &focus);
+                Test_Check(ResultsSweep_Frame() == (int)ticks, "a draw never moves the sweep");
+            }
+        }
+        Test_Check(ticks == RESULTS_SWEEP_FRAMES, "the sweep ends after the same ticks at every rate");
+        Test_Check(ResultsSweep_Step() == 0 && ResultsSweep_Frame() == 0, "a step with no sweep does nothing");
+    }
 }
 
 /** The image 103 sweep covers the page one node a tick for 13 ticks, ends solid black, then the page shows. */
@@ -761,6 +886,43 @@ static void sweep(void) {
     Test_Check(ResultsSweep_Active() == 0, "the sweep ends after its last frame");
     const MwuiNode *page = build(RESULTS_OWNER_RESULTS, &focus);
     Test_Check(find(page, RESULTS_ROW_CONTINUE) != nullptr, "the page shows after the sweep");
+    sweep_at_every_rate();
+}
+
+/** Strings that do not end refuse the pages, no key or focus answers nothing, and extreme numbers show whole. */
+static void hostile_snapshot(void) {
+    const UI_ScreenDef *def = def_of(RESULTS_OWNER_RESULTS);
+    const UI_ScreenDef *preview = def_of(RESULTS_OWNER_PREVIEW);
+    int focus = 0;
+    seat(2);
+    memset(s_view.seat[1].name, 'A', sizeof s_view.seat[1].name);
+    Test_Check(def->build(def->state, &focus) == nullptr, "a name that does not end refuses the page");
+    seat(2);
+    memset(s_view.seat[1].title, 'A', sizeof s_view.seat[1].title);
+    Test_Check(def->build(def->state, &focus) == nullptr, "a title that does not end refuses the page");
+    seat(2);
+    memset(s_view.level, 'A', sizeof s_view.level);
+    Test_Check(def->build(def->state, &focus) == nullptr, "a level name that does not end refuses the page");
+    seat(2);
+    memset(s_view.save, 'A', sizeof s_view.save);
+    Test_Check(def->build(def->state, &focus) == nullptr, "a save line that does not end refuses the page");
+    Test_Check(strcmp(def->text(def->state, "results.save"), "") == 0, "and no draw reads it");
+    Test_Check(preview->build(preview->state, &focus) == nullptr, "a save line that does not end refuses the preview");
+    Test_Check(def->text(def->state, nullptr) == nullptr && def->text(def->state, "results.nothing") == nullptr,
+               "no key and a stranger have no words");
+    seat(1);
+    Test_Check(def->build(def->state, nullptr) == nullptr, "a build with nowhere to put the cursor refuses");
+    Test_Check(preview->build(preview->state, nullptr) != nullptr, "the preview needs no cursor");
+
+    s_view.seat[0].frags = INT_MIN;
+    s_view.seat[0].deaths = INT_MAX;
+    s_view.seat[0].hit_percent = INT_MAX;
+    s_view.seat[0].objective = INT_MIN;
+    const MwuiNode *cells = build(RESULTS_OWNER_RESULTS, &focus)->children[ROWS].children;
+    shows(&cells[FRAGS], "-2147483648");
+    shows(&cells[DEATHS], "2147483647");
+    shows(&cells[FIRST], "2147483647%");
+    shows(&cells[SECOND], "-2147483648");
 }
 
 /** A team, portrait, medal, goal or seat count the table does not know refuses the page. */
@@ -792,6 +954,7 @@ static void refusals(void) {
     seat(1);
     s_view.seats = RESULTS_MAX_SEATS + 1;
     Test_Check(def->build(def->state, &focus) == nullptr, "a page with too many seats refuses");
+    hostile_snapshot();
 }
 
 /**

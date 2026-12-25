@@ -5,7 +5,9 @@
  *        again, and the Options pages dim the live match and never draw the rock wallpaper. The Rumble Pak notice stands on
  *        the rock over the menu that opened it: one box, amber lines and the keycap of the confirm key.
  */
+#include <limits.h>
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +21,8 @@
 #include "input/in_life.h"
 #include "input/in_plugin.h"
 #include "input/tests/in_test_support.h"
+#include "../screens/expansions_screen.h"
+#include "../screens/pak_pages.h"
 #include "../screens/pause_ids.h"
 #include "../screens/title_state.h"
 #include "../ui_assets.h"
@@ -211,12 +215,16 @@ void G_MenuClosed(int owner)
 
 static int s_skip_row = PAUSE_SKIP_HIDDEN;
 static int s_notice = PAUSE_NOTICE_BOX;
+static int s_blood, s_layout, s_gamma;
 
 void G_PauseSnapshot(PauseView *view)
 {
     memset(view, 0, sizeof *view);
     view->skip_row = s_skip_row;
     view->notice = s_notice;
+    view->blood = s_blood;
+    view->layout = s_layout;
+    view->gamma = s_gamma;
 }
 
 static MoTechRendererApi g_api;
@@ -482,6 +490,215 @@ static void check_cap_marks(const MwuiTheme *theme)
     UI_SceneClearAll();
 }
 
+/**
+ * A snapshot value outside its range refuses every pause screen, and a refresh that meets one keeps what was drawn.
+ */
+static void check_snapshot_bounds(void)
+{
+    static const struct {
+        int *field;
+        int bad;
+    } cases[] = {
+        {&s_skip_row, -1}, {&s_skip_row, PAUSE_SKIP_SHUFFLE + 1}, {&s_notice, -1}, {&s_notice, PAUSE_NOTICE_GAUNTLET + 1},
+        {&s_blood, -1},    {&s_blood, 2},                         {&s_layout, -1}, {&s_layout, INT_MAX},
+        {&s_gamma, -1},    {&s_gamma, PAUSE_GAMMA_MAX + 1},       {&s_gamma, INT_MIN}, {&s_gamma, INT_MAX},
+    };
+    static const int owners[] = {PAUSE_SCREEN_ROOT,  PAUSE_SCREEN_COMPACT, PAUSE_SCREEN_MATCH, PAUSE_SCREEN_RULES,
+                                 PAUSE_SCREEN_START, PAUSE_SCREEN_QUIT,    PAUSE_SCREEN_SKIP};
+    for (size_t c = 0; c < sizeof cases / sizeof cases[0]; ++c) {
+        const int good = *cases[c].field;
+        *cases[c].field = cases[c].bad;
+        for (size_t i = 0; i < sizeof owners / sizeof owners[0]; ++i) {
+            UI_ScreenReset();
+            UI_SceneClearAll();
+            Test_Check(UI_ScreenOpen(owners[i]) == MOTECH_ERR_CONTRACT, "a value out of range refuses the screen");
+        }
+        *cases[c].field = good;
+    }
+    const Recorder before = draw_alone(PAUSE_SCREEN_COMPACT);
+    s_gamma = INT_MAX;
+    Test_Check(UI_ScreenRefresh(PAUSE_SCREEN_COMPACT) == MOTECH_ERR_CONTRACT, "a refresh refuses the value");
+    draw_frame();
+    Test_Check(rec.glyphs == before.glyphs, "the open screen still draws the values it held");
+    s_gamma = PAUSE_GAMMA_MAX;
+    Test_Check(UI_ScreenRefresh(PAUSE_SCREEN_COMPACT) == MOTECH_OK, "a good value refreshes");
+    draw_frame();
+    Test_Check(rec.glyphs == before.glyphs + 2, "the full gamma reads 100 where zero read 0");
+    s_gamma = 0;
+}
+
+/**
+ * Draws one screen at every size of the matrix, twice, and requires the same rows in the frame both times.
+ * @param owner the screen
+ * @param rows_wanted the rows the screen lists
+ */
+static void check_rows_at_every_size(int owner, int rows_wanted)
+{
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the screen opens");
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
+        const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
+        UI_SceneRow first[16], again[16];
+        draw_frame_at(w, h);
+        const Recorder drawn = rec;
+        Test_Check(UI_SceneRows(UI_LAYER_MENU, first, 16) == rows_wanted, "the screen lists its rows");
+        draw_frame_at(w, h);
+        Test_Check(rec.glyphs == drawn.glyphs && rec.slices == drawn.slices, "a second draw is the same");
+        Test_Check(UI_SceneRows(UI_LAYER_MENU, again, 16) == rows_wanted, "the rows stay");
+        for (int r = 0; r < rows_wanted; ++r) {
+            Test_Check(first[r].id == again[r].id && first[r].x0 == again[r].x0 && first[r].y0 == again[r].y0 &&
+                           first[r].x1 == again[r].x1 && first[r].y1 == again[r].y1,
+                       "a row keeps its place");
+            Test_Check(first[r].x0 >= 0.0f && first[r].x1 <= 1.0f && first[r].y0 >= 0.0f && first[r].y1 <= 1.0f &&
+                           first[r].x1 > first[r].x0 && first[r].y1 > first[r].y0,
+                       "a row has room in the frame");
+        }
+    }
+}
+
+/**
+ * The main menu sweep moves on game ticks alone, so every display rate shows the same frames, and it ends on the solid one.
+ */
+static void check_whoosh_at_every_rate(void)
+{
+    enum { TICKS_PER_SECOND = 60 };
+    for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT; ++r) {
+        const unsigned hz = test_matrix_rates[r].hz;
+        TitleWhoosh_Reset();
+        UI_ScreenReset();
+        UI_SceneClearAll();
+        Test_Check(UI_ScreenOpen(TITLE_OWNER_MAIN) == MOTECH_OK && TitleWhoosh_Start(TITLE_EXIT_TITLE) == 1,
+                   "the sweep starts over the main menu");
+        unsigned ticks = 0;
+        for (unsigned draw = 0; TitleWhoosh_Phase() != TITLE_WHOOSH_DONE; ++draw) {
+            while (TitleWhoosh_Phase() != TITLE_WHOOSH_DONE && ticks < draw * TICKS_PER_SECOND / hz) {
+                (void)TitleWhoosh_Step(0);
+                ++ticks;
+            }
+            Test_Check(UI_ScreenRefresh(TITLE_OWNER_MAIN) == MOTECH_OK, "the menu follows the sweep");
+            const unsigned shown = ticks < TITLE_WHOOSH_LAST_FRAME ? ticks : TITLE_WHOOSH_LAST_FRAME;
+            Test_Check(TitleWhoosh_Frame() == (int)shown, "a draw never moves the sweep");
+        }
+        Test_Check(ticks == TITLE_WHOOSH_LAST_FRAME, "the sweep ends after the same ticks at every rate");
+    }
+    TitleWhoosh_Reset();
+}
+
+/** The hooks the expansions page called, and how. */
+static struct {
+    int cycles, last_delta, roms, refreshes;
+    bool hostile;
+} s_expansions;
+
+/** A status with every count at its most and every string filled to the brim. */
+static void expansions_query(void *ctx, ExpansionsStatus *out)
+{
+    (void)ctx;
+    if (!s_expansions.hostile)
+        return;
+    out->has_us_rev1 = out->has_us = out->has_eu = out->has_eu_x = out->has_de = true;
+    out->extra_pk3_count = SIZE_MAX;
+    out->override_files = SIZE_MAX;
+    memset(out->active_mod, 'A', sizeof out->active_mod);
+    memset(out->active_mod_label, 'B', sizeof out->active_mod_label);
+    memset(out->notice, 'C', sizeof out->notice);
+}
+
+static int expansions_add_rom(void *ctx)
+{
+    (void)ctx;
+    ++s_expansions.roms;
+    return MOTECH_OK;
+}
+
+static int expansions_cycle(void *ctx, int delta)
+{
+    (void)ctx;
+    ++s_expansions.cycles;
+    s_expansions.last_delta = delta;
+    return MOTECH_OK;
+}
+
+static int expansions_refresh(void *ctx)
+{
+    (void)ctx;
+    ++s_expansions.refreshes;
+    return MOTECH_OK;
+}
+
+/**
+ * The expansions page takes a status at its limits, draws at every size and sends each row to its own hook.
+ */
+static void check_expansions(void)
+{
+    enum { MOD = 1, ADD_ROM, REFRESH, BACK, ROWS };
+    const ExpansionsHooks hooks = {.query = expansions_query, .add_rom = expansions_add_rom,
+                                   .cycle_mod = expansions_cycle, .refresh = expansions_refresh};
+    UI_ScreensExpansions();
+    Expansions_Bind(nullptr);
+    check_rows_at_every_size(EXPANSIONS_SCREEN_OWNER, ROWS - 1);
+    Expansions_Bind(&hooks);
+    s_expansions.hostile = true;
+    check_rows_at_every_size(EXPANSIONS_SCREEN_OWNER, ROWS - 1);
+    s_expansions.hostile = false;
+
+    Test_Check(Expansions_Action(nullptr) == MOTECH_ERR_INVALID, "no action is refused");
+    const MwuiAction turn = {.kind = MWUI_ACT_ADJUST, .id = MOD, .delta = -1};
+    const MwuiAction press = {.kind = MWUI_ACT_ACTIVATE, .id = MOD};
+    const MwuiAction rom = {.kind = MWUI_ACT_ACTIVATE, .id = ADD_ROM};
+    const MwuiAction again = {.kind = MWUI_ACT_ACTIVATE, .id = REFRESH};
+    const MwuiAction stranger = {.kind = MWUI_ACT_ACTIVATE, .id = INT_MAX};
+    const MwuiAction back = {.kind = MWUI_ACT_ACTIVATE, .id = BACK};
+    Test_Check(Expansions_Action(&turn) == MOTECH_OK && s_expansions.last_delta == -1, "a turn cycles its way");
+    Test_Check(Expansions_Action(&press) == MOTECH_OK && s_expansions.last_delta == 1 && s_expansions.cycles == 2,
+               "a press cycles forward");
+    Test_Check(Expansions_Action(&rom) == MOTECH_OK && s_expansions.roms == 1, "ADD ROM calls the picker");
+    Test_Check(Expansions_Action(&again) == MOTECH_OK && s_expansions.refreshes == 1, "REFRESH calls the reload");
+    Test_Check(Expansions_Action(&stranger) == MOTECH_OK && s_expansions.roms == 1 && s_expansions.refreshes == 1,
+               "a stranger row calls nothing");
+    Test_Check(Expansions_Action(&back) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) != EXPANSIONS_SCREEN_OWNER,
+               "BACK closes the page");
+    Expansions_Bind(nullptr);
+}
+
+/**
+ * The Controller Pak pages refuse a state that would index past their tables or read past a string.
+ */
+static void check_pak_state_bounds(void)
+{
+    PakState *state = Pak_State();
+    const PakState good = *state;
+    int focus = 0;
+    int *const fields[] = {&state->slot, &state->profile, &state->cursor};
+    static const int limits[] = {PAK_SLOTS, PAK_PROFILES, PAK_NAME_CHARS};
+    for (size_t i = 0; i < sizeof fields / sizeof fields[0]; ++i) {
+        const int bad[] = {INT_MIN, -1, limits[i], INT_MAX};
+        for (size_t b = 0; b < sizeof bad / sizeof bad[0]; ++b) {
+            *state = good;
+            *fields[i] = bad[b];
+            state->page = PAK_PAGE_NAME;
+            Test_Check(Pak_PageBuild(nullptr, &focus) == nullptr, "an index out of range refuses the page");
+            Test_Check(Pak_PageText(nullptr, "pak.letter") == nullptr, "and has no words that would read by it");
+        }
+    }
+    *state = good;
+    memset(state->message, 'A', sizeof state->message);
+    state->page = PAK_PAGE_RESULT;
+    Test_Check(Pak_PageBuild(nullptr, &focus) == nullptr, "a message that does not end refuses the page");
+    *state = good;
+    memset(state->profile_names[PAK_PROFILES - 1], 'A', sizeof state->profile_names[0]);
+    state->page = PAK_PAGE_PROFILES;
+    Test_Check(Pak_PageBuild(nullptr, &focus) == nullptr, "a name that does not end refuses the page");
+    *state = good;
+    state->page = PAK_PAGE_COUNT;
+    Test_Check(Pak_PageBuild(nullptr, &focus) == nullptr, "a page past the last refuses");
+    Test_Check(Pak_PageText(nullptr, nullptr) == nullptr && Pak_PageText(nullptr, "pak.player.4") == nullptr &&
+                   Pak_PageText(nullptr, "pak.char.8") == nullptr && Pak_PageText(nullptr, "pak.line.5") == nullptr,
+               "no key and a number past its table have no words");
+    *state = good;
+}
+
 int main(void)
 {
     static uint8_t font_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
@@ -626,6 +843,15 @@ int main(void)
     Test_Check(motech_engine_register_plugin(InTest_Engine(), &input) == MOTECH_OK, "the input plugin registers");
     check_rumble_notice(theme);
     check_cap_marks(theme);
+    check_snapshot_bounds();
+    check_rows_at_every_size(TITLE_OWNER_BOOT, 1);
+    check_rows_at_every_size(TITLE_OWNER_MAIN, 5);
+    check_rows_at_every_size(TITLE_OWNER_NEW_GAME, 3);
+    check_rows_at_every_size(TITLE_OWNER_SIX, 6);
+    check_rows_at_every_size(TITLE_OWNER_PAIR, 2);
+    check_whoosh_at_every_rate();
+    check_expansions();
+    check_pak_state_bounds();
     IN_Shutdown();
     InTest_Destroy();
 

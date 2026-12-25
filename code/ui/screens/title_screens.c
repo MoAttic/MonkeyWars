@@ -63,10 +63,10 @@ static const char *title_words(void *state, const char *key) {
 }
 
 /**
- * The level of a bar. The title screens hold no bar, so every id is zero.
+ * The level of a node. The title screens hold no bar; the press prompt alone asks for its breathing opacity.
  * @param state Unused.
  * @param id Node id.
- * @return Zero.
+ * @return The prompt opacity for TITLE_ID_PRESS, zero for any other id.
  */
 static float title_level(void *state, int id) {
     (void)state;
@@ -96,7 +96,7 @@ static const MwuiNode *legal_notice(void *state, int *focus_id) {
 }
 
 /*
- * Title layout weights of the native title page (logo height ~0.38 with centre 0.435, prompt centre 0.855),
+ * Title layout weights of the original title page (logo height ~0.38 with centre 0.435, prompt centre 0.855),
  * compensating for the theme row_h (15) and gap (2) inside VBOX on the 240-row design grid.
  * Menu pixels display kTitlePixelAspect times as wide as tall (284x222 frame shown at 4:3).
  */
@@ -112,7 +112,7 @@ static const MwuiNode *legal_notice(void *state, int *focus_id) {
     {.kind = MWUI_IMAGE, .text_key = "logo", .weight = (w), .fit = MWUI_FIT_CONTAIN, .pixel_aspect = TITLE_PIXEL_ASPECT}
 
 /**
- * Builds the title backdrop tree: the logo at the place of the 1.0 title. Nothing here takes focus.
+ * Builds the title backdrop tree: the logo at the place of the original title. Nothing here takes focus.
  * @param state Unused.
  * @param focus_id Receives zero.
  * @return The root of the tree.
@@ -130,7 +130,7 @@ static const MwuiNode *logo_screen(void *state, int *focus_id) {
 }
 
 /**
- * Builds the press any button tree: the logo and borderless floating prompt at the place of the 1.0 title.
+ * Builds the press any button tree: the logo and borderless floating prompt at the place of the original title.
  * @param state Unused.
  * @param focus_id Receives the prompt row.
  * @return The root of the tree.
@@ -159,10 +159,11 @@ static const MwuiNode *prompt_lines(void *state, int *focus_id) {
  * Gives one frame of the whoosh sweep. The sweep is one node a frame, thirteen frames: twelve pictures drawn in black
  * through their own alpha, then a solid black fill. Each picture covers the whole target with one uniform scale
  * (MWUI_FIT_COVER), so no bar shows at any aspect.
+ * @param cover Receives a tree that holds the frame alone.
  * @param frame 0 to TITLE_WHOOSH_LAST_FRAME.
- * @return A tree that holds the frame alone.
+ * @return The cover, or nullptr for a frame outside the sweep.
  */
-static MwuiNode sweep_cover(int frame) {
+static const MwuiNode *sweep_cover(MwuiNode *cover, int frame) {
 #define WHOOSH_FRAME(name) \
     {.kind = MWUI_IMAGE, .text_key = (name), .weight = 1.0f, .fit = MWUI_FIT_COVER, .silhouette = 1}
     static const MwuiNode sweep[TITLE_WHOOSH_LAST_FRAME + 1] = {
@@ -172,7 +173,12 @@ static MwuiNode sweep_cover(int frame) {
         {.kind = MWUI_FILL, .weight = 1.0f},
     };
 #undef WHOOSH_FRAME
-    return (MwuiNode){.kind = MWUI_VBOX, .children = &sweep[frame], .child_count = 1};
+    if (frame < 0 || frame > TITLE_WHOOSH_LAST_FRAME) {
+        (void)fprintf(stderr, "title: sweep frame %d\n", frame);
+        return nullptr;
+    }
+    *cover = (MwuiNode){.kind = MWUI_VBOX, .children = &sweep[frame], .child_count = 1};
+    return cover;
 }
 
 /**
@@ -184,9 +190,8 @@ static MwuiNode sweep_cover(int frame) {
 static const MwuiNode *match_wipe(void *state, int *focus_id) {
     static MwuiNode cover;
     (void)state;
-    cover = sweep_cover(MatchWipe_Frame());
     *focus_id = TITLE_ID_NONE;
-    return &cover;
+    return sweep_cover(&cover, MatchWipe_Frame());
 }
 
 /**
@@ -212,9 +217,8 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(column)};
     (void)state;
     if (TitleWhoosh_Phase() != TITLE_WHOOSH_IDLE) {
-        cover = sweep_cover(TitleWhoosh_Frame());
         *focus_id = TITLE_ID_NONE;
-        return &cover;
+        return sweep_cover(&cover, TitleWhoosh_Frame());
     }
     *focus_id = TITLE_ID_MAIN_TRIALS;
     return &root;
@@ -307,7 +311,7 @@ static void title_register(const UI_ScreenDef *def) {
         status = UI_ScreenRegister(def);
     }
     if (status != MOTECH_OK) {
-        fprintf(stderr, "title screen %d (%s) refused: status %d %s\n", def->owner, def->name, status, why);
+        (void)fprintf(stderr, "title screen %d (%s) refused: status %d %s\n", def->owner, def->name, status, why);
         abort();
     }
 }

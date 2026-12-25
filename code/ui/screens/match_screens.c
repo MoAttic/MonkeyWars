@@ -204,6 +204,19 @@ static int is_gauntlet(void) {
 }
 
 /**
+ * Tells whether the state names an entry the chains hang, and says what is wrong when it does not.
+ * @return true for a known category and an entry of it.
+ */
+static bool selection_valid(void) {
+    if (match_state.category < 0 || match_state.category >= MATCH_CATEGORY_COUNT || match_state.selection < 0 ||
+        match_state.selection >= entry_count[match_state.category]) {
+        (void)fprintf(stderr, "match: category %d entry %d\n", match_state.category, match_state.selection);
+        return false;
+    }
+    return true;
+}
+
+/**
  * Builds the multiplayer screen tree.
  * @param state Unused.
  * @param focus_id Receives the first focused row.
@@ -247,7 +260,7 @@ static const MwuiNode *build_quickmatch(void *state, int *focus_id) {
  */
 static const MwuiNode *build_scenario(void *state, int *focus_id) {
     (void)state;
-    if (Setup_Prepare() != MOTECH_OK) {
+    if (Setup_Prepare() != MOTECH_OK || !selection_valid()) {
         return nullptr;
     }
     static MwuiNode pages[MATCH_CATEGORY_COUNT + 4];
@@ -342,19 +355,22 @@ static const MatchWord match_words[] = {
  */
 static const char *prompt_words(bool first) {
     static char press[PROMPT_LINE_BYTES + 8], noun[PROMPT_LINE_BYTES];
-    char input[PROMPT_LINE_BYTES];
+    char input[PROMPT_LINE_BYTES] = "";
     const int status = prompt_confirm_input(input, sizeof input);
 
     if (status == MOTECH_ERR_NOT_FOUND) {
-        snprintf(press, sizeof press, "%s", input);
+        (void)snprintf(press, sizeof press, "%s", input);
         return first ? press : "";
     }
-    const char *mark = strrchr(input, MWUI_CAP_MARK[0]);
-    if (status != MOTECH_OK || !mark) {
+    if (status != MOTECH_OK) {
         return nullptr;
     }
-    snprintf(press, sizeof press, "PRESS %.*s", (int)(mark - input) + 1, input);
-    snprintf(noun, sizeof noun, "%s", mark + 1 + strspn(mark + 1, " "));
+    const char *mark = strrchr(input, MWUI_CAP_MARK[0]);
+    if (!mark) {
+        return nullptr;
+    }
+    (void)snprintf(press, sizeof press, "PRESS %.*s", (int)(mark - input) + 1, input);
+    (void)snprintf(noun, sizeof noun, "%s", mark + 1 + strspn(mark + 1, " "));
     return first ? press : noun;
 }
 
@@ -367,22 +383,23 @@ static const char *prompt_words(bool first) {
 static const char *option_value(const MatchOptions *options, const char *key) {
     static const int skills[MATCH_SKILL_COUNT] = {ROM_TEXT_NOVICE, ROM_TEXT_EASY, ROM_TEXT_NORMAL, ROM_TEXT_VETERAN,
                                                   ROM_TEXT_EXPERT};
-    static char limits[MATCH_LIMIT_COUNT][8];
-    static char bots[8];
+    /* Room for any int with its sign, so a number is never cut. */
+    static char limits[MATCH_LIMIT_COUNT][12];
+    static char bots[12];
 
     if (strncmp(key, "value.", 6) == 0) {
         const int limit = key[6] - '0';
         if (limit < 0 || limit >= MATCH_LIMIT_COUNT || key[7] != '\0') {
             return nullptr;
         }
-        snprintf(limits[limit], sizeof limits[limit], "%d", options->limit[limit]);
+        (void)snprintf(limits[limit], sizeof limits[limit], "%d", options->limit[limit]);
         return limits[limit];
     }
     if (strcmp(key, "friend.value") == 0) {
         return RomText(options->kill_friend ? ROM_TEXT_YES : ROM_TEXT_NO);
     }
     if (strcmp(key, "bots.value") == 0) {
-        snprintf(bots, sizeof bots, "%d", options->bots);
+        (void)snprintf(bots, sizeof bots, "%d", options->bots);
         return bots;
     }
     if (strcmp(key, "skill.value") == 0 && options->skill >= 0 && options->skill < MATCH_SKILL_COUNT) {
@@ -401,8 +418,11 @@ static const char *match_text(void *state, const char *key) {
     static char players[16];
     const MatchState *match = state;
 
+    if (!key) {
+        return nullptr;
+    }
     if (strcmp(key, "match.players.value") == 0) {
-        snprintf(players, sizeof players, "%d", match->players);
+        (void)snprintf(players, sizeof players, "%d", match->players);
         return players;
     }
     if (strcmp(key, "match.prompt.press") == 0 || strcmp(key, "match.prompt.input") == 0) {
@@ -415,7 +435,7 @@ static const char *match_text(void *state, const char *key) {
         }
     }
     if (strcmp(key, "match.scenario.arena.value") == 0) {
-        return match->arena;
+        return memchr(match->arena, '\0', sizeof match->arena) ? match->arena : nullptr;
     }
     for (size_t i = 0; i < sizeof match_words / sizeof match_words[0]; i++) {
         if (strcmp(key, match_words[i].key) == 0) {
@@ -433,7 +453,7 @@ static void match_register(const UI_ScreenDef *def) {
     int status = UI_ScreenRegister(def);
 
     if (status != MOTECH_OK) {
-        fprintf(stderr, "match screen %d refused with status %d\n", def->owner, status);
+        (void)fprintf(stderr, "match screen %d refused with status %d\n", def->owner, status);
         abort();
     }
 }

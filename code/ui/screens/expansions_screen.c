@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* In-game EXPANSIONS menu screen (owner 20035): installed additive packs, live mod switch, ROM picker, refresh. */
+/* In-game EXPANSIONS menu screen: installed additive packs, live mod switch, ROM picker, refresh. */
 #include "ui/screens/expansions_screen.h"
 
 #include <stdio.h>
@@ -30,6 +30,10 @@ static void refresh_snapshot(void)
     memset(&s_status, 0, sizeof s_status);
     if (s_hooks.query)
         s_hooks.query(s_hooks.ctx, &s_status);
+    /* A hook that fills a string to the brim leaves no terminator. */
+    s_status.active_mod[sizeof s_status.active_mod - 1] = '\0';
+    s_status.active_mod_label[sizeof s_status.active_mod_label - 1] = '\0';
+    s_status.notice[sizeof s_status.notice - 1] = '\0';
 
     /* Format installed additive editions summary. */
     char list[128] = "";
@@ -101,7 +105,7 @@ static const char *expansions_text(void *state, const char *key)
         return s_overrides_line;
     if (strcmp(key, "exp.notice") == 0)
         return s_notice_line;
-    /* Expansions (20035) is a port page: the cartridge has no mod or ROM strings, so these three stay literal. */
+    /* Expansions is a port page: the cartridge has no mod or ROM strings, so these three stay literal. */
     if (strcmp(key, "exp.mod_cap") == 0)
         return "ACTIVE MOD:";
     if (strcmp(key, "exp.mod_val") == 0)
@@ -112,7 +116,7 @@ static const char *expansions_text(void *state, const char *key)
         return "REFRESH MODS";
     if (strcmp(key, "exp.back") == 0)
         return RomText(ROM_TEXT_GO_BACK);
-    return key;
+    return nullptr;
 }
 
 static float expansions_level(void *state, int id)
@@ -134,8 +138,11 @@ void UI_ScreensExpansions(void)
         .level = expansions_level,
         .state = nullptr,
     };
-    if (UI_ScreenRegister(&def) != MOTECH_OK)
+    const int status = UI_ScreenRegister(&def);
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "expansions screen %d refused with status %d\n", def.owner, status);
         abort();
+    }
 }
 
 int Expansions_Action(const MwuiAction *action)

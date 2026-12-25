@@ -46,7 +46,7 @@ enum { PAUSE_NOTICE_LINES = 5 };
 
 /**
  * One text key and the words it shows: the cartridge string id, or for a string rom_text.c does not number the words
- * themselves with the id of the US rev 1 menu archive in the comment (rom_id 0).
+ * themselves (rom_id 0).
  */
 typedef struct PauseWord {
     const char *key;
@@ -163,6 +163,26 @@ static const MwuiNode *pause_centred(PauseTree *tree, int count) {
 }
 
 /**
+ * Copies the game snapshot into a screen's storage. A snapshot the trees cannot show is refused and the storage keeps the
+ * one it held, so no draw reads a value outside its range.
+ * @param tree The screen's storage.
+ * @return true when the snapshot was taken.
+ */
+static bool pause_snapshot(PauseTree *tree) {
+    PauseView view = {0};
+    G_PauseSnapshot(&view);
+    if (view.skip_row < PAUSE_SKIP_HIDDEN || view.skip_row > PAUSE_SKIP_SHUFFLE || view.blood < 0 || view.blood > 1 ||
+        view.layout < 0 || view.layout > 1 || view.gamma < 0 || view.gamma > PAUSE_GAMMA_MAX ||
+        view.notice < PAUSE_NOTICE_BOX || view.notice > PAUSE_NOTICE_GAUNTLET) {
+        (void)fprintf(stderr, "pause: snapshot skip %d blood %d layout %d gamma %d notice %d\n", view.skip_row, view.blood,
+                      view.layout, view.gamma, view.notice);
+        return false;
+    }
+    tree->view = view;
+    return true;
+}
+
+/**
  * Builds the pause bay root, screen 1.
  * @param state The screen's PauseTree.
  * @param focus_id Receives the row the focus starts on.
@@ -171,7 +191,9 @@ static const MwuiNode *pause_centred(PauseTree *tree, int count) {
 static const MwuiNode *pause_build_root(void *state, int *focus_id) {
     PauseTree *tree = state;
     int count = 0;
-    G_PauseSnapshot(&tree->view);
+    if (!pause_snapshot(tree)) {
+        return nullptr;
+    }
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_RESUME, "pause.resume", nullptr);
     tree->rows[count++] = pause_node(MWUI_BUTTON, PAUSE_ROW_OPTIONS, "pause.options", nullptr);
     if (tree->view.skip_row != PAUSE_SKIP_HIDDEN) {
@@ -191,7 +213,9 @@ static const MwuiNode *pause_build_root(void *state, int *focus_id) {
  * @return The root.
  */
 static const MwuiNode *pause_build_confirm(PauseTree *tree, const char *title, int *focus_id) {
-    G_PauseSnapshot(&tree->view);
+    if (!pause_snapshot(tree)) {
+        return nullptr;
+    }
     tree->rows[0] = pause_node(MWUI_LABEL, 0, title, nullptr);
     /* NO stands above YES, so one step down then accept confirms. */
     tree->rows[1] = pause_node(MWUI_BUTTON, PAUSE_ROW_NO, "confirm.no", nullptr);
@@ -217,9 +241,7 @@ static const MwuiNode *pause_build_quit(void *state, int *focus_id) {
  * @return The root.
  */
 static const MwuiNode *pause_build_skip(void *state, int *focus_id) {
-    PauseTree *tree = state;
-    G_PauseSnapshot(&tree->view);
-    return pause_build_confirm(tree, "confirm.skip", focus_id);
+    return pause_build_confirm(state, "confirm.skip", focus_id);
 }
 
 /**
@@ -230,7 +252,9 @@ static const MwuiNode *pause_build_skip(void *state, int *focus_id) {
  */
 static const MwuiNode *pause_build_compact(void *state, int *focus_id) {
     PauseTree *tree = state;
-    G_PauseSnapshot(&tree->view);
+    if (!pause_snapshot(tree)) {
+        return nullptr;
+    }
     tree->rows[0] = pause_node(MWUI_CHOICE, PAUSE_ROW_BLOOD, "compact.blood", "value.blood");
     tree->rows[1] = pause_node(MWUI_CHOICE, PAUSE_ROW_LAYOUT, "compact.layout", "value.layout");
     tree->rows[2] = pause_node(MWUI_SLIDER, PAUSE_ROW_GAMMA, "compact.gamma", "value.gamma");
@@ -248,7 +272,9 @@ static const MwuiNode *pause_build_compact(void *state, int *focus_id) {
  */
 static const MwuiNode *pause_build_match(void *state, int *focus_id) {
     PauseTree *tree = state;
-    G_PauseSnapshot(&tree->view);
+    if (!pause_snapshot(tree)) {
+        return nullptr;
+    }
     tree->rows[0] = pause_node(MWUI_CHOICE, PAUSE_ROW_LAPS, "match.flag", "value.laps");
     tree->rows[1] = pause_node(MWUI_CHOICE, PAUSE_ROW_PLAYERS, "match.players", "value.players");
     tree->rows[2] = pause_node(MWUI_CHOICE, PAUSE_ROW_OTHER, "match.frag", "value.other");
@@ -276,7 +302,9 @@ static const MwuiNode *pause_build_rules(void *state, int *focus_id) {
                                                           "value.cheat3"};
     PauseTree *tree = state;
     int first = -1;
-    G_PauseSnapshot(&tree->view);
+    if (!pause_snapshot(tree)) {
+        return nullptr;
+    }
     for (int i = 0; i < PAUSE_CHEAT_COUNT; i++) {
         tree->rows[i] = pause_node(MWUI_CHOICE, PAUSE_ROW_CHEAT0 + i, labels[i], values[i]);
         tree->rows[i].disabled = tree->view.cheat_locked[i];
@@ -327,7 +355,9 @@ static const MwuiNode notice_gauntlet_root = {.kind = MWUI_PAGE, MWUI_CHILDREN(n
 static const MwuiNode *pause_build_start(void *state, int *focus_id) {
     PauseTree *tree = state;
     int count = 0;
-    G_PauseSnapshot(&tree->view);
+    if (!pause_snapshot(tree)) {
+        return nullptr;
+    }
     *focus_id = PAUSE_ROW_NOTICE_START;
     if (tree->view.notice != PAUSE_NOTICE_BOX) {
         return tree->view.notice == PAUSE_NOTICE_GAUNTLET ? &notice_gauntlet_root : &notice_arena_root;

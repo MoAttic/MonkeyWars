@@ -15,6 +15,7 @@
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "motech/status.h"
@@ -261,6 +262,10 @@ static MwuiNode medal_cell(int index, MwuiCells cells) {
  */
 static bool seat_valid(int index) {
     const ResultsSeat *seat = &s_view.seat[index];
+    if (!memchr(seat->name, '\0', sizeof seat->name) || !memchr(seat->title, '\0', sizeof seat->title)) {
+        (void)fprintf(stderr, "results: seat %d has a name or title that does not end\n", index);
+        return false;
+    }
     if (seat->portrait < RESULTS_PORTRAIT_FIRST || seat->portrait > RESULTS_PORTRAIT_LAST) {
         (void)fprintf(stderr, "results: seat %d portrait %d\n", index, seat->portrait);
         return false;
@@ -276,6 +281,31 @@ static bool seat_valid(int index) {
     for (int i = 0; i < seat->medals; i++) {
         if (seat->medal[i] < RESULTS_MEDAL_FIRST || seat->medal[i] > RESULTS_MEDAL_LAST) {
             (void)fprintf(stderr, "results: seat %d medal %d\n", index, seat->medal[i]);
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * Tells whether the page can show the whole snapshot, and names what is wrong when it cannot.
+ * @return true for a known seat count and goal, seats the table knows and strings that end.
+ */
+static bool view_valid(void) {
+    if (s_view.seats < 1 || s_view.seats > RESULTS_MAX_SEATS) {
+        (void)fprintf(stderr, "results: %d seats\n", s_view.seats);
+        return false;
+    }
+    if ((unsigned)s_view.goal >= RESULTS_GOAL_COUNT) {
+        (void)fprintf(stderr, "results: goal %d\n", (int)s_view.goal);
+        return false;
+    }
+    if (!memchr(s_view.level, '\0', sizeof s_view.level) || !memchr(s_view.save, '\0', sizeof s_view.save)) {
+        (void)fprintf(stderr, "results: a level or save line does not end\n");
+        return false;
+    }
+    for (int i = 0; i < s_view.seats; i++) {
+        if (!seat_valid(i)) {
             return false;
         }
     }
@@ -379,20 +409,14 @@ static const MwuiNode *results_build(void *state, int *focus_id) {
         return results_sweep_tree();
     }
     G_ResultsSnapshot(&s_view);
-    if (s_view.seats < 1 || s_view.seats > RESULTS_MAX_SEATS) {
-        (void)fprintf(stderr, "results: %d seats\n", s_view.seats);
-        return nullptr;
-    }
-    if ((unsigned)s_view.goal >= RESULTS_GOAL_COUNT) {
-        (void)fprintf(stderr, "results: goal %d\n", (int)s_view.goal);
+    if (!view_valid()) {
+        /* No draw of an open page may read a refused snapshot. */
+        s_view = (ResultsView){0};
         return nullptr;
     }
     children[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_glass)};
     children[count++] = heading_row();
     for (int i = 0; i < s_view.seats; i++) {
-        if (!seat_valid(i)) {
-            return nullptr;
-        }
         children[count++] = seat_row(i);
     }
     children[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_lines)};
@@ -423,6 +447,11 @@ static const MwuiNode *preview_build(void *state, int *focus_id) {
         *focus_id = RESULTS_PREVIEW_ROW_CONTINUE;
     }
     G_ResultsSnapshot(&s_view);
+    if (!memchr(s_view.save, '\0', sizeof s_view.save)) {
+        (void)fprintf(stderr, "results: the save line does not end\n");
+        s_view = (ResultsView){0};
+        return nullptr;
+    }
     return s_view.save[0] != '\0' ? &s_preview_saved_root : &s_preview_root;
 }
 
@@ -484,9 +513,11 @@ void UI_ScreensResults(void) {
     int status = UI_ScreenRegister(&results);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "results: screen %d refused: %d\n", RESULTS_OWNER_RESULTS, status);
+        abort();
     }
     status = UI_ScreenRegister(&preview);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "results: screen %d refused: %d\n", RESULTS_OWNER_PREVIEW, status);
+        abort();
     }
 }

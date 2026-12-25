@@ -374,7 +374,9 @@ static void run(bool smp) {
                "the parts of a preview share one depth, cleared of the world");
     R_FramePacketFree(&packet);
 
-    nine_slice_linear(api);
+    /* The panel geometry is recorded the same way on either binding, so one of them covers it. */
+    if (!smp)
+        nine_slice_linear(api);
 
     R_PluginShutdown();
     Test_Check(atomic_load(&rendered) > before && atomic_load(&presented) >= 1 && atomic_load(&uploads) >= 1,

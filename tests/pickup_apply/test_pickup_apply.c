@@ -117,6 +117,29 @@ static void check_random_powers(void)
     Test_Check(special(player, 3032) == 1 && player->pendingTime == 0.0f && s_cue == 0, "a running power is cleared");
 }
 
+static void check_match_switches(void)
+{
+    SharedPlayer *player = reset();
+    Test_Check(special(player, 3030) == 0, "retaliation needs a running Frag Tag");
+    g_gameSettings.counters.m_bFragTagOn = 1;
+    Test_Check(special(player, 3030) == 0, "retaliation needs the tagged player");
+    settings[0].fragTagEnabled = 1;
+    Test_Check(special(player, 3030) == 1, "the tagged player retaliates");
+    Test_Check(settings[0].fragTagEnabled == 0 && settings[0].assigned == 1 &&
+                   g_gameSettings.counters.m_FragTagMode == 2,
+               "retaliation ends the tag");
+
+    player = reset();
+    players[1].next = &players[2];
+    g_gameSession.menu[0].m_ActiveList.head = (void *)&players[1];
+    g_gameSettings.counters.m_CTFMode = 1;
+    Test_Check(special(player, 3031) == 1, "a flag is claimed");
+    Test_Check(g_gameSettings.counters.m_CTFMode == 0 && g_gameSettings.counters.m_CTFPlayerWithFlag == 1 &&
+                   settings[0].fragTagEnabled == 1,
+               "the claimer carries the flag");
+    g_gameSession.menu[0].m_ActiveList.head = nullptr;
+}
+
 static void check_bonus_items(void)
 {
     static const struct { s16 id; int ammo_class, amount, track; } bonuses[] = {
@@ -204,6 +227,7 @@ static void check_powerups(void)
 int main(void)
 {
     check_random_powers();
+    check_match_switches();
     check_bonus_items();
     check_caps();
     check_powerups();

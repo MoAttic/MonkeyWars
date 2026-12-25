@@ -115,7 +115,8 @@ static void catalog_indices(void) {
     RunnerMatch match = {.level = 3};
     Test_Check(!runner_seed_apply(&match, RUNNER_SEED_KINDS, "1", NULL, 0) &&
                    !runner_seed_apply(&match, RUNNER_SEED_ARENA, "99999999999999999999", NULL, 0) &&
-                   !runner_seed_apply(&match, RUNNER_SEED_LOADOUTS, "1,2,3,4,5", NULL, 0) &&
+                   !runner_seed_apply(&match, RUNNER_SEED_LOADOUTS, "1,2,3,4,5,6,7", NULL,
+                                      0) &&
                    match.level == 3,
                "a refused seed changes nothing");
     Test_Check(!Runner_TakeConsoleMatch(RUNNER_OWNER_MAIN_MENU, &match) &&

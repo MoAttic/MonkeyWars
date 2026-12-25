@@ -25,13 +25,8 @@ set_tests_properties(dep_archive PROPERTIES LABELS unit)
 add_test(NAME embed_dxil COMMAND "${CMAKE_COMMAND}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/embed-test"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_embed.cmake")
 set_tests_properties(embed_dxil PROPERTIES LABELS unit)
-foreach(ci publish commit_msg release_workflow match_markers)
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/test_${ci}.sh")
-        rage_script_test(ci_${ci} tools/ci/test_${ci}.sh)
-    endif()
-endforeach()
-foreach(ci native_module_lint javadoc_lint release_scan android_signing android_apk format_check tidy_gate layer_audit
-        unit_duration_gate requirements)
+foreach(ci commit_msg release_workflow native_module_lint javadoc_lint release_scan android_signing android_apk
+        format_check tidy_gate layer_audit unit_duration_gate requirements)
     rage_script_test(ci_${ci} tools/ci/test_${ci}.sh)
 endforeach()
 rage_script_test(ci_proof_build tools/ci/test_proof_build.sh)

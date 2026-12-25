@@ -44,25 +44,22 @@ function(rage_test_layer layer dir)
 endfunction()
 
 rage_test_layer(slice .
-    sys_test_pipeline_prewarm sys_test_audio_exit settings_persistence install_x11_dialogs
+    sys_test_pipeline_prewarm install_x11_dialogs
     # Whole prepack screens rendered in software at up to 3840x2160.
     prepack)
-rage_test_layer(slice code/common/tests com_test_crash_report com_test_sim_determinism_sweep
-    com_test_inputlatch_sweep)
+rage_test_layer(slice code/common/tests com_test_crash_report)
 rage_test_layer(slice code/sys/tests sys_test_jobs_stress)
 # Every pair of hundreds of graph points.
 rage_test_layer(slice code/level/tests level_test_level_nav_dense)
 rage_test_layer(slice code/renderer/tests r_test_framequeue_stress r_test_plugin_smp)
-rage_test_layer(slice code/audio/tests s_test_thread_stress)
 # Three seconds of mouse motion stepped by the microsecond, twice for every rate of the matrix.
 rage_test_layer(slice code/input/tests in_test_look_math)
-rage_test_layer(slice code/common/tests com_test_simloop_stress)
 # The tests that read a real ROM (RAGE_INSTALL_ROM_DIR) are slice tests: a fast test mocks the ROM.
 rage_test_layer(slice tests/install install_game install_game2 install_module install_world_pack install_media_pack
     install_import install_catalog_real install_rom_permutations_real install_layout install_packs_no_first_run)
 rage_test_layer(slice packaging/native/tests pack_world pack_export_rom)
 rage_test_layer(slice code/assets/tests assets_test_particle_sounds_rom assets_test_model_events_rom)
-rage_test_layer(slice code/audio/tests s_test_audio_stall s_test_audio_clock_sweep
+rage_test_layer(slice code/audio/tests
     # Seconds of sound through the SDL disk and dummy devices, in device time.
     s_test_out s_test_music
     # The options table reopens a real SDL dummy stream over and over, and each close waits out a device buffer.

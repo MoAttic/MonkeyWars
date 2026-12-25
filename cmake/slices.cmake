@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Canonical MoTech-backed C23 targets for MonkeyWars 1.1.
-# Each Wave 1 slice populates its own target sources while linking the shared MoTech core.
+# Canonical MoTech-backed C23 targets for MonkeyWars.
+# Each slice library names its own sources and links the shared MoTech core.
 
 set(RAGE_MOTECH_CORE_LIBS
     motech_core

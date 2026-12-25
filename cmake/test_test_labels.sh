@@ -19,7 +19,13 @@ gate_labels=$(awk '/^ctest[[:space:]]/ && /-L[[:space:]]+/ {
 # 2. Scan every tracked CMakeLists.txt and *.cmake file for add_test(NAME ...) and verify labels. Files under
 # code/<subsys>/tests and tests/e2e/<suite> are labelled unit and e2e by cmake/test_discovery.cmake, so they set none.
 fail=0
-for rel in $(git -C "$ROOT" ls-files '*CMakeLists.txt' '*.cmake'); do
+# Listed first: set -e does not see a git that fails inside the word list of a for loop, which would pass with no file read.
+files=$(git -C "$ROOT" ls-files '*CMakeLists.txt' '*.cmake')
+[ -n "$files" ] || {
+    echo "FAIL: git lists no CMake file under $ROOT" >&2
+    exit 1
+}
+for rel in $files; do
     case "$rel" in
         code/*/tests/CMakeLists.txt | tests/e2e/*/CMakeLists.txt) continue ;;
     esac

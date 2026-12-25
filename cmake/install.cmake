@@ -3,10 +3,6 @@
 # come from the project manifest and are generated into the binary; the module itself holds none.
 set(RAGE_PROJECT_MANIFEST "${RAGE_PORT_DIR}/manifest.json"
     CACHE FILEPATH "Project manifest with the install facts and the dump table")
-if(NOT EXISTS "${RAGE_PROJECT_MANIFEST}")
-    # A build tree configured before the manifest moved to code/sys/ keeps the old path in its cache.
-    set(RAGE_PROJECT_MANIFEST "${RAGE_PORT_DIR}/manifest.json" CACHE FILEPATH "" FORCE)
-endif()
 set(install_generated "${CMAKE_CURRENT_BINARY_DIR}/generated/install")
 file(MAKE_DIRECTORY "${install_generated}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${RAGE_PROJECT_MANIFEST}")

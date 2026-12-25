@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Install rules and the deb (DESIGN 6), without any game data:
+# Install rules and the deb, without any game data:
 #   deb: /usr/lib/games/monkeywars/{monkeywars, lib/, docs, licenses/, VERSION}, /usr/games/monkeywars,
 #   desktop file, icon. MonkeyWars Setup (cmake/game.cmake) is the desktop install of every other player.
 # The build tree keeps the target name monkeywars. The deb names the program RAGE_GAME (monkeywars).

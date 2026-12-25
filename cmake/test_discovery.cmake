@@ -32,7 +32,7 @@ function(rw_discover_tests)
     endforeach()
 endfunction()
 
-# tests/<suite>/CMakeLists.txt: the suites that sit beside the e2e ones (install, kill_line, textmeasure, ...). Each is
+# tests/<suite>/CMakeLists.txt: the suites that sit beside the e2e ones (install, kill_line, framerate, ...). Each is
 # added once. tests/e2e is discovered by rw_discover_e2e.
 function(rw_discover_suites)
     file(GLOB lists CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/tests/*/CMakeLists.txt")

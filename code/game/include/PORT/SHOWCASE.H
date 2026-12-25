@@ -3,8 +3,8 @@
 /**
  * @module The live showcase controls of the game, all console cvars that hold for one run only.
  *
- * g_introLoop 1 opens every match on its camera track, a demo too, keeps the track running back and forth and ignores
- * every button, until it is 0.
+ * g_introLoop 1 flies the level's camera before every match, a demo too, keeps the track running back and forth and
+ * ignores every button that would skip it, until it is 0.
  * g_lightingCycle N switches r_levelDynamicLighting every N seconds of the intro or the match, baked first.
  * g_viewCycle N passes the view of a bot match to the next bot every N seconds. 0 turns a cycle off.
  */
@@ -13,10 +13,10 @@
 /** Follows the frame just built: starts the scene clock, switches the lighting and passes the view when due. */
 void G_ShowcaseFrame(void);
 
-/** Answers 1 while g_introLoop asks every match, a demo too, to open on its intro. */
+/** Answers 1 while g_introLoop asks every match, a demo too, to fly its level camera. */
 int G_ShowcaseIntroAsked(void);
 
-/** Answers 1 while the intro that runs is held by g_introLoop. */
+/** Answers 1 while a camera track of the match in play is held by g_introLoop. */
 int G_ShowcaseIntroLoop(void);
 
 /**

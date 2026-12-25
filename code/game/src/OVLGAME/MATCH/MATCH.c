@@ -12,7 +12,6 @@
 #include "COMMON/WORLD.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/GAME_SESSION.H"
-#include "PORT/SHOWCASE.H"
 
 s32 Match_InitParticleQuad(void) {
     Vtx *vertices = (Vtx *)&g_particleQuadVertices;
@@ -107,8 +106,7 @@ extern s32 G_LevelIntroMode(s32 key);
 
 /* Starts the fade out of the session into the match: keeps key as the session selector when
    Scene_FindPlacedObjectsByKey finds a placed object for it (else 0), restarts the game clock and targets mode 13
-   when the local player has a transition pending, otherwise the intro mode G_LevelIntroMode picks for the key. A demo
-   opens on the intro too while g_introLoop holds it, so the camera track shows with no player and no key. */
+   when the local player has a transition pending, otherwise the intro mode G_LevelIntroMode picks for the key. */
 void Match_StartMatchTransition(GameSession *session, s32 key) {
     Shared_Placed spawn;
     if (Scene_FindPlacedObjectsByKey(&g_world, -1, key, &spawn, 1) == 0) {
@@ -122,7 +120,7 @@ void Match_StartMatchTransition(GameSession *session, s32 key) {
     session->selectionActive = 0;
     session->selector = key;
     session->phase = 2;
-    if (g_gameSettings.local != 0 && g_gameSettings.counters.transitionActive != 0 && !G_ShowcaseIntroAsked()) {
+    if (g_gameSettings.local != 0 && g_gameSettings.counters.transitionActive != 0) {
         session->target = 13;
     } else {
         session->target = G_LevelIntroMode(key);

@@ -16,6 +16,7 @@
 #include "include_asm.h"
 #include "CAMERA/CCINEMA_UPDATESEQUENCE.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/SHOWCASE.H"
 
 /* 80243A80_8.CPP */
 /** Read the word at offset 0x38 from the globally selected record. */
@@ -46,7 +47,8 @@ void Cinema_EndSequence(void) {
 }
 
 void Cinema_RequestSequenceFade(void) {
-    if (Cinema_IsSequenceActive() != 0 && Cinema_IsFadeAllowed() != 0 && ((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested == 0) {
+    /* A looped level flyover stays until g_introLoop is 0, whatever is pressed. */
+    if (!G_ShowcaseIntroLoop() && Cinema_IsSequenceActive() != 0 &&Cinema_IsFadeAllowed() != 0 && ((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested == 0) {
         f32 requestedFade = k_cinemaFadeRequestValue_de;
         ((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested = 1;
         ((Shared_MenuContext *)(g_cinemaSequenceState))->fade = requestedFade;

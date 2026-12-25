@@ -14,7 +14,6 @@ extern void Scene_InitPreview(void *, int);
 #include "COMMON/ROUND_STATE_VARIANTS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAME_SESSION.H"
-#include "PORT/SHOWCASE.H"
 
 extern void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 target);
 
@@ -66,8 +65,7 @@ void Session_ResetMode12Items(struct GameSession *sessionAddress) {
 }
 
 void Session_HandleMode12Input(struct GameSession *session) {
-    /* A looped intro stays until g_introLoop is 0, whatever is pressed. */
-    if (!G_ShowcaseIntroLoop() && !G_LevelTourInput(session)) {
+    if (!G_LevelTourInput(session)) {
         HandleSessionTransitionInput(((GameSession *)(session)), 13, 13);
     }
 #line 59

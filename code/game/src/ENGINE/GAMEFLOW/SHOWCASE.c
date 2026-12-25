@@ -25,7 +25,7 @@ extern s32 Cinema_IsSequenceInWindow(void);
 extern void Menu_InitMenuMessageList(void *list);
 extern void Gsky_ResetFadeState(void *camera);
 
-enum { INTRO_MODE = 12, MATCH_MODE = 13, FRAMES_PER_SECOND = GAME_TICK_HZ / GAME_TICKS_PER_FRAME };
+enum { MATCH_MODE = 13, FRAMES_PER_SECOND = GAME_TICK_HZ / GAME_TICKS_PER_FRAME };
 
 static Com_Showcase s_clock;
 static uint32_t s_viewCut;
@@ -36,9 +36,12 @@ static int s_introDirection = 1;
  * @return The scene.
  */
 static Com_ShowcaseScene scene_now(void) {
-    if (g_gameSession.mode == INTRO_MODE && Cinema_IsSequenceInWindow() != 0)
+    if (g_gameSession.mode != MATCH_MODE)
+        return COM_SHOWCASE_NONE;
+    /* The level flies its camera in match mode, before the players take over. */
+    if (Cinema_IsSequenceInWindow() != 0)
         return COM_SHOWCASE_INTRO;
-    if (g_gameSession.mode == MATCH_MODE && Cinema_IsSequenceActive() == 0 && g_world.frozen == 0)
+    if (Cinema_IsSequenceActive() == 0 && g_world.frozen == 0)
         return COM_SHOWCASE_PLAY;
     return COM_SHOWCASE_NONE;
 }
@@ -129,7 +132,7 @@ int G_ShowcaseIntroAsked(void) {
 }
 
 int G_ShowcaseIntroLoop(void) {
-    return g_gameSession.mode == INTRO_MODE && G_ShowcaseIntroAsked();
+    return g_gameSession.mode == MATCH_MODE && G_ShowcaseIntroAsked();
 }
 
 float G_ShowcaseIntroTime(float time, float step, float start, float end) {

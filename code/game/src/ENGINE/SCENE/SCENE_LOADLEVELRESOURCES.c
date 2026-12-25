@@ -66,6 +66,7 @@ extern CNavData g_navigationGraph;
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/OBJRECAT5F14.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/SHOWCASE.H"
 
 /* 80286050_2.CPP */
 /* Collects up to sixteen switch objects (descriptor type 0xD) of a world into its switch list, first syncing each one's flag 4 with the switch table g_currentStagePreset when its kind is 0xD34 to 0xD37: model 0xD2B follows table byte 1, models 0xD2C to 0xD2E follow their own table byte, and any other model clears the flag; the flag is set when the byte is zero. */
@@ -322,7 +323,8 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
         Scene_DispatchAndRecycleQueuedTriggers(table);
     }
     (world->resources.sceneLoadResetState) = 0;
-    if ((Cinema_IsSequenceActive() == 0) && (transitionAllowed != 0) && ((world->selectionFlags) != 0) && (g_gameSettings.counters.transitionActive == 0)) {
+    /* A level flies its camera before a match, not before a demo, unless g_introLoop asks a demo for it too. */
+    if ((Cinema_IsSequenceActive() == 0) && (transitionAllowed != 0) && ((world->selectionFlags) != 0) && (g_gameSettings.counters.transitionActive == 0 || G_ShowcaseIntroAsked())) {
         Scene_ResetTransitionViewport();
         previousStageId = (world->selectionValues[0]);
         if ((u32) (previousStageId - 3010) < 351U) {

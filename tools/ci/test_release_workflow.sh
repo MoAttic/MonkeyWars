@@ -70,6 +70,10 @@ for job in build-linux build-linux-i386 build-windows build-windows-x86 build-an
 done
 refuse .github/workflows/release.yml 'LLVM_VERSION|install-llvm\.sh +[0-9]' 'an LLVM version other than the pin'
 
+# The unit tests of the 64-bit Linux job run clang-tidy.
+awk '/^  build-linux:$/ { on = 1; next } on && /^  [a-z][a-z0-9-]*:$/ { exit } on' .github/workflows/release.yml |
+    grep -q 'requirements\.sh llvm ci' || bad "release.yml: job build-linux does not install clang-tidy"
+
 # A push to main publishes the rolling nightly as a prerelease, and only nightly tags are prereleases.
 need .github/workflows/release.yml '^    branches: \[main\]$' 'the main push trigger'
 need .github/workflows/release.yml 'release_tag="nightly"' 'the nightly tag of a main push'

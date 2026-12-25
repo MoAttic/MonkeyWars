@@ -195,6 +195,12 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
       - name: Install Clang and lld
         run: sh tools/ci/install-llvm.sh
+      - name: Install clang-tidy for the pointer truncation test
+        run: |
+          set -eu
+          packages=$(sh tools/ci/requirements.sh llvm ci)
+          # shellcheck disable=SC2086
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
       - name: Build, test, and pack Linux portable archive
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}

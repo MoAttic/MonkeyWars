@@ -1,6 +1,0 @@
-#ifndef FRONTEND_WIDGET_DRAWTEXTWIDGET_H
-#define FRONTEND_WIDGET_DRAWTEXTWIDGET_H
-#include "COMMON/WIDGETRECAT1A.H"
-#include "FRONTEND/TEXT_RENDER.H"
-extern void Widget_FlushTextBatches(void);
-#endif

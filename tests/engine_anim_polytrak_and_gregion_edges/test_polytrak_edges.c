@@ -159,8 +159,9 @@ static void test_expander(void) {
 
     Test_Check(Polytrak2_ExpandAnimationTracks(source, buffer, 0, 4, 1, 1) == 1 && buffer[0] == 0,
                "no tracks");
-    Test_Check(Polytrak2_ExpandAnimationTracks(source, buffer, 2, 0, 1, 1) == 1 && buffer[0] == 2,
-               "no channels");
+    Test_Check(Polytrak2_ExpandAnimationTracks(source, buffer, 2, 0, 1, 1) == 0, "no channels is refused");
+    Test_Check(Polytrak2_ExpandAnimationTracks(source, buffer, 2, 1, 1, 1) == 1 && buffer[0] == 2,
+               "one channel");
     Test_Check(buffer[2] - buffer[1] == (u32)frames * 16u &&
                    buffer[3] - buffer[2] == (u32)frames * 16u,
                "tracks are spaced by their frames");

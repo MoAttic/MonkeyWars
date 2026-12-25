@@ -6,6 +6,7 @@
 #include "CAMERA/FADE_AND_COLOR_BLEND_VIEWS.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/PLAYER_ACTION_STATE.H"
+#include "ENGINE/SCENE_MODEL_RECORD.H"
 
 extern u32 Weapon_UpdateShakeAxis(CShakeAxis *axis);
 extern void Gsky_ResetHeadBob(GameplayCamera *camera);
@@ -129,12 +130,17 @@ static void test_underwater(void) {
      */
     static struct {
         u32 count, offset, end;
-        u8 header[8];
-        ColorBlendRecord record;
+        u32 stride, records;
+        union {
+            ColorBlendRecord record;
+            u8 bytes[SCENE_MODEL_RECORD_STRIDE];
+        };
     } pack;
     pack.count = 1;
     pack.offset = 12;
     pack.end = sizeof pack;
+    pack.stride = SCENE_MODEL_RECORD_STRIDE;
+    pack.records = 1;
     pack.record = (ColorBlendRecord){.color = {10, 20, 30, 0},
                                      .heldColor = {0, 40, 200, 120},
                                      .n = 900,

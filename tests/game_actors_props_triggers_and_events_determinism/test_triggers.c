@@ -40,12 +40,6 @@ void *GetPackSection(void *table, s32 index) {
     return ((void **)table)[index];
 }
 
-s32 GetPackSectionSize(s32 *table, s32 index) {
-    (void)table;
-    (void)index;
-    return 0;
-}
-
 typedef struct Level {
     LevelActor actors[ACTORS + 1];
     struct Trigger records[RECORDS];
@@ -62,6 +56,17 @@ typedef struct Level {
 } Level;
 
 static Level *s_level;
+
+/* The two tables whose bounds the game checks: the kept bits of the triggers and the group counters. */
+s32 GetPackSectionSize(s32 *table, s32 index) {
+    if (index != 1) {
+        return 0;
+    }
+    if ((void *)table == (void *)s_level->triggerTable) {
+        return (s32)sizeof s_level->persisted;
+    }
+    return (void *)table == (void *)s_level->counterSections ? (s32)sizeof s_level->counters : 0;
+}
 static int s_log[LOG];
 static int s_logged;
 

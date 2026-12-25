@@ -104,18 +104,18 @@ static void hud_churn(void) {
 }
 
 static void hud_abandon(void) {
-    /* A pass left open over a frame end stays open: nothing of it reaches that frame, and the next
-     * end submits it. */
+    /* A pass left open over a frame end is dropped with it, and the next frame starts free. */
     frame_open();
     Test_Check(R_HudBegin(0, &k_full) == MOTECH_OK &&
                    R_HudFill(0, 0, 4, 4, k_white_rgba) == MOTECH_OK,
                "a pass");
     Test_Check(frame_close_count() == 0u, "an abandoned pass is not in its frame");
     frame_open();
-    Test_Check(R_HudBegin(0, &k_full) == MOTECH_ERR_CONTRACT,
-               "the abandoned pass still holds the HUD");
-    Test_Check(R_HudEnd() == MOTECH_OK && frame_close_count() == 4u,
-               "ending it draws into the open frame");
+    Test_Check(R_HudEnd() == MOTECH_ERR_CONTRACT, "the abandoned pass is gone");
+    Test_Check(R_HudBegin(0, &k_full) == MOTECH_OK &&
+                   R_HudFill(0, 0, 4, 4, k_white_rgba) == MOTECH_OK && R_HudEnd() == MOTECH_OK &&
+                   frame_close_count() == 4u,
+               "a new pass draws only what it holds");
 
     /* With no frame the close is refused, and the HUD is free again. */
     Test_Check(R_HudBegin(0, &k_full) == MOTECH_OK &&

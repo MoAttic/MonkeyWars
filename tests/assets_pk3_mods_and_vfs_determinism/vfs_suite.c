@@ -99,9 +99,11 @@ static void teardown(const char *root) {
     MoTechVfs *second = motech_vfs_create();
     if (!first || !second)
         exit(2);
-    CHECK(Pack_Mount(first, root, nullptr) == MOTECH_OK &&
-          Pack_Mount(second, root, nullptr) == MOTECH_OK);
-    Pack_Unmount(first); /* not the head of the context list */
+    CHECK(Pack_Mount(first, root, nullptr) == MOTECH_OK);
+    /* The additive packs belong to the process, so one tree is mounted at a time. */
+    CHECK(Pack_Mount(second, root, nullptr) == MOTECH_ERR_EXISTS);
+    Pack_Unmount(first);
+    CHECK(Pack_Mount(second, root, nullptr) == MOTECH_OK);
     CHECK(Pack_MountedEditions(first, nullptr, 0) == 0 &&
           Pack_MountedEditions(second, nullptr, 0) == 2);
     CHECK(read_status(second, "data/a.json") == MOTECH_OK);

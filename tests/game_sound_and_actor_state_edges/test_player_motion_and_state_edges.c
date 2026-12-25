@@ -257,9 +257,9 @@ static void test_profile(void) {
                "levels seventeen and eighteen are apart");
 
     Player_SetProfileValue15(&profile, 250);
-    Test_Check(Player_AddFiftyToProfileValue15(&profile) == 300 &&
-                   Player_GetProfileValue15(&profile) == 44,
-               "the bonus byte wraps and the sum does not");
+    Test_Check(Player_AddFiftyToProfileValue15(&profile) == 255 &&
+                   Player_GetProfileValue15(&profile) == 255,
+               "the bonus stops at the most its byte holds");
     Player_SetProfileProgress(&profile, -1);
     Player_AdvanceProfileProgress(&profile);
     Test_Check(Player_GetProfileProgress(&profile) == 0x4ff, "progress wraps through zero");

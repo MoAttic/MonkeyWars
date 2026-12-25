@@ -360,6 +360,8 @@ static void case_scores(void) {
     } rules = {0};
     memset(&field, s_poison, sizeof field);
     memset(&holder, s_poison, sizeof holder);
+    holder.selectionPlayer = (void *)&g_gameSettings;
+    ((struct MenuRules *)rules.bytes)->player = (void *)&g_gameSettings;
     field.mode = 0;
     field.text = (void *)&line;
     for (size_t i = 0; i < sizeof values / sizeof values[0]; i++) {

@@ -159,7 +159,8 @@ static void parser_takes_arguments_and_lookups_at_the_edges(void) {
     CHECK(!S_CuesCue(&table, 0));
     S_CuesFree(&table);
 
-    static const uint32_t absent[] = {0, 1, 416, 1032, 1120, 1610, 1622, 1840, 1930};
+    static const uint32_t absent[] = {0,    1,    350,  416,  420,  454,  513,  552,  810,  905,  1032,
+                                      1120, 1610, 1622, 1840, 1930, 2510, 2524, 2622, 2960, 2995};
     size_t listed = 0;
     for (uint32_t id = 0; id <= 4096; id++)
         listed += S_CuesAbsent(id);

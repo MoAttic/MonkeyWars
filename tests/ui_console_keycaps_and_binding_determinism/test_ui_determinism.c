@@ -32,6 +32,7 @@
 #include "sys/sys_cvars.h"
 #include "test_audio_table.h"
 #include "test_check.h"
+#include "ui/archive_art.h"
 #include "ui/binding_menu.h"
 #include "ui/button_icons.h"
 #include "ui/mwui_menu.h"
@@ -316,6 +317,9 @@ static UI_Assets *make_assets(void) {
     UI_Assets *assets = nullptr;
     Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK, "assets");
     Test_Check(UI_AssetsAddImage(assets, "portrait", &g_portrait) == MOTECH_OK, "portrait");
+    Test_Check(UI_AssetsAddImage(assets, UI_ART_ARROW_LEFT, &g_portrait) == MOTECH_OK &&
+                   UI_AssetsAddImage(assets, UI_ART_ARROW_RIGHT, &g_portrait) == MOTECH_OK,
+               "the arrows of a tab name");
     return assets;
 }
 

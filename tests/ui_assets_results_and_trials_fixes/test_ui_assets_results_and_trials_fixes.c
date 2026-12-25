@@ -24,7 +24,7 @@
 
 enum { MAX_CALLS = 16, BOXES = 256, CELL_W = 4, CELL_H = 8 };
 
-static UI_ScreenDef s_results, s_preview;
+static UI_ScreenDef s_results, s_preview, s_wipe;
 static int s_calls[MAX_CALLS];
 static int s_call_count;
 static ResultsView s_view;
@@ -38,7 +38,9 @@ int UI_ScreenRegister(const UI_ScreenDef *def) {
     char why[64];
     Test_Check(UI_ScreenCheck(def, why, sizeof why) == MOTECH_OK,
                "a results screen passes the contract");
-    *(def->owner == RESULTS_OWNER_RESULTS ? &s_results : &s_preview) = *def;
+    *(def->owner == RESULTS_OWNER_RESULTS   ? &s_results
+      : def->owner == RESULTS_OWNER_PREVIEW ? &s_preview
+                                            : &s_wipe) = *def;
     called(def->owner);
     return MOTECH_OK;
 }
@@ -77,7 +79,8 @@ void G_ResultsSnapshot(ResultsView *view) {
 
 static void check_register_order(void) {
     static const int order[] = {
-        -1, -2, -3, -4, -5, -6, -7, RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW, -9, -10};
+        -1, -2, -3, -4, -5, -6, -7, RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW,
+        RESULTS_OWNER_WIPE, -9, -10};
     UI_ScreensRegisterAll();
     Test_Check(s_call_count == (int)(sizeof order / sizeof order[0]),
                "every screen group registers once");

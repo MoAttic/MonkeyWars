@@ -51,7 +51,12 @@ const f32 k_damageEventScaleConstants[16] = {0.5f,      0.04f,  1.0f,      1.0f,
 
 static SharedPlayer g_victim, g_shooter;
 static Shared_PlayerSettingsRecord g_records[2];
-static Shared_Particle g_shot;
+/* A particle that the damage code also reads as an actor, so it has the room of both. */
+static union {
+    Shared_Particle particle;
+    LevelActor actor;
+} g_shotRoom;
+#define g_shot g_shotRoom.particle
 static struct EffectEntry g_shotDefinition;
 static struct ActorDefinitionStub {
     s32 kind;
@@ -230,7 +235,7 @@ static void Prepare(int poison, int hz) {
     Trace_Reset();
     memset(&g_victim, poison, sizeof g_victim);
     memset(&g_shooter, poison, sizeof g_shooter);
-    memset(&g_shot, poison, sizeof g_shot);
+    memset(&g_shotRoom, poison, sizeof g_shotRoom);
     memset(&g_gameSettings, poison, sizeof g_gameSettings);
     memset(&g_currentActorInstance, 0, sizeof g_currentActorInstance);
     g_currentActorInstance.matrixIndex = -1;
@@ -246,7 +251,7 @@ static void Prepare(int poison, int hz) {
     Seat(&g_shooter, &g_records[1], 1120, 100.0f);
     g_victim.actor.position0.x += 300.0f / (float)hz;
 
-    LevelActor *shot = (LevelActor *)&g_shot;
+    LevelActor *shot = &g_shotRoom.actor;
     shot->kind = 2;
     shot->type = 50;
     shot->modelIndex = 50;

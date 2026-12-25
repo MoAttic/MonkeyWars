@@ -254,6 +254,7 @@ void *World_AddRegion(const Run *run, float x, float z, float size, float floor,
     Shared_Surface *surface =
         (Shared_Surface *)(s_surfaces + 8 + (size_t)index * SCENE_MODEL_RECORD_STRIDE);
     surface->flags = (s32)surfaceFlags;
+    ((uint32_t *)(void *)s_surfaces)[1] = (uint32_t)index + 1u;
     ++s_polygons.count;
     ++s_grid.cellCount;
     return polygon;

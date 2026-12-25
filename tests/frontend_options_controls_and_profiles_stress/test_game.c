@@ -340,7 +340,7 @@ static void check_team_setup(void) {
         Shared_PlayerSettingsRecord before[8];
         memcpy(before, g_gameSettings.playerSettings, sizeof before);
         Test_Check(Random_AddStageOpponent(request) == -1 &&
-                       memcmp(before, g_gameSettings.playerSettings, sizeof before) == 0,
+                       memcmp((const u8 *)before, (const u8 *)g_gameSettings.playerSettings, sizeof before) == 0,
                    "a full table takes no one");
     }
 

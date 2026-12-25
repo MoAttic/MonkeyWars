@@ -102,7 +102,8 @@ s32 Particle_CountOwnerListOneEffects(char *pool, SharedPlayer *player) {
 void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 flags, s32 kind) {
     (void)attacker;
     (void)flags;
-    ((SharedPlayer *)player)->health -= amount;
+    SharedPlayer *hurt = player;
+    hurt->health = (s32)((u32)hurt->health - (u32)amount);
     Digest_S32(recording, amount);
     Digest_S32(recording, kind);
 }

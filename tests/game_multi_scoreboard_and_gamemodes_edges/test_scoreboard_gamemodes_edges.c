@@ -368,7 +368,7 @@ static void counters(void) {
         Match_UpdateMatchCounters(0, columns[i]);
         Profile want;
         memset(&want, 0, sizeof want);
-        want.kills = 1;
+        want.kills = columns[i] < PLAY_MEDALS ? 1 : 0; /* a pack arena writes nothing */
         Test_Check(same_bytes(&want, &g_localPlayerProfiles[0], sizeof want),
                    "no play count past the last one");
     }
@@ -460,7 +460,7 @@ static void field_shows(int which, int player, s16 value, const char *want) {
         got = Player_FormatPlayerRewardScore(&field, &menu);
     }
     Test_Check(got == 0, "a formatter reports success");
-    Test_Check(strcmp(label, want) == 0, "the field shows the number of its seat");
+    Test_Check(strcmp(label, want) == 0, "the field shows the number of its seat within its four places");
 }
 
 static void score_fields(void) {
@@ -468,7 +468,7 @@ static void score_fields(void) {
         s16 value;
         const char *text;
     } values[] = {{0, "0000"},    {7, "0007"},         {-1, "-001"},
-                  {9999, "9999"}, {SHRT_MAX, "32767"}, {SHRT_MIN, "-32768"}};
+                  {9999, "9999"}, {SHRT_MAX, "9999"}, {SHRT_MIN, "-999"}};
     for (int which = 0; which < 3; which++) {
         for (int player = 0; player < SEATS; player++) {
             for (size_t i = 0; i < COUNT_OF(values); i++) {

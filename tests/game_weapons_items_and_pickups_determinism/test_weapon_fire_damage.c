@@ -205,12 +205,15 @@ static void check_credited_damage(Det *det) {
     Test_Check(victim->health == FIX_MAX_HEALTH, "a team mate does no damage");
     g_gameSettings.counters.teams = 0;
 
-    static Shared_Particle shot;
-    LevelActor *body = (LevelActor *)&shot;
-    memset(&shot, 0, sizeof shot);
+    static union {
+        Shared_Particle particle;
+        LevelActor actor;
+    } room;
+    LevelActor *body = &room.actor;
+    memset(&room, 0, sizeof room);
     body->kind = 2;
     body->modelIndex = 1000;
-    shot.owner = attacker;
+    room.particle.owner = attacker;
     static const f32 side[2] = {100.0f, -100.0f};
     for (int i = 0; i < 2; i++) {
         heal(victim);

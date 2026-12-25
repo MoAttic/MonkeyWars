@@ -325,11 +325,11 @@ static void axes_and_unplug(void) {
 static void key_script(void) {
     char script[256];
     (void)snprintf(script, sizeof script, "37 %d 1\n60 %d 1\n60 %d 0\n984 %d 0\n985 %d 1\n",
-                   SDL_SCANCODE_A, SDL_SCANCODE_LSHIFT, SDL_SCANCODE_A, SDL_SCANCODE_A,
+                   SDL_SCANCODE_A, SDL_SCANCODE_LGUI, SDL_SCANCODE_A, SDL_SCANCODE_A,
                    SDL_SCANCODE_A);
     TEST_CHECK(load_key(script) == MOTECH_OK);
     const uint32_t a = IN_KeymapKeyCode(SDL_SCANCODE_A);
-    TEST_CHECK(a != 0 && IN_KeymapKeyCode(SDL_SCANCODE_LSHIFT) == 0);
+    TEST_CHECK(a != 0 && IN_KeymapKeyCode(SDL_SCANCODE_LGUI) == 0);
     for (long frame = 1; frame <= 984; ++frame) {
         IN_RigTick();
         MoTechInputEvent event;

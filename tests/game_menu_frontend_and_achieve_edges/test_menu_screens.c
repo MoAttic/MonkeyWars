@@ -265,8 +265,8 @@ static void check_default_names(void) {
             Test_Check(memcmp(record + 132, kind == 1 ? "player 2" : "player 1", 8) == 0,
                        "a default name is copied");
             Test_Check(memcmp(record, untouched, 132) == 0 &&
-                           memcmp(record + 140, untouched + 140, 20) == 0,
-                       "and only its eight bytes change");
+                           record[140] == 0 && memcmp(record + 141, untouched + 141, 19) == 0,
+                       "and only its eight letters and their end change");
         }
     }
 }

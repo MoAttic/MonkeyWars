@@ -321,19 +321,19 @@ static void pitch_steps_clamp_at_the_ends_of_the_range(void) {
 
 static void cue_tables_survive_cuts_and_bad_rows(void) {
     static const char table[] =
-        "{\"cues\":[{\"id\":4294967295,\"path\":\"a\",\"gain\":1,\"loop\":true,\"loop_start\":0,"
+        "{\"cues\":[{\"id\":65535,\"path\":\"a\",\"gain\":1,\"loop\":true,\"loop_start\":0,"
         "\"loop_end\":1,"
         "\"cents\":-32768,\"swing_base\":32767,\"swing_reach\":-32768,\"falloff\":4}],"
         "\"tracks\":[{\"id\":0,\"path\":\"b\",\"gain\":0,\"loop\":false,\"fade_ms\":4294967295}]}";
     S_CueTable parsed;
     char why[64];
     CHECK(S_CuesParse(table, sizeof table - 1, &parsed, why, sizeof why) == MOTECH_OK);
-    CHECK(S_CuesCue(&parsed, UINT32_MAX) != nullptr && S_CuesCue(&parsed, 0) == nullptr);
+    CHECK(S_CuesCue(&parsed, UINT16_MAX) != nullptr && S_CuesCue(&parsed, 0) == nullptr);
     CHECK(S_CuesTrack(&parsed, 0) != nullptr && S_CuesTrack(&parsed, UINT32_MAX) == nullptr);
     MoTechRng rng;
     motech_rng_seed(&rng, 1, 2);
     for (int i = 0; i < 1000; ++i) {
-        const float drawn = S_EventCents(S_CuesCue(&parsed, UINT32_MAX), &rng);
+        const float drawn = S_EventCents(S_CuesCue(&parsed, UINT16_MAX), &rng);
         CHECK(drawn >= -6000.0f && drawn <= 1200.0f);
     }
     S_CuesFree(&parsed);

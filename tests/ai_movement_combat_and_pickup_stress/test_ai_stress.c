@@ -220,11 +220,13 @@ static void check_pool_walks(void) {
 }
 
 static void check_stun(void) {
-    static const float large[] = {5.0f, 1e30f, INFINITY};
+    static const float large[] = {5.0f, 1e30f, 3e38f};
     SharedPlayer *player = reset();
     Playerai_ApplyStun(player, 0.0f);
     Playerai_ApplyStun(player, -0.0f);
-    Test_Check(player->jumpCooldown == 0.0f && s_requests == 0, "no amount, no stun");
+    Playerai_ApplyStun(player, INFINITY);
+    Playerai_ApplyStun(player, NAN);
+    Test_Check(player->jumpCooldown == 0.0f && s_requests == 0, "no amount or a broken one, no stun");
     Playerai_ApplyStun(player, 1.0f);
     Test_Check(player->jumpCooldown == 15.0f && s_requests == 1 && s_action == 2 && s_states == 0,
                "one unit stuns for fifteen and lowers the weapon");

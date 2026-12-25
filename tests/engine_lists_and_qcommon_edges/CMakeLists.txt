@@ -15,6 +15,7 @@ set(engine_units "${engine}/LISTS/LISTS.c" "${engine}/CURVE/CURVE.c" "${engine}/
 set_source_files_properties(${engine_units} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
+set_source_files_properties("${engine}/LISTS/LISTS.c" PROPERTIES COMPILE_DEFINITIONS Graphu64_NextRandom=Test_NextRandom)
 
 add_executable(test_qcommon_parse_and_view test_qcommon_parse_and_view.c qcommon_json.c qcommon_match.c qcommon_view.c
     "${common}/com_json.c" "${common}/com_matchcmd.c" "${common}/com_matchspec.c" "${common}/com_sha256.c"

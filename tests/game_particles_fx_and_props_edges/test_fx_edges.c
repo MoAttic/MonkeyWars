@@ -365,9 +365,10 @@ static void test_marks(void) {
     for (int p = 0; p < count; ++p) {
         for (int n = 0; n < count; ++n) {
             g_particleQuadDisplayListState = 0;
-            Test_Check(Fx_SpawnImpactMark(&world, positions[p], normals[n], n % SURFACES, &owner) !=
-                           0,
-                       "a mark is laid whatever its place and normal");
+            const CVector3 at = positions[p], up = normals[n];
+            const bool finite = isfinite(at.x) && isfinite(at.y) && isfinite(at.z) && isfinite(up.x) && isfinite(up.y) && isfinite(up.z);
+            Test_Check((Fx_SpawnImpactMark(&world, at, up, n % SURFACES, &owner) != 0) == finite,
+                       "a mark is laid at every finite place and normal, and at no other");
         }
     }
     Test_Check(world.recordList.count == MARKS - count * count, "one record each");

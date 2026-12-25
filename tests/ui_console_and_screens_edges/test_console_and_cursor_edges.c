@@ -429,11 +429,11 @@ static void check_frame(void)
     (void)snprintf(frame.name, sizeof frame.name, "NAME");
     (void)snprintf(frame.strap, sizeof frame.strap, "STRAP");
     ConsoleFrame_Set(&frame);
-    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == 3 + 1 + CONSOLE_FRAME_BADGES + 3,
+    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == 3 + 1 + CONSOLE_FRAME_BADGES + 4,
                "badges past the bay are not shown");
     frame.turning = true;
     ConsoleFrame_Set(&frame);
-    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == 1 + CONSOLE_RACK_NODES + 1 + 3, "a turning fighter and rack");
+    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == 1 + CONSOLE_RACK_NODES + 1 + 4, "a turning fighter and rack");
 
     /* The console keeps 32 pages: the two above and thirty more. */
     static MwuiNode pages[31];

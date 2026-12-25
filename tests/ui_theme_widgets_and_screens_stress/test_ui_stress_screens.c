@@ -101,7 +101,7 @@ static long g_cues;
 
 static int play(uint32_t cue) {
     check(cue == MWUI_SOUND_LEAVE || cue == MWUI_SOUND_CLOSE || cue == MWUI_SOUND_OPEN ||
-              cue == MWUI_SOUND_MOVE,
+              cue == MWUI_SOUND_MOVE || cue == MWUI_SOUND_STATIC,
           "a known cue, got %u", cue);
     ++g_cues;
     return MOTECH_OK;

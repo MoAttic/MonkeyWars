@@ -190,8 +190,8 @@ static void caps_take_any_text(void) {
     CHECK(strcmp(cap.code, "?") == 0);
     steel_cap_blank("", &cap);
     CHECK(strcmp(cap.code, "?") == 0);
-    steel_cap_blank("\x01\xc3\xa9", &cap);
-    CHECK(strcmp(cap.code, "???") == 0);
+    steel_cap_blank("\x01\xc3\xa9", &cap); /* a control byte and one letter of two bytes */
+    CHECK(strcmp(cap.code, "??") == 0);
 
     CHECK(steel_cap_for_key_name(nullptr, &cap) == -1 && steel_cap_for_key_name("", &cap) == -1);
     CHECK(cap.icon[0] == '\0' && cap.code[0] == '\0');

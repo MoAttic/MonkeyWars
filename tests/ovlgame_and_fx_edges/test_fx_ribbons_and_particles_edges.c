@@ -215,9 +215,9 @@ static void test_particle_quads(void) {
     const CVector3 broken = {NAN, INFINITY, -INFINITY};
     const CVector3 zero = {0.0f, 0.0f, 0.0f};
     g_particleQuadDisplayListState = 0;
-    Test_Check(Fx_SpawnImpactMark(&world, broken, zero, SURFACES - 1, &owner) != 0,
-               "a broken place is one record");
-    Test_Check(world.recordList.count == MARKS - 1, "and takes no more than that");
+    Test_Check(Fx_SpawnImpactMark(&world, broken, zero, SURFACES - 1, &owner) == 0,
+               "a broken place lays no mark");
+    Test_Check(world.recordList.count == MARKS, "and takes no record");
 }
 
 static int calls;

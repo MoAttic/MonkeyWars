@@ -622,6 +622,7 @@ static void test_links(void) {
 
     static LevelActor actors[2];
     g_world.actors = actors;
+    g_world.actorCount = 2;
     g_world.level = 5;
     g_world.mode = 0;
     g_gameSettings.local = 1;

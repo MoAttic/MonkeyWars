@@ -197,7 +197,7 @@ static void frustum_scenario(Digest *digest, const Case *at) {
 }
 
 static void cell_scenario(Digest *digest, const Case *at) {
-    static _Alignas(8) u8 stream[8192];
+    static _Alignas(8) u8 stream[16384]; /* past the last bit of the highest cell below */
     static ResourceBitGrid grid;
     const int originX = (int)(at->width / 64.0f);
     const int originZ = (int)(at->depth / 64.0f);

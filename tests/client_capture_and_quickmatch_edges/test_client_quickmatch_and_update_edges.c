@@ -430,9 +430,8 @@ static void responses(void) {
     huge[sizeof huge - 1] = '\0';
     Test_Check(!fetch_from(huge, body, sizeof body, &length), "endless headers");
     memcpy(huge, "HTTP/1.0 200 OK\r\n\r\n", 19);
-    Test_Check(fetch_from(huge, body, sizeof body, &length) && length == sizeof body - 1 &&
-                   strlen(body) == length,
-               "a huge body is cut to the buffer");
+    Test_Check(!fetch_from(huge, body, sizeof body, &length) && length == 0 && body[0] == '\0',
+               "an answer longer than any version is refused");
     Test_Check(fetch_from(accepted[0], body, 1, &length) && length == 0 && body[0] == '\0',
                "a buffer of one");
     Test_Check(!Update_HttpFetch(nullptr, "http://127.0.0.1:1/", 0, body, sizeof body, &length),

@@ -109,12 +109,12 @@ typedef struct AttachmentRecord {
 
 static void attachments(void) {
     static struct {
-        u32 sections, offsets[4], size;
-    } model = {4, {24, 24, 24, 24}, 24};
-    static struct {
         s32 tag, count;
         AttachmentRecord entries[3];
     } table = {0, 3, {{0, 8, 0, {1, 0, 0}}, {0, 3, 0, {2, 0, 0}}, {0, 8, 0, {3, 0, 0}}}};
+    static struct {
+        u32 sections, offsets[4], size;
+    } model = {4, {24, 24, 24, 24}, 24 + sizeof table};
     PlacedProp prop = {0};
     f32 matrix[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 500, 0, 0, 1};
     World_Reset();

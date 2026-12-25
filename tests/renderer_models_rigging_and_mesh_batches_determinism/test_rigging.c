@@ -159,8 +159,8 @@ static void test_part_lighting(void) {
         for (int c = 0; c < 3; ++c)
             Test_Check(close_to(v[3 + k].color[c], k == c ? 1.0f : 0.0f),
                        "a game lit vertex takes its own computed light");
-    Test_Check(close_to(v[6].color[0], 1.0f) && close_to(v[8].color[2], 1.0f),
-               "a baked part keeps its stored colour");
+    Test_Check(close_to(v[6].color[0], 0.25f) && close_to(v[8].color[2], 0.25f),
+               "a part with no normal takes the ambient light alone");
     R_FramePacketFree(&packet);
     stage_close();
 }

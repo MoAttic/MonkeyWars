@@ -396,6 +396,7 @@ static void rules_locked(void) {
     Test_Check(focus == PAUSE_ROW_RULES_BACK, "with every cheat locked the focus starts on back");
     s_view.cheat_locked[2] = 0;
     s_view.cheat_on[2] = 1;
+    focus = 0;
     const MwuiNode *root = build(23, &focus);
     Test_Check(focus == PAUSE_ROW_CHEAT2, "focus starts on the first open cheat");
     Test_Check(find(root, PAUSE_ROW_CHEAT0)->disabled == 1 && find(root, PAUSE_ROW_CHEAT2)->disabled == 0,

@@ -303,15 +303,16 @@ static void check_option_values(void) {
     }
     g_combinedControllerProfile.buttonState = 0;
 
-    u8 *record = calloc(1, 140);
+    enum { RECORD = 141 }; /* the name of eight letters and its end mark close it */
+    u8 *record = calloc(1, RECORD);
     for (int kind = INT8_MIN; kind <= INT8_MAX; ++kind) {
-        memset(record, 0, 140);
+        memset(record, 0, RECORD);
         record[127] = (u8)kind;
         Items_SetDefaultPlayerName(record);
         if (kind >= 4 && kind <= 7)
             Test_Check(record[132] == 0 && record[139] == 0, "those kinds keep their name");
         else
-            Test_Check(record[132] == 'p' && record[139] != 0,
+            Test_Check(record[132] == 'p' && record[139] != 0 && record[140] == 0,
                        "every other kind takes a preset of eight");
     }
     free(record);

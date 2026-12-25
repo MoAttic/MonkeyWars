@@ -104,12 +104,13 @@ static void odd_sizes(void) {
         CHECK(harness_seen.live == 0);
         CHECK(Sys_VideoAspect() == 0.0f);
     }
-    /* A window past the device's largest target starts, draws nothing, and draws again once it
-     * fits. */
+    /* A window past the device's largest target draws a smaller frame of its own shape. */
     harness_reset();
     CHECK(start(20000, 10984));
-    CHECK(harness_logged("pipeline prewarm did not finish"));
-    CHECK(!draw_scene(0));
+    CHECK(!harness_logged("pipeline prewarm did not finish"));
+    CHECK(draw_scene(0));
+    CHECK(harness_seen.target_width < 20000 && harness_seen.target_height < 10984);
+    CHECK(fabsf((float)harness_seen.target_width / (float)harness_seen.target_height - 20000.0f / 10984.0f) < 0.01f);
     CHECK(Sys_SetWindowSize(640, 480));
     CHECK(draw_scene(0));
     CHECK(harness_seen.target_width == 640 && harness_seen.target_height == 480);

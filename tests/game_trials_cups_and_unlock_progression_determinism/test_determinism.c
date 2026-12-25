@@ -80,6 +80,17 @@ static void clock_reseed(void *self, uint64_t seed) {
     (void)seed;
 }
 
+static int clock_state(void *self, MoTechStateSet *out) {
+    (void)self;
+    memset(out, 0, sizeof *out);
+    return MOTECH_OK;
+}
+
+static void clock_event(void *self, const MoTechTickEvent *event) {
+    (void)self;
+    (void)event;
+}
+
 static const MoTechGameModApi k_clock_api = {
     .table = FIXTURE_TABLE_HEADER(MoTechGameModApi),
     .self = &s_clock,
@@ -89,6 +100,8 @@ static const MoTechGameModApi k_clock_api = {
     .render = clock_render,
     .on_input = clock_input,
     .reseed = clock_reseed,
+    .state = clock_state,
+    .on_event = clock_event,
 };
 
 /** Runs the clock of a timed trial for some seconds on a host of the given rate and returns the

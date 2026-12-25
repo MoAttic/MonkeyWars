@@ -370,7 +370,8 @@ static void perf_hostile(Digest *digest) {
     Sys_PerfFrame(UINT64_C(7500000000));
     Sys_PerfFrame(1000);
     Sys_PerfFrame(UINT64_C(1000) + UINT64_C(5000000000000));
-    /* More frames than the window keeps: the count goes on, the times are of the first 16384. */
+    /* More frames than the window keeps: the count goes on, the average and the rank are of the first 16384 and the
+     * worst frame is of all of them. */
     const uint64_t base = UINT64_C(6000000000000);
     Sys_PerfSet(true);
     Sys_PerfFrame(base);
@@ -387,7 +388,7 @@ static void perf_hostile(Digest *digest) {
                    held, held, held);
     expect_line(&capture, stall, digest);
     expect_line(&capture,
-                "perf: t=1 pictures=20001 fps=20001.0 ms_avg=0.00 ms_p99=0.00 ms_max=0.00 "
+                "perf: t=1 pictures=20001 fps=20001.0 ms_avg=0.00 ms_p99=0.00 ms_max=980.00 "
                 "passes=0.0 batches=0.0 vertices=0 indices=0",
                 digest);
     (void)fclose(capture.file);

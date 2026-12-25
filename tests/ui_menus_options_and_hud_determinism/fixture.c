@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stdlib.h>
 
+#include "ui/archive_art.h"
 #include "ui/steel_caps.h"
 
 enum {
@@ -207,6 +208,12 @@ void fixture_add_images(UI_Assets *assets, const MwuiNode *root) {
         shared = (MoTechImage){8, 4, g_portrait};
         Test_Check(UI_AssetsAddImage(assets, root->text_key, &shared) == MOTECH_OK,
                    "a picture is added");
+    }
+    if (root->kind == MWUI_TABS) { /* the scene draws an arrow on both sides of a tab name */
+        static const MwuiNode arrows[] = {{.kind = MWUI_IMAGE, .text_key = UI_ART_ARROW_LEFT},
+                                          {.kind = MWUI_IMAGE, .text_key = UI_ART_ARROW_RIGHT}};
+        fixture_add_images(assets, &arrows[0]);
+        fixture_add_images(assets, &arrows[1]);
     }
     for (int i = 0; i < root->child_count; ++i)
         fixture_add_images(assets, &root->children[i]);

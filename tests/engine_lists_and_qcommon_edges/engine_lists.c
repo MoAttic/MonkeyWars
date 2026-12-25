@@ -9,11 +9,12 @@
 void Test_Lists(void);
 void Lists_PrependNode(void *listHeader, void *listNode);
 void Lists_ClearWeightedTable(WeightedTable *object);
-s32 Graphu64_NextRandom(void);
+s32 Test_NextRandom(void);
 
 static s32 next_random;
 
-s32 Graphu64_NextRandom(void) {
+/* LISTS.c is built to draw from here and not from the game's generator. */
+s32 Test_NextRandom(void) {
     return next_random;
 }
 

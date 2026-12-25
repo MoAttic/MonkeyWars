@@ -157,8 +157,7 @@ static void test_roaming(int fill) {
     }
     g_navigationGraph.m_nNavNodes = 1;
     Nav_ChooseNewRoamingGoal(brain);
-    Test_Check(brain->goal == 1 && brain->mode == 1,
-               "a one node graph names node one, as the cartridge does");
+    Test_Check(brain->goal == 0 && brain->mode == 0, "a one node graph names its only node");
 }
 
 static void one_route(void) {

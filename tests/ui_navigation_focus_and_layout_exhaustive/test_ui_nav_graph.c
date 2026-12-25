@@ -81,6 +81,8 @@ void G_ResultsSnapshot(ResultsView *view) {
 
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
     (void)owner;
+    state->bots = 1;
+    state->bot = 0;
     for (int i = 0; i < g_players; ++i) {
         state->open[i] = true;
         state->seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .costumes = 1};

@@ -103,12 +103,15 @@ static void self_and_difficulty(void) {
                "a player actor as its own source hits in full");
 
     Harness_Reset(0);
-    static Shared_Particle s_rocket;
-    memset(&s_rocket, 0, sizeof s_rocket);
-    LevelActor *rocket = (LevelActor *)&s_rocket;
+    static union {
+        Shared_Particle particle;
+        LevelActor actor;
+    } s_shot;
+    memset(&s_shot, 0, sizeof s_shot);
+    LevelActor *rocket = &s_shot.actor;
     rocket->kind = 2;
-    s_rocket.owner = (void *)&g_players[VICTIM];
-    Harness_Packet(VICTIM, &s_rocket, 10 * POINT, 0);
+    s_shot.particle.owner = (void *)&g_players[VICTIM];
+    Harness_Packet(VICTIM, &s_shot.particle, 10 * POINT, 0);
     Test_Check(g_players[VICTIM].health == FULL_HEALTH - 10 * POINT / 4,
                "a player's own shot does a quarter");
 

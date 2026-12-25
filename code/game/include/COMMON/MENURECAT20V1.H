@@ -3,7 +3,7 @@
 #include "TYPES.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/ITEMRECAT20V1.H"
-extern float g_multiplayerNameEntryTimingLimits;
+extern const float g_multiplayerNameEntryTimingLimits;
 
 
 

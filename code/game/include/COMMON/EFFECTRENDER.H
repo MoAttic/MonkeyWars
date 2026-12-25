@@ -92,7 +92,6 @@ extern void *g_curvePredictorByteCursor;
 extern int g_curveSampleBitCount_de;
 extern void *g_curveSampleByteCursor;
 extern CVector3 g_spawnReferencePosition;
-extern int g_cameraShakeEffectList;
 extern int g_playerAlternateActionModifierEnabled;
 extern int g_frontendEntryState;
 extern void * g_screenDefaultFocus;
@@ -101,6 +100,5 @@ extern void *g_audioContextHeapBuffer;
 extern int g_audioContextHeapBytes;
 extern void *g_textGlyphBuffer;
 extern int g_textGlyphSpacing;
-extern int g_encodedSelectedLevelIndex;
 extern int k_encodedLevelIdJumpTable_de[];
 #endif

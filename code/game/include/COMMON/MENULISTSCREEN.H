@@ -57,9 +57,6 @@ struct StateMenuSelectAlternatePlayerSettingsEntry {
 
 
 
-extern s32 g_playerSettingsSlotNumberFormat;
-
-
 extern void Random_SetMenuChoiceResult(s32);
 
 extern FieldRow g_scrollingChoiceEventIds[];

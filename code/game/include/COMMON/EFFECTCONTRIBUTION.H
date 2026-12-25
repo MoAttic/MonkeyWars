@@ -133,8 +133,6 @@ struct TexturedRibbonResourceView;
 extern Vtx g_particleQuadVertices[4];
 
 
-extern float g_effectUpQuaternionConstants;
-
 struct ParticleActorListView;
 
 struct TexturedRibbonResourceView;

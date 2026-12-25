@@ -31,6 +31,13 @@
 #include <math.h>
 #include <string.h>
 
+/** No case here may stop the game. */
+_Noreturn void G_Fatal(const char *format, ...);
+_Noreturn void G_Fatal(const char *format, ...) {
+    (void)fprintf(stderr, "G_Fatal: %s\n", format);
+    exit(EXIT_FAILURE);
+}
+
 extern void Control_UpdateControllerRumble(ControllerProfile *profile);
 extern void Control_ResetControllerPak(ControllerProfile *profile);
 extern void Control_CommitControllerInputs(void);

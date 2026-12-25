@@ -63,6 +63,9 @@ static struct {
     Shared_Placed objects[PLACED];
 } s_placed;
 
+/* The pack table around both sections: their count, their offsets and the total size. */
+static const u32 s_placedTable[4] = {2, 16, 16 + sizeof s_keys, 16 + sizeof s_keys + sizeof s_placed};
+
 u32 Graphu64_NextRandom(void) {
     s_random = s_random * 1664525u + 1013904223u;
     return s_random >> 8u;
@@ -286,7 +289,7 @@ static void place_objects(const Case *input) {
         s_placed.objects[i].heading = (f32)i * 0.5f;
         s_placed.objects[i].kind = (s16)(i % 3);
     }
-    g_world.placedObjectTable = &s_placed;
+    g_world.placedObjectTable = (void *)s_placedTable;
     for (s32 key = 0; key < 5; key++) {
         const s32 count = Scene_FindPlacedObjectsByKey(&g_world, key % 3 - 1, key, found, FOUND);
 

@@ -16,6 +16,8 @@
 #include <limits.h>
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 extern void Bitarray_ExpandCurveSamples(uintptr_t *stream, f32 *out, s32 frames);
@@ -54,6 +56,13 @@ int g_curvePredictorFirstCoefficients[4] = {0, 65536, 0, 0};
 int g_curvePredictorSecondCoefficients[4];
 
 enum { WORDS = 64 };
+
+/** No case here may stop the game. */
+_Noreturn void G_Fatal(const char *format, ...);
+_Noreturn void G_Fatal(const char *format, ...) {
+    (void)fprintf(stderr, "G_Fatal: %s\n", format);
+    exit(EXIT_FAILURE);
+}
 
 static bool near_value(f32 actual, f32 expected) { return fabsf(actual - expected) <= 0.001f; }
 
@@ -336,13 +345,7 @@ static void test_curve_segments(void) {
     Test_Check(out[0][1] == 0.0f && out[9][3] == 0.0f && track == cursor, "only the first float of a record");
 }
 
-static void test_cubic_and_strided_floats(void) {
-    const s32 one = (s32)float_bits(1.0f);
-    const s32 two = (s32)float_bits(2.0f);
-    Test_Check(Bitarray_EvaluateCubicPolynomial(one, two, two, two, 0, 0.0f) == 1.0f, "time zero is the constant");
-    Test_Check(Bitarray_EvaluateCubicPolynomial(one, two, two, two, 0, 1.0f) == 7.0f, "time one sums the terms");
-    Test_Check(Bitarray_EvaluateCubicPolynomial(one, two, two, two, 0, -1.0f) == -1.0f, "a negative time");
-
+static void test_strided_floats(void) {
     u32 words[5] = {float_bits(FLT_MAX), float_bits(-FLT_MAX), float_bits(FLT_MIN), 0U, 0U};
     const uintptr_t base = Polytrak2_ByteAddressToBitAddress(words);
     uintptr_t cursor = base;
@@ -415,7 +418,7 @@ int main(void) {
     test_output_pack();
     test_degenerate_curve();
     test_curve_segments();
-    test_cubic_and_strided_floats();
+    test_strided_floats();
     test_curve_channels();
     return 0;
 }

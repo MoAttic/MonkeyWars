@@ -125,7 +125,7 @@ static void check_collect_flags(void) {
     s_type = g_pickupHealthDefinitions[0].head.id;
 
     memset(&pickup, 0, sizeof pickup);
-    pickup.owner = &owner;
+    pickup.room = &owner;
     Pickup_TryCollectActor(nullptr, nullptr);
     Pickup_TryCollectActor(player, nullptr);
     Pickup_TryCollectActor(nullptr, &pickup);

@@ -94,8 +94,9 @@ static void frames_at_sizes(void) {
         Test_Check(tw == k_sizes[i].w && th == k_sizes[i].h, "the frame reports its target size");
         Test_Check(close_to(Hud_TargetX(480), w) && close_to(Hud_TargetY(360), h),
                    "the reference fills the target");
-        Test_Check(close_to(Hud_TextAspectScale(), (h / 360.0f) / (w / 480.0f)),
-                   "the square factor follows the target");
+        const float unit = Hud_FitUnit(w / 480.0f, h / 360.0f, 480, 360);
+        Test_Check(close_to(Hud_TextAspectScale(), unit / (w / 480.0f)),
+                   "the square factor follows the art");
         Test_Check(Hud_PanelWidth() == 480.0f, "the full pass is the reference wide");
 
         Hud_Fill(-1e30f, -INFINITY, 480, 360, 1, 2, 3, 4);

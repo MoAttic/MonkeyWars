@@ -170,5 +170,11 @@ char g_buildVersionSuffix[] = "14:57:39";
 const char g_buildDateTimeTextRev1[] = "Oct 13 1999";
 char g_buildVersionTextBuffer[32];
 
+/* The join menu's requests and names. No case seats a joining player. */
+int32_t g_joinRequestEntries[3][10] = {{-1}, {-1}, {-1}};
+void *g_characterPreviewTextReferenceShared1[1];
+void *g_slotSelectionTextReferenceShared3[1];
+ZERO(Random_ChooseRandomCharacter)
+
 /* Cleared and filled by stand ins alone, so its layout is nobody's concern here. */
 unsigned char g_renderResourceRecord[4096];

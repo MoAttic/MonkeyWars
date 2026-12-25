@@ -145,7 +145,7 @@ static void check_collect_once(Det *det, u8 fill) {
     Test_Check(player->health == healed, "a used pickup gives nothing");
 
     placed->flags = 0;
-    placed->owner = nullptr;
+    placed->room = nullptr;
     Pickup_TryCollectActor(player, placed);
     Test_Check(((u32)placed->flags & (u32)COLLECTED) != 0u && Stub_Count(STUB_LEVEL_BIT) == 1 &&
                    Stub_Count(STUB_LINKS) == 1,

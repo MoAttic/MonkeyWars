@@ -478,6 +478,7 @@ static void test_scene_bits(void) {
     world.mode = 0;
     world.level = 0;
     world.actors = (void *)actors;
+    world.actorCount = 16;
     actors[3].definition = &definition;
     for (int kind_of = 8; kind_of <= 11; kind_of++) {
         bool held = kind_of == 9 || kind_of == 10;

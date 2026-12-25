@@ -27,6 +27,7 @@ int g_geometryFogEffectEnabled;
 GameSession g_gameSession;
 struct Node75 *g_regionCachedEdgePolygon;
 struct Node75 *g_regionCachedNormalPolygon;
+void *g_cachedSurfaceNormalNode;
 void *g_cachedCeilingCrossProductNode;
 void *g_spawnReferenceFloorPolygon;
 

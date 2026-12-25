@@ -56,6 +56,9 @@ static struct {
 } s_placed = {
     0, PLACED, {{.kind = 1}, {.kind = 2}, {.kind = 3}, {.kind = 4}, {.kind = 5}, {.kind = 6}}};
 
+/* The pack table around both sections: their count, their offsets and the total size. */
+static const u32 s_placedTable[4] = {2, 16, 16 + sizeof s_keys, 16 + sizeof s_keys + sizeof s_placed};
+
 void Seam_NoteInt(int64_t value) {
     digest_int(&s_digest, value);
 }
@@ -215,7 +218,7 @@ static void start_match(const Case *input, int level) {
     Test_Check(g_gameSession.phase == 2 && g_gameSession.target == 1,
                "the reset session fades to the menu");
     digest_fade();
-    g_world.placedObjectTable = &s_placed;
+    g_world.placedObjectTable = (void *)s_placedTable;
     Match_ResetGameClockAndSelectSpawn(&g_gameSession);
     digest_session();
     g_gameSettings.local = 1;

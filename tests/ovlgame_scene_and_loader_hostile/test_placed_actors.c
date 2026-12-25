@@ -157,6 +157,7 @@ static LevelNode *make_node(s32 claimed, int held) {
     Test_Check(node != NULL, "a node is allocated");
     node->size = sizeof(LevelPlacedActorRecord);
     node->count = claimed;
+    node_block.second = (int)size;
     return node;
 }
 

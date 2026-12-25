@@ -416,8 +416,8 @@ static void test_plane_helpers(void) {
     p = (CVector3){NAN, 0.0f, 0.0f};
     check(isnan(CCollision_DistanceToSegment(&a, &b, &p)), "distance: NaN stays NaN");
     p = (CVector3){1.0e30f, 0.0f, 0.0f};
-    check(isinf(CCollision_DistanceToSegment(&a, &a, &p)),
-          "distance: a squared overflow is infinite");
+    check(CCollision_DistanceToSegment(&a, &a, &p) == 1.0e30f,
+          "distance: a square past the range of a float does not overflow");
 
     make_wall(0.0f, 1.0f, 1.0f);
     surface.vertices[0] = (CVector3){0.0f, 7.0f, 0.0f};

@@ -159,8 +159,8 @@ static void scaling(void) {
         sections[i] = (Hostile_Section){&given[i], sizeof given[i]};
     }
     void *table = Hostile_Pack(5, sections);
-    void *payload = table;
-    void **resource = &payload;
+    Stored stored = {table, (s32)Hostile_Nested(table).size};
+    void *resource = &stored;
     static const float scales[] = {1.0f, 37.0f, 984.0f, INFINITY};
     for (size_t s = 0; s < sizeof scales / sizeof scales[0]; s++) {
         for (int i = 0; i < 5; i++) {
@@ -183,19 +183,21 @@ static void scaling(void) {
     }
     k_sceneDefinitionFieldScale_de = 1.0f;
 
-    static const s32 none[2] = {0, -1337};
-    for (int i = 0; i < 2; i++) {
-        payload = (void *)&none[i];
-        Scene_ScaleDefinitionFields(0, (struct ResourceLoadRequest *)&resource);
-    }
+    static const s32 none[2] = {0, 8}, negative[2] = {-1337, 8};
+    stored = (Stored){(void *)none, sizeof none};
+    Scene_ScaleDefinitionFields(0, (struct ResourceLoadRequest *)&resource);
+    stored = (Stored){(void *)negative, sizeof negative};
+    HOSTILE_EXPECT_FATAL(
+        Scene_ScaleDefinitionFields(0, (struct ResourceLoadRequest *)&resource),
+        "a negative count of definitions stops the game");
     free(table);
 
     s32 route = INT_MIN;
-    payload = &route;
+    stored = (Stored){&route, sizeof route};
     Scene_ResolveFrameItemReferences((uintptr_t)&world, (struct ResourceLoadRequest *)&resource);
     Test_Check(world.routeCount == &route, "the route block is bound as given");
     unpack_result = 0;
-    payload = NULL;
+    stored = (Stored){NULL, 0};
     Scene_ResolveFrameItemReferences((uintptr_t)&world, (struct ResourceLoadRequest *)&resource);
     Test_Check(world.routeCount == &route, "a failed unpack keeps the route block");
     unpack_result = 1;

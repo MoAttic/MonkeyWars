@@ -44,8 +44,6 @@ extern s32 Defs_FindSortedValue(void *entries, s32 count, s32 value);
 extern s32 Defs_FindSortedGroupRange(u32 *keys, s32 count, u32 group, s32 *first, s32 *last);
 extern unsigned int Bitarray_GetWordBitOffset(unsigned int value);
 extern s32 Bitarray_GetQuantizationBitCount(f32 error);
-extern f32 Bitarray_EvaluateCubicPolynomial(s32 constant, s32 linear, s32 quadratic, s32 cubic,
-                                            s32 unused, f32 time);
 
 static void weighted_scenario(Digest *digest) {
     Com_RngReseed(digest->state);
@@ -173,13 +171,6 @@ static void bit_scenario(Digest *digest) {
     }
     for (int i = 1; i <= 984; i++) {
         digest_int(digest, Bitarray_GetQuantizationBitCount((f32)i / 1337.0f));
-        s32 c[4];
-        for (int k = 0; k < 4; k++) {
-            const f32 coefficient = next_float(digest, 37.0f);
-            memcpy(&c[k], &coefficient, sizeof c[k]);
-        }
-        digest_float(digest,
-                     Bitarray_EvaluateCubicPolynomial(c[0], c[1], c[2], c[3], 0, (f32)i / 984.0f));
     }
 }
 

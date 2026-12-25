@@ -124,6 +124,7 @@ static void build(s32 triangles, const float heights[VERTICES]) {
     free(output_bytes);
     output_bytes = NULL;
     block.payload.data = node;
+    block.payload.size = (s32)Hostile_Nested(node).size;
     CollisionBuildMeshHandle *held = &block;
     Scene_BuildCollisionGeometry((uintptr_t)&world, (struct ResourceLoadRequest *)&held);
 
@@ -218,10 +219,12 @@ static void corrupt_tables(void) {
     static const uint32_t short_table[3] = {0, 8, 0};
     CollisionBuildMeshHandle *held = &block;
     block.payload.data = (void *)backwards;
+    block.payload.size = sizeof backwards;
     HOSTILE_EXPECT_FATAL(
         Scene_BuildCollisionGeometry((uintptr_t)&world, (struct ResourceLoadRequest *)&held),
         "a backwards section stops the game");
     block.payload.data = (void *)short_table;
+    block.payload.size = sizeof short_table;
     HOSTILE_EXPECT_FATAL(
         Scene_BuildCollisionGeometry((uintptr_t)&world, (struct ResourceLoadRequest *)&held),
         "a table with no section stops the game");

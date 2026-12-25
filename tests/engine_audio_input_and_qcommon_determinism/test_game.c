@@ -21,7 +21,6 @@ extern void Polytrak2_WriteBitsAndAdvance(uintptr_t *, u32, u32);
 extern u32 Polytrak2_ReadBitsAndAdvance(uintptr_t *, u32);
 extern float Polytrak2_UnpackUnitValue(float, int);
 extern f32 Polytrak2_ScaleToRange(f32, f32, f32);
-extern f32 Bitarray_EvaluateCubicPolynomial(s32, s32, s32, s32, s32, f32);
 extern s32 Bitarray_GetQuantizationBitCount(f32);
 extern s32 AnimPool_ReadSignedBits(void *, s32);
 extern void AnimPool_InitializeBitReader(void *, void *);
@@ -58,15 +57,9 @@ static void animation_scenario(Det *det, int poison, uint32_t index) {
         DET(det, value);
         const f32 unit = Polytrak2_UnpackUnitValue((f32)(value & 0xFFu), 8);
         const f32 ranged = Polytrak2_ScaleToRange(unit, -3.0f, 5.0f);
-        const float keys[4] = {unit, ranged, det_unit(&state), det_unit(&state)};
-        s32 bits[4];
-        memcpy(bits, keys, sizeof bits);
-        const f32 sample = Bitarray_EvaluateCubicPolynomial(bits[0], bits[1], bits[2], bits[3], 0,
-                                                            (f32)i / (f32)count);
         const s32 quantization =
             Bitarray_GetQuantizationBitCount((det_unit(&state) + 1.5f) * 0.01f);
         DET(det, ranged);
-        DET(det, sample);
         DET(det, quantization);
     }
     struct {

@@ -377,7 +377,7 @@ static void RunRetiredPickup(int poison, int hz) {
     for (int recycled = 0; recycled < 2; ++recycled) {
         Prepare(poison, hz);
         g_oldPickup.flags = recycled ? 8 : 0;
-        g_oldPickup.owner = &g_objective;
+        g_oldPickup.room = &g_objective;
         g_players[VICTIM].ammo[2] = AMMO_ROUNDS;
         g_players[VICTIM].projectiles[0] = &g_oldPickup;
         Die(KILL_ENEMY, 0, -1);

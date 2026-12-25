@@ -506,6 +506,76 @@ int main(int argc, char **argv) {
         expect_pixel(pixels, w, 64, 128, 124, 141, 71, 3, "a body keeps its colour under a close flash");
         free(pixels);
     }
+    /* The first person weapon never shows darker than its floor. A black vertex colour on the untextured (white) quad
+     * reads 0.26, which is 66, seen face on, and 0.56, which is 143, seen edge on, where the outline lift is full. The
+     * world quad beside it stays black. */
+    const float unlit_black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    Quad dark_weapon, dark_world;
+    make_quad(&dark_weapon, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, unlit_black);
+    make_quad(&dark_world, 0.1f, -0.5f, 0.9f, 0.5f, 0.0f, unlit_black);
+    lit_draw.vertices = dark_weapon.vertices;
+    plain_draw.vertices = dark_world.vertices;
+    lit_draw.normals = up;
+    lit_draw.weapon_pass = true;
+    static const struct {
+        float camera[3];
+        int level;
+        const char *what;
+    } floor_rows[] = {{{-49.6f, 0.0f, 100.0f}, 66, "a weapon baked black shows its floor"},
+                      {{950.0f, 0.0f, 0.0f}, 143, "a weapon face turned from the eye lifts its outline"}};
+    for (size_t i = 0; i < sizeof floor_rows / sizeof floor_rows[0]; ++i) {
+        R_LightSet dark = {0};
+        memcpy(dark.camera, floor_rows[i].camera, sizeof dark.camera);
+        R_BuildSetLights(&build, &dark);
+        (void)snprintf(path, sizeof(path), "%s-weapon-floor%zu.ppm", argv[1], i);
+        pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
+        if (pixels) {
+            expect_pixel(pixels, w, 64, 128, floor_rows[i].level, floor_rows[i].level, floor_rows[i].level, 3,
+                         floor_rows[i].what);
+            expect_pixel(pixels, w, 190, 128, 0, 0, 0, 2, "the world baked black stays black");
+            free(pixels);
+        }
+    }
+    /* A black texel lifts with the rest, to 0.3 of the floor, which is 20, or painted teeth in a texture would stand out
+     * as holes. */
+    const uint8_t black_texels[16] = {0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255};
+    const R_MaterialSpec black_def = R_MaterialDefault(R_RegisterTexture(2, 2, black_texels));
+    lit_draw.material = R_RegisterMaterial(&black_def);
+    const float white_vertex[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    make_quad(&dark_weapon, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, white_vertex);
+    const R_LightSet facing_weapon = {.camera = {-49.6f, 0.0f, 100.0f}};
+    R_BuildSetLights(&build, &facing_weapon);
+    (void)snprintf(path, sizeof(path), "%s-weapon-black-texel.ppm", argv[1]);
+    pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
+    if (pixels) {
+        expect_pixel(pixels, w, 64, 128, 20, 20, 20, 3, "a black texel of the weapon lifts too");
+        free(pixels);
+    }
+    /* Under the rig the weapon takes half the hue of a red vertex colour and rolls off its brightest channel: the sun and
+     * ambient give 0.71, the softened hue (0.761, 0.420, 0.420) reads (0.540, 0.298, 0.298), the roll off (0.516, 0.285,
+     * 0.285) and the key light 1.014 of that, (0.523, 0.289, 0.289). The floor takes the room's red too, (0.26, 0.175,
+     * 0.175), and eases green and blue up to 0.294: (133, 75, 75). The world takes the whole hue: (181, 58, 58). */
+    const float rust[4] = {0.4f, 0.1f, 0.1f, 1.0f};
+    make_quad(&dark_weapon, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, rust);
+    make_quad(&dark_world, 0.1f, -0.5f, 0.9f, 0.5f, 0.0f, rust);
+    plain_draw.normals = up;
+    plain_draw.lit = true;
+    memcpy(plain_draw.model, lit_draw.model, sizeof plain_draw.model);
+    memcpy(plain_draw.projection, lit_draw.projection, sizeof plain_draw.projection);
+    const R_LightSet weapon_rig = {.lights = &sun, .light_count = 1, .world_light_count = 1, .rig_count = 1,
+                                   .rig_ambient = {0.2f, 0.2f, 0.2f}, .rig_fog_near = 100000.0f,
+                                   .rig_fog_far = 200000.0f, .rig_on = true};
+    R_BuildSetLights(&build, &weapon_rig);
+    rig_marks.on = true;
+    rig_marks.self_lit = false;
+    (void)snprintf(path, sizeof(path), "%s-weapon-rig.ppm", argv[1]);
+    pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
+    rig_marks.on = false;
+    if (pixels) {
+        expect_pixel(pixels, w, 64, 128, 133, 75, 75, 3, "the weapon under the rig keeps half its baked hue");
+        expect_pixel(pixels, w, 190, 128, 181, 58, 58, 3, "the world under the rig keeps its whole baked hue");
+        free(pixels);
+    }
     R_BuildSetLights(&build, NULL);
 
     /* Present modes. A window the device presents to offers some and an offscreen target none. Whatever is offered must

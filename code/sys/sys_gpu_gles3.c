@@ -870,7 +870,10 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
                                   light_set ? light_set->camera[0] : 0.0f,
                                   light_set ? light_set->camera[1] : 0.0f,
                                   light_set ? light_set->camera[2] : 0.0f,
-                                  0.0f,
+                                  state.blend_mode == R_BLEND_ADDITIVE || state.blend_mode == R_BLEND_SCREEN ||
+                                          state.blend_mode == R_BLEND_PREMULTIPLIED
+                                      ? 1.0f
+                                      : 0.0f,
                                   (float)(lights_used & 0xFFFFu),
                                   (float)(lights_used >> 16),
                                   (float)(casters_used & 0xFFFFu),

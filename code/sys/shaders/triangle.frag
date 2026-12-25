@@ -43,7 +43,7 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 fog_color;
     vec4 combiner;
     vec4 light_info;  /* x lit, y the noise seed of this frame, z body pass, w weapon pass */
-    vec4 camera_pos;
+    vec4 camera_pos;  /* xyz the eye, w the draw adds its light onto the frame */
     vec4 counts;      /* the lights that shine on this pass, then the casters, each as low 16 bits then high bits */
     vec4 extra;       /* x fog mix, y two cycle combiner, z and w the tile shift scale of s and t */
     vec4 prim_color;
@@ -339,6 +339,27 @@ vec3 bump_normal(vec3 N, vec3 worldPos, float height) {
     float len2 = dot(bumped, bumped);
     return len2 > 1e-12 ? bumped * inversesqrt(len2) : N;
 }
+/* The first person weapon under the rig takes half the hue of its vertex colour, or a room baked in one strong colour
+ * paints its metal in it, and its brightest faces roll off before they glare. */
+vec3 weapon_hue(vec3 hue) { return mix(hue, vec3(dot(hue, vec3(0.299, 0.587, 0.114))), 0.5); }
+vec3 weapon_knee(vec3 color) {
+    float peak = max(color.r, max(color.g, color.b));
+    return peak > 0.5 ? color * ((0.5 + (peak - 0.5) * 0.4) / peak) : color;
+}
+/* The least the first person weapon shows, also in a room baked near black: its own texture, lifted a little even where
+ * a texel is black, in the tint of the room, and more on the faces that turn away from the eye, so its outline reads. A
+ * colour under twice that floor rides a curve up from it, so no dark detail drops out of its surroundings. */
+vec3 weapon_floor(vec3 color, vec3 tex) {
+    float facing = 1.0;
+    float nlen2 = dot(vertex_normal, vertex_normal);
+    if (nlen2 > 0.01)
+        facing = abs(dot(vertex_normal * inversesqrt(nlen2), normalize(material.camera_pos.xyz - vertex_world)));
+    float rim = (1.0 - facing) * (1.0 - facing) * (1.0 - facing);
+    float peak = max(vertex_color.r, max(vertex_color.g, vertex_color.b));
+    vec3 room = mix(vec3(1.0), (vertex_color.rgb + vec3(0.01)) / (peak + 0.01), 0.45);
+    vec3 least = mix(tex, vec3(1.0), 0.3) * room * (0.26 + 0.30 * rim);
+    return mix(least + color * color / (4.0 * least), color, step(2.0 * least, color));
+}
 /* A textured surface under the rig: the texture and the hue of its vertex colour, without the shade baked into it. */
 vec3 rig_surface(vec4 tex, vec3 shaded) {
     vec3 albedo = shaded;
@@ -349,17 +370,22 @@ vec3 rig_surface(vec4 tex, vec3 shaded) {
     float fill = 0.0;
     /* Read before the bump tilts the normal. */
     bool ground = N.y > 0.7;
+    bool weapon = material.light_info.w > 0.5;
     if (material.combiner.x < 0.5) {
         float peak = max(vertex_color.r, max(vertex_color.g, vertex_color.b));
         /* A near black colour states no hue: its low steps would read as a strong tint, so the hue fades to white. */
         vec3 hue = (vertex_color.rgb + vec3(0.04)) / (peak + 0.04);
+        if (weapon) hue = weapon_hue(hue);
         albedo = mix(tex.rgb * hue, material.tint.rgb, material.tint.a);
         /* Baked near black is a corner or a tunnel no lamp of the rig reaches: it stays in shade. */
         open = mix(0.3, 1.0, smoothstep(0.0, 0.25, peak));
         fill = peak;
-        if (material.rig_range.z > 0.5) N = bump_normal(N, vertex_world, dot(tex.rgb, vec3(0.299, 0.587, 0.114)));
+        /* The weapon fills the view from a hand's length, where a bump from its texture reads as noise. */
+        if (material.rig_range.z > 0.5 && !weapon)
+            N = bump_normal(N, vertex_world, dot(tex.rgb, vec3(0.299, 0.587, 0.114)));
     }
-    return clamp(albedo * rig_light(N, vertex_world, open, fill, ground), 0.0, 1.0);
+    vec3 color = albedo * rig_light(N, vertex_world, open, fill, ground);
+    return clamp(weapon ? weapon_knee(color) : color, 0.0, 1.0);
 }
 #endif
 #if RW_HAS_FULL
@@ -471,6 +497,9 @@ void main() {
         shaded.rgb = rig_surface(tex, shaded.rgb);
     if (material.light_info.x > 0.5)
         shaded.rgb = apply_lights(shaded.rgb, vertex_world, vertex_normal);
+    /* A part that adds its light onto the frame keeps its black clear. */
+    if (material.light_info.w > 0.5 && material.camera_pos.w < 0.5)
+        shaded.rgb = weapon_floor(shaded.rgb, tex.rgb);
 #endif
     if (rig) {
         /* The rig's atmosphere takes the place of the game's fog, by the view distance. */

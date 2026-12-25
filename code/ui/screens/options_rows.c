@@ -31,7 +31,7 @@ static const char *const k_lines_values[] = {"0", "240", "480", "720", "1080", n
 /* The picture of the original console: 240 lines, its edges anti-aliased, the video output's blur on the way to the screen
  * and its three point texture filter. MSAA at four samples stands for the console's coverage anti-aliasing, a level every
  * GPU the port runs on makes. */
-static const OptPresetValue k_n64_preset[] = {
+static const OptPresetValue k_original_preset[] = {
     {"r_renderLines", "240"}, {"r_aaMethod", "msaa"},   {"r_msaa", "4"},
     {"r_renderScaleSmooth", "1"}, {"r_textureFilter", "0"}, {nullptr, nullptr},
 };
@@ -159,7 +159,7 @@ static const OptRow k_video_rows[] = {
     {.kind = OPT_ROW_TOGGLE, .caption = {"THREADED PRESENT (EXPERIMENTAL)"}, .cvar = SYS_CVAR_SMP,
      .labels = k_onoff, .section = 1, .experimental = true},
     /* Tab 2: PICTURE */
-    SEC_PRESET(2, "N64 PRESET", k_n64_preset),
+    SEC_PRESET(2, "ORIGINAL PRESET", k_original_preset),
     SEC_CHOICE_TEXT(2, "RENDER RESOLUTION:", "r_renderLines", k_lines, k_lines_values),
     SEC_CHOICE_TEXT(2, "AA METHOD:", "r_aaMethod", k_aa_method, k_aa_method_values),
     SEC_CHOICE_TEXT(2, "AA LEVEL:", "r_msaa", k_aa_level, k_aa_level_values),

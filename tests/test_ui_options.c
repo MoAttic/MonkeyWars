@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The options row tables over the real cvar table: every page registers and builds, tabbed pages switch sections cleanly,
- * frame interpolation is absent from Video Options, the N64 preset and the picture settings, percentages show %, and r_smp
+ * frame interpolation is absent from Video Options, the original preset and the picture settings, percentages show %, and r_smp
  * stays an Experimental toggle that defaults to 0 under Enhanced Options. Every check runs with r_smp 0 and again with 1. */
 #include "motech/audio.h"
 #include "motech/cvar.h"
@@ -259,7 +259,7 @@ static void picture_read(const MoTechCvarRegistry *cvars, char out[PICTURE_CVARS
 }
 
 /**
- * The N64 preset and the four picture rows of the Picture tab.
+ * The original preset and the four picture rows of the Picture tab.
  * @param cvars Registry.
  */
 static void check_picture(MoTechCvarRegistry *cvars) {
@@ -278,7 +278,7 @@ static void check_picture(MoTechCvarRegistry *cvars) {
     };
     static const char *const want[PICTURE_CVARS] = {"240", "msaa", "4", "1", "0"};
     int preset_id = 0, scale_id = 0, id = 0, focus = 0;
-    const OptRow *preset = row_named(20002, "N64 PRESET", &preset_id);
+    const OptRow *preset = row_named(20002, "ORIGINAL PRESET", &preset_id);
     Test_Check(preset && preset->section == 2 && preset->preset && !preset->cvar, "the preset is a button with no cvar");
     Test_Check(Options_TabSet(Options_PageFind(20002), 2) == MOTECH_OK, "the Picture tab shows");
     Test_Check(node_of(20002, preset_id, &focus)->kind == MWUI_BUTTON, "the preset draws as a button");

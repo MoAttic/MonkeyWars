@@ -119,7 +119,8 @@ lit() { # the mean brightness of the screen is above black
     [ "${luma:-0}" -ge 12 ]
 }
 captured() { grep -q -E '^capture: (complete|INCOMPLETE)' "$log"; }
-recording() { [ -s "$work/clip.mkv" ]; }
+# The recorder names its output once the encoder is open. The file itself can stay empty for long on a black screen.
+recording() { grep -q '^Output #0' "$work/recorder.log"; }
 key() { wtype -s 150 -k "$1"; }
 console() { # LINE...: opens the console, types each line and closes it
     key grave; sleep 0.5
@@ -130,8 +131,9 @@ console() { # LINE...: opens the console, types each line and closes it
     key grave
 }
 rec_start() {
-    wf-recorder "-a$sink.monitor" -D -r 60 -c h264_nvenc -p preset=p4 -p rc=constqp -p qp=16 -x yuv420p \
-        -f "$work/clip.mkv" > "$work/recorder.log" 2>&1 &
+    # TV range from the first file on: the encode on the card keeps the range it is given.
+    wf-recorder "-a$sink.monitor" -D -r 60 -c h264_nvenc -p preset=p4 -p rc=constqp -p qp=16 -p color_range=tv \
+        -x yuv420p -F scale=out_range=tv,format=yuv420p -f "$work/clip.mkv" > "$work/recorder.log" 2>&1 &
     recorder=$!
     wait_for 10 recording || fail "the recorder did not start"
 }
@@ -303,7 +305,8 @@ record_one() {
     done
     ffmpeg -nostdin -v error -y -threads 1 -hwaccel cuda -hwaccel_output_format cuda -i "$work/clip.mkv" \
         -vf "scale_cuda=$CLIP" -r 60 -c:v h264_nvenc -preset p6 -tune hq -rc vbr -cq 31 -b:v 0 -spatial-aq 1 \
-        -color_range tv -c:a aac -b:a 128k -ar 48000 -ac 2 -movflags +faststart "$work/clip.mp4" ||
+        -bsf:v h264_metadata=video_full_range_flag=0 \
+        -c:a aac -b:a 128k -ar 48000 -ac 2 -movflags +faststart "$work/clip.mp4" ||
         fail "cannot encode the clip"
     mv "$work/clip.mp4" "$MW_OUT/clips/$name.mp4"
     trap - EXIT INT TERM

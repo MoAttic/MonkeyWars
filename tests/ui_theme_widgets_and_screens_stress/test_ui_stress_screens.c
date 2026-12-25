@@ -23,8 +23,8 @@ static const int k_owners[] = {
     0,     2,     3,     9,     24,    27,    33, /* title */
     1,     11,    14,    23,    25,    31,    32, /* pause */
     4,     6,     13,    28,    20001, 20002, 20005,
-    20007, 20028, 20029, 20030, 20032, 20033, 20034, /* options */
-    5,     20003, 20013, 20022, 20023, 20031,        /* players */
+    20028, 20029, 20030, 20032, 20033, 20034, /* options */
+    5,     20003, 20013, 20022, 20023,               /* players */
     7,     8,     12,                                /* select */
     20,    21,    26,    20018, 20027,               /* match */
     10,    15,    20020, 20021,                      /* trials */
@@ -56,6 +56,8 @@ void G_ResultsSnapshot(ResultsView *view) {
 
 void G_SelectSnapshot(int owner, UI_SelectState *state) {
     (void)owner;
+    state->bots = 1;
+    state->bot = 0;
     state->open[0] = true;
     state->seat[0] = (UI_SelectSeat){.seated = true, .choosing = true, .costumes = 1};
     state->loadout[0] = (UI_SelectLoadout){.seated = true, .choosing = true};
@@ -337,7 +339,7 @@ static void every_screen(void) {
 
 /* Screens opened, cut and closed over each other faster than any transition ends. */
 static void churn(void) {
-    static const int menu[] = {3, 4, 6, 13, 20001, 20002, 20005, 20007, 20028, 20033};
+    static const int menu[] = {3, 4, 6, 13, 20001, 20002, 20005, 20028, 20029, 20033};
     enum { MENU = sizeof menu / sizeof menu[0] };
     int refused = 0;
     for (int i = 0; i < MENU; ++i) {

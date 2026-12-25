@@ -88,13 +88,14 @@ static void queue_quit(void) {
 /* A video driver that does not exist, then one with no window or no renderer to give. */
 static void no_window(void) {
     stub_reset();
-    Test_Check(!setenv("SDL_VIDEODRIVER", "no-such-driver", 1), "environment");
+    /* SDL reads its environment once, so the driver is named by a hint that stands over it. */
+    Test_Check(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "no-such-driver", SDL_HINT_OVERRIDE), "a driver by hint");
     Test_Check(Sys_PrepackShow(&screen) == SYS_PREPACK_NONE, "no display");
     Test_Check(!Sys_PrepackNotice("title", "text", true), "a notice with no display says so");
     Test_Check(stub.windows == 0, "no window is asked of a display that did not open");
     Test_Check(Sys_PrepackShow(nullptr) == SYS_PREPACK_NONE, "no screen");
 
-    Test_Check(!setenv("SDL_VIDEODRIVER", "dummy", 1), "environment");
+    Test_Check(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "dummy", SDL_HINT_OVERRIDE), "a driver by hint");
     stub.window_ok = false;
     Test_Check(Sys_PrepackShow(&screen) == SYS_PREPACK_NONE && !SDL_WasInit(SDL_INIT_VIDEO),
                "no window");
@@ -111,7 +112,7 @@ static void no_window(void) {
                    "a window of its own with no drawable size waits for the quit");
     }
     SDL_QuitSubSystem(SDL_INIT_EVENTS);
-    Test_Check(!unsetenv("SDL_VIDEODRIVER"), "environment");
+    Test_Check(SDL_ResetHint(SDL_HINT_VIDEO_DRIVER), "the driver of the machine again");
 }
 
 static uint64_t game_window(void) {

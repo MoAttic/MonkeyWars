@@ -309,8 +309,6 @@ static void build_wav(void) {
 static void check_capacity(void) {
     CHECK(setenv("SDL_AUDIO_DRIVER", "dummy", 1) == 0 &&
           setenv("SDL_AUDIODRIVER", "dummy", 1) == 0);
-    /* Closing waits out one device buffer, so a short one keeps the run fast. */
-    CHECK(setenv("SDL_AUDIO_DEVICE_SAMPLE_FRAMES", "64", 1) == 0);
     build_wav();
     g_cvars = motech_cvar_registry_create();
     CHECK(g_cvars != nullptr);

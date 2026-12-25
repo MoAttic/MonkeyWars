@@ -187,7 +187,7 @@ static void test_expander(void) {
 
     g_motionTrackRotationFrameCount = 0;
     g_motionTrackSourceFrameCount = 0;
-    Test_Check(Polytrak2_ExpandAnimationTracks(source, buffer, 1, 0, 3, 1) == 1, "no frames");
+    Test_Check(Polytrak2_ExpandAnimationTracks(source, buffer, 1, 1, 3, 1) == 1, "no frames");
 }
 
 /* A resource of one joint: a key table, a constant pose, and tracks of eight keys. */

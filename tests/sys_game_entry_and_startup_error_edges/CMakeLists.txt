@@ -34,7 +34,7 @@ foreach(group cli rom packs engine task steps inbox determinism)
 endforeach()
 
 sys_edge_test(test_frame_edges WRAP Sys_Init Sys_Shutdown Sys_GetDisplayInfo Sys_VideoSize Sys_ApplyDisplay
-    Sys_SetPresentMode Sys_PollInput Sys_SleepUntil SDL_AddEventWatch)
+    Sys_VideoPaused Sys_SetPresentMode Sys_PollInput Sys_SleepUntil SDL_AddEventWatch)
 add_test(NAME sys_edges_frame COMMAND test_frame_edges)
 
 sys_edge_test(test_prepack_edges WRAP Sys_Window Sys_VideoSize Sys_GetDisplayInfo Sys_VideoPresentRgba

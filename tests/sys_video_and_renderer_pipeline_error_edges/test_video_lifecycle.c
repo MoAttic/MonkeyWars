@@ -138,13 +138,17 @@ static void size_and_scale_limits(void) {
     CHECK(!Sys_SetRenderSize(UINT32_MAX, UINT32_MAX));
     CHECK(Sys_SetRenderSize(20000, 10984));
     char error[128];
+    CHECK(Sys_VideoTargetNow(error, sizeof error)); /* past the limit it takes a smaller target of its own shape */
+    CHECK(Sys_SetRenderSize(1200, 700));
+    harness_fail.target = true;
     CHECK(!Sys_VideoTargetNow(error, sizeof error));
-    CHECK(strstr(error, "cannot make a 20000x10984 render target"));
+    CHECK(strstr(error, "cannot make a 1200x700 render target"));
     /* A refused size is remembered: later frames neither ask the device again nor draw. */
     const unsigned targets = harness_seen.targets, draws = harness_seen.draws;
     for (int i = 0; i < 5; ++i)
         CHECK(!draw_scene(0));
     CHECK(harness_seen.targets == targets && harness_seen.draws == draws);
+    harness_fail.target = false;
     CHECK(Sys_SetRenderSize(0, 0) && Sys_SetRenderScale(1.0f));
     CHECK(draw_scene(0));
 

@@ -169,17 +169,20 @@ static void healing(void) {
                "a pickup does not revive the dead");
 
     /* A healing shot on a player who takes them adds raw units and stops at the maximum. */
-    static Shared_Particle s_dart;
+    static union {
+        Shared_Particle particle;
+        LevelActor actor;
+    } s_dart;
     memset(&s_dart, 0, sizeof s_dart);
-    LevelActor *dart = (LevelActor *)&s_dart;
+    LevelActor *dart = &s_dart.actor;
     dart->kind = 2;
     dart->modelIndex = 1026;
     Harness_Reset(0);
     g_players[VICTIM].fxFlags = 0x1000;
     g_players[VICTIM].health = FULL_HEALTH - POINT;
-    Harness_Packet(VICTIM, &s_dart, 100, 0);
+    Harness_Packet(VICTIM, &s_dart.particle, 100, 0);
     Test_Check(g_players[VICTIM].health == FULL_HEALTH - POINT + 100, "a healing shot heals");
-    Harness_Packet(VICTIM, &s_dart, LETHAL_HIT, 0);
+    Harness_Packet(VICTIM, &s_dart.particle, LETHAL_HIT, 0);
     Test_Check(g_players[VICTIM].health == FULL_HEALTH && g_log.deaths == 0,
                "a healing shot stops at the maximum");
 }

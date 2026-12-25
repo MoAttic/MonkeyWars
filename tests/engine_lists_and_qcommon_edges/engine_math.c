@@ -15,6 +15,10 @@ void Graphu64_NormalizeVec3(f32 *vectorComponents);
 
 float g_vectorVerticalAngleLowerConstants[2] = {1.0f, 0.0f};
 
+f32 Graphu64_ArcCos(f32 value) {
+    return acosf(value);
+}
+
 static bool near(f32 a, f32 b) {
     return fabsf(a - b) < 1e-5f;
 }

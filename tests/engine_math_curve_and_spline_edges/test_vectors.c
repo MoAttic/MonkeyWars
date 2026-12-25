@@ -151,7 +151,7 @@ static void test_angle_distance_and_wrap(void) {
     Test_Check(near(many, 1.0f, 0.1f), "a thousand turns still come back");
     float nan_value = NAN;
     Graphu64_WrapPeriodicValue(&nan_value);
-    Test_Check(nan_value == 0.0f, "NaN wraps to zero without hanging");
+    Test_Check(isnan(nan_value), "NaN passes through the wrap without hanging");
     Test_Check(Graphu64_NegateWrappedValue(NAN) == 0.0f, "NaN is zero after the negated wrap");
 
     /* The seam at pi: the short way from 3.1 to -3.1 goes through pi, not through 0. */

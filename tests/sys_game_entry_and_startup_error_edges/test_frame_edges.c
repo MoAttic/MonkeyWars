@@ -41,6 +41,10 @@ EDGE_STUB(bool, Sys_GetDisplayInfo, Sys_DisplayInfo *info) {
     return true;
 }
 
+EDGE_STUB(bool, Sys_VideoPaused, void) {
+    return window.paused;
+}
+
 EDGE_STUB(bool, Sys_VideoSize, uint32_t *width, uint32_t *height) {
     *width = window.width;
     *height = window.height;

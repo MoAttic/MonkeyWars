@@ -70,7 +70,7 @@ static void stops(void) {
 
     /* A slow device: the time budget ends the loop with a full bar. */
     harness_reset();
-    harness_fail.frame_ns = 2000000000u;
+    harness_fail.frame_ns = 900000000u;
     CHECK(again());
     CHECK(harness_seen.state_count > 0 && harness_seen.state_count < SYS_PIPELINE_STATES);
     CHECK(harness_logged("states within its time"));

@@ -141,13 +141,20 @@ static void draw(const UI_Assets *assets, float width, float height, const char 
 }
 
 /** Opens a screen alone, runs its opening to the end and draws it once. */
+static int quiet(uint32_t cue)
+{
+    (void)cue;
+    return MOTECH_OK;
+}
+
 static void open_screen(const UI_Assets *assets, int owner)
 {
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the screen opens");
-    for (int i = 0; i < 2 * MWUI_OPEN_TICKS; i++)
-        UI_SceneTick(nullptr);
+    /* The doors slide open first, and the page draws its words once they stand still. */
+    for (int i = 0; i < 40; i++)
+        Test_Check(UI_ScreenTick(quiet) == MOTECH_OK, "the screen settles");
     draw(assets, 640.0f, 480.0f, "the screen draws");
 }
 

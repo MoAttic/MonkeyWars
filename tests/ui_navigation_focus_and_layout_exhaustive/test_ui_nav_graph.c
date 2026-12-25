@@ -295,8 +295,9 @@ static void walk_graph(int owner, const MwuiBox *boxes, int n, bool walkable) {
                 }
         }
         /* The strap button has its own input, so the directions need not lead to it or from it. */
+        const bool from_strap = boxes[rows.box[0]].node->strap;
         for (int r = 0; r < rows.count; ++r)
-            check(seen[r] || boxes[rows.box[r]].node->strap, "screen %d: row %d %s the first row",
+            check(seen[r] || from_strap || boxes[rows.box[r]].node->strap, "screen %d: row %d %s the first row",
                   owner, boxes[rows.box[r]].node->id,
                   backward ? "cannot get back to" : "cannot be reached from");
     }

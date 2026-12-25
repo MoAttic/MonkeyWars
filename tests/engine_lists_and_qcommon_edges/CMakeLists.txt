@@ -16,6 +16,9 @@ set_source_files_properties(${engine_units} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 set_source_files_properties("${engine}/LISTS/LISTS.c" PROPERTIES COMPILE_DEFINITIONS Graphu64_NextRandom=Test_NextRandom)
+# The arc cosine of the engine reads the tables of the game data. The test brings its own, so that one goes by another name.
+set_source_files_properties("${engine}/GRAPHU64/GRAPHU64_BUILDLOOKATMATRIX.c" PROPERTIES
+    COMPILE_DEFINITIONS Graphu64_ArcCos=Engine_ArcCos)
 
 add_executable(test_qcommon_parse_and_view test_qcommon_parse_and_view.c qcommon_json.c qcommon_match.c qcommon_view.c
     "${common}/com_json.c" "${common}/com_matchcmd.c" "${common}/com_matchspec.c" "${common}/com_sha256.c"

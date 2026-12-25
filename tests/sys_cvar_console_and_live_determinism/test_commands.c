@@ -123,7 +123,10 @@ static void tokens(MoTechConsole *console) {
         many[at] = ' ';
         many[at + 1] = 'x';
     }
-    Test_Check(run(console, many) == MOTECH_OK && game.argc == 32, "words past 32 are dropped");
+    game.argc = -1;
+    Test_Check(run(console, many) == MOTECH_ERR_INVALID && game.argc == -1 &&
+                   strstr(game.last, "at most 32 words") != NULL,
+               "a command with more than 32 words is refused by name and does not run");
 
     static char huge[20000];
     memset(huge, 'q', sizeof huge - 1u);

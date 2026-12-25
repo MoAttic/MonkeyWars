@@ -168,9 +168,9 @@ static void check_hand_edits(void) {
         used += (size_t)snprintf(words + used, sizeof words - used, "w%d ", i);
     static char line[1100];
     (void)snprintf(line, sizeof line, "seta r_vrr 1 %s\nseta r_vrr 1\n", words);
-    Test_Check(motech_config_load_text(store.config, line) == MOTECH_OK &&
+    Test_Check(motech_config_load_text(store.config, line) == MOTECH_ERR_INVALID &&
                    !strcmp(value_of(&store, "r_vrr"), "1"),
-               "a line with too many words does not spill into the next");
+               "a line with too many words is refused and the next line runs");
     close_store(&store);
 }
 

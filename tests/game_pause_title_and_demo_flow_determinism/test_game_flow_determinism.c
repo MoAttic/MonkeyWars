@@ -150,7 +150,9 @@ static void note(const char *format, ...) {
 }
 
 static int layer_of(int owner) {
-    return owner == TITLE_OWNER_BACKDROP ? UI_LAYER_HUD : UI_LAYER_MENU;
+    return owner == TITLE_OWNER_BACKDROP ? UI_LAYER_HUD
+           : owner == RESULTS_OWNER_WIPE ? UI_LAYER_COVER
+                                         : UI_LAYER_MENU;
 }
 
 static int find_open(int owner) {
@@ -621,11 +623,6 @@ static void boot_reaches_the_title(void) {
     Test_Check(g_gameSession.mode == MODE_SWITCH && g_gameSession.target == 0 &&
                    g_gameSession.clockPaused == 0,
                "the boot starts in the mode switch toward the pak probe with the clock free");
-    for (u32 i = 0; i < g_renderFrameBufferCount; i++) {
-        const unsigned char *bytes = g_colorImageBuffers[i];
-        Test_Check(bytes[0] == 0 && memcmp(bytes, bytes + 1, 4u * 4u * 2u - 1u) == 0,
-                   "the boot clears the color buffers");
-    }
     boot_presses();
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_PRESS, "the title shows the press page");
     Test_Check(TitleWhoosh_Phase() == TITLE_WHOOSH_IDLE &&

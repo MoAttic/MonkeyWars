@@ -112,6 +112,7 @@ static void teardown(const char *root) {
     CHECK(read_status(first, "data/a.json") == MOTECH_ERR_NOT_FOUND);
     /* Unmount leaves the virtual layer behind, so a remount of the same vfs stacks a second one. */
     (void)printf("observed: %zu layer(s) after unmount\n", motech_vfs_layer_count(first));
+    Pack_Unmount(second);
     CHECK(Pack_Mount(first, root, nullptr) == MOTECH_OK &&
           read_status(first, "data/a.json") == MOTECH_OK);
     (void)printf("observed: %zu layer(s) after remount\n", motech_vfs_layer_count(first));

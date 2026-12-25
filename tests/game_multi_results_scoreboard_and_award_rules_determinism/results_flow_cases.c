@@ -107,6 +107,10 @@ void Case_TrialPresentation(void) {
         Fixture_Human(1, "BEN", 1);
         g_localPlayerProfiles[0].player = 0;
         Achieve_OpenResultsFrontend();
+        Test_Check(g_log.top == RESULTS_OWNER_WIPE, "the finished match is swept first");
+        for (int tick = 0; tick <= RESULTS_SWEEP_FRAMES; tick++) {
+            G_ResultsFrameTick();
+        }
         Test_Check(g_log.top == RESULTS_OWNER_PREVIEW && g_log.saves == won,
                    "only a won trial writes the card");
         Test_Check(preview_parts() == 2 + won, "the save line shows after a save alone");

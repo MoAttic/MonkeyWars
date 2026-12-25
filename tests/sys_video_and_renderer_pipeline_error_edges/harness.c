@@ -110,9 +110,8 @@ FILE *wrap_fopen(const char *path, const char *mode) {
         (void)snprintf(text, sizeof text, "MemTotal: 33554432 kB\nMemAvailable: %llu kB\n",
                        (unsigned long long)(harness_fail.available_kib ? harness_fail.available_kib
                                                                        : 16777216u));
-    else if (!strcmp(path, "/proc/self/statm"))
-        (void)snprintf(text, sizeof text, "%llu %llu\n", (unsigned long long)rss_pages,
-                       (unsigned long long)rss_pages);
+    else if (!strcmp(path, "/proc/self/status"))
+        (void)snprintf(text, sizeof text, "Name:\ttest\nVmRSS:\t%llu kB\n", (unsigned long long)rss_pages * 4u);
     else if (!strcmp(path, "/proc/self/cgroup"))
         (void)snprintf(text, sizeof text, "0::/\n");
     else if (!strncmp(path, "/sys/fs/cgroup", 14))

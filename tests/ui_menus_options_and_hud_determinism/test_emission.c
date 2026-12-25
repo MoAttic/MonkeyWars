@@ -125,6 +125,7 @@ static UI_Assets *setup(void) {
     (void)snprintf(g_cap_line, sizeof g_cap_line,
                    "PRESS " MWUI_CAP_MARK "%s" MWUI_CAP_MARK " TO GO", key);
     fixture_add_images(assets, &k_hud);
+    fixture_add_images(assets, &k_menu);
     fixture_add_images(assets, &k_next);
     return assets;
 }

@@ -276,13 +276,13 @@ static void trials(void) {
                 (void)pieces_of((TrialStage)stage, focuses[f], &rows);
                 g_catalog.fighters = 1 + (int)(f % TRIALS_FIGHTERS);
                 g_catalog.loadout[0].badges = f % 2 ? INT_MAX : -1;
-                if (owners[o] == TRIALS_OWNER_CATALOG && (focuses[f] < 0 || focuses[f] >= TRIALS_LEVEL_COUNT)) {
+                if (focuses[f] < 0 || focuses[f] >= TRIALS_LEVEL_COUNT) {
                     refused(owners[o]);
                     continue;
                 }
                 const int layer = open_alone(owners[o]);
                 press(MWUI_IN_DOWN);
-                Test_Check(on_a_row(layer), "a cursor off the tree comes back onto a row");
+                Test_Check(on_a_row(layer), "the cursor stays on a row");
                 Test_Check(UI_ScreenRefresh(owners[o]) == MOTECH_OK, "the tree rebuilds");
             }
     g_catalog_status = MOTECH_ERR_NOT_FOUND;

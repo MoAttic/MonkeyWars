@@ -50,10 +50,10 @@ static void check_scenes(void) {
 
 /** Seats are visited in rising order and wrap. */
 static void check_seats(void) {
-    const uint32_t seats = (1U << 4) | (1U << 5) | (1U << 6) | (1U << 7);
+    const uint32_t seats = (1U << 4U) | (1U << 5U) | (1U << 6U) | (1U << 7U);
     check(Com_ShowcaseNextSeat(seats, 4) == 5 && Com_ShowcaseNextSeat(seats, 7) == 4, "four bots take turns");
-    check(Com_ShowcaseNextSeat(1U << 3, 3) == 3, "a lone seat keeps the view");
-    check(Com_ShowcaseNextSeat(1U << 31, 0) == 31, "the highest seat is found");
+    check(Com_ShowcaseNextSeat(1U << 3U, 3) == 3, "a lone seat keeps the view");
+    check(Com_ShowcaseNextSeat(1U << 31U, 0) == 31, "the highest seat is found");
     check(Com_ShowcaseNextSeat(0, 2) == -1, "no seat answers none");
 }
 

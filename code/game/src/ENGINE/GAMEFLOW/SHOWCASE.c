@@ -66,7 +66,7 @@ static void pass_view(void) {
          player = (SharedPlayer *)player->next) {
         if (!player->computerControlled)
             continue;
-        seats |= 1U << slot_of(player);
+        seats |= 1U << (unsigned)slot_of(player);
         if (player->view && !holder)
             holder = player;
     }

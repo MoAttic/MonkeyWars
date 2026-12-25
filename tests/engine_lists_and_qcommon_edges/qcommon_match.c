@@ -26,7 +26,7 @@ static void test_parse_refusals(void) {
         "map=1 map=1",
         "mode=0",
         "players=5",
-        "bots=4",
+        "bots=6",
         "players=0 bots=1",
         "skill=+1",
         "skill=99999999999999999999",
@@ -35,7 +35,7 @@ static void test_parse_refusals(void) {
         "tags=-1",
         "views=5",
         "players=0 bots=2 views=3",
-        "chars=0,1,2,3,4",
+        "chars=0,1,2,3,4,5,6",
         "chars=0,",
         "chars=,",
         "chars=19",
@@ -78,10 +78,10 @@ static void test_format(void) {
     Test_Check(Com_MatchSpecFormat(&spec, line, 0) == 0 &&
                    Com_MatchSpecFormat(NULL, line, sizeof line) == 0,
                "match: nothing to format");
-    const int seats[COM_MATCH_SEATS] = {-1, -1, -1, -1};
-    char list[8];
-    Test_Check(Com_MatchSeatsFormat(seats, list, 7) == 0 &&
-                   Com_MatchSeatsFormat(seats, list, 8) == 7,
+    const int seats[COM_MATCH_SEATS] = {-1, -1, -1, -1, -1, -1};
+    char list[12];
+    Test_Check(Com_MatchSeatsFormat(seats, list, 11) == 0 &&
+                   Com_MatchSeatsFormat(seats, list, 12) == 11,
                "match: seat list capacity");
 }
 
@@ -131,7 +131,7 @@ static void test_console(void) {
     static const char *const hostile[] = {
         "map 36",           "map \"\"",
         "map 1 2",          "mode x",
-        "players -1",       "bots 5",
+        "players -1",       "bots 7",
         "weapons ,,,,,",    "skill 1e3",
         "timelimit -0x1",   "fraglimit 99999999999999999999",
         "demo 1",           "demo 4 5",

@@ -250,7 +250,7 @@ static void match_fields(const Com_MatchConsole *match) {
         {"timelimit", COM_MATCH_MINUTES_MAX, "minutes take 0 to 120"},
         {"fraglimit", COM_MATCH_LIMIT_MAX, "limits take 0 to 999"},
         {"taglimit", COM_MATCH_LIMIT_MAX, "limits take 0 to 999"},
-        {"views", COM_MATCH_SEATS, "viewports take 0 to 4"},
+        {"views", COM_MATCH_VIEWS, "viewports take 0 to 4"},
     };
     for (size_t i = 0; i < sizeof numbers / sizeof *numbers; ++i) {
         (void)snprintf(command, sizeof command, "%s %d", numbers[i].name, numbers[i].top);
@@ -272,37 +272,37 @@ static void match_fields(const Com_MatchConsole *match) {
 
 static void match_seats(const Com_MatchConsole *match) {
     Test_Check(says("players", "\"players\" is \"1\" (bots \"3\")"), "default seats");
-    Test_Check(says("bots 1", "1 players seat 3 bots, not 1") && match->spec.bots == 3,
-               "the seats must add up");
+    Test_Check(says("bots 6", "1 players seat 0 to 5 bots, not 6") && match->spec.bots == 3,
+               "the seats must hold everyone");
     (void)motech_console_exec(console, "players 0");
     Test_Check(match->spec.players == 0 && match->spec.bots == 3,
                "a demo keeps a demo count of bots");
-    Test_Check(says("bots 1", "a demo seats 2 to 4 bots, not 1"), "too few demo bots");
+    Test_Check(says("bots 1", "a demo seats 2 to 6 bots, not 1"), "too few demo bots");
     (void)motech_console_exec(console, "views 0");
     (void)motech_console_exec(console, "bots 2");
     Test_Check(match->spec.bots == 2, "two demo bots");
     Test_Check(says("views 3", "3 cameras need 3 bots"), "a camera per bot at most");
-    for (int players = 1; players <= COM_MATCH_SEATS; ++players) {
+    for (int players = 1; players <= COM_MATCH_HUMANS; ++players) {
         char command[32];
         (void)snprintf(command, sizeof command, "players %d", players);
         (void)motech_console_exec(console, command);
-        Test_Check(match->spec.players == players && match->spec.bots == COM_MATCH_SEATS - players,
+        Test_Check(match->spec.players == players && match->spec.bots == COM_MATCH_FILL - players,
                    "bots fill");
     }
     (void)motech_console_exec(console, "players 0");
-    Test_Check(match->spec.bots == COM_MATCH_SEATS, "no bots becomes a full demo");
-    Test_Check(says("players 5", "players take 0 to 4") && says("bots 5", "bots take 0 to 4") &&
+    Test_Check(match->spec.bots == COM_MATCH_FILL, "no bots becomes a full demo");
+    Test_Check(says("players 5", "players take 0 to 4") && says("bots 7", "bots take 0 to 6") &&
                    says("bots", "\"bots\" is \"4\"") && says("views", "\"views\" is \"0\""),
                "ranges and queries");
 
     (void)motech_console_exec(console, "weapons warhammer,-,random,boomerang");
-    Test_Check(says("weapons", "\"weapons\" is \"0,-,-,1\""), "names, gaps and an alias");
+    Test_Check(says("weapons", "\"weapons\" is \"0,-,-,1,-,-\""), "names, gaps and an alias");
     (void)motech_console_exec(console, "characters 18,0");
-    Test_Check(says("characters", "\"characters\" is \"18,0,-,-\""),
+    Test_Check(says("characters", "\"characters\" is \"18,0,-,-,-,-\""),
                "a short list keeps the other seats");
     Test_Check(says("characters 19", "no such character list") &&
                    says("weapons 22", "no such weapon list") &&
-                   says("characters 1,2,3,4,5", "no such character list") &&
+                   says("characters 1,2,3,4,5,6,7", "no such character list") &&
                    match->spec.characters[0] == 18,
                "a refused list changes nothing");
     (void)motech_console_exec(console, "mode bloodlust");
@@ -328,7 +328,7 @@ static void match_start_and_end(Com_MatchConsole *match) {
                    started_spec.map == 35 && started_spec.players == 0 &&
                    !memcmp(&before, &match->spec, sizeof before),
                "a demo starts and leaves the pending spec");
-    Test_Check(says("demo 1", "players take 2 to 4") && says("demo 2 3", "cameras take 1 to 2") &&
+    Test_Check(says("demo 1", "players take 2 to 6") && says("demo 2 3", "cameras take 1 to 2") &&
                    says("demo 2 0", "cameras take 1 to 2") &&
                    says("demo 2 1 nowhere", "no such arena") &&
                    says("demo 2 1 0 no", "no such mode") && says("demo 2 1 0 1 x", "usage: demo") &&

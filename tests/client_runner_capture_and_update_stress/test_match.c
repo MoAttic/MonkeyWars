@@ -63,8 +63,8 @@ static void spec_text(void) {
                                       "bots=2147483647",
                                       "players=-2147483648",
                                       "chars=,",
-                                      "chars=1,2,3,4,5",
-                                      "weapons=random,random,random,random,random",
+                                      "chars=1,2,3,4,5,6,7",
+                                      "weapons=random,random,random,random,random,random,random",
                                       "mapx=1",
                                       "ma=1",
                                       "\tmap=1",
@@ -114,8 +114,8 @@ static void spec_buffers(void) {
                                  .frag_limit = n,
                                  .tag_limit = n,
                                  .viewports = n,
-                                 .characters = {n, n, n, n},
-                                 .weapons = {n, n, n, n}};
+                                 .characters = {n, n, n, n, n, n},
+                                 .weapons = {n, n, n, n, n, n}};
         char err[8];
         Test_Check(!Com_MatchSpecValidate(&hostile, err, sizeof err), "extreme fields are refused");
         Test_Check(!Runner_RequestMatch(&hostile, err, sizeof err) && !Runner_MatchPending(),

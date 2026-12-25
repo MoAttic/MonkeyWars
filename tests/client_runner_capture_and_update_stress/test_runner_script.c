@@ -255,7 +255,7 @@ static void catalog_lookups(void) {
 static void seeds(void) {
     static const char *const bad[] = {
         "",   "-",          "nan",         "inf", "1e3",  "+2",        " 2",
-        "2 ", "2147483648", "-2147483649", "5,5", "1,,2", "1,2,3,4,5", "99999999999999999999"};
+        "2 ", "2147483648", "-2147483649", "5,5", "1,,2", "1,2,3,4,5,6,7", "99999999999999999999"};
     for (int kind = 0; kind < RUNNER_SEED_KINDS; ++kind)
         for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
             RunnerMatch match;

@@ -40,13 +40,13 @@ One seed gives the same bytes on every platform.
 ## Recording the scenes
 
 `tools/capture/capture.sh` records one clip and its stills for each scene and only records again what changed. Its head
-lists the settings.
+lists the settings. Recording, encoding and the clip check run on an NVIDIA graphics card.
 
 ```sh
 export MW_EXE=/usr/games/monkeywars MW_USER=/path/to/installed-user MW_OUT=/path/to/captures MW_JOBS=2
 sh tools/capture/capture.sh record                 # every scene that changed
 sh tools/capture/capture.sh record 'weapon_m1_*'   # the 22 weapons at g_weaponModels 1
-sh tools/capture/capture.sh verify                 # H.264, AAC, faststart and still sizes, with a manifest
+sh tools/capture/capture.sh verify                 # H.264, AAC, faststart, black, sound and still sizes, with a manifest
 ```
 
 `g_weaponModels` picks the weapon detail, so a scene pairs with the reference scene of the same value:

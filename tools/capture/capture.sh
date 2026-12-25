@@ -19,7 +19,8 @@
 #
 # record prints one line a scene as it ends, DONE, SAME or FAIL with the name, so a publisher can follow the run.
 # A scene is recorded again when the game binary, its row below, the seed, the card or this script changed.
-# Needs labwc, wlr-randr, wtype, grim, wf-recorder, pactl and ffmpeg.
+# Needs labwc, wlr-randr, wtype, grim, wf-recorder, pactl and ffmpeg. Recording, encoding and the clip check run on an
+# NVIDIA graphics card (h264_nvenc and cuda): a machine without one cannot record or verify.
 set -eu
 
 SELF=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)/$(basename -- "$0")
@@ -129,9 +130,8 @@ console() { # LINE...: opens the console, types each line and closes it
     key grave
 }
 rec_start() {
-    # zerolatency: the file grows from the first frame, also while the screen is still black.
-    wf-recorder "-a$sink.monitor" -D -r 60 -c libx264 -p preset=veryfast -p crf=14 -p tune=zerolatency -f "$work/clip.mkv" \
-        > "$work/recorder.log" 2>&1 &
+    wf-recorder "-a$sink.monitor" -D -r 60 -c h264_nvenc -p preset=p4 -p rc=constqp -p qp=16 -x yuv420p \
+        -f "$work/clip.mkv" > "$work/recorder.log" 2>&1 &
     recorder=$!
     wait_for 10 recording || fail "the recorder did not start"
 }
@@ -301,9 +301,10 @@ record_one() {
         base=${still##*/}
         ffmpeg -v error -y -i "$still" "$MW_OUT/stills/${name}_${base%.ppm}.png" || fail "cannot convert $base"
     done
-    ffmpeg -v error -y -i "$work/clip.mkv" -c:v libx264 -preset fast -crf 24 -r 60 \
-        -vf "scale=$CLIP:out_range=tv,format=yuv420p" -color_range tv \
-        -c:a aac -b:a 128k -ar 48000 -ac 2 -movflags +faststart "$work/clip.mp4" || fail "cannot encode the clip"
+    ffmpeg -nostdin -v error -y -threads 1 -hwaccel cuda -hwaccel_output_format cuda -i "$work/clip.mkv" \
+        -vf "scale_cuda=$CLIP" -r 60 -c:v h264_nvenc -preset p6 -tune hq -rc vbr -cq 31 -b:v 0 -spatial-aq 1 \
+        -color_range tv -c:a aac -b:a 128k -ar 48000 -ac 2 -movflags +faststart "$work/clip.mp4" ||
+        fail "cannot encode the clip"
     mv "$work/clip.mp4" "$MW_OUT/clips/$name.mp4"
     trap - EXIT INT TERM
     rm -rf "$work"
@@ -314,8 +315,8 @@ record_one() {
 
 # ---- checks
 
-# check_clip FILE: H.264 720p60 yuv420p, AAC stereo at 48 kHz, the index in front and sound that is not digital
-# silence. Leaves the facts in $facts.
+# check_clip FILE: H.264 720p60 yuv420p, AAC stereo at 48 kHz, the index in front, sound that is not digital silence
+# and a picture that is not black from start to end. Leaves the facts in $facts.
 check_clip() {
     video=$(ffprobe -v error -select_streams v:0 -of csv=p=0 \
         -show_entries stream=codec_name,width,height,pix_fmt,r_frame_rate "$1")
@@ -324,10 +325,18 @@ check_clip() {
     facts="$video $sound $first"
     [ "$facts" = "h264,${CLIP%:*},${CLIP#*:},yuv420p,60/1 aac,48000,2 type:'moov'" ] ||
         { echo "capture: $1 is $facts" >&2; return 1; }
-    peak=$(ffmpeg -hide_banner -nostats -i "$1" -vn -af volumedetect -f null - 2>&1 |
-        sed -n 's/.*max_volume: \(.*\) dB$/\1/p')
+    span=$(ffprobe -v error -select_streams v:0 -of csv=p=0 -show_entries stream=duration "$1")
+    # One pass for picture and sound. The picture is decoded on the graphics card and checked at full size.
+    report=$(ffmpeg -nostdin -hide_banner -nostats -hwaccel cuda -hwaccel_output_format cuda -i "$1" \
+        -vf hwdownload,format=nv12,blackdetect=d=0.01:pix_th=0.04:pic_th=0.99 -af volumedetect -f null - 2>&1) ||
+        { echo "capture: $1 does not decode on the graphics card" >&2; return 1; }
+    peak=$(printf '%s\n' "$report" | sed -n 's/.*max_volume: \(.*\) dB$/\1/p')
     awk -v peak="$peak" 'BEGIN { exit !(peak != "" && peak + 0 > -90) }' ||
         { echo "capture: $1 is silent, max_volume $peak dB" >&2; return 1; }
+    printf '%s\n' "$report" | awk -v span="$span" '
+        match($0, /black_duration:[0-9.]+/) { black += substr($0, RSTART + 15, RLENGTH - 15) }
+        END { exit !(span > 0 && black < span - 0.1) }' ||
+        { echo "capture: $1 is black from start to end" >&2; return 1; }
 }
 verify() {
     bad=0

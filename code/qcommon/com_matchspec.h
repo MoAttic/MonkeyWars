@@ -144,10 +144,10 @@ int Com_BossFind(const char *name);
 bool Com_TrialSpecParse(Com_TrialSpec *spec, bool boss, const char *target, const char *character, char *err,
                         size_t err_size);
 
-/* The console: map, mode, players, bots, weapons, demo and matchspec commands over one pending spec, endmatch, and the
- * trial and boss launches. A command that names a match to run hands the validated spec to start; start answers false
- * with a reason when it cannot. trial and boss hand theirs to start_trial the same way. endmatch calls end, which answers
- * false with a reason when no match is in play. */
+/* The console: map, mode, players, bots, weapons, views, skill, timelimit, fraglimit, taglimit, characters, demo and
+ * matchspec commands over one pending spec, endmatch, and the trial and boss launches. A command that names a match to
+ * run hands the validated spec to start; start answers false with a reason when it cannot. trial and boss hand theirs to
+ * start_trial the same way. endmatch calls end, which answers false with a reason when no match is in play. */
 typedef bool (*Com_MatchStartFn)(void *context, const Com_MatchSpec *spec, char *err, size_t err_size);
 typedef bool (*Com_MatchEndFn)(void *context, char *err, size_t err_size);
 typedef bool (*Com_TrialStartFn)(void *context, const Com_TrialSpec *spec, char *err, size_t err_size);

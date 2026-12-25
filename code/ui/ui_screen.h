@@ -65,7 +65,7 @@ typedef enum { UI_CUT_SETTLED, UI_CUT_OPENING } UI_CutHow;
 int UI_ScreenCut(int owner, UI_CutHow how);
 
 /**
- * Closes an open screen by owner ID.The screen leaves the stack at once, its scene plays the closing, and the screen
+ * Closes an open screen by owner ID. The screen leaves the stack at once, its scene plays the closing, and the screen
  * beneath opens after the hold as a screen change.
  * @param owner Screen owner identifier.
  * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND when not open.
@@ -134,11 +134,6 @@ int UI_ScreenImageAdd(const char *key, const MoTechImage *image);
 /** Closes every open screen, newest first, and leaves every layer empty. The registry keeps its definitions. */
 void UI_ScreenReset(void);
 
-/** Registers all built-in declarative UI screens from every slice. */
-void UI_ScreensRegisterAll(void);
-
-/** Registers title, boot, legal, and main menu screens. */
-void UI_ScreensTitle(void);
 /**
  * Sets a slider, stepper or tab of an options page straight to a level, the way a press or drag on its track does. The
  * level is a fraction from 0 to 1 of the control's span.
@@ -149,6 +144,11 @@ void UI_ScreensTitle(void);
  */
 int G_MenuOptionsSetLevel(int owner, int id, float level);
 
+/** Registers all built-in declarative UI screens from every slice. */
+void UI_ScreensRegisterAll(void);
+
+/** Registers title, boot, legal, and main menu screens. */
+void UI_ScreensTitle(void);
 /** Registers pause, compact options, match menu and match confirmation screens. */
 void UI_ScreensPause(void);
 /** Registers options, video, sound, game, cheats, and credits screens. */

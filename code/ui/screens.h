@@ -121,13 +121,12 @@ static inline const MwuiScreen *screen_find(int owner)
         {20037, "Match start wipe", BACKDROP_NONE, PAUSE_NONE, 0, MWUI_CN, 0},
         {20038, "Match results wipe", BACKDROP_NONE, PAUSE_NONE, 0, MWUI_CN, 0},
     };
-    unsigned i; /* declared apart: the decomp's C89 units read the registry too */
 #undef CP
 #undef CT
 #undef CS
 #undef MWUI_CN
 #undef ZOOM
-    for (i = 0; i < sizeof screens / sizeof screens[0]; ++i)
+    for (unsigned i = 0; i < sizeof screens / sizeof screens[0]; ++i)
         if (screens[i].owner == owner) return &screens[i];
     return 0;
 }

@@ -14,10 +14,7 @@ extern bool sys_world_smooth;
 bool Sys_VideoInit(const char *title, int width, int height, Sys_WindowMode mode);
 void Sys_VideoShutdown(void);
 void Sys_InputShutdown(void);
-/* Test seams for tests/iface (rw-iface). The tap sees every block the mixer hands the device, on the
- * audio thread. Sys_IfaceFault is compiled only into the fault build that proves each test can fail. */
-typedef void (*Sys_AudioTap)(void *context, const float *stereo, size_t frames);
-void Sys_AudioSetTap(Sys_AudioTap tap, void *context);
+/* Fault seam: a build with RW_IFACE_FAULTS asks by name whether to break that area, any other build answers false. */
 #ifdef RW_IFACE_FAULTS
 bool Sys_IfaceFault(const char *name);
 #else

@@ -131,10 +131,9 @@ int UI_TextEmit(const UI_Font *font, const MoTechRendererApi *renderer, const ch
 /**
  * Draws a line from a style bank.
  * @behavior Emits one draw_quad per inked character through the renderer table, tinted by the one color, each glyph at
- *           its baseline offset and each edge at a whole target pixel. The normal style is bank 0 and the highlight style
- *           bank 1.
+ *           its baseline offset and each edge at a whole target pixel. The style is the number of the bank.
  * @invariant Returns MOTECH_ERR_FORMAT for a character outside the atlas, MOTECH_ERR_FULL for a line that does not fit its
- *            box and MOTECH_ERR_INVALID for a highlight style on a font of one bank. Nothing is drawn then.
+ *            box and MOTECH_ERR_INVALID for a style whose bank the font does not hold. Nothing is drawn then.
  */
 int UI_TextEmitStyle(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
                      UI_TextAlign align, UI_FontStyle style, MoTechColor color);

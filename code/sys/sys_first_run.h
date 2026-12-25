@@ -61,7 +61,7 @@ bool Sys_PickControllerPakDialog(char *out_path, size_t out_cap);
 /**
  * Opens the native OS Controller Pak picker, validates & atomically imports the selected file into
  * <USER_DIR>/saves/, updates in_pak<slot+1>, saves config.cfg, and reloads the slot live with zero restart.
- * Intended for the authentic N64 Controller Pak screen under Game Options -> N64.
+ * The Controller Pak screen calls it through Pak_ImportSet.
  * @param slot Zero-based player slot (0..3).
  * @param out_label Optional buffer receiving the imported filename (basename) on success.
  * @param label_cap Capacity of out_label.

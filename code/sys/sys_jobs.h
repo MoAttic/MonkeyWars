@@ -22,9 +22,6 @@
  * on the thread that submits it (the pool without threads, for a debugger or a single core), and 1 to
  * SYS_JOBS_MAX_WORKERS asks for that many. */
 
-#define SYS_CVAR_WORKER_THREADS "com_workerThreads"
-#define SYS_WORKER_THREADS_DEFAULT "-1"
-
 enum {
     SYS_JOBS_MAX_WORKERS = 16,
     SYS_JOBS_AUTO = -1,

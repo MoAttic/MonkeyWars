@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The shared theme table and its audit. See mwui_theme.h. */
 #include "mwui_theme.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -119,6 +120,18 @@ static void defect(Report *r, const char *fmt, const char *a, const char *b)
         r->len = n >= r->cap - r->len ? r->cap - 1 : r->len + n;
 }
 
+/* A size the layout can use: finite and above zero. */
+static int positive(float v)
+{
+    return isfinite(v) && v > 0.0f;
+}
+
+/* A length the layout can add: finite and not below zero. */
+static int not_negative(float v)
+{
+    return isfinite(v) && v >= 0.0f;
+}
+
 static const char *const k_skin_names[MWUI_SKIN_COUNT] = {
     "none",    "button",     "button_focus", "focus_bar", "slider_track", "slider_fill",
     "scroll_track", "console",     "console_grip", "frame_inset", "socket",     "sidebar",
@@ -141,7 +154,7 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
     }
     if (!theme->name || !theme->name[0])
         defect(&r, "theme: no name%s%s\n", "", "");
-    if (!(theme->design_w > 0.0f) || !(theme->design_h > 0.0f))
+    if (!positive(theme->design_w) || !positive(theme->design_h))
         defect(&r, "theme: no design size%s%s\n", "", "");
     for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
         const MwuiSkinSpec *s = &theme->skin[i];
@@ -154,9 +167,10 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
             defect(&r, "skin %s: no source size%s\n", name, "");
         if (s->inset_left < 0 || s->inset_right < 0 || s->inset_top < 0 || s->inset_bottom < 0)
             defect(&r, "skin %s: negative inset%s\n", name, "");
-        if (!(s->texel >= 0.0f))
+        if (!not_negative(s->texel))
             defect(&r, "skin %s: negative texel%s\n", name, "");
-        if (s->inset_left + s->inset_right >= s->width || s->inset_top + s->inset_bottom >= s->height)
+        /* Summed wide: two insets of a bad table can pass the range of an int. */
+        if ((long long)s->inset_left + s->inset_right >= s->width || (long long)s->inset_top + s->inset_bottom >= s->height)
             defect(&r, "skin %s: insets leave no centre%s\n", name, "");
         for (int j = MWUI_SKIN_NONE + 1; j < i; j++)
             if (theme->skin[j].pack_path && strcmp(theme->skin[j].pack_path, s->pack_path) == 0)
@@ -169,28 +183,28 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
     if ((theme->color[MWUI_COLOR_PAUSE_TINT] >> 24u) == 0xFFu)
         defect(&r, "color pause_tint: fully opaque%s%s\n", "", "");
     for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++)
-        if (!(theme->skin_pad[i].x >= 0.0f) || !(theme->skin_pad[i].y >= 0.0f))
+        if (!not_negative(theme->skin_pad[i].x) || !not_negative(theme->skin_pad[i].y))
             defect(&r, "skin %s: negative pad%s\n", k_skin_names[i], "");
     if (theme->color[MWUI_COLOR_TEXT] == theme->color[MWUI_COLOR_TEXT_FOCUS])
         defect(&r, "color text_focus: same as text%s%s\n", "", "");
     const MwuiSpacing *sp = &theme->spacing;
-    if (!(sp->pad > 0.0f))
+    if (!positive(sp->pad))
         defect(&r, "spacing pad: not above zero%s%s\n", "", "");
-    if (!(sp->gap > 0.0f))
+    if (!positive(sp->gap))
         defect(&r, "spacing gap: not above zero%s%s\n", "", "");
-    if (!(sp->row_h > 0.0f))
+    if (!positive(sp->row_h))
         defect(&r, "spacing row_h: not above zero%s%s\n", "", "");
-    if (!(sp->caption_h > 0.0f))
+    if (!positive(sp->caption_h))
         defect(&r, "spacing caption_h: not above zero%s%s\n", "", "");
-    if (!(sp->slider_w > 0.0f))
+    if (!positive(sp->slider_w))
         defect(&r, "spacing slider_w: not above zero%s%s\n", "", "");
-    if (!(sp->scroll_w > 0.0f))
+    if (!positive(sp->scroll_w))
         defect(&r, "spacing scroll_w: not above zero%s%s\n", "", "");
-    if (!(sp->panel_min_w > 0.0f))
+    if (!positive(sp->panel_min_w))
         defect(&r, "spacing panel_min_w: not above zero%s%s\n", "", "");
-    if (!(sp->panel_max_w >= sp->panel_min_w))
+    if (!(isfinite(sp->panel_max_w) && sp->panel_max_w >= sp->panel_min_w))
         defect(&r, "spacing panel_max_w: below panel_min_w%s%s\n", "", "");
-    if (!(sp->font_px > 0.0f))
+    if (!positive(sp->font_px))
         defect(&r, "spacing font_px: not above zero%s%s\n", "", "");
     if (!(sp->glass_font_px > 0.0f))
         defect(&r, "spacing glass_font_px: not above zero%s%s\n", "", "");

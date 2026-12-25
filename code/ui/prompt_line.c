@@ -47,6 +47,22 @@ static int write_input(char *out, size_t capacity, const SteelCap *cap, const ch
     return whole_line(out, capacity, snprintf(out, capacity, MWUI_CAP_MARK "%s" MWUI_CAP_MARK " %s", key, noun));
 }
 
+/**
+ * Finds the key of the keyboard or the mouse bound to a menu action. A pad input bound to it is no key: the keyboard
+ * family never shows one.
+ * @param target an IN_MenuTarget value
+ * @return the first such key name, or NULL when the keyboard and the mouse bind nothing to it
+ */
+static const char *first_keyboard_bind(int target)
+{
+    const char *keys[KEYS_READ];
+    const size_t count = UI_BindingMenuKeys(target, keys, KEYS_READ);
+    for (size_t i = 0; i < count; i++)
+        if (strncmp(keys[i], "pad", 3) != 0)
+            return keys[i];
+    return NULL;
+}
+
 int prompt_confirm_input(char *out, size_t capacity)
 {
     if (!out || capacity == 0)
@@ -61,14 +77,14 @@ int prompt_confirm_input(char *out, size_t capacity)
         steel_cap_for_prompt(family, button_icon_glyph_for_layout(family, IN_SeatLayout(0), PROMPT_CONFIRM), &cap);
         return write_input(out, capacity, &cap, "BUTTON");
     }
-    const char *keys[KEYS_READ];
-    if (UI_BindingMenuKeys(IN_MENU_CONFIRM, keys, KEYS_READ) == 0) {
+    const char *key = first_keyboard_bind(IN_MENU_CONFIRM);
+    if (!key) {
         status = whole_line(out, capacity, snprintf(out, capacity, "%s", k_unbound));
         return status == MOTECH_OK ? MOTECH_ERR_NOT_FOUND : status;
     }
-    if (steel_cap_for_key_name(keys[0], &cap) < 0)
+    if (steel_cap_for_key_name(key, &cap) < 0)
         return MOTECH_ERR_INVALID;
-    return write_input(out, capacity, &cap, strncmp(keys[0], "mouse", 5) ? "KEY" : "BUTTON");
+    return write_input(out, capacity, &cap, strncmp(key, "mouse", 5) ? "KEY" : "BUTTON");
 }
 
 /** The pad button the factory binds hold the options action on, the upper face button. */
@@ -88,11 +104,9 @@ int prompt_strap(const char *words, char *out, size_t capacity)
     if (family != INPUT_FAMILY_KBM) {
         found = steel_cap_for_pad_button(family, OPTIONS_PAD_BUTTON, &cap);
     } else {
-        const char *keys[KEYS_READ];
-        const size_t count = UI_BindingMenuKeys(IN_MENU_OPTIONS, keys, KEYS_READ);
-        for (size_t i = 0; i < count && found < 0; i++)
-            if (strncmp(keys[i], "pad", 3) != 0)
-                found = steel_cap_for_key_name(keys[i], &cap);
+        const char *bound = first_keyboard_bind(IN_MENU_OPTIONS);
+        if (bound)
+            found = steel_cap_for_key_name(bound, &cap);
     }
     char key[STEEL_CAP_KEY_MAX];
     if (found < 0)

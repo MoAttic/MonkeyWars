@@ -254,16 +254,22 @@ float rig_shadow(vec3 worldPos, vec3 toward) {
         float proj = dot(oc, toward);
         if (proj > 2.0) {
             float perp = sqrt(max(dot(oc, oc) - proj * proj, 0.0));
-            shade *= mix(0.35, 1.0, smoothstep(caster.w * 0.65, caster.w * 1.25, perp));
+            float cast_here = mix(0.35, 1.0, smoothstep(caster.w * 0.65, caster.w * 1.25, perp));
+            /* The level does not block this shadow, so it fades out a short way below the body. A body on a ledge
+             * leaves no mark on the floor under the ledge. */
+            shade *= mix(cast_here, 1.0, smoothstep(caster.w * 1.5, caster.w * 2.5, proj));
         }
     }
 #endif
     return shade;
 }
 /* The light the level rig puts on a surface: its ambient and each of its lights, wrapped a quarter past the terminator so
- * a low poly body shows no stair there. */
-vec3 rig_light(vec3 N, vec3 worldPos) {
+ * a low poly body shows no stair there. open is the share of that light a surface baked near black still takes. fill is
+ * the floor under it, the baked shade, so a dark view stays as readable as it was baked. A body's shadow is taken off after
+ * the floor, so the floor never hides it. */
+vec3 rig_light(vec3 N, vec3 worldPos, float open, float fill) {
     vec3 total = material.rig_ambient.rgb;
+    vec3 shadowed = vec3(0.0);
     int count = int(material.rig_ambient.w);
     for (int i = 0; i < count; ++i) {
         vec4 place = light_at(i * 3);
@@ -271,6 +277,7 @@ vec3 rig_light(vec3 N, vec3 worldPos) {
         vec4 aim = light_at(i * 3 + 2);
         vec3 toward = -aim.xyz;
         float att = 1.0;
+        float shade = 1.0;
         if (place.w > 0.0) {
             vec3 offset = place.xyz - worldPos;
             float dist = length(offset);
@@ -279,11 +286,13 @@ vec3 rig_light(vec3 N, vec3 worldPos) {
             att = (1.0 - dist * place.w) * (1.0 - dist * place.w);
             if (aim.w > -1.5) att *= smoothstep(aim.w, aim.w + 0.05, dot(-toward, aim.xyz));
         } else if (colour.w > 0.5 && material.rig_range.w > 0.5) {
-            att = rig_shadow(worldPos, toward);
+            shade = rig_shadow(worldPos, toward);
         }
-        total += colour.rgb * (att * clamp(dot(N, toward) * 0.75 + 0.25, 0.0, 1.0));
+        vec3 reached = colour.rgb * (att * clamp(dot(N, toward) * 0.75 + 0.25, 0.0, 1.0));
+        total += reached;
+        shadowed += reached * (1.0 - shade);
     }
-    return min(total, vec3(1.6));
+    return max(min(total, vec3(1.6)) * open, vec3(fill)) - shadowed * open;
 }
 /* Tilts the normal as if the texture's brightness were height (surface gradient from screen derivatives). */
 vec3 bump_normal(vec3 N, vec3 worldPos, float height) {
@@ -303,12 +312,19 @@ vec3 rig_surface(vec4 tex, vec3 shaded) {
     float nlen2 = dot(vertex_normal, vertex_normal);
     if (nlen2 < 0.01) return shaded;
     vec3 N = vertex_normal * (inversesqrt(nlen2) * material.rig_fog.w);
+    float open = 1.0;
+    float fill = 0.0;
     if (material.combiner.x < 0.5) {
         float peak = max(vertex_color.r, max(vertex_color.g, vertex_color.b));
-        albedo = mix(tex.rgb * (vertex_color.rgb / max(peak, 0.004)), material.tint.rgb, material.tint.a);
+        /* A near black colour states no hue: its low steps would read as a strong tint, so the hue fades to white. */
+        vec3 hue = (vertex_color.rgb + vec3(0.04)) / (peak + 0.04);
+        albedo = mix(tex.rgb * hue, material.tint.rgb, material.tint.a);
+        /* Baked near black is a corner or a tunnel no lamp of the rig reaches: it stays in shade. */
+        open = mix(0.3, 1.0, smoothstep(0.0, 0.25, peak));
+        fill = peak;
         if (material.rig_range.z > 0.5) N = bump_normal(N, vertex_world, dot(tex.rgb, vec3(0.299, 0.587, 0.114)));
     }
-    return clamp(albedo * rig_light(N, vertex_world), 0.0, 1.0);
+    return clamp(albedo * rig_light(N, vertex_world, open, fill), 0.0, 1.0);
 }
 #endif
 #if RW_HAS_FULL

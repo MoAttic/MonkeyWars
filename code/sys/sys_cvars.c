@@ -96,7 +96,7 @@ static const SysCvarRow table[] = {
     TOGGLE("r_dynamicLighting", "1"),
     TOGGLE("r_levelLighting", "0"),
     TOGGLE("r_bumpMaps", "1"),
-    RANGE("r_shadowQuality", "0", 0, 3),
+    RANGE("r_shadowQuality", "1", 0, 3),
     RANGE("r_fog", "0", 0, 2),
     TOGGLE("r_showFps", "0"),
     TOGGLE("r_hudCorners", "1"),

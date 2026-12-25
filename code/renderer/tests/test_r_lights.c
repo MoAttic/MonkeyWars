@@ -625,6 +625,28 @@ static void test_modes_and_shadow_quality(void)
     CHECK(R_LightsBumpMaps() == 1);
 }
 
+/* A rig caster joins the frame only with Level Lighting Dynamic and shadows on. */
+static void test_rig_caster_needs_dynamic_and_shadows(void)
+{
+    static const struct {
+        int mode, quality, casters;
+    } rows[] = {{R_LIGHT_MODE_AUTHENTIC, R_SHADOW_LOW, 0},
+                {R_LIGHT_MODE_DYNAMIC, R_SHADOW_OFF, 0},
+                {R_LIGHT_MODE_DYNAMIC, R_SHADOW_LOW, 1}};
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+        R_LightFrame snap;
+        R_LightsReset();
+        R_LightsSetMode(rows[i].mode);
+        R_LightsSetShadowQuality(rows[i].quality);
+        R_LightsBeginFrame();
+        R_LightsAddRigCaster(1.0f, 2.0f, 3.0f, 32.0f);
+        R_LightsCommitFrame();
+        R_LightsSnapshot(&snap);
+        CHECK(snap.caster_count == rows[i].casters);
+    }
+    R_LightsReset();
+}
+
 /* With the combat lights off, the rig's sun still gets the bodies that cast its shadows. */
 static void test_rig_keeps_casters_with_combat_lights_off(void)
 {
@@ -715,6 +737,7 @@ int main(void)
     test_non_finite_input_is_refused();
     test_afterglow_across_frame_rates();
     test_modes_and_shadow_quality();
+    test_rig_caster_needs_dynamic_and_shadows();
     test_rig_keeps_casters_with_combat_lights_off();
     test_lava_clusters_and_budget();
     test_lava_selects_nearest_in_reach();

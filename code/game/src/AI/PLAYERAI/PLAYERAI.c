@@ -38,6 +38,7 @@
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "renderer/r_interp.h"
+#include "renderer/r_lights.h"
 #include "COMMON/INTEGERSTATE2C.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
@@ -692,6 +693,17 @@ reaction_statistics_done:
 
 extern void **Gobjinst_RequestAnimatedModelVariant(LevelActor *, s32);
 extern void Cache_UnlockResource(void *, void *);
+extern f32 Gobjinst_GetActorHeight(void *actor);
+extern f32 InstHdr_GetActorShadowRadius(LevelActor *actor);
+
+/* A drawn fighter body casts the level rig's shadow: its centre is half its height above where it stands, and its radius
+ * is the one the game draws its blob shadow with. */
+static void cast_body_shadow(LevelActor *actor) {
+    R_LightsAddRigCaster(actor->position0.x,
+                         actor->position0.y + actor->eyeHeight + Gobjinst_GetActorHeight(actor) * 0.5f,
+                         actor->position0.z, InstHdr_GetActorShadowRadius(actor));
+}
+
 void Player_DrawPlayerBodyAndWeapon(LevelActor *actor,
                                     struct Dest *animationContext,
                                     struct ActorRenderSettings *settings)
@@ -727,6 +739,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor,
         Geometry_DrawActorModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
 #line 685
                        &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
+        cast_body_shadow(actor);
         g_menuModelFillEnabled = 0;
         if (temporaryFlag) player->fxFlags &= ~0x8000;
         if ((u32)(player->slot - 17) < 2) return;
@@ -756,6 +769,7 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor,
             Geometry_DrawActorModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
 #line 709
                            &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
+            cast_body_shadow(actor);
             if (0.0f < player->fxLevel) {
                 Geometry_DrawTintedModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
 #line 712

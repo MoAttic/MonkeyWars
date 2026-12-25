@@ -472,7 +472,7 @@ static void check_smp_turns(MoTechCvarRegistry *cvars, bool threaded, int id, co
  * @param threaded r_smp for the run.
  */
 static void check_menus(bool threaded) {
-    static const int owners[] = {4, 6, 13, 28, 20001, 20002, 20005, 20007, 20028, 20029, 20030, 20032, 20033, 20034};
+    static const int owners[] = {4, 6, 13, 28, 20001, 20002, 20005, 20028, 20029, 20030, 20032, 20033, 20034};
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     char text[OPT_VALUE_BYTES];
     int id = 0, focus = 0;
@@ -511,8 +511,8 @@ static void check_menus(bool threaded) {
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
 
     UI_ScreensOptions();
-    Test_Check(s_registered == 14, "fourteen options screens register");
-    for (int i = 0; i < 14; ++i) {
+    Test_Check(s_registered == 13, "thirteen options screens register");
+    for (int i = 0; i < 13; ++i) {
         const OptPage *page = Options_PageFind(owners[i]);
         Test_Check(page && s_defs[i].owner == owners[i], "each owner has a page and a screen");
         Test_Check(s_defs[i].backdrop == UI_BACKDROP_LIVE && s_defs[i].layer == UI_LAYER_MENU,
@@ -578,6 +578,13 @@ static void check_menus(bool threaded) {
     vid_tree = Options_PageBuild(video, &focus);
     Test_Check(!strcmp(vid_tree->children[0].text_key, "GRAPHICS"), "GRAPHICS tab is active");
     Test_Check(focus == OPT_TAB_ID, "a turned tab keeps the cursor on the tabs");
+    const OptRow *bump = row_named(20002, "BUMP MAPS:", &id);
+    Test_Check(bump && bump->section == 1 && Options_RowValue(bump, text, sizeof text) == MOTECH_OK && !strcmp(text, "ON"),
+               "bump maps are on the GRAPHICS tab and start ON");
+    const OptRow *shadows = row_named(20002, "SHADOW QUALITY:", &id);
+    Test_Check(shadows && shadows->section == 1 && Options_RowValue(shadows, text, sizeof text) == MOTECH_OK &&
+                   !strcmp(text, "LOW"),
+               "shadow quality is on the GRAPHICS tab and starts LOW");
     const OptRow *bright = row_named(20002, "BRIGHTNESS:", &id);
     Test_Check(bright && Options_RowValue(bright, text, sizeof text) == MOTECH_OK && !strcmp(text, "50%"),
                "brightness displays 50%");

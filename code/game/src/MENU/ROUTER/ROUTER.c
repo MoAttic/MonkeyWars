@@ -56,7 +56,6 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 20001:
     case 20002:
     case 20005:
-    case 20007:
     case 20028:
     case 20029:
     case 20030:

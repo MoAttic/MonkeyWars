@@ -103,7 +103,6 @@ static inline const MwuiScreen *screen_find(int owner)
         {20002, "Video options", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20003, "Bindings", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20005, "Game options", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
-        {20007, "Advanced video", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20013, "Reset bindings confirmation", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20018, "Multiplayer", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {20020, "Trials", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},

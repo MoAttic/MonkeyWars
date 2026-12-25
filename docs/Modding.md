@@ -123,7 +123,7 @@ Each string is named by the English text of the cartridge that holds it. A key a
 
 ## Level lighting overlays
 
-Level Lighting set to Dynamic lights an arena by `levels/NNNN/lights.json` and `levels/NNNN/atmosphere.json`. The game holds a pair for each of the 36 arenas in `code/assets/overlays/levels`, and a mod file of the same path takes its place. Ship both files or neither. `code/assets/overlays/schemas` states the two formats. Lengths are in metres, at 50 world units a metre.
+Level Lighting set to Dynamic lights an arena by `levels/NNNN/lights.json` and `levels/NNNN/atmosphere.json`. The game holds a pair for each of the 36 arenas in `code/assets/overlays/levels`, and a mod file of the same path takes its place. Ship both files or neither. `code/assets/overlays/schemas` states the two formats. Lengths are in metres, at 50 world units a metre. The rig never lights a textured surface below its baked shade, so only a body's shadow takes it under that, and a surface baked near black takes less of the rig.
 
 ## Sample mod
 

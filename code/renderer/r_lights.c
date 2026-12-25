@@ -393,6 +393,13 @@ void R_LightsAddCaster(float x, float y, float z, float radius)
     pthread_mutex_unlock(&g_lock);
 }
 
+void R_LightsAddRigCaster(float x, float y, float z, float radius)
+{
+    if (R_LightsMode() != R_LIGHT_MODE_DYNAMIC || R_LightsShadowQuality() == R_SHADOW_OFF)
+        return;
+    R_LightsAddCaster(x, y, z, radius);
+}
+
 /* Called with g_lock held on a gameplay commit: ages the live lights and appends fading ghosts of lights that ended. */
 static void track_step(void)
 {

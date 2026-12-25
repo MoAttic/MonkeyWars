@@ -148,6 +148,9 @@ void R_LightsUpgradeSource(uintptr_t source, float x, float y, float z, float ra
  * mine or trap, untriggered napalm). A zero source matches nothing. */
 void R_LightsDropSource(uintptr_t source);
 void R_LightsAddCaster(float x, float y, float z, float radius);
+/* A body that only the level rig's shadows need: added as a caster with Level Lighting Dynamic and shadows on, and left
+ * out otherwise, so the combat lights of Authentic fall as they did. */
+void R_LightsAddRigCaster(float x, float y, float z, float radius);
 void R_LightsCommitFrame(void);
 /* Commit an empty build frame when no gameplay camera ran (for example on menus), clearing stale gameplay lights. */
 void R_LightsFinishFrame(void);

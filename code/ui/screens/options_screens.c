@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Registers the fourteen options screens from their row tables.
+ * @module Registers the thirteen options screens from their row tables.
  */
 #include <stdio.h>
 #include <stdlib.h>

@@ -31,56 +31,21 @@ struct FontStyle g_tutorialStatusBars;
 s32 g_screenImageResourcesEnabled;
 Shared_World g_world;
 
-void *Scene_StartWorldEffect(void *world, s32 id, s32 flags, s32 extra) {
-    (void)world;
-    (void)id;
-    (void)flags;
-    (void)extra;
+void *Scene_StartWorldEffect(void *, s32, s32, s32) {
     return NULL;
 }
-void Cache_UnlockResource(void *context, void *resource) {
-    (void)context;
-    (void)resource;
-}
-void Text_DrawTileGridF(void *handle, s32 index, f32 x, f32 y, f32 sx, f32 sy, s32 scaled, u32 rgba, int language,
-                        int code) {
-    (void)handle;
-    (void)index;
-    (void)x;
-    (void)y;
-    (void)sx;
-    (void)sy;
-    (void)scaled;
-    (void)rgba;
-    (void)language;
-    (void)code;
-}
+void Cache_UnlockResource(void *, void *) {}
+void Text_DrawTileGridF(void *, s32, f32, f32, f32, f32, s32, u32, int, int) {}
 
 s32 Cinema_IsSequenceInWindow(void) { return 0; }
 s32 IsModeThirteen(void) { return 1; }
 s32 Frontend_GetScreenMode(void) { return 1; }
 
 static float s_right;
-void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
-    (void)x0;
-    (void)y0;
-    (void)y1;
-    (void)r;
-    (void)g;
-    (void)b;
-    (void)a;
+void Hud_Fill(float, float, float x1, float, uint8_t, uint8_t, uint8_t, uint8_t) {
     s_right = x1;
 }
-void Onscrn_DrawText(void *text, s32 x, s32 y, s32 alpha, s32 centred, s32 shadow, f32 sx, f32 sy) {
-    (void)text;
-    (void)x;
-    (void)y;
-    (void)alpha;
-    (void)centred;
-    (void)shadow;
-    (void)sx;
-    (void)sy;
-}
+void Onscrn_DrawText(void *, s32, s32, s32, s32, s32, f32, f32) {}
 
 /* A glide of no frames arrives at its target in one step instead of dividing by zero. */
 static void check_mover_of_no_frames(void) {

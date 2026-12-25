@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "TYPES.H"
@@ -32,25 +33,21 @@ const FlareAlphas k_lensFlareAlphas = {{100, 100, 100, 100, 100, 100, 100}};
 const FlareColors k_lensFlareColors = {{0}};
 
 static int s_sprites;
-void OnScreen_DrawFlareSpriteNative(s32 resource, s16 x, s16 y, f32 sx, f32 sy, const u8 env[4]) {
-    (void)resource;
-    (void)x;
-    (void)y;
-    (void)sx;
-    (void)sy;
-    (void)env;
+void OnScreen_DrawFlareSpriteNative(s32, s16, s16, f32, f32, const u8[4]) {
     s_sprites++;
 }
 
 enum { MESSAGES = 8 };
 static struct ScreenMessageOwner s_owner;
 static GameplayCamera s_pool;
-static CCameraText s_messages[MESSAGES];
+static CCameraText *s_messages;
 
 static void reset_pool(void) {
     memset(&s_owner, 0, sizeof s_owner);
     memset(&s_pool, 0, sizeof s_pool);
-    memset(s_messages, 0, sizeof s_messages);
+    free(s_messages);
+    s_messages = calloc(MESSAGES, sizeof *s_messages);
+    assert(s_messages != NULL);
     List_InitializeIntrusive(&s_owner.activeMessages, 0, sizeof(void *));
     List_InitializeIntrusive(&s_pool.objects, 0, sizeof(void *));
     for (int i = 0; i < MESSAGES; i++) {
@@ -136,6 +133,7 @@ int main(void) {
     check_emitter_without_records();
     check_flare_at_centre();
     check_lens();
+    free(s_messages);
     (void)puts("camera_text: passed");
     return 0;
 }

@@ -42,8 +42,7 @@ Variadic game wrappers use standard `<stdarg.h>` and `va_list` directly. The
 varargs forwarding, promotions, alignment and `va_copy`, and can be cross-linked
 with an Android NDK compiler (`-Wall -Wextra -Werror -shared -Wl,--no-undefined`).
 
-The generated game reads bundled packs into `files/user/packs` and never reads a cartridge.
-A start of the game Activity with no packs ends with a log line that says to run the first-run setup.
+The game keeps its packs in `files/user/packs`. With none there it asks for a ROM on start.
 
 `build.sh` records configure/native/Java/APK CPU and wall times in `build/android/timing.tsv`. Repeated builds
 reuse each ABI's configure (Ninja tracks CMake changes), dex and signed APK when their inputs are unchanged.

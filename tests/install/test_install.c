@@ -2141,56 +2141,30 @@ static void icon_generation(void) {
     inst_icon_free_pe_group(&group);
 }
 
-/* The setup callbacks Shimmy's wizard runs: ROM validation, the set's packs and the clean binary. */
+/* The setup callback Shimmy's wizard runs: the clean binary. */
 static void shimmy_setup(void) {
     ShimmyGameDescriptor desc;
     inst_shimmy_describe(&inst_game, "1.2.3", &desc);
-    Test_Check(desc.multi_media && !strcmp(shimmy_support_url(&desc), INST_SHIMMY_SUPPORT_URL) &&
+    Test_Check(!strcmp(shimmy_support_url(&desc), INST_SHIMMY_SUPPORT_URL) &&
                    !strcmp(INST_SHIMMY_SUPPORT_URL, "https://ko-fi.com/moalawi"),
-               "the descriptor takes several ROMs and links the support page");
-    Test_Check(!desc.validate_media && !desc.extract_media_set && !desc.install_binary,
-               "the game's own descriptor carries no setup callbacks");
+               "the descriptor links the support page");
+    Test_Check(!desc.install_binary, "the game's own descriptor carries no setup callback");
     const uint8_t game_bytes[] = "game-program";
     const uint8_t default_bytes[] = "seta r_mode 1\n";
     const InstShimmyPayload payload = {game_bytes, sizeof game_bytes - 1,
                                        default_bytes, sizeof default_bytes - 1};
     inst_shimmy_setup(&desc, &payload);
-    Test_Check(desc.validate_media == inst_shimmy_validate_media &&
-                   desc.extract_media_set == inst_shimmy_extract_media_set &&
-                   desc.install_binary == inst_shimmy_install_binary && desc.userdata == &payload,
-               "setup wires the ROM callbacks and the payload");
+    Test_Check(desc.install_binary == inst_shimmy_install_binary && desc.userdata == &payload,
+               "setup wires the install callback and the payload");
 
-    char key[SHIMMY_EDITION_KEY_MAX] = "", label[SHIMMY_EDITION_LABEL_MAX] = "", err[1024] = "";
-    Test_Check(!inst_shimmy_validate_media(path(fixtures, "other-game.z64"), key, sizeof key, label, sizeof label, err,
-                                           sizeof err, NULL) &&
-                   strstr(err, "other-game.z64 is not a supported ROM") && !key[0],
-               "another game's ROM is refused by name");
-    Test_Check(!inst_shimmy_validate_media(path(fixtures, "good.z64"), key, sizeof key, label, sizeof label, err,
-                                           sizeof err, NULL) &&
-                   strstr(err, "Select a different version"),
-               "a known dump the port lays no pack for asks for another version");
-    Test_Check(!inst_shimmy_validate_media(path(work, "no-such.z64"), key, sizeof key, label, sizeof label, err,
-                                           sizeof err, NULL),
-               "a missing file is refused");
-
-    const char *const none[1] = {NULL};
-    Test_Check(!inst_shimmy_extract_media_set(none, 0, work, NULL, NULL, err, sizeof err, NULL) &&
-                   strstr(err, "Choose between 1 and"),
-               "an empty set is refused");
-    const char *const bad[] = {path(fixtures, "other-game.z64")};
-    char stage[INST_PATH];
-    snprintf(stage, sizeof stage, "%s", path(work, "setup-stage"));
-    Test_Check(!inst_shimmy_extract_media_set(bad, 1, stage, NULL, NULL, err, sizeof err, NULL) &&
-                   strstr(err, "is not a supported ROM") && access(path(stage, "base"), F_OK) != 0,
-               "a set holding another game's ROM is refused before anything is laid");
-
+    char err[1024] = "";
     char dir[INST_PATH];
     snprintf(dir, sizeof dir, "%s", path(work, "setup-install"));
     Test_Check(shimmy_desktop_mkdir_p(dir, err, sizeof err), err);
     char binary[INST_PATH];
     Test_Check(shimmy_desktop_clean_binary_path(&desc, dir, binary, sizeof binary), "clean binary path");
     spit(binary, "older program");
-    Test_Check(inst_shimmy_install_binary(&desc, dir, NULL, err, sizeof err, (void *)&payload), err);
+    Test_Check(inst_shimmy_install_binary(&desc, dir, err, sizeof err, (void *)&payload), err);
     size_t size = 0;
     uint8_t *bytes = slurp(binary, &size);
     Test_Check(size == payload.game_size && !memcmp(bytes, game_bytes, size), "the game replaces the older program");
@@ -2213,7 +2187,7 @@ static void shimmy_setup(void) {
     for (size_t i = 0; i < inst_shimmy_superseded_count; ++i)
         spit(path(dir, inst_shimmy_superseded[i]), "older library");
     spit(path(dir, "players-own.dll"), "kept");
-    Test_Check(inst_shimmy_install_binary(&desc, dir, NULL, err, sizeof err, (void *)&payload), err);
+    Test_Check(inst_shimmy_install_binary(&desc, dir, err, sizeof err, (void *)&payload), err);
     for (size_t i = 0; i < inst_shimmy_superseded_count; ++i)
         Test_Check(access(path(dir, inst_shimmy_superseded[i]), F_OK) != 0, inst_shimmy_superseded[i]);
     Test_Check(access(path(dir, "software"), F_OK) != 0, "the emptied software folder goes too");
@@ -2222,7 +2196,7 @@ static void shimmy_setup(void) {
     Test_Check(shimmy_desktop_mkdir_p(software_dir, err, sizeof err), err);
     spit(path(software_dir, "opengl32.dll"), "older library");
     spit(path(software_dir, "notes.txt"), "kept");
-    Test_Check(inst_shimmy_install_binary(&desc, dir, NULL, err, sizeof err, (void *)&payload), err);
+    Test_Check(inst_shimmy_install_binary(&desc, dir, err, sizeof err, (void *)&payload), err);
     Test_Check(access(path(software_dir, "opengl32.dll"), F_OK) != 0 &&
                    access(path(software_dir, "notes.txt"), F_OK) == 0,
                "a software folder holding the player's file keeps it and loses the old library");
@@ -2232,11 +2206,11 @@ static void shimmy_setup(void) {
     (void)snprintf(stuck, sizeof stuck, "%s", path(dir, "opengl32.dll"));
     Test_Check(shimmy_desktop_mkdir_p(stuck, err, sizeof err), err);
     spit(path(stuck, "inside"), "x");
-    Test_Check(!inst_shimmy_install_binary(&desc, dir, NULL, err, sizeof err, (void *)&payload) &&
+    Test_Check(!inst_shimmy_install_binary(&desc, dir, err, sizeof err, (void *)&payload) &&
                    strstr(err, "Cannot delete the old file") && strstr(err, "opengl32.dll"),
                "a library that stays is an error");
 
-    Test_Check(!inst_shimmy_install_binary(&desc, dir, NULL, err, sizeof err, NULL) && strstr(err, "no game program"),
+    Test_Check(!inst_shimmy_install_binary(&desc, dir, err, sizeof err, NULL) && strstr(err, "no game program"),
                "a setup without a payload says so");
 }
 
@@ -2247,10 +2221,7 @@ static void shimmy_adapter(void) {
     Test_Check(!strcmp(desc.id, inst_game.package) && !strcmp(desc.title, inst_game.product) &&
                    !strcmp(desc.executable_name, inst_game.game) && !strcmp(desc.version, "1.2.3"),
                "descriptor names come from the install facts");
-    Test_Check(desc.accent_rgb == INST_SHIMMY_ACCENT && shimmy_match_media_filter("Game.Z64", desc.media_filter) &&
-                   shimmy_match_media_filter("dump.zip", desc.media_filter) &&
-                   !shimmy_match_media_filter("notes.txt", desc.media_filter),
-               "descriptor media filter takes ROMs and archives only");
+    Test_Check(desc.accent_rgb == INST_SHIMMY_ACCENT, "descriptor takes the brand accent");
     Test_Check(shimmy_path_is_preserved("saves/slot1.sav", desc.preserved_user_paths,
                                         desc.preserved_user_path_count) &&
                    shimmy_path_is_preserved("config/config.cfg", desc.preserved_user_paths,

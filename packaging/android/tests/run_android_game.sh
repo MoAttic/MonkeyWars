@@ -21,13 +21,6 @@ ${CC:-cc} -std=c2x -Wall -Wextra -Wpedantic -Werror \
     -I"$root" -I"$root/code" -I"$shimmy/include" "$root/packaging/android/tests/android_game_test.c" \
     "$root/code/sys/android/android_game.c" "$root/packaging/native/inst_paths.c" "$root/packaging/native/inst_manifest.c" \
     $(pkg-config --cflags --libs sdl3) -o android_game_test
-# No packs: the launcher ends with code 1 before the engine, the crash reporter and any ROM picker.
-mkdir -p missing
-./android_game_test "$work/missing" missing
-# First-run setup pack link path: <storage>/game/packs linked into user/packs while preserving saves.
-mkdir -p bundled/game/packs/us-rev1 bundled/user/saves
-printf 'us-rev1\n' > bundled/game/packs/ROMS
-printf 'boot-bytes!' > bundled/game/packs/us-rev1/boot
-printf '{"format": 2, "game": "monkeywars", "dump": {"id": "us-rev1", "sha256": "%064d"}, "files": [{"path": "boot", "size": 11, "sha256": "%064d"}]}\n' 0 0 > bundled/game/packs/us-rev1/pack.json
-printf 'keep' > bundled/user/saves/slot.sav
-./android_game_test "$work/bundled" bundled
+# A fresh install holds no packs: the launcher boots the engine, which asks for the ROM.
+mkdir -p fresh
+./android_game_test "$work/fresh"

@@ -216,19 +216,18 @@ static int missing_data(bool dialogs, const char *user, const InstAssets *assets
     } else if (assets->status == INST_ASSETS_OLDER) {
         (void)snprintf(title, sizeof title, "%s needs your ROM again", inst_game.product);
         (void)snprintf(text, sizeof text,
-                 "The game data in %s was extracted by an older version of %s. Drop your ROM into %s/roms, run %s Setup, or start %s with: %s --rom /path/to/rom.z64. Your saves and settings are kept.",
-                 user, inst_game.product, user, inst_game.product, inst_game.product, inst_game.game);
+                 "The game data in %s was extracted by an older version of %s. Drop your ROM into %s/roms, or start %s with: %s --rom /path/to/rom.z64. Your saves and settings are kept.",
+                 user, inst_game.product, user, inst_game.product, inst_game.game);
     } else if (assets->status == INST_ASSETS_DAMAGED) {
         (void)snprintf(title, sizeof title, "Your extracted game data is damaged");
         (void)snprintf(text, sizeof text,
-                 "The game data in %s/games/%s is damaged (%s). Drop your ROM into %s/roms, run %s Setup again, or start %s with: %s --rom /path/to/rom.z64",
-                 user, inst_game.game_id, assets->message, user, inst_game.product, inst_game.product, inst_game.game);
+                 "The game data in %s/games/%s is damaged (%s). Drop your ROM into %s/roms, or start %s with: %s --rom /path/to/rom.z64",
+                 user, inst_game.game_id, assets->message, user, inst_game.product, inst_game.game);
     } else {
         (void)snprintf(title, sizeof title, "%s needs your game cartridge data", inst_game.product);
         (void)snprintf(text, sizeof text,
-                 "%s does not include any game data. Drop your dump of %s (%s) into %s/roms, run %s Setup, or start %s with: %s --rom /path/to/rom.z64",
-                 inst_game.product, inst_game.title, supported_label(), user, inst_game.product, inst_game.product,
-                 inst_game.game);
+                 "%s does not include any game data. Drop your dump of %s (%s) into %s/roms, or start %s with: %s --rom /path/to/rom.z64",
+                 inst_game.product, inst_game.title, supported_label(), user, inst_game.product, inst_game.game);
     }
     message(dialogs, true, title, text);
     return EXIT_USER;

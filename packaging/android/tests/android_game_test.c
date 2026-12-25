@@ -11,7 +11,6 @@
 
 const InstGame inst_game = {.game = "monkeywars", .version = "monkeywars test"};
 static const char *storage;
-static bool bundled;
 static int engine_runs;
 
 static const ShimmyGameDescriptor test_game = {.id = "monkeywars", .title = "MonkeyWars"};
@@ -44,12 +43,11 @@ void Sys_CrashRecordStep(const char *step) {
     (void)step;
 }
 
-/* The engine program the launcher boots: it checks the arguments the launcher built and the packs it linked. */
+/* The engine program the launcher boots: it checks the arguments the launcher built. */
 int Sys_Main(int argc, char **argv) {
     const char *user = NULL;
     assert(argv[argc] == NULL);
     ++engine_runs;
-    assert(bundled);
     for (int i = 1; i < argc; ++i) {
         assert(strcmp(argv[i], "--rom") != 0);
         if (strcmp(argv[i], "--user-dir") == 0) {
@@ -61,18 +59,6 @@ int Sys_Main(int argc, char **argv) {
     snprintf(expected, sizeof expected, "%s/user", storage);
     assert(user && inst_user_dir(resolved, sizeof resolved, user, "/fallback") == 0);
     assert(strcmp(resolved, expected) == 0);
-    {
-        char check_path[INST_PATH + 64];
-        SDL_PathInfo info;
-        snprintf(check_path, sizeof check_path, "%s/packs/ROMS", resolved);
-        assert(SDL_GetPathInfo(check_path, &info) && info.size > 0);
-        snprintf(check_path, sizeof check_path, "%s/packs/us-rev1/pack.json", resolved);
-        assert(SDL_GetPathInfo(check_path, &info) && info.size > 0);
-        snprintf(check_path, sizeof check_path, "%s/packs/us-rev1/boot", resolved);
-        assert(SDL_GetPathInfo(check_path, &info) && info.size == 11);
-        snprintf(check_path, sizeof check_path, "%s/saves/slot.sav", resolved);
-        assert(SDL_GetPathInfo(check_path, &info) && info.size == 4);
-    }
     {
         /* Non-blocking pause lets the lifecycle watch detach GL, pause audio/input/guest, and handle quit cleanly. */
         const char *block_on_pause = SDL_GetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE);
@@ -99,24 +85,16 @@ int Sys_Main(int argc, char **argv) {
         }
         assert(saw_down == 1 && saw_up == 1);
     }
-    fprintf(stderr, "PASS private user folder %s with the linked packs\n", resolved);
+    fprintf(stderr, "PASS private user folder %s\n", resolved);
     return 0;
 }
 
 int main(int argc, char **argv) {
-    assert(argc == 3);
+    assert(argc == 2);
     storage = argv[1];
-    bundled = strcmp(argv[2], "bundled") == 0;
-    assert(bundled || strcmp(argv[2], "missing") == 0);
     assert(SDL_Init(SDL_INIT_EVENTS));
-    const int result = Android_RunGame(storage);
-    if (bundled) {
-        /* The setup packs are linked and the engine ran once. */
-        assert(result == 0 && engine_runs == 1 && crash_installs == 1);
-    } else {
-        /* No packs: the launcher refuses before the engine, the crash reporter and any ROM picker. */
-        assert(result == 1 && engine_runs == 0 && crash_installs == 0);
-    }
+    /* No packs: the engine runs all the same, since the game asks for the ROM itself. */
+    assert(Android_RunGame(storage) == 0 && engine_runs == 1 && crash_installs == 1);
     SDL_Quit();
     return 0;
 }

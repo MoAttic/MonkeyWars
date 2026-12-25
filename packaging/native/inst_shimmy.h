@@ -4,9 +4,8 @@
 /* The port's adapter onto the Shimmy kit. The Shimmy game descriptor is built from the generated install facts, versions
  * compare through Shimmy after our Debian "~" prerelease mark reads as SemVer "-", and the install mode (Standard, or
  * Portable when portable.txt sits beside the binary) picks the user and crash folders. Shimmy owns the setup wizard,
- * shortcuts, uninstaller and crash report on every platform. This port gives it the ROM callbacks: validation,
- * the cartridge packs laid into the stage, the glowing M as the brand icon, and the clean game binary with its shader
- * archive and default settings. */
+ * shortcuts, uninstaller and crash report. This port gives it the glowing M as the brand icon and the clean game
+ * binary with its default settings. Setup takes no ROM: the game asks for one on its first start. */
 #include "packaging/native/inst.h"
 #include "shimmy/paths.h"
 #include "shimmy/shimmy.h"
@@ -53,26 +52,14 @@ typedef struct {
     size_t defaults_size;
 } InstShimmyPayload;
 
-/* Adds the setup callbacks to `desc`: multi-media ROM selection, validation, extraction of the set and, with
- * `payload`, the clean game binary. `payload` must outlive `desc`. */
+/* With `payload`, adds to `desc` the callback that installs the clean game binary. `payload` must outlive `desc`. */
 void inst_shimmy_setup(ShimmyGameDescriptor *desc, const InstShimmyPayload *payload);
-
-/* ShimmyValidateMediaFn: accepts a known dump of a cartridge the port lays as a pack. The edition is its dump id and
- * label, so the setup keeps one ROM per cartridge. */
-bool inst_shimmy_validate_media(const char *path, char *edition_key, size_t edition_key_cap, char *edition_label,
-                                size_t edition_label_cap, char *err, size_t err_cap, void *userdata);
-
-/* ShimmyExtractMediaSetFn: copies each cartridge of the set once to <stage_dir>/roms/<dump id>.z64, the inbox the game
- * unpacks on its first launch. It extracts nothing itself. */
-bool inst_shimmy_extract_media_set(const char *const *paths, size_t path_count, const char *stage_dir,
-                                   ShimmyProgressFn progress_cb, void *progress_userdata, char *err, size_t err_cap,
-                                   void *userdata);
 
 /* ShimmyInstallBinaryFn: writes the payload's game and defaults (userdata, an InstShimmyPayload) into install_dir, each
  * through a temporary file renamed into place, then deletes the superseded files. False with the cause in err when a file
  * cannot be written or deleted. */
-bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *install_dir, const char *edition_key,
-                                char *err, size_t err_cap, void *userdata);
+bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *install_dir, char *err, size_t err_cap,
+                                void *userdata);
 
 /* Resolves this build's Standard or Portable paths for the running binary. `option` (--user-dir), when given, holds the
  * whole run: it replaces the user folder, and crash reports go to its crashes/ folder, which the next start with the same

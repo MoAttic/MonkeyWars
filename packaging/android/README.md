@@ -9,26 +9,22 @@ then runs offline against it.
 
 MonkeyWars carries no Java and no manifest. `packaging/android/apk.cmake` gives the
 MonkeyWars facts to Shimmy's `shimmy_android_apk` at the pin `cmake/install.cmake`
-declares. Shimmy owns the installer, uninstaller, crash report and SDL game Activities,
-renders both manifests and builds, aligns and signs the APKs. The port supplies
-`libmwinstaller.so` (the N64 ROM callbacks in `code/sys/android/android_installer_jni.c`
-on `shimmy/android_jni.h`), `libmain.so` (the game) and the brand assets.
+declares. Shimmy owns the launcher, crash report and SDL game Activities,
+renders the manifest and builds, aligns and signs the APK. The port supplies
+`libmain.so` (the game) and the brand assets.
 
-The default build carries arm64-v8a, armeabi-v7a, x86_64 and x86 in one universal installer APK.
+The default build carries arm64-v8a, armeabi-v7a, x86_64 and x86 in one universal APK.
 A debug build signs with a throwaway key; `--sign release` takes the key folder in
 `RAGE_ANDROID_KEY_DIR`.
 
-Install the installer on the selected test device.
+Install the APK on the selected test device.
 
 ```sh
-adb -s "$ANDROID_SERIAL" install -r "$OUT/MonkeyWarsInstaller-debug.apk"
+adb -s "$ANDROID_SERIAL" install -r "$OUT/MonkeyWars-debug.apk"
 ```
 
-Select one or more supported ROMs or ZIP archives. The installer verifies the dumps,
-lays the packs under the game's assets, takes the Sprite 507 monkey face as the game
-icon and signs a separate MonkeyWars.apk with its own local key.
-Allow this installer to request app installs and accept the Android package prompt.
-Launch MonkeyWars from its own icon. The game reads the bundled packs without a ROM picker.
+On its first start the game asks for a supported ROM or ZIP archive through the system
+file picker, verifies the dump and unpacks it into the app's private storage.
 
 Android input uses USB-C controllers (such as Razer Kishi) and Bluetooth
 gamepads through SDL3 with no on-screen touch overlay. See `CONTROLS.md` for
@@ -37,6 +33,5 @@ input details.
 Run the packager regressions with
 `sh packaging/android/tests/run_tests.sh`.
 `TMPDIR="$scratch" packaging/android/tests/run_android_game.sh` (SDL3 development
-files required) runs the real launcher against a stand in game entry. It proves the
-bundled pack link keeps saves, and that a start with no packs ends with code 1 and never
-asks for a ROM.
+files required) runs the real launcher against a stand in game entry. It proves a fresh
+install boots the engine, which then asks for a ROM.

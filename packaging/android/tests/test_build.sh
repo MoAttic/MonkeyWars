@@ -27,21 +27,16 @@ if grep -Eq 'javac|d8|aapt2|apksigner|sed -i|sed .*Manifest' "$BUILD"; then
     exit 1
 fi
 
-# 2. The facts apk.cmake gives shimmy_android_apk for the single game APK with first-run setup.
-for fact in 'GAME_ACTIVITY SDL' 'SDL_JAVA_DIR' 'EXTRACTOR_LIBRARY mwinstaller' 'EXTRACTOR_NATIVE_LIBS' 'MULTI_MEDIA' \
-    'MEDIA_EXTENSIONS .z64 .n64 .v64 .zip' 'ACCENT_RGB 0xC76B12' 'android:glEsVersion=\"0x00030000\"' \
-    'LOGO_PNG "${glow}"' 'ICON_PNG "${glow}"' 'PACKAGE_ID org.monkeywars.game' \
-    'DATA_DIR game' 'DATA_MARKER_FILE packs/ROMS' 'TEST_KEY' \
-    'SUPPORT_URL https://ko-fi.com/moalawi' 'KEYSTORE_PASSWORD_FILE' \
-    '"${abi}=${work}/libs/${abi}/libmwinstaller.so"'; do
+# 2. The facts apk.cmake gives shimmy_android_apk for the single game APK.
+for fact in 'GAME_ACTIVITY SDL' 'SDL_JAVA_DIR' 'ACCENT_RGB 0xC76B12' 'android:glEsVersion=\"0x00030000\"' \
+    'ICON_PNG "${glow}"' 'PACKAGE_ID org.monkeywars.game' 'TEST_KEY' 'KEYSTORE_PASSWORD_FILE'; do
     grep -Fq -- "$fact" "$APK" || { echo "FAIL: apk.cmake misses $fact" >&2; exit 1; }
 done
 for removed in INSTALLER_PACKAGE_ID GAME_PACKAGE_ID GAME_ICON_PNG INSTALLER_ICON_PNG \
-    GENERATED_APK_NAME SIGNING_NAME INSTALLER_NATIVE_LIBRARY GAME_TEMPLATE_OUTPUT GENERATED_KEY; do
+    GENERATED_APK_NAME SIGNING_NAME INSTALLER_NATIVE_LIBRARY GAME_TEMPLATE_OUTPUT GENERATED_KEY \
+    MEDIA_LABEL MEDIA_EXTENSIONS MULTI_MEDIA EXTRACTOR_ DATA_DIR DATA_MARKER_FILE LOGO_PNG SUPPORT_URL; do
     ! grep -Fq -- "$removed" "$APK" || { echo "FAIL: apk.cmake keeps removed $removed" >&2; exit 1; }
 done
-grep -Fq 'SHIMMY_ANDROID_EXTRACTOR(validate, extract)' "$ROOT/code/sys/android/android_installer_jni.c"
-grep -Fq '%s/game/packs' "$ROOT/code/sys/android/android_game.c"
 # The native library takes the one video body with the GLES3 device, the shared shader text and no ROM picker.
 CMAKE_ANDROID="$ANDROID_DIR/android.cmake"
 grep -Fq 'code/sys/android/android_entry.c' "$CMAKE_ANDROID"
@@ -108,7 +103,7 @@ grep -Fq -- '-DANDROID_ABI=arm64-v8a' "$c1/cmake-args"
 grep -Fq -- '-DANDROID_ABI=armeabi-v7a' "$c1/cmake-args"
 grep -Fq -- '-DANDROID_ABI=x86_64' "$c1/cmake-args"
 grep -Fq -- '-DANDROID_ABI=x86' "$c1/cmake-args"
-grep -Fq -- '--target main mwinstaller' "$c1/cmake-args"
+grep -Eq -- '--target main$' "$c1/cmake-args"
 [ -f "$c1/out/native-arm64-v8a/sdl3-java/SDLActivity.java" ]
 [ -f "$c1/out/native-arm64-v8a/shimmy/cmake/ShimmyAndroidApk.cmake" ]
 [ -f "$c1/out/native-arm64-v8a/shimmy/assets/kofi-badge-4x.png" ]

@@ -1,11 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Android entry of the real game: the MoTech engine program (Sys_Main in sys_game_entry.c).
- *   - MonkeyWars.apk ships with Shimmy's first-run setup (packaging/android/apk.cmake). Setup extracts
- *     verified game packs into <storage>/game/packs/ (DATA_DIR=game, DATA_MARKER_FILE=packs/ROMS);
- *     Android_RunGame links <user>/packs to it (preserving saves and settings in <user>/) and boots
- *     directly into the game.
- *   - Launching the game Activity directly without setup data is a refusal: the game reads no cartridge, so there is
- *     nothing to pick and no packs to boot, and the run ends with a log line that says to run the setup.
+ *   - MonkeyWars.apk carries no game data (packaging/android/apk.cmake). With no packs in <storage>/user the game
+ *     shows its first run screen, takes a ROM from the system file picker and unpacks it there.
  *   - The mesh shaders are text embedded in the library (shaders.cmake, prologue_es3.glsl), so no shader file travels
  *     in the APK. SDL_GetBasePath answers with the program folder under the app storage.
  *   - Shimmy's capture writes a native crash's record into the app's shimmy_crashes folder, the one
@@ -23,7 +19,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 static char program_dir[INST_PATH];
@@ -97,50 +92,6 @@ const char *SDL_GetBasePath(void) {
     return program_dir[0] ? program_dir : NULL;
 }
 
-/* When Shimmy's first-run setup extracted packs into <storage>/game/packs/ (ROMS + <dump_id>/),
- * link <user>/packs to it while keeping player saves, settings, and Controller Paks untouched.
- * Returns true if first-run setup packs are ready. */
-static bool link_setup_packs(const char *storage, const char *user, bool *present) {
-    char src_packs[INST_PATH], src_roms[INST_PATH], dst_packs[INST_PATH];
-    if (snprintf(src_packs, sizeof src_packs, "%s/game/packs", storage) >= (int)sizeof src_packs ||
-        snprintf(src_roms, sizeof src_roms, "%s/ROMS", src_packs) >= (int)sizeof src_roms ||
-        snprintf(dst_packs, sizeof dst_packs, "%s/packs", user) >= (int)sizeof dst_packs) {
-        *present = false;
-        return false;
-    }
-
-    SDL_PathInfo roms_info;
-    if (!SDL_GetPathInfo(src_roms, &roms_info) || roms_info.type != SDL_PATHTYPE_FILE) {
-        *present = false;
-        return false;
-    }
-    *present = true;
-    if (roms_info.size == 0 || !SDL_CreateDirectory(user))
-        return false;
-
-    struct stat st;
-    if (lstat(dst_packs, &st) == 0) {
-        if (S_ISLNK(st.st_mode)) {
-            char target[INST_PATH];
-            const ssize_t n = readlink(dst_packs, target, sizeof target - 1);
-            if (n > 0 && (size_t)n < sizeof target) {
-                target[n] = '\0';
-                if (strcmp(target, src_packs) == 0)
-                    return true;
-            }
-            if (unlink(dst_packs) != 0)
-                return false;
-        } else if (!SDL_RemovePath(dst_packs)) {
-            return false;
-        }
-    }
-
-    if (symlink(src_packs, dst_packs) != 0)
-        return false;
-    SDL_Log("game: linked first-run setup packs from %s", src_packs);
-    return true;
-}
-
 int Android_RunGame(const char *storage) {
     route_stderr_to_logcat();
     /* Let the event watch pause GL, audio, input, and guest simulation synchronously without
@@ -154,14 +105,6 @@ int Android_RunGame(const char *storage) {
         return 1;
     }
     (void)SDL_CreateDirectory(program_dir);
-    bool present;
-    if (!link_setup_packs(storage, user, &present)) {
-        if (present)
-            SDL_Log("game: cannot link the first-run setup packs");
-        else
-            SDL_Log("game: no game packs in %s/game/packs, run the first-run setup", storage);
-        return 1;
-    }
     /* Android has no console: the renderer's logger (spdlog) writes to stdout, so it goes to a file beside the game log. */
     char logs[INST_PATH + 64], logs_dir[INST_PATH + 32], session_log[INST_PATH + 64];
     (void)snprintf(logs_dir, sizeof(logs_dir), "%s/logs", user);

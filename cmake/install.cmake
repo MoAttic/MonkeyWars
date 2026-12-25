@@ -105,7 +105,7 @@ execute_process(COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}
     "-DPACKAGE=${RAGE_PACKAGE}" ${version_args} -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/version.cmake")
 
 # Shimmy, the shared installer kit: the setup wizard (shimmy_installer_main), shortcuts, install modes, the crash
-# reporter and the uninstaller. MonkeyWars gives it only the legacy ROM callbacks and brand assets
+# reporter and the uninstaller. MonkeyWars gives it only the install callback and brand assets
 # (packaging/native/inst_shimmy.c). Its own tests stay out of this tree's CTest. The desktop builds take its native
 # windows. Android shows them through Shimmy's own Activities, so its native library has no window. Shimmy also owns
 # the SDL3 Wayland keyboard patch (cmake/sdl3.cmake) and the Linux Debian Recommends (cmake/package.cmake).
@@ -114,11 +114,7 @@ if(ANDROID)
 else()
     set(SHIMMY_BUILD_GUI ON CACHE BOOL "" FORCE)
 endif()
-if(TARGET SDL3::SDL3 OR TARGET SDL3::SDL3-static)
-    set(SHIMMY_BUILD_RUNTIME ON CACHE BOOL "" FORCE)
-else()
-    set(SHIMMY_BUILD_RUNTIME OFF CACHE BOOL "" FORCE)
-endif()
+set(SHIMMY_BUILD_RUNTIME OFF CACHE BOOL "" FORCE)
 set(SHIMMY_BUILD_ANDROID_TESTS OFF CACHE BOOL "" FORCE)
 rage_dep(shimmy https://github.com/MoAttic/Shimmy.git f85498dbb1f87c78aaff945b988a48ce6f9958be EXCLUDE_FROM_ALL)
 set(BUILD_TESTING OFF)

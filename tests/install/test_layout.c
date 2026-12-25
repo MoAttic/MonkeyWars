@@ -230,34 +230,6 @@ static void desktop_install(const char *work, const InstRom *rom, const InstDump
     user_files_kept("uninstall preserves player files");
 }
 
-/* Shimmy's wizard runs these: validation names the cartridge and the set drops each cartridge once into the stage's roms
- * inbox, which the game unpacks on its first launch. */
-static void shimmy_setup(const char *rom_dir, const char *work, const InstRom *us_rom, const InstRom *de_rom) {
-    char us[INST_PATH], de[INST_PATH], stage[INST_PATH], listing[512], key[64], label[128], err[1024] = "";
-    snprintf(us, sizeof us, "%s", path(rom_dir, "baserom.us.z64"));
-    snprintf(de, sizeof de, "%s", path(rom_dir, "baserom.de.z64"));
-    Test_Check(inst_shimmy_validate_media(us, key, sizeof key, label, sizeof label, err, sizeof err, NULL) &&
-                   !strcmp(key, "us") && label[0],
-               "a supported ROM is named by its cartridge");
-    snprintf(stage, sizeof stage, "%s/shimmy-stage", work);
-    nftw(stage, unlink_one, 16, FTW_DEPTH | FTW_PHYS);
-    const char *const set[] = {de, us, de};
-    Test_Check(inst_shimmy_extract_media_set(set, 3, stage, NULL, NULL, err, sizeof err, NULL), err);
-    folder_listing(stage, listing, sizeof listing);
-    Test_Check(!strcmp(listing, "roms"), "the stage holds the roms inbox and no unpacked files");
-    const char *inbox = path(stage, "roms");
-    folder_listing(inbox, listing, sizeof listing);
-    Test_Check(!strcmp(listing, "de.z64 us.z64"), "the inbox holds each cartridge once and no temporary file");
-    const InstRom *const want[] = {us_rom, de_rom};
-    const char *const name[] = {"roms/us.z64", "roms/de.z64"};
-    for (size_t i = 0; i < 2; ++i) {
-        size_t size = 0;
-        char *held = slurp(path(stage, name[i]), &size);
-        Test_Check(held && size == want[i]->size && !memcmp(held, want[i]->bytes, size), "an inbox ROM is the whole cartridge");
-        free(held);
-    }
-}
-
 int main(int argc, char **argv) {
     Test_Check(argc == 3, "usage: test_layout ROM_DIR WORK_DIR");
     if (!argv[1][0])
@@ -362,7 +334,6 @@ int main(int argc, char **argv) {
     }
 
     desktop_install(argv[2], rom, dump);
-    shimmy_setup(argv[1], argv[2], us, de);
     for (size_t i = 0; i < 5; ++i)
         inst_rom_free(&rom[i]);
     free(before.text);

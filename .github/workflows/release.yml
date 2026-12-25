@@ -508,8 +508,8 @@ jobs:
           stage="$RUNNER_TEMP/android-stage/native-$ABI"
           mkdir -p "$stage"
           strip="$(command -v llvm-strip)"
-          cp -- "$native/libmain.so" "$native/libmwinstaller.so" "$native/libSDL3.so" "$stage/"
-          "$strip" --strip-unneeded "$stage/libmain.so" "$stage/libmwinstaller.so" "$stage/libSDL3.so"
+          cp -- "$native/libmain.so" "$native/libSDL3.so" "$stage/"
+          "$strip" --strip-unneeded "$stage/libmain.so" "$stage/libSDL3.so"
           cp -- "$native/monkeywars_glow_icon.png" "$stage/"
           if [ -d "$native/native-shadow-licenses" ]; then
             cp -R -- "$native/native-shadow-licenses" "$stage/native-shadow-licenses"

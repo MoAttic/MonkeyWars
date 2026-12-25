@@ -2,8 +2,8 @@
 #ifndef ANDROID_GAME_H
 #define ANDROID_GAME_H
 /**
- * Boots the game from the packs the first-run setup extracted into <storage>/game/packs. Storage is the app's private
- * directory. With no packs there, or packs that cannot be linked, the run ends at once with a log line and code 1.
+ * Boots the game with its user folder at <storage>/user. Storage is the app's private directory. With no packs there
+ * the game asks for a ROM and unpacks it.
  *
  * @param storage The app's internal storage path.
  * @return The game's exit code.

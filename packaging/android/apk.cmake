@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The MonkeyWars facts of Shimmy's Android packaging (cmake/ShimmyAndroidApk.cmake): one game APK with first-run setup,
-# from the native build of every ABI. MonkeyWars carries no Java, no manifest and no APK tooling.
+# The MonkeyWars facts of Shimmy's Android packaging (cmake/ShimmyAndroidApk.cmake): one game APK from the native build of every ABI. MonkeyWars carries no Java, no manifest and no APK tooling.
 #
 #   cmake -DNATIVE_BASE=<dir> -DABIS="arm64-v8a;x86_64" -DOUT=<game.apk> -DVERSION=<version>
 #         -DSIGN=debug|release [-DKEY_DIR=<dir holding keystore.jks, alias, storepass, keypass>]
 #         [-DSTRIP=<llvm-strip>] -P packaging/android/apk.cmake
 #
 # <NATIVE_BASE>-<abi> holds what packaging/android/build.sh --native-only leaves: libmain.so, libSDL3.so,
-# libmwinstaller.so, monkeywars_glow_icon.png, native-shadow-licenses/, sdl3-java/ and shimmy/
+# monkeywars_glow_icon.png, native-shadow-licenses/, sdl3-java/ and shimmy/
 # (the pinned Shimmy cmake/, android/, and assets/ folders). The first ABI gives the files every ABI shares. ANDROID_HOME names
 # the SDK.
 cmake_minimum_required(VERSION 3.18)
@@ -23,17 +22,15 @@ include("${shared}/shimmy/cmake/ShimmyAndroidApk.cmake")
 set(work "${NATIVE_BASE}-apk")
 file(REMOVE_RECURSE "${work}/libs")
 # Native libraries load straight from stored entries, so they ship stripped.
-set(extractor_libs "")
 set(game_libs "")
 foreach(abi IN LISTS ABIS)
     file(MAKE_DIRECTORY "${work}/libs/${abi}")
-    foreach(lib libmwinstaller.so libmain.so libSDL3.so)
+    foreach(lib libmain.so libSDL3.so)
         file(COPY_FILE "${NATIVE_BASE}-${abi}/${lib}" "${work}/libs/${abi}/${lib}")
         if(STRIP)
             execute_process(COMMAND "${STRIP}" --strip-unneeded "${work}/libs/${abi}/${lib}" COMMAND_ERROR_IS_FATAL ANY)
         endif()
     endforeach()
-    list(APPEND extractor_libs "${abi}=${work}/libs/${abi}/libmwinstaller.so")
     list(APPEND game_libs "${abi}=${work}/libs/${abi}/libmain.so" "${abi}=${work}/libs/${abi}/libSDL3.so")
 endforeach()
 set(asset_dirs "")
@@ -70,12 +67,9 @@ shimmy_android_apk(
     WORK_DIR "${work}" OUTPUT "${OUT}"
     VERSION_NAME "${version_name}" VERSION_CODE "${version_code}"
     GAME_ID monkeywars TITLE MonkeyWars PACKAGE_ID org.monkeywars.game
-    ACCENT_RGB 0xC76B12 MEDIA_LABEL "N64 ROM" MEDIA_EXTENSIONS .z64 .n64 .v64 .zip MULTI_MEDIA
-    LOGO_PNG "${glow}" ICON_PNG "${glow}"
-    ISSUE_URL https://github.com/MoAttic/MonkeyWars/issues/new SUPPORT_URL https://ko-fi.com/moalawi
-    EXTRACTOR_LIBRARY mwinstaller EXTRACTOR_NATIVE_LIBS ${extractor_libs}
+    ACCENT_RGB 0xC76B12 ICON_PNG "${glow}"
+    ISSUE_URL https://github.com/MoAttic/MonkeyWars/issues/new
     GAME_ACTIVITY SDL GAME_NATIVE_LIBS ${game_libs} SDL_JAVA_DIR "${shared}/sdl3-java"
-    DATA_DIR game DATA_MARKER_FILE packs/ROMS
     GAME_ASSET_DIRS ${asset_dirs}
     GAME_FEATURES_XML "<uses-feature android:glEsVersion=\"0x00030000\" android:required=\"true\" />
     <uses-feature android:name=\"android.hardware.touchscreen\" android:required=\"false\" />

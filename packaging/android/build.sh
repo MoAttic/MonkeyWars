@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds the Android game APK with the SDK/NDK only: cmake + ninja for the native libraries, then Shimmy's packaging
-# (packaging/android/apk.cmake over cmake/ShimmyAndroidApk.cmake) for the single game APK with first-run setup.
-# MonkeyWars carries no Java and no manifest: Shimmy owns the launcher, first-run setup, crash report and SDL game
-# Activities. libmwinstaller.so holds the N64 ROM callbacks (code/sys/android/android_installer_jni.c) and libmain.so
-# the game.
+# (packaging/android/apk.cmake over cmake/ShimmyAndroidApk.cmake) for the single game APK.
+# MonkeyWars carries no Java and no manifest: Shimmy owns the launcher, crash report and SDL game Activities.
+# libmain.so is the game, and it asks for the ROM on its first start.
 #
 #   ANDROID_HOME   SDK root (platforms;android-35, build-tools, ndk;29.0.14206865)   required
 #   The native libraries are built by Clang 23 and lld 23 (tools/ci/install-llvm.sh, first on PATH) against the NDK r29
@@ -16,7 +15,7 @@
 #   RAGE_PROFILE   ON builds a Tracy capture library (OFF by default)
 #   --sign MODE    debug (default, a throwaway key) or release
 #   --version V    the package version, required for release
-#   --native-only  build libmain.so, libSDL3.so, libmwinstaller.so, monkeywars_glow_icon.png and
+#   --native-only  build libmain.so, libSDL3.so, monkeywars_glow_icon.png and
 #                  native-shadow-licenses for the requested ABIs, copy SDL's Java sources into <native>-<abi>/sdl3-java
 #                  and the pinned Shimmy cmake/ and android/ folders into <native>-<abi>/shimmy, and exit
 #   --package-only skip cmake and ninja: package the APK from the native-<abi> directories --native-only runs left
@@ -104,7 +103,7 @@ if [ "$mode" != package ]; then
             esac
         fi
         "${configure[@]}"
-        nice cmake --build "$native-$abi" -j"$jobs" --target main mwinstaller
+        nice cmake --build "$native-$abi" -j"$jobs" --target main
         # What --package-only needs on another machine travels in the native tree.
         sdl_src=$(cat "$native-$abi/sdl3-source-dir.txt")
         shimmy_src=$(cat "$native-$abi/shimmy-source-dir.txt")

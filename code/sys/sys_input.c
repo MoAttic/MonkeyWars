@@ -230,6 +230,10 @@ bool Sys_ConsolePoll(char *line, size_t capacity)
 void Sys_InputShutdown(void)
 {
     IN_Shutdown();
+    /* The window goes away next, so a later start must not read this one's capture state. */
+    mouse_captured = false;
+    cursor_shown = true;
+    last_decision = (MoTechCaptureDecision){0};
 }
 
 /**

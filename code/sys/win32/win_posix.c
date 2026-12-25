@@ -7,6 +7,7 @@
 #include <ftw.h>
 #include <io.h>
 #include <stdarg.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -70,20 +71,22 @@ int rage_win_kill(long long pid, int signal) {
 /* A directory cannot be open()ed on Windows. The installer opens one only to fsync it, which has no Windows
  * equivalent (NTFS journals the rename), so a directory yields a handle on the null device whose commit succeeds. */
 int rage_win_open(const char *path, int flags, ...) {
-    int mode = _S_IREAD | _S_IWRITE;
-    if (flags & _O_CREAT) {
+    const unsigned bits = (unsigned)flags;
+    const unsigned owner = (unsigned)_S_IREAD | (unsigned)_S_IWRITE;
+    int mode = (int)owner;
+    if (bits & (unsigned)_O_CREAT) {
         va_list args;
         va_start(args, flags);
         mode = va_arg(args, int);
         va_end(args);
-        if (!(mode & (_S_IREAD | _S_IWRITE)))
-            mode = _S_IREAD | _S_IWRITE;
+        if (!((unsigned)mode & owner))
+            mode = (int)owner;
     }
     DWORD attributes = GetFileAttributesA(path);
     if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) &&
-        !(flags & (_O_WRONLY | _O_RDWR)))
-        return _open("NUL", _O_RDONLY | _O_BINARY);
-    return _open(path, flags | _O_BINARY, mode); /* game data is bytes, never text */
+        !(bits & ((unsigned)_O_WRONLY | (unsigned)_O_RDWR)))
+        return _open("NUL", (int)((unsigned)_O_RDONLY | (unsigned)_O_BINARY));
+    return _open(path, (int)(bits | (unsigned)_O_BINARY), mode); /* game data is bytes, never text */
 }
 
 int rage_win_fsync(int fd) {
@@ -96,7 +99,7 @@ int rage_win_fsync(int fd) {
 int rage_win_remove(const char *path) {
     DWORD attributes = GetFileAttributesA(path);
     if (attributes == INVALID_FILE_ATTRIBUTES) {
-        errno = ENOENT;
+        errno = last_error_to_errno(GetLastError());
         return -1;
     }
     if ((attributes & FILE_ATTRIBUTE_DIRECTORY) ? RemoveDirectoryA(path) : DeleteFileA(path))
@@ -110,22 +113,42 @@ struct tm *rage_win_gmtime_r(const time_t *when, struct tm *out) {
     return _gmtime64_s(out, &wide) ? NULL : out;
 }
 
+/* A junction or symbolic link: a reparse point that stands for another path. Other reparse points (cloud
+ * placeholders) are ordinary entries. One whose tag cannot be read counts as a link, so it is never descended. */
+static int is_link(const char *path) {
+    DWORD attributes = GetFileAttributesA(path);
+    if (attributes == INVALID_FILE_ATTRIBUTES || !(attributes & FILE_ATTRIBUTE_REPARSE_POINT))
+        return 0;
+    WIN32_FIND_DATAA entry;
+    HANDLE find = FindFirstFileA(path, &entry);
+    if (find == INVALID_HANDLE_VALUE)
+        return 1;
+    FindClose(find);
+    return IsReparseTagNameSurrogate(entry.dwReserved0) != 0;
+}
+
 static int walk(const char *path, int (*fn)(const char *, const struct stat *, int, struct FTW *), int flags,
                 int level) {
-    struct stat st;
+    struct stat st = {0};
     struct FTW info = {0, level};
+    /* stat() follows links, so a physical walk asks first and hands the link itself to fn. */
+    if (((unsigned)flags & (unsigned)FTW_PHYS) && is_link(path))
+        return fn(path, &st, FTW_SL, &info);
     if (stat(path, &st))
         return fn(path, &st, FTW_NS, &info);
     if (!S_ISDIR(st.st_mode))
         return fn(path, &st, FTW_F, &info);
-    if (!(flags & FTW_DEPTH)) {
+    const bool depth_first = ((unsigned)flags & (unsigned)FTW_DEPTH) != 0;
+    if (!depth_first) {
         int rc = fn(path, &st, FTW_D, &info);
         if (rc)
             return rc;
     }
     char pattern[4096];
-    if (snprintf(pattern, sizeof pattern, "%s\\*", path) >= (int)sizeof pattern)
+    if (snprintf(pattern, sizeof pattern, "%s\\*", path) >= (int)sizeof pattern) {
+        errno = ENAMETOOLONG;
         return -1;
+    }
     WIN32_FIND_DATAA entry;
     HANDLE find = FindFirstFileA(pattern, &entry);
     if (find != INVALID_HANDLE_VALUE) {
@@ -135,6 +158,7 @@ static int walk(const char *path, int (*fn)(const char *, const struct stat *, i
             char child[4096];
             if (snprintf(child, sizeof child, "%s\\%s", path, entry.cFileName) >= (int)sizeof child) {
                 FindClose(find);
+                errno = ENAMETOOLONG;
                 return -1;
             }
             int rc = walk(child, fn, flags, level + 1);
@@ -145,7 +169,7 @@ static int walk(const char *path, int (*fn)(const char *, const struct stat *, i
         } while (FindNextFileA(find, &entry));
         FindClose(find);
     }
-    return (flags & FTW_DEPTH) ? fn(path, &st, FTW_DP, &info) : 0;
+    return depth_first ? fn(path, &st, FTW_DP, &info) : 0;
 }
 
 int nftw(const char *path, int (*fn)(const char *, const struct stat *, int, struct FTW *), int descriptors,

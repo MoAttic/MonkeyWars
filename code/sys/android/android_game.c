@@ -11,7 +11,6 @@
  *   - Shimmy's capture writes a native crash's record into the app's shimmy_crashes folder, the one
  *     ShimmyCrash uses for Java exceptions. Shimmy's SDL game Activity shows it in
  *     ShimmyCrashReportActivity on the next start. */
-#define _XOPEN_SOURCE 700
 #include "android_game.h"
 #include "sys/sys_crash.h"
 #include "sys/sys_engine.h"
@@ -66,20 +65,22 @@ static void route_stderr_to_logcat(void) {
         SDL_Log("game: no stderr pipe for logcat");
         return;
     }
-    if (dup2(fds[1], STDERR_FILENO) < 0) {
+    /* The reader starts before stderr moves: a pipe nobody drains would block the game once it filled. */
+    pthread_t reader;
+    if (pthread_create(&reader, NULL, stderr_to_logcat, (void *)(intptr_t)fds[0]) != 0) {
         close(fds[0]);
         close(fds[1]);
+        SDL_Log("game: no logcat reader for stderr");
+        return;
+    }
+    (void)pthread_detach(reader);
+    if (dup2(fds[1], STDERR_FILENO) < 0) {
+        close(fds[1]); /* the reader sees the end of the pipe and closes its side */
         SDL_Log("game: stderr cannot reach logcat");
         return;
     }
     close(fds[1]);
-    setvbuf(stderr, NULL, _IOLBF, 0);
-    pthread_t reader;
-    if (pthread_create(&reader, NULL, stderr_to_logcat, (void *)(intptr_t)fds[0]) != 0) {
-        SDL_Log("game: no logcat reader for stderr");
-        return;
-    }
-    pthread_detach(reader);
+    (void)setvbuf(stderr, NULL, _IOLBF, 0);
 }
 
 static int run_game(int argc, char **argv) {
@@ -187,7 +188,7 @@ int Android_RunGame(const char *storage) {
     }
     (void)snprintf(logs, sizeof(logs), "%s/stdout.log", logs_dir);
     if (freopen(logs, "w", stdout))
-        setvbuf(stdout, NULL, _IONBF, 0);
+        (void)setvbuf(stdout, NULL, _IONBF, 0);
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight"); /* the game's picture is landscape */
     char *argv[] = {"ragewars", "--user-dir", user, NULL};
     const int rc = run_game(3, argv);

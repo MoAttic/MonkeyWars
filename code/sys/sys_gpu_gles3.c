@@ -742,7 +742,8 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
     const size_t seal_range_count = seal_on ? seal_count : 0;
     size_t next_seal = 0;
     GLuint bound_texture = 0, bound_sampler = 0;
-    float bound_uniforms[68];
+    /* The bytes of the last material block, compared as words so no float is compared through memory. */
+    uint32_t bound_uniforms[68];
     bool have_uniforms = false;
     for (size_t p = 0; p < pass_count; ++p) {
         const R_Pass *p_desc = &passes[p];
@@ -875,9 +876,9 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
                                       ? 1.0f
                                       : 0.0f,
                                   (float)(lights_used & 0xFFFFu),
-                                  (float)(lights_used >> 16),
+                                  (float)(lights_used >> 16u),
                                   (float)(casters_used & 0xFFFFu),
-                                  (float)(casters_used >> 16),
+                                  (float)(casters_used >> 16u),
                                   (float)p_desc->fog.mix,
                                   state.two_cycle ? 1.0f : 0.0f,
                                   scale_s,
@@ -899,11 +900,14 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
                 uniforms[67] = (float)light_set->shadow_quality;
             }
             /* A batch that repeats the last one's uniforms, texture and sampler sets nothing again. */
-            if (!have_uniforms || memcmp(bound_uniforms, uniforms, sizeof(uniforms)) != 0) {
+            uint32_t words[68];
+            static_assert(sizeof words == sizeof uniforms, "one word per uniform");
+            memcpy(words, uniforms, sizeof words);
+            if (!have_uniforms || memcmp(bound_uniforms, words, sizeof words) != 0) {
                 glBindBuffer(GL_UNIFORM_BUFFER, material_block);
                 glBufferData(GL_UNIFORM_BUFFER, (GLsizeiptr)sizeof(uniforms), uniforms, GL_STREAM_DRAW);
                 glBindBufferBase(GL_UNIFORM_BUFFER, 1, material_block);
-                memcpy(bound_uniforms, uniforms, sizeof(uniforms));
+                memcpy(bound_uniforms, words, sizeof words);
                 have_uniforms = true;
             }
             const GLuint texture = material->texture_index == R_TEXTURE_NONE ? white_texture : textures[material->texture_index];
@@ -955,6 +959,11 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
             glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
             armed_width = width;
             armed_height = height;
+            /* With no fence the copy can never be read, and a kept buffer would refuse every later capture. */
+            if (!armed_sync) {
+                glDeleteBuffers(1, &armed_pbo);
+                armed_pbo = 0;
+            }
         }
         armed_request = false;
     }
@@ -1189,21 +1198,25 @@ static bool gpu_read_armed(unsigned char **out_rgb, uint32_t *out_w, uint32_t *o
         return false;
     bool ok = false;
     const GLenum state = glClientWaitSync(armed_sync, 0, 0);
-    if (state == GL_ALREADY_SIGNALED || state == GL_CONDITION_SATISFIED) {
-        const size_t bytes = (size_t)armed_width * (size_t)armed_height * 4u;
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, armed_pbo);
-        const unsigned char *mapped = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr)bytes, GL_MAP_READ_BIT);
-        unsigned char *packed = mapped ? SDL_malloc((size_t)armed_width * (size_t)armed_height * 3u) : NULL;
-        if (packed) {
-            pack_rgb_top_down(packed, mapped, armed_width, armed_height);
-            *out_rgb = packed;
-            *out_w = (uint32_t)armed_width;
-            *out_h = (uint32_t)armed_height;
-            ok = true;
+    /* A failed wait never succeeds later, so it releases the capture like a finished one. */
+    if (state != GL_TIMEOUT_EXPIRED) {
+        if (state != GL_WAIT_FAILED) {
+            const size_t bytes = (size_t)armed_width * (size_t)armed_height * 4u;
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, armed_pbo);
+            const unsigned char *mapped =
+                glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr)bytes, GL_MAP_READ_BIT);
+            unsigned char *packed = mapped ? SDL_malloc((size_t)armed_width * (size_t)armed_height * 3u) : NULL;
+            if (packed) {
+                pack_rgb_top_down(packed, mapped, armed_width, armed_height);
+                *out_rgb = packed;
+                *out_w = (uint32_t)armed_width;
+                *out_h = (uint32_t)armed_height;
+                ok = true;
+            }
+            if (mapped)
+                glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
         }
-        if (mapped)
-            glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
         glDeleteSync(armed_sync);
         glDeleteBuffers(1, &armed_pbo);
         armed_sync = NULL;

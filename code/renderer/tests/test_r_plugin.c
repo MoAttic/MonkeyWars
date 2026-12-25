@@ -6,6 +6,7 @@
 #include "renderer/r_smp.h"
 #include "test_check.h"
 
+#include <SDL3/SDL_stdinc.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
@@ -286,6 +287,62 @@ static void live_switch(bool start_smp) {
     R_PluginShutdown();
 }
 
+/** SDL's allocator as it was before startup_thread_failure replaced it. */
+static SDL_malloc_func sdl_malloc;
+static SDL_calloc_func sdl_calloc;
+
+/** Set once SDL copied the render thread's name, which SDL_CreateThread does before it allocates the thread. */
+static bool render_thread_asked;
+
+/**
+ * SDL malloc that notes the copy of the render thread's name.
+ *
+ * @param size Bytes asked for.
+ * @return What SDL's own allocator gives.
+ */
+static void *SDLCALL watch_malloc(size_t size) {
+    render_thread_asked = render_thread_asked || size == sizeof "render";
+    return sdl_malloc(size);
+}
+
+/**
+ * SDL calloc that refuses everything after the render thread's name was copied, so that thread is not created.
+ *
+ * @param count Elements asked for.
+ * @param size Bytes of one element.
+ * @return NULL after the name was copied, else what SDL's own allocator gives.
+ */
+static void *SDLCALL refuse_render_thread(size_t count, size_t size) {
+    return render_thread_asked ? nullptr : sdl_calloc(count, size);
+}
+
+/**
+ * Binds with r_smp 1 while SDL cannot create the render thread, then again once it can.
+ */
+static void startup_thread_failure(void) {
+    const R_HostSys sys = {.present = fake_present,
+                           .capture_to_memory = fake_capture,
+                           .free_capture = fake_free_capture,
+                           .render_target_size = fake_render_target_size,
+                           .update_resources = fake_update_resources,
+                           .render = fake_render,
+                           .set_render_size = fake_set_render_size};
+    SDL_realloc_func sdl_realloc;
+    SDL_free_func sdl_free;
+    SDL_GetMemoryFunctions(&sdl_malloc, &sdl_calloc, &sdl_realloc, &sdl_free);
+    Test_Check(SDL_SetMemoryFunctions(watch_malloc, refuse_render_thread, sdl_realloc, sdl_free),
+               "the render thread is made to fail");
+    Test_Check(R_PluginBind(&sys, true) == MOTECH_OK, "the platform binds without a render thread");
+    Test_Check(!R_PluginSmp(), "a render thread that did not start is not reported");
+    const uint32_t drawn = atomic_load(&rendered);
+    textured_frame(R_RendererApi());
+    Test_Check(atomic_load(&rendered) == drawn + 1, "the frame is drawn on the calling thread");
+    R_PluginShutdown();
+    Test_Check(SDL_SetMemoryFunctions(sdl_malloc, sdl_calloc, sdl_realloc, sdl_free), "threads can start again");
+    Test_Check(R_PluginBind(&sys, true) == MOTECH_OK && R_PluginSmp(), "a started render thread is reported");
+    R_PluginShutdown();
+}
+
 /**
  * Replays the passes of a finished frame at any number of presents a second: every replay draws and presents once, the
  * 2D draws of each replay are its own, a changed target is refused and a frame ended into a packet keeps nothing.
@@ -347,6 +404,7 @@ static void replay(bool smp) {
 }
 
 int main(void) {
+    startup_thread_failure();
     replay(false);
     replay(true);
     run(false);

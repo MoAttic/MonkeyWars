@@ -139,7 +139,8 @@ static void drop_draws(void) {
 }
 
 /**
- * Binds the platform the frames are drawn on.
+ * Binds the platform the frames are drawn on. A render thread that does not start leaves drawing inline, and the plugin
+ * reports it so.
  *
  * @param sys Platform table.
  * @param smp True to draw on the render thread of r_smp.c.
@@ -151,7 +152,7 @@ static int bind_platform(const R_HostSys *sys, bool smp) {
         return fail(MOTECH_ERR_CONTRACT, "the platform table lacks render, present, resources, capture or render size");
     frame.raw_sys = sys;
     frame.sys = R_SmpSys(sys, smp);
-    frame.smp = smp;
+    frame.smp = frame.sys != sys; /* r_smp.c hands the raw table back when no render thread runs */
     frame.bound = true;
     return MOTECH_OK;
 }

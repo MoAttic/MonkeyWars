@@ -115,13 +115,10 @@ typedef struct Built {
     LevelBytes out[3];
 } Built;
 
-/* Writes the arena with this many off mesh links and this first item, then builds its graph. */
-static Built build(int cons, const char *kind, size_t collision_size) {
+/* Writes the arena with this many off mesh links, this first item and these waypoints, then builds its graph. */
+static Built build_with(int cons, const char *kind, size_t collision_size, const char *waypoints) {
     static uint8_t nav[2048]; /* the tile of this arena takes less than half */
     char root[64], spawns[800];
-    static const char waypoints[] = "{\"schema\":\"motech.waypoints/1\",\"points\":["
-                                    "{\"kind\":\"item\",\"position\":[15,0,5]},"
-                                    "{\"kind\":\"swim\",\"position\":[22,-0.5,5]}]}";
     (void)snprintf(
         spawns, sizeof(spawns),
         "{\"schema\":\"motech.spawns/1\",\"starts\":[{\"position\":[2,0,2]},{\"position\":[8,0,2]},"
@@ -131,7 +128,7 @@ static Built build(int cons, const char *kind, size_t collision_size) {
     fx_tree(root, sizeof(root));
     fx_write(root, "base", "levels/fixture/yard/navmesh.bin", nav, navmesh(nav, cons));
     fx_write(root, "base", "levels/fixture/yard/spawns.json", spawns, strlen(spawns));
-    fx_write(root, "base", "levels/fixture/yard/waypoints.json", waypoints, sizeof(waypoints) - 1);
+    fx_write(root, "base", "levels/fixture/yard/waypoints.json", waypoints, strlen(waypoints));
     MoTechVfs *vfs = fx_mount(root, nullptr);
     static Pack_Surface surface = {.solid = true};
     const Pack_ArenaFile file = {
@@ -155,6 +152,13 @@ static Built build(int cons, const char *kind, size_t collision_size) {
     motech_vfs_destroy(vfs);
     fx_drop(root);
     return built;
+}
+
+static Built build(int cons, const char *kind, size_t collision_size) {
+    return build_with(cons, kind, collision_size,
+                      "{\"schema\":\"motech.waypoints/1\",\"points\":["
+                      "{\"kind\":\"item\",\"position\":[15,0,5]},"
+                      "{\"kind\":\"swim\",\"position\":[22,-0.5,5]}]}");
 }
 
 static void drop(Built *built) {
@@ -201,7 +205,7 @@ static void test_graph(void) {
     uint32_t n = 0, seen = 0;
     memcpy(&n, built.out[0].data + 4, sizeof(n));
     memcpy(&seen, built.out[2].data + 4, sizeof(seen));
-    CHECK(n <= 100 && seen == n * n);
+    CHECK(seen == n * n);
     const uint8_t *p = built.out[0].data + 8;
     const LevelBytes *links = &built.out[1];
 
@@ -241,6 +245,43 @@ static void test_graph(void) {
     drop(&built);
 }
 
+/* A dense arena: more points than one byte can number. Every walk link must still join two near points. */
+static void test_dense(void) {
+    static char waypoints[32768];
+    size_t used = (size_t)snprintf(waypoints, sizeof(waypoints), "{\"schema\":\"motech.waypoints/1\",\"points\":[");
+    int listed = 0;
+    for (int ix = 0; ix < 22; ix++)
+        for (int iz = 0; iz < 13; iz++)
+            used += (size_t)snprintf(waypoints + used, sizeof(waypoints) - used,
+                                     "%s{\"kind\":\"roam\",\"position\":[%g,0,%g]}", listed++ ? "," : "",
+                                     0.2 + 0.9 * ix, 0.2 + 0.75 * iz);
+    used += (size_t)snprintf(waypoints + used, sizeof(waypoints) - used, "]}");
+    CHECK(used < sizeof(waypoints));
+    Built built = build_with(CONS, "health", sizeof(collision_bytes), waypoints);
+    CHECK(built.status == MOTECH_OK);
+    if (built.status != MOTECH_OK)
+        return;
+    uint32_t n = 0, seen = 0, links = 0, far_ends = 0;
+    memcpy(&n, built.out[0].data + 4, sizeof(n));
+    memcpy(&seen, built.out[2].data + 4, sizeof(seen));
+    memcpy(&links, built.out[1].data + 4, sizeof(links));
+    CHECK(n > 255 && seen == n * n);
+    for (uint32_t i = 0; i < links; i++) {
+        uint16_t ends[2];
+        memcpy(ends, built.out[1].data + 8 + (size_t)i * 6, sizeof(ends));
+        CHECK(ends[0] < n && ends[1] < n);
+        if (built.out[1].data[8 + i * 6 + 4] != 1 || ends[0] >= n || ends[1] >= n)
+            continue;
+        float a[3], b[3];
+        memcpy(a, built.out[0].data + 8 + (size_t)ends[0] * 16, sizeof(a));
+        memcpy(b, built.out[0].data + 8 + (size_t)ends[1] * 16, sizeof(b));
+        CHECK(hypotf(hypotf(a[0] - b[0], a[1] - b[1]), a[2] - b[2]) <= 1365.0F);
+        far_ends += ends[0] > 255 || ends[1] > 255;
+    }
+    CHECK(far_ends > 0);
+    drop(&built);
+}
+
 static void test_refusals(void) {
     Built trapped = build(CONS - 1, "health", sizeof(collision_bytes));
     CHECK(trapped.status != MOTECH_OK && strstr(trapped.why, "no way"));
@@ -255,6 +296,7 @@ static void test_refusals(void) {
 
 int main(void) {
     test_graph();
+    test_dense();
     test_refusals();
     return failures ? 1 : 0;
 }

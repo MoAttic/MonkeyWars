@@ -15,7 +15,9 @@
 #include "level/level_mesh.h"
 #include "qcommon/com_json.h"
 
-enum { POINT_LIMIT = 100, NEIGHBOUR_LIMIT = 64, LINK_LIMIT = POINT_LIMIT * NEIGHBOUR_LIMIT / 2 };
+/* A link names its ends in 16 bits, which is the one bound on the points of a graph. The game collects at most 64
+ * neighbours of a point. */
+enum { POINT_MOST = UINT16_MAX, NEIGHBOUR_LIMIT = 64 };
 
 /* Point flags, in the high half of the attribute word. */
 static constexpr uint32_t POINT_ITEM = 0x01U << 16U;
@@ -62,12 +64,12 @@ typedef struct Graph {
     MoTechNavMesh *nav;
     int *part; /* one for each polygon */
     int polys;
-    Point point[POINT_LIMIT];
-    uint32_t points;
-    Link link[LINK_LIMIT];
-    uint32_t links;
-    uint8_t degree[POINT_LIMIT];
-    uint32_t start[POINT_LIMIT];
+    Point *point; /* point and degree have room for point_room rows */
+    uint8_t *degree;
+    uint32_t points, point_room;
+    Link *link;
+    uint32_t links, link_room;
+    uint32_t *start;
     uint32_t starts;
     char *why;
     size_t capacity;
@@ -75,7 +77,8 @@ typedef struct Graph {
 
 typedef struct Join {
     float length;
-    uint8_t first, second, kind;
+    uint16_t first, second;
+    uint8_t kind;
 } Join;
 
 /**
@@ -165,12 +168,40 @@ static bool snap(const Graph *g, MoTechVec3 at, unsigned areas, MoTechNavPoint *
 }
 
 /**
+ * Makes room for more points.
+ * @param g The graph.
+ * @param more How many are about to be added.
+ * @return False after a refusal: the graph is past what a link can name, or there is no memory.
+ */
+static bool point_space(Graph *g, uint32_t more) {
+    if (g->points + more > POINT_MOST) {
+        (void)refuse(g, "navmesh.bin", "the graph needs more points than a link can name");
+        return false;
+    }
+    if (g->points + more <= g->point_room)
+        return true;
+    const uint32_t room = g->point_room ? g->point_room * 2 : 128;
+    Point *point = realloc(g->point, sizeof(*point) * room);
+    if (point)
+        g->point = point;
+    uint8_t *degree = point ? realloc(g->degree, room) : nullptr;
+    if (!degree) {
+        (void)refuse(g, "navmesh.bin", "there is no memory for the graph");
+        return false;
+    }
+    memset(degree + g->point_room, 0, room - g->point_room);
+    g->degree = degree;
+    g->point_room = room;
+    return true;
+}
+
+/**
  * Adds a point on the mesh. A point of the same part and area within the clearance takes it in,
  * unless both are items.
  * @param g The graph.
  * @param place The place on the mesh.
  * @param attributes Flags and object id.
- * @return The index of the point, or -1 after a refusal because the graph is full.
+ * @return The index of the point, or -1 after a refusal.
  */
 static int add_point(Graph *g, MoTechNavPoint place, uint32_t attributes) {
     Point made = {.attributes = attributes,
@@ -188,10 +219,8 @@ static int add_point(Graph *g, MoTechNavPoint place, uint32_t attributes) {
             return (int)i;
         }
     }
-    if (g->points == POINT_LIMIT) {
-        (void)refuse(g, "navmesh.bin", "the graph needs more than 100 points");
+    if (!point_space(g, 1))
         return -1;
-    }
     g->point[g->points] = made;
     return (int)g->points++;
 }
@@ -202,7 +231,7 @@ static int add_point(Graph *g, MoTechNavPoint place, uint32_t attributes) {
  * @param first The point it starts at.
  * @param second The point it ends at.
  * @param kind The link kind.
- * @return False after a refusal because one end has no room for another neighbour.
+ * @return False after a refusal: one end has no room for another neighbour, or there is no memory.
  */
 static bool add_link(Graph *g, int first, int second, uint8_t kind) {
     for (uint32_t i = 0; i < g->links; i++)
@@ -211,6 +240,16 @@ static bool add_link(Graph *g, int first, int second, uint8_t kind) {
     if (g->degree[first] == NEIGHBOUR_LIMIT || g->degree[second] == NEIGHBOUR_LIMIT) {
         (void)refuse(g, "navmesh.bin", "a point has more than 64 neighbours");
         return false;
+    }
+    if (g->links == g->link_room) {
+        const uint32_t room = g->link_room ? g->link_room * 2 : 512;
+        Link *link = realloc(g->link, sizeof(*link) * room);
+        if (!link) {
+            (void)refuse(g, "navmesh.bin", "there is no memory for the graph");
+            return false;
+        }
+        g->link = link;
+        g->link_room = room;
     }
     g->degree[first]++;
     g->degree[second]++;
@@ -259,8 +298,8 @@ static int add_dive(Graph *g, const int ends[2]) {
     const float under_b = bed_under(g->source->file, b, ceiling);
     if (!isfinite(under_a) || !isfinite(under_b))
         return refuse(g, "collision.bin", "a dive has no floor under one of its ends");
-    if (g->points + 2 > POINT_LIMIT)
-        return refuse(g, "navmesh.bin", "the graph needs more than 100 points");
+    if (!point_space(g, 2))
+        return MOTECH_ERR_FORMAT;
     const float middle = (fminf(a.y, b.y) + fmaxf(under_a, under_b)) / 2.0F * LEVEL_UNITS_PER_METRE;
     const int deep = (int)g->points;
     for (int i = 0; i < 2; i++) {
@@ -357,11 +396,12 @@ static MoTechVec3 centre(const MoTechNavPoly *poly) {
  * @return MOTECH_OK or a negative status.
  */
 static int add_shallows(Graph *g) {
-    float made[POINT_LIMIT][3];
-    uint32_t count = 0;
-    for (int p = 0; p < g->polys; p++) {
+    float (*made)[3] = nullptr;
+    uint32_t count = 0, room = 0;
+    int status = MOTECH_OK;
+    for (int p = 0; status == MOTECH_OK && p < g->polys; p++) {
         const MoTechNavPoly *dry = motech_nav_poly(g->nav, p);
-        for (int e = 0; dry->area == MOTECH_NAV_WALK && e < dry->vert_count; e++) {
+        for (int e = 0; status == MOTECH_OK && dry->area == MOTECH_NAV_WALK && e < dry->vert_count; e++) {
             const int n = dry->neighbours[e];
             const MoTechNavPoly *wet = motech_nav_poly(g->nav, n);
             if (!wet || wet->area != MOTECH_NAV_SWIM)
@@ -381,14 +421,24 @@ static int add_shallows(Graph *g) {
             const int b = add_point(
                 g, (MoTechNavPoint){n, motech_vec3_scale(motech_vec3_add(mid, centre(wet)), 0.5F)},
                 0);
-            if (a < 0 || b < 0 || !add_link(g, a, b, INTO_WATER) || !add_link(g, b, a, LEAP))
-                return MOTECH_ERR_FORMAT;
-            if (count == POINT_LIMIT)
-                return refuse(g, "navmesh.bin", "has more than 100 shores of shallow water");
+            if (a < 0 || b < 0 || !add_link(g, a, b, INTO_WATER) || !add_link(g, b, a, LEAP)) {
+                status = MOTECH_ERR_FORMAT;
+                break;
+            }
+            if (count == room) {
+                room = room ? room * 2 : 32;
+                float (*grown)[3] = realloc(made, sizeof(*made) * room);
+                if (!grown) {
+                    status = MOTECH_ERR_NOMEM;
+                    break;
+                }
+                made = grown;
+            }
             memcpy(made[count++], at, sizeof(at));
         }
     }
-    return MOTECH_OK;
+    free(made);
+    return status;
 }
 
 /**
@@ -516,8 +566,12 @@ static int add_places(Graph *g) {
         status = add_waypoints(g);
     const Com_Json *starts = Com_JsonMember(doc, "starts");
     if (status == MOTECH_OK && (!Com_JsonIsArray(starts) || Com_JsonSize(starts) == 0 ||
-                                Com_JsonSize(starts) > POINT_LIMIT))
+                                Com_JsonSize(starts) > POINT_MOST))
         status = refuse(g, "spawns.json", "has no sound start list");
+    if (status == MOTECH_OK) {
+        g->start = malloc(sizeof(*g->start) * Com_JsonSize(starts));
+        status = g->start ? MOTECH_OK : MOTECH_ERR_NOMEM;
+    }
     for (size_t i = 0; status == MOTECH_OK && i < Com_JsonSize(starts); i++) {
         const int point = add_row(g, "spawns.json", Com_JsonAt(starts, i), MOTECH_NAV_ANY_AREA, 0);
         if (point < 0)
@@ -595,7 +649,7 @@ static int by_length(const void *left, const void *right) {
  * @return MOTECH_OK or MOTECH_ERR_NOMEM.
  */
 static int add_straight(Graph *g) {
-    Join *joins = malloc(sizeof(*joins) * POINT_LIMIT * (POINT_LIMIT - 1) / 2);
+    Join *joins = malloc(sizeof(*joins) * (size_t)g->points * (g->points - 1) / 2 + 1);
     if (!joins)
         return MOTECH_ERR_NOMEM;
     size_t count = 0;
@@ -614,7 +668,7 @@ static int add_straight(Graph *g) {
             if (found == MOTECH_ERR_NOMEM)
                 status = found;
             else if (found == MOTECH_OK && path.count == 2 && way[0].link == MOTECH_NAV_LINK_NONE)
-                joins[count++] = (Join){length, (uint8_t)a, (uint8_t)b,
+                joins[count++] = (Join){length, (uint16_t)a, (uint16_t)b,
                                         from->area == MOTECH_NAV_SWIM ? SWIM : WALK};
         }
     }
@@ -634,7 +688,7 @@ static int add_straight(Graph *g) {
  * @param back False to follow the links, true to follow them backwards.
  * @param seen All false, receives the marks.
  */
-static void flood(const Graph *g, bool back, bool seen[POINT_LIMIT]) {
+static void flood(const Graph *g, bool back, bool *seen) {
     seen[g->start[0]] = true;
     for (bool grew = true; grew;) {
         grew = false;
@@ -657,18 +711,23 @@ static void flood(const Graph *g, bool back, bool seen[POINT_LIMIT]) {
  * @return MOTECH_OK or MOTECH_ERR_FORMAT.
  */
 static int check_starts(Graph *g) {
-    bool out[POINT_LIMIT] = {0}, in[POINT_LIMIT] = {0};
+    bool *out = calloc(2 * (size_t)g->points, sizeof(*out));
+    if (!out)
+        return MOTECH_ERR_NOMEM;
+    bool *in = out + g->points;
     flood(g, false, out);
     flood(g, true, in);
-    for (uint32_t i = 1; i < g->starts; i++) {
+    int status = MOTECH_OK;
+    for (uint32_t i = 1; status == MOTECH_OK && i < g->starts; i++) {
         if (!out[g->start[i]] || !in[g->start[i]]) {
             char reason[80];
             (void)snprintf(reason, sizeof(reason),
                            "the bots find no way between start 0 and start %u", (unsigned)i);
-            return refuse(g, "navmesh.bin", reason);
+            status = refuse(g, "navmesh.bin", reason);
         }
     }
-    return MOTECH_OK;
+    free(out);
+    return status;
 }
 
 /**
@@ -681,9 +740,12 @@ static int check_starts(Graph *g) {
 static int write_sections(const Graph *g, const LevelMesh *mesh, LevelBytes out[3]) {
     const uint32_t n = g->points;
     uint8_t *vision = malloc((size_t)n * n);
-    if (!vision)
+    PointRow *rows = malloc(sizeof(*rows) * n);
+    if (!vision || !rows) {
+        free(vision);
+        free(rows);
         return MOTECH_ERR_NOMEM;
-    PointRow rows[POINT_LIMIT];
+    }
     for (uint32_t a = 0; a < n; a++) {
         const Point *p = &g->point[a];
         rows[a] = (PointRow){{p->at[0], p->at[1], p->at[2]}, p->attributes};
@@ -695,10 +757,11 @@ static int write_sections(const Graph *g, const LevelMesh *mesh, LevelBytes out[
             vision[a * n + b] = vision[b * n + a] = !LevelMesh_Blocked(mesh, from, to);
         }
     }
-    Level_Leaf(&out[0], rows, sizeof(rows[0]), n, false);
+    Level_Leaf(&out[0], rows, sizeof(*rows), n, false);
     Level_Leaf(&out[1], g->link, sizeof(g->link[0]), g->links, false);
     Level_Leaf(&out[2], vision, 1, n * n, false);
     free(vision);
+    free(rows);
     return MOTECH_OK;
 }
 
@@ -775,6 +838,10 @@ int LevelNav_Build(const LevelSource *source, const LevelMesh *mesh, LevelBytes 
         (void)snprintf(why, capacity, "%s: out of memory", source->arena->directory);
     motech_nav_destroy(g->nav);
     free(g->part);
+    free(g->point);
+    free(g->degree);
+    free(g->link);
+    free(g->start);
     free(g);
     return status;
 }

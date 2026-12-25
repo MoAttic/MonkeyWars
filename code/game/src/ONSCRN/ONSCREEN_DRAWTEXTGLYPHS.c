@@ -65,7 +65,7 @@ f32 OnScreen_FitLine(const u8 *text, s32 language, f32 limit, f32 *scale)
     while (text && *text && *text != '\n') {
         const TextStep step = glyphStep(text++, language);
         if (step.icon)
-            icons += step.advance * (g_hudReferenceViewportWidth * HUD_PER_REF_W);
+            icons += step.advance * ((f32)g_hudReferenceViewportWidth * HUD_PER_REF_W);
         else
             cells += step.advance;
     }
@@ -134,7 +134,7 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
         if (code < 0x80) {
             line[length++] = (char)code;
         } else {
-            line[length++] = (char)(0xC0u | code >> 6);
+            line[length++] = (char)(0xC0u | code >> 6u);
             line[length++] = (char)(0x80u | (code & 0x3Fu));
         }
         ++text;

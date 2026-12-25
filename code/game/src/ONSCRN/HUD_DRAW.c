@@ -340,9 +340,9 @@ int Hud_Text(const char *utf8, float x, float y, float scale, const uint8_t rgba
  * @param out Receives red, green, blue and alpha.
  */
 static void tintBytes(uint32_t tint, uint8_t out[4]) {
-    out[0] = (uint8_t)(tint >> 24);
-    out[1] = (uint8_t)(tint >> 16);
-    out[2] = (uint8_t)(tint >> 8);
+    out[0] = (uint8_t)(tint >> 24u);
+    out[1] = (uint8_t)(tint >> 16u);
+    out[2] = (uint8_t)(tint >> 8u);
     out[3] = (uint8_t)tint;
 }
 

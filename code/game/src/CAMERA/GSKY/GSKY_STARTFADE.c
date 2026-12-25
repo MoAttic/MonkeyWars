@@ -6,5 +6,16 @@
  * so callers may pass values such as 0x80 and 0xFF without sign extension. */
 void Gsky_StartFade(GameplayCamera *camera, s32 requestedFadeMode, s32 startValue, s32 endValue, s32 stepAmount, s32 redChannel, s32 greenChannel, s32 blueChannel)
 {
- do { if (camera != 0) { camera->fadeStep = (s8) stepAmount; camera->fadeMode = requestedFadeMode; camera->fadeStart = startValue; camera->fadeEnd = endValue; camera->fadeState = 0; camera->fadeRed = (s8) redChannel; camera->fadeGreen = (s8) greenChannel; camera->fadeBlue = (s8) blueChannel; camera->fadeCounter = 0; camera->fadeEnabled = 1; } } while (0);
+    if (camera != 0) {
+        camera->fadeStep = (s8)stepAmount;
+        camera->fadeMode = (s8)requestedFadeMode;
+        camera->fadeStart = (s8)startValue;
+        camera->fadeEnd = (s8)endValue;
+        camera->fadeState = 0;
+        camera->fadeRed = (s8)redChannel;
+        camera->fadeGreen = (s8)greenChannel;
+        camera->fadeBlue = (s8)blueChannel;
+        camera->fadeCounter = 0;
+        camera->fadeEnabled = 1;
+    }
 }

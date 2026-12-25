@@ -8,18 +8,24 @@
 #include "TYPES.H"
 #include "FRONTEND/RANDOM_CHOOSERANDOMCHARACTER.H"
 #include "RESMGR/X_PLUS.H"
+#include "PORT/GAME_FAIL.H"
 
 extern s32 Graphu64_NextRandom(void);
 
-/* Returns 0xBC2 plus ten times either the halfword at offset 2 of what Scene_GetBlLevelData finds for
-   g_selectedLevelId in g_world_AchieveUpdateresultsscreen, when the option byte g_gameControllerMode is one, or g_selectedLevelId itself. */
-
-
-
 extern struct StateFlags *Scene_GetBlLevelData(void *, s32);
 
+/* Returns 3010 plus ten times the stage number: the one the level data of g_selectedLevelId names in a one player trial,
+   else g_selectedLevelId itself. A pack with no level data for the trial stops the run. */
 s32 Random_GetStageTransitionResource(void) {
-    return (g_gameSettings.controllerMode == 1 ? Scene_GetBlLevelData(&g_world, g_selectedLevelId)->flags : g_selectedLevelId) * 10 + 3010;
+    s32 stage = g_selectedLevelId;
+    if (g_gameSettings.controllerMode == 1) {
+        const struct StateFlags *level = Scene_GetBlLevelData(&g_world, stage);
+        if (level == nullptr) {
+            G_Fatal("stage start: level %d has no level data", (int)stage);
+        }
+        stage = level->flags;
+    }
+    return stage * 10 + 3010;
 }
 
 

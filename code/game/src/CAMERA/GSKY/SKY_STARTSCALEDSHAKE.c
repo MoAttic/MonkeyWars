@@ -13,22 +13,17 @@ extern f32 k_cameraInitialBobRateY[2];
 
 
 
-static inline void set_emitter(GameplayCamera *obj, f32 a, f32 b, f32 c, f32 scale, s32 value, CVector3 pos)
-{
-    obj->shake.position = pos;
-    obj->shake.scale = scale;
-    obj->shake.firstValue = value;
-    obj->shake.firstRate = a;
-    obj->shake.secondValue = value;
-    obj->shake.secondRate = b;
-    obj->shake.thirdValue = value;
-    obj->shake.thirdRate = c;
-}
-
 void Gsky_StartScaledShake(GameplayCamera *obj, f32 a, f32 b, f32 c, f32 scale, s32 value, CVector3 pos)
 {
     if (obj != 0) {
-        f32 k = k_cameraInitialBobRateY[1];
-        set_emitter(obj, a * k, b * k, c * k, scale, value, pos);
+        const f32 k = k_cameraInitialBobRateY[1];
+        obj->shake.position = pos;
+        obj->shake.scale = scale;
+        obj->shake.firstValue = value;
+        obj->shake.firstRate = a * k;
+        obj->shake.secondValue = value;
+        obj->shake.secondRate = b * k;
+        obj->shake.thirdValue = value;
+        obj->shake.thirdRate = c * k;
     }
 }

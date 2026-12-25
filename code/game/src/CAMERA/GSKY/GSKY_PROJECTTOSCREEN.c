@@ -12,11 +12,10 @@ extern void Graphu64_ProjectPoint(void *, void *, CVector3 *);
 
 void Gsky_ProjectToScreen(void *view, void *point, f32 *screenX, f32 *screenY) {
     CVector3 value;
-    f32 half;
 
     Graphu64_ProjectPoint(((GameplayCamera *)view)->viewProjection, point, &value);
-    half = (f32)(g_hudReferenceViewportWidth / 2);
-    *screenX = value.x * half + half;
-    *screenY = value.y * (f32)(-g_hudReferenceViewportHeight / 2) +
-            (f32)(g_hudReferenceViewportHeight / 2);
+    const f32 halfWidth = (f32)g_hudReferenceViewportWidth * 0.5f;
+    const f32 halfHeight = (f32)g_hudReferenceViewportHeight * 0.5f;
+    *screenX = value.x * halfWidth + halfWidth;
+    *screenY = value.y * -halfHeight + halfHeight;
 }

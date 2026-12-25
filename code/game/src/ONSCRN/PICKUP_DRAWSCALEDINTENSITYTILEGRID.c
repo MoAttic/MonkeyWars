@@ -28,7 +28,7 @@ void Pickup_DrawIntensityTileGrid(u16 *grid, s16 x0, s32 y) {
             h = tile[1];
             OnScreen_DrawIntensityTexture(tile + 2, x, y, w, h);
             x += w;
-            tile = (s32 *)((char *)tile + ((u32)(w * h) >> 1));
+            tile = (s32 *)((char *)tile + ((u32)(w * h) >> 1u));
             tile += 2;
         }
         y += h;
@@ -60,11 +60,11 @@ void Pickup_DrawScaledIntensityTileGrid(u16 *grid, f32 x0, f32 y, f32 sx, f32 sy
             w = tile[0];
             h = tile[1];
             OnScreen_DrawScaledIntensityTexture(tile + 2, x, y, w, h, sx, sy);
-            x += w * sx;
-            tile = (u32 *)((char *)tile + ((w * h) >> 1));
+            x += (f32)w * sx;
+            tile = (u32 *)((char *)tile + ((w * h) >> 1u));
             tile += 2;
         }
-        y += h * sy;
+        y += (f32)h * sy;
     }
 }
 

@@ -14,6 +14,7 @@
 #include "TYPES.H"
 #include "CAMERA/GSKY_GETFLOORSURFACESHAKE.H"
 #include "RESMGR/X_PLUS.H"
+#include "PORT/GAME_FAIL.H"
 
 /* 80233920_31.CPP */
 /* Produces a random shake offset for an object: looks up the object's model entry in g_world_AchieveUpdateresultsscreen and
@@ -46,7 +47,7 @@ void Gsky_GetFloorSurfaceShake(void *gameplayCamera, CVector3 *out) {
         out->z = targetY;
         return;
     }
-    if (entry->flags & 0x10000) {
+    if ((u32)entry->flags & 0x10000u) {
         targetX = k_floorShakeTargetHorizontal;
         targetY = k_floorShakeTargetVertical;
     }
@@ -105,10 +106,13 @@ void Gsky_AllocateMessageBuffer(void *messageBuffer, s32 count) {
     s32 bytes;
     void *firstBlock;
 
-    bytes = count * sizeof(GameplayCamera);
+    bytes = (s32)((size_t)count * sizeof(GameplayCamera));
     buffer->count = count;
-    allocation = Cache_AllocateResource(0, bytes, 35, (char *)&g_messageBufferAllocationLabelStorage + 4);
-    ((buffer->allocation) = (allocation));
+    allocation = (void **)Cache_AllocateResource(0, bytes, 35, (char *)&g_messageBufferAllocationLabelStorage + 4);
+    if (allocation == nullptr || *allocation == nullptr) {
+        G_Fatal("camera pool: no memory for %d cameras", (int)count);
+    }
+    buffer->allocation = (void *)allocation;
 #line 113
     firstBlock = *allocation;
     buffer->first = firstBlock;
@@ -121,10 +125,13 @@ void Gsky_AllocateScreenMessageStorage(void *screenMessageOwner, int count) {
     void **allocation;
     int bytes;
     void *firstBlock;
-    bytes = count * sizeof(CCameraText);
+    bytes = (int)((size_t)count * sizeof(CCameraText));
     owner->storage.count = count;
-    allocation = Cache_AllocateResource(0, bytes, 35, &g_screenMessageAllocationLabel);
-    ((owner->storage.allocation) = (allocation));
+    allocation = (void **)Cache_AllocateResource(0, bytes, 35, &g_screenMessageAllocationLabel);
+    if (allocation == nullptr || *allocation == nullptr) {
+        G_Fatal("screen messages: no memory for %d messages", count);
+    }
+    owner->storage.allocation = (void *)allocation;
 #line 127
     firstBlock = *allocation;
     owner->storage.first = firstBlock;
@@ -137,7 +144,7 @@ void Gsky_ReleaseScreenMessageRendering(struct ScreenMessageOwner *owner) {
 
     owner->state = 1;
     Cache_DrainAndCompactResources(0);
-    allocation = owner->allocation;
+    allocation = (void *)owner->allocation;
     if (allocation != 0) {
         Cache_ReleaseResource(0, ((void *)(allocation)));
 #line 141

@@ -54,6 +54,11 @@ s32 Player_FormatPlayerResultScore(LayeredText *field, struct MenuRules *holder)
     s32 player = Player_GetPlayerIndex(&g_gameSession.menu[0], holder->player);
 #endif
 
+    const s32 players_count = (s32)(sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0]);
+    if (holder->player == 0 || player < 0 || player >= players_count) {
+        return 0;
+    }
+
     s32 value = g_gameSettings.playerSettings[player].resultScore;
     char *text =
 
@@ -64,10 +69,17 @@ s32 Player_FormatPlayerResultScore(LayeredText *field, struct MenuRules *holder)
 #line 64
 #endif
 
+    /* The score has the last four characters of the line: a wider one would run past the line's end. */
+    const s32 length = Menu_CountLineChars(field);
+    if (length < 4) {
+        return 0;
+    }
+    value = value > 9999 ? 9999 : (value < -999 ? -999 : value);
+
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
-    Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 4), g_playerMenuValueFormat, value);
+    Defs_FormatIntegerValue(text + (length - 4), g_playerMenuValueFormat, value);
 #else
-    Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 4), g_fmtDec4Pad, value);
+    Defs_FormatIntegerValue(text + (length - 4), g_fmtDec4Pad, value);
 #endif
     return 0;
 }

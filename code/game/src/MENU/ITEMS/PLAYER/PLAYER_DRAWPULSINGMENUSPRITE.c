@@ -83,7 +83,9 @@ s32 Player_SetNestedItemFlag(void *unused, MenuBuildState *menu) {
 }
 
 s32 Player_RespawnItemPlayer(MenuBuildEntry *unusedEntry, MenuBuildState *menu, MessageList *unusedList) {
-    Player_PlacePlayerForRound(menu->selectionPlayer);
+    if (menu->selectionPlayer != 0) {
+        Player_PlacePlayerForRound(menu->selectionPlayer);
+    }
     return 1;
 }
 
@@ -181,7 +183,7 @@ s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu, MessageList *unusedLis
     s32 respawnFrames;
     s32 roundFinished;
     SharedPlayer *player = menu->selectionPlayer;
-    if ((player->computerControlled == 0) && (Playerai_IsPlayerInactive(player) != 0)) {
+    if (player != 0 && player->computerControlled == 0 && Playerai_IsPlayerInactive(player) != 0) {
         respawnFrames = player->lapTimer + 1;
         player->lapTimer = respawnFrames;
         if (respawnFrames >= 76) {
@@ -191,7 +193,7 @@ s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu, MessageList *unusedLis
     }
     {
         struct ControllerProfile *profile = (struct ControllerProfile *)(menu->input);
-        if (menu->state == 2 && profile != 0 && player->computerControlled == 0 &&
+        if (player != 0 && menu->state == 2 && profile != 0 && player->computerControlled == 0 &&
             Player_IsAnyButtonPressed(profile->pressedButtons)) {
             Player_PlacePlayerForRound(player);
             return 1;

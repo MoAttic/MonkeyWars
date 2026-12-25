@@ -38,11 +38,21 @@ extern s32 Menu_CountLineChars(LayeredText *);
 
 s32 Player_FormatPlayerRewardScore(LayeredText *field, MenuBuildState *holder) {
     s32 player = Player_GetPlayerIndex(&g_gameSession.menu[0], holder->selectionPlayer);
+    const s32 players_count = (s32)(sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0]);
+    if (holder->selectionPlayer == 0 || player < 0 || player >= players_count) {
+        return 0;
+    }
     s32 value = g_gameSettings.playerSettings[player].score;
     char *text = ((char *)(*((void **)(field->text))));
 #line 41
 
-    Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 4), g_fmtDec4Pad, value);
+    /* The score has the last four characters of the line: a wider one would run past the line's end. */
+    const s32 length = Menu_CountLineChars(field);
+    if (length < 4) {
+        return 0;
+    }
+    value = value > 9999 ? 9999 : (value < -999 ? -999 : value);
+    Defs_FormatIntegerValue(text + (length - 4), g_fmtDec4Pad, value);
     return 0;
 }
 #endif

@@ -23,6 +23,9 @@ s32 Player_OpenPlayerDialog(void *unused, MenuBuildState *holder) {
     SharedPlayer *owner = holder->selectionPlayer;
 #line 22
 
+    if (owner == 0) {
+        return 1;
+    }
     Player_GetPlayerIndex(&g_gameSession.menu[0], owner);
     Menu_OpenDialog(&g_gameSession.match.messages, g_playerMenuDialogRomResource, ((intptr_t)(owner)), ((intptr_t)(owner->controller)), 0);
     return 1;

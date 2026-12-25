@@ -30,6 +30,11 @@ s32 CMenuProfile_UpdatePlayerAnimationChoice(void *previewWidget, MenuBuildState
     }
     Shared_PlayerSettingsRecord *settings = player->record;
 
+    /* The character indexes the model and sound tables, which end at 18. */
+    if (settings->character < 0 || settings->character > 18) {
+        settings->character = 0;
+    }
+
     if (Control_IsAButtonPressed(menu->input) != 0) {
 #line 27
         Player_StartPlayerAnimation(player, settings->character);

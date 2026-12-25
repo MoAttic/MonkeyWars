@@ -95,14 +95,23 @@ s32 CMenuProfile_UpdateProfileModeLabel(MenuBuildEntry *modeLabel, MenuBuildStat
     return 0;
 }
 
+/* Enables the pak of the menu's pad, when the menu has one on one of the four ports. */
+static void CMenuProfile_EnableMenuPak(const MenuBuildState *menu) {
+    enum { PAK_PORTS = 4 };
+
+    if (menu->input != NULL && menu->input->port >= 0 && menu->input->port < PAK_PORTS) {
+        Control_EnableControllerPak(menu->input->port);
+    }
+}
+
 /** Forwards the pointed-to inner byte field on to Control_EnableControllerPak_CmenuprofileOpentimedplayerdialog. */
 void CMenuProfile_EnableOwnerControllerPak(MenuBuildState *menuOwner) {
-    Control_EnableControllerPak(menuOwner->input->port);
+    CMenuProfile_EnableMenuPak(menuOwner);
 #line 92
 }
 
 void CMenuProfile_EnableControllerPakAndClearState(MenuBuildState *pakMenu) {
-    Control_EnableControllerPak(pakMenu->input->port);
+    CMenuProfile_EnableMenuPak(pakMenu);
 #line 96
     g_pakPlayerMessagePending = 0;
 }

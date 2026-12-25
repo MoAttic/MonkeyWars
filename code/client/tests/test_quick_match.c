@@ -184,6 +184,11 @@ static void countdown(void) {
     CL_QuickMatch_StopNextGameCountdown();
     Test_Check(CL_QuickMatch_NextGameStep(label, (int)sizeof label) == CL_QUICK_COUNTDOWN_IDLE, "stopped");
     CL_QuickMatch_SetClock(nullptr);
+    CL_QuickMatch_StartNextGameCountdown();
+    Test_Check(CL_QuickMatch_NextGameStep(label, (int)sizeof label) == CL_QUICK_COUNTDOWN_RUNNING &&
+                   strcmp(label, "NEXT GAME (15)") == 0,
+               "the host clock starts the count at 15");
+    CL_QuickMatch_StopNextGameCountdown();
 }
 
 int main(void) {

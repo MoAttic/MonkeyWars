@@ -73,6 +73,20 @@ static const char *digits(const char *at) {
     return end == at ? nullptr : end;
 }
 
+/* Dot separated identifiers, none of them empty. Returns their end, or nullptr. */
+static const char *identifiers(const char *at) {
+    for (;;) {
+        const char *start = at;
+        while (isalnum((unsigned char)*at) || *at == '-')
+            ++at;
+        if (at == start)
+            return nullptr;
+        if (*at != '.')
+            return at;
+        ++at;
+    }
+}
+
 /* MAJOR.MINOR.PATCH, then an optional -prerelease and an optional +build. Returns the length kept (build dropped). */
 static size_t semver_length(const char *text, size_t length) {
     char copy[VERSION_TEXT];
@@ -89,18 +103,14 @@ static size_t semver_length(const char *text, size_t length) {
             ++at;
     }
     if (*at == '-') {
-        const char *start = ++at;
-        while (isalnum((unsigned char)*at) || *at == '.' || *at == '-')
-            ++at;
-        if (at == start)
+        at = identifiers(at + 1);
+        if (!at)
             return 0;
     }
     const size_t kept = (size_t)(at - copy);
-    if (*at == '+') {
-        for (++at; isalnum((unsigned char)*at) || *at == '.' || *at == '-'; ++at) {
-        }
-    }
-    return *at ? 0 : kept;
+    if (*at == '+')
+        at = identifiers(at + 1);
+    return !at || *at ? 0 : kept;
 }
 
 bool Update_ParseVersion(const char *text, char *package, size_t package_capacity, char *version,

@@ -65,7 +65,8 @@ static void versions(void) {
                    strcmp(package, "monkeywars") == 0 && strcmp(version, "1.2.3-rc.1") == 0,
                "a version line, build metadata dropped");
     static const char *const bad[] = {"", "monkeywars", "monkeywars \n1.2.3", "p 1.2", "p 1..3", "p 1.2.3x",
-                                      "p 1.2.3-", "p v1.2.3"};
+                                      "p 1.2.3-", "p v1.2.3",  "p 1.2.3-.", "p 1.2.3-a.", "p 1.2.3-a..b",
+                                      "p 1.2.3+", "p 1.2.3+.", "p 1.2.3+a..b", "p 1.2.3-rc+"};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
         Test_Check(!Update_ParseVersion(bad[i], package, sizeof package, version, sizeof version), "not a version");
     Test_Check(!Update_ParseVersion(nullptr, package, sizeof package, version, sizeof version) &&

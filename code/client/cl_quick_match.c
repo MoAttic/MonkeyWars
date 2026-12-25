@@ -2,9 +2,10 @@
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#elif !defined(_POSIX_C_SOURCE)
-/* clock_gettime */
-#define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
+#else
+/* The host clock. Strict ISO C declares both headers whole, so no feature macro is needed. */
+#include <sys/times.h>
+#include <unistd.h>
 #endif
 #include "cl_quick_match.h"
 #include "motech/status.h"
@@ -12,7 +13,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 /* The fixed set of approved discrete Quickmatch presets: Blood Lust (10, 15 or 20 frags; 3, 5 or 10 minutes) and
  * Frag Tag (5 or 10 tags; 5 or 10 minutes). A limit of 0 is no limit. The team and capture the flag types are left
@@ -185,12 +185,20 @@ static long long host_now_ms(void)
 #if defined(_WIN32)
     return (long long)GetTickCount64();
 #else
-    struct timespec now;
-    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
-        (void)fputs("quick-match: the monotonic clock cannot be read\n", stderr);
+    /* times() counts clock ticks from an arbitrary point and never steps back. The count wraps, on 32 bit builds soon
+     * after boot, so the ticks between two reads are added up unsigned. */
+    static unsigned long last;
+    static unsigned long long ticks;
+    struct tms used;
+    const unsigned long now = (unsigned long)times(&used);
+    const long per_second = sysconf(_SC_CLK_TCK);
+    if (per_second <= 0) {
+        (void)fputs("quick-match: the clock tick rate cannot be read\n", stderr);
         abort();
     }
-    return (long long)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+    ticks += now - last;
+    last = now;
+    return (long long)(ticks * 1000 / (unsigned long long)per_second);
 #endif
 }
 

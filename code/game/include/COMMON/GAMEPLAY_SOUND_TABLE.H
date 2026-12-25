@@ -31,7 +31,7 @@ static inline const GameplaySoundEntry *gameplaySoundEntryLive(const GameplaySou
 static inline const GameplaySoundEntry *gameplaySoundEntryOrAbort(s32 index) {
     const GameplaySoundEntry *entry = gameplaySoundEntryLive(g_gameplaySoundTable, GAMEPLAY_SOUND_TABLE_COUNT, index);
     if (entry == NULL) {
-        fprintf(stderr, "gameplay sound table: index %d refused, table holds %d entries and only entry 0 has a sound slot\n", (int)index, GAMEPLAY_SOUND_TABLE_COUNT);
+        (void)fprintf(stderr,"gameplay sound table: index %d refused, table holds %d entries and only entry 0 has a sound slot\n", (int)index, GAMEPLAY_SOUND_TABLE_COUNT);
         abort();
     }
     return entry;

@@ -317,27 +317,6 @@ struct UnitMtx {
 };
 
 
-struct __OSInode;
-typedef struct __OSInode __OSInode;
-
-union __OSInodeUnit;
-union __OSInodeUnit {
-    struct {
-        u8 bank;
-        u8 page;
-    } inode_t;
-    u16 ipage;
-};
-
-union __OSInodeUnit;
-typedef union __OSInodeUnit __OSInodeUnit;
-
-struct __OSInode;
-struct __OSInode {
-    __OSInodeUnit inode_page[128];
-};
-
-
 struct BoneRotationIndexPair;
 typedef struct BoneRotationIndexPair BoneRotationIndexPair;
 
@@ -664,10 +643,6 @@ struct ChoiceMenuState {
 
 
 
-struct __OSDir;
-typedef struct __OSDir __OSDir;
-
-
 struct BufferPool;
 struct BufferPool {
     s16 count;
@@ -703,21 +678,6 @@ struct CROMEventEntry_t {
     struct IntPair params;
 };
 
-struct __OSContRequesFormat;
-struct __OSContRequesFormat {
-    u8 dummy;
-    u8 txsize;
-    u8 rxsize;
-    u8 cmd;
-    u8 typeh;
-    u8 typel;
-    u8 status;
-    u8 dummy1;
-};
-
-
-
-
 struct BoneRotationIndexPair;
 struct BoneRotationIndexPair {
     s16 translation;
@@ -741,18 +701,6 @@ extern int g_audioContextInitialized;
 
 struct BarrelTrackActorView;
 typedef struct BarrelTrackActorView BarrelTrackActorView;
-
-struct __OSDir;
-struct __OSDir {
-    u32 game_code;
-    u16 company_code;
-    __OSInodeUnit start_page;
-    u8 status;
-    s8 reserved;
-    u16 data_sum;
-    u8 ext_name[4];
-    u8 game_name[16];
-};
 
 struct GlyphBuffer;
 typedef struct GlyphBuffer GlyphBuffer;
@@ -1032,10 +980,6 @@ struct SmpControlItemView {
 
 typedef void ( *VoidCallback)(void);
 
-struct __OSContRequesFormat;
-typedef struct __OSContRequesFormat __OSContRequesFormat;
-
-
 struct ReadWord;
 typedef struct ReadWord ReadWord;
 
@@ -1112,9 +1056,6 @@ struct ImageHeader;
 
 extern float k_eventEmitterAngleConstants[2];
 
-
-
-extern int __OSGlobalIntMask;
 
 
 struct SoundSlotHandleView;

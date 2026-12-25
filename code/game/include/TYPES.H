@@ -200,10 +200,6 @@ extern void OnScreen_SetTextColors(int red, int green, int blue, int shadowRed, 
 extern void OnScreen_SetTextScale(float scaleX, float scaleY);
 
 extern void osUnmapTLB(int tlbIndex);
-#include "COMMON/AUDIO_SEQUENCE_INTERNAL.H"
-
-
-extern void __setUsptFromTempo(void *sequencePlayer, f32 tempo);
 
 extern f32 alCents2Ratio(s32 cents);
 
@@ -250,20 +246,6 @@ struct Block40 {
 struct Block40;
 
 extern unsigned int Control_StartMotorEu(void *motorContext);
-
-typedef struct __OSContRamReadFormat __OSContRamReadFormat;
-
-struct __OSContRamReadFormat {
-    u8 dummy;
-    u8 txsize;
-    u8 rxsize;
-    u8 cmd;
-    u16 address;
-    u8 data[32];
-    u8 datacrc;
-};
-
-struct __OSContRamReadFormat;
 
 struct Triple;
 

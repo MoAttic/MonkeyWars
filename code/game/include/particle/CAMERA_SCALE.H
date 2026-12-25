@@ -42,12 +42,13 @@ static inline f32 particleCameraScale(Shared_Particle *particle, f32 distFromCam
     desc = ((EffectEntry *)(particle->desc));
     ASSERT(desc);
     ASSERT(camera);
-    if (desc->flags & 4) {
+    if (desc->flags & 4U) {
         scale = distFromCamera;
         farness = RW_MIN_LT(1.0f, RW_MAX_GT(0.0f, scale - PARTICLE_DEPTH_RAMP_START) / PARTICLE_DEPTH_RAMP_LENGTH);
         scaling = ((struct Shared_ParticleScaling *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->scaleRef)));
         scale *= scaling->nearScale + (scaling->farScale - scaling->nearScale) * farness;
         farness = RW_MAX_GT(0.0f, (distFromCamera - PARTICLE_DEPTH_RAMP_START) / PARTICLE_DEPTH_RAMP_LENGTH);
+        (void)farness;
         scale *= 0.001f;
     } else {
         scale = 1.0f;
@@ -66,7 +67,7 @@ static inline f32 particleFovScale(Shared_Particle *particle, f32 distFromCamera
     ASSERT(distFromCamera >= 0.0f);
     desc = ((EffectEntry *)(particle->desc));
     ASSERT(desc);
-    if (desc->flags & 4) {
+    if (desc->flags & 4U) {
         scale = distFromCamera;
         farness = RW_MIN_LT(1.0f, RW_MAX_GT(0.0f, scale - PARTICLE_DEPTH_RAMP_START) / PARTICLE_DEPTH_RAMP_LENGTH);
         scaling = ((struct Shared_ParticleScaling *)(Effect_PackRef(g_world.batchSlotPool.resource, desc->scaleRef)));

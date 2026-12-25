@@ -84,8 +84,6 @@ extern char g_pakAllocateMenuFirstResource[];
 
 extern void *g_matchResult5012TextDe;
 
-extern int __osPiDevMgr;
-
 extern char g_hudScoreMoverScript;
 
 extern s32 g_frontendWidgetStateChanged;
@@ -237,8 +235,6 @@ extern char g_pakOperationOneStateFourLabel[];
 extern char g_pakConfirmationDefaultLabel[];
 
 extern u32 g_sourceRedMask;
-
-extern u64 __osCurrentTime;
 
 extern int g_profileRank0LocalizedTitles[];
 
@@ -425,8 +421,6 @@ extern u8 g_gameSettingsTwoPlayerScreenPreference;
 extern s32 g_Cache_RunResourceLoadWorkerPackedAddress24;
 
 extern unsigned char g_languageMenuTextTable;
-
-extern s32 __osBaseCounter;
 
 extern float g_attachmentParticleLifetimeBase;
 
@@ -631,8 +625,6 @@ extern char g_pakOperationFourStateFourLabel[];
 extern char g_SelectPromptTextGroupFiveCase3Text[];
 
 extern char g_SelectPromptTextGroupTwoCase11Text[];
-
-extern u32 __osFinalrom;
 
 extern const double g_sinePiLow;
 
@@ -1070,8 +1062,6 @@ extern NodeGeometryGroupModelInstances g_materialGroups[];
 
 extern void *g_matchOptionLabelSlots[];
 
-extern s32 __osThreadTail;
-
 extern char g_pakNoteIdRepairFailedDialogResource[];
 
 extern char g_sceneResourceRequestSpareDe[];
@@ -1208,8 +1198,6 @@ extern s32 g_activeVoiceCount;
 
 extern WidgetEventHandler g_numericWidgetEventHandlers;
 
-extern int __osFaultedThread;
-
 extern FieldRow g_resultsActorEventKinds[];
 
 extern char g_SelectPromptTextGroupOneCase7Text[];
@@ -1230,8 +1218,6 @@ extern u8 g_audioDmaBoundaryWorkaroundFlag[];
 extern FieldRow g_profileResetEventIdsEu[];
 
 extern char Libsn_DisableInterrupts;
-
-#include "COMMON/AUDIO_SEQUENCE_INTERNAL.H"
 
 extern void *g_matchResult5052TextDe;
 
@@ -2482,12 +2468,6 @@ struct WeaponMenuPlayer;
 typedef struct WeaponMenuPlayer WeaponMenuPlayer;
 
 
-struct _Pft;
-typedef struct _Pft _Pft;
-
-struct __OSViContext;
-typedef struct __OSViContext __OSViContext;
-
 union du;
 typedef union du du;
 
@@ -3134,28 +3114,6 @@ struct WeaponMenuPlayer;
 struct t_dldc;
 typedef signed int ( *WidgetCallback)(void *, struct t_dldc);
 struct EntrySmosSetFocusedElement;
-struct _Pft;
-struct _Pft {
-    union {
-        long long ll;
-        double ld;
-    } v;
-    void *s;
-#line 4695
-    int n0;
-    int nz0;
-    int n1;
-    int nz1;
-    int n2;
-    int nz2;
-    int prec;
-    int width;
-    u32 nchar;
-#line 4704
-    unsigned int flags;
-    unsigned char qual;
-};
-struct __OSViContext;
 union du;
 union du {
     struct {

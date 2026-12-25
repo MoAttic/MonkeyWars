@@ -26,13 +26,6 @@ struct OSDevMgr {
 };
 
 
-struct __OSViScale;
-struct __OSViScale {
-    f32 factor;
-    u16 offset;
-    u32 scale;
-};
-
 extern float g_videoScaleSignedConversionLimit;
 
 struct ViModeContextView;
@@ -127,26 +120,6 @@ typedef struct OSViMode Modep;
 struct OSViMode;
 typedef struct OSViMode OSViMode;
 
-struct __OSViScale;
-typedef struct __OSViScale __OSViScale;
-
-struct ViSwapContextView;
-struct ViSwapContextView {
-    u16 state;
-    u16 retraceCount;
-    void *framep;
-#line 130
-    void *modep;
-#line 131
-    u32 control;
-    void *msgq;
-#line 133
-    void *msg;
-#line 134
-    __OSViScale x;
-    __OSViScale y;
-};
-
 struct StateosViSetSpecialFeatures;
 typedef struct StateosViSetSpecialFeatures StateosViSetSpecialFeatures;
 
@@ -162,9 +135,6 @@ struct StateosViSetSpecialFeatures {
 
 struct VideoDeviceManager;
 typedef struct VideoDeviceManager VideoDeviceManager;
-
-struct ViSwapContextView;
-typedef struct ViSwapContextView ViSwapContextView;
 #if defined(__has_include)
 #endif
 #endif

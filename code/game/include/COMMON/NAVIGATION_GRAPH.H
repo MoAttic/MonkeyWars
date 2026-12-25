@@ -2,6 +2,7 @@
 #line 1
 #ifndef COMMON_NAVIGATION_GRAPH_H
 #define COMMON_NAVIGATION_GRAPH_H
+#include <stddef.h>
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 
@@ -60,7 +61,7 @@ typedef struct CNavData_t {
 } CNavData;
 
 /* Resource tables store records with a runtime stride. */
-static __inline__ void *navigationRecord(NavigationBuffer *table, s32 index) { return table->data + index * table->stride; }
+static __inline__ void *navigationRecord(NavigationBuffer *table, s32 index) { return table->data + (ptrdiff_t)index * table->stride; }
 /* The number of records in a table, 0 for a level without that section. The first word is the stride, not the count. */
 static __inline__ s32 navigation_record_count(const NavigationBuffer *table) { return table != 0 ? table->count : 0; }
 /* The point's flags and object id read as the one ROM attribute word (tests that span both halves). */
@@ -68,13 +69,13 @@ static __inline__ u32 navigation_attributes(const NavigationPoint *point) {
     return point->attributes;
 }
 static __inline__ u16 navigation_point_flags(const NavigationPoint *point) {
-    return (u16)(point->attributes >> 16);
+    return (u16)(point->attributes >> 16U);
 }
 static __inline__ u16 navigation_point_object_id(const NavigationPoint *point) {
     return (u16)point->attributes;
 }
 static __inline__ void navigation_point_clear_flags(NavigationPoint *point, u16 flags) {
-    point->attributes &= ~((u32)flags << 16);
+    point->attributes &= ~((u32)flags << 16U);
 }
 #if defined(__has_include)
 #endif

@@ -21,7 +21,7 @@
  */
 static inline void Geometry_PartLightState(uint32_t flags, const uint8_t record[24], R_LightState *out) {
     *out = (R_LightState){0};
-    if (flags & PACK_PART_UNSHADED)
+    if (flags & (uint32_t)PACK_PART_UNSHADED)
         return;
     float n[3];
     for (int k = 0; k < 3; ++k) {

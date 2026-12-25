@@ -7,13 +7,6 @@
 #include "COMMON/ITEMRECAT20V1.H"
 
 
-struct __OSInodeCache;
-struct __OSInodeCache {
-    __OSInode inode;
-    u8 bank;
-    u8 map[256];
-};
-
 typedef struct CPlayerPool_t CPlayerPool;
 /* Player_ResetMenuPool_GameSession clears0x44 and initializes lists+C,+20. */
 struct CPlayerPool_t {
@@ -28,29 +21,6 @@ struct CPlayerPool_t {
 };
 
 
-extern void __osContGetInitData_pfs(u8 *valid, ControllerInitStatusBytes *data);
-
-
-
-struct __OSPackId;
-struct __OSPackId {
-    u32 repaired;
-    u32 random;
-    u64 serial_mid;
-    u64 serial_low;
-    u16 deviceid;
-    u8 banks;
-    u8 version;
-    u16 checksum;
-    u16 inverted_checksum;
-};
-
-
-struct __OSInodeCache;
-typedef struct __OSInodeCache __OSInodeCache;
-
-
-
 struct Body;
 struct Character;
 struct Model;
@@ -61,9 +31,6 @@ struct StateInfo;
 struct TeamInfo;
 
 extern u16 Pfs_SumBytes(u8 *bytes, s32 count);
-
-struct __OSPackId;
-typedef struct __OSPackId __OSPackId;
 
 struct Body;
 struct Character;

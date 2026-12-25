@@ -37,42 +37,6 @@ typedef struct ArchiveFontRecord {
     s32 unused1C;
 } ArchiveFontRecord;
 /* Records of the menu resource file (original names from the debug type catalog). */
-/* One texture of the resource's texture table (28 bytes). */
-typedef struct _sm_texture_element {
-    u32 VramAddr;
-#line 40
-    u32 SMFlags;
-    s16 BitsPerPixel;
-    s16 Width;
-    s16 Height;
-    s16 NClutColors;
-    u16 Flags;
-    s16 TPage;
-    s32 ImageOffset;
-    s32 ClutOffset;
-} _sm_texture_element;
-
-_Static_assert(sizeof(_sm_texture_element) == 28, "archive texture record size");
-#line 50
-
-/* One glyph of a font (8 bytes). */
-
-/* One open font (0x49C bytes): its 96 glyphs, their cached images per clut and its font table entry. */
-typedef struct _sm_font {
-    s32 Active;
-    sm_font_char CharInfo[96];
-    void *CharBits[96];
-#line 66
-    void *Char;
-#line 67
-    void *Clut;
-#line 68
-    void *TableEntry;
-#line 69
-    u8 NumInUse;
-    struct FrontendTextureTimerEntry FontTimer;
-} _sm_font;
-
 /* The resource file header (0x54 bytes): where each table sits in the file and how long it is. */
 typedef struct t_res_header {
     s32 TextureTable;

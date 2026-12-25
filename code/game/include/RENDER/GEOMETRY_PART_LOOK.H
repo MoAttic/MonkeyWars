@@ -115,17 +115,17 @@ static inline GeometryLookResult Geometry_LookFill(const GeometryTint *tint, Geo
 static inline GeometryLookResult Geometry_PartLook(const GeometrySurface *surface, const GeometryTint *tint,
                                                    GeometryLook *look) {
     static const uint8_t signal[3] = {255, 255, 0}, signal_lit[3] = {255, 0, 0};
-    const bool lit_signal = (surface->flags & (PACK_PART_SIGNAL | PACK_PART_CPU_LIT)) == PACK_PART_SIGNAL;
-    const bool shaded = !(surface->flags & PACK_PART_UNSHADED) && (!tint->monochrome || lit_signal);
-    const bool textured = surface->textured && !(tint->monochrome && (surface->flags & PACK_PART_SIGNAL));
+    const bool lit_signal = (surface->flags & ((uint32_t)PACK_PART_SIGNAL | (uint32_t)PACK_PART_CPU_LIT)) == (uint32_t)PACK_PART_SIGNAL;
+    const bool shaded = !(surface->flags & (uint32_t)PACK_PART_UNSHADED) && (!tint->monochrome || lit_signal);
+    const bool textured = surface->textured && !(tint->monochrome && (surface->flags & (uint32_t)PACK_PART_SIGNAL));
     memset(look, 0, sizeof *look);
     memcpy(look->prim, surface->prim, sizeof look->prim);
-    if ((surface->flags & PACK_PART_FADES) && surface->prim[3] == 0)
+    if ((surface->flags & (uint32_t)PACK_PART_FADES) && surface->prim[3] == 0)
         return GEOMETRY_LOOK_SKIP;
     if (textured) {
         if (tint->monochrome)
             Geometry_ColorMonochrome(look->prim);
-        if (surface->flags & PACK_PART_DUOTONE) {
+        if (surface->flags & (uint32_t)PACK_PART_DUOTONE) {
             memcpy(look->env, surface->env, sizeof look->env);
             if (tint->monochrome)
                 Geometry_ColorMonochrome(look->env);
@@ -137,8 +137,8 @@ static inline GeometryLookResult Geometry_PartLook(const GeometrySurface *surfac
     }
     if (tint->color_override)
         memcpy(look->prim, tint->color, sizeof tint->color);
-    else if (!tint->alpha_override && (surface->flags & PACK_PART_SIGNAL))
-        memcpy(look->prim, surface->flags & PACK_PART_CPU_LIT ? signal_lit : signal, sizeof signal);
+    else if (!tint->alpha_override && (surface->flags & (uint32_t)PACK_PART_SIGNAL))
+        memcpy(look->prim, surface->flags & (uint32_t)PACK_PART_CPU_LIT ? signal_lit : signal, sizeof signal);
     if (tint->alpha_override)
         look->prim[3] = tint->alpha;
     look->mix = shaded ? R_MIX_FLAT_LIT : R_MIX_FLAT;

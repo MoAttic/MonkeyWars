@@ -101,7 +101,7 @@ static inline u64 DoubleBits_FromValue(f64 value)
 
 static inline f64 DoubleBits_WithHighWord(u32 low, u32 high)
 {
-    u64 bits = ((u64)high << 32) | low;
+    u64 bits = ((u64)high << 32U) | low;
     f64 value;
     __builtin_memcpy(&value, &bits, sizeof(value));
     return value;

@@ -21,7 +21,7 @@ struct CItemInfo_t {
 static inline void Player_GetPulsingMenuSpritePosition(const CItemInfo *caption, s32 drop,
                                                        s16 *x, s16 *y)
 {
-    u32 halfWidth = (u32)(caption->width >> 1);
+    u32 halfWidth = (u32)caption->width >> 1U;
     *x = (s16)((u16)caption->left - halfWidth * 8);
     *y = (s16)((u16)caption->m_Top + (u32)drop);
 }

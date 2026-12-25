@@ -23,11 +23,11 @@ static __inline__ void *rw_request_texture(s32 *resource, s32 variation, s32 wai
 static __inline__ void **rw_request_texture_sync(s32 *resource, s32 variation)
 {
     if (g_textureVariationBypassEnabled == 0) {
-        return Cache_RequestResource(0, resource[0] + variation + g_texturePaletteOverrideEnabled * 128,
+        return (void **)Cache_RequestResource(0, resource[0] + variation + g_texturePaletteOverrideEnabled * 128,
                               resource[0], resource[1], 0, variation,
                               (void *)Textload_PrepareTextureVariation, s_textureText, 1);
     }
-    return Cache_RequestResource(0, resource[0] - 1, resource[0], resource[1],
+    return (void **)Cache_RequestResource(0, resource[0] - 1, resource[0], resource[1],
                           0, -1, (void *)Textload_PrepareTextureVariation, s_textureText, 1);
 }
 #endif

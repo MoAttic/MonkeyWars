@@ -59,6 +59,7 @@ void CCollision_IntegrateGravityAndDrag(ActorMotion *motion) {
 extern void CInstanceCollision_TraceInteractiveActors(ActorMotion *obj);
 extern void CPolyCollision_TraceWorldElements(ActorMotion *ray);
 extern void CPolyCollision_TraceCeilingTriangle(ActorMotion *actor);
+extern void Level_TraceMesh(ActorMotion *ray);
 
 s32 CCollision_TraceActorMotion(ActorMotion *object) {
     u32 *flags = &object->motionSettings->dwFlags;
@@ -138,6 +139,7 @@ s32 CCollision_TraceActorMotion(ActorMotion *object) {
         }
         if (*flags & 0x4000) {
             CPolyCollision_TraceWorldElements(object);
+            Level_TraceMesh(object);
         }
         if (*flags & 0x80000) {
             CPolyCollision_TraceCeilingTriangle(object);

@@ -1,0 +1,345 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The triangle grid of a pack arena and the walls on its open edges. */
+#include "level/level_mesh.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "level/level_build.h"
+#include "motech/status.h"
+
+enum { GRID_SIDE = 256, WALL_UNITS = 200, PROBES = 3 };
+
+static constexpr float FLOOR_NORMAL_Y = 0.7f;  /* the slope threshold of the game's mesh trace */
+static constexpr float CELL_UNITS = 200.0f;
+static constexpr float PROBE_OUT = 10.0f;      /* how far past an edge a floor is looked for */
+static constexpr float PROBE_STEP = 12.5f;     /* how far above the edge that floor may lie */
+static constexpr float WELD_PER_UNIT = 4.0f;   /* corners closer than a quarter unit are one corner */
+
+struct LevelMesh {
+    LevelTriangle *tris;
+    uint32_t count;
+    uint32_t filed;   /* the triangles the grid holds */
+    float low[3], high[3];
+    float cell[2];
+    uint32_t side[2];
+    uint32_t *start;  /* side[0] * side[1] + 1 offsets into items */
+    uint32_t *items;
+    uint64_t *seen;   /* scratch of one query, a bit for each triangle */
+};
+
+static void cross(float out[3], const float a[3], const float b[3]) {
+    out[0] = a[1] * b[2] - a[2] * b[1];
+    out[1] = a[2] * b[0] - a[0] * b[2];
+    out[2] = a[0] * b[1] - a[1] * b[0];
+}
+
+static float dot(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+static void subtract(float out[3], const float a[3], const float b[3]) {
+    for (int k = 0; k < 3; ++k) out[k] = a[k] - b[k];
+}
+
+/* Adds a triangle with its front side normal. A triangle with no area is left out. */
+static void add_triangle(LevelMesh *mesh, const float a[3], const float b[3], const float c[3], uint16_t surface,
+                         bool wall) {
+    LevelTriangle *tri = &mesh->tris[mesh->count];
+    float ab[3], ac[3];
+    subtract(ab, b, a);
+    subtract(ac, c, a);
+    cross(tri->normal, ab, ac);
+    const float length = sqrtf(dot(tri->normal, tri->normal));
+    if (!(length > 1e-3f)) return;
+    for (int k = 0; k < 3; ++k) {
+        tri->normal[k] /= length;
+        tri->v[0][k] = a[k];
+        tri->v[1][k] = b[k];
+        tri->v[2][k] = c[k];
+    }
+    tri->surface = surface;
+    tri->wall = wall;
+    ++mesh->count;
+}
+
+static void triangle_box(const LevelTriangle *tri, float low[3], float high[3]) {
+    for (int k = 0; k < 3; ++k) {
+        low[k] = fminf(tri->v[0][k], fminf(tri->v[1][k], tri->v[2][k]));
+        high[k] = fmaxf(tri->v[0][k], fmaxf(tri->v[1][k], tri->v[2][k]));
+    }
+}
+
+static uint32_t cell_of(const LevelMesh *mesh, int axis, float at) {
+    const float index = (at - mesh->low[axis * 2]) / mesh->cell[axis];
+    if (!(index > 0.0f)) return 0;
+    return index >= (float)(mesh->side[axis] - 1) ? mesh->side[axis] - 1 : (uint32_t)index;
+}
+
+/* The cells a box covers, first and last of x and of z. */
+static void cell_range(const LevelMesh *mesh, const float low[3], const float high[3], uint32_t first[2],
+                       uint32_t last[2]) {
+    for (int axis = 0; axis < 2; ++axis) {
+        first[axis] = cell_of(mesh, axis, low[axis * 2]);
+        last[axis] = cell_of(mesh, axis, high[axis * 2]);
+    }
+}
+
+static bool build_grid(LevelMesh *mesh) {
+    free(mesh->start);
+    free(mesh->items);
+    free(mesh->seen);
+    mesh->start = mesh->items = nullptr;
+    mesh->filed = mesh->count;
+    for (int k = 0; k < 3; ++k) mesh->low[k] = mesh->high[k] = 0.0f;
+    for (uint32_t i = 0; i < mesh->count; ++i) {
+        float low[3], high[3];
+        triangle_box(&mesh->tris[i], low, high);
+        for (int k = 0; k < 3; ++k) {
+            mesh->low[k] = i ? fminf(mesh->low[k], low[k]) : low[k];
+            mesh->high[k] = i ? fmaxf(mesh->high[k], high[k]) : high[k];
+        }
+    }
+    for (int axis = 0; axis < 2; ++axis) {
+        const float span = mesh->high[axis * 2] - mesh->low[axis * 2];
+        mesh->cell[axis] = fmaxf(CELL_UNITS, span / (GRID_SIDE - 1));
+        mesh->side[axis] = (uint32_t)(span / mesh->cell[axis]) + 1;
+    }
+    const size_t cells = (size_t)mesh->side[0] * mesh->side[1];
+    mesh->start = calloc(cells + 1, sizeof *mesh->start);
+    mesh->seen = calloc(mesh->count / 64 + 1, sizeof *mesh->seen);
+    if (!mesh->start || !mesh->seen) return false;
+    /* The first pass counts each cell, the second files the triangles from the end of each cell backwards. */
+    for (int pass = 0; pass < 2; ++pass) {
+        for (uint32_t i = mesh->count; i-- > 0;) {
+            float low[3], high[3];
+            uint32_t first[2], last[2];
+            triangle_box(&mesh->tris[i], low, high);
+            cell_range(mesh, low, high, first, last);
+            for (uint32_t z = first[1]; z <= last[1]; ++z) {
+                for (uint32_t x = first[0]; x <= last[0]; ++x) {
+                    const size_t at = (size_t)z * mesh->side[0] + x;
+                    if (pass) mesh->items[--mesh->start[at]] = i;
+                    else ++mesh->start[at];
+                }
+            }
+        }
+        if (!pass) {
+            for (size_t c = 1; c <= cells; ++c) mesh->start[c] += mesh->start[c - 1];
+            mesh->items = malloc((mesh->start[cells] + 1) * sizeof *mesh->items);
+            if (!mesh->items) return false;
+        }
+    }
+    return true;
+}
+
+/* Marks the triangles that meet the box in the scratch bits and gives the words that hold a mark. */
+static void gather(const LevelMesh *mesh, const float low[3], const float high[3], bool walls, size_t *from,
+                   size_t *to) {
+    memset(mesh->seen, 0, (mesh->filed / 64 + 1) * sizeof *mesh->seen);
+    *from = mesh->filed / 64 + 1;
+    *to = 0;
+    if (!mesh->filed) return;
+    uint32_t first[2], last[2];
+    cell_range(mesh, low, high, first, last);
+    for (uint32_t z = first[1]; z <= last[1]; ++z) {
+        for (uint32_t x = first[0]; x <= last[0]; ++x) {
+            const size_t cell = (size_t)z * mesh->side[0] + x;
+            for (uint32_t n = mesh->start[cell]; n < mesh->start[cell + 1]; ++n) {
+                const uint32_t i = mesh->items[n];
+                if (mesh->tris[i].wall && !walls) continue;
+                float tri_low[3], tri_high[3];
+                triangle_box(&mesh->tris[i], tri_low, tri_high);
+                bool meets = true;
+                for (int k = 0; k < 3; ++k) meets = meets && tri_low[k] <= high[k] && tri_high[k] >= low[k];
+                if (!meets) continue;
+                mesh->seen[i / 64] |= UINT64_C(1) << (i % 64);
+                if (i / 64 < *from) *from = i / 64;
+                if (i / 64 + 1 > *to) *to = i / 64 + 1;
+            }
+        }
+    }
+}
+
+size_t LevelMesh_Query(const LevelMesh *mesh, const float low[3], const float high[3], bool walls, uint32_t *out,
+                       size_t cap) {
+    size_t from, to, found = 0;
+    gather(mesh, low, high, walls, &from, &to);
+    for (size_t word = from; word < to; ++word) {
+        for (uint64_t bits = mesh->seen[word]; bits; bits &= bits - 1) {
+            if (found < cap) out[found] = (uint32_t)(word * 64) + (uint32_t)__builtin_ctzll(bits);
+            ++found;
+        }
+    }
+    return found;
+}
+
+const LevelTriangle *LevelMesh_Triangle(const LevelMesh *mesh, uint32_t index) { return &mesh->tris[index]; }
+
+/* Moeller and Trumbore, both sides. */
+static bool segment_hits(const LevelTriangle *tri, const float from[3], const float way[3]) {
+    float ab[3], ac[3], p[3], s[3], q[3];
+    subtract(ab, tri->v[1], tri->v[0]);
+    subtract(ac, tri->v[2], tri->v[0]);
+    cross(p, way, ac);
+    const float det = dot(ab, p);
+    if (fabsf(det) < 1e-6f) return false;
+    subtract(s, from, tri->v[0]);
+    const float u = dot(s, p) / det;
+    if (u < 0.0f || u > 1.0f) return false;
+    cross(q, s, ab);
+    const float v = dot(way, q) / det;
+    if (v < 0.0f || u + v > 1.0f) return false;
+    const float t = dot(ac, q) / det;
+    return t > 1e-4f && t < 1.0f - 1e-4f;
+}
+
+bool LevelMesh_Blocked(const LevelMesh *mesh, const float from[3], const float to[3]) {
+    float low[3], high[3], way[3];
+    for (int k = 0; k < 3; ++k) {
+        low[k] = fminf(from[k], to[k]);
+        high[k] = fmaxf(from[k], to[k]);
+    }
+    subtract(way, to, from);
+    size_t first, end;
+    gather(mesh, low, high, false, &first, &end);
+    for (size_t word = first; word < end; ++word) {
+        for (uint64_t bits = mesh->seen[word]; bits; bits &= bits - 1) {
+            const uint32_t i = (uint32_t)(word * 64) + (uint32_t)__builtin_ctzll(bits);
+            if (segment_hits(&mesh->tris[i], from, way)) return true;
+        }
+    }
+    return false;
+}
+
+/* One edge of a floor or wall triangle, its corners welded and in a fixed order. */
+typedef struct Edge {
+    int32_t key[6];
+    uint32_t tri;
+    uint8_t corner;
+    bool floor, rises;
+} Edge;
+
+static int edge_order(const void *a, const void *b) {
+    const Edge *x = a, *y = b;
+    return memcmp(x->key, y->key, sizeof x->key); /* any fixed order brings equal edges together */
+}
+
+static Edge edge_of(const LevelTriangle *tri, uint32_t index, uint8_t corner) {
+    Edge edge = {.tri = index, .corner = corner, .floor = tri->normal[1] >= FLOOR_NORMAL_Y};
+    const float *a = tri->v[corner], *b = tri->v[(corner + 1) % 3];
+    int32_t ends[2][3];
+    for (int k = 0; k < 3; ++k) {
+        ends[0][k] = (int32_t)lroundf(a[k] * WELD_PER_UNIT);
+        ends[1][k] = (int32_t)lroundf(b[k] * WELD_PER_UNIT);
+    }
+    const int low = memcmp(ends[0], ends[1], sizeof ends[0]) <= 0 ? 0 : 1;
+    memcpy(edge.key, ends[low], sizeof ends[0]);
+    memcpy(edge.key + 3, ends[1 - low], sizeof ends[0]);
+    edge.rises = !edge.floor && tri->v[(corner + 2) % 3][1] > fminf(a[1], b[1]) + 1.0f;
+    return edge;
+}
+
+/* True when a floor lies under the point, or no more than a small step above it. */
+static bool floor_beyond(const LevelMesh *mesh, const float at[3]) {
+    const float low[3] = {at[0], mesh->low[1], at[2]};
+    const float high[3] = {at[0], at[1] + PROBE_STEP, at[2]};
+    size_t first, end;
+    gather(mesh, low, high, false, &first, &end);
+    for (size_t word = first; word < end; ++word) {
+        for (uint64_t bits = mesh->seen[word]; bits; bits &= bits - 1) {
+            const LevelTriangle *tri = &mesh->tris[word * 64 + (size_t)__builtin_ctzll(bits)];
+            if (tri->normal[1] < FLOOR_NORMAL_Y) continue;
+            bool inside = true;
+            for (int e = 0; e < 3; ++e) {
+                const float *a = tri->v[e], *b = tri->v[(e + 1) % 3];
+                /* A front facing floor turns counter clockwise seen from above. */
+                inside = inside && (b[2] - a[2]) * (at[0] - a[0]) - (b[0] - a[0]) * (at[2] - a[2]) >= -1e-3f;
+            }
+            if (!inside) continue;
+            const float height = tri->v[0][1] - (tri->normal[0] * (at[0] - tri->v[0][0]) +
+                                                 tri->normal[2] * (at[2] - tri->v[0][2])) / tri->normal[1];
+            if (height <= at[1] + PROBE_STEP) return true;
+        }
+    }
+    return false;
+}
+
+/* True when a fighter who steps over any part of the edge would find nothing to land on. */
+static bool edge_is_open(const LevelMesh *mesh, const float a[3], const float b[3]) {
+    const float dx = b[0] - a[0], dz = b[2] - a[2];
+    const float length = hypotf(dx, dz);
+    if (!(length > 0.0f)) return false;
+    for (int i = 0; i < PROBES; ++i) {
+        const float t = (float)(2 * i + 1) / (2 * PROBES);
+        const float at[3] = {a[0] + dx * t - dz / length * PROBE_OUT, a[1] + (b[1] - a[1]) * t,
+                             a[2] + dz * t + dx / length * PROBE_OUT};
+        if (!floor_beyond(mesh, at)) return true;
+    }
+    return false;
+}
+
+static bool raise_walls(LevelMesh *mesh) {
+    Edge *edges = malloc(((size_t)mesh->count * 3 + 1) * sizeof *edges);
+    if (!edges) return false;
+    size_t count = 0;
+    for (uint32_t i = 0; i < mesh->count; ++i) {
+        const LevelTriangle *tri = &mesh->tris[i];
+        if (tri->normal[1] <= -FLOOR_NORMAL_Y) continue;
+        for (uint8_t corner = 0; corner < 3; ++corner) edges[count++] = edge_of(tri, i, corner);
+    }
+    qsort(edges, count, sizeof *edges, edge_order);
+    for (size_t i = 0, next; i < count; i = next) {
+        size_t floors = 0, floor = 0;
+        bool rises = false;
+        for (next = i; next < count && !edge_order(&edges[i], &edges[next]); ++next) {
+            if (edges[next].floor) {
+                floor = next;
+                ++floors;
+            }
+            rises = rises || edges[next].rises;
+        }
+        if (floors != 1 || rises) continue;
+        const LevelTriangle *tri = &mesh->tris[edges[floor].tri];
+        const float *a = tri->v[edges[floor].corner], *b = tri->v[(edges[floor].corner + 1) % 3];
+        if (!edge_is_open(mesh, a, b)) continue;
+        const float a_top[3] = {a[0], a[1] + WALL_UNITS, a[2]}, b_top[3] = {b[0], b[1] + WALL_UNITS, b[2]};
+        /* The front of the wall looks back over the floor. The grid is not told of walls until it is built again. */
+        add_triangle(mesh, b, a, a_top, tri->surface, true);
+        add_triangle(mesh, b, a_top, b_top, tri->surface, true);
+    }
+    free(edges);
+    return true;
+}
+
+int LevelMesh_Create(const Pack_ArenaFile *file, LevelMesh **out) {
+    *out = nullptr;
+    LevelMesh *mesh = calloc(1, sizeof *mesh);
+    if (!mesh) return MOTECH_ERR_NOMEM;
+    const Pack_CollisionMesh *solid = &file->solid;
+    /* Room for each triangle and a wall of two on each of its edges. */
+    mesh->tris = malloc(((size_t)solid->tri_count * 7 + 1) * sizeof *mesh->tris);
+    if (!mesh->tris) goto fail;
+    for (uint32_t i = 0; i < solid->tri_count; ++i) {
+        if (!file->surfaces[solid->surface[i]].solid) continue;
+        float corner[3][3];
+        for (int c = 0; c < 3; ++c) {
+            for (int k = 0; k < 3; ++k) corner[c][k] = solid->verts[solid->tris[i][c]][k] * LEVEL_UNITS_PER_METRE;
+        }
+        add_triangle(mesh, corner[0], corner[1], corner[2], solid->surface[i], false);
+    }
+    if (!build_grid(mesh) || !raise_walls(mesh) || !build_grid(mesh)) goto fail;
+    *out = mesh;
+    return MOTECH_OK;
+fail:
+    LevelMesh_Destroy(mesh);
+    return MOTECH_ERR_NOMEM;
+}
+
+void LevelMesh_Destroy(LevelMesh *mesh) {
+    if (!mesh) return;
+    free(mesh->tris);
+    free(mesh->start);
+    free(mesh->items);
+    free(mesh->seen);
+    free(mesh);
+}

@@ -115,6 +115,17 @@ static void reversal_keeps_its_progress(void)
     Test_Check(near(mwui_transition_pose(&t).doors, before), "nor does turning back");
 }
 
+static void closing_before_the_first_tick_still_ends(void)
+{
+    for (int motion = 0; motion < MWUI_MOTION_COUNT; ++motion) {
+        MwuiTransition t = made((MwuiMotion)motion);
+        (void)mwui_transition_open(&t);
+        Test_Check(mwui_transition_close(&t) == MWUI_EVENT_CLOSE_SOUND, "a screen that never moved closes");
+        Test_Check(mwui_transition_step(&t) == MWUI_EVENT_CLOSED, "the next tick answers closed");
+        Test_Check(mwui_transition_step(&t) == 0, "and says so once");
+    }
+}
+
 /* A render between two menu ticks blends the step at any render rate. */
 static void render_blend_is_continuous(void)
 {
@@ -152,6 +163,7 @@ int main(void)
     doors_slide_out_and_back();
     pause_panel_is_instant();
     reversal_keeps_its_progress();
+    closing_before_the_first_tick_still_ends();
     render_blend_is_continuous();
     return 0;
 }

@@ -71,6 +71,8 @@ int mwui_transition_close(MwuiTransition *t)
     if (!t || t->page.phase == MOTECH_UI_EXIT || t->page.phase == MOTECH_UI_CLOSED)
         return 0;
     motech_ui_page_close(&t->page);
+    /* A page that never advanced, or one with no closing time, is closed at once: the next step still answers for it. */
+    t->reported = MOTECH_UI_EXIT;
     return MWUI_EVENT_CLOSE_SOUND;
 }
 

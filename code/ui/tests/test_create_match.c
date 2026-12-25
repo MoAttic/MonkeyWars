@@ -790,9 +790,9 @@ static const char *no_text(void *state, const char *key) {
 /** A tab row draws the cartridge's two arrows in their 4 by 10 shape, and a pause panel leaves with no empty bar. */
 static void check_arrows_and_closing(const UI_Assets *assets) {
     const UI_ScreenDef tab = {.owner = TAB_SCREEN, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU, .name = "tab",
-                              .build = build_tab, .text = no_text};
+                              .build = build_tab, .text = no_text, .type = &UI_SCREEN_MENU};
     const UI_ScreenDef pause = {.owner = PAUSE_PANEL_SCREEN, .backdrop = UI_BACKDROP_PAUSE, .layer = UI_LAYER_MENU,
-                                .name = "pause panel", .build = build_tab, .text = no_text};
+                                .name = "pause panel", .build = build_tab, .text = no_text, .type = &UI_SCREEN_MENU};
     Test_Check(UI_ScreenRegister(&tab) == MOTECH_OK && UI_ScreenRegister(&pause) == MOTECH_OK, "the two screens register");
     open_page(TAB_SCREEN);
     memset(&s_drawn, 0, sizeof s_drawn);

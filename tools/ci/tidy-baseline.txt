@@ -190,8 +190,9 @@ code/input/in_cpak.c 15
 code/input/in_host.c 43
 code/input/in_input.c 42
 code/input/in_keyboard.c 1
-code/input/in_look.c 1
+code/input/in_look.c 4
 code/input/in_look_math.h 2
+code/input/in_pak.c 1
 code/input/in_pakfmt.c 19
 code/input/in_pfs.c 32
 code/input/in_press_latch.h 4
@@ -285,6 +286,7 @@ code/renderer/tests/test_r_shadow_atlas.c 28
 code/renderer/tests/test_r_sky.c 25
 code/renderer/tests/test_r_trials_present.c 1
 code/sys/audio_dsp.h 5
+code/sys/sys_boot_bar.h 1
 code/sys/sys_cvars.c 6
 code/sys/sys_game_entry.c 105
 code/sys/sys_gpu_sdl.c 26
@@ -325,6 +327,8 @@ code/ui/screens/title_state.h 1
 code/ui/screens/trials_screens.h 1
 code/ui/steel_caps.c 24
 code/ui/tests/test_mwui_draw.c 5
+code/ui/ui_boot.c 2
+code/ui/ui_console.c 4
 code/ui/ui_frontend.c 28
 code/ui/ui_grade.c 21
 code/ui/ui_menu.c 32
@@ -341,6 +345,7 @@ code/ui/ui_options_sound.c 3
 code/ui/ui_options_video_adv.c 10
 code/ui/ui_pointer.h 1
 code/ui/ui_scene.c 18
+code/ui/ui_text.c 3
 code/ui/tests/test_menu.c 64
 code/ui/tests/test_prompt_marks.c 2
 code/ui/tests/test_steel_caps.c 10
@@ -350,11 +355,13 @@ code/ui/tests/test_ui_archive.c 67
 code/ui/tests/test_ui_image.c 45
 code/ui/tests/test_ui_mesh.c 7
 code/ui/tests/test_ui_scene.c 27
+code/ui/tests/test_ui_text.c 9
 code/ui/tests/ui_test_pack.h 2
 packaging/native/tests/export_support.h 12
 tests/anim_pose_guest64/test_anim_pose_guest64.c 1
 tests/audio_dsp/test_audio_dsp.c 45
 tests/binding_menu/test_binding_menu.c 2
+tests/binding_menu/test_players_screens.c 2
 tests/camera_split/camera_far_gl.c 2
 tests/camera_split/test_camera_far.c 2
 tests/camera_split/test_camera_split.c 5

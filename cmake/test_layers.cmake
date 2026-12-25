@@ -74,7 +74,7 @@ rage_test_layer(audit .
     ci_android_apk ci_javadoc_lint ci_tidy_gate ci_layer_audit ci_unit_duration_gate ci_requirements
     # These compile C with Clang or scan the repository in a shell, around 100 ms on a busy host: audit work, not unit work.
     ci_release_scan ci_proof_build ci_playing_roms build_host_tools dep_archive
-    pointer_truncation controller_pak_write_order
+    pointer_truncation rw_game_gate controller_pak_write_order
     # Runs the scene rules over every tracked file under code/: a whole repository scanner.
     capture_scene_map
     # Runs capture.sh verify three times over stand-in tools: a self test of a script, well over 100 ms.

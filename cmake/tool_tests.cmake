@@ -45,6 +45,11 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 8)
         "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_pointer_truncation.cmake")
     set_tests_properties(pointer_truncation PROPERTIES LABELS unit TIMEOUT 600)
 endif()
+add_test(NAME rw_game_gate COMMAND "${CMAKE_COMMAND}" "-DCOMPILER=${CMAKE_C_COMPILER}"
+    "-DCOMPILER_ID=${CMAKE_C_COMPILER_ID}" "-DTARGET=${CMAKE_C_COMPILER_TARGET}" "-DFLAGS=${CMAKE_C_FLAGS}"
+    "-DOPTIONS=$<JOIN:$<TARGET_PROPERTY:rw_game,COMPILE_OPTIONS>,|>" "-DPOINTER=${CMAKE_SIZEOF_VOID_P}"
+    "-DWINDOWS=$<BOOL:${WIN32}>" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_rw_game_gate.cmake")
+set_tests_properties(rw_game_gate PROPERTIES LABELS unit TIMEOUT 120)
 add_test(NAME controller_pak_write_order COMMAND "${CMAKE_COMMAND}" -P
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_controller_pak_write_order.cmake")
 set_tests_properties(controller_pak_write_order PROPERTIES LABELS unit)

@@ -116,7 +116,7 @@ void Graphu64_BuildAxisAngleMatrix(float *out, float angle) {
     memset(out, 0, 16 * sizeof *out);
 }
 
-static void idle_pose(float (*matrix)[4], void *context) {
+static void idle_pose(float (*matrix)[4], struct Shared_PoseContext *context) {
     (void)matrix;
     (void)context;
 }
@@ -140,7 +140,7 @@ static void build(const signed char parents[PARTS], unsigned char twist_step) {
     actor.behavior.state14[1] = 1;
     actor.behavior.state14[2] = -1;
     actor.behavior.state14[3] = -1;
-    actor.behavior.updateAngle = (ActorPoseCallback *)idle_pose;
+    actor.behavior.updateAngle = idle_pose;
     s_multiplied = 0;
     s_twists = 0;
     Test_Check(Gobjinst_BuildActorPose(&actor, s_table, NULL) == 1, "the pose is built");

@@ -16,6 +16,7 @@
 
 #include "../../assets/tests/pack_fixture.h"
 #include "level/level_build.h"
+#include "renderer/r_model.h"
 
 enum { FIXTURE_VERTS = 512, FIXTURE_TRIS = 512, FIXTURE_LIFT_VERTS = 8, FIXTURE_LIFT_TRIS = 12 };
 enum { FIXTURE_GROUND, FIXTURE_WATER };

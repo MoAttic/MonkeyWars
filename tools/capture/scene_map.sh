@@ -49,6 +49,7 @@ map_path() {
     code/renderer/* | code/sys/* | code/qcommon/* | code/common/*) touched="$touched $CORE" ;;
     code/audio/*) touched="$touched boot quickmatch_results pm_quit_yes" ;;
     code/assets/*) touched="$touched boot opt_av" ;;
+    code/level/*) ;; # runs only for pack arenas, which no scene records
     code/client/cl_runner* | code/client/cl_update* | code/client/cl_capture.*) ;;
     code/client/*) touched="$touched quickmatch split_1p_1cam" ;;
     code/input/*) touched="$touched opt_bind select_2p" ;;

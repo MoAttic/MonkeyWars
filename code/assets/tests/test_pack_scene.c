@@ -5,6 +5,9 @@
 #include "pack_fixture.h"
 #include "renderer/r_model.h"
 
+/* The VFS reads a level model below levels/ and nowhere else. */
+#define LEVEL_FILE "levels/fixture/yard/level.glb"
+
 /* One triangle of u32 indices used by two meshes: a plain tinted one and one with images. */
 #define SCENE_JSON(materials, nodes)                                                                               \
     "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":48}],"                                          \
@@ -39,9 +42,9 @@ static int load(const char *json, Pack_Scene *scene)
     memcpy(bin + 36, indices, sizeof indices);
     char root[64], why[256] = "";
     fx_tree(root, sizeof root);
-    fx_write(root, "base", "level.glb", file, fx_glb(file, json, bin, sizeof bin));
+    fx_write(root, "base", LEVEL_FILE, file, fx_glb(file, json, bin, sizeof bin));
     MoTechVfs *vfs = fx_mount(root, nullptr);
-    const int status = Pack_SceneLoad(vfs, "level.glb", scene, why, sizeof why);
+    const int status = Pack_SceneLoad(vfs, LEVEL_FILE, scene, why, sizeof why);
     CHECK((status == MOTECH_OK) == (why[0] == '\0'));
     motech_vfs_destroy(vfs);
     fx_drop(root);

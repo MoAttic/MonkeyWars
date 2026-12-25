@@ -102,9 +102,11 @@ void Match_ResetGameClockAndSelectSpawn(GameSession *gameSession) {
     gameSession->target = 12;
 }
 
+extern s32 G_LevelIntroMode(s32 key);
+
 /* Starts the fade out of the session into the match: keeps key as the session selector when
    Scene_FindPlacedObjectsByKey finds a placed object for it (else 0), restarts the game clock and targets mode 13
-   when the local player has a transition pending, otherwise mode 12. */
+   when the local player has a transition pending, otherwise the intro mode G_LevelIntroMode picks for the key. */
 void Match_StartMatchTransition(GameSession *session, s32 key) {
     Shared_Placed spawn;
     if (Scene_FindPlacedObjectsByKey(&g_world, -1, key, &spawn, 1) == 0) {
@@ -117,16 +119,10 @@ void Match_StartMatchTransition(GameSession *session, s32 key) {
     g_gameSettings.counters.first = 0;
     session->selectionActive = 0;
     session->selector = key;
-    if (g_gameSettings.local != 0) {
-        if (g_gameSettings.counters.transitionActive != 0) {
-            session->phase = 2;
-            session->target = 13;
-        } else {
-            session->phase = 2;
-            session->target = 12;
-        }
+    session->phase = 2;
+    if (g_gameSettings.local != 0 && g_gameSettings.counters.transitionActive != 0) {
+        session->target = 13;
     } else {
-        session->phase = 2;
-        session->target = 12;
+        session->target = G_LevelIntroMode(key);
     }
 }

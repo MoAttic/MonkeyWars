@@ -52,17 +52,29 @@ void Session_HandleMode10Input(struct GameSession *session) {
 
 void Session_DrawMode10Session(struct GameSession *session) { DrawSessionWithAttractTimeout(session); }
 
+/* The intro: the camera tour of a pack arena, or the camera track of a cartridge level. */
+extern bool G_LevelTourReset(GameSession *session);
+extern bool G_LevelTourInput(GameSession *session);
+extern void G_LevelTourFrame(void);
+
 void Session_ResetMode12Items(struct GameSession *sessionAddress) {
     Scene_ResetTransitionViewport();
-    ResetPlayerItems(sessionAddress, ((GameSession *)sessionAddress)->selector + 601);
+    if (!G_LevelTourReset(sessionAddress)) {
+        ResetPlayerItems(sessionAddress, ((GameSession *)sessionAddress)->selector + 601);
+    }
 }
 
 void Session_HandleMode12Input(struct GameSession *session) {
-    HandleSessionTransitionInput(((GameSession *)(session)), 13, 13);
+    if (!G_LevelTourInput(session)) {
+        HandleSessionTransitionInput(((GameSession *)(session)), 13, 13);
+    }
 #line 59
 }
 
-void Session_DrawMode12Session(struct GameSession *session) { DrawSessionWithAttractTimeout(session); }
+void Session_DrawMode12Session(struct GameSession *session) {
+    G_LevelTourFrame();
+    DrawSessionWithAttractTimeout(session);
+}
 
 void Session_ResumeSelectedSession(GameSession *unused) {
     void *dst;

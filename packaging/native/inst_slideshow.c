@@ -2,6 +2,7 @@
 #define _XOPEN_SOURCE 700
 #include "packaging/native/inst_slideshow.h"
 #include <dirent.h>
+#include <errno.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,7 +30,11 @@ int inst_slideshow_scan(const char *dir, InstSlideshow *show) {
     if (!d)
         return -1;
     size_t capacity = 0;
-    for (struct dirent *entry; (entry = readdir(d));) {
+    for (;;) {
+        errno = 0;
+        const struct dirent *entry = readdir(d);
+        if (!entry)
+            break;
         if (entry->d_name[0] == '.' || !has_png_suffix(entry->d_name))
             continue;
         if (show->count == capacity) {
@@ -50,9 +55,12 @@ int inst_slideshow_scan(const char *dir, InstSlideshow *show) {
         }
         show->name[show->count++] = copy;
     }
+    const bool cut_short = errno != 0; /* a partial list would play a shorter transition */
     closedir(d);
-    if (!show->count)
+    if (cut_short || !show->count) {
+        inst_slideshow_free(show);
         return -1;
+    }
     qsort(show->name, show->count, sizeof *show->name, by_name);
     return 0;
 }

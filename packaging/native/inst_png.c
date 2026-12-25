@@ -400,6 +400,7 @@ static int unfilter(const uint8_t *raw, uint8_t *rows, size_t stride, uint32_t h
 void inst_png_free(InstPng *png) {
     if (png) {
         free(png->rows);
+        free(png->extra);
         *png = (InstPng){0};
     }
 }

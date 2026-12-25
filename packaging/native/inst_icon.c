@@ -16,6 +16,8 @@ static int floor_int(double v) {
 
 static const int ico_sizes[INST_ICON_ICO_SIZES] = {16, 32, 48, 64, 256};
 
+enum { ENCODE_MAX_SIDE = 4096 };
+
 static void put_be32(uint8_t *out, uint32_t v) {
     out[0] = (uint8_t)(v >> 24);
     out[1] = (uint8_t)(v >> 16);
@@ -384,7 +386,9 @@ static size_t append_chunk(uint8_t *buf, size_t at, const char type[4], const ui
 
 uint8_t *inst_icon_encode_png(const uint8_t *pixels, int width, int height, int pitch,
                               size_t *out_size) {
-    if (!pixels || width <= 0 || height <= 0 || pitch < width * 4 || !out_size)
+    /* the side limit keeps width * 4 and the chunk lengths inside their types */
+    if (!pixels || width <= 0 || height <= 0 || width > ENCODE_MAX_SIDE || height > ENCODE_MAX_SIDE ||
+        pitch < width * 4 || !out_size)
         return NULL;
     const size_t row_bytes = 1u + (size_t)width * 4u;
     const size_t raw_size = row_bytes * (size_t)height;

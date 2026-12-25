@@ -1176,6 +1176,22 @@ static void filters(void) {
     free(raw);
 }
 
+/* The private chunk is the reader's own allocation: the sanitizer run fails here if a release or a refusal keeps it. */
+static void private_chunk_release(void) {
+    uint8_t row[2] = {1, 2}, hidden[3] = {3, 4, 5}, *bytes;
+    size_t size;
+    InstPng image = {.width = 2, .height = 1, .depth = 8, .type = INST_PNG_GRAY, .rows = row, .stride = 2,
+                     .extra = hidden, .extra_size = sizeof hidden};
+    Test_Check(inst_png_write(&image, &bytes, &size) == 0, "a PNG with a private chunk");
+    InstPng back;
+    Test_Check(inst_png_read(bytes, size, &back) == 0 && back.extra_size == sizeof hidden, "the chunk is read");
+    inst_png_free(&back);
+    Test_Check(!back.extra && !back.extra_size, "and released");
+    /* cut before IEND: the chunk was already read when the file is refused */
+    Test_Check(inst_png_read(bytes, size - 12, &back) == -1 && !back.extra, "a refused file keeps nothing");
+    free(bytes);
+}
+
 static void free_twice(void) {
     InstPng none = {0};
     inst_png_free(NULL);
@@ -1204,6 +1220,7 @@ int main(void)
     dynamic_blocks();
     dynamic_headers();
     filters();
+    private_chunk_release();
     free_twice();
     return 0;
 }

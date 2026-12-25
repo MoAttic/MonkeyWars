@@ -144,7 +144,7 @@ static int check(const InstGlbModel *m)
     }
     for (uint32_t i = 0; ok && i < m->material_count; ++i) {
         const InstGlbMaterial *a = &m->materials[i];
-        ok = images_ok(a) && a->alpha <= INST_GLB_BLEND &&
+        ok = images_ok(a) && a->alpha <= INST_GLB_BLEND && (a->alpha != INST_GLB_MASK || isfinite(a->alpha_cutoff)) &&
              (a->wrap_s == INST_GLB_REPEAT || a->wrap_s == INST_GLB_CLAMP || a->wrap_s == INST_GLB_MIRROR) &&
              (a->wrap_t == INST_GLB_REPEAT || a->wrap_t == INST_GLB_CLAMP || a->wrap_t == INST_GLB_MIRROR) &&
              (a->filter == INST_GLB_NEAREST || a->filter == INST_GLB_LINEAR);
@@ -345,10 +345,11 @@ int inst_glb_build(const InstGlbModel *m, uint8_t **out, size_t *size)
     Text json = {0};
     size_t views[9][2] = {{0}};
     int result = -1;
-    if (!out || !size || check(m)) {
-        if (!errno) errno = EINVAL;
+    if (!out || !size) {
+        errno = EINVAL;
         return -1;
     }
+    if (check(m)) return -1;
     *out = nullptr;
     if (fill(m, &bin, views) || describe(m, views, bin.size, &json)) {
         errno = ENOMEM;

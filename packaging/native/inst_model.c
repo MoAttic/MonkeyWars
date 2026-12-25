@@ -15,6 +15,9 @@
 
 enum { RECORD_BYTES = 16, VERTEX_HEADER = 8, BAKED_HEADER = 8, MATERIAL_BYTES = 24, SLOTS = 32, TEXTURE_GROUP_NONE = -1 };
 
+/* The most images one material cycles through: a damaged texture's frame and palette counts can ask for billions. */
+enum { VARIATIONS_MAX = 4096 };
+
 /* The N64 part flag bits the importer reads here. The addressing and scale bits are in inst_model_uv.h. */
 enum { FLAG_TRANSLUCENT = 0x700 };
 
@@ -289,8 +292,8 @@ static int texture_info(const uint8_t *world, size_t size, size_t id, InstGlbMat
         goto done;
     size_t count = shape->frames;
     if (inst_world_paletted(shape->format) && shape->palettes)
-        while (count % shape->palettes) count += shape->frames;
-    if (count > 1 && !shape->frame_ticks) goto done;
+        while (count <= VARIATIONS_MAX && count % shape->palettes) count += shape->frames;
+    if (count > VARIATIONS_MAX || (count > 1 && !shape->frame_ticks)) goto done;
     material->images = calloc(count, sizeof *material->images);
     if (!material->images) {
         errno = ENOMEM;

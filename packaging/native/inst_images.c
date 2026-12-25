@@ -146,6 +146,7 @@ static int write_image(const char *dir, const uint8_t *copy, size_t size, size_t
     uint8_t *bytes = nullptr;
     size_t bytes_size = 0;
     int bad = inst_png_write(&png, &bytes, &bytes_size);
+    if (bad) errno = ENOMEM;
     if (!bad && write(path, bytes, bytes_size)) {
         if (errno == EEXIST) {
             free(bytes);
@@ -753,12 +754,18 @@ static int export_archive_font(unsigned font, const char *stage, const uint8_t *
         if (gw <= 0 || gh <= 0) continue;
         const size_t bmap = be32(g);
         const size_t stride = (size_t)pw / 2u;
-        if (pw < gw || stride == 0 || bmap > cdata_len || (size_t)gh * stride > cdata_len - bmap) {
+        /* an odd width makes the last row's last pixel one byte past gh strides */
+        if (pw < gw || stride == 0 || bmap > cdata_len || (size_t)gh * stride > cdata_len - bmap ||
+            (size_t)(gh - 1) * stride + ((size_t)gw + 1u) / 2u > cdata_len - bmap) {
             errno = EILSEQ;
             return -1;
         }
         const int need = ((gw > gh ? gw : gh) + 3) & ~3;
         if (need > cell) cell = need;
+    }
+    if (cell > INST_PNG_MAX_SIDE / COLS) { /* an atlas the PNG writer would refuse, so nothing is allocated for it */
+        errno = EILSEQ;
+        return -1;
     }
     metrics[192] = (uint8_t)letter_spacing;
     metrics[193] = (uint8_t)((unsigned)letter_spacing >> 8);

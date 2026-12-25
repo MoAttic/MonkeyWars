@@ -42,7 +42,7 @@ static InstPayload *textures(const uint8_t *p, size_t available, size_t size, si
         return NULL;
     size_t records = bytes / PACK_UI_TEXTURE_BYTES;
     TextureRecord *record = calloc(records ? records : 1, sizeof *record);
-    InstPayload *list = calloc(2 * records, sizeof *list);
+    InstPayload *list = calloc(records ? 2 * records : 1, sizeof *list);
     if (!record || !list) {
         free(record);
         free(list);

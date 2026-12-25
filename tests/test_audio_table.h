@@ -34,7 +34,7 @@ static inline const char *test_device_label(void *self, size_t index) {
 
 static inline uint32_t test_speaker_layouts(void *self) {
     (void)self;
-    return (1u << MOTECH_SPEAKERS_COUNT) - 1u;
+    return (1u << (unsigned)MOTECH_SPEAKERS_COUNT) - 1u;
 }
 
 static inline int test_apply(void *self, const MoTechAudioOutputConfig *config) {

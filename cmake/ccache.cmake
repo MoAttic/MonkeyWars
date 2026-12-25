@@ -67,6 +67,16 @@ if(RAGE_CCACHE AND RAGE_CCACHE_PROGRAM AND NOT MSVC)
             "-ffile-prefix-map=.src=/src/monkeywars")
     endif()
 endif()
+# Opting out of a configured tree drops the launcher an earlier configure stored. A caller's launcher stays.
+if(NOT RAGE_CCACHE)
+    foreach(lang C CXX)
+        get_property(rage_launcher_help CACHE "CMAKE_${lang}_COMPILER_LAUNCHER" PROPERTY HELPSTRING)
+        if(rage_launcher_help STREQUAL "${lang} compiler launcher"
+           AND "$CACHE{CMAKE_${lang}_COMPILER_LAUNCHER}" MATCHES ";base_dir=")
+            unset(CMAKE_${lang}_COMPILER_LAUNCHER CACHE)
+        endif()
+    endforeach()
+endif()
 set_property(GLOBAL PROPERTY RULE_LAUNCH_COMPILE "${rage_launch_compile}")
 if(NOT CMAKE_BUILD_TYPE STREQUAL "Release" AND NOT MSVC)
     # Source first, build second: a build dir inside the source tree is the more specific map and must win.

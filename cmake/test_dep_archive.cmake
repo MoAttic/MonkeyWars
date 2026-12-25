@@ -68,5 +68,8 @@ execute_process(COMMAND "${CMAKE_COMMAND}" -P "${WORK}/refused.cmake" RESULT_VAR
 if(refused EQUAL 0 OR NOT why MATCHES "dependency gone: could not publish")
     message(FATAL_ERROR "dep archive: a failed rename is refused: ${refused} ${why}")
 endif()
+# A concurrent configure published the dependency first: the later one keeps the finished tree.
+rage_dep_publish_archive(glew "${WORK}/one.tar.gz" "${WORK}/stage-second" "${WORK}/deps/glew")
+expect_file("${WORK}/deps/glew/src/glew.c" "the first publisher's tree stays")
 file(REMOVE_RECURSE "${WORK}")
 message(STATUS "dep archive: ok")

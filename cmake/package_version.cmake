@@ -16,7 +16,11 @@
 
 # rage_package_version(<out> <base> <source dir> <override>): override (-DRAGE_PACKAGE_VERSION, a tagged run) wins.
 function(rage_package_version out base source_dir override)
-    if(override)
+    if(NOT override STREQUAL "")
+        if(NOT override MATCHES "^[0-9]+[.][0-9]+[.][0-9]+([-+~][0-9A-Za-z.+~-]+)?$")
+            message(FATAL_ERROR "package version: override '${override}' is not <major>.<minor>.<patch> with an "
+                "optional -, + or ~ suffix")
+        endif()
         set(${out} "${override}" PARENT_SCOPE)
         return()
     endif()

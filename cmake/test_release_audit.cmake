@@ -75,5 +75,7 @@ file(WRITE "${dir}/binary" "UNPREFIXED")
 expect(1 ${command})
 set(paths "${CMAKE_COMMAND}" "-DARTIFACT=${dir}/binary" "-DSOURCE=${dir}" -P "${CMAKE_CURRENT_LIST_DIR}/release_paths.cmake")
 expect(0 ${paths})
+# A scan with no build path to look for proves nothing, so it fails.
+expect(1 "${CMAKE_COMMAND}" "-DARTIFACT=${dir}/binary" -P "${CMAKE_CURRENT_LIST_DIR}/release_paths.cmake")
 file(APPEND "${dir}/binary" "${dir}")
 expect(1 ${paths})

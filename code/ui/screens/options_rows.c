@@ -151,9 +151,9 @@ static const OptRow k_video_rows[] = {
     SEC_CHOICE_TEXT(0, "RENDERER:", SYS_CVAR_RENDERER, k_renderer, k_renderer_values),
     /* Tab 1: GRAPHICS */
     SEC_RANGE(1, ROM(ROM_TEXT_BRIGHTNESS), "r_brightness", 0, 100, 5, true),
-    SEC_CHOICE(1, "TEXTURE FILTER:", "r_textureFilter", k_filter),
-    SEC_TOGGLE(1, "DYNAMIC LIGHTING:", "r_dynamicLighting"),
-    SEC_CHOICE(1, "LEVEL LIGHTING:", "r_levelLighting", k_lighting),
+    SEC_CHOICE(1, "LEVEL LIGHTING:", "r_levelDynamicLighting", k_lighting),
+    SEC_TOGGLE(1, "WEAPON LIGHTING:", "r_weaponDynamicLighting"),
+    SEC_TOGGLE(1, "PROP LIGHTING:", "r_propDynamicLighting"),
     SEC_TOGGLE(1, "BUMP MAPS:", "r_bumpMaps"),
     SEC_CHOICE(1, "SHADOW QUALITY:", "r_shadowQuality", k_shadow),
     SEC_CHOICE(1, "FOG:", "r_fog", k_fog),
@@ -166,6 +166,7 @@ static const OptRow k_video_rows[] = {
     SEC_CHOICE_TEXT(2, "RENDER RESOLUTION:", "r_renderLines", k_lines, k_lines_values),
     SEC_CHOICE_TEXT(2, "AA METHOD:", "r_aaMethod", k_aa_method, k_aa_method_values),
     SEC_CHOICE_TEXT(2, "AA LEVEL:", "r_msaa", k_aa_level, k_aa_level_values),
+    SEC_CHOICE(2, "TEXTURE FILTER:", "r_textureFilter", k_filter),
     SEC_TOGGLE(2, "VI BLUR:", "r_renderScaleSmooth"),
     /* Tab 3: INTERFACE */
     SEC_TOGGLE(3, "FPS COUNTER:", "r_showFps"),

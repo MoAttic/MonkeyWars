@@ -26,7 +26,7 @@ typedef struct Platform {
     SysPresentation presentation;
     int brightness, filter;
     unsigned msaa;
-    bool lights, bump;
+    bool weapon_lights, prop_lights, bump;
     int light_mode, shadow;
     int fog_level;
     int fov_all, fov_player[COM_SEAT_MAX];
@@ -138,10 +138,11 @@ static bool p_msaa(void *user, unsigned samples, char *error, size_t capacity) {
     return true;
 }
 
-static void p_lighting(void *user, bool enabled, int mode, int shadow, bool bump) {
+static void p_lighting(void *user, int mode, bool weapon, bool prop, int shadow, bool bump) {
     Platform *p = user;
     p->bump = bump;
-    p->lights = enabled;
+    p->weapon_lights = weapon;
+    p->prop_lights = prop;
     p->light_mode = mode;
     p->shadow = shadow;
 }
@@ -275,8 +276,9 @@ static void test_graphics_live(void) {
     set(&rig, "r_brightness", "70");
     set(&rig, "r_textureFilter", "2");
     set(&rig, "r_msaa", "4");
-    set(&rig, "r_dynamicLighting", "0");
-    set(&rig, "r_levelLighting", "1");
+    set(&rig, "r_levelDynamicLighting", "1");
+    set(&rig, "r_weaponDynamicLighting", "0");
+    set(&rig, "r_propDynamicLighting", "0");
     set(&rig, "r_shadowQuality", "3");
     set(&rig, "r_bumpMaps", "0");
     set(&rig, "r_fov", "95");
@@ -284,9 +286,25 @@ static void test_graphics_live(void) {
     Test_Check(SysLive_Reconcile(&rig.live) == 0, "applies");
     Test_Check(rig.platform.brightness == 70 && rig.platform.filter == 2 && rig.platform.msaa == 4,
                "the brightness, the sampler filter and the render target samples reached the platform");
-    Test_Check(!rig.platform.lights && rig.platform.light_mode == 1 && rig.platform.shadow == 3 &&
-                   !rig.platform.bump,
+    Test_Check(!rig.platform.weapon_lights && !rig.platform.prop_lights && rig.platform.light_mode == 1 &&
+                   rig.platform.shadow == 3 && !rig.platform.bump,
                "the light uniforms reached the platform");
+    /* Each lighting layer switches on its own with no restart, and each shadow tier reaches the platform. */
+    static const char *const layers[] = {"r_levelDynamicLighting", "r_weaponDynamicLighting",
+                                         "r_propDynamicLighting"};
+    for (size_t on = 0; on < sizeof layers / sizeof *layers; ++on) {
+        for (size_t i = 0; i < sizeof layers / sizeof *layers; ++i)
+            set(&rig, layers[i], i == on ? "1" : "0");
+        Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.light_mode == (on == 0) &&
+                       rig.platform.weapon_lights == (on == 1) && rig.platform.prop_lights == (on == 2),
+                   layers[on]);
+    }
+    for (int tier = 0; tier <= 3; ++tier) {
+        char value[4];
+        (void)snprintf(value, sizeof value, "%d", tier);
+        set(&rig, "r_shadowQuality", value);
+        Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.shadow == tier, "each shadow tier applies live");
+    }
     Test_Check(rig.platform.fov_all == 95 && rig.platform.fov_player[0] == 95 && rig.platform.fov_player[1] == 80 &&
                    rig.platform.fov_player[2] == 95,
                "the field of view and the player override reached the platform");

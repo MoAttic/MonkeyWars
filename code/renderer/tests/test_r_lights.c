@@ -16,7 +16,7 @@ static int near_enough(float a, float b) { return fabsf(a - b) < 1e-3f; }
 static void test_defaults_and_toggle(void)
 {
     R_LightsReset();
-    CHECK(R_LightsEnabled() == 1);
+    CHECK(R_LightsWeaponLighting() == 1 && R_LightsPropLighting() == 1);
 
     R_LightsBeginFrame();
     R_LightsSetCamera((const float[3]){10.0f, 20.0f, 30.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
@@ -26,24 +26,75 @@ static void test_defaults_and_toggle(void)
 
     R_LightFrame snap;
     R_LightsSnapshot(&snap);
-    CHECK(snap.enabled == 1);
+    CHECK(snap.weapon_lighting == 1 && snap.prop_lighting == 1);
     CHECK(snap.count == 1);
     CHECK(snap.caster_count == 1);
     CHECK(near_enough(snap.lights[0].falloff, R_LIGHT_FALLOFF_DEFAULT));
     CHECK(near_enough(snap.lights[0].wrap, R_LIGHT_WRAP_DEFAULT));
     CHECK(near_enough(snap.lights[0].spec_scale, R_LIGHT_SPEC_DEFAULT));
 
-    /* Turning r_dynamicLighting OFF suppresses lights & casters cleanly. */
-    R_LightsSetEnabled(0);
-    CHECK(R_LightsEnabled() == 0);
+    /* A rocket is a weapon light: turning its switch off takes it out of the built frame at once. */
+    R_LightsSetPropLighting(0);
     R_LightsSnapshot(&snap);
-    CHECK(snap.enabled == 0);
-    CHECK(snap.count == 0);
-    CHECK(snap.caster_count == 0);
+    CHECK(snap.count == 1);
+    R_LightsSetWeaponLighting(0);
+    R_LightsSnapshot(&snap);
+    CHECK(snap.count == 0 && snap.weapon_lighting == 0 && snap.prop_lighting == 0);
 
-    R_LightsSetEnabled(1);
+    R_LightsSetWeaponLighting(1);
     R_LightsSnapshot(&snap);
-    CHECK(snap.enabled == 1 && snap.count == 1);
+    CHECK(snap.count == 1);
+    R_LightsReset();
+}
+
+/* Each of the three lighting switches and each shadow tier turns on its own, and leaves the others as they are. */
+static void test_layers_switch_independently(void)
+{
+    static const unsigned weapon[] = {R_LIGHT_MUZZLE, R_LIGHT_SPARK, R_LIGHT_ROCKET, R_LIGHT_FLARE,
+                                      R_LIGHT_MINE, R_LIGHT_MELEE | R_LIGHT_VIEWMODEL,
+                                      R_LIGHT_WORLD | R_LIGHT_ROCKET | R_LIGHT_SHADOW};
+    static const unsigned prop[] = {R_LIGHT_PICKUP, R_LIGHT_LAVA, R_LIGHT_WORLD | R_LIGHT_SHADOW};
+    for (size_t i = 0; i < sizeof weapon / sizeof weapon[0]; ++i)
+        CHECK(weapon[i] & R_LIGHT_WEAPON_KINDS);
+    for (size_t i = 0; i < sizeof prop / sizeof prop[0]; ++i)
+        CHECK(!(prop[i] & R_LIGHT_WEAPON_KINDS));
+
+    for (int bits = 0; bits < 8; ++bits) {
+        const int level = bits & 1, gun = (bits >> 1) & 1, thing = (bits >> 2) & 1;
+        R_LightsReset();
+        R_LightsSetMode(level ? R_LIGHT_MODE_DYNAMIC : R_LIGHT_MODE_AUTHENTIC);
+        R_LightsSetWeaponLighting(gun);
+        R_LightsSetPropLighting(thing);
+        R_LightsBeginFrame();
+        R_LightsAdd(0.0f, 0.0f, 0.0f, 100.0f, 1.0f, 1.0f, 1.0f, 1.0f, R_LIGHT_MUZZLE);
+        R_LightsAdd(500.0f, 0.0f, 0.0f, 100.0f, 1.0f, 1.0f, 1.0f, 1.0f, R_LIGHT_PICKUP);
+        R_LightsCommitFrame();
+        R_LightFrame snap;
+        R_LightsSnapshot(&snap);
+        CHECK(snap.mode == (level ? R_LIGHT_MODE_DYNAMIC : R_LIGHT_MODE_AUTHENTIC));
+        CHECK(snap.weapon_lighting == gun && snap.prop_lighting == thing);
+        CHECK(snap.count == gun + thing);
+        for (int tier = R_SHADOW_OFF; tier <= R_SHADOW_HIGH; ++tier) {
+            R_LightsSetShadowQuality(tier);
+            R_LightsSnapshot(&snap);
+            CHECK(snap.shadow_quality == tier && snap.count == gun + thing);
+            CHECK(snap.weapon_lighting == gun && snap.prop_lighting == thing);
+        }
+    }
+
+    /* A switched off light takes no place in the frame's budget. */
+    R_LightsReset();
+    R_LightsSetWeaponLighting(0);
+    R_LightsBeginFrame();
+    for (int i = 0; i < R_MAX_DYNAMIC_LIGHTS; ++i)
+        R_LightsAdd((float)i * 500.0f, 0.0f, 0.0f, 100.0f, 1.0f, 1.0f, 1.0f, 1.0f, R_LIGHT_MUZZLE);
+    R_LightsAdd(0.0f, 0.0f, 0.0f, 100.0f, 0.1f, 0.1f, 0.1f, 0.2f, R_LIGHT_PICKUP);
+    R_LightsCommitFrame();
+    R_LightsSetWeaponLighting(1);
+    R_LightFrame snap;
+    R_LightsSnapshot(&snap);
+    CHECK(snap.count == 1 && (snap.lights[0].flags & R_LIGHT_PICKUP));
+    R_LightsReset();
 }
 
 static void test_spark_cluster_merge(void)
@@ -198,9 +249,11 @@ static void test_boost_scaling(void)
     CHECK(near(snap.lights[0].color[0], 1.0f) && near(snap.lights[0].color[1], 0.5f));
 
     /* Off passes nothing, so the original look stays. */
-    R_LightsSetEnabled(0);
+    R_LightsSetWeaponLighting(0);
+    R_LightsSetPropLighting(0);
     R_LightsSnapshot(&snap);
-    CHECK(snap.count == 0 && snap.enabled == 0);
+    CHECK(snap.count == 0);
+    R_LightsReset();
 }
 
 static void test_tail_frames(void)
@@ -502,28 +555,28 @@ static void test_lava_yields_to_combat(void)
     R_LightsReset();
 }
 
-/* The 1:1 mode turns Dynamic Lighting off: the lava adds nothing and the frame stays empty. */
+/* With prop lighting off the lava adds nothing and the frame stays empty. */
 static void test_lava_off_in_one_to_one_mode(void)
 {
     R_LightsReset();
     R_LavaScanBegin(0x4001u);
     add_lava_pool(0.0f, 0.0f, 8, 64.0f, 0.0f);
     R_LavaScanEnd();
-    R_LightsSetEnabled(0);
+    R_LightsSetPropLighting(0);
     R_LightsBeginFrame();
     R_LightsSetCamera((const float[3]){0.0f, 60.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
     CHECK(R_LavaEmit(200.0f, 60.0f, 200.0f, 1.0f) == 0);
     R_LightsCommitFrame();
     R_LightFrame snap;
     R_LightsSnapshot(&snap);
-    CHECK(snap.enabled == 0 && snap.count == 0);
-    R_LightsSetEnabled(1);
+    CHECK(snap.count == 0);
+    R_LightsSetPropLighting(1);
     R_LightsBeginFrame();
     R_LightsSetCamera((const float[3]){0.0f, 60.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
     CHECK(R_LavaEmit(200.0f, 60.0f, 200.0f, 1.0f) > 0);
     R_LightsCommitFrame();
     R_LightsSnapshot(&snap);
-    CHECK(snap.enabled == 1 && count_flag(&snap, R_LIGHT_LAVA) > 0);
+    CHECK(count_flag(&snap, R_LIGHT_LAVA) > 0);
     R_LavaReset();
     R_LightsReset();
 }
@@ -608,10 +661,11 @@ static void test_modes_and_shadow_quality(void)
     R_LightsSetBumpMaps(0);
     R_LightsSnapshot(&snap);
     CHECK(snap.mode == R_LIGHT_MODE_DYNAMIC && snap.shadow_quality == R_SHADOW_HIGH && snap.bump_maps == 0);
-    /* The mode and the quality ride a snapshot of a switched off sidecar too. */
-    R_LightsSetEnabled(0);
+    /* The mode and the quality ride a snapshot with the weapon and prop lights off too. */
+    R_LightsSetWeaponLighting(0);
+    R_LightsSetPropLighting(0);
     R_LightsSnapshot(&snap);
-    CHECK(snap.enabled == 0 && snap.mode == R_LIGHT_MODE_DYNAMIC && snap.shadow_quality == R_SHADOW_HIGH);
+    CHECK(snap.mode == R_LIGHT_MODE_DYNAMIC && snap.shadow_quality == R_SHADOW_HIGH);
 
     CHECK(R_LightsClampMode(-4) == R_LIGHT_MODE_AUTHENTIC);
     CHECK(R_LightsClampMode(9) == R_LIGHT_MODE_DYNAMIC);
@@ -647,17 +701,16 @@ static void test_rig_caster_needs_dynamic_and_shadows(void)
     R_LightsReset();
 }
 
-/* With the combat lights off, the rig's sun still gets the bodies that cast its shadows. */
-static void test_rig_keeps_casters_with_combat_lights_off(void)
+/* With the weapon and prop lights off, the rig's sun still gets the bodies that cast its shadows. */
+static void test_rig_keeps_casters_with_other_lights_off(void)
 {
     R_LightFrame snap;
     R_LightsReset();
     R_LightsBeginFrame();
     R_LightsAddCaster(1.0f, 2.0f, 3.0f, 20.0f);
     R_LightsCommitFrame();
-    R_LightsSetEnabled(0);
-    R_LightsSnapshot(&snap);
-    CHECK(snap.caster_count == 0);
+    R_LightsSetWeaponLighting(0);
+    R_LightsSetPropLighting(0);
     R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LightsSnapshot(&snap);
     CHECK(snap.count == 0 && snap.caster_count == 1);
@@ -738,7 +791,8 @@ int main(void)
     test_afterglow_across_frame_rates();
     test_modes_and_shadow_quality();
     test_rig_caster_needs_dynamic_and_shadows();
-    test_rig_keeps_casters_with_combat_lights_off();
+    test_rig_keeps_casters_with_other_lights_off();
+    test_layers_switch_independently();
     test_lava_clusters_and_budget();
     test_lava_selects_nearest_in_reach();
     test_lava_yields_to_combat();

@@ -312,7 +312,6 @@ static void test_held_weapon_descriptors(void)
 static void test_held_weapon_glow_is_viewmodel_only(void)
 {
     R_LightsReset();
-    R_LightsSetEnabled(1);
     R_LightsBeginFrame();
     R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, 1.0f});
     const R_HeldWeaponLight *hammer = R_HeldWeaponLightFor(0);
@@ -436,17 +435,19 @@ static void test_on_versus_off(void)
 
         /* OFF: the original look, nothing is added to the frame. */
         R_LightsReset();
-        R_LightsSetEnabled(0);
+        R_LightsSetWeaponLighting(0);
+        R_LightsSetPropLighting(0);
         shine_row(row, 10);
         R_LightsSnapshot(&snap);
-        CHECK(snap.enabled == 0 && snap.count == 0);
+        CHECK(snap.count == 0);
 
-        /* ON: wider and brighter by the boost, clamped to the renderer's span, preserving bespoke shaping. */
+        /* ON: wider and brighter by the boost, clamped to the renderer's span, preserving bespoke shaping. Every
+         * particle light is a weapon's, so the prop switch stays off. */
         R_LightsReset();
-        R_LightsSetEnabled(1);
+        R_LightsSetPropLighting(0);
         shine_row(row, 10);
         R_LightsSnapshot(&snap);
-        CHECK(snap.enabled == 1 && snap.count == 1);
+        CHECK(snap.count == 1);
         float want_radius = row->radius * R_LIGHT_BOOST_RADIUS;
         float want_intensity = row->intensity * R_LIGHT_BOOST_INTENSITY;
         if (want_radius > R_LIGHT_RADIUS_MAX) want_radius = R_LIGHT_RADIUS_MAX;

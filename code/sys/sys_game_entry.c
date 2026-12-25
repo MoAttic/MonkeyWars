@@ -1039,10 +1039,11 @@ static bool live_msaa(void *user, unsigned samples, char *error, size_t capacity
     return true;
 }
 
-static void live_lighting(void *user, bool enabled, int mode, int shadow, bool bump) {
+static void live_lighting(void *user, int mode, bool weapon, bool prop, int shadow, bool bump) {
     (void)user;
-    R_LightsSetEnabled(enabled ? 1 : 0);
     R_LightsSetMode(mode);
+    R_LightsSetWeaponLighting(weapon ? 1 : 0);
+    R_LightsSetPropLighting(prop ? 1 : 0);
     R_LightsSetShadowQuality(shadow);
     R_LightsSetBumpMaps(bump ? 1 : 0);
 }

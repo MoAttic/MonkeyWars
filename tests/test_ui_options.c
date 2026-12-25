@@ -268,7 +268,7 @@ static void picture_read(const MoTechCvarRegistry *cvars, char out[PICTURE_CVARS
 }
 
 /**
- * The original preset and the four picture rows of the Picture tab.
+ * The original preset and the five picture rows of the Picture tab.
  * @param cvars Registry.
  */
 static void check_picture(MoTechCvarRegistry *cvars) {
@@ -283,6 +283,8 @@ static void check_picture(MoTechCvarRegistry *cvars) {
          {"WINDOW", "240P (ORIGINAL)", "480P", "720P", "1080P"}},
         {"AA METHOD:", "r_aaMethod", 2, {"msaa", "ssaa"}, {"MSAA", "SUPERSAMPLE"}},
         {"AA LEVEL:", "r_msaa", 4, {"0", "2", "4", "8"}, {"OFF", "2X", "4X", "8X"}},
+        {"TEXTURE FILTER:", "r_textureFilter", 3, {"0", "1", "2"},
+         {"N64 3-POINT", "SMOOTH (BILINEAR)", "SHARP (NEAREST)"}},
         {"VI BLUR:", "r_renderScaleSmooth", 2, {"0", "1"}, {"OFF", "ON"}},
     };
     static const char *const want[PICTURE_CVARS] = {"240", "msaa", "4", "1", "0"};
@@ -594,6 +596,17 @@ static void check_menus(bool threaded) {
     Test_Check(shadows && shadows->section == 1 && Options_RowValue(shadows, text, sizeof text) == MOTECH_OK &&
                    !strcmp(text, "LOW"),
                "shadow quality is on the GRAPHICS tab and starts LOW");
+    static const struct {
+        const char *caption, *cvar, *start;
+    } layers[] = {{"LEVEL LIGHTING:", "r_levelDynamicLighting", "AUTHENTIC"},
+                  {"WEAPON LIGHTING:", "r_weaponDynamicLighting", "ON"},
+                  {"PROP LIGHTING:", "r_propDynamicLighting", "ON"}};
+    for (size_t i = 0; i < sizeof layers / sizeof *layers; ++i) {
+        const OptRow *layer = row_named(20002, layers[i].caption, &id);
+        Test_Check(layer && layer->section == 1 && !strcmp(layer->cvar, layers[i].cvar) &&
+                       Options_RowValue(layer, text, sizeof text) == MOTECH_OK && !strcmp(text, layers[i].start),
+                   "each lighting layer has its own row on the GRAPHICS tab");
+    }
     const OptRow *bright = row_named(20002, "BRIGHTNESS:", &id);
     Test_Check(bright && Options_RowValue(bright, text, sizeof text) == MOTECH_OK && !strcmp(text, "50%"),
                "brightness displays 50%");

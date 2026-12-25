@@ -31,6 +31,13 @@ enum {
  * takes a slot from a combat light. */
 #define R_LIGHT_LAVA (1u << 10u)
 
+/* Every dynamic light belongs to one of two switches. A light with any of these kinds comes from a weapon (muzzle
+ * flashes, shots, blasts, mines, melee and the first person viewmodel) and follows r_weaponDynamicLighting. Every other
+ * light (pickups, hazard glows and the lights actors carry) follows r_propDynamicLighting. */
+#define R_LIGHT_WEAPON_KINDS                                                                                          \
+    (R_LIGHT_SPARK | R_LIGHT_ROCKET | R_LIGHT_MUZZLE | R_LIGHT_FLARE | R_LIGHT_MINE | R_LIGHT_MELEE |                 \
+     R_LIGHT_VIEWMODEL)
+
 /* Dramatic Dynamic Lighting: render only boost applied to every light as it is added, plus an afterglow that holds a
  * vanished light for TAIL x its observed age (age 1.0 + tail 0.3 = 1.3x duration). Nothing here reaches the game simulation. */
 #define R_LIGHT_BOOST_INTENSITY 1.5f
@@ -68,13 +75,15 @@ enum {
 /* Two casters of one body (it was drawn in two passes) lie closer than half the smaller radius. */
 #define R_CASTER_MERGE_FRACTION 0.5f
 
-/* The level lighting setting (r_levelLighting). Authentic keeps the game's own baked lighting. Dynamic lights the level
- * by its rig (r_rig.h). The dynamic point lights of combat have their own switch and show in both. */
+/* The level lighting setting (r_levelDynamicLighting). Authentic keeps the game's own baked lighting. Dynamic lights the
+ * level by its rig (r_rig.h). The weapon and prop lights have their own switches and show in both. */
 enum {
     R_LIGHT_MODE_AUTHENTIC,
     R_LIGHT_MODE_DYNAMIC
 };
-/* The shadow quality setting (r_shadowQuality), the menu's UI_SHADOW_QUALITY_* values. */
+/* The shadow quality setting (r_shadowQuality), the menu's UI_SHADOW_QUALITY_* values. Off casts no dynamic shadow. Low
+ * puts a round disc on the floor under each body. Medium casts a soft shadow on floors, leaning away from its light,
+ * and lets the combat lights cast on floors. High casts on every surface. */
 enum {
     R_SHADOW_OFF,
     R_SHADOW_LOW,
@@ -96,7 +105,8 @@ typedef struct R_DynamicLight {
 } R_DynamicLight;
 
 typedef struct R_LightFrame {
-    int enabled;
+    int weapon_lighting; /* r_weaponDynamicLighting, set in every snapshot */
+    int prop_lighting;   /* r_propDynamicLighting, set in every snapshot */
     int count;
     R_DynamicLight lights[R_MAX_DYNAMIC_LIGHTS];
     int caster_count;
@@ -113,8 +123,11 @@ typedef struct R_LightFrame {
 void R_LightsBoost(float *radius, float *intensity);
 int R_LightsTailFrames(int age_frames);
 
-void R_LightsSetEnabled(int enabled);
-int R_LightsEnabled(void);
+/* Each switch takes its lights out of the next snapshot at once and keeps them out of the frame's light budget. */
+void R_LightsSetWeaponLighting(int on);
+int R_LightsWeaponLighting(void);
+void R_LightsSetPropLighting(int on);
+int R_LightsPropLighting(void);
 
 /* A value outside its span clamps to the nearest end. */
 int R_LightsClampMode(int mode);

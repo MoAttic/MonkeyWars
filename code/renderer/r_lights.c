@@ -8,7 +8,8 @@
 #include <string.h>
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
-static int g_enabled = 1;
+static int g_weapon_lighting = 1;
+static int g_prop_lighting = 1;
 static int g_mode = R_LIGHT_MODE_AUTHENTIC;
 static int g_bump_maps = 1;
 static int g_shadow_quality = R_SHADOW_OFF;
@@ -108,8 +109,16 @@ static int build_candidate(R_DynamicLight *cand,
     return 1;
 }
 
+/* Called with g_lock held: whether the switch a light of these kinds follows is on. */
+static int switched_on_locked(unsigned flags)
+{
+    return (flags & R_LIGHT_WEAPON_KINDS) ? g_weapon_lighting : g_prop_lighting;
+}
+
 static void insert_candidate_locked(const R_DynamicLight *cand)
 {
+    if (!switched_on_locked(cand->flags))
+        return;
     /* Merge nearby spark lights so a single bullet impact cluster stays bright without filling all 16 slots. */
     if (cand->flags & R_LIGHT_SPARK) {
         for (int i = 0; i < g_build.count; ++i) {
@@ -157,19 +166,34 @@ static void insert_candidate_locked(const R_DynamicLight *cand)
     }
 }
 
-void R_LightsSetEnabled(int enabled)
+void R_LightsSetWeaponLighting(int on)
 {
     pthread_mutex_lock(&g_lock);
-    g_enabled = enabled ? 1 : 0;
+    g_weapon_lighting = on ? 1 : 0;
     pthread_mutex_unlock(&g_lock);
 }
 
-int R_LightsEnabled(void)
+int R_LightsWeaponLighting(void)
 {
     pthread_mutex_lock(&g_lock);
-    const int enabled = g_enabled;
+    const int on = g_weapon_lighting;
     pthread_mutex_unlock(&g_lock);
-    return enabled;
+    return on;
+}
+
+void R_LightsSetPropLighting(int on)
+{
+    pthread_mutex_lock(&g_lock);
+    g_prop_lighting = on ? 1 : 0;
+    pthread_mutex_unlock(&g_lock);
+}
+
+int R_LightsPropLighting(void)
+{
+    pthread_mutex_lock(&g_lock);
+    const int on = g_prop_lighting;
+    pthread_mutex_unlock(&g_lock);
+    return on;
 }
 
 int R_LightsClampMode(int mode)
@@ -233,7 +257,8 @@ void R_LightsReset(void)
     pthread_mutex_lock(&g_lock);
     memset(&g_build, 0, sizeof g_build);
     memset(&g_committed, 0, sizeof g_committed);
-    g_enabled = 1;
+    g_weapon_lighting = 1;
+    g_prop_lighting = 1;
     g_mode = R_LIGHT_MODE_AUTHENTIC;
     g_bump_maps = 1;
     g_shadow_quality = R_SHADOW_OFF;
@@ -246,7 +271,6 @@ void R_LightsBeginFrame(void)
 {
     pthread_mutex_lock(&g_lock);
     memset(&g_build, 0, sizeof g_build);
-    g_build.enabled = g_enabled;
     g_build_dirty = 1;
     pthread_mutex_unlock(&g_lock);
 }
@@ -425,7 +449,7 @@ static void track_step(void)
     for (int j = 0; j < g_track_count && next_count < TRACK_MAX; ++j) {
         if (used[j]) continue;
         LightTrack t = g_track[j];
-        if (t.light.flags & R_LIGHT_PICKUP) continue;
+        if ((t.light.flags & R_LIGHT_PICKUP) || !switched_on_locked(t.light.flags)) continue;
         if (t.ghost_total == 0) {
             t.ghost_total = R_LightsTailFrames(t.age);
             t.ghost_left = t.ghost_total;
@@ -446,8 +470,7 @@ static void track_step(void)
 void R_LightsCommitFrame(void)
 {
     pthread_mutex_lock(&g_lock);
-    if (g_enabled) track_step(); else g_track_count = 0;
-    g_build.enabled = g_enabled;
+    track_step();
     g_committed = g_build;
     g_build_dirty = 0;
     pthread_mutex_unlock(&g_lock);
@@ -458,7 +481,6 @@ void R_LightsFinishFrame(void)
     pthread_mutex_lock(&g_lock);
     if (g_build_dirty) {
         g_track_count = 0; /* a frame with no gameplay camera (menus) holds no afterglow */
-        g_build.enabled = g_enabled;
         g_committed = g_build;
         g_build_dirty = 0;
     }
@@ -469,18 +491,14 @@ void R_LightsSnapshot(R_LightFrame *out)
 {
     if (!out) return;
     pthread_mutex_lock(&g_lock);
-    if (!g_enabled) {
-        memset(out, 0, sizeof *out);
-        out->enabled = 0;
-        /* The rig's sun still casts the bodies' shadows with the combat lights off. */
-        if (g_mode == R_LIGHT_MODE_DYNAMIC) {
-            out->caster_count = g_committed.caster_count;
-            memcpy(out->casters, g_committed.casters, sizeof out->casters);
-        }
-    } else {
-        *out = g_committed;
-        out->enabled = 1;
-    }
+    *out = g_committed;
+    /* A switch turned off since the frame was built takes its lights out now. */
+    out->count = 0;
+    for (int i = 0; i < g_committed.count; ++i)
+        if (switched_on_locked(g_committed.lights[i].flags))
+            out->lights[out->count++] = g_committed.lights[i];
+    out->weapon_lighting = g_weapon_lighting;
+    out->prop_lighting = g_prop_lighting;
     out->mode = g_mode;
     out->shadow_quality = g_shadow_quality;
     out->bump_maps = g_bump_maps;

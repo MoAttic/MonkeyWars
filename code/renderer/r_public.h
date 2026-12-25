@@ -229,8 +229,9 @@ typedef struct {
     float rig_fog_near; /* view distance */
     float rig_fog_far;
     bool rig_on;
-    bool rig_bump;    /* perturb the normal from the texture's brightness */
-    bool rig_shadows; /* the shadow casters shade the rig's shadow casting directional lights */
+    bool rig_bump; /* perturb the normal from the texture's brightness */
+    /* The R_SHADOW_* tier (r_lights.h): how the casters shade the rig's shadow casting lights and the dynamic lights. */
+    uint32_t shadow_quality;
 } R_LightSet;
 
 /* How a pass samples a material that asks for the linear filter. Zero is the hardware filter. The three point filter is

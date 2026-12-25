@@ -3,6 +3,7 @@
  * filter, read back from the frame. The expected pixels are worked out by hand from the draws, so no other renderer is
  * needed to judge them. Needs a device, like test_gpu. */
 #include "renderer/r_draw.h"
+#include "renderer/r_lights.h"
 #include "sys/sys_public.h"
 #include "glyph_golden.h"
 #include <math.h>
@@ -410,7 +411,7 @@ int main(int argc, char **argv) {
      * full shadow disc, so the light's share is cut to 0.22 and the colour falls from 124 to about 107. */
     const R_ShadowCaster blocker = {{-25.0f, 0.0f, 50.0f}, 30.0f};
     const R_LightSet shadowed = {.lights = &shadowing, .light_count = 1, .world_light_count = 1, .casters = &blocker,
-                                 .caster_count = 1};
+                                 .caster_count = 1, .shadow_quality = R_SHADOW_HIGH};
     R_BuildSetLights(&build, &shadowed);
     snprintf(path, sizeof(path), "%s-shadow.ppm", argv[1]);
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
@@ -418,6 +419,16 @@ int main(int argc, char **argv) {
         const unsigned char *under = pixels + ((size_t)128 * w + 64) * 3u;
         check(under[0] >= 104 && under[0] <= 110, "a shadow caster cuts the light's share of the lit quad to about a fifth");
         expect_pixel(pixels, w, 190, 128, 102, 102, 102, 2, "the unlit quad is not shadowed");
+        free(pixels);
+    }
+    /* Low casts no combat light shadow: the same caster leaves the quad as bright as with no caster. */
+    R_LightSet frugal = shadowed;
+    frugal.shadow_quality = R_SHADOW_LOW;
+    R_BuildSetLights(&build, &frugal);
+    snprintf(path, sizeof(path), "%s-shadow-low.ppm", argv[1]);
+    pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
+    if (pixels) {
+        expect_pixel(pixels, w, 64, 128, 124, 124, 124, 3, "Low casts no combat light shadow");
         free(pixels);
     }
     /* The level rig on the same grey quad: ambient 0.2 and a sun of 0.6 slanting down, 0.8 along the normal and so 0.85
@@ -432,13 +443,21 @@ int main(int argc, char **argv) {
         bool self_lit, ground;
         int level;
         const char *what;
+        uint32_t tier;
     } rig_rows[] = {
-        {92.0f, 92.0f / 0.6f * 0.8f, false, false, 72 - 33, "a standing fighter shadows its floor"},
-        {92.0f, 20.0f, false, false, 72 - 33, "a fighter's shadow starts at its feet"},
-        {193.0f, 193.0f / 0.6f * 0.8f, false, false, 72, "a body on a ledge leaves no mark on the floor under it"},
-        {92.0f, 92.0f / 0.6f * 0.8f, true, false, 102, "a self lit surface takes neither the rig's light nor a shadow"},
-        {65.0f, -20.0f, false, true, 35, "the shadow rounds off around the feet on the ground"},
-        {65.0f, -20.0f, false, false, 72, "a surface that is not ground stays lit on the sun's side of the post"}};
+        {92.0f, 92.0f / 0.6f * 0.8f, false, false, 72 - 33, "a standing fighter shadows its floor", R_SHADOW_HIGH},
+        {92.0f, 20.0f, false, false, 72 - 33, "a fighter's shadow starts at its feet", R_SHADOW_HIGH},
+        {193.0f, 193.0f / 0.6f * 0.8f, false, false, 72, "a body on a ledge leaves no mark on the floor under it",
+         R_SHADOW_HIGH},
+        {92.0f, 92.0f / 0.6f * 0.8f, true, false, 102, "a self lit surface takes neither the rig's light nor a shadow",
+         R_SHADOW_HIGH},
+        {65.0f, -20.0f, false, true, 35, "the shadow rounds off around the feet on the ground", R_SHADOW_HIGH},
+        {65.0f, -20.0f, false, false, 72, "a surface that is not ground stays lit on the sun's side of the post",
+         R_SHADOW_HIGH},
+        {65.0f, -20.0f, false, true, 45, "Medium softens the shadow around the feet", R_SHADOW_MEDIUM},
+        {65.0f, -20.0f, false, true, 40, "Low puts a round disc on the floor under the body", R_SHADOW_LOW},
+        {65.0f, -20.0f, false, true, 63, "Off leaves the floor under the body lit", R_SHADOW_OFF},
+        {92.0f, 20.0f, false, false, 72, "Low casts nothing on a surface that is not ground", R_SHADOW_LOW}};
     static const float floor_up[4][3] = {{0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}};
     const R_PointLight sun = {{0, 0, 0}, 0.0f, {0.6f, 0.6f, 0.6f}, 1.0f, 0.0f, -0.6f, -0.8f, -2.0f};
     for (size_t i = 0; i < sizeof rig_rows / sizeof rig_rows[0]; ++i) {
@@ -446,7 +465,7 @@ int main(int argc, char **argv) {
         const R_LightSet rigged = {.lights = &sun, .light_count = 1, .world_light_count = 1, .casters = &body,
                                    .caster_count = 1, .rig_count = 1, .rig_ambient = {0.2f, 0.2f, 0.2f},
                                    .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = true,
-                                   .rig_shadows = true};
+                                   .shadow_quality = rig_rows[i].tier};
         R_BuildSetLights(&build, &rigged);
         rig_marks.on = true;
         rig_marks.self_lit = rig_rows[i].self_lit;

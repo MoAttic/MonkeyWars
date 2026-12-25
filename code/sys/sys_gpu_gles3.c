@@ -893,7 +893,7 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
                 uniforms[64] = light_set->rig_fog_near;
                 uniforms[65] = light_set->rig_fog_far;
                 uniforms[66] = light_set->rig_bump ? 1.0f : 0.0f;
-                uniforms[67] = light_set->rig_shadows ? 1.0f : 0.0f;
+                uniforms[67] = (float)light_set->shadow_quality;
             }
             /* A batch that repeats the last one's uniforms, texture and sampler sets nothing again. */
             if (!have_uniforms || memcmp(bound_uniforms, uniforms, sizeof(uniforms)) != 0) {

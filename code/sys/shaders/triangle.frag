@@ -53,7 +53,7 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 rig_ambient; /* rgb the level rig's ambient light, w the number of rig lights at the head of the light list */
     vec4 rig_fog;     /* rgb the rig's fog colour, w 0 without the rig, 2 for a self lit surface, else the sign that turns
                          the normal outward */
-    vec4 rig_range;   /* x and y the view distances where the rig's fog starts and is full, z bump maps, w shadows */
+    vec4 rig_range;   /* x and y the view distances where the rig's fog starts and is full, z bump maps, w shadow tier */
 } material;
 RW_FRAG_OUT(0) vec4 output_color;
 #if RW_HAS_SURFACE
@@ -127,7 +127,9 @@ vec3 apply_lights(vec3 baseColor, vec3 worldPos, vec3 worldNrm) {
     int casterCount = int(material.counts.w) * 65536 + int(material.counts.z);
     bool weaponPass = material.light_info.w > 0.5;
     int rigCount = int(material.rig_ambient.w);
-    if (lightCount <= rigCount) return baseColor;
+    int shadowTier = int(material.rig_range.w + 0.5);
+    /* The weapon keeps its key light with no light in the frame. */
+    if (lightCount <= rigCount && !weaponPass) return baseColor;
     if (!weaponPass) {
         bool reached = false;
         for (int i = rigCount; i < lightCount; ++i) {
@@ -171,7 +173,8 @@ vec3 apply_lights(vec3 baseColor, vec3 worldPos, vec3 worldNrm) {
             if (ndotl > 0.0) {
                 float shadow = 1.0;
 #if RW_HAS_FULL
-                if (castShadow > 0.5 && !weaponPass && casterCount > 0) {
+                bool casts = shadowTier >= 3 || (shadowTier == 2 && abs(N.y) > 0.7);
+                if (casts && castShadow > 0.5 && !weaponPass && casterCount > 0) {
                     for (int c = 0; c < casterCount; ++c) {
                         vec4 caster = caster_at(c);
                         vec3 oc = caster.xyz - worldPos;
@@ -253,14 +256,23 @@ vec3 apply_lights(vec3 baseColor, vec3 worldPos, vec3 worldNrm) {
 #endif
 #if RW_HAS_LIGHTS
 /* How much of a directional rig light reaches the surface past the bodies that stand toward it. ground says the surface
- * faces up. */
+ * faces up. The shadow tier picks the shape: 1 a round disc on the floor under the body, 2 a soft shadow on floors that
+ * leans away from the light, 3 that shadow at full strength on every surface. */
 float rig_shadow(vec3 worldPos, vec3 toward, bool ground) {
     float shade = 1.0;
 #if RW_HAS_FULL
+    int tier = int(material.rig_range.w + 0.5);
+    if (tier < 3 && !ground) return shade;
     int casterCount = int(material.counts.w) * 65536 + int(material.counts.z);
     for (int c = 0; c < casterCount; ++c) {
         vec4 caster = caster_at(c);
         vec3 oc = caster.xyz - worldPos;
+        if (tier == 1) {
+            /* The frugal disc: no ray, only the distance from the body's upright axis, faded by height below it. */
+            float disc = mix(0.45, 1.0, smoothstep(caster.w * 0.8, caster.w * 1.1, length(oc.xz)));
+            if (oc.y > 0.0) shade *= mix(disc, 1.0, smoothstep(caster.w * 2.5, caster.w * 4.0, oc.y));
+            continue;
+        }
         /* The body is a post from its feet to its head, so its shadow starts at the feet and leans away from the light.
          * This is the height over the centre where the ray toward the light passes nearest to the post. */
         float level = max(1.0 - toward.y * toward.y, 1e-3);
@@ -273,7 +285,8 @@ float rig_shadow(vec3 worldPos, vec3 toward, bool ground) {
         if (contact || proj > 2.0) {
             vec3 off = nearest - toward * (contact ? max(proj, 0.0) : proj);
             float perp = length(off);
-            float cast_here = mix(0.35, 1.0, smoothstep(caster.w * 0.65, caster.w * 1.25, perp));
+            float cast_here = tier == 2 ? mix(0.5, 1.0, smoothstep(caster.w * 0.35, caster.w * 1.5, perp))
+                                        : mix(0.35, 1.0, smoothstep(caster.w * 0.65, caster.w * 1.25, perp));
             /* The level does not block this shadow, so it fades out by height below the body. A standing fighter's feet
              * are a little over two radii under its centre, at any slant of the light. A body on a ledge leaves no mark
              * on the floor under the ledge. */

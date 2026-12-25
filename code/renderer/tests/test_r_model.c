@@ -516,7 +516,7 @@ static void test_lights(void) {
     const R_ModelState s = plain_state(0);
 
     R_LightsReset();
-    R_LightsSetEnabled(1);
+    R_LightsSetShadowQuality(R_SHADOW_HIGH);
     R_LightsBeginFrame();
     R_LightsSetCamera((const float[3]){0, 0, 10}, (const float[3]){0, 0, -1});
     R_LightsAdd(1.0f, 1.0f, 2.0f, 200.0f, 1.0f, 0.5f, 0.2f, 1.0f, R_LIGHT_ROCKET | R_LIGHT_SHADOW);
@@ -564,14 +564,63 @@ static void test_lights(void) {
     R_FramePacketFree(&packet);
     R_ModelRelease(item);
 
-    /* With dynamic lighting off a pass is not lit. */
-    R_LightsSetEnabled(0);
+    /* Each shadow tier reaches the passes, and Off sends no caster. */
+    for (int tier = R_SHADOW_OFF; tier <= R_SHADOW_HIGH; ++tier) {
+        R_LightsSetShadowQuality(tier);
+        frame_open();
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a draw at a shadow tier");
+        frame_close(&packet);
+        const R_LightSet *set = packet.list.passes[0].lights;
+        Test_Check(set && set->shadow_quality == (uint32_t)tier &&
+                       set->caster_count == (tier == R_SHADOW_OFF ? 0u : 1u),
+                   "the tier travels with the pass");
+        R_FramePacketFree(&packet);
+    }
+
+    /* With the weapon and prop lights off a pass is not lit, the weapon pass among them. */
+    R_LightsSetWeaponLighting(0);
+    R_LightsSetPropLighting(0);
     frame_open();
     Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a draw with lights off");
+    R_ModelWeaponSet(true);
+    Test_Check(R_ModelDraw(model, 1, bones, 2, &s) == MOTECH_OK, "a weapon draw with lights off");
+    R_ModelWeaponSet(false);
     frame_close(&packet);
-    Test_Check(!packet.list.passes[0].lit, "no lights, no lit pass");
+    for (size_t i = 0; i < packet.list.pass_count; ++i)
+        Test_Check(!packet.list.passes[i].lit, "no lights, no lit pass");
     R_FramePacketFree(&packet);
-    R_LightsSetEnabled(1);
+
+    /* The weapon switch alone lights the weapon pass with no light in the frame, for its key light. */
+    R_LightsSetWeaponLighting(1);
+    R_LightsBeginFrame();
+    R_LightsCommitFrame();
+    frame_open();
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a world draw with no light");
+    R_ModelWeaponSet(true);
+    Test_Check(R_ModelDraw(model, 1, bones, 2, &s) == MOTECH_OK, "a weapon draw with no light");
+    R_ModelWeaponSet(false);
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == 2 && !packet.list.passes[0].lit && packet.list.passes[1].lit &&
+                   packet.list.passes[1].weapon_pass && packet.list.passes[1].mesh.normals,
+               "only the weapon pass keeps its key light");
+    R_FramePacketFree(&packet);
+
+    /* With the level rig on and the weapon switch off, the world takes the rig and the weapon keeps its baked shade. */
+    const R_Rig rig = {.ambient = {0.5f, 0.5f, 0.5f}};
+    R_RigSet(&rig);
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
+    R_LightsSetWeaponLighting(0);
+    frame_open();
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a world draw under the rig");
+    R_ModelWeaponSet(true);
+    Test_Check(R_ModelDraw(model, 1, bones, 2, &s) == MOTECH_OK, "a weapon draw beside the rig");
+    R_ModelWeaponSet(false);
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == 2 && packet.list.passes[0].rig && !packet.list.passes[1].lit &&
+                   !packet.list.passes[1].rig,
+               "the level switch does not light the weapon");
+    R_FramePacketFree(&packet);
+    R_RigClear();
     R_LightsReset();
 }
 

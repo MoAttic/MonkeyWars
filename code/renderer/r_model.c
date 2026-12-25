@@ -103,6 +103,7 @@ typedef struct FrameLights {
     R_LightSet set;
     R_PointLight lights[R_RIG_MAX_LIGHTS + R_MAX_DYNAMIC_LIGHTS];
     R_ShadowCaster casters[R_MAX_SHADOW_CASTERS];
+    bool weapon_lighting; /* off, the first person weapon takes no dynamic light and keeps its baked shade */
     bool ready;
 } FrameLights;
 
@@ -938,14 +939,15 @@ static void lights_fill(void) {
         frame_lights.set.rig_on = true;
         frame_lights.set.rig_count = at;
         frame_lights.set.rig_bump = lf.bump_maps;
-        frame_lights.set.rig_shadows = lf.shadow_quality != R_SHADOW_OFF;
         frame_lights.set.rig_fog_near = rig.fog_near;
         frame_lights.set.rig_fog_far = rig.fog_far;
         memcpy(frame_lights.set.rig_ambient, rig.ambient, sizeof frame_lights.set.rig_ambient);
         memcpy(frame_lights.set.rig_fog_color, rig.fog_color, sizeof frame_lights.set.rig_fog_color);
     }
+    frame_lights.set.shadow_quality = (uint32_t)lf.shadow_quality;
+    frame_lights.weapon_lighting = lf.weapon_lighting;
     size_t world = at;
-    if (lf.enabled && lf.count > 0) {
+    if (lf.count > 0) {
         const size_t count = lf.count < R_MAX_DYNAMIC_LIGHTS ? (size_t)lf.count : (size_t)R_MAX_DYNAMIC_LIGHTS;
         for (int pass = 0; pass < 2; ++pass) {
             for (size_t i = 0; i < count; ++i) {
@@ -975,7 +977,8 @@ static void lights_fill(void) {
     frame_lights.set.light_count = at;
     frame_lights.set.world_light_count = world;
     size_t casters = 0;
-    if (lf.caster_count > 0) {
+    /* Off draws no dynamic shadow, so no caster reaches the shaders. */
+    if (lf.caster_count > 0 && lf.shadow_quality != R_SHADOW_OFF) {
         casters = lf.caster_count < R_MAX_SHADOW_CASTERS ? (size_t)lf.caster_count : (size_t)R_MAX_SHADOW_CASTERS;
         for (size_t i = 0; i < casters; ++i)
             frame_lights.casters[i] = lf.casters[i];
@@ -1185,11 +1188,14 @@ static int submit(const DrawArgs *args) {
     pass.draw_state_count = 1;
     if (args->normals) {
         lights_fill();
+    }
+    if (args->normals && (!weapon_pass || frame_lights.weapon_lighting)) {
         /* The rig lights the level's world, not the menu's previews. */
         pass.rig = frame_lights.set.rig_on && !s->overlay;
         pass.rig_inward = pass.rig && args->inward;
         pass.self_lit = pass.rig && !mix_shaded(s->mix);
-        if (frame_lights.set.light_count > 0 || pass.rig) {
+        /* The weapon keeps its key light with no light in the frame, so its shade does not jump with the first one. */
+        if (frame_lights.set.light_count > 0 || pass.rig || weapon_pass) {
             pass.lit = true;
             pass.weapon_pass = weapon_pass;
             pass.body = args->body && !weapon_pass;
@@ -1320,7 +1326,8 @@ typedef struct Placement {
 static int draw_placed(const Model *model, uint32_t part, const Placement *at, const R_ModelState *state) {
     const ModelPart *p = &model->parts[part];
     lights_fill();
-    const bool lit = frame_lights.set.light_count > 0 || frame_lights.set.rig_on;
+    const bool lit = frame_lights.set.light_count > 0 || frame_lights.set.rig_on ||
+                     (weapon_pass && frame_lights.weapon_lighting);
     R_Vertex *placed = arena_alloc((size_t)p->vertex_count * sizeof *placed);
     float (*normals)[3] = lit ? arena_alloc((size_t)p->vertex_count * sizeof *normals) : nullptr;
     if (!placed || (lit && !normals))

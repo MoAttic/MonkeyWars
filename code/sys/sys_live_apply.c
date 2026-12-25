@@ -221,14 +221,15 @@ static bool apply_presentation(const SysLivePlatform *platform, const MoTechCvar
  */
 static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegistry *cvars, char *error,
                            size_t capacity) {
-    int brightness, filter, msaa, dynamic, mode, shadow, bump, fov, fog;
+    int brightness, filter, msaa, weapon, prop, mode, shadow, bump, fov, fog;
     int player_fov[COM_SEAT_MAX];
     static const char *const player_names[] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4",
                                                "r_fov5", "r_fov6", "r_fov7", "r_fov8"};
     static_assert(sizeof player_names / sizeof *player_names == COM_SEAT_MAX, "one field of view cvar per seat");
     if (Sys_CvarInt(cvars, "r_brightness", &brightness) || Sys_CvarInt(cvars, "r_textureFilter", &filter) ||
-        Sys_CvarInt(cvars, "r_msaa", &msaa) || Sys_CvarInt(cvars, "r_dynamicLighting", &dynamic) ||
-        Sys_CvarInt(cvars, "r_levelLighting", &mode) || Sys_CvarInt(cvars, "r_shadowQuality", &shadow) ||
+        Sys_CvarInt(cvars, "r_msaa", &msaa) || Sys_CvarInt(cvars, "r_levelDynamicLighting", &mode) ||
+        Sys_CvarInt(cvars, "r_weaponDynamicLighting", &weapon) ||
+        Sys_CvarInt(cvars, "r_propDynamicLighting", &prop) || Sys_CvarInt(cvars, "r_shadowQuality", &shadow) ||
         Sys_CvarInt(cvars, "r_bumpMaps", &bump) ||
         Sys_CvarInt(cvars, "r_fov", &fov) || Sys_CvarInt(cvars, "r_fog", &fog))
         return refuse(error, capacity, "graphics", "a graphics cvar is not registered");
@@ -249,7 +250,7 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
         (void)snprintf(what, sizeof what, "r_brightness %d", brightness);
         return refuse(error, capacity, what, cause);
     }
-    platform->lighting(platform->user, dynamic != 0, mode, shadow, bump != 0);
+    platform->lighting(platform->user, mode, weapon != 0, prop != 0, shadow, bump != 0);
     platform->fog(platform->user, fog);
     platform->fov(platform->user, -1, fov);
     for (int player = 0; player < COM_SEAT_MAX; ++player)

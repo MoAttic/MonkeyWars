@@ -12,7 +12,7 @@
 /** Simulation steps in one second. The engine must tick at exactly this rate. */
 #define GAME_TICK_HZ 60u
 
-/** Steps one game frame stays up, the original N64 cadence of thirty frames a second. */
+/** Steps one game frame stays up, the original cartridge's cadence of thirty frames a second. */
 #define GAME_TICKS_PER_FRAME 2u
 
 /** Game time units that pass in one second of play. */

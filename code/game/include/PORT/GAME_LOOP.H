@@ -4,7 +4,7 @@
  * @module Cartridge frame loop of the game module and the renderer seams it needs.
  *
  * G_Tick runs one fixed simulation step on the simulation thread: the mode update every step, and the frame timing and
- * the frame build every second step, thirty frames a second as on the original N64.
+ * the frame build every second step, thirty frames a second as on the original cartridge.
  * The build records its draws through the R_Model and R_Hud calls into the live frame queue.
  */
 #include <stdbool.h>

@@ -52,7 +52,8 @@ static void note_error(const char *what)
  */
 static int16_t clamp16(float value)
 {
-    return value > 32767.0f ? 32767 : value < -32768.0f ? -32768 : (int16_t)value;
+    const float held = value > 32767.0f ? 32767.0f : value < -32768.0f ? -32768.0f : value;
+    return (int16_t)held;
 }
 
 /**
@@ -204,7 +205,7 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
         return MOTECH_ERR_INVALID;
     *out = nullptr;
     last_error[0] = '\0';
-    if (!pull || sample_rate == 0 || !config || config->channels < 0 || config->channels > (int)MAX_CHANNELS ||
+    if (!pull || sample_rate == 0 || sample_rate > (uint32_t)INT32_MAX || !config || config->channels < 0 || config->channels > (int)MAX_CHANNELS ||
         config->spatial < S_OUT_SPATIAL_OFF || config->spatial > S_OUT_SPATIAL_SURROUND)
         return MOTECH_ERR_INVALID;
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {

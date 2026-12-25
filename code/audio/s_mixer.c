@@ -12,7 +12,8 @@
 
 constexpr uint32_t MIN_RATE = 8000;
 constexpr uint32_t MAX_RATE = 192000;
-constexpr uint64_t MAX_FRAMES = 1ull << 30;
+constexpr uint64_t MAX_FRAMES = 1ull << 30u;
+constexpr uint64_t MAX_STEP = 1ull << 48u; /* 65536 source frames an output frame, far past any audible pitch */
 constexpr size_t CHUNK_FRAMES = 128;
 constexpr uint32_t GAIN_RAMP_FRAMES = 64;  /* a gain or pan change glides this long, so a moving sound never clicks */
 constexpr uint32_t RELEASE_PER_SECOND = 200; /* a released voice falls to silence in 1/200 second */
@@ -178,6 +179,18 @@ static int64_t tap(const Voice *v, int64_t index, unsigned channel)
 }
 
 /**
+ * Divides and rounds toward minus infinity.
+ *
+ * @param v The dividend.
+ * @param d The divisor, above 0.
+ * @return The quotient.
+ */
+static int64_t floor_div(int64_t v, int64_t d)
+{
+    return v / d - (v % d < 0);
+}
+
+/**
  * Interpolates one channel at a fractional source position with a four point Catmull-Rom spline. A zero order hold
  * would repeat each 22050 Hz sample two or three times at 48000 Hz and leave harsh mirror images above the source band.
  *
@@ -194,10 +207,10 @@ static int64_t spline(const Voice *v, int64_t index, int64_t frac, unsigned chan
     const int64_t s2 = tap(v, index + 1, channel);
     const int64_t s3 = tap(v, index + 2, channel);
     int64_t acc = 3 * (s1 - s2) + s3 - s0;
-    acc = ((acc * frac) >> 16) + 2 * s0 - 5 * s1 + 4 * s2 - s3;
-    acc = ((acc * frac) >> 16) + s2 - s0;
-    acc = (acc * frac) >> 16;
-    acc = s1 + (acc >> 1);
+    acc = floor_div(acc * frac, 65536) + 2 * s0 - 5 * s1 + 4 * s2 - s3;
+    acc = floor_div(acc * frac, 65536) + s2 - s0;
+    acc = floor_div(acc * frac, 65536);
+    acc = s1 + floor_div(acc, 2);
     return acc > 32767 ? 32767 : (acc < -32768 ? -32768 : acc);
 }
 
@@ -649,8 +662,8 @@ static void apply(S_Mixer *m, const S_Command *command)
                      .loop = play.loop != 0,
                      .loop_start = play.loop_start,
                      .loop_end = play.loop_end,
-                     .base_step = ((uint64_t)play.pcm->sample_rate << 32) / m->rate,
-                     .step = ((uint64_t)play.pcm->sample_rate << 32) / m->rate};
+                     .base_step = ((uint64_t)play.pcm->sample_rate << 32u) / m->rate,
+                     .step = ((uint64_t)play.pcm->sample_rate << 32u) / m->rate};
         set_pan(v, play.pan);
         break;
     }
@@ -692,8 +705,11 @@ static void apply(S_Mixer *m, const S_Command *command)
     case CMD_PITCH: {
         CmdVoice set;
         memcpy(&set, command->payload, sizeof set);
-        if (m->voices[set.slot].id == set.id)
-            m->voices[set.slot].step = (uint64_t)((double)m->voices[set.slot].base_step * (double)set.value);
+        if (m->voices[set.slot].id == set.id) {
+            /* held before the conversion: a product past the range of the step has no defined value */
+            const double step = (double)m->voices[set.slot].base_step * (double)set.value;
+            m->voices[set.slot].step = step < (double)MAX_STEP ? (uint64_t)step : MAX_STEP;
+        }
         break;
     }
     case CMD_MUSIC_FADE: {
@@ -795,8 +811,8 @@ static void mix_voices(S_Mixer *m, float *mix, float *send, size_t frames)
             continue;
         aim(m, v);
         const MoTechPcm *p = v->pcm;
-        const uint64_t end = (uint64_t)(v->loop ? v->loop_end : p->frames) << 32;
-        const uint64_t back = (uint64_t)(v->loop_end - v->loop_start) << 32;
+        const uint64_t end = (uint64_t)(v->loop ? v->loop_end : p->frames) << 32u;
+        const uint64_t back = (uint64_t)(v->loop_end - v->loop_start) << 32u;
         bool ended = false;
         for (size_t f = 0; f < frames && !ended; f++) {
             if (v->pos >= end) {
@@ -806,8 +822,8 @@ static void mix_voices(S_Mixer *m, float *mix, float *send, size_t frames)
                 }
                 v->pos -= ((v->pos - end) / back + 1) * back;
             }
-            const int64_t idx = (int64_t)(v->pos >> 32);
-            const int64_t frac = (int64_t)((v->pos >> 16) & 0xffffu);
+            const int64_t idx = (int64_t)(v->pos >> 32u);
+            const int64_t frac = (int64_t)((v->pos >> 16u) & 0xffffu);
             float l = (float)spline(v, idx, frac, 0);
             float r = p->channels == 1 ? l : (float)spline(v, idx, frac, 1);
             if (v->release) {
@@ -828,16 +844,14 @@ static void mix_voices(S_Mixer *m, float *mix, float *send, size_t frames)
 }
 
 /**
- * Moves the song gain toward its fade target by a number of frames, and starts the waiting song once the current one is
- * silent.
+ * Moves the song gain toward its fade target by one chunk, and starts the waiting song once the current one is silent.
  *
  * @param m The mixer.
- * @param frames The frames just mixed.
  */
-static void advance_music_gain(S_Mixer *m, size_t frames)
+static void advance_music_gain(S_Mixer *m)
 {
     if (m->music_level != m->music_target) {
-        const float delta = m->music_step * (float)frames;
+        const float delta = m->music_step * (float)CHUNK_FRAMES;
         if (m->music_level < m->music_target)
             m->music_level = m->music_level + delta > m->music_target ? m->music_target : m->music_level + delta;
         else
@@ -869,7 +883,9 @@ int S_MixerMix(S_Mixer *mixer, int16_t *out, size_t frames)
     float mix[CHUNK_FRAMES * 2];
     float send[CHUNK_FRAMES];
     for (size_t done = 0; done < frames;) {
-        const size_t n = frames - done < CHUNK_FRAMES ? frames - done : CHUNK_FRAMES;
+        /* chunks end on a grid of the mixer clock, so a fade steps at the same frames however the pulls are cut */
+        const size_t room = CHUNK_FRAMES - (size_t)(mixer->clock % CHUNK_FRAMES);
+        const size_t n = frames - done < room ? frames - done : room;
         memset(mix, 0, n * 2u * sizeof mix[0]);
         memset(send, 0, n * sizeof send[0]);
         mix_voices(mixer, mix, send, n);
@@ -879,8 +895,9 @@ int S_MixerMix(S_Mixer *mixer, int16_t *out, size_t frames)
             out[(done + i) * 2u] = limit16(mix[i * 2u] + wet);
             out[(done + i) * 2u + 1u] = limit16(mix[i * 2u + 1u] + wet);
         }
-        advance_music_gain(mixer, n);
         mixer->clock += n;
+        if (mixer->clock % CHUNK_FRAMES == 0)
+            advance_music_gain(mixer);
         done += n;
     }
     return (int)frames;

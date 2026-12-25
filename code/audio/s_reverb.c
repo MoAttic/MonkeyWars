@@ -5,6 +5,8 @@
 #include <stddef.h>
 #include <stdlib.h>
 
+constexpr uint32_t MIN_RATE = 8000;
+constexpr uint32_t MAX_RATE = 192000;
 constexpr uint32_t AUTHORED_RATE = 22050;
 constexpr uint32_t AUTHORED_LINE = 0x12c0;
 constexpr size_t SECTIONS = 6;
@@ -50,7 +52,8 @@ static size_t scaled(uint32_t delay, uint32_t rate)
 
 S_Reverb *S_ReverbCreate(uint32_t sample_rate)
 {
-    if (sample_rate == 0)
+    /* far under the range a section delay rounds to 0 frames and the line reads what it has just written */
+    if (sample_rate < MIN_RATE || sample_rate > MAX_RATE)
         return nullptr;
     const size_t length = scaled(AUTHORED_LINE, sample_rate) + 1;
     S_Reverb *r = calloc(1, sizeof *r + length * sizeof r->line[0]);

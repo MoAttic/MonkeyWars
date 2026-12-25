@@ -9,7 +9,7 @@
 
 constexpr uint32_t MIN_RATE = 8000;
 constexpr uint32_t MAX_RATE = 192000;
-constexpr size_t MAX_EVENTS = 1u << 22;
+constexpr size_t MAX_EVENTS = 1u << 22u;
 constexpr size_t MAX_TRACKS = 64;
 constexpr size_t MAX_COUNTED_LOOPS = 256;
 constexpr uint32_t DEFAULT_TEMPO_US = 500000;
@@ -23,14 +23,15 @@ constexpr uint32_t BANK_PERCUSSION = 0xffff;
 constexpr uint32_t BANK_MIN_RATE = 4000;
 constexpr uint32_t BANK_MAX_RATE = 96000;
 constexpr uint32_t LOOP_FOREVER = 0xffffffffu;
-constexpr size_t MAX_SOUNDS = 1u << 16;
+constexpr size_t MAX_SOUNDS = 1u << 16u;
 constexpr size_t FIXED_ONE_BITS = 32;
 constexpr float QUARTER_TURN = 1.57079632679f;
 constexpr float HALF_POWER = 0.70710678118f;
 
 /* The cartridge's sequence player forms a note volume from 7 bit controls and a 15 bit song volume with truncating
- * shifts, so a note with every control at full scale comes out a little under full. */
-constexpr int64_t SEQUENCE_FULL_Q15 = (((127 * 127 * 127) >> 6) * (int64_t)((127LL * 32767 * 127) >> 14)) >> 15;
+ * shifts, written here as divisions of positive values, so a note with every control at full scale comes out a little under
+ * full. */
+constexpr int64_t SEQUENCE_FULL_Q15 = (((127 * 127 * 127) / 64) * (int64_t)((127LL * 32767 * 127) / 16384)) / 32768;
 constexpr float SEQUENCE_FULL_SCALE = (float)SEQUENCE_FULL_Q15 / 32768.0f;
 
 /* The importer's marks: a sequencer specific event that begins with these four bytes and a kind. */
@@ -163,7 +164,7 @@ static const uint32_t SEMITONE_Q24[13] = {16777216, 17774841, 18831788, 19951585
  */
 static uint32_t be16(const uint8_t *p)
 {
-    return ((uint32_t)p[0] << 8) | p[1];
+    return ((uint32_t)p[0] << 8u) | p[1];
 }
 
 /**
@@ -174,7 +175,7 @@ static uint32_t be16(const uint8_t *p)
  */
 static uint32_t be32(const uint8_t *p)
 {
-    return (be16(p) << 16) | be16(p + 2);
+    return (be16(p) << 16u) | be16(p + 2);
 }
 
 /**
@@ -185,7 +186,7 @@ static uint32_t be32(const uint8_t *p)
  */
 static uint32_t le16(const uint8_t *p)
 {
-    return (uint32_t)p[0] | ((uint32_t)p[1] << 8);
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8u);
 }
 
 /**
@@ -196,7 +197,7 @@ static uint32_t le16(const uint8_t *p)
  */
 static uint32_t le32(const uint8_t *p)
 {
-    return le16(p) | (le16(p + 2) << 16);
+    return le16(p) | (le16(p + 2) << 16u);
 }
 
 /**
@@ -434,7 +435,7 @@ static bool read_vlq(const uint8_t *b, size_t *pos, size_t end, uint32_t *value)
         if (*pos >= end)
             return false;
         const uint8_t c = b[(*pos)++];
-        v = (v << 7) | (c & 0x7fu);
+        v = (v << 7u) | (c & 0x7fu);
         if (!(c & 0x80u)) {
             *value = v;
             return true;
@@ -639,7 +640,7 @@ static int parse_track(S_MidiSong *song, Track *track, OpenNotes *open, const ui
             } else if (type == 0x51) {
                 if (len != 3)
                     return MOTECH_ERR_FORMAT;
-                const uint32_t us = ((uint32_t)b[pos] << 16) | ((uint32_t)b[pos + 1] << 8) | b[pos + 2];
+                const uint32_t us = ((uint32_t)b[pos] << 16u) | ((uint32_t)b[pos + 1] << 8u) | b[pos + 2];
                 if (us == 0)
                     return MOTECH_ERR_FORMAT;
                 rc = push_event(song, track, (Event){.tick = (uint32_t)tick, .value = us, .type = EV_TEMPO});
@@ -904,10 +905,12 @@ static int32_t add_pan(int32_t a, int32_t b)
  * @param sample_rate The rate the sample plays at for its root key.
  * @param output_rate The output rate.
  * @param cents The note distance from the root key in cents plus the detune.
- * @return The step in 32.32 fixed point samples per output frame.
+ * @return The step in 32.32 fixed point samples per output frame, 0 for a rate outside its range.
  */
 uint64_t S_MidiPitchStep(uint32_t sample_rate, uint32_t output_rate, int32_t cents)
 {
+    if (sample_rate < BANK_MIN_RATE || sample_rate > BANK_MAX_RATE || output_rate < MIN_RATE || output_rate > MAX_RATE)
+        return 0;
     int32_t semis = cents / 100;
     int32_t frac = cents % 100;
     if (frac < 0) {
@@ -925,9 +928,9 @@ uint64_t S_MidiPitchStep(uint32_t sample_rate, uint32_t output_rate, int32_t cen
     const uint64_t ratio = lo + (hi - lo) * (uint64_t)frac / 100u; /* Q24 */
     uint64_t step = ((ratio << (FIXED_ONE_BITS - 24)) * sample_rate) / output_rate;
     if (octave >= 0)
-        step <<= octave > 8 ? 8 : octave;
+        step <<= (uint32_t)(octave > 8 ? 8 : octave);
     else
-        step >>= octave < -16 ? 16 : -octave;
+        step >>= (uint32_t)(octave < -16 ? 16 : -octave);
     return step;
 }
 
@@ -1156,7 +1159,7 @@ static void apply_event(S_MidiPlayer *p, const Event *ev)
         pressure(p, ev);
         break;
     case EV_BEND:
-        p->channels[ev->channel].bend = (int16_t)(((int32_t)ev->b << 7 | ev->a) - 8192);
+        p->channels[ev->channel].bend = (int16_t)((int32_t)ev->b * 128 + ev->a - 8192);
         update_channel(p, ev->channel);
         break;
     default:

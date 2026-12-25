@@ -300,7 +300,7 @@ static void check_no_clicks(const MoTechCvar *volume, const MoTechCvar *music)
     CHECK(voice > 0);
     int16_t buf[2 * 735]; /* one built game frame */
     CHECK(S_MixerMix(m, buf, 735) == 735);
-    int last = buf[2 * 734];
+    int last = buf[(size_t)2 * 734];
     CHECK(last == 16000);
     static const float gains[] = {0.5f, 0.9f, 0.3f, 1.0f};
     for (size_t i = 0; i < 4; i++) {
@@ -342,7 +342,7 @@ static void check_loop_region(const MoTechCvar *volume, const MoTechCvar *music)
     CHECK(S_MixerPlayLoop(m, &desc, 100, 200) > 0);
     static int16_t buf[2 * 1000];
     CHECK(S_MixerMix(m, buf, 1000) == 1000);
-    CHECK(buf[2 * 50] == 1000);
+    CHECK(buf[(size_t)2 * 50] == 1000);
     for (size_t i = 100; i < 1000; i++)
         CHECK(buf[2 * i] == 2000);
     S_MixerDestroy(m);

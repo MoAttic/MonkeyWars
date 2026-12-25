@@ -126,6 +126,12 @@ void S_ListenerSet(int player, const float position[3], const float forward[3])
         log_line(MOTECH_LOG_ERROR, "audio: S_ListenerSet got a bad player or a null vector");
         return;
     }
+    for (size_t i = 0; i < 3; i++) {
+        if (!isfinite(position[i]) || !isfinite(forward[i])) {
+            log_line(MOTECH_LOG_ERROR, "audio: S_ListenerSet got a vector that is not finite");
+            return;
+        }
+    }
     Listener *l = &events.listeners[player];
     memcpy(l->position, position, sizeof l->position);
     memcpy(l->forward, forward, sizeof l->forward);
@@ -207,7 +213,7 @@ float S_EventCents(const S_Cue *cue, MoTechRng *rng)
     const float span = (float)abs(cue->swing_base - cue->swing_reach);
     float draw[3];
     for (size_t i = 0; i < 3; i++)
-        draw[i] = low + span * ((float)(motech_rng_next_u32(rng) >> 8) / 16777216.0f);
+        draw[i] = low + span * ((float)(motech_rng_next_u32(rng) >> 8u) / 16777216.0f);
     /* the cartridge draws once for the sign and again for the size, so the size may keep a sign of its own */
     const float swing = truncf((float)cue->swing_base + (draw[0] < 0.0f ? -draw[1] : draw[2]));
     const float cents = (float)cue->cents + swing;

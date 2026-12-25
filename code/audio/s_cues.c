@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "audio/s_cues.h"
 
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -145,8 +146,9 @@ static int read_rows(const Com_Json *doc, const char *name, const char *(*extra)
             rc = fail(why, capacity, name, i, "id", "is not a uint32");
         else if (!Com_JsonIsString(path))
             rc = fail(why, capacity, name, i, "path", "is not a string");
-        else if (!Com_JsonIsNumber(gain) || !isfinite(Com_JsonGetNumber(gain)) || Com_JsonGetNumber(gain) < 0.0)
-            rc = fail(why, capacity, name, i, "gain", "is not a number of 0 or more");
+        else if (!Com_JsonIsNumber(gain) || !isfinite(Com_JsonGetNumber(gain)) || Com_JsonGetNumber(gain) < 0.0 ||
+                 Com_JsonGetNumber(gain) > (double)FLT_MAX)
+            rc = fail(why, capacity, name, i, "gain", "is not a float of 0 or more");
         else if (!Com_JsonIsBool(loop))
             rc = fail(why, capacity, name, i, "loop", "is not a bool");
         if (rc == MOTECH_OK) {

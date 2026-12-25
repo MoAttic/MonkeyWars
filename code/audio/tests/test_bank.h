@@ -31,9 +31,9 @@ constexpr size_t TEST_BANK_FILE_BYTES = TEST_BANK_HEAD_BYTES + 3 * TEST_BANK_REC
 static void bank_put32(uint8_t *p, uint32_t v)
 {
     p[0] = (uint8_t)v;
-    p[1] = (uint8_t)(v >> 8);
-    p[2] = (uint8_t)(v >> 16);
-    p[3] = (uint8_t)(v >> 24);
+    p[1] = (uint8_t)(v >> 8u);
+    p[2] = (uint8_t)(v >> 16u);
+    p[3] = (uint8_t)(v >> 24u);
 }
 
 /**
@@ -78,7 +78,8 @@ static void bank_record(uint8_t *r, uint32_t instrument, uint32_t sample, uint8_
  */
 static void bank_file(uint8_t *out)
 {
-    memcpy(out, "MWIB", 4);
+    static const uint8_t tag[4] = {'M', 'W', 'I', 'B'};
+    memcpy(out, tag, sizeof tag);
     bank_put32(out + 4, 3);
     bank_put32(out + 8, 2);
     bank_put32(out + 12, 3);

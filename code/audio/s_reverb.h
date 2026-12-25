@@ -19,8 +19,8 @@ typedef struct S_Reverb S_Reverb;
  * Creates a silent effect bus. The section delays are the cartridge's sample counts at its 22050 Hz synth, scaled to the
  * output rate so an echo lasts the same time at every rate.
  *
- * @param sample_rate The output rate in Hz, above 0.
- * @return The bus, or null for a rate of 0 or no memory.
+ * @param sample_rate The output rate in Hz, 8000 to 192000.
+ * @return The bus, or null for a rate outside that range or no memory.
  */
 [[nodiscard]] S_Reverb *S_ReverbCreate(uint32_t sample_rate);
 

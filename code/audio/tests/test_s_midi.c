@@ -133,7 +133,7 @@ static void play_events(const uint8_t *events, size_t size, int skip, float *blo
 #define PLAY(skip, block, ...) \
     play_events((const uint8_t[]){__VA_ARGS__}, sizeof((const uint8_t[]){__VA_ARGS__}), skip, block)
 /* A note of the test bank's sine held for ten seconds at 192 ticks a second. */
-#define HELD_NOTE(status, velocity) 0x00, status, 60, velocity, 0x8f, 0x00, 0x80 | (status & 15), 60, 0
+#define HELD_NOTE(status, velocity) 0x00, (status), 60, (velocity), 0x8f, 0x00, 0x80 + (status) % 16, 60, 0
 #define TRACK_END 0x00, 0xff, 0x2f, 0x00
 
 /**
@@ -326,9 +326,10 @@ static void wav_checks(void)
     const int16_t want[4] = {1, -2, 300, -32768};
     for (size_t i = 0; i < 4; i++) {
         wav[44 + 2 * i] = (uint8_t)want[i];
-        wav[44 + 2 * i + 1] = (uint8_t)((uint16_t)want[i] >> 8);
+        wav[44 + 2 * i + 1] = (uint8_t)((uint16_t)want[i] / 256);
     }
-    memcpy(wav + 52, "adpc", 4);
+    static const uint8_t tag[4] = {'a', 'd', 'p', 'c'};
+    memcpy(wav + 52, tag, sizeof tag);
     wav[56] = 4;
     int16_t *pcm = nullptr;
     size_t frames = 0;
@@ -364,11 +365,11 @@ static void wav_checks(void)
 static void pitch_checks(void)
 {
     const uint64_t root = S_MidiPitchStep(22050, 48000, 0);
-    CHECK(root == ((uint64_t)22050 << 32) / 48000);
+    CHECK(root == ((uint64_t)22050 << 32u) / 48000);
     CHECK(fabs((double)root / 4294967296.0 - 22050.0 / 48000.0) < 1e-9);
-    CHECK(S_MidiPitchStep(22050, 48000, 1200) == root << 1);
-    CHECK(S_MidiPitchStep(22050, 48000, -1200) == root >> 1);
-    CHECK(S_MidiPitchStep(22050, 48000, 2400) == root << 2);
+    CHECK(S_MidiPitchStep(22050, 48000, 1200) == root << 1u);
+    CHECK(S_MidiPitchStep(22050, 48000, -1200) == root >> 1u);
+    CHECK(S_MidiPitchStep(22050, 48000, 2400) == root << 2u);
     /* a fifth up is 2^(7/12) of the root to the Q24 table's precision */
     CHECK(fabs((double)S_MidiPitchStep(22050, 48000, 700) / (double)root - pow(2.0, 7.0 / 12.0)) < 1e-6);
     /* the defect measured: a 44100 Hz header rate reads exactly twice the samples a frame of the 22050 Hz synth */
@@ -482,12 +483,13 @@ int main(void)
     S_MidiPlayer *twin = S_MidiPlayerCreate(48000);
     CHECK(S_MidiPlayerStart(twin, song, false) == MOTECH_OK);
     render(twin, second);
-    CHECK(memcmp(first, second, sizeof first) == 0);
+    for (size_t i = 0; i < sizeof first / sizeof first[0]; i++)
+        CHECK(first[i] == second[i]);
 
     static float quiet[2 * 480];
     CHECK(S_MidiPlayerStart(twin, song, false) == MOTECH_OK);
     S_MidiRender(twin, quiet, s_send, 480, 0.0f);
-    CHECK(energy(quiet, 2 * 480) == 0);
+    CHECK(energy(quiet, sizeof quiet / sizeof quiet[0]) == 0);
 
     run_blocks(player, 40);
     CHECK(!S_MidiPlayerActive(player));
@@ -567,7 +569,7 @@ int main(void)
     const double onset_peak = block_peak(onset, 0);
     CHECK(onset_peak > 0.0);
     /* the sine is a quarter turn in after 8 of its samples, 17.4 frames: its first crest is already as high as any */
-    CHECK(fabs((double)onset[2 * 17]) > 0.98 * onset_peak);
+    CHECK(fabs((double)onset[(size_t)2 * 17]) > 0.98 * onset_peak);
     S_MidiPlayerDestroy(snapper);
     S_MidiFree(snap_song);
     S_MidiBankFree(snap_bank);

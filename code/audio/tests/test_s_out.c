@@ -30,7 +30,7 @@ typedef struct Mixer {
 static int pull(void *self, int16_t *out, size_t frames) {
     Mixer *mixer = self;
     for (size_t i = 0; i < frames * 2; ++i)
-        out[i] = (int16_t)((i & 1) ? 1000 : 2000);
+        out[i] = (int16_t)((i & 1u) ? 1000 : 2000);
     atomic_fetch_add(&mixer->frames, frames);
     return (int)frames;
 }
@@ -71,7 +71,7 @@ static void check_no_hole(const char *block) {
     S_OutSdlClose(device);
     size_t bytes = 0;
     int16_t *samples = SDL_LoadFile(path, &bytes);
-    check(samples && bytes > 40000 * 4, "the device wrote its sound");
+    check(samples && bytes > (size_t)40000 * 4,"the device wrote its sound");
     const size_t frames = bytes / 4;
     size_t first = 0, holes = 0;
     while (first < frames && samples[2 * first] < 1900)
@@ -151,6 +151,7 @@ int main(void) {
     const S_OutSdlConfig odd = {.device = "auto", .channels = 3, .spatial = 9};
     check(S_OutSdlOpen(&device, 48000, &odd, pull, &mixer) == MOTECH_ERR_INVALID, "an unknown spatial mode is invalid");
     check(S_OutSdlOpen(&device, 0, &first, pull, &mixer) == MOTECH_ERR_INVALID, "a zero rate is invalid");
+    check(S_OutSdlOpen(&device, UINT32_MAX, &first, pull, &mixer) == MOTECH_ERR_INVALID, "a rate past int is invalid");
 
     /* After the refusals the first layout still opens: nothing was left behind. */
     before = atomic_load(&mixer.frames);

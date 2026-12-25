@@ -25,6 +25,10 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/ACTOR_DEFINITION.H"
+#include "CAMERA/CAMERA_VIEW.H"
+#include "PORT/GAME_FAIL.H"
+#include "level/level_draw.h"
+#include "motech/status.h"
 /* SCENE_3.CPP */
 /* Tag of the cell grid packs (the first .rodata of this unit; the items overlay reads it too). */
 #if defined(RAGE_BOOT_IMAGE_SOURCE)
@@ -134,7 +138,6 @@ extern DraftStreamHandle **Statinst_CollectPropResources(PlacedProp *object, s32
 extern void Statinst_DrawModel(PlacedProp *object);
 extern DraftStreamHandle *Statinst_AcquireGeometry(PlacedProp *object, s32 index);
 extern void Graphu64_ConvertMatrixToFloat(f32 *dst, PackedMatrixWords *src);
-#include "PORT/GAME_FAIL.H"
 void Scene_BuildCachedGeometry(Shared_World *world) {
     f32 matrix[16];
     CVector3 position;
@@ -300,6 +303,7 @@ typedef struct SceneStaticSection {
 } SceneStaticSection;
 extern s32 g_textureVariationBypassEnabled;
 extern s32 g_gameLoopFrameCount;
+extern s32 g_geometryFogEffectEnabled;
 extern SharedPlayer *Gsky_FindScreenMessage(GameplayCamera *camera);
 extern s32 Visdata_TestVisibilityGridBit(void *grid, s32 x, s32 z, s32 index);
 extern s32 Visdata_TestBoxAgainstFrustum(void *planes, void *bounds);
@@ -318,6 +322,30 @@ static __inline__ s32 SceneFindShip(SceneModelIdTable *table) {
         }
     }
     return -1;
+}
+/* Draws the pack arena in play for one view, with the viewport, scissor and fog the camera solved for it. A cartridge
+ * level has none. */
+static void Scene_DrawPackArena(const GameplayCamera *camera) {
+    const Level *level = Level_InPlay();
+    const CameraViewState *active;
+    R_ModelState state = {0};
+    if (level == NULL) {
+        return;
+    }
+    active = Camera_ActiveViewState();
+    if (active == NULL) {
+        G_Fatal("the pack arena is drawn outside a camera view");
+    }
+    state.view = active->viewport;
+    state.scissor = active->scissor;
+    if (g_geometryFogEffectEnabled != 0) {
+        state.fog = active->fog;
+    }
+    state.clock = (uint32_t)g_gameLoopFrameCount;
+    const int status = LevelDraw_View(level, camera->viewProjection, camera->farPlane, &state);
+    if (status != MOTECH_OK) {
+        G_Fatal("%s did not draw, status %d", Level_ArenaOf(level)->name, status);
+    }
 }
 void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
     Shared_World *scene;
@@ -343,6 +371,7 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
     mask = g_gameSettings.sceneMask;
     viewMask = camera->floorSurface;
     world->drawableCount = 0;
+    Scene_DrawPackArena(camera);
     if (g_textureVariationBypassEnabled == 0 && g_gameSettings.local != 0) {
         Scene_DrawCachedOpaqueGeometry(world, camera);
         return;

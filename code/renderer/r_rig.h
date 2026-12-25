@@ -49,6 +49,10 @@ typedef struct R_Rig {
     float sky_top[3];
     float sky_horizon[3];
     R_RigSampling sampling; /* stated by the overlay. The player's texture filter setting decides what is drawn. */
+    bool underwater;        /* the overlay states an underwater fog, held in the three members below */
+    float underwater_color[3];
+    float underwater_near;
+    float underwater_far;
 } R_Rig;
 
 /* Make rig the rig of the level on screen. The struct is copied. */

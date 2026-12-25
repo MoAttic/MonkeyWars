@@ -22,6 +22,7 @@ set(RAGE_MOTECH_CORE_LIBS
     motech_sim
     motech_rollback
     motech_session
+    motech_nav
 )
 
 function(rage_configure_slice_target target_name)
@@ -76,6 +77,7 @@ endfunction()
 #   rw_input     code/input, code/client (the scenario runner included) and code/sys/sys_input.c
 #   rw_audio     code/audio and code/sys/sys_audio.c
 #   rw_game      code/game/src, the cartridge game as plain sources
+#   rw_level     code/level, the builders and the draw of pack arenas
 function(rage_define_slices sdl_target)
     set(qcommon_assets "code/qcommon/(pack_mods|com_fs|com_file|com_json)")
     rage_slice_library(rw_sys
@@ -107,6 +109,7 @@ function(rage_define_slices sdl_target)
         GLOB code/game/src/*.c code/game/*.c
         EXCLUDE "code/game/src/.*/(tests|TESTS)/"
         RECURSE PLAIN)
+    rage_slice_library(rw_level GLOB code/level/*.c)
     target_include_directories(rw_renderer PRIVATE "${CMAKE_BINARY_DIR}/generated")
     add_dependencies(rw_renderer rage_shaders)
     target_include_directories(rw_sys PRIVATE "${CMAKE_BINARY_DIR}/generated")
@@ -116,7 +119,7 @@ function(rage_define_slices sdl_target)
     # The units of one slice call the other slices, so the group is scanned until nothing stays undefined.
     add_library(rw_engine INTERFACE)
     target_link_libraries(rw_engine INTERFACE
-        "$<LINK_GROUP:RESCAN,rw_game,rw_sys,rw_assets,rw_renderer,rw_ui,rw_input,rw_audio>")
+        "$<LINK_GROUP:RESCAN,rw_game,rw_sys,rw_assets,rw_renderer,rw_ui,rw_input,rw_audio,rw_level>")
     if(UNIX)
         target_link_libraries(rw_engine INTERFACE m)
     endif()

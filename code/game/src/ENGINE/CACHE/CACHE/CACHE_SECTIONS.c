@@ -12,6 +12,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "assets/pack_additive.h"
+#include "level/level_build.h"
+#include "level/level_draw.h"
+#include "level/level_root.h"
 #include "motech/pack.h"
 #include "motech/status.h"
 #include "PORT/GAME_FAIL.H"
@@ -32,7 +36,8 @@ enum {
     REGION_SLACK = 16,
     LEVEL_SECTION_COUNT = 13,
     ROOT_SECTION_COUNT = 24,
-    REQUEST_MODE_SECTION = 27
+    REQUEST_MODE_SECTION = 27,
+    LEVEL_NAME_SECTION = 8
 };
 
 typedef struct Region {
@@ -177,6 +182,27 @@ int Cache_SourceRead(uint32_t source, uint32_t bytes, void *destination) {
 }
 
 /**
+ * Adds the rows of the pack arenas to a root group that is read by level number.
+ * @param root The root set, which records a section that grew.
+ * @param index Root section index.
+ * @param data The bytes of the section, replaced by a longer copy when it grew.
+ * @param size Their count.
+ */
+static void root_extend(CacheSectionSet *root, int index, void **data, size_t *size) {
+    char why[256] = "";
+    const void *read = *data;
+    if (index != 1 && (index < 5 || index > 8)) {
+        return;
+    }
+    if (LevelRoot_Extend(Scene_LevelsVfs(), index, data, size, why, sizeof why) != MOTECH_OK) {
+        G_Fatal("%s", why);
+    }
+    if (*data != read) {
+        root->root_extended |= 1u << index;
+    }
+}
+
+/**
  * Opens the root world sections the first time and gives the set afterwards.
  * @return The root set. A missing required section stops the run with its name.
  */
@@ -201,6 +227,7 @@ const CacheSectionSet *Cache_RootSections(void) {
         if (status != MOTECH_OK) {
             G_Fatal("required root world section %d (%s) did not read from %s: status %d", i, k_rootNames[i], path, status);
         }
+        root_extend(root, i, &data, &size);
         root->root_data[i] = data;
         root->size[i] = (uint32_t)size;
         root->base[i] = region_add(data, (uint32_t)size, k_rootNames[i]);
@@ -220,19 +247,67 @@ static void level_open_job(void *context) {
 }
 
 /**
- * Opens one level through Pack_LevelOpen on the Sys_Jobs pool and maps its sections.
+ * Maps one section of a level.
+ * @param set The level set.
+ * @param index Level section index.
+ * @param bytes Section bytes.
+ * @param size Section size.
+ */
+static void level_map(CacheSectionSet *set, int index, const uint8_t *bytes, size_t size) {
+    set->size[index] = (uint32_t)size;
+    set->base[index] = region_add(bytes, (uint32_t)size, k_levelNames[index]);
+}
+
+/**
+ * Opens a cartridge level through Pack_LevelOpen on the Sys_Jobs pool and maps its sections.
+ * @param set The level set, its id stated.
+ */
+static void level_open_cartridge(CacheSectionSet *set) {
+    Sys_Jobs *pool = Com_ThreadsJobs();
+    Sys_JobFence fence = {0};
+    LevelOpenJob job = {.vfs = Scene_LevelsVfs(), .id = set->id, .out = &set->level};
+    if (pool == NULL) {
+        G_Fatal("level %u cannot open: the job pool is not running", (unsigned)set->id);
+    }
+    Sys_JobsSubmitOrRun(pool, level_open_job, &job, &fence);
+    Sys_JobsWait(pool, &fence);
+    if (job.status != MOTECH_OK) {
+        G_Fatal("Pack_LevelOpen of level %u failed with status %d", (unsigned)set->id, job.status);
+    }
+    for (int i = 0; i < LEVEL_SECTION_COUNT; i++) {
+        const uint8_t *bytes = NULL;
+        size_t size = 0;
+        const int status = Pack_LevelSection(&set->level, k_levelNames[i], &bytes, &size);
+        if (status != MOTECH_OK) {
+            G_Fatal("required level %u section %d (%s) failed with status %d", (unsigned)set->id, i, k_levelNames[i], status);
+        }
+        level_map(set, i, bytes, size);
+    }
+}
+
+/**
+ * Builds a pack arena and maps its sections.
+ * @param set The level set, its id stated.
+ */
+static void level_open_arena(CacheSectionSet *set) {
+    char why[256] = "";
+    if (Level_Open(Scene_LevelsVfs(), set->id, &set->arena, why, sizeof why) != MOTECH_OK) {
+        G_Fatal("%s", why);
+    }
+    for (int i = 0; i < LEVEL_SECTION_COUNT; i++) {
+        const LevelBytes *section = Level_Section(set->arena, i);
+        level_map(set, i, section->data, section->size);
+    }
+}
+
+/**
+ * Opens one level or pack arena, maps its sections and sets the arena in play.
  * @param id Level id.
  * @return The level set. A missing level stops the run.
  */
 CacheSectionSet *Cache_LevelOpen(uint32_t id) {
-    Sys_Jobs *pool = Com_ThreadsJobs();
-    Sys_JobFence fence = {0};
     CacheSectionSet *set;
-    LevelOpenJob job;
     int slot = -1;
-    if (pool == NULL) {
-        G_Fatal("level %u cannot open: the job pool is not running", (unsigned)id);
-    }
     for (int i = 0; i < (int)(sizeof s_levels / sizeof s_levels[0]); i++) {
         if (s_levels[i] == NULL) {
             slot = i;
@@ -248,22 +323,12 @@ CacheSectionSet *Cache_LevelOpen(uint32_t id) {
     }
     set->is_level = 1;
     set->id = id;
-    job = (LevelOpenJob){.vfs = Scene_LevelsVfs(), .id = id, .out = &set->level};
-    Sys_JobsSubmitOrRun(pool, level_open_job, &job, &fence);
-    Sys_JobsWait(pool, &fence);
-    if (job.status != MOTECH_OK) {
-        G_Fatal("Pack_LevelOpen of level %u failed with status %d", (unsigned)id, job.status);
+    if (id >= PACK_LEVEL_FIRST) {
+        level_open_arena(set);
+    } else {
+        level_open_cartridge(set);
     }
-    for (int i = 0; i < LEVEL_SECTION_COUNT; i++) {
-        const uint8_t *bytes = NULL;
-        size_t size = 0;
-        const int status = Pack_LevelSection(&set->level, k_levelNames[i], &bytes, &size);
-        if (status != MOTECH_OK) {
-            G_Fatal("required level %u section %d (%s) failed with status %d", (unsigned)id, i, k_levelNames[i], status);
-        }
-        set->size[i] = (uint32_t)size;
-        set->base[i] = region_add(bytes, (uint32_t)size, k_levelNames[i]);
-    }
+    Level_SetInPlay(set->arena);
     set->count = LEVEL_SECTION_COUNT;
     s_levels[slot] = set;
     return set;
@@ -288,7 +353,12 @@ void Cache_LevelClose(CacheSectionSet *set) {
             s_levels[i] = NULL;
         }
     }
-    Pack_LevelClose(&set->level);
+    if (set->arena != NULL) {
+        LevelDraw_Release();
+        Level_Close(set->arena);
+    } else {
+        Pack_LevelClose(&set->level);
+    }
     free(set);
 }
 
@@ -304,7 +374,11 @@ void Scene_LevelsUnbind(void) {
         for (int i = 0; i < ROOT_SECTION_COUNT; i++) {
             if (s_root->root_data[i] != NULL) {
                 region_remove(s_root->base[i]);
-                motech_vfs_free(s_root->root_data[i]);
+                if (s_root->root_extended & (1u << i)) {
+                    free(s_root->root_data[i]);
+                } else {
+                    motech_vfs_free(s_root->root_data[i]);
+                }
             }
         }
         free(s_root);
@@ -369,7 +443,22 @@ void **Cache_RequestSection(const CacheSectionSet *set, s32 index, void *world, 
 }
 
 /**
- * Reads one section of any level straight from the pack.
+ * Copies bytes and zero fills the rest of the destination.
+ * @param destination Buffer of capacity bytes.
+ * @param capacity Size of destination.
+ * @param data The bytes.
+ * @param size Their count.
+ * @return Bytes copied.
+ */
+static s32 copy_section(void *destination, s32 capacity, const void *data, size_t size) {
+    const s32 copied = (s32)size < capacity ? (s32)size : capacity;
+    memcpy(destination, data, (size_t)copied);
+    memset((uint8_t *)destination + copied, 0, (size_t)(capacity - copied));
+    return copied;
+}
+
+/**
+ * Reads one section of any level straight from the pack. A pack arena has its title for section 8 and no other.
  * @param id Level id.
  * @param index Level section index.
  * @param destination Buffer that receives up to capacity bytes, zero filled past the section.
@@ -386,14 +475,19 @@ s32 Cache_LevelSectionCopy(uint32_t id, s32 index, void *destination, s32 capaci
     if (name == NULL) {
         G_Fatal("level section %d has no name in the pack schema", index);
     }
+    if (id >= PACK_LEVEL_FIRST) {
+        const Pack_Arena *arena = Pack_ArenaByLevel(id);
+        if (arena == NULL || index != LEVEL_NAME_SECTION) {
+            G_Fatal("level %u section %d (%s) cannot be read: only the title of a pack arena can", (unsigned)id, index, name);
+        }
+        return copy_section(destination, capacity, arena->title, strlen(arena->title));
+    }
     snprintf(path, sizeof path, "levels/%04u/%s.bin", (unsigned)id, name);
     status = motech_vfs_read(Scene_LevelsVfs(), path, &data, &size);
     if (status != MOTECH_OK) {
         G_Fatal("reading %s failed with status %d", path, status);
     }
-    copied = (s32)size < capacity ? (s32)size : capacity;
-    memcpy(destination, data, (size_t)copied);
-    memset((uint8_t *)destination + copied, 0, (size_t)(capacity - copied));
+    copied = copy_section(destination, capacity, data, size);
     motech_vfs_free(data);
     return copied;
 }

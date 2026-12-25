@@ -4,7 +4,8 @@
  * @module Pack backed sections of the root world data and of one open level.
  *
  * Every section the game reads by index lives in the imported pack: the root world sections as data/world/<name>.bin
- * and the level sections inside levels/NNNN, which Pack_LevelOpen reads on the Sys_Jobs pool. Each section is mapped
+ * and the level sections inside levels/NNNN, which Pack_LevelOpen reads on the Sys_Jobs pool. A pack arena, from id
+ * PACK_LEVEL_FIRST up, has its sections built by Level_Open in the same forms. Each section is mapped
  * into one flat resource address space. The resource cache keys and reads by an address in that space, so a section
  * that holds a pack directory keeps working: the offsets inside it add to the section base. Closing a level drops its
  * mapping and its address range is never reused, so a stale cache node can never answer for a later level.
@@ -34,6 +35,10 @@ typedef struct CacheSectionSet {
     uint32_t id;
     Pack_Level level;
     void *root_data[CACHE_SECTION_MAX];
+    /** Root sections that took rows of pack arenas: their bytes come from malloc and not from the pack layer. */
+    uint32_t root_extended;
+    /** The pack arena of a level set from id PACK_LEVEL_FIRST up, null for a cartridge level. */
+    struct Level *arena;
 } CacheSectionSet;
 
 /**
@@ -61,8 +66,9 @@ MoTechVfs *Scene_LevelsVfs(void);
 const CacheSectionSet *Cache_RootSections(void);
 
 /**
- * Opens one level through Pack_LevelOpen on the Sys_Jobs pool and maps its sections.
- * @param id Level id, the number of its levels/NNNN directory.
+ * Opens one level through Pack_LevelOpen on the Sys_Jobs pool, or a pack arena through Level_Open, and maps its
+ * sections. It sets the arena in play: the pack arena, or none for a cartridge level.
+ * @param id Level id, the number of its levels/NNNN directory, or that of a pack arena.
  * @return The level set, owned by the cache until Cache_LevelClose. A missing level stops the run.
  */
 CacheSectionSet *Cache_LevelOpen(uint32_t id);
@@ -102,7 +108,8 @@ void Cache_LevelClose(CacheSectionSet *set);
 
 /**
  * Reads one section of any level straight from the pack without opening the level geometry.
- * Used for the level name, which the menus read for levels that are not loaded.
+ * Used for the level name, which the menus read for levels that are not loaded. A pack arena answers section 8 with
+ * its title and stops the run for any other section.
  * @param id Level id.
  * @param index Section index in the level numbering.
  * @param destination Buffer that receives up to capacity bytes.

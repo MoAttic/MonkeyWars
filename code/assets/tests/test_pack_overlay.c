@@ -3,8 +3,20 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "assets/pack_additive.h"
 #include "assets/pack_overlay.h"
 #include "pack_fixture.h"
+
+/* The catalog seam: one arena of an invented pack at the first pack level. */
+const Pack_Arena *Pack_ArenaByLevel(uint32_t level) {
+    static const Pack_Arena yard = {.level = PACK_LEVEL_FIRST,
+                                    .pack = "fixture",
+                                    .id = "yard",
+                                    .name = "fixture:yard",
+                                    .title = "Yard",
+                                    .directory = "levels/fixture/yard"};
+    return level == PACK_LEVEL_FIRST ? &yard : nullptr;
+}
 
 #define SUN "{\"type\":\"directional\",\"color\":[1,1,1],\"intensity\":1,\"shadow\":true,\"direction\":[0,-2,0]}"
 #define LAMP                                                                                                        \
@@ -100,9 +112,32 @@ static void test_pack_pair(void) {
     fx_drop(root);
 }
 
+/** A pack arena reads its own directory, keeps its underwater fog and has an authentic rig and no built in pair. */
+static void test_pack_arena(void) {
+    char root[64];
+    fx_tree(root, sizeof root);
+    const char *lights = "{\"schema\":\"motech.lights/1\",\"authentic\":" RIG(SUN) ",\"dynamic\":" RIG(LAMP "," LAMP) "}";
+    const char *air = "{\"schema\":\"motech.atmosphere/1\",\"fog\":" FOG ",\"underwater\":" FOG ",\"sky\":" SKY
+                      ",\"sampling\":\"nearest\"}";
+    fx_write(root, "base", "levels/fixture/yard/lights.json", lights, strlen(lights));
+    fx_write(root, "base", "levels/fixture/yard/atmosphere.json", air, strlen(air));
+    MoTechVfs *vfs = fx_mount(root, nullptr);
+    R_Rig rig;
+    CHECK(Pack_OverlayLoad(vfs, PACK_LEVEL_FIRST, &rig) == MOTECH_OK && rig.light_count == 2);
+    CHECK(rig.underwater && rig.underwater_near == 100.0f && rig.underwater_far == 500.0f &&
+          rig.underwater_color[2] == 0.3f);
+    CHECK(Pack_OverlayLoadAuthentic(vfs, PACK_LEVEL_FIRST, &rig) == MOTECH_OK && rig.light_count == 1 &&
+          rig.lights[0].type == R_RIG_DIRECTIONAL);
+    CHECK(Pack_OverlayLoad(vfs, PACK_LEVEL_FIRST + 1, &rig) == MOTECH_ERR_NOT_FOUND);
+    CHECK(Pack_OverlayLoadAuthentic(vfs, 3, &rig) == MOTECH_ERR_NOT_FOUND);
+    motech_vfs_destroy(vfs);
+    fx_drop(root);
+}
+
 int main(void) {
     test_parse();
     test_built_in();
     test_pack_pair();
+    test_pack_arena();
     return failures ? 1 : 0;
 }

@@ -15,6 +15,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "assets/pack_additive.h"
+#include "level/level_build.h"
+#include "level/level_draw.h"
+#include "level/level_root.h"
 #include "motech/pack.h"
 #include "motech/status.h"
 #include "PORT/GAME_FAIL.H"
@@ -97,6 +101,105 @@ int Pack_LevelSection(const Pack_Level *level, const char *name, const uint8_t *
         }
     }
     return MOTECH_ERR_NOT_FOUND;
+}
+
+/* The pack arena seams: one arena of an invented pack whose sections are one byte longer than their index, and a root
+ * extension that gives the warp group one row more. */
+static const Pack_Arena s_yard = {.level = PACK_LEVEL_FIRST,
+                                  .pack = "fixture",
+                                  .id = "yard",
+                                  .name = "fixture:yard",
+                                  .title = "Yard",
+                                  .directory = "levels/fixture/yard"};
+struct Level {
+    LevelBytes sections[LEVEL_PARTS];
+    uint8_t bytes[LEVEL_PARTS][LEVEL_PARTS + 1];
+};
+static struct Level s_arena;
+static const Level *s_inPlay;
+static int s_arenaCloses;
+static int s_drawReleases;
+
+const Pack_Arena *Pack_ArenaByLevel(uint32_t level) {
+    return level == PACK_LEVEL_FIRST ? &s_yard : NULL;
+}
+
+int Level_Open(MoTechVfs *vfs, uint32_t level, Level **out, char *why, size_t capacity) {
+    (void)vfs;
+    if (level != PACK_LEVEL_FIRST) {
+        snprintf(why, capacity, "level %u: no pack holds this arena", (unsigned)level);
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    for (int i = 0; i < LEVEL_PARTS; i++) {
+        memset(s_arena.bytes[i], 0x70 + i, (size_t)i + 1);
+        s_arena.sections[i] = (LevelBytes){.data = s_arena.bytes[i], .size = (size_t)i + 1};
+    }
+    *out = &s_arena;
+    return MOTECH_OK;
+}
+
+void Level_Close(Level *level) {
+    s_arenaCloses++;
+    if (s_inPlay == level) {
+        s_inPlay = NULL;
+    }
+}
+
+const LevelBytes *Level_Section(const Level *level, int section) {
+    return &level->sections[section];
+}
+
+void Level_SetInPlay(const Level *level) {
+    s_inPlay = level;
+}
+
+void LevelDraw_Release(void) {
+    s_drawReleases++;
+}
+
+int LevelRoot_Extend(MoTechVfs *vfs, int group, void **bytes, size_t *size, char *why, size_t capacity) {
+    (void)vfs;
+    (void)why;
+    (void)capacity;
+    CHECK(group == 1 || (group >= 5 && group <= 8));
+    if (group == 8) {
+        uint8_t *longer = malloc(*size + 1);
+        memcpy(longer, *bytes, *size);
+        longer[*size] = 0x99;
+        motech_vfs_free(*bytes);
+        *bytes = longer;
+        *size += 1;
+    }
+    return MOTECH_OK;
+}
+
+/* A pack arena opens through Level_Open, is in play until it closes and reads its title without being open. */
+static void test_pack_arena(void) {
+    uint8_t got[40];
+    char name[64];
+    const CacheSectionSet *root = Cache_RootSections();
+    CHECK(Cache_SectionSize(root, 8) == 29 && Cache_SectionSize(root, 7) == 27);
+    CHECK(Cache_SourceRead(root->base[8] + 28, 1, got) == MOTECH_OK && got[0] == 0x99);
+
+    CacheSectionSet *set = Cache_LevelOpen(PACK_LEVEL_FIRST);
+    CHECK(set->count == 13 && set->arena == &s_arena && s_inPlay == &s_arena && s_levelOpens == 4);
+    CHECK(Cache_SectionSize(set, 12) == 13 && Cache_SourceRead(set->base[3], 4, got) == MOTECH_OK && got[0] == 0x73);
+    Cache_LevelClose(set);
+    CHECK(s_drawReleases == 1 && s_arenaCloses == 1 && s_inPlay == NULL && s_levelCloses == 2);
+
+    memset(name, 0x7F, sizeof name);
+    CHECK(Cache_LevelSectionCopy(PACK_LEVEL_FIRST, 8, name, 63) == 4);
+    CHECK(strcmp(name, "Yard") == 0 && name[62] == 0 && name[63] == 0x7F);
+    s_stopped = 0;
+    if (setjmp(s_stop) == 0) {
+        (void)Cache_LevelSectionCopy(PACK_LEVEL_FIRST, 1, name, 63);
+    }
+    CHECK(s_stopped && strstr(s_stopText, "collision") != NULL);
+    s_stopped = 0;
+    if (setjmp(s_stop) == 0) {
+        (void)Cache_LevelOpen(PACK_LEVEL_FIRST + 1);
+    }
+    CHECK(s_stopped && strstr(s_stopText, "no pack holds") != NULL);
 }
 
 /* Writes one file of a generated pack tree. */
@@ -267,6 +370,7 @@ int main(void) {
     test_missing_sections(root);
     test_level_name(root);
     CHECK(s_levelOpens == 4 && s_levelCloses == 2);
+    test_pack_arena();
 
     Scene_LevelsUnbind();
     Sys_JobsDestroy(s_pool);

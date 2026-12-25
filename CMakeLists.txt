@@ -120,7 +120,7 @@ endif()
 
 include(cmake/slices.cmake)
 rage_define_slices(${RAGE_SDL_TARGET})
-foreach(slice rw_sys rw_assets rw_renderer rw_ui rw_input rw_audio rw_game)
+foreach(slice rw_sys rw_assets rw_renderer rw_ui rw_input rw_audio rw_game rw_level)
     target_link_libraries(${slice} PUBLIC rage_options)
 endforeach()
 # stb_vorbis decodes the Ogg audio of mod packs (code/qcommon/pack_mods.c). It is a third party file, so the strict
@@ -135,7 +135,7 @@ target_include_directories(rage_mod_vorbis SYSTEM PUBLIC "${lus_stb_SOURCE_DIR}"
 set_target_properties(rage_mod_vorbis PROPERTIES COMPILE_WARNING_AS_ERROR OFF)
 target_link_libraries(rw_assets PUBLIC rage_mod_vorbis)
 if(UNIX)
-    foreach(slice rw_sys rw_renderer rw_audio rw_game)
+    foreach(slice rw_sys rw_renderer rw_audio rw_game rw_level)
         target_link_libraries(${slice} PUBLIC m)
     endforeach()
 endif()

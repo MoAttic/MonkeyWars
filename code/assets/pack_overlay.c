@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "assets/pack_additive.h"
 #include "overlay_table.h"
 #include "qcommon/com_json.h"
 
@@ -152,17 +153,28 @@ static bool read_rig(const Com_Json *value, float ambient[3], R_RigLight *lights
     return true;
 }
 
-int Pack_OverlayParseLights(const void *text, size_t size, R_Rig *rig) {
+/**
+ * Reads a whole motech.lights/1 document, both rigs checked.
+ * @param text The document.
+ * @param size Its bytes.
+ * @param authentic Receives the authentic rig's ambient and lights.
+ * @param dynamic Receives the dynamic rig's ambient and lights.
+ * @return MOTECH_OK or MOTECH_ERR_FORMAT.
+ */
+static int parse_lights(const void *text, size_t size, R_Rig *authentic, R_Rig *dynamic) {
     static const char *const names[] = {"schema", "authentic", "dynamic", nullptr};
     Com_Json *doc = size <= COM_JSON_MAX_DOCUMENT_BYTES ? Com_JsonParse(text, size) : nullptr;
-    float ambient[3];
-    R_RigLight lights[R_RIG_MAX_LIGHTS];
-    uint32_t count = 0;
-    const bool ok = only(doc, names) && is_string(Com_JsonMember(doc, "schema"), "motech.lights/1") &&
-                    read_rig(Com_JsonMember(doc, "authentic"), ambient, lights, &count) &&
-                    read_rig(Com_JsonMember(doc, "dynamic"), rig->ambient, rig->lights, &rig->light_count);
+    const bool ok =
+        only(doc, names) && is_string(Com_JsonMember(doc, "schema"), "motech.lights/1") &&
+        read_rig(Com_JsonMember(doc, "authentic"), authentic->ambient, authentic->lights, &authentic->light_count) &&
+        read_rig(Com_JsonMember(doc, "dynamic"), dynamic->ambient, dynamic->lights, &dynamic->light_count);
     Com_JsonFree(doc);
     return ok ? MOTECH_OK : MOTECH_ERR_FORMAT;
+}
+
+int Pack_OverlayParseLights(const void *text, size_t size, R_Rig *rig) {
+    R_Rig authentic;
+    return parse_lights(text, size, &authentic, rig);
 }
 
 /**
@@ -190,12 +202,13 @@ int Pack_OverlayParseAtmosphere(const void *text, size_t size, R_Rig *rig) {
     Com_Json *doc = size <= COM_JSON_MAX_DOCUMENT_BYTES ? Com_JsonParse(text, size) : nullptr;
     const Com_Json *sky = Com_JsonMember(doc, "sky");
     const Com_Json *sampling = Com_JsonMember(doc, "sampling");
-    float color[3];
-    float near_at = 0.0f, far_at = 0.0f;
+    rig->underwater = Com_JsonContains(doc, "underwater");
+    memset(rig->underwater_color, 0, sizeof rig->underwater_color);
+    rig->underwater_near = rig->underwater_far = 0.0f;
     bool ok = only(doc, names) && is_string(Com_JsonMember(doc, "schema"), "motech.atmosphere/1") &&
               read_fog(Com_JsonMember(doc, "fog"), rig->fog_color, &rig->fog_near, &rig->fog_far) &&
-              (!Com_JsonContains(doc, "underwater") ||
-               read_fog(Com_JsonMember(doc, "underwater"), color, &near_at, &far_at)) &&
+              (!rig->underwater || read_fog(Com_JsonMember(doc, "underwater"), rig->underwater_color,
+                                            &rig->underwater_near, &rig->underwater_far)) &&
               only(sky, sky_names) && vec3(Com_JsonMember(sky, "top"), rig->sky_top) &&
               vec3(Com_JsonMember(sky, "horizon"), rig->sky_horizon);
     if (ok && is_string(sampling, "three-point"))
@@ -210,16 +223,50 @@ int Pack_OverlayParseAtmosphere(const void *text, size_t size, R_Rig *rig) {
     return ok ? MOTECH_OK : MOTECH_ERR_FORMAT;
 }
 
+/**
+ * Reads one overlay file of a level: from levels/NNNN, or from the directory of a pack arena.
+ * @param vfs The mounted pack.
+ * @param id Level id.
+ * @param name The file name without its .json.
+ * @param bytes Receives the file, given back with motech_vfs_free.
+ * @param size Receives its bytes.
+ * @return MOTECH_ERR_NOT_FOUND for a pack level id no arena has, else the status of the read.
+ */
+static int read_overlay(MoTechVfs *vfs, uint32_t id, const char *name, void **bytes, size_t *size) {
+    char path[PACK_DIR_BYTES + 24];
+    if (id < PACK_LEVEL_FIRST) {
+        (void)snprintf(path, sizeof path, "levels/%04" PRIu32 "/%s.json", id, name);
+    } else {
+        const Pack_Arena *arena = Pack_ArenaByLevel(id);
+        if (!arena)
+            return MOTECH_ERR_NOT_FOUND;
+        (void)snprintf(path, sizeof path, "%s/%s.json", arena->directory, name);
+    }
+    return motech_vfs_read(vfs, path, bytes, size);
+}
+
+int Pack_OverlayLoadAuthentic(MoTechVfs *vfs, uint32_t id, R_Rig *rig) {
+    if (id < PACK_LEVEL_FIRST)
+        return MOTECH_ERR_NOT_FOUND;
+    void *bytes = nullptr;
+    size_t size = 0;
+    int status = read_overlay(vfs, id, "lights", &bytes, &size);
+    if (status != MOTECH_OK)
+        return status;
+    R_Rig dynamic;
+    *rig = (R_Rig){0};
+    status = parse_lights(bytes, size, rig, &dynamic);
+    motech_vfs_free(bytes);
+    return status;
+}
+
 int Pack_OverlayLoad(MoTechVfs *vfs, uint32_t id, R_Rig *rig) {
     static const char *const names[2] = {"lights", "atmosphere"};
     void *bytes[2] = {nullptr, nullptr};
     size_t size[2] = {0, 0};
     int status[2] = {MOTECH_ERR_NOT_FOUND, MOTECH_ERR_NOT_FOUND};
-    for (int i = 0; i < 2 && vfs; ++i) {
-        char path[64];
-        (void)snprintf(path, sizeof path, "levels/%04" PRIu32 "/%s.json", id, names[i]);
-        status[i] = motech_vfs_read(vfs, path, &bytes[i], &size[i]);
-    }
+    for (int i = 0; i < 2 && vfs; ++i)
+        status[i] = read_overlay(vfs, id, names[i], &bytes[i], &size[i]);
     const void *text[2] = {bytes[0], bytes[1]};
     int result = MOTECH_OK;
     if (status[0] == MOTECH_ERR_NOT_FOUND && status[1] == MOTECH_ERR_NOT_FOUND) {

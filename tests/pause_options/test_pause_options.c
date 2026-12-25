@@ -417,7 +417,7 @@ static void rumble_notice(void) {
     memset(&s_view, 0, sizeof s_view);
     const MwuiNode *root = build(25, &focus);
     const UI_ScreenDef *def = def_of(25);
-    Test_Check(root->kind == MWUI_PANEL && mwui_node_skin(root) == MWUI_SKIN_PANEL, "the notice is one menu panel");
+    Test_Check(mwui_node_is_glass(root), "the notice is one pane of glass");
     Test_Check(root->child_count == 8 && root->children[5].kind == MWUI_SPACER,
                "five lines, a blank, the prompt and the continue line");
     for (int i = 0; i < root->child_count; i++) {

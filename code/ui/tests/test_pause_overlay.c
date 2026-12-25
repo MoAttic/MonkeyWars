@@ -99,8 +99,18 @@ static bool row_skin(const MoTechImage *image)
 static void see_quad(Recorder *r, const MoTechQuad *q)
 {
     Seen *s = &r->seen;
-    if (q->image == nullptr)
+    if (q->image == nullptr) {
+        /* A pane of glass is its tint: the inner fill and the four one pixel edges, together its whole box. */
+        const uint32_t glass = mwui_theme_shared()->color[MWUI_COLOR_GLASS];
+        if (q->color.r == (uint8_t)(glass >> 16u) && q->color.g == (uint8_t)(glass >> 8u) && q->color.b == (uint8_t)glass) {
+            s->panel_x0 = s->panel_quads == 0 ? q->dst.x : fminf(s->panel_x0, q->dst.x);
+            s->panel_y0 = s->panel_quads == 0 ? q->dst.y : fminf(s->panel_y0, q->dst.y);
+            s->panel_x1 = fmaxf(s->panel_x1, q->dst.x + q->dst.w);
+            s->panel_y1 = fmaxf(s->panel_y1, q->dst.y + q->dst.h);
+            ++s->panel_quads;
+        }
         return;
+    }
     if (q->image == UI_AssetsRock(g_assets)) {
         if (q->dst.x <= 0.0f && q->dst.y <= 0.0f && q->dst.w >= r->target_w && q->dst.h >= r->target_h && q->color.a == 255)
             *s = (Seen){0};
@@ -116,12 +126,6 @@ static void see_quad(Recorder *r, const MoTechQuad *q)
             s->before_cap_x1 = q->dst.x + q->dst.w;
         else if (s->after_cap_x0 == 0.0f)
             s->after_cap_x0 = q->dst.x;
-    } else if (q->image == UI_AssetsSkin(g_assets, MWUI_SKIN_PANEL)) {
-        s->panel_x0 = s->panel_quads == 0 ? q->dst.x : fminf(s->panel_x0, q->dst.x);
-        s->panel_y0 = s->panel_quads == 0 ? q->dst.y : fminf(s->panel_y0, q->dst.y);
-        s->panel_x1 = fmaxf(s->panel_x1, q->dst.x + q->dst.w);
-        s->panel_y1 = fmaxf(s->panel_y1, q->dst.y + q->dst.h);
-        ++s->panel_quads;
     } else if (row_skin(q->image)) {
         ++s->row_skins;
     } else {
@@ -408,11 +412,12 @@ static void check_rumble_notice(const MwuiTheme *theme)
             Test_Check(seen->row_skins == 0 && rec.focus_quads == 0, "no line wears a bar or a button");
             const float tol = 2e-5f * fmaxf(w, h) + 0.05f;
             const float box_w = seen->panel_x1 - seen->panel_x0, box_h = seen->panel_y1 - seen->panel_y0;
-            Test_Check(seen->panel_quads > 0 && fabsf(box_w - 188.2f * scale) <= 2.0f * tol &&
-                           fabsf(box_h - 145.8f * scale) <= 2.0f * tol,
-                       "one bordered box holds the notice");
-            Test_Check(fabsf(seen->panel_x0 + seen->panel_x1 - w) <= 2.0f * tol &&
-                           fabsf(seen->panel_y0 + seen->panel_y1 - h) <= 2.0f * tol,
+            /* A pane of glass stands on whole pixels, so each of its edges may move by half of one. */
+            Test_Check(seen->panel_quads > 0 && fabsf(box_w - 188.2f * scale) <= 1.0f + 2.0f * tol &&
+                           fabsf(box_h - 145.8f * scale) <= 1.0f + 2.0f * tol,
+                       "one pane holds the notice");
+            Test_Check(fabsf(seen->panel_x0 + seen->panel_x1 - w) <= 1.0f + 2.0f * tol &&
+                           fabsf(seen->panel_y0 + seen->panel_y1 - h) <= 1.0f + 2.0f * tol,
                        "the box stands in the middle");
             const MoTechRect cap = seen->cap.dst;
             Test_Check(seen->caps == 1 && fabsf(seen->cap.src.w / seen->cap.src.h - 28.0f / 13.0f) < 1e-3f,
@@ -716,7 +721,7 @@ int main(void)
     static uint8_t *skin_px[MWUI_SKIN_COUNT];
     MoTechImage skins[MWUI_SKIN_COUNT];
     memset(skins, 0, sizeof skins);
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++) {
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
         const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)i);
         skin_px[i] = calloc((size_t)spec->width * (size_t)spec->height, 4);
         Test_Check(skin_px[i] != nullptr, "skin pixels");

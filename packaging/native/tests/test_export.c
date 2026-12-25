@@ -776,7 +776,7 @@ static int make_parents(const char *path)
         errno = ENAMETOOLONG;
         return -1;
     }
-    strcpy(copy, path);
+    memcpy(copy, path, strlen(path) + 1);
     for (char *p = copy + strlen(stage_root) + 1; *p; ++p)
         if (*p == '/') {
             *p = 0;
@@ -1078,10 +1078,7 @@ static void synthetic_ui(void)
     const CapturedFile *bar = capture_find("/textures/ui/focus_bar.png");
     Test_Check(bar && !memcmp(bar->bytes, "\x89PNG", 4) && bar->bytes[19] == 48 && bar->bytes[23] == 12,
                "the focus bar is a 48 by 12 PNG");
-    const CapturedFile *frame = capture_find("/textures/ui/frame.png");
-    Test_Check(frame && !memcmp(frame->bytes, "\x89PNG", 4) && frame->bytes[18] == 0 && frame->bytes[19] == 64 &&
-                   frame->bytes[22] == 0 && frame->bytes[23] == 64,
-               "the panel frame is a 64 by 64 PNG");
+    Test_Check(!capture_find("/textures/ui/frame.png"), "the skins export writes no panel frame: a menu pane is drawn");
     Test_Check(capture_find("/textures/ui/button.png") && capture_find("/textures/ui/socket.png") &&
                    capture_find("/textures/ui/backdrop.png") && capture_find("/textures/ui/console_grip.png"),
                "every skin of the theme has its file");
@@ -1378,7 +1375,7 @@ static void theme_table(void)
     broken = *theme;
     broken.spacing.panel_min_w = 0.0f;
     Test_Check(mwui_theme_audit(&broken, nullptr, 0) == 1, "a zero panel minimum is one defect");
-    for (int skin = MWUI_SKIN_PANEL; skin < MWUI_SKIN_COUNT; skin++) {
+    for (int skin = MWUI_SKIN_NONE + 1; skin < MWUI_SKIN_COUNT; skin++) {
         const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)skin);
         static uint8_t px[1080 * 8 * 4];
         const size_t bytes = (size_t)spec->width * (size_t)spec->height * 4u;

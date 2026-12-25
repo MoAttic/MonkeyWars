@@ -210,9 +210,8 @@ static const MwuiNode *unpack_wipe(void *state, int *focus_id) {
 /* The main menu in design units: a pane of glass 551 by 462 pixels large at 1080 lines, its five rows 77.6 pixels apart. */
 #define MAIN_PANEL_W 122.5f
 #define MAIN_ROW_H 15.25f
-#define MAIN_MARGIN_H 7.2f
-#define MAIN_MARGIN {.kind = MWUI_SPACER, .min_h = MAIN_MARGIN_H}
-#define MAIN_ROW(row, key) {.kind = MWUI_BUTTON, .id = (row), .text_key = (key), .min_h = MAIN_ROW_H, .glass = 1}
+#define MAIN_PAD_Y 9.2f
+#define MAIN_ROW(row, key) {.kind = MWUI_BUTTON, .id = (row), .text_key = (key), .min_h = MAIN_ROW_H}
 
 /**
  * Builds the main menu tree, a pane of scanline glass on the bare rock, or the current whoosh frame while the sweep runs.
@@ -223,17 +222,15 @@ static const MwuiNode *unpack_wipe(void *state, int *focus_id) {
 static const MwuiNode *menu_layout(void *state, int *focus_id) {
     static MwuiNode cover;
     static const MwuiNode rows[] = {
-        MAIN_MARGIN,
         MAIN_ROW(TITLE_ID_MAIN_TRIALS, "trials"),
         MAIN_ROW(TITLE_ID_MAIN_ARCADE, "arcade_mode"),
         MAIN_ROW(TITLE_ID_MAIN_STATS, "stats"),
         MAIN_ROW(TITLE_ID_MAIN_OPTIONS, "options"),
         MAIN_ROW(TITLE_ID_MAIN_QUIT, "quit_game"),
-        MAIN_MARGIN,
     };
     static const MwuiNode column[] = {
         TITLE_SPACER,
-        {.kind = MWUI_PANEL, .glass = 1, .min_w = MAIN_PANEL_W, MWUI_CHILDREN(rows)},
+        {.kind = MWUI_PANEL, .min_w = MAIN_PANEL_W, .pad_y = MAIN_PAD_Y, MWUI_CHILDREN(rows)},
         TITLE_SPACER,
     };
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(column)};

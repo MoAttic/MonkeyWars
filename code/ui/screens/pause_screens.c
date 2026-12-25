@@ -41,7 +41,8 @@ enum { PAUSE_NOTICE_LINES = 5 };
  * by 656 pixels: the width that holds the longest line at the menu's font scale (157 archive pixels, 176.9 units), the pad
  * beside it and the blank room above the prompt. */
 #define PAUSE_NOTICE_ROW_W 177.7f
-#define PAUSE_NOTICE_PAD_X 1.25f
+#define PAUSE_NOTICE_PAD_X 5.25f
+#define PAUSE_NOTICE_PAD_Y 12.0f
 #define PAUSE_NOTICE_BLANK_H 22.05f
 
 /**
@@ -378,6 +379,7 @@ static const MwuiNode *pause_build_start(void *state, int *focus_id) {
     }
     (void)pause_panel(tree, count);
     tree->root.pad_x = PAUSE_NOTICE_PAD_X;
+    tree->root.pad_y = PAUSE_NOTICE_PAD_Y;
     return &tree->root;
 }
 

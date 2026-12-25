@@ -87,7 +87,9 @@ struct MwuiNode {
     int id;               /* the id the screen's code receives; 0 for a node it never asks about */
     const char *text_key; /* the string table key of the text, or NULL */
     const char *value_key; /* a choice or slider row: the key of the value it shows on the right, or NULL */
-    MwuiSkin skin;        /* MWUI_SKIN_NONE takes the kind's default skin (a panel wears the panel skin) */
+    MwuiSkin skin;        /* MWUI_SKIN_NONE takes the kind's default skin. A panel has none: with no skin of its own it is a
+                             pane of borderless scanline glass, and every box in it is drawn in the colours of the glass, with
+                             no row skin and no focus bar */
     float min_w, min_h;   /* design units; 0 takes the theme's row height or the content's size */
     float weight;         /* share of the free space along the parent's axis; 0 keeps the node at its size */
     const MwuiNode *children;
@@ -104,7 +106,9 @@ struct MwuiNode {
     int caption;          /* a label or button: 1 draws a line of a notice, caption_h tall in the amber of an idle row at the
                              archive's one font scale, with no skin and no focus bar. A button keeps its focus and its press */
     int lead;             /* a label: 1 draws its words flush left, 0 centres them */
-    float pad_x;          /* a container that wears a skin: its pad across in design units, 0 takes the skin's or the theme's */
+    float pad_x;          /* a pane of glass or a container that wears a skin: its pad across in design units, 0 takes the
+                             skin's or the theme's */
+    float pad_y;          /* the same, above and below */
     MwuiCells cells;      /* a child of a page: its box. A page inside a page groups children on the same grid and has none */
     int bare;             /* 1 draws a row or label with no skin and no focus bar: the focus shows in the light of its words */
     MwuiAlign align;      /* a label or button: where its words stand */
@@ -118,8 +122,6 @@ struct MwuiNode {
     MwuiCells part;       /* a stretched image: the part of the picture to draw in its own pixels, no width for the whole */
     const MwuiStep *step; /* a row whose neighbours the page names: the focus moves to them alone. NULL finds the nearest row */
     int strap;            /* a button: 1 makes it the button on the strap of a console, which the options input presses */
-    int glass;            /* a panel: 1 draws it as borderless scanline glass that is as wide as its rows ask, with no skin and
-                             no pad. A row: 1 draws its words in the colours of the glass, with no skin and no focus bar */
     const MwuiWiden *square; /* a page: keeps its cells square and widens as this says, and so do the pages in it. NULL
                                 stretches the grid over the page */
     MwuiHold hold;        /* a child of a square page: where its sides stay when the page is wide. A page in it: the hold its
@@ -159,10 +161,14 @@ typedef struct {
     MwuiRect rect; /* window pixels */
     int depth;     /* 0 for the root */
     int focusable; /* 1 for a button or slider */
+    int glass;     /* 1 for a pane of glass and every box in it */
 } MwuiBox;
 
 /* The skin a node wears: its own, or the default of its kind. */
 MwuiSkin mwui_node_skin(const MwuiNode *node);
+
+/* Tells whether a node is a pane of glass: a panel with no skin of its own. */
+bool mwui_node_is_glass(const MwuiNode *node);
 
 /* The boxes point at the tree's nodes, so the tree must outlive them. A screen that builds its root by value keeps that
  * root in storage that lasts as long as its boxes.
@@ -178,9 +184,9 @@ int mwui_layout(const MwuiNode *root, const MwuiTheme *theme, MwuiRect view, flo
 bool mwui_measure(const MwuiNode *root, const MwuiTheme *theme, float scale, float *width, float *height);
 
 /* The cross size of a panel without stretch, in window pixels: its measured size clamped to the theme's panel_min_w and
- * panel_max_w at a scale, never past box, the room the panel's parent offers. A panel with stretch takes box, and a panel
- * of glass keeps its measured size up to box. A VBOX or
- * HBOX child panel is sized and centred with this, and a root panel is sized with it by the scene. */
+ * panel_max_w at a scale, never past box, the room the panel's parent offers. A panel that names a min_w under the theme's
+ * keeps its own. A panel with stretch takes box. A VBOX or HBOX child panel is sized and centred with this, and a root
+ * panel is sized with it by the scene. */
 float mwui_panel_cross(const MwuiNode *panel, const MwuiTheme *theme, float scale, float measured, float box);
 
 typedef enum { MWUI_DIR_UP, MWUI_DIR_DOWN, MWUI_DIR_LEFT, MWUI_DIR_RIGHT } MwuiDir;

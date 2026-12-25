@@ -265,7 +265,7 @@ int UI_ScreenRefresh(int owner)
 
 /**
  * Steps every layer one menu tick and plays the cues of the tick: the focus tick of a screen that left (3700), the close
- * (3702), the open (3703) and the list cursor move (3713), once each however many raised them.
+ * (3702), the open (3703), the list cursor move (3713) and a pane's static (3701), once each however many raised them.
  * @param play the seam that plays one cue by id
  * @return MOTECH_OK, MOTECH_ERR_INVALID for no seam, in which case nothing steps, or the first refusal of the seam
  */
@@ -287,7 +287,8 @@ int UI_ScreenTick(int (*play)(uint32_t cue))
     } cues[] = {{left, MWUI_SOUND_LEAVE},
                 {(raised & (unsigned)MWUI_EVENT_CLOSE_SOUND) != 0, MWUI_SOUND_CLOSE},
                 {(raised & (unsigned)MWUI_EVENT_OPEN_SOUND) != 0, MWUI_SOUND_OPEN},
-                {(raised & (unsigned)MWUI_EVENT_MOVE_SOUND) != 0, MWUI_SOUND_MOVE}};
+                {(raised & (unsigned)MWUI_EVENT_MOVE_SOUND) != 0, MWUI_SOUND_MOVE},
+                {(raised & (unsigned)MWUI_EVENT_STATIC_SOUND) != 0, MWUI_SOUND_STATIC}};
     for (size_t i = 0; i < sizeof cues / sizeof cues[0]; ++i) {
         if (!cues[i].raised)
             continue;

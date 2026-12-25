@@ -1093,7 +1093,7 @@ static int export_skin(const char *stage, const MwuiTheme *theme, MwuiSkin skin,
 }
 
 /**
- * Renders every skin of the shared theme, from MWUI_SKIN_PANEL through MWUI_SKIN_COUNT minus one, at its pack path
+ * Renders every skin of the shared theme, each after MWUI_SKIN_NONE and before MWUI_SKIN_COUNT, at its pack path
  * and the width and height of its spec.
  * @param stage The staging folder, which already exists.
  * @param write Writes one new file.
@@ -1108,7 +1108,7 @@ int inst_images_export_skins(const char *stage, InstWriteFile write)
     }
     const MwuiTheme *theme = mwui_theme_shared();
     if (ui_dir(stage, dir, sizeof dir)) return -1;
-    for (int skin = MWUI_SKIN_PANEL; skin < MWUI_SKIN_COUNT; skin++) {
+    for (int skin = MWUI_SKIN_NONE + 1; skin < MWUI_SKIN_COUNT; skin++) {
         const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)skin);
         if (!spec) {
             errno = EILSEQ;

@@ -150,8 +150,7 @@ static void check_page(const UI_Assets *assets, const MwuiTheme *theme, float wi
         for (int i = 1; i < n; ++i)
             Test_Check(rows[i].y0 >= rows[i - 1].y1 && rows[i].y1 <= 1.0f, "the rows stand under each other inside the picture");
         /* A row fills the inside of the panel, so the page is as wide as it asks when a row is its width less both borders. */
-        const MwuiSkinSpec *panel = mwui_theme_skin(theme, MWUI_SKIN_PANEL);
-        const float border = theme->spacing.pad + (float)panel->inset_left * mwui_skin_texel(panel);
+        const float border = theme->spacing.pad;
         Test_Check((rows[0].x1 - rows[0].x0) * tw / scale >= width - 2.0f * border - 0.05f,
                    "the page is as wide as its longest slider label asks");
     }
@@ -173,7 +172,7 @@ int main(void)
     static uint8_t *skin_px[MWUI_SKIN_COUNT];
     MoTechImage skins[MWUI_SKIN_COUNT];
     memset(skins, 0, sizeof skins);
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++) {
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
         const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)i);
         skin_px[i] = calloc((size_t)spec->width * (size_t)spec->height, 4);
         Test_Check(skin_px[i] != nullptr, "skin pixels");

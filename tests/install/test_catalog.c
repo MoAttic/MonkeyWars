@@ -112,7 +112,7 @@ static Wanted *want(Cart *c, uint32_t width, uint32_t height, const char *path)
         if (!strcmp(c->files[i].path, path)) return &c->files[i];
     Test_Check(c->file_count < FILES_MAX && strlen(path) < INST_CATALOG_PATH, "room for a wanted file");
     Wanted *w = &c->files[c->file_count++];
-    strcpy(w->path, path);
+    memcpy(w->path, path, strlen(path) + 1);
     w->width = width;
     w->height = height;
     w->text = false;
@@ -424,7 +424,8 @@ static int finish(const Cart *c, size_t left_out, size_t resized, char **json, s
     Test_Check(catalog != nullptr, err);
     for (size_t i = 0; i < c->file_count; ++i)
         if (i != left_out) give(catalog, c->files[i].path, c->files[i].width + (i == resized), c->files[i].height);
-    give(catalog, "textures/ui/frame.png", 64, 64);
+    /* A skin the installer writes itself is a file no table of the cartridge names. */
+    give(catalog, "textures/ui/button.png", 48, 24);
     const int result = inst_catalog_finish(catalog, json, size, err, err_cap);
     inst_catalog_free(catalog);
     return result;

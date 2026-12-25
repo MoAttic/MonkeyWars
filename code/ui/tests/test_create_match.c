@@ -165,7 +165,7 @@ static UI_Assets *fixture_assets(void) {
     metrics.bank_count = FONT_BANKS;
     for (int i = 0; i < FONT_BANKS; i++)
         banks[i] = &atlas;
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++) {
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
         const MwuiSkinSpec *spec = mwui_theme_skin(mwui_theme_shared(), (MwuiSkin)i);
         uint8_t *pixels = calloc((size_t)spec->width * (size_t)spec->height, 4);
         Test_Check(pixels != nullptr, "skin pixels");

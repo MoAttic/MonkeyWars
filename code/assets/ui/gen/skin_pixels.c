@@ -74,7 +74,7 @@ static unsigned along(int depth, int span)
     return depth >= span ? 1024u : (unsigned)depth * 1024u / (unsigned)span;
 }
 
-/* The frame template: a menu panel (16 texels), the loadout bay's inset frame (14) and the keycap socket (10). */
+/* The frame template: the loadout bay's inset frame (14 texels) and the keycap socket (10). */
 typedef struct {
     int edge;
     int recessed;  /* the socket: dark top and left, light bottom and right, no rivet and no chamfer */
@@ -116,21 +116,6 @@ static Texel frame_texel(const FrameStyle *s, int x, int y, int w, int h)
     if (s->recessed)
         return solid(ramp_at(k_socket_ramp, 4, along(m - 1, E - 3), x, y), 255);
     return solid(ramp_at(k_edge_ramp, 7, along(m - 2, E - 4), x, y), 255);
-}
-
-/* The menu panel: soft scanline glass near the alpha of the original menu box, its four corners cut on the diagonal and a
- * low contrast ribbed grip rail down each side. The scanline bands and the ribs share one 6 texel pitch, and the 48 rows the
- * skin tiles hold a whole number of them, so a panel of any height carries both unbroken. */
-static Texel panel_texel(int x, int y, int w, int h)
-{
-    enum { PANEL_EDGE = 8, CUT = 6, RAIL_START = 2, RAIL_END = 6, PITCH = 6, BAND = 3, DARK_ALPHA = 192, LIT_ALPHA = 180 };
-    const int cx = imin(x, w - 1 - x), cy = imin(y, h - 1 - y);
-    if (cx + cy < CUT)
-        return (Texel){0, 0, 0, 0};
-    const int first = (y + 2 * PITCH - PANEL_EDGE) % PITCH < BAND; /* the rows above PANEL_EDGE keep the phase */
-    if (cx >= RAIL_START && cx < RAIL_END && y >= PANEL_EDGE && y < h - PANEL_EDGE)
-        return solid(first ? k_gun[6] : k_gun[2], 255);
-    return first ? solid(0x000000u, DARK_ALPHA) : solid(k_gun[1], LIT_ALPHA);
 }
 
 static const FrameStyle k_inset = {14, 0, 1, 0x0C1014u, 0}; /* the bay is clear: the backdrop shows through */
@@ -290,9 +275,6 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
         for (int x = 0; x < spec->width; x++) {
             Texel t;
             switch (skin) {
-            case MWUI_SKIN_PANEL:
-                t = panel_texel(x, y, spec->width, spec->height);
-                break;
             case MWUI_SKIN_FRAME_INSET:
                 t = frame_texel(&k_inset, x, y, spec->width, spec->height);
                 break;

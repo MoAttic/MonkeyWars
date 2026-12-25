@@ -18,7 +18,6 @@ extern "C" {
 /* The skins a node can wear. MWUI_SKIN_NONE draws no texture. */
 typedef enum {
     MWUI_SKIN_NONE = 0,
-    MWUI_SKIN_PANEL,
     MWUI_SKIN_BUTTON,
     MWUI_SKIN_BUTTON_FOCUS,
     MWUI_SKIN_FOCUS_BAR,    /* the highlight bar drawn under a focused row, a 9 rect whose edges tile */
@@ -57,6 +56,7 @@ typedef enum {
     MWUI_COLOR_GLASS_SHADE,    /* the same line again over the words, so the letters stand in the glass */
     MWUI_COLOR_GLASS_TEXT,       /* the words of a row of glass */
     MWUI_COLOR_GLASS_TEXT_FOCUS, /* the words of the focused row of glass */
+    MWUI_COLOR_GLASS_TEXT_DISABLED, /* the words of a row of glass the screen greys */
     MWUI_COLOR_COUNT
 } MwuiColor;
 
@@ -104,8 +104,7 @@ typedef struct {
     float panel_max_w; /* the widest a centred panel grows, in the same units */
     float font_px;     /* the design units one archive font pixel covers in a menu row */
     float glass_font_px; /* the same in a row of glass */
-    float glass_pitch;   /* the height of one scanline band of the glass, a clear part over a dark line */
-} MwuiSpacing;
+    float glass_pitch;   /* the height of one scanline band of the glass, a clear part over a dark line */} MwuiSpacing;
 
 typedef struct {
     const char *name;

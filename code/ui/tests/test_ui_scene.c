@@ -432,7 +432,7 @@ static void check_square_pixels(const MwuiTheme *theme, const UI_Assets *assets,
     static const float sizes[8][2] = {{1920, 1080}, {2560, 1080}, {3840, 1080}, {1080, 1080},
                                       {1337, 777},  {419, 1999},  {20000, 10984}, {1024, 768}};
     static const MwuiNode root_panel = {.kind = MWUI_PANEL, .id = 70, MWUI_CHILDREN(g_pair_rows)};
-    const uint8_t *font_px = UI_AssetsFont(assets)->banks[0]->rgba;
+    const uint8_t *font_px = UI_AssetsInkFont(assets)->banks[0]->rgba;
     float base_h = 0.0f;
     for (int s = 0; s < 8; ++s) {
         const float tw = sizes[s][0], th = sizes[s][1];
@@ -507,12 +507,13 @@ static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const M
     enum { PANEL = 66, LIT = 67, IDLE = 68, BANDS = 42 };
     static const float width = 122.5f, tall = 102.65f;
     static const MwuiNode rows[] = {
-        {.kind = MWUI_BUTTON, .id = LIT, .text_key = "title", .glass = 1, .min_h = 50.0f},
-        {.kind = MWUI_BUTTON, .id = IDLE, .text_key = "back", .glass = 1, .min_h = 50.65f},
+        {.kind = MWUI_BUTTON, .id = LIT, .text_key = "title", .min_h = 40.0f},
+        {.kind = MWUI_BUTTON, .id = IDLE, .text_key = "back", .min_h = 42.25f},
     };
-    static const MwuiNode middle[] = {{.kind = MWUI_SPACER, .weight = 1.0f},
-                                      {.kind = MWUI_PANEL, .id = PANEL, .glass = 1, .min_w = 122.5f, MWUI_CHILDREN(rows)},
-                                      {.kind = MWUI_SPACER, .weight = 1.0f}};
+    static const MwuiNode middle[] = {
+        {.kind = MWUI_SPACER, .weight = 1.0f},
+        {.kind = MWUI_PANEL, .id = PANEL, .min_w = 122.5f, .pad_y = 9.2f, MWUI_CHILDREN(rows)},
+        {.kind = MWUI_SPACER, .weight = 1.0f}};
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(middle)};
     const uint32_t tint = theme->color[MWUI_COLOR_GLASS], line = theme->color[MWUI_COLOR_GLASS_LINE];
     const uint32_t shade = theme->color[MWUI_COLOR_GLASS_SHADE];
@@ -523,7 +524,8 @@ static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const M
         const float tw = (float)test_matrix_sizes[k].width, th = (float)test_matrix_sizes[k].height;
         const float scale = fminf(tw / theme->design_w, th / theme->design_h);
         UI_SceneClearAll();
-        Test_Check(open_scene(UI_LAYER_MENU, &scene), "a glass scene sets");
+        /* Shown standing open: a pane that ticks open arrives in a burst of static. */
+        Test_Check(UI_SceneShow(UI_LAYER_MENU, &scene), "a glass scene stands");
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the glass draws at every matrix size");
         UI_SceneRow box;
@@ -559,6 +561,79 @@ static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const M
         Test_Check(near((word_x0 + word_x1) * 0.5f, tw * 0.5f + 1.5f * theme->spacing.glass_font_px * scale, 0.002f * tw + 1.5f),
                    "the ink of a line stands in the middle");
     }
+    UI_SceneClearAll();
+}
+
+/**
+ * Gives the alpha the tint of the first pane of the frame draws at, -1 for a frame with no pane.
+ * @param theme the theme
+ * @return the alpha
+ */
+static int pane_alpha(const MwuiTheme *theme)
+{
+    const uint32_t tint = theme->color[MWUI_COLOR_GLASS];
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+        const Draw *d = &rec.log[i];
+        if (!d->pixels && d->color[0] == (uint8_t)(tint >> 16u) && d->color[1] == (uint8_t)(tint >> 8u) &&
+            d->color[2] == (uint8_t)tint && d->dst.w > 1.0f && d->dst.h > 1.0f)
+            return d->color[3];
+    }
+    return -1;
+}
+
+/**
+ * Checks the static of a pane standing open: still while it opens, a burst the tick it arrives, then on the ticks that
+ * crackle and no others a dim pane with dim words. A page with no pane never crackles.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_static(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    enum { ROW = 71, TICKS = 600 };
+    static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = ROW, .text_key = "back"}};
+    static const MwuiNode pane = {.kind = MWUI_PANEL, .id = 70, MWUI_CHILDREN(rows)};
+    static const MwuiNode bare = {.kind = MWUI_VBOX, .id = 70, MWUI_CHILDREN(rows)};
+    const uint8_t *ink = UI_AssetsInkFont(assets)->banks[0]->rgba;
+    const int rest = (int)(theme->color[MWUI_COLOR_GLASS] >> 24u);
+    UI_Scene scene = {.root = &pane, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                      .focus_id = ROW, .backdrop = UI_BACKDROP_ROCK, .text = words};
+    UI_SceneClearAll();
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "a pane sets");
+    int events = 0;
+    for (int tick = 1; tick < MWUI_OPEN_TICKS; ++tick) {
+        UI_SceneTick(&events);
+        Test_Check((events & MWUI_EVENT_STATIC_SOUND) == 0, "an opening pane does not crackle");
+    }
+    UI_SceneTick(&events);
+    reset(-1);
+    Test_Check((events & MWUI_EVENT_OPENED) != 0 && UI_SceneEmit(assets, api, 1280, 720) == MOTECH_OK &&
+                   pane_alpha(theme) >= 0 && pane_alpha(theme) < rest,
+               "a pane bursts the tick it arrives");
+    int crackles = 0, wrong = 0;
+    for (int tick = 0; tick < TICKS; ++tick) {
+        UI_SceneTick(&events);
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 1280, 720) == MOTECH_OK, "a standing pane draws");
+        const int alpha = pane_alpha(theme);
+        int word = -1;
+        for (int i = 0; i < rec.count && i < MAX_DRAWS && word < 0; ++i)
+            word = rec.log[i].pixels == ink ? rec.log[i].color[3] : -1;
+        const bool sounds = (events & MWUI_EVENT_STATIC_SOUND) != 0;
+        crackles += sounds;
+        wrong += (alpha < rest) != sounds || (word < 255) != sounds;
+    }
+    Test_Check(crackles > 0 && wrong == 0, "the pane and its words dim on the ticks that crackle and no others");
+
+    scene.root = &bare;
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page with no pane sets");
+    crackles = 0;
+    for (int tick = 0; tick < TICKS; ++tick) {
+        UI_SceneTick(&events);
+        crackles += (events & MWUI_EVENT_STATIC_SOUND) != 0;
+    }
+    Test_Check(crackles == 0, "a page with no pane never crackles");
     UI_SceneClearAll();
 }
 
@@ -1054,7 +1129,7 @@ static void check_pause_rows(const MwuiTheme *theme, const UI_Assets *assets, co
         {.kind = MWUI_BUTTON, .id = 72, .text_key = "back"},
         {.kind = MWUI_BUTTON, .id = 73, .text_key = "back", .disabled = 1},
     };
-    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 70, MWUI_CHILDREN(rows)};
+    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 70, .skin = MWUI_SKIN_PAUSE_BACKING, MWUI_CHILDREN(rows)};
     const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
                             .focus_id = 72, .backdrop = UI_BACKDROP_PAUSE, .text = words};
     UI_SceneClearAll();
@@ -1104,7 +1179,7 @@ static void check_row_words(const MwuiTheme *theme, const UI_Assets *assets, con
         {.kind = MWUI_BUTTON, .id = 64, .text_key = "back", .min_h = 30.0f},
     };
     static const uint8_t alphas[] = {255, 200, 100, 50, 100};
-    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 59, MWUI_CHILDREN(rows)};
+    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 59, .skin = MWUI_SKIN_SIDEBAR, MWUI_CHILDREN(rows)};
     const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
                             .focus_id = 61, .backdrop = UI_BACKDROP_ROCK, .text = words};
     const uint8_t *gold = UI_AssetsFont(assets)->banks[0]->rgba;
@@ -1213,7 +1288,7 @@ static void check_digit_in_tall_label(const MwuiTheme *theme, const UI_Assets *a
         {.kind = MWUI_LABEL, .id = 73, .text_key = "=4", .min_h = 90.0f, .weight = 1.0f, .align = MWUI_ALIGN_RIGHT},
     };
     static const MwuiNode columns[] = {{.kind = MWUI_HBOX, .min_h = 90.0f, MWUI_CHILDREN(cells)}};
-    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 70, MWUI_CHILDREN(columns)};
+    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 70, .skin = MWUI_SKIN_SIDEBAR, MWUI_CHILDREN(columns)};
     const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
                             .backdrop = UI_BACKDROP_ROCK, .text = words};
     const UI_Font *font = UI_AssetsFont(assets);
@@ -1269,7 +1344,7 @@ static const char *long_words(void *user, const char *key)
 static void check_text_fit(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
 {
     static const MwuiNode rows[] = {{.kind = MWUI_LABEL, .id = 9, .text_key = "long"}};
-    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 1, MWUI_CHILDREN(rows)};
+    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 1, .skin = MWUI_SKIN_SIDEBAR, MWUI_CHILDREN(rows)};
     const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
                             .text = long_words};
     UI_SceneClearAll();
@@ -1730,7 +1805,7 @@ int main(void)
     static uint8_t *skin_px[MWUI_SKIN_COUNT];
     MoTechImage skins[MWUI_SKIN_COUNT];
     memset(skins, 0, sizeof skins);
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++) {
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
         const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)i);
         skin_px[i] = calloc((size_t)spec->width * (size_t)spec->height, 4);
         Test_Check(skin_px[i] != nullptr, "skin pixels");
@@ -1751,7 +1826,9 @@ int main(void)
         {.kind = MWUI_SLIDER, .id = 3, .text_key = "title", .value_key = "val"},
         {.kind = MWUI_BUTTON, .id = 4, .text_key = "back"},
     };
-    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 1, .min_w = 200, MWUI_CHILDREN(rows)};
+    /* A panel with a skin of its own keeps the row skins and the focus bar a pane of glass does without. */
+    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 1, .min_w = 200, .skin = MWUI_SKIN_SIDEBAR,
+                                  MWUI_CHILDREN(rows)};
     const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
                             .focus_id = 4, .text = words, .level = level_of};
     UI_SceneClearAll();
@@ -1773,7 +1850,7 @@ int main(void)
     if (emitted != MOTECH_OK)
         fprintf(stderr, "scene emit answered status %d\n", emitted);
     Test_Check(emitted == MOTECH_OK, "the scene draws");
-    Test_Check(drawn(skin_px[MWUI_SKIN_PANEL]) > 0 && drawn(skin_px[MWUI_SKIN_BUTTON]) > 0 &&
+    Test_Check(drawn(skin_px[MWUI_SKIN_SIDEBAR]) > 0 && drawn(skin_px[MWUI_SKIN_BUTTON]) > 0 &&
                    drawn(skin_px[MWUI_SKIN_BUTTON_FOCUS]) > 0,
                "the panel, the slider row and the focused button wear their skins");
     /* each inked glyph draws one quad and no shadow; the blank of GO BACK draws none */
@@ -1806,7 +1883,7 @@ int main(void)
 
     /* Layers: the notice sits over the menu, takes the input and falls away to the menu beneath. */
     static const MwuiNode notice_rows[] = {{.kind = MWUI_BUTTON, .id = 21, .text_key = "back"}};
-    static const MwuiNode notice = {.kind = MWUI_PANEL, .id = 20, MWUI_CHILDREN(notice_rows)};
+    static const MwuiNode notice = {.kind = MWUI_PANEL, .id = 20, .skin = MWUI_SKIN_SIDEBAR, MWUI_CHILDREN(notice_rows)};
     const UI_Scene notice_scene = {.root = &notice, .theme = theme, .design_w = theme->design_w,
                                    .design_h = theme->design_h, .text = words};
     Test_Check(open_scene(UI_LAYER_MENU, &scene) && open_scene(UI_LAYER_NOTICE, &notice_scene) &&
@@ -1815,7 +1892,7 @@ int main(void)
     Test_Check(UI_SceneInput(MWUI_IN_ACCEPT, 0, 0, &action) && action.kind == MWUI_ACT_ACTIVATE && action.id == 21,
                "the topmost layer takes the input");
     reset(-1);
-    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK && drawn(skin_px[MWUI_SKIN_PANEL]) >= 2,
+    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK && drawn(skin_px[MWUI_SKIN_SIDEBAR]) >= 2,
                "both layers draw, the lower first");
     UI_SceneClear(UI_LAYER_NOTICE);
     Test_Check(UI_SceneTopLayer() == UI_LAYER_MENU && UI_SceneInput(MWUI_IN_ACCEPT, 0, 0, &action) && action.id == 4,
@@ -1938,10 +2015,11 @@ int main(void)
     check_square_pixels(theme, assets, &api);
     check_wallpapers(theme, assets, &api, &scene);
     check_glass(theme, assets, &api);
-    check_lifecycle(theme, assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
-    check_switch_sizes(theme, assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
+    check_static(theme, assets, &api);
+    check_lifecycle(theme, assets, &api, &scene, skin_px[MWUI_SKIN_SIDEBAR]);
+    check_switch_sizes(theme, assets, &api, &scene, skin_px[MWUI_SKIN_SIDEBAR]);
     check_still(assets, &api, &scene, skin_px);
-    check_presented_hold(assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
+    check_presented_hold(assets, &api, &scene, skin_px[MWUI_SKIN_SIDEBAR]);
     check_silhouette_and_fill(theme, assets, &api, image_px);
     check_pause_rows(theme, assets, &api, white_px, skin_px);
     check_consoles(theme, assets, &api);

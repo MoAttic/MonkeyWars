@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The declarative menu framework: tree layout, 9 rect slices, hit test and focus steps. See mwui_menu.h. */
 #include "mwui_menu.h"
+#include <float.h>
 #include <math.h>
 
 enum { MAX_DEPTH = 32, MAX_CHILDREN = 128 };
@@ -14,15 +15,19 @@ enum { MAX_DEPTH = 32, MAX_CHILDREN = 128 };
 /* The part of a cell a spare box may pass an edge by, which is the rounding of its place. */
 #define SPARE_SLACK 0.01f
 
+bool mwui_node_is_glass(const MwuiNode *node)
+{
+    return node && node->kind == MWUI_PANEL && node->skin == MWUI_SKIN_NONE && !node->plain && !node->caption &&
+           !node->bare;
+}
+
 MwuiSkin mwui_node_skin(const MwuiNode *node)
 {
-    if (!node || node->plain || node->caption || node->bare || node->glass)
+    if (!node || node->plain || node->caption || node->bare)
         return MWUI_SKIN_NONE;
     if (node->skin != MWUI_SKIN_NONE)
         return node->skin;
     switch (node->kind) {
-    case MWUI_PANEL:
-        return MWUI_SKIN_PANEL;
     case MWUI_BUTTON:
     case MWUI_CHOICE:
     case MWUI_TEXT_ENTRY:
@@ -69,10 +74,15 @@ typedef struct {
     float l, r, t, b;
 } Border;
 
-/* Only a container that wears a skin has a border: the skin's insets and the theme's padding, both scaled. */
+/* Only a pane of glass and a container that wears a skin have a border: the pad, and for a skin its insets, all scaled. */
 static Border border_of(const MwuiNode *n, const MwuiTheme *theme, float scale)
 {
     Border b = {0, 0, 0, 0};
+    if (mwui_node_is_glass(n)) {
+        b.l = b.r = (n->pad_x > 0.0f ? n->pad_x : theme->spacing.pad) * scale;
+        b.t = b.b = (n->pad_y > 0.0f ? n->pad_y : theme->spacing.pad) * scale;
+        return b;
+    }
     const MwuiSkin skin = mwui_node_skin(n);
     const MwuiSkinSpec *spec = is_container(n) ? mwui_theme_skin(theme, skin) : NULL;
     if (!spec)
@@ -80,7 +90,7 @@ static Border border_of(const MwuiNode *n, const MwuiTheme *theme, float scale)
     /* A node may keep its own pad across, then a skin its own: 0 on an axis takes the theme's. */
     const MwuiSkinPad own = theme->skin_pad[skin];
     const float pad_x = (n->pad_x > 0.0f ? n->pad_x : own.x > 0.0f ? own.x : theme->spacing.pad) * scale;
-    const float pad_y = (own.y > 0.0f ? own.y : theme->spacing.pad) * scale;
+    const float pad_y = (n->pad_y > 0.0f ? n->pad_y : own.y > 0.0f ? own.y : theme->spacing.pad) * scale;
     const float cell = mwui_skin_texel(spec) * scale; /* window pixels a source texel covers */
     b.l = (float)spec->inset_left * cell + pad_x;
     b.r = (float)spec->inset_right * cell + pad_x;
@@ -112,7 +122,8 @@ float mwui_panel_cross(const MwuiNode *panel, const MwuiTheme *theme, float scal
         return 0.0f;
     if (panel->stretch)
         return box;
-    const float w = panel->glass ? measured : panel_band(theme, scale, measured);
+    const bool narrow = panel->min_w > 0.0f && panel->min_w < theme->spacing.panel_min_w;
+    const float w = narrow ? fminf(measured, theme->spacing.panel_max_w * scale) : panel_band(theme, scale, measured);
     return w > box ? box : w;
 }
 
@@ -145,8 +156,8 @@ static Size measure(const MwuiNode *n, const MwuiTheme *theme, float scale, int 
         const int horizontal = n->kind == MWUI_HBOX;
         for (int i = 0; i < count; i++) {
             Size c = measure(&n->children[i], theme, scale, depth + 1);
-            if (n->kind == MWUI_VBOX && is_free_panel(n, &n->children[i]) && !n->children[i].glass)
-                c.w = panel_band(theme, scale, c.w);
+            if (n->kind == MWUI_VBOX && is_free_panel(n, &n->children[i]))
+                c.w = mwui_panel_cross(&n->children[i], theme, scale, c.w, FLT_MAX);
             main += horizontal ? c.w : c.h;
             const float x = horizontal ? c.h : c.w;
             if (x > cross)
@@ -388,6 +399,15 @@ int mwui_layout(const MwuiNode *root, const MwuiTheme *theme, MwuiRect view, flo
         return -1;
     Solve s = {theme, scale, out, 0};
     place(&s, root, view, 0, (PageHold){NULL, MWUI_HOLD_CENTRE});
+    /* Boxes stand in tree order, so a pane holds every box after it that is deeper than it is. */
+    int pane = -1;
+    for (int i = 0; i < s.written; i++) {
+        if (pane >= 0 && out[i].depth <= pane)
+            pane = -1;
+        if (pane < 0 && mwui_node_is_glass(out[i].node))
+            pane = out[i].depth;
+        out[i].glass = pane >= 0;
+    }
     return s.written;
 }
 

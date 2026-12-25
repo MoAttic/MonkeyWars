@@ -495,7 +495,7 @@ static void check_art(const MoTechImage *const banks[BANKS])
     static uint8_t *skin_px[MWUI_SKIN_COUNT];
     MoTechImage skins[MWUI_SKIN_COUNT];
     memset(skins, 0, sizeof skins);
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++) {
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
         const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)i);
         skin_px[i] = calloc((size_t)spec->width * (size_t)spec->height, 4);
         Test_Check(skin_px[i] != nullptr, "skin pixels");

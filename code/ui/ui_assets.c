@@ -311,7 +311,7 @@ int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
     UI_Assets *assets = calloc(1, sizeof *assets);
     if (!assets)
         return MOTECH_ERR_NOMEM;
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++) {
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
         const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)i);
         int status = Pack_ImageLoad(vfs, spec->pack_path, &assets->skin_pixels[i]);
         if (status == MOTECH_OK && (assets->skin_pixels[i].width != (uint32_t)spec->width ||
@@ -392,7 +392,7 @@ int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage 
     if (!assets)
         return MOTECH_ERR_NOMEM;
     int status = MOTECH_OK;
-    for (int i = MWUI_SKIN_PANEL; status == MOTECH_OK && i < MWUI_SKIN_COUNT; i++) {
+    for (int i = MWUI_SKIN_NONE + 1; status == MOTECH_OK && i < MWUI_SKIN_COUNT; i++) {
         status = borrowed_check(&skins[i]);
         assets->skin[i] = skins[i];
     }

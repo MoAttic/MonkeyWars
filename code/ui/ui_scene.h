@@ -127,7 +127,8 @@ int UI_SceneTopLayer(void);
  * @behavior Advances the lifecycle of every held scene by one menu tick, the hold and the install of a queued scene. A
  *           scene whose closing ends with nothing queued is cleared. Writes the OR of the MWUI_EVENT_* bits the tick and
  *           the sets, dismissals, queues and focus moves since the last tick raised: the open, close and move sounds,
- *           OPENED and CLOSED.
+ *           OPENED and CLOSED. A pane of glass standing open flickers as mwui_flicker.h says, one step a tick, with a
+ *           burst the tick it finishes opening, and each new pulse of a waiting pane raises the static sound.
  * @invariant events may be nullptr. Safe when no scene is up.
  */
 void UI_SceneTick(int *events);

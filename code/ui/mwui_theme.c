@@ -11,9 +11,6 @@ static const MwuiTheme k_shared = {
     .design_h = 240.0f,
     .skin =
         {
-            /* Soft scanline glass with cut corners and a ribbed grip rail down each side. */
-            [MWUI_SKIN_PANEL] = {"textures/ui/frame.png", 64, 64, 8, 8, 8, 8, 0.5f,
-                                  (int)((unsigned)MWUI_TILE_EDGES | (unsigned)MWUI_TILE_CENTRE_Y)},
             /* The console drawer: 14 texel side edges, a 15 texel lip, no top edge. */
             [MWUI_SKIN_CONSOLE] = {"textures/ui/console.png", 36, 40, 14, 14, 0, 15, MWUI_FRAME_TEXEL, 0},
             [MWUI_SKIN_CONSOLE_GRIP] = {"textures/ui/console_grip.png", 40, 3, 0, 0, 0, 0, MWUI_FRAME_TEXEL, 0},
@@ -66,6 +63,8 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_GLASS_SHADE] = 0x3B000000u,
             [MWUI_COLOR_GLASS_TEXT] = 0xFF9E7620u,
             [MWUI_COLOR_GLASS_TEXT_FOCUS] = 0xFFE4B424u,
+            /* A greyed row of the archive draws half as strong as an idle one. */
+            [MWUI_COLOR_GLASS_TEXT_DISABLED] = 0x689E7620u,
         },
     /* Spacing in design units of the page: panel padding, row slot, row gap, the notice line (14.25 with the gap, the 64
      * pixel pitch of a native frame at 1920 by 1080), the slider frame width, the scroll bar, the
@@ -115,7 +114,7 @@ static void defect(Report *r, const char *fmt, const char *a, const char *b)
 }
 
 static const char *const k_skin_names[MWUI_SKIN_COUNT] = {
-    "none",    "panel",        "button",      "button_focus", "focus_bar", "slider_track", "slider_fill",
+    "none",    "button",     "button_focus", "focus_bar", "slider_track", "slider_fill",
     "scroll_track", "console",     "console_grip", "frame_inset", "socket",     "sidebar",
     "backdrop", "pause_backing"};
 static const char *const k_color_names[MWUI_COLOR_COUNT] = {"text", "text_focus", "text_disabled", "text_shadow",
@@ -123,7 +122,8 @@ static const char *const k_color_names[MWUI_COLOR_COUNT] = {"text", "text_focus"
                                                             "row", "row_focus", "row_disabled",
                                                             "pause_tint", "pause_text", "pause_text_disabled",
                                                             "pause_focus", "gold", "glass", "glass_line",
-                                                            "glass_shade", "glass_text", "glass_text_focus"};
+                                                            "glass_shade", "glass_text", "glass_text_focus",
+                                                            "glass_text_disabled"};
 
 int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
 {
@@ -138,7 +138,7 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
         defect(&r, "theme: no name%s%s\n", "", "");
     if (!(theme->design_w > 0.0f) || !(theme->design_h > 0.0f))
         defect(&r, "theme: no design size%s%s\n", "", "");
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++) {
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
         const MwuiSkinSpec *s = &theme->skin[i];
         const char *name = k_skin_names[i];
         if (!s->pack_path || !s->pack_path[0]) {
@@ -153,7 +153,7 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
             defect(&r, "skin %s: negative texel%s\n", name, "");
         if (s->inset_left + s->inset_right >= s->width || s->inset_top + s->inset_bottom >= s->height)
             defect(&r, "skin %s: insets leave no centre%s\n", name, "");
-        for (int j = MWUI_SKIN_PANEL; j < i; j++)
+        for (int j = MWUI_SKIN_NONE + 1; j < i; j++)
             if (theme->skin[j].pack_path && strcmp(theme->skin[j].pack_path, s->pack_path) == 0)
                 defect(&r, "skin %s: shares a pack path with %s\n", name, k_skin_names[j]);
     }
@@ -163,7 +163,7 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
     /* The tint lies over a live match: opaque hides the match and clear is no tint, so both are refused. */
     if ((theme->color[MWUI_COLOR_PAUSE_TINT] >> 24u) == 0xFFu)
         defect(&r, "color pause_tint: fully opaque%s%s\n", "", "");
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++)
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++)
         if (!(theme->skin_pad[i].x >= 0.0f) || !(theme->skin_pad[i].y >= 0.0f))
             defect(&r, "skin %s: negative pad%s\n", k_skin_names[i], "");
     if (theme->color[MWUI_COLOR_TEXT] == theme->color[MWUI_COLOR_TEXT_FOCUS])

@@ -150,7 +150,7 @@ int main(int argc, char **argv)
     }
     crc_init();
     const MwuiTheme *theme = mwui_theme_shared();
-    for (int skin = MWUI_SKIN_PANEL; skin < MWUI_SKIN_COUNT; skin++) {
+    for (int skin = MWUI_SKIN_NONE + 1; skin < MWUI_SKIN_COUNT; skin++) {
         const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)skin);
         const size_t bytes = (size_t)spec->width * (size_t)spec->height * 4u;
         uint8_t *rgba = malloc(bytes);

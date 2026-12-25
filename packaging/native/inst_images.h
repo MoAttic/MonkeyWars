@@ -151,7 +151,7 @@ uint8_t *inst_images_archive_texture(const uint8_t *rom, size_t size, size_t ind
 int inst_images_glyph_trim(const uint8_t *rgba, int width, int height, int *first);
 
 /**
- * Renders every skin of the shared theme, from MWUI_SKIN_PANEL through MWUI_SKIN_COUNT minus one, at its pack path
+ * Renders every skin of the shared theme, each after MWUI_SKIN_NONE and before MWUI_SKIN_COUNT, at its pack path
  * below the staging folder and the width and height of its spec.
  *
  * @param stage The staging folder, which already exists.

@@ -33,7 +33,7 @@ static void fixture_fill(Fixture *fixture)
 {
     static uint8_t font_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
     *fixture = (Fixture){.atlas = {UI_FONT_COLUMNS * CELL_W, UI_FONT_ROWS * CELL_H, font_px}};
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++)
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++)
         fixture->skins[i] = (MoTechImage){1, 1, g_one};
     for (int b = 0; b < UI_TEST_FONT_BANKS; b++)
         fixture->banks[b] = &fixture->atlas;
@@ -63,11 +63,11 @@ static void check_refused_sizes(Fixture *fixture)
         Test_Check(UI_AssetsBorrow(fixture->skins, fixture->banks, &fixture->metrics, bad_rock, &assets) ==
                            refused[i].status && !assets,
                    "a rock of no usable size is refused");
-        fixture->skins[MWUI_SKIN_PANEL] = bad;
+        fixture->skins[MWUI_SKIN_BUTTON] = bad;
         Test_Check(UI_AssetsBorrow(fixture->skins, fixture->banks, &fixture->metrics, good_art, &assets) ==
                            refused[i].status && !assets,
                    "a skin of no usable size is refused");
-        fixture->skins[MWUI_SKIN_PANEL] = (MoTechImage){1, 1, g_one};
+        fixture->skins[MWUI_SKIN_BUTTON] = (MoTechImage){1, 1, g_one};
     }
 }
 

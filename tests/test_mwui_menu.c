@@ -44,9 +44,9 @@ static void theme_is_clean(void)
     Test_Check(mwui_theme_audit(t, report, (int)sizeof report) == 0, "the shared theme passes the Artist audit");
     Test_Check(report[0] == '\0', "a clean audit writes no report");
     Test_Check(mwui_theme_skin(t, MWUI_SKIN_NONE) == NULL && mwui_theme_skin(t, MWUI_SKIN_COUNT) == NULL &&
-                   mwui_theme_skin(NULL, MWUI_SKIN_PANEL) == NULL,
+                   mwui_theme_skin(NULL, MWUI_SKIN_SIDEBAR) == NULL,
                "a skin lookup refuses none, out of range and a missing theme");
-    Test_Check(mwui_theme_skin(t, MWUI_SKIN_PANEL) == &t->skin[MWUI_SKIN_PANEL], "a skin lookup finds its entry");
+    Test_Check(mwui_theme_skin(t, MWUI_SKIN_SIDEBAR) == &t->skin[MWUI_SKIN_SIDEBAR], "a skin lookup finds its entry");
 }
 
 static void audit_finds_defects(void)
@@ -57,8 +57,8 @@ static void audit_finds_defects(void)
     Test_Check(mwui_theme_audit(&t, report, (int)sizeof report) == 1 && strstr(report, "button: no pack path"),
                "a skin with no pack path is a defect");
     t = *mwui_theme_shared();
-    t.skin[MWUI_SKIN_PANEL].inset_left = 50;
-    t.skin[MWUI_SKIN_PANEL].inset_right = 30;
+    t.skin[MWUI_SKIN_SIDEBAR].inset_left = 50;
+    t.skin[MWUI_SKIN_SIDEBAR].inset_right = 30;
     Test_Check(mwui_theme_audit(&t, report, (int)sizeof report) == 1 && strstr(report, "no centre"),
                "insets that leave no centre are a defect");
     t = *mwui_theme_shared();
@@ -68,7 +68,7 @@ static void audit_finds_defects(void)
     t.skin[MWUI_SKIN_SOCKET].width = 0;
     Test_Check(mwui_theme_audit(&t, NULL, 0) >= 1, "a skin with no size is a defect");
     t = *mwui_theme_shared();
-    t.skin[MWUI_SKIN_SOCKET].pack_path = t.skin[MWUI_SKIN_PANEL].pack_path;
+    t.skin[MWUI_SKIN_SOCKET].pack_path = t.skin[MWUI_SKIN_SIDEBAR].pack_path;
     Test_Check(mwui_theme_audit(&t, report, (int)sizeof report) == 1 && strstr(report, "shares a pack path"),
                "two skins on one pack path are a defect");
     t = *mwui_theme_shared();
@@ -83,7 +83,7 @@ static void audit_finds_defects(void)
     Test_Check(mwui_theme_audit(NULL, report, (int)sizeof report) == 1, "a missing theme is one defect");
     t = *mwui_theme_shared();
     t.name = "";
-    t.skin[MWUI_SKIN_PANEL].pack_path = "";
+    t.skin[MWUI_SKIN_SIDEBAR].pack_path = "";
     t.skin[MWUI_SKIN_BUTTON].pack_path = "";
     char small[16];
     Test_Check(mwui_theme_audit(&t, small, (int)sizeof small) == 3 && strlen(small) < sizeof small,
@@ -98,15 +98,12 @@ static void layout_stacks_rows(void)
     const int n = mwui_layout(&k_screen, t, view, 1.0f, boxes, 16);
     Test_Check(n == 7, "a panel and its six children are seven boxes");
     Test_Check(boxes[0].node == &k_screen && boxes[0].depth == 0 && boxes[1].depth == 1, "boxes come in tree order with depth");
-    const MwuiSkinSpec *p = mwui_theme_skin(t, MWUI_SKIN_PANEL);
-    const float texel = mwui_skin_texel(p);
-    const float border = (float)p->inset_left * texel + t->spacing.pad;
-    Test_Check(near(boxes[1].rect.x0, border) && near(boxes[1].rect.x1, 400 - border),
-               "children stretch across the panel inside its border and padding");
-    Test_Check(near(boxes[1].rect.y0, (float)p->inset_top * texel + t->spacing.pad), "the first child starts under the border");
+    Test_Check(near(boxes[1].rect.x0, t->spacing.pad) && near(boxes[1].rect.x1, 400 - t->spacing.pad),
+               "children stretch across the pane inside its padding");
+    Test_Check(near(boxes[1].rect.y0, t->spacing.pad), "the first child starts under the padding");
     Test_Check(near(boxes[2].rect.y0, boxes[1].rect.y1 + t->spacing.gap), "siblings keep the theme gap");
-    Test_Check(near(boxes[6].rect.y1, 300 - (float)p->inset_bottom * texel - t->spacing.pad),
-               "the spacer pushes the last row to the panel's bottom");
+    Test_Check(near(boxes[6].rect.y1, 300 - t->spacing.pad), "the spacer pushes the last row to the panel's bottom");
+    Test_Check(boxes[0].glass && boxes[1].glass && boxes[6].glass, "a pane and every box in it are glass");
     Test_Check(boxes[1].focusable == 0 && boxes[2].focusable == 1 && boxes[4].focusable == 0 && boxes[5].focusable == 1,
                "buttons and sliders are focusable and labels and spacers are not");
     Test_Check(near(boxes[2].rect.y1 - boxes[2].rect.y0, t->spacing.row_h), "a button takes the theme row height");
@@ -181,24 +178,27 @@ static void skins_cut_into_nine(void)
     MwuiBox boxes[16];
     MoTechRect cells[9];
     const MwuiTheme *t = mwui_theme_shared();
-    mwui_layout(&k_screen, t, (MwuiRect){0, 0, 400, 300}, 1.0f, boxes, 16);
+    static const MwuiNode framed = {.kind = MWUI_PANEL, .skin = MWUI_SKIN_SIDEBAR, MWUI_CHILDREN(k_rows)};
+    mwui_layout(&framed, t, (MwuiRect){0, 0, 400, 300}, 1.0f, boxes, 16);
     const MoTechRect panel = {boxes[0].rect.x0, boxes[0].rect.y0, boxes[0].rect.x1 - boxes[0].rect.x0,
                               boxes[0].rect.y1 - boxes[0].rect.y0};
-    Test_Check(mwui_node_skin(boxes[0].node) == MWUI_SKIN_PANEL, "a panel wears the panel skin");
-    motech_ui_nine_slice(panel, border_of(t, MWUI_SKIN_PANEL, 1.0f), cells);
-    const float texel = mwui_skin_texel(&t->skin[MWUI_SKIN_PANEL]);
-    Test_Check(near(cells[0].w, (float)t->skin[MWUI_SKIN_PANEL].inset_left * texel), "the corner keeps its source size");
-    Test_Check(near(cells[4].x + cells[4].w, 400.0f - (float)t->skin[MWUI_SKIN_PANEL].inset_right * texel),
+    Test_Check(mwui_node_skin(&k_screen) == MWUI_SKIN_NONE && mwui_node_is_glass(&k_screen), "a panel with no skin is glass");
+    Test_Check(mwui_node_skin(boxes[0].node) == MWUI_SKIN_SIDEBAR && !mwui_node_is_glass(boxes[0].node) && !boxes[2].glass,
+               "a panel with a skin of its own wears it and is no glass");
+    motech_ui_nine_slice(panel, border_of(t, MWUI_SKIN_SIDEBAR, 1.0f), cells);
+    const float texel = mwui_skin_texel(&t->skin[MWUI_SKIN_SIDEBAR]);
+    Test_Check(near(cells[0].w, (float)t->skin[MWUI_SKIN_SIDEBAR].inset_left * texel), "the corner keeps its source size");
+    Test_Check(near(cells[4].x + cells[4].w, 400.0f - (float)t->skin[MWUI_SKIN_SIDEBAR].inset_right * texel),
                "the centre takes the rest");
-    /* The metallic frame's corner scales at half a design unit per texel: 24 px at 720 lines and 36 px at 1080. */
+    /* A frame's corner scales with the window height. */
     for (int rows = 720; rows <= 1080; rows += 360) {
         MwuiBox big[16];
         const float s = (float)rows / 240.0f;
-        mwui_layout(&k_screen, t, (MwuiRect){0, 0, (float)rows * 4.0f / 3.0f, (float)rows}, s, big, 16);
+        mwui_layout(&framed, t, (MwuiRect){0, 0, (float)rows * 4.0f / 3.0f, (float)rows}, s, big, 16);
         const MoTechRect outer = {big[0].rect.x0, big[0].rect.y0, big[0].rect.x1 - big[0].rect.x0,
                                   big[0].rect.y1 - big[0].rect.y0};
-        motech_ui_nine_slice(outer, border_of(t, MWUI_SKIN_PANEL, s), cells);
-        Test_Check(near(cells[0].w, (float)rows * (float)t->skin[MWUI_SKIN_PANEL].inset_left * texel / 240.0f),
+        motech_ui_nine_slice(outer, border_of(t, MWUI_SKIN_SIDEBAR, s), cells);
+        Test_Check(near(cells[0].w, (float)rows * (float)t->skin[MWUI_SKIN_SIDEBAR].inset_left * texel / 240.0f),
                    "the frame corner scales proportionally with the window height");
     }
     Test_Check(mwui_node_skin(boxes[2].node) == MWUI_SKIN_BUTTON, "a button wears the button skin");
@@ -470,7 +470,6 @@ static void caption_lines_and_pad(void)
 {
     MwuiBox boxes[3];
     const MwuiTheme *t = mwui_theme_shared();
-    const MwuiSkinSpec *p = mwui_theme_skin(t, MWUI_SKIN_PANEL);
     static const MwuiNode rows[] = {{.kind = MWUI_LABEL, .text_key = "a", .caption = 1},
                                     {.kind = MWUI_BUTTON, .id = 7, .text_key = "b", .caption = 1}};
     static const MwuiNode page = {.kind = MWUI_PANEL, .pad_x = 3.0f, MWUI_CHILDREN(rows)};
@@ -480,9 +479,12 @@ static void caption_lines_and_pad(void)
                "captions stack at the notice line pitch");
     Test_Check(mwui_node_skin(&rows[1]) == MWUI_SKIN_NONE && boxes[2].focusable && !boxes[1].focusable,
                "a caption button wears no skin and keeps its focus");
-    Test_Check(near(boxes[1].rect.x0, (float)p->inset_left * mwui_skin_texel(p) + 3.0f) &&
-                   near(boxes[1].rect.y0, (float)p->inset_top * mwui_skin_texel(p) + t->spacing.pad),
+    Test_Check(near(boxes[1].rect.x0, 3.0f) && near(boxes[1].rect.y0, t->spacing.pad),
                "a panel's own pad holds across and leaves the theme's pad down");
+    static const MwuiNode deep = {.kind = MWUI_PANEL, .pad_y = 5.0f, MWUI_CHILDREN(rows)};
+    Test_Check(mwui_layout(&deep, t, (MwuiRect){0, 0, 300, 200}, 1.0f, boxes, 3) == 3 && near(boxes[1].rect.y0, 5.0f) &&
+                   near(boxes[1].rect.x0, t->spacing.pad),
+               "a panel's own pad holds down and leaves the theme's pad across");
 }
 
 /** A page stretches the menu grid over the whole of its box, at any shape, and a page inside it shares that grid. */
@@ -549,22 +551,25 @@ static void square_page(void)
     Test_Check(near(free_width.x1, 4000), "a page with no step takes every width");
 }
 
-/** A panel of glass is as wide as its rows ask, past no band of the theme, and neither it nor its rows wear a skin. */
+/** A pane of glass that names a width under the theme's least keeps it, and its rows are glass with it. */
 static void glass_panel(void)
 {
-    static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = 1, .glass = 1}, {.kind = MWUI_BUTTON, .id = 2, .glass = 1}};
-    static const MwuiNode stack[] = {{.kind = MWUI_PANEL, .glass = 1, .min_w = 100, MWUI_CHILDREN(rows)}};
+    static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = 1}, {.kind = MWUI_BUTTON, .id = 2}};
+    static const MwuiNode stack[] = {{.kind = MWUI_PANEL, .min_w = 100, MWUI_CHILDREN(rows)}};
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(stack)};
     const MwuiTheme *t = mwui_theme_shared();
     MwuiBox b[4];
     float w = 0, h = 0;
-    Test_Check(mwui_node_skin(&stack[0]) == MWUI_SKIN_NONE && mwui_node_skin(&rows[0]) == MWUI_SKIN_NONE, "glass wears no skin");
-    Test_Check(mwui_measure(&root, t, 2.0f, &w, &h) && near(w, 200) && near(h, 2.0f * (2.0f * t->spacing.row_h + t->spacing.gap)),
-               "glass has no border and no least width of a panel");
+    Test_Check(mwui_node_is_glass(&stack[0]) && !mwui_node_is_glass(&rows[0]), "the panel is the pane");
+    Test_Check(mwui_measure(&root, t, 2.0f, &w, &h) && near(w, 200) &&
+                   near(h, 2.0f * (2.0f * t->spacing.row_h + t->spacing.gap + 2.0f * t->spacing.pad)),
+               "glass pads its rows and has no least width of a panel");
     Test_Check(mwui_layout(&root, t, (MwuiRect){0, 0, 800, 600}, 2.0f, b, 4) == 4 && near(b[1].rect.x0, 300) && near(b[1].rect.x1, 500) &&
-                   b[2].focusable && near(b[2].rect.x0, 300),
+                   b[2].focusable && near(b[2].rect.x0, 300.0f + 2.0f * t->spacing.pad) && b[2].glass && !b[0].glass,
                "glass stands in the middle and its rows keep their focus");
-    Test_Check(near(mwui_panel_cross(&stack[0], t, 2.0f, 900.0f, 800.0f), 800.0f), "glass never passes the room it has");
+    Test_Check(near(mwui_panel_cross(&stack[0], t, 2.0f, 900.0f, 500.0f), 500.0f), "glass never passes the room it has");
+    Test_Check(near(mwui_panel_cross(&stack[0], t, 2.0f, 900.0f, 800.0f), 2.0f * t->spacing.panel_max_w),
+               "glass never passes the widest a panel grows");
 }
 
 /** The lights of the 3D character preview: two ambient greys, two brighter light colours and the direction that shades the

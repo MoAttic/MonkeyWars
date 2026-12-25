@@ -81,8 +81,8 @@ int UI_ScreenRefresh(int owner);
 
 /**
  * Steps every layer one menu tick and plays the cues of the tick, once each: 3700 for a screen that left the stack, 3702
- * for a closing, 3703 for an opening and 3713 for a cursor move. A screen whose type declares a change silent raises
- * nothing for it. The game calls it once a menu tick.
+ * for a closing, 3703 for an opening, 3713 for a cursor move and 3701 for a pulse of static on a pane. A screen whose
+ * type declares a change silent raises nothing for it. The game calls it once a menu tick.
  * @param play Seam that plays one cue by id and answers a MoTechStatus.
  * @return MOTECH_OK or the first refusal of the seam.
  */

@@ -18,8 +18,7 @@ set(UI_SRC "${PROJECT_SOURCE_DIR}/code/ui")
 ui_unit(filter test_ui_filter.c "${UI_SRC}/ui_filter.c")
 ui_unit(menu_rock test_menu_rock.c "${UI_SRC}/menu_rock.c")
 ui_unit(preview_fit test_preview_fit.c)
-ui_unit(panel_skin test_panel_skin.c "${UI_SRC}/mwui_theme.c" "${PROJECT_SOURCE_DIR}/code/assets/ui/gen/skin_pixels.c")
-target_include_directories(ui_test_panel_skin PRIVATE "${PROJECT_SOURCE_DIR}/code/assets/ui/gen")
+ui_unit(flicker test_ui_flicker.c "${UI_SRC}/mwui_flicker.c")
 
 # The units that run on the slice libraries: the UI itself and the asset readers it calls.
 if(TARGET rw_ui)

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The pixels of the theme's skins. The cartridge draws its menu boxes as fills and not as one texture, so there is no ROM
  * image to cut a 9 rect from: each skin is made here, at the size and with the insets the theme names, and the engine
- * registers the result as it does any texture. The menu panel is soft scanline glass with cut corners and a grip rail
- * down each side. The inset frame and the socket are gunmetal frames with an amber hairline, the console drawer and its
+ * registers the result as it does any texture. A menu pane has no skin: the scene draws
+ * its glass as fills. The inset frame and the socket are gunmetal frames with an amber hairline, the console drawer and its
  * grip keep the drawer's own template and the other skins are plain bodies. A pack that ships a PNG at the skin's pack
  * path is not read yet. */
 #ifndef SKIN_PIXELS_H

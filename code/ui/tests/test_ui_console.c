@@ -87,7 +87,7 @@ int main(void)
     static uint8_t *px[MWUI_SKIN_COUNT];
     MoTechImage skins[MWUI_SKIN_COUNT];
     memset(skins, 0, sizeof skins);
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++) {
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++) {
         const MwuiSkinSpec *spec = mwui_theme_skin(theme, (MwuiSkin)i);
         px[i] = calloc((size_t)spec->width * (size_t)spec->height, 4);
         skins[i] = (MoTechImage){(uint32_t)spec->width, (uint32_t)spec->height, px[i]};

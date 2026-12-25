@@ -29,6 +29,9 @@ typedef enum { MWUI_MOTION_EXPAND = 0, MWUI_MOTION_DOORS, MWUI_MOTION_INSTANT, M
 /* Sound ids the cartridge plays at the start of an opening and of a closing. */
 enum { MWUI_SOUND_OPEN = 3703, MWUI_SOUND_CLOSE = 3702 };
 
+/* The crackle of a pulse of static on a standing pane. */
+enum { MWUI_SOUND_STATIC = 3701 };
+
 /* Menu ticks of a whole motion, each one built cartridge frame. */
 enum { MWUI_OPEN_TICKS = 7, MWUI_CLOSE_TICKS = 7, MWUI_DOOR_OPEN_TICKS = 3, MWUI_DOOR_CLOSE_TICKS = 4 };
 
@@ -48,7 +51,8 @@ enum {
     MWUI_EVENT_CLOSE_SOUND = 2,
     MWUI_EVENT_OPENED = 4,
     MWUI_EVENT_CLOSED = 8,
-    MWUI_EVENT_MOVE_SOUND = 16
+    MWUI_EVENT_MOVE_SOUND = 16,
+    MWUI_EVENT_STATIC_SOUND = 32
 };
 
 typedef struct {

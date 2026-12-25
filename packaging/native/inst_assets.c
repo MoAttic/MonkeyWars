@@ -572,7 +572,12 @@ static int extract_slices(const InstRom *rom, const char *stage, const InstPackS
             inst_world_desc_free(world);
             return -1;
         }
-        strcpy(files[i].path, slice->name);
+        const int named = snprintf(files[i].path, sizeof files[i].path, "%s", slice->name);
+        if (named < 0 || (size_t)named >= sizeof files[i].path) {
+            errno = ENAMETOOLONG;
+            inst_world_desc_free(world);
+            return -1;
+        }
         files[i].size = slice->size;
         if (world) {
             /* the stored form has the converted ranges void: its digest is the one the pack checks */
@@ -814,7 +819,7 @@ static int member_file(const char *path, size_t size, InstPackMember *member) {
     if (stat(path, &st) || !S_ISREG(st.st_mode) || (uint64_t)st.st_size != size || strlen(path) >= sizeof member->path)
         return -1;
     member->size = size;
-    strcpy(member->path, path);
+    memcpy(member->path, path, strlen(path) + 1);
     /* Kept open when the system allows it; a member that cannot hold a descriptor opens its file for each read. */
     member->fd = open(path, OPEN_READ_FLAGS);
     member->has_fd = member->fd >= 0;
@@ -1948,7 +1953,7 @@ static void clean_games_dir(const char *games_dir) {
         if (e->d_name[0] != '.' || !strstr(e->d_name, ".pk3.tmp."))
             continue;
         if (strlen(e->d_name) < sizeof names[0])
-            strcpy(names[count++], e->d_name);
+            memcpy(names[count++], e->d_name, strlen(e->d_name) + 1);
     }
     closedir(dir);
     for (size_t i = 0; i < count; i++) {
@@ -2033,7 +2038,6 @@ static bool pk3_media_complete(const Pack_Pk3 *pk3) {
         "audio/music/0052.mid",
         "data/music/0052.json",
         "textures/ui/0000.png",
-        "textures/ui/frame.png",
         "fonts/menu_font.png",
         "fonts/prompt_font.png",
         "fonts/hud_font.png",

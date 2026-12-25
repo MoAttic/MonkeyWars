@@ -267,7 +267,7 @@ int main(void)
     const MoTechImage atlas = {UI_FONT_COLUMNS * CELL_W, UI_FONT_ROWS * CELL_H, font_px};
     static uint8_t one[4];
     MoTechImage skins[MWUI_SKIN_COUNT] = {0};
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++)
+    for (int i = MWUI_SKIN_NONE + 1; i < MWUI_SKIN_COUNT; i++)
         skins[i] = (MoTechImage){1, 1, one};
     const MoTechImage art[UI_ART_COUNT] = {{1, 1, one}, {1, 1, one}};
     UI_FontMetrics metrics;

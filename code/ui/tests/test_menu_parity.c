@@ -97,16 +97,17 @@ static void check_phase_is_continuous(void)
 static void check_hostile_phase(void)
 {
     MwuiTransition shut, open;
-    mwui_transition_init(&shut);
+    Test_Check(mwui_transition_init(&shut, MWUI_MOTION_EXPAND) == MOTECH_OK &&
+                   mwui_transition_init(&open, MWUI_MOTION_EXPAND) == MOTECH_OK,
+               "two panels start");
     mwui_transition_show(&open);
     static const double phases[] = {(double)NAN, -(double)INFINITY, -1.0, 2.0, (double)INFINITY};
     for (size_t i = 0; i < sizeof phases / sizeof phases[0]; i++) {
-        const MwuiTransition *end = phases[i] > 1.0 ? &open : &shut;
-        const MwuiTransition shown = mwui_transition_at(&shut, &open, phases[i]);
-        Test_Check(fabsf(shown.x - end->x) < 1e-6f && fabsf(shown.y - end->y) < 1e-6f, "the phase is clamped");
+        const MwuiPose end = mwui_transition_pose(phases[i] > 1.0 ? &open : &shut);
+        const MwuiPose shown = mwui_transition_at(&shut, &open, phases[i]);
+        Test_Check(fabsf(shown.x - end.x) < 1e-6f && fabsf(shown.y - end.y) < 1e-6f, "the phase is clamped");
     }
-    Test_Check(mwui_transition_at(nullptr, &open, 0.5).state == MWUI_CLOSED &&
-                   mwui_transition_at(&shut, nullptr, 0.5).state == MWUI_CLOSED,
+    Test_Check(!mwui_transition_at(nullptr, &open, 0.5).visible && !mwui_transition_at(&shut, nullptr, 0.5).visible,
                "a missing frame reads closed");
     Test_Check(Game_FramePhase(0, (double)NAN) == 0.0 && Game_FramePhase(0, -1.0) == 0.0 &&
                    Game_FramePhase(UINT32_MAX, (double)INFINITY) == 1.0,

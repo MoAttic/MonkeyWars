@@ -56,7 +56,7 @@ static void look_refuses_bad_values(void) {
         IN_LookDeferMouse(0, value);
         IN_LookStage(0, value);
         IN_ModernInputSample(0, (IN_Stick){(float)bad[i], 0}, (IN_Stick){0, (float)bad[i]}, value);
-        const NativeMouseLook late = IN_LookLateOffset(0, bad[i]);
+        const NativeMouseLook late = IN_LookLateOffset(0);
         TEST_CHECK(late.x == 0.0 && late.y == 0.0);
         const IN_ModernInput input = IN_ModernInputRead(0);
         TEST_CHECK(input.mouse.x == 0.0 && input.mouse.y == 0.0 && input.turn.x == 0.0);
@@ -76,9 +76,9 @@ static void look_refuses_bad_values(void) {
         TEST_CHECK(!IN_LookScheme(player, 0) && !IN_LookScheme(0, player) &&
                    IN_LookCurrentScheme(player) == 0);
         TEST_CHECK(IN_ModernInputRead(player).has_sample == 0 && IN_LookTakeStep(player).x == 0.0);
-        TEST_CHECK(IN_LookLateOffset(player, 0.5).x == 0.0);
+        TEST_CHECK(IN_LookLateOffset(player).x == 0.0);
     }
-    TEST_CHECK(IN_LookLatePrimary(nullptr, 0.5) == 0);
+    TEST_CHECK(IN_LookLatePrimary(nullptr) == 0);
 }
 
 /* Whatever the picture rate between two ticks, the counts of a tick arrive once and the late offset
@@ -89,7 +89,7 @@ static void look_keeps_counts_at_odd_rates(void) {
         IN_LookClear(0);
         for (int picture = 1; picture <= rates[r]; ++picture) {
             IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){1, -1});
-            const NativeMouseLook late = IN_LookLateOffset(0, (double)picture / rates[r]);
+            const NativeMouseLook late = IN_LookLateOffset(0);
             TEST_CHECK(isfinite(late.x) && isfinite(late.y) && late.x > 0.0);
         }
         const IN_ModernInput input = IN_ModernInputRead(0);

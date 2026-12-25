@@ -208,9 +208,10 @@ static void check_flicker(void)
             frame_open();
             Geometry_DrawModelResource((void **)&blade, &placement, 0, nullptr, nullptr, GEOMETRY_VARIATION_FLICKER);
             Geometry_DrawModelResource((void **)&blade, &placement, 0, nullptr, nullptr, GEOMETRY_VARIATION_FLICKER);
-            const R_Pass *second = frame_close(2, "two draws are two passes");
-            const int image = shown(second);
-            Test_Check(image == shown(second - 1), "every draw of one game frame flickers alike");
+            const R_Pass *both = frame_close(1, "two draws of one view are one pass");
+            const int image = shown(both);
+            Test_Check(both->mesh.batch_count == 1 && both->mesh.index_count == 6,
+                       "every draw of one game frame flickers alike, so the two are one batch");
             Test_Check(image >= 0 && image < FRAMES, "a flicker shows an image of the material");
             if (tick != 0) {
                 Test_Check(image == (int)(step % FRAMES), "a later game frame of a step shows the counted image");
@@ -343,15 +344,16 @@ static void check_ribbon(void)
     ribbons_open();
     ribbon_draw(0, 0.0f, true);
     ribbon_draw(1, 1.0f, true);
-    const R_Pass *second = frame_close(2, "two ribbons are two passes");
-    Test_Check(shown(second) == 21 && combiner_shows(&second->draw_states[0], white, shade, (const float[4]){51, 102, 153, 127.5f}),
+    const R_Pass *both = frame_close(1, "two ribbons of one view are one pass");
+    Test_Check(both->mesh.batch_count == 2 && both->mesh.textures[both->mesh.materials[1].texture_index].rgba8[0] == 21 &&
+                   combiner_shows(&both->draw_states[1], white, shade, (const float[4]){51, 102, 153, 127.5f}),
                "a coloured texture after a two colour one takes its vertex colours and no colour of the first");
     ribbons_open();
     ribbon_draw(0, 0.0f, true);
     ribbon_draw(0, 0.0f, false);
-    second = frame_close(2, "a textured and a plain ribbon are two passes");
-    Test_Check(second->mesh.materials[0].texture_index == R_TEXTURE_NONE &&
-                   combiner_shows(&second->draw_states[0], white, shade, (const float[4]){51, 102, 153, 127.5f}),
+    both = frame_close(1, "a textured and a plain ribbon are one pass");
+    Test_Check(both->mesh.batch_count == 2 && both->mesh.materials[1].texture_index == R_TEXTURE_NONE &&
+                   combiner_shows(&both->draw_states[1], white, shade, (const float[4]){51, 102, 153, 127.5f}),
                "a ribbon with no texture after a textured one shows its vertex colours alone");
 }
 

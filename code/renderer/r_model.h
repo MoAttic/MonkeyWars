@@ -174,6 +174,12 @@ int R_ViewGet(int player, float projection[16], float modelview[16]);
 int R_ModelBindImages(const R_ModelImageSource *source);
 
 /**
+ * A registration loads each image path once. This forgets the paths, so the next registration loads them again: for a
+ * source whose files changed under the same binding, as a remounted pack.
+ */
+void R_ModelImagesForget(void);
+
+/**
  * Sets the interpolation fraction every model draw uses until the next call. 1 draws the newest tick exactly.
  * @param alpha Fraction from 0 to 1 between the previous and the newest simulation tick.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a value that is not finite or lies outside 0 to 1.

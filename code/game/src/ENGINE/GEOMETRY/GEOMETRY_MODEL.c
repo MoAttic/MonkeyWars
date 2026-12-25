@@ -1,5 +1,6 @@
 /**
- * @module Model registry: Pack_ModelLoad on Sys_Jobs, R_ModelRegister on first draw, R_ModelDraw per part.
+ * @module Model registry: Pack_ModelLoad on Sys_Jobs and R_ModelRegister at load, so a draw reads nothing from the pack,
+ * then R_ModelDraw per part.
  */
 #include <pthread.h>
 #include <stdint.h>
@@ -27,6 +28,7 @@ extern Shared_ParticleLighting g_playerModelLighting[];
 #include "qcommon/com_rng.h"
 #include "qcommon/com_threads.h"
 #include "renderer/r_model.h"
+#include "sys/sys_crash.h"
 #include "sys/sys_jobs.h"
 
 /** Unpacks one packed matrix record into 16 floats. Defined by the matrix code of the game. */
@@ -157,7 +159,9 @@ static void load_run(void *context) {
 }
 
 /**
- * Loads the model of a registered key through Pack_ModelLoadVariant as one Sys_Jobs job and waits for it.
+ * Loads the model of a registered key through Pack_ModelLoadVariant as one Sys_Jobs job, waits for it and registers it
+ * with the renderer, which reads its images. A level loads many models in one tick, so each one is reported to the hang
+ * watchdog as progress.
  * @param key Cartridge source key.
  */
 void Geometry_ModelLoad(uint32_t key) {
@@ -184,13 +188,19 @@ void Geometry_ModelLoad(uint32_t key) {
     Sys_JobsWait(jobs, &fence);
     if (job.status != MOTECH_OK)
         G_Fatal("Geometry_ModelLoad: models/%04u (variant %u) failed with status %d", object, variant, job.status);
+    const R_ModelHandle handle = R_ModelRegister(&job.model);
+    if (handle == R_MODEL_INVALID)
+        G_Fatal("Geometry_ModelLoad: the renderer refused models/%04u (variant %u)", object, variant);
+    Sys_CrashProgress();
 
     pthread_mutex_lock(&s_lock);
     if (entry->loaded) {
         pthread_mutex_unlock(&s_lock);
+        R_ModelRelease(handle);
         Pack_ModelFree(&job.model);
         return;
     }
+    entry->handle = handle;
     entry->flicker = calloc(job.model.material_count, sizeof *entry->flicker);
     if (entry->flicker == NULL)
         G_Fatal("Geometry_ModelLoad: out of memory for %u materials", job.model.material_count);
@@ -220,6 +230,7 @@ void Geometry_ModelsRelease(void) {
     s_count = 0;
     s_capacity = 0;
     pthread_mutex_unlock(&s_lock);
+    R_ModelImagesForget(); /* the pack may be remounted with other images behind the same paths */
 }
 
 /**
@@ -384,11 +395,6 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
         look = *draw->look;
     else if (!part_look(pack, &pack->parts[part], &look))
         return MOTECH_OK;
-    if (entry->handle == R_MODEL_INVALID) {
-        entry->handle = R_ModelRegister(pack);
-        if (entry->handle == R_MODEL_INVALID)
-            G_Fatal("Geometry: R_ModelRegister refused model key %u", key);
-    }
 
     R_ModelState state = {0};
     if (g_selectPreviewState.preview) {

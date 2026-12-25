@@ -52,6 +52,12 @@ typedef struct Variations {
     uint32_t frame_ticks;
 } Variations;
 
+/** An image path the source has loaded, and the texture it registered as. */
+typedef struct Loaded {
+    char *path;
+    R_TextureHandle texture;
+} Loaded;
+
 /** One registered model. */
 typedef struct Model {
     bool used;
@@ -115,6 +121,9 @@ static View *views;
 static size_t view_count, view_capacity;
 static int active_player = -1;
 static R_ModelImageSource images;
+static Loaded *loaded;
+static size_t loaded_count, loaded_capacity;
+static uint64_t loaded_epoch; /* the registry epoch the handles of loaded belong to */
 static float frame_alpha = 1.0f;
 static bool weapon_pass;
 static Chunk *chunks;
@@ -279,15 +288,78 @@ static bool material_ok(const R_MaterialDef *material) {
            isfinite(material->alpha_cutoff) && material->alpha_cutoff >= 0.0f && material->alpha_cutoff <= 1.0f;
 }
 
+/** Drops the remembered image paths. The caller holds the lock. */
+static void loaded_drop(void) {
+    for (size_t i = 0; i < loaded_count; ++i)
+        free(loaded[i].path);
+    free(loaded);
+    loaded = nullptr;
+    loaded_count = loaded_capacity = 0;
+}
+
 /**
- * Loads and registers one image of a pack material.
+ * Finds the texture an image path registered as, in the registry of this epoch.
+ *
+ * @param path Pack path of the image.
+ * @return The texture, or R_TEXTURE_NONE when the path has not been loaded.
+ */
+static R_TextureHandle loaded_find(const char *path) {
+    R_TextureHandle found = R_TEXTURE_NONE;
+    pthread_mutex_lock(&lock);
+    const uint64_t epoch = R_RegistryEpoch();
+    if (loaded_epoch != epoch) {
+        loaded_drop();
+        loaded_epoch = epoch;
+    }
+    for (size_t i = 0; i < loaded_count && found == R_TEXTURE_NONE; ++i)
+        if (strcmp(loaded[i].path, path) == 0)
+            found = loaded[i].texture;
+    pthread_mutex_unlock(&lock);
+    return found;
+}
+
+/**
+ * Remembers the texture an image path registered as.
+ *
+ * @param path Pack path of the image.
+ * @param texture Its texture.
+ * @return True, or false when memory ran out.
+ */
+static bool loaded_keep(const char *path, R_TextureHandle texture) {
+    const size_t bytes = strlen(path) + 1u;
+    char *copy = malloc(bytes);
+    if (!copy)
+        return false;
+    memcpy(copy, path, bytes);
+    pthread_mutex_lock(&lock);
+    if (loaded_count == loaded_capacity) {
+        const size_t next = loaded_capacity ? loaded_capacity * 2 : 64;
+        Loaded *bigger = realloc(loaded, next * sizeof *bigger);
+        if (!bigger) {
+            pthread_mutex_unlock(&lock);
+            free(copy);
+            return false;
+        }
+        loaded = bigger;
+        loaded_capacity = next;
+    }
+    loaded[loaded_count++] = (Loaded){copy, texture};
+    pthread_mutex_unlock(&lock);
+    return true;
+}
+
+/**
+ * Loads and registers one image of a pack material. A path loads once: the models of a level share their images, and a
+ * second decode of one costs a read of the pack.
  *
  * @param path Pack path of the image.
  * @param texture Receives the texture handle.
  * @return MOTECH_OK, MOTECH_ERR_CONTRACT without a bound source, the failure of the load, or MOTECH_ERR_NOMEM.
  */
 static int material_texture(const char *path, R_TextureHandle *texture) {
-    *texture = R_TEXTURE_NONE;
+    *texture = loaded_find(path);
+    if (*texture != R_TEXTURE_NONE)
+        return MOTECH_OK;
     if (!images.load || !images.release)
         return fail(MOTECH_ERR_CONTRACT, "a model has a textured material and no image source is bound");
     Pack_Image image = {0};
@@ -301,6 +373,8 @@ static int material_texture(const char *path, R_TextureHandle *texture) {
         *texture = R_RegisterTexture(image.width, image.height, image.rgba);
         if (*texture == R_TEXTURE_NONE)
             result = fail(MOTECH_ERR_NOMEM, "the texture registry refused a material image");
+        else if (!loaded_keep(path, *texture))
+            result = fail(MOTECH_ERR_NOMEM, "no memory to remember a material image");
     }
     images.release(images.user, &image);
     return result;
@@ -651,6 +725,7 @@ void R_ModelShutdown(void) {
     chunks = nullptr;
     chunk_count = chunk_capacity = chunk_current = 0;
     images = (R_ModelImageSource){0};
+    loaded_drop();
     frame_alpha = 1.0f;
     weapon_pass = false;
     frame_lights.ready = false;
@@ -668,8 +743,15 @@ int R_ModelBindImages(const R_ModelImageSource *source) {
         return fail(MOTECH_ERR_INVALID, "an image source needs both load and release");
     pthread_mutex_lock(&lock);
     images = source ? *source : (R_ModelImageSource){0};
+    loaded_drop();
     pthread_mutex_unlock(&lock);
     return MOTECH_OK;
+}
+
+void R_ModelImagesForget(void) {
+    pthread_mutex_lock(&lock);
+    loaded_drop();
+    pthread_mutex_unlock(&lock);
 }
 
 /**

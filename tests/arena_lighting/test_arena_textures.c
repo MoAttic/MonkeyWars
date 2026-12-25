@@ -49,10 +49,13 @@ static bool fake_present(void) { return true; }
 static bool fake_capture(unsigned char **rgb, uint32_t *w, uint32_t *h) { (void)rgb, (void)w, (void)h; return false; }
 static void fake_capture_free(unsigned char *rgb) { (void)rgb; }
 
+static int image_loads;
+
 /** Gives image n a single texel whose red is n. */
 static int image_load(void *user, const char *path, Pack_Image *out)
 {
     (void)user;
+    ++image_loads;
     *out = (Pack_Image){.width = 1, .height = 1, .rgba = malloc(4)};
     memset(out->rgba, 255, 4);
     out->rgba[0] = (uint8_t)(path[strlen("textures/world/")] - '0');
@@ -116,6 +119,7 @@ int main(void)
     Geometry_ModelsBind(vfs);
     Geometry_ModelKeyRegister(WALL_KEY, WALL_MODEL);
     Geometry_ModelLoad(WALL_KEY);
+    Test_Check(image_loads == IMAGES, "loading a model reads every image it can wear");
     Geometry_ModelBlockWrite(block, WALL_KEY);
     /* a draw moves the entry it locks to the head of the recency list */
     List_InitializeIntrusive(g_resourceRecencyList, offsetof(struct CMemEntry, next), offsetof(struct CMemEntry, key));
@@ -160,6 +164,7 @@ int main(void)
     Graphu64_ConvertMatrixToFixed(mirrored, prop.transform);
     Test_Check(draw(3, &z) == 3 && z < -0.99f, "a mirrored placement turns the face normal with the winding");
 
+    Test_Check(image_loads == IMAGES, "no draw reads an image");
     Geometry_ModelsRelease();
     R_ModelShutdown();
     R_PluginShutdown();

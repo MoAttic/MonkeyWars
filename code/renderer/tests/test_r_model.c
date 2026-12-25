@@ -280,6 +280,17 @@ static void test_register_and_views(void) {
     const int loads = image_loads;
     const R_ModelHandle model = R_ModelRegister(&f.model);
     Test_Check(model != R_MODEL_INVALID && image_loads == loads + 1, "a model registers and loads its one image");
+    const R_ModelHandle twin = R_ModelRegister(&f.model);
+    Test_Check(twin != R_MODEL_INVALID && image_loads == loads + 1, "a second model with that image loads nothing");
+    R_ModelImagesForget();
+    const R_ModelHandle remounted = R_ModelRegister(&f.model);
+    Test_Check(remounted != R_MODEL_INVALID && image_loads == loads + 2, "forgotten paths load again");
+    R_RegistryClear();
+    const R_ModelHandle cleared = R_ModelRegister(&f.model);
+    Test_Check(cleared != R_MODEL_INVALID && image_loads == loads + 3, "a cleared registry loads the image again");
+    R_ModelRelease(twin);
+    R_ModelRelease(remounted);
+    R_ModelRelease(cleared);
     R_ModelRelease(model);
     R_ModelRelease(model);
     R_ModelRelease(R_MODEL_INVALID);

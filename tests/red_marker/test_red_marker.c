@@ -107,7 +107,8 @@ static void check_dot(void)
     static LevelActor target;
     reset_player(NULL);
     player.aimTarget = &target;
-    draw(&own_view, 2, "a marker on a target is the beam and the dot");
+    const R_Pass *both = draw(&own_view, 1, "the beam and the dot of one view are one pass");
+    Test_Check(both->mesh.index_count > 6, "a marker on a target is the beam and the dot");
     Test_Check(published(BEAM, 100.0f) && published(DOT, 200.0f), "the player owns the beam and the dot");
 }
 

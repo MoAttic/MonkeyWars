@@ -11,6 +11,7 @@
 
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
+#include "../archive_art.h"
 #include "../menu_rock.h"
 #include "../ui_assets.h"
 #include "ui_test_pack.h"
@@ -1547,19 +1548,20 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
 
 /**
  * Checks Player Awards at 16:9, 21:9 and 4:3: the 50 sockets keep one place in the middle of the glass and one distance from
- * each other, two, four and no columns of fainter squares stand on each side, every one square, and the rock shows in the
- * glass alone.
+ * each other, two, four and no columns of dimmed sockets stand on each side in the art, size and rows of the medal sockets,
+ * and the rock shows in the glass alone.
  * @param assets the assets
  * @param api the renderer
  */
 static void check_awards(const UI_Assets *assets, const MoTechRendererApi *api)
 {
-    enum { SOCKET_ALPHA = 110, SQUARE_ALPHA = 140, SOCKETS = 50, ROWS = 8, RINGS = 8 };
+    enum { SOCKET_ALPHA = 110, SOCKETS = 50, ROWS = 8, RINGS = 8 };
     static const struct {
         float w, h;
         int rings;
     } sizes[] = {{1920, 1080, 2}, {1920, 810, 4}, {640, 480, 0}};
     const uint8_t *rock = UI_AssetsRock(assets)->rgba;
+    const uint8_t *socket = UI_AssetsImage(assets, UI_ART_SOCKET)->rgba;
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(UI_ScreenOpen(BADGES_OWNER) == MOTECH_OK, "Player Awards opens");
@@ -1579,24 +1581,27 @@ static void check_awards(const UI_Assets *assets, const MoTechRendererApi *api)
                            "the rock shows in the glass alone");
             if (!d->pixels || d->pixels == rock)
                 continue;
-            if (d->color[3] == SOCKET_ALPHA) {
+            if (d->pixels == socket && d->color[3] == SOCKET_ALPHA) {
                 ++sockets;
                 Test_Check(near(d->dst.w, d->dst.h, 1.01f), "a socket is round");
                 first = fminf(first, d->dst.x + d->dst.w * 0.5f);
                 last = fmaxf(last, d->dst.x + d->dst.w * 0.5f);
             }
             for (int ring = 0; ring < RINGS; ++ring) {
-                if (d->color[3] != PageRingAlpha(ring, SQUARE_ALPHA))
+                if (d->pixels != socket || d->color[3] != PageRingAlpha(ring, SOCKET_ALPHA))
                     continue;
                 ++rings[ring];
-                Test_Check(near(d->dst.w, d->dst.h, 1.01f), "an empty square is square");
+                const long row = lroundf((d->dst.y / cell - 22.0f) / 20.0f);
+                Test_Check(near(d->dst.w, 17.0f * cell, 1.01f) && near(d->dst.h, 17.0f * cell, 1.01f) && row >= 0 &&
+                               row < ROWS && near(d->dst.y, (22.0f + 20.0f * (float)row) * cell, 1.01f),
+                           "a side socket has the size and the row of a medal socket");
             }
         }
         Test_Check(sockets == SOCKETS && near((first + last) * 0.5f, (183.0f + wider * 0.5f) * cell, 1.0f) &&
                        near(last - first, 5.0f * 27.0f * cell, 1.01f),
                    "the 50 sockets keep their distance in the middle of the glass");
         for (int ring = 0; ring < RINGS; ++ring)
-            Test_Check(rings[ring] == (ring < sizes[s].rings ? 2 * ROWS : 0), "whole columns of squares stand beside the sockets");
+            Test_Check(rings[ring] == (ring < sizes[s].rings ? 2 * ROWS : 0), "whole columns of dimmed sockets stand beside the medals");
     }
     UI_ScreenReset();
     UI_SceneClearAll();
@@ -1739,11 +1744,14 @@ int main(void)
     const MoTechImage picture = {8, 4, image_px};
     Test_Check(UI_AssetsAddImage(assets, "portrait", &picture) == MOTECH_OK, "a borrowed image is added under its key");
     Test_Check(UI_AssetsAddImage(assets, "portrait", &picture) == MOTECH_ERR_EXISTS, "a second add of a key is refused");
-    /* The pictures of the menu archive, which the mission tree and Badges draw. */
+    /* The pictures of the menu archive, which the mission tree and Badges draw. The medal socket has pixels of its own. */
+    static uint8_t socket_px[sizeof image_px];
+    const MoTechImage socket = {8, 4, socket_px};
     for (int i = 0; i < 220; ++i) {
         char key[8];
         (void)snprintf(key, sizeof key, "%04d", i);
-        Test_Check(UI_AssetsAddImage(assets, key, &picture) == MOTECH_OK, "a picture of the archive is added");
+        Test_Check(UI_AssetsAddImage(assets, key, strcmp(key, UI_ART_SOCKET) == 0 ? &socket : &picture) == MOTECH_OK,
+                   "a picture of the archive is added");
     }
     Test_Check(UI_AssetsImage(assets, "portrait") != nullptr && UI_AssetsImage(assets, "missing") == nullptr,
                "an image is found by its key");

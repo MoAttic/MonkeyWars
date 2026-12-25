@@ -120,7 +120,7 @@ static const MwuiNode *trials_build_notice(void *state, int *focus_id) {
 /* ---- Badges, owner 16 ---------------------------------------------------------------------------------------------- */
 
 /* The page is square: its console and its bar keep the shape of their pictures and stay at the two sides of the window. The 50
- * sockets keep their place in the middle of the glass, and a wide window shows columns of empty squares beside them, fainter
+ * sockets keep their place in the middle of the glass, and a wide window shows columns of dimmed sockets beside them, fainter
  * the farther out they stand. */
 
 /** The columns of the medal grid. The last row holds two medals under the middle columns. */
@@ -128,12 +128,10 @@ enum { MEDAL_COLUMNS = 6, MEDAL_FULL_ROWS = 8, MEDAL_LAST_COLUMN = 2, CURSOR_PAR
 /** The corner of the medal grid and the cells from one medal to the next. */
 static const float k_medal_x = 105.5f;
 enum { MEDAL_Y = 20, MEDAL_PITCH_X = 27, MEDAL_PITCH_Y = 20 };
-/** The alpha of the empty socket under a medal, and the one a square beside the grid is a share of. */
-enum { MEDAL_CELL_ALPHA = 110, MEDAL_SQUARE_ALPHA = 140 };
-/** The columns of empty squares on each side of the grid, and the squares they hold. */
+/** The alpha of the empty socket under a medal. A socket beside the grid is drawn with a share of it. */
+enum { MEDAL_CELL_ALPHA = 110 };
+/** The columns of dimmed sockets on each side of the grid, and the sockets they hold. */
 enum { MEDAL_RINGS = 7, MEDAL_SQUARES = 2 * MEDAL_RINGS * MEDAL_FULL_ROWS };
-/** The side of an empty square in cells. */
-static const float k_medal_square = 17.7f;
 
 /** The page takes every width. The squares stand between the console and the bar. */
 static const MwuiWiden k_badges_widen = {.from = MWUI_PAGE_COLUMNS, .left = 102, .right = 20};
@@ -197,7 +195,7 @@ static MwuiCells medal_cells(int medal) {
 }
 
 /**
- * Builds the empty squares a wide window shows on both sides of the medal grid, each around the middle a socket would have.
+ * Builds the dimmed sockets a wide window shows on both sides of the medal grid, each on the pitch and row of the grid.
  * @param squares Receives MEDAL_SQUARES nodes.
  */
 static void medal_squares(MwuiNode squares[MEDAL_SQUARES]) {
@@ -205,12 +203,10 @@ static void medal_squares(MwuiNode squares[MEDAL_SQUARES]) {
         const int row = i % MEDAL_FULL_ROWS, ring = i / MEDAL_FULL_ROWS / 2;
         const bool right = i / MEDAL_FULL_ROWS % 2 != 0;
         const MwuiCells beside = medal_cells(MEDAL_COLUMNS * row + (right ? MEDAL_COLUMNS - 1 : 0));
-        const float middle_x = beside.x + beside.w * 0.5f + (float)(MEDAL_PITCH_X * (ring + 1)) * (right ? 1.0f : -1.0f);
-        const float middle_y = beside.y + 10.5f;
-        squares[i] = (MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_CELL, .fit = MWUI_FIT_STRETCH, .spare = 1,
-                                .alpha = PageRingAlpha(ring, MEDAL_SQUARE_ALPHA),
-                                .cells = {middle_x - k_medal_square * 0.5f, middle_y - k_medal_square * 0.5f, k_medal_square,
-                                          k_medal_square}};
+        const float shift = (float)(MEDAL_PITCH_X * (ring + 1)) * (right ? 1.0f : -1.0f);
+        squares[i] = (MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_SOCKET, .fit = MWUI_FIT_STRETCH, .spare = 1,
+                                .alpha = PageRingAlpha(ring, MEDAL_CELL_ALPHA),
+                                .cells = {beside.x + 1.5f + shift, beside.y + 2, 17, 17}};
     }
 }
 

@@ -13,7 +13,7 @@ foreach(module keyboard look_math mouse)
 endforeach()
 
 # The plugin on a MoTech engine over an in memory file system: the grammar, the end to end input path and the card.
-set(in_engine_tests actions padproc plugin pak seat touch_bridge tune)
+set(in_engine_tests actions cardfs padproc plugin pak seat touch_bridge tune)
 # The seat changes run over faked pads: the linker hands each SDL gamepad call of the seat code to the test.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     list(APPEND in_engine_tests seat_turn)
@@ -27,6 +27,9 @@ foreach(module ${in_engine_tests})
     add_test(NAME in_test_${module} COMMAND in_test_${module})
     set_tests_properties(in_test_${module} PROPERTIES TIMEOUT 10)
 endforeach()
+# The seeded card is built by the badge tools, not by the plugin, so the card test compiles it in.
+target_sources(in_test_cardfs PRIVATE "${PROJECT_SOURCE_DIR}/code/input/in_pak_seed.c"
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_badge_seed.c")
 if(TARGET in_test_seat_turn)
     foreach(call WasInit GetGamepads OpenGamepad CloseGamepad SetGamepadPlayerIndex GetGamepadName GetGamepadType
             GetGamepadVendor GetGamepadProduct GetGamepadButtonLabel)

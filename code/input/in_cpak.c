@@ -4,6 +4,7 @@
  */
 #include "in_cpak.h"
 
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -14,7 +15,7 @@
  */
 static void put16(uint8_t *p, uint16_t v)
 {
-    p[0] = (uint8_t)(v >> 8);
+    p[0] = (uint8_t)((uint32_t)v >> 8u);
     p[1] = (uint8_t)v;
 }
 
@@ -25,7 +26,7 @@ static void put16(uint8_t *p, uint16_t v)
  */
 static uint16_t get16(const uint8_t *p)
 {
-    return (uint16_t)((p[0] << 8) | p[1]);
+    return (uint16_t)(((uint32_t)p[0] << 8u) | (uint32_t)p[1]);
 }
 
 /**
@@ -46,14 +47,17 @@ void IN_CpakIdSums(const uint8_t *id, uint16_t *sum, uint16_t *inverted)
 /**
  * Checks an id block.
  * @param id The 32 byte id block.
- * @return Nonzero when the checksums and the header fields hold.
+ * @return Nonzero when the checksums and the header fields hold, 0 for a null block.
  */
 int IN_CpakIdOk(const uint8_t *id)
 {
+    if (!id)
+        return 0;
     uint16_t sum;
     uint16_t inverted;
     IN_CpakIdSums(id, &sum, &inverted);
-    return get16(id + 0x1C) == sum && get16(id + 0x1E) == inverted && (get16(id + 0x18) & 1) && id[0x1A] == 1;
+    return get16(id + 0x1C) == sum && get16(id + 0x1E) == inverted && ((uint32_t)get16(id + 0x18) & 1u) != 0u &&
+           id[0x1A] == 1;
 }
 
 /**
@@ -64,11 +68,11 @@ void IN_CpakIndexSeal(uint8_t *image)
 {
     uint8_t *index = image + IN_CPAK_PAGE;
     uint8_t sum = 0;
-    for (unsigned i = IN_CPAK_FIRST_DATA_PAGE; i < IN_CPAK_PAGES; i++)
+    for (size_t i = IN_CPAK_FIRST_DATA_PAGE; i < IN_CPAK_PAGES; i++)
         sum = (uint8_t)(sum + index[i * 2 + 1]);
     index[0] = 0;
     index[1] = sum;
-    memcpy(image + 2 * IN_CPAK_PAGE, index, IN_CPAK_PAGE);
+    memcpy(image + (size_t)2 * IN_CPAK_PAGE, index, IN_CPAK_PAGE);
 }
 
 /**
@@ -81,8 +85,8 @@ void IN_CpakFormat(uint8_t *image)
     memset(image, 0, IN_CPAK_BYTES);
     for (int b = 0; b < 4; b++) {
         uint8_t *id = image + id_at[b];
-        for (int i = 0; i < 24; i++)
-            id[i] = (uint8_t)(0xA5 ^ (i * 29)); /* a fixed serial: the same card every time */
+        for (uint32_t i = 0; i < 24; i++)
+            id[i] = (uint8_t)(0xA5u ^ (i * 29u)); /* a fixed serial: the same card every time */
         put16(id + 0x18, 0x0001);               /* device: memory card */
         id[0x1A] = 1;                           /* banks */
         id[0x1B] = 1;                           /* version */
@@ -93,9 +97,9 @@ void IN_CpakFormat(uint8_t *image)
         put16(id + 0x1E, inverted);
     }
     uint8_t *index = image + IN_CPAK_PAGE;
-    for (unsigned i = 1; i < IN_CPAK_FIRST_DATA_PAGE; i++)
+    for (size_t i = 1; i < IN_CPAK_FIRST_DATA_PAGE; i++)
         put16(index + i * 2, IN_CPAK_INDEX_END);
-    for (unsigned i = IN_CPAK_FIRST_DATA_PAGE; i < IN_CPAK_PAGES; i++)
+    for (size_t i = IN_CPAK_FIRST_DATA_PAGE; i < IN_CPAK_PAGES; i++)
         put16(index + i * 2, IN_CPAK_INDEX_FREE);
     IN_CpakIndexSeal(image);
 }
@@ -107,13 +111,13 @@ void IN_CpakFormat(uint8_t *image)
  */
 uint8_t IN_CpakDataCrc(const uint8_t *bytes)
 {
-    uint8_t crc = 0;
+    uint32_t crc = 0;
     for (unsigned i = 0; i < 32; i++) {
-        crc ^= bytes[i];
+        crc ^= (uint32_t)bytes[i];
         for (unsigned bit = 0; bit < 8; bit++)
-            crc = (uint8_t)((crc << 1) ^ ((crc & 0x80) ? 0x85 : 0));
+            crc = ((crc << 1u) ^ ((crc & 0x80u) != 0u ? 0x85u : 0u)) & 0xFFu;
     }
-    return crc;
+    return (uint8_t)crc;
 }
 
 /**
@@ -125,10 +129,10 @@ uint8_t IN_CpakAddressCrc(uint16_t block)
 {
     unsigned reg = 0;
     for (int bit = 10; bit >= -5; bit--) {
-        const unsigned in = bit >= 0 ? (block >> bit) & 1u : 0u;
-        const unsigned top = (reg >> 4) & 1u;
-        reg = ((reg << 1) | in) & 0x1Fu;
-        if (top)
+        const unsigned in = bit >= 0 ? ((uint32_t)block >> (unsigned)bit) & 1u : 0u;
+        const unsigned top = (reg >> 4u) & 1u;
+        reg = ((reg << 1u) | in) & 0x1Fu;
+        if (top != 0u)
             reg ^= 0x15u;
     }
     return (uint8_t)reg;

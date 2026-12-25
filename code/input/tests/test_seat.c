@@ -3,6 +3,8 @@
  * the wheel or mouse motion arrives, and the family of the pad again when a pad button or a stick past its threshold
  * arrives. A seat with no pad stays on the keyboard family. */
 #include <SDL3/SDL_events.h>
+#include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -10,6 +12,7 @@
 #include "in_sdl.h"
 #include "in_seat.h"
 #include "in_test_support.h"
+#include "in_tune.h"
 
 /**
  * Sends one SDL event through the plugin translation and empties the ring.
@@ -35,6 +38,29 @@ static SDL_Event mouse_button(bool down)
     event.button.button = SDL_BUTTON_LEFT;
     event.button.down = down;
     return event;
+}
+
+/**
+ * Rumble and trigger requests that are not numbers in range move no motor and press nothing.
+ */
+static void rumble_and_trigger_refuse_bad_numbers(void)
+{
+    MoTechCvarRegistry *registry = motech_cvar_registry_create();
+    TEST_CHECK(registry && IN_TuneRegister(registry) == MOTECH_OK);
+    MoTechSeatTuning tuning;
+    TEST_CHECK(IN_SeatTuningRead(0, &tuning) == MOTECH_OK && IN_SeatTuningRead(0, nullptr) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_SeatRumbleLevel(&tuning, 1.0f) == 1.0f && IN_SeatRumbleLevel(nullptr, 1.0f) == 0.0f);
+    const float bad[] = {NAN, INFINITY, -INFINITY, -0.5f, 1.5f};
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        uint16_t motor = 1234;
+        TEST_CHECK(IN_SeatRumbleLevel(&tuning, bad[i]) == 0.0f);
+        TEST_CHECK(IN_SeatMotor(0, bad[i], &motor) == MOTECH_ERR_INVALID && motor == 1234);
+    }
+    uint16_t motor = 0;
+    TEST_CHECK(IN_SeatMotor(0, 1.0f, &motor) == MOTECH_OK && motor == UINT16_MAX);
+    TEST_CHECK(IN_SeatMotor(0, 1.0f, nullptr) == MOTECH_ERR_INVALID && IN_SeatMotor(IN_PLAYERS, 1.0f, &motor) == MOTECH_ERR_INVALID);
+    TEST_CHECK(!IN_SeatTriggerDown(0, NAN, false) && !IN_SeatTriggerDown(0, NAN, true) && IN_SeatTriggerDown(0, 1.0f, false));
+    motech_cvar_registry_destroy(registry);
 }
 
 int main(void)
@@ -94,6 +120,9 @@ int main(void)
     IN_SeatInputKeyboard(-1);
     IN_SeatInputPad(IN_PLAYERS);
     TEST_CHECK(IN_SeatFamily(IN_PLAYERS) == MOTECH_PROMPT_FAMILY_COUNT);
+
+    /* Last, since the tuning registry it makes is destroyed again. */
+    rumble_and_trigger_refuse_bad_numbers();
 
     InTest_Destroy();
     return 0;

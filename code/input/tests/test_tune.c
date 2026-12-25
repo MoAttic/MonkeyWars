@@ -33,7 +33,7 @@ static void fresh_table(void)
     TEST_CHECK(motech_cvar_find(registry, "in_touch")->flags & MOTECH_CVAR_ARCHIVE);
     for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
         char name[48];
-        snprintf(name, sizeof name, "in_pad%dLookSensitivity", seat + 1);
+        (void)snprintf(name, sizeof name, "in_pad%dLookSensitivity", seat + 1);
         TEST_CHECK(!strcmp(IN_TuneName(seat, IN_TUNE_LOOK_SENSITIVITY), name));
         TEST_CHECK(value_of(registry, name) == 16 && IN_TunePad(seat).look_sensitivity == 16);
         TEST_CHECK(IN_TuneIsSeatRow(IN_TUNE_VIBRATION_STRENGTH) && IN_TunePad(seat).vibration_strength == 100);
@@ -98,6 +98,28 @@ static void migration_runs_once(void)
 }
 
 /**
+ * Checks that a value outside its row is clamped and that rows, seats and outputs that do not exist are refused.
+ */
+static void bad_values_are_bounded(void)
+{
+    MoTechCvarRegistry *registry = motech_cvar_registry_create();
+    TEST_CHECK(registry && IN_TuneRegister(registry) == MOTECH_OK);
+    int minimum = 0;
+    int maximum = 0;
+    for (int row = 0; row < IN_TUNE_COUNT; ++row) {
+        TEST_CHECK(IN_TuneRange(row, &minimum, &maximum) && minimum <= maximum);
+        TEST_CHECK(motech_cvar_set(registry, IN_TuneName(0, row), "2000000000") == MOTECH_OK);
+        TEST_CHECK(IN_TuneGet(0, row) == maximum);
+        TEST_CHECK(motech_cvar_set(registry, IN_TuneName(0, row), "-2000000000") == MOTECH_OK);
+        TEST_CHECK(IN_TuneGet(0, row) == minimum);
+    }
+    TEST_CHECK(!IN_TuneRange(-1, &minimum, &maximum) && !IN_TuneRange(IN_TUNE_COUNT, &minimum, &maximum));
+    TEST_CHECK(!IN_TuneRange(0, nullptr, &maximum) && !IN_TuneRange(0, &minimum, nullptr));
+    TEST_CHECK(IN_TuneGet(0, -1) == 0 && IN_TuneGet(-1, IN_TUNE_LOOK_CURVE) == 0);
+    motech_cvar_registry_destroy(registry);
+}
+
+/**
  * Runs the tuning tests.
  * @return Zero when every check held.
  */
@@ -106,6 +128,7 @@ int main(void)
     fresh_table();
     invert_is_separate();
     migration_runs_once();
+    bad_values_are_bounded();
     puts("in_tune ok");
     return 0;
 }

@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "input/in_mouse.h"
 
+#include <float.h>
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 
@@ -59,7 +61,7 @@ static int one_rate(const TestMatrixRate *rate, void *user)
         for (unsigned i = 0; i < rate->hz; ++i) {
             const double dx = speeds[s] * dt * (i % 2 ? 0.5 : 1.5), dy = -dx * 0.25;
             const NativeMouseLook out = IN_MouseUnits(&tune, 10, false, dx, dy);
-            exact &= out.x == dx && out.y == dy;
+            exact = exact && out.x == dx && out.y == dy;
             in_total += dx;
             out_total += out.x;
         }
@@ -84,16 +86,46 @@ static int one_rate(const TestMatrixRate *rate, void *user)
 static void raw_one_to_one(void)
 {
     Test_Check(TestMatrix_EachRate(one_rate, NULL) == 0, "every rate of the matrix passed");
-    int has_37 = 0, has_984 = 0;
+    bool has_37 = false, has_984 = false;
     for (size_t i = 0; i < TEST_MATRIX_RATE_COUNT; ++i) {
-        has_37 |= test_matrix_rates[i].hz == 37;
-        has_984 |= test_matrix_rates[i].hz == 984;
+        has_37 = has_37 || test_matrix_rates[i].hz == 37;
+        has_984 = has_984 || test_matrix_rates[i].hz == 984;
     }
     Test_Check(has_37 && has_984, "the sweep includes 37 Hz and 984 Hz");
 }
 
+/* A sample that is not a number, or that scales past the finite range, turns nothing on either axis. */
+static void bad_samples(void)
+{
+    const IN_MouseTune tune = factory();
+    const double bad[] = {NAN, INFINITY, -INFINITY, DBL_MAX};
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        const NativeMouseLook across = IN_MouseUnits(&tune, 320, false, bad[i], 1.0);
+        const NativeMouseLook down = IN_MouseUnits(&tune, 320, true, 1.0, bad[i]);
+        Test_Check(across.x == 0.0 && across.y == 0.0, "a bad horizontal count is refused");
+        Test_Check(down.x == 0.0 && down.y == 0.0, "a bad vertical count is refused");
+    }
+    const NativeMouseLook none = IN_MouseUnits(NULL, 10, false, 1.0, 1.0);
+    Test_Check(none.x == 0.0 && none.y == 0.0, "no tune is refused");
+    Test_Check(NEAR(IN_MouseSensitivityScale(INT_MIN), 0.1) && NEAR(IN_MouseSensitivityScale(INT_MAX), 32.0),
+               "a sensitivity out of range is held to its ends");
+}
+
+/* Counts as large as the awkward surface sizes, crossed in one frame, stay exact. */
+static void surface_sized_counts(void)
+{
+    const IN_MouseTune tune = factory();
+    for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
+        const TestMatrixSize *size = &test_matrix_sizes[i];
+        const NativeMouseLook out = IN_MouseUnits(&tune, 10, false, (double)size->width, -(double)size->height);
+        Test_Check(out.x == (double)size->width && out.y == -(double)size->height, size->label);
+    }
+}
+
 int main(void)
 {
+    bad_samples();
+    surface_sized_counts();
     raw_one_to_one();
     sensitivity_scale();
     vertical_ratio();

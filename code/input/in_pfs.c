@@ -12,8 +12,9 @@
 #include "in_plugin.h"
 #include "in_sdl.h"
 
-#define INDEX(img) ((img) + IN_CPAK_PAGE)
-#define NOTE(img, n) ((img) + 3 * IN_CPAK_PAGE + (n) * IN_CPAK_NOTE_BYTES)
+#define INDEX(img) ((img) + (size_t)IN_CPAK_PAGE)
+#define NOTE(img, n) ((img) + (size_t)3 * IN_CPAK_PAGE + (size_t)(n) * IN_CPAK_NOTE_BYTES)
+#define DATA_PAGES (IN_CPAK_PAGES - IN_CPAK_FIRST_DATA_PAGE)
 
 static bool initialized[IN_PLAYERS];
 
@@ -24,7 +25,7 @@ static bool initialized[IN_PLAYERS];
  */
 static uint16_t get16(const uint8_t *p)
 {
-    return (uint16_t)((p[0] << 8) | p[1]);
+    return (uint16_t)(((uint32_t)p[0] << 8u) | (uint32_t)p[1]);
 }
 
 /**
@@ -34,7 +35,7 @@ static uint16_t get16(const uint8_t *p)
  */
 static uint32_t get32(const uint8_t *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+    return ((uint32_t)p[0] << 24u) | ((uint32_t)p[1] << 16u) | ((uint32_t)p[2] << 8u) | (uint32_t)p[3];
 }
 
 /**
@@ -44,7 +45,7 @@ static uint32_t get32(const uint8_t *p)
  */
 static void put16(uint8_t *p, uint16_t v)
 {
-    p[0] = (uint8_t)(v >> 8);
+    p[0] = (uint8_t)((uint32_t)v >> 8u);
     p[1] = (uint8_t)v;
 }
 
@@ -55,7 +56,7 @@ static void put16(uint8_t *p, uint16_t v)
  */
 static void put32(uint8_t *p, uint32_t v)
 {
-    put16(p, (uint16_t)(v >> 16));
+    put16(p, (uint16_t)(v >> 16u));
     put16(p + 2, (uint16_t)v);
 }
 
@@ -135,7 +136,7 @@ static int id_block(const uint8_t *image)
 static int index_ok(const uint8_t *table)
 {
     uint8_t sum = 0;
-    for (unsigned i = IN_CPAK_FIRST_DATA_PAGE; i < IN_CPAK_PAGES; i++)
+    for (size_t i = IN_CPAK_FIRST_DATA_PAGE; i < IN_CPAK_PAGES; i++)
         sum = (uint8_t)(sum + table[i * 2 + 1]);
     return table[0] == 0 && table[1] == sum;
 }
@@ -182,26 +183,28 @@ int32_t IN_PfsInit(int player)
 static unsigned count_free(const uint8_t *image)
 {
     unsigned n = 0;
-    for (unsigned i = IN_CPAK_FIRST_DATA_PAGE; i < IN_CPAK_PAGES; i++)
+    for (size_t i = IN_CPAK_FIRST_DATA_PAGE; i < IN_CPAK_PAGES; i++)
         n += get16(INDEX(image) + i * 2) == IN_CPAK_INDEX_FREE;
     return n;
 }
 
 /**
- * Counts the pages of a file, following the chain. It stops on a damaged chain.
+ * Counts the pages of a file, following the chain. A sound chain ends in the end mark. A link out of the data area, or a
+ * loop, is damage.
  * @param image The card image.
  * @param first First page of the file.
- * @return The number of pages.
+ * @return The number of pages, or 0 for a damaged chain.
  */
 static unsigned chain_length(const uint8_t *image, unsigned first)
 {
     unsigned n = 0;
     unsigned page = first;
-    while (page_valid(page) && n <= IN_CPAK_PAGES) {
-        n++;
-        page = get16(INDEX(image) + page * 2);
+    while (page_valid(page)) {
+        if (++n > DATA_PAGES)
+            return 0;
+        page = get16(INDEX(image) + (size_t)page * 2);
     }
-    return n;
+    return page == IN_CPAK_INDEX_END ? n : 0;
 }
 
 /**
@@ -217,12 +220,15 @@ int32_t IN_PfsFileState(int player, int file_no, IN_PfsState *state)
     const int32_t status = usable(player, &image);
     if (status)
         return status;
-    if (file_no < 0 || file_no >= (int)IN_CPAK_NOTES)
+    if (file_no < 0 || file_no >= (int)IN_CPAK_NOTES || !state)
         return PFS_ERR_INVALID;
     const uint8_t *note = NOTE(image, file_no);
     if (!note_used(note))
         return PFS_ERR_INVALID;
-    state->file_size = chain_length(image, get16(note + 6)) * IN_CPAK_PAGE;
+    const unsigned pages = chain_length(image, get16(note + 6));
+    if (!pages)
+        return PFS_ERR_INCONSISTENT;
+    state->file_size = pages * IN_CPAK_PAGE;
     state->game_code = get32(note);
     state->company_code = get16(note + 4);
     memcpy(state->ext_name, note + 0xC, 4);
@@ -242,7 +248,9 @@ int32_t IN_PfsFreeBytes(int player, int32_t *bytes_not_used)
     const int32_t status = usable(player, &image);
     if (status)
         return status;
-    *bytes_not_used = (int32_t)(count_free(image) * IN_CPAK_PAGE);
+    if (!bytes_not_used)
+        return PFS_ERR_INVALID;
+    *bytes_not_used =(int32_t)(count_free(image) * IN_CPAK_PAGE);
     return 0;
 }
 
@@ -263,7 +271,7 @@ static int find_note(const uint8_t *image, uint16_t company, uint32_t game, cons
         memcpy(n, name, 16);
     if (ext)
         memcpy(e, ext, 4);
-    for (unsigned i = 0; i < IN_CPAK_NOTES; i++) {
+    for (size_t i = 0; i < IN_CPAK_NOTES; i++) {
         const uint8_t *note = NOTE(image, i);
         if (note_used(note) && get16(note + 4) == company && get32(note) == game && !memcmp(note + 0x10, n, 16) &&
             !memcmp(note + 0xC, e, 4))
@@ -289,6 +297,8 @@ int32_t IN_PfsFindFile(int player, uint16_t company_code, uint32_t game_code, co
     const int32_t status = usable(player, &image);
     if (status)
         return status;
+    if (!file_no)
+        return PFS_ERR_INVALID;
     const int n = find_note(image, company_code, game_code, game_name, ext_name);
     if (n < 0)
         return PFS_ERR_INVALID;
@@ -306,8 +316,8 @@ static void free_chain(uint8_t *image, unsigned first)
     unsigned page = first;
     unsigned steps = 0;
     while (page_valid(page) && steps++ < IN_CPAK_PAGES) {
-        const unsigned next = get16(INDEX(image) + page * 2);
-        put16(INDEX(image) + page * 2, IN_CPAK_INDEX_FREE);
+        const unsigned next = get16(INDEX(image) + (size_t)page * 2);
+        put16(INDEX(image) + (size_t)page * 2, IN_CPAK_INDEX_FREE);
         page = next;
     }
 }
@@ -354,7 +364,7 @@ int32_t IN_PfsAllocateFile(int player, uint16_t company_code, uint32_t game_code
     int32_t status = usable(player, &image);
     if (status)
         return status;
-    if (nbytes <= 0 || nbytes % 32)
+    if (nbytes <= 0 || nbytes % 32 || !file_no)
         return PFS_ERR_INVALID;
     if (find_note(image, company_code, game_code, game_name, ext_name) >= 0)
         return PFS_ERR_EXIST;
@@ -371,14 +381,14 @@ int32_t IN_PfsAllocateFile(int player, uint16_t company_code, uint32_t game_code
     unsigned first = 0;
     unsigned got = 0;
     for (unsigned p = IN_CPAK_FIRST_DATA_PAGE; p < IN_CPAK_PAGES && got < pages; p++) {
-        if (get16(INDEX(image) + p * 2) != IN_CPAK_INDEX_FREE)
+        if (get16(INDEX(image) + (size_t)p * 2) != IN_CPAK_INDEX_FREE)
             continue;
         if (prev)
-            put16(INDEX(image) + prev * 2, (uint16_t)p);
+            put16(INDEX(image) + (size_t)prev * 2, (uint16_t)p);
         else
             first = p;
-        memset(image + p * IN_CPAK_PAGE, 0, IN_CPAK_PAGE);
-        put16(INDEX(image) + p * 2, IN_CPAK_INDEX_END);
+        memset(image + (size_t)p * IN_CPAK_PAGE, 0, IN_CPAK_PAGE);
+        put16(INDEX(image) + (size_t)p * 2, IN_CPAK_INDEX_END);
         prev = p;
         got++;
     }
@@ -421,13 +431,15 @@ int32_t IN_PfsReadWriteFile(int player, int32_t file_no, uint8_t write, int offs
         return PFS_ERR_INVALID;
     const unsigned first = get16(NOTE(image, file_no) + 6);
     const unsigned size = chain_length(image, first) * IN_CPAK_PAGE;
+    if (!size)
+        return PFS_ERR_INCONSISTENT;
     if ((unsigned)offset + (unsigned)nbytes > size)
         return PFS_ERR_INVALID;
     while (nbytes > 0) {
         unsigned skip = (unsigned)offset / IN_CPAK_PAGE;
         unsigned page = first;
         while (skip--)
-            page = get16(INDEX(image) + page * 2);
+            page = get16(INDEX(image) + (size_t)page * 2);
         const unsigned at = page * IN_CPAK_PAGE + (unsigned)offset % IN_CPAK_PAGE;
         if (write) {
             memcpy(image + at, buffer, 32);

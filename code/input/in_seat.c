@@ -236,10 +236,12 @@ int IN_SeatTuningRead(int seat, MoTechSeatTuning *out)
  * Scales a rumble request by the vibration switch and strength of a tuning.
  * @param tuning A tuning.
  * @param strength The request, 0 to 1.
- * @return The motor level.
+ * @return The motor level, 0 for a null tuning or a request that is not 0 to 1.
  */
 float IN_SeatRumbleLevel(const MoTechSeatTuning *tuning, float strength)
 {
+    if (!tuning || !(strength >= 0.0f && strength <= 1.0f))
+        return 0.0f;
     return strength * motech_seat_rumble(tuning);
 }
 

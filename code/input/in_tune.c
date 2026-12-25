@@ -88,7 +88,7 @@ static int cell_seat(int seat, int row)
 static int register_row(MoTechCvarRegistry *registry, int slot, int row, const char *name)
 {
     char initial[16];
-    snprintf(initial, sizeof initial, "%d", rows[row].initial);
+    (void)snprintf(initial, sizeof initial, "%d", rows[row].initial);
     cvars[slot][row] = motech_cvar_register(registry, name, initial, MOTECH_CVAR_ARCHIVE);
     if (!cvars[slot][row]) {
         IN_Log(MOTECH_LOG_ERROR, "the cvar %s is refused", name);
@@ -111,7 +111,7 @@ int IN_TuneRegister(MoTechCvarRegistry *registry)
             return MOTECH_ERR_CONTRACT;
     for (int row = IN_TUNE_LOOK_SENSITIVITY; row < IN_TUNE_COUNT; ++row) {
         for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
-            snprintf(seat_names[seat][row], SEAT_NAME_BYTES, "in_pad%d%c%s", seat + 1, toupper((unsigned char)rows[row].name[3]),
+            (void)snprintf(seat_names[seat][row], SEAT_NAME_BYTES, "in_pad%d%c%s", seat + 1, toupper((unsigned char)rows[row].name[3]),
                      rows[row].name + 4);
             if (register_row(registry, seat, row, seat_names[seat][row]) != MOTECH_OK)
                 return MOTECH_ERR_CONTRACT;
@@ -171,11 +171,11 @@ int IN_TuneGet(int seat, int row)
  * @param row An IN_Tune value.
  * @param minimum Receives the smallest value.
  * @param maximum Receives the largest value.
- * @return True for a valid row, false for a row out of range.
+ * @return True for a valid row, false for a row out of range or a null output.
  */
 bool IN_TuneRange(int row, int *minimum, int *maximum)
 {
-    if (row < 0 || row >= IN_TUNE_COUNT)
+    if (row < 0 || row >= IN_TUNE_COUNT || !minimum || !maximum)
         return false;
     *minimum = rows[row].minimum;
     *maximum = rows[row].maximum;

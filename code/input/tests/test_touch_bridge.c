@@ -167,6 +167,81 @@ static void one_surface(unsigned width, unsigned height)
 }
 
 /**
+ * Fills the event ring until it refuses an event.
+ */
+static void fill_ring(void)
+{
+    const MoTechInputEvent filler = {.type = MOTECH_INPUT_MOTION, .device = MOTECH_DEVICE_MOUSE, .dx = 1.0f};
+    size_t pushed = 0;
+    while (IN_SdlPush(&filler) >= 0)
+        TEST_CHECK(++pushed < 100000u);
+}
+
+/**
+ * Throws every queued event away.
+ */
+static void empty_ring(void)
+{
+    MoTechInputEvent event;
+    while (IN_SdlPop(&event))
+        ;
+}
+
+/**
+ * A full event ring refuses events but the fingers stay true: a lifted button finger does not come back, and a stick
+ * value the ring refused is queued again.
+ * @param width Surface width.
+ * @param height Surface height.
+ */
+static void full_ring(unsigned width, unsigned height)
+{
+    const float w = (float)width, h = (float)height;
+    MoTechViewportOrientation orientation;
+    MoTechTouchLayout layout;
+    TEST_CHECK(motech_viewport_orientation(w, h, &orientation) == MOTECH_OK);
+    TEST_CHECK(motech_touch_layout(w, h, orientation, &layout) == MOTECH_OK);
+    TEST_CHECK(IN_TouchSurface(w, h) == MOTECH_OK);
+    set_touch(true);
+    Drained events;
+    const MoTechViewportRect b = layout.buttons[0], s = layout.stick;
+    const float bx = (b.x + b.w / 2) / w, by = (b.y + b.h / 2) / h;
+    const float sx = (s.x + s.w / 2) / w, sy = (s.y + s.h / 2) / h, up = sy - s.h / 4 / h;
+    const float lx = (layout.look.x + layout.look.w * 0.05f) / w, ly = (layout.look.y + layout.look.h * 0.05f) / h;
+    const uint32_t axis = IN_CODE_PAD(0, IN_PAD_ANALOG_BASE + 1);
+
+    const uint32_t button_id = (uint32_t)next_id++;
+    TEST_CHECK(IN_TouchFinger(button_id, bx, by, true) == MOTECH_OK);
+    empty_ring();
+    fill_ring();
+    TEST_CHECK(IN_TouchFinger(button_id, bx, by, false) == MOTECH_ERR_FULL);
+    empty_ring();
+    const uint32_t look_id = (uint32_t)next_id++;
+    TEST_CHECK(IN_TouchFinger(look_id, lx, ly, true) == MOTECH_OK);
+    drain(&events);
+    TEST_CHECK(events.count == 0);
+    TEST_CHECK(IN_TouchFinger(look_id, lx, ly, false) == MOTECH_OK);
+
+    const uint32_t stick_id = (uint32_t)next_id++;
+    TEST_CHECK(IN_TouchFinger(stick_id, sx, sy, true) == MOTECH_OK);
+    empty_ring();
+    fill_ring();
+    TEST_CHECK(IN_TouchFinger(stick_id, sx, up, true) == MOTECH_ERR_FULL);
+    empty_ring();
+    TEST_CHECK(IN_TouchFinger(stick_id, sx, up, true) == MOTECH_OK);
+    drain(&events);
+    const MoTechInputEvent *moved = find(&events, MOTECH_INPUT_AXIS, axis);
+    TEST_CHECK(moved && moved->value < 0.0f);
+    fill_ring();
+    TEST_CHECK(IN_TouchFinger(stick_id, sx, up, false) == MOTECH_ERR_FULL);
+    empty_ring();
+    IN_TouchReset();
+    drain(&events);
+    const MoTechInputEvent *rest = find(&events, MOTECH_INPUT_AXIS, axis);
+    TEST_CHECK(rest && rest->value == 0.0f);
+    set_touch(false);
+}
+
+/**
  * Runs one matrix size in both orientations.
  * @param size A row of the size matrix.
  * @param user Unused.
@@ -191,7 +266,12 @@ int main(void)
     TEST_CHECK(IN_TuneGet(0, IN_TUNE_TOUCH) == 0);
     TEST_CHECK(IN_TouchFinger(1, 0.5f, 0.5f, true) == MOTECH_OK);
     TEST_CHECK(IN_TouchSurface(0.0f, 10.0f) == MOTECH_ERR_INVALID && IN_TouchSurface(NAN, 10.0f) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_TouchSurface(INFINITY, 10.0f) == MOTECH_ERR_INVALID && IN_TouchSurface(10.0f, -1.0f) == MOTECH_ERR_INVALID);
+    TEST_CHECK(!IN_TouchEvent(nullptr) && !IN_TouchEvent(&(SDL_Event){.type = SDL_EVENT_KEY_DOWN}));
     TEST_CHECK(TestMatrix_EachSize(each_size, nullptr) == 0);
+    full_ring(20000, 10984);
+    full_ring(1337, 777);
+    full_ring(419, 1999);
     motech_cvar_registry_destroy(registry);
     puts("touch_bridge ok");
     return 0;

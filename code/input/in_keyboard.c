@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "in_keyboard.h"
 
+#include <stdint.h>
+
 void IN_KeyboardDefaults(IN_KeyboardTuning *tuning)
 {
     *tuning = (IN_KeyboardTuning){IN_WALK_HOLD, 50, IN_WHEEL_KEY_HOLD, IN_WHEEL_PICK_MOUSE, 8,
@@ -11,7 +13,7 @@ static int in_range(int value, int low, int high) { return value >= low && value
 
 int IN_KeyboardValid(const IN_KeyboardTuning *t)
 {
-    return in_range(t->walk_mode, 0, 1) && in_range(t->walk_speed, 25, 90) && in_range(t->wheel_key, 0, 2) &&
+    return t && in_range(t->walk_mode, 0, 1) &&in_range(t->walk_speed, 25, 90) && in_range(t->wheel_key, 0, 2) &&
            in_range(t->wheel_pick, 0, 1) && in_range(t->wheel_cursor_speed, 1, 32) &&
            in_range(t->wheel_select, 0, 1) && in_range(t->number_keys, 0, 1);
 }
@@ -22,7 +24,8 @@ int IN_WalkLevel(IN_WalkLatch *walk, const IN_KeyboardTuning *tuning, int down, 
     if (tuning->walk_mode == IN_WALK_TOGGLE && down && !walk->down) walk->latched = !walk->latched;
     walk->down = down;
     const int walking = tuning->walk_mode == IN_WALK_TOGGLE ? walk->latched : down;
-    return walking ? run * tuning->walk_speed / 100 : run;
+    if (!walking || !in_range(tuning->walk_speed, 25, 90)) return run;
+    return (int)((int64_t)run * tuning->walk_speed / 100);
 }
 
 /* Closing: hold mode picks when the key is let go (or on a click when the click select is chosen, and a release
@@ -63,5 +66,5 @@ IN_WheelStep IN_WheelKeyStep(IN_WheelKey *wheel, const IN_KeyboardTuning *tuning
 
 float IN_WheelCursorGain(const IN_KeyboardTuning *tuning)
 {
-    return tuning->wheel_cursor_speed / 8.0f;
+    return (float)tuning->wheel_cursor_speed / 8.0f;
 }

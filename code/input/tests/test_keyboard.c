@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The keyboard state machines: walk latch and speed, the weapon wheel key modes. No SDL, no timing. */
 #include "input/in_keyboard.h"
+#include <limits.h>
 #include <stdio.h>
+
+#include "test_matrix.h"
 
 static int failures, checks;
 #define CHECK(x) do { ++checks; if (!(x)) { \
@@ -163,8 +166,37 @@ static void wheel_cancel_and_off(void)
     CHECK(!step(&w, &t, 1, 1, 0).held);
 }
 
+static void bad_tuning_and_large_run(void)
+{
+    IN_KeyboardTuning t = tuning();
+    CHECK(!IN_KeyboardValid(NULL));
+    IN_WalkLatch w = {0};
+    CHECK(IN_WalkLevel(&w, &t, 1, INT_MAX) == INT_MAX / 2);
+    CHECK(IN_WalkLevel(&w, &t, 1, INT_MIN) == INT_MIN / 2);
+    t.walk_speed = INT_MAX; /* a speed out of range does not walk */
+    CHECK(IN_WalkLevel(&w, &t, 1, 80) == 80);
+}
+
+/* One press held for a second latches the walk once at every rate, 37 Hz and 984 Hz included. */
+static void press_is_one_edge_at_every_rate(void)
+{
+    IN_KeyboardTuning t = tuning();
+    t.walk_mode = IN_WALK_TOGGLE;
+    t.wheel_key = IN_WHEEL_KEY_TOGGLE;
+    for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT; ++r) {
+        IN_WalkLatch w = {0};
+        IN_WheelKey wheel = {0};
+        for (unsigned i = 0; i < test_matrix_rates[r].hz; ++i) {
+            CHECK(IN_WalkLevel(&w, &t, 1, 80) == 40);
+            CHECK(step(&wheel, &t, 1, 0, 0).held);
+        }
+    }
+}
+
 int main(void)
 {
+    bad_tuning_and_large_run();
+    press_is_one_edge_at_every_rate();
     defaults();
     walk_hold();
     walk_toggle();

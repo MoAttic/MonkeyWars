@@ -50,7 +50,8 @@ static int push_button(uint32_t index, bool down)
 }
 
 /**
- * Queues the left stick axis of seat 1, when its value changed.
+ * Queues the left stick axis of seat 1, when its value changed. A value the ring refuses is not recorded as sent, so
+ * the next step queues it again.
  * @param axis SDL axis number of the stick axis.
  * @param value Value in the SDL direction, down is positive.
  * @param sent The last value queued for the axis.
@@ -60,12 +61,14 @@ static int push_axis(int axis, float value, float *sent)
 {
     if (value == *sent)
         return MOTECH_OK;
-    *sent = value;
     const MoTechInputEvent event = {.type = MOTECH_INPUT_AXIS,
                                     .device = MOTECH_DEVICE_GAMEPAD,
                                     .code = IN_CODE_PAD(SEAT_ONE, IN_PAD_ANALOG_BASE + axis),
                                     .value = value};
-    return IN_SdlPush(&event);
+    const int status = IN_SdlPush(&event);
+    if (status >= 0)
+        *sent = value;
+    return status;
 }
 
 /**
@@ -100,13 +103,30 @@ static int deliver(const MoTechTouchEvents *events)
 }
 
 /**
+ * Queues the zero of the left stick while no finger holds it. The step writes that zero once, on the lift, so a zero the
+ * ring refused is queued again here.
+ * @return MOTECH_OK, or MOTECH_ERR_FULL.
+ */
+static int settle_stick(void)
+{
+    for (size_t i = 0; i < state.count; ++i)
+        if (state.fingers[i].role == MOTECH_TOUCH_ROLE_STICK)
+            return MOTECH_OK;
+    const int x = push_axis(LEFT_X_AXIS, 0.0f, &sent_x);
+    const int y = push_axis(LEFT_Y_AXIS, 0.0f, &sent_y);
+    return x < 0 ? x : y;
+}
+
+/**
  * Steps the touch controls over a finger set and queues the events.
  * @param points The fingers that are down.
  * @param count Number of fingers.
+ * @param applied Receives true when the step took the set, even when the ring then refused an event.
  * @return MOTECH_OK, or a negative status. The state is unchanged when the step refused the set.
  */
-static int step(const MoTechTouchPoint *points, size_t count)
+static int step(const MoTechTouchPoint *points, size_t count, bool *applied)
 {
+    *applied = false;
     if (!state_ready) {
         const int status = motech_touch_state_init(&state);
         if (status < 0)
@@ -116,7 +136,12 @@ static int step(const MoTechTouchPoint *points, size_t count)
     const MoTechTouchFrame frame = {.points = points, .count = count};
     MoTechTouchEvents events = {0};
     const int status = motech_touch_step(&state, &layout, &frame, &events);
-    return status < 0 ? status : deliver(&events);
+    if (status < 0)
+        return status;
+    *applied = true;
+    const int delivered = deliver(&events);
+    const int settled = settle_stick();
+    return delivered < 0 ? delivered : settled;
 }
 
 /**
@@ -146,11 +171,12 @@ int IN_TouchSurface(float width, float height)
  */
 void IN_TouchReset(void)
 {
-    if (!layout_ready || !state_ready || state.count == 0) {
+    if (!layout_ready || !state_ready || (state.count == 0 && sent_x == 0.0f && sent_y == 0.0f)) {
         finger_count = 0;
         return;
     }
-    const int status = step(nullptr, 0);
+    bool applied;
+    const int status = step(nullptr, 0, &applied);
     if (status < 0)
         IN_Log(MOTECH_LOG_ERROR, "the touch release failed: %s", motech_status_name(status));
     finger_count = 0;
@@ -189,11 +215,12 @@ int IN_TouchFinger(uint32_t id, float x, float y, bool down)
             return MOTECH_ERR_FULL;
         next[count++] = (MoTechTouchPoint){id, x, y, true};
     }
-    const int status = step(next, count);
-    if (status == MOTECH_ERR_INVALID || status == MOTECH_ERR_FULL)
-        return status;
-    memcpy(fingers, next, count * sizeof *next);
-    finger_count = count;
+    bool applied;
+    const int status = step(next, count, &applied);
+    if (applied) {
+        memcpy(fingers, next, count * sizeof *next);
+        finger_count = count;
+    }
     return status;
 }
 
@@ -205,6 +232,8 @@ int IN_TouchFinger(uint32_t id, float x, float y, bool down)
 bool IN_TouchEvent(const SDL_Event *event)
 {
     bool down;
+    if (!event)
+        return false;
     switch (event->type) {
     case SDL_EVENT_FINGER_DOWN:
     case SDL_EVENT_FINGER_MOTION: down = true; break;

@@ -4,6 +4,7 @@
  */
 #include "in_pakfmt.h"
 
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -52,11 +53,11 @@ uint32_t in_pakfmt_crc32(const uint8_t *data, uint32_t bytes, uint32_t seed)
     for (uint32_t i = 0; i < 256; i++) {
         uint32_t v = i;
         for (int j = 0; j < 8; j++)
-            v = (v >> 1) ^ ((v & 1) ? 0xEDB88320u : 0u);
+            v = (v >> 1u) ^ ((v & 1u) != 0u ? 0xEDB88320u : 0u);
         table[i] = v;
     }
     while (bytes--)
-        crc = table[(crc ^ *data++) & 0xFF] ^ (crc >> 8);
+        crc = table[(crc ^ (uint32_t)*data++) & 0xFFu] ^ (crc >> 8u);
     return ~crc;
 }
 
@@ -89,7 +90,7 @@ static void put_host32(uint8_t *p, uint32_t v)
  */
 static uint32_t get_be32(const uint8_t *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+    return ((uint32_t)p[0] << 24u) | ((uint32_t)p[1] << 16u) | ((uint32_t)p[2] << 8u) | (uint32_t)p[3];
 }
 
 /**
@@ -99,9 +100,9 @@ static uint32_t get_be32(const uint8_t *p)
  */
 static void put_be32(uint8_t *p, uint32_t v)
 {
-    p[0] = (uint8_t)(v >> 24);
-    p[1] = (uint8_t)(v >> 16);
-    p[2] = (uint8_t)(v >> 8);
+    p[0] = (uint8_t)(v >> 24u);
+    p[1] = (uint8_t)(v >> 16u);
+    p[2] = (uint8_t)(v >> 8u);
     p[3] = (uint8_t)v;
 }
 
@@ -134,7 +135,7 @@ static void put_host16(uint8_t *p, uint16_t v)
  */
 static void put_be16(uint8_t *p, uint16_t v)
 {
-    p[0] = (uint8_t)(v >> 8);
+    p[0] = (uint8_t)((uint32_t)v >> 8u);
     p[1] = (uint8_t)v;
 }
 
@@ -145,7 +146,7 @@ static void put_be16(uint8_t *p, uint16_t v)
  */
 static uint16_t get_be16(const uint8_t *p)
 {
-    return (uint16_t)((p[0] << 8) | p[1]);
+    return (uint16_t)(((uint32_t)p[0] << 8u) | (uint32_t)p[1]);
 }
 
 /**
@@ -154,8 +155,8 @@ static uint16_t get_be16(const uint8_t *p)
  */
 static void profiles_to_card(uint8_t *packet)
 {
-    for (uint32_t r = 0; r < IN_PAKFMT_PROFILES; r++)
-        for (uint32_t w = 0; w < PROFILE_WORDS; w++) {
+    for (size_t r = 0; r < IN_PAKFMT_PROFILES; r++)
+        for (size_t w = 0; w < PROFILE_WORDS; w++) {
             uint8_t *p = packet + r * IN_PAKFMT_PROFILE_BYTES + profile_words[w];
             put_be32(p, host32(p));
         }
@@ -168,8 +169,8 @@ static void profiles_to_card(uint8_t *packet)
  */
 static void profiles_to_host(uint8_t *packet)
 {
-    for (uint32_t r = 0; r < IN_PAKFMT_PROFILES; r++)
-        for (uint32_t w = 0; w < PROFILE_WORDS; w++) {
+    for (size_t r = 0; r < IN_PAKFMT_PROFILES; r++)
+        for (size_t w = 0; w < PROFILE_WORDS; w++) {
             uint8_t *p = packet + r * IN_PAKFMT_PROFILE_BYTES + profile_words[w];
             put_host32(p, get_be32(p));
         }
@@ -203,10 +204,12 @@ void in_pakfmt_players_encode(uint8_t *packet)
 /**
  * Converts card bytes of a player packet to host order.
  * @param packet IN_PAKFMT_PLAYER_BYTES bytes, rewritten in place when the checksum fits.
- * @return IN_PAKFMT_CART, or IN_PAKFMT_BAD with the bytes untouched.
+ * @return IN_PAKFMT_CART, or IN_PAKFMT_BAD with the bytes untouched or a null packet.
  */
 IN_PakFmt in_pakfmt_players_decode(uint8_t *packet)
 {
+    if (!packet)
+        return IN_PAKFMT_BAD;
     const uint32_t crc = in_pakfmt_crc32(packet, IN_PAKFMT_PLAYER_CRC_BYTES, PLAYER_SEED);
     if (crc != get_be32(packet + WORD_AT_CHECKSUM))
         return IN_PAKFMT_BAD;
@@ -221,7 +224,7 @@ IN_PakFmt in_pakfmt_players_decode(uint8_t *packet)
  */
 void in_pakfmt_control_encode(uint8_t *record)
 {
-    for (uint32_t i = 0; i < 4; i++)
+    for (size_t i = 0; i < 4; i++)
         put_be16(record + 2 * i, host16(record + 2 * i));
     put_be32(record + CONTROL_CRC_BYTES, in_pakfmt_crc32(record, CONTROL_CRC_BYTES, CONTROL_SEED));
 }
@@ -229,14 +232,16 @@ void in_pakfmt_control_encode(uint8_t *record)
 /**
  * Converts card bytes of a controller record to host order.
  * @param record IN_PAKFMT_CONTROL_BYTES bytes, rewritten in place when the checksum fits.
- * @return IN_PAKFMT_CART, or IN_PAKFMT_BAD with the bytes untouched.
+ * @return IN_PAKFMT_CART, or IN_PAKFMT_BAD with the bytes untouched or a null record.
  */
 IN_PakFmt in_pakfmt_control_decode(uint8_t *record)
 {
+    if (!record)
+        return IN_PAKFMT_BAD;
     const uint32_t crc = in_pakfmt_crc32(record, CONTROL_CRC_BYTES, CONTROL_SEED);
     if (crc != get_be32(record + CONTROL_CRC_BYTES))
         return IN_PAKFMT_BAD;
-    for (uint32_t i = 0; i < 4; i++)
+    for (size_t i = 0; i < 4; i++)
         put_host16(record + 2 * i, get_be16(record + 2 * i));
     put_host32(record + CONTROL_CRC_BYTES, crc);
     return IN_PAKFMT_CART;

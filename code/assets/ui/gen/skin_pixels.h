@@ -1,11 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The pixels of the theme's skins. The cartridge draws its menu panels as scanline gradients and not as one texture, so
- * there is no ROM image to cut a 9 rect from: each skin is made here, at the size and with the insets the theme names,
- * and the engine registers the result as it does any texture. The panel, the console drawer and the console grip are the
- * metallic frame template of the Artist's MonkeyWars 1.1 spec: a 2 texel gunmetal bevel, square corners with a chamfer,
- * a rivet and an amber notch, smooth gradient edges with no ribs, an amber hairline and recessed glass. The other skins
- * are plain bodies with a rim in the theme's rim color. A pack that ships a PNG at the
- * skin's pack path is not read yet. */
+/* The pixels of the theme's skins. The cartridge draws its menu boxes as fills and not as one texture, so there is no ROM
+ * image to cut a 9 rect from: each skin is made here, at the size and with the insets the theme names, and the engine
+ * registers the result as it does any texture. The menu panel is black glass in a cut corner gold rim with a grip rail
+ * down each side. The inset frame and the socket are gunmetal frames with an amber hairline, the console drawer and its
+ * grip keep the drawer's own template and the other skins are plain bodies. A pack that ships a PNG at the skin's pack
+ * path is not read yet. */
 #ifndef SKIN_PIXELS_H
 #define SKIN_PIXELS_H
 

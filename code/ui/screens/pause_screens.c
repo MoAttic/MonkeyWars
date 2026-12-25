@@ -41,8 +41,8 @@ enum { PAUSE_NOTICE_LINES = 5 };
  * by 656 pixels: the width that holds the longest line at the menu's font scale (157 archive pixels, 176.9 units), the pad
  * beside it and the blank room above the prompt. */
 #define PAUSE_NOTICE_ROW_W 177.7f
-#define PAUSE_NOTICE_PAD_X 2.5f
-#define PAUSE_NOTICE_BLANK_H 24.75f
+#define PAUSE_NOTICE_PAD_X 1.25f
+#define PAUSE_NOTICE_BLANK_H 22.05f
 
 /**
  * One text key and the words it shows: the cartridge string id, or for a string rom_text.c does not number the words

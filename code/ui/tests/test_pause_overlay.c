@@ -400,8 +400,8 @@ static void check_rumble_notice(const MwuiTheme *theme)
             Test_Check(seen->row_skins == 0 && rec.focus_quads == 0, "no line wears a bar or a button");
             const float tol = 2e-5f * fmaxf(w, h) + 0.05f;
             const float box_w = seen->panel_x1 - seen->panel_x0, box_h = seen->panel_y1 - seen->panel_y0;
-            Test_Check(seen->panel_quads > 0 && fabsf(box_w - 190.7f * scale) <= 2.0f * tol &&
-                           fabsf(box_h - 148.5f * scale) <= 2.0f * tol,
+            Test_Check(seen->panel_quads > 0 && fabsf(box_w - 188.2f * scale) <= 2.0f * tol &&
+                           fabsf(box_h - 145.8f * scale) <= 2.0f * tol,
                        "one bordered box holds the notice");
             Test_Check(fabsf(seen->panel_x0 + seen->panel_x1 - w) <= 2.0f * tol &&
                            fabsf(seen->panel_y0 + seen->panel_y1 - h) <= 2.0f * tol,
@@ -417,12 +417,10 @@ static void check_rumble_notice(const MwuiTheme *theme)
                        "the cap has the opacity of the words and its own colors");
         }
     }
-    /* The glass of the box is the one of a native frame at 1920 by 1080, x 534 to 1381 and y 209 to 865. The skin's soft shadow
-     * takes the last 5 texels right and below. */
+    /* The box is the one of a native frame at 1920 by 1080, x 534 to 1381 and y 209 to 865. */
     (void)draw_alone(PAUSE_SCREEN_START);
-    const float shadow = 5.0f * mwui_skin_texel(mwui_theme_skin(theme, MWUI_SKIN_PANEL)) * 1080.0f / theme->design_h;
-    Test_Check(fabsf(rec.seen.panel_x0 - 534.0f) <= 5.0f && fabsf(rec.seen.panel_x1 - shadow - 1381.0f) <= 5.0f &&
-                   fabsf(rec.seen.panel_y0 - 209.0f) <= 5.0f && fabsf(rec.seen.panel_y1 - shadow - 865.0f) <= 5.0f,
+    Test_Check(fabsf(rec.seen.panel_x0 - 534.0f) <= 5.0f && fabsf(rec.seen.panel_x1 - 1381.0f) <= 5.0f &&
+                   fabsf(rec.seen.panel_y0 - 209.0f) <= 5.0f && fabsf(rec.seen.panel_y1 - 865.0f) <= 5.0f,
                "the notice box has the native place and size");
     /* A rebind shows at the next draw, and with no key bound the line is plain words. */
     bind_confirm("f5");

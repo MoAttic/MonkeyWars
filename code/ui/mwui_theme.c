@@ -11,7 +11,7 @@ static const MwuiTheme k_shared = {
     .design_h = 240.0f,
     .skin =
         {
-            /* Translucent dark-to-amber CRT scanline glass with a soft right/bottom drop shadow. */
+            /* Black glass in a cut corner gold rim with a ribbed grip rail down each side. */
             [MWUI_SKIN_PANEL] = {"textures/ui/frame.png", 64, 64, 8, 8, 8, 8, 0.5f,
                                   MWUI_TILE_EDGES | MWUI_TILE_CENTRE_Y},
             /* The console drawer: 14 texel side edges, a 15 texel lip, no top edge. */

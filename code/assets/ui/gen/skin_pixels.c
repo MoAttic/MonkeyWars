@@ -118,42 +118,20 @@ static Texel frame_texel(const FrameStyle *s, int x, int y, int w, int h)
     return solid(ramp_at(k_edge_ramp, 7, along(m - 2, E - 4), x, y), 255);
 }
 
-/* Translucent dark-to-amber CRT scanline glass panel with a soft right/bottom drop shadow. */
-static Texel panel_texel(int x, int y, int w, int h)
+/* The menu panel: black glass at the alpha of the original menu box, a gold rim that cuts the four corners on the diagonal
+ * and a ribbed grip rail down each side. The rails stand in the side cells the skin tiles, whose 48 rows hold a whole number
+ * of ribs, so a panel of any height carries them unbroken. */
+static Texel panel_texel(int x, int y, int w, int h, uint32_t gold)
 {
-    enum { SHADOW = 5, OFFSET = 4, PANEL_BAND = 3, PANEL_RIM = 2, PANEL_TOP_LIT = 8, PANEL_FOOT = 3, PANEL_SIDE = 3 };
-    const int in_glass = x < w - SHADOW && y < h - SHADOW;
-    if (!in_glass) {
-        if (x < OFFSET || y < OFFSET)
-            return (Texel){0, 0, 0, 0};
-        const int dx = x >= w - SHADOW ? x - (w - SHADOW) : 0;
-        const int dy = y >= h - SHADOW ? y - (h - SHADOW) : 0;
-        const int dist = dx > dy ? dx : dy;
-        const unsigned a = dist < SHADOW ? (unsigned)(SHADOW - dist) * 105u / (unsigned)SHADOW : 0u;
-        return (Texel){0, 0, 0, a};
-    }
-    /* CRT scanline bands of PANEL_BAND texels each: a dark warm charcoal band and a translucent amber glow band. A band
-     * is several texels tall so it stays a crisp stripe under linear filtering at any window size, and the pitch of two
-     * bands divides the 48 texel centre cell that the skin tiles, so the stripes run unbroken down a tall panel. */
-    const int glow = (y / PANEL_BAND) % 2;
-    Texel t = glow ? (Texel){58, 38, 6, 162} : (Texel){16, 11, 2, 168};
-    const int glass_h = h - SHADOW;
-    const int glass_w = w - SHADOW;
-    if (y < PANEL_RIM) /* the bright amber rim along the top edge */
-        return (Texel){226, 150, 26, 255};
-    if (y == PANEL_RIM) /* and its falloff into the glass */
-        return (Texel){132, 86, 14, 224};
-    unsigned shade = 100;
-    if (y < PANEL_TOP_LIT)
-        shade = 100u + (unsigned)(PANEL_TOP_LIT - y) * 4u; /* a lit lip under the rim */
-    else if (y >= glass_h - PANEL_FOOT)
-        shade = 62; /* the dark foot of the glass */
-    if (x < PANEL_SIDE || x >= glass_w - PANEL_SIDE)
-        shade = shade * 72u / 100u; /* the darker vertical edges */
-    t.r = t.r * shade / 100u > 255u ? 255u : t.r * shade / 100u;
-    t.g = t.g * shade / 100u > 255u ? 255u : t.g * shade / 100u;
-    t.b = t.b * shade / 100u > 255u ? 255u : t.b * shade / 100u;
-    return t;
+    enum { PANEL_EDGE = 8, CUT = 6, RIM = 2, RAIL_END = 6, RIB = 6, RIB_LIT = 3, GLASS_ALPHA = 192 };
+    const int cx = imin(x, w - 1 - x), cy = imin(y, h - 1 - y);
+    if (cx + cy < CUT)
+        return (Texel){0, 0, 0, 0};
+    if (cx < RIM || cy < RIM || cx + cy < CUT + RIM)
+        return solid(gold, 255);
+    if (cx < RAIL_END && y >= PANEL_EDGE && y < h - PANEL_EDGE)
+        return solid((y - PANEL_EDGE) % RIB < RIB_LIT ? k_gun[9] : k_gun[1], 255);
+    return solid(0x000000u, GLASS_ALPHA);
 }
 
 static const FrameStyle k_inset = {14, 0, 1, 0x0C1014u, 0}; /* the bay is clear: the backdrop shows through */
@@ -330,7 +308,7 @@ size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t 
             Texel t;
             switch (skin) {
             case MWUI_SKIN_PANEL:
-                t = panel_texel(x, y, spec->width, spec->height);
+                t = panel_texel(x, y, spec->width, spec->height, theme->color[MWUI_COLOR_GOLD]);
                 break;
             case MWUI_SKIN_FRAME_INSET:
                 t = frame_texel(&k_inset, x, y, spec->width, spec->height);

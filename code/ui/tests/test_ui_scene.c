@@ -709,9 +709,11 @@ static void check_soft_pane(const MwuiTheme *theme, const UI_Assets *assets, con
     }
     Test_Check(near(end, 1080.0f, 1e-3f) && alpha < 16 && drawn(image_px) > 2 * 16, "the pane reaches its end in fine steps");
 
-    /* The bands of a part of a picture round differently in every window, and none may pass the foot of the part. */
+    /* The bands of a part of a picture round differently in every window, and none may pass the foot of the part: the
+     * game's renderer refuses the whole menu for one source past its picture, by however little. A part 3 rows high is one
+     * whose shares do not come out even in a float. */
     static const MwuiNode part = {.kind = MWUI_IMAGE, .text_key = "portrait", .fit = MWUI_FIT_STRETCH,
-                                  .cells = {0, 0, 284, 222}, .part = {0, 1, 8, 3}, .soft = {0, 222, 10}};
+                                  .cells = {0, 0, 284, 222}, .part = {0, 0, 8, 3}, .soft = {0, 222, 10}};
     static const MwuiNode part_page = {.kind = MWUI_PAGE, .children = &part, .child_count = 1};
     const UI_Scene part_scene = {.root = &part_page, .theme = theme, .design_w = theme->design_w,
                                  .design_h = theme->design_h, .text = words};
@@ -722,7 +724,7 @@ static void check_soft_pane(const MwuiTheme *theme, const UI_Assets *assets, con
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, 640.0f, (float)tall) == MOTECH_OK, "a part on a soft pane draws");
         for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
-            past += rec.log[i].pixels == image_px && rec.log[i].src.y + rec.log[i].src.h > 4.0f;
+            past += rec.log[i].pixels == image_px && rec.log[i].src.y + rec.log[i].src.h > 3.0f;
     }
     Test_Check(past == 0, "no band of a picture passes the foot of its part");
 

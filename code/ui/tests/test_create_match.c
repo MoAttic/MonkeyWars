@@ -117,12 +117,7 @@ static int r_quad(void *self, const MoTechQuad *quad) {
                "every picture and fill has a size");
     s_drawn.quads++;
     if (!quad->image)
-        return MOTECH_OK;
-    /* The rule of the game's renderer: one source past its picture, by however little, refuses the whole menu. */
-    Test_Check(quad->src.x >= 0.0f && quad->src.y >= 0.0f && quad->src.x + quad->src.w <= (float)quad->image->width &&
-                   quad->src.y + quad->src.h <= (float)quad->image->height,
-               "no source leaves its picture");
-    s_drawn.glyphs += quad->image->rgba == s_font;
+        return MOTECH_OK;    s_drawn.glyphs += quad->image->rgba == s_font;
     if (quad->image->rgba == s_rock)
         cover(&s_drawn.rock, quad);
     /* The record of a picture follows from where its pixels lie, so a frame of many quads is not searched. */

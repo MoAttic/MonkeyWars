@@ -19,7 +19,7 @@ static void names(void) {
                "arena names and their ends");
     for (int i = 0; i < COM_MATCH_LEVELS; ++i) {
         char id[8];
-        snprintf(id, sizeof id, "%d", i);
+        (void)snprintf(id, sizeof id, "%d", i);
         Test_Check(Com_MatchLevelFind(id) == i && Com_MatchLevelFind(Com_MatchLevelName(i)) == i,
                    "every arena by id and by name");
     }
@@ -127,8 +127,8 @@ static void cameras(void) {
         for (int views = 1; views <= COM_MATCH_BOTS_MAX; ++views) {
             char a[8], b[8];
             const char *argv[] = {a, b};
-            snprintf(a, sizeof a, "%d", players);
-            snprintf(b, sizeof b, "%d", views);
+            (void)snprintf(a, sizeof a, "%d", players);
+            (void)snprintf(b, sizeof b, "%d", views);
             Com_MatchSpecDefault(&spec);
             before = spec;
             err[0] = '\0';
@@ -340,7 +340,7 @@ typedef struct {
 static bool fake_start(void *context, const Com_MatchSpec *spec, char *err, size_t err_size) {
     Starts *starts = context;
     if (starts->refuse) {
-        snprintf(err, err_size, "no level data");
+        (void)snprintf(err, err_size, "no level data");
         return false;
     }
     ++starts->starts;
@@ -355,7 +355,7 @@ typedef struct {
 } Host;
 static void capture(void *user, const char *text) {
     Host *host = user;
-    snprintf(host->last, sizeof host->last, "%s", text);
+    (void)snprintf(host->last, sizeof host->last, "%s", text);
 }
 static void host_open(Host *host) {
     host->cvars = motech_cvar_registry_create();
@@ -423,7 +423,7 @@ static void console(void) {
                "demo runs the pending seed as a demo and leaves the pending spec alone");
     for (int views = 1; views <= 4; ++views) {
         char text[16];
-        snprintf(text, sizeof text, "views %d", views);
+        (void)snprintf(text, sizeof text, "views %d", views);
         line(&common, text);
         Test_Check(console.spec.viewports == views, "views sets one to four demo views");
         line(&common, "demo 4");

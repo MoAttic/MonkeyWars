@@ -216,7 +216,7 @@ static void badges(void) {
             Test_Check(!memcmp(first, again, sizeof first), "applying again changes nothing");
             for (int total = 0; total < COM_SEED_TOTALS; ++total) {
                 int32_t value;
-                memcpy(&value, first + COM_PROFILE_TOTALS + 4 * total, sizeof value);
+                memcpy(&value, first + COM_PROFILE_TOTALS + 4 * (size_t)total, sizeof value);
                 Test_Check(value >= 1 && value <= 999, "totals stay small and positive");
             }
         }
@@ -277,11 +277,11 @@ static bool has_profile(void *context, int profile) {
 }
 static bool get_bit(void *context, int profile, Com_AwardBank bank, int index) {
     (void)context;
-    return (profile_masks[profile][bank] >> index & 1) != 0;
+    return (profile_masks[profile][bank] >> (unsigned)index & 1U) != 0;
 }
 static void set_bit(void *context, int profile, Com_AwardBank bank, int index, bool on) {
     (void)context;
-    const uint64_t bit = (uint64_t)1 << index;
+    const uint64_t bit = UINT64_C(1) << (unsigned)index;
     profile_masks[profile][bank] =
         on ? profile_masks[profile][bank] | bit : profile_masks[profile][bank] & ~bit;
 }
@@ -319,7 +319,7 @@ static void awards(void) {
     for (int profile = 0; profile < COM_PROFILES; ++profile)
         Test_Check(profile_masks[profile][COM_AWARD_BADGE] == 0, "a refused line changes nothing");
     (void)motech_console_exec(console, "badge mask FFFFFFFFFFFFFFFF");
-    Test_Check(Com_AwardMask(&award, 0, COM_AWARD_BADGE) == (UINT64_C(1) << 36) - 1 &&
+    Test_Check(Com_AwardMask(&award, 0, COM_AWARD_BADGE) == (UINT64_C(1) << 36U) - 1U &&
                    profile_masks[1][COM_AWARD_BADGE] == 0,
                "the mask is cut to the bank and skips absent profiles");
 

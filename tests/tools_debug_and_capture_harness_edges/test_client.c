@@ -308,7 +308,7 @@ static void script_play(void) {
     Test_Check(!pad.buttons && !pad.x && !pad.y, "no such poll");
     for (long poll = INT_MAX - 500L; poll < INT_MAX + 500L; ++poll) {
         runner_combat_pad(RUNNER_PADS - 1, poll, &pad);
-        Test_Check(pad.x >= -60 && pad.x <= 60 && !(pad.buttons & RUNNER_START),
+        Test_Check(pad.x >= -60 && pad.x <= 60 && !((unsigned)pad.buttons & (unsigned)RUNNER_START),
                    "combat past INT_MAX");
     }
 }

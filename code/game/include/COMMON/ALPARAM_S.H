@@ -1,11 +1,9 @@
-#include "PORT/PTR_OPS.H"
-#line 1
 #ifndef COMMON_ALPARAM_S_H
 #define COMMON_ALPARAM_S_H
+#include "PORT/PTR_OPS.H"
 #include "TYPES.H"
 struct ALParam_s;
 typedef struct ALParam_s ALParam_s;
-
 
 extern float g_audioEnvelopeRateScale;
 
@@ -14,14 +12,10 @@ extern float g_resamplerInitialRatio;
 struct ALFilter_s;
 typedef struct ALFilter_s ALFilter_s;
 
-struct ALFilter_s;
 struct ALFilter_s {
     void *source;
-#line 18
     void *handler;
-#line 19
     void *setParam;
-#line 20
     s16 inp;
     s16 outp;
     s32 type;
@@ -47,23 +41,19 @@ enum {
     AL_FILTER_STOP_VOICE = 15,
     AL_FILTER_SET_FXAMT = 16
 };
-struct ALParam_s;
 struct ALParam_s {
     void *next;
-#line 48
     s32 delta;
     s16 type;
     union {
         s32 i;
         f32 f;
         void *p;
-#line 54
     } data;
     union {
         s32 i;
         f32 f;
         void *p;
-#line 59
     } moredata;
 };
 /* AL_FILTER_START_VOICE update: optional unity pitch, then the wavetable to start. */
@@ -71,12 +61,10 @@ struct ALStartParam;
 typedef struct ALStartParam ALStartParam;
 struct ALStartParam {
     void *next;
-#line 66
     s32 delta;
     s16 type;
     s16 unity;
     void *wave;
-#line 70
 };
 /* AL_FILTER_FREE_VOICE update: the physical voice to return to the synth driver. */
 struct PVoice_s;
@@ -84,20 +72,15 @@ struct ALFreeParam;
 typedef struct ALFreeParam ALFreeParam;
 struct ALFreeParam {
     void *next;
-#line 77
     s32 delta;
     s16 type;
     void *pvoice;
-#line 80
 };
 
 struct ALEnvMixer;
-struct ALFilter_s;
-struct ALParam_s;
 struct ALEnvMixer {
     ALFilter_s filter;
     void *state;
-#line 88
     s16 pan;
     s16 volume;
     s16 cvolL;
@@ -114,13 +97,11 @@ struct ALEnvMixer {
     s32 segEnd;
     s32 first;
     void *ctrlList;
-#line 104
     void *ctrlTail;
-#line 105
     void *sources;
-#line 106
     s32 motion;
 };
+typedef struct ALEnvMixer ALEnvMixer;
 
 typedef signed short AudioPoleFilterState[4];
 
@@ -132,37 +113,19 @@ struct AudioLowPassFilter {
         s16 taps[16];
         s64 alignment;
     } coefficients;
-#line 119
     void *state;
-#line 120
     s32 first;
 };
-
-struct AudioLowPassFilter;
 typedef struct AudioLowPassFilter AudioLowPassFilter;
-
-
 
 struct LogTab;
 typedef struct LogTab LogTab;
-
-struct LogTab;
 struct LogTab {
     f64 v[8];
 };
-#include "COMMON/AUDIO_ENVELOPE_INTERNAL.H"
-
-struct ALEnvMixer;
-typedef struct ALEnvMixer ALEnvMixer;
-
 
 extern f64 frexp(f64 inputValue, s32 *exponentOut);
 
 extern float g_audioEnvelopeFallbackRate;
 
-
-
-
-#if defined(__has_include)
-#endif
 #endif

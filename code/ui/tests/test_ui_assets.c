@@ -9,7 +9,7 @@
 #include <string.h>
 
 #include "../../../tests/test_check.h"
-#include "../menu_grade.h"
+#include "../menu_rock.h"
 #include "../ui_assets.h"
 #include "ui_test_pack.h"
 
@@ -109,11 +109,10 @@ static void check_rock(const Fixture *fixture, uint32_t width, uint32_t height)
                "an odd or tall rock composites");
     const MoTechImage *rock = UI_AssetsRock(assets);
     Test_Check(rock && rock->width == width && rock->height == height, "the rock keeps its size");
-    /* Clear of the inset and its seam the stone is one flat colour, graded the same in the first texel and the last. */
-    uint8_t flat[3] = {90, 90, 90};
-    menu_grade_rgb(flat);
+    /* Clear of the inset and its seam the stone is one flat colour, lifted the same in the first texel and the last. */
+    const uint8_t flat[3] = {90 + MENU_ROCK_LIFT, 90 + MENU_ROCK_LIFT, 90 + MENU_ROCK_LIFT};
     Test_Check(memcmp(rock->rgba, flat, 3) == 0 && memcmp(rock->rgba + bytes - 4u, flat, 3) == 0,
-               "the composite grades the whole rock, to its last texel");
+               "the composite lifts the whole rock, to its last texel");
     check_added_sizes(assets);
     UI_AssetsFree(assets);
     free(rock_px);

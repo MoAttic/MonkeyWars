@@ -44,9 +44,8 @@ typedef struct UI_Scene {
 
 /**
  * What a scene lays behind its tree, edge to edge of the target.
- * BLACK is opaque black. TITLE is the rock zoomed to cover, graded to calm stone under a smooth vignette. ROCK is the
- * rock zoomed to cover with one uniform scale, centred across and biased down, with its inset image on it. LOADOUT is the
- * dark steel of a loadout bay. LIVE dims the match behind the menu, or is ROCK when no world is behind it. PAUSE lays the
+ * BLACK is opaque black. TITLE is the healed rock zoomed to cover under a smooth vignette. ROCK is the healed rock zoomed
+ * to cover with one uniform scale and centred, with nothing over it. LOADOUT is the dark steel of a loadout bay. LIVE dims the match behind the menu, or is ROCK when no world is behind it. PAUSE lays the
  * measured tint of the cartridge's pause panel over the whole target and over the match, never the rock. A pause scene
  * draws no skin but its panels, its rows draw from the white bank and the focused row sits on a flat bar.
  */

@@ -19,7 +19,7 @@
 #include <unistd.h>
 
 #include "../../../tests/test_check.h"
-#include "../menu_grade.h"
+#include "../menu_rock.h"
 #include "../ui_assets.h"
 #include "../ui_text.h"
 
@@ -515,43 +515,41 @@ static void check_art(const MoTechImage *const banks[BANKS])
     Test_Check(font && font->metrics.widths['I' - UI_FONT_FIRST] == 6 && font->metrics.bank_count == BANKS &&
                    font->banks[2] == banks[2],
                "the assets font carries the archive metrics and its banks");
+
+    /* The ink of the menu font is white, with the shade of the glyph as its alpha, so a tint shows as it is. */
+    const UI_Font *ink = UI_AssetsInkFont(assets);
+    Test_Check(ink && ink->metrics.bank_count == 1 && ink->metrics.widths['I' - UI_FONT_FIRST] == 6 &&
+                   ink->banks[0]->width == banks[0]->width && ink->banks[0]->rgba[0] == 255 && ink->banks[0]->rgba[3] == 255,
+               "the ink font is the menu font in white");
+    Test_Check(UI_AssetsInkFont(nullptr) == nullptr, "no assets have no ink");
     UI_AssetsFree(assets);
 
-    /* Seam bridging: a bright green vertical stripe at x=18 on the rock edge is interpolated across the band. */
-    enum { RW = 284, RH = 183, IW = 67, IH = 73 };
+    /* The inset is darker than the rock. Healed, no edge of it is a step any more, in a rock four times as large. */
+    enum { RW = 284, RH = 183, IW = 67, IH = 73, ROCK_TONE = 100, INSET_TONE = 70, SOFT = 4 };
     uint8_t *big_rock = malloc((size_t)RW * RH * 4u);
     uint8_t *big_inset = malloc((size_t)IW * IH * 4u);
     Test_Check(big_rock && big_inset, "rock seam buffers allocate");
-    for (size_t i = 0; i < (size_t)RW * RH; i++) {
-        big_rock[i * 4 + 0] = 60;
-        big_rock[i * 4 + 1] = 48;
-        big_rock[i * 4 + 2] = 36;
-        big_rock[i * 4 + 3] = 255;
-    }
-    for (int y = 110; y < RH; y++) {
-        uint8_t *p = big_rock + ((size_t)y * RW + 17) * 4u;
-        p[0] = 0; p[1] = 255; p[2] = 0; p[3] = 255;
-    }
-    for (size_t i = 0; i < (size_t)IW * IH; i++) {
-        big_inset[i * 4 + 0] = 60;
-        big_inset[i * 4 + 1] = 48;
-        big_inset[i * 4 + 2] = 36;
-        big_inset[i * 4 + 3] = 255;
-    }
+    memset(big_rock, ROCK_TONE, (size_t)RW * RH * 4u);
+    memset(big_inset, INSET_TONE, (size_t)IW * IH * 4u);
     MoTechImage seam_art[UI_ART_COUNT] = {{RW, RH, big_rock}, {IW, IH, big_inset}};
-    UI_Assets *bridged = nullptr;
-    Test_Check(UI_AssetsBorrow(skins, banks, &metrics, seam_art, &bridged) == MOTECH_OK && bridged, "bridged assets build");
-    const MoTechImage *rock_out = UI_AssetsRock(bridged);
-    const MoTechImage *vig_out = UI_AssetsVignette(bridged);
-    Test_Check(rock_out && rock_out->width == RW && rock_out->height == RH, "bridged rock keeps its size");
+    UI_Assets *healed = nullptr;
+    Test_Check(UI_AssetsBorrow(skins, banks, &metrics, seam_art, &healed) == MOTECH_OK && healed, "healed assets build");
+    const MoTechImage *rock_out = UI_AssetsRock(healed);
+    const MoTechImage *vig_out = UI_AssetsVignette(healed);
+    Test_Check(rock_out && rock_out->width == RW * MENU_ROCK_ZOOM && rock_out->height == RH * MENU_ROCK_ZOOM,
+               "the small rock of the archive is enlarged");
     Test_Check(vig_out && vig_out->width == 256 && vig_out->height == 144, "smooth vignette texture builds");
-    const uint8_t *seam_px = rock_out->rgba + ((size_t)140 * RW + 17) * 4u;
-    /* the whole stone takes the menu grade, so a bridged pixel is the grade of its neighbours, never the seam's green */
-    uint8_t graded[3] = {60, 48, 36};
-    menu_grade_rgb(graded);
-    Test_Check(seam_px[0] == graded[0] && seam_px[1] == graded[1] && seam_px[2] == graded[2],
-               "green seam at x=17 is bridged cleanly");
-    UI_AssetsFree(bridged);
+    const uint8_t *row = rock_out->rgba + (size_t)140 * MENU_ROCK_ZOOM * rock_out->width * 4u;
+    int widest = 0, darkest = 255;
+    for (size_t x = 1; x < rock_out->width; ++x) {
+        const int step = abs(row[4 * x] - row[4 * (x - 1)]);
+        widest = step > widest ? step : widest;
+        darkest = row[4 * x] < darkest ? row[4 * x] : darkest;
+    }
+    Test_Check(widest <= SOFT, "the inset has no edge left in the rock");
+    Test_Check(darkest == INSET_TONE + MENU_ROCK_LIFT && row[0] == ROCK_TONE + MENU_ROCK_LIFT,
+               "the inset and the rock keep their tones away from the seam, lifted alike");
+    UI_AssetsFree(healed);
     free(big_rock);
     free(big_inset);
 

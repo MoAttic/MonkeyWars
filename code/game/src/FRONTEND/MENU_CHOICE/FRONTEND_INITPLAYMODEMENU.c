@@ -377,6 +377,20 @@ int Frontend_ModeFadeLanded(int target) {
     return g_gameSession.mode == target && g_gameSession.phase == 1;
 }
 
+/* Ends the fade in of the title at once, so the main menu shows at its full light on the tick it is entered. Returns 1 when
+ * the title stands clear, 0 when a fade out or a mode change is in flight, which this leaves alone. */
+int Frontend_EndTitleFade(void) {
+    enum { TRANSITION_MODE = 20, FADE_OUT = 2 };
+
+    if (g_gameSession.phase == FADE_OUT || g_gameSession.mode == TRANSITION_MODE) {
+        return 0;
+    }
+    g_gameSession.phase = 0;
+    g_gameSession.timer = 1.0f;
+    g_gameSession.fastFade = 0;
+    return 1;
+}
+
 /* Tells whether the first profile has finished a one player trial, which a new game would clear. */
 int Frontend_HasPlayedLevels(void) {
     const unsigned char *played = ProfileStorage() + 0x7e;

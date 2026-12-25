@@ -13,7 +13,7 @@ enum { MAX_DEPTH = 32, MAX_CHILDREN = 128 };
 
 MwuiSkin mwui_node_skin(const MwuiNode *node)
 {
-    if (!node || node->plain || node->caption || node->bare)
+    if (!node || node->plain || node->caption || node->bare || node->glass)
         return MWUI_SKIN_NONE;
     if (node->skin != MWUI_SKIN_NONE)
         return node->skin;
@@ -111,7 +111,7 @@ float mwui_panel_cross(const MwuiNode *panel, const MwuiTheme *theme, float scal
         return 0.0f;
     if (panel->stretch)
         return box;
-    const float w = panel_band(theme, scale, measured);
+    const float w = panel->glass ? measured : panel_band(theme, scale, measured);
     return w > box ? box : w;
 }
 
@@ -144,7 +144,7 @@ static Size measure(const MwuiNode *n, const MwuiTheme *theme, float scale, int 
         const int horizontal = n->kind == MWUI_HBOX;
         for (int i = 0; i < count; i++) {
             Size c = measure(&n->children[i], theme, scale, depth + 1);
-            if (n->kind == MWUI_VBOX && is_free_panel(n, &n->children[i]))
+            if (n->kind == MWUI_VBOX && is_free_panel(n, &n->children[i]) && !n->children[i].glass)
                 c.w = panel_band(theme, scale, c.w);
             main += horizontal ? c.w : c.h;
             const float x = horizontal ? c.h : c.w;

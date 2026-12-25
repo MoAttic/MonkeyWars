@@ -53,6 +53,11 @@ typedef enum {
     MWUI_COLOR_PAUSE_TEXT_DISABLED, /* the tint 0xE8DABC at alpha 160 of a pause row the game switched off */
     MWUI_COLOR_PAUSE_FOCUS,    /* the faint white bar under the focused pause row */
     MWUI_COLOR_GOLD,           /* the gold of the lines, tick boxes and cursor brackets the archive draws as fills */
+    MWUI_COLOR_GLASS,          /* the warm tint of a panel of glass, clear enough for the stone to show through */
+    MWUI_COLOR_GLASS_LINE,     /* the dark line of each scanline band, under the words */
+    MWUI_COLOR_GLASS_SHADE,    /* the same line again over the words, so the letters stand in the glass */
+    MWUI_COLOR_GLASS_TEXT,       /* the words of a row of glass */
+    MWUI_COLOR_GLASS_TEXT_FOCUS, /* the words of the focused row of glass */
     MWUI_COLOR_COUNT
 } MwuiColor;
 
@@ -79,6 +84,9 @@ enum { MWUI_TILE_EDGES = 1, MWUI_TILE_CENTRE_X = 2, MWUI_TILE_CENTRE_Y = 4 };
  * lines and 18 px at 1080 lines, 1/60 of the window height at every size. */
 #define MWUI_FRAME_TEXEL (4.0f / 18.0f)
 
+/* The share of a scanline band its dark line covers: 5 of the 11 rows a band has at 1080 lines. */
+#define MWUI_GLASS_LINE_SHARE (5.0f / 11.0f)
+
 /* The design units one source texel of a skin covers. */
 static inline float mwui_skin_texel(const MwuiSkinSpec *spec)
 {
@@ -96,6 +104,8 @@ typedef struct {
     float panel_min_w; /* the least width of a centred panel, in design units of the 426 by 240 design */
     float panel_max_w; /* the widest a centred panel grows, in the same units */
     float font_px;     /* the design units one archive font pixel covers in a menu row */
+    float glass_font_px; /* the same in a row of glass */
+    float glass_pitch;   /* the height of one scanline band of the glass, a clear part over a dark line */
 } MwuiSpacing;
 
 typedef struct {

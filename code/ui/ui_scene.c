@@ -12,7 +12,6 @@
 
 #include "motech/status.h"
 #include "motech/viewport.h"
-#include "menu_grade.h"
 #include "steel_caps.h"
 
 /**
@@ -41,10 +40,13 @@ typedef struct Frame {
     bool holding;
 } Frame;
 
-/** The wallpaper keeps this share of the rock's height overflow above the window. */
-static const float k_wallpaper_bias = 0.85f;
+/** The wallpaper keeps this share of the rock's height overflow above the window: the rock is centred. */
+static const float k_wallpaper_bias = 0.5f;
 /** The menu ticks of one second of the focus pulse. */
 enum { PULSE_TICKS = 60 };
+/** The clear columns every glyph of the menu font ends in. A centred line of glass moves right by half of them, so its ink
+ * stands in the middle. */
+static const float k_ink_trail = 3.0f;
 /** The least share of its natural width a line may be given: below it the layout is wrong. */
 static const float k_fit_floor = 0.25f;
 
@@ -904,7 +906,7 @@ static int draw_part(const MoTechRendererApi *r, const MoTechImage *image, MoTec
 }
 
 /**
- * Draws the seamless composited rock zoomed to cover the target with no inset seam.
+ * Draws the healed rock zoomed to cover the target.
  * @return a MoTechStatus
  * @param assets the assets
  * @param r the r
@@ -918,33 +920,6 @@ static int draw_rock(const UI_Assets *assets, const MoTechRendererApi *r, MwuiRe
     const float ww = whole.x1 - whole.x0, wh = whole.y1 - whole.y0;
     const MoTechRect part = cover_part((float)rock->width, (float)rock->height, ww, wh, k_wallpaper_bias);
     return draw_part(r, rock, part, whole, (MoTechColor){255, 255, 255, 255});
-}
-
-/**
- * Draws a rock screen's wallpaper: the graded rock zoomed to cover, under the soft shadow along the window's own edges.
- * The shadow band is a share of the shorter window side, so it is as wide on all four edges at every aspect.
- * @return a MoTechStatus
- * @param assets the assets
- * @param r the r
- * @param whole the whole target
- */
-static int draw_rock_screen(const UI_Assets *assets, const MoTechRendererApi *r, MwuiRect whole)
-{
-    int status = draw_rock(assets, r, whole);
-    if (status != MOTECH_OK)
-        return status;
-    const MoTechImage *shadow = UI_AssetsShadow(assets);
-    if (!shadow)
-        return MOTECH_ERR_NOT_FOUND;
-    const float ww = whole.x1 - whole.x0, wh = whole.y1 - whole.y0;
-    const float band = (float)MENU_SHADOW_BAND / 100.0f * fminf(ww, wh);
-    const MoTech9Slice slice = {.dst = {whole.x0, whole.y0, ww, wh},
-                                .dst_border = {band, band, band, band},
-                                .image = shadow,
-                                .src_border = {(float)MENU_SHADOW_EDGE, (float)MENU_SHADOW_EDGE, (float)MENU_SHADOW_EDGE,
-                                               (float)MENU_SHADOW_EDGE},
-                                .color = {255, 255, 255, 255}};
-    return r->draw_9slice(r->self, &slice);
 }
 
 /**
@@ -989,12 +964,12 @@ static int draw_wallpaper(const UI_Assets *assets, const MoTechRendererApi *r, c
     case UI_BACKDROP_TITLE:
         return draw_title(assets, r, whole);
     case UI_BACKDROP_ROCK:
-        return draw_rock_screen(assets, r, whole);
+        return draw_rock(assets, r, whole);
     case UI_BACKDROP_LOADOUT:
         return draw_skin(assets, r, theme, MWUI_SKIN_BACKDROP, whole, scale, 255);
     case UI_BACKDROP_LIVE:
         return world_live ? draw_solid(r, whole, color_of(theme->color[MWUI_COLOR_BACKDROP_DIM]))
-                          : draw_rock_screen(assets, r, whole);
+                          : draw_rock(assets, r, whole);
     case UI_BACKDROP_PAUSE:
         return draw_solid(r, whole, color_of(theme->color[MWUI_COLOR_PAUSE_TINT]));
     case UI_BACKDROP_CLEAR:
@@ -1521,13 +1496,16 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
         const bool row = node->kind == MWUI_CHOICE || node->kind == MWUI_TEXT_ENTRY || meter;
         const MwuiRect rc = boxes[i].rect;
         const bool pause = scene->backdrop == UI_BACKDROP_PAUSE && !node->plain;
-        const UI_Font *font = node->plain || node->thin ? UI_AssetsPromptFont(assets) : UI_AssetsFont(assets);
+        const UI_Font *font = node->glass                 ? UI_AssetsInkFont(assets)
+                              : node->plain || node->thin ? UI_AssetsPromptFont(assets)
+                                                          : UI_AssetsFont(assets);
         /* Every line draws at the archive's one font scale, as the cartridge draws every page, or in the middle eight tenths
          * of a row too low for it. A line of a notice or of a page is as low as its words, so it has no such middle and takes
          * up to its whole height. */
         const float row_h = rc.y1 - rc.y0;
-        const float over = row_h - (float)font->metrics.line_height * scene->theme->spacing.font_px * scale;
-        const float inset_y = fmaxf(over, node->caption || node->bare ? 0.0f : row_h * 0.20f) * 0.5f;
+        const float font_px = node->glass ? scene->theme->spacing.glass_font_px : scene->theme->spacing.font_px;
+        const float over = row_h - (float)font->metrics.line_height * font_px * scale;
+        const float inset_y = fmaxf(over, node->caption || node->bare || node->glass ? 0.0f : row_h * 0.20f) * 0.5f;
         const float y0 = rc.y0 + inset_y, y1 = rc.y1 - inset_y;
         const float x_left = row ? rc.x0 + pad : rc.x0, x_right = row ? rc.x1 - pad : rc.x1;
         const float gutter = row ? 4.0f * scale : 0.0f;
@@ -1581,6 +1559,10 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                                                  : focused      ? MWUI_COLOR_ROW_FOCUS
                                                                 : MWUI_COLOR_ROW]);
         }
+        if (node->glass) {
+            const bool focused = node->id != 0 && node->id == scene->focus_id;
+            color = color_of(scene->theme->color[focused ? MWUI_COLOR_GLASS_TEXT_FOCUS : MWUI_COLOR_GLASS_TEXT]);
+        }
         if (node->plain) {
             float fade = (scene->level && node->id != 0) ? scene->level(scene->user, node->id) : 1.0f;
             if (!(fade > 0.0f))
@@ -1611,6 +1593,10 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                                 (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON || node->kind == MWUI_TABS)
                             ? UI_TEXT_CENTRE
                             : UI_TEXT_LEFT;
+                if (node->glass) {
+                    box.x0 += k_ink_trail * 0.5f * font_px * scale;
+                    box.x1 += k_ink_trail * 0.5f * font_px * scale;
+                }
                 if (node->align != MWUI_ALIGN_AUTO)
                     align = node->align == MWUI_ALIGN_LEFT    ? UI_TEXT_LEFT
                             : node->align == MWUI_ALIGN_RIGHT ? UI_TEXT_RIGHT
@@ -1635,7 +1621,97 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
 }
 
 /**
- * Draws the skins of the boxes. A focused row wears the focus bar, pulsing, and its focus skin.
+ * Draws the dark line at the foot of every scanline band of a panel of glass. Each edge is on a whole pixel.
+ * @return a MoTechStatus
+ * @param r the r
+ * @param box the panel, its edges on whole pixels
+ * @param pitch the height of a band in target pixels
+ * @param color the color of the line, alpha included
+ */
+static int draw_scanlines(const MoTechRendererApi *r, MwuiRect box, float pitch, MoTechColor color)
+{
+    if (!(pitch >= 1.0f)) { /* a band under a pixel high is no line: its share darkens the whole panel */
+        color.a = (uint8_t)lroundf((float)color.a * MWUI_GLASS_LINE_SHARE);
+        return draw_solid(r, box, color);
+    }
+    const int bands = (int)ceilf((box.y1 - box.y0) / pitch - 0.01f);
+    for (int i = 0; i < bands; ++i) {
+        const float foot = box.y0 + (float)(i + 1) * pitch;
+        const float y0 = fminf(floorf(foot - pitch * MWUI_GLASS_LINE_SHARE + 0.5f), box.y1);
+        const float y1 = fminf(floorf(foot + 0.5f), box.y1);
+        if (!(y1 > y0))
+            continue;
+        const int status = draw_solid(r, (MwuiRect){box.x0, y0, box.x1, y1}, color);
+        if (status != MOTECH_OK)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Gives the pixels of a panel of glass: its solved box with each edge on a whole pixel.
+ * @return the box
+ * @param rc the solved box
+ */
+static MwuiRect glass_box(MwuiRect rc)
+{
+    return (MwuiRect){floorf(rc.x0 + 0.5f), floorf(rc.y0 + 0.5f), floorf(rc.x1 + 0.5f), floorf(rc.y1 + 0.5f)};
+}
+
+/**
+ * Draws a panel of glass: the warm tint, half as strong on the one pixel along its edge, and the lines of its bands. It has
+ * no border and no corner, so the stone runs on through it.
+ * @return a MoTechStatus
+ * @param r the r
+ * @param theme the theme
+ * @param rc the solved panel
+ * @param scale the scale
+ */
+static int draw_glass(const MoTechRendererApi *r, const MwuiTheme *theme, MwuiRect rc, float scale)
+{
+    const MwuiRect box = glass_box(rc);
+    const MoTechColor tint = color_of(theme->color[MWUI_COLOR_GLASS]);
+    if (!(box.x1 - box.x0 > 2.0f) || !(box.y1 - box.y0 > 2.0f))
+        return has_area(box) ? draw_solid(r, box, tint) : MOTECH_OK;
+    const MwuiRect in = {box.x0 + 1.0f, box.y0 + 1.0f, box.x1 - 1.0f, box.y1 - 1.0f};
+    const MwuiRect edges[] = {{box.x0, box.y0, box.x1, in.y0}, {box.x0, in.y1, box.x1, box.y1},
+                              {box.x0, in.y0, in.x0, in.y1}, {in.x1, in.y0, box.x1, in.y1}};
+    MoTechColor soft = tint;
+    soft.a = (uint8_t)(tint.a / 2);
+    int status = draw_solid(r, in, tint);
+    for (size_t i = 0; status == MOTECH_OK && i < sizeof edges / sizeof edges[0]; ++i)
+        status = draw_solid(r, edges[i], soft);
+    if (status != MOTECH_OK)
+        return status;
+    return draw_scanlines(r, (MwuiRect){in.x0, box.y0, in.x1, box.y1}, theme->spacing.glass_pitch * scale,
+                          color_of(theme->color[MWUI_COLOR_GLASS_LINE]));
+}
+
+/**
+ * Draws the lines of every panel of glass once more over its words.
+ * @return a MoTechStatus
+ * @param r the r
+ * @param theme the theme
+ * @param boxes the boxes
+ * @param n the n
+ * @param scale the scale
+ */
+static int draw_shades(const MoTechRendererApi *r, const MwuiTheme *theme, const MwuiBox *boxes, int n, float scale)
+{
+    for (int i = 0; i < n; ++i) {
+        const MwuiRect box = glass_box(boxes[i].rect);
+        if (boxes[i].node->kind != MWUI_PANEL || !boxes[i].node->glass || !(box.x1 - box.x0 > 2.0f) || !(box.y1 - box.y0 > 2.0f))
+            continue;
+        const int status = draw_scanlines(r, (MwuiRect){box.x0 + 1.0f, box.y0, box.x1 - 1.0f, box.y1},
+                                          theme->spacing.glass_pitch * scale, color_of(theme->color[MWUI_COLOR_GLASS_SHADE]));
+        if (status != MOTECH_OK)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Draws the skins of the boxes and the panels of glass. A focused row wears the focus bar, pulsing, and its focus skin.
  * @return a MoTechStatus
  * @param assets the assets
  * @param r the r
@@ -1652,7 +1728,12 @@ static int draw_skins(const UI_Assets *assets, const MoTechRendererApi *r, const
         const MwuiRect rc = boxes[i].rect;
         if (!(rc.x1 > rc.x0) || !(rc.y1 > rc.y0))
             continue;
-        if (boxes[i].node->plain || boxes[i].node->caption || boxes[i].node->bare)
+        if (boxes[i].node->glass && boxes[i].node->kind == MWUI_PANEL) {
+            const int drawn_glass = draw_glass(r, scene->theme, rc, scale);
+            if (drawn_glass != MOTECH_OK)
+                return drawn_glass;
+        }
+        if (boxes[i].node->plain || boxes[i].node->caption || boxes[i].node->bare || boxes[i].node->glass)
             continue;
         const bool focused = boxes[i].focusable && scene->focus_id != 0 && boxes[i].node->id == scene->focus_id;
         /* A pause scene draws its panels and one flat bar under the focused row: no row skin and no focus bar skin. */
@@ -1726,6 +1807,8 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
         status = draw_caps(renderer, boxes, n, scale);
     if (status == MOTECH_OK && words_up)
         status = draw_words(assets, renderer, scene, boxes, n, scale);
+    if (status == MOTECH_OK)
+        status = draw_shades(renderer, scene->theme, boxes, n, scale);
     return status;
 }
 

@@ -132,8 +132,8 @@ const MoTechImage *UI_AssetsImage(const UI_Assets *assets, const char *key);
 const MoTechImage *UI_AssetsBackdrop(const UI_Assets *assets, UI_AssetsArt which);
 
 /**
- * The composited seamless rock image with the inset patched and seam-bridged.
- * @behavior Returns the single rock image ready to sample with linear filtering without edge seams.
+ * The healed stone every rock screen shares: the rock with its inset patched in, its grain smoothed, enlarged and lifted.
+ * @behavior Returns the single rock image ready to sample with linear filtering. menu_rock.h holds the healing.
  * @invariant The image lives as long as the assets. nullptr when assets is missing.
  */
 const MoTechImage *UI_AssetsRock(const UI_Assets *assets);
@@ -144,14 +144,6 @@ const MoTechImage *UI_AssetsRock(const UI_Assets *assets);
  * @invariant The image lives as long as the assets. nullptr when assets is missing.
  */
 const MoTechImage *UI_AssetsVignette(const UI_Assets *assets);
-
-/**
- * The nine slice picture of the soft shadow along the window edges of a rock screen.
- * @behavior Black with the shadow's opacity as alpha: each corner holds the falloff of both axes, each edge strip the falloff
- *           of its own axis, and the core is clear. Its border is MENU_SHADOW_EDGE texels (menu_grade.h).
- * @invariant The image lives as long as the assets. nullptr when assets is missing.
- */
-const MoTechImage *UI_AssetsShadow(const UI_Assets *assets);
 
 /**
  * The thin title prompt font.
@@ -165,5 +157,13 @@ const UI_Font *UI_AssetsPromptFont(const UI_Assets *assets);
  * @invariant The font lives as long as the assets.
  */
 const UI_Font *UI_AssetsFont(const UI_Assets *assets);
+
+/**
+ * The menu font as white ink.
+ * @behavior Returns Font 0 with one bank: every glyph white, its shade kept as alpha, so a line shows the exact tint it is
+ *           drawn with.
+ * @invariant The font lives as long as the assets. nullptr when assets is missing.
+ */
+const UI_Font *UI_AssetsInkFont(const UI_Assets *assets);
 
 #endif

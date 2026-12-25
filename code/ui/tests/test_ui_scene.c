@@ -11,6 +11,7 @@
 
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
+#include "../menu_rock.h"
 #include "../ui_assets.h"
 #include "ui_test_pack.h"
 #include "../screens/console_frame.h"
@@ -479,6 +480,87 @@ static void check_square_pixels(const MwuiTheme *theme, const UI_Assets *assets,
 }
 
 /**
+ * Tells whether a draw is a flat color of the theme.
+ * @param d the draw
+ * @param argb the color
+ * @param alpha the opacity it is drawn at
+ * @return true for a draw with no picture in that color
+ */
+static bool is_flat(const Draw *d, uint32_t argb, unsigned alpha)
+{
+    return !d->pixels && d->color[0] == (uint8_t)(argb >> 16u) && d->color[1] == (uint8_t)(argb >> 8u) &&
+           d->color[2] == (uint8_t)argb && d->color[3] == alpha;
+}
+
+/**
+ * Checks a panel of glass at every size of the matrix: as wide as its rows ask and no wider, no skin and no focus bar, the
+ * tint at half strength on the one pixel of its edge, 42 lines under the words and the same 42 over them at 1080 lines, and
+ * the words in the exact colors of the glass.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    enum { PANEL = 66, LIT = 67, IDLE = 68, BANDS = 42 };
+    static const float width = 122.5f, tall = 102.65f;
+    static const MwuiNode rows[] = {
+        {.kind = MWUI_BUTTON, .id = LIT, .text_key = "title", .glass = 1, .min_h = 50.0f},
+        {.kind = MWUI_BUTTON, .id = IDLE, .text_key = "back", .glass = 1, .min_h = 50.65f},
+    };
+    static const MwuiNode middle[] = {{.kind = MWUI_SPACER, .weight = 1.0f},
+                                      {.kind = MWUI_PANEL, .id = PANEL, .glass = 1, .min_w = 122.5f, MWUI_CHILDREN(rows)},
+                                      {.kind = MWUI_SPACER, .weight = 1.0f}};
+    static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(middle)};
+    const uint32_t tint = theme->color[MWUI_COLOR_GLASS], line = theme->color[MWUI_COLOR_GLASS_LINE];
+    const uint32_t shade = theme->color[MWUI_COLOR_GLASS_SHADE];
+    const uint8_t *ink = UI_AssetsInkFont(assets)->banks[0]->rgba;
+    const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                            .focus_id = LIT, .backdrop = UI_BACKDROP_ROCK, .text = words};
+    for (size_t k = 0; k < TEST_MATRIX_SIZE_COUNT; ++k) {
+        const float tw = (float)test_matrix_sizes[k].width, th = (float)test_matrix_sizes[k].height;
+        const float scale = fminf(tw / theme->design_w, th / theme->design_h);
+        UI_SceneClearAll();
+        Test_Check(open_scene(UI_LAYER_MENU, &scene), "a glass scene sets");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "the glass draws at every matrix size");
+        UI_SceneRow box;
+        Test_Check(row_of(UI_LAYER_MENU, PANEL, &box) && near((box.x1 - box.x0) * tw, width * scale, 2.0f) &&
+                       near((box.y1 - box.y0) * th, tall * scale, 2.0f),
+                   "the glass is as wide and as tall as its rows ask");
+        int whole = 0, soft = 0, under = 0, over = 0, lit = 0, idle = 0, skins = 0, last_word = -1, first_shade = -1;
+        float word_x0 = INFINITY, word_x1 = 0.0f;
+        for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+            const Draw *d = &rec.log[i];
+            whole += is_flat(d, tint, tint >> 24u);
+            soft += is_flat(d, tint, (tint >> 24u) / 2u) && (d->dst.w == 1.0f || d->dst.h == 1.0f);
+            under += is_flat(d, line, line >> 24u);
+            over += is_flat(d, shade, shade >> 24u);
+            first_shade = first_shade < 0 && is_flat(d, shade, shade >> 24u) ? i : first_shade;
+            const bool word = d->pixels == ink;
+            last_word = word ? i : last_word;
+            if (word && d->color[0] == 0xE4) {
+                word_x0 = fminf(word_x0, d->dst.x);
+                word_x1 = fmaxf(word_x1, d->dst.x + d->dst.w);
+            }
+            lit += word && d->color[0] == 0xE4 && d->color[1] == 0xB4 && d->color[2] == 0x24 && d->color[3] == 255;
+            idle += word && d->color[0] == 0x9E && d->color[1] == 0x76 && d->color[2] == 0x20 && d->color[3] == 255;
+            skins += d->slice;
+        }
+        Test_Check(skins == 0, "the glass and its rows wear no skin and no focus bar");
+        if (test_matrix_sizes[k].height < 240 || test_matrix_sizes[k].width < 426)
+            continue;
+        Test_Check(whole == 1 && soft == 4, "one tint with a soft edge of one pixel");
+        Test_Check(under == over && under >= BANDS - 1 && under <= BANDS + 1, "42 lines under the words and over them");
+        Test_Check(lit > 0 && idle > 0 && first_shade > last_word, "the words stand under the shade in the glass colors");
+        /* A glyph ends in three clear columns, so half of them brings the ink of a line to the middle. */
+        Test_Check(near((word_x0 + word_x1) * 0.5f, tw * 0.5f + 1.5f * theme->spacing.glass_font_px * scale, 0.002f * tw + 1.5f),
+                   "the ink of a line stands in the middle");
+    }
+    UI_SceneClearAll();
+}
+
+/**
  * Checks that every backdrop covers the target and the rock leaves no pixel uncovered at three window shapes.
  * @param theme the theme
  * @param assets the assets
@@ -492,7 +574,6 @@ static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, co
 {
     const uint8_t *rock_px = UI_AssetsRock(assets)->rgba;
     const uint8_t *vig_px = UI_AssetsVignette(assets)->rgba;
-    const uint8_t *shadow_px = UI_AssetsShadow(assets)->rgba;
     static const float sizes[6][2] = {{1280, 720}, {2560, 1080}, {1024, 768}, {1337, 777}, {419, 1999}, {20000, 10984}};
     for (int s = 0; s < 6; ++s) {
         const float tw = sizes[s][0], th = sizes[s][1];
@@ -508,21 +589,16 @@ static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, co
         Test_Check(rock && near(rock->dst.x, 0.0f, 1e-3f) && near(rock->dst.y, 0.0f, 1e-3f) &&
                        near(rock->dst.w, tw, 1e-3f) && near(rock->dst.h, th, 1e-3f),
                    "the rock covers the whole target with no uncovered pixel");
-        const Draw *shadow = nullptr;
-        for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
-            shadow = rec.log[i].pixels == shadow_px && rec.log[i].slice && !shadow ? &rec.log[i] : shadow;
-        Test_Check(shadow && near(shadow->dst.x, 0.0f, 1e-3f) && near(shadow->dst.y, 0.0f, 1e-3f) &&
-                       near(shadow->dst.w, tw, 1e-3f) && near(shadow->dst.h, th, 1e-3f),
-                   "the edge shadow covers the whole target of a rock screen at every shape");
-        Test_Check(rock && rock->src.x >= -1e-3f && rock->src.y >= -1e-3f && rock->src.x + rock->src.w <= ROCK_W + 1e-3f &&
-                       rock->src.y + rock->src.h <= ROCK_H + 1e-3f,
+        const float rock_w = ROCK_W * MENU_ROCK_ZOOM, rock_h = ROCK_H * MENU_ROCK_ZOOM;
+        Test_Check(rock && rock->src.x >= -1e-3f && rock->src.y >= -1e-3f && rock->src.x + rock->src.w <= rock_w + 1e-3f &&
+                       rock->src.y + rock->src.h <= rock_h + 1e-3f,
                    "the rock shows a part inside the picture");
         Test_Check(rock && near(rock->dst.w / rock->src.w, rock->dst.h / rock->src.h, 1e-3f),
                    "the rock zooms with one uniform scale");
-        Test_Check(rock && near(rock->src.x, ((float)ROCK_W - rock->src.w) * 0.5f, 1e-2f) &&
-                       near(rock->src.y, ((float)ROCK_H - rock->src.h) * 0.85f, 1e-2f),
-                   "the rock is centred across and biased down by 0.85");
-        Test_Check(drawn(rock_px) == 1, "the bridged rock draws as one seamless quad");
+        Test_Check(rock && near(rock->src.x, (rock_w - rock->src.w) * 0.5f, 1e-2f) &&
+                       near(rock->src.y, (rock_h - rock->src.h) * 0.5f, 1e-2f),
+                   "the rock is centred across and down");
+        Test_Check(drawn(rock_px) == 1, "the healed rock draws as one seamless quad");
     }
 
     UI_Scene paper = *scene;
@@ -561,8 +637,8 @@ static void check_wallpapers(const MwuiTheme *theme, const UI_Assets *assets, co
                        "a loadout bay draws its steel and its inset frame");
         }
     }
-    Test_Check(draws_by_backdrop[UI_BACKDROP_TITLE] == draws_by_backdrop[UI_BACKDROP_ROCK],
-               "the title lays one vignette quad over the rock where a rock screen lays one edge shadow");
+    Test_Check(draws_by_backdrop[UI_BACKDROP_TITLE] == draws_by_backdrop[UI_BACKDROP_ROCK] + 1,
+               "the title lays one vignette quad over the rock and a rock screen lays nothing");
     Test_Check(draws_by_backdrop[UI_BACKDROP_LIVE] == draws_by_backdrop[UI_BACKDROP_ROCK],
                "a live scene with no world wears the rock");
     paper.backdrop = UI_BACKDROP_LIVE;
@@ -1703,6 +1779,7 @@ int main(void)
     check_uniform_aspect(theme, assets, &api);
     check_square_pixels(theme, assets, &api);
     check_wallpapers(theme, assets, &api, &scene);
+    check_glass(theme, assets, &api);
     check_lifecycle(theme, assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
     check_switch_sizes(theme, assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
     check_still(assets, &api, &scene, skin_px);

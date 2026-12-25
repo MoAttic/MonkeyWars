@@ -60,11 +60,19 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_PAUSE_TEXT_DISABLED] = 0xA0E8DABCu,
             [MWUI_COLOR_PAUSE_FOCUS] = 0x15FFFFFFu,
             [MWUI_COLOR_GOLD] = 0xFFEE9C00u,
+            /* The glass keeps 0.56 of the stone. Its line keeps 0.43 of what the clear part shows: 0.56 under the words and
+             * 0.77 again over them, so a letter that crosses a line loses less light than the stone behind it. */
+            [MWUI_COLOR_GLASS] = 0x70472A03u,
+            [MWUI_COLOR_GLASS_LINE] = 0x70000000u,
+            [MWUI_COLOR_GLASS_SHADE] = 0x3B000000u,
+            [MWUI_COLOR_GLASS_TEXT] = 0xFF9E7620u,
+            [MWUI_COLOR_GLASS_TEXT_FOCUS] = 0xFFE4B424u,
         },
     /* Spacing in design units of the page: panel padding, row slot, row gap, the notice line (14.25 with the gap, the 64
      * pixel pitch of a native frame at 1920 by 1080), the slider frame width, the scroll bar, the
      * width range of a centred panel and the font pixel. One font pixel is one column of the archive's 284 column grid,
-     * which covers the 4:3 middle of the design: 240 * 4 / 3 / 284. */
+     * which covers the 4:3 middle of the design: 240 * 4 / 3 / 284. A row of glass draws it 1.12 times larger, and a band
+     * of the glass is 11 rows of 1080. */
     .spacing = {.pad = 8.0f,
                 .gap = 2.0f,
                 .row_h = 15.0f,
@@ -73,7 +81,9 @@ static const MwuiTheme k_shared = {
                 .scroll_w = 8.0f,
                 .panel_min_w = 180.0f,
                 .panel_max_w = 340.0f,
-                .font_px = 320.0f / 284.0f},
+                .font_px = 320.0f / 284.0f,
+                .glass_font_px = 1.12f * 320.0f / 284.0f,
+                .glass_pitch = 11.0f * 240.0f / 1080.0f},
 };
 
 const MwuiTheme *mwui_theme_shared(void)
@@ -113,7 +123,8 @@ static const char *const k_color_names[MWUI_COLOR_COUNT] = {"text", "text_focus"
                                                             "text_subtle", "backdrop_dim", "rim", "fade",
                                                             "row", "row_focus", "row_disabled",
                                                             "pause_tint", "pause_text", "pause_text_disabled",
-                                                            "pause_focus", "gold"};
+                                                            "pause_focus", "gold", "glass", "glass_line",
+                                                            "glass_shade", "glass_text", "glass_text_focus"};
 
 int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
 {
@@ -177,5 +188,9 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
         defect(&r, "spacing panel_max_w: below panel_min_w%s%s\n", "", "");
     if (!(sp->font_px > 0.0f))
         defect(&r, "spacing font_px: not above zero%s%s\n", "", "");
+    if (!(sp->glass_font_px > 0.0f))
+        defect(&r, "spacing glass_font_px: not above zero%s%s\n", "", "");
+    if (!(sp->glass_pitch > 0.0f))
+        defect(&r, "spacing glass_pitch: not above zero%s%s\n", "", "");
     return r.defects;
 }

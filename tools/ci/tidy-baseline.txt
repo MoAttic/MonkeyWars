@@ -554,7 +554,6 @@ code/ui/screens/title_state.h 1
 code/ui/screens/trials_screens.h 1
 code/ui/steel_caps.c 24
 code/ui/steel_pack.c 4
-code/ui/tests/test_menu_grade.c 4
 code/ui/tests/test_prompt_marks.c 2
 code/ui/tests/test_steel_caps.c 11
 code/ui/tests/test_ui_cursor.c 12

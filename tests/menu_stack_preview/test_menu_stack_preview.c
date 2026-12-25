@@ -144,10 +144,15 @@ static void test_whoosh_cover(void) {
                      {TITLE_ID_MAIN_STATS, "stats"},     {TITLE_ID_MAIN_OPTIONS, "options"},
                      {TITLE_ID_MAIN_QUIT, "quit_game"}};
         const MwuiNode *panel = &root->children[1];
-        assert(panel->kind == MWUI_PANEL && panel->child_count == (int)(sizeof order / sizeof order[0]));
+        /* The rows stand on glass between two margins of the same height. */
+        const int last = (int)(sizeof order / sizeof order[0]) + 1;
+        assert(panel->kind == MWUI_PANEL && panel->glass && panel->child_count == last + 1);
+        assert(panel->children[0].kind == MWUI_SPACER && panel->children[last].kind == MWUI_SPACER);
+        assert(panel->children[0].min_h == panel->children[last].min_h);
         for (size_t i = 0; i < sizeof order / sizeof order[0]; ++i) {
-            assert(panel->children[i].kind == MWUI_BUTTON && panel->children[i].id == order[i].id);
-            assert(strcmp(panel->children[i].text_key, order[i].key) == 0);
+            const MwuiNode *row = &panel->children[i + 1];
+            assert(row->kind == MWUI_BUTTON && row->id == order[i].id && row->glass);
+            assert(strcmp(row->text_key, order[i].key) == 0);
         }
     }
     puts("ok: the main menu shows the whoosh frame in the sweep");

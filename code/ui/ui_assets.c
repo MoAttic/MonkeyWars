@@ -12,13 +12,13 @@
 #include <string.h>
 
 #include "assets/pack_texture.h"
-#include "menu_grade.h"
+#include "menu_rock.h"
 #include "steel_caps.h"
 
 /** The integer scale a steel cap is composed at before the renderer fits it to its box. */
 enum { CAP_IMAGE_SCALE = 4 };
-/** Where the 67x73 rock inset sits inside the 284x183 rock, and the half-width of the linear seam bridge. */
-enum { ROCK_INSET_X = 18, ROCK_INSET_Y = 110, ROCK_SEAM_BAND = 1 };
+/** Where the 67x73 rock inset sits inside the 284x183 rock. */
+enum { ROCK_INSET_X = 18, ROCK_INSET_Y = 110 };
 /** Size of the smooth continuous title vignette texture sampled with linear filtering. */
 enum { VIGNETTE_W = 256, VIGNETTE_H = 144 };
 
@@ -39,14 +39,15 @@ struct UI_Assets {
     MoTechImage prompt_font_image[UI_FONT_BANKS_MAX];
     UI_Font prompt_font;
     bool has_prompt_font;
+    uint8_t *ink_rgba;
+    MoTechImage ink_image;
+    UI_Font ink_font;
     Pack_Image art_pixels[UI_ART_COUNT];
     MoTechImage art[UI_ART_COUNT];
     uint8_t *rock_rgba;
     MoTechImage rock_image;
     uint8_t *vignette_rgba;
     MoTechImage vignette_image;
-    uint8_t *shadow_rgba;
-    MoTechImage shadow_image;
     ImageSlot images[UI_ASSETS_MAX_IMAGES];
     int image_count;
 };
@@ -94,20 +95,6 @@ static ImageSlot *slot_take(UI_Assets *assets, const char *key, int *status)
 }
 
 /**
- * Clamps a coordinate to [0, limit - 1] and reads one RGBA pixel as floats in [0, 1].
- */
-static void sample_px(const uint8_t *src, int w, int h, int x, int y, float out[4])
-{
-    x = x < 0 ? 0 : (x >= w ? w - 1 : x);
-    y = y < 0 ? 0 : (y >= h ? h - 1 : y);
-    const uint8_t *p = src + ((size_t)y * (size_t)w + (size_t)x) * 4u;
-    out[0] = (float)p[0];
-    out[1] = (float)p[1];
-    out[2] = (float)p[2];
-    out[3] = (float)p[3];
-}
-
-/**
  * Checks a borrowed image the loader is about to keep.
  * @param image the image
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for no pixels, or MOTECH_ERR_FORMAT for a side above what the renderer takes or
@@ -120,85 +107,6 @@ static int borrowed_check(const MoTechImage *image)
     if (image->width > MOTECH_RENDER_MAX_DIMENSION || image->height > MOTECH_RENDER_MAX_DIMENSION ||
         image->width > SIZE_MAX / 4u / image->height)
         return MOTECH_ERR_FORMAT;
-    return MOTECH_OK;
-}
-
-/**
- * Bridges every interior edge of the inset box by linear interpolation between the texels just outside the band,
- * eliminating the seam line when the rock wallpaper is filtered on the GPU (MenuInsetSeam port).
- * @return MOTECH_OK or MOTECH_ERR_NOMEM
- */
-static int bridge_inset_seam(uint8_t *rgba, uint32_t w, uint32_t h, int x0, int y0, int x1, int y1, int band)
-{
-    const size_t bytes = (size_t)w * (size_t)h * 4u;
-    uint8_t *src = malloc(bytes);
-    if (!src)
-        return MOTECH_ERR_NOMEM;
-    memcpy(src, rgba, bytes);
-    const int iw = (int)w, ih = (int)h;
-    const bool bx0 = x0 > 0 && x0 < iw, bx1 = x1 > 0 && x1 < iw;
-    const bool by0 = y0 > 0 && y0 < ih, by1 = y1 > 0 && y1 < ih;
-    const float denom = (float)(2 * band + 1);
-    for (int py = 0; py < ih; ++py) {
-        const bool rows = py >= y0 - band && py < y1 + band;
-        for (int px = 0; px < iw; ++px) {
-            const bool cols = px >= x0 - band && px < x1 + band;
-            int ex = -1, ey = -1;
-            if (rows) {
-                if (bx0 && px >= x0 - band && px < x0 + band)
-                    ex = x0;
-                else if (bx1 && px >= x1 - band && px < x1 + band)
-                    ex = x1;
-            }
-            if (cols) {
-                if (by0 && py >= y0 - band && py < y0 + band)
-                    ey = y0;
-                else if (by1 && py >= y1 - band && py < y1 + band)
-                    ey = y1;
-            }
-            if (ex < 0 && ey < 0)
-                continue;
-            float res[4];
-            if (ex >= 0 && ey >= 0) {
-                const int lx = ex - band - 1, hx = ex + band;
-                const int ly = ey - band - 1, hy = ey + band;
-                const float tx = (float)(px - lx) / denom;
-                const float ty = (float)(py - ly) / denom;
-                float c00[4], c10[4], c01[4], c11[4];
-                sample_px(src, iw, ih, lx, ly, c00);
-                sample_px(src, iw, ih, hx, ly, c10);
-                sample_px(src, iw, ih, lx, hy, c01);
-                sample_px(src, iw, ih, hx, hy, c11);
-                for (int k = 0; k < 4; ++k) {
-                    const float top = c00[k] + (c10[k] - c00[k]) * tx;
-                    const float bot = c01[k] + (c11[k] - c01[k]) * tx;
-                    res[k] = top + (bot - top) * ty;
-                }
-            } else if (ex >= 0) {
-                const int lx = ex - band - 1, hx = ex + band;
-                const float tx = (float)(px - lx) / denom;
-                float c0[4], c1[4];
-                sample_px(src, iw, ih, lx, py, c0);
-                sample_px(src, iw, ih, hx, py, c1);
-                for (int k = 0; k < 4; ++k)
-                    res[k] = c0[k] + (c1[k] - c0[k]) * tx;
-            } else {
-                const int ly = ey - band - 1, hy = ey + band;
-                const float ty = (float)(py - ly) / denom;
-                float c0[4], c1[4];
-                sample_px(src, iw, ih, px, ly, c0);
-                sample_px(src, iw, ih, px, hy, c1);
-                for (int k = 0; k < 4; ++k)
-                    res[k] = c0[k] + (c1[k] - c0[k]) * ty;
-            }
-            uint8_t *dst = rgba + ((size_t)py * (size_t)w + (size_t)px) * 4u;
-            for (int k = 0; k < 4; ++k) {
-                long v = lroundf(res[k]);
-                dst[k] = (uint8_t)(v < 0 ? 0 : (v > 255 ? 255 : v));
-            }
-        }
-    }
-    free(src);
     return MOTECH_OK;
 }
 
@@ -239,22 +147,9 @@ static int build_vignette(UI_Assets *assets)
 }
 
 /**
- * Generates the nine slice picture of the soft shadow along the window edges of a rock screen.
- */
-static int build_shadow(UI_Assets *assets)
-{
-    enum { SIZE = 2 * MENU_SHADOW_EDGE + MENU_SHADOW_CORE };
-    uint8_t *rgba = calloc((size_t)SIZE * (size_t)SIZE, 4u);
-    if (!rgba)
-        return MOTECH_ERR_NOMEM;
-    menu_shadow_image(rgba);
-    assets->shadow_rgba = rgba;
-    assets->shadow_image = (MoTechImage){SIZE, SIZE, rgba};
-    return MOTECH_OK;
-}
-
-/**
- * Composites the rock and its inset patch into a single seamless texture, then builds the smooth vignette texture.
+ * Composites the rock and its inset patch into the one healed stone, then builds the smooth vignette texture.
+ * @param assets the assets, their wallpaper art set
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM
  */
 static int build_backdrops(UI_Assets *assets)
 {
@@ -265,6 +160,7 @@ static int build_backdrops(UI_Assets *assets)
     if (!rgba)
         return MOTECH_ERR_NOMEM;
     memcpy(rgba, rock->rgba, bytes);
+    int status = MOTECH_OK;
     const bool subpatch = inset->width < rock->width || inset->height < rock->height;
     const int ox = subpatch ? ROCK_INSET_X : 0;
     const int oy = subpatch ? ROCK_INSET_Y : 0;
@@ -283,21 +179,60 @@ static int build_backdrops(UI_Assets *assets)
                 }
             }
         }
-        if (subpatch) {
-            const int bridged = bridge_inset_seam(rgba, rock->width, rock->height, ox, oy, ox + (int)cw, oy + (int)ch,
-                                                  ROCK_SEAM_BAND);
-            if (bridged != MOTECH_OK) {
-                free(rgba);
-                return bridged;
-            }
-        }
+        if (subpatch)
+            status = menu_rock_seam(rgba, (int)rock->width, (int)rock->height,
+                                    (MenuRockPatch){ox, oy, ox + (int)cw, oy + (int)ch});
     }
-    /* The whole stone, inset included, takes the one grade, so the patch and the rock stay one colour. */
-    menu_grade_image(rgba, (size_t)rock->width * (size_t)rock->height);
+    /* The whole stone, inset included, heals as one picture, so the patch and the rock stay one stone. */
+    if (status == MOTECH_OK)
+        status = menu_rock_smooth(rgba, (int)rock->width, (int)rock->height);
+    if (status != MOTECH_OK) {
+        free(rgba);
+        return status;
+    }
+    menu_rock_lift(rgba, (size_t)rock->width * (size_t)rock->height);
+    const int zoom = menu_rock_zoom((int)rock->width, (int)rock->height);
+    if (zoom > 1) {
+        uint8_t *large = menu_rock_enlarge(rgba, (int)rock->width, (int)rock->height, zoom);
+        free(rgba);
+        if (!large)
+            return MOTECH_ERR_NOMEM;
+        rgba = large;
+    }
     assets->rock_rgba = rgba;
-    assets->rock_image = (MoTechImage){rock->width, rock->height, rgba};
-    const int status = build_vignette(assets);
-    return status != MOTECH_OK ? status : build_shadow(assets);
+    assets->rock_image = (MoTechImage){rock->width * (uint32_t)zoom, rock->height * (uint32_t)zoom, rgba};
+    return build_vignette(assets);
+}
+
+/**
+ * Builds the ink of the menu font: its normal bank as a white picture whose alpha is the brightness of the glyph shade, so
+ * a line drawn from it shows the exact tint it is given and its edges stay soft.
+ * @param assets the assets, their menu font bound
+ * @return MOTECH_OK, MOTECH_ERR_NOMEM or the refusal of the font
+ */
+static int build_ink(UI_Assets *assets)
+{
+    const MoTechImage *bank = assets->font.banks[UI_FONT_STYLE_NORMAL];
+    const size_t texels = (size_t)bank->width * (size_t)bank->height;
+    uint8_t *rgba = malloc(texels * 4u);
+    if (!rgba)
+        return MOTECH_ERR_NOMEM;
+    int brightest = 1;
+    for (size_t i = 0; i < texels; ++i)
+        for (size_t c = 0; c < 3; ++c)
+            if (bank->rgba[4u * i + 3u] && bank->rgba[4u * i + c] > brightest)
+                brightest = bank->rgba[4u * i + c];
+    for (size_t i = 0; i < texels; ++i) {
+        const uint8_t *px = bank->rgba + 4u * i;
+        const int light = px[0] > px[1] ? (px[0] > px[2] ? px[0] : px[2]) : (px[1] > px[2] ? px[1] : px[2]);
+        rgba[4u * i] = rgba[4u * i + 1u] = rgba[4u * i + 2u] = 255;
+        rgba[4u * i + 3u] = (uint8_t)(px[3] * light / brightest);
+    }
+    assets->ink_rgba = rgba;
+    assets->ink_image = (MoTechImage){bank->width, bank->height, rgba};
+    UI_FontMetrics metrics = assets->font.metrics;
+    metrics.bank_count = 1;
+    return UI_FontInit(&assets->ink_font, &(const MoTechImage *){&assets->ink_image}, &metrics);
 }
 
 /**
@@ -318,7 +253,7 @@ void UI_AssetsFree(UI_Assets *assets)
         Pack_ImageFree(&assets->art_pixels[i]);
     free(assets->rock_rgba);
     free(assets->vignette_rgba);
-    free(assets->shadow_rgba);
+    free(assets->ink_rgba);
     for (int i = 0; i < assets->image_count; i++) {
         Pack_ImageFree(&assets->images[i].pixels);
         free(assets->images[i].composed);
@@ -405,6 +340,8 @@ int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
     }
     if (status == MOTECH_OK)
         status = build_backdrops(assets);
+    if (status == MOTECH_OK)
+        status = build_ink(assets);
     if (status != MOTECH_OK) {
         UI_AssetsFree(assets);
         return status;
@@ -466,6 +403,8 @@ int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage 
         status = UI_FontInit(&assets->font, font_banks, font_metrics);
     if (status == MOTECH_OK)
         status = build_backdrops(assets);
+    if (status == MOTECH_OK)
+        status = build_ink(assets);
     if (status != MOTECH_OK) {
         UI_AssetsFree(assets);
         return status;
@@ -643,11 +582,6 @@ const MoTechImage *UI_AssetsVignette(const UI_Assets *assets)
     return assets && assets->vignette_rgba ? &assets->vignette_image : nullptr;
 }
 
-const MoTechImage *UI_AssetsShadow(const UI_Assets *assets)
-{
-    return assets && assets->shadow_rgba ? &assets->shadow_image : nullptr;
-}
-
 const UI_Font *UI_AssetsPromptFont(const UI_Assets *assets)
 {
     if (!assets)
@@ -663,4 +597,9 @@ const UI_Font *UI_AssetsPromptFont(const UI_Assets *assets)
 const UI_Font *UI_AssetsFont(const UI_Assets *assets)
 {
     return assets ? &assets->font : nullptr;
+}
+
+const UI_Font *UI_AssetsInkFont(const UI_Assets *assets)
+{
+    return assets ? &assets->ink_font : nullptr;
 }

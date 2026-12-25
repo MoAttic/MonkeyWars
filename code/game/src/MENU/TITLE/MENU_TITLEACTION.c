@@ -27,17 +27,14 @@ enum {
     PAGE_TRIALS = 20020
 };
 
-/* The session mode of the title, where both mode 20 fades of this slice land. */
+/* The session mode of the title, where the mode 20 fade of the legal page lands. */
 enum { TITLE_MODE = 8 };
-
-/* The fade the screens wait on: the legal Continue lands on the press page, the press lands on the main menu. */
-typedef enum LandingKind { LANDING_NONE = 0, LANDING_PRESS_PAGE, LANDING_MAIN_MENU } LandingKind;
 
 /* The voice of the whoosh cue, or zero when none sounds. */
 static uint32_t whoosh_voice;
 
-/* The screens the mode 20 fade in flight opens on the tick the mode changes. */
-static LandingKind landing;
+/* Whether the mode 20 fade in flight is the one of the legal Continue, which lands on the press page. */
+static bool landing;
 
 extern void Frontend_EnsureStatsProfile(void);
 extern void Frontend_ResetPlayedLevels(void);
@@ -45,6 +42,7 @@ extern int Frontend_HasPlayedLevels(void);
 extern int Frontend_BeginTitleFade(void);
 extern int Frontend_BeginModeFade(int target);
 extern int Frontend_ModeFadeLanded(int target);
+extern int Frontend_EndTitleFade(void);
 
 /**
  * Leaves one screen for another.
@@ -91,47 +89,57 @@ static int title_boot(const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ACTIVATE && action->kind != MWUI_ACT_BACK) {
         return MOTECH_OK;
     }
-    if (landing != LANDING_NONE || !Frontend_BeginModeFade(TITLE_MODE)) {
+    if (landing || !Frontend_BeginModeFade(TITLE_MODE)) {
         return MOTECH_OK;
     }
-    landing = LANDING_PRESS_PAGE;
+    landing = true;
     return MOTECH_OK;
 }
 
 /**
- * Answers an action on the press any button page: the mode 20 fade takes the title to black. The main menu opens on the
- * tick the mode changes (G_MenuTitleTick) and fades in.
+ * Puts the main menu in the place of the title: the backdrop closes and the menu stands open at once, with no fade, no
+ * black and no opening.
+ * @return MOTECH_OK or the status of the screen change.
+ */
+static int title_enter_menu(void) {
+    if (UI_ScreenTop(UI_LAYER_HUD) == TITLE_OWNER_BACKDROP) {
+        const int status = UI_ScreenClose(TITLE_OWNER_BACKDROP);
+        if (status != MOTECH_OK) {
+            return status;
+        }
+    }
+    return UI_ScreenCut(TITLE_OWNER_MAIN, UI_CUT_SETTLED);
+}
+
+/**
+ * Answers an action on the press any button page: the main menu stands in its place at once, with the open cue. A press
+ * while the session changes mode is not taken.
  * @param action The solved action.
- * @return MOTECH_OK.
+ * @return MOTECH_OK or the status of the screen change or of the cue.
  */
 static int title_press(const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
     }
-    if (landing != LANDING_NONE || !Frontend_BeginModeFade(TITLE_MODE)) {
+    if (landing || !Frontend_EndTitleFade()) {
         return MOTECH_OK;
     }
-    landing = LANDING_MAIN_MENU;
     G_BootPress();
-    return MOTECH_OK;
+    const int entered = title_enter_menu();
+    if (entered != MOTECH_OK) {
+        return entered;
+    }
+    const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f};
+    uint32_t voice = 0;
+    return S_EventPlay(MWUI_SOUND_OPEN, &source, &voice);
 }
 
 /**
- * Takes the press of the title when the intro is skipped: the press prompt closes and the main menu opens in its place.
- * @return MOTECH_OK or the status of the screen change.
+ * Takes the press of the title when the intro is skipped: the main menu stands in the place of the press page at once.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT when the session still changes mode, or the status of the screen change.
  */
 int G_MenuTitleSkip(void) {
-    int status = UI_ScreenClose(TITLE_OWNER_PRESS);
-    if (status != MOTECH_OK) {
-        return status;
-    }
-    if (UI_ScreenTop(UI_LAYER_HUD) == TITLE_OWNER_BACKDROP) {
-        status = UI_ScreenClose(TITLE_OWNER_BACKDROP);
-        if (status != MOTECH_OK) {
-            return status;
-        }
-    }
-    return UI_ScreenOpen(TITLE_OWNER_MAIN);
+    return Frontend_EndTitleFade() ? title_enter_menu() : MOTECH_ERR_CONTRACT;
 }
 
 /**
@@ -322,27 +330,16 @@ static int title_tick_whoosh(void) {
 }
 
 /**
- * Waits for the mode 20 fade a press or the legal Continue started. The tick the session has changed mode and its fade in
- * runs, the screens behind the black change: the press closes the backdrop and cuts the press page to an opening main menu,
- * the legal Continue opens the title backdrop beside the press page the title mode cut to.
+ * Waits for the mode 20 fade the legal Continue started. The tick the session has changed mode and its fade in runs, the
+ * title backdrop opens behind the black, beside the press page the title mode cut to.
  * @return MOTECH_OK or the status of the refused screen change.
  */
 static int title_tick_landing(void) {
-    if (landing == LANDING_NONE || !Frontend_ModeFadeLanded(TITLE_MODE)) {
+    if (!landing || !Frontend_ModeFadeLanded(TITLE_MODE)) {
         return MOTECH_OK;
     }
-    const LandingKind kind = landing;
-    landing = LANDING_NONE;
-    if (kind == LANDING_PRESS_PAGE) {
-        return UI_ScreenTop(UI_LAYER_HUD) == TITLE_OWNER_BACKDROP ? MOTECH_OK : UI_ScreenOpen(TITLE_OWNER_BACKDROP);
-    }
-    if (UI_ScreenTop(UI_LAYER_HUD) == TITLE_OWNER_BACKDROP) {
-        const int status = UI_ScreenClose(TITLE_OWNER_BACKDROP);
-        if (status != MOTECH_OK) {
-            return status;
-        }
-    }
-    return UI_ScreenCut(TITLE_OWNER_MAIN, UI_CUT_OPENING);
+    landing = false;
+    return UI_ScreenTop(UI_LAYER_HUD) == TITLE_OWNER_BACKDROP ? MOTECH_OK : UI_ScreenOpen(TITLE_OWNER_BACKDROP);
 }
 
 /**

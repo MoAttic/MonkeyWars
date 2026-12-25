@@ -98,6 +98,8 @@ struct MwuiNode {
     MwuiCells part;       /* a stretched image: the part of the picture to draw in its own pixels, no width for the whole */
     const MwuiStep *step; /* a row whose neighbours the page names: the focus moves to them alone. NULL finds the nearest row */
     int strap;            /* a button: 1 makes it the button on the strap of a console, which the options input presses */
+    int glass;            /* a panel: 1 draws it as borderless scanline glass that is as wide as its rows ask, with no skin and
+                             no pad. A row: 1 draws its words in the colours of the glass, with no skin and no focus bar */
 };
 
 /* A text key that begins with '=' is literal text: the words after the '=' are drawn as they are and the scene's text
@@ -144,7 +146,8 @@ int mwui_layout(const MwuiNode *root, const MwuiTheme *theme, MwuiRect view, flo
 bool mwui_measure(const MwuiNode *root, const MwuiTheme *theme, float scale, float *width, float *height);
 
 /* The cross size of a panel without stretch, in window pixels: its measured size clamped to the theme's panel_min_w and
- * panel_max_w at a scale, never past box, the room the panel's parent offers. A panel with stretch takes box. A VBOX or
+ * panel_max_w at a scale, never past box, the room the panel's parent offers. A panel with stretch takes box, and a panel
+ * of glass keeps its measured size up to box. A VBOX or
  * HBOX child panel is sized and centred with this, and a root panel is sized with it by the scene. */
 float mwui_panel_cross(const MwuiNode *panel, const MwuiTheme *theme, float scale, float measured, float box);
 

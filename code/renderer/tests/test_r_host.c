@@ -8,7 +8,7 @@ static int failures;
 
 static void check(int ok, const char *what) {
     if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
+        (void)fprintf(stderr, "FAIL: %s\n", what);
         ++failures;
     }
 }
@@ -197,7 +197,7 @@ int main(void) {
     }
 
     if (failures) {
-        fprintf(stderr, "r_host: %d failures\n", failures);
+        (void)fprintf(stderr, "r_host: %d failures\n", failures);
         return EXIT_FAILURE;
     }
     puts("r_host: every call the frame loop needs is served by the fake platform");

@@ -54,7 +54,7 @@ static bool fake_poll(Sys_Input *input) {
 static bool fake_apply(const Sys_DisplayRequest *request, float *applied, char *error, size_t error_size) {
     ++host_fake.applies;
     if (request->width == 1) {
-        snprintf(error, error_size, "refused");
+        (void)snprintf(error, error_size, "refused");
         return false;
     }
     if (request->width) {
@@ -77,10 +77,10 @@ static bool fake_topology(Sys_MonitorInfo *monitors, size_t capacity, size_t *co
     (void)adapter;
     (void)adapter_size;
     if (capacity)
-        snprintf(monitors[0].name, sizeof monitors[0].name, "fake");
+        (void)snprintf(monitors[0].name, sizeof monitors[0].name, "fake");
     *count = 2;
     if (renderer && renderer_size)
-        snprintf(renderer, renderer_size, "fake");
+        (void)snprintf(renderer, renderer_size, "fake");
     return true;
 }
 static bool fake_mode(Sys_PresentMode mode) {
@@ -131,7 +131,7 @@ static bool fake_arm(void) {
     return true;
 }
 static bool fake_capture_file(const char *path) {
-    snprintf(host_fake.capture_path, sizeof host_fake.capture_path, "%s", path);
+    (void)snprintf(host_fake.capture_path, sizeof host_fake.capture_path, "%s", path);
     return true;
 }
 static bool fake_target(uint32_t *w, uint32_t *h) {

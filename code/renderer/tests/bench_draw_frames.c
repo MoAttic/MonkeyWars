@@ -65,7 +65,7 @@ static bool time_texture_uploads(R_Build *build, R_CommandList *list, const R_Dr
 
 int main(int argc, char **argv) {
     if (argc < 4) {
-        fprintf(stderr, "usage: bench_draw_frames PLAYERS QUADS_PER_PLAYER FRAMES [RENDER_SCALE]\n");
+        (void)fprintf(stderr, "usage: bench_draw_frames PLAYERS QUADS_PER_PLAYER FRAMES [RENDER_SCALE]\n");
         return EXIT_FAILURE;
     }
     const unsigned players = (unsigned)strtoul(argv[1], NULL, 10);
@@ -100,7 +100,8 @@ int main(int argc, char **argv) {
         ++side;
     const float cell = 2.0f / (float)side;
     for (size_t i = 0; i < quads; ++i) {
-        const float x = -1.0f + (float)(i % side) * cell, y = -1.0f + (float)(i / side) * cell;
+        const size_t column = i % side, row = i / side;
+        const float x = -1.0f + (float)column * cell, y = -1.0f + (float)row * cell;
         const float z = -0.9f + 1.8f * (float)(i % 97u) / 97.0f;
         const float px[4][2] = {{x, y + cell}, {x + cell, y + cell}, {x + cell, y}, {x, y}};
         const float uv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
@@ -131,7 +132,8 @@ int main(int argc, char **argv) {
         draws[p].ref_height = 2.0f;
         const float cols = players > 1 ? 2.0f : 1.0f, rows = players > 2 ? 2.0f : 1.0f;
         const float vw = 2.0f / cols, vh = 2.0f / rows;
-        draws[p].viewport = (R_Viewport){.x = (float)(p % 2u) * vw, .y = (float)(p / 2u) * vh, .width = vw, .height = vh,
+        const unsigned column = p % 2u, row = p / 2u;
+        draws[p].viewport = (R_Viewport){.x = (float)column * vw, .y = (float)row * vh, .width = vw, .height = vh,
                                          .min_depth = 0.0f, .max_depth = 1.0f, .enabled = true};
         list_draws[p] = &draws[p];
     }
@@ -160,7 +162,7 @@ int main(int argc, char **argv) {
             build_ns[f - 5u] = render_start - start;
         }
         if (!ok) {
-            fprintf(stderr, "frame %zu failed\n", f);
+            (void)fprintf(stderr, "frame %zu failed\n", f);
             return EXIT_FAILURE;
         }
         if (f >= 5u)

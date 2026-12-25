@@ -18,9 +18,29 @@ static int failures;
 
 static void check(bool ok, const char *what) {
     if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
+        (void)fprintf(stderr, "FAIL: %s\n", what);
         ++failures;
     }
+}
+
+static bool ppm_space(int c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
+
+/* Reads one decimal field of a PPM header, at most 16384, after any white space. Returns the byte that ended it, or EOF
+ * when there is no such field. */
+static int read_field(FILE *file, unsigned *out) {
+    int c = fgetc(file);
+    while (ppm_space(c))
+        c = fgetc(file);
+    unsigned value = 0;
+    bool any = false;
+    for (; c >= '0' && c <= '9'; c = fgetc(file)) {
+        value = value * 10u + (unsigned)(c - '0');
+        if (value > 16384u)
+            return EOF;
+        any = true;
+    }
+    *out = value;
+    return any ? c : EOF;
 }
 
 /* Reads a P6 file Sys_CaptureFrame wrote. Returns the pixels (3 bytes each) and the size, or NULL. */
@@ -29,9 +49,9 @@ static unsigned char *read_ppm(const char *path, unsigned *width, unsigned *heig
     if (!file)
         return NULL;
     unsigned maxv = 0;
-    if (fscanf(file, "P6 %u %u %u", width, height, &maxv) != 3 || maxv != 255 || !*width || !*height ||
-        *width > 16384 || *height > 16384 || fgetc(file) != '\n') {
-        fclose(file);
+    if (fgetc(file) != 'P' || fgetc(file) != '6' || !ppm_space(read_field(file, width)) ||
+        !ppm_space(read_field(file, height)) || read_field(file, &maxv) != '\n' || maxv != 255 || !*width || !*height) {
+        (void)fclose(file);
         return NULL;
     }
     const size_t bytes = (size_t)*width * *height * 3u;
@@ -40,7 +60,7 @@ static unsigned char *read_ppm(const char *path, unsigned *width, unsigned *heig
         free(pixels);
         pixels = NULL;
     }
-    fclose(file);
+    (void)fclose(file);
     return pixels;
 }
 
@@ -49,7 +69,7 @@ static void expect_pixel(const unsigned char *pixels, unsigned width, unsigned x
     const unsigned char *p = pixels + ((size_t)y * width + x) * 3u;
     const bool ok = abs(p[0] - r) <= tolerance && abs(p[1] - g) <= tolerance && abs(p[2] - b) <= tolerance;
     if (!ok)
-        fprintf(stderr, "  %s at (%u,%u): got %02x%02x%02x, want %02x%02x%02x\n", what, x, y, p[0], p[1], p[2], r, g, b);
+        (void)fprintf(stderr, "  %s at (%u,%u): got %02x%02x%02x, want %02x%02x%02x\n", what, x, y, p[0], p[1], p[2], r, g, b);
     check(ok, what);
 }
 
@@ -134,7 +154,7 @@ static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t 
 
 int main(int argc, char **argv) {
     if (argc != 2) {
-        fprintf(stderr, "usage: test_draw_gpu OUTPUT_PREFIX\n");
+        (void)fprintf(stderr, "usage: test_draw_gpu OUTPUT_PREFIX\n");
         return EXIT_FAILURE;
     }
     const Sys_Config config = {.application_id = "rage-renderer-native-test",
@@ -163,7 +183,7 @@ int main(int argc, char **argv) {
     fill_draw(&draw, &textured, nearest);
     const R_Draw *one[1] = {&draw};
     unsigned w = 0, h = 0;
-    snprintf(path, sizeof(path), "%s-texture.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-texture.ppm", argv[1]);
     unsigned char *pixels = render(&build, one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, 0, 0, 0, 0, 0, 0, "the clear colour shows outside the quad");
@@ -176,7 +196,7 @@ int main(int argc, char **argv) {
 
     /* The three point filter on a material that asks for the linear filter: at a texel centre it is the texel. */
     fill_draw(&draw, &textured, linear);
-    snprintf(path, sizeof(path), "%s-three-point.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-three-point.ppm", argv[1]);
     pixels = render(&build, one, 1, R_TEXFILTER_THREE_POINT, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, w / 4, h / 4, 255, 0, 0, 2, "three point filter, top left texel centre is red");
@@ -198,7 +218,7 @@ int main(int argc, char **argv) {
     fill_draw(&near_draw, &near_quad, flat);
     fill_draw(&far_draw, &far_quad, flat);
     const R_Draw *depth_order[2] = {&near_draw, &far_draw};
-    snprintf(path, sizeof(path), "%s-depth.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-depth.ppm", argv[1]);
     pixels = render(&build, depth_order, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, w / 2, h / 2, 255, 0, 0, 2, "the near draw hides the far draw it was drawn before");
@@ -242,7 +262,7 @@ int main(int argc, char **argv) {
                                 .near_plane = 0.0f, .far_plane = 1.0f};
     (void)R_FogSetLevel(R_FOG_LEVEL_LINEAR);
     const R_Draw *fog_one[1] = {&fog_draw};
-    snprintf(path, sizeof(path), "%s-fog.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-fog.ppm", argv[1]);
     pixels = render(&build, fog_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, w / 2, h / 2, 128, 0, 128, 3, "vertex factor fog mixes red toward blue by the alpha");
@@ -264,7 +284,7 @@ int main(int argc, char **argv) {
     fill_draw(&left_draw, &left, nearest);
     fill_draw(&right_draw, &right, cyan_material);
     const R_Draw *pair[2] = {&left_draw, &right_draw};
-    snprintf(path, sizeof(path), "%s-incremental.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-incremental.ppm", argv[1]);
     pixels = render(&build, pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     check(build.table_changed && build.first_new == 1, "the second texture is the only new one in the table");
     if (pixels) {
@@ -309,12 +329,12 @@ int main(int argc, char **argv) {
             {view_one, "viewport", "a perspective mesh through a viewport and scissor is not black"},
             {framed_one, "framed", "a framed menu preview mesh is not black"}};
         for (size_t m = 0; m < sizeof meshes / sizeof meshes[0]; ++m) {
-            snprintf(path, sizeof(path), "%s-mesh-%s.ppm", argv[1], meshes[m].name);
+            (void)snprintf(path, sizeof(path), "%s-mesh-%s.ppm", argv[1], meshes[m].name);
             pixels = render(&build, meshes[m].draws, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
             if (pixels) {
                 const unsigned char *centre = pixels + ((size_t)(h / 2) * w + w / 2) * 3u;
                 if (centre[0] < 100 || centre[1] < 100 || centre[2] < 100)
-                    fprintf(stderr, "  %s: centre pixel %02x%02x%02x\n", meshes[m].name, centre[0], centre[1], centre[2]);
+                    (void)fprintf(stderr, "  %s: centre pixel %02x%02x%02x\n", meshes[m].name, centre[0], centre[1], centre[2]);
                 check(centre[0] >= 100 && centre[1] >= 100 && centre[2] >= 100, meshes[m].what);
                 free(pixels);
             }
@@ -371,7 +391,7 @@ int main(int argc, char **argv) {
             continue;
         }
         const R_Draw *both[2] = {back_draw, glyph_draw};
-        snprintf(path, sizeof(path), "%s-glyph%zu.ppm", argv[1], index);
+        (void)snprintf(path, sizeof(path), "%s-glyph%zu.ppm", argv[1], index);
         pixels = render(&build, both, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
         if (pixels) {
             unsigned ties = 0, over = 0, worst = 0;
@@ -380,10 +400,10 @@ int main(int argc, char **argv) {
                 for (int col = 0; col < golden->cols; ++col) {
                     const unsigned char *got = pixels + ((size_t)(78 + row) * w + (unsigned)(98 + col)) * 3u;
                     const uint32_t want = golden->pixels[(size_t)row * (size_t)golden->cols + (size_t)col];
-                    const int want_c[3] = {(int)(want & 0xffu), (int)(want >> 8 & 0xffu), (int)(want >> 16 & 0xffu)};
+                    const int want_c[3] = {(int)(want & 0xffu), (int)(want >> 8u & 0xffu), (int)(want >> 16u & 0xffu)};
                     for (int c = 0; c < 3; ++c) {
-                        const int v5 = got[c] >> 3; /* the game surface keeps the top 5 bits */
-                        const unsigned d = (unsigned)abs((v5 << 3 | v5 >> 2) - want_c[c]);
+                        const unsigned v5 = (unsigned)got[c] >> 3u; /* the game surface keeps the top 5 bits */
+                        const unsigned d = (unsigned)abs((int)(v5 << 3u | v5 >> 2u) - want_c[c]);
                         worst = d > worst ? d : worst;
                         ties += d != 0;
                         over += d > 9; /* one 5 bit step reads back as 8 or 9 levels */
@@ -419,7 +439,7 @@ int main(int argc, char **argv) {
     const R_LightSet lamps = {.lights = &lamp, .light_count = 1, .world_light_count = 1};
     R_BuildSetLights(&build, &lamps);
     const R_Draw *lit_pair[2] = {&lit_draw, &plain_draw};
-    snprintf(path, sizeof(path), "%s-lit.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-lit.ppm", argv[1]);
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, 64, 128, 124, 124, 124, 3, "the lit quad is brighter near the light");
@@ -434,7 +454,7 @@ int main(int argc, char **argv) {
     const R_LightSet shadowed = {.lights = &shadowing, .light_count = 1, .world_light_count = 1, .casters = &blocker,
                                  .caster_count = 1, .shadow_quality = R_SHADOW_HIGH};
     R_BuildSetLights(&build, &shadowed);
-    snprintf(path, sizeof(path), "%s-shadow.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-shadow.ppm", argv[1]);
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         const unsigned char *under = pixels + ((size_t)128 * w + 64) * 3u;
@@ -633,7 +653,7 @@ int main(int argc, char **argv) {
         R_Draw wide_draw;
         fill_draw(&wide_draw, &textured, nearest);
         const R_Draw *wide_one[1] = {&wide_draw};
-        snprintf(path, sizeof(path), "%s-resized.ppm", argv[1]);
+        (void)snprintf(path, sizeof(path), "%s-resized.ppm", argv[1]);
         pixels = render(&build, wide_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
         check(w == 320 && h == 200, "the frame after a resize is the new size");
         if (pixels) {
@@ -718,7 +738,7 @@ int main(int argc, char **argv) {
     R_RegistryClear();
     Sys_Shutdown();
     if (failures) {
-        fprintf(stderr, "native device test: %d failures\n", failures);
+        (void)fprintf(stderr, "native device test: %d failures\n", failures);
         return EXIT_FAILURE;
     }
     puts("native device test: native draws rendered and read back; shutdown complete");

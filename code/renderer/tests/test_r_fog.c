@@ -6,7 +6,7 @@
 #include <stdio.h>
 
 static int failures;
-#define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "FAIL %s:%d: %s\n", __func__, __LINE__, #cond); ++failures; } } while (0)
+#define CHECK(cond) do { if (!(cond)) { (void)fprintf(stderr, "FAIL %s:%d: %s\n", __func__, __LINE__, #cond); ++failures; } } while (0)
 
 static R_FogState cartridge_fog(void)
 {
@@ -67,7 +67,7 @@ int main(void)
     test_levels();
     test_refuses_other_levels();
     if (failures) {
-        fprintf(stderr, "test_r_fog: %d failure(s)\n", failures);
+        (void)fprintf(stderr, "test_r_fog: %d failure(s)\n", failures);
         return 1;
     }
     printf("test_r_fog: PASS\n");

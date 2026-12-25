@@ -15,9 +15,15 @@ static int failures;
         ++checks;                                                                \
         if (!(cond)) {                                                           \
             ++failures;                                                          \
-            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);      \
+            (void)fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
         }                                                                        \
     } while (0)
+
+/* The camera matrices are deterministic, so two that should match are compared as bytes. */
+static bool same_bytes(const void *a, const void *b, size_t size)
+{
+    return memcmp(a, b, size) == 0;
+}
 
 static void mul(const float a[16], const float b[16], float out[16])
 {
@@ -87,7 +93,7 @@ static void test_shot_cut_by_eye_jump_snaps(void)
     make_camera(9000.0f, 50.0f, 7000.0f, 1.0f, 60.0f, m);
     record(st, m, 0x1080u);
     CHECK(R_InterpLookupAddr(st, 0x1080u, &s) && s.snapped && !s.moved);
-    CHECK(memcmp(s.prev, s.curr, sizeof(s.prev)) == 0);
+    CHECK(same_bytes(s.prev, s.curr, sizeof(s.prev)));
     R_InterpDestroy(st);
 }
 
@@ -114,7 +120,7 @@ static void test_cinema_window_tag_change_snaps(void)
     R_InterpRecord(st, 0xCA11u, R_INTERP_CAMERA_PROJ, 0, 1u, 0x1000u, m, R_INTERP_FLAG_NONE);
     make_camera(5.0f, 50.0f, 0.0f, 1.0f, 75.0f, m);
     R_InterpBeginTick(st);
-    R_InterpRecord(st, 0xCA11u, R_INTERP_CAMERA_PROJ, 0, 1u | (1ull << 32), 0x1040u, m, R_INTERP_FLAG_NONE);
+    R_InterpRecord(st, 0xCA11u, R_INTERP_CAMERA_PROJ, 0, 1u | (1ull << 32u), 0x1040u, m, R_INTERP_FLAG_NONE);
     CHECK(R_InterpLookupAddr(st, 0x1040u, &s) && s.snapped);
     R_InterpDestroy(st);
 }
@@ -130,7 +136,7 @@ static void project(const float m[16], const float p[3], float *x, float *y)
 
 static void test_late_view_turn_follows_the_mouse(void)
 {
-    float m[16], turned[16], x0, y0, x1, y1;
+    float m[16] = {0}, turned[16] = {0}, x0, y0, x1, y1;
     const float ahead[3] = {0.0f, 0.0f, -100.0f};
     make_camera(0.0f, 0.0f, 0.0f, 0.0f, 60.0f, m);
     project(m, ahead, &x0, &y0);
@@ -150,7 +156,7 @@ static void test_late_view_turn_follows_the_mouse(void)
     project(turned, ahead, &x1, &y1);
     CHECK(y1 < -0.15f && fabsf(x1 - x0) < 1e-4f);
     /* The eye stays: a point on it still lands where it did, and a turn of a turn is the sum of the angles. */
-    float twice[16], once[16];
+    float twice[16] = {0}, once[16] = {0};
     CHECK(R_InterpApplyViewTurn(m, 0.05f, 0.0f, once) && R_InterpApplyViewTurn(once, 0.05f, 0.0f, twice));
     CHECK(R_InterpApplyViewTurn(m, 0.1f, 0.0f, turned));
     project(twice, ahead, &x0, &y0);
@@ -158,8 +164,8 @@ static void test_late_view_turn_follows_the_mouse(void)
     CHECK(fabsf(x0 - x1) < 1e-3f && fabsf(y0 - y1) < 1e-3f);
     /* What is no camera, or a bad angle, comes back unchanged. */
     const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    CHECK(!R_InterpApplyViewTurn(identity, 0.1f, 0.0f, turned) && memcmp(turned, identity, sizeof identity) == 0);
-    CHECK(!R_InterpApplyViewTurn(m, NAN, 0.0f, turned) && memcmp(turned, m, sizeof turned) == 0);
+    CHECK(!R_InterpApplyViewTurn(identity, 0.1f, 0.0f, turned) && same_bytes(turned, identity, sizeof identity));
+    CHECK(!R_InterpApplyViewTurn(m, NAN, 0.0f, turned) && same_bytes(turned, m, sizeof turned));
 }
 
 int main(void)

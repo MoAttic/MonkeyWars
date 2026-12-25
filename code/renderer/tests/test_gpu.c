@@ -9,7 +9,7 @@
  * readback. There are no game resources, controls or simulation steps. */
 int main(int argc, char **argv) {
     if (argc != 2) {
-        fprintf(stderr, "usage: test_gpu OUTPUT.ppm\n");
+        (void)fprintf(stderr, "usage: test_gpu OUTPUT.ppm\n");
         return EXIT_FAILURE;
     }
     const Sys_Config config = {.application_id = "rage-renderer-test",
@@ -69,7 +69,7 @@ int main(int argc, char **argv) {
         ok = Sys_CaptureFrame(argv[1]);
     Sys_Shutdown();
     if (!ok) {
-        fprintf(stderr, "renderer device test failed\n");
+        (void)fprintf(stderr, "renderer device test failed\n");
         return EXIT_FAILURE;
     }
     puts("renderer device test: two frames captured; shutdown complete");

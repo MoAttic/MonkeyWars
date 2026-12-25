@@ -81,8 +81,8 @@ static bool square(uint32_t w, uint32_t h, bool use_viewport, R_Viewport design_
     if (!R_BuildPasses(&list, &build, ptrs, 1, w, h, NULL, R_TEXFILTER_THREE_POINT) || list.pass_count != 1)
         return false;
     const R_Pass *pass = &list.passes[0];
-    const double vw = pass->viewport.enabled ? pass->viewport.width : w;
-    const double vh = pass->viewport.enabled ? pass->viewport.height : h;
+    const double vw = pass->viewport.enabled ? pass->viewport.width : (double)w;
+    const double vh = pass->viewport.enabled ? pass->viewport.height : (double)h;
     double px, py;
     pixel_scale(pass->projection.matrix, vw, vh, &px, &py);
     R_BuildRelease(&build);
@@ -306,8 +306,8 @@ int main(void) {
     /* The viewport alone, covering the full design surface. */
     Test_Check(square(1920, 1080, true, (R_Viewport){0, 0, kRefWidth, kRefHeight, 0, 1, true}), "full viewport 16:9 is square");
     /* 4P split: each panel is a quarter of the design surface and keeps the 4:3 authored aspect. */
-    for (int panel = 0; panel < 4; ++panel) {
-        const R_Viewport vp = {(panel & 1) * 160.0f, (panel >> 1) * 120.0f, 160.0f, 120.0f, 0.0f, 1.0f, true};
+    for (unsigned panel = 0; panel < 4u; ++panel) {
+        const R_Viewport vp = {(float)(panel & 1u) * 160.0f, (float)(panel >> 1u) * 120.0f, 160.0f, 120.0f, 0.0f, 1.0f, true};
         Test_Check(square(1920, 1080, true, vp), "4P panel on 16:9 is square");
         Test_Check(square(3840, 540, true, vp), "4P panel on 64:9 is square");
         Test_Check(square(400, 1422, true, vp), "4P panel on 9:32 is square");

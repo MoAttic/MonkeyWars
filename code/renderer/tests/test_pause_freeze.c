@@ -23,7 +23,7 @@ static int failures;
         ++checks;                                                           \
         if (!(cond)) {                                                      \
             ++failures;                                                     \
-            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+            (void)fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
         }                                                                   \
     } while (0)
 
@@ -31,7 +31,7 @@ enum { SEED_TEXTURES = 96, GROW_TEXTURES = 6000, SUBFRAMES = 2048, SIDE = 4 };
 
 static void fill_image(uint8_t *rgba, uint32_t seed) {
     for (uint32_t i = 0; i < (uint32_t)(SIDE * SIDE * 4); ++i)
-        rgba[i] = (uint8_t)(seed * 31u + i * 7u + (seed >> 8) * 13u);
+        rgba[i] = (uint8_t)(seed * 31u + i * 7u + (seed >> 8u) * 13u);
 }
 
 static void test_texture_handles_hold_through_growth(void) {
@@ -76,7 +76,9 @@ static void make_pose(float x, float yaw_deg, float out[16]) {
     out[15] = 1.0f;
 }
 
-static bool same(const float a[16], const float b[16]) { return memcmp(a, b, 16u * sizeof(float)) == 0; }
+/* A replay must read the same bytes, so matrices are compared as bytes. */
+static bool same_bytes(const void *a, const void *b, size_t size) { return memcmp(a, b, size) == 0; }
+static bool same(const float a[16], const float b[16]) { return same_bytes(a, b, 16u * sizeof(float)); }
 
 static void test_frozen_pose_replays_identically(void) {
     R_InterpState *state = R_InterpCreate();
@@ -139,7 +141,7 @@ int main(void) {
     test_texture_handles_hold_through_growth();
     test_frozen_pose_replays_identically();
     if (failures) {
-        fprintf(stderr, "pause_freeze: %d of %d checks failed\n", failures, checks);
+        (void)fprintf(stderr, "pause_freeze: %d of %d checks failed\n", failures, checks);
         return 1;
     }
     printf("pause_freeze: %d checks passed\n", checks);

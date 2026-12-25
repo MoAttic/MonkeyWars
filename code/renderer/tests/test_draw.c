@@ -11,6 +11,9 @@ static void fill(uint8_t *texels, uint32_t width, uint32_t height, uint8_t seed)
         texels[i] = (uint8_t)(seed + i * 7u);
 }
 
+/* A clone is a byte for byte copy, so its arrays are compared as bytes. */
+static bool same_bytes(const void *a, const void *b, size_t size) { return memcmp(a, b, size) == 0; }
+
 int main(void) {
     R_RegistryClear();
     uint8_t a[4 * 4 * 4];
@@ -110,7 +113,7 @@ int main(void) {
     draw.indices = indices;
     R_Draw *owned = R_DrawClone(&draw);
     Test_Check(owned && owned->vertices != vertices && owned->indices != indices &&
-                   !memcmp(owned->vertices, vertices, sizeof(vertices)),
+                   same_bytes(owned->vertices, vertices, sizeof(vertices)),
                "clone owns its arrays");
     R_DrawFree(owned);
     {
@@ -119,8 +122,8 @@ int main(void) {
         unsigned char *memory = malloc(clone_bytes ? clone_bytes : 1);
         R_Draw *into = clone_bytes && memory ? R_DrawCloneInto(memory, &draw) : NULL;
         Test_Check(clone_bytes && clone_bytes % 16u == 0 && into == (R_Draw *)memory &&
-                       !memcmp(into->vertices, vertices, sizeof(vertices)) &&
-                       !memcmp(into->indices, indices, sizeof(indices)) &&
+                       same_bytes(into->vertices, vertices, sizeof(vertices)) &&
+                       same_bytes(into->indices, indices, sizeof(indices)) &&
                        (const unsigned char *)into->indices + sizeof(indices) <= memory + clone_bytes,
                    "a clone into caller memory fits the bytes it asked for");
         draw.lit = true;
@@ -425,11 +428,11 @@ int main(void) {
         const R_Pass *wpass = &wl.passes[0];
         Test_Check(wpass->lit && !wpass->weapon_pass && wpass->lights == &world_set && wpass->mesh.normals != NULL,
                    "the world draw is lit by the frame's lights: dynamic light reaches vertex coloured geometry");
-        int unit = 1;
+        bool unit = true;
         for (size_t i = 0; wpass->mesh.normals && i < 8; ++i) {
             const float *n = wpass->mesh.normals[i];
             const float len = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-            unit &= fabsf(len - 1.0f) < 1e-5f;
+            unit = unit && fabsf(len - 1.0f) < 1e-5f;
         }
         Test_Check(unit, "the derived normals are unit length");
         Test_Check(wpass->mesh.normals && wpass->mesh.normals[0][1] > 0.999f && wpass->mesh.normals[2][1] > 0.999f &&

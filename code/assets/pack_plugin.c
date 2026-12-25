@@ -465,7 +465,8 @@ static int vfs_fs_write(void *self, const char *path, const void *data, size_t s
 static int vfs_fs_mkdir(void *self, const char *path)
 {
     (void)self;
-    return motech_fs_host()->mkdir(motech_fs_host()->self, path);
+    /* Parentheses keep the two argument mkdir macro of the Windows compat layer off this member. */
+    return (motech_fs_host()->mkdir)(motech_fs_host()->self, path);
 }
 
 static int vfs_fs_remove_all(void *self, const char *path)

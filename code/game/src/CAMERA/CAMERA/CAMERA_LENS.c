@@ -6,16 +6,16 @@
 #include "CAMERA/CAMERA_LENS.H"
 
 #include <math.h>
+#include <pthread.h>
 #include <stdatomic.h>
 #include <string.h>
-#include <threads.h>
 
 #include "qcommon/com_seat.h"
 
 enum { CAMERA_LENS_PLAYERS = 4 };
 /* The field of view of a player belongs to its seat. */
 static Com_SeatTable seats;
-static once_flag seats_once = ONCE_FLAG_INIT;
+static pthread_once_t seats_once = PTHREAD_ONCE_INIT;
 
 static void seats_init(void)
 {
@@ -24,7 +24,7 @@ static void seats_init(void)
 
 static Com_SeatTable *seat_table(void)
 {
-    call_once(&seats_once, seats_init);
+    (void)pthread_once(&seats_once, seats_init);
     return &seats;
 }
 static _Atomic(float) cull_widening = 1.0f;

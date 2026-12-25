@@ -3,7 +3,6 @@
 #endif
 #include <stdio.h>
 #include <math.h>
-#include <link.h>
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "include_asm.h"
 #include "SYSTEM/DEFS.H"
@@ -298,29 +297,6 @@ f32 Defs_CosineEase(f32 fraction)
     }
   }
   return (g_cosineEaseOutputConstants[0] - cosf(clampedFraction * g_cosineEaseAngleScale)) * (g_cosineEaseOutputConstants[1]);
-}
-
-/** Return whether an address lies within one of three recognized ranges. */
-static int segment_flags(struct dl_phdr_info *image, size_t size, void *value) {
-    uintptr_t address = *(uintptr_t *)value;
-    int i;
-    (void)size;
-    for (i = 0; i < image->dlpi_phnum; ++i) {
-        const ElfW(Phdr) *segment = &image->dlpi_phdr[i];
-        uintptr_t start = image->dlpi_addr + segment->p_vaddr;
-        if (segment->p_type == PT_LOAD && address >= start && address - start < segment->p_memsz)
-            return segment->p_flags;
-    }
-    return 0;
-}
-
-int Defs_IsAddressInStaticRanges(uintptr_t address) {
-    int flags = dl_iterate_phdr(segment_flags, &address);
-    return (flags & (PF_R | PF_X)) == PF_R;
-}
-
-int Defs_IsAddressInCodeRanges(uintptr_t address) {
-    return (dl_iterate_phdr(segment_flags, &address) & PF_X) != 0;
 }
 
 void Defs_NoOperation(void) {

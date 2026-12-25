@@ -15,6 +15,8 @@
 
 #include <string.h>
 
+int Runner_BotPilot(void) { return 0; }
+
 extern void Player_DrainReserveAndDamage(void *actor, f32 amount, void *damageSource);
 extern void Playerai_AddReactionReserve(SharedPlayer *actor, f32 amount, void *source);
 extern void Playerai_UpdateDamageTimers(void *actor);

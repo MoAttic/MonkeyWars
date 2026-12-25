@@ -1,5 +1,6 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -102,7 +103,7 @@ void Weaponai_UpdateSpinAndRepeatCue(LevelActor *actor, struct Dest *attack) {
     attack->cueTimer -= g_frameElapsedTime;
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer = g_weaponChargeCueInterval;
-        if (use_hd_actor_weapon_models(player->computerControlled != 0, g_gameSession.players->active.count)) {
+        if (use_hd_actor_weapon_models(!Player_IsHumanSeat(player),g_gameSession.players->active.count)) {
             Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(actor->behavior.animation)), 1019);
 #line 97
         } else {

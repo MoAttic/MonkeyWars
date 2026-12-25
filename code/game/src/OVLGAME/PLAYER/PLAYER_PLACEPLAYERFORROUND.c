@@ -1,6 +1,7 @@
 #include "COMMON/WORLD.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -38,11 +39,11 @@ void Player_PlacePlayerForRound(SharedPlayer *player) {
     scale = (g_gameSession.menu[0].count >= 2) * 2;
     if (g_gameSettings.local != 0) {
         /* There are four local profiles. */
-        if (g_gameControllerMode == 1 && player->computerControlled == 0 && (u32)player->playerIndex < 4U) {
+        if (g_gameControllerMode == 1 && Player_IsHumanSeat(player) && (u32)player->playerIndex < 4U) {
             player->laps = (s32)(((u32)Player_GetLevelProgress(&g_localPlayerProfiles[player->playerIndex], player->record->character) & 0xFFU) >> 1U) + 1;
 #line 38
         }
-        if (g_gameControllerMode == 4 && player->computerControlled == 0 && g_currentStagePreset != 0) {
+        if (g_gameControllerMode == 4 && Player_IsHumanSeat(player) && g_currentStagePreset != 0) {
             player->laps = g_currentStagePreset->laps;
         }
         player->runType = 1;
@@ -52,7 +53,7 @@ void Player_PlacePlayerForRound(SharedPlayer *player) {
     player->roundResetWordB = 0;
     Player_ResetRespawnedPlayer(player);
     player->roundResetWordA = 0;
-    if (player->slot == 12 && player->computerControlled != 0 && g_world.level == 9) {
+    if (player->slot == 12 && !Player_IsHumanSeat(player) && g_world.level == 9) {
         Player_PlacePlayerAtSpawnPoint(player, 3101, scale, 1);
     } else {
         Player_PlacePlayerAtSpawnPoint(player, player->currentItem, scale, 1);
@@ -68,7 +69,7 @@ void Player_UpdateRunEndPlayer(struct SharedPlayer *player)
     s32 modelScale = (g_gameSession.menu[0].count >= 2) * 2;
 
     if (!(g_gameSettings.flags & 2U) || g_gameSettings.local) {
-        if ((g_gameSettings.controllerMode == 1 || g_gameSettings.controllerMode == 4) && player->computerControlled == 0) {
+        if ((g_gameSettings.controllerMode == 1 || g_gameSettings.controllerMode == 4) && Player_IsHumanSeat(player)) {
             if (player->laps > 0) {
                 player->laps--;
             }
@@ -81,7 +82,7 @@ void Player_UpdateRunEndPlayer(struct SharedPlayer *player)
     {
         Shared_Game *game = &g_gameSettings;
 
-        if ((game->controllerMode == 1 || game->controllerMode == 4) && player->computerControlled == 0) {
+        if ((game->controllerMode == 1 || game->controllerMode == 4) && Player_IsHumanSeat(player)) {
             if (player->laps <= 0) {
                 if (game->local && player->actor.currentTrack.blending == 0 && player->record->fragTagEnabled == 0) {
 #line 81

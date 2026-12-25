@@ -1,5 +1,6 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -239,7 +240,7 @@ void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
     attack->cueTimer -= g_frameElapsedTime;
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer += g_weaponAlternateChargeCueInterval;
-        if (use_hd_actor_weapon_models(((SharedPlayer *)player)->computerControlled != 0, g_gameSession.players->active.count)) {
+        if (use_hd_actor_weapon_models(!Player_IsHumanSeat((SharedPlayer *)player),g_gameSession.players->active.count)) {
             Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(actor->behavior.animation)), 1017);
 #line 230
         } else {

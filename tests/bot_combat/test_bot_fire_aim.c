@@ -12,6 +12,8 @@
 
 #include <string.h>
 
+int Runner_BotPilot(void) { return 0; }
+
 extern void Playerai_DispatchWeaponFireEffect(SharedPlayer *player, s32 effect);
 
 enum { ORDINARY_EFFECT = 500, THROWN_EFFECT = 1044, RUNNING = 5, WEAPONS = 22 };

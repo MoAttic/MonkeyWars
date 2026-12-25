@@ -3,6 +3,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/HOST_LIBC.H"
 #include "COMMON/OBJB.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -194,7 +195,7 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
                         player = (SharedPlayer *)&((SharedPlayer *)g_gameSession.menu->m_Players)[playerIndex];
                         if (nspawns != 0) {
                             spawn = &spawns[spawnIndex];
-                            if (slot->character == 12 && ((SharedPlayer *)player)->computerControlled != 0 && world->level == 9 &&
+                            if (slot->character == 12 && !Player_IsHumanSeat((SharedPlayer *)player) && world->level == 9 &&
                                 Scene_FindPlacedObjectsByKey(world, 9, 3101, &extra, 1) != 0) {
                                 spawn = &extra;
                             }

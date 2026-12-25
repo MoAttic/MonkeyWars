@@ -1,5 +1,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/PLAYER_RECORD_AND_FRAGTAG_VIEWS.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "COMMON/VECTOR4F.H"
@@ -114,11 +115,11 @@ void Playerai_InitializeLivesAndRespawn(SharedPlayer *player) {
     short state;
 
     if (g_gameSettings.local != 0) {
-        if (g_gameSettings.controllerMode == 1 && player->computerControlled == 0) {
+        if (g_gameSettings.controllerMode == 1 && Player_IsHumanSeat(player)) {
             player->laps = (unsigned char)Player_GetLevelProgress((char *)&g_localPlayerProfiles[player->playerIndex], ((Shared_PlayerSettingsRecord *)(player->record))->character) / 2 + 1;
 #line 116
         }
-        if (g_gameSettings.controllerMode == 4 && player->computerControlled == 0 && g_currentStagePreset != 0) {
+        if (g_gameSettings.controllerMode == 4 && Player_IsHumanSeat(player) && g_currentStagePreset != 0) {
             player->laps = g_currentStagePreset->lives;
         }
         state = 1;

@@ -274,6 +274,14 @@ static void measured_run(const char *folder) {
     Test_Check(strstr(text, "\"available\": 0") && text[strlen(text) - 2] == '}', "a whole report");
 }
 
+/** The bot AI pilots the human's seat only while a scenario with one human runs. */
+static void bot_pilot(void) {
+    Test_Check(BOOT("--runner", "4p-splitscreen-hopeless") == -1 && !Runner_BotPilot(), "four humans");
+    Test_Check(BOOT("--runner", "4bot-demo-hopeless") == -1 && !Runner_BotPilot(), "an attract demo");
+    Test_Check(BOOT("--runner", "trials-1p-boss-fight") == -1 && Runner_BotPilot(), "a one player boss trial");
+    Test_Check(BOOT("--runner", "1p-hopeless") == -1 && Runner_BotPilot(), "one player");
+}
+
 /**
  * Runs the runner checks.
  *
@@ -284,7 +292,9 @@ static void measured_run(const char *folder) {
 int main(int argc, char **argv) {
     Test_Check(argc == 2, "a scratch folder");
     refused_lines();
+    Test_Check(!Runner_BotPilot(), "no scenario runs");
     summaries(argv[1]);
     measured_run(argv[1]);
+    bot_pilot();
     return 0;
 }

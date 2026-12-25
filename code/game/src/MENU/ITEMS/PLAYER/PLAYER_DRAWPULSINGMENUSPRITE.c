@@ -1,5 +1,6 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/ACTORRECAT260.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "stddef.h"
@@ -183,7 +184,7 @@ s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu, MessageList *unusedLis
     s32 respawnFrames;
     s32 roundFinished;
     SharedPlayer *player = menu->selectionPlayer;
-    if (player != 0 && player->computerControlled == 0 && Playerai_IsPlayerInactive(player) != 0) {
+    if (player != 0 && Player_IsHumanSeat(player) && Playerai_IsPlayerInactive(player) != 0) {
         respawnFrames = player->lapTimer + 1;
         player->lapTimer = respawnFrames;
         if (respawnFrames >= 76) {
@@ -193,7 +194,7 @@ s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu, MessageList *unusedLis
     }
     {
         struct ControllerProfile *profile = (struct ControllerProfile *)(menu->input);
-        if (player != 0 && menu->state == 2 && profile != 0 && player->computerControlled == 0 &&
+        if (player != 0 && menu->state == 2 && profile != 0 && Player_IsHumanSeat(player) &&
             Player_IsAnyButtonPressed(profile->pressedButtons)) {
             Player_PlacePlayerForRound(player);
             return 1;

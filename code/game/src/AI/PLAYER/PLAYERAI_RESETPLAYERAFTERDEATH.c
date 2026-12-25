@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include "COMMON/GAME_SESSION.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -43,7 +44,7 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
     body->position1.z = 0.0f;
     Player_ReleaseObjectHandles(player);
     if (g_gameSettings.local != 0) {
-        if (player->computerControlled == 0) {
+        if (Player_IsHumanSeat(player)) {
             switch (player->playerIndex) {
             case 0:
                 Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialogSlotFirst, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);

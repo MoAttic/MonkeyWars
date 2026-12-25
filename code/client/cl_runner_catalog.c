@@ -742,6 +742,10 @@ int runner_scenario_layer(const RunnerScenario *scenario)
 {
     return scenario && scenario->priority == 1 ? RUNNER_LAYER_SLICE : RUNNER_LAYER_PERMUTATION;
 }
+int runner_match_bot_pilot(const RunnerMatch *match)
+{
+    return match && match->humans == 1;
+}
 size_t runner_scenario_steps(const RunnerScenario *scenario)
 {
     size_t n = 0;

@@ -1,5 +1,6 @@
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/WORLD.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LONE/PARTICLE_COLLISION_PROBE_RESULT.H"
 #include "include_asm.h"
@@ -177,7 +178,7 @@ static inline s32 startHealth(SharedPlayer *player) {
     } else {
         health = ((ActorTemplate *)(player->actor.definition))->health * 256;
     }
-    if (g_gameSettings.controllerMode == 1 && player->computerControlled == 0) health += g_localPlayerProfiles[player->playerIndex].progress;
+    if (g_gameSettings.controllerMode == 1 && Player_IsHumanSeat(player)) health += g_localPlayerProfiles[player->playerIndex].progress;
     return health;
 }
 void Playerai_InitializePlayerHealth(SharedPlayer *player) {

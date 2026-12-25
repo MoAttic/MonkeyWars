@@ -77,11 +77,9 @@ match that reaches it prints it once. Unpinned, it counts from boot. Use it to c
 The default set leads with the trouble level HOPELESS.
 
 - `4bot-demo-hopeless`: the cartridge's own attract demo with four bots on HOPELESS, measured.
-- `1p-hopeless`: one fullscreen view on HOPELESS with the human pad in active combat and bots in the other seats,
-  measured.
-- `2p-splitscreen-hopeless` to `4p-splitscreen-hopeless`: two to four split screen views on HOPELESS with every
-  human pad in active combat and bots in the other seats, measured.
-- `4p-splitscreen-stronghold`: four views on STRONGHOLD in active combat, measured.
+- `1p-hopeless`: one fullscreen view on HOPELESS, the bot AI playing the human among bots, measured.
+- `2p-splitscreen-hopeless` to `4p-splitscreen-hopeless`: two to four views on HOPELESS in pad combat, measured.
+- `4p-splitscreen-stronghold`: four views on STRONGHOLD in pad combat, measured.
 - `menus`: every main menu entry and Options page and back.
 - `charselect-4p-sweep`: four cursors sweeping Character Select, each move loading a preview model, measured.
 - `create-match-1p`: one player through Character Select, Weapon Select, Arena Select with its live view, Match Options

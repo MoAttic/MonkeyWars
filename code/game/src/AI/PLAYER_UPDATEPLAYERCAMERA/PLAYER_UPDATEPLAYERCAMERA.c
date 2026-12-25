@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "PORT/HUMAN_SEAT.H"
 #include <stdlib.h>
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
@@ -237,7 +238,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                 OnScreen_DrawSpriteResource(502, 0, x, y, sx, sy, 1, (0xffffff00u | (u8)(g_gameSettings.hudFade)));
                 OnScreen_DrawSpriteNumber(((SharedPlayer *)player)->runType, Hud_CounterLeft(x, 30.0f, sx, area.square), y + sy * 24.0f, sx, sy, 1, 0, 0, (0xffffff00u | (u8)(g_gameSettings.hudFade))); HUD_ANCHOR_END();
             }
-        } else if ((g_gameSettings.controllerMode == 1 || g_gameSettings.controllerMode == 4) && ((SharedPlayer *)player)->computerControlled == 0) {
+        } else if ((g_gameSettings.controllerMode == 1 || g_gameSettings.controllerMode == 4) && Player_IsHumanSeat((SharedPlayer *)player)) {
             n = ((SharedPlayer *)player)->laps - 1;
             if (n < 0) {
                 n = 0;
@@ -1426,7 +1427,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   ContPad_PlaceController(player->tuning, player->actor.position0);
 #line 1398
   /* A watched bot is seen from its own view, so it holds the weapon model of a view. */
-  if ((((SharedPlayer *)player)->computerControlled != 0) && (g_gameSettings.counters.transitionActive == 0) &&
+  if (!Player_IsHumanSeat((SharedPlayer *)player) && (g_gameSettings.counters.transitionActive == 0) &&
       (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record))->watched == 0))
   {
     offset = use_hd_actor_weapon_models(1, g_gameSession.players->active.count) ? 0 : 23;
@@ -1641,7 +1642,7 @@ void Player_UpdateMovementSpeedFactor(void *actorView, void *bodyActor, PlayerGr
     }
     ((SharedPlayer *)actorView)->movementRate = (((MovementDescriptor *)((((LevelActor *)bodyActor)->definition))))->speed;
 #line 1585
-    if (((SharedPlayer *)actorView)->computerControlled != 0) {
+    if (!Player_IsHumanSeat((SharedPlayer *)actorView)) {
         switch (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actorView)->record))->team) {
 #line 1587
         default:

@@ -15,6 +15,9 @@
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "test_check.h"
 
+int Runner_BotPilot(void);
+int Runner_BotPilot(void) { return 0; }
+
 extern void Player_UpdateFragTagSelection(s8 *pool);
 extern void Playerai_EndRound(void *pool);
 extern int Playerai_BeginRoundEnd(char *pool);

@@ -1,5 +1,6 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/GAME_SESSION.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -93,8 +94,8 @@ s32 Playerai_HasWeaponClassType(SharedPlayer *player, s32 weaponId, s32 classTyp
     const void *entries[3];
     bool ownClasses;
 
-    if (player->computerControlled != 0) {
-        ownClasses = use_hd_actor_weapon_models(player->computerControlled, g_gameSession.players->active.count) != 0;
+    if (!Player_IsHumanSeat(player)) {
+        ownClasses = use_hd_actor_weapon_models(1, g_gameSession.players->active.count) != 0;
     } else {
         ownClasses = g_gameSession.players->active.count == 1;
     }

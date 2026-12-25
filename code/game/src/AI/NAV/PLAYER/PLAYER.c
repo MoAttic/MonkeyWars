@@ -1,5 +1,6 @@
 #include <math.h>
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/BOSS_STATE.H"
 #include "COMMON/VECTOR4F.H"
@@ -164,7 +165,8 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
     }
     player = ((SharedPlayer *)(brain->player));
 #line 170
-    if (((SharedPlayer *)player)->actionState == 18) {
+    /* A human's seat respawns or ends its run by the human's own rules, also when the bot AI drives it. */
+    if (((SharedPlayer *)player)->actionState == 18 && !Player_IsHumanSeat(player)) {
         ((SharedPlayer *)player)->lapTimer++;
         Scaled_HandlePlayerTimeout(brain);
     }

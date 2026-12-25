@@ -12,6 +12,8 @@
 
 #include <string.h>
 
+int Runner_BotPilot(void) { return 0; }
+
 extern f32 InstHdr_GetActorBaseOffset(void *actor);
 extern f32 Gobjinst_GetActorHeight(LevelActor *actor);
 extern f32 Gobjinst_GetActorRadius(LevelActor *actor);

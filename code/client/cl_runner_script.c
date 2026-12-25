@@ -494,8 +494,9 @@ void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad 
                 return;
             }
             const int combat = step->kind == RUNNER_STEP_COMBAT || step->arg == RUNNER_MEASURE_COMBAT;
-            /* Combat only while a match runs: a menu between rounds gets neutral pads. */
-            if (combat && view->match)
+            /* Combat only while a match runs: a menu between rounds gets neutral pads. So does a one player match, whose
+             * human seat the bot AI drives. */
+            if (combat && view->match && !runner_match_bot_pilot(&script->scenario->match))
                 for (int p = 0; p < RUNNER_PADS; ++p)
                     if (plays(step, p)) runner_combat_pad(p, script->poll, &pads[p]);
             ++script->step_poll;

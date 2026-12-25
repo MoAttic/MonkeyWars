@@ -1,5 +1,6 @@
 #include "PORT/MENU_SEAM.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/OBJRECV5.H"
 #include <stddef.h>
 #include "abi.h"
@@ -333,7 +334,7 @@ void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDam
         creditedPlayer = damagedPlayer;
     }
     if (creditedPlayer != 0) {
-        if (creditedPlayer->computerControlled != 0) {
+        if (!Player_IsHumanSeat(creditedPlayer)) {
             difficulty = ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->team;
 #line 335
             switch (difficulty) { /* irregular */
@@ -356,7 +357,7 @@ void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDam
             }
         }
         { CGameStatus *state=(&g_gameSettings.counters);
-        if ((state->teams != 0) && (g_gameSettings.multiplayerRuleBytes[0] == 0) && ((creditedPlayer->computerControlled == 0) || (damagedPlayer->computerControlled == 0)) && (((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank == ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->rank)) {
+        if ((state->teams != 0) && (g_gameSettings.multiplayerRuleBytes[0] == 0) && (Player_IsHumanSeat(creditedPlayer) || Player_IsHumanSeat(damagedPlayer)) && (((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank == ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->rank)) {
 #line 355
             damagePacket->amount = 0;
         }}

@@ -17,6 +17,9 @@
 #include "RENDER/SHARED_REACTIONINTERACTION.H"
 #include "test_check.h"
 
+int Runner_BotPilot(void);
+int Runner_BotPilot(void) { return 0; }
+
 extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
                                        struct Dest *behavior,
                                        struct CDamageInfo_t *damageInfo);

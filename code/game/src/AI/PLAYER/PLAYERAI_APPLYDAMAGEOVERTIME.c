@@ -1,6 +1,7 @@
 #include "include_asm.h"
 #include "PORT/QUICKMATCH.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -117,7 +118,7 @@ void Playerai_UpdateHeldWeaponModel(SharedPlayer *actor) {
     if ((u32)actor->selectedWeapon >= (u32)WEAPON_COUNT) {
         return;
     }
-    if (((SharedPlayer *)actor)->computerControlled != 0) {
+    if (!Player_IsHumanSeat((SharedPlayer *)actor)) {
         if (g_gameSettings.counters.transitionActive == 0) {
             modelOffset = use_hd_actor_weapon_models(1, g_gameSession.players->active.count) ? 0 : 23;
             goto after;

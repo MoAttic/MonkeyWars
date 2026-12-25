@@ -18,6 +18,7 @@
 #include "COMMON/TRIPLE.H"
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
 #include "CINEMA/CINEMA.H"
+#include "PORT/HUMAN_SEAT.H"
 
 #include <string.h>
 
@@ -166,9 +167,10 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     Control_IsSnapshotActive();
     ((SharedPlayer *)actor)->controlKind = 1;
     ((SharedPlayer *)actor)->slot = character;
-    if (((SharedPlayer *)actor)->computerControlled == 0) {
+    if (Player_IsHumanSeat((SharedPlayer *)actor)) {
         ((SharedPlayer *)actor)->view = Pools_RecycleModel(g_gameSession.players);
-        if (g_gameSettings.counters.transitionActive != 0) {
+        /* The bot AI plays every player of the attract demo, and the human of a one player runner scenario. */
+        if (g_gameSettings.counters.transitionActive != 0 || Runner_BotPilot()) {
             ((SharedPlayer *)actor)->computerControlled = 1;
         }
     } else if (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->watched != 0) {
@@ -200,11 +202,11 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     /* Both event counter sets start the round at zero. */
     memset(((SharedPlayer *)actor)->eventCounters, 0, sizeof ((SharedPlayer *)actor)->eventCounters);
     if (g_gameSettings.local != 0) {
-        if (g_gameControllerMode == 1 && ((SharedPlayer *)actor)->computerControlled == 0 && hasLocalProfile((SharedPlayer *)actor)) {
+        if (g_gameControllerMode == 1 && Player_IsHumanSeat((SharedPlayer *)actor) && hasLocalProfile((SharedPlayer *)actor)) {
             const u32 value = (u32)Player_GetLevelProgress(&g_localPlayerProfiles[((SharedPlayer *)actor)->playerIndex], ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->character);
             ((SharedPlayer *)actor)->laps = (s32)((value & 0xFFU) >> 1U) + 1;
         }
-        if (g_gameControllerMode == 4 && ((SharedPlayer *)actor)->computerControlled == 0 && g_currentStagePreset != 0) {
+        if (g_gameControllerMode == 4 && Player_IsHumanSeat((SharedPlayer *)actor) && g_currentStagePreset != 0) {
             ((SharedPlayer *)actor)->laps = g_currentStagePreset->lives;
         }
         ((SharedPlayer *)actor)->runType = 1;
@@ -376,7 +378,7 @@ void Player_ResetRespawnedPlayer(SharedPlayer *player) {
     if (g_gameSettings.local != 0) {
         Playerai_InitializePlayerHealth(player);
     } else {
-        if (player->computerControlled == 0 && hasLocalProfile(player)) {
+        if (Player_IsHumanSeat(player) && hasLocalProfile(player)) {
             player->health = g_localPlayerProfiles[player->playerIndex].progress + 25600;
         } else {
             player->health = 25600;

@@ -15,6 +15,9 @@
 #include "ONSCRN/HUD_DRAW.H"
 #include "split_combos.h"
 
+int Runner_BotPilot(void);
+int Runner_BotPilot(void) { return 0; }
+
 extern void Playerai_DrawHudSprite1FB(void *unusedPlayer, GameplayCamera *view);
 extern void Playerai_DrawHudSprite1FC(char *player, char *view);
 extern void Playerai_DrawHudSprite201(char *player, char *view);

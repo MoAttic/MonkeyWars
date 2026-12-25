@@ -1,5 +1,6 @@
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/WORLD.H"
@@ -248,7 +249,7 @@ s32 Playerai_CountLocalActivePlayers(CPlayerPool *context) {
     s32 count = 0;
     if (record != 0) {
         do {
-            if (record->ammo[5] != 0 && record->computerControlled == 0) {
+            if (record->ammo[5] != 0 && Player_IsHumanSeat(record)) {
                 count += 1;
             }
             record = ((SharedPlayer *)(record->next));
@@ -409,7 +410,7 @@ s32 Player_GetMaxHealth(void *player) {
     } else {
         value = (((ActorHealthDefinition *)(((LevelActor *)o)->definition)))->health * 256;
     }
-    if (g_gameSettings.controllerMode == 1 && ((SharedPlayer *)o)->computerControlled == 0) {
+    if (g_gameSettings.controllerMode == 1 && Player_IsHumanSeat((SharedPlayer *)o)) {
         value += g_localPlayerProfiles[((SharedPlayer *)o)->playerIndex].progress;
     }
     return value;
@@ -425,7 +426,7 @@ int Player_GetAmmoCapacity(SharedPlayer *player, int slot) {
         value = ((struct Character *)(player->actor.definition))->caps[slot];
     } else {
         value = g_baseAmmoCapacities[slot];
-        if (player->computerControlled == 0) {
+        if (Player_IsHumanSeat(player)) {
             if (slot == 0) {
                 value += g_localPlayerProfiles[player->playerIndex].bonus0;
             } else if (slot == 1) {

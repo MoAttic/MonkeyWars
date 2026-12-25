@@ -23,6 +23,9 @@
 #include "MENU/PAK/pak_menu_entries.H"
 #include "test_check.h"
 
+int Runner_BotPilot(void);
+int Runner_BotPilot(void) { return 0; }
+
 enum {
     TINT_SPRITE = 901,
     WAIT_SPRITE = 100,

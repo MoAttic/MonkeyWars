@@ -10,8 +10,10 @@
 #include "COMMON/SESSION_CALLBACKS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/STATERECAT91.H"
 #include "COMMON/WORLD.H"
 #include "PORT/BOOT_MODES.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "test_check.h"
 
 #include <stdio.h>
@@ -48,7 +50,9 @@ short g_playerStateDialogGroups[8];
 
 static struct GameplayCamera s_view;
 static bool s_press, s_enter, s_skip;
-static int s_boots, s_ends, s_updates, s_brains;
+static int s_boots, s_ends, s_updates, s_brains, s_pilot;
+
+int Runner_BotPilot(void) { return s_pilot; }
 
 unsigned char *SettingsStorage(void) { return (unsigned char *)&g_gameSettings; }
 
@@ -264,12 +268,54 @@ static void check_players(void)
     }
 }
 
+/* In a one player runner scenario the bot AI drives the human's seat through the same reset the attract demo uses, and
+ * the seat keeps the human's view and trial lives. */
+static void check_pilot(void)
+{
+    static SharedPlayer player;
+    static struct Preset preset;
+    preset.lives = 3;
+    for (int pilot = 0; pilot < 2; ++pilot) {
+        (void)start(MATCH_MODE, 0);
+        s_pilot = pilot;
+        g_gameSettings.local = 1;
+        ((u8 *)&g_gameSettings)[0xd] = 4; /* the trial catalog's controller mode */
+        g_currentStagePreset = &preset;
+        memset(&player, 0, sizeof player);
+        player.record = &g_gameSettings.playerSettings[0];
+        s_brains = 0;
+        Player_ResetPlayerForRound(&player, 3);
+        Test_Check(player.computerControlled == pilot, "the bot AI drives the human of a one player run only");
+        Test_Check(s_brains == pilot, "a piloted player starts with a fresh brain");
+        Test_Check((void *)player.view == (void *)&s_view, "the human's seat keeps its view");
+        Test_Check(player.laps == 3 && Player_IsHumanSeat(&player), "the seat keeps the trial lives of a human");
+
+        /* A later round of the same player changes nothing about its seat. */
+        player.view = 0;
+        player.laps = 0;
+        Player_ResetPlayerForRound(&player, 3);
+        Test_Check((void *)player.view == (void *)&s_view && player.laps == 3 && player.computerControlled == pilot,
+                   "the next round keeps the seat");
+
+        /* A bot of the same match stays a bot. */
+        memset(&player, 0, sizeof player);
+        player.record = &g_gameSettings.playerSettings[7];
+        player.record->locked = 1;
+        player.computerControlled = 1;
+        Player_ResetPlayerForRound(&player, 3);
+        Test_Check(!player.view && player.laps == 0 && !Player_IsHumanSeat(&player), "a bot seat has no human rules");
+    }
+    s_pilot = 0;
+    g_currentStagePreset = 0;
+}
+
 int main(void)
 {
     check_draw();
     check_input();
     check_update();
     check_players();
+    check_pilot();
     (void)printf("settings_attract: draw, input, update and players follow the attract word of the settings record\n");
     return 0;
 }

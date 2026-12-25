@@ -147,6 +147,9 @@ void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS])
  * from. Answers 1 once per request with the match to start and fills *match. The request is a scenario step or a
  * console command (Runner_RequestMatch in code/client/cl_runner.h): one queue serves both. */
 int Runner_TakeMatch(int owner, RunnerMatch *match);
+/* 1 while a runner scenario with one human runs: the bot AI then drives the human's seat (PORT/HUMAN_SEAT.H) and no pad
+ * script plays it. Every other program and every other scenario answers 0. */
+int Runner_BotPilot(void);
 /* Answers 1 once per request: the frontend then enters every cartridge cheat code through Encoded_ApplyCheatCode. */
 int Runner_TakeCheats(void);
 /* The game tells the runner what it did: the match it seated (characters as seated, after any random pick), and the

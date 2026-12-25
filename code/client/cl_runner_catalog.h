@@ -93,7 +93,8 @@ typedef enum {
     RUNNER_STEP_PRESS,     /* press buttons on the pads of the mask for polls, then release them for arg polls */
     RUNNER_STEP_STICK,     /* hold the stick at (x, y) = (arg >> 8, arg & 0xff as signed) on the masked pads for polls */
     RUNNER_STEP_IDLE,      /* neutral pads for polls */
-    RUNNER_STEP_COMBAT,    /* every masked pad plays active combat for polls: run, turn, strafe, fire, jump, switch */
+    RUNNER_STEP_COMBAT,    /* every masked pad plays active combat for polls: run, turn, strafe, fire, jump, switch. In a
+                               one human match the pads stay neutral and the bot AI plays */
     RUNNER_STEP_MEASURE,   /* while the frame times count for polls: neutral pads (arg 0), active combat (arg 1), or the
                                step's buttons tapped every RUNNER_TAP_POLLS on the masked pads (arg 2) */
     RUNNER_STEP_START,     /* ask the frontend for the scenario's match (attract demo or Quickmatch) */
@@ -201,6 +202,9 @@ const RunnerScenario *runner_scenario_find(const char *id);
 int runner_scenario_layer(const RunnerScenario *scenario);
 /* Total steps of a scenario before its END step (the END step itself excluded). */
 size_t runner_scenario_steps(const RunnerScenario *scenario);
+/* 1 for a match with one human: the bot AI drives that seat, the script presses nothing in its combat. A match with two to
+ * four humans keeps scripted pads, and the attract demo has no human seat. */
+int runner_match_bot_pilot(const RunnerMatch *match);
 
 #ifdef __cplusplus
 }

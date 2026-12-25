@@ -13,6 +13,9 @@
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "test_check.h"
 
+int Runner_BotPilot(void);
+int Runner_BotPilot(void) { return 0; }
+
 extern void Scene_InitPreview(Shared_World *world, s32 level);
 extern void Scene_UpdateSelectionTransition(Shared_World *scene);
 

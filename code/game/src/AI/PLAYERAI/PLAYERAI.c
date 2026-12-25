@@ -1,6 +1,7 @@
 #include <math.h>
 #include <stddef.h>
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/ACTOR_DEFINITION.H"
 #include "AI/SHARED_PICKUPGOALNODE.H"
 #include "include_asm.h"
@@ -719,7 +720,7 @@ static void draw_body_and_weapon(LevelActor *actor,
             g_menuModelFillColor[1] = 0.0f;
             g_menuModelFillColor[2] = 150.0f;
         }
-        if (player->computerControlled) g_menuModelFillColor[3] = 70.0f;
+        if (!Player_IsHumanSeat(player)) g_menuModelFillColor[3] = 70.0f;
         else g_menuModelFillColor[3] = (u8)((struct GameplayCamera *)(player->view))->fadeState;
 #line 681
         g_menuModelFillColor[4] = 128.0f;
@@ -970,7 +971,7 @@ void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
     if (mode) {
         WeaponRecord *table = g_weaponInfoByType[aimPlayer->selectedWeapon];
         const bool ownClasses =
-            use_hd_actor_weapon_models(aimPlayer->computerControlled != 0, g_gameSession.players->active.count) != 0;
+            use_hd_actor_weapon_models(!Player_IsHumanSeat(aimPlayer),g_gameSession.players->active.count) != 0;
         if (containsFire(&table->classes, ownClasses, effect)) goto fire;
 #line 882
     }
@@ -1128,7 +1129,7 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) {
         actor->queuedAction = 0;
         actor->lastAction = actor->selectedWeapon;
     } else {
-        if (actor->computerControlled != 0) {
+        if (!Player_IsHumanSeat(actor)) {
             definition = ((AiCharacterDefinition *)(actor->actor.definition));
 #line 1026
             if (definition != 0 && definition->loadout != 0) {

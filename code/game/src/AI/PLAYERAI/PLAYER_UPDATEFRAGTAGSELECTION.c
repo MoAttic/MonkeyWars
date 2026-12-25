@@ -1,5 +1,6 @@
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
+#include "PORT/HUMAN_SEAT.H"
 #include <stddef.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/GAME_OPTIONS.H"
@@ -273,7 +274,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     restoredHealth = ((ActorHealthDefinition *)(player->actor.definition))->health << 8;
 #line 258
                                 }
-                                if ((g_gameControllerMode == 1) && (player->computerControlled == 0)) {
+                                if ((g_gameControllerMode == 1) && Player_IsHumanSeat(player)) {
                                     restoredHealth += g_localPlayerProfiles[player->playerIndex].progress;
                                 }
                                 player->health = restoredHealth;
@@ -356,7 +357,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #line 340
                             }
                             ruleOrRandomValue = g_gameControllerMode;
-                            if ((ruleOrRandomValue == 1) && (rotatingPlayer->computerControlled == 0)) {
+                            if ((ruleOrRandomValue == 1) && Player_IsHumanSeat(rotatingPlayer)) {
                                 restoredHealth += g_localPlayerProfiles[rotatingPlayer->playerIndex].progress;
                             }
                             rotatingPlayer->health = restoredHealth;
@@ -437,7 +438,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #line 421
                             }
                             ruleOrRandomValue = g_gameControllerMode;
-                            if ((ruleOrRandomValue == 1) && (chosenPlayer->computerControlled == 0)) {
+                            if ((ruleOrRandomValue == 1) && Player_IsHumanSeat(chosenPlayer)) {
                                 restoredHealth += g_localPlayerProfiles[chosenPlayer->playerIndex].progress;
                             }
                             chosenPlayer->health = restoredHealth;
@@ -519,7 +520,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
                                     restoredHealth = ((ActorHealthDefinition *)(flippedPlayer->actor.definition))->health << 8;
 #line 505
                                 }
-                                if ((g_gameControllerMode == 1) && (flippedPlayer->computerControlled == 0)) {
+                                if ((g_gameControllerMode == 1) && Player_IsHumanSeat(flippedPlayer)) {
                                     restoredHealth += g_localPlayerProfiles[flippedPlayer->playerIndex].progress;
                                 }
                                 flippedPlayer->health = restoredHealth;

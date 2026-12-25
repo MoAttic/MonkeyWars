@@ -34,6 +34,7 @@ void Player_ResetPlayerWeapons(SharedPlayer *player) { (void)player; }
 void Nav_ResetPlayerState(void *state) { (void)state; }
 void Barrel_StopActorLoopingSound(LevelActor *actor, s32 *state) { (void)actor; (void)state; }
 void Animpool_ReleaseSceneEffect(LevelActor *effect) { (void)effect; }
+int Runner_BotPilot(void) { return 0; }
 
 static SharedPlayer player;
 

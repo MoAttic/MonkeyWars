@@ -18,6 +18,8 @@
 #include "TYPES.H"
 #include "test_check.h"
 
+int Runner_BotPilot(void) { return 0; }
+
 extern void Scene_LoadPreviewBufferA(Shared_World *preview);
 extern void Scene_LoadPreviewBufferB(Shared_World *state);
 extern s32 Scene_FindPlacedObjectsByKey(void *scene, s32 kind, s32 key, Shared_Placed *out,

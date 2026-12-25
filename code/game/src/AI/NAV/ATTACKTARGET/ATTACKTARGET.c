@@ -1,5 +1,6 @@
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/REC.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/GAME_SESSION.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -87,7 +88,7 @@ s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index) {
         if (g_gameSettings.counters.m_bFragTagOn && target->record->fragTagEnabled)
 #line 120
             brain->candidateDistances[index] = (s32)((f32)brain->candidateDistances[index] * 0.8f);
-        if (target->computerControlled == 0)
+        if (Player_IsHumanSeat(target))
             brain->candidateDistances[index] = (s32)((f32)brain->candidateDistances[index] * 0.8f);
         if (Route_GetRouteRelation(&g_navigationGraph, brain->current, ((struct AiController *)(target->aiController))->current)) return 1;
 #line 124

@@ -1,6 +1,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/WORLD.H"
 #include "PORT/GAME_AUDIO.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "include_asm.h"
@@ -512,7 +513,7 @@ void Weapon_InitializeChargeAndStartupCues(struct LevelActor *levelActor, struct
     cueOwner = ((SharedPlayer *)(((LevelActor *)actorView)->behavior.animation));
 #line 494
     fireState->cueTimer = 0;
-    if (use_hd_actor_weapon_models(cueOwner->computerControlled != 0, g_gameSession.players->active.count)) {
+    if (use_hd_actor_weapon_models(!Player_IsHumanSeat(cueOwner),g_gameSession.players->active.count)) {
         Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(((LevelActor *)actorView)->behavior.animation)), 1017);
 #line 498
     } else {
@@ -581,7 +582,7 @@ void Weapon_EnterChargeStateWithCues(struct LevelActor *levelActor, struct Dest 
         Player_SetPlayerState(player, player, 2);
     } else {
         fireState->cueTimer = g_weaponChargeEntryCueAndRate[0];
-        if (use_hd_actor_weapon_models(((SharedPlayer *)player)->computerControlled != 0, g_gameSession.players->active.count)) {
+        if (use_hd_actor_weapon_models(!Player_IsHumanSeat((SharedPlayer *)player),g_gameSession.players->active.count)) {
             Playerai_DispatchWeaponFireEffect(((struct SharedPlayer *)(((LevelActor *)actor)->behavior.animation)), 1019);
 #line 560
         } else {

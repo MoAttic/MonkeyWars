@@ -688,6 +688,11 @@ int Runner_TakeMatch(int owner, RunnerMatch *match)
     return 1;
 }
 
+int Runner_BotPilot(void)
+{
+    return run.scenario && runner_match_bot_pilot(&run.scenario->match);
+}
+
 int Runner_TakeCheats(void)
 {
     if (!run.scenario || !run.script.cheats_requested) return 0;

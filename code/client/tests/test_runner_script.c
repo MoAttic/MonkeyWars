@@ -142,6 +142,57 @@ static void count_seeds(void) {
                "missing arguments");
 }
 
+/** Plays one combat step of a match and tells whether any pad was ever touched. */
+static int combat_presses(const RunnerStep *step, const RunnerMatch *match) {
+    const RunnerStep steps[] = {*step, {.kind = RUNNER_STEP_END}};
+    const RunnerScenario scenario = {.steps = steps, .match = *match};
+    const RunnerView view = {.match = 1};
+    RunnerPad pads[RUNNER_PADS];
+    int touched = 0;
+    runner_script_begin(&script, &scenario);
+    for (int poll = 0; poll < 400 && script.status == RUNNER_RUNNING; ++poll) {
+        runner_script_poll(&script, &view, pads);
+        for (int p = 0; p < RUNNER_PADS; ++p)
+            touched |= pads[p].buttons || pads[p].x || pads[p].y;
+    }
+    return touched;
+}
+
+/** No combat of a one human scenario presses anything, since the bot AI plays it. A match of more humans is scripted. */
+static void one_player_combat_is_the_bots(void) {
+    size_t piloted = 0, scripted = 0;
+    for (size_t i = 0; i < runner_scenario_count(); ++i) {
+        const RunnerScenario *s = runner_scenario(i);
+        const int pilot = runner_match_bot_pilot(&s->match);
+        Test_Check(pilot == (s->match.humans == 1), s->id);
+        for (size_t at = 0; at < runner_scenario_steps(s); ++at) {
+            const RunnerStep *step = &s->steps[at];
+            const int combat = step->kind == RUNNER_STEP_COMBAT ||
+                               (step->kind == RUNNER_STEP_MEASURE && step->arg == RUNNER_MEASURE_COMBAT);
+            if (!combat) continue;
+            Test_Check(combat_presses(step, &s->match) == !pilot, s->id);
+            piloted += pilot != 0;
+            scripted += pilot == 0;
+        }
+    }
+    Test_Check(piloted && scripted, "both kinds of combat ran");
+    static const char *const named[] = {"1p-hopeless",
+                                        "match-results-1p",
+                                        "trials-1p-win",
+                                        "trials-1p-cathedral-preview",
+                                        "trials-1p-boss-bastille",
+                                        "trials-1p-boss-mantid",
+                                        "trials-1p-boss-fight",
+                                        "trials-1p-boss-talset"};
+    for (size_t i = 0; i < sizeof named / sizeof named[0]; ++i) {
+        const RunnerScenario *s = runner_scenario_find(named[i]);
+        Test_Check(s && runner_match_bot_pilot(&s->match), named[i]);
+    }
+    const RunnerMatch trial = {.start = RUNNER_TRIAL, .humans = 1};
+    Test_Check(runner_match_bot_pilot(&trial), "a launched trial has one human");
+    Test_Check(!runner_match_bot_pilot(NULL), "no match");
+}
+
 /**
  * Runs the script checks.
  *
@@ -154,5 +205,6 @@ int main(void) {
     pad_bounds();
     arms_without_a_check();
     count_seeds();
+    one_player_combat_is_the_bots();
     return 0;
 }

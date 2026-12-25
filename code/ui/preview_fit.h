@@ -10,6 +10,7 @@
  * projection and the draw uses the whole target as its viewport and the bay as its scissor.
  * Pure C: every size is an argument. */
 #include <stdbool.h>
+#include <stddef.h>
 
 #include "mwui_menu.h"
 
@@ -55,7 +56,7 @@ static inline bool preview_fit(float target_w, float target_h, MwuiRect panel, M
 /* Folds the fit into a column major projection. Depth and w stay as they are. */
 static inline void preview_fit_project(const PreviewFit *fit, const float projection[16], float out[16])
 {
-    for (int column = 0; column < 4; ++column) {
+    for (size_t column = 0; column < 4; ++column) {
         const float *in = &projection[column * 4];
         out[column * 4 + 0] = fit->scale_x * in[0] + fit->offset_x * in[3];
         out[column * 4 + 1] = fit->scale_y * in[1] + fit->offset_y * in[3];

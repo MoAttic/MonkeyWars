@@ -23,8 +23,15 @@ static UI_SelectState s_state;
 enum { RACK_SLOTS = 6, PAGE_NODES_MAX = 120 };
 /** The alpha of a badge out of the cursor, of one under it and of the name of an item. */
 enum { BADGE_ALPHA_IDLE = 35, BADGE_ALPHA_CHOSEN = 255, ITEM_NAME_ALPHA = 150 };
-/** Seats 2 and 3 have the lower bays, seats 1 and 3 the right console. */
-enum { SEAT_RIGHT = 1, SEAT_LOWER = 2 };
+/** Seats 1 and 3 have the right console. */
+static bool seat_is_right(int seat) {
+    return seat % 2 != 0;
+}
+
+/** Seats 2 and 3 have the lower bays. */
+static bool seat_is_lower(int seat) {
+    return seat >= 2;
+}
 
 /** A page a build fills, its nodes kept as long as its scene. */
 typedef struct PageNodes {
@@ -88,8 +95,8 @@ static MwuiNode picture(const char *key, MwuiCells cells, int alpha) {
  */
 static MwuiCells slot_cells(int seat, int slot) {
     static const float upper[RACK_SLOTS + 1] = {13, 27, 40, 53, 67, 81, 95}, lower[RACK_SLOTS + 1] = {126, 139, 153, 166, 180, 194, 208};
-    const float *y = seat & SEAT_LOWER ? lower : upper;
-    return (MwuiCells){seat & SEAT_RIGHT ? 199.0f : 52.0f, y[slot], 33, y[slot + 1] - y[slot]};
+    const float *y = seat_is_lower(seat) ? lower : upper;
+    return (MwuiCells){seat_is_right(seat) ? 199.0f : 52.0f, y[slot], 33, y[slot + 1] - y[slot]};
 }
 
 /**
@@ -100,7 +107,7 @@ static MwuiCells slot_cells(int seat, int slot) {
  */
 static MwuiCells badge_cells(int seat, int slot) {
     const MwuiCells at = slot_cells(seat, slot);
-    return (MwuiCells){seat & SEAT_RIGHT ? 201.0f : 57.0f, at.y + 2, 26, 10};
+    return (MwuiCells){seat_is_right(seat) ? 201.0f : 57.0f, at.y + 2, 26, 10};
 }
 
 /**
@@ -180,9 +187,11 @@ static MwuiNode build_grid(const UI_SelectState *state) {
     static PageNodes page;
     page.count = 0;
     for (int i = 0; i < GRID_COLUMNS * GRID_ROWS; i++) {
+        const int column = i % GRID_COLUMNS;
+        const int row = i / GRID_COLUMNS;
         add(&page, picture(UI_ART_CELL,
-                           (MwuiCells){(float)(GRID_X + GRID_CELL_W * (i % GRID_COLUMNS)),
-                                       (float)(GRID_Y - 2 + GRID_CELL_H * (i / GRID_COLUMNS)), GRID_CELL_W, GRID_CELL_H},
+                           (MwuiCells){(float)(GRID_X + GRID_CELL_W * column), (float)(GRID_Y - 2 + GRID_CELL_H * row),
+                                       GRID_CELL_W, GRID_CELL_H},
                            80));
     }
     for (int i = 0; i < UI_SELECT_ROSTER; i++) {
@@ -222,7 +231,7 @@ static MwuiNode build_seats(const UI_SelectState *state) {
         const UI_SelectSeat *seat = &state->seat[i];
         add_bay(&page, i, seat->seated, UI_SELECT_ID_CHARACTER_VIEW);
         for (int slot = 0; slot < RACK_SLOTS; slot++) {
-            const int costume = i & SEAT_LOWER ? slot : RACK_SLOTS - 1 - slot;
+            const int costume = seat_is_lower(i) ? slot : RACK_SLOTS - 1 - slot;
             if (!seat->seated || costume >= seat->costumes || costume >= UI_SELECT_COSTUMES) {
                 add_plate(&page, i, slot);
                 continue;

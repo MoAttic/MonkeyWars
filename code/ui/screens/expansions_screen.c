@@ -47,19 +47,19 @@ static void refresh_snapshot(void)
         if (!eds[i].present)
             continue;
         const size_t used = strlen(list);
-        snprintf(list + used, sizeof list - used, "%s%s", used ? ", " : "", eds[i].label);
+        (void)snprintf(list + used, sizeof list - used, "%s%s", used ? ", " : "", eds[i].label);
     }
     if (s_status.extra_pk3_count > 0) {
         const size_t used = strlen(list);
-        snprintf(list + used, sizeof list - used, "%s+%zu PACK%s", used ? ", " : "", s_status.extra_pk3_count,
-                 s_status.extra_pk3_count == 1 ? "" : "S");
+        (void)snprintf(list + used, sizeof list - used, "%s+%zu PACK%s", used ? ", " : "", s_status.extra_pk3_count,
+                       s_status.extra_pk3_count == 1 ? "" : "S");
     }
-    snprintf(s_editions_line, sizeof s_editions_line, "PACKS: %s", list[0] ? list : "NONE");
-    snprintf(s_overrides_line, sizeof s_overrides_line, "OVERRIDES: %zu FILE%s", s_status.override_files,
-             s_status.override_files == 1 ? "" : "S");
-    snprintf(s_mod_line, sizeof s_mod_line, "%s",
-             s_status.active_mod_label[0] ? s_status.active_mod_label : "VANILLA");
-    snprintf(s_notice_line, sizeof s_notice_line, "%s", s_status.notice);
+    (void)snprintf(s_editions_line, sizeof s_editions_line, "PACKS: %s", list[0] ? list : "NONE");
+    (void)snprintf(s_overrides_line, sizeof s_overrides_line, "OVERRIDES: %zu FILE%s", s_status.override_files,
+                   s_status.override_files == 1 ? "" : "S");
+    (void)snprintf(s_mod_line, sizeof s_mod_line, "%s",
+                   s_status.active_mod_label[0] ? s_status.active_mod_label : "VANILLA");
+    (void)snprintf(s_notice_line, sizeof s_notice_line, "%s", s_status.notice);
 }
 
 void Expansions_Bind(const ExpansionsHooks *hooks)

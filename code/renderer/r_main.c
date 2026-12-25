@@ -379,7 +379,7 @@ static bool is_joined(const PassBlock *block, const R_Pass *last) {
 
 /* True when next draws exactly as it would at the end of last. lighting is not compared: a pass's light state is already
  * in its vertex colours and no backend reads it. */
-static bool joins(const PassBlock *block, const R_Pass *last, const R_Pass *next) {
+static bool joins(const R_Pass *last, const R_Pass *next) {
     if (!last->has_mesh || !next->has_mesh || next->clear_flags != R_CLEAR_NONE || last->overlay != next->overlay ||
         last->lit != next->lit || last->weapon_pass != next->weapon_pass || last->body != next->body ||
         last->rig != next->rig || last->rig_inward != next->rig_inward || last->self_lit != next->self_lit ||
@@ -529,7 +529,7 @@ bool R_SubmitPass(R_CommandList *list, const R_Pass *pass) {
     known_texture_count = 0;
     if (!valid)
         return false;
-    if (list->pass_count && joins(block_of(list), &list->passes[list->pass_count - 1], pass))
+    if (list->pass_count && joins(&list->passes[list->pass_count - 1], pass))
         return join_pass(list, pass);
     return append_pass(list, pass);
 }

@@ -2055,7 +2055,6 @@ static void gpu_close(void) {
     color_target = NULL;
     depth_target = NULL;
     msaa_color = NULL;
-    depth_sampled = false;
     vertex_buffer = NULL;
     index_buffer = NULL;
     vertex_transfer = NULL;

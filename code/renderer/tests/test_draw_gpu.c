@@ -99,6 +99,12 @@ static void expect_clip(const unsigned char *pixels, unsigned width, unsigned he
     expect_pixel(pixels, width, px, py, r, g, b, 2, what);
 }
 
+/* How render marks its lit passes for the level rig. */
+static struct {
+    bool on;
+    bool self_lit;
+} rig_marks;
+
 /* Builds the passes for the draws, uploads the texture table when it changed, draws, and reads the frame back. */
 static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t count, uint32_t filter,
                              const char *path, unsigned *width, unsigned *height) {
@@ -109,6 +115,10 @@ static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t 
     uint32_t target_w = SIZE, target_h = SIZE;
     check(Sys_VideoSize(&target_w, &target_h), "read the window size");
     bool ok = R_BuildPasses(&list, build, draws, count, target_w, target_h, black, filter);
+    for (size_t i = 0; ok && rig_marks.on && i < list.pass_count; ++i) {
+        list.passes[i].rig = list.passes[i].lit;
+        list.passes[i].self_lit = list.passes[i].lit && rig_marks.self_lit;
+    }
     if (ok && build->table_changed) {
         R_Mesh resources = R_BuildResources(build);
         ok = Sys_UpdateRenderResources(&resources, build->first_new);
@@ -409,6 +419,37 @@ int main(int argc, char **argv) {
         check(under[0] >= 104 && under[0] <= 110, "a shadow caster cuts the light's share of the lit quad to about a fifth");
         expect_pixel(pixels, w, 190, 128, 102, 102, 102, 2, "the unlit quad is not shadowed");
         free(pixels);
+    }
+    /* The level rig on the same grey quad: ambient 0.2 and a sun of 0.6 slanting down, 0.8 along the normal and so 0.85
+     * wrapped. Lit, the quad is 0.4 * (0.2 + 0.6 * 0.85) = 0.284, which is 72. A body whose centre stands 92 units above
+     * the pixel along the sun's ray, as a standing fighter's does above its feet, leaves 0.35 of the sun: 0.151, which is
+     * 39. A body 193 units above, on the next ledge up, leaves no mark. A self lit quad keeps its 102. */
+    static const struct {
+        float above;
+        bool self_lit;
+        int level;
+        const char *what;
+    } rig_rows[] = {{92.0f, false, 72 - 33, "a standing fighter shadows its floor"},
+                    {193.0f, false, 72, "a body on a ledge leaves no mark on the floor under it"},
+                    {92.0f, true, 102, "a self lit surface takes neither the rig's light nor a shadow"}};
+    const R_PointLight sun = {{0, 0, 0}, 0.0f, {0.6f, 0.6f, 0.6f}, 1.0f, 0.0f, -0.6f, -0.8f, -2.0f};
+    for (size_t i = 0; i < sizeof rig_rows / sizeof rig_rows[0]; ++i) {
+        const float along = rig_rows[i].above / 0.6f;
+        const R_ShadowCaster body = {{-49.6f, 0.6f * along, 0.8f * along}, 41.0f};
+        const R_LightSet rigged = {.lights = &sun, .light_count = 1, .world_light_count = 1, .casters = &body,
+                                   .caster_count = 1, .rig_count = 1, .rig_ambient = {0.2f, 0.2f, 0.2f},
+                                   .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = true,
+                                   .rig_shadows = true};
+        R_BuildSetLights(&build, &rigged);
+        rig_marks.on = true;
+        rig_marks.self_lit = rig_rows[i].self_lit;
+        snprintf(path, sizeof(path), "%s-rig%zu.ppm", argv[1], i);
+        pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
+        rig_marks.on = false;
+        if (pixels) {
+            expect_pixel(pixels, w, 64, 128, rig_rows[i].level, rig_rows[i].level, rig_rows[i].level, 3, rig_rows[i].what);
+            free(pixels);
+        }
     }
     R_BuildSetLights(&build, NULL);
 

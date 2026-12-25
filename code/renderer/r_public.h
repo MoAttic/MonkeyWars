@@ -264,6 +264,9 @@ typedef struct R_Pass {
     /* The pass's normals point into its faces, as a mirrored placement turns a flat face normal: the rig reads them
      * turned back. The dynamic lights read them as they are. */
     bool rig_inward;
+    /* A rig pass whose surface is self lit, its colour has no shade term: it takes the rig's atmosphere and none of its
+     * light or shadow, so it glows as bright as without the rig. */
+    bool self_lit;
     /* A pass of the menu's 3D previews: the frame draws it over the 2D draws and not under them. */
     bool overlay;
     float model[16];

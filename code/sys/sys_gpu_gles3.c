@@ -889,7 +889,7 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
                 memcpy(uniforms + 56, light_set->rig_ambient, sizeof(light_set->rig_ambient));
                 uniforms[59] = (float)light_set->rig_count;
                 memcpy(uniforms + 60, light_set->rig_fog_color, sizeof(light_set->rig_fog_color));
-                uniforms[63] = !p_desc->rig ? 0.0f : p_desc->rig_inward ? -1.0f : 1.0f;
+                uniforms[63] = !p_desc->rig ? 0.0f : p_desc->self_lit ? 2.0f : p_desc->rig_inward ? -1.0f : 1.0f;
                 uniforms[64] = light_set->rig_fog_near;
                 uniforms[65] = light_set->rig_fog_far;
                 uniforms[66] = light_set->rig_bump ? 1.0f : 0.0f;

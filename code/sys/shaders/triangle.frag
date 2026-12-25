@@ -51,7 +51,8 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 comb[4];     /* the legacy combiner selectors A B C D: cycle 0 colour, cycle 0 alpha, cycle 1 colour, cycle 1 alpha */
     vec4 tint;        /* rgb the tint colour, a the amount: a constant mix of the colour after the combiner */
     vec4 rig_ambient; /* rgb the level rig's ambient light, w the number of rig lights at the head of the light list */
-    vec4 rig_fog;     /* rgb the rig's fog colour, w 0 without the rig, else the sign that turns the normal outward */
+    vec4 rig_fog;     /* rgb the rig's fog colour, w 0 without the rig, 2 for a self lit surface, else the sign that turns
+                         the normal outward */
     vec4 rig_range;   /* x and y the view distances where the rig's fog starts and is full, z bump maps, w shadows */
 } material;
 RW_FRAG_OUT(0) vec4 output_color;
@@ -255,9 +256,10 @@ float rig_shadow(vec3 worldPos, vec3 toward) {
         if (proj > 2.0) {
             float perp = sqrt(max(dot(oc, oc) - proj * proj, 0.0));
             float cast_here = mix(0.35, 1.0, smoothstep(caster.w * 0.65, caster.w * 1.25, perp));
-            /* The level does not block this shadow, so it fades out a short way below the body. A body on a ledge
-             * leaves no mark on the floor under the ledge. */
-            shade *= mix(cast_here, 1.0, smoothstep(caster.w * 1.5, caster.w * 2.5, proj));
+            /* The level does not block this shadow, so it fades out by height below the body. A standing fighter's feet
+             * are a little over two radii under its centre, at any slant of the light. A body on a ledge leaves no mark
+             * on the floor under the ledge. */
+            shade *= mix(cast_here, 1.0, smoothstep(caster.w * 2.5, caster.w * 4.0, oc.y));
         }
     }
 #endif
@@ -432,7 +434,7 @@ void main() {
     bool rig = false;
 #if RW_HAS_LIGHTS
     rig = abs(material.rig_fog.w) > 0.5;
-    if (rig)
+    if (rig && material.rig_fog.w < 1.5)
         shaded.rgb = rig_surface(tex, shaded.rgb);
     if (material.light_info.x > 0.5)
         shaded.rgb = apply_lights(shaded.rgb, vertex_world, vertex_normal);

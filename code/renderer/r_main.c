@@ -390,7 +390,7 @@ static bool is_joined(const PassBlock *block, const R_Pass *last) {
 static bool joins(const PassBlock *block, const R_Pass *last, const R_Pass *next) {
     if (!last->has_mesh || !next->has_mesh || next->clear_flags != R_CLEAR_NONE || last->overlay != next->overlay ||
         last->lit != next->lit || last->weapon_pass != next->weapon_pass || last->rig != next->rig || last->rig_inward != next->rig_inward ||
-        last->texture_filter != next->texture_filter || last->mesh.textures != next->mesh.textures ||
+        last->self_lit != next->self_lit || last->texture_filter != next->texture_filter || last->mesh.textures != next->mesh.textures ||
         last->mesh.texture_count != next->mesh.texture_count ||
         (uint64_t)last->mesh.vertex_count + next->mesh.vertex_count > UINT32_MAX ||
         (uint64_t)last->mesh.index_count + next->mesh.index_count > UINT32_MAX ||

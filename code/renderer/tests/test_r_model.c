@@ -14,6 +14,7 @@
 #include "test_combiner.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -1091,6 +1092,38 @@ static void test_rig_reads_mirrored_faces_outward(void) {
     R_LightsReset();
 }
 
+/** Under the rig a mix with no shade term is self lit, and every shaded mix is lit by the rig. */
+static void test_rig_leaves_self_lit_surfaces(void) {
+    static const bool self_lit[R_MIX_COUNT] = {
+        [R_MIX_FLAT] = true, [R_MIX_TEXEL] = true, [R_MIX_DUOTONE] = true, [R_MIX_DUOTONE_FADED] = true,
+        [R_MIX_MASK] = true};
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    R_Rig rig = {.ambient = {0.5f, 0.5f, 0.5f}};
+    R_RigSet(&rig);
+    R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
+    for (int mix = 0; mix < R_MIX_COUNT; ++mix) {
+        R_ModelState s = plain_state(0);
+        s.mix = (R_ColorMix)mix;
+        frame_open();
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a world draw of the mix");
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        const R_Pass *pass = &packet.list.passes[0];
+        Test_Check(pass->rig && pass->self_lit == self_lit[mix], "only a mix with no shade term is self lit");
+        R_FramePacketFree(&packet);
+    }
+    R_RigClear();
+    R_ModelRelease(model);
+    R_LightsReset();
+}
+
 /**
  * Runs every check against one binding of the plugin.
  *
@@ -1118,6 +1151,7 @@ static void run(bool smp) {
     test_crease_smoothing();
     test_level_rig();
     test_rig_reads_mirrored_faces_outward();
+    test_rig_leaves_self_lit_surfaces();
     test_owner_poses();
     test_sky_and_ribbon();
     R_ModelShutdown();

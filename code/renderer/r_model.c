@@ -1057,6 +1057,16 @@ static bool mix_takes_fill(R_ColorMix mix) {
 }
 
 /**
+ * Tells whether a mix colours its surface by the shade. The others are self lit: what they show is their own colour.
+ *
+ * @param mix The mix.
+ * @return True for the mixes whose colour has a shade term.
+ */
+static bool mix_shaded(R_ColorMix mix) {
+    return mix == R_MIX_MODULATE || mix == R_MIX_FLAT_LIT || mix == R_MIX_TEXEL_LIT || mix == R_MIX_DUOTONE_LIT;
+}
+
+/**
  * Writes one combiner cycle. A surface with no texture reads one for the texel.
  *
  * @param ds Draw state to write.
@@ -1177,6 +1187,7 @@ static int submit(const DrawArgs *args) {
         /* The rig lights the level's world, not the menu's previews. */
         pass.rig = frame_lights.set.rig_on && !s->overlay;
         pass.rig_inward = pass.rig && args->inward;
+        pass.self_lit = pass.rig && !mix_shaded(s->mix);
         if (frame_lights.set.light_count > 0 || pass.rig) {
             pass.lit = true;
             pass.weapon_pass = weapon_pass;

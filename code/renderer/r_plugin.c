@@ -474,6 +474,12 @@ static bool same_scissor(const R_Scissor *a, const R_Scissor *b) {
  */
 static int push_draw(const R_Vertex *vertices, size_t vertex_count, const uint32_t *indices, size_t index_count,
                      R_MaterialHandle material, MoTechViewport viewport) {
+    /* Finite input can still overflow in the camera transform. Refuse it here: once joined to the batch, one such
+     * vertex makes the whole batch invalid, and the batch would fail every flush after it. */
+    for (size_t i = 0; i < vertex_count; ++i) {
+        if (!is_number(vertices[i].position[0]) || !is_number(vertices[i].position[1]))
+            return fail(MOTECH_ERR_INVALID, "the draw overflows clip space");
+    }
     const R_Viewport vp = {(float)viewport.x, (float)viewport.y, (float)viewport.width, (float)viewport.height,
                            0.0f, 1.0f, true};
     const int64_t x0 = viewport.x > 0 ? viewport.x : 0, y0 = viewport.y > 0 ? viewport.y : 0;
@@ -610,6 +616,9 @@ static void latch_pass(R_Pass *pass) {
     const double fy = sqrt((double)m[1] * m[1] + (double)m[5] * m[5] + (double)m[9] * m[9]) / w;
     const float dx = (float)(-fx * tan(frame.latch_yaw));
     const float dy = (float)(-fy * tan(frame.latch_pitch));
+    /* A w row next to zero makes the focal scale overflow: such a pass has no usable lens and stays as built. */
+    if (!isfinite(dx) || !isfinite(dy))
+        return;
     for (size_t column = 0; column < 4; ++column) {
         m[column * 4 + 0] += dx * m[column * 4 + 3];
         m[column * 4 + 1] += dy * m[column * 4 + 3];
@@ -986,7 +995,7 @@ static int api_draw_mesh(void *self, const MoTechMesh *mesh) {
         return MOTECH_OK;
     if (corners > UINT32_MAX || corners > SIZE_MAX / sizeof(R_Vertex))
         return fail(MOTECH_ERR_NOMEM, "the mesh is too large");
-    R_Vertex *vertices = malloc(corners * sizeof *vertices);
+    R_Vertex *vertices = calloc(corners, sizeof *vertices);
     uint32_t *indices = calloc(corners, sizeof *indices);
     if (!vertices || !indices) {
         free(vertices);

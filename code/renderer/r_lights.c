@@ -130,9 +130,10 @@ static void insert_candidate_locked(const R_DynamicLight *cand)
             const float smaller = cur->radius < cand->radius ? cur->radius : cand->radius;
             const float merge_dist = smaller * R_LIGHT_MERGE_FRACTION;
             if (dx * dx + dy * dy + dz * dz <= merge_dist * merge_dist) {
-                cur->pos[0] = 0.5f * (cur->pos[0] + cand->pos[0]);
-                cur->pos[1] = 0.5f * (cur->pos[1] + cand->pos[1]);
-                cur->pos[2] = 0.5f * (cur->pos[2] + cand->pos[2]);
+                /* Step from one end by half the gap: the sum of two huge positions would overflow. */
+                cur->pos[0] -= 0.5f * dx;
+                cur->pos[1] -= 0.5f * dy;
+                cur->pos[2] -= 0.5f * dz;
                 if (cand->radius > cur->radius) cur->radius = cand->radius;
                 cur->intensity = clampf(sqrtf(cur->intensity * cur->intensity + cand->intensity * cand->intensity),
                                         0.0f, R_LIGHT_INTENSITY_MAX);

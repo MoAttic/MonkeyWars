@@ -1,8 +1,8 @@
 /**
  * @module MonkeyWars GameMod plugin: the MoTechGameModApi table and its six callbacks.
  *
- * G_Tick runs one retrace of the cartridge synchronously on the simulation thread and, every second retrace, builds a
- * cartridge frame and records it through R_FrameBegin and the R_Hud passes. G_Render presents on every render call: it
+ * G_Tick runs one fixed simulation step synchronously on the simulation thread and, every second step, builds a game
+ * frame and records it through R_FrameBegin and the R_Hud passes. G_Render presents on every render call: it
  * reads the picture window of the call, latches the turn of the view since the last tick onto the open frame and
  * publishes it, so a render with no new built frame still shows a fresh picture. Asset reads run as Sys_Jobs jobs and
  * complete on the simulation thread inside G_Tick.
@@ -25,7 +25,7 @@
 #include "renderer/r_plugin.h"
 #include "sys/sys_noise_seed.h"
 
-#include "COMMON/FRAMETIMING_RATE.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAME_SESSION.H"
 #include "ITEMMENU/ITEMMENU.H"
 #include "ONSCRN/HUD_DRAW.H"
@@ -40,10 +40,8 @@
 
 typedef struct GameModule {
     const MoTechHost *host;
-    double retraceSpan;  /* retraces one engine tick lasts, a fraction on a tick faster than the retrace clock */
-    double retraceCarry; /* the part of a retrace the ticks so far left over */
     uint64_t renderedFrames;
-    bool builtFrame; /* the last tick built a cartridge frame */
+    bool builtFrame; /* the last tick built a game frame */
     double fixedDt;  /* seconds of one engine tick, from the last tick */
     double lastPictureSeconds; /* engine clock at the last render call, or the first when none ran */
     bool havePicture;          /* a render call has read the clock */
@@ -52,6 +50,7 @@ typedef struct GameModule {
 static GameModule s_module;
 
 static const MoTechGameModApi s_api = {
+    /* NOLINTNEXTLINE(bugprone-signed-bitwise): the engine's table header macro */
     .table = MOTECH_TABLE_HEADER(MoTechGameModApi),
     .self = &s_module,
     .init = G_Init,
@@ -88,6 +87,7 @@ static double hostClock(void *user) {
 
 MoTechPluginInfo G_Plugin(void) {
     return (MoTechPluginInfo){
+        /* NOLINTNEXTLINE(bugprone-signed-bitwise): the engine's table header macro */
         .table = MOTECH_TABLE_HEADER(MoTechPluginInfo),
         .kind = MOTECH_PLUGIN_GAMEMOD,
         .api_size = sizeof s_api,
@@ -118,18 +118,19 @@ int G_Init(void *self, const MoTechHost *host) {
 
 void G_Tick(void *self, double fixed_dt) {
     GameModule *module = self;
+    if (!Game_IsFixedStep(fixed_dt)) {
+        G_Fatal("the simulation steps %u times a second, the engine tick lasts %.9f seconds", GAME_TICK_HZ, fixed_dt);
+    }
     Com_RngSharedAdvance();
     module->fixedDt = fixed_dt;
-    module->retraceSpan = Game_TickRetraceSpan(fixed_dt);
-    const uint32_t retraces = Game_TickRetraces(fixed_dt, &module->retraceCarry);
     /* A tick capture waits for the reads: how many ticks a load lasts would else move every seeded draw after it. */
     if (Capture_FixedStep()) {
         Cache_WaitForResourceLoads();
     } else {
         Cache_PumpLoads();
     }
-    module->builtFrame = Game_Tick(&g_gameSession, retraces);
-    /* the cartridge steps its frontend once a built frame, never once a retrace. The alpha compare
+    module->builtFrame = Game_Tick(&g_gameSession);
+    /* the frontend steps once a built frame, never once a simulation step. The alpha compare
      * noise moves with these frames too, at most 30 a second at any render rate. */
     if (module->builtFrame) {
         Sys_NoiseSeedSet(motech_rng_next_u32(Com_RngLocal(COM_RNG_NOISE)));
@@ -148,8 +149,7 @@ bool G_TickBuiltFrame(void) {
 }
 
 double G_FramePhase(double alpha) {
-    return Game_FramePhase((double)Game_RetracesSinceFrame() + s_module.retraceCarry, s_module.retraceSpan,
-                           Game_FrameHoldTicks(), alpha);
+    return Game_FramePhase(Game_TicksSinceFrame(), alpha);
 }
 
 void G_Render(void *self, double alpha) {

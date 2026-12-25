@@ -94,8 +94,6 @@ extern void *g_curveSampleByteCursor;
 extern CVector3 g_spawnReferencePosition;
 extern int g_cameraShakeEffectList;
 extern int g_playerAlternateActionModifierEnabled;
-extern unsigned long long g_previousFrameSystemTime;
-extern int g_frameTimingTicks;
 extern int g_frontendEntryState;
 extern void * g_screenDefaultFocus;
 extern void *g_audioTransformFftTable;

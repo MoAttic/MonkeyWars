@@ -9,7 +9,7 @@
 #include "COMMON/SHARED_MENUREPLY.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/TRIPLE.H"
-#include "COMMON/FRAMETIMING_RATE.H"
+#include "COMMON/FIXED_STEP.H"
 #include "RENDER/BUILDANDSUBMITSESSIONFRAME.H"
 #include "RENDER/UPDATEFADETRANSITION.H"
 #include "SCENE/CACHE_RUNCOMPACTIONPASSES.H"
@@ -22,9 +22,6 @@ extern u32 g_gameFrameCounter;
 #line 15
 
 
-#if defined(VERSION_DE)
-extern f32 g_systemTimeFrameRateDe;
-#endif
 static inline s32 idlePause(GameSession *world) {
  if(Menu_CountLiveNodes(&g_gameSession.match.messages)==0 && Cinema_IsSequenceInWindow()!=0 && Cinema_GetSequenceRequest()==120) {
  if(g_gameSettings.counters.first==0) {
@@ -50,68 +47,20 @@ static void noteBuiltFrame(int drawn) {
 /* Update the frame timestep, render the frame, and advance the session mode. */
 void UpdateFrameTiming(GameSession *world) {
     const u32 framesBuilt = g_gameFrameCounter;
-    f32 scaledFrameTime;
-    f32 unusedTimingFloat1;
-    s32 unusedTimingWord2;
-    s32 unusedTimingWord3;
-    s32 unusedTimingWord4;
-    s32 unusedTimingWord5;
-    s32 unusedTimingWord6;
-    s32 unusedTimingWord7;
-    s32 unusedTimingWord8;
-    s32 unusedTimingWord9;
     s32 idle;
-    u32 unusedTimingWord10;
-    u32 unusedTimingWord11;
-    u32 unusedTimingWord12;
-    u32 sessionMode;
-    u32 unusedTimingWord13;
-    u32 unusedTimingWord14;
-    u32 unusedTimingWord15;
-    u32 unusedTimingWord16;
-    u32 unusedTimingWord17;
-    u32 unusedTimingWord18;
-    u64 nowTicks;
-    u64 elapsedUnits;
-    u64 unusedTimingTicks19;
 
-    nowTicks = Game_ClockTicks();
-    elapsedUnits = ((nowTicks - g_previousFrameSystemTime) << 6) / 3000u;
-#if defined(VERSION_DE)
-    scaledFrameTime = (f32)elapsedUnits * g_systemTimeFrameScale * g_systemTimeFrameRateDe;
-#else
-    scaledFrameTime = (f32)elapsedUnits * g_systemTimeFrameScale * g_systemTimeFrameRate[0];
-#endif
-    g_previousFrameSystemTime = nowTicks;
     if (!G_FrontendActive()) {
         if (IsModeThirteen() == 0) {
             world->clockPaused = 0;
         } else {
-            world->clockPaused = Menu_CountLiveNodes(&world->players->rendering.messageList.list.head);
+            world->clockPaused = Menu_CountLiveNodes((void *)&world->players->rendering.messageList.list.head);
         }
     }
-    if (g_initialMatchStartPending != 0) {
-        sessionMode = world->mode;
-        if (sessionMode == 11) {
-            world->clockPaused = 1;
-            goto block_10;
-        }
-    } else {
-block_10:
-        sessionMode = world->mode;
+    if (g_initialMatchStartPending != 0 && world->mode == 11) {
+        world->clockPaused = 1;
     }
-    (void)sessionMode;
-    g_frameTimingTicks = (int)Game_FrameTimingTicks(g_lastFrameRetraceCount, g_previousFrameRetraceCount,
-                                                    g_secondPreviousFrameRetraceCount, g_thirdPreviousFrameRetraceCount);
-    g_frameElapsedTime = Game_FrameElapsedUnits((u32)g_frameTimingTicks, g_displayedFramebufferAndRefreshRate[1]);
-    if (Cinema_IsSequenceInWindow() != 0 && !Capture_FixedStep()) {
-        g_frameElapsedTime = scaledFrameTime;
-    }
-#if defined(VERSION_DE)
-    if (Cinema_IsSequenceInWindow() != 0 && !Capture_FixedStep()) {
-        g_frameElapsedTime = g_frameElapsedTime * g_systemTimeFrameRate[0];
-    }
-#endif
+    /* Every frame passes the same game time, cinema sequences included: the step never reads the host clock. */
+    g_frameElapsedTime = GAME_FRAME_TIME_UNITS;
     Cache_RunCompactionPasses(0);
     ((g_currentTaskFrame) = (((Frame *)(g_gameSession.ring.current))));
 #line 121

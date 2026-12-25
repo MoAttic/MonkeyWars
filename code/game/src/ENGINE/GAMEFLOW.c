@@ -44,10 +44,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "ONSCRN/HUD_DRAW.H"
-#include "COMMON/FRAMETIMING_RATE.H"
+#include "COMMON/FIXED_STEP.H"
 
 enum {
-    GAME_VI_HZ = 60,
     GAME_CLOCK_TICKS_PER_SECOND = 46875000,
     /** Bytes of the native arena behind the main heap and the resource cache. */
     GAME_HEAP_BYTES = 256 * 1024 * 1024
@@ -89,10 +88,9 @@ extern void Cache_SendCompletionMessage(s32 unusedCache, s32 message);
 extern UnitVp g_fullScreenViewports[];
 extern s32 g_lightingBufferIndex;
 extern u32 g_gameFrameCounter, g_gameLoopFrameCount;
-extern int g_frameTimingTicks; /* the ticks of the frame up now, which it stays for */
 
-/** Retraces since the frame up now was built. */
-static uint32_t s_retracesSinceFrame;
+/** Simulation steps since the frame up now was built. */
+static uint32_t s_ticksSinceFrame;
 
 static double (*s_clock)(void *user);
 static void *s_clockUser;
@@ -110,8 +108,8 @@ void InitFrameRing(GameSession *state) {
     BeginSessionFadeIn(state);
     ((g_displayListCursor) = (0));
     {
-        float *sky = (float *)&g_skyEffectProjectionMatrix;
-        memset(sky, 0, 16 * sizeof(float));
+        float *sky = g_skyEffectProjectionMatrix;
+        memset(sky, 0, sizeof g_skyEffectProjectionMatrix);
         sky[0] = sky[5] = sky[10] = sky[15] = 1.0f;
     }
     if (g_systemBootMarkerComparison) {
@@ -187,23 +185,17 @@ void Game_Boot(GameSession *session) {
     bootHeapAndCache();
     Note_ClearRenderRecord(&g_renderResourceRecord);
     Note_AllocateRenderBuffers(&g_renderResourceRecord);
-    g_displayedFramebufferAndRefreshRate[1] = (f32)GAME_VI_HZ;
     g_gameModeTransitionFrames = 2;
-    g_lastFrameRetraceCount = 0;
-    g_previousFrameRetraceCount = 0;
-    g_secondPreviousFrameRetraceCount = 0;
-    g_thirdPreviousFrameRetraceCount = 0;
-    g_frameTimingTicks = 0;
-    s_retracesSinceFrame = 0;
+    s_ticksSinceFrame = 0;
     InitFrameRing(session);
     for (i = 0; i < g_renderFrameBufferCount; i++) {
-        memset(((void *)(g_colorImageBuffers[i])), 0, g_hudReferenceViewportWidth * g_hudReferenceViewportHeight * 2);
+        memset(((void *)(g_colorImageBuffers[i])), 0, (size_t)g_hudReferenceViewportWidth * g_hudReferenceViewportHeight * 2u);
     }
     Pools_ResetPlayers(session->players);
     Player_ResetMenuPool(session->menu);
     Player_InitializeProfiles();
     CCollision_Initialize();
-    session->resource = Defs_ReadResourceWord(24) & 0x3FFFFFFF;
+    session->resource = (s32)((u32)Defs_ReadResourceWord(24) & 0x3FFFFFFFu);
     Pools_ResetActorPools(session->players, 0);
     Player_InitializePlayerPool(session->menu, 0, 0);
     Scene_LoadSceneResources(&g_world, session->resource);
@@ -224,40 +216,23 @@ void Game_Boot(GameSession *session) {
     BeginModeTransition(session, 0);
 }
 
-uint32_t Game_RetracesSinceFrame(void) {
-    return s_retracesSinceFrame;
-}
-
-uint32_t Game_FrameHoldTicks(void) {
-    return (uint32_t)g_frameTimingTicks;
+uint32_t Game_TicksSinceFrame(void) {
+    return s_ticksSinceFrame;
 }
 
 /**
- * Runs the retraces of one engine tick: the per retrace updates and the mode update, then the frame timing and the frame
- * build once the frame up now has stayed for its ticks. The cartridge's scheduler shows a frame only after the frame
- * before has been up for its ticks of retraces, never fewer than two, so it builds at most thirty frames a second.
+ * Runs one simulation step: the per step updates and the mode update, then the frame timing and the frame build on every
+ * second step.
  * @param session The game session record.
- * @param retraces Whole retraces the tick runs, 0 on a tick that does not reach the next retrace.
- * @return True when the tick built a cartridge frame.
+ * @return True when the step built a game frame.
  */
-bool Game_Tick(GameSession *session, uint32_t retraces) {
-    if (retraces == 0) {
-        return false; /* a tick shorter than a retrace passes no authored time until its carry adds up to one */
-    }
-    for (uint32_t r = 0; r < retraces; ++r) {
-        Control_PollControllerPaks();
-        Frontend_UpdateScreenMode();
-        UpdateGameMode(session);
-    }
-    s_retracesSinceFrame += retraces;
-    if (!Game_FrameDue(s_retracesSinceFrame, (uint32_t)g_frameTimingTicks)) {
+bool Game_Tick(GameSession *session) {
+    Control_PollControllerPaks();
+    Frontend_UpdateScreenMode();
+    UpdateGameMode(session);
+    if (!Game_StepFrame(&s_ticksSinceFrame)) {
         return false;
     }
-    g_thirdPreviousFrameRetraceCount = g_secondPreviousFrameRetraceCount;
-    g_secondPreviousFrameRetraceCount = g_previousFrameRetraceCount;
-    g_previousFrameRetraceCount = g_lastFrameRetraceCount;
-    g_lastFrameRetraceCount = s_retracesSinceFrame;
-    s_retracesSinceFrame = 0;
     if (session->mode == 20) {
         g_gameModeTransitionFrames++;
     } else {
@@ -296,7 +271,7 @@ void Game_FrameBuilt(Display *display, Frame *frame) {
     Hud_FrameClose();
     g_gameFrameCounter++;
     g_gameLoopFrameCount++;
-    g_lightingBufferIndex ^= 1;
+    g_lightingBufferIndex = 1 - g_lightingBufferIndex;
     ((display->current) = (&display->frames[g_gameFrameCounter % g_renderFrameBufferCount]));
     Cache_SendCompletionMessage(0, (s32)frame->resourceSlot);
 }

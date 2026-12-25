@@ -3,8 +3,8 @@
 /**
  * @module Cartridge frame loop of the game module and the renderer seams it needs.
  *
- * G_Tick runs one retrace of the cartridge on the simulation thread: the mode update every retrace, and the frame timing
- * and the frame build once the frame up now has stayed for its ticks, at most thirty frames a second as on the cartridge.
+ * G_Tick runs one fixed simulation step on the simulation thread: the mode update every step, and the frame timing and
+ * the frame build every second step, thirty frames a second as on the original N64.
  * The build records its draws through the R_Model and R_Hud calls into the live frame queue.
  */
 #include <stdbool.h>
@@ -27,25 +27,18 @@ extern void Game_FormatVersion(void);
 extern void Game_Boot(GameSession *session);
 
 /**
- * Runs the retraces of one engine tick: the per retrace updates and the mode update, then the frame timing and the frame
- * build when the next cartridge frame is due (Game_FrameDue). Runs from G_Tick.
+ * Runs one simulation step: the per step updates and the mode update, then the frame timing and the frame build when
+ * the step is due one (Game_StepFrame). Runs from G_Tick.
  * @param session The game session record.
- * @param retraces Whole retraces the tick runs, 0 on a tick that does not reach the next retrace (Game_TickRetraces).
- * @return True when the tick built a cartridge frame, false while the frame up now still holds.
+ * @return True when the step built a game frame, false while the frame up now still holds.
  */
-extern bool Game_Tick(GameSession *session, uint32_t retraces);
+extern bool Game_Tick(GameSession *session);
 
 /**
- * Gives the retraces the ticks added since the frame up now was built.
- * @return The retraces, 0 right after a build.
+ * Gives the steps run since the frame up now was built.
+ * @return The steps, 0 right after a build.
  */
-extern uint32_t Game_RetracesSinceFrame(void);
-
-/**
- * Gives the ticks the frame up now stays for, 0 before the first frame.
- * @return The ticks.
- */
-extern uint32_t Game_FrameHoldTicks(void);
+extern uint32_t Game_TicksSinceFrame(void);
 
 /**
  * Called by the frame build when the frame is captured and ready to draw.

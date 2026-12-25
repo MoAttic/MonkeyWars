@@ -9,7 +9,7 @@
 
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
-#include "../../game/include/COMMON/FRAMETIMING_RATE.H"
+#include "../../game/include/COMMON/FIXED_STEP.H"
 #include "../../game/include/PORT/MENU_SEAM.H"
 #include "../ui_screen.h"
 
@@ -191,26 +191,24 @@ static int settle(void)
     return status;
 }
 
-/** The engine's retrace clock: the part of a retrace the ticks carry and the retraces since the last built frame. */
-typedef struct EngineClock {
-    double carry;
-    uint32_t owed;
-} EngineClock;
+/** A host that renders at its own rate over the fixed step: what it owes the simulation, in exact integers. */
+typedef struct HostClock {
+    unsigned owed;  /* GAME_TICK_HZ for every host frame, less the host rate for every step run */
+    uint32_t since; /* steps since the last built frame */
+} HostClock;
 
 /**
- * Runs one engine tick at a rate and says whether it built a cartridge frame, the way the game does: the whole retraces of
- * the tick are added and a frame is built once two are owed.
+ * Runs one host frame: the fixed steps that are due, the way the engine runs them.
  * @param clock the clock
- * @param hz the engine rate
- * @return true when the tick built a frame
+ * @param hz the host rate
+ * @return the game frames the steps built
  */
-static bool engine_tick(EngineClock *clock, unsigned hz)
+static int host_frame(HostClock *clock, unsigned hz)
 {
-    clock->owed += Game_TickRetraces(1.0 / (double)hz, &clock->carry);
-    if (!Game_FrameDue(clock->owed, 0u))
-        return false;
-    clock->owed -= GAME_FRAME_MIN_RETRACES;
-    return true;
+    int built = 0;
+    for (clock->owed += GAME_TICK_HZ; clock->owed >= hz; clock->owed -= hz)
+        built += Game_StepFrame(&clock->since) ? 1 : 0;
+    return built;
 }
 
 /**
@@ -234,7 +232,7 @@ static void forget_cues(void)
 }
 
 /**
- * Checks one engine rate: a screen change of an open screen spans 17 built frames however fast the engine ticks, the close
+ * Checks one host rate: a screen change of an open screen spans 17 built frames however fast the host renders, the close
  * sound comes on the first and the open sound ten frames later, and the input of the close and the hold is dropped while
  * the queued open still fires.
  * @param rate the matrix rate
@@ -252,18 +250,18 @@ static int check_switch_at_rate(const TestMatrixRate *rate, void *user)
     const int actions = g_actions;
     Test_Check(UI_ScreenOpen(OWNER_SIDE) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == OWNER_SIDE,
                "the press opens the next screen on the stack");
-    EngineClock clock = {0.0, 0u};
-    unsigned ticks = 0;
+    HostClock clock = {0};
+    unsigned frames = 0;
     int dropped = 0;
-    while (!(g_frame > 0 && UI_SceneSettled(UI_LAYER_MENU)) && ticks < 20000u) {
-        ++ticks;
-        if (!engine_tick(&clock, rate->hz))
-            continue;
-        Test_Check(built_frame() == MOTECH_OK, "a frame of the switch ticks");
-        if (g_frame == 3 || g_frame == MWUI_CLOSE_TICKS + 1) {
-            Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && g_actions == actions,
-                       "a press during the close or the hold is dropped");
-            ++dropped;
+    while (!(g_frame > 0 && UI_SceneSettled(UI_LAYER_MENU)) && frames < 20000u) {
+        ++frames;
+        for (int due = host_frame(&clock, rate->hz); due > 0 && !(g_frame > 0 && UI_SceneSettled(UI_LAYER_MENU)); --due) {
+            Test_Check(built_frame() == MOTECH_OK, "a frame of the switch ticks");
+            if (g_frame == 3 || g_frame == MWUI_CLOSE_TICKS + 1) {
+                Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && g_actions == actions,
+                           "a press during the close or the hold is dropped");
+                ++dropped;
+            }
         }
     }
     const int span = MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS;
@@ -272,22 +270,19 @@ static int check_switch_at_rate(const TestMatrixRate *rate, void *user)
                    g_cue_open_frame - g_cue_close_frame == 1 + MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS - 1,
                "the close sound comes first and the queued open sound fires ten frames later");
     Test_Check(g_cue_leave == 0, "the close half of a switch sounds no focus tick");
-    /* the wall time: 17 frames of two retraces at 60 a second, 567 ms, to within the engine tick and one frame. An engine
-     * slower than 30 Hz builds one frame a tick at most, so its switch lasts 17 of its ticks. */
-    const double seconds = (double)ticks / (double)rate->hz;
-    const double built = (double)span * (double)GAME_FRAME_MIN_RETRACES / GAME_RETRACE_HZ;
-    const double slowest = fmax(built, (double)span / (double)rate->hz);
-    Test_Check(seconds >= built - 1.0 / (double)rate->hz - 1e-9 &&
-                   seconds <= slowest + 2.0 / (double)rate->hz + (double)GAME_FRAME_MIN_RETRACES / GAME_RETRACE_HZ,
-               "the switch lasts 567 ms at the 2 retrace frame, derived from the rate");
+    /* the wall time: 17 frames of two steps at 60 a second, 567 ms, to within one host frame */
+    const double seconds = (double)frames / (double)rate->hz;
+    const double built = (double)span * (double)GAME_TICKS_PER_FRAME / GAME_TICK_HZ;
+    Test_Check(seconds >= built - 1e-9 && seconds <= built + 1.0 / (double)rate->hz + 1e-9,
+               "the switch lasts 567 ms at the 2 step frame, derived from the rate");
     Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && g_actions == actions + 1 && g_last_owner == OWNER_SIDE,
                "the opened screen takes the input again");
     return 0;
 }
 
 /**
- * Checks that an engine rate builds the frames the cartridge does over one second: 984 ticks of a 984 Hz engine and 37 ticks
- * of a 37 Hz engine each build exactly 30 frames, with no drift over ten seconds.
+ * Checks that a host rate builds thirty frames a second: 984 host frames at 984 Hz and 37 at 37 Hz each build exactly 30,
+ * with no drift over ten seconds.
  * @param rate the matrix rate
  * @param user unused
  * @return 0 when every check passes
@@ -295,16 +290,14 @@ static int check_switch_at_rate(const TestMatrixRate *rate, void *user)
 static int check_frames_per_second(const TestMatrixRate *rate, void *user)
 {
     (void)user;
-    EngineClock clock = {0.0, 0u};
-    unsigned frames = 0;
-    for (unsigned tick = 0; tick < rate->hz * 10u; ++tick) {
-        frames += engine_tick(&clock, rate->hz) ? 1u : 0u;
-        /* an engine under 30 Hz builds at most one frame a tick, so it cannot reach the cartridge's thirty */
-        if (tick + 1u == rate->hz && rate->hz >= 30u)
-            Test_Check(frames == 30u, "one second of engine ticks builds 30 frames, as many as two retraces allow");
+    HostClock clock = {0};
+    int frames = 0;
+    for (unsigned frame = 0; frame < rate->hz * 10u; ++frame) {
+        frames += host_frame(&clock, rate->hz);
+        if (frame + 1u == rate->hz)
+            Test_Check(frames == 30, "one second of host frames builds 30 game frames");
     }
-    if (rate->hz >= 30u)
-        Test_Check(frames == 300u, "ten seconds build 300 frames with no drift");
+    Test_Check(frames == 300, "ten seconds build 300 frames with no drift");
     return 0;
 }
 

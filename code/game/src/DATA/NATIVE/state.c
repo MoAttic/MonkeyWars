@@ -59,11 +59,6 @@ OSMesg g_controllerSiMessageBuffer[2];
 struct RumbleNodePoolView g_controllerRumblePool;
 
 uintptr_t g_displayListBufferZero, g_displayListBufferOne;
-f32 g_displayedFramebufferAndRefreshRate[2];
-u32 g_lastFrameRetraceCount;
-u32 g_previousFrameRetraceCount;
-u32 g_secondPreviousFrameRetraceCount;
-u32 g_thirdPreviousFrameRetraceCount;
 
 Frame *Game_FrameAt(unsigned index) { return &g_gameSession.ring.frames[index]; }
 uintptr_t Game_FrameBuffer(const Frame *frame) { return (uintptr_t)frame->colorImage; }

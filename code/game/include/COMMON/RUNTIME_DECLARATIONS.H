@@ -499,7 +499,7 @@ extern const f32 g_playerImpactVerticalDamping;
 
 extern char g_SelectPromptTextGroupThreeCase11Text[];
 
-extern char g_skyEffectProjectionMatrix;
+extern float g_skyEffectProjectionMatrix[16];
 
 extern char g_menuOptionBit4EnabledText[];
 

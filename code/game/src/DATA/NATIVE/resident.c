@@ -274,10 +274,6 @@ float g_sessionFrameFadeHoldStep = 1.0f;
 float g_sessionFrameFadeTransitionThreshold = -4.0f;
 float g_sessionFrameMinimumFadeStep = 0.5f;
 f32 g_sessionFrameFadeMaximum = 1.0f;
-float g_systemTimeFrameScale = 9.99999997e-07f;
-float g_systemTimeFrameRate[2] = {
-    15.0f, 1.0f,
-};
 f32 g_snapshotModeTransitionTimer = 1.0f;
 float g_gameClockTicksPerSecond = 15.0f;
 float g_gameClockUnitIncrement = 1.0f;

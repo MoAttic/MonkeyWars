@@ -38,14 +38,14 @@ void DrawSessionFade(struct GameSession *session) {
     alpha = 0xFF;
     if (!(value < 0)) {
         alpha = 0;
-        if (!(g_systemTimeFrameRate[1] < value)) {
+        if (!(1.0f < value)) {
             alpha = 0xFF;
             if (!(value < 0)) {
-                alpha = ~(s32)(value * g_sessionFadeAlphaScale);
+                alpha = -1 - (s32)(value * g_sessionFadeAlphaScale);
             }
         }
     }
-    color[3] = alpha;
+    color[3] = (s8)alpha;
     DrawColorRectangle(session, color, 0, 0, SCREEN_WD, SCREEN_HT);
 }
 
@@ -71,7 +71,7 @@ u8 *CopyString(u8 *destination, u8 *source)
  do { firstByte = *source; readCursor = source + 1; } while (0);
   *destination = firstByte;
   writeCursor = destination - -1;
-  if (firstByte & 0xFF)
+  if (firstByte != 0)
   {
     do
     {
@@ -80,7 +80,7 @@ u8 *CopyString(u8 *destination, u8 *source)
       *writeCursor = copiedByte;
       writeCursor += 1;
     }
-    while (copiedByte & 0xFF);
+    while (copiedByte != 0);
   }
   return destination;
 }
@@ -112,7 +112,7 @@ int Runner_BotsSeated(void) {
  * Writes the build version text shown on the debug overlay.
  */
 void Game_FormatVersion(void) {
-    snprintf(g_buildVersionTextBuffer, sizeof(g_buildVersionTextBuffer), g_buildVersionFormat, g_buildDateTimeTextRev1, g_buildVersionSuffix);
+    (void)snprintf(g_buildVersionTextBuffer, sizeof(g_buildVersionTextBuffer), g_buildVersionFormat, g_buildDateTimeTextRev1, g_buildVersionSuffix);
 }
 
 /** Reset three large-offset fields and mark the record active. */
@@ -174,6 +174,8 @@ void UpdateFadeTransition(GameSession *session) {
             session->timer = 1.0f;
             session->fastFade = 0;
         }
+        break;
+    default:
         break;
     }
 }

@@ -58,11 +58,6 @@ extern s32 Menu_CountLiveNodes(void *head);
 struct GameSession;
 extern void AdvanceGameClock(struct GameSession *);
 extern void Track_RequestCameraRefresh(void);
-extern u32 g_previousFrameRetraceCount;
-extern u32 g_secondPreviousFrameRetraceCount;
-extern u32 g_thirdPreviousFrameRetraceCount;
-extern u32 g_lastFrameRetraceCount;
-extern f32 g_displayedFramebufferAndRefreshRate[2];
 
 extern u32 g_maximumDisplayListBytes;
 extern f32 rwFrameBuildSeconds;

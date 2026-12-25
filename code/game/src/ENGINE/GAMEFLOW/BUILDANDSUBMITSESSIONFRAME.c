@@ -27,6 +27,7 @@ extern u32 osVirtualToPhysical(void *);
 #include "FRONTEND/SCREEN_VIDEO_MODE.H"
 #include "RENDER/GAMEFLOW.H"
 #include "PORT/GAME_LOOP.H"
+#include "COMMON/FIXED_STEP.H"
 #include "RENDER/BUILDANDSUBMITSESSIONFRAME.H"
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "SYSTEM/TEXTLOAD_RESETTEXTURECACHE.H"
@@ -83,7 +84,6 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
 
     start = Game_ClockTicks();
     R_InterpGlobalBeginTick();
-    previousMode = (u32) start;
     startTime = start;
     ((g_currentTaskFrame) = (((Frame *)(g_gameSession.ring.current))));
 #line 65
@@ -121,7 +121,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
             if (!(g_sessionFrameFadeLimit < fadeLimit)) {
                 alpha = 0xFF;
                 if (!(fadeLimit < 0.0f)) {
-                    alpha = ~(s32) lroundf(fadeLimit * g_sessionFrameFadeAlphaScale);
+                    alpha = -1 - (s32) lroundf(fadeLimit * g_sessionFrameFadeAlphaScale);
                 }
             }
         }
@@ -134,9 +134,9 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
         g_selectionMessageStage--;
     }
     Onscrn_WarmFontCache((f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight);
-    ((Frame *)(g_currentTaskFrame))->ticks = (s32) g_frameTimingTicks;
+    ((Frame *)(g_currentTaskFrame))->ticks = GAME_TICKS_PER_FRAME;
     end = Game_ClockTicks();
-    duration = ((end - startTime) << 6) / 3;
+    duration = ((end - startTime) << 6u) / 3u;
     elapsed = (f32)duration;
     rwFrameBuildSeconds = elapsed * g_frameBuildTickScale;
     if (Cache_FinishResourceSlot() != 0) {
@@ -168,7 +168,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
                     world->mode = 20;
                     world->timer = 0;
                     world->phase = 1;
-                    world->previousMode = previousMode;
+                    world->previousMode = (s32)previousMode;
                 }
             }
         } else {

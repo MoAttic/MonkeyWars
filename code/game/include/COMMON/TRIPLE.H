@@ -458,8 +458,6 @@ extern float g_sessionFrameFastFadeRate;
 extern float g_sessionFrameFadeHoldStep;
 extern float g_sessionFrameFadeTransitionThreshold;
 extern float g_sessionFrameMinimumFadeStep;
-extern float g_systemTimeFrameScale;
-extern float g_systemTimeFrameRate[2];
 extern float g_sessionFadeAlphaScale;
 extern float g_timedTransitionDurationScale;
 extern float g_gameClockUnitIncrement;

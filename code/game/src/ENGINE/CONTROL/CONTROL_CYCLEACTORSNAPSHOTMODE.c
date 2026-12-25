@@ -14,6 +14,7 @@
 #include "RENDER/CONTROL_CYCLEACTORSNAPSHOTMODE.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/FIXED_STEP.H"
 
 /* 80263760_8.CPP */
 extern void Rumble_FreeAllPoolNodes(s32 *);
@@ -231,7 +232,7 @@ void Control_SaveActorSnapshot(void) {
         __builtin_memcpy(&snapshot->blocks[i], &actor->slot, sizeof(Block70));
         snapshot->positions[i] = *(Triple *)&actor->actor.position0;
         snapshot->values[i] = actor->actor.yaw;
-        snapshot->handles[i] = Scene_GetModelSectionTwoIndex(&g_world, actor->actor.model);
+        snapshot->handles[i] = (s32)Scene_GetModelSectionTwoIndex(&g_world, actor->actor.model);
         list = &g_gameSession.menu[0];
     }
 }
@@ -255,7 +256,7 @@ s32 Control_AdvanceEffectCurve(void *curvePlayer) {
     type = curve->type;
     switch (type) {
     case 0: {
-        f32 divisor = g_displayedFramebufferAndRefreshRate[1];
+        f32 divisor = (f32)GAME_TICK_HZ;
         advancedTime = player->time + (g_controllerEffectTimeAdvanceScale.value / divisor);
         player->time = advancedTime;
         if (curve->length <= advancedTime) {
@@ -265,7 +266,7 @@ s32 Control_AdvanceEffectCurve(void *curvePlayer) {
     }
     case 1: {
         RandomCurve *random = (void *)curve;
-        f32 divisor = g_displayedFramebufferAndRefreshRate[1];
+        f32 divisor = (f32)GAME_TICK_HZ;
         remainingTime = player->time - (g_controllerEffectTimeRetreatScale.value / divisor);
         player->time = remainingTime;
         if (remainingTime <= 0.0f) {
@@ -291,9 +292,11 @@ float Control_SampleEffectCurve(SampledEffectCurveState *p) {
 
     switch (c->type) {
     case 0:
-        return c->samples[(int)(p->time * 16.0f / c->length)] * (1.0f / 255.0f);
+        return (f32)c->samples[(int)(p->time * 16.0f / c->length)] * (1.0f / 255.0f);
     case 1:
         return p->value;
+    default:
+        break;
     }
     return 0.0f;
 }

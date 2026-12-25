@@ -13,7 +13,7 @@
 #include "../mwui_theme.h"
 #include "../mwui_transition.h"
 #include "../ui_text.h"
-#include "COMMON/FRAMETIMING_RATE.H"
+#include "COMMON/FIXED_STEP.H"
 
 /** The opening of the main menu takes the cartridge's seven ticks: no speedup and no slow down. */
 static void check_open_speed(void)
@@ -22,15 +22,15 @@ static void check_open_speed(void)
     mwui_transition_init(&t);
     Test_Check(mwui_transition_open(&t) == MWUI_EVENT_OPEN_SOUND, "the opening sounds");
     int ticks = 0;
-    int events = 0;
+    unsigned events = 0u;
     while (t.state != MWUI_OPEN && ticks < 32) {
-        events |= mwui_transition_step(&t);
+        events |= (unsigned)mwui_transition_step(&t);
         ticks++;
     }
     Test_Check(ticks == MWUI_OPEN_TICKS && ticks == 7, "the opening takes seven built frames, as the cartridge's");
-    Test_Check((events & MWUI_EVENT_OPENED) != 0 && t.x == 1.0f && t.y == 1.0f, "it lands at full extent");
-    /* 7 built frames of two retraces at 60 a second is 233 ms: the opening is not run in less */
-    Test_Check(fabs((double)ticks * (double)GAME_FRAME_MIN_RETRACES / 60.0 - 14.0 / 60.0) < 1e-9, "233 ms at 60 retraces");
+    Test_Check((events & (unsigned)MWUI_EVENT_OPENED) != 0u && t.x == 1.0f && t.y == 1.0f, "it lands at full extent");
+    /* 7 built frames of two steps at 60 a second is 233 ms: the opening is not run in less */
+    Test_Check(fabs((double)ticks * (double)GAME_TICKS_PER_FRAME / GAME_TICK_HZ - 14.0 / 60.0) < 1e-9, "233 ms at 60 steps");
 }
 
 /**
@@ -45,7 +45,7 @@ static void check_open_at_render_rate(void)
         mwui_transition_init(&now);
         (void)mwui_transition_open(&now);
         before = now;
-        const double built_seconds = (double)GAME_FRAME_MIN_RETRACES / 60.0;
+        const double built_seconds = (double)GAME_TICKS_PER_FRAME / GAME_TICK_HZ;
         const double render_dt = 1.0 / rates[k];
         double clock = 0.0;
         int renders = 0, repeats = 0;
@@ -55,8 +55,8 @@ static void check_open_at_render_rate(void)
             (void)mwui_transition_step(&now);
             const double start = clock;
             while (clock < start + built_seconds - 1e-9) {
-                const double retraces = floor((clock - start) * 60.0 + 1e-9);
-                const double phase = Game_FramePhase((uint32_t)retraces, 1u, 0u, (clock - start) * 60.0 - retraces);
+                const double steps = floor((clock - start) * 60.0 + 1e-9);
+                const double phase = Game_FramePhase((uint32_t)steps, (clock - start) * 60.0 - steps);
                 const MwuiTransition shown = mwui_transition_at(&before, &now, phase);
                 const float lo = fminf(before.x, now.x), hi = fmaxf(before.x, now.x);
                 Test_Check(shown.x >= lo - 1e-6f && shown.x <= hi + 1e-6f, "a render stays between two built frames");
@@ -81,13 +81,13 @@ static void check_phase_is_continuous(void)
     double last = -1.0;
     for (int r = 0; r <= 8; r++) {
         const double alpha = (double)(r % 4) / 4.0;
-        const double phase = Game_FramePhase((uint32_t)(r / 4), 1u, 0u, alpha);
+        const double phase = Game_FramePhase((uint32_t)(r / 4), alpha);
         Test_Check(phase >= last - 1e-12, "the phase never steps back inside a built frame");
         Test_Check(phase >= 0.0 && phase <= 1.0, "the phase stays in 0 to 1");
         if (r % 4)
             last = phase;
     }
-    Test_Check(Game_FramePhase(0, 1u, 0u, 0.0) == 0.0 && Game_FramePhase(2, 1u, 0u, 0.0) == 1.0,
+    Test_Check(Game_FramePhase(0, 0.0) == 0.0 && Game_FramePhase(2, 0.0) == 1.0,
                "the phase runs from 0 on the build to 1 when the next frame is due");
 }
 
@@ -171,7 +171,7 @@ static int switch_ticks(SwitchTick *ticks)
 
 /**
  * Draws the whole screen change at one render rate: each render reads the extent at its own phase of the built frame, never
- * outside the two ticks it stands between, and the change spans 17 built frames of two retraces, 567 ms.
+ * outside the two ticks it stands between, and the change spans 17 built frames of two steps, 567 ms.
  * @param rate the render rate
  * @param user the ticks of the change
  * @return 0 when every check passes
@@ -180,15 +180,16 @@ static int check_switch_render_rate(const TestMatrixRate *rate, void *user)
 {
     const SwitchTick *ticks = user;
     const int span = MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS;
-    const double built_seconds = (double)GAME_FRAME_MIN_RETRACES / GAME_RETRACE_HZ;
+    const double built_seconds = (double)GAME_TICKS_PER_FRAME / GAME_TICK_HZ;
     const double total = (double)span * built_seconds;
     const double dt = TestMatrix_FrameSeconds(rate);
     int renders = 0;
-    for (double clock = 0.0; clock < total - 1e-9; clock += dt, ++renders) {
+    for (; (double)renders * dt < total - 1e-9; ++renders) {
+        const double clock = (double)renders * dt;
         const int k = (int)floor(clock / built_seconds + 1e-9);
         const double into = clock - (double)k * built_seconds;
-        const double retraces = floor(into * GAME_RETRACE_HZ + 1e-9);
-        const double phase = Game_FramePhase(retraces, 1.0, 0u, into * GAME_RETRACE_HZ - retraces);
+        const double steps = floor(into * GAME_TICK_HZ + 1e-9);
+        const double phase = Game_FramePhase((uint32_t)steps, into * GAME_TICK_HZ - steps);
         const MwuiTransition shown = mwui_transition_at(&ticks[k].before, &ticks[k].now, phase);
         const float xlo = fminf(ticks[k].before.x, ticks[k].now.x), xhi = fmaxf(ticks[k].before.x, ticks[k].now.x);
         const float ylo = fminf(ticks[k].before.y, ticks[k].now.y), yhi = fmaxf(ticks[k].before.y, ticks[k].now.y);
@@ -218,10 +219,10 @@ static void check_screen_change(void)
         Test_Check(fabsf(ticks[i].now.y - y_after[i]) < 1e-5f && fabsf(ticks[i].now.x - x_after[i]) < 1e-5f,
                    "the close shrinks the height by a third a tick, then the width");
     Test_Check(TestMatrix_EachRate(check_switch_render_rate, ticks) == 0, "the change draws smoothly at every matrix rate");
-    /* the change spans the same 567 ms however it is drawn: derived from the retrace clock, not from a render rate */
-    const double seconds = 17.0 * (double)GAME_FRAME_MIN_RETRACES / GAME_RETRACE_HZ;
+    /* the change spans the same 567 ms however it is drawn: derived from the fixed step, not from a render rate */
+    const double seconds = 17.0 * (double)GAME_TICKS_PER_FRAME / GAME_TICK_HZ;
     Test_Check(fabs(seconds - 17.0 * 2.0 / 60.0) < 1e-12 && fabs(seconds * 1000.0 - 566.6666667) < 1e-5,
-               "a screen change takes 567 ms at the 2 retrace frame");
+               "a screen change takes 567 ms at the 2 step frame");
 }
 
 /**

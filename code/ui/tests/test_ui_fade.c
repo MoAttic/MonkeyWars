@@ -12,7 +12,7 @@
 
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
-#include "../../game/include/COMMON/FRAMETIMING_RATE.H"
+#include "../../game/include/COMMON/FIXED_STEP.H"
 #include "../../game/include/PORT/MENU_SEAM.H"
 #include "../ui_assets.h"
 #include "../ui_boot.h"
@@ -180,30 +180,28 @@ int G_MenuAction(int owner, const MwuiAction *action)
 void G_MenuOpened(int owner) { (void)owner; }
 void G_MenuClosed(int owner) { (void)owner; }
 
-/** The engine's retrace clock: the part of a retrace the ticks carry and the retraces since the last built frame. */
-typedef struct EngineClock {
-    double carry;
-    uint32_t owed;
-} EngineClock;
+/** A host that renders at its own rate over the fixed step: what it owes the simulation, in exact integers. */
+typedef struct HostClock {
+    unsigned owed;  /* GAME_TICK_HZ for every host frame, less the host rate for every step run */
+    uint32_t since; /* steps since the last built frame */
+} HostClock;
 
 /**
- * Runs one engine tick at a rate and says whether it built a cartridge frame, the way the game does: the whole retraces of
- * the tick are added and a frame is built once two are owed.
+ * Runs one host frame: the fixed steps that are due, the way the engine runs them.
  * @param clock the clock
- * @param hz the engine rate
- * @return true when the tick built a frame
+ * @param hz the host rate
+ * @return the game frames the steps built
  */
-static bool engine_tick(EngineClock *clock, unsigned hz)
+static int host_frame(HostClock *clock, unsigned hz)
 {
-    clock->owed += Game_TickRetraces(1.0 / (double)hz, &clock->carry);
-    if (!Game_FrameDue(clock->owed, 0u))
-        return false;
-    clock->owed -= GAME_FRAME_MIN_RETRACES;
-    return true;
+    int built = 0;
+    for (clock->owed += GAME_TICK_HZ; clock->owed >= hz; clock->owed -= hz)
+        built += Game_StepFrame(&clock->since) ? 1 : 0;
+    return built;
 }
 
 /*
- * The mode 20 fade of the cartridge, in built frames. Its rate is 0.1 a unit of frame time and a built frame of two retraces
+ * The mode 20 fade of the cartridge, in built frames. Its rate is 0.1 a unit of frame time and a built frame of two steps
  * lasts 0.5 of it, so the timer moves 0.05 a built frame: a fade out of 20 frames to black, a hold of 5 frames and a fade in of
  * 20 frames. The veil alpha of a built frame is 255 - timer * 255, rounded.
  */
@@ -225,7 +223,7 @@ static int alpha_of_built(int n)
     return (int)lround(255.0 - timer * 255.0);
 }
 
-/** What one engine rate showed over a run of the fade. */
+/** What one host rate showed over a run of the fade. */
 typedef struct Sweep {
     int built;
     int rising;      /* built frames whose alpha went up on the frame before */
@@ -237,21 +235,21 @@ typedef struct Sweep {
 } Sweep;
 
 /**
- * Runs the ticks of one second at a rate: the engine builds the fade's frames and every tick renders at the phase the
- * game gives it between the built frames.
- * @param hz the engine and render rate
+ * Runs one second of host frames at a rate: the fixed steps build the fade's frames and every host frame renders at the
+ * phase the game gives it between the built frames.
+ * @param hz the host rate
  * @param out the outcome
  */
 static void run_second(unsigned hz, Sweep *out)
 {
     memset(out, 0, sizeof *out);
     UI_FadeReset();
-    EngineClock clock = {0};
+    HostClock clock = {0};
     int before = 0;
     int now = 0;
     int built_alpha_seen = -1;
-    for (unsigned tick = 0; tick < hz; tick++) {
-        if (engine_tick(&clock, hz)) {
+    for (unsigned frame = 0; frame < hz; frame++) {
+        for (int due = host_frame(&clock, hz); due > 0; --due) {
             before = built_alpha_seen < 0 ? alpha_of_built(out->built) : now;
             now = alpha_of_built(out->built);
             UI_FadeBuilt((uint8_t)now);
@@ -264,7 +262,7 @@ static void run_second(unsigned hz, Sweep *out)
         }
         if (built_alpha_seen < 0)
             continue;
-        const double phase = Game_FramePhase((double)clock.owed + clock.carry, 0.0, 0u, 0.0);
+        const double phase = Game_FramePhase(clock.since, (double)clock.owed / (double)hz);
         const int shown = veil_at(phase, 1920.0f, 1080.0f, nullptr);
         const int value = shown < 0 ? 0 : shown;
         const int low = before < now ? before : now;
@@ -280,7 +278,7 @@ static void run_second(unsigned hz, Sweep *out)
 }
 
 /**
- * Runs one rate of the matrix: the fade is built at the cartridge's own rate whatever the engine rate is, and the veil
+ * Runs one rate of the matrix: the fade is built at the game's own rate whatever the host rate is, and the veil
  * never moves against its direction between two renders.
  * @param rate the rate
  * @param user unused
@@ -291,9 +289,7 @@ static int sweep_rate(const TestMatrixRate *rate, void *user)
     (void)user;
     Sweep sweep;
     run_second(rate->hz, &sweep);
-    /* a tick builds at most one frame, so a rate under the 30 built frames a second builds one a tick, less one for the carry */
-    const int expected = rate->hz < BUILT_PER_SECOND ? (int)rate->hz : BUILT_PER_SECOND;
-    Test_Check(sweep.built <= expected && sweep.built >= expected - 1, rate->label);
+    Test_Check(sweep.built == BUILT_PER_SECOND, rate->label);
     Test_Check(sweep.renders > 0, "the rate renders");
     Test_Check(sweep.outside == 0, "a render shows an alpha between the two built frames it stands between");
     Test_Check(sweep.backsteps == 0, "the interpolated alpha is monotonic in each direction of the fade");
@@ -301,7 +297,7 @@ static int sweep_rate(const TestMatrixRate *rate, void *user)
 }
 
 /**
- * The fade is the same length of wall time at every render rate: 984 ticks of 984 Hz are one second, 30 built frames, and
+ * The fade is the same length of wall time at every render rate: 984 host frames of 984 Hz are one second, 30 built frames, and
  * the veil crosses from 0 to 255 in exactly 20 of them, 667 ms for the fade of 20 built frames, 833 ms for the 25 of a fade out
  * with its hold.
  */
@@ -310,16 +306,16 @@ static void check_fade_at_every_rate(void)
     Test_Check(TestMatrix_EachRate(sweep_rate, nullptr) == 0, "every matrix rate sweeps");
     Sweep sweep;
     run_second(984, &sweep);
-    Test_Check(sweep.built == BUILT_PER_SECOND, "984 ticks at 984 Hz build 30 frames");
+    Test_Check(sweep.built == BUILT_PER_SECOND, "one second at 984 Hz builds 30 frames");
     Test_Check(sweep.rising == FADE_FRAMES, "the veil crosses from 0 to 255 in 20 of the built frames");
     Test_Check(sweep.peak_built == FADE_FRAMES, "the 20th rising frame is the one that lands on black");
     Test_Check(alpha_of_built(0) == 0 && alpha_of_built(FADE_FRAMES) == 255, "the fade out runs from clear to black");
     Test_Check(alpha_of_built(FADE_FRAMES + HOLD_FRAMES) == 255 &&
                    alpha_of_built(FADE_FRAMES + HOLD_FRAMES + FADE_FRAMES) == 0,
                "the fade in runs from black to clear after the hold");
-    Test_Check(fabs((double)FADE_FRAMES * GAME_FRAME_MIN_RETRACES / GAME_RETRACE_HZ - 2.0 / 3.0) < 1e-3,
+    Test_Check(fabs((double)FADE_FRAMES * GAME_TICKS_PER_FRAME / GAME_TICK_HZ - 2.0 / 3.0) < 1e-3,
                "20 built frames last 667 ms");
-    Test_Check(fabs((double)(FADE_FRAMES + HOLD_FRAMES) * GAME_FRAME_MIN_RETRACES / GAME_RETRACE_HZ - 5.0 / 6.0) < 1e-3,
+    Test_Check(fabs((double)(FADE_FRAMES + HOLD_FRAMES) * GAME_TICKS_PER_FRAME / GAME_TICK_HZ - 5.0 / 6.0) < 1e-3,
                "25 built frames last 833 ms");
 }
 

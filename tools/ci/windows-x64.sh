@@ -3,8 +3,7 @@
 # windows-x64 job (debian:trixie with mingw-w64 + wine, offline against RAGE_DEPS_DIR): x86_64 cross build of the game and of
 # MonkeyWars Setup (Shimmy's installer with the game embedded), the hosted MonkeyWars-VERSION-windows-x86_64.exe and
 # SHA256SUMS in $CI_OUT/windows-x64, PE32+ and asInvoker manifest verification, the install tests, the native FPU
-# boundary and guest stack word tests, the OpenGL import thunk tests, the check that the game imports no opengl32.dll
-# and carries Mesa's software OpenGL, and wine runs of monkeywars.exe --version and Setup --version. Each stage's wall
+# boundary and guest stack word tests, and wine runs of monkeywars.exe --version and Setup --version. Each stage's wall
 # seconds are printed and appended to $CI_OUT/windows-x64/stage-seconds.txt.
 set -eu
 . "$(dirname "$0")/common.sh"

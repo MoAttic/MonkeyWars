@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 extern const uint8_t inst_m_png_data[];
 extern const size_t inst_m_png_size;
@@ -203,6 +204,43 @@ static bool write_file(const char *path, const uint8_t *bytes, size_t size, bool
     return ok;
 }
 
+const char *const inst_shimmy_superseded[] = {
+    "dxil.dll",
+    "libdlclose-skip.dll",
+    "libgallium_wgl.dll",
+    "libspirv_to_dxil.dll",
+    "opengl32.dll",
+    "opengl32sw.dll",
+    INST_SHIMMY_SUPERSEDED_DIR "/libgallium_wgl.dll",
+    INST_SHIMMY_SUPERSEDED_DIR "/opengl32.dll",
+};
+const size_t inst_shimmy_superseded_count = sizeof inst_shimmy_superseded / sizeof inst_shimmy_superseded[0];
+
+/* Deletes the superseded files of install_dir, then their folder when it is empty. A folder that holds something else is
+ * the player's and stays. */
+static bool remove_superseded(const char *install_dir, char *err, size_t err_cap) {
+    char path[INST_PATH];
+    for (size_t i = 0; i < inst_shimmy_superseded_count; i++) {
+        if (snprintf(path, sizeof path, "%s/%s", install_dir, inst_shimmy_superseded[i]) >= (int)sizeof path) {
+            snprintf(err, err_cap, "Install folder path too long: %.400s", install_dir);
+            return false;
+        }
+        if (remove(path) && errno != ENOENT) {
+            snprintf(err, err_cap, "Cannot delete the old file %.400s: %.100s", path, strerror(errno));
+            return false;
+        }
+    }
+    if (snprintf(path, sizeof path, "%s/%s", install_dir, INST_SHIMMY_SUPERSEDED_DIR) >= (int)sizeof path) {
+        snprintf(err, err_cap, "Install folder path too long: %.400s", install_dir);
+        return false;
+    }
+    if (rmdir(path) && errno != ENOENT && errno != ENOTEMPTY && errno != EEXIST) {
+        snprintf(err, err_cap, "Cannot delete the old folder %.400s: %.100s", path, strerror(errno));
+        return false;
+    }
+    return true;
+}
+
 bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *install_dir, const char *edition_key,
                                 char *err, size_t err_cap, void *userdata) {
     (void)edition_key;
@@ -233,26 +271,7 @@ bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *in
         if (!write_file(path, files[i].bytes, files[i].size, false, err, err_cap))
             return false;
     }
-    if (!payload->software_count)
-        return true;
-    char software_dir[INST_PATH];
-    if (snprintf(software_dir, sizeof software_dir, "%s/%s", install_dir, INST_SHIMMY_SOFTWARE_DIR) >=
-        (int)sizeof software_dir) {
-        snprintf(err, err_cap, "Install folder path too long: %.400s", install_dir);
-        return false;
-    }
-    if (!shimmy_desktop_mkdir_p(software_dir, err, err_cap))
-        return false;
-    for (size_t i = 0; i < payload->software_count; i++) {
-        const InstShimmyFile *file = &payload->software[i];
-        if (snprintf(path, sizeof path, "%s/%s", software_dir, file->name) >= (int)sizeof path) {
-            snprintf(err, err_cap, "Install folder path too long: %.400s", install_dir);
-            return false;
-        }
-        if (!write_file(path, file->bytes, file->size, false, err, err_cap))
-            return false;
-    }
-    return true;
+    return remove_superseded(install_dir, err, err_cap);
 }
 
 /* package_version.cmake writes a prerelease as 1.0.0~beta.1 for Debian ordering. Shimmy reads

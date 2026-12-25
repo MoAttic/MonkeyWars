@@ -39,15 +39,11 @@ void inst_shimmy_describe(const InstGame *game, const char *version, ShimmyGameD
 /* The descriptor of this build: inst_game at inst_build_version read as SemVer. */
 const ShimmyGameDescriptor *inst_shimmy_game(void);
 
-/* One named file of the payload. */
-typedef struct {
-    const char *name;
-    const uint8_t *bytes;
-    size_t size;
-} InstShimmyFile;
-
-/* The folder of the install folder that holds the software OpenGL (shim/fast3d/f3d_mesa_bundle.h). */
-#define INST_SHIMMY_SOFTWARE_DIR "software"
+/* Files an earlier Setup laid into the install folder that no build loads: the OpenGL libraries of the Windows releases
+ * that drew through OpenGL. Setup deletes them on upgrade, and then their software folder when nothing else is in it. */
+extern const char *const inst_shimmy_superseded[];
+extern const size_t inst_shimmy_superseded_count;
+#define INST_SHIMMY_SUPERSEDED_DIR "software"
 
 /* The program files MonkeyWars Setup carries and writes into the install folder. */
 typedef struct {
@@ -55,11 +51,6 @@ typedef struct {
     size_t game_size;
     const uint8_t *defaults; /* default.cfg, written beside the game */
     size_t defaults_size;
-    /* Windows: Mesa's software OpenGL (opengl32.dll, libgallium_wgl.dll), written into INST_SHIMMY_SOFTWARE_DIR and
-     * never beside the game, where it would hide the system opengl32.dll. The game loads it only when the system
-     * OpenGL cannot run it. */
-    const InstShimmyFile *software;
-    size_t software_count;
 } InstShimmyPayload;
 
 /* Adds the setup callbacks to `desc`: multi-media ROM selection, validation, extraction of the set and, with
@@ -77,8 +68,9 @@ bool inst_shimmy_extract_media_set(const char *const *paths, size_t path_count, 
                                    ShimmyProgressFn progress_cb, void *progress_userdata, char *err, size_t err_cap,
                                    void *userdata);
 
-/* ShimmyInstallBinaryFn: writes the payload's game, shaders and defaults (userdata, an InstShimmyPayload) into
- * install_dir and its software files into install_dir/software, each through a temporary file renamed into place. */
+/* ShimmyInstallBinaryFn: writes the payload's game and defaults (userdata, an InstShimmyPayload) into install_dir, each
+ * through a temporary file renamed into place, then deletes the superseded files. False with the cause in err when a file
+ * cannot be written or deleted. */
 bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *install_dir, const char *edition_key,
                                 char *err, size_t err_cap, void *userdata);
 

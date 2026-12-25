@@ -3,6 +3,8 @@
  * native 2D sampler path. */
 #include "ui/ui_filter.h"
 
+#include <limits.h>
+
 #include "../../../tests/test_check.h"
 
 int main(void)
@@ -20,5 +22,10 @@ int main(void)
     Test_Check(UI_FilterGet() == UI_FILTER_SMOOTH && UI_FilterLinear(), "so is a negative one");
     UI_FilterSet(0);
     Test_Check(!UI_FilterLinear(), "0 is sharp, the value the cvar holds for it");
+    UI_FilterSet(INT_MIN);
+    Test_Check(UI_FilterGet() == UI_FILTER_SMOOTH, "the lowest value is smooth");
+    UI_FilterSet(UI_FILTER_SHARP);
+    UI_FilterSet(INT_MAX);
+    Test_Check(UI_FilterGet() == UI_FILTER_SMOOTH && UI_FilterLinear(), "and so is the highest");
     return 0;
 }

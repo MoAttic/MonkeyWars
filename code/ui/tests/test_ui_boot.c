@@ -1,0 +1,262 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file test_ui_boot.c
+ * @brief The UI lifecycle refusals and the loading bar overlay of a frame: the bar is set in the font of the assets the
+ *        frame is drawn with, at every matrix size, whatever caption and fraction it is given.
+ */
+#include <math.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "../../../tests/test_check.h"
+#include "../../../tests/test_matrix.h"
+#include "../../game/include/PORT/MENU_SEAM.H"
+#include "../ui_assets.h"
+#include "../ui_boot.h"
+#include "../ui_fade.h"
+#include "ui_test_pack.h"
+
+enum { CELL_W = 4, CELL_H = 8, MAX_QUADS = 256, OVERLAY_HEAD = 3 };
+
+typedef struct Recorder {
+    int quads;
+    int refuse_at; /* the quad that is refused, 1 on, 0 for none */
+    MoTechQuad quad[MAX_QUADS];
+} Recorder;
+
+/* The frame draw links the screen registry, which calls the game's menu seam. No screen opens in this test. */
+int G_MenuAction(int owner, const MwuiAction *action)
+{
+    (void)owner;
+    (void)action;
+    return MOTECH_OK;
+}
+
+void G_MenuOpened(int owner)
+{
+    (void)owner;
+}
+
+void G_MenuClosed(int owner)
+{
+    (void)owner;
+}
+
+/**
+ * Records one quad, or refuses it when it is the one to refuse.
+ * @param self the recorder
+ * @param quad the quad
+ * @return MOTECH_OK or MOTECH_ERR_FULL
+ */
+static int record_quad(void *self, const MoTechQuad *quad)
+{
+    Recorder *rec = self;
+    if (rec->quads < MAX_QUADS)
+        rec->quad[rec->quads] = *quad;
+    ++rec->quads;
+    return rec->quads == rec->refuse_at ? MOTECH_ERR_FULL : MOTECH_OK;
+}
+
+static int ok_begin(void *self, uint32_t width, uint32_t height)
+{
+    (void)self;
+    (void)width;
+    (void)height;
+    return MOTECH_OK;
+}
+
+static int ok_clear(void *self, MoTechColor color)
+{
+    (void)self;
+    (void)color;
+    return MOTECH_OK;
+}
+
+static int ok_view(void *self, MoTechViewport viewport)
+{
+    (void)self;
+    (void)viewport;
+    return MOTECH_OK;
+}
+
+static int ok_camera(void *self, const MoTechCamera *camera)
+{
+    (void)self;
+    (void)camera;
+    return MOTECH_OK;
+}
+
+static int ok_slice(void *self, const MoTech9Slice *slice)
+{
+    (void)self;
+    (void)slice;
+    return MOTECH_OK;
+}
+
+static int ok_mesh(void *self, const MoTechMesh *mesh)
+{
+    (void)self;
+    (void)mesh;
+    return MOTECH_OK;
+}
+
+static int ok_end(void *self)
+{
+    (void)self;
+    return MOTECH_OK;
+}
+
+static int ok_read(void *self, uint8_t *out, size_t capacity, uint32_t *width, uint32_t *height)
+{
+    (void)self;
+    (void)out;
+    (void)capacity;
+    (void)width;
+    (void)height;
+    return MOTECH_OK;
+}
+
+/**
+ * Draws one frame with no scene and no console.
+ * @param assets the assets
+ * @param rec the recorder, cleared first except for refuse_at
+ * @param w the target width
+ * @param h the target height
+ * @return the status of the frame
+ */
+static int frame(const UI_Assets *assets, Recorder *rec, float w, float h)
+{
+    const MoTechRendererApi api = {rec,      ok_begin, ok_clear, ok_view, ok_camera, record_quad,
+                                   ok_slice, ok_mesh,  ok_end,   ok_read, nullptr};
+    rec->quads = 0;
+    return UI_FrameEmit(assets, &api, nullptr, w, h, 240.0f);
+}
+
+/** Checks that the lifecycle refuses a draw, a boot and a reload it cannot do, and that shutdown is safe twice. */
+static void check_lifecycle(void)
+{
+    UI_Shutdown();
+    UI_Shutdown();
+    Recorder rec = {0};
+    const MoTechRendererApi api = {.self = &rec, .draw_quad = record_quad};
+    Test_Check(UI_Draw(&api, nullptr, 640.0f, 480.0f, 240.0f) == MOTECH_ERR_CONTRACT && rec.quads == 0,
+               "a draw before the boot is refused");
+    Test_Check(UI_Boot(nullptr) == MOTECH_ERR_INVALID && UI_Reload(nullptr) == MOTECH_ERR_INVALID,
+               "no VFS neither boots nor reloads");
+    MoTechVfs *empty = motech_vfs_create();
+    Test_Check(empty && UI_Boot(empty) != MOTECH_OK, "a pack with no pictures does not boot");
+    Test_Check(UI_Draw(&api, nullptr, 640.0f, 480.0f, 240.0f) == MOTECH_ERR_CONTRACT, "a failed boot leaves the UI unloaded");
+    motech_vfs_destroy(empty);
+    UI_Shutdown();
+}
+
+/**
+ * Checks the bar at one size: the veil over the whole target, the track inside it, the fill inside the track and the texts
+ * in the font of the assets.
+ * @param assets the assets
+ * @param size the matrix size
+ */
+static void check_bar_at(const UI_Assets *assets, const TestMatrixSize *size)
+{
+    const float w = (float)size->width, h = (float)size->height;
+    const MoTechImage *atlas = UI_AssetsPromptFont(assets)->banks[0];
+    UI_ProgressOverlaySet(true, 0.5f, "LOADING");
+    static Recorder rec, again;
+    Test_Check(frame(assets, &rec, w, h) == MOTECH_OK, size->label);
+    /* "50%" and "LOADING", each with its shadow */
+    Test_Check(rec.quads == OVERLAY_HEAD + 2 * (3 + 7), "the veil, the track, the fill and both texts draw");
+    const MoTechQuad *veil = &rec.quad[0], *track = &rec.quad[1], *fill = &rec.quad[2];
+    Test_Check(veil->dst.w == w && veil->dst.h == h && veil->color.a == 153, "the veil covers the target");
+    Test_Check(track->dst.x >= 0.0f && track->dst.x + track->dst.w <= w && track->dst.y >= 0.0f &&
+                   track->dst.y + track->dst.h <= h,
+               "the track lies inside the target");
+    Test_Check(fill->dst.x >= track->dst.x && fill->dst.x + fill->dst.w <= track->dst.x + track->dst.w &&
+                   fabsf(fill->dst.w - (track->dst.w - 2.0f * (fill->dst.x - track->dst.x)) * 0.5f) <= 1.0f,
+               "the fill is half of the inside of the track");
+    for (int i = OVERLAY_HEAD; i < rec.quads; ++i)
+        Test_Check(rec.quad[i].image == atlas && isfinite(rec.quad[i].dst.x) && rec.quad[i].dst.w > 0.0f &&
+                       rec.quad[i].dst.h > 0.0f,
+                   "a text quad shows the font of the assets");
+    Test_Check(frame(assets, &again, w, h) == MOTECH_OK && again.quads == rec.quads, "the bar draws the same twice");
+    for (int i = 0; i < rec.quads; ++i) {
+        const MoTechRect *a = &again.quad[i].dst, *b = &rec.quad[i].dst;
+        Test_Check(a->x == b->x && a->y == b->y && a->w == b->w && a->h == b->h, "quad for quad");
+    }
+}
+
+/**
+ * Checks that no caption and no fraction takes the bar down, a bad target draws nothing and a refused quad is reported.
+ * @param assets the assets
+ */
+static void check_bar_inputs(const UI_Assets *assets)
+{
+    static Recorder rec;
+    static char longest[200];
+    memset(longest, 'W', sizeof longest - 1);
+    const struct {
+        const char *caption;
+        int glyphs;
+    } captions[] = {{longest, 64}, {"unpacking", 9}, {"caf\xC3\xA9", 5}, {"   ", 0}, {"", 0}, {nullptr, 0}};
+    for (size_t i = 0; i < sizeof captions / sizeof captions[0]; ++i) {
+        UI_ProgressOverlaySet(false, 0.0f, nullptr);
+        UI_ProgressOverlaySet(true, 0.5f, captions[i].caption);
+        Test_Check(frame(assets, &rec, 1337.0f, 777.0f) == MOTECH_OK &&
+                       rec.quads == OVERLAY_HEAD + 2 * (3 + captions[i].glyphs),
+                   "the bar draws with any caption");
+    }
+
+    UI_ProgressOverlaySet(false, 0.0f, nullptr);
+    UI_ProgressOverlaySet(true, NAN, nullptr);
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 2 + 2 * 2,
+               "a fraction that is no number is an empty bar at 0%");
+    UI_ProgressOverlaySet(true, INFINITY, nullptr);
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == OVERLAY_HEAD + 2 * 4,
+               "a fraction past the end is a full bar at 100%");
+
+    static const float bad[] = {0.0f, -640.0f, NAN, INFINITY, 70000.0f};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        Test_Check(frame(assets, &rec, bad[i], 480.0f) == MOTECH_ERR_INVALID && rec.quads == 0, "a bad width is refused");
+        Test_Check(frame(assets, &rec, 640.0f, bad[i]) == MOTECH_ERR_INVALID && rec.quads == 0, "a bad height is refused");
+    }
+
+    for (int at = 1; at <= OVERLAY_HEAD + 1; ++at) {
+        rec.refuse_at = at;
+        Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_ERR_FULL && rec.quads == at,
+                   "a refused quad ends the frame with its status");
+    }
+    rec.refuse_at = 0;
+    UI_ProgressOverlaySet(false, 0.0f, nullptr);
+    Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == 0, "a hidden bar draws nothing");
+}
+
+/**
+ * Runs the boot checks.
+ * @return 0 when every check passes
+ */
+int main(void)
+{
+    check_lifecycle();
+
+    static uint8_t font_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
+    memset(font_px, 255, sizeof font_px);
+    const MoTechImage atlas = {UI_FONT_COLUMNS * CELL_W, UI_FONT_ROWS * CELL_H, font_px};
+    static uint8_t one[4];
+    MoTechImage skins[MWUI_SKIN_COUNT] = {0};
+    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++)
+        skins[i] = (MoTechImage){1, 1, one};
+    const MoTechImage art[UI_ART_COUNT] = {{1, 1, one}, {1, 1, one}};
+    UI_FontMetrics metrics;
+    ui_test_metrics_fill(&metrics, CELL_W, CELL_H);
+    const MoTechImage *const banks[UI_TEST_FONT_BANKS] = {&atlas, &atlas, &atlas};
+    UI_Assets *assets = nullptr;
+    Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK, "assets");
+
+    UI_FadeReset();
+    for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i)
+        check_bar_at(assets, &test_matrix_sizes[i]);
+    check_bar_inputs(assets);
+
+    UI_Shutdown();
+    UI_AssetsFree(assets);
+    return 0;
+}

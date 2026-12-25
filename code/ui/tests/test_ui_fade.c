@@ -170,6 +170,26 @@ static void check_reset_and_first_frame(void)
     Test_Check(UI_FadeEmit(&none, 640.0f, 480.0f) == MOTECH_ERR_INVALID, "a renderer with no quad call is refused");
 }
 
+/** The veil covers every matrix size, and a target that is no finite size above zero draws nothing. */
+static void check_veil_sizes(void)
+{
+    UI_FadeReset();
+    UI_FadeBuilt(200);
+    for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; i++) {
+        const float w = (float)test_matrix_sizes[i].width, h = (float)test_matrix_sizes[i].height;
+        MoTechQuad quad;
+        Test_Check(veil_at(1.0, w, h, &quad) == 200 && quad.dst.w == w && quad.dst.h == h, test_matrix_sizes[i].label);
+    }
+    static const float bad[] = {0.0f, -1.0f, NAN, INFINITY, -INFINITY};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        Recorder rec = {0};
+        const MoTechRendererApi api = {.self = &rec, .draw_quad = record_quad};
+        Test_Check(UI_FadeEmit(&api, bad[i], 480.0f) == MOTECH_ERR_INVALID &&
+                       UI_FadeEmit(&api, 640.0f, bad[i]) == MOTECH_ERR_INVALID && rec.quads == 0,
+                   "a target that is no size draws nothing");
+    }
+}
+
 /* The frame draw links the screen registry, which calls the game's menu seam. No screen opens in this test. */
 int G_MenuAction(int owner, const MwuiAction *action)
 {
@@ -510,6 +530,7 @@ int main(void)
     check_fade_in_at_full_rate();
     check_veil_covers_any_aspect();
     check_reset_and_first_frame();
+    check_veil_sizes();
     check_fade_at_every_rate();
     check_frame_order();
     return 0;

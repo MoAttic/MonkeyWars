@@ -105,9 +105,11 @@ void UI_CursorBind(const MoTechCvarRegistry *cvars)
 
 void UI_CursorPointerSet(float x, float y, bool present, bool captured)
 {
-    g_pointer.x = x;
-    g_pointer.y = y;
-    g_pointer.present = present;
+    /* A point that is no finite number is no pointer: it can be neither drawn nor hit tested. */
+    const bool usable = present && isfinite(x) && isfinite(y);
+    g_pointer.x = usable ? x : 0.0f;
+    g_pointer.y = usable ? y : 0.0f;
+    g_pointer.present = usable;
     g_pointer.captured = captured;
 }
 
@@ -137,7 +139,7 @@ bool UI_CursorCustomActive(void)
 
 bool UI_CursorPointerGet(float *x, float *y)
 {
-    if (!g_pointer.present || g_pointer.captured)
+    if (!x || !y || !g_pointer.present || g_pointer.captured)
         return false;
     *x = g_pointer.x;
     *y = g_pointer.y;

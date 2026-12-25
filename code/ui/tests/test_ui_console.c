@@ -3,11 +3,13 @@
  * @file test_ui_console.c
  * @brief The console view over a real MoTech console and a recording renderer table.
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "../../../tests/test_check.h"
+#include "../../../tests/test_matrix.h"
 #include "../ui_assets.h"
 #include "../ui_console.h"
 #include "ui_test_pack.h"
@@ -115,6 +117,30 @@ int main(void)
     Test_Check(count.text >= 5 + 6, "the log line and the prompt are drawn from the atlas");
     Test_Check(UI_ConsoleEmit(assets, &api, console, 640, 480, 0) == MOTECH_ERR_INVALID,
                "a console needs its design height");
+
+    static const float bad[] = {0.0f, -1.0f, NAN, INFINITY, -INFINITY};
+    count = (Count){0, 0};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
+        Test_Check(UI_ConsoleEmit(assets, &api, console, bad[i], 480, 240) == MOTECH_ERR_INVALID &&
+                       UI_ConsoleEmit(assets, &api, console, 640, bad[i], 240) == MOTECH_ERR_INVALID &&
+                       UI_ConsoleEmit(assets, &api, console, 640, 480, bad[i]) == MOTECH_ERR_INVALID,
+                   "a size that is no finite number above zero is refused");
+    Test_Check(count.slices == 0 && count.text == 0, "a refused console draws nothing");
+
+    /* Every matrix size draws the drawer, and the same words the same way twice. */
+    for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
+        const float w = (float)test_matrix_sizes[i].width, h = (float)test_matrix_sizes[i].height;
+        count = (Count){0, 0};
+        Test_Check(UI_ConsoleEmit(assets, &api, console, w, h, 240) == MOTECH_OK && count.slices == 1,
+                   test_matrix_sizes[i].label);
+        const int text = count.text;
+        count = (Count){0, 0};
+        Test_Check(UI_ConsoleEmit(assets, &api, console, w, h, 240) == MOTECH_OK && count.text == text,
+                   test_matrix_sizes[i].label);
+    }
+    count = (Count){0, 0};
+    Test_Check(UI_ConsoleEmit(assets, &api, console, 4, 2000, 240) == MOTECH_OK && count.slices == 1 && count.text == 0,
+               "a window with no room between the drawer's sides shows the drawer alone");
 
     motech_console_destroy(console);
     motech_cvar_registry_destroy(cvars);

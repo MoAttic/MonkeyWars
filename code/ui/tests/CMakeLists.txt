@@ -24,6 +24,8 @@ target_include_directories(ui_test_panel_skin PRIVATE "${PROJECT_SOURCE_DIR}/cod
 # The units that run on the slice libraries: the UI itself and the asset readers it calls.
 if(TARGET rw_ui)
     ui_unit(scene test_ui_scene.c)
+    ui_unit(boot test_ui_boot.c)
+    ui_unit(assets test_ui_assets.c)
     ui_unit(console test_ui_console.c)
     ui_unit(text test_ui_text.c)
     ui_unit(screen test_ui_screen.c)
@@ -39,7 +41,7 @@ if(TARGET rw_ui)
     ui_unit(pause_overlay test_pause_overlay.c)
     ui_unit(pak_boot test_pak_boot.c)
     ui_unit(create_match test_create_match.c)
-    foreach(name scene console text screen prompt_marks steel_caps button_icons prompt_line hud_flash cursor fade menu_parity players_options pause_overlay pak_boot create_match)
+    foreach(name scene boot assets console text screen prompt_marks steel_caps button_icons prompt_line hud_flash cursor fade menu_parity players_options pause_overlay pak_boot create_match)
         target_link_libraries(ui_test_${name} PRIVATE "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>"
             Threads::Threads)
     endforeach()

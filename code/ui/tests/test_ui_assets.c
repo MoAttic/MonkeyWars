@@ -1,0 +1,134 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file test_ui_assets.c
+ * @brief Asset sizes: a borrowed picture with no pixels or a size past the renderer is refused before any byte of it is
+ *        read, odd and tall rocks composite at their own size, and a huge added image keeps its size.
+ */
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "../../../tests/test_check.h"
+#include "../menu_grade.h"
+#include "../ui_assets.h"
+#include "ui_test_pack.h"
+
+enum { CELL_W = 4, CELL_H = 8, INSET_W = 67, INSET_H = 73 };
+
+static uint8_t g_one[4];
+
+/** The pictures every borrow here starts from: one texel skins and a small font. */
+typedef struct Fixture {
+    MoTechImage skins[MWUI_SKIN_COUNT];
+    MoTechImage atlas;
+    const MoTechImage *banks[UI_TEST_FONT_BANKS];
+    UI_FontMetrics metrics;
+} Fixture;
+
+/**
+ * Fills the fixture.
+ * @param fixture receives the pictures
+ */
+static void fixture_fill(Fixture *fixture)
+{
+    static uint8_t font_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
+    *fixture = (Fixture){.atlas = {UI_FONT_COLUMNS * CELL_W, UI_FONT_ROWS * CELL_H, font_px}};
+    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++)
+        fixture->skins[i] = (MoTechImage){1, 1, g_one};
+    for (int b = 0; b < UI_TEST_FONT_BANKS; b++)
+        fixture->banks[b] = &fixture->atlas;
+    ui_test_metrics_fill(&fixture->metrics, CELL_W, CELL_H);
+}
+
+/**
+ * Checks that a skin or a rock with no pixels, or too large to draw, is refused with nothing returned.
+ * @param fixture the pictures
+ */
+static void check_refused_sizes(Fixture *fixture)
+{
+    const struct {
+        uint32_t w, h;
+        int status;
+    } refused[] = {{0, 1, MOTECH_ERR_NOT_FOUND},
+                   {1, 0, MOTECH_ERR_NOT_FOUND},
+                   {MOTECH_RENDER_MAX_DIMENSION + 1u, 1, MOTECH_ERR_FORMAT},
+                   {1, MOTECH_RENDER_MAX_DIMENSION + 1u, MOTECH_ERR_FORMAT},
+                   {0x80000000u, 0x80000000u, MOTECH_ERR_FORMAT},
+                   {UINT32_MAX, UINT32_MAX, MOTECH_ERR_FORMAT}};
+    for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) {
+        const MoTechImage bad = {refused[i].w, refused[i].h, g_one};
+        const MoTechImage bad_rock[UI_ART_COUNT] = {bad, {1, 1, g_one}};
+        const MoTechImage good_art[UI_ART_COUNT] = {{1, 1, g_one}, {1, 1, g_one}};
+        UI_Assets *assets = nullptr;
+        Test_Check(UI_AssetsBorrow(fixture->skins, fixture->banks, &fixture->metrics, bad_rock, &assets) ==
+                           refused[i].status && !assets,
+                   "a rock of no usable size is refused");
+        fixture->skins[MWUI_SKIN_PANEL] = bad;
+        Test_Check(UI_AssetsBorrow(fixture->skins, fixture->banks, &fixture->metrics, good_art, &assets) ==
+                           refused[i].status && !assets,
+                   "a skin of no usable size is refused");
+        fixture->skins[MWUI_SKIN_PANEL] = (MoTechImage){1, 1, g_one};
+    }
+}
+
+/**
+ * Checks that an added image keeps a huge size, and that a second key, a size past the renderer and an empty key are
+ * refused.
+ * @param assets the assets
+ */
+static void check_added_sizes(UI_Assets *assets)
+{
+    const MoTechImage huge = {20000, 10984, g_one};
+    const MoTechImage past = {MOTECH_RENDER_MAX_DIMENSION + 1u, 1, g_one};
+    Test_Check(UI_AssetsAddImage(assets, "huge", &huge) == MOTECH_OK, "a huge image is added");
+    const MoTechImage *held = UI_AssetsImage(assets, "huge");
+    Test_Check(held && held->width == 20000 && held->height == 10984, "a huge image is held at its size");
+    Test_Check(UI_AssetsAddImage(assets, "huge", &huge) == MOTECH_ERR_EXISTS &&
+                   UI_AssetsAddImage(assets, "past", &past) == MOTECH_ERR_INVALID &&
+                   UI_AssetsAddImage(assets, "", &huge) == MOTECH_ERR_INVALID && !UI_AssetsImage(assets, "past"),
+               "a second key, a size past the renderer and an empty key are refused");
+}
+
+/**
+ * Checks the composite of a rock of an odd and of a tall size.
+ * @param fixture the pictures
+ * @param width the rock width
+ * @param height the rock height
+ */
+static void check_rock(const Fixture *fixture, uint32_t width, uint32_t height)
+{
+    const size_t bytes = (size_t)width * height * 4u;
+    uint8_t *rock_px = malloc(bytes);
+    static uint8_t inset_px[INSET_W * INSET_H * 4];
+    Test_Check(rock_px != nullptr, "rock pixels");
+    memset(rock_px, 90, bytes);
+    memset(inset_px, 200, sizeof inset_px);
+    const MoTechImage art[UI_ART_COUNT] = {{width, height, rock_px}, {INSET_W, INSET_H, inset_px}};
+    UI_Assets *assets = nullptr;
+    Test_Check(UI_AssetsBorrow(fixture->skins, fixture->banks, &fixture->metrics, art, &assets) == MOTECH_OK,
+               "an odd or tall rock composites");
+    const MoTechImage *rock = UI_AssetsRock(assets);
+    Test_Check(rock && rock->width == width && rock->height == height, "the rock keeps its size");
+    /* Clear of the inset and its seam the stone is one flat colour, graded the same in the first texel and the last. */
+    uint8_t flat[3] = {90, 90, 90};
+    menu_grade_rgb(flat);
+    Test_Check(memcmp(rock->rgba, flat, 3) == 0 && memcmp(rock->rgba + bytes - 4u, flat, 3) == 0,
+               "the composite grades the whole rock, to its last texel");
+    check_added_sizes(assets);
+    UI_AssetsFree(assets);
+    free(rock_px);
+}
+
+/**
+ * Runs the asset size checks.
+ * @return 0 when every check passes
+ */
+int main(void)
+{
+    static Fixture fixture;
+    fixture_fill(&fixture);
+    check_refused_sizes(&fixture);
+    check_rock(&fixture, 1337, 777);
+    check_rock(&fixture, 419, 1999);
+    return 0;
+}

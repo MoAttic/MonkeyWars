@@ -20,14 +20,34 @@
 #include "ui_text.h"
 
 static UI_Assets *g_assets;
-static SysBootFont g_overlay_font;
-static const UI_Assets *g_overlay_font_for;
 
 static struct {
     bool active;
     float fraction;
-    char stage[128];
+    /* At most what the boot bar lays out, so a caption never takes the bar down with it. */
+    char stage[SYS_BOOT_TEXT_MAX + 1];
 } g_overlay;
+
+/**
+ * Copies a caption into what the boot font sets: capitals, a character outside the atlas as a question mark, cut to the
+ * most the bar lays out. A caption with no ink is left empty.
+ * @param out receives the caption
+ * @param stage the caption asked for
+ */
+static void caption_copy(char out[SYS_BOOT_TEXT_MAX + 1], const char *stage)
+{
+    size_t length = 0;
+    bool inked = false;
+    for (; length < SYS_BOOT_TEXT_MAX && stage[length]; ++length) {
+        unsigned char c = (unsigned char)stage[length];
+        if (c >= 'a' && c <= 'z')
+            c = (unsigned char)(c - 'a' + 'A');
+        const bool held = c >= SYS_BOOT_FONT_FIRST && c < SYS_BOOT_FONT_FIRST + SYS_BOOT_FONT_COUNT;
+        out[length] = held ? (char)c : '?';
+        inked = inked || out[length] != ' ';
+    }
+    out[inked ? length : 0] = '\0';
+}
 
 int UI_Boot(MoTechVfs *vfs)
 {
@@ -59,21 +79,19 @@ int UI_Reload(MoTechVfs *vfs)
     }
     UI_Assets *old = g_assets;
     g_assets = fresh;
-    g_overlay_font_for = nullptr;
     status = UI_ScreenBind(g_assets, vfs);
     if (status != MOTECH_OK) {
         g_assets = old;
-        g_overlay_font_for = nullptr;
         UI_AssetsFree(fresh);
         return status;
     }
     UI_AssetsFree(old);
-    const int top_menu = UI_ScreenTop(UI_LAYER_MENU);
-    if (top_menu >= 0)
-        (void)UI_ScreenRefresh(top_menu);
-    const int top_notice = UI_ScreenTop(UI_LAYER_NOTICE);
-    if (top_notice >= 0)
-        (void)UI_ScreenRefresh(top_notice);
+    /* The fresh set holds no screen images: every layer's top screen loads its own again. */
+    for (int layer = 0; layer < UI_LAYER_COUNT; ++layer) {
+        const int top = UI_ScreenTop(layer);
+        if (top >= 0)
+            (void)UI_ScreenRefresh(top);
+    }
     return MOTECH_OK;
 }
 
@@ -82,7 +100,7 @@ void UI_ProgressOverlaySet(bool active, float fraction, const char *stage)
     g_overlay.active = active;
     g_overlay.fraction = sys_progress_clamp(fraction);
     if (stage && stage[0])
-        snprintf(g_overlay.stage, sizeof g_overlay.stage, "%s", stage);
+        caption_copy(g_overlay.stage, stage);
     else if (!active)
         g_overlay.stage[0] = '\0';
 }
@@ -99,43 +117,39 @@ void UI_Shutdown(void)
     UI_CursorUnload();
     UI_AssetsFree(g_assets);
     g_assets = nullptr;
-    g_overlay_font_for = nullptr;
 }
 
 /**
- * The prompt font of the loaded assets as the boot bar's font, made once for each set of assets.
- * @return The font, or nullptr when there are no assets or the atlas is not a 16 by 6 grid of cells
+ * Binds the prompt font of the assets as the boot bar's font. It is bound on every frame the bar shows and never kept, so
+ * it cannot outlive the atlas it borrows.
+ * @param assets the assets
+ * @param out receives the font
+ * @return false when the atlas is not a 16 by 6 grid of cells the boot bar takes
  */
-static const SysBootFont *overlay_font(void)
+static bool overlay_font(const UI_Assets *assets, SysBootFont *out)
 {
-    if (!g_assets)
-        return nullptr;
-    if (g_overlay_font_for != g_assets) {
-        const UI_Font *font = UI_AssetsPromptFont(g_assets);
-        const MoTechImage *bank = font ? font->banks[0] : nullptr;
-        uint8_t widths[SYS_BOOT_FONT_COUNT];
-        for (unsigned i = 0; font && i < SYS_BOOT_FONT_COUNT; i++)
-            widths[i] = font->metrics.widths[i] > 0 ? (uint8_t)font->metrics.widths[i] : 0;
-        if (!bank || !bank->rgba ||
-            !sys_boot_font_init(&g_overlay_font, bank->rgba, bank->width, bank->height, widths,
-                                font->metrics.letter_spacing))
-            return nullptr;
-        g_overlay_font_for = g_assets;
-    }
-    return &g_overlay_font;
+    const UI_Font *font = UI_AssetsPromptFont(assets);
+    const MoTechImage *bank = font ? font->banks[0] : nullptr;
+    if (!bank || !bank->rgba)
+        return false;
+    uint8_t widths[SYS_BOOT_FONT_COUNT];
+    for (unsigned i = 0; i < SYS_BOOT_FONT_COUNT; i++)
+        widths[i] = font->metrics.widths[i] > 0 ? (uint8_t)font->metrics.widths[i] : 0;
+    return sys_boot_font_init(out, bank->rgba, bank->width, bank->height, widths, font->metrics.letter_spacing);
 }
 
 /**
  * Draws a laid out line of the boot font through the renderer table: a dark shadow, then the glyphs in the given color.
  * @param renderer the renderer
+ * @param atlas the image of the font's atlas
  * @param font the font whose atlas the glyphs show
  * @param text the line
  * @param color the glyph color
+ * @return MOTECH_OK or the first status the renderer refused with
  */
-static void emit_boot_text(const MoTechRendererApi *renderer, const SysBootFont *font, const SysBootText *text,
-                           MoTechColor color)
+static int emit_boot_text(const MoTechRendererApi *renderer, const MoTechImage *atlas, const SysBootFont *font,
+                          const SysBootText *text, MoTechColor color)
 {
-    const MoTechImage *atlas = UI_AssetsPromptFont(g_assets)->banks[0];
     const float shadow = fmaxf(1.0f, roundf((text->bottom - text->top) / 8.0f));
     for (int pass = 0; pass < 2; pass++) {
         const float offset = pass == 0 ? shadow : 0.0f;
@@ -148,70 +162,91 @@ static void emit_boot_text(const MoTechRendererApi *renderer, const SysBootFont 
                 .image = atlas,
                 .color = pass == 0 ? (MoTechColor){0, 0, 0, 200} : color,
             };
-            (void)renderer->draw_quad(renderer->self, &quad);
+            const int status = renderer->draw_quad(renderer->self, &quad);
+            if (status != MOTECH_OK)
+                return status;
         }
     }
+    return MOTECH_OK;
+}
+
+/**
+ * Draws one rectangle of the boot bar, nothing for an empty one.
+ * @param renderer the renderer
+ * @param rect the rectangle
+ * @param color its color
+ * @return MOTECH_OK or the status the renderer refused with
+ */
+static int emit_bar_rect(const MoTechRendererApi *renderer, SysBarRect rect, MoTechColor color)
+{
+    if (rect.width == 0 || rect.height == 0)
+        return MOTECH_OK;
+    const MoTechQuad quad = {
+        .dst = {(float)rect.x, (float)rect.y, (float)rect.width, (float)rect.height},
+        .color = color,
+    };
+    return renderer->draw_quad(renderer->self, &quad);
 }
 
 /**
  * Draws the one boot bar over the menu: the same bar, percentage and stage text the start draws (sys_boot_bar.h).
+ * @param assets the assets whose prompt font the texts are set in
  * @param renderer the renderer
- * @param target_w the target width
- * @param target_h the target height
+ * @param target_w the target width, checked by the caller
+ * @param target_h the target height, checked by the caller
+ * @return MOTECH_OK or the status the renderer refused with
  */
-static void draw_progress_overlay(const MoTechRendererApi *renderer, float target_w, float target_h)
+static int draw_progress_overlay(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w,
+                                 float target_h)
 {
-    if (!g_overlay.active || !renderer || !renderer->draw_quad || target_w <= 0.0f || target_h <= 0.0f)
-        return;
     /* Subtle dark veil over the rock backdrop + gold-to-orange boot progress bar + status caption. */
     const MoTechQuad veil = {
         .dst = {0.0f, 0.0f, target_w, target_h},
         .color = {0, 0, 0, 153},
     };
-    (void)renderer->draw_quad(renderer->self, &veil);
+    int status = renderer->draw_quad(renderer->self, &veil);
+    if (status != MOTECH_OK)
+        return status;
 
-    const SysBootFont *font = overlay_font();
+    SysBootFont font;
     SysBootScene scene;
-    if (!font || !sys_boot_scene(font, (uint32_t)target_w, (uint32_t)target_h, g_overlay.fraction,
-                                 g_overlay.stage[0] ? g_overlay.stage : nullptr, &scene)) {
+    if (!overlay_font(assets, &font) || !sys_boot_scene(&font, (uint32_t)target_w, (uint32_t)target_h, g_overlay.fraction,
+                                                        g_overlay.stage[0] ? g_overlay.stage : nullptr, &scene)) {
         static bool reported;
         if (!reported)
-            fprintf(stderr, "ui: the boot bar overlay cannot lay out its text\n");
+            (void)fprintf(stderr, "ui: the boot bar overlay cannot lay out its text\n");
         reported = true;
-        return;
+        return MOTECH_OK;
     }
-    if (scene.bar.track.width > 0 && scene.bar.track.height > 0) {
-        const MoTechQuad tq = {
-            .dst = {(float)scene.bar.track.x, (float)scene.bar.track.y, (float)scene.bar.track.width,
-                    (float)scene.bar.track.height},
-            .color = {18, 24, 30, 255},
-        };
-        (void)renderer->draw_quad(renderer->self, &tq);
-    }
-    if (scene.bar.fill.width > 0 && scene.bar.fill.height > 0) {
-        const MoTechQuad fq = {
-            .dst = {(float)scene.bar.fill.x, (float)scene.bar.fill.y, (float)scene.bar.fill.width,
-                    (float)scene.bar.fill.height},
-            .color = {232, 166, 44, 255},
-        };
-        (void)renderer->draw_quad(renderer->self, &fq);
-    }
-    if (scene.has_percent)
-        emit_boot_text(renderer, font, &scene.percent_glyphs, (MoTechColor){255, 255, 255, 255});
-    if (scene.has_stage)
-        emit_boot_text(renderer, font, &scene.stage_glyphs, (MoTechColor){255, 208, 64, 255});
+    const MoTechImage *atlas = UI_AssetsPromptFont(assets)->banks[0];
+    status = emit_bar_rect(renderer, scene.bar.track, (MoTechColor){18, 24, 30, 255});
+    if (status == MOTECH_OK)
+        status = emit_bar_rect(renderer, scene.bar.fill, (MoTechColor){232, 166, 44, 255});
+    if (status == MOTECH_OK && scene.has_percent)
+        status = emit_boot_text(renderer, atlas, &font, &scene.percent_glyphs, (MoTechColor){255, 255, 255, 255});
+    if (status == MOTECH_OK && scene.has_stage)
+        status = emit_boot_text(renderer, atlas, &font, &scene.stage_glyphs, (MoTechColor){255, 208, 64, 255});
+    return status;
+}
+
+/** True for a target side a frame can be drawn at: above zero and no larger than the renderer takes. */
+static bool frame_side(float side)
+{
+    return side > 0.0f && side <= (float)MOTECH_RENDER_MAX_DIMENSION;
 }
 
 int UI_FrameEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, const MoTechConsole *console, float target_w,
                  float target_h, float design_h)
 {
+    if (!frame_side(target_w) || !frame_side(target_h))
+        return MOTECH_ERR_INVALID;
     int status = UI_SceneEmit(assets, renderer, target_w, target_h);
     /* The session veil covers the whole frame the scenes drew, the title and every menu screen, and lies under the
      * startup bar and the console, as the cartridge fades the whole frame it built. */
     if (status == MOTECH_OK)
         status = UI_FadeEmit(renderer, target_w, target_h);
     if (status == MOTECH_OK && g_overlay.active)
-        draw_progress_overlay(renderer, target_w, target_h);
+        status = draw_progress_overlay(assets, renderer, target_w, target_h);
     if (status == MOTECH_OK && console)
         status = UI_ConsoleEmit(assets, renderer, console, target_w, target_h, design_h);
     return status;

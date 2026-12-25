@@ -9,7 +9,8 @@
  * and 10984 lines (one grid row is lines over 222 pixels). The rate sweep of the shared test matrix is absent by design:
  * text has no clock, so no tick or retrace count enters a measure or a placement.
  */
-#define _POSIX_C_SOURCE 200809L
+#include <errno.h>
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -128,8 +129,10 @@ static void encode_metrics(const UI_FontMetrics *m, uint8_t bytes[UI_FONT_METRIC
     memcpy(bytes + UI_FONT_COUNT, m->baselines, UI_FONT_COUNT);
     const int16_t tail[4] = {m->letter_spacing, m->line_height, m->vertical_offset, m->bank_count};
     for (int i = 0; i < 4; i++) {
-        bytes[UI_FONT_COUNT * 2 + i * 2] = (uint8_t)((uint16_t)tail[i] & 0xff);
-        bytes[UI_FONT_COUNT * 2 + i * 2 + 1] = (uint8_t)((uint16_t)tail[i] >> 8);
+        const unsigned value = (uint16_t)tail[i];
+        const size_t at = (size_t)UI_FONT_COUNT * 2u + (size_t)i * 2u;
+        bytes[at] = (uint8_t)(value & 0xffu);
+        bytes[at + 1u] = (uint8_t)(value >> 8u);
     }
 }
 
@@ -144,7 +147,7 @@ static void write_file(const char *path, const uint8_t *bytes, size_t size)
     FILE *f = fopen(path, "wb");
     Test_Check(f != nullptr, "the scratch file opens");
     Test_Check(fwrite(bytes, 1, size, f) == size, "the scratch file writes");
-    fclose(f);
+    Test_Check(fclose(f) == 0, "the scratch file closes");
 }
 
 /**
@@ -297,7 +300,7 @@ static void check_emit(const MoTechImage *const banks[BANKS])
     rec.quads = 0;
     /* The archive inks only some lowercase slots, at widths of their own: both cases draw the capital's glyph. */
     UI_FontMetrics sparse = m;
-    for (char c = 'a'; c <= 'z'; c++)
+    for (int c = 'a'; c <= 'z'; c++)
         sparse.widths[c - UI_FONT_FIRST] = strchr("aortm", c) ? 9 : 0;
     UI_Font archive;
     Test_Check(UI_FontInit(&archive, banks, &sparse) == MOTECH_OK, "a font with empty lowercase slots binds");
@@ -388,11 +391,13 @@ static void check_metrics_decode(void)
  */
 static void check_metrics_file(void)
 {
-    char dir[] = "ui_test_metrics_XXXXXX";
-    Test_Check(mkdtemp(dir) != nullptr, "the scratch directory is made");
+    static const char dir[] = "ui_test_metrics_scratch";
+    Test_Check(mkdir(dir, 0700) == 0 || errno == EEXIST, "the scratch directory is made");
     char path[160];
-    snprintf(path, sizeof path, "%s/data", dir);
-    Test_Check(mkdir(path, 0700) == 0, "data dir");
+    (void)snprintf(path, sizeof path, "%s/data", dir);
+    Test_Check(mkdir(path, 0700) == 0 || errno == EEXIST, "data dir");
+    (void)snprintf(path, sizeof path, "%s/%s", dir, UI_FONT_METRICS_PATH);
+    Test_Check(remove(path) == 0 || errno == ENOENT, "no metrics file is left over");
 
     MoTechVfs *vfs = motech_vfs_create();
     motech_vfs_set_fs(vfs, motech_fs_posix());
@@ -407,7 +412,7 @@ static void check_metrics_file(void)
     fake_metrics(&m, BANKS);
     uint8_t bytes[UI_FONT_METRICS_BYTES + 1] = {0};
     encode_metrics(&m, bytes);
-    snprintf(path, sizeof path, "%s/%s", dir, UI_FONT_METRICS_PATH);
+    (void)snprintf(path, sizeof path, "%s/%s", dir, UI_FONT_METRICS_PATH);
     write_file(path, bytes, UI_FONT_METRICS_BYTES - 1);
     Test_Check(UI_AssetsFontMetrics(vfs, UI_FONT_METRICS_PATH, &out) == MOTECH_ERR_FORMAT, "a short metrics file is refused");
     write_file(path, bytes, UI_FONT_METRICS_BYTES + 1);
@@ -422,10 +427,60 @@ static void check_metrics_file(void)
     Test_Check(UI_AssetsLoad(vfs, mwui_theme_shared(), &assets) != MOTECH_OK && !assets,
                "a load over a pack with no skins fails and returns nothing");
     motech_vfs_destroy(vfs);
-    remove(path);
-    snprintf(path, sizeof path, "%s/data", dir);
-    rmdir(path);
-    rmdir(dir);
+    Test_Check(remove(path) == 0, "the metrics file is removed");
+    (void)snprintf(path, sizeof path, "%s/data", dir);
+    Test_Check(rmdir(path) == 0 && rmdir(dir) == 0, "the scratch directories are removed");
+}
+
+/**
+ * Checks that a box, a glyph height or an alignment that is no usable number is refused, and that a font bound again from
+ * itself keeps its record.
+ * @param banks the bank atlases
+ */
+static void check_bad_numbers(const MoTechImage *const banks[BANKS])
+{
+    UI_FontMetrics m;
+    fake_metrics(&m, BANKS);
+    UI_Font font;
+    Test_Check(UI_FontInit(&font, banks, &m) == MOTECH_OK, "font");
+    Test_Check(UI_FontInit(&font, font.banks, &font.metrics) == MOTECH_OK && font.metrics.line_height == LINE_HEIGHT &&
+                   font.metrics.bank_count == BANKS && font.banks[2] == banks[2] && font.cell_w == CELL_W,
+               "a font binds again from its own banks and record");
+    Test_Check(UI_TextMeasure(&font, "A", INFINITY) < 0.0f && UI_TextMeasure(&font, "A", NAN) < 0.0f,
+               "a glyph height that is no finite number measures nothing");
+
+    const UI_TextBox bad[] = {{NAN, 0, 100, 40},          {0, NAN, 100, 40},       {0, 0, NAN, 40},
+                              {0, 0, 100, NAN},           {0, 0, INFINITY, 40},    {-INFINITY, 0, 100, 40},
+                              {0, -INFINITY, 100, 40},    {0, 0, 100, INFINITY},   {-FLT_MAX, 0, FLT_MAX, 40}};
+    const MoTechColor white = {255, 255, 255, 255};
+    Recorder rec = {0};
+    const MoTechRendererApi api = api_of(&rec);
+    float left = -1.0f, scale = -1.0f, gh = -1.0f, top = -1.0f;
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        Test_Check(UI_TextLayout(&font, "AB", bad[i], UI_TEXT_LEFT, &left, &scale, &gh, &top) == MOTECH_ERR_INVALID,
+                   "a box that is no finite size is refused");
+        Test_Check(UI_TextEmit(&font, &api, "AB", bad[i], UI_TEXT_CENTRE, white) == MOTECH_ERR_INVALID &&
+                       UI_TextEmitClipped(&font, &api, "AB", bad[i], UI_TEXT_LEFT, white, true) == MOTECH_ERR_INVALID,
+                   "and nothing is drawn in it");
+    }
+    Test_Check(rec.quads == 0 && left == -1.0f && scale == -1.0f && gh == -1.0f && top == -1.0f,
+               "a refused layout writes nothing");
+    const UI_TextBox box = {0, 0, 300, 40};
+    Test_Check(UI_TextLayout(&font, "AB", box, (UI_TextAlign)3, &left, &scale, &gh, &top) == MOTECH_ERR_INVALID,
+               "an alignment that is none is refused");
+
+    /* A line far longer than the clip buffer is cut the same way every time. */
+    static char line[5000];
+    memset(line, 'A', sizeof line - 1);
+    const UI_TextBox wide = {0, 0, 100, 40};
+    for (int tail = 0; tail < 2; tail++) {
+        Recorder first = {0}, again = {0};
+        const MoTechRendererApi first_api = api_of(&first), again_api = api_of(&again);
+        Test_Check(UI_TextEmitClipped(&font, &first_api, line, wide, UI_TEXT_LEFT, white, tail != 0) == MOTECH_OK &&
+                       UI_TextEmitClipped(&font, &again_api, line, wide, UI_TEXT_LEFT, white, tail != 0) == MOTECH_OK &&
+                       first.quads == 3 && again.quads == 3 && first.dst[2].x == again.dst[2].x,
+                   "a very long line is cut to its box, the same way each time");
+    }
 }
 
 /**
@@ -536,5 +591,6 @@ int main(void)
     check_metrics_decode();
     check_metrics_file();
     check_art(banks);
+    check_bad_numbers(banks);
     return 0;
 }

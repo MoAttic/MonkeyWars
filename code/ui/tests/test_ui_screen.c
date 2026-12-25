@@ -13,7 +13,8 @@
 #include "../../game/include/PORT/MENU_SEAM.H"
 #include "../ui_screen.h"
 
-enum { OWNER_MAIN = 101, OWNER_SIDE = 102, OWNER_NOTICE = 103, OWNER_HUD = 104, OWNER_BROKEN = 105, OWNER_BAR = 106, OWNER_EVERY = 200 };
+enum { OWNER_MAIN = 101, OWNER_SIDE = 102, OWNER_NOTICE = 103, OWNER_HUD = 104, OWNER_BROKEN = 105, OWNER_BAR = 106,
+       OWNER_FLAKY = 107, OWNER_EVERY = 200 };
 
 static int g_actions, g_opened_count, g_closed_count;
 static int g_last_owner = -1;
@@ -458,6 +459,69 @@ static void check_every_backdrop(void)
     }
 }
 
+static bool g_flaky_fails;
+
+/**
+ * Builds the main screen until told to fail.
+ * @param state unused
+ * @param focus unused
+ * @return the tree, or nullptr while g_flaky_fails is set
+ */
+static const MwuiNode *build_flaky(void *state, int *focus)
+{
+    (void)state;
+    (void)focus;
+    return g_flaky_fails ? nullptr : &k_main;
+}
+
+/** Checks that a missing seam, a negative seat and a point that is no finite number are refused and route nothing. */
+static void check_refused_input(void)
+{
+    UI_ScreenReset();
+    Test_Check(UI_ScreenOpen(OWNER_MAIN) == MOTECH_OK && settle() == MOTECH_OK, "a screen stands open");
+    const int actions = g_actions;
+    static const float bad[] = {NAN, INFINITY, -INFINITY};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
+        Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, bad[i], 0.5f) == MOTECH_ERR_INVALID &&
+                       UI_ScreenInput(MWUI_IN_POINTER_PRESS, 0, 0.5f, bad[i]) == MOTECH_ERR_INVALID,
+                   "a point that is no finite number is refused");
+    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, -1, 0.0f, 0.0f) == MOTECH_ERR_INVALID && g_actions == actions,
+               "a negative seat is refused and nothing is routed");
+    Test_Check(UI_ScreenTick(nullptr) == MOTECH_ERR_INVALID, "a tick with no seam is refused");
+    char why[4] = "zzz";
+    Test_Check(UI_ScreenCheck(nullptr, why, sizeof why) == MOTECH_ERR_INVALID && strcmp(why, "scr") == 0,
+               "a reason is cut to its buffer");
+    Test_Check(UI_ScreenCheck(nullptr, why, 0) == MOTECH_ERR_INVALID && strcmp(why, "scr") == 0,
+               "a buffer of no room is left alone");
+    UI_ScreenReset();
+}
+
+/**
+ * Checks a close over a screen that refuses to rebuild: the close reports the refusal and the layer closes all the same, so
+ * the closed screen's tree takes no input for the screen beneath.
+ */
+static void check_close_over_broken(void)
+{
+    UI_ScreenReset();
+    g_flaky_fails = false;
+    const UI_ScreenDef flaky = {.owner = OWNER_FLAKY, .layer = UI_LAYER_MENU, .name = "flaky", .build = build_flaky,
+                                .text = echo};
+    Test_Check(UI_ScreenRegister(&flaky) == MOTECH_OK && UI_ScreenOpen(OWNER_FLAKY) == MOTECH_OK &&
+                   settle() == MOTECH_OK && UI_ScreenOpen(OWNER_SIDE) == MOTECH_OK && settle() == MOTECH_OK,
+               "a screen opens over one that will not rebuild");
+    g_flaky_fails = true;
+    forget_cues();
+    Test_Check(UI_ScreenClose(OWNER_SIDE) == MOTECH_ERR_CONTRACT && UI_ScreenTop(UI_LAYER_MENU) == OWNER_FLAKY,
+               "the close reports the refused build");
+    Test_Check(settle() == MOTECH_OK && !UI_SceneActive() && g_cue_close == 1 && g_cue_leave == 1,
+               "the closed screen's tree leaves the layer with its cues");
+    const int actions = g_actions;
+    Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_ERR_NOT_FOUND && g_actions == actions,
+               "no input reaches the screen beneath through a stale tree");
+    g_flaky_fails = false;
+    UI_ScreenReset();
+}
+
 /**
  * Runs the registry checks.
  * @return 0 when every check passes
@@ -637,6 +701,8 @@ int main(void)
     check_leave_cue();
     check_cut();
     check_every_backdrop();
+    check_refused_input();
+    check_close_over_broken();
     puts("ui_screen: ok");
     return 0;
 }

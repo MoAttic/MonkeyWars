@@ -6,6 +6,7 @@
 #include "ui_assets.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -87,7 +88,7 @@ static ImageSlot *slot_take(UI_Assets *assets, const char *key, int *status)
     }
     ImageSlot *slot = &assets->images[assets->image_count];
     memset(slot, 0, sizeof *slot);
-    snprintf(slot->key, sizeof slot->key, "%s", key);
+    memcpy(slot->key, key, strlen(key) + 1);
     *status = MOTECH_OK;
     return slot;
 }
@@ -107,17 +108,32 @@ static void sample_px(const uint8_t *src, int w, int h, int x, int y, float out[
 }
 
 /**
+ * Checks a borrowed image the loader is about to keep.
+ * @param image the image
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for no pixels, or MOTECH_ERR_FORMAT for a side above what the renderer takes or
+ *         a byte size a size_t cannot hold
+ */
+static int borrowed_check(const MoTechImage *image)
+{
+    if (!image->rgba || image->width == 0 || image->height == 0)
+        return MOTECH_ERR_NOT_FOUND;
+    if (image->width > MOTECH_RENDER_MAX_DIMENSION || image->height > MOTECH_RENDER_MAX_DIMENSION ||
+        image->width > SIZE_MAX / 4u / image->height)
+        return MOTECH_ERR_FORMAT;
+    return MOTECH_OK;
+}
+
+/**
  * Bridges every interior edge of the inset box by linear interpolation between the texels just outside the band,
  * eliminating the seam line when the rock wallpaper is filtered on the GPU (MenuInsetSeam port).
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM
  */
-static void bridge_inset_seam(uint8_t *rgba, uint32_t w, uint32_t h, int x0, int y0, int x1, int y1, int band)
+static int bridge_inset_seam(uint8_t *rgba, uint32_t w, uint32_t h, int x0, int y0, int x1, int y1, int band)
 {
-    if (!rgba || band <= 0 || w == 0 || h == 0)
-        return;
     const size_t bytes = (size_t)w * (size_t)h * 4u;
     uint8_t *src = malloc(bytes);
     if (!src)
-        return;
+        return MOTECH_ERR_NOMEM;
     memcpy(src, rgba, bytes);
     const int iw = (int)w, ih = (int)h;
     const bool bx0 = x0 > 0 && x0 < iw, bx1 = x1 > 0 && x1 < iw;
@@ -183,6 +199,7 @@ static void bridge_inset_seam(uint8_t *rgba, uint32_t w, uint32_t h, int x0, int
         }
     }
     free(src);
+    return MOTECH_OK;
 }
 
 /**
@@ -266,8 +283,14 @@ static int build_backdrops(UI_Assets *assets)
                 }
             }
         }
-        if (subpatch)
-            bridge_inset_seam(rgba, rock->width, rock->height, ox, oy, ox + (int)cw, oy + (int)ch, ROCK_SEAM_BAND);
+        if (subpatch) {
+            const int bridged = bridge_inset_seam(rgba, rock->width, rock->height, ox, oy, ox + (int)cw, oy + (int)ch,
+                                                  ROCK_SEAM_BAND);
+            if (bridged != MOTECH_OK) {
+                free(rgba);
+                return bridged;
+            }
+        }
     }
     /* The whole stone, inset included, takes the one grade, so the patch and the rock stay one colour. */
     menu_grade_image(rgba, (size_t)rock->width * (size_t)rock->height);
@@ -322,9 +345,9 @@ static int load_font(MoTechVfs *vfs, const char *path, const char *bank_format, 
     const MoTechImage *banks[UI_FONT_BANKS_MAX] = {nullptr};
     for (int16_t b = 0; status == MOTECH_OK && b < metrics.bank_count; b++) {
         char bank_path[96];
-        if (b == 0) {
-            snprintf(bank_path, sizeof bank_path, "%s", path);
-        } else if (snprintf(bank_path, sizeof bank_path, bank_format, (unsigned)b) >= (int)sizeof bank_path) {
+        const int length = b == 0 ? snprintf(bank_path, sizeof bank_path, "%s", path)
+                                  : snprintf(bank_path, sizeof bank_path, bank_format, (unsigned)b);
+        if (length < 0 || length >= (int)sizeof bank_path) {
             status = MOTECH_ERR_INVALID;
             break;
         }
@@ -430,21 +453,17 @@ int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage 
     UI_Assets *assets = calloc(1, sizeof *assets);
     if (!assets)
         return MOTECH_ERR_NOMEM;
-    for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++) {
-        if (!skins[i].rgba) {
-            free(assets);
-            return MOTECH_ERR_NOT_FOUND;
-        }
+    int status = MOTECH_OK;
+    for (int i = MWUI_SKIN_PANEL; status == MOTECH_OK && i < MWUI_SKIN_COUNT; i++) {
+        status = borrowed_check(&skins[i]);
         assets->skin[i] = skins[i];
     }
-    for (int i = 0; i < UI_ART_COUNT; i++) {
-        if (!art[i].rgba) {
-            free(assets);
-            return MOTECH_ERR_NOT_FOUND;
-        }
+    for (int i = 0; status == MOTECH_OK && i < UI_ART_COUNT; i++) {
+        status = borrowed_check(&art[i]);
         assets->art[i] = art[i];
     }
-    int status = UI_FontInit(&assets->font, font_banks, font_metrics);
+    if (status == MOTECH_OK)
+        status = UI_FontInit(&assets->font, font_banks, font_metrics);
     if (status == MOTECH_OK)
         status = build_backdrops(assets);
     if (status != MOTECH_OK) {
@@ -464,7 +483,7 @@ int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage 
  */
 int UI_AssetsAddImage(UI_Assets *assets, const char *key, const MoTechImage *image)
 {
-    if (!assets || !image || !image->rgba || image->width == 0 || image->height == 0)
+    if (!assets || !image || borrowed_check(image) != MOTECH_OK)
         return MOTECH_ERR_INVALID;
     int status;
     ImageSlot *slot = slot_take(assets, key, &status);
@@ -523,7 +542,8 @@ static int load_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
             slot->image = (MoTechImage){slot->pixels.width, slot->pixels.height, slot->pixels.rgba};
     }
     if (status != MOTECH_OK) {
-        fprintf(stderr, "ui assets: image key %s refused, status %d, vfs %s\n", key, status, vfs ? "mounted" : "missing");
+        (void)fprintf(stderr, "ui assets: image key %s refused, status %d, vfs %s\n", key, status,
+                      vfs ? "mounted" : "missing");
         Pack_ImageFree(&slot->pixels);
         free(slot->composed);
         return status;

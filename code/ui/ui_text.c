@@ -38,7 +38,7 @@ static unsigned glyph_of(unsigned char c)
  */
 static float archive_width(const UI_Font *font, const char *line)
 {
-    long total = 0;
+    int64_t total = 0;
     size_t count = 0;
     for (; line[count]; count++) {
         if (!in_atlas((unsigned char)line[count]))
@@ -46,7 +46,7 @@ static float archive_width(const UI_Font *font, const char *line)
         total += font->metrics.widths[glyph_of((unsigned char)line[count])];
     }
     if (count > 1)
-        total += (long)font->metrics.letter_spacing * (long)(count - 1);
+        total += (int64_t)font->metrics.letter_spacing * (int64_t)(count - 1);
     return (float)total;
 }
 
@@ -57,7 +57,7 @@ static float archive_width(const UI_Font *font, const char *line)
  */
 static int16_t get_i16(const uint8_t *p)
 {
-    return (int16_t)(uint16_t)((unsigned)p[0] | (unsigned)p[1] << 8);
+    return (int16_t)(uint16_t)((unsigned)p[0] | (unsigned)p[1] << 8u);
 }
 
 /**
@@ -86,7 +86,7 @@ int UI_FontMetricsDecode(const uint8_t *bytes, size_t size, UI_FontMetrics *out)
     UI_FontMetrics m;
     memcpy(m.widths, bytes, UI_FONT_COUNT);
     memcpy(m.baselines, bytes + UI_FONT_COUNT, UI_FONT_COUNT);
-    const uint8_t *tail = bytes + UI_FONT_COUNT * 2;
+    const uint8_t *tail = bytes + (size_t)UI_FONT_COUNT * 2u;
     m.letter_spacing = get_i16(tail);
     m.line_height = get_i16(tail + 2);
     m.vertical_offset = get_i16(tail + 4);
@@ -124,12 +124,11 @@ int UI_FontInit(UI_Font *font, const MoTechImage *const banks[], const UI_FontMe
     for (unsigned i = 0; i < UI_FONT_COUNT; i++)
         if (metrics->widths[i] > (int)cell_w)
             return MOTECH_ERR_FORMAT;
-    memset(font, 0, sizeof *font);
+    /* Built aside: the banks and the metrics may be the font's own, bound again. */
+    UI_Font bound = {.metrics = *metrics, .cell_w = cell_w, .cell_h = first->height / UI_FONT_ROWS};
     for (int16_t b = 0; b < metrics->bank_count; b++)
-        font->banks[b] = banks[b];
-    font->metrics = *metrics;
-    font->cell_w = cell_w;
-    font->cell_h = first->height / UI_FONT_ROWS;
+        bound.banks[b] = banks[b];
+    *font = bound;
     return MOTECH_OK;
 }
 
@@ -142,7 +141,7 @@ int UI_FontInit(UI_Font *font, const MoTechImage *const banks[], const UI_FontMe
  */
 float UI_TextMeasure(const UI_Font *font, const char *line, float glyph_h)
 {
-    if (!font || !font->metrics.line_height || !line || !(glyph_h > 0.0f))
+    if (!font || font->metrics.line_height <= 0 || !line || !(glyph_h > 0.0f) || !isfinite(glyph_h))
         return -1.0f;
     const float width = archive_width(font, line);
     return width < 0.0f ? -1.0f : width * glyph_h / (float)font->metrics.line_height;
@@ -163,11 +162,12 @@ float UI_TextMeasure(const UI_Font *font, const char *line, float glyph_h)
 int UI_TextLayout(const UI_Font *font, const char *line, UI_TextBox box, UI_TextAlign align, float *left, float *scale,
                   float *glyph_h, float *top)
 {
-    if (!font || !font->cell_w || !font->cell_h || !font->metrics.line_height || !line || line[0] == '\0' || !left ||
-        !scale || !glyph_h || !top)
+    if (!font || !font->cell_w || !font->cell_h || font->metrics.line_height <= 0 || !line || line[0] == '\0' || !left ||
+        !scale || !glyph_h || !top || (unsigned)align > (unsigned)UI_TEXT_RIGHT)
         return MOTECH_ERR_INVALID;
     const float box_w = box.x1 - box.x0, box_h = box.y1 - box.y0;
-    if (!(box_w > 0.0f) || !(box_h > 0.0f))
+    if (!(box_w > 0.0f) || !(box_h > 0.0f) || !isfinite(box_w) || !isfinite(box_h) || !isfinite(box.x0) ||
+        !isfinite(box.y0))
         return MOTECH_ERR_INVALID;
     const float archive = archive_width(font, line);
     if (archive < 0.0f)
@@ -230,7 +230,8 @@ int UI_TextEmitStyle(const UI_Font *font, const MoTechRendererApi *renderer, con
         const float ink = (float)font->metrics.widths[index];
         if (line[i] != ' ' && ink > 0.0f) {
             const float src_x = (float)((index % UI_FONT_COLUMNS) * font->cell_w);
-            const float src_y = (float)((index / UI_FONT_COLUMNS) * font->cell_h);
+            const unsigned row = index / UI_FONT_COLUMNS;
+            const float src_y = (float)(row * font->cell_h);
             const float base = (float)font->metrics.baselines[index];
             const float x0 = roundf(left + pen * scale);
             const float x1 = roundf(left + (pen + ink) * scale);

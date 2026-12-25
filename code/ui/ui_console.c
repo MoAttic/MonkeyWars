@@ -5,6 +5,7 @@
  */
 #include "ui_console.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -22,7 +23,7 @@ constexpr float CONSOLE_ROW_SHARE = 0.035f;
  */
 static MoTechColor color_of(uint32_t argb)
 {
-    return (MoTechColor){(uint8_t)(argb >> 16), (uint8_t)(argb >> 8), (uint8_t)argb, (uint8_t)(argb >> 24)};
+    return (MoTechColor){(uint8_t)(argb >> 16u), (uint8_t)(argb >> 8u), (uint8_t)argb, (uint8_t)(argb >> 24u)};
 }
 
 /**
@@ -40,7 +41,7 @@ int UI_ConsoleEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, c
                    float target_w, float target_h, float design_h)
 {
     if (!assets || !renderer || !console || !motech_renderer_api_complete(renderer) || !(target_w > 0.0f) ||
-        !(target_h > 0.0f) || !(design_h > 0.0f))
+        !(target_h > 0.0f) || !(design_h > 0.0f) || !isfinite(target_w) || !isfinite(target_h) || !isfinite(design_h))
         return MOTECH_ERR_INVALID;
     if (!motech_console_is_open(console))
         return MOTECH_OK;
@@ -69,10 +70,13 @@ int UI_ConsoleEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, c
     const MoTechColor text = color_of(theme->color[MWUI_COLOR_TEXT]);
     const MoTechColor focus = color_of(theme->color[MWUI_COLOR_TEXT_FOCUS]);
     const UI_Font *font = UI_AssetsFont(assets);
+    /* A window too narrow to leave any room between the drawer's sides shows the drawer alone. */
+    if (!(target_w - side > side))
+        return MOTECH_OK;
 
     /* The prompt line: "> " then what is typed, then a caret. */
     char prompt[MOTECH_CONSOLE_LINE_MAX + 4];
-    snprintf(prompt, sizeof prompt, "> %s_", motech_console_input_line(console));
+    (void)snprintf(prompt, sizeof prompt, "> %s_", motech_console_input_line(console));
     const UI_TextBox prompt_box = {side, bottom - row_h, target_w - side, bottom};
     /* A typed line wider than the drawer keeps its end, where the caret is. */
     status = UI_TextEmitClipped(font, renderer, prompt, prompt_box, UI_TEXT_LEFT, focus, true);

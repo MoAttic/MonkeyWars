@@ -4,7 +4,7 @@
  * @brief The menu cursor: both pack images draw at an exact integer scale on every matrix size, a mod layer overrides them,
  *        a pack generation change swaps the image and ui_menuCursor off leaves the system cursor.
  */
-#define _DEFAULT_SOURCE 1
+#include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,7 +16,7 @@
 #include "../../../tests/test_matrix.h"
 #include "../ui_cursor.h"
 
-enum { IMAGE_SIDE = 16, DESIGN_H = 240 };
+enum { IMAGE_SIDE = 16, DESIGN_H = 240, SLURP_MAX = 65536 };
 
 static struct {
     int draws;
@@ -76,8 +76,9 @@ static void draw(unsigned w, unsigned h, float x, float y, bool hovering)
 static void check_state(const TestMatrixSize *size, bool hovering)
 {
     const MoTechCursorSet *set = UI_CursorImages();
-    const float x = (float)(size->width / 3u) + 0.4f;
-    const float y = (float)(size->height / 2u) + 0.6f;
+    const unsigned third = size->width / 3u, half = size->height / 2u;
+    const float x = (float)third + 0.4f;
+    const float y = (float)half + 0.6f;
     draw(size->width, size->height, x, y, hovering);
     Test_Check(rec.draws == 1, size->label);
     double want = floor((double)size->height / DESIGN_H + 0.5);
@@ -101,11 +102,32 @@ static unsigned char *slurp(const char *path, size_t *size)
 {
     FILE *file = fopen(path, "rb");
     Test_Check(file != nullptr, "the file opens");
-    unsigned char *bytes = malloc(1 << 16);
+    unsigned char *bytes = malloc(SLURP_MAX);
     Test_Check(bytes != nullptr, "memory");
-    *size = fread(bytes, 1, 1 << 16, file);
-    fclose(file);
+    *size = fread(bytes, 1, SLURP_MAX, file);
+    Test_Check(fclose(file) == 0, "the file closes");
     return bytes;
+}
+
+/** A pointer that is no finite number is no pointer, and a bad height or missing output is refused. */
+static void check_invalid_pointer(void)
+{
+    static const float bad[] = {NAN, INFINITY, -INFINITY};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        float x = -1.0f, y = -1.0f;
+        rec.draws = 0;
+        UI_CursorPointerSet(bad[i], 10.0f, true, false);
+        Test_Check(!UI_CursorPointerGet(&x, &y) && !UI_CursorCustomActive(), "a bad column is no pointer");
+        Test_Check(UI_CursorEmit(&renderer, 1080.0f, DESIGN_H, false) == MOTECH_OK && rec.draws == 0, "and draws nothing");
+        UI_CursorPointerSet(10.0f, bad[i], true, false);
+        Test_Check(!UI_CursorPointerGet(&x, &y) && x == -1.0f && y == -1.0f, "a bad row is no pointer and writes nothing");
+        UI_CursorPointerSet(10.0f, 10.0f, true, false);
+        Test_Check(UI_CursorEmit(&renderer, bad[i], DESIGN_H, false) == MOTECH_ERR_INVALID &&
+                       UI_CursorEmit(&renderer, 1080.0f, bad[i], false) == MOTECH_ERR_INVALID && rec.draws == 0,
+                   "a height that is no finite number has no scale");
+    }
+    float y = 0.0f;
+    Test_Check(!UI_CursorPointerGet(nullptr, &y) && !UI_CursorPointerGet(&y, nullptr), "a missing output is refused");
 }
 
 int main(void)
@@ -131,7 +153,8 @@ int main(void)
     const MoTechCursorSet *set = UI_CursorImages();
     Test_Check(set->normal.width == IMAGE_SIDE && set->normal.height == IMAGE_SIDE, "the normal image is 16x16");
     Test_Check(set->hover.width == IMAGE_SIDE && set->hover.height == IMAGE_SIDE, "the hover image is 16x16");
-    Test_Check(memcmp(set->normal.rgba, set->hover.rgba, IMAGE_SIDE * IMAGE_SIDE * 4) != 0, "the two states differ");
+    Test_Check(memcmp(set->normal.rgba, set->hover.rgba, (size_t)IMAGE_SIDE * IMAGE_SIDE * 4u) != 0,
+               "the two states differ");
     Test_Check(set->normal.rgba[3] == 255 && set->hover.rgba[3] == 255, "both tips are opaque in the corner");
 
     /* Both states draw at an exact integer scale on every matrix size. */
@@ -154,21 +177,22 @@ int main(void)
     Test_Check(!UI_CursorCustomActive(), "captured leaves the system cursor");
     UI_CursorPointerSet(10.0f, 10.0f, true, false);
     Test_Check(UI_CursorEmit(&renderer, 0.0f, DESIGN_H, false) == MOTECH_ERR_INVALID, "a zero height has no scale");
+    check_invalid_pointer();
 
     /* A mod layer overrides the cursor image, and a pack generation change swaps it. */
     bool reloaded = true;
     Test_Check(UI_CursorSync(&reloaded) == MOTECH_OK && !reloaded, "the same generation keeps the images");
-    char mod[] = "ui_cursor_mod_XXXXXX";
-    Test_Check(mkdtemp(mod) != nullptr, "the mod directory is made");
-    char dir[128], file[160], source[160];
-    snprintf(dir, sizeof dir, "%s/textures", mod);
-    Test_Check(mkdir(dir, 0755) == 0, "textures folder");
-    snprintf(dir, sizeof dir, "%s/textures/ui", mod);
-    Test_Check(mkdir(dir, 0755) == 0, "ui folder");
-    snprintf(source, sizeof source, "%s/textures/ui/cursor_hover.png", UI_ASSET_DIR);
+    static const char mod[] = "ui_cursor_mod_scratch";
+    Test_Check(mkdir(mod, 0755) == 0 || errno == EEXIST, "the mod directory is made");
+    char dir[128], file[160], source[512];
+    (void)snprintf(dir, sizeof dir, "%s/textures", mod);
+    Test_Check(mkdir(dir, 0755) == 0 || errno == EEXIST, "textures folder");
+    (void)snprintf(dir, sizeof dir, "%s/textures/ui", mod);
+    Test_Check(mkdir(dir, 0755) == 0 || errno == EEXIST, "ui folder");
+    (void)snprintf(source, sizeof source, "%s/textures/ui/cursor_hover.png", UI_ASSET_DIR);
     size_t size = 0;
     unsigned char *bytes = slurp(source, &size);
-    snprintf(file, sizeof file, "%s/cursor.png", dir);
+    (void)snprintf(file, sizeof file, "%s/cursor.png", dir);
     FILE *out = fopen(file, "wb");
     Test_Check(out && fwrite(bytes, 1, size, out) == size && fclose(out) == 0, "the mod cursor is written");
     free(bytes);
@@ -195,7 +219,7 @@ int main(void)
     Test_Check(memcmp(UI_CursorImages()->normal.rgba, before, sizeof before) == 0, "the old image stays");
 
     Test_Check(remove(file) == 0 && rmdir(dir) == 0, "the mod files are removed");
-    snprintf(dir, sizeof dir, "%s/textures", mod);
+    (void)snprintf(dir, sizeof dir, "%s/textures", mod);
     Test_Check(rmdir(dir) == 0 && rmdir(mod) == 0, "the mod folders are removed");
 
     UI_CursorUnload();

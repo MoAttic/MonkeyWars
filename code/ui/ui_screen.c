@@ -5,6 +5,7 @@
  */
 #include "ui/ui_screen.h"
 
+#include <math.h>
 #include <pthread.h>
 #include <string.h>
 
@@ -190,13 +191,13 @@ int UI_ScreenCut(int owner, UI_CutHow how)
         return status;
     }
     const int count = g_depth[layer];
-    for (int i = 0; i < count; ++i)
-        closed[i] = g_stack[layer][i];
+    memcpy(closed, g_stack[layer], sizeof closed);
     g_stack[layer][0] = owner;
     g_depth[layer] = 1;
     pthread_mutex_unlock(&g_lock);
-    for (int i = count - 1; i >= 0; --i)
-        G_MenuClosed(closed[i]);
+    for (int i = UI_SCREEN_MAX_DEPTH - 1; i >= 0; --i)
+        if (i < count)
+            G_MenuClosed(closed[i]);
     G_MenuOpened(owner);
     return MOTECH_OK;
 }
@@ -204,7 +205,8 @@ int UI_ScreenCut(int owner, UI_CutHow how)
 /**
  * Closes an open screen. The screen leaves the stack at once. When it was the top, the next tick sounds cue 3700, its scene
  * plays the closing, and the screen beneath, if any, opens after the hold as a screen change. A layer with nothing beneath
- * is cleared when the closing ends.
+ * is cleared when the closing ends. When the screen beneath refuses to build, the layer closes all the same, so the closed
+ * screen's tree never takes input on behalf of the screen beneath.
  * @param owner the owner
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND when the owner is not open, or the refusal of the build of the screen beneath
  */
@@ -230,7 +232,9 @@ int UI_ScreenClose(int owner)
             status = install_locked(beneath, 0, shown ? INSTALL_QUEUE : INSTALL_SET);
         else
             leaving = UI_SceneDismiss(layer);
-        if (status == MOTECH_OK && leaving)
+        if (status != MOTECH_OK)
+            leaving = UI_SceneDismiss(layer);
+        if (leaving)
             ++g_left;
     }
     pthread_mutex_unlock(&g_lock);
@@ -262,12 +266,15 @@ int UI_ScreenRefresh(int owner)
  * Steps every layer one menu tick and plays the cues of the tick: the focus tick of a screen that left (3700), the close
  * (3702), the open (3703) and the list cursor move (3713), once each however many raised them.
  * @param play the seam that plays one cue by id
- * @return MOTECH_OK, or the first refusal of the seam
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for no seam, in which case nothing steps, or the first refusal of the seam
  */
 int UI_ScreenTick(int (*play)(uint32_t cue))
 {
+    if (!play)
+        return MOTECH_ERR_INVALID;
     int events = 0;
     UI_SceneTick(&events);
+    const unsigned raised = (unsigned)events;
     pthread_mutex_lock(&g_lock);
     const bool left = g_left > 0;
     g_left = 0;
@@ -277,9 +284,9 @@ int UI_ScreenTick(int (*play)(uint32_t cue))
         bool raised;
         uint32_t cue;
     } cues[] = {{left, MWUI_SOUND_LEAVE},
-                {(events & MWUI_EVENT_CLOSE_SOUND) != 0, MWUI_SOUND_CLOSE},
-                {(events & MWUI_EVENT_OPEN_SOUND) != 0, MWUI_SOUND_OPEN},
-                {(events & MWUI_EVENT_MOVE_SOUND) != 0, MWUI_SOUND_MOVE}};
+                {(raised & (unsigned)MWUI_EVENT_CLOSE_SOUND) != 0, MWUI_SOUND_CLOSE},
+                {(raised & (unsigned)MWUI_EVENT_OPEN_SOUND) != 0, MWUI_SOUND_OPEN},
+                {(raised & (unsigned)MWUI_EVENT_MOVE_SOUND) != 0, MWUI_SOUND_MOVE}};
     for (size_t i = 0; i < sizeof cues / sizeof cues[0]; ++i) {
         if (!cues[i].raised)
             continue;
@@ -312,10 +319,13 @@ int UI_ScreenTop(int layer)
  * @param window_x the pointer x as a fraction of the window
  * @param window_y the pointer y as a fraction of the window
  * @return MOTECH_OK when the input was read, MOTECH_ERR_NOT_FOUND when no screen is open or the scene is not one a screen
- *         opened, MOTECH_ERR_CONTRACT for a tree that does not solve, or the status of G_MenuAction
+ *         opened, MOTECH_ERR_CONTRACT for a tree that does not solve, MOTECH_ERR_INVALID for a negative seat or a point
+ *         that is no finite number, or the status of G_MenuAction
  */
 int UI_ScreenInput(MwuiInput input, int seat, float window_x, float window_y)
 {
+    if (seat < 0 || !isfinite(window_x) || !isfinite(window_y))
+        return MOTECH_ERR_INVALID;
     pthread_mutex_lock(&g_lock);
     const int layer = UI_SceneTopLayer();
     const int owner = layer >= 0 && g_depth[layer] > 0 ? g_stack[layer][g_depth[layer] - 1] : -1;
@@ -427,12 +437,12 @@ void UI_ScreenReset(void)
 {
     for (int l = UI_LAYER_COUNT - 1; l >= 0; --l) {
         for (;;) {
-            const int owner = UI_ScreenTop(l);
+            /* Read and pop under one lock, so a screen opened meanwhile is never dropped unheard. */
+            pthread_mutex_lock(&g_lock);
+            const int owner = g_depth[l] > 0 ? g_stack[l][--g_depth[l]] : -1;
+            pthread_mutex_unlock(&g_lock);
             if (owner < 0)
                 break;
-            pthread_mutex_lock(&g_lock);
-            g_depth[l]--;
-            pthread_mutex_unlock(&g_lock);
             G_MenuClosed(owner);
         }
         UI_SceneClear(l);

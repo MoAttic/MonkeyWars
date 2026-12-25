@@ -15,6 +15,7 @@
 #include "motech/status.h"
 #include "ONSCRN/HUD_DRAW.H"
 #include "renderer/r_font.h"
+#include "renderer/r_text_shadow.h"
 
 /* 802A8A94_2.CPP */
 extern void *Scene_StartWorldEffect(Shared_World *, s32, s32, s32);
@@ -86,7 +87,7 @@ f32 OnScreen_FitLine(const u8 *text, s32 language, f32 limit, f32 *scale)
  * @param y Top edge of the line.
  * @param width Horizontal glyph scale.
  * @param height Vertical glyph scale.
- * @param shadow Non zero to draw the black drop shadow pass.
+ * @param shadow Non zero to draw the black drop shadow pass, offset by R_TextShadowOffset of the frame.
  * @param alpha Opacity of the pass.
  * @param language The game's text language, which picks its font.
  */
@@ -101,8 +102,12 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
         return;
     const int cell = (int)fonts[language].cell;
     if (shadow) {
-        x += style->shadowX * (g_hudReferenceViewportWidth * HUD_PER_REF_W) * Hud_TextAspectScale();
-        y += style->shadowY * (g_hudReferenceViewportHeight * HUD_PER_REF_H);
+        /* The offset is target pixels, taken back to reference units through the scale of the open frame. */
+        const float unitX = Hud_TargetX(1.0f) - Hud_TargetX(0.0f);
+        const float unitY = Hud_TargetY(1.0f) - Hud_TargetY(0.0f);
+        const float offset = R_TextShadowOffset(unitY * (float)g_hudReferenceViewportHeight);
+        x += offset / unitX;
+        y += offset / unitY;
     } else {
         rgba[0] = (uint8_t)style->envR;
         rgba[1] = (uint8_t)style->envG;

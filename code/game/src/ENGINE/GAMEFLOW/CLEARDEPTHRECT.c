@@ -39,8 +39,6 @@ void DrawTextLines(void *state, s32 drawBackdrop, char **lines, s32 x, s32 y, s3
     scaleX *= (g_hudReferenceViewportHeight >= 223) ? 0.8f : 0.85f;
     scaleY *= 0.5f;
     OnScreen_SetTextScale(scaleX, scaleY);
-    g_tutorialStatusBars.shadowX = 1;
-    g_tutorialStatusBars.shadowY = 1;
     for (i = 0; ((uintptr_t)(((void **)lines)[i])) != 0; i++) {
         text = ((char *)(((void **)lines)[i]));
         Onscrn_DrawText(text, x, y, 0xFF, 1, 1, 1.0f, 1.0f);

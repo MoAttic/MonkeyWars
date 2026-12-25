@@ -150,12 +150,10 @@ void Player_DrawPulsingMenuSprite(MenuBuildEntry *spriteState, CItemInfo *captio
         OnScreen_SetTextColors(red > 255 ? 255 : red, green > 255 ? 255 : green, blue > 255 ? 255 : blue,
                                shadowRed > 255 ? 255 : shadowRed, shadowGreen > 255 ? 255 : shadowGreen,
                                shadowBlue > 255 ? 255 : shadowBlue);
-        g_tutorialStatusBars.shadowX = (s32)fontInfo->shadowOffset;
-        g_tutorialStatusBars.shadowY = (s32)fontInfo->shadowOffset;
         OnScreen_SetTextScale(fontInfo->scaleX * (f32)g_hudReferenceViewportWidth * HUD_PER_REF_W,
                               fontInfo->scaleY * (f32)g_hudReferenceViewportHeight * HUD_PER_REF_H);
         Onscrn_DrawText(prompt, centerX, textTop, Player_RespawnPromptAlpha(amount), 1,
-                        (s32)fontInfo->shadowOffset, 1.0f, 1.0f);
+                        (s32)fontInfo->shadow, 1.0f, 1.0f);
     }
 }
 

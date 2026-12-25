@@ -106,8 +106,6 @@ void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha
     OnScreen_SetupTextRendering();
     OnScreen_LoadTextTileModeOne();
     OnScreen_SetTextColors(255, 255, 200, 86, 71, 47);
-    g_tutorialStatusBars.shadowX = 1;
-    g_tutorialStatusBars.shadowY = 1;
     OnScreen_SetTextScale(drawScaleX, drawScaleY);
     Onscrn_DrawTextF(label, box[0], box[1], alpha, 0, 1, 1.0f, 1.0f);
     g_tutorialStatusBars = savedStyle;

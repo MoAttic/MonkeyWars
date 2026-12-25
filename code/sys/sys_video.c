@@ -9,6 +9,7 @@
  */
 #include "renderer/r_present.h"
 #include "renderer/r_public.h"
+#include "renderer/r_text_shadow.h"
 #include "sys_gpu.h"
 #include "sys_local.h"
 #include "sys_pipeline_states.h"
@@ -861,7 +862,7 @@ static void boot_glyph_quad(R_Vertex out[4], const SysBootGlyph *glyph, float dx
 }
 
 /**
- * Draws a line of the boot font: a dark shadow a pixel or so down and right, then the glyphs in white. `slot` names the
+ * Draws a line of the boot font: the dark drop shadow of the frame, then the glyphs in white. `slot` names the
  * buffers the frame keeps until it is drawn, one for each line of a frame.
  */
 static bool boot_submit_text(R_CommandList *commands, const SysBootText *text, unsigned slot, uint32_t w, uint32_t h) {
@@ -874,7 +875,7 @@ static bool boot_submit_text(R_CommandList *commands, const SysBootText *text, u
     if (!boot_font || text->count == 0)
         return true;
     static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f}, shade[4] = {0.0f, 0.0f, 0.0f, 0.8f};
-    const float offset = fmaxf(1.0f, roundf((text->bottom - text->top) / 8.0f));
+    const float offset = R_TextShadowOffset((float)h);
     const uint32_t n = text->count;
     for (uint32_t i = 0; i < n; ++i) {
         boot_glyph_quad(&vertices[slot][4 * i], &text->glyphs[i], offset, offset, w, h, shade);

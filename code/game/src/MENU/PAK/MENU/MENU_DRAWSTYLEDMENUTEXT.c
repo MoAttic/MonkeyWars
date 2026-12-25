@@ -60,11 +60,11 @@ void Menu_DrawStyledMenuText(MenuBuildEntry *option, CItemInfo *entry, CItemInfo
     s32 shadowRed;
     s32 renderMode;
     u32 styleFlags;
-    u8 shadowOffset;
+    u8 drawShadow;
     TextBoundsFont *fontInfo;
 
     (void)unusedBounds;
-    shadowOffset = 1;
+    drawShadow = 1;
     if ((IsModeThirteen() == 0) || !(option->flags & 0x40000000)) {
         if (g_gameSettings.local != 0) {
             if ((s32)option->flags < 0) {
@@ -83,10 +83,10 @@ block_5:
         }
         Menu_DrawMenuPanel(menu, option, 1);
         Menu_DrawMenuPanel(menu, option, 0);
-        shadowOffset = 0;
+        drawShadow = 0;
     }
     if (menu->shadowEnabled == 0) {
-        shadowOffset = 0;
+        drawShadow = 0;
     }
     styleFlags = option->flags & 0x3FE0;
     styleIndex = 0;
@@ -158,13 +158,11 @@ block_5:
     OnScreen_SetTextColors(red, green, blue, shadowRed,
         (s32)((f32)fontInfo->color4 * colorScale) > 0xFF ? 0xFF : (s32)((f32)fontInfo->color4 * colorScale),
         (s32)((f32)fontInfo->color5 * colorScale) > 0xFF ? 0xFF : (s32)((f32)fontInfo->color5 * colorScale));
-    g_tutorialStatusBars.shadowX = (s32) fontInfo->shadowOffset;
-    g_tutorialStatusBars.shadowY = (s32) fontInfo->shadowOffset;
     OnScreen_SetTextScale(fontInfo->scaleX * (f32) (g_hudReferenceViewportWidth) * HUD_PER_REF_W, fontInfo->scaleY * (f32) (g_hudReferenceViewportHeight) * HUD_PER_REF_H);
-    if (shadowOffset != 0) {
-        shadowOffset = fontInfo->shadowOffset;
+    if (drawShadow != 0) {
+        drawShadow = fontInfo->shadow;
     }
-    Onscrn_DrawText(text, entry->left, entry->m_Top,(s32) (menu->openA * (menu->openB * 255.0f)), 0, (s32) shadowOffset, 1.0f, 1.0f);
+    Onscrn_DrawText(text, entry->left, entry->m_Top,(s32) (menu->openA * (menu->openB * 255.0f)), 0, (s32) drawShadow, 1.0f, 1.0f);
 }
 
 void Menu_DrawMenuOptionSprite(MenuBuildEntry *option, CItemInfo *box, CItemInfo *unusedBounds, MenuBuildState *fadeState) {

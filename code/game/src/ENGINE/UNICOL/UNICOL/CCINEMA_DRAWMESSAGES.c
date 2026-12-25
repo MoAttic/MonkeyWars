@@ -46,8 +46,6 @@ void CCinema_DrawMessages(void)
     firstMessageIndex = 0;
     OnScreen_SetTextScale(messageScaleX, messageScaleY);
     sequenceContext = ((Shared_MenuContext *)(g_cinemaSequenceState));
-    g_tutorialStatusBars.shadowX = 1;
-    g_tutorialStatusBars.shadowY = 1;
     messageIndex = firstMessageIndex;
     if ((((Shared_MenuContext *)(sequenceContext))->messageCount) > firstMessageIndex)
     {

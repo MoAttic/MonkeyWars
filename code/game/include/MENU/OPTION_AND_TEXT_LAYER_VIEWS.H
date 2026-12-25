@@ -10,7 +10,7 @@ struct TextBoundsFont {
     f32 height;
     f32 scaleX; /* +0x0C */
     f32 scaleY; /* +0x10 */
-    u8 shadowOffset; /* +0x14 */
+    u8 shadow; /* +0x14: 1 draws the drop shadow */
     u8 color0; /* +0x15 */
     u8 color1;
     u8 color2;

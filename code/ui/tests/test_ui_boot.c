@@ -11,6 +11,7 @@
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
 #include "../../game/include/PORT/MENU_SEAM.H"
+#include "../../renderer/r_text_shadow.h"
 #include "../ui_assets.h"
 #include "../ui_boot.h"
 #include "../ui_fade.h"
@@ -178,6 +179,14 @@ static void check_bar_at(const UI_Assets *assets, const TestMatrixSize *size)
         Test_Check(rec.quad[i].image == atlas && isfinite(rec.quad[i].dst.x) && rec.quad[i].dst.w > 0.0f &&
                        rec.quad[i].dst.h > 0.0f,
                    "a text quad shows the font of the assets");
+    /* "50%" draws its three shadow glyphs and then its three faces, "LOADING" its seven and seven. */
+    const float shadow = R_TextShadowOffset(h);
+    for (int i = 0; i < 3 + 7; ++i) {
+        const int at = OVERLAY_HEAD + (i < 3 ? i : i + 3), face = at + (i < 3 ? 3 : 7);
+        Test_Check(fabsf(rec.quad[at].dst.x - rec.quad[face].dst.x - shadow) < 1e-2f &&
+                       fabsf(rec.quad[at].dst.y - rec.quad[face].dst.y - shadow) < 1e-2f,
+                   "the shadow of a boot glyph falls the frame's offset down and right");
+    }
     Test_Check(frame(assets, &again, w, h) == MOTECH_OK && again.quads == rec.quads, "the bar draws the same twice");
     for (int i = 0; i < rec.quads; ++i) {
         const MoTechRect *a = &again.quad[i].dst, *b = &rec.quad[i].dst;

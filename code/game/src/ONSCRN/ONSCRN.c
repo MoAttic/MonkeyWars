@@ -299,8 +299,6 @@ void OnScreen_SetupTextRendering(void) {
     g_creditsTextDrawingEnabled = 0;
     OnScreen_SetTextColors(140, 140, 140, 140, 140, 140);
     OnScreen_SetTextScale(g_onscreenDefaultTextScale, g_onscreenDefaultTextScale);
-    g_tutorialStatusBars.shadowX = 2;
-    g_tutorialStatusBars.shadowY = 2;
 }
 
 void OnScreen_LoadTextTileModeOne(void) {

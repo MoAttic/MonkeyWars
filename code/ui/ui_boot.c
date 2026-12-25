@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "renderer/r_text_shadow.h"
 #include "steel_pack.h"
 #include "sys/sys_boot_bar.h"
 #include "ui_assets.h"
@@ -154,12 +155,13 @@ static bool overlay_font(const UI_Assets *assets, SysBootFont *out)
  * @param font the font whose atlas the glyphs show
  * @param text the line
  * @param color the glyph color
+ * @param target_h the target height, which sets the shadow offset
  * @return MOTECH_OK or the first status the renderer refused with
  */
 static int emit_boot_text(const MoTechRendererApi *renderer, const MoTechImage *atlas, const SysBootFont *font,
-                          const SysBootText *text, MoTechColor color)
+                          const SysBootText *text, MoTechColor color, float target_h)
 {
-    const float shadow = fmaxf(1.0f, roundf((text->bottom - text->top) / 8.0f));
+    const float shadow = R_TextShadowOffset(target_h);
     for (int pass = 0; pass < 2; pass++) {
         const float offset = pass == 0 ? shadow : 0.0f;
         for (uint32_t i = 0; i < text->count; i++) {
@@ -234,9 +236,11 @@ static int draw_progress_overlay(const UI_Assets *assets, const MoTechRendererAp
     if (status == MOTECH_OK)
         status = emit_bar_rect(renderer, scene.bar.fill, (MoTechColor){232, 166, 44, 255});
     if (status == MOTECH_OK && scene.has_percent)
-        status = emit_boot_text(renderer, atlas, &font, &scene.percent_glyphs, (MoTechColor){255, 255, 255, 255});
+        status = emit_boot_text(renderer, atlas, &font, &scene.percent_glyphs,
+                                (MoTechColor){255, 255, 255, 255}, target_h);
     if (status == MOTECH_OK && scene.has_stage)
-        status = emit_boot_text(renderer, atlas, &font, &scene.stage_glyphs, (MoTechColor){255, 208, 64, 255});
+        status = emit_boot_text(renderer, atlas, &font, &scene.stage_glyphs,
+                                (MoTechColor){255, 208, 64, 255}, target_h);
     return status;
 }
 

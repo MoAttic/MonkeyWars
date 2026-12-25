@@ -56,8 +56,6 @@ struct FontStyle {
     s32 primB;
     f32 width;
     f32 height;
-    s32 shadowX; /* 0xC0 */
-    s32 shadowY; /* 0xC4 */
 };
 
 

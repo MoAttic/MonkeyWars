@@ -31,23 +31,25 @@ static unsigned glyph_of(unsigned char c)
 
 /**
  * Sums a line in archive pixels by the archive rule: the signed glyph widths plus the letter spacing once between each
- * pair of characters, no pair kerning.
+ * pair of characters, no pair kerning. A negative spacing can sum below zero: that width is zero.
  * @param font the font
  * @param line the line
- * @return the width, or a negative value for a character outside the atlas
+ * @param width receives the width, never negative; nothing is written on failure
+ * @return false for a character outside the atlas
  */
-static float archive_width(const UI_Font *font, const char *line)
+static bool archive_width(const UI_Font *font, const char *line, float *width)
 {
     int64_t total = 0;
     size_t count = 0;
     for (; line[count]; count++) {
         if (!in_atlas((unsigned char)line[count]))
-            return -1.0f;
+            return false;
         total += font->metrics.widths[glyph_of((unsigned char)line[count])];
     }
     if (count > 1)
         total += (int64_t)font->metrics.letter_spacing * (int64_t)(count - 1);
-    return (float)total;
+    *width = total > 0 ? (float)total : 0.0f;
+    return true;
 }
 
 /**
@@ -143,8 +145,10 @@ float UI_TextMeasure(const UI_Font *font, const char *line, float glyph_h)
 {
     if (!font || font->metrics.line_height <= 0 || !line || !(glyph_h > 0.0f) || !isfinite(glyph_h))
         return -1.0f;
-    const float width = archive_width(font, line);
-    return width < 0.0f ? -1.0f : width * glyph_h / (float)font->metrics.line_height;
+    float width = 0.0f;
+    if (!archive_width(font, line, &width))
+        return -1.0f;
+    return width * glyph_h / (float)font->metrics.line_height;
 }
 
 /**
@@ -169,8 +173,8 @@ int UI_TextLayout(const UI_Font *font, const char *line, UI_TextBox box, UI_Text
     if (!(box_w > 0.0f) || !(box_h > 0.0f) || !isfinite(box_w) || !isfinite(box_h) || !isfinite(box.x0) ||
         !isfinite(box.y0))
         return MOTECH_ERR_INVALID;
-    const float archive = archive_width(font, line);
-    if (archive < 0.0f)
+    float archive = 0.0f;
+    if (!archive_width(font, line, &archive))
         return MOTECH_ERR_FORMAT;
     const float lh = (float)font->metrics.line_height;
     const float s = box_h / lh;

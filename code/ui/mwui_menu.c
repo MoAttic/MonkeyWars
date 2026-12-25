@@ -62,12 +62,13 @@ static int is_focusable(const MwuiNode *n)
 
 /**
  * The rows a grid needs for its children.
- * @param n the grid node
+ * @param n the grid node, its columns above zero
  * @return the row count, at least 1 for a grid with children, 0 for an empty one
  */
 static int grid_rows(const MwuiNode *n)
 {
-    return n->child_count > 0 ? (n->child_count + n->columns - 1) / n->columns : 0;
+    /* Rounded up without adding the columns to the count, which overflows for huge columns. */
+    return n->child_count > 0 ? (n->child_count - 1) / n->columns + 1 : 0;
 }
 
 typedef struct {

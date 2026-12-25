@@ -22,6 +22,13 @@ static MoTechFsKind no_file(void *self, const char *path)
     return MOTECH_FS_MISSING;
 }
 
+/** No card file exists, so there is never one to read. */
+static int read_nothing(void *self, const char *path, size_t max, void **data, size_t *size)
+{
+    (void)self, (void)path, (void)max, (void)data, (void)size;
+    return MOTECH_ERR_NOT_FOUND;
+}
+
 /** Takes every save. */
 static int take_save(void *self, const char *path, const void *data, size_t size)
 {
@@ -29,7 +36,7 @@ static int take_save(void *self, const char *path, const void *data, size_t size
     return MOTECH_OK;
 }
 
-static const MoTechFs card_files = {.kind = no_file, .write = take_save};
+static const MoTechFs card_files = {.kind = no_file, .read = read_nothing, .write = take_save};
 
 /** Puts a card in one port, or pulls it. */
 static void set_card(int port, bool in)

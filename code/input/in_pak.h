@@ -26,7 +26,8 @@ enum { IN_PAK_BLOCK_BYTES = 32, IN_PAK_BLOCKS = IN_CPAK_BYTES / IN_PAK_BLOCK_BYT
  * Registers the in_pak1 to in_pak4 cvars and remembers the file seam.
  * @param registry The cvar registry of the engine.
  * @param fs The file seam every card read and write goes through.
- * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when the registry refuses a cvar.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing registry or seam, or MOTECH_ERR_CONTRACT when the registry refuses a
+ * cvar.
  */
 int IN_PakInit(MoTechCvarRegistry *registry, const MoTechFs *fs);
 

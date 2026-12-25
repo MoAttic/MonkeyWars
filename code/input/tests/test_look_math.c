@@ -6,6 +6,7 @@
 #include "input/in_look_host.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 
 #include "test_check.h"

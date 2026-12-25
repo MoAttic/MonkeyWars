@@ -116,7 +116,7 @@ int main(void)
     CHECK(S_MixerPlay(mixer, nullptr) == MOTECH_ERR_INVALID && S_MixerPlay(nullptr, &desc) == MOTECH_ERR_INVALID);
     CHECK(S_MixerMix(nullptr, nullptr, 0) == MOTECH_ERR_INVALID && S_MixerMix(mixer, nullptr, 1) == MOTECH_ERR_INVALID);
     CHECK(S_MixerMix(mixer, nullptr, 0) == 0);
-    CHECK(S_MixerCreate(0, volume, music) == nullptr && S_MixerCreate(UINT32_MAX, volume, music) == nullptr);
+    CHECK(test_mixer(0, volume, music) == nullptr && test_mixer(UINT32_MAX, volume, music) == nullptr);
     CHECK(S_MixerVoiceActive(mixer, held));
 
     S_MixerDestroy(mixer);

@@ -22,16 +22,25 @@
 
 extern void Player_InitializeProfiles(void);
 
-static int s_starts, s_control_mode, s_seated, s_meets_first, s_boss_kind;
+static int s_starts, s_control_mode, s_seated, s_meets_first, s_boss_kind, s_side_first;
 static Preset s_preset;
 
-/* The preset of a level: characters from s_meets_first on meet the boss. */
+/** A trial outside the main line, which only characters from s_side_first on have in their tree. */
+enum { SIDE_TRIAL = 7 };
+
+/* The preset of a level: characters from s_meets_first on meet the boss. The first trial links to the boss trials for
+ * every character and to the side trial for the characters that have it. */
 Preset *Achieve_CopyPreset(s32 key, s32 row, s32 column)
 {
-    (void)key;
     (void)row;
     memset(&s_preset, 0, sizeof s_preset);
     s_preset.opponents[0][0] = (u8)(column >= s_meets_first ? s_boss_kind : 1);
+    if (key == 0) {
+        static const u8 bosses[] = {4 + 1, 9 + 1, 22 + 1, 35 + 1};
+        memcpy(s_preset.header, bosses, sizeof bosses);
+    } else if (key == 4 && column >= s_side_first) {
+        s_preset.header[0] = SIDE_TRIAL + 1;
+    }
     return &s_preset;
 }
 
@@ -96,6 +105,14 @@ static void launches(void)
     Test_Check(Frontend_StartTrial(0, -1, 0) == 1 && g_gameSettings.playerSettings[0].character == 0 &&
                    g_selectedLevelId == 0,
                "a plain trial starts with the first character");
+    s_side_first = 3;
+    Test_Check(Frontend_StartTrial(SIDE_TRIAL, -1, 0) == 1 && g_gameSettings.playerSettings[0].character == 3,
+               "auto takes the first character whose tree holds the trial");
+    s_starts = 0;
+    Test_Check(Frontend_StartTrial(SIDE_TRIAL, 1, 0) == 0 && s_starts == 0,
+               "a character whose tree lacks the trial is refused");
+    s_side_first = TRIAL_CATALOGUE_COUNT;
+    Test_Check(Frontend_StartTrial(SIDE_TRIAL, -1, 0) == 0 && s_starts == 0, "a trial no tree holds is refused");
     s_meets_first = 11;
     s_starts = 0;
     Test_Check(Frontend_StartTrial(4, -1, 1) == 1 && g_gameSettings.playerSettings[0].character == 15,

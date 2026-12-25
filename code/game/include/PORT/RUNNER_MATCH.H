@@ -67,7 +67,7 @@ typedef struct RunnerMatch {
 } RunnerMatch;
 
 /* Game side (TRIAL_START.c): seats a new player and starts the one player trial of the arena id as the cartridge does.
- * character is a roster id or -1: a boss launch then takes the first one whose preset seats the boss, any other takes 0.
+ * character is a roster id or -1 for the first one whose trial tree holds the trial and, for a boss launch, meets it.
  * Answers 1 when the trial started, 0 after saying why not. */
 int Frontend_StartTrial(int trial, int character, int boss);
 

@@ -48,17 +48,40 @@ static bool preset_seats(s32 level, s32 character, int kind) {
 }
 
 /**
+ * Tests whether the trial tree of a character holds a trial, as the trial map draws it: the first trial, and every one a
+ * preset of the character links to. The preset of a trial outside the tree names no goal.
+ * @param trial Trial number.
+ * @param character Roster id.
+ * @return True when the map of the character shows the trial.
+ */
+static bool tree_holds(s32 trial, s32 character) {
+    if (trial == 0) {
+        return true;
+    }
+    for (s32 from = 0; from < TRIAL_CATALOGUE_COUNT; from++) {
+        const Preset *preset = Achieve_CopyPreset(from, 0, character);
+        for (size_t link = 0; preset != nullptr && link < sizeof preset->header; link++) {
+            if (preset->header[link] - 1 == trial) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/**
  * Picks the character of a launch.
- * @param level Arena id.
+ * @param level Arena id, which is also the trial number.
  * @param asked Roster id, or -1 for the first one that will do.
  * @param boss True when the preset must seat the boss of the level.
- * @return The roster id, or -1 when no character or the asked one does not meet the boss.
+ * @return The roster id, or -1 when no character, or the asked one, has the trial and, for a boss, meets it.
  */
 static s32 launch_character(s32 level, s32 asked, bool boss) {
     const int kind = Boss_KindOfLevel(level);
     for (s32 character = asked < 0 ? 0 : asked; character < TRIAL_ROSTER; character++) {
         const bool locked = character >= TRIAL_LOCKED_FIRST && character <= TRIAL_LOCKED_LAST;
-        if (!locked && (!boss || (kind != 0 && preset_seats(level, character, kind)))) {
+        if (!locked && tree_holds(level, character) &&
+            (!boss || (kind != 0 && preset_seats(level, character, kind)))) {
             return character;
         }
         if (asked >= 0) {
@@ -104,7 +127,11 @@ int Frontend_StartTrial(int trial, int character, int boss) {
     const s32 level = g_trialCatalogueStages[trial].second;
     const s32 picked = launch_character(level, character, boss != 0);
     if (picked < 0) {
-        (void)fprintf(stderr, "trial: character %d meets no boss in trial %d\n", character, trial);
+        if (character < 0) {
+            (void)fprintf(stderr, "trial: no character has trial %d\n", trial);
+        } else {
+            (void)fprintf(stderr, "trial: character %d has no %s %d\n", character, boss ? "boss in trial" : "trial", trial);
+        }
         return 0;
     }
     G_MatchReseed();

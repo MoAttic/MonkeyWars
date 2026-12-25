@@ -140,7 +140,7 @@ struct SharedPlayer;
 
 
 
-extern char g_playerRideViewAngleParameters;
+extern f32 g_playerRideViewAngleParameters[6];
 extern Tuning g_playerRideMovementParameters[2];
 extern CVector3 g_playerRideOffset;
 

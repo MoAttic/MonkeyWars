@@ -188,7 +188,7 @@ struct ToggleMenuPlayerInputView;
 
 struct Sprite;
 
-extern float g_spriteExtentAndUnitConstants;
+extern float g_spriteExtentAndUnitConstants[2];
 
 
 struct RibbonWorld;

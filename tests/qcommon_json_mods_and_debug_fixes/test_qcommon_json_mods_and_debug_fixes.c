@@ -107,7 +107,7 @@ static void refused_console_owns_nothing(void) {
                                        "map : not ours") == MOTECH_OK,
                "another owner takes a name");
     Com_MatchConsole match;
-    Test_Check(!Com_MatchConsoleInit(&match, console, nullptr, nullptr, nullptr),
+    Test_Check(!Com_MatchConsoleInit(&match, console, nullptr, nullptr, nullptr, nullptr),
                "a taken name refuses the console");
     Com_MatchConsoleShutdown(&match);
     Test_Check(motech_console_has_command(console, "map"),

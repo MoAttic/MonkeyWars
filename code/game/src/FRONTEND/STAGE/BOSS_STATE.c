@@ -31,8 +31,7 @@ int Boss_KindOfLevel(s32 level) {
  * @return True when this hit broke the shield.
  */
 bool Boss_BastilleHit(CGameStatus *counters, int team, s32 damage) {
-    /* Whole points, rounded down also below zero. */
-    counters->m_nBastilleShield -= (damage < 0 ? damage - 255 : damage) / 256;
+    counters->m_nBastilleShield -= damage / 256;
     if (counters->m_nBastilleShield > 0) {
         return false;
     }

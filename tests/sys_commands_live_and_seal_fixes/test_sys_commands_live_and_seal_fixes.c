@@ -338,6 +338,7 @@ static void hostile_commands(void) {
     }
     MoTechConsole *console = motech_engine_console(engine);
     motech_console_set_output(console, quiet, nullptr);
+    check(Sys_CommandCvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "the launch cvars register");
     for (int round = 0; round < 2; ++round) {
         check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK,
               "the commands register again after a removal");

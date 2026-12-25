@@ -9,20 +9,19 @@ packaged. Every program links `cl_runner.c`, which runs no scenario unless `--ru
 Configure with your own cartridge copy and run the runner tests one at a time:
 
 ```sh
-cmake --preset linux-x86_64-release -DRAGE_DECOMP_ROM=/path/to/your/rom.z64
+cmake --preset linux-x86_64-release -DRAGE_DECOMP_ROM=/path/to/your/rom.z64 -DRAGE_RUN_ROOT=/path/to/run-root
 cmake --build --preset linux-x86_64-release
 ctest --test-dir build/linux-x86_64-release -L runner --output-on-failure
 ```
 
-A slice without the full gate: `ninja -C <build> e2e-menus` builds only `monkeywars_runner`, then runs the menu
-scenarios. Also `e2e-gameplay`, `e2e-aspect` and `e2e-resolution`.
+`ninja -C <build> e2e-menus` (or `e2e-gameplay`, `e2e-aspect`, `e2e-resolution`) builds the runner and runs a slice.
 
-One scenario by hand:
+The run root keeps one read only copy of the packs. Each run links to it from its own folder under `runs/`, removed on
+a pass and kept on a failure. For one scenario (several at once: `run_parallel_scenarios.sh`):
 
 ```sh
-SDL_VIDEODRIVER=offscreen build/linux-x86_64-release/monkeywars_runner --runner 4p-splitscreen-hopeless \
-  --runner-report 4p-splitscreen-hopeless.json --runner-floors tests/e2e/runner/fps-floors.txt \
-  --rom /path/to/your/rom.z64 --user-dir /tmp/runner-user
+sh ci/runner/run_scenario.sh --run-root /path/to/root --runner build/linux-x86_64-release/monkeywars_runner \
+  --rom /path/to/rom.z64 --name 4p --timeout 120 -- --runner 4p-splitscreen-hopeless
 ```
 
 Other commands:
@@ -45,8 +44,7 @@ Other commands:
 ## Random seed
 
 `+set g_rngSeed 7` pins the seed of a run. It is a 64 bit number, and 0, the default, draws a fresh one. Boot logs it
-as `rng seed N`. A pinned seed restarts every random sequence at each match start. The value is saved in `config.cfg`,
-so give the runner a scratch `--user-dir`, or set 0 again afterwards.
+as `rng seed N`. A pinned seed restarts every random sequence at each match start. The value is saved in `config.cfg`.
 
 `rng: step 600 <56 hex digits>` is the shared random record 600 fixed ticks after its seed. With a pinned seed each
 match that reaches it prints it once. Unpinned, it counts from boot. Use it to compare two runs. See [Source Console and Loader](../wiki/Source-Console-and-Loader.md).

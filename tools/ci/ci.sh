@@ -71,9 +71,10 @@ fi
 # programs only (test programs link native code), other runs stay without it so relinks are fast. clang, ld.lld and llvm-ar
 # must be on PATH.
 # From the environment: RAGE_DEPS_DIR (pinned dependency sources, read in place) and RAGE_DEPS_OFFLINE, RAGE_DECOMP_ROM
-# (a USA v1.1 ROM) and RAGE_INSTALL_ROM_DIR (baserom.<id>.z64 files) for the real ROM tests, which skip without them.
+# (a USA v1.1 ROM) with RAGE_RUN_ROOT (the runner's shared packs and run folders) and RAGE_INSTALL_ROM_DIR
+# (baserom.<id>.z64 files) for the real ROM tests, which skip without them.
 . tools/ci/require-llvm.sh
-set -- -DRAGE_DECOMP_ROM="${RAGE_DECOMP_ROM:-}" -DRAGE_INSTALL_ROM_DIR="${RAGE_INSTALL_ROM_DIR:-}" "$@"
+set -- -DRAGE_DECOMP_ROM="${RAGE_DECOMP_ROM:-}" -DRAGE_RUN_ROOT="${RAGE_RUN_ROOT:-}"-DRAGE_INSTALL_ROM_DIR="${RAGE_INSTALL_ROM_DIR:-}" "$@"
 if [ -n "${RAGE_DEPS_DIR:-}" ]; then
     set -- -DRAGE_DEPS_DIR="$RAGE_DEPS_DIR" "$@"
 fi

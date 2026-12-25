@@ -9,6 +9,7 @@ option(RAGE_DEBUG_SWITCHES "Enable diagnostic environment switches" OFF)
 option(RAGE_SANITIZERS "Enable address and undefined behavior sanitizers" OFF)
 option(RAGE_ANDROID "Build the Android alpha shell library" OFF)
 set(RAGE_DECOMP_ROM "" CACHE FILEPATH "Optional user ROM for the importer and scenario runner checks")
+set(RAGE_RUN_ROOT "" CACHE PATH "Folder of the shared read only packs and run folders, required with RAGE_DECOMP_ROM")
 include(cmake/ccache.cmake)
 project(MonkeyWars VERSION 1.1.0 LANGUAGES C CXX)
 # One LLVM major builds every platform: Linux, Windows (mingw-w64 runtime) and Android (NDK sysroot). No other compiler

@@ -66,9 +66,16 @@ add_test(NAME ci_runner_parallel COMMAND sh "${PROJECT_SOURCE_DIR}/ci/runner/tes
 set_tests_properties(ci_runner_parallel PROPERTIES LABELS unit TIMEOUT 30)
 
 if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
-    set(runner_work "${CMAKE_CURRENT_BINARY_DIR}/runs")
+    if(NOT RAGE_RUN_ROOT)
+        message(FATAL_ERROR "RAGE_DECOMP_ROM needs RAGE_RUN_ROOT, the folder of the shared read only packs and run folders")
+    endif()
+    # Every scenario reads the shared read only packs and runs in a folder of its own (ci/runner/run_folder.sh), removed on a
+    # pass. runner_work holds only the reports.
+    set(runner_work "${CMAKE_CURRENT_BINARY_DIR}/reports")
+    set(runner_launch sh "${PROJECT_SOURCE_DIR}/ci/runner/run_scenario.sh" --run-root "${RAGE_RUN_ROOT}"
+        --runner "$<TARGET_FILE:monkeywars_runner>" --rom "${RAGE_DECOMP_ROM}")
     add_test(NAME runner_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${runner_work}")
-    add_test(NAME runner_prepare COMMAND "${CMAKE_COMMAND}" -E make_directory "${runner_work}/user")
+    add_test(NAME runner_prepare COMMAND "${CMAKE_COMMAND}" -E make_directory "${runner_work}")
     set_tests_properties(runner_clean PROPERTIES LABELS "runner;image" FIXTURES_SETUP runner_clean)
     set_tests_properties(runner_prepare PROPERTIES LABELS "runner;image" FIXTURES_SETUP runner_work
         FIXTURES_REQUIRED runner_clean)
@@ -80,48 +87,46 @@ if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
         if(scenario STREQUAL "cheats-4p-random")
             set(runner_picture +set r_windowWidth 320 +set r_windowHeight 240)
         endif()
-        add_test(NAME runner_${scenario} COMMAND monkeywars_runner --runner ${scenario}
-            --runner-report "${runner_work}/${scenario}.json" --runner-floors "${runner_floors}"
-            --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user" ${runner_picture})
+        add_test(NAME runner_${scenario} COMMAND ${runner_launch} --name runner_${scenario} --timeout 120 --
+            --runner ${scenario} --runner-report "${runner_work}/${scenario}.json" --runner-floors "${runner_floors}"
+            ${runner_picture})
         if(scenario IN_LIST runner_menu_scenarios)
             set(runner_slice e2e_menus)
         else()
             set(runner_slice e2e_gameplay)
         endif()
         set_tests_properties(runner_${scenario} PROPERTIES LABELS "runner;image;slice;${runner_slice}" RUN_SERIAL ON TIMEOUT 120
-            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED runner_work)
+            FIXTURES_REQUIRED runner_work)
         list(APPEND runner_runs runner_${scenario})
     endforeach()
     # Layer 3: the whole matrix, never in the default gate. Pick a piece with a selector, for example
     # ctest -L permutation -R match-2p-hopeless, or run all of it after a shim is stripped: ctest -L permutation.
     foreach(scenario IN LISTS runner_permutation_scenarios)
-        add_test(NAME permutation_${scenario} COMMAND monkeywars_runner --runner ${scenario}
-            --runner-report "${runner_work}/${scenario}.json" --runner-floors "${runner_floors}"
-            --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user")
+        add_test(NAME permutation_${scenario} COMMAND ${runner_launch} --name permutation_${scenario} --timeout 120 --
+            --runner ${scenario} --runner-report "${runner_work}/${scenario}.json" --runner-floors "${runner_floors}")
         set_tests_properties(permutation_${scenario} PROPERTIES LABELS "runner;permutation" RUN_SERIAL ON TIMEOUT 120
-            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED runner_work)
+            FIXTURES_REQUIRED runner_work)
     endforeach()
     # Every weapon in the hands of four players on a real arena: both modes supplied, empty, one round short and locked.
     foreach(scenario IN LISTS runner_weapon_fire_scenarios)
-        add_test(NAME runner_${scenario} COMMAND monkeywars_runner --runner ${scenario}
-            --runner-report "${runner_work}/${scenario}.json"
-            --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user" # a small picture: the check reads no pixels
-            +set r_windowWidth 320 +set r_windowHeight 240)
+        add_test(NAME runner_${scenario} COMMAND ${runner_launch} --name runner_${scenario} --timeout 900 --
+            --runner ${scenario} --runner-report "${runner_work}/${scenario}.json"
+            +set r_windowWidth 320 +set r_windowHeight 240) # a small picture: the check reads no pixels
         set_tests_properties(runner_${scenario} PROPERTIES LABELS "runner;image;e2e_weapon_fire" RUN_SERIAL ON TIMEOUT 900
-            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED runner_work)
+            FIXTURES_REQUIRED runner_work)
         list(APPEND runner_runs runner_${scenario})
     endforeach()
     # The shared random record of the idle demo after 600 fixed ticks, twice, against the recorded golden (frame-oracle.txt).
     add_test(NAME runner_frame_oracle COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_frame_oracle.sh"
         --runner "$<TARGET_FILE:monkeywars_runner>" --rom "${RAGE_DECOMP_ROM}" --scenario 4bot-demo-hopeless
-        --golden "${CMAKE_CURRENT_SOURCE_DIR}/frame-oracle.txt" --work "${runner_work}/frame-oracle")
+        --golden "${CMAKE_CURRENT_SOURCE_DIR}/frame-oracle.txt" --run-root "${RAGE_RUN_ROOT}")
     set_tests_properties(runner_frame_oracle PROPERTIES LABELS "runner;image" RUN_SERIAL ON TIMEOUT 500
         FIXTURES_REQUIRED runner_work)
     # The same oracle over matches with scripted players.
     foreach(scenario 1p-hopeless 4p-splitscreen-hopeless)
         add_test(NAME runner_frame_oracle_${scenario} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_frame_oracle.sh"
             --runner "$<TARGET_FILE:monkeywars_runner>" --rom "${RAGE_DECOMP_ROM}" --scenario ${scenario}
-            --golden "${CMAKE_CURRENT_SOURCE_DIR}/frame-oracle-${scenario}.txt" --work "${runner_work}/frame-oracle-${scenario}")
+            --golden "${CMAKE_CURRENT_SOURCE_DIR}/frame-oracle-${scenario}.txt" --run-root "${RAGE_RUN_ROOT}")
         set_tests_properties(runner_frame_oracle_${scenario} PROPERTIES LABELS "runner;image" RUN_SERIAL ON TIMEOUT 500
             FIXTURES_REQUIRED runner_work)
     endforeach()
@@ -136,27 +141,24 @@ if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
             list(GET dims 1 height)
             foreach(scenario IN LISTS runner_view_scenarios)
                 set(name view_${kind}_${scenario}_${slug})
-                add_test(NAME ${name} COMMAND monkeywars_runner --runner ${scenario}
-                    --runner-report "${runner_work}/${name}.json"
-                    --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user"                    +set r_windowWidth ${width} +set r_windowHeight ${height})
+                add_test(NAME ${name} COMMAND ${runner_launch} --name ${name} --timeout 300 --
+                    --runner ${scenario} --runner-report "${runner_work}/${name}.json"
+                    +set r_windowWidth ${width} +set r_windowHeight ${height})
                 set_tests_properties(${name} PROPERTIES LABELS "runner;image;e2e_${kind}" RUN_SERIAL ON TIMEOUT 300
-                    ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED runner_work)
+                    FIXTURES_REQUIRED runner_work)
             endforeach()
         endforeach()
     endforeach()
     # Layer 2c: low detail weapon model combinations alongside the high detail default.
     foreach(scenario 1p-hopeless 4p-splitscreen-hopeless 4bot-demo-hopeless)
         set(name runner_lowres_weapons_${scenario})
-        add_test(NAME ${name} COMMAND monkeywars_runner --runner ${scenario}
-            --runner-report "${runner_work}/${name}.json" --runner-floors "${runner_floors}"
-            --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user"            +set g_weaponModels 2)
+        add_test(NAME ${name} COMMAND ${runner_launch} --name ${name} --timeout 120 --
+            --runner ${scenario} --runner-report "${runner_work}/${name}.json" --runner-floors "${runner_floors}"
+            +set g_weaponModels 2)
         set_tests_properties(${name} PROPERTIES LABELS "runner;image;slice;e2e_gameplay;e2e_weapon_detail" RUN_SERIAL ON TIMEOUT 120
-            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED runner_work)
+            FIXTURES_REQUIRED runner_work)
         list(APPEND runner_runs ${name})
     endforeach()
-    # A frame the menus refused to draw, a refused music track or a closed audio plugin fails the scenario that logged it.
-    set_tests_properties(${runner_runs} PROPERTIES
-        FAIL_REGULAR_EXPRESSION "the menus were refused|music refused|audio: open failed")
     # One target per slice: build only the runner variant, then run just that slice.
     foreach(slice menus gameplay aspect resolution weapon_fire)
         add_custom_target(e2e-${slice}

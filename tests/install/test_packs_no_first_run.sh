@@ -61,4 +61,7 @@ out=$(HOME="$c2" XDG_DATA_HOME="$c2/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRI
 [ "$rc" -eq 3 ]
 printf '%s\n' "$out" | grep -Fq "does not include any game data"
 
+# A pass leaves no extracted pack behind. A failure above keeps both folders.
+rm -rf -- "$c1" "$c2"
+
 echo "test_packs_no_first_run: ok"

@@ -280,7 +280,7 @@ static void test_open(MoTechVfs *vfs) {
     CHECK(Level_Open(vfs, PACK_LEVEL_FIRST + 1, &level, why, sizeof why) == MOTECH_ERR_NOT_FOUND &&
           !level);
     for (const char *failing = "abmztn"; *failing; ++failing) {
-        s_failing = *failing;
+        s_failing = (int)*failing;
         s_order[0] = 0;
         CHECK(Level_Open(vfs, PACK_LEVEL_FIRST, &level, why, sizeof why) == MOTECH_ERR_FORMAT &&
               !level);

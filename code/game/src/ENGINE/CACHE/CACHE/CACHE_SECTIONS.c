@@ -198,7 +198,7 @@ static void root_extend(CacheSectionSet *root, int index, void **data, size_t *s
         G_Fatal("%s", why);
     }
     if (*data != read) {
-        root->root_extended |= 1u << index;
+        root->root_extended |= 1u << (unsigned)index;
     }
 }
 
@@ -222,7 +222,7 @@ const CacheSectionSet *Cache_RootSections(void) {
         if (k_rootNames[i] == NULL) {
             continue;
         }
-        snprintf(path, sizeof path, "data/world/%s.bin", k_rootNames[i]);
+        (void)snprintf(path, sizeof path, "data/world/%s.bin", k_rootNames[i]);
         status = motech_vfs_read(Scene_LevelsVfs(), path, &data, &size);
         if (status != MOTECH_OK) {
             G_Fatal("required root world section %d (%s) did not read from %s: status %d", i, k_rootNames[i], path, status);
@@ -374,7 +374,7 @@ void Scene_LevelsUnbind(void) {
         for (int i = 0; i < ROOT_SECTION_COUNT; i++) {
             if (s_root->root_data[i] != NULL) {
                 region_remove(s_root->base[i]);
-                if (s_root->root_extended & (1u << i)) {
+                if (s_root->root_extended & (1u << (unsigned)i)) {
                     free(s_root->root_data[i]);
                 } else {
                     motech_vfs_free(s_root->root_data[i]);
@@ -482,7 +482,7 @@ s32 Cache_LevelSectionCopy(uint32_t id, s32 index, void *destination, s32 capaci
         }
         return copy_section(destination, capacity, arena->title, strlen(arena->title));
     }
-    snprintf(path, sizeof path, "levels/%04u/%s.bin", (unsigned)id, name);
+    (void)snprintf(path, sizeof path, "levels/%04u/%s.bin", (unsigned)id, name);
     status = motech_vfs_read(Scene_LevelsVfs(), path, &data, &size);
     if (status != MOTECH_OK) {
         G_Fatal("reading %s failed with status %d", path, status);

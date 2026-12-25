@@ -35,7 +35,7 @@ static size_t mtlm(uint8_t *out, uint32_t last, uint16_t surface)
     const uint32_t header[3] = {1, 3, 1}, triangle[3] = {0, 1, last};
     const float vertices[9] = {0, 0, 0, 0, 0, 1, 1, 0, 0};
     memset(out, 0, 68);
-    memcpy(out, "MTLM", 4);
+    memcpy(out, (const char[4]){'M', 'T', 'L', 'M'}, 4);
     memcpy(out + 4, header, sizeof header);
     memcpy(out + 16, vertices, sizeof vertices);
     memcpy(out + 52, triangle, sizeof triangle);

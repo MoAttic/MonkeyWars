@@ -50,11 +50,11 @@ static void trace_triangle(ActorMotion *ray, const LevelTriangle *tri, s32 segme
                                              : polygon.normal.y < g_collisionUpwardNormalThreshold;
     if (flat) {
         polygon.type = TRACE_WALL;
-        polygon.kind = surface->WallBehavior;
+        polygon.kind = (int32_t)surface->WallBehavior;
     } else {
         polygon.type = polygon.normal.y < 0.0f ? TRACE_CEILING : TRACE_FLOOR;
         polygon.response = surface->GroundFriction;
-        polygon.kind = surface->GroundBehavior;
+        polygon.kind = (int32_t)surface->GroundBehavior;
     }
     if (ray->sweepExtentFirst == 0.0f && ray->radius == 0.0f) {
         CCollision_TestSegmentPolygon(ray, &polygon, 1);
@@ -92,7 +92,7 @@ void Level_TraceMesh(ActorMotion *ray) {
         }
         step = (ray->height - 2.0f * ray->sweepExtentFirst) / (f32)(segments - 1);
     }
-    const int fighter = ray->actor != NULL && ray->actor->kind == 1 && (ray->actor->flags & FIGHTER_FLAGS) != 0;
+    const int fighter = ray->actor != NULL && ray->actor->kind == 1 && ((uint32_t)ray->actor->flags & (uint32_t)FIGHTER_FLAGS) != 0;
     const f32 reach = ray->sweepExtentLast;
     const float low[3] = {ray->boundsMin.x - reach, ray->boundsMin.y - reach, ray->boundsMin.z - reach};
     const float high[3] = {ray->boundsMax.x + reach, ray->boundsMax.y + reach, ray->boundsMax.z + reach};

@@ -2,7 +2,7 @@
 /* The arena zones: water over wet floors, dry space around it and never under a flat dry tile, the fog of the records
  * and each refusal. */
 #ifndef _XOPEN_SOURCE
-#define _XOPEN_SOURCE 700
+#define _XOPEN_SOURCE 700 /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
 #endif
 #include "../../assets/tests/pack_fixture.h"
 #include "level/level_zone.h"
@@ -18,7 +18,7 @@ static Pack_Surface s_surfaces[] = {{.solid = true}, {.solid = true, .wet = true
 /* One row of a leaf that is stored in byte planes. */
 static void row_of(const LevelBytes *section, int leaf, uint32_t index, uint8_t *row, uint32_t *count) {
     uint32_t offset, size;
-    memcpy(&offset, section->data + 4 + 4 * leaf, 4);
+    memcpy(&offset, section->data + 4 + 4 * (size_t)leaf, 4);
     memcpy(&size, section->data + offset, 4);
     memcpy(count, section->data + offset + 4, 4);
     for (uint32_t b = 0; row && b < size; ++b) row[b] = section->data[offset + 8 + b * *count + index];
@@ -48,9 +48,9 @@ static Held zones_at(const LevelBytes *section, float x, float y, float z) {
         memcpy(&flags, tri + 2, 2);
         for (int c = 0; c < 3; ++c) {
             uint16_t at;
-            memcpy(&at, tri + 4 + 2 * c, 2);
+            memcpy(&at, tri + 4 + 2 * (size_t)c, 2);
             row_of(section, 1, at, vertex, &count);
-            for (int k = 0; k < 3; ++k) v[c][k] = (float)word_at(vertex + 4 * k) * 0.029296875f;
+            for (int k = 0; k < 3; ++k) v[c][k] = (float)word_at(vertex + 4 * (size_t)k) * 0.029296875f;
             ceiling = (float)word_at(vertex + 12) * 0.029296875f;
         }
         bool inside = true;
@@ -59,9 +59,9 @@ static Held zones_at(const LevelBytes *section, float x, float y, float z) {
             inside = inside && (b[2] - a[2]) * (x - a[0]) + (a[0] - b[0]) * (z - a[2]) >= 0.0f;
         }
         if (!inside) continue;
-        if (!(flags & 0x40)) ++held.flat;
+        if (!((unsigned)flags & 0x40U)) ++held.flat;
         else if (v[0][1] <= y && y <= ceiling) {
-            if (flags & 1) ++held.water;
+            if ((unsigned)flags & 1U) ++held.water;
             else ++held.ranged;
         }
     }
@@ -93,7 +93,7 @@ int main(void) {
     CHECK(LevelZone_Build(&source, &out, why, sizeof why) == MOTECH_OK);
     if (!out.data) return 1;
 
-    uint8_t record[100];
+    uint8_t record[100] = {0};
     uint32_t records;
     row_of(&out, 0, 1, record, &records);
     float far_at, height;

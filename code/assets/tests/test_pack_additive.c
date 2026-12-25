@@ -23,7 +23,7 @@ static void add(InstZipWriter *zip, const char *path, const char *text)
 static void pack(const char *user, const char *rel, const char *id, int arenas, const char *extra)
 {
     char path[1024], error[160] = "";
-    snprintf(path, sizeof path, "%s/%s", user, rel);
+    (void)snprintf(path, sizeof path, "%s/%s", user, rel);
     char *slash = strrchr(path, '/');
     *slash = '\0';
     Test_Check(motech_fs_mkdirs(motech_fs_host(), path) == MOTECH_OK, path);
@@ -38,20 +38,20 @@ static void pack(const char *user, const char *rel, const char *id, int arenas, 
                      id, id, id);
     for (int i = 0; i < arenas; ++i) {
         char arena[16] = "yard", level[128];
-        if (i) snprintf(arena, sizeof arena, "yard%d", i);
-        snprintf(level, sizeof level, "levels/%s/%s/level.json", id, arena);
+        if (i) (void)snprintf(arena, sizeof arena, "yard%d", i);
+        (void)snprintf(level, sizeof level, "levels/%s/%s/level.json", id, arena);
         add(zip, level, "{}");
         n += snprintf(json + n, sizeof json - (size_t)n,
                       "%s{\"id\":\"%s\",\"title\":\"Yard\",\"level\":\"%s\",\"modes\":[\"frag\"]}", i ? "," : "", arena,
                       level);
     }
-    snprintf(json + n, sizeof json - (size_t)n, "]}");
+    (void)snprintf(json + n, sizeof json - (size_t)n, "]}");
     char name[128];
-    snprintf(name, sizeof name, "data/%s/pack.json", id);
+    (void)snprintf(name, sizeof name, "data/%s/pack.json", id);
     add(zip, name, json);
-    snprintf(name, sizeof name, "models/%s/scout.glb", id);
+    (void)snprintf(name, sizeof name, "models/%s/scout.glb", id);
     add(zip, name, "glb");
-    snprintf(name, sizeof name, "images/%s/scout.png", id);
+    (void)snprintf(name, sizeof name, "images/%s/scout.png", id);
     add(zip, name, "png");
     if (extra) add(zip, extra, "x");
     Test_Check(inst_zip_writer_finish(zip, error, sizeof error) == 0, error);
@@ -61,11 +61,11 @@ static bool check(void *user, const MoTechVfs *vfs, const Pack_Additive *info, c
 {
     (void)user;
     char path[PACK_DIR_BYTES];
-    snprintf(path, sizeof path, "data/%s/pack.json", info->id);
+    (void)snprintf(path, sizeof path, "data/%s/pack.json", info->id);
     Test_Check(motech_vfs_exists(vfs, path), "the check sees the pack");
     Test_Check(!motech_vfs_exists(vfs, "data/fixture/pack.json") || !strcmp(info->id, "fixture"), "and no other");
     if (!strcmp(info->id, "picky")) {
-        snprintf(why, capacity, "%s: not wanted", path);
+        (void)snprintf(why, capacity, "%s: not wanted", path);
         return false;
     }
     if (!strcmp(info->id, "second")) taken_at_check = Pack_AdditiveCount();
@@ -74,7 +74,7 @@ static bool check(void *user, const MoTechVfs *vfs, const Pack_Additive *info, c
 
 int main(void)
 {
-    snprintf(root, sizeof root, "%s/pack_additive_XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
+    (void)snprintf(root, sizeof root, "%s/pack_additive_XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
     Test_Check(mkdtemp(root) != nullptr, "work folder");
     pack(root, "base.pk3", "edition", 0, "textures/clash/0000.png");
     pack(root, "mods/fixture/fixture.rompack", "fixture", 1, nullptr);
@@ -92,7 +92,7 @@ int main(void)
     pack(root, "mods/plain/plain.pk3", "plain", 0, nullptr); /* an override mod */
 
     char path[1024], error[160] = "";
-    snprintf(path, sizeof path, "%s/base.pk3", root);
+    (void)snprintf(path, sizeof path, "%s/base.pk3", root);
     Pack_Pk3 *base = Pack_Pk3Open(path, error, sizeof error);
     Test_Check(base != nullptr, error);
     const Pack_Pk3 *editions[] = {base};

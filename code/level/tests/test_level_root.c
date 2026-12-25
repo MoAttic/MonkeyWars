@@ -2,7 +2,7 @@
 /* The rows that a pack arena adds to the root world sections. The arena list and the arena reader are faked seams, the
  * virtual file system is the real one over a generated tree. */
 #ifndef _POSIX_C_SOURCE
-#define _POSIX_C_SOURCE 200809L
+#define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,7 +16,7 @@
 #include "motech/status.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { fprintf(stderr, "level_root:%d: %s\n", __LINE__, #x); failures++; } } while (0)
+#define CHECK(x) do { if (!(x)) { (void)fprintf(stderr, "level_root:%d: %s\n", __LINE__, #x); failures++; } } while (0)
 
 static const Pack_Arena s_yard = {.level = 64, .pack = "fixture", .id = "yard", .name = "fixture:yard",
                                   .directory = "levels/fixture/yard"};
@@ -38,7 +38,7 @@ void Pack_ArenaFree(Pack_ArenaFile *file) { *file = (Pack_ArenaFile){0}; }
 
 static void put(const char *root, const char *relative, const void *bytes, size_t size) {
     char path[512];
-    snprintf(path, sizeof path, "%s/%s", root, relative);
+    (void)snprintf(path, sizeof path, "%s/%s", root, relative);
     for (char *slash = strchr(path + strlen(root) + 1, '/'); slash; slash = strchr(slash + 1, '/')) {
         *slash = 0;
         mkdir(path, 0700);
@@ -47,8 +47,8 @@ static void put(const char *root, const char *relative, const void *bytes, size_
     FILE *file = fopen(path, "wb");
     CHECK(file != nullptr);
     if (!file) return;
-    fwrite(bytes, 1, size, file);
-    fclose(file);
+    (void)fwrite(bytes, 1, size, file);
+    (void)fclose(file);
 }
 
 static const char k_spawns[] =
@@ -104,7 +104,7 @@ static float real(const uint8_t *at) {
     return value;
 }
 
-static const uint8_t *child(const uint8_t *at, uint32_t index) { return at + word(at + 4 + 4 * index); }
+static const uint8_t *child(const uint8_t *at, uint32_t index) { return at + word(at + 4 + 4 * (size_t)index); }
 
 static bool near(float a, float b) { return a - b < 0.01f && b - a < 0.01f; }
 
@@ -113,7 +113,7 @@ static uint8_t *extended(MoTechVfs *vfs, int group, const char *name) {
     char path[96], why[256] = "";
     void *bytes = nullptr;
     size_t size = 0;
-    snprintf(path, sizeof path, "data/world/%s.bin", name);
+    (void)snprintf(path, sizeof path, "data/world/%s.bin", name);
     CHECK(motech_vfs_read(vfs, path, &bytes, &size) == MOTECH_OK);
     CHECK(LevelRoot_Extend(vfs, group, &bytes, &size, why, sizeof why) == MOTECH_OK);
     return bytes;
@@ -142,7 +142,7 @@ static void test_definitions(MoTechVfs *vfs) {
 
 static void test_level_tables(MoTechVfs *vfs) {
     uint8_t *index = extended(vfs, 5, "levels_index");
-    CHECK(word(index) == 96 && child(index, 36)[0] == 36 && word(index + 4 + 4 * 95) == word(index + 4 + 4 * 96));
+    CHECK(word(index) == 96 && child(index, 36)[0] == 36 && word(index + 4 + (size_t)4 * 95) == word(index + 4 + (size_t)4 * 96));
     free(index);
     uint8_t *six = extended(vfs, 6, "section_06");
     const uint8_t *levels = child(six, 0);
@@ -165,7 +165,7 @@ static void test_warps(MoTechVfs *vfs) {
     const uint8_t *keys = child(out, 0), *rows = child(out, 1);
     CHECK(word(keys + 4) == 9 && word(rows) == 20 && word(rows + 4) == 9);
     CHECK(word(keys + 8 + 4) == 3020 && word(keys + 8 + 8) == 3650 && word(keys + 8 + 32) == 6000);
-    const uint8_t *start = rows + 8 + 2 * 20;
+    const uint8_t *start = rows + 8 + (size_t)2 * 20;
     CHECK(real(start) == 50 && real(start + 8) == 100 && real(start + 12) == 0.5f);
     CHECK(word(start + 16) == (64u | 0xFFFF0000u));
     free(out);
@@ -177,7 +177,7 @@ static void test_refusals(MoTechVfs *vfs, const char *root) {
     CHECK(LevelRoot_Spawns(vfs, s_yard.directory, &spawns, why, sizeof why) == MOTECH_OK);
     CHECK(spawns.start_count == 6 && spawns.item_count == 3 && spawns.kill_count == 1);
     memcpy(text, k_spawns, sizeof text);
-    memcpy(strstr(text, "\"ammo\"") + 1, "rock", 4);
+    memcpy(strstr(text, "\"ammo\"") + 1, (const char[4]){'r', 'o', 'c', 'k'}, 4);
     put(root, "bad/spawns.json", text, strlen(text));
     CHECK(LevelRoot_Spawns(vfs, "bad", &spawns, why, sizeof why) != MOTECH_OK);
     CHECK(strstr(why, "bad/spawns.json") != nullptr);

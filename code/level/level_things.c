@@ -58,13 +58,13 @@ int LevelThings_Build(const LevelSource *source, LevelBytes *actors, char *why, 
     }
     if (status != MOTECH_OK) return status;
     if (lifts > LEVEL_ROOT_LIFTS || first + spawns.item_count + lifts > UINT16_MAX) {
-        snprintf(why, capacity, "%s: too many lifts or definitions", source->arena->name);
+        (void)snprintf(why, capacity, "%s: too many lifts or definitions", source->arena->name);
         return MOTECH_ERR_INVALID;
     }
     const uint32_t count = 1 + spawns.item_count + lifts;
     Row *rows = calloc(count, sizeof *rows);
     if (!rows) {
-        snprintf(why, capacity, "%s: no memory", source->arena->name);
+        (void)snprintf(why, capacity, "%s: no memory", source->arena->name);
         return MOTECH_ERR_NOMEM;
     }
     /* Actor 0 is the start: every fighter is built from it. Its heading is radians in 16 bits of a turn. */
@@ -80,7 +80,7 @@ int LevelThings_Build(const LevelSource *source, LevelBytes *actors, char *why, 
     Level_Leaf(actors, rows, sizeof *rows, count, true);
     free(rows);
     if (actors->failed) {
-        snprintf(why, capacity, "%s: no memory", source->arena->name);
+        (void)snprintf(why, capacity, "%s: no memory", source->arena->name);
         return MOTECH_ERR_NOMEM;
     }
     LevelThings_Register(source->arena->level, spawns.item_count, lifts, spawns.kills, spawns.kill_count);

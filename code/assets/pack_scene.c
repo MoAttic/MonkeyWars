@@ -102,8 +102,8 @@ static bool read_node(const Com_Json *doc, const uint32_t *parent, uint32_t inde
         float above[16], below[16];
         if (++steps >= Com_JsonSize(nodes) || !local_matrix(Com_JsonAt(nodes, at), above)) return false;
         memcpy(below, out->matrix, sizeof below);
-        for (int c = 0; c < 4; ++c)
-            for (int r = 0; r < 4; ++r)
+        for (size_t c = 0; c < 4; ++c)
+            for (size_t r = 0; r < 4; ++r)
                 out->matrix[c * 4 + r] = above[r] * below[c * 4] + above[4 + r] * below[c * 4 + 1] +
                                          above[8 + r] * below[c * 4 + 2] + above[12 + r] * below[c * 4 + 3];
     }

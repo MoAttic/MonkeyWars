@@ -70,7 +70,7 @@ static void triangle_box(const LevelTriangle *tri, float low[3], float high[3]) 
 }
 
 static uint32_t cell_of(const LevelMesh *mesh, int axis, float at) {
-    const float index = (at - mesh->low[axis * 2]) / mesh->cell[axis];
+    const float index = (at - mesh->low[(size_t)axis * 2]) / mesh->cell[axis];
     if (!(index > 0.0f)) return 0;
     return index >= (float)(mesh->side[axis] - 1) ? mesh->side[axis] - 1 : (uint32_t)index;
 }
@@ -79,8 +79,8 @@ static uint32_t cell_of(const LevelMesh *mesh, int axis, float at) {
 static void cell_range(const LevelMesh *mesh, const float low[3], const float high[3], uint32_t first[2],
                        uint32_t last[2]) {
     for (int axis = 0; axis < 2; ++axis) {
-        first[axis] = cell_of(mesh, axis, low[axis * 2]);
-        last[axis] = cell_of(mesh, axis, high[axis * 2]);
+        first[axis] = cell_of(mesh, axis, low[(size_t)axis * 2]);
+        last[axis] = cell_of(mesh, axis, high[(size_t)axis * 2]);
     }
 }
 
@@ -100,7 +100,7 @@ static bool build_grid(LevelMesh *mesh) {
         }
     }
     for (int axis = 0; axis < 2; ++axis) {
-        const float span = mesh->high[axis * 2] - mesh->low[axis * 2];
+        const float span = mesh->high[(size_t)axis * 2] - mesh->low[(size_t)axis * 2];
         mesh->cell[axis] = fmaxf(CELL_UNITS, span / (GRID_SIDE - 1));
         mesh->side[axis] = (uint32_t)(span / mesh->cell[axis]) + 1;
     }

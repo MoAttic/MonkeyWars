@@ -2,7 +2,7 @@
 /* The placed actors of a pack arena, its kill boxes and its lifts. The arena list and the arena reader are faked
  * seams, the virtual file system is the real one over a generated tree. */
 #ifndef _POSIX_C_SOURCE
-#define _POSIX_C_SOURCE 200809L
+#define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,7 +15,7 @@
 #include "motech/status.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { fprintf(stderr, "level_things:%d: %s\n", __LINE__, #x); failures++; } } while (0)
+#define CHECK(x) do { if (!(x)) { (void)fprintf(stderr, "level_things:%d: %s\n", __LINE__, #x); failures++; } } while (0)
 
 static const Pack_Arena s_yard = {.level = 64, .pack = "fixture", .id = "yard", .name = "fixture:yard",
                                   .directory = "levels/fixture/yard"};
@@ -31,7 +31,7 @@ void Pack_ArenaFree(Pack_ArenaFile *file) { (void)file; }
 
 static void put(const char *root, const char *relative, const void *bytes, size_t size) {
     char path[512];
-    snprintf(path, sizeof path, "%s/%s", root, relative);
+    (void)snprintf(path, sizeof path, "%s/%s", root, relative);
     for (char *slash = strchr(path + strlen(root) + 1, '/'); slash; slash = strchr(slash + 1, '/')) {
         *slash = 0;
         mkdir(path, 0700);
@@ -40,8 +40,8 @@ static void put(const char *root, const char *relative, const void *bytes, size_
     FILE *file = fopen(path, "wb");
     CHECK(file != nullptr);
     if (!file) return;
-    fwrite(bytes, 1, size, file);
-    fclose(file);
+    (void)fwrite(bytes, 1, size, file);
+    (void)fclose(file);
 }
 
 static const char k_spawns[] =

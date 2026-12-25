@@ -55,7 +55,7 @@ static void put32(uint8_t *at, uint32_t value) {
 static size_t navmesh(uint8_t *out, int cons) {
     const size_t size = 100 + VERTS * 12 + (size_t)(BASE + cons) * 32 + (size_t)cons * 36;
     memset(out, 0, 140 + size);
-    memcpy(out, "MTNV", 4);
+    memcpy(out, (const char[4]){'M', 'T', 'N', 'V'}, 4);
     put32(out + 4, 1);
     put32(out + 8, 136);
     MoTechDigest digest;
@@ -69,32 +69,32 @@ static size_t navmesh(uint8_t *out, int cons) {
     const uint32_t counts[9] = {(uint32_t)(BASE + cons), VERTS, 0, 0, 0, 0, 0,
                                 (uint32_t)cons,          BASE};
     for (int i = 0; i < 9; i++)
-        put32(tile + 24 + i * 4, counts[i]);
+        put32(tile + 24 + (size_t)i * 4, counts[i]);
     uint8_t *verts = tile + 100;
-    uint8_t *polys = verts + VERTS * 12;
-    uint8_t *links = polys + (BASE + cons) * 32;
+    uint8_t *polys = verts + (size_t)VERTS * 12;
+    uint8_t *links = polys + (size_t)(BASE + cons) * 32;
     for (int p = 0; p < BASE; p++) {
         const Floor *f = &FLOORS[p];
         const float corner[4][3] = {
             {f->x0, f->y, f->z0}, {f->x1, f->y, f->z0}, {f->x1, f->y, f->z1}, {f->x0, f->y, f->z1}};
-        uint8_t *row = polys + p * 32;
+        uint8_t *row = polys + (size_t)p * 32;
         for (int v = 0; v < 4; v++) {
-            memcpy(verts + (p * 4 + v) * 12, corner[v], 12);
-            put16(row + 4 + v * 2, (uint32_t)(p * 4 + v));
+            memcpy(verts + (size_t)(p * 4 + v) * 12, corner[v], 12);
+            put16(row + 4 + (size_t)v * 2, (uint32_t)(p * 4 + v));
         }
         if (f->edge >= 0)
-            put16(row + 16 + f->edge * 2, (uint32_t)f->other + 1);
+            put16(row + 16 + (size_t)f->edge * 2, (uint32_t)f->other + 1);
         if (f->edge2 >= 0)
-            put16(row + 16 + f->edge2 * 2, (uint32_t)f->other2 + 1);
-        put16(row + 28, 1U << (f->area - 1));
+            put16(row + 16 + (size_t)f->edge2 * 2, (uint32_t)f->other2 + 1);
+        put16(row + 28, 1U << (unsigned)(f->area - 1));
         row[30] = 4;
         row[31] = (uint8_t)f->area;
     }
     for (int c = 0; c < cons; c++) {
-        uint8_t *row = polys + (BASE + c) * 32;
-        put16(row + 28, 1U << (OFFS[c].kind - 1));
-        row[31] = (uint8_t)(OFFS[c].kind | 1 << 6);
-        uint8_t *link = links + c * 36;
+        uint8_t *row = polys + (size_t)(BASE + c) * 32;
+        put16(row + 28, 1U << (unsigned)(OFFS[c].kind - 1));
+        row[31] = (uint8_t)((unsigned)OFFS[c].kind | 1U << 6U);
+        uint8_t *link = links + (size_t)c * 36;
         memcpy(link, OFFS[c].from, 12);
         memcpy(link + 12, OFFS[c].to, 12);
         put16(link + 28, (uint32_t)(BASE + c));
@@ -166,7 +166,7 @@ static void drop(Built *built) {
 static int find(const uint8_t *rows, uint32_t count, float x, float y, float z) {
     for (uint32_t i = 0; i < count; i++) {
         float at[3];
-        memcpy(at, rows + i * 16, sizeof(at));
+        memcpy(at, rows + (size_t)i * 16, sizeof(at));
         if (fabsf(at[0] - x * 50) < 0.5F && fabsf(at[1] - y * 50) < 0.5F &&
             fabsf(at[2] - z * 50) < 0.5F)
             return (int)i;
@@ -177,7 +177,7 @@ static int find(const uint8_t *rows, uint32_t count, float x, float y, float z) 
 static uint32_t attributes(const uint8_t *rows, int point) {
     uint32_t value = 0;
     if (point >= 0)
-        memcpy(&value, rows + point * 16 + 12, sizeof(value));
+        memcpy(&value, rows + (size_t)point * 16 + 12, sizeof(value));
     return value;
 }
 
@@ -186,7 +186,7 @@ static bool linked(const LevelBytes *links, int first, int second, int kind) {
     memcpy(&count, links->data + 4, sizeof(count));
     for (uint32_t i = 0; i < count; i++) {
         uint16_t ends[2];
-        memcpy(ends, links->data + 8 + i * 6, sizeof(ends));
+        memcpy(ends, links->data + 8 + (size_t)i * 6, sizeof(ends));
         if (ends[0] == first && ends[1] == second && links->data[8 + i * 6 + 4] == kind)
             return true;
     }
@@ -205,9 +205,9 @@ static void test_graph(void) {
     const uint8_t *p = built.out[0].data + 8;
     const LevelBytes *links = &built.out[1];
 
-    CHECK(attributes(p, find(p, n, 15, 0, 5)) == (0x00010000U | 1722));
-    CHECK(attributes(p, find(p, n, 18, 0, 8)) == (0x00010000U | 3014));
-    CHECK(attributes(p, find(p, n, 12, 0, 2)) == (0x00010000U | 3012));
+    CHECK(attributes(p, find(p, n, 15, 0, 5)) == (0x00010000U | 1722U));
+    CHECK(attributes(p, find(p, n, 18, 0, 8)) == (0x00010000U | 3014U));
+    CHECK(attributes(p, find(p, n, 12, 0, 2)) == (0x00010000U | 3012U));
     CHECK(attributes(p, find(p, n, 22, -0.5F, 5)) == 0x00100000U);
 
     const int low = find(p, n, 5, 0, 9.5F), high = find(p, n, 5, 3, 14.5F);

@@ -124,9 +124,9 @@ static int read_owners(const Reader *reader, const Com_Json *owners)
         for (size_t j = 0; j < Com_JsonSize(missing); j++) {
             const char *name = Com_JsonGetString(Com_JsonAt(missing, j), nullptr);
             const int cue = place(cue_list(owner->kind), name);
-            if (cue < 0 || (seen->missing & (1u << cue)))
+            if (cue < 0 || (seen->missing & (1u << (unsigned)cue)))
                 return refuse(reader, "owner %s: missing[%zu] is no cue or stands twice", owner->id, j);
-            seen->missing |= 1u << cue;
+            seen->missing |= 1u << (unsigned)cue;
         }
     }
     return MOTECH_OK;
@@ -184,7 +184,7 @@ static int read_row(const Reader *reader, const Com_Json *row, const S_PackRow *
     out->kind = owner->kind;
     out->name = name;
     out->cycle = pick == 1;
-    reader->seen[at].used |= 1u << cue;
+    reader->seen[at].used |= 1u << (unsigned)cue;
     return MOTECH_OK;
 }
 
@@ -198,8 +198,8 @@ static int covered(const Reader *reader)
             return refuse(reader, "owner %s has no entry", owner->id);
         const char *const *list = cue_list(owner->kind);
         for (int cue = 0; list[cue]; cue++) {
-            const bool used = seen->used & (1u << cue);
-            if (used == (bool)(seen->missing & (1u << cue)))
+            const bool used = seen->used & (1u << (unsigned)cue);
+            if (used == (bool)(seen->missing & (1u << (unsigned)cue)))
                 return refuse(reader, "owner %s, cue %s is %s", owner->id, list[cue],
                               used ? "in cues and in missing" : "in neither cues nor missing");
         }

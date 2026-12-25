@@ -4,7 +4,7 @@
  * data/<pack>/pack.json and motech_catalog_merge, then by the check that the game set. A pack is taken whole or not at all.
  */
 #if !defined(_WIN32)
-#define _POSIX_C_SOURCE 200809L
+#define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
 #endif
 
 #include "assets/pack_additive.h"
@@ -105,7 +105,7 @@ static int read_character(const Pack_Pk3 *pk3, const Com_Json *item, const char 
         !file_member(pk3, item, "model", MOTECH_ASSET_MODEL, out->model, sizeof out->model) ||
         !file_member(pk3, item, "icon", MOTECH_ASSET_IMAGE, out->icon, sizeof out->icon))
         return MOTECH_ERR_FORMAT;
-    snprintf(out->pack, sizeof out->pack, "%s", id);
+    (void)snprintf(out->pack, sizeof out->pack, "%s", id);
     return MOTECH_OK;
 }
 
@@ -121,11 +121,11 @@ static int read_arena(const Pack_Pk3 *pk3, const Com_Json *item, const char *id,
         const char *mode = Com_JsonGetString(Com_JsonAt(modes, i), &length);
         if (!mode || length != 4 || memcmp(mode, "frag", 4) != 0) return MOTECH_ERR_FORMAT;
     }
-    snprintf(out->pack, sizeof out->pack, "%s", id);
-    snprintf(out->name, sizeof out->name, "%s:%s", id, out->id);
-    snprintf(out->directory, sizeof out->directory, "levels/%s/%s", id, out->id);
+    (void)snprintf(out->pack, sizeof out->pack, "%s", id);
+    (void)snprintf(out->name, sizeof out->name, "%s:%s", id, out->id);
+    (void)snprintf(out->directory, sizeof out->directory, "levels/%s/%s", id, out->id);
     char level[PACK_DIR_BYTES + 16];
-    snprintf(level, sizeof level, "%s/level.json", out->directory);
+    (void)snprintf(level, sizeof level, "%s/level.json", out->directory);
     return is_text(item, "level", level) && Pack_Pk3Exists(pk3, level) ? MOTECH_OK : MOTECH_ERR_FORMAT;
 }
 
@@ -163,7 +163,7 @@ static int read_members(Loaded *pack, const Com_Json *root, const char *kind, co
 static int read_manifest(Loaded *pack, const char *kind, char *why, size_t capacity)
 {
     char path[PACK_DIR_BYTES];
-    snprintf(path, sizeof path, "data/%s/pack.json", pack->info.id);
+    (void)snprintf(path, sizeof path, "data/%s/pack.json", pack->info.id);
     void *bytes = nullptr;
     size_t size = 0;
     const int read = Pack_Pk3Read(pack->pk3, path, COM_JSON_MAX_DOCUMENT_BYTES, &bytes, &size);
@@ -216,7 +216,7 @@ static int merge(const Loaded *pack, const Pack_Pk3 *const *editions, size_t edi
         for (size_t i = 0; i < pack->info.arena_count; ++i)
             entries[n++] = (MoTechEntry){.kind = MOTECH_ENTRY_ARENA, .id = pack->arenas[i].name};
         for (size_t i = 0; i < pack->info.character_count; ++i) {
-            snprintf(characters[i], sizeof characters[i], "%s:%s", pack->info.id, pack->characters[i].id);
+            (void)snprintf(characters[i], sizeof characters[i], "%s:%s", pack->info.id, pack->characters[i].id);
             entries[n++] = (MoTechEntry){.kind = MOTECH_ENTRY_ROSTER, .id = characters[i]};
         }
         static const MoTechModpackDecl decl = {.capabilities = MOTECH_MOD_ADDITIVE};
@@ -314,7 +314,7 @@ bool Pack_AdditiveFolder(const char *directory, const char *id)
 static int check_folder(const char *directory, const char *id, const char *kind, char *why, size_t capacity)
 {
     char archive[PACK_NAME_BYTES];
-    snprintf(archive, sizeof archive, "%s.%s", id, kind);
+    (void)snprintf(archive, sizeof archive, "%s.%s", id, kind);
     DIR *dir = opendir(directory);
     if (!dir) return refuse(why, capacity, "%s: the folder cannot be listed", directory);
     int status = MOTECH_OK;
@@ -338,14 +338,14 @@ static int load(const char *directory, const char *id, const Pack_Pk3 *const *ed
         return refuse(why, capacity, "%s: the folder name is not a pack id", path);
     int status = check_folder(directory, id, kind, why, capacity);
     if (status != MOTECH_OK) return status;
-    Loaded **grown = realloc(packs, (pack_count + 1) * sizeof *grown);
+    Loaded **grown = (Loaded **)realloc((void *)packs, (pack_count + 1) * sizeof *grown);
     Loaded *pack = calloc(1, sizeof *pack);
     if (grown) packs = grown;
     if (!grown || !pack) {
         free(pack);
         return MOTECH_ERR_NOMEM;
     }
-    snprintf(pack->info.id, sizeof pack->info.id, "%s", id);
+    (void)snprintf(pack->info.id, sizeof pack->info.id, "%s", id);
     char error[WHY_BYTES] = "";
     pack->pk3 = Pack_Pk3Open(path, error, sizeof error);
     status = pack->pk3 ? check_paths(pack, why, capacity) : refuse(why, capacity, "%s: %s", path, error);
@@ -374,19 +374,19 @@ static int sorted_names(const char *directory, char ***out, size_t *count)
     int status = MOTECH_OK;
     for (const struct dirent *e; status == MOTECH_OK && (e = readdir(dir)) != nullptr;) {
         if (e->d_name[0] == '.') continue;
-        char **grown = realloc(*out, (*count + 1) * sizeof *grown);
+        char **grown = (char **)realloc((void *)*out, (*count + 1) * sizeof *grown);
         char *copy = malloc(strlen(e->d_name) + 1);
         if (grown) *out = grown;
         if (!grown || !copy) {
             free(copy);
             status = MOTECH_ERR_NOMEM;
         } else {
-            strcpy(copy, e->d_name);
+            memcpy(copy, e->d_name, strlen(e->d_name) + 1);
             (*out)[(*count)++] = copy;
         }
     }
     closedir(dir);
-    if (*count > 1) qsort(*out, *count, sizeof **out, by_name);
+    if (*count > 1) qsort((void *)*out, *count, sizeof **out, by_name);
     return status;
 }
 
@@ -406,12 +406,12 @@ int Pack_AdditiveOpen(const char *user_dir, const Pack_Pk3 *const *editions, siz
                      ? load(directory, names[i], editions, edition_count, why, sizeof why)
                      : refuse(why, sizeof why, "%s: the folder path is too long", names[i]);
         if (status != MOTECH_OK && status != MOTECH_ERR_NOMEM) {
-            fprintf(stderr, "pack: %s is refused: %s\n", names[i], why[0] ? why : motech_status_name(status));
+            (void)fprintf(stderr, "pack: %s is refused: %s\n", names[i], why[0] ? why : motech_status_name(status));
             status = MOTECH_OK;
         }
     }
     for (size_t i = 0; i < count; ++i) free(names[i]);
-    free(names);
+    free((void *)names);
     if (status != MOTECH_OK) Pack_AdditiveClose();
     return status;
 }
@@ -419,7 +419,7 @@ int Pack_AdditiveOpen(const char *user_dir, const Pack_Pk3 *const *editions, siz
 void Pack_AdditiveClose(void)
 {
     for (size_t i = 0; i < pack_count; ++i) loaded_free(packs[i]);
-    free(packs);
+    free((void *)packs);
     packs = nullptr;
     pack_count = arena_total = 0;
     opened = false;

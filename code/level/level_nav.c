@@ -18,10 +18,10 @@
 enum { POINT_LIMIT = 100, NEIGHBOUR_LIMIT = 64, LINK_LIMIT = POINT_LIMIT * NEIGHBOUR_LIMIT / 2 };
 
 /* Point flags, in the high half of the attribute word. */
-static constexpr uint32_t POINT_ITEM = 0x01U << 16;
-static constexpr uint32_t POINT_WATER = 0x10U << 16;
-static constexpr uint32_t POINT_DEEP = 0x20U << 16;
-static constexpr uint32_t POINT_PLATFORM = 0x200U << 16;
+static constexpr uint32_t POINT_ITEM = 0x01U << 16U;
+static constexpr uint32_t POINT_WATER = 0x10U << 16U;
+static constexpr uint32_t POINT_DEEP = 0x20U << 16U;
+static constexpr uint32_t POINT_PLATFORM = 0x200U << 16U;
 
 /* Link kinds of the game. */
 enum { WALK = 1, INTO_WATER = 2, FALL = 3, PLATFORM = 5, SWIM = 7, LEAP = 8 };
@@ -266,7 +266,7 @@ static int add_dive(Graph *g, const int ends[2]) {
     for (int i = 0; i < 2; i++) {
         const float *top = g->point[ends[i]].at;
         g->point[g->points++] =
-            (Point){.at = {top[0], middle, top[2]}, .attributes = POINT_DEEP, .part = -1};
+            (Point){.at = {top[0], middle, top[2]}, .attributes = POINT_DEEP, .part = -1, .area = MOTECH_NAV_SWIM};
     }
     return add_link(g, deep, deep + 1, SWIM) && add_link(g, deep, ends[0], SWIM) &&
                    add_link(g, deep + 1, ends[1], SWIM)
@@ -491,7 +491,7 @@ static int add_waypoints(Graph *g) {
     for (size_t i = 0; status == MOTECH_OK && i < Com_JsonSize(points); i++) {
         const Com_Json *row = Com_JsonAt(points, i);
         const size_t k = kind_of(row, kinds);
-        const unsigned areas = k == 4 ? 1U << (MOTECH_NAV_SWIM - 1) : MOTECH_NAV_ANY_AREA;
+        const unsigned areas = k == 4 ? 1U << (unsigned)(MOTECH_NAV_SWIM - 1) : MOTECH_NAV_ANY_AREA;
         if (!kinds[k] || !only(row, fields))
             status = refuse(g, "waypoints.json", "a point has no known kind or an unknown member");
         else if (add_row(g, "waypoints.json", row, areas, 0) < 0)

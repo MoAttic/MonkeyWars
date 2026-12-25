@@ -1553,11 +1553,11 @@ static S_PackOwner *pack_cue_owners(const Pack_Additive *pack, S_PackSource *out
 static bool check_pack_cues(void *user, const MoTechVfs *packed, const Pack_Additive *pack, char *why, size_t capacity) {
     (void)user;
     char path[PACK_DIR_BYTES];
-    snprintf(path, sizeof path, "data/%s/cue-table.json", pack->id);
+    (void)snprintf(path, sizeof path, "data/%s/cue-table.json", pack->id);
     void *json = nullptr;
     size_t size = 0;
     if (motech_vfs_read(packed, path, &json, &size) != MOTECH_OK) {
-        snprintf(why, capacity, "%s: cannot be read", path);
+        (void)snprintf(why, capacity, "%s: cannot be read", path);
         return false;
     }
     S_PackSource source;
@@ -1565,7 +1565,7 @@ static bool check_pack_cues(void *user, const MoTechVfs *packed, const Pack_Addi
     const bool good = owners && S_PackCuesCheck(json, size, &source, pack_holds, (void *)(uintptr_t)packed, why,
                                                 capacity) == MOTECH_OK;
     if (!owners)
-        snprintf(why, capacity, "%s: no memory to check it", path);
+        (void)snprintf(why, capacity, "%s: no memory to check it", path);
     free(owners);
     motech_vfs_free(json);
     return good;
@@ -1579,7 +1579,7 @@ static bool check_pack_cues(void *user, const MoTechVfs *packed, const Pack_Addi
 static int register_pack_cues(void) {
     const size_t count = Pack_AdditiveCount();
     S_PackSource *sources = calloc(count + 1, sizeof *sources);
-    S_PackOwner **owners = calloc(count + 1, sizeof *owners);
+    S_PackOwner **owners = (S_PackOwner **)calloc(count + 1, sizeof *owners);
     int status = sources && owners ? MOTECH_OK : MOTECH_ERR_NOMEM;
     for (size_t i = 0; status == MOTECH_OK && i < count; ++i) {
         owners[i] = pack_cue_owners(Pack_AdditiveAt(i), &sources[i]);
@@ -1590,7 +1590,7 @@ static int register_pack_cues(void) {
         S_EventsPacks(sources, count);
     for (size_t i = 0; owners && i < count; ++i)
         free(owners[i]);
-    free(owners);
+    free((void *)owners);
     free(sources);
     return status;
 }
@@ -1617,7 +1617,7 @@ static int register_plugins(const char *fs_game) {
     }
     status = register_pack_cues();
     if (status != MOTECH_OK) {
-        fprintf(stderr, "plugins: the cues of the additive packs were not taken: %s\n", motech_status_name(status));
+        (void)fprintf(stderr, "plugins: the cues of the additive packs were not taken: %s\n", motech_status_name(status));
         return status;
     }
     status = bind_assets();

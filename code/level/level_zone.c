@@ -54,7 +54,7 @@ typedef struct Span {
 } Span;
 
 static int refuse(const LevelSource *source, char *why, size_t capacity, const char *reason) {
-    snprintf(why, capacity, "%s: collision.bin: %s", source->arena->name, reason);
+    (void)snprintf(why, capacity, "%s: collision.bin: %s", source->arena->name, reason);
     return MOTECH_ERR_FORMAT;
 }
 
@@ -286,8 +286,8 @@ static bool write_geometry(const Zones *zones, LevelBytes leaves[3]) {
             put_s32(vertex + 4, stored(zone->floor[c]));
             put_s32(vertex + 8, stored(zone->z[c]));
             put_s32(vertex + 12, stored(zone->ceiling[c]));
-            put_u16(row + 4 + 2 * c, (uint16_t)(i * 3 + (size_t)c));
-            put_u16(row + 10 + 2 * c, UINT16_MAX);
+            put_u16(row + 4 + 2 * (size_t)c, (uint16_t)(i * 3 + (size_t)c));
+            put_u16(row + 10 + 2 * (size_t)c, UINT16_MAX);
         }
         put_s32(row + 16, -1);
     }
@@ -304,7 +304,7 @@ static bool write_geometry(const Zones *zones, LevelBytes leaves[3]) {
             }
         }
         uint8_t *row = bounds + b * BLOCK_BYTES;
-        for (int k = 0; k < 4; ++k) put_f32(row + 4 * k, box[k]);
+        for (int k = 0; k < 4; ++k) put_f32(row + 4 * (size_t)k, box[k]);
         put_s32(row + 16, (int32_t)held);
     }
     if (ok) {

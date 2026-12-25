@@ -235,11 +235,11 @@ static void stem_of(const char *filename, char out[64])
 static int add_additive(const char *user_dir, PackStack *stack, bool *opened)
 {
     if (opened) {
-        const Pack_Pk3 **editions = malloc(stack->count * sizeof *editions);
+        const Pack_Pk3 **editions = (const Pack_Pk3 **)malloc(stack->count * sizeof *editions);
         if (!editions) return MOTECH_ERR_NOMEM;
         for (size_t i = 0; i < stack->count; ++i) editions[i] = stack->layers[i].pk3;
         const int rc = Pack_AdditiveOpen(user_dir, editions, stack->count);
-        free(editions);
+        free((void *)editions);
         if (rc != MOTECH_OK) return rc;
         *opened = true;
     }
@@ -264,7 +264,7 @@ static int build_stack(const char *user_dir, const char *game_id, const char *fs
             (int)sizeof mod_dir)
             return MOTECH_ERR_INVALID;
         if (Pack_AdditiveFolder(mod_dir, fs_game)) {
-            fprintf(stderr, "pack: %s is an additive pack and no mod to choose\n", fs_game);
+            (void)fprintf(stderr, "pack: %s is an additive pack and no mod to choose\n", fs_game);
             return MOTECH_ERR_INVALID;
         }
     }

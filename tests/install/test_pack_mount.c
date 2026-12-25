@@ -53,9 +53,9 @@ static void put(const char *root, const char *rel, const void *data, size_t size
 static void write_base(const char *user)
 {
     char dir[4096], pk3[4096], err[256] = "";
-    snprintf(dir, sizeof dir, "%s/games/ragewars", user);
+    (void)snprintf(dir, sizeof dir, "%s/games/ragewars", user);
     Test_Check(motech_fs_mkdirs(motech_fs_host(), dir) == MOTECH_OK, "games/ragewars dir");
-    snprintf(pk3, sizeof pk3, "%s/us-rev1.pk3", dir);
+    (void)snprintf(pk3, sizeof pk3, "%s/us-rev1.pk3", dir);
     InstZipWriter *w = inst_zip_writer_create(pk3, err, sizeof err);
     Test_Check(w != NULL, err);
     uint8_t png[33];
@@ -106,9 +106,9 @@ static void mounts(const char *user)
 static void additive(const char *user)
 {
     char dir[4096], path[4200], error[256] = "";
-    snprintf(dir, sizeof dir, "%s/mods/fixture", user);
+    (void)snprintf(dir, sizeof dir, "%s/mods/fixture", user);
     Test_Check(motech_fs_mkdirs(motech_fs_host(), dir) == MOTECH_OK, "pack dir");
-    snprintf(path, sizeof path, "%s/fixture.rompack", dir);
+    (void)snprintf(path, sizeof path, "%s/fixture.rompack", dir);
     InstZipWriter *w = inst_zip_writer_create(path, error, sizeof error);
     Test_Check(w != NULL, error);
     static const char json[] = "{\"schema\":\"motech.pack/1\",\"id\":\"fixture\",\"kind\":\"rompack\","
@@ -158,7 +158,7 @@ static void zip_refusals(const char *user)
 {
     put(user, "junk.zip", "this is not a zip file, just text that is long enough", 52);
     char path[4096], error[160] = "";
-    snprintf(path, sizeof path, "%s/junk.zip", user);
+    (void)snprintf(path, sizeof path, "%s/junk.zip", user);
     Test_Check(!inst_zip_open(path, error, sizeof error) && *error, "junk is not a zip");
     Test_Check(!inst_zip_open("/no/such/file.zip", error, sizeof error), "a missing file is not a zip");
 }
@@ -173,7 +173,7 @@ int main(int argc, char **argv)
 {
     Test_Check(argc == 2, "usage: test_pack_mount WORK");
     char user[4096];
-    snprintf(user, sizeof user, "%s/user", argv[1]);
+    (void)snprintf(user, sizeof user, "%s/user", argv[1]);
     Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, user) == MOTECH_OK, "clean work");
     Test_Check(motech_fs_mkdirs(motech_fs_host(), user) == MOTECH_OK, "work tree");
     mounts(user);

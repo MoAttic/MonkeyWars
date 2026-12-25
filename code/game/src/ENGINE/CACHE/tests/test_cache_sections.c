@@ -27,7 +27,7 @@
 #include "sys/sys_jobs.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { fprintf(stderr, "cache_sections:%d: %s\n", __LINE__, #x); failures++; } } while (0)
+#define CHECK(x) do { if (!(x)) { (void)fprintf(stderr, "cache_sections:%d: %s\n", __LINE__, #x); failures++; } } while (0)
 
 static jmp_buf s_stop;
 static char s_stopText[256];
@@ -127,7 +127,7 @@ const Pack_Arena *Pack_ArenaByLevel(uint32_t level) {
 int Level_Open(MoTechVfs *vfs, uint32_t level, Level **out, char *why, size_t capacity) {
     (void)vfs;
     if (level != PACK_LEVEL_FIRST) {
-        snprintf(why, capacity, "level %u: no pack holds this arena", (unsigned)level);
+        (void)snprintf(why, capacity, "level %u: no pack holds this arena", (unsigned)level);
         return MOTECH_ERR_NOT_FOUND;
     }
     for (int i = 0; i < LEVEL_PARTS; i++) {

@@ -39,7 +39,7 @@ static const MoTechVfs *s_vfs;
 static uint64_t s_generation;
 
 static int refuse(char *why, size_t capacity, const char *where, const char *reason) {
-    snprintf(why, capacity, "%s: %s", where, reason);
+    (void)snprintf(why, capacity, "%s: %s", where, reason);
     return MOTECH_ERR_INVALID;
 }
 
@@ -121,7 +121,7 @@ int LevelRoot_Spawns(MoTechVfs *vfs, const char *directory, LevelSpawns *out, ch
     char path[192];
     void *text = nullptr;
     size_t size = 0;
-    snprintf(path, sizeof path, "%s/spawns.json", directory);
+    (void)snprintf(path, sizeof path, "%s/spawns.json", directory);
     const int status = motech_vfs_read(vfs, path, &text, &size);
     if (status != MOTECH_OK) {
         refuse(why, capacity, path, "does not read");
@@ -176,7 +176,8 @@ static int arena_of(MoTechVfs *vfs, const Pack_Arena *info, Arena **out, char *w
         s_vfs = vfs;
         s_generation = motech_vfs_generation(vfs);
     }
-    if ((*out = s_arenas[slot])) return MOTECH_OK;
+    *out = s_arenas[slot];
+    if (*out) return MOTECH_OK;
     Arena *arena = calloc(1, sizeof *arena);
     if (!arena) {
         refuse(why, capacity, info->name, "no memory");
@@ -210,8 +211,8 @@ static int split(const uint8_t *data, size_t size, LevelBytes *children, uint32_
     memcpy(&count, data, sizeof count);
     if (count > limit || 8 + 4 * (size_t)count > size) return -1;
     for (uint32_t i = 0; i < count; i++) {
-        memcpy(&from, data + 4 + 4 * i, sizeof from);
-        memcpy(&to, data + 8 + 4 * i, sizeof to);
+        memcpy(&from, data + 4 + 4 * (size_t)i, sizeof from);
+        memcpy(&to, data + 8 + 4 * (size_t)i, sizeof to);
         if (from > to || to > size) return -1;
         children[i] = (LevelBytes){.data = (uint8_t *)data + from, .size = to - from};
     }
@@ -434,7 +435,7 @@ int LevelRoot_Extend(MoTechVfs *vfs, int group, void **bytes, size_t *size, char
     if (fault) {
         char where[32];
         Level_BytesFree(&out);
-        snprintf(where, sizeof where, "root group %d", group);
+        (void)snprintf(where, sizeof where, "root group %d", group);
         return refuse(why, capacity, where, fault);
     }
     motech_vfs_free(*bytes);

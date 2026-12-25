@@ -81,6 +81,8 @@ void R_ModelRelease(R_ModelHandle model) {
 int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], uint32_t bone_count,
                 const R_ModelState *state) {
     CHECK(part == 0 && bone_count == 1 && s_draws < 4);
+    if (s_draws >= 4)
+        return MOTECH_ERR_INVALID;
     s_drawn[s_draws] = model - 1;
     memcpy(s_world[s_draws++], bones, sizeof s_world[0]);
     s_state = *state;

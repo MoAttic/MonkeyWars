@@ -124,7 +124,7 @@ typedef struct LevelFixture {
 [[maybe_unused]] static void level_fixture_mtlm(Pack_CollisionMesh *mesh, uint8_t *out) {
     const uint32_t head[3] = {1, mesh->vert_count, mesh->tri_count};
     size_t at = 0;
-    memcpy(out, "MTLM", 4);
+    memcpy(out, (const char[4]){'M', 'T', 'L', 'M'}, 4);
     at += 4;
     memcpy(out + at, head, sizeof head);
     at += sizeof head;

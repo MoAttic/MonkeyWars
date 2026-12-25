@@ -68,7 +68,7 @@ packages_of() {
     printf '%s\n' "$1" | sed 's/^.*install //; s/[;}].*$//; s/ *>.*$//' | tr -s ' ' '\n' | grep -v -e '^-' -e '^$' | tr '\n' ' '
 }
 git ls-files -co --exclude-standard -- '.github/*.yml' '*.sh' ci packaging |
-    grep -v -E '^(tools/ci/test_|transcripts/|workers/)' | sort -u > "$tmp/files"
+    grep -v -E '^(tools/ci/test_|transcripts/)' | sort -u > "$tmp/files"
 while IFS= read -r file; do
     [ -f "$file" ] || continue
     installs "$file" > "$tmp/installs"

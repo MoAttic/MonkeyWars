@@ -140,11 +140,12 @@ done
 
 total_s=$(elapsed "$t_total" "$(now)")
 passed=$((count - failed))
-# shellcheck disable=SC2046
+set --
+for sc in $scenarios; do set -- "$@" "$res_dir/$sc.json"; done
 jq -s --arg key "$PACK_KEY" --argjson extracted "$PACK_EXTRACTED" --argjson extract_s "$PACK_SECONDS" \
     --argjson jobs "$jobs" --argjson wall "$total_s" --argjson passed "$passed" --argjson failed "$failed" \
     '{cache_key: $key, cache_extracted: $extracted, extract_seconds: $extract_s, jobs: $jobs, wall_seconds: $wall,
       passed: $passed, failed: $failed, scenarios: .}' \
-    $(for sc in $scenarios; do printf '%s ' "$res_dir/$sc.json"; done) > "$work/parallel-summary.json"
+    "$@" > "$work/parallel-summary.json"
 echo "parallel runner: $passed/$count passed in ${total_s}s (jobs=$jobs)"
 [ "$failed" -eq 0 ]

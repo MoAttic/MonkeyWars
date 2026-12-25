@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 fail=0
 bad() { echo "wiki: $*" >&2; fail=1; }
 
-pages="Home _Sidebar Engine-Quirks-Erased Gameplay-Quirks-Preserved Movement-and-Feel-Spec Quake3-Clean-Code-Audit Source-Console-and-Loader"
+pages="Home _Sidebar Engine-Quirks-Erased Gameplay-Quirks-Preserved Movement-and-Feel-Spec Quake3-Clean-Code-Audit Source-Console-and-Loader Extensions"
 for p in $pages; do
     [ -f "wiki/$p.md" ] || bad "missing wiki/$p.md"
 done

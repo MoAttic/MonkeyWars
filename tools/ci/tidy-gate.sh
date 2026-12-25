@@ -34,7 +34,7 @@ if [ "$base" = FULL ] || [ -n "$(git diff --name-only --no-renames "$base" -- .c
 else
     git diff --name-only --no-renames --diff-filter=d "$base" -- code tests > "$work/changed"
     # The changed headers as one pattern, so every unit is read once however many headers changed.
-    names=$(sed -n 's|.*/||; /\.h$/ { s/\./\\./g; p; }' "$work/changed" | LC_ALL=C sort -u | paste -sd'|' -)
+    names=$(sed -n 's|.*/||; /\.[hH]$/ { s/\./\\./g; p; }' "$work/changed" | LC_ALL=C sort -u | paste -sd'|' -)
     {
         grep '\.c$' "$work/changed" || true
         if [ -n "$names" ]; then

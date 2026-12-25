@@ -94,7 +94,10 @@ grep -Fq -- '--ks-key-alias alias1' "$FAKE_SIGN_LOG"
 grep -Fq -- "--ks-pass file:$key/storepass" "$FAKE_SIGN_LOG"
 grep -Fq -- "--key-pass file:$key/keypass" "$FAKE_SIGN_LOG"
 # Passwords travel as file references, never as text on the command line.
-! grep -Fq 'pw1' "$FAKE_SIGN_LOG"
+if grep -Fq 'pw1' "$FAKE_SIGN_LOG"; then
+    echo "FAIL: a password reached the command line" >&2
+    exit 1
+fi
 rm -- "$key/keypass"
 refused sh "$SCRIPT" sign "$apk" "$key"
 

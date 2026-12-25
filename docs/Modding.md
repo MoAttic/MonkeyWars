@@ -1,16 +1,37 @@
 # Modding MonkeyWars
 
-MonkeyWars loads mods from `mods/<mod-id>/` inside your user folder (or `user/mods/<mod-id>/` in portable packages). Select an installed mod under **Options -> Game Options -> Mod** and restart, or pass `+set fs_game <mod-id>` on the command line for a single run. Choosing **Vanilla** disables mod overrides and returns to the base cartridge assets.
+A mod replaces files of the installed game packs. It lives in `mods/<mod-id>/` inside your user folder (the `user/`
+folder beside the program in a portable setup). A mod id holds only `a-z`, `0-9`, `_` and `-`.
 
-## Search order and archives
+## Choosing a mod
 
-Assets can be placed directly in `mods/<mod-id>/` as loose files or packaged inside `.pk3` or `.zip` archives in that directory. Lookup order is:
+**Options -> Expansions** shows the active mod. Changing it remounts the packs at once, and **Refresh mods** reads the
+`mods` folder again. **Vanilla** turns mods off. The choice is the saved `fs_game` setting, and
+`+set fs_game <mod-id>` picks a mod for a single run.
+
+## Search order
+
+A mod file is named by the same path as the file it replaces. It can be a loose file in the mod folder or an entry of a
+`.pk3` archive there. Archives must store their entries uncompressed (`zip -0`). The first match wins:
 
 1. Loose files in `mods/<mod-id>/`
-2. Archives in `mods/<mod-id>/` in reverse filename order (`20.zip` overrides `10.pk3`)
-3. Base extracted cartridge assets
+2. `.pk3` archives in `mods/<mod-id>/`, in reverse filename order (`20.pk3` overrides `10.pk3`)
+3. Loose files in `overrides/ragewars/`, which apply with or without a mod
+4. The game packs in `games/ragewars/`
 
-Paths are case sensitive and must stay inside the mod root (no `..` segments or leading slashes). Missing or malformed mod files fall back cleanly to the base cartridge asset.
+## Paths
+
+The game packs show the layout. Some of the paths a mod can replace:
+
+| Path | Content |
+|---|---|
+| `models/NNNN.glb`, `models/NNNN_VV.glb` | a model and its variants |
+| `textures/ui/<name>.png` | menu and HUD pictures |
+| `textures/world/<frame>_<palette>.png` | world textures |
+| `audio/sfx/<id>.wav` | sound effects, the id as eight hex digits |
+| `levels/NNNN/` | the files of one level |
+
+A replacement keeps the format of the file it replaces.
 
 ## Additive packs
 
@@ -26,112 +47,17 @@ A character is named `<pack>:<character>`, such as `fixture:scout`. All packs to
 
 ## Manifest (`mod.json`)
 
-An optional `mod.json` at the root of the mod folder supplies the display name and optional asset mappings:
+An optional `mod.json` at the root of the mod folder names the mod in the menu:
 
 ```json
 {
   "name": "Arcade",
-  "version": "1.1",
-  "music": {
-    "menu": "menu.wav",
-    "title": "title.wav",
-    "results": "results.wav",
-    "50": "50.wav"
-  },
-  "models": {
-    "weapons": {
-      "188": "models/weapons/188"
-    },
-    "characters": {
-      "129": "models/characters/129"
-    }
-  }
+  "version": "1.1"
 }
 ```
 
-`version` must be the string `"1.1"`. If `mod.json` is missing, is invalid JSON or names another version, the selector falls back to the folder name and uses default asset paths.
-
-## Music overrides (menu and match)
-
-Audio files must be WAV or Ogg Vorbis (mono or stereo, up to 64 MiB decoded). They are decoded to interleaved stereo float at the active mixer rate.
-
-- Exact cartridge track ID: `music/<id>.wav` or `music/<id>.ogg` (for example `music/50.wav` for match track 50 or `music/52.wav` for menu track 52).
-- Named frontend/menu aliases:
-  - `music/menu.wav` or `music/menu.ogg`: main menu, options, and character select (track `52`; also fallback for track `16` when `title` is absent).
-  - `music/title.wav` or `music/title.ogg`: title/intro backdrop (track `16`).
-  - `music/results.wav` or `music/results.ogg`: post-match results themes (tracks `56` through `59`).
-- Optional `mod.json` `"music"` entries map either a track ID string or alias name to a file under `music/`.
-
-Within the same VFS layer, `.wav` takes precedence over `.ogg`. Exact track IDs take precedence over named aliases.
-
-## Gun and character model overrides
-
-MonkeyWars supports binary glTF (`.glb`) model overrides for first-person held weapons, third-person weapons, weapon pickups, in-match characters, and character select previews:
-
-- Weapon models: `models/weapons/<id>/model.glb`
-- Character models: `models/characters/<id>/model.glb`
-
-`<id>` is the numeric `model.<id>` slot from `code/game/blobs.toml` (or a custom directory mapped under `mod.json` `"models"`).
-
-### Optional `model.json` metadata
-
-Place an optional `model.json` beside `model.glb`:
-
-```json
-{
-  "scale": 1.0,
-  "offset": [0.0, 0.0, 0.0],
-  "rotation": [0.0, 0.0, 0.0],
-  "color": [255, 220, 64, 255],
-  "texture": "texture.png",
-  "bone": 0,
-  "fit_bounds": true,
-  "double_sided": false
-}
-```
-
-- `scale`: positive number or `[x, y, z]` array.
-- `offset`: `[x, y, z]` translation in model space.
-- `rotation`: `[rx, ry, rz]` Euler angles in degrees.
-- `color`: `[r, g, b]` or `[r, g, b, a]` material tint (`0..255`).
-- `texture`: relative PNG filename inside the model folder (or under `Textures/`). If omitted, `texture.png` beside `model.glb` is loaded automatically when present.
-- `bone`: default skeleton bone index (`0..255`) for animated models.
-- `fit_bounds`: when `true`, automatically scales and centers the glb mesh into the base cartridge model's vertex bounds before applying `scale` and `offset`.
-- `double_sided`: when `true`, disables back-face culling for the mesh.
-
-### Skeleton bone binding
-
-Animated character and weapon models preserve the cartridge skeleton hierarchy. Assign meshes to specific bones by naming the glTF node that holds each mesh `bone_<N>` (for example `bone_0`, `bone_1`). If a mesh references a bone index outside the target skeleton, MonkeyWars logs a warning and falls back to the base cartridge model.
-
-### Model validation limits
-
-Mod models are validated at load time and rejected cleanly on failure:
-
-- `model.glb`: binary glTF 2 up to 2 MiB with one embedded buffer. Each primitive is a triangle list with a `POSITION` accessor (float `VEC3`) and optional `NORMAL`, `TEXCOORD_0` and index accessors. Node transforms (`matrix`, `translation`, `rotation`, `scale`) are refused, so apply them in the editor. Coordinates must be finite and within `[-32760, 32760]` (when `fit_bounds` is false), the mesh needs a non-zero extent, and the model may hold up to 4096 expanded vertices and 4096 triangles.
-- `texture.png`: valid PNG with power-of-two width and height (`1..64`) and at most 2048 texels (RGBA16, fits in 4 KiB of texture memory).
-
-## Languages
-
-The menu text lives in one editable file per language, `i18n/<bcp47>.json`, in the extracted game folder. Setup writes it from every cartridge you supply (US and US Rev 1 give `en.json`, EU Multi gives `en.json`, `fr.json` and `it.json`, the plain EU cart `en.json`, the German cart gives `de.json`) and never overwrites a string you edited. English is the default. **Options -> Game Options -> Language** lists every file found and switches the menu text at once. The choice is the `language` setting, a BCP-47 tag such as `en` or `pt-BR`.
-
-A mod adds a language or overrides strings with its own `mods/<mod-id>/i18n/<bcp47>.json`:
-
-```json
-{
-  "language": "pt-BR",
-  "name": "PORTUGUES",
-  "strings": {
-    "START": "COMECAR"
-  }
-}
-```
-
-Each string is named by the English text of the cartridge that holds it. A key a language lacks falls back to English, then to the cartridge's own text. The optional `marks` member keeps the button prompt spans setup found with a string. A file whose name is not a language tag, or that is not valid JSON, is skipped with a note in the log.
-
-## Crosshairs and raw cartridge overrides
-
-- `Crosshairs/default.json` with `{"texture":"Mint.png"}` and `Textures/Mint.png` (up to 128x128 PNG; pure magenta `#FF00FF` is transparent).
-- Raw cartridge bundles (`levels/<id>/arena.bin`, `characters/<id>/model.bin`, `weapons/<id>/model.bin`) continue to be supported when byte size and cartridge layout match.
+`version` must be the string `"1.1"` and `name`, when present, printable text. Without `mod.json` the menu shows the
+folder name. A mod whose `mod.json` is not valid is left out of the menu, and the log says why.
 
 ## Level lighting overlays
 
@@ -139,4 +65,5 @@ Level Lighting set to Dynamic lights an arena by `levels/NNNN/lights.json` and `
 
 ## Sample mod
 
-See `examples/mods/Arcade` for a working mod demonstrating a custom crosshair, match music, menu music, a weapon model override, and a character model override.
+`examples/mods/Arcade` shows the folder and `mod.json`. Its asset files use an older layout that the game no longer
+reads, so they replace nothing.

@@ -44,8 +44,12 @@ rc=0
 err=$(cd "$r1" && sh tools/ci/format-check.sh --strict 2>&1) || rc=$?
 [ "$rc" -ne 0 ]
 printf '%s\n' "$err" | grep -Fq "unexpected top-level entry rogue_dir"
-! printf '%s\n' "$err" | grep -Fq "unexpected top-level entry examples"
-! printf '%s\n' "$err" | grep -Fq "unexpected top-level entry recomplauncher.json"
+for allowed in examples recomplauncher.json; do
+    if printf '%s\n' "$err" | grep -Fq "unexpected top-level entry $allowed"; then
+        echo "FAIL: rejected the allowed entry $allowed" >&2
+        exit 1
+    fi
+done
 
 # 2. Accepts standard GitHub workflows, rejects extra workflow.
 r2="$tmp/r2"

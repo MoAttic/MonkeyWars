@@ -117,7 +117,18 @@ printf 'code/%s/z.c 2\n' "$d" > "$FAKE_FINDINGS"
 if run FULL 2; then die "a second finding above the at sign row passed"; fi
 grep -q 'code/@/z.c has 2' "$tmp/out" || die "the at sign path is not reported"
 
-# 8. A missing database stops the run.
+# 8. A changed header with an uppercase suffix selects the unit that includes it.
+printf '#define UP 1\n' > "$repo/code/a/UP.H"
+printf '#include "a/UP.H"\n' > "$repo/code/a/upper.c"
+{ printf '[\n'; entry code/a/a.c; printf ',\n'; entry code/a/upper.c; printf '\n]\n'; } > "$repo/build/compile_commands.json"
+git -C "$repo" add -A
+git -C "$repo" commit -q -m upper
+printf '#define UP 2\n' > "$repo/code/a/UP.H"
+: > "$FAKE_FINDINGS"
+run HEAD 2 || die "clean uppercase header run failed"
+[ "$(cat "$FAKE_LOG")" = code/a/upper.c ] || { cat "$FAKE_LOG"; die "an uppercase header did not select its unit"; }
+
+# 9. A missing database stops the run.
 rm -f -- "$repo/build/compile_commands.json"
 if run FULL 2; then die "a missing database passed"; fi
 echo "tidy-gate: ok"

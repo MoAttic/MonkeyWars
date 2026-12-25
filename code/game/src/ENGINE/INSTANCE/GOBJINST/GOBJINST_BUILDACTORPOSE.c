@@ -100,7 +100,8 @@ static inline void twistPart(Dest *part, PoseMatrix cur, s32 n, s32 i) {
         turn.y = cur[3][1];
         turn.z = cur[3][2];
         axis = part->twistAxis;
-        angle = g_boneTwistImpulseCurve[25 - part->state12] * 0.5f;
+        /* The curve holds 24 steps and the counter runs from 25 down to 1: the last step turns nothing. */
+        angle = 25 - part->state12 < 24 ? g_boneTwistImpulseCurve[25 - part->state12] * 0.5f : 0.0f;
         angle *= 0.3f;
         angle *= (n == 5 ? -2.0f : (f32)n);
         CopyMatrix(inv, cur);
@@ -451,7 +452,8 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
 #line 411
                 ((ctx.part) = (entry));
 #line 412
-                parent = &mtx[entry->u.b.parent + 1];
+                /* Only the root (-1) and earlier parts are posed, so any other parent in the pack is the root. */
+                parent = &mtx[(entry->u.b.parent >= -1 && entry->u.b.parent < i ? entry->u.b.parent : -1) + 1];
                 partFlags = entry->u.b.flags;
                 trackPos(&tracks[0], i, &posA);
                 trackRot(&tracks[0], i, &rotA, f.mode);

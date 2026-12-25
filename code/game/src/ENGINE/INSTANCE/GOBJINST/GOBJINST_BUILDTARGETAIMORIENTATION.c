@@ -90,7 +90,23 @@ CQuatern Gobjinst_BuildTargetAimOrientation(char *actor, CVector3 point) {
     Graphu64_NormalizeVec3(&dir);
     Graphu64_CrossVectors(&axis, &forward, &dir);
     Graphu64_NormalizeVec3(&axis);
-    angle = Graphu64_ArcCos(forward.x * dir.x + forward.y * dir.y + forward.z * dir.z) * 0.5f;
+    angle = forward.x * dir.x + forward.y * dir.y + forward.z * dir.z;
+    /* A NaN here would index the arc cosine table out of bounds. A target on the point has no direction. */
+    if (!isfinite(angle) || (dir.x == 0.0f && dir.y == 0.0f && dir.z == 0.0f)) {
+        result.x = result.y = result.z = 0.0f;
+        result.w = 1.0f;
+        return result;
+    }
+    /* A target straight behind gives no cross product, so turn about an axis square to the forward one. */
+    if (angle < 0.0f && axis.x == 0.0f && axis.y == 0.0f && axis.z == 0.0f) {
+        axis.y = forward.z;
+        axis.z = -forward.y;
+        if (axis.y == 0.0f && axis.z == 0.0f) {
+            axis.y = 1.0f;
+        }
+        Graphu64_NormalizeVec3(&axis);
+    }
+    angle = Graphu64_ArcCos(angle) * 0.5f;
     scale = sinf(angle);
     turn.x = axis.x * scale;
     turn.y = axis.y * scale;
@@ -139,9 +155,17 @@ source_ready:
     Graphu64_CrossVectors(&axis, &up, &source);
     Graphu64_NormalizeVec3(&axis);
 
-    angle = Graphu64_ArcCos((up.x * source.x) +
-                          (up.y * source.y) +
-                          (up.z * source.z));
+    angle = (up.x * source.x) +
+            (up.y * source.y) +
+            (up.z * source.z);
+    /* With no axis there is nothing to tilt about, and a NaN would index the arc cosine table out of bounds. */
+    if (!isfinite(angle) || (axis.x == 0.0f && axis.y == 0.0f && axis.z == 0.0f)) {
+        result.x = result.y = result.z = 0.0f;
+        result.w = 1.0f;
+        g_turretAimSine = 0.0f;
+        return result;
+    }
+    angle = Graphu64_ArcCos(fminf(fmaxf(angle, -1.0f), 1.0f));
     angle *= g_actorBoneAimAngleScale;
     scale = sinf(angle);
     result.x = axis.x * scale;

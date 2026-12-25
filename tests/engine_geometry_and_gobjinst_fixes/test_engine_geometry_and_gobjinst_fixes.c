@@ -1,0 +1,294 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Edge cases of the actor geometry and instance units: aim and tilt rotations of degenerate or
+ * non-finite vectors, the bone parents and impact twist step of the pose builder, and checks of the
+ * neighbouring helpers. The pose cases are built with POSE_SUITE: they run the one pose unit over
+ * recording stubs. Each case is one run, named by argv[1]. */
+#include <math.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "test_check.h"
+
+#include "game/include/COMMON/LEVEL_ACTOR.H"
+
+#ifdef POSE_SUITE
+
+#include "game/include/COMMON/ACTORRESOURCEHEADER.H"
+
+/* The names the pose unit links against. The headers above declare none of them, so a stub that
+ * only has to exist takes no argument. */
+#define IDLE(name)                                                                                 \
+    void name(void);                                                                               \
+    void name(void) {}
+
+IDLE(Cache_UnlockResource)
+IDLE(Gastate_SwitchRequestedAnimation)
+IDLE(Gastate_ReleaseAnimationResource)
+IDLE(Gobjinst_ApplyImpactBoneTwist)
+IDLE(Gobjinst_ApplyTimedMatrixWobble)
+IDLE(Gobjinst_GetActorHeight)
+IDLE(Ghot_DispatchAttachmentEffects)
+IDLE(Graphu64_ConvertMatrixToFloat)
+IDLE(Graphu64_InterpolateQuaternionArc)
+IDLE(Graphu64_ScaleVector)
+IDLE(Graphu64_GetTrianglePlaneHeight)
+IDLE(Graphu64_NextRandom)
+IDLE(CopyMatrix)
+IDLE(TranslateMatrix)
+IDLE(ScaleMatrixLocal)
+IDLE(Geometry_ModelAttachments)
+IDLE(Scene_SampleWorldLighting)
+IDLE(Fx_AddActorRibbonSamples)
+IDLE(R_InterpGlobalRecord)
+
+unsigned char g_gameSettings[4096];
+unsigned char g_world[65536];
+unsigned char g_actorParticleScene[65536];
+int g_lightingBufferIndex;
+char g_actorRotationBlendAndResourceTuning[16];
+
+/* The shipped curve holds 24 steps. The 25th word here stands for whatever follows it in memory. */
+#define CANARY 1000.0f
+float g_boneTwistImpulseCurve[25] = {[0] = 0.8f, [23] = -0.035464f, [24] = CANARY};
+
+#define PARTS 3
+#define STRIDE 0x70
+
+static _Alignas(8) unsigned char s_table[8 + PARTS * STRIDE];
+static unsigned char s_matrices[128 * 64];
+static const float *s_current[PARTS];
+static const float *s_parent[PARTS];
+static int s_multiplied;
+static float s_angle;
+static int s_twists;
+
+int Geometry_ModelBlockKey(void *pack);
+int Geometry_ModelBlockKey(void *pack) {
+    (void)pack;
+    return 1;
+}
+void *Geometry_ModelHitboxes(uint32_t key);
+void *Geometry_ModelHitboxes(uint32_t key) {
+    (void)key;
+    return s_table;
+}
+void *Map_ReserveEntries(int count);
+void *Map_ReserveEntries(int count) {
+    (void)count;
+    return s_matrices;
+}
+void *Cache_RequestResource(void);
+void *Cache_RequestResource(void) {
+    static void *pack = s_table;
+    return (void *)&pack;
+}
+int Gastate_IsAnimationResourceRetained(void *anim);
+int Gastate_IsAnimationResourceRetained(void *anim) {
+    (void)anim;
+    return 1;
+}
+void Gastate_PrepareAnimationFrames(void *state, AnimInfo *frames);
+void Gastate_PrepareAnimationFrames(void *state, AnimInfo *frames) {
+    (void)state;
+    memset(frames, 0, sizeof *frames);
+}
+int Cinema_IsSequenceInWindow(void);
+int Cinema_IsSequenceInWindow(void) {
+    return 0;
+}
+void Graphu64_MultiplyAffineMatrices(float *out, const float *part, const float *parent);
+void Graphu64_MultiplyAffineMatrices(float *out, const float *part, const float *parent) {
+    (void)part;
+    if (s_multiplied < PARTS) { /* the twist multiplies again after the part itself */
+        if (s_multiplied == 0 || out != s_current[s_multiplied - 1]) {
+            s_current[s_multiplied] = out;
+            s_parent[s_multiplied] = parent;
+            ++s_multiplied;
+        }
+    }
+    memset(out, 0, 16 * sizeof *out);
+}
+/* The axis follows the angle and is not read. */
+void Graphu64_BuildAxisAngleMatrix(float *out, float angle);
+void Graphu64_BuildAxisAngleMatrix(float *out, float angle) {
+    s_angle = angle;
+    ++s_twists;
+    memset(out, 0, 16 * sizeof *out);
+}
+
+static void idle_pose(float (*matrix)[4], void *context) {
+    (void)matrix;
+    (void)context;
+}
+
+extern s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model);
+
+static void build(const signed char parents[PARTS], unsigned char twist_step) {
+    static unsigned char definition[0x200];
+    static LevelActor actor;
+    const int stride = STRIDE, count = PARTS;
+    memset(s_table, 0, sizeof s_table);
+    memcpy(s_table, &stride, sizeof stride);
+    memcpy(s_table + 4, &count, sizeof count);
+    for (int i = 0; i < PARTS; ++i)
+        s_table[8 + i * STRIDE + 0x64] = (unsigned char)parents[i];
+    memset(&actor, 0, sizeof actor);
+    actor.definition = definition;
+    actor.flags = 8;
+    actor.behavior.state12 = twist_step;
+    actor.behavior.state14[0] = 2;
+    actor.behavior.state14[1] = 1;
+    actor.behavior.state14[2] = -1;
+    actor.behavior.state14[3] = -1;
+    actor.behavior.updateAngle = (ActorPoseCallback *)idle_pose;
+    s_multiplied = 0;
+    s_twists = 0;
+    Test_Check(Gobjinst_BuildActorPose(&actor, s_table, NULL) == 1, "the pose is built");
+    Test_Check(s_multiplied == PARTS, "each part is posed");
+}
+
+int main(int argc, char **argv) {
+    const char *name = argc > 1 ? argv[1] : "";
+    const signed char chain[PARTS] = {-1, 0, 1};
+    if (strcmp(name, "bone_parent") == 0) {
+        /* A parent at or after its part, or below the root, is not posed yet or lies outside the
+         * matrices. */
+        const signed char broken[PARTS] = {-1, 100, -90};
+        build(broken, 0);
+        const float *root = s_parent[0];
+        for (int i = 0; i < PARTS; ++i)
+            Test_Check((uintptr_t)s_parent[i] >= (uintptr_t)root &&
+                           (uintptr_t)s_parent[i] < (uintptr_t)s_current[i],
+                       "a bone parent is the root or an earlier part");
+        build(chain, 0);
+        Test_Check(s_parent[1] == s_current[0] && s_parent[2] == s_current[1],
+                   "a sound chain keeps its parents");
+    } else if (strcmp(name, "twist_step") == 0) {
+        build(chain, 25);
+        Test_Check(s_twists == 2 && fabsf(s_angle - 0.8f * 0.5f * 0.3f * 4.0f) < 1e-6f,
+                   "the first twist step reads the first curve entry");
+        build(chain, 1);
+        Test_Check(s_twists == 2 && s_angle == 0.0f,
+                   "the last twist step reads nothing past the curve");
+    } else {
+        Test_Check(0, "unknown case");
+    }
+    return 0;
+}
+
+#else
+
+#include "game/include/COMMON/GAME_SESSION.H"
+#include "game/include/COMMON/PROBE.H"
+#include "game/include/COMMON/SHAREDPLAYER.H"
+
+extern CQuatern Gobjinst_BuildTargetAimOrientation(char *actor, CVector3 point);
+extern CQuatern Gobjinst_BuildActorDirectionTilt(LevelActor *input);
+extern void Gobjinst_PackAffineMatrixWords(f32 *src, PackedMatrixWords *dst);
+extern f32 Gobjinst_GetActorHeight(LevelActor *actor);
+extern void GameObject_BuildQuaternionTranslationMatrix(f32 *m, f32 *q, f32 *t);
+extern s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, struct Shield *out);
+
+static bool near(float a, float b) {
+    return fabsf(a - b) < 1e-3f;
+}
+
+static bool is(CQuatern q, float x, float y, float z, float w) {
+    return near(q.x, x) && near(q.y, y) && near(q.z, z) && near(q.w, w);
+}
+
+static Resource_u1 s_definition;
+static SharedPlayer s_target;
+
+/* One player at the origin, the only candidate the aim can find. */
+static void place_target(float eye_height) {
+    s_definition.value1C = 0.0f;
+    s_target.actor.definition = &s_definition;
+    s_target.actor.eyeHeight = eye_height;
+    g_gameSession.menu[0].m_ActiveList.head = (void *)&s_target;
+}
+
+static CQuatern aim_from(float x, float y, float z) {
+    const CVector3 point = {x, y, z};
+    return Gobjinst_BuildTargetAimOrientation(NULL, point);
+}
+
+static CQuatern tilt_to(float x, float y, float z) {
+    static LevelActor actor;
+    actor.kind = 1;
+    actor.floorDirection.x = x;
+    actor.floorDirection.y = y;
+    actor.floorDirection.z = z;
+    return Gobjinst_BuildActorDirectionTilt(&actor);
+}
+
+int main(int argc, char **argv) {
+    const char *name = argc > 1 ? argv[1] : "";
+    const float half = 0.70710678f;
+    if (strcmp(name, "aim_non_finite") == 0) {
+        place_target(NAN);
+        Test_Check(is(aim_from(0.0f, 0.0f, -3.0f), 0, 0, 0, 1),
+                   "a NaN target height turns nothing");
+        place_target(INFINITY);
+        Test_Check(is(aim_from(0.0f, 0.0f, -3.0f), 0, 0, 0, 1),
+                   "an infinite target height turns nothing");
+    } else if (strcmp(name, "aim_coincident") == 0) {
+        place_target(0.0f);
+        Test_Check(is(aim_from(0.0f, 0.0f, 0.0f), 0, 0, 0, 1),
+                   "a target on the point turns nothing");
+    } else if (strcmp(name, "aim_behind") == 0) {
+        place_target(0.0f);
+        Test_Check(is(aim_from(0.0f, 0.0f, 3.0f), 0, 1, 0, 0),
+                   "a target straight behind is a half turn about up");
+    } else if (strcmp(name, "aim_side") == 0) {
+        place_target(0.0f);
+        Test_Check(is(aim_from(-3.0f, 0.0f, 0.0f), 0, half, 0, half),
+                   "a target to the side is a quarter turn");
+        Test_Check(is(aim_from(0.0f, 0.0f, -3.0f), 0, 0, 0, 1), "a target ahead turns nothing");
+    } else if (strcmp(name, "tilt_non_finite") == 0) {
+        Test_Check(is(tilt_to(NAN, 1.0f, 0.0f), 0, 0, 0, 1), "a NaN floor direction tilts nothing");
+        Test_Check(is(tilt_to(0.0f, INFINITY, 0.0f), 0, 0, 0, 1),
+                   "an infinite floor direction tilts nothing");
+        const CQuatern q = tilt_to(1.0f, 1.0e15f, 0.0f);
+        Test_Check(isfinite(q.x) && isfinite(q.w),
+                   "a huge floor direction stays inside the arc cosine table");
+    } else if (strcmp(name, "tilt_degenerate") == 0) {
+        Test_Check(is(tilt_to(0.0f, 0.0f, 0.0f), 0, 0, 0, 1), "no floor direction tilts nothing");
+        Test_Check(is(tilt_to(0.0f, -1.0f, 0.0f), 0, 0, 0, 1),
+                   "a direction with no tilt axis tilts nothing");
+    } else if (strcmp(name, "tilt_floor") == 0) {
+        Test_Check(is(tilt_to(0.0f, 1.0f, 0.0f), 0, 0, 0, 1), "a flat floor tilts nothing");
+        Test_Check(is(tilt_to(1.0f, 0.0f, 0.0f), 0, 0, -half, half),
+                   "a wall tilts by its whole slope");
+    } else if (strcmp(name, "neighbours") == 0) {
+        f32 source[16] = {[0] = NAN,     [1] = INFINITY, [2] = -INFINITY,
+                          [4] = 3.0e20f, [5] = -3.0e20f, [6] = 65536.0f};
+        PackedMatrixWords words;
+        Gobjinst_PackAffineMatrixWords(source, &words);
+        Test_Check(words.upper[0] == 0x7FFFFFFFu && words.upper[2] == 0xFFFF8000u &&
+                       words.upper[3] == 0x00010000u,
+                   "packing saturates non-finite and huge entries");
+
+        f32 quaternion[4] = {0, 0, 0, 1}, translation[3] = {1, 2, 3}, matrix[16];
+        GameObject_BuildQuaternionTranslationMatrix(matrix, quaternion, translation);
+        Test_Check(matrix[0] == 1.0f && matrix[5] == 1.0f && matrix[10] == 1.0f &&
+                       matrix[14] == 3.0f,
+                   "the identity rotation keeps the translation");
+
+        static LevelActor actor;
+        static Resource_u1 definition;
+        definition.kind = 99;
+        actor.definition = &definition;
+        Test_Check(Gobjinst_GetActorHeight(&actor) == 0.0f, "an unknown actor kind has no height");
+
+        struct Shield shield;
+        const CVector3 point = {0, 0, 0};
+        Test_Check(Gobjinst_FindNearestBoneBounds((char *)&actor, point, &shield) == 0,
+                   "an actor with no bone matrices has no hit box");
+    } else {
+        Test_Check(0, "unknown case");
+    }
+    return 0;
+}
+
+#endif

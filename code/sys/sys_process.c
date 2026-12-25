@@ -83,8 +83,8 @@ void Sys_SleepUntil(uint64_t deadline_ns) {
  * @param path Log file path.
  */
 void Sys_TeeStderr(const char *path) {
-    if (freopen(path, "w", stderr))
-        setvbuf(stderr, nullptr, _IONBF, 0);
+    if (path && *path && freopen(path, "w", stderr))
+        (void)setvbuf(stderr, nullptr, _IONBF, 0);
 }
 
 /**
@@ -159,8 +159,13 @@ static int make_pipe(void) {
     if (pipe(fds))
         return -1;
     for (int i = 0; i < 2; ++i) {
-        fcntl(fds[i], F_SETFD, FD_CLOEXEC);
-        fcntl(fds[i], F_SETFL, fcntl(fds[i], F_GETFL) | O_NONBLOCK);
+        const int flags = fcntl(fds[i], F_GETFL);
+        if (flags < 0 || fcntl(fds[i], F_SETFD, FD_CLOEXEC) < 0 ||
+            fcntl(fds[i], F_SETFL, (int)((unsigned)flags | (unsigned)O_NONBLOCK)) < 0) {
+            close(fds[0]);
+            close(fds[1]);
+            return -1;
+        }
     }
     wake_pipe[0] = fds[0];
     wake_pipe[1] = fds[1];
@@ -217,7 +222,7 @@ void Sys_SleepUntil(uint64_t deadline_ns) {
         const uint64_t left_ns = deadline_ns - now;
         struct timespec left = {.tv_sec = (time_t)(left_ns / 1000000000u), .tv_nsec = (long)(left_ns % 1000000000u)};
         struct pollfd wake = {.fd = wake_pipe[0], .events = POLLIN};
-        if (ppoll(&wake, 1, &left, nullptr) > 0 && (wake.revents & POLLIN))
+        if (ppoll(&wake, 1, &left, nullptr) > 0 && ((unsigned)wake.revents & (unsigned)POLLIN) != 0u)
             return;
     }
 }
@@ -306,7 +311,7 @@ static void tee_run(int stream, int control, int log) {
 static void finish_tee(void) {
     if (!tee_child)
         return;
-    fflush(stderr);
+    (void)fflush(stderr);
     dup2(original_stderr, STDERR_FILENO);
     close(original_stderr);
     while (send(tee_control, "q", 1, MSG_NOSIGNAL) < 0 && errno == EINTR) {
@@ -314,6 +319,7 @@ static void finish_tee(void) {
     close(tee_control);
     while (waitpid(tee_child, nullptr, 0) < 0 && errno == EINTR) {
     }
+    tee_child = 0; /* A failed start before this one may have registered the exit step twice. */
 }
 
 /**
@@ -322,11 +328,11 @@ static void finish_tee(void) {
  * @param path Log file path.
  */
 void Sys_TeeStderr(const char *path) {
-    if (tee_child)
+    if (tee_child || !path || !*path)
         return;
     if (fcntl(STDERR_FILENO, F_GETFD) < 0 && errno == EBADF) {
         if (freopen(path, "w", stderr))
-            setvbuf(stderr, nullptr, _IONBF, 0);
+            (void)setvbuf(stderr, nullptr, _IONBF, 0);
         return;
     }
     int stream[2] = {-1, -1}, control[2] = {-1, -1};
@@ -336,16 +342,16 @@ void Sys_TeeStderr(const char *path) {
     if (log >= 0 && original_stderr >= 0 && !pipe(stream) && !socketpair(AF_UNIX, SOCK_STREAM, 0, control) &&
         !atexit(finish_tee)) {
         fcntl(control[0], F_SETFD, FD_CLOEXEC);
-        fflush(stderr);
+        (void)fflush(stderr);
         pid = fork();
     }
     if (!pid) {
         close(stream[1]);
         close(control[0]);
-        signal(SIGINT, SIG_IGN);
-        signal(SIGTERM, SIG_IGN);
-        signal(SIGHUP, SIG_IGN);
-        signal(SIGPIPE, SIG_IGN);
+        (void)signal(SIGINT, SIG_IGN);
+        (void)signal(SIGTERM, SIG_IGN);
+        (void)signal(SIGHUP, SIG_IGN);
+        (void)signal(SIGPIPE, SIG_IGN);
         tee_run(stream[0], control[1], log);
         _exit(0);
     }
@@ -353,9 +359,9 @@ void Sys_TeeStderr(const char *path) {
         tee_child = pid;
         tee_control = control[0];
         if (dup2(stream[1], STDERR_FILENO) >= 0)
-            setvbuf(stderr, nullptr, _IONBF, 0);
+            (void)setvbuf(stderr, nullptr, _IONBF, 0);
     } else {
-        fprintf(stderr, "log: cannot write the session log %s: %s\n", path, strerror(errno));
+        (void)fprintf(stderr, "log: cannot write the session log %s: %s\n", path, strerror(errno));
         if (original_stderr >= 0)
             close(original_stderr);
         if (control[0] >= 0)

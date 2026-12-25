@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys/sys_process.h"
+#include "sys/sys_thread.h"
 #include "test_check.h"
 
 #include <signal.h>
@@ -54,25 +55,25 @@ static void game_main(const Run *run, bool dies) {
     alarm(5); /* A game that hangs at exit dies here and fails the test. */
     dup2(run->console, STDERR_FILENO);
     char path[64];
-    snprintf(path, sizeof path, "/proc/self/fd/%d", run->log);
+    (void)snprintf(path, sizeof path, "/proc/self/fd/%d", run->log);
     Sys_TeeStderr(path);
-    fprintf(stderr, "first line\n");
+    (void)fprintf(stderr, "first line\n");
     const pid_t helper = fork();
     if (!helper) {
         alarm(8);
         char byte;
         const bool released = read(run->hold[0], &byte, 1) == 1;
-        signal(SIGPIPE, SIG_IGN);
-        fprintf(stderr, released ? "helper line\n" : "helper failed\n");
+        (void)signal(SIGPIPE, SIG_IGN);
+        (void)fprintf(stderr, released ? "helper line\n" : "helper failed\n");
         _exit(0);
     }
     if (helper < 0)
         _exit(2);
     for (int i = 0; i < FLOOD_LINES; ++i)
-        fprintf(stderr, "flood %d of a pipe's worth of text at the end of the game\n", i);
-    fprintf(stderr, "last line\n");
+        (void)fprintf(stderr, "flood %d of a pipe's worth of text at the end of the game\n", i);
+    (void)fprintf(stderr, "last line\n");
     if (dies)
-        raise(SIGKILL);
+        (void)raise(SIGKILL);
     exit(0);
 }
 
@@ -143,12 +144,34 @@ static void test_death_keeps_helper_lines(void) {
     close(run.log);
 }
 
+/** A sleep lasts to its deadline at both rates, and a quit signal ends a long one at once. */
+static void test_sleep_and_wake(void) {
+    static const uint64_t rates[] = {984, 37};
+    for (size_t i = 0; i < sizeof rates / sizeof *rates; ++i) {
+        const uint64_t deadline = Sys_ThreadClock() + 1000000000u / rates[i];
+        Sys_SleepUntil(deadline);
+        Test_Check(Sys_ThreadClock() >= deadline, "the sleep reaches its deadline");
+    }
+    Sys_SleepUntil(0);
+    Test_Check(Sys_WakeInstall() == 0 && Sys_WakeFd() >= 0 && !Sys_WakeRequested(), "the wake installs");
+    Test_Check(raise(SIGTERM) == 0 && Sys_WakeRequested(), "a quit signal asks for the quit");
+    const uint64_t start = Sys_ThreadClock();
+    Sys_SleepUntil(UINT64_MAX);
+    Test_Check(Sys_ThreadClock() - start < 1000000000u, "an asked quit ends the longest sleep");
+    Sys_WakeReset();
+    Test_Check(Sys_WakeFd() == -1 && !Sys_WakeRequested(), "reset closes the wake");
+    Sys_TeeStderr(NULL);
+    Sys_TeeStderr("");
+    Test_Check(!Sys_Traced(), "no debugger holds the test");
+}
+
 /**
- * Runs both ends of a game's session log.
+ * Runs the sleeps and both ends of a game's session log.
  *
  * @return 0 when every check passed.
  */
 int main(void) {
+    test_sleep_and_wake();
     test_exit_ignores_helper();
     test_death_keeps_helper_lines();
     return 0;

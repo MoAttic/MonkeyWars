@@ -213,9 +213,17 @@ static bool row_of(int id, UI_SceneRow *out) {
     return found;
 }
 
+/** The number of the archive picture a key names. */
+static long picture_of(const char *key) {
+    char *end = nullptr;
+    const long picture = strtol(key, &end, 10);
+    Test_Check(end != key && *end == '\0' && picture >= 0 && picture < RECORDS, "the key names an archive picture");
+    return picture;
+}
+
 /** Tells whether a picture was drawn in the last draw. */
 static bool shows(const char *key) {
-    return s_drawn.picture[atoi(key)] > 0;
+    return s_drawn.picture[picture_of(key)] > 0;
 }
 
 /** Checks that the scanlines are drawn and that every one of them is blended in half over the glass under it. */
@@ -369,7 +377,7 @@ static void check_characters(const UI_Assets *assets) {
     draw_everywhere(assets, "character select with one player");
     Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_RIGHT) && shows(UI_ART_GLASS_LEFT) && shows(UI_ART_GLASS_RIGHT),
                "the steel bays stand on both sides of the glass");
-    Test_Check(s_drawn.picture[atoi(UI_ART_CELL)] == 18, "the grid has eighteen cells");
+    Test_Check(s_drawn.picture[picture_of(UI_ART_CELL)] == 18, "the grid has eighteen cells");
     Test_Check(shows("0035") && shows("0022") && shows("0032") && shows("0027") && shows(UI_ART_PORTRAIT_RANDOM) && !shows("0021"),
                "the unlocked characters and the question mark have their portraits and a locked one has none");
     Test_Check(shows(cursors[0]) && !shows(cursors[1]), "each seated player has a cursor");
@@ -486,7 +494,7 @@ static void check_arenas(const UI_Assets *assets) {
             draw_everywhere(assets, "arena select");
             Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_BAR) && !shows(UI_ART_CONSOLE_RIGHT),
                        "one console and the narrow bar frame the chains");
-            Test_Check(s_drawn.picture[atoi(UI_ART_LINK_LEFT)] == 36 && s_drawn.picture[atoi(UI_ART_LINK_RIGHT)] == 36,
+            Test_Check(s_drawn.picture[picture_of(UI_ART_LINK_LEFT)] == 36 && s_drawn.picture[picture_of(UI_ART_LINK_RIGHT)] == 36,
                        "the chains have a link for each of the 36 arenas");
             Test_Check(UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_ENTRY + category * MATCH_ENTRY_STRIDE + entry,
                        "the cursor stands on the chosen entry");
@@ -511,7 +519,7 @@ static void check_options(const UI_Assets *assets) {
     MatchState *match = Match_StateGet();
     match->selection = 1;
     for (int skill = 0; skill < MATCH_SKILL_COUNT; skill++) {
-        match->options = (MatchOptions){.limit = {100, 100, 100, 100}, .limit_off = {0, 0, 1, 1}, .kill_friend = skill & 1,
+        match->options = (MatchOptions){.limit = {100, 100, 100, 100}, .limit_off = {0, 0, 1, 1}, .kill_friend = skill % 2,
                                         .bots = 3, .bots_min = 1, .bots_max = 3, .skill = skill};
         open_page(MATCH_SCREEN_OPTIONS);
         draw_everywhere(assets, "match options");

@@ -55,12 +55,12 @@ static inline bool preview_fit(float target_w, float target_h, MwuiRect panel, M
 /* Folds the fit into a column major projection. Depth and w stay as they are. */
 static inline void preview_fit_project(const PreviewFit *fit, const float projection[16], float out[16])
 {
-    for (int column = 0; column < 4; ++column) {
-        const float *in = &projection[column * 4];
-        out[column * 4 + 0] = fit->scale_x * in[0] + fit->offset_x * in[3];
-        out[column * 4 + 1] = fit->scale_y * in[1] + fit->offset_y * in[3];
-        out[column * 4 + 2] = in[2];
-        out[column * 4 + 3] = in[3];
+    for (int first = 0; first < 16; first += 4) {
+        const float *in = &projection[first];
+        out[first + 0] = fit->scale_x * in[0] + fit->offset_x * in[3];
+        out[first + 1] = fit->scale_y * in[1] + fit->offset_y * in[3];
+        out[first + 2] = in[2];
+        out[first + 3] = in[3];
     }
 }
 

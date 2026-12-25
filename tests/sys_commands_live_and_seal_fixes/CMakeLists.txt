@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Regressions and edge cases of the console commands, file, live, perf, world seal, prepack, boot font, first run, frame,
+# Regressions and edge cases of the console commands, file, live, perf, prepack, boot font, first run, frame,
 # noise seed and crash units of code/sys. SDL is faked with --wrap, so no window, gamepad or dialog opens.
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
     return()

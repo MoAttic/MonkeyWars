@@ -12,7 +12,7 @@ extern int Visdata_TestVisibilityGridBit(ResourceBitGrid *grid, int x, int y, in
 extern void Visdata_SelectVisibilityCell(ResourceBitGrid *grid, s32 x, s32 y);
 extern bool Geometry_HitboxTableFits(const void *data, uint32_t bytes);
 extern void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit,
-                              int32_t variation);
+                              int32_t variation, bool level);
 extern void Geometry_DrawMaterialGroups(void);
 
 /* The cell of the origin in the 17 by 17 grid, and a stream offset that is negative as a signed 16-bit word. */
@@ -60,7 +60,7 @@ int main(void)
     Test_Check(!fits(0, 0, 7), "a cut header does not fit");
 
     /* No model has this key, so drawing the entry would stop the game. */
-    Geometry_QueueKey(0x12345678u, nullptr, 0, nullptr, nullptr, 0);
+    Geometry_QueueKey(0x12345678u, nullptr, 0, nullptr, nullptr, 0, false);
     Geometry_DrawMaterialGroups();
     return 0;
 }

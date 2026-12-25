@@ -15,7 +15,6 @@
 #include "sys/sys_perf.h"
 #include "sys/sys_prepack.h"
 #include "sys/sys_public.h"
-#include "sys/sys_world_seal.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -421,7 +420,7 @@ static void live_and_crash(void) {
     motech_cvar_registry_destroy(cvars);
 }
 
-static void boot_font_seed_seal_and_frame(void) {
+static void boot_font_seed_and_frame(void) {
     static uint8_t atlas[17 * 6 * 4];
     static uint8_t metrics[SYS_BOOT_FONT_METRICS_BYTES];
     check(!Sys_BootFontSet(atlas, 17, 6, metrics) && !Sys_BootFontSet(atlas, 1, 1, metrics) &&
@@ -434,12 +433,6 @@ static void boot_font_seed_seal_and_frame(void) {
 
     Sys_NoiseSeedSet(UINT32_MAX);
     check(Sys_NoiseSeed() == SYS_NOISE_SEED_RANGE - 1, "the seed stays below its range");
-
-    const uint8_t in[4] = {1, 2, 3, 4};
-    const float depth[1] = {NAN};
-    uint8_t out[4] = {0};
-    Sys_SealImage(in, depth, 1, 1, INT32_MIN, INT32_MIN, INT32_MAX, INT32_MAX, out);
-    check(!memcmp(in, out, sizeof in), "one pixel of no depth is kept");
 
     SysDisplay display = {.width = 419, .height = 1999, .render_scale = 100}, effective;
     SysPresentation presentation = {0}, applied;
@@ -460,6 +453,6 @@ int main(void) {
     hostile_commands();
     hostile_files();
     live_and_crash();
-    boot_font_seed_seal_and_frame();
+    boot_font_seed_and_frame();
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

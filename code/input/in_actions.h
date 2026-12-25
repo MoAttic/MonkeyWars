@@ -37,8 +37,7 @@ typedef enum IN_Target {
     IN_ACT_DDOWN,
     IN_ACT_DLEFT,
     IN_ACT_DRIGHT,
-    IN_ACT_BUTTON_COUNT,
-    IN_ACT_STICK_UP = IN_ACT_BUTTON_COUNT,
+    IN_ACT_STICK_UP,
     IN_ACT_STICK_DOWN,
     IN_ACT_STICK_LEFT,
     IN_ACT_STICK_RIGHT,
@@ -49,6 +48,9 @@ typedef enum IN_Target {
     IN_ACT_WALK,
     IN_ACT_GAME_COUNT
 } IN_Target;
+
+/** The number of map actions, which come before the first axis contribution. */
+enum { IN_ACT_BUTTON_COUNT = IN_ACT_STICK_UP };
 
 /** The menu actions, bound as "+menu_<name>". A bind on a pad key counts for the seat of each pad on its own. */
 typedef enum IN_MenuTarget {

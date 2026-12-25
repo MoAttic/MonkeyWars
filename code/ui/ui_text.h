@@ -36,12 +36,14 @@ constexpr size_t UI_FONT_METRICS_BYTES = UI_FONT_COUNT * 2 + 4 * 2;
 /** Which bank of the font a line draws from: the number of the bank. The thin font holds more banks than the menu font. */
 typedef enum UI_FontStyle {
     UI_FONT_STYLE_NORMAL = 0,
-    UI_FONT_STYLE_HIGHLIGHT,
-    UI_FONT_STYLE_THIN_STRAP = 0, /* the white words on the strap of a console */
+    UI_FONT_STYLE_HIGHLIGHT = 1,
     UI_FONT_STYLE_THIN_GOLD = 5,  /* the gold words of a bay */
     UI_FONT_STYLE_THIN_WHITE = 6, /* the white name under a page */
     UI_FONT_STYLE_LAST = 15       /* the last bank a font may hold, UI_FONT_BANKS_MAX less one */
 } UI_FontStyle;
+
+/** The first bank of the thin font, which holds the white words on the strap of a console. */
+enum { UI_FONT_STYLE_THIN_STRAP = 0 };
 
 /**
  * The archive record of a font.

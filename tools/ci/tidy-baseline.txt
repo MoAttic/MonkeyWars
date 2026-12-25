@@ -180,7 +180,6 @@ code/game/src/UI/TSMOS/SCREENS/PAKINTERFACESCREEN/PAKINTERFACE_HANDLENEXTPANELSE
 code/game/src/UI/TSMOS/SCREENS/PAKINTERFACESCREEN/PAKINTERFACE_MOVENAMECURSORFORWARD.c 2
 code/game/src/UI/TSMOS/SCREENS/PAKINTERFACESCREEN/PAKINTERFACE_SAVEPLAYERRECORDS.c 2
 code/game/src/UI/TSMOS/SMP/SMP_SLIDER/SMP_SLIDER.c 7
-code/input/in_actions.h 1
 code/input/in_assign.c 17
 code/input/in_binds.c 6
 code/input/in_binds.h 1
@@ -342,7 +341,6 @@ code/ui/ui_options_sound.c 3
 code/ui/ui_options_video_adv.c 10
 code/ui/ui_pointer.h 1
 code/ui/ui_scene.c 18
-code/ui/ui_text.h 1
 code/ui/tests/test_menu.c 64
 code/ui/tests/test_prompt_marks.c 2
 code/ui/tests/test_steel_caps.c 10

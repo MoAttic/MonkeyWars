@@ -10,29 +10,28 @@ unsigned int g_GControllerpakfilenamealphabetWords4[3] = {
 /* The table is read a byte at a time (the game indexes it as u8), so it is declared in bytes: the card name bytes are
  * the same on the big endian cartridge and on a little endian host. As halfwords the host read each byte at the other
  * end of its pair and wrote every note name with its low bit flipped, so the cartridge found none of them. The bytes
- * are the ones the halfwords held, high byte first. */
-#define PAK_ALPHA_PAIR(h) ((h) >> 8), ((h) & 0xFF)
+ * are the ones the halfwords held, high byte first. The last two bytes differ by version. */
 unsigned char g_controllerPakFilenameAlphabet[] __attribute__((aligned(2))) = {
-    PAK_ALPHA_PAIR(0x007E), PAK_ALPHA_PAIR(0x7E7E), PAK_ALPHA_PAIR(0x7E7E), PAK_ALPHA_PAIR(0x7E7E),
-    PAK_ALPHA_PAIR(0x7E7E), PAK_ALPHA_PAIR(0x7E7E), PAK_ALPHA_PAIR(0x7E7E), PAK_ALPHA_PAIR(0x7E20),
-    PAK_ALPHA_PAIR(0x3031), PAK_ALPHA_PAIR(0x3233), PAK_ALPHA_PAIR(0x3435), PAK_ALPHA_PAIR(0x3637),
-    PAK_ALPHA_PAIR(0x3839), PAK_ALPHA_PAIR(0x4142), PAK_ALPHA_PAIR(0x4344), PAK_ALPHA_PAIR(0x4546),
-    PAK_ALPHA_PAIR(0x4748), PAK_ALPHA_PAIR(0x494A), PAK_ALPHA_PAIR(0x4B4C), PAK_ALPHA_PAIR(0x4D4E),
-    PAK_ALPHA_PAIR(0x4F50), PAK_ALPHA_PAIR(0x5152), PAK_ALPHA_PAIR(0x5354), PAK_ALPHA_PAIR(0x5556),
-    PAK_ALPHA_PAIR(0x5758), PAK_ALPHA_PAIR(0x595A), PAK_ALPHA_PAIR(0x2122), PAK_ALPHA_PAIR(0x2327),
-    PAK_ALPHA_PAIR(0x2A2B), PAK_ALPHA_PAIR(0x2C2D), PAK_ALPHA_PAIR(0x2E2F), PAK_ALPHA_PAIR(0x3A3D),
-    PAK_ALPHA_PAIR(0x3F40),
+    0x00, '~',  '~',  '~',  '~',  '~',  '~',  '~',
+    '~',  '~',  '~',  '~',  '~',  '~',  '~',  ' ',
+    '0',  '1',  '2',  '3',  '4',  '5',  '6',  '7',
+    '8',  '9',  'A',  'B',  'C',  'D',  'E',  'F',
+    'G',  'H',  'I',  'J',  'K',  'L',  'M',  'N',
+    'O',  'P',  'Q',  'R',  'S',  'T',  'U',  'V',
+    'W',  'X',  'Y',  'Z',  '!',  '"',  '#',  '\'',
+    '*',  '+',  ',',  '-',  '.',  '/',  ':',  '=',
+    '?',  '@',
 #if defined(VERSION_DE)
-    PAK_ALPHA_PAIR(0x006D),
+    0x00, 0x6D,
 #endif
 #if defined(VERSION_EU)
-    PAK_ALPHA_PAIR(0x0020),
+    0x00, 0x20,
 #endif
 #if defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-    PAK_ALPHA_PAIR(0x0012),
+    0x00, 0x12,
 #endif
 #if defined(VERSION_US)
-    PAK_ALPHA_PAIR(0x005F),
+    0x00, 0x5F,
 #endif
 };
 

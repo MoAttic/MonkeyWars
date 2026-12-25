@@ -21,7 +21,7 @@ int g_rewardScoreBudgets[5][5] = {
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 extern void *g_slotSelectionTextReferenceShared3[];
 /* One reward tier row: the character id and the one entry language table holding its name. */
-#define TIER_TEXT(table, byteOffset) ((const char *const *)&table[(byteOffset) / 4])
+#define TIER_TEXT(table, byteOffset) ((const char *const *)&(table)[(byteOffset) / 4])
 RewardTierRow g_rewardItemTiers[51] = {
     {0, TIER_TEXT(g_slotSelectionTextReferenceShared1, 8)}, {1, TIER_TEXT(g_slotSelectionTextReferenceShared1, 80)},
     {2, TIER_TEXT(g_slotSelectionTextReferenceShared1, 32)}, {3, TIER_TEXT(g_slotSelectionTextReferenceShared1, 44)},

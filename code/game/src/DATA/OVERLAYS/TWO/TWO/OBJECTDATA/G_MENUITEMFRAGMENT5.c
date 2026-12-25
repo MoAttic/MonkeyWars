@@ -5,6 +5,6 @@
 struct {
     int resource1;
 } g_menuItemFragment5 = {
-    0x800D7710,
+    (int)0x800D7710,
 };
 #endif

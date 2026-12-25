@@ -1596,6 +1596,72 @@ void G_ResultsSnapshot(ResultsView *view)
     }
 }
 
+/** The page of the match results: square cells, as wide as a 4:3 picture at the most. */
+static const MwuiWiden g_results_page = {.from = MWUI_PAGE_COLUMNS, .most = MWUI_PAGE_ROWS * 4.0f / 3.0f};
+
+/**
+ * Draws the match results and checks the frame of the page: black over the whole window, the rock in the plain glass alone,
+ * no glow of a console, the gold lines on no heading, the actions inside the foot of the glass and the level name under it.
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_results_frame(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const uint8_t gold[3] = {0xEE, 0x9C, 0x00}, black[4] = {0, 0, 0, 255};
+    const UI_Font *font = UI_AssetsFont(assets);
+    const uint8_t *rock = UI_AssetsRock(assets)->rgba, *white = font->banks[UI_FONT_STYLE_THIN_WHITE]->rgba;
+    const uint8_t *lit = font->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba;
+    const MoTechImage *glow[] = {UI_AssetsImage(assets, UI_ART_GLASS_LEFT), UI_AssetsImage(assets, UI_ART_GLASS_RIGHT)};
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(RESULTS_OWNER_RESULTS) == MOTECH_OK, "the match results open");
+    for (int tick = 0; tick < 2 * MWUI_OPEN_TICKS; ++tick)
+        UI_SceneTick(nullptr);
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
+        const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
+        const MwuiRect glass = mwui_square_box((MwuiRect){0, 0, w, h}, &g_results_page,
+                                               (MwuiCells){0, 13, MWUI_PAGE_COLUMNS, 195}, MWUI_HOLD_SPAN);
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "the match results draw");
+        Test_Check(rec.log[0].pixels == nullptr && memcmp(rec.log[0].color, black, 4) == 0 &&
+                       near(rec.log[0].dst.w, w, 1e-3f) && near(rec.log[0].dst.h, h, 1e-3f),
+                   "black covers the whole window first");
+        Test_Check(drawn(rock) == 1, "the rock draws once");
+        for (size_t i = 0; i < sizeof glow / sizeof glow[0]; ++i)
+            Test_Check(glow[i] && drawn(glow[i]->rgba) == 0, "no console glow stands at a side of the glass");
+        int level = 0, headings = 0, lines = 0, actions = 0;
+        for (int i = 0; i < rec.count; ++i) {
+            const Draw *d = &rec.log[i];
+            const float x = d->dst.x + d->dst.w * 0.5f, y = d->dst.y + d->dst.h * 0.5f;
+            if (d->pixels == rock)
+                Test_Check(near(d->dst.x, glass.x0, 1.0f) && near(d->dst.y, glass.y0, 1.0f) &&
+                               near(d->dst.x + d->dst.w, glass.x1, 1.0f) && near(d->dst.y + d->dst.h, glass.y1, 1.0f),
+                           "the rock shows in the glass alone");
+            if (d->pixels == lit) {
+                ++actions;
+                Test_Check(y > glass.y0 && y < glass.y1 && x > glass.x0 && x < glass.x1, "the actions stand in the glass");
+            }
+            if (d->pixels == white && y > glass.y1) {
+                ++level;
+                Test_Check(x < glass.x1 && x > (glass.x0 + glass.x1) * 0.5f, "the level name ends at the right corner");
+            } else if (d->pixels == white) {
+                ++headings;
+                Test_Check(y > glass.y0, "the headings stand in the glass");
+            }
+            if (d->pixels != nullptr || memcmp(d->color, gold, sizeof gold) != 0)
+                continue;
+            ++lines;
+            for (int k = 0; k < rec.count; ++k)
+                Test_Check(rec.log[k].pixels != white || rec.log[k].dst.y > glass.y1 ||
+                               fabsf(rec.log[k].dst.x + rec.log[k].dst.w * 0.5f - x) > d->dst.w,
+                           "no gold line runs under a letter of a heading");
+        }
+        Test_Check(level > 0 && headings > 0 && lines > 0 && actions > 0, "the page draws all of its parts");
+    }
+    UI_ScreenReset();
+    UI_SceneClearAll();
+}
+
 /**
  * Draws the match results of one to eight players and checks that every name and value, of one digit or of three, draws at
  * one height, that no glyph is as tall as its row and that the three actions draw at the alpha of their state.
@@ -1627,7 +1693,8 @@ static void check_results_words(const MwuiTheme *theme, const UI_Assets *assets,
                 idle += d->pixels == font->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba && d->color[3] == 100;
                 /* The save line reads the small font at the same alpha and stands under the table. */
                 if (d->pixels != font->banks[0]->rgba || d->color[3] != RESULTS_ALPHA_VALUE ||
-                    d->dst.y >= mwui_page_box((MwuiRect){0, 0, w, h}, (MwuiCells){0, 174, 1, 1}).y0)
+                    d->dst.y >= mwui_square_box((MwuiRect){0, 0, w, h}, &g_results_page, (MwuiCells){0, 181, 1, 1},
+                                                MWUI_HOLD_CENTRE).y0)
                     continue;
                 ++values;
                 low = fminf(low, d->dst.h);
@@ -2149,6 +2216,7 @@ int main(void)
     check_registered_screens(assets, &api);
     check_awards(assets, &api);
     check_results_words(theme, assets, &api);
+    check_results_frame(assets, &api);
     Test_Check(RomText(ROM_TEXT_OK) && strcmp(RomText(ROM_TEXT_OK), "OK") == 0 && RomText(ROM_TEXT_NAME) &&
                    RomText(ROM_TEXT_CREATE_PLAYER) && !RomText(-1),
                "the cartridge strings of the sweep resolve and an unknown id answers nullptr");

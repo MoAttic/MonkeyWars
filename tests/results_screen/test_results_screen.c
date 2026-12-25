@@ -403,7 +403,7 @@ static void uniform_height(void) {
     }
 }
 
-/** Four gold lines run down the table: right of FRAGS, DEATHS and both columns of the goal, and none crosses a value. */
+/** Four gold lines run down the table: right of FRAGS, DEATHS and both columns of the goal, each clear of its neighbours. */
 static void column_lines(void) {
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
@@ -413,7 +413,6 @@ static void column_lines(void) {
             const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
             const int count = solve(&test_matrix_sizes[s], root, boxes);
             const MwuiNode *lines = &root->children[ROWS + seats];
-            const float cell = (float)test_matrix_sizes[s].height / (float)MWUI_PAGE_ROWS;
             Test_Check(lines->kind == MWUI_PAGE && lines->child_count == 2 * HEADING_COUNT, "a line of two halves for each column");
             for (int c = 0; c < HEADING_COUNT; c++) {
                 const MwuiNode *half = &lines->children[(size_t)c * 2u];
@@ -426,12 +425,55 @@ static void column_lines(void) {
                            "a line starts under its heading");
                 for (int i = 0; i < seats; i++) {
                     const MwuiNode *value = &root->children[ROWS + i].children[FRAGS + c];
-                    Test_Check(box_of(boxes, count, value)->x1 <= upper->x1 + cell &&
-                                   box_of(boxes, count, value + 1)->x0 >= upper->x0,
-                               "a line stands between two columns");
+                    Test_Check(half[0].cells.x - (value->cells.x + value->cells.w) >= 1.0f &&
+                                   value[1].cells.x - (half[0].cells.x + half[0].cells.w) >= 1.0f,
+                               "a line keeps a cell clear of the columns on both sides");
+                    Test_Check(box_of(boxes, count, value)->x1 <= upper->x0 && box_of(boxes, count, value + 1)->x0 >= upper->x1,
+                               "a line stands between two columns at every size");
                 }
             }
         }
+    }
+}
+
+/**
+ * The glass is a plain rectangle of rock, shade and scanlines with square ends, as wide as the 4:3 picture of the cartridge
+ * and never cut by the window. The portraits, the headings and the actions keep clear of its edges.
+ */
+static void plain_glass(void) {
+    enum { LAYERS = 3 };
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    int focus = 0;
+    seat(4);
+    const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+    const MwuiNode *layers = root->children[GLASS].children;
+    Test_Check(def_of(RESULTS_OWNER_RESULTS)->backdrop == UI_BACKDROP_BLACK, "black surrounds the glass");
+    Test_Check(root->children[GLASS].child_count == LAYERS && layers[0].rock && layers[1].fade_down == 1 &&
+                   layers[2].fit == MWUI_FIT_TILE_DOWN,
+               "the glass is the rock, the shade and the scanlines, with no glow of a console");
+    const MwuiNode *actions = &root->children[root->child_count - 1];
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+        const MwuiTheme *theme = mwui_theme_shared();
+        const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
+        const float unit = fminf(w / 4.0f, h / 3.0f);
+        const int count = mwui_layout(root, theme, (MwuiRect){0.0f, 0.0f, w, h}, 3.0f * unit / theme->design_h, boxes,
+                                      UI_SCENE_MAX_BOXES);
+        Test_Check(count > 0, "the page solves over the whole window");
+        const MwuiRect *glass = box_of(boxes, count, &layers[0]);
+        for (int i = 0; i < LAYERS; i++) {
+            const MwuiRect *layer = box_of(boxes, count, &layers[i]);
+            Test_Check(layers[i].soft.rows == 0.0f && layer->x0 == glass->x0 && layer->x1 == glass->x1 &&
+                           layer->y0 == glass->y0 && layer->y1 == glass->y1,
+                       "every layer fills one rectangle with square ends");
+        }
+        Test_Check(glass->x0 >= 0.0f && glass->x1 <= w && fabsf(glass->x1 - glass->x0 - 4.0f * unit) <= 1.0f,
+                   "the glass is as wide as a 4:3 picture in the window");
+        const float edge = 4.0f * unit / (float)MWUI_PAGE_COLUMNS;
+        Test_Check(box_of(boxes, count, &root->children[ROWS].children[PORTRAIT])->x0 >= glass->x0 + 4.0f * edge,
+                   "the portraits keep clear of the left edge");
+        Test_Check(box_of(boxes, count, &root->children[HEADINGS].children[0])->y0 >= glass->y0 + 4.0f * edge,
+                   "the headings keep clear of the top edge");
+        Test_Check(box_of(boxes, count, actions)->y1 <= glass->y1 - 2.0f * edge, "the actions keep clear of the bottom edge");
     }
 }
 
@@ -448,7 +490,8 @@ static void level_name(void) {
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
         const int count = solve(&test_matrix_sizes[s], root, boxes);
         const MwuiRect *name = box_of(boxes, count, level), *glass = box_of(boxes, count, &root->children[GLASS].children[0]);
-        Test_Check(name->y0 >= glass->y1 && name->y1 <= boxes[0].rect.y1, "the level name stands under the panel, on the page");
+        Test_Check(name->y0 > glass->y1 && name->y1 <= boxes[0].rect.y1,
+                   "the level name stands under the panel with a gap, on the page");
         Test_Check(name->x1 <= glass->x1 && name->x1 > glass->x1 - 0.1f * (glass->x1 - glass->x0), "it ends at the right corner");
     }
 }
@@ -1031,7 +1074,7 @@ int main(int argc, char **argv) {
         {"action_row", action_row},     {"save_line", save_line},       {"arena_page", arena_page},
         {"sweep", sweep},               {"refusals", refusals},         {"no_countdown", no_countdown},
         {"split_combos", split_combos_centred}, {"medals", medals},     {"uniform_height", uniform_height},
-        {"column_lines", column_lines}, {"level_name", level_name},
+        {"column_lines", column_lines}, {"level_name", level_name},   {"plain_glass", plain_glass},
 #ifdef RESULTS_GAME_SNAPSHOT
         {"bots_only", bots_only},
 #endif

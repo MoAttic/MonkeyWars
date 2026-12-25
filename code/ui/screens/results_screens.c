@@ -2,15 +2,18 @@
 /**
  * @module Declarative UI_Scene trees for screens 17 (match results) and 18 (results model preview) and the sweep before them.
  *
- * Screen 17 is the cartridge results page on the menu grid of the archive: the glass panel with the score table, gold lines
- * between its columns, SAVE, CONTINUE and QUIT in one row in its foot and the level name in white under its right corner. The
+ * Screen 17 is the cartridge results page on the menu grid of the archive: a plain rectangle of glass over the rock with the
+ * score table, gold lines between its columns, SAVE, CONTINUE and QUIT in one row in its foot and the level name in white
+ * under its right corner. Everything around the glass is black. The page keeps its cells square and is as wide as the 4:3
+ * picture of the cartridge, so a wider window shows more black and never a wider or narrower table. The
  * table holds one row per player, bots included, best first: the character portrait, the name over the rank or difficulty,
  * FRAGS, DEATHS, two columns the goal of the match picks, HIT% and TAGS in a Quickmatch, and the new medals of the player, up
  * to two. SAVE is greyed while no player came from a Controller Pak, and always after a Quickmatch, which saves nothing.
  * The image 103 sweep covers the finished match before either screen
  * opens: one node a tick, twelve black pictures and a solid black fill.
  * The model preview transform {0.3, 0.009, 3.0, -5.0, -100, -30} and the fill {150, 255} belong to the game side render.
- * No pixel size is written here: every box of screen 17 is in cells of the menu grid, measured on a frame of the cartridge.
+ * No pixel size is written here: every box of screen 17 is in cells of the menu grid, read from a frame of the cartridge
+ * in an emulator.
  */
 #include <ctype.h>
 #include <math.h>
@@ -42,10 +45,24 @@ enum { RESULTS_WORDS_CAPACITY = RESULTS_TITLE_CAPACITY + 1, RESULTS_KEY_CAPACITY
 /** The rows the table has room for at the spacing of the cartridge. */
 enum { TABLE_ROWS = 4 };
 
-/** The heading line, the table and the height of a line of each font, in cells of the menu grid. */
-static constexpr float HEADING_Y = 26.0f;
-static constexpr float TABLE_Y = 40.0f;
-static constexpr float TABLE_H = 134.0f;
+/** The page is as wide as the 4:3 picture of the cartridge at the most, whatever the window. */
+static const MwuiWiden k_picture_widen = {.from = MWUI_PAGE_COLUMNS, .most = MWUI_PAGE_ROWS * 4.0f / 3.0f};
+
+/** The rows of the glass, the heading line, the table, the save line, the actions and the level name, and the height of a line
+ * of each font, in cells of the menu grid. */
+static constexpr float GLASS_Y = 13.0f;
+static constexpr float GLASS_H = 195.0f;
+static constexpr float HEADING_Y = 22.0f;
+static constexpr float TABLE_Y = 36.0f;
+static constexpr float TABLE_H = 144.0f;
+static constexpr float STATUS_Y = 181.0f;
+static constexpr float STATUS_H = 9.0f;
+static constexpr float ACTION_Y = 190.0f;
+static constexpr float ACTION_H = 15.0f;
+static constexpr float LEVEL_Y = 211.0f;
+/** The words and pictures keep clear of both sides of the glass. */
+static constexpr float INSET_X = 6.0f;
+static constexpr float INSET_W = (float)MWUI_PAGE_COLUMNS - 2.0f * INSET_X;
 static constexpr float VALUE_H = 12.0f;
 static constexpr float SMALL_H = 10.0f;
 
@@ -53,18 +70,27 @@ static constexpr float SMALL_H = 10.0f;
 static const struct {
     float x, w;
 } k_columns[CELL_COUNT] = {
-    [CELL_PORTRAIT] = {45, 22}, [CELL_NAME] = {69, 45},    [CELL_TITLE] = {69, 45},   [CELL_FRAGS] = {114, 24},
-    [CELL_DEATHS] = {139, 24},  [CELL_FIRST] = {163, 24},  [CELL_SECOND] = {190, 20}, [CELL_MEDALS] = {213, 31},
+    [CELL_PORTRAIT] = {INSET_X, 32}, [CELL_NAME] = {41, 61},   [CELL_TITLE] = {41, 61},   [CELL_FRAGS] = {103, 32},
+    [CELL_DEATHS] = {139, 36},       [CELL_FIRST] = {178, 30}, [CELL_SECOND] = {213, 28}, [CELL_MEDALS] = {244, 34},
 };
 
 /** A gold line down the table. It is clear at both ends and brightest in the middle. */
 #define TABLE_LINE(x)                                                                                                   \
-    {.kind = MWUI_FILL, .gold = 1, .alpha = 140, .fade_down = -1, .cells = {(x), 40, 1, 67}},                           \
-    {.kind = MWUI_FILL, .gold = 1, .alpha = 140, .fade_down = 1, .cells = {(x), 107, 1, 67}}
+    {.kind = MWUI_FILL, .gold = 1, .alpha = 140, .fade_down = -1, .cells = {(x), TABLE_Y, 1, TABLE_H / 2}},             \
+    {.kind = MWUI_FILL, .gold = 1, .alpha = 140, .fade_down = 1, .cells = {(x), TABLE_Y + TABLE_H / 2, 1, TABLE_H / 2}}
 
-static const MwuiNode k_glass[] = {PAGE_SCREEN_GLASS(36, 211)};
-/** The lines right of FRAGS, DEATHS and the two columns of the goal. The last one parts the medals from the values. */
-static const MwuiNode k_lines[] = {TABLE_LINE(138), TABLE_LINE(162), TABLE_LINE(188), TABLE_LINE(210)};
+/** The glass of the page: the rock, the shade over it that clears downward and the scanlines. It has square ends and no glow
+ * of a console at its sides, for no console stands beside it. */
+static const MwuiNode k_glass[] = {
+    {.kind = MWUI_FILL, .rock = 1, .hold = MWUI_HOLD_SPAN, .cells = {0, GLASS_Y, MWUI_PAGE_COLUMNS, GLASS_H}},
+    {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .fade_down = 1, .hold = MWUI_HOLD_SPAN,
+     .cells = {0, GLASS_Y, MWUI_PAGE_COLUMNS, GLASS_H}},
+    {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA,
+     .hold = MWUI_HOLD_SPAN, .cells = {0, GLASS_Y, MWUI_PAGE_COLUMNS, GLASS_H}},
+};
+/** The lines right of FRAGS, DEATHS and the two columns of the goal, each in the gap between two columns. The last one parts
+ * the medals from the values. */
+static const MwuiNode k_lines[] = {TABLE_LINE(137), TABLE_LINE(176), TABLE_LINE(210), TABLE_LINE(242)};
 
 static ResultsView s_view;
 static int s_sweep_active;
@@ -403,7 +429,7 @@ static MwuiNode action_row(bool can_save) {
         actions[i].bank = UI_FONT_STYLE_HIGHLIGHT;
         actions[i].weight = 1.0f;
     }
-    return (MwuiNode){.kind = MWUI_HBOX, MWUI_CHILDREN(actions), .cells = {38, 183, 207, 16}};
+    return (MwuiNode){.kind = MWUI_HBOX, MWUI_CHILDREN(actions), .cells = {INSET_X, ACTION_Y, INSET_W, ACTION_H}};
 }
 
 /**
@@ -436,13 +462,15 @@ static const MwuiNode *results_build(void *state, int *focus_id) {
     children[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_lines)};
     if (s_view.save[0] != '\0') {
         children[count++] = small_label("results.save", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, RESULTS_ALPHA_STATUS,
-                                        (MwuiCells){38, 174, 207, 9});
+                                        (MwuiCells){INSET_X, STATUS_Y, INSET_W, STATUS_H});
     }
-    children[count++] = small_label("results.level", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_RIGHT, 0,
-                                    (MwuiCells){39, 203, 200, SMALL_H});
+    MwuiNode level = small_label("results.level", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_RIGHT, 0,
+                                 (MwuiCells){INSET_X, LEVEL_Y, INSET_W, SMALL_H});
+    level.hold = MWUI_HOLD_RIGHT;
+    children[count++] = level;
     const bool can_save = s_view.can_save && !s_view.quick;
     children[count++] = action_row(can_save);
-    root = (MwuiNode){.kind = MWUI_PAGE, .children = children, .child_count = count};
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_picture_widen, .children = children, .child_count = count};
     if (*focus_id == 0) {
         *focus_id = can_save ? RESULTS_ROW_SAVE : RESULTS_ROW_CONTINUE;
     }
@@ -513,7 +541,7 @@ static const char *results_text(void *state, const char *key) {
 /** Registers the match results, results model preview and results sweep screens. */
 void UI_ScreensResults(void) {
     const UI_ScreenDef results = {.owner = RESULTS_OWNER_RESULTS,
-                                  .backdrop = UI_BACKDROP_ROCK,
+                                  .backdrop = UI_BACKDROP_BLACK,
                                   .layer = UI_LAYER_MENU,
                                   .name = "results",
                                   .type = &UI_SCREEN_MENU,

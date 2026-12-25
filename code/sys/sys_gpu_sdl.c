@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The desktop GPU device: SDL_GPU over the SPIR-V the shared shader bodies compile to.
+ * @module The desktop GPU device: SDL_GPU over the shared shader bodies, Direct3D 12 with DXIL on Windows and Vulkan
+ * with SPIR-V elsewhere.
  *
  * It holds every SDL_GPU object of the video path: the device, the shaders and pipelines, the colour and depth targets,
  * the mesh and lighting buffers, the texture set, and the armed capture. sys_video.c drives it through Sys_GpuDevice.
@@ -29,6 +30,15 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+
+/* The one shader format this build embeds (cmake/shaders.cmake), and so the one SDL_GPU driver it can open. */
+#ifdef SDL_PLATFORM_WINDOWS
+#define SHADER_FORMAT SDL_GPU_SHADERFORMAT_DXIL
+#define SHADER_FORMAT_PROPERTY SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXIL_BOOLEAN
+#else
+#define SHADER_FORMAT SDL_GPU_SHADERFORMAT_SPIRV
+#define SHADER_FORMAT_PROPERTY SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN
+#endif
 
 static SDL_GPUDevice *device;
 /* The largest image and framebuffer edge the open device makes. */
@@ -177,9 +187,9 @@ static bool submit_after_acquire_failed(SDL_GPUCommandBuffer *buffer, const char
 }
 
 /**
- * Makes one SPIR-V shader.
+ * Makes one shader of the build's format.
  *
- * @param bytes The SPIR-V words.
+ * @param bytes The shader bytes.
  * @param size Their byte count.
  * @param stage Vertex or fragment.
  * @param uniforms Uniform buffer count.
@@ -192,7 +202,7 @@ static SDL_GPUShader *create_shader(const unsigned char *bytes, size_t size, SDL
     const SDL_GPUShaderCreateInfo info = {.code_size = size,
                                           .code = bytes,
                                           .entrypoint = "main",
-                                          .format = SDL_GPU_SHADERFORMAT_SPIRV,
+                                          .format = SHADER_FORMAT,
                                           .stage = stage,
                                           .num_uniform_buffers = uniforms,
                                           .num_samplers = samplers_count,
@@ -992,7 +1002,7 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
         return true; /* Input and audio need a window, but the dummy driver has no GPU surface. */
     const char *driver = SDL_GetCurrentVideoDriver();
     SDL_PropertiesID properties = SDL_CreateProperties();
-    (void)SDL_SetBooleanProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
+    (void)SDL_SetBooleanProperty(properties, SHADER_FORMAT_PROPERTY, true);
     if (selected_driver[0])
         (void)SDL_SetStringProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, selected_driver);
     Sys_Log("video: creating the GPU device");
@@ -1008,8 +1018,8 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     char limit[96];
     (void)snprintf(limit, sizeof limit, "video: the GPU makes targets up to %u pixels a side", max_edge);
     Sys_Log(limit);
-    /* An offscreen window has no presentation surface. Render and read back the same targets without asking the Vulkan
-     * driver for a swapchain. */
+    /* An offscreen window has no presentation surface. Render and read back the same targets without asking the driver
+     * for a swapchain. */
     if (!driver || strcmp(driver, "offscreen")) {
         Sys_Log("video: claiming the window");
         if (!SDL_ClaimWindowForGPUDevice(device, window))
@@ -1872,7 +1882,8 @@ static void gpu_wait_idle(void) {
 
 /**
  * Chooses the driver the next open asks for. SDL_GPU has no OpenGL driver and no software switch: software asks for the
- * Vulkan driver and the caller checks that the device says it is software.
+ * Vulkan driver and the caller checks that the device says it is software. A DXIL build holds no Vulkan shaders, so it
+ * takes auto alone.
  *
  * @param renderer auto, opengl, vulkan or software.
  * @param adapter auto or a name the caller matches against the adapter the open device reports.
@@ -1884,7 +1895,8 @@ static bool gpu_select(const char *renderer, const char *adapter, char *error, s
     (void)adapter; /* SDL_GPU 3.2 takes no adapter, so the caller checks the opened device against it. */
     if (!strcmp(renderer, "auto")) {
         selected_driver[0] = '\0';
-    } else if (!strcmp(renderer, "vulkan") || !strcmp(renderer, "software")) {
+    } else if (SHADER_FORMAT == SDL_GPU_SHADERFORMAT_SPIRV &&
+               (!strcmp(renderer, "vulkan") || !strcmp(renderer, "software"))) {
         (void)snprintf(selected_driver, sizeof selected_driver, "vulkan");
     } else {
         (void)snprintf(error, size, "the %s renderer does not exist in the SDL_GPU backend of this build", renderer);

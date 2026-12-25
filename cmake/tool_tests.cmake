@@ -22,6 +22,9 @@ rage_script_test(capture_check_clip tools/capture/test_check_clip.sh)
 add_test(NAME dep_archive COMMAND "${CMAKE_COMMAND}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/dep-archive-test"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_dep_archive.cmake")
 set_tests_properties(dep_archive PROPERTIES LABELS unit)
+add_test(NAME embed_dxil COMMAND "${CMAKE_COMMAND}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/embed-test"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_embed.cmake")
+set_tests_properties(embed_dxil PROPERTIES LABELS unit)
 foreach(ci publish commit_msg release_workflow match_markers)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/test_${ci}.sh")
         rage_script_test(ci_${ci} tools/ci/test_${ci}.sh)

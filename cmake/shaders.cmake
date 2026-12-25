@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Compiles the shared GLSL stage bodies in code/sys/shaders. Each body has no version line. The prologue in front of it is
-# prologue_spirv.glsl for glslangValidator on the desktop (SPIR-V for SDL_GPU) and prologue_es3.glsl on Android, where the
-# joined text is embedded for GLES 3.0. Both targets write generated/<shader>_<stage>.h with the symbol <shader>_<stage>.
+# prologue_spirv.glsl on the desktop and prologue_es3.glsl on Android, where the joined text is embedded for GLES 3.0.
+# The desktop bytes are what the platform's one SDL_GPU driver takes: Linux embeds the SPIR-V of glslangValidator for
+# Vulkan. Windows embeds DXIL for Direct3D 12, which SPIRV-Cross and then DXC make from that SPIR-V, so a PC or VM with no
+# Vulkan driver draws on its Direct3D 12 hardware or on WARP. Every target writes generated/<shader>_<stage>.h with the
+# symbol <shader>_<stage>.
 set(shader_dir "${CMAKE_CURRENT_SOURCE_DIR}/code/sys/shaders")
 set(shader_gen "${CMAKE_CURRENT_BINARY_DIR}/generated")
 set(shader_headers)
@@ -13,64 +16,87 @@ else()
     set(shader_prologue "${shader_dir}/prologue_spirv.glsl")
 endif()
 
-# The prologue and a body are joined when CMake configures, and CMake configures again when either changes.
+# The Windows shader tools run on the build host: DXC from its pinned release, and SPIRV-Cross built from its pin with the
+# host's Clang, so no toolchain setting of the cross build reaches it.
+if(WIN32)
+    if(NOT CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_HOST_SYSTEM_PROCESSOR STREQUAL "x86_64")
+        message(FATAL_ERROR "Windows shaders: the pinned DXC runs on x86_64 Linux, not on "
+            "${CMAKE_HOST_SYSTEM_PROCESSOR} ${CMAKE_HOST_SYSTEM_NAME}")
+    endif()
+    include(ExternalProject)
+    rage_dep_archive(dxc 96faadc7f5c282d2ffda49804beb4c3ee38127bc252b723234e3c5cdf7aa39a1b
+        https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.9.2609/linux_dxc_2026_09_28.x86_x64.tar.gz)
+    FetchContent_MakeAvailable(dxc)
+    set(shader_dxc "${dxc_SOURCE_DIR}/bin/dxc")
+    # SOURCE_SUBDIR names no directory, so the sources are fetched and not added to this build.
+    rage_dep(spirv_cross https://github.com/KhronosGroup/SPIRV-Cross.git 1a6169566c73d3da552748fc372fe2bbb856e46e
+        SOURCE_SUBDIR rage-fetch-only)
+    FetchContent_MakeAvailable(spirv_cross)
+    get_filename_component(shader_clang_dir "${CMAKE_C_COMPILER}" DIRECTORY)
+    find_program(RAGE_HOST_CXX NAMES clang++-${RAGE_REQUIRED_CLANG_MAJOR} clang++ HINTS "${shader_clang_dir}" REQUIRED
+        NO_DEFAULT_PATH DOC "Host C++ compiler for SPIRV-Cross")
+    set(shader_cross_dir "${CMAKE_BINARY_DIR}/host-tools/spirv-cross")
+    set(shader_cross "${shader_cross_dir}/spirv-cross")
+    ExternalProject_Add(rage_spirv_cross
+        SOURCE_DIR "${spirv_cross_SOURCE_DIR}"
+        BINARY_DIR "${shader_cross_dir}"
+        CMAKE_ARGS -DCMAKE_BUILD_TYPE=Release "-DCMAKE_CXX_COMPILER=${RAGE_HOST_CXX}"
+            "-DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}" -DSPIRV_CROSS_ENABLE_TESTS=OFF
+        BUILD_COMMAND "${CMAKE_COMMAND}" --build "${shader_cross_dir}" --target spirv-cross
+        BUILD_BYPRODUCTS "${shader_cross}"
+        INSTALL_COMMAND "")
+endif()
+
+# The prologue is joined to a body when CMake configures, and CMake configures again when either changes.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_prologue}")
 file(READ "${shader_prologue}" shader_prologue_text)
 file(MAKE_DIRECTORY "${shader_gen}")
 
+# rage_shader(<symbol> <vert|frag> <body file> <define lines>): generated/<symbol>.h from the prologue, the defines and
+# the body.
+function(rage_shader symbol stage body defines)
+    set(joined "${shader_gen}/${symbol}.glsl")
+    set(output "${shader_gen}/${symbol}.h")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_dir}/${body}")
+    file(READ "${shader_dir}/${body}" body_text)
+    file(WRITE "${joined}" "${shader_prologue_text}\n${defines}${body_text}")
+    set(commands)
+    set(tools)
+    if(RAGE_ANDROID)
+        set(embedded "${joined}")
+    else()
+        set(spirv "${shader_gen}/${symbol}.spv")
+        set(commands COMMAND ${GLSLANG_VALIDATOR} -S ${stage} -V "${joined}" -o "${spirv}")
+        set(embedded "${spirv}")
+    endif()
+    if(WIN32)
+        set(hlsl "${shader_gen}/${symbol}.hlsl")
+        set(embedded "${shader_gen}/${symbol}.dxil")
+        set(profile_vert vs_6_0)
+        set(profile_frag ps_6_0)
+        list(APPEND commands
+            COMMAND "${shader_cross}" "${spirv}" --hlsl --shader-model 60 --output "${hlsl}"
+            COMMAND "${shader_dxc}" -nologo -T ${profile_${stage}} -E main -Fo "${embedded}" "${hlsl}")
+        set(tools rage_spirv_cross "${shader_cross}" "${shader_dxc}")
+    endif()
+    add_custom_command(OUTPUT "${output}"
+        ${commands}
+        COMMAND ${CMAKE_COMMAND} "-DINPUT=${embedded}" "-DOUTPUT=${output}" "-DSYMBOL=${symbol}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake"
+        DEPENDS "${joined}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake" ${tools} VERBATIM)
+    set(shader_headers ${shader_headers} "${output}" PARENT_SCOPE)
+endfunction()
+
 foreach(stage vert frag)
-    foreach(shader triangle)
-        set(body "${shader_dir}/${shader}.${stage}")
-        set(joined "${shader_gen}/${shader}.${stage}.glsl")
-        set(output "${shader_gen}/${shader}_${stage}.h")
-        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${body}")
-        file(READ "${body}" shader_body_text)
-        file(WRITE "${joined}" "${shader_prologue_text}\n${shader_body_text}")
-        if(RAGE_ANDROID)
-            set(embedded "${joined}")
-        else()
-            set(embedded "${shader_gen}/${shader}.${stage}.spv")
-        endif()
-        set(compile_commands)
-        if(NOT RAGE_ANDROID)
-            set(compile_commands COMMAND ${GLSLANG_VALIDATOR} -S "${stage}" -V "${joined}" -o "${embedded}")
-        endif()
-        add_custom_command(OUTPUT "${output}"
-            ${compile_commands}
-            COMMAND ${CMAKE_COMMAND} "-DINPUT=${embedded}" "-DOUTPUT=${output}" "-DSYMBOL=${shader}_${stage}"
-                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake"
-            DEPENDS "${joined}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake" VERBATIM)
-        list(APPEND shader_headers "${output}")
-    endforeach()
+    rage_shader(triangle_${stage} ${stage} triangle.${stage} "")
 endforeach()
 
 # The mesh fragment stage is also built as three smaller bodies, selected by RW_VARIANT (1 plain, 2 glyph, 3 lit). A draw
 # that needs no lights, no combiner program and no volumetric fog runs the plain body, a lit draw with no shadow casters
-# runs the lit body, and a glyph runs the glyph body, so a device with no hardware (a software Vulkan) neither compiles nor
-# steps the whole body for every pixel. Each writes
-# generated/triangle_<variant>_frag.h with the symbol triangle_<variant>_frag.
-set(shader_variant_plain 1)
-set(shader_variant_glyph 2)
-set(shader_variant_lit 3)
-foreach(variant plain glyph lit)
-    set(body "${shader_dir}/triangle.frag")
-    set(joined "${shader_gen}/triangle_${variant}.frag.glsl")
-    set(output "${shader_gen}/triangle_${variant}_frag.h")
-    file(READ "${body}" shader_body_text)
-    file(WRITE "${joined}" "${shader_prologue_text}\n#define RW_VARIANT ${shader_variant_${variant}}\n${shader_body_text}")
-    if(RAGE_ANDROID)
-        set(embedded "${joined}")
-        set(compile_commands)
-    else()
-        set(embedded "${shader_gen}/triangle_${variant}.frag.spv")
-        set(compile_commands COMMAND ${GLSLANG_VALIDATOR} -S frag -V "${joined}" -o "${embedded}")
-    endif()
-    add_custom_command(OUTPUT "${output}"
-        ${compile_commands}
-        COMMAND ${CMAKE_COMMAND} "-DINPUT=${embedded}" "-DOUTPUT=${output}" "-DSYMBOL=triangle_${variant}_frag"
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake"
-        DEPENDS "${joined}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake" VERBATIM)
-    list(APPEND shader_headers "${output}")
-endforeach()
+# runs the lit body, and a glyph runs the glyph body, so a device with no hardware (a software rasterizer) neither compiles
+# nor steps the whole body for every pixel.
+rage_shader(triangle_plain_frag frag triangle.frag "#define RW_VARIANT 1\n")
+rage_shader(triangle_glyph_frag frag triangle.frag "#define RW_VARIANT 2\n")
+rage_shader(triangle_lit_frag frag triangle.frag "#define RW_VARIANT 3\n")
 
 add_custom_target(rage_shaders DEPENDS ${shader_headers})

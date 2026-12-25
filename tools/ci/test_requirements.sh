@@ -190,8 +190,8 @@ same "$release" "key: android-sdk-v1-p${platform#android-}-bt$tools-ndk$ndk"
 
 # 8. The source pins match CMake, both ways. MoTech keeps its pin in two variables.
 {
-    sed -n 's/^rage_dep(\([A-Za-z][A-Za-z0-9_]*\) \(https:[^ ]*\) \([0-9a-f]*\).*/\1=\2@\3/p' \
-        cmake/deps.cmake cmake/sdl3.cmake cmake/install.cmake CMakeLists.txt
+    sed -n 's/^ *rage_dep(\([A-Za-z][A-Za-z0-9_]*\) \(https:[^ ]*\) \([0-9a-f]*\).*/\1=\2@\3/p' \
+        cmake/deps.cmake cmake/sdl3.cmake cmake/shaders.cmake cmake/install.cmake CMakeLists.txt
     url=$(sed -n 's/^set(MOTECH_GIT_URL "\([^"]*\)".*/\1/p' cmake/motech.cmake)
     tag=$(sed -n 's/^set(MOTECH_GIT_TAG "\([^"]*\)".*/\1/p' cmake/motech.cmake)
     echo "MoTech=$url@$tag"

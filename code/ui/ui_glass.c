@@ -199,6 +199,15 @@ static int draw_sides(const Pane *pane, const Rows *rows)
     return status;
 }
 
+/**
+ * Draws a pane in one pass from its top row to its foot, then its two sides.
+ * @param r The renderer.
+ * @param look The look.
+ * @param box The pane.
+ * @param scale The window pixels of one design unit.
+ * @param dip The depth of the static.
+ * @return A MoTechStatus.
+ */
 int UI_GlassDraw(const MoTechRendererApi *r, const MwuiGlass *look, MwuiRect box, float scale, float dip)
 {
     const Pane pane = pane_of(r, look, box, scale, dip);
@@ -219,6 +228,14 @@ int UI_GlassDraw(const MoTechRendererApi *r, const MwuiGlass *look, MwuiRect box
     return status == MOTECH_OK ? draw_sides(&pane, &rows) : status;
 }
 
+/**
+ * Draws the dark bands over the words.
+ * @param r The renderer.
+ * @param look The look.
+ * @param box The pane.
+ * @param scale The window pixels of one design unit.
+ * @return A MoTechStatus.
+ */
 int UI_GlassOver(const MoTechRendererApi *r, const MwuiGlass *look, MwuiRect box, float scale)
 {
     const Pane pane = pane_of(r, look, box, scale, 0.0f);

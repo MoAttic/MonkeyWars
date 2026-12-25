@@ -24,6 +24,11 @@ typedef struct Canvas {
 
 static Canvas canvas;
 
+/**
+ * Lays a color over a pixel.
+ * @param pixel The pixel.
+ * @param c The color with its alpha.
+ */
 static void blend(float pixel[3], MoTechColor c)
 {
     const float a = (float)c.a / 255.0f;
@@ -32,6 +37,12 @@ static void blend(float pixel[3], MoTechColor c)
         pixel[i] = pixel[i] * (1.0f - a) + over[i] * a;
 }
 
+/**
+ * Draws a quad on the canvas, as the renderer does.
+ * @param self The canvas.
+ * @param q The quad.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for the quad the canvas refuses.
+ */
 static int draw(void *self, const MoTechQuad *q)
 {
     Canvas *to = self;
@@ -54,6 +65,10 @@ static int draw(void *self, const MoTechQuad *q)
 
 static const MoTechRendererApi api = {.self = &canvas, .draw_quad = draw};
 
+/**
+ * Clears the canvas to an even stone and stands its two columns in a pane.
+ * @param box The pane.
+ */
 static void clear(MwuiRect box)
 {
     memset(&canvas, 0, sizeof canvas);
@@ -66,7 +81,14 @@ static void clear(MwuiRect box)
             canvas.middle[y][i] = canvas.edge[y][i] = (float)STONE;
 }
 
-/** The mean of one channel over a part of the pane, from and to as shares of its height. */
+/**
+ * Gives the mean of one channel over a part of the pane.
+ * @param box The pane.
+ * @param channel The channel, 0 to 2.
+ * @param from The upper end, a share of the height of the pane.
+ * @param to The lower end, the same.
+ * @return The mean.
+ */
 static float mean(MwuiRect box, int channel, float from, float to)
 {
     const float h = box.y1 - box.y0;
@@ -77,13 +99,22 @@ static float mean(MwuiRect box, int channel, float from, float to)
     return sum / (float)(b - a);
 }
 
-/** The main menu's place in a window of the given lines. */
+/**
+ * Gives the main menu's place in a window.
+ * @param lines The height of the window.
+ * @return The pane.
+ */
 static MwuiRect menu_box(int lines)
 {
     const float scale = (float)lines / 240.0f;
     return (MwuiRect){floorf(126.0f * scale), floorf(52.0f * scale), floorf(300.0f * scale), floorf(188.0f * scale)};
 }
 
+/**
+ * Checks a pane at one size: whole pixels, each drawn once, its shade, its light, its bands and its edge.
+ * @param look The look.
+ * @param lines The height of the window.
+ */
 static void check_size(const MwuiGlass *look, int lines)
 {
     const float scale = (float)lines / 240.0f;
@@ -124,7 +155,10 @@ static void check_size(const MwuiGlass *look, int lines)
     }
 }
 
-/** A pane that folds keeps the bands where the window has them. */
+/**
+ * Checks that a pane that folds keeps the bands where the window has them.
+ * @param look The look.
+ */
 static void check_bands_stand(const MwuiGlass *look)
 {
     const MwuiRect box = menu_box(1080);
@@ -144,7 +178,11 @@ static void check_bands_stand(const MwuiGlass *look)
     Test_Check(moved == 0, "a band stays where it is while the pane folds");
 }
 
-/** The deepest static on the stone behind the original's menu: red falls by a fifth and more at the top and rises at the foot. */
+/**
+ * Checks the deepest static on the stone behind the original's menu: red falls by a fifth and more at the top and rises at
+ * the foot.
+ * @param look The look.
+ */
 static void check_static(const MwuiGlass *look)
 {
     const MwuiRect box = menu_box(1080);
@@ -162,6 +200,10 @@ static void check_static(const MwuiGlass *look)
     Test_Check(foot > 0.10f && foot < 0.22f, "the foot gets brighter, about a sixth in red");
 }
 
+/**
+ * Runs the checks.
+ * @return 0 when all of them hold.
+ */
 int main(void)
 {
     const MwuiGlass *look = &mwui_theme_shared()->glass;

@@ -309,7 +309,7 @@ static void put_vertex(R_Vertex *vertex, const float at[2], const float uv[2], M
 }
 
 /**
- * Registers the material of a 2D draw: no depth, straight alpha, clamped nearest sampling.
+ * Registers the material of a 2D draw: no depth, straight alpha, clamped linear sampling.
  *
  * @param image Image to sample, or nullptr for a flat fill.
  * @param material Receives the material handle.
@@ -863,8 +863,34 @@ static int api_draw_quad(void *self, const MoTechQuad *quad) {
     return push_draw(vertices, 4, indices, 6, material, viewport);
 }
 
+/** One axis of a 9 slice part. */
+typedef struct {
+    float start, size;
+} SliceSpan;
+
 /**
- * Draws a 9 slice panel as nine textured rectangles in one draw.
+ * Cuts one axis of a 9 slice part into three spans for linear sampling. The first and last half texel of the part hold the
+ * colour of its outer texel, so no neighbouring part bleeds in, and the middle span maps texels to pixels unchanged.
+ *
+ * @param dst The part on the target.
+ * @param src The part in the image, in texels.
+ * @param image_size Size of the image on this axis, in texels.
+ * @param at Receives the four positions that bound the spans.
+ * @param uv Receives the texture coordinate at each position.
+ */
+static void slice_axis(SliceSpan dst, SliceSpan src, float image_size, float at[4], float uv[4]) {
+    const float half = fminf(0.5f, src.size * 0.5f);
+    const float margin = src.size > 0.0f ? dst.size * (half / src.size) : 0.0f;
+    at[0] = dst.start;
+    at[1] = dst.start + margin;
+    at[2] = dst.start + dst.size - margin;
+    at[3] = dst.start + dst.size;
+    uv[0] = uv[1] = (src.start + half) / image_size;
+    uv[2] = uv[3] = (src.start + src.size - half) / image_size;
+}
+
+/**
+ * Draws a 9 slice panel as nine textured parts in one draw, each part clamped to its own texels.
  *
  * @param self Unused.
  * @param slice Panel with its image and borders.
@@ -890,17 +916,22 @@ static int api_draw_9slice(void *self, const MoTech9Slice *slice) {
     motech_ui_nine_slice((MoTechRect){0.0f, 0.0f, iw, ih}, slice->src_border, src_parts);
     motech_ui_nine_slice(slice->dst, slice->dst_border, dst_parts);
     const MoTechViewport viewport = effective_viewport();
-    R_Vertex vertices[36] = {0};
-    uint32_t indices[54] = {0};
-    for (uint32_t part = 0; part < 9; ++part) {
-        const MoTechRect t = src_parts[part];
-        const float uv[4] = {t.x / iw, t.y / ih, (t.x + t.w) / iw, (t.y + t.h) / ih};
-        put_rect(&vertices[(size_t)part * 4], dst_parts[part], uv, slice->color, viewport);
-        const uint32_t base = part * 4;
+    R_Vertex vertices[9 * 9 * 4] = {0};
+    uint32_t indices[9 * 9 * 6] = {0};
+    for (uint32_t cell = 0; cell < 9 * 9; ++cell) {
+        const MoTechRect t = src_parts[cell / 9], d_part = dst_parts[cell / 9];
+        const uint32_t column = cell % 9 % 3, row = cell % 9 / 3;
+        float x[4], y[4], u[4], v[4];
+        slice_axis((SliceSpan){d_part.x, d_part.w}, (SliceSpan){t.x, t.w}, iw, x, u);
+        slice_axis((SliceSpan){d_part.y, d_part.h}, (SliceSpan){t.y, t.h}, ih, y, v);
+        const MoTechRect rect = {x[column], y[row], x[column + 1] - x[column], y[row + 1] - y[row]};
+        const float uv[4] = {u[column], v[row], u[column + 1], v[row + 1]};
+        put_rect(&vertices[(size_t)cell * 4], rect, uv, slice->color, viewport);
+        const uint32_t base = cell * 4;
         const uint32_t quad[6] = {base, base + 1, base + 2, base, base + 2, base + 3};
-        memcpy(&indices[(size_t)part * 6], quad, sizeof quad);
+        memcpy(&indices[(size_t)cell * 6], quad, sizeof quad);
     }
-    return push_draw(vertices, 36, indices, 54, material, viewport);
+    return push_draw(vertices, 9 * 9 * 4, indices, 9 * 9 * 6, material, viewport);
 }
 
 /**

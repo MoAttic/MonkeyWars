@@ -5,13 +5,21 @@
 #include "renderer/r_plugin.h"
 #include "renderer/r_smp.h"
 #include "test_check.h"
+#include "test_matrix.h"
 
 #include <SDL3/SDL_stdinc.h>
+#include <math.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 
 enum { TARGET = 16 };
+
+/* A 9 slice picture whose nine parts each hold one colour of their own, with unlike borders so no part stands in for
+ * another: columns of 2, 3 and 1 texels, rows of 1, 2 and 2. SLICE_SCALE target pixels show one border texel. */
+enum { SLICE_W = 6, SLICE_H = 5, SLICE_SCALE = 8 };
+static const float slice_cut_x[4] = {0, 2, 5, SLICE_W};
+static const float slice_cut_y[4] = {0, 1, 3, SLICE_H};
 
 static _Atomic uint32_t rendered, presented, uploads;
 static _Atomic size_t last_keep;
@@ -103,6 +111,161 @@ static bool fake_capture(unsigned char **rgb, uint32_t *width, uint32_t *height)
  */
 static void fake_free_capture(unsigned char *rgb) {
     free(rgb);
+}
+
+/**
+ * Finds the texture coordinate a mesh draws at one target pixel position.
+ *
+ * @param mesh Recorded mesh in clip space.
+ * @param target Target width and height in pixels.
+ * @param at Position to the right and downward.
+ * @param uv Receives the texture coordinate.
+ * @return False when no triangle covers the position.
+ */
+static bool mesh_uv_at(const R_Mesh *mesh, const double target[2], const double at[2], double uv[2]) {
+    const double px = at[0], py = at[1];
+    for (size_t i = 0; i + 2 < mesh->index_count; i += 3) {
+        double x[3], y[3];
+        const R_Vertex *corner[3];
+        for (size_t k = 0; k < 3; ++k) {
+            corner[k] = &mesh->vertices[mesh->indices[i + k]];
+            x[k] = ((double)corner[k]->position[0] + 1.0) * 0.5 * target[0];
+            y[k] = (1.0 - (double)corner[k]->position[1]) * 0.5 * target[1];
+        }
+        const double area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
+        if (fabs(area) < 0.01)
+            continue;
+        const double b = ((px - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (py - y[0])) / area;
+        const double c = ((x[1] - x[0]) * (py - y[0]) - (px - x[0]) * (y[1] - y[0])) / area;
+        if (b < -1e-6 || c < -1e-6 || b + c > 1.0 + 1e-6)
+            continue;
+        for (size_t k = 0; k < 2; ++k)
+            uv[k] = (1.0 - b - c) * (double)corner[0]->uv[k] + b * (double)corner[1]->uv[k] + c * (double)corner[2]->uv[k];
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Samples an image as a clamped linear sampler does.
+ *
+ * @param texels RGBA pixels of SLICE_W by SLICE_H.
+ * @param uv Texture coordinate.
+ * @param rgba Receives the colour.
+ */
+static void sample_linear(const uint8_t *texels, const double uv[2], double rgba[4]) {
+    const double tx = uv[0] * SLICE_W - 0.5, ty = uv[1] * SLICE_H - 0.5;
+    const double fx = tx - floor(tx), fy = ty - floor(ty);
+    memset(rgba, 0, 4 * sizeof *rgba);
+    for (int i = 0; i < 4; ++i) {
+        int x = (int)floor(tx) + (i & 1), y = (int)floor(ty) + (i >> 1);
+        x = x < 0 ? 0 : x >= SLICE_W ? SLICE_W - 1 : x;
+        y = y < 0 ? 0 : y >= SLICE_H ? SLICE_H - 1 : y;
+        const double weight = ((i & 1) ? fx : 1.0 - fx) * ((i >> 1) ? fy : 1.0 - fy);
+        for (int ch = 0; ch < 4; ++ch)
+            rgba[ch] += weight * texels[(y * SLICE_W + x) * 4 + ch];
+    }
+}
+
+/**
+ * Probes a panel that fills the target: the edges and the middle of every part, half a pixel inside it. A probe is bad
+ * when nothing covers it, when it samples another texel than the part mapped onto the target with its outer half texels
+ * held, or when the linear sample is not the colour of the part.
+ *
+ * @param mesh Recorded mesh of the panel.
+ * @param texels The picture, nine solid parts.
+ * @param colors Colour of each part, row by row.
+ * @param size Target size.
+ * @return Number of bad probes.
+ */
+static int bad_slice_probes(const R_Mesh *mesh, const uint8_t *texels, const uint8_t colors[9][4],
+                            const TestMatrixSize *size) {
+    const double width = size->width, height = size->height;
+    const double edge_x[4] = {0, slice_cut_x[1] * SLICE_SCALE,
+                              width - (SLICE_W - (double)slice_cut_x[2]) * SLICE_SCALE, width};
+    const double edge_y[4] = {0, slice_cut_y[1] * SLICE_SCALE,
+                              height - (SLICE_H - (double)slice_cut_y[2]) * SLICE_SCALE, height};
+    int bad = 0;
+    for (int probe = 0; probe < 9 * 9; ++probe) {
+        const int part = probe / 9, column = part % 3, row = part / 3;
+        const double w = edge_x[column + 1] - edge_x[column], h = edge_y[row + 1] - edge_y[row];
+        const double at_x[3] = {0.5, w * 0.25, w - 0.5}, at_y[3] = {0.5, h * 0.25, h - 0.5};
+        const double dx = at_x[probe % 3], dy = at_y[probe % 9 / 3];
+        const double target[2] = {width, height}, at[2] = {edge_x[column] + dx, edge_y[row] + dy};
+        double uv[2];
+        if (!mesh_uv_at(mesh, target, at, uv)) {
+            ++bad;
+            continue;
+        }
+        const double left = slice_cut_x[column], right = slice_cut_x[column + 1];
+        const double top = slice_cut_y[row], bottom = slice_cut_y[row + 1];
+        const double want_x = fmin(fmax(left + (right - left) * dx / w, left + 0.5), right - 0.5);
+        const double want_y = fmin(fmax(top + (bottom - top) * dy / h, top + 0.5), bottom - 0.5);
+        bool good = fabs(uv[0] * SLICE_W - want_x) < 0.01 && fabs(uv[1] * SLICE_H - want_y) < 0.01;
+        double rgba[4];
+        sample_linear(texels, uv, rgba);
+        for (int ch = 0; ch < 4; ++ch)
+            good = good && fabs(rgba[ch] - colors[part][ch]) <= 2.0;
+        bad += good ? 0 : 1;
+    }
+    return bad;
+}
+
+/**
+ * Records a panel over every matrix size and checks that linear sampling draws each part in its own colour and place, and
+ * that the same probes catch a shifted picture, a moved panel, a missing piece and a part painted wrong.
+ *
+ * @param api The renderer table.
+ */
+static void nine_slice_linear(const MoTechRendererApi *api) {
+    static const uint8_t colors[9][4] = {{255, 0, 0, 255},   {0, 255, 0, 255},   {0, 0, 255, 255},
+                                         {255, 255, 0, 255}, {255, 0, 255, 255}, {0, 255, 255, 255},
+                                         {255, 255, 255, 255}, {0, 0, 0, 255},   {128, 128, 128, 255}};
+    static uint8_t texels[SLICE_W * SLICE_H * 4];
+    for (int i = 0; i < SLICE_W * SLICE_H; ++i) {
+        const int x = i % SLICE_W, y = i / SLICE_W;
+        const int column = (x >= 2) + (x >= 5), row = (y >= 1) + (y >= 3);
+        memcpy(&texels[i * 4], colors[row * 3 + column], 4);
+    }
+    const MoTechImage image = {SLICE_W, SLICE_H, texels};
+    const MoTechInsets src = {2, 1, 1, 2};
+    const MoTechInsets dst = {src.left * SLICE_SCALE, src.top * SLICE_SCALE, src.right * SLICE_SCALE,
+                              src.bottom * SLICE_SCALE};
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
+        const TestMatrixSize *size = &test_matrix_sizes[s];
+        const MoTech9Slice panel = {{0, 0, (float)size->width, (float)size->height}, dst, &image, src,
+                                    {255, 255, 255, 255}};
+        R_FramePacket packet = {0};
+        Test_Check(R_FrameBegin(size->width, size->height) == MOTECH_OK &&
+                       api->draw_9slice(api->self, &panel) == MOTECH_OK && R_FrameEnd(&packet) == MOTECH_OK &&
+                       packet.list.pass_count == 1,
+                   "a panel over the whole target records one pass");
+        const R_Mesh *mesh = &packet.list.passes[0].mesh;
+        Test_Check(mesh->materials[0].filter == R_FILTER_LINEAR, "the panel samples linearly");
+        Test_Check(bad_slice_probes(mesh, texels, colors, size) == 0, "no part bleeds into another or is out of place");
+
+        R_Vertex shifted[9 * 9 * 4], moved[9 * 9 * 4];
+        Test_Check(mesh->vertex_count == sizeof shifted / sizeof *shifted, "nine parts of nine pieces");
+        memcpy(shifted, mesh->vertices, sizeof shifted);
+        memcpy(moved, mesh->vertices, sizeof moved);
+        for (size_t v = 0; v < sizeof shifted / sizeof *shifted; ++v) {
+            shifted[v].uv[0] += 1.0f / (float)SLICE_W;
+            moved[v].position[0] += 2.0f * 3.0f / (float)size->width;
+        }
+        R_Mesh wrong = *mesh;
+        wrong.vertices = shifted;
+        Test_Check(bad_slice_probes(&wrong, texels, colors, size) > 0, "a picture one texel off is caught");
+        wrong.vertices = moved;
+        Test_Check(bad_slice_probes(&wrong, texels, colors, size) > 0, "a panel three pixels off is caught");
+        wrong = *mesh;
+        wrong.index_count -= 6;
+        Test_Check(bad_slice_probes(&wrong, texels, colors, size) > 0, "a missing piece is caught");
+        uint8_t painted[sizeof texels];
+        memcpy(painted, texels, sizeof painted);
+        memcpy(painted, colors[1], 4);
+        Test_Check(bad_slice_probes(mesh, painted, colors, size) > 0, "a corner painted as its edge is caught");
+        R_FramePacketFree(&packet);
+    }
 }
 
 /**
@@ -210,6 +373,8 @@ static void run(bool smp) {
     Test_Check(packet.list.passes[3].clear_flags == R_CLEAR_DEPTH && packet.list.passes[4].clear_flags == R_CLEAR_NONE,
                "the parts of a preview share one depth, cleared of the world");
     R_FramePacketFree(&packet);
+
+    nine_slice_linear(api);
 
     R_PluginShutdown();
     Test_Check(atomic_load(&rendered) > before && atomic_load(&presented) >= 1 && atomic_load(&uploads) >= 1,

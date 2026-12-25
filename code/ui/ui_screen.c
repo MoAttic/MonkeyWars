@@ -433,6 +433,20 @@ int UI_ScreenBind(UI_Assets *assets, MoTechVfs *vfs)
 }
 
 /**
+ * Adds a picture made at run time to the bound assets.
+ * @param key the key
+ * @param image the picture, which outlives the assets
+ * @return the status of UI_AssetsAddImage, MOTECH_ERR_INVALID with no assets bound
+ */
+int UI_ScreenImageAdd(const char *key, const MoTechImage *image)
+{
+    pthread_mutex_lock(&g_lock);
+    const int status = UI_AssetsAddImage(g_assets, key, image);
+    pthread_mutex_unlock(&g_lock);
+    return status;
+}
+
+/**
  * Closes every open screen, newest layer and newest screen first, and leaves every layer empty.
  */
 void UI_ScreenReset(void)

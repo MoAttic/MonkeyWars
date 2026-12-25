@@ -47,6 +47,10 @@ enum {
  */
 enum { MATCH_CATEGORY_COUNT = 4, MATCH_ENTRY_STRIDE = 32, MATCH_ROW_ENTRY = 100 };
 
+/** The fifth chain holds the arenas of the packs: the category of the state, and the row of pack arena n from 0. Its entry in
+ * the state is n + 1, so entry 0 stays a Gauntlet. */
+enum { MATCH_CATEGORY_PACK = 4, MATCH_ROW_PACK = 300 };
+
 /** The limits of the match options screen, in the order it lists them. */
 typedef enum MatchLimit { MATCH_LIMIT_FRAG, MATCH_LIMIT_TIME, MATCH_LIMIT_TAG, MATCH_LIMIT_FLAG, MATCH_LIMIT_COUNT } MatchLimit;
 
@@ -77,6 +81,8 @@ typedef struct MatchState {
     int selection;
     int selection_count;
     char arena[MATCH_ARENA_NAME_CAPACITY]; /* the name of the entry, set with it */
+    int packs;                             /* pack arenas installed */
+    char plan[16];                         /* the picture key of the plan, empty until it is drawn */
 } MatchState;
 
 /**

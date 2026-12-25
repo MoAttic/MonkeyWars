@@ -8,6 +8,7 @@
  */
 #include "MENU/MENU_MODELS.H"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "COMMON/GAME_SESSION.H"
@@ -22,6 +23,10 @@
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "ONSCRN/HUD_DRAW.H"
+#include "PORT/GAME_FAIL.H"
+#include "RENDER/GEOMETRY_MODEL.H"
+#include "assets/pack_additive.h"
+#include "assets/pack_plan.h"
 #include "motech/status.h"
 #include "renderer/r_model.h"
 #include "ui/preview_fit.h"
@@ -53,6 +58,7 @@ extern s32 Cache_GetResourceActivityState(void);
 extern void Cache_SetResourceActivityState(unsigned int);
 extern void Menu_ReleaseOptionsScene(void);
 extern void Menu_SetOptionsSceneSelection(int key);
+extern const Pack_Arena *Setup_PackArena(int index);
 
 /** The degrees a model turns in a built frame. */
 static constexpr f32 MODEL_TURN = 5.0f;
@@ -85,6 +91,13 @@ static bool s_view_open;
 static bool s_view_tree;      /* the open view is the one of the mission tree, not of the match setup */
 static int s_view_level = -1; /* the arena the view was asked for, -1 for none */
 static int s_view_rest;
+
+/** The plans of the pack arenas, each drawn once in a run and kept, since the screens borrow their pixels. */
+enum { PLAN_SLOTS = PACK_LEVEL_LIMIT - PACK_LEVEL_FIRST, PLAN_BYTES = PACK_PLAN_SIDE * PACK_PLAN_SIDE * 4 };
+static uint8_t s_plans[PLAN_SLOTS][PLAN_BYTES];
+static bool s_plan_drawn[PLAN_SLOTS];
+static uint32_t s_plan_level; /* the pack arena the cursor rests on, 0 for none */
+static int s_plan_rest;
 
 /** The seats of a match that can hold a player of the mission tree, and the roster placement of each of its two bays. */
 static constexpr int TREE_SEATS = 4;
@@ -233,6 +246,7 @@ static void open_view(void) {
     s_view_open = true;
     s_view_level = -1;
     s_view_rest = 0;
+    s_plan_level = 0;
 }
 
 void Menu_CloseArenaView(void) {
@@ -279,9 +293,66 @@ static int view_level(bool tree, bool notice) {
     if (tree) {
         return g_gameSettings.controllerMode == 2 ? -1 : g_trialCatalogue.selection;
     }
-    return match->selection == 0 ? -1
-                                 : ScenarioSetup_ResolveArenaFromSelection(ScenarioSetup_CategoryToList(match->category),
-                                                                           match->selection);
+    if (match->selection == 0 || match->category == MATCH_CATEGORY_PACK) {
+        return -1; /* a pack arena shows its plan, it has no camera track */
+    }
+    return ScenarioSetup_ResolveArenaFromSelection(ScenarioSetup_CategoryToList(match->category), match->selection);
+}
+
+/**
+ * Loads a pack arena, draws its plan and lets the arena go.
+ * @param arena The arena.
+ * @param pixels Receives the plan.
+ */
+static void draw_plan(const Pack_Arena *arena, uint8_t *pixels) {
+    Pack_ArenaFile file;
+    char why[256] = "";
+
+    if (Pack_ArenaLoad(Geometry_ModelsVfs(), arena->directory, &file, why, sizeof why) != MOTECH_OK) {
+        G_Fatal("the plan of %s: %s", arena->name, why);
+    }
+    const int status = Pack_PlanDraw(&file, pixels, PLAN_BYTES);
+    Pack_ArenaFree(&file);
+    if (status != MOTECH_OK) {
+        G_Fatal("the plan of %s: %s", arena->name, motech_status_name(status));
+    }
+}
+
+/**
+ * Puts the plan of the pack arena the match is set to into the lower bay. A plan not drawn yet waits for the cursor to rest.
+ * @param top The setup page on top.
+ */
+static void step_plan(int top) {
+    MatchState *match = Match_StateGet();
+    if (match->category != MATCH_CATEGORY_PACK || match->plan[0] != '\0') {
+        s_plan_level = 0;
+        return;
+    }
+    const Pack_Arena *arena = Setup_PackArena(match->selection - 1);
+    if (!arena) {
+        G_Fatal("the arena page names pack arena %d, which is not installed", match->selection);
+    }
+    const uint32_t slot = arena->level - PACK_LEVEL_FIRST;
+    if (!s_plan_drawn[slot]) {
+        if (s_plan_level != arena->level) {
+            s_plan_level = arena->level;
+            s_plan_rest = 0;
+        }
+        if (++s_plan_rest < ARENA_REST_FRAMES) {
+            return;
+        }
+        draw_plan(arena, s_plans[slot]);
+        s_plan_drawn[slot] = true;
+    }
+    (void)snprintf(match->plan, sizeof match->plan, "plan/%u", (unsigned)arena->level);
+    const MoTechImage image = {PACK_PLAN_SIDE, PACK_PLAN_SIDE, s_plans[slot]};
+    int status = UI_ScreenImageAdd(match->plan, &image);
+    if (status == MOTECH_OK || status == MOTECH_ERR_EXISTS) { /* the assets hold it from an earlier visit */
+        status = UI_ScreenRefresh(top);
+    }
+    if (status != MOTECH_OK) {
+        G_Fatal("the plan of %s: %s", arena->name, motech_status_name(status));
+    }
 }
 
 void Menu_StepArenaView(void) {
@@ -309,6 +380,9 @@ void Menu_StepArenaView(void) {
         Menu_ShowTreeFighters(nullptr, nullptr); /* the notice of a trial has glass where the tree has its fighter */
     } else if (tree) {
         show_fighters();
+    }
+    if (!tree && !notice) {
+        step_plan(top);
     }
     const int level = view_level(tree, notice);
     if (level != s_view_level) {

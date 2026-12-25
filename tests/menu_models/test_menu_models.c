@@ -7,6 +7,7 @@
  * records the projection the fit makes.
  */
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "CINEMA/CINEMA.H"
@@ -19,6 +20,9 @@
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "MENU/MENU_MODELS.H"
 #include "ONSCRN/HUD_DRAW.H"
+#include "PORT/GAME_FAIL.H"
+#include "assets/pack_additive.h"
+#include "assets/pack_plan.h"
 #include "motech/status.h"
 #include "renderer/r_model.h"
 #include "ui/preview_fit.h"
@@ -48,6 +52,54 @@ static bool s_wide_page; /* the page box fills the window, else it is the centre
 static int s_top;
 static int s_draws;
 static MatchState s_match;
+static int s_loads, s_adds, s_refreshes, s_views;
+
+static const Pack_Arena s_yard = {.level = PACK_LEVEL_FIRST + 1, .name = "fixture:yard", .directory = "levels/fixture/yard"};
+
+const Pack_Arena *Setup_PackArena(int index) {
+    return index == 0 ? &s_yard : nullptr;
+}
+
+MoTechVfs *Geometry_ModelsVfs(void) {
+    return nullptr;
+}
+
+int Pack_ArenaLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity) {
+    (void)vfs;
+    (void)why;
+    (void)capacity;
+    Test_Check(strcmp(directory, s_yard.directory) == 0, "the plan loads the arena of the row");
+    *out = (Pack_ArenaFile){0};
+    ++s_loads;
+    return MOTECH_OK;
+}
+
+void Pack_ArenaFree(Pack_ArenaFile *file) {
+    (void)file;
+}
+
+int Pack_PlanDraw(const Pack_ArenaFile *file, uint8_t *rgba, size_t size) {
+    (void)file;
+    memset(rgba, 255, size);
+    return MOTECH_OK;
+}
+
+int UI_ScreenImageAdd(const char *key, const MoTechImage *image) {
+    Test_Check(strcmp(key, "plan/65") == 0 && image->width == PACK_PLAN_SIDE && image->rgba[0] == 255,
+               "the drawn plan goes to the screens under the key of its level");
+    return s_adds++ == 0 ? MOTECH_OK : MOTECH_ERR_EXISTS;
+}
+
+int UI_ScreenRefresh(int owner) {
+    Test_Check(owner == MATCH_SCREEN_SCENARIO, "the arena page is built again");
+    ++s_refreshes;
+    return MOTECH_OK;
+}
+
+_Noreturn void G_Fatal(const char *format, ...) {
+    Test_Check(false, format);
+    abort();
+}
 
 /** The box of the whole page in the window of the case under test. */
 static MwuiRect page_of_window(void) {
@@ -222,6 +274,28 @@ void Menu_ReleaseOptionsScene(void) {
 
 void Menu_SetOptionsSceneSelection(int key) {
     (void)key;
+    ++s_views;
+}
+
+/** A pack arena shows its plan once the cursor rested on it, loads it once in a run and asks for no live view. */
+static void check_plan(void) {
+    s_top = MATCH_SCREEN_SCENARIO;
+    s_match.category = MATCH_CATEGORY_PACK;
+    s_match.selection = 1;
+    s_match.plan[0] = '\0';
+    s_views = 0;
+    for (int frame = 0; frame < 19; frame++) {
+        Menu_StepArenaView();
+    }
+    Test_Check(s_loads == 0 && s_match.plan[0] == '\0', "a cursor that moves on loads nothing");
+    for (int frame = 0; frame < 30; frame++) {
+        Menu_StepArenaView();
+    }
+    Test_Check(s_loads == 1 && s_adds == 1 && s_refreshes == 1 && strcmp(s_match.plan, "plan/65") == 0, "one plan is drawn");
+    s_match.plan[0] = '\0';
+    Menu_StepArenaView();
+    Test_Check(s_loads == 1 && s_adds == 2 && s_refreshes == 2 && s_match.plan[0] != '\0', "it is kept for the next visit");
+    Test_Check(s_views == 0, "a pack arena asks for no live view");
 }
 
 /** Draws the item of the one player who chooses a loadout, and the four heads of the arena page. */
@@ -261,6 +335,8 @@ int main(void) {
             check_window();
         }
     }
+    check_plan();
+    s_match = (MatchState){0};
     s_width = 0;
     s_height = 0;
     s_draws = 0;

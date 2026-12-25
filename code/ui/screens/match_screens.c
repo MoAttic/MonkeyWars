@@ -67,6 +67,12 @@ static const MwuiNode bay_gauntlet[] = {PAGE_GAUNTLET_BAY};
 static const MwuiNode bay_pages[2] = {{.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_arena)},
                                       {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_gauntlet)}};
 
+/* The lower bay of a pack arena once its plan is drawn. Until then it is the glass of bay_pages[1]. */
+static const MwuiNode bay_plan[] = {
+    PAGE_BAY_GLASS(18, 128, 66, 79),
+    {.kind = MWUI_IMAGE, .text_key = match_state.plan, .fit = MWUI_FIT_CONTAIN, .cells = {18, 128, 66, 79}},
+};
+
 /** One line of the upper bay. */
 #define BAY_LINE(key, y) PAGE_WORDS(key, UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, y, 66, 10)
 /* What the page says under its chains and in the upper bay: how to choose a map, or what a Gauntlet is. */
@@ -151,6 +157,37 @@ static MwuiNode chain_page(int category, int chosen) {
     return (MwuiNode){.kind = MWUI_PAGE, .children = out, .child_count = count};
 }
 
+/** The links the chain of the pack arenas shows at once, and its column. */
+enum { PACK_CHAIN_LINKS = 10, PACK_CHAIN_X = 95 };
+
+/**
+ * Builds the chain of the pack arenas under its word. It shows ten links around the chosen one, so the arena before and after
+ * it is always a row.
+ * @param chosen The row of the entry the match is set to.
+ * @return The page that holds it.
+ */
+static MwuiNode pack_page(int chosen) {
+    static MwuiNode nodes[1 + PACK_CHAIN_LINKS * LINK_PARTS];
+    const int most = match_state.packs > PACK_CHAIN_LINKS ? match_state.packs - PACK_CHAIN_LINKS : 0;
+    const int around = chosen >= MATCH_ROW_PACK ? chosen - MATCH_ROW_PACK - PACK_CHAIN_LINKS / 2 : 0;
+    const int first = around < 0 ? 0 : around > most ? most : around;
+    int count = 0;
+
+    nodes[count++] = (MwuiNode)PAGE_WORDS("match.mods", UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 86, 44, 34, 10);
+    for (int i = 0; i < PACK_CHAIN_LINKS && first + i < match_state.packs; i++) {
+        const MwuiCells at = {PACK_CHAIN_X, (float)(58 + 14 * i), 16, 12};
+        const int row = MATCH_ROW_PACK + first + i;
+        const int alpha = chosen == row ? CHAIN_ALPHA_CHOSEN : CHAIN_ALPHA;
+        nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = row, .bare = 1, .cells = at};
+        if (i > 0) {
+            nodes[count++] = chain_picture(UI_ART_LINK_UPRIGHT, (MwuiCells){at.x + 6, at.y - 4, 3, 6}, CHAIN_ALPHA);
+        }
+        nodes[count++] = chain_picture(UI_ART_LINK_LEFT, (MwuiCells){at.x, at.y, 7, 12}, alpha);
+        nodes[count++] = chain_picture(UI_ART_LINK_RIGHT, (MwuiCells){at.x + 9, at.y, 7, 12}, alpha);
+    }
+    return (MwuiNode){.kind = MWUI_PAGE, .children = nodes, .child_count = count};
+}
+
 /* ---- match options, screen 21 ----------------------------------------------------------------------------------- */
 
 /** A row of the options page is the box that takes the cursor. Its words carry the id of the row and light up with it. */
@@ -208,12 +245,25 @@ static int is_gauntlet(void) {
  * @return true for a known category and an entry of it.
  */
 static bool selection_valid(void) {
-    if (match_state.category < 0 || match_state.category >= MATCH_CATEGORY_COUNT || match_state.selection < 0 ||
-        match_state.selection >= entry_count[match_state.category]) {
+    const bool pack = match_state.category == MATCH_CATEGORY_PACK;
+    if (pack ? match_state.selection < 1 || match_state.selection > match_state.packs
+             : match_state.category < 0 || match_state.category >= MATCH_CATEGORY_COUNT || match_state.selection < 0 ||
+                   match_state.selection >= entry_count[match_state.category]) {
         (void)fprintf(stderr, "match: category %d entry %d\n", match_state.category, match_state.selection);
         return false;
     }
     return true;
+}
+
+/**
+ * Picks the lower bay: the arena, the head of a Gauntlet, or the plan of a pack arena.
+ * @return The page of the bay.
+ */
+static MwuiNode bay_page(void) {
+    if (match_state.category != MATCH_CATEGORY_PACK) {
+        return bay_pages[is_gauntlet()];
+    }
+    return match_state.plan[0] == '\0' ? bay_pages[1] : (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_plan)};
 }
 
 /**
@@ -263,20 +313,27 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
     if (Setup_Prepare() != MOTECH_OK || !selection_valid()) {
         return nullptr;
     }
-    static MwuiNode pages[MATCH_CATEGORY_COUNT + 4];
+    static MwuiNode pages[MATCH_CATEGORY_COUNT + 5];
     static MwuiNode root;
-    const int chosen = MATCH_ROW_ENTRY + match_state.category * MATCH_ENTRY_STRIDE + match_state.selection;
+    const int chosen = match_state.category == MATCH_CATEGORY_PACK
+                           ? MATCH_ROW_PACK + match_state.selection - 1
+                           : MATCH_ROW_ENTRY + match_state.category * MATCH_ENTRY_STRIDE + match_state.selection;
     if (*focus_id == 0) {
         *focus_id = chosen;
     }
+    int count = 0;
+    pages[count++] = console_page;
+    pages[count++] = bay_page();
     for (int i = 0; i < MATCH_CATEGORY_COUNT; i++) {
-        pages[2 + i] = chain_page(i, chosen);
+        pages[count++] = chain_page(i, chosen);
     }
-    pages[0] = console_page;
-    pages[1] = bay_pages[is_gauntlet()];
-    pages[MATCH_CATEGORY_COUNT + 2] = words_pages[is_gauntlet()];
-    pages[MATCH_CATEGORY_COUNT + 3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(scenario_words)};
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(pages)};
+    if (match_state.packs > 0) {
+        pages[count++] = pack_page(chosen);
+    }
+    pages[count++] = words_pages[is_gauntlet()];
+    pages[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(scenario_words)};
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, .children = pages,
+                      .child_count = count};
     return &root;
 }
 
@@ -297,7 +354,7 @@ static const MwuiNode *build_options(void *state, int *focus_id) {
         *focus_id = MATCH_ROW_START;
     }
     pages[0] = console_page;
-    pages[1] = bay_pages[is_gauntlet()];
+    pages[1] = bay_page();
     pages[2] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(options_rows)};
     pages[3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(options_words)};
     root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_console_widen, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(pages)};
@@ -323,6 +380,8 @@ static const MatchWord match_words[] = {
     {"match.quickmatch.humans2", ROM_TEXT_PLAYER_2, nullptr},
     {"match.quickmatch.humans3", ROM_TEXT_PLAYER_3, nullptr},
     {"match.quickmatch.humans4", ROM_TEXT_PLAYER_4, nullptr},
+    /* Port literal: the word over the chain of the pack arenas. */
+    {"match.mods", 0, "MODS"},
     {"match.gauntlet.0", ROM_TEXT_THE_GAUNTLET, nullptr},
     {"match.gauntlet.1", ROM_TEXT_RANDOMLY, nullptr},
     {"match.gauntlet.2", ROM_TEXT_PLAYS_ALL, nullptr},

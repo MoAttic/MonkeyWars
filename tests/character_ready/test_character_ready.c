@@ -978,7 +978,7 @@ static void check_pack_character(void) {
     const struct PlayerJoinRequestEntry bot = g_joinRequestEntries[0];
     g_joinRequestEntries[0].id = number;
     s_select.bot = 0;
-    Test_Check(strcmp(shown(UI_SELECT_OWNER_JOIN)->join_model, title) == 0, "a pack bot shows its title");
+    Test_Check(strcmp(shown(UI_SELECT_OWNER_JOIN)->join[0].name, title) == 0, "a pack bot shows its title");
     g_joinRequestEntries[0] = bot;
 }
 

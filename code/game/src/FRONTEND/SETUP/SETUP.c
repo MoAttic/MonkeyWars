@@ -8,6 +8,7 @@
 #include "../MATCH/MATCH_INTERNAL.h"
 #include "COMMON/WORLD.H"
 #include "TYPES.H"
+#include "assets/pack_additive.h"
 #include "motech/status.h"
 #include "ui/ui_screen.h"
 
@@ -24,13 +25,43 @@ extern void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 
 /** The cup category of a match that plays one arena and no cup. */
 static constexpr s32 SETUP_NO_CUP = -1;
 
+/** The match type a pack arena plays, the list of Blood Lust. */
+static constexpr s32 SETUP_PACK_LIST = 2;
+
+/**
+ * Gives a pack arena, in the order of the packs and of the arenas of each.
+ * @param index From 0.
+ * @return The arena, nullptr outside the list.
+ */
+const Pack_Arena *Setup_PackArena(int index) {
+    for (size_t i = 0; index >= 0 && i < Pack_AdditiveCount(); i++) {
+        const Pack_Additive *pack = Pack_AdditiveAt(i);
+        if ((size_t)index < pack->arena_count) {
+            return &pack->arenas[index];
+        }
+        index -= (int)pack->arena_count;
+    }
+    return nullptr;
+}
+
 /**
  * Names the entry the state holds: entry 0 is the cartridge's GAUNTLET, a cup of random stages, and any other entry is the
- * name of its level in capitals.
+ * name of its level, or the title of its pack arena, in capitals.
  * @param match Shared setup state.
  * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a level with no name.
  */
 static int setup_name_entry(MatchState *match) {
+    if (match->category == MATCH_CATEGORY_PACK) {
+        const Pack_Arena *arena = Setup_PackArena(match->selection - 1);
+        if (!arena) {
+            return MOTECH_ERR_NOT_FOUND;
+        }
+        (void)snprintf(match->arena, sizeof match->arena, "%s", arena->title);
+        for (char *at = match->arena; *at != '\0'; at++) {
+            *at = (char)toupper((unsigned char)*at);
+        }
+        return MOTECH_OK;
+    }
     if (match->selection == 0) {
         (void)snprintf(match->arena, sizeof match->arena, "GAUNTLET");
         return MOTECH_OK;
@@ -54,7 +85,14 @@ static int setup_name_entry(MatchState *match) {
  */
 static int setup_load_entries(MatchState *match) {
     match->category_count = MATCH_CATEGORY_COUNT;
-    match->selection_count = ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(match->category));
+    match->packs = 0;
+    while (Setup_PackArena(match->packs)) {
+        match->packs++;
+    }
+    match->plan[0] = '\0';
+    match->selection_count = match->category == MATCH_CATEGORY_PACK
+                                 ? match->packs + 1
+                                 : ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(match->category));
     if (match->selection_count <= 0) {
         return MOTECH_ERR_INVALID;
     }
@@ -95,11 +133,17 @@ int Setup_Choose(int row) {
     if (row < MATCH_ROW_ENTRY) {
         return MOTECH_ERR_NOT_FOUND;
     }
-    const int category = (row - MATCH_ROW_ENTRY) / MATCH_ENTRY_STRIDE;
-    const int entry = (row - MATCH_ROW_ENTRY) % MATCH_ENTRY_STRIDE;
+    int category = (row - MATCH_ROW_ENTRY) / MATCH_ENTRY_STRIDE;
+    int entry = (row - MATCH_ROW_ENTRY) % MATCH_ENTRY_STRIDE;
 
-    if (category >= MATCH_CATEGORY_COUNT ||
-        entry >= ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(category))) {
+    if (row >= MATCH_ROW_PACK) {
+        if (!Setup_PackArena(row - MATCH_ROW_PACK)) {
+            return MOTECH_ERR_NOT_FOUND;
+        }
+        category = MATCH_CATEGORY_PACK;
+        entry = row - MATCH_ROW_PACK + 1;
+    } else if (category >= MATCH_CATEGORY_COUNT ||
+               entry >= ScenarioSetup_GetCategoryEntryCount(ScenarioSetup_CategoryToList(category))) {
         return MOTECH_ERR_NOT_FOUND;
     }
     match->category = category;
@@ -114,8 +158,18 @@ int Setup_Confirm(void) {
     if (match->selection_count <= 0) {
         return MOTECH_ERR_INVALID;
     }
-    const int list = ScenarioSetup_CategoryToList(match->category);
     ScenarioSetup_ClearFlagBits();
+    if (match->category == MATCH_CATEGORY_PACK) {
+        const Pack_Arena *arena = Setup_PackArena(match->selection - 1);
+        if (!arena) {
+            return MOTECH_ERR_INVALID;
+        }
+        ScenarioSetup_SetCupCategory(SETUP_NO_CUP);
+        ScenarioSetup_SetCupStageCount(match->selection);
+        Random_SetSelectedStage(SETUP_PACK_LIST, (s32)arena->level);
+        return MOTECH_OK;
+    }
+    const int list = ScenarioSetup_CategoryToList(match->category);
     if (match->selection == 0) {
         ScenarioSetup_SetCupCategory(list);
         ScenarioSetup_SetCupStageCount(0);

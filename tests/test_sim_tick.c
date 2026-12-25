@@ -35,6 +35,9 @@ typedef struct {
 
 static Sim s_sim;
 
+/** The engine's table header, built with an unsigned shift count. */
+#define SIM_TABLE_HEADER(type) {(uint32_t)sizeof(type), (MOTECH_ABI_MAJOR << 16U) | MOTECH_ABI_MINOR}
+
 static int sim_init(void *self, const MoTechHost *host) {
     (void)self;
     (void)host;
@@ -88,8 +91,7 @@ static void sim_event(void *self, const MoTechTickEvent *event) {
 }
 
 static const MoTechGameModApi s_api = {
-    /* NOLINTNEXTLINE(bugprone-signed-bitwise): the engine's table header macro */
-    .table = MOTECH_TABLE_HEADER(MoTechGameModApi),
+    .table = SIM_TABLE_HEADER(MoTechGameModApi),
     .self = &s_sim,
     .init = sim_init,
     .shutdown = sim_shutdown,
@@ -108,12 +110,10 @@ static const MoTechGameModApi s_api = {
  * @return The host seconds the run took.
  */
 static double run_at(unsigned hz) {
-    /* NOLINTNEXTLINE(bugprone-signed-bitwise): the engine's table header macro */
-    const MoTechEngineConfig config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig), .tick_rate = SYS_ENGINE_TICK_RATE};
+    const MoTechEngineConfig config = {.table = SIM_TABLE_HEADER(MoTechEngineConfig), .tick_rate = SYS_ENGINE_TICK_RATE};
     MoTechEngine *engine = motech_engine_create(&config);
     Test_Check(engine != nullptr, "the engine is created");
-    /* NOLINTNEXTLINE(bugprone-signed-bitwise): the engine's table header macro */
-    const MoTechPluginInfo mod = {.table = MOTECH_TABLE_HEADER(MoTechPluginInfo),
+    const MoTechPluginInfo mod = {.table = SIM_TABLE_HEADER(MoTechPluginInfo),
                                   .kind = MOTECH_PLUGIN_GAMEMOD,
                                   .api_size = sizeof s_api,
                                   .name = "sim_tick",

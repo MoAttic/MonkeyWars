@@ -229,8 +229,9 @@ int G_PauseRootAction(int owner, const MwuiAction *action) {
         case PAUSE_ROW_RESUME:
             return pause_resume();
         case PAUSE_ROW_OPTIONS:
-            /* The one Options page of the main menu, over the bay: its Back closes it and shows the bay again. */
-            return UI_ScreenOpen(PAUSE_PAGE_OPTIONS);
+            /* The one Options page of the main menu, over the bay behind the menu whoosh: its Back closes it and shows the
+             * bay again. */
+            return G_PauseSweepTo(PAUSE_PAGE_OPTIONS);
         case PAUSE_ROW_SKIP:
             return UI_ScreenOpen(PAUSE_SCREEN_SKIP);
         case PAUSE_ROW_QUIT:

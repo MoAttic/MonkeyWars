@@ -31,6 +31,7 @@ typedef struct Layer {
     UI_Scene next;         /* the scene that installs once the closing and the hold end */
     bool queued;           /* next is waiting behind the closing or the hold */
     bool holding;          /* the closing ended and the hold runs */
+    bool close_unstepped;  /* a closing was asked for and no tick has moved it, so no frame has shown it */
     int hold_left;         /* built frames of hold still to wait */
     unsigned pending;      /* MWUI_EVENT_* bits raised since the last tick, reported by the next one */
 } Layer;
@@ -427,6 +428,7 @@ void UI_SceneTick(int *events)
         if (!l->have)
             continue;
         l->before = l->tr;
+        l->close_unstepped = false;
         if (l->holding) {
             if (l->hold_left > 0) {
                 --l->hold_left;
@@ -488,6 +490,7 @@ bool UI_SceneDismiss(int layer)
         ok = true;
     } else if (l->have && l->tr.page.phase != MOTECH_UI_EXIT && l->tr.page.phase != MOTECH_UI_CLOSED) {
         l->pending |= audible(l, mwui_transition_close(&l->tr));
+        l->close_unstepped = true;
         ok = true;
     }
     pthread_mutex_unlock(&g_lock);
@@ -495,9 +498,28 @@ bool UI_SceneDismiss(int layer)
 }
 
 /**
+ * Puts the next scene where the shown one stands, with both cues. The lock is held.
+ * @param layer the layer
+ * @param next a valid scene that changes in place with the shown one
+ */
+static void swap_in_place_locked(int layer, const UI_Scene *next)
+{
+    Layer *l = &g_layer[layer];
+    /* The close cue is the shown scene's to mute and the open cue is the next one's. */
+    l->pending |= audible(l, MWUI_EVENT_CLOSE_SOUND);
+    l->scene = *next;
+    memset(&l->nav, 0, sizeof l->nav);
+    l->nav.focus = next->focus_id;
+    rest_static_locked(layer);
+    l->pending |= audible(l, MWUI_EVENT_OPEN_SOUND);
+}
+
+/**
  * Queues the next scene of a layer behind the scene it shows: the shown scene closes, the layer holds, and the next
  * scene installs as a fresh opening. A layer already closing, or holding, takes the scene behind that and sounds no second
- * close. A scene queued before is replaced, it never shows.
+ * close. A scene queued before is replaced, it never shows. A scene that changes in place with the shown one takes its
+ * place at once, also when a closing of the shown one was asked for in this tick and has not moved: closing one page of a
+ * frame and opening another of it never parts the frame.
  * @param layer the layer
  * @param next the scene that follows
  * @return true when the change was queued, false for a layer with no scene or a scene UI_SceneSet would refuse
@@ -511,19 +533,22 @@ bool UI_SceneQueue(int layer, const UI_Scene *next)
     const bool ok = l->have;
     if (ok) {
         const bool leaving = l->queued || l->holding || l->tr.page.phase == MOTECH_UI_EXIT;
-        if (!leaving && l->tr.page.phase != MOTECH_UI_CLOSED && changes_in_place(&l->scene, next)) {
-            /* The close cue is the shown scene's to mute and the open cue is the next one's. */
-            l->pending |= audible(l, MWUI_EVENT_CLOSE_SOUND);
-            l->scene = *next;
-            memset(&l->nav, 0, sizeof l->nav);
-            l->nav.focus = next->focus_id;
-            rest_static_locked(layer);
-            l->pending |= audible(l, MWUI_EVENT_OPEN_SOUND);
+        const bool standing = l->close_unstepped || (!leaving && l->tr.page.phase != MOTECH_UI_CLOSED);
+        if (standing && changes_in_place(&l->scene, next)) {
+            if (l->close_unstepped) {
+                mwui_transition_show(&l->tr);
+                l->before = l->tr;
+                l->close_unstepped = false;
+                l->queued = false;
+            }
+            swap_in_place_locked(layer, next);
         } else {
             l->next = *next;
             l->queued = true;
-            if (!leaving)
+            if (!leaving) {
                 l->pending |= audible(l, mwui_transition_close(&l->tr));
+                l->close_unstepped = true;
+            }
         }
     }
     pthread_mutex_unlock(&g_lock);

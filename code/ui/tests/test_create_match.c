@@ -850,9 +850,9 @@ static void check_notice(const UI_Assets *assets) {
         const bool arena = s_notice == PAUSE_NOTICE_ARENA;
         Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_BAR) && shows(UI_ART_GLASS_LEFT) && shows(UI_ART_GLASS_RIGHT),
                    "the notice stands in the steel frame");
-        /* The page under an arena would stand in its window, so it is not drawn. Under a Gauntlet the rock covers it. */
-        Test_Check(s_drawn.picture[strtol(UI_ART_CONSOLE_LEFT, nullptr, 10)] == (arena ? 1 : 2), "the page under the window is not drawn");
-        const int count = UI_SceneRows(UI_LAYER_NOTICE, rows, MAX_IDS);
+        /* The notice takes the page's place in its frame, so one console is drawn. */
+        Test_Check(s_drawn.picture[strtol(UI_ART_CONSOLE_LEFT, nullptr, 10)] == 1, "the page it replaced is not drawn");
+        const int count = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
         int views = 0, presses = 0;
         for (int i = 0; i < count; i++) {
             presses += rows[i].id == PAUSE_ROW_NOTICE_START && rows[i].focusable;

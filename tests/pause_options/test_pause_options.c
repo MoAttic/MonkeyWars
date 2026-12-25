@@ -186,7 +186,7 @@ static void registry(void) {
         Test_Check(UI_ScreenCheck(def, why, sizeof why) == MOTECH_OK, why);
         Test_Check(UI_ScreenRegister(def) == MOTECH_ERR_EXISTS, "a second definition of an owner is refused");
     }
-    Test_Check(def_of(25)->layer == UI_LAYER_NOTICE, "the start notice sits on the notice layer");
+    Test_Check(def_of(25)->layer == UI_LAYER_MENU, "the start notice is a screen of the menu layer");
     Test_Check(def_of(31)->layer == UI_LAYER_MENU && def_of(32)->layer == UI_LAYER_MENU,
                "the confirmations sit on the menu layer of the pause bay");
     Test_Check(def_of(1)->backdrop == UI_BACKDROP_PAUSE && def_of(31)->backdrop == UI_BACKDROP_PAUSE &&

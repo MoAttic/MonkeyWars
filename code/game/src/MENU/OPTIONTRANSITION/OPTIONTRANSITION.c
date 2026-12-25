@@ -1,5 +1,8 @@
 /**
- * @module The match start notice, screen 25, and the Quickmatch origin of a match.
+ * @module The match start notice, screen 25, the Quickmatch origin of a match, and the menu sweeps inside a match session.
+ *
+ * Choosing OPTIONS on the pause bay sounds the same whoosh and sweeps the bay to black, and the Options page opens behind
+ * the last frame of the sweep.
  *
  * Every entry to the notice (Quickmatch, Trials and Create Match) shows the same lines. Create Match and Trials show them in
  * the steel console of the setup pages, with the arena of the match in the lower bay. Accepting the notice sounds the
@@ -89,11 +92,17 @@ int G_PauseOpenMatchStart(void) {
     return UI_ScreenOpen(PAUSE_SCREEN_START);
 }
 
+/** No page: the running wipe starts the match. */
+enum { NO_PAGE = -1 };
+
+/** The page the running wipe opens, NO_PAGE for the wipe over the match start notice. */
+static int s_wipe_page = NO_PAGE;
+
 /**
- * Accepts the notice: sounds the menu whoosh and starts the wipe over it. The match starts when the wipe ends.
- * @return MOTECH_OK, or the status of the refused cue or cover, which starts nothing.
+ * Sounds the menu whoosh and starts the wipe over what is shown.
+ * @return MOTECH_OK, or the status of the refused cue, which starts nothing.
  */
-static int pause_accept(void) {
+static int wipe_start(void) {
     const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};
     /* A run with no audio plugin answers MOTECH_ERR_CONTRACT and wipes in silence. */
     const int played = S_EventPlay(SOUND_MENU_WHOOSH, &source, nullptr);
@@ -103,19 +112,33 @@ static int pause_accept(void) {
     MatchWipe_Start();
     const int cut = UI_ScreenCut(TITLE_OWNER_MATCH_WIPE, UI_CUT_SETTLED);
     if (cut != MOTECH_OK) {
-        G_Fatal("the match start wipe could not open: status %d", cut);
+        G_Fatal("the menu wipe could not open: status %d", cut);
     }
     return MOTECH_OK;
 }
 
+int G_PauseSweepTo(int page) {
+    if (MatchWipe_Active()) {
+        return MOTECH_OK;
+    }
+    const int status = wipe_start();
+    if (status == MOTECH_OK) {
+        s_wipe_page = page;
+    }
+    return status;
+}
+
 /**
- * Starts the configured match from the notice.
+ * Starts the configured match from the notice. The notice closes first, while the screens it stands on are whole, and the
+ * match start closes those.
  * @return The status of UI_ScreenClose.
  */
 static int pause_start_match(void) {
-    const int setup_open = !s_quickmatch_start;
-
-    if (setup_open) {
+    const int closed = UI_ScreenClose(PAUSE_SCREEN_START);
+    if (closed != MOTECH_OK) {
+        return closed;
+    }
+    if (!s_quickmatch_start) {
         CL_QuickMatch_ClearIntroOverlay();
         Menu_CloseArenaView();
         Setup_Release();
@@ -124,7 +147,7 @@ static int pause_start_match(void) {
     s_quickmatch_start = 0;
     Stage_StartConfiguredMatch();
     Control_SetControllerMode(1);
-    return UI_ScreenClose(PAUSE_SCREEN_START);
+    return MOTECH_OK;
 }
 
 bool G_PauseStartBlack(void) {
@@ -140,10 +163,16 @@ void G_PauseStartTick(void) {
     }
     int status;
     if (MatchWipe_Step()) {
-        /* The veil takes over from the solid last frame of the wipe before any screen under it closes. */
-        s_black_mode = (int)g_gameSession.mode;
-        UI_FadeBuilt(255);
-        status = pause_start_match();
+        if (s_wipe_page != NO_PAGE) {
+            /* The page opens under the closing wipe, which stays black while the bay gives way to it. */
+            status = UI_ScreenOpen(s_wipe_page);
+            s_wipe_page = NO_PAGE;
+        } else {
+            /* The veil takes over from the solid last frame of the wipe before any screen under it closes. */
+            s_black_mode = (int)g_gameSession.mode;
+            UI_FadeBuilt(255);
+            status = pause_start_match();
+        }
         if (status == MOTECH_OK) {
             status = UI_ScreenClose(TITLE_OWNER_MATCH_WIPE);
         }
@@ -151,7 +180,7 @@ void G_PauseStartTick(void) {
         status = UI_ScreenRefresh(TITLE_OWNER_MATCH_WIPE);
     }
     if (status != MOTECH_OK) {
-        G_Fatal("the match start wipe failed: status %d", status);
+        G_Fatal("the menu wipe failed: status %d", status);
     }
 }
 

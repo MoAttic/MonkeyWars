@@ -142,7 +142,15 @@ int G_PauseOpenMatchStart(void);
 int G_PauseNoticeKind(void);
 
 /**
- * Steps the wipe an accepted notice runs, one of its thirteen frames a built frame, and starts the match when it ends.
+ * Sounds the menu whoosh and sweeps the screen to black, then opens a page. A sweep already running takes no second one.
+ * @param page The screen owner the sweep leads to.
+ * @return MOTECH_OK, or the status of the refused cue, which starts nothing.
+ */
+int G_PauseSweepTo(int page);
+
+/**
+ * Steps the running wipe, one of its thirteen frames a built frame. When it ends it opens the page it leads to, or starts
+ * the match the accepted notice asked for.
  */
 void G_PauseStartTick(void);
 

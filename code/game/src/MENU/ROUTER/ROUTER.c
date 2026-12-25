@@ -113,7 +113,6 @@ static void router_note_world(void) {
     case PAUSE_SCREEN_COMPACT:
     case PAUSE_SCREEN_MATCH:
     case PAUSE_SCREEN_RULES:
-    case PAUSE_SCREEN_START:
     case PAUSE_SCREEN_QUIT:
     case PAUSE_SCREEN_SKIP:
         UI_SceneSetWorld(true);

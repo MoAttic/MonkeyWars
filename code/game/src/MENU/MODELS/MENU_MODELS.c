@@ -201,7 +201,7 @@ static bool setup_page(int owner) {
  * @return True while it is.
  */
 static bool trial_notice(void) {
-    return UI_ScreenTop(UI_LAYER_NOTICE) == PAUSE_SCREEN_START && g_gameSettings.controllerMode != 0;
+    return UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START && g_gameSettings.controllerMode != 0;
 }
 
 void Menu_DrawModels(void) {
@@ -404,7 +404,9 @@ void Menu_StepArenaView(void) {
     const bool tree = top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS || ConsoleFrame_Get()->up;
     const bool notice = trial_notice();
 
-    if (!tree && !setup_page(top) && !notice) {
+    /* The notice of a match set up by hand keeps the view its setup page opened, a Quickmatch notice never opens one. */
+    const bool kept = top == PAUSE_SCREEN_START && s_view_open;
+    if (!tree && !setup_page(top) && !notice && !kept) {
         /* The bot configuration page lies over the options and comes back to them. */
         if (top != UI_SELECT_OWNER_JOIN) {
             Menu_CloseArenaView();

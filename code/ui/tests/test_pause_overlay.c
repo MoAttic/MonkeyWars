@@ -3,7 +3,7 @@
  * @file test_pause_overlay.c
  * @brief The pause screens over a live match: a confirmation draws alone over the pause bay and closing it shows the bay
  *        again, and the Options pages dim the live match and never draw the rock wallpaper. The Rumble Pak notice stands on
- *        the rock over the menu that opened it: one box, amber lines and the keycap of the confirm key.
+ *        the rock in place of the menu that opened it: one box, amber lines and the keycap of the confirm key.
  */
 #include <limits.h>
 #include <math.h>
@@ -298,7 +298,7 @@ static void check_match_wipe(void)
     const Recorder notice = draw_alone(PAUSE_SCREEN_START);
     MatchWipe_Start();
     Test_Check(UI_ScreenCut(TITLE_OWNER_MATCH_WIPE, UI_CUT_SETTLED) == MOTECH_OK, "the wipe opens over the notice");
-    Test_Check(UI_ScreenTop(UI_LAYER_NOTICE) == PAUSE_SCREEN_START && UI_SceneTopLayer() == UI_LAYER_COVER,
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START && UI_SceneTopLayer() == UI_LAYER_COVER,
                "the notice stays open under the wipe");
     for (int frame = 0; frame <= TITLE_WHOOSH_LAST_FRAME; ++frame) {
         Test_Check(MatchWipe_Frame() == frame, "the wipe stands on the frame");
@@ -350,8 +350,7 @@ static void check_split_combos(void)
                 Test_Check(UI_ScreenOpen(owners[i]) == MOTECH_OK, "the menu opens over the split match");
                 draw_frame_at(w, h);
                 UI_SceneRow rows[16];
-                const int layer = owners[i] == PAUSE_SCREEN_START ? UI_LAYER_NOTICE : UI_LAYER_MENU;
-                const int count = UI_SceneRows(layer, rows, 16);
+                const int count = UI_SceneRows(UI_LAYER_MENU, rows, 16);
                 Test_Check(count > 0, "the menu lists its rows");
                 for (int r = 0; r < count; ++r) {
                     Test_Check(fabsf((rows[r].x0 + rows[r].x1) * 0.5f - 0.5f) <= 0.001f, "a row stands in the middle of the frame");
@@ -382,7 +381,7 @@ static void bind_confirm(const char *key)
 }
 
 /**
- * The Rumble Pak notice, screen 25, over an open menu at every size of the matrix: the rock covers the menu, one box holds
+ * The Rumble Pak notice, screen 25, after an open menu at every size of the matrix: the menu gives way to it, one box holds
  * seven amber lines of one size, no line wears a bar, and the prompt draws the keycap of the confirm key between its words.
  * @param theme the theme
  */
@@ -401,12 +400,11 @@ static void check_rumble_notice(const MwuiTheme *theme)
             Test_Check(UI_ScreenOpen(PAUSE_SCREEN_RULES) == MOTECH_OK, "a menu opens");
             draw_frame_at(w, h);
             Test_Check(rec.seen.glyphs > 0 && rec.seen.panel_quads > 0, "the menu is seen before the notice opens");
-            const int menu_glyphs = rec.glyphs;
-            Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK, "the notice opens over the menu");
+            Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK, "the menu changes to the notice");
             draw_frame_at(w, h);
             const Seen *seen = &rec.seen;
-            Test_Check(rec.glyphs == menu_glyphs + NOTICE_GLYPHS && seen->glyphs == NOTICE_GLYPHS,
-                       "the rock covers every word of the menu and no word of the notice");
+            Test_Check(rec.glyphs == NOTICE_GLYPHS && seen->glyphs == NOTICE_GLYPHS,
+                       "no word of the menu is left and every word of the notice shows");
             Test_Check(rec.tint_quads == 0 && rec.backing_slices == 0, "the notice wears no pause tint and no pause backing");
             Test_Check(seen->amber_glyphs == seen->glyphs, "every word is amber: the normal bank at the idle row's alpha");
             Test_Check(seen->glyph_h_max - seen->glyph_h_min <= 1.0f, "every line has one size");

@@ -122,6 +122,11 @@ int G_PauseNoticeKind(void) {
     return PAUSE_NOTICE_BOX;
 }
 
+int G_PauseSweepTo(int page) {
+    note("sweep%d ", page);
+    return MOTECH_OK;
+}
+
 int Menu_IsQuickmatchMatch(void) {
     return s_quick;
 }
@@ -318,7 +323,7 @@ static void options_keeps_the_clock_stopped(void) {
     paused_match(0, 0);
     Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_ACTIVATE, PAUSE_ROW_OPTIONS, 0) == MOTECH_OK,
                "options opens");
-    Test_Check(strcmp(s_log, "open20001 ") == 0, "the Options page opens over the bay, which stays under it");
+    Test_Check(strcmp(s_log, "sweep20001 ") == 0, "the whoosh sweep leads to the Options page, the bay stays under it");
     Test_Check(g_gameSession.clockPaused == 1 && G_MatchPaused(), "the clock stands on the Options page");
     Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && !G_MatchPaused(),
                "leaving the bay runs the clock");

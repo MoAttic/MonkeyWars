@@ -1,0 +1,222 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file test_menu_transitions.c
+ * @brief The three rules of a menu change on the real registry, scene, screens and notice sweep: the Rumble Pak notice is a
+ *        screen change of the menu that opens it, two screens of one console frame change in place while the basic panel of
+ *        the Main Menu closes and opens, and Options from the pause bay opens behind the menu whoosh.
+ */
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "../../../tests/test_check.h"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "audio/s_events.h"
+#include "motech/status.h"
+#include "../screens/match_ids.h"
+#include "../screens/pause_ids.h"
+#include "../screens/select_state.h"
+#include "../screens/title_state.h"
+#include "../ui_scene.h"
+#include "../ui_screen.h"
+
+Shared_Game g_gameSettings;
+GameSession g_gameSession;
+
+enum { WHOOSH_CUE = 3715, MOST_TICKS = 64 };
+
+static int s_notice, s_whooshes;
+
+/* ---- the game behind the screens --------------------------------------------------------------------------------- */
+
+void G_PauseSnapshot(PauseView *view) {
+    memset(view, 0, sizeof *view);
+    view->notice = s_notice;
+    view->skip_row = PAUSE_SKIP_HIDDEN;
+}
+
+void G_SelectSnapshot(int owner, UI_SelectState *state) {
+    (void)owner;
+    memset(state, 0, sizeof *state);
+}
+
+int Setup_Prepare(void) {
+    return MOTECH_OK;
+}
+
+int G_MenuAction(int owner, const MwuiAction *action) {
+    (void)owner, (void)action;
+    return MOTECH_OK;
+}
+
+void G_MenuOpened(int owner) {
+    (void)owner;
+}
+
+void G_MenuClosed(int owner) {
+    (void)owner;
+}
+
+_Noreturn void G_Fatal(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    (void)vfprintf(stderr, format, args);
+    va_end(args);
+    exit(EXIT_FAILURE);
+}
+
+int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
+    (void)source, (void)voice;
+    s_whooshes += cue == WHOOSH_CUE;
+    return MOTECH_OK;
+}
+
+void Stage_StartConfiguredMatch(void);
+void Stage_StartConfiguredMatch(void) {}
+
+void CL_QuickMatch_ClearIntroOverlay(void);
+void CL_QuickMatch_ClearIntroOverlay(void) {}
+
+void Setup_Release(void);
+void Setup_Release(void) {}
+
+void Menu_CloseArenaView(void);
+void Menu_CloseArenaView(void) {}
+
+void Control_SetControllerMode(s32 mode);
+void Control_SetControllerMode(s32 mode) {
+    (void)mode;
+}
+
+/* ---- the Options page of the paused match, declared as the options slice declares it ------------------------------ */
+
+static const MwuiNode k_option_rows[] = {{.kind = MWUI_BUTTON, .id = 1, .text_key = "=SOUND OPTIONS"}};
+static const MwuiNode k_option_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(k_option_rows)};
+
+static const MwuiNode *build_options(void *state, int *focus_id) {
+    (void)state;
+    *focus_id = 1;
+    return &k_option_root;
+}
+
+static const char *no_text(void *state, const char *key) {
+    (void)state, (void)key;
+    return nullptr;
+}
+
+/* ---- the checks -------------------------------------------------------------------------------------------------- */
+
+/** What the ticks of one change raised. */
+typedef struct Change {
+    int ticks, closes, opens;
+} Change;
+
+/** Ticks until the menu layer stands open and counts the cues of the change. */
+static Change run_change(void) {
+    Change change = {0};
+    do {
+        int events = 0;
+        UI_SceneTick(&events);
+        change.ticks++;
+        change.closes += (events & MWUI_EVENT_CLOSE_SOUND) != 0;
+        change.opens += (events & MWUI_EVENT_OPEN_SOUND) != 0;
+    } while (!UI_SceneSettled(UI_LAYER_MENU) && change.ticks < MOST_TICKS);
+    return change;
+}
+
+/** Opens one screen alone and stands it open. */
+static void stand(int owner) {
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the screen opens");
+    (void)run_change();
+}
+
+/** A panel change: closed, held with no panel, then opened, with one cue for each half. */
+static bool panel_change(Change change) {
+    return change.ticks >= MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + MWUI_OPEN_TICKS && change.closes == 1 &&
+           change.opens == 1;
+}
+
+static void check_rumble_notice_change(void) {
+    /* Quickmatch: the player panel closes back to the Multiplayer menu and the notice opens in the same tick. */
+    s_notice = PAUSE_NOTICE_BOX;
+    stand(MATCH_SCREEN_MULTIPLAYER);
+    Test_Check(UI_ScreenOpen(MATCH_SCREEN_QUICKMATCH) == MOTECH_OK, "the player panel opens");
+    (void)run_change();
+    Test_Check(UI_ScreenClose(MATCH_SCREEN_QUICKMATCH) == MOTECH_OK && UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK,
+               "the players are chosen");
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START && UI_ScreenTop(UI_LAYER_NOTICE) == -1 &&
+                   !UI_SceneSettled(UI_LAYER_MENU),
+               "the notice is a change of the menu and waits for the panel to close");
+    Test_Check(panel_change(run_change()), "the menu panel closes, holds and the Rumble Pak panel opens");
+
+    /* Create Match: the notice stands in the console of the match options and takes the page's place in it. */
+    static const int consoles[] = {PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET};
+    for (size_t i = 0; i < sizeof consoles / sizeof consoles[0]; i++) {
+        s_notice = consoles[i];
+        stand(MATCH_SCREEN_OPTIONS);
+        Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU),
+                   "the notice of the console changes in place");
+    }
+}
+
+static void check_same_frame(void) {
+    stand(MATCH_SCREEN_SCENARIO);
+    Test_Check(UI_ScreenOpen(MATCH_SCREEN_OPTIONS) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU),
+               "a page opened over a page of the same console stands at once");
+    Test_Check(UI_ScreenClose(MATCH_SCREEN_OPTIONS) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU),
+               "and going back stands at once");
+
+    stand(MATCH_SCREEN_SCENARIO);
+    Test_Check(UI_ScreenClose(MATCH_SCREEN_SCENARIO) == MOTECH_OK && UI_ScreenOpen(MATCH_SCREEN_OPTIONS) == MOTECH_OK &&
+                   UI_SceneSettled(UI_LAYER_MENU),
+               "leaving one page of a console for another never parts its doors");
+
+    /* The basic panel of the Main Menu is the exception. */
+    stand(TITLE_OWNER_MAIN);
+    Test_Check(UI_ScreenOpen(MATCH_SCREEN_MULTIPLAYER) == MOTECH_OK && !UI_SceneSettled(UI_LAYER_MENU),
+               "the Main Menu panel leaves before the next one comes");
+    Test_Check(panel_change(run_change()), "it closes, holds and opens");
+}
+
+static void check_pause_options_whoosh(void) {
+    s_notice = PAUSE_NOTICE_BOX;
+    stand(PAUSE_SCREEN_ROOT);
+    s_whooshes = 0;
+    Test_Check(G_PauseSweepTo(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "Options sounds the menu whoosh");
+    Test_Check(G_PauseSweepTo(PAUSE_PAGE_OPTIONS) == MOTECH_OK && s_whooshes == 1, "one whoosh for one sweep");
+    Test_Check(UI_SceneTopLayer() == UI_LAYER_COVER && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT,
+               "the sweep covers the pause bay");
+    for (int frame = 1; frame <= TITLE_WHOOSH_LAST_FRAME; frame++) {
+        UI_SceneTick(nullptr);
+        G_PauseStartTick();
+        Test_Check(MatchWipe_Frame() == frame && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT,
+                   "the sweep takes every built frame");
+    }
+    G_PauseStartTick();
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_PAGE_OPTIONS && UI_ScreenTop(UI_LAYER_COVER) == -1 &&
+                   !G_PauseStartBlack(),
+               "the Options page opens as the sweep ends, and the match is not held black");
+    (void)run_change();
+    Test_Check(UI_ScreenClose(PAUSE_PAGE_OPTIONS) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT,
+               "Back shows the pause bay again");
+}
+
+int main(void) {
+    UI_ScreensPause();
+    UI_ScreensTitle();
+    UI_ScreensMatch();
+    const UI_ScreenDef options = {.owner = PAUSE_PAGE_OPTIONS, .backdrop = UI_BACKDROP_LIVE, .layer = UI_LAYER_MENU,
+                                  .name = "options", .build = build_options, .text = no_text, .type = &UI_SCREEN_MENU};
+    Test_Check(UI_ScreenRegister(&options) == MOTECH_OK, "the Options page registers");
+    check_rumble_notice_change();
+    check_same_frame();
+    check_pause_options_whoosh();
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    puts("menu transitions: ok");
+    return 0;
+}

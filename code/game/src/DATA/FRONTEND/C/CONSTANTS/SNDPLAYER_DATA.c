@@ -10,13 +10,6 @@ char s_SndplayerTOptiText[8] =
     "t\011m_Opti";
 #endif
 
-#if defined(VERSION_EU)
-extern char Weapon_FireStateEnterCallbackEntry[];
-void *k_SndplayerEncodedWordsBlock4[2] = {
-    (void *)(Weapon_FireStateEnterCallbackEntry + 1120), (void *)(Weapon_FireStateEnterCallbackEntry + 1120),
-};
-#endif
-
 #if defined(VERSION_DE)
 char s_SndplayerOSyntheText[8] =
     "o/synthe";

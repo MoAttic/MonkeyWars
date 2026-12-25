@@ -70,24 +70,27 @@ static int density_check(const HousingVertex *vertices, const uint16_t *indices,
     unsigned measured = 0;
     for (unsigned i = 0; i + 2 < count; i += 3) {
         const float d = triangle_density(&vertices[indices[i]], &vertices[indices[i + 1]], &vertices[indices[i + 2]]);
-        if (d < 0.0f)
-            continue;
+        /* Every comparison with NaN is false, so a non-finite density would pass the checks below. */
+        if (!isfinite(d) || d < 0.0f) {
+            (void)snprintf(why, capacity, "triangle %u has no finite density", i / 3);
+            return 0;
+        }
         lowest = fminf(lowest, d);
         highest = fmaxf(highest, d);
         sum += d;
         ++measured;
     }
     if (measured == 0) {
-        snprintf(why, capacity, "no triangle has surface area");
+        (void)snprintf(why, capacity, "the triangle list is empty");
         return 0;
     }
     if (lowest <= 0.0f || highest / lowest > DENSITY_SPREAD_LIMIT) {
-        snprintf(why, capacity, "texel density spread %.3f to %.3f exceeds %.2f", lowest, highest, DENSITY_SPREAD_LIMIT);
+        (void)snprintf(why, capacity, "texel density spread %.3f to %.3f exceeds %.2f", lowest, highest, DENSITY_SPREAD_LIMIT);
         return 0;
     }
     const float mean = sum / (float)measured;
     if (fabsf(mean - GOLDEN_DENSITY) > GOLDEN_DENSITY * 0.02f) {
-        snprintf(why, capacity, "mean density %.5f is not the golden %.5f", mean, GOLDEN_DENSITY);
+        (void)snprintf(why, capacity, "mean density %.5f is not the golden %.5f", mean, GOLDEN_DENSITY);
         return 0;
     }
     return 1;
@@ -149,12 +152,12 @@ int main(void) {
 
     unsigned count = build_housing(vertices, indices, 0);
     if (!density_check(vertices, indices, count, why, sizeof why)) {
-        fprintf(stderr, "split housing refused: %s\n", why);
+        (void)fprintf(stderr, "split housing refused: %s\n", why);
         failed = 1;
     }
     count = build_housing(vertices, indices, 1);
     if (density_check(vertices, indices, count, why, sizeof why)) {
-        fprintf(stderr, "seam merged housing was accepted, the measure cannot see the skew\n");
+        (void)fprintf(stderr, "seam merged housing was accepted, the measure cannot see the skew\n");
         failed = 1;
     }
     if (!failed)

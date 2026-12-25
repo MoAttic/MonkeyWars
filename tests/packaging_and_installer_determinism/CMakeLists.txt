@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Installer output is bit identical from one run to the next, whatever the memory held before. No ROM data anywhere.
+if(NOT TARGET rage_install OR NOT UNIX OR ANDROID)
+    return()
+endif()
+foreach(name codecs files)
+    set(target test_packaging_determinism_${name})
+    add_executable(${target} test_${name}.c)
+    target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+    target_link_libraries(${target} PRIVATE rage_install)
+    target_compile_definitions(${target} PRIVATE _XOPEN_SOURCE=700)
+    rw_warnings(${target})
+    add_test(NAME packaging_determinism_${name} COMMAND ${target} "${CMAKE_CURRENT_BINARY_DIR}/work_${name}")
+    set_tests_properties(packaging_determinism_${name} PROPERTIES LABELS unit TIMEOUT 30)
+endforeach()

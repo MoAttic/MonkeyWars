@@ -31,6 +31,13 @@ typedef int Socket;
 #define socket_pending() (errno == EINPROGRESS || errno == EINTR || errno == EAGAIN)
 #endif
 
+/* A peer that closed must fail the send, not raise SIGPIPE and end the game. */
+#ifdef MSG_NOSIGNAL
+#define SEND_FLAGS MSG_NOSIGNAL
+#else
+#define SEND_FLAGS 0
+#endif
+
 enum { REQUEST = 512, RAW = 2048 };
 
 static int remaining(Uint64 start, unsigned timeout_ms) {
@@ -43,7 +50,8 @@ static bool wait_for(Socket socket_id, short events, Uint64 start, unsigned time
     const int left = remaining(start, timeout_ms);
     if (left <= 0)
         return false;
-    return socket_poll(&entry, 1, left) > 0 && (entry.revents & (events | POLLHUP)) != 0;
+    return socket_poll(&entry, 1, left) > 0 &&
+           ((unsigned)entry.revents & ((unsigned)events | (unsigned)POLLHUP)) != 0U;
 }
 
 static bool set_nonblocking(Socket socket_id) {
@@ -52,7 +60,7 @@ static bool set_nonblocking(Socket socket_id) {
     return ioctlsocket(socket_id, FIONBIO, &on) == 0;
 #else
     const int flags = fcntl(socket_id, F_GETFL, 0);
-    return flags >= 0 && fcntl(socket_id, F_SETFL, flags | O_NONBLOCK) == 0;
+    return flags >= 0 && fcntl(socket_id, F_SETFL, (int)((unsigned)flags | (unsigned)O_NONBLOCK)) == 0;
 #endif
 }
 
@@ -67,6 +75,13 @@ static Socket connect_to(const char *host, const char *port, Uint64 start, unsig
         Socket candidate = socket(at->ai_family, at->ai_socktype, at->ai_protocol);
         if (candidate == SOCKET_NONE)
             continue;
+#ifdef SO_NOSIGPIPE
+        const int quiet = 1;
+        if (setsockopt(candidate, SOL_SOCKET, SO_NOSIGPIPE, &quiet, sizeof quiet) != 0) {
+            socket_close(candidate);
+            continue;
+        }
+#endif
         bool connected = false;
         if (set_nonblocking(candidate)) {
             if (connect(candidate, at->ai_addr, (socklen_t)at->ai_addrlen) == 0) {
@@ -89,11 +104,12 @@ static Socket connect_to(const char *host, const char *port, Uint64 start, unsig
 /* http://host[:port]/path into its parts. Only plain http. */
 static bool split_url(const char *url, char *host, size_t host_capacity, char *port, size_t port_capacity, char *path,
                       size_t path_capacity) {
-    if (strncmp(url, "http://", 7))
+    if (strncmp(url, "http://", 7) != 0)
         return false;
     const char *at = url + 7;
     size_t length = 0;
-    snprintf(port, port_capacity, "80");
+    if (snprintf(port, port_capacity, "80") >= (int)port_capacity)
+        return false;
     if (*at == '[') { /* a bracketed IPv6 address */
         const char *bracket = strchr(at, ']');
         if (!bracket)
@@ -132,9 +148,9 @@ static bool send_all(Socket socket_id, const char *data, size_t length, Uint64 s
         if (!wait_for(socket_id, POLLOUT, start, timeout_ms))
             return false;
 #ifdef _WIN32
-        const int sent = send(socket_id, data, (int)length, 0);
+        const int sent = send(socket_id, data, (int)length, SEND_FLAGS);
 #else
-        const ssize_t sent = send(socket_id, data, length, 0);
+        const ssize_t sent = send(socket_id, data, length, SEND_FLAGS);
 #endif
         if (sent <= 0) {
             if (sent < 0 && socket_pending())
@@ -168,24 +184,29 @@ bool Update_HttpFetch(void *context, const char *url, unsigned timeout_ms, char 
         const int made = snprintf(request, sizeof request,
                                   "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: MonkeyWars\r\nAccept: text/plain\r\n"
                                   "Connection: close\r\n\r\n", path, host);
-        char raw[RAW];
+        char raw[RAW] = {0}; /* the last byte is never received into, so the text stays NUL ended */
         size_t have = 0;
+        /* Only a close by the server ends the answer: a cut off or oversize one is not a complete answer. */
+        bool complete = false;
         if (made > 0 && (size_t)made < sizeof request && send_all(socket_id, request, (size_t)made, start, timeout_ms)) {
             while (have + 1 < sizeof raw && wait_for(socket_id, POLLIN, start, timeout_ms)) {
-                const int got = (int)recv(socket_id, raw + have, (int)(sizeof raw - 1 - have), 0);
-                if (got == 0)
+                const size_t room = sizeof raw - 1 - have;
+                const int got = (int)recv(socket_id, raw + have, (int)room, 0);
+                if (got == 0) {
+                    complete = true;
                     break;
+                }
                 if (got < 0) {
                     if (socket_pending())
                         continue;
-                    have = 0;
                     break;
                 }
+                if ((size_t)got > room)
+                    break;
                 have += (size_t)got;
             }
-            raw[have] = 0;
             const char *split = strstr(raw, "\r\n\r\n");
-            if (have && split && !strncmp(raw, "HTTP/1.", 7) && raw[8] == ' ' && !strncmp(raw + 9, "200", 3) &&
+            if (complete && split &&!strncmp(raw, "HTTP/1.", 7) && raw[8] == ' ' && !strncmp(raw + 9, "200", 3) &&
                 (raw[12] == ' ' || raw[12] == '\r') && remaining(start, timeout_ms)) {
                 split += 4;
                 const size_t size = (size_t)(raw + have - split);

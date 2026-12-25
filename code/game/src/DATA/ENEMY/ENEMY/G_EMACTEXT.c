@@ -1,11 +1,5 @@
 #include "include_asm.h"
 
-/* g_GEmactextEncodedWords_GEmactext.CPP */
-/* ROM-grounded data: rodata/writable/800D2930 */
-unsigned int g_GEmactextEncodedWords[1] = {
-    0x00000001,
-};
-
 /* g_emacText.CPP */
 #if !(defined(VERSION_US_REV1))
 #if defined(VERSION_DE)

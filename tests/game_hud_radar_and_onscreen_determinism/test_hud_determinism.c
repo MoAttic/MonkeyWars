@@ -1,0 +1,652 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The match HUD of one to four players, the onscreen tile grids, the kill ticker and the aim target
+ * markers, run from the game units. Two fresh runs that differ only in their poison bytes (0xA5 and
+ * 0x5A: heap blocks, stack, camera records, text style and the recording itself) must record the
+ * same draws bit for bit, and different inputs different draws. */
+#include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/KILL_LINE.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
+#include "ONSCRN/HUD_DRAW.H"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "hud_record.h"
+#include "split_combos.h"
+
+extern s32 g_hudReferenceViewportWidth, g_hudReferenceViewportHeight, g_screenImageResourcesEnabled;
+extern float g_frameElapsedTime;
+extern u32 g_gameLoopFrameCount;
+
+extern void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view);
+extern void Player_DrawMatchCountdown(void *unusedPlayer, const GameplayCamera *view);
+extern void Playerai_DrawProjectedAimIcon(GameplayCamera *view, CVector3 *point, s32 icon,
+                                          f32 frame, f32 scale, f32 size);
+extern void Playerai_DrawAimHud(SharedPlayer *player, void *view);
+extern void OnScreen_DrawStatusBars(void *playerHud);
+extern void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s32 scaled,
+                                      s32 rightAlign, s32 minDigits, u32 rgba);
+extern void OnScreen_FillRectangle(s32 x0, s32 y0, s32 x1, s32 y1, u8 r, u8 g, u8 b, u8 a);
+extern void OnScreen_DrawBevelBox(s32 x0, s32 y0, s32 x1, s32 y1, s32 border, s32 invert, s32 red,
+                                  s32 green, s32 blue, s32 alpha);
+extern void OnScreen_DrawMaskedTileGrid(u16 *grid, s16 x0, s32 y);
+extern void OnScreen_DrawScaledMaskedTileGrid(u16 *grid, f32 x0, f32 y, f32 sx, f32 sy);
+extern void Pickup_DrawIntensityTileGrid(u16 *grid, s16 x0, s32 y);
+extern void Pickup_DrawScaledIntensityTileGrid(u16 *grid, f32 x0, f32 y, f32 sx, f32 sy);
+
+enum { PLAYERS = 4, FRAMES = 8 };
+
+/** The inputs of one run. */
+typedef struct Run {
+    uint32_t width, height; /* frame target */
+    int gridWidth, gridHeight;
+    int views;
+    int rate;
+    int frames;
+} Run;
+
+static SharedPlayer s_players[PLAYERS];
+static Shared_PlayerSettingsRecord s_records[PLAYERS];
+static GameplayCamera s_cameras[PLAYERS];
+static Com_ViewRect s_rects[SPLIT_COMBO_MAX_VIEWS];
+
+static bool near_to(float a, float b) {
+    return fabsf(a - b) <= 1e-3f * fmaxf(1.0f, fabsf(b));
+}
+
+/** Fills the stack below the caller, so a local the units never set differs between the two
+ * poisons. */
+__attribute__((noinline)) static void stack_poison(uint8_t poison) {
+    volatile uint8_t block[32 * 1024];
+    for (size_t i = 0; i < sizeof block; ++i) {
+        block[i] = poison;
+    }
+}
+
+/** Starts a run from nothing: poisons what the units must set themselves and clears the game
+ * records. */
+static void reset(const Run *run, uint8_t poison) {
+    Hud_RecordReset(poison, run->width, run->height);
+    g_hudReferenceViewportWidth = run->gridWidth;
+    g_hudReferenceViewportHeight = run->gridHeight;
+    g_screenImageResourcesEnabled = 1;
+    g_frameElapsedTime = 60.0f / (float)run->rate;
+    g_gameLoopFrameCount = 0;
+    memset(&g_tutorialStatusBars, poison, sizeof g_tutorialStatusBars);
+    memset(&g_creditsTextDrawingEnabled, poison, sizeof g_creditsTextDrawingEnabled);
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    memset(&g_gameSession, 0, sizeof g_gameSession);
+    memset(s_players, 0, sizeof s_players);
+    memset(s_records, 0, sizeof s_records);
+    memset(s_cameras, poison, sizeof s_cameras);
+    for (int i = 0; i < 256; ++i) {
+        g_fontGlyphLookup[i] = (u8)i;
+        g_fontAlternateGlyphLookup[i] = (u8)i;
+    }
+
+    const SplitGrid grid = {(float)run->gridWidth, (float)run->gridHeight};
+    const SplitCombo *combo = run->views == 1   ? &split_combos[0]
+                              : run->views == 2 ? &split_combos[1]
+                              : run->views == 3 ? &split_combos[4]
+                                                : &split_combos[6];
+    Split_ComboRects(combo, &grid, s_rects);
+    for (int v = 0; v < run->views; ++v) {
+        GameplayCamera *camera = &s_cameras[v];
+        camera->index = v;
+        camera->viewLeft = s_rects[v].left;
+        camera->viewTop = s_rects[v].top;
+        camera->viewWidth = s_rects[v].width;
+        camera->viewHeight = s_rects[v].height;
+        camera->bobSuppressed = 1;
+        memset(camera->viewProjection, 0, sizeof camera->viewProjection);
+        camera->viewProjection[0] = camera->viewProjection[5] = camera->viewProjection[10] =
+            camera->viewProjection[15] = 1.0f;
+        camera->clipPlanes[5].x = 0.0f;
+        camera->clipPlanes[5].y = 0.0f;
+        camera->clipPlanes[5].z = 1.0f;
+        camera->clipPlanes[5].w = 0.5f;
+    }
+    g_gameSession.players->active.head = (void *)&s_cameras[0];
+    g_gameSession.players->active.count = run->views;
+}
+
+static void mover_hold(SharedPlayer *player, int slot, float x, float y, int state) {
+    player->hudMovers[slot].x = x;
+    player->hudMovers[slot].y = y;
+    player->hudMovers[slot].active = 1;
+    player->hudMovers[slot].state = state;
+    player->hudMovers[slot].wait = 100000;
+}
+
+/** Seats the players of a match with every HUD element on: counters, ticker, status icons, gauge,
+ * pips and markers. */
+static void seat_players(const Run *run) {
+    static const char *const names[PLAYERS] = {"MO      ", "TAL  SET", "ADON    ", "JOSHUA  "};
+    g_gameSettings.local = 1;
+    g_gameSettings.bonusIcon = 1;
+    g_gameSettings.hudFade = 200;
+    g_gameSettings.counters.m_bCTFOn = run->views == 2;
+    g_gameSettings.counters.m_bFragTagOn = run->views == 3;
+    for (int v = 0; v < run->views; ++v) {
+        SharedPlayer *player = &s_players[v];
+        Shared_PlayerSettingsRecord *record = &s_records[v];
+        record->score = (s16)(5 + 11 * v);
+        record->resultScore = (s16)(3 + v);
+        record->rank = (u8)v;
+        memcpy(record->name, names[v], strlen(names[v]) + 1u);
+        record->fragTagEnabled =
+            v == 1; /* draws the flag or Frag Tag icon of the lower right corner */
+        g_gameSettings.counters.counts[v] = 2 + v;
+        player->record = record;
+        player->view = &s_cameras[v];
+        player->health = (100 - 7 * v) * 256;
+        for (int ammo = 0; ammo < 3; ++ammo) {
+            player->ammo[ammo] = (s16)(10 + 17 * ammo + v);
+            player->hudMovers[ammo].handle = -1;
+        }
+        player->selectedWeapon = v == 3 ? 12 : 2;
+        player->reserve = v == 0 ? 0.8f : v == 1 ? 1.3f : 1.0f;
+        mover_hold(player, 3, 20.0f, -30.0f, 1);
+        mover_hold(player, 4, 20.0f, 16.0f, 1);
+        mover_hold(player, 9, -82.0f, 16.0f, 3);
+        player->hudMovers[9].handle = record->score;
+        mover_hold(player, 10, -82.0f, 48.0f, 1);
+        player->hudMovers[10].handle = record->resultScore;
+        mover_hold(player, 11, -82.0f, 48.0f, 1);
+        player->hudMovers[11].handle = 2 + v;
+        player->hudMovers[12].handle = player->health;
+        player->fxFlags = v == 0 ? 0x10000u : v == 1 ? 1u : 0u;
+        player->fxTime = 30.0f + (float)v;
+
+        /* Five ticker names from slot 1 back across the wrap to slot 5. */
+        player->killHistoryIndex = 1;
+        player->killHistoryTail = 5;
+        static const int slots[5] = {1, 0, 7, 6, 5};
+        static const int timers[5] = {255, 255, 255, 12, 6};
+        for (int k = 0; k < 5; ++k) {
+            player->killHistory[slots[k]] = &s_players[(v + k) % run->views];
+            player->killHistoryTimers[slots[k]] = timers[k];
+        }
+
+        player->icons = 1;
+        player->target = 700;
+        player->carried = 752;
+        player->targetPosition.x = 0.25f * (float)v - 0.3f;
+        player->targetPosition.y = 0.2f;
+        player->targetPosition.z = 0.0f;
+        player->carriedPosition.x = -0.4f;
+        player->carriedPosition.y = 0.1f * (float)v;
+        player->carriedPosition.z = 0.25f;
+    }
+    Hud *hud = &g_gameSession.hud;
+    for (int b = 0; b < 2; ++b) {
+        hud->bars[b].enabled = 1;
+        hud->bars[b].label = (void *)(b == 0 ? "HEALTH" : "AIR");
+        hud->bars[b].mover.state = 1;
+        hud->bars[b].mover.x = 0.0f;
+        hud->bars[b].mover.y = 20.0f;
+    }
+    hud->bars[0].target = 100;
+    hud->bars[1].target = 30;
+    hud->bars[1].mover.handle = 90;
+}
+
+/** Draws whole frames of a match and returns the digest of every draw and of the state the HUD
+ * carries over. */
+static uint64_t run_match(const Run *run, uint8_t poison) {
+    reset(run, poison);
+    seat_players(run);
+    g_gameSettings.counters.timeLimit = 1500.0f + (float)run->views;
+    for (int frame = 0; frame < run->frames; ++frame) {
+        g_gameLoopFrameCount = (u32)frame;
+        if (frame == 2) {
+            for (int v = 0; v < run->views; ++v) {
+                s_players[v].health -= 30 * 256;
+            }
+        }
+        stack_poison(poison);
+        Hud_FrameOpen();
+        OnScreen_DrawStatusBars(&g_gameSession.hud);
+        for (int v = 0; v < run->views; ++v) {
+            Hud_PanelBegin(run->views, v, s_rects[v].left, s_rects[v].top, s_rects[v].width,
+                           s_rects[v].height);
+            stack_poison(poison);
+            Player_DrawHeadsUpDisplay(&s_players[v], &s_cameras[v]);
+            Hud_PanelEnd(run->views);
+        }
+        Player_DrawMatchCountdown(NULL, &s_cameras[0]);
+        Hud_FrameClose();
+        Hud_FrameDiscard();
+        Test_Check(g_hudRecording.locks == 0, "every resource a frame takes is given back");
+    }
+    uint64_t digest = g_hudRecording.digest;
+    for (int v = 0; v < run->views; ++v) {
+        const SharedPlayer *player = &s_players[v];
+        digest = Hud_Hash(digest, &player->targetTimer, sizeof player->targetTimer);
+        digest = Hud_Hash(digest, &player->scoreFrame, sizeof player->scoreFrame);
+        digest = Hud_Hash(digest, &player->killHistoryTail, sizeof player->killHistoryTail);
+        digest = Hud_Hash(digest, player->killHistoryTimers, sizeof player->killHistoryTimers);
+        digest = Hud_Hash(digest, player->nameWidths, sizeof player->nameWidths);
+        digest = Hud_Hash(digest, &player->hudMovers[12].fade, sizeof player->hudMovers[12].fade);
+    }
+    return digest;
+}
+
+static size_t count_kind(HudRecordKind kind) {
+    size_t n = 0;
+    for (size_t i = 0; i < g_hudRecording.count; ++i) {
+        n += g_hudRecording.records[i].kind == kind;
+    }
+    return n;
+}
+
+/** Gives the record number n of a kind, and fails when there is none. */
+static const HudRecord *nth(HudRecordKind kind, size_t n) {
+    for (size_t i = 0; i < g_hudRecording.count; ++i) {
+        if (g_hudRecording.records[i].kind == kind && n-- == 0) {
+            return &g_hudRecording.records[i];
+        }
+    }
+    Test_Check(false, "the draw was recorded");
+    return NULL;
+}
+
+/** Opens a frame with a clean recording for a direct unit check. The reference grid maps onto a
+ * target of its own size. */
+static void direct_open(uint32_t width, uint32_t height) {
+    const Run run = {width, height, 480, 360, 1, 60, 1};
+    reset(&run, 0xA5);
+    Hud_FrameOpen();
+}
+
+static void direct_close(void) {
+    Hud_FrameClose();
+    Hud_FrameDiscard();
+    Test_Check(g_hudRecording.locks == 0, "every resource is given back");
+}
+
+static bool box_is(const HudRecord *record, float x0, float y0, float x1, float y1) {
+    return near_to(record->box[0], x0) && near_to(record->box[1], y0) &&
+           near_to(record->box[2], x1) && near_to(record->box[3], y1);
+}
+
+/** Lays out a grid of 4 by 4 tiles: the header, then per tile its size, pixels and, when masked,
+ * its mask. */
+static void grid_build(uint32_t *words, int columns, int rows, bool masked) {
+    u16 *head = (u16 *)words;
+    memset(words, 0, 8);
+    head[0] = (u16)columns;
+    head[1] = (u16)rows;
+    uint8_t *at = (uint8_t *)words + 8;
+    for (int n = 0; n < columns * rows; ++n) {
+        const uint32_t size[2] = {4, 4};
+        const size_t bytes = masked ? 16 * 2 + 8 : 8;
+        memcpy(at, size, sizeof size);
+        for (size_t i = 0; i < bytes; ++i) {
+            at[8 + i] = (uint8_t)(n * 41 + (int)i * 3 + 1);
+        }
+        at += 8 + bytes;
+    }
+}
+
+/** Draws the four tile grid walkers on one target and returns the digest. */
+static uint64_t run_grids(uint32_t width, uint32_t height, uint8_t poison) {
+    static uint32_t intensity[64], masked[96];
+    const Run run = {width, height, 480, 360, 1, 60, 1};
+    reset(&run, poison);
+    memset(intensity, poison, sizeof intensity);
+    memset(masked, poison, sizeof masked);
+    grid_build(intensity, 3, 2, false);
+    grid_build(masked, 3, 2, true);
+    stack_poison(poison);
+    Hud_FrameOpen();
+    Pickup_DrawIntensityTileGrid((u16 *)intensity, 10, 20);
+    Pickup_DrawScaledIntensityTileGrid((u16 *)intensity, 40.0f, 60.0f, 2.0f, 3.0f);
+    OnScreen_DrawMaskedTileGrid((u16 *)masked, 100, 20);
+    OnScreen_DrawScaledMaskedTileGrid((u16 *)masked, 130.0f, 60.0f, 0.5f, 1.5f);
+    direct_close();
+    return g_hudRecording.digest;
+}
+
+static void check_grids(void) {
+    (void)run_grids(640, 480, 0xA5);
+    Test_Check(count_kind(HUD_RECORD_IMAGE) == 24, "each walker draws its six tiles");
+    /* 640 by 480 over 480 by 360 is 4/3 on both axes: square pixels, so the tiles of a grid abut.
+     */
+    const float k = 4.0f / 3.0f;
+    static const struct {
+        float x, y, w, h;
+    } grids[4] = {{10, 20, 4, 4}, {40, 60, 8, 12}, {100, 20, 4, 4}, {130, 60, 2, 6}};
+    for (size_t g = 0; g < 4; ++g) {
+        for (size_t n = 0; n < 6; ++n) {
+            const size_t column = n % 3, row = n / 3;
+            const float x = grids[g].x + (float)column * grids[g].w,
+                        y = grids[g].y + (float)row * grids[g].h;
+            Test_Check(box_is(nth(HUD_RECORD_IMAGE, g * 6 + n), x * k, y * k, (x + grids[g].w) * k,
+                              (y + grids[g].h) * k),
+                       "a tile stands at its place in the grid");
+        }
+    }
+
+    static const uint32_t sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}, {640, 480}};
+    uint64_t seen[4];
+    for (size_t i = 0; i < 4; ++i) {
+        seen[i] = run_grids(sizes[i][0], sizes[i][1], 0xA5);
+        Test_Check(seen[i] == run_grids(sizes[i][0], sizes[i][1], 0x5A),
+                   "the grids do not depend on the poison");
+        for (size_t j = 0; j < i; ++j) {
+            Test_Check(seen[i] != seen[j], "another target draws other pixels");
+        }
+    }
+
+    direct_open(480, 360);
+    OnScreen_FillRectangle(-5, -7, 20, 30, 1, 2, 3, 255);
+    OnScreen_FillRectangle(10, 10, 20, 20, 1, 2, 3, 0); /* clear: not drawn */
+    OnScreen_FillRectangle(30, 10, 30, 20, 1, 2, 3, 9); /* no width: not drawn */
+    OnScreen_DrawBevelBox(10, 10, 50, 40, 2, 0, 200, 100, 3, 128);
+    direct_close();
+    Test_Check(count_kind(HUD_RECORD_FILL) == 6, "one fill and the five of the bevel");
+    Test_Check(box_is(nth(HUD_RECORD_FILL, 0), 0, 0, 20, 30),
+               "a fill is clamped to the top left corner");
+    const HudRecord *light = nth(HUD_RECORD_FILL, 2);
+    Test_Check(light->rgba[0] == 144 && light->rgba[1] == 200 && light->rgba[2] == 6 &&
+                   light->rgba[3] == 128,
+               "the light edge doubles its byte and wraps, as the cartridge does");
+
+    direct_open(480, 360);
+    OnScreen_DrawSpriteNumber(-105, 100.0f, 50.0f, 1.0f, 1.0f, 1, 0, 0, 0xffffff80u);
+    OnScreen_DrawSpriteNumber(7, 200.0f, 50.0f, 2.0f, 2.0f, 1, 1, 3, 0xffffffffu);
+    OnScreen_DrawSpriteNumber(10000, 0, 0, 1, 1, 1, 0, 0, 0xffffffffu);
+    OnScreen_DrawSpriteNumber(1, 0, 0, 1, 1, 1, 0, 5, 0xffffffffu);
+    OnScreen_DrawSpriteNumber(1, 0, 0, 0.0f, 1, 1, 0, 0, 0xffffffffu);
+    direct_close();
+    Test_Check(count_kind(HUD_RECORD_IMAGE) == 7,
+               "sign and digits, padded digits, and nothing out of range");
+    static const int left[4] = {10, 1, 0, 5}, right[3] = {7, 0, 0};
+    static const float leftX[4] = {100, 113, 122.1f, 135.1f}, rightX[3] = {174, 148, 122};
+    for (int i = 0; i < 4; ++i) {
+        const HudRecord *digit = nth(HUD_RECORD_IMAGE, (size_t)i);
+        Test_Check(digit->entry == left[i] && near_to(digit->box[0], leftX[i]) &&
+                       digit->rgba[3] == 0x80,
+                   "the number reads left to right with a narrow one and the fade in its alpha");
+    }
+    for (size_t i = 0; i < 3; ++i) {
+        const HudRecord *digit = nth(HUD_RECORD_IMAGE, 4u + i);
+        Test_Check(digit->entry == right[i] && near_to(digit->box[0], rightX[i]),
+                   "a right aligned number ends at its edge");
+    }
+}
+
+/** Draws one aim marker and returns the number of images it made. */
+static size_t marker_at(float x, float y, float z, s32 icon, u8 local) {
+    direct_open(480, 360);
+    g_gameSettings.local = local;
+    s_cameras[0].viewLeft = 240.0f;
+    s_cameras[0].viewTop = 180.0f;
+    s_cameras[0].viewWidth = 240.0f;
+    s_cameras[0].viewHeight = 180.0f;
+    CVector3 point = {x, y, z};
+    Playerai_DrawProjectedAimIcon(&s_cameras[0], &point, icon, 3.0f, 16.0f, 1.0f);
+    direct_close();
+    return count_kind(HUD_RECORD_IMAGE);
+}
+
+static void check_markers(void) {
+    /* The identity projection puts x -1..1 across the 480 by 360 grid. The sprite starts 15 pixels
+     * up and left. */
+    Test_Check(marker_at(0.5f, 0.5f, 0.0f, 100, 0) == 1, "a point in view is marked");
+    Test_Check(near_to(nth(HUD_RECORD_IMAGE, 0)->box[0], 345) &&
+                   near_to(nth(HUD_RECORD_IMAGE, 0)->box[1], 75) &&
+                   nth(HUD_RECORD_IMAGE, 0)->resource == 100 &&
+                   nth(HUD_RECORD_IMAGE, 0)->entry == 3,
+               "the marker stands at its projected point with the frame asked for");
+    Test_Check(marker_at(0.5f, 0.5f, 0.0f, 100, 1) == 1 &&
+                   near_to(nth(HUD_RECORD_IMAGE, 0)->box[0], 240 + 180 - 15) &&
+                   near_to(nth(HUD_RECORD_IMAGE, 0)->box[1], 180 + 45 - 15),
+               "a split view moves the point into its own rectangle");
+    Test_Check(marker_at(0.0f, 0.0f, 0.75f, 100, 0) == 0,
+               "a point behind the plane of the view is not marked");
+    Test_Check(marker_at(0.0f, 0.0f, 0.5f, 100, 0) == 1, "a point on the plane is marked");
+    /* There is no edge clamp: a marker is drawn up to 64 pixels past the screen and dropped beyond.
+     */
+    Test_Check(marker_at(-304.0f / 240.0f + 1e-4f, 0.0f, 0.0f, 100, 0) == 1,
+               "64 pixels left of the screen still draws");
+    Test_Check(marker_at(-1.3f, 0.0f, 0.0f, 100, 0) == 0, "further left is culled");
+    Test_Check(marker_at(1.3f, 0.0f, 0.0f, 100, 0) == 0, "further right is culled");
+    Test_Check(marker_at(0.0f, 1.4f, 0.0f, 100, 0) == 0, "further up is culled");
+    Test_Check(marker_at(0.0f, -1.4f, 0.0f, 100, 0) == 0, "further down is culled");
+    static const s32 centred[] = {700, 730, 740, 751, 752, 753, 754};
+    for (size_t i = 0; i < sizeof centred / sizeof *centred; ++i) {
+        Test_Check(marker_at(9.0f, 9.0f, 9.0f, centred[i], 1) == 1 &&
+                       near_to(nth(HUD_RECORD_IMAGE, 0)->box[0], 345) &&
+                       near_to(nth(HUD_RECORD_IMAGE, 0)->box[1], 255),
+                   "a reticle icon sits at the centre of its view whatever the point");
+    }
+
+    const Run run = {640, 480, 480, 360, 1, 60, 1};
+    reset(&run, 0xA5);
+    seat_players(&run);
+    Hud_FrameOpen();
+    Playerai_DrawAimHud(&s_players[0], &s_cameras[0]);
+    direct_close();
+    Test_Check(count_kind(HUD_RECORD_IMAGE) == 2 && nth(HUD_RECORD_IMAGE, 0)->resource == 700 &&
+                   nth(HUD_RECORD_IMAGE, 1)->resource == 752,
+               "the target marker is drawn before the carried one");
+    Test_Check(near_to(s_players[0].targetTimer, 1.0f),
+               "the marker animation runs on the frame time");
+}
+
+/** Counts the white or red pass of the ticker, one per name shown, in the draws from a record on.
+ */
+static size_t ticker_names(size_t from) {
+    size_t n = 0;
+    for (size_t i = from; i < g_hudRecording.count; ++i) {
+        const HudRecord *r = &g_hudRecording.records[i];
+        n += r->kind == HUD_RECORD_TEXT && r->rgba[0] == 255 &&
+             (r->rgba[1] == 255 || r->rgba[1] == 0) && strcmp(r->text, "HEALTH") != 0;
+    }
+    return n;
+}
+
+static void check_killfeed(void) {
+    char line[32];
+    Player_ComposeKillLine(line, 25, "you  tagged ", "MO      ");
+    Test_Check(strcmp(line, "you tagged MO") == 0,
+               "a kill line keeps one space between words and none at its end");
+    Player_FormatKillStatus(line, sizeof line, "Smacked  by %s.", "TAL  SET");
+    Test_Check(strcmp(line, "Smacked by TAL SET.") == 0,
+               "a status line collapses the spaces of the text and the name");
+
+    const Run run = {640, 480, 480, 360, 1, 60, 1};
+    reset(&run, 0xA5);
+    seat_players(&run);
+    /* A timer T is shown for T / 6 + 1 frames, the last one clear, so slot 5 lasts 2 frames and
+     * slot 6 lasts 3. */
+    static const size_t names[4] = {5, 5, 4, 3};
+    static const int tails[4] = {5, 6, 7, 7};
+    for (int frame = 0; frame < 4; ++frame) {
+        const size_t before = g_hudRecording.count;
+        Hud_FrameOpen();
+        Player_DrawHeadsUpDisplay(&s_players[0], &s_cameras[0]);
+        direct_close();
+        Test_Check(ticker_names(before) == names[frame],
+                   "the ticker shows the names that have not expired");
+        Test_Check(s_players[0].killHistoryTail == tails[frame],
+                   "the tail passes the expired slots across the wrap");
+    }
+    Test_Check(s_players[0].killHistory[5] == NULL && s_players[0].killHistory[6] == NULL &&
+                   s_players[0].killHistory[7] != NULL,
+               "only the expired slots are cleared");
+    bool trimmed = false;
+    for (size_t i = 0; i < g_hudRecording.count; ++i) {
+        const HudRecord *r = &g_hudRecording.records[i];
+        if (r->kind == HUD_RECORD_TEXT) {
+            trimmed = trimmed || strcmp(r->text, "MO") == 0;
+            Test_Check(strcmp(r->text, "MO      ") != 0, "no padded name reaches the screen");
+        }
+    }
+    Test_Check(trimmed, "the padded name is shown trimmed");
+}
+
+static void check_counters(void) {
+    const Run run = {480, 360, 480, 360, 1, 60, 1};
+    reset(&run, 0xA5);
+    seat_players(&run);
+    for (int frame = 0; frame < 3; ++frame) {
+        Hud_FrameOpen();
+        OnScreen_DrawStatusBars(&g_gameSession.hud);
+        direct_close();
+    }
+    Test_Check(g_gameSession.hud.bars[0].mover.handle == 24 &&
+                   g_gameSession.hud.bars[1].mover.handle == 78,
+               "a gauge walks up by eight and down by four each frame");
+    for (int frame = 0; frame < 20; ++frame) {
+        Hud_FrameOpen();
+        OnScreen_DrawStatusBars(&g_gameSession.hud);
+        direct_close();
+    }
+    Test_Check(g_gameSession.hud.bars[0].mover.handle == 100 &&
+                   g_gameSession.hud.bars[1].mover.handle == 30,
+               "a gauge stops at its target");
+
+    /* The clock: one view carries it at the top, a split screen across the middle. */
+    for (int views = 1; views <= 4; ++views) {
+        const Run split = {480, 360, 480, 360, views, 60, 1};
+        reset(&split, 0xA5);
+        seat_players(&split);
+        g_gameSettings.counters.timeLimit = 1500.0f;
+        Hud_FrameOpen();
+        Player_DrawMatchCountdown(NULL, &s_cameras[0]);
+        direct_close();
+        Test_Check(count_kind(HUD_RECORD_IMAGE) == 3 && count_kind(HUD_RECORD_TEXT) == 1,
+                   "one minute digit, two second digits and the colon");
+        Test_Check(near_to(nth(HUD_RECORD_IMAGE, 0)->box[1], views == 1 ? 20.0f : 175.0f),
+                   "the clock stands on its row");
+    }
+
+    /* The hurt flash fades by 12 a frame from 5 for each point lost, and never draws once clear. */
+    reset(&run, 0xA5);
+    seat_players(&run);
+    Hud_FrameOpen();
+    Player_DrawHeadsUpDisplay(&s_players[0], &s_cameras[0]);
+    direct_close();
+    s_players[0].health -= 30 * 256;
+    float expected = 150.0f;
+    for (int frame = 0; frame < 16; ++frame) {
+        Hud_FrameOpen();
+        Player_DrawHeadsUpDisplay(&s_players[0], &s_cameras[0]);
+        direct_close();
+        expected = expected > 12.0f ? expected - 12.0f : 0.0f;
+        Test_Check(near_to(s_players[0].hudMovers[12].fade, expected),
+                   "the flash fades by twelve a frame");
+    }
+    Test_Check(s_players[0].hudMovers[12].state == 0, "a clear flash stops");
+}
+
+static void check_split(void) {
+    static const uint32_t targets[][2] = {{20000, 10984}, {1337, 777}, {640, 480}};
+    static const int grids[][2] = {{480, 360}, {284, 222}};
+    for (size_t t = 0; t < 3; ++t) {
+        for (size_t g = 0; g < 2; ++g) {
+            for (int views = 1; views <= 4; ++views) {
+                const Run run = {targets[t][0], targets[t][1], grids[g][0], grids[g][1], views, 60,
+                                 FRAMES};
+                (void)run_match(&run, 0xA5);
+                Test_Check(g_hudRecording.total == g_hudRecording.count,
+                           "the whole frame is recorded");
+                const float sx = (float)run.width / (float)run.gridWidth,
+                            sy = (float)run.height / (float)run.gridHeight;
+                bool seen[PLAYERS] = {false};
+                size_t inside = 0, outside = 0;
+                float width = 0.0f, height = 0.0f;
+                for (size_t i = 0; i < g_hudRecording.count; ++i) {
+                    const HudRecord *r = &g_hudRecording.records[i];
+                    Test_Check(isfinite(r->box[0]) && isfinite(r->box[1]) && isfinite(r->box[2]) &&
+                                   isfinite(r->box[3]),
+                               "every draw is finite");
+                    if (r->kind == HUD_RECORD_PASS) {
+                        width = r->box[2];
+                        height = r->box[3];
+                        if (views > 1 && near_to(r->box[0], s_rects[r->player].left * sx) &&
+                            near_to(r->box[1], s_rects[r->player].top * sy) &&
+                            near_to(width, s_rects[r->player].width * sx) &&
+                            near_to(height, s_rects[r->player].height * sy)) {
+                            seen[r->player] = true;
+                        }
+                    } else if (r->kind == HUD_RECORD_IMAGE) {
+                        const float cx = (r->box[0] + r->box[2]) * 0.5f,
+                                    cy = (r->box[1] + r->box[3]) * 0.5f;
+                        if (cx >= 0.0f && cx <= width && cy >= 0.0f && cy <= height) {
+                            ++inside;
+                        } else if (r->resource != 4 && (r->resource < 3050 || r->resource > 3052)) {
+                            /* The ammo counters and their digits slide in from outside the view. */
+                            (void)fprintf(stderr, "%ux%u %d views: resource %d at %f %f of %f %f\n",
+                                          run.width, run.height, views, r->resource, (double)cx,
+                                          (double)cy, (double)width, (double)height);
+                            ++outside;
+                        }
+                    }
+                }
+                for (int v = 0; views > 1 && v < views; ++v) {
+                    Test_Check(seen[v], "each player draws in a pass over its own rectangle");
+                }
+                Test_Check(inside > (size_t)views * 8u && outside == 0,
+                           "the HUD stays in its view");
+            }
+        }
+    }
+}
+
+static void check_matrix(void) {
+    static const uint32_t targets[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}, {640, 480}};
+    static const int rates[] = {37, 60, 144, 984};
+    static uint64_t seen[4 * 4 * 4];
+    size_t n = 0;
+    for (size_t t = 0; t < 4; ++t) {
+        for (size_t r = 0; r < 4; ++r) {
+            for (int views = 1; views <= 4; ++views) {
+                const Run run = {targets[t][0], targets[t][1], 480, 360, views, rates[r], FRAMES};
+                const uint64_t first = run_match(&run, 0xA5);
+                Test_Check(g_hudRecording.total > (size_t)views * FRAMES * 10u,
+                           "the match draws its HUD");
+                const uint64_t second = run_match(&run, 0x5A);
+                if (first != second) {
+                    (void)fprintf(stderr, "%ux%u %d Hz %d views: %016llx %016llx\n", run.width,
+                                  run.height, run.rate, views, (unsigned long long)first,
+                                  (unsigned long long)second);
+                }
+                Test_Check(first == second, "a match does not depend on the poison");
+                for (size_t i = 0; i < n; ++i) {
+                    Test_Check(seen[i] != first, "other inputs record other draws");
+                }
+                seen[n++] = first;
+            }
+        }
+    }
+}
+
+int main(int argc, char **argv) {
+    static const struct {
+        const char *name;
+        void (*run)(void);
+    } sections[] = {{"grids", check_grids},       {"markers", check_markers},
+                    {"killfeed", check_killfeed}, {"counters", check_counters},
+                    {"split", check_split},       {"matrix", check_matrix}};
+    for (size_t i = 0; argc == 2 && i < sizeof sections / sizeof *sections; ++i) {
+        if (strcmp(argv[1], sections[i].name) == 0) {
+            sections[i].run();
+            return 0;
+        }
+    }
+    (void)fprintf(stderr, "usage: %s grids|markers|killfeed|counters|split|matrix\n",
+                  argc > 0 ? argv[0] : "test");
+    return 1;
+}

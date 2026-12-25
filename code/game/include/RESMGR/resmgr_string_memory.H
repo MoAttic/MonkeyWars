@@ -6,7 +6,6 @@ typedef struct MessageSemaphore {
     OSMesgQueue queue;
     OSMesg message;
 } MessageSemaphore;
-extern u32 XPlus_UpdateCrc32(u8 *data, u32 length, u32 crc);
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */

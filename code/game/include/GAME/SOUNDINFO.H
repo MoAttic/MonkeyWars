@@ -6,8 +6,6 @@
 #include "TYPES.H"
 #include <stddef.h>
 
-extern int SoundInfo_GetHalfwordC_de(void *soundDescriptor);
-
 struct ScalarSampleOutput {
     f32 value;
     s32 pad04;

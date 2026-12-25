@@ -5,6 +5,7 @@
  *        size, no line is refused as too wide, the 3D has its room and the cursor reaches every row.
  */
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -120,16 +121,17 @@ static int r_quad(void *self, const MoTechQuad *quad) {
     s_drawn.glyphs += quad->image->rgba == s_font;
     if (quad->image->rgba == s_rock)
         cover(&s_drawn.rock, quad);
-    for (int i = 0; i < RECORDS; i++) {
-        if (quad->image->rgba == s_pictures[i]) {
-            s_drawn.picture[i]++;
-            s_drawn.part[i] = quad->color.a;
-            s_drawn.opaque[i] += quad->color.a == 255;
-            s_drawn.most[i] = quad->color.a > s_drawn.most[i] ? quad->color.a : s_drawn.most[i];
-            s_drawn.area[i] += quad->dst.w * quad->dst.h;
-            s_drawn.alphas[i][quad->color.a] = true;
-            cover(&s_drawn.span[i], quad);
-        }
+    /* The record of a picture follows from where its pixels lie, so a frame of many quads is not searched. */
+    const uintptr_t at = (uintptr_t)quad->image->rgba - (uintptr_t)s_pictures;
+    if (at < sizeof s_pictures) {
+        const size_t i = at / sizeof s_pictures[0];
+        s_drawn.picture[i]++;
+        s_drawn.part[i] = quad->color.a;
+        s_drawn.opaque[i] += quad->color.a == 255;
+        s_drawn.most[i] = quad->color.a > s_drawn.most[i] ? quad->color.a : s_drawn.most[i];
+        s_drawn.area[i] += quad->dst.w * quad->dst.h;
+        s_drawn.alphas[i][quad->color.a] = true;
+        cover(&s_drawn.span[i], quad);
     }
     for (int i = 0; i < UI_SELECT_PACKS; i++) {
         if (quad->image->rgba == s_icons[i])
@@ -546,7 +548,7 @@ static void check_characters(const UI_Assets *assets) {
                "the grid has eighteen squares and a column beside it on each side");
     Test_Check(s_drawn.most[square] == 80 && s_drawn.alphas[square][80 * 38 / 100],
                "the squares beside the grid are fainter than its own");
-    Test_Check(s_drawn.alphas[square][2], "the squares clear with the glass at its ends");
+    Test_Check(s_drawn.alphas[square][3],"the squares clear with the glass at its ends");
     Test_Check(shows(UI_ART_MEDALLION_LEFT) && shows(UI_ART_MEDALLION_RIGHT), "each strap has its round button");
     Test_Check(shows("0035") && shows("0022") && shows("0032") && shows("0027") && shows(UI_ART_PORTRAIT_RANDOM) && !shows("0021"),
                "the unlocked characters and the question mark have their portraits and a locked one has none");

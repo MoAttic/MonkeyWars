@@ -1392,27 +1392,14 @@ static int draw_tiled_down(const MoTechRendererApi *r, const MoTechImage *image,
 }
 
 /** The steps of alpha each end of a pane clears in, fine enough that no one step shows. */
-enum { SOFT_STEPS = 24 };
+enum { SOFT_STEPS = 16, SOFT_CUTS = 2 * SOFT_STEPS + 2 };
 
-/** The renderer a layer of a pane draws through, with the ends of the pane in window pixels. */
+/** The renderer a layer of a pane draws through, with the pixel rows where the alpha of the pane changes: the pane starts
+ * at the first, is whole from cut SOFT_STEPS to the next one and ends at the last. */
 typedef struct SoftPane {
     const MoTechRendererApi *r;
-    float top, bottom, depth;
+    float cut[SOFT_CUTS];
 } SoftPane;
-
-/**
- * Finds a pixel row where the alpha of a pane changes: the steps of the top end come first, then those of the bottom end.
- * @return the row, on a whole pixel
- * @param pane the pane
- * @param cut the cut, 0 at the top of the pane and 2 * SOFT_STEPS + 1 at its bottom
- */
-static float soft_cut(const SoftPane *pane, int cut)
-{
-    const float step = pane->depth / (float)SOFT_STEPS;
-    const float y = cut <= SOFT_STEPS ? pane->top + (float)cut * step
-                                      : pane->bottom - (float)(2 * SOFT_STEPS + 1 - cut) * step;
-    return floorf(y + 0.5f);
-}
 
 /**
  * Draws a quad as the bands of a pane it crosses, each with its share of the quad's alpha and its part of the picture: clear
@@ -1425,9 +1412,14 @@ static int draw_softened(void *self, const MoTechQuad *quad)
 {
     const SoftPane *pane = self;
     const float y0 = quad->dst.y, y1 = y0 + quad->dst.h;
-    for (int i = 0; i <= 2 * SOFT_STEPS; ++i) {
-        const float from = soft_cut(pane, i), to = soft_cut(pane, i + 1);
-        const float a = fmaxf(from, y0), b = fminf(to, y1);
+    /* Most quads lie between the two ends and go through as they are. */
+    if (y0 >= pane->cut[SOFT_STEPS] && y1 <= pane->cut[SOFT_STEPS + 1])
+        return pane->r->draw_quad(pane->r->self, quad);
+    for (int i = 0; i < SOFT_CUTS - 1 && pane->cut[i] < y1; ++i) {
+        const float from = pane->cut[i], to = pane->cut[i + 1];
+        if (to <= y0)
+            continue;
+        const float a = from > y0 ? from : y0, b = to < y1 ? to : y1;
         if (!(b > a))
             continue;
         const int step = i < SOFT_STEPS ? i : 2 * SOFT_STEPS - i;
@@ -1460,9 +1452,13 @@ static int place_pane(const MwuiBox *box, SoftPane *out)
     if (!(cells.h > 0.0f) || !(soft.bottom - soft.top >= 2.0f * soft.rows))
         return MOTECH_ERR_CONTRACT;
     const float cell = (box->rect.y1 - box->rect.y0) / cells.h;
-    out->top = box->rect.y0 + (soft.top - cells.y) * cell;
-    out->bottom = box->rect.y0 + (soft.bottom - cells.y) * cell;
-    out->depth = soft.rows * cell;
+    const float top = box->rect.y0 + (soft.top - cells.y) * cell;
+    const float bottom = box->rect.y0 + (soft.bottom - cells.y) * cell;
+    const float step = soft.rows * cell / (float)SOFT_STEPS;
+    for (int i = 0; i <= SOFT_STEPS; ++i) {
+        out->cut[i] = floorf(top + (float)i * step + 0.5f);
+        out->cut[SOFT_CUTS - 1 - i] = floorf(bottom - (float)i * step + 0.5f);
+    }
     return MOTECH_OK;
 }
 

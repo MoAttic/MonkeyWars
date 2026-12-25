@@ -68,6 +68,20 @@ int ConsoleFrame_Rack(MwuiNode *out, int count, bool lower, const int *badge, in
 /** The most nodes ConsoleFrame_Rack adds: the rack and its six slots. */
 enum { CONSOLE_RACK_NODES = 7 };
 
+/** The lifelines the lower rack of a Trials run shows. */
+enum { CONSOLE_FRAME_LIFELINES = 2 };
+
+/**
+ * Adds the lower rack of a Trials run: a picture for each lifeline, an open slot for a free one and steel plates over the
+ * other four.
+ * @param out The nodes, with room for CONSOLE_RACK_NODES more.
+ * @param count How many nodes it holds.
+ * @param picture The archive pictures of the lifelines.
+ * @param pictures How many there are, at most CONSOLE_FRAME_LIFELINES.
+ * @return The new count.
+ */
+int ConsoleFrame_Lifelines(MwuiNode *out, int count, const int *picture, int pictures);
+
 #ifdef __cplusplus
 }
 #endif

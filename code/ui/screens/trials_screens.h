@@ -9,6 +9,7 @@
 #define TRIALS_SCREENS_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -82,13 +83,34 @@ typedef struct TrialLoadout {
     int badges;
 } TrialLoadout;
 
+/** The most stages a map shows: the 36 of the mission tree, or the 42 cells of a page of a Trials run. */
+constexpr int TRIALS_STAGES_MOST = 42;
+
+/** The words of a line about the room under the cursor. */
+constexpr int TRIALS_CLIMB_WORDS = 48;
+
+/** What the map shows of a Trials run beside its rooms. */
+typedef struct TrialsClimb {
+    bool on;                             /* a run is in play. Every other member is read only then */
+    int floor, lives;
+    int64_t score;
+    int lifeline[2];                     /* the archive pictures of the lifelines */
+    int lifelines;
+    char detail[TRIALS_CLIMB_WORDS];     /* the mode and the bots of the room, or its boss */
+    char reward[TRIALS_CLIMB_WORDS];
+} TrialsClimb;
+
+struct TrialTreeShape;
+
 /** What the mission tree shows. */
 typedef struct TrialsCatalog {
-    TrialStage stage[TRIALS_LEVEL_COUNT];
-    TrialNeighbours next[TRIALS_LEVEL_COUNT];
+    const struct TrialTreeShape *shape;  /* the pictures of a page of a run, or nullptr for the mission tree */
+    TrialStage stage[TRIALS_STAGES_MOST];
+    TrialNeighbours next[TRIALS_STAGES_MOST];
     int focus;                            /* the trial the cursor starts on, always an open one */
     int fighters;                         /* 1 with the arena in the lower bay, 2 with a fighter in each */
     TrialLoadout loadout[TRIALS_FIGHTERS];
+    TrialsClimb climb;
 } TrialsCatalog;
 
 /**

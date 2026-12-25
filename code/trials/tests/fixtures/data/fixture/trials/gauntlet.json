@@ -1,0 +1,47 @@
+{
+  "schema": "motech.trials_graph.v1",
+  "id": "gauntlet",
+  "title": "Fixture Gauntlet",
+  "lives": 3,
+  "start": ["left-door", "main-door", "right-door"],
+  "finish": ["silo-boss"],
+  "rooms": {
+    "left-door": {
+      "kind": "match", "column": 2, "floor": 1, "arena": "proving-grounds", "mode": "bloodlust", "goal": 8, "minutes": 5,
+      "bots": [{"character": "turok", "difficulty": "easy"}, {"character": "adon", "difficulty": "easy"}],
+      "reward": "weapon", "opens": ["hard-end"]
+    },
+    "main-door": {
+      "kind": "match", "column": 3, "floor": 1, "arena": "grim-retreat", "mode": "bloodlust", "goal": 8, "minutes": 5,
+      "bots": [{"character": "guardian", "difficulty": "easy"}, {"character": "fireborn", "difficulty": "easy"}],
+      "reward": "weapon", "opens": ["hall"]
+    },
+    "right-door": {
+      "kind": "match", "column": 4, "floor": 1, "arena": "fixture:yard", "mode": "bloodlust", "goal": 10, "minutes": 5,
+      "bots": [{"character": "fixture:scout", "difficulty": "medium"}],
+      "reward": "weapon", "opens": ["cache"]
+    },
+    "hard-end": {
+      "kind": "challenge", "column": 2, "floor": 2, "arena": "hopeless", "mode": "bloodlust", "goal": 14, "minutes": 5,
+      "bots": [
+        {"character": "juggernaut", "difficulty": "hard"}, {"character": "raptor", "difficulty": "hard"},
+        {"character": "elite-guard", "difficulty": "hard"}
+      ],
+      "reward": "life", "opens": []
+    },
+    "hall": {
+      "kind": "match", "column": 3, "floor": 2, "arena": "prey", "mode": "team", "goal": 10, "minutes": 5,
+      "bots": [{"character": "mantid-drone", "difficulty": "medium"}, {"character": "mantid-soldier", "difficulty": "medium"}],
+      "reward": "weapon", "opens": ["cache", "silo-boss"]
+    },
+    "cache": {
+      "kind": "bonus", "column": 4, "floor": 2, "arena": "bunker", "mode": "frag-tag", "goal": 3, "minutes": 5,
+      "bots": [{"character": "campaigner", "difficulty": "medium"}, {"character": "oblivion-spawn", "difficulty": "medium"}],
+      "reward": "lifeline", "opens": []
+    },
+    "silo-boss": {
+      "kind": "boss", "column": 3, "floor": 3, "boss": "syra", "respawns": 3, "minutes": 10, "bots": [],
+      "reward": "none", "unlocks": [{"type": "character", "name": "fixture:scout"}], "opens": []
+    }
+  }
+}

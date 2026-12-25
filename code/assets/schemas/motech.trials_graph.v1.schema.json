@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "motech.trials_graph.v1",
+  "title": "Trials graph",
+  "description": "A finite Trials map that a mod authors. The file is data/<pack>/trials/<id>.json in an additive pack. Every member but unlocks is required and no other member is allowed. The rules a schema cannot state are in trials_graph.h.",
+  "type": "object",
+  "required": ["schema", "id", "title", "lives", "start", "finish", "rooms"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "motech.trials_graph.v1"},
+    "id": {"$ref": "#/$defs/id", "description": "The file name without .json."},
+    "title": {"type": "string", "minLength": 1, "maxLength": 24, "description": "The name in the Trials list."},
+    "lives": {"type": "integer", "minimum": 1, "maximum": 5, "description": "The lives a run starts with."},
+    "start": {"$ref": "#/$defs/rooms", "description": "The rooms that are open when the run starts. All stand on floors 1 to 6."},
+    "finish": {"$ref": "#/$defs/rooms", "description": "Winning any one of these rooms completes the Trial."},
+    "rooms": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 256,
+      "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {"oneOf": [{"$ref": "#/$defs/fight"}, {"$ref": "#/$defs/boss"}]}
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"},
+    "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*(:[A-Za-z0-9][A-Za-z0-9_-]*)?$", "maxLength": 130},
+    "rooms": {"type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+    "opens": {"type": "array", "maxItems": 7, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+    "column": {"type": "integer", "minimum": 0, "maximum": 6, "description": "0 is the left edge, 3 the middle."},
+    "floor": {"type": "integer", "minimum": 1, "maximum": 48, "description": "1 is the bottom. Six floors make one page of the map."},
+    "minutes": {"type": "integer", "minimum": 1, "maximum": 20},
+    "reward": {"enum": ["weapon", "lifeline", "life", "none"]},
+    "unlocks": {
+      "description": "Optional. Content of the same pack that the first win of this room opens for good. Content that no room names is open from the start.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "required": ["type", "name"],
+        "additionalProperties": false,
+        "properties": {
+          "type": {"enum": ["character", "arena", "weapon"]},
+          "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*:[A-Za-z0-9][A-Za-z0-9_-]*$", "maxLength": 130}
+        }
+      }
+    },
+    "bot": {
+      "type": "object",
+      "required": ["character", "difficulty"],
+      "additionalProperties": false,
+      "properties": {
+        "character": {"$ref": "#/$defs/name", "description": "A Rage Wars fighter such as adon, or <pack>:<character>."},
+        "difficulty": {"enum": ["easy", "medium", "hard"]}
+      }
+    },
+    "fight": {
+      "type": "object",
+      "required": ["kind", "column", "floor", "arena", "mode", "goal", "minutes", "bots", "reward", "opens"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["match", "bonus", "challenge"]},
+        "column": {"$ref": "#/$defs/column"},
+        "floor": {"$ref": "#/$defs/floor"},
+        "arena": {"$ref": "#/$defs/name", "description": "A Rage Wars arena such as proving-grounds, or <pack>:<arena>."},
+        "mode": {"enum": ["bloodlust", "team", "frag-tag"]},
+        "goal": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Frags to win, or tags in frag-tag."},
+        "minutes": {"$ref": "#/$defs/minutes"},
+        "bots": {"type": "array", "minItems": 1, "maxItems": 6, "items": {"$ref": "#/$defs/bot"}},
+        "reward": {"$ref": "#/$defs/reward"},
+        "unlocks": {"$ref": "#/$defs/unlocks"},
+        "opens": {"$ref": "#/$defs/opens"}
+      }
+    },
+    "boss": {
+      "type": "object",
+      "required": ["kind", "column", "floor", "boss", "respawns", "minutes", "bots", "reward", "opens"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"const": "boss"},
+        "column": {"$ref": "#/$defs/column"},
+        "floor": {"$ref": "#/$defs/floor"},
+        "boss": {"enum": ["bastille", "syra", "symbiont", "tal-set"], "description": "Each boss fights in its own arena."},
+        "respawns": {"type": "integer", "minimum": 1, "maximum": 9, "description": "How often the player may fall before the match is lost, the last fall included."},
+        "minutes": {"$ref": "#/$defs/minutes"},
+        "bots": {"type": "array", "maxItems": 5, "items": {"$ref": "#/$defs/bot"}},
+        "reward": {"$ref": "#/$defs/reward"},
+        "unlocks": {"$ref": "#/$defs/unlocks"},
+        "opens": {"$ref": "#/$defs/opens"}
+      }
+    }
+  }
+}

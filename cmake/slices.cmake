@@ -79,6 +79,7 @@ endfunction()
 #   rw_game      code/game/src, the cartridge game as plain sources
 #   rw_level     code/level, the builders and the draw of pack arenas
 #   rw_fighter   code/fighter, the pose and the ragdoll of pack characters
+#   rw_trials    code/trials, the maps of the Trials and the run through one
 function(rage_define_slices sdl_target)
     set(qcommon_assets "code/qcommon/(pack_mods|com_fs|com_file|com_json)")
     rage_slice_library(rw_sys
@@ -112,6 +113,7 @@ function(rage_define_slices sdl_target)
         RECURSE PLAIN)
     rage_slice_library(rw_level GLOB code/level/*.c)
     rage_slice_library(rw_fighter GLOB code/fighter/*.c LINK motech_animation motech_physics)
+    rage_slice_library(rw_trials GLOB code/trials/*.c)
     target_include_directories(rw_renderer PRIVATE "${CMAKE_BINARY_DIR}/generated")
     if(NOT ANDROID)
         # The Vulkan headers SDL carries: the GPU device reads the size limit SDL_GPU does not report.
@@ -125,7 +127,7 @@ function(rage_define_slices sdl_target)
     # The units of one slice call the other slices, so the group is scanned until nothing stays undefined.
     add_library(rw_engine INTERFACE)
     target_link_libraries(rw_engine INTERFACE
-        "$<LINK_GROUP:RESCAN,rw_game,rw_sys,rw_assets,rw_renderer,rw_ui,rw_input,rw_audio,rw_level,rw_fighter>")
+        "$<LINK_GROUP:RESCAN,rw_game,rw_sys,rw_assets,rw_renderer,rw_ui,rw_input,rw_audio,rw_level,rw_fighter,rw_trials>")
     # The plugins that the start of the game creates for pack characters.
     target_link_libraries(rw_engine INTERFACE motech_animation motech_ozz motech_jolt)
     if(UNIX)

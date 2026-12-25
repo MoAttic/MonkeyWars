@@ -110,11 +110,11 @@ f32 Events_ComputeDamageScale(LevelActor *self, LevelActor *target, CVector3 pos
     player = 0;
     scale = k_damageEuropeanFalloffScale[1];
     scaled = 1;
-    if (self->flags & 0x300000) {
+    if ((u32)self->flags & 0x300000U) {
         player = ((SharedPlayer *)(self->behavior.animation));
 #line 111
     }
-    if (g_gameSettings.local != 0 && (flags & 0x200)) {
+    if (g_gameSettings.local != 0 && ((u32)flags & 0x200U)) {
         shielded = 0;
     }
     if (target->kind == 2) {
@@ -135,7 +135,7 @@ have:
         scale *= shield->factor;
     }
     if (falloff != 0) {
-        if (player != 0 && (player->fxFlags & 2) && scale == k_damageSpecialScale && (flags & 0x200)) {
+        if (player != 0 && ((u32)player->fxFlags & 2U) && scale == k_damageSpecialScale && ((u32)flags & 0x200U)) {
             scale = 0.0f;
         } else {
             body = self->position0;
@@ -154,7 +154,8 @@ have:
                 return 0.0f;
             }
             if (scaled) {
-                scale *= (1.0f) - distance / reach;
+                /* A point inside a body of no size is at no distance from it, not 0 / 0 of the way out. */
+                scale *= 1.0f - (reach > 0.0f ? distance / reach : 0.0f);
             }
         }
     }

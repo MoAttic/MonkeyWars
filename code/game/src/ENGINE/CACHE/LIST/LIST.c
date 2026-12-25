@@ -181,10 +181,10 @@ void *List_CountIntrusiveNodes(void *intrusiveList) {
     void *node;
 
     node = owner->head;
-    if (node == NULL) {
+    if (node == NULL || owner->count <= 0) {
         return NULL;
     }
-    index = Graphu64_NextRandom() % (u32)owner->count;
+    index = (s32)((u32)Graphu64_NextRandom() % (u32)owner->count);
     index--;
     while (index != -1) {
         node = *link_at(node, owner->nextOffset);

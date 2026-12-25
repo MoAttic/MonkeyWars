@@ -68,7 +68,7 @@ void Session_HandleMode16CreditsInput(struct GameSession *session) {
         return;
     }
     p = (s32 *)&g_combinedControllerProfile.pressedButtons;
-    if ((*p & 0x1000) && (g_creditsSkipRequested == 0)) {
+    if (((u32)*p & 0x1000U) && (g_creditsSkipRequested == 0)) {
         g_creditsSkipRequested = 1;
         *p = 0;
         g_creditsLineTimer = g_creditsInitialLineTimer;
@@ -105,7 +105,7 @@ void Session_HandleMode17CreditsInput(struct GameSession *session) {
 #line 101
         return;
     }
-    if ((g_creditsControllerButtons & 0x1000) && (g_creditsSkipRequested == 0)) {
+    if (((u32)g_creditsControllerButtons & 0x1000U) && (g_creditsSkipRequested == 0)) {
         g_creditsSkipRequested = 1;
         g_creditsControllerButtons = 0;
         g_creditsLineTimer = (15.0f);

@@ -60,9 +60,8 @@ static int SkipBootSequence(GameSession *session) {
        the same init, so the title never draws in green noise. */
     Session_ResetMode4Effects(session);
     if (session->mode == BOOT_MODE_TRANSITION) {
-        if (skip_intro && session->target == BOOT_MODE_PAK_PROBE) {
-            session->target = BOOT_MODE_TITLE;
-        } else if (session->target > BOOT_MODE_PAK_PROBE && Boot_ModeIsIntro(session->target)) {
+        if ((skip_intro && session->target == BOOT_MODE_PAK_PROBE) ||
+            (session->target > BOOT_MODE_PAK_PROBE && Boot_ModeIsIntro(session->target))) {
             session->target = BOOT_MODE_TITLE;
         }
     } else if (session->mode != BOOT_MODE_TITLE) {

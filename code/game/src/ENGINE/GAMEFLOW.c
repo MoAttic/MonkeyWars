@@ -180,17 +180,16 @@ static inline CGameStatus *gameStatus(void) {
  * @param session The game session record.
  */
 void Game_Boot(GameSession *session) {
-    u32 i;
     Game_FormatVersion();
     bootHeapAndCache();
     Note_ClearRenderRecord(&g_renderResourceRecord);
-    Note_AllocateRenderBuffers(&g_renderResourceRecord);
+    /* The frame buffers come zeroed, and their size is their own: it does not follow the viewport. */
+    if (!Note_AllocateRenderBuffers(&g_renderResourceRecord)) {
+        G_Fatal("no memory for the frame buffers");
+    }
     g_gameModeTransitionFrames = 2;
     s_ticksSinceFrame = 0;
     InitFrameRing(session);
-    for (i = 0; i < g_renderFrameBufferCount; i++) {
-        memset(((void *)(g_colorImageBuffers[i])), 0, (size_t)g_hudReferenceViewportWidth * g_hudReferenceViewportHeight * 2u);
-    }
     Pools_ResetPlayers(session->players);
     Player_ResetMenuPool(session->menu);
     Player_InitializeProfiles();

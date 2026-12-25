@@ -26,6 +26,10 @@ void DrawCreditsLines(void) {
     f32 top;
 
     top = 0.0f;
+    /* A viewport of no height holds no line, and the step down it would never pass its bottom edge. */
+    if (g_hudReferenceViewportHeight <= 0) {
+        return;
+    }
     line = g_creditsCurrentLine;
     y = g_creditsScrollPosition;
     OnScreen_SetupTextRendering();
@@ -51,22 +55,26 @@ void DrawCreditsLines(void) {
             if (fade > 255.0f) {
                 fade = 255.0f;
             }
-            alpha = fade;
+            alpha = (s32)fade;
             OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, alpha, alpha, alpha);
             if (y >= top) {
+                /* The margin is a whole number of pixels. */
+                const s32 left = g_hudReferenceViewportWidth * HUD_CREDITS_LEFT_MARGIN / HUD_REF_W;
+                const s32 grid = HUD_CREDITS_GRID_W;
+
 #if defined(VERSION_EU_X)
                 OnScreen_DrawTextWithShadow(text,
 #else
                 OnScreen_DrawTextWithShadow(((u8 *)(text)),
 #endif
-                              (f32)(g_hudReferenceViewportWidth * HUD_CREDITS_LEFT_MARGIN / HUD_REF_W),
+                              (f32)left,
                               y,
-                              g_hudReferenceViewportWidth * HUD_PER_CREDITS_GRID_W, g_hudReferenceViewportHeight * HUD_PER_REF_H, 1, alpha,
+                              (f32)g_hudReferenceViewportWidth / (f32)grid,(f32)g_hudReferenceViewportHeight * HUD_PER_REF_H, 1, alpha,
                               g_creditsTextDrawingEnabled);
 #line 56
             }
             line++;
         }
-        y += g_hudReferenceViewportHeight * 0.045045048f;
-    } while (y <= g_hudReferenceViewportHeight);
+        y += (f32)g_hudReferenceViewportHeight * 0.045045048f;
+    } while (y <= (f32)g_hudReferenceViewportHeight);
 }

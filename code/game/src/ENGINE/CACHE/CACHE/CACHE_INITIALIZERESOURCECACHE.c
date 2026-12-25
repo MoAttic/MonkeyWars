@@ -48,12 +48,12 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
     if (Defs_GetMemorySize() > 0x400000) {
         g_resourceCacheNodeCapacity *= 2;
     }
-    ((g_resourceCacheManager.nodes) = ((struct CMemEntry *)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(struct CMemEntry))));
-    ((g_resourceFreeNodeStack) = ((struct CMemEntry **)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(void *))));
-    ((g_resourceCacheManager.links) = ((struct ResourceLoadRequest *)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(struct ResourceLoadRequest))));
+    g_resourceCacheManager.nodes = (struct CMemEntry *)Heap_AllocateFromFront(&g_runtimeHeap, (s32)((size_t)g_resourceCacheNodeCapacity * sizeof(struct CMemEntry)));
+    g_resourceFreeNodeStack = Heap_AllocateFromFront(&g_runtimeHeap, (s32)((size_t)g_resourceCacheNodeCapacity * sizeof(void *)));
+    g_resourceCacheManager.links = (struct ResourceLoadRequest *)Heap_AllocateFromFront(&g_runtimeHeap, (s32)((size_t)g_resourceCacheNodeCapacity * sizeof(struct ResourceLoadRequest)));
     g_resourceSlotOwners[0] = g_resourceSlotOwners[1] = 0;
-    List_InitializeIntrusive(&g_resourceRecencyList, offsetof(struct CMemEntry, next), offsetof(struct CMemEntry, key));
-    List_InitializeIntrusive(&g_resourcesByAddress, offsetof(struct CMemEntry, pending), offsetof(struct CMemEntry, callback));
+    List_InitializeIntrusive(&g_resourceRecencyList, (s32)offsetof(struct CMemEntry, next), (s32)offsetof(struct CMemEntry, key));
+    List_InitializeIntrusive(&g_resourcesByAddress, (s32)offsetof(struct CMemEntry, pending), (s32)offsetof(struct CMemEntry, callback));
     g_resourceFreeNodeCount = 0;
     for (i = 0; i < g_resourceCacheNodeCapacity; i++) {
         struct CMemEntry *node = &((struct CMemEntry *)(g_resourceCacheManager.nodes))[i];
@@ -67,9 +67,9 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
     g_resourceAllocationCandidate = 0;
     g_resourceActivityState.active = 1;
     g_resourceActivityState.count = 0;
-    List_InitializeIntrusive(&g_resourceAvailableRequests, offsetof(struct ResourceLoadRequest, prev), offsetof(struct ResourceLoadRequest, next));
-    List_InitializeIntrusive(&g_resourcePendingRequests, offsetof(struct ResourceLoadRequest, prev), offsetof(struct ResourceLoadRequest, next));
-    List_InitializeIntrusive(&g_resourceCompletionRequests, offsetof(struct ResourceLoadRequest, prev), offsetof(struct ResourceLoadRequest, next));
+    List_InitializeIntrusive(&g_resourceAvailableRequests, (s32)offsetof(struct ResourceLoadRequest, prev), (s32)offsetof(struct ResourceLoadRequest, next));
+    List_InitializeIntrusive(&g_resourcePendingRequests, (s32)offsetof(struct ResourceLoadRequest, prev), (s32)offsetof(struct ResourceLoadRequest, next));
+    List_InitializeIntrusive(&g_resourceCompletionRequests, (s32)offsetof(struct ResourceLoadRequest, prev), (s32)offsetof(struct ResourceLoadRequest, next));
     for (i = 0; i < g_resourceCacheNodeCapacity; i++) {
         struct ResourceLoadRequest *link = &((struct ResourceLoadRequest *)(g_resourceCacheManager.links))[i];
         link->owner = 0;
@@ -94,8 +94,8 @@ static inline CMemEntry *find_stale(CMemEntry **recent) {
 
     for (node = ((CMemEntry *)(g_resourceRecencyList.tail)); node != 0; node = ((CMemEntry *)(node->next))) {
 #line 137
-        if (!(node->flags & 0x702)) {
-            if ((u32)(g_resourceActivityState.count - node->lastUsed) >= 5) {
+        if (!((u32)node->flags & 0x702U)) {
+            if ((u32)(g_resourceActivityState.count - node->lastUsed) >= 5U) {
                 return node;
             }
             *recent = node;
@@ -104,7 +104,7 @@ static inline CMemEntry *find_stale(CMemEntry **recent) {
     }
     for (; node != 0; node = ((CMemEntry *)(node->next))) {
 #line 146
-        if (!(node->flags & 0x702) && (u32)(g_resourceActivityState.count - node->lastUsed) >= 5) {
+        if (!((u32)node->flags & 0x702U) && (u32)(g_resourceActivityState.count - node->lastUsed) >= 5U) {
             return node;
         }
     }
@@ -137,7 +137,7 @@ static inline void *pool_alloc(s32 byteCount) {
     cacheEntry->owner = 0;
     cacheEntry->lastUsed = g_resourceActivityState.count;
     List_PrependIntrusive(&g_resourceRecencyList, cacheEntry);
-    cacheEntry->flags |= (byteCount & 0xC);
+    cacheEntry->flags = (s32)((u32)cacheEntry->flags | ((u32)byteCount & 0xCU));
     return cacheEntry;
 }
 
@@ -196,7 +196,7 @@ s32 Cache_EvictResource(s32 unused0, s32 unused1, s32 keep_recent) {
         result = Heap_FreeAllocation(&g_runtimeHeap, node->resource);
 #line 272
         List_RemoveIntrusive(&g_resourceRecencyList, node);
-        if (node->flags & 0x1000) {
+        if ((u32)node->flags & 0x1000U) {
             List_RemoveIntrusive(&g_resourcesByAddress, node);
         }
         if (((CMemEntry *)(g_resourceAllocationCandidate)) == node) {
@@ -217,7 +217,7 @@ void *Cache_AcquireResourceNodeWithEviction(s32 unused0, s32 flags) {
 
     node = pool_alloc(flags);
     if (node == 0) {
-        s32 keep = flags & 0x10;
+        s32 keep = (s32)((u32)flags & 0x10U);
 
         if (Cache_EvictResource(0, 2, keep == 0) != 0) {
             node = pool_alloc(flags);
@@ -248,11 +248,11 @@ void Cache_CompactResourceHeap(s32 unused, s32 compactAll) {
         node = g_resourceAllocationCandidate;
 #line 326
         g_resourceAllocationCandidate = node->next;
-        if (!(*(s32 *)&node->flags & 0x701) && (u8 *)arena->free + sizeof(HeapArenaBlock) < node->start) {
+        if (!(node->flags & 0x701U) &&(u8 *)arena->free + sizeof(HeapArenaBlock) < node->start) {
             Heap_FreeAllocation(arena, node->start);
-            split = (u8 *)Heap_AllocateFromFront(arena, node->end);
+            split = (u8 *)Heap_AllocateFromFront(arena, (s32)node->end);
             if (split < node->start) {
-                Defs_MoveMemory(split, node->start, node->end);
+                Defs_MoveMemory(split, node->start, (s32)node->end);
 #line 332
                 node->start = split;
                 List_RemoveIntrusive(&g_resourcesByAddress, node);
@@ -285,7 +285,7 @@ drain:
         if (scan == 0) {
             List_AppendIntrusive(&g_resourcesByAddress, node);
         }
-        node->flags |= 0x1000;
+        node->flags |= 0x1000U;
         node = next;
     }
 }
@@ -300,7 +300,7 @@ void *Cache_RetainResourceByKey(s32 unusedCache, s32 resourceKey) {
 
 
     out = &value;
-    node = (HashNode *)g_resourceHashBuckets + (((((u32)resourceKey << 5) ^ ((u32)resourceKey >> 1) ^ ((u32)resourceKey >> 9) ^ ((u32)resourceKey >> 17))) & g_resourceHashEvenIndexMask);
+    node = (HashNode *)g_resourceHashBuckets + (((((u32)resourceKey << 5U) ^ ((u32)resourceKey >> 1U) ^ ((u32)resourceKey >> 9U) ^ ((u32)resourceKey >> 17U))) & g_resourceHashEvenIndexMask);
 #line 387
     if (node->key != resourceKey) {
         goto not_initial;
@@ -332,7 +332,7 @@ found:
     if (value != 0) {
         object = ((void *)(*(void **)value));
         object->references += 1;
-        object->flags |= 0x100;
+        object->flags = (s32)((u32)object->flags | 0x100U);
         object->lastUsed = g_resourceActivityState.count;
         List_MoveIntrusiveToHead(&g_resourceRecencyList, object);
 #line 417

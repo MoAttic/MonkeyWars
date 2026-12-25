@@ -23,11 +23,12 @@ extern void Cache_AcknowledgeResourceSlotRelease(s32 unused, s32 request);
 enum {
     CACHE_LOAD_JOBS = 528,
     CACHE_COMPLETION_SLOTS = 1024,
-    CACHE_REQUEST_FLAG_READING = 2,
-    CACHE_REQUEST_FLAG_FINALIZE = 4,
-    CACHE_REQUEST_FLAG_DECODE = 8,
     CACHE_SLOT_MESSAGE_LIMIT = 2
 };
+
+static const uint32_t CACHE_REQUEST_FLAG_READING = 2U;
+static const uint32_t CACHE_REQUEST_FLAG_FINALIZE = 4U;
+static const uint32_t CACHE_REQUEST_FLAG_DECODE = 8U;
 
 typedef struct CacheLoadJob {
     uint32_t source;
@@ -161,12 +162,12 @@ static void complete(uintptr_t message) {
         return;
     }
     ResourceLoadRequest *request = (ResourceLoadRequest *)message;
-    request->flags &= ~CACHE_REQUEST_FLAG_READING;
-    if (request->flags & CACHE_REQUEST_FLAG_DECODE) {
-        request->flags &= ~CACHE_REQUEST_FLAG_DECODE;
+    request->flags = (s32)((uint32_t)request->flags & ~CACHE_REQUEST_FLAG_READING);
+    if ((uint32_t)request->flags & CACHE_REQUEST_FLAG_DECODE) {
+        request->flags = (s32)((uint32_t)request->flags & ~CACHE_REQUEST_FLAG_DECODE);
         Cache_RunDecoder(request);
     }
-    request->flags &= ~CACHE_REQUEST_FLAG_FINALIZE;
+    request->flags = (s32)((uint32_t)request->flags & ~CACHE_REQUEST_FLAG_FINALIZE);
     Cache_FinalizeResourceLoad(0, request, 1);
 }
 

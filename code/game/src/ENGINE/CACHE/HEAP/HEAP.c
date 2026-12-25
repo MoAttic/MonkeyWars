@@ -8,6 +8,7 @@
 #include "TYPES.H"
 #include "UTIL/MEASUREDRECAT8V2.H"
 #include "stddef.h"
+#include <stdint.h>
 #include "UTIL/HEAP.H"
 
 /* The game's main heap, set up by Heap_InitializeArena over a native arena at boot. */
@@ -18,9 +19,20 @@ struct Heap g_runtimeHeap;
 #define HEAP_ALIGNMENT 16
 _Static_assert(sizeof(HeapArenaBlock) % HEAP_ALIGNMENT == 0, "a heap block header keeps the payload aligned");
 
-/* The size a request occupies: its header plus its bytes, rounded up to the alignment. */
+/* A size rounded down to the alignment. */
+static u32 align_down(u32 bytes) {
+    return bytes & ~((u32)HEAP_ALIGNMENT - 1U);
+}
+
+/* The size a request occupies: its header plus its bytes, rounded up to the alignment. It is 0 for a request no block can
+ * hold, a negative one or one whose block size would not fit in 32 bits. */
 static s32 block_bytes(s32 request) {
-    return (request + (s32)sizeof(HeapArenaBlock) + (HEAP_ALIGNMENT - 1)) & ~(HEAP_ALIGNMENT - 1);
+    const s32 overhead = (s32)sizeof(HeapArenaBlock) + (HEAP_ALIGNMENT - 1);
+
+    if (request < 0 || request > INT32_MAX - overhead) {
+        return 0;
+    }
+    return (s32)align_down((u32)(request + overhead));
 }
 
 /* Takes the block that starts at requestedAddress minus its header out of the free span that holds it. The free list is
@@ -42,7 +54,7 @@ void *Heap_AllocateAtAddress(HeapArena_Heap *arena, void *requestedAddress, s32 
 
     alignedBlockBytes = block_bytes(requestedBytes);
     containing = (HeapArenaBlock *)arena->free;
-    if (containing == NULL) {
+    if (containing == NULL || requestedAddress == NULL || alignedBlockBytes == 0) {
         return NULL;
     }
     while (containing->next != NULL && (uintptr_t)containing->next < (uintptr_t)requestedAddress) {
@@ -198,7 +210,7 @@ void Heap_InitializeArena(struct Heap *heap, char *start, s32 size) {
     heap->end = start + size;
     block = (HeapArenaBlock *)(((uintptr_t)start + (HEAP_ALIGNMENT - 1)) & ~(uintptr_t)(HEAP_ALIGNMENT - 1));
     size -= (s32)((char *)block - start);
-    size &= ~(HEAP_ALIGNMENT - 1);
+    size = (s32)align_down((u32)size);
     block->next = NULL;
     block->prev = NULL;
     block->next_phys = NULL;
@@ -226,6 +238,9 @@ void *Heap_AllocateFromFront(HeapFreeBlockList *heap, s32 request) {
     u32 size;
 
     size = (u32)block_bytes(request);
+    if (size == 0U) {
+        return NULL;
+    }
     for (block = (HeapArenaBlock *)heap->free; block != NULL; block = (HeapArenaBlock *)block->next) {
         if ((u32)block->size >= size) {
             split = (HeapArenaBlock *)((u8 *)block + block->offset);
@@ -280,6 +295,9 @@ void *Heap_AllocateFromBack(HeapFreeBlockList *heap, s32 request)
     u32 size;
 
     size = (u32)block_bytes(request);
+    if (size == 0U) {
+        return NULL;
+    }
     for (block = (HeapArenaBlock *)heap->last; block != NULL; block = (HeapArenaBlock *)block->prev) {
         if ((u32)block->size >= size) {
             split = (HeapArenaBlock *)((u8 *)block + (u32)block->offset + (u32)block->size - size);

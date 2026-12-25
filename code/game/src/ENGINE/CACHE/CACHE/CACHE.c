@@ -13,6 +13,7 @@
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "PORT/LOAD_SOURCE.H"
 #include "PORT/GAME_FAIL.H"
+#include <stdint.h>
 
 /* Locates one section inside a pack directory held in memory (GAMEFLOW.c). */
 extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
@@ -48,31 +49,21 @@ extern void * g_resourceHashBuckets;
  * @param replacement Node the handle holds afterwards.
  */
 void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **handle, struct CacheResourceBlockView *replacement) {
-    s32 counter;
-    s32 count;
     struct CacheResourceBlockView *node;
 
-
-    node = ((struct CacheResourceBlockView *)(*(void **)handle));
-    node->fourth &= ~2;
+    node = *handle;
+    node->fourth = (s32)((u32)node->fourth & ~2U);
     if (node->third != 0) {
-    loop_1:
-        do {
-            count = node->third - 1;
-            node->third = count;
-            if (count != 0) {
-                goto loop_1;
-            }
-            node->fourth &= ~0x100;
-        } while (node->third != 0);
+        node->third = 0;
+        node->fourth = (s32)((u32)node->fourth & ~0x100U);
     }
-    if (!(node->fourth & 0x702)) {
+    if (!((u32)node->fourth & 0x702U)) {
         Cache_DetachResourceRequest(0, node);
         Heap_FreeAllocation(&g_runtimeHeap, node->data);
         Cache_ReleasePendingResourceEntry(0, node);
 #line 81
     }
-    ((*(void **)handle) = (replacement));
+    *handle = replacement;
 
 }
 
@@ -89,7 +80,7 @@ void Cache_ReplaceResourcePairFirst(s32 unusedCache, ResourceNodePair *resourceP
     if (node != 0) {
         node->references -= 1;
         if (node->references == 0) {
-            node->flags &= ~0x100;
+            node->flags &= ~0x100U;
         }
     }
     node = ((CacheResourceNode *)(pairToUpdate->second));
@@ -97,7 +88,7 @@ void Cache_ReplaceResourcePairFirst(s32 unusedCache, ResourceNodePair *resourceP
     if (node != 0) {
         node->references -= 1;
         if (node->references == 0) {
-            node->flags &= ~0x100;
+            node->flags &= ~0x100U;
         }
     }
     ((pairToUpdate->first) = (newFirstResource));
@@ -112,7 +103,7 @@ void Cache_TouchResourceByKey(s32 unusedCache, s32 resourceKey) {
 
 
     out = &value;
-    node = (HashNode *)g_resourceHashBuckets + (((((u32)resourceKey << 5) ^ ((u32)resourceKey >> 1) ^ ((u32)resourceKey >> 9) ^ ((u32)resourceKey >> 17))) & g_resourceHashEvenIndexMask);
+    node = (HashNode *)g_resourceHashBuckets + (((((u32)resourceKey << 5U) ^ ((u32)resourceKey >> 1U) ^ ((u32)resourceKey >> 9U) ^ ((u32)resourceKey >> 17U))) & g_resourceHashEvenIndexMask);
 #line 168
     if (node->key != resourceKey) {
         goto not_initial;
@@ -159,16 +150,27 @@ found:
  * @param direct Non zero to read on the caller.
  * @return The cache node handle, or null when the request is not ready.
  */
+/* Reads the word count a resource starts with and returns the bytes to request for it, or 0 for a count no resource can
+ * have: a negative one or one whose byte size does not fit in 32 bits. */
+static u32 word_counted_size(s32 resourceKey, s32 *words) {
+    Cache_ReadSource((uint32_t)resourceKey, sizeof(*words), words);
+    if (*words < 0 || *words > (INT32_MAX - 15) / 4) {
+        return 0;
+    }
+    return ((u32)*words * 4U + 15U) & ~7U;
+}
+
 void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, s32 resourceKey, void *loadTag, s32 direct) {
     void **resource;
-    s32 size;
+    s32 words;
+    const u32 size = word_counted_size(resourceKey, &words);
 
-    Cache_ReadSource((uint32_t)resourceKey, sizeof(size), &size);
-    resource = Cache_RequestResource(0, resourceKey, resourceKey, ((size * 4) + 15) & ~7,
-                             0, 0, 0, loadTag, direct);
+    if (size == 0U) {
+        return 0;
+    }
+    resource = (void **)Cache_RequestResource(0, resourceKey, resourceKey, size, 0, 0, 0, loadTag, direct);
     if (resource != 0) {
-        *resourceHandle = ((void *)(*(void * *)resource));
-#line 294
+        *resourceHandle = *resource;
         return resource;
     }
     return 0;
@@ -185,15 +187,15 @@ void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, 
  */
 void *Cache_RequestWordCountedResourcePinned(s32 unusedCache, void **handle, s32 resourceKey, void *loadTag) {
     void **resource;
-    s32 size;
+    s32 words;
+    const u32 size = word_counted_size(resourceKey, &words);
 
-    Cache_ReadSource((uint32_t)resourceKey, sizeof(size), &size);
-    resource = Cache_RequestResource(0, resourceKey, resourceKey, ((size * 4) + 15) & ~7, 27, 0, 0, loadTag, 1);
+    resource = size != 0U ? (void **)Cache_RequestResource(0, resourceKey, resourceKey, size, 27, 0, 0, loadTag, 1) : 0;
     if (resource == 0) {
-        G_Fatal("the pinned resource at %#x of %d words did not load", (unsigned)resourceKey, (int)size);
+        G_Fatal("the pinned resource at %#x of %d words did not load", (unsigned)resourceKey, (int)words);
     }
-    *handle = ((void *)(*(void **)resource));
-    return resource;
+    *handle = *resource;
+    return (void *)resource;
 }
 
 /**

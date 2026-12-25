@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "COMMON/MANAGER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -5,11 +6,8 @@
 #include "COMMON/RESOURCELOCKSTATE.H"
 #include "COMMON/BOOT_MEMORY_AND_THREAD_BOUNDARIES.H"
 #include "TYPES.H"
-#include "TYPES.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "SYSTEM/LIST.H"
-
-/* 802508E0_12.CPP */
 
 extern struct CacheResourceBlockView *Cache_AcquireResourceNodeWithEviction(s32, u32);
 
@@ -17,69 +15,45 @@ extern void Cache_InsertResourceByAddress(s32 unused, void *object);
 
 extern void Cache_ReleasePendingResourceEntry(s32 unused0, void *entryAddress);
 
-/** Read the global word at VRAM 0x8010517C. */
+/* Takes a node from the pool and gives it a heap block of byteCount bytes, from the back of the heap when fromBack is
+ * set. nodeFlags are the flags the node keeps once it holds its block. Returns null, with the node back in the pool,
+ * when no node or no block is to be had. */
+static struct CacheResourceBlockView *allocate_node(s32 byteCount, s32 fromBack, u32 evictionFlags, u32 nodeFlags) {
+    struct CacheResourceBlockView *node = Cache_AcquireResourceNodeWithEviction(0, evictionFlags);
 
-/** Read the global word at VRAM 0x8010513C. */
+    if (node == NULL) {
+        return NULL;
+    }
+    node->third++;
+    node->fourth = (s32)((u32)node->fourth | 0x100U);
+    node->data = Cache_AllocateHeapWithEviction(0, (u32)byteCount, fromBack, evictionFlags);
+    if (node->data != NULL) {
+        node->second = byteCount;
+        node->fourth = (s32)((u32)node->fourth | nodeFlags);
+        Cache_InsertResourceByAddress(0, node);
+        return node;
+    }
+    node->third--;
+    if (node->third == 0) {
+        node->fourth = (s32)((u32)node->fourth & ~0x100U);
+    }
+    Cache_ReleasePendingResourceEntry(0, node);
+    return NULL;
+}
 
 struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 unusedCache, void *handle, s32 total) {
-    struct CacheResourceBlockView *node;
-    void *result;
-    u32 flags;
+    const u32 flags = (u32)((ResourceLoadRequest *)handle)->mode;
 
-    flags = ((ResourceLoadRequest *)handle)->mode;
-    node = Cache_AcquireResourceNodeWithEviction(0, flags);
-    if (node != 0) {
-        node->third++;
-        node->fourth |= 0x100;
-        result = Cache_AllocateHeapWithEviction(0, total, (flags >> 5) & 1, flags);
-        node->data = result;
-        if (result != 0) {
-            node->second = total;
-            node->fourth |= flags;
-            Cache_InsertResourceByAddress(0, node);
-        } else {
-            node->third--;
-            if (node->third == 0) {
-                node->fourth &= ~0x100;
-            }
-            Cache_ReleasePendingResourceEntry(0, node);
-#line 59
-            node = 0;
-        }
-    }
-    return node;
+    return allocate_node(total, (s32)((flags >> 5U) & 1U), flags, flags);
 }
 
 struct CacheResourceBlockView *Cache_AllocatePinnedResourceBlock(s32 unused0, s32 byteCount) {
-    struct CacheResourceBlockView *node;
-    void *result;
-
-    node = Cache_AcquireResourceNodeWithEviction(0, 34U);
-    if (node != 0) {
-        node->third++;
-        node->fourth |= 0x100;
-        result = Cache_AllocateHeapWithEviction(0, byteCount, 1, 34U);
-        node->data = result;
-        if (result != 0) {
-            node->second = byteCount;
-            node->fourth |= 0x22;
-            Cache_InsertResourceByAddress(0, node);
-        } else {
-            node->third--;
-            if (node->third == 0) {
-                node->fourth &= ~0x100;
-            }
-            Cache_ReleasePendingResourceEntry(0, node);
-#line 107
-            node = 0;
-        }
-    }
-    return node;
+    return allocate_node(byteCount, 1, 34U, 0x22U);
 }
 
 /** Replace the global object word. */
 void Cache_SetResourceActivityState(unsigned int value) {
-    g_resourceActivityState.active = value;
+    g_resourceActivityState.active = (s32)value;
 }
 
 int Cache_GetResourceActivityState(void) {
@@ -114,40 +88,20 @@ int Cache_ReturnZero(void) {
     return 0;
 }
 
-/* 802508E0_13.CPP */
 extern void Cache_ReleaseResourceCompletely(void *, void *);
 
-/* Frees a block from Cache_AllocateMemory: releases the heap node stored 16 bytes before it under the heap lock. */
+/* Frees a block from Cache_AllocateMemory: releases the heap node stored 16 bytes before it under the heap lock. A null
+ * pointer, what a failed allocation returns, is nothing to free. */
 void Cache_FreeMemory(void *allocation) {
     void *resource;
 
+    if (allocation == NULL) {
+        return;
+    }
     resource = *(void **)((unsigned char *)allocation - 16);
     Cache_ReleaseResourceCompletely(0, resource);
 }
 
 struct CacheResourceBlockView *Cache_AllocateResourceNodeStorage(s32 arg0_unused, s32 byteCount, u32 allocationFlags) {
-    struct CacheResourceBlockView *node;
-    void *result;
-
-    node = Cache_AcquireResourceNodeWithEviction(0, allocationFlags);
-    if (node != 0) {
-        node->third++;
-        node->fourth |= 0x100;
-        result = Cache_AllocateHeapWithEviction(0, byteCount, (allocationFlags >> 5) & 1, allocationFlags);
-        node->data = result;
-        if (result != 0) {
-            node->second = byteCount;
-            node->fourth |= allocationFlags;
-            Cache_InsertResourceByAddress(0, node);
-            return node;
-        }
-        node->third--;
-        if (node->third == 0) {
-            node->fourth &= ~0x100;
-        }
-        Cache_ReleasePendingResourceEntry(0, node);
-#line 217
-        node = 0;
-    }
-    return node;
+    return allocate_node(byteCount, (s32)((allocationFlags >> 5U) & 1U), allocationFlags, allocationFlags);
 }

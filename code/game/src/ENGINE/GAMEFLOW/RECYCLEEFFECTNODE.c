@@ -7,8 +7,9 @@ void RecycleEffectNode(void *container, EffectPoolNode *node) {
     struct SceneEffect *actor = (struct SceneEffect *)node;
     struct SceneEffect *free_node;
 
-    if (actor->state & 1) {
-        actor->state &= ~1;
+    /* A pool with no active node has no tail to hand over. */
+    if (actor != 0 && ((u32)actor->state & 1U)) {
+        actor->state = (s32)((u32)actor->state & ~1U);
         if (((uintptr_t)(actor->counter))!= 0) {
 #line 13
             (*((s32 *)(actor->counter)))--;

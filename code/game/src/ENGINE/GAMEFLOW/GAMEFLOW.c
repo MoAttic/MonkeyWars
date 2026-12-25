@@ -126,19 +126,32 @@ void GetPackBaseAndSize(int *directory, int **packBaseOut, int *packSizeOut) {
     *packSizeOut = (int)words[1 + words[0]];
 }
 
+/* The payload size of a block whose header names two dimensions. A negative one, or a payload whose block with its
+ * eight byte header passes 32 bits, stops the game. */
+static s32 payload_bytes(s32 first, s32 second) {
+    const s64 bytes = (s64)first * second;
+
+    if (first < 0 || second < 0 || bytes > INT32_MAX - 8) {
+        G_Fatal("data block of %d by %d has no size", first, second);
+    }
+    return (s32)bytes;
+}
+
 /* 8028FD2C_9.CPP */
 int GetRecordBlockSize(int *recordHeader) {
-    return recordHeader[0] * recordHeader[1] + 8;
+    return payload_bytes(recordHeader[0], recordHeader[1]) + 8;
 }
 
 void GetChunkStorage(void *chunk, void **storageOut, s32 *sizeOut) {
+    const struct ActorAnimationEventTable *table = chunk;
+
     *storageOut = chunk;
-    *sizeOut = ((((struct ActorAnimationEventTable *) ((s8 *) chunk))->entrySize) * (((struct ActorAnimationEventTable *) ((s8 *) chunk))->entryCount)) + 8;
+    *sizeOut = payload_bytes(table->entrySize, table->entryCount) + 8;
 }
 
 /* 8028FD2C_11.CPP */
 void *GetChunkPayload(int *chunk, int *sizeOut) {
-    *sizeOut = chunk[0] * chunk[1];
+    *sizeOut = payload_bytes(chunk[0], chunk[1]);
     return &((ResidentDataChunk *)(chunk))->data[0];
 }
 
@@ -163,6 +176,8 @@ void TransposeRecords(void *sourceBlock, void *destinationBlock, s32 copyBack)
   columnCount = ((struct IntPair *) sourceBlock)->second;
   rowCount = ((struct IntPair *) sourceBlock)->first;
   columnIndex = first_column;
+  /* Checked before anything moves: one negative dimension would copy back a negative size. */
+  (void)payload_bytes(rowCount, columnCount);
   if (columnCount > first_column)
   {
     do
@@ -220,7 +235,12 @@ void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVec
   s32 modelResource;
   char *effectActor;
   char *previousActiveHead;
-  if (((*g_screenImageResourcesEnabled) == 0) || ((type = Scene_FindModelIdIndex(&g_world, modelId), type == (-1))))
+  if ((*g_screenImageResourcesEnabled) == 0)
+  {
+    return 0;
+  }
+  type = Scene_FindModelIdIndex(&g_world, modelId);
+  if (type == (-1))
   {
     return 0;
   }
@@ -229,6 +249,11 @@ void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVec
   {
     RecycleEffectNode(container, ((void *)(((EffectSlotPool *)(container))->tail)));
 #line 178
+  }
+  /* An empty pool, or one whose oldest node cannot be recycled, has no node to give. */
+  if (((EffectSlotPool *)(container))->free == NULL)
+  {
+    return 0;
   }
   effectActor = ((char *)(((EffectSlotPool *)(container))->free));
 #line 180
@@ -255,7 +280,7 @@ void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVec
     ((((EffectSlotPool *)(container))->tail) = (effectActor));
 #line 193
   }
-  ((SceneEffect *)(effectActor))->state = (s32) ((((SceneEffect *)(effectActor))->state) | 1);
+  ((SceneEffect *)(effectActor))->state = (s32) ((u32)(((SceneEffect *)(effectActor))->state) | 1U);
   GameObject_ResetActorMotion(effectActor);
   ((SceneEffect *)(effectActor))->lifetime = 0;
   modelResource = Scene_GetIndexedModelResource(&g_world, type);
@@ -277,7 +302,7 @@ void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVec
   }
   ((SceneEffect *)(effectActor))->lifetime = initialLifetime;
   ((SceneEffect *)(effectActor))->lifetimeState = 0;
-  ((SceneEffect *)(effectActor))->model = type;
+  ((SceneEffect *)(effectActor))->model = (s16)type;
   position.y += 10.24f;
   ((SceneEffect *)(effectActor))->position = position;
   ((SceneEffect *)(effectActor))->angle = 0;
@@ -338,13 +363,13 @@ void UpdateEffectPool(EffectSlotPool *world) {
         if (!((g_cameraVolumeBounds.max.x > actor->minX) && (g_cameraVolumeBounds.min.x < actor->maxX) &&
               (g_cameraVolumeBounds.max.z > actor->minZ) && (g_cameraVolumeBounds.min.z < actor->maxZ) &&
               (g_cameraVolumeBounds.max.y > actor->minY) && (g_cameraVolumeBounds.min.y < actor->maxY))) {
-            if (!(actor->flags & 0x200)) {
+            if (!((u32)actor->flags & 0x200U)) {
                 expired = 1;
             }
         }
         if (expired) {
-            if (actor->state & 1) {
-                actor->state &= ~1;
+            if ((u32)actor->state & 1U) {
+                actor->state = (s32)((u32)actor->state & ~1U);
                 if (((uintptr_t)(actor->counter))!= 0) {
 #line 280
                     (*((s32 *)(actor->counter)))--;
@@ -402,9 +427,8 @@ void UpdateEffectMotionAndBounds(SceneEffect *effect)
   f32 motionHoldTime;
   f32 radius;
   f32 x;
-  CVector3 saved;
   collisionContext = &g_secondaryCollisionContext;
-  if (!(((struct ActorDefinitionHeader *)(effect->definition))->gate & 4))
+  if (!((u32)((struct ActorDefinitionHeader *)(effect->definition))->gate & 4U))
 #line 325
   {
     collisionContext = &g_primaryCollisionContext;
@@ -413,7 +437,6 @@ void UpdateEffectMotionAndBounds(SceneEffect *effect)
   if (motionHoldTime > 0.0f)
   {
     effect->lifetimeState = (f32) (motionHoldTime - g_frameElapsedTime);
-    saved = effect->position;
   }
   Simpinst_UpdateModelAndScale(effect);
   if (((ActorDefinitionHeader *)(effect->definition))!= (&g_defaultEffectDefinition.header))
@@ -451,8 +474,8 @@ extern s32 InstHdr_CanActorReceiveInteraction(void *actor);
 void RecycleGlobalEffectNode(SceneEffect *node) {
     SceneEffect *oldHead;
 
-    if (node->state & 1) {
-        node->state &= ~1;
+    if ((u32)node->state & 1U) {
+        node->state = (s32)((u32)node->state & ~1U);
         if (node->counter != NULL) {
             (*((s32 *)(node->counter)))--;
         }
@@ -525,9 +548,9 @@ void CollectVisibleEffectNodes(EffectSlotPool *effectPool, Shared_World *world) 
         limit = 512;
         do {
             Simpinst_ClearCachedResource(node);
-            if (((node->flags & 3) == 2) &&
+            if ((((u32)node->flags & 3U) == 2U) &&
                 (InstHdr_CanActorReceiveInteraction(node) != 0) &&
-                !(node->flags & 0x100) &&
+                !((u32)node->flags & 0x100U) &&
                 (g_cameraVolumeBounds.max.x > node->minX) &&
                 (g_cameraVolumeBounds.min.x < node->maxX) &&
                 (g_cameraVolumeBounds.max.z > node->minZ) &&
@@ -554,6 +577,11 @@ void *AllocateActorFromPool(EffectSlotPool *container)
   {
     RecycleEffectNode(container, container->tail);
   }
+  /* An empty pool, or one whose oldest node cannot be recycled, has no node to give. */
+  if (container->free == NULL)
+  {
+    return NULL;
+  }
   node = (SceneEffect *)(container->free);
   next = (SceneEffect *)(container->head);
   container->free = node->next;
@@ -569,7 +597,7 @@ void *AllocateActorFromPool(EffectSlotPool *container)
   {
     container->tail = node;
   }
-  node->state |= 1;
+  node->state = (s32)((u32)node->state | 1U);
   GameObject_ResetActorMotion(node);
   node->lifetime = 0;
   return node;

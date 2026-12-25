@@ -27,14 +27,18 @@ void Events_DeliverContactEffect(void *target, void *source, s32 effect, s32 unu
     void *other;
     SharedPlayer *node;
     Shared_World *world = &g_world;
-    if (world->mode != 4 && (g_effectCallbackFlags[effect].flags & 0x10) == 0) {
+    /* The effect number comes from level data: one the table has no row for has no handler. */
+    if ((u32)effect >= sizeof(g_effectCallbackFlags) / sizeof(g_effectCallbackFlags[0])) {
         return;
     }
-    if ((g_effectCallbackFlags[effect].flags & 2) == 0) {
+    if (world->mode != 4 && ((u32)g_effectCallbackFlags[effect].flags & 0x10U) == 0U) {
+        return;
+    }
+    if (((u32)g_effectCallbackFlags[effect].flags & 2U) == 0U) {
         dispatchEffect(target, source, effect, position, style);
         return;
     }
-    if ((g_effectCallbackFlags[effect].flags & 8) != 0) {
+    if (((u32)g_effectCallbackFlags[effect].flags & 8U) != 0U) {
         count = world->actorCount;
         objects = ((LevelActor *)(world->actors));
 #line 43

@@ -79,7 +79,7 @@ void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVec
         effect->actor.behavior.animation = Particle_GetEffectResource(host);
         effect->actor.behavior.tilt = g_collisionCurrentActor->normal;
     } else if ((unsigned)(spawn.kind - 1140) < 4) {
-        if (host->kind == 1 && (host->flags & 0x300000)) {
+        if (host->kind == 1 && ((u32)host->flags & 0x300000U)) {
             partner = ((SharedPlayer *)(host->behavior.animation));
             if (partner != 0) {
                 partner->attachedEffect = effect;
@@ -130,15 +130,17 @@ void Events_PlayTeamEffect(void *actorArg, void *sourceArg, s32 unused,
         case 1: {
             LevelActor *actor = actorArg;
             if (actor->definition != 0 && ((SoundDefinition *)(actor->definition))->kind == 1) {
-                if (g_gameSettings.flags & 0x40) {
+                if ((u32)g_gameSettings.flags & 0x40U) {
                     gain = k_positionedSoundAlternateGain;
                 }
-                if (g_gameSettings.flags & 0x20) {
+                if ((u32)g_gameSettings.flags & 0x20U) {
                     gain = k_nearbyPlayerBlastConstants[0];
                 }
             }
             break;
         }
+        default:
+            break;
         }
         G_SoundAtGain(params.value, position, owner, gain);
     }

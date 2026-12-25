@@ -19,7 +19,7 @@ void ResetPlayerItems(void *sessionAddress, s32 selectionKey) {
     GameSession *object = (GameSession *)sessionAddress;
     Pools_ResetActorPools(&object->players[0], 1);
     Player_InitializePlayerPool(&object->menu[0], 1, 0);
-    Scene_SetSelection(&g_world, ~Track_RequestTrackByKey(selectionKey), 0);
+    Scene_SetSelection(&g_world, (s32)~(u32)Track_RequestTrackByKey(selectionKey), 0);
     Scene_LoadPreviewBufferA(&g_world);
     Scene_LoadPreviewBufferB(&g_world);
 }

@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "COMMON/BOOT_MEMORY_AND_THREAD_BOUNDARIES.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -24,6 +25,9 @@ void *Cache_AllocateMemory(s32 size) {
     unsigned char *payload;
     void *result;
 
+    if (size < 0 || size > INT32_MAX - 16) {
+        return 0;
+    }
     allocation_size = size + 16;
     node = Cache_AllocateResourceNodeStorage(0, allocation_size, 51U);
     current = node;
@@ -46,12 +50,12 @@ void *Cache_AllocateMemory(s32 size) {
 }
 
 int Cache_IsResourceRetained(void *resource) {
-    return ((CacheResourceNode *)resource)->flags & 0x100;
+    return (int)((u32)((CacheResourceNode *)resource)->flags & 0x100U);
 }
 
 void Cache_RetainResource(CacheResourceNode *resource) {
     resource->references = resource->references + 1;
-    resource->flags = resource->flags | 0x100;
+    resource->flags |= 0x100U;
 }
 
 void Cache_ReleaseResourceReference(CacheResourceNode *resource) {
@@ -59,6 +63,6 @@ void Cache_ReleaseResourceReference(CacheResourceNode *resource) {
     remainingReferences = resource->references - 1;
     resource->references = remainingReferences;
     if (remainingReferences == 0) {
-        resource->flags = (s32) (resource->flags & ~0x100);
+        resource->flags &= ~0x100U;
     }
 }

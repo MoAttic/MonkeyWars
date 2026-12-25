@@ -48,10 +48,10 @@ void Session_SetupLoadingBackdropRev1(GameSession *state) {
         Graphu64_BuildTranslationMatrix(matrix, 0.0f, -100.0f, -500.0f);
         YawMatrixLocal(matrix, state->transitionTime * g_backdropYawRate);
         SwapMatrixUpForward(matrix);
-        Graphu64_ConvertMatrixToFixed(matrix, VIEW_MATRICES + g_lightingBufferIndex * 64);
+        Graphu64_ConvertMatrixToFixed(matrix, VIEW_MATRICES + (size_t)g_lightingBufferIndex * 64U);
         h2 = Scene_GetIndexedModelResource(&g_world, handle);
         Geometry_BeginModelBatch();
-        Geometry_QueueDirectModel(h2, VIEW_MATRICES + g_lightingBufferIndex * 64, &s_noticeLighting, 0, -1);
+        Geometry_QueueDirectModel(h2, VIEW_MATRICES + (size_t)g_lightingBufferIndex * 64U, &s_noticeLighting, 0, -1);
         Geometry_FlushModelBatch();
         DrawTextLines(state, 0, g_backdropTextLines, g_hudReferenceViewportWidth / 2, 190, 10, g_backdropTextScalePair[0], g_backdropTextScalePair[1]);
 #line 56

@@ -475,6 +475,9 @@ s32 Cache_LevelSectionCopy(uint32_t id, s32 index, void *destination, s32 capaci
     if (name == NULL) {
         G_Fatal("level section %d has no name in the pack schema", index);
     }
+    if (capacity < 0) {
+        G_Fatal("level section %d was given a buffer of %d bytes", index, capacity);
+    }
     if (id >= PACK_LEVEL_FIRST) {
         const Pack_Arena *arena = Pack_ArenaByLevel(id);
         if (arena == NULL || index != LEVEL_NAME_SECTION) {

@@ -66,17 +66,18 @@ void Events_IncrementNearbyPlayerCounter(void *sourceActorArg, void *playerArg, 
     f32 range;
     f32 dist;
 
-    if (sourceActor->kind == 1 && (sourceActor->flags & 0x300000) != 0) {
+    if (sourceActor->kind == 1 && ((u32)sourceActor->flags & 0x300000U) != 0U) {
         owner = (SharedPlayer *)sourceActor->behavior.animation;
         if (owner->score != 0) {
             range = (f32)blastParams.first * k_nearbyPlayerBlastConstants[1];
             Graphu64_SubtractVectors(&delta, &owner->actor.position0, &player->actor.position0);
             dist = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
             range = range * range;
-            if (range < dist) {
+            /* A blast of no radius covers nothing: its remaining fraction would be 0 / 0. */
+            if (!(range > 0.0f) || range < dist) {
                 return;
             }
-            Playerai_AddCappedEventCounter(owner, (s32)(((range - dist) / range) * (f32)blastParams.second) & 0xFFFF);
+            Playerai_AddCappedEventCounter(owner, (s32)((u32)(s32)(((range - dist) / range) * (f32)blastParams.second) & 0xFFFFU));
         }
     }
 }
@@ -98,11 +99,9 @@ extern void Animpool_ReleaseSceneEffect(void *node);
 
 void Events_DeactivateActor(u8 *object, s32 second, s32 third, struct IntPair pair) {
     Barrel_StopActorLoopingSound(object, &((LevelActor *)object)->behavior.flags);
-    ((LevelActor *)object)->behavior.flags |= 0x20;
-    ((LevelActor *)object)->flags &= 0xFFFEFFFF;
-    ((LevelActor *)object)->flags &= ~0x2000;
-    ((LevelActor *)object)->flags &= ~0x100;
-    if (((LevelActor *)object)->flags & 0x80000) {
+    ((LevelActor *)object)->behavior.flags = (s32)((u32)((LevelActor *)object)->behavior.flags | 0x20U);
+    ((LevelActor *)object)->flags = (s32)((u32)((LevelActor *)object)->flags & ~(0x10000U | 0x2000U | 0x100U));
+    if ((u32)((LevelActor *)object)->flags & 0x80000U) {
         Animpool_ReleaseSceneEffect(object);
     }
 }

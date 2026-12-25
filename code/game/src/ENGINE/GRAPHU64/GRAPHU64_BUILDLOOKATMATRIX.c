@@ -1,4 +1,5 @@
 #include <math.h>
+#include <stdint.h>
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/PACKED.H"
 #include "COMMON/VECTOR4F.H"
@@ -87,13 +88,25 @@ static inline CVector3 *cross_edges(CVector3 *out, Node75 *node) {
     return out;
 }
 
+/** Brings an angle within reach of a wrapping loop. A step of one turn does not move a huge angle, so one far out is
+ * reduced by whole turns first, and one that is not finite counts as zero. */
+f32 Graphu64_ReduceAngle(f32 angle) {
+    if (!isfinite(angle)) {
+        return 0.0f;
+    }
+    if (fabsf(angle) > 1000.0f) {
+        return fmodf(angle, 6.2831855f);
+    }
+    return angle;
+}
+
 /** Perform the no-op callback at VRAM 0x8027451C. */
 void Graphu64_ReturnWithoutWork(void) {
 }
 
 /** Draws a number from 0 to 0x7FFFFFFF from the Shared authority stream. */
 s32 Graphu64_NextRandom(void) {
-    return (s32)(motech_rng_next_u32(Com_RngSharedAuthority()) >> 1);
+    return (s32)(motech_rng_next_u32(Com_RngSharedAuthority()) >> 1U);
 }
 
 /** Draws a number from 0 to 0x7FFF from the Shared event generator. */
@@ -120,8 +133,10 @@ f32 Graphu64_ArcCos(f32 cosineValue) {
         tableCoordinate = cosineValue * g_arcCosPositiveInputScale;
         negativeInput = 0;
     }
-    sampleIndex = (s32) tableCoordinate;
-    if ((f32) sampleIndex < g_arcCosInterpolationLimit) {
+    /* The coordinate indexes the sample tables only when it lies inside them. A cosine past 1 in either direction takes
+     * the endpoint, and so does one that is not a number, which no integer conversion can take. */
+    if (tableCoordinate >= 0.0f && tableCoordinate < g_arcCosInterpolationLimit) {
+        sampleIndex = (s32) tableCoordinate;
         lowerSample = g_arcCosLowerSamples[sampleIndex];
         interpolatedAngle = lowerSample + ((tableCoordinate - (f32) sampleIndex) * (g_arcCosUpperSamples[sampleIndex] - lowerSample));
         if (negativeInput != 0) {
@@ -221,67 +236,41 @@ void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate) {
 
 s32 Graphu64_IntegrateBoundedInteger(s32 value, s32 velocity, s32 limit)
 {
-  f32 velocityFloat;
-  s32 nextValue;
-  s32 directionalLimit;
-  s32 exceedsLimit;
-  directionalLimit = limit;
-  velocityFloat = (f32) velocity;
-  nextValue = value + ((s32) (velocityFloat * g_frameElapsedTime));
-  if (velocityFloat < 0.0f)
-  {
-    directionalLimit = -directionalLimit;
-    exceedsLimit = nextValue < directionalLimit;
-  }
-  else
-  {
-    exceedsLimit = directionalLimit < nextValue;
-  }
-  if (exceedsLimit != 0)
-  {
-    directionalLimit = directionalLimit;
-    nextValue = directionalLimit;
-  }
-  if (directionalLimit)
-  {
-    return nextValue;
-  }
-  else
-  {
-    return nextValue;
-  }
+    const f32 step = (f32)velocity * g_frameElapsedTime;
+    /* Wide enough for every sum and for the negation of any limit. A step that is not a number moves nothing. */
+    double next = (double)value + (isnan(step) ? 0.0 : trunc((double)step));
+    const double bound = velocity < 0 ? -(double)limit : (double)limit;
+
+    if (velocity < 0 ? next < bound : bound < next) {
+        next = bound;
+    }
+    if (next >= (double)INT32_MAX) {
+        return INT32_MAX;
+    }
+    if (next <= (double)INT32_MIN) {
+        return INT32_MIN;
+    }
+    return (s32)next;
 }
 
 f32 Graphu64_NegateWrappedValue(f32 value)
 {
-  unsigned char lowerBoundIndex;
-  f32 val;
-  val = value;
-  lowerBoundIndex = 0;
-  if (val < g_wrappedValueLowerConstants[lowerBoundIndex])
-  {
-    do
-    {
-      val += g_wrappedValueLowerConstants[1];
+    f32 val = Graphu64_ReduceAngle(value);
+
+    while (val < g_wrappedValueLowerConstants[0]) {
+        val += g_wrappedValueLowerConstants[1];
     }
-    while (val < g_wrappedValueLowerConstants[lowerBoundIndex]);
-  }
-  if (g_wrappedValueUpperConstants[lowerBoundIndex] < val)
-  {
-    do
-    {
-      val -= g_wrappedValueUpperConstants[1];
+    while (g_wrappedValueUpperConstants[0] < val) {
+        val -= g_wrappedValueUpperConstants[1];
     }
-    while (g_wrappedValueUpperConstants[lowerBoundIndex] < val);
-  }
-  return -val;
+    return -val;
 }
 
 f32 Graphu64_GetNegatedWrappedDifference(f32 angleA, f32 angleB) {
     f32 difference;
     f32 wrappedB;
 
-    wrappedB = angleB;
+    wrappedB = Graphu64_ReduceAngle(angleB);
     if (wrappedB < g_wrappedAngleLowerConstants[0]) {
         do {
             wrappedB += g_wrappedAngleLowerConstants[1];
@@ -292,7 +281,7 @@ f32 Graphu64_GetNegatedWrappedDifference(f32 angleA, f32 angleB) {
             wrappedB -= g_wrappedAngleUpperConstants[1];
         } while (g_wrappedAngleUpperConstants[0] < wrappedB);
     }
-    difference = angleA - wrappedB;
+    difference = Graphu64_ReduceAngle(angleA - wrappedB);
     if (difference < g_wrappedDifferenceLowerConstants[0]) {
         do {
             difference += g_wrappedDifferenceLowerConstants[1];
@@ -315,30 +304,14 @@ f32 Graphu64_RandomBetween(f32 shakeMin, f32 shakeMax) {
 
 s32 Graphu64_UpdateCountdown(f32 *countdown)
 {
-  f32 *expiredCountdown;
-  float zeroCountdown;
-  f32 *countdownPointer;
-  f32 remaining;
-  remaining = (*countdown) - g_frameElapsedTime;
-  *countdown = remaining;
-  countdownPointer = countdown;
-  expiredCountdown = countdownPointer;
-  zeroCountdown = 0.0f;
-  if ((remaining <= 0.0f) == 0)
-  {
-    if (g_frameElapsedTime)
-    {
-      remaining = 0;
-      return remaining;
+    const f32 remaining = (*countdown) - g_frameElapsedTime;
+
+    *countdown = remaining;
+    if (!(remaining <= 0.0f)) {
+        return 0;
     }
-    else
-    {
-      remaining = 0;
-      return remaining;
-    }
-  }
-  *expiredCountdown = zeroCountdown;
-  return 1;
+    *countdown = 0.0f;
+    return 1;
 }
 
 /** Copy two 3-vectors, then derive an edge vector, its z-component twice, and a negated x. */
@@ -454,7 +427,15 @@ void Graphu64_BuildLookAtMatrix(float mf[4][4], float xEye, float yEye, float zE
     yLook = yAt - yEye;
     zLook = zAt - zEye;
 
-    len = g_lookAtNormalizeAndFallbackConstants[0] / sqrtf(xLook * xLook + yLook * yLook + zLook * zLook);
+    /* An eye on its target, or a point that is not finite, gives no direction to look in: it looks down +z. */
+    len = sqrtf(xLook * xLook + yLook * yLook + zLook * zLook);
+    if (!(len > 0.0f) || !isfinite(len)) {
+        xLook = 0.0f;
+        yLook = 0.0f;
+        zLook = 1.0f;
+        len = 1.0f;
+    }
+    len = g_lookAtNormalizeAndFallbackConstants[0] / len;
     xLook *= len;
     yLook *= len;
     zLook *= len;
@@ -463,7 +444,12 @@ void Graphu64_BuildLookAtMatrix(float mf[4][4], float xEye, float yEye, float zE
     yRight = zUp * xLook - xUp * zLook;
     zRight = xUp * yLook - yUp * xLook;
     if (xRight == 0.0f && yRight == 0.0f && zRight == 0.0f) {
-        xRight = g_lookAtNormalizeAndFallbackConstants[1];
+        /* The fallback axis must not lie along the view itself. */
+        if (yLook == 0.0f && zLook == 0.0f) {
+            zRight = g_lookAtNormalizeAndFallbackConstants[1];
+        } else {
+            xRight = g_lookAtNormalizeAndFallbackConstants[1];
+        }
     }
     one = g_lookAtHomogeneousScale;
     len = one / sqrtf(xRight * xRight + yRight * yRight + zRight * zRight);

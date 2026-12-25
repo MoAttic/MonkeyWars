@@ -1,7 +1,7 @@
 extern void *g_resourceAllocationCandidate;
 #include "PORT/ANIM_CLIP.H"
 #include <stddef.h>
-#include <stddef.h>
+#include <stdint.h>
 #include "COMMON/RESOURCE_CACHE.H"
 #include "COMMON/MANAGER.H"
 #include "COMMON/LONE/RUNTIME_HEAP.H"
@@ -33,8 +33,8 @@ void Cache_ReleaseResourceCompletely(void *unused, void *address) {
     CMemEntry *resource = address;
 
     resource->references = 0;
-    resource->flags &= ~(2 | 0x100);
-    if (!(resource->flags & 0x702)) {
+    resource->flags = (s32)((u32)resource->flags & ~(2U | 0x100U));
+    if (!((u32)resource->flags & 0x702U)) {
         Cache_DetachResourceRequest(0, resource);
         Heap_FreeAllocation(&g_runtimeHeap, resource->resource);
         Cache_ReleasePendingResourceEntry(0, resource);
@@ -60,7 +60,7 @@ void *Cache_AcquirePendingResourceEntry(s32 unused0, s32 requestFlags) {
     cacheEntry->owner = 0;
     cacheEntry->lastUsed = g_resourceActivityState.count;
     List_PrependIntrusive(&g_resourceRecencyList, cacheEntry);
-    cacheEntry->flags |= (requestFlags & 0xC);
+    cacheEntry->flags = (s32)((u32)cacheEntry->flags | ((u32)requestFlags & 0xCU));
     {
         /* A new owner of the node: the native animation clip decoded for an earlier owner is gone. */
         Anim_ClipDropNode(cacheEntry);
@@ -77,7 +77,7 @@ void Cache_ReleasePendingResourceEntry(s32 unused0, void *entryAddress) {
     }
     List_RemoveIntrusive((void *)&g_resourceRecencyList, ((void *)(entryAddress)));
 #line 82
-    if ((((CachedResource *)(entryAddress)))->flags & 0x1000) {
+    if ((u32)(((CachedResource *)(entryAddress)))->flags & 0x1000U) {
 #line 83
         List_RemoveIntrusive(&g_resourcesByAddress, ((void *)(entryAddress)));
 #line 84
@@ -93,45 +93,41 @@ void Cache_ReleasePendingResourceEntry(s32 unused0, void *entryAddress) {
 
 int Cache_SelectAllocationCandidate(int unused, int keepRecent, int allocationFlags) {
     int effectiveKeepRecent = keepRecent;
-    if (allocationFlags & 0x10) {
+    if ((u32)allocationFlags & 0x10U) {
         effectiveKeepRecent = 0;
     }
     return Cache_EvictResource(0, 2, effectiveKeepRecent);
 }
 
+/* Allocates from the top of the heap when fromBack is set, otherwise from the front. */
+static void *allocate_block(s32 byteCount, s32 fromBack) {
+    if (fromBack != 0) {
+        return Heap_AllocateFromBack(&g_runtimeHeap, byteCount);
+    }
+    return Heap_AllocateFromFront(&g_runtimeHeap, byteCount);
+}
+
 void *Cache_AllocateHeapWithEviction(s32 unusedCache, u32 byteCount, s32 allocatorSelection, u32 evictionFlags)
 {
-  void *result;
-  s32 value = 0;
-  if (allocatorSelection != 0)
-  {
-    result = Heap_AllocateFromBack(&g_runtimeHeap, byteCount);
-  }
-  else
-  {
-    result = Heap_AllocateFromFront(&g_runtimeHeap, byteCount);
-  }
-  if (result == 0)
-  {
-    evictionFlags &= 0x10;
-    do
-    {
-      value = Cache_EvictResource(0, 2, evictionFlags == 0);
+    void *result;
+    u32 freed = 0;
+
+    (void)unusedCache;
+    /* A size past 32 signed bits fits no heap: it must not evict the whole cache first. */
+    if (byteCount > (u32)INT32_MAX) {
+        return NULL;
     }
-    while ((value != 0) && (value < byteCount));
-    if (value >= byteCount)
-    {
-      if (allocatorSelection != 0)
-      {
-        result = Heap_AllocateFromBack(&g_runtimeHeap, byteCount);
-      }
-      else
-      {
-        result = Heap_AllocateFromFront(&g_runtimeHeap, byteCount);
-      }
+    result = allocate_block((s32)byteCount, allocatorSelection);
+    if (result == NULL) {
+        evictionFlags &= 0x10U;
+        do {
+            freed = (u32)Cache_EvictResource(0, 2, evictionFlags == 0U);
+        } while (freed != 0U && freed < byteCount);
+        if (freed >= byteCount) {
+            result = allocate_block((s32)byteCount, allocatorSelection);
+        }
     }
-  }
-  return result;
+    return result;
 }
 
 void Cache_InsertResourceByAddress(s32 unused, void *object) {
@@ -152,10 +148,16 @@ void Cache_InsertResourceByAddress(s32 unused, void *object) {
     if (scan == 0) {
         List_AppendIntrusive(&g_resourcesByAddress, node);
     }
-    node->flags |= 0x1000;
+    node->flags |= 0x1000U;
 }
 
 void Cache_ClearCurrentResourceSlot(void) {
-    Cache_ClearResourceSlotProtection(0, g_resourceCacheManager.selectedSlot);
-    g_resourceCacheManager.slotProtected[g_resourceCacheManager.selectedSlot] = 0;
+    const s32 slot = g_resourceCacheManager.selectedSlot;
+
+    /* No frame is being built while no slot is selected, so there is nothing to drop. */
+    if (slot != 0 && slot != 1) {
+        return;
+    }
+    Cache_ClearResourceSlotProtection(0, slot);
+    g_resourceCacheManager.slotProtected[slot] = 0;
 }

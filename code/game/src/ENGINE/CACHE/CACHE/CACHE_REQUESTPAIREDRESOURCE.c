@@ -38,19 +38,13 @@ extern ResourceLoadRequest *Cache_FinalizeResourceLoad(s32 unused, ResourceLoadR
 
 static inline void addref(CachedResource *node) {
     node->count += 1;
-    node->flags |= 0x100;
+    node->flags = (s32)((u32)node->flags | 0x100U);
 }
 
 static inline void stamp(CachedResource *node) {
     node->stamp = g_resourceActivityState.count;
     List_MoveIntrusiveToHead(&g_resourceRecencyList, node);
 #line 66
-}
-
-static inline void unref(CachedResource *node) {
-    if (--node->count == 0) {
-        node->flags &= ~0x100;
-    }
 }
 
 extern void Cache_DetachResourceRequest(void *unused0, void *resourceCacheEntry);
@@ -75,41 +69,17 @@ CachedResource *Cache_RequestPairedResource(s32 unused, s32 key, CachedResource 
                     void *tag, void *spare, s32 async) {
     extern Manager g_resourceRequestManager;
 extern OSMesgQueue g_resourceHeapLockQueue;
-    ResourceHashEntry *node;
+    const ResourceHashEntry *node;
     ResourceLoadRequest *found;
-    ResourceLoadRequest **out;
     ResourceLoadRequest *scan;
     s32 busy;
 
-
-    out = &found;
-    node = (ResourceHashEntry *)g_resourceHashBuckets + (((((u32)key << 5) ^ ((u32)key >> 1) ^ ((u32)key >> 9) ^ ((u32)key >> 17))) & g_resourceHashEvenIndexMask);
-#line 165
-    if (node->key != key) {
-        goto not_initial;
+    node = (const ResourceHashEntry *)g_resourceHashBuckets +
+           ((((u32)key << 5U) ^ ((u32)key >> 1U) ^ ((u32)key >> 9U) ^ ((u32)key >> 17U)) & g_resourceHashEvenIndexMask);
+    while (node != NULL && node->key != key) {
+        node = (const ResourceHashEntry *)node->next;
     }
-    found = ((ResourceLoadRequest *)(node->value));
-#line 169
-    goto done;
-loop_found:
-    *out = ((ResourceLoadRequest *)(node->value));
-#line 172
-    goto done;
-not_initial:
-    found = 0;
-    if (node == 0) {
-        goto done;
-    }
-loop:
-    if (node->key == key) {
-        goto loop_found;
-    }
-    node = ((ResourceHashEntry *)(node->next));
-#line 183
-    if (node != 0) {
-        goto loop;
-    }
-done:
+    found = node != NULL ? (ResourceLoadRequest *)node->value : NULL;
 
     busy = 0;
     if (found != 0) {
@@ -121,7 +91,7 @@ done:
 #line 194
     }
 
-    async |= g_resourceRequestManager.mask;
+    async = (s32)((u32)async | (u32)g_resourceRequestManager.mask);
     scan = ((ResourceLoadRequest *)(g_resourceCompletionRequests.head));
 #line 198
     while (scan != 0) {
@@ -158,7 +128,7 @@ done:
             List_AppendIntrusive(&g_resourceCompletionRequests, found);
 
             if (async != 0) {
-                found->flags &= ~0xE;
+                found->flags = (s32)((u32)found->flags & ~0xEU);
                 Cache_RunDecoder(found);
                 found = Cache_FinalizeResourceLoad(0, found, 0);
                 if (found != 0) {
@@ -167,7 +137,7 @@ done:
                 return 0;
             }
 
-            found->flags |= 8;
+            found->flags = (s32)((u32)found->flags | 8U);
             Cache_PostCompletion((uintptr_t)found);
             return 0;
         }

@@ -33,7 +33,7 @@ void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 ta
     }
 #line 23
     flags = (s32 *)&g_combinedControllerProfile.pressedButtons;
-    pending = *flags & 0x1000;
+    pending = (s32)((u32)*flags & 0x1000U);
     if ((unsigned)(session->mode - 11) < 2) {
         pending = 0;
     }

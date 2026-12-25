@@ -1,5 +1,6 @@
 extern void *g_resourceAllocationCandidate;
 #include <stddef.h>
+#include <stdint.h>
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include <stddef.h>
 #include "COMMON/ITEMRECAT20V1.H"
@@ -32,7 +33,7 @@ extern struct { void *value; } g_resourceFreeNodeStack;
 extern void HashTable_SetResourceByKey(s32, ResourceLoadRequest *);
 
 static inline void find(s32 key, ResourceLoadRequest **out) {
-    CacheHashEntry *node = ((CacheHashEntry *)(g_resourceHashBuckets)) + ((((u32)key << 5) ^ ((u32)key >> 1) ^ ((u32)key >> 9) ^ ((u32)key >> 17)) & g_resourceHashEvenIndexMask);
+    CacheHashEntry *node = ((CacheHashEntry *)(g_resourceHashBuckets)) + ((((u32)key << 5U) ^ ((u32)key >> 1U) ^ ((u32)key >> 9U) ^ ((u32)key >> 17U)) & g_resourceHashEvenIndexMask);
 
     if (node->key == key) {
         *out = ((ResourceLoadRequest *)(node->value));
@@ -56,7 +57,7 @@ static inline void find(s32 key, ResourceLoadRequest **out) {
 
 static inline void release(void *node) {
     List_RemoveIntrusive(&g_resourceRecencyList, ((void *)(node)));
-    if ((((CachedResource *)(node)))->flags & 0x1000) {
+    if ((u32)(((CachedResource *)(node)))->flags & 0x1000U) {
         List_RemoveIntrusive(&g_resourcesByAddress, ((void *)(node)));
 #line 60
     }
@@ -83,7 +84,7 @@ ResourceLoadRequest *Cache_FinalizeResourceLoad(s32 unused, ResourceLoadRequest 
                 HashTable_RemoveResourceByKey(existing->key);
                 ((((struct CachedResource *)(existing->node))->owner) = (void *)(0));
 #line 81
-                if (!(((struct CachedResource *)(existing->node))->flags & 0x702)) {
+                if (!((u32)((struct CachedResource *)(existing->node))->flags & 0x702U)) {
 #line 82
                     Heap_FreeAllocation(&g_runtimeHeap, ((struct CachedResource *)(existing->node))->data);
 #line 83
@@ -107,7 +108,7 @@ ResourceLoadRequest *Cache_FinalizeResourceLoad(s32 unused, ResourceLoadRequest 
             node = ((CachedResource *)(request->node));
 #line 97
             if (--node->count == 0) {
-                node->flags &= ~0x100;
+                node->flags = (s32)((u32)node->flags & ~0x100U);
             }
         }
         return request;
@@ -142,9 +143,16 @@ static inline struct Heap *mainHeap(void) {
     return &g_runtimeHeap;
 }
 
-/* Band edge shades: half (darker) and one and a half (brighter) of a colour channel, clamped to 255. */
-#define DARKEN(c) ((s32)((u32)(c) >> 1) < 0x100 ? (s32)((u32)(c) >> 1) : 0xFF)
-#define BRIGHTEN(c) ((((c) * 3) >> 1) > 0xFF ? 0xFF : (((c) * 3) >> 1))
+/* Band edge shade: half of a colour channel. */
+static u8 darken(u8 channel) {
+    return (u8)((u32)channel >> 1U);
+}
+
+/* The screen row of a heap offset, measured up from the bottom of the bar, which spans total bytes over height rows.
+ * The product is taken in 64 bits: a heap of some megabytes times a tall screen passes 32. */
+static s32 bar_row(s32 bottom, s32 height, int64_t offset, u32 total) {
+    return (s32)(bottom - (offset * height) / (int64_t)total - 1);
+}
 
 /* Debug heap map inside a grey frame: the bar is scaled to the heap's extent (bytes from 0x80000000 to its first
  * block plus every block's used and free size); the part below the first block is olive, then each cache entry is a
@@ -159,55 +167,56 @@ void Cache_DrawMemoryUsage(s32 unused, s32 left, s32 top, s32 right, s32 bottom)
     s32 select;
     s32 lo;
     s32 hi;
-    s32 r;
-    s32 g;
-    s32 b;
+    u8 r;
+    u8 g;
+    u8 b;
     u8 *base;
 
     Cache_DrawBar(left, top, right, bottom, 160, 160, 160);
 
     base = (u8 *)mainHeap()->start;
     span = (HeapArenaBlock *)mainHeap()->first;
-#line 185
+    /* A heap that was never set up has no blocks to draw. */
+    if (base == NULL || span == NULL) {
+        return;
+    }
     total = (u32)((u8 *)span - base);
-#line 186
     for (; span != 0; span = (HeapArenaBlock *)span->next_phys) {
-#line 187
         total += (u32)span->offset + (u32)span->size;
     }
+    if (total == 0U) {
+        return;
+    }
 
-    hi = bottom - ((u32)((((u8 *)mainHeap()->first) - base) * (bottom - top)) / total) - 1;
-#line 192
+    hi = bar_row(bottom, bottom - top, (u8 *)mainHeap()->first - base, total);
     Cache_DrawBar(left, hi, right, bottom + 1, 100, 100, 0);
 
     for (pass = 0; pass < 2; pass++) {
         for (node = ((CacheEvictionNode *)(g_resourcesByAddress.head)); node != 0; node = ((CacheEvictionNode *)(node->next))) {
 #line 196
             if (pass != 0) {
-                select = (node->flags & 0x101) == 0x100;
+                select = (node->flags & 0x101U) == 0x100U;
             } else {
-                select = (node->flags & 0x101) != 0x100;
+                select = (node->flags & 0x101U) != 0x100U;
             }
             if (select == 0) {
                 continue;
             }
 
-            if (node->flags & 1) { r = 255; g = 255; b = 0; }
-            else if (node->flags & 0x100) { r = 255; g = 0; b = 0; }
-            else if (node->flags & 0x600) { r = 0; g = 0; b = 255; }
+            if (node->flags & 1U) { r = 255; g = 255; b = 0; }
+            else if (node->flags & 0x100U) { r = 255; g = 0; b = 0; }
+            else if (node->flags & 0x600U) { r = 0; g = 0; b = 255; }
             else { r = 0; g = 255; b = 0; }
 
-            hi = bottom - ((u32)(((node->start + node->end) - base) * (bottom - top)) / total) - 1;
-            lo = bottom - ((u32)(((node->start - base) - 32) * (bottom - top)) / total) - 1;
+            hi = bar_row(bottom, bottom - top, (node->start + node->end) - base, total);
+            lo = bar_row(bottom, bottom - top, (node->start - base) - 32, total);
             Cache_DrawBar(left, hi, right, lo, r, g, b);
-            Cache_DrawBar(left, lo - 1, right, lo, DARKEN(r), DARKEN(g), DARKEN(b));
+            Cache_DrawBar(left, lo - 1, right, lo, darken(r), darken(g), darken(b));
 
-            if (!(node->flags & 0x702)) {
-                r = g = b = 0xFF;
-                if ((u32)(g_resourceActivityState.count - node->stamp) >= 5U) {
-                    Cache_DrawBar(left + 8, hi, right, lo, r, g, b);
-                    Cache_DrawBar(left + 8, lo - 1, right, lo, BRIGHTEN(r), BRIGHTEN(g), BRIGHTEN(b));
-                }
+            /* A white inset band marks a long unused entry. Its edge stays white, the brightest a channel goes. */
+            if (!(node->flags & 0x702U) && (u32)(g_resourceActivityState.count - node->stamp) >= 5U) {
+                Cache_DrawBar(left + 8, hi, right, lo, 0xFF, 0xFF, 0xFF);
+                Cache_DrawBar(left + 8, lo - 1, right, lo, 0xFF, 0xFF, 0xFF);
             }
         }
     }

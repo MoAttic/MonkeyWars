@@ -73,7 +73,7 @@ void Events_StartActorEmitter(void *sourceActorArg, void *targetContextArg, s32 
     __builtin_memcpy(&emitterParams, &emitterParamsBits, sizeof emitterParams);
     void *resource;
 
-    if ((sourceActor->kind == 1) && (sourceActor->flags & 0x300000)) {
+    if ((sourceActor->kind == 1) && ((u32)sourceActor->flags & 0x300000U)) {
         resource = &((SharedPlayer *)(targetContext->behavior.animation))->controller->effectPool;
         emitterPosition.x = 0.0f;
         emitterPosition.y = 0.0f;
@@ -83,18 +83,12 @@ void Events_StartActorEmitter(void *sourceActorArg, void *targetContextArg, s32 
     }
 
     CScene_StartEventClips(&g_world, resource, emitterParams.value, emitterPosition,
-                  emitterParams.angle * k_eventEmitterAngleConstants[1], emitterParams.scale * k_eventEmitterAndClipScaleConstants[0]);
+                  (f32)emitterParams.angle * k_eventEmitterAngleConstants[1], (f32)emitterParams.scale * k_eventEmitterAndClipScaleConstants[0]);
 }
 
+/* The handler of an event that does nothing. */
 void Events_IgnoreEvent(int unusedSource, int unusedTarget, int unusedKind, int unusedPosition, ...)
 {
-  int constantTrue;
-  float constantTrueFloat;
-  constantTrue = 1;
-  constantTrueFloat = (float) constantTrue;
-  if (constantTrueFloat)
-  {
-  }
 }
 
 _Static_assert(sizeof(EventCounterParameters) == sizeof(ContactEffectStyle), "Events_PlayTeamClip payload has the size of the handler payload");
@@ -117,7 +111,7 @@ void Events_PlayTeamClip(void *sourceActorArg, void *targetActorArg, s32 unusedE
         Shared_Particle *particle = targetActorArg;
         if (sourceActorArg != 0 && *(const u8 *)sourceActorArg == 1) {
             LevelActor *src = sourceActorArg;
-            if (src->definition == 0 || ((struct Kind *)(src->definition))->team != clipParams.team) {
+            if (src->definition == 0 || (u32)((struct Kind *)(src->definition))->team != (u32)clipParams.team) {
                 return;
             }
         }
@@ -127,17 +121,20 @@ void Events_PlayTeamClip(void *sourceActorArg, void *targetActorArg, s32 unusedE
     case 1: {
         LevelActor *actor = targetActorArg;
         if (actor->definition != 0 && ((struct Kind *)(actor->definition))->value == 1) {
-            if (g_gameSettings.flags & 0x40) {
+            if ((u32)g_gameSettings.flags & 0x40U) {
                 scale = k_teamClipFlagFortyScale;
-            } else if (g_gameSettings.flags & 0x20) {
+            } else if ((u32)g_gameSettings.flags & 0x20U) {
                 scale = k_teamClipFlagTwentyScale;
             }
         }
-        if (((u32)actor->behavior.handle & (1u << clipParams.team)) == 0) {
+        /* A team number past the mask's 32 bits is on no actor. */
+        if ((u32)clipParams.team >= 32U || ((u32)actor->behavior.handle & (1U << (u32)clipParams.team)) == 0U) {
             return;
         }
         break;
     }
+    default:
+        break;
     }
 
     G_SoundAtGain(clipParams.value, soundPosition, selected, scale);
@@ -156,9 +153,11 @@ void Events_SpawnFilteredActorEffect(void *actor, void *filterArg, s32 unusedEve
         }
         break;
     case 1:
-        if (!(filter->behavior.handle & (filter->kind << effectParams.second))) {
+        if ((u32)effectParams.second >= 32U || ((u32)filter->behavior.handle & (1U << (u32)effectParams.second)) == 0U) {
             return;
         }
+        break;
+    default:
         break;
     }
     __builtin_memcpy(&packedPosition, &position, sizeof(packedPosition));
@@ -182,8 +181,8 @@ void Events_SetActorEventBit(void *sourceActor, void *unused1, s32 unused2, CVec
     struct IntPair params;
     __builtin_memcpy(&params, &paramsBits, sizeof params);
     u8 actorKind = *(u8 *)sourceActor;
-    if (actorKind == 1) {
-        ((LevelActor *)(sourceActor))->renderFlags = ((LevelActor *)(sourceActor))->renderFlags | (actorKind << params.first);
+    if (actorKind == 1 && (u32)params.first < 32U) {
+        ((LevelActor *)(sourceActor))->renderFlags = (s32)((u32)((LevelActor *)(sourceActor))->renderFlags | (1U << (u32)params.first));
     }
 }
 
@@ -191,7 +190,7 @@ void Events_ClearActorEventBit(void *actor, void *unused1, s32 unused2, CVector3
     struct IntPair params;
     __builtin_memcpy(&params, &paramsBits, sizeof params);
     u8 actorKind = *(u8 *)actor;
-    if (actorKind == 1) {
-        ((LevelActor *)(actor))->renderFlags = ((LevelActor *)(actor))->renderFlags & ~(actorKind << params.first);
+    if (actorKind == 1 && (u32)params.first < 32U) {
+        ((LevelActor *)(actor))->renderFlags = (s32)((u32)((LevelActor *)(actor))->renderFlags & ~(1U << (u32)params.first));
     }
 }

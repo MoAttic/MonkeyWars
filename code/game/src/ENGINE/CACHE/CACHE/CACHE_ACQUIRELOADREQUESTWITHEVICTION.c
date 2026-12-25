@@ -38,24 +38,24 @@ static inline ResourceLoadRequest *take(s32 active) {
 
 
 
+/* Clears the in-use flag of one frame slot, 0 or 1, from every node of the pool. */
+static void clear_slot_flag(s32 slot) {
+    const u32 flag = slot != 0 ? 0x400U : 0x200U;
+    CMemEntry *nodes = (CMemEntry *)g_resourceCacheManager.nodes;
+    u32 count;
+
+    for (count = 0; count < (u32)g_resourceCacheNodeCapacity; ++count) {
+        nodes[count].flags = (s32)((u32)nodes[count].flags & ~flag);
+    }
+}
+
 void Cache_ClearResourceSlotProtection(s32 unusedCache, s32 resourceSlot)
 {
-  s32 mask;
-  u32 count;
-  u32 nodeLimit;
-  u32 limit;
-  mask = -0x201;
-  if (resourceSlot != 0)
+  if (resourceSlot != 0 && resourceSlot != 1)
   {
-    mask = -0x401;
+    return;
   }
- do { count = 0; limit = g_resourceCacheNodeCapacity; } while (0);
-  nodeLimit = limit;
-  if (limit != 0)
-  {
-    for (count = 0; count < nodeLimit; ++count)
-        ((CMemEntry *)g_resourceCacheManager.nodes)[count].flags &= mask;
-  }
+  clear_slot_flag(resourceSlot);
   g_resourceSlotActivity[resourceSlot] = 0;
 }
 
@@ -103,7 +103,7 @@ void *Cache_AcquireLoadRequestWithEviction(s32 unused,s32 flags) {
  ResourceLoadRequest *node=take(1);
  if (!node) {
   s32 active=1;
-  flags &= 0x10;
+  flags = (s32)((u32)flags & 0x10U);
   while(Cache_EvictResource(0,2,flags==0)) {node=take(active);if(node)break;}
  }
  return node;
@@ -115,23 +115,12 @@ void *Cache_AcquireLoadRequestWithEviction(s32 unused,s32 flags) {
  * @param request Frame slot number to release.
  */
 void Cache_AcknowledgeResourceSlotRelease(s32 unused, s32 request) {
-    s32 mask;
-    u32 count;
-    u32 nodeLimit;
-    u32 limit;
-
+    if (request != 0 && request != 1) {
+        return;
+    }
     g_resourceSlotOwners[request] = 0;
-    mask = -0x201;
-    if (request != 0) {
-        mask = -0x401;
-    }
-    do { count = 0; limit = g_resourceCacheNodeCapacity; } while (0);
-    nodeLimit = limit;
-    if (limit != 0) {
-        for (count = 0; count < nodeLimit; ++count)
-        ((CMemEntry *)g_resourceCacheManager.nodes)[count].flags &= mask;
-    }
-    do { g_resourceSlotActivity[request] = 0; } while (0);
+    clear_slot_flag(request);
+    g_resourceSlotActivity[request] = 0;
 }
 
 CacheEvictionNode *Cache_FindEvictableResource(s32 unused, EntryList *list, CacheEvictionNode **recent)
@@ -142,8 +131,8 @@ CacheEvictionNode *Cache_FindEvictableResource(s32 unused, EntryList *list, Cach
     if (*recent == 0) {
         for (; e != 0; e = ((CacheEvictionNode *)(e->next))) {
 #line 157
-            if (!(e->flags & 0x702)) {
-                if ((u32)(g_resourceActivityState.count - e->stamp) >= 5) {
+            if (!(e->flags & 0x702U)) {
+                if ((u32)(g_resourceActivityState.count - e->stamp) >= 5U) {
                     return e;
                 }
                 *recent = e;
@@ -153,7 +142,7 @@ CacheEvictionNode *Cache_FindEvictableResource(s32 unused, EntryList *list, Cach
     }
     for (; e != 0; e = ((CacheEvictionNode *)(e->next))) {
 #line 167
-        if (!(e->flags & 0x702) && (u32)(g_resourceActivityState.count - e->stamp) >= 5) {
+        if (!(e->flags & 0x702U) && (u32)(g_resourceActivityState.count - e->stamp) >= 5U) {
             return e;
         }
     }

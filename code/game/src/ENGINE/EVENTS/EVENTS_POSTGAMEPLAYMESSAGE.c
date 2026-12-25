@@ -36,7 +36,7 @@ void Events_PostGameplayMessage(void *owner, void *actorArg, s32 event, CVector3
     LevelActor * actor = actorArg;
     ResourceManagerState params;
     __builtin_memcpy(&params, &paramsBits, sizeof params);
-    if (actor->kind == 1 && (actor->flags & 0x300000)) {
+    if (actor->kind == 1 && ((u32)actor->flags & 0x300000U)) {
         SharedPlayer *player = ((SharedPlayer *)(actor->behavior.animation));
 #line 28
         void *parent = ((void *)(player->view));

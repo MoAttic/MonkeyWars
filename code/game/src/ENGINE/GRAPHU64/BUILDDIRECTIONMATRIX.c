@@ -126,7 +126,8 @@ void Graphu64_BuildPlaneProjectionMatrix(void *projection, void *projectionDirec
     o->m[3] = zero;
     o->m[2] = zero;
     o->m[1] = zero;
-    inverseVertical = unit / direction->y;
+    /* A direction along the plane projects nothing onto it: no slope, rather than an infinite one. */
+    inverseVertical = direction->y != 0.0f ? unit / direction->y : 0.0f;
     slopeX = direction->x * inverseVertical;
     slopeZ = direction->z * inverseVertical;
     o->m[13] = plane;

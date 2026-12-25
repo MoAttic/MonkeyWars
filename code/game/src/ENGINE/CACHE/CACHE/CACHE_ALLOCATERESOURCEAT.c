@@ -1,5 +1,6 @@
 #include "TYPES.H"
 #include <stddef.h>
+#include "PORT/GAME_FAIL.H"
 #include "COMMON/MANAGER.H"
 #include "COMMON/RESOURCE_CACHE.H"
 #include "COMMON/VECTOR4F.H"
@@ -40,16 +41,9 @@ extern s32 Cache_SelectAllocationCandidate(s32, s32, s32);
 extern s32 g_resourceSlotActivity[];
 
 struct CacheResourceBlockView *Cache_AllocateResource(s32 unusedCache, s32 byteCount, u32 allocationFlags, void *context) {
-    struct CacheResourceBlockView *resource;
-    s32 requestedBytes;
-    u32 requestedFlags;
-    void *evictedResource;
-
-    requestedBytes = byteCount;
-    requestedFlags = allocationFlags;
-    evictedResource = context;
-    resource = Cache_AllocateResourceNodeStorage(0, requestedBytes, requestedFlags);
-    return resource;
+    (void)unusedCache;
+    (void)context;
+    return Cache_AllocateResourceNodeStorage(0, byteCount, allocationFlags);
 }
 
 struct CacheResourceBlockView *Cache_AllocateResourceAt(void *address, void *requestedAddress, s32 byteCount, char *name) {
@@ -62,7 +56,7 @@ struct CacheResourceBlockView *Cache_AllocateResourceAt(void *address, void *req
         allocatedResource->data = allocatedAddress;
         if (allocatedAddress != NULL) {
             allocatedResource->second = byteCount;
-            allocatedResource->fourth |= 3;
+            allocatedResource->fourth = (s32)((u32)allocatedResource->fourth | 3U);
             Cache_InsertResourceByAddress(0, allocatedResource);
         } else {
             Cache_ReleasePendingResourceEntry(0, allocatedResource);
@@ -79,7 +73,7 @@ void Cache_LockResource(void *cacheContext, CacheResourceNode *resource) {
     resourceNode = resource;
     Cache_TouchResource(0, resourceNode);
     resourceNode->references += 1;
-    resourceNode->flags |= 0x100;
+    resourceNode->flags |= 0x100U;
 }
 
 void Cache_UnlockResource(void *cacheContext, CacheResourceNode *resource) {
@@ -88,7 +82,7 @@ void Cache_UnlockResource(void *cacheContext, CacheResourceNode *resource) {
     resourceNode = resource;
     resourceNode->references -= 1;
     if (resourceNode->references == 0) {
-        resourceNode->flags &= ~0x100;
+        resourceNode->flags &= ~0x100U;
     }
 }
 
@@ -105,36 +99,38 @@ void Cache_DrainAndCompactResources(s32 unusedHeap) {
     Cache_CompactResourceHeap(0, 1);
 }
 
+/* There are two frame slots. No slot is selected between frames, where the selected slot is -1. */
+static int is_slot(s32 slot) {
+    return slot == 0 || slot == 1;
+}
+
 void Cache_SelectResourceSlot(s32 unused, s32 resourceSlot) {
+    if (!is_slot(resourceSlot)) {
+        G_Fatal("resource slot %d is not one of the two frame slots", (int)resourceSlot);
+    }
     g_resourceCacheManager.selectedSlot = resourceSlot;
     g_resourceCacheManager.slotProtected[resourceSlot] = 1;
 }
 
 s32 Cache_FinishResourceSlot(void) {
-    s32 result;
+    s32 result = 0;
 
-    result = g_resourceCacheManager.slotProtected[g_resourceCacheManager.selectedSlot];
+    if (is_slot(g_resourceCacheManager.selectedSlot)) {
+        result = g_resourceCacheManager.slotProtected[g_resourceCacheManager.selectedSlot];
+    }
     g_resourceCacheManager.selectedSlot = -1;
     return result;
 }
 
 void Cache_MarkResourceInUse(s32 unused0, CacheResourceNode *resource) {
-    s32 index;
-    s32 mask;
-    s32 flags;
+    const s32 index = g_resourceCacheManager.selectedSlot;
+    u32 mask;
 
-    index = g_resourceCacheManager.selectedSlot;
-
-    if (g_resourceCacheManager.slotProtected[index] != 0) {
-        mask = 0x200;
-        if (index != 0) {
-            mask = 0x400;
-        }
-        flags = resource->flags;
-        if (!(flags & mask)) {
-            resource->flags = flags | mask;
+    if (is_slot(index) && g_resourceCacheManager.slotProtected[index] != 0) {
+        mask = index != 0 ? 0x400U : 0x200U;
+        if ((resource->flags & mask) == 0U) {
+            resource->flags |= mask;
             g_resourceSlotActivity[index]++;
         }
     }
-
 }

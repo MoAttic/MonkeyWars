@@ -18,6 +18,6 @@ void AdvanceDisplayFrame(Display *display) {
  unsigned int index;
  index=++g_gameFrameCounter%g_renderFrameBufferCount;
  g_gameLoopFrameCount++;
- g_lightingBufferIndex^=1;
+ g_lightingBufferIndex=(s32)((u32)g_lightingBufferIndex^1U);
  ((display->current) = (&display->frames[index]));
 }

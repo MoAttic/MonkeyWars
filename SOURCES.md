@@ -59,7 +59,7 @@ the Debian copyright files collected by `packaging/linux/bundle.cmake`).
 | fmt, spdlog, tinyxml2, libzip, bzip2, liblzma, OpenSSL libcrypto | lib/ | MIT, MIT, zlib, BSD-3-Clause, bzip2 license, 0BSD/public domain, Apache-2.0 | licenses/<library>/copyright |
 | Khronos Vulkan loader | self-test only (`libvulkan1`, system on Linux; bundled on Windows) | Apache-2.0 | licenses/vulkan-loader/copyright |
 | Mesa lavapipe (software Vulkan) | self-test only (`mesa-vulkan-drivers`, system on Linux; bundled on Windows) | MIT | licenses/mesa-lavapipe/copyright |
-| DirectXShaderCompiler v1.9.2609 (release archive, sha256 96faadc7f5c282d2ffda49804beb4c3ee38127bc252b723234e3c5cdf7aa39a1b) | Windows builds only: compiles the embedded DXIL shaders, not shipped | NCSA | in the release archive |
+| DirectXShaderCompiler v1.9.2609 (release archive, sha256 96faadc7f5c282d2ffda49804beb4c3ee38127bc252b723234e3c5cdf7aa39a1) | Windows builds only: compiles the embedded DXIL shaders, not shipped | NCSA | in the release archive |
 | SPIRV-Cross (vulkan-sdk-1.4.350.1) | Windows builds only: turns the SPIR-V shaders into HLSL, not shipped | Apache-2.0 | in the pinned sources |
 
 ## Original C platform imports

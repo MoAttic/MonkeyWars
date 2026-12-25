@@ -8,6 +8,7 @@
 #include "test_check.h"
 
 #include <SDL3/SDL_messagebox.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -54,7 +55,7 @@ FAKE(bool, SDL_ShowSimpleMessageBox, SDL_MessageBoxFlags flags, const char *titl
 }
 
 int main(void) {
-    static int engine_stand_in;
+    static uint64_t engine_stand_in;
     MoTechEngine *engine = (MoTechEngine *)&engine_stand_in; /* only handed to the fakes */
     cause_now = "video: create GPU device: No supported SDL_GPU backend found!";
 

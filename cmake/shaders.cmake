@@ -24,7 +24,7 @@ if(WIN32)
             "${CMAKE_HOST_SYSTEM_PROCESSOR} ${CMAKE_HOST_SYSTEM_NAME}")
     endif()
     include(ExternalProject)
-    rage_dep_archive(dxc 96faadc7f5c282d2ffda49804beb4c3ee38127bc252b723234e3c5cdf7aa39a1b
+    rage_dep_archive(dxc 96faadc7f5c282d2ffda49804beb4c3ee38127bc252b723234e3c5cdf7aa39a1
         https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.9.2609/linux_dxc_2026_09_28.x86_x64.tar.gz)
     FetchContent_MakeAvailable(dxc)
     set(shader_dxc "${dxc_SOURCE_DIR}/bin/dxc")

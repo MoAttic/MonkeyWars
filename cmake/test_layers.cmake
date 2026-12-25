@@ -75,7 +75,7 @@ rage_test_layer(audit .
     ci_release_workflow ci_android_signing ci_format_check ci_commit_msg ci_native_module_lint
     ci_android_apk ci_javadoc_lint ci_tidy_gate ci_layer_audit ci_unit_duration_gate ci_requirements
     # These compile C with Clang or scan the repository in a shell, around 100 ms on a busy host: audit work, not unit work.
-    ci_release_scan ci_proof_build ci_playing_roms build_host_tools dep_archive
+    ci_release_scan ci_proof_build ci_playing_roms build_host_tools dep_archive embed_dxil
     pointer_truncation rw_game_gate controller_pak_write_order
     # The MoTech guard reads every source file of the repository.
     motech_guard

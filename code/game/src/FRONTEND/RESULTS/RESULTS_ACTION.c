@@ -185,18 +185,24 @@ static int results_order(int slots[RESULTS_MAX_SEATS], int ranking) {
 }
 
 /**
+ * Tells whether a settings slot holds a bot. Only the slots with a local profile can hold a human. The demo seats its bots in
+ * the slots past them and leaves those with a view of their own unlocked.
+ * @param slot The settings slot.
+ * @return true for every slot past the profiles and for a locked slot.
+ */
+static bool results_bot(int slot) {
+    return slot >= RESULTS_PROFILES || g_gameSettings.playerSettings[slot].locked != 0;
+}
+
+/**
  * Copies one player of the finished match, as ScenarioSetup_FillResultRows shows it.
  * @param slot The settings slot of the player.
  * @param seat Receives the player.
- * @return true, or false for a human with no local profile or a bot of no known difficulty.
+ * @return true, or false for a bot of no known difficulty.
  */
 static bool results_seat(int slot, ResultsSeat *seat) {
     const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[slot];
-    if (record->locked == 0) {
-        if (slot >= RESULTS_PROFILES) {
-            (void)fprintf(stderr, "results: human in slot %d has no profile\n", slot);
-            return false;
-        }
+    if (!results_bot(slot)) {
         const Profile *profile = &g_localPlayerProfiles[slot];
         (void)snprintf(seat->name, sizeof seat->name, "%.*s", (int)sizeof profile->name, (const char *)profile->name);
         (void)snprintf(seat->title, sizeof seat->title, "%s", Match_UpdateRankText(slot));
@@ -275,11 +281,10 @@ void G_ResultsRecordMatch(void) {
         (void)fprintf(stderr, "results: the finished match has no player\n");
         return;
     }
-    if (g_gameSettings.playerSettings[slots[0]].locked == 0 && slots[0] >= RESULTS_PROFILES) {
-        (void)fprintf(stderr, "results: human in slot %d has no profile\n", slots[0]);
-        return;
+    /* The win counters are kept per profile, so a bot has none to count in. */
+    if (!results_bot(slots[0])) {
+        Match_UpdateMatchCounters(slots[0], g_selectedLevelId);
     }
-    Match_UpdateMatchCounters(slots[0], g_selectedLevelId);
     Frontend_AwardResultAchievements(s_new_medals);
 }
 

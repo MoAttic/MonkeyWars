@@ -20,6 +20,18 @@
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
 
+#ifdef RESULTS_GAME_SNAPSHOT
+#include "TYPES.H"
+#include "COMMON/EFFECTRENDER.H"
+#include "COMMON/LEVEL_GOAL.H"
+#include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
+#include "COMMON/RESULTSOPTIONSSCREEN.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/WORLD.H"
+#include "game/src/FRONTEND/RESULTS/RESULTS_ACTION.h"
+#endif
+
 enum { MAX_DEFS = 16 };
 
 static UI_ScreenDef s_defs[MAX_DEFS];
@@ -42,6 +54,64 @@ int UI_ScreenRegister(const UI_ScreenDef *def) {
     return MOTECH_OK;
 }
 
+#ifdef RESULTS_GAME_SNAPSHOT
+/* The state the real snapshot and match record read, and the calls they make. */
+Shared_World g_world;
+struct Shared_Game g_gameSettings;
+LevelGoal g_currentResultMode;
+struct Profile g_localPlayerProfiles[4];
+struct PlayerSettingsOptionRow g_characterPortraitRecords[4];
+int g_playerHitCounts[8];
+int g_playerCountedShots[28];
+int g_resultAchievementBadgeImages[52];
+s32 g_selectedLevelId;
+
+static const char *s_easy = "EASY", *s_medium = "MEDIUM", *s_hard = "HARD";
+void *g_resultsRankTexts[] = {(void *)&s_easy, (void *)&s_medium, (void *)&s_hard};
+
+/** How often the match record counted a win and gave medals. */
+static int s_wins, s_awards;
+
+int Menu_IsQuickmatchMatch(void) {
+    return 0;
+}
+
+s32 Frontend_GetMatchEndReason(void) {
+    return MATCH_END_TIME_UP;
+}
+
+s32 Key_FindKeyIndex(s32 character) {
+    return character;
+}
+
+char *Match_UpdateRankText(s32 index) {
+    static char rank[] = "NOVICE";
+    (void)index;
+    return rank;
+}
+
+const char *Achieve_SaveText(void) {
+    return "";
+}
+
+bool Achieve_CanSavePlayers(void) {
+    return false;
+}
+
+void Frontend_AccumulatePlayerStatistics(void) {
+}
+
+void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
+    (void)counterIndex;
+    Test_Check(playerIndex < 4, "a win is counted only in a profile");
+    s_wins++;
+}
+
+void Frontend_AwardResultAchievements(s32 awarded[][2]) {
+    (void)awarded;
+    s_awards++;
+}
+#else
 /**
  * The fake game snapshot screen 17 reads.
  * @param view Receives the snapshot.
@@ -49,6 +119,7 @@ int UI_ScreenRegister(const UI_ScreenDef *def) {
 void G_ResultsSnapshot(ResultsView *view) {
     *view = s_view;
 }
+#endif
 
 /**
  * The fake catalogue preparation of the scenario screen.
@@ -587,6 +658,74 @@ static void save_line(void) {
     }
 }
 
+#ifdef RESULTS_GAME_SNAPSHOT
+/** The seats of the demo: the first slot past the profiles, the fewest and the most bots, and the difficulty it gives them. */
+enum { DEMO_FIRST_SLOT = 4, DEMO_BOTS_MIN = 2, DEMO_BOTS_MAX = 4, DEMO_HARD = 2 };
+
+/**
+ * Seats the demo as its game side does, with no human and every bot unlocked for its view, over cleared settings.
+ * @param bots How many bots, seated from the first slot past the profiles. The first of them has the most frags.
+ */
+static void demo_match(int bots) {
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    g_currentResultMode.kind = RESULTS_GOAL_DEATHMATCH;
+    for (int i = 0; i < bots; i++) {
+        Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[DEMO_FIRST_SLOT + i];
+        record->enabled = 1;
+        record->locked = 0;
+        record->team = DEMO_HARD;
+        record->character = (s8)i;
+        record->rank = UINT8_MAX;
+        record->score = (s16)(bots - i);
+        (void)snprintf((char *)record->name, sizeof record->name, "Bot%d", i + 1);
+    }
+}
+
+/**
+ * The demo's match has no human seat. The real record counts no win for it and the real snapshot shows its bots in full
+ * rows: each under its difficulty, no save line, SAVE greyed and the cursor on CONTINUE, at every size.
+ */
+static void bots_only(void) {
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    const UI_ScreenDef *def = def_of(RESULTS_OWNER_RESULTS);
+    for (int i = 0; i < DEMO_BOTS_MAX; i++) {
+        g_characterPortraitRecords[i].portrait = RESULTS_PORTRAIT_FIRST + i;
+    }
+    for (int bots = DEMO_BOTS_MIN; bots <= DEMO_BOTS_MAX; bots++) {
+        demo_match(bots);
+        s_wins = 0;
+        s_awards = 0;
+        G_ResultsRecordMatch();
+        Test_Check(s_wins == 0 && s_awards == 1, "a bot in the first row takes no win and the match is still recorded");
+        for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+            int focus = 0;
+            const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+            const int count = solve(&test_matrix_sizes[s], root, boxes);
+            keys_resolve(def, root);
+            Test_Check(root->child_count == bots + 5, "one row per bot and no save line");
+            const MwuiNode *save = find(root, RESULTS_ROW_SAVE);
+            Test_Check(save != nullptr && save->disabled && focus == RESULTS_ROW_CONTINUE,
+                       "SAVE is greyed and the cursor starts on CONTINUE");
+            for (int i = 0; i < bots; i++) {
+                const MwuiNode *cells = root->children[ROWS + i].children;
+                char name[RESULTS_NAME_CAPACITY];
+                (void)snprintf(name, sizeof name, "BOT%d", i + 1);
+                shows(&cells[NAME], name);
+                shows(&cells[TITLE], "HARD");
+                for (int c = 0; c < CELLS; c++) {
+                    const MwuiRect *at = box_of(boxes, count, &cells[c]);
+                    Test_Check(at->x1 > at->x0 && at->y1 > at->y0, "every cell of a bot has room");
+                }
+            }
+        }
+    }
+    g_gameSettings.playerSettings[0].enabled = 1;
+    g_gameSettings.playerSettings[0].score = DEMO_BOTS_MAX + 1;
+    G_ResultsRecordMatch();
+    Test_Check(s_wins == 1, "a human in the first row takes the win");
+}
+#endif
+
 /** The arena page is the plain setup page, with nothing of a finished match on it. */
 static void arena_page(void) {
     int focus = 0;
@@ -718,6 +857,9 @@ int main(int argc, char **argv) {
         {"sweep", sweep},               {"refusals", refusals},         {"no_countdown", no_countdown},
         {"split_combos", split_combos_centred}, {"medals", medals},     {"uniform_height", uniform_height},
         {"column_lines", column_lines}, {"level_name", level_name},
+#ifdef RESULTS_GAME_SNAPSHOT
+        {"bots_only", bots_only},
+#endif
     };
     if (argc != 2) {
         (void)fprintf(stderr, "usage: test_results_screen <case>\n");

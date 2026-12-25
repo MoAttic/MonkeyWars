@@ -1,23 +1,42 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The results slice screens are pure trees: the test builds screen 17 and the arena page after it from the screen files,
-# the layout and the shared theme with a capturing registry and a fake game snapshot, so it needs no game unit and no renderer.
-add_executable(test_results_screen test_results_screen.c
-    "${PROJECT_SOURCE_DIR}/code/ui/screens/results_screens.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/screens/match_screens.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/screens/rom_text.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/mwui_menu.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/mwui_theme.c"
-    "${PROJECT_SOURCE_DIR}/code/qcommon/com_split.c"
-    "${PROJECT_SOURCE_DIR}/code/qcommon/com_seat.c"
-    "${PROJECT_SOURCE_DIR}/code/qcommon/com_viewport.c"
-    "${PROJECT_SOURCE_DIR}/code/qcommon/com_surface.c")
-target_include_directories(test_results_screen PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
-target_compile_definitions(test_results_screen PRIVATE RESULTS_SOURCE_ROOT="${PROJECT_SOURCE_DIR}")
-target_link_libraries(test_results_screen PRIVATE motech_pointer motech_core m)
-target_compile_options(test_results_screen PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+# the layout and the shared theme with a capturing registry. One program fakes the game snapshot. The other reads the real
+# snapshot and match record over a faked game state, to show the demo's match of bots alone.
+function(add_results_screen_program name)
+    add_executable(${name} test_results_screen.c
+        "${PROJECT_SOURCE_DIR}/code/ui/screens/results_screens.c"
+        "${PROJECT_SOURCE_DIR}/code/ui/screens/match_screens.c"
+        "${PROJECT_SOURCE_DIR}/code/ui/screens/rom_text.c"
+        "${PROJECT_SOURCE_DIR}/code/ui/mwui_menu.c"
+        "${PROJECT_SOURCE_DIR}/code/ui/mwui_theme.c"
+        "${PROJECT_SOURCE_DIR}/code/qcommon/com_split.c"
+        "${PROJECT_SOURCE_DIR}/code/qcommon/com_seat.c"
+        "${PROJECT_SOURCE_DIR}/code/qcommon/com_viewport.c"
+        "${PROJECT_SOURCE_DIR}/code/qcommon/com_surface.c"
+        ${ARGN})
+    target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+    target_compile_definitions(${name} PRIVATE RESULTS_SOURCE_ROOT="${PROJECT_SOURCE_DIR}")
+    target_link_libraries(${name} PRIVATE motech_pointer motech_core m)
+    target_compile_options(${name} PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+endfunction()
+
+add_results_screen_program(test_results_screen)
 set(results_cases seats_matrix score_table goal_columns action_row save_line arena_page sweep refusals no_countdown
     split_combos medals uniform_height column_lines level_name)
 foreach(test_case IN LISTS results_cases)
     add_test(NAME "results_screen_${test_case}" COMMAND test_results_screen "${test_case}")
     set_tests_properties("results_screen_${test_case}" PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
+
+# The row actions of the game unit are not reached and the linker drops them.
+add_results_screen_program(test_results_screen_game "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RESULTS/RESULTS_ACTION.c")
+target_compile_definitions(test_results_screen_game PRIVATE RESULTS_GAME_SNAPSHOT NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+target_compile_options(test_results_screen_game PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
+    -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
+if(RAGE_SANITIZERS)
+    target_compile_options(test_results_screen_game PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(test_results_screen_game PRIVATE -fsanitize=address,undefined)
+endif()
+target_link_options(test_results_screen_game PRIVATE -Wl,--gc-sections)
+add_test(NAME results_screen_bots_only COMMAND test_results_screen_game bots_only)
+set_tests_properties(results_screen_bots_only PROPERTIES LABELS unit TIMEOUT 10)

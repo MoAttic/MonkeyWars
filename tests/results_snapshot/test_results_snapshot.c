@@ -250,7 +250,7 @@ static void shared_score(void) {
     order(&view, (const char *const[]){"ANA", "SYRA", nullptr});
 }
 
-/** The page names a save and offers one. A human with no profile and a bot of no known difficulty leave no seat. */
+/** The page names a save and offers one. A bot of no known difficulty leaves no seat, and a slot past the profiles holds a bot. */
 static void save_and_refusals(void) {
     ResultsView view;
     match(RESULTS_GOAL_DEATHMATCH);
@@ -265,7 +265,7 @@ static void save_and_refusals(void) {
     match(RESULTS_GOAL_DEATHMATCH);
     g_gameSettings.playerSettings[4].enabled = 1;
     G_ResultsSnapshot(&view);
-    Test_Check(view.seats == 0, "a human past the profiles is refused");
+    Test_Check(view.seats == 1, "an unlocked seat past the profiles is a bot");
 }
 
 int main(void) {

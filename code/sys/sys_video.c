@@ -715,6 +715,15 @@ static uint64_t cgroup_limit_file(const char *path) {
         (void)fclose(file);
     return value;
 }
+#else
+/**
+ * Gives the memory of this process now. No memory limit is known on this system, so the prewarm never compares it.
+ *
+ * @return 0, the system does not say.
+ */
+static uint64_t process_rss_bytes(void) {
+    return 0;
+}
 #endif
 
 /**

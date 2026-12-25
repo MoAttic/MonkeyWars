@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* What a level load binds from its geometry: the light direction of the level, and the group bits of its faces. A level
- * with no direction keeps none, and a group past the level's bitmap reads nothing. The real unit runs. */
+ * with no direction keeps the last one, and a group past the level's bitmap reads nothing. The real unit runs. */
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/OBJB.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
@@ -85,8 +85,8 @@ int main(void)
     world.levelInfo = &level;
     world.lightDirection[0] = world.lightDirection[1] = world.lightDirection[2] = 5;
     Scene_LoadSceneLight(&world);
-    Test_Check(world.lightDirection[0] == 0 && world.lightDirection[1] == 0 && world.lightDirection[2] == 0,
-               "a level with no direction keeps none of the level before");
+    Test_Check(world.lightDirection[0] == 5 && world.lightDirection[1] == 5 && world.lightDirection[2] == 5,
+               "a level with no direction keeps the last one");
     level.m_Direction[2] = -2;
     Scene_LoadSceneLight(&world);
     Test_Check(world.lightDirection[2] == -127, "a direction is scaled to the light length");

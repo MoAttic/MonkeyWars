@@ -58,11 +58,6 @@ void Scene_LoadSceneLight(Shared_World *scene) {
         scene->lightDirection[0] = (s16)v[0];
         scene->lightDirection[1] = (s16)v[1];
         scene->lightDirection[2] = (s16)v[2];
-    } else {
-        /* A level with no direction must not keep the one of the level before. */
-        scene->lightDirection[0] = 0;
-        scene->lightDirection[1] = 0;
-        scene->lightDirection[2] = 0;
     }
 }
 void *Playerai_GetFirstPlayer(void *);

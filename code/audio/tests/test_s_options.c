@@ -81,13 +81,13 @@ static const char *text_of(const char *name)
 
 static void check_layouts(void)
 {
-    const uint32_t stereo = (1u << MOTECH_SPEAKERS_AUTO) | (1u << MOTECH_SPEAKERS_HEADPHONES) |
-                            (1u << MOTECH_SPEAKERS_STEREO);
-    CHECK(S_OutputLayouts(1) == 1u << MOTECH_SPEAKERS_AUTO);
+    const uint32_t stereo = (1u << (unsigned)MOTECH_SPEAKERS_AUTO) | (1u << (unsigned)MOTECH_SPEAKERS_HEADPHONES) |
+                            (1u << (unsigned)MOTECH_SPEAKERS_STEREO);
+    CHECK(S_OutputLayouts(1) == 1u << (unsigned)MOTECH_SPEAKERS_AUTO);
     CHECK(S_OutputLayouts(2) == stereo);
-    CHECK(S_OutputLayouts(6) == (stereo | (1u << MOTECH_SPEAKERS_SURROUND51)));
-    CHECK(S_OutputLayouts(8) ==
-          (stereo | (1u << MOTECH_SPEAKERS_SURROUND51) | (1u << MOTECH_SPEAKERS_SURROUND71)));
+    CHECK(S_OutputLayouts(6) == (stereo | (1u << (unsigned)MOTECH_SPEAKERS_SURROUND51)));
+    CHECK(S_OutputLayouts(8) == (stereo | (1u << (unsigned)MOTECH_SPEAKERS_SURROUND51) |
+                                 (1u << (unsigned)MOTECH_SPEAKERS_SURROUND71)));
     CHECK(S_OutputFrames(MOTECH_AUDIO_LATENCY_LOW) < S_OutputFrames(MOTECH_AUDIO_LATENCY_BALANCED));
     CHECK(S_OutputFrames(MOTECH_AUDIO_LATENCY_BALANCED) < S_OutputFrames(MOTECH_AUDIO_LATENCY_SAFE));
     CHECK(S_OutputFrames(MOTECH_AUDIO_LATENCY_COUNT) == 0);

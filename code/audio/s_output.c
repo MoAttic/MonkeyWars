@@ -28,13 +28,13 @@ struct S_Output {
 
 uint32_t S_OutputLayouts(int channels)
 {
-    uint32_t mask = 1u << MOTECH_SPEAKERS_AUTO;
+    uint32_t mask = 1u << (unsigned)MOTECH_SPEAKERS_AUTO;
     if (channels >= 2)
-        mask |= (1u << MOTECH_SPEAKERS_HEADPHONES) | (1u << MOTECH_SPEAKERS_STEREO);
+        mask |= (1u << (unsigned)MOTECH_SPEAKERS_HEADPHONES) | (1u << (unsigned)MOTECH_SPEAKERS_STEREO);
     if (channels >= 6)
-        mask |= 1u << MOTECH_SPEAKERS_SURROUND51;
+        mask |= 1u << (unsigned)MOTECH_SPEAKERS_SURROUND51;
     if (channels >= 8)
-        mask |= 1u << MOTECH_SPEAKERS_SURROUND71;
+        mask |= 1u << (unsigned)MOTECH_SPEAKERS_SURROUND71;
     return mask;
 }
 

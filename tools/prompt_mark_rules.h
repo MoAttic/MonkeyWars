@@ -36,6 +36,6 @@ int find_string_mark(const char *text, MarkRow *out);
 
 int row_equal(const MarkRow *a, const MarkRow *b);
 
-/* Writes the table source. Carts with equal marks share one array. */
+/* Writes the table source. Carts with equal marks share one array. The caller checks fp for a write error. */
 void render_carts(FILE *fp, const CartMarks *carts, size_t ncarts);
 #endif

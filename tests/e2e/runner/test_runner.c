@@ -34,6 +34,9 @@ static void check_fail(const char *file, int line, const char *fmt, ...)
         if (!(cond)) check_fail(__FILE__, __LINE__, __VA_ARGS__);                                                     \
     } while (0)
 
+/* The bits of mask that are set in bits, as unsigned operands: the runner's masks are enum constants. */
+static unsigned bits_of(unsigned bits, unsigned mask) { return bits & mask; }
+
 static void test_catalog(void)
 {
     CHECK(runner_level_name(RUNNER_LEVEL_HOPELESS) && !strcmp(runner_level_name(27), "HOPELESS"), "level 27");
@@ -44,9 +47,12 @@ static void test_catalog(void)
     for (int i = 0; i < RUNNER_DEMO_LEVELS; ++i) CHECK(runner_demo_level(i) == levels[i], "demo level %d", i);
     for (int i = 0; i < RUNNER_DEMO_CHARACTERS; ++i)
         CHECK(runner_demo_character(i) == characters[i], "demo character %d", i);
-    CHECK(runner_demo_count() == (RUNNER_DEMO_BOTS_MAX - RUNNER_DEMO_BOTS_MIN + 1) * RUNNER_DEMO_LEVELS, "demos");
+    CHECK(runner_demo_count() == (size_t)(RUNNER_DEMO_BOTS_MAX - RUNNER_DEMO_BOTS_MIN + 1) * (size_t)RUNNER_DEMO_LEVELS,
+          "demos");
     for (size_t i = 0; i < runner_demo_count(); ++i) {
         const RunnerDemo *d = runner_demo(i);
+        CHECK(d != NULL, "demo %zu exists", i);
+        if (!d) continue;
         CHECK(d->id == (int)i, "demo %zu index", i);
         CHECK(d->bots == RUNNER_DEMO_BOTS_MIN + (int)i / RUNNER_DEMO_LEVELS, "demo %zu bots", i);
         CHECK(d->level == levels[i % RUNNER_DEMO_LEVELS], "demo %zu level", i);
@@ -67,7 +73,8 @@ static void test_catalog(void)
         if (!s->name) continue;
         CHECK((s->name[0] >= 'A' && s->name[0] <= 'Z') || (s->name[0] >= '0' && s->name[0] <= '9'),
               "%s has a name that starts with a capital or a number", s->id);
-        CHECK(strchr(s->name, ' ') && !strchr(s->name, '-') && strcmp(s->name, s->id), "%s name is plain words", s->id);
+        CHECK(strchr(s->name, ' ') && !strchr(s->name, '-') && strcmp(s->name, s->id) != 0, "%s name is plain words",
+              s->id);
         for (size_t other = 0; other < i; ++other)
             CHECK(strcmp(runner_scenario(other)->name, s->name), "%s name is its own", s->id);
         CHECK(s->speed == 0 || s->speed == 1, "%s speed", s->id);
@@ -92,9 +99,9 @@ static void test_catalog(void)
     for (int humans = 1; humans <= 4; ++humans) {
         char id[40];
         if (humans == 1)
-            snprintf(id, sizeof id, "1p-hopeless");
+            (void)snprintf(id, sizeof id, "1p-hopeless");
         else
-            snprintf(id, sizeof id, "%dp-splitscreen-hopeless", humans);
+            (void)snprintf(id, sizeof id, "%dp-splitscreen-hopeless", humans);
         const RunnerScenario *s = runner_scenario_find(id);
         CHECK(s && s->priority == 1 && s->gated && s->match.humans == humans && s->match.level == 27, "%s", id);
     }
@@ -179,8 +186,9 @@ static void test_stats(void)
           "floors");
     const RunnerFloor *floor = runner_floor_find(floors, 2, "4p-splitscreen-hopeless");
     CHECK(floor && floor->min_fps == 20 && floor->p1_fps == 24, "floor values");
-    CHECK(runner_floor_met(floor, &stats), "met");
-    CHECK(!runner_floor_met(runner_floor_find(floors, 2, "4bot-demo-hopeless"), &stats), "not met");
+    CHECK(floor && runner_floor_met(floor, &stats), "met");
+    const RunnerFloor *higher = runner_floor_find(floors, 2, "4bot-demo-hopeless");
+    CHECK(higher && !runner_floor_met(higher, &stats), "not met");
     CHECK(!runner_floor_find(floors, 2, "menus"), "no floor");
     CHECK(runner_floors_parse("a 1 2\nb 3\n", floors, 4, &bad) == -1 && bad == 2, "short line %d", bad);
     CHECK(runner_floors_parse("a 5 2\n", floors, 4, &bad) == -1 && bad == 1, "p1 under min");
@@ -199,7 +207,7 @@ static void fake_step(FakeGame *g, RunnerScript *s, const RunnerPad pads[RUNNER_
 {
     const unsigned pressed = pads[0].buttons & ~g->held;
     g->held = pads[0].buttons;
-    if (g->view.owner == RUNNER_OWNER_PRESS_ANY_BUTTON && (pressed & RUNNER_START)) {
+    if (g->view.owner == RUNNER_OWNER_PRESS_ANY_BUTTON && bits_of(pressed, RUNNER_START)) {
         ++g->start_presses;
         g->view.owner = RUNNER_OWNER_MAIN_MENU;
     }
@@ -207,7 +215,7 @@ static void fake_step(FakeGame *g, RunnerScript *s, const RunnerPad pads[RUNNER_
         s->match_requested = 0;
         g->requested = 1;
         g->view.owner = RUNNER_OWNER_OPTIONS_TRANSITION; /* the Quickmatch match notice */
-    } else if (g->view.owner == RUNNER_OWNER_OPTIONS_TRANSITION && (pressed & RUNNER_A)) {
+    } else if (g->view.owner == RUNNER_OWNER_OPTIONS_TRANSITION && bits_of(pressed, RUNNER_A)) {
         g->view.owner = RUNNER_OWNER_NONE;
         g->view.match = 1;
     }
@@ -219,18 +227,18 @@ static void fake_step(FakeGame *g, RunnerScript *s, const RunnerPad pads[RUNNER_
     }
     /* Quickmatch results focus Continue, which opens the notice of another match. Quit to its right returns to the main
      * menu. */
-    if (g->view.owner == RUNNER_OWNER_RESULTS && (pressed & (unsigned)RUNNER_DR)) {
+    if (g->view.owner == RUNNER_OWNER_RESULTS && bits_of(pressed, RUNNER_DR)) {
         g->row = 2;
-    } else if (g->view.owner == RUNNER_OWNER_RESULTS && (pressed & RUNNER_A) && g->row == 1) {
+    } else if (g->view.owner == RUNNER_OWNER_RESULTS && bits_of(pressed, RUNNER_A) && g->row == 1) {
         g->view.owner = RUNNER_OWNER_OPTIONS_TRANSITION;
-    } else if (g->view.owner == RUNNER_OWNER_RESULTS && (pressed & RUNNER_A) && g->row == 2) {
+    } else if (g->view.owner == RUNNER_OWNER_RESULTS && bits_of(pressed, RUNNER_A) && g->row == 2) {
         g->view.owner = RUNNER_OWNER_MAIN_MENU;
         g->row = 1;
-    } else if (g->view.owner == RUNNER_OWNER_MAIN_MENU && (pressed & RUNNER_DD)) {
+    } else if (g->view.owner == RUNNER_OWNER_MAIN_MENU && bits_of(pressed, RUNNER_DD)) {
         ++g->row;
-    } else if (g->view.owner == RUNNER_OWNER_MAIN_MENU && (pressed & RUNNER_A) && g->row == 3) {
+    } else if (g->view.owner == RUNNER_OWNER_MAIN_MENU && bits_of(pressed, RUNNER_A) && g->row == 3) {
         g->view.owner = RUNNER_OWNER_PLAYER_STATS;
-    } else if (g->view.owner == RUNNER_OWNER_PLAYER_STATS && (pressed & RUNNER_B)) {
+    } else if (g->view.owner == RUNNER_OWNER_PLAYER_STATS && bits_of(pressed, RUNNER_B)) {
         g->view.owner = RUNNER_OWNER_MAIN_MENU;
     }
 }
@@ -266,6 +274,7 @@ static void test_script(void)
     /* The results scenario against the fake game runs to its end with one START and one match. */
     const RunnerScenario *results = runner_scenario_find("match-results-1p");
     CHECK(results != NULL, "results scenario");
+    if (!results) return;
     RunnerScript script;
     RunnerPad pads[RUNNER_PADS];
     FakeGame game = {.view = {.owner = RUNNER_OWNER_MAIN_MENU, .match = 0, .level = -1}, .row = 1};
@@ -273,7 +282,7 @@ static void test_script(void)
     int starts_in_match = 0;
     for (int i = 0; i < 100000 && script.status == RUNNER_RUNNING; ++i) {
         runner_script_poll(&script, &game.view, pads);
-        for (int p = 0; p < RUNNER_PADS; ++p) starts_in_match += game.view.match && (pads[p].buttons & RUNNER_START);
+        for (int p = 0; p < RUNNER_PADS; ++p) starts_in_match += game.view.match && bits_of(pads[p].buttons, RUNNER_START);
         fake_step(&game, &script, pads);
     }
     CHECK(script.status == RUNNER_PASSED, "results passed: %s", script.failure);
@@ -293,6 +302,8 @@ static void test_script(void)
 
     /* A measured window raises the flag only while it lasts, and a demo is measured on neutral pads. */
     const RunnerScenario *demo = runner_scenario_find("4bot-demo-hopeless");
+    CHECK(demo != NULL, "demo scenario");
+    if (!demo) return;
     FakeGame title = {.view = {.owner = RUNNER_OWNER_MAIN_MENU, .match = 0, .level = -1}, .row = 1};
     runner_script_begin(&script, demo);
     int measured = 0, pressed = 0;
@@ -325,7 +336,7 @@ static void test_script(void)
     for (int i = 0; i < 1000 && script.status == RUNNER_RUNNING; ++i) {
         runner_script_poll(&script, &prompt, pads);
         after += prompt.owner == RUNNER_OWNER_CHARACTER_SELECT && pads[0].buttons != 0;
-        if (pads[0].buttons & ~held & RUNNER_A) ++taps;
+        if (bits_of(pads[0].buttons & ~held, RUNNER_A)) ++taps;
         held = pads[0].buttons;
         if (taps == 2) prompt.owner = RUNNER_OWNER_CHARACTER_SELECT; /* two prompts, then the screen */
     }
@@ -340,9 +351,9 @@ static void test_script(void)
     if (n == 13) {
         CHECK(steps[0].kind == RUNNER_STEP_OWNER && steps[0].arg == 24, "owner");
         CHECK(steps[1].kind == RUNNER_STEP_PRESS && steps[1].buttons == RUNNER_START && steps[1].pads == 1, "press");
-        CHECK(steps[3].buttons == (RUNNER_DD | RUNNER_A) && steps[3].pads == 3, "press mask");
-        CHECK(steps[4].kind == RUNNER_STEP_STICK && (int8_t)(steps[4].arg >> 8) == -10 &&
-                  (int8_t)(steps[4].arg & 0xff) == 20 && steps[4].polls == 5,
+        CHECK(steps[3].buttons == ((unsigned)RUNNER_DD | (unsigned)RUNNER_A) && steps[3].pads == 3, "press mask");
+        CHECK(steps[4].kind == RUNNER_STEP_STICK && (int8_t)((unsigned)steps[4].arg >> 8U) == -10 &&
+                  (int8_t)bits_of((unsigned)steps[4].arg, 0xffU) == 20 && steps[4].polls == 5,
               "stick");
         CHECK(steps[10].kind == RUNNER_STEP_END_ROUND && steps[10].arg == RUNNER_END_TIME_UP, "timeup");
         CHECK(steps[11].arg == RUNNER_END_WIN && steps[12].kind == RUNNER_STEP_MATCH, "win, match");
@@ -406,10 +417,11 @@ static void test_script(void)
         runner_combat_pad(1, t, &b);
         /* C up and C down look up and down: a combat pad never presses them, so the view keeps the horizon, and it
          * walks on the stick's Y. */
-        pitch += ((a.buttons | b.buttons) & (RUNNER_CU | RUNNER_CD)) != 0;
+        const unsigned either = (unsigned)a.buttons | (unsigned)b.buttons;
+        pitch += bits_of(either, (unsigned)RUNNER_CU | (unsigned)RUNNER_CD) != 0;
         forward += a.y > 0;
-        fire += (a.buttons & RUNNER_Z) != 0;
-        start += ((a.buttons | b.buttons) & RUNNER_START) != 0;
+        fire += bits_of(a.buttons, RUNNER_Z) != 0;
+        start += bits_of(either, RUNNER_START) != 0;
         differ += a.x != b.x || a.buttons != b.buttons;
     }
     CHECK(fire > 1000 && start == 0 && differ > 1000, "combat fire %d start %d differ %d", fire, start, differ);
@@ -435,33 +447,33 @@ static void fake_pause_step(FakePause *g, RunnerScript *s, const RunnerPad pads[
         if (s->match_requested && g->view.owner == RUNNER_OWNER_MAIN_MENU) {
             s->match_requested = 0;
             g->view.owner = RUNNER_OWNER_OPTIONS_TRANSITION;
-        } else if (g->view.owner == RUNNER_OWNER_OPTIONS_TRANSITION && (pressed & RUNNER_A)) {
-            g->view = (RunnerView){.owner = RUNNER_OWNER_NONE, .match = 1, .level = 3, .screen_w = 480, .screen_h = 360};
+        } else if (g->view.owner == RUNNER_OWNER_OPTIONS_TRANSITION && bits_of(pressed, RUNNER_A)) {
+            g->view =(RunnerView){.owner = RUNNER_OWNER_NONE, .match = 1, .level = 3, .screen_w = 480, .screen_h = 360};
         }
         return;
     }
     switch (g->view.owner) {
     case RUNNER_OWNER_NONE:
-        if (pressed & RUNNER_START) g->view.owner = RUNNER_OWNER_PAUSE_ROOT, g->row = 1;
+        if (bits_of(pressed, RUNNER_START)) g->view.owner = RUNNER_OWNER_PAUSE_ROOT, g->row = 1;
         break;
     case RUNNER_OWNER_PAUSE_ROOT:
-        if (pressed & RUNNER_DD) ++g->row;
-        if ((pressed & RUNNER_A) && g->row == 1) g->view.owner = RUNNER_OWNER_NONE;
-        if ((pressed & RUNNER_A) && g->row == 2) {
+        if (bits_of(pressed, RUNNER_DD)) ++g->row;
+        if (bits_of(pressed, RUNNER_A) && g->row == 1) g->view.owner = RUNNER_OWNER_NONE;
+        if (bits_of(pressed, RUNNER_A) && g->row == 2) {
             g->view.owner = RUNNER_OWNER_OPTIONS;
             g->view.screen_w = 284, g->view.screen_h = 222;
             ++g->opened;
         }
-        if ((pressed & RUNNER_A) && g->row == 4) g->view.owner = RUNNER_OWNER_CONFIRM;
+        if (bits_of(pressed, RUNNER_A) && g->row == 4) g->view.owner = RUNNER_OWNER_CONFIRM;
         break;
     case RUNNER_OWNER_OPTIONS:
-        if (pressed & RUNNER_B) {
+        if (bits_of(pressed, RUNNER_B)) {
             g->view.owner = RUNNER_OWNER_PAUSE_ROOT, g->row = 1;
             if (!g->leaks) g->view.screen_w = 480, g->view.screen_h = 360;
         }
         break;
     case RUNNER_OWNER_CONFIRM:
-        if (pressed & RUNNER_A) g->view.owner = RUNNER_OWNER_NONE;
+        if (bits_of(pressed, RUNNER_A)) g->view.owner = RUNNER_OWNER_NONE;
         break;
     default:
         break;
@@ -570,7 +582,7 @@ static void test_boss_step(void)
     runner_script_begin(&script, &scenario);
     for (int i = 0; i < 10; ++i) runner_script_poll(&script, &view, pads);
     CHECK(script.status == RUNNER_RUNNING, "another kind waits");
-    view.boss_kinds = 1u << (RUNNER_BOSS_BOSS - RUNNER_BOSS_KIND_FIRST);
+    view.boss_kinds = 1u << (unsigned)(RUNNER_BOSS_BOSS - RUNNER_BOSS_KIND_FIRST);
     view.match = 0;
     runner_script_poll(&script, &view, pads);
     CHECK(script.status == RUNNER_RUNNING, "no match, no boss");
@@ -662,7 +674,8 @@ static void test_runner_list(const char *floors_path, int argc, char **ids)
     if (!f) return;
     static char text[16384];
     const size_t length = fread(text, 1, sizeof text - 1, f);
-    fclose(f);
+    CHECK(!ferror(f) && length < sizeof text - 1, "the floors file is read whole, %zu bytes", length);
+    CHECK(fclose(f) == 0, "close floors");
     text[length] = 0;
     RunnerFloor floors[64];
     int bad = 0;
@@ -720,7 +733,10 @@ static void test_seat_weapon(void)
 static void test_seeds(void)
 {
     char err[128] = "";
-    RunnerMatch m = runner_scenario_find("4bot-demo-hopeless")->match;
+    const RunnerScenario *hopeless = runner_scenario_find("4bot-demo-hopeless");
+    CHECK(hopeless != NULL, "demo scenario");
+    if (!hopeless) return;
+    RunnerMatch m = hopeless->match;
     CHECK(m.viewports == 0, "a catalog demo asks for no extra views");
     for (int i = 0; i < RUNNER_SEATS; ++i) CHECK(m.loadouts[i] == -1, "catalog loadout %d is unpinned", i);
 
@@ -796,7 +812,7 @@ static void test_permutations(int argc, char **ids)
                   (s->match.kind == 1 || s->match.kind == 2),
               "%s match", ids[i]);
         char want[32];
-        snprintf(want, sizeof want, "match-%dp", s->match.humans);
+        (void)snprintf(want, sizeof want, "match-%dp", s->match.humans);
         CHECK(!strncmp(ids[i], want, strlen(want)), "%s id names its player count", ids[i]);
     }
     CHECK(seen == argc, "every permutation id found");
@@ -804,7 +820,12 @@ static void test_permutations(int argc, char **ids)
     int combos[RUNNER_LEVELS][5][3] = {{{0}}};
     for (size_t i = 0; i < runner_scenario_count(); ++i) {
         const RunnerScenario *s = runner_scenario(i);
-        if (runner_scenario_layer(s) == RUNNER_LAYER_PERMUTATION && !strncmp(s->id, "match-", 6)) ++combos[s->match.level][s->match.humans][s->match.kind];
+        if (runner_scenario_layer(s) != RUNNER_LAYER_PERMUTATION || strncmp(s->id, "match-", 6) != 0) continue;
+        const RunnerMatch *m = &s->match;
+        const int counted = m->level >= 0 && m->level < RUNNER_LEVELS && m->humans >= 0 && m->humans <= 4 &&
+                            m->kind >= 0 && m->kind <= 2;
+        CHECK(counted, "%s has level %d, %d players, kind %d", s->id, m->level, m->humans, m->kind);
+        if (counted) ++combos[m->level][m->humans][m->kind];
     }
     for (int l = 0; l < RUNNER_LEVELS; ++l)
         for (int h = 1; h <= 4; ++h)
@@ -819,6 +840,8 @@ static void test_match_spec(void)
     char err[128];
     for (size_t i = 0; i < runner_demo_count(); ++i) {
         const RunnerDemo *d = runner_demo(i);
+        CHECK(d != NULL, "demo %zu exists", i);
+        if (!d) continue;
         CHECK(Com_MatchSpecDemo(i, &spec) && spec.bots == d->bots && spec.map == d->level && !spec.players,
               "demo %zu is the spec's demo", i);
         Runner_MatchFromSpec(&match, &spec);
@@ -871,7 +894,9 @@ static void test_match_spec(void)
           "a cancelled request never starts");
     Com_MatchSpecDefault(&spec);
     spec.map = 9;
-    CHECK(Runner_RequestMatch(&spec, err, sizeof err) && (spec.map = 10, Runner_RequestMatch(&spec, err, sizeof err)) &&
+    CHECK(Runner_RequestMatch(&spec, err, sizeof err), "a first request queues");
+    spec.map = 10;
+    CHECK(Runner_RequestMatch(&spec, err, sizeof err) &&
               Runner_TakeConsoleMatch(RUNNER_OWNER_MAIN_MENU, &taken) && taken.level == 10,
           "a newer request replaces one that has not started");
 }
@@ -885,7 +910,11 @@ static void test_console_steps(void)
         {RUNNER_STEP_SEATED, 1, 0, 0, 50, "seated"},
         {RUNNER_STEP_END, 0, 0, 0, 0, "end"},
     };
-    RunnerScenario scenario = *runner_scenario_find("console-quickmatch-3p-cathedral");
+    const RunnerScenario *quick = runner_scenario_find("console-quickmatch-3p-cathedral");
+    const RunnerScenario *attract = runner_scenario_find("console-demo-3bot-stronghold");
+    CHECK(quick && attract, "console scenarios");
+    if (!quick || !attract) return;
+    RunnerScenario scenario = *quick;
     scenario.steps = steps;
     RunnerScript script;
     RunnerPad pads[RUNNER_PADS];
@@ -921,7 +950,7 @@ static void test_console_steps(void)
                                           : script.status == RUNNER_FAILED,
               "seated check %d: %s", wrong, script.failure);
     }
-    RunnerScenario demo = *runner_scenario_find("console-demo-3bot-stronghold");
+    RunnerScenario demo = *attract;
     demo.steps = steps;
     runner_script_begin(&script, &demo);
     script.step = 2;
@@ -950,15 +979,15 @@ static void fake_arms(RunnerArms arms[RUNNER_SEATS], const RunnerMatch *match, i
 {
     for (int seat = 0; seat < RUNNER_SEATS; ++seat) {
         const unsigned needs = runner_weapon_needs(match->loadouts[seat]);
-        const int dry = condition == RUNNER_ARMS_EMPTY && (needs & RUNNER_PRIMARY_AMMO);
-        const int refused = condition == RUNNER_ARMS_LOCKED || !(needs & RUNNER_ALTERNATE) ||
-                            (condition == RUNNER_ARMS_SHORT && (needs & RUNNER_ALTERNATE_AMMO));
+        const int dry = condition == RUNNER_ARMS_EMPTY && bits_of(needs, RUNNER_PRIMARY_AMMO);
+        const int refused = condition == RUNNER_ARMS_LOCKED || !bits_of(needs, RUNNER_ALTERNATE) ||
+                            (condition == RUNNER_ARMS_SHORT && bits_of(needs, RUNNER_ALTERNATE_AMMO));
         arms[seat] = (RunnerArms){.seated = 1, .ready = 1, .held = 100};
         if (alternate) {
             arms[seat].alternate = refused ? 0 : 20;
-        } else if (!dry && !(needs & RUNNER_PRIMARY_TARGET)) {
+        } else if (!dry && !bits_of(needs, RUNNER_PRIMARY_TARGET)) {
             arms[seat].primary = 20;
-            arms[seat].spent = needs & RUNNER_PRIMARY_AMMO ? 3 : 0;
+            arms[seat].spent = bits_of(needs, RUNNER_PRIMARY_AMMO) ? 3 : 0;
         }
     }
 }
@@ -980,7 +1009,7 @@ static int play_arms(const RunnerScenario *s, int break_at, int seat, const Runn
         if (broken && passes == break_at + 1) arms[seat] = *broken;
         runner_script_poll(script, &view, pads);
         if (script->match_requested) script->match_requested = 0, view.owner = RUNNER_OWNER_OPTIONS_TRANSITION;
-        if (view.owner == RUNNER_OWNER_OPTIONS_TRANSITION && (pads[0].buttons & RUNNER_A))
+        if (view.owner == RUNNER_OWNER_OPTIONS_TRANSITION && bits_of(pads[0].buttons, RUNNER_A))
             view.owner = RUNNER_OWNER_NONE, view.match = 1;
         if (script->arms_restart) {
             script->arms_restart = 0;
@@ -1006,10 +1035,14 @@ static void test_weapon_fire(int argc, char **ids)
         CHECK(s != NULL, "weapon check %s is in the catalog", ids[i]);
         if (!s) continue;
         CHECK(s->match.humans == RUNNER_HUMANS && !s->gated && s->priority == 2, "%s seats four players", ids[i]);
-        for (int seat = 0; seat < RUNNER_HUMANS; ++seat) held |= 1u << s->match.loadouts[seat];
+        for (int seat = 0; seat < RUNNER_HUMANS; ++seat) {
+            const int weapon = s->match.loadouts[seat];
+            CHECK(weapon >= 0 && weapon < RUNNER_WEAPONS, "%s seat %d weapon %d", ids[i], seat, weapon);
+            if (weapon >= 0 && weapon < RUNNER_WEAPONS) held |= 1u << (unsigned)weapon;
+        }
         CHECK(play_arms(s, -1, 0, NULL, &script), "%s: %s", ids[i], script.failure);
     }
-    CHECK(held == (1u << RUNNER_WEAPONS) - 1, "every weapon is held, 0x%x", held);
+    CHECK(held == (1u << (unsigned)RUNNER_WEAPONS) - 1, "every weapon is held, 0x%x", held);
     CHECK(!runner_weapon_needs(-1) && !runner_weapon_needs(RUNNER_WEAPONS), "no needs outside the weapons");
 
     /* Seat 1 of the first check holds the razor wind, which spends ammunition in both modes. */
@@ -1065,7 +1098,7 @@ static void test_weapon_fire(int argc, char **ids)
 int main(int argc, char **argv)
 {
     if (argc < 2) {
-        fprintf(stderr, "usage: test_runner <fps-floors.txt> <default scenario id>...\n");
+        (void)fprintf(stderr, "usage: test_runner <fps-floors.txt> <default scenario id>...\n");
         return 2;
     }
     test_catalog();
@@ -1090,6 +1123,6 @@ int main(int argc, char **argv)
         test_weapon_fire(perms - fire - 1, argv + fire + 1);
         test_permutations(argc - perms - 1, argv + perms + 1);
     }
-    if (failures) fprintf(stderr, "%d checks failed\n", failures);
+    if (failures) (void)fprintf(stderr, "%d checks failed\n", failures);
     return failures != 0;
 }

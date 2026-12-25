@@ -17,6 +17,13 @@
 #define LANGUAGE_TABLE 8u
 #define STRING_TABLE 10u
 
+/* Ends the run with one line naming the file or cart and what is wrong with it. */
+[[noreturn]] static void fail(const char *subject, const char *why)
+{
+    (void)fprintf(stderr, "gen_prompt_marks: %s: %s\n", subject, why);
+    exit(1);
+}
+
 static void list_push(MarkList *list, MarkRow row)
 {
     if (list->count == list->cap) {
@@ -34,7 +41,7 @@ static void list_push(MarkList *list, MarkRow row)
 
 static uint32_t read_be32(const uint8_t *p)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+    return ((uint32_t)p[0] << 24u) | ((uint32_t)p[1] << 16u) | ((uint32_t)p[2] << 8u) | (uint32_t)p[3];
 }
 
 static uint8_t *load_rom(const char *path, size_t *out_len)
@@ -44,19 +51,18 @@ static uint8_t *load_rom(const char *path, size_t *out_len)
         perror(path);
         exit(1);
     }
-    fseek(fp, 0, SEEK_END);
-    long sz = ftell(fp);
-    fseek(fp, 0, SEEK_SET);
-    if (sz < 4) {
-        fprintf(stderr, "%s is too small\n", path);
-        exit(1);
-    }
+    if (fseek(fp, 0, SEEK_END) != 0)
+        fail(path, "cannot seek");
+    const long sz = ftell(fp);
+    if (sz < 0 || fseek(fp, 0, SEEK_SET) != 0)
+        fail(path, "cannot measure");
+    if (sz < 4)
+        fail(path, "is too small");
     uint8_t *data = malloc((size_t)sz);
-    if (!data || fread(data, 1, (size_t)sz, fp) != (size_t)sz) {
-        fprintf(stderr, "failed to read %s\n", path);
-        exit(1);
-    }
-    fclose(fp);
+    if (!data || fread(data, 1, (size_t)sz, fp) != (size_t)sz)
+        fail(path, "cannot read");
+    if (fclose(fp) != 0)
+        fail(path, "cannot close");
     if (data[0] == 0x37 && data[1] == 0x80 && data[2] == 0x40 && data[3] == 0x12) {
         for (size_t i = 0; i + 1 < (size_t)sz; i += 2) {
             uint8_t t = data[i];
@@ -72,31 +78,46 @@ static uint8_t *load_rom(const char *path, size_t *out_len)
             data[i + 3] = t0;
         }
     } else if (!(data[0] == 0x80 && data[1] == 0x37 && data[2] == 0x12 && data[3] == 0x40)) {
-        fprintf(stderr, "%s is not an N64 ROM\n", path);
+        (void)fprintf(stderr, "%s is not an N64 ROM\n", path);
         exit(1);
     }
     *out_len = (size_t)sz;
     return data;
 }
 
-static MarkList scan_rom(const uint8_t *rom, size_t rom_len)
+/* Tells whether the bytes [offset, offset + length) lie inside a block of total bytes. */
+static bool inside(size_t offset, size_t length, size_t total)
+{
+    return offset <= total && length <= total - offset;
+}
+
+/* Every offset and length comes from the ROM file, so each is checked against the file before it is followed. */
+static MarkList scan_rom(const char *path, const uint8_t *rom, size_t rom_len)
 {
     MarkList list = {0};
-    if (ARCHIVE_ROM_OFFSET + 4 * HEADER_WORDS > rom_len) {
-        fprintf(stderr, "ROM too small for menu archive header\n");
-        exit(1);
-    }
+    if (!inside(ARCHIVE_ROM_OFFSET, sizeof(uint32_t) * HEADER_WORDS, rom_len))
+        fail(path, "too small for the menu archive header");
     const uint8_t *base = rom + ARCHIVE_ROM_OFFSET;
-    uint32_t table = read_be32(base + 4 * LANGUAGE_TABLE);
-    uint32_t table_len = read_be32(base + 4 * (LANGUAGE_TABLE + 1));
-    uint32_t strings = read_be32(base + 4 * STRING_TABLE);
-    uint32_t strings_len = read_be32(base + 4 * (STRING_TABLE + 1));
-    uint32_t nlangs = table_len / 8;
+    const size_t base_len = rom_len - ARCHIVE_ROM_OFFSET;
+    const uint32_t table = read_be32(base + sizeof(uint32_t) * LANGUAGE_TABLE);
+    const uint32_t table_len = read_be32(base + sizeof(uint32_t) * (LANGUAGE_TABLE + 1));
+    const uint32_t strings = read_be32(base + sizeof(uint32_t) * STRING_TABLE);
+    const uint32_t strings_len = read_be32(base + sizeof(uint32_t) * (STRING_TABLE + 1));
+    if (!inside(table, table_len, base_len))
+        fail(path, "the language table runs past the end");
+    if (!inside(strings, strings_len, base_len))
+        fail(path, "the string table runs past the end");
+    const uint32_t nlangs = table_len / 8;
 
     for (uint32_t lang = 0; lang < nlangs; lang++) {
-        uint32_t first = read_be32(base + table + 8 * lang);
-        uint32_t count = read_be32(base + table + 8 * lang + 4);
-        uint32_t last = (lang + 1 < nlangs) ? read_be32(base + table + 8 * (lang + 1)) : strings_len;
+        const uint8_t *entry = base + table + (size_t)8 * lang;
+        const uint32_t first = read_be32(entry);
+        const uint32_t count = read_be32(entry + 4);
+        if (count == 0)
+            continue;
+        const uint32_t last = (lang + 1 < nlangs) ? read_be32(entry + 8) : strings_len;
+        if (first > last || last > strings_len)
+            fail(path, "a language's strings lie outside the string table");
         const uint8_t *p = base + strings + first;
         const uint8_t *end = base + strings + last;
         for (uint32_t sid = 0; sid < count && p < end; sid++) {
@@ -125,8 +146,14 @@ static MarkList scan_rom(const uint8_t *rom, size_t rom_len)
 int main(int argc, char **argv)
 {
     if (argc < 2) {
-        fprintf(stderr, "usage: %s <cart>=<rom>...\n", argv[0]);
+        (void)fprintf(stderr, "usage: %s <cart>=<rom>...\n", argv[0]);
         return 2;
+    }
+    for (int i = 1; i < argc; i++) {
+        if (!strchr(argv[i], '=')) {
+            (void)fprintf(stderr, "expected cart=rom, got %s\n", argv[i]);
+            return 2;
+        }
     }
     size_t ncarts = (size_t)(argc - 1);
     CartMarks *carts = calloc(ncarts, sizeof *carts);
@@ -136,18 +163,20 @@ int main(int argc, char **argv)
     }
     for (size_t i = 0; i < ncarts; i++) {
         char *eq = strchr(argv[i + 1], '=');
-        if (!eq) {
-            fprintf(stderr, "expected cart=rom, got %s\n", argv[i + 1]);
-            return 2;
-        }
         *eq = '\0';
         size_t rom_len = 0;
         uint8_t *rom = load_rom(eq + 1, &rom_len);
         carts[i].cart = argv[i + 1];
-        carts[i].list = scan_rom(rom, rom_len);
+        carts[i].list = scan_rom(eq + 1, rom, rom_len);
         free(rom);
+        /* A cart with no mark would write an empty array, which the table's compiler refuses. */
+        if (carts[i].list.count == 0)
+            fail(eq + 1, "holds no menu string with a mark");
     }
     render_carts(stdout, carts, ncarts);
+    /* The table goes to a redirected file: a full disk must not leave a short table behind a zero exit. */
+    if (fflush(stdout) != 0 || ferror(stdout))
+        fail("standard output", "cannot write the table");
     for (size_t i = 0; i < ncarts; i++)
         free(carts[i].list.rows);
     free(carts);

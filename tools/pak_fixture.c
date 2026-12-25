@@ -24,14 +24,14 @@ int main(int argc, char **argv) {
     errno = 0;
     const unsigned long seed = argc == 3 ? strtoul(argv[1], &end, 10) : 0;
     if (!end || *end || errno || seed < 1 || seed > UINT32_MAX || argv[1][0] < '0' || argv[1][0] > '9') {
-        fprintf(stderr, "usage: pak_fixture SEED CARD.mpk, SEED from 1 to %lu\n", (unsigned long)UINT32_MAX);
+        (void)fprintf(stderr, "usage: pak_fixture SEED CARD.mpk, SEED from 1 to %lu\n", (unsigned long)UINT32_MAX);
         return 2;
     }
     IN_PakSeedCard(image, (uint32_t)seed);
     FILE *out = fopen(argv[2], "wb");
     const bool written = out && fwrite(image, 1, sizeof image, out) == sizeof image;
     if (!out || fclose(out) || !written) {
-        fprintf(stderr, "pak_fixture: cannot write %s: %s\n", argv[2], strerror(errno));
+        (void)fprintf(stderr, "pak_fixture: cannot write %s: %s\n", argv[2], strerror(errno));
         return 1;
     }
     return 0;

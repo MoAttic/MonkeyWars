@@ -134,8 +134,13 @@ int main(int argc, char **argv)
     }
     char user[1024];
     char config[1024];
-    (void)snprintf(user, sizeof user, "%s/user", argv[1]);
-    (void)snprintf(config, sizeof config, "%s/config", argv[1]);
+    /* The import removes the user folder first, so a cut path must never reach it. */
+    const int user_length = snprintf(user, sizeof user, "%s/user", argv[1]);
+    const int config_length = snprintf(config, sizeof config, "%s/config", argv[1]);
+    if (user_length < 0 || (size_t)user_length >= sizeof user || config_length < 0 ||
+        (size_t)config_length >= sizeof config) {
+        return fail("the work directory path is too long");
+    }
     if (import_rom(rom_path, user) != 0) {
         return 1;
     }
@@ -157,7 +162,8 @@ int main(int argc, char **argv)
         motech_vfs_destroy(vfs);
         return fail("Scene_LevelsBind failed");
     }
-    const MoTechEngineConfig engine_config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
+    const MoTechEngineConfig engine_config = {.table = {(uint32_t)sizeof(MoTechEngineConfig),
+                                                        ((uint32_t)MOTECH_ABI_MAJOR << 16U) | (uint32_t)MOTECH_ABI_MINOR},
                                               .tick_rate = SYS_ENGINE_TICK_RATE,
                                               .config_dir = config,
                                               .fs = fs};
@@ -207,7 +213,10 @@ int main(int argc, char **argv)
         goto close_audio;
     }
     const Com_ThreadingSettings threading = {.worker_threads = 2, .smp = false};
-    (void)Com_ThreadsStart(&threading);
+    if (!Com_ThreadsStart(&threading)) {
+        (void)fprintf(stderr, "boot_pack: the job threads did not start\n");
+        goto close_audio;
+    }
     const int booted = motech_engine_boot(engine);
     if (booted != MOTECH_OK) {
         const char *why = motech_engine_contract_error(engine);

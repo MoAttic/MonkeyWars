@@ -126,8 +126,9 @@ static void check_page(const UI_Assets *assets, const MwuiTheme *theme, float wi
                             .focus_id = focus, .text = words, .level = level_half, .user = g_def->state};
     const MoTechRendererApi api = {&rec,    r_begin, r_clear, r_viewport, r_camera, r_quad,
                                    r_slice, r_mesh,  r_end,   r_read,     r_reload};
-    static const float sizes[5][2] = {{1920, 1080}, {2560, 1080}, {1280, 720}, {1024, 768}, {3840, 2160}};
-    for (int s = 0; s < 5; ++s) {
+    static const float sizes[][2] = {{1920, 1080}, {2560, 1080}, {1280, 720},   {1024, 768},
+                                     {3840, 2160}, {1337, 777},  {419, 1999},  {20000, 10984}};
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
         const float tw = sizes[s][0], th = sizes[s][1];
         UI_SceneClearAll();
         Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "the page sets");

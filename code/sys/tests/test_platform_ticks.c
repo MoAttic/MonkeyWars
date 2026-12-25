@@ -20,5 +20,12 @@ int main(void) {
         Sys_Shutdown();
         Test_Check(!Sys_WaitTick(&input), "shutdown closes signal source");
     }
+    static const uint32_t rates[] = {37, 984};
+    for (size_t i = 0; i < sizeof rates / sizeof rates[0]; ++i) {
+        Test_Check(Sys_Init(&config), "platform lifecycle");
+        Test_Check(!Sys_StartTicks(UINT32_MAX), "a huge rate is refused");
+        Test_Check(Sys_StartTicks(rates[i]) && Sys_WaitTick(&input) && !input.quit, "an uneven rate wakes the waiter");
+        Sys_Shutdown();
+    }
     return 0;
 }

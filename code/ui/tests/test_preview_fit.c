@@ -73,6 +73,13 @@ static void check_edges(void)
     Test_Check(!preview_fit(0.0f, 480.0f, panel, bay, &fit) && !preview_fit(640.0f, 480.0f, panel, (MwuiRect){5, 5, 5, 9}, &fit) &&
                    !preview_fit(640.0f, 480.0f, (MwuiRect){5, 5, 9, 5}, bay, &fit) && !preview_fit(640.0f, 480.0f, panel, bay, NULL),
                "a target, a bay or a panel with no area is refused");
+    static const float sides[] = {NAN, -INFINITY, -640.0f, 0.0f};
+    for (size_t i = 0; i < sizeof sides / sizeof sides[0]; ++i) {
+        const MwuiRect broken = {0, 0, sides[i], 100};
+        Test_Check(!preview_fit(sides[i], 480.0f, panel, bay, &fit) && !preview_fit(640.0f, sides[i], panel, bay, &fit) &&
+                       !preview_fit(640.0f, 480.0f, broken, bay, &fit) && !preview_fit(640.0f, 480.0f, panel, broken, &fit),
+                   "a negative or nonfinite side is refused");
+    }
     Test_Check(fit.scale_x == 7.0f && fit.offset_y == 7.0f, "a refusal writes nothing");
     float in[16], out[16];
     for (int i = 0; i < 16; ++i)

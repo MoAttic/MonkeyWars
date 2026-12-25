@@ -4,6 +4,7 @@
  * @brief The Accessing Controller Pak boot screen: the probe visits the four slots in turn, keeps what each one answers, ends
  *        after the last one so the boot goes on to the first logo, and the screen opens over the menu layer.
  */
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -79,8 +80,11 @@ int main(void)
     CHECK(PakBoot_Result(2) == PAK_BOOT_UNUSABLE && PakBoot_Result(3) == PAK_BOOT_READY);
     CHECK(PakBoot_Port() == PAK_BOOT_PORTS);
 
-    /* A finished probe stays finished and looks at nothing more. */
+    CHECK(PakBoot_Result(INT_MIN) == PAK_BOOT_PENDING && PakBoot_Result(INT_MAX) == PAK_BOOT_PENDING);
+
+    /* A finished probe stays finished and looks at nothing more, with or without a probe. */
     CHECK(PakBoot_Tick(fake_probe));
+    CHECK(PakBoot_Tick(nullptr));
     CHECK(g_probe_count == PAK_BOOT_PORTS);
 
     /* A new probe starts clean. */

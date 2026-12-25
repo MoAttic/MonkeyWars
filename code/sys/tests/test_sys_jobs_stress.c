@@ -2,6 +2,7 @@
 #include "sys/sys_jobs.h"
 #include "sys/sys_thread.h"
 #include "test_check.h"
+#include <limits.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 
@@ -71,7 +72,10 @@ static void check_counters_follow_fence(Sys_Jobs *jobs) {
 }
 
 int main(void) {
-    Sys_Jobs *jobs = Sys_JobsCreate(Sys_JobsResolveWorkers(4, Sys_CpuCount()), 64);
+    Test_Check(Sys_JobsResolveWorkers(INT_MAX, 1) == SYS_JOBS_MAX_WORKERS, "a huge request is capped");
+    Test_Check(Sys_JobsResolveWorkers(INT_MIN, 0) == 1, "an automatic size on no processor is one worker");
+    Test_Check(Sys_JobsCreate(1, SIZE_MAX) == NULL, "a ring that cannot be sized is refused");
+    Sys_Jobs *jobs =Sys_JobsCreate(Sys_JobsResolveWorkers(4, Sys_CpuCount()), 64);
     Test_Check(jobs != NULL, "pool starts");
 
     Spawner spawner = {jobs};

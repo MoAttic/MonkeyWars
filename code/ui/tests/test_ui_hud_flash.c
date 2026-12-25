@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The damage, toxic and frozen flash tints and corners keep their numbers in every video mode and view size. */
+#include "../../../tests/test_matrix.h"
 #include "ui/hud.h"
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,6 +28,25 @@ static void check(int cond, const char *msg) {
  */
 static int near_to(float a, float b) {
     return fabsf(a - b) < 1e-3f;
+}
+
+/**
+ * Checks the inset and the corner view at every surface size of the matrix.
+ */
+static void check_every_size(void) {
+    for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
+        const float w = (float)test_matrix_sizes[i].width, h = (float)test_matrix_sizes[i].height;
+        const float slack = 1e-5f * (w + h);
+        const HudCorner in = hud_flash_corner(0, 0, w, h, 320, 240, -118, -132, 0);
+        const float iw = in.right - in.left, ih = in.bottom - in.top;
+        check(in.left >= -slack && in.top >= -slack && in.right <= w + slack && in.bottom <= h + slack,
+              "the inset stays in the view");
+        check(fabsf(iw * 3.0f - ih * 4.0f) <= 4.0f * slack, "the inset keeps 4:3");
+        check(fabsf(in.left + in.right - w) <= slack && fabsf(in.top + in.bottom - h) <= slack, "the inset is centred");
+        const HudCorner full = hud_flash_corner(0, 0, w, h, 320, 240, -118, -132, 1);
+        check(near_to(full.left, 0) && near_to(full.top, 0) && near_to(full.right, w) && near_to(full.bottom, h),
+              "corners keep the whole view");
+    }
 }
 
 /**
@@ -59,6 +80,11 @@ int main(void) {
     check(hud_frame_rate_for(144, 0) == 144 && hud_frame_rate_for(-1, 0) == -1 &&
               hud_frame_rate_for(144, 1) == HUD_MOVIE_FRAME_RATE && hud_frame_rate_for(-1, 1) == HUD_MOVIE_FRAME_RATE,
           "the counter reads the measured rate and a fixed one while a movie plays");
+    check(hud_frame_rate_for(37, 0) == 37 && hud_frame_rate_for(984, 0) == 984 &&
+              hud_frame_rate_for(984, 1) == HUD_MOVIE_FRAME_RATE,
+          "uneven and fast rates read through");
+    check(hud_corners_cvar(INT_MIN) == 0 && hud_corners_cvar(INT_MAX) == 0, "no seat number names a cvar past the table");
+    check_every_size();
     puts("ui_hud_flash: ok");
     return 0;
 }

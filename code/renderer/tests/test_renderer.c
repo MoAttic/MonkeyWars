@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "renderer/r_public.h"
 #include "test_check.h"
+#include "test_matrix.h"
 #include <math.h>
 #include <stdint.h>
 
@@ -169,6 +170,47 @@ int main(void) {
     Test_Check(R_ValidatePass(&bad), "valid lighting state accepted");
     bad.lighting.ambient[0] = 1.5f;
     Test_Check(!R_ValidatePass(&bad), "out-of-range ambient light rejected");
+
+    /* Viewport and scissor over every surface size of the matrix. */
+    for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
+        const uint32_t w = test_matrix_sizes[i].width, h = test_matrix_sizes[i].height;
+        bad = pass0;
+        bad.viewport = (R_Viewport){.width = (float)w, .height = (float)h, .max_depth = 1.0f, .enabled = true};
+        bad.scissor = (R_Scissor){.width = w, .height = h, .enabled = true};
+        Test_Check(R_ValidatePass(&bad), "a full surface viewport and scissor are accepted");
+    }
+
+    /* Missing arguments and numbers that are not finite. */
+    Test_Check(!R_ValidateMesh(NULL) && !R_ValidatePass(NULL) && !R_ValidateViewport(NULL) &&
+                   !R_ValidateScissor(NULL) && !R_ValidateFog(NULL) && !R_ValidateLight(NULL),
+               "missing state is rejected");
+    static const float hostile[] = {NAN, INFINITY, -INFINITY};
+    for (size_t i = 0; i < sizeof hostile / sizeof hostile[0]; ++i) {
+        const float x = hostile[i];
+        bad = pass0;
+        bad.clear_color[0] = x;
+        Test_Check(!R_ValidatePass(&bad), "a nonfinite clear color is rejected");
+        bad = pass0;
+        bad.clear_depth = x;
+        Test_Check(!R_ValidatePass(&bad), "a nonfinite clear depth is rejected");
+        bad = pass0;
+        bad.viewport.width = x;
+        Test_Check(!R_ValidatePass(&bad), "a nonfinite viewport is rejected");
+        bad = pass0;
+        bad.projection.matrix[5] = x;
+        Test_Check(!R_ValidatePass(&bad), "a nonfinite projection is rejected");
+        vertices[2].position[1] = x;
+        Test_Check(!R_ValidateMesh(&mesh), "a nonfinite position is rejected");
+        vertices[2].position[1] = 1.0f;
+        vertices[2].color[3] = x;
+        Test_Check(!R_ValidateMesh(&mesh), "a nonfinite vertex color is rejected");
+        vertices[2].color[3] = 1.0f;
+    }
+    bad = pass0;
+    bad.scissor = (R_Scissor){.x = 1, .width = INT32_MAX, .height = 1, .enabled = true};
+    Test_Check(!R_ValidatePass(&bad), "a scissor past the signed range is rejected");
+    bad.scissor = (R_Scissor){.width = 1, .height = 0, .enabled = true};
+    Test_Check(!R_ValidatePass(&bad), "a zero height scissor is rejected");
 
     /* No pass, vertex or batch bound: a list grows past any fixed size and R_Free releases it. */
     R_Free(&list);

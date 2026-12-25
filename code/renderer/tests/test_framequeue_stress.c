@@ -95,6 +95,9 @@ static void run(unsigned depth, R_FrameQueuePolicy policy) {
 }
 
 int main(void) {
+    static const unsigned depths[] = {0, 1, 4, ~0U};
+    for (size_t i = 0; i < sizeof depths / sizeof depths[0]; ++i)
+        Test_Check(R_FrameQueueCreate(depths[i], R_FRAMEQUEUE_FIFO) == NULL, "an unsupported depth is refused");
     run(R_FRAMEQUEUE_DOUBLE, R_FRAMEQUEUE_MAILBOX);
     run(R_FRAMEQUEUE_TRIPLE, R_FRAMEQUEUE_MAILBOX);
     run(R_FRAMEQUEUE_DOUBLE, R_FRAMEQUEUE_FIFO);

@@ -112,6 +112,55 @@ static void test_geometry_key(void)
 }
 
 /**
+ * Checks hostile level.json contents, the largest level number and missing arguments of the readers.
+ */
+static void test_hostile(void)
+{
+    static const char *const bad[] = {
+        "{\"id\":2,\"sections\":[\"../cols\"]}",
+        "{\"id\":2,\"sections\":[\"\"]}",
+        "{\"id\":2,\"sections\":[\"cols\",\"cols\"]}",
+        "{\"id\":2,\"sections\":[7]}",
+        "{\"id\":2,\"sections\":\"cols\"}",
+        "{\"id\":-2,\"sections\":[]}",
+        "{\"id\":2.5,\"sections\":[]}",
+        "{\"id\":2,\"geometry\":\"levels/0003/level.glb\",\"sections\":[]}",
+        "{\"id\":2,\"geometry\":4,\"sections\":[]}",
+        "[]",
+        "{",
+        "",
+    };
+    char root[64];
+    fx_tree(root, sizeof root);
+    fx_write(root, "base", "levels/0002/cols.bin", "\x01", 1);
+    Pack_Level level;
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        fx_write(root, "base", "levels/0002/level.json", bad[i], strlen(bad[i]));
+        MoTechVfs *vfs = fx_mount(root, nullptr);
+        CHECK(Pack_LevelOpen(vfs, 2, &level) == MOTECH_ERR_FORMAT);
+        CHECK(level.sections == nullptr && level.section_count == 0);
+        motech_vfs_destroy(vfs);
+    }
+    const char *good = "{\"id\":2,\"sections\":[\"cols\"]}";
+    fx_write(root, "base", "levels/0002/level.json", good, strlen(good));
+    MoTechVfs *vfs = fx_mount(root, nullptr);
+    CHECK(Pack_LevelOpen(vfs, UINT32_MAX, &level) == MOTECH_ERR_NOT_FOUND);
+    CHECK(Pack_LevelOpen(vfs, 2, &level) == MOTECH_OK);
+    const uint8_t *bytes = nullptr;
+    size_t size = 0;
+    CHECK(Pack_LevelSection(&level, nullptr, &bytes, &size) == MOTECH_ERR_INVALID);
+    CHECK(Pack_LevelSection(&level, "cols", nullptr, &size) == MOTECH_ERR_INVALID);
+    CHECK(Pack_LevelSection(&level, "cols", &bytes, nullptr) == MOTECH_ERR_INVALID);
+    CHECK(Pack_LevelSection(&level, "", &bytes, &size) == MOTECH_ERR_NOT_FOUND);
+    Pack_LevelClose(&level);
+    Pack_LevelClose(&level);
+    Pack_LevelClose(nullptr);
+    CHECK(Pack_LevelGeometry(nullptr) == nullptr);
+    motech_vfs_destroy(vfs);
+    fx_drop(root);
+}
+
+/**
  * Runs the level reader tests.
  * @return 0 when every check passed.
  */
@@ -120,5 +169,6 @@ int main(void)
     test_open();
     test_refusals();
     test_geometry_key();
+    test_hostile();
     return failures ? 1 : 0;
 }

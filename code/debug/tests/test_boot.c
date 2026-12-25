@@ -96,8 +96,13 @@ static void check_names(void) {
     }
     /* Volatile: the values reach the reader as run time input. */
     static volatile int unknown[] = {-1, IN_DebugVpadScript + 1, INT_MAX, INT_MIN};
-    for (size_t i = 0; i < sizeof unknown / sizeof *unknown; ++i)
-        Test_Check(!dbg_env((DbgSwitch)unknown[i]), "an unknown option is refused");
+    for (size_t i = 0; i < sizeof unknown / sizeof *unknown; ++i) {
+        const int raw = unknown[i];
+        DbgSwitch option;
+        static_assert(sizeof option == sizeof raw);
+        memcpy(&option, &raw, sizeof option);
+        Test_Check(!dbg_env(option), "an unknown option is refused");
+    }
 }
 
 /** Checks which values of the ammo switch install the probe and what the installed probe writes. */

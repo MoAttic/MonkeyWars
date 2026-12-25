@@ -101,6 +101,106 @@ static void test_refusals(void)
 }
 
 /**
+ * Writes a 4 bit gray image as stored deflate blocks, so scanlines longer than one block fit. Row y holds the gray level
+ * y modulo 16 in every sample.
+ * @param width The image width.
+ * @param height The image height.
+ * @param size Receives the file size.
+ * @return The file bytes, the caller frees them.
+ */
+static uint8_t *big_gray(uint32_t width, uint32_t height, size_t *size)
+{
+    const size_t stride = ((size_t)width + 1) / 2 + 1, raw = stride * height, block = 0xFFFF;
+    uint8_t *scan = malloc(raw), *zlib = malloc(raw + (raw / block + 1) * 5 + 6), *file = nullptr;
+    CHECK(scan && zlib);
+    if (!scan || !zlib) exit(1);
+    uint32_t a = 1, b = 0;
+    for (size_t i = 0; i < raw; ++i) {
+        scan[i] = i % stride ? (uint8_t)((i / stride % 16) * 17) : 0;
+        a = (a + scan[i]) % 65521u;
+        b = (b + a) % 65521u;
+    }
+    size_t z = 0;
+    zlib[z++] = 0x78;
+    zlib[z++] = 0x01;
+    for (size_t done = 0; done < raw;) {
+        const size_t n = raw - done < block ? raw - done : block;
+        zlib[z++] = done + n == raw;
+        zlib[z++] = (uint8_t)n;
+        zlib[z++] = (uint8_t)(n >> 8u);
+        zlib[z++] = (uint8_t)~n;
+        zlib[z++] = (uint8_t)(~n >> 8u);
+        memcpy(zlib + z, scan + done, n);
+        z += n;
+        done += n;
+    }
+    fx_be32(zlib, &z, b << 16u | a);
+    file = malloc(z + 128);
+    CHECK(file != nullptr);
+    if (!file) exit(1);
+    /* the header of a file of the same kind, then the long pixel data */
+    static const uint8_t none[1] = {0};
+    (void)fx_png(file, width, height, 4, 0, 0, nullptr, 0, none, 1);
+    size_t at = 8 + 12 + 13;
+    fx_chunk(file, &at, "IDAT", zlib, z);
+    fx_chunk(file, &at, "IEND", nullptr, 0);
+    *size = at;
+    free(scan);
+    free(zlib);
+    return file;
+}
+
+/**
+ * Decodes odd and very tall sizes, and refuses the sizes past the decoder's limit.
+ */
+static void test_sizes(void)
+{
+    static const uint32_t sizes[][2] = {{1337, 777}, {419, 1999}};
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        const uint32_t width = sizes[s][0], height = sizes[s][1];
+        size_t size = 0;
+        uint8_t *file = big_gray(width, height, &size);
+        Pack_Image image;
+        CHECK(Pack_PngDecode(file, size, &image) == MOTECH_OK);
+        CHECK(image.width == width && image.height == height && image.rgba);
+        if (image.rgba) {
+            const uint8_t *last = image.rgba + ((size_t)width * height - 1) * 4;
+            CHECK(last[0] == (height - 1) % 16 * 17 && last[3] == 255);
+        }
+        Pack_ImageFree(&image);
+        free(file);
+    }
+    static const uint32_t refused[][2] = {{20000, 10984}, {16385, 1}, {1, 16385}, {0, 1}, {1, 0}, {0xFFFFFFFFu, 0xFFFFFFFFu}};
+    const uint8_t scan[] = {0, 1, 2, 3, 4};
+    for (size_t s = 0; s < sizeof refused / sizeof refused[0]; ++s) {
+        uint8_t file[512];
+        const size_t size = fx_png(file, refused[s][0], refused[s][1], 8, 6, 0, nullptr, 0, scan, sizeof scan);
+        Pack_Image image;
+        CHECK(Pack_PngDecode(file, size, &image) == MOTECH_ERR_FORMAT && image.rgba == nullptr);
+    }
+}
+
+/**
+ * Cuts a file at every length, each in a buffer of exactly that size. Only a cut inside the closing chunk still decodes.
+ */
+static void test_truncation(void)
+{
+    const uint8_t scan[] = {0, 1, 2, 3, 4};
+    uint8_t file[512];
+    const size_t size = fx_png(file, 1, 1, 8, 6, 0, nullptr, 0, scan, sizeof scan);
+    for (size_t cut = 0; cut < size; ++cut) {
+        uint8_t *part = malloc(cut ? cut : 1);
+        CHECK(part != nullptr);
+        if (!part) exit(1);
+        memcpy(part, file, cut);
+        Pack_Image image;
+        CHECK((Pack_PngDecode(part, cut, &image) == MOTECH_OK) == (cut >= size - 12));
+        Pack_ImageFree(&image);
+        free(part);
+    }
+}
+
+/**
  * Runs the PNG decoder tests.
  * @return 0 when every check passed.
  */
@@ -110,5 +210,7 @@ int main(void)
     test_palette_and_gray();
     test_four_bit();
     test_refusals();
+    test_sizes();
+    test_truncation();
     return failures ? 1 : 0;
 }

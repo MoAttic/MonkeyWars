@@ -5,6 +5,8 @@
  */
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_scancode.h>
+#include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -545,6 +547,34 @@ static void rumble_reports_its_refusals(void)
     TEST_CHECK(IN_Rumble(IN_PLAYERS, 0.5f, 10) == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_Rumble(0, 1.5f, 10) == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_Rumble(0, -0.5f, 10) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_Rumble(-1, 0.5f, 10) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_Rumble(0, NAN, 10) == MOTECH_ERR_INVALID && IN_Rumble(0, INFINITY, 10) == MOTECH_ERR_INVALID);
+}
+
+/**
+ * Missing events, scancodes outside the table, a wheel that is not a number and bad pad reads change nothing.
+ */
+static void hostile_input_is_ignored(void)
+{
+    IN_PadFrame frame;
+    (void)InTest_Frame();
+    IN_SdlEvent(nullptr);
+    static const int scancodes[] = {-1, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_COUNT, 100000};
+    for (size_t i = 0; i < sizeof scancodes / sizeof scancodes[0]; ++i) {
+        InTest_Key(scancodes[i], true);
+        InTest_Key(scancodes[i], false);
+    }
+    static const float wheels[] = {NAN, INFINITY, -INFINITY};
+    for (size_t i = 0; i < sizeof wheels / sizeof wheels[0]; ++i) {
+        const SDL_Event wheel = {.wheel = {.type = SDL_EVENT_MOUSE_WHEEL, .y = wheels[i]}};
+        IN_SdlEvent(&wheel);
+    }
+    TEST_CHECK(InTest_Frame() == 0 && IN_WheelNotches() == 0);
+    TEST_CHECK(IN_SdlPush(nullptr) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_PadRead(-1, &frame) == MOTECH_ERR_INVALID && IN_PadRead(IN_PLAYERS, &frame) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_PadRead(0, nullptr) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_ScriptPad(-1, 0, 0, 0) == MOTECH_ERR_INVALID && IN_ScriptPad(0, 0, -81, 0) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_ScriptPad(0, 0, 0, 81) == MOTECH_ERR_INVALID && IN_ScriptPad(0, 0, 0, INT_MIN) == MOTECH_ERR_INVALID);
 }
 
 /**
@@ -568,6 +598,7 @@ int main(void)
     script_pad_goes_through_the_map();
     typed_keys_reach_the_entry();
     rumble_reports_its_refusals();
+    hostile_input_is_ignored();
     IN_Shutdown();
     InTest_Destroy();
     printf("input plugin passed\n");

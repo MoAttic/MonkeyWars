@@ -90,7 +90,37 @@ int main(void)
     CHECK(S_MixerMusicFade(mixer, 0.0f, 0) == MOTECH_OK);
     (void)peak(mixer, 64, 0);
 
+    /* numbers that are not finite, missing arguments and impossible sounds are refused */
+    const int held = S_MixerPlay(mixer, &desc);
+    CHECK(held > 0 && !S_MixerVoiceActive(mixer, -1) && !S_MixerVoiceActive(nullptr, held));
+    static const float bad[] = {NAN, INFINITY, -INFINITY};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        CHECK(S_MixerSetGain(mixer, held, bad[i]) == MOTECH_ERR_INVALID);
+        CHECK(S_MixerSetPan(mixer, held, bad[i]) == MOTECH_ERR_INVALID);
+        CHECK(S_MixerSetPitch(mixer, held, bad[i]) == MOTECH_ERR_INVALID);
+        CHECK(S_MixerSetEffect(mixer, bad[i]) == MOTECH_ERR_INVALID);
+        CHECK(S_MixerMusicFade(mixer, bad[i], 10) == MOTECH_ERR_INVALID);
+        const MoTechPlayDesc loud = {&pcm, MOTECH_AUDIO_SFX, bad[i], 0.0f, false};
+        const MoTechPlayDesc aside = {&pcm, MOTECH_AUDIO_SFX, 1.0f, bad[i], false};
+        CHECK(S_MixerPlay(mixer, &loud) == MOTECH_ERR_INVALID && S_MixerPlay(mixer, &aside) == MOTECH_ERR_INVALID);
+    }
+    CHECK(S_MixerSetPitch(mixer, held, -1.0f) == MOTECH_ERR_INVALID);
+    const MoTechPcm broken[] = {
+        {nullptr, 16, 1, 48000}, {tone, 0, 1, 48000}, {tone, SIZE_MAX, 1, 48000},
+        {tone, 16, 0, 48000},    {tone, 16, 3, 48000}, {tone, 16, 1, 0}, {tone, 16, 1, UINT32_MAX},
+    };
+    for (size_t i = 0; i < sizeof broken / sizeof broken[0]; i++) {
+        const MoTechPlayDesc wrong = {&broken[i], MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
+        CHECK(S_MixerPlay(mixer, &wrong) == MOTECH_ERR_INVALID);
+    }
+    CHECK(S_MixerPlay(mixer, nullptr) == MOTECH_ERR_INVALID && S_MixerPlay(nullptr, &desc) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerMix(nullptr, nullptr, 0) == MOTECH_ERR_INVALID && S_MixerMix(mixer, nullptr, 1) == MOTECH_ERR_INVALID);
+    CHECK(S_MixerMix(mixer, nullptr, 0) == 0);
+    CHECK(S_MixerCreate(0, volume, music) == nullptr && S_MixerCreate(UINT32_MAX, volume, music) == nullptr);
+    CHECK(S_MixerVoiceActive(mixer, held));
+
     S_MixerDestroy(mixer);
+    S_MixerDestroy(nullptr);
     motech_cvar_registry_destroy(cvars);
     return 0;
 }

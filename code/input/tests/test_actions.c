@@ -2,6 +2,7 @@
 /**
  * @module The bind command grammar of the Input plugin: every game and menu target formats to a command that parses back.
  */
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -65,6 +66,32 @@ static void foreign_commands_are_refused(void)
 }
 
 /**
+ * Negative and huge numbers, missing buffers, exact capacities and truncated command texts.
+ */
+static void hostile_commands_are_refused(void)
+{
+    char command[40];
+    int player = 0;
+    int target = 0;
+    static const int out_of_range[] = {INT_MIN, -1, INT_MAX};
+    for (size_t i = 0; i < sizeof out_of_range / sizeof out_of_range[0]; ++i) {
+        const int bad = out_of_range[i];
+        TEST_CHECK(!IN_TargetCommand(bad, IN_ACT_A, command, sizeof command));
+        TEST_CHECK(!IN_TargetCommand(0, bad, command, sizeof command));
+        TEST_CHECK(!IN_PadTargetCommand(bad, command, sizeof command));
+        TEST_CHECK(!IN_MenuCommand(bad, command, sizeof command));
+        TEST_CHECK(IN_TargetName(bad) == nullptr && IN_MenuTargetName(bad) == nullptr);
+    }
+    TEST_CHECK(!IN_TargetCommand(0, IN_ACT_A, nullptr, sizeof command) && !IN_MenuCommand(0, nullptr, sizeof command));
+    TEST_CHECK(!IN_TargetCommand(0, IN_ACT_A, command, 0) && !IN_TargetCommand(0, IN_ACT_A, command, strlen("+p1_a")));
+    TEST_CHECK(IN_TargetCommand(0, IN_ACT_A, command, sizeof "+p1_a"));
+    static const char *const broken[] = {"", "+", "+p", "+p1", "+p0_a", "+p1a", "+menu_", "+p1_a ", "-p1_a"};
+    for (size_t i = 0; i < sizeof broken / sizeof broken[0]; ++i)
+        TEST_CHECK(!IN_CommandParse(broken[i], &player, &target));
+    TEST_CHECK(!IN_CommandParse("+p1_a", nullptr, &target) && !IN_CommandParse("+p1_a", &player, nullptr));
+}
+
+/**
  * The map holds every action and axis of the plugin, with distinct ids.
  */
 static void map_holds_every_target(void)
@@ -88,6 +115,7 @@ int main(void)
     game_targets_round_trip();
     pad_and_menu_forms();
     foreign_commands_are_refused();
+    hostile_commands_are_refused();
     map_holds_every_target();
     printf("input actions passed\n");
     return 0;

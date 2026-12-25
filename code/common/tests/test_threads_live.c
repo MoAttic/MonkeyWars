@@ -5,6 +5,7 @@
 #include "sys/sys_jobs.h"
 #include "test_check.h"
 
+#include <limits.h>
 #include <stdatomic.h>
 
 static _Atomic int ran;
@@ -17,7 +18,9 @@ static void count_job(void *context) {
 int main(void) {
     const Com_ThreadingSettings two = {.worker_threads = 2, .smp = false};
     Test_Check(!Com_ThreadsReconfigure(&two), "a pool that never started cannot be reconfigured");
+    Test_Check(!Com_ThreadsStart(nullptr), "a start without settings is refused");
     Test_Check(Com_ThreadsStart(&two), "the pool starts with two workers");
+    Test_Check(!Com_ThreadsStart(&two), "a second start is refused");
     Sys_Jobs *first = Com_ThreadsJobs();
     Test_Check(first && Sys_JobsWorkers(first) == 2, "two workers run");
     Test_Check(!Com_ThreadsReconfigure(nullptr), "a missing request is refused");
@@ -53,7 +56,17 @@ int main(void) {
     Sys_JobsWait(third, &wide);
     Test_Check(atomic_load(&ran) == 141, "the new pool runs its jobs");
 
+    const Com_ThreadingSettings huge = {.worker_threads = INT_MAX, .smp = false};
+    Test_Check(Com_ThreadsReconfigure(&huge) && Sys_JobsWorkers(Com_ThreadsJobs()) == SYS_JOBS_MAX_WORKERS,
+               "a huge request is capped");
+    const Com_ThreadingSettings automatic = {.worker_threads = INT_MIN, .smp = false};
+    Test_Check(Com_ThreadsReconfigure(&automatic), "a negative request sizes the pool itself");
+    const unsigned chosen = Sys_JobsWorkers(Com_ThreadsJobs());
+    Test_Check(chosen >= 1 && chosen <= SYS_JOBS_MAX_WORKERS, "the chosen size is inside the pool limits");
+
     Com_ThreadsShutdown();
     Test_Check(Com_ThreadsJobs() == nullptr, "shut down");
+    Test_Check(!Com_ThreadsReconfigure(&two), "a shut down pool cannot be reconfigured");
+    Test_Check(Com_ThreadsSettings().worker_threads == 0 && !Com_ThreadsSettings().smp, "the settings are forgotten");
     return 0;
 }

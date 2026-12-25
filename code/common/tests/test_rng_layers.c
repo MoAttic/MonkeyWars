@@ -52,6 +52,13 @@ static void early_local(void) {
 static void unknown_module(void) {
     (void)Com_RngLocal(COM_RNG_MODULE_COUNT);
 }
+static void negative_module(void) {
+    const int raw = -1;
+    Com_RngModule module;
+    static_assert(sizeof module == sizeof raw);
+    memcpy(&module, &raw, sizeof module);
+    (void)Com_RngLocal(module);
+}
 
 /** Runs one call in a child process, which must end in SIGABRT. */
 static void expect_abort(void (*call)(void), const char *what) {
@@ -164,6 +171,8 @@ static void check_rollback(void) {
     Test_Check(Com_RngLocal(COM_RNG_SPRITE)->state == local, "a rollback does not move a local generator");
 
     Test_Check(Com_RngSharedRead(saved, sizeof saved - 1) == MOTECH_ERR_FORMAT, "a wrong size is refused");
+    Test_Check(Com_RngSharedRead(saved, 0) == MOTECH_ERR_FORMAT, "an empty read is refused");
+    Test_Check(Com_RngSharedRead(saved, SIZE_MAX) == MOTECH_ERR_FORMAT, "a huge size is refused unread");
     Test_Check(Com_RngSharedRead(nullptr, sizeof saved) == MOTECH_ERR_INVALID, "a read without bytes is refused");
     Test_Check(Com_RngSharedWrite(nullptr) == MOTECH_ERR_INVALID, "a write without room is refused");
     snapshot(again);
@@ -193,6 +202,7 @@ int main(void) {
     check_isolation();
 #ifndef _WIN32
     expect_abort(unknown_module, "a number outside the modules stops the program");
+    expect_abort(negative_module, "a negative module number stops the program");
 #endif
     return 0;
 }

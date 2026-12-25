@@ -84,20 +84,26 @@ static int mem_read(void *self, const char *path, size_t max, void **data, size_
  * @param path Path to write.
  * @param data Bytes.
  * @param size Number of bytes.
- * @return MOTECH_OK or MOTECH_ERR_FULL.
+ * @return MOTECH_OK, MOTECH_ERR_FULL or MOTECH_ERR_NOMEM, with the old file kept on failure.
  */
 static int mem_write(void *self, const char *path, const void *data, size_t size)
 {
     (void)self;
+    if (strlen(path) >= PATH_MAX_BYTES)
+        return MOTECH_ERR_FULL;
     MemFile *file = find(path);
     for (size_t i = 0; !file && i < FILES_MAX; ++i)
         if (!files[i].data)
             file = &files[i];
     if (!file)
         return MOTECH_ERR_FULL;
+    uint8_t *bytes = malloc(size ? size : 1);
+    if (!bytes)
+        return MOTECH_ERR_NOMEM;
+    if (size)
+        memcpy(bytes, data, size);
     free(file->data);
-    file->data = malloc(size ? size : 1);
-    memcpy(file->data, data, size);
+    file->data = bytes;
     file->size = size;
     (void)snprintf(file->path, sizeof file->path, "%s", path);
     return MOTECH_OK;

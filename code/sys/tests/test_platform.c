@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys/sys_public.h"
 #include "test_check.h"
+#include <limits.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -113,6 +114,19 @@ int main(void) {
                "shutdown clears user paths");
     Test_Check(Sys_Init(&config), "reinitialize after shutdown");
     Sys_Shutdown();
+    static const int sizes[][2] = {{1337, 777}, {419, 1999}, {20000, 10984}};
+    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i) {
+        config.width = sizes[i][0];
+        config.height = sizes[i][1];
+        Test_Check(Sys_Init(&config), "a headless platform takes any positive size");
+        Sys_Shutdown();
+    }
+    config.width = INT_MIN;
+    Test_Check(!Sys_Init(&config), "reject the most negative width");
+    config.width = 320;
+    config.height = 0;
+    Test_Check(!Sys_Init(&config), "reject zero height");
+    config.height = 240;
     char rl_home[SYS_PATH_SIZE], rl_config[SYS_PATH_SIZE], rl_trailing[SYS_PATH_SIZE];
     Test_Check(snprintf(rl_home, sizeof(rl_home), "%s/recomp-data", root) > 0 &&
                    snprintf(rl_config, sizeof(rl_config), "%s/recomp-data/config", root) > 0 &&

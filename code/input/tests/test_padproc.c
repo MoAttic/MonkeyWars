@@ -226,8 +226,50 @@ static void seat_layout_and_family(void)
     Test_Check(IN_SeatFamily(2) == MOTECH_PROMPT_KEYBOARD && IN_SeatLayout(2) == MOTECH_SEAT_SOUTH_CONFIRM, "an unbound seat is the keyboard");
 }
 
+/* Values past the axis ends clamp, and a request that is not a number never reaches a motor. */
+static void hostile_values(void)
+{
+    IN_PadVec v = stick(1000.0f, 0.0f, 24, 0, IN_PAD_SHAPE_RADIAL, 0);
+    Test_Check(near(v.x, 1.0f) && v.y == 0.0f, "a radial push past the end is full");
+    v = stick(-1000.0f, 1000.0f, 24, 0, IN_PAD_SHAPE_AXIAL, 0);
+    Test_Check(near(v.x, -1.0f) && near(v.y, 1.0f), "an axial push past both ends is full");
+    Test_Check(IN_PadprocCurve(-5.0f, IN_PAD_CURVE_PRECISE) == 0.0f && IN_PadprocCurve(5.0f, IN_PAD_CURVE_DYNAMIC) == 1.0f,
+               "the curve clamps magnitudes outside 0 to 1");
+    const MoTechSeatTuning seat = motech_seat_defaults();
+    static const float bad[] = {NAN, INFINITY, -INFINITY, -0.1f, 1.1f};
+    uint16_t motor = 7;
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
+        Test_Check(IN_SeatRumbleLevel(&seat, bad[i]) == 0.0f && IN_SeatMotor(0, bad[i], &motor) == MOTECH_ERR_INVALID &&
+                       motor == 7,
+                   "a strength outside 0 to 1 is silent and refused");
+    Test_Check(IN_SeatRumbleLevel(nullptr, 1.0f) == 0.0f && IN_SeatMotor(0, 1.0f, nullptr) == MOTECH_ERR_INVALID,
+               "a missing tuning or motor is refused");
+}
+
+/* A trigger pulled and let go over one second presses once and releases once, however often the pad is sampled. */
+static void trigger_sweep_at_any_rate(void)
+{
+    MoTechSeatTuning seat = motech_seat_defaults();
+    seat.trigger_threshold = 50;
+    static const int rates[] = {37, 984};
+    for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r) {
+        bool down = false;
+        int presses = 0, releases = 0;
+        for (int tick = 0; tick <= rates[r]; ++tick) {
+            const float value = 1.0f - fabsf(1.0f - 2.0f * (float)tick / (float)rates[r]);
+            const bool now = motech_seat_trigger_down(&seat, value, down);
+            presses += now && !down;
+            releases += down && !now;
+            down = now;
+        }
+        Test_Check(presses == 1 && releases == 1 && !down, "one pull is one press and one release");
+    }
+}
+
 int main(void)
 {
+    hostile_values();
+    trigger_sweep_at_any_rate();
     defaults_match_the_old_raw_values();
     curves();
     radial_dead_zones();

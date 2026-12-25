@@ -5,6 +5,7 @@
  */
 #include <stdint.h>
 
+#include "../../../tests/test_matrix.h"
 #include "audio/s_mixer.h"
 #include "check.h"
 #include "motech/cvar.h"
@@ -117,9 +118,9 @@ int main(void)
     for (size_t i = 0; i < FRAMES * 2u; i++)
         heard += whole[i] != 0;
     CHECK(heard > FRAMES);
-    static const uint32_t cadences[] = {984, 37};
-    for (size_t c = 0; c < sizeof cadences / sizeof cadences[0]; c++) {
-        run(volume, music, bank, cadences[c], paced);
+    /* every rate of the matrix, 37 and 984 among them */
+    for (size_t c = 0; c < TEST_MATRIX_RATE_COUNT; c++) {
+        run(volume, music, bank, test_matrix_rates[c].hz, paced);
         for (size_t i = 0; i < FRAMES * 2u; i++)
             CHECK(paced[i] == whole[i]);
     }

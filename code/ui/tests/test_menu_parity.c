@@ -40,7 +40,7 @@ static void check_open_speed(void)
  */
 static void check_open_at_render_rate(void)
 {
-    static const double rates[] = {60.0, 144.0, 240.0};
+    static const double rates[] = {60.0, 144.0, 240.0, 360.0, 984.0};
     for (size_t k = 0; k < sizeof rates / sizeof rates[0]; k++) {
         MwuiTransition before, now;
         Test_Check(mwui_transition_init(&now, MWUI_MOTION_EXPAND) == MOTECH_OK, "a panel starts");
@@ -93,6 +93,26 @@ static void check_phase_is_continuous(void)
                "the phase runs from 0 on the build to 1 when the next frame is due");
 }
 
+/** A phase that is not a number or out of range stays between the two built frames, and a missing frame is closed. */
+static void check_hostile_phase(void)
+{
+    MwuiTransition shut, open;
+    mwui_transition_init(&shut);
+    mwui_transition_show(&open);
+    static const double phases[] = {(double)NAN, -(double)INFINITY, -1.0, 2.0, (double)INFINITY};
+    for (size_t i = 0; i < sizeof phases / sizeof phases[0]; i++) {
+        const MwuiTransition *end = phases[i] > 1.0 ? &open : &shut;
+        const MwuiTransition shown = mwui_transition_at(&shut, &open, phases[i]);
+        Test_Check(fabsf(shown.x - end->x) < 1e-6f && fabsf(shown.y - end->y) < 1e-6f, "the phase is clamped");
+    }
+    Test_Check(mwui_transition_at(nullptr, &open, 0.5).state == MWUI_CLOSED &&
+                   mwui_transition_at(&shut, nullptr, 0.5).state == MWUI_CLOSED,
+               "a missing frame reads closed");
+    Test_Check(Game_FramePhase(0, (double)NAN) == 0.0 && Game_FramePhase(0, -1.0) == 0.0 &&
+                   Game_FramePhase(UINT32_MAX, (double)INFINITY) == 1.0,
+               "the frame phase stays in 0 to 1");
+}
+
 /**
  * The archive Font 0 rule: a line is the sum of its glyph widths plus the letter spacing once between each pair, no pair
  * kerning, scaled by the glyph box height over the line height.
@@ -130,6 +150,11 @@ static void check_font_parity(void)
     /* a glyph box of twice the line height draws every archive pixel twice as big */
     Test_Check(fabsf(UI_TextMeasure(&font, "A", 48.0f) - 2.0f * (float)metrics.widths['A' - UI_FONT_FIRST]) < 1e-3f,
                "the glyph scale follows the glyph box height over the line height");
+    static const float heights[] = {0.0f, -24.0f, NAN, INFINITY};
+    for (size_t i = 0; i < sizeof heights / sizeof heights[0]; i++)
+        Test_Check(UI_TextMeasure(&font, "A", heights[i]) < 0.0f, "an impossible glyph height measures nothing");
+    Test_Check(UI_TextMeasure(nullptr, "A", 24.0f) < 0.0f && UI_TextMeasure(&font, nullptr, 24.0f) < 0.0f,
+               "a missing font or line measures nothing");
 }
 
 /** One tick of the oracle of a screen change: the lifecycle the panel stands at before the tick and after it. */
@@ -242,6 +267,7 @@ int main(void)
     check_open_speed();
     check_open_at_render_rate();
     check_phase_is_continuous();
+    check_hostile_phase();
     check_font_parity();
     return 0;
 }

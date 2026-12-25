@@ -18,6 +18,7 @@
 #include "COMMON/WORLD.H"
 #include "PORT/CAPTURE.H"
 #include "PORT/RUNNER_MATCH.H"
+#include "PORT/SHOWCASE.H"
 extern u32 g_gameFrameCounter;
 #line 15
 
@@ -66,6 +67,9 @@ void UpdateFrameTiming(GameSession *world) {
 #line 121
     BuildAndSubmitSessionFrame(world);
     noteBuiltFrame(g_gameFrameCounter != framesBuilt);
+    if (g_gameFrameCounter != framesBuilt) {
+        G_ShowcaseFrame();
+    }
     world->transitionTime = world->transitionTime + g_frameElapsedTime;
     AdvanceGameClock(world);
     idle=idlePause(world);

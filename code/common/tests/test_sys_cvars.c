@@ -173,6 +173,15 @@ int main(void) {
         Test_Check(cvar && !cvar->string[0] && !(cvar->flags & MOTECH_CVAR_ARCHIVE),
                    "a capture setting is empty by default and never saved");
     }
+    static const char *const showcase_cvars[] = {"g_introLoop", "g_lightingCycle", "g_viewCycle"};
+    for (size_t i = 0; i < sizeof showcase_cvars / sizeof *showcase_cvars; ++i) {
+        const MoTechCvar *cvar = motech_cvar_find(registry, showcase_cvars[i]);
+        Test_Check(cvar && !strcmp(cvar->string, "0") && !(cvar->flags & MOTECH_CVAR_ARCHIVE),
+                   "a showcase control is off by default and never saved");
+    }
+    Test_Check(takes(registry, "g_introLoop", "1") && !takes(registry, "g_introLoop", "2") &&
+                   takes(registry, "g_lightingCycle", "60") && !takes(registry, "g_viewCycle", "61"),
+               "the showcase controls keep their spans");
     Test_Check(takes(registry, SYS_CVAR_BADGE_SEED, "2147483647") && takes(registry, SYS_CVAR_BADGE_SEED, "0") &&
                    !takes(registry, SYS_CVAR_BADGE_SEED, "-1") && !takes(registry, SYS_CVAR_BADGE_SEED, "x"),
                "a badge seed is a whole number from 0");

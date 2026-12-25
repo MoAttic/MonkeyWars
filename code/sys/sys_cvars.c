@@ -55,6 +55,8 @@ static const char *const aa_level_choices[] = {"0", "2", "4", "8", nullptr};
 #define ARCHIVE MOTECH_CVAR_ARCHIVE
 #define TOGGLE(name, def) {name, def, ARCHIVE, SYS_KIND_TOGGLE, 0, 1, nullptr}
 #define RANGE(name, def, lo, hi) {name, def, ARCHIVE, SYS_KIND_RANGE, lo, hi, nullptr}
+/* A setting of one run, never saved: off again at the next start. */
+#define SESSION_RANGE(name, hi) {name, "0", 0, SYS_KIND_RANGE, 0, hi, nullptr}
 #define CHOSEN(name, hi) {name, "", ARCHIVE, SYS_KIND_CHOSEN, 0, hi, nullptr}
 #define CHOICE(name, def, list) {name, def, ARCHIVE, SYS_KIND_CHOICE, 0, 0, list}
 
@@ -122,6 +124,10 @@ static const SysCvarRow table[] = {
     RANGE("in_controlScheme", "2", 0, 2),
     TOGGLE("g_fragTagBug", "0"),
     TOGGLE("g_flyoverRun", "0"),
+    /* The showcase controls (game PORT/SHOWCASE.H): hold the intro, and cycle the lighting and the view in seconds. */
+    SESSION_RANGE("g_introLoop", 1),
+    SESSION_RANGE("g_lightingCycle", 60),
+    SESSION_RANGE("g_viewCycle", 60),
     TOGGLE("g_skipIntro", "0"),
     {"g_language", "en", ARCHIVE, SYS_KIND_LANGUAGE, 0, 0, nullptr},
     TOGGLE("g_censoredModels", "0"),

@@ -80,6 +80,7 @@
 #include "CINEMA/CINEMA.H"
 #include "GAMEFLOW/GAMEFLOW.H"
 #include "ONSCRN/ONSCRN.H"
+#include "PORT/SHOWCASE.H"
 
 /* 80233920.CPP */
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
@@ -1199,9 +1200,11 @@ actor_found:
     Graphu64_MultiplyMatrices((f32 *) viewProjectionMatrix, composedViewMatrix, horizontalFlipMatrix);
     Graphu64_ClampMatrixToFixedRange((f32 *) viewProjectionMatrix);
     GraphU64_PackFixedMatrix((f32 *) viewProjectionMatrix, camera->projection[g_lightingBufferIndex]);
-    /* Entering or leaving a cinematic window is a cut: the tag carries the window bit so the track snaps. */
+    /* Entering or leaving a cinematic window is a cut, and so is a view passed to another bot: the tag carries the window
+     * bit and the pass count so the track snaps. */
     R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_PROJ, 0,
-                         (uint64_t)(uint32_t)camera->mode | ((uint64_t)(Cinema_IsSequenceInWindow() != 0) << 32U),
+                         (uint64_t)(uint32_t)camera->mode | ((uint64_t)(Cinema_IsSequenceInWindow() != 0) << 32U) |
+                             ((uint64_t)G_ShowcaseViewCut() << 33U),
                          (uintptr_t)camera->projection[g_lightingBufferIndex], (const float *)viewProjectionMatrix,
                          R_INTERP_FLAG_NONE);
     CopyMatrix(matrix, worldToViewMatrix);

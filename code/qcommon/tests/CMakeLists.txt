@@ -20,6 +20,7 @@ qc_test(json SOURCES "${qcommon}/com_json.c" LIBRARIES m)
 qc_test(matchspec SOURCES "${qcommon}/com_matchspec.c")
 qc_test(rng SOURCES "${qcommon}/com_rng.c")
 qc_test(sha256 SOURCES "${qcommon}/com_sha256.c")
+qc_test(showcase SOURCES "${qcommon}/com_showcase.c")
 qc_test(viewport SOURCES "${qcommon}/com_viewport.c" LIBRARIES m)
 qc_test(surface SOURCES "${qcommon}/com_viewport.c" "${qcommon}/com_surface.c" LIBRARIES m)
 # The mod list over an in memory file system: the test defines the MoTech file system, the name rule and the SDL main

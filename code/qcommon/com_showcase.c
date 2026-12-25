@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "com_showcase.h"
+
+Com_ShowcaseStep Com_ShowcaseAdvance(Com_Showcase *clock, Com_ShowcaseScene scene, int lighting_seconds,
+                                     int view_seconds, uint32_t frames_per_second) {
+    Com_ShowcaseStep step = {.started = false, .lighting = -1, .pass_view = false};
+    if (scene != clock->scene) {
+        *clock = (Com_Showcase){.scene = scene, .frame = 0};
+        step.started = scene != COM_SHOWCASE_NONE;
+    } else if (scene != COM_SHOWCASE_NONE) {
+        ++clock->frame;
+    }
+    if (scene == COM_SHOWCASE_NONE)
+        return step;
+    if (lighting_seconds > 0)
+        step.lighting = (int)((clock->frame / ((uint32_t)lighting_seconds * frames_per_second)) & 1U);
+    if (scene == COM_SHOWCASE_PLAY && view_seconds > 0 && clock->frame > 0)
+        step.pass_view = clock->frame % ((uint32_t)view_seconds * frames_per_second) == 0;
+    return step;
+}
+
+int Com_ShowcaseNextSeat(uint32_t seats, int current) {
+    for (int past = 1; past <= 32; ++past) {
+        const int seat = (current + past) % 32;
+        if (seats & (1U << seat))
+            return seat;
+    }
+    return -1;
+}
+
+float Com_ShowcaseBounce(float time, float step, float low, float high, int *direction) {
+    if (time < low) {
+        *direction = 1;
+        return time + step;
+    }
+    float next = time + (*direction < 0 ? -step : step);
+    if (next >= high) {
+        *direction = -1;
+        next = high;
+    } else if (next <= low) {
+        *direction = 1;
+        next = low;
+    }
+    return next;
+}

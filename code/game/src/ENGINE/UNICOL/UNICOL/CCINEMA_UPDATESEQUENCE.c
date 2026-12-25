@@ -12,6 +12,7 @@
 #include "CAMERA/CCINEMA_UPDATESEQUENCE.H"
 #include "MENU/TRACK_LOADTRACKSEQUENCE.H"
 #include "MENU/MENU_PROCESSTRACKITEMEVENTS.H"
+#include "PORT/SHOWCASE.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
 
 /* Starts the round once: unless already started, optionally resets the lead player (Playerai_ResetControllerMotion and its
@@ -184,7 +185,12 @@ void CCinema_UpdateSequence(void) {
             } else {
                 record = ((Shared_MenuContext *)(g_cinemaSequenceState));
                 record->time20 = *(volatile f32 *)&record->time;
-                record->time += g_frameElapsedTime * 0.06666667f;
+                if (G_ShowcaseIntroLoop()) {
+                    record->time = G_ShowcaseIntroTime(record->time, g_frameElapsedTime * 0.06666667f, record->start,
+                                                       record->end < record->clipEnd ? record->end : record->clipEnd);
+                } else {
+                    record->time += g_frameElapsedTime * 0.06666667f;
+                }
                 if (record->start <= record->time) {
                     CCinema_EnterSequenceScene();
                 }

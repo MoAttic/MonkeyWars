@@ -95,7 +95,7 @@ function(rage_define_slices sdl_target)
     endif()
     rage_slice_library(rw_renderer
         GLOB code/renderer/*.c code/sys/sys_video*.c ${gpu_backend} code/sys/sys_world_seal*.c
-        LINK ${sdl_target} Threads::Threads)
+        LINK ${sdl_target} shimmy Threads::Threads)
     rage_slice_library(rw_ui GLOB code/ui/*.c code/ui/screens/*.c)
     rage_slice_library(rw_input
         GLOB code/input/*.c code/client/*.c code/sys/sys_input.c

@@ -903,7 +903,7 @@ static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene
 }
 
 /**
- * Draws each common draw state once, a frame at a time, under the loading bar (sys_boot_bar.h). A device that builds
+ * Draws each prewarm draw state once, a frame at a time, under the loading bar (sys_boot_bar.h). A device that builds
  * a state's shader when it first runs it (a software Vulkan, a GL driver) takes seconds on a slow core for each new
  * state and stalls a frame mid game. Each state is drawn as a triangle of each winding on one pixel, and the frame shows
  * the bar on black filled to the states drawn before it, so a slow start shows smooth progress. A last frame shows the
@@ -947,6 +947,7 @@ static bool prewarm_pipelines(void) {
             return Sys_VideoFail("read the prewarm state table");
         }
         states[i] = R_DrawStateFromMaterial(&material);
+        states[i].combiner_mode = wanted.combiner;
         states[i].depth_test = wanted.depth_test;
         states[i].depth_write = wanted.depth_write;
         states[i].cull_mode = wanted.cull;
@@ -1314,7 +1315,10 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, c
 static bool present_masked(void) {
     if (sys_headless || !gpu_ready || !has_frame || !target_valid)
         return false;
-    return gpu->present(present_mode);
+    Sys_VideoStageSet("present");
+    const bool ok = gpu->present(present_mode);
+    Sys_VideoStageSet("idle");
+    return ok;
 }
 
 bool Sys_ArmCapture(void) {

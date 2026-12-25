@@ -5,11 +5,13 @@
  * It holds every SDL_GPU object of the video path: the device, the shaders and pipelines, the colour and depth targets,
  * the mesh and lighting buffers, the texture set, and the armed capture. sys_video.c drives it through Sys_GpuDevice.
  */
+#include "sys_crash.h"
 #include "sys_frame_ring.h"
 #include "sys_gpu.h"
 #include "sys_local.h"
 #include "sys_noise_seed.h"
 #include "sys_pipeline_states.h"
+#include "sys_prewarm_budget.h"
 #include "sys_video_policy.h"
 #include "sys_video_window.h"
 #include "renderer/r_present.h"
@@ -33,11 +35,19 @@ static SDL_GPUShader *vertex_shader;
  * body (lights without shadow casters). */
 typedef enum { FRAG_FULL = 0, FRAG_PLAIN = 1, FRAG_GLYPH = 2, FRAG_LIT = 3, FRAG_VARIANTS = 4 } FragVariant;
 static SDL_GPUShader *fragment_shaders[FRAG_VARIANTS];
-enum { kBlendModes = 7, kSampleKinds = 4 };
-_Static_assert((int)kBlendModes == (int)SYS_PIPELINE_BLEND_MODES, "the pipeline table has every blend mode");
-/* By sample count (1, 2, 4, 8), fragment body, depth test, depth write, cull and blend. Made when first used or by
- * prewarm. A state that tests no depth never writes it, so it shares the pipeline of the same state with the write off. */
-static SDL_GPUGraphicsPipeline *pipelines[kSampleKinds][FRAG_VARIANTS][2][2][3][kBlendModes];
+/* A pipeline and the samplers it has run with, one bit for each sys_sampler_slot. */
+typedef struct {
+    SDL_GPUGraphicsPipeline *pipeline;
+    uint32_t samplers_run;
+} PipelineSlot;
+/* By fragment body, depth test, depth write, cull and blend, for the sample count of the target. Made when first used or by
+ * prewarm, and released when the sample count changes. A state that tests no depth never writes it, so it shares the
+ * pipeline of the same state with the write off. */
+static PipelineSlot pipelines[FRAG_VARIANTS][2][2][SYS_PIPELINE_CULL_MODES][SYS_PIPELINE_BLEND_MODES];
+/* Zeros the first run of a pipeline binds as its vertices and storage. */
+enum { RUN_ONCE_BYTES = 256 };
+_Static_assert(RUN_ONCE_BYTES >= 3 * sizeof(R_Vertex), "the first run draws one triangle");
+static SDL_GPUBuffer *run_once_buffer;
 /* With MSAA the passes draw into msaa_color and depth_target and resolve into color_target, which the capture and the
  * present blit read. */
 static uint32_t target_msaa = 1;
@@ -58,6 +68,10 @@ typedef struct {
 static RenderResources resources;
 static SDL_GPUTexture *default_white;
 static SDL_GPUTextureFormat depth_format;
+/* The texture uses, named once. */
+static const SDL_GPUTextureUsageFlags color_usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+static const SDL_GPUTextureUsageFlags depth_usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+static const SDL_GPUTextureUsageFlags sampled_usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
 static SDL_GPUTexture *color_target;
 static SDL_GPUTexture *depth_target;
 /* The world seal (sys_world_seal.h): its shaders and pipeline, the copy of the colour target it reads while it writes the
@@ -200,13 +214,14 @@ static SDL_GPUSampleCount sample_count_enum(uint32_t samples) {
 }
 
 /**
- * Maps a sample count to its row in the pipeline table.
- *
- * @param samples 1, 2, 4 or 8.
- * @return 0 to 3.
+ * Releases every mesh pipeline, so the table is empty.
  */
-static uint32_t sample_kind(uint32_t samples) {
-    return samples == 8 ? 3u : samples == 4 ? 2u : samples == 2 ? 1u : 0u;
+static void release_pipelines(void) {
+    PipelineSlot *slots = &pipelines[0][0][0][0][0];
+    for (size_t i = 0; i < sizeof pipelines / sizeof *slots; ++i)
+        if (slots[i].pipeline)
+            SDL_ReleaseGPUGraphicsPipeline(device, slots[i].pipeline);
+    memset(pipelines, 0, sizeof(pipelines));
 }
 
 /**
@@ -224,8 +239,7 @@ static bool gpu_target(uint32_t width, uint32_t height, uint32_t msaa) {
         return Sys_VideoFail("render target size overflows");
     const SDL_GPUTextureCreateInfo color_info = {.type = SDL_GPU_TEXTURETYPE_2D,
                                                  .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
-                                                 .usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET |
-                                                          SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                                                 .usage = color_usage | sampled_usage,
                                                  .width = width,
                                                  .height = height,
                                                  .layer_count_or_depth = 1,
@@ -233,20 +247,19 @@ static bool gpu_target(uint32_t width, uint32_t height, uint32_t msaa) {
                                                  .sample_count = SDL_GPU_SAMPLECOUNT_1};
     SDL_GPUTextureCreateInfo depth_info = color_info;
     depth_info.format = depth_format;
-    depth_info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+    depth_info.usage = depth_usage;
     depth_info.sample_count = sample_count_enum(msaa);
     /* The world seal reads the depth of a single sampled target, when the device samples its depth format. */
     const bool seal_depth = msaa == 1 && seal_fragment_shader &&
                             SDL_GPUTextureSupportsFormat(device, depth_format, SDL_GPU_TEXTURETYPE_2D,
-                                                         SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET |
-                                                             SDL_GPU_TEXTUREUSAGE_SAMPLER);
+                                                         depth_usage | sampled_usage);
     if (seal_depth)
-        depth_info.usage |= SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        depth_info.usage |= sampled_usage;
     SDL_GPUTextureCreateInfo msaa_info = color_info;
-    msaa_info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+    msaa_info.usage = color_usage;
     msaa_info.sample_count = sample_count_enum(msaa);
     SDL_GPUTextureCreateInfo copy_info = color_info;
-    copy_info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    copy_info.usage = sampled_usage;
     SDL_GPUTexture *new_color = SDL_CreateGPUTexture(device, &color_info);
     SDL_GPUTexture *new_depth = SDL_CreateGPUTexture(device, &depth_info);
     SDL_GPUTexture *new_msaa = msaa > 1 ? SDL_CreateGPUTexture(device, &msaa_info) : NULL;
@@ -277,6 +290,9 @@ static bool gpu_target(uint32_t width, uint32_t height, uint32_t msaa) {
     depth_sampled = seal_depth;
     target_width = width;
     target_height = height;
+    /* A pipeline is built for one sample count. SDL keeps a released one alive until the frames using it are done. */
+    if (msaa != target_msaa)
+        release_pipelines();
     target_msaa = msaa;
     return true;
 }
@@ -422,15 +438,18 @@ static void mip_downsample_rgba8(const unsigned char *src, uint32_t sw, uint32_t
 }
 
 /**
- * Copies the textures after the first keep, with their mip chains, to the GPU through one transfer buffer.
+ * Copies a run of textures, with their mip chains, to the GPU through one transfer buffer.
  *
  * @param set The set holding a created texture for each of them.
  * @param mesh The mesh whose textures they are.
- * @param keep How many leading textures are on the GPU already.
- * @param image_bytes The size of the mip chains of the others, not zero.
- * @return True when the copy was submitted.
+ * @param first The first texture of the run.
+ * @param end One past its last.
+ * @param image_bytes The size of their mip chains, not zero.
+ * @param wait Wait until the GPU took the copy, so the next run does not add to the memory this one holds.
+ * @return True when the copy was submitted, and finished when waited for.
  */
-static bool copy_new_textures(const RenderResources *set, const R_Mesh *mesh, size_t keep, uint32_t image_bytes) {
+static bool copy_textures(const RenderResources *set, const R_Mesh *mesh, size_t first, size_t end,
+                          uint32_t image_bytes, bool wait) {
     const SDL_GPUTransferBufferCreateInfo upload_info = {.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
                                                          .size = image_bytes};
     SDL_GPUTransferBuffer *upload = SDL_CreateGPUTransferBuffer(device, &upload_info);
@@ -443,7 +462,7 @@ static bool copy_new_textures(const RenderResources *set, const R_Mesh *mesh, si
         return false;
     }
     size_t offset = 0;
-    for (size_t i = keep; i < set->texture_count; ++i) {
+    for (size_t i = first; i < end; ++i) {
         const R_Texture *source = &mesh->textures[i];
         uint32_t lw = source->width, lh = source->height;
         const size_t base_bytes = (size_t)lw * lh * 4u;
@@ -455,6 +474,7 @@ static bool copy_new_textures(const RenderResources *set, const R_Mesh *mesh, si
             const uint32_t nh = lh > 1u ? lh >> 1u : 1u;
             unsigned char *curr = mapped + offset;
             mip_downsample_rgba8(prev, lw, lh, curr, nw, nh);
+            Sys_CrashProgress();
             prev = curr;
             lw = nw;
             lh = nh;
@@ -476,7 +496,7 @@ static bool copy_new_textures(const RenderResources *set, const R_Mesh *mesh, si
         return false;
     }
     offset = 0;
-    for (size_t i = keep; i < set->texture_count; ++i) {
+    for (size_t i = first; i < end; ++i) {
         const R_Texture *source = &mesh->textures[i];
         uint32_t lw = source->width, lh = source->height;
         const uint32_t levels = mip_levels_for(lw, lh);
@@ -493,13 +513,51 @@ static bool copy_new_textures(const RenderResources *set, const R_Mesh *mesh, si
         }
     }
     SDL_EndGPUCopyPass(copy);
-    /* The upload goes to the same queue ahead of every later frame, so no wait is needed and a growing registry
-     * costs a frame no stall. SDL frees the transfer buffer and the replaced textures once the GPU is done. */
-    const bool uploaded = SDL_SubmitGPUCommandBuffer(buffer);
+    /* The upload goes to the same queue ahead of every later frame, so the last run is not waited for and a registry
+     * that grows by a little costs a frame no stall. SDL frees the transfer buffer and the replaced textures once the GPU
+     * is done. */
+    bool uploaded;
+    if (wait) {
+        SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
+        uploaded = fence && SDL_WaitForGPUFences(device, true, &fence, 1);
+        if (fence)
+            SDL_ReleaseGPUFence(device, fence);
+    } else {
+        uploaded = SDL_SubmitGPUCommandBuffer(buffer);
+    }
     if (!uploaded)
         (void)Sys_VideoFail("submit texture upload");
     SDL_ReleaseGPUTransferBuffer(device, upload);
+    Sys_CrashProgress();
     return uploaded;
+}
+
+/**
+ * Copies the textures after the first keep to the GPU, in runs that each take a bounded amount of staging memory.
+ *
+ * @param set The set holding a created texture for each of them.
+ * @param mesh The mesh whose textures they are.
+ * @param keep How many leading textures are on the GPU already.
+ * @return True when every copy was submitted.
+ */
+static bool copy_new_textures(const RenderResources *set, const R_Mesh *mesh, size_t keep) {
+    size_t first = keep;
+    while (first < set->texture_count) {
+        uint64_t held = 0;
+        size_t end = first;
+        while (end < set->texture_count) {
+            const uint64_t next = mip_chain_bytes(mesh->textures[end].width, mesh->textures[end].height);
+            if (!sys_upload_fits(held, next))
+                break;
+            held += next;
+            ++end;
+        }
+        /* A run past the bound is one texture alone, and its size was held to the API's 32 bits when it was made. */
+        if (!copy_textures(set, mesh, first, end, (uint32_t)held, end < set->texture_count))
+            return false;
+        first = end;
+    }
+    return true;
 }
 
 static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
@@ -524,10 +582,17 @@ static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
         }
         for (size_t i = 0; i < keep; ++i)
             next.textures[i] = resources.textures[i];
-        size_t image_bytes = 0;
         bool made = true;
         for (size_t i = keep; i < next.texture_count && made; ++i) {
             const R_Texture *source = &mesh->textures[i];
+            Sys_CrashProgress();
+            /* The upload buffer size and the offsets into it are 32 bit in the API. A texture past that is refused, and
+             * not cut to a size that would write past the buffer. */
+            if (mip_chain_bytes(source->width, source->height) > UINT32_MAX) {
+                (void)Sys_VideoFail("texture larger than one GPU upload");
+                made = false;
+                break;
+            }
             const SDL_GPUTextureCreateInfo info = {.type = SDL_GPU_TEXTURETYPE_2D,
                                                    .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                                                    .usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
@@ -541,21 +606,12 @@ static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
                 (void)Sys_VideoFail("create scene texture");
                 made = false;
             }
-            image_bytes += mip_chain_bytes(source->width, source->height);
         }
         if (!made) {
             release_new_resources(&next, keep);
             break;
         }
-        /* The upload buffer size and the offsets into it are 32 bit in the API. A texture set past that is refused, and
-         * not cut to a size that would write past the buffer. */
-        if (image_bytes > UINT32_MAX) {
-            (void)Sys_VideoFail("texture set larger than one GPU upload");
-            release_new_resources(&next, keep);
-            break;
-        }
-        /* A set that only keeps or drops textures has nothing to copy, and the API has no empty transfer buffer. */
-        if (image_bytes && !copy_new_textures(&next, mesh, keep, (uint32_t)image_bytes)) {
+        if (!copy_new_textures(&next, mesh, keep)) {
             release_new_resources(&next, keep);
             break;
         }
@@ -650,26 +706,82 @@ static FragVariant fragment_variant_of(const R_DrawState *state, bool lit, uint3
 }
 
 /**
- * Gives the pipeline of a draw state for the current sample count, making it when it is first asked for.
+ * Draws one triangle with a pipeline and a sampler into targets of its own and waits for it. A software Vulkan compiles a
+ * shader variant when it first runs it, so this puts each compile in a submit of its own: no frame carries many of them,
+ * and each one that finishes is progress the hang watchdog sees.
+ *
+ * @param pipeline The pipeline, built for the current sample count.
+ * @param sampler The sampler the draws will use it with.
+ * @return True when the GPU ran it.
+ */
+static bool run_once(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUSampler *sampler) {
+    SDL_GPUTextureCreateInfo info = {.type = SDL_GPU_TEXTURETYPE_2D,
+                                     .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                                     .usage = color_usage,
+                                     .width = 4,
+                                     .height = 4,
+                                     .layer_count_or_depth = 1,
+                                     .num_levels = 1,
+                                     .sample_count = sample_count_enum(target_msaa)};
+    SDL_GPUTexture *color = SDL_CreateGPUTexture(device, &info);
+    info.format = depth_format;
+    info.usage = depth_usage;
+    SDL_GPUTexture *depth = SDL_CreateGPUTexture(device, &info);
+    SDL_GPUCommandBuffer *buffer = color && depth ? SDL_AcquireGPUCommandBuffer(device) : NULL;
+    bool ok = false;
+    if (buffer) {
+        const SDL_GPUColorTargetInfo color_info = {
+            .texture = color, .load_op = SDL_GPU_LOADOP_DONT_CARE, .store_op = SDL_GPU_STOREOP_DONT_CARE};
+        const SDL_GPUDepthStencilTargetInfo depth_info = {.texture = depth,
+                                                          .load_op = SDL_GPU_LOADOP_DONT_CARE,
+                                                          .store_op = SDL_GPU_STOREOP_DONT_CARE,
+                                                          .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
+                                                          .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE};
+        SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(buffer, &color_info, 1, &depth_info);
+        if (pass) {
+            static const float zeros[56];
+            SDL_PushGPUVertexUniformData(buffer, 0, zeros, 40 * sizeof(float));
+            SDL_PushGPUFragmentUniformData(buffer, 0, zeros, sizeof(zeros));
+            SDL_BindGPUGraphicsPipeline(pass, pipeline);
+            const SDL_GPUBufferBinding vertices = {.buffer = run_once_buffer};
+            SDL_BindGPUVertexBuffers(pass, 0, &vertices, 1);
+            SDL_BindGPUVertexStorageBuffers(pass, 0, &run_once_buffer, 1);
+            SDL_GPUBuffer *const storage[2] = {run_once_buffer, run_once_buffer};
+            SDL_BindGPUFragmentStorageBuffers(pass, 0, storage, 2);
+            const SDL_GPUTextureSamplerBinding image = {.texture = default_white, .sampler = sampler};
+            SDL_BindGPUFragmentSamplers(pass, 0, &image, 1);
+            SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+            SDL_EndGPURenderPass(pass);
+            SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
+            ok = fence && SDL_WaitForGPUFences(device, true, &fence, 1);
+            if (fence)
+                SDL_ReleaseGPUFence(device, fence);
+        } else {
+            (void)SDL_CancelGPUCommandBuffer(buffer);
+        }
+    }
+    if (color)
+        SDL_ReleaseGPUTexture(device, color);
+    if (depth)
+        SDL_ReleaseGPUTexture(device, depth);
+    if (!ok)
+        return Sys_VideoFail("run a material pipeline for the first time");
+    Sys_CrashProgress();
+    return true;
+}
+
+/**
+ * Builds the pipeline of a draw state for the current sample count.
  *
  * @param variant The fragment body the draw runs.
  * @param depth_test Depth test on.
- * @param depth_write Depth write on, which only counts with the depth test on.
+ * @param depth_write Depth write on, only true with the depth test on.
  * @param cull_mode An R_CULL value.
  * @param blend_mode An R_BLEND value.
- * @return The pipeline, or NULL when the state is out of range or the device refused it.
+ * @return The pipeline, or NULL when the device refused it.
  */
-static SDL_GPUGraphicsPipeline *get_pipeline(FragVariant variant, bool depth_test, bool depth_write, uint32_t cull_mode,
-                                             uint32_t blend_mode) {
-    const uint32_t dt = depth_test ? 1u : 0u;
-    const uint32_t dw = depth_test && depth_write ? 1u : 0u;
-    if ((unsigned)variant >= FRAG_VARIANTS || cull_mode > R_CULL_BACK || blend_mode > R_BLEND_SCREEN)
-        return NULL;
-    const uint32_t kind = sample_kind(target_msaa);
-    if (pipelines[kind][variant][dt][dw][cull_mode][blend_mode])
-        return pipelines[kind][variant][dt][dw][cull_mode][blend_mode];
-    if (!device || !vertex_shader || !fragment_shaders[variant])
-        return NULL;
+static SDL_GPUGraphicsPipeline *create_pipeline(FragVariant variant, bool depth_test, bool depth_write,
+                                                uint32_t cull_mode, uint32_t blend_mode) {
     const SDL_GPUVertexBufferDescription buffer_description = {
         .slot = 0, .pitch = sizeof(R_Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX};
     const SDL_GPUVertexAttribute attributes[3] = {{.location = 0,
@@ -701,7 +813,7 @@ static SDL_GPUGraphicsPipeline *get_pipeline(FragVariant variant, bool depth_tes
         .depth_stencil_state = {.compare_op = Sys_IfaceFault("video") ? SDL_GPU_COMPAREOP_GREATER
                                                                       : SDL_GPU_COMPAREOP_LESS,
                                 .enable_depth_test = depth_test,
-                                .enable_depth_write = dw != 0},
+                                .enable_depth_write = depth_write},
         .multisample_state = {.sample_count = sample_count_enum(target_msaa)},
         .target_info = {.color_target_descriptions = &target,
                         .num_color_targets = 1,
@@ -715,6 +827,7 @@ static SDL_GPUGraphicsPipeline *get_pipeline(FragVariant variant, bool depth_tes
         (void)Sys_VideoFail("create material pipeline");
         return NULL;
     }
+    Sys_CrashProgress();
     /* A software Vulkan compiles each pipeline on the calling thread, so the first draw of every state is a stall. The
      * count and the time are on the log, so a slow level is told from a slow driver. */
     static uint32_t pipelines_made;
@@ -728,8 +841,45 @@ static SDL_GPUGraphicsPipeline *get_pipeline(FragVariant variant, bool depth_tes
                        (unsigned long long)(took_ns / 1000000u), (unsigned long long)(pipeline_ns_total / 1000000u));
         Sys_Log(note);
     }
-    pipelines[kind][variant][dt][dw][cull_mode][blend_mode] = pipeline;
     return pipeline;
+}
+
+/**
+ * Gives the pipeline of a draw state, building it when it is first asked for and running it once for each sampler it is
+ * first asked for with.
+ *
+ * @param variant The fragment body the draw runs.
+ * @param depth_test Depth test on.
+ * @param depth_write Depth write on, which only counts with the depth test on.
+ * @param cull_mode An R_CULL value.
+ * @param blend_mode An R_BLEND value.
+ * @param sampler_slot The sys_sampler_slot of the draw's sampler.
+ * @return The pipeline, or NULL when the state is out of range or the device refused it.
+ */
+static SDL_GPUGraphicsPipeline *get_pipeline(FragVariant variant, bool depth_test, bool depth_write, uint32_t cull_mode,
+                                             uint32_t blend_mode, uint32_t sampler_slot) {
+    const uint32_t dt = depth_test ? 1u : 0u;
+    const uint32_t dw = depth_test && depth_write ? 1u : 0u;
+    if ((unsigned)variant >= FRAG_VARIANTS || cull_mode > R_CULL_BACK || blend_mode > R_BLEND_SCREEN ||
+        sampler_slot >= SYS_PIPELINE_SAMPLERS)
+        return NULL;
+    PipelineSlot *slot = &pipelines[variant][dt][dw][cull_mode][blend_mode];
+    if (!slot->pipeline) {
+        if (!device || !vertex_shader || !fragment_shaders[variant])
+            return NULL;
+        slot->pipeline = create_pipeline(variant, depth_test, dw != 0, cull_mode, blend_mode);
+        if (!slot->pipeline)
+            return NULL;
+    }
+    if (!(slot->samplers_run & (1u << sampler_slot))) {
+        Sys_VideoStageSet("run material pipeline");
+        const bool ran = run_once(slot->pipeline, (&samplers[0][0][0])[sampler_slot]);
+        Sys_VideoStageSet("encode passes");
+        if (!ran)
+            return NULL;
+        slot->samplers_run |= 1u << sampler_slot;
+    }
+    return slot->pipeline;
 }
 
 /**
@@ -751,6 +901,7 @@ static SDL_GPUGraphicsPipeline *get_seal_pipeline(void) {
         .multisample_state = {.sample_count = SDL_GPU_SAMPLECOUNT_1},
         .target_info = {.color_target_descriptions = &target, .num_color_targets = 1}};
     seal_pipeline = SDL_CreateGPUGraphicsPipeline(device, &info);
+    Sys_CrashProgress();
     if (!seal_pipeline)
         Sys_Log("video: the world seal pipeline was refused, frames draw unsealed");
     return seal_pipeline;
@@ -767,11 +918,15 @@ static SDL_GPUGraphicsPipeline *get_seal_pipeline(void) {
  * @return True when the seal was encoded.
  */
 static bool encode_seal(SDL_GPUCommandBuffer *buffer, const SysSealRange *run, uint32_t width, uint32_t height) {
+    SysCopyRegion region;
+    if (!sys_seal_copy_region(run->x0, run->y0, run->x1, run->y1, width, height, &region))
+        return true;
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
     if (!copy)
         return false;
-    const SDL_GPUTextureLocation from = {.texture = color_target}, to = {.texture = seal_copy};
-    SDL_CopyGPUTextureToTexture(copy, &from, &to, width, height, 1, false);
+    const SDL_GPUTextureLocation from = {.texture = color_target, .x = region.x, .y = region.y};
+    const SDL_GPUTextureLocation to = {.texture = seal_copy, .x = region.x, .y = region.y};
+    SDL_CopyGPUTextureToTexture(copy, &from, &to, region.width, region.height, 1, false);
     SDL_EndGPUCopyPass(copy);
     const SDL_GPUColorTargetInfo color = {
         .texture = color_target, .load_op = SDL_GPU_LOADOP_LOAD, .store_op = SDL_GPU_STOREOP_STORE};
@@ -794,11 +949,12 @@ static bool encode_seal(SDL_GPUCommandBuffer *buffer, const SysSealRange *run, u
 }
 
 /**
- * Makes the one pixel white texture a material without a texture samples.
+ * Makes the one pixel white texture a material without a texture samples, and the zeroed buffer the first run of a
+ * pipeline binds.
  *
- * @return True when it is uploaded.
+ * @return True when both are uploaded.
  */
-static bool create_default_white(void) {
+static bool create_fixed_resources(void) {
     const SDL_GPUTextureCreateInfo white_info = {.type = SDL_GPU_TEXTURETYPE_2D,
                                                  .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                                                  .usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
@@ -810,7 +966,13 @@ static bool create_default_white(void) {
     default_white = SDL_CreateGPUTexture(device, &white_info);
     if (!default_white)
         return Sys_VideoFail("create default white texture");
-    const SDL_GPUTransferBufferCreateInfo upload_info = {.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = 4u};
+    const SDL_GPUBufferCreateInfo zero_info = {
+        .usage = SDL_GPU_BUFFERUSAGE_VERTEX | SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ, .size = RUN_ONCE_BYTES};
+    run_once_buffer = SDL_CreateGPUBuffer(device, &zero_info);
+    if (!run_once_buffer)
+        return Sys_VideoFail("create first run buffer");
+    const SDL_GPUTransferBufferCreateInfo upload_info = {.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
+                                                         .size = RUN_ONCE_BYTES + 4u};
     SDL_GPUTransferBuffer *upload = SDL_CreateGPUTransferBuffer(device, &upload_info);
     if (!upload)
         return Sys_VideoFail("create default white upload");
@@ -819,7 +981,8 @@ static bool create_default_white(void) {
         SDL_ReleaseGPUTransferBuffer(device, upload);
         return Sys_VideoFail("map default white upload");
     }
-    memset(mapped, 255, 4);
+    memset(mapped, 0, RUN_ONCE_BYTES);
+    memset(mapped + RUN_ONCE_BYTES, 255, 4);
     SDL_UnmapGPUTransferBuffer(device, upload);
     SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
     if (!buffer) {
@@ -832,8 +995,11 @@ static bool create_default_white(void) {
         SDL_ReleaseGPUTransferBuffer(device, upload);
         return Sys_VideoFail("begin default white copy pass");
     }
+    const SDL_GPUTransferBufferLocation zeros = {.transfer_buffer = upload};
+    const SDL_GPUBufferRegion zero_dest = {.buffer = run_once_buffer, .size = RUN_ONCE_BYTES};
+    SDL_UploadToGPUBuffer(copy, &zeros, &zero_dest, false);
     const SDL_GPUTextureTransferInfo from = {
-        .transfer_buffer = upload, .offset = 0, .pixels_per_row = 1, .rows_per_layer = 1};
+        .transfer_buffer = upload, .offset = RUN_ONCE_BYTES, .pixels_per_row = 1, .rows_per_layer = 1};
     const SDL_GPUTextureRegion to = {.texture = default_white, .w = 1, .h = 1, .d = 1};
     SDL_UploadToGPUTexture(copy, &from, &to, false);
     SDL_EndGPUCopyPass(copy);
@@ -848,7 +1014,7 @@ static bool create_default_white(void) {
 }
 
 /**
- * Makes the device, its shaders, the three pipelines every frame needs, the white texture and the samplers.
+ * Makes the device, its shaders, the white texture and the samplers. Pipelines are built when first asked for.
  *
  * @param win The window the device presents to.
  * @param headless True when there is no GPU surface to make.
@@ -922,11 +1088,7 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     seal_sampler = SDL_CreateGPUSampler(device, &point);
     if (!seal_vertex_shader || !seal_fragment_shader || !seal_sampler)
         Sys_Log("video: the world seal shaders were refused, frames draw unsealed");
-    if (!get_pipeline(FRAG_PLAIN, true, true, R_CULL_NONE, R_BLEND_NONE) ||
-        !get_pipeline(FRAG_PLAIN, true, false, R_CULL_NONE, R_BLEND_ALPHA) ||
-        !get_pipeline(FRAG_PLAIN, false, false, R_CULL_NONE, R_BLEND_ALPHA))
-        return false;
-    if (!create_default_white())
+    if (!create_fixed_resources())
         return false;
     const SDL_GPUSamplerAddressMode address[3] = {SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
                                                   SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
@@ -1154,6 +1316,7 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
     }
     if (!sys_frame_ring_begin(&offscreen_ring, &offscreen_ring_ops))
         return Sys_VideoFail("wait for the frame in flight");
+    Sys_CrashProgress();
     const uint64_t waited_ns = Sys_Nanoseconds();
     SysVideoFrame frame_counts = {0};
     /* One noise seed for the whole frame, so every pass of it shows the same static. */
@@ -1204,6 +1367,11 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
     SDL_GPUSampler *bound_sampler = NULL;
     float bound_uniforms[56];
     bool have_uniforms = false;
+    /* The pass state set last: a list pass that repeats it sets nothing. */
+    SDL_GPUViewport set_viewport = {0};
+    SDL_Rect set_scissor = {0};
+    uint32_t set_camera[40] = {0}; /* the bits of the camera block, so a repeat is told exactly */
+    bool have_viewport = false, have_scissor = false, have_camera = false, have_storage = false;
     for (size_t p = 0; p < pass_count; ++p) {
         const R_Pass *p_desc = &passes[p];
         R_PassTarget plan;
@@ -1222,6 +1390,7 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
             bound_texture = NULL;
             bound_sampler = NULL;
             have_uniforms = false;
+            have_viewport = have_scissor = have_storage = false;
             /* With MSAA the passes draw into the multisampled texture and resolve into color_target. A later pass loads
              * the multisampled samples back, so every pass but the last stores them as well as resolving. */
             const bool multisampled = msaa_color != NULL;
@@ -1257,9 +1426,21 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
                                     .h = plan.viewport_h,
                                     .min_depth = plan.min_depth,
                                     .max_depth = plan.max_depth};
-        SDL_SetGPUViewport(pass, &vp);
+        if (!have_viewport || vp.x != set_viewport.x || vp.y != set_viewport.y || vp.w != set_viewport.w ||
+            vp.h != set_viewport.h || vp.min_depth != set_viewport.min_depth || vp.max_depth != set_viewport.max_depth) {
+            SDL_SetGPUViewport(pass, &vp);
+            set_viewport = vp;
+            have_viewport = true;
+            ++frame_counts.state_sets;
+        }
         const SDL_Rect sc = {.x = plan.scissor_x, .y = plan.scissor_y, .w = (int)plan.scissor_w, .h = (int)plan.scissor_h};
-        SDL_SetGPUScissor(pass, &sc);
+        if (!have_scissor || sc.x != set_scissor.x || sc.y != set_scissor.y || sc.w != set_scissor.w ||
+            sc.h != set_scissor.h) {
+            SDL_SetGPUScissor(pass, &sc);
+            set_scissor = sc;
+            have_scissor = true;
+            ++frame_counts.state_sets;
+        }
         /* A lit pass: the light set it shares and how much of it shines on this pass. The weapon pass takes every light
          * and the others the world lights. A pass that is not lit binds the same buffers and never reads them. */
         const R_LightSet *light_set = p_desc->lit && p_desc->has_mesh ? p_desc->lights : NULL;
@@ -1276,12 +1457,23 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
         camera_uniforms[36] = light_set ? 1.0f : 0.0f;
         camera_uniforms[37] = (float)normal_lo[p];
         camera_uniforms[38] = (float)normal_hi[p];
-        SDL_PushGPUVertexUniformData(buffer, 0, camera_uniforms, sizeof(camera_uniforms));
-        SDL_BindGPUVertexStorageBuffers(pass, 0, &normal_buffer, 1);
-        SDL_GPUBuffer *const light_bindings[2] = {light_buffer, caster_buffer};
-        SDL_BindGPUFragmentStorageBuffers(pass, 0, light_bindings, 2);
-        ++frame_counts.state_sets;
-        ++frame_counts.uniform_pushes;
+        /* Pushed uniforms stay with the command buffer, so a new render pass keeps them. Bindings do not. */
+        uint32_t camera_bits[40];
+        _Static_assert(sizeof(camera_bits) == sizeof(camera_uniforms), "one word for each camera float");
+        memcpy(camera_bits, camera_uniforms, sizeof(camera_bits));
+        if (!have_camera || memcmp(set_camera, camera_bits, sizeof(camera_bits)) != 0) {
+            SDL_PushGPUVertexUniformData(buffer, 0, camera_uniforms, sizeof(camera_uniforms));
+            memcpy(set_camera, camera_bits, sizeof(camera_bits));
+            have_camera = true;
+            ++frame_counts.uniform_pushes;
+        }
+        if (!have_storage) {
+            SDL_BindGPUVertexStorageBuffers(pass, 0, &normal_buffer, 1);
+            SDL_GPUBuffer *const light_bindings[2] = {light_buffer, caster_buffer};
+            SDL_BindGPUFragmentStorageBuffers(pass, 0, light_bindings, 2);
+            have_storage = true;
+            ++frame_counts.state_sets;
+        }
         if (p_desc->has_mesh) {
             const R_Mesh *mesh = &p_desc->mesh;
             frame_counts.batches += (uint32_t)mesh->batch_count;
@@ -1298,12 +1490,6 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
                                                                        : R_DrawStateFromMaterial(material);
                 const bool volumetric = p_desc->fog.enabled && p_desc->fog.mode == R_FOG_VOLUMETRIC;
                 const FragVariant variant = fragment_variant_of(&state, light_set != NULL, casters_used, volumetric);
-                SDL_GPUGraphicsPipeline *pipeline =
-                    get_pipeline(variant, state.depth_test, state.depth_write, state.cull_mode, state.blend_mode);
-                if (!pipeline) {
-                    SDL_EndGPURenderPass(pass);
-                    return submit_after_acquire_failed(buffer, "select material pipeline");
-                }
                 const float fog_mode_flag =
                     !p_desc->fog.enabled ? 0.0f
                     : p_desc->fog.mode == R_FOG_VOLUMETRIC ? 3.0f
@@ -1318,6 +1504,13 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
                     three_point = 1.0f;
                 } else if (pass_filter == R_TEXFILTER_POINT) {
                     sampler_filter = R_FILTER_NEAREST;
+                }
+                SDL_GPUGraphicsPipeline *pipeline = get_pipeline(
+                    variant, state.depth_test, state.depth_write, state.cull_mode, state.blend_mode,
+                    sys_sampler_slot(state.sampler.wrap_u, state.sampler.wrap_v, sampler_filter));
+                if (!pipeline) {
+                    SDL_EndGPURenderPass(pass);
+                    return submit_after_acquire_failed(buffer, "select material pipeline");
                 }
                 /* The tile shift of the guest tile: 1 to 10 shifts the coordinate right, 11 to 15 left by 16 minus it. */
                 const uint32_t shift_s = state.tile_shift_s, shift_t = state.tile_shift_t;
@@ -1396,6 +1589,7 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
                 return submit_after_acquire_failed(buffer, "seal the world");
             ++next_seal;
         }
+        Sys_CrashProgress();
     }
     if (pass)
         SDL_EndGPURenderPass(pass);
@@ -1585,6 +1779,7 @@ static bool gpu_present(Sys_PresentMode mode) {
         (void)SDL_CancelGPUCommandBuffer(buffer);
         return Sys_VideoFail("acquire swapchain texture for present");
     }
+    Sys_CrashProgress();
     if (!swapchain && Sys_VideoPrewarming())
         Sys_VideoFrameSkipped();
     if (swapchain) {
@@ -1828,14 +2023,9 @@ static void gpu_close(void) {
             SDL_ReleaseGPUSampler(device, seal_sampler);
         if (default_white)
             SDL_ReleaseGPUTexture(device, default_white);
-        for (size_t k = 0; k < kSampleKinds; ++k)
-            for (size_t v = 0; v < FRAG_VARIANTS; ++v)
-                for (size_t dt = 0; dt < 2; ++dt)
-                    for (size_t dw = 0; dw < 2; ++dw)
-                        for (size_t c = 0; c < 3; ++c)
-                            for (size_t b = 0; b < kBlendModes; ++b)
-                                if (pipelines[k][v][dt][dw][c][b])
-                                    SDL_ReleaseGPUGraphicsPipeline(device, pipelines[k][v][dt][dw][c][b]);
+        release_pipelines();
+        if (run_once_buffer)
+            SDL_ReleaseGPUBuffer(device, run_once_buffer);
         if (vertex_shader)
             SDL_ReleaseGPUShader(device, vertex_shader);
         for (size_t v = 0; v < FRAG_VARIANTS; ++v)
@@ -1857,7 +2047,7 @@ static void gpu_close(void) {
     vertex_shader = NULL;
     memset((void *)fragment_shaders, 0, sizeof(fragment_shaders));
     default_white = NULL;
-    memset((void *)pipelines, 0, sizeof(pipelines));
+    run_once_buffer = NULL;
     memset(samplers, 0, sizeof(samplers));
     depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
     color_target = NULL;

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The memory bound of the pipeline prewarm (sys/sys_prewarm_budget.h), each branch. */
+#include "sys/sys_pipeline_states.h"
 #include "sys/sys_prewarm_budget.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -59,6 +60,30 @@ int main(void) {
         ++made_lxc;
     }
     check(made_lxc >= 18 && made_lxc <= 22 && rss - 100 * mib < 90 * mib, "a container with 155 MiB free stops near 20 states");
+
+    /* on a 256 MiB board that holds 100 MiB when the prewarm begins, every prewarm state fits the bound, with the
+     * colour and depth targets of any of these sizes already taken */
+    const uint64_t targets[] = {1337ull * 777u * 8u, 419ull * 1999u * 8u};
+    for (size_t t = 0; t < sizeof targets / sizeof *targets; ++t) {
+        uint32_t made = 0;
+        const uint64_t start = 100 * mib + targets[t];
+        rss = start;
+        while (made < SYS_PIPELINE_STATES && sys_prewarm_may_continue(256 * mib, start, rss)) {
+            rss += 4 * mib;
+            ++made;
+        }
+        check(made == SYS_PIPELINE_STATES, "a 256 MiB board holds every prewarm state");
+    }
+    const uint64_t huge = 20000ull * 10984ull * 8u;
+    check(!sys_prewarm_may_continue(256 * mib, huge, huge + 4 * mib), "a target larger than the board stops at once");
+
+    /* texture uploads go in runs of at most 8 MiB of staging memory */
+    check(sys_upload_fits(0, 20000ull * 10984ull * 4u), "a texture larger than a run goes alone");
+    check(!sys_upload_fits(20000ull * 10984ull * 4u, 4), "nothing joins a run past the bound");
+    check(sys_upload_fits(1337ull * 777u * 4u, 419ull * 1999u * 4u), "two textures inside the bound share a run");
+    check(sys_upload_fits(SYS_UPLOAD_RUN_BYTES - 4u, 4), "a run fills to the bound");
+    check(!sys_upload_fits(SYS_UPLOAD_RUN_BYTES - 4u, 8), "a texture past the bound starts the next run");
+    check(!sys_upload_fits(4, UINT64_MAX), "a huge size does not wrap into the run");
 
     if (failures)
         return EXIT_FAILURE;

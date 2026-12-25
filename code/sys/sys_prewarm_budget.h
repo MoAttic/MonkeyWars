@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 /* How much memory the pipeline prewarm may take. A software Vulkan keeps its own copy of the shader for each pipeline it
- * makes (about 4 MiB each on lavapipe), so all 84 states are over 300 MiB, more than a small board has. The prewarm
+ * makes (about 4 MiB each on lavapipe), which a small board cannot spare without bound. The prewarm
  * makes the states in table order (sys_pipeline_states.h) and stops once the memory it has taken is half of the room the
  * process had when it began. States it did not make are made when first used, as before. */
 
@@ -35,6 +35,15 @@ static inline uint64_t sys_prewarm_tighter(uint64_t a, uint64_t b) {
  * meminfo is its own thus keeps to its own room. */
 static inline uint64_t sys_prewarm_limit(uint64_t available, uint64_t used, uint64_t cgroup) {
     return sys_prewarm_tighter(cgroup, available ? used + available : 0);
+}
+
+/* The most staging memory one run of a texture upload takes. A larger set goes in runs, each finished before the next. */
+#define SYS_UPLOAD_RUN_BYTES UINT64_C(8388608)
+
+/* Whether a texture of `next` bytes joins a run that holds `held`. The first texture of a run always does, so a texture
+ * larger than a run goes alone. */
+static inline bool sys_upload_fits(uint64_t held, uint64_t next) {
+    return held == 0 || (held <= SYS_UPLOAD_RUN_BYTES && next <= SYS_UPLOAD_RUN_BYTES - held);
 }
 
 #endif

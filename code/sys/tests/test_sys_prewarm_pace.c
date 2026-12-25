@@ -63,6 +63,13 @@ int main(void) {
               !sys_prewarm_out_of_time(5 * ms + SYS_PREWARM_WINDOW_NS - 1, 5 * ms, SYS_PREWARM_WINDOW_NS),
           "the window wait ends at its limit");
 
+    /* a step of one display period: 984 Hz carries few states, 37 Hz carries many */
+    const uint64_t fast_step = 1000000000ull / 984u, slow_step = 1000000000ull / 37u;
+    check(sys_prewarm_batch(fast_step, 2 * ms, 4, 40) == 2, "a 984 Hz step carries 2 states of half a millisecond");
+    check(sys_prewarm_batch(slow_step, 2 * ms, 4, 60) == 54, "a 37 Hz step carries 54 states of half a millisecond");
+    check(sys_prewarm_batch(fast_step, 30 * ms, 1, 7) == 1, "a slow state is a frame of its own at 984 Hz");
+    check(sys_prewarm_batch(slow_step, 30 * ms, 1, 7) == 1, "a slow state is a frame of its own at 37 Hz");
+
     if (failures)
         return EXIT_FAILURE;
     puts("sys_prewarm_pace: ok");

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The GPU path on whatever Vulkan device SDL picks (a software one with SDL_VIDEODRIVER=offscreen): the init prepares
- * every pipeline state, so the first draw of each of the 84 states afterwards must be fast. It prints the stage times. It
- * skips when no device opens. */
+ * its pipeline states, so the first draw of each of them afterwards must be fast. It prints the stage times. It skips when
+ * no device opens. */
 #include "renderer/r_public.h"
 #include "sys/sys_pipeline_states.h"
 #include "sys/sys_progress_bar.h"
@@ -30,6 +30,7 @@ static bool draw_states(const R_Mesh *mesh, Round *round) {
         SysPipelineState wanted;
         (void)sys_pipeline_state(index, &wanted);
         R_DrawState state = R_DrawStateFromMaterial(&mesh->materials[0]);
+        state.combiner_mode = wanted.combiner;
         state.depth_test = wanted.depth_test;
         state.depth_write = wanted.depth_write;
         state.cull_mode = wanted.cull;
@@ -56,6 +57,80 @@ static bool draw_states(const R_Mesh *mesh, Round *round) {
         }
         R_Free(&commands);
     }
+    return ok;
+}
+
+/**
+ * Draws the quad with one texture and reads the middle of the frame.
+ * @param quad The quad, with the texture set it draws from.
+ * @param texture The index of the texture to draw.
+ * @param color The colour that texture is, as red, green and blue.
+ * @return True when the middle of the frame has that colour.
+ */
+static bool draws_color(const R_Mesh *quad, uint32_t texture, const uint8_t color[3]) {
+    static const float black[] = {0, 0, 0, 1};
+    const R_Material material = {.texture_index = texture, .wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP,
+                                 .filter = R_FILTER_LINEAR, .alpha_mode = R_ALPHA_OPAQUE};
+    R_Mesh mesh = *quad;
+    mesh.materials = &material;
+    R_CommandList commands;
+    R_Begin(&commands, black);
+    R_Pass pass;
+    R_PassInit(&pass);
+    pass.clear_flags = R_CLEAR_ALL;
+    memcpy(pass.clear_color, black, sizeof black);
+    pass.mesh = mesh;
+    pass.has_mesh = true;
+    bool ok = R_SubmitPass(&commands, &pass) && Sys_Render(&commands);
+    R_Free(&commands);
+    unsigned char *rgb = NULL;
+    uint32_t w = 0, h = 0;
+    ok = ok && Sys_CaptureFrameToMemory(&rgb, &w, &h);
+    if (ok) {
+        const unsigned char *middle = rgb + ((size_t)(h / 2u) * w + w / 2u) * 3u;
+        for (int c = 0; ok && c < 3; ++c)
+            ok = color[c] ? middle[c] > 200 : middle[c] < 40;
+    }
+    Sys_FreeCapture(rgb);
+    return ok;
+}
+
+/**
+ * Uploads a texture set too large for one staging run, and draws from each texture at one and at four samples, so every
+ * run arrived and the pipelines were built again for the new sample count.
+ * @param quad The quad to draw.
+ * @return True when every draw showed its texture.
+ */
+static bool textures_upload_in_runs(const R_Mesh *quad) {
+    static const uint8_t colors[3][3] = {{255, 0, 0}, {0, 255, 0}, {0, 0, 255}};
+    static const uint32_t sizes[3][2] = {{1337, 777}, {419, 1999}, {1337, 777}};
+    uint8_t *texels[3] = {NULL, NULL, NULL};
+    R_Texture textures[3];
+    bool ok = true;
+    for (int t = 0; ok && t < 3; ++t) {
+        const size_t pixels = (size_t)sizes[t][0] * sizes[t][1];
+        texels[t] = malloc(pixels * 4u);
+        ok = texels[t] != NULL;
+        for (size_t i = 0; ok && i < pixels; ++i) {
+            memcpy(texels[t] + i * 4u, colors[t], 3u);
+            texels[t][i * 4u + 3u] = 255;
+        }
+        textures[t] = (R_Texture){.width = sizes[t][0], .height = sizes[t][1], .rgba8 = texels[t]};
+    }
+    R_Mesh set = *quad;
+    set.textures = textures;
+    set.texture_count = 3;
+    ok = ok && Sys_SetRenderResources(&set);
+    for (uint32_t samples = 1; ok && samples <= 4; samples *= 4) {
+        ok = Sys_SetMsaa(samples);
+        for (uint32_t t = 0; ok && t < 3; ++t)
+            ok = draws_color(&set, t, colors[t]);
+    }
+    ok = Sys_SetMsaa(1) && ok;
+    for (int t = 0; t < 3; ++t)
+        free(texels[t]);
+    if (!ok)
+        (void)puts("probe: FAIL, a texture uploaded in runs did not draw");
     return ok;
 }
 
@@ -132,8 +207,7 @@ int main(void) {
     printf("probe: %u states drawn, total %llu ms, worst %llu ms\n", first.drawn,
            (unsigned long long)(first.total / 1000000u), (unsigned long long)(first.worst / 1000000u));
     /* Init drew every state once, so the first draw of a state here is a cached one. Scale the software Vulkan bound
-     * with the state count (63 states was 0.5 s prepared vs 9.4 s unprepared; 84+ states scales linearly). A loaded host
-     * passes that bound with prepared states too. The same draws once more tell the two apart: they cost what the first
+     * with the state count. A loaded host passes that bound with prepared states too. The same draws once more tell the two apart: they cost what the first
      * ones did, where a state that had to be built cost about 19 times as much. */
     enum { UNPREPARED_FACTOR = 4 };
     const uint64_t limit_ms = (uint64_t)first.drawn * 60u > 3000u ? (uint64_t)first.drawn * 60u : 3000u;
@@ -146,6 +220,7 @@ int main(void) {
             ok = false;
         }
     }
+    ok = ok && textures_upload_in_runs(&mesh);
     t0 = Sys_Nanoseconds();
     const bool warmed = Sys_PrewarmPipelines();
     printf("probe: prewarm %s %llu ms\n", warmed ? "ok" : "failed", (unsigned long long)((Sys_Nanoseconds() - t0) / 1000000u));

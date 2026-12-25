@@ -5,8 +5,7 @@ Comment: The package contains no game data. On first start the game asks for the
  player's own ROM and extracts its data into the player's user folder.
  Third-party libraries bundled in /usr/lib/games/monkeywars/lib keep their own
  copyright files in /usr/lib/games/monkeywars/licenses/<library>/copyright.
- SOURCES.md and PROVENANCE.md next to the executable list every source and its
- licence.
+ SOURCES.md next to the executable lists every source and its licence.
 
 Files: *
 Copyright: monkeywars contributors

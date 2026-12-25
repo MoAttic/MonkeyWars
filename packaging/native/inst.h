@@ -39,7 +39,7 @@ typedef struct {
     size_t dump_count;
 } InstGame;
 
-/* Generated from the project manifest (cmake/install_facts.cmake). */
+/* Generated from the project manifest (cmake/install.cmake). */
 extern const InstGame inst_game;
 
 /* ---- ROM ---- */

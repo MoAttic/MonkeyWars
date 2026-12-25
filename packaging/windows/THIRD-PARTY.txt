@@ -1,20 +1,12 @@
-Third-party code statically linked into monkeywars.exe (Windows, i686). Each licence text is in licenses/<name>/.
+Third-party code statically linked into monkeywars.exe (Windows, x86_64). Each licence text is in licenses/<name>/.
 
 SDL3                 zlib licence        https://github.com/libsdl-org/SDL
-GLEW 2.2.0           Modified BSD, MIT, Khronos (see its LICENSE.txt)   https://github.com/nigels-com/glew
-libultraship (Fast3D renderer sources, built without the grey bridge; see SOURCES.md)   MIT
-Dear ImGui           MIT
+MoTech               MIT                 https://github.com/MoAttic/MoTech
+Installer kit        MIT
 Monocypher           BSD-2-Clause / CC0
 stb                  MIT / public domain
 ozz-animation 0.17.0 MIT
 Jolt Physics 5.7.0   MIT
-prism-processor      MIT
-SoftRDP              MIT with BSD-3-Clause and MIT notices for derived material
-nlohmann_json 3.11.3 MIT
-spdlog 1.15.2        MIT (bundled fmt: MIT)
-tinyxml2 11.0.0      zlib licence
-libzip 1.11.3        BSD-3-Clause
-zlib 1.3.1           zlib licence
 libgcc, libstdc++    GPL-3.0-or-later with the GCC Runtime Library Exception
 winpthreads          MIT/ZPL (mingw-w64)
 Pixel Sagas Turok    SIL OFL 1.1 (title wordmark artwork; font files not bundled)   https://www.pixelsagas.com/

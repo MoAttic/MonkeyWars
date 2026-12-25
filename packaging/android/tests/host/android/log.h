@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Desktop stand-in for the NDK's <android/log.h>: run_android_game.sh compiles the launcher on the host, where the
+ * lines it sends to logcat go to stdout. */
+#ifndef ANDROID_TEST_HOST_LOG_H
+#define ANDROID_TEST_HOST_LOG_H
+
+#include <stdio.h>
+
+#define ANDROID_LOG_INFO 4
+
+static inline int __android_log_write(int priority, const char *tag, const char *text) {
+    (void)priority;
+    const int written = printf("%s: %s\n", tag, text);
+    (void)fflush(stdout);
+    return written;
+}
+
+#endif

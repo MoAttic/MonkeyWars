@@ -37,12 +37,4 @@ Focused launcher check on a host with SDL3 development files:
 TMPDIR=/tmp packaging/android/tests/run_android_game.sh
 ```
 
-Variadic game wrappers use standard `<stdarg.h>` and `va_list` directly. The
-`varargs` CTest (the retired port layer) verifies native
-varargs forwarding, promotions, alignment and `va_copy`, and can be cross-linked
-with an Android NDK compiler (`-Wall -Wextra -Werror -shared -Wl,--no-undefined`).
-
 The game keeps its packs in `files/user/packs`. With none there it asks for a ROM on start.
-
-`build.sh` records configure/native/Java/APK CPU and wall times in `build/android/timing.tsv`. Repeated builds
-reuse each ABI's configure (Ninja tracks CMake changes), dex and signed APK when their inputs are unchanged.

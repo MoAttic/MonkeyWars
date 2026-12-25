@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* MonkeyWars Setup: Shimmy's installer (wizard, shortcuts, uninstaller) with the port's install callback
- * (inst_shimmy.c) and the clean game, its shader archive and its default settings embedded by cmake/decomp.cmake. */
+ * (inst_shimmy.c) and the game and its default settings embedded by cmake/game.cmake. */
 #include "packaging/native/inst_shimmy.h"
 #include <stddef.h>
 #include <stdint.h>

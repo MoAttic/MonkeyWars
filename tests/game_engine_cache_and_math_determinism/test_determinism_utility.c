@@ -57,11 +57,12 @@ static void weighted_scenario(Digest *digest) {
         Lists_ClearWeightedTable(&table);
         const int count = 1 + (int)(next_input(digest) % 24u);
         for (int i = 0; i < count; i++) {
-            pairs[i * 2] = (s16)(next_input(digest) % 984u);
-            pairs[i * 2 + 1] = (s16)(1u + next_input(digest) % 37u);
-            digest_int(digest, Lists_AppendWeightedEntry(&table, pairs[i * 2], pairs[i * 2 + 1]));
+            s16 *pair = &pairs[(size_t)i * 2u];
+            pair[0] = (s16)(next_input(digest) % 984u);
+            pair[1] = (s16)(1u + next_input(digest) % 37u);
+            digest_int(digest, Lists_AppendWeightedEntry(&table, pair[0], pair[1]));
         }
-        pairs[count * 2] = -1;
+        pairs[(size_t)count * 2u] = -1;
         for (int draw = 0; draw < 8; draw++) {
             digest_int(digest, Lists_ChooseWeightedEntry(pairs));
             digest_int(digest, Lists_ChooseWeightedTableEntry(&table));
@@ -189,7 +190,8 @@ static void memory_helper_scenario(Digest *digest) {
     s32 sorted[419];
     u8 *bytes = (u8 *)words;
     memset(words, digest->poison, sizeof words);
-    for (size_t i = 0; i < sizeof words; i++) {
+    const size_t size = sizeof words;
+    for (size_t i = 0; i < size; i++) {
         bytes[i] = (u8)next_input(digest);
     }
     for (int step = 0; step < 500; step++) {
@@ -197,7 +199,7 @@ static void memory_helper_scenario(Digest *digest) {
         const u32 from = next_input(digest) % 2000u;
         const u32 to = next_input(digest) % 2000u;
         Defs_MoveMemory(bytes + to, bytes + from, count);
-        Defs_MoveMemory(bytes + (to & ~3u), bytes + (from & ~3u), count & ~3);
+        Defs_MoveMemory(bytes + (to & ~3u), bytes + (from & ~3u), (s32)((u32)count & ~3u));
         digest_bytes(digest, words, sizeof words);
         digest_int(digest, Defs_CompareMemory(bytes + to, bytes + to, count));
         /* Unaligned operands take the byte walk. */

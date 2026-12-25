@@ -25,7 +25,7 @@ extern struct CacheResourceBlockView *Cache_AllocateResource(s32 unused, s32 byt
 extern void Cache_UnlockResource(void *unused, CacheResourceNode *resource);
 extern void Cache_TouchResource(void *unused, void *resource);
 
-enum { ARENA_BYTES = 4 << 20, BLOCKS = 48 };
+enum { ARENA_BYTES = 4 * 1024 * 1024, BLOCKS = 48 };
 
 static alignas(16) char s_arena[ARENA_BYTES];
 
@@ -81,7 +81,8 @@ static void heap_scenario(Digest *digest) {
             } else if (how == 1u) {
                 held[slot] = Heap_AllocateFromBack((void *)&g_runtimeHeap, bytes);
             } else {
-                char *wanted = s_arena + (next_input(digest) % (ARENA_BYTES / 16u)) * 16u;
+                const size_t slot16 = next_input(digest) % ((uint32_t)ARENA_BYTES / 16u);
+                char *wanted = s_arena + slot16 * 16u;
                 held[slot] = Heap_AllocateAtAddress((void *)&g_runtimeHeap, wanted, bytes);
             }
             digest_offset(digest, held[slot]);
@@ -109,7 +110,7 @@ static void hash_scenario(Digest *digest) {
             const uint32_t pick = next_input(digest) % 4u;
             if (count < capacity && (count == 0 || pick < 2u)) {
                 /* The step in the high bits keeps every new key distinct and positive. */
-                keys[count] = ((u32)(step + 1) << 16) | (next_input(digest) & 0xFFFFu);
+                keys[count] = ((u32)(step + 1) << 16u) | (next_input(digest) & 0xFFFFu);
                 HashTable_SetResourceByKey(keys[count],
                                            (struct ResourceLoadRequest *)&values[count]);
                 count++;

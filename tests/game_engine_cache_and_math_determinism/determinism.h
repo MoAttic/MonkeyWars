@@ -51,9 +51,9 @@ static inline void digest_float(Digest *digest, float value) {
  */
 static inline uint32_t next_input(Digest *digest) {
     uint32_t x = digest->state;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
+    x ^= x << 13u;
+    x ^= x >> 17u;
+    x ^= x << 5u;
     digest->state = x;
     return x;
 }
@@ -64,7 +64,7 @@ static inline float next_float(Digest *digest, float range) {
 }
 
 __attribute__((noinline)) static void poison_stack(int poison) {
-    volatile unsigned char frame[1 << 16];
+    volatile unsigned char frame[65536];
     for (size_t i = 0; i < sizeof frame; i++) {
         frame[i] = (unsigned char)poison;
     }
@@ -73,7 +73,7 @@ __attribute__((noinline)) static void poison_stack(int poison) {
 static inline uint64_t fresh_run(Scenario scenario, int poison, uint32_t seed) {
     int ends[2];
     Test_Check(pipe(ends) == 0, "a pipe opens");
-    fflush(NULL);
+    Test_Check(fflush(NULL) == 0, "the streams flush");
     const pid_t child = fork();
     Test_Check(child >= 0, "a run forks");
     if (child == 0) {

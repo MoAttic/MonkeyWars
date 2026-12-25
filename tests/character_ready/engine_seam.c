@@ -1,9 +1,25 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file engine_seam.c
- * @brief The engine the option reads go through: no engine runs and every option the character page reads is off.
+ * @brief The engine the option reads go through: no engine runs and every option the character page reads is off. No pack
+ * brings an arena.
  */
+#include "assets/pack_additive.h"
 #include "motech/status.h"
+
+size_t Pack_AdditiveCount(void) {
+    return 0;
+}
+
+const Pack_Additive *Pack_AdditiveAt(size_t index) {
+    (void)index;
+    return nullptr;
+}
+
+const Pack_Arena *Pack_ArenaByLevel(uint32_t level) {
+    (void)level;
+    return nullptr;
+}
 
 void *Sys_Engine(void);
 void *motech_engine_cvars(void *engine);

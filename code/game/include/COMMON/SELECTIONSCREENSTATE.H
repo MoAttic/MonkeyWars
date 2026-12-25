@@ -8,11 +8,23 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
 
+/* A pack character is MENU_KIND_PACK plus its number. The character keys are 128 to 146, so none meets it. */
+enum { MENU_KIND_PACK = 1000 };
+
+/**
+ * Tells which pack character the kind of an entry names.
+ * @param kind A character key, or MENU_KIND_PACK plus the number of a pack character.
+ * @return The number, or -1 for a character key.
+ */
+static inline int Menu_PackNumber(s32 kind) {
+    return kind >= MENU_KIND_PACK ? (int)(kind - MENU_KIND_PACK) : -1;
+}
+
 struct SelectionScreenPlayer {
     void *highlight;
 #line 13
     s32 slotOverlay;
-    s32 kind;
+    s32 kind; /* a character key, or MENU_KIND_PACK plus the number of a pack character */
     s32 selectionState;
     s32 choice;
     ModelPreview model;

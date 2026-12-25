@@ -227,12 +227,14 @@ typedef struct {
 static SquarePage square_page(MwuiRect page, const MwuiWiden *widen)
 {
     const float w = page.x1 - page.x0, h = page.y1 - page.y0;
-    const float cell = fminf(w / (float)MWUI_PAGE_COLUMNS, h / (float)MWUI_PAGE_ROWS);
+    const float cell = fminf(w / fmaxf((float)MWUI_PAGE_COLUMNS, widen->least), h / (float)MWUI_PAGE_ROWS);
     float columns = cell > 0.0f ? w / cell : (float)MWUI_PAGE_COLUMNS;
     if (widen->by > 0.0f && columns > widen->from)
         columns = widen->from + floorf((columns - widen->from) / widen->by) * widen->by;
     if (widen->most > 0.0f && columns > widen->most)
         columns = widen->most;
+    /* w / (w / least) can round to under least, which the steps above would take for one step less. */
+    columns = fmaxf(columns, widen->least);
     return (SquarePage){page.x0 + (w - columns * cell) * 0.5f, page.y0 + (h - (float)MWUI_PAGE_ROWS * cell) * 0.5f, cell,
                         columns};
 }

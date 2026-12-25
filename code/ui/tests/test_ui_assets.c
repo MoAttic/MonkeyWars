@@ -10,6 +10,7 @@
 
 #include "../../../tests/test_check.h"
 #include "../menu_rock.h"
+#include "../portrait_key.h"
 #include "../ui_assets.h"
 #include "ui_test_pack.h"
 
@@ -141,6 +142,65 @@ static void check_edge_fill(void)
     UI_AssetsEdgeFill(px, 0, 0);
 }
 
+/* A cast of one, fixture:scout, whose icon is a picture of the port's own. All of the cast is faked, so none of the real one
+ * is linked. */
+static const Pack_Character g_scout = {
+    .pack = "fixture", .id = "scout", .title = "SCOUT", .icon = "textures/ui/button.png"};
+
+size_t Pack_CastCount(void)
+{
+    return 1;
+}
+
+const Pack_Character *Pack_CastAt(size_t index)
+{
+    return index == 0 ? &g_scout : nullptr;
+}
+
+const Pack_Character *Pack_CastByNumber(int number)
+{
+    return number == PACK_CHARACTER_FIRST ? &g_scout : nullptr;
+}
+
+int Pack_CastFind(const char *name)
+{
+    return strcmp(name, "fixture:scout") == 0 ? PACK_CHARACTER_FIRST : -1;
+}
+
+const char *Pack_CastName(int number)
+{
+    return number == PACK_CHARACTER_FIRST ? "fixture:scout" : nullptr;
+}
+
+/** A portrait number has its picture key, and the key of a pack character loads the icon its pack names. */
+static void check_portraits(const Fixture *fixture)
+{
+    char key[16];
+    UI_PortraitKey(35, key);
+    Test_Check(strcmp(key, "0035") == 0, "a menu portrait is its archive record");
+    UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST, key);
+    Test_Check(strcmp(key, "icon/64") == 0, "a pack portrait is its character number");
+
+    const MoTechImage art[UI_ART_COUNT] = {{1, 1, g_one}, {1, 1, g_one}};
+    UI_Assets *assets = nullptr;
+    MoTechVfs *vfs = motech_vfs_create();
+    motech_vfs_set_fs(vfs, motech_fs_host());
+    Test_Check(vfs && motech_vfs_add_layer(vfs, "ui", UI_ASSET_DIR) == MOTECH_OK &&
+                   UI_AssetsBorrow(fixture->skins, fixture->banks, &fixture->metrics, art, &assets) == MOTECH_OK,
+               "the icon fixture mounts");
+    const MwuiNode scout = {.kind = MWUI_IMAGE, .text_key = "icon/64"};
+    Test_Check(UI_AssetsPrepare(assets, vfs, &scout) == MOTECH_OK && UI_AssetsImage(assets, "icon/64"),
+               "the icon of a pack character loads");
+    static const char *const refused[] = {"icon/65", "icon/0", "icon/64x", "icon/"};
+    for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) {
+        const MwuiNode node = {.kind = MWUI_IMAGE, .text_key = refused[i]};
+        Test_Check(UI_AssetsPrepare(assets, vfs, &node) == MOTECH_ERR_NOT_FOUND && !UI_AssetsImage(assets, refused[i]),
+                   "a number that names no pack character is refused");
+    }
+    UI_AssetsFree(assets);
+    motech_vfs_destroy(vfs);
+}
+
 /**
  * Runs the asset size checks.
  * @return 0 when every check passes
@@ -150,6 +210,7 @@ int main(void)
     static Fixture fixture;
     fixture_fill(&fixture);
     check_refused_sizes(&fixture);
+    check_portraits(&fixture);
     check_edge_fill();
     check_rock(&fixture, 1337, 777);
     check_rock(&fixture, 419, 1999);

@@ -30,11 +30,12 @@ extern void Menu_RandomizeCharacterPreview(s32 player);
 struct SelectionScreenPlayer;
 
 /**
- * Loads the preview model of the character a player's entry names, placed by the roster table for that player's panel.
- * @param entry Entry of the player, with its character key set.
+ * Loads the preview model of the character a player's entry names, placed by the roster table for that player's panel. A
+ * pack character has no preview model to load: its bay is drawn from its look.
+ * @param entry Entry of the player, with its character key or pack kind set.
  * @param player Player slot 0 to 3.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a slot out of range or a key the roster lacks, or MOTECH_ERR_NOT_FOUND when the
- *         loaded world holds no such model.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a slot out of range, a key the roster lacks or a pack character the cast lacks,
+ *         or MOTECH_ERR_NOT_FOUND when the loaded world holds no such model.
  */
 int Menu_LoadCharacterPreview(struct SelectionScreenPlayer *entry, s32 player);
 
@@ -52,13 +53,19 @@ bool Menu_PlayerIsChoosing(s32 player);
 void Menu_OpenCharacters(bool open[]);
 
 /**
- * Gives a choosing player the character of a roster row. Another character starts in its first costume.
+ * Gives a choosing player the character of a roster row or of the cast. Another character starts in its first costume.
  * @param player Player slot 0 to 3.
- * @param row Row of the roster table.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a player who is not choosing, a row out of range or a locked character, or the
- *         refusal of the preview.
+ * @param row Row of the roster table, or 17 plus the place of a pack character in the cast.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a player who is not choosing, a row out of range, a locked character or a pack
+ *         character the play mode does not offer, or the refusal of the preview.
  */
 int Menu_ChoosePlayerCharacter(s32 player, s32 row);
+
+/**
+ * Counts the pack characters the play mode in force offers. A one player trial offers none.
+ * @return The count.
+ */
+int Menu_OfferedPacks(void);
 
 /**
  * Counts the costumes a player's profile holds for a character.

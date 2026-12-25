@@ -7,7 +7,9 @@ set(units
     "${root}/code/game/src/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c"
     "${root}/code/game/src/FRONTEND/KEY/KEY.c"
     "${root}/code/game/src/DATA/NATIVE/canonical_globals.c"
-    "${root}/code/game/src/DATA/OVERLAYS/EIGHT/LINKTABLES/G_MENUPLAYERSCISSORRECTS.c")
+    "${root}/code/game/src/DATA/OVERLAYS/EIGHT/LINKTABLES/G_MENUPLAYERSCISSORRECTS.c"
+    "${root}/code/game/src/FRONTEND/RANDOM/FIGHTER_SEAT.c"
+    "${root}/tests/fighter_seat/cast_fake.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 set_source_files_properties(test_character_bays.c PROPERTIES COMPILE_OPTIONS "-Werror")
 set(target test_character_bays)

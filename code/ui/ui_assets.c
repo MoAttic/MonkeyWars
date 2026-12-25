@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "assets/pack_cast.h"
 #include "assets/pack_texture.h"
 #include "menu_rock.h"
 #include "steel_caps.h"
@@ -480,6 +481,24 @@ void UI_AssetsEdgeFill(uint8_t *rgba, uint32_t width, uint32_t height)
 }
 
 /**
+ * Finds the pack file of an image key.
+ * @param key the key, "icon/<character number>" for the portrait of a pack character, else the name of a menu picture
+ * @param menu receives the path of a menu picture
+ * @return the path, or nullptr for a number that names no pack character or a key too long for a path
+ */
+static const char *image_path(const char *key, char menu[96])
+{
+    if (strncmp(key, "icon/", 5) != 0)
+        return snprintf(menu, 96, "textures/ui/%s.png", key) < 96 ? menu : nullptr;
+    char *end = nullptr;
+    const long number = strtol(key + 5, &end, 10);
+    if (end == key + 5 || *end != '\0' || number < PACK_CHARACTER_FIRST || number >= PACK_CHARACTER_LIMIT)
+        return nullptr;
+    const Pack_Character *character = Pack_CastByNumber((int)number);
+    return character ? character->icon : nullptr;
+}
+
+/**
  * Loads one image key that is not held yet.
  * @param assets the assets
  * @param vfs the vfs
@@ -497,10 +516,9 @@ static int load_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
     } else if (!vfs) {
         status = MOTECH_ERR_NOT_FOUND;
     } else {
-        char path[96];
-        if (snprintf(path, sizeof path, "textures/ui/%s.png", key) >= (int)sizeof path)
-            return MOTECH_ERR_INVALID;
-        status = Pack_ImageLoad(vfs, path, &slot->pixels);
+        char menu[96];
+        const char *path = image_path(key, menu);
+        status = path ? Pack_ImageLoad(vfs, path, &slot->pixels) : MOTECH_ERR_NOT_FOUND;
         if (status == MOTECH_OK) {
             UI_AssetsEdgeFill(slot->pixels.rgba, slot->pixels.width, slot->pixels.height);
             slot->image = (MoTechImage){slot->pixels.width, slot->pixels.height, slot->pixels.rgba};

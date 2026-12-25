@@ -13,7 +13,9 @@
 #include "COMMON/WORLD.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "FRONTEND/EQUIP_LOADEQUIPMENTSELECTIONS.H"
+#include "PORT/FIGHTER_SEAT.H"
 #include "PORT/MENU_SEAM.H"
+#include "assets/pack_cast.h"
 #include "PORT/QUICKMATCH.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
@@ -87,6 +89,10 @@ static int equip_seat(s32 player) {
     Equip_LoadEquipmentSelections(player);
     Menu_PlaceLoadoutItem((struct MenuModelItem *)g_equipmentAndResultsScreen->badges[player], player);
     Equip_SelectEquipmentColumn(player, panel->mode == EQUIP_MODE_FIXED ? EQUIP_COLUMN_OK : 0);
+    /* The bay of a pack character is drawn from its look, so the model of its base body is not loaded. */
+    if (Fighter_Number(record) >= PACK_CHARACTER_FIRST) {
+        return MOTECH_OK;
+    }
     return Menu_LoadLoadoutPreview(&panel->preview, record->character, player);
 }
 

@@ -40,7 +40,8 @@ if(TARGET rw_ui)
     ui_unit(pause_overlay test_pause_overlay.c)
     ui_unit(pak_boot test_pak_boot.c)
     ui_unit(create_match test_create_match.c)
-    foreach(name scene boot assets console text screen prompt_marks steel_caps button_icons prompt_line hud_flash cursor fade menu_parity players_options pause_overlay pak_boot create_match)
+    ui_unit(arena_page test_arena_page.c)
+    foreach(name scene boot assets console text screen prompt_marks steel_caps button_icons prompt_line hud_flash cursor fade menu_parity players_options pause_overlay pak_boot create_match arena_page)
         target_link_libraries(ui_test_${name} PRIVATE "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>"
             Threads::Threads)
     endforeach()
@@ -50,7 +51,7 @@ if(TARGET rw_ui)
         "${PROJECT_SOURCE_DIR}/code/input/tests")
     # The confirm line, and the Rumble Pak notice and the arena page that show it, read the config binds and the seat of Player 1 through the
     # same plugin support.
-    foreach(name prompt_line pause_overlay create_match)
+    foreach(name prompt_line pause_overlay create_match arena_page)
         target_sources(ui_test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code/input/tests/in_test_support.c")
         target_include_directories(ui_test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code/input"
             "${PROJECT_SOURCE_DIR}/code/input/tests")

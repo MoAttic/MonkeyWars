@@ -15,7 +15,9 @@
 #include "COMMON/REQUESTRECAT10.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "SELECT_EVENTS.H"
+#include "PORT/GAME_FAIL.H"
 #include "TYPES.H"
+#include "assets/pack_cast.h"
 #include "motech/status.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/select_state.h"
@@ -45,8 +47,23 @@ static constexpr int SELECT_NEXT_MAIN_MENU = 3;
 /** The tiers a bot of the reward table comes in, as the results name them. */
 static const char *const k_bot_tiers[] = {"EASY", "NORMAL", "HARD"};
 
+static_assert(UI_SELECT_PACKS == PACK_CAST_MAX, "the page has a square for every pack character");
+
 /**
- * Copies the seats of the character page and the characters that may be chosen.
+ * Keeps the title under the grid while a seat stands on its pack character, else shows none.
+ * @param state The select state with its seats set.
+ */
+static void keep_named(UI_SelectState *state) {
+    for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
+        if (state->seat[player].seated && state->seat[player].cell == UI_SELECT_ROSTER + state->named) {
+            return;
+        }
+    }
+    state->named = -1;
+}
+
+/**
+ * Copies the seats of the character page, the characters that may be chosen and the titles of the pack characters.
  * @param state Receives them.
  */
 static void snapshot_characters(UI_SelectState *state) {
@@ -54,18 +71,26 @@ static void snapshot_characters(UI_SelectState *state) {
 
     memset(state->seat, 0, sizeof state->seat);
     Menu_OpenCharacters(state->open);
+    state->packs = Menu_OfferedPacks();
+    for (int i = 0; i < state->packs; i++) {
+        (void)snprintf(state->pack_title[i], sizeof state->pack_title[i], "%s", Pack_CastAt((size_t)i)->title);
+    }
     if (!menu) {
+        state->named = -1;
         return;
     }
     for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
         const SelectionScreenPlayer *slot = &menu->players[player];
         const int costumes = Menu_CountCostumes(player, slot->kind);
+        const int pack = Menu_PackNumber(slot->kind);
         state->seat[player] = (UI_SelectSeat){.seated = slot->selectionState > 0,
                                               .choosing = Menu_PlayerIsChoosing(player),
-                                              .cell = Key_FindCharacterPreviewRow(slot->kind),
+                                              .cell = pack >= 0 ? UI_SELECT_ROSTER + pack - PACK_CHARACTER_FIRST
+                                                                : Key_FindCharacterPreviewRow(slot->kind),
                                               .costume = slot->choice,
                                               .costumes = costumes > UI_SELECT_COSTUMES ? UI_SELECT_COSTUMES : costumes};
     }
+    keep_named(state);
 }
 
 /**
@@ -116,6 +141,7 @@ static void snapshot_bots(UI_SelectState *state) {
     const int bots = Join_CountUsedSlots();
 
     state->bots = bots;
+    state->packs = (int)Pack_CastCount(); /* a bot row may hold any character of the cast */
     if (state->bot < 0 || state->bot >= bots) {
         state->bot = 0;
     }
@@ -124,9 +150,19 @@ static void snapshot_bots(UI_SelectState *state) {
         const struct PlayerJoinRequestEntry *entry = &g_joinRequestEntries[i];
         UI_SelectBot *bot = &state->join[i];
         const bool tiered = entry->variant >= 0 && (size_t)entry->variant < sizeof k_bot_tiers / sizeof k_bot_tiers[0];
-        bot->cell = Key_FindKeyIndex(entry->id);
+        const char *model = entry->name;
+        if (entry->id >= PACK_CHARACTER_FIRST) {
+            const Pack_Character *pack = Pack_CastByNumber(entry->id);
+            if (pack == nullptr) {
+                G_Fatal("bot %d plays character %d, which no pack has", i + 1, (int)entry->id);
+            }
+            model = pack->title;
+            bot->cell = UI_SELECT_ROSTER + entry->id - PACK_CHARACTER_FIRST;
+        } else {
+            bot->cell = Key_FindKeyIndex(entry->id);
+        }
         bot->team = entry->word8;
-        (void)snprintf(bot->name, sizeof bot->name, "%s", entry->name);
+        (void)snprintf(bot->name, sizeof bot->name, "%s", model);
         (void)snprintf(bot->tier, sizeof bot->tier, "%s", tiered ? k_bot_tiers[entry->variant] : "");
     }
     state->join_gauntlet = Match_StateGet()->selection == 0;
@@ -179,10 +215,17 @@ static int select_character_action(const MwuiAction *action) {
         return MOTECH_OK;
     }
     int *cursor = &UI_SelectStateGet()->cursor[player];
+    int *named = &UI_SelectStateGet()->named;
     const bool accept = action->kind == MWUI_ACT_ACTIVATE;
-    if (id >= UI_SELECT_ID_CHARACTER_CELL && id < UI_SELECT_ID_CHARACTER_CELL + UI_SELECT_ROSTER) {
+    const bool roster = id >= UI_SELECT_ID_CHARACTER_CELL && id < UI_SELECT_ID_CHARACTER_CELL + UI_SELECT_ROSTER;
+    const bool pack = id >= UI_SELECT_ID_PACK_CELL && id < UI_SELECT_ID_PACK_CELL + UI_SELECT_PACKS;
+    if (roster || pack) {
         *cursor = UI_SELECT_ID_NONE;
-        const int chosen = Menu_ChoosePlayerCharacter(player, id - UI_SELECT_ID_CHARACTER_CELL);
+        const int chosen = Menu_ChoosePlayerCharacter(
+            player, pack ? UI_SELECT_ROSTER + id - UI_SELECT_ID_PACK_CELL : id - UI_SELECT_ID_CHARACTER_CELL);
+        if (chosen == MOTECH_OK) {
+            *named = pack ? id - UI_SELECT_ID_PACK_CELL : -1;
+        }
         if (chosen != MOTECH_OK || !accept) {
             return chosen;
         }
@@ -191,6 +234,7 @@ static int select_character_action(const MwuiAction *action) {
     }
     if (id == UI_SELECT_ID_CHARACTER_RANDOM) {
         *cursor = id;
+        *named = -1;
         if (accept) {
             (void)Select_PlayCue(SELECT_CUE_ACCEPT);
             Menu_RandomizeCharacterPreview(player);
@@ -199,6 +243,7 @@ static int select_character_action(const MwuiAction *action) {
     }
     if (id == UI_SELECT_ID_CHARACTER_COSTUME) {
         *cursor = id;
+        *named = -1;
         if (accept) {
             (void)Select_PlayCue(SELECT_CUE_COSTUME);
             return Menu_StepPlayerCostume(player);

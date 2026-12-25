@@ -28,8 +28,10 @@
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "MENU/MENU_MODELS.H"
 #include "MENU/PAUSELOADOUT.H"
+#include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
+#include "assets/pack_cast.h"
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "test_check.h"
@@ -941,6 +943,45 @@ static void check_medals(void) {
     Test_Check(awarded[0] == -1, "a medal is given once");
 }
 
+/** A pack character is chosen, named under the grid and seated as a look on the base body. A trial offers none. */
+static void check_pack_character(void) {
+    const int number = PACK_CHARACTER_FIRST;
+    const char *title = Pack_CastByNumber(number)->title;
+
+    open_characters(1);
+    const UI_SelectState *state = shown(UI_SELECT_OWNER_CHARACTER);
+    Test_Check(state->packs == (int)Pack_CastCount() && state->named == -1 && strcmp(state->pack_title[0], title) == 0,
+               "the page holds the cast and names nobody yet");
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK && entry_of(0)->kind == MENU_KIND_PACK + number,
+               "the cursor chooses the pack character it stands on");
+    state = shown(UI_SELECT_OWNER_CHARACTER);
+    Test_Check(state->seat[0].cell == UI_SELECT_ROSTER && state->seat[0].costumes == 1 && state->named == 0,
+               "it has one costume and its title stands under the grid");
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_COSTUME, 0) == MOTECH_OK &&
+                   shown(UI_SELECT_OWNER_CHARACTER)->named == -1,
+               "a move off the portraits takes the title away");
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_EQUIPMENT &&
+                   g_gameSettings.playerSettings[0].character == FIGHTER_BODY_CHARACTER &&
+                   Fighter_Number(&g_gameSettings.playerSettings[0]) == number,
+               "the confirmed pack character is a look on the base body");
+    Equip_EndSelection();
+
+    open_characters(1);
+    g_gameSettings.controllerMode = 1;
+    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->packs == 0 &&
+                   act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_ERR_INVALID &&
+                   entry_of(0)->kind < MENU_KIND_PACK,
+               "a one player trial offers no pack character");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
+
+    const struct PlayerJoinRequestEntry bot = g_joinRequestEntries[0];
+    g_joinRequestEntries[0].id = number;
+    s_select.bot = 0;
+    Test_Check(strcmp(shown(UI_SELECT_OWNER_JOIN)->join_model, title) == 0, "a pack bot shows its title");
+    g_joinRequestEntries[0] = bot;
+}
+
 /**
  * Runs the Create Match checks.
  * @return 0 when every check passed
@@ -963,5 +1004,6 @@ int main(void) {
     check_table_edges();
     check_viewports();
     check_medals();
+    check_pack_character();
     return 0;
 }

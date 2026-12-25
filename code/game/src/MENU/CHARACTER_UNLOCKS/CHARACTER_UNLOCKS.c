@@ -29,6 +29,9 @@ PreviewFit g_selectPreviewFit;
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/SCREEN_SWITCH.H"
+#include "PORT/FIGHTER_BODY.H"
+#include "PORT/FIGHTER_SEAT.H"
+#include "assets/pack_cast.h"
 
 extern s32 Selection_DestroyCharacterSelectionMenu(void);
 
@@ -129,6 +132,7 @@ static void preview_fill(bool flash) {
 typedef struct Portrait {
     ModelPreview *model;
     s32 *flash; /* nullptr for a portrait that never flashes */
+    int pack;   /* the number of a pack character, drawn from its look and not from the model, 0 for none */
 } Portrait;
 
 /** The fighters of the mission tree in its upper and lower bay, nullptr for a bay with none. */
@@ -155,7 +159,8 @@ static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
         for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
             SelectionScreenPlayer *entry = &menu->players[i];
             if (entry->selectionState == 1 || entry->selectionState == 3) {
-                out[i] = (Portrait){&entry->model, &entry->tintFramesLeft};
+                const int number = Menu_PackNumber(entry->kind);
+                out[i] = (Portrait){&entry->model, &entry->tintFramesLeft, number > 0 ? number : 0};
             }
         }
         return UI_SELECT_ID_CHARACTER_VIEW;
@@ -163,7 +168,9 @@ static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
     if (top == UI_SELECT_OWNER_EQUIPMENT && g_equipmentAndResultsScreen != NULL) {
         for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
             if (g_equipmentAndResultsScreen->panels[i].state != EQUIP_PANEL_EMPTY) {
+                const int number = Fighter_Number(&g_gameSettings.playerSettings[i]);
                 out[i].model = &g_equipmentAndResultsScreen->panels[i].preview;
+                out[i].pack = number >= PACK_CHARACTER_FIRST ? number : 0;
             }
         }
         return UI_SELECT_ID_EQUIP_VIEW;
@@ -235,7 +242,11 @@ void Menu_DrawCharacterPreviews(void) {
         }
         /* The parts of a portrait share one depth, cleared of the world and of the portrait before. */
         Hud_DepthClear();
-        Preview_DrawModelPreview(portraits[i].model);
+        if (portraits[i].pack != 0) {
+            Fighter_DrawPortrait(portraits[i].pack, i);
+        } else {
+            Preview_DrawModelPreview(portraits[i].model);
+        }
     }
     preview_fill(false);
     g_selectPreviewState = (R_ModelState){0};
@@ -292,6 +303,10 @@ int Menu_LoadLoadoutPreview(ModelPreview *model, s32 character, s32 player) {
 int Menu_LoadCharacterPreview(SelectionScreenPlayer *entry, s32 player) {
     if (entry == NULL || player < 0 || player >= UI_SELECT_PLAYERS) {
         return MOTECH_ERR_INVALID;
+    }
+    const int pack = Menu_PackNumber(entry->kind);
+    if (pack >= 0) {
+        return Pack_CastByNumber(pack) != nullptr ? MOTECH_OK : MOTECH_ERR_INVALID;
     }
     const CharacterRosterRow *row = &g_frontendKeyEntries[Key_FindCharacterPreviewRow(entry->kind)];
     if (row->key != entry->kind) {
@@ -376,26 +391,39 @@ void Menu_OpenCharacters(bool open[]) {
     }
 }
 
+int Menu_OfferedPacks(void) {
+    return g_gameSettings.controllerMode == SELECT_MODE_ONE_PLAYER_TRIAL ? 0 : (int)Pack_CastCount();
+}
+
 int Menu_ChoosePlayerCharacter(s32 player, s32 row) {
     SelectionScreenPlayer *entry = choosing_entry(player);
     u8 unlocked[4] = {0};
+    s32 kind;
 
-    if (entry == nullptr || row < 0 || row >= SELECT_ROSTER) {
+    if (entry == nullptr || row < 0 || row >= SELECT_ROSTER + Menu_OfferedPacks()) {
         return MOTECH_ERR_INVALID;
     }
-    character_unlock_bits(unlocked);
-    if (!Defs_TestBit(unlocked, row)) {
-        return MOTECH_ERR_INVALID;
+    if (row < SELECT_ROSTER) {
+        character_unlock_bits(unlocked);
+        if (!Defs_TestBit(unlocked, row)) {
+            return MOTECH_ERR_INVALID;
+        }
+        kind = g_frontendKeyEntries[row].key;
+    } else {
+        kind = MENU_KIND_PACK + PACK_CHARACTER_FIRST + (row - SELECT_ROSTER);
     }
-    if (entry->kind == g_frontendKeyEntries[row].key) {
+    if (entry->kind == kind) {
         return MOTECH_OK; /* the costume stays with the character */
     }
-    entry->kind = g_frontendKeyEntries[row].key;
+    entry->kind = kind;
     entry->choice = 0;
     return Menu_LoadCharacterPreview(entry, player);
 }
 
 s32 Menu_CountCostumes(s32 player, s32 key) {
+    if (Menu_PackNumber(key) >= 0) {
+        return 1; /* a pack character has one look */
+    }
     /* A profile counts no costume for a character it never earned one for: the first costume is always there. */
     if (player < 0 || player >= UI_SELECT_PLAYERS) {
         return 1;
@@ -432,11 +460,12 @@ static void seat_roster(const SelectionScreenState *menu) {
         if (i >= UI_SELECT_PLAYERS || menu->players[i].selectionState != SELECT_STATE_CONFIRMED) {
             continue;
         }
-        const s32 character = Key_GetCharacterPreviewModel(menu->players[i].kind);
+        const int pack = Menu_PackNumber(menu->players[i].kind);
+        const s32 character = pack >= 0 ? pack : Key_GetCharacterPreviewModel(menu->players[i].kind);
         slot->locked = 0;
         slot->enabled = 1;
         slot->slot = (u8)i;
-        slot->character = (s8)character;
+        Fighter_Seat(slot, (int)character);
         slot->variant = (u8)menu->players[i].choice;
         if (g_gameSettings.controllerMode == SELECT_MODE_ONE_PLAYER_TRIAL) {
             g_profileCharacterSelections[(size_t)i * 400] = (unsigned char)character;
@@ -456,9 +485,16 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
     if (entry == nullptr) {
         return MOTECH_ERR_INVALID;
     }
-    character_unlock_bits(unlocked);
-    if (!Defs_TestBit(unlocked, Key_FindCharacterPreviewRow(entry->kind))) {
-        return MOTECH_ERR_INVALID;
+    const int pack = Menu_PackNumber(entry->kind);
+    if (pack >= 0) {
+        if (pack - PACK_CHARACTER_FIRST >= Menu_OfferedPacks()) {
+            return MOTECH_ERR_INVALID;
+        }
+    } else {
+        character_unlock_bits(unlocked);
+        if (!Defs_TestBit(unlocked, Key_FindCharacterPreviewRow(entry->kind))) {
+            return MOTECH_ERR_INVALID;
+        }
     }
     entry->selectionState = SELECT_STATE_CONFIRMED;
     entry->tintFramesLeft = 1;

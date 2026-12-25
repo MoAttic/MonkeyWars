@@ -74,6 +74,7 @@ typedef struct {
     float from, by, most; /* the page is from cells wide, then wider by whole steps of by cells up to most. A step of 0 takes
                              every width, and a window narrower than from takes the whole of it */
     float left, right;    /* the cells at the two edges a spare box keeps clear of */
+    float least; /* the page is never narrower than so many cells. A window with less room gets smaller cells. 0 for none */
 } MwuiWiden;
 
 /* The rows the four directions lead to from a row, 0 for a direction that leads nowhere. */

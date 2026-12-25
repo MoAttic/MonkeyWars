@@ -13,7 +13,10 @@
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "ONSCRN/HUD_DRAW.H"
+#include "PORT/FIGHTER_BODY.H"
+#include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
+#include "assets/pack_cast.h"
 #include "motech/status.h"
 #include "renderer/r_model.h"
 #include "test_check.h"
@@ -28,6 +31,7 @@ extern PreviewFit g_selectPreviewFit;
 
 void *g_characterSelectionMenu;
 EquipmentScreen *g_equipmentAndResultsScreen;
+Shared_Game g_gameSettings;
 s32 g_hudReferenceViewportWidth = GRID_W;
 s32 g_hudReferenceViewportHeight = GRID_H;
 s32 g_menuModelFillEnabled;
@@ -129,9 +133,51 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     return s_model_missing ? NULL : &self->copy4;
 }
 
+/** The pack characters drawn since the last reset, with the preview state each was drawn under. */
+static struct {
+    int count, number, seat;
+    R_ModelState state;
+} s_looks;
+
+void Fighter_DrawPortrait(int number, int seat) {
+    s_looks.count++;
+    s_looks.number = number;
+    s_looks.seat = seat;
+    s_looks.state = g_selectPreviewState;
+}
+
 /** Clears what the fakes counted. */
 static void reset(void) {
     s_fills = s_clears = s_portraits = s_loads = 0;
+    s_looks.count = 0;
+}
+
+/** A seat with a pack character draws its look into its bay, on the character page and on the loadout page. */
+static void check_looks(void) {
+    static SelectionScreenState menu;
+    static EquipmentScreen loadout;
+    menu.phase = 3;
+    menu.players[1].selectionState = 1;
+    menu.players[1].kind = MENU_KIND_PACK + PACK_CHARACTER_FIRST;
+    g_characterSelectionMenu = &menu;
+    s_top = UI_SELECT_OWNER_CHARACTER;
+    reset();
+    Menu_DrawCharacterPreviews();
+    Test_Check(s_looks.count == 1 && s_looks.number == PACK_CHARACTER_FIRST && s_looks.seat == 1 && s_portraits == 0 &&
+                   s_fills == 1 && s_looks.state.preview && s_looks.state.owner == 2 && s_looks.state.scissor.enabled,
+               "a pack character is drawn from its look into the bay of its seat");
+    g_characterSelectionMenu = NULL;
+
+    loadout.panels[3].state = EQUIP_PANEL_CHOOSING;
+    Fighter_Seat(&g_gameSettings.playerSettings[3], PACK_CHARACTER_FIRST);
+    g_equipmentAndResultsScreen = &loadout;
+    s_top = UI_SELECT_OWNER_EQUIPMENT;
+    reset();
+    Menu_DrawCharacterPreviews();
+    Test_Check(s_looks.count == 1 && s_looks.number == PACK_CHARACTER_FIRST && s_looks.seat == 3 && s_portraits == 0,
+               "the loadout page draws the look too");
+    g_equipmentAndResultsScreen = NULL;
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
 }
 
 /** Gives a model the loader never saw its pull back. */
@@ -259,6 +305,11 @@ static void check_load(void) {
     s_model_missing = true;
     Test_Check(Menu_LoadCharacterPreview(&entry, 0) == MOTECH_ERR_NOT_FOUND, "a model the world lacks is reported");
     s_model_missing = false;
+    reset();
+    entry.kind = MENU_KIND_PACK + PACK_CHARACTER_FIRST;
+    Test_Check(Menu_LoadCharacterPreview(&entry, 0) == MOTECH_OK && s_loads == 0, "a pack character loads no preview model");
+    entry.kind = MENU_KIND_PACK + PACK_CHARACTER_LIMIT;
+    Test_Check(Menu_LoadCharacterPreview(&entry, 0) == MOTECH_ERR_INVALID, "a pack character the cast lacks is refused");
 }
 
 /** The name tables go by roster row, and the match settings hold the character number: each number finds its own row. */
@@ -276,6 +327,7 @@ static void check_names(void) {
  */
 int main(void) {
     check_draw();
+    check_looks();
     check_load();
     check_names();
     return 0;

@@ -21,6 +21,7 @@
 #include "../archive_art.h"
 #include "../screens/console_frame.h"
 #include "../screens/console_page.h"
+#include "../portrait_key.h"
 #include "../preview_fit.h"
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
@@ -39,10 +40,12 @@ static struct {
     int opaque[RECORDS];  /* those drawn at full alpha */
     MwuiRect span[RECORDS]; /* the box around every quad of each archive picture */
     MwuiRect rock;          /* the box around every quad of the rock */
+    MwuiRect icon[UI_SELECT_PACKS]; /* the box of the portrait of each pack character */
 } s_drawn;
 
 static const uint8_t *s_rock; /* the pixels of the rock the backdrop draws */
 static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
+static uint8_t s_icons[UI_SELECT_PACKS][PICTURE * PICTURE * 4];
 static uint8_t s_font[(UI_FONT_COLUMNS * GLYPH_CELL) * (UI_FONT_ROWS * GLYPH_CELL) * 4];
 static UI_SelectState s_game;
 static MwuiAction s_action;
@@ -122,6 +125,10 @@ static int r_quad(void *self, const MoTechQuad *quad) {
             cover(&s_drawn.span[i], quad);
         }
     }
+    for (int i = 0; i < UI_SELECT_PACKS; i++) {
+        if (quad->image->rgba == s_icons[i])
+            cover(&s_drawn.icon[i], quad);
+    }
     return MOTECH_OK;
 }
 static int r_slice(void *self, const MoTech9Slice *slice) {
@@ -179,6 +186,14 @@ static UI_Assets *fixture_assets(void) {
         memset(s_pictures[i], 200, sizeof s_pictures[i]);
         pictures[i] = (MoTechImage){PICTURE, PICTURE, s_pictures[i]};
         Test_Check(UI_AssetsAddImage(assets, key, &pictures[i]) == MOTECH_OK, "one set holds the whole archive");
+    }
+    static MoTechImage icons[UI_SELECT_PACKS];
+    for (int i = 0; i < UI_SELECT_PACKS; i++) {
+        char key[16];
+        UI_PortraitKey(PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST + i, key);
+        memset(s_icons[i], 180, sizeof s_icons[i]);
+        icons[i] = (MoTechImage){PICTURE, PICTURE, s_icons[i]};
+        Test_Check(UI_AssetsAddImage(assets, key, &icons[i]) == MOTECH_OK, "and the portraits of the whole cast");
     }
     return assets;
 }
@@ -556,6 +571,65 @@ static void check_characters(const UI_Assets *assets) {
 }
 
 /**
+ * With pack characters the page takes rings of squares beside the grid: every portrait is whole and square between the
+ * consoles at every shape of window, four seats reach each one, and the title of the one a cursor chose stands under the grid.
+ * @param assets The assets.
+ */
+static void check_cast(const UI_Assets *assets) {
+    static const char *const cursors[UI_SELECT_PLAYERS] = UI_ART_CURSORS;
+    static const float sizes[][2] = {{1024, 768}, {1280, 720}, {3440, 1440}};
+    static const int counts[] = {1, 13, UI_SELECT_PACKS};
+    for (size_t c = 0; c < sizeof counts / sizeof counts[0]; c++) {
+        const int packs = counts[c];
+        memset(&s_game, 0, sizeof s_game);
+        for (int i = 0; i < UI_SELECT_ROSTER; i++)
+            s_game.open[i] = true;
+        s_game.packs = packs;
+        s_game.named = -1;
+        for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+            s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = true, .costumes = 1,
+                                             .cell = UI_SELECT_ROSTER + (packs - 1) * i / (UI_SELECT_PLAYERS - 1)};
+        open_page(UI_SELECT_OWNER_CHARACTER);
+        draw_everywhere(assets, "character select with a cast");
+        Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_PACK_CELL, "the cursor starts on the player's pack character");
+        check_reach(UI_SELECT_ID_PACK_CELL);
+        for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
+            const float w = sizes[s][0], h = sizes[s][1];
+            memset(&s_drawn, 0, sizeof s_drawn);
+            Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
+            const MwuiRect left = s_drawn.span[picture_of(UI_ART_CONSOLE_LEFT)];
+            const MwuiRect right = s_drawn.span[picture_of(UI_ART_CONSOLE_RIGHT)];
+            for (int i = 0; i < packs; i++) {
+                const MwuiRect at = s_drawn.icon[i];
+                Test_Check(at.x1 > at.x0 && fabsf((at.x1 - at.x0) - (at.y1 - at.y0)) <= 1.0f, "a portrait is whole and square");
+                Test_Check(at.x0 >= left.x1 - 1.0f && at.x1 <= right.x0 + 1.0f && at.y0 >= 0.0f && at.y1 <= h,
+                           "a portrait stands between the consoles");
+                UI_SceneRow row;
+                Test_Check(row_of(UI_SELECT_ID_PACK_CELL + i, &row) && row.focusable, "a portrait has its button");
+            }
+            for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
+                const MwuiRect mark = s_drawn.span[picture_of(cursors[i])];
+                const MwuiRect at = s_drawn.icon[s_game.seat[i].cell - UI_SELECT_ROSTER];
+                Test_Check(mark.x0 <= at.x0 && mark.x1 >= at.x1 && mark.y0 <= at.y0 && mark.y1 >= at.y1,
+                           "a seat's cursor frames its pack character");
+            }
+        }
+        for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+            check_view(UI_SELECT_ID_CHARACTER_VIEW + i);
+    }
+    memset(&s_drawn, 0, sizeof s_drawn);
+    Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws");
+    const int untitled = s_drawn.glyphs;
+    s_game.named = 0;
+    (void)snprintf(s_game.pack_title[0], sizeof s_game.pack_title[0], "SCOUT");
+    Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the title refreshes");
+    memset(&s_drawn, 0, sizeof s_drawn);
+    Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK && s_drawn.glyphs > untitled,
+               "the title of the chosen pack character stands under the grid");
+    memset(&s_game, 0, sizeof s_game);
+}
+
+/**
  * Checks that every seat walks its own rack and no other.
  * @param first The first seat that still chooses.
  * @param column The slot every cursor stands on.
@@ -893,6 +967,7 @@ int main(void) {
     UI_ScreensMatch();
     UI_ScreensPause();
     check_characters(assets);
+    check_cast(assets);
     check_paired_bays();
     check_bay_crop();
     check_widescreen(assets);

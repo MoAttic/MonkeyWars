@@ -376,7 +376,7 @@ static void console_frames(void) {
     R_ConsoleSet(true, NULL);
     Test_Check(console_glyphs(console, 3.0) == 0u, "no text keeps the last text");
 
-    enum { LONG = 1 << 20 };
+    enum { LONG = 1048576 };
     char *text = malloc(LONG + 1);
     Test_Check(text != NULL, "memory for a long text");
     memset(text, 'a', LONG);

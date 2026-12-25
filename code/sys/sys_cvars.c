@@ -45,6 +45,11 @@ static const char *const renderer_choices[] = {"auto", "opengl", "vulkan", "soft
 static const char *const channel_choices[] = {"auto", "mono", "stereo", "5.1", "7.1", nullptr};
 static const char *const spatial_choices[] = {"off", "hrtf", "surround", nullptr};
 static const char *const scope_choices[] = {"lan", "direct", nullptr};
+/* The lines the picture is rendered at, 0 for the window's own size times r_renderScale. */
+static const char *const render_lines_choices[] = {"0", "240", "480", "720", "1080", nullptr};
+static const char *const aa_method_choices[] = {"msaa", "ssaa", nullptr};
+/* The anti-aliasing level: 0 off, else the samples of each pixel. */
+static const char *const aa_level_choices[] = {"0", "2", "4", "8", nullptr};
 
 #define ARCHIVE MOTECH_CVAR_ARCHIVE
 #define TOGGLE(name, def) {name, def, ARCHIVE, SYS_KIND_TOGGLE, 0, 1, nullptr}
@@ -75,7 +80,9 @@ static const SysCvarRow table[] = {
     {MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME, ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     RANGE("r_brightness", "50", 0, 100),
     RANGE("r_textureFilter", "0", 0, 2),
-    RANGE("r_msaa", "0", 0, 8),
+    CHOICE("r_msaa", "0", aa_level_choices),
+    CHOICE("r_aaMethod", "msaa", aa_method_choices),
+    CHOICE("r_renderLines", "0", render_lines_choices),
     RANGE("r_fov", "0", 0, 110),
     RANGE("r_fov1", "0", 0, 110),
     RANGE("r_fov2", "0", 0, 110),

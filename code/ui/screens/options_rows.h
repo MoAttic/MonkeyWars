@@ -20,7 +20,7 @@ extern "C" {
 #endif
 
 /** Most rows one options page holds. */
-#define OPT_MAX_ROWS 24
+#define OPT_MAX_ROWS 32
 /** Node id of a tabbed options page's top tab selector. */
 #define OPT_TAB_ID 100
 /** Most bytes of one row value text. */
@@ -68,6 +68,12 @@ typedef struct OptCaption {
     int rom_id;       /**< A cartridge string id (rom_text.h), or 0. */
 } OptCaption;
 
+/** One setting a preset row writes. */
+typedef struct OptPresetValue {
+    const char *cvar;  /**< Cvar name, or nullptr to end a preset. */
+    const char *value; /**< Cvar text the preset writes. */
+} OptPresetValue;
+
 /** One row of a page table. */
 typedef struct OptRow {
     OptRowKind kind;
@@ -80,6 +86,9 @@ typedef struct OptRow {
     int section;                    /**< Tab index on a tabbed page, or -1 to show on every tab. */
     bool percent;                   /**< Format a whole range value with a trailing percent sign. */
     bool experimental;              /**< The row is marked Experimental in its caption. */
+    /** A button that writes these settings once and binds no cvar, or nullptr. Its kind is OPT_ROW_CHOICE, which the
+     *  action dispatch turns on a press. The settings stay ordinary rows the player can change afterwards. */
+    const OptPresetValue *preset;
 } OptRow;
 
 /** One options screen: its owner id, optional tabs and its rows. */
@@ -177,7 +186,7 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity);
 float Options_RowLevel(const OptRow *row);
 
 /**
- * Turns one row by a step.
+ * Turns one row by a step. A preset row writes every one of its settings, or none when one of them is not registered.
  * @param row Row table entry.
  * @param delta Minus one or one.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing cvar, MOTECH_ERR_UNSUPPORTED for a greyed output row, or the

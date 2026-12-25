@@ -7,6 +7,12 @@
  * in call order. Every texture goes through R_RegisterTexture, so one registry holds all of them. R_FrameEnd captures
  * the finished list as an immutable R_FramePacket. The api end_frame draws that list on the platform and presents it,
  * inline on the calling thread when cvar r_smp is 0 and through the render thread of r_smp.c when it is 1.
+ *
+ * Four picture settings apply to each presented frame, each from its own cvar, none changing another. r_renderLines draws
+ * the picture at that many lines with the aspect of the frame, 0 at the frame's own size. r_aaMethod says how r_msaa,
+ * the anti-aliasing level, is made: msaa by the samples the platform holds, ssaa by drawing that many times the pixels
+ * with one sample each. r_renderScaleSmooth is the blur of the video output, the smooth filter that takes a picture of
+ * another size to the window. A supersampled picture larger than the window is filtered on the way down in any case.
  */
 #include "renderer/r_plugin.h"
 
@@ -15,6 +21,7 @@
 #include "renderer/r_hud.h"
 #include "renderer/r_model.h"
 #include "renderer/r_smp.h"
+#include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "sys/sys_perf.h"
 
@@ -31,6 +38,22 @@
 
 /** Clip depth every 2D draw uses. Depth test and write are off, so the value only has to be inside 0..1. */
 #define R_PLUGIN_DEPTH 0.0f
+
+/** The fewest and the most lines a fixed render resolution takes. */
+#define R_PLUGIN_LINES_MIN 120u
+#define R_PLUGIN_LINES_MAX 4320u
+
+/** The longest side of a target of a fixed render resolution, and of a supersampled one. */
+#define R_PLUGIN_TARGET_EDGE 16384u
+#define R_PLUGIN_SUPERSAMPLE_EDGE 8192u
+
+/** The picture settings of one presented frame. */
+typedef struct PictureSettings {
+    uint32_t lines;   /* lines of the picture, 0 for the size of the frame */
+    uint32_t samples; /* the anti-aliasing level: 0 off, else 2, 4 or 8 */
+    bool supersample; /* the level is made of more pixels and not of more samples */
+    bool vi_blur;     /* a picture of another size than the window is filtered smooth */
+} PictureSettings;
 
 /** The recording of the frame in flight and the platform it is drawn on. */
 static struct {
@@ -67,6 +90,7 @@ static struct {
     R_CommandList commands;
     R_FramePacket packet;
     bool replayable; /* the last frame finished through end_frame, with or without native passes, for R_FrameReplay */
+    bool msaa_suppressed; /* supersampling holds the platform at one sample */
     bool latched; /* the open frame holds a late latch camera offset */
     double latch_yaw, latch_pitch; /* the offset in radians, spent when the frame ends */
 } frame;
@@ -1022,6 +1046,188 @@ static void note_picture(void) {
 }
 
 /**
+ * Reads the text of a whole number cvar that holds one of a few values.
+ *
+ * @param text Cvar text.
+ * @param out Receives the number.
+ * @return True for digits alone, at most four of them.
+ */
+static bool picture_number(const char *text, uint32_t *out) {
+    uint32_t number = 0;
+    size_t digits = 0;
+    for (; text[digits]; ++digits) {
+        if (text[digits] < '0' || text[digits] > '9' || digits >= 4)
+            return false;
+        number = number * 10u + (uint32_t)(text[digits] - '0');
+    }
+    *out = number;
+    return digits != 0;
+}
+
+/**
+ * Reads the four picture cvars. A value outside its setting is refused, never replaced.
+ *
+ * @param out Receives the settings.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a cvar that is not registered or MOTECH_ERR_INVALID for a bad value.
+ */
+static int read_picture(PictureSettings *out) {
+    const MoTechCvarRegistry *cvars = motech_engine_cvars(Sys_Engine());
+    const char *lines = Sys_CvarText(cvars, "r_renderLines");
+    const char *method = Sys_CvarText(cvars, "r_aaMethod");
+    const char *level = Sys_CvarText(cvars, "r_msaa");
+    const char *blur = Sys_CvarText(cvars, "r_renderScaleSmooth");
+    if (!lines || !method || !level || !blur)
+        return fail(MOTECH_ERR_NOT_FOUND, "a picture cvar is not registered");
+    if (!picture_number(lines, &out->lines) ||
+        (out->lines != 0 && (out->lines < R_PLUGIN_LINES_MIN || out->lines > R_PLUGIN_LINES_MAX)))
+        return fail(MOTECH_ERR_INVALID, "r_renderLines is not 0 or a count of lines");
+    out->supersample = !strcmp(method, "ssaa");
+    if (!out->supersample && strcmp(method, "msaa") != 0)
+        return fail(MOTECH_ERR_INVALID, "r_aaMethod is not msaa or ssaa");
+    if (!picture_number(level, &out->samples) ||
+        (out->samples != 0 && out->samples != 2 && out->samples != 4 && out->samples != 8))
+        return fail(MOTECH_ERR_INVALID, "r_msaa is not 0, 2, 4 or 8");
+    uint32_t smooth = 0;
+    if (!picture_number(blur, &smooth) || smooth > 1)
+        return fail(MOTECH_ERR_INVALID, "r_renderScaleSmooth is not 0 or 1");
+    out->vi_blur = smooth != 0;
+    return MOTECH_OK;
+}
+
+/**
+ * The size the picture of a frame is drawn at. A fixed count of lines keeps the aspect of the frame. Supersampling then
+ * multiplies the pixels by the level, as far as the longest side of a supersampled target allows.
+ *
+ * @param picture Settings of the frame.
+ * @param width Receives the target width.
+ * @param height Receives the target height.
+ */
+static void picture_size(const PictureSettings *picture, uint32_t *width, uint32_t *height) {
+    uint64_t w = frame.width, h = frame.height;
+    if (picture->lines != 0) {
+        w = ((uint64_t)frame.width * picture->lines + frame.height / 2u) / frame.height;
+        w = w ? w : 1u;
+        h = picture->lines;
+        if (w > R_PLUGIN_TARGET_EDGE) {
+            h = h * R_PLUGIN_TARGET_EDGE / w;
+            h = h ? h : 1u;
+            w = R_PLUGIN_TARGET_EDGE;
+        }
+    }
+    if (picture->supersample && picture->samples > 1) {
+        const double longest = (double)(w > h ? w : h);
+        const double factor = fmin(sqrt((double)picture->samples), (double)R_PLUGIN_SUPERSAMPLE_EDGE / longest);
+        if (factor > 1.0) {
+            w = (uint64_t)llround((double)w * factor);
+            h = (uint64_t)llround((double)h * factor);
+        }
+    }
+    *width = (uint32_t)w;
+    *height = (uint32_t)h;
+}
+
+/**
+ * Divides and rounds toward minus infinity.
+ *
+ * @param value Dividend.
+ * @param by Divisor above zero.
+ * @return The quotient.
+ */
+static int64_t floor_divide(int64_t value, int64_t by) {
+    return value / by - (value % by < 0 ? 1 : 0);
+}
+
+/**
+ * Moves the viewport and scissor of every pass of the built list from the size of the frame to the size of the target.
+ * The recorded passes a replay keeps are not written. A scissor edge rounds outward, so views that share an edge leave no
+ * pixel out.
+ *
+ * @param width Target width.
+ * @param height Target height.
+ */
+static void scale_commands(uint32_t width, uint32_t height) {
+    const float sx = (float)width / (float)frame.width, sy = (float)height / (float)frame.height;
+    for (size_t i = 0; i < frame.commands.pass_count; ++i) {
+        R_Pass *pass = &frame.commands.passes[i];
+        pass->viewport.x *= sx;
+        pass->viewport.y *= sy;
+        pass->viewport.width *= sx;
+        pass->viewport.height *= sy;
+        if (!pass->scissor.enabled)
+            continue;
+        const int64_t x0 = floor_divide((int64_t)pass->scissor.x * width, frame.width);
+        const int64_t y0 = floor_divide((int64_t)pass->scissor.y * height, frame.height);
+        const int64_t x1 = -floor_divide(-((int64_t)pass->scissor.x + pass->scissor.width) * width, frame.width);
+        const int64_t y1 = -floor_divide(-((int64_t)pass->scissor.y + pass->scissor.height) * height, frame.height);
+        pass->scissor.x = (int32_t)x0;
+        pass->scissor.y = (int32_t)y0;
+        pass->scissor.width = (uint32_t)(x1 - x0);
+        pass->scissor.height = (uint32_t)(y1 - y0);
+    }
+}
+
+/**
+ * Tells whether a supersampled picture has more lines than the window shows. Such a picture is averaged on the way down,
+ * since a point sample would throw away the pixels supersampling drew.
+ *
+ * @param picture Settings of the frame.
+ * @param lines Lines of the target.
+ * @return True when the way to the window must filter whatever the blur says.
+ */
+static bool resolves_down(const PictureSettings *picture, uint32_t lines) {
+    uint32_t width = 0, height = 0;
+    if (!picture->supersample || picture->samples <= 1)
+        return false;
+    if (!frame.sys->video_size || !frame.sys->video_size(&width, &height))
+        height = frame.height; /* no window to ask: the frame is what is shown */
+    return lines > height;
+}
+
+/**
+ * Puts the picture settings into force for the built frame: the samples, the size of the target and the output filter.
+ * Without a host there are no settings and the frame draws as recorded.
+ *
+ * @param width Receives the width the picture is drawn at.
+ * @param height Receives the height the picture is drawn at.
+ * @return MOTECH_OK, the refusal of a setting, MOTECH_ERR_UNSUPPORTED for a platform without the call a setting needs or
+ *         MOTECH_ERR_IO when the platform refused it.
+ */
+static int apply_picture(uint32_t *width, uint32_t *height) {
+    *width = frame.width;
+    *height = frame.height;
+    if (!Sys_Host())
+        return MOTECH_OK;
+    PictureSettings picture = {0};
+    const int status = read_picture(&picture);
+    if (status != MOTECH_OK)
+        return status;
+    /* Supersampling draws one sample a pixel. The platform takes the level back when the method leaves it, and is left to
+     * the live settings while the method stays msaa. */
+    if (picture.supersample || frame.msaa_suppressed) {
+        if (!frame.sys->set_msaa)
+            return fail(MOTECH_ERR_UNSUPPORTED, "the platform cannot set the sample count");
+        const uint32_t samples = picture.supersample || picture.samples == 0 ? 1u : picture.samples;
+        if (!frame.sys->set_msaa(samples))
+            return fail(MOTECH_ERR_IO, "the platform refused the sample count");
+        frame.msaa_suppressed = picture.supersample;
+    }
+    picture_size(&picture, width, height);
+    const bool smooth = picture.vi_blur || resolves_down(&picture, *height);
+    if (frame.sys->set_world_smooth) {
+        if (!frame.sys->set_world_smooth(smooth ? 1 : 0))
+            return fail(MOTECH_ERR_IO, "the platform refused the output filter");
+    } else if (smooth) {
+        return fail(MOTECH_ERR_UNSUPPORTED, "the platform cannot filter its output");
+    }
+    if (*width == frame.width && *height == frame.height)
+        return MOTECH_OK;
+    if (!frame.sys->set_render_size(*width, *height))
+        return fail(MOTECH_ERR_UNSUPPORTED, "the platform refused the render resolution");
+    scale_commands(*width, *height);
+    return MOTECH_OK;
+}
+
+/**
  * Finishes the frame, draws it and presents it. Inline on this thread when r_smp is 0, through the render thread when 1.
  *
  * @param self Unused.
@@ -1035,12 +1241,20 @@ static int api_end_frame(void *self) {
     frame.in_frame = false;
     frame.latched = false;
     int status = built;
+    uint32_t width = frame.width, height = frame.height;
     if (built == MOTECH_OK) {
         note_picture();
-        if (!frame.sys->render(&frame.commands))
-            status = fail(MOTECH_ERR_IO, "the platform refused the frame");
-        else if (!frame.sys->present())
-            status = fail(MOTECH_ERR_IO, "the platform could not present the frame");
+        status = apply_picture(&width, &height);
+        if (status == MOTECH_OK) {
+            if (!frame.sys->render(&frame.commands))
+                status = fail(MOTECH_ERR_IO, "the platform refused the frame");
+            else if (!frame.sys->present())
+                status = fail(MOTECH_ERR_IO, "the platform could not present the frame");
+        }
+        /* The game and its menus lay out against the size the frame began with until the next one begins. Present has
+         * drained the render thread, so this costs no wait. */
+        if ((width != frame.width || height != frame.height) && !frame.sys->set_render_size(frame.width, frame.height))
+            status = fail(MOTECH_ERR_IO, "the platform refused the frame size back");
     }
     drop_draws();
     /* A menu only frame has no native pass, and its replay draws the menus afresh over an empty world all the same. */
@@ -1049,8 +1263,8 @@ static int api_end_frame(void *self) {
         frame.pass_count = 0;
     if (status == MOTECH_OK) {
         frame.have_picture = true;
-        frame.picture_width = frame.width;
-        frame.picture_height = frame.height;
+        frame.picture_width = width;
+        frame.picture_height = height;
     }
     return status;
 }

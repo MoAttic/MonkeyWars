@@ -4,12 +4,15 @@
  */
 #include "renderer/r_plugin.h"
 #include "renderer/r_smp.h"
+#include "sys/sys_cvars.h"
+#include "sys/sys_engine.h"
 #include "test_check.h"
 #include "test_matrix.h"
 
 #include <SDL3/SDL_stdinc.h>
 #include <math.h>
 #include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -24,6 +27,14 @@ static const float slice_cut_y[4] = {0, 1, 3, SLICE_H};
 static _Atomic uint32_t rendered, presented, uploads;
 static _Atomic size_t last_keep;
 static uint32_t size_w, size_h;
+/* What the last drawn list was drawn with: the target size, and the viewport and scissor of its last pass. A present
+ * drains the render thread, so the calling thread reads them after a frame ended. */
+static uint32_t drawn_w, drawn_h;
+static R_Viewport drawn_viewport;
+static R_Scissor drawn_scissor;
+/* The picture calls of the platform. */
+static uint32_t samples_set, samples_calls;
+static int smooth_set = -1;
 
 /**
  * Fake platform: records the fixed render size.
@@ -73,6 +84,12 @@ static bool fake_update_resources(const R_Mesh *resources, size_t keep) {
  */
 static bool fake_render(const R_CommandList *commands) {
     atomic_fetch_add(&rendered, 1);
+    drawn_w = size_w;
+    drawn_h = size_h;
+    if (commands->pass_count) {
+        drawn_viewport = commands->passes[commands->pass_count - 1].viewport;
+        drawn_scissor = commands->passes[commands->pass_count - 1].scissor;
+    }
     return R_Validate(commands);
 }
 
@@ -95,12 +112,12 @@ static bool fake_present(void) {
  * @return True when memory was available.
  */
 static bool fake_capture(unsigned char **rgb, uint32_t *width, uint32_t *height) {
-    *rgb = malloc((size_t)size_w * size_h * 3u);
+    *rgb = malloc((size_t)drawn_w * drawn_h * 3u);
     if (!*rgb)
         return false;
-    memset(*rgb, 0x40, (size_t)size_w * size_h * 3u);
-    *width = size_w;
-    *height = size_h;
+    memset(*rgb, 0x40, (size_t)drawn_w * drawn_h * 3u);
+    *width = drawn_w;
+    *height = drawn_h;
     return true;
 }
 
@@ -595,8 +612,226 @@ static void replay(bool smp) {
     R_PluginShutdown();
 }
 
+/**
+ * Fake platform: records the sample count.
+ *
+ * @param samples Samples of each pixel.
+ * @return Always true.
+ */
+static bool fake_set_msaa(uint32_t samples) {
+    samples_set = samples;
+    ++samples_calls;
+    return true;
+}
+
+/**
+ * Fake platform: records the output filter.
+ *
+ * @param on 1 for the smooth filter.
+ * @return Always true.
+ */
+static bool fake_set_world_smooth(int on) {
+    smooth_set = on;
+    return true;
+}
+
+/**
+ * Draws one frame of a size whose last quad fills the right half of it.
+ *
+ * @param width Frame width.
+ * @param height Frame height.
+ * @return The status of the end of the frame.
+ */
+static int half_frame(uint32_t width, uint32_t height) {
+    const MoTechRendererApi *api = R_RendererApi();
+    const MoTechQuad full = {{0, 0, (float)width, (float)height}, {0, 0, 0, 0}, nullptr, {9, 9, 9, 255}};
+    Test_Check(api->begin_frame(api->self, width, height) == MOTECH_OK, "a picture frame begins");
+    Test_Check(api->set_viewport(api->self, (MoTechViewport){(int32_t)(width / 2), 0, (int32_t)(width - width / 2),
+                                                             (int32_t)height}) == MOTECH_OK &&
+                   api->draw_quad(api->self, &full) == MOTECH_OK,
+               "a quad in the right half");
+    return api->end_frame(api->self);
+}
+
+/** A size in pixels. */
+typedef struct Extent {
+    uint32_t w, h;
+} Extent;
+
+/**
+ * Checks that a frame of a size is drawn at a target size, with its right half scaled to it and the frame size put back.
+ *
+ * @param size Frame size.
+ * @param target Size the picture is drawn at.
+ */
+static void draws_at(Extent size, Extent target) {
+    const uint32_t width = size.w, height = size.h, target_w = target.w, target_h = target.h;
+    Test_Check(half_frame(width, height) == MOTECH_OK, "the picture frame presents");
+    if (drawn_w != target_w || drawn_h != target_h)
+        (void)fprintf(stderr, "%ux%u drew at %ux%u, wanted %ux%u\n", width, height, drawn_w, drawn_h, target_w, target_h);
+    Test_Check(drawn_w == target_w && drawn_h == target_h, "the picture has the size its settings ask");
+    const uint32_t left = (uint32_t)((uint64_t)(width / 2) * target_w / width);
+    Test_Check(drawn_scissor.x == (int32_t)left && (uint32_t)drawn_scissor.x + drawn_scissor.width == target_w &&
+                   drawn_scissor.y == 0 && drawn_scissor.height == target_h,
+               "the scissor follows the target");
+    Test_Check(fabsf(drawn_viewport.x + drawn_viewport.width - (float)target_w) < 0.01f &&
+                   fabsf(drawn_viewport.height - (float)target_h) < 0.01f,
+               "the viewport follows the target");
+    Test_Check(size_w == width && size_h == height, "the frame size is back after the present");
+    uint32_t read_w = 0, read_h = 0;
+    Test_Check(R_RendererApi()->readback_rgba(nullptr, nullptr, 0, &read_w, &read_h) == MOTECH_ERR_FULL &&
+                   read_w == target_w && read_h == target_h,
+               "the readback has the size of the picture");
+}
+
+/**
+ * Sets one cvar of the engine.
+ *
+ * @param engine The engine.
+ * @param name Cvar name.
+ * @param value Cvar text.
+ */
+static void set_cvar(MoTechEngine *engine, const char *name, const char *value) {
+    Test_Check(motech_cvar_set(motech_engine_cvars(engine), name, value) == MOTECH_OK, "a picture cvar sets");
+}
+
+/**
+ * The four picture settings on a bound engine: render resolution, anti-aliasing method and level and the output blur.
+ *
+ * @param smp True to draw on the render thread.
+ */
+static void picture_settings(bool smp) {
+    const R_HostSys sys = {.present = fake_present,
+                           .capture_to_memory = fake_capture,
+                           .free_capture = fake_free_capture,
+                           .render_target_size = fake_render_target_size,
+                           .update_resources = fake_update_resources,
+                           .render = fake_render,
+                           .set_msaa = fake_set_msaa,
+                           .set_world_smooth = fake_set_world_smooth,
+                           .set_render_size = fake_set_render_size};
+    MoTechEngine *engine = motech_engine_create(nullptr);
+    Test_Check(engine != nullptr && Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "an engine with cvars");
+    Sys_EngineBind(engine);
+    Test_Check(R_PluginBind(&sys, smp) == MOTECH_OK, "the picture platform binds");
+    samples_calls = 0;
+    smooth_set = -1;
+
+    /* The defaults draw at the frame's own size, unsmoothed, and leave the samples to the live settings. */
+    draws_at((Extent){1337, 777}, (Extent){1337, 777});
+    Test_Check(samples_calls == 0 && smooth_set == 0, "the defaults touch no sample count");
+
+    /* 240 lines keep the aspect of the frame, whatever its size. */
+    set_cvar(engine, "r_renderLines", "240");
+    draws_at((Extent){1337, 777}, (Extent){413, 240});
+    draws_at((Extent){419, 1999}, (Extent){50, 240});
+    draws_at((Extent){20000, 10984}, (Extent){437, 240});
+    Test_Check(samples_calls == 0 && smooth_set == 0, "the resolution changes no other setting");
+
+    /* The blur is the output filter alone: the size stays. */
+    set_cvar(engine, "r_renderScaleSmooth", "1");
+    draws_at((Extent){1337, 777}, (Extent){413, 240});
+    Test_Check(smooth_set == 1 && samples_calls == 0, "the blur changes no other setting");
+
+    /* A level under msaa is the platform's: the live settings hold it, the size stays. */
+    set_cvar(engine, "r_msaa", "4");
+    draws_at((Extent){1337, 777}, (Extent){413, 240});
+    Test_Check(samples_calls == 0, "msaa leaves the samples to the live settings");
+
+    /* Supersampling draws level times the pixels with one sample each, over the chosen lines. */
+    set_cvar(engine, "r_aaMethod", "ssaa");
+    draws_at((Extent){1337, 777}, (Extent){826, 480});
+    Test_Check(samples_set == 1 && smooth_set == 1, "supersampling draws one sample and keeps the blur");
+    set_cvar(engine, "r_renderLines", "0");
+    draws_at((Extent){1337, 777}, (Extent){2674, 1554});
+    set_cvar(engine, "r_renderScaleSmooth", "0");
+    draws_at((Extent){1337, 777}, (Extent){2674, 1554});
+    Test_Check(smooth_set == 1, "a supersampled picture past the frame is averaged down with the blur off");
+    set_cvar(engine, "r_renderLines", "240");
+    draws_at((Extent){1337, 777}, (Extent){826, 480});
+    Test_Check(smooth_set == 0, "a supersampled picture under the frame follows the blur");
+    set_cvar(engine, "r_renderLines", "0");
+    set_cvar(engine, "r_msaa", "2");
+    draws_at((Extent){1337, 777}, (Extent){1891, 1099});
+    set_cvar(engine, "r_msaa", "8");
+    draws_at((Extent){3840, 2160}, (Extent){8192, 4608});       /* the longest side stops at the supersample limit */
+    draws_at((Extent){20000, 10984}, (Extent){20000, 10984});   /* a frame past the limit keeps its own size */
+    set_cvar(engine, "r_msaa", "0");
+    draws_at((Extent){419, 1999}, (Extent){419, 1999});
+
+    /* Leaving supersampling gives the platform its level back once. */
+    set_cvar(engine, "r_msaa", "4");
+    set_cvar(engine, "r_aaMethod", "msaa");
+    const uint32_t calls = samples_calls;
+    draws_at((Extent){1337, 777}, (Extent){1337, 777});
+    Test_Check(samples_calls == calls + 1 && samples_set == 4, "msaa takes the level back");
+    draws_at((Extent){1337, 777}, (Extent){1337, 777});
+    Test_Check(samples_calls == calls + 1, "and only once");
+
+    /* A replay at any present rate draws the recorded passes at the chosen lines, never scaling them twice. */
+    set_cvar(engine, "r_renderLines", "240");
+    const MoTechRendererApi *api = R_RendererApi();
+    R_Pass world;
+    R_PassInit(&world);
+    world.clear_flags = R_CLEAR_ALL;
+    Test_Check(R_FrameBegin(1337, 777) == MOTECH_OK && R_FramePass(&world) == MOTECH_OK &&
+                   api->end_frame(api->self) == MOTECH_OK,
+               "a world frame presents");
+    const unsigned rates[] = {37, 984};
+    for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r)
+        for (unsigned i = 0; i < rates[r]; ++i)
+            Test_Check(R_FrameReplay(1337, 777) == MOTECH_OK && api->end_frame(api->self) == MOTECH_OK &&
+                           drawn_w == 413 && drawn_h == 240 && size_w == 1337,
+                       "a replay draws at the chosen lines");
+    R_PluginShutdown();
+
+    /* A platform that cannot set samples refuses supersampling and draws nothing. */
+    R_HostSys bare = sys;
+    bare.set_msaa = nullptr;
+    set_cvar(engine, "r_aaMethod", "ssaa");
+    Test_Check(R_PluginBind(&bare, smp) == MOTECH_OK, "a platform with no sample call binds");
+    uint32_t before = atomic_load(&rendered);
+    Test_Check(half_frame(64, 48) == MOTECH_ERR_UNSUPPORTED, "supersampling is refused");
+    R_SmpDrain();
+    Test_Check(atomic_load(&rendered) == before, "a refused frame is not drawn");
+    R_PluginShutdown();
+    Sys_EngineBind(nullptr);
+    motech_engine_destroy(engine);
+
+    /* A registry without the table's checks can hold a bad value: the plugin refuses it, and a missing cvar too. */
+    engine = motech_engine_create(nullptr);
+    Test_Check(engine != nullptr, "a bare engine");
+    Sys_EngineBind(engine);
+    MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
+    Test_Check(R_PluginBind(&sys, smp) == MOTECH_OK, "the platform binds again");
+    Test_Check(half_frame(64, 48) == MOTECH_ERR_NOT_FOUND, "a missing picture cvar is named");
+    static const char *const names[] = {"r_renderLines", "r_aaMethod", "r_msaa", "r_renderScaleSmooth"};
+    static const char *const good[] = {"0", "msaa", "0", "0"};
+    static const struct {
+        int setting;
+        const char *value;
+    } bad[] = {{0, "119"}, {0, "4321"}, {0, "-240"}, {0, "240p"}, {0, ""},  {0, "99999999999"},
+               {1, "fxaa"}, {1, ""},    {2, "3"},    {2, "16"},   {3, "2"}, {3, "on"}};
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i)
+        Test_Check(motech_cvar_register(cvars, names[i], good[i], 0) != nullptr, "a bare picture cvar");
+    before = atomic_load(&rendered);
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        set_cvar(engine, names[bad[i].setting], bad[i].value);
+        Test_Check(half_frame(64, 48) == MOTECH_ERR_INVALID, "a bad value is refused");
+        set_cvar(engine, names[bad[i].setting], good[bad[i].setting]);
+    }
+    R_SmpDrain();
+    Test_Check(atomic_load(&rendered) == before, "no refused frame is drawn");
+    Test_Check(half_frame(64, 48) == MOTECH_OK, "the good values draw again");
+    R_PluginShutdown();
+    Sys_EngineBind(nullptr);
+    motech_engine_destroy(engine);
+}
+
 int main(void) {
     startup_thread_failure();
+    picture_settings(false);
+    picture_settings(true);
     replay(false);
     replay(true);
     run(false);

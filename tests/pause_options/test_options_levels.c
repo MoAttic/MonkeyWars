@@ -119,7 +119,10 @@ int main(void) {
             const OptRow *row = &page->rows[r];
             const bool valued = row->kind == OPT_ROW_TOGGLE || row->kind == OPT_ROW_RANGE ||
                                 row->kind == OPT_ROW_FRACTION || row->kind == OPT_ROW_CHOICE;
-            Test_Check(!valued || (row->cvar && motech_cvar_find(cvars, row->cvar)), "every option row has a cvar");
+            Test_Check(!valued || row->preset || (row->cvar && motech_cvar_find(cvars, row->cvar)),
+                       "every option row but a preset has a cvar");
+            for (const OptPresetValue *at = row->preset; at && at->cvar; ++at)
+                Test_Check(motech_cvar_find(cvars, at->cvar) != nullptr, "every preset setting has a cvar");
             /* A credits line takes its words from the roll and is the one row with no caption. */
             const char *caption = Options_RowCaption(row);
             Test_Check((caption == nullptr) == (row->kind == OPT_ROW_CREDIT), "every row but a credits line has a caption");
@@ -188,7 +191,7 @@ int main(void) {
     Test_Check(Options_TabSet(video, 1) == MOTECH_OK, "a tab sets directly");
     tree = Options_PageBuild(video, &focus);
     Test_Check(tree && !strcmp(tree->children[0].text_key, "GRAPHICS"), "the set tab shows");
-    Test_Check(Options_TabSet(video, 3) == MOTECH_ERR_INVALID && Options_TabSet(video, -1) == MOTECH_ERR_INVALID,
+    Test_Check(Options_TabSet(video, 4) == MOTECH_ERR_INVALID && Options_TabSet(video, -1) == MOTECH_ERR_INVALID,
                "a tab past either end is refused");
     Test_Check(Options_TabSet(Options_PageFind(20001), 0) == MOTECH_ERR_INVALID, "a page with no tabs refuses a tab");
     Options_TabReset(video);

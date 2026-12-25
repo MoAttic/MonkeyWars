@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The options row tables over the real cvar table: every page registers and builds, tabbed pages switch sections cleanly,
- * frame interpolation is absent from Video Options, anti-aliasing formats OFF/2X/4X/8X, percentages show %, and r_smp
+ * frame interpolation is absent from Video Options, the N64 preset and the picture settings, percentages show %, and r_smp
  * stays an Experimental toggle that defaults to 0 under Enhanced Options. Every check runs with r_smp 0 and again with 1. */
 #include "motech/audio.h"
 #include "motech/cvar.h"
@@ -243,6 +243,122 @@ static void check_display(MoTechCvarRegistry *cvars) {
     }
 }
 
+/** The cvars of the picture settings: render resolution, anti-aliasing method and level, blur and texture filter. */
+static const char *const k_picture_cvars[] = {"r_renderLines", "r_aaMethod", "r_msaa", "r_renderScaleSmooth",
+                                              "r_textureFilter"};
+enum { PICTURE_CVARS = sizeof k_picture_cvars / sizeof k_picture_cvars[0] };
+
+/**
+ * Copies the texts of the picture cvars.
+ * @param cvars Registry.
+ * @param out Receives one text for each.
+ */
+static void picture_read(const MoTechCvarRegistry *cvars, char out[PICTURE_CVARS][16]) {
+    for (int i = 0; i < PICTURE_CVARS; ++i)
+        (void)snprintf(out[i], sizeof out[i], "%s", motech_cvar_find(cvars, k_picture_cvars[i])->string);
+}
+
+/**
+ * The N64 preset and the four picture rows of the Picture tab.
+ * @param cvars Registry.
+ */
+static void check_picture(MoTechCvarRegistry *cvars) {
+    static const struct {
+        const char *caption;
+        const char *cvar;
+        int count;
+        const char *values[5];
+        const char *labels[5];
+    } rows[] = {
+        {"RENDER RESOLUTION:", "r_renderLines", 5, {"0", "240", "480", "720", "1080"},
+         {"WINDOW", "240P (ORIGINAL)", "480P", "720P", "1080P"}},
+        {"AA METHOD:", "r_aaMethod", 2, {"msaa", "ssaa"}, {"MSAA", "SUPERSAMPLE"}},
+        {"AA LEVEL:", "r_msaa", 4, {"0", "2", "4", "8"}, {"OFF", "2X", "4X", "8X"}},
+        {"VI BLUR:", "r_renderScaleSmooth", 2, {"0", "1"}, {"OFF", "ON"}},
+    };
+    static const char *const want[PICTURE_CVARS] = {"240", "msaa", "4", "1", "0"};
+    int preset_id = 0, scale_id = 0, id = 0, focus = 0;
+    const OptRow *preset = row_named(20002, "N64 PRESET", &preset_id);
+    Test_Check(preset && preset->section == 2 && preset->preset && !preset->cvar, "the preset is a button with no cvar");
+    Test_Check(Options_TabSet(Options_PageFind(20002), 2) == MOTECH_OK, "the Picture tab shows");
+    Test_Check(node_of(20002, preset_id, &focus)->kind == MWUI_BUTTON, "the preset draws as a button");
+    Test_Check(Options_RowSetLevel(preset, 1.0f) == MOTECH_ERR_INVALID, "a button holds no level");
+
+    /* Each row turns through every value both ways and moves no other setting. */
+    for (size_t r = 0; r < sizeof rows / sizeof rows[0]; ++r) {
+        const OptRow *row = row_named(20002, rows[r].caption, &id);
+        Test_Check(row && row->section == 2 && !strcmp(row->cvar, rows[r].cvar), "the row stands on the Picture tab");
+        Test_Check(motech_cvar_set(cvars, rows[r].cvar, rows[r].values[0]) == MOTECH_OK, "the row starts at its first");
+        char before[PICTURE_CVARS][16], after[PICTURE_CVARS][16];
+        picture_read(cvars, before);
+        for (int step = 1; step <= rows[r].count * 2; ++step) {
+            const int delta = step <= rows[r].count ? 1 : -1;
+            const int at = step <= rows[r].count ? step % rows[r].count
+                                                 : (rows[r].count * 2 - step) % rows[r].count;
+            Test_Check(turn(20002, id, delta) == MOTECH_OK, "the row turns");
+            holds(cvars, rows[r].cvar, rows[r].values[at]);
+            reads(row, rows[r].labels[at]);
+            picture_read(cvars, after);
+            for (int c = 0; c < PICTURE_CVARS; ++c)
+                Test_Check(!strcmp(k_picture_cvars[c], rows[r].cvar) || !strcmp(before[c], after[c]),
+                           "a turned setting moves no other");
+        }
+    }
+
+    /* One press writes exactly the original console's values, whatever stood before, and leaves the rest alone. */
+    static const char *const messy[PICTURE_CVARS] = {"1080", "ssaa", "8", "0", "2"};
+    for (int i = 0; i < PICTURE_CVARS; ++i)
+        Test_Check(motech_cvar_set(cvars, k_picture_cvars[i], messy[i]) == MOTECH_OK, "other settings stand");
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_RENDER_SCALE, "75") == MOTECH_OK, "a render scale stands");
+    const int refreshed = s_refreshed;
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ACTIVATE, preset_id, 0, 0, 0}) == MOTECH_OK &&
+                   s_refreshed == refreshed + 1,
+               "the preset applies and the page refreshes");
+    for (int i = 0; i < PICTURE_CVARS; ++i)
+        holds(cvars, k_picture_cvars[i], want[i]);
+    holds(cvars, SYS_CVAR_RENDER_SCALE, "75");
+    Test_Check(turn(20002, preset_id, 1) == MOTECH_OK, "a second press holds the same values");
+    for (int i = 0; i < PICTURE_CVARS; ++i)
+        holds(cvars, k_picture_cvars[i], want[i]);
+
+    /* The render scale is greyed, not changed, while the lines are fixed. */
+    const OptRow *scale = row_named(20002, "RENDER SCALE:", &scale_id);
+    Test_Check(Options_TabSet(Options_PageFind(20002), 0) == MOTECH_OK, "the Display tab shows");
+    Test_Check(scale && node_of(20002, scale_id, &focus)->disabled, "fixed lines grey the render scale");
+
+    /* The settings stay ordinary rows after the preset. */
+    const OptRow *level = row_named(20002, "AA LEVEL:", &id);
+    Test_Check(turn(20002, id, -1) == MOTECH_OK, "the level turns after the preset");
+    reads(level, "2X");
+    holds(cvars, "r_renderLines", "240");
+    holds(cvars, "r_renderScaleSmooth", "1");
+    Test_Check(motech_cvar_set(cvars, "r_renderLines", "0") == MOTECH_OK &&
+                   !node_of(20002, scale_id, &focus)->disabled,
+               "the window's own lines free the render scale");
+    holds(cvars, SYS_CVAR_RENDER_SCALE, "75");
+
+    /* A value outside a setting is refused and the setting stays. */
+    static const struct {
+        const char *cvar, *value;
+    } bad[] = {{"r_renderLines", "241"}, {"r_renderLines", "-240"}, {"r_renderLines", "20000"},
+               {"r_renderLines", ""},    {"r_aaMethod", "fxaa"},    {"r_aaMethod", "MSAA"},
+               {"r_msaa", "1"},          {"r_msaa", "3"},           {"r_msaa", "16"},
+               {"r_renderScaleSmooth", "2"}, {"r_textureFilter", "3"}};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        char before[16];
+        (void)snprintf(before, sizeof before, "%s", motech_cvar_find(cvars, bad[i].cvar)->string);
+        Test_Check(motech_cvar_set(cvars, bad[i].cvar, bad[i].value) != MOTECH_OK, "a bad value is refused");
+        holds(cvars, bad[i].cvar, before);
+    }
+
+    /* A preset naming a cvar that is not registered writes nothing. */
+    static const OptPresetValue broken[] = {{"r_renderLines", "1080"}, {"no_such_cvar", "1"}, {nullptr, nullptr}};
+    const OptRow ghost = {.kind = OPT_ROW_CHOICE, .caption = {.text = "GHOST"}, .preset = broken};
+    Test_Check(Options_RowAdjust(&ghost, 1) == MOTECH_ERR_NOT_FOUND, "a broken preset is refused");
+    holds(cvars, "r_renderLines", "0");
+    Options_TabReset(Options_PageFind(20002));
+}
+
 /**
  * AUDIO DEVICE on the Audio Output page.
  * @param cvars Registry.
@@ -379,7 +495,8 @@ static void check_menus(bool threaded) {
             const OptRow *row = &Options_PageAt(p)->rows[r];
             const bool valued = row->kind == OPT_ROW_TOGGLE || row->kind == OPT_ROW_RANGE || row->kind == OPT_ROW_FRACTION ||
                                 row->kind == OPT_ROW_CHOICE;
-            Test_Check(!valued || (row->cvar && motech_cvar_find(cvars, row->cvar)), "every option row has a cvar");
+            Test_Check(!valued || row->preset || (row->cvar && motech_cvar_find(cvars, row->cvar)),
+                       "every option row but a preset has a cvar");
         }
     }
     Test_Check(!strcmp(motech_cvar_find(cvars, SYS_CVAR_FPS_UNLOCK)->string, "1"), "the frame rate unlock defaults on");
@@ -405,8 +522,9 @@ static void check_menus(bool threaded) {
         Test_Check(root && root->child_count >= 1 && focus >= 1, "each page builds a tree with a focus");
         for (int r = 0; r < page->count; ++r) {
             const OptRow *row = &page->rows[r];
-            if (row->kind == OPT_ROW_RANGE || row->kind == OPT_ROW_FRACTION || row->kind == OPT_ROW_TOGGLE ||
-                row->kind == OPT_ROW_CHOICE || row->kind == OPT_ROW_CHEAT) {
+            if (!row->preset && (row->kind == OPT_ROW_RANGE || row->kind == OPT_ROW_FRACTION ||
+                                 row->kind == OPT_ROW_TOGGLE || row->kind == OPT_ROW_CHOICE ||
+                                 row->kind == OPT_ROW_CHEAT)) {
                 Test_Check(Options_RowValue(row, text, sizeof text) == MOTECH_OK && text[0],
                            "each value row reads its cvar");
             }
@@ -425,11 +543,11 @@ static void check_menus(bool threaded) {
                    "an untabbed options page builds its rows and no invented header");
     }
 
-    /* Video Options is tabbed (DISPLAY, GRAPHICS, INTERFACE) with no Frame Interpolation row. */
+    /* Video Options is tabbed (DISPLAY, GRAPHICS, PICTURE, INTERFACE) with no Frame Interpolation row. */
     const OptPage *video = Options_PageFind(20002);
-    Test_Check(video->tab_count == 3 && !strcmp(video->tabs[0], "DISPLAY") &&
-                   !strcmp(video->tabs[1], "GRAPHICS") && !strcmp(video->tabs[2], "INTERFACE"),
-               "video options uses the three native tabs");
+    Test_Check(video->tab_count == 4 && !strcmp(video->tabs[0], "DISPLAY") && !strcmp(video->tabs[1], "GRAPHICS") &&
+                   !strcmp(video->tabs[2], "PICTURE") && !strcmp(video->tabs[3], "INTERFACE"),
+               "video options uses the four tabs");
     Test_Check(!row_named(20002, "FRAME INTERPOLATION", &id) && !row_named(20002, "FRAME INTERPOLATION:", &id),
                "frame interpolation is removed from video options");
     const MwuiNode *vid_tree = Options_PageBuild(video, &focus);
@@ -453,7 +571,7 @@ static void check_menus(bool threaded) {
                "render scale displays a percent sign");
     Test_Check(Options_RowLevel(scale) == 1.0f, "the slider level is full");
 
-    /* Switch to GRAPHICS tab and check brightness, anti-aliasing and r_smp. */
+    /* Switch to GRAPHICS tab and check brightness, the anti-aliasing level and r_smp. */
     Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, OPT_TAB_ID, 1, 0, 0}) == MOTECH_OK,
                "video tab switches to GRAPHICS");
     focus = OPT_TAB_ID;
@@ -463,7 +581,7 @@ static void check_menus(bool threaded) {
     const OptRow *bright = row_named(20002, "BRIGHTNESS:", &id);
     Test_Check(bright && Options_RowValue(bright, text, sizeof text) == MOTECH_OK && !strcmp(text, "50%"),
                "brightness displays 50%");
-    const OptRow *msaa = row_named(20002, "ANTI-ALIASING:", &id);
+    const OptRow *msaa = row_named(20002, "AA LEVEL:", &id);
     Test_Check(msaa && Options_RowValue(msaa, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF"),
                "anti-aliasing starts OFF");
     Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
@@ -575,6 +693,7 @@ static void check_menus(bool threaded) {
                "a turned row reaches the setting of the running match");
 
     check_display(cvars);
+    check_picture(cvars);
     check_audio_device(cvars);
     check_cheats_page();
     check_no_menu_style(cvars);

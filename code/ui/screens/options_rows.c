@@ -22,8 +22,19 @@ static const char *const k_three_player[] = {"LEFT", "CENTER", "RIGHT", nullptr}
 static const char *const k_window[] = {"WINDOWED", "BORDERLESS", "FULLSCREEN", nullptr};
 static const char *const k_aspect[] = {"AUTO", "4:3", "16:9", "16:10", "21:9", nullptr};
 static const char *const k_filter[] = {"N64 3-POINT", "SMOOTH (BILINEAR)", "SHARP (NEAREST)", nullptr};
-static const char *const k_msaa[] = {"OFF", "2X", "4X", "8X", nullptr};
-static const char *const k_msaa_values[] = {"0", "2", "4", "8", nullptr};
+static const char *const k_aa_level[] = {"OFF", "2X", "4X", "8X", nullptr};
+static const char *const k_aa_level_values[] = {"0", "2", "4", "8", nullptr};
+static const char *const k_aa_method[] = {"MSAA", "SUPERSAMPLE", nullptr};
+static const char *const k_aa_method_values[] = {"msaa", "ssaa", nullptr};
+static const char *const k_lines[] = {"WINDOW", "240P (ORIGINAL)", "480P", "720P", "1080P", nullptr};
+static const char *const k_lines_values[] = {"0", "240", "480", "720", "1080", nullptr};
+/* The picture of the original console: 240 lines, its edges anti-aliased, the video output's blur on the way to the screen
+ * and its three point texture filter. MSAA at four samples stands for the console's coverage anti-aliasing, a level every
+ * GPU the port runs on makes. */
+static const OptPresetValue k_n64_preset[] = {
+    {"r_renderLines", "240"}, {"r_aaMethod", "msaa"},   {"r_msaa", "4"},
+    {"r_renderScaleSmooth", "1"}, {"r_textureFilter", "0"}, {nullptr, nullptr},
+};
 static const char *const k_renderer[] = {"AUTO", "OPENGL", "VULKAN", "SOFTWARE", nullptr};
 static const char *const k_renderer_values[] = {"auto", "opengl", "vulkan", "software", nullptr};
 static const char *const k_fov[] = {"ORIGINAL", "70", "75", "80", "85", "90", "95", "100", "105", "110", nullptr};
@@ -37,7 +48,7 @@ static const char *const k_channel_values[] = {"auto", "mono", "stereo", "5.1", 
 static const char *const k_spatial[] = {"OFF", "HRTF", "SURROUND", nullptr};
 static const char *const k_spatial_values[] = {"off", "hrtf", "surround", nullptr};
 /* Tab names of the Video options (20002) and Game options (20005) pages: port words, the cartridge has no tab strings. */
-static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "INTERFACE"};
+static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "PICTURE", "INTERFACE"};
 static const char *const k_game_tabs[] = {"MATCH", "GENERAL", "N64"};
 /* The window sizes RESOLUTION steps through, smallest first. */
 static const struct {
@@ -79,6 +90,7 @@ enum { OUTPUT_SHOWN = 20 };
     {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .section = (sec)}
 #define SEC_CHOICE_TEXT(sec, text, name, list, texts) \
     {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .values = (texts), .section = (sec)}
+#define SEC_PRESET(sec, text, list) {.kind = OPT_ROW_CHOICE, .caption = {text}, .preset = (list), .section = (sec)}
 #define CHEAT(text, index) {.kind = OPT_ROW_CHEAT, .caption = {text}, .target = (index), .labels = k_onoff, .section = -1}
 #define LINK(text, owner) {.kind = OPT_ROW_LINK, .caption = {text}, .target = (owner), .section = -1}
 #define SEC_OUTPUT(sec, what, text, name) {.kind = (what), .caption = {text}, .cvar = (name), .section = (sec)}
@@ -138,7 +150,6 @@ static const OptRow k_video_rows[] = {
     /* Tab 1: GRAPHICS */
     SEC_RANGE(1, ROM(ROM_TEXT_BRIGHTNESS), "r_brightness", 0, 100, 5, true),
     SEC_CHOICE(1, "TEXTURE FILTER:", "r_textureFilter", k_filter),
-    SEC_CHOICE_TEXT(1, "ANTI-ALIASING:", "r_msaa", k_msaa, k_msaa_values),
     SEC_TOGGLE(1, "DYNAMIC LIGHTING:", "r_dynamicLighting"),
     SEC_CHOICE(1, "FOG:", "r_fog", k_fog),
     SEC_CHOICE(1, "WEAPON DETAIL:", "g_weaponModels", k_weapons),
@@ -147,11 +158,17 @@ static const OptRow k_video_rows[] = {
     SEC_LABEL(1, "ENHANCED OPTIONS"),
     {.kind = OPT_ROW_TOGGLE, .caption = {"THREADED PRESENT (EXPERIMENTAL)"}, .cvar = SYS_CVAR_SMP,
      .labels = k_onoff, .section = 1, .experimental = true},
-    /* Tab 2: INTERFACE */
-    SEC_TOGGLE(2, "FPS COUNTER:", "r_showFps"),
-    SEC_TOGGLE(2, "HUD CORNERS:", "r_hudCorners"),
-    SEC_TOGGLE(2, "MENU CURSOR:", "ui_menuCursor"),
-    SEC_TOGGLE(2, "SMOOTH MENU FILTER:", "ui_smoothFilter"),
+    /* Tab 2: PICTURE */
+    SEC_PRESET(2, "N64 PRESET", k_n64_preset),
+    SEC_CHOICE_TEXT(2, "RENDER RESOLUTION:", "r_renderLines", k_lines, k_lines_values),
+    SEC_CHOICE_TEXT(2, "AA METHOD:", "r_aaMethod", k_aa_method, k_aa_method_values),
+    SEC_CHOICE_TEXT(2, "AA LEVEL:", "r_msaa", k_aa_level, k_aa_level_values),
+    SEC_TOGGLE(2, "VI BLUR:", "r_renderScaleSmooth"),
+    /* Tab 3: INTERFACE */
+    SEC_TOGGLE(3, "FPS COUNTER:", "r_showFps"),
+    SEC_TOGGLE(3, "HUD CORNERS:", "r_hudCorners"),
+    SEC_TOGGLE(3, "MENU CURSOR:", "ui_menuCursor"),
+    SEC_TOGGLE(3, "SMOOTH MENU FILTER:", "ui_smoothFilter"),
     BACK,
 };
 static const OptRow k_game_rows[] = {
@@ -407,13 +424,17 @@ static void outputs_read(void) {
 
 /**
  * Tells whether a row is greyed: a cheat the profiles have not earned, the resolution outside a window, whose size is then
- * the display's own, and the monitor in a window or with no second one to move to.
+ * the display's own, the monitor in a window or with no second one to move to, and the render scale while a fixed render
+ * resolution is chosen, which the scale of the window does not reach. A greyed setting keeps its value.
  * @param row Row table entry.
  * @return True for a greyed row.
  */
 static bool row_disabled(const OptRow *row) {
+    long lines;
     if (!s_bound)
         return false;
+    if (row->cvar && !strcmp(row->cvar, SYS_CVAR_RENDER_SCALE))
+        return cvar_whole("r_renderLines", &lines) && lines != 0;
     switch (row->kind) {
     case OPT_ROW_CHEAT:
         return s_bind.cheat_is_locked(row->target) != 0;
@@ -664,6 +685,23 @@ static int row_store(const OptRow *row, const char *text) {
     return motech_cvar_set(s_bind.cvars, row->cvar, text);
 }
 
+/**
+ * Writes every setting of a preset. None is written unless all of them are registered.
+ * @param preset Settings, ended by a nullptr cvar.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing cvar or the refusal of the registry.
+ */
+static int preset_apply(const OptPresetValue *preset) {
+    for (const OptPresetValue *at = preset; at->cvar; ++at)
+        if (!motech_cvar_find(s_bind.cvars, at->cvar))
+            return MOTECH_ERR_NOT_FOUND;
+    for (const OptPresetValue *at = preset; at->cvar; ++at) {
+        const int status = motech_cvar_set(s_bind.cvars, at->cvar, at->value);
+        if (status != MOTECH_OK)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
 int Options_RowAdjust(const OptRow *row, int delta) {
     char text[OPT_VALUE_BYTES];
     if (!row || !s_bound)
@@ -674,6 +712,8 @@ int Options_RowAdjust(const OptRow *row, int delta) {
         s_bind.cheat_set(row->target, s_bind.cheat_is_on(row->target) ? 0 : 1);
         return MOTECH_OK;
     }
+    if (row->preset)
+        return preset_apply(row->preset);
     const MoTechCvar *var = row_cvar(row);
     if (!var)
         return MOTECH_ERR_NOT_FOUND;
@@ -736,8 +776,8 @@ int Options_RowSetLevel(const OptRow *row, float level) {
         s_bind.cheat_set(row->target, level >= 0.5f ? 1 : 0);
         return MOTECH_OK;
     }
-    if (row->kind != OPT_ROW_RANGE && row->kind != OPT_ROW_FRACTION && row->kind != OPT_ROW_TOGGLE &&
-        row->kind != OPT_ROW_CHOICE && !is_output(row))
+    if (row->preset || (row->kind != OPT_ROW_RANGE && row->kind != OPT_ROW_FRACTION && row->kind != OPT_ROW_TOGGLE &&
+                        row->kind != OPT_ROW_CHOICE && !is_output(row)))
         return MOTECH_ERR_INVALID;
     if (!row_cvar(row))
         return MOTECH_ERR_NOT_FOUND;
@@ -842,8 +882,8 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
         case OPT_ROW_FRAME_RATE:
         case OPT_ROW_MONITOR:
         case OPT_ROW_AUDIO_DEVICE:
-            node->kind = MWUI_CHOICE;
-            node->value_key = built->vkey[i];
+            node->kind = row->preset ? MWUI_BUTTON : MWUI_CHOICE;
+            node->value_key = row->preset ? nullptr : built->vkey[i];
             break;
         default:
             node->kind = MWUI_BUTTON;

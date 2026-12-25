@@ -33,9 +33,10 @@ static const char *options_text(void *state, const char *key) {
     if (!key)
         return nullptr;
     if (key[0] == 'v' && key[1] >= '0' && key[1] <= '9') {
-        int row = atoi(key + 1);
+        char *end = nullptr;
+        const long row = strtol(key + 1, &end, 10);
         int slot = (int)(page - Options_PageAt(0));
-        if (row >= page->count)
+        if (*end || row >= page->count)
             return nullptr;
         char *text = s_value_text[slot][row];
         if (Options_RowValue(&page->rows[row], text, OPT_VALUE_BYTES) != MOTECH_OK)

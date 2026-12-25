@@ -507,17 +507,17 @@ static int output_store(const OptRow *row, int index) {
     int status;
     switch (row->kind) {
     case OPT_ROW_RESOLUTION:
-        snprintf(text, sizeof text, "%ld", k_sizes[index].width);
+        (void)snprintf(text, sizeof text, "%ld", k_sizes[index].width);
         status = motech_cvar_set(s_bind.cvars, SYS_CVAR_WINDOW_WIDTH, text);
         if (status != MOTECH_OK)
             return status;
-        snprintf(text, sizeof text, "%ld", k_sizes[index].height);
+        (void)snprintf(text, sizeof text, "%ld", k_sizes[index].height);
         return motech_cvar_set(s_bind.cvars, SYS_CVAR_WINDOW_HEIGHT, text);
     case OPT_ROW_FRAME_RATE:
         status = motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_UNLOCK, "1"); /* a cap holds only with the unlock on */
         return status != MOTECH_OK ? status : motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_CAP, k_rate_caps[index]);
     default:
-        snprintf(text, sizeof text, "%d", index);
+        (void)snprintf(text, sizeof text, "%d", index);
         return motech_cvar_set(s_bind.cvars, SYS_CVAR_DISPLAY, text);
     }
 }
@@ -551,9 +551,14 @@ static void output_label(char *out, size_t capacity, const char *name) {
     size_t at = 0;
     for (; *name && at < OUTPUT_SHOWN && at + 1 < capacity; ++name) {
         const unsigned char c = (unsigned char)*name;
-        if ((c & 0xC0) == 0x80)
+        if (((unsigned)c & 0xC0u) == 0x80u)
             continue; /* the rest of a character already written */
-        out[at++] = c >= 'a' && c <= 'z' ? (char)(c - 'a' + 'A') : c >= ' ' && c < 127 ? (char)c : '?';
+        char glyph = '?';
+        if (c >= 'a' && c <= 'z')
+            glyph = (char)(c - 'a' + 'A');
+        else if (c >= ' ' && c < 127)
+            glyph = (char)c;
+        out[at++] = glyph;
     }
     out[at] = 0;
     if (*name && at > 3)
@@ -576,34 +581,34 @@ static int output_value(const OptRow *row, const char *set, char *out, size_t ca
     case OPT_ROW_RESOLUTION:
         if (!windowed()) {
             if (s_outputs.display_w && s_outputs.display_h)
-                snprintf(out, capacity, "AUTO %uX%u", s_outputs.display_w, s_outputs.display_h);
+                (void)snprintf(out, capacity, "AUTO %uX%u", s_outputs.display_w, s_outputs.display_h);
             else
-                snprintf(out, capacity, "AUTO");
+                (void)snprintf(out, capacity, "AUTO");
             return MOTECH_OK;
         }
         if (!parse_whole(set, &number) || !cvar_whole(SYS_CVAR_WINDOW_HEIGHT, &height))
             return MOTECH_ERR_INVALID;
         if (!number && !height) {
-            snprintf(out, capacity, "AUTO");
+            (void)snprintf(out, capacity, "AUTO");
             return MOTECH_OK;
         }
-        snprintf(out, capacity, "%ldX%ld", number, height);
+        (void)snprintf(out, capacity, "%ldX%ld", number, height);
         return MOTECH_OK;
     case OPT_ROW_FRAME_RATE:
         if (index >= 0)
-            snprintf(out, capacity, "%s", k_rates[index]);
+            (void)snprintf(out, capacity, "%s", k_rates[index]);
         else
-            snprintf(out, capacity, "%s FPS", set); /* a cap set outside the menu */
+            (void)snprintf(out, capacity, "%s FPS", set); /* a cap set outside the menu */
         return MOTECH_OK;
     default:
         if (!parse_whole(set, &number))
             return MOTECH_ERR_INVALID;
         if (!s_outputs.monitor_count) {
-            snprintf(out, capacity, "NONE");
+            (void)snprintf(out, capacity, "NONE");
             return MOTECH_OK;
         }
         output_label(name, sizeof name, index < 0 ? "NOT CONNECTED" : s_outputs.monitor[index]);
-        snprintf(out, capacity, "%ld: %s", number + 1, name);
+        (void)snprintf(out, capacity, "%ld: %s", number + 1, name);
         return MOTECH_OK;
     }
 }
@@ -685,13 +690,13 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
         /* The cartridge pads its headings with spaces to the middle. A label is centred, so the words alone are shown. */
         const char *line = s_bind.credits_line(s_credits_top + row->target);
         if (line)
-            snprintf(out, capacity, "%s", line + strspn(line, " "));
+            (void)snprintf(out, capacity, "%s", line + strspn(line, " "));
         return MOTECH_OK;
     }
     if (row->kind == OPT_ROW_CHEAT) {
         if (!s_bound)
             return MOTECH_ERR_NOT_FOUND;
-        snprintf(out, capacity, "%s", s_bind.cheat_is_on(row->target) ? "ON" : "OFF");
+        (void)snprintf(out, capacity, "%s", s_bind.cheat_is_on(row->target) ? "ON" : "OFF");
         return MOTECH_OK;
     }
     if (!row->cvar)
@@ -707,15 +712,15 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
         long number;
         if (!parse_whole(var->string, &number))
             return MOTECH_ERR_INVALID;
-        snprintf(out, capacity, row->percent ? "%ld%%" : "%ld", number);
+        (void)snprintf(out, capacity, row->percent ? "%ld%%" : "%ld", number);
     } else if (!var->string[0]) {
         /* A choice the player never made reads as unset, the first turn picks the first label. */
-        snprintf(out, capacity, "UNSET");
+        (void)snprintf(out, capacity, "UNSET");
     } else {
         int index = choice_index(row, var->string);
         if (index < 0)
             return MOTECH_ERR_INVALID;
-        snprintf(out, capacity, "%s", row->labels[index]);
+        (void)snprintf(out, capacity, "%s", row->labels[index]);
     }
     return MOTECH_OK;
 }
@@ -804,7 +809,7 @@ int Options_RowAdjust(const OptRow *row, int delta) {
             return MOTECH_ERR_INVALID;
         number += (long)delta * row->step;
         number = number < row->min ? row->min : number > row->max ? row->max : number;
-        snprintf(text, sizeof text, "%ld", number);
+        (void)snprintf(text, sizeof text, "%ld", number);
         return row_store(row, text);
     }
     if (row->kind != OPT_ROW_TOGGLE && row->kind != OPT_ROW_CHOICE)
@@ -812,12 +817,14 @@ int Options_RowAdjust(const OptRow *row, int delta) {
     int count = 0;
     while (row->labels[count])
         ++count;
+    if (!count)
+        return MOTECH_ERR_INVALID;
     int index = choice_index(row, var->string);
     /* A choice cvar that holds no choice yet starts at its first label. */
     index = index < 0 ? 0 : (index + delta + count) % count;
     if (row->values)
         return row_store(row, row->values[index]);
-    snprintf(text, sizeof text, "%d", index);
+    (void)snprintf(text, sizeof text, "%d", index);
     return row_store(row, text);
 }
 
@@ -854,16 +861,18 @@ int Options_RowSetLevel(const OptRow *row, float level) {
             return MOTECH_ERR_INVALID;
         long number = row->min + (long)(level * (float)(row->max - row->min) / (float)row->step + 0.5f) * row->step;
         number = number > row->max ? row->max : number;
-        snprintf(text, sizeof text, "%ld", number);
+        (void)snprintf(text, sizeof text, "%ld", number);
         return row_store(row, text);
     }
     int count = 0;
     while (row->labels[count])
         ++count;
+    if (!count)
+        return MOTECH_ERR_INVALID;
     const int index = (int)(level * (float)(count - 1) + 0.5f);
     if (row->values)
         return row_store(row, row->values[index]);
-    snprintf(text, sizeof text, "%d", index);
+    (void)snprintf(text, sizeof text, "%d", index);
     return row_store(row, text);
 }
 
@@ -918,7 +927,7 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
         if (i == page->count - 1 && page->back_gap > 0.0f)
             built->kids[written++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = page->back_gap};
         MwuiNode *node = &built->kids[written++];
-        snprintf(built->vkey[i], sizeof built->vkey[i], "v%d", i);
+        (void)snprintf(built->vkey[i], sizeof built->vkey[i], "v%d", i);
         /* A credits line is a label of the text the roll gives it, any other row has words of its own. */
         const char *words = row->kind == OPT_ROW_CREDIT ? built->vkey[i] : Options_RowCaption(row);
         if (!words)

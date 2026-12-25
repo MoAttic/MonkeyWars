@@ -77,19 +77,19 @@ typedef struct OptPresetValue {
 
 /** One row of a page table. */
 typedef struct OptRow {
-    OptRowKind kind;
-    OptCaption caption;             /**< The words of the row. */
     const char *cvar;               /**< The cvar the row binds, or nullptr. An audio row names its option id. */
-    int min, max, step;             /**< Range limits and step. */
     const char *const *labels;      /**< Choice labels, nullptr terminated. */
     const char *const *values;      /**< Choice cvar texts, or nullptr when the cvar holds the label index. */
+    /** A button that writes these settings once and binds no cvar, or nullptr. Its kind is OPT_ROW_CHOICE, which the
+     *  action dispatch turns on a press. The settings stay ordinary rows the player can change afterwards. */
+    const OptPresetValue *preset;
+    OptCaption caption;             /**< The words of the row. */
+    OptRowKind kind;
+    int min, max, step;             /**< Range limits and step. */
     int target;                     /**< Screen owner a link opens, the cheat index or the credits line. */
     int section;                    /**< Tab index on a tabbed page, or -1 to show on every tab. */
     bool percent;                   /**< Format a whole range value with a trailing percent sign. */
     bool experimental;              /**< The row is marked Experimental in its caption. */
-    /** A button that writes these settings once and binds no cvar, or nullptr. Its kind is OPT_ROW_CHOICE, which the
-     *  action dispatch turns on a press. The settings stay ordinary rows the player can change afterwards. */
-    const OptPresetValue *preset;
 } OptRow;
 
 /** One options screen: its owner id, optional tabs and its rows. */

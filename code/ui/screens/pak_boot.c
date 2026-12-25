@@ -27,7 +27,7 @@ bool PakBoot_Tick(PakBootProbeFn probe)
     if (port_now >= PAK_BOOT_PORTS)
         return true;
     if (!probe) {
-        fprintf(stderr, "Accessing Controller Pak: no probe was given\n");
+        (void)fprintf(stderr, "Accessing Controller Pak: no probe was given\n");
         abort();
     }
     if (++ticks_on_port < PAK_BOOT_TICKS_PER_PORT)
@@ -35,7 +35,7 @@ bool PakBoot_Tick(PakBootProbeFn probe)
     ticks_on_port = 0;
     results[port_now] = probe(port_now);
     if (results[port_now] == PAK_BOOT_PENDING) {
-        fprintf(stderr, "Accessing Controller Pak: the probe of slot %d gave no answer\n", port_now + 1);
+        (void)fprintf(stderr, "Accessing Controller Pak: the probe of slot %d gave no answer\n", port_now + 1);
         abort();
     }
     port_now++;
@@ -71,13 +71,19 @@ static const char *boot_text(void *state, const char *key)
         return nullptr;
     if (strcmp(key, "pak.boot.title") == 0)
         return PakBoot_Title();
-    int slot = -1;
-    if (sscanf(key, "pak.boot.%d", &slot) != 1 || slot < 0 || slot >= PAK_BOOT_PORTS)
+    static const char line_prefix[] = "pak.boot.";
+    if (strncmp(key, line_prefix, sizeof line_prefix - 1) != 0)
         return nullptr;
+    const char *digits = key + sizeof line_prefix - 1;
+    char *end = nullptr;
+    const long number = strtol(digits, &end, 10);
+    if (end == digits || *end || number < 0 || number >= PAK_BOOT_PORTS)
+        return nullptr;
+    const int slot = (int)number;
     static const char *const words[] = {"CHECKING", "PAK READY", "NO PAK", "PAK CANNOT BE USED"};
     const PakBootResult result = results[slot];
-    snprintf(lines[slot], sizeof lines[slot], "PLAYER %d  %s", slot + 1,
-             result == PAK_BOOT_PENDING && slot != port_now ? "WAITING" : words[result]);
+    (void)snprintf(lines[slot], sizeof lines[slot], "PLAYER %d  %s", slot + 1,
+                   result == PAK_BOOT_PENDING && slot != port_now ? "WAITING" : words[result]);
     return lines[slot];
 }
 
@@ -120,7 +126,7 @@ void PakBoot_Register(void)
     if (status >= 0)
         status = UI_ScreenRegister(&def);
     if (status < 0) {
-        fprintf(stderr, "Accessing Controller Pak screen refused (%s): %s\n", motech_status_name(status), why);
+        (void)fprintf(stderr, "Accessing Controller Pak screen refused (%s): %s\n", motech_status_name(status), why);
         abort();
     }
 }

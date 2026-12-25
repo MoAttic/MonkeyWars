@@ -53,13 +53,13 @@ constexpr int TRIALS_BADGES = 5;
 /** Node ids. The stages of the mission tree count up from TRIALS_ID_LEVEL_FIRST, the medals from BADGES_ID_MEDAL_FIRST. */
 enum {
     TRIALS_ID_BACK = 1,
-    TRIALS_ID_ONE_PLAYER,
-    TRIALS_ID_TWO_PLAYER,
-    TRIALS_ID_OK,
-    BADGES_ID_PLAYER,
-    TRIALS_ID_VIEW_UPPER, /* the upper bay: the fighter of the first player */
-    TRIALS_ID_VIEW_LOWER, /* the lower bay: the arena, or the fighter of the second player */
-    TRIALS_ID_OPTIONS,    /* the button on the strap, which opens the options over the tree */
+    TRIALS_ID_ONE_PLAYER = 2,
+    TRIALS_ID_TWO_PLAYER = 3,
+    TRIALS_ID_OK = 4,
+    BADGES_ID_PLAYER = 5,
+    TRIALS_ID_VIEW_UPPER = 6, /* the upper bay: the fighter of the first player */
+    TRIALS_ID_VIEW_LOWER = 7, /* the lower bay: the arena, or the fighter of the second player */
+    TRIALS_ID_OPTIONS = 8,    /* the button on the strap, which opens the options over the tree */
     TRIALS_ID_LEVEL_FIRST = 100,
     BADGES_ID_MEDAL_FIRST = 200
 };

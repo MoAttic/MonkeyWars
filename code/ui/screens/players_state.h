@@ -28,19 +28,19 @@ enum {
 /** Node ids. Each id is unique inside one screen and nonzero for a focusable row. */
 enum {
     PLAYERS_ID_PLAYER = 1,
-    PLAYERS_ID_SELECT,
-    PLAYERS_ID_BINDINGS,
-    PLAYERS_ID_DEVICES,
-    PLAYERS_ID_PLUGGED,
-    PLAYERS_ID_INPUT,
-    PLAYERS_ID_REFRESH,
-    PLAYERS_ID_DEVICE,
-    PLAYERS_ID_VIBRATE,
-    PLAYERS_ID_TABS,
-    PLAYERS_ID_RESET,
-    PLAYERS_ID_YES,
-    PLAYERS_ID_NO,
-    PLAYERS_ID_BACK,
+    PLAYERS_ID_SELECT = 2,
+    PLAYERS_ID_BINDINGS = 3,
+    PLAYERS_ID_DEVICES = 4,
+    PLAYERS_ID_PLUGGED = 5,
+    PLAYERS_ID_INPUT = 6,
+    PLAYERS_ID_REFRESH = 7,
+    PLAYERS_ID_DEVICE = 8,
+    PLAYERS_ID_VIBRATE = 9,
+    PLAYERS_ID_TABS = 10,
+    PLAYERS_ID_RESET = 11,
+    PLAYERS_ID_YES = 12,
+    PLAYERS_ID_NO = 13,
+    PLAYERS_ID_BACK = 14,
     PLAYERS_ID_ROW_FIRST = 100 /* row n of Input Devices is this plus n, cell s of bindings row n is this plus 2 n plus s */
 };
 

@@ -57,7 +57,7 @@ void Pak_ImportSet(PakImportFn import)
  */
 static uint16_t be16(const uint8_t *bytes)
 {
-    return (uint16_t)((bytes[0] << 8) | bytes[1]);
+    return (uint16_t)(((unsigned)bytes[0] << 8u) | (unsigned)bytes[1]);
 }
 
 /**
@@ -121,7 +121,7 @@ static int chain_pages(const uint8_t image[IN_CPAK_BYTES], unsigned first)
     while (page != IN_CPAK_INDEX_END) {
         if (page < IN_CPAK_FIRST_DATA_PAGE || page >= IN_CPAK_PAGES || ++count > (int)IN_CPAK_PAGES)
             return MOTECH_ERR_CONTRACT;
-        page = be16(image + INDEX_TABLE + page * 2u);
+        page = be16(image + INDEX_TABLE + (size_t)page * 2u);
     }
     return count;
 }
@@ -156,7 +156,7 @@ static int note_release(uint8_t image[IN_CPAK_BYTES], int note)
     if (pages < 0)
         return pages;
     while (page != IN_CPAK_INDEX_END) {
-        uint8_t *entry = image + INDEX_TABLE + page * 2u;
+        uint8_t *entry = image + INDEX_TABLE + (size_t)page * 2u;
         page = be16(entry);
         entry[0] = 0;
         entry[1] = (uint8_t)IN_CPAK_INDEX_FREE;
@@ -202,11 +202,11 @@ static int packet_copy(uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN
         if (take > IN_CPAK_PAGE)
             take = IN_CPAK_PAGE;
         if (write)
-            memcpy(image + page * IN_CPAK_PAGE, packet + done, take);
+            memcpy(image + (size_t)page * IN_CPAK_PAGE, packet + done, take);
         else
-            memcpy(packet + done, image + page * IN_CPAK_PAGE, take);
+            memcpy(packet + done, image + (size_t)page * IN_CPAK_PAGE, take);
         done += take;
-        page = be16(image + INDEX_TABLE + page * 2u);
+        page = be16(image + INDEX_TABLE + (size_t)page * 2u);
     }
     return MOTECH_OK;
 }
@@ -356,7 +356,7 @@ int Pak_Load(int slot)
 static void result(PakPage page, const char *text)
 {
     state.return_page = page;
-    snprintf(state.message, sizeof state.message, "%s", text);
+    (void)snprintf(state.message, sizeof state.message, "%s", text);
 }
 
 /**
@@ -470,7 +470,7 @@ static int name_save(void)
     static uint8_t image[IN_CPAK_BYTES];
     uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
     char text[PAK_NAME_BYTES];
-    snprintf(text, sizeof text, "%s", state.name);
+    (void)snprintf(text, sizeof text, "%s", state.name);
     for (int i = (int)strlen(text) - 1; i >= 0 && text[i] == ' '; --i)
         text[i] = 0;
     if (text[0] == 0) {
@@ -521,16 +521,16 @@ static int player_create(void)
         if (!note_used(image, n))
             free_note = n;
     for (unsigned page = IN_CPAK_FIRST_DATA_PAGE; status >= 0 && page < IN_CPAK_PAGES && found < PAK_PLAYER_NOTE_PAGES; ++page)
-        if (be16(image + INDEX_TABLE + page * 2u) == IN_CPAK_INDEX_FREE)
+        if (be16(image + INDEX_TABLE + (size_t)page * 2u) == IN_CPAK_INDEX_FREE)
             pages[found++] = page;
     if (status < 0 || free_note < 0 || found < PAK_PLAYER_NOTE_PAGES) {
         result(PAK_PAGE_NOPLAYERS, status < 0 ? "THE CONTROLLER PAK COULD NOT BE READ" : "THE CARD HAS NO ROOM FOR A PLAYER");
         return status < 0 ? status : MOTECH_ERR_IO;
     }
     for (unsigned i = 0; i < PAK_PLAYER_NOTE_PAGES; ++i) {
-        uint8_t *entry = image + INDEX_TABLE + pages[i] * 2u;
+        uint8_t *entry = image + INDEX_TABLE + (size_t)pages[i] * 2u;
         const unsigned next = i + 1 < PAK_PLAYER_NOTE_PAGES ? pages[i + 1] : IN_CPAK_INDEX_END;
-        entry[0] = (uint8_t)(next >> 8);
+        entry[0] = (uint8_t)(next >> 8u);
         entry[1] = (uint8_t)next;
     }
     uint8_t *record = image + NOTE_TABLE + (size_t)free_note * IN_CPAK_NOTE_BYTES;
@@ -538,7 +538,7 @@ static int player_create(void)
     memcpy(record, "NRWE", 4);
     record[NOTE_COMPANY] = 0x35;
     record[NOTE_COMPANY + 1] = 0x31;
-    record[NOTE_FIRST_PAGE] = (uint8_t)(pages[0] >> 8);
+    record[NOTE_FIRST_PAGE] = (uint8_t)(pages[0] >> 8u);
     record[NOTE_FIRST_PAGE + 1] = (uint8_t)pages[0];
     memcpy(record + NOTE_NAME, players_title, sizeof players_title);
     for (int i = 0; i < PAK_PROFILES; ++i)
@@ -566,7 +566,7 @@ static int pak_import(PakPage *next)
 {
     char label[PAK_NAME_BYTES * 4] = "";
     if (!import_fn) {
-        fprintf(stderr, "pak page: Import Player used before the import seam was set\n");
+        (void)fprintf(stderr, "pak page: Import Player used before the import seam was set\n");
         abort();
     }
     const int slot = state.slot;
@@ -672,7 +672,7 @@ int Pak_Keys(void)
         name_entry_set_active(0);
         return MOTECH_OK;
     }
-    name_entry_set_active(1u << state.slot);
+    name_entry_set_active(1u << (unsigned)state.slot);
     while (name_entry_take(state.slot, &key)) {
         switch (key.kind) {
         case NAME_KEY_CHAR:

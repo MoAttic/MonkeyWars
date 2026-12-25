@@ -16,8 +16,9 @@
 
 /**
  * One layer: its scene, whether it holds one, its focus, its lifecycle and the screen change queued behind its closing.
- * A queued change is the cartridge's own: the scene closes (MWUI_CLOSE_TICKS), holds (MWUI_SWITCH_HOLD_TICKS built
- * frames with no panel and the backdrop kept) and the next scene installs as a fresh opening (MWUI_OPEN_TICKS).
+ * A queued change is the cartridge's own: the scene closes, holds with no panel and the backdrop kept, and the next scene
+ * installs as a fresh opening. Each motion (mwui_transition.h) sets its own times. Two scenes that wear the same consoles,
+ * and two pause panels, change in place.
  */
 typedef struct Layer {
     UI_Scene scene;
@@ -35,7 +36,8 @@ typedef struct Layer {
 /** What one emit draws a layer from, copied out of the locked state. */
 typedef struct Frame {
     UI_Scene scene;
-    MwuiTransition tr;
+    MwuiPose pose;
+    MwuiMotion motion;
     bool have;
     bool holding;
 } Frame;
@@ -157,13 +159,86 @@ static void apply_open(MwuiBox *boxes, int n, float open_x, float open_y)
 }
 
 /**
+ * Moves every box that stays with a console of a cartridge page out past its side of the screen, and drops every other box:
+ * the glass between the consoles and what stands on it show once the doors are shut.
+ * @param boxes the solved boxes, parents before children
+ * @param n the box count
+ * @param shown how far the doors are in, 0 past the sides and 1 at rest
+ * @param whole the whole target
+ * @return the number of boxes kept, at the front of the array
+ */
+static int slide_doors(MwuiBox *boxes, int n, float shown, MwuiRect whole)
+{
+    MwuiHold held[UI_SCENE_MAX_BOXES];
+    MwuiHold side[UI_SCENE_MAX_BOXES];
+    int kept = 0;
+    float low[2] = {whole.x1, whole.x1}, high[2] = {whole.x0, whole.x0};
+    for (int i = 0; i < n; ++i) {
+        const int depth = boxes[i].depth;
+        const MwuiNode *node = boxes[i].node;
+        held[depth] = node->hold != MWUI_HOLD_PAGE ? node->hold : depth > 0 ? held[depth - 1] : MWUI_HOLD_CENTRE;
+        if (node->kind == MWUI_PAGE || (held[depth] != MWUI_HOLD_LEFT && held[depth] != MWUI_HOLD_RIGHT))
+            continue;
+        const int door = held[depth] == MWUI_HOLD_RIGHT;
+        low[door] = fminf(low[door], boxes[i].rect.x0);
+        high[door] = fmaxf(high[door], boxes[i].rect.x1);
+        side[kept] = held[depth];
+        boxes[kept++] = boxes[i];
+    }
+    const MoTechRect screen = {whole.x0, whole.y0, whole.x1 - whole.x0, whole.y1 - whole.y0};
+    float by[2] = {0.0f, 0.0f};
+    for (int door = 0; door < 2; ++door) {
+        if (!(high[door] > low[door]))
+            continue;
+        const MoTechRect rest = {low[door], screen.y, high[door] - low[door], screen.h};
+        const MoTechUiEdge edge = door ? MOTECH_UI_EDGE_RIGHT : MOTECH_UI_EDGE_LEFT;
+        by[door] = motech_ui_slide_rect(rest, screen, edge, shown).x - rest.x;
+    }
+    for (int i = 0; i < kept; ++i) {
+        const float x = by[side[i] == MWUI_HOLD_RIGHT];
+        boxes[i].rect.x0 += x;
+        boxes[i].rect.x1 += x;
+    }
+    return kept;
+}
+
+/**
+ * Names the motion of a scene: a pause panel is put up at once, a page that names its consoles slides them as doors and
+ * everything else grows its panels.
+ * @param scene a valid scene
+ * @return the motion
+ */
+static MwuiMotion motion_of(const UI_Scene *scene)
+{
+    if (scene->backdrop == UI_BACKDROP_PAUSE)
+        return MWUI_MOTION_INSTANT;
+    return scene->root->chrome != 0 ? MWUI_MOTION_DOORS : MWUI_MOTION_EXPAND;
+}
+
+/**
+ * Tells whether one scene takes the place of another with no motion: both pause panels, or pages wearing the same
+ * consoles.
+ * @param shown the scene on the layer
+ * @param next the scene that follows
+ * @return true for a change in place
+ */
+static bool changes_in_place(const UI_Scene *shown, const UI_Scene *next)
+{
+    const MwuiMotion motion = motion_of(shown);
+    if (motion != motion_of(next))
+        return false;
+    return motion == MWUI_MOTION_INSTANT ||
+           (motion == MWUI_MOTION_DOORS && shown->root->chrome == next->root->chrome);
+}
+
+/**
  * Tells whether a layer takes no input: its scene closes, holds or waits for a queued change. The lock is held.
  * @param l the layer
  * @return true when the layer is leaving
  */
 static bool leaving_locked(const Layer *l)
 {
-    return l->queued || l->holding || l->tr.state == MWUI_CLOSING || l->tr.state == MWUI_CLOSED;
+    return l->queued || l->holding || l->tr.page.phase == MOTECH_UI_EXIT || l->tr.page.phase == MOTECH_UI_CLOSED;
 }
 
 /**
@@ -177,7 +252,8 @@ static void install_locked(Layer *l, const UI_Scene *scene)
     l->scene = *scene;
     l->have = true;
     l->nav.focus = scene->focus_id;
-    mwui_transition_init(&l->tr);
+    /* motion_of answers only motions the transition takes. */
+    (void)!mwui_transition_init(&l->tr, motion_of(scene));
     g_target_w = scene->design_w;
     g_target_h = scene->design_h;
 }
@@ -227,7 +303,8 @@ bool UI_SceneUpdate(int layer, const UI_Scene *scene)
         return false;
     pthread_mutex_lock(&g_lock);
     Layer *l = &g_layer[layer];
-    const bool ok = l->have && (l->queued || (l->tr.state != MWUI_CLOSING && l->tr.state != MWUI_CLOSED));
+    const bool ok =
+        l->have && (l->queued || (l->tr.page.phase != MOTECH_UI_EXIT && l->tr.page.phase != MOTECH_UI_CLOSED));
     if (ok) {
         if (l->queued) {
             l->next = *scene;
@@ -315,7 +392,7 @@ void UI_SceneTick(int *events)
             l->nav.focus = l->scene.focus_id;
             l->queued = false;
             l->holding = false;
-            mwui_transition_init(&l->tr);
+            (void)!mwui_transition_init(&l->tr, motion_of(&l->scene));
             raised |= mwui_transition_open(&l->tr);
             l->before = l->tr;
             raised |= mwui_transition_step(&l->tr);
@@ -327,7 +404,7 @@ void UI_SceneTick(int *events)
             continue;
         if (l->queued) {
             l->holding = true;
-            l->hold_left = MWUI_SWITCH_HOLD_TICKS;
+            l->hold_left = mwui_transition_hold_ticks(&l->tr);
         } else {
             memset(l, 0, sizeof *l);
         }
@@ -355,7 +432,7 @@ bool UI_SceneDismiss(int layer)
     } else if (l->have && l->queued) {
         l->queued = false; /* the screen change is cancelled: the closing in flight is the layer's last */
         ok = true;
-    } else if (l->have && l->tr.state != MWUI_CLOSING && l->tr.state != MWUI_CLOSED) {
+    } else if (l->have && l->tr.page.phase != MOTECH_UI_EXIT && l->tr.page.phase != MOTECH_UI_CLOSED) {
         l->pending |= mwui_transition_close(&l->tr);
         ok = true;
     }
@@ -379,11 +456,18 @@ bool UI_SceneQueue(int layer, const UI_Scene *next)
     Layer *l = &g_layer[layer];
     const bool ok = l->have;
     if (ok) {
-        const bool leaving = l->queued || l->holding || l->tr.state == MWUI_CLOSING;
-        l->next = *next;
-        l->queued = true;
-        if (!leaving)
-            l->pending |= mwui_transition_close(&l->tr);
+        const bool leaving = l->queued || l->holding || l->tr.page.phase == MOTECH_UI_EXIT;
+        if (!leaving && l->tr.page.phase != MOTECH_UI_CLOSED && changes_in_place(&l->scene, next)) {
+            l->scene = *next;
+            memset(&l->nav, 0, sizeof l->nav);
+            l->nav.focus = next->focus_id;
+            l->pending |= MWUI_EVENT_CLOSE_SOUND | MWUI_EVENT_OPEN_SOUND;
+        } else {
+            l->next = *next;
+            l->queued = true;
+            if (!leaving)
+                l->pending |= mwui_transition_close(&l->tr);
+        }
     }
     pthread_mutex_unlock(&g_lock);
     return ok;
@@ -414,7 +498,8 @@ bool UI_SceneSettled(int layer)
     if (layer < 0 || layer >= UI_LAYER_COUNT)
         return false;
     pthread_mutex_lock(&g_lock);
-    const bool settled = !g_layer[layer].have || (g_layer[layer].tr.state == MWUI_OPEN && !g_layer[layer].queued);
+    const bool settled =
+        !g_layer[layer].have || (g_layer[layer].tr.page.phase == MOTECH_UI_OPEN && !g_layer[layer].queued);
     pthread_mutex_unlock(&g_lock);
     return settled;
 }
@@ -1803,18 +1888,29 @@ static int draw_skins(const UI_Assets *assets, const MoTechRendererApi *r, const
 static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer, const Frame *frame, float target_w,
                       float target_h, uint8_t pulse, uint8_t lit, bool world_live)
 {
-    const UI_Scene *scene = &frame->scene;
+    const bool doors = frame->motion == MWUI_MOTION_DOORS;
+    const bool sliding = doors && (frame->pose.moving || frame->holding);
+    UI_Scene drawn = frame->scene;
+    if (sliding && drawn.backdrop == UI_BACKDROP_BLACK)
+        drawn.backdrop = UI_BACKDROP_ROCK; /* the cartridge shows its rock between the parted consoles */
+    const UI_Scene *scene = &drawn;
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
     int n = 0;
     float scale = 0.0f;
     if (solve_scene(scene, target_w, target_h, boxes, &n, &scale) < 0)
         return MOTECH_ERR_CONTRACT;
-    const bool words_up = frame->tr.x >= 1.0f && frame->tr.y >= 1.0f;
-    /* The render between the last tick of an opening and the one before it still stands at the overshoot: the extent
-     * decides, not the state of the newest tick. */
-    if (frame->tr.state != MWUI_OPEN || frame->tr.x != 1.0f || frame->tr.y != 1.0f)
-        apply_open(boxes, n, frame->tr.x, frame->tr.y);
     const MwuiRect whole = {0.0f, 0.0f, target_w, target_h};
+    /* The consoles carry their own pictures and words through a slide. A panel has its words once it is at full size. */
+    bool words_up = true;
+    if (sliding) {
+        n = slide_doors(boxes, n, frame->holding ? 0.0f : frame->pose.doors, whole);
+    } else if (!doors) {
+        words_up = frame->pose.x >= 1.0f && frame->pose.y >= 1.0f;
+        /* The render between the last tick of an opening and the one before it still stands at the overshoot: the extent
+         * decides, not the phase of the newest tick. */
+        if (frame->pose.x != 1.0f || frame->pose.y != 1.0f)
+            apply_open(boxes, n, frame->pose.x, frame->pose.y);
+    }
     int status = draw_wallpaper_open(assets, renderer, scene, boxes, n, world_live, whole, scale);
     if (status == MOTECH_OK)
         status = draw_overlay(assets, renderer, scene->theme, scene->backdrop, whole, scale);
@@ -1871,7 +1967,8 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
         frame[l].scene = g_layer[l].scene;
         frame[l].scene.focus_id = g_layer[l].nav.focus;
         frame[l].holding = g_layer[l].holding;
-        frame[l].tr = mwui_transition_at(&g_layer[l].before, &g_layer[l].tr, g_phase);
+        frame[l].pose = mwui_transition_at(&g_layer[l].before, &g_layer[l].tr, g_phase);
+        frame[l].motion = g_layer[l].tr.motion;
     }
     const bool world_live = g_world_live;
     /* the menu ticks the render stands at: the newest tick, less the share of the step the render has not reached */
@@ -1889,7 +1986,7 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
     bool shown[UI_LAYER_COUNT];
     int first = 0; /* a scene with a window hides the scenes below it, or they would stand in the window */
     for (int l = 0; l < UI_LAYER_COUNT; ++l) {
-        shown[l] = frame[l].have && (mwui_transition_visible(&frame[l].tr) || frame[l].holding);
+        shown[l] = frame[l].have && (frame[l].pose.visible || frame[l].holding);
         if (shown[l] && has_window(frame[l].scene.root))
             first = l;
     }

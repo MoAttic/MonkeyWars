@@ -14,21 +14,22 @@
 #include "../mwui_transition.h"
 #include "../ui_text.h"
 #include "COMMON/FIXED_STEP.H"
+#include "motech/status.h"
 
 /** The opening of the main menu takes the cartridge's seven ticks: no speedup and no slow down. */
 static void check_open_speed(void)
 {
     MwuiTransition t;
-    mwui_transition_init(&t);
+    Test_Check(mwui_transition_init(&t, MWUI_MOTION_EXPAND) == MOTECH_OK, "a panel starts");
     Test_Check(mwui_transition_open(&t) == MWUI_EVENT_OPEN_SOUND, "the opening sounds");
     int ticks = 0;
     unsigned events = 0u;
-    while (t.state != MWUI_OPEN && ticks < 32) {
+    while (t.page.phase != MOTECH_UI_OPEN && ticks < 32) {
         events |= (unsigned)mwui_transition_step(&t);
         ticks++;
     }
     Test_Check(ticks == MWUI_OPEN_TICKS && ticks == 7, "the opening takes seven built frames, as the cartridge's");
-    Test_Check((events & (unsigned)MWUI_EVENT_OPENED) != 0u && t.x == 1.0f && t.y == 1.0f, "it lands at full extent");
+    Test_Check((events & (unsigned)MWUI_EVENT_OPENED) != 0u && mwui_transition_pose(&t).x == 1.0f && mwui_transition_pose(&t).y == 1.0f, "it lands at full extent");
     /* 7 built frames of two steps at 60 a second is 233 ms: the opening is not run in less */
     Test_Check(fabs((double)ticks * (double)GAME_TICKS_PER_FRAME / GAME_TICK_HZ - 14.0 / 60.0) < 1e-9, "233 ms at 60 steps");
 }
@@ -42,7 +43,7 @@ static void check_open_at_render_rate(void)
     static const double rates[] = {60.0, 144.0, 240.0};
     for (size_t k = 0; k < sizeof rates / sizeof rates[0]; k++) {
         MwuiTransition before, now;
-        mwui_transition_init(&now);
+        Test_Check(mwui_transition_init(&now, MWUI_MOTION_EXPAND) == MOTECH_OK, "a panel starts");
         (void)mwui_transition_open(&now);
         before = now;
         const double built_seconds = (double)GAME_TICKS_PER_FRAME / GAME_TICK_HZ;
@@ -50,17 +51,18 @@ static void check_open_at_render_rate(void)
         double clock = 0.0;
         int renders = 0, repeats = 0;
         float last_x = -1.0f;
-        while (now.state != MWUI_OPEN) {
+        while (now.page.phase != MOTECH_UI_OPEN) {
             before = now;
             (void)mwui_transition_step(&now);
             const double start = clock;
             while (clock < start + built_seconds - 1e-9) {
                 const double steps = floor((clock - start) * 60.0 + 1e-9);
                 const double phase = Game_FramePhase((uint32_t)steps, (clock - start) * 60.0 - steps);
-                const MwuiTransition shown = mwui_transition_at(&before, &now, phase);
-                const float lo = fminf(before.x, now.x), hi = fmaxf(before.x, now.x);
+                const MwuiPose shown = mwui_transition_at(&before, &now, phase);
+                const float from = mwui_transition_pose(&before).x, to = mwui_transition_pose(&now).x;
+                const float lo = fminf(from, to), hi = fmaxf(from, to);
                 Test_Check(shown.x >= lo - 1e-6f && shown.x <= hi + 1e-6f, "a render stays between two built frames");
-                if (before.x != now.x) {
+                if (from != to) {
                     renders++;
                     repeats += shown.x == last_x;
                     last_x = shown.x;
@@ -71,7 +73,7 @@ static void check_open_at_render_rate(void)
         /* the x growth is three built frames, 100 ms: 6 renders at 60 a second, at least as many at any higher rate */
         Test_Check(renders >= 6, "the first third of the opening is drawn at every render");
         Test_Check(repeats == 0, "no two renders of a growing panel show the same extent: the opening is not capped at 30");
-        Test_Check(now.x == 1.0f && now.y == 1.0f, "the opening ends at the cartridge's extent");
+        Test_Check(mwui_transition_pose(&now).x == 1.0f && mwui_transition_pose(&now).y == 1.0f, "the opening ends at the cartridge's extent");
     }
 }
 
@@ -143,6 +145,7 @@ typedef struct SwitchTick {
 static int switch_ticks(SwitchTick *ticks)
 {
     MwuiTransition now;
+    Test_Check(mwui_transition_init(&now, MWUI_MOTION_EXPAND) == MOTECH_OK, "a panel starts");
     mwui_transition_show(&now);
     Test_Check(mwui_transition_close(&now) == MWUI_EVENT_CLOSE_SOUND, "the change starts with the closing cue");
     int n = 0;
@@ -151,11 +154,11 @@ static int switch_ticks(SwitchTick *ticks)
         (void)mwui_transition_step(&now);
         ticks[n].now = now;
     }
-    Test_Check(now.state == MWUI_CLOSED && now.x == 0.0f, "the closing ends in seven ticks with no width");
+    Test_Check(now.page.phase == MOTECH_UI_CLOSED && mwui_transition_pose(&now).x == 0.0f, "the closing ends in seven ticks with no width");
     for (int i = 0; i < MWUI_SWITCH_HOLD_TICKS; ++i, ++n)
         ticks[n] = (SwitchTick){now, now};
     MwuiTransition opening;
-    mwui_transition_init(&opening);
+    Test_Check(mwui_transition_init(&opening, MWUI_MOTION_EXPAND) == MOTECH_OK, "a panel starts");
     Test_Check(mwui_transition_open(&opening) == MWUI_EVENT_OPEN_SOUND, "the change ends with the opening cue");
     now = opening;
     (void)mwui_transition_step(&now);
@@ -165,7 +168,8 @@ static int switch_ticks(SwitchTick *ticks)
         (void)mwui_transition_step(&now);
         ticks[n].now = now;
     }
-    Test_Check(now.state == MWUI_OPEN && now.x == 1.0f && now.y == 1.0f, "the opening ends in seven ticks at full extent");
+    Test_Check(now.page.phase == MOTECH_UI_OPEN && mwui_transition_pose(&now).x == 1.0f &&
+                   mwui_transition_pose(&now).y == 1.0f, "the opening ends in seven ticks at full extent");
     return n;
 }
 
@@ -190,9 +194,10 @@ static int check_switch_render_rate(const TestMatrixRate *rate, void *user)
         const double into = clock - (double)k * built_seconds;
         const double steps = floor(into * GAME_TICK_HZ + 1e-9);
         const double phase = Game_FramePhase((uint32_t)steps, into * GAME_TICK_HZ - steps);
-        const MwuiTransition shown = mwui_transition_at(&ticks[k].before, &ticks[k].now, phase);
-        const float xlo = fminf(ticks[k].before.x, ticks[k].now.x), xhi = fmaxf(ticks[k].before.x, ticks[k].now.x);
-        const float ylo = fminf(ticks[k].before.y, ticks[k].now.y), yhi = fmaxf(ticks[k].before.y, ticks[k].now.y);
+        const MwuiPose shown = mwui_transition_at(&ticks[k].before, &ticks[k].now, phase);
+        const MwuiPose from = mwui_transition_pose(&ticks[k].before), to = mwui_transition_pose(&ticks[k].now);
+        const float xlo = fminf(from.x, to.x), xhi = fmaxf(from.x, to.x);
+        const float ylo = fminf(from.y, to.y), yhi = fmaxf(from.y, to.y);
         Test_Check(shown.x >= xlo - 1e-6f && shown.x <= xhi + 1e-6f && shown.y >= ylo - 1e-6f && shown.y <= yhi + 1e-6f,
                    "no render shows an extent outside the two ticks it stands between");
     }
@@ -215,8 +220,10 @@ static void check_screen_change(void)
     /* the close mirrors the open: y falls 1, 2/3, 1/3, 0.05, then x falls 2/3, 1/3, 0 */
     static const float y_after[MWUI_CLOSE_TICKS] = {2.0f / 3.0f, 1.0f / 3.0f, 0.05f, 0.05f, 0.05f, 0.05f, 0.05f};
     static const float x_after[MWUI_CLOSE_TICKS] = {1.0f, 1.0f, 1.0f, 2.0f / 3.0f, 1.0f / 3.0f, 0.0f, 0.0f};
-    for (int i = 0; i < MWUI_CLOSE_TICKS; ++i)
-        Test_Check(fabsf(ticks[i].now.y - y_after[i]) < 1e-5f && fabsf(ticks[i].now.x - x_after[i]) < 1e-5f,
+    /* the seventh tick leaves nothing to draw */
+    for (int i = 0; i < MWUI_CLOSE_TICKS - 1; ++i)
+        Test_Check(fabsf(mwui_transition_pose(&ticks[i].now).y - y_after[i]) < 1e-5f &&
+                       fabsf(mwui_transition_pose(&ticks[i].now).x - x_after[i]) < 1e-5f,
                    "the close shrinks the height by a third a tick, then the width");
     Test_Check(TestMatrix_EachRate(check_switch_render_rate, ticks) == 0, "the change draws smoothly at every matrix rate");
     /* the change spans the same 567 ms however it is drawn: derived from the fixed step, not from a render rate */

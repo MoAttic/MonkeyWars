@@ -350,7 +350,7 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     pages[4] = build_seats(select);
     pages[5] = (MwuiNode)SELECT_LEFT(k_character_strap_left);
     pages[6] = (MwuiNode)SELECT_RIGHT(k_character_strap_right);
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_widen, MWUI_CHILDREN(pages)};
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_widen, .chrome = PAGE_CHROME_FIGHTERS, MWUI_CHILDREN(pages)};
     return &root;
 }
 
@@ -497,7 +497,7 @@ static const MwuiNode *select_build_equipment(void *state, int *focus_id) {
     pages[4] = build_items(select);
     pages[5] = (MwuiNode)SELECT_LEFT(k_equip_strap_left);
     pages[6] = (MwuiNode)SELECT_RIGHT(k_equip_strap_right);
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_widen, MWUI_CHILDREN(pages)};
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_widen, .chrome = PAGE_CHROME_ARMOURY, MWUI_CHILDREN(pages)};
     return &root;
 }
 
@@ -512,7 +512,9 @@ static const MwuiNode k_join_body[] = {
     {.kind = MWUI_BUTTON, .id = UI_SELECT_ID_JOIN_BACK, .text_key = "select.back"},
 };
 
-static const MwuiNode k_join_root = {.kind = MWUI_PANEL, .weight = 1.0f, MWUI_CHILDREN(k_join_body)};
+/* Bot configuration belongs to the match options page, which the cartridge changes it for in place. */
+static const MwuiNode k_join_root = {.kind = MWUI_PANEL, .weight = 1.0f, .chrome = PAGE_CHROME_SETUP,
+                                     MWUI_CHILDREN(k_join_body)};
 
 /**
  * Builds the join options, which keep the row under the cursor over a refresh.

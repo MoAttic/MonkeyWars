@@ -126,6 +126,8 @@ struct MwuiNode {
                              children take */
     int spare;            /* a child of a square page: 1 gives it no area while it does not fit between the two edges */
     int rock;             /* a fill: 1 draws the healed rock of the wallpaper in its box, at the place it has in the window */
+    int chrome;           /* the root page of a screen: the set of steel consoles it wears, 0 for none. Its boxes held to a
+                             side slide as doors when the set changes, and two screens of one set change in place */
 };
 
 /* A text key that begins with '=' is literal text: the words after the '=' are drawn as they are and the scene's text

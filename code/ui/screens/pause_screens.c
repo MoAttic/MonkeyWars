@@ -335,13 +335,15 @@ static const MwuiNode notice_lines[] = {
     NOTICE_LINE(MWUI_LABEL, 0, "rumble.continue", 146, 170),
 };
 static const MwuiNode notice_arena_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(notice_console)},
-                                              {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_arena)},
+                                              {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(notice_arena)},
                                               {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_lines)}};
 static const MwuiNode notice_gauntlet_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(notice_console)},
-                                                 {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_gauntlet)},
+                                                 {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(notice_gauntlet)},
                                                  {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_lines)}};
-static const MwuiNode notice_arena_root = {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_arena_pages)};
-static const MwuiNode notice_gauntlet_root = {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_gauntlet_pages)};
+static const MwuiNode notice_arena_root = {.kind = MWUI_PAGE, .chrome = PAGE_CHROME_SETUP,
+                                           MWUI_CHILDREN(notice_arena_pages)};
+static const MwuiNode notice_gauntlet_root = {.kind = MWUI_PAGE, .chrome = PAGE_CHROME_SETUP,
+                                              MWUI_CHILDREN(notice_gauntlet_pages)};
 
 /**
  * Builds the Rumble Pak notice, screen 25: the cartridge's five lines, a blank, then its press the A button prompt over to

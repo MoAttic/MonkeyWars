@@ -19,8 +19,9 @@
  * holds a scene. Any thread may set and clear.
  *
  * Each layer holds a lifecycle (mwui_transition.h). A set scene opens, a dismissed scene closes and is cleared when its
- * closing ends, and the game steps every layer once a menu tick with UI_SceneTick. Only the panels of a scene scale by the
- * open fractions, about their own centre. The wallpaper never scales.
+ * closing ends, and the game steps every layer once a menu tick with UI_SceneTick. The scene picks the motion: a
+ * UI_BACKDROP_PAUSE scene is up and gone at once, a root that names its chrome slides its sides as console doors with the
+ * middle hidden until they shut, and any other scene scales its panels about their own centre. The wallpaper never scales.
  */
 
 /**
@@ -149,11 +150,11 @@ bool UI_SceneDismiss(int layer);
 
 /**
  * Queues the next scene of a layer behind the scene it shows: the screen change of the cartridge.
- * @behavior Copies next. The shown scene closes (MWUI_CLOSE_TICKS, close sound), the layer holds its backdrop with no panel
- *           for MWUI_SWITCH_HOLD_TICKS menu ticks, then next installs as a fresh opening (MWUI_OPEN_TICKS, open sound) that
- *           takes its first tick in the tick the hold ends. A layer already closing, queued or holding takes next behind
- *           that with no second close sound, and a scene queued before is replaced. The layer takes no input from the
- *           queue until the new scene is installed.
+ * @behavior Copies next. Pause panels, and pages of one chrome, change in place with both cues. Otherwise the shown scene
+ *           closes (close sound), the layer holds its backdrop for mwui_transition_hold_ticks, then next installs as a
+ *           fresh opening (open sound) that takes its first tick in the tick the hold ends. A layer already closing, queued
+ *           or holding takes next behind that with no second close sound, and a scene queued before is replaced. A layer
+ *           with a queued scene takes no input until it is installed.
  * @invariant False for a layer out of range or with no scene, or a next scene that UI_SceneSet would refuse.
  */
 bool UI_SceneQueue(int layer, const UI_Scene *next);

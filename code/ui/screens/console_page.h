@@ -78,11 +78,25 @@ static inline int PageRingAlpha(int ring, int full) {
     {.kind = MWUI_LABEL, .text_key = (key), .bare = 1, .thin = 1, .bank = (bank_of_font), .align = (place),             \
      .cells = {(bx), (by), (bw), (bh)}}
 
+/** The sets of consoles the cartridge pages wear, the chrome of a root page. Screens of one set change in place. */
+enum { PAGE_CHROME_FIGHTERS = 1, PAGE_CHROME_ARMOURY, PAGE_CHROME_SETUP, PAGE_CHROME_BADGES };
+
+/** The left console and the narrow right bar of the setup pages, each held to its side so it slides as a door. */
+#define PAGE_SETUP_STEEL                                                                                                \
+    {.kind = MWUI_IMAGE, .text_key = UI_ART_CONSOLE_LEFT, .fit = MWUI_FIT_STRETCH, .hold = MWUI_HOLD_LEFT,              \
+     .cells = {2, 2, 100, 217}},                                                                                        \
+    {.kind = MWUI_IMAGE, .text_key = UI_ART_CONSOLE_BAR, .fit = MWUI_FIT_STRETCH, .hold = MWUI_HOLD_RIGHT,              \
+     .cells = {264, 5, 26, 209}}
+
 /** The chrome of the match setup pages: the glass, the left console with its strap and the narrow bar. */
 #define PAGE_SETUP_CONSOLE(strap_key)                                                                                   \
-    PAGE_SCREEN_GLASS(90, 187), PAGE_BAY_GLASS(18, 15, 66, 80), PAGE_PICTURE(UI_ART_CONSOLE_LEFT, 2, 2, 100, 217),      \
-        PAGE_PICTURE(UI_ART_CONSOLE_BAR, 264, 5, 26, 209),                                                              \
-        PAGE_WORDS(strap_key, UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_LEFT, 17, 108, 33, 9)
+    PAGE_SCREEN_GLASS(90, 187),                                                                                         \
+        {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .hold = MWUI_HOLD_LEFT, .cells = {18, 15, 66, 80}},              \
+        {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA,          \
+         .hold = MWUI_HOLD_LEFT, .cells = {18, 15, 66, 80}},                                                            \
+        PAGE_SETUP_STEEL,                                                                                               \
+        {.kind = MWUI_LABEL, .text_key = (strap_key), .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,           \
+         .align = MWUI_ALIGN_LEFT, .hold = MWUI_HOLD_LEFT, .cells = {17, 108, 33, 9}}
 
 /** The lower bay of the left console, a window on the arena the game draws under the page. */
 #define PAGE_ARENA_BAY(view) {.kind = MWUI_VIEWPORT, .id = (view), .window = 1, .cells = {18, 128, 66, 79}}

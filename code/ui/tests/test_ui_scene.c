@@ -851,6 +851,7 @@ static void check_switch_sizes(const MwuiTheme *theme, const UI_Assets *assets, 
         Test_Check(UI_SceneQueue(UI_LAYER_MENU, &paper), "the change queues at the size");
         /* the oracle: the cartridge's curve through the lifecycle, a close from full, a hold, then an open from nothing */
         MwuiTransition before, now;
+        Test_Check(mwui_transition_init(&now, MWUI_MOTION_EXPAND) == MOTECH_OK, "a panel starts");
         mwui_transition_show(&now);
         (void)mwui_transition_close(&now);
         before = now;
@@ -859,9 +860,10 @@ static void check_switch_sizes(const MwuiTheme *theme, const UI_Assets *assets, 
             if (tick <= MWUI_CLOSE_TICKS) {
                 (void)mwui_transition_step(&now);
             } else if (tick == MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + 1) {
-                mwui_transition_init(&before);
-                mwui_transition_init(&now);
+                Test_Check(mwui_transition_init(&now, MWUI_MOTION_EXPAND) == MOTECH_OK, "a panel starts");
+                before = now;
                 (void)mwui_transition_open(&now);
+                before = now;
                 (void)mwui_transition_step(&now);
             } else if (tick > MWUI_CLOSE_TICKS + MWUI_SWITCH_HOLD_TICKS + 1) {
                 (void)mwui_transition_step(&now);
@@ -869,7 +871,7 @@ static void check_switch_sizes(const MwuiTheme *theme, const UI_Assets *assets, 
             UI_SceneTick(nullptr);
             for (size_t p = 0; p < sizeof phases / sizeof phases[0]; ++p) {
                 UI_ScenePhaseSet(phases[p]);
-                const MwuiTransition shown = mwui_transition_at(&before, &now, phases[p]);
+                const MwuiPose shown = mwui_transition_at(&before, &now, phases[p]);
                 reset(-1);
                 Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK, "a tick of the switch draws at the size");
                 box = (MwuiRect){0.0f, 0.0f, 0.0f, 0.0f};
@@ -878,7 +880,8 @@ static void check_switch_sizes(const MwuiTheme *theme, const UI_Assets *assets, 
                 /* the nine slice of a panel narrower than its borders is not a straight fraction, so the fraction is held
                  * for a panel the lifecycle test also measures, at a third of its width and above */
                 const bool measured = shown.x >= 0.3f;
-                const float lo = fminf(before.x, now.x), hi = fmaxf(before.x, now.x);
+                const float from = mwui_transition_pose(&before).x, to = mwui_transition_pose(&now).x;
+                const float lo = fminf(from, to), hi = fmaxf(from, to);
                 const bool width_ok = !measured || near(width, full_w * shown.x, 1.5f);
                 const bool range_ok = !measured || (width >= full_w * lo - 1.5f && width <= full_w * hi + 1.5f);
                 const bool none_ok = shown.x > 0.0f || !found;
@@ -1270,7 +1273,7 @@ static void check_text_fit(const MwuiTheme *theme, const UI_Assets *assets, cons
     const UI_Scene scene = {.root = &root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
                             .text = long_words};
     UI_SceneClearAll();
-    strcpy(g_long_line, "A");
+    Test_Check(snprintf(g_long_line, sizeof g_long_line, "%s", "A") == 1, "the caption starts as one letter");
     Test_Check(open_scene(UI_LAYER_MENU, &scene) && UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "a caption sets");
     UI_SceneRow row;
     Test_Check(row_of(UI_LAYER_MENU, 9, &row), "the caption is listed");
@@ -1607,6 +1610,93 @@ static void check_awards(const UI_Assets *assets, const MoTechRendererApi *api)
     UI_SceneClearAll();
 }
 
+/** How many gold fills of a width stand in the last frame, and the left edge of the last of them. */
+static int fills_of(float width, float *x)
+{
+    int found = 0;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+        if (rec.log[i].pixels == nullptr && near(rec.log[i].dst.w, width, 1.0f)) {
+            ++found;
+            if (x)
+                *x = rec.log[i].dst.x;
+        }
+    }
+    return found;
+}
+
+/**
+ * Checks the console doors: the sides of a page that names its consoles slide in from past the screen with the middle
+ * hidden, a page of the same consoles changes in place, another set closes and opens them, and a pause panel is up and
+ * gone in one frame.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const MwuiNode body[] = {
+        {.kind = MWUI_FILL, .gold = 1, .hold = MWUI_HOLD_LEFT, .cells = {0, 0, 71, 222}},
+        {.kind = MWUI_FILL, .gold = 1, .hold = MWUI_HOLD_RIGHT, .cells = {213, 0, 71, 222}},
+        {.kind = MWUI_FILL, .gold = 1, .cells = {100, 50, 40, 100}},
+    };
+    static const MwuiNode first_root = {.kind = MWUI_PAGE, .chrome = 1, MWUI_CHILDREN(body)};
+    static const MwuiNode same_root = {.kind = MWUI_PAGE, .chrome = 1, MWUI_CHILDREN(body)};
+    static const MwuiNode other_root = {.kind = MWUI_PAGE, .chrome = 2, MWUI_CHILDREN(body)};
+    const float tw = 1136.0f, th = 888.0f; /* four pixels a cell */
+    const float side = 71.0f * 4.0f, middle = 40.0f * 4.0f;
+    const UI_Scene first = {.root = &first_root, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                            .backdrop = UI_BACKDROP_BLACK, .text = words};
+    UI_Scene same = first, other = first;
+    same.root = &same_root;
+    other.root = &other_root;
+    float left = 0.0f, right = 0.0f;
+    int events = 0;
+
+    UI_SceneClearAll();
+    UI_ScenePhaseSet(1.0);
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &first), "a console page sets");
+    UI_SceneTick(&events);
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fills_of(middle, nullptr) == 0,
+               "the middle stays hidden while the doors move");
+    Test_Check(fills_of(side, &left) == 2 && !UI_SceneSettled(UI_LAYER_MENU), "both doors are on their way");
+    for (int tick = 1; tick < MWUI_DOOR_OPEN_TICKS; ++tick)
+        UI_SceneTick(&events);
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fills_of(middle, nullptr) == 1 && UI_SceneSettled(UI_LAYER_MENU),
+               "shut doors show the middle");
+    Test_Check(fills_of(side, &right) == 2 && near(right, tw - side, 1.0f), "the right door rests at its own side");
+
+    Test_Check(UI_SceneQueue(UI_LAYER_MENU, &same) && UI_SceneSettled(UI_LAYER_MENU), "the same consoles change in place");
+    UI_SceneTick(&events);
+    Test_Check((events & MWUI_EVENT_OPEN_SOUND) && (events & MWUI_EVENT_CLOSE_SOUND), "a change in place keeps its cues");
+
+    Test_Check(UI_SceneQueue(UI_LAYER_MENU, &other) && !UI_SceneSettled(UI_LAYER_MENU), "other consoles part the doors");
+    UI_SceneTick(&events);
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fills_of(middle, nullptr) == 0 && fills_of(side, &right) == 2 &&
+                   right > tw - side,
+               "a leaving door moves out past its side");
+    int ticks = 1;
+    for (; ticks < 32 && !UI_SceneSettled(UI_LAYER_MENU); ++ticks)
+        UI_SceneTick(&events);
+    Test_Check(ticks == MWUI_DOOR_CLOSE_TICKS + MWUI_DOOR_OPEN_TICKS, "doors part and shut again with no hold");
+
+    static const MwuiNode pause_rows[] = {{.kind = MWUI_BUTTON, .id = 1, .text_key = "back"}};
+    static const MwuiNode pause_root = {.kind = MWUI_PANEL, MWUI_CHILDREN(pause_rows)};
+    UI_Scene pause = first;
+    pause.root = &pause_root;
+    pause.backdrop = UI_BACKDROP_PAUSE;
+    UI_SceneClearAll();
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &pause) && UI_SceneSettled(UI_LAYER_MENU), "a pause panel is up at once");
+    UI_SceneTick(&events);
+    Test_Check(UI_SceneDismiss(UI_LAYER_MENU), "it dismisses");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && rec.count == 0, "nothing of it is left on the screen");
+    UI_SceneTick(&events);
+    Test_Check(!UI_SceneHeld(UI_LAYER_MENU) && (events & MWUI_EVENT_CLOSED), "and the next tick clears the layer");
+}
+
 /**
  * Runs the scene checks through a recording renderer table.
  * @return MOTECH_OK or a negative MoTechStatus
@@ -1852,6 +1942,7 @@ int main(void)
     check_presented_hold(assets, &api, &scene, skin_px[MWUI_SKIN_PANEL]);
     check_silhouette_and_fill(theme, assets, &api, image_px);
     check_pause_rows(theme, assets, &api, white_px, skin_px);
+    check_consoles(theme, assets, &api);
     check_row_words(theme, assets, &api);
     check_windows(theme, assets, &api);
     check_digit_in_tall_label(theme, assets, &api);

@@ -64,8 +64,8 @@ static const MwuiNode console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(match_con
  * front of it. The game draws both. */
 static const MwuiNode bay_arena[] = {PAGE_ARENA_BAY(MATCH_VIEW_ARENA)};
 static const MwuiNode bay_gauntlet[] = {PAGE_GAUNTLET_BAY};
-static const MwuiNode bay_pages[2] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(bay_arena)},
-                                      {.kind = MWUI_PAGE, MWUI_CHILDREN(bay_gauntlet)}};
+static const MwuiNode bay_pages[2] = {{.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_arena)},
+                                      {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(bay_gauntlet)}};
 
 /** One line of the upper bay. */
 #define BAY_LINE(key, y) PAGE_WORDS(key, UI_FONT_STYLE_THIN_GOLD, MWUI_ALIGN_CENTRE, 18, y, 66, 10)
@@ -80,11 +80,11 @@ static const MwuiNode words_gauntlet[] = {
     BAY_LINE("match.gauntlet.0", 29), BAY_LINE("match.gauntlet.1", 38), BAY_LINE("match.gauntlet.2", 47),
     BAY_LINE("match.gauntlet.3", 56), BAY_LINE("match.gauntlet.4", 65), BAY_LINE("match.gauntlet.5", 74),
 };
-static const MwuiNode words_pages[2] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(words_arena)},
-                                        {.kind = MWUI_PAGE, MWUI_CHILDREN(words_gauntlet)}};
+static const MwuiNode words_pages[2] = {{.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(words_arena)},
+                                        {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(words_gauntlet)}};
 static const MwuiNode scenario_words[] = {
     PAGE_WORDS("match.scenario.arena.value", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_LEFT, 107, 203, 160, 10),
-    {.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .bare = 1, .cells = {17, 104, 60, 14}},
+    {.kind = MWUI_BUTTON, .id = MATCH_ROW_CONFIRM, .bare = 1, .hold = MWUI_HOLD_LEFT, .cells = {17, 104, 60, 14}},
 };
 
 /**
@@ -276,7 +276,7 @@ static const MwuiNode *build_scenario(void *state, int *focus_id) {
     pages[1] = bay_pages[is_gauntlet()];
     pages[MATCH_CATEGORY_COUNT + 2] = words_pages[is_gauntlet()];
     pages[MATCH_CATEGORY_COUNT + 3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(scenario_words)};
-    root = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(pages)};
+    root = (MwuiNode){.kind = MWUI_PAGE, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(pages)};
     return &root;
 }
 
@@ -300,7 +300,7 @@ static const MwuiNode *build_options(void *state, int *focus_id) {
     pages[1] = bay_pages[is_gauntlet()];
     pages[2] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(options_rows)};
     pages[3] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(options_words)};
-    root = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(pages)};
+    root = (MwuiNode){.kind = MWUI_PAGE, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(pages)};
     return &root;
 }
 

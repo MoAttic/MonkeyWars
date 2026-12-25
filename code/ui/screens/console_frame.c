@@ -29,10 +29,7 @@ static char s_keys[256][8];
 
 /** The glass of the page and the steel around it. */
 static const MwuiNode k_glass[] = {PAGE_SCREEN_GLASS(90, 187)};
-static const MwuiNode k_steel[] = {
-    PAGE_PICTURE(UI_ART_CONSOLE_LEFT, 2, 2, 100, 217),
-    PAGE_PICTURE(UI_ART_CONSOLE_BAR, 264, 5, 26, 209),
-};
+static const MwuiNode k_steel[] = {PAGE_SETUP_STEEL};
 /** The room of the rows: the glass less the gold of its edges. */
 static const MwuiCells k_rows_room = {99, 22, 166, 176};
 
@@ -155,8 +152,9 @@ const MwuiNode *ConsoleFrame_Wrap(const MwuiNode *page) {
     wrapped->glass = (MwuiNode){.kind = MWUI_VBOX, MWUI_CHILDREN(wrapped->column), .cells = k_rows_room};
     wrapped->pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_glass)};
     wrapped->pages[1] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_steel)};
-    wrapped->pages[2] = (MwuiNode){.kind = MWUI_PAGE, .children = wrapped->bays, .child_count = build_bays(wrapped->bays)};
+    wrapped->pages[2] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = wrapped->bays,
+                                   .child_count = build_bays(wrapped->bays)};
     wrapped->pages[3] = (MwuiNode){.kind = MWUI_PAGE, .children = &wrapped->glass, .child_count = 1};
-    wrapped->root = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(wrapped->pages)};
+    wrapped->root = (MwuiNode){.kind = MWUI_PAGE, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(wrapped->pages)};
     return &wrapped->root;
 }

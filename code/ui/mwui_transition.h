@@ -1,36 +1,45 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The one menu lifecycle of the declarative menu: CLOSED, OPENING, OPEN and CLOSING, with the cartridge's own open and
- * close curves and timings. A screen change is the cartridge's own: a close, a hold and an open, queued by the scene.
+/* The motion of a menu layer: a MoTech page (motech/ui.h) driven by seconds, and the poses its progress draws.
  *
  * Pure C, no SDL, no GL, no clock. The caller steps it once per menu tick, the built cartridge frame the cartridge's
- * frontend update runs on (two retraces, thirty a second), and reads the two fractions it answers to scale the panel.
+ * frontend update runs on (two retraces, thirty a second). The page holds only the phase and the progress, so a render at
+ * any rate blends two ticks, and a close or an open that starts mid way continues from the progress the page stands at.
  *
- * The curves are the cartridge's fade widget (SmpFade_CreateFadeWidget, Smp_UpdateFadeProgress). A panel has a width
- * fraction x and a height fraction y. Opening grows x from 0 to 1 by a third a tick (3 ticks), then grows y from 0.05 by a
- * third a tick past 1 (3 ticks, the last lands on 1.2), then settles y at 1 (1 tick): 7 ticks. Closing shrinks y from 1 by
- * a third a tick to 0.05 (3 ticks), then x from 1 to 0 by a third a tick (3 ticks), then ends (1 tick): 7 ticks. The sound
- * of an opening is 3703 and of a closing 3702 (SmpSlider_SetTransitionMode). A closing that starts mid way continues from
- * where the panel stands, and so does an opening, so a reversal never jumps. */
+ * Three motions, one per kind of screen:
+ *  EXPAND  a panel over the rock or the match. Opening grows the width over 3 ticks, then the height over 3 ticks past 1
+ *          (it lands on 1.2), then settles in 1: 7 ticks. Closing runs the height down, then the width, in 7 ticks. These
+ *          are the curves of the cartridge's fade widget (SmpFade_CreateFadeWidget, Smp_UpdateFadeProgress).
+ *  DOORS   the steel consoles of a cartridge page. They leave past the two sides of the screen in 4 ticks and come back in
+ *          3, measured on a native capture.
+ *  INSTANT a pause panel over the running match, which the cartridge puts up and takes down in one frame.
+ */
 #ifndef MWUI_TRANSITION_H
 #define MWUI_TRANSITION_H
+
+#include <stdbool.h>
+
+#include "motech/ui.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-typedef enum { MWUI_CLOSED = 0, MWUI_OPENING, MWUI_OPEN, MWUI_CLOSING } MwuiLifecycle;
+typedef enum { MWUI_MOTION_EXPAND = 0, MWUI_MOTION_DOORS, MWUI_MOTION_INSTANT, MWUI_MOTION_COUNT } MwuiMotion;
 
 /* Sound ids the cartridge plays at the start of an opening and of a closing. */
 enum { MWUI_SOUND_OPEN = 3703, MWUI_SOUND_CLOSE = 3702 };
 
-/* Ticks of a whole opening and of a whole closing, each tick one built cartridge frame. */
-enum { MWUI_OPEN_TICKS = 7, MWUI_CLOSE_TICKS = 7 };
+/* Menu ticks of a whole motion, each one built cartridge frame. */
+enum { MWUI_OPEN_TICKS = 7, MWUI_CLOSE_TICKS = 7, MWUI_DOOR_OPEN_TICKS = 3, MWUI_DOOR_CLOSE_TICKS = 4 };
+
+/* The seconds of one menu tick. */
+#define MWUI_TICK_SECONDS (1.0 / 30.0)
 
 /* The cue of a list cursor move (SmpButton_SelectNextListEntry) and of a screen leaving the stack (SmpButton focus tick). */
 enum { MWUI_SOUND_MOVE = 3713, MWUI_SOUND_LEAVE = 3700 };
 
-/* Built frames a screen change holds between the end of the close and the start of the open. Measured on a native clip:
- * frames 1597 to 1604 are 8 presented frames with no panel at 60 Hz, which is this hold and the last frame of the close. */
+/* Ticks a screen change holds between the end of a panel's closing and the start of the next opening. Measured on a
+ * native clip: frames 1597 to 1604 are 8 presented frames with no panel at 60 Hz. Doors and pause panels hold none. */
 enum { MWUI_SWITCH_HOLD_TICKS = 3 };
 
 /* The bits a step and a request answer. MOVE_SOUND is raised by the input when the focus moves to another id. */
@@ -43,35 +52,48 @@ enum {
 };
 
 typedef struct {
-    MwuiLifecycle state;
-    float x, y; /* the width and height fractions of the panel, y reaches 1.2 for one tick of an opening */
+    MoTechUiPage page;
+    MwuiMotion motion;
+    MoTechUiPhase reported; /* the last phase a step answered for */
 } MwuiTransition;
 
-/* A closed panel of no extent. */
-void mwui_transition_init(MwuiTransition *t);
+/* What a render draws of a layer: the width and height fractions of its panels and how far its doors are in, 0 past the
+ * sides of the screen and 1 at rest. */
+typedef struct {
+    float x, y;
+    float doors;
+    bool visible; /* any phase but closed */
+    bool moving;  /* entering or leaving */
+} MwuiPose;
 
-/* An open panel at full extent, for a screen that is simply there. */
+/* A closed layer of a motion. MOTECH_ERR_INVALID for no transition or a motion out of range, which changes nothing. */
+[[nodiscard]] int mwui_transition_init(MwuiTransition *t, MwuiMotion motion);
+
+/* Stands an initialised transition open at full extent, for a screen that is simply there. It raises no event. */
 void mwui_transition_show(MwuiTransition *t);
 
-/* Starts an opening from where the panel stands. Answers MWUI_EVENT_OPEN_SOUND when it started one, 0 when the panel is
+/* Starts an opening from where the layer stands. Answers MWUI_EVENT_OPEN_SOUND when it started one, 0 when the layer is
  * already opening or open. */
 int mwui_transition_open(MwuiTransition *t);
 
-/* Starts a closing from where the panel stands. Answers MWUI_EVENT_CLOSE_SOUND when it started one, 0 when the panel is
+/* Starts a closing from where the layer stands. Answers MWUI_EVENT_CLOSE_SOUND when it started one, 0 when the layer is
  * already closing or closed. */
 int mwui_transition_close(MwuiTransition *t);
 
-/* One menu tick. Answers MWUI_EVENT_OPENED on the tick an opening ends and MWUI_EVENT_CLOSED on the tick a closing ends. */
+/* One menu tick. Answers MWUI_EVENT_OPENED on the first step that finds the layer open and MWUI_EVENT_CLOSED on the first
+ * that finds it closed. */
 int mwui_transition_step(MwuiTransition *t);
 
-/* The panel a render draws between two menu ticks: the state of the newest tick with the width and height fractions
- * blended from the tick before at phase, 0 for the tick before and 1 for the newest. A phase outside 0 to 1 or not a
- * number is clamped. Pure, so any render rate sees the same continuous curve and the menu never steps faster than its
- * ticks. */
-MwuiTransition mwui_transition_at(const MwuiTransition *before, const MwuiTransition *now, double phase);
+/* Ticks a screen change holds after this layer's closing. */
+int mwui_transition_hold_ticks(const MwuiTransition *t);
 
-/* Whether the panel draws at all: any state but CLOSED. */
-int mwui_transition_visible(const MwuiTransition *t);
+/* The pose of the newest tick. */
+MwuiPose mwui_transition_pose(const MwuiTransition *t);
+
+/* The pose a render draws between two menu ticks: the newest tick with the fractions blended from the tick before at
+ * phase, 0 for the tick before and 1 for the newest. A phase outside 0 to 1 or not a number is clamped. Pure, so any
+ * render rate sees the same continuous curve. */
+MwuiPose mwui_transition_at(const MwuiTransition *before, const MwuiTransition *now, double phase);
 
 #ifdef __cplusplus
 }

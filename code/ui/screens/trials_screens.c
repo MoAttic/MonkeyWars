@@ -25,15 +25,15 @@ constexpr int TRIALS_TEXT_SIZE = 64;
 /** The glass and the steel of the mission tree, with a narrow bar on its right. */
 static const MwuiNode k_console[] = {
     PAGE_SCREEN_GLASS(90, 187),
-    PAGE_PICTURE(UI_ART_CONSOLE_LEFT, 2, 2, 100, 217),
-    PAGE_PICTURE(UI_ART_CONSOLE_BAR, 264, 5, 26, 209),
+    PAGE_SETUP_STEEL,
 };
 static const MwuiNode k_console_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(k_console)};
 
 /** The strap: its words and the button the options input presses. */
 #define STRAP(key, row)                                                                                                 \
-    PAGE_WORDS(key, UI_FONT_STYLE_THIN_STRAP, MWUI_ALIGN_LEFT, 17, 105, 64, 13),                                        \
-        {.kind = MWUI_BUTTON, .id = (row), .bare = 1, .strap = 1, .cells = {15, 103, 62, 15}}
+    {.kind = MWUI_LABEL, .text_key = (key), .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_STRAP,                     \
+     .align = MWUI_ALIGN_LEFT, .hold = MWUI_HOLD_LEFT, .cells = {17, 105, 64, 13}},                                     \
+        {.kind = MWUI_BUTTON, .id = (row), .bare = 1, .strap = 1, .hold = MWUI_HOLD_LEFT, .cells = {15, 103, 62, 15}}
 
 /* ---- the mission tree, owners 10 and 15 -------------------------------------------------------------------------- */
 
@@ -70,10 +70,10 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
         bays[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_LOWER, .window = 1, .cells = CONSOLE_BAY_ARENA};
     }
     pages[0] = k_console_page;
-    pages[TREE_BAYS] = (MwuiNode){.kind = MWUI_PAGE, .children = bays, .child_count = count};
+    pages[TREE_BAYS] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};
     TrialTree_Build(&catalog, &pages[TREE_FIRST]);
     pages[TREE_WORDS] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_tree_words)};
-    root = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(pages)};
+    root = (MwuiNode){.kind = MWUI_PAGE, .chrome = PAGE_CHROME_SETUP, MWUI_CHILDREN(pages)};
     *focus_id = TRIALS_ID_LEVEL_FIRST + catalog.focus;
     return &root;
 }
@@ -258,7 +258,7 @@ static const MwuiNode *trials_build_badges(void *state, int *focus_id) {
     pages[7] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(cursor)};
     pages[8] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(k_badges_words)};
     pages[9] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_badges_medal)};
-    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_badges_widen, MWUI_CHILDREN(pages)};
+    root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_badges_widen, .chrome = PAGE_CHROME_BADGES, MWUI_CHILDREN(pages)};
     *focus_id = BADGES_ID_MEDAL_FIRST + s_medal;
     return &root;
 }

@@ -138,7 +138,8 @@ static int describe(const FighterFall *fall, size_t slot, MoTechRagdollJoint *jo
             .twist_min = bone->twist_min,
             .twist_max = bone->twist_max,
             .friction_torque = JOINT_FRICTION,
-            .body = {.shape = MOTECH_SHAPE_CAPSULE,
+            /* a bone no longer than it is thick has no middle part, and a capsule needs one */
+            .body = {.shape = bone->half_length > 0.0f ? MOTECH_SHAPE_CAPSULE : MOTECH_SHAPE_SPHERE,
                      .motion = MOTECH_MOTION_FREE,
                      .size = {bone->radius, bone->half_length, 0.0f},
                      .rotation = motech_quat_identity(),

@@ -72,6 +72,9 @@ static void make_scout(Scout *scout) {
     scout->bones[2] = bone(HEAD, 1, MOTECH_JOINT_BALL, 0.2f, 0.09f, 5.0f);
     scout->bones[3] = bone(LEG_LEFT, 0, MOTECH_JOINT_HINGE, -0.8f, 0.08f, 8.0f);
     scout->bones[4] = bone(LEG_RIGHT, 0, MOTECH_JOINT_BALL, -0.8f, 0.08f, 8.0f);
+    /* a pack may give a bone no middle part, as it does for a pelvis, a head, a hand or a foot */
+    scout->bones[2].half_length = 0.0f;
+    scout->bones[0].half_length = 0.0f;
     scout->fighter.joints = scout->joints;
     scout->fighter.joint_count = JOINTS;
     scout->fighter.bind = scout->bind;

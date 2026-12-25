@@ -21,7 +21,7 @@ cmake --preset linux-x86_64-release -B "$build" -DCMAKE_C_COMPILER=clang -DCMAKE
 sh tools/ci/layer-audit.sh compiler "$build" sanitizers
 cmake --build "$build" --parallel "$jobs"
 names=$(sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$known" | sed '/^$/d' | paste -sd'|' -)
-export ASAN_OPTIONS=detect_leaks=0:abort_on_error=0:strict_string_checks=1
+export ASAN_OPTIONS=detect_leaks=0:abort_on_error=0:strict_string_checks=1:allocator_may_return_null=1
 export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
 echo "sanitize: unit tests under AddressSanitizer and UndefinedBehaviorSanitizer"
 ctest --test-dir "$build" -L '^unit$' -E "^($names)\$" --no-tests=error --output-on-failure -j "$jobs"

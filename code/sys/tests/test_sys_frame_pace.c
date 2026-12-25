@@ -50,7 +50,10 @@ FAKE(bool, Sys_GetDisplayInfo, Sys_DisplayInfo *info) {
     return false;
 }
 FAKE(bool, Sys_VideoPaused, void) {
-    return paused_polls != 0 && paused_polls-- != 0;
+    if (paused_polls == 0)
+        return false;
+    --paused_polls;
+    return true;
 }
 FAKE(bool, Sys_GetTopology, Sys_MonitorInfo *monitors, size_t capacity, size_t *count, char *renderer,
      size_t renderer_size, char *adapter, size_t adapter_size) {

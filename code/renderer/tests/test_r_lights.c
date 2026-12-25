@@ -59,8 +59,8 @@ static void test_layers_switch_independently(void)
     for (size_t i = 0; i < sizeof prop / sizeof prop[0]; ++i)
         CHECK(!(prop[i] & R_LIGHT_WEAPON_KINDS));
 
-    for (int bits = 0; bits < 8; ++bits) {
-        const int level = bits & 1, gun = (bits >> 1) & 1, thing = (bits >> 2) & 1;
+    for (unsigned bits = 0u; bits < 8u; ++bits) {
+        const int level = (bits & 1u) != 0u, gun = (bits & 2u) != 0u, thing = (bits & 4u) != 0u;
         R_LightsReset();
         R_LightsSetMode(level ? R_LIGHT_MODE_DYNAMIC : R_LIGHT_MODE_AUTHENTIC);
         R_LightsSetWeaponLighting(gun);

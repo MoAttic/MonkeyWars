@@ -425,7 +425,7 @@ int main(int argc, char **argv) {
     R_LightSet frugal = shadowed;
     frugal.shadow_quality = R_SHADOW_LOW;
     R_BuildSetLights(&build, &frugal);
-    snprintf(path, sizeof(path), "%s-shadow-low.ppm", argv[1]);
+    (void)snprintf(path, sizeof(path), "%s-shadow-low.ppm", argv[1]);
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, 64, 128, 124, 124, 124, 3, "Low casts no combat light shadow");

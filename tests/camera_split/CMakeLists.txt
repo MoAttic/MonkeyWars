@@ -47,6 +47,34 @@ foreach(name camera_split camera_far)
     set_tests_properties(${name} PROPERTIES LABELS unit TIMEOUT 30)
 endforeach()
 
+# The message, emitter, flare and lens paths on the real units, with the sprite draw recorded.
+set(camera_text_units
+    "${root}/code/game/src/CAMERA/CAMERA/CAMERA_LENS.c"
+    "${root}/code/game/src/CAMERA/GSKY/SKY_POSTSCALEDSCREENMESSAGE.c"
+    "${root}/code/game/src/CAMERA/GSKY/SKY_POSTTARGETEDSCREENMESSAGE.c"
+    "${root}/code/game/src/CAMERA/GSKY/RECYCLE/SKY_POSTSCREENMESSAGE.c"
+    "${root}/code/game/src/CAMERA/GSKY/SKY_DRAWLENSFLARE.c"
+    "${root}/code/game/src/ENGINE/CACHE/LIST/LIST.c"
+    "${root}/code/qcommon/com_seat.c")
+set_source_files_properties("${root}/code/game/src/CAMERA/GSKY/SKY_POSTSCALEDSCREENMESSAGE.c"
+    "${root}/code/game/src/CAMERA/GSKY/SKY_POSTTARGETEDSCREENMESSAGE.c"
+    "${root}/code/game/src/CAMERA/GSKY/RECYCLE/SKY_POSTSCREENMESSAGE.c"
+    "${root}/code/game/src/CAMERA/GSKY/SKY_DRAWLENSFLARE.c" "${root}/code/game/src/ENGINE/CACHE/LIST/LIST.c"
+    PROPERTIES COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
+add_executable(test_camera_text test_camera_text.c ${camera_text_units})
+target_include_directories(test_camera_text PRIVATE "${root}/code" "${root}/code/game/include")
+target_compile_definitions(test_camera_text PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2)
+target_compile_options(test_camera_text PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
+    ${RAGE_ORIGINAL_C_WARNING_FLAGS} -UNDEBUG)
+if(RAGE_SANITIZERS)
+    target_compile_options(test_camera_text PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(test_camera_text PRIVATE -fsanitize=address,undefined)
+endif()
+target_link_options(test_camera_text PRIVATE -Wl,--gc-sections)
+target_link_libraries(test_camera_text PRIVATE motech_core motech_render m)
+add_test(NAME camera_text COMMAND test_camera_text)
+set_tests_properties(camera_text PROPERTIES LABELS unit TIMEOUT 10)
+
 find_package(OpenGL QUIET COMPONENTS OpenGL EGL)
 if(TARGET OpenGL::EGL AND TARGET OpenGL::OpenGL)
     target_sources(test_camera_far PRIVATE camera_far_gl.c)

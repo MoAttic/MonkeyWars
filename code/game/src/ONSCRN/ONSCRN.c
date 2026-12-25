@@ -32,7 +32,7 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
     Bar *bar;
     f32 scale;
     f32 wide;
-    f32 target;
+    s32 target;
     f32 shift;
     s32 red;
     s32 green;
@@ -52,6 +52,9 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
     if (IsModeThirteen() == 0) {
         return;
     }
+    if (g_gameSession.players->active.head == 0) {
+        return; /* no view to scale the gauge to */
+    }
     wide = Frontend_GetScreenMode() == 0 ? 0.75f : 1.0f;
     scale = ((struct GameplayCamera *)(g_gameSession.players->active.head))->viewHeight / (f32) g_hudReferenceViewportHeight;
 #line 58
@@ -59,7 +62,7 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
     switch (which) {
     case 1:
         bar = &hud->bars[0];
-        target = (f32) hud->bars[0].target;
+        target = hud->bars[0].target;
         red = 29;
         green = 83;
         blue = 226;
@@ -67,7 +70,7 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
         break;
     case 2:
         bar = &hud->bars[1];
-        target = (f32) hud->bars[1].target;
+        target = hud->bars[1].target;
         red = 139;
         green = 185;
         blue = 70;
@@ -82,18 +85,11 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
     OnScreen_UpdateMoverScript(&bar->mover);
     if (bar->mover.state == 1) {
         value = bar->mover.handle;
-        if ((f32) value < target) {
-            value += 8;
-            bar->mover.handle = value;
-            if (target < (f32) value) {
-                bar->mover.handle = (s32) target;
-            }
-        } else if (target < (f32) value) {
-            value -= 4;
-            bar->mover.handle = value;
-            if ((f32) value < target) {
-                bar->mover.handle = (s32) target;
-            }
+        /* The distance is taken in 64 bits, so no count steps past the ends of its range. */
+        if (value < target) {
+            bar->mover.handle = (int64_t) target - value > 8 ? value + 8 : target;
+        } else if (target < value) {
+            bar->mover.handle = (int64_t) value - target > 4 ? value - 4 : target;
         }
     }
     left = x + 80;
@@ -101,7 +97,7 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
     right = inset + g_hudReferenceViewportWidth;
     fade = &g_gameSettings.hudFade;
     OnScreen_FillRectangle(left, (s32) ((f32) y + scale * 9.0f),
-                  left + ((right - left) * bar->mover.handle) / 100,
+                  (s32) (left + ((int64_t) (right - left) * bar->mover.handle) / 100),
                   (s32) ((f32) y + scale * 15.0f), red, green, blue,
                   (u8) (*fade * 180 / 255));
     if (which == 1) {
@@ -161,9 +157,9 @@ void OnScreen_UpdateMoverScript(COverlay *m) {
                     break;
                 case 1:
                     next = 1;
-                    m->x = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
+                    m->x = (f32)*((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
 #line 166
-                    m->y = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
+                    m->y = (f32)*((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
 #line 167
                     break;
                 case 2:
@@ -174,25 +170,29 @@ void OnScreen_UpdateMoverScript(COverlay *m) {
                 case 3:
                     m->active = 1;
                     m->state = 4;
-                    m->targetX = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
+                    m->targetX = (f32)*((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
 #line 176
-                    m->targetY = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
+                    m->targetY = (f32)*((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
 #line 177
-                    m->rate = 1.0f / *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
+                    {
+                        /* A glide of no frames arrives in one. */
+                        const s32 frames = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
+                        m->rate = frames > 0 ? 1.0f / (f32)frames : 1.0f;
+                    }
 #line 178
                     break;
                 case 4:
                     m->active = 1;
                     m->state = 5;
                     m->velY = 0.0f;
-                    m->accelY = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32))) * (1.0f / 65536.0f);
+                    m->accelY = (f32)*((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32))) * (1.0f / 65536.0f);
 #line 184
                     break;
                 case 5:
                     m->active = 1;
                     m->state = 6;
                     m->velX = 0.0f;
-                    m->accelX = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32))) * (1.0f / 65536.0f);
+                    m->accelX = (f32)*((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32))) * (1.0f / 65536.0f);
 #line 190
                     break;
                 default:
@@ -237,6 +237,8 @@ void OnScreen_UpdateMoverScript(COverlay *m) {
                 next = 1;
             }
             break;
+        default:
+            break;
         }
         if (next) {
             m->state = 2;
@@ -247,12 +249,12 @@ void OnScreen_UpdateMoverScript(COverlay *m) {
 void OnScreen_DrawBevelBox(s32 x0,s32 y0,s32 x1,s32 y1,s32 border,s32 invert,s32 red,s32 green,s32 blue,s32 alpha) {
     u8 r=red,g=green,b=blue,a=alpha;
     s32 lightR,lightG,lightB,darkR,darkG,darkB;
-    lightR=invert ? r>>1 : r<<1;
-    lightG=invert ? g>>1 : g<<1;
-    lightB=invert ? b>>1 : b<<1;
-    darkR=invert ? r<<1 : r>>1;
-    darkG=invert ? g<<1 : g>>1;
-    darkB=invert ? b<<1 : b>>1;
+    lightR=(s32)(invert ? (u32)r>>1U : (u32)r<<1U);
+    lightG=(s32)(invert ? (u32)g>>1U : (u32)g<<1U);
+    lightB=(s32)(invert ? (u32)b>>1U : (u32)b<<1U);
+    darkR=(s32)(invert ? (u32)r<<1U : (u32)r>>1U);
+    darkG=(s32)(invert ? (u32)g<<1U : (u32)g>>1U);
+    darkB=(s32)(invert ? (u32)b<<1U : (u32)b>>1U);
     rectangle(x0,y0,x1,y1,r,g,b,a);
     rectangle(x0,y0,x1,y0+border,lightR,lightG,lightB,a);
     rectangle(x1-border,y0,x1,y1,lightR,lightG,lightB,a);

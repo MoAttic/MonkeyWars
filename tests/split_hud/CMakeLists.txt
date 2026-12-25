@@ -13,6 +13,26 @@ add_test(NAME split_hud COMMAND test_split_hud)
 set_tests_properties(split_hud PROPERTIES LABELS unit TIMEOUT 10)
 
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
+
+# The HUD movers, status gauges and image table of the real on screen units. The draws they reach are recorded.
+set(onscreen_units "${game}/ONSCRN/ONSCRN.c" "${game}/ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.c")
+set_source_files_properties(${onscreen_units} PROPERTIES
+    INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
+    COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
+add_executable(test_onscreen test_onscreen.c ${onscreen_units})
+target_include_directories(test_onscreen PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+target_compile_definitions(test_onscreen PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+target_compile_options(test_onscreen PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections -UNDEBUG
+    -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
+if(RAGE_SANITIZERS)
+    target_compile_options(test_onscreen PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(test_onscreen PRIVATE -fsanitize=address,undefined)
+endif()
+target_link_options(test_onscreen PRIVATE -Wl,--gc-sections)
+target_link_libraries(test_onscreen PRIVATE motech_core motech_render m)
+add_test(NAME split_hud_onscreen COMMAND test_onscreen)
+set_tests_properties(split_hud_onscreen PROPERTIES LABELS unit TIMEOUT 10)
+
 set(dialog_units "${game}/MENU/PAK/MENU/pak_menu_entries.c" "${game}/MENU/PAK/MENU/MENU_MEASUREMENUTEXT.c"
     "${game}/MENU/PAK/MENU/MENU_DRAWSTYLEDMENUTEXT.c" "${game}/AI/CTEAMSELECT/CTEAMSELECT.c")
 set_source_files_properties(${dialog_units} PROPERTIES

@@ -65,8 +65,11 @@ void Camera_SetCullPane(float width, float height, float projection_aspect)
     float heightening = 1.0f;
     if (width > 0.0f && height > 0.0f && projection_aspect > 0.0f) {
         const float ratio = (width / height) / projection_aspect;
-        if (ratio > 1.0f) widening = ratio;
-        else heightening = 1.0f / ratio;
+        /* A ratio of zero, infinity or NaN has no finite cull factor, so it keeps the neutral shape. */
+        if (isnormal(ratio) && isfinite(1.0f / ratio)) {
+            if (ratio > 1.0f) widening = ratio;
+            else heightening = 1.0f / ratio;
+        }
     }
     Camera_SetCullWidening(widening);
     Camera_SetCullHeightening(heightening);
@@ -264,7 +267,7 @@ void Camera_Perspective(float mf[16], uint16_t *persp_norm, float fovy, float as
     mf[15] = 0.0f;
     for (int i = 0; i < 16; ++i) mf[i] *= scale;
     if (persp_norm) {
-        if (near_z + far_z <= 2.0f) *persp_norm = 0xFFFFu;
+        if (!(near_z + far_z > 2.0f)) *persp_norm = 0xFFFFu;
         else {
             const float norm = 131072.0f / (near_z + far_z);
             const uint16_t value = (uint16_t)(uint32_t)norm;
@@ -282,8 +285,8 @@ uint32_t Game_F32ToU32(float value)
 {
     uint32_t bits;
     memcpy(&bits, &value, sizeof bits);
-    const uint32_t sign = bits >> 31;
-    const uint32_t exp = (bits >> 23) & 0xFFu;
+    const uint32_t sign = bits >> 31U;
+    const uint32_t exp = (bits >> 23U) & 0xFFu;
     const uint32_t frac = bits & 0x007FFFFFu;
     if (exp == 0xFFu) {
         if (frac != 0u) return 0x7FFFFFFFu;

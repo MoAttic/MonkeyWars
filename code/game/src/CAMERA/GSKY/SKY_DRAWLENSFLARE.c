@@ -48,8 +48,9 @@ static size_t sky_flare_build(const SkyFlareInput *in, SkyFlareQuad out[SKY_FLAR
     float x = in->x, y = in->y, intensity = in->intensity;
     const int32_t special = in->special;
     const int32_t vw = in->view_width, vh = in->view_height;
-    float dx = (float)(vw / 2) - x;
-    float dy = (float)(vh / 2) - y;
+    const int32_t centre_x = vw / 2, centre_y = vh / 2;
+    float dx = (float)centre_x - x;
+    float dy = (float)centre_y - y;
     float distance = sqrtf(dx * dx + dy * dy);
     float nx, ny, edge, bottom, right, left, top, half, width, alpha;
     size_t count = 0;
@@ -59,7 +60,9 @@ static size_t sky_flare_build(const SkyFlareInput *in, SkyFlareQuad out[SKY_FLAR
         else intensity *= 1.0f - edge;
     }
     distance *= 0.4f;
-    if ((dx < 0.0f ? -dx : dx) > (dy < 0.0f ? -dy : dy)) {
+    if (dx == 0.0f && dy == 0.0f) {
+        nx = ny = 0.0f; /* a source in the middle of the view stacks every sprite there */
+    } else if ((dx < 0.0f ? -dx : dx) > (dy < 0.0f ? -dy : dy)) {
         nx = dx > 0.0f ? 1.0f : -1.0f;
         ny = dy / (dx < 0.0f ? -dx : dx);
     } else {
@@ -109,9 +112,10 @@ static size_t sky_flare_build(const SkyFlareInput *in, SkyFlareQuad out[SKY_FLAR
             q->env_alpha = intensity * 255.0f;
         } else {
             q->resource = 601;
-            q->env[0] = in->colors[i * 3];
-            q->env[1] = in->colors[i * 3 + 1];
-            q->env[2] = in->colors[i * 3 + 2];
+            const int32_t *colour = &in->colors[(size_t)i * 3U];
+            q->env[0] = colour[0];
+            q->env[1] = colour[1];
+            q->env[2] = colour[2];
             q->env_alpha = (float)in->alphas[i] * intensity;
         }
     }
@@ -176,9 +180,12 @@ static inline void ProjectToScreen(GameplayCamera *view, CVector3 *point, f32 *s
     CVector3 value;
     f32 half;
     Graphu64_ProjectPoint(view->viewProjection, point, &value);
-    half = (f32)(g_hudReferenceViewportWidth / 2);
+    const s32 halfWidth = g_hudReferenceViewportWidth / 2;
+    const s32 downHalfHeight = -g_hudReferenceViewportHeight / 2;
+    const s32 halfHeight = g_hudReferenceViewportHeight / 2;
+    half = (f32)halfWidth;
     *screenX = value.x * half + half;
-    *screenY = value.y * (f32)(-g_hudReferenceViewportHeight / 2) + (f32)(g_hudReferenceViewportHeight / 2);
+    *screenY = value.y * (f32)downHalfHeight + (f32)halfHeight;
 }
 
 /* Draws a lens flare for every particle in the world's draw list that the view sees (flag bit 3 + view index) and whose
@@ -186,10 +193,10 @@ static inline void ProjectToScreen(GameplayCamera *view, CVector3 *point, f32 *s
 void Gsky_DrawObjectFlares(GameplayCamera *view) {
     Shared_Particle *source;
     f32 x, y;
-    s32 mask = 8 << view->index;
+    const u32 mask = 8U << (u32)view->index;
 
     for (source = g_world.batchSlotPool.groups.head; source != 0; source = source->groupNext) {
-        if ((source->flags & mask) && (source->desc->flags & PARTICLE_EFFECT_OPACITY_SIZE)) {
+        if (((u32)source->flags & mask) && ((u32)source->desc->flags & (u32)PARTICLE_EFFECT_OPACITY_SIZE)) {
             ProjectToScreen(view, &source->inst.pos, &x, &y);
             Sky_DrawLensFlare(view, x, y, source->alpha * (1.0f / 255.0f), 0, 0);
         }

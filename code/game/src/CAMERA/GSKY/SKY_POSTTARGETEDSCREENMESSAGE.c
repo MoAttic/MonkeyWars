@@ -24,7 +24,7 @@
 
 
 
-extern void *g_screenMessageSubstitutionSource;
+extern ScreenMessageSubstitutionSource g_screenMessageSubstitutionSource;
 
 extern s32 g_hudReferenceViewportWidth;
 
@@ -56,33 +56,37 @@ static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kin
         text = ((u8 *)(g_screenMessageSubstitutionReplacement));
 #line 55
     }
-    p = text;
-    line = p;
-    while (*p != 0) {
-        p++;
-        if (*p == '\n' || *p == 0) {
-            if (line != p) {
-                message = recycle(owner, pool);
-                if (message != 0) {
-                    message->kind = kind;
-                    ((message->text) = (line));
+    line = text;
+    /* Every newline ends a line, so a blank or leading line never joins the text that follows it. */
+    for (p = text;; p++) {
+        if (*p != '\n' && *p != 0) {
+            continue;
+        }
+        if (line != p) {
+            message = recycle(owner, pool);
+            if (message != 0) {
+                message->kind = kind;
+                ((message->text) = (line));
 #line 66
-                    message->m_nAlpha = 0;
-                    message->alpha = 1.0f;
-                    message->target = target;
-                    message->pad20 = 0;
-                    message->m_ModeTime = 0;
-                    message->pad2C = 0;
-                    message->m_XScale = 1.0f;
-                    message->m_YScale = 1.0f;
-                    height = g_hudReferenceViewportHeight;
-                    message->x = g_hudReferenceViewportWidth / 2;
-                    message->y = height - 80;
-                    message->m_DisplayTime = size * 15.0f;
-                }
-                line = p + 1;
+                message->m_nAlpha = 0;
+                message->alpha = 1.0f;
+                message->target = target;
+                message->pad20 = 0;
+                message->m_ModeTime = 0;
+                message->pad2C = 0;
+                message->m_XScale = 1.0f;
+                message->m_YScale = 1.0f;
+                height = g_hudReferenceViewportHeight;
+                const s32 centre = g_hudReferenceViewportWidth / 2;
+                message->x = (f32)centre;
+                message->y = (f32)(height - 80);
+                message->m_DisplayTime = size * 15.0f;
             }
         }
+        if (*p == 0) {
+            break;
+        }
+        line = p + 1;
     }
     return message;
 }

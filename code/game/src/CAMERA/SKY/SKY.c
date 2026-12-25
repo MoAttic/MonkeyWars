@@ -105,11 +105,11 @@ static size_t sky_fan_build(const SkyFanInput *in, R_Vertex out[3 * SKY_FAN_MAX_
         min_t = tex_t[2];
         if (!(min_t <= tex_t[1])) min_t = tex_t[1];
         if (!(min_t <= tex_t[0])) min_t = tex_t[0];
-        if (wrap_period <= max_s) shift_s = (int32_t)(max_s / wrap_period) * -wrap_period;
-        else if (min_s <= -wrap_period) shift_s = (int32_t)(min_s / wrap_period) * wrap_period;
+        if (wrap_period <= max_s) shift_s = (float)(int32_t)(max_s / wrap_period) * -wrap_period;
+        else if (min_s <= -wrap_period) shift_s = (float)(int32_t)(min_s / wrap_period) * wrap_period;
         else shift_s = 0.0f;
-        if (wrap_period <= max_t) shift_t = (int32_t)(max_t / wrap_period) * -wrap_period;
-        else if (min_t <= -wrap_period) shift_t = (int32_t)(min_t / wrap_period) * wrap_period;
+        if (wrap_period <= max_t) shift_t = (float)(int32_t)(max_t / wrap_period) * -wrap_period;
+        else if (min_t <= -wrap_period) shift_t = (float)(int32_t)(min_t / wrap_period) * wrap_period;
         else shift_t = 0.0f;
         for (int i = 0; i < 3; i++) {
             R_Vertex *v = &out[vertices++];
@@ -140,8 +140,8 @@ static size_t sky_fan_build(const SkyFanInput *in, R_Vertex out[3 * SKY_FAN_MAX_
  * @return The texture handle. A frame the pack lacks stops the run.
  */
 static R_TextureHandle sky_texture(uint32_t texture, uint32_t frame, bool paletted) {
-    const uint64_t frame_key = ((uint64_t)texture << 32) | frame;
-    const uint64_t palette_key = paletted ? ((uint64_t)texture << 32) : 0;
+    const uint64_t frame_key = ((uint64_t)texture << 32U) | frame;
+    const uint64_t palette_key = paletted ? ((uint64_t)texture << 32U) : 0;
     Pack_Image image;
     R_TextureHandle handle;
     int status;
@@ -184,7 +184,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, GameplayCamera *view)
     s32 i;
     f32 scale, distance, fade, depth, t;
 
-    resource = Textload_RequestTextureVariation(object->texture, -1);
+    resource = (void *)Textload_RequestTextureVariation(object->texture, -1);
     if (resource != 0) {
         Textload_ReadTextureAnimationInfo(resource, &animation);
         if (animation.count != 0) {
@@ -192,11 +192,17 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, GameplayCamera *view)
 #line 57
             frame = ((u8 *)(animation.frame));
 #line 58
+            if (frame[1] == 0) {
+                G_Fatal("sky texture %u shows its frames for no time", (unsigned)descriptor->texture);
+            }
             phase = object->phase / (f32)frame[1];
             scale = descriptor->textureScale * (object->textureScale * 768.0f);
             scaleS = (s32)((f32)(1u << (u32)frame[2]) * scale);
             scaleT = (s32)((f32)(1u << (u32)frame[3]) * scale);
             frameIndex = (s32)phase % animation.count;
+            if (frameIndex < 0) {
+                frameIndex += animation.count; /* a layer that plays backwards wraps to its last frame */
+            }
             format = frame[0];
             switch (format) {
             case 2: case 3:
@@ -318,11 +324,19 @@ void *Sky_AllocateEffectNode(Scene *scene) {
     return object;
 }
 
-static inline s32 updateSceneEffect(SkyLayerRuntimeView *object, GameplayCamera *host, u16 mask, s32 below, f32 hostDepth, f32 limit) {
+/* What the host's ground says about the sky layers over it this frame. */
+typedef struct SkyHostGround {
+    u16 mask;
+    s32 below;
+    f32 depth;
+    f32 limit;
+} SkyHostGround;
+
+static inline s32 updateSceneEffect(SkyLayerRuntimeView *object, const GameplayCamera *host, const SkyHostGround *ground) {
     CROMSkyLayer *descriptor = ((CROMSkyLayer *)(object->descriptor));
 #line 230
     f32 value, step, depth, wrapPeriod, fadeStep;
-    if (object->mask & mask) {
+    if ((u32)object->mask & (u32)ground->mask) {
         value = object->throttle;
         fadeStep = descriptor->throttleRate * g_frameElapsedTime;
         value += fadeStep;
@@ -353,12 +367,12 @@ static inline s32 updateSceneEffect(SkyLayerRuntimeView *object, GameplayCamera 
         object->offsetT = value - wrapPeriod;
     }
     depth = descriptor->baseSpeed + object->trim;
-    if (below && host->bobSuppressed == 0) {
-        depth += hostDepth;
-    } else if (descriptor->flags & 1) {
+    if (ground->below && host->bobSuppressed == 0) {
+        depth += ground->depth;
+    } else if ((u32)descriptor->flags & 1U) {
         depth += host->position.y * descriptor->hostScale;
-    } else if (descriptor->flags & 2) {
-        depth += limit;
+    } else if ((u32)descriptor->flags & 2U) {
+        depth += ground->limit;
     }
     object->depth = depth;
     return 0;
@@ -394,7 +408,7 @@ void Sky_UpdateSceneEffects(Scene *scene, GameplayCamera *host) {
     limit = Region_GetPolygonHeight(resource, host->floorSampleX, host->floorSampleZ);
 #line 300
     below = 0;
-    if (entry->flags & 1) {
+    if ((u32)entry->flags & 1U) {
         Gsky_GetObjectPositionAt260(&anchor, host);
         fadeLimit = 0.5f;
         value = (entry->height - anchor.y) * fadeLimit;
@@ -437,7 +451,7 @@ void Sky_UpdateSceneEffects(Scene *scene, GameplayCamera *host) {
             }
         }
         descriptor++;
-        bit <<= 1;
+        bit <<= 1U;
     }
     if ((u16)mask == 0) {
         return;
@@ -447,11 +461,12 @@ void Sky_UpdateSceneEffects(Scene *scene, GameplayCamera *host) {
     if (object == 0) {
         return;
     }
+    const SkyHostGround ground = {.mask = mask, .below = below, .depth = hostDepth, .limit = limit};
     do {
         next = ((SkyLayerRuntimeView *)(object->next));
 #line 353
-        if (updateSceneEffect(object, host, mask, below, hostDepth, limit)) {
-            scene->effectMask &= ~object->mask;
+        if (updateSceneEffect(object, host, &ground)) {
+            scene->effectMask = (u16)((u32)scene->effectMask & ~(u32)object->mask);
             List_RemoveIntrusive(&scene->active, object);
             List_PrependIntrusive(&scene->freeObjects, object);
         }
@@ -505,8 +520,8 @@ void Sky_ReleaseEffectNode(Scene *scene, void *effectNode) {
 
 /** Swap the two words pointed to by leftEntry and rightEntry. */
 void Sky_SwapEntries(void *leftRecord, void *rightRecord) {
-    void **leftEntry = leftRecord;
-    void **rightEntry = rightRecord;
+    void **leftEntry = (void **)leftRecord;
+    void **rightEntry = (void **)rightRecord;
     void *savedEntry;
 
     savedEntry = *leftEntry;
@@ -516,8 +531,8 @@ void Sky_SwapEntries(void *leftRecord, void *rightRecord) {
 
 s32 Sky_CompareRotorSpeedsDescending(void *leftRecord, void *rightRecord)
 {
-  void **leftEntry = leftRecord;
-  void **rightEntry = rightRecord;
+  void **leftEntry = (void **)leftRecord;
+  void **rightEntry = (void **)rightRecord;
   f32 leftSortValue;
   int comparisonMagnitude;
   s32 comparisonResult;

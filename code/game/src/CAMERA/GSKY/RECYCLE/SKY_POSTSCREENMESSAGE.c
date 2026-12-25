@@ -49,7 +49,7 @@ f32 Gsky_StepValueTowardTarget(s32 unused0, f32 value, f32 target, f32 step) {
  * screen, scaled by the given size. Returns the last message node. */
 
 
-extern void *g_screenMessageSubstitutionSource;
+extern ScreenMessageSubstitutionSource g_screenMessageSubstitutionSource;
 
 static inline CCameraText *recycle(void *owner, void *pool) {
     struct ScreenMessageOwner *messageOwner = owner;
@@ -79,33 +79,37 @@ CCameraText *Sky_PostScreenMessage(void *owner, void *pool, u8 *text, s32 kind, 
     if (ScreenMessage_UsesSubstitution(text, &g_screenMessageSubstitutionSource)) {
         text = ((u8 *)(g_screenMessageSubstitutionReplacement));
     }
-    p = text;
-    line = p;
-    while (*p != 0) {
-        p++;
-        if (*p == '\n' || *p == 0) {
-            if (line != p) {
-                message = recycle(owner, pool);
-                if (message != 0) {
-                    message->kind = kind;
-                    ((message->text) = (line));
+    line = text;
+    /* Every newline ends a line, so a blank or leading line never joins the text that follows it. */
+    for (p = text;; p++) {
+        if (*p != '\n' && *p != 0) {
+            continue;
+        }
+        if (line != p) {
+            message = recycle(owner, pool);
+            if (message != 0) {
+                message->kind = kind;
+                ((message->text) = (line));
 #line 91
-                    message->m_nAlpha = 0;
-                    message->alpha = 1.0f;
-                    message->target = target;
-                    message->pad20 = 0;
-                    message->m_ModeTime = 0;
-                    message->pad2C = 0;
-                    message->m_XScale = 1.0f;
-                    message->m_YScale = 1.0f;
-                    height = g_hudReferenceViewportHeight;
-                    message->x = g_hudReferenceViewportWidth / 2;
-                    message->y = height - 80;
-                    message->m_DisplayTime = size * 15.0f;
-                }
-                line = p + 1;
+                message->m_nAlpha = 0;
+                message->alpha = 1.0f;
+                message->target = target;
+                message->pad20 = 0;
+                message->m_ModeTime = 0;
+                message->pad2C = 0;
+                message->m_XScale = 1.0f;
+                message->m_YScale = 1.0f;
+                height = g_hudReferenceViewportHeight;
+                const s32 centre = g_hudReferenceViewportWidth / 2;
+                message->x = (f32)centre;
+                message->y = (f32)(height - 80);
+                message->m_DisplayTime = size * 15.0f;
             }
         }
+        if (*p == 0) {
+            break;
+        }
+        line = p + 1;
     }
     return message;
 }

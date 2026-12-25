@@ -188,10 +188,14 @@ static int camera_owner_port(const void *owner) {
     return Com_SplitPortOf(devices, count, self, COM_SEAT_MAX);
 }
 
-enum { CAMERA_HUD_SLOTS = 8, CAMERA_HUD_BUFFERS = 3 };
+/* More slots than cameras can live at once (every seat and the rendering camera), so only a slot left by a camera that
+ * is gone, after a level reload moved the pool, is ever taken over. */
+enum { CAMERA_HUD_SLOTS = 32, CAMERA_HUD_BUFFERS = 3 };
+static_assert(CAMERA_HUD_SLOTS > COM_SEAT_MAX + 1, "a live camera never loses its HUD projection");
 
 typedef struct CameraHudSlot {
     const void *camera;
+    uint64_t stored;
     float matrix[CAMERA_HUD_BUFFERS][16];
     bool built[CAMERA_HUD_BUFFERS];
 } CameraHudSlot;
@@ -210,7 +214,9 @@ static int s_activePlayer = -1;
  * @param height Height of the dedicated surface in pixels, ignored for window 0.
  */
 void Camera_SeatSurfaceSet(int seat, int window, float width, float height) {
-    if (seat < 0 || seat >= COM_SEAT_MAX || window < 0 || (window != 0 && !(width > 0.0f && height > 0.0f))) {
+    /* The scissor of a view is 16 bit, so a surface beyond that range has no rectangle. */
+    if (seat < 0 || seat >= COM_SEAT_MAX || window < 0 ||
+        (window != 0 && !(width > 0.0f && height > 0.0f && width <= (float)INT16_MAX && height <= (float)INT16_MAX))) {
         G_Fatal("seat %d refuses the surface of window %d size %gx%g", seat, window, width, height);
     }
     s_seatSurfaces[seat] = (Com_SplitSeatSurface){window, window ? width : 0.0f, window ? height : 0.0f};
@@ -262,28 +268,33 @@ const float *Camera_HudProjection(const void *camera, int index) {
 }
 
 /**
- * Keeps the float HUD projection of a camera for Camera_HudProjection. A camera takes the first free slot.
+ * Keeps the float HUD projection of a camera for Camera_HudProjection. A new camera takes the slot stored longest ago,
+ * free slots first.
  * @param camera The gameplay camera.
  * @param index Lighting buffer index.
  * @param matrix Sixteen floats to keep.
  */
 static void camera_store_hud_projection(const void *camera, int index, const float *matrix) {
-    CameraHudSlot *free_slot = NULL;
+    static uint64_t stores;
+    CameraHudSlot *claimed = &s_hudSlots[0];
+    if (index < 0 || index >= CAMERA_HUD_BUFFERS) {
+        G_Fatal("camera HUD projection buffer %d does not exist", index);
+    }
     for (int slot = 0; slot < CAMERA_HUD_SLOTS; slot++) {
         if (s_hudSlots[slot].camera == camera) {
-            free_slot = &s_hudSlots[slot];
+            claimed = &s_hudSlots[slot];
             break;
         }
-        if (free_slot == NULL && s_hudSlots[slot].camera == NULL) {
-            free_slot = &s_hudSlots[slot];
+        if (s_hudSlots[slot].stored < claimed->stored) {
+            claimed = &s_hudSlots[slot];
         }
     }
-    if (free_slot == NULL || index < 0 || index >= CAMERA_HUD_BUFFERS) {
-        G_Fatal("camera HUD projection store is full at %d cameras", CAMERA_HUD_SLOTS);
+    if (claimed->camera != camera) {
+        *claimed = (CameraHudSlot){.camera = camera};
     }
-    free_slot->camera = camera;
-    memcpy(free_slot->matrix[index], matrix, sizeof free_slot->matrix[index]);
-    free_slot->built[index] = true;
+    claimed->stored = ++stores;
+    memcpy(claimed->matrix[index], matrix, sizeof claimed->matrix[index]);
+    claimed->built[index] = true;
 }
 
 void Camera_DrawViewportOverlays(GameplayCamera *entity) {
@@ -295,7 +306,7 @@ void Camera_DrawViewportOverlays(GameplayCamera *entity) {
     if (owner == 0) {
         return;
     }
-    if (owner->actor.motionState & 0x1000) {
+    if ((u32)owner->actor.motionState & 0x1000U) {
         color[0] = ((GameplayCamera *)entity)->color[0];
         color[1] = ((GameplayCamera *)entity)->color[1];
         color[2] = ((GameplayCamera *)entity)->color[2];
@@ -305,13 +316,13 @@ void Camera_DrawViewportOverlays(GameplayCamera *entity) {
                 color[i] = g_playerSequenceSavedViewBytes[i];
             }
         }
-        if (g_gameSettings.flags & 0x4000) {
-            color[0] >>= 3;
-            color[1] >>= 3;
-            color[2] >>= 3;
+        if ((u32)g_gameSettings.flags & 0x4000U) {
+            for (i = 0; i < 3; i++) {
+                color[i] = (u8)((u32)color[i] >> 3U);
+            }
         }
-        DrawColorRectangle(&g_gameSession, color, ((GameplayCamera *)entity)->viewLeft, ((GameplayCamera *)entity)->viewTop, ((GameplayCamera *)entity)->viewLeft + ((GameplayCamera *)entity)->viewWidth,
-                      ((GameplayCamera *)entity)->viewTop + ((GameplayCamera *)entity)->viewHeight);
+        DrawColorRectangle(&g_gameSession, color, (s32)entity->viewLeft, (s32)entity->viewTop,
+                           (s32)(entity->viewLeft + entity->viewWidth), (s32)(entity->viewTop + entity->viewHeight));
     }
     if (Cinema_IsSequenceInWindow() == 0 && IsModeThirteen() != 0) {
         Playerai_UpdateViewPlayerProjection((void *)g_gameSession.menu, entity);
@@ -368,20 +379,20 @@ void Camera_AnimateViewColorsAndLight(GameplayCamera *actor) {
     direction.y *= 120.0f;
     direction.z *= 120.0f;
     {
-        g_playerModelLighting[0].direction[0] = Game_F32ToU32(direction.x);
-        g_playerModelLighting[0].direction[1] = Game_F32ToU32(direction.y);
-        g_playerModelLighting[0].direction[2] = Game_F32ToU32(direction.z);
+        g_playerModelLighting[0].direction[0] = (s8)Game_F32ToU32(direction.x);
+        g_playerModelLighting[0].direction[1] = (s8)Game_F32ToU32(direction.y);
+        g_playerModelLighting[0].direction[2] = (s8)Game_F32ToU32(direction.z);
     }
     red = (sinf(2.0f * (phaseScale * (f32) g_gameLoopFrameCount) * 0.06981317698955536f) * 64.0f) + 128.0f;
-    redByte = (u32)red & 0xF8;
+    redByte = (s8)((u32)red & 0xF8U);
     actor->color[0] = redByte;
     actor->secondaryColor[0] = redByte;
     green = (sinf(phaseScale * (f32) g_gameLoopFrameCount * 0.20943953096866608f) * 64.0f) + 128.0f;
-    greenByte = (u32)green & 0xF8;
+    greenByte = (s8)((u32)green & 0xF8U);
     actor->color[1] = greenByte;
     actor->secondaryColor[1] = greenByte;
     blue = (sinf(phaseScale * (f32) g_gameLoopFrameCount * 0.27925270795822144f) * 64.0f) + 128.0f;
-    blueByte = (u32)blue & 0xF8;
+    blueByte = (s8)((u32)blue & 0xF8U);
     actor->color[2] = blueByte;
     actor->secondaryColor[2] = blueByte;
 }
@@ -436,17 +447,17 @@ void Camera_BlendEnvironmentColors(GameplayCamera *self) {
 found:
     if (node != 0) {
         hold = 0;
-        if ((ownerNode->stateTimer & 0x40) ||
-            (ownerNode->actor.motionState & 0x1000)) {
+        if (((u32)ownerNode->stateTimer & 0x40U) ||
+            ((u32)ownerNode->actor.motionState & 0x1000U)) {
             hold = 1;
         }
-        freeze = node->actor.motionState & 0x20000;
+        freeze = (u32)node->actor.motionState & 0x20000U;
         fadeA = 0;
-        if (node->actor.motionState & 0x8000) {
+        if ((u32)node->actor.motionState & 0x8000U) {
             fadeA = fadeA < hold;
         }
         fadeB = 0;
-        if (node->actor.motionState & 0x10000) {
+        if ((u32)node->actor.motionState & 0x10000U) {
             fadeB = fadeB < hold;
         }
     }
@@ -483,7 +494,7 @@ found:
         endB = rec->b;
     }
 
-    if (g_gameLoopFrameCount == 0 || rec->period == 0.0f) {
+    if (g_gameLoopFrameCount == 0 || !(rec->period > 0.0f)) {
         self->blendTime = 1.0f;
     } else {
         f32 progress;
@@ -512,7 +523,7 @@ found:
                        : ((f32)self->secondaryColor[i] +
                           k * ((f32)target[i] - (f32)self->secondaryColor[i]))));
     }
-    self->fogNear = (u32)(
+    self->fogNear = (s32)(u32)(
         (995.0f < ((f32)self->previousFogNear + k * ((f32)endN - (f32)self->previousFogNear))
              ? 995.0f
              : ((f32)self->previousFogNear + k * ((f32)endN - (f32)self->previousFogNear))) < 0.0f
@@ -949,7 +960,7 @@ static void Camera_SolveViewRects(struct ScreenMessageOwner *state) {
  * stops the run. */
 static CameraWeaponProjection *Camera_GetWeaponProjection(const GameplayCamera *camera) {
     if ((u32)camera->index >= CAMERA_MAX_VIEWS) {
-        fputs("camera index outside the viewport pool\n", stderr);
+        (void)fputs("camera index outside the viewport pool\n", stderr);
         abort();
     }
     return &weaponProjections[g_lightingBufferIndex][camera->index];
@@ -1007,7 +1018,6 @@ void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
     f32 floorSampleY;
     f32 zoomBlend;
     f32 kickStepDelta;
-    f32 bobBlendLimit;
     f32 lightZeroDirectionX;
     f32 lightZeroDirectionY;
     f32 lightZeroDirectionZ;
@@ -1074,7 +1084,7 @@ actor_found:
     Graphu64_InvertAffineMatrix(inverseRotatedView, composedViewMatrix);
     Graphu64_MultiplyAffineMatrices(worldToViewMatrix, inverseRotatedView, referenceViewMatrix);
     CopyMatrix(camera->worldToView, worldToViewMatrix);
-    if ((cameraOwner != 0) && (cameraOwner->stateTimer & 0x40) && (camera->bobSuppressed == 0) && (Cinema_IsSequenceInWindow() == 0)) {
+    if ((cameraOwner != 0) && ((u32)cameraOwner->stateTimer & 0x40U) &&(camera->bobSuppressed == 0) && (Cinema_IsSequenceInWindow() == 0)) {
         f32 inverseBobRateBlend;
         horizontalStretch = (((camera->bobAmplitudeX * 0.5f * (sinf(camera->bobPhaseX) + 1.0f)) + 0.8f) > 1.0f) ? 1.0f : ((camera->bobAmplitudeX * 0.5f * (sinf(camera->bobPhaseX) + 1.0f)) + 0.8f);
         camera->stretchX = horizontalStretch;
@@ -1083,9 +1093,10 @@ actor_found:
         camera->bobPhaseX = (f32) (camera->bobPhaseX + (g_frameElapsedTime * camera->bobRateX));
         camera->bobPhaseY = (f32) (camera->bobPhaseY + (g_frameElapsedTime * camera->bobRateY));
         bobRateBlend = cameraOwner->verticalSpeed * 2.5f;
-        bobBlendLimit = 0.0f;
-        if ((bobRateBlend < 0.0f) || (bobBlendLimit = 1.0f, (bobRateBlend > 1.0f))) {
-            bobRateBlend = bobBlendLimit;
+        if (bobRateBlend < 0.0f) {
+            bobRateBlend = 0.0f;
+        } else if (bobRateBlend > 1.0f) {
+            bobRateBlend = 1.0f;
         }
         Graphu64_EaseValueToward(&camera->bobAmplitudeX, 0.1f, 0.5f);
         Graphu64_EaseValueToward(&camera->bobAmplitudeY, 0.05f, 0.5f);
@@ -1107,7 +1118,7 @@ actor_found:
         advancedKickStep = camera->kickStep + kickStepOperand;
         clampedKickStep = advancedKickStep;
         camera->kickStep = advancedKickStep;
-        if ((u32) (clampedKickStep & 0xFFFF) >= 51U) {
+        if ((u32)clampedKickStep >= 51U) {
             clampedKickStep = 50;
         }
         camera->kickStep = clampedKickStep;
@@ -1124,7 +1135,9 @@ actor_found:
             fovy = 75.0f;
         }
     }
-    if ((Cinema_IsSequenceInWindow() != 0) && (camera != &g_gameSession.players->rendering)) {
+    /* A cinematic skips the rectangle solve, so a camera that never had a rectangle takes the aspect of its seat. */
+    if ((Cinema_IsSequenceInWindow() != 0) && (camera != &g_gameSession.players->rendering) &&
+        camera->viewWidth > 0.0f && camera->viewHeight > 0.0f) {
         aspect = camera->viewWidth / camera->viewHeight;
     } else {
         aspect = Camera_SeatAspect(camera);
@@ -1188,7 +1201,7 @@ actor_found:
     GraphU64_PackFixedMatrix((f32 *) viewProjectionMatrix, camera->projection[g_lightingBufferIndex]);
     /* Entering or leaving a cinematic window is a cut: the tag carries the window bit so the track snaps. */
     R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_PROJ, 0,
-                         (uint64_t)(uint32_t)camera->mode | ((uint64_t)(Cinema_IsSequenceInWindow() != 0) << 32),
+                         (uint64_t)(uint32_t)camera->mode | ((uint64_t)(Cinema_IsSequenceInWindow() != 0) << 32U),
                          (uintptr_t)camera->projection[g_lightingBufferIndex], (const float *)viewProjectionMatrix,
                          R_INTERP_FLAG_NONE);
     CopyMatrix(matrix, worldToViewMatrix);
@@ -1307,9 +1320,19 @@ extern u32 Cinema_GetSequenceProperty(void);
 extern void Defs_SetupPointLights(void *);
 /* Splits a 0x00BBGGRR fade color into its three fog/fill channels. */
 static inline void Camera_UnpackColor(u32 color, u8 *red, u8 *green, u8 *blue) {
-    *blue = color >> 16;
-    *green = color >> 8;
-    *red = color;
+    *blue = (u8)(color >> 16U);
+    *green = (u8)(color >> 8U);
+    *red = (u8)color;
+}
+
+/* The five bits a channel keeps on the cartridge. */
+static inline u8 Camera_TopFiveBits(u32 channel) {
+    return (u8)(channel & 0xF8U);
+}
+
+/* A five bit channel widened to the full byte range. */
+static inline u8 Camera_WidenFiveBits(u8 channel) {
+    return (u8)((u32)channel | ((u32)channel >> 5U));
 }
 
 /* Capture the projection and viewport before clearing the view. */
@@ -1330,14 +1353,14 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
     x = view->viewLeft;
     y = view->viewTop;
     width = view->viewWidth;
-    maxx = (s16)surfaceW - 1;
+    maxx = (s16)((s32)surfaceW - 1);
     height = view->viewHeight;
-    ulx = x;
-    maxy = (s16)surfaceH - 1;
-    uly = y;
-    lrx = x + width;
-    lry = y + height;
-    if (lrx > surfaceW - 1) {
+    ulx = (s16)x;
+    maxy = (s16)((s32)surfaceH - 1);
+    uly = (s16)y;
+    lrx = (s16)(x + width);
+    lry = (s16)(y + height);
+    if ((f32)lrx > surfaceW - 1.0f) {
         lrx = maxx;
     }
     if (ulx < 0) {
@@ -1346,7 +1369,7 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
     if (uly < 0) {
         uly = 0;
     }
-    if (lry > surfaceH - 1) {
+    if ((f32)lry > surfaceH - 1.0f) {
         lry = maxy;
     }
     /* The ownerless rendering camera resolves to seat 0. While a player camera is active it must not overwrite the view
@@ -1397,15 +1420,17 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
         }
         {
             /* The cartridge's fog position runs 0 to 1000 along the encoded depth, and the camera blends its near edge. */
-            u8 fogRed = view->color[0] & 0xF8, fogGreen = view->color[1] & 0xF8, fogBlue = view->color[2] & 0xF8;
-            if (g_gameSettings.flags & 0x4000) {
+            u8 fogRed = Camera_TopFiveBits((u32)view->color[0]);
+            u8 fogGreen = Camera_TopFiveBits((u32)view->color[1]);
+            u8 fogBlue = Camera_TopFiveBits((u32)view->color[2]);
+            if ((u32)g_gameSettings.flags & 0x4000U) {
                 fogRed = fogGreen = fogBlue = 0;
             }
             state->fog = (R_FogState){.enabled = true,
                                       .mode = R_FOG_LINEAR_DEPTH,
-                                      .color = {(f32)(fogRed | (fogRed >> 5)) / 255.0f,
-                                                (f32)(fogGreen | (fogGreen >> 5)) / 255.0f,
-                                                (f32)(fogBlue | (fogBlue >> 5)) / 255.0f, 1.0f},
+                                      .color = {(f32)Camera_WidenFiveBits(fogRed) / 255.0f,
+                                                (f32)Camera_WidenFiveBits(fogGreen) / 255.0f,
+                                                (f32)Camera_WidenFiveBits(fogBlue) / 255.0f, 1.0f},
                                       .near_plane = (f32)view->fogNear / 1000.0f,
                                       .far_plane = 1.0f,
                                       .mix = R_FOG_MIX_COLOR};
@@ -1423,14 +1448,14 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
     }
     if (view != (GameplayCamera *)&g_gameSession.players->rendering || g_gameSession.players->active.count == 0 || flag != 0) {
         ClearDepthRect(&g_gameSession, ulx, lrx, uly, lry, view->monochrome);
-        if (g_gameSettings.flags & 0x4000) {
+        if ((u32)g_gameSettings.flags & 0x4000U) {
             red = 0;
             green = 0;
             blue = 0;
         } else {
-            red = view->color[0] & 0xF8;
-            green = view->color[1] & 0xF8;
-            blue = view->color[2] & 0xF8;
+            red = Camera_TopFiveBits((u32)view->color[0]);
+            green = Camera_TopFiveBits((u32)view->color[1]);
+            blue = Camera_TopFiveBits((u32)view->color[2]);
         }
         if (Cinema_IsSequenceInWindow() != 0) {
             color = Cinema_GetSequenceProperty();
@@ -1448,8 +1473,8 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
             if (view->monochrome != 0) {
                 Hud_Fill(fx0, fy0, fx1, fy1, 0, 0, 0, 255);
             } else {
-                Hud_Fill(fx0, fy0, fx1, fy1, (u8)(red | (red >> 5)), (u8)(green | (green >> 5)),
-                         (u8)(blue | (blue >> 5)), 255);
+                Hud_Fill(fx0, fy0, fx1, fy1, Camera_WidenFiveBits(red), Camera_WidenFiveBits(green),
+                         Camera_WidenFiveBits(blue), 255);
             }
             Hud_Flush();
         }
@@ -1531,7 +1556,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
             GraphU64_PackFixedMatrix(weaponProjection->matrix, weaponRecord);
             R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_WEAPON_PROJ, 0,
                                  (uint64_t)(uint32_t)camera->mode |
-                                     ((uint64_t)(Cinema_IsSequenceInWindow() != 0) << 32),
+                                     ((uint64_t)(Cinema_IsSequenceInWindow() != 0) << 32U),
                                  (uintptr_t)weaponRecord, weaponProjection->matrix, R_INTERP_FLAG_NONE);
             if (R_ViewSet(player, weaponProjection->matrix, k_identityModelview) != MOTECH_OK) {
                 G_Fatal("R_ViewSet for the weapon view of player %d failed", player);
@@ -1547,7 +1572,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
             }
         }
     }
-    if (g_gameSettings.flags & 0x200) {
+    if ((u32)g_gameSettings.flags & 0x200U) {
         if (R_HudDepthClear() != MOTECH_OK) {
             G_Fatal("R_HudDepthClear failed for the debug depth clear");
         }
@@ -1770,7 +1795,7 @@ void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state) {
                     volumeMaxZ = bounds->max.z;
                 }
                 bounds->max.z = volumeMaxZ;
-                flags->flags |= view->floorSurface;
+                flags->flags = (s32)((u32)flags->flags | (u32)view->floorSurface);
                 view = ((GameplayCamera *)(view->next));
 #line 1604
             } while (view != 0);
@@ -1924,7 +1949,7 @@ void Camera_DrawViewportBorder(GameplayCamera *racer) {
 
 
 
-extern void *g_screenMessageSubstitutionSource;
+extern ScreenMessageSubstitutionSource g_screenMessageSubstitutionSource;
 
 
 
@@ -1965,33 +1990,37 @@ static inline CCameraText *post_lines(struct ScreenMessageOwner *owner, Gameplay
         text = ((u8 *)(g_screenMessageSubstitutionReplacement));
 #line 1813
     }
-    p = text;
-    line = p;
-    while (*p != 0) {
-        p++;
-        if (*p == '\n' || *p == 0) {
-            if (line != p) {
-                message = recycle(owner, pool);
-                if (message != 0) {
-                    message->kind = kind;
-                    ((message->text) = (line));
+    line = text;
+    /* Every newline ends a line, so a blank or leading line never joins the text that follows it. */
+    for (p = text;; p++) {
+        if (*p != '\n' && *p != 0) {
+            continue;
+        }
+        if (line != p) {
+            message = recycle(owner, pool);
+            if (message != 0) {
+                message->kind = kind;
+                ((message->text) = (line));
 #line 1824
-                    message->m_nAlpha = 0;
-                    message->alpha = 1.0f;
-                    message->m_DisplayTime = size * 15.0f;
-                    message->target = target;
-                    message->pad20 = 0;
-                    message->m_ModeTime = 0;
-                    message->pad2C = 0;
-                    message->m_XScale = 1.0f;
-                    message->m_YScale = 1.0f;
-                    height = g_hudReferenceViewportHeight;
-                    message->x = g_hudReferenceViewportWidth / 2;
-                    message->y = height - 80;
-                }
-                line = p + 1;
+                message->m_nAlpha = 0;
+                message->alpha = 1.0f;
+                message->m_DisplayTime = size * 15.0f;
+                message->target = target;
+                message->pad20 = 0;
+                message->m_ModeTime = 0;
+                message->pad2C = 0;
+                message->m_XScale = 1.0f;
+                message->m_YScale = 1.0f;
+                height = g_hudReferenceViewportHeight;
+                const s32 centre = g_hudReferenceViewportWidth / 2;
+                message->x = (f32)centre;
+                message->y = (f32)(height - 80);
             }
         }
+        if (*p == 0) {
+            break;
+        }
+        line = p + 1;
     }
     return message;
 }
@@ -2203,6 +2232,8 @@ void Camera_DrawAndAdvanceMessages(void *owner, GameplayCamera *racer) {
                     message->m_nAlpha = 0;
                     message->kind = 0;
                 }
+                break;
+            default:
                 break;
             }
         }

@@ -29,7 +29,7 @@
 #include "ONSCRN/HUD_DRAW.H"
 
 /* 802A8A94_4.CPP */
-s32 OnScreen_UpdateMoverScript(void *);
+void OnScreen_UpdateMoverScript(COverlay *mover);
 
 extern void OnScreen_DrawStatusBar(void *hud, int which);
 
@@ -48,7 +48,8 @@ s32 OnScreen_StartMoverScript(void *widget, s32 *script) {
     mover->script = script;
 #line 47
     mover->state = 2;
-    return OnScreen_UpdateMoverScript(widget);
+    OnScreen_UpdateMoverScript(mover);
+    return 0;
 }
 
 s32 OnScreen_StartFirstStatusBar(void *storage, void *owner, void *target) {
@@ -101,9 +102,18 @@ void OnScreen_GetImageEntry(OnScreenImageTableView **handle, s32 index, void **o
     u8 entryTag;
 
     *out = 0;
+    *tag = 0;
     if (handle != 0) {
         table = ((OnScreenImageTableView *)(*(void **)handle));
-        entry = &table->entries[index % table->count];
+        if (table->count <= 0) {
+            return; /* an empty table holds no image */
+        }
+        /* A negative index wraps from the end of the table, as a positive one wraps from the start. */
+        s32 slot = index % table->count;
+        if (slot < 0) {
+            slot += table->count;
+        }
+        entry = &table->entries[slot];
 #line 148
         entryTag = entry->tag;
         result = (u8 *)table + entry->offset;
@@ -125,7 +135,7 @@ extern void Text_DrawTileGrid(void *handle, s32 index, int initialX, s16 initial
 void OnScreen_GetImageDimensions(s32 resourceId, s32 frameIndex, s32 *outWidth, s32 *outHeight)
 {
   void *image;
-  s32 imageTag;
+  u8 imageTag;
   void *imageResource;
   void *resourceHandle;
   if (g_screenImageResourcesEnabled != 0)
@@ -136,8 +146,10 @@ void OnScreen_GetImageDimensions(s32 resourceId, s32 frameIndex, s32 *outWidth, 
       OnScreen_GetImageEntry(((OnScreenImageTableView **)(resourceHandle)), frameIndex, &image, &imageTag);
 #line 258
       imageResource = image;
-      *outWidth = ((ImageSet *)image)->width;
-      *outHeight = ((ImageSet *)imageResource)->height;
+      if (imageResource != 0) {
+        *outWidth = ((ImageSet *)image)->width;
+        *outHeight = ((ImageSet *)imageResource)->height;
+      }
       Cache_UnlockResource(0, ((void *)(resourceHandle)));
     }
   }
@@ -194,8 +206,11 @@ void OnScreen_DrawFlashCorner(s32 index, const HudCorner *corner, u32 tint) {
 
 s32 OnScreen_DrawSpriteResource(s32 resourceId, s32 index, f32 x, f32 y, f32 scaleX, f32 scaleY, s32 scaled, u32 rgba) {
     void *resourceHandle;
-    if (g_screenImageResourcesEnabled == 0
-        || (resourceHandle = Scene_StartWorldEffect(&g_world, resourceId, 0, 1), resourceHandle == 0)) {
+    if (g_screenImageResourcesEnabled == 0) {
+        return 0;
+    }
+    resourceHandle = Scene_StartWorldEffect(&g_world, resourceId, 0, 1);
+    if (resourceHandle == 0) {
         return 0;
     }
     Text_DrawTileGridF(resourceHandle, index, x, y, scaleX, scaleY, scaled, rgba, -1, 0);
@@ -212,10 +227,13 @@ void OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f3
     TextureTileGrid *grid;
     TextureTileBlock *tile;
     f32 px, py, column, row;
-    const u32 tint = ((u32)env[0] << 24) | ((u32)env[1] << 16) | ((u32)env[2] << 8) | (u32)env[3];
+    const u32 tint = ((u32)env[0] << 24U) | ((u32)env[1] << 16U) | ((u32)env[2] << 8U) | (u32)env[3];
 
-    if (g_screenImageResourcesEnabled == 0 ||
-        (resourceHandle = Scene_StartWorldEffect(&g_world, resourceId, 0, 1), resourceHandle == 0)) {
+    if (g_screenImageResourcesEnabled == 0) {
+        return;
+    }
+    resourceHandle = Scene_StartWorldEffect(&g_world, resourceId, 0, 1);
+    if (resourceHandle == 0) {
         return;
     }
     OnScreen_GetImageEntry(((OnScreenImageTableView **)(resourceHandle)), 0, &resource, &intensity);
@@ -234,7 +252,7 @@ void OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f3
                 height = tile->height;
                 Hud_Tile(tile->pixels, NULL, (int)width, (int)height, px, py, drawn, (f32)height * scaleY, tint);
                 px += drawn;
-                tile = (TextureTileBlock *)((u8 *)tile + ((width * height >> 1)));
+                tile = (TextureTileBlock *)((u8 *)tile + ((width * height >> 1U)));
                 tile++;
             }
             py += (f32)height * scaleY;
@@ -273,7 +291,7 @@ void OnScreen_LoadFontTexture(void) {
             ((view.data) = (((u8 *)(view.data)) + 0x10));
         }
         memcpy(g_onScreenFontTextureStorage, ((u8 *)(view.data)), 144);
-        Cache_UnlockResource(0, handle);
+        Cache_UnlockResource(0, (void *)handle);
 #line 357
         ((g_onScreenFontTexture) = (g_onScreenFontTextureStorage));
     }
@@ -313,7 +331,7 @@ void OnScreen_DrawMaskedTileGrid(u16 *grid, s16 x0, s32 y) {
             area = w * h;
             OnScreen_DrawTextureWithOpacity(tile + 2, (char *)tile + (area * 2 + 8), x, y, w, h);
             x += w;
-            tile = (s32 *)((char *)tile + (area * 2 + (area >> 1)));
+            tile = (s32 *)((char *)tile + (area * 2 + (area >> 1U)));
             tile += 2;
         }
         y += h;
@@ -345,12 +363,12 @@ void OnScreen_DrawScaledMaskedTileGrid(u16 *grid, f32 x0, f32 y, f32 sx, f32 sy)
             w = tile[0];
             h = tile[1];
             area = w * h;
-            OnScreen_DrawScaledMaskedImage(tile + 2, (char *)tile + (area * 2 + 8), x, y, w, h, sx, sy);
-            x += w * sx;
-            tile = (u32 *)((char *)tile + (area * 2 + (area >> 1)));
+            OnScreen_DrawScaledMaskedImage(tile + 2, (char *)tile + (area * 2 + 8), x, y, (int)w, (int)h, sx, sy);
+            x += (f32)w * sx;
+            tile = (u32 *)((char *)tile + (area * 2 + (area >> 1U)));
             tile += 2;
         }
-        y += h * sy;
+        y += (f32)h * sy;
     }
 }
 #if defined(__has_include)

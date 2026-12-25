@@ -121,18 +121,14 @@ void Menu_PlaceLoadoutItem(MenuModelItem *item, s32 player) {
 /**
  * Draws a model in front of the page.
  * @param item The model.
+ * @param page The box the camera's picture covers edge for edge, in target pixels.
+ * @param w The width of the target.
+ * @param h The height of the target.
  */
-static void draw_model(MenuModelItem *item) {
-    uint32_t target_w = 0, target_h = 0;
-
-    Hud_TargetSize(&target_w, &target_h);
-    const float w = (float)target_w, h = (float)target_h;
-    const MwuiRect page = mwui_page_box((MwuiRect){0.0f, 0.0f, w, h},
-                                        (MwuiCells){0.0f, 0.0f, MWUI_PAGE_COLUMNS, MWUI_PAGE_ROWS});
+static void draw_model_in(MenuModelItem *item, MwuiRect page, float w, float h) {
     if (!(page.x1 > page.x0) || !(page.y1 > page.y0)) {
         return; /* the target is so small that the page holds no pixel */
     }
-    /* The camera's picture covers the page box edge for edge, so each axis takes its own scale, as the page's art does. */
     g_selectPreviewFit = (PreviewFit){.scale_x = (page.x1 - page.x0) / w,
                                       .scale_y = (page.y1 - page.y0) / h,
                                       .offset_x = (page.x0 + page.x1) / w - 1.0f,
@@ -142,13 +138,33 @@ static void draw_model(MenuModelItem *item) {
     g_selectPreviewState = (R_ModelState){0};
 }
 
+/**
+ * Draws a model in front of a page that stretches with the window, so each axis takes its own scale, as the page's art does.
+ * @param item The model.
+ */
+static void draw_model(MenuModelItem *item) {
+    uint32_t target_w = 0, target_h = 0;
+
+    Hud_TargetSize(&target_w, &target_h);
+    const float w = (float)target_w, h = (float)target_h;
+    draw_model_in(item, mwui_page_box((MwuiRect){0.0f, 0.0f, w, h}, (MwuiCells){0.0f, 0.0f, MWUI_PAGE_COLUMNS, MWUI_PAGE_ROWS}),
+                  w, h);
+}
+
 /** Draws the item under the cursor of every player who still chooses a loadout. */
 static void draw_loadout_items(void) {
+    uint32_t target_w = 0, target_h = 0;
+    MwuiRect picture;
+
+    Hud_TargetSize(&target_w, &target_h);
+    if (UI_SelectItemPicture((float)target_w, (float)target_h, &picture) != MOTECH_OK) {
+        return; /* a target with no pixels shows no item */
+    }
     for (s32 i = 0; g_equipmentAndResultsScreen != nullptr && i < UI_SELECT_PLAYERS; i++) {
         const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[i];
         if (panel->state == EQUIP_PANEL_CHOOSING && panel->mode != EQUIP_MODE_FIXED &&
             panel->selection < UI_SELECT_EQUIP_COLUMNS) {
-            draw_model((MenuModelItem *)g_equipmentAndResultsScreen->badges[i]);
+            draw_model_in((MenuModelItem *)g_equipmentAndResultsScreen->badges[i], picture, (float)target_w, (float)target_h);
         }
     }
 }

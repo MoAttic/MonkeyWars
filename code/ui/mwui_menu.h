@@ -56,6 +56,26 @@ typedef struct {
     float x, y, w, h;
 } MwuiCells;
 
+/* Where the sides of a box of a square page stay when the page is wider than its grid. A pane may hold one side to an edge
+ * of the page and the other to its middle. PAGE takes the hold of the page around it, and the middle at the root. */
+typedef enum {
+    MWUI_HOLD_PAGE = 0,
+    MWUI_HOLD_CENTRE,
+    MWUI_HOLD_LEFT,
+    MWUI_HOLD_RIGHT,
+    MWUI_HOLD_SPAN,         /* the left side with the left edge, the right side with the right one: the box widens */
+    MWUI_HOLD_LEFT_CENTRE,  /* the left side with the left edge, the right side with the middle */
+    MWUI_HOLD_CENTRE_RIGHT  /* the left side with the middle, the right side with the right edge */
+} MwuiHold;
+
+/* How a square page takes a wide window. Its cells stay square, so a picture of the archive keeps its shape, and the room the
+ * window has beside the grid widens the page in columns of cells. The rest stays free on both sides. */
+typedef struct {
+    float from, by, most; /* the page is from cells wide, then wider by whole steps of by cells up to most. A step of 0 takes
+                             every width, and a window narrower than from takes the whole of it */
+    float left, right;    /* the cells at the two edges a spare box keeps clear of */
+} MwuiWiden;
+
 /* The rows the four directions lead to from a row, 0 for a direction that leads nowhere. */
 typedef struct {
     int right, left, up, down;
@@ -100,6 +120,12 @@ struct MwuiNode {
     int strap;            /* a button: 1 makes it the button on the strap of a console, which the options input presses */
     int glass;            /* a panel: 1 draws it as borderless scanline glass that is as wide as its rows ask, with no skin and
                              no pad. A row: 1 draws its words in the colours of the glass, with no skin and no focus bar */
+    const MwuiWiden *square; /* a page: keeps its cells square and widens as this says, and so do the pages in it. NULL
+                                stretches the grid over the page */
+    MwuiHold hold;        /* a child of a square page: where its sides stay when the page is wide. A page in it: the hold its
+                             children take */
+    int spare;            /* a child of a square page: 1 gives it no area while it does not fit between the two edges */
+    int rock;             /* a fill: 1 draws the healed rock of the wallpaper in its box, at the place it has in the window */
 };
 
 /* A text key that begins with '=' is literal text: the words after the '=' are drawn as they are and the scene's text
@@ -121,6 +147,10 @@ typedef struct {
  * edge is on a whole pixel, so two boxes that share a cell edge share the pixel edge. The game draws its 3D where this puts
  * it. */
 MwuiRect mwui_page_box(MwuiRect page, MwuiCells cells);
+
+/* The box of some cells of a square page that fills a box, on whole pixels: the cells are as large as the box allows and square,
+ * the page stands in the middle of the box, and the sides of the cells stay where hold says. */
+MwuiRect mwui_square_box(MwuiRect page, const MwuiWiden *widen, MwuiCells cells, MwuiHold hold);
 
 typedef struct {
     const MwuiNode *node;

@@ -455,6 +455,29 @@ static int compose_cap(ImageSlot *slot, const char *key)
     return MOTECH_OK;
 }
 
+void UI_AssetsEdgeFill(uint8_t *rgba, uint32_t width, uint32_t height)
+{
+    for (size_t at = 0; rgba && at < (size_t)width * (size_t)height; ++at) {
+        uint8_t *px = rgba + 4u * at;
+        if (px[3] != 0)
+            continue;
+        const size_t x = at % width, y = at / width;
+        unsigned sum[3] = {0, 0, 0}, inked = 0;
+        for (size_t ny = y > 0 ? y - 1 : 0; ny <= y + 1 && ny < height; ++ny) {
+            for (size_t nx = x > 0 ? x - 1 : 0; nx <= x + 1 && nx < width; ++nx) {
+                const uint8_t *near = rgba + 4u * (ny * width + nx);
+                if (near[3] == 0)
+                    continue;
+                for (size_t c = 0; c < 3; ++c)
+                    sum[c] += near[c];
+                ++inked;
+            }
+        }
+        for (size_t c = 0; c < 3; ++c)
+            px[c] = (uint8_t)(inked > 0 ? sum[c] / inked : 0);
+    }
+}
+
 /**
  * Loads one image key that is not held yet.
  * @param assets the assets
@@ -477,8 +500,10 @@ static int load_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
         if (snprintf(path, sizeof path, "textures/ui/%s.png", key) >= (int)sizeof path)
             return MOTECH_ERR_INVALID;
         status = Pack_ImageLoad(vfs, path, &slot->pixels);
-        if (status == MOTECH_OK)
+        if (status == MOTECH_OK) {
+            UI_AssetsEdgeFill(slot->pixels.rgba, slot->pixels.width, slot->pixels.height);
             slot->image = (MoTechImage){slot->pixels.width, slot->pixels.height, slot->pixels.rgba};
+        }
     }
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "ui assets: image key %s refused, status %d, vfs %s\n", key, status,

@@ -44,6 +44,7 @@ enum {
     UI_SELECT_ID_EQUIP_ROW = 200,        /* + UI_SELECT_EQUIP_ROWS * player + row, see UI_SelectEquipRow */
     UI_SELECT_ID_EQUIP_VIEW = 230,       /* + player: the 3D preview box of that player's character */
     UI_SELECT_ID_EQUIP_ITEM_VIEW = 240,  /* + player: the 3D preview box of the item under that player's cursor */
+    UI_SELECT_ID_TREE_VIEW = 250,        /* + player: the same bay on the mission tree, which stretches with the window */
     UI_SELECT_ID_JOIN_BOT = 300,
     UI_SELECT_ID_JOIN_RANK = 305,
     UI_SELECT_ID_JOIN_MODEL = 310,
@@ -114,13 +115,24 @@ void G_SelectSnapshot(int owner, UI_SelectState *state);
 
 /**
  * Answers where a 3D box of a select screen lies.
- * @param node_id UI_SELECT_ID_CHARACTER_VIEW, UI_SELECT_ID_EQUIP_VIEW or UI_SELECT_ID_EQUIP_ITEM_VIEW plus a player.
+ * @param node_id UI_SELECT_ID_CHARACTER_VIEW, UI_SELECT_ID_EQUIP_VIEW, UI_SELECT_ID_EQUIP_ITEM_VIEW or
+ *        UI_SELECT_ID_TREE_VIEW plus a player.
  * @param target_w Width of the render target in pixels.
  * @param target_h Height of the render target in pixels.
  * @param out Receives the node rectangle in target pixels.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id that is no 3D box, or MOTECH_ERR_INVALID.
  */
 int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect *out);
+
+/**
+ * Answers where the picture of the camera of the 3D items of equipment select lies: 4:3, as tall as the page and in its
+ * middle, so an item keeps its shape and stands in its box at every window shape.
+ * @param target_w Width of the render target in pixels.
+ * @param target_h Height of the render target in pixels.
+ * @param out Receives the picture's rectangle in target pixels.
+ * @return MOTECH_OK or MOTECH_ERR_INVALID.
+ */
+int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out);
 
 #ifdef __cplusplus
 }

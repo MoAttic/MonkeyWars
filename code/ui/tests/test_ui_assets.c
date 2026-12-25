@@ -119,6 +119,29 @@ static void check_rock(const Fixture *fixture, uint32_t width, uint32_t height)
 }
 
 /**
+ * Checks that the key green of the clear texels goes: one beside ink takes the colour of that ink, one away from it is black,
+ * and both stay clear while the ink stands.
+ */
+static void check_edge_fill(void)
+{
+    enum { W = 4, H = 2 };
+    uint8_t px[W * H * 4];
+    for (size_t i = 0; i < (size_t)W * H; ++i)
+        memcpy(px + 4 * i, (const uint8_t[4]){0, 255, 0, 0}, 4);
+    memcpy(px, (const uint8_t[4]){100, 60, 20, 255}, 4);
+    memcpy(px + 4 * (size_t)W, (const uint8_t[4]){200, 80, 40, 255}, 4);
+    UI_AssetsEdgeFill(px, W, H);
+    Test_Check(memcmp(px, (const uint8_t[4]){100, 60, 20, 255}, 4) == 0 &&
+                   memcmp(px + 4 * (size_t)W, (const uint8_t[4]){200, 80, 40, 255}, 4) == 0,
+               "the ink stands");
+    Test_Check(memcmp(px + 4, (const uint8_t[4]){150, 70, 30, 0}, 4) == 0, "a clear texel beside ink has its colour");
+    Test_Check(memcmp(px + 8, (const uint8_t[4]){0, 0, 0, 0}, 4) == 0 && memcmp(px + 12, (const uint8_t[4]){0, 0, 0, 0}, 4) == 0,
+               "a clear texel away from ink is black");
+    UI_AssetsEdgeFill(nullptr, W, H);
+    UI_AssetsEdgeFill(px, 0, 0);
+}
+
+/**
  * Runs the asset size checks.
  * @return 0 when every check passes
  */
@@ -127,6 +150,7 @@ int main(void)
     static Fixture fixture;
     fixture_fill(&fixture);
     check_refused_sizes(&fixture);
+    check_edge_fill();
     check_rock(&fixture, 1337, 777);
     check_rock(&fixture, 419, 1999);
     return 0;

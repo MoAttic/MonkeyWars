@@ -923,6 +923,28 @@ static int draw_rock(const UI_Assets *assets, const MoTechRendererApi *r, MwuiRe
 }
 
 /**
+ * Draws the part of the rock wallpaper that lies in a box, at the place and the size it has behind a rock screen.
+ * @return a MoTechStatus
+ * @param assets the assets
+ * @param r the r
+ * @param whole the whole target
+ * @param box the box
+ */
+static int draw_rock_in(const UI_Assets *assets, const MoTechRendererApi *r, MwuiRect whole, MwuiRect box)
+{
+    const MoTechImage *rock = UI_AssetsRock(assets);
+    if (!rock || rock->width == 0 || rock->height == 0)
+        return MOTECH_ERR_NOT_FOUND;
+    if (!has_area(box))
+        return MOTECH_OK;
+    const float ww = whole.x1 - whole.x0, wh = whole.y1 - whole.y0;
+    const MoTechRect all = cover_part((float)rock->width, (float)rock->height, ww, wh, k_wallpaper_bias);
+    const MoTechRect part = {all.x + (box.x0 - whole.x0) / ww * all.w, all.y + (box.y0 - whole.y0) / wh * all.h,
+                             (box.x1 - box.x0) / ww * all.w, (box.y1 - box.y0) / wh * all.h};
+    return draw_part(r, rock, part, box, (MoTechColor){255, 255, 255, 255});
+}
+
+/**
  * Draws the title: the seamless rock zoomed to cover under the smooth linearly filtered vignette texture.
  * @return a MoTechStatus
  * @param assets the assets
@@ -1217,7 +1239,7 @@ static int draw_tiled_down(const MoTechRendererApi *r, const MoTechImage *image,
 /**
  * Draws every MWUI_IMAGE and MWUI_FILL node in tree order: contained images fitted inside their box and centred, covering
  * images zoomed to fill their box, both keeping the picture's aspect, stretched and tiled ones over the whole box, and fills
- * as rectangles of the fade color. A silhouette image is drawn black through its own alpha. An image with the id of a row is
+ * as rectangles of the fade color or as a pane of the rock. A silhouette image is drawn black through its own alpha. An image with the id of a row is
  * a part of that row: while the row has the focus the image is lit, whatever its own alpha.
  * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND for a key the assets do not hold
  * @param assets the assets
@@ -1226,13 +1248,15 @@ static int draw_tiled_down(const MoTechRendererApi *r, const MoTechImage *image,
  * @param boxes the boxes
  * @param n the n
  * @param lit the alpha of a lit image this frame
+ * @param whole the whole target
  */
 static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene, const MwuiBox *boxes,
-                       int n, uint8_t lit)
+                       int n, uint8_t lit, MwuiRect whole)
 {
     for (int i = 0; i < n; ++i) {
         if (boxes[i].node->kind == MWUI_FILL) {
-            const int filled = draw_fill(r, scene->theme, &boxes[i]);
+            const int filled = boxes[i].node->rock ? draw_rock_in(assets, r, whole, boxes[i].rect)
+                                                   : draw_fill(r, scene->theme, &boxes[i]);
             if (filled != MOTECH_OK)
                 return filled;
             continue;
@@ -1796,13 +1820,13 @@ static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer
         status = draw_overlay(assets, renderer, scene->theme, scene->backdrop, whole, scale);
     const bool page = scene->root->kind == MWUI_PAGE;
     if (status == MOTECH_OK && page && words_up)
-        status = draw_images(assets, renderer, scene, boxes, n, lit);
+        status = draw_images(assets, renderer, scene, boxes, n, lit, whole);
     if (status == MOTECH_OK)
         status = draw_skins(assets, renderer, scene, boxes, n, scale, pulse);
     if (status == MOTECH_OK && words_up)
         status = draw_bars(assets, renderer, scene, boxes, n, scale);
     if (status == MOTECH_OK && !page && words_up)
-        status = draw_images(assets, renderer, scene, boxes, n, lit);
+        status = draw_images(assets, renderer, scene, boxes, n, lit, whole);
     if (status == MOTECH_OK && words_up)
         status = draw_caps(renderer, boxes, n, scale);
     if (status == MOTECH_OK && words_up)

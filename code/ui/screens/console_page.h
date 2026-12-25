@@ -43,6 +43,36 @@
     PAGE_GLOW(UI_ART_GLASS_LEFT, (bx), 18, 22, 183),                                                                    \
     PAGE_GLOW(UI_ART_GLASS_RIGHT, (bx) + (bw) - 22, 18, 22, 183)
 
+/** The glass between two consoles that stand apart, on a square page: a pane of the rock, the shade over it that clears
+ * downward, the scanlines and the gold edges, from bx, bw cells wide, by down and bh high. */
+#define PAGE_WIDE_GLASS(bx, by, bw, bh)                                                                                 \
+    {.kind = MWUI_FILL, .rock = 1, .hold = MWUI_HOLD_SPAN, .cells = {(bx), (by), (bw), (bh)}},                          \
+    {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .fade_down = 1, .hold = MWUI_HOLD_SPAN,                              \
+     .cells = {(bx), (by), (bw), (bh)}},                                                                                \
+    {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA,              \
+     .hold = MWUI_HOLD_SPAN, .cells = {(bx) + 22, (by), (bw) - 44, (bh)}}
+
+/** Some rows of a glow at an edge of that glass, on the side hold names. */
+#define PAGE_WIDE_GLOW(key, side, bx, by, row, rows)                                                                    \
+    {.kind = MWUI_IMAGE, .text_key = (key), .fit = MWUI_FIT_STRETCH, .alpha = PAGE_SCAN_ALPHA, .hold = (side),          \
+     .cells = {(bx), (by), 22, (rows)}, .part = {0, (row), 22, (rows)}}
+
+/** The columns of empty squares a wide window shows on each side of the grid of a page, the nearest first: how strongly each
+ * is drawn beside the grid itself, out of 100. The last one stands for every column past it. */
+static const int k_page_ring_share[] = {38, 25, 16, 13, 10, 8, 6, 5};
+
+/**
+ * Gives the alpha of an empty square beside a grid.
+ * @param ring The columns between it and the grid, 0 for the one next to it.
+ * @param full The alpha a square of the grid itself would have.
+ * @return The alpha, at least 1.
+ */
+static inline int PageRingAlpha(int ring, int full) {
+    const int last = (int)(sizeof k_page_ring_share / sizeof k_page_ring_share[0]) - 1;
+    const int alpha = full * k_page_ring_share[ring < last ? ring : last] / 100;
+    return alpha > 1 ? alpha : 1;
+}
+
 /** Words of the thin font from one of its banks. */
 #define PAGE_WORDS(key, bank_of_font, place, bx, by, bw, bh)                                                            \
     {.kind = MWUI_LABEL, .text_key = (key), .bare = 1, .thin = 1, .bank = (bank_of_font), .align = (place),             \

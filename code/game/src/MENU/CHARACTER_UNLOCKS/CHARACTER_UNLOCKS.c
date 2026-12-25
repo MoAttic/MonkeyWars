@@ -143,9 +143,10 @@ void Menu_ShowTreeFighters(ModelPreview *upper, ModelPreview *lower) {
  * Collects the portraits of the character page or the loadout page, whichever is on top, or of the mission tree. The tree's
  * two bays are the ones of the first and the third player.
  * @param out Receives one portrait for each player, with no model for a free seat.
- * @return True when a page with portraits is up and holds its state.
+ * @return The id of the first player's 3D box on the page that is up, or UI_SELECT_ID_NONE when no page with portraits is up
+ *         and holds its state.
  */
-static bool collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
+static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
     SelectionScreenState *menu = g_characterSelectionMenu;
     const int top = UI_ScreenTop(UI_LAYER_MENU);
 
@@ -157,7 +158,7 @@ static bool collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
                 out[i] = (Portrait){&entry->model, &entry->tintFramesLeft};
             }
         }
-        return true;
+        return UI_SELECT_ID_CHARACTER_VIEW;
     }
     if (top == UI_SELECT_OWNER_EQUIPMENT && g_equipmentAndResultsScreen != NULL) {
         for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
@@ -165,14 +166,14 @@ static bool collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
                 out[i].model = &g_equipmentAndResultsScreen->panels[i].preview;
             }
         }
-        return true;
+        return UI_SELECT_ID_EQUIP_VIEW;
     }
     if (s_tree_fighters[0] != NULL || s_tree_fighters[1] != NULL) {
         out[0].model = s_tree_fighters[0];
         out[2].model = s_tree_fighters[1];
-        return true;
+        return UI_SELECT_ID_TREE_VIEW;
     }
-    return false;
+    return UI_SELECT_ID_NONE;
 }
 
 /**
@@ -185,14 +186,15 @@ void Menu_DrawCharacterPreviews(void) {
     uint32_t target_w = 0;
     uint32_t target_h = 0;
 
-    if (!collect_portraits(portraits)) {
+    const int view = collect_portraits(portraits);
+    if (view == UI_SELECT_ID_NONE) {
         return;
     }
     Hud_TargetSize(&target_w, &target_h);
     const float to_grid_x = (float)g_hudReferenceViewportWidth / (float)target_w;
     const float to_grid_y = (float)g_hudReferenceViewportHeight / (float)target_h;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
-        const int status = UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + i, (float)target_w, (float)target_h, &bays[i]);
+        const int status = UI_SelectViewportRect(view + i, (float)target_w, (float)target_h, &bays[i]);
         if (status != MOTECH_OK) {
             G_Fatal("the select pages have no bay for player %d in a %ux%u target: status %d", i, (unsigned)target_w,
                     (unsigned)target_h, status);

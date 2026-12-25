@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * The turning models of the loadout page and of the arena page are drawn through the menu camera laid over the page box.
- * The defect this guards against is a picture that keeps its own 4:3 shape while the page box under it is wider or taller,
- * which leaves the heads and the items beside the boxes they belong to. The page box is faked, so both a box that fills the
- * window and a centred 4:3 box are checked. The model draw records the projection the fit makes.
+ * The defect this guards against is a picture that does not lie over its page, which leaves the heads and the items beside
+ * the boxes they belong to. The heads stand on a page that stretches, whose box is faked: one that fills the window and a
+ * centred 4:3 one. The items stand on a page that keeps its shape, which names the box of its picture itself. The model draw
+ * records the projection the fit makes.
  */
 #include <math.h>
 #include <string.h>
@@ -68,16 +69,29 @@ MwuiRect mwui_page_box(MwuiRect page, MwuiCells cells) {
                       box.y0 + (cells.y + cells.h) * cell_h};
 }
 
+/** The box of the picture of the loadout items: a 4:3 one beside the middle, so it is never the page box. */
+static MwuiRect item_picture(void) {
+    return (MwuiRect){10.0f, 20.0f, 10.0f + (float)s_height * 0.4f, 20.0f + (float)s_height * 0.3f};
+}
+
+int UI_SelectItemPicture(float target_w, float target_h, MwuiRect *out) {
+    if (!(target_w > 0.0f) || !(target_h > 0.0f)) {
+        return MOTECH_ERR_INVALID;
+    }
+    *out = item_picture();
+    return MOTECH_OK;
+}
+
 void Hud_TargetSize(uint32_t *width, uint32_t *height) {
     *width = s_width;
     *height = s_height;
 }
 
-/** Checks that the corners of the menu camera's picture land on the corners of the page box. */
+/** Checks that the corners of the menu camera's picture land on the corners of the box it belongs to. */
 void Preview_DrawMenuModelItem(MenuModelItem *item) {
     static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     float m[16];
-    const MwuiRect page = page_of_window();
+    const MwuiRect page = s_top == UI_SELECT_OWNER_EQUIPMENT ? item_picture() : page_of_window();
     const float w = (float)s_width, h = (float)s_height, slack = 1e-5f * fmaxf(w, h) + 1e-3f;
 
     (void)item;
@@ -240,6 +254,8 @@ int main(void) {
     s_height = 0;
     s_draws = 0;
     s_top = MATCH_SCREEN_SCENARIO;
+    Menu_DrawModels();
+    s_top = UI_SELECT_OWNER_EQUIPMENT;
     Menu_DrawModels();
     Test_Check(s_draws == 0, "a window with no pixel draws no model");
     Test_Check(memcmp(g_menuModelPreviewLighting, lighting, sizeof lighting) == 0,

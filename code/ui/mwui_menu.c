@@ -11,6 +11,9 @@ enum { MAX_DEPTH = 32, MAX_CHILDREN = 128 };
 #define FOCUS_CROSS_WEIGHT 4.0f
 #define FOCUS_TIE_WEIGHT 0.001f
 
+/* The part of a cell a spare box may pass an edge by, which is the rounding of its place. */
+#define SPARE_SLACK 0.01f
+
 MwuiSkin mwui_node_skin(const MwuiNode *node)
 {
     if (!node || node->plain || node->caption || node->bare || node->glass)
@@ -207,7 +210,65 @@ MwuiRect mwui_page_box(MwuiRect page, MwuiCells cells)
                       floorf(page.y0 + (cells.y + cells.h) * cell_h + 0.5f)};
 }
 
-static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth)
+/* A square page in a box: its left top corner, the side of a cell in window pixels and the columns it is wide. */
+typedef struct {
+    float x, y, cell, columns;
+} SquarePage;
+
+static SquarePage square_page(MwuiRect page, const MwuiWiden *widen)
+{
+    const float w = page.x1 - page.x0, h = page.y1 - page.y0;
+    const float cell = fminf(w / (float)MWUI_PAGE_COLUMNS, h / (float)MWUI_PAGE_ROWS);
+    float columns = cell > 0.0f ? w / cell : (float)MWUI_PAGE_COLUMNS;
+    if (widen->by > 0.0f && columns > widen->from)
+        columns = widen->from + floorf((columns - widen->from) / widen->by) * widen->by;
+    if (widen->most > 0.0f && columns > widen->most)
+        columns = widen->most;
+    return (SquarePage){page.x0 + (w - columns * cell) * 0.5f, page.y0 + (h - (float)MWUI_PAGE_ROWS * cell) * 0.5f, cell,
+                        columns};
+}
+
+/* Moves the two sides of some cells to where hold keeps them on a page of so many columns. */
+static MwuiCells held_cells(float columns, MwuiCells cells, MwuiHold hold)
+{
+    const float wider = columns - (float)MWUI_PAGE_COLUMNS;
+    const int left = hold == MWUI_HOLD_LEFT || hold == MWUI_HOLD_SPAN || hold == MWUI_HOLD_LEFT_CENTRE;
+    const int right = hold == MWUI_HOLD_RIGHT || hold == MWUI_HOLD_SPAN || hold == MWUI_HOLD_CENTRE_RIGHT;
+    const float x0 = left ? 0.0f : hold == MWUI_HOLD_RIGHT ? wider : wider * 0.5f;
+    const float x1 = right ? wider : hold == MWUI_HOLD_LEFT ? 0.0f : wider * 0.5f;
+    return (MwuiCells){cells.x + x0, cells.y, cells.w + x1 - x0, cells.h};
+}
+
+static MwuiRect square_rect(const SquarePage *at, MwuiCells cells)
+{
+    return (MwuiRect){floorf(at->x + cells.x * at->cell + 0.5f), floorf(at->y + cells.y * at->cell + 0.5f),
+                      floorf(at->x + (cells.x + cells.w) * at->cell + 0.5f),
+                      floorf(at->y + (cells.y + cells.h) * at->cell + 0.5f)};
+}
+
+MwuiRect mwui_square_box(MwuiRect page, const MwuiWiden *widen, MwuiCells cells, MwuiHold hold)
+{
+    const SquarePage at = square_page(page, widen);
+    return square_rect(&at, held_cells(at.columns, cells, hold));
+}
+
+/* The box of a child of a square page. A spare one that does not fit between the edges has no area. */
+static MwuiRect square_child(MwuiRect page, const MwuiWiden *widen, const MwuiNode *child, MwuiHold hold)
+{
+    const SquarePage at = square_page(page, widen);
+    MwuiCells cells = held_cells(at.columns, child->cells, child->hold != MWUI_HOLD_PAGE ? child->hold : hold);
+    if (child->spare && (cells.x < widen->left - SPARE_SLACK || cells.x + cells.w > at.columns - widen->right + SPARE_SLACK))
+        cells.w = cells.h = 0.0f;
+    return square_rect(&at, cells);
+}
+
+/* The square page a node stands in: how it widens, NULL outside one, and the hold its children take. */
+typedef struct {
+    const MwuiWiden *square;
+    MwuiHold hold;
+} PageHold;
+
+static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth, PageHold page)
 {
     MwuiBox *box = &s->out[s->written++];
     box->node = n;
@@ -217,9 +278,14 @@ static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth)
     if (!is_container(n))
         return;
     if (n->kind == MWUI_PAGE) {
+        const PageHold here = {n->square ? n->square : page.square, n->hold != MWUI_HOLD_PAGE ? n->hold : page.hold};
         for (int i = 0; i < n->child_count; i++) {
             const MwuiNode *child = &n->children[i];
-            place(s, child, child->kind == MWUI_PAGE ? rect : mwui_page_box(rect, child->cells), depth + 1);
+            place(s, child,
+                  child->kind == MWUI_PAGE ? rect
+                  : here.square            ? square_child(rect, here.square, child, here.hold)
+                                           : mwui_page_box(rect, child->cells),
+                  depth + 1, here);
         }
         return;
     }
@@ -241,7 +307,7 @@ static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth)
             const float x = in.x0 + (float)column * (cell_w + gap_x);
             const float y = in.y0 + (float)row * (cell_h + gap_y);
             place(s, &n->children[i], (MwuiRect){x, y, x + (cell_w > 0.0f ? cell_w : 0.0f), y + (cell_h > 0.0f ? cell_h : 0.0f)},
-                  depth + 1);
+                  depth + 1, page);
         }
         return;
     }
@@ -308,7 +374,7 @@ static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth)
             }
         }
         at += size[i] + gap;
-        place(s, &n->children[i], r, depth + 1);
+        place(s, &n->children[i], r, depth + 1, page);
     }
 }
 
@@ -323,7 +389,7 @@ int mwui_layout(const MwuiNode *root, const MwuiTheme *theme, MwuiRect view, flo
     if (need < 0 || need > capacity)
         return -1;
     Solve s = {theme, scale, out, 0};
-    place(&s, root, view, 0);
+    place(&s, root, view, 0, (PageHold){NULL, MWUI_HOLD_CENTRE});
     return s.written;
 }
 

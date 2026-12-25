@@ -507,6 +507,66 @@ static void page_cells(void)
     }
 }
 
+/** A square page keeps its cells square at every window shape, widens in steps, holds each child to its side and gives a spare
+ * child no area while it does not fit. */
+static void square_page(void)
+{
+    static const MwuiWiden steps = {.from = 306, .by = 68, .most = 442, .left = 102, .right = 102};
+    static const MwuiWiden any = {.from = 284, .left = 102, .right = 20};
+    static const MwuiNode inner[] = {{.kind = MWUI_IMAGE, .cells = {2, 2, 100, 217}}};
+    static const MwuiNode nodes[] = {
+        {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(inner)},
+        {.kind = MWUI_IMAGE, .hold = MWUI_HOLD_RIGHT, .cells = {182, 2, 100, 217}},
+        {.kind = MWUI_IMAGE, .cells = {91, 8, 34, 34}},
+        {.kind = MWUI_IMAGE, .spare = 1, .cells = {57, 8, 34, 34}},
+        {.kind = MWUI_IMAGE, .spare = 1, .cells = {23, 8, 34, 34}},
+        {.kind = MWUI_FILL, .hold = MWUI_HOLD_SPAN, .cells = {90, 8, 105, 204}},
+        {.kind = MWUI_FILL, .hold = MWUI_HOLD_LEFT_CENTRE, .cells = {85, 19, 23, 4}},
+        {.kind = MWUI_FILL, .hold = MWUI_HOLD_CENTRE_RIGHT, .cells = {177, 19, 22, 4}},
+    };
+    const MwuiNode page = {.kind = MWUI_PAGE, .square = &steps, MWUI_CHILDREN(nodes)};
+    MwuiBox b[10];
+    /* 400 cells across at 10 pixels a cell: the page takes 374 of them and leaves 13 on each side. */
+    Test_Check(mwui_layout(&page, mwui_theme_shared(), (MwuiRect){0, 0, 4000, 2220}, 1.0f, b, 10) == 10, "a square page solves");
+    Test_Check(near(b[2].rect.x0, 150) && near(b[2].rect.x1, 1150) && near(b[2].rect.y0, 20) && near(b[2].rect.y1, 2190),
+               "a child of a page inside it takes the hold of that page and keeps its shape");
+    Test_Check(near(b[3].rect.x0, 2850) && near(b[3].rect.x1, 3850), "the right side stays with the right edge");
+    Test_Check(near(b[4].rect.x0, 1490) && near(b[4].rect.x1, 1830) && near(b[4].rect.y1 - b[4].rect.y0, 340),
+               "a child with no hold stays in the middle and is square");
+    Test_Check(near(b[5].rect.x0, 1150) && near(b[5].rect.x1, 1490) && b[6].rect.x1 <= b[6].rect.x0,
+               "a spare child shows where it fits and has no area where it does not");
+    Test_Check(near(b[7].rect.x0, 1030) && near(b[7].rect.x1, 2980), "a span holds both edges");
+    Test_Check(near(b[8].rect.x0, 980) && near(b[8].rect.x1, 1660) && near(b[9].rect.x0, 2350) && near(b[9].rect.x1, 3020),
+               "a box may reach from an edge to the middle");
+    /* Never past its most, never wider than a window as narrow as the grid, and in the middle of a tall one. */
+    const MwuiRect wide = mwui_square_box((MwuiRect){0, 0, 9000, 2220}, &steps, (MwuiCells){0, 0, 0, 0}, MWUI_HOLD_LEFT);
+    Test_Check(near(wide.x0, 2290), "the page stops at its most");
+    const MwuiRect narrow = mwui_square_box((MwuiRect){0, 0, 2960, 2220}, &steps, (MwuiCells){0, 0, 0, 0}, MWUI_HOLD_LEFT);
+    Test_Check(near(narrow.x0, 0), "a window too narrow for the first step is taken whole");
+    const MwuiRect tall = mwui_square_box((MwuiRect){0, 0, 284, 1000}, &any, (MwuiCells){0, 0, 284, 222}, MWUI_HOLD_CENTRE);
+    Test_Check(near(tall.x0, 0) && near(tall.x1, 284) && near(tall.y0, 389) && near(tall.y1, 611), "a tall window keeps the cells square");
+    const MwuiRect free_width = mwui_square_box((MwuiRect){0, 0, 4000, 2220}, &any, (MwuiCells){284, 0, 0, 0}, MWUI_HOLD_RIGHT);
+    Test_Check(near(free_width.x1, 4000), "a page with no step takes every width");
+}
+
+/** A panel of glass is as wide as its rows ask, past no band of the theme, and neither it nor its rows wear a skin. */
+static void glass_panel(void)
+{
+    static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = 1, .glass = 1}, {.kind = MWUI_BUTTON, .id = 2, .glass = 1}};
+    static const MwuiNode stack[] = {{.kind = MWUI_PANEL, .glass = 1, .min_w = 100, MWUI_CHILDREN(rows)}};
+    static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(stack)};
+    const MwuiTheme *t = mwui_theme_shared();
+    MwuiBox b[4];
+    float w = 0, h = 0;
+    Test_Check(mwui_node_skin(&stack[0]) == MWUI_SKIN_NONE && mwui_node_skin(&rows[0]) == MWUI_SKIN_NONE, "glass wears no skin");
+    Test_Check(mwui_measure(&root, t, 2.0f, &w, &h) && near(w, 200) && near(h, 2.0f * (2.0f * t->spacing.row_h + t->spacing.gap)),
+               "glass has no border and no least width of a panel");
+    Test_Check(mwui_layout(&root, t, (MwuiRect){0, 0, 800, 600}, 2.0f, b, 4) == 4 && near(b[1].rect.x0, 300) && near(b[1].rect.x1, 500) &&
+                   b[2].focusable && near(b[2].rect.x0, 300),
+               "glass stands in the middle and its rows keep their focus");
+    Test_Check(near(mwui_panel_cross(&stack[0], t, 2.0f, 900.0f, 800.0f), 800.0f), "glass never passes the room it has");
+}
+
 /** The lights of the 3D character preview: two ambient greys, two brighter light colours and the direction that shades the
  * bottom right of the model. */
 static void preview_lighting(void)
@@ -521,6 +581,8 @@ int main(void)
 {
     preview_lighting();
     page_cells();
+    square_page();
+    glass_panel();
     caption_lines_and_pad();
     new_node_kinds();
     backdrop_skins();

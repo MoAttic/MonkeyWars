@@ -34,6 +34,7 @@ s32 g_menuModelFillEnabled;
 f32 g_menuModelFillColor[5];
 
 static int s_top;
+static int s_view; /* the id of the first player's box on the page the bays were asked of */
 static int s_fills;
 static int s_clears;
 static int s_portraits;
@@ -78,8 +79,15 @@ int UI_ScreenTop(int layer) {
 
 int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect *out) {
     Test_Check(target_w == (float)TARGET_W && target_h == (float)TARGET_H, "the bays are asked for at the target size");
-    *out = bay_of(node_id - UI_SELECT_ID_CHARACTER_VIEW);
-    return MOTECH_OK;
+    static const int first[] = {UI_SELECT_ID_TREE_VIEW, UI_SELECT_ID_EQUIP_VIEW, UI_SELECT_ID_CHARACTER_VIEW};
+    for (size_t i = 0; i < sizeof first / sizeof first[0]; i++) {
+        if (node_id >= first[i] && node_id < first[i] + UI_SELECT_PLAYERS) {
+            s_view = first[i];
+            *out = bay_of(node_id - first[i]);
+            return MOTECH_OK;
+        }
+    }
+    return MOTECH_ERR_NOT_FOUND;
 }
 
 void Hud_TargetSize(uint32_t *width, uint32_t *height) {
@@ -139,6 +147,7 @@ static void check_draw(void) {
     reset();
     Menu_DrawCharacterPreviews();
     static const int seats[2] = {0, 2};
+    Test_Check(s_view == UI_SELECT_ID_CHARACTER_VIEW, "character select asks for its own bays");
     Test_Check(s_fills == 2, "the bays of the seated players are backed and a free seat keeps its glass");
     for (int i = 0; i < 2; i++) {
         const MwuiRect bay = bay_of(seats[i]);
@@ -189,10 +198,21 @@ static void check_draw(void) {
     Test_Check(s_fills == 2 && s_portraits == 2 && s_portrait[0].model == &loadout.panels[1].preview &&
                    s_portrait[1].model == &loadout.panels[3].preview && s_portrait[0].fill == 0,
                "the loadout page draws the portrait of every seated player");
+    Test_Check(s_view == UI_SELECT_ID_EQUIP_VIEW, "the loadout page asks for its own bays");
     g_equipmentAndResultsScreen = NULL;
     reset();
     Menu_DrawCharacterPreviews();
     Test_Check(s_fills == 0 && s_portraits == 0, "a loadout page with no state draws nothing");
+
+    /* The fighters of the mission tree stand in the bays of the first and the third player, which stretch with its page. */
+    static ModelPreview upper, lower;
+    Menu_ShowTreeFighters(&upper, &lower);
+    s_top = 3;
+    reset();
+    Menu_DrawCharacterPreviews();
+    Test_Check(s_portraits == 2 && s_portrait[0].model == &upper && s_portrait[1].model == &lower && s_view == UI_SELECT_ID_TREE_VIEW,
+               "the mission tree asks for its own bays");
+    Menu_ShowTreeFighters(NULL, NULL);
 }
 
 /** The loader takes the model and the placement of the character's row, and stops on a character it cannot load. */

@@ -345,9 +345,39 @@ static void check_paired_bays(void) {
     }
 }
 
+/** The side of the window some cells of a select page stay with. */
+typedef enum Side { SIDE_LEFT, SIDE_MIDDLE, SIDE_RIGHT } Side;
+
+/**
+ * Works out where some cells of a select page lie: square cells as large as the window allows, the page wider by whole pairs
+ * of 34 cell columns, and in the middle of the window.
+ * @param cells The cells on the grid of 284 by 222.
+ * @param side The side they stay with.
+ * @param w Window width.
+ * @param h Window height.
+ * @return The box, not rounded.
+ */
+static MwuiRect square_of(MwuiCells cells, Side side, float w, float h) {
+    const float cell = fminf(w / 284.0f, h / 222.0f);
+    float columns = w / cell;
+    if (columns > 306.0f)
+        columns = 306.0f + 68.0f * fminf(floorf((columns - 306.0f) / 68.0f), 20.0f);
+    const float wider = columns - 284.0f;
+    const float x = (w - columns * cell) * 0.5f + (cells.x + (side == SIDE_LEFT ? 0.0f : side == SIDE_RIGHT ? wider : wider * 0.5f)) * cell;
+    const float y = (h - 222.0f * cell) * 0.5f + cells.y * cell;
+    return (MwuiRect){x, y, x + cells.w * cell, y + cells.h * cell};
+}
+
+/** Tells whether two boxes agree to some pixels. */
+static bool same_box(MwuiRect a, MwuiRect b, float tolerance) {
+    return fabsf(a.x0 - b.x0) <= tolerance && fabsf(a.y0 - b.y0) <= tolerance && fabsf(a.x1 - b.x1) <= tolerance &&
+           fabsf(a.y1 - b.y1) <= tolerance;
+}
+
 /**
  * At every size the bay of a seat, which is the scissor of its portrait, is whole pixels on the target, clear of the rack
- * beside it and stretched with the window, and the portrait fitted into it keeps the shape the camera draws.
+ * beside it and in the shape of its console, and the portrait fitted into it keeps the shape the camera draws. The bay of the
+ * mission tree stretches with the window.
  */
 static void check_bay_crop(void) {
     static const MwuiCells panels[UI_SELECT_PLAYERS] = {{18, 15, 34, 79}, {232, 15, 35, 79}, {18, 128, 34, 79}, {232, 128, 35, 79}};
@@ -360,40 +390,70 @@ static void check_bay_crop(void) {
             Test_Check(bay.x0 >= 0.0f && bay.y0 >= 0.0f && bay.x1 <= w && bay.y1 <= h && bay.x0 == floorf(bay.x0) &&
                            bay.y0 == floorf(bay.y0) && bay.x1 == floorf(bay.x1) && bay.y1 == floorf(bay.y1),
                        "a bay is whole pixels on the target");
-            const MwuiRect rack = mwui_page_box((MwuiRect){0.0f, 0.0f, w, h}, racks[i]);
-            Test_Check(bay.x1 <= rack.x0 || bay.x0 >= rack.x1, "a bay stops at its rack");
-            /* a cell of the 284 by 222 page over the whole window; each edge is rounded to a pixel */
+            const Side side = i % 2 ? SIDE_RIGHT : SIDE_LEFT;
+            const MwuiRect rack = square_of(racks[i], side, w, h);
+            Test_Check(bay.x1 <= rack.x0 + 0.51f || bay.x0 >= rack.x1 - 0.51f, "a bay stops at its rack");
+            Test_Check(same_box(bay, square_of(panels[i], side, w, h), 0.51f), "a bay keeps the shape of its console");
+            MwuiRect tree;
             const float cell_w = w / 284.0f, cell_h = h / 222.0f;
-            Test_Check(fabsf(bay.x0 - panels[i].x * cell_w) <= 0.5f && fabsf(bay.y0 - panels[i].y * cell_h) <= 0.5f &&
-                           fabsf(bay.x1 - (panels[i].x + panels[i].w) * cell_w) <= 0.5f &&
-                           fabsf(bay.y1 - (panels[i].y + panels[i].h) * cell_h) <= 0.5f,
-                       "a bay stretches with the window");
+            const MwuiRect stretched = {panels[i].x * cell_w, panels[i].y * cell_h, (panels[i].x + panels[i].w) * cell_w,
+                                        (panels[i].y + panels[i].h) * cell_h};
+            Test_Check(UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW + i, w, h, &tree) == MOTECH_OK &&
+                           same_box(tree, stretched, 0.51f),
+                       "a bay of the mission tree stretches with the window");
             const MwuiRect panel = {panels[i].x, panels[i].y, panels[i].x + panels[i].w, panels[i].y + panels[i].h};
             PreviewFit fit;
             Test_Check(preview_fit(w, h, panel, bay, &fit) &&
                            fabsf(fit.scale_x * w / (fit.scale_y * h) - 4.0f / 3.0f) < 1e-3f,
-                       "a stretched bay does not stretch its portrait");
+                       "a bay does not stretch its portrait");
         }
+        MwuiRect picture;
+        Test_Check(UI_SelectItemPicture(w, h, &picture) == MOTECH_OK &&
+                       fabsf((picture.x1 - picture.x0) * 3.0f - (picture.y1 - picture.y0) * 4.0f) <= 4.0f &&
+                       fabsf(picture.x0 + picture.x1 - w) <= 1.1f && fabsf(picture.y0 + picture.y1 - h) <= 1.1f,
+                   "the picture of the items is 4:3 in the middle of the window");
     }
 }
 
-/** Checks that a picture was drawn over exactly some cells of a page stretched to the window, to the pixel. */
-static void check_spans(const char *key, MwuiCells cells, float w, float h) {
-    const MwuiRect at = s_drawn.span[picture_of(key)];
-    const float cell_w = w / 284.0f, cell_h = h / 222.0f;
-    Test_Check(fabsf(at.x0 - cells.x * cell_w) <= 1.0f && fabsf(at.y0 - cells.y * cell_h) <= 1.0f &&
-                   fabsf(at.x1 - (cells.x + cells.w) * cell_w) <= 1.0f && fabsf(at.y1 - (cells.y + cells.h) * cell_h) <= 1.0f,
-               "a picture of the page stretches with the window");
+/** Checks that a picture was drawn over exactly some cells of a select page, to the pixel. */
+static void check_spans(const char *key, MwuiCells cells, Side side, float w, float h) {
+    Test_Check(same_box(s_drawn.span[picture_of(key)], square_of(cells, side, w, h), 1.0f),
+               "a picture of a select page keeps its shape at its side");
 }
 
 /**
- * Character select and weapon select with every seat taken on wide, odd and tall windows: the rock fills the window, the
- * consoles stand at its two sides without meeting, what stands between them stays clear of the racks and no row leaves the
- * window.
+ * The squares of character select at one size: three columns of the grid with whole columns of fainter squares beside them,
+ * every one square, between consoles 100 by 217 cells large.
+ * @param rings The columns the window shows on each side.
+ * @param w Window width.
+ * @param h Window height.
+ */
+static void check_squares(int rings, float w, float h) {
+    const float cell = fminf(w / 284.0f, h / 222.0f);
+    const MwuiRect grid = s_drawn.span[picture_of(UI_ART_CELL)];
+    const MwuiRect left = s_drawn.span[picture_of(UI_ART_CONSOLE_LEFT)], right = s_drawn.span[picture_of(UI_ART_CONSOLE_RIGHT)];
+    Test_Check(same_box(grid, square_of((MwuiCells){91.0f - 34.0f * (float)rings, 8, 102.0f + 68.0f * (float)rings, 204},
+                                        SIDE_MIDDLE, w, h), 1.0f),
+               "the squares are whole columns on both sides of the grid");
+    Test_Check(fabsf((grid.x1 - grid.x0) / (float)(3 + 2 * rings) - (grid.y1 - grid.y0) / 6.0f) <= 1.0f, "every square is square");
+    Test_Check(fabsf((left.x1 - left.x0) * 217.0f - (left.y1 - left.y0) * 100.0f) <= 317.0f &&
+                   fabsf((right.x1 - right.x0) * 217.0f - (right.y1 - right.y0) * 100.0f) <= 317.0f,
+               "both consoles stay 100 by 217");
+    Test_Check(rings == 0 || (grid.x0 >= left.x1 - 1.0f && grid.x1 <= right.x0 + 1.0f && grid.x0 - left.x1 < 34.0f * cell &&
+                              right.x0 - grid.x1 < 34.0f * cell),
+               "the squares fill the room between the consoles and stop at them");
+}
+
+/**
+ * Character select and weapon select with every seat taken on wide, odd and tall windows: the rock shows in the pane between
+ * the consoles and nowhere else, the consoles keep their shape at its two sides without meeting, what stands between them
+ * stays clear of the racks and no row leaves the window.
  * @param assets The assets.
  */
 static void check_widescreen(const UI_Assets *assets) {
-    static const float sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}, {1920, 1080}};
+    static const float sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}, {1920, 1080}, {1920, 810}, {640, 480}, {3840, 1080}};
+    /* The columns of squares beside the grid: one at 16:9, three at 21:9, none in a window as narrow as the cartridge's. */
+    static const int rings[sizeof sizes / sizeof sizes[0]] = {1, 1, 0, 1, 3, 0, 7};
     static const int owners[] = {UI_SELECT_OWNER_CHARACTER, UI_SELECT_OWNER_EQUIPMENT};
     memset(&s_game, 0, sizeof s_game);
     for (int i = 0; i < UI_SELECT_ROSTER; i++)
@@ -408,17 +468,23 @@ static void check_widescreen(const UI_Assets *assets) {
             const float w = sizes[s][0], h = sizes[s][1];
             memset(&s_drawn, 0, sizeof s_drawn);
             Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
-            Test_Check(s_drawn.rock.x0 <= 0.0f && s_drawn.rock.y0 <= 0.0f && s_drawn.rock.x1 >= w && s_drawn.rock.y1 >= h,
-                       "the rock fills the window");
-            check_spans(UI_ART_CONSOLE_LEFT, (MwuiCells){2, 2, 100, 217}, w, h);
-            check_spans(UI_ART_CONSOLE_RIGHT, (MwuiCells){182, 2, 100, 217}, w, h);
+            const MwuiRect pane_left = square_of((MwuiCells){90, 8, 0, 204}, SIDE_LEFT, w, h);
+            const MwuiRect pane_right = square_of((MwuiCells){195, 8, 0, 204}, SIDE_RIGHT, w, h);
+            Test_Check(same_box(s_drawn.rock, (MwuiRect){pane_left.x0, pane_left.y0, pane_right.x0, pane_right.y1}, 1.0f),
+                       "the rock shows between the consoles alone");
+            check_spans(UI_ART_CONSOLE_LEFT, (MwuiCells){2, 2, 100, 217}, SIDE_LEFT, w, h);
+            check_spans(UI_ART_CONSOLE_RIGHT, (MwuiCells){182, 2, 100, 217}, SIDE_RIGHT, w, h);
             Test_Check(s_drawn.span[picture_of(UI_ART_CONSOLE_LEFT)].x1 < s_drawn.span[picture_of(UI_ART_CONSOLE_RIGHT)].x0,
                        "the consoles do not meet");
             /* the racks end at cell 85 on the left and start at cell 199 on the right */
-            const float inner_left = floorf(85.0f * w / 284.0f + 0.5f), inner_right = floorf(199.0f * w / 284.0f + 0.5f);
+            const float inner_left = square_of((MwuiCells){85, 0, 0, 0}, SIDE_LEFT, w, h).x0;
+            const float inner_right = square_of((MwuiCells){199, 0, 0, 0}, SIDE_RIGHT, w, h).x0;
             if (owners[p] == UI_SELECT_OWNER_CHARACTER) {
                 const MwuiRect grid = s_drawn.span[picture_of(UI_ART_CELL)];
                 Test_Check(grid.x0 > inner_left && grid.x1 < inner_right, "the portrait grid stands between the racks");
+                check_squares(rings[s], w, h);
+                check_spans(UI_ART_MEDALLION_LEFT, (MwuiCells){63, 105, 13, 13}, SIDE_LEFT, w, h);
+                check_spans(UI_ART_MEDALLION_RIGHT, (MwuiCells){208, 105, 13, 13}, SIDE_RIGHT, w, h);
             } else {
                 for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
                     MwuiRect item;
@@ -447,7 +513,11 @@ static void check_characters(const UI_Assets *assets) {
     draw_everywhere(assets, "character select with one player");
     Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_RIGHT) && shows(UI_ART_GLASS_LEFT) && shows(UI_ART_GLASS_RIGHT),
                "the steel bays stand on both sides of the glass");
-    Test_Check(s_drawn.picture[picture_of(UI_ART_CELL)] == 18, "the grid has eighteen cells");
+    /* At 1920 by 1080 one column of squares stands on each side, each the picture of a square repeated down its 204 rows. */
+    Test_Check(s_drawn.picture[picture_of(UI_ART_CELL)] == 18 + 2 * ((204 + PICTURE - 1) / PICTURE),
+               "the grid has eighteen squares and a column beside it on each side");
+    Test_Check(s_drawn.part[picture_of(UI_ART_CELL)] == 80 * 38 / 100, "the squares beside the grid are fainter than its own");
+    Test_Check(shows(UI_ART_MEDALLION_LEFT) && shows(UI_ART_MEDALLION_RIGHT), "each strap has its round button");
     Test_Check(shows("0035") && shows("0022") && shows("0032") && shows("0027") && shows(UI_ART_PORTRAIT_RANDOM) && !shows("0021"),
                "the unlocked characters and the question mark have their portraits and a locked one has none");
     Test_Check(shows(cursors[0]) && !shows(cursors[1]), "each seated player has a cursor");

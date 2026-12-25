@@ -1,0 +1,216 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "support.h"
+
+#include "COMMON/PARTICLE_LIGHTING.H"
+#include "COMMON/WORLD.H"
+#include "PORT/CAPTURE.H"
+#include "motech/status.h"
+#include "ui/screens/select_state.h"
+
+Shared_Game g_gameSettings;
+struct PlayerJoinRequestEntry g_joinRequestEntries[REQUESTS];
+struct Profile g_localPlayerProfiles[PLAYERS];
+LevelGoal g_currentResultMode;
+Shared_World g_world;
+/* The display lists beside the shipped constants point at this light. Nothing here draws them. */
+Shared_ParticleLighting g_playerModelLighting[1];
+
+static struct Model models[CHARACTERS];
+static MatchState match_state;
+static UI_SelectState select_state;
+
+void Fixture_SelectRequest(int row) {
+    select_state.bot = row;
+}
+
+s32 Fixture_ModelSlot(int character, int slot) {
+    if (slot == 0) {
+        return FIRST_WEAPON_MODEL + character % WEAPONS;
+    }
+    if (slot == 1) {
+        return FIRST_WEAPON_MODEL + (character + 5) % WEAPONS;
+    }
+    return 0;
+}
+
+void Fixture_Poison(int fill) {
+    memset(&g_gameSettings, fill, sizeof g_gameSettings);
+    memset(g_joinRequestEntries, fill, sizeof g_joinRequestEntries);
+    memset(g_localPlayerProfiles, fill, sizeof g_localPlayerProfiles);
+    memset(&g_currentResultMode, fill, sizeof g_currentResultMode);
+    memset(models, fill, sizeof models);
+    memset(&match_state, fill, sizeof match_state);
+    for (int character = 0; character < CHARACTERS; ++character) {
+        for (int slot = 0; slot < 8; ++slot) {
+            models[character].slots[slot] = Fixture_ModelSlot(character, slot);
+        }
+    }
+    g_gameSettings.language = 0;
+    for (int i = 0; i < SEATS; ++i) {
+        g_gameSettings.playerSettings[i].enabled = 0;
+        g_gameSettings.playerSettings[i].locked = 0;
+        /* The profile names a Quickmatch human and no tier applies, so the seating writes
+         * neither. */
+        g_gameSettings.playerSettings[i].name[0] = '\0';
+        g_gameSettings.playerSettings[i].team = 0;
+    }
+    for (int i = 0; i < PLAYERS; ++i) {
+        g_localPlayerProfiles[i].player = -1;
+    }
+    Join_ResetJoinRequestEntries();
+}
+
+int Fixture_ArenaCount(int kind) {
+    (void)kind;
+    return ARENAS;
+}
+
+CL_QuickMatchSetup Fixture_Draw(uint64_t seed, int skill) {
+    MoTechRng random;
+    motech_rng_seed(&random, seed, motech_rng_key("test.quickmatch"));
+    QuickMatchChoices choices = {.skill = skill};
+    CL_QuickMatchSetup setup;
+    int last_arena = 0;
+    Test_Check(QuickMatch_Roll(&random, &last_arena, &choices, Fixture_ArenaCount, &setup),
+               "a setup is drawn");
+    return setup;
+}
+
+void Fixture_Seat(int humans, CL_QuickMatchSetup *setup) {
+    Frontend_StartQuickmatchSetup(humans, setup, -1);
+}
+
+static void check_human(const Shared_PlayerSettingsRecord *seat) {
+    u8 owned[WEAPONS] = {0};
+    u8 loadout[WEAPONS] = {0};
+    for (int slot = 0; slot < 8; ++slot) {
+        const s32 id = Fixture_ModelSlot(seat->character, slot);
+        if (id != 0) {
+            owned[id - FIRST_WEAPON_MODEL] = 1;
+            loadout[id - FIRST_WEAPON_MODEL] = (u8)slot;
+        }
+    }
+    Test_Check(memcmp(seat->weapons, owned, sizeof owned) == 0, "a human owns the model weapons");
+    Test_Check(memcmp(seat->loadout, loadout, sizeof loadout) == 0,
+               "a human loadout names the model slots");
+    Test_Check(seat->variant == 0, "a human wears the first costume");
+}
+
+static void check_bot(const Shared_PlayerSettingsRecord *seat) {
+    Test_Check(seat->team < TIERS && seat->variant == seat->team,
+               "a bot has a tier and its costume");
+    Test_Check(seat->rank == 4, "a Quickmatch bot has no team color");
+    const RewardTierRow *row =
+        &g_rewardItemTiers[seat->team * COLUMNS + Key_FindKeyIndex(seat->character)];
+    Test_Check(row->id == -1 || row->id == seat->character, "the tier row is the character's");
+    Test_Check(strcmp((const char *)seat->name, row->text[0]) == 0,
+               "a bot has the name of its tier and character");
+}
+
+void Fixture_CheckMatch(int humans) {
+    u32 characters = 0;
+    for (int i = 0; i < SEATS; ++i) {
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+        const int human = i < humans;
+        const int bot = i >= SEATS - (PLAYERS - humans);
+        Test_Check(seat->enabled == (human || bot), "only the match's seats are taken");
+        Test_Check(seat->locked == bot, "only a bot seat is locked");
+        if (!human && !bot) {
+            continue;
+        }
+        Test_Check(seat->slot == i, "a seat knows its slot");
+        Test_Check(seat->character >= 0 && seat->character < CHARACTERS, "a seat has a character");
+        Test_Check((characters & (1u << (u32)seat->character)) == 0, "characters are unique");
+        characters |= 1u << (u32)seat->character;
+        if (human) {
+            check_human(seat);
+        } else {
+            check_bot(seat);
+        }
+    }
+    Test_Check(Join_CountUsedSlots() == PLAYERS - humans, "no request is left from another match");
+}
+
+uint64_t Fixture_Hash(uint64_t digest, const void *bytes, size_t size) {
+    const unsigned char *at = bytes;
+    for (size_t i = 0; i < size; ++i) {
+        digest = (digest ^ at[i]) * UINT64_C(0x100000001b3);
+    }
+    return digest;
+}
+
+#define HASH_FIELD(digest, field) Fixture_Hash(digest, &(field), sizeof(field))
+
+uint64_t Fixture_HashSeats(uint64_t digest) {
+    for (int i = 0; i < SEATS; ++i) {
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+        digest = HASH_FIELD(digest, seat->enabled);
+        digest = HASH_FIELD(digest, seat->locked);
+        if (seat->enabled != 1) {
+            continue;
+        }
+        digest = HASH_FIELD(digest, seat->character);
+        digest = HASH_FIELD(digest, seat->variant);
+        digest = HASH_FIELD(digest, seat->team);
+        const u8 *end = memchr(seat->name, 0, sizeof seat->name);
+        Test_Check(end != nullptr, "a seat name is terminated");
+        digest = Fixture_Hash(digest, seat->name, (size_t)(end - seat->name));
+    }
+    return digest;
+}
+
+/* The engine and front end calls of the units. */
+
+struct Model *Scene_FindActorDefinition(Shared_World *scene, s32 section, s32 character) {
+    (void)scene;
+    Test_Check(section == 11 && character >= 0 && character < CHARACTERS, "a model is looked up");
+    return &models[character];
+}
+void Player_InitializeProfileSlot(s32 slot) {
+    g_localPlayerProfiles[slot].player = (s8)slot;
+}
+void Player_InitializeProfile(char *profile) {
+    (void)profile;
+}
+void Capture_SeedProfile(int slot, void *profile) {
+    (void)slot;
+    (void)profile;
+}
+unsigned char *ProfileStorage(void) {
+    return (unsigned char *)g_localPlayerProfiles;
+}
+void TitleWhoosh_Reset(void) {}
+void ScenarioSetup_SetCupCategory(int category) {
+    (void)category;
+}
+int ScenarioSetup_GetCategoryEntryCount(int kind) {
+    return Fixture_ArenaCount(kind) + 1;
+}
+s32 ScenarioSetup_ResolveArenaFromSelection(s32 kind, s32 arena) {
+    return kind * 100 + arena;
+}
+void Random_SetSelectedStage(s32 kind, s32 level) {
+    g_currentResultMode.kind = kind;
+    g_currentResultMode.goal = level;
+}
+void Menu_SetQuickmatchOptionsTransition(s32 active) {
+    (void)active;
+}
+int UI_ScreenOpen(int owner) {
+    (void)owner;
+    return MOTECH_OK;
+}
+int UI_ScreenRefresh(int owner) {
+    (void)owner;
+    return MOTECH_OK;
+}
+MatchState *Match_StateGet(void) {
+    return &match_state;
+}
+int Match_CuePlay(unsigned cue) {
+    (void)cue;
+    return MOTECH_OK;
+}
+UI_SelectState *UI_SelectStateGet(void) {
+    return &select_state;
+}

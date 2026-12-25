@@ -67,8 +67,15 @@ static int identity_version_is(const uint8_t *hay, size_t hlen, const char *want
 static const char *base_name(const char *path) {
     const char *slash = strrchr(path, '/');
     const char *bslash = strrchr(path, '\\');
-    const char *p = slash > bslash ? slash : bslash;
+    /* Pointers are ordered only when both point into the path. */
+    const char *p = !slash || (bslash && bslash > slash) ? bslash : slash;
     return p ? p + 1 : path;
+}
+
+static int truncated(const char *path, void *data) {
+    fprintf(stderr, "FAIL: %s has truncated PE headers\n", path);
+    free(data);
+    return 1;
 }
 
 int main(int argc, char **argv) {
@@ -140,10 +147,7 @@ int main(int argc, char **argv) {
     uint16_t num_sections = u16le(data + pe_off + 6);
     uint16_t opt_size = u16le(data + pe_off + 20);
     size_t opt_off = pe_off + 24;
-    if (opt_off + 2 > len) {
-        free(data);
-        return 1;
-    }
+    if (opt_off + 2 > len) return truncated(pe_path, data);
     uint16_t magic = u16le(data + opt_off);
     size_t dd_off;
     if (magic == 0x10Bu) {
@@ -155,10 +159,7 @@ int main(int argc, char **argv) {
         free(data);
         return 1;
     }
-    if (dd_off + 24 > len) {
-        free(data);
-        return 1;
-    }
+    if (dd_off + 24 > len) return truncated(pe_path, data);
     uint32_t rsrc_rva = u32le(data + dd_off + 16);
     uint32_t rsrc_size = u32le(data + dd_off + 20);
     if (rsrc_rva == 0 || rsrc_size == 0) {
@@ -168,12 +169,10 @@ int main(int argc, char **argv) {
     }
 
     size_t sec_off = opt_off + opt_size;
-    if (sec_off + (size_t)num_sections * 40 > len) {
-        free(data);
-        return 1;
-    }
+    if (sec_off + (size_t)num_sections * 40 > len) return truncated(pe_path, data);
     Section *secs = (Section *)malloc(sizeof(Section) * (num_sections ? num_sections : 1));
     if (!secs) {
+        fprintf(stderr, "FAIL: out of memory on %s\n", pe_path);
         free(data);
         return 1;
     }
@@ -232,7 +231,7 @@ int main(int argc, char **argv) {
                 uint32_t data_rva = u32le(data + de);
                 uint32_t data_size = u32le(data + de + 4);
                 size_t raw = 0;
-                if (!rva_to_offset(secs, num_sections, data_rva, len, &raw) || raw + data_size > len) continue;
+                if (!rva_to_offset(secs, num_sections, data_rva, len, &raw) || data_size > len - raw) continue;
 
                 if (type_id == RT_MANIFEST) {
                     manifest_count++;

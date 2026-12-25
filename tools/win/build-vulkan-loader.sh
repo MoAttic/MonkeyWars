@@ -6,15 +6,22 @@
 set -eu
 out=$1
 arch=${2:-x86_64}
+case $arch in
+    x86_64 | i686) ;;
+    *) echo "build-vulkan-loader: arch is x86_64 or i686, not $arch" >&2; exit 2 ;;
+esac
 tag=v1.4.309
-work=${RAGE_WIN_WORK:-$HOME/.cache/rage-win-vkloader}
+# The tag names the folder, so a new tag never builds the sources an older one cloned.
+work=${RAGE_WIN_WORK:-$HOME/.cache/rage-win-vkloader}/$tag
 mkdir -p "$work" "$out"
 [ -d "$work/headers" ] || git clone -q --depth 1 -b "$tag" https://github.com/KhronosGroup/Vulkan-Headers.git "$work/headers"
 [ -d "$work/loader" ] || git clone -q --depth 1 -b "$tag" https://github.com/KhronosGroup/Vulkan-Loader.git "$work/loader"
 here=$(cd "$(dirname "$0")/../.." && pwd)
-[ -d "$work/headers-install-$arch" ] || { cmake -S "$work/headers" -B "$work/hb" -G Ninja -DCMAKE_INSTALL_PREFIX="$work/headers-install-$arch" >/dev/null && cmake --install "$work/hb" >/dev/null; }
+# Run every time: a folder left by a failed install is not a finished one.
+cmake -S "$work/headers" -B "$work/hb" -G Ninja -DCMAKE_INSTALL_PREFIX="$work/headers-install-$arch" >/dev/null
+cmake --install "$work/hb" >/dev/null
 cmake -S "$work/loader" -B "$work/build-$arch" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_TOOLCHAIN_FILE="$here/cmake/toolchains/mingw-w64-$( [ "$arch" = x86_64 ] && echo x86_64 || echo i686 ).cmake" \
+    -DCMAKE_TOOLCHAIN_FILE="$here/cmake/toolchains/mingw-w64-$arch.cmake" \
     -DVULKAN_HEADERS_INSTALL_DIR="$work/headers-install-$arch" -DBUILD_TESTS=OFF -DUSE_GAS=ON \
     -DCMAKE_EXE_LINKER_FLAGS= -DCMAKE_SHARED_LINKER_FLAGS="-static -static-libgcc"
 cmake --build "$work/build-$arch"

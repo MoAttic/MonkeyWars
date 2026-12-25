@@ -15,6 +15,9 @@ cmake -S "$work/zstd/build/cmake" -B "$work/zstd-build" -G Ninja -DCMAKE_BUILD_T
     -DZSTD_BUILD_PROGRAMS=OFF -DZSTD_BUILD_TESTS=OFF -DZSTD_BUILD_STATIC=OFF -DZSTD_BUILD_SHARED=ON >/dev/null
 cmake --build "$work/zstd-build" >/dev/null
 cp "$work/zlib/zlib1.dll" "$out/"
+# find succeeds without a match, and an earlier run's DLL must not stand in for this one.
+rm -f "$out/libzstd.dll"
 find "$work/zstd-build" -name 'libzstd*.dll' -exec cp {} "$out/libzstd.dll" ';'
-cp "$work/zlib/LICENSE" "$out/ZLIB-LICENSE.txt" 2>/dev/null || true
+[ -f "$out/libzstd.dll" ] || { echo "build-runtime-deps: the zstd build made no libzstd DLL" >&2; exit 1; }
+cp "$work/zlib/LICENSE" "$out/ZLIB-LICENSE.txt"
 cp "$work/zstd/LICENSE" "$out/ZSTD-LICENSE.txt"

@@ -372,9 +372,15 @@ record)
     need_out
     [ -x "${MW_EXE:-}" ] || die "MW_EXE is no program"
     [ -s "${MW_USER:-}/config/config.cfg" ] && [ -d "$MW_USER/games" ] || die "MW_USER is no installed user folder"
+    [ -z "${MW_CARD:-}" ] || [ -r "$MW_CARD" ] || die "MW_CARD cannot be read"
     MW_EXE_SUM=$(sha256sum < "$MW_EXE")
     export MW_EXE_SUM
     picks=$(picked "$@")
+    # The user folder is linked into each scene's own, and XDG_RUNTIME_DIR lies in MW_OUT: both must be absolute.
+    mkdir -p "$MW_OUT"
+    MW_OUT=$(CDPATH='' cd -- "$MW_OUT" && pwd)
+    MW_USER=$(CDPATH='' cd -- "$MW_USER" && pwd)
+    export MW_OUT MW_USER
     # xargs answers 123 when any scene failed and runs the others to their end.
     printf '%s\n' "$picks" | xargs -P "${MW_JOBS:-1}" -n 1 sh "$SELF" one ;;
 one) record_one "$1" ;;

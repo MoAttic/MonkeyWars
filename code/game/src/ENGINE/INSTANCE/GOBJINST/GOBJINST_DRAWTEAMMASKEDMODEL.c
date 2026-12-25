@@ -42,7 +42,8 @@ void Gobjinst_DrawTeamMaskedModel(LevelActor *actor,
     s32 *header;
     char *data;
 
-    actor->behavior.handle = 1 << actor->team;
+    /* A team of -1 or past the mask's bits selects no team. */
+    actor->behavior.handle = actor->team >= 0 && actor->team < 31 ? (s32)(1u << (u32)actor->team) : 0;
     if (params->drawShadow != 0) {
         GameObject_DrawActorShadow(actor, unusedShadowContext, params);
     }

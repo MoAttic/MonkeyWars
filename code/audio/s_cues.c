@@ -57,8 +57,12 @@ static bool read_integer(const Com_Json *row, const char *field, int64_t low, in
     const Com_Json *member = Com_JsonMember(row, field);
     if (!Com_JsonIsInteger(member))
         return false;
+    /* a number past INT64_MAX wraps negative as an integer, so the range is checked on the number as written */
+    const double number = Com_JsonGetNumber(member);
+    if (number < (double)low || number > (double)high)
+        return false;
     *out = Com_JsonGetInteger(member);
-    return *out >= low && *out <= high;
+    return true;
 }
 
 /** Reads the path, gain and loop flag of a row, see s_cues.h. */

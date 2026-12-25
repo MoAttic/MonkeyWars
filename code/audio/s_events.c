@@ -298,6 +298,9 @@ float S_EventPan(const float listener[3], const float forward[3], const float po
         return 0.0f;
     /* right = forward x up with up = +Y gives (-fz, 0, fx) */
     const float pan = (dx * -forward[2] + dz * forward[0]) / (distance * fl);
+    /* vectors that are not finite, or so far apart that the sums overflow, leave no side */
+    if (isnan(pan))
+        return 0.0f;
     return pan < -1.0f ? -1.0f : (pan > 1.0f ? 1.0f : pan);
 }
 
@@ -312,7 +315,7 @@ float S_EventFalloff(float distance, S_CueFalloff kind)
 {
     if (kind == S_FALLOFF_NONE)
         return 1.0f;
-    if (kind >= S_FALLOFF_SILENT)
+    if (kind >= S_FALLOFF_SILENT || isnan(distance))
         return 0.0f;
     float range = S_EVENT_RANGE * S_EVENT_RANGE;
     range *= kind == S_FALLOFF_PLAIN ? 1.5f : (kind == S_FALLOFF_SQUARE ? 1.25f : 1.0f);
@@ -335,7 +338,8 @@ float S_EventFalloff(float distance, S_CueFalloff kind)
 void S_EventBalance(float pan, float *gain, float *balance)
 {
     constexpr float EIGHTH_TURN = 0.78539816340f;
-    const float side = fabsf(pan) < 1.0f ? fabsf(pan) : 1.0f;
+    /* fminf takes the number over a NaN, so the NaN is named first: it is the centre, not a side */
+    const float side = isnan(pan) ? 0.0f : fminf(fabsf(pan), 1.0f);
     const float loud = sinf((1.0f + side) * EIGHTH_TURN);
     const float quiet = side == 1.0f ? 0.0f : cosf((1.0f + side) * EIGHTH_TURN);
     *gain = loud;

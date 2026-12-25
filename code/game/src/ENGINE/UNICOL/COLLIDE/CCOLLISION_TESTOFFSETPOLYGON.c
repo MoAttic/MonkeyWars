@@ -1,3 +1,4 @@
+#include <math.h>
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/MOTION_STEP.H"
 #include "COMMON/OUTPUT.H"
@@ -16,7 +17,11 @@ extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
 extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 
+/* Every comparison is written so a NaN fails it: a hit stores the fraction into the motion. */
 static inline s32 accepts(ActorMotion *ray, SurfaceHit *poly) {
+    if (!isfinite(poly->t)) {
+        return 0;
+    }
     if (poly->t <= 0.0f) {
         if (poly->kind == 7) {
             return 0;
@@ -24,11 +29,11 @@ static inline s32 accepts(ActorMotion *ray, SurfaceHit *poly) {
         if ((u32)(poly->type - 5) < 2) {
             return 0;
         }
-        if (poly->t * ray->distance < -(g_collisionSlackThreshold * g_collisionSlackThresholdFactors_de[0])) {
+        if (!(poly->t * ray->distance >= -(g_collisionSlackThreshold * g_collisionSlackThresholdFactors_de[0]))) {
             return 0;
         }
     }
-    if (poly->t >= ray->blend) {
+    if (!(poly->t < ray->blend)) {
         return 0;
     }
     return 1;

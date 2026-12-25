@@ -257,8 +257,11 @@ code/renderer/r_report.h 1
 code/renderer/r_sky.c 36
 code/renderer/r_smp.c 2
 code/renderer/r_ui.c 1
+code/renderer/tests/bench_draw_frames.c 4
+code/renderer/tests/glyph_golden.h 1
 code/renderer/tests/test_aspect.c 6
 code/renderer/tests/test_draw.c 3
+code/renderer/tests/test_draw_gpu.c 23
 code/renderer/tests/test_interp.c 65
 code/renderer/tests/test_pause_freeze.c 20
 code/renderer/tests/r_host_fake.h 4
@@ -283,6 +286,7 @@ code/renderer/tests/test_r_sky.c 25
 code/renderer/tests/test_r_trials_present.c 1
 code/sys/audio_dsp.h 5
 code/sys/sys_game_entry.c 105
+code/sys/sys_gpu_sdl.c 26
 code/client/cl_runner.c 86
 code/client/cl_runner_catalog.c 4
 code/client/cl_runner_script.c 23

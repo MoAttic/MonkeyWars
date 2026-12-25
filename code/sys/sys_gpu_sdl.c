@@ -54,7 +54,6 @@ static SDL_GPUSampler *samplers[3][3][2];
 typedef struct {
     SDL_GPUTexture **textures;
     size_t texture_count;
-    SDL_GPUTexture *white;
 } RenderResources;
 static RenderResources resources;
 static SDL_GPUTexture *default_white;
@@ -332,8 +331,6 @@ static void release_resources(RenderResources *set) {
         for (size_t i = 0; i < set->texture_count; ++i)
             if (set->textures && set->textures[i])
                 SDL_ReleaseGPUTexture(device, set->textures[i]);
-        if (set->white)
-            SDL_ReleaseGPUTexture(device, set->white);
     }
     SDL_free((void *)set->textures);
     *set = (RenderResources){0};
@@ -424,6 +421,87 @@ static void mip_downsample_rgba8(const unsigned char *src, uint32_t sw, uint32_t
     }
 }
 
+/**
+ * Copies the textures after the first keep, with their mip chains, to the GPU through one transfer buffer.
+ *
+ * @param set The set holding a created texture for each of them.
+ * @param mesh The mesh whose textures they are.
+ * @param keep How many leading textures are on the GPU already.
+ * @param image_bytes The size of the mip chains of the others, not zero.
+ * @return True when the copy was submitted.
+ */
+static bool copy_new_textures(const RenderResources *set, const R_Mesh *mesh, size_t keep, uint32_t image_bytes) {
+    const SDL_GPUTransferBufferCreateInfo upload_info = {.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
+                                                         .size = image_bytes};
+    SDL_GPUTransferBuffer *upload = SDL_CreateGPUTransferBuffer(device, &upload_info);
+    if (!upload)
+        return Sys_VideoFail("allocate texture upload");
+    unsigned char *mapped = SDL_MapGPUTransferBuffer(device, upload, false);
+    if (!mapped) {
+        (void)Sys_VideoFail("map texture upload");
+        SDL_ReleaseGPUTransferBuffer(device, upload);
+        return false;
+    }
+    size_t offset = 0;
+    for (size_t i = keep; i < set->texture_count; ++i) {
+        const R_Texture *source = &mesh->textures[i];
+        uint32_t lw = source->width, lh = source->height;
+        const size_t base_bytes = (size_t)lw * lh * 4u;
+        unsigned char *prev = mapped + offset;
+        memcpy(prev, source->rgba8, base_bytes);
+        offset += base_bytes;
+        while (lw > 1u || lh > 1u) {
+            const uint32_t nw = lw > 1u ? lw >> 1u : 1u;
+            const uint32_t nh = lh > 1u ? lh >> 1u : 1u;
+            unsigned char *curr = mapped + offset;
+            mip_downsample_rgba8(prev, lw, lh, curr, nw, nh);
+            prev = curr;
+            lw = nw;
+            lh = nh;
+            offset += (size_t)lw * lh * 4u;
+        }
+    }
+    SDL_UnmapGPUTransferBuffer(device, upload);
+    SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
+    if (!buffer) {
+        (void)Sys_VideoFail("acquire texture upload command");
+        SDL_ReleaseGPUTransferBuffer(device, upload);
+        return false;
+    }
+    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
+    if (!copy) {
+        (void)Sys_VideoFail("begin texture upload pass");
+        (void)SDL_CancelGPUCommandBuffer(buffer);
+        SDL_ReleaseGPUTransferBuffer(device, upload);
+        return false;
+    }
+    offset = 0;
+    for (size_t i = keep; i < set->texture_count; ++i) {
+        const R_Texture *source = &mesh->textures[i];
+        uint32_t lw = source->width, lh = source->height;
+        const uint32_t levels = mip_levels_for(lw, lh);
+        for (uint32_t level = 0; level < levels; ++level) {
+            const SDL_GPUTextureTransferInfo from = {.transfer_buffer = upload,
+                                                     .offset = (uint32_t)offset,
+                                                     .pixels_per_row = lw,
+                                                     .rows_per_layer = lh};
+            const SDL_GPUTextureRegion to = {.texture = set->textures[i], .mip_level = level, .w = lw, .h = lh, .d = 1};
+            SDL_UploadToGPUTexture(copy, &from, &to, false);
+            offset += (size_t)lw * lh * 4u;
+            lw = lw > 1u ? lw >> 1u : 1u;
+            lh = lh > 1u ? lh >> 1u : 1u;
+        }
+    }
+    SDL_EndGPUCopyPass(copy);
+    /* The upload goes to the same queue ahead of every later frame, so no wait is needed and a growing registry
+     * costs a frame no stall. SDL frees the transfer buffer and the replaced textures once the GPU is done. */
+    const bool uploaded = SDL_SubmitGPUCommandBuffer(buffer);
+    if (!uploaded)
+        (void)Sys_VideoFail("submit texture upload");
+    SDL_ReleaseGPUTransferBuffer(device, upload);
+    return uploaded;
+}
+
 static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
     Sys_VideoStageSet("texture upload");
     bool ok = false;
@@ -446,28 +524,18 @@ static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
         }
         for (size_t i = 0; i < keep; ++i)
             next.textures[i] = resources.textures[i];
-        const SDL_GPUTextureCreateInfo white_info = {.type = SDL_GPU_TEXTURETYPE_2D,
-                                                     .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
-                                                     .usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
-                                                     .width = 1,
-                                                     .height = 1,
-                                                     .layer_count_or_depth = 1,
-                                                     .num_levels = 1,
-                                                     .sample_count = SDL_GPU_SAMPLECOUNT_1};
-        next.white = SDL_CreateGPUTexture(device, &white_info);
-        if (!next.white) {
-            (void)Sys_VideoFail("create white fallback texture");
-            release_new_resources(&next, keep);
-            break;
-        }
         size_t image_bytes = 0;
         bool made = true;
         for (size_t i = keep; i < next.texture_count && made; ++i) {
             const R_Texture *source = &mesh->textures[i];
-            SDL_GPUTextureCreateInfo info = white_info;
-            info.width = source->width;
-            info.height = source->height;
-            info.num_levels = mip_levels_for(source->width, source->height);
+            const SDL_GPUTextureCreateInfo info = {.type = SDL_GPU_TEXTURETYPE_2D,
+                                                   .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                                                   .usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                                                   .width = source->width,
+                                                   .height = source->height,
+                                                   .layer_count_or_depth = 1,
+                                                   .num_levels = mip_levels_for(source->width, source->height),
+                                                   .sample_count = SDL_GPU_SAMPLECOUNT_1};
             next.textures[i] = SDL_CreateGPUTexture(device, &info);
             if (!next.textures[i]) {
                 (void)Sys_VideoFail("create scene texture");
@@ -481,98 +549,19 @@ static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
         }
         /* The upload buffer size and the offsets into it are 32 bit in the API. A texture set past that is refused, and
          * not cut to a size that would write past the buffer. */
-        if (image_bytes > (size_t)UINT32_MAX - 4u) {
+        if (image_bytes > UINT32_MAX) {
             (void)Sys_VideoFail("texture set larger than one GPU upload");
             release_new_resources(&next, keep);
             break;
         }
-        const SDL_GPUTransferBufferCreateInfo upload_info = {.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
-                                                             .size = (uint32_t)(image_bytes + 4u)};
-        SDL_GPUTransferBuffer *upload = SDL_CreateGPUTransferBuffer(device, &upload_info);
-        if (!upload) {
-            (void)Sys_VideoFail("allocate texture upload");
-            release_new_resources(&next, keep);
-            break;
-        }
-        unsigned char *mapped = SDL_MapGPUTransferBuffer(device, upload, false);
-        if (!mapped) {
-            (void)Sys_VideoFail("map texture upload");
-            SDL_ReleaseGPUTransferBuffer(device, upload);
-            release_new_resources(&next, keep);
-            break;
-        }
-        size_t offset = 0;
-        for (size_t i = keep; i < next.texture_count; ++i) {
-            const R_Texture *source = &mesh->textures[i];
-            uint32_t lw = source->width, lh = source->height;
-            const size_t base_bytes = (size_t)lw * lh * 4u;
-            unsigned char *prev = mapped + offset;
-            memcpy(prev, source->rgba8, base_bytes);
-            offset += base_bytes;
-            while (lw > 1u || lh > 1u) {
-                const uint32_t nw = lw > 1u ? lw >> 1u : 1u;
-                const uint32_t nh = lh > 1u ? lh >> 1u : 1u;
-                unsigned char *curr = mapped + offset;
-                mip_downsample_rgba8(prev, lw, lh, curr, nw, nh);
-                prev = curr;
-                lw = nw;
-                lh = nh;
-                offset += (size_t)lw * lh * 4u;
-            }
-        }
-        memset(mapped + offset, 255, 4);
-        SDL_UnmapGPUTransferBuffer(device, upload);
-        SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
-        if (!buffer) {
-            (void)Sys_VideoFail("acquire texture upload command");
-            SDL_ReleaseGPUTransferBuffer(device, upload);
-            release_new_resources(&next, keep);
-            break;
-        }
-        SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
-        if (!copy) {
-            (void)Sys_VideoFail("begin texture upload pass");
-            (void)SDL_CancelGPUCommandBuffer(buffer);
-            SDL_ReleaseGPUTransferBuffer(device, upload);
-            release_new_resources(&next, keep);
-            break;
-        }
-        offset = 0;
-        for (size_t i = keep; i < next.texture_count; ++i) {
-            const R_Texture *source = &mesh->textures[i];
-            uint32_t lw = source->width, lh = source->height;
-            const uint32_t levels = mip_levels_for(lw, lh);
-            for (uint32_t level = 0; level < levels; ++level) {
-                const SDL_GPUTextureTransferInfo from = {.transfer_buffer = upload,
-                                                         .offset = (uint32_t)offset,
-                                                         .pixels_per_row = lw,
-                                                         .rows_per_layer = lh};
-                const SDL_GPUTextureRegion to = {
-                    .texture = next.textures[i], .mip_level = level, .w = lw, .h = lh, .d = 1};
-                SDL_UploadToGPUTexture(copy, &from, &to, false);
-                offset += (size_t)lw * lh * 4u;
-                lw = lw > 1u ? lw >> 1u : 1u;
-                lh = lh > 1u ? lh >> 1u : 1u;
-            }
-        }
-        const SDL_GPUTextureTransferInfo white_from = {
-            .transfer_buffer = upload, .offset = (uint32_t)offset, .pixels_per_row = 1, .rows_per_layer = 1};
-        const SDL_GPUTextureRegion white_to = {.texture = next.white, .w = 1, .h = 1, .d = 1};
-        SDL_UploadToGPUTexture(copy, &white_from, &white_to, false);
-        SDL_EndGPUCopyPass(copy);
-        /* The upload goes to the same queue ahead of every later frame, so no wait is needed and a growing registry
-         * costs a frame no stall. SDL frees the transfer buffer and the replaced textures once the GPU is done. */
-        const bool uploaded = SDL_SubmitGPUCommandBuffer(buffer);
-        if (!uploaded)
-            (void)Sys_VideoFail("submit texture upload");
-        SDL_ReleaseGPUTransferBuffer(device, upload);
-        if (!uploaded) {
+        /* A set that only keeps or drops textures has nothing to copy, and the API has no empty transfer buffer. */
+        if (image_bytes && !copy_new_textures(&next, mesh, keep, (uint32_t)image_bytes)) {
             release_new_resources(&next, keep);
             break;
         }
         RenderResources old = resources;
         resources = next;
-        /* The kept textures moved to the new set. The rest of the old set, and its white texture, are released. */
+        /* The kept textures moved to the new set. The rest of the old set is released. */
         if (old.textures)
             for (size_t i = 0; i < keep; ++i)
                 old.textures[i] = NULL;
@@ -1384,9 +1373,9 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
                     ++frame_counts.pipeline_binds;
                     bound_pipeline = pipeline;
                 }
-                SDL_GPUTexture *white_tex = resources.white ? resources.white : default_white;
-                SDL_GPUTexture *texture =
-                    material->texture_index == R_TEXTURE_NONE ? white_tex : resources.textures[material->texture_index];
+                SDL_GPUTexture *texture = material->texture_index == R_TEXTURE_NONE
+                                              ? default_white
+                                              : resources.textures[material->texture_index];
                 SDL_GPUSampler *sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][sampler_filter];
                 if (pipeline_changed || texture != bound_texture || sampler != bound_sampler) {
                     const SDL_GPUTextureSamplerBinding binding = {.texture = texture, .sampler = sampler};

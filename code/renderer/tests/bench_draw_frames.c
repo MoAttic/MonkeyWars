@@ -15,6 +15,54 @@ static int compare_u64(const void *a, const void *b) {
     return x < y ? -1 : x > y;
 }
 
+/* Times Sys_UpdateRenderResources with the first keep textures of mesh kept, and prints the median and the slowest call.
+ * A capture after each call, outside the timing, waits for the GPU so the uploads do not pile up. */
+static bool time_uploads(const R_Mesh *mesh, size_t keep, const char *what) {
+    enum { REPEATS = 7 };
+    uint64_t ns[REPEATS];
+    for (size_t i = 0; i < REPEATS; ++i) {
+        const uint64_t start = Sys_Nanoseconds();
+        if (!Sys_UpdateRenderResources(mesh, keep))
+            return false;
+        ns[i] = Sys_Nanoseconds() - start;
+        unsigned char *rgb = NULL;
+        uint32_t w = 0, h = 0;
+        if (!Sys_CaptureFrameToMemory(&rgb, &w, &h))
+            return false;
+        Sys_FreeCapture(rgb);
+    }
+    qsort(ns, REPEATS, sizeof(ns[0]), compare_u64);
+    const size_t middle = REPEATS / 2;
+    printf("upload %s: median %.3f ms, slowest %.3f ms\n", what, (double)ns[middle] / 1e6,
+           (double)ns[REPEATS - 1] / 1e6);
+    return true;
+}
+
+/* The time of one upload of a new texture of each size, then of an upload with nothing new. */
+static bool time_texture_uploads(R_Build *build, R_CommandList *list, const R_Draw *const *draws, size_t count,
+                                 uint32_t width, uint32_t height) {
+    const struct {
+        uint32_t width, height;
+    } sizes[] = {{1337, 777}, {419, 1999}, {20000, 10984}};
+    const float clear[4] = {0, 0, 0, 1};
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        uint8_t *texels = calloc((size_t)sizes[s].width * sizes[s].height, 4u);
+        const bool registered =
+            texels && R_RegisterTexture(sizes[s].width, sizes[s].height, texels) != R_TEXTURE_NONE;
+        free(texels);
+        R_BeginKeep(list, clear);
+        if (!registered || !R_BuildPasses(list, build, draws, count, width, height, clear, R_TEXFILTER_HARDWARE))
+            return false;
+        const R_Mesh mesh = R_BuildResources(build);
+        char label[64];
+        (void)snprintf(label, sizeof(label), "of a new %ux%u texture", sizes[s].width, sizes[s].height);
+        if (!time_uploads(&mesh, mesh.texture_count - 1u, label) ||
+            !time_uploads(&mesh, mesh.texture_count, "with nothing new"))
+            return false;
+    }
+    return true;
+}
+
 int main(int argc, char **argv) {
     if (argc < 4) {
         fprintf(stderr, "usage: bench_draw_frames PLAYERS QUADS_PER_PLAYER FRAMES [RENDER_SCALE]\n");
@@ -148,6 +196,8 @@ int main(int argc, char **argv) {
     printf("cpu submit fps: avg %.1f p99 %.1f min(p100) %.1f\n", 1e9 * (double)frames / (double)sum, 1e9 / (double)p99,
            1e9 / (double)worst);
     printf("whole run fps with the GPU drained: %.1f\n", 1e9 * (double)frames / (double)total_ns);
+    if (!time_texture_uploads(&build, &list, list_draws, players, w, h))
+        return EXIT_FAILURE;
     R_Free(&list);
     R_BuildRelease(&build);
     free(cpu_ns);

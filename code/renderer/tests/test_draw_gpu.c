@@ -77,6 +77,28 @@ static void fill_draw(R_Draw *draw, const Quad *q, R_MaterialHandle material) {
     draw->material = material;
 }
 
+/* A texture of four flat quadrants: red and green over blue and yellow. */
+static uint8_t *make_quadrants(uint32_t width, uint32_t height) {
+    const uint8_t colours[4][4] = {{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}, {255, 255, 0, 255}};
+    uint8_t *texels = malloc((size_t)width * height * 4u);
+    if (!texels)
+        return NULL;
+    for (uint32_t y = 0; y < height; ++y)
+        for (uint32_t x = 0; x < width; ++x) {
+            const unsigned quadrant = (y >= height / 2u ? 2u : 0u) + (x >= width / 2u ? 1u : 0u);
+            memcpy(texels + ((size_t)y * width + x) * 4u, colours[quadrant], 4u);
+        }
+    return texels;
+}
+
+/* The pixel of a frame that shows the clip space point (x, y). */
+static void expect_clip(const unsigned char *pixels, unsigned width, unsigned height, float x, float y, int r, int g,
+                        int b, const char *what) {
+    const unsigned px = (unsigned)((x + 1.0f) * 0.5f * (float)width);
+    const unsigned py = (unsigned)((1.0f - y) * 0.5f * (float)height);
+    expect_pixel(pixels, width, px, py, r, g, b, 2, what);
+}
+
 /* Builds the passes for the draws, uploads the texture table when it changed, draws, and reads the frame back. */
 static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t count, uint32_t filter,
                              const char *path, unsigned *width, unsigned *height) {
@@ -433,6 +455,68 @@ int main(int argc, char **argv) {
         Sys_FreeCapture(memory);
     } else {
         printf("native device test: this window cannot be resized here, resize not checked\n");
+    }
+
+    /* A material without a texture samples the one white texture the device made when it opened. It keeps its vertex
+     * colour through uploads of no textures, of new textures beside kept ones and of nothing new, at unlike sizes. The
+     * first size is past the 16384 edge some devices stop at, and this test needs a device that takes it. */
+    R_BuildRelease(&build);
+    R_RegistryClear();
+    build = (R_Build){0};
+    R_MaterialSpec plain_def = R_MaterialDefault(R_TEXTURE_NONE);
+    const R_MaterialHandle plain = R_RegisterMaterial(&plain_def);
+    check(plain != R_MATERIAL_NONE, "register a material without a texture");
+    const float tint[4] = {0.8f, 0.4f, 0.2f, 1.0f};
+    Quad tinted, sized;
+    make_quad(&tinted, 0.1f, -0.5f, 0.9f, 0.5f, 0.0f, tint);
+    make_quad(&sized, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, white);
+    R_Draw tinted_draw, sized_draw;
+    fill_draw(&tinted_draw, &tinted, plain);
+    const R_Draw *tinted_one[1] = {&tinted_draw};
+    (void)snprintf(path, sizeof(path), "%s-white-first.ppm", argv[1]);
+    pixels = render(&build, tinted_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
+    free(pixels);
+    R_Mesh empty_set = R_BuildResources(&build);
+    empty_set.texture_count = 0;
+    check(Sys_UpdateRenderResources(&empty_set, 0), "a set of no textures uploads");
+    (void)snprintf(path, sizeof(path), "%s-white-empty.ppm", argv[1]);
+    pixels = render(&build, tinted_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
+    if (pixels) {
+        expect_clip(pixels, w, h, 0.5f, 0.0f, 204, 102, 51, "white fallback after a set of no textures");
+        free(pixels);
+    }
+    const struct {
+        uint32_t width, height;
+    } sizes[] = {{20000, 10984}, {1337, 777}, {419, 1999}};
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+        uint8_t *quadrants = make_quadrants(sizes[s].width, sizes[s].height);
+        const R_TextureHandle handle =
+            quadrants ? R_RegisterTexture(sizes[s].width, sizes[s].height, quadrants) : R_TEXTURE_NONE;
+        free(quadrants);
+        R_MaterialSpec sized_def = R_MaterialDefault(handle);
+        sized_def.state.sampler.wrap_u = sized_def.state.sampler.wrap_v = R_WRAP_CLAMP;
+        const R_MaterialHandle sized_material = R_RegisterMaterial(&sized_def);
+        check(handle != R_TEXTURE_NONE && sized_material != R_MATERIAL_NONE, "register a sized texture");
+        fill_draw(&sized_draw, &sized, sized_material);
+        const R_Draw *both[2] = {&sized_draw, &tinted_draw};
+        /* The first pass adds the texture, the second uploads the same set again with every texture kept. */
+        for (int again = 0; again < 2; ++again) {
+            if (again) {
+                const R_Mesh same = R_BuildResources(&build);
+                check(Sys_UpdateRenderResources(&same, same.texture_count), "a set with nothing new uploads");
+            }
+            (void)snprintf(path, sizeof(path), "%s-white-%ux%u-%d.ppm", argv[1], sizes[s].width, sizes[s].height,
+                           again);
+            pixels = render(&build, both, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
+            if (pixels) {
+                expect_clip(pixels, w, h, -0.7f, 0.25f, 255, 0, 0, "sized texture, top left");
+                expect_clip(pixels, w, h, -0.3f, 0.25f, 0, 255, 0, "sized texture, top right");
+                expect_clip(pixels, w, h, -0.7f, -0.25f, 0, 0, 255, "sized texture, bottom left");
+                expect_clip(pixels, w, h, -0.3f, -0.25f, 255, 255, 0, "sized texture, bottom right");
+                expect_clip(pixels, w, h, 0.5f, 0.0f, 204, 102, 51, "white fallback beside a sized texture");
+                free(pixels);
+            }
+        }
     }
 
     R_BuildRelease(&build);

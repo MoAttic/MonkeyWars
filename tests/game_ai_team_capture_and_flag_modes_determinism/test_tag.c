@@ -1,0 +1,233 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Frag Tag: who is picked, how the retaliation pickup turns the tag round, what a death or a
+ * leaving player does to it, the clock of the match and the tag limit. */
+#include "test_world.h"
+
+extern void Playerai_RespawnFragTagPlayer(void *player);
+extern void *Playerai_FindTransientPlayer(CPlayerPool *pool);
+extern s32 Player_CheckTotalScoreWin(CPlayerPool *pool);
+extern void Player_DrawFragTagAssignmentIcon(const void *view);
+
+enum {
+    ROUND_START = 0,
+    ROUND_SELECT = 1,
+    ROUND_ALL = 2,
+    ROUND_ROTATE = 3,
+    ROUND_CYCLE = 4,
+    ROUND_ASSIGN = 5,
+    ROUND_FLIP = 6,
+    ROUND_PLAY = 7
+};
+enum { FLIP_TICKS = 225, IT_HEALTH = 0xA00, MUSIC_RETALIATION = 61, MUSIC_BEFORE = 7 };
+
+/** Runs the pick of a round and returns how many frames the rotation took. */
+static int run_pick(void) {
+    int frames = 0;
+    while (World_Rules()->m_FragTagMode != ROUND_PLAY) {
+        World_Select();
+        Test_Check(++frames < 200, "a pick ends");
+    }
+    return frames;
+}
+
+static void check_pick(void) {
+    bool seen[SEATS] = {false};
+    for (uint32_t seed = 0; seed < 16; ++seed) {
+        World_Boot(0xA5, MODE_TAG, seed);
+        CGameStatus *rules = World_Rules();
+        World_Select();
+        Test_Check(rules->m_FragTagMode == ROUND_SELECT, "a round starts with the pick");
+        World_Select();
+        const int chosen = rules->m_FragTagPlayerChosen;
+        Test_Check(rules->m_FragTagMode == ROUND_ROTATE && chosen >= 0 && chosen < SEATS,
+                   "a random pick rotates");
+        /* The rotation runs from the chosen place to 20 - chosen and lands on the place before it.
+         */
+        Test_Check(run_pick() == 20 - 2 * chosen, "the rotation has its length");
+        const int it = World_OnlyIt();
+        Test_Check(it == (19 - chosen) % SEATS, "the rotation lands on one player");
+        Test_Check(g_w.players[it].health == IT_HEALTH,
+                   "that player takes the health of the rules");
+        seen[it] = true;
+        World_ForgetEvents();
+        for (int i = 0; i < SEATS; ++i) {
+            Player_DrawFragTagAssignmentIcon(&g_w.views[i]);
+        }
+        Test_Check(World_Events(EVENT_ICON) == SEATS,
+                   "each view that saw the rotation draws the icon once");
+    }
+    int places = 0;
+    for (int i = 0; i < SEATS; ++i) {
+        places += seen[i];
+    }
+    Test_Check(places > 1, "different seeds pick different players");
+}
+
+static void check_pick_skips_eliminated(void) {
+    World_Boot(0xA5, MODE_TAG, 3);
+    CGameStatus *rules = World_Rules();
+    World_Select();
+    World_Record(0)->assigned = 1;
+    World_Select();
+    const int chosen = rules->m_FragTagPlayerChosen;
+    (void)run_pick();
+    /* Three players are left, the places count from seat 1. */
+    Test_Check(World_OnlyIt() == 1 + (39 - chosen) % 3,
+               "a player out of the round is never picked");
+}
+
+static void check_cycle(void) {
+    World_Boot(0xA5, MODE_TAG, 1);
+    CGameStatus *rules = World_Rules();
+    rules->m_FragTagSelectionType = 0;
+    for (int round = 1; round <= 2 * SEATS; ++round) {
+        rules->m_FragTagMode = ROUND_START;
+        World_Select();
+        World_Select();
+        Test_Check(rules->m_FragTagMode == ROUND_CYCLE &&
+                       rules->m_FragTagPlayerChosen == round % SEATS,
+                   "each round moves the start of the pick by one player");
+        (void)run_pick();
+        Test_Check(World_OnlyIt() >= 0, "the round has one player that is it");
+    }
+}
+
+/** Puts one seat in play as the player that is it. */
+static void make_it(int seat) {
+    World_Record(seat)->fragTagEnabled = 1;
+    World_Rules()->m_FragTagMode = ROUND_PLAY;
+}
+
+static void check_retaliation(void) {
+    World_Boot(0x5A, MODE_TAG, 1);
+    CGameStatus *rules = World_Rules();
+    make_it(2);
+    World_Retaliate(0, 0);
+    Test_Check(World_OnlyIt() == 2 && rules->m_FragTagMode == ROUND_PLAY,
+               "only the player that is it retaliates");
+
+    World_Retaliate(2, 1);
+    Test_Check(World_OnlyIt() == -1 && World_Record(2)->assigned == 1 &&
+                   rules->m_FragTagMode == ROUND_ALL,
+               "the pickup takes the tag off");
+    Test_Check(World_Last(EVENT_MUSIC) == MUSIC_RETALIATION, "the retaliation plays its music");
+
+    World_Select();
+    Test_Check(rules->m_FragTagMode == ROUND_ASSIGN && rules->m_FragTagFlipTimer == FLIP_TICKS,
+               "the timer starts");
+    World_Select();
+    Test_Check(rules->m_FragTagMode == ROUND_FLIP, "the tag is handed out");
+    for (int i = 0; i < SEATS; ++i) {
+        Test_Check(World_Record(i)->fragTagEnabled == (i != 2),
+                   "everybody else is it for the retaliation");
+    }
+    Test_Check(Playerai_FindTransientPlayer(World_Pool()) == NULL,
+               "no one player is it while the timer runs");
+
+    for (int tick = 1; tick < FLIP_TICKS; ++tick) {
+        World_Select();
+        Test_Check(rules->m_FragTagFlipTimer == FLIP_TICKS - tick, "the timer counts one a frame");
+    }
+    World_Select();
+    Test_Check(rules->m_FragTagMode == ROUND_PLAY && rules->m_FragTagFlipTimer == 0,
+               "the timer ends in play");
+    Test_Check(World_OnlyIt() == 2 && World_Record(2)->assigned == 0,
+               "the tag comes back to the player who had it");
+    Test_Check(Playerai_FindTransientPlayer(World_Pool()) == &g_w.players[2],
+               "and that player is found again");
+    Test_Check(World_Last(EVENT_MUSIC) == MUSIC_BEFORE, "the music from before returns");
+}
+
+static void check_death_and_leaving(void) {
+    World_Boot(0x5A, MODE_TAG, 1);
+    make_it(1);
+    World_ForgetEvents();
+    World_Kill(1);
+    Test_Check(World_OnlyIt() == 1, "a death does not move the tag");
+    Test_Check(World_Events(EVENT_ACTOR_STATE) == 0, "and returns no flag");
+
+    World_Remove(1);
+    World_Select();
+    Test_Check(World_Rules()->m_FragTagMode == ROUND_PLAY &&
+                   Playerai_FindTransientPlayer(World_Pool()) == NULL,
+               "the unit hands the tag to nobody when its player leaves the list");
+    World_Rules()->m_FragTagMode = ROUND_START;
+    World_Select();
+    World_Select();
+    (void)run_pick();
+    int it = 0;
+    for (SharedPlayer *node = World_Pool()->m_ActiveList.head; node != NULL; node = node->next) {
+        it += node->record->fragTagEnabled;
+    }
+    Test_Check(it == 1, "the next round picks one of the players that are left");
+}
+
+static void check_respawn(void) {
+    static const uint32_t cues[] = {6305, 6505, 6405};
+    for (int skin = 0; skin < 3; ++skin) {
+        World_Boot(0xA5, MODE_TAG, 1);
+        World_Rules()->m_nFragTagSkin = skin;
+        g_w.players[3].locked = 1;
+        g_w.players[3].health = 0;
+        Playerai_RespawnFragTagPlayer(&g_w.players[3]);
+        Test_Check(World_OnlyIt() == 3 && g_w.players[3].locked == 0,
+                   "the respawned player is it and may move");
+        Test_Check(g_w.players[3].health == FULL_HEALTH && World_Events(EVENT_PLACE) == 1,
+                   "it is placed with health");
+        Test_Check(World_Last(EVENT_SOUND) == cues[skin], "with the cue of the skin");
+    }
+}
+
+static void check_clock(void) {
+    static const int rates[] = {37, 60, 144, 984};
+    for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r) {
+        World_Boot(0xA5, MODE_TAG, 1);
+        CGameStatus *rules = World_Rules();
+        make_it(0);
+        /* Two seconds of the clock, which counts fifteen units a second. */
+        rules->timeLimit = 30.0f;
+        const float frame_time = 15.0f / (float)rates[r];
+        int frames = 0;
+        while (rules->elapsed == 0) {
+            World_Tick(frame_time);
+            Test_Check(++frames <= 2 * rates[r] + 2, "the clock runs out");
+        }
+        Test_Check(frames >= 2 * rates[r] - 1, "no sooner than its time");
+        Test_Check(rules->timeLimit == 0.0f && World_Events(EVENT_PLAYER_STATE) == SEATS,
+                   "the round ends once");
+        World_Tick(frame_time);
+        Test_Check(World_Events(EVENT_PLAYER_STATE) == SEATS && rules->timeLimit == 0.0f,
+                   "and stays ended");
+    }
+}
+
+static void check_tag_limit(void) {
+    World_Boot(0xA5, MODE_TAG, 1);
+    CGameStatus *rules = World_Rules();
+    Test_Check(rules->m_FragTagLimit == 10, "the match takes the tag limit from the settings");
+    World_Record(2)->deathsSpecial[0] = 6;
+    World_Record(2)->deathsSpecial[2] = 50;
+    World_Record(2)->deathsSpecial[3] = 3;
+    Test_Check(Player_CheckTotalScoreWin(World_Pool()) == 0,
+               "tags of the own seat do not count to the limit");
+    make_it(0);
+    World_Record(2)->deathsSpecial[1] = 1;
+    World_Select();
+    Test_Check(rules->elapsed == 1, "the tenth tag ends the round");
+
+    World_Boot(0xA5, MODE_TAG, 1);
+    World_Rules()->m_FragTagLimit = 0;
+    World_Record(2)->deathsSpecial[0] = 99;
+    Test_Check(Player_CheckTotalScoreWin(World_Pool()) == 0, "a limit of 0 is no limit");
+}
+
+void Test_Tag(void) {
+    check_pick();
+    check_pick_skips_eliminated();
+    check_cycle();
+    check_retaliation();
+    check_death_and_leaving();
+    check_respawn();
+    check_clock();
+    check_tag_limit();
+}

@@ -2,8 +2,14 @@
 #include "PORT/FIGHTER_BODY.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-extern int Graphu64_NextRandom(void);
-extern s32 Graphu64_NextEventRandom(void);
+#include "COMMON/ACTOR_CALLS.H"
+#include "COMMON/COPY_ACTOR_POSITION_CALL.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
+#include "COMMON/GEOMETRY_CALLS.H"
+#include "COMMON/PLAYER_CALLS.H"
+#include "COMMON/SCENE_CALLS.H"
+#include "COMMON/TRIPLE_VECTOR.H"
+#include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_WORLDFUNC.H"
@@ -45,25 +51,7 @@ extern const f32 g_playerDeathMovingSpeed;
 
 
 
-void *Portal_GetGraphPoint(void *, s32);
-s32 Portal_FindNearestPointIndex(void *, void *);
-s32 Player_SetPlayerState(void *, void *, s32);
-void *Gsky_PostScaledScreenMessage(void *, void *, void *, f32); CQuatern Gobjinst_BuildActorAimQuaternion(char *);
-s32 Gobjinst_GetModelRenderMode(void *);
-void InstHdr_CopyActorPositionAndModel(void *, Triple, void *, void **, s32, s32); /* extern */
-void Control_SetProfileMode(void *, s32);
-void Link_DispatchActorLinks(void *, s32, void *);
-void Link_DispatchObjectLinks(void *, s32, void *);
-s32 Particle_SpawnEffectGroup(void *, void *, void *, s32 *, void *, s32, CVector3, CQuatern, CVector3, CVector3 *, s32, s32); /* extern */
-void Particle_ReleaseOwnerListTwoEffects(void *, void *);
-s32 Scene_FindModelIdIndex(struct Shared_World *, s32);
-void Scene_SetLevelRecordStateBit(void *, void *, s32);
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
-struct EffectPoolNode;
-void RecycleGlobalEffectNode(struct EffectPoolNode *);
-void Player_ResetPlayerForRound(void *, int);         /* extern */
-void Player_PlacePlayerForRound(void *);
-void Player_ReleaseObjectHandles(void *);
 
 
 
@@ -301,7 +289,7 @@ case 7:
                 }
                 if (hasAmmoDrop != 0) {
                     nearestSpawnPoint = Portal_GetGraphPoint(&g_navigationGraph, Portal_FindNearestPointIndex(&g_navigationGraph, &player->actor.position0));
-                    InstHdr_CopyActorPositionAndModel(player, *(Triple *)&player->actor.position0, &spawnPosition, &spawnProbeResult, 0, 0);
+                    InstHdr_CopyActorPositionAndModel((TrackerAimActorView *)player, Vector_ToTriple(player->actor.position0), &spawnPosition, &spawnProbeResult, 0, 0);
                     if (nearestSpawnPoint != 0) {
                         spawnPosition = *(CVector3 *)nearestSpawnPoint;
                     }
@@ -463,11 +451,6 @@ case 7:
 
 extern f32 g_playerDamageRumbleScale, g_playerDamageRumbleMaximum;
 extern unsigned char * g_playerHealthDropMessage;
-extern s32 Playerai_IsRoundEndState(void *);
-extern s32 Player_GetMaxHealth(void *);
-extern void CScene_StartEventClips(void *, void *, s32, CVector3, f32, f32);
-extern void Gsky_SetDamageEffect(void *, signed char, signed char);
-extern void Playerai_AddCappedEventCounter(void *, int);
 /* Applies damage to a player: ignored while the game is paused, the player is protected or the damage
  * source is not allowed; scales the amount by one fifth with armour (0x80C); when the health stays above
  * zero and drops through half of the maximum it respawns the weapon (Player_PlacePlayerAtSpawnPoint); lowers the health
@@ -592,15 +575,6 @@ void Player_ApplyPlayerDamage(void *player, void *attacker, s32 amount, s32 dama
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "TYPES.H"
-extern int Graphu64_NextRandom(void);
-
-
-extern s32 Playerai_IsRoundEndState(void *actorObject);
-extern void Player_DrainReserveAndDamage(void *actor, f32 amount, void *damageSource);
-extern void Playerai_StartDamageTimer(void *obj, f32 target, f32 rate, void *source,
-                          s32 tag);
-extern void Playerai_AddReactionReserve(void *actor, f32 amount, void *source);
-extern void Player_StartSourceEffect(void *actor, void *effectSource);
 
 void Playerai_ApplyProjectileStatus(void *playerObject, void *projectileEvent) {
     SharedPlayer *actor = playerObject;

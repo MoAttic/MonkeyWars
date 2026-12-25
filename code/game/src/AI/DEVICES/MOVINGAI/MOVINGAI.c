@@ -26,7 +26,10 @@
 /* 80204E78_7.CPP */
 /* 80204E78_7.CPP */
 
-extern s32 Rumble_TestActorStateBit(void *, void *);
+#include "COMMON/ACTOR_CALLS.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
+#include "COMMON/PLAYER_CALLS.H"
+#include "COMMON/SCENE_CALLS.H"
 
 void MovingAI_ChooseTriggerDelay(struct LevelActor *levelActor, struct Dest *actorMotionState) {
     LevelActor *actor = levelActor;
@@ -112,7 +115,6 @@ void MovingAI_SetActorStateActive(struct LevelActor *actor,
 }
 
 /* 80206258.CPP */
-extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 
 /* Spawns effect kind at an actor's position through SpawnModelEffect in g_modelEffectPool's list: kind 0xBD7
    is skipped while both of g_matchRoundCounters's flags at 0x78 and 0x80 are set, and kind 0x1388 is offset by
@@ -123,18 +125,6 @@ extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 /* The callees take every vector as a CVector3, in XMM registers. */
 #include "COMMON/TRIPLE_VECTOR.H"
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
-
-extern void *Animpool_SpawnSceneEffect(void *scene, s32 effectId, s32 variant, void *count,
-                         void *owner, CVector3 position, f32 scale, CVector3 direction,
-                         CVector3 color, void *ref);
-
-
-
-extern int Playerai_CountLocalActivePlayers(CPlayerPool *context);
-
-extern s32 Gobjinst_RequestAnimationKind(void *a, s32 c, s32 flag);
-
-extern s32 Cinema_GetSequenceRequest(void);
 
 void MovingAI_EnableTriggerActor(Trigger *trigger) {
     Scene_SetLevelActorStateBit(&g_world, trigger->owner, trigger->actor, 1);

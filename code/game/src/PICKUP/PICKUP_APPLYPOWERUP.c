@@ -1,4 +1,7 @@
-extern int ItemMenu_SetEntry(char *, int, int, int, int, float, int, void *, void *);
+#include "COMMON/ACTOR_CALLS.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
+#include "COMMON/PLAYER_CALLS.H"
+#include "COMMON/SCENE_CALLS.H"
 #include "include_asm.h"
 #include "PORT/GAME_AUDIO.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
@@ -13,11 +16,6 @@ extern int ItemMenu_SetEntry(char *, int, int, int, int, float, int, void *, voi
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 
-extern int InstHdr_GetActorType(void *prop);
-extern s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id);
-extern void RecycleGlobalEffectNode(void *node);
-extern void Scene_SetLevelRecordStateBit(void *world, void *levelBitRecord, s32 recordIndex);
-extern void Link_DispatchObjectLinks(void *triggerKey, s32 triggerFlags, void *actor);
 
 void Pickup_TryCollectActor(void *actor, void *pickup) {
     u16 collectedFlags;
@@ -44,7 +42,6 @@ void Pickup_TryCollectActor(void *actor, void *pickup) {
 }
 
 #include "COMMON/MENU_MATCH_GLOBALS.H"
-extern int Player_AddAmmo(void *, int, int);
 
 /** Add the row's ammunition and announce it. */
 s32 Pickup_ApplyAmmo(SharedPlayer *player, const PickupWeaponRow *row) {
@@ -58,7 +55,6 @@ s32 Pickup_ApplyAmmo(SharedPlayer *player, const PickupWeaponRow *row) {
     return 1;
 }
 
-extern s32 Player_GetMaxHealth(void *player);
 
 /** Heal a living player up to the maximum. */
 s32 Pickup_ApplyHealth(SharedPlayer *player, const PickupHealthRow *row) {
@@ -100,8 +96,6 @@ s32 Pickup_ApplyLifePoints(SharedPlayer *player, const PickupLifeRow *row) {
 
 #include "TYPES.H"
 
-extern void Pickup_ToggleEffectAndFlash(void);
-extern void Pickup_HandleItemUpdate(void);
 #include "COMMON/ACTOR_DEFINITION.H"
 
 typedef struct PickupPowerupDefinitionView PickupPowerupDefinitionView;

@@ -20,9 +20,9 @@
 
 #include "COMMON/LONE/COLLISION_CURRENT_ACTOR.H"
 
-extern void *Particle_GetEffectResource(void *host);
+#include "COMMON/ACTOR_CALLS.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
 
-extern s32 Animpool_ReleaseSceneEffect(void *effect);
 
 /* Forwards a position read from an object to SpawnModelEffect on the global g_modelEffectPool with a zero offset and a zero trailing weight, returning its result. Adapted from Scene_SpawnUnrotatedEffect with the base argument, the source vector, the trailing arguments passed as a by-value struct and the return value changed. */
 
@@ -108,7 +108,6 @@ void Events_SpawnPositionedEffect(void *unused0, void *targetActorArg, s32 unuse
 typedef struct SoundDefinition { s32 kind; } SoundDefinition;
 extern f32 k_positionedSoundDefaultGain;
 extern f32 k_positionedSoundAlternateGain;
-extern s32 InstHdr_GetActorMotionIndex(void *);
 
 void Events_PlayTeamEffect(void *actorArg, void *sourceArg, s32 unused,
                      CVector3 position, EventCounterParameters params) {

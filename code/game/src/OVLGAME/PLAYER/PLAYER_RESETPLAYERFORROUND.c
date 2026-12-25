@@ -3,7 +3,9 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
-extern void Control_SetProfileMode(void *, int);
+#include "COMMON/ACTOR_CALLS.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
+#include "COMMON/PLAYER_CALLS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
@@ -32,21 +34,6 @@ static inline int hasLocalProfile(const SharedPlayer *player) {
 extern f32 g_respawnPlayerInitialPartScale;
 /* ROM offsets of the actor part tables: each version names its own copies. */
 #if defined(VERSION_US_REV1)
-extern void Gobjinst_BuildActorTransform(struct LevelActor *levelActor, struct Dest *behavior);
-
-extern void Playerai_ApplyRangedPitchToMatrix(float (*boneMatrix)[4], struct Shared_PoseContext *poseEvent);
-
-extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
-                                       struct Dest *behavior,
-                                       struct CDamageInfo_t *damageInfo);
-
-extern void Playerai_ApplyLinkedProjectileStatus(struct LevelActor *levelActor, struct Dest *behavior, void *contact);
-
-extern void Player_DrawPlayerBodyAndWeapon(struct LevelActor *levelActor,
-                                           struct Dest *behavior,
-                                           struct ActorRenderSettings *settings);
-
-extern void Player_BuildWeaponHandTransform(struct LevelActor *levelActor, struct Dest *behavior);
 #define ACTORPART_T28C Gobjinst_BuildActorTransform
 #define ACTORPART_T290 Playerai_ApplyRangedPitchToMatrix
 #define ACTORPART_T280 Playerai_ApplyDamagePacket
@@ -107,10 +94,6 @@ extern u8 g_Player_DrawPlayerBodyAndWeaponAddressEuX[];
 extern u8 g_Player_BuildWeaponHandTransformAddressEuX[];
 #define ACTORPART_PART1_T28C g_Player_BuildWeaponHandTransformAddressEuX
 #endif
-extern void Gobjinst_InitializePlacedActor(void *, void *, void *, s32);
-extern void Actor_RequestActorState(void *, void *, s32);
-extern void Weaponai_ApplyWeaponSwitch(void *, void *);
-extern void Player_UpdatePlayerCamera(void *, void *);
 #include "MENU/INITVIEW.H"
 #include "ACHIEVE/ACHIEVE.H"
 /* Initialises an actor and its embedded part at 0x2E8: sets the shared table pointers and flag bits (one flag
@@ -164,13 +147,6 @@ void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, vo
 
 #define FIELD(type, base, off) (*(type *)((char *)(base) + (off)))
 #include "COMMON/LONE/g_currentStagePreset.H"
-extern s32 Control_IsSnapshotActive(void);
-extern void *Pools_RecycleModel(void *);
-extern void TeamSelect_ResetWeaponWheel(void *);
-extern void TeamSelect_ResetTeamWheel(void *);
-extern int Player_GetLevelProgress(void *, s32);
-extern void Player_ResetPlayerWeapons(SharedPlayer *);
-extern void Player_ResetRespawnedPlayer(SharedPlayer *);
 /* Resets a player/actor record for a new run: marks it active, stores the character, picks up the HUD
  * object, clears the per-slot counters and weapon tables, selects the start mode from the multiplayer setting
  * and zeroes the per-player entries of the two global tables. */
@@ -275,10 +251,6 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
 #endif
 extern char g_hudStatusWidgetMoverScriptOne[], g_hudStatusWidgetMoverScriptTwo[], g_hudStatusWidgetMoverScriptThree[], g_hudStatusWidgetMoverScriptFour[], g_hudLivesInitialMoverScript[];
 extern char k_PlaceplayerlightEncodedWords[], g_hudScoreInitialMoverScript[], g_hudCountInitialMoverScript[], g_hudSquadInitialMoverScript[];
-extern void Playerai_LoadActorModel(void *actor);
-extern void Playerai_UpdateCharacterModel(void *);
-extern void OnScreen_InitMover(void *, short, short);
-extern void Link_DispatchObjectLinks(void *, s32, void *);
 /* Prepares an actor's per-run HUD state: runs the mode-specific setup when the session byte is set, resets
  * the record at 0x878 to its defaults, lays out the nine on-screen widgets at 0xE2C..0x10C0 (position, then
  * their string tables), the two score fields and the 0x10FC panel, and copies the parent's four-word block. */
@@ -386,15 +358,6 @@ static inline int isOnline(void) {
 extern unsigned int g_gameLoopFrameCount;
 
 
-extern void Playerai_ClearDamageTimers(SharedPlayer *);
-extern void Control_SetProfileMode(void *, int);
-extern void Playerai_InitializePlayerHealth(SharedPlayer *);
-extern int IsModeThirteen(void);
-
-extern void Player_ResetPlayerWeapons(SharedPlayer *);
-extern void Nav_ResetPlayerState(void *);
-extern void Barrel_StopActorLoopingSound(LevelActor *, s32 *);
-extern void Animpool_ReleaseSceneEffect(LevelActor *);
 static inline void releaseState(LevelActor *carried, s32 *state) {
     if (state != 0) {
         Barrel_StopActorLoopingSound(carried, state);

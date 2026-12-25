@@ -28,15 +28,16 @@
 
 
 /** Start the round-end sequence once no menu or transition is active and any player is flagged. */
-extern int Cinema_IsSequenceInWindow(void);
+#include "COMMON/ACTOR_CALLS.H"
+#include "COMMON/ACTOR_HEIGHT_CALL.H"
+#include "COMMON/GAME_SYSTEM_CALLS.H"
+#include "COMMON/PLAYER_CALLS.H"
+#include "COMMON/SCENE_CALLS.H"
 
 
-extern void Rumble_FreeAllPoolNodes(void *effectPool);
 
 
-extern void Gobjinst_UpdateActorController(void *base);
 
-extern void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor);
 
 
 
@@ -53,7 +54,6 @@ extern void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor);
 
 
 
-extern f32 Gobjinst_GetActorHeight(void *actor);
 
 
 void *Playerai_FindNearestPlayer(void *world, CVector3 point) {

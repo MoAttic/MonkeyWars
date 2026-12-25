@@ -208,11 +208,9 @@ void TransposeRecords(void *sourceBlock, void *destinationBlock, s32 copyBack)
 
 /* Spawns a pooled object and registers its bounds and height. */
 
-void GameObject_ResetActorMotion(void *);
-s32 Scene_FindModelIdIndex(struct Shared_World *, s32);
-s32 Scene_GetIndexedModelResource(void *, s32);
-void Scene_SampleWorldLighting(void *, CVector3 *, void *);
-void RecycleEffectNode(void *, void *);
+#include "COMMON/ACTOR_CALLS.H"
+#include "COMMON/GEOMETRY_CALLS.H"
+#include "COMMON/SCENE_CALLS.H"
 
 extern s32 g_screenImageResourcesEnabled[];
 
@@ -247,7 +245,7 @@ SceneEffect *SpawnModelEffect(EffectSlotPool *pool, s32 *referenceCounter, s32 m
   }
   if (pool->free == NULL)
   {
-    RecycleEffectNode(pool, pool->tail);
+    RecycleEffectNode(pool, (EffectPoolNode *)pool->tail);
   }
   /* An empty pool, or one whose oldest node cannot be recycled, has no node to give. */
   if (pool->free == NULL)
@@ -387,10 +385,8 @@ void InitializeEffectSlot(struct EffectSlot *effectSlot) {
 extern char g_primaryCollisionContext;
 extern char g_secondaryCollisionContext;
 
-extern void Simpinst_UpdateModelAndScale(SceneEffect *);
 /* The definition (UNICOL.c) takes the target as one record. Three float arguments travel in three registers on a 64 bit
    host and the record in two, so the callee read the target shifted by one member. */
-extern int Unicol_MoveActorWithCollision(SceneEffect *, CVector3, void *);
 
 void UpdateEffectMotionAndBounds(SceneEffect *effect)
 {
@@ -415,7 +411,7 @@ void UpdateEffectMotionAndBounds(SceneEffect *effect)
     effect->rotation.y = 0.0f;
     effect->rotation.z = 0.0f;
   }
-  Unicol_MoveActorWithCollision(effect, effect->position, collisionContext);
+  Unicol_MoveActorWithCollision((LevelActor *)effect, effect->position, (u32 *)collisionContext);
   x = effect->position.x;
   radius = g_effectDefaultRadius;
   effect->minX = (f32) (x - radius);
@@ -431,12 +427,9 @@ void UpdateEffectMotionAndBounds(SceneEffect *effect)
 }
 
 /* 8028FD2C_12.CPP */
-extern s32 Visdata_TestBoxAgainstFrustum(void *frustum, void *box);
-
-extern void Simple_DrawCachedModel(void *obj);
 
 
-extern s32 InstHdr_CanActorReceiveInteraction(void *actor);
+
 
 /** Unlink an active node and return it to the global free list. */
 void RecycleGlobalEffectNode(SceneEffect *node) {

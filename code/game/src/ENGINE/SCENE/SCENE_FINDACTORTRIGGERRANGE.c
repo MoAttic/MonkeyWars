@@ -9,19 +9,17 @@
 #include "TYPES.H"
 #include "SYSTEM/DEFS.H"
 #include "COMMON/APPROACHLOCATION.H"
-extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
+#include "COMMON/GAME_SYSTEM_CALLS.H"
+#include "COMMON/GEOMETRY_CALLS.H"
+#include "COMMON/SCENE_CALLS.H"
 
 #include "COMMON/TRIPLE_VECTOR.H"
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 
 
-extern f32 Region_GetPolygonHeight(void *, f32, f32);
 
-extern f32 Graphu64_GetTrianglePlaneHeight(void *node, f32 x, f32 z);
 
-extern s32 GetDirectoryEntry(s32 *directory, s32 bankOffset, s32 level);
 
-extern void Link_ActivateTrigger(void *trigger);
 
 void Scene_SpawnUnrotatedEffect(Shared_World *world, void *room, Triple position, s32 modelId, f32 lifetime) {
     const CVector3 zero = {0};

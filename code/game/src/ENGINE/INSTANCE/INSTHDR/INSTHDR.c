@@ -24,18 +24,15 @@
  * objects without a floor or held players get the identity. The sine is kept in g_turretAimSine. */
 
 
-extern s32 Region_TestPolygonSlopeFlag(Node75 *polygon);
-
-extern CVector3 *Region_GetNodeNormal(CVector3 *out, Node75 *node);
-
-extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
+#include "COMMON/ACTOR_CALLS.H"
+#include "COMMON/GEOMETRY_CALLS.H"
+#include "COMMON/SCALE_VECTOR_CALL.H"
 
 
-extern CQuatern Gobjinst_BuildActorDirectionTilt(char *);
 
-extern f32 CPlane_GetSlopeAngle(SurfaceHit *, f32, f32, f32, f32);
 
-extern void Graphu64_InterpolateQuaternionWithLinearFallback(CQuatern *, f32, CQuatern *, CQuatern *);
+
+
 
 static inline s32 is_held(char *obj) {
     return (*(u8 *)obj != 1) ? 0 : (((LevelActor *)(obj))->flags & 1);
@@ -55,11 +52,8 @@ static inline s32 is_held(char *obj) {
 
 
 
-extern s32 Portal_FindNearestPointIndex(void *, void *);
 
-extern CVector3 *Portal_GetGraphPoint(void *, s32);
 
-extern void Graphu64_ScaleVector(void *, void *, f32);
 
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 
@@ -103,7 +97,7 @@ CQuatern Insthdr_BuildActorGroundRotation(char *obj) {
                 tilt.y = axis.y * g_turretAimSine;
                 tilt.z = axis.z * g_turretAimSine;
                 tilt.w = cosf(RW_MIN(slope, 0.43633235f) * 0.375f);
-                tilt = Gobjinst_BuildActorDirectionTilt(obj);
+                tilt = Gobjinst_BuildActorDirectionTilt((LevelActor *)obj);
                 sine = sinf(((LevelActor *)(self))->yaw);
                 cosine = cosf(((LevelActor *)(self))->yaw);
                 probe.normal = ((LevelActor *)(self))->floorDirection;
@@ -124,7 +118,7 @@ CQuatern Insthdr_BuildActorGroundRotation(char *obj) {
                 return result;
             }
         }
-        return Gobjinst_BuildActorDirectionTilt(obj);
+        return Gobjinst_BuildActorDirectionTilt((LevelActor *)obj);
     }
 identity:
     tilt.x = tilt.y = tilt.z = 0.0f;

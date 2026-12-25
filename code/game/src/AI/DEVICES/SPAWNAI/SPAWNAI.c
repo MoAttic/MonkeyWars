@@ -27,21 +27,18 @@
 
 /* Dispatch configured object, particle, or weighted-choice spawns and update the owner count. */
 
-extern f32 Region_GetPolygonHeight(Node75 *node, f32 x, f32 z);
+#include "COMMON/GAME_SYSTEM_CALLS.H"
+#include "COMMON/GEOMETRY_CALLS.H"
+#include "COMMON/PLAYER_CALLS.H"
+#include "COMMON/SCENE_CALLS.H"
+#include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 
-extern void *Scene_GetActorDefinition(void *world, s32 index);
 
-extern int Scene_GetModelIdAtIndex(void *world, int modelIndex);
 
-extern s32 Playerai_CountLocalActivePlayers(CPlayerPool *context);
 
-extern void *Playerai_GetFirstPlayer(void *world);
 
-extern void Lists_ClearWeightedTable(WeightedTable *object);
 
-extern SceneActor *Animpool_SpawnSceneEffect(void *scene, s32 id, s32 variant, void *count, void *owner, CVector3 position, f32 scale, CVector3 direction, CVector3 color, s32 *ref);
 
-extern s32 Particle_SpawnEffectGroup(EffectSystem *sys, LevelActor *source, LevelActor *owner, s32 *refCount, void *followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
 
 #include "COMMON/TRIPLE_VECTOR.H"
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
@@ -183,7 +180,6 @@ static inline void spawnGroup(LevelActor *object, Dest *owner,
             0, count, object->position1, object->rotation, position, 0, -1, 0);
 }
 
-extern s32 Rumble_TestActorStateBit(void *, void *);
 
 /* Retained ROM words preceding this unit's generated jump table. */
 

@@ -155,6 +155,14 @@ void TitlePrompt_Reset(void) {
 }
 
 /**
+ * Whether the prompt has ticked for the demo's whole idle wait since its last reset.
+ * @return 1 once it has, else 0.
+ */
+int TitlePrompt_Idle(void) {
+    return prompt_ticks >= TITLE_ATTRACT_IDLE_TICKS;
+}
+
+/**
  * Whether the press prompt is shown (always 1; opacity pulses continuously).
  * @return 1.
  */

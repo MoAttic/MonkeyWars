@@ -60,6 +60,9 @@ enum { TITLE_WHOOSH_LAST_FRAME = 12 };
 /** Game ticks the press prompt shows and hides for. */
 enum { TITLE_PROMPT_SHOWN_TICKS = 30, TITLE_PROMPT_HIDDEN_TICKS = 15 };
 
+/** Game ticks Press Any Button waits without a press before the demo starts: the cartridge's 20 seconds. */
+enum { TITLE_ATTRACT_IDLE_TICKS = 20 * 30 };
+
 /** The cue the sweep sounds. */
 enum { TITLE_WHOOSH_CUE = 3715 };
 
@@ -135,6 +138,12 @@ void TitlePrompt_Reset(void);
  * @return 0 (continuous alpha modulation requires no layout rebuild).
  */
 int TitlePrompt_Tick(void);
+
+/**
+ * Whether the prompt has ticked for the demo's whole idle wait since its last reset.
+ * @return 1 once TITLE_ATTRACT_IDLE_TICKS ticks have passed, else 0.
+ */
+int TitlePrompt_Idle(void);
 
 /**
  * Whether the press prompt is visible (always 1 under continuous smooth fade).

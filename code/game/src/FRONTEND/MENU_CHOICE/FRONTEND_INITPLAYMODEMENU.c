@@ -17,6 +17,7 @@
 #include "COMMON/WORLD.H"
 #include "COMMON/MENU_INITIALIZEOPTIONSSCENE.H"
 #include "COMMON/GAME_SESSION.H"
+#include "FRONTEND/RANDOM_SETUPRANDOMTEAMS.H"
 extern void BeginModeTransition(GameSession *, s32);
 extern int UI_ScreenOpen(int owner);
 extern void TitleWhoosh_Reset(void);
@@ -388,6 +389,19 @@ int Frontend_EndTitleFade(void) {
     g_gameSession.phase = 0;
     g_gameSession.timer = 1.0f;
     g_gameSession.fastFade = 0;
+    return 1;
+}
+
+/* Starts the cartridge's idle demo from the title: bots alone on a drawn level. A press returns to the title and so does
+ * the round timeout. Returns 1 when it started, 0 while the title mode is not standing. */
+int Frontend_StartAttractDemo(void) {
+    enum { TITLE_MODE = 8, FADE_OUT = 2 };
+
+    if (g_gameSession.mode != TITLE_MODE || g_gameSession.phase == FADE_OUT) {
+        return 0;
+    }
+    Random_SetupRandomTeams();
+    Stage_StartConfiguredMatch();
     return 1;
 }
 

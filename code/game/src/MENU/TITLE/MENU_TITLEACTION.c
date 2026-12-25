@@ -43,6 +43,7 @@ extern int Frontend_BeginTitleFade(void);
 extern int Frontend_BeginModeFade(int target);
 extern int Frontend_ModeFadeLanded(int target);
 extern int Frontend_EndTitleFade(void);
+extern int Frontend_StartAttractDemo(void);
 
 /**
  * Leaves one screen for another.
@@ -344,7 +345,8 @@ static int title_tick_landing(void) {
 
 /**
  * Steps the press prompt blink once a game tick while the press page is the top of the menu layer, and rebuilds the page on
- * the tick the prompt turns on or off. Off the page the blink starts over.
+ * the tick the prompt turns on or off. A page left idle for the whole wait starts the demo. Off the page the blink and the
+ * wait start over.
  * @return MOTECH_OK or the status of the refresh.
  */
 static int title_tick_prompt(void) {
@@ -352,11 +354,16 @@ static int title_tick_prompt(void) {
         TitlePrompt_Reset();
         return MOTECH_OK;
     }
-    return TitlePrompt_Tick() ? UI_ScreenRefresh(TITLE_OWNER_PRESS) : MOTECH_OK;
+    const int status = TitlePrompt_Tick() ? UI_ScreenRefresh(TITLE_OWNER_PRESS) : MOTECH_OK;
+    /* A demo refused by a mode change in flight is offered again on the next tick. */
+    if (status == MOTECH_OK && TitlePrompt_Idle() && Frontend_StartAttractDemo()) {
+        TitlePrompt_Reset();
+    }
+    return status;
 }
 
 /**
- * Steps the title once a game tick: the whoosh, the landing of the mode 20 fade and the press prompt blink.
+ * Steps the title once a game tick: the whoosh, the landing of the mode 20 fade, the press prompt blink and the idle wait.
  */
 void G_MenuTitleTick(void) {
     int status = title_tick_whoosh();

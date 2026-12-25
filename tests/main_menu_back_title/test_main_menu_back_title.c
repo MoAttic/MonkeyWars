@@ -11,6 +11,8 @@
       enters it the same way. The legal Continue runs the mode 20 fade and opens the title backdrop on the tick the mode
       changes.
    8. The press prompt blinks while its page is the top of the menu layer and starts over once it is not.
+   9. The press page left idle for 20 seconds starts the demo once. A press or another page starts the wait over, and a
+      refused demo is offered again the next tick.
    The real whoosh and the real G_MenuTitleAction run. The screen registry, the audio events, the frame loop and the game
    state the rows seat are faked. */
 #include <assert.h>
@@ -117,6 +119,11 @@ int Frontend_EndTitleFade(void) {
     return fade_end_answer;
 }
 void G_MenuTitleEnter(void) {}
+static int demo_calls, demo_answer;
+int Frontend_StartAttractDemo(void) {
+    ++demo_calls;
+    return demo_answer;
+}
 static int boot_presses;
 void G_BootPress(void) { ++boot_presses; }
 
@@ -137,6 +144,8 @@ static void reset_world(void) {
     mode_fade_answer = 1;
     fade_ends = 0;
     fade_end_answer = 1;
+    demo_calls = 0;
+    demo_answer = 1;
     TitleWhoosh_Reset();
     TitlePrompt_Reset();
 }
@@ -409,7 +418,34 @@ static void test_prompt_blink(void) {
     puts("ok: the press prompt pulses smoothly and starts over");
 }
 
+/* The idle press page starts the demo after the whole wait and never the main menu. */
+static void test_idle_press_page_starts_demo(void) {
+    reset_world();
+    menu_top = TITLE_OWNER_PRESS;
+    for (int tick = 1; tick < TITLE_ATTRACT_IDLE_TICKS; ++tick) {
+        G_MenuTitleTick();
+    }
+    assert(TITLE_ATTRACT_IDLE_TICKS == 600 && demo_calls == 0);
+    G_MenuTitleTick();
+    assert(demo_calls == 1 && cuts == 0 && opened_count == 0);
+    G_MenuTitleTick();
+    assert(demo_calls == 1);
+    menu_top = TITLE_OWNER_MAIN;
+    G_MenuTitleTick();
+    menu_top = TITLE_OWNER_PRESS;
+    for (int tick = 1; tick < TITLE_ATTRACT_IDLE_TICKS; ++tick) {
+        G_MenuTitleTick();
+    }
+    assert(demo_calls == 1);
+    demo_answer = 0;
+    G_MenuTitleTick();
+    G_MenuTitleTick();
+    assert(demo_calls == 3);
+    puts("ok: the idle press page starts the demo");
+}
+
 int main(void) {
+    test_idle_press_page_starts_demo();
     test_press_enters_main_at_once();
     test_fade_in_flight_refuses_press();
     test_skip_lands_on_main();

@@ -18,6 +18,12 @@ A folder that holds `mods/<pack>/<pack>.rompack` or `mods/<pack>/<pack>.modpak` 
 
 All packs are read once at start, in order of their id, and mounted directly over the game editions. A new pack is there after the next start. A pack is taken whole or refused whole, with its name, the file and the reason on stderr. It is refused when it holds a path that the game or another pack holds, when `pack.json` (`motech.pack/1`) or `data/<pack>/cue-table.json` is missing or wrong, or when its arenas do not fit: all packs together hold 32. An arena is named `<pack>:<arena>`, such as `fixture:yard`.
 
+### Pack characters
+
+A character is named `<pack>:<character>`, such as `fixture:scout`. All packs together hold 60. It is a look on base character 1: speed, health, hit boxes and weapons are those of that character. It is offered in matches set up by hand, by the console, the demo and the bot page. Trials, Quickmatch, the random draw and the attract demo keep to the base characters.
+
+`pack.json` names a model, an icon and a title for each character. Beside the model the character has a rig (`motech.rig/1`), clips (`motech.clips/1`) and a ragdoll (`motech.ragdoll/1`). All 13 clips are required and no other clip is allowed: `portrait`, `idle_breath`, `run`, `run_back`, `strafe_left`, `strafe_right`, `jump`, `climb`, `swim_idle`, `swim_forward`, `shoot`, `pain`, `death`. The rig has the tags `tag_weapon`, `tag_muzzle`, `tag_head`, `tag_chest` and `tag_flag`. A pack with a character that does not fit is refused.
+
 ## Manifest (`mod.json`)
 
 An optional `mod.json` at the root of the mod folder supplies the display name and optional asset mappings:

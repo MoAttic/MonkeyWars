@@ -5,7 +5,7 @@
 
 #include "com_matchspec.h"
 
-enum { LINE = 256, ERR = LINE - 32 };
+enum { LINE = COM_MATCH_TEXT_BYTES, ERR = 224 };
 
 [[gnu::format(printf, 2, 3)]] static void say(const Com_MatchConsole *match, const char *format, ...);
 
@@ -213,8 +213,11 @@ static void seats_command(Com_MatchConsole *match, int argc, const char *const *
     bool query;
     const char *value = single(match, argc, argv, usage, &query);
     if (query) {
-        char list[64];
-        (void)Com_MatchSeatsFormat(seats, list, sizeof list);
+        char list[COM_MATCH_SEATS * COM_MATCH_NAME_BYTES];
+        if (field == COM_MATCH_FIELD_CHARACTERS)
+            (void)Com_MatchCharactersFormat(seats, list, sizeof list);
+        else
+            (void)Com_MatchSeatsFormat(seats, list, sizeof list);
         say(match, "\"%s\" is \"%s\"", name, list);
     } else if (value) {
         set_field(match, name, value, field, false);
@@ -260,7 +263,7 @@ static void weapons_command(MoTechConsole *console, void *user, int argc, const 
 static void characters_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
     (void)console;
     Com_MatchConsole *match = user;
-    seats_command(match, argc, argv, "characters", "characters <id,...>", COM_MATCH_FIELD_CHARACTERS,
+    seats_command(match, argc, argv, "characters", "characters <id|pack:character,...>", COM_MATCH_FIELD_CHARACTERS,
                   match->spec.characters);
 }
 
@@ -424,7 +427,7 @@ static const struct {
     {"timelimit", "timelimit <0-120> : set the match time limit in minutes, 0 for none", timelimit_command},
     {"fraglimit", "fraglimit <0-999> : set the frags that win a Blood Lust match, 0 for none", fraglimit_command},
     {"taglimit", "taglimit <0-999> : set the tags that win a Frag Tag match, 0 for none", taglimit_command},
-    {"characters", "characters <id,...> : set one character 0-18 per seat, - for random", characters_command},
+    {"characters", "characters <id,...> : set one character per seat, 0-18 or pack:character, - for random", characters_command},
     {"demo", "demo [players [cameras [arena [mode]]]] : start a bots only demo, players 2-6 bots, cameras 1 to players or 4",
      demo_command},
     {"matchspec", "matchspec : print the pending match spec", matchspec_command},

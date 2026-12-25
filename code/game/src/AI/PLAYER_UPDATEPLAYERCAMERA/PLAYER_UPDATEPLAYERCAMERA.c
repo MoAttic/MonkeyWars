@@ -21,6 +21,7 @@
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
 #include "TYPES.H"
 #include "COMMON/KILL_LINE.H"
+#include "PORT/FIGHTER_SEAT.H"
 #include "PORT/HUD_VIEW.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
 #include "COMMON/MATH_HELPERS.H"
@@ -348,7 +349,7 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                                     indent = 0;
                                 }
                                 scaleX *= nameZoom;
-                                snprintf(text, sizeof text, s_hudPlayerNameFormat, (char *)((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(((SharedPlayer *)player)->killHistory[i]))->record))->name);
+                                snprintf(text, sizeof text, s_hudPlayerNameFormat, Fighter_Label((Shared_PlayerSettingsRecord *)(((SharedPlayer *)(((SharedPlayer *)player)->killHistory[i]))->record)));
                                 Player_CollapseKillSpaces(text);
                                 OnScreen_SetTextColors(0, 0, 0, 1, 1, 1);
                                 textScale = g_tutorialStatusBars.width * 0.5f * scaleX * OnScreen_GetGlyphWidth();

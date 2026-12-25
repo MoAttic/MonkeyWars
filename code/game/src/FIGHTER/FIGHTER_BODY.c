@@ -54,7 +54,8 @@ enum {
     BASE_FLAG_BONE = 9,
     BASE_GUN_BONE = 16,
     GUN_FIRING = 8,
-    CROUCH_BITS = 0xC0000,
+    CLIMB_BITS = 0x2000, /* of the motion state */
+    SWIM_BITS = 0x1000,
     NODE_IN_USE = 0x600, /* both use flags of a cache node, so marking it in use does nothing */
     UNITS_PER_METRE = 50
 };
@@ -351,7 +352,8 @@ static void step_pose(Seat *seat, float seconds) {
     /* The game counts its side speed to the left. */
     const FighterInput input = {.along = share_of(player->movementSpeed), .side = share_of(-player->sideSpeed),
                                 .pitch = player->pitch, .grounded = player->onGround != 0,
-                                .crouched = (player->actor.motionState & CROUCH_BITS) != 0,
+                                .climbing = (player->actor.motionState & CLIMB_BITS) != 0,
+                                .swimming = (player->actor.motionState & SWIM_BITS) != 0,
                                 .shots = seat->shots, .hurts = seat->hurts};
     if (FighterPose_Step(seat->pose, &input, seconds) != MOTECH_OK)
         G_Fatal("Fighter: the pose of character %d did not step", seat->number);

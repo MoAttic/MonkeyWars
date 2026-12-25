@@ -61,7 +61,8 @@ match that reaches it prints it once. Unpinned, it counts from boot. Use it to c
   never on a count of frames. A screen that does not come fails the run and names the step.
 - Matches start where the cartridge starts its own idle demo (`Tsmos_UpdateFrontend`), with no idle wait. The attract
   demo seats its bots through `Random_SetupRandomTeams`. A split screen match is a Quickmatch setup with a pinned level,
-  characters and limits. A character of -1 is the cartridge's random pick.
+  characters and limits. A character of -1 is the cartridge's random pick. A `characters` list also takes pack
+  characters by name, such as `0,fixture:scout,-`.
 - A round ends on request through the cartridge's own paths: the clock runs out (time up) or the first human reaches
   the score limit (win).
 - Active combat pads run, turn, strafe, fire, jump and switch weapons, each pad on its own phase, and never pause.

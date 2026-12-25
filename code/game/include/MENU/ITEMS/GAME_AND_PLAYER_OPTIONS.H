@@ -40,6 +40,7 @@ typedef struct CPlayerOptions {
     u8 isBoss; /* 0x94 */
     u8 talsetPosse;
     u8 watched; /* 0x96 */
+    u8 look; /* 0x97 */
 } CPlayerOptions;
 _Static_assert(sizeof(CPlayerOptions) == sizeof(Shared_PlayerSettingsRecord), "both player records have one size");
 typedef struct COptions {
@@ -107,6 +108,7 @@ static __inline__ void PlayerOptions_Reset(CPlayerOptions *player, s8 controller
     player->isBoss = 0;
     player->talsetPosse = 0;
     player->watched = 0;
+    player->look = 0;
     PLAYER_SET_DEFAULT_NAME((u8 *)player);
 }
 #if defined(__has_include)

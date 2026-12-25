@@ -94,6 +94,7 @@ option(RAGE_INSTALL_TEST "Also build the installer test variants (fixture dump r
     ${RAGE_INSTALL_TEST_DEFAULT})
 # MoTech is the engine core: its targets exist before the installer and every slice.
 include(cmake/motech.cmake)
+include(cmake/fighter.cmake)
 include(cmake/install.cmake)
 
 # Every target created from here on is C23, so nullptr and constexpr compile in each test and tool target too.
@@ -120,7 +121,7 @@ endif()
 
 include(cmake/slices.cmake)
 rage_define_slices(${RAGE_SDL_TARGET})
-foreach(slice rw_sys rw_assets rw_renderer rw_ui rw_input rw_audio rw_game rw_level)
+foreach(slice rw_sys rw_assets rw_renderer rw_ui rw_input rw_audio rw_game rw_level rw_fighter)
     target_link_libraries(${slice} PUBLIC rage_options)
 endforeach()
 # stb_vorbis decodes the Ogg audio of mod packs (code/qcommon/pack_mods.c). It is a third party file, so the strict
@@ -135,7 +136,7 @@ target_include_directories(rage_mod_vorbis SYSTEM PUBLIC "${lus_stb_SOURCE_DIR}"
 set_target_properties(rage_mod_vorbis PROPERTIES COMPILE_WARNING_AS_ERROR OFF)
 target_link_libraries(rw_assets PUBLIC rage_mod_vorbis)
 if(UNIX)
-    foreach(slice rw_sys rw_renderer rw_audio rw_game rw_level)
+    foreach(slice rw_sys rw_renderer rw_audio rw_game rw_level rw_fighter)
         target_link_libraries(${slice} PUBLIC m)
     endforeach()
 endif()

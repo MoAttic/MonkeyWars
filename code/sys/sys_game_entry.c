@@ -19,6 +19,8 @@
 #include <string.h>
 
 #include "assets/pack_additive.h"
+#include "assets/pack_cast.h"
+#include "assets/pack_fighter.h"
 #include "assets/pack_plugin.h"
 #include "assets/pack_png.h"
 #include "assets/pack_texture.h"
@@ -36,6 +38,7 @@
 #include "game/include/ONSCRN/HUD_DRAW.H"
 #include "game/include/CAMERA/CAMERA_LENS.H"
 #include "game/include/PORT/CHEATS.H"
+#include "game/include/PORT/FIGHTER_BODY.H"
 #include "game/include/PORT/GAME_FAIL.H"
 #include "game/include/PORT/LOAD_SOURCE.H"
 #include "game/include/RENDER/GEOMETRY_MODEL.H"
@@ -51,6 +54,8 @@
 #include "motech/engine.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
+#include "motech_jolt.h"
+#include "motech_ozz.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_import.h"
 #include "packaging/native/inst_inbox.h"
@@ -99,6 +104,8 @@ enum { EXIT_RUNTIME = 1, EXIT_USAGE = 2, EXIT_USER = 3, EXIT_PROGRAM_TREE = 4 };
 
 static MoTechEngine *engine;
 static MoTechVfs *vfs;
+static MoTechOzz *ozz;   /* the animation plugin of pack characters */
+static MoTechJolt *jolt; /* the physics plugin of their ragdolls */
 static char user_dir[INST_PATH];
 static char config_dir[INST_PATH];
 static char active_fs_game[65];
@@ -712,11 +719,11 @@ static bool console_start_match(void *context, const Com_MatchSpec *spec, char *
     (void)context;
     if (!Runner_RequestMatch(spec, error, capacity))
         return false;
-    char line[256], seed[256];
+    char line[COM_MATCH_TEXT_BYTES + 16], seed[COM_MATCH_TEXT_BYTES];
     if (!Com_MatchSpecFormat(spec, seed, sizeof seed))
         seed[0] = '\0';
     MoTechConsole *console = motech_engine_console(engine);
-    (void)snprintf(line, sizeof line, "%s queued: %.200s", spec->players ? "match" : "demo", seed);
+    (void)snprintf(line, sizeof line, "%s queued: %s", spec->players ? "match" : "demo", seed);
     motech_console_print(console, line);
     motech_console_print(console, spec->players ? "It starts when the game is on the main menu."
                                                : "It starts when the game is on the main menu or Press Any Button.");
@@ -1554,6 +1561,7 @@ static int bind_assets(void) {
  * Takes down what bind_assets bound, in reverse order.
  */
 static void release_assets(void) {
+    Fighter_Shutdown();
     UI_Shutdown();
     Scene_LevelsUnbind();
     Geometry_ModelsRelease();
@@ -1585,7 +1593,8 @@ static S_PackOwner *pack_cue_owners(const Pack_Additive *pack, S_PackSource *out
     return owners;
 }
 
-/** Refuses an additive pack whose data/<pack>/cue-table.json does not answer for its owners. */
+/** Refuses an additive pack whose data/<pack>/cue-table.json does not answer for its owners, or whose characters do
+ * not fit. */
 static bool check_pack_cues(void *user, const MoTechVfs *packed, const Pack_Additive *pack, char *why, size_t capacity) {
     (void)user;
     char path[PACK_DIR_BYTES];
@@ -1604,7 +1613,7 @@ static bool check_pack_cues(void *user, const MoTechVfs *packed, const Pack_Addi
         (void)snprintf(why, capacity, "%s: no memory to check it", path);
     free(owners);
     motech_vfs_free(json);
-    return good;
+    return good && Pack_FighterCheck(packed, pack, why, capacity);
 }
 
 /**
@@ -1632,6 +1641,30 @@ static int register_pack_cues(void) {
 }
 
 /**
+ * Creates the animation and physics plugins of pack characters and gives their tables to the fighter glue.
+ *
+ * @return MOTECH_OK, or the status of the refused plugin with its name on stderr.
+ */
+static int bind_fighters(void) {
+    int status = motech_ozz_create(&ozz);
+    if (status == MOTECH_OK)
+        status = motech_animation_api_check(motech_ozz_api(ozz));
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "plugins: the animation plugin ozz was refused: %s\n", motech_status_name(status));
+        return status;
+    }
+    status = motech_jolt_create(&jolt);
+    if (status == MOTECH_OK)
+        status = motech_physics_api_check(motech_jolt_api(jolt));
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "plugins: the physics plugin jolt was refused: %s\n", motech_status_name(status));
+        return status;
+    }
+    Fighter_Bind(motech_ozz_api(ozz), motech_jolt_api(jolt));
+    return MOTECH_OK;
+}
+
+/**
  * Registers the five plugins on the engine.
  *
  * @param fs_game The active mod folder name, empty for the base game.
@@ -1645,6 +1678,7 @@ static int register_plugins(const char *fs_game) {
     (void)snprintf(active_fs_game, sizeof active_fs_game, "%s", fs_game ? fs_game : "");
     Pack_AdditiveSetCheck(check_pack_cues, nullptr);
     Com_MatchArenasSet(Pack_ArenaFind, Pack_ArenaName);
+    Com_MatchCharactersSet(Pack_CastFind, Pack_CastName);
     status = Pack_MountGame(vfs, user_dir, inst_game.game_id, fs_game[0] ? fs_game : nullptr);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "plugins: cannot mount the packs under %s/games/%s: %s\n", user_dir, inst_game.game_id,
@@ -1656,6 +1690,9 @@ static int register_plugins(const char *fs_game) {
         (void)fprintf(stderr, "plugins: the cues of the additive packs were not taken: %s\n", motech_status_name(status));
         return status;
     }
+    status = bind_fighters();
+    if (status != MOTECH_OK)
+        return status;
     status = bind_assets();
     if (status != MOTECH_OK)
         return status;
@@ -1883,6 +1920,10 @@ done:
     Sys_EngineBind(nullptr);
     motech_engine_destroy(engine);
     engine = nullptr;
+    motech_jolt_destroy(jolt);
+    jolt = nullptr;
+    motech_ozz_destroy(ozz);
+    ozz = nullptr;
     return result;
 }
 

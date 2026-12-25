@@ -28,7 +28,7 @@ static const struct {
 } weapon_aliases[] = {{"boomerang", 1}, {"grenades", 10}, {"tek-bow", 2}, {"crossbow", 2}};
 
 /* Quirks, authentic cartridge feel kept: a demo always plays Blood Lust, and the players command fills 4 seats.
- * Quirk, runner leftover kept: a seat list entry of 48 bytes or more is refused, not cut.
+ * A seat list entry of COM_MATCH_NAME_BYTES or more is refused, not cut.
  * Random_SetupRandomTeams: characters {0, 3, 8, 5}, levels {0, 3, 27, 1}, 2 + rand % 3 bots. */
 static const int demo_levels[COM_MATCH_DEMO_LEVELS] = {0, 3, 27, 1};
 static const int demo_characters[COM_MATCH_DEMO_CHARACTERS] = {0, 3, 8, 5};
@@ -39,6 +39,16 @@ static const char *(*arena_name)(int level);
 void Com_MatchArenasSet(int (*find)(const char *name), const char *(*name)(int level)) {
     arena_find = find;
     arena_name = name;
+}
+static int (*character_find)(const char *name);
+static const char *(*character_name)(int number);
+
+void Com_MatchCharactersSet(int (*find)(const char *name), const char *(*name)(int number)) {
+    character_find = find;
+    character_name = name;
+}
+static const char *source_character(int number) {
+    return number >= COM_MATCH_CHARACTERS && character_name ? character_name(number) : NULL;
 }
 const char *Com_MatchLevelName(int level) {
     if (level >= 0 && level < COM_MATCH_LEVELS)
@@ -123,7 +133,11 @@ int Com_MatchWeaponFind(const char *text) {
 }
 int Com_MatchCharacterFind(const char *text) {
     int id;
-    return Com_MatchParseInt(text, 0, COM_MATCH_CHARACTERS - 1, &id) ? id : -1;
+    if (!text || !*text)
+        return -1;
+    if (Com_MatchParseInt(text, 0, COM_MATCH_CHARACTERS - 1, &id))
+        return id;
+    return character_find ? character_find(text) : -1;
 }
 int Com_MatchModeFind(const char *text) {
     char slug[24];
@@ -157,7 +171,7 @@ bool Com_MatchParseSeats(const char *value, int (*find)(const char *), int *out,
         return false;
     }
     while (1) {
-        char entry[48];
+        char entry[COM_MATCH_NAME_BYTES];
         size_t n = 0;
         while (*p && *p != ',' && n + 1 < sizeof entry)
             entry[n++] = *p++;
@@ -330,7 +344,8 @@ bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size
         return refuse(err, err_size, "%d views need %d fighters, the match has %d", spec->viewports, spec->viewports,
                       spec->players + spec->bots);
     for (int i = 0; i < COM_MATCH_SEATS; ++i) {
-        if (spec->characters[i] < -1 || spec->characters[i] >= COM_MATCH_CHARACTERS)
+        if (spec->characters[i] < -1 ||
+            (spec->characters[i] >= COM_MATCH_CHARACTERS && !source_character(spec->characters[i])))
             return refuse(err, err_size, "seat %d character %d does not exist", i + 1, spec->characters[i]);
         if (spec->weapons[i] < -1 || spec->weapons[i] >= COM_MATCH_WEAPONS)
             return refuse(err, err_size, "seat %d weapon %d does not exist", i + 1, spec->weapons[i]);
@@ -390,8 +405,9 @@ bool Com_MatchSpecDemoArgs(Com_MatchSpec *spec, int argc, const char *const *arg
     return true;
 }
 
-/* Seat ids as text, "-" for -1: "0,3,8,5". Returns the bytes written or 0 when they do not fit. */
-size_t Com_MatchSeatsFormat(const int *seats, char *out, size_t capacity) {
+/* Seat ids as text, "-" for -1: "0,3,8,5". A character past the cartridge is written by the name of the source.
+ * Returns the bytes written or 0 when they do not fit or a name is missing. */
+static size_t seats_format(const int *seats, bool characters, char *out, size_t capacity) {
     size_t used = 0;
     if (!out || !capacity)
         return 0;
@@ -399,25 +415,38 @@ size_t Com_MatchSeatsFormat(const int *seats, char *out, size_t capacity) {
     if (!seats)
         return 0;
     for (int i = 0; i < COM_MATCH_SEATS; ++i) {
-        char piece[16];
-        int length = seats[i] < 0 ? snprintf(piece, sizeof piece, "-") : snprintf(piece, sizeof piece, "%d", seats[i]);
-        if (length < 0 || used + (size_t)length + (i ? 1 : 0) + 1 > capacity) {
+        char number[16];
+        const char *piece = number;
+        if (seats[i] < 0)
+            piece = "-";
+        else if (characters && seats[i] >= COM_MATCH_CHARACTERS)
+            piece = source_character(seats[i]);
+        else
+            (void)snprintf(number, sizeof number, "%d", seats[i]);
+        const size_t length = piece ? strlen(piece) : 0;
+        if (!piece || used + length + (i ? 1 : 0) + 1 > capacity) {
             out[0] = '\0';
             return 0;
         }
         if (i)
             out[used++] = ',';
-        memcpy(out + used, piece, (size_t)length + 1);
-        used += (size_t)length;
+        memcpy(out + used, piece, length + 1);
+        used += length;
     }
     return used;
 }
+size_t Com_MatchSeatsFormat(const int *seats, char *out, size_t capacity) {
+    return seats_format(seats, false, out, capacity);
+}
+size_t Com_MatchCharactersFormat(const int *characters, char *out, size_t capacity) {
+    return seats_format(characters, true, out, capacity);
+}
 size_t Com_MatchSpecFormat(const Com_MatchSpec *spec, char *out, size_t capacity) {
-    char chars[32], weapons[32];
+    char chars[COM_MATCH_SEATS * COM_MATCH_NAME_BYTES], weapons[32];
     if (!out || !capacity)
         return 0;
     out[0] = '\0';
-    if (!spec || !Com_MatchSeatsFormat(spec->characters, chars, sizeof chars) ||
+    if (!spec || !Com_MatchCharactersFormat(spec->characters, chars, sizeof chars) ||
                !Com_MatchSeatsFormat(spec->weapons, weapons, sizeof weapons))
         return 0;
     /* A cartridge arena is written by its number, any other by its name. */

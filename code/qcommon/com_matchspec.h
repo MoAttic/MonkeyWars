@@ -20,6 +20,8 @@ enum {
 /* Where arena names outside the cartridge come from: the level of a "<pack>:<arena>" name, -1 for none, and the name of
  * a level, NULL for none. Null clears one. */
 void Com_MatchArenasSet(int (*find)(const char *name), const char *(*name)(int level));
+/* Where character names outside the cartridge come from, the twin of Com_MatchArenasSet. Null clears one. */
+void Com_MatchCharactersSet(int (*find)(const char *name), const char *(*name)(int number));
 
 enum {
     COM_MATCH_LEVELS = 36,     /* cartridge arena ids 0 to 35 */
@@ -36,7 +38,9 @@ enum {
     COM_MATCH_DEMO_CHARACTERS = 4,
     COM_MATCH_DEMOS = 12, /* 3 bot counts with each of the 4 demo levels, in the cartridge's demo order */
     COM_MATCH_MINUTES_MAX = 120,
-    COM_MATCH_LIMIT_MAX = 999
+    COM_MATCH_LIMIT_MAX = 999,
+    COM_MATCH_NAME_BYTES = 136, /* one seat list entry with its end, "<pack>:<character>" included */
+    COM_MATCH_TEXT_BYTES = 1024 /* room for the text form of any spec */
 };
 
 typedef struct {
@@ -49,7 +53,8 @@ typedef struct {
     int frag_limit, tag_limit; /* 0 for none */
     int viewports;  /* the view count, 1 to 4. A demo follows its first bots, and a Quickmatch match gives the views past
                        the humans to its first bots. 0 is unset and means one per bot in a demo (Com_MatchCameras) */
-    int characters[COM_MATCH_SEATS]; /* one per seat, humans first; -1 for the random pick */
+    int characters[COM_MATCH_SEATS]; /* one per seat, humans first: 0..18, a number the character source names, or -1
+                                        for the random pick */
     int weapons[COM_MATCH_SEATS];    /* one per seat; -1 for the cartridge's own */
 } Com_MatchSpec;
 
@@ -76,7 +81,7 @@ int Com_MatchLevelFind(const char *text);
 /* The cartridge's weapons by id and their command line names; Find takes a slug, a name or a decimal id. */
 const char *Com_MatchWeaponName(int weapon);
 int Com_MatchWeaponFind(const char *text);
-/* A character id 0..18 by decimal text; -1 otherwise. */
+/* A character id 0..18 by decimal text, else the number the character source gives the name; -1 otherwise. */
 int Com_MatchCharacterFind(const char *text);
 /* A mode by 1, 2, "fragtag", "frag-tag", "bloodlust" or "individual"; 0 when none matches. */
 int Com_MatchModeFind(const char *text);
@@ -91,6 +96,8 @@ bool Com_MatchParseSeats(const char *value, int (*find)(const char *), int *out,
 
 /* Seat ids as text, "-" for -1: "0,3,8,5". Returns the length, or 0 with an empty out when it does not fit. */
 size_t Com_MatchSeatsFormat(const int *seats, char *out, size_t capacity);
+/* The same for a character list, where a number past the cartridge is written by its name. 0 when nothing names it. */
+size_t Com_MatchCharactersFormat(const int *characters, char *out, size_t capacity);
 
 /* Quickmatch with one human on arena 0, Frag Tag, three bots, difficulty 2 and the cartridge's own picks. */
 void Com_MatchSpecDefault(Com_MatchSpec *spec);
@@ -111,7 +118,7 @@ bool Com_MatchSpecDemoArgs(Com_MatchSpec *spec, int argc, const char *const *arg
 bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size);
 /* The one line text form, always every field in one order, so equal specs give equal bytes:
  *   map=27 mode=2 players=0 bots=4 skill=2 min=0 frags=0 tags=0 views=0 chars=0,3,8,5,-,- weapons=-,-,-,-,-,-
- * A map outside the cartridge is written by its name. Returns the length, or 0 when it does not fit. */
+ * A map or a character outside the cartridge is written by its name. Returns the length, or 0 when it does not fit. */
 size_t Com_MatchSpecFormat(const Com_MatchSpec *spec, char *out, size_t capacity);
 /* Reads that text form back, starting from the default spec so a short text may name some fields only. The result is
  * validated; on any refusal spec is unchanged and err says why. */

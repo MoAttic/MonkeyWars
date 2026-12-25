@@ -21,6 +21,7 @@
 #include "FRONTEND/RANDOM_SETUPRANDOMTEAMS.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/FIGHTER_SEAT.H"
 extern s32 Random_AddStageOpponent(u8 *request);
 extern void BeginModeTransition(GameSession *, s32);
 extern int UI_ScreenOpen(int owner);
@@ -193,7 +194,7 @@ static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int l
         if (g_localPlayerProfiles[i].player < 0) {
             Player_InitializeProfileSlot(i);
         }
-        human->character = (s8)setup.characters[i];
+        Fighter_Seat(human, setup.characters[i]);
         human->variant = 0;
         {
             s32 w;
@@ -245,7 +246,7 @@ static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int l
     ScenarioSetup_SetCupCategory(-1);
     Random_SetSelectedStage(setup.kind,
                             level >= 0 ? level : ScenarioSetup_ResolveArenaFromSelection(setup.kind, setup.arena));
-    CL_QuickMatch_LogPlayer(g_gameSettings.playerSettings[0].character,
+    CL_QuickMatch_LogPlayer(Fighter_Number(&g_gameSettings.playerSettings[0]),
                                g_gameSettings.playerSettings[0].variant, &setup);
     return 1;
 }

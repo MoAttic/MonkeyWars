@@ -87,8 +87,45 @@ static void text_form(void) {
                "a seat list that does not fit leaves nothing");
 }
 
+static int scout_find(const char *name) {
+    return strcmp(name, "fixture:scout") == 0 ? 64 : -1;
+}
+
+static const char *scout_name(int number) {
+    return number == 64 ? "fixture:scout" : NULL;
+}
+
+/** A pack character is valid only while the source names it, and every text form holds its name. */
+static void pack_characters(void) {
+    Com_MatchSpec spec, back;
+    char err[128];
+    char text[COM_MATCH_TEXT_BYTES];
+    Com_MatchSpecDefault(&spec);
+    spec.characters[0] = 0;
+    spec.characters[1] = 64;
+    Test_Check(!Com_MatchSpecValidate(&spec, err, sizeof err) && Com_MatchCharacterFind("fixture:scout") < 0 &&
+                   !Com_MatchSpecFormat(&spec, text, sizeof text),
+               "no source, no pack character");
+    Com_MatchCharactersSet(scout_find, scout_name);
+    Test_Check(Com_MatchCharacterFind("fixture:scout") == 64 && Com_MatchCharacterFind("64") < 0 &&
+                   Com_MatchSpecValidate(&spec, err, sizeof err),
+               "the source names its character, never its number");
+    Test_Check(Com_MatchSpecFormat(&spec, text, sizeof text) && strstr(text, " chars=0,fixture:scout,-,") &&
+                   Com_MatchSpecParse(&back, text, err, sizeof err) && back.characters[1] == 64,
+               "the text form writes the name and reads it back");
+    spec.characters[1] = 65;
+    Test_Check(!Com_MatchSpecValidate(&spec, err, sizeof err) && !Com_MatchSpecFormat(&spec, text, sizeof text),
+               "a number the source does not name");
+    spec.characters[1] = -1;
+    spec.weapons[0] = 21;
+    Test_Check(Com_MatchSpecFormat(&spec, text, sizeof text) && strstr(text, " weapons=21,"),
+               "a weapon stays a number");
+    Com_MatchCharactersSet(NULL, NULL);
+}
+
 int main(void) {
     integers();
+    pack_characters();
     names();
     refusals();
     text_form();

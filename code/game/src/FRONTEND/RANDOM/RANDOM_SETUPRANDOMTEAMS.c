@@ -14,6 +14,7 @@
 #include "FRONTEND/RANDOM_CHOOSERANDOMCHARACTER.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/FIGHTER_SEAT.H"
 
 /**
  * Copies a seat name.
@@ -48,11 +49,7 @@ s32 Random_AddStageOpponent(u8 *request) {
         player->watched = 0;
         player->slot = i;
         kind = request[0] - 1;
-        if (kind == 19) {
-            player->character = (s8)Random_ChooseRandomCharacter();
-        } else {
-            player->character = (s8)kind;
-        }
+        Fighter_Seat(player, kind == 19 ? Random_ChooseRandomCharacter() : kind);
         team = request[1];
         if (team == 3) {
             player->team = Graphu64_NextRandom() % 3;
@@ -64,18 +61,21 @@ s32 Random_AddStageOpponent(u8 *request) {
         }
         player->variant = (u8)player->team;
         player->rank = request[2];
-        switch (player->character) {
-        case 15:
-            name = joinName15();
-            break;
-        case 16:
-            name = joinName16();
-            break;
-        default:
-            name = joinTeamName((u8)player->team * 17 + Key_FindKeyIndex(player->character));
-            break;
+        /* A pack character was named by Fighter_Seat and has no row in the name table. */
+        if (!player->look) {
+            switch (player->character) {
+            case 15:
+                name = joinName15();
+                break;
+            case 16:
+                name = joinName16();
+                break;
+            default:
+                name = joinTeamName((u8)player->team * 17 + Key_FindKeyIndex(player->character));
+                break;
+            }
+            copy_name(player->name, name);
         }
-        copy_name(player->name, name);
         result = i;
     }
     return result;
@@ -123,7 +123,7 @@ void Random_SetupRandomTeams(void) {
     for (i = 0; i < unlockedCount; i++) {
         player = &game->playerSettings[4 + i];
         player->enabled = 1;
-        player->character = (s8)characters[i];
+        Fighter_Seat(player, characters[i]);
         player->locked = 0;
         player->team = 2;
         player->variant = Graphu64_NextRandom() % 3;
@@ -132,7 +132,7 @@ void Random_SetupRandomTeams(void) {
     for (i = 0; i < playerCount - unlockedCount; i++) {
         player = &game->playerSettings[4 + unlockedCount + i];
         player->enabled = 1;
-        player->character = (s8)characters[i + unlockedCount];
+        Fighter_Seat(player, characters[i + unlockedCount]);
         player->locked = 1;
         player->team = 2;
         player->variant = Graphu64_NextRandom() % 3;
@@ -154,6 +154,9 @@ void Random_SetupRandomTeams(void) {
 static void Random_NameRunnerSeat(Shared_PlayerSettingsRecord *player) {
     u8 *name;
 
+    if (player->look) {
+        return;
+    }
     switch (player->character) {
     case 15:
         name = joinName15();
@@ -171,7 +174,7 @@ static void Random_NameRunnerSeat(Shared_PlayerSettingsRecord *player) {
 /* Whether an attract seat before this one holds the character. */
 static bool Random_AttractSeated(s32 character, s32 seat) {
     for (s32 j = 0; j < seat; j++) {
-        if (g_gameSettings.playerSettings[Runner_AttractSlot(j)].character == character) {
+        if (Fighter_Number(&g_gameSettings.playerSettings[Runner_AttractSlot(j)]) == character) {
             return true;
         }
     }
@@ -239,7 +242,7 @@ static void Random_SeatAttractBot(s32 seat) {
         player->enabled = 1;
         player->locked = 1;
         player->team = 2;
-        player->character = (s8)character;
+        Fighter_Seat(player, character);
     } else {
         u8 request[3] = {(u8)(character + 1), 2, 0xFF};
         if (Random_AddStageOpponent(request) != Runner_AttractSlot(seat)) {
@@ -270,7 +273,7 @@ void Random_SetupRunnerTeams(const RunnerMatch *match, RunnerMatch *seated) {
             Random_SeatAttractBot(i);
         }
         if (match->characters[i] >= 0) {
-            player->character = (s8)match->characters[i];
+            Fighter_Seat(player, match->characters[i]);
         }
         if (match->viewports > 0) {
             /* A view follows a watched bot, so every seat of the demo is a bot. */
@@ -281,7 +284,7 @@ void Random_SetupRunnerTeams(const RunnerMatch *match, RunnerMatch *seated) {
             }
         }
         Random_NameRunnerSeat(player);
-        seated->characters[i] = (int)player->character;
+        seated->characters[i] = Fighter_Number(player);
     }
     Random_PinRunnerWeapons(match);
     Random_SetSelectedStage(match->kind, match->level);

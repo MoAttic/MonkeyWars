@@ -14,16 +14,21 @@
 
 #include "motech/status.h"
 
-enum { MOVE_IDLE, MOVE_RUN, MOVE_LEFT, MOVE_RIGHT, MOVE_JUMP, MOVE_CROUCH, MOVE_COUNT };
+enum {
+    MOVE_IDLE, MOVE_RUN, MOVE_BACK, MOVE_LEFT, MOVE_RIGHT, MOVE_JUMP, MOVE_CLIMB, MOVE_SWIM_IDLE,
+    MOVE_SWIM_FORWARD, MOVE_COUNT
+};
 /* The sample buffers: one for each motion, then these. */
 enum { SAMPLE_PAIN = MOVE_COUNT, SAMPLE_SHOOT, SAMPLE_RESULT, SAMPLE_COUNT };
 
-static const Pack_ClipId MOVE_CLIPS[MOVE_COUNT] = {PACK_CLIP_IDLE_BREATH, PACK_CLIP_RUN,
-                                                   PACK_CLIP_STRAFE_LEFT, PACK_CLIP_STRAFE_RIGHT,
-                                                   PACK_CLIP_JUMP,        PACK_CLIP_CROUCH};
+static const Pack_ClipId MOVE_CLIPS[MOVE_COUNT] = {
+    PACK_CLIP_IDLE_BREATH,  PACK_CLIP_RUN,  PACK_CLIP_RUN_BACK, PACK_CLIP_STRAFE_LEFT,
+    PACK_CLIP_STRAFE_RIGHT, PACK_CLIP_JUMP, PACK_CLIP_CLIMB,    PACK_CLIP_SWIM_IDLE,
+    PACK_CLIP_SWIM_FORWARD};
 static const char *const CLIP_NAMES[PACK_CLIP_COUNT] = {
-    "portrait", "idle_breath", "run",   "strafe_left", "strafe_right",
-    "jump",     "crouch",      "shoot", "pain",        "death"};
+    "portrait",     "idle_breath", "run",   "run_back",  "strafe_left",
+    "strafe_right", "jump",        "climb", "swim_idle", "swim_forward",
+    "shoot",        "pain",        "death"};
 
 constexpr float BLEND_SECONDS = 0.15f;
 constexpr float RATE_LEAST = 0.4f;
@@ -41,6 +46,7 @@ struct FighterRig {
     float seconds[PACK_CLIP_COUNT];
     float *under;             /* the weight of each joint below a layer of the upper body */
     MoTechTransform *scratch; /* one pose for the death clip */
+    float (*inverse)[16];     /* the inverse bind matrices. The model itself goes to the renderer */
 };
 
 struct FighterPose {
@@ -131,9 +137,11 @@ int FighterRig_Create(const MoTechAnimationApi *api, const Pack_Fighter *source,
     rig->source = source;
     rig->under = calloc(joints, sizeof(*rig->under));
     rig->scratch = calloc(joints, sizeof(*rig->scratch));
+    rig->inverse = calloc(joints, sizeof(*rig->inverse));
     int status = MOTECH_ERR_NOMEM;
     const char *reason = "no memory";
-    if (rig->under != nullptr && rig->scratch != nullptr) {
+    if (rig->under != nullptr && rig->scratch != nullptr && rig->inverse != nullptr) {
+        memcpy(rig->inverse, source->model.bind, joints * sizeof(*rig->inverse));
         for (uint32_t j = 0; j < joints; j++) {
             rig->under[j] = fmaxf(0.0f, 1.0f - source->upper[j]);
         }
@@ -167,6 +175,7 @@ void FighterRig_Destroy(FighterRig *rig) {
     }
     free(rig->under);
     free(rig->scratch);
+    free(rig->inverse);
     free(rig);
 }
 
@@ -241,24 +250,52 @@ static int sample(const FighterPose *pose, Pack_ClipId id, float time, int into)
                             rig->source->joint_count);
 }
 
-/* The share of each motion that the input asks for. */
+/* The speed as a share of the fastest run, whatever its direction. */
+static float speed_share(const FighterInput *input) {
+    return fminf(hypotf(input->along, input->side), 1.0f);
+}
+
+/* The share of each motion that the input asks for. A ladder comes before water, water before air. */
 static void wanted(const FighterInput *input, float out[MOVE_COUNT]) {
     memset(out, 0, MOVE_COUNT * sizeof(*out));
+    const float move = speed_share(input);
+    if (input->climbing) {
+        out[MOVE_CLIMB] = 1.0f;
+        return;
+    }
+    if (input->swimming) {
+        out[MOVE_SWIM_IDLE] = 1.0f - move;
+        out[MOVE_SWIM_FORWARD] = move;
+        return;
+    }
     if (!input->grounded) {
         out[MOVE_JUMP] = 1.0f;
         return;
     }
-    if (input->crouched) {
-        out[MOVE_CROUCH] = 1.0f;
-        return;
-    }
     const float along = fabsf(input->along), side = fabsf(input->side);
-    const float move = fminf(hypotf(along, side), 1.0f);
     out[MOVE_IDLE] = 1.0f - move;
     if (move > 0.0f) {
         const float share = move / (along + side);
-        out[MOVE_RUN] = along * share;
+        out[input->along < 0.0f ? MOVE_BACK : MOVE_RUN] = along * share;
         out[input->side > 0.0f ? MOVE_RIGHT : MOVE_LEFT] = side * share;
+    }
+}
+
+/* How fast a motion plays. No clip plays backward, and climb stands still while the fighter does. */
+static float play_rate(int move, const FighterInput *input) {
+    const float share = speed_share(input);
+    const float pace = fmaxf(RATE_LEAST, share);
+    switch (move) {
+    case MOVE_RUN:
+    case MOVE_BACK:
+    case MOVE_LEFT:
+    case MOVE_RIGHT:
+    case MOVE_SWIM_FORWARD:
+        return pace;
+    case MOVE_CLIMB:
+        return share > 0.0f ? pace : 0.0f;
+    default:
+        return 1.0f;
     }
 }
 
@@ -266,20 +303,14 @@ static void move_weights(FighterPose *pose, const FighterInput *input, float sec
     float target[MOVE_COUNT];
     wanted(input, target);
     const float step = seconds / BLEND_SECONDS;
-    const float pace = fmaxf(RATE_LEAST, fminf(hypotf(input->along, input->side), 1.0f));
     for (int i = 0; i < MOVE_COUNT; i++) {
         const bool silent = pose->weight[i] == 0.0f;
         const float gap = target[i] - pose->weight[i];
         pose->weight[i] = fabsf(gap) <= step ? target[i] : pose->weight[i] + copysignf(step, gap);
-        float rate = 1.0f;
-        if (i == MOVE_RUN) {
-            rate = input->along < 0.0f ? -pace : pace;
-        } else if (i == MOVE_LEFT || i == MOVE_RIGHT) {
-            rate = pace;
-        }
         /* a motion that comes in starts at its first frame */
-        pose->time[i] =
-            silent ? 0.0f : fold(pose->rig, MOVE_CLIPS[i], pose->time[i] + seconds * rate);
+        pose->time[i] = silent ? 0.0f
+                               : fold(pose->rig, MOVE_CLIPS[i],
+                                      pose->time[i] + seconds * play_rate(i, input));
     }
 }
 
@@ -446,9 +477,8 @@ int FighterRig_Death(const FighterRig *rig, float seconds, MoTechQuat *turns, si
 }
 
 void FighterRig_Skin(const FighterRig *rig, const MoTechPose *joints, float (*out)[16]) {
-    const Pack_Model *model = &rig->source->model;
     for (uint32_t j = 0; j < rig->source->joint_count; j++) {
-        const float *bind = model->bind[j];
+        const float *bind = rig->inverse[j];
         for (int column = 0; column < 4; column++) {
             const float *in = &bind[column * 4];
             const MoTechVec3 turned =

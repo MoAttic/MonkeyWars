@@ -21,7 +21,7 @@ typedef struct FighterInput {
     /* the speed as a share of the fastest run, -1 to 1. along is forward, side is to the right */
     float along, side;
     float pitch; /* radians, up is positive */
-    bool grounded, crouched, portrait;
+    bool grounded, climbing, swimming, portrait;
     uint32_t shots, hurts; /* counters. A change starts shoot or pain from its first frame */
 } FighterInput;
 typedef struct FighterPose FighterPose;

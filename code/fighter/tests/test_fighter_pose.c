@@ -77,10 +77,10 @@ static void motion(FighterPose *pose) {
     CHECK(FighterPose_Step(pose, &input, 0.075f) == MOTECH_OK);
     CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_LEG_LEFT].rotation, 0), 0.12f));
 
-    input.along = -1.0f; /* backward: from the first frame down into the last one */
+    input.along = -1.0f; /* backward has its own clip, and it plays forward */
     (void)after(pose, input, BLEND);
-    CHECK(FighterPose_Step(pose, &input, 0.0625f) == MOTECH_OK);
-    CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_LEG_LEFT].rotation, 0), 0.3f));
+    CHECK(FighterPose_Step(pose, &input, 0.075f) == MOTECH_OK);
+    CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_LEG_LEFT].rotation, 0), -0.18f));
 
     input = STANDING;
     input.side = 1.0f;
@@ -93,9 +93,33 @@ static void motion(FighterPose *pose) {
     CHECK(near(turn(after(pose, input, BLEND)[FIXTURE_LEG_LEFT].rotation, 0), -1.0f));
 
     input = STANDING;
-    input.crouched = true;
+    input.climbing = true;
     CHECK(near(after(pose, input, BLEND / 2.0f)[FIXTURE_HIPS].position.y, 0.8f));
     CHECK(near(FighterPose_Before(pose)[FIXTURE_HIPS].position.y, 1.0f));
+}
+
+static void ladder_and_water(FighterPose *pose) {
+    FighterInput input = STANDING;
+    input.grounded = false;
+    input.climbing = true; /* a fighter that holds still on a ladder holds the first frame */
+    (void)after(pose, input, BLEND);
+    CHECK(FighterPose_Step(pose, &input, 0.075f) == MOTECH_OK);
+    CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_LEG_RIGHT].rotation, 0), 0.0f));
+    input.along = 1.0f;
+    (void)after(pose, input, BLEND);
+    CHECK(FighterPose_Step(pose, &input, 0.075f) == MOTECH_OK);
+    CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_LEG_RIGHT].rotation, 0), 0.12f));
+
+    input = STANDING;
+    input.grounded = false;
+    input.swimming = true;
+    const MoTechPose *joints = after(pose, input, BLEND);
+    CHECK(near(turn(joints[FIXTURE_LEG_LEFT].rotation, 2), 0.25f));
+    CHECK(near(turn(joints[FIXTURE_LEG_RIGHT].rotation, 2), 0.0f));
+    input.along = 1.0f;
+    joints = after(pose, input, BLEND);
+    CHECK(near(turn(joints[FIXTURE_LEG_LEFT].rotation, 2), 0.0f));
+    CHECK(near(turn(joints[FIXTURE_LEG_RIGHT].rotation, 2), 0.7f));
 }
 
 static void upper_body(FighterPose *pose) {
@@ -175,8 +199,13 @@ int main(void) {
     CHECK(FighterRig_Create(api, &fixture.fighter, &rig, why, sizeof(why)) == MOTECH_OK);
     FighterPose *pose = nullptr;
     CHECK(FighterPose_Create(rig, &pose) == MOTECH_OK);
+    /* the renderer takes the model once the rig is made, and the rig keeps what it skins with */
+    const Pack_Model model = fixture.fighter.model;
+    fixture.fighter.model = (Pack_Model){0};
     rest(&fixture, rig, pose);
+    fixture.fighter.model = model;
     motion(pose);
+    ladder_and_water(pose);
     upper_body(pose);
     aim_and_portrait(rig, pose);
     death_and_refusals(api, &fixture, rig, pose);

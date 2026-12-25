@@ -52,7 +52,28 @@ void Sys_DialogsRefuse(bool refuse)
     atomic_store(&dialogs_refused, refuse);
 }
 
-static bool pick_file_dialog(const SDL_DialogFileFilter *filters, int filter_count, char *out_path, size_t out_cap)
+#ifdef SDL_PLATFORM_ANDROID
+/* Copies the document behind a content URI to the app cache and puts that path in path. */
+static bool copy_content_uri(char *path, size_t cap, const char *extension)
+{
+    if (strncmp(path, "content://", 10) != 0) return true;
+    size_t size = 0;
+    void *data = SDL_LoadFile(path, &size);
+    const char *cache = data ? SDL_GetAndroidCachePath() : nullptr;
+    bool ok = false;
+    if (cache) {
+        if (size >= 4 && memcmp(data, "PK\3\4", 4) == 0) extension = "zip";
+        const int length = snprintf(path, cap, "%s/picked-%" SDL_PRIu64 ".%s", cache, SDL_GetTicksNS(), extension);
+        ok = length >= 0 && (size_t)length < cap && SDL_SaveFile(path, data, size);
+    }
+    if (!ok) (void)fprintf(stderr, "dialog: cannot copy the picked file: %s\n", SDL_GetError());
+    SDL_free(data);
+    return ok;
+}
+#endif
+
+static bool pick_file_dialog(const SDL_DialogFileFilter *filters, int filter_count, const char *extension,
+                             char *out_path, size_t out_cap)
 {
     if (!out_path || !out_cap) return false;
     out_path[0] = '\0';
@@ -79,6 +100,11 @@ static bool pick_file_dialog(const SDL_DialogFileFilter *filters, int filter_cou
         }
         SDL_Delay(10);
     }
+#ifdef SDL_PLATFORM_ANDROID
+    if (st->ok) st->ok = copy_content_uri(st->path, sizeof st->path, extension);
+#else
+    (void)extension;
+#endif
     const size_t length = strlen(st->path);
     const bool picked = st->ok && length < out_cap;
     if (picked) memcpy(out_path, st->path, length + 1);
@@ -93,7 +119,7 @@ bool Sys_PickRomDialog(char *out_path, size_t out_cap)
         {"Game ROMs", "z64;v64;n64;rom;bin;zip"},
         {"All files", "*"},
     };
-    return pick_file_dialog(filters, 2, out_path, out_cap);
+    return pick_file_dialog(filters, 2, "rom", out_path, out_cap);
 }
 
 bool Sys_PickControllerPakDialog(char *out_path, size_t out_cap)
@@ -102,7 +128,7 @@ bool Sys_PickControllerPakDialog(char *out_path, size_t out_cap)
         {"N64 Controller Pak", "mpk;pak;n64;dex"},
         {"All files", "*"},
     };
-    return pick_file_dialog(filters, 2, out_path, out_cap);
+    return pick_file_dialog(filters, 2, "mpk", out_path, out_cap);
 }
 
 bool Sys_FirstRunPromptRom(const char *user_dir, const char *initial_notice, Sys_FirstRunImportFn import_fn, void *ctx)

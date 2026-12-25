@@ -920,6 +920,12 @@ SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
                 pad_add(pads, &pad_count, ev.gdevice.which);
             else if (ev.type == SDL_EVENT_GAMEPAD_REMOVED)
                 pad_remove(pads, &pad_count, ev.gdevice.which);
+            /* The game turns off SDL's mouse events for touches, so a tap is handed on as a click. */
+            if (ev.type == SDL_EVENT_FINGER_DOWN && !SDL_GetHintBoolean(SDL_HINT_TOUCH_MOUSE_EVENTS, true)) {
+                const float tx = ev.tfinger.x * (float)ww, ty = ev.tfinger.y * (float)wh;
+                ev = (SDL_Event){.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN, .button = SDL_BUTTON_LEFT,
+                                            .x = tx, .y = ty}};
+            }
             const SysPrepackAction act = Sys_PrepackEvent(&ev, &frame, &input, sx, sy);
             if (act == SYS_PREPACK_REDRAW) {
                 dirty = true;

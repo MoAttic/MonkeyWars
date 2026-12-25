@@ -21,6 +21,9 @@ bool R_ViewportCover(const R_Viewport *viewport, R_Scissor *out) {
         return false;
     if (x1 - x0 > (double)INT32_MAX || y1 - y0 > (double)INT32_MAX)
         return false;
+    /* A size too small to move its origin rounds to no pixel at all. */
+    if (!(x1 > x0 && y1 > y0))
+        return false;
     *out = (R_Scissor){.x = (int32_t)x0,
                        .y = (int32_t)y0,
                        .width = (uint32_t)(x1 - x0),
@@ -29,8 +32,15 @@ bool R_ViewportCover(const R_Viewport *viewport, R_Scissor *out) {
     return true;
 }
 
-static bool viewport_finite(const R_Viewport *viewport) {
-    return isfinite(viewport->x) && isfinite(viewport->y) && isfinite(viewport->width) && isfinite(viewport->height) &&
+/* False for NaN and for a number whose integer form, flipped against a target height, could leave
+ * int32. */
+static bool viewport_number(float value) {
+    return fabsf(value) <= 1073741824.0f;
+}
+
+static bool viewport_in_range(const R_Viewport *viewport) {
+    return viewport_number(viewport->x) && viewport_number(viewport->y) &&
+           viewport_number(viewport->width) && viewport_number(viewport->height) &&
            isfinite(viewport->min_depth) && isfinite(viewport->max_depth);
 }
 
@@ -54,8 +64,13 @@ void R_ResolvePassTarget(const R_Pass *pass, size_t index, uint32_t width, uint3
     out->viewport_w = (float)width;
     out->viewport_h = (float)height;
     out->max_depth = 1.0f;
-    /* A viewport that is not finite would hand NaN to the device, so the pass covers the whole target instead. */
-    if (pass->viewport.enabled && viewport_finite(&pass->viewport)) {
+    /* A viewport that is not finite or past the integer range would hand the device a number it
+     * cannot take, so the pass covers the whole target instead. One with no area draws nothing: a
+     * device refuses a negative size and would keep the viewport of the pass before, so the pass
+     * keeps the whole target and gets an empty scissor. */
+    const bool usable = pass->viewport.enabled && viewport_in_range(&pass->viewport);
+    const bool no_area = usable && !(pass->viewport.width > 0.0f && pass->viewport.height > 0.0f);
+    if (usable && !no_area) {
         out->viewport_x = pass->viewport.x;
         out->viewport_y = pass->viewport.y;
         out->viewport_w = pass->viewport.width;
@@ -75,5 +90,11 @@ void R_ResolvePassTarget(const R_Pass *pass, size_t index, uint32_t width, uint3
         out->scissor_y = empty ? 0 : (int32_t)y0;
         out->scissor_w = empty ? 0u : (uint32_t)(x1 - x0);
         out->scissor_h = empty ? 0u : (uint32_t)(y1 - y0);
+    }
+    if (no_area) {
+        out->scissor_x = 0;
+        out->scissor_y = 0;
+        out->scissor_w = 0u;
+        out->scissor_h = 0u;
     }
 }

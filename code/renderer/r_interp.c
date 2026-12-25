@@ -1001,7 +1001,7 @@ bool R_InterpApplyViewTurn(const float in[16], float yaw, float pitch, float out
         return false;
     }
     if (!isfinite(yaw) || !isfinite(pitch) || !factor_view_projection(in, &pose)) {
-        memcpy(out, in, 16u * sizeof(float));
+        memmove(out, in, 16u * sizeof(float));
         return false;
     }
     float rot[16], turned[16];
@@ -1027,11 +1027,16 @@ bool R_InterpApplyViewTurn(const float in[16], float yaw, float pitch, float out
     turned[15] = 1.0f;
     float scale[3];
     if (!extract_rigid_trs(turned, pose.q, scale)) {
-        memcpy(out, in, 16u * sizeof(float));
+        memmove(out, in, 16u * sizeof(float));
         return false;
     }
-    eval_view_projection(&pose, &pose, 0.0f, out);
-    return true;
+    /* A matrix with a non finite or out of range translation or depth term splits into a pose that
+     * rebuilds as NaN. The result goes through a copy because out may be in. */
+    float result[16];
+    eval_view_projection(&pose, &pose, 0.0f, result);
+    const bool ok = matrix_finite(result);
+    memmove(out, ok ? result : in, 16u * sizeof(float));
+    return ok;
 }
 
 void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha, uint32_t kind, float out[16])
@@ -1052,7 +1057,11 @@ void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha,
         CameraPose a, b;
         if (factor_view_projection(prev, &a) && factor_view_projection(curr, &b)) {
             eval_view_projection(&a, &b, alpha, out);
-            return;
+            /* A camera position past the float range has no blend as a pose: the entries are
+             * blended instead. */
+            if (matrix_finite(out)) {
+                return;
+            }
         }
     }
     if (is_affine_world_kind(kind)) {

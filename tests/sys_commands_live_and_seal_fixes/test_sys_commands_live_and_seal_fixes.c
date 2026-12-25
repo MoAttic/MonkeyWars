@@ -67,6 +67,13 @@ FAKE(bool, Sys_VideoSize, uint32_t *width, uint32_t *height) {
     *height = video_height;
     return true;
 }
+/* A device whose largest picture edge is past every size here. */
+FAKE(bool, Sys_GetDisplayInfo, Sys_DisplayInfo *info) {
+    if (!faking)
+        return real_Sys_GetDisplayInfo(info);
+    *info = (Sys_DisplayInfo){.max_texture = 16384u};
+    return true;
+}
 FAKE(bool, Sys_VideoPresentRgba, const uint8_t *rgba, uint32_t width, uint32_t height) {
     return faking ? rgba != nullptr : real_Sys_VideoPresentRgba(rgba, width, height);
 }

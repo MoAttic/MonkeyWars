@@ -10,7 +10,7 @@ target_link_libraries(test_sys_commands_live_and_seal_fixes PRIVATE rw_engine ${
 target_include_directories(test_sys_commands_live_and_seal_fixes PRIVATE "${PROJECT_SOURCE_DIR}/code"
     "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_sys_commands_live_and_seal_fixes PRIVATE _GNU_SOURCE)
-foreach(symbol Sys_Window Sys_VideoSize Sys_VideoPresentRgba SDL_GetWindowSize SDL_WasInit SDL_GetGamepads
+foreach(symbol Sys_Window Sys_VideoSize Sys_GetDisplayInfo Sys_VideoPresentRgba SDL_GetWindowSize SDL_WasInit SDL_GetGamepads
         SDL_OpenGamepad SDL_CloseGamepad SDL_GetGamepadID SDL_WaitEventTimeout SDL_PollEvent SDL_ShowOpenFileDialog)
     target_link_options(test_sys_commands_live_and_seal_fixes PRIVATE "LINKER:--wrap=${symbol}")
 endforeach()

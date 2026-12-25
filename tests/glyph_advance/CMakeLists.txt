@@ -29,6 +29,7 @@ set(engine_bounds_units
     "${engine}/CONTROL/CONTROL.c"
     "${engine}/CONTROL/CONTROL_CYCLEACTORSNAPSHOTMODE.c"
     "${engine}/DEFS/DEFS.c"
+    "${engine}/DEFS/DEFS_IMAGE.c"
     "${engine}/GHOT.c"
     "${engine}/LINK/LINK.c"
     "${engine}/LISTS/LISTS.c")

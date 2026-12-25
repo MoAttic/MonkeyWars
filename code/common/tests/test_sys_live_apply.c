@@ -273,7 +273,7 @@ static void test_odd_window_sizes_live(void) {
     static const struct {
         const char *width_text, *height_text;
         unsigned width, height;
-    } sizes[] = {{"1337", "777", 1337, 777}, {"419", "1999", 419, 1999}, {"16384", "10984", 16384, 10984}};
+    } sizes[] = {{"1337", "777", 1337, 777}, {"419", "1999", 419, 1999}, {"20000", "10984", 20000, 10984}};
     Rig rig;
     rig_open(&rig);
     for (size_t i = 0; i < sizeof sizes / sizeof *sizes; ++i) {
@@ -283,8 +283,8 @@ static void test_odd_window_sizes_live(void) {
                        rig.platform.display.height == sizes[i].height,
                    "an odd window size reaches the platform");
     }
-    Test_Check(motech_cvar_set(rig.cvars, "r_windowWidth", "20000") != MOTECH_OK, "a width past the range is refused");
-    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.display.width == 16384, "the last good width stays");
+    Test_Check(motech_cvar_set(rig.cvars, "r_windowWidth", "100001") != MOTECH_OK, "a width past the range is refused");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.display.width == 20000, "the last good width stays");
     rig_close(&rig);
 }
 

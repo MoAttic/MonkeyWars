@@ -162,7 +162,7 @@ static void test_projection(void) {
         int width, height;
         f32 centreX, centreY;
     } viewports[] = {
-        {1, 1, 0, 0}, {320, 240, 160, 120}, {1337, 777, 668, 388}, {419, 1999, 209, 999}};
+        {1, 1, 0.5f, 0.5f}, {320, 240, 160, 120}, {1337, 777, 668.5f, 388.5f}, {419, 1999, 209.5f, 999.5f}};
     CVector3 origin = {0.0f, 0.0f, 0.0f};
     CVector3 huge = {1e30f, -1e30f, 1e30f};
     f32 x, y;

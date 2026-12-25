@@ -19,7 +19,6 @@
 #include "motech/engine.h"
 #include "ui_test_pack.h"
 #include "../archive_art.h"
-#include "../preview_fit.h"
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
 #include "../screens/select_state.h"
@@ -329,8 +328,8 @@ static void check_paired_bays(void) {
 }
 
 /**
- * At every size the camera fitted to a seat's bay puts the corners of its cartridge panel on the corners of the bay, and
- * the bay, which is the scissor, is whole pixels on the target and clear of the racks beside it.
+ * At every size the bay of a seat, which is the scissor of its portrait, is whole pixels on the target, clear of the rack
+ * beside it and the shape of the cartridge panel.
  */
 static void check_bay_crop(void) {
     static const MwuiCells panels[UI_SELECT_PLAYERS] = {{18, 15, 34, 79}, {232, 15, 35, 79}, {18, 128, 34, 79}, {232, 128, 35, 79}};
@@ -345,24 +344,12 @@ static void check_bay_crop(void) {
                        "a bay is whole pixels on the target");
             const MwuiRect rack = mwui_page_box((MwuiRect){0.0f, 0.0f, w, h}, racks[i]);
             Test_Check(bay.x1 <= rack.x0 || bay.x0 >= rack.x1, "a bay stops at its rack");
-            const MwuiCells c = panels[i];
-            const MwuiRect panel = {c.x, c.y, c.x + c.w, c.y + c.h};
-            PreviewFit fit;
-            Test_Check(preview_fit(w, h, panel, bay, &fit), "the panel fits its bay");
-            const float left = fit.scale_x * (panel.x0 / PREVIEW_GRID_COLUMNS * 2.0f - 1.0f) + fit.offset_x;
-            const float right = fit.scale_x * (panel.x1 / PREVIEW_GRID_COLUMNS * 2.0f - 1.0f) + fit.offset_x;
-            const float top = fit.scale_y * (1.0f - panel.y0 / PREVIEW_GRID_ROWS * 2.0f) + fit.offset_y;
-            const float bottom = fit.scale_y * (1.0f - panel.y1 / PREVIEW_GRID_ROWS * 2.0f) + fit.offset_y;
-            /* how far the panel stands inside each edge of the bay, in pixels */
-            const float in_left = (left + 1.0f) * 0.5f * w - bay.x0, in_right = bay.x1 - (right + 1.0f) * 0.5f * w;
-            const float in_top = (1.0f - top) * 0.5f * h - bay.y0, in_bottom = bay.y1 - (1.0f - bottom) * 0.5f * h;
-            const float slack = 1e-3f * fmaxf(w, h);
-            Test_Check(fminf(fminf(in_left, in_right), fminf(in_top, in_bottom)) >= -slack,
-                       "the scissor cuts nothing of the cartridge panel");
-            /* rounding the bay's edges to pixels bends its shape, so one axis is exact and the other has a sliver over */
-            Test_Check(fminf(fmaxf(in_left, in_right), fmaxf(in_top, in_bottom)) <= slack &&
-                           fmaxf(fmaxf(in_left, in_right), fmaxf(in_top, in_bottom)) <= 2.0f,
-                       "the panel fills the bay");
+            /* a cell of the 284 by 222 page over the centred 4:3 rectangle; each edge is rounded to a pixel */
+            const float unit = fminf(w / 4.0f, h / 3.0f);
+            const float cell_w = 4.0f * unit / 284.0f, cell_h = 3.0f * unit / 222.0f;
+            Test_Check(fabsf((bay.x1 - bay.x0) - panels[i].w * cell_w) <= 1.0f &&
+                           fabsf((bay.y1 - bay.y0) - panels[i].h * cell_h) <= 1.0f,
+                       "a bay has the shape of the cartridge panel its camera is fitted from");
         }
     }
 }

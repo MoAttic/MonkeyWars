@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The top level game flow run for real: boot to title, the title screens, the attract demo, the pause bay and the way
+# back to the frontend, stepped by Game_Tick. The screen stack, audio, scene and cache units are stand ins. The linker
+# drops the functions of each unit that no case reaches. Each case runs in its own process, so every static starts fresh.
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core OR NOT UNIX)
+    return()
+endif()
+set(flow_src "${PROJECT_SOURCE_DIR}/code/game/src")
+add_executable(test_game_flow_determinism
+    test_game_flow_determinism.c
+    flow_stubs.c
+    "${flow_src}/MENU/SETTINGS/MENU_PAUSELOADOUT.c"
+    "${flow_src}/ENGINE/GAMEFLOW.c"
+    "${flow_src}/ENGINE/GAMEFLOW/ADVANCEDISPLAYFRAME.c"
+    "${flow_src}/ENGINE/GAMEFLOW/BOOT_SEQUENCE.c"
+    "${flow_src}/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c"
+    "${flow_src}/ENGINE/GAMEFLOW/CONFIGUREVIDEOANDENTERMODEUS.c"
+    "${flow_src}/ENGINE/GAMEFLOW/DRAWMODE4BACKDROP.c"
+    "${flow_src}/ENGINE/GAMEFLOW/DRAWSESSIONWITHATTRACTTIMEOUT.c"
+    "${flow_src}/ENGINE/GAMEFLOW/UPDATEFADETRANSITION.c"
+    "${flow_src}/ENGINE/GAMEFLOW/UPDATEFRAMETIMING.c"
+    "${flow_src}/ENGINE/GAMEFLOW/UPDATEGAMEMODE.c"
+    "${flow_src}/ENGINE/CONTROL/CONTROL_CYCLEACTORSNAPSHOTMODE.c"
+    "${flow_src}/AI/PLAYER/PLAYER_BUILDPLAYERVIEWTRANSFORM.c"
+    "${flow_src}/FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c"
+    "${flow_src}/FRONTEND/MATCH_REASON/MATCH_REASON.c"
+    "${flow_src}/FRONTEND/PAUSE/PAUSE_ACTION.c"
+    "${flow_src}/FRONTEND/RANDOM/RANDOM_SETUPRANDOMTEAMS.c"
+    "${flow_src}/FRONTEND/RESULTS/RESULTS_ACTION.c"
+    "${flow_src}/MENU/TITLE/MENU_TITLEACTION.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/title_whoosh.c")
+target_compile_features(test_game_flow_determinism PRIVATE c_std_23)
+target_include_directories(test_game_flow_determinism PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+target_compile_definitions(test_game_flow_determinism PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+target_compile_options(test_game_flow_determinism PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
+    ${RAGE_ORIGINAL_C_WARNING_FLAGS} -UNDEBUG -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
+if(RAGE_SANITIZERS)
+    target_compile_options(test_game_flow_determinism PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(test_game_flow_determinism PRIVATE -fsanitize=address,undefined)
+endif()
+target_link_options(test_game_flow_determinism PRIVATE -Wl,--gc-sections)
+target_link_libraries(test_game_flow_determinism PRIVATE motech_core m)
+foreach(flow_case title demo pause loop determinism)
+    add_test(NAME game_flow_${flow_case} COMMAND test_game_flow_determinism ${flow_case})
+    set_tests_properties(game_flow_${flow_case} PROPERTIES LABELS unit TIMEOUT 10)
+endforeach()

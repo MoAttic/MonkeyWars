@@ -1,0 +1,381 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Edge cases of the gameflow units: fades and frame timing on values that are not numbers, the
+ * credits walk, backdrops on odd viewports, the boot press latch and the round start. The real
+ * units run over fakes of the calls they make. */
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "COMMON/FIXED_STEP.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/SESSION_CALLBACKS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/WORLD.H"
+#include "PORT/BOOT_MODES.H"
+#include "PORT/BOOT_SEQUENCE.H"
+#include "TYPES.H"
+#include "test_check.h"
+
+extern void DrawSessionFade(GameSession *session);
+extern void UpdateFadeTransition(GameSession *session);
+extern void BeginSessionFadeIn(void *session);
+extern int CompareByteStrings(u8 *a, u8 *b);
+extern void BuildAndSubmitSessionFrame(GameSession *session);
+extern void UpdateFrameTiming(GameSession *session);
+extern void CCredits_UpdateScroll(void *session);
+extern void Session_DrawFullscreenBackdrop(GameSession *session);
+extern void Session_DrawIntroBackdrop(GameSession *session);
+extern void Session_DrawMode4Backdrop(GameSession *session);
+extern void SetFrameDirection(void *frame, void *direction);
+extern void ClearFrameDirection(void *frame);
+extern void Session_StartRound(GameSession *session);
+extern void SelectSpawnAndStartSession(GameSession *session, s32 target);
+extern void Session_EnterPendingSessionMode(GameSession *session);
+extern void StartSessionThreads(void);
+extern void OnWorldViewDraw(void);
+
+/* The state the units read, with the values the game ships. */
+GameSession g_gameSession;
+struct Shared_Game g_gameSettings;
+struct SessionCallbacks g_sessionCallbacks[21];
+Shared_World g_world;
+Frame *g_currentTaskFrame;
+void *g_cinemaSequenceState;
+s32 g_hudReferenceViewportWidth = 320, g_hudReferenceViewportHeight = 240;
+s32 g_lightingBufferIndex, g_selectionMessageStage, g_gameModeTransitionFrames,
+    g_gameLoopFrameCount;
+s32 g_initialMatchStartPending, g_selectedLevelId, g_geometryFogEffectEnabled,
+    g_roundExtraStateUsRev1;
+u32 g_gameFrameCounter;
+f32 g_frameElapsedTime, rwFrameBuildSeconds, g_vectorNormalizeUnitScale = 1.0f;
+f32 g_frameBuildTickScale = 9.99999997e-07f;
+f32 g_sessionFadeAlphaScale = 255.0f, g_sessionFrameFadeAlphaScale = 255.0f,
+    g_sessionFrameFadeLimit = 1.0f;
+f32 g_sessionFrameFadeRate = 0.1f, g_sessionFrameFastFadeRate = 0.5f,
+    g_sessionFrameMinimumFadeStep = 0.5f;
+f32 g_sessionFrameFadeHoldStep = 1.0f, g_sessionFrameFadeTransitionThreshold = -4.0f,
+    g_sessionFrameFadeMaximum = 1.0f;
+f32 g_skyRotorSpinScale, g_roundTimerStep, g_particleSimulationTimeScale;
+f32 g_roundTransitionTimerUsRev1 = 1.0f;
+char g_buildVersionTextBuffer[32], g_buildVersionFormat[] = "%s%s", g_buildDateTimeTextRev1[] = "a";
+char g_buildVersionSuffix[] = "b";
+
+s32 g_creditsSkipRequested, g_creditsReturnToFrontend, g_creditsSelectSpawnOnExit,
+    g_creditsCurrentLine;
+f32 g_creditsLineTimer, g_creditsScrollPosition, g_creditsNextLineDelay = 67.5f;
+f32 g_creditsNormalScrollStep = 1.0f, g_creditsFastScrollStep = 0.5f,
+    g_creditsViewportHeightScale = 0.045045048f;
+static void *s_lines[] = {"first", "second", "third", NULL};
+void *g_creditsLocalizedLines[] = {(void *)s_lines};
+
+/* What the fakes saw. */
+static int s_sprites, s_veil, s_target, s_target_calls, s_initialized, s_round_players;
+static f32 s_fill_corner[2], s_sprite_scale[2];
+static int s_fill_alpha, s_image_width, s_image_height;
+
+void Hud_Fill(float, float, float x1, float y1, uint8_t, uint8_t, uint8_t, uint8_t a) {
+    s_fill_corner[0] = x1;
+    s_fill_corner[1] = y1;
+    s_fill_alpha = a;
+}
+float Hud_TextAspectScale(void) {
+    return 1.0f;
+}
+void Hud_FitBegin(uint32_t width, uint32_t height) {}
+void Hud_FitEnd(void) {}
+void OnScreen_GetImageDimensions(s32 resource, s32 index, s32 *width, s32 *height) {
+    *width = s_image_width;
+    *height = s_image_height;
+}
+s32 OnScreen_DrawSpriteResource(s32, s32, f32, f32, f32 scaleX, f32 scaleY, s32, u32) {
+    s_sprites++;
+    s_sprite_scale[0] = scaleX;
+    s_sprite_scale[1] = scaleY;
+    return 0;
+}
+void ClearDepthRect(void *, s32, s32, s32, s32, s32) {}
+void UI_FadeBuilt(u8 alpha) {
+    s_veil = alpha;
+}
+int G_PauseStartBlack(void) {
+    return 0;
+}
+u64 Game_ClockTicks(void) {
+    return 0;
+}
+void G_Fatal(const char *format, ...) {
+    (void)fprintf(stderr, "FAIL: fatal: %s\n", format);
+    exit(EXIT_FAILURE);
+}
+s32 Cache_FinishResourceSlot(void) {
+    return 0;
+}
+void Cache_SelectResourceSlot(s32 heap, s32 slot) {}
+void Cache_RunCompactionPasses(s32 heap) {}
+void Game_FrameBuilt(void *ring, void *frame) {}
+void Game_FrameSkipped(void) {}
+void BeginFrameDisplayList(void *session) {}
+void CCinema_UpdateSequence(void) {}
+void Camera_UpdateViewportLayoutAndBounds(void *players) {}
+void Control_TrackControllerPakChanges(void) {}
+void Defs_ToggleSavedFlag(void) {}
+void Geometry_InitializeModelRenderState(void) {}
+void Menu_DrawCharacterPreviews(void) {}
+void Menu_DrawModels(void) {}
+void Onscrn_WarmFontCache(f32 width, f32 height) {}
+void R_InterpGlobalBeginTick(void) {}
+void TextLoad_ResetTextureCache(void) {}
+int G_FrontendActive(void) {
+    return 1;
+}
+s32 Menu_CountLiveNodes(void *head) {
+    return 0;
+}
+void AdvanceGameClock(GameSession *session) {}
+void Capture_FrameBuilt(int, float, int, int) {}
+s32 Cinema_GetPlaybackPauseState(void) {
+    return 0;
+}
+s32 Cinema_GetSequenceRequest(void) {
+    return 0;
+}
+s32 Cinema_IsSequenceActive(void) {
+    return 0;
+}
+s32 Cinema_IsSequenceInWindow(void) {
+    return 0;
+}
+void Cinema_EndSequence(void) {}
+void Track_RequestCameraRefresh(void) {}
+void *Playerai_GetFirstPlayer(void *pool) {
+    return NULL;
+}
+void SelectSpawnAfterCredits(void *session, s32 spawn) {}
+void SetTransitionTarget(struct GameSession *session, int target) {
+    s_target = target;
+    s_target_calls++;
+}
+void Control_CommitControllerInputs(void) {}
+void Control_SetControllerMode(s32 mode) {}
+void G_SoundStopExcept(u32 key) {}
+void Player_InitializePlayerPool(void *pool, s32 count, s32 active) {}
+void Pools_ResetActorPools(void *pool, s32 count) {
+    s_round_players = count;
+}
+s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *out, s32 max) {
+    return key == 7;
+}
+void CCollision_Initialize(void) {}
+s32 Control_IsSnapshotActive(void) {
+    return 0;
+}
+s32 Control_GetSnapshotActorId(void) {
+    return 0;
+}
+void Control_RestoreActorSnapshot(void) {}
+void Scene_InitPreview(void *world, int resource) {}
+void Scene_SetSelection(void *world, s32 selection, s32 mode) {}
+void TextLoad_ResetArtsendTextureState(void) {}
+
+static GameSession *const s_session = &g_gameSession;
+static Frame s_frame;
+
+static void fadeTo(u8 phase, u8 fast, f32 timer) {
+    s_session->mode = 3;
+    s_session->phase = phase;
+    s_session->fastFade = fast;
+    s_session->timer = timer;
+}
+
+static int buildFramesUntil(u8 phase, int limit) {
+    int frames = 0;
+    while (s_session->phase != phase && frames < limit) {
+        g_frameElapsedTime = GAME_FRAME_TIME_UNITS;
+        BuildAndSubmitSessionFrame(s_session);
+        frames++;
+    }
+    return frames;
+}
+
+/* The veil of the sequence screens: opaque outside the fade range and for a timer that is not a
+ * number. */
+static void checkSessionFade(void) {
+    static const struct {
+        f32 timer;
+        int alpha;
+    } cases[] = {{0.0f, 255},  {-0.0f, 255},  {0.5f, 128},      {1.0f, 0}, {2.0f, 0},
+                 {-3.0f, 255}, {INFINITY, 0}, {-INFINITY, 255}, {NAN, 255}};
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        s_session->timer = cases[i].timer;
+        s_fill_alpha = -1;
+        DrawSessionFade(s_session);
+        Test_Check(s_fill_alpha == cases[i].alpha, "session fade alpha");
+    }
+}
+
+/* The live fade of the built frame, in and out at both rates, and the older step beside it. */
+static void checkFadeSteps(void) {
+    for (u8 fast = 0; fast <= 1; fast++) {
+        fadeTo(1, fast, 0.0f);
+        Test_Check(buildFramesUntil(0, 100) <= (fast ? 5 : 21), "fade in ends");
+        Test_Check(s_session->timer == 1.0f && s_session->fastFade == 0, "fade in lands on one");
+        fadeTo(2, fast, 1.0f);
+        Test_Check(buildFramesUntil(1, 100) <= (fast ? 10 : 27), "fade out ends");
+        Test_Check(s_session->mode == 20 && s_session->previousMode == 3 &&
+                       s_session->timer == 0.0f,
+                   "fade out enters the transition mode");
+    }
+    BeginSessionFadeIn(s_session);
+    g_frameElapsedTime = GAME_FRAME_TIME_UNITS;
+    for (int i = 0; i < 100 && s_session->phase != 0; i++) {
+        UpdateFadeTransition(s_session);
+    }
+    Test_Check(s_session->phase == 0 && s_session->timer == 1.0f, "stepped fade in ends");
+    Test_Check(CompareByteStrings(NULL, (u8 *)"a") == -1 &&
+                   CompareByteStrings((u8 *)"a", NULL) == -1,
+               "a missing string does not compare");
+}
+
+/* The step is the fixed game step whatever stood in it before, so no refresh rate or host clock
+ * reaches the session. */
+static void checkFrameTiming(void) {
+    static const f32 before[] = {0.0f, -1.0f, 15.0f / 984.0f, 15.0f / 37.0f, 15.0f, INFINITY, NAN};
+    fadeTo(0, 0, 1.0f);
+    s_session->transitionTime = 0.0f;
+    const size_t steps = sizeof before / sizeof before[0];
+    for (size_t i = 0; i < steps; i++) {
+        g_frameElapsedTime = before[i];
+        UpdateFrameTiming(s_session);
+        Test_Check(g_frameElapsedTime == GAME_FRAME_TIME_UNITS, "the frame time is the fixed step");
+    }
+    Test_Check(s_session->transitionTime == (f32)steps * GAME_FRAME_TIME_UNITS,
+               "the mode time counts fixed steps");
+    Test_Check(s_veil == 0, "a finished fade builds no veil");
+}
+
+/* The walk stops on the terminator and leaves the credits when the last delay runs out. */
+static void checkCredits(void) {
+    static const s32 heights[] = {1, 240, 777, 1999};
+    for (size_t i = 0; i < sizeof heights / sizeof heights[0]; i++) {
+        g_hudReferenceViewportHeight = heights[i];
+        g_creditsCurrentLine = 0;
+        g_creditsSkipRequested = 0;
+        g_creditsReturnToFrontend = 1;
+        g_creditsScrollPosition = (f32)heights[i];
+        g_frameElapsedTime = GAME_FRAME_TIME_UNITS;
+        s_target_calls = 0;
+        for (int frame = 0; frame < 10000 && s_target_calls == 0; frame++) {
+            CCredits_UpdateScroll(s_session);
+        }
+        Test_Check(g_creditsCurrentLine == 3, "the credits stop on the terminator");
+        Test_Check(s_target_calls == 1 && s_target == 1, "the credits leave for the frontend");
+        Test_Check(isfinite(g_creditsScrollPosition), "the scroll stays finite");
+    }
+    g_hudReferenceViewportHeight = 240;
+}
+
+/* Every backdrop covers the reference viewport at any size, and a picture with no size draws no
+ * sprite. */
+static void checkBackdrops(void) {
+    static const s32 sizes[][2] = {{1, 1}, {1337, 777}, {419, 1999}};
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        const f32 width = (f32)sizes[i][0], height = (f32)sizes[i][1];
+        g_hudReferenceViewportWidth = sizes[i][0];
+        g_hudReferenceViewportHeight = sizes[i][1];
+        fadeTo(0, 0, 0.0f);
+        DrawSessionFade(s_session);
+        Test_Check(s_fill_corner[0] == width && s_fill_corner[1] == height,
+                   "the veil covers the viewport");
+
+        s_image_width = s_image_height = 0;
+        s_sprites = 0;
+        Session_DrawFullscreenBackdrop(s_session);
+        Session_DrawIntroBackdrop(s_session);
+        Session_DrawMode4Backdrop(s_session);
+        Test_Check(s_sprites == 0, "a picture with no size draws nothing");
+
+        s_image_width = 320;
+        s_image_height = 240;
+        Session_DrawFullscreenBackdrop(s_session);
+        Test_Check(s_sprite_scale[0] == width / 320.0f && s_sprite_scale[1] == height / 240.0f,
+                   "fullscreen scale");
+        Session_DrawIntroBackdrop(s_session);
+        Test_Check(s_sprite_scale[0] == width / 320.0f && s_sprite_scale[1] == height / 240.0f,
+                   "first logo scale");
+        Session_DrawMode4Backdrop(s_session);
+        Test_Check(s_sprites == 3 && s_sprite_scale[1] == height / 240.0f, "second logo scale");
+    }
+    g_hudReferenceViewportWidth = 320;
+    g_hudReferenceViewportHeight = 240;
+}
+
+static void checkBootPress(void) {
+    G_BootStart();
+    G_BootPress();
+    Test_Check(!G_BootTake(BOOT_MODE_PAK_PROBE), "a press before the step does not count");
+    G_BootPress();
+    Test_Check(G_BootTake(BOOT_MODE_PAK_PROBE) && !G_BootTake(BOOT_MODE_PAK_PROBE),
+               "a press counts once");
+    G_BootPress();
+    Test_Check(!G_BootTake(-1), "no step takes no press");
+    StartSessionThreads();
+    Test_Check(g_gameSession.enabled == 0, "the session waits for the frame ring");
+    G_SequenceEnd();
+    G_BootPress();
+    Test_Check(!G_SequenceEnterTake(), "a press outside a sequence is dropped");
+    G_BootPress();
+    Test_Check(G_SequencePending() && G_SequenceTake() && !G_SequenceTake(),
+               "a sequence press counts once");
+}
+
+static void countInitialize(GameSession *session) {
+    s_initialized++;
+}
+
+static void checkRoundAndModes(void) {
+    s_session->selector = 7;
+    Session_StartRound(s_session);
+    Test_Check(s_round_players == 8 && g_skyRotorSpinScale == 1.0f && g_roundTimerStep == 1.0f,
+               "round start");
+    SelectSpawnAndStartSession(s_session, 7);
+    Test_Check(s_session->selector == 7 && s_session->target == 13 && s_session->phase == 2,
+               "a placed spawn");
+    SelectSpawnAndStartSession(s_session, -1);
+    Test_Check(s_session->selector == 0, "a missing spawn falls to the first");
+
+    g_sessionCallbacks[13].initialize = countInitialize;
+    g_gameModeTransitionFrames = 2;
+    s_session->transitionBlocked = 0;
+    s_session->transitionTime = 9.0f;
+    Session_EnterPendingSessionMode(s_session);
+    Test_Check(s_session->mode == 13 && s_session->transitionTime == 0.0f && s_initialized == 1,
+               "the pending mode");
+    OnWorldViewDraw();
+}
+
+static void checkDirection(void) {
+    CVector3 direction = {0.0f, 0.0f, 0.0f};
+    SetFrameDirection(&s_frame, &direction);
+    Test_Check(s_frame.direction.x == 0.0f && s_frame.direction.y == 0.0f &&
+                   s_frame.direction.z == 0.0f,
+               "a zero direction stays zero");
+    direction.y = -419.0f;
+    SetFrameDirection(&s_frame, &direction);
+    Test_Check(s_frame.direction.y == -1.0f, "a direction is a unit vector");
+    ClearFrameDirection(&s_frame);
+    Test_Check(s_frame.direction.x == 0.0f && s_frame.direction.y == 0.0f, "a cleared direction");
+}
+
+int main(void) {
+    g_gameSession.ring.current = &s_frame;
+    checkSessionFade();
+    checkFadeSteps();
+    checkFrameTiming();
+    checkCredits();
+    checkBackdrops();
+    checkBootPress();
+    checkRoundAndModes();
+    checkDirection();
+    puts("ok");
+    return 0;
+}

@@ -40,7 +40,7 @@ void DrawSessionFade(struct GameSession *session) {
         alpha = 0;
         if (!(1.0f < value)) {
             alpha = 0xFF;
-            if (!(value < 0)) {
+            if (value >= 0.0f) {
                 alpha = -1 - (s32)(value * g_sessionFadeAlphaScale);
             }
         }

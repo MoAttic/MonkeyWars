@@ -7,7 +7,7 @@
  *                     --user-dir <dir>      (run with SDL_VIDEODRIVER=offscreen for no window)
  *                     [--runner-speed <n>] [--runner-steps <words>] [--runner-bots|--runner-arena|--runner-characters|
  *                     --runner-loadouts|--runner-viewports <value>]     (cl_runner_script.h, cl_runner_catalog.h)
- *   monkeywars_runner --runner-list [slice|permutation|all] [word]   the scenario ids, one a line, only those holding word
+ *   monkeywars_runner --runner-list [slice|permutation|all] [word]   the scenario ids one a line, those holding word
  *   monkeywars_runner --runner-catalog              the demo and scenario catalog as JSON
  *   monkeywars_runner --runner-summary <dir>        every <scenario>.json report of dir as one table and summary.json
  *

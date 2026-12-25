@@ -88,10 +88,7 @@ void RollMatrix(Matrix *m, f32 a) { (void)m; (void)a; }
 void Graphu64_TransformPoint(Matrix *m, CVector3 *in, CVector3 *out) { (void)m; *out = *in; }
 void Graphu64_WrapPeriodicValue(f32 *v) { (void)v; }
 void OnScreen_GetImageDimensions(s32 a, s32 b, s32 *w, s32 *h) { (void)a; (void)b; *w = 32; *h = 32; }
-void OnScreen_DrawSpriteResource(s32 a, s32 b, f32 x, f32 y, f32 sx, f32 sy, s32 c, u32 rgba) {
-    (void)rgba;
-    (void)a; (void)b; (void)x; (void)y; (void)sx; (void)sy; (void)c;
-}
+void OnScreen_DrawSpriteResource(s32, s32, f32, f32, f32, f32, s32, u32) {}
 /* The wheel is laid out on the match grid of a 4:3 target. */
 s32 g_hudReferenceViewportWidth = 480;
 s32 g_hudReferenceViewportHeight = 360;
@@ -116,7 +113,7 @@ static void setup_player(unsigned serial) {
     actor->controller = &g_controllerProfiles[0];
     arena.input.controller = &g_controllerProfiles[0];
     arena.profile.profileMode = 2;
-    actor->health = 100 << 8;
+    actor->health = 100 * 256;
     for (i = 0; i < 22; ++i) {
         actor->slots[i].kind = 0;
         actor->slots[i].category = -1;
@@ -278,7 +275,7 @@ static void test_dpad_left_right_cycle_weapons(void) {
     g_controllerProfiles[0].buttons = 0x0100;
     step_frame();
     assert(actor->requestedWeapon == 3);
-    assert((arena.input.pressedButtons & 0x0300) == 0);
+    assert(((unsigned)arena.input.pressedButtons & 0x0300U) == 0);
     actor->selectedWeapon = 3;
 
     g_controllerProfiles[0].pressedButtons = 0x0100;
@@ -291,7 +288,7 @@ static void test_dpad_left_right_cycle_weapons(void) {
     g_controllerProfiles[0].buttons = 0x0200;
     step_frame();
     assert(actor->requestedWeapon == 3);
-    assert((arena.input.pressedButtons & 0x0300) == 0);
+    assert(((unsigned)arena.input.pressedButtons & 0x0300U) == 0);
     actor->selectedWeapon = 3;
 
     g_controllerProfiles[0].pressedButtons = 0x0200;

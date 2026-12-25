@@ -145,14 +145,14 @@ static int check_render_rate(const TestMatrixRate *rate, void *user) {
         }
         ticks += taken;
         uint64_t due = 0;
-        snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: cadence call is accepted", pair->tick_hz, rate->hz);
+        (void)snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: cadence call is accepted", pair->tick_hz, rate->hz);
         Test_Check(motech_interp_cadence_due(pair->tick_hz, AUTHORED_HZ, ticks, built, &due) == MOTECH_OK, what);
         built += due;
         if (due > per_render_worst)
             per_render_worst = due;
         /* a picture is owed for this render: the window of it stands at an alpha of 0 to 1 */
         MoTechInterpPictureWindow window;
-        snprintf(what, sizeof what, "%u Hz render: the picture window is valid", rate->hz);
+        (void)snprintf(what, sizeof what, "%u Hz render: the picture window is valid", rate->hz);
         Test_Check(motech_interp_picture_window((double)i * render_dt, (double)(i + 1) * render_dt, acc, dt, &window) ==
                        MOTECH_OK,
                    what);
@@ -160,15 +160,15 @@ static int check_render_rate(const TestMatrixRate *rate, void *user) {
     /* no cap: the frames due follow the ticks, and the ticks follow the clock, so the count is the authored rate times the
      * time and never the render count. No speedup: it is never more than that plus the frame of the last partial step. */
     const double expected = AUTHORED_HZ * ((double)ticks / pair->tick_hz);
-    snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: %llu authored frames of %.2f expected", pair->tick_hz, rate->hz,
+    (void)snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: %llu authored frames of %.2f expected", pair->tick_hz, rate->hz,
              (unsigned long long)built, expected);
     Test_Check(fabs((double)built - expected) <= 1.0, what);
     const double clock_ticks = pair->seconds * pair->tick_hz;
-    snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: the ticks follow the clock", pair->tick_hz, rate->hz);
+    (void)snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: the ticks follow the clock", pair->tick_hz, rate->hz);
     Test_Check(fabs((double)ticks - clock_ticks) <= 1.0 + pair->tick_hz / (double)rate->hz, what);
     /* a render that outruns the authored rate never builds twice for one frame due */
     if (pair->tick_hz >= AUTHORED_HZ && (double)rate->hz >= pair->tick_hz) {
-        snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: at most one frame is due a render", pair->tick_hz, rate->hz);
+        (void)snprintf(what, sizeof what, "%.0f Hz ticks at %u Hz render: at most one frame is due a render", pair->tick_hz, rate->hz);
         Test_Check(per_render_worst <= 1, what);
     }
     return 0;
@@ -199,6 +199,24 @@ static void interp_refusals(void) {
     Test_Check(motech_interp_picture_window(2.0, 1.0, 0.0, 0.01, &window) != MOTECH_OK && window.dt == -1.0,
                "a clock that went back is refused");
     Test_Check(motech_interp_picture_window(1.0, 2.0, 0.5, 0.01, &window) != MOTECH_OK, "an alpha above 1 is refused");
+}
+
+/**
+ * Compares two 4 by 4 matrices bit for bit.
+ *
+ * @param a The first matrix.
+ * @param b The second matrix.
+ * @return True when every element holds the same bits.
+ */
+static bool same_matrix(const float *a, const float *b) {
+    for (int i = 0; i < 16; ++i) {
+        uint32_t left, right;
+        memcpy(&left, &a[i], sizeof left);
+        memcpy(&right, &b[i], sizeof right);
+        if (left != right)
+            return false;
+    }
+    return true;
 }
 
 /**
@@ -235,7 +253,8 @@ static void check_latch(const MoTechRendererApi *api, double yaw, double pitch) 
     pass.projection.matrix[11] = -1.0f;
     pass.projection.matrix[14] = -0.1f;
     const float built[16] = {1.2f, 0, 0, 0, 0, 2.1f, 0, 0, 0, 0, -1.0f, -1.0f, 0, 0, -0.1f, 0};
-    Test_Check(memcmp(pass.projection.matrix, built, sizeof built) == 0, "the fixture lens is the one the check derives from");
+    static_assert(sizeof pass.projection.matrix == sizeof built, "the projection is 4 by 4 floats");
+    Test_Check(same_matrix(pass.projection.matrix, built), "the fixture lens is the one the check derives from");
 
     Test_Check(R_FrameLatch(yaw, pitch) != MOTECH_OK, "a latch outside a frame is refused");
     Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK && R_FramePass(&pass) == MOTECH_OK, "the world frame records");
@@ -262,7 +281,7 @@ static void check_latch(const MoTechRendererApi *api, double yaw, double pitch) 
     atomic_store(&shown_set, false);
     Test_Check(api->end_frame(api->self) == MOTECH_OK, "the replay presents with no latch");
     R_SmpDrain();
-    Test_Check(atomic_load(&shown_set) && memcmp(shown_matrix, built, sizeof built) == 0,
+    Test_Check(atomic_load(&shown_set) && same_matrix(shown_matrix, built),
                "a replay with no latch draws the world as it was built");
     Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK && R_FrameLatch(-yaw, -pitch) == MOTECH_OK, "the replay latches its own turn");
     Test_Check(api->end_frame(api->self) == MOTECH_OK, "the second latched replay presents");
@@ -297,7 +316,7 @@ static int check_presents(const TestMatrixRate *rate, void *user) {
     }
     R_SmpDrain();
     const uint32_t made = atomic_load(&rendered) - drawn, put = atomic_load(&presented) - shown;
-    snprintf(what, sizeof what, "%u Hz display, r_smp %d: %u renders drew %u and presented %u", rate->hz, smp ? 1 : 0, renders, made, put);
+    (void)snprintf(what, sizeof what, "%u Hz display, r_smp %d: %u renders drew %u and presented %u", rate->hz, smp ? 1 : 0, renders, made, put);
     /* inline every render is one picture. The render thread may replace a picture it did not take yet, never all of them. */
     Test_Check(smp ? (made >= 1 && made <= renders && put == made) : (made == renders && put == renders), what);
     return 0;

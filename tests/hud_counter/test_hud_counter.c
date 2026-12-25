@@ -31,14 +31,14 @@ static int near_to(float a, float b, float slack) {
 }
 
 static int source_has(const char *path, const char *needle) {
-    static char text[1 << 20];
+    static char text[1U << 20U];
     FILE *file = fopen(path, "rb");
     if (!file) {
         return -1;
     }
     const size_t length = fread(text, 1, sizeof text - 1, file);
     text[length] = '\0';
-    fclose(file);
+    (void)fclose(file);
     return strstr(text, needle) != NULL;
 }
 

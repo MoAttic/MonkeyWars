@@ -57,14 +57,14 @@ int motech_engine_reset_rng(MoTechEngine *engine) {
     return MOTECH_OK;
 }
 void G_Fatal(const char *format, ...) {
-    fprintf(stderr, "FAIL: the game stopped: %s\n", format);
+    (void)fprintf(stderr, "FAIL: the game stopped: %s\n", format);
     exit(EXIT_FAILURE);
 }
 
 /** Boots a run: the engine seeds the layers and the title level loads. A pin of 0 leaves the seed of the run free. */
 static void boot(uint64_t seed, uint64_t pin) {
     run_seed = seed;
-    snprintf(seed_text, sizeof seed_text, "%llu", (unsigned long long)pin);
+    (void)snprintf(seed_text, sizeof seed_text, "%llu", (unsigned long long)pin);
     Com_RngReseed(seed);
 }
 
@@ -89,7 +89,7 @@ static void check_match(uint64_t seed) {
     for (int i = 0; i < SEATS; ++i) {
         const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[FIRST_SEAT + i];
         if (seat->enabled == 1)
-            Test_Check(seat->variant == (int)(motech_rng_next_u32(stream) >> 1) % 3, "the costumes follow the seed");
+            Test_Check(seat->variant == (int)(motech_rng_next_u32(stream) >> 1U) % 3, "the costumes follow the seed");
     }
     (void)motech_rng_next_u32(stream); /* the arena */
     Test_Check(load_level() == RAPTOR, "a pinned seed loads its first match with the raptor skin");

@@ -4,21 +4,28 @@
  * draws with them), and the sources that used the literals must not carry them again. */
 #include "COMMON/HUD_REFERENCE.H"
 #include "../test_check.h"
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
 static int source_has(const char *path, const char *needle) {
     FILE *f = fopen(path, "rb");
-    static char buf[1 << 20];
+    static char buf[1U << 20U];
     size_t n;
     if (!f) return -1;
     n = fread(buf, 1, sizeof(buf) - 1, f);
     buf[n] = 0;
-    fclose(f);
+    (void)fclose(f);
     return strstr(buf, needle) != NULL;
 }
 
-static int same_bits(float a, float b) { return memcmp(&a, &b, sizeof a) == 0; }
+static int same_bits(float a, float b) {
+    uint32_t left, right;
+    static_assert(sizeof left == sizeof a, "a float is 32 bits");
+    memcpy(&left, &a, sizeof left);
+    memcpy(&right, &b, sizeof right);
+    return left == right;
+}
 
 int main(void) {
     static const char *const sources[] = {

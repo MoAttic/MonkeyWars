@@ -103,7 +103,7 @@ static void check_option_rows(void)
 {
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     for (int bit = 0; bit < ROWS; ++bit) {
-        g_gameSettings.unlockedLevels = 1 << bit;
+        g_gameSettings.unlockedLevels = (s32)(1U << (unsigned)bit);
         for (int row = 0; row < ROWS; ++row)
             Test_Check(row_is_open(row) == (row == bit), "an option row opens with its own bit of the record");
     }

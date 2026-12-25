@@ -10,13 +10,11 @@
 #include "sys/sys_cvars.h"
 #include "ui/mwui_menu.h"
 #include "ui/mwui_theme.h"
+#include "ui/screens/options_rows.h"
 #include "ui/ui_scene.h"
 #include "../split_combos.h"
 #include "../test_audio_table.h"
 #include "../test_check.h"
-
-#include "sys/sys_cvars.c"
-#include "ui/screens/options_rows.c"
 
 static int s_cheats[4];
 static int cheat_is_on(int index) { return s_cheats[index]; }

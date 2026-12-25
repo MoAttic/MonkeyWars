@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Quickmatch's range checks stop with a name instead of clamping, and the weapon id range is named once. */
-#define _POSIX_C_SOURCE 200809L
 #include "PORT/QUICKMATCH.H"
 #include "client/cl_quick_match.h"
 #include <assert.h>

@@ -594,7 +594,7 @@ int main(int argc, char **argv) {
         {"rom_ids_audit", rom_ids_audit}, {"panel_centred", panel_centred}, {"pause_theme", pause_theme},
     };
     if (argc != 2) {
-        fprintf(stderr, "usage: test_pause_options <case>\n");
+        (void)fprintf(stderr, "usage: test_pause_options <case>\n");
         return EXIT_FAILURE;
     }
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
@@ -603,6 +603,6 @@ int main(int argc, char **argv) {
             return EXIT_SUCCESS;
         }
     }
-    fprintf(stderr, "unknown case %s\n", argv[1]);
+    (void)fprintf(stderr, "unknown case %s\n", argv[1]);
     return EXIT_FAILURE;
 }

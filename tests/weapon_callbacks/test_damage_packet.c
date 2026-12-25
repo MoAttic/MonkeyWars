@@ -45,12 +45,8 @@ s32 Player_SetPlayerState(SharedPlayer *player, void *body, s32 next) {
 }
 /* What a victim with a view sees, which none has here. */
 f32 Graphu64_RandomFloat(f32 range) { (void)range; return 0.0f; }
-void Gsky_StartFade(struct GameplayCamera *view, s32 red, s32 green, s32 blue, s32 mode, s32 alpha, s32 duration, s32 delay) {
-    (void)view; (void)red; (void)green; (void)blue; (void)mode; (void)alpha; (void)duration; (void)delay;
-}
-void Gsky_StartEmitter(char *object, f32 x, f32 y, f32 z, f32 scale, s32 value, CVector3 position) {
-    (void)object; (void)x; (void)y; (void)z; (void)scale; (void)value; (void)position;
-}
+void Gsky_StartFade(struct GameplayCamera *, s32, s32, s32, s32, s32, s32, s32) {}
+void Gsky_StartEmitter(char *, f32, f32, f32, f32, s32, CVector3) {}
 
 static void reset(void) {
     memset(&victim, 0, sizeof victim);

@@ -124,7 +124,7 @@ static int count_of(int player, int stat)
  */
 static bool medal(int player, int medal)
 {
-    return g_localPlayerProfiles[player].achievementFlags[medal / 8] >> (medal % 8) & 1;
+    return ((unsigned)g_localPlayerProfiles[player].achievementFlags[medal / 8] >> (unsigned)(medal % 8) & 1U) != 0;
 }
 
 /**
@@ -172,22 +172,26 @@ static void match(void)
     s_saves = 0;
 }
 
+/** What a seat did in the match: frags and deaths by others. */
+typedef struct {
+    int frags, deaths;
+} Tally;
+
 /**
  * Seats a player who fired enough shots for a medal.
  * @param slot The settings slot.
  * @param bot 1 for a bot, 0 for a human.
- * @param frags The frags.
- * @param deaths The deaths by others.
+ * @param tally The frags and deaths.
  * @return The record.
  */
-static Shared_PlayerSettingsRecord *seat(int slot, int bot, int frags, int deaths)
+static Shared_PlayerSettingsRecord *seat(int slot, int bot, Tally tally)
 {
     Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[slot];
     record->enabled = 1;
     record->locked = (u8)bot;
     record->rank = NO_TEAM;
-    record->score = (s16)frags;
-    record->unknown02 = (s16)deaths;
+    record->score = (s16)tally.frags;
+    record->unknown02 = (s16)tally.deaths;
     g_playerCountedShots[slot] = SHOTS;
     return record;
 }
@@ -196,9 +200,9 @@ static Shared_PlayerSettingsRecord *seat(int slot, int bot, int frags, int death
 static void two_humans(void)
 {
     match();
-    seat(0, 0, 12, 3);
-    seat(1, 0, 5, 0)->total = 5;
-    seat(7, 1, 2, 9);
+    seat(0, 0, (Tally){12, 3});
+    seat(1, 0, (Tally){5, 0})->total = 5;
+    seat(7, 1, (Tally){2, 9});
     g_localPlayerProfiles[0].player = 0;
     g_localPlayerProfiles[0].plays[ARENA] = 1;
     g_localPlayerProfiles[0].wins = 995;
@@ -236,8 +240,8 @@ static void tied_teams(void)
 {
     match();
     g_currentResultMode.kind = RESULTS_GOAL_TEAM_FRAGS;
-    seat(0, 0, 4, 2)->rank = 1;
-    seat(1, 0, 9, 2)->rank = 0;
+    seat(0, 0, (Tally){4, 2})->rank = 1;
+    seat(1, 0, (Tally){9, 2})->rank = 0;
     g_gameSettings.counters.scores[0] = 9;
     g_gameSettings.counters.scores[1] = 9;
     open_results();
@@ -257,7 +261,7 @@ static void titles(void)
         {"MASTER", 34},    {"TYRANT", 37},    {"WARSLAVE", 40}, {"GODHAND", 45},  {"CHIEFTAIN", 50},
     };
     match();
-    seat(0, 0, 0, 0);
+    seat(0, 0, (Tally){0, 0});
     int held = 0;
     for (size_t i = 0; i < sizeof ranks / sizeof ranks[0]; i++) {
         for (; held < ranks[i].medals; held++) {
@@ -271,9 +275,9 @@ static void titles(void)
 static void bot_wins(void)
 {
     match();
-    seat(0, 0, 4, 2);
-    seat(1, 0, 3, 0);
-    seat(6, 1, 20, 0);
+    seat(0, 0, (Tally){4, 2});
+    seat(1, 0, (Tally){3, 0});
+    seat(6, 1, (Tally){20, 0});
     open_results();
     for (int player = 0; player < BADGES_PLAYERS; player++) {
         Test_Check(count_of(player, BADGES_STAT_WINS) == 0, "no human wins a match a bot won");
@@ -288,9 +292,9 @@ static void bot_wins(void)
 static void one_human(void)
 {
     match();
-    seat(0, 0, 9, 0)->total = 5;
-    seat(6, 1, 1, 0);
-    seat(7, 1, 1, 0);
+    seat(0, 0, (Tally){9, 0})->total = 5;
+    seat(6, 1, (Tally){1, 0});
+    seat(7, 1, (Tally){1, 0});
     open_results();
     Test_Check(count_of(0, BADGES_STAT_WINS) == 1, "a win against bots is a win");
     Test_Check(g_localPlayerProfiles[0].plays[ARENA] == 0 && count_of(0, BADGES_STAT_MEDALS) == 0,
@@ -305,8 +309,8 @@ static void trial(void)
         g_gameSettings.controllerMode = MODE_TWO_PLAYER_TRIAL;
         g_gameSettings.counters.humanWon = won;
         g_selectedLevelId = BOSS_ARENA;
-        seat(0, 0, 12, 3);
-        seat(1, 0, 5, 0);
+        seat(0, 0, (Tally){12, 3});
+        seat(1, 0, (Tally){5, 0});
         g_localPlayerProfiles[0].player = 0;
         open_results();
         Test_Check(count_of(0, BADGES_STAT_KILLS) == 12 && count_of(0, BADGES_STAT_DEATHS) == 3, "a trial adds its kills and deaths");
@@ -322,7 +326,7 @@ static void trial(void)
 static void limits(void)
 {
     match();
-    seat(0, 0, 12, 3);
+    seat(0, 0, (Tally){12, 3});
     g_localPlayerProfiles[0].player = 0;
     g_localPlayerProfiles[0].wins = CAP - 1;
     g_localPlayerProfiles[0].kills = CAP;

@@ -36,7 +36,7 @@ s32 Control_IsSnapshotActive(void) {
 const char g_loadSavePersistentData[26];
 u64 g_worldSnapshotNoteData[22528 / 8];
 void G_Fatal(const char *format, ...) {
-    fprintf(stderr, "FAIL: the game stopped: %s\n", format);
+    (void)fprintf(stderr, "FAIL: the game stopped: %s\n", format);
     exit(EXIT_FAILURE);
 }
 const CacheSectionSet *Cache_RootSections(void) {
@@ -52,17 +52,7 @@ s32 Cache_SectionSize(const CacheSectionSet *set, s32 index) {
     (void)index;
     G_Fatal("the preview read the pack");
 }
-void *Cache_RequestResource(s32 unused, u32 key, u32 source, u32 size, u32 mode, uintptr_t owner, void *tag,
-                            const char *spare, u32 direct) {
-    (void)unused;
-    (void)key;
-    (void)source;
-    (void)size;
-    (void)mode;
-    (void)owner;
-    (void)tag;
-    (void)spare;
-    (void)direct;
+void *Cache_RequestResource(s32, u32, u32, u32, u32, uintptr_t, void *, const char *, u32) {
     G_Fatal("the preview read the pack");
 }
 void Cache_ReleaseResource(void *cache, void *resource) {
@@ -92,7 +82,7 @@ s32 Scene_FindPlacedObjectsByKey(void *scene, s32 kind, s32 key, Shared_Placed *
 void Scene_LoadLevelResources(void *scene, s32 target, s32 allowTransition) {
     (void)allowTransition;
     Test_Check(scene == &world && target == LEVEL, "the chosen level loads");
-    g_gameSettings.unlockedLevels |= unlock_on_load;
+    g_gameSettings.unlockedLevels = (s32)((u32)g_gameSettings.unlockedLevels | (u32)unlock_on_load);
     ++loads;
 }
 struct CCameraText_t *Gsky_PostScaledScreenMessage(void *owner, void *pool, u8 *text, f32 size) {

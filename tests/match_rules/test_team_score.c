@@ -24,7 +24,8 @@ extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
                                        struct Dest *behavior,
                                        struct CDamageInfo_t *damageInfo);
 
-enum { KILLER, VICTIM, PLAYERS, TEAMS = 5, START_POINTS = 10, PLAYER_ACTOR = 0x300000 };
+enum { KILLER, VICTIM, PLAYERS };
+enum { TEAMS = 5, START_POINTS = 10, PLAYER_ACTOR = 0x300000 };
 
 /* The state the unit reads. */
 Shared_World g_world;
@@ -93,7 +94,7 @@ void Gsky_PostScaledScreenMessage(void *owner, void *view, char *text, f32 size)
     (void)size;
 }
 void CopyString(char *out, const char *in) {
-    (void)strcpy(out, in);
+    memcpy(out, in, strlen(in) + 1U);
 }
 
 typedef struct Rules {

@@ -118,7 +118,7 @@ static void check_loop(void (*steer)(void *), uint32_t cue) {
     const uint32_t own = next_voice - 1;
     static Shared_Particle other;
     other = (Shared_Particle){};
-    Particle_PlayAttachedSound(&other, cue);
+    Particle_PlayAttachedSound(&other, (s32)cue);
     playing[own] = 0;
     steer(&particle);
     Test_Check(plays == 4 && (uintptr_t)particle.sound == next_voice - 1, "each particle keeps a voice of its own");

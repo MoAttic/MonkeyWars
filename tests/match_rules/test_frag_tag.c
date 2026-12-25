@@ -93,12 +93,9 @@ void Scene_ChangeInstanceModel(void *world, void *player, s32 model, s32 animati
     (void)animation;
     s_model = model;
 }
-void Playerai_DrawProjectedAimIcon(void *view, CVector3 *position, s32 icon, f32 time, f32 scale, f32 alpha) {
+void Playerai_DrawProjectedAimIcon(void *view, CVector3 *position, s32 icon, f32, f32, f32) {
     (void)view;
     (void)position;
-    (void)time;
-    (void)scale;
-    (void)alpha;
     Test_Check(icon == AIM_ICON, "the aim HUD draws the aim icon");
     ++s_icons;
 }
@@ -190,7 +187,7 @@ static void check_flip(void) {
     s_players[1].record->controlMode = 1;
     s_players[1].record->character = 11;
     step();
-    Test_Check(s_players[1].health == BODY_HEALTH << 8, "a boss takes the health of its body while the boss rule is off");
+    Test_Check(s_players[1].health == BODY_HEALTH * 256, "a boss takes the health of its body while the boss rule is off");
 }
 
 /** The end of a round is flagged in the record with and without teams, so the round end can begin. */

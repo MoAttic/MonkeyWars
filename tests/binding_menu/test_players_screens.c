@@ -199,11 +199,11 @@ static void bindings_tabs(void)
         char key[24];
         int row = 0;
         for (; labels[tab][row]; ++row) {
-            snprintf(key, sizeof key, "bind.row.%d", row);
+            (void)snprintf(key, sizeof key, "bind.row.%d", row);
             const char *text = words(key);
             TEST_CHECK(text && !strcmp(text, labels[tab][row]));
         }
-        snprintf(key, sizeof key, "bind.row.%d", row);
+        (void)snprintf(key, sizeof key, "bind.row.%d", row);
         TEST_CHECK(words(key) == nullptr && !Players_CaptureCell(row, 0));
         Players_CategoryTurn(1);
     }

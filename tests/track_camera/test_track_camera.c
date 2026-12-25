@@ -35,7 +35,7 @@ int main(void)
 
     blank_pose(&camera);
     blank_pose(&reference);
-    Test_Check(memcmp(&camera, &reference, sizeof camera) == 0,
+    Test_Check(memcmp((const unsigned char *)&camera, (const unsigned char *)&reference, sizeof camera) == 0,
                "the pose touches neither the roll, the second heading term, the state counters nor the pointers");
 
     /* The heading a sequence view reads is the first term plus the third: the third stays what it was. */

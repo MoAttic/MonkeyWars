@@ -31,26 +31,25 @@ static char *read_text_file(const char *path)
     FILE *f = fopen(path, "rb");
     long sz;
     char *buf;
-    size_t got;
     if (!f)
         return NULL;
     if (fseek(f, 0, SEEK_END) != 0) {
-        fclose(f);
+        (void)fclose(f);
         return NULL;
     }
     sz = ftell(f);
     if (sz <= 0 || fseek(f, 0, SEEK_SET) != 0) {
-        fclose(f);
+        (void)fclose(f);
         return NULL;
     }
-    buf = (char *)malloc((size_t)sz + 1U);
+    /* Zeroed, so the text ends where the read ends. */
+    buf = (char *)calloc((size_t)sz + 1U, 1U);
     if (!buf) {
-        fclose(f);
+        (void)fclose(f);
         return NULL;
     }
-    got = fread(buf, 1, (size_t)sz, f);
-    buf[got] = '\0';
-    fclose(f);
+    (void)fread(buf, 1, (size_t)sz, f);
+    (void)fclose(f);
     return buf;
 }
 
@@ -123,14 +122,19 @@ static void load_rom_character_names(void)
 }
 
 /* Matches Menu_GetGlyphAdvance in code/game/src/MENU/PAK/MENU/MENU_CREATEMENUFROMTEMPLATE.c. */
-static float glyph_advance(unsigned char ch, unsigned char next_ch, float scale, float special_advance)
+typedef struct {
+    float scale;
+    float special_advance;
+} GlyphPen;
+
+static float glyph_advance(unsigned char ch, unsigned char next_ch, GlyphPen pen)
 {
     float factor = 1.0f;
     switch (ch) {
     case 36:
     case 38:
     case 126:
-        return special_advance;
+        return pen.special_advance;
     case 73:
     case 105:
         factor = 0.5f;
@@ -156,7 +160,7 @@ static float glyph_advance(unsigned char ch, unsigned char next_ch, float scale,
     default:
         break;
     }
-    return factor * scale;
+    return factor * pen.scale;
 }
 
 static float measure_line(const char *text, float scale, float special_advance)
@@ -165,7 +169,7 @@ static float measure_line(const char *text, float scale, float special_advance)
     const unsigned char *p = (const unsigned char *)text;
     while (p && *p && *p != '\n') {
         unsigned char c = *p++;
-        total += glyph_advance(c, *p, scale, special_advance);
+        total += glyph_advance(c, *p, (GlyphPen){.scale = scale, .special_advance = special_advance});
     }
     return total;
 }
@@ -237,7 +241,7 @@ static void check_glyph_layout(const char *line)
             while (*p && *p != '\n') {
                 unsigned char ch = *p++;
                 unsigned char next = *p;
-                float adv = glyph_advance(ch, next, pen_unit, pen_unit);
+                float adv = glyph_advance(ch, next, (GlyphPen){.scale = pen_unit, .special_advance = pen_unit});
                 float step = adv * sx;
                 float shifted_step = ((x + step) + hud_shift) - (x + hud_shift);
                 float expected_ratio = (adv / pen_unit) * (pen_unit / tile_w);
@@ -302,7 +306,7 @@ static void check_prefix_kill_lines(void)
             assert_no_gap_in_line(slot);
             if (p < 4 && strchr(stat_name, ' ') == NULL) {
                 char expected[SLOT_CAPACITY];
-                snprintf(expected, sizeof expected, "%s%s", prefixes[p], stat_name);
+                (void)snprintf(expected, sizeof expected, "%s%s", prefixes[p], stat_name);
                 Test_Check(strcmp(slot, expected) == 0, "English unpadded kill line stays byte-identical to cartridge");
             }
             if (n < 6 || strchr(stat_name, ' ') != NULL)
@@ -421,7 +425,7 @@ static void check_partner_status_lines(void)
 
             /* Also verify the exact two-step path used in Player_FormatPlayerPartnerStatus. */
             Player_CopyTrimmedName(clean, sizeof clean, g_pool_names[n]);
-            snprintf(via_sprintf, sizeof via_sprintf, named_formats[f], clean);
+            (void)snprintf(via_sprintf, sizeof via_sprintf, named_formats[f], clean);
             Player_CollapseKillSpaces(via_sprintf);
             assert_no_gap_in_line(via_sprintf);
             if (strlen(g_pool_names[n]) < sizeof clean)
@@ -436,7 +440,7 @@ static void check_partner_status_lines(void)
             assert_no_gap_in_line(out);
 
             Player_CopyTrimmedName(clean, sizeof clean, padded_names[p]);
-            snprintf(via_sprintf, sizeof via_sprintf, named_formats[f], clean);
+            (void)snprintf(via_sprintf, sizeof via_sprintf, named_formats[f], clean);
             Player_CollapseKillSpaces(via_sprintf);
             Test_Check(strcmp(out, via_sprintf) == 0, "padded name status matches across both paths");
             check_glyph_layout(out);
@@ -462,7 +466,7 @@ static void check_partner_status_lines(void)
     /* Top-right kill ticker normalization (PLAYER_UPDATEPLAYERCAMERA.c). */
     for (size_t p = 0; p < sizeof padded_names / sizeof padded_names[0]; ++p) {
         char ticker[16];
-        snprintf(ticker, sizeof ticker, "%s", padded_names[p]);
+        (void)snprintf(ticker, sizeof ticker, "%s", padded_names[p]);
         Player_CollapseKillSpaces(ticker);
         assert_no_gap_in_line(ticker);
         check_glyph_layout(ticker);

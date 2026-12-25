@@ -52,7 +52,7 @@ int main(void) {
     Test_Check(memcmp(first, other, sizeof first) != 0, "another seed draws differently");
     Test_Check(!same_setup(&first_setup, &other_setup), "another seed draws another setup");
 
-    run_seed(SEED + (UINT64_C(1) << 32), high, &high_setup);
+    run_seed(SEED + (UINT64_C(1) << 32U), high, &high_setup);
     Test_Check(memcmp(first, high, sizeof first) != 0, "the high half of a seed counts");
     return 0;
 }

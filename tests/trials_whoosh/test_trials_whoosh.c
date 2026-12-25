@@ -78,11 +78,13 @@ _Noreturn void G_Fatal(const char *format, ...) {
 }
 
 s32 Defs_TestBit(void *bits, s32 index);
-s32 Defs_TestBit(void *bits, s32 index) { return ((const u8 *)bits)[index / 8] >> (index % 8) & 1; }
+s32 Defs_TestBit(void *bits, s32 index) {
+    return (s32)((unsigned)((const u8 *)bits)[index / 8] >> (unsigned)(index % 8) & 1U);
+}
 void Defs_SetBitValue(u8 *bits, s32 index, s32 value);
 void Defs_SetBitValue(u8 *bits, s32 index, s32 value) {
-    const u8 mask = (u8)(1 << (index % 8));
-    bits[index / 8] = (u8)(value ? bits[index / 8] | mask : bits[index / 8] & ~mask);
+    const unsigned mask = 1U << (unsigned)(index % 8);
+    bits[index / 8] = (u8)(value ? (unsigned)bits[index / 8] | mask : (unsigned)bits[index / 8] & ~mask);
 }
 
 /* The pack names level n "level n" in small letters, so the map has to raise them. */
@@ -249,7 +251,7 @@ static void trees(void) {
     for (int i = 0; i < def_count; ++i) {
         int focus = 0, rows = 0;
         char line[160];
-        snprintf(line, sizeof line, "screen %d is registered, valid and answers every row", owners[i]);
+        (void)snprintf(line, sizeof line, "screen %d is registered, valid and answers every row", owners[i]);
         const int valid = defs[i].owner == owners[i] && UI_ScreenCheck(&defs[i], why, sizeof why) == MOTECH_OK;
         const MwuiNode *root = valid ? defs[i].build(defs[i].state, &focus) : nullptr;
         check(valid && root && focus > 0 && walk(&defs[i], root, &rows) && rows > 0, line);
@@ -574,7 +576,7 @@ int main(void) {
     badges();
     refusals();
     if (failures) {
-        fprintf(stderr, "%d check(s) failed\n", failures);
+        (void)fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;
     }
     return 0;

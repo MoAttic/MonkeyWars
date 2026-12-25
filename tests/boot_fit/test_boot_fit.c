@@ -27,12 +27,12 @@ static int near_f(double a, double b) { return fabs(a - b) < 1e-3; }
 
 static int source_has(const char *path, const char *needle) {
     FILE *f = fopen(path, "rb");
-    static char buf[1 << 20];
+    static char buf[1U << 20U];
     size_t n;
     if (!f) return -1;
     n = fread(buf, 1, sizeof(buf) - 1, f);
     buf[n] = 0;
-    fclose(f);
+    (void)fclose(f);
     return strstr(buf, needle) != NULL;
 }
 

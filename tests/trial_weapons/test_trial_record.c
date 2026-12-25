@@ -100,7 +100,7 @@ int G_MenuOpenCharacterSelect(void)
 
 static bool bit(const u8 *bits, int index)
 {
-    return bits[index / 8] >> (index % 8) & 1;
+    return ((unsigned)bits[index / 8] >> (unsigned)(index % 8) & 1U) != 0;
 }
 
 /** A won trial with a player of a card in the first seat: card slot 2, profile 1. */

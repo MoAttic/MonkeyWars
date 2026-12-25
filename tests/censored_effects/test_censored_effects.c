@@ -15,6 +15,7 @@ int main(void)
     }
     assert(!Censored_IsAnimationVariant(CENSORED_ANIMATION_VARIANT_LAST + 1));
     /* The ranges are the four effects the German directory omits. */
-    assert(CENSORED_ANIMATION_VARIANT_LAST - CENSORED_ANIMATION_VARIANT_FIRST + 1 == 4);
+    static_assert(CENSORED_ANIMATION_VARIANT_LAST - CENSORED_ANIMATION_VARIANT_FIRST + 1 == 4,
+                  "the animation variants are four effects");
     return 0;
 }

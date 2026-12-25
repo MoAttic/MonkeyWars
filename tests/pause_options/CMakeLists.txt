@@ -12,7 +12,9 @@ target_include_directories(test_pause_options PRIVATE "${PROJECT_SOURCE_DIR}" "$
 target_link_libraries(test_pause_options PRIVATE motech_pointer motech_core motech_ui m)
 target_compile_options(test_pause_options PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 # The options rows over the real cvar table: direct levels, reverse turns, cvar backing and no touch rows.
-add_executable(test_options_levels test_options_levels.c)
+add_executable(test_options_levels test_options_levels.c
+    "${PROJECT_SOURCE_DIR}/code/sys/sys_cvars.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/options_rows.c")
 target_include_directories(test_options_levels PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code")
 target_link_libraries(test_options_levels PRIVATE rw_engine m)
 target_compile_options(test_options_levels PRIVATE -Wall -Wextra -Werror -UNDEBUG)

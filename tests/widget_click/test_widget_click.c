@@ -431,7 +431,8 @@ static void check_back(int owner, const Window *window)
  */
 int main(void)
 {
-    const MoTechEngineConfig cfg = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
+    const MoTechEngineConfig cfg = {.table = {(uint32_t)sizeof(MoTechEngineConfig),
+                                              ((uint32_t)MOTECH_ABI_MAJOR << 16U) | (uint32_t)MOTECH_ABI_MINOR},
                                     .tick_rate = SYS_ENGINE_TICK_RATE,
                                     .fs = motech_fs_host()};
     MoTechEngine *engine = motech_engine_create(&cfg);

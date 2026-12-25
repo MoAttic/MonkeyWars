@@ -38,7 +38,7 @@ static inline uint64_t sys_prewarm_limit(uint64_t available, uint64_t used, uint
 }
 
 /* The most staging memory one run of a texture upload takes. A larger set goes in runs, each finished before the next. */
-#define SYS_UPLOAD_RUN_BYTES UINT64_C(8388608)
+#define SYS_UPLOAD_RUN_BYTES UINT64_C(1048576)
 
 /* Whether a texture of `next` bytes joins a run that holds `held`. The first texture of a run always does, so a texture
  * larger than a run goes alone. */

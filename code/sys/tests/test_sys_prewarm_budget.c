@@ -77,10 +77,11 @@ int main(void) {
     const uint64_t huge = 20000ull * 10984ull * 8u;
     check(!sys_prewarm_may_continue(256 * mib, huge, huge + 4 * mib), "a target larger than the board stops at once");
 
-    /* texture uploads go in runs of at most 8 MiB of staging memory */
+    /* texture uploads go in runs of at most 1 MiB of staging memory */
     check(sys_upload_fits(0, 20000ull * 10984ull * 4u), "a texture larger than a run goes alone");
     check(!sys_upload_fits(20000ull * 10984ull * 4u, 4), "nothing joins a run past the bound");
-    check(sys_upload_fits(1337ull * 777u * 4u, 419ull * 1999u * 4u), "two textures inside the bound share a run");
+    check(sys_upload_fits(419ull * 199u * 4u, 133ull * 77u * 4u), "two textures inside the bound share a run");
+    check(!sys_upload_fits(419ull * 1999u * 4u, 4), "a 419 by 1999 texture fills a run alone");
     check(sys_upload_fits(SYS_UPLOAD_RUN_BYTES - 4u, 4), "a run fills to the bound");
     check(!sys_upload_fits(SYS_UPLOAD_RUN_BYTES - 4u, 8), "a texture past the bound starts the next run");
     check(!sys_upload_fits(4, UINT64_MAX), "a huge size does not wrap into the run");

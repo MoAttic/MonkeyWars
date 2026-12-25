@@ -500,6 +500,7 @@ static bool copy_textures(const RenderResources *set, const R_Mesh *mesh, size_t
         const R_Texture *source = &mesh->textures[i];
         uint32_t lw = source->width, lh = source->height;
         const uint32_t levels = mip_levels_for(lw, lh);
+        Sys_CrashProgress();
         for (uint32_t level = 0; level < levels; ++level) {
             const SDL_GPUTextureTransferInfo from = {.transfer_buffer = upload,
                                                      .offset = (uint32_t)offset,

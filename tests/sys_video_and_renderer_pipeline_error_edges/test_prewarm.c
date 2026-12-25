@@ -1,0 +1,166 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The pipeline prewarm of code/sys/sys_video.c: its order, its progress bar and every way it stops
+ * or fails. */
+#include "harness.h"
+#include "sys/sys_progress_bar.h"
+#include <math.h>
+
+enum { WIDTH = 640, HEIGHT = 480 };
+
+static void states_in_table_order(unsigned count) {
+    CHECK(harness_seen.state_count == count);
+    for (unsigned i = 0; i < count; ++i) {
+        SysPipelineState wanted;
+        CHECK(sys_pipeline_state(i, &wanted));
+        const SysPipelineState *seen = &harness_seen.states[i];
+        CHECK(seen->depth_test == wanted.depth_test && seen->depth_write == wanted.depth_write);
+        CHECK(seen->cull == wanted.cull && seen->blend == wanted.blend);
+    }
+}
+
+/* The clip space right edge of the bar's fill at a fraction. */
+static float fill_edge(float fraction) {
+    const SysProgressBar bar = sys_progress_bar(sys_progress_boot_track(WIDTH, HEIGHT), fraction);
+    return 2.0f * (float)(bar.fill.x + (int32_t)bar.fill.width) / (float)WIDTH - 1.0f;
+}
+
+/* Runs one more prewarm on the open window with the switches as they are now. */
+static bool again(void) {
+    harness_seen.state_count = 0;
+    harness_seen.fill_right = -2.0f;
+    harness_log_clear();
+    return Sys_PrewarmPipelines();
+}
+
+static void healthy(void) {
+    CHECK(Sys_VideoInit("prewarm", WIDTH, HEIGHT));
+    states_in_table_order(SYS_PIPELINE_STATES);
+    CHECK(harness_logged("pipeline prewarm first frame took") &&
+          harness_logged("pipeline prewarm took"));
+    CHECK(fabsf(harness_seen.fill_right - fill_edge(1.0f)) < 1e-6f);
+    CHECK(!Sys_VideoPrewarming());
+}
+
+static void progress_range(void) {
+    static const float ranges[][3] = {
+        {0.25f, 0.5f, 0.5f}, {-3.0f, 7.0f, 1.0f}, {0.75f, 0.25f, 0.75f}, {NAN, 0.5f, 0.5f}};
+    for (size_t i = 0; i < sizeof ranges / sizeof ranges[0]; ++i) {
+        harness_reset();
+        Sys_VideoSetPrewarmRange(ranges[i][0], ranges[i][1]);
+        CHECK(again());
+        CHECK(fabsf(harness_seen.fill_right - fill_edge(ranges[i][2])) < 1e-6f);
+    }
+    Sys_VideoSetPrewarmRange(0.0f, 1.0f);
+}
+
+static void stops(void) {
+    /* No swapchain image for a few frames: each is drawn again and no state is lost or doubled. */
+    harness_reset();
+    harness_fail.skip_frames = 5;
+    CHECK(again());
+    states_in_table_order(SYS_PIPELINE_STATES);
+
+    /* Never an image: the wait is bounded and the states are left for first use. */
+    harness_reset();
+    harness_fail.skip_frames = 100000;
+    unsigned draws = harness_seen.draws;
+    CHECK(again());
+    CHECK(harness_seen.state_count == 0 && harness_logged("gave no room for a frame"));
+    CHECK(harness_seen.draws - draws < 500);
+
+    /* A slow device: the time budget ends the loop with a full bar. */
+    harness_reset();
+    harness_fail.frame_ns = 900000000u;
+    CHECK(again());
+    CHECK(harness_seen.state_count > 0 && harness_seen.state_count < SYS_PIPELINE_STATES);
+    CHECK(harness_logged("states within its time"));
+    states_in_table_order(harness_seen.state_count);
+    CHECK(fabsf(harness_seen.fill_right - fill_edge(1.0f)) < 1e-6f);
+
+    /* A small machine: the memory bound ends the loop. */
+    harness_reset();
+    harness_fail.available_kib = 1024;
+    harness_fail.rss_growth_pages = 70; /* two frames pass half of the 1 MiB of room */
+    CHECK(again());
+    CHECK(harness_seen.state_count > 0 && harness_seen.state_count < SYS_PIPELINE_STATES);
+    CHECK(harness_logged("bounded by memory"));
+    states_in_table_order(harness_seen.state_count);
+}
+
+static void failures(void) {
+    char error[512];
+    harness_reset();
+    harness_fail.draw = true;
+    CHECK(!again() && !Sys_VideoPrewarming());
+
+    harness_reset();
+    harness_fail.present = true;
+    CHECK(!again());
+
+    harness_reset();
+    harness_fail.state_calloc = true;
+    CHECK(!again());
+    CHECK(harness_logged("allocate prewarm states"));
+
+    harness_reset();
+    harness_fail.window_size = true;
+    CHECK(!again());
+    CHECK(harness_logged("size the prewarm frames"));
+
+    harness_reset();
+    CHECK(Sys_SetRenderSize(20000, 10984));
+    CHECK(!again());
+    CHECK(harness_logged("prepare render targets"));
+    CHECK(Sys_SetRenderSize(0, 0));
+
+    /* Every command list allocation may fail: the prewarm says so and frees what it made. */
+    long refused = 0;
+    for (;; ++refused) {
+        harness_reset();
+        harness_alloc_fail_at(refused);
+        (void)Sys_PrewarmPipelines();
+        if (!harness_alloc_ok())
+            break;
+    }
+    CHECK(refused > 0);
+
+    /* The boot font: an atlas the device refuses, then text the font cannot set. */
+    static SysBootFont blank, solid;
+    harness_font(&blank, 0);
+    harness_font(&solid, 3);
+    harness_reset();
+    harness_fail.upload = true;
+    Sys_VideoSetBootFont(&solid);
+    CHECK(!again());
+    CHECK(!Sys_VideoDrawLoadingBar(0.5f, "PREPARING SHADERS"));
+    harness_fail.upload = false;
+    CHECK(again());
+    states_in_table_order(SYS_PIPELINE_STATES);
+    CHECK(Sys_VideoDrawLoadingBar(0.5f, "PREPARING SHADERS"));
+    Sys_VideoSetBootFont(&blank);
+    CHECK(!again());
+    Sys_GetLastError(error, sizeof error);
+    CHECK(strstr(error, "set the boot bar text"));
+    CHECK(!Sys_VideoDrawLoadingBar(0.5f, NULL));
+    Sys_VideoSetBootFont(NULL);
+}
+
+static void init_survives_a_failed_prewarm(void) {
+    Sys_VideoShutdown();
+    harness_reset();
+    harness_fail.draw = true;
+    CHECK(Sys_VideoInit("prewarm", WIDTH, HEIGHT));
+    CHECK(harness_logged("pipeline prewarm did not finish"));
+}
+
+int main(void) {
+    harness_begin();
+    CHECK(!Sys_PrewarmPipelines()); /* before any window */
+    healthy();
+    progress_range();
+    stops();
+    failures();
+    init_survives_a_failed_prewarm();
+    harness_end();
+    return EXIT_SUCCESS;
+}

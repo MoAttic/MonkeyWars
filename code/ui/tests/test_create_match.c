@@ -39,6 +39,8 @@ static struct {
     int part[RECORDS];    /* the alpha of the last of them */
     int opaque[RECORDS];  /* those drawn at full alpha */
     int most[RECORDS];    /* the strongest alpha of any of them */
+    float area[RECORDS];  /* the pixels all of them cover */
+    bool alphas[RECORDS][256]; /* the alphas any of them was drawn at */
     MwuiRect span[RECORDS]; /* the box around every quad of each archive picture */
     MwuiRect rock;          /* the box around every quad of the rock */
     MwuiRect icon[UI_SELECT_PACKS]; /* the box of the portrait of each pack character */
@@ -124,6 +126,8 @@ static int r_quad(void *self, const MoTechQuad *quad) {
             s_drawn.part[i] = quad->color.a;
             s_drawn.opaque[i] += quad->color.a == 255;
             s_drawn.most[i] = quad->color.a > s_drawn.most[i] ? quad->color.a : s_drawn.most[i];
+            s_drawn.area[i] += quad->dst.w * quad->dst.h;
+            s_drawn.alphas[i][quad->color.a] = true;
             cover(&s_drawn.span[i], quad);
         }
     }
@@ -534,10 +538,15 @@ static void check_characters(const UI_Assets *assets) {
     draw_everywhere(assets, "character select with one player");
     Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_RIGHT) && shows(UI_ART_GLASS_LEFT) && shows(UI_ART_GLASS_RIGHT),
                "the steel bays stand on both sides of the glass");
-    /* At 1920 by 1080 one column of squares stands on each side, each the picture of a square repeated down its 204 rows. */
-    Test_Check(s_drawn.picture[picture_of(UI_ART_CELL)] == 18 + 2 * ((204 + PICTURE - 1) / PICTURE),
+    /* At 1920 by 1080 one column of squares stands on each side of the three of the grid, each 6 squares of 34 cells high.
+     * The squares at the ends of the glass are drawn in bands, so their pixels are counted and not their quads. */
+    const int square = picture_of(UI_ART_CELL);
+    const float side = 34.0f * 1080.0f / 222.0f;
+    Test_Check(fabsf(s_drawn.area[square] / (side * side) - 30.0f) < 0.5f,
                "the grid has eighteen squares and a column beside it on each side");
-    Test_Check(s_drawn.part[picture_of(UI_ART_CELL)] == 80 * 38 / 100, "the squares beside the grid are fainter than its own");
+    Test_Check(s_drawn.most[square] == 80 && s_drawn.alphas[square][80 * 38 / 100],
+               "the squares beside the grid are fainter than its own");
+    Test_Check(s_drawn.alphas[square][2], "the squares clear with the glass at its ends");
     Test_Check(shows(UI_ART_MEDALLION_LEFT) && shows(UI_ART_MEDALLION_RIGHT), "each strap has its round button");
     Test_Check(shows("0035") && shows("0022") && shows("0032") && shows("0027") && shows(UI_ART_PORTRAIT_RANDOM) && !shows("0021"),
                "the unlocked characters and the question mark have their portraits and a locked one has none");

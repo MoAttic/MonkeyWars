@@ -282,8 +282,12 @@ static MwuiNode build_grid(const UI_SelectState *state) {
     static const char *const cursors[UI_SELECT_PLAYERS] = UI_ART_CURSORS;
     static PageNodes page;
     page.count = 0;
+    /* The squares run the whole height of the glass, so they clear at its two ends with it. */
+    const MwuiSoft ends = {GLASS_TOP, GLASS_END, PAGE_SOFT_ROWS};
     for (int i = 0; i < GRID_COLUMNS * GRID_ROWS; i++) {
-        add(&page, picture(UI_ART_CELL, square_cells(i % GRID_COLUMNS, i / GRID_COLUMNS), GRID_ALPHA));
+        MwuiNode square = picture(UI_ART_CELL, square_cells(i % GRID_COLUMNS, i / GRID_COLUMNS), GRID_ALPHA);
+        square.soft = ends;
+        add(&page, square);
     }
     for (int ring = 0; ring < RINGS_MAX; ring++) {
         const int beside[] = {-1 - ring, GRID_COLUMNS + ring};
@@ -292,7 +296,7 @@ static MwuiNode build_grid(const UI_SelectState *state) {
             MwuiCells column = square_cells(beside[side], 0);
             column.h = GRID_CELL * GRID_ROWS;
             add(&page, (MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_CELL, .fit = MWUI_FIT_TILE_DOWN, .spare = 1,
-                                  .alpha = PageRingAlpha(ring, GRID_ALPHA), .cells = column});
+                                  .alpha = PageRingAlpha(ring, GRID_ALPHA), .cells = column, .soft = ends});
         }
     }
     for (int i = 0; i < UI_SELECT_ROSTER; i++) {

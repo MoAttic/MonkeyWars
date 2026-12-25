@@ -85,7 +85,7 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
         d.y = player->actor.position0.y - self->position0.y;
         d.z = player->actor.position0.z - self->position0.z;
         distance = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
-        if ((f32)(s32)distance < 122.88f) {
+        if (distance < 123.0f) {
             LV_FIELD(profile, u8, 143) = 0;
             LV_FIELD(profile, u8, 144) = 1;
             LV_FIELD(profile, u16, 8) += 1;

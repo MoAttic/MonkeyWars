@@ -34,7 +34,7 @@ enum {
     CLIMB_ROW_AGAIN,
     CLIMB_ROW_SAME_SEED,
     CLIMB_ROW_QUIT,
-    CLIMB_ROW_OK,
+    CLIMB_ROW_CONTINUE,    /* closes the notice of a lost match */
     CLIMB_ROW_OFFER = 20,  /* plus the offer */
     CLIMB_ROW_SLOT = 30,   /* plus the slot */
     CLIMB_ROW_GRAPH = 100  /* plus the place of an authored graph */
@@ -44,7 +44,7 @@ enum { CLIMB_WORDS = 48, CLIMB_SLOTS = 6, CLIMB_CHOICES = 2, CLIMB_LINES = 5, CL
 
 /** An item as the pages draw it. */
 typedef struct ClimbItem {
-    int picture;            /* the archive record of its badge, -1 for none */
+    int picture;            /* the archive record of its badge, or a CONSOLE_PICTURE value (console_frame.h) */
     char name[CLIMB_WORDS];
     bool shut;              /* the row takes no cursor: the melee weapon, or a lifeline that does not work here */
 } ClimbItem;

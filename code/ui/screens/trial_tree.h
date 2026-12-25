@@ -50,7 +50,8 @@ struct TrialsPage;
 
 /**
  * Lays out a page of a Trials run. The stage of a room is the cell it stands on. Columns stand 24 cells apart from 110, floors
- * 26 cells apart from 186 up, and the top floor at 50, where a boss has room for its large picture.
+ * 26 cells apart from 178 up, and the top floor at 42, where a boss has room for its picture of 21 by 31 cells. A boss on any
+ * other floor is the face alone, 16 by 23 cells.
  * @param page The page.
  * @param out Receives the shape, whose pictures are valid until the next call.
  */

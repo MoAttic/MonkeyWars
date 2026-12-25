@@ -13,7 +13,11 @@ static_assert((int)TRIALS_PAGE_STRIDE > (int)TRIALS_CELLS, "a cell never runs in
 static_assert((int)TRIALS_CELLS <= 64, "one 64 bit word holds the open rooms of a page");
 static_assert((int)CLIMB_SLOTS == (int)TRIALS_WEAPON_SLOTS && (int)CLIMB_CHOICES == (int)TRIALS_OFFERS,
               "the pages show every slot and every offer");
-static_assert((int)CONSOLE_FRAME_LIFELINES == (int)TRIALS_LIFELINE_SLOTS, "the lower rack shows every lifeline");
+static_assert((int)CONSOLE_CLIMB_WEAPONS == (int)TRIALS_WEAPON_SLOTS, "the upper rack shows every weapon slot");
+static_assert((int)CONSOLE_CLIMB_LIFELINES == (int)TRIALS_LIFELINE_SLOTS, "the lower rack shows every lifeline");
+static_assert(sizeof((TrialsClimb *)nullptr)->weapon / sizeof(int) == TRIALS_WEAPON_SLOTS &&
+                  sizeof((TrialsClimb *)nullptr)->lifeline / sizeof(int) == TRIALS_LIFELINE_SLOTS,
+              "the map record holds every slot");
 /* One seat for the player and one for the ally beside the fighters of a room. */
 static_assert((int)TRIALS_ROOM_BOTS + 2 == 8, "a room leaves a seat for the player and one for the ally");
 static_assert((int)TRIALS_ROOM_BOTS <= (int)(sizeof((Preset *)nullptr)->opponents / sizeof((Preset *)nullptr)->opponents[0]),

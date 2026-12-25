@@ -94,8 +94,9 @@ typedef struct TrialsClimb {
     bool on;                             /* a run is in play. Every other member is read only then */
     int floor, lives;
     int64_t score;
-    int lifeline[2];                     /* the archive pictures of the lifelines */
-    int lifelines;
+    int weapon[6];                       /* for each slot an archive picture or a CONSOLE_PICTURE value (console_frame.h) */
+    int lifeline[2];                     /* the same for each lifeline */
+    bool usable[2];                      /* the lifeline works on the map, so its button is shown beside the rack */
     char detail[TRIALS_CLIMB_WORDS];     /* the mode and the bots of the room, or its boss */
     char reward[TRIALS_CLIMB_WORDS];
 } TrialsClimb;

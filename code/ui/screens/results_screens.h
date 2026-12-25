@@ -9,9 +9,9 @@
 extern "C" {
 #endif
 
-/** Screens.h owner id of the post match results screen. */
+/** Owner id in ui/screens.h of the post match results screen. */
 #define RESULTS_OWNER_RESULTS 17
-/** Screens.h owner id of the results model preview screen. */
+/** Owner id in ui/screens.h of the results model preview screen. */
 #define RESULTS_OWNER_PREVIEW 18
 /** The sweep over the finished match before either results screen opens. */
 #define RESULTS_OWNER_WIPE 20038

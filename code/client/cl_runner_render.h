@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* What the renderer did with the last graphics task (R_PresentStats). */
+/* What the renderer did with the last graphics task. */
 typedef struct {
     size_t items, fills, texrects, draws, passes;
     size_t skipped_unsupported; /* draws the renderer could not express */

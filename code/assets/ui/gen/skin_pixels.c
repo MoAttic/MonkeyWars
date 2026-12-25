@@ -207,7 +207,8 @@ static Texel clear_texel(void)
 /* Faint muted gold glow bar under the focused row, feathered smoothly with no hard border. */
 static Texel focus_glow_texel(int x, int y, int w, int h, unsigned peak_alpha)
 {
-    const float fx = (float)imin(x, w - 1 - x) / (float)(w > 2 ? (w - 1) / 3 : 1);
+    /* A third of w - 1 is zero below a width of 4. */
+    const float fx = (float)imin(x, w - 1 - x) / (float)(w > 3 ? (w - 1) / 3 : 1);
     const float fy = (float)imin(y, h - 1 - y) / (float)(h > 2 ? (h - 1) / 2 : 1);
     const float tx = fx >= 1.0f ? 1.0f : fx;
     const float ty = fy >= 1.0f ? 1.0f : fy;
@@ -266,7 +267,8 @@ static Texel bar_texel(const BarStyle *s, int x, int y, int w, int h)
 size_t skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, size_t capacity)
 {
     const MwuiSkinSpec *spec = mwui_theme_skin(theme, skin);
-    if (!spec || !rgba || spec->width <= 0 || spec->height <= 0)
+    if (!spec || !rgba || spec->width <= 0 || spec->height <= 0 ||
+        (size_t)spec->width > SIZE_MAX / 4u / (size_t)spec->height)
         return 0;
     const size_t bytes = (size_t)spec->width * (size_t)spec->height * 4u;
     if (capacity < bytes)

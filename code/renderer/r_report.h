@@ -12,7 +12,7 @@ typedef struct R_ReportCause {
 /* Count one occurrence of the cause. The text names what was refused and what the caller passed. */
 static inline void R_ReportAdd(R_ReportCause *cause, const char *text) {
     if (__atomic_fetch_add(&cause->count, 1ul, __ATOMIC_RELAXED) == 0)
-        fprintf(stderr, "native: %s\n", text);
+        (void)fprintf(stderr, "native: %s\n", text);
 }
 
 static inline unsigned long R_ReportCount(const R_ReportCause *cause) {

@@ -48,7 +48,7 @@ static inline bool R_DisplayAdd(R_DisplayList *list, unsigned id, const char *na
     R_DisplayInfo *info = &list->display[list->count++];
     memset(info, 0, sizeof *info);
     info->id = id;
-    snprintf(info->name, sizeof info->name, "%s", name && name[0] ? name : "Display");
+    (void)snprintf(info->name, sizeof info->name,"%s", name && name[0] ? name : "Display");
     info->x = x;
     info->y = y;
     info->width = width;
@@ -143,7 +143,7 @@ static inline unsigned R_RefreshHz(float refresh_rate) {
 /* The monitor's name for the Monitor row, "1: <name>" counted from one, never longer than capacity. */
 static inline void R_DisplayLabel(const R_DisplayList *list, int index, char *text, size_t capacity) {
     if (index < 0 || index >= list->count) {
-        snprintf(text, capacity, "%s", "PRIMARY");
+        (void)snprintf(text, capacity, "%s", "PRIMARY");
         return;
     }
     char whole[128];

@@ -40,7 +40,7 @@ static Held zones_at(const LevelBytes *section, float x, float y, float z) {
     uint32_t triangles;
     row_of(section, 2, 0, nullptr, &triangles);
     for (uint32_t i = 0; i < triangles; ++i) {
-        uint8_t tri[20], vertex[16];
+        uint8_t tri[20] = {0}, vertex[16] = {0};
         uint32_t count;
         uint16_t flags;
         float v[3][3], ceiling = 0;

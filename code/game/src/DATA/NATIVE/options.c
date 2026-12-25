@@ -30,23 +30,29 @@ int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode) {
 }
 
 int G_HudFrameRate(void) {
+    static bool counting;
     static uint64_t window_start;
     static int frames;
     static int rate = -1;
-    uint64_t now;
 
     if (!G_OptionToggle("r_showFps")) {
-        frames = 0;
+        counting = false;
         rate = -1;
         return -1;
     }
-    now = Game_ClockTicks();
-    if (frames == 0) {
+    const uint64_t now = Game_ClockTicks();
+    if (!counting) {
+        counting = true;
         window_start = now;
+        frames = 0;
+        return rate;
     }
+    /* Frames are counted as intervals: the call that opens a window ends no frame of it. */
     ++frames;
-    if (now - window_start >= CLOCK_TICKS_PER_SECOND) {
-        rate = (int)(((uint64_t)frames * CLOCK_TICKS_PER_SECOND + (now - window_start) / 2) / (now - window_start));
+    const uint64_t elapsed = now - window_start;
+    if (elapsed >= CLOCK_TICKS_PER_SECOND) {
+        rate = (int)(((uint64_t)frames * CLOCK_TICKS_PER_SECOND + elapsed / 2) / elapsed);
+        window_start = now;
         frames = 0;
     }
     return rate;

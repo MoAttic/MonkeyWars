@@ -79,8 +79,8 @@ static void check_open_at_render_rate(void)
                 clock += render_dt;
             }
         }
-        /* the x growth is three built frames, 100 ms: 6 renders at 60 a second, at least as many at any higher rate */
-        Test_Check(renders >= 6, "the first third of the opening is drawn at every render");
+        /* the x growth is two built frames, 67 ms: 4 renders at 60 a second, at least as many at any higher rate */
+        Test_Check(renders >= 4, "the first third of the opening is drawn at every render");
         Test_Check(repeats == 0, "no two renders of a growing panel show the same extent: the opening is not capped at 30");
         Test_Check(mwui_transition_pose(&now).x == 1.0f && mwui_transition_pose(&now).y == 1.0f, "the opening ends at the cartridge's extent");
     }

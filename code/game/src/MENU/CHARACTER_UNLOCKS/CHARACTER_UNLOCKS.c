@@ -244,15 +244,15 @@ static constexpr s32 SELECT_ROSTER = 17;
 /**
  * How the bay's camera is pulled back for each roster row, so that the whole head with its hat, horns or crest stands inside
  * the bay in every seat. The cartridge's placement cuts the heads of the rows that have a scale under 1. Measured on
- * captures of all four seats: the scale comes from the widest and the tallest seat, and the anchor puts the top of the head
- * just under the top of the bay.
+ * captures of all four seats: the scale comes from the widest and the tallest seat, and the anchor keeps the top of the head
+ * under the top of the bay. A model that ends inside the bay has a larger anchor, which lowers it over the gap.
  */
 static const struct {
     f32 scale, anchor;
 } k_portrait_pull[SELECT_ROSTER] = {
-    {1.00f, 0.00f}, {0.85f, 0.59f}, {1.00f, 0.00f}, {0.82f, 0.22f}, {0.52f, 0.33f}, {0.90f, 0.73f},
-    {0.85f, 0.41f}, {0.53f, 0.22f}, {0.64f, 0.12f}, {0.83f, 1.05f}, {0.78f, 0.34f}, {0.90f, 0.62f},
-    {1.00f, 0.00f}, {0.68f, 0.14f}, {0.59f, 0.24f}, {0.68f, 0.04f}, {0.55f, 0.14f},
+    {1.00f, 0.00f}, {0.85f, 0.59f}, {0.94f, 0.44f}, {0.82f, 0.22f}, {0.52f, 0.45f}, {0.90f, 0.73f},
+    {0.85f, 0.41f}, {0.53f, 0.22f}, {0.64f, 0.30f}, {0.83f, 1.05f}, {0.78f, 0.34f}, {0.90f, 0.62f},
+    {1.00f, 0.00f}, {0.68f, 0.14f}, {0.59f, 0.24f}, {0.68f, 0.04f}, {0.55f, 0.40f},
 };
 
 /**

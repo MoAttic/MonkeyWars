@@ -10,6 +10,7 @@
 #include "MENU/TRACK_EVALUATETRACKCOLOR.H"
 #include "MENU/TRACK_EVALUATETRACKOPACITY.H"
 #include "test_check.h"
+#include "test_matrix.h"
 
 #include <math.h>
 #include <string.h>
@@ -25,6 +26,8 @@ static f32 track_opacity;
 static u8 drawn[4];
 static int fills;
 static int message_draws;
+/* The view the overlay is drawn for. */
+static s32 view_left = 10, view_top = 20, view_width = 300, view_height = 200;
 
 CVector3 Track_EvaluateTrackColor(f32 time)
 {
@@ -56,7 +59,8 @@ void Track_DrawLetterboxBands(void)
 void DrawColorRectangle(void *session, u8 *color, s32 left, s32 top, s32 right, s32 bottom)
 {
     Test_Check(session == &g_gameSession, "the overlay belongs to the session");
-    Test_Check(left == 10 && top == 20 && right == 310 && bottom == 220, "the overlay covers the view");
+    Test_Check(left == view_left && top == view_top && right == view_left + view_width && bottom == view_top + view_height,
+               "the overlay covers the view");
     memcpy(drawn, color, sizeof drawn);
     ++fills;
 }
@@ -66,15 +70,34 @@ static bool draws(CVector3 color, f32 opacity, const u8 expected[4])
 {
     static GameplayCamera camera;
 
-    camera.viewLeft = 10.0f;
-    camera.viewTop = 20.0f;
-    camera.viewWidth = 300.0f;
-    camera.viewHeight = 200.0f;
+    camera.viewLeft = (f32)view_left;
+    camera.viewTop = (f32)view_top;
+    camera.viewWidth = (f32)view_width;
+    camera.viewHeight = (f32)view_height;
     track_color = color;
     track_opacity = opacity;
     fills = 0;
     Track_DrawTrackOverlay(&camera);
     return fills == 1 && memcmp(drawn, expected, sizeof drawn) == 0;
+}
+
+/* The overlay fills a whole target of every size of the matrix and its lower right part, to the last pixel. */
+static void check_views(void)
+{
+    static const u8 white[4] = {255, 255, 255, 255};
+
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
+        const s32 width = (s32)test_matrix_sizes[s].width, height = (s32)test_matrix_sizes[s].height;
+        view_left = view_top = 0;
+        view_width = width;
+        view_height = height;
+        Test_Check(draws((CVector3){1.0f, 1.0f, 1.0f}, 1.0f, white), "a whole target is covered");
+        view_left = width / 2;
+        view_top = height / 2;
+        view_width = width - view_left;
+        view_height = height - view_top;
+        Test_Check(draws((CVector3){1.0f, 1.0f, 1.0f}, 1.0f, white), "a part of a target is covered");
+    }
 }
 
 static void check_table(void)
@@ -124,6 +147,8 @@ int main(void)
     cinema.messageCount = 1;
     Test_Check(draws((CVector3){0.0f, 0.0f, 0.0f}, 0.0f, (const u8[4]){0, 0, 0, 0}) && message_draws == 1,
                "the messages are drawn with the overlay");
+    cinema.messageCount = 0;
+    check_views();
     puts("track_overlay: ok");
     return 0;
 }

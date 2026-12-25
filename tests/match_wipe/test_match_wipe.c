@@ -21,6 +21,7 @@
 #include "ui/ui_screen.h"
 
 #include "../test_check.h"
+#include "../test_matrix.h"
 
 Shared_Game g_gameSettings;
 GameSession g_gameSession;
@@ -126,6 +127,28 @@ static void reset(void) {
     g_gameSession.mode = MENU_MODE;
 }
 
+/** At every display rate the wipe follows the built frames alone and starts the match after the same count of them. */
+static void wipe_at_every_rate(void) {
+    enum { BUILT_HZ = 30 };
+    const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
+    for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT; ++r) {
+        const unsigned hz = test_matrix_rates[r].hz;
+        reset();
+        Test_Check(G_PauseStartAction(&accept) == MOTECH_OK, "the notice is accepted");
+        unsigned ticks = 0;
+        for (unsigned draw = 0; s_starts == 0 && draw <= hz; ++draw) {
+            while (s_starts == 0 && ticks < draw * BUILT_HZ / hz) {
+                G_PauseStartTick();
+                ++ticks;
+            }
+            Test_Check(s_starts != 0 || MatchWipe_Frame() == (int)ticks, "a draw never moves the wipe");
+        }
+        Test_Check(s_starts == 1 && ticks == TITLE_WHOOSH_LAST_FRAME + 1, "the same built frames start the match");
+        g_gameSession.mode = TRANSITION_MODE;
+        G_PauseStartTick();
+    }
+}
+
 int main(void) {
     const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
     const MwuiAction back = {.kind = MWUI_ACT_BACK};
@@ -175,6 +198,8 @@ int main(void) {
     Test_Check(G_PauseStartAction(&accept) == MOTECH_ERR_NOT_FOUND && s_cuts == 0 && !MatchWipe_Active(),
                "a pack without the whoosh is refused and starts nothing");
     Test_Check(G_PauseStartAction(&back) == MOTECH_OK && s_notice_closed == 1, "back closes the notice");
+
+    wipe_at_every_rate();
 
     /* The notice stands in the console of the setup pages, with the arena or the Gauntlet of the match in the lower bay. */
     s_match.selection = 0;

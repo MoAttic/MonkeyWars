@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The real results snapshot of a finished match: bots stand in the table beside humans, every number comes from the record
  * the cartridge page reads, the best player stands first for each goal, and tied teams stay in slot order. */
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -279,8 +280,32 @@ static void pack_bot(void) {
     Test_Check(view.seat[0].portrait == PACK_PORTRAIT_FIRST + PACK_CHARACTER_FIRST, "the picture of the pack");
 }
 
+/** Eight seats with the lowest and highest frags, a perfect hit rate and a level name that fills its bytes. */
+static void full_table(void) {
+    static const char *const humans[] = {"ANA", "BEN", "CAL", "DEE"};
+    static const char *const bots[] = {"Eel", "Fox", "Gnu", "Hog"};
+    static const int human_frags[] = {INT16_MIN, 0, INT16_MAX, -1};
+    static const int bot_frags[] = {1, INT16_MAX, INT16_MIN, 2};
+    ResultsView view;
+    match(RESULTS_GOAL_DEATHMATCH);
+    for (int i = 0; i < 4; i++) {
+        human(i, humans[i], human_frags[i]);
+        bot(4 + i, bots[i], EASY, bot_frags[i]);
+    }
+    g_playerCountedShots[2] = 1000;
+    g_playerHitCounts[2] = 1000;
+    memset(g_world.resources.levelNameBuffer, 'A', sizeof g_world.resources.levelNameBuffer);
+    G_ResultsSnapshot(&view);
+    order(&view, (const char *const[]){"CAL", "FOX", "HOG", "EEL", "BEN", "DEE", "ANA", "GNU", nullptr});
+    Test_Check(view.seats == RESULTS_MAX_SEATS && view.seat[0].frags == INT16_MAX && view.seat[7].frags == INT16_MIN,
+               "eight seats hold frags of the whole range");
+    Test_Check(view.seat[0].hit_percent == 100, "every shot a hit is 100");
+    Test_Check(strlen(view.level) == 63, "a level name of every byte still ends");
+}
+
 int main(void) {
     pack_bot();
+    full_table();
     quickmatch();
     frag_tag();
     teams();

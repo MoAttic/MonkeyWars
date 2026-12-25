@@ -603,14 +603,17 @@ static void medals(void) {
 }
 
 /**
- * The panel and its actions stand in the middle of the whole frame after a match of every split combo, on 16:9 and on 4:3,
- * within a cell of the menu grid. The page is laid as the scene lays it, over the whole frame.
+ * The panel and its actions stand in the middle of the whole frame after a match of every split combo, on 16:9, on 4:3 and
+ * on the extreme and uneven frames, within a cell of the menu grid. The page is laid as the scene lays it, over the whole
+ * frame.
  */
 static void split_combos_centred(void) {
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
     const MwuiTheme *theme = mwui_theme_shared();
-    for (size_t f = 0; f < SPLIT_FRAME_COUNT; f++) {
-        const float w = split_frames[f].width, h = split_frames[f].height;
+    const size_t dynamic = sizeof split_dynamic_frames / sizeof split_dynamic_frames[0];
+    for (size_t f = 0; f < SPLIT_FRAME_COUNT + dynamic; f++) {
+        const SplitFrame *frame = f < SPLIT_FRAME_COUNT ? &split_frames[f] : &split_dynamic_frames[f - SPLIT_FRAME_COUNT];
+        const float w = frame->width, h = frame->height;
         const float unit = fminf(w / 4.0f, h / 3.0f), scale = 3.0f * unit / theme->design_h;
         const float cell = 4.0f * unit / (float)MWUI_PAGE_COLUMNS;
         for (size_t c = 0; c < SPLIT_COMBO_COUNT; c++) {

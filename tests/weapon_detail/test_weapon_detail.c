@@ -3,6 +3,7 @@
  * models, original (1) only in weapon class mode 1 and low (2) never. A computer player draws them for high only. */
 #include "PORT/GAME_OPTIONS.H"
 
+#include <limits.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -31,8 +32,8 @@ _Noreturn void G_Fatal(const char *format, ...) {
  * @param what Description of the option value.
  */
 static void check_choice(int one, int more, int computer, const char *what) {
-    static const int modes[] = {1, 2, 4};
-    for (int i = 0; i < 3; ++i) {
+    static const int modes[] = {INT_MIN, -1, 0, 1, 2, 3, 4, INT_MAX};
+    for (size_t i = 0; i < sizeof modes / sizeof modes[0]; ++i) {
         const int player = modes[i] == 1 ? one : more;
         Test_Check(use_hd_weapon_models(modes[i]) == player, what);
         Test_Check(use_hd_actor_weapon_models(0, modes[i]) == player, what);

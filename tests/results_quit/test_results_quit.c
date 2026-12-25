@@ -207,5 +207,17 @@ int main(void) {
     act(MWUI_ACT_ACTIVATE, RESULTS_ROW_SAVE);
     Test_Check(s_saves == 1 && s_refreshes == 1 && s_top == RESULTS_OWNER_RESULTS && s_releases == 0 && s_continues == 0,
                "SAVE writes the players back, shows how it went and stays on the results");
+
+    play(1);
+    const MwuiAction stranger = {.kind = MWUI_ACT_ACTIVATE, .id = -1};
+    const MwuiAction focus = {.kind = MWUI_ACT_FOCUS, .id = RESULTS_ROW_QUIT};
+    const MwuiAction level = {.kind = MWUI_ACT_LEVEL, .id = RESULTS_ROW_QUIT};
+    Test_Check(G_MenuResultsAction(RESULTS_OWNER_RESULTS, &stranger) == MOTECH_ERR_NOT_FOUND, "a row the page lacks");
+    Test_Check(G_MenuResultsAction(RESULTS_OWNER_RESULTS, &focus) == MOTECH_OK, "focus alone does nothing");
+    Test_Check(G_MenuResultsAction(RESULTS_OWNER_RESULTS, &level) == MOTECH_ERR_INVALID, "no slider on the page");
+    Test_Check(G_MenuResultsAction(RESULTS_OWNER_RESULTS, nullptr) == MOTECH_ERR_INVALID, "no action");
+    Test_Check(G_MenuResultsAction(NO_SCREEN, &focus) == MOTECH_ERR_NOT_FOUND, "a screen of another slice");
+    Test_Check(s_top == RESULTS_OWNER_RESULTS && s_releases == 0 && s_continues == 0 && s_saves == 0,
+               "a refused or idle action leaves the match and the page alone");
     return 0;
 }

@@ -26,16 +26,21 @@ void **Cache_AllocateResource(int group, int size, int kind, char *name)
 
 int main(void)
 {
-    PlayerList list = {0};
+    /* One seat, the four of a split screen and the eight of a full match. */
+    static const int counts[] = {1, PLAYERS, 8};
 
-    Player_AllocPlayerList(&list, PLAYERS);
-    const SharedPlayer *players = list.players;
-    Test_Check(players == block && list.count == PLAYERS, "the list holds the new array");
-    for (int i = 0; i < PLAYERS; ++i) {
-        Test_Check(players[i].mount == nullptr, "a new player rides nothing");
-        Test_Check(players[i].mountKind == 0, "and has no mount kind");
+    for (size_t c = 0; c < sizeof counts / sizeof counts[0]; ++c) {
+        PlayerList list = {0};
+
+        Player_AllocPlayerList(&list, counts[c]);
+        const SharedPlayer *players = list.players;
+        Test_Check(players == block && list.count == counts[c], "the list holds the new array");
+        for (int i = 0; i < counts[c]; ++i) {
+            Test_Check(players[i].mount == nullptr, "a new player rides nothing");
+            Test_Check(players[i].mountKind == 0, "and has no mount kind");
+        }
+        free(block);
     }
-    free(block);
     puts("player_mount: ok");
     return 0;
 }

@@ -116,8 +116,12 @@ static bool draw_clock(float seconds) {
     return s_number_count == 2;
 }
 
-/** The clock of one full view against the pixels of a native frame of 1080 lines, the same on either reference grid. */
+/**
+ * The clock of one full view against the pixels of a native frame of 1080 lines, the same on either reference grid. A
+ * frame of another height scales every one of them by its height, whatever its width.
+ */
 static void check_place(const SplitGrid *grid, const SplitFrame *frame) {
+    const float k = frame->height / 1080.0f;
     set_screen(&split_combos[0], grid, frame);
     Test_Check(draw_clock(296.5f), "a timed match draws its clock");
     const float px = frame->width / grid->width, py = frame->height / grid->height, middle = frame->width * 0.5f;
@@ -125,12 +129,13 @@ static void check_place(const SplitGrid *grid, const SplitFrame *frame) {
     Test_Check(minutes->value == 4 && minutes->right == 1 && minutes->digits == 0, "4 minutes end at the colon");
     Test_Check(seconds->value == 56 && seconds->right == 0 && seconds->digits == 2, "56 seconds start at the colon");
     Test_Check(strcmp(s_colon.text, ":") == 0 && s_colon.alpha == 255, "a colon stands between them");
-    Test_Check(near_to(minutes->x * px, middle - 21.0f, 0.1f), "the minutes end 21 pixels left of the middle");
-    Test_Check(near_to(seconds->x * px, middle + 6.0f, 0.1f), "the seconds start 6 pixels right of the middle");
-    Test_Check(near_to(s_colon.x * px, middle - 18.0f, 0.1f), "the colon starts 18 pixels left of the middle");
-    Test_Check(near_to(minutes->y * py, 60.0f, 0.1f) && near_to(seconds->y * py, 60.0f, 0.1f), "the digits start on line 60");
-    Test_Check(near_to(s_colon.y * py, 24.0f, 0.1f), "the cell of the colon starts on line 24");
-    Test_Check(near_to(minutes->scaleY * py, 3.0f, 0.01f) && near_to(minutes->scaleX * s_square * px, 3.0f, 0.01f),
+    Test_Check(near_to(minutes->x * px, middle - 21.0f * k, 0.1f), "the minutes end 21 pixels left of the middle");
+    Test_Check(near_to(seconds->x * px, middle + 6.0f * k, 0.1f), "the seconds start 6 pixels right of the middle");
+    Test_Check(near_to(s_colon.x * px, middle - 18.0f * k, 0.1f), "the colon starts 18 pixels left of the middle");
+    Test_Check(near_to(minutes->y * py, 60.0f * k, 0.1f) && near_to(seconds->y * py, 60.0f * k, 0.1f),
+               "the digits start on line 60");
+    Test_Check(near_to(s_colon.y * py, 24.0f * k, 0.1f), "the cell of the colon starts on line 24");
+    Test_Check(near_to(minutes->scaleY * py, 3.0f * k, 0.01f) && near_to(minutes->scaleX * s_square * px, 3.0f * k, 0.01f),
                "a digit texel covers 3 by 3 pixels");
     Test_Check(minutes->tint == k_tint && seconds->tint == k_tint,
                "the digits show at the HUD fade");
@@ -141,11 +146,12 @@ static void check_split(const SplitCombo *combo, const SplitGrid *grid, const Sp
     set_screen(combo, grid, frame);
     Test_Check(draw_clock(296.5f), "a split screen draws the clock");
     const float px = frame->width / grid->width, py = frame->height / grid->height, middle = frame->width * 0.5f;
-    const float texel = 3.0f * fminf(s_camera.viewWidth / grid->width, s_camera.viewHeight / grid->height);
+    const float k = frame->height / 1080.0f;
+    const float texel = 3.0f * k * fminf(s_camera.viewWidth / grid->width, s_camera.viewHeight / grid->height);
     for (int i = 0; i < 2; ++i) {
         Test_Check(near_to(s_numbers[i].scaleX * s_square * px, texel, 0.01f) && near_to(s_numbers[i].scaleY * py, texel, 0.01f),
                    "the digits take one scale");
-        Test_Check(near_to(s_numbers[i].y * py, 525.0f, 0.1f), "the clock starts on line 525 of 1080");
+        Test_Check(near_to(s_numbers[i].y * py, 525.0f * k, 0.1f), "the clock starts on line 525 of 1080");
     }
     Test_Check(near_to(s_numbers[0].x * px, middle - 7.0f * texel, 0.1f) &&
                    near_to(s_numbers[1].x * px, middle + 2.0f * texel, 0.1f),
@@ -182,11 +188,13 @@ static void check_icons(void) {
 int main(void) {
     g_gameSettings.hudFade = FADE;
     g_gameLoopFrameCount = 7;
-    for (size_t f = 0; f < SPLIT_FRAME_COUNT; ++f) {
+    const size_t dynamic = sizeof split_dynamic_frames / sizeof split_dynamic_frames[0];
+    for (size_t f = 0; f < SPLIT_FRAME_COUNT + dynamic; ++f) {
+        const SplitFrame *frame = f < SPLIT_FRAME_COUNT ? &split_frames[f] : &split_dynamic_frames[f - SPLIT_FRAME_COUNT];
         for (size_t g = 0; g < SPLIT_GRID_COUNT; ++g) {
-            check_place(&split_grids[g], &split_frames[f]);
+            check_place(&split_grids[g], frame);
             for (size_t c = 1; c < SPLIT_COMBO_COUNT; ++c) {
-                check_split(&split_combos[c], &split_grids[g], &split_frames[f]);
+                check_split(&split_combos[c], &split_grids[g], frame);
             }
         }
     }

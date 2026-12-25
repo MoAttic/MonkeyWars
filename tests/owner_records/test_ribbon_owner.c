@@ -34,7 +34,7 @@ _Static_assert(sizeof definition == 36, "ribbon pack record");
 
 Shared_World g_world;
 static const RibbonCorner corners[2];
-const RibbonCorner *const g_ribbonBlendResourceTable[RIBBON_SHAPES] = {&corners[0], &corners[1]};
+const RibbonCorner *const g_ribbonBlendResourceTable[RIBBON_SHAPES] = {&corners[0], &corners[1], [RIBBON_SHAPES - 1] = &corners[1]};
 
 static RibbonWorld world;
 static RibbonSegment segments[SEGMENTS];
@@ -125,6 +125,10 @@ static void check_refusals(void)
     definition.second = 1;
     Test_Check(pick_stops_the_game(0), "no frame to pick from");
     Test_Check(pick_stops_the_game(-4), "a negative frame count");
+    Test_Check(!pick_stops_the_game(1), "one frame is enough to pick from");
+
+    definition.first = definition.second = RIBBON_SHAPES - 1;
+    Test_Check(!attach_stops_the_game(&particle), "the last shape of the table is taken");
 }
 
 static ItemMenuRenderNode *attach(Shared_Particle *particle, struct EffectEntry *entry, u16 type, void *owner, s32 *spawnCount)

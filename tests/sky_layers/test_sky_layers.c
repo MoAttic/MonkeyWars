@@ -12,6 +12,7 @@
 #include "renderer/r_draw.h"
 #include "renderer/r_model.h"
 #include "test_check.h"
+#include "test_matrix.h"
 
 extern void Sky_DrawDepthSortedSceneEffects(Scene *scene, GameplayCamera *view);
 
@@ -25,7 +26,7 @@ static GameplayCamera view = {
     .corners = {{0.0f, 0.0f, 0.0f}, {-100.0f, 10.0f, -100.0f}, {100.0f, 10.0f, -100.0f},
                 {-100.0f, 10.0f, 100.0f}, {100.0f, 10.0f, 100.0f}},
 };
-static const CameraViewState solved = {.scissor = {8, 16, 32, 64, true}, .valid = true};
+static CameraViewState solved ={.scissor = {8, 16, 32, 64, true}, .valid = true};
 static CROMSkyLayer descriptor = {.texture = SKY_TEXTURE, .textureScale = 1.0f, .alpha = 255};
 static struct SkyLayerRuntimeView low, high;
 static Scene scene;
@@ -104,7 +105,8 @@ int R_SkyDraw(const R_Vertex *fan, uint32_t count, R_TextureHandle texture, cons
 {
     Test_Check(draws < LAYERS && count == FAN_VERTICES, "each layer draws its four triangles once");
     Test_Check(texture == HANDLE && state->scissor.enabled && state->scissor.x == solved.scissor.x &&
-                   state->scissor.width == solved.scissor.width,
+                   state->scissor.y == solved.scissor.y && state->scissor.width == solved.scissor.width &&
+                   state->scissor.height == solved.scissor.height,
                "a layer draws its texture with the solved view");
     drawn[draws] = (const struct SkyLayerRuntimeView *)(uintptr_t)state->owner;
     for (int i = 0; i < FAN_VERTICES; i++) fans[draws][i] = fan[i];
@@ -161,6 +163,17 @@ int main(void)
     view.position.y = 90.0f;
     draw();
     Test_Check(draws == LAYERS, "layers below the camera are drawn");
+
+    /* Every layer takes the scissor of the view as solved, over a whole target and over its lower right part. */
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+        const unsigned w = test_matrix_sizes[s].width, h = test_matrix_sizes[s].height;
+        solved.scissor = (R_Scissor){0, 0, w, h, true};
+        draw();
+        Test_Check(draws == LAYERS, "both layers draw over a whole target");
+        solved.scissor = (R_Scissor){(int32_t)(w / 2u), (int32_t)(h / 2u), w - w / 2u, h - h / 2u, true};
+        draw();
+        Test_Check(draws == LAYERS, "both layers draw over a part of a target");
+    }
 
     view.monochrome = 1;
     draw();

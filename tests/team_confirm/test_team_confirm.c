@@ -48,5 +48,12 @@ int main(void) {
     }
     Test_Check(confirm(ACCEPT, NO_TEAM, 0, &cursor) == 0 && cursor == ON_TEAM, "accept with no team chosen confirms nothing");
     Test_Check(confirm(0, NO_TEAM, NO_TEAM, &cursor) == 0 && cursor == ON_TEAM, "an idle wheel stays");
+    for (int rank = 0; rank <= NO_TEAM; rank++) {
+        Test_Check(confirm(ACCEPT, rank, NO_TEAM, &cursor) == (rank != NO_TEAM), "only the empty rank refuses accept");
+    }
+    for (int bit = 0; bit < 16; bit++) {
+        const int button = (int)(1u << (unsigned)bit);
+        Test_Check(confirm(button, 0, 0, &cursor) == (button == ACCEPT), "only the accept bit confirms");
+    }
     return 0;
 }

@@ -73,6 +73,27 @@ int main(void)
     Test_Check(strcmp(intro->messages[1], "tag the monkey 2 times") == 0, "the goal is the second line");
     Test_Check(strcmp(intro->messages[2], "in 1 minute and 35 seconds or less") == 0, "the limit is the third line");
 
+    /* Each side of the steps from seconds to one minute and from one minute to two. */
+    static const struct {
+        int seconds;
+        const char *line;
+    } limits[] = {
+        {1, "in 01 seconds or less"},
+        {60, "in 60 seconds or less"},
+        {61, "in 1 minute and 01 seconds or less"},
+        {119, "in 1 minute and 59 seconds or less"},
+        {120, "in 2 minutes or less"},
+        {121, "in 2 minutes and 01 seconds or less"},
+    };
+    preset.laps = 1;
+    for (size_t i = 0; i < sizeof limits / sizeof limits[0]; i++) {
+        preset.timeLimit = limits[i].seconds;
+        intro = show("HOPELESS");
+        Test_Check(intro->messageCount == 3 && strcmp(intro->messages[1], "tag the monkey 1 time") == 0,
+                   "one lap is one tag");
+        Test_Check(strcmp(intro->messages[2], limits[i].line) == 0, limits[i].line);
+    }
+
     g_gameSettings.controllerMode = MODE_NO_GOAL;
     intro = show("");
     Test_Check(intro->messageCount == 1 && intro->messages[0][0] == '\0', "a level with an empty name shows an empty line");

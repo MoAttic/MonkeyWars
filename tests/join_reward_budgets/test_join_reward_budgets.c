@@ -106,6 +106,13 @@ int main(void)
     Test_Check(draws == 0 && Join_CountUsedSlots() == 0, "no seat draws no reward");
     Test_Check(Join_GetJoinRequestRank() == 0, "no seat has the lowest rank");
 
+    /* A seat count or a level one step past either end of the table deals nothing. */
+    static const s32 outside[][2] = {{-1, 0}, {SEATS + 1, 0}, {1, -1}, {1, LEVELS}};
+    for (size_t i = 0; i < sizeof outside / sizeof outside[0]; ++i) {
+        Join_RandomizeJoinRequestEntries(outside[i][0], outside[i][1]);
+        Test_Check(draws == 0 && Join_CountUsedSlots() == 0, "a request outside the table draws no reward");
+    }
+
     for (s32 level = 0; level < LEVELS; ++level) {
         for (s32 seats = 1; seats <= SEATS; ++seats) {
             for (int round = 0; round < ROUNDS; ++round) {

@@ -13,12 +13,15 @@
    8. The press prompt blinks while its page is the top of the menu layer and starts over once it is not.
    9. The press page left idle for 20 seconds starts the demo once. A press or another page starts the wait over, and a
       refused demo is offered again the next tick.
+   10. At every display rate the sweep shows the frame of the game tick and the prompt breathes smoothly between ticks.
    The real whoosh and the real G_MenuTitleAction run. The screen registry, the audio events, the frame loop and the game
    state the rows seat are faked. */
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "../test_matrix.h"
 #include "PORT/MENU_SEAM.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
@@ -445,7 +448,60 @@ static void test_idle_press_page_starts_demo(void) {
     puts("ok: the idle press page starts the demo");
 }
 
+/* The title ticks once a built frame, two retraces of 60 Hz. */
+enum { BUILT_HZ = 30 };
+
+/* Draws between two ticks never move the sweep, at any display rate. */
+static void test_sweep_at_every_rate(void) {
+    const MwuiAction action = back();
+    for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT; ++r) {
+        const unsigned hz = test_matrix_rates[r].hz;
+        reset_world();
+        assert(G_MenuTitleAction(TITLE_OWNER_MAIN, &action) == MOTECH_OK);
+        unsigned ticks = 0;
+        for (unsigned draw = 0; draw <= hz; ++draw) {
+            while (ticks < draw * BUILT_HZ / hz) {
+                G_MenuTitleTick();
+                ++ticks;
+            }
+            const unsigned frame = ticks < TITLE_WHOOSH_LAST_FRAME ? ticks : TITLE_WHOOSH_LAST_FRAME;
+            assert(TitleWhoosh_Frame() == (int)frame);
+        }
+        assert(ticks == BUILT_HZ && fade_calls == 1 && refreshes == 13);
+    }
+    puts("ok: the sweep follows the game tick at every rate");
+}
+
+/* A draw between two built frames reads the pulse of its own instant, so it steps less the faster the display runs. */
+static void test_prompt_at_every_rate(void) {
+    for (size_t r = 0; r < TEST_MATRIX_RATE_COUNT; ++r) {
+        const unsigned hz = test_matrix_rates[r].hz;
+        reset_world();
+        menu_top = TITLE_OWNER_PRESS;
+        unsigned ticks = 0;
+        float prev = 0.0f;
+        for (unsigned draw = 0; draw <= 3u * hz; ++draw) { /* three seconds, past two pulses */
+            while (ticks < draw * BUILT_HZ / hz) {
+                G_MenuTitleTick();
+                ++ticks;
+            }
+            const double phase = (double)(draw * BUILT_HZ % hz) / (double)hz;
+            TitlePrompt_PhaseSet(phase);
+            const float alpha = TitlePrompt_Alpha();
+            /* The pulse shows the time one tick back: 5 radians a second, a sixth of a radian a tick. */
+            const double since = ticks > 0 ? (double)ticks - 1.0 + phase : 0.0;
+            assert(fabs((double)alpha - (cos(since / 6.0) * 100.0 + 150.0) / 255.0) < 1e-5);
+            assert(draw == 0 || fabsf(alpha - prev) <= (float)BUILT_HZ / (float)hz * (100.0f / 255.0f / 6.0f) + 1e-5f);
+            prev = alpha;
+        }
+    }
+    TitlePrompt_PhaseSet(1.0);
+    puts("ok: the press prompt pulses the same at every rate");
+}
+
 int main(void) {
+    test_sweep_at_every_rate();
+    test_prompt_at_every_rate();
     test_idle_press_page_starts_demo();
     test_press_enters_main_at_once();
     test_fade_in_flight_refuses_press();

@@ -27,14 +27,14 @@ enum {
 /** Row ids. */
 enum {
     CLIMB_ROW_BACK = 1,
-    CLIMB_ROW_ONE_PLAYER,
-    CLIMB_ROW_TWO_PLAYER,
-    CLIMB_ROW_ENDLESS,
-    CLIMB_ROW_PASS,
-    CLIMB_ROW_AGAIN,
-    CLIMB_ROW_SAME_SEED,
-    CLIMB_ROW_QUIT,
-    CLIMB_ROW_CONTINUE,    /* closes the notice of a lost match */
+    CLIMB_ROW_ONE_PLAYER = 2,
+    CLIMB_ROW_TWO_PLAYER = 3,
+    CLIMB_ROW_ENDLESS = 4,
+    CLIMB_ROW_PASS = 5,
+    CLIMB_ROW_AGAIN = 6,
+    CLIMB_ROW_SAME_SEED = 7,
+    CLIMB_ROW_QUIT = 8,
+    CLIMB_ROW_CONTINUE = 9, /* closes the notice of a lost match */
     CLIMB_ROW_OFFER = 20,  /* plus the offer */
     CLIMB_ROW_SLOT = 30,   /* plus the slot */
     CLIMB_ROW_GRAPH = 100  /* plus the place of an authored graph */

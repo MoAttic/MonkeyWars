@@ -29,7 +29,8 @@ enum {
 };
 
 typedef enum TrialsPhase {
-    TRIALS_PHASE_MAP = 1,
+    TRIALS_PHASE_NONE, /* no run has started */
+    TRIALS_PHASE_MAP,
     TRIALS_PHASE_MATCH,
     TRIALS_PHASE_OFFER,
     TRIALS_PHASE_SWAP,

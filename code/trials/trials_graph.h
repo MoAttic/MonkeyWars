@@ -54,11 +54,17 @@ typedef int32_t TrialsRoomId;
 enum { TRIALS_PAGE_STRIDE = 64 };
 
 typedef enum TrialsKind { TRIALS_MATCH, TRIALS_BONUS, TRIALS_CHALLENGE, TRIALS_BOSS } TrialsKind;
-/** What a room plays. The values are those of g_currentResultMode.kind. */
-typedef enum TrialsMode { TRIALS_FRAG_TAG = 1, TRIALS_BLOODLUST = 2, TRIALS_TEAM = 3 } TrialsMode;
+/** What a room plays. The values are those of g_currentResultMode.kind. No room plays 0, the flags of the cartridge. */
+typedef enum TrialsMode { TRIALS_NO_MODE = 0, TRIALS_FRAG_TAG = 1, TRIALS_BLOODLUST = 2, TRIALS_TEAM = 3 } TrialsMode;
 typedef enum TrialsReward { TRIALS_REWARD_NONE, TRIALS_REWARD_WEAPON, TRIALS_REWARD_LIFELINE, TRIALS_REWARD_LIFE } TrialsReward;
 /** The values are the character numbers of the cartridge. */
-typedef enum TrialsBoss { TRIALS_NO_BOSS = 0, TRIALS_BASTILLE = 11, TRIALS_SYRA, TRIALS_SYMBIONT, TRIALS_TAL_SET } TrialsBoss;
+typedef enum TrialsBoss {
+    TRIALS_NO_BOSS = 0,
+    TRIALS_BASTILLE = 11,
+    TRIALS_SYRA = 12,
+    TRIALS_SYMBIONT = 13,
+    TRIALS_TAL_SET = 14
+} TrialsBoss;
 /** The values are the costume tiers a joining bot takes. */
 typedef enum TrialsTier { TRIALS_EASY, TRIALS_MEDIUM, TRIALS_HARD } TrialsTier;
 typedef enum TrialsContent { TRIALS_CHARACTER, TRIALS_ARENA, TRIALS_WEAPON } TrialsContent;

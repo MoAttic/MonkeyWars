@@ -51,6 +51,7 @@ map_path() {
     code/assets/*) touched="$touched boot opt_av" ;;
     code/level/*) ;; # runs only for pack arenas, which no scene records
     code/fighter/*) ;; # runs only for pack characters, which no scene records
+    code/trials/*) ;; # runs only in a Trials run, which no scene records yet
     code/client/cl_runner* | code/client/cl_update* | code/client/cl_capture.*) ;;
     code/client/*) touched="$touched quickmatch split_1p_1cam" ;;
     code/input/*) touched="$touched opt_bind select_2p" ;;

@@ -118,8 +118,11 @@ static void read_page(const Com_Json *item, TrialsPage *page) {
         add_link(page, base + (TrialsRoomId)Com_JsonGetInteger(Com_JsonAt(link, 0)),
                  base + (TrialsRoomId)Com_JsonGetInteger(Com_JsonAt(link, 1)));
     }
+    /* The gate stands on the last cell of its page. */
+    const int gate = page->rooms - 1;
+    Test_Check(gate >= 0 && gate < TRIALS_PAGE_ROOMS, "a golden page has a gate");
     for (size_t i = 0; i < Com_JsonSize(next); i++) {
-        add_link(page, page->room[page->rooms - 1].id, (TrialsRoomId)Com_JsonGetInteger(Com_JsonAt(next, i)));
+        add_link(page, page->room[gate].id, (TrialsRoomId)Com_JsonGetInteger(Com_JsonAt(next, i)));
     }
     for (size_t i = 0; page->number == 0 && i < Com_JsonSize(doors); i++) {
         page->start[page->starts++] = (TrialsRoomId)Com_JsonGetInteger(Com_JsonAt(doors, i));
@@ -213,6 +216,7 @@ static void faults_are_refused(void) {
     REFUSED(page.room[0].level = 9, "a match in the arena of a boss");
     REFUSED(page.room[0].level = 36, "an arena that is none");
     REFUSED((page.room[0].level = PACK_LEVEL_FIRST, page.room[0].mode = TRIALS_FRAG_TAG), "tags in a pack arena");
+    REFUSED(page.room[0].mode = TRIALS_NO_MODE, "a match with no mode");
     REFUSED(page.room[0].goal = 0, "a match with no goal");
     REFUSED(page.room[0].minutes = 21, "a match of 21 minutes");
     REFUSED(page.room[0].respawns = 1, "falls counted in a plain match");
@@ -222,10 +226,19 @@ static void faults_are_refused(void) {
     REFUSED(page.room[3].bots = TRIALS_ROOM_BOTS, "a boss with six bots");
 }
 
+/**
+ * Gives the bit of a cell.
+ * @param cell The cell.
+ * @return The bit.
+ */
+static uint64_t bit(unsigned cell) {
+    return UINT64_C(1) << cell;
+}
+
 /** A step goes to the nearest open room, one in line first, and stays when none lies that way. */
 static void steps_find_the_nearest(void) {
     const TrialsPage page = small_page();
-    const uint64_t all = 1ULL << DOOR | 1ULL << HALL | 1ULL << RING | 1ULL << BOSS;
+    const uint64_t all = bit(DOOR) | bit(HALL) | bit(RING) | bit(BOSS);
 
     Test_Check(TrialsPage_Room(&page, RING) == &page.room[2] && TrialsPage_Room(&page, 0) == nullptr, "a room is found by number");
     Test_Check(TrialsPage_Step(&page, all, DOOR, TRIALS_STEP_UP) == HALL, "up goes to the room above");
@@ -233,7 +246,7 @@ static void steps_find_the_nearest(void) {
     Test_Check(TrialsPage_Step(&page, all, HALL, TRIALS_STEP_UP) == BOSS, "up reaches a room of another column");
     Test_Check(TrialsPage_Step(&page, all, BOSS, TRIALS_STEP_DOWN) == RING, "down takes the nearer of two rooms off the line");
     Test_Check(TrialsPage_Step(&page, all, DOOR, TRIALS_STEP_LEFT) == TRIALS_NO_ROOM, "nothing lies to the left");
-    Test_Check(TrialsPage_Step(&page, all & ~(1ULL << HALL), DOOR, TRIALS_STEP_UP) == RING, "a shut room is passed over");
+    Test_Check(TrialsPage_Step(&page, all & ~bit(HALL), DOOR, TRIALS_STEP_UP) == RING, "a shut room is passed over");
     Test_Check(TrialsPage_Step(&page, 0, DOOR, TRIALS_STEP_UP) == TRIALS_NO_ROOM, "no open room takes no step");
 }
 

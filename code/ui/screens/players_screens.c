@@ -2,7 +2,7 @@
 /**
  * @module The Player Options pages as UI_Scene trees over the config binds, the seats and the tuning cvars.
  *
- * Screens 5, 20003, 20013, 20022, 20023 and 20031. Every tree is built from nodes alone: the design size comes from the
+ * Screens 5, 20003, 20013, 20022 and 20023. Every tree is built from nodes alone: the design size comes from the
  * scene and the placement from the solved boxes. The words and values of the rows are read live through the text callback,
  * so a bind or a setting edited by the game side shows on the next emit without a rebuild.
  */
@@ -18,12 +18,8 @@
 #include "input/in_sdl.h"
 #include "input/in_seat.h"
 #include "input/in_tune.h"
-#include "motech/cvar.h"
-#include "motech/engine.h"
 #include "motech/status.h"
-#include "sys/sys_engine.h"
 #include "ui/binding_menu.h"
-#include "ui/hud.h"
 #include "ui/mwui_theme.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/players_state.h"
@@ -40,9 +36,8 @@ enum {
     DEVICE_ROWS_MAX = 11,
     DEVICE_NODES = DEVICE_ROWS_MAX + 4,
     SELECT_NODES = 7,
-    SETTINGS_NODES = 5,
     VIBRATION_TEST_MS = 400,
-    SCREEN_COUNT = 6
+    SCREEN_COUNT = 5
 };
 
 /* The columns of a bindings row. The two outer ones are as wide as each other, so the primary keys stand in the middle of the
@@ -50,11 +45,10 @@ enum {
 #define BIND_SIDE_W 112.0f
 #define BIND_MIDDLE_W 78.0f
 
-/* The room above and under the rows of the short pages, so the hub, Select Players and Player Settings stand equally tall. */
-#define HUB_TOP_H 18.0f
-#define HUB_FOOT_H 20.0f
+/* The room above and under the rows of the short pages, so the hub and Select Players stand equally tall. */
+#define HUB_TOP_H 26.0f
+#define HUB_FOOT_H 29.0f
 #define SELECT_GAP_H 23.0f
-#define SETTINGS_GAP_H 39.0f
 
 /** Display words of the fixed keys. A row with rom_id 0 is a port word: the cartridge has no such string. */
 static const struct {
@@ -63,13 +57,11 @@ static const struct {
     const char *text;
 } words[] = {
     {"hub.select", 0, "SELECT PLAYERS"},
-    {"hub.settings", 0, "PLAYER SETTINGS"},
     {"hub.bindings", 0, "GAME BINDINGS"},
     {"hub.devices", 0, "INPUT DEVICES"},
     {"select.plugged", 0, "PLUGGED IN"},
     {"select.input", 0, "INPUT"},
     {"select.refresh", 0, "REFRESH INPUTS"},
-    {"settings.hud", 0, "HUD LAYOUT:"},
     {"device.vibrate", 0, "TEST VIBRATION"},
     {"bind.primary", 0, "PRIMARY"},
     {"bind.secondary", 0, "SECONDARY"},
@@ -145,8 +137,8 @@ static int capture_slot;
 static char text_pool[TEXT_SLOTS][TEXT_BYTES];
 static unsigned text_next;
 
-static int owners[SCREEN_COUNT] = {PLAYERS_SCREEN_HUB,      PLAYERS_SCREEN_BINDINGS, PLAYERS_SCREEN_RESET,
-                                   PLAYERS_SCREEN_SELECT,   PLAYERS_SCREEN_DEVICES,  PLAYERS_SCREEN_SETTINGS};
+static int owners[SCREEN_COUNT] = {PLAYERS_SCREEN_HUB, PLAYERS_SCREEN_BINDINGS, PLAYERS_SCREEN_RESET,
+                                   PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_DEVICES};
 static UI_ScreenDef defs[SCREEN_COUNT];
 
 /** Takes the next text slot, so several values of one frame stay valid together. */
@@ -427,16 +419,6 @@ static const char *cell_text(int row, int slot)
 }
 
 /**
- * Reads the HUD layout cvar of the player.
- * @return The cvar, or nullptr before the engine registered it.
- */
-static const MoTechCvar *hud_cvar(void)
-{
-    MoTechEngine *engine = Sys_Engine();
-    return engine ? motech_cvar_find(motech_engine_cvars(engine), hud_corners_cvar(player)) : nullptr;
-}
-
-/**
  * Gives the words of a text key of any screen of this slice.
  * @param state The owner of the screen, unused because the words do not depend on it.
  * @param key The text or value key of a node.
@@ -455,10 +437,6 @@ static const char *text_of(void *state, const char *key)
         return plugged(player) ? "ON" : "OFF";
     if (!strcmp(key, "select.input.value"))
         return device_name(has_pad() ? PLAYERS_DEVICE_PAD : player == 0 ? PLAYERS_DEVICE_KEYBOARD : PLAYERS_DEVICE_NONE, "NONE");
-    if (!strcmp(key, "settings.hud.value")) {
-        const MoTechCvar *corners = hud_cvar();
-        return !corners ? nullptr : corners->integer ? "CORNERS" : "CENTRE";
-    }
     if (!strcmp(key, "device.name"))
         return device_name(shown_device, "NO DEVICE ASSIGNED");
     if (!strcmp(key, "bind.page"))
@@ -504,7 +482,6 @@ static float level_of(void *state, int id)
 static const MwuiNode hub_rows[] = {
     {.kind = MWUI_SPACER, .min_h = HUB_TOP_H},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_SELECT, .text_key = "hub.select"},
-    {.kind = MWUI_BUTTON, .id = PLAYERS_ID_SETTINGS, .text_key = "hub.settings"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BINDINGS, .text_key = "hub.bindings"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_DEVICES, .text_key = "hub.devices"},
     {.kind = MWUI_SPACER, .min_h = HUB_FOOT_H},
@@ -529,13 +506,12 @@ static const MwuiNode back_row = {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BACK, .t
 
 /* The other pages are built per open and per refresh, because their rows follow the players, the devices and the tab. */
 static MwuiNode select_nodes[SELECT_NODES];
-static MwuiNode settings_nodes[SETTINGS_NODES];
 static MwuiNode device_nodes[DEVICE_NODES];
 static char device_keys[DEVICE_ROWS_MAX][2][20];
 static MwuiNode bind_nodes[BIND_NODES];
 static MwuiNode bind_cells[IN_BINDING_PAGE_ROWS][BIND_CELLS];
 static char bind_keys[IN_BINDING_PAGE_ROWS][BIND_CELLS][20];
-static MwuiNode select_root, settings_root, device_root, bind_root;
+static MwuiNode select_root, device_root, bind_root;
 
 /**
  * Gives the player row of a page: a selector with arrows while there is another player to turn to, else a plain row.
@@ -566,24 +542,6 @@ static const MwuiNode *build_select(void)
     select_nodes[count++] = back_row;
     select_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = PLAYERS_SELECT_PANEL_W, .children = select_nodes, .child_count = count};
     return &select_root;
-}
-
-/**
- * Builds the Player Settings page.
- * @return The root of the tree.
- */
-static const MwuiNode *build_settings(void)
-{
-    const MwuiNode gap = {.kind = MWUI_SPACER, .min_h = SETTINGS_GAP_H};
-    int count = 0;
-    settings_nodes[count++] = player_row(PLAYERS_SCREEN_SETTINGS);
-    settings_nodes[count++] = gap;
-    settings_nodes[count++] = (MwuiNode){.kind = MWUI_CHOICE, .id = PLAYERS_ID_HUD, .text_key = "settings.hud",
-                                         .value_key = "settings.hud.value"};
-    settings_nodes[count++] = gap;
-    settings_nodes[count++] = back_row;
-    settings_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = PLAYERS_HUB_PANEL_W, .children = settings_nodes, .child_count = count};
-    return &settings_root;
 }
 
 /**
@@ -673,7 +631,6 @@ static const MwuiNode *build_of(void *state, int *focus_id)
         root = &reset_root;
         break;
     case PLAYERS_SCREEN_SELECT: root = build_select(); break;
-    case PLAYERS_SCREEN_SETTINGS: root = build_settings(); break;
     case PLAYERS_SCREEN_DEVICES: root = build_devices(); break;
     case PLAYERS_SCREEN_BINDINGS: root = build_bindings(); break;
     default: return nullptr;
@@ -696,7 +653,6 @@ static const char *name_of(int owner)
     case PLAYERS_SCREEN_RESET: return "Reset bindings confirmation";
     case PLAYERS_SCREEN_SELECT: return "Select players";
     case PLAYERS_SCREEN_DEVICES: return "Input devices";
-    case PLAYERS_SCREEN_SETTINGS: return "Player settings";
     default: return nullptr;
     }
 }
@@ -797,18 +753,6 @@ int Players_InputTurn(int delta)
 void Players_InputsRefresh(void)
 {
     (void)IN_SdlScan();
-}
-
-/**
- * Turns the HUD layout of the player between the corners and the centre.
- * @return MOTECH_OK, or the refusal of the cvar.
- */
-int Players_HudTurn(void)
-{
-    const MoTechCvar *corners = hud_cvar();
-    if (!corners)
-        return MOTECH_ERR_NOT_FOUND;
-    return motech_cvar_set(motech_engine_cvars(Sys_Engine()), corners->name, corners->integer ? "0" : "1");
 }
 
 /**

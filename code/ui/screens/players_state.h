@@ -2,8 +2,7 @@
 /**
  * @module The shared page state and node ids of the Player Options pages.
  *
- * Player Options opens Select Players, Player Settings, Game Bindings and Input Devices, and Game Bindings opens the reset
- * confirmation. The page state names the player, the bindings tab, the device and the running capture, and the game side
+ * Player Options opens Select Players, Game Bindings and Input Devices, and Game Bindings opens the reset confirmation. The page state names the player, the bindings tab, the device and the running capture, and the game side
  * action handler reads and moves it through this header.
  */
 #ifndef UI_SCREENS_PLAYERS_STATE_H
@@ -23,21 +22,18 @@ enum {
     PLAYERS_SCREEN_BINDINGS = 20003,
     PLAYERS_SCREEN_RESET = 20013,
     PLAYERS_SCREEN_SELECT = 20022,
-    PLAYERS_SCREEN_DEVICES = 20023,
-    PLAYERS_SCREEN_SETTINGS = 20031
+    PLAYERS_SCREEN_DEVICES = 20023
 };
 
 /** Node ids. Each id is unique inside one screen and nonzero for a focusable row. */
 enum {
     PLAYERS_ID_PLAYER = 1,
     PLAYERS_ID_SELECT,
-    PLAYERS_ID_SETTINGS,
     PLAYERS_ID_BINDINGS,
     PLAYERS_ID_DEVICES,
     PLAYERS_ID_PLUGGED,
     PLAYERS_ID_INPUT,
     PLAYERS_ID_REFRESH,
-    PLAYERS_ID_HUD,
     PLAYERS_ID_DEVICE,
     PLAYERS_ID_VIBRATE,
     PLAYERS_ID_TABS,
@@ -109,12 +105,6 @@ int Players_InputTurn(int delta);
  * Opens every connected pad no player holds.
  */
 void Players_InputsRefresh(void);
-
-/**
- * Turns the HUD layout of the player between the corners and the centre.
- * @return MOTECH_OK, or the refusal of the cvar.
- */
-int Players_HudTurn(void);
 
 /**
  * Gives the device the Input Devices page shows for the player. It changes when the page is entered, built or turned, never

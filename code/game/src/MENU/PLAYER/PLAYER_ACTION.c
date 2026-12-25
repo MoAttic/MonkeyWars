@@ -2,7 +2,7 @@
 /**
  * @module Game side actions of the Player Options pages.
  *
- * Screens 5, 20003, 20013, 20022, 20023 and 20031. The hub opens its four pages over itself and Game Bindings opens the
+ * Screens 5, 20003, 20013, 20022 and 20023. The hub opens its three pages over itself and Game Bindings opens the
  * reset confirmation, so the screen stack holds the way back from the main menu and from a paused match alike. The stack
  * sounds the open and close cues.
  */
@@ -23,7 +23,6 @@ static int hub(int id)
     int page;
     switch (id) {
     case PLAYERS_ID_SELECT: page = PLAYERS_SCREEN_SELECT; break;
-    case PLAYERS_ID_SETTINGS: page = PLAYERS_SCREEN_SETTINGS; break;
     case PLAYERS_ID_BINDINGS: page = PLAYERS_SCREEN_BINDINGS; break;
     case PLAYERS_ID_DEVICES: page = PLAYERS_SCREEN_DEVICES; break;
     default: return MOTECH_ERR_NOT_FOUND;
@@ -124,7 +123,7 @@ static int reset(int id)
 
 /**
  * Handles the actions of the Player Options pages.
- * @param owner Screen owner identifier from screens.h, one of 5, 20003, 20013, 20022, 20023 or 20031.
+ * @param owner Screen owner identifier from screens.h, one of 5, 20003, 20013, 20022 or 20023.
  * @param action Solved menu action from UI_ScreenInput.
  * @return MOTECH_OK on handling, MOTECH_ERR_INVALID for a refused edit, or MOTECH_ERR_NOT_FOUND for an owner or row
  * this slice does not have.
@@ -153,8 +152,6 @@ int G_MenuPlayersAction(int owner, const MwuiAction *action)
     switch (owner) {
     case PLAYERS_SCREEN_HUB: return hub(action->id);
     case PLAYERS_SCREEN_SELECT: return select_players(action->id, delta);
-    case PLAYERS_SCREEN_SETTINGS:
-        return action->id == PLAYERS_ID_HUD ? Players_HudTurn() : MOTECH_ERR_NOT_FOUND;
     case PLAYERS_SCREEN_BINDINGS: return bindings(action->id, delta);
     case PLAYERS_SCREEN_RESET: return reset(action->id);
     case PLAYERS_SCREEN_DEVICES: return devices(action->id, delta);

@@ -122,12 +122,6 @@ static void walk_tree(void)
     go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_SELECT, PLAYERS_ID_PLAYER);
     go(MWUI_IN_BACK, PLAYERS_SCREEN_HUB, PLAYERS_ID_SELECT);
     down(1);
-    go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_SETTINGS, PLAYERS_ID_PLAYER);
-    down(1);
-    TEST_CHECK(UI_SceneFocus(UI_LAYER_MENU) == PLAYERS_ID_HUD);
-    down(1);
-    go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_HUB, PLAYERS_ID_SELECT); /* Go Back */
-    down(2);
     go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_BINDINGS, PLAYERS_ID_PLAYER);
     down(1);
     for (int tab = 0; tab < IN_BIND_CATEGORY_COUNT; ++tab) {
@@ -142,7 +136,7 @@ static void walk_tree(void)
     go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_RESET, PLAYERS_ID_NO);
     go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_BINDINGS, PLAYERS_ID_PLAYER);
     go(MWUI_IN_BACK, PLAYERS_SCREEN_HUB, PLAYERS_ID_SELECT);
-    down(3);
+    down(2);
     go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_DEVICES, PLAYERS_ID_PLAYER);
     go(MWUI_IN_BACK, PLAYERS_SCREEN_HUB, PLAYERS_ID_SELECT);
     press(MWUI_IN_BACK);
@@ -156,7 +150,7 @@ static void rebind_and_reset(void)
 {
     const MoTechConfig *config = IN_Config();
     go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_HUB, PLAYERS_ID_SELECT);
-    down(2);
+    down(1);
     go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_BINDINGS, PLAYERS_ID_PLAYER);
     down(2);
     TEST_CHECK(!strcmp(Players_CellKey(0, 0), "w") && Players_CellKey(0, 1) == nullptr);

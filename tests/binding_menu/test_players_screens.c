@@ -2,7 +2,7 @@
 /**
  * @module The Player Options pages: every definition registers and passes the registry check, every tree builds, every text
  * and value key has words, every focusable id is unique, the focus starts on a row, and the page state edits the binds, the
- * tuning cvars and the HUD layout it names.
+ * tuning cvars it names. The HUD layout of one player is a cvar and no row.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,13 +17,14 @@
 #include "in_tune.h"
 #include "sys/sys_cvars.h"
 #include "ui/binding_menu.h"
+#include "ui/hud.h"
 #include "ui/mwui_theme.h"
 #include "ui/screens/players_state.h"
 #include "ui/tests/ui_test_pack.h"
 
-enum { OWNERS = 6, IDS = 128 };
-static const int owners[OWNERS] = {PLAYERS_SCREEN_HUB,    PLAYERS_SCREEN_BINDINGS, PLAYERS_SCREEN_RESET,
-                                   PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_DEVICES,  PLAYERS_SCREEN_SETTINGS};
+enum { OWNERS = 5, IDS = 128 };
+static const int owners[OWNERS] = {PLAYERS_SCREEN_HUB, PLAYERS_SCREEN_BINDINGS, PLAYERS_SCREEN_RESET,
+                                   PLAYERS_SCREEN_SELECT, PLAYERS_SCREEN_DEVICES};
 
 /**
  * Builds a page as an opening does.
@@ -140,7 +141,7 @@ static void pages_register_and_build(void)
 }
 
 /**
- * The hub lists its four pages and Go Back, and the reset confirmation starts on No.
+ * The hub lists its three pages and Go Back, and the reset confirmation starts on No.
  */
 static void hub_and_reset_rows(void)
 {
@@ -150,16 +151,16 @@ static void hub_and_reset_rows(void)
     static const struct {
         int id;
         const char *text;
-    } rows[] = {{PLAYERS_ID_SELECT, "SELECT PLAYERS"}, {PLAYERS_ID_SETTINGS, "PLAYER SETTINGS"},
-                {PLAYERS_ID_BINDINGS, "GAME BINDINGS"}, {PLAYERS_ID_DEVICES, "INPUT DEVICES"}, {PLAYERS_ID_BACK, "GO BACK"}};
+    } rows[] = {{PLAYERS_ID_SELECT, "SELECT PLAYERS"}, {PLAYERS_ID_BINDINGS, "GAME BINDINGS"},
+                {PLAYERS_ID_DEVICES, "INPUT DEVICES"}, {PLAYERS_ID_BACK, "GO BACK"}};
     int at = 0;
     for (int i = 0; i < root->child_count; ++i) {
         if (root->children[i].kind == MWUI_SPACER)
             continue;
-        TEST_CHECK(at < 5 && root->children[i].id == rows[at].id && !strcmp(words(root->children[i].text_key), rows[at].text));
+        TEST_CHECK(at < 4 && root->children[i].id == rows[at].id && !strcmp(words(root->children[i].text_key), rows[at].text));
         ++at;
     }
-    TEST_CHECK(at == 5);
+    TEST_CHECK(at == 4);
     root = build(PLAYERS_SCREEN_RESET, &focus);
     TEST_CHECK(focus == PLAYERS_ID_NO && root->child_count == 3 && root->children[1].id == PLAYERS_ID_YES &&
                root->children[2].id == PLAYERS_ID_NO && !strcmp(words("reset.title"), "RESET BINDINGS?"));
@@ -266,18 +267,21 @@ static void keyboard_rows(void)
 }
 
 /**
- * The HUD layout row turns the cvar of the player it shows and no other.
+ * No page of a player names the HUD layout, and the config and the console still set it for each of the eight seats alone.
  */
-static void hud_layout_row(void)
+static void hud_layout_is_a_cvar(void)
 {
     MoTechCvarRegistry *cvars = motech_engine_cvars(InTest_Engine());
-    TEST_CHECK(!strcmp(words("settings.hud.value"), "CORNERS"));
-    Players_PlayerTurn(PLAYERS_SCREEN_SETTINGS, 1);
-    TEST_CHECK(Players_Player() == 1 && Players_HudTurn() == MOTECH_OK && !strcmp(words("settings.hud.value"), "CENTRE"));
-    TEST_CHECK(motech_cvar_find(cvars, "r_hudCorners2")->integer == 0 && motech_cvar_find(cvars, "r_hudCorners1")->integer == 1);
-    TEST_CHECK(Players_HudTurn() == MOTECH_OK && motech_cvar_find(cvars, "r_hudCorners2")->integer == 1);
-    Players_PlayerTurn(PLAYERS_SCREEN_SETTINGS, -1);
-    TEST_CHECK(Players_Player() == 0);
+    TEST_CHECK(Players_ScreenDef(20031) == nullptr && words("settings.hud") == nullptr && words("settings.hud.value") == nullptr &&
+               words("hub.settings") == nullptr);
+    for (int seat = 0; seat < HUD_CORNER_SEATS; ++seat) {
+        const char *name = hud_corners_cvar(seat);
+        const MoTechCvar *corners = motech_cvar_find(cvars, name);
+        TEST_CHECK(corners && corners->integer == 1 && ((unsigned)corners->flags & (unsigned)MOTECH_CVAR_ARCHIVE) != 0u);
+        TEST_CHECK(motech_cvar_set(cvars, name, "0") == MOTECH_OK && corners->integer == 0);
+        TEST_CHECK(motech_cvar_find(cvars, "r_hudCorners")->integer == 1);
+        TEST_CHECK(motech_cvar_set(cvars, name, "1") == MOTECH_OK && corners->integer == 1);
+    }
 }
 
 /**
@@ -364,7 +368,7 @@ int main(void)
     bindings_cells();
     capture_starts_and_cancels();
     keyboard_rows();
-    hud_layout_row();
+    hud_layout_is_a_cvar();
     players_offered();
     roster_holds_in_a_match();
     IN_Shutdown();

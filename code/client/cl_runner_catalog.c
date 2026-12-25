@@ -81,24 +81,21 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
 #define DOWN PRESS(P1, RUNNER_DD, "next row")
 #define TURN PRESS(P1, RUNNER_DR, "next tab"), IDLE(10)
 
-/* Player Options from its row on the Options page through every page under it and back to Options: Select Players, Player
- * Settings, the five tabs of Game Bindings with the reset confirmation answered No, and Input Devices. The bindings page
- * opens on its player row over the tabs, and the longest tab has six rows between the tabs and Reset Defaults. */
+/* Player Options from its row on the Options page through every page under it and back to Options: Select Players, the five
+ * tabs of Game Bindings with the reset confirmation answered No, and Input Devices. The bindings page opens on its player
+ * row over the tabs, and the longest tab has six rows between the tabs and Reset Defaults. */
 #define PLAYER_OPTIONS_TREE                                                         \
     OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_OPTIONS, "Player Options"),                 \
     OPEN(RUNNER_A, RUNNER_OWNER_SELECT_PLAYERS, "Select Players"),                 \
     OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_OPTIONS, "back to Player Options"),         \
     DOWN,                                                                         \
-    OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_SETTINGS, "Player Settings"),               \
-    OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_OPTIONS, "back to Player Options"),         \
-    DOWN, DOWN,                                                                   \
     OPEN(RUNNER_A, RUNNER_OWNER_BINDINGS, "Game Bindings"),                        \
     DOWN, TURN, TURN, TURN, TURN, TURN,                                           \
     DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN,                                     \
     OPEN(RUNNER_A, RUNNER_OWNER_RESET_BINDINGS, "Reset Bindings"),                 \
     OPEN(RUNNER_A, RUNNER_OWNER_BINDINGS, "No keeps the binds"),                   \
     OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_OPTIONS, "back to Player Options"),         \
-    DOWN, DOWN, DOWN,                                                             \
+    DOWN, DOWN,                                                                   \
     OPEN(RUNNER_A, RUNNER_OWNER_INPUT_DEVICES, "Input Devices"),                   \
     OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_OPTIONS, "back to Player Options"),         \
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
@@ -533,7 +530,7 @@ static const RunnerScenario scenarios[] = {
     {"menus", "Every Menu Screen", "Every frontend screen", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), menu_steps,
      "Main Menu, Trials, Multiplayer, Quickmatch player count, Create Match player count, Player Stats, Options, "
-     "Video, Sound, Player Options, Select Players, Player Settings, Game Bindings, Reset Bindings, Input Devices, Game, "
+     "Video, Sound, Player Options, Select Players, Game Bindings, Reset Bindings, Input Devices, Game, "
      "Cheats"},
     {"charselect-4p-sweep", "Character Select with 4 Players", "4 players sweeping Character Select", RUNNER_SUITE_MENU, 1, 1, 1,
      QUICK(4, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), charselect_steps,
@@ -574,7 +571,7 @@ static const RunnerScenario scenarios[] = {
      QUICK(4, 3, NO_LIMIT, SEATS(-1, -1, -1, -1)), pause_steps, "Pause Menu, Pause Options, confirmation"},
     {"pause-player-options", "Player Options from the Pause Menu", "1 player match, pause, every page under Player Options",
      RUNNER_SUITE_MENU, 0, 0, 1, QUICK(1, 3, NO_LIMIT, SEATS(-1, -1, -1, -1)), pause_player_options_steps,
-     "Pause Menu, Pause Options, Player Options, Select Players, Player Settings, Game Bindings, Reset Bindings, Input Devices"},
+     "Pause Menu, Pause Options, Player Options, Select Players, Game Bindings, Reset Bindings, Input Devices"},
     {"cheats-4p-random", "Every Cheat Code with 4 Random Characters", "Every cheat code, 4 random characters", RUNNER_SUITE_GAMEPLAY, 1, 0, 1,
      QUICK(4, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(-1, -1, -1, -1)), cheat_steps,
      "every cheat code, random characters, active combat"},

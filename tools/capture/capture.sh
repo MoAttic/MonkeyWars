@@ -43,7 +43,7 @@ scenes() {
     cat <<'EOF'
 boot boot @3 =legal @8 =expansion_pak @7 =acclaim @15 =title Return @8 =main_menu BackSpace @8 =back_to_title
 opt_av menu Down Down Down =main_options Return =options_root Return =video_display Up Right =video_graphics Right =video_picture Right =video_interface BackSpace Down Return =sound_volume Down Down Return =sound_output
-opt_player menu Down Down Down Return Down Down Return =player_hub Return =player_select BackSpace Down Return =player_settings BackSpace Down Down Down Return =input_devices
+opt_player menu Down Down Down Return Down Down Return =player_hub Return =player_select BackSpace Down Down Return =input_devices
 select_2p runner create-match-2p 3
 split_1p_1cam demo 4 1 8 0 0
 split_2p_horizontal demo 2 2 8 1 0

@@ -71,7 +71,6 @@ int G_MenuAction(int owner, const MwuiAction *action) {
     case 20013:
     case 20022:
     case 20023:
-    case 20031:
         return G_MenuPlayersAction(owner, action);
     case 7:
     case 8:

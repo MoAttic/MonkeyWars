@@ -1,6 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "COMMON/BOSS_STATE.H"
 
+/**
+ * Finds the boss of a level.
+ *
+ * @param level Arena id.
+ * @return The opponent kind, or 0 for a level with no boss.
+ */
 int Boss_KindOfLevel(s32 level) {
     switch (level) {
     case 4:
@@ -16,6 +22,14 @@ int Boss_KindOfLevel(s32 level) {
     }
 }
 
+/**
+ * Takes a hit on the Bastille shield.
+ *
+ * @param counters Round counters.
+ * @param team Team byte of the boss's record, which sets the stun length.
+ * @param damage Damage in 256ths.
+ * @return True when this hit broke the shield.
+ */
 bool Boss_BastilleHit(CGameStatus *counters, int team, s32 damage) {
     counters->m_nBastilleShield -= damage >> 8;
     if (counters->m_nBastilleShield > 0) {
@@ -36,6 +50,12 @@ bool Boss_BastilleHit(CGameStatus *counters, int team, s32 damage) {
     return true;
 }
 
+/**
+ * Steps the Bastille stun by one tick.
+ *
+ * @param counters Round counters.
+ * @return True while the tick is stunned.
+ */
 bool Boss_BastilleStunTick(CGameStatus *counters) {
     if (counters->m_nBastilleTimer <= 0) {
         return false;
@@ -44,6 +64,13 @@ bool Boss_BastilleStunTick(CGameStatus *counters) {
     return true;
 }
 
+/**
+ * Raises the Bastille shield once the stun ran out.
+ *
+ * @param counters Round counters.
+ * @param health Health of the boss.
+ * @return True when the shield came back now.
+ */
 bool Boss_BastilleRestore(CGameStatus *counters, s32 health) {
     if (counters->m_nBastilleTimer != 0 || health <= 0) {
         return false;
@@ -53,6 +80,12 @@ bool Boss_BastilleRestore(CGameStatus *counters, s32 health) {
     return true;
 }
 
+/**
+ * Counts a fall of Tal Set.
+ *
+ * @param counters Round counters.
+ * @return True while Tal Set rises again.
+ */
 bool Boss_TalsetFall(CGameStatus *counters) {
     counters->m_nTalsetLives++;
     return counters->m_nTalsetLives < BOSS_TALSET_LIVES;

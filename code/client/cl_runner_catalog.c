@@ -511,9 +511,9 @@ static const RunnerStep console_demo_steps[] = {
 #define NO_LIMIT 0
 /* The four seats a scenario names, then the two past them left to the cartridge. */
 #define SEATS(a, b, c, d) {a, b, c, d, -1, -1}
-#define ATTRACT(bots, level) {RUNNER_ATTRACT, 0, bots, level, RUNNER_DEMO_KIND, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1)}
-#define QUICK(humans, level, minutes, chars) {RUNNER_QUICKMATCH, humans, 4 - (humans), level, 2, minutes, 0, 0, 2, chars, 0, SEATS(-1, -1, -1, -1)}
-#define QUICK_KIND(humans, level, kind) {RUNNER_QUICKMATCH, humans, 4 - (humans), level, kind, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1)}
+#define ATTRACT(bots, level) {RUNNER_ATTRACT, 0, bots, level, RUNNER_DEMO_KIND, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1), 0}
+#define QUICK(humans, level, minutes, chars) {RUNNER_QUICKMATCH, humans, 4 - (humans), level, 2, minutes, 0, 0, 2, chars, 0, SEATS(-1, -1, -1, -1), 0}
+#define QUICK_KIND(humans, level, kind) {RUNNER_QUICKMATCH, humans, 4 - (humans), level, kind, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1), 0}
 
 static const RunnerScenario scenarios[] = {
     /* Default set: the trouble level first, the heaviest load of each player count. */

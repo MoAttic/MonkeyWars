@@ -88,19 +88,27 @@ static void seat_player(s32 character) {
     ((unsigned char *)(ProfileStorage() + 0xf))[0] = (unsigned char)character;
 }
 
+/**
+ * Seats a new player and starts a one player trial.
+ *
+ * @param trial Trial number.
+ * @param character Roster id, or -1 to pick one.
+ * @param boss Nonzero when the character's preset must seat the boss.
+ * @return 1 when the trial started, 0 after saying why not.
+ */
 int Frontend_StartTrial(int trial, int character, int boss) {
     if (trial < 0 || trial >= TRIAL_CATALOGUE_COUNT) {
         (void)fprintf(stderr, "trial: no trial %d\n", trial);
         return 0;
     }
     const s32 level = g_trialCatalogueStages[trial].second;
-    g_gameSettings.controllerMode = TRIAL_PLAY_MODE;
     const s32 picked = launch_character(level, character, boss != 0);
     if (picked < 0) {
         (void)fprintf(stderr, "trial: character %d meets no boss in trial %d\n", character, trial);
         return 0;
     }
     G_MatchReseed();
+    g_gameSettings.controllerMode = TRIAL_PLAY_MODE;
     seat_player(picked);
     g_trialCatalogue = (TrialCatalogue){.player = 0, .selection = trial};
     Random_SetSelectedStage(g_trialCatalogueStages[trial].first, level);

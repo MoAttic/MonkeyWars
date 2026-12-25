@@ -6,10 +6,13 @@
 #include "TYPES.H"
 #include "SYSTEM/POLYTRAK2_INTERPOLATEJOINTQUATERNION.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "PORT/ANIM_CLIP.H"
 
 /* Resource blocks store a count and relative offsets; unused entries carry
  * the resource builder's DEADBEEF sentinel. */
-typedef struct ResourceBlock { s32 count; s32 offset[1]; } ResourceBlock;
+typedef struct ResourceBlock { s32 count; s32 offset[]; } ResourceBlock;
+
+#define BLOCK_EMPTY ((s32)0xDEADBEEFU)
 
 typedef struct ResourceHandle { void *block; s32 bytes; } ResourceHandle;
 
@@ -30,11 +33,7 @@ extern s32 Ppdecom_UnpackResource(void **, s32);
 
 extern void *GetSizedPackSection(void *, s32, s32 *);
 
-
 extern void *Cache_AllocResourceBlock(s32, void *, s32);
-
-
-
 
 extern void Cache_ReplaceResourceBlock(s32, void **, void *);
 
@@ -46,56 +45,48 @@ extern const f32 g_expandedRotationRangeStart, g_expandedRotationRangeEnd;
 
 extern f32 g_motionTrackFrameScale;
 
-#include "COMMON/STREAM.H"
 extern void Cache_ReleaseResource(void *cacheContext, void *resource);
 extern s32 g_motionTrackDecodeRotation, g_motionTrackDecodeTranslation;
 
 static inline void resource_begin(ResourceBlock *block, s32 count, s32 bytes) {
-    s32 i = 1;
-    s32 *entry = &block->offset[0];
+    s32 i;
+
     block->count = count;
     block->offset[0] = bytes;
-    do {
-        entry[1] = 0xDEADBEEF;
-        i++;
-        entry++;
-    } while (i <= count);
+    for (i = 1; i <= count; i++) {
+        block->offset[i] = BLOCK_EMPTY;
+    }
 }
 
 static inline char *resource_reserve(ResourceBlock *block, s32 bytes) {
-    s32 count = block->count;
-    s32 i = 0;
-    s32 *entry;
-    s32 sentinel;
-    if (count >= 0) {
-        sentinel = 0xDEADBEEF;
-        entry = &block->count;
-loop:
-        if (entry[1] != sentinel) {
-            i++;
-            entry++;
-            if (count >= i) goto loop;
-        }
+    /* The first slot always holds where the first section starts. */
+    s32 i = 1;
+
+    while (i <= block->count && block->offset[i] != BLOCK_EMPTY) {
+        i++;
     }
-    i--;
-    block->offset[i+1] = block->offset[i] + bytes;
-    return (char *)block + block->offset[i];
+    block->offset[i] = block->offset[i - 1] + bytes;
+    return (char *)block + block->offset[i - 1];
 }
 
 static inline void resource_copy(ResourceBlock *block, void *from, s32 bytes) {
     char *destination = resource_reserve(block, bytes);
-    if (from != 0) memcpy(destination, from, bytes);
+    if (from != 0) memcpy(destination, from, (size_t)bytes);
 }
 
 static inline s32 motion_storage(s32 channels, s32 frames) {
-    s32 data = channels * 16;
-    s32 offsets = (channels * 4 + 15) & ~7;
+    const s32 data = channels * 16;
+    const s32 offsets = (s32)(((u32)channels * 4U + 15U) & ~7U);
+
     return data * frames + offsets;
 }
 
-/* Reads a packed cubic segment and computes its scaled polynomial coefficients. */
-
-
+/** Tells whether the counts of a motion header describe a motion this build can hold. */
+static inline int motion_counts_valid(const CAnimCompInfo *header) {
+    return header->frames >= 0 && header->frames <= (s32)PACK_ANIM_MAX_FRAMES &&
+           header->translations >= 0 && header->translations <= (s32)PACK_ANIM_MAX_CHANNELS &&
+           header->rotations >= 0 && header->rotations <= (s32)PACK_ANIM_MAX_CHANNELS;
+}
 
 /* Rebuild the resource motion blocks, then replace the original handle. */
 void Polytrak2_RebuildExpandedAnimationResource(uintptr_t unusedArgument, struct ResourceLoadRequest *loadRequest) {
@@ -117,7 +108,6 @@ void Polytrak2_RebuildExpandedAnimationResource(uintptr_t unusedArgument, struct
     s32 sourceFrames;
     s32 motionBytes;
     s32 success;
-    f32 count;
 
     if (Ppdecom_UnpackResource((void **)handle, 1)) {
         source = ((ResourceBlock *)(((ResourceHandle *)(*(void **)handle))->block));
@@ -134,19 +124,19 @@ void Polytrak2_RebuildExpandedAnimationResource(uintptr_t unusedArgument, struct
         section6 = ((void *)(GetSizedPackSection(source, 6, &bytes6)));
 #line 131
         GetPackSection(section3, 0);
+        if (!motion_counts_valid(header)) {
+            Cache_ReplaceResourceBlock(0, (void **)handle, 0);
+            return;
+        }
         sourceFrames = header->frames;
         g_motionTrackSourceFrameCount = sourceFrames;
         g_motionTrackRotationFrameCount = sourceFrames;
         header->frameCount = (f32)sourceFrames;
-        header->frameStep = g_expandedAnimationInitialFrameStep;
-        if (sourceFrames >= 2) {
-            count = (f32)(sourceFrames - 1);
-            header->frameStep = count / count;
-        }
+        header->frameStep = sourceFrames >= 2 ? 1.0f : g_expandedAnimationInitialFrameStep;
         rotationBytes = motion_storage(header->translations, g_motionTrackRotationFrameCount);
         translationBytes = motion_storage(header->rotations, g_motionTrackRotationFrameCount);
         motionBytes = translationBytes + rotationBytes + 56;
-        output = Cache_AllocResourceBlock(0, handle, sourceBytes - bytes5 + motionBytes + bytes6);
+        output = Cache_AllocResourceBlock(0, (void *)handle, sourceBytes - bytes5 + motionBytes + bytes6);
         if (output != 0) {
             result = ((ResourceBlock *)(output->block));
             resource_begin(result, 7, 40);
@@ -183,90 +173,55 @@ void Polytrak2_RebuildExpandedAnimationResource(uintptr_t unusedArgument, struct
             }
             if (success == 0) {
                 Cache_ReleaseResource(0, output);
-                Cache_ReplaceResourceBlock(0, (void **)handle, 0);
-            } else {
-                goto replace_output;
+                output = 0;
             }
-        } else {
-replace_output:
-            Cache_ReplaceResourceBlock(0, (void **)handle, output);
         }
+        Cache_ReplaceResourceBlock(0, (void **)handle, output);
     }
 }
 
 void Polytrak2_DecodeCubicSegment(Curve *compressedCurve)
 {
-  uintptr_t bitCursor;
-  int weightedFirstSample;
-  f32 halfRange;
-  f32 coefficientScale;
-  f32 unusedCoefficientScratch;
-  f32 cubicCoefficient;
-  f32 linearCoefficient;
-  f32 constantCoefficient;
-  f32 quadraticCoefficient;
-  f32 inverseSampleSpan;
-  f32 quantizedValueScale;
-  f64 sampleCountDouble;
-  s32 secondSampleTimes32;
-  s32 segmentBitOffset;
-  s32 valueBitWidth;
-  s32 secondSample;
-  s32 firstSample;
-  s32 thirdSample;
-  u32 segmentSampleCount;
-  s32 fourthSample;
-  valueBitWidth = compressedCurve->valueBitWidth;
-  segmentBitOffset = compressedCurve->segmentIndex * ((valueBitWidth * 4) + 6);
-  bitCursor = compressedCurve->bitStreamAddress + segmentBitOffset;
-  segmentSampleCount = Polytrak2_ReadBitsAndAdvance(&bitCursor, 6);
-  firstSample = Polytrak2_ReadBitsAndAdvance(&bitCursor, valueBitWidth);
-  secondSample = Polytrak2_ReadBitsAndAdvance(&bitCursor, valueBitWidth);
-  thirdSample = Polytrak2_ReadBitsAndAdvance(&bitCursor, valueBitWidth);
-  fourthSample = Polytrak2_ReadBitsAndAdvance(&bitCursor, valueBitWidth);
-  constantCoefficient = (f32) firstSample;
-  weightedFirstSample=firstSample*21;
-  secondSampleTimes32 = secondSample << 5;
-  linearCoefficient = (f32) (((secondSampleTimes32 - weightedFirstSample) - (thirdSample * 12)) + fourthSample);
-  linearCoefficient *= 0.33333334f;
-  quadraticCoefficient = (f32) ((((firstSample * 14) - secondSampleTimes32) + (thirdSample * 20)) - (fourthSample * 2));
-  weightedFirstSample = firstSample * 24;
-  cubicCoefficient = (f32) ((((secondSample << 6) - weightedFirstSample) - (thirdSample * 48)) + (fourthSample * 8));
-  cubicCoefficient *= 0.33333334f;
-  if (valueBitWidth != 0)
-  {
-    quantizedValueScale = compressedCurve->valueRange / ((f32) ((1 << valueBitWidth) - 1));
-  }
-  else
-  {
-    halfRange = compressedCurve->valueRange * 0.5f;
-    compressedCurve->valueRange = 0.0f;
-    quantizedValueScale = compressedCurve->valueRange;
-    compressedCurve->baseValue = (f32) (compressedCurve->baseValue + halfRange);
-  }
-  constantCoefficient *= quantizedValueScale;
-  if (segmentSampleCount >= 2U)
-  {
-    sampleCountDouble = (f64) segmentSampleCount;
-    inverseSampleSpan = 1.0f / (((f32) sampleCountDouble) - 1.0f);
-  }
-  else
-  {
-    inverseSampleSpan = 1.0f;
-  }
-  coefficientScale = inverseSampleSpan * quantizedValueScale;
-  linearCoefficient *= coefficientScale;
-  coefficientScale *= inverseSampleSpan;
-  quadraticCoefficient *= coefficientScale;
-  coefficientScale *= inverseSampleSpan;
-  constantCoefficient += compressedCurve->baseValue;
-  cubicCoefficient *= coefficientScale;
-  compressedCurve->segmentSampleCount = segmentSampleCount;
-  compressedCurve->linearCoefficient = linearCoefficient;
-  compressedCurve->constantCoefficient = constantCoefficient;
-  compressedCurve->quadraticCoefficient = quadraticCoefficient;
-  compressedCurve->cubicCoefficient = cubicCoefficient;
+    const u32 valueBitWidth = (u32)compressedCurve->valueBitWidth;
+    uintptr_t bitCursor = compressedCurve->bitStreamAddress +
+                          (uintptr_t)compressedCurve->segmentIndex * (uintptr_t)(valueBitWidth * 4U + 6U);
+    const u32 segmentSampleCount = Polytrak2_ReadBitsAndAdvance(&bitCursor, 6);
+    /* 64 bit sums: a wide field times these weights does not fit 32 bits. */
+    const s64 firstSample = (s32)Polytrak2_ReadBitsAndAdvance(&bitCursor, valueBitWidth);
+    const s64 secondSample = (s32)Polytrak2_ReadBitsAndAdvance(&bitCursor, valueBitWidth);
+    const s64 thirdSample = (s32)Polytrak2_ReadBitsAndAdvance(&bitCursor, valueBitWidth);
+    const s64 fourthSample = (s32)Polytrak2_ReadBitsAndAdvance(&bitCursor, valueBitWidth);
+    f32 constantCoefficient = (f32)firstSample;
+    f32 linearCoefficient = (f32)(secondSample * 32 - firstSample * 21 - thirdSample * 12 + fourthSample);
+    f32 quadraticCoefficient = (f32)(firstSample * 14 - secondSample * 32 + thirdSample * 20 - fourthSample * 2);
+    f32 cubicCoefficient = (f32)(secondSample * 64 - firstSample * 24 - thirdSample * 48 + fourthSample * 8);
+    f32 quantizedValueScale;
+    f32 inverseSampleSpan = 1.0f;
+    f32 coefficientScale;
+
+    linearCoefficient *= 0.33333334f;
+    cubicCoefficient *= 0.33333334f;
+    if (valueBitWidth != 0U) {
+        quantizedValueScale = compressedCurve->valueRange / (f32)((1ULL << (valueBitWidth < 63U ? valueBitWidth : 63U)) - 1ULL);
+    } else {
+        compressedCurve->baseValue += compressedCurve->valueRange * 0.5f;
+        compressedCurve->valueRange = 0.0f;
+        quantizedValueScale = 0.0f;
+    }
+    constantCoefficient *= quantizedValueScale;
+    if (segmentSampleCount >= 2U) {
+        inverseSampleSpan = 1.0f / ((f32)segmentSampleCount - 1.0f);
+    }
+    coefficientScale = inverseSampleSpan * quantizedValueScale;
+    linearCoefficient *= coefficientScale;
+    coefficientScale *= inverseSampleSpan;
+    quadraticCoefficient *= coefficientScale;
+    coefficientScale *= inverseSampleSpan;
+    constantCoefficient += compressedCurve->baseValue;
+    cubicCoefficient *= coefficientScale;
+    compressedCurve->segmentSampleCount = segmentSampleCount;
+    compressedCurve->linearCoefficient = linearCoefficient;
+    compressedCurve->constantCoefficient = constantCoefficient;
+    compressedCurve->quadraticCoefficient = quadraticCoefficient;
+    compressedCurve->cubicCoefficient = cubicCoefficient;
 }
-#if defined(__has_include)
-#endif
-/* end of guest layout checks */

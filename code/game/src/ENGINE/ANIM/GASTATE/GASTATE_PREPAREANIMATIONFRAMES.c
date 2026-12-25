@@ -23,7 +23,7 @@ void Gastate_PrepareAnimationFrames(struct Anim *state, AnimInfo *frames) {
     Pack_AnimFrames pick;
     s32 **animationHandle = ((s32 **)(state->resource));
 
-    if (animationHandle != 0 && Cache_IsResourceRetained(animationHandle) != 0) {
+    if (animationHandle != 0 && Cache_IsResourceRetained((void *)animationHandle) != 0) {
         const void *pack = *((void **)(state->resource));
         const Pack_AnimPlayState play = {state->time, (s16)state->frames, state->length};
 

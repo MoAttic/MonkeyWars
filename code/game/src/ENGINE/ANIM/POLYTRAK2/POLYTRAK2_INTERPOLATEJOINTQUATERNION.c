@@ -1,3 +1,5 @@
+#include <math.h>
+
 #include "COMMON/STREAM.H"
 #include "GAME/SOUNDINFO.H"
 #include "COMMON/VECTOR4F.H"
@@ -6,6 +8,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/TRIPLE.H"
+#include "COMMON/ACTORRESOURCEHEADER.H"
 #include "TYPES.H"
 #include "SYSTEM/POLYTRAK2_INTERPOLATEJOINTQUATERNION.H"
 #include "RENDER/GETPACKSECTION.H"
@@ -25,9 +28,10 @@ void *Polytrak2_GetResidentResource(void *object) {
 #include "PORT/ANIM_CLIP.H"
 
 /* The two joint samplers read the native clip through the clip Gastate_PrepareAnimationFrames left in the track (see
- * code/assets/anim_clip.h); a joint the clip does not hold samples as the identity. */
+ * code/assets/anim_clip.h); a joint the clip does not hold samples as the identity. They read the track as the AnimInfo
+ * that function writes, whose blend is a float. */
 void Polytrak2_InterpolateJointTranslation(void *animationLinks, s32 jointIndex, void *translationOut) {
-    BoneRotationTrackView *o = animationLinks;
+    const AnimInfo *o = animationLinks;
     const Pack_AnimClip *clip = o->boneIndexPairs;
     short translation;
     short rotation;
@@ -59,7 +63,7 @@ void Polytrak2_InterpolateJointTranslation(void *animationLinks, s32 jointIndex,
 }
 
 void Polytrak2_InterpolateJointQuaternion(void *animationLinks, s32 jointIndex, void *cQuatern) {
-    BoneRotationTrackView *o = animationLinks;
+    const AnimInfo *o = animationLinks;
     CQuatern *out = cQuatern;
     const Pack_AnimClip *clip = o->boneIndexPairs;
     short translation;
@@ -99,9 +103,12 @@ void Polytrak2_InterpolateJointQuaternion(void *animationLinks, s32 jointIndex, 
     Graphu64_InterpolateQuaternionArc(cQuatern, o->frameBlend, first, second);
 }
 
-/** Scale a value by the maximum integer represented by a bit count. */
+/** Scale a value by the maximum integer represented by a bit count; a width of no bits or of too many gives 0. */
 float Polytrak2_UnpackUnitValue(float value, int bits) {
-    return value / (float)((1 << bits) - 1);
+    if (bits <= 0 || bits > 32) {
+        return 0.0f;
+    }
+    return value / (float)((1ULL << (unsigned int)bits) - 1ULL);
 }
 
 f32 Polytrak2_ScaleToRange(f32 value, f32 lower, f32 upper) {
@@ -109,97 +116,78 @@ f32 Polytrak2_ScaleToRange(f32 value, f32 lower, f32 upper) {
 }
 
 uintptr_t Polytrak2_ByteAddressToBitAddress(const void *byteAddress) {
-    return ((uintptr_t)byteAddress) << 3;
+    return ((uintptr_t)byteAddress) << 3U;
 }
 
 /** Convert a packed 64 bit address back to its byte pointer. */
 void *Polytrak2_BitAddressToByteAddress(uintptr_t value) {
-    return (void *)(value >> 3);
+    return (void *)(value >> 3U);
 }
 
 /** Convert a packed 64 bit address back to its 32 bit aligned word pointer. */
 void *Polytrak2_BitAddressToWordAddress(uintptr_t bitAddress) {
-    return (void *)((bitAddress & ~(uintptr_t)31) >> 3);
+    return (void *)((bitAddress & ~(uintptr_t)31U) >> 3U);
 }
 
-/* Reads a width-bit field starting at a packed bit address, returning it right-aligned. Adapted from Polytrak2_GetUnsignedArrayElement, with the bit address and width passed directly instead of computed from a base/width record. */
-
+/* Reads a field of at most 32 bits starting at a packed bit address, returning it right-aligned. The second word is read only
+ * when the field reaches into it, so a field that ends a stream reads nothing past it. */
 int Polytrak2_ReadBitsAtAddress(uintptr_t bitAddress, unsigned int width) {
-    int shift;
-    u32 *word;
-    unsigned int value;
-    unsigned int next;
+    const unsigned int bits = width < 32U ? width : 32U;
+    const unsigned int shift = (unsigned int)(bitAddress & 31U);
+    const u32 *word;
+    u32 value;
 
-    word = (u32 *)((bitAddress & ~(uintptr_t)31) >> 3);
-    shift = (int)(bitAddress & 0x1F);
-    value = word[0];
-    next = word[1];
-    if (shift != 0) {
-        value >>= shift;
-        next <<= 32 - shift;
-        value |= next;
+    if (bits == 0U) {
+        return 0;
     }
-    if (width < 32U) {
-        value &= (1U << width) - 1U;
+    word = Polytrak2_BitAddressToWordAddress(bitAddress);
+    value = word[0] >> shift;
+    if (shift + bits > 32U) {
+        value |= word[1] << (32U - shift);
+    }
+    if (bits < 32U) {
+        value &= (1U << bits) - 1U;
     }
     return (int)value;
 }
 
 void Polytrak2_WriteBitsAtAddress(uintptr_t bitAddress, u32 bitCount, u32 fieldValue) {
     u32 *word;
-    s32 bitOffset;
-    s32 remainingWordBits;
+    u32 bitOffset;
     u32 overflowMask;
     u32 maskedValue;
-    u32 writeShift;
     u32 overflowValue;
     u32 firstWordValue;
     u32 firstWordMask;
 
+    if (bitCount == 0U) {
+        return;
+    }
     overflowMask = (bitCount < 32U) ? ((1U << bitCount) - 1U) : 0xFFFFFFFFU;
     firstWordMask = overflowMask;
-    bitOffset = (s32)(bitAddress & 0x1F);
-    writeShift = (u32)bitOffset;
+    bitOffset = (u32)(bitAddress & 31U);
     maskedValue = fieldValue & overflowMask;
-    if (bitOffset == 0) {
+    if (bitOffset == 0U) {
         firstWordValue = maskedValue;
-        overflowMask = 0;
-        overflowValue = 0;
+        overflowMask = 0U;
+        overflowValue = 0U;
     } else {
-        firstWordMask = overflowMask << writeShift;
-        remainingWordBits = 32 - bitOffset;
-        overflowMask >>= remainingWordBits;
-        firstWordValue = maskedValue << writeShift;
-        overflowValue = maskedValue >> remainingWordBits;
+        firstWordMask = overflowMask << bitOffset;
+        overflowMask >>= 32U - bitOffset;
+        firstWordValue = maskedValue << bitOffset;
+        overflowValue = maskedValue >> (32U - bitOffset);
     }
-    word = (u32 *)((bitAddress & ~(uintptr_t)31) >> 3);
+    word = Polytrak2_BitAddressToWordAddress(bitAddress);
     word[0] = (word[0] & ~firstWordMask) | firstWordValue;
-    if (overflowMask != 0) {
+    if (overflowMask != 0U) {
         word[1] = (word[1] & ~overflowMask) | overflowValue;
     }
 }
 
 u32 Polytrak2_ReadBitsAndAdvance(uintptr_t *stream, u32 width) {
-    uintptr_t bitAddress;
-    u32 shift;
-    u32 *word;
-    u32 value;
-    u32 next;
+    const u32 value = (u32)Polytrak2_ReadBitsAtAddress(*stream, width);
 
-    bitAddress = *stream;
-    word = (u32 *)((bitAddress & ~(uintptr_t)31) >> 3);
-    shift = (u32)(bitAddress & 0x1F);
-    value = word[0];
-    next = word[1];
-    if (shift != 0) {
-        value >>= shift;
-        next <<= 32 - shift;
-        value |= next;
-    }
-    if (width < 32U) {
-        value &= (1U << width) - 1U;
-    }
-    *stream = bitAddress + width;
+    *stream += width;
     return value;
 }
 
@@ -208,42 +196,29 @@ void Polytrak2_WriteBitsAndAdvance(uintptr_t *bitCursor, u32 bitCount, u32 field
     *bitCursor += bitCount;
 }
 
+/* The width is the smallest that holds every level of the range at the wanted error, at most 31 bits. */
 Polytrak2QuantizationRange Polytrak2_ComputeQuantizationRange(f32 minimumValue, f32 maximumValue, f32 maximumError) {
     Polytrak2QuantizationRange result;
     f32 ratio;
-    s32 truncated;
-    s32 bits;
-    u32 count;
-    u32 highest;
-    u32 bit;
-    u32 value;
+    u32 levels;
+    u32 width = 0U;
 
-    result.start = minimumValue;
+    result.start = isfinite(minimumValue) ? minimumValue : 0.0f;
     result.delta = maximumValue - minimumValue;
-    ratio = result.delta / (maximumError + maximumError);
-    if (ratio <= 0.0f) {
-        bits = (s32)ratio + 1;
-    } else {
-        truncated = (s32)ratio;
-        bits = truncated + 1;
-        if ((f32)truncated != ratio) {
-            bits = truncated + 2;
+    if (!isfinite(result.delta)) {
+        result.delta = 0.0f;
+    }
+    if (result.delta > 0.0f) {
+        ratio = result.delta / (maximumError + maximumError);
+        if (maximumError > 0.0f && ratio < 1073741824.0f) {
+            levels = (u32)ceilf(ratio) + 1U;
+            while ((1U << width) < levels) {
+                width++;
+            }
+        } else {
+            width = 31U;
         }
     }
-    count = 0;
-    highest = 0;
-    bit = 0;
-    do {
-        if (bits & (u32)(1 << bit)) {
-            count += 1;
-            highest = bit;
-        }
-        bit += 1;
-    } while (bit < 32U);
-    value = highest;
-    if (count >= 2U) {
-        value += 1;
-    }
-    result.value = value;
+    result.value = width;
     return result;
 }

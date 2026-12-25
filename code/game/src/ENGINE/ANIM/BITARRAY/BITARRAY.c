@@ -1,3 +1,5 @@
+#include <string.h>
+
 #include "include_asm.h"
 #include "COMMON/LOCALDECODERANGE.H"
 #include "COMMON/LONE/MOTION_TRACK_DECODE_RANGE_END.H"
@@ -53,7 +55,7 @@ void Bitarray_ExpandCurveSamples(uintptr_t *stream, f32 *out, s32 frames)
     cursor = *stream;
     Polytrak2_InitializePackedCurve(&track, &cursor);
     for (i = 0; i < frames; i++) {
-        *out = Polytrak2_SampleAnimationCurve(&track, i, 0, 0);
+        *out = Polytrak2_SampleAnimationCurve(&track, (f32)i, 0, 0);
         out += 4;
     }
     cursor += (uintptr_t)track.stride * (uintptr_t)(track.keys * 4 + 6);
@@ -62,24 +64,13 @@ void Bitarray_ExpandCurveSamples(uintptr_t *stream, f32 *out, s32 frames)
 
 void Bitarray_ReadStridedFloatSamples(uintptr_t *bitCursor, float *sampleRecords, s32 sampleCount)
 {
-  int firstSampleIndex;
-  s32 rawSampleBits;
-  s32 sampleIndex;
-  u8 *sampleOutput;
-  firstSampleIndex = 0;
-  sampleIndex = firstSampleIndex;
-  if (sampleCount > firstSampleIndex)
-  {
-    sampleOutput = (u8 *) sampleRecords;
-    do
-    {
-      sampleIndex += 1;
-      rawSampleBits = (s32)Polytrak2_ReadBitsAndAdvance(bitCursor, 32);
-      *((f32 *) sampleOutput) = *((f32 *) (&rawSampleBits));
-      sampleOutput += sizeof(CQuatern);
+    s32 sample;
+
+    for (sample = 0; sample < sampleCount; sample++) {
+        const u32 bits = Polytrak2_ReadBitsAndAdvance(bitCursor, 32);
+
+        memcpy(&sampleRecords[(size_t)sample * 4U], &bits, sizeof bits);
     }
-    while (sampleIndex < sampleCount);
-  }
 }
 
 s32 Bitarray_ExpandMotionPack(void *sourceMotionPack, void *destinationMotionPack) {
@@ -143,80 +134,56 @@ uintptr_t Bitarray_GetCurveBitAddress(char *object) {
     return stream->segmentBitAddress;
 }
 
+/* Decodes the segment of a curve that holds a sample. A sample past the last segment selects the last one, so a short or
+ * damaged stream is never walked past its end. */
 void Bitarray_SeekCurveSegment(Stream *compressedCurve, u32 sampleIndex) {
-    u32 segmentSampleCounts[64];
-    uintptr_t firstSegmentBitAddress;
-    s32 segmentBitStride;
-    uintptr_t segmentBitCursor;
-    s32 segmentIndex;
-    u32 activeSegmentStart;
-    u32 segmentEndSample;
-    u32 segmentStartSample;
+    const uintptr_t stride = (uintptr_t)(u32)compressedCurve->coefficientBitWidth * 4U + 6U;
+    u32 start = compressedCurve->segmentStartSample;
+    u32 count = compressedCurve->segmentSampleCount;
+    s32 index = compressedCurve->segmentIndex;
 
-    segmentBitStride = (compressedCurve->coefficientBitWidth * 4) + 6;
-    activeSegmentStart = compressedCurve->segmentStartSample;
-    if (sampleIndex < activeSegmentStart || sampleIndex >= activeSegmentStart + compressedCurve->segmentSampleCount) {
-        segmentIndex = compressedCurve->segmentIndex;
-        segmentStartSample = activeSegmentStart;
-        segmentEndSample = segmentStartSample + compressedCurve->segmentSampleCount;
-        segmentBitCursor = compressedCurve->segmentBitAddress;
-        firstSegmentBitAddress=segmentBitCursor;
-        segmentBitCursor += segmentIndex * segmentBitStride;
-        if(sampleIndex < activeSegmentStart) {
-            segmentBitCursor=firstSegmentBitAddress;segmentIndex=0;segmentStartSample=0;
-            segmentEndSample=Polytrak2_ReadBitsAtAddress(segmentBitCursor,6);
-        }
-        for (;;) {
-            segmentBitCursor += segmentBitStride;
-            if(sampleIndex>=segmentStartSample && sampleIndex<segmentEndSample) {
-                if(segmentIndex!=compressedCurve->segmentIndex) {
-                    compressedCurve->segmentStartSample=segmentStartSample;compressedCurve->segmentIndex=segmentIndex;Polytrak2_DecodeCubicSegment(compressedCurve);
-                }
-                break;
-            }
-            segmentIndex++;
-            segmentStartSample=segmentEndSample;
-            segmentSampleCounts[segmentIndex]=Polytrak2_ReadBitsAtAddress(segmentBitCursor,6);
-            segmentEndSample+=segmentSampleCounts[segmentIndex];
-        }
+    if (sampleIndex >= start && sampleIndex - start < count) {
+        return;
+    }
+    if (sampleIndex < start) {
+        index = 0;
+        start = 0U;
+        count = (u32)Polytrak2_ReadBitsAtAddress(compressedCurve->segmentBitAddress, 6);
+    }
+    while (sampleIndex >= start + count && index + 1 < compressedCurve->segmentCount) {
+        index++;
+        start += count;
+        count = (u32)Polytrak2_ReadBitsAtAddress(compressedCurve->segmentBitAddress + (uintptr_t)index * stride, 6);
+    }
+    if (index != compressedCurve->segmentIndex) {
+        compressedCurve->segmentStartSample = start;
+        compressedCurve->segmentIndex = index;
+        Polytrak2_DecodeCubicSegment((Curve *)compressedCurve);
     }
 }
 
+/* The bits that keep the error of a unit range under a bound; a bound of zero or below takes the widest field. */
 s32 Bitarray_GetQuantizationBitCount(f32 quantizationError)
 {
-  unsigned long long unitConstantIndex;
-  f32 requiredLevels;
-  s32 bitCount;
-  bitCount = 0;
-  unitConstantIndex = 1;
-  requiredLevels = quantizationError;
-  requiredLevels = (g_motionQuantizationRangeAndUnit[unitConstantIndex] / (2.0f * requiredLevels)) + g_motionQuantizationRangeAndUnit[unitConstantIndex];
-  if (g_motionQuantizationRangeAndUnit[0] <= quantizationError)
-  {
-    return 0;
-  }
-  if (g_motionQuantizationRangeAndUnit[unitConstantIndex] < requiredLevels)
-  {
-    do
-    {
-      bitCount += 1;
-    }
-    while (((f32) (1 << bitCount)) < requiredLevels);
-  }
-  return bitCount;
-}
+    f32 requiredLevels;
+    s32 bitCount = 0;
 
-f32 Bitarray_EvaluateCubicPolynomial(s32 constantBits, s32 linearBits, s32 quadraticBits, s32 cubicBits, s32 unused4, f32 sampleTime) {
-    f32 bits = *(f32 *)&constantBits;
-    f32 v1 = *(f32 *)&linearBits;
-    f32 v2 = *(f32 *)&quadraticBits;
-    f32 v3 = *(f32 *)&cubicBits;
-    return bits + (v1 * sampleTime) + (v2 * sampleTime * sampleTime) + (v3 * sampleTime * sampleTime * sampleTime);
+    if (quantizationError <= 0.0f) {
+        return 31;
+    }
+    if (!(quantizationError < g_motionQuantizationRangeAndUnit[0])) {
+        return 0;
+    }
+    requiredLevels = (g_motionQuantizationRangeAndUnit[1] / (2.0f * quantizationError)) + g_motionQuantizationRangeAndUnit[1];
+    while (bitCount < 31 && (f32)(1U << (u32)bitCount) < requiredLevels) {
+        bitCount++;
+    }
+    return bitCount;
 }
 
 /** Return the low five bits of the supplied value. */
 unsigned int Bitarray_GetWordBitOffset(unsigned int value) {
-    return value & 0x1F;
+    return value & 0x1FU;
 }
 
 u32 Bitarray_GetRequiredBitCount(s32 value) {
@@ -228,7 +195,7 @@ u32 Bitarray_GetRequiredBitCount(s32 value) {
     highestSetBit = 0;
     bitIndex = 0;
     do {
-        if (value & (u32)(1 << bitIndex)) {
+        if ((u32)value & (1U << bitIndex)) {
             setBitCount += 1;
             highestSetBit = bitIndex;
         }

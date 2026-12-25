@@ -48,7 +48,7 @@ static void clip_ready(void) {
  * @return Bucket number.
  */
 static unsigned clip_bucket(const void *node) {
-    return (unsigned)((((uintptr_t)node >> 3) * 2654435761u) >> 8) % CLIP_BUCKETS;
+    return (unsigned)((((uintptr_t)node >> 3U) * 2654435761U) >> 8U) % CLIP_BUCKETS;
 }
 
 /**
@@ -138,6 +138,10 @@ static void clip_drop_slot(int index) {
 
 const Pack_AnimClip *Anim_ClipForResource(const void *node, const void *pack) {
     clip_ready();
+    /* A clip is dropped by its node, so a clip of no node could never be freed. */
+    if (node == NULL) {
+        return NULL;
+    }
     const uint32_t total = pack_extent(pack);
     const uint32_t fingerprint = total != 0 ? pack_fingerprint(pack, total) : 0u;
     const int found = clip_find(node);
@@ -159,13 +163,13 @@ const Pack_AnimClip *Anim_ClipForResource(const void *node, const void *pack) {
         }
     }
     if (slot < 0) {
-        fprintf(stderr, "anim: clip table full, node %p not decoded\n", node);
+        (void)fprintf(stderr, "anim: clip table full, node %p not decoded\n", node);
         abort();
     }
     Pack_AnimStatus status = PACK_ANIM_OK;
     Pack_AnimClip *clip = pack_anim_clip_decode(pack, total, PACK_ANIM_ORDER_HOST, &status);
     if (clip == NULL && g_logged++ < CLIP_LOG_LIMIT) {
-        fprintf(stderr, "anim: node %p pack %p (%u bytes) refused: %s\n", node, pack, total, pack_anim_status_name(status));
+        (void)fprintf(stderr, "anim: node %p pack %p (%u bytes) refused: %s\n", node, pack, total, pack_anim_status_name(status));
     }
     ClipSlot *s = &g_slots[slot];
     s->node = node;

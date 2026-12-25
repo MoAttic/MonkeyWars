@@ -1,3 +1,5 @@
+#include <math.h>
+
 #include "COMMON/TRIPLE.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/STREAM.H"
@@ -15,16 +17,7 @@
 
 
 static inline f32 round_up(f32 x, f32 floor) {
-    s32 i;
-
-    if (x <= floor) {
-        return (f32)(s32)x;
-    }
-    i = (s32)x;
-    if ((f32)i == x) {
-        return (f32)i;
-    }
-    return (f32)(i + 1);
+    return x <= floor ? truncf(x) : ceilf(x);
 }
 
 
@@ -39,7 +32,7 @@ f32 Polytrak2_ChooseQuantizedTrackRate(f32 amount, f32 period) {
     if (amount == g_motionQuantizedRateZero) {
         return g_motionQuantizedRateZero;
     }
-    if (period <= g_motionQuantizedRatePeriodThreshold) {
+    if (!isfinite(amount) || !isfinite(period) || period <= g_motionQuantizedRatePeriodThreshold) {
         return g_motionQuantizedRateZero;
     }
     rate = round_up(amount / period * g_motionQuantizedRateScale, rate);

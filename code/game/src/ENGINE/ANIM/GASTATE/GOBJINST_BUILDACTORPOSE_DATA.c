@@ -68,28 +68,6 @@ s32 Gastate_GetAnimationEventCount(void *animationState) {
 extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
 
 
-void Gastate_InterpolateFrameAngles(struct Anim *animationState, f32 framePosition) {
-    s16 *base;
-    s32 count;
-    s32 currentAngleFrame;
-    s32 followingAngleFrame;
-    s32 nextAngleFrame;
-    f32 b_term;
-    f32 e_term;
-
-    base = (s16 *)((ResidentDataChunk *)GetPackSection(Polytrak2_GetResidentResource(animationState), 0))->data;
-    count = (s16)animationState->frames;
-    nextAngleFrame = count - 1;
-    currentAngleFrame = (s32) framePosition;
-    followingAngleFrame = currentAngleFrame + 1;
-    if (followingAngleFrame < nextAngleFrame) {
-        nextAngleFrame = followingAngleFrame;
-    }
-    b_term = (f32) base[currentAngleFrame] * g_animationFrameAngleScale;
-    e_term = (f32) base[nextAngleFrame] * g_animationFrameAngleScale;
-    Graphu64_InterpolateWrappedValue(framePosition - (f32) currentAngleFrame, b_term, e_term);
-}
-
 s32 Gastate_RequestAnimationResource(void *animationState, void *resourceTable, s32 resourceGroup, s32 animationId) {
     struct Anim *out = animationState;
     void *resource;
@@ -117,7 +95,7 @@ s32 Gastate_RequestAnimationResource(void *animationState, void *resourceTable, 
     resource = Polytrak2_GetResidentResource(animationState);
     entry = GetPackSection(resource, 0);
     value = entry->count;
-    out->current = animationId;
+    out->current = (s16)animationId;
     out->frames = value;
     resource = GetPackSection(resource, 3);
     out->length = ((ResourceEntry *)GetPackSection(resource, 0))->span;

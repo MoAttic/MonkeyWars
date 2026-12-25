@@ -50,6 +50,7 @@ int main(void) {
     Test_Check(engine != nullptr, "engine");
     MoTechConsole *console = motech_engine_console(engine);
     motech_console_set_output(console, capture, nullptr);
+    Test_Check(Sys_CommandCvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "the launch cvars register");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "the commands register");
 
     (void)motech_console_exec(console, "cheat unlock now");

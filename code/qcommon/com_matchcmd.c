@@ -19,7 +19,7 @@ static void say(const Com_MatchConsole *match, const char *format, ...) {
     char line[LINE];
     va_list args;
     va_start(args, format);
-    vsnprintf(line, sizeof line, format, args);
+    (void)vsnprintf(line, sizeof line, format, args);
     va_end(args);
     motech_console_print(match->console, line);
 }
@@ -383,7 +383,7 @@ bool Com_MatchConsoleDemo(Com_MatchConsole *match, int argc, const char *const *
     if (!Com_MatchSpecDemoArgs(&work, argc, argv, err, err_size))
         return false;
     if (!match->start) {
-        snprintf(err, err_size, "no game is running");
+        (void)snprintf(err, err_size, "no game is running");
         return false;
     }
     return match->start(match->context, &work, err, err_size);

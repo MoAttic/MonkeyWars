@@ -39,7 +39,7 @@ static Com_ViewportSpec spec_of(const Shape *shape, int count) {
 
 static void check_message(bool condition, const char *what, const Shape *shape, int count) {
     char text[160];
-    snprintf(text, sizeof text, "%s (%s, %d views)", what, shape->name, count);
+    (void)snprintf(text, sizeof text, "%s (%s, %d views)", what, shape->name, count);
     Test_Check(condition, text);
 }
 

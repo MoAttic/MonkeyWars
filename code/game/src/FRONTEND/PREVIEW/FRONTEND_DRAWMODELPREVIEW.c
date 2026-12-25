@@ -51,14 +51,14 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
         if (entries[i] == id) {
             {
                 s32 modelOffset = GetDirectoryEntry(((void *)(world->indexedDirectory)), world->indexedBank, i);
-                indexResource = Cache_RequestResource(0, (u32)modelOffset, (u32)modelOffset, 24, 0, 0, 0, "anim object index", 1);
+                indexResource = (void **)Cache_RequestResource(0,(u32)modelOffset, (u32)modelOffset, 24, 0, 0, 0, "anim object index", 1);
                 if (indexResource != 0) {
                     s32 modelDataOffset = LocatePackSection(((void *)(*(void **)indexResource)), modelOffset, 0, &modelSize);
-                    modelResource = Cache_RequestResource(0, (u32)modelDataOffset, (u32)modelDataOffset, modelSize, 0, 0, 0, "anim object info", 1);
+                    modelResource = (void **)Cache_RequestResource(0,(u32)modelDataOffset, (u32)modelDataOffset, modelSize, 0, 0, 0, "anim object info", 1);
                     if (modelResource != 0) {
                         definition = Scene_GetActorDefinition(world, ((FrontendModelHeader *)GetPackSection(((void *)(*(void **)modelResource)), 0))->definitionIndex);
                         if (definition->character == expected && definition->kind == preview->actorKind) {
-                            previewState->modelIndex = i;
+                            previewState->modelIndex = (s16)i;
                             previewState->type = id;
                             Gobjinst_LoadModel(previewState, ((void *)(world->indexedDirectory)), world->indexedBank, extra);
                             found = 1;
@@ -149,7 +149,7 @@ void Preview_DrawModelPreview(ModelPreview *self) {
              * give the preview its own step (ui/preview_idle.h) for this one update and put the game's back. */
             const float savedStep = g_frameElapsedTime;
             g_frameElapsedTime = preview_idle_step(&s_preview_idle, (uintptr_t)self, g_gameLoopFrameCount, savedStep);
-            draw->flags = preview_idle_flags(draw->flags);
+            draw->flags = (s32)preview_idle_flags((uint32_t)draw->flags);
             Gobjinst_UpdateActorRootDisplacement(draw);
             g_frameElapsedTime = savedStep;
             if (self->pitchDegrees != 0) {

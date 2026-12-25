@@ -51,8 +51,8 @@ static struct {
 } s_portrait[UI_SELECT_PLAYERS];
 
 /** The last model the loader asked for. */
-static struct {
-    s32 kind, character, model;
+static struct Load {
+    s32 kind, character, model, extra;
     CVector3 scale, position;
     f32 angle;
     s32 pitch;
@@ -109,15 +109,15 @@ void Preview_DrawModelPreview(ModelPreview *self) {
 
 void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 previewModelId, s32 extra, CVector3 position,
                                CVector3 facing, f32 scale, s32 pitchDegrees) {
-    (void)extra;
     s_loads++;
-    s_load.kind = id;
-    s_load.character = modelKind;
-    s_load.model = previewModelId;
-    s_load.scale = position;
-    s_load.position = facing;
-    s_load.angle = scale;
-    s_load.pitch = pitchDegrees;
+    s_load = (struct Load){.kind = id,
+                           .character = modelKind,
+                           .model = previewModelId,
+                           .extra = extra,
+                           .scale = position,
+                           .position = facing,
+                           .angle = scale,
+                           .pitch = pitchDegrees};
     return s_model_missing ? NULL : &self->copy4;
 }
 
@@ -153,12 +153,14 @@ static void check_draw(void) {
         const MwuiRect cells = {(float)panel->left, (float)panel->top, (float)panel->right, (float)panel->bottom};
         const R_Scissor cut = s_portrait[i].state.scissor;
         PreviewFit fit;
-        Test_Check(s_portrait[i].state.preview && s_portrait[i].state.owner == (uint64_t)(seats[i] + 1) && !s_portrait[i].state.view.enabled,
+        Test_Check(s_portrait[i].state.preview && s_portrait[i].state.owner == (uint64_t)seats[i] + 1 && !s_portrait[i].state.view.enabled,
                    "a portrait draws in the whole target as its own player");
         Test_Check(cut.enabled && (float)cut.x == bay.x0 && (float)cut.y == bay.y0 && (float)cut.width == bay.x1 - bay.x0 &&
                        (float)cut.height == bay.y1 - bay.y0,
                    "a portrait is cut to its bay");
-        Test_Check(preview_fit(TARGET_W, TARGET_H, cells, bay, &fit) && memcmp(&fit, &s_portrait[i].fit, sizeof fit) == 0,
+        const PreviewFit *drawn = &s_portrait[i].fit;
+        Test_Check(preview_fit(TARGET_W, TARGET_H, cells, bay, &fit) && fit.scale_x == drawn->scale_x && fit.scale_y == drawn->scale_y &&
+                       fit.offset_x == drawn->offset_x && fit.offset_y == drawn->offset_y,
                    "a portrait is fitted to its bay from its cartridge panel");
         Test_Check(s_portrait[i].clears == i + 1, "one depth clear precedes each portrait");
     }
@@ -201,10 +203,11 @@ static void check_load(void) {
         entry.kind = row->key;
         for (int player = 0; player < UI_SELECT_PLAYERS; player++) {
             Test_Check(Menu_LoadCharacterPreview(&entry, player) == MOTECH_OK, "a roster character loads");
-            Test_Check(s_load.kind == 9 && s_load.character == row->characterIndex + 911 && s_load.model == 75,
+            Test_Check(s_load.kind == 9 && s_load.character == row->characterIndex + 911 && s_load.model == 75 && s_load.extra == 24000,
                        "the preview is the character's own model");
-            Test_Check(s_load.scale.x == row->scale[player] && s_load.scale.y == row->scale[player] &&
-                           memcmp(&s_load.position, &row->position[player], sizeof s_load.position) == 0 &&
+            const CVector3 *spot = &row->position[player];
+            Test_Check(s_load.scale.x == row->scale[player] && s_load.scale.y == row->scale[player] && s_load.position.x == spot->x &&
+                           s_load.position.y == spot->y && s_load.position.z == spot->z &&
                            s_load.angle == row->rotationY[player] && s_load.pitch == row->flags[player],
                        "the preview stands where the table puts it for the player's panel");
         }

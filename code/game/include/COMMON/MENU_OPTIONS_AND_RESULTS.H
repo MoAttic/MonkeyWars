@@ -69,8 +69,6 @@ extern char g_resultsBestTimeFormat[];
 extern char g_resultsBestTimePlaceholder[];
 extern void Random_ReplaceTextOccurrences(char *, char *, char *);
 
-
-extern s32 Control_IsControllerConnected(s32);
 #if defined(__has_include)
 #endif
 #endif

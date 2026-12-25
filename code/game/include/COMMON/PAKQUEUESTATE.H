@@ -66,7 +66,8 @@ extern int Control_IsControllerPakPresent(int controllerPort);
 extern void Control_CommitControllerInputs(void);
 
 #include "COMMON/VECTOR3.H"
-extern f32 Rumble_GetSpatialEffectLevel(void *effectPool, CVector3 position);
+struct RumbleNodePoolView;
+extern f32 Rumble_GetSpatialEffectLevel(struct RumbleNodePoolView *effectPool, CVector3 position);
 #line 147
 
 extern void Control_ReadControllerStates(void);

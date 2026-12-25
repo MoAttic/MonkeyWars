@@ -11,7 +11,4 @@
 extern void *g_extraOptionsScreen;
 extern void MarkMenuEventHandled(void);
 extern short Menu_GetFocusedElementId(void);
-extern void Menu_ShowExtraOptionsPanel(void);
-extern void Menu_ApplyExtraOptionFlags(void);
-extern void Menu_OpenOptionsKeypad(void);
 #endif

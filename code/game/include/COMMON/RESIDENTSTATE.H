@@ -24,9 +24,6 @@ typedef struct ResidentSlot ResidentSlot;
 
 
 
-extern void Tengine_UpdateArtsendTexturePreview(void);
-
-
 extern ResidentState g_artsendTextureSelection;
 
 

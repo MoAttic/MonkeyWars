@@ -11,8 +11,6 @@ typedef struct MenuMultiUserOwnerView MenuMultiUserOwnerView;
 struct NodeMenuCreateOverlayNode;
 typedef struct NodeMenuCreateOverlayNode NodeMenuCreateOverlayNode;
 
-extern s32 SmpOverlay_DispatchSlotEvent(void *actor, s32 event, s32 itemId, s32 value, s32 context);
-
 struct RecordSmpButtonEnsureButtonWrapper;
 struct RecordSmpButtonEnsureButtonWrapper {
     void *parent, *next, *child;
@@ -114,9 +112,6 @@ struct RecordSmpButtonWrapButtonWidget {
     s32 linkedId;
     void *handler;
 };
-
-extern s32 SmpButton_DispatchButtonEvent(void *actor, s32 event, s32 itemId, s32 value, s32 context);
-
 
 struct RecordSmpButtonWrapButtonWidget;
 typedef struct RecordSmpButtonWrapButtonWidget RecordSmpButtonWrapButtonWidget;

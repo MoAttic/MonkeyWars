@@ -36,9 +36,10 @@ extern void Scene_CollectVisibleEffects(void *world);
 extern void Fx_UpdateEffectLists(void *owner);
 extern void Scene_UpdateActorsAndRoundState(void *);
 extern void Scene_UpdateTriggerTimers(void *);
-extern void Particle_UpdateSystem(void *);
+struct EffectSystem;
+extern void Particle_UpdateSystem(struct EffectSystem *);
 extern void Camera_DrawActiveViews(void *owner, void *world);
-extern void Scene_UpdateStaticEventInstances(void *);
+extern void Scene_UpdateStaticEventInstances(struct Shared_World *);
 extern void Scene_UnlockActiveSectionResources(void *);
 extern void Scene_DrawTransitionColorOverlay(Shared_World *);
 #endif

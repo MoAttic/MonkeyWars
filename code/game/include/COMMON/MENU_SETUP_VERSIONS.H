@@ -1,7 +1,6 @@
 #ifndef COMMON_MENU_SETUP_VERSIONS_H
 #define COMMON_MENU_SETUP_VERSIONS_H
-#if defined(VERSION_US_REV1)
-#endif
+#include "TYPES.H"
 
 /* Versioned setup strings and control identifiers from the native menu tables. */
 #if defined(VERSION_US)

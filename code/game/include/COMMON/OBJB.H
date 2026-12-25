@@ -3,6 +3,7 @@
 #ifndef COMMON_OBJB_H
 #define COMMON_OBJB_H
 #include <stddef.h>
+#include <string.h>
 #include "TYPES.H"
 #include "COMMON/LEVEL_TRACK.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -152,7 +153,6 @@ extern char g_sceneGeometryResourceTag;
 extern char g_sceneSectionTwelveResourceTag;
 extern char g_sceneSectionFifteenResourceTag;
 
-extern void Geometry_ExpandModelWithSentinel(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 extern const char g_constructMapObjectIndex[];
 extern u8 g_constructMapSimpModelsIndex[];
 extern const char g_constructMapSimpleModel[];
@@ -174,7 +174,6 @@ typedef union CollisionBuildTriangle { struct {
 typedef Packed CollisionBuildFace;
 extern void TransposeRecords(void *src, void *dst, s32 copyBack);
 
-extern void *memcpy(void *, const void *, __SIZE_TYPE__);
 extern void *g_spawnReferenceFloorPolygon;
 extern void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s32 mode, s32 index);
 #if defined(__has_include)

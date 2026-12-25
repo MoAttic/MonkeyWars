@@ -40,7 +40,8 @@ extern int g_sessionUpdateCount;
 extern void * g_displayListCursor;
 extern u32 g_renderFrameBufferCount;
 extern void *g_colorImageBuffers[];
-extern void Items_ResetGameOptions(void *);
+struct COptions;
+extern void Items_ResetGameOptions(struct COptions *);
 
 /* Drawing callback followed by the remaining two state-dispatch slots. */
 typedef struct FrameCallback {
@@ -64,8 +65,6 @@ extern f32 rwFrameBuildSeconds;
 extern f32 g_sessionFrameFadeMaximum;
 extern void Cache_SelectResourceSlot(s32,s32);
 extern void CommitSessionInputs(void *);
-
-extern int Control_IsSnapshotActive(void);
 
 extern unsigned int native_fpu_get_control(void);
 extern char g_buildVersionTextBuffer[32];

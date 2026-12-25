@@ -14,8 +14,10 @@ void Cache_SetResourceActivityState(unsigned int);
 void Menu_SetFocusedElement(s32);
 void Tsmos_ActivateControllerState(void);
 void SmpFlicker_StartFlicker(void *, int);
-void Player_InitializePlayerPool(void *, s32, s32);
-void Pools_ResetActorPools(void *, s32);
+struct CPlayerPool_t;
+void Player_InitializePlayerPool(struct CPlayerPool_t *, s32, s32);
+struct ScreenMessageOwner;
+void Pools_ResetActorPools(struct ScreenMessageOwner *, s32);
 void Scene_LoadLevelResources(void *, s32, s32);
 void SmXlate_SwitchScreen(s32);
 

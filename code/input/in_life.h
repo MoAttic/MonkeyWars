@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The shutdown call of the Input plugin and the rebind entry of the binding menu.
+ * @module The shutdown call of the Input plugin and the config the binding menu rebinds.
  */
 #ifndef IN_LIFE_H
 #define IN_LIFE_H

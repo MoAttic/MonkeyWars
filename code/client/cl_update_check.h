@@ -49,7 +49,7 @@ UpdateResult Update_Check(const char *local, const char *url, UpdateFetchFn fetc
  * capacity. The line is empty without a version or a url. */
 void Update_FormatNotice(char *line, size_t capacity, const char *version, const char *url);
 /* Reads the cvars once. When the check is on and a URL is set, starts the worker and returns true at once, without
- * waiting. fetch NULL means the platform HTTP (update_http.c). Returns false when nothing was started. */
+ * waiting. fetch NULL means the platform HTTP (cl_update_http.c). Returns false when nothing was started. */
 bool Update_Start(const MoTechCvarRegistry *vars, const char *local, UpdateFetchFn fetch, void *fetch_context,
                   UpdateNoticeFn notice, void *notice_context);
 /* The clock seam: milliseconds the cap of Update_Check is measured with. NULL restores SDL_GetTicks. */

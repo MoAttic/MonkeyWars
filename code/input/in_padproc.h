@@ -47,10 +47,9 @@ static inline IN_PadTuning IN_PadprocDefaults(void)
                            100};
 }
 
-/* Raw SDL axis units. Each row is linear in raw units on the scale where its factory setting is the raw value the shim
- * used before the settings existed (IN_DEADZONE_FACTORY_RAW and IN_BUTTON_THRESHOLD_FACTORY_RAW, in_ranges.h), the
- * line IN_DeadzoneFromPercent draws, so the defaults keep those values and every other setting lies on the same
- * line. */
+/* Raw SDL axis units. Each row is linear in raw units through zero and its factory setting, which is the raw value the
+ * shim used before the settings existed (IN_DEADZONE_FACTORY_RAW and IN_BUTTON_THRESHOLD_FACTORY_RAW, in_ranges.h), so
+ * the defaults keep those values and every other setting lies on the same line. */
 static inline int IN_PadprocDeadRaw(int percent)
 {
     return percent * IN_DEADZONE_FACTORY_RAW / IN_PAD_FACTORY_DEAD_ZONE;

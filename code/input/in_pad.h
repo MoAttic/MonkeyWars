@@ -34,7 +34,7 @@ typedef struct IN_PadFrame {
     bool connected;   /* a gamepad is plugged in for the player, or the player is the keyboard player */
 } IN_PadFrame;
 
-/** The weapon wheel input the simulation takes once per edge. */
+/** The controller ports the weapon wheel input covers. */
 enum { IN_WEAPON_PORTS = 4 };
 
 /* The cartridge's controller records, in the layout the game's controller code reads. */

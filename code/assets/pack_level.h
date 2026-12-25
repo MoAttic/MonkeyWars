@@ -40,7 +40,8 @@ typedef struct Pack_Level {
  * @param vfs Mounted MoTech virtual file system.
  * @param id Numeric level identifier.
  * @param out Destination Pack_Level populated on success.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND, or MOTECH_ERR_INVALID.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND, MOTECH_ERR_INVALID, MOTECH_ERR_FORMAT, MOTECH_ERR_NOMEM, or the status of
+ * a failed pack read.
  */
 int Pack_LevelOpen(MoTechVfs *vfs, uint32_t id, Pack_Level *out);
 

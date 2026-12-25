@@ -28,8 +28,6 @@ enum {
     RUNNER_DEMO_LEVELS = 4,
     RUNNER_DEMO_CHARACTERS = 4,
     RUNNER_DEMO_KIND = 2,
-    RUNNER_DEMO_IDLE_MAIN_MENU = 300, /* idle seconds on the main menu (owner 3) before the demo, as the cartridge counts */
-    RUNNER_DEMO_IDLE_TITLE = 20,      /* idle seconds on Press Any Button (owner 24) */
     RUNNER_DEMO_SECONDS = 45,         /* 675 ticks of 15 a second: the round timeout that ends the demo */
 };
 

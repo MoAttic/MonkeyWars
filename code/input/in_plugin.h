@@ -17,7 +17,6 @@
 extern "C" {
 #endif
 
-#define IN_CODE_KEY(scancode) ((uint32_t)(scancode))
 #define IN_CODE_PAD(player, button) (0x10000u | (((uint32_t)(player) & 0xFFu) << 8u) | ((uint32_t)(button) & 0xFFu))
 
 /**

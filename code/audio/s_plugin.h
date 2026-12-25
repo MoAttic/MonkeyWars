@@ -7,6 +7,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "motech/audio.h"
 #include "motech/audio_options.h"
@@ -36,7 +37,7 @@ const MoTechAudioApi *S_AudioApi(void);
  * device fails.
  * @param host The engine host table.
  * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_EXISTS when already open, MOTECH_ERR_CONTRACT for an
- * incomplete host, or MOTECH_ERR_IO when the playback device cannot start.
+ * incomplete host, MOTECH_ERR_NOMEM, or MOTECH_ERR_IO when the playback device cannot start.
  */
 [[nodiscard]] int S_Open(const MoTechHost *host);
 
@@ -79,7 +80,8 @@ void S_Close(void);
  * @param pan Pan from -1 left to 1 right.
  * @param loop True to loop.
  * @return A positive voice id, or a negative MoTechStatus: MOTECH_ERR_NOT_FOUND for a missing file,
- * MOTECH_ERR_FORMAT for a bad WAV, MOTECH_ERR_FULL when no voice or cache slot is free.
+ * MOTECH_ERR_FORMAT for a bad WAV, MOTECH_ERR_FULL when no voice or cache slot is free, MOTECH_ERR_INVALID for an
+ * empty path or a refused voice description, or MOTECH_ERR_CONTRACT while closed.
  */
 int S_PlayFile(const char *wav_path, uint32_t audio_class, float gain, float pan, bool loop);
 

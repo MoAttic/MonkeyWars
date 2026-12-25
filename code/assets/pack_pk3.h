@@ -93,7 +93,7 @@ bool Pack_Pk3HasDir(const Pack_Pk3 *pk3, const char *rel_dir);
  * @param max_bytes Maximum accepted byte size.
  * @param data Receives heap buffer on MOTECH_OK.
  * @param size Receives entry byte length on MOTECH_OK.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND, MOTECH_ERR_FORMAT, MOTECH_ERR_NOMEM, or MOTECH_ERR_IO.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND, MOTECH_ERR_FORMAT, MOTECH_ERR_NOMEM, or MOTECH_ERR_IO.
  */
 int Pack_Pk3Read(const Pack_Pk3 *pk3, const char *rel_path, size_t max_bytes, void **data, size_t *size);
 
@@ -103,7 +103,8 @@ int Pack_Pk3Read(const Pack_Pk3 *pk3, const char *rel_path, size_t max_bytes, vo
  * @param rel_dir Relative directory path (no leading/trailing slash), or "".
  * @param fn Callback receiving each child name.
  * @param user Opaque callback context.
- * @return MOTECH_OK, or the nonzero status returned by fn.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a null argument or a directory path too long, or the nonzero status
+ * returned by fn.
  */
 int Pack_Pk3ListDir(const Pack_Pk3 *pk3, const char *rel_dir, MoTechFsNameFn fn, void *user);
 

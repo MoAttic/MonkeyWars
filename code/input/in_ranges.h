@@ -26,7 +26,6 @@ enum {
     IN_RANGE_RATIO_MIN = 25,       /* vertical to horizontal look, percent */
     IN_RANGE_RATIO_MAX = 200,
     IN_RANGE_PERCENT_MAX = 100,    /* every percent that starts at 0 */
-    IN_BRIGHTNESS_DEFAULT = 50,    /* neutral 1.0x picture on the 0 to 100 brightness bar */
     IN_RANGE_DEAD_ZONE_MAX = 50,   /* move and look dead zone, percent */
     IN_RANGE_OUTER_DEAD_ZONE_MAX = 20,
     IN_RANGE_WALK_SPEED_MIN = 25,  /* percent of run */
@@ -34,7 +33,6 @@ enum {
     IN_RANGE_TRIGGER_MIN = 5,      /* trigger threshold, percent */
     IN_RANGE_TRIGGER_MAX = 95,
     IN_RANGE_RENDER_SCALE_MAX = 200, /* render scale, percent: the Enhanced edition's top */
-    IN_CONTROL_SCHEME_MAX = 2,     /* the control schemes are 0 to this */
     IN_WHEEL_KEY_MAX = 2,          /* hold, toggle, off */
     IN_LOOK_CURVE_MAX = 2          /* linear, precise, dynamic */
 };

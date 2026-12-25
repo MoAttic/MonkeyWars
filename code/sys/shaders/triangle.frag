@@ -244,8 +244,9 @@ vec3 apply_lights(vec3 baseColor, vec3 worldPos, vec3 worldNrm) {
 }
 #endif
 #if RW_HAS_LIGHTS
-/* How much of a directional rig light reaches the surface past the bodies that stand toward it. */
-float rig_shadow(vec3 worldPos, vec3 toward) {
+/* How much of a directional rig light reaches the surface past the bodies that stand toward it. ground says the surface
+ * faces up. */
+float rig_shadow(vec3 worldPos, vec3 toward, bool ground) {
     float shade = 1.0;
 #if RW_HAS_FULL
     int casterCount = int(material.counts.w) * 65536 + int(material.counts.z);
@@ -258,8 +259,12 @@ float rig_shadow(vec3 worldPos, vec3 toward) {
         float at = clamp((dot(oc, toward) * toward.y - oc.y) / level, -caster.w * 2.25, caster.w * 1.25);
         vec3 nearest = oc + vec3(0.0, at, 0.0);
         float proj = dot(nearest, toward);
-        if (proj > 2.0) {
-            float perp = sqrt(max(dot(nearest, nearest) - proj * proj, 0.0));
+        /* Only a surface past the post is shaded, so a body's own lit side stays lit. The ground below the body takes a
+         * rounded end around the feet too, or the shadow would be cut off straight across them. */
+        bool contact = ground && oc.y > caster.w;
+        if (contact || proj > 2.0) {
+            vec3 off = nearest - toward * (contact ? max(proj, 0.0) : proj);
+            float perp = length(off);
             float cast_here = mix(0.35, 1.0, smoothstep(caster.w * 0.65, caster.w * 1.25, perp));
             /* The level does not block this shadow, so it fades out by height below the body. A standing fighter's feet
              * are a little over two radii under its centre, at any slant of the light. A body on a ledge leaves no mark
@@ -274,7 +279,7 @@ float rig_shadow(vec3 worldPos, vec3 toward) {
  * a low poly body shows no stair there. open is the share of that light a surface baked near black still takes. fill is
  * the floor under it, the baked shade, so a dark view stays as readable as it was baked. A body's shadow is taken off after
  * the floor, so the floor never hides it. */
-vec3 rig_light(vec3 N, vec3 worldPos, float open, float fill) {
+vec3 rig_light(vec3 N, vec3 worldPos, float open, float fill, bool ground) {
     vec3 total = material.rig_ambient.rgb;
     vec3 shadowed = vec3(0.0);
     int count = int(material.rig_ambient.w);
@@ -293,7 +298,7 @@ vec3 rig_light(vec3 N, vec3 worldPos, float open, float fill) {
             att = (1.0 - dist * place.w) * (1.0 - dist * place.w);
             if (aim.w > -1.5) att *= smoothstep(aim.w, aim.w + 0.05, dot(-toward, aim.xyz));
         } else if (colour.w > 0.5 && material.rig_range.w > 0.5) {
-            shade = rig_shadow(worldPos, toward);
+            shade = rig_shadow(worldPos, toward, ground);
         }
         vec3 reached = colour.rgb * (att * clamp(dot(N, toward) * 0.75 + 0.25, 0.0, 1.0));
         total += reached;
@@ -321,6 +326,8 @@ vec3 rig_surface(vec4 tex, vec3 shaded) {
     vec3 N = vertex_normal * (inversesqrt(nlen2) * material.rig_fog.w);
     float open = 1.0;
     float fill = 0.0;
+    /* Read before the bump tilts the normal. */
+    bool ground = N.y > 0.7;
     if (material.combiner.x < 0.5) {
         float peak = max(vertex_color.r, max(vertex_color.g, vertex_color.b));
         /* A near black colour states no hue: its low steps would read as a strong tint, so the hue fades to white. */
@@ -331,7 +338,7 @@ vec3 rig_surface(vec4 tex, vec3 shaded) {
         fill = peak;
         if (material.rig_range.z > 0.5) N = bump_normal(N, vertex_world, dot(tex.rgb, vec3(0.299, 0.587, 0.114)));
     }
-    return clamp(albedo * rig_light(N, vertex_world, open, fill), 0.0, 1.0);
+    return clamp(albedo * rig_light(N, vertex_world, open, fill, ground), 0.0, 1.0);
 }
 #endif
 #if RW_HAS_FULL

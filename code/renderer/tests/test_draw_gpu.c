@@ -424,17 +424,22 @@ int main(int argc, char **argv) {
      * wrapped. Lit, the quad is 0.4 * (0.2 + 0.6 * 0.85) = 0.284, which is 72. A body whose centre stands 92 units above
      * the pixel along the sun's ray, as a standing fighter's does above its feet, leaves 0.35 of the sun: 0.151, which is
      * 39. So does one whose ray passes only its shins, 20 units out from the pixel: the shadow starts at the feet. A body
-     * 193 units above, on the next ledge up, leaves no mark. A self lit quad keeps its 102. */
+     * 193 units above, on the next ledge up, leaves no mark. A self lit quad keeps its 102.
+     * The last two rows put the post 20 units from the pixel, away from the sun's side. The quad with its normal up is
+     * ground: lit it is 63, and the rounded end of the shadow around the feet leaves 35. As a wall it stays lit. */
     static const struct {
         float above, out; /* the body's centre from the pixel: up, and toward the viewer */
-        bool self_lit;
+        bool self_lit, ground;
         int level;
         const char *what;
-    } rig_rows[] = {{92.0f, 92.0f / 0.6f * 0.8f, false, 72 - 33, "a standing fighter shadows its floor"},
-                    {92.0f, 20.0f, false, 72 - 33, "a fighter's shadow starts at its feet"},
-                    {193.0f, 193.0f / 0.6f * 0.8f, false, 72, "a body on a ledge leaves no mark on the floor under it"},
-                    {92.0f, 92.0f / 0.6f * 0.8f, true, 102,
-                     "a self lit surface takes neither the rig's light nor a shadow"}};
+    } rig_rows[] = {
+        {92.0f, 92.0f / 0.6f * 0.8f, false, false, 72 - 33, "a standing fighter shadows its floor"},
+        {92.0f, 20.0f, false, false, 72 - 33, "a fighter's shadow starts at its feet"},
+        {193.0f, 193.0f / 0.6f * 0.8f, false, false, 72, "a body on a ledge leaves no mark on the floor under it"},
+        {92.0f, 92.0f / 0.6f * 0.8f, true, false, 102, "a self lit surface takes neither the rig's light nor a shadow"},
+        {65.0f, -20.0f, false, true, 35, "the shadow rounds off around the feet on the ground"},
+        {65.0f, -20.0f, false, false, 72, "a surface that is not ground stays lit on the sun's side of the post"}};
+    static const float floor_up[4][3] = {{0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}};
     const R_PointLight sun = {{0, 0, 0}, 0.0f, {0.6f, 0.6f, 0.6f}, 1.0f, 0.0f, -0.6f, -0.8f, -2.0f};
     for (size_t i = 0; i < sizeof rig_rows / sizeof rig_rows[0]; ++i) {
         const R_ShadowCaster body = {{-49.6f, rig_rows[i].above, rig_rows[i].out}, 41.0f};
@@ -445,6 +450,7 @@ int main(int argc, char **argv) {
         R_BuildSetLights(&build, &rigged);
         rig_marks.on = true;
         rig_marks.self_lit = rig_rows[i].self_lit;
+        lit_draw.normals = rig_rows[i].ground ? floor_up : up;
         (void)snprintf(path, sizeof(path), "%s-rig%zu.ppm", argv[1], i);
         pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
         rig_marks.on = false;

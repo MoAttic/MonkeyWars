@@ -745,9 +745,9 @@ static bool console_start_trial(void *context, const Com_TrialSpec *spec, char *
         return false;
     char line[128], character[16] = "auto";
     if (spec->character != COM_TRIAL_CHARACTER_AUTO)
-        snprintf(character, sizeof character, "%d", spec->character);
-    snprintf(line, sizeof line, "%s queued: trial %d %s, character %s", spec->boss ? "boss fight" : "trial", spec->trial,
-             Com_MatchLevelName(spec->trial), character);
+        (void)snprintf(character, sizeof character, "%d", spec->character);
+    (void)snprintf(line, sizeof line, "%s queued: trial %d %s, character %s", spec->boss ? "boss fight" : "trial",
+                   spec->trial, Com_MatchLevelName(spec->trial), character);
     MoTechConsole *console = motech_engine_console(engine);
     motech_console_print(console, line);
     motech_console_print(console, "It starts when the game is on the main menu or Press Any Button.");

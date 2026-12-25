@@ -150,9 +150,9 @@ static void bastille(void)
     for (size_t i = 0; i < sizeof stuns / sizeof stuns[0]; ++i) {
         place(BOSS_KIND_BASTILLE);
         Test_Check(!Boss_BastilleStunTick(counters) && !Boss_BastilleRestore(counters, 1), "a whole shield has no stun");
-        Test_Check(!Boss_BastilleHit(counters, stuns[i].team, 40 << 8) && counters->m_nBastilleShield == 60,
+        Test_Check(!Boss_BastilleHit(counters, stuns[i].team, 40 * 256) && counters->m_nBastilleShield == 60,
                    "a hit drains the shield by its damage");
-        Test_Check(Boss_BastilleHit(counters, stuns[i].team, 90 << 8) && counters->m_nBastilleShield == 0 &&
+        Test_Check(Boss_BastilleHit(counters, stuns[i].team, 90 * 256) && counters->m_nBastilleShield == 0 &&
                        counters->m_nBastilleTimer == stuns[i].ticks,
                    "the hit that empties it starts the stun");
         for (int tick = 0; tick < stuns[i].ticks; ++tick) {
@@ -180,7 +180,7 @@ static void talset(void)
 
 static bool bit(const u8 *bits, int index)
 {
-    return bits[index / 8] >> (index % 8) & 1;
+    return (((unsigned)bits[index / 8] >> ((unsigned)index % 8U)) & 1U) != 0;
 }
 
 static void awards(void)

@@ -36,10 +36,13 @@ static const MoTechFs *fs;
  * Registers the in_pak1 to in_pak4 cvars and remembers the file seam.
  * @param registry The cvar registry of the engine.
  * @param seam The file seam every card read and write goes through.
- * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when the registry refuses a cvar.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing registry or seam, or MOTECH_ERR_CONTRACT when the registry refuses a
+ * cvar.
  */
 int IN_PakInit(MoTechCvarRegistry *registry, const MoTechFs *seam)
 {
+    if (!registry || !seam || !seam->kind || !seam->read || !seam->write)
+        return MOTECH_ERR_INVALID;
     fs = seam;
     for (int player = 0; player < IN_PLAYERS; ++player) {
         char name[16];
@@ -119,7 +122,8 @@ static void load_slot(PakSlot *slot)
 }
 
 /**
- * Finds the slot of a player and loads its card on first use.
+ * Finds the slot of a player and loads its card on first use. A changed card that cannot be saved stays in the slot until
+ * it is, even after the cvar names another file, so a switch never loses it.
  * @param player Zero based player.
  * @return The slot, or nullptr for a bad player or an empty slot.
  */
@@ -130,16 +134,17 @@ static PakSlot *slot_of(int player)
     PakSlot *slot = &slots[player];
     const char *path = slot->cvar ? slot->cvar->string : "";
     if (!slot->loaded || strcmp(slot->path, path) != 0) {
-        if (slot->ok && slot->dirty)
-            (void)save_slot(slot);
+        if (slot->ok && slot->dirty && save_slot(slot) != MOTECH_OK)
+            return slot;
         slot->loaded = true;
         slot->ok = false;
         slot->dex = false;
         slot->dirty = false;
+        slot->failing = false;
         slot->quiet = 0;
         slot->path[0] = '\0';
         if (path[0] && strlen(path) < sizeof slot->path) {
-            snprintf(slot->path, sizeof slot->path, "%s", path);
+            (void)snprintf(slot->path, sizeof slot->path, "%s", path);
             load_slot(slot);
         } else if (path[0]) {
             IN_Log(MOTECH_LOG_ERROR, "the path of in_pak%d is too long", player + 1);
@@ -200,7 +205,9 @@ int IN_PakFlush(int force)
         PakSlot *slot = &slots[player];
         if (!slot->ok || !slot->dirty)
             continue;
-        if (!force && ++slot->quiet < QUIET_CALLS)
+        if (slot->quiet < QUIET_CALLS)
+            ++slot->quiet;
+        if (!force && slot->quiet < QUIET_CALLS)
             continue;
         if (save_slot(slot) != MOTECH_OK)
             result = MOTECH_ERR_IO;

@@ -37,6 +37,16 @@ static double pending_dy;
 static int number_key;
 static int wheel_notches;
 static bool wheel_up, wheel_down; /* a notch each way since the frame began */
+static int wheel_latched;         /* the notch no tick read yet: many frames can pass between two ticks */
+
+/* The mouse counts waiting for a tick stay inside this, so they always fit the float of the weapon wheel. */
+static const double MOTION_COUNTS_MAX = 1e9;
+
+static void motion_add(double *total, double counts)
+{
+    if (isfinite(counts))
+        *total = fmax(-MOTION_COUNTS_MAX, fmin(MOTION_COUNTS_MAX, *total + counts));
+}
 
 static const struct {
     int target;
@@ -55,6 +65,8 @@ void IN_PadSnapshot(IN_PadDown *snapshot)
 {
     const MoTechInputMap *map = IN_Map();
     const IN_MapIds *ids = IN_Ids();
+    if (!snapshot)
+        return;
     *snapshot = (IN_PadDown){0};
     if (!map || !ids)
         return;
@@ -71,6 +83,8 @@ void IN_PadSnapshot(IN_PadDown *snapshot)
  */
 void IN_PadLatch(const IN_PadDown *before)
 {
+    if (!before)
+        return;
     IN_PadDown after;
     IN_PadSnapshot(&after);
     for (int player = 0; player < IN_PLAYERS; ++player)
@@ -78,12 +92,14 @@ void IN_PadLatch(const IN_PadDown *before)
 }
 
 /**
- * Drops every latched pad edge, so keys typed into the console or a menu never reach the game.
+ * Drops every latched pad edge, wheel notch and number key, so keys typed into the console or a menu never reach the game.
  */
 void IN_PadClearPending(void)
 {
     for (int player = 0; player < IN_PLAYERS; ++player)
         players[player].pending = 0;
+    wheel_latched = 0;
+    number_key = 0;
 }
 
 /**
@@ -105,9 +121,11 @@ void IN_PadEndFrame(void)
     const IN_MapIds *ids = IN_Ids();
     if (!map || !ids)
         return;
-    pending_dx += motech_input_axis_value(map, ids->mouse_x);
-    pending_dy += motech_input_axis_value(map, ids->mouse_y);
+    motion_add(&pending_dx, motech_input_axis_value(map, ids->mouse_x));
+    motion_add(&pending_dy, motech_input_axis_value(map, ids->mouse_y));
     wheel_notches = (wheel_up ? 1 : 0) - (wheel_down ? 1 : 0);
+    if (wheel_notches)
+        wheel_latched = wheel_notches;
 }
 
 /**
@@ -128,7 +146,8 @@ void IN_PadWheel(bool up)
  */
 void IN_PadNumberKey(int number)
 {
-    number_key = number;
+    if (number >= 1 && number <= 10)
+        number_key = number;
 }
 
 /**
@@ -251,9 +270,10 @@ int IN_PadRead(int player, IN_PadFrame *frame)
             buttons |= (uint16_t)button_bits[i].bit;
     buttons |= state->pending;
     state->pending = 0;
-    if (player == 0 && fresh) {
-        buttons |= wheel_notches > 0 ? (uint16_t)IN_PAD_LEFT : 0u;
-        buttons |= wheel_notches < 0 ? (uint16_t)IN_PAD_RIGHT : 0u;
+    if (player == 0) {
+        buttons |= wheel_latched > 0 ? (uint16_t)IN_PAD_LEFT : 0u;
+        buttons |= wheel_latched < 0 ? (uint16_t)IN_PAD_RIGHT : 0u;
+        wheel_latched = 0;
     }
     const IN_PadTuning pad = IN_TunePad(player);
     const IN_KeyboardTuning keyboard = IN_TuneKeyboard();
@@ -322,6 +342,8 @@ static bool has_controller(int player)
  */
 void IN_PadReadAll(IN_ContPad pads[IN_PLAYERS])
 {
+    if (!pads)
+        return;
     for (int player = 0; player < IN_PLAYERS; ++player) {
         IN_PadFrame frame;
         pads[player] = (IN_ContPad){0};
@@ -353,6 +375,8 @@ uint8_t IN_PadPresence(void)
  */
 void IN_PadStatusAll(IN_ContStatus status[IN_PLAYERS])
 {
+    if (!status)
+        return;
     for (int player = 0; player < IN_PLAYERS; ++player) {
         const bool present = has_controller(player);
         status[player] = (IN_ContStatus){

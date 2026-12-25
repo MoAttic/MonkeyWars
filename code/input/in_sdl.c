@@ -22,12 +22,13 @@
 #include "motech/engine.h"
 #include "sys/sys_engine.h"
 
-enum { RING_SIZE = 1024, HELD_MAX = 128, STICK_AXES = 4, TRIGGER_FIRST = 4, HALF_BASE = 16 };
+enum { RING_SIZE = 1024, HELD_MAX = 128, STICK_AXES = 4, TRIGGER_FIRST = 4, HALF_BASE = 16, WHEEL_NOTCHES_MAX = 16 };
 
 typedef struct Pad {
     SDL_Gamepad *pad;
     SDL_JoystickID id;
     bool half[IN_PAD_HALF_AXES];
+    bool deflected[SDL_GAMEPAD_AXIS_COUNT]; /* the axes whose last analog value was not zero */
 } Pad;
 
 typedef struct Held {
@@ -46,10 +47,12 @@ static size_t held_count;
 /**
  * Queues one event, dropping it and counting the drop when the ring is full.
  * @param event The event.
- * @return MOTECH_OK, or MOTECH_ERR_FULL.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a value or delta that is not finite, or MOTECH_ERR_FULL.
  */
 static int queue(const MoTechInputEvent *event)
 {
+    if (!isfinite(event->value) || !isfinite(event->dx) || !isfinite(event->dy))
+        return MOTECH_ERR_INVALID;
     const size_t head = atomic_load_explicit(&ring_head, memory_order_relaxed);
     const size_t next = (head + 1) % RING_SIZE;
     if (next == atomic_load_explicit(&ring_tail, memory_order_acquire)) {
@@ -81,7 +84,8 @@ static void track(uint32_t device, uint32_t code, bool down)
 }
 
 /**
- * Queues one button event and tracks it.
+ * Queues one button event and tracks it once queued, so a release the full ring refused stays held and is sent again by
+ * the next release of every held button.
  * @param device Device of the button.
  * @param code Code of the button.
  * @param down True for a press.
@@ -89,8 +93,8 @@ static void track(uint32_t device, uint32_t code, bool down)
 static void emit_button(uint32_t device, uint32_t code, bool down)
 {
     const MoTechInputEvent event = {.type = MOTECH_INPUT_BUTTON, .device = device, .code = code, .value = down ? 1.0f : 0.0f};
-    track(device, code, down);
-    (void)queue(&event);
+    if (queue(&event) == MOTECH_OK)
+        track(device, code, down);
 }
 
 /**
@@ -190,17 +194,24 @@ static bool open_pad(SDL_JoystickID id)
 }
 
 /**
- * Releases every held button of a player and closes the pad.
+ * Releases every held button of a player, centres its deflected axes and closes the pad.
  * @param slot The player slot.
  */
 static void close_pad(int slot)
 {
-    for (size_t i = 0; i < held_count;) {
+    /* Downwards, since a release moves the last held button into its place and a refused one stays where it is. */
+    for (size_t i = held_count; i-- > 0;) {
         const uint32_t owner = (held[i].code >> 8u) & 0xFFu;
         if (held[i].device == MOTECH_DEVICE_GAMEPAD && (owner == (uint32_t)slot || owner == (uint32_t)(IN_PAD_MENU_SEAT + slot)))
             emit_button(MOTECH_DEVICE_GAMEPAD, held[i].code, false);
-        else
-            ++i;
+    }
+    for (int axis = 0; axis < SDL_GAMEPAD_AXIS_COUNT; ++axis) {
+        if (!pads[slot].deflected[axis])
+            continue;
+        const MoTechInputEvent centre = {.type = MOTECH_INPUT_AXIS,
+                                         .device = MOTECH_DEVICE_GAMEPAD,
+                                         .code = IN_CODE_PAD(slot, IN_PAD_ANALOG_BASE + axis)};
+        (void)queue(&centre);
     }
     IN_SeatUnbind(slot);
     SDL_CloseGamepad(pads[slot].pad);
@@ -250,6 +261,10 @@ static void trigger_axis(int slot, int index, float level)
  */
 static void gamepad_axis(int slot, int axis, int16_t raw)
 {
+    /* An axis past the gamepad ones would land on the codes of the scripted presses. */
+    if (axis < 0 || axis >= SDL_GAMEPAD_AXIS_COUNT)
+        return;
+    pads[slot].deflected[axis] = raw != 0;
     const float value = raw < 0 ? (float)raw / 32768.0f : (float)raw / 32767.0f;
     const MoTechInputEvent event = {.type = MOTECH_INPUT_AXIS,
                                     .device = MOTECH_DEVICE_GAMEPAD,
@@ -275,6 +290,16 @@ static MoTechConsole *console(void)
     return engine ? motech_engine_console(engine) : nullptr;
 }
 
+/**
+ * Tells whether the console takes the keyboard.
+ * @return True while the console is open.
+ */
+static bool console_open(void)
+{
+    MoTechConsole *c = console();
+    return c && motech_console_is_open(c);
+}
+
 static IN_TypingFn typing;
 
 void IN_TypingSet(IN_TypingFn take)
@@ -289,8 +314,7 @@ void IN_TypingSet(IN_TypingFn take)
  */
 static bool typed(const SDL_KeyboardEvent *event)
 {
-    MoTechConsole *c = console();
-    if (!typing || (c && motech_console_is_open(c)))
+    if (!typing || console_open())
         return false;
     switch (event->scancode) {
     case SDL_SCANCODE_RETURN:
@@ -311,7 +335,7 @@ static bool typed(const SDL_KeyboardEvent *event)
  */
 void IN_SdlEvent(const SDL_Event *event)
 {
-    if (IN_TouchEvent(event))
+    if (!event || IN_TouchEvent(event))
         return;
     switch (event->type) {
     case SDL_EVENT_KEY_DOWN:
@@ -325,7 +349,7 @@ void IN_SdlEvent(const SDL_Event *event)
         const uint32_t code = IN_KeymapKeyCode((int)event->key.scancode);
         if (code)
             emit_button(MOTECH_DEVICE_KEYBOARD, code, event->key.down);
-        if (event->key.down && event->key.scancode >= SDL_SCANCODE_1 && event->key.scancode <= SDL_SCANCODE_0)
+        if (event->key.down && event->key.scancode >= SDL_SCANCODE_1 && event->key.scancode <= SDL_SCANCODE_0 && !console_open())
             IN_PadNumberKey((int)(event->key.scancode - SDL_SCANCODE_1) + 1);
         return;
     }
@@ -346,8 +370,10 @@ void IN_SdlEvent(const SDL_Event *event)
     }
     case SDL_EVENT_MOUSE_WHEEL: {
         IN_SeatInputKeyboard(0);
+        if (!isfinite(event->wheel.y))
+            return;
         const uint32_t code = event->wheel.y > 0 ? IN_CODE_WHEEL_UP : IN_CODE_WHEEL_DOWN;
-        const int notches = (int)lroundf(fabsf(event->wheel.y));
+        const int notches = (int)lroundf(fminf(fabsf(event->wheel.y), (float)WHEEL_NOTCHES_MAX));
         for (int i = 0; i < notches; ++i) {
             emit_button(MOTECH_DEVICE_MOUSE, code, true);
             emit_button(MOTECH_DEVICE_MOUSE, code, false);
@@ -384,7 +410,7 @@ void IN_SdlEvent(const SDL_Event *event)
         return;
     }
     case SDL_EVENT_WINDOW_FOCUS_LOST:
-        for (size_t i = 0; i < held_count;)
+        for (size_t i = held_count; i-- > 0;)
             emit_button(held[i].device, held[i].code, false);
         return;
     default:
@@ -395,13 +421,16 @@ void IN_SdlEvent(const SDL_Event *event)
 /**
  * Queues one event made by the plugin, such as a scripted press of the scenario runner.
  * @param event The event to queue.
- * @return MOTECH_OK, or MOTECH_ERR_FULL when the ring is full.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for no event or a value or delta that is not finite, or MOTECH_ERR_FULL.
  */
 int IN_SdlPush(const MoTechInputEvent *event)
 {
-    if (event->type == MOTECH_INPUT_BUTTON)
+    if (!event)
+        return MOTECH_ERR_INVALID;
+    const int status = queue(event);
+    if (status == MOTECH_OK && event->type == MOTECH_INPUT_BUTTON)
         track(event->device, event->code, event->value != 0.0f);
-    return queue(event);
+    return status;
 }
 
 /**
@@ -412,7 +441,7 @@ int IN_SdlPush(const MoTechInputEvent *event)
 int IN_SdlPop(MoTechInputEvent *out)
 {
     const size_t tail = atomic_load_explicit(&ring_tail, memory_order_relaxed);
-    if (tail == atomic_load_explicit(&ring_head, memory_order_acquire))
+    if (!out || tail == atomic_load_explicit(&ring_head, memory_order_acquire))
         return 0;
     *out = ring[tail];
     atomic_store_explicit(&ring_tail, (tail + 1) % RING_SIZE, memory_order_release);
@@ -428,7 +457,7 @@ int IN_SdlPop(MoTechInputEvent *out)
 size_t IN_SdlHeld(MoTechInputEvent *out, size_t capacity)
 {
     size_t count = 0;
-    for (size_t i = 0; i < held_count && count < capacity; ++i)
+    for (size_t i = 0; out && i < held_count && count < capacity; ++i)
         out[count++] = (MoTechInputEvent){.type = MOTECH_INPUT_BUTTON, .device = held[i].device, .code = held[i].code};
     return count;
 }
@@ -523,12 +552,12 @@ int IN_SdlSeatPlug(int player, bool on)
  * frees its pad. A pad another player holds changes places with the pad of this player.
  * @param player Zero based player.
  * @param delta Minus one or one.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a player out of range, MOTECH_ERR_NOT_FOUND when there is no other input, or
- * the refusal of a pad.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a player or delta out of range, MOTECH_ERR_NOT_FOUND when there is no other
+ * input, or the refusal of a pad.
  */
 int IN_SdlSeatTurn(int player, int delta)
 {
-    if (player < 0 || player >= IN_PLAYERS)
+    if (player < 0 || player >= IN_PLAYERS || (delta != 1 && delta != -1))
         return MOTECH_ERR_INVALID;
     int count = 0;
     SDL_JoystickID *ids = SDL_GetGamepads(&count);

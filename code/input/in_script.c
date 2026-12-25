@@ -54,7 +54,8 @@ static int push_axis(int player, int target, int value)
  * @param buttons The cartridge pad word, as IN_PAD_* in in_pad.h.
  * @param stick_x -80 to 80, right is positive.
  * @param stick_y -80 to 80, up is positive.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad player or stick, or MOTECH_ERR_FULL when the event ring is full.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad player or stick, or MOTECH_ERR_FULL when the event ring is full. A
+ * change the ring refused is sent again by the next call.
  */
 int IN_ScriptPad(int player, uint16_t buttons, int stick_x, int stick_y)
 {
@@ -73,13 +74,20 @@ int IN_ScriptPad(int player, uint16_t buttons, int stick_x, int stick_y)
                                         .value = (buttons & script_buttons[i].bit) ? 1.0f : 0.0f};
         if (IN_SdlPush(&event) != MOTECH_OK)
             result = MOTECH_ERR_FULL;
+        else
+            last_buttons[player] = (uint16_t)(last_buttons[player] ^ script_buttons[i].bit);
     }
-    last_buttons[player] = buttons;
-    if (stick_x != last_x[player] && push_axis(player, IN_ACT_STICK_RIGHT, stick_x) != MOTECH_OK)
-        result = MOTECH_ERR_FULL;
-    if (stick_y != last_y[player] && push_axis(player, IN_ACT_STICK_UP, stick_y) != MOTECH_OK)
-        result = MOTECH_ERR_FULL;
-    last_x[player] = stick_x;
-    last_y[player] = stick_y;
+    if (stick_x != last_x[player]) {
+        if (push_axis(player, IN_ACT_STICK_RIGHT, stick_x) != MOTECH_OK)
+            result = MOTECH_ERR_FULL;
+        else
+            last_x[player] = stick_x;
+    }
+    if (stick_y != last_y[player]) {
+        if (push_axis(player, IN_ACT_STICK_UP, stick_y) != MOTECH_OK)
+            result = MOTECH_ERR_FULL;
+        else
+            last_y[player] = stick_y;
+    }
     return result;
 }

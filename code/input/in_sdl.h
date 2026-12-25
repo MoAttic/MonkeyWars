@@ -27,7 +27,8 @@ void IN_SdlEvent(const union SDL_Event *event);
 /**
  * Queues one event made by the plugin, such as a scripted press of the scenario runner.
  * @param event The event to queue.
- * @return MOTECH_OK, or MOTECH_ERR_FULL when the ring is full.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for no event or a value or delta that is not finite, or MOTECH_ERR_FULL when the
+ * ring is full.
  */
 int IN_SdlPush(const MoTechInputEvent *event);
 

@@ -46,7 +46,7 @@ const char *IN_MenuTargetName(int target)
  */
 bool IN_TargetCommand(int player, int target, char *out, size_t capacity)
 {
-    if (player < 0 || player >= IN_PLAYERS || !IN_TargetName(target))
+    if (!out || player < 0 || player >= IN_PLAYERS || !IN_TargetName(target))
         return false;
     const int written = snprintf(out, capacity, "+p%d_%s", player + 1, target_names[target]);
     return written > 0 && (size_t)written < capacity;
@@ -61,7 +61,7 @@ bool IN_TargetCommand(int player, int target, char *out, size_t capacity)
  */
 bool IN_MenuCommand(int target, char *out, size_t capacity)
 {
-    if (!IN_MenuTargetName(target))
+    if (!out || !IN_MenuTargetName(target))
         return false;
     const int written = snprintf(out, capacity, "+menu_%s", menu_names[target]);
     return written > 0 && (size_t)written < capacity;
@@ -76,7 +76,7 @@ bool IN_MenuCommand(int target, char *out, size_t capacity)
  */
 bool IN_CommandParse(const char *command, int *player, int *target)
 {
-    if (!command || command[0] != '+')
+    if (!command || !player || !target || command[0] != '+')
         return false;
     if (!strncmp(command, "+menu_", 6)) {
         for (int i = 0; i < IN_MENU_COUNT; ++i)
@@ -114,7 +114,7 @@ bool IN_CommandParse(const char *command, int *player, int *target)
  */
 bool IN_PadTargetCommand(int target, char *out, size_t capacity)
 {
-    if (!IN_TargetName(target))
+    if (!out || !IN_TargetName(target))
         return false;
     const int written = snprintf(out, capacity, "+%s", target_names[target]);
     return written > 0 && (size_t)written < capacity;
@@ -157,27 +157,29 @@ static int define_axis(MoTechInputMap *map, const char *name, int clamp, int *id
  * Defines every action and axis of the plugin on a map.
  * @param map The map to fill.
  * @param ids Receives the ids.
- * @return MOTECH_OK, or the first negative status the map returned.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a null argument, or the first negative status the map returned.
  */
 int IN_MapDefine(MoTechInputMap *map, IN_MapIds *ids)
 {
+    if (!map || !ids)
+        return MOTECH_ERR_INVALID;
     char name[40];
     for (int player = 0; player < IN_PLAYERS; ++player) {
         for (int target = 0; target < IN_ACT_BUTTON_COUNT; ++target) {
-            snprintf(name, sizeof name, "p%d_%s", player + 1, target_names[target]);
+            (void)snprintf(name, sizeof name, "p%d_%s", player + 1, target_names[target]);
             const int status = define_action(map, name, &ids->action[player][target]);
             if (status < 0)
                 return status;
         }
         for (int axis = 0; axis < IN_AXIS_KIND_COUNT; ++axis) {
-            snprintf(name, sizeof name, "p%d_%s", player + 1, axis_names[axis]);
+            (void)snprintf(name, sizeof name, "p%d_%s", player + 1, axis_names[axis]);
             const int status = define_axis(map, name, axis == IN_AXIS_WALK, &ids->axis[player][axis]);
             if (status < 0)
                 return status;
         }
     }
     for (int menu = 0; menu < IN_MENU_COUNT; ++menu) {
-        snprintf(name, sizeof name, "menu_%s", menu_names[menu]);
+        (void)snprintf(name, sizeof name, "menu_%s", menu_names[menu]);
         const int status = define_action(map, name, &ids->menu[menu]);
         if (status < 0)
             return status;

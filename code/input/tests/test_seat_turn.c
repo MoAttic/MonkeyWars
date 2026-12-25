@@ -3,6 +3,7 @@
  * players above move down, an input another player holds changes places, and the first player can play on the keyboard and
  * mouse alone. */
 #include <SDL3/SDL_error.h>
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_stdinc.h>
@@ -187,6 +188,43 @@ static bool seated(int a, int b, int c)
     return pad_of(0) == a && pad_of(1) == b && pad_of(2) == c && pad_of(3) == -1;
 }
 
+/**
+ * Moves an axis of a faked pad.
+ * @param pad Number of the pad.
+ * @param axis SDL axis number.
+ * @param value Raw value.
+ */
+static void move_axis(int pad, int axis, int value)
+{
+    SDL_Event event = {0};
+    event.gaxis.type = SDL_EVENT_GAMEPAD_AXIS_MOTION;
+    event.gaxis.which = (SDL_JoystickID)(FIRST_ID + pad);
+    event.gaxis.axis = (Uint8)axis;
+    event.gaxis.value = (Sint16)value;
+    IN_SdlEvent(&event);
+}
+
+/**
+ * A pad taken away with its stick pushed centres that axis, so its player stops. An axis no gamepad has makes no event.
+ */
+static void unplugging_centres_the_stick(void)
+{
+    MoTechInputEvent event;
+    while (IN_SdlPop(&event) == 1) {
+    }
+    move_axis(1, 200, 32767);
+    TEST_CHECK(IN_SdlPop(&event) == 0);
+    move_axis(1, SDL_GAMEPAD_AXIS_LEFTY, -32768);
+    while (IN_SdlPop(&event) == 1) {
+    }
+    TEST_CHECK(IN_SdlSeatPlug(1, false) == MOTECH_OK);
+    bool centred = false;
+    while (IN_SdlPop(&event) == 1)
+        centred = centred || (event.type == MOTECH_INPUT_AXIS && event.value == 0.0f &&
+                              event.code == IN_CODE_PAD(1, IN_PAD_ANALOG_BASE + SDL_GAMEPAD_AXIS_LEFTY));
+    TEST_CHECK(centred);
+}
+
 int main(void)
 {
     /* Nobody is seated before the gamepad subsystem runs. */
@@ -217,6 +255,9 @@ int main(void)
 
     /* A refresh seats the pad nobody holds. */
     TEST_CHECK(IN_SdlScan() == 1 && seated(0, 1, 2));
+
+    TEST_CHECK(IN_SdlSeatTurn(1, 0) == MOTECH_ERR_INVALID && IN_SdlSeatTurn(1, 2) == MOTECH_ERR_INVALID && seated(0, 1, 2));
+    unplugging_centres_the_stick();
 
     IN_SdlShutdown();
     for (int i = 0; i < PADS; ++i)

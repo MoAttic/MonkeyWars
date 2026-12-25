@@ -4,6 +4,7 @@
  */
 #include "in_capture.h"
 
+#include <math.h>
 #include <string.h>
 
 #include "in_actions.h"
@@ -41,10 +42,12 @@ bool IN_CaptureActive(void)
 /**
  * Polls the capture.
  * @param name Receives the key name once a press was captured.
- * @return 0 while waiting, 1 when a key was captured, -1 when the capture was cancelled or none runs.
+ * @return 0 while waiting, 1 when a key was captured, -1 when the capture was cancelled, none runs or name is null.
  */
 int IN_CapturePoll(char name[IN_CAPTURE_NAME])
 {
+    if (!name)
+        return -1;
     switch (state) {
     case CAPTURE_WAITING:
         return 0;
@@ -77,7 +80,8 @@ void IN_CaptureCancel(void)
  */
 bool IN_CaptureFeed(const MoTechInputEvent *event)
 {
-    if (state != CAPTURE_WAITING || event->type != MOTECH_INPUT_BUTTON || event->value == 0.0f)
+    if (state != CAPTURE_WAITING || !event || event->type != MOTECH_INPUT_BUTTON || !isfinite(event->value) ||
+        event->value == 0.0f)
         return false;
     MoTechInputSource source = {event->device, MOTECH_INPUT_BUTTON, event->code};
     if (source.device == MOTECH_DEVICE_KEYBOARD && source.code == KEY_ESCAPE) {

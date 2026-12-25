@@ -17,14 +17,18 @@
  */
 void IN_Log(int level, const char *format, ...)
 {
+    if (!format)
+        return;
     char text[256];
     va_list args;
     va_start(args, format);
-    vsnprintf(text, sizeof text, format, args);
+    const int written = vsnprintf(text, sizeof text, format, args);
     va_end(args);
+    if (written < 0)
+        (void)snprintf(text, sizeof text, "a log line could not be formatted: %s", format);
     const MoTechHost *host = Sys_Host();
     if (host && host->log)
         host->log(host, level, text);
     else
-        fprintf(stderr, "input: %s\n", text);
+        (void)fprintf(stderr, "input: %s\n", text);
 }

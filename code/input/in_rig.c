@@ -7,6 +7,8 @@
 #include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_joystick.h>
 #include <SDL3/SDL_scancode.h>
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,6 +20,7 @@
 #include "in_sdl.h"
 
 enum { VPAD_SCRIPT_MAX = 512, KEY_SCRIPT_MAX = 64, VSCRIPT_PLUG = -1, VSCRIPT_UNPLUG = -2 };
+enum { LINE_BYTES = 96, WORDS_MAX = 5 };
 
 typedef struct PadLine {
     long frame;
@@ -32,6 +35,9 @@ typedef struct KeyLine {
     int scancode;
     int down;
 } KeyLine;
+
+/** Takes the words of one script line, false to refuse the line. */
+typedef bool (*ScriptLineFn)(char *const words[], int count);
 
 static SDL_Joystick *vpads[IN_PLAYERS];
 static PadLine pad_script[VPAD_SCRIPT_MAX];
@@ -69,7 +75,7 @@ static void vpad_plug(int slot, const char *kind)
     desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
     desc.name = "virtual pad";
     for (size_t i = 0; kind && i < sizeof makes / sizeof makes[0]; ++i) {
-        if (strcmp(kind, makes[i].kind))
+        if (strcmp(kind, makes[i].kind) != 0)
             continue;
         desc.name = makes[i].name;
         desc.vendor_id = makes[i].vendor;
@@ -83,6 +89,10 @@ static void vpad_plug(int slot, const char *kind)
         return;
     }
     vpads[slot] = SDL_OpenJoystick(id);
+    if (!vpads[slot]) {
+        IN_Log(MOTECH_LOG_ERROR, "cannot open the virtual pad of player %d: %s", slot + 1, SDL_GetError());
+        (void)SDL_DetachVirtualJoystick(id);
+    }
 }
 
 /**
@@ -95,70 +105,172 @@ static void vpad_unplug(int slot)
         return;
     const SDL_JoystickID id = SDL_GetJoystickID(vpads[slot]);
     SDL_CloseJoystick(vpads[slot]);
-    SDL_DetachVirtualJoystick(id);
+    (void)SDL_DetachVirtualJoystick(id);
     vpads[slot] = nullptr;
 }
 
 /**
- * Loads the pad script.
- * @param path File named by IN_VPAD_SCRIPT.
+ * Reads a whole decimal number.
+ * @param word The text, all of which must be the number.
+ * @param low Smallest value accepted.
+ * @param high Largest value accepted.
+ * @param out Receives the number.
+ * @return True when the word is a number inside the limits.
  */
-static void load_pad_script(const char *path)
+static bool parse_number(const char *word, long low, long high, long *out)
 {
-    FILE *f = fopen(path, "r");
-    if (!f) {
-        IN_Log(MOTECH_LOG_ERROR, "cannot read the pad script %s", path);
-        return;
-    }
-    char line[96];
-    char name[32];
-    char dir[8];
-    long frame;
-    int player;
-    while (pad_count < VPAD_SCRIPT_MAX && fgets(line, sizeof line, f)) {
-        dir[0] = 0;
-        if (sscanf(line, "%ld %d %31s %7s", &frame, &player, name, dir) < 3)
-            continue;
-        const bool plug = !strcmp(name, "plug");
-        const bool unplug = !strcmp(name, "unplug");
-        const SDL_GamepadButton button = plug || unplug ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(name);
-        if ((button == SDL_GAMEPAD_BUTTON_INVALID && !plug && !unplug) || player < 1 || player > IN_PLAYERS) {
-            IN_Log(MOTECH_LOG_ERROR, "pad script line refused: %s", name);
-            continue;
-        }
-        PadLine *entry = &pad_script[pad_count++];
-        entry->frame = frame;
-        entry->player = player - 1;
-        entry->button = plug ? VSCRIPT_PLUG : unplug ? VSCRIPT_UNPLUG : (int)button;
-        snprintf(entry->kind, sizeof entry->kind, "%s", plug ? dir : "");
-        entry->down = !strcmp(dir, "down");
-    }
-    fclose(f);
+    char *end = nullptr;
+    errno = 0;
+    const long value = strtol(word, &end, 10);
+    if (end == word || *end != '\0' || errno == ERANGE || value < low || value > high)
+        return false;
+    *out = value;
+    return true;
 }
 
 /**
- * Loads the key script.
- * @param path File named by IN_KEY_SCRIPT.
+ * Takes a pad script line: "FRAME PLAYER BUTTON down|up", "FRAME PLAYER plug [KIND]" or "FRAME PLAYER unplug".
+ * @param words Words of the line.
+ * @param count Number of words.
+ * @return True when the line was stored.
  */
-static void load_key_script(const char *path)
+static bool add_pad_line(char *const words[], int count)
+{
+    long frame = 0;
+    long player = 0;
+    if (pad_count >= VPAD_SCRIPT_MAX || count < 3 || count > 4 || !parse_number(words[0], 0, LONG_MAX, &frame) ||
+        !parse_number(words[1], 1, IN_PLAYERS, &player))
+        return false;
+    PadLine entry = {.frame = frame, .player = (int)player - 1};
+    if (strcmp(words[2], "plug") == 0) {
+        entry.button = VSCRIPT_PLUG;
+        (void)snprintf(entry.kind, sizeof entry.kind, "%s", count == 4 ? words[3] : "");
+    } else if (strcmp(words[2], "unplug") == 0) {
+        if (count != 3)
+            return false;
+        entry.button = VSCRIPT_UNPLUG;
+    } else {
+        const SDL_GamepadButton button = SDL_GetGamepadButtonFromString(words[2]);
+        if (button == SDL_GAMEPAD_BUTTON_INVALID || count != 4 ||
+            (strcmp(words[3], "down") != 0 && strcmp(words[3], "up") != 0))
+            return false;
+        entry.button = (int)button;
+        entry.down = strcmp(words[3], "down") == 0;
+    }
+    pad_script[pad_count++] = entry;
+    return true;
+}
+
+/**
+ * Takes a key script line: "FRAME SCANCODE 1|0".
+ * @param words Words of the line.
+ * @param count Number of words.
+ * @return True when the line was stored.
+ */
+static bool add_key_line(char *const words[], int count)
+{
+    long frame = 0;
+    long scancode = 0;
+    long down = 0;
+    if (key_count >= KEY_SCRIPT_MAX || count != 3 || !parse_number(words[0], 0, LONG_MAX, &frame) ||
+        !parse_number(words[1], 1, SDL_SCANCODE_COUNT - 1, &scancode) || !parse_number(words[2], 0, 1, &down))
+        return false;
+    key_script[key_count++] = (KeyLine){frame, (int)scancode, (int)down};
+    return true;
+}
+
+/**
+ * Cuts a line into words at its blanks.
+ * @param line The line, changed in place.
+ * @param words Receives up to WORDS_MAX words.
+ * @return The number of words, WORDS_MAX when there are that many or more.
+ */
+static int split(char *line, char *words[WORDS_MAX])
+{
+    int count = 0;
+    bool inside = false;
+    for (char *at = line; *at != '\0' && count < WORDS_MAX; ++at) {
+        if (strchr(" \t\r\v\f", *at)) {
+            *at = '\0';
+            inside = false;
+        } else if (!inside) {
+            words[count++] = at;
+            inside = true;
+        }
+    }
+    return count;
+}
+
+/**
+ * Reads the next line of a script without its newline.
+ * @param f The script.
+ * @param line Receives the start of the line.
+ * @param whole Receives false for a line that does not fit or holds a NUL byte.
+ * @return False at the end of the file.
+ */
+static bool read_line(FILE *f, char line[LINE_BYTES], bool *whole)
+{
+    if (feof(f) || ferror(f))
+        return false;
+    int c = fgetc(f);
+    if (c == EOF)
+        return false;
+    size_t length = 0;
+    *whole = true;
+    while (c != '\n') {
+        if (c != '\0' && length + 1 < LINE_BYTES)
+            line[length++] = (char)c;
+        else
+            *whole = false;
+        c = fgetc(f);
+        if (c == EOF)
+            break;
+    }
+    line[length] = '\0';
+    return true;
+}
+
+/**
+ * Reads a script file line by line. Blank lines and lines starting with # are skipped. Every other line the taker refuses,
+ * and every line too long to read whole, is named on the log.
+ * @param path File to read.
+ * @param what Name of the script for the log.
+ * @param take Takes the words of a line.
+ * @return MOTECH_OK, MOTECH_ERR_IO for a file that cannot be read, or MOTECH_ERR_INVALID when a line was refused.
+ */
+static int load_script(const char *path, const char *what, ScriptLineFn take)
 {
     FILE *f = fopen(path, "r");
     if (!f) {
-        IN_Log(MOTECH_LOG_ERROR, "cannot read the key script %s", path);
-        return;
+        IN_Log(MOTECH_LOG_ERROR, "cannot read the %s script %s", what, path);
+        return MOTECH_ERR_IO;
     }
-    char line[64];
-    while (key_count < KEY_SCRIPT_MAX && fgets(line, sizeof line, f)) {
-        long frame;
-        int scancode;
-        int down;
-        if (sscanf(line, "%ld %d %d", &frame, &scancode, &down) != 3 || scancode <= 0 || scancode >= SDL_SCANCODE_COUNT) {
-            IN_Log(MOTECH_LOG_ERROR, "key script line refused: %s", line);
+    int status = MOTECH_OK;
+    char line[LINE_BYTES];
+    bool whole = true;
+    for (unsigned long number = 1; read_line(f, line, &whole); ++number) {
+        char *words[WORDS_MAX] = {0};
+        const int count = split(line, words);
+        if (whole && (count == 0 || words[0][0] == '#'))
             continue;
+        if (!whole || !take(words, count)) {
+            IN_Log(MOTECH_LOG_ERROR, "%s script line %lu refused", what, number);
+            status = MOTECH_ERR_INVALID;
         }
-        key_script[key_count++] = (KeyLine){frame, scancode, down != 0};
     }
-    fclose(f);
+    if (ferror(f)) {
+        IN_Log(MOTECH_LOG_ERROR, "reading the %s script %s failed", what, path);
+        status = MOTECH_ERR_IO;
+    }
+    (void)fclose(f);
+    return status;
+}
+
+int IN_RigLoad(const char *pad_path, const char *key_path)
+{
+    const int pads = pad_path ? load_script(pad_path, "pad", add_pad_line) : MOTECH_OK;
+    const int keys = key_path ? load_script(key_path, "key", add_key_line) : MOTECH_OK;
+    return pads != MOTECH_OK ? pads : keys;
 }
 
 /**
@@ -167,15 +279,13 @@ static void load_key_script(const char *path)
 void IN_RigStart(void)
 {
     const char *virt = dbg_env(IN_DebugVirtualPads);
-    const char *pads = dbg_env(IN_DebugVpadScript);
-    const char *keys = dbg_env(IN_DebugKeyScript);
-    if (virt && atoi(virt) > 0)
-        for (int i = 0; i < atoi(virt) && i < IN_PLAYERS; ++i)
-            vpad_plug(i, nullptr);
-    if (pads && *pads)
-        load_pad_script(pads);
-    if (keys && *keys)
-        load_key_script(keys);
+    long count = 0;
+    if (virt && !parse_number(virt, 0, INT_MAX, &count))
+        IN_Log(MOTECH_LOG_ERROR, "the virtual pad count %s is not a number of pads", virt);
+    for (int i = 0; i < count && i < IN_PLAYERS; ++i)
+        vpad_plug(i, nullptr);
+    /* Each refusal is named on the log as it is read. The lines that were taken still run. */
+    (void)IN_RigLoad(dbg_env(IN_DebugVpadScript), dbg_env(IN_DebugKeyScript));
 }
 
 /**
@@ -201,8 +311,9 @@ void IN_RigTick(void)
             vpad_plug(entry->player, entry->kind);
         else if (entry->button == VSCRIPT_UNPLUG)
             vpad_unplug(entry->player);
-        else if (vpads[entry->player])
-            SDL_SetJoystickVirtualButton(vpads[entry->player], entry->button, entry->down != 0);
+        else if (vpads[entry->player] &&
+                 !SDL_SetJoystickVirtualButton(vpads[entry->player], entry->button, entry->down != 0))
+            IN_Log(MOTECH_LOG_ERROR, "the virtual pad of player %d refuses a button: %s", entry->player + 1, SDL_GetError());
     }
     while (key_next < key_count && key_script[key_next].frame <= rig_frame) {
         const KeyLine *entry = &key_script[key_next++];
@@ -212,6 +323,7 @@ void IN_RigTick(void)
             continue;
         }
         const MoTechInputEvent event = {.type = MOTECH_INPUT_BUTTON, .device = MOTECH_DEVICE_KEYBOARD, .code = code, .value = entry->down ? 1.0f : 0.0f};
-        (void)IN_SdlPush(&event);
+        if (IN_SdlPush(&event) != MOTECH_OK)
+            IN_Log(MOTECH_LOG_ERROR, "key script scancode %d is lost, the event ring is full", entry->scancode);
     }
 }

@@ -2,6 +2,7 @@
 #include "in_look_host.h"
 #include "in_actions.h"
 #include "in_ranges.h"
+#include <math.h>
 #include <pthread.h>
 #include <stdio.h>
 
@@ -26,13 +27,27 @@ static MoTechLookTune mouse_tune(void)
                             .invert_pitch = true};
 }
 
+static bool finite_look(NativeMouseLook value)
+{
+    return isfinite(value.x) && isfinite(value.y);
+}
+
+/* A stick that is not finite is at rest, after saying so: it must not reach the game. */
+static IN_Stick checked_stick(IN_Stick stick, const char *name, int player)
+{
+    if (isfinite(stick.x) && isfinite(stick.y))
+        return stick;
+    (void)fprintf(stderr, "in_look: %s stick %g, %g of player %d refused\n", name, (double)stick.x, (double)stick.y, player);
+    return (IN_Stick){0};
+}
+
 NativeMouseLook IN_LookMouseAngles(NativeMouseLook units)
 {
     const MoTechLookTune tune = mouse_tune();
     MoTechLook turn = {0};
     MoTechLookOffset angles = {0};
     if (motech_look_add(&turn, &tune, units.x, units.y) != MOTECH_OK) {
-        fprintf(stderr, "in_look: mouse counts %g, %g refused\n", units.x, units.y);
+        (void)fprintf(stderr, "in_look: mouse counts %g, %g refused\n", units.x, units.y);
         return (NativeMouseLook){0};
     }
     (void)motech_look_take(&turn, &angles);
@@ -64,8 +79,11 @@ void IN_LookDeferMouse(int player, NativeMouseLook mouse)
 {
     if ((unsigned)player >= IN_PLAYERS) return;
     pthread_mutex_lock(&look_lock);
-    look[player].input.mouse.x += mouse.x;
-    look[player].input.mouse.y += mouse.y;
+    const NativeMouseLook sum = {look[player].input.mouse.x + mouse.x, look[player].input.mouse.y + mouse.y};
+    if (finite_look(sum))
+        look[player].input.mouse = sum;
+    else
+        (void)fprintf(stderr, "in_look: deferred mouse counts %g, %g of player %d refused\n", mouse.x, mouse.y, player);
     pthread_mutex_unlock(&look_lock);
 }
 
@@ -78,7 +96,7 @@ NativeMouseLook IN_LookLateOffset(int player, double alpha)
         const int status = motech_look_picture(&look[player].late, alpha, &shown);
         pthread_mutex_unlock(&look_lock);
         if (status != MOTECH_OK) {
-            fprintf(stderr, "in_look: late offset of player %d refused\n", player);
+            (void)fprintf(stderr, "in_look: late offset of player %d refused\n", player);
             return offset;
         }
         offset = (NativeMouseLook){shown.yaw, shown.pitch};
@@ -88,6 +106,8 @@ NativeMouseLook IN_LookLateOffset(int player, double alpha)
 
 int IN_LookLatePrimary(NativeMouseLook *offset, double alpha)
 {
+    if (!offset)
+        return 0;
     for (int i = 0; i < IN_PLAYERS; i++) {
         const NativeMouseLook each = IN_LookLateOffset(i, alpha);
         if (each.x != 0.0 || each.y != 0.0) {
@@ -102,6 +122,10 @@ int IN_LookLatePrimary(NativeMouseLook *offset, double alpha)
 void IN_LookStage(int player, NativeMouseLook angles)
 {
     if ((unsigned)player >= IN_PLAYERS) return;
+    if (!finite_look(angles)) {
+        (void)fprintf(stderr, "in_look: staged angles %g, %g of player %d refused\n", angles.x, angles.y, player);
+        return;
+    }
     pthread_mutex_lock(&look_lock);
     look[player].step = angles;
     pthread_mutex_unlock(&look_lock);
@@ -128,6 +152,7 @@ static void clear_look(int player)
 
 void IN_LookClear(int player)
 {
+    if ((unsigned)player >= IN_PLAYERS) return;
     pthread_mutex_lock(&look_lock);
     clear_look(player);
     pthread_mutex_unlock(&look_lock);
@@ -136,7 +161,7 @@ void IN_LookClear(int player)
 int IN_LookScheme(int player, int scheme)
 {
     if (player < 0 || player >= IN_PLAYERS || scheme < 0 || scheme >= IN_SCHEMES) {
-        fprintf(stderr, "in_look: scheme %d for player %d refused\n", scheme, player);
+        (void)fprintf(stderr, "in_look: scheme %d for player %d refused\n", scheme, player);
         return 0;
     }
     pthread_mutex_lock(&look_lock);
@@ -151,6 +176,7 @@ int IN_LookScheme(int player, int scheme)
 /* Both the window and the guest read the selected scheme for a valid port. */
 int IN_LookCurrentScheme(int player)
 {
+    if ((unsigned)player >= IN_PLAYERS) return 0;
     pthread_mutex_lock(&look_lock);
     int scheme = look[player].scheme;
     pthread_mutex_unlock(&look_lock);
@@ -159,19 +185,19 @@ int IN_LookCurrentScheme(int player)
 
 void IN_ModernInputSample(int player, IN_Stick move, IN_Stick aim, NativeMouseLook mouse)
 {
+    if ((unsigned)player >= IN_PLAYERS) return;
     pthread_mutex_lock(&look_lock);
     if (look[player].scheme == 2) {
         IN_ModernInput *input = &look[player].input;
         const MoTechLookTune tune = mouse_tune();
-        if (motech_look_add(&look[player].late, &tune, mouse.x, mouse.y) != MOTECH_OK) {
-            fprintf(stderr, "in_look: mouse counts %g, %g of player %d refused\n", mouse.x, mouse.y, player);
-        } else {
-            input->mouse.x += mouse.x;
-            input->mouse.y += mouse.y;
-        }
+        const NativeMouseLook sum = {input->mouse.x + mouse.x, input->mouse.y + mouse.y};
+        if (!finite_look(sum) || motech_look_add(&look[player].late, &tune, mouse.x, mouse.y) != MOTECH_OK)
+            (void)fprintf(stderr, "in_look: mouse counts %g, %g of player %d refused\n", mouse.x, mouse.y, player);
+        else
+            input->mouse = sum;
         input->has_sample = 1;
-        input->move = move;
-        input->aim = aim;
+        input->move = checked_stick(move, "move", player);
+        input->aim = checked_stick(aim, "aim", player);
     }
     pthread_mutex_unlock(&look_lock);
 }

@@ -25,14 +25,17 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     s32 noState3;
     s32 noState7;
     s32 i;
+    if (prop == nullptr || actor == nullptr) {
+        return 0;
+    }
     id = InstHdr_GetActorType(prop);
-    if (actor->actor.kind != 1 || (actor->actor.flags & 0x300000) == 0) {
+    if (actor->actor.kind != 1 || ((u32)actor->actor.flags & 0x300000U) == 0) {
         return 0;
     }
     if (actor->health == 0) {
         return 0;
     }
-    if (g_gameSettings.counters.m_bFragTagOn != 0 && actor->record->fragTagEnabled != 0) {
+    if (g_gameSettings.counters.m_bFragTagOn != 0 && actor->record != nullptr && actor->record->fragTagEnabled != 0) {
         return 1;
     }
     powerup = Pickup_FindPowerup(id);
@@ -42,7 +45,8 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
         if (is_special_model(actor)) {
             return 1;
         }
-        if (actor->slots[powerup->slot].category != -1) {
+        if (powerup->slot < 0 || powerup->slot >= (s32)(sizeof actor->slots / sizeof actor->slots[0]) ||
+            actor->slots[powerup->slot].category != -1) {
             return 0;
         }
         for (i = 0; i < 22; i++) {
@@ -60,7 +64,8 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
         if (is_special_model(actor)) {
             return 1;
         }
-        return actor->ammo[weapon->ammoSlot] < level;
+        return weapon->ammoSlot >= 0 && weapon->ammoSlot < (s32)(sizeof actor->ammo / sizeof actor->ammo[0]) &&
+               actor->ammo[weapon->ammoSlot] < level;
     }
     if (Pickup_FindHealth(id) != 0) {
         return actor->health < Player_GetMaxHealth(actor);
@@ -87,7 +92,7 @@ s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id) {
     SharedPlayer *other;
     s32 result = 0;
 
-    if (actor->health == 0) {
+    if (actor == nullptr || actor->health == 0) {
         return 0;
     }
     powerup = Pickup_FindPowerup(id);
@@ -146,48 +151,3 @@ s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id) {
     return result;
 }
 
-#include "COMMON/SHAREDPLAYER.H"
-#include "COMMON/SHARED_GAMESLOT.H"
-#include "COMMON/MENU_ABBDC_VERSIONS.H"
-typedef struct DraftPickupAB97C { void *label; s16 pad4, sound, event, padA, index, ammoType, ammoAmount; } DraftPickupAB97C;
-#include "COMMON/RESOURCELOADSTATE.H"
-#include "COMMON/MENU_MATCH_GLOBALS.H"
-extern s32 Player_AddAmmo(void *, s32, s32);
-
-s32 Pickup_ApplyWeaponPickup(SharedPlayer *player, DraftPickupAB97C *pickup)
-{
-    s32 changed = 0;
-    s32 owned;
-    WeaponRecord *weapon;
-    u8 **label;
-    s32 sound, event;
-    if (pickup->ammoType != -1 && player->slots[pickup->index].kind) {
-        changed = Player_AddAmmo(player, pickup->ammoType, pickup->ammoAmount);
-        if (!changed) {
-            Shared_Game *game = &g_gameSettings;
-            if (!(game->local && ((Shared_PlayerSettingsRecord *)player->record)->fragTagEnabled && game->counters.m_bFragTagOn)) return 0;
-        }
-    }
-    if (g_gameSettings.local) { if (!(g_weaponInfoByType[pickup->index]->flags & 8)) return 0; }
-    else if (g_weaponInfoByType[pickup->index]->flags & 8) return 0;
-    owned = player->slots[pickup->index].kind;
-    player->slots[pickup->index].kind = 1;
-    weapon = g_weaponInfoByType[pickup->index];
-    if (player->selectedWeapon < pickup->index) {
-        if (player->actor.motionState & 0x1000 ? weapon->flags & 2 : weapon->flags & 1) {
-            if (!g_gameSettings.local && !owned) player->requestedWeapon = pickup->index;
-        }
-    }
-    label = ((u8 **)(pickup->label)); sound = pickup->sound; event = pickup->event;
-    if (((void *)(player->view))) {
-        Gsky_StartFade(((void *)(player->view)), 128, 50, 50, 75, 0, 0, 2);
-        if (label != 0) Camera_PostScreenMessage(g_gameSession.players, ((void *)(player->view)), ((u8 *)(((void **)label)[MENU_LANGUAGE])));
-    }
-    if (sound) G_SoundAt(sound, player->actor.position0, -1);
-    if (event) G_SoundFlat(event);
-    if (!changed) Player_AddAmmo(player, pickup->ammoType, pickup->ammoAmount);
-    return 1;
-}
-#if defined(__has_include)
-#endif
-/* end of guest layout checks */

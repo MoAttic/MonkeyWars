@@ -25,6 +25,9 @@ extern int Player_AddAmmo(void *, int, int);
 
 /** Add the pack's three ammunition counts and announce it. */
 s32 Pickup_ApplyAmmoBundle(SharedPlayer *player, const PickupBundleRow *row) {
+    if (player == nullptr || row == nullptr) {
+        return 0;
+    }
     for (s32 i = 0; i < 3; i++) {
         Player_AddAmmo(player, i, row->ammo[i]);
     }
@@ -33,6 +36,9 @@ s32 Pickup_ApplyAmmoBundle(SharedPlayer *player, const PickupBundleRow *row) {
 }
 
 void Pickup_ShowFeedback(SharedPlayer *player, const PickupHeader *head) {
+    if (player == nullptr || head == nullptr) {
+        return;
+    }
     if (player->view != 0) {
         Gsky_StartFade((void *)player->view, 128, 50, 50, 75, 0, 0, 2);
         if (head->label != 0) {
@@ -53,6 +59,9 @@ s32 Pickup_ToggleEffectAndFlash(SharedPlayer *actorView) {
     f32 threshold;
     u32 converted;
 
+    if (actorView == nullptr) {
+        return 0;
+    }
     actorView->score =
         actorView->score == 0;
     if (((uintptr_t)(actorView->view))!= 0) {

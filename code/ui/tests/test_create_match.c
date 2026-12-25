@@ -956,11 +956,7 @@ static void check_arrows_and_closing(const UI_Assets *assets) {
 }
 
 /**
- * Runs the checks of the four pages and the notice after them.
- * @return 0 when every check passed.
- */
-/**
- * Runs the Create Match checks, or with the argument "cast" the pages that hold pack characters.
+ * Runs the checks of the four pages and the notice after them, or with the argument "cast" the pages that hold pack characters.
  * @param argc The argument count.
  * @param argv The arguments.
  * @return 0 when every check passed.

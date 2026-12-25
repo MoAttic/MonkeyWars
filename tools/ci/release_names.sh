@@ -72,7 +72,9 @@ check_set() {
         echo "release_names: the linux installer is missing, nothing is published" >&2
         exit 2
     fi
-    printf '%s\n' "$@" | LC_ALL=C sort | awk -v product="$PRODUCT" -v want_ver="$version" '
+    # awk runs outside a pipeline into sort, which would replace the exit status of a refusal with its own.
+    names=$(printf '%s\n' "$@" | LC_ALL=C sort)
+    rows=$(printf '%s\n' "$names" | awk -v product="$PRODUCT" -v want_ver="$version" '
     function allowed(platform, arch, ext) {
         if (platform == "linux") {
             return (arch == "x86_64" || arch == "x64" || arch == "x86" || arch == "i386" || arch == "i686" || arch == "arm64" || arch == "armv7") && (ext == "run" || ext == "AppImage" || ext == "tar.gz" || ext == "zip")
@@ -186,7 +188,8 @@ check_set() {
         for (i = 1; i <= n; i++) {
             print out[i]
         }
-    }' | LC_ALL=C sort
+    }') || exit 2
+    printf '%s\n' "$rows" | LC_ALL=C sort
 }
 
 [ "$#" -ge 2 ] || usage

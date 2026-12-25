@@ -23,20 +23,20 @@ stage_end() {
 stage_begin configure
 b=${CI_BUILD_DIR:-$ROOT/build/ci}/winx64
 export RAGE_WINEPREFIX="$b/wine"
-extra=
-[ -z "${RAGE_PACKAGE_VERSION:-}" ] || extra=-DRAGE_PACKAGE_VERSION=$RAGE_PACKAGE_VERSION
-offline=
+set --
 if [ -n "${RAGE_DEPS_DIR:-}" ]; then
     case "${RAGE_DEPS_OFFLINE:-1}" in
-        0|OFF|off|false|FALSE) offline="-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR -DRAGE_DEPS_OFFLINE=OFF" ;;
-        *) offline="-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR -DRAGE_DEPS_OFFLINE=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON" ;;
+        0|OFF|off|false|FALSE) set -- "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" -DRAGE_DEPS_OFFLINE=OFF ;;
+        *) set -- "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" -DRAGE_DEPS_OFFLINE=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON ;;
     esac
+fi
+if [ -n "${RAGE_PACKAGE_VERSION:-}" ]; then
+    set -- "$@" "-DRAGE_PACKAGE_VERSION=$RAGE_PACKAGE_VERSION"
 fi
 install_tests=ON
 [ "${RAGE_PACKAGE_ONLY:-0}" != 1 ] || install_tests=OFF
-# shellcheck disable=SC2086
 cmake --preset windows-x86_64-release -B "$b" -DRAGE_THIN_LTO=ON -DRAGE_REQUIRE_LLD=ON -DBUILD_TESTING="$install_tests" \
-    -DRAGE_INSTALL_TEST="$install_tests" $offline $extra
+    -DRAGE_INSTALL_TEST="$install_tests" "$@"
 stage_end
 stage_begin build
 nice cmake --build "$b" --parallel "$JOBS" --target monkeywars MonkeyWarsInstaller
@@ -49,7 +49,7 @@ for exe in monkeywars.exe MonkeyWarsInstaller.exe; do
 done
 # Direct3D 12's WARP overflows a thread stack under 1 MiB (cmake/game.cmake).
 x86_64-w64-mingw32-objdump -p "$b/monkeywars.exe" | grep -Eq '^SizeOfStackReserve[[:space:]]+0000000000100000$'
-# The exe version identity is the first four numbers of the package version (1.0.18 reads 1.0.18.0).
+# The exe version identity is the first four numbers of the package version (1.2.3 reads 1.2.3.0).
 pkg_version=$(cat "$b/package-version.txt")
 exe_version=$(printf '%s\n' "$pkg_version" | awk '{ n = split($0, p, /[^0-9]+/); k = 0
     for (i = 1; i <= n; i++) if (p[i] != "") v[++k] = p[i]

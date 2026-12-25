@@ -8,20 +8,20 @@ set -eu
 b=${CI_BUILD_DIR:-$ROOT/build/ci}/win32
 # One isolated prefix for all executable tests and the packaged smoke check.
 export RAGE_WINEPREFIX="$b/wine"
-extra=
-[ -z "${RAGE_PACKAGE_VERSION:-}" ] || extra=-DRAGE_PACKAGE_VERSION=$RAGE_PACKAGE_VERSION
-offline=
+set --
 if [ -n "${RAGE_DEPS_DIR:-}" ]; then
     case "${RAGE_DEPS_OFFLINE:-1}" in
-        0|OFF|off|false|FALSE) offline="-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR -DRAGE_DEPS_OFFLINE=OFF" ;;
-        *) offline="-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR -DRAGE_DEPS_OFFLINE=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON" ;;
+        0|OFF|off|false|FALSE) set -- "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" -DRAGE_DEPS_OFFLINE=OFF ;;
+        *) set -- "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" -DRAGE_DEPS_OFFLINE=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON ;;
     esac
+fi
+if [ -n "${RAGE_PACKAGE_VERSION:-}" ]; then
+    set -- "$@" "-DRAGE_PACKAGE_VERSION=$RAGE_PACKAGE_VERSION"
 fi
 install_tests=ON
 [ "${RAGE_PACKAGE_ONLY:-0}" != 1 ] || install_tests=OFF
-# shellcheck disable=SC2086
 cmake --preset windows-i686-release -B "$b" -DRAGE_THIN_LTO=ON -DRAGE_REQUIRE_LLD=ON -DBUILD_TESTING="$install_tests" \
-    -DRAGE_INSTALL_TEST="$install_tests" $offline $extra
+    -DRAGE_INSTALL_TEST="$install_tests" "$@"
 nice cmake --build "$b" --parallel "$JOBS" --target monkeywars MonkeyWarsInstaller
 # PE32 (optional header magic 0x10b) for i686, not a PE32+ x86-64 image.
 for exe in monkeywars.exe MonkeyWarsInstaller.exe; do

@@ -19,7 +19,9 @@ if [ ! -f "$owners" ]; then
 fi
 
 fail=0
-for path in $(git -C "$root" diff --name-only "$base"..HEAD); do
+# Assigned on its own so set -e stops on a base git cannot read; a for list drops that status.
+changed=$(git -C "$root" diff --name-only "$base"..HEAD)
+for path in $changed; do
     matched=""
     while IFS=' ' read -r owner pattern; do
         case "$owner" in

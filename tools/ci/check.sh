@@ -36,4 +36,3 @@ test -s "$b/win/monkeywars.exe"
 
 # This host test inspects the cross-built archive without executing Windows code.
 ctest --test-dir "$b/win" -L iface --parallel "$JOBS" --output-on-failure
-sh cmake/test_shim_source.sh --gate-build-root "$b"

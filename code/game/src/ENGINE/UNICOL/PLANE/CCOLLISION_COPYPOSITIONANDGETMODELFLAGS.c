@@ -19,5 +19,5 @@ s32 CCollision_CopyPositionAndGetModelFlags(void *modelStorage, CVector3 t, void
     Triple unused1;
     Triple unused2;
     *output = t;
-    return model->flags;
+    return (s32)model->flags;
 }

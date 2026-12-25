@@ -42,7 +42,7 @@ void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
     ActorMotion *ray = context->ray;
     /* The flag word of the part: 4 marks a double sided surface, 0x10000000 a wall to climb, and the top bits its surface. */
     context->flags = part->flags;
-    const int reverse = (context->flags & 4) || context->kind == 1 || context->kind == 7 || context->kind == 8;
+    const int reverse = (context->flags & 4u) || context->kind == 1 || context->kind == 7 || context->kind == 8;
     for (u32 i = 0; i < part->index_count; i += 3) {
         CollisionVertex vertices[3];
         CollisionVertex *triangle[] = {vertices, vertices + 1, vertices + 2};
@@ -63,8 +63,8 @@ void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
             vertex->clipFlags |= Clip_AxisOutside(&vertex->y, &ray->sweepExtentLast, 2);
             vertex->z = context->transform.m[0][2] * point.x + context->transform.m[1][2] * point.y +
                 context->transform.m[2][2] * point.z + context->transform.m[3][2];
-            vertex->clipFlags |= Clip_BeyondPositive(&vertex->z, &ray->sweepExtentLast) << 4;
-            vertex->clipFlags |= Clip_BeyondNegative(&vertex->z, &context->reach) << 5;
+            vertex->clipFlags |= Clip_BeyondPositive(&vertex->z, &ray->sweepExtentLast) << 4u;
+            vertex->clipFlags |= Clip_BeyondNegative(&vertex->z, &context->reach) << 5u;
         }
         if (vertices[0].clipFlags & vertices[1].clipFlags & vertices[2].clipFlags)
             continue;
@@ -126,14 +126,14 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
     polygon.flags=mesh->flags;
     switch(mesh->kind) {
     case 1: case 7: case 8: {
-        if(!(surface->dwFlags&8)) return;
-        if(surface->dwFlags&0x80000) return;
+        if(!(surface->dwFlags&8u)) return;
+        if(surface->dwFlags&0x80000u) return;
         polygon.type=6;
         polygon.response=surface->WaterFriction;
         polygon.kind=7;
         CCollision_TestSegmentPolygon(ray,&polygon,1);
         polygon.type=5;
-        polygon.kind=(surface->dwFlags&0x100000)?7:surface->GroundBehavior;
+        polygon.kind=(surface->dwFlags&0x100000u)?7:(u8)surface->GroundBehavior;
         if(polygon.normal.y!=0.0f) shift=ray->heightMargin;
         else shift=0.0f;
         i=0;
@@ -148,16 +148,16 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
             if(-polygon.normal.y<g_collisionDownwardNormalThreshold) goto flatFace;
         } else if(polygon.normal.y<g_collisionUpwardNormalThreshold) {
 flatFace:
-            polygon.type=((ray->flags&0x1000) || !(mesh->flags&0x10000000)) ? 3 : 4;
+            polygon.type=((ray->flags&0x1000u) || !(mesh->flags&0x10000000u)) ? 3 : 4;
             polygon.response=0.0f;
-            polygon.kind=surface->WallBehavior;
+            polygon.kind=(u8)surface->WallBehavior;
             goto dispatch;
         }
         sideType=2;
         if(!(polygon.normal.y<0.0f)) sideType=1;
         polygon.type=sideType;
         polygon.response=surface->GroundFriction;
-        polygon.kind=surface->GroundBehavior;
+        polygon.kind=(u8)surface->GroundBehavior;
         break;
     }
     }

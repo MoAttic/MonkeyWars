@@ -130,18 +130,18 @@ s32 CCollision_TraceActorMotion(ActorMotion *object) {
     object->horizontalBounds[3] = object->boundsMax.z;
     object->horizontalBounds[1] = object->boundsMin.z;
 
-    if (*flags & 0x200000) {
+    if (*flags & 0x200000u) {
         CInstanceCollision_TraceInteractiveActors(object);
     }
     if (object->distance != 0.0f) {
-        if (*flags & 0x10000) {
+        if (*flags & 0x10000u) {
             InstCol_ProcessEntityContacts(object);
         }
-        if (*flags & 0x4000) {
+        if (*flags & 0x4000u) {
             CPolyCollision_TraceWorldElements(object);
             Level_TraceMesh(object);
         }
-        if (*flags & 0x80000) {
+        if (*flags & 0x80000u) {
             CPolyCollision_TraceCeilingTriangle(object);
         }
     }

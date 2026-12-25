@@ -25,8 +25,8 @@ static inline f32 Anim_GetContactRadius(struct Query *sweep, f32 actorRadius) {
     return sweep->radius + actorRadius;
 }
 
-static inline s8 Anim_GetSurfaceKind(LevelActor *entity) {
-    if (((struct ActorDefinitionHeader *)(entity->definition))->gate & 0x80) return 2;
+static inline s32 Anim_GetSurfaceKind(LevelActor *entity) {
+    if ((u32)((struct ActorDefinitionHeader *)(entity->definition))->gate & 0x80u) return 2;
 #line 29
     return 7;
 }
@@ -128,7 +128,7 @@ void Instcol_TestEntityContact(ActorMotion *motion, struct Query *sweep, LevelAc
                     deltaZ = entityZ - point.z;
                     if (deltaX * deltaX + deltaZ * deltaZ < radius * radius) {
                         if (surface->InstanceBehavior == 1) {
-                            contact.kind = surface->InstanceBehavior;
+                            contact.kind = (u8)surface->InstanceBehavior;
                         } else {
                             contact.kind = Anim_GetSurfaceKind(entity);
                         }
@@ -142,7 +142,7 @@ void Instcol_TestEntityContact(ActorMotion *motion, struct Query *sweep, LevelAc
             }
         }
     }
-    contact.kind = special != 0 ? 7 : surface->InstanceBehavior;
+    contact.kind = special != 0 ? 7 : (u8)surface->InstanceBehavior;
     CCollision_TestRayCylinder(motion, &entity->position0, radius,
                     top - sweep->bottom, bottom - sweep->top, 1, &contact, 1);
     if (special != 0 && motion->hitActor != entity &&
@@ -193,7 +193,7 @@ void CInstanceCollision_TraceInteractiveActors(ActorMotion *obj) {
 #line 185
     q->radius = radius;
     count = table->interactiveCount;
-    q->flag = shape->dwFlags & 0x400;
+    q->flag = (s32)(shape->dwFlags & 0x400u);
     q->bottom = obj->bottom;
     q->top = q->bottom + obj->height;
     q->bottom1 = obj->start.y + q->bottom;
@@ -230,14 +230,16 @@ void CInstanceCollision_TraceInteractiveActors(ActorMotion *obj) {
         case 2:
             break;
         case 1:
-            if ((shape->dwFlags & 1) && ((LevelActor *)entity)->behavior.health == 0) {
+            if ((shape->dwFlags & 1u) && ((LevelActor *)entity)->behavior.health == 0) {
                 continue;
             }
             break;
         case 3:
-            if (!(shape->dwFlags & 0x20)) {
+            if (!(shape->dwFlags & 0x20u)) {
                 continue;
             }
+            break;
+        default:
             break;
         }
         Instcol_TestEntityContact(obj, &query, entity);
@@ -253,7 +255,7 @@ void CInstanceCollision_BuildSweepQuery(ActorMotion *motion, f32 *queryStorage)
   f32 bound;
   surfaceFlags = &motion->motionSettings->dwFlags;
   ((Query *)queryStorage)->radius = motion->radius;
-  ((Query *)queryStorage)->flag = (*surfaceFlags) & 0x400;
+  ((Query *)queryStorage)->flag = (s32)((*surfaceFlags) & 0x400u);
   bottomOffset = motion->bottom;
   ((Query *)queryStorage)->bottom = bottomOffset;
   height = &motion->height;

@@ -66,7 +66,7 @@ s32 CInstanceCollision_TestBoxFaces(ActorMotion *ray, LevelActor *actor, CVector
             corners[0] = &vertices[5]; corners[1] = &vertices[6];
             corners[2] = &vertices[2]; corners[3] = &vertices[1];
             Graphu64_SubtractVectors(&normal, &vertices[1], &vertices[0]); break;
-        case 5:
+        default:
             corners[0] = &vertices[0]; corners[1] = &vertices[1];
             corners[2] = &vertices[2]; corners[3] = &vertices[3];
             Graphu64_SubtractVectors(&normal, &vertices[3], &vertices[7]); break;
@@ -90,8 +90,8 @@ s32 CInstanceCollision_TestBoxFaces(ActorMotion *ray, LevelActor *actor, CVector
             if ((edge.x * offset.x + edge.y * offset.y + edge.z * offset.z) < 0.0f) { inside = 0; break; }
         }
         if (!inside) continue;
-        if (InstHdr_UsesDefaultDefinitionHandling((LevelActor *)actor)) polygon.kind = ray->motionSettings->WallBehavior;
-        else polygon.kind = ray->motionSettings->InstanceBehavior;
+        if (InstHdr_UsesDefaultDefinitionHandling((LevelActor *)actor)) polygon.kind = (u8)ray->motionSettings->WallBehavior;
+        else polygon.kind = (u8)ray->motionSettings->InstanceBehavior;
         polygon.type = 8;
         polygon.response = ray->motionSettings->GroundFriction;
         polygon.count = 0; polygon.flags = 0;
@@ -106,7 +106,7 @@ s32 CInstanceCollision_TestBoxFaces(ActorMotion *ray, LevelActor *actor, CVector
         if (projectile->inst.type != 1044 && projectile->inst.type != 1069) continue;
         if (projectile->owner == actor) {
             Player_ReleaseObjectHandles(((struct ItemsHandleOwner *)(actor->behavior.animation)));
-            projectile->life = found;
+            projectile->life = (s16)found;
             return 0;
         }
         if (projectile->lastHit == actor) continue;
@@ -129,8 +129,8 @@ s32 CInstanceCollision_TestBoxFaces(ActorMotion *ray, LevelActor *actor, CVector
 
 /* 8023F740.CPP */
 /* Tests a ray against an actor's collision boxes: an animated actor tests each of its parts in its
- * part mask whose bone sphere overlaps the ray bounds and is hit by the ray, enlarging the parts flagged
- * as soft for driven vehicles; other actors test the box of their shape bank resource, or their own box. */
+ * part mask whose bone sphere overlaps the ray bounds and is hit by the ray, enlarging the parts of
+ * driven vehicles; other actors test the box of their shape bank resource, or their own box. */
 
 s32 CCollision_IntersectSegmentBox(ActorMotion *ray, Box *box, f32 *out);
 
@@ -163,19 +163,16 @@ void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CV
     f32 size;
     f32 big;
     f32 radius;
-    s32 soft;
     s32 i;
-    s32 flags;
     PackedMatrixWords *bone;
 
     driven = 0;
-    if (ray->motionSettings->dwFlags & 0x20000) {
+    if (ray->motionSettings->dwFlags & 0x20000u) {
         if (*((s32 *)(actor->definition)) == 1 || *((s32 *)(actor->definition)) == 4) {
 #line 163
             driven = 1;
         }
     }
-    soft = 0;
     if (((uintptr_t)(actor->alternateAnimationMatrices))!= 0) {
 #line 168
         resource = Gobjinst_RequestAnimatedModelVariant(actor, actor->team);
@@ -193,31 +190,24 @@ void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CV
         }
         table = Geometry_ModelHitboxes(Geometry_ModelBlockKey(*(void **)resource));
         if (table == 0) {
-            Cache_UnlockResource(0, resource);
+            Cache_UnlockResource(0, (CacheResourceNode *)resource);
             return;
         }
 #line 181
         count = table->count;
         for (i = 0; i < count; i++) {
             part = (BoxContactTransform *)((char *)table + (i * table->stride + 8));
-            if (!(part->mask & actor->behavior.handle)) {
+            if (!(part->mask & (u32)actor->behavior.handle)) {
                 continue;
-            }
-            if (driven) {
-                flags = part->flags & 3;
-                soft = 0;
-                if (flags < 4) {
-                    soft = flags >= 0;
-                }
             }
             /* lh 0x18/0x1A/0x1C: the integer halves of elements 12, 13 (word 6, high then low) and 14 (word 7, high) */
             bone = &((struct PackedMatrixWords *)(actor->alternateAnimationMatrices))[i];
 #line 197
-            center.x = (s16)(bone->upper[6] >> 16);
+            center.x = (s16)(bone->upper[6] >> 16u);
             center.y = (s16)bone->upper[6];
-            center.z = (s16)(bone->upper[7] >> 16);
+            center.z = (s16)(bone->upper[7] >> 16u);
             radius = part->radius * size + 1.0f;
-            if (soft) {
+            if (driven) {
                 radius *= 1.5f;
             }
             box.min.x = center.x - radius;
@@ -231,17 +221,17 @@ void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CV
                 CCollision_IntersectSegmentBox(ray, &box, &t)) {
                 Graphu64_ConvertMatrixToFloat(matrix, &((struct PackedMatrixWords *)(actor->alternateAnimationMatrices))[i]);
 #line 214
-                if (soft) {
+                if (driven) {
                     ScaleMatrixLocal(matrix, 1.5f, 1.5f, 1.5f);
                 }
                 Graphu64_TransformPoints(matrix, part->corners, vertices, 8);
                 CInstanceCollision_TestBoxFaces(ray, actor, origin, vertices, part, i);
             }
         }
-        Cache_UnlockResource(0, resource);
+        Cache_UnlockResource(0, (CacheResourceNode *)resource);
         return;
     }
-    shape = Cache_RequestResource(0, actor->resource, actor->resource, actor->resourceFlags, 4, 0, 0, "anim object info", 1);
+    shape = (void **)Cache_RequestResource(0, actor->resource, actor->resource, actor->resourceFlags, 4, 0, 0, "anim object info", 1);
     if (shape != 0) {
         extent = GetPackSection(((void *)(*(void **)shape)), 0);
 #line 226
@@ -270,7 +260,7 @@ void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CV
         corners[7].y = extent[4];
         corners[7].z = extent[5];
         Graphu64_TransformPoints(actor->transform, corners, vertices, 8);
-        Cache_UnlockResource(0, shape);
+        Cache_UnlockResource(0, (CacheResourceNode *)shape);
     } else {
         own = &actor->bounds;
         corner = vertices;
@@ -315,14 +305,13 @@ void InstCol_ProcessEntityContacts(ActorMotion *self) {
     CVector3 *ownerPosition;
     LevelActor *owner;
     Shared_World *world;
-    Shared_Game *game;
     LevelActor *candidate;
     s32 total;
     s32 count;
     s32 i, contactIndex;
     s32 kind;
     f32 distance;
-    if (state->InstanceBehavior == 0 || !(state->dwFlags & 0x10000)) {
+    if (state->InstanceBehavior == 0 || !(state->dwFlags & 0x10000u)) {
         return;
     }
     entry = list;
@@ -341,11 +330,11 @@ void InstCol_ProcessEntityContacts(ActorMotion *self) {
         if (state->InstanceBehavior == 7 && g_collisionCurrentActor->actor == (void *)candidate) {
             continue;
         }
-        if ((state->dwFlags & 0x8000) && candidate->type == 1615) {
+        if ((state->dwFlags & 0x8000u) && candidate->type == 1615) {
             continue;
         }
         if (owner->kind == 2 && ((struct Shared_Particle *)(self->actor))->owner == candidate) {
-            if (((struct Shared_Particle *)(self->actor))->desc->flags & 0x40) {
+            if ((u32)((struct Shared_Particle *)(self->actor))->desc->flags & 0x40u) {
                 continue;
             }
             kind = *((s32 *)(candidate->definition));
@@ -377,7 +366,7 @@ void InstCol_ProcessEntityContacts(ActorMotion *self) {
             return;
         }
         candidate = ((LevelActor *)(entry->object));
-        if ((candidate->flags & 0x300000) && (game = &g_gameSettings)->local == 0) {
+        if (((u32)candidate->flags & 0x300000u) &&g_gameSettings.local == 0) {
             CInstanceCollision_BuildSweepQuery(self, (f32 *)scratch);
             Instcol_TestEntityContact(self, scratch, candidate);
         } else {

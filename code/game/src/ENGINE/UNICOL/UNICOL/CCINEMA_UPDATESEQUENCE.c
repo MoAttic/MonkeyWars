@@ -120,10 +120,10 @@ void CCinema_EnterSequenceScene(void) {
     camera = ((struct GameplayCamera *)(g_gameSession.players->active.head));
 #line 124
     if (camera != 0) {
-        camera->viewWidth = ((Shared_MenuContext *)(g_cinemaSequenceState))->loopBounds[1];
-        camera->viewHeight = ((Shared_MenuContext *)(g_cinemaSequenceState))->loopBounds[2];
-        camera->viewLeft = ((Shared_MenuContext *)(g_cinemaSequenceState))->loopBounds[3];
-        camera->viewTop = ((Shared_MenuContext *)(g_cinemaSequenceState))->loopBounds[4];
+        camera->viewWidth = (f32)((Shared_MenuContext *)(g_cinemaSequenceState))->loopBounds[1];
+        camera->viewHeight = (f32)((Shared_MenuContext *)(g_cinemaSequenceState))->loopBounds[2];
+        camera->viewLeft = (f32)((Shared_MenuContext *)(g_cinemaSequenceState))->loopBounds[3];
+        camera->viewTop = (f32)((Shared_MenuContext *)(g_cinemaSequenceState))->loopBounds[4];
     }
 }
 
@@ -206,7 +206,12 @@ void CCinema_UpdateSequence(void) {
         Menu_ProcessTrackItemEvents();
     }
     CCinema_ProcessPendingTrack();
-    if (((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested != 0 && (((Shared_MenuContext *)(g_cinemaSequenceState))->fade -= 2.0f * (g_frameElapsedTime * 0.06666667f)) < -0.5f) {
+    s32 faded = 0;
+    if (((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested != 0) {
+        ((Shared_MenuContext *)(g_cinemaSequenceState))->fade -= 2.0f * (g_frameElapsedTime * 0.06666667f);
+        faded = ((Shared_MenuContext *)(g_cinemaSequenceState))->fade < -0.5f;
+    }
+    if (faded) {
         ((Shared_MenuContext *)(g_cinemaSequenceState))->fadeRequested = 0;
         ((Shared_MenuContext *)(g_cinemaSequenceState))->fade = 0.0f;
         if (Cinema_IsSequenceActive() != 0) {

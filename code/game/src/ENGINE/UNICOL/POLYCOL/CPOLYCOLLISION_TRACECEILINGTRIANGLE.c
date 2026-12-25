@@ -77,8 +77,8 @@ void CPolyCollision_TraceCeilingTriangle(ActorMotion *actor) {
     if (data != 0) {
         resource = Scene_GetModelRecordByIndexPointer(&g_world, actor->floorPolygon);
         if (resource != 0) {
-          if ((flags->dwFlags & 8) != 0) {
-           if ((flags->dwFlags & 0x100000) == 0) {
+          if ((flags->dwFlags & 8u) != 0) {
+           if ((flags->dwFlags & 0x100000u) == 0) {
             query.vertexCount = 3;
             for (i = 0; i < 3; i++) {
                 CollisionBuildVertex *vtx = ((CollisionBuildVertex *)(((CollisionBuildTriangle *)data)->fields.v[i]));
@@ -93,13 +93,13 @@ void CPolyCollision_TraceCeilingTriangle(ActorMotion *actor) {
             if ((0.10000000149011612f) < height) {
                 query.type = 5;
                 query.response = flags->WaterFriction;
-                query.kind = flags->GroundBehavior;
+                query.kind = (u8)flags->GroundBehavior;
                 query.input = 0;
                 query.index = -1;
                 query.flags = 0;
-                if ((resource->flags & 0x400000) != 0) {
+                if (((u32)resource->flags & 0x400000u) != 0) {
                     query.category = 7;
-                } else if ((resource->flags52 & 0x80) != 0) {
+                } else if ((resource->flags52 & 0x80u) != 0) {
                     query.category = 8;
                 } else {
                     query.category = 1;

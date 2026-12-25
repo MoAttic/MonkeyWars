@@ -58,9 +58,9 @@ void CCollision_ApplySetupTable(CCollisionSetup_t *setupTable)
             record->typedHit = 0;
 
             info->dwFlags = setup->m_dwFlags;
-            info->InstanceBehavior = setup->m_InstanceBehavior;
-            info->WallBehavior = setup->m_WallBehavior;
-            info->GroundBehavior = setup->m_GroundBehavior;
+            info->InstanceBehavior = (s8)setup->m_InstanceBehavior;
+            info->WallBehavior = (s8)setup->m_WallBehavior;
+            info->GroundBehavior = (s8)setup->m_GroundBehavior;
             info->GravityAcceleration = setup->m_GravityAcceleration;
             info->BounceReturnEnergy = setup->m_BounceReturnEnergy;
             info->GroundFriction = setup->m_GroundFriction;

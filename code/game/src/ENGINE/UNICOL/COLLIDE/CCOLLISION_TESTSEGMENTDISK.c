@@ -83,46 +83,46 @@ void CCollision_ClearResultFlags(void)
 }
 
 void CCollision_UpdateSurfaceResponseFlags(ActorMotion *motion, MotionContactResult *contact) {
-    s32 contactFlags;
-    s32 clearedFlags;
+    u32 contactFlags;
+    u32 clearedFlags;
 
-    clearedFlags = motion->flags & ~0xE00;
+    clearedFlags = motion->flags & ~0xE00u;
     motion->flags = clearedFlags;
-    contactFlags = contact->flags;
-    if (contactFlags & 0x20000000) {
-        motion->flags = clearedFlags | 0x200;
+    contactFlags = (u32)contact->flags;
+    if (contactFlags & 0x20000000u) {
+        motion->flags = clearedFlags | 0x200u;
         return;
     }
-    if (contactFlags & 0x40000000) {
-        motion->flags = clearedFlags | 0x400;
+    if (contactFlags & 0x40000000u) {
+        motion->flags = clearedFlags | 0x400u;
         return;
     }
-    if (contactFlags < 0) {
-        motion->flags = clearedFlags | 0x800;
+    if (contactFlags & 0x80000000u) {
+        motion->flags = clearedFlags | 0x800u;
     }
 }
 
 void CCollision_UpdateMaterialFlags(ActorMotion *motion, MotionContactResult *contact) {
-    s32 material;
-    s32 currentMotionFlags;
-    s32 flags;
-    s32 baseMotionFlags;
+    u32 currentMotionFlags;
+    u32 flags;
+    u32 baseMotionFlags;
 
     flags = motion->flags;
-    if (flags & 0x1000) {
-        motion->flags = flags & ~0x2000;
+    if (flags & 0x1000u) {
+        motion->flags = flags & ~0x2000u;
     }
     currentMotionFlags = motion->flags;
-    baseMotionFlags = currentMotionFlags & 0xFFFC7FFF;
+    baseMotionFlags = currentMotionFlags & 0xFFFC7FFFu;
     motion->flags = baseMotionFlags;
-    if (currentMotionFlags & 0x7000) {
-        material = contact->material;
-        switch (material) {
+    if (currentMotionFlags & 0x7000u) {
+        switch (contact->material) {
         case 8:
-            motion->flags = baseMotionFlags | 0x10000;
+            motion->flags = baseMotionFlags | 0x10000u;
             return;
         case 7:
-            motion->flags = baseMotionFlags | 0x8000;
+            motion->flags = baseMotionFlags | 0x8000u;
+            break;
+        default:
             break;
         }
     }
@@ -130,28 +130,28 @@ void CCollision_UpdateMaterialFlags(ActorMotion *motion, MotionContactResult *co
 
 void CCollision_UpdateModelSurfaceFlags(ActorMotion *motion, u16 *surfaceKey)
 {
-  s32 initialMotionFlags;
-  s32 currentMotionFlags;
+  u32 initialMotionFlags;
+  u32 currentMotionFlags;
   const Shared_Surface *surfaceRecord;
   initialMotionFlags = motion->flags;
-  if (initialMotionFlags & 0x1000)
+  if (initialMotionFlags & 0x1000u)
   {
-    motion->flags = initialMotionFlags & (~0x2000);
+    motion->flags = initialMotionFlags & ~0x2000u;
   }
   currentMotionFlags = motion->flags;
-  motion->flags = currentMotionFlags & 0xFFFC7FFF;
-  if (currentMotionFlags & 0x7000)
+  motion->flags = currentMotionFlags & 0xFFFC7FFFu;
+  if (currentMotionFlags & 0x7000u)
   {
     surfaceRecord = Scene_GetModelRecordByIndexPointer(&g_world, surfaceKey);
     if (surfaceRecord != 0)
     {
-      if (surfaceRecord->flags & 0x400000)
+      if ((u32)surfaceRecord->flags & 0x400000u)
       {
-        motion->flags = motion->flags | 0x8000;
+        motion->flags = motion->flags | 0x8000u;
       }
-      else if (surfaceRecord->flags52 & 0x80)
+      else if (surfaceRecord->flags52 & 0x80u)
       {
-        motion->flags = motion->flags | 0x10000;
+        motion->flags = motion->flags | 0x10000u;
       }
     }
   }

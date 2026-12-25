@@ -30,7 +30,8 @@ s32 CCollision_IntersectFrontPlaneFraction(SurfaceHit *poly,void *start, void *s
     Graphu64_SubtractVectors(segmentDirection, segmentEnd, start);
     normalDotDirection = (poly->normal.x * segmentDirection[0]) + (poly->normal.y * segmentDirection[1]) + (poly->normal.z * segmentDirection[2]);
     result = 0;
-    if (!(normalDotDirection >= (f32)0)) {
+    /* A dot product that is not a number is no hit: it would hand a NaN position to the actor. */
+    if (normalDotDirection < 0.0f) {
         Graphu64_SubtractVectors(planeToStart, start, &poly->vertices[0]);
         result = 1;
         hitFraction = -((poly->normal.x * planeToStart[0]) + (poly->normal.y * planeToStart[1]) + (poly->normal.z * planeToStart[2])) / normalDotDirection;

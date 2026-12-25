@@ -97,62 +97,37 @@ static inline void *ContactActorModel(const ActorMotion *contact) {
 
 void CCollision_StoreContactResult(ActorMotion *contactInput) {
     CollisionResult *results = g_collisionCurrentActor;
-    {
-        s32 type = contactInput->collisionState;
-        s32 sw_type_value = type - 1;
-        if ((unsigned int)sw_type_value > 8) {
-            goto sw_type_default;
-        }
-        switch (sw_type_value) {
-        case 0: goto sw_type_1;
-        case 1: goto sw_type_1;
-        case 2: goto sw_type_1;
-        case 3: goto sw_type_1;
-        case 4: goto sw_type_2;
-        case 5: goto sw_type_6;
-        case 6: goto sw_type_3;
-        case 7: goto sw_type_4;
-        case 8: goto sw_type_5;
-        }
-    }
-    do {
-    sw_type_1:
+    switch (contactInput->collisionState) {
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+    case 7:
         results->actor = contactInput->hitActor;
         results->actorModel = ContactActorModel(contactInput);
         results->origin = contactInput->interpolated;
         results->matrixIndex = -1;
         break;
-    sw_type_2:
+    case 5:
         results->typedHit = ContactActorModel(contactInput);
         results->typedHitPosition = contactInput->interpolated;
         results->contactAuxValue = contactInput->contactAuxValue;
         break;
-    sw_type_3:
+    case 8:
         results->actor = contactInput->hitActor;
-        results->actorModel = contactInput->hitActor->model;
-        results->origin = contactInput->interpolated;
-        results->matrixIndex = -1;
-        break;
-    sw_type_4:
-        results->actor = contactInput->hitActor;
-        results->actorModel = contactInput->hitActor->model;
+        results->actorModel = ContactActorModel(contactInput);
         results->origin = contactInput->interpolated;
         results->matrixIndex = contactInput->blockValue;
         __builtin_memcpy(&results->bounds, &contactInput->block10C, sizeof(results->bounds));
         break;
-    sw_type_5:
+    case 9:
         results->pointHit = contactInput->hitActor;
-        results->pointHitModel = contactInput->hitActor->model;
+        results->pointHitModel = ContactActorModel(contactInput);
         results->pointHitPosition = contactInput->interpolated;
         break;
-    sw_type_6:
-    sw_type_7:
-    sw_type_8:
-    sw_type_9:
+    default:
         break;
-
-    sw_type_default:;
-    } while (0);
+    }
     results->normal = contactInput->normal;
     results->point = contactInput->interpolated;
     results->kind = contactInput->collisionState;

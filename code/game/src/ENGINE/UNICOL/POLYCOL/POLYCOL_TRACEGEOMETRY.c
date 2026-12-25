@@ -65,23 +65,23 @@ s32 CPolyCollision_TraceBoxFaces(ActorMotion *ray, void *unusedPlatform, void *c
     if (ray->velocity.y > 0.0f) {
         *quad = 2;
         Plane_BuildBoxFace1(quad, corners);
-        result = CCollision_TestSegmentPolygon(ray, quad, 1);
+        result = CCollision_TestSegmentPolygon(ray, quad, 1) != 0;
     }
     if ((ray->velocity.x != 0.0f) || (ray->velocity.z != 0.0f)) {
         *quad = 3;
         Plane_BuildBoxFace2(quad, corners);
-        result |= CCollision_TestSegmentPolygon(ray, quad, 1);
+        if (CCollision_TestSegmentPolygon(ray, quad, 1)) result = 1;
         Plane_BuildBoxFace3(quad, corners);
-        result |= CCollision_TestSegmentPolygon(ray, quad, 1);
+        if (CCollision_TestSegmentPolygon(ray, quad, 1)) result = 1;
         Plane_BuildBoxFace4(quad, corners);
-        result |= CCollision_TestSegmentPolygon(ray, quad, 1);
+        if (CCollision_TestSegmentPolygon(ray, quad, 1)) result = 1;
         Plane_BuildBoxFace5(quad, corners);
-        result |= CCollision_TestSegmentPolygon(ray, quad, 1);
+        if (CCollision_TestSegmentPolygon(ray, quad, 1)) result = 1;
     }
     if (ray->velocity.y < 0.0f) {
         *quad = 9;
         Plane_BuildBoxFace0(quad, corners);
-        result |= CCollision_TestSegmentPolygon(ray, quad, 1);
+        if (CCollision_TestSegmentPolygon(ray, quad, 1)) result = 1;
     }
     return result;
 }
@@ -96,17 +96,17 @@ s32 CPolyCollision_TraceCylinderFaces(ActorMotion *ray, LevelActor *platform, vo
     radius = (((struct PlatformHeightView *)(platform->definition)))->cylinderRadius + ray->radius;
     if ((ray->velocity.x != 0.0f) || (ray->velocity.z != 0.0f)) {
         *contactPolygon = 3;
-        hitFound = CCollision_TestRayCylinder(ray, point, radius, ((RayCornerBounds *) corners)->corners[0].y, ((RayCornerBounds *) corners)->corners[4].y, 1, contactPolygon, 1);
+        hitFound = CCollision_TestRayCylinder(ray, point, radius, ((RayCornerBounds *) corners)->corners[0].y, ((RayCornerBounds *) corners)->corners[4].y, 1, contactPolygon, 1) != 0;
     }
     if (ray->velocity.y > 0.0f) {
         *contactPolygon = 2;
         Plane_BuildBoxFace1(contactPolygon, corners);
-        hitFound |= CCollision_TestSegmentDisk(ray, contactPolygon, point, radius, 1);
+        if (CCollision_TestSegmentDisk(ray, contactPolygon, point, radius, 1)) hitFound = 1;
     }
     if (ray->velocity.y < 0.0f) {
         *contactPolygon = 9;
         Plane_BuildBoxFace0(contactPolygon, corners);
-        hitFound |= CCollision_TestSegmentDisk(ray, contactPolygon, point, radius, 1);
+        if (CCollision_TestSegmentDisk(ray, contactPolygon, point, radius, 1)) hitFound = 1;
     }
     return hitFound;
 }
@@ -161,11 +161,12 @@ void CPolyCollision_TraceWorldElements(ActorMotion *ray) {
             model = GetPackSection(((void *)(*((void **)(table[i].resource)))), 0);
             remaining = model->count;
             element = (PlacedProp *)(model + 1);
-            while (--remaining != -1) {
+            /* A count below zero in the pack holds no prop. */
+            while (remaining-- > 0) {
                 if (hitCount >= 128) {
                     break;
                 }
-                if (!(element->flags & 0x10)) {
+                if (!(element->flags & 0x10u)) {
                     box.min.x = element->min.x - ray->sweepExtentLast;
                     box.min.y = element->min.y - ray->sweepExtentLast;
                     box.min.z = element->min.z - ray->sweepExtentLast;

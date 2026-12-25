@@ -10,7 +10,6 @@ void CCinema_DrawMessages(void)
 {
   f32 messageScaleY;
   f32 screenScaleX;
-  int unusedMessageIndex;
   f32 messageLineAdvance;
   f32 followingMessageScale;
   f32 messageDrawScale;
@@ -49,7 +48,8 @@ void CCinema_DrawMessages(void)
     messageIndex = firstMessageIndex;
     if ((((Shared_MenuContext *)(sequenceContext))->messageCount) > firstMessageIndex)
     {
-      unusedMessageIndex = 0;
+      /* The count is never trusted past the slots the record holds. */
+      const s32 slots = (s32)(sizeof(((Shared_MenuContext *)0)->messages) / sizeof(((Shared_MenuContext *)0)->messages[0]));
       messageDrawScale = g_cinemaFirstMessageScale;
       followingMessageScale = g_cinemaFollowingMessageScale;
       do
@@ -62,7 +62,7 @@ void CCinema_DrawMessages(void)
         OnScreen_SetTextScale(screenScaleX * followingMessageScale, messageScaleY);
         messageIndex += 1;
       }
-      while (messageIndex < ((Shared_MenuContext *)(sequenceContext = ((Shared_MenuContext *)(g_cinemaSequenceState))))->messageCount);
+      while (messageIndex < slots && messageIndex < ((Shared_MenuContext *)(sequenceContext = ((Shared_MenuContext *)(g_cinemaSequenceState))))->messageCount);
     }
   }
 }

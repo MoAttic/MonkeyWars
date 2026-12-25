@@ -84,8 +84,8 @@ if(a->horizontalTicks==0){a->velocity.x=a->velocity.z=0.0f;} timer=a->horizontal
         if(a->orientationActive!=0)a->projectedOrientation=a->orientation;
         if(active!=0)a->position=a->end;
         if(a->transitionActive!=0) {
-            if(a->collisionState==5){a->flags^=0x1000;CCollision_UpdateMaterialFlags(a,&a->collisionState);}
-            if(a->collisionState==6){a->flags^=0x4000;CCollision_UpdateMaterialFlags(a,&a->collisionState);}
+            if(a->collisionState==5){a->flags^=0x1000u;CCollision_UpdateMaterialFlags(a,&a->collisionState);}
+            if(a->collisionState==6){a->flags^=0x4000u;CCollision_UpdateMaterialFlags(a,&a->collisionState);}
         }
         return 1;
     case 1: case 8:

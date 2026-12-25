@@ -89,9 +89,14 @@ typedef struct DeviceRow {
 
 #define SWITCH_WORDS {"OFF", "ON"}
 
-/** The rows of the keyboard and mouse. The look is the raw mouse count, so there is no raw input, acceleration or smoothing. */
+/** The rows of the keyboard and mouse. The look is the raw mouse count until a player turns raw input off or acceleration or
+ * smoothing on. */
 static const DeviceRow keyboard_rows[] = {
     {"MOUSE SENSITIVITY", IN_TUNE_MOUSE_SENSITIVITY, FORMAT_TENTHS, 1, {nullptr}},
+    {"RAW INPUT", IN_TUNE_MOUSE_RAW, FORMAT_CHOICE, 1, SWITCH_WORDS},
+    {"ACCELERATION", IN_TUNE_MOUSE_ACCEL, FORMAT_CHOICE, 1, SWITCH_WORDS},
+    {"ACCEL STRENGTH", IN_TUNE_MOUSE_ACCEL_STRENGTH, FORMAT_PERCENT, 5, {nullptr}},
+    {"SMOOTHING", IN_TUNE_MOUSE_SMOOTHING, FORMAT_PERCENT, 5, {nullptr}},
     {"INVERT Y", IN_TUNE_MOUSE_INVERT, FORMAT_CHOICE, 1, SWITCH_WORDS},
     {"WALK MODE", IN_TUNE_WALK_MODE, FORMAT_CHOICE, 1, {"HOLD", "TOGGLE"}},
     {"WEAPON WHEEL", IN_TUNE_WHEEL_KEY, FORMAT_CHOICE, 1, {"HOLD", "TOGGLE", "OFF"}},

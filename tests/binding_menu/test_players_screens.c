@@ -246,24 +246,35 @@ static void capture_starts_and_cancels(void)
 }
 
 /**
- * The keyboard page lists its five rows and each one turns its cvar.
+ * The keyboard page lists its nine rows and each one turns its cvar. The mouse starts raw and linear.
  */
 static void keyboard_rows(void)
 {
     Players_PageEnter(false);
-    TEST_CHECK(Players_Player() == 0 && Players_Device() == PLAYERS_DEVICE_KEYBOARD && Players_DeviceRows() == 5);
-    static const int tunes[] = {IN_TUNE_MOUSE_SENSITIVITY, IN_TUNE_MOUSE_INVERT, IN_TUNE_WALK_MODE, IN_TUNE_WHEEL_KEY,
+    TEST_CHECK(Players_Player() == 0 && Players_Device() == PLAYERS_DEVICE_KEYBOARD && Players_DeviceRows() == 9);
+    static const int tunes[] = {IN_TUNE_MOUSE_SENSITIVITY, IN_TUNE_MOUSE_RAW, IN_TUNE_MOUSE_ACCEL, IN_TUNE_MOUSE_ACCEL_STRENGTH,
+                                IN_TUNE_MOUSE_SMOOTHING, IN_TUNE_MOUSE_INVERT, IN_TUNE_WALK_MODE, IN_TUNE_WHEEL_KEY,
                                 IN_TUNE_NUMBER_KEYS};
-    for (int row = 0; row < 5; ++row) {
+    static const struct {
+        const char *name, *value;
+    } mouse[] = {{"RAW INPUT", "ON"}, {"ACCELERATION", "OFF"}, {"ACCEL STRENGTH", "30%"}, {"SMOOTHING", "0%"}};
+    for (int i = 0; i < 4; ++i) {
+        char key[24];
+        (void)snprintf(key, sizeof key, "device.row.%d", i + 1);
+        TEST_CHECK(!strcmp(words(key), mouse[i].name));
+        (void)snprintf(key, sizeof key, "device.value.%d", i + 1);
+        TEST_CHECK(!strcmp(words(key), mouse[i].value));
+    }
+    for (int row = 0; row < 9; ++row) {
         TEST_CHECK(Players_DeviceTune(row) == tunes[row]);
         const int before = UI_BindingTuneGet(0, tunes[row]);
         TEST_CHECK(Players_DeviceAdjust(row, 1) && UI_BindingTuneGet(0, tunes[row]) != before);
         TEST_CHECK(Players_DeviceAdjust(row, -1) && UI_BindingTuneGet(0, tunes[row]) == before);
     }
-    TEST_CHECK(!strcmp(words("device.value.0"), "8.0") && !strcmp(words("device.value.3"), "HOLD"));
-    TEST_CHECK(Players_DeviceAdjust(3, -1) && !strcmp(words("device.value.3"), "OFF") && Players_DeviceAdjust(3, 1));
-    TEST_CHECK(!Players_DeviceAdjust(5, 1) && Players_DeviceTune(5) == -1 && Players_DeviceTune(-1) == -1);
-    TEST_CHECK(words("device.row.5") == nullptr);
+    TEST_CHECK(!strcmp(words("device.value.0"), "8.0") && !strcmp(words("device.value.7"), "HOLD"));
+    TEST_CHECK(Players_DeviceAdjust(7, -1) && !strcmp(words("device.value.7"), "OFF") && Players_DeviceAdjust(7, 1));
+    TEST_CHECK(!Players_DeviceAdjust(9, 1) && Players_DeviceTune(9) == -1 && Players_DeviceTune(-1) == -1);
+    TEST_CHECK(words("device.row.9") == nullptr);
 }
 
 /**

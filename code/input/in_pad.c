@@ -4,6 +4,7 @@
  */
 #include "in_pad.h"
 
+#include <SDL3/SDL_timer.h>
 #include <math.h>
 #include <string.h>
 
@@ -34,6 +35,8 @@ static uint64_t frame_serial = 1;
 static uint64_t mouse_taken_frame;
 static double pending_dx;
 static double pending_dy;
+static IN_MouseFilter mouse_filter;
+static uint64_t mouse_read_ns; /* when a tick last read the mouse, 0 before the first */
 static int number_key;
 static int wheel_notches;
 static bool wheel_up, wheel_down; /* a notch each way since the frame began */
@@ -92,7 +95,8 @@ void IN_PadLatch(const IN_PadDown *before)
 }
 
 /**
- * Drops every latched pad edge, wheel notch and number key, so keys typed into the console or a menu never reach the game.
+ * Drops every latched pad edge, wheel notch and number key and what the mouse smoothing holds back, so input given to the
+ * console or a menu never reaches the game.
  */
 void IN_PadClearPending(void)
 {
@@ -100,6 +104,7 @@ void IN_PadClearPending(void)
         players[player].pending = 0;
     wheel_latched = 0;
     number_key = 0;
+    mouse_filter = (IN_MouseFilter){0};
 }
 
 /**
@@ -303,9 +308,13 @@ int IN_PadRead(int player, IN_PadFrame *frame)
         mouse_taken_frame = frame_serial;
         pixels = (NativeMouseLook){pending_dx, pending_dy};
         const IN_MouseTune tune = IN_TuneMouse();
+        const uint64_t now = SDL_GetTicksNS();
+        const double seconds = mouse_read_ns && now > mouse_read_ns ? (double)(now - mouse_read_ns) / 1e9 : 0.0;
+        mouse_read_ns = now;
+        const NativeMouseLook counts = IN_MouseShape(&mouse_filter, &tune, pending_dx, pending_dy, seconds);
         /* The mouse invert is its own row. The stick invert rows of the seat never reach this line. */
         mouse = IN_MouseUnits(&tune, IN_TuneGet(0, IN_TUNE_MOUSE_SENSITIVITY), IN_TuneGet(0, IN_TUNE_MOUSE_INVERT) != 0,
-                              pending_dx, pending_dy);
+                              counts.x, counts.y);
         pending_dx = pending_dy = 0;
     }
     /* Use Item sends the cartridge's L bit. The layout has no L or D-Up action. */

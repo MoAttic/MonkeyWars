@@ -5,11 +5,55 @@
 
 #include "input/in_ranges.h"
 
+/* The speed in counts a second at which the gain has grown by the whole strength, and the most times it grows by it. */
+static const double k_accel_knee = 2000.0;
+static const double k_accel_most = 2.0;
+/* The window of full smoothing in seconds. */
+static const double k_smooth_window = 0.050;
+
 double IN_MouseSensitivityScale(int sensitivity)
 {
     if (sensitivity < IN_RANGE_MOUSE_SENSITIVITY_MIN) sensitivity = IN_RANGE_MOUSE_SENSITIVITY_MIN;
     if (sensitivity > IN_RANGE_MOUSE_SENSITIVITY_MAX) sensitivity = IN_RANGE_MOUSE_SENSITIVITY_MAX;
     return (double)sensitivity / (double)IN_RANGE_MOUSE_SENSITIVITY_SCALE;
+}
+
+double IN_MouseAccelGain(int strength, double speed)
+{
+    if (strength <= 0 || !(speed > 0.0)) return 1.0;
+    return 1.0 + (double)strength / 100.0 * fmin(speed / k_accel_knee, k_accel_most);
+}
+
+double IN_MouseSmoothWindow(int percent)
+{
+    return (double)(percent < 0 ? 0 : percent > 100 ? 100 : percent) / 100.0 * k_smooth_window;
+}
+
+NativeMouseLook IN_MouseShape(IN_MouseFilter *filter, const IN_MouseTune *tune, double dx, double dy, double seconds)
+{
+    if (!filter || !tune || !isfinite(dx) || !isfinite(dy)) {
+        if (filter)
+            *filter = (IN_MouseFilter){0.0, 0.0};
+        return (NativeMouseLook){0.0, 0.0};
+    }
+    const bool timed = isfinite(seconds) && seconds > 0.0;
+    if (tune->acceleration && timed) {
+        const double gain = IN_MouseAccelGain(tune->accel_strength, hypot(dx, dy) / seconds);
+        dx *= gain;
+        dy *= gain;
+    }
+    const double window = IN_MouseSmoothWindow(tune->smoothing);
+    if (!(window > 0.0) || !timed) {
+        /* What an earlier read held back comes out with this one, so a switch to raw loses no motion. */
+        const NativeMouseLook out = {dx + filter->x, dy + filter->y};
+        *filter = (IN_MouseFilter){0.0, 0.0};
+        return out;
+    }
+    const double held_x = filter->x + dx, held_y = filter->y + dy;
+    const double share = 1.0 - exp(-seconds / window);
+    const NativeMouseLook out = {held_x * share, held_y * share};
+    *filter = (IN_MouseFilter){held_x - out.x, held_y - out.y};
+    return out;
 }
 
 /* The look is the count itself times two plain factors, linear: no clamp, no decay and no stick curve. The console stick

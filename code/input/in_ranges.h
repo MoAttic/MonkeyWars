@@ -22,6 +22,7 @@ enum {
     IN_RANGE_MOUSE_SENSITIVITY_MIN = 1,
     IN_RANGE_MOUSE_SENSITIVITY_MAX = 320,
     IN_MOUSE_SENSITIVITY_DEFAULT = 80,     /* 8.0 */
+    IN_MOUSE_ACCEL_STRENGTH_DEFAULT = 30,  /* percent, in force once acceleration is switched on */
     IN_RANGE_RATIO_MIN = 25,       /* vertical to horizontal look, percent */
     IN_RANGE_RATIO_MAX = 200,
     IN_RANGE_PERCENT_MAX = 100,    /* every percent that starts at 0 */

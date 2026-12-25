@@ -122,9 +122,80 @@ static void surface_sized_counts(void)
     }
 }
 
+/* The factory settings pass every count through bit for bit, whatever the time between two reads. */
+static void shape_off_is_the_count(void)
+{
+    IN_MouseFilter filter = {0};
+    IN_MouseTune tune = {.vertical_ratio = 100, .accel_strength = 100};
+    const double times[] = {0.0, 0.001, 1.0 / 240, 1.0 / 60, 0.1, 5.0, NAN, -1.0};
+    for (size_t i = 0; i < sizeof times / sizeof *times; ++i) {
+        const NativeMouseLook out = IN_MouseShape(&filter, &tune, 37.25, -91.5, times[i]);
+        Test_Check(out.x == 37.25 && out.y == -91.5 && filter.x == 0.0 && filter.y == 0.0, "off is the count itself");
+    }
+}
+
+/* The gain grows with the speed of the whole motion and stops at twice the strength. */
+static void acceleration(void)
+{
+    Test_Check(IN_MouseAccelGain(30, 0.0) == 1.0 && IN_MouseAccelGain(0, 5000.0) == 1.0 && IN_MouseAccelGain(30, NAN) == 1.0,
+               "rest and no strength are a gain of 1");
+    Test_Check(NEAR(IN_MouseAccelGain(30, 1000.0), 1.15) && NEAR(IN_MouseAccelGain(30, 2000.0), 1.30) &&
+                   NEAR(IN_MouseAccelGain(30, 4000.0), 1.60) && NEAR(IN_MouseAccelGain(30, 1e9), 1.60),
+               "the gain grows by the strength at 2000 counts a second and stops at twice that");
+    IN_MouseFilter filter = {0};
+    const IN_MouseTune tune = {.vertical_ratio = 100, .acceleration = 1, .accel_strength = 30};
+    const NativeMouseLook fast = IN_MouseShape(&filter, &tune, 12.0, 16.0, 0.010);
+    Test_Check(NEAR(fast.x, 12.0 * 1.3) && NEAR(fast.y, 16.0 * 1.3), "both axes take the one gain of the motion");
+    const NativeMouseLook untimed = IN_MouseShape(&filter, &tune, 12.0, 16.0, 0.0);
+    Test_Check(untimed.x == 12.0 && untimed.y == 16.0, "no time passed is no speed");
+}
+
+/* The smoothing delays the counts at every rate of the matrix and loses none, and a switch to raw gives back what it holds. */
+static int smooth_rate(const TestMatrixRate *rate, void *user)
+{
+    (void)user;
+    IN_MouseFilter filter = {0};
+    const IN_MouseTune tune = {.vertical_ratio = 100, .smoothing = 100};
+    const double dt = TestMatrix_FrameSeconds(rate);
+    const NativeMouseLook first = IN_MouseShape(&filter, &tune, 10.0, -4.0, dt);
+    Test_Check(NEAR(first.x, 10.0 * (1.0 - exp(-dt / 0.050))) && first.x > 0.0 && first.x < 10.0, "a count starts to show at once");
+    double x = first.x, y = first.y;
+    for (unsigned i = 0; i < 2 * rate->hz; ++i) {
+        const NativeMouseLook rest = IN_MouseShape(&filter, &tune, 0.0, 0.0, dt);
+        x += rest.x;
+        y += rest.y;
+    }
+    Test_Check(fabs(x - 10.0) < 1e-6 && fabs(y + 4.0) < 1e-6, "every count comes out in the end");
+    return 0;
+}
+
+static void smoothing(void)
+{
+    Test_Check(IN_MouseSmoothWindow(0) == 0.0 && NEAR(IN_MouseSmoothWindow(50), 0.025) && NEAR(IN_MouseSmoothWindow(100), 0.050) &&
+                   NEAR(IN_MouseSmoothWindow(INT_MAX), 0.050) && IN_MouseSmoothWindow(INT_MIN) == 0.0,
+               "the window is a share of 50 ms");
+    Test_Check(TestMatrix_EachRate(smooth_rate, NULL) == 0, "every rate of the matrix passed");
+    IN_MouseFilter filter = {0};
+    IN_MouseTune tune = {.vertical_ratio = 100, .smoothing = 80};
+    const NativeMouseLook held = IN_MouseShape(&filter, &tune, 10.0, 6.0, 0.01);
+    tune.smoothing = 0;
+    const NativeMouseLook raw = IN_MouseShape(&filter, &tune, 1.0, 1.0, 0.01);
+    Test_Check(NEAR(held.x + raw.x, 11.0) && NEAR(held.y + raw.y, 7.0) && filter.x == 0.0 && filter.y == 0.0,
+               "a switch to raw loses no motion");
+    tune.smoothing = 80;
+    (void)IN_MouseShape(&filter, &tune, 10.0, 6.0, 0.01);
+    const NativeMouseLook bad = IN_MouseShape(&filter, &tune, NAN, 1.0, 0.01);
+    Test_Check(bad.x == 0.0 && bad.y == 0.0 && filter.x == 0.0 && filter.y == 0.0, "a bad count turns nothing and leaves nothing");
+    const NativeMouseLook none = IN_MouseShape(NULL, &tune, 1.0, 1.0, 0.01);
+    Test_Check(none.x == 0.0 && none.y == 0.0, "no filter is refused");
+}
+
 int main(void)
 {
     bad_samples();
+    shape_off_is_the_count();
+    acceleration();
+    smoothing();
     surface_sized_counts();
     raw_one_to_one();
     sensitivity_scale();

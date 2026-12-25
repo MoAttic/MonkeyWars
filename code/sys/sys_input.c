@@ -44,7 +44,8 @@ static bool set_relative(bool captured)
 
 /**
  * Decides the capture from the window and the game, and applies it. The mouse is captured only when a mouse exists and the
- * window is focused and active with no menu, console, pause or touch mode up. Every other state releases it.
+ * window is focused and active with no menu, console, pause or touch mode up. Every other state releases it. The raw input
+ * row takes effect here, before the next capture.
  */
 static void apply_capture(void)
 {
@@ -52,6 +53,7 @@ static void apply_capture(void)
     const bool active = (flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN)) == 0 && (flags & SDL_WINDOW_INPUT_FOCUS) != 0;
     last_decision = IN_LookCaptureDecide(SDL_HasMouse(), SDL_GetKeyboardFocus() == sys_window, active,
                                          UI_ScreenTop(UI_LAYER_MENU) >= 0);
+    (void)IN_SdlMouseRaw();
     (void)set_relative(last_decision.capture_relative);
     if (last_decision.show_system_cursor != cursor_shown) {
         if (last_decision.show_system_cursor ? SDL_ShowCursor() : SDL_HideCursor())

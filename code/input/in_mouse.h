@@ -11,16 +11,36 @@ extern "C" {
 #endif
 
 /* The mouse settings of the Control Options design, section 6. The raw counts of a frame become look units by two plain
-   factors and the invert sign. The look is linear: there is no acceleration, no smoothing, no dead zone, no clamp and no
-   decay. Every value is the integer of the settings store. */
+   factors and the invert sign. The look is linear by default: acceleration and smoothing are off until a player turns them
+   on, and there is no dead zone, no clamp and no decay. Every value is the integer of the settings store. */
 typedef struct {
     int vertical_ratio; /* 25..200 percent of horizontal */
+    int acceleration;   /* 0 off, 1 on. Off is a gain of exactly 1 */
+    int accel_strength; /* 0..100 percent the gain has grown by at the knee speed */
+    int smoothing;      /* 0..100 percent, 0 off, 100 a window of 50 ms */
 } IN_MouseTune;
+
+/* What the smoothing still holds back. All zero is the reset state. */
+typedef struct {
+    double x, y;
+} IN_MouseFilter;
 
 /* Convert a stored mouse sensitivity (tenths: 1..320 for 0.1..32.0) to look units per count. */
 double IN_MouseSensitivityScale(int sensitivity);
 
-/* One frame. dx and dy are the raw counts since the last frame, fractions included. Both scale by the sensitivity and the
+/* The gain of the acceleration for a speed in counts a second: 1 at rest, 1 plus the strength at 2000 counts a second and
+   never more than 1 plus twice the strength. */
+double IN_MouseAccelGain(int strength, double speed);
+
+/* The window of the smoothing in seconds for a percent, 0.050 at 100. */
+double IN_MouseSmoothWindow(int percent);
+
+/* Accelerates, then smooths the raw counts of one read. seconds is the time since the read before. With both settings off, or
+   with no time passed, the counts come out bit for bit as they went in and the filter is reset. The smoothing delays counts
+   and loses none. Counts that are not finite give no motion and reset the filter. */
+NativeMouseLook IN_MouseShape(IN_MouseFilter *filter, const IN_MouseTune *tune, double dx, double dy, double seconds);
+
+/* One frame. dx and dy are the counts of IN_MouseShape, fractions included. Both scale by the sensitivity and the
    vertical one by the ratio. The vertical sign flips when invert is set. The angle of a unit is IN_LookMouseAngles. */
 NativeMouseLook IN_MouseUnits(const IN_MouseTune *tune, int sensitivity, bool invert, double dx, double dy);
 

@@ -22,6 +22,10 @@ static const struct {
     [IN_TUNE_MOUSE_SENSITIVITY] = {"in_mouseSensitivity", IN_MOUSE_SENSITIVITY_DEFAULT, IN_RANGE_MOUSE_SENSITIVITY_MIN, IN_RANGE_MOUSE_SENSITIVITY_MAX},
     [IN_TUNE_MOUSE_VERTICAL] = {"in_mouseVertical", 100, IN_RANGE_RATIO_MIN, IN_RANGE_RATIO_MAX},
     [IN_TUNE_MOUSE_INVERT] = {"in_mouseInvert", 0, 0, IN_RANGE_SWITCH_MAX},
+    [IN_TUNE_MOUSE_RAW] = {"in_mouseRaw", 1, 0, IN_RANGE_SWITCH_MAX},
+    [IN_TUNE_MOUSE_ACCEL] = {"in_mouseAccel", 0, 0, IN_RANGE_SWITCH_MAX},
+    [IN_TUNE_MOUSE_ACCEL_STRENGTH] = {"in_mouseAccelStrength", IN_MOUSE_ACCEL_STRENGTH_DEFAULT, 0, IN_RANGE_PERCENT_MAX},
+    [IN_TUNE_MOUSE_SMOOTHING] = {"in_mouseSmoothing", 0, 0, IN_RANGE_PERCENT_MAX},
     [IN_TUNE_WALK_MODE] = {"in_walkMode", IN_WALK_HOLD, 0, IN_RANGE_SWITCH_MAX},
     [IN_TUNE_WALK_SPEED] = {"in_walkSpeed", 50, IN_RANGE_WALK_SPEED_MIN, IN_RANGE_WALK_SPEED_MAX},
     [IN_TUNE_WHEEL_KEY] = {"in_wheelKey", IN_WHEEL_KEY_HOLD, 0, IN_WHEEL_KEY_MAX},
@@ -248,5 +252,8 @@ IN_MouseTune IN_TuneMouse(void)
 {
     return (IN_MouseTune){
         .vertical_ratio = IN_TuneGet(0, IN_TUNE_MOUSE_VERTICAL),
+        .acceleration = IN_TuneGet(0, IN_TUNE_MOUSE_ACCEL),
+        .accel_strength = IN_TuneGet(0, IN_TUNE_MOUSE_ACCEL_STRENGTH),
+        .smoothing = IN_TuneGet(0, IN_TUNE_MOUSE_SMOOTHING),
     };
 }

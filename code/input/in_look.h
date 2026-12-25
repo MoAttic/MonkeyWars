@@ -14,8 +14,8 @@ extern "C" {
 #define IN_LOOK_RAD_PER_DEGREE 0.017453292519943295
 #define IN_LOOK_RAD_PER_DEGREE_F 0.017453294f
 /* Turn for one unit of IN_ModernInput.mouse, which is a count of relative motion times the mouse sensitivity setting: the
- * setting is the player's, this is the angle the unit stands for. The turn is linear in the count: there is no
- * acceleration, no smoothing, no dead zone and no clamp. */
+ * setting is the player's, this is the angle the unit stands for. The turn is linear in the unit: acceleration and
+ * smoothing, which a player may turn on, act on the counts before (in_mouse.h). */
 #define IN_LOOK_MOUSE_DEGREES_PER_UNIT 0.025
 /* The game clock advances 15 units a second. A look rate of one stick unit (IN_ModernInput.aim, sensitivity units) turns
  * 10/15 degree for each game clock unit, which is 10 degrees a second for each stick unit. Tuned. */

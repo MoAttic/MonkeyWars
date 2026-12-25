@@ -5,6 +5,7 @@
 #include "in_sdl.h"
 
 #include <SDL3/SDL_gamepad.h>
+#include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_keyboard.h>
 #include <math.h>
@@ -19,6 +20,7 @@
 #include "in_ranges.h"
 #include "in_seat.h"
 #include "in_touch.h"
+#include "in_tune.h"
 #include "motech/engine.h"
 #include "sys/sys_engine.h"
 
@@ -646,6 +648,24 @@ int IN_SdlRumble(int player, float strength, uint32_t milliseconds)
         return MOTECH_ERR_IO;
     }
     return MOTECH_OK;
+}
+
+/**
+ * Applies the raw input row to the relative mouse of SDL. The hint is set only when the row changed.
+ * @return True when SDL holds the state of the row.
+ */
+bool IN_SdlMouseRaw(void)
+{
+    static int applied = -1; /* the row SDL was last given, -1 before the first */
+    static bool holds;
+    const int raw = IN_TuneGet(0, IN_TUNE_MOUSE_RAW);
+    if (raw == applied)
+        return holds;
+    applied = raw;
+    holds = SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, raw ? "0" : "1");
+    if (!holds)
+        IN_Log(MOTECH_LOG_ERROR, "SDL refuses raw input %d for the relative mouse", raw);
+    return holds;
 }
 
 /**

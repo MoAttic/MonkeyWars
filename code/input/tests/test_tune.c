@@ -1,10 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The tuning cvars: the removed mouse rows are gone, in_touch is 0, each seat owns a gamepad table that the old global
+/* The tuning cvars: the mouse starts raw and linear, in_touch is 0, each seat owns a gamepad table that the old global
  * values fill once, and the mouse invert never shares a cvar with a stick invert. */
+#include <SDL3/SDL_hints.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "in_sdl.h"
 #include "in_test_support.h"
 #include "in_tune.h"
 
@@ -21,14 +23,17 @@ static int value_of(MoTechCvarRegistry *registry, const char *name)
 }
 
 /**
- * Checks the table of a fresh registry: no removed row, touch off, four seat tables at their factory values.
+ * Checks the table of a fresh registry: a raw and linear mouse, touch off, four seat tables at their factory values.
  */
 static void fresh_table(void)
 {
     MoTechCvarRegistry *registry = motech_cvar_registry_create();
     TEST_CHECK(registry && IN_TuneRegister(registry) == MOTECH_OK);
-    TEST_CHECK(!motech_cvar_find(registry, "in_mouseAccel") && !motech_cvar_find(registry, "in_mouseAccelStrength") &&
-               !motech_cvar_find(registry, "in_mouseSmoothing"));
+    TEST_CHECK(value_of(registry, "in_mouseRaw") == 1 && value_of(registry, "in_mouseAccel") == 0 &&
+               value_of(registry, "in_mouseAccelStrength") == 30 && value_of(registry, "in_mouseSmoothing") == 0);
+    TEST_CHECK(motech_cvar_find(registry, "in_mouseRaw")->flags & MOTECH_CVAR_ARCHIVE);
+    const IN_MouseTune mouse = IN_TuneMouse();
+    TEST_CHECK(!mouse.acceleration && mouse.accel_strength == 30 && !mouse.smoothing && mouse.vertical_ratio == 100);
     TEST_CHECK(value_of(registry, "in_touch") == 0 && IN_TuneGet(0, IN_TUNE_TOUCH) == 0);
     TEST_CHECK(motech_cvar_find(registry, "in_touch")->flags & MOTECH_CVAR_ARCHIVE);
     for (int seat = 0; seat < IN_TUNE_SEATS; ++seat) {
@@ -67,6 +72,22 @@ static void invert_is_separate(void)
     TEST_CHECK(motech_cvar_set(registry, "in_mouseInvert", "0") == MOTECH_OK);
     TEST_CHECK(motech_cvar_set(registry, "in_pad1LookInvertY", "1") == MOTECH_OK);
     TEST_CHECK(IN_TuneGet(0, IN_TUNE_MOUSE_INVERT) == 0 && IN_TunePad(0).invert_y == 1 && IN_TunePad(1).invert_y == 0);
+    motech_cvar_registry_destroy(registry);
+}
+
+/**
+ * Checks that the raw input row reaches the relative mouse of SDL: on asks for the counts of the device, off for the curve of
+ * the system.
+ */
+static void raw_row_reaches_sdl(void)
+{
+    MoTechCvarRegistry *registry = motech_cvar_registry_create();
+    TEST_CHECK(registry && IN_TuneRegister(registry) == MOTECH_OK);
+    TEST_CHECK(IN_SdlMouseRaw() && !SDL_GetHintBoolean(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, true));
+    TEST_CHECK(motech_cvar_set(registry, "in_mouseRaw", "0") == MOTECH_OK);
+    TEST_CHECK(IN_SdlMouseRaw() && SDL_GetHintBoolean(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, false));
+    TEST_CHECK(motech_cvar_set(registry, "in_mouseRaw", "1") == MOTECH_OK);
+    TEST_CHECK(IN_SdlMouseRaw() && !SDL_GetHintBoolean(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, true));
     motech_cvar_registry_destroy(registry);
 }
 
@@ -127,6 +148,7 @@ int main(void)
 {
     fresh_table();
     invert_is_separate();
+    raw_row_reaches_sdl();
     migration_runs_once();
     bad_values_are_bounded();
     puts("in_tune ok");

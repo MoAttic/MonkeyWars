@@ -110,6 +110,13 @@ const char *IN_SdlPadName(int player);
 int IN_SdlRumble(int player, float strength, uint32_t milliseconds);
 
 /**
+ * Applies the raw input row to the relative mouse of SDL: on gives the counts of the mouse as the device sends them, off lets
+ * the pointer speed and curve of the system scale them. SDL reads the hint at once, also while the mouse is captured.
+ * @return True when SDL holds the state of the row.
+ */
+bool IN_SdlMouseRaw(void);
+
+/**
  * Closes every pad and empties the ring.
  */
 void IN_SdlShutdown(void);

@@ -451,7 +451,7 @@ void **Cache_RequestSection(const CacheSectionSet *set, s32 index, void *world, 
  * @return Bytes copied.
  */
 static s32 copy_section(void *destination, s32 capacity, const void *data, size_t size) {
-    const s32 copied = (s32)size < capacity ? (s32)size : capacity;
+    const s32 copied = size < (size_t)capacity ? (s32)size : capacity;
     memcpy(destination, data, (size_t)copied);
     memset((uint8_t *)destination + copied, 0, (size_t)(capacity - copied));
     return copied;

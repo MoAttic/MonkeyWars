@@ -931,7 +931,8 @@ static int api_draw_9slice(void *self, const MoTech9Slice *slice) {
         const uint32_t quad[6] = {base, base + 1, base + 2, base, base + 2, base + 3};
         memcpy(&indices[(size_t)cell * 6], quad, sizeof quad);
     }
-    return push_draw(vertices, 9 * 9 * 4, indices, 9 * 9 * 6, material, viewport);
+    return push_draw(vertices, sizeof vertices / sizeof *vertices, indices, sizeof indices / sizeof *indices, material,
+                     viewport);
 }
 
 /**

@@ -157,11 +157,12 @@ static void sample_linear(const uint8_t *texels, const double uv[2], double rgba
     const double tx = uv[0] * SLICE_W - 0.5, ty = uv[1] * SLICE_H - 0.5;
     const double fx = tx - floor(tx), fy = ty - floor(ty);
     memset(rgba, 0, 4 * sizeof *rgba);
-    for (int i = 0; i < 4; ++i) {
-        int x = (int)floor(tx) + (i & 1), y = (int)floor(ty) + (i >> 1);
+    for (unsigned i = 0; i < 4; ++i) {
+        const bool right = i % 2u != 0, below = i / 2u != 0;
+        int x = (int)floor(tx) + (right ? 1 : 0), y = (int)floor(ty) + (below ? 1 : 0);
         x = x < 0 ? 0 : x >= SLICE_W ? SLICE_W - 1 : x;
         y = y < 0 ? 0 : y >= SLICE_H ? SLICE_H - 1 : y;
-        const double weight = ((i & 1) ? fx : 1.0 - fx) * ((i >> 1) ? fy : 1.0 - fy);
+        const double weight = (right ? fx : 1.0 - fx) * (below ? fy : 1.0 - fy);
         for (int ch = 0; ch < 4; ++ch)
             rgba[ch] += weight * texels[(y * SLICE_W + x) * 4 + ch];
     }
@@ -225,7 +226,7 @@ static void nine_slice_linear(const MoTechRendererApi *api) {
     for (int i = 0; i < SLICE_W * SLICE_H; ++i) {
         const int x = i % SLICE_W, y = i / SLICE_W;
         const int column = (x >= 2) + (x >= 5), row = (y >= 1) + (y >= 3);
-        memcpy(&texels[i * 4], colors[row * 3 + column], 4);
+        memcpy(&texels[(size_t)i * 4], colors[row * 3 + column], 4);
     }
     const MoTechImage image = {SLICE_W, SLICE_H, texels};
     const MoTechInsets src = {2, 1, 1, 2};

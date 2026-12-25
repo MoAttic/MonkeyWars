@@ -155,10 +155,7 @@ static Size measure(const MwuiNode *n, const MwuiTheme *theme, float scale, int 
             main += gap * (float)(count - 1);
         s.w = (horizontal ? main : cross) + b.l + b.r;
         s.h = (horizontal ? cross : main) + b.t + b.b;
-    } else if (n->kind == MWUI_SLIDER) {
-        s.w = theme->spacing.slider_w * scale;
-        s.h = theme->spacing.row_h * scale;
-    } else if (n->kind == MWUI_BAR) {
+    } else if (n->kind == MWUI_SLIDER || n->kind == MWUI_BAR) {
         s.w = theme->spacing.slider_w * scale;
         s.h = theme->spacing.row_h * scale;
     } else if (n->kind != MWUI_SPACER && n->kind != MWUI_VIEWPORT) {
@@ -240,8 +237,9 @@ static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth)
         const float cell_w = (in.x1 - in.x0 - gap_x * (float)(cols > 1 ? cols - 1 : 0)) / (float)cols;
         const float cell_h = rows > 0 ? (in.y1 - in.y0 - gap_y * (float)(rows - 1)) / (float)rows : 0.0f;
         for (int i = 0; i < n->child_count; i++) {
-            const float x = in.x0 + (float)(i % cols) * (cell_w + gap_x);
-            const float y = in.y0 + (float)(i / cols) * (cell_h + gap_y);
+            const int column = i % cols, row = i / cols;
+            const float x = in.x0 + (float)column * (cell_w + gap_x);
+            const float y = in.y0 + (float)row * (cell_h + gap_y);
             place(s, &n->children[i], (MwuiRect){x, y, x + (cell_w > 0.0f ? cell_w : 0.0f), y + (cell_h > 0.0f ? cell_h : 0.0f)},
                   depth + 1);
         }

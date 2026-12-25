@@ -32,6 +32,8 @@ typedef struct ModelPreview {
     f32 angleDegrees;
     s32 updatePose;
     s32 pitchDegrees;
+    f32 pullScale;  /* how far the bay's camera is pulled back from the model, see preview_fit_pull_back */
+    f32 pullAnchor; /* the height of the bay the pull keeps still, in bay heights */
 } ModelPreview;
 extern void *Preview_InitModelPreview(ModelPreview *, s32, s32, s32, s32, CVector3, CVector3, f32, s32);
 extern void Preview_DrawModelPreview(ModelPreview *self);

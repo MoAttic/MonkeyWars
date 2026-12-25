@@ -134,6 +134,12 @@ static void reset(void) {
     s_fills = s_clears = s_portraits = s_loads = 0;
 }
 
+/** Gives a model the loader never saw its pull back. */
+static void frame(ModelPreview *model, float scale) {
+    model->pullScale = scale;
+    model->pullAnchor = 0.25f;
+}
+
 /** Two seated players get a portrait each, cut to their bays and fitted to them, and every bay is backed in black. */
 static void check_draw(void) {
     static SelectionScreenState menu;
@@ -142,6 +148,8 @@ static void check_draw(void) {
     menu.players[0].selectionState = 1;
     menu.players[2].selectionState = 3;
     menu.players[2].tintFramesLeft = 1;
+    frame(&menu.players[0].model, 1.0f);
+    frame(&menu.players[2].model, 0.5f);
     g_characterSelectionMenu = &menu;
     s_top = UI_SELECT_OWNER_CHARACTER;
     reset();
@@ -168,9 +176,12 @@ static void check_draw(void) {
                        (float)cut.height == bay.y1 - bay.y0,
                    "a portrait is cut to its bay");
         const PreviewFit *drawn = &s_portrait[i].fit;
-        Test_Check(preview_fit(TARGET_W, TARGET_H, cells, bay, &fit) && fit.scale_x == drawn->scale_x && fit.scale_y == drawn->scale_y &&
-                       fit.offset_x == drawn->offset_x && fit.offset_y == drawn->offset_y,
-                   "a portrait is fitted to its bay from its cartridge panel");
+        const ModelPreview *model = &menu.players[seats[i]].model;
+        Test_Check(preview_fit(TARGET_W, TARGET_H, cells, bay, &fit) &&
+                       preview_fit_pull_back(&fit, TARGET_W, TARGET_H, bay, model->pullScale, model->pullAnchor) &&
+                       fit.scale_x == drawn->scale_x && fit.scale_y == drawn->scale_y && fit.offset_x == drawn->offset_x &&
+                       fit.offset_y == drawn->offset_y,
+                   "a portrait is fitted to its bay from its cartridge panel and pulled back as its model asks");
         Test_Check(s_portrait[i].clears == i + 1, "one depth clear precedes each portrait");
     }
     Test_Check(s_portrait[0].fill == 0 && s_portrait[1].fill == 3 && menu.players[2].tintFramesLeft == 0,
@@ -191,6 +202,8 @@ static void check_draw(void) {
     memset(&loadout, 0, sizeof loadout);
     loadout.panels[1].state = EQUIP_PANEL_CHOOSING;
     loadout.panels[3].state = EQUIP_PANEL_CONFIRMED;
+    frame(&loadout.panels[1].preview, 1.0f);
+    frame(&loadout.panels[3].preview, 1.0f);
     g_equipmentAndResultsScreen = &loadout;
     s_top = UI_SELECT_OWNER_EQUIPMENT;
     reset();
@@ -206,6 +219,8 @@ static void check_draw(void) {
 
     /* The fighters of the mission tree stand in the bays of the first and the third player, which stretch with its page. */
     static ModelPreview upper, lower;
+    frame(&upper, 1.0f);
+    frame(&lower, 1.0f);
     Menu_ShowTreeFighters(&upper, &lower);
     s_top = 3;
     reset();
@@ -230,6 +245,9 @@ static void check_load(void) {
                            s_load.position.y == spot->y && s_load.position.z == spot->z &&
                            s_load.angle == row->rotationY[player] && s_load.pitch == row->flags[player],
                        "the preview stands where the table puts it for the player's panel");
+            Test_Check(entry.model.pullScale > 0.0f && entry.model.pullScale <= 1.0f && entry.model.pullAnchor >= 0.0f &&
+                           entry.model.pullAnchor <= 1.5f,
+                       "every roster row has a pull back the bay accepts");
         }
     }
     reset();

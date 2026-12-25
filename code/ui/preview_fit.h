@@ -65,6 +65,24 @@ static inline void preview_fit_project(const PreviewFit *fit, const float projec
     }
 }
 
+/* Pulls a fitted camera back from a model that does not fit its bay: the picture shrinks by scale, and the line that stands
+ * anchor bay heights under the top of the bay stays where it is. A scale of 1 leaves the fit as it is. Answers false and
+ * writes nothing for a target or a bay with no area, a scale outside (0, 1] or an anchor outside [0, 1.5]. */
+static inline bool preview_fit_pull_back(PreviewFit *fit, float target_w, float target_h, MwuiRect bay, float scale,
+                                         float anchor)
+{
+    if (!fit || !(target_w > 0.0f) || !(target_h > 0.0f) || !(bay.x1 > bay.x0) || !(bay.y1 > bay.y0) || !(scale > 0.0f) ||
+        !(scale <= 1.0f) || !(anchor >= 0.0f) || !(anchor <= 1.5f))
+        return false;
+    const float still_x = (bay.x0 + bay.x1) / target_w - 1.0f;
+    const float still_y = 1.0f - 2.0f * (bay.y0 + anchor * (bay.y1 - bay.y0)) / target_h;
+    *fit = (PreviewFit){.scale_x = fit->scale_x * scale,
+                        .scale_y = fit->scale_y * scale,
+                        .offset_x = still_x + scale * (fit->offset_x - still_x),
+                        .offset_y = still_y + scale * (fit->offset_y - still_y)};
+    return true;
+}
+
 #ifdef __cplusplus
 }
 #endif

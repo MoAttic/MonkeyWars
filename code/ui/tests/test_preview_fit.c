@@ -83,6 +83,37 @@ static void check_edges(void)
         Test_Check(out[c * 4 + 2] == in[c * 4 + 2] && out[c * 4 + 3] == in[c * 4 + 3], "depth and w stand as they were");
 }
 
+/** Checks that a pull back shrinks the picture about its anchor, that 1 changes nothing and what it refuses. */
+static void check_pull_back(void)
+{
+    const MwuiRect panel = k_panels[0], bay = {100, 50, 265, 434};
+    const float w = 1920.0f, h = 1080.0f;
+    PreviewFit fitted, pulled;
+    Test_Check(preview_fit(w, h, panel, bay, &fitted), "the bay fits");
+    pulled = fitted;
+    Test_Check(preview_fit_pull_back(&pulled, w, h, bay, 1.0f, 0.4f) && fabsf(pulled.scale_x - fitted.scale_x) < 1e-6f &&
+                   fabsf(pulled.offset_x - fitted.offset_x) < 1e-6f && fabsf(pulled.offset_y - fitted.offset_y) < 1e-6f,
+               "a scale of 1 leaves the fit");
+    pulled = fitted;
+    Test_Check(preview_fit_pull_back(&pulled, w, h, bay, 0.5f, 0.25f), "a bay with pixels pulls back");
+    const float still_x = (bay.x0 + bay.x1) / w - 1.0f, still_y = 1.0f - 2.0f * (bay.y0 + 0.25f * (bay.y1 - bay.y0)) / h;
+    /* the clip point the fit put on the anchor stays on it, and a step from it is half as long */
+    const float x = (still_x - fitted.offset_x) / fitted.scale_x, y = (still_y - fitted.offset_y) / fitted.scale_y;
+    Test_Check(fabsf(pulled.scale_x * x + pulled.offset_x - still_x) < 1e-5f &&
+                   fabsf(pulled.scale_y * y + pulled.offset_y - still_y) < 1e-5f,
+               "the anchor stays where it is");
+    Test_Check(pulled.scale_x == fitted.scale_x * 0.5f && pulled.scale_y == fitted.scale_y * 0.5f, "both axes shrink alike");
+
+    PreviewFit kept = fitted;
+    Test_Check(!preview_fit_pull_back(&kept, w, h, bay, 0.0f, 0.0f) && !preview_fit_pull_back(&kept, w, h, bay, 1.1f, 0.0f) &&
+                   !preview_fit_pull_back(&kept, w, h, bay, 0.5f, -0.1f) && !preview_fit_pull_back(&kept, w, h, bay, 0.5f, 1.6f) &&
+                   !preview_fit_pull_back(&kept, 0.0f, h, bay, 0.5f, 0.0f) &&
+                   !preview_fit_pull_back(&kept, w, h, (MwuiRect){5, 5, 5, 9}, 0.5f, 0.0f) &&
+                   !preview_fit_pull_back(NULL, w, h, bay, 0.5f, 0.0f),
+               "a factor out of range or a size with no area is refused");
+    Test_Check(kept.scale_x == fitted.scale_x && kept.offset_y == fitted.offset_y, "a refused pull back writes nothing");
+}
+
 /**
  * Runs the fit checks over the size matrix.
  * @return 0 when every check passed
@@ -92,5 +123,6 @@ int main(void)
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s)
         check_size((float)test_matrix_sizes[s].width, (float)test_matrix_sizes[s].height);
     check_edges();
+    check_pull_back();
     return 0;
 }

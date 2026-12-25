@@ -15,7 +15,7 @@ typedef struct GameplayCamera GameplayCamera;
 typedef struct WeightedTable WeightedTable;
 typedef struct TeamMenu TeamMenu;
 typedef struct CBarrel_t CBarrel;
-typedef struct CCameraText CCameraText;
+typedef struct CCameraText_t CCameraText;
 
 extern CCameraText *Gsky_PostScaledScreenMessage(void *owner, void *pool, u8 *text, f32 size);
 

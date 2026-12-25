@@ -25,16 +25,16 @@ typedef struct S_OutSdl S_OutSdl;
 /** What an open asks of the device. */
 typedef struct S_OutSdlConfig {
     const char *device; /* a playback device name, or auto for the default device */
-    int channels;       /* 0 for the device's own layout, else 1, 2, 6 or 8 that the device must open with */
-    /* Spatial audio: a crossfeed of the far ear on a stereo device, the stereo spread over the speakers of a 5.1 or 7.1
-     * device. Any other device refuses it. */
+    int channels;       /* 0 for the device's own layout, else 1, 2, 6 or 8 that the device must have at least */
+    /* Spatial audio: a crossfeed of the far ear for a stereo layout, the stereo spread over the speakers of a 5.1 or 7.1
+     * layout. Any other layout refuses it. */
     bool spatial;
     int frames; /* the device's buffer in sample frames, 0 for the system's own */
 } S_OutSdlConfig;
 
 /**
- * Opens a playback device in 16 bit at the given rate and starts it. The device must open with the layout asked for and
- * must suit spatial audio, or the open is refused: nothing is swapped for another layout.
+ * Opens a playback device in 16 bit at the given rate and starts it. The device must have the speakers of the layout
+ * asked for and the layout must suit spatial audio, or the open is refused.
  * @param out Receives the device, null on failure.
  * @param sample_rate The stream rate in Hz.
  * @param config The device, layout, spatial audio and buffer.

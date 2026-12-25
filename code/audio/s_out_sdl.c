@@ -257,19 +257,22 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
         goto failed;
     }
     device->device_channels = actual.channels;
-    if (config->channels && actual.channels != config->channels) {
+    if (actual.channels < config->channels) {
         (void)snprintf(last_error, sizeof last_error, "the device opened with %d channels, not the %d asked for",
                        actual.channels, config->channels);
         refusal = MOTECH_ERR_UNSUPPORTED;
         goto failed;
     }
-    if (config->spatial && actual.channels != 2 && actual.channels != 6 && actual.channels != 8) {
+    /* SDL never opens a device with fewer channels than its own, so a smaller layout plays on a wider device's first
+     * speakers and the layout asked for decides what spatial audio does. */
+    const int layout_in_force = config->channels ? config->channels : actual.channels;
+    if (config->spatial && layout_in_force != 2 && layout_in_force != 6 && layout_in_force != 8) {
         (void)snprintf(last_error, sizeof last_error,
-                       "spatial audio needs a stereo, 5.1 or 7.1 device, this one has %d channels", actual.channels);
+                       "spatial audio needs a stereo, 5.1 or 7.1 layout, this one has %d channels", layout_in_force);
         refusal = MOTECH_ERR_UNSUPPORTED;
         goto failed;
     }
-    device->src_channels = config->spatial && actual.channels > 2 ? actual.channels : 2;
+    device->src_channels = config->spatial && layout_in_force > 2 ? layout_in_force : 2;
     const SDL_AudioSpec source = {.format = SDL_AUDIO_S16, .channels = device->src_channels, .freq = (int)sample_rate};
     if (!SDL_SetAudioStreamFormat(device->stream, &source, nullptr)) {
         note_error("SDL_SetAudioStreamFormat");

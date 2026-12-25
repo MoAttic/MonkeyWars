@@ -144,8 +144,20 @@ int main(void) {
     const S_OutSdlConfig mono = {.device = "auto", .channels = 1, .spatial = true};
     check(S_OutSdlOpen(&device, 48000, &mono, pull, &mixer) == MOTECH_ERR_UNSUPPORTED && !device,
           "spatial audio on a mono device is refused");
-    check(strstr(S_OutSdlError(), "spatial audio needs a stereo, 5.1 or 7.1 device") != nullptr,
+    check(strstr(S_OutSdlError(), "spatial audio needs a stereo, 5.1 or 7.1 layout") != nullptr,
           "the refusal says what spatial audio needs");
+
+    /* A device that is wider than the layout asked for takes it: a second stream holds the device at 5.1. */
+    S_OutSdl *wide = nullptr;
+    const S_OutSdlConfig six = {.device = "auto", .channels = 6};
+    check(S_OutSdlOpen(&wide, 48000, &six, pull, &mixer) == MOTECH_OK, "a 5.1 stream holds the device");
+    before = atomic_load(&mixer.frames);
+    check(S_OutSdlOpen(&device, 48000, &headphones, pull, &mixer) == MOTECH_OK && S_OutSdlChannels(device) == 6 &&
+              pulled_past(&mixer, before),
+          "headphones with spatial audio play on a 5.1 device");
+    S_OutSdlClose(device);
+    S_OutSdlClose(wide);
+    device = nullptr;
     check(S_OutSdlOpen(&device, 48000, nullptr, pull, &mixer) == MOTECH_ERR_INVALID, "no config is invalid");
     const S_OutSdlConfig odd = {.device = "auto", .channels = 9};
     check(S_OutSdlOpen(&device, 48000, &odd, pull, &mixer) == MOTECH_ERR_INVALID, "too many channels are invalid");

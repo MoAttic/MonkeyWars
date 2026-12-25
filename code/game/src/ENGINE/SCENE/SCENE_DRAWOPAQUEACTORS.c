@@ -41,7 +41,7 @@ void Scene_DrawOpaqueActors(Shared_World *scene, void *camera) {
         void **gobjects = scene->registered;
         for (i = 0; i < count; i++) {
             object = ((LevelActor *)(gobjects[i]));
-            if (object->flags & 4) {
+            if ((u32)object->flags & 4u) {
                 late = scene->drawableCount;
                 if (late != 64) {
                     ((scene->drawables[late]) = (object));
@@ -86,7 +86,7 @@ s32 Scene_FindModelIdIndex(struct Shared_World *world, s32 modelId)
   {
     goto fail;
   }
-  masked = modelId & 0xFFFF;
+  masked = (s32)((u32)modelId & 0xFFFFu);
   loop_2:
   if ((*ptr) == masked)
   {
@@ -104,10 +104,12 @@ s32 Scene_FindModelIdIndex(struct Shared_World *world, s32 modelId)
 
 }
 
+/* The model id at a row of the id table, or -1 when the index names no row. */
 int Scene_GetModelIdAtIndex(void *world, int modelIndex) {
-    unsigned short *base = (unsigned short *)(((char *)(((struct Shared_World *)(world))->modelIds)) + 8);
+    const struct SceneModelIdTable *table = (const struct SceneModelIdTable *)((struct Shared_World *)world)->modelIds;
 #line 121
-    return base[modelIndex];
+    if (modelIndex < 0 || modelIndex >= table->count) return -1;
+    return table->entries[modelIndex];
 }
 
 /* Changes an object's model when the requested model id is present in the resource bank, then rebuilds its model data. */
@@ -123,20 +125,27 @@ void Scene_ChangeInstanceModel(Shared_World *world, void *drawnActor, s32 modelI
     if (actor->type == modelId) return;
     s32 index = find(world->modelIds, modelId);
     if (index == -1) return;
-    actor->modelIndex = index;
+    actor->modelIndex = (s16)index;
     actor->type = modelId;
     Gobjinst_LoadModel(actor, world->indexedDirectory, world->indexedBank, extra);
 }
 
+extern s32 GetPackSectionSize(s32 *table, s32 index);
+
 const Shared_Surface *Scene_GetModelRecordByIndexPointer(const Shared_World *world, const u16 *modelIndex) {
     void *sections;
-    char *section;
+    const char *section;
+    u32 recordCount;
+    size_t end;
     if (!modelIndex) return 0;
     sections = ((void *)(world->modelSections));
     if (!sections) return 0;
+    /* Section 0 is the stride word, the record count word and then the records. */
     section = GetPackSection(sections, 0);
-    if (!section) return 0;
-    return (const Shared_Surface *)(section + 8 + *modelIndex * SCENE_MODEL_RECORD_STRIDE);
+    recordCount = ((const u32 *)section)[1];
+    end = 8u + ((size_t)*modelIndex + 1u) * SCENE_MODEL_RECORD_STRIDE;
+    if (*modelIndex >= recordCount || end > (size_t)GetPackSectionSize((s32 *)sections, 0)) return 0;
+    return (const Shared_Surface *)(section + end - SCENE_MODEL_RECORD_STRIDE);
 #line 153
 }
 
@@ -157,94 +166,35 @@ void *Scene_GetModelSectionTwoRecord(void *world, s32 modelId) {
     return &table->data[(uintptr_t)modelId * sizeof(Node75)];
 }
 
-extern s32 GetPackSectionSize(s32 *table, s32 index);
+/* Section 1 of a state table holds one bit for each index. An index outside it names no bit. */
+static u8 *stateByte(void *table, s32 bitIndex) {
+    if (bitIndex < 0 || bitIndex / 8 >= GetPackSectionSize((s32 *)table, 1)) return 0;
+    return (u8 *)GetPackSection(table, 1) + bitIndex / 8;
+}
+
+static void writeStateBit(void *table, s32 bitIndex, s32 enabled) {
+    u8 *byte = stateByte(table, bitIndex);
+    const u32 mask = 1u << ((u32)bitIndex % 8u);
+    if (!byte) return;
+    *byte = (u8)(enabled ? (u32)*byte | mask : (u32)*byte & ~mask);
+}
 
 void Scene_SetSecondaryLevelBit(struct Shared_World *world, s32 index, s32 bitIndex, s32 enabled) {
-    void *table;
-    u8 *base1;
-    u8 *base2;
-    s32 mask;
-    s32 idx;
-    s32 idx2;
-
-    table = GetPackSection(GetPackSection(GetPackSection(((void *)(world->secondaryLevels)), 0), index), 0);
+    void *table = GetPackSection(GetPackSection(GetPackSection(((void *)(world->secondaryLevels)), 0), index), 0);
 #line 200
-    GetPackSection(table, 0);
-    GetPackSectionSize(table, 1);
-    base1 = (u8 *) GetPackSection(table, 1);
-    base2 = base1;
-    mask = 1 << (bitIndex & 7);
-    if (enabled != 0) {
-        idx = bitIndex;
-        if (bitIndex < 0) {
-            idx = bitIndex + 7;
-        }
-        base1[idx >> 3] |= mask;
-        return;
-    }
-    idx2 = bitIndex;
-    if (idx2 < 0) {
-        idx2 += 7;
-    }
-    base2[idx2 >> 3] &= ~mask;
+    writeStateBit(table, bitIndex, enabled);
 }
 
 void Scene_EmptyHandlerAfterSetSecondaryLevelBit(void) {
 }
 
 void Scene_SetCurrentSecondaryLevelBit(struct Shared_World *world, s32 bitIndex, s32 enabled) {
-    void *secondaryLevels;
-    s32 levelIndex;
-    void *table;
-    u8 *base1;
-    u8 *base2;
-    s32 mask;
-    s32 idx;
-    s32 idx2;
-
-    secondaryLevels = ((void *)(world->secondaryLevels));
-#line 238
-    levelIndex = world->level;
-    table = GetPackSection(GetPackSection(GetPackSection(secondaryLevels, 0), levelIndex), 0);
-    GetPackSection(table, 0);
-    GetPackSectionSize(table, 1);
-    base1 = (u8 *) GetPackSection(table, 1);
-    base2 = base1;
-    mask = 1 << (bitIndex & 7);
-    if (enabled != 0) {
-        idx = bitIndex;
-        if (bitIndex < 0) {
-            idx = bitIndex + 7;
-        }
-        base1[idx >> 3] |= mask;
-        return;
-    }
-    idx2 = bitIndex;
-    if (idx2 < 0) {
-        idx2 += 7;
-    }
-    base2[idx2 >> 3] &= ~mask;
+    Scene_SetSecondaryLevelBit(world, world->level, bitIndex, enabled);
 }
 
 s32 Scene_TestCurrentSecondaryLevelBit(struct Shared_World *world, s32 bitIndex) {
-    void *secondaryLevels;
-    s32 levelIndex;
-    void *table;
-    u8 *stateBits;
-    s32 mask;
-    s32 i;
-
-    secondaryLevels = ((void *)(world->secondaryLevels));
+    void *table = GetPackSection(GetPackSection(GetPackSection(((void *)(world->secondaryLevels)), 0), world->level), 0);
 #line 273
-    levelIndex = world->level;
-    table = GetPackSection(GetPackSection(GetPackSection(secondaryLevels, 0), levelIndex), 0);
-    GetPackSection(table, 0);
-    GetPackSectionSize(table, 1);
-    stateBits = (u8 *) GetPackSection(table, 1);
-    mask = 1 << (bitIndex & 7);
-    i = bitIndex;
-    if (i < 0) {
-        i += 7;
-    }
-    return (stateBits[i >> 3] & mask) != 0;
+    const u8 *byte = stateByte(table, bitIndex);
+    return byte && ((u32)*byte & (1u << ((u32)bitIndex % 8u))) != 0u;
 }

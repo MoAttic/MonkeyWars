@@ -90,7 +90,7 @@ void Scene_RequestVisibleGridSections(Shared_World *world)
         }
         }
         z = firstZ;
-        if(z<=lastZ) {
+        if(z<=lastZ && xCount > 0) {
         row = z * xCount;
         do {
             for (x = firstX, slot=x+row; x <= lastX; x++,slot=x+row) {
@@ -138,11 +138,20 @@ extern DraftStreamHandle **Statinst_CollectPropResources(PlacedProp *object, s32
 extern void Statinst_DrawModel(PlacedProp *object);
 extern DraftStreamHandle *Statinst_AcquireGeometry(PlacedProp *object, s32 index);
 extern void Graphu64_ConvertMatrixToFloat(f32 *dst, PackedMatrixWords *src);
+/* The resource list keeps its last slot for the null that ends it. */
+enum { CACHED_RESOURCE_SLOTS = 3000 };
+
+static void requireResourceSlot(void *const *list, void *const *next) {
+    if (next - list >= CACHED_RESOURCE_SLOTS - 1) {
+        G_Fatal("cached geometry holds more than %d resources", CACHED_RESOURCE_SLOTS - 1);
+    }
+}
+
 void Scene_BuildCachedGeometry(Shared_World *world) {
     f32 matrix[16];
     CVector3 position;
     CVector3 transformed;
-    void * resources[3000];
+    void * resources[CACHED_RESOURCE_SLOTS];
     void * props[512];
     s32 resourceSize;
     s32 xCount;
@@ -189,7 +198,7 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
     cells = ((DraftStreamTable *)GetPackSection(((void *)(world->gridBoundsAndSections)), 4))->data.cells;
     lastZ = zCount - 1;
     lastX = xCount - 1;
-    if (z <= lastZ) {
+    if (z <= lastZ && xCount > 0) {
         row = z * xCount;
         do {
             for (x = firstX; x <= lastX; x++) {
@@ -202,18 +211,21 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
                         resourceData = ((DraftStreamData *)(resource->data));
                         if (resourceData->count != 0) {
                             Cache_LockResource(0, (CacheResourceNode *)resource);
+                            requireResourceSlot(resources, nextResource);
                             ((*nextResource++) = (resource));
                             table = GetPackSection(resourceData, 0);
                             propCount = table->count;
                             objects = (PlacedProp *)table->data.bytes;
                             for (p = 0; p < propCount; p++) {
                                 prop = &objects[p];
-                                if (!(prop->flags & 0x40)) {
+                                if (!((u32)prop->flags & 0x40u)) {
                                     ((prop->resource) = (resource));
-                                    if ((prop->flags & 4) || Statinst_GetPropModelIndex(prop) < 0) {
+                                    if (((u32)prop->flags & 4u) ||Statinst_GetPropModelIndex(prop) < 0) {
                                         ((*nextProp++) = (prop));
                                     } else {
                                         model = Statinst_GetPropModelIndex(prop);
+                                        /* The collect call adds at most one resource. */
+                                        requireResourceSlot(resources, nextResource);
                                         nextResource = (void * *)Statinst_CollectPropResources(prop, model, Statinst_GetPropGeometryIndex(prop), (DraftStreamHandle **)nextResource);
                                         /* A model prop draws each frame with the rest, so the list keeps it. */
                                         ((*nextProp++) = (prop));
@@ -238,11 +250,10 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
     ((*nextResource++) = (void *)(uintptr_t)(0));
     ((*nextProp++) = (void *)(uintptr_t)(0));
     /* The cache owns the resource and prop arrays. Native meshes live in the renderer. */
-    resourceBytes = (u8 *)nextResource - (u8 *)resources;
-    offset = ((resourceBytes + 7) & ~7) + 24;
-    propBytes = (u8 *)nextProp - (u8 *)props;
-    size = propBytes + 7;
-    size &= ~7;
+    resourceBytes = (s32)((u8 *)nextResource - (u8 *)resources);
+    offset = (s32)(((u32)resourceBytes + 7u) & ~7u) + 24;
+    propBytes = (s32)((u8 *)nextProp - (u8 *)props);
+    size = (s32)(((u32)propBytes + 7u) & ~7u);
     count = offset;
     offset += size;
     handle = Cache_AllocateResource(0, offset, 3, "Multi player data");
@@ -255,8 +266,8 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
     cache[1] = 24;
     ((s32 *)(world->geometryCache))[2] = count;
     ((s32 *)(world->geometryCache))[3] = offset;
-    memcpy(GetPackSection(((void *)(world->geometryCache)), 0), resources, resourceBytes);
-    memcpy(GetPackSection(((void *)(world->geometryCache)), 1), props, propBytes);
+    memcpy(GetPackSection(((void *)(world->geometryCache)), 0), (const void *)resources, resourceBytes);
+    memcpy(GetPackSection(((void *)(world->geometryCache)), 1), (const void *)props, propBytes);
 }
 void Scene_DrawCachedOpaqueGeometry(Shared_World *scene, void *camera) {
     PlacedProp *object;
@@ -270,11 +281,11 @@ void Scene_DrawCachedOpaqueGeometry(Shared_World *scene, void *camera) {
     }
     /* The props draw natively each frame: opaque ones first, then the flagged pass. */
     for (pass = 0; pass < 2; pass++) {
-        void **gobjects = GetPackSection(((void *)(scene->geometryCache)), 1);
+        void **gobjects = (void **)GetPackSection(((void *)(scene->geometryCache)), 1);
         Geometry_BeginModelBatch();
         while (((uintptr_t)(*gobjects)) != 0) {
             object = ((PlacedProp *)(*gobjects++));
-            if (pass == 0 ? !(object->flags & 4) : (object->flags & 4) != 0) {
+            if (pass == 0 ? !((u32)object->flags & 4u) : ((u32)object->flags & 4u) != 0u) {
                 Statinst_DrawModel(object);
             }
         }
@@ -402,14 +413,14 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
             prop = props;
             prop += i;
             queued = 0;
-            if (!(((ActorDefinitionHeader *)(prop->model))->gate & mask)) {
+            if (!((u32)((ActorDefinitionHeader *)(prop->model))->gate & (u32)mask)) {
                 continue;
             }
             prop->resource = sector->resource;
             if (g_gameLoopFrameCount == 0) {
                 Statinst_RegisterGeometryResources(prop);
             }
-            if ((prop->flags & 8) && (((ActorDefinitionHeader *)(prop->model))->flags & 4)) {
+            if (((u32)prop->flags & 8u) && ((u32)((ActorDefinitionHeader *)(prop->model))->flags & 4u)) {
                 queued = 1;
                 if (prop->id == shipModel) {
                     if (showShip && scene->queuedCount != 64) {
@@ -428,13 +439,13 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
                 camera->clipBounds[1].z > prop->min.z && camera->clipBounds[0].z < prop->max.z &&
                 camera->clipBounds[1].y > prop->min.y && camera->clipBounds[0].y < prop->max.y &&
                 Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &prop->min)) {
-                if ((prop->flags & 8) && !queued && (prop->id != shipModel || showShip)) {
+                if (((u32)prop->flags & 8u) && !queued && (prop->id != shipModel || showShip)) {
                     if (scene->queuedCount != 64) {
                         ((scene->queued[scene->queuedCount++]) = (prop));
                     }
                 }
                 if (Statinst_UpdateDistanceFade(prop, camera)) {
-                    if (prop->flags & 4) {
+                    if ((u32)prop->flags & 4u) {
                         if (scene->drawableCount != 64) {
                             ((scene->drawables[scene->drawableCount++]) = (prop));
                         }
@@ -442,9 +453,9 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
                         Statinst_DrawDistanceFadedModel(prop);
                     }
                 }
-                prop->flags &= ~0x200;
+                prop->flags = (u16)((u32)prop->flags & ~0x200u);
             } else {
-                prop->flags |= 0x200;
+                prop->flags = (u16)((u32)prop->flags | 0x200u);
             }
         }
         staticSection = GetPackSection(((void *)(uintptr_t)(model)), 1);
@@ -455,12 +466,12 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
             if (g_gameLoopFrameCount == 0) {
                 Simpinst_RegisterModelVariantResources(&statics[i], camera);
             }
-            if ((((ActorDefinitionHeader *)(statics[i].type))->gate & mask) && !(statics[i].flags & 1) && (viewMask & statics[i].scene) &&
+            if (((u32)((ActorDefinitionHeader *)(statics[i].type))->gate & (u32)mask) &&!((u32)statics[i].flags & 1u) && ((u32)viewMask & (u32)statics[i].scene) &&
                 camera->clipBounds[1].x > statics[i].bounds.min.x && camera->clipBounds[0].x < statics[i].bounds.max.x &&
                 camera->clipBounds[1].z > statics[i].bounds.min.z && camera->clipBounds[0].z < statics[i].bounds.max.z &&
                 camera->clipBounds[1].y > statics[i].bounds.min.y && camera->clipBounds[0].y < statics[i].bounds.max.y &&
-                (statics[i].flags & 2) && Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &statics[i].bounds)) {
-                if (statics[i].flags & 0x20) {
+                ((u32)statics[i].flags & 2u) && Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &statics[i].bounds)) {
+                if ((u32)statics[i].flags & 0x20u) {
                     if (scene->drawableCount != 64) {
                         ((scene->drawables[scene->drawableCount++]) = (&statics[i]));
                     }

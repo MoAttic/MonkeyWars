@@ -130,6 +130,8 @@ void CScene_StartEventClips(Shared_World *scene,void *resource,s32 group,CVector
  if(Defs_FindSortedGroupRange(data,count,group,&groupFirstIndex,&groupLastIndex)) {
   for(i=groupFirstIndex;i<=groupLastIndex;i++) {
    clipRecords=((StridedTable *)(scene->rumbleLabels));
+   /* A group that names a clip outside the table starts no such clip. */
+   if(i<0||i>=clipRecords->count) continue;
 #line 107
    Rumble_AllocatePoolNode(((void *)(resource)),(char *)clipRecords+(i*clipRecords->stride+8),pos,firstValue,secondValue,0);
   }
@@ -202,11 +204,9 @@ static u32 R_F32ToU32(f32 value) {
 }
 
 void Scene_DrawTransitionColorOverlay(Shared_World *world) {
-    s8 color[4];
     s32 state;
     ColorEntry *entry;
     f32 alpha;
-    s32 converted;
 
     state = world->frozen;
     if (state == 0) {
@@ -221,17 +221,10 @@ void Scene_DrawTransitionColorOverlay(Shared_World *world) {
     {
         entry = &((ColorEntry *)&g_emacText)[world->selectionState];
         if (entry->value != 0.0f) {
-            color[0] = entry->red;
-            color[1] = entry->green;
-            color[2] = entry->blue;
             alpha = (world->selectionTimer * g_transitionAlphaScaleTable[1]) /
                     entry->value;
             {
-                converted = (s32)R_F32ToU32(alpha);
-            }
-            color[3] = converted;
-            {
-                const u8 fade[4] = {(u8)color[0], (u8)color[1], (u8)color[2], (u8)color[3]};
+                const u8 fade[4] = {(u8)entry->red, (u8)entry->green, (u8)entry->blue, (u8)R_F32ToU32(alpha)};
                 Scene_DrawFade(fade, g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
             }
 #line 206

@@ -17,219 +17,89 @@
 /* SCENE_7.CPP */
 extern s32 GetPackSectionSize(s32 *table, s32 index);
 
-void Scene_SetLevelActorStateBit(void *world, s32 index, s32 actorIndex, s32 enabled) {
-    void *entry;
-    LevelActor *cond;
-    void *levelResources;
-    void *table;
-    u8 *base1;
-    u8 *base2;
-    s32 mask;
-    s32 idx;
-    s32 idx2;
+/* Section 1 of a state table holds one bit for each index. An index outside it names no bit. */
+static u8 *stateByte(void *table, s32 bitIndex) {
+    if (bitIndex < 0 || bitIndex / 8 >= GetPackSectionSize((s32 *)table, 1)) return 0;
+    return (u8 *)GetPackSection(table, 1) + bitIndex / 8;
+}
 
-    if (((Shared_World *)world)->mode == 2) {
+static void writeStateBit(void *table, s32 bitIndex, s32 enabled) {
+    u8 *byte = stateByte(table, bitIndex);
+    const u32 mask = 1u << ((u32)bitIndex % 8u);
+    if (!byte) return;
+    *byte = (u8)(enabled ? (u32)*byte | mask : (u32)*byte & ~mask);
+}
+
+/* The state table of one level: kind 0 holds the actors, 1 the records and 2 the triggers. */
+static void *levelStateTable(const Shared_World *world, s32 level, s32 kind) {
+    return GetPackSection(GetPackSection(GetPackSection(((void *)(world->bitSections)), 0), level), kind);
+}
+
+/* The counter of one trigger, or null when the index names none. */
+static u8 *triggerCounter(const Shared_World *world, s32 triggerIndex) {
+    void *sections = GetPackSection(((void *)(world->bitSections)), 1);
+    if (triggerIndex < 0 || triggerIndex >= GetPackSectionSize((s32 *)sections, 1)) return 0;
+    return (u8 *)GetPackSection(sections, 1) + triggerIndex;
+}
+
+void Scene_SetLevelActorStateBit(void *world, s32 index, s32 actorIndex, s32 enabled) {
+    Shared_World *scene = world;
+    LevelActor *entry;
+    LevelActor *cond;
+
+    if (scene->mode == 2) {
         return;
     }
-    if (((Shared_World *)world)->level == index) {
-        entry = (char *)&((LevelActor *)(((Shared_World *)world)->actors))[(s32)actorIndex];
+    if (scene->level == index && actorIndex >= 0 && actorIndex < scene->actorCount) {
+        entry = &((LevelActor *)(scene->actors))[actorIndex];
 #line 35
-        cond = ((LevelActor *)(((LevelActor *)entry)->definition));
+        cond = ((LevelActor *)(entry->definition));
 #line 36
         if ((u32) (cond->kind - 9) < 2) {
-            if (cond->modelIndex & 0x200) {
+            if ((u32)cond->modelIndex & 0x200u) {
                 return;
             }
         }
     }
-    levelResources = ((void *)(((Shared_World *)world)->bitSections));
 #line 43
-    table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), (s32) index), 0);
-    GetPackSection(table, 0);
-    GetPackSectionSize(table, 1);
-    base1 = (u8 *) GetPackSection(table, 1);
-    base2 = base1;
-    mask = 1 << (actorIndex & 7);
-    if (enabled != 0) {
-        idx = actorIndex;
-        if ((s32) actorIndex < 0) {
-            idx = actorIndex + 7;
-        }
-        base1[idx >> 3] |= mask;
-        return;
-    }
-    idx2 = actorIndex;
-    if (idx2 < 0) {
-        idx2 += 7;
-    }
-    base2[idx2 >> 3] &= ~mask;
+    writeStateBit(levelStateTable(scene, index, 0), actorIndex, enabled);
 }
 
 void Scene_SetRecordBitForLevel(Shared_World *worldState, s32 index, s32 recordBitIndex, s32 enabled) {
-    void *table;
-    u8 *base1;
-    u8 *base2;
-    s32 mask;
-    s32 idx;
-    s32 idx2;
-
-    table = GetPackSection(GetPackSection(GetPackSection(((void *)(worldState->bitSections)), 0), index), 1);
 #line 73
-    GetPackSection(table, 0);
-    GetPackSectionSize(table, 1);
-    base1 = (u8 *) GetPackSection(table, 1);
-    base2 = base1;
-    mask = 1 << (recordBitIndex & 7);
-    if (enabled != 0) {
-        idx = recordBitIndex;
-        if (recordBitIndex < 0) {
-            idx = recordBitIndex + 7;
-        }
-        base1[idx >> 3] |= mask;
-        return;
-    }
-    idx2 = recordBitIndex;
-    if (idx2 < 0) {
-        idx2 += 7;
-    }
-    base2[idx2 >> 3] &= ~mask;
+    writeStateBit(levelStateTable(worldState, index, 1), recordBitIndex, enabled);
 }
 
 void Scene_SetLevelRecordStateBit(void *world, struct StaticObject *object, s32 recordIndex) {
-    s32 bitIndex;
-    void *levelResources;
-    s32 levelIndex;
-    void *table;
-    u8 *base1;
-    u8 *base2;
-    s32 mask;
-    s32 idx;
-    s32 idx2;
-
-    bitIndex = object->levelIndex;
-    levelResources = ((void *)(((Shared_World *)(world))->bitSections));
+    Shared_World *scene = world;
 #line 106
-    levelIndex = ((Shared_World *)(world))->level;
-    table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), levelIndex), 1);
-    GetPackSection(table, 0);
-    GetPackSectionSize(table, 1);
-    base1 = (u8 *) GetPackSection(table, 1);
-    base2 = base1;
-    mask = 1 << (bitIndex & 7);
-    if (recordIndex != 0) {
-        idx = bitIndex;
-        if (bitIndex < 0) {
-            idx = bitIndex + 7;
-        }
-        base1[idx >> 3] |= mask;
-        return;
-    }
-    idx2 = bitIndex;
-    if (idx2 < 0) {
-        idx2 += 7;
-    }
-    base2[idx2 >> 3] &= ~mask;
+    writeStateBit(levelStateTable(scene, scene->level, 1), object->levelIndex, recordIndex);
 }
 
 void Scene_SetTriggerBitForLevel(Shared_World *worldState, s32 index, s32 triggerBitIndex, s32 enabled) {
-    void *table;
-    u8 *base1;
-    u8 *base2;
-    s32 mask;
-    s32 idx;
-    s32 idx2;
-
-    table = GetPackSection(GetPackSection(GetPackSection(((void *)(worldState->bitSections)), 0), index), 2);
 #line 159
-    GetPackSection(table, 0);
-    GetPackSectionSize(table, 1);
-    base1 = (u8 *) GetPackSection(table, 1);
-    base2 = base1;
-    mask = 1 << (triggerBitIndex & 7);
-    if (enabled != 0) {
-        idx = triggerBitIndex;
-        if (triggerBitIndex < 0) {
-            idx = triggerBitIndex + 7;
-        }
-        base1[idx >> 3] |= mask;
-        return;
-    }
-    idx2 = triggerBitIndex;
-    if (idx2 < 0) {
-        idx2 += 7;
-    }
-    base2[idx2 >> 3] &= ~mask;
+    writeStateBit(levelStateTable(worldState, index, 2), triggerBitIndex, enabled);
 }
 
 void Scene_SetTriggerStateBit(void *world, void *trigger, s32 triggerIndex) {
+    Shared_World *scene = world;
     Record14 *item = trigger;
-    s32 bitIndex;
-    void *levelResources;
-    s32 levelIndex;
-    void *table;
-    u8 *base1;
-    u8 *base2;
-    s32 mask;
-    s32 idx;
-    s32 idx2;
-
-    bitIndex = item->reserved13;
-    levelResources = ((void *)(((Shared_World *)(world))->bitSections));
 #line 193
-    levelIndex = ((Shared_World *)(world))->level;
-    table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), levelIndex), 2);
-    GetPackSection(table, 0);
-    GetPackSectionSize(table, 1);
-    base1 = (u8 *) GetPackSection(table, 1);
-    base2 = base1;
-    mask = 1 << (bitIndex & 7);
-    if (triggerIndex != 0) {
-        idx = bitIndex;
-        if (bitIndex < 0) {
-            idx = bitIndex + 7;
-        }
-        base1[idx >> 3] |= mask;
-        return;
-    }
-    idx2 = bitIndex;
-    if (idx2 < 0) {
-        idx2 += 7;
-    }
-    base2[idx2 >> 3] &= ~mask;
+    writeStateBit(levelStateTable(scene, scene->level, 2), item->reserved13, triggerIndex);
 }
 
 s32 Scene_TestTriggerStateBit(Shared_World *world, void *trigger) {
-    s32 bitIndex;
-    void *levelResources;
-    s32 levelIndex;
-    void *table;
-    u8 *stateBits;
-    s32 mask;
-
-    bitIndex = ((Record14 *)trigger)->reserved13;
-    levelResources = ((void *)(world->bitSections));
+    s32 bitIndex = ((Record14 *)trigger)->reserved13;
 #line 225
-    levelIndex = world->level;
-    table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), levelIndex), 2);
-    GetPackSection(table, 0);
-    GetPackSectionSize(table, 1);
-    stateBits = (u8 *) GetPackSection(table, 1);
-    mask = 1 << (bitIndex & 7);
-    if (bitIndex < 0) {
-        bitIndex += 7;
-    }
-    return (stateBits[bitIndex >> 3] & mask) != 0;
+    const u8 *byte = stateByte(levelStateTable(world, world->level, 2), bitIndex);
+    return byte && ((u32)*byte & (1u << ((u32)bitIndex % 8u))) != 0u;
 }
 
 /* SCENE_8.CPP */
 void Scene_DecrementTriggerCounter(void *world, s32 triggerIndex) {
-    u8 *counter;
-    void *counterSections;
-    counterSections = GetPackSection((((void *)(((Shared_World *)world)->bitSections))), 1);
 #line 260
-    GetPackSection(counterSections, 0);
-    counter = GetPackSection(counterSections, 1) + triggerIndex;
-    *counter -= 1;
+    u8 *counter = triggerCounter(world, triggerIndex);
+    if (counter) *counter -= 1;
 }
 
 /* SCENE_9.CPP */
@@ -242,14 +112,9 @@ extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadReque
 
 
 s32 Scene_TestTriggerCounterZero(void *world, s32 triggerIndex) {
-    void *packSectionResult;
-    u8 *result;
-
-    packSectionResult = GetPackSection((((void *)(((Shared_World *)world)->bitSections))), 1);
 #line 277
-    GetPackSection(packSectionResult, 0);
-    result = (u8 *)((char *)GetPackSection(packSectionResult, 1)) + triggerIndex;
-    return *result == 0;
+    const u8 *counter = triggerCounter(world, triggerIndex);
+    return counter && *counter == 0;
 }
 
 void *Scene_RequestBinaryResourceByKey(Shared_World *world, s32 resourceId, s32 mode, s32 direct) {
@@ -316,10 +181,10 @@ void *Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 extra) 
     case 102:
     case 103:
     case 104:
-        flags |= 0x18;
+        flags = (s32)((u32)flags | 0x18u);
         break;
     default:
-        flags |= 4;
+        flags = (s32)((u32)flags | 4u);
         break;
     }
     handle = LocatePackSection(((void *)(world->resourceKindDirectory)), world->resourceKindBank, index, &out);

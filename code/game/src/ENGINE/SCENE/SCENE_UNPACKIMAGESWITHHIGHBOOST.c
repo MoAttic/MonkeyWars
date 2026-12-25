@@ -36,197 +36,57 @@ void Scene_CollectSecondarySpecialActors(Shared_World *scene) {
  MatchRules_DrawFragTagSkin(&g_gameSettings.counters);
 }
 
-/* Remaps every 4-bit pixel of every image in each of the 256 entries of a table through the given
-   nibble table. */
-
 extern void OnScreen_GetImageEntry(void *table, s32 index, void **out, u8 *tag);
 
-void Scene_RemapFourBitImagePixels(void *unused0, void *table, u8 *remap) {
-    s32 i;
-    void *data;
-    u8 tag;
-    ImageSet *set;
-    struct IntPair *image;
-    s32 rows;
-    s32 columns;
-    u32 count;
-    u8 *pixel;
-    s32 hi;
-    s32 lo;
-    s32 end;
-    s32 width;
-    s32 height;
-
-    i = 0;
-    end = -1;
-    for (; i < 256; i++) {
-        end = -1;
+/* Remaps every 4-bit pixel of every image in each of the 256 entries of a table through the given
+   nibble table. An entry holds its images row by row, each a width and height pair and then its pixels. */
+static void remapImageTable(void *table, const u8 *remap) {
+    for (s32 i = 0; i < 256; i++) {
+        void *data;
+        u8 tag;
         OnScreen_GetImageEntry(table, i, &data, &tag);
-        rows = data == 0;
-        if (rows) {
+        if (data == 0) {
             continue;
         }
-        set = data;
-        rows = set->rows;
-        rows--;
-        image = (struct IntPair *)(set + 1);
-        while (1) {
-            if (rows == end) {
-                break;
-            }
-            columns = set->columns;
-            columns--;
-            for (; columns != end; columns--) {
-                width = image->first;
-                height = image->second;
-                count = (u32)(width * height) >> 1;
-                pixel = (u8 *)(image + 1);
-                while (count--) {
-                    hi = *pixel >> 4;
-                    lo = *pixel & 0xF;
-                    hi = remap[hi];
-                    lo = remap[lo];
-                    *pixel = (hi << 4) | lo;
-                    pixel++;
+        const ImageSet *set = data;
+        struct IntPair *image = (struct IntPair *)((ImageSet *)data + 1);
+        for (s32 row = 0; row < set->rows; row++) {
+            for (s32 column = 0; column < set->columns; column++) {
+                const u32 bytes = ((u32)image->first * (u32)image->second) >> 1u;
+                u8 *pixel = (u8 *)(image + 1);
+                for (u32 n = 0; n < bytes; n++, pixel++) {
+                    const u32 value = *pixel;
+                    *pixel = (u8)(((u32)remap[value >> 4u] << 4u) | (u32)remap[value & 0xFu]);
                 }
-                image = (struct IntPair *)((u8 *)image + ((u32)(width * height) >> 1));
-                image++;
+                image = (struct IntPair *)((u8 *)image + bytes) + 1;
             }
-            rows--;
         }
     }
 }
 
-/* Remaps every 4-bit pixel of every image in each of the 256 entries of a resource through the nibble table g_imageLowBoostNibbleRemap, once the resource has been loaded by Ppdecom_UnpackResource_SceneUnpackimageswithhighboost. */
+void Scene_RemapFourBitImagePixels(void *unused0, void *table, u8 *remap) {
+    (void)unused0;
+    remapImageTable(table, remap);
+}
+
+/* Remaps the images of a resource through the nibble table g_imageLowBoostNibbleRemap, once the resource has been loaded. */
 
 extern s32 Ppdecom_UnpackResource(void *resource, s32 flags);
 
 void Scene_UnpackImagesWithLowBoost(void *unused0, void **resource) {
-    s32 i;
-    void *data;
-    u8 tag;
-    void *table;
-    u8 *remap;
-    ImageSet *set;
-    struct IntPair *image;
-    s32 rows;
-    s32 columns;
-    u32 count;
-    u8 *pixel;
-    s32 hi;
-    s32 lo;
-    s32 end;
-    s32 width;
-    s32 height;
-
-    end = Ppdecom_UnpackResource(resource, 0) == 0;
-    if (end) {
-        return;
+    (void)unused0;
+    if (Ppdecom_UnpackResource((void *)resource, 0) != 0) {
+        remapImageTable(*resource, g_imageLowBoostNibbleRemap);
     }
-    table = ((void *)(*(void **)resource));
-    remap = g_imageLowBoostNibbleRemap;
-    do {
-        for (i = 0; i < 256; i++) {
-            end = -1;
-            OnScreen_GetImageEntry(table, i, &data, &tag);
-            if (data == 0) {
-                continue;
-            }
-            set = data;
-            rows = set->rows;
-            rows--;
-            image = (struct IntPair *)(set + 1);
-            while (1) {
-                if (rows == end) {
-                    break;
-                }
-                columns = set->columns;
-                columns--;
-                for (; columns != end; columns--) {
-                    width = image->first;
-                    height = image->second;
-                    count = (u32)(width * height) >> 1;
-                    pixel = (u8 *)(image + 1);
-                    while (count--) {
-                        hi = *pixel >> 4;
-                        lo = *pixel & 0xF;
-                        hi = remap[hi];
-                        lo = remap[lo];
-                        *pixel = (hi << 4) | lo;
-                        pixel++;
-                    }
-                    image = (struct IntPair *)((u8 *)image + ((u32)(width * height) >> 1));
-                    image++;
-                }
-                rows--;
-            }
-        }
-    } while (0);
 }
 
-/* Remaps every 4-bit pixel of every image in each of the 256 entries of a resource through the nibble table g_imageHighBoostNibbleRemap, once the resource has been loaded by Ppdecom_UnpackResource_SceneUnpackimageswithhighboost. Adapted from Scene_UnpackImagesWithLowBoost with the nibble table changed to g_imageHighBoostNibbleRemap. */
+/* Remaps the images of a resource through the nibble table g_imageHighBoostNibbleRemap, once the resource has been loaded. */
 
 void Scene_UnpackImagesWithHighBoost(void *unused0, void **resource) {
-    s32 i;
-    void *data;
-    u8 tag;
-    void *table;
-    u8 *remap;
-    ImageSet *set;
-    struct IntPair *image;
-    s32 rows;
-    s32 columns;
-    u32 count;
-    u8 *pixel;
-    s32 hi;
-    s32 lo;
-    s32 end;
-    s32 width;
-    s32 height;
-
-    end = Ppdecom_UnpackResource(resource, 0) == 0;
-    if (end) {
-        return;
+    (void)unused0;
+    if (Ppdecom_UnpackResource((void *)resource, 0) != 0) {
+        remapImageTable(*resource, g_imageHighBoostNibbleRemap);
     }
-    table = ((void *)(*(void **)resource));
-    remap = g_imageHighBoostNibbleRemap;
-    do {
-        for (i = 0; i < 256; i++) {
-            end = -1;
-            OnScreen_GetImageEntry(table, i, &data, &tag);
-            if (data == 0) {
-                continue;
-            }
-            set = data;
-            rows = set->rows;
-            rows--;
-            image = (struct IntPair *)(set + 1);
-            while (1) {
-                if (rows == end) {
-                    break;
-                }
-                columns = set->columns;
-                columns--;
-                for (; columns != end; columns--) {
-                    width = image->first;
-                    height = image->second;
-                    count = (u32)(width * height) >> 1;
-                    pixel = (u8 *)(image + 1);
-                    while (count--) {
-                        hi = *pixel >> 4;
-                        lo = *pixel & 0xF;
-                        hi = remap[hi];
-                        lo = remap[lo];
-                        *pixel = (hi << 4) | lo;
-                        pixel++;
-                    }
-                    image = (struct IntPair *)((u8 *)image + ((u32)(width * height) >> 1));
-                    image++;
-                }
-                rows--;
-            }
-        }
-    } while (0);
 }
 
 /* ROM-grounded data: src/g_scene_TestNearbyActiveActorConstantWords_SceneUnpackimageswithhighboost.c */
@@ -236,42 +96,16 @@ const float g_scene_TestNearbyActiveActorConstantWords[1] = {
 
 s32 Scene_TestSectorSectionTwoEntries(Shared_World *world)
 {
-  Shared_World *elem;
-  s32 i;
-  void *field;
-  char *unusedPointer1;
-  void *ret;
-  s32 count;
-  count = world->sectorCount;
-  if (count <= 0)
-  {
-    return 0;
-  }
-  i = 0;
-  elem = world;
-  do
-  {
-    field = ((void *)(world->sectors[i].resource));
+    for (s32 i = 0; i < world->sectorCount; i++) {
+        void **resource = (void **)world->sectors[i].resource;
 #line 254
-    ret = GetPackSection(*((void **) field), 2);
+        const struct IntPair *section = GetPackSection(*resource, 2);
 #line 255
-    if ((((struct IntPair *)ret)->second) != 0)
-    {
-      if (world || i)
-      {
-        return 1;
-      }
-      else
-      {
-        return 1;
-      }
+        if (section->second != 0) {
+            return 1;
+        }
     }
-    count = world->sectorCount;
-    i += 1;
-
-  }
-  while (i < count);
-  return 0;
+    return 0;
 }
 
 /** Return an indexed record from the table at object offset 0xAC. */
@@ -310,5 +144,3 @@ s32 Scene_ClassifyNearbySpecialActor(SharedPlayer *player, CVector3 *rightVector
     }
     return 0;
 }
-
-

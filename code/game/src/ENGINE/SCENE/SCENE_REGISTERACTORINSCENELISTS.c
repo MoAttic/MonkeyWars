@@ -89,7 +89,7 @@ s32 Scene_QueueTriggerTimer(Shared_World *world, Record14 *trigger) {
     }
     val = recordValue((s32) trigger->lifetime);
     ((CActiveLink *)(rec))->remaining = val;
-    flag = trigger->flags & 2;
+    flag = (s32)((u32)trigger->flags & 2u);
     if (flag != 0) {
         ((CActiveLink *)(rec))->remaining = val * g_triggerTimerFrameScale;
     }
@@ -125,7 +125,7 @@ void Scene_UpdateTriggerTimers(void *world) {
             next = ((void *)(((CActiveLink *)(node))->next));
 #line 113
             expired = remove;
-            if (((Record14 *)(object))->flags & 2) {
+            if ((u32)((Record14 *)(object))->flags & 2u) {
                 value = ((CActiveLink *)(node))->remaining - g_frameElapsedTime;
                 ((CActiveLink *)(node))->remaining = value;
                 if (value <= zero) {
@@ -177,7 +177,7 @@ void Scene_SampleWorldLighting(Shared_World *world, CVector3 *position, Shared_P
         *out = g_playerModelLighting[0];
     } else {
         Scene_FindLightVolumes(world, position, volumes, &count);
-        Scene_SampleVolumeLighting(volumes, count, position, out);
+        Scene_SampleVolumeLighting((void *)volumes, count, position, out);
     }
 }
 
@@ -226,11 +226,19 @@ SharedPlayer *Scene_FindNearestObjectToFirstPlayer(Shared_World *world) {
     player = Playerai_GetFirstPlayer(&g_gameSession.menu[0]);
     best = 9999999;
     nearest = 0;
+    if (player == 0) {
+        return 0;
+    }
     for (i = 0; i < world->count; i++) {
         object = ((SharedPlayer *)(world->objects[i]));
 #line 220
         Graphu64_SubtractVectors(&delta, &object->actor.position0, &player->actor.position0);
-        distance = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+        const f32 length = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+        /* A position that is not finite, or past the starting bound, is never the nearest. */
+        if (!(length < 10000000.0f)) {
+            continue;
+        }
+        distance = (s32)length;
         if (distance <= best) {
             nearest = object;
             best = distance;
@@ -283,12 +291,12 @@ void Scene_RegisterActorInSceneLists(Shared_World *world, LevelActor *object) {
 #line 268
             ((world->kind1[n]) = (object));
 #line 269
-            object->behavior.kind1Slot = world->kind1Count++;
+            object->behavior.kind1Slot = (s8)world->kind1Count++;
         }
     }
     {
         s32 n = world->flaggedCount;
-        if (n < 32 && (object->flags & 2)) {
+        if (n < 32 && ((u32)object->flags & 2u)) {
             ((world->flagged[n]) = (object));
 #line 277
             world->flaggedCount = n + 1;

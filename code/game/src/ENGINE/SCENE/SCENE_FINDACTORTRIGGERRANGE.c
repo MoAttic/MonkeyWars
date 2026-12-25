@@ -41,7 +41,7 @@ void *Scene_ResolveFloorPolygon(void *triangle, CVector3 *position) {
     if (triangle != 0 &&
         Region_IsPointInTriangleXZ(triangle, position->x,
                           position->z) != 0) {
-        if (!(((Node75 *)triangle)->flags & 0x40)) {
+        if (!((u32)((Node75 *)triangle)->flags & 0x40u)) {
             return triangle;
         }
         lower = Region_GetPolygonHeight(triangle,
@@ -125,19 +125,18 @@ void Scene_FindActorTriggerRange(char *world, void *levelActor, uintptr_t *first
     s32 last;
     s32 index;
     uintptr_t first;
-    s32 lastOffset;
+    s32 actorCount;
     s32 sortedGroupRangeResult;
     uintptr_t recordIndex;
     s32 recordCount;
 
-    if (!(((LevelActor *)levelActor)->flags & 0x80000)) {
+    if (!((u32)((LevelActor *)levelActor)->flags & 0x80000u)) {
         first = ((uintptr_t)((Shared_World *)world)->actors);
+        actorCount = ((Shared_World *)world)->actorCount;
         index = -1;
-        if (((uintptr_t)(levelActor)) >= first) {
-            lastOffset = ((Shared_World *)world)->actorCount * sizeof(LevelActor);
-            lastOffset -= sizeof(LevelActor);
-            if (first + lastOffset >= ((uintptr_t)(levelActor))) {
-                index = (((uintptr_t)(levelActor)) - first) / sizeof(LevelActor);
+        if (actorCount > 0 && ((uintptr_t)(levelActor)) >= first) {
+            if (first + (size_t)(actorCount - 1) * sizeof(LevelActor) >= ((uintptr_t)(levelActor))) {
+                index = (s32)((((uintptr_t)(levelActor)) - first) / sizeof(LevelActor));
 #line 130
             }
         }
@@ -199,21 +198,19 @@ void Scene_ActivateTriggersOfKind(Shared_World *world, s32 triggerKind) {
 s32 Scene_TestTriggerKindFlags(char *object, s32 type) {
     s32 index;
     Record14 *record;
-    u8 *flags;
 
     index = ((Shared_World *)object)->recordCount;
     record = ((Record14 *)(((Shared_World *)object)->recordArray));
 #line 190
     index--;
     if (index != -1) {
-        flags = &record->flags;
         do {
-            if (flags[1] == type &&
-                (*flags & 0x40) == 0) {
+            if (record->kind == type &&
+                ((u32)record->flags & 0x40u) == 0u) {
                 return 0;
             }
             index--;
-            flags += sizeof(Record14);
+            record++;
         } while (index != -1);
     }
 
@@ -224,7 +221,7 @@ s32 Scene_TestTriggerKindFlags(char *object, s32 type) {
     if (index != -1) {
         do {
             if (record->kind == type &&
-                (record->flags & 0x40) == 0) {
+                ((u32)record->flags & 0x40u) == 0u) {
                 return 0;
             }
             index--;

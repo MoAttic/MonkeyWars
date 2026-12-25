@@ -29,12 +29,12 @@ void Scene_UpdateAndDrawWorld(void *world) {
     state = world;
     input = &g_gameSettings;
     old_flags = g_litGeometryResourceKeyFlags;
-    g_litGeometryResourceKeyFlags = input->lightingGamma;
-    if (input->flags & 0x4000) {
-        g_litGeometryResourceKeyFlags |= 0x100;
+    g_litGeometryResourceKeyFlags = (s32)input->lightingGamma;
+    if ((u32)input->flags & 0x4000u) {
+        g_litGeometryResourceKeyFlags = (s32)((u32)g_litGeometryResourceKeyFlags | 0x100u);
     }
-    if (input->flags & 0x8000) {
-        g_litGeometryResourceKeyFlags |= 0x200;
+    if ((u32)input->flags & 0x8000u) {
+        g_litGeometryResourceKeyFlags = (s32)((u32)g_litGeometryResourceKeyFlags | 0x200u);
     }
     if (old_flags != g_litGeometryResourceKeyFlags) {
         g_litGeometryResourceKeysChanged = 1;
@@ -115,7 +115,7 @@ void Scene_UpdateActorsAndRoundState(void *world) {
             if (!(flags & skip_mask)) {
                 Gobjinst_UpdateActorController(object);
             }
-            if ((((LevelActor *)object)->flags & remove_mask) == remove_value) {
+            if (((u32)((LevelActor *)object)->flags & remove_mask) == remove_value) {
                 Gobjinst_UpdateActorRootDisplacement(object);
             }
             g_frameElapsedTime = saved_delta;
@@ -127,31 +127,19 @@ first_pass_done:
     }
     if (Playerai_BeginRoundEnd((void *)g_gameSession.menu)) {
         G_MusicPlay(MUSIC_TRACK_MENU);
-        {
-        s32 sw_mode_value = g_gameSettings.controllerMode;
-        if ((unsigned int)sw_mode_value > 4) {
-            goto sw_mode_default;
-        }
-        switch (sw_mode_value) {
-        case 0: goto sw_mode_0;
-        case 1: goto sw_mode_1;
-        case 2: goto sw_mode_0;
-        case 3: goto sw_mode_1;
-        case 4: goto sw_mode_1;
-        }
-    }
-    do {
-        sw_mode_0:
-        sw_mode_2:
+        switch (g_gameSettings.controllerMode) {
+        case 0:
+        case 2:
             Frontend_InitMatchResultsMenu();
             break;
-        sw_mode_1:
-        sw_mode_3:
-        sw_mode_4:
+        case 1:
+        case 3:
+        case 4:
             Achieve_OpenResultsFrontend();
             break;
-    sw_mode_default:;
-    } while (0);
+        default:
+            break;
+        }
     }
     if (count < total) {
         objectp = objects + count;
@@ -161,7 +149,7 @@ first_pass_done:
             saved_delta = g_frameElapsedTime;
             Gobjinst_UpdateActorController(object);
             count++;
-            if (((LevelActor *)object)->flags & 0x2000) {
+            if ((u32)((LevelActor *)object)->flags & 0x2000u) {
                 Gobjinst_UpdateActorRootDisplacement(object);
             }
             g_frameElapsedTime = saved_delta;
@@ -214,8 +202,6 @@ void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
             y = staticObject->bounds.min.y + staticObject->bounds.max.y + oy;
             z = staticObject->bounds.min.z + staticObject->bounds.max.z + oz;
             break;
-        case 1:
-        case 3:
         default:
             x = object->position0.x + object->position0.x + ox;
             y = object->position0.y + object->position0.y + oy;
@@ -238,6 +224,8 @@ void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
             break;
         case 1:
             Gobjinst_DrawVisibleCachedActor(object, camera);
+            break;
+        default:
             break;
         }
     }
@@ -265,6 +253,7 @@ void *Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
     f32 z;
     f32 dist;
     s32 cellCount;
+    s32 polyCount;
     s32 index;
     s32 i;
     u32 j;
@@ -273,6 +262,7 @@ void *Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
     }
     polygonTable = GetPackSection(((void *)(world->modelSections)), 2);
     polys = polygonTable->polygons;
+    polyCount = polygonTable->count;
     index = 0;
     i = 0;
     bestDist = 0.0f;
@@ -288,13 +278,13 @@ void *Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
             z = pos->z;
             if (!(cell->bounds.minZ <= z && z <= cell->bounds.maxZ)) goto skip_cell;
             j = 0;
-            if (cell->count != 0) {
+            if (cell->count != 0 && index < polyCount) {
                 /* Preserve the index-first address add emitted by the original compiler. */
                 poly = polys - -index;
                 do {
                     if (Region_IsPointInTriangleXZ(poly, pos->x, pos->z) != 0) {
                         floor = Region_GetPolygonHeight(poly, pos->x, pos->z);
-                        if (poly->flags & 0x40) {
+                        if ((u32)poly->flags & 0x40u) {
                             ceiling = Graphu64_GetTrianglePlaneHeight(poly, pos->x, pos->z);
                             if (floor <= pos->y && pos->y <= ceiling) {
                                 return ((uintptr_t)(poly));
@@ -312,11 +302,12 @@ void *Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
                     }
                     poly++;
                     index++;
-                } while (cell->count > ++j);
+                } while (cell->count > ++j && index < polyCount);
             }
             goto advance_cell;
         skip_cell:
-            index += cell->count;
+            /* A cell list that runs past the polygon table ends at it. */
+            index = index < polyCount && cell->count < (u32)(polyCount - index) ? index + (s32)cell->count : polyCount;
         advance_cell:
             i++;
         } while (i < cellCount);
@@ -352,10 +343,15 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
     for (i = 0; i < grid->cellCount; i++) {
         total += grid->cells[i].count;
     }
+    if (polygonTable->count < 0) {
+        total = 0;
+    } else if (total > (u32)polygonTable->count) {
+        total = (u32)polygonTable->count;
+    }
     /* The level is its polygon table, its polygon count and its first and last polygon. */
     {
         const uintptr_t tableAddress = (uintptr_t)polygonTable;
-        key = (u32)(tableAddress ^ (tableAddress >> 32)) ^ (total * 2654435761u);
+        key = (u32)(tableAddress ^ (tableAddress >> 32u)) ^ (total * 2654435761u);
     }
     polys = polygonTable->polygons;
     if (total != 0) {

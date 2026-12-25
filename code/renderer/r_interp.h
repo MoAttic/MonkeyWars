@@ -33,7 +33,7 @@ typedef enum {
 
 enum {
     R_INTERP_FLAG_NONE = 0u,
-    R_INTERP_FLAG_SNAP = 1u << 0
+    R_INTERP_FLAG_SNAP = 1u << 0u
 };
 
 typedef struct R_InterpState R_InterpState;

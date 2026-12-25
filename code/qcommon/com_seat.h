@@ -22,7 +22,7 @@ typedef enum {
 
 typedef enum {
     COM_HUD_LAYOUT_CENTRE = 0, /* the 4:3 inset of the cartridge */
-    COM_HUD_LAYOUT_CORNERS = 1,
+    COM_HUD_LAYOUT_CORNERS,
     COM_HUD_LAYOUT_COUNT
 } Com_HudLayout;
 

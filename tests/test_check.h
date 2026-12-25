@@ -6,7 +6,7 @@
 #include <stdlib.h>
 static inline void Test_Check(bool condition, const char *description) {
     if (!condition) {
-        fprintf(stderr, "FAIL: %s\n", description);
+        (void)fprintf(stderr, "FAIL: %s\n", description);
         exit(EXIT_FAILURE);
     }
 }

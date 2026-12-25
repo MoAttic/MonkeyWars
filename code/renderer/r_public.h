@@ -88,9 +88,9 @@ enum { R_FOG_LEVEL_OFF = 0, R_FOG_LEVEL_LINEAR = 1, R_FOG_LEVEL_VOLUMETRIC = 2 }
 enum { R_FOG_VOLUMETRIC_DENSITY_PER_MILLION = 450, R_FOG_VOLUMETRIC_FALLOFF_PER_MILLION = 1500 };
 typedef enum {
     R_CLEAR_NONE = 0,
-    R_CLEAR_COLOR = 1u << 0,
-    R_CLEAR_DEPTH = 1u << 1,
-    R_CLEAR_ALL = R_CLEAR_COLOR | R_CLEAR_DEPTH
+    R_CLEAR_COLOR = 1u << 0u,
+    R_CLEAR_DEPTH = 1u << 1u,
+    R_CLEAR_ALL = (1u << 0u) | (1u << 1u) /* colour and depth */
 } R_ClearFlags;
 
 typedef struct {
@@ -252,6 +252,7 @@ typedef struct R_Pass {
     R_LightState lighting;
     R_Mesh mesh;
     bool has_mesh;
+    uint8_t pad_has_mesh[sizeof(void *) - sizeof(bool)]; /* the alignment gap, named */
     const R_DrawState *draw_states;
     size_t draw_state_count;
     uint32_t texture_filter; /* R_TextureFilterMode */

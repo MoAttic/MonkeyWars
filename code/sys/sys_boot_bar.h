@@ -133,8 +133,9 @@ static inline bool sys_boot_text_layout(const SysBootFont *font, const char *tex
     for (size_t i = 0; i < length; ++i) {
         const unsigned index = (unsigned char)text[i] - SYS_BOOT_FONT_FIRST;
         if (text[i] != ' ' && font->widths[index] > 0 && font->ink_top[index] < font->ink_bottom[index]) {
-            const float cell_x = (float)((index % SYS_BOOT_FONT_COLUMNS) * font->cell_w);
-            const float cell_y = (float)((index / SYS_BOOT_FONT_COLUMNS) * font->cell_h);
+            const unsigned column = index % SYS_BOOT_FONT_COLUMNS, row = index / SYS_BOOT_FONT_COLUMNS;
+            const float cell_x = (float)(column * font->cell_w);
+            const float cell_y = (float)(row * font->cell_h);
             out->glyphs[out->count++] = (SysBootGlyph){
                 .x = left + pen * scale,
                 .y = top_y,

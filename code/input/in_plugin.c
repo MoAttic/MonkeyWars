@@ -119,7 +119,26 @@ static void menu_keys_follow(const MoTechInputEvent *event, bool down)
 }
 
 /**
- * Starts the frame: edges clear, console transitions release held keys and a changed bind table rebuilds the map.
+ * Centres every analog and scripted stick on the map. An open console takes no axis event, so a stick held when it opens
+ * would otherwise stay deflected, also after it is let go.
+ */
+static void centre_sticks(void)
+{
+    static const uint32_t axes[] = {
+        IN_PAD_ANALOG_BASE + 0, IN_PAD_ANALOG_BASE + 1, IN_PAD_ANALOG_BASE + 2, IN_PAD_ANALOG_BASE + 3, /* SDL sticks */
+        IN_PAD_SCRIPT_BASE + IN_ACT_STICK_RIGHT, IN_PAD_SCRIPT_BASE + IN_ACT_STICK_UP,
+    };
+    for (int player = 0; player < IN_PLAYERS; ++player)
+        for (size_t i = 0; i < sizeof axes / sizeof axes[0]; ++i) {
+            const MoTechInputEvent centre = {
+                .type = MOTECH_INPUT_AXIS, .device = MOTECH_DEVICE_GAMEPAD, .code = IN_CODE_PAD(player, axes[i])};
+            motech_input_handle_event(map, &centre);
+        }
+}
+
+/**
+ * Starts the frame: edges clear, console transitions release held keys and centre held sticks, and a changed bind table
+ * rebuilds the map.
  */
 static void frame_begin(void)
 {
@@ -146,6 +165,7 @@ static void frame_begin(void)
                 motech_input_handle_event(map, &releases[i]);
                 menu_keys_follow(&releases[i], false);
             }
+            centre_sticks();
         }
     }
     motech_input_begin_frame(map);

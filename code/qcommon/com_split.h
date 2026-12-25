@@ -21,7 +21,7 @@ typedef enum {
 } Com_SplitStatus;
 
 /** The values of the g_twoPlayerLayout cvar: side by side columns, or stacked rows. */
-typedef enum { COM_SPLIT_LAYOUT_COLUMNS = 0, COM_SPLIT_LAYOUT_ROWS = 1, COM_SPLIT_LAYOUT_COUNT } Com_SplitLayout;
+typedef enum { COM_SPLIT_LAYOUT_COLUMNS = 0, COM_SPLIT_LAYOUT_ROWS, COM_SPLIT_LAYOUT_COUNT } Com_SplitLayout;
 
 /** The values of the g_threePlayerLayout cvar: where the third view of three stands in the lower half. */
 typedef enum {

@@ -85,6 +85,7 @@ typedef struct {
      * loaded before the draw's tag, and the three matrices above are ignored. For a draw that sits inside a guest
      * view, such as the sky fan, which loads only its model view and keeps the camera projection. */
     bool use_guest_matrices;
+    uint8_t pad_use_guest_matrices[sizeof(void *) - sizeof(bool)]; /* this and the other pad_ fields name alignment gaps */
     const R_Vertex *vertices;
     size_t vertex_count;
     /* Optional model space normals, one per vertex. Needed only when lit. */
@@ -114,6 +115,7 @@ typedef struct {
      * the depth image mid frame, before the first person weapon or the next split screen panel). Every other field is
      * ignored. A marker with no draw after it clears nothing. Make one with R_DrawDepthClear. */
     bool depth_clear;
+    uint8_t pad_depth_clear[3];
     /* Viewport and scissor in a design space of ref_width x ref_height with the origin at the top left, scaled to the
      * target surface at draw time. With ref_width 0 they are in surface pixels. A disabled viewport covers the
      * whole surface. */
@@ -128,15 +130,18 @@ typedef struct {
     /* When fit_frame and has_frame_box are both set, frame_box [x, y, width, height] in target pixels overrides the
      * default centred 4:3 frame (used by the Container layout to lock 3D preview bays to solved rail cutouts). */
     bool has_frame_box;
+    uint8_t pad_has_frame_box[2];
     float frame_box[4];
     /* When has_scissor_limit is set, scissor_limit [x0, y0, x1, y1] in target pixels cuts the draw's scissor, or becomes
      * its scissor when it has none (a menu 3D preview kept strictly inside the inner bezel of its bay). */
     bool has_scissor_limit;
+    uint8_t pad_has_scissor_limit[3];
     float scissor_limit[4];
     /* Per draw colour constants for an animated combiner. With override_colors set they replace the material's primitive
      * colour, environment colour and tint for this draw only. They are not part of the material, so a colour that changes
      * every frame registers no new material. Keep the material's own values when the flag is clear. */
     bool override_colors;
+    uint8_t pad_override_colors[3];
     float prim_color[4];
     float env_color[4];
     float tint_color[3];

@@ -65,6 +65,8 @@ rage_test_layer(slice code/audio/tests s_test_audio_stall s_test_audio_clock_swe
     s_test_out s_test_music
     # The options table reopens a real SDL dummy stream over and over, and each close waits out a device buffer.
     s_test_options)
+# The asset test loads the UI art from disk and composites tall rocks and huge pictures.
+rage_test_layer(slice code/ui/tests ui_test_assets)
 # Every render of every matrix rate through the renderer plugin.
 rage_test_layer(slice tests/framerate framerate_cadence)
 # The section cache runs over faked level, job pool and fatal seams, so it belongs to the fast gate.

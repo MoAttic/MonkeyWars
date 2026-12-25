@@ -73,12 +73,12 @@ bool UI_SceneActive(void) {
 }
 size_t R_FontMissingGlyphs(int language, char *out, size_t cap) {
     (void)language;
-    snprintf(out, cap, "%s", s_missingFont ? "0A" : "");
+    (void)snprintf(out, cap, "%s", s_missingFont ? "0A" : "");
     return s_missingFont ? 2u : 0u;
 }
 size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap) {
     (void)language;
-    snprintf(out, cap, "%s", s_missingConsole ? "~" : "");
+    (void)snprintf(out, cap, "%s", s_missingConsole ? "~" : "");
     return s_missingConsole ? 1u : 0u;
 }
 
@@ -292,9 +292,10 @@ static void sprites(void) {
     Test_Check(g_record.images == 2 && g_record.unlocks == 1, "a flash corner draws its coverage");
 
     Test_Reset();
-    Text_DrawTileGrid(&g_resourceTable, 0, INT16_MAX, INT16_MIN, 1, 1, 1);
+    void *const handle = (void *)&g_resourceTable;
+    Text_DrawTileGrid(handle, 0, INT16_MAX, INT16_MIN, 1, 1, 1);
     Text_DrawTileGrid(NULL, 0, 0, 0, 1, 1, 1);
-    Text_RememberGlyph(&g_resourceTable, 0, 1, 'A');
+    Text_RememberGlyph(handle, 0, 1, 'A');
     Text_RememberGlyphCell(NULL, 0, 1, 'A', 12);
     Test_Check(g_record.images == 2 && g_record.cells == 1,
                "a missing handle draws and remembers nothing");
@@ -304,7 +305,7 @@ static void sprites(void) {
     OnScreen_DrawSpriteResource(1, 0, 0, 0, 1, 1, 1, 0xffffffffu);
     Test_Check(g_record.images == 4, "a colour sprite draws every tile of its rows and columns");
     OnScreen_DrawFlareSpriteNative(1, 0, 0, 1, 1, env);
-    Text_RememberGlyph(&g_resourceTable, 0, 1, 'A');
+    Text_RememberGlyph(handle, 0, 1, 'A');
     Test_Check(g_record.images == 4 && g_record.cells == 0,
                "a colour image is neither a flare nor a glyph");
 
@@ -464,7 +465,7 @@ static void text(void) {
     g_creditsTextDrawingEnabled = 6;
     for (int i = 0; i < TICK_RATES; ++i) {
         char expected[16];
-        snprintf(expected, sizeof expected, "%d FPS", k_rates[i]);
+        (void)snprintf(expected, sizeof expected, "%d FPS", k_rates[i]);
         Test_Reset();
         Onscrn_DrawFrameRate(k_rates[i], 480, 360, 255);
         Test_Check(g_record.texts == 2 && strcmp(g_record.text, expected) == 0,

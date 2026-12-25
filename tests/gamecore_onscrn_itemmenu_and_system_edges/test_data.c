@@ -10,7 +10,7 @@
 int32_t g_firstStatusBarMoverScript[4] = {1, 10, 20, 6};
 int32_t g_secondStatusBarMoverScript[4] = {1, 10, 20, 6};
 
-#define ROW(name) extern unsigned short name[]
+#define ROW(name) extern unsigned short(name)[]
 #define CAPACITY(n) ROW(g_weaponAmmoSlotCapacity##n)
 #define COST(n) ROW(g_weaponAmmoResourceCost##n)
 #define NEED(a) ROW(g_WeaponRequirementItemId##a##UsRev1)

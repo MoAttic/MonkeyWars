@@ -30,9 +30,9 @@ _Noreturn void G_Fatal(const char *format, ...) {
     }
     va_list args;
     va_start(args, format);
-    vfprintf(stderr, format, args);
+    (void)vfprintf(stderr, format, args);
     va_end(args);
-    fputc('\n', stderr);
+    (void)fputc('\n', stderr);
     exit(EXIT_FAILURE);
 }
 
@@ -137,7 +137,7 @@ int R_HudImage(R_TextureHandle texture, const R_Quad *quad, const uint8_t rgba[4
 int R_HudTextXY(const char *utf8, float x, float y, float scale_x, float scale_y,
                 const uint8_t rgba[4]) {
     ++g_record.texts;
-    snprintf(g_record.text, sizeof g_record.text, "%s", utf8);
+    (void)snprintf(g_record.text, sizeof g_record.text, "%s", utf8);
     g_record.textX = x;
     g_record.textY = y;
     g_record.textScaleX = scale_x;

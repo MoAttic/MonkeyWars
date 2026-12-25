@@ -162,7 +162,7 @@ static void update(void) {
     s_selectResult = 1;
     s_updateResult = 1;
     s_updated = 0;
-    player->inputFlags = 0xFFFFFFFF;
+    player->inputFlags = -1;
     for (int tick = 0; tick < 5; ++tick) {
         ItemMenu_UpdateToggleMenu(toggle, player);
     }

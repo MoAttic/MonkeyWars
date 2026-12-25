@@ -58,8 +58,9 @@ static inline TestImage *TestImage_Table(int count, size_t dataSize, uint8_t tag
     memcpy(image->table, &shortCount, sizeof shortCount);
     for (int i = 0; i < count; ++i) {
         const int32_t offset = (int32_t)head;
-        memcpy(image->table + 8 + i * 8, &offset, sizeof offset);
-        image->table[8 + i * 8 + 4] = tag;
+        uint8_t *row = image->table + 8u + (size_t)i * 8u;
+        memcpy(row, &offset, sizeof offset);
+        row[4] = tag;
     }
     *data = image->table + head;
     return image;

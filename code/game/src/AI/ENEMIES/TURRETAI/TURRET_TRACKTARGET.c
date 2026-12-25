@@ -13,6 +13,7 @@
 #include "COMMON/REC.H"
 #include "COMMON/GRAPHICS_MATRIX_AND_VECTOR_MATH.H"
 #include "COMMON/TRIPLE.H"
+#include <math.h>
 #include "stddef.h"
 #include "TYPES.H"
 #include "AI/ENEMIES/TURRETAI.H"
@@ -31,6 +32,12 @@ void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth);
 void Barrel_StopActorLoopingSound(void *actor, void *soundState);
 
 f32 Graphu64_ApproachValue(f32 current, f32 target, f32 rate);
+
+/* Wrapping an infinite or huge angle never ends, so an angle far past any turn is put back to zero. */
+static inline void navResetAngle(f32 *angle) {
+    if (!(fabsf(*angle) <= 10000.0f)) *angle = 0.0f; }
+static inline s32 navIsPlace(CVector3 *p) { return isfinite(p->x) && isfinite(p->y) && isfinite(p->z); }
+static inline f32 navHeight(f32 height) { return isfinite(height) ? height : 0.0f; }
 
 /* The result workspace shared by both target searches. */
 static inline void navRotation(CQuatern *q,CVector3 *aim) {
@@ -83,6 +90,8 @@ s32 Turret_TrackTarget(NavActor *actor,Dest *riderState) {
 
     inFireCone = 0;
     turret = &((struct NavigationTrack *)(actor->player.actor.definition))->segment;
+    navResetAngle(&actor->player.actor.yaw);
+    navResetAngle(&riderState->height9C);
 #line 92
     work.heading = actor->player.actor.yaw - riderState->height9C;
     Graphu64_WrapPeriodicValue(&work.heading);
@@ -96,14 +105,18 @@ s32 Turret_TrackTarget(NavActor *actor,Dest *riderState) {
         break;
     }
     target = ((SharedPlayer *)(riderState->anchorTarget));
+    /* A target or turret at no place gives no aim: the turret treats the target as lost. */
+    if (target != NULL && !(navIsPlace(&actor->player.actor.position0) && navIsPlace(&target->actor.position0))) {
+        target = NULL;
+    }
 #line 104
     if ((target != NULL) && (work.goals[0].m_XZDistFrom <= turret->m_SightRadius)) {
         heightScale = k_turretAimHeightScale;
         work.origin.v=actor->player.actor.position0;
-        desiredSpeed=Gobjinst_GetActorHeight(&actor->player);
+        desiredSpeed=navHeight(Gobjinst_GetActorHeight(&actor->player));
         work.origin.v.y+=desiredSpeed*heightScale;
         work.destination.v=target->actor.position0;
-        desiredSpeed=Gobjinst_GetActorHeight(target);
+        desiredSpeed=navHeight(Gobjinst_GetActorHeight(target));
         work.destination.v.y+=desiredSpeed*heightScale;
         work.aim.v.x = riderState->tilt.x;
         work.aim.v.y = riderState->tilt.y;

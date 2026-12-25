@@ -71,13 +71,15 @@ void Turret_SpecialEffects(float (*actor)[4], Shared_PoseContext *event) {
 }
 
 void Turret_DecreaseHealth(struct LevelActor *actor, Dest *state, CDamageInfo *damage) {
-    s32 health;
+    s64 health;
 
-    health = state->health - damage->m_Hits;
+    health = (s64)state->health - damage->m_Hits;
     if (health < 0) {
         health = 0;
+    } else if (health > INT32_MAX) {
+        health = INT32_MAX;
     }
-    state->health = health;
+    state->health = (s32)health;
     if (health == 0) {
         Actor_RequestActorState(actor, state, 64);
     }

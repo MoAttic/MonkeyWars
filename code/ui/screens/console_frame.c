@@ -113,6 +113,10 @@ static int build_bays(MwuiNode out[BAY_NODES]) {
 
 void ConsoleFrame_Set(const ConsoleFrame *frame) {
     s_frame = frame ? *frame : (ConsoleFrame){0};
+    /* Words that fill their array leave no terminator, and the labels read them as strings. */
+    s_frame.heading[sizeof s_frame.heading - 1] = '\0';
+    s_frame.name[sizeof s_frame.name - 1] = '\0';
+    s_frame.strap[sizeof s_frame.strap - 1] = '\0';
 }
 
 const ConsoleFrame *ConsoleFrame_Get(void) {

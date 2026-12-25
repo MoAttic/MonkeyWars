@@ -6,6 +6,7 @@
 #include "ui/screens/title_state.h"
 
 #include <math.h>
+#include <stdint.h>
 
 static TitleWhooshPhase phase = TITLE_WHOOSH_IDLE;
 static TitleExit target = TITLE_EXIT_NONE;
@@ -131,7 +132,8 @@ int MatchWipe_Frame(void) {
     return wipe_frame;
 }
 
-static int prompt_ticks;
+/* Wide enough that a prompt left up at any tick rate never overflows. */
+static uint64_t prompt_ticks;
 static double prompt_phase = 1.0;
 
 /**
@@ -178,7 +180,9 @@ int TitlePrompt_Shown(void) {
  */
 float TitlePrompt_Alpha(void) {
     const double smooth_ticks = prompt_ticks > 0 ? (double)prompt_ticks - 1.0 + prompt_phase : 0.0;
-    const float phase_rad = (float)(smooth_ticks * (0.005 * (2000.0 / 60.0)));
+    /* Reduced to one turn in double, so the float cosine stays smooth however long the prompt has been up. */
+    const double turn = 6.28318530717958647692;
+    const float phase_rad = (float)fmod(smooth_ticks * (0.005 * (2000.0 / 60.0)), turn);
     const float alpha = (cosf(phase_rad) * 100.0f + 150.0f) / 255.0f;
     if (alpha < 0.0f)
         return 0.0f;

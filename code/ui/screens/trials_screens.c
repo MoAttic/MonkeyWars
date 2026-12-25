@@ -65,6 +65,10 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     if (G_TrialsCatalog(&catalog) != MOTECH_OK) {
         return nullptr;
     }
+    if (catalog.focus < 0 || catalog.focus >= TRIALS_LEVEL_COUNT) {
+        (void)fprintf(stderr, "trials: focus on trial %d\n", catalog.focus);
+        return nullptr;
+    }
     ConsoleFrame_Set(nullptr); /* the options that opened over the tree have closed */
     bays[count++] = (MwuiNode){.kind = MWUI_VIEWPORT, .id = TRIALS_ID_VIEW_UPPER, .window = 1, .cells = CONSOLE_BAY_FIGHTER};
     count = ConsoleFrame_Rack(bays, count, false, catalog.loadout[0].badge, catalog.loadout[0].badges);
@@ -320,7 +324,7 @@ static const char *badges_text(const char *key) {
     }
     if (strcmp(key, "badges.name") == 0) {
         char *slot = trials_slot();
-        (void)snprintf(slot, TRIALS_TEXT_SIZE, "%s", shown.name);
+        (void)snprintf(slot, TRIALS_TEXT_SIZE, "%.*s", (int)sizeof shown.name, shown.name);
         return slot;
     }
     if (strcmp(key, "badges.rank") == 0) {

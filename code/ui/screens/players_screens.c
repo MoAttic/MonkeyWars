@@ -7,6 +7,7 @@
  * so a bind or a setting edited by the game side shows on the next emit without a rebuild.
  */
 #include <ctype.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -167,7 +168,7 @@ static int row_of(const char *key, const char *prefix)
         return -1;
     char *end = nullptr;
     const long row = strtol(key + length, &end, 10);
-    return end != key + length && !*end && row >= 0 ? (int)row : -1;
+    return end != key + length && !*end && row >= 0 && row <= INT_MAX ? (int)row : -1;
 }
 
 /**
@@ -432,6 +433,8 @@ static const char *cell_text(int row, int slot)
 static const char *text_of(void *state, const char *key)
 {
     (void)state;
+    if (!key)
+        return nullptr;
     Players_CapturePoll();
     for (size_t i = 0; i < sizeof words / sizeof words[0]; ++i)
         if (!strcmp(words[i].key, key))
@@ -474,7 +477,7 @@ static const char *text_of(void *state, const char *key)
 static float level_of(void *state, int id)
 {
     (void)state;
-    const DeviceRow *row = device_row(id - PLAYERS_ID_ROW_FIRST);
+    const DeviceRow *row = id >= PLAYERS_ID_ROW_FIRST ? device_row(id - PLAYERS_ID_ROW_FIRST) : nullptr;
     if (!row || row->format != FORMAT_BAR)
         return 0.0f;
     int minimum = 0;

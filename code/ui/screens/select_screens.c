@@ -13,6 +13,7 @@
  * Pack characters fill squares beside the grid of character select, ring after ring, and the page is never narrower than
  * their rings: a window with less room shows the whole page smaller.
  */
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -414,7 +415,12 @@ static int character_focus(void *state, int seat) {
         return select->cursor[seat];
     }
     const int cell = select->seat[seat].cell;
-    return cell < UI_SELECT_ROSTER ? UI_SELECT_ID_CHARACTER_CELL + cell : UI_SELECT_ID_PACK_CELL + cell - UI_SELECT_ROSTER;
+    if (cell >= 0 && cell < UI_SELECT_ROSTER) {
+        return UI_SELECT_ID_CHARACTER_CELL + cell;
+    }
+    const int packs = select->packs < UI_SELECT_PACKS ? select->packs : UI_SELECT_PACKS;
+    return cell >= UI_SELECT_ROSTER && cell - UI_SELECT_ROSTER < packs ? UI_SELECT_ID_PACK_CELL + cell - UI_SELECT_ROSTER
+                                                                       : UI_SELECT_ID_NONE;
 }
 
 /**
@@ -568,7 +574,8 @@ static int equipment_focus(void *state, int seat) {
         return UI_SELECT_ID_NONE;
     }
     const UI_SelectLoadout *loadout = &select->loadout[seat];
-    return UI_SelectEquipRow(seat, loadout->fixed ? UI_SELECT_EQUIP_COLUMNS : loadout->column);
+    const int column = loadout->fixed ? UI_SELECT_EQUIP_COLUMNS : loadout->column;
+    return column >= 0 && column < UI_SELECT_EQUIP_ROWS ? UI_SelectEquipRow(seat, column) : UI_SELECT_ID_NONE;
 }
 
 /**
@@ -726,6 +733,15 @@ static const SelectWord k_words[] = {
 };
 
 /**
+ * Gives a value of the game's snapshot as words.
+ * @param text A buffer of UI_SELECT_TEXT bytes.
+ * @return The buffer, or nullptr for one that does not end.
+ */
+static const char *ended(const char *text) {
+    return memchr(text, '\0', UI_SELECT_TEXT) ? text : nullptr;
+}
+
+/**
  * Answers the words of a select text key.
  * @param user The select state.
  * @param key Text key a node names.
@@ -744,7 +760,7 @@ static const char *select_text(void *user, const char *key) {
     }
     if (strncmp(key, item, sizeof item - 1) == 0) {
         const int seat = key[sizeof item - 1] - '0';
-        return seat >= 0 && seat < UI_SELECT_PLAYERS && key[sizeof item] == '\0' ? state->loadout[seat].item : nullptr;
+        return seat >= 0 && seat < UI_SELECT_PLAYERS && key[sizeof item] == '\0' ? ended(state->loadout[seat].item) : nullptr;
     }
     if (strcmp(key, "select.skins.left") == 0) {
         return s_skins[0];
@@ -764,10 +780,10 @@ static const char *select_text(void *user, const char *key) {
     const bool named = strncmp(key, name, sizeof name - 1) == 0;
     if (named || strncmp(key, tier, sizeof tier - 1) == 0) {
         const int bot = key[sizeof name - 1] - '0';
-        if (bot < 0 || bot >= state->bots || key[sizeof name] != '\0') {
+        if (bot < 0 || bot >= UI_SELECT_BOTS || bot >= state->bots || key[sizeof name] != '\0') {
             return nullptr;
         }
-        return named ? state->join[bot].name : state->join[bot].tier;
+        return named ? ended(state->join[bot].name) : ended(state->join[bot].tier);
     }
     return nullptr;
 }
@@ -782,7 +798,7 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
         const MwuiCells *cells;
     } views[] = {{UI_SELECT_ID_CHARACTER_VIEW, k_bay}, {UI_SELECT_ID_EQUIP_VIEW, k_bay}, {UI_SELECT_ID_EQUIP_ITEM_VIEW, k_item},
                  {UI_SELECT_ID_TREE_VIEW, k_bay}};
-    if (!out || !(target_w > 0.0f) || !(target_h > 0.0f)) {
+    if (!out || !isfinite(target_w) || !isfinite(target_h) || !(target_w > 0.0f) || !(target_h > 0.0f)) {
         return MOTECH_ERR_INVALID;
     }
     for (size_t i = 0; i < sizeof views / sizeof views[0]; i++) {

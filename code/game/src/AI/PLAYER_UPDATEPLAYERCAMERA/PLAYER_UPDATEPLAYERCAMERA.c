@@ -373,14 +373,11 @@ void Player_DrawHeadsUpDisplay(SharedPlayer *player, GameplayCamera *view) {
                                 scaleY /= nameZoom;
                             }
                         }
-                        if (historyCount > 0U) {
-                            const s32 historyStop = Player_KillHistoryNext(historyHead);
-                            for (u32 adv = 0U; adv < historyCount && ((SharedPlayer *)player)->killHistoryTail != historyStop; adv++) {
-                                const s32 tailSlot = ((SharedPlayer *)player)->killHistoryTail;
-                                if (((SharedPlayer *)player)->killHistory[tailSlot] != NULL)
-                                    break;
-                                ((SharedPlayer *)player)->killHistoryTail = Player_KillHistoryNext(tailSlot);
-                            }
+                        for (u32 adv = 0U; adv < historyCount; adv++) {
+                            const s32 tailSlot = ((SharedPlayer *)player)->killHistoryTail;
+                            if (((SharedPlayer *)player)->killHistory[tailSlot] != NULL)
+                                break;
+                            ((SharedPlayer *)player)->killHistoryTail = Player_KillHistoryNext(tailSlot);
                         }
                     }
                 } HUD_ANCHOR_END();

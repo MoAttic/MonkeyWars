@@ -548,8 +548,7 @@ static void check_kill_history_ring_wrap(void)
                     }
                 }
             }
-            const s32 stop = Player_KillHistoryNext(head);
-            for (u32 adv = 0U; adv < count && tail != stop; ++adv) {
+            for (u32 adv = 0U; adv < count; ++adv) {
                 if (victims[tail] != 0)
                     break;
                 tail = Player_KillHistoryNext(tail);
@@ -571,8 +570,7 @@ static void check_kill_history_ring_wrap(void)
                 }
             }
         }
-        const s32 stop = Player_KillHistoryNext(head);
-        for (u32 adv = 0U; adv < count && tail != stop; ++adv) {
+        for (u32 adv = 0U; adv < count; ++adv) {
             if (victims[tail] != 0)
                 break;
             tail = Player_KillHistoryNext(tail);

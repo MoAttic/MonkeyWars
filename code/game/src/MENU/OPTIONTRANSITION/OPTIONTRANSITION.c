@@ -1,8 +1,8 @@
 /**
  * @module The match start notice, screen 25, the Quickmatch origin of a match, and the menu sweeps inside a match session.
  *
- * Choosing OPTIONS on the pause bay sounds the same whoosh and sweeps the bay to black, and the Options page opens behind
- * the last frame of the sweep.
+ * Choosing OPTIONS on the pause bay sounds the same whoosh and sweeps the bay to black. The Options page opens behind the
+ * last frame of the sweep, which lifts once the page stands open, so the page appears in one frame.
  *
  * Every entry to the notice (Quickmatch, Trials and Create Match) shows the same lines. Create Match and Trials show them in
  * the steel console of the setup pages, with the arena of the match in the lower bay. Accepting the notice sounds the
@@ -29,6 +29,7 @@
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_fade.h"
+#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
 extern void Stage_StartConfiguredMatch(void);
@@ -98,6 +99,9 @@ enum { NO_PAGE = -1 };
 /** The page the running wipe opens, NO_PAGE for the wipe over the match start notice. */
 static int s_wipe_page = NO_PAGE;
 
+/** Set while the page a sweep leads to opens under the black last frame of the sweep. */
+static bool s_uncovering;
+
 /**
  * Sounds the menu whoosh and starts the wipe over what is shown.
  * @return MOTECH_OK, or the status of the refused cue, which starts nothing.
@@ -118,7 +122,7 @@ static int wipe_start(void) {
 }
 
 int G_PauseSweepTo(int page) {
-    if (MatchWipe_Active()) {
+    if (MatchWipe_Active() || s_uncovering) {
         return MOTECH_OK;
     }
     const int status = wipe_start();
@@ -158,26 +162,30 @@ void G_PauseStartTick(void) {
     if (!G_PauseStartBlack()) {
         s_black_mode = NO_MODE;
     }
-    if (!MatchWipe_Active()) {
-        return;
-    }
     int status;
-    if (MatchWipe_Step()) {
-        if (s_wipe_page != NO_PAGE) {
-            /* The page opens under the closing wipe, which stays black while the bay gives way to it. */
-            status = UI_ScreenOpen(s_wipe_page);
-            s_wipe_page = NO_PAGE;
-        } else {
-            /* The veil takes over from the solid last frame of the wipe before any screen under it closes. */
-            s_black_mode = (int)g_gameSession.mode;
-            UI_FadeBuilt(255);
-            status = pause_start_match();
+    if (s_uncovering) {
+        if (!UI_SceneSettled(UI_LAYER_MENU)) {
+            return;
         }
+        s_uncovering = false;
+        status = UI_ScreenClose(TITLE_OWNER_MATCH_WIPE);
+    } else if (!MatchWipe_Active()) {
+        return;
+    } else if (!MatchWipe_Step()) {
+        status = UI_ScreenRefresh(TITLE_OWNER_MATCH_WIPE);
+    } else if (s_wipe_page != NO_PAGE) {
+        /* The black last frame stays over the layer while the bay gives way to the page. */
+        status = UI_ScreenOpen(s_wipe_page);
+        s_wipe_page = NO_PAGE;
+        s_uncovering = status == MOTECH_OK;
+    } else {
+        /* The veil takes over from the solid last frame of the wipe before any screen under it closes. */
+        s_black_mode = (int)g_gameSession.mode;
+        UI_FadeBuilt(255);
+        status = pause_start_match();
         if (status == MOTECH_OK) {
             status = UI_ScreenClose(TITLE_OWNER_MATCH_WIPE);
         }
-    } else {
-        status = UI_ScreenRefresh(TITLE_OWNER_MATCH_WIPE);
     }
     if (status != MOTECH_OK) {
         G_Fatal("the menu wipe failed: status %d", status);

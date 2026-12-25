@@ -197,9 +197,16 @@ static void check_pause_options_whoosh(void) {
                    "the sweep takes every built frame");
     }
     G_PauseStartTick();
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_PAGE_OPTIONS && UI_ScreenTop(UI_LAYER_COVER) == -1 &&
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_PAGE_OPTIONS && UI_ScreenTop(UI_LAYER_COVER) != -1 &&
                    !G_PauseStartBlack(),
-               "the Options page opens as the sweep ends, and the match is not held black");
+               "the Options page opens under the sweep, and the match is not held black");
+    for (int tick = 0; tick < MOST_TICKS && UI_ScreenTop(UI_LAYER_COVER) != -1; tick++) {
+        Test_Check(UI_SceneTopLayer() == UI_LAYER_COVER, "the sweep stays over the page while it opens");
+        UI_SceneTick(nullptr);
+        G_PauseStartTick();
+    }
+    Test_Check(UI_ScreenTop(UI_LAYER_COVER) == -1 && UI_SceneSettled(UI_LAYER_MENU),
+               "the sweep lifts once the page stands open");
     (void)run_change();
     Test_Check(UI_ScreenClose(PAUSE_PAGE_OPTIONS) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT,
                "Back shows the pause bay again");

@@ -149,8 +149,8 @@ int G_PauseNoticeKind(void);
 int G_PauseSweepTo(int page);
 
 /**
- * Steps the running wipe, one of its thirteen frames a built frame. When it ends it opens the page it leads to, or starts
- * the match the accepted notice asked for.
+ * Steps the running wipe, one of its thirteen frames a built frame. When it ends it opens the page it leads to and lifts
+ * once that page stands open, or starts the match the accepted notice asked for.
  */
 void G_PauseStartTick(void);
 

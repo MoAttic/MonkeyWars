@@ -23,7 +23,7 @@
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
-enum { OPTIONS = 20001, SETTLE_TICKS = 40 };
+enum { OPTIONS = 20001, SETTLE_TICKS = 64 };
 
 static bool in_match;
 

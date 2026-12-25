@@ -50,10 +50,10 @@ static const char *const k_spatial_values[] = {"off", "hrtf", "surround", nullpt
 /* Tab names of the Video options (20002) and Game options (20005) pages: port words, the cartridge has no tab strings. */
 static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "PICTURE", "INTERFACE"};
 static const char *const k_game_tabs[] = {"MATCH", "GENERAL", "N64"};
-/* The window sizes RESOLUTION steps through, smallest first. */
+/* The window sizes RESOLUTION steps through: the automatic size (0 by 0), then the fixed ones, smallest first. */
 static const struct {
     long width, height;
-} k_sizes[] = {{640, 480}, {960, 720}, {1280, 720}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3840, 2160}};
+} k_sizes[] = {{0, 0}, {640, 480}, {960, 720}, {1280, 720}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3840, 2160}};
 enum { SIZE_COUNT = sizeof k_sizes / sizeof k_sizes[0] };
 /* The FRAME RATE entries and the cap each one writes. The cartridge drew at most 30 pictures a second. */
 static const char *const k_rates[] = {"AUTO", "30 FPS (ORIGINAL)", "60 FPS", "120 FPS", "UNLIMITED"};
@@ -580,6 +580,10 @@ static int output_value(const OptRow *row, const char *set, char *out, size_t ca
         }
         if (!parse_whole(set, &number) || !cvar_whole(SYS_CVAR_WINDOW_HEIGHT, &height))
             return MOTECH_ERR_INVALID;
+        if (!number && !height) {
+            snprintf(out, capacity, "AUTO");
+            return MOTECH_OK;
+        }
         snprintf(out, capacity, "%ldX%ld", number, height);
         return MOTECH_OK;
     case OPT_ROW_FRAME_RATE:

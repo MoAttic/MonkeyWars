@@ -76,10 +76,10 @@ int main(void) {
     Test_Check(Sys_CvarInt(registry, SYS_CVAR_FULLSCREEN, &default_mode) == MOTECH_OK && default_mode == 1,
                "the window mode defaults to borderless desktop fullscreen, never an exclusive mode switch");
 
-    Test_Check(takes(registry, SYS_CVAR_WINDOW_WIDTH, "1280") && !takes(registry, SYS_CVAR_WINDOW_WIDTH, "0") &&
+    Test_Check(takes(registry, SYS_CVAR_WINDOW_WIDTH, "1280") && takes(registry, SYS_CVAR_WINDOW_WIDTH, "0") &&
                    !takes(registry, SYS_CVAR_WINDOW_WIDTH, "0640") && !takes(registry, SYS_CVAR_WINDOW_WIDTH, "wide") &&
                    !takes(registry, SYS_CVAR_WINDOW_WIDTH, ""),
-               "the window width is a plain positive number");
+               "the window width is a plain number, 0 for the automatic size");
     Test_Check(takes(registry, SYS_CVAR_FULLSCREEN, "1") && !takes(registry, SYS_CVAR_FULLSCREEN, "3"), "window mode 0 to 2");
     Test_Check(takes(registry, SYS_CVAR_VSYNC, "0") && !takes(registry, SYS_CVAR_VSYNC, "2"), "vsync is a toggle");
     Test_Check(takes(registry, SYS_CVAR_RENDERER, "vulkan") && !takes(registry, SYS_CVAR_RENDERER, "directx"),

@@ -25,6 +25,12 @@ static int s_cheats[4];
 /* The longest window side the window size cvars take. */
 enum { WINDOW_SIDE_MAX = 16384 };
 
+/* Writes a monitor or device name into an output slot, whole or as a failed check. */
+static void set_name(char slot[OPT_OUTPUT_NAME], const char *name) {
+    const int length = snprintf(slot, OPT_OUTPUT_NAME, "%s", name);
+    Test_Check(length >= 0 && length < OPT_OUTPUT_NAME, "the output name fits its slot");
+}
+
 int UI_ScreenRegister(const UI_ScreenDef *def) {
     s_defs[s_registered++] = *def;
     return MOTECH_OK;
@@ -138,15 +144,15 @@ static void check_display(MoTechCvarRegistry *cvars) {
 
     /* Outside a window the resolution is the display's own: shown, greyed and refused. */
     s_machine = (OptOutputs){.monitor_count = 2, .display_w = 2560, .display_h = 1440};
-    strcpy(s_machine.monitor[0], "DELL U2720Q");
-    strcpy(s_machine.monitor[1], "Samsung Odyssey G9 Ultra Wide");
+    set_name(s_machine.monitor[0], "DELL U2720Q");
+    set_name(s_machine.monitor[1], "Samsung Odyssey G9 Ultra Wide");
     Test_Check(motech_cvar_set(cvars, SYS_CVAR_FULLSCREEN, "1") == MOTECH_OK, "borderless sets");
     Test_Check(node_of(20002, size_id, &focus)->disabled, "the resolution is greyed outside a window");
     reads(size, "AUTO 2560X1440");
     Test_Check(turn(20002, size_id, 1) == MOTECH_ERR_UNSUPPORTED &&
                    Options_RowSetLevel(size, 1.0f) == MOTECH_ERR_UNSUPPORTED,
                "a greyed resolution refuses a turn and a level");
-    holds(cvars, SYS_CVAR_WINDOW_WIDTH, "640");
+    holds(cvars, SYS_CVAR_WINDOW_WIDTH, "0");
 
     /* The monitor reads its number and name, cut to its column, and steps around. */
     Test_Check(!node_of(20002, monitor_id, &focus)->disabled && node_of(20002, monitor_id, &focus)->kind == MWUI_CHOICE,
@@ -175,15 +181,21 @@ static void check_display(MoTechCvarRegistry *cvars) {
     Test_Check(motech_cvar_set(cvars, SYS_CVAR_FULLSCREEN, "0") == MOTECH_OK, "windowed sets");
     Test_Check(!node_of(20002, size_id, &focus)->disabled && node_of(20002, monitor_id, &focus)->disabled,
                "a window frees the resolution and greys the monitor");
+    reads(size, "AUTO");
+    Test_Check(turn(20002, size_id, 1) == MOTECH_OK, "the automatic size steps to the first fixed one");
     reads(size, "640X480");
     Test_Check(turn(20002, size_id, 1) == MOTECH_OK, "the resolution steps up");
     reads(size, "960X720");
     holds(cvars, SYS_CVAR_WINDOW_WIDTH, "960");
     holds(cvars, SYS_CVAR_WINDOW_HEIGHT, "720");
-    Test_Check(turn(20002, size_id, -1) == MOTECH_OK && turn(20002, size_id, -1) == MOTECH_OK, "it steps down and wraps");
+    Test_Check(turn(20002, size_id, -1) == MOTECH_OK && turn(20002, size_id, -1) == MOTECH_OK, "it steps down");
+    reads(size, "AUTO");
+    holds(cvars, SYS_CVAR_WINDOW_WIDTH, "0");
+    holds(cvars, SYS_CVAR_WINDOW_HEIGHT, "0");
+    Test_Check(turn(20002, size_id, -1) == MOTECH_OK, "it wraps down");
     reads(size, "3840X2160");
     Test_Check(turn(20002, size_id, 1) == MOTECH_OK, "it wraps up");
-    reads(size, "640X480");
+    reads(size, "AUTO");
     Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, "1700") == MOTECH_OK &&
                    motech_cvar_set(cvars, SYS_CVAR_WINDOW_HEIGHT, "1000") == MOTECH_OK,
                "a size of no entry sets");
@@ -191,7 +203,7 @@ static void check_display(MoTechCvarRegistry *cvars) {
     Test_Check(turn(20002, size_id, -1) == MOTECH_OK, "a size of no entry steps to its neighbour");
     reads(size, "1600X900");
     Test_Check(Options_RowSetLevel(size, 0.0f) == MOTECH_OK, "a level picks a size");
-    reads(size, "640X480");
+    reads(size, "AUTO");
 
     /* The frame rate names each cap and turns the unlock on, since a cap holds only with it. */
     static const char *const names[] = {"AUTO", "30 FPS (ORIGINAL)", "60 FPS", "120 FPS", "UNLIMITED"};
@@ -367,8 +379,8 @@ static void check_audio_device(MoTechCvarRegistry *cvars) {
     int id = 0, focus = 0;
     const OptRow *device = row_named(20034, "AUDIO DEVICE:", &id);
     s_machine = (OptOutputs){.device_count = 2};
-    strcpy(s_machine.device[0], "USB Headset");
-    strcpy(s_machine.device[1], "Caf\xC3\xA9 Speakers");
+    set_name(s_machine.device[0], "USB Headset");
+    set_name(s_machine.device[1], "Caf\xC3\xA9 Speakers");
     Test_Check(device && id == 1 && node_of(20034, id, &focus)->kind == MWUI_CHOICE, "the audio device leads its page");
     reads(device, "AUTO");
     Test_Check(turn(20034, id, 1) == MOTECH_OK, "the device turns");

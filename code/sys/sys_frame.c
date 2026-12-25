@@ -145,12 +145,16 @@ bool Sys_FrameDisplayApply(const SysDisplay *requested, SysDisplay *effective, c
     }
     SysDisplay current;
     display_realized(&current);
-    const bool resize = requested->mode == SYS_FRAME_WINDOWED &&
-                        (requested->width != current.width || requested->height != current.height);
+    uint32_t width = requested->width, height = requested->height;
+    if (requested->mode == SYS_FRAME_WINDOWED && !width && !height && !Sys_WindowAutoSize(&width, &height)) {
+        (void)snprintf(error, capacity, "settings: the display gives no size for the automatic window");
+        return false;
+    }
+    const bool resize = requested->mode == SYS_FRAME_WINDOWED && (width != current.width || height != current.height);
     if (requested->mode != current.mode || resize || requested->render_scale != current.render_scale) {
         const Sys_DisplayRequest change = {.mode = (Sys_WindowMode)requested->mode,
-                                           .width = requested->width,
-                                           .height = requested->height,
+                                           .width = width,
+                                           .height = height,
                                            .scale = (float)requested->render_scale / 100.0f};
         float applied = change.scale;
         if (!Sys_ApplyDisplay(&change, &applied, error, capacity))

@@ -16,6 +16,7 @@
 #include "input/in_look.h"
 #include "input/in_sdl.h"
 #include "sys_local.h"
+#include "sys_video_policy.h"
 #include "ui/ui_screen.h"
 
 static Sys_EventHook event_hook;
@@ -24,6 +25,35 @@ static void *event_hook_context;
 static bool mouse_captured;
 static bool cursor_shown = true;
 static MoTechCaptureDecision last_decision;
+/* Whether the player last used a gamepad, rather than the mouse. */
+static bool pad_used_last;
+
+/**
+ * Keeps which of the gamepad and the mouse the player used last.
+ * @param event The event.
+ */
+static void note_pointing_device(const SDL_Event *event)
+{
+    switch (event->type) {
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        pad_used_last = true;
+        break;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        if (Sys_PadAxisUsed(event->gaxis.value))
+            pad_used_last = true;
+        break;
+    case SDL_EVENT_MOUSE_MOTION:
+        if (event->motion.xrel != 0.0f || event->motion.yrel != 0.0f)
+            pad_used_last = false;
+        break;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_WHEEL:
+        pad_used_last = false;
+        break;
+    default:
+        break;
+    }
+}
 
 /**
  * Sets the relative mouse mode and keeps what SDL accepted.
@@ -55,9 +85,11 @@ static void apply_capture(void)
                                          UI_ScreenTop(UI_LAYER_MENU) >= 0);
     (void)IN_SdlMouseRaw();
     (void)set_relative(last_decision.capture_relative);
-    if (last_decision.show_system_cursor != cursor_shown) {
-        if (last_decision.show_system_cursor ? SDL_ShowCursor() : SDL_HideCursor())
-            cursor_shown = last_decision.show_system_cursor;
+    const bool show = Sys_SystemCursorShown(last_decision.show_system_cursor, (flags & SDL_WINDOW_FULLSCREEN) != 0,
+                                            pad_used_last);
+    if (show != cursor_shown) {
+        if (show ? SDL_ShowCursor() : SDL_HideCursor())
+            cursor_shown = show;
     }
 }
 
@@ -112,6 +144,7 @@ bool Sys_PollInput(Sys_Input *input)
         if (event_hook)
             event_hook(event_hook_context, &event);
         IN_SdlEvent(&event);
+        note_pointing_device(&event);
         switch (event.type) {
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:

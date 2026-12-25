@@ -34,14 +34,15 @@ static void malformed_configs_are_refused(void) {
     refused(config_of("core-test", "", 1, 1), "an empty title");
     refused(config_of("core-test", long_title, 1, 1), "a title of 256 bytes");
     refused(config_of("core-test", "t", 0, 1), "no width");
+    refused(config_of("core-test", "t", 1, 0), "no height");
     refused(config_of("core-test", "t", 1, -1), "a negative height");
 }
 
 static void sizes_start_and_stop(void) {
-    static const int sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}};
+    static const int sizes[][2] = {{0, 0}, {20000, 10984}, {1337, 777}, {419, 1999}};
     for (size_t i = 0; i < sizeof sizes / sizeof *sizes; ++i) {
         const Sys_Config config = config_of("core-test", "Core test", sizes[i][0], sizes[i][1]);
-        Test_Check(Sys_Init(&config), "a headless start takes any positive size");
+        Test_Check(Sys_Init(&config), "a headless start takes the automatic size and any positive one");
         Test_Check(!Sys_Init(&config), "a second start is refused");
         Sys_Shutdown();
         Sys_Shutdown();

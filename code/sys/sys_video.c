@@ -1263,12 +1263,9 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, c
             SDL_DisplayMode wanted;
             const SDL_DisplayID display = SDL_GetDisplayForWindow(sys_window);
             if (plan.exclusive) {
-                int want_w = 0, want_h = 0;
                 const SDL_DisplayMode *desktop = display ? SDL_GetDesktopDisplayMode(display) : NULL;
-                ok = desktop && desktop->w > 0 && desktop->h > 0 &&
-                     Sys_ExclusiveModeSize(request->width, request->height, (uint32_t)desktop->w, (uint32_t)desktop->h,
-                                           &want_w, &want_h) &&
-                     SDL_GetClosestFullscreenDisplayMode(display, want_w, want_h, 0.0f, true, &wanted);
+                ok = desktop && SDL_GetClosestFullscreenDisplayMode(display, desktop->w, desktop->h,
+                                                                    desktop->refresh_rate, true, &wanted);
             }
             ok = ok && SDL_SetWindowFullscreenMode(sys_window, plan.exclusive ? &wanted : NULL) &&
                  SDL_SetWindowFullscreen(sys_window, true) && SDL_SyncWindow(sys_window);
@@ -1404,15 +1401,44 @@ static bool run_startup_task(void) {
 }
 
 /**
+ * Sizes the automatic window from the usable desktop of a display.
+ *
+ * @param display The display.
+ * @param width Receives the width in window coordinates.
+ * @param height Receives the height in window coordinates.
+ * @return False when the display gives no usable bounds.
+ */
+static bool auto_window_size(SDL_DisplayID display, uint32_t *width, uint32_t *height) {
+    SDL_Rect usable;
+    if (!display || !SDL_GetDisplayUsableBounds(display, &usable) || usable.w < 1 || usable.h < 1 ||
+        !Sys_AutoWindowSize((uint32_t)usable.w, (uint32_t)usable.h, width, height))
+        return Sys_VideoFail("size the automatic window");
+    return true;
+}
+
+bool Sys_WindowAutoSize(uint32_t *width, uint32_t *height) {
+    if (sys_headless || !sys_window || !width || !height)
+        return false;
+    return auto_window_size(SDL_GetDisplayForWindow(sys_window), width, height);
+}
+
+/**
  * Makes the window and the device and draws the loading bar frames.
  *
  * @param title The window title.
- * @param width The window width.
+ * @param width The window width, 0 with a height of 0 for the automatic size.
  * @param height The window height.
  * @return True when the window and the device are ready.
  */
 static bool video_init_masked(const char *title, int width, int height) {
     Sys_Log("video: creating the window");
+    if (!width && !height) {
+        uint32_t auto_w = 0, auto_h = 0;
+        if (!auto_window_size(SDL_GetPrimaryDisplay(), &auto_w, &auto_h))
+            return false;
+        width = (int)auto_w;
+        height = (int)auto_h;
+    }
     sys_window = SDL_CreateWindow(title, width, height, Sys_GpuWindowFlags());
     if (!sys_window)
         return Sys_VideoFail("create window");

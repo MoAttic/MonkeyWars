@@ -90,7 +90,7 @@ static bool valid_application_id(const char *id) {
 }
 static bool valid_config(const Sys_Config *config) {
     if (!config || !valid_application_id(config->application_id) || !config->window_title ||
-        !config->window_title[0] || config->width <= 0 || config->height <= 0)
+        !config->window_title[0] || config->width < 0 || config->height < 0 || (config->width == 0) != (config->height == 0))
         return false;
     size_t length = 0;
     for (const char *ch = config->window_title; *ch; ++ch)

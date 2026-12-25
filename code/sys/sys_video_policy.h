@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The video rules both GPU devices (sys_gpu_sdl.c on SDL_GPU, sys_gpu_gles3.c on GLES) and sys_video.c share, as plain functions with
  * no SDL and no device, so tests/sys_hooks proves them without a window: the brightness range, the texture filter a draw
- * is sampled with, the filter that scales the render target to the window, and the SDL window state of each window mode. */
+ * is sampled with, the filter that scales the render target to the window, the SDL window state of each window mode,
+ * the sizes those modes take and when the system cursor shows. */
 #ifndef SYS_VIDEO_POLICY_H
 #define SYS_VIDEO_POLICY_H
 #include "renderer/r_public.h"
@@ -57,7 +58,7 @@ static inline bool Sys_PresentFit(uint32_t source_width, uint32_t source_height,
 }
 
 /* What SDL is told for a window mode. Borderless is the desktop fullscreen (no display mode change), the one the game
- * always used. Fullscreen is exclusive: the display mode closest to the window size, or the desktop's with no size. */
+ * always used. Fullscreen is exclusive: the display's own desktop mode. The window size never chooses it. */
 typedef struct {
     bool fullscreen;
     bool exclusive;
@@ -76,19 +77,28 @@ static inline bool Sys_WindowPlanFor(Sys_WindowMode mode, Sys_WindowPlan *plan) 
     }
     return false;
 }
-/* The size an exclusive fullscreen window asks the display for. A size the display cannot reach is not asked for: the
- * request is cut to the desktop size per axis, so a 640x480 window on a 320x240 display takes the 320x240 mode and a
- * window on a bigger display takes the closest mode as before. A missing size (zero) means the desktop size. The
- * desktop size must be known: a zero desktop size is refused. */
-static inline bool Sys_ExclusiveModeSize(uint32_t want_w, uint32_t want_h, uint32_t desktop_w, uint32_t desktop_h,
-                                         int *out_w, int *out_h) {
-    if (!desktop_w || !desktop_h || desktop_w > INT32_MAX || desktop_h > INT32_MAX)
+/* The size of the automatic window (r_windowWidth and r_windowHeight 0): the largest 4:3 size that takes at most three
+ * quarters of the usable desktop on each axis, such as 2160x1620 on 3840x2160. False for a desktop too small to hold one
+ * or of unknown size. */
+static inline bool Sys_AutoWindowSize(uint32_t usable_w, uint32_t usable_h, uint32_t *out_w, uint32_t *out_h) {
+    const uint64_t by_height = (uint64_t)usable_h * 3 / 4;
+    const uint64_t by_width = (uint64_t)usable_w * 9 / 16; /* the height whose 4:3 width is three quarters of usable_w */
+    const uint64_t units = (by_height < by_width ? by_height : by_width) / 3;
+    if (!units || units > INT32_MAX / 4)
         return false;
-    const uint32_t w = want_w && want_w < desktop_w ? want_w : desktop_w;
-    const uint32_t h = want_h && want_h < desktop_h ? want_h : desktop_h;
-    *out_w = (int)w;
-    *out_h = (int)h;
+    *out_w = (uint32_t)(units * 4);
+    *out_h = (uint32_t)(units * 3);
     return true;
+}
+
+/* A stick or trigger moved far enough to count as the player using the pad, past the drift of a resting one. */
+enum { SYS_PAD_USE_AXIS = 8000 };
+static inline bool Sys_PadAxisUsed(int value) { return value > SYS_PAD_USE_AXIS || value < -SYS_PAD_USE_AXIS; }
+
+/* Whether the system cursor shows. The capture policy decides, and a fullscreen window played last with a pad never
+ * shows it. */
+static inline bool Sys_SystemCursorShown(bool capture_shows, bool fullscreen, bool pad_used_last) {
+    return capture_shows && !(fullscreen && pad_used_last);
 }
 
 /* The render target for a swapchain of width by height at a scale, rounded to whole pixels and never under one pixel

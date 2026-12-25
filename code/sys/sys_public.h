@@ -55,7 +55,8 @@ struct R_CommandList;
 struct R_Mesh;
 struct R_RenderStats;
 
-/* application_id is a single ASCII path component; title is nonempty. */
+/* application_id is a single ASCII path component; title is nonempty. width and height are both positive, or both 0 for
+ * the automatic window size of the primary display. */
 typedef struct {
     const char *application_id;
     const char *window_title;
@@ -162,7 +163,7 @@ bool Sys_VideoDrawLoadingBar(float fraction, const char *stage);
 /* Presents one fullscreen RGBA8888 image onto the window (used by the first-run missing-pack screen before packs mount). */
 bool Sys_VideoPresentRgba(const uint8_t *rgba, uint32_t width, uint32_t height);
 /* The three window modes, in the order of the options screen. Borderless is the desktop fullscreen that keeps the display's
- * mode. Fullscreen takes the display mode closest to the window size, or the desktop's when the size is zero. */
+ * mode. Fullscreen holds the display's desktop mode, whatever size the window has. */
 typedef enum { SYS_WINDOW_WINDOWED = 0, SYS_WINDOW_BORDERLESS = 1, SYS_WINDOW_FULLSCREEN = 2 } Sys_WindowMode;
 /* The texture filter the player chose. A pass that names one of its own keeps it. Same values as R_TextureFilterMode. */
 typedef enum { SYS_TEXTURE_FILTER_HARDWARE = 0, SYS_TEXTURE_FILTER_THREE_POINT = 1, SYS_TEXTURE_FILTER_POINT = 2 } Sys_TextureFilter;
@@ -208,6 +209,9 @@ typedef struct {
     float scale;
 } Sys_DisplayRequest;
 bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, char *error, size_t error_size);
+/* The automatic window size on the window's display, in window coordinates: 4:3 within three quarters of the usable
+ * desktop. False with no window or when the display gives no usable bounds. */
+bool Sys_WindowAutoSize(uint32_t *width, uint32_t *height);
 /* Picture brightness as a multiplier of the colour every draw writes and of the clear colour: 1.0 is the picture as drawn,
  * 0 black, at most 4. It takes with the next frame drawn and shows when that frame is presented. False, with the setting
  * unchanged, for a value outside the range or not finite. Headless keeps the value too. */

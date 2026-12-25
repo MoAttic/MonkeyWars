@@ -422,16 +422,17 @@ static void test_refusals_roll_back(void) {
     Test_Check(!strcmp(rig.live.refusals[0].error, "display windowed 3840x2160 scale 100: the device cannot make a "
                                                    "3840x2160 render target with 2 samples"),
                "the exact display refusal");
-    Test_Check(!strcmp(Sys_CvarText(rig.cvars, "r_windowWidth"), "640") &&
-                   !strcmp(Sys_CvarText(rig.cvars, "r_windowHeight"), "480"),
+    Test_Check(!strcmp(Sys_CvarText(rig.cvars, "r_windowWidth"), "0") &&
+                   !strcmp(Sys_CvarText(rig.cvars, "r_windowHeight"), "0"),
                "the size cvars reverted");
-    Test_Check(rig.platform.display.width == 640 && rig.platform.display.height == 480, "the live window reverted");
+    Test_Check(rig.platform.display.width == 0 && rig.platform.display.height == 0, "the live window reverted");
     rig_close(&rig);
 
     /* A platform that refuses the old mode too leaves an unknown state, which stops the seam. */
     rig_open(&rig);
     rig.platform.refuse_display = "the window is gone";
     set(&rig, "r_windowWidth", "800");
+    set(&rig, "r_windowHeight", "600");
     Test_Check(SysLive_Reconcile(&rig.live) == -1 && rig.live.failed, "a refused rollback is fatal");
     rig_close(&rig);
 
@@ -494,7 +495,7 @@ static void test_refusal_text_for_each_domain(void) {
     rig.platform.refuse_display = "the window did not take fullscreen";
     set(&rig, "r_display", "0");
     Test_Check(!SysLive_Apply(&rig.table, SYS_LIVE_DISPLAY, rig.cvars, error, sizeof error), "display refused");
-    Test_Check(!strcmp(error, "display borderless 640x480 scale 100: the window did not take fullscreen"),
+    Test_Check(!strcmp(error, "display borderless 0x0 scale 100: the window did not take fullscreen"),
                "the exact display refusal");
     rig.platform.refuse_threading = "the render thread did not start";
     Test_Check(!SysLive_Apply(&rig.table, SYS_LIVE_THREADING, rig.cvars, error, sizeof error), "threading refused");
@@ -524,9 +525,13 @@ static void test_readers(void) {
     SysDisplay display;
     SysPresentation presentation;
     SysLiveAudio audio;
-    Test_Check(SysLive_ReadDisplay(cvars, &display) && display.width == 640 && display.height == 480 &&
+    Test_Check(SysLive_ReadDisplay(cvars, &display) && display.width == 0 && display.height == 0 &&
                    display.mode == SYS_FRAME_BORDERLESS && display.render_scale == 100,
                "display defaults");
+    (void)motech_cvar_set(cvars, "r_windowWidth", "800");
+    Test_Check(!SysLive_ReadDisplay(cvars, &display), "a width with an automatic height is refused");
+    (void)motech_cvar_set(cvars, "r_windowHeight", "600");
+    Test_Check(SysLive_ReadDisplay(cvars, &display) && display.width == 800 && display.height == 600, "a fixed size reads");
     Test_Check(SysLive_ReadPresentation(cvars, &presentation) && presentation.vsync && !presentation.vrr &&
                    presentation.cap_policy == SYS_CAP_AUTO,
                "presentation defaults");

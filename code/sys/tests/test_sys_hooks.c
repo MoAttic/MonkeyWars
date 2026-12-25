@@ -130,18 +130,27 @@ static void test_event_hook(void) {
     SDL_Quit();
 }
 
-static void test_exclusive_size(void) {
-    int w = 0, h = 0;
-    check(Sys_ExclusiveModeSize(640, 480, 320, 240, &w, &h) && w == 320 && h == 240,
-          "a window bigger than a tiny display takes the display's own mode");
-    check(Sys_ExclusiveModeSize(640, 480, 1920, 1080, &w, &h) && w == 640 && h == 480,
-          "a window smaller than the display asks for its own size");
-    check(Sys_ExclusiveModeSize(0, 0, 1920, 1080, &w, &h) && w == 1920 && h == 1080, "no size means the desktop size");
-    check(Sys_ExclusiveModeSize(641, 100, 640, 481, &w, &h) && w == 640 && h == 100, "each axis is cut on its own, odd sizes too");
-    check(Sys_ExclusiveModeSize(1, 1, 1, 1, &w, &h) && w == 1 && h == 1, "a one pixel display holds a one pixel mode");
-    check(!Sys_ExclusiveModeSize(640, 480, 0, 240, &w, &h) && !Sys_ExclusiveModeSize(640, 480, 320, 0, &w, &h) &&
-              !Sys_ExclusiveModeSize(640, 480, UINT32_MAX, 240, &w, &h),
-          "an unknown desktop size is refused");
+static void test_auto_window_size(void) {
+    uint32_t w = 0, h = 0;
+    check(Sys_AutoWindowSize(3840, 2160, &w, &h) && w == 2160 && h == 1620, "a 4K desktop takes 2160x1620");
+    check(Sys_AutoWindowSize(1920, 1080, &w, &h) && w == 1080 && h == 810, "a 1080p desktop takes 1080x810");
+    check(Sys_AutoWindowSize(1024, 768, &w, &h) && w == 768 && h == 576, "a 4:3 desktop takes three quarters of it");
+    check(Sys_AutoWindowSize(1080, 1920, &w, &h) && w == 808 && h == 606, "a tall desktop is bound by its width");
+    check(Sys_AutoWindowSize(UINT32_MAX, 1080, &w, &h) && w == 1080 && h == 810, "a very wide desktop does not overflow");
+    check(!Sys_AutoWindowSize(0, 1080, &w, &h) && !Sys_AutoWindowSize(1920, 0, &w, &h) &&
+              !Sys_AutoWindowSize(3, 3, &w, &h),
+          "an unknown or too small desktop is refused");
+}
+
+static void test_cursor_policy(void) {
+    check(!Sys_SystemCursorShown(true, true, true), "fullscreen play with a pad hides the cursor");
+    check(Sys_SystemCursorShown(true, true, false), "fullscreen with the mouse in use shows it");
+    check(Sys_SystemCursorShown(true, false, true), "a plain window shows it whatever was used");
+    check(!Sys_SystemCursorShown(false, false, false) && !Sys_SystemCursorShown(false, true, false),
+          "a captured or missing mouse never shows it");
+    check(!Sys_PadAxisUsed(0) && !Sys_PadAxisUsed(SYS_PAD_USE_AXIS) && !Sys_PadAxisUsed(-SYS_PAD_USE_AXIS),
+          "a resting stick that drifts is not use");
+    check(Sys_PadAxisUsed(SYS_PAD_USE_AXIS + 1) && Sys_PadAxisUsed(-32768), "a pushed stick is use");
 }
 
 static void test_scaled_target(void) {
@@ -174,7 +183,8 @@ static void test_offscreen_audio(void) {
 
 int main(void) {
     test_offscreen_audio();
-    test_exclusive_size();
+    test_auto_window_size();
+    test_cursor_policy();
     test_scaled_target();
     test_brightness();
     test_filters();

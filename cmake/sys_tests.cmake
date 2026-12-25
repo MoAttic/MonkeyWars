@@ -25,6 +25,8 @@ function(rage_engine_test name source)
 endfunction()
 
 rage_engine_test(sys_test_hooks code/sys/tests/test_sys_hooks.c ENVIRONMENT SDL_VIDEODRIVER=dummy)
+rage_engine_test(sys_test_display code/sys/tests/test_sys_display.c
+    ENVIRONMENT SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy)
 rage_engine_test(sys_test_probe_frames code/sys/tests/probe_sys_frames.c NO_TEST)
 add_test(NAME sys_test_pipeline_prewarm COMMAND sys_test_probe_frames)
 set_tests_properties(sys_test_pipeline_prewarm PROPERTIES LABELS unit TIMEOUT 120 SKIP_RETURN_CODE 77 RUN_SERIAL TRUE

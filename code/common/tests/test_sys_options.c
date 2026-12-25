@@ -108,7 +108,7 @@ int main(void) {
 
     Test_Check(motech_cvar_set(cvars, "r_fov", "100") == MOTECH_OK, "the player changes r_fov after the run line");
     Sys_OptionsRelease(cvars);
-    Test_Check(Sys_CvarInt(cvars, SYS_CVAR_WINDOW_WIDTH, &value) == MOTECH_OK && value == 640 &&
+    Test_Check(Sys_CvarInt(cvars, SYS_CVAR_WINDOW_WIDTH, &value) == MOTECH_OK && value == 0 &&
                    Sys_CvarInt(cvars, SYS_CVAR_EXPANSION_PAK, &value) == MOTECH_OK && value == 1,
                "release puts the archived values back");
     Test_Check(Sys_CvarInt(cvars, "r_fov", &value) == MOTECH_OK && value == 100, "release keeps a value the player chose");

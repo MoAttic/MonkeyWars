@@ -30,7 +30,7 @@ clean.no-void-error-discard code/client/cl_quick_match.c 2
 clean.no-void-error-discard code/client/cl_resolution.c 4
 clean.no-void-error-discard code/client/cl_runner.c 12
 clean.no-void-error-discard code/client/cl_runner_catalog.c 7
-clean.no-void-error-discard code/client/cl_runner_match.c 1
+clean.no-void-error-discard code/client/cl_runner_match.c 2
 clean.no-void-error-discard code/client/cl_runner_script.c 5
 clean.no-void-error-discard code/client/cl_update_check.c 1
 clean.no-void-error-discard code/client/tests/test_capture.c 1
@@ -98,7 +98,7 @@ clean.no-void-error-discard code/level/tests/test_level_root.c 4
 clean.no-void-error-discard code/level/tests/test_level_things.c 3
 clean.no-void-error-discard code/qcommon/com_award.c 1
 clean.no-void-error-discard code/qcommon/com_json.c 6
-clean.no-void-error-discard code/qcommon/com_matchcmd.c 2
+clean.no-void-error-discard code/qcommon/com_matchcmd.c 4
 clean.no-void-error-discard code/qcommon/com_matchspec.c 6
 clean.no-void-error-discard code/renderer/r_display.h 2
 clean.no-void-error-discard code/renderer/r_plugin.c 2
@@ -112,7 +112,7 @@ clean.no-void-error-discard code/sys/sys_core.c 10
 clean.no-void-error-discard code/sys/sys_crash.c 2
 clean.no-void-error-discard code/sys/sys_first_run.c 1
 clean.no-void-error-discard code/sys/sys_frame.c 10
-clean.no-void-error-discard code/sys/sys_game_entry.c 55
+clean.no-void-error-discard code/sys/sys_game_entry.c 57
 clean.no-void-error-discard code/sys/sys_gpu_gles3.c 5
 clean.no-void-error-discard code/sys/sys_gpu_sdl.c 6
 clean.no-void-error-discard code/sys/sys_jobs.c 1

@@ -3,6 +3,8 @@
  * the same inst_icon_glow_rgba the desktop installers run. */
 #include "packaging/native/inst_icon.h"
 #include "shimmy/render.h"
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,14 +15,27 @@ static uint8_t *read_all(const char *path, size_t *size) {
         return NULL;
     uint8_t *bytes = NULL;
     long len = -1;
-    if (fseek(f, 0, SEEK_END) == 0 && (len = ftell(f)) > 0 && fseek(f, 0, SEEK_SET) == 0 &&
-        (bytes = malloc((size_t)len)) && fread(bytes, 1, (size_t)len, f) != (size_t)len) {
+    if (fseek(f, 0, SEEK_END) == 0)
+        len = ftell(f);
+    if (len > 0 && fseek(f, 0, SEEK_SET) == 0)
+        bytes = malloc((size_t)len);
+    if (bytes && fread(bytes, 1, (size_t)len, f) != (size_t)len) {
         free(bytes);
         bytes = NULL;
     }
-    fclose(f);
+    (void)fclose(f);
     *size = bytes ? (size_t)len : 0;
     return bytes;
+}
+
+/* A positive decimal int with nothing after it, else 0. */
+static int parse_size(const char *text) {
+    char *end = NULL;
+    errno = 0;
+    long value = strtol(text, &end, 10);
+    if (errno || end == text || *end || value <= 0 || value > INT_MAX)
+        return 0;
+    return (int)value;
 }
 
 int main(int argc, char **argv) {
@@ -32,10 +47,10 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--output"))
             output = argv[i + 1];
         else if (!strcmp(argv[i], "--size"))
-            size = atoi(argv[i + 1]);
+            size = parse_size(argv[i + 1]);
     }
     if (!input || !output || size <= 0 || argc != 7) {
-        fprintf(stderr, "usage: glow_icon --input M.png --output OUT.png --size N\n");
+        (void)fprintf(stderr, "usage: glow_icon --input M.png --output OUT.png --size N\n");
         return 2;
     }
     size_t len = 0;
@@ -43,7 +58,7 @@ int main(int argc, char **argv) {
     uint8_t *rgba = NULL;
     int w = 0, h = 0;
     if (!png || !shimmy_png_decode(png, len, &rgba, &w, &h)) {
-        fprintf(stderr, "glow_icon: %s: not a readable PNG\n", input);
+        (void)fprintf(stderr, "glow_icon: %s: not a readable PNG\n", input);
         free(png);
         return 1;
     }
@@ -51,7 +66,7 @@ int main(int argc, char **argv) {
     uint8_t *styled = inst_icon_glow_rgba(rgba, w, h, size);
     free(rgba);
     if (!styled || !inst_icon_write_png(output, styled, size, size, size * 4)) {
-        fprintf(stderr, "glow_icon: %s: could not style or write the icon\n", output);
+        (void)fprintf(stderr, "glow_icon: %s: could not style or write the icon\n", output);
         free(styled);
         return 1;
     }

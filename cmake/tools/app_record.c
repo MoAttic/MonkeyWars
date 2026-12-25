@@ -15,7 +15,7 @@ static bool valid_summary(Com_Json *value) {
     const char *s = Com_JsonGetString(value, &n);
     if (!s) return false;
     for (size_t i = 0; i < n; ++i)
-        if (((unsigned char)s[i] & 0xc0) != 0x80) ++chars;
+        if (((unsigned)(unsigned char)s[i] & 0xc0U) != 0x80U) ++chars;
     return chars > 0 && chars <= 400;
 }
 
@@ -37,6 +37,6 @@ int main(void) {
               Com_JsonSize(art) == 1 &&
               equal(Com_JsonMember(art, "Portrait"), "/usr/share/pixmaps/monkeywars-cover.png");
     Com_JsonFree(app);
-    if (!ok) fputs("Invalid MonkeyWars screencast declaration\n", stderr);
+    if (!ok) (void)fputs("Invalid MonkeyWars screencast declaration\n", stderr);
     return !ok;
 }

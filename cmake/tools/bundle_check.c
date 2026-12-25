@@ -4,12 +4,15 @@
 #include <dirent.h>
 #include <errno.h>
 #include <regex.h>
+#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+extern char **environ;
 
 typedef struct Library {
     struct Library *next;
@@ -28,7 +31,7 @@ static void fatal(const char *path) {
 }
 
 static void reject(const char *path, const char *reason) {
-    fprintf(stderr, "bundle_check: %s: %s\n", path, reason);
+    (void)fprintf(stderr, "bundle_check: %s: %s\n", path, reason);
     ++errors;
 }
 
@@ -38,11 +41,11 @@ static unsigned elf_kind(const char *path) {
     if (!f) fatal(path);
     size_t n = fread(h, 1, sizeof h, f);
     if (fclose(f)) fatal(path);
-    if (n != sizeof h || memcmp(h, "\177ELF", 4) || (h[4] != 1 && h[4] != 2) || h[5] != 1) {
+    if (n != sizeof h || memcmp(h, "\177ELF", 4) != 0 || (h[4] != 1 && h[4] != 2) || h[5] != 1) {
         reject(path, "expected a little-endian ELF file");
         return 0;
     }
-    return (h[4] << 16) | (h[19] << 8) | h[18];
+    return ((unsigned)h[4] << 16U) | ((unsigned)h[19] << 8U) | (unsigned)h[18];
 }
 
 static void inspect(const char *path, int executable);
@@ -54,34 +57,34 @@ static void need(const char *owner, const char *name) {
     }
     if (!regexec(&system_lib, name, 0, NULL, 0)) return;
     for (Library *lib = libraries; lib; lib = lib->next) {
-        if (strcmp(name, lib->name)) continue;
+        if (strcmp(name, lib->name) != 0) continue;
         if (!lib->needed) {
             lib->needed = 1;
             char path[512];
-            snprintf(path, sizeof path, "lib/%s", name);
+            (void)snprintf(path, sizeof path, "lib/%s", name);
             if (elf_kind(path) != machine) reject(path, "ELF class or machine mismatch");
             else inspect(path, 0);
         }
         return;
     }
-    fprintf(stderr, "bundle_check: %s needs missing library %s\n", owner, name);
+    (void)fprintf(stderr, "bundle_check: %s needs missing library %s\n", owner, name);
     ++errors;
 }
 
 static void inspect(const char *path, int executable) {
     FILE *out = tmpfile();
     if (!out) fatal("tmpfile");
-    pid_t pid = fork();
-    if (pid < 0) fatal("fork");
-    if (!pid) {
-        if (dup2(fileno(out), STDOUT_FILENO) < 0) _exit(126);
-        execlp("readelf", "readelf", "-dW", "--", path, (char *)NULL);
-        _exit(127);
-    }
+    char *args[] = {"readelf", "-dW", "--", (char *)path, NULL};
+    posix_spawn_file_actions_t actions;
+    if (posix_spawn_file_actions_init(&actions) ||
+        posix_spawn_file_actions_adddup2(&actions, fileno(out), STDOUT_FILENO)) fatal("readelf");
+    pid_t pid;
     int status;
-    if (waitpid(pid, &status, 0) != pid || !WIFEXITED(status) || WEXITSTATUS(status))
+    if (posix_spawnp(&pid, args[0], &actions, NULL, args, environ) || waitpid(pid, &status, 0) != pid ||
+        !WIFEXITED(status) || WEXITSTATUS(status))
         reject(path, "readelf failed");
-    rewind(out);
+    (void)posix_spawn_file_actions_destroy(&actions);
+    if (fseek(out, 0, SEEK_SET)) fatal(path);
     char *line = NULL;
     size_t cap = 0;
     int paths = 0;
@@ -89,7 +92,7 @@ static void inspect(const char *path, int executable) {
         char *tag = strchr(line, '(');
         if (!tag) continue;
         int dependency = !strncmp(tag, "(NEEDED)", 8);
-        if (!dependency && strncmp(tag, "(RPATH)", 7) && strncmp(tag, "(RUNPATH)", 9)) continue;
+        if (!dependency && strncmp(tag, "(RPATH)", 7) != 0 && strncmp(tag, "(RUNPATH)", 9) != 0) continue;
         char *start = strchr(tag, '['), *end = strrchr(tag, ']');
         if (!start || !end || end <= start) {
             reject(path, "malformed dynamic entry");
@@ -97,17 +100,18 @@ static void inspect(const char *path, int executable) {
         }
         *end = 0;
         if (dependency) need(path, start + 1);
-        else if (executable && (++paths > 1 || strcmp(start + 1, "$ORIGIN/lib")))
+        else if (executable && (++paths > 1 || strcmp(start + 1, "$ORIGIN/lib") != 0))
             reject(path, "expected only $ORIGIN/lib");
     }
+    /* getline also stops when memory is gone, which is not the end of the entries. */
+    if (!feof(out) || ferror(out) || fclose(out)) fatal(path);
     if (executable && !paths) reject(path, "missing $ORIGIN/lib");
     free(line);
-    if (ferror(out) || fclose(out)) fatal(path);
 }
 
 int main(int argc, char **argv) {
     if (argc != 2 && !(argc == 4 && !strcmp(argv[2], "--exe"))) {
-        fputs("usage: bundle_check TREE [--exe NAME]\n", stderr);
+        (void)fputs("usage: bundle_check TREE [--exe NAME]\n", stderr);
         return 2;
     }
     if (chdir(argv[1])) fatal(argv[1]);
@@ -127,11 +131,13 @@ int main(int argc, char **argv) {
             const char *name = entry->d_name;
             if (!strcmp(name, ".") || !strcmp(name, "..")) continue;
             Library *lib = calloc(1, sizeof *lib);
-            if (!lib || !(lib->name = strdup(name))) fatal("library");
+            if (!lib) fatal("library");
+            lib->name = strdup(name);
+            if (!lib->name) fatal("library");
             lib->next = libraries;
             libraries = lib;
         }
-        closedir(dir);
+        if (closedir(dir)) fatal("lib");
     }
     machine = elf_kind(exe);
     if (machine) inspect(exe, 1);
@@ -142,13 +148,13 @@ int main(int argc, char **argv) {
         char *suffix = strstr(lib->name, ".so");
         if (suffix) *suffix = 0;
         char path[512];
-        snprintf(path, sizeof path, "licenses/%s/copyright", lib->name);
+        (void)snprintf(path, sizeof path, "licenses/%s/copyright", lib->name);
         struct stat st;
         if (stat(path, &st) || !S_ISREG(st.st_mode)) reject(path, "missing copyright");
         free(lib->name);
         free(lib);
     }
     regfree(&system_lib);
-    printf("bundle_check: %s: %d errors\n", exe, errors);
+    (void)printf("bundle_check: %s: %d errors\n", exe, errors);
     return errors != 0;
 }

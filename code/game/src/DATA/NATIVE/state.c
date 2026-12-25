@@ -13,7 +13,6 @@ Shared_World g_world;
 char g_systemBootMarker;
 s32 g_systemBootMarkerComparison;
 char g_buildVersionTextBuffer[32];
-u64 g_graphicsTaskYieldBuffer[3072 / sizeof(u64)];
 GameSession g_gameSession;
 /* The rules a match starts from until a player changes them: every limit at ten, and friends can be killed. */
 Shared_Game g_gameSettings = {
@@ -57,17 +56,3 @@ atomic_bool g_controllerReadLock;
 OSMesgQueue g_controllerSiMessageQueue;
 OSMesg g_controllerSiMessageBuffer[2];
 struct RumbleNodePoolView g_controllerRumblePool;
-
-uintptr_t g_displayListBufferZero, g_displayListBufferOne;
-
-Frame *Game_FrameAt(unsigned index) { return &g_gameSession.ring.frames[index]; }
-uintptr_t Game_FrameBuffer(const Frame *frame) { return (uintptr_t)frame->colorImage; }
-u32 Game_FrameSlot(const Frame *frame) { return frame->resourceSlot; }
-u32 Game_FrameDuration(const Frame *frame) { return frame->ticks; }
-int Game_CurrentScreen(void) { return g_screenManager ? g_screenManager->current : -1; }
-int Game_ScreenOwner(int index)
-{
-    if (index < 0 || !g_screenManager || !g_screenManager->screens || index >= g_screenManager->screenCount)
-        return -1;
-    return ((ScreenEntry *)g_screenManager->screens)[index].owner;
-}

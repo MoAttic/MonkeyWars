@@ -148,9 +148,6 @@ f32 g_initialVoiceUnitScale = 1.0f;
 float g_voiceAttenuationInputScale = 0.0111111114f;
 float g_voiceAttenuationOutputScale = 32000.0f;
 float g_voicePoolInitialUnitScale = 1.0f;
-float g_dialogPlaybackTimingConstants[2] = {
-    2.14748365e+09f, 32767.0f,
-};
 float k_musicPlayerInitialUnitValue_de = 1.0f;
 float k_musicPlayerInitialSecondValue_de = 125.0f;
 double g_rotationTrackFirstSpanTestBias = 4294967296.0;
@@ -168,7 +165,6 @@ float g_rootMotionAngleScale = 9.58767268e-05f;
 float g_rootMotionFrameAdvanceScale = 0.0666666701f;
 float g_rootMotionWrappedAngleScale = 9.58767268e-05f;
 float g_rootMotionCurrentAngleScale = 9.58767268e-05f;
-char g_resourceWordRequestLabel[] = "ROMLookupTable";
 float g_cosineEaseUpperBound = 1.0f;
 float g_cosineEaseAngleScale = 3.14159298f;
 float g_cosineEaseOutputConstants[2] = {
@@ -377,7 +373,6 @@ u32 g_audioFxConfigParams[50] = {
     0x00000000, 0x00000000, 0x00000040, 0x000011f0, 0x00004bb8, 0x00000000, 0x00004fff, 0x00000000,
     0x00000000, 0x000054ff,
 };
-int g_lastStoppedPoolSoundHandle = 0;
 u8 g_controllerPresenceBits[4] = {
     0, 0, 0, 0,
 };
@@ -430,20 +425,12 @@ u32 g_maximumDisplayListBytes = 0;
 s32 g_textureVariationBypassEnabled = 0;
 int g_textureCacheResource = 0;
 unsigned int g_texturePaletteOverrideEnabled = 1;
-s32 g_audioWorkerThreadPriority = 16;
-int g_cartridgeReadWorkerPriority = 17;
 int g_defaultCameraSurfaceType = -1;
 int g_xplusRandomState = 1;
 int g_stdioResourceOpenCount = 0;
 int g_stdioResourceReadyCookie = 305419896;
 int g_stdioFormattedLength = 0;
-ResourceOpenCallback g_stdioOpenCallback;
-void (*g_stdioCloseCallback)(void);
-ResourceReadCallback g_stdioReadCallback;
 int (*g_stdioWriteCallback)(void);
-ResourceSeekCallback g_stdioSeekCallback;
-unsigned int (*g_stdioTellCallback)(void);
-int (*g_stdioEndCallback)(void);
 MemoryStreamBuffer g_stdioResourceStream;
 s32 g_frameHeapsAllocated = 0;
 uintptr_t g_frameHeapBuffers[2] = {
@@ -612,8 +599,6 @@ void *g_defaultPlayerNameOne = "player 1";
 void *g_defaultPlayerNameTwo = "player 2";
 void *g_defaultPlayerNameThree = "player 3";
 void *g_defaultPlayerNameFour = "player 4";
-void *g_graphicsMicrocodeData;
-void *g_alternateGraphicsMicrocodeData;
 char s_cinemaText[] = "Cinema";
 float g_trackInitialYawOffset = 1.57079637f;
 f32 g_trackSplineOutputBounds[2] = {

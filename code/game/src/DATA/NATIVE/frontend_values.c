@@ -27,13 +27,7 @@ void *g_optionsSecondaryLocalizedLabels = "VERTICAL";
 void *g_optionsResolutionFirstChoiceLabels = "LOREZ";
 void *g_optionsResolutionSecondChoiceLabels = "HIREZ";
 void *g_optionsResolutionThirdChoiceLabels = "LETTERBOX";
-void *g_matchOptionsSelectLabelFirst = "NO";
-void *g_matchOptionsSelectLabelSecond = "YES";
-void *g_matchOptionsCursorLabelFirst = "NOVICE";
-void *g_matchOptionsCursorLabelSecond = "EASY";
 void *g_matchOptionsCursorLabelThird = "NORMAL";
-void *g_matchOptionsCursorLabelFourth = "VETERAN";
-void *g_matchOptionsCursorLabelFifth = "EXPERT";
 void *g_playerSettingsPrimaryListLabels = "ARCADE";
 void *g_playerSettingsSecondaryListLabels = "WHEEL";
 void *g_playerSettingsFirstChoiceText = "TAP";
@@ -76,15 +70,11 @@ void *g_matchResult5013TextDe = "ACQUIRED SHOTGUN STREETSWEEPER UPGRADE";
 void *g_matchResult5025TextDe = "ACQUIRED EMACIATOR";
 void *g_matchResult5030TextDe = "ACQUIRED EMACIATOR UPGRADE";
 void *g_matchResult5034TextDe = "ACQUIRED WARHAMMER ROCKET UPGRADE";
-void *g_resultCharacterUnlockFormat = "YOU HAVE UNLOCKED %s";
 void *g_resultUnavailableText = "MISSION FAILED";
-void *g_resultPreviouslyCompletedText = "ITEM PREVIOUSLY ACQUIRED";
 void *g_resultFirstHeadingText = "TEAM";
 void *g_resultModeHeadingText = "HIT%";
 void *g_resultTrialModeText = "TAGS";
 void *g_resultChallengeModeText = "FLAGS";
-void *g_resultCampaignCompleteText = "CONGRATULATIONS! YOU HAVE COMPLETED FRAG FEST";
-void *g_resultTrialsCompleteText = "CONGRATULATIONS! YOU HAVE COMPLETED TIME TRIAL";
 void *g_pakProfileGameNameFixed = "RAGE WARS";
 void *g_pakCompanyCodeFixed = "51";
 void *g_pakLegacySnapshotGameNameFixed = "NRWE";
@@ -100,16 +90,13 @@ f32 g_setupPreviewDepth = -50.0f;
 f32 g_setupSecondPreviewScale = 0.0399999991f;
 f32 g_setupSecondPreviewX = 17.0f;
 f32 g_setupSecondPreviewY = -10.0f;
-f32 g_scenarioPreviewScale = 0.300000012f;
 float g_scenarioPreviewPositionY = 3.0f;
-f32 g_scenarioPreviewOffsetY = -30.0f;
 f32 g_resultBadgeDrawParameters[2] = {
     -100.0f, 150.0f,
 };
 f32 g_resultBadgeDefaultAlpha = 255.0f;
 char s_playerCountFormat[] = "%d";
 char controller_pak_note_label_format[] = "%d.%s.%s";
-char s_pakNoteSizeFormatEuropean[] = "%d.%s";
 float g_pakPanelPulsePhaseScale[2] = {
     0.00333333341f, 100.0f,
 };
@@ -117,17 +104,11 @@ float g_pakPanelPulseUnsignedThreshold[2] = {
     150.0f, 2.14748365e+09f,
 };
 f32 g_resultTimeToSeconds = 0.0666666701f;
-char g_resultPercentFormat[] = "%d%%";
 float g_resultPreviewLargeScale = 0.300000012f;
-f32 g_resultPreviewSmallScale = 0.00899999961f;
 float g_resultPreviewRotationSpeedY[2] = {
     3.0f, -5.0f,
 };
-f32 g_resultPreviewCameraZ[2] = {
-    -100.0f, -30.0f,
-};
 float g_resultPreviewLowerCameraScale = 0.300000012f;
-f32 g_resultPreviewDefaultAlpha = 255.0f;
 float g_menuModelPreviewPitchSpeedScale = 0.0174532942f;
 float g_menuModelPreviewYawSpeedScale = 0.0174532942f;
 float g_menuModelPreviewRollAndRotationScales[4] = {
@@ -141,7 +122,6 @@ float g_fourPlayerBadgeLowerY = -18.0f;
 s32 g_pakProfileControllerPort = -1;
 s32 g_pakDialogProbeStateUsRev1 = 0;
 s32 g_pakProfileOperationPhase = 0;
-void *g_pakDialog;
 int g_resultAchievementBadgeImages[52] = {
     107, 108, 109, 110, 102, 112, 113, 114,
     115, 116, 117, 118, 119, 120, 121, 122,
@@ -152,22 +132,12 @@ int g_resultAchievementBadgeImages[52] = {
     149, 145, 4366800, 2,
 };
 void *g_extraOptionsScreen;
-void *g_sixChoiceMenuState;
 void *g_optionsImageTransition;
-void *g_optionsPage;
-void *g_gameOptionsScreenState;
 void *g_optionsShortcutScreen;
-void *g_playModeMenuState;
-void *g_matchOptionsScreen;
 void *g_playerCountScreen;
-void *g_pauseTimedMenu;
 void *g_residentChoiceScreen;
-void *g_playerSettingsScreen;
-void *g_alternatePlayerSettingsScreen;
 void *g_resultsModelPreviewScreen;
 void *g_soundOptionsScreen;
-void *g_soundOptionSliders;
-void *g_profileResetScreen;
 u16 g_fourPlayerResultsWidgetIds[115] = {
     232, 0, 247, 0, 307, 0, 273, 0,
     274, 0, 275, 0, 276, 0, 277, 0,

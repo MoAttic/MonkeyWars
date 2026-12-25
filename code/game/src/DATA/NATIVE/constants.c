@@ -138,9 +138,6 @@ float g_arcCosUpperSamples[1023] = {
     0.165629521f, 0.159591526f, 0.153318033f, 0.146778837f, 0.139936686f, 0.132744744f, 0.125142723f, 0.117050737f,
     0.108359076f, 0.0989097804f, 0.0884603783f, 0.0766026825f, 0.0625407323f, 0.0442193709f, 0.0f,
 };
-f32 g_audioContextGainScaleConstants[2] = {
-    0.00392156886f, 1.0f,
-};
 int g_audioContextInitialized = 0;
 unsigned short g_audioDecodedBlockCounter = 0;
 s32 g_controllerAudioThreadId = -1;
@@ -184,20 +181,12 @@ f32 g_musicTargetVolumeToMidiScale = 32767.0f;
 f32 g_musicVolumeAndFadeScale[2] = {
     32767.0f, 0.00999999978f,
 };
-s32 g_noteVoicePrimaryKeyTable[4] = {
-    1, 1, 1, 1,
-};
-s32 g_noteVoiceSecondaryKeyTable[6] = {
-    1, 1, 1, 1, 1, 1,
-};
-uintptr_t g_pauseMenuState = 0;
 int g_peakActiveVoiceCount = 0;
 u32 g_renderFrameBufferCount = 2;
 int g_resourceLoadBusyPriority = 14;
 s32 g_resourceLoadIdlePriority = 11;
 s32 g_resourceLoadPriorityBoost = 0;
 float g_spatialSoundRangeSquared = 26214400.0f;
-float g_voiceDefaultGain = 1.0f;
 float g_voiceDefaultVolumeScale = 1.0f;
 float g_voiceDistanceAttenuationConstants[2] = {
     1.0f, 6000.0f,

@@ -56,9 +56,6 @@ ResidentEventHandlerEntry g_pakDialogEventTable[] = {
 ResidentEventHandlerEntry g_selectionMenuHandlersTable[] = {
     {0}
 };
-ResidentEventHandlerEntry g_joinOptionsEventHandlers[] = {
-    {0}
-};
 ResidentEventHandlerEntry g_characterSelectionEventTable[] = {
     {0}
 };

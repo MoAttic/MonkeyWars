@@ -382,8 +382,6 @@ f32 g_staticObjectFadeThresholdAndAlpha[2] = {
 f32 g_staticObjectOpaqueAlpha = 255.0f;
 char s_staticPropResourceTag[] = "static events";
 char s_statModelsIndexText[] = "stat models index";
-float g_audioLevelMaximum = 1.0f;
-float g_audioLevelIntegerScale = 40.0f;
 float g_expandedAnimationInitialFrameStep = 1.0f;
 float g_expandedTranslationRangeStart = -2000.0f;
 float g_expandedTranslationRangeEnd = 2000.0f;
@@ -628,7 +626,6 @@ float g_boneTwistImpulseCurve[24] = {
     -0.175960004f, -0.153194994f, -0.131565005f, -0.110927001f, -0.091140002f, -0.0720610023f, -0.0535500012f, -0.035464f,
 };
 int g_staticObjectResourceSerial = 3670016;
-int g_lastStartedPoolSoundHandle = 0;
 s32 g_playerViewRenderingEnabled = 1;
 unsigned char g_materialIntensityMaskTexture[256] = {
     0, 0, 0, 0, 0, 0, 0, 0,
@@ -829,25 +826,9 @@ s32 g_combineTexturedRectangleState = 0;
 s32 g_combinePipelineSyncPending = 0;
 int g_imageSwizzleEnabled = 1;
 void *g_profileStatisticsScreen;
-void *g_courseOptionsScreen;
 void *g_characterSelectionMenu;
 TrialCatalogue g_trialCatalogue;
 
 void *g_setupScreen;
 void *g_pakProfileScreenState;
 EquipmentScreen *g_equipmentAndResultsScreen;
-u8 g_encodedCheatCode[100] = {
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
-    128, 14, 92, 172, 98, 105, 103, 32,
-    99, 104, 101, 97, 116, 32, 97, 99,
-    116, 105, 118, 97, 116, 101, 100, 0,
-    128, 14, 92, 200, 106, 97, 110, 101,
-    115, 32, 99, 104, 101, 97, 116, 32,
-    97, 99, 116, 105, 118, 97, 116, 101,
-    100, 0, 0, 0, 128, 14, 92, 224,
-    0, 0, 0, 0, 128, 20, 100, 28,
-    128, 20, 100, 178, 128, 20, 101, 72,
-    128, 20, 101, 222,
-};

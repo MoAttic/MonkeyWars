@@ -71,7 +71,7 @@ void Track_DrawTrackOverlay(GameplayCamera *camera) {
                 CCinema_DrawMessages();
             }
         }
-        DrawColorRectangle(&g_gameSession,rgba,width,height,right,bottom);
+        DrawColorRectangle(&g_gameSession,rgba,(s32)width,(s32)height,(s32)right,(s32)bottom);
     }
     if(((void *)(g_cinemaLetterboxEnabled)))Track_DrawLetterboxBands();
 }
@@ -131,7 +131,7 @@ void Track_RequestTrackByIds(LevelActor *owner, TrackRequestIds *obj) {
         if (key == 0) {
             table = 0;
         } else {
-            table = Cache_RequestResource(0, key, key, size, 51, 0, 0, g_cinemaDirectoryText, 1);
+            table = (s32 **)Cache_RequestResource(0, key, key, size, 51, 0, 0, g_cinemaDirectoryText, 1);
         }
         if (table == 0) {
             G_Fatal("the cinema directory at %#x of %d bytes did not load", (unsigned)key, (int)size);
@@ -151,7 +151,7 @@ void Track_RequestTrackByIds(LevelActor *owner, TrackRequestIds *obj) {
             ((Shared_MenuContext *)(g_cinemaSequenceState))->resourceDC = found;
             ((Shared_MenuContext *)(g_cinemaSequenceState))->pendingTrackId = 1;
         }
-        Cache_UnlockResource(0, table);
+        Cache_UnlockResource(0, (void *)table);
     }
 }
 
@@ -170,7 +170,7 @@ s32 Track_RequestTrackByKey(s32 key) {
     if (loaded == 0) {
         table = 0;
     } else {
-        table = Cache_RequestResource(0, loaded, loaded, size, 51, 0, 0, g_cinemaDirectoryText, 1);
+        table = (s32 **)Cache_RequestResource(0, loaded, loaded, size, 51, 0, 0, g_cinemaDirectoryText, 1);
     }
     if (table == 0) {
         G_Fatal("the cinema directory at %#x of %d bytes did not load", (unsigned)loaded, (int)size);
@@ -181,7 +181,7 @@ s32 Track_RequestTrackByKey(s32 key) {
     n = *((s32 *)(g_world.trackBundle)) - 1;
     for (; i < n; i++) {
         if (entries[i].id8 == key) {
-            if ((entries[i].flags & 3) == 0) {
+            if (((u32)entries[i].flags & 3u) == 0) {
                 ((Shared_MenuContext *)(g_cinemaSequenceState))->targetD8 = entries[i].id0;
             }
             ((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0 = key;
@@ -190,7 +190,7 @@ s32 Track_RequestTrackByKey(s32 key) {
             break;
         }
     }
-    Cache_UnlockResource(0, table);
+    Cache_UnlockResource(0, (void *)table);
     Cinema_ClearMessageCount();
     return ((Shared_MenuContext *)(g_cinemaSequenceState))->targetD8;
 }
@@ -209,7 +209,7 @@ void Track_RequestTrackByName(char *name) {
         if (loaded == 0) {
             table = 0;
         } else {
-            table = Cache_RequestResource(0, loaded, loaded, size, 51, 0, 0, g_cinemaDirectoryText, 1);
+            table = (s32 **)Cache_RequestResource(0, loaded, loaded, size, 51, 0, 0, g_cinemaDirectoryText, 1);
         }
         if (table == 0) {
             G_Fatal("the cinema directory at %#x of %d bytes did not load", (unsigned)loaded, (int)size);
@@ -228,7 +228,7 @@ void Track_RequestTrackByName(char *name) {
                 break;
             }
         }
-        Cache_UnlockResource(0, table);
+        Cache_UnlockResource(0, (void *)table);
     }
 }
 
@@ -281,7 +281,7 @@ s32 Track_HasNoTrackRequestItems(void) {
             found = 1;
         }
     }
-    return found ^ 1;
+    return found == 0;
 }
 
 #if defined(VERSION_US_REV1)

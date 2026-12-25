@@ -110,6 +110,9 @@ static void place(MenuModelItem *item, s32 model, f32 scale, CVector3 position, 
 }
 
 void Menu_PlaceLoadoutItem(MenuModelItem *item, s32 player) {
+    if (item == nullptr || player < 0 || player >= UI_SELECT_PLAYERS) {
+        return;
+    }
     place(item, 0, ITEM_SCALE, (CVector3){0.0f, k_item_y[player], ITEM_DEPTH}, ITEM_SEAT_ANGLE * (f32)player);
 }
 
@@ -202,6 +205,9 @@ static void place_view(void) {
     uint32_t target_w = 0, target_h = 0;
 
     Hud_TargetSize(&target_w, &target_h);
+    if (target_w == 0 || target_h == 0) {
+        return; /* a minimized window has no bay */
+    }
     const MwuiRect bay = mwui_square_box((MwuiRect){0.0f, 0.0f, (float)target_w, (float)target_h}, &k_console_widen,
                                          k_arena_bay, MWUI_HOLD_LEFT);
     const float to_x = (float)g_hudReferenceViewportWidth / (float)target_w;

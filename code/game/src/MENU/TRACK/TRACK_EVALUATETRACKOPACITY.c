@@ -37,9 +37,9 @@ f32 Track_EvaluateTrackOpacity(f32 t) {
 #line 38
     count = track[1];
     key = (TrackOpacityKey *)(track + 2);
-    if (count == 0) {
+    if (count <= 0) {
         v = 0.0f;
-    } else if (t <= key[0].time) {
+    } else if (!(t > key[0].time)) {
         v = key[0].value;
     } else if (key[count - 1].time <= t) {
         v = key[count - 1].value;

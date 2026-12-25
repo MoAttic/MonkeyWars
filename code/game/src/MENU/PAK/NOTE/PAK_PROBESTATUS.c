@@ -7,41 +7,35 @@
 #include "COMMON/CACHE_ALLOCATERESOURCE.H"
 #include "TYPES.H"
 #include <string.h>
+
+/* Ports of the console. */
+enum { PAK_CHANNELS = 4 };
+
 extern void Cache_ReleaseResource(void *cache, void *resource);
-
-/* Releases the save buffer and clears its global state. */
 extern void Cache_DrainAndCompactResources(int);
-
-
-
-
-
 extern void Control_ReadControllerStates(void);
-
 extern u8 g_controllerPakFrontendState;
-
-
 extern PakRecord g_controllerPakChannelRecords[];
-
-
-
 extern s32 Note_UpdateStatus(s32 a0);
-
 extern void Control_ReleasePakLock(void);
 
+/* Claims the directory buffer of the four cards. A failed claim leaves no buffer. */
 void Note_AllocateScratchBuffer(void) {
     struct CacheResourceBlockView *block;
     void *buffer;
 
     block = Cache_AllocateResource(0, 2064, 35, &g_pakPakStateNoteName);
+    if (block == 0) {
+        return;
+    }
     buffer = block->data;
     ((g_controllerPakProbeResource) = ((s32 *)block));
     ((g_controllerPakNoteLists) = (void *)(buffer));
     memset(((void *)(buffer)), 0, 2064);
-#line 39
     g_controllerPakProbeActive = 1;
 }
 
+/* Releases the save buffer and clears its global state. */
 void Note_FreeScratchBuffer(void) {
     Cache_DrainAndCompactResources(0);
     if (((int *)(g_controllerPakProbeResource))) {
@@ -58,6 +52,9 @@ void Note_ProbeStatus(s32 kind)
     PakRecord *cur;
     s32 ready;
 
+    if (kind < 0 || kind >= PAK_CHANNELS) {
+        return;
+    }
     (void)Control_AcquireControllerLock(1);
     Control_ReadControllerStates();
     g_controllerPakFrontendState = 2;
@@ -82,19 +79,14 @@ void Note_ProbeStatus(s32 kind)
 }
 
 /* Returns entry i of g_controllerPakChannelStatuses when entry i of the state table g_controllerPakChannelStates is 3, otherwise -2. */
-
-
-
 s32 Note_GetStatus(s32 index) {
-    if (g_controllerPakChannelStates[index] != 3) {
+    if (index < 0 || index >= PAK_CHANNELS || g_controllerPakChannelStates[index] != 3) {
         return -2;
     }
     return g_controllerPakChannelStatuses[index];
 }
 
 /* Returns whether entry i of the word table g_controllerPakChannelStates equals 2. */
-
-
 s32 Note_IsChannelReady(s32 index) {
-    return g_controllerPakChannelStates[index] == 2;
+    return index >= 0 && index < PAK_CHANNELS && g_controllerPakChannelStates[index] == 2;
 }

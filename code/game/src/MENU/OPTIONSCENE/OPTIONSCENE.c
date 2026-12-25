@@ -28,15 +28,15 @@ void Menu_ReleaseOptionsScene(void) {
 
 void Menu_SetOptionsSceneSelection(int key) {
  GameplayCamera *o = g_gameSession.players->active.head;
-#line 31
  float width = 45.0f;
  float height = g_cameraAspectRatios[1];
  Shared_MenuContext *state = ((Shared_MenuContext *)(g_cinemaSequenceState));
  int selection;
+ if (o == NULL) return; /* no actor pool is open, so there is no camera to aim */
  o->fovY = width; o->aspect = height;
- o->viewWidth = state->loopBounds[1]; o->viewHeight = state->loopBounds[2]; o->viewLeft = state->loopBounds[3]; o->viewTop = state->loopBounds[4];
+ o->viewWidth = (f32)state->loopBounds[1]; o->viewHeight = (f32)state->loopBounds[2]; o->viewLeft = (f32)state->loopBounds[3]; o->viewTop = (f32)state->loopBounds[4];
  selection = Track_RequestTrackByKey(key);
  if (!Cache_GetResourceActivityState()) Cache_SetResourceActivityState(1);
- Scene_SetSelection(&g_world, ~selection, 0);
+ Scene_SetSelection(&g_world, -selection - 1, 0);
 }
 

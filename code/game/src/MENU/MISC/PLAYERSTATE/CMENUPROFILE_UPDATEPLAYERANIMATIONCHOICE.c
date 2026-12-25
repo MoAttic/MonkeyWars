@@ -25,9 +25,10 @@ extern void Menu_AllocateMenu(void *, MenuBuildState *, char *);
 
 s32 CMenuProfile_UpdatePlayerAnimationChoice(void *previewWidget, MenuBuildState *menu, void *menuContext) {
     SharedPlayer *player = menu->selectionPlayer;
-#line 24
+    if (player == nullptr || player->record == nullptr) {
+        return 0;
+    }
     Shared_PlayerSettingsRecord *settings = player->record;
-#line 25
 
     if (Control_IsAButtonPressed(menu->input) != 0) {
 #line 27
@@ -40,7 +41,7 @@ s32 CMenuProfile_UpdatePlayerAnimationChoice(void *previewWidget, MenuBuildState
         Menu_AllocateMenu(menuContext, menu, g_characterPreviewMenuRomResource);
         return 1;
     }
-    settings->character = Menu_StepValue(menu, settings->character, 1, 0, 18, 1);
+    settings->character = (s8)Menu_StepValue(menu, settings->character, 1, 0, 18, 1);
     Player_StartPlayerAnimation(player, settings->character);
     Menu_SelectPreviewModel(previewWidget, 11, settings->character);
     return 0;

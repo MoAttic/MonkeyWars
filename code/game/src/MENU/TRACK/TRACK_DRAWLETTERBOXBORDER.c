@@ -9,15 +9,20 @@
 void Geometry_InvalidateMaterialKeys(void);
 extern void * g_displayListCursor;
 
+/* Fills a black rectangle of the menu grid. */
+static void fill_black(s32 left, s32 top, s32 right, s32 bottom) {
+    Hud_Fill((float)left, (float)top, (float)right, (float)bottom, 0, 0, 0, 255);
+}
+
 void Track_DrawLetterboxBorder(s32 inset) {
     const s32 w = g_hudReferenceViewportWidth;
     const s32 bottom = g_hudReferenceViewportHeight - inset;
     if (w <= 0 || inset < 0 || bottom <= inset)
         return;
-    Hud_Fill(0, inset, w, inset + 1, 0, 0, 0, 255);
-    Hud_Fill(0, bottom - 1, w, bottom, 0, 0, 0, 255);
-    Hud_Fill(0, inset, 1, bottom, 0, 0, 0, 255);
-    Hud_Fill(w - 1, inset, w, bottom, 0, 0, 0, 255);
+    fill_black(0, inset, w, inset + 1);
+    fill_black(0, bottom - 1, w, bottom);
+    fill_black(0, inset, 1, bottom);
+    fill_black(w - 1, inset, w, bottom);
 }
 
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
@@ -42,10 +47,12 @@ void Track_DrawLetterboxBands(void) {
     height = height * fade;
     const s32 w = g_hudReferenceViewportWidth;
     const s32 h = g_hudReferenceViewportHeight;
-    const s32 inset = height > 0 ? (s32)height : 0;
+    /* A broken aspect ratio gives bands of any height: they never pass the middle of the screen. */
+    const s32 half = h / 2;
+    const s32 inset = !(height > 0) ? 0 : height < (f32)half ? (s32)height : half;
     if (inset > 0) {
-        Hud_Fill(0, 0, w, inset, 0, 0, 0, 255);
-        Hud_Fill(0, h - inset, w, h, 0, 0, 0, 255);
+        fill_black(0, 0, w, inset);
+        fill_black(0, h - inset, w, h);
     }
     Track_DrawLetterboxBorder(inset);
 }

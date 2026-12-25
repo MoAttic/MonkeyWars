@@ -28,21 +28,21 @@ void Scene_CopySimpleModelHeader(void *level, void *buffer, s32 name) {
         ((u32 *)buffer)[2] = 0;
     } else {
         size = Scene_GetIndexedModelResource(level, index);
-        header = Cache_RequestResource(0, size, size, 24, 0, 0, 0, g_constructMapObjectIndex, 1);
+        header = (void **)Cache_RequestResource(0, size, size, 24, 0, 0, 0, g_constructMapObjectIndex, 1);
         if (header != 0) {
-            key = GetDirectoryEntry(((s32 *)(*(void **)header)), size, 1);
+            key = GetDirectoryEntry(((s32 *)(*header)), size, 1);
             resource = Cache_RequestWordCountedResource(0, &table, key, g_constructMapSimpModelsIndex, 1);
             if (resource != 0) {
                 shapeKey = LocatePackSection(table, key, 0, &bytes);
                 Geometry_ModelKeyRegister((uint32_t)shapeKey, (uint32_t)index);
-                shape = Cache_RequestResource(0, shapeKey, shapeKey, bytes, 0, 0, &Geometry_ExpandModelWithSentinel, g_constructMapSimpleModel, 1);
+                shape = (void **)Cache_RequestResource(0, shapeKey, shapeKey, bytes, 0, 0, &Geometry_ExpandModelWithSentinel, g_constructMapSimpleModel, 1);
                 if (shape != 0) {
                     *(Blk28 *)buffer = (Blk28){0};
-                    Cache_ReleaseResource(0, shape);
+                    Cache_ReleaseResource(0, (void *)shape);
                 }
-                Cache_ReleaseResource(0, resource);
+                Cache_ReleaseResource(0, (void *)resource);
             }
-            Cache_ReleaseResource(0, header);
+            Cache_ReleaseResource(0, (void *)header);
         }
     }
 }

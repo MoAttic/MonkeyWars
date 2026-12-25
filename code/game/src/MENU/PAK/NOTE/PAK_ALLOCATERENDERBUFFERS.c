@@ -10,12 +10,18 @@
 #include "COMMON/CONTROLLER_STATUS.H"
 #include "input/in_pfs.h"
 
+/* Ports of the console and notes of a card. */
+enum { PAK_CHANNELS = 4, PAK_NOTES = 16 };
+
+/* Tells whether a port is in range and its card is ready. */
+static inline int pak_ready(s32 channel) {
+    return channel >= 0 && channel < PAK_CHANNELS && g_controllerPakChannelStates[channel] == 3;
+}
+
 /* Chooses a free extension letter for a new note on the Controller Pak on channel ch: refuses with
    -2 unless the pak is ready, queries each of the 16 notes through Note_ReadNoteInfo (failing with -1
    on error) and marks the letter of every existing note, then writes the first unused letter from
    'A' as the extension, returning 0, or -1 when all 16 letters are taken. */
-
-
 
 extern s32 Note_ReadNoteInfo(s32 ch, s32 index, s32 *exists, char *gameName, u8 *ext, s32 *size,
                          char *companyCode, char *gameCode);
@@ -23,32 +29,33 @@ extern s32 Note_ReadNoteInfo(s32 ch, s32 index, s32 *exists, char *gameName, u8 
 s32 Note_FindFreeNoteExtension(s32 ch, u8 *ext) {
     char companyCode[8];
     char gameCode[8];
-    char gameName[16];
+    char gameName[17];
     s32 exists;
     s32 size;
-    s32 used;
+    u32 used;
     s32 i;
 
     used = 0;
-    if (g_controllerPakChannelStates[ch] != 3) {
+    if (!pak_ready(ch)) {
         return -2;
     }
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < PAK_NOTES; i++) {
         if (Note_ReadNoteInfo(ch, i, &exists, gameName, ext, &size, companyCode, gameCode) != 0) {
             return -1;
         }
-        if (exists != 0) {
-            used |= 1 << (ext[0] - 'A');
+        /* A note of another program may carry any extension: only the sixteen letters take one. */
+        if (exists != 0 && ext[0] >= 'A' && ext[0] < 'A' + PAK_NOTES) {
+            used |= 1u << (u32)(ext[0] - 'A');
         }
     }
     ext[0] = 'A';
     ext[1] = 0;
     ext[2] = 0;
     ext[3] = 0;
-    for (i = 0; i < 16 && (used & (1 << i) & 0xFFFF); i++) {
+    for (i = 0; i < PAK_NOTES && (used & (1u << (u32)i)) != 0; i++) {
         ext[0]++;
     }
-    if (i >= 16) {
+    if (i >= PAK_NOTES) {
         return -1;
     }
     return 0;
@@ -56,27 +63,26 @@ s32 Note_FindFreeNoteExtension(s32 ch, u8 *ext) {
 
 /* Returns whether entry i of g_controllerPakChannelStatuses is -4 when entry i of the state table g_controllerPakChannelStates is 3,
    otherwise zero. */
-
-
-
 s32 Note_NeedsIdRepair(s32 index) {
-    if (g_controllerPakChannelStates[index] != 3) {
+    if (!pak_ready(index)) {
         return 0;
     }
     return g_controllerPakChannelStatuses[index] == -4;
 }
 
-/* Marks the given controller port's 0x70-byte pak record in g_controllerPakChannelRecords present when the errno_ of the port's g_controllerQueryStatus record is clear and IN_PfsMotorProbe finds a rumble motor on the controller, clearing the mark otherwise, and returns the mark.
-   Adapted from Scene_GetModelRecordByIndexPointer with the record reached by port index, the status byte guard and the initialisation result stored as a byte flag changed. */
-
-
-
+/* Marks the given controller port's pak record in g_controllerPakChannelRecords present when the errno_ of the port's
+   g_controllerQueryStatus record is clear and IN_PfsMotorProbe finds a rumble motor on the controller, clearing the mark
+   otherwise, and returns the mark. */
 extern PakRecord g_controllerPakChannelRecords[];
 
 s32 Note_ProbeAccessoryPresence(s32 channel) {
-    PakRecord *record = &g_controllerPakChannelRecords[channel];
+    PakRecord *record;
     s32 result;
 
+    if (channel < 0 || channel >= PAK_CHANNELS) {
+        return 0;
+    }
+    record = &g_controllerPakChannelRecords[channel];
     if (g_controllerQueryStatus[channel].errno_ == 0) {
         record->present = IN_PfsMotorProbe(channel) == 0;
         result = record->present;
@@ -87,19 +93,22 @@ s32 Note_ProbeAccessoryPresence(s32 channel) {
     return result;
 }
 
-extern u8 g_controllerPakFilenameAlphabet[];
+extern unsigned char g_controllerPakFilenameAlphabet[68];
 
 /* Converts a controller-pak filename through its character table, blanking leading nulls, then trims trailing spaces. */
 void Note_DecodeNoteText(u8 *encodedText, u8 *noteText, s32 characterCount) {
     s32 i;
     s32 started;
 
+    if (characterCount <= 0) {
+        return;
+    }
     for (i = 0; i < characterCount; i++) {
         noteText[i] = 0;
     }
 
     started = 0;
-    for (i = started; i < characterCount; i++, encodedText++) {
+    for (i = 0; i < characterCount; i++, encodedText++) {
         if (*encodedText < 66) {
             if (*encodedText == 0 && !started) {
                 noteText[i] = ' ';
@@ -121,57 +130,44 @@ void Note_DecodeNoteText(u8 *encodedText, u8 *noteText, s32 characterCount) {
     noteText[characterCount - 1] = 0;
 }
 
-extern unsigned char g_controllerPakFilenameAlphabet[68];
-
 /* Maps input bytes through a lookup table and stores results. */
 void Note_EncodeNoteText(u8 *text, s8 *encodedText, s32 characterCount) {
     s32 i;
-    s8 *encodedCursor;
     s32 j;
-    u8 *textCursor;
-    int alphabetSize;
 
-    i = 0;
-    if (characterCount > 0) {
-        alphabetSize = 66;
-        encodedCursor = encodedText;
-        textCursor = text;
-        do {
-            *textCursor = (u8)toupper(*textCursor);
-            for (j = 0; j < 66; j += 1) {
-                if (*textCursor == g_controllerPakFilenameAlphabet[j]) {
-                    *encodedCursor = (s8)j;
-                    break;
-                }
+    for (i = 0; i < characterCount; i++) {
+        text[i] = (u8)toupper(text[i]);
+        for (j = 0; j < 66; j++) {
+            if (text[i] == g_controllerPakFilenameAlphabet[j]) {
+                encodedText[i] = (s8)j;
+                break;
             }
-            if (j == alphabetSize) {
-                *encodedCursor = 0;
-            }
-            encodedCursor += 1;
-            i += 1;
-            textCursor += 1;
-        } while (i < characterCount);
+        }
+        if (j == 66) {
+            encodedText[i] = 0;
+        }
     }
 }
 
 /* Returns one when a tilde appears among the first n + 1 bytes of a string, otherwise zero. */
 s32 Note_ContainsInvalidNameByte(u8 *text, s32 count) {
-    do {
-        if (*text++ == '~') {
+    s32 i;
+
+    for (i = 0; i <= count; i++) {
+        if (text[i] == '~') {
             return 1;
         }
-    } while (--count != -1);
+    }
     return 0;
 }
 
 /* Rounds a byte count up to whole 256-byte units; PAKInterface_CheckRecordsNoteCapacity passes it the 0x648-byte size
    that PAKInterface_GetRecordsNoteSize_PakAllocaterenderbuffers returns. */
 u32 Note_BytesToPakPages(u32 bytes) {
-    return (bytes + 0xFF) >> 8;
+    return (bytes >> 8u) + ((bytes & 0xFFu) != 0 ? 1u : 0u);
 }
 
 /* Computes the CRC-32 with polynomial 0xEDB88320 of byteCount bytes at data, continuing from the running value initialCrc, from a 256-entry table built on the stack. Adapted from XPlus_UpdateCrc32. */
-
 u32 Note_Crc32(u8 *data, u32 byteCount, u32 initialCrc) {
     u32 table[256];
     u32 i;
@@ -183,8 +179,8 @@ u32 Note_Crc32(u8 *data, u32 byteCount, u32 initialCrc) {
     for (i = 0; i < 256; i++) {
         value = i;
         for (j = 0; j < 8; j++) {
-            shifted = value >> 1;
-            if (value & 1) {
+            shifted = value >> 1u;
+            if ((value & 1u) != 0) {
                 shifted ^= 0xEDB88320U;
             }
             value = shifted;
@@ -195,13 +191,12 @@ u32 Note_Crc32(u8 *data, u32 byteCount, u32 initialCrc) {
     end = data + byteCount;
     initialCrc = ~initialCrc;
     while (data < end) {
-        initialCrc = table[(initialCrc ^ *data++) & 0xFF] ^ ((initialCrc >> 8) & 0xFFFFFF);
+        initialCrc = table[(initialCrc ^ (u32)*data++) & 0xFFu] ^ ((initialCrc >> 8u) & 0xFFFFFFu);
     }
     return ~initialCrc;
 }
 
 /* Returns the word held in g_controllerPakProbeActive. */
-
 s32 Note_HasScratchBuffer(void) {
     return g_controllerPakProbeActive;
 }
@@ -241,34 +236,23 @@ int Note_AllocateRenderBuffers(struct RenderBufferResources *record) {
     s32 k;
 
     if (((void *)(record->zBuffer))!= NULL) {
-#line 249
         Cache_ReleaseResource(NULL, ((Handle *)(record->zBuffer)));
-#line 250
     }
     if (((void *)(record->audioHeap))!= NULL) {
-#line 252
         Cache_ReleaseResource(NULL, ((Handle *)(record->audioHeap)));
-#line 253
     }
     for (j = 0; j < 3; j++) {
         if (((void *)(record->frameBuffers[j]))!= NULL) {
-#line 256
             Cache_ReleaseResource(NULL, ((Handle *)(record->frameBuffers[j])));
-#line 257
         }
     }
     record->ready = 0;
     ((record->displayLists) = (void *)(0));
-#line 261
     ((record->fifo) = (void *)(0));
-#line 262
     ((record->zBuffer) = (void *)(0));
-#line 263
     ((record->audioHeap) = (void *)(0));
-#line 264
     for (k = 2; k >= 0; k--) {
         ((record->frameBuffers[k]) = (void *)(0));
-#line 266
     }
 
     /* The colour frames and the depth image are zeroed host blocks. No cache handle owns them. */
@@ -288,7 +272,7 @@ int Note_AllocateRenderBuffers(struct RenderBufferResources *record) {
     g_depthImageBuffer = s_depthFrameBlock;
     if (!colors || !g_depthImageBuffer) return 0;
     for (i = 0; i < g_renderFrameBufferCount; ++i) {
-        g_colorImageBuffers[i] = colors + i * bufferBytes;
+        g_colorImageBuffers[i] = colors + (size_t)i * bufferBytes;
     }
 
     record->ready = 1;

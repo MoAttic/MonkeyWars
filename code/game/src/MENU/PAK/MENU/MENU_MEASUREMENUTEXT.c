@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "include_asm.h"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "COMMON/NAME.H"
@@ -24,9 +25,20 @@ extern f32 g_menuTextScreenWidthScale;
 extern f32 g_menuTextAlternateScreenHeightScale;
 extern TextBoundsFont g_menuFontStyles[];
 
+/* The pixel a float names. A value no pixel can hold saturates and a value that is no number is pixel zero. */
+static s32 to_pixels(f32 value) {
+    if (value != value) {
+        return 0;
+    }
+    if (value >= 2147483520.0f) {
+        return 2147483520;
+    }
+    return value <= -2147483648.0f ? INT32_MIN : (s32)value;
+}
+
 static __inline__ TextBoundsFont *textBoundsFont(MenuBuildEntry *text) {
     s32 style = 0;
-    switch ((u32)text->flags & 0x3FE0) {
+    switch (text->flags & 0x3FE0u) {
     case 32: style = 0; break;
     case 64: style = 1; break;
     case 128: style = 2; break;
@@ -52,7 +64,7 @@ void Menu_MeasureMenuText(MenuBuildEntry *text, CItemInfo *metrics) {
     TextBoundsRecord23 *box;
     u8 *string;
     s32 count, width;
-    f32 size, w, boxW, boxH, sx, sy, x, y;
+    f32 size, w, sx, sy;
 
     data = (GameplayCamera *)Menu_GetListContext((s8 *)(((MenuBuildState *)(text->menu))->owner));
     metrics->m_ScaleY = g_menuTextDefaultScale;
@@ -80,39 +92,40 @@ void Menu_MeasureMenuText(MenuBuildEntry *text, CItemInfo *metrics) {
                 string++;
                 count++;
             }
-            w = count * font->width;
+            w = (f32)count * font->width;
         }
-        if (text->flags & 0x08000000) {
-            metrics->height = g_hudReferenceViewportHeight * g_menuTextScreenHeightScale;
+        if ((text->flags & 0x08000000u) != 0) {
+            metrics->height = to_pixels((f32)g_hudReferenceViewportHeight * g_menuTextScreenHeightScale);
         } else if (font->kind == 2 && g_hudReferenceViewportHeight >= 223) {
-            metrics->height = (font->height + g_menuTextFontHeightPadding) * g_hudReferenceViewportHeight * g_menuTextFontHeightScale;
+            metrics->height = to_pixels((font->height + g_menuTextFontHeightPadding) * (f32)g_hudReferenceViewportHeight *
+                                        g_menuTextFontHeightScale);
         } else {
-            metrics->height = font->height * g_hudReferenceViewportHeight * g_menuTextFontHeightScale;
+            metrics->height = to_pixels(font->height * (f32)g_hudReferenceViewportHeight * g_menuTextFontHeightScale);
         }
         /* The glyphs draw with square pixels, so a line covers fewer columns on a wide target. Measured at the drawn width
-         * it centres on the view of its player. */
-        metrics->width = (s32)w * g_hudReferenceViewportWidth / 284;
-        metrics->width = (s32)((f32)metrics->width * Hud_TextAspectScale());
+         * it centres on the view of its player. The product of a long line and a wide target needs 64 bits. */
+        metrics->width = (s32)((int64_t)to_pixels(w) * g_hudReferenceViewportWidth / 284);
+        metrics->width = to_pixels((f32)metrics->width * Hud_TextAspectScale());
         break;
     case 4:
         font = textBoundsFont(text);
-        metrics->width = font->width;
-        metrics->height = font->height * g_hudReferenceViewportHeight * g_menuTextAlternateFontHeightScale;
+        metrics->width = to_pixels(font->width);
+        metrics->height = to_pixels(font->height * (f32)g_hudReferenceViewportHeight * g_menuTextAlternateFontHeightScale);
         break;
     case 1:
-        if ((IsModeThirteen() != 0 && (text->flags & 0x40000000)) ||
+        if ((IsModeThirteen() != 0 && (text->flags & 0x40000000u) != 0) ||
             (g_gameSettings.local != 0 && (s32)text->flags < 0 && Defs_GetMemorySize() == 0x400000)) {
             metrics->width = 284;
             metrics->height = 222;
         } else {
             OnScreen_GetImageDimensions((s32)text->resource, 0, &metrics->width, &metrics->height);
         }
-        if ((text->flags & 0x10000000) && (boxW = metrics->width) != 0.0f && (boxH = metrics->height) != 0.0f) {
-            sx = data->viewWidth / boxW;
-            sy = data->viewHeight / boxH;
+        if ((text->flags & 0x10000000u) != 0 && metrics->width != 0 && metrics->height != 0) {
+            sx = data->viewWidth / (f32)metrics->width;
+            sy = data->viewHeight / (f32)metrics->height;
         } else {
-            sx = g_hudReferenceViewportWidth * g_menuTextScreenWidthScale;
-            sy = g_hudReferenceViewportHeight * g_menuTextAlternateScreenHeightScale;
+            sx = (f32)g_hudReferenceViewportWidth * g_menuTextScreenWidthScale;
+            sy = (f32)g_hudReferenceViewportHeight * g_menuTextAlternateScreenHeightScale;
         }
         metrics->m_ScaleX = sx;
         metrics->m_ScaleY = sy;
@@ -141,30 +154,30 @@ void Menu_MeasureMenuText(MenuBuildEntry *text, CItemInfo *metrics) {
         break;
     case 3:
         box = (TextBoundsRecord23 *)(uintptr_t)(text->resource);
-        metrics->width = box->width * data->viewWidth / g_hudReferenceViewportWidth;
-        metrics->height = box->height * data->viewHeight / g_hudReferenceViewportHeight;
+        metrics->width = to_pixels((f32)box->width * data->viewWidth / (f32)g_hudReferenceViewportWidth);
+        metrics->height = to_pixels((f32)box->height * data->viewHeight / (f32)g_hudReferenceViewportHeight);
         break;
     default:
         metrics->width = 1;
         metrics->height = 1;
         break;
     }
-    x = text->x * g_hudReferenceViewportWidth / 284;
-    if (!(text->flags & 0x8000)) {
-        if (text->flags & 0x4000) {
+    const s32 x = text->x * g_hudReferenceViewportWidth / 284;
+    if ((text->flags & 0x8000u) == 0) {
+        if ((text->flags & 0x4000u) != 0) {
             metrics->left = metrics->right + x;
         } else {
             metrics->left = x;
         }
     }
-    metrics->right = metrics->left + metrics->width * metrics->m_ScaleX;
-    y = text->y * g_hudReferenceViewportHeight / 222;
-    if (!(text->flags & 0x20000)) {
-        if (text->flags & 0x10000) {
+    metrics->right = to_pixels((f32)metrics->left + (f32)metrics->width * metrics->m_ScaleX);
+    const s32 y = text->y * g_hudReferenceViewportHeight / 222;
+    if ((text->flags & 0x20000u) == 0) {
+        if ((text->flags & 0x10000u) != 0) {
             metrics->m_Top = metrics->m_Bottom + y;
         } else {
             metrics->m_Top = y;
         }
     }
-    metrics->m_Bottom = metrics->m_Top + metrics->height * metrics->m_ScaleY;
+    metrics->m_Bottom = to_pixels((f32)metrics->m_Top + (f32)metrics->height * metrics->m_ScaleY);
 }

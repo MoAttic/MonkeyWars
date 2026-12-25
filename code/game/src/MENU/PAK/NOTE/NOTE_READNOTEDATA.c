@@ -83,26 +83,48 @@ extern u32 Note_BytesToPakPages(u32);
 
 extern void *g_controllerPakNoteLists;
 
+/* Ports of the console, notes of a card and the bytes of its 123 user pages. */
+enum { PAK_CHANNELS = 4, PAK_NOTES = 16, PAK_NOTE_BYTES_MAX = 123 * 256 };
+
+/* Tells whether a port is in range and its card is ready. */
+static inline int pak_ready(s32 channel) {
+    return channel >= 0 && channel < PAK_CHANNELS && g_controllerPakChannelStates[channel] == 3;
+}
+
+/* The cached note, or nullptr for a note out of range or with no cached directory. */
+static inline NoteState *cached_note(s32 channel, s32 entry) {
+    PakDirectory *directories = (PakDirectory *)g_controllerPakNoteLists;
+
+    if (directories == 0 || entry < 0 || entry >= PAK_NOTES) {
+        return 0;
+    }
+    return &directories[channel].notes[entry];
+}
+
 s32 Note_ReadNoteData(s32 slot, s32 noteIndex, void *destination, s32 length)
 {
   s32 size;
   void **buf;
-  s32 zero;
-  s32 one;
   void *addr;
   s32 result;
-  size = (length + 0xFF) & (~0xFF);
-  one = 1;
-  zero = 0;
-  if (g_controllerPakChannelStates[slot] != 3)
+  if (!pak_ready(slot))
   {
     return -2;
   }
+  if (noteIndex < 0 || noteIndex >= PAK_NOTES || length <= 0 || length > PAK_NOTE_BYTES_MAX)
+  {
+    return -1;
+  }
+  size = (s32)(((u32)length + 0xFFu) & ~0xFFu);
   if (Cache_GetResourceActivityState() == 0)
   {
-    Cache_SetResourceActivityState(one);
+    Cache_SetResourceActivityState(1);
   }
   buf = Cache_AllocateResource(0, size, 35, g_pakReadScratchNoteName);
+  if (buf == NULL)
+  {
+    return -1;
+  }
   addr = *buf;
   (void)Control_AcquireControllerLock(1);
   Control_ReadControllerStates();
@@ -110,23 +132,19 @@ s32 Note_ReadNoteData(s32 slot, s32 noteIndex, void *destination, s32 length)
   g_controllerPakFrontendState = 2;
   if (result == 0)
   {
-    result = IN_PfsReadWriteFile(slot, noteIndex, zero, zero, size, ((u8 *)(addr)));
-    if (result != zero)
+    result = IN_PfsReadWriteFile(slot, noteIndex, 0, 0, size, ((u8 *)(addr)));
+    if (result != 0)
     {
       result = -1;
     }
     if (result == 0)
     {
-      memcpy(((void *)(destination)), ((const void *)(addr)), length);
-#line 127
+      memcpy(destination, addr, (size_t)length);
     }
   }
   Control_ReleasePakLock();
-  Cache_DrainAndCompactResources(zero);
-  if (buf != ((void *) 0))
-  {
-    Cache_ReleaseResource(0, buf);
-  }
+  Cache_DrainAndCompactResources(0);
+  Cache_ReleaseResource(0, (void *)buf);
   return result;
 }
 
@@ -134,13 +152,17 @@ s32 Note_ReadNoteData(s32 slot, s32 noteIndex, void *destination, s32 length)
 s32 Note_CountFreeNotes(s32 ch, s32 *count) {
     s32 i;
 
-    if (g_controllerPakChannelStates[ch] != 3) {
+    if (!pak_ready(ch)) {
         return -2;
     }
     *count = 0;
     if (g_controllerPakChannelStatuses[ch] == 0) {
-        for (i = 0; i < 16; i++) {
-            if (((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i].file_size == 0) {
+        for (i = 0; i < PAK_NOTES; i++) {
+            const NoteState *note = cached_note(ch, i);
+            if (note == 0) {
+                return -2;
+            }
+            if (note->file_size == 0) {
                 (*count)++;
             }
         }
@@ -149,10 +171,13 @@ s32 Note_CountFreeNotes(s32 ch, s32 *count) {
 }
 
 int Note_GetFreePages(int slot, int *score) {
-    if (g_controllerPakChannelStates[slot] != 3) {
+    if (!pak_ready(slot)) {
         return -2;
     }
     if (g_controllerPakChannelStatuses[slot] == 0) {
+        if (g_controllerPakNoteLists == 0) {
+            return -2;
+        }
         *score = ((PakDirectory *)(g_controllerPakNoteLists))[slot].free / 256;
     } else {
         *score = 0;
@@ -161,10 +186,8 @@ int Note_GetFreePages(int slot, int *score) {
 }
 
 s32 Note_RepairIdIfNeeded(s32 channel) {
-    s32 channelOffset;
     s32 result;
-    channelOffset = channel * 4;
-    if (g_controllerPakChannelStates[channel] != 3) {
+    if (!pak_ready(channel)) {
         return -2;
     }
     (void)Control_AcquireControllerLock(1);
@@ -184,7 +207,7 @@ s32 Note_RepairIdIfNeeded(s32 channel) {
 
 s32 Note_RepairId(s32 channel) {
     s32 result;
-    if (g_controllerPakChannelStates[channel] != 3) {
+    if (!pak_ready(channel)) {
         return -2;
     }
     (void)Control_AcquireControllerLock(1);
@@ -200,25 +223,31 @@ s32 Note_RepairId(s32 channel) {
 }
 
 s32 Note_GetNoteGameName(s32 index, s32 entry, char **out) {
-    if (g_controllerPakChannelStates[index] != 3) {
+    NoteState *note = pak_ready(index) ? cached_note(index, entry) : 0;
+
+    if (note == 0) {
         return -2;
     }
-    *out = ((PakDirectory *)(g_controllerPakNoteLists))[index].notes[entry].game_name;
+    *out = note->game_name;
     return 0;
 }
 
 s32 Note_GetNoteExtension(s32 index, s32 entry, char **out) {
-    if (g_controllerPakChannelStates[index] != 3) {
+    NoteState *note = pak_ready(index) ? cached_note(index, entry) : 0;
+
+    if (note == 0) {
         return -2;
     }
-    *out = ((PakDirectory *)(g_controllerPakNoteLists))[index].notes[entry].ext_name;
+    *out = note->ext_name;
     return 0;
 }
 
 s32 Note_GetNotePageCount(s32 index, s32 entry, s32 *out) {
-    if (g_controllerPakChannelStates[index] != 3) {
+    const NoteState *note = pak_ready(index) ? cached_note(index, entry) : 0;
+
+    if (note == 0) {
         return -2;
     }
-    *out = Note_BytesToPakPages(((PakDirectory *)(g_controllerPakNoteLists))[index].notes[entry].file_size);
+    *out = (s32)Note_BytesToPakPages(note->file_size);
     return 0;
 }

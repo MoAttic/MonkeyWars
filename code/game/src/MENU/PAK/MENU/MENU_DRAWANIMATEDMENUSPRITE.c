@@ -137,7 +137,7 @@ void Menu_EnableMenuItemExtra(s16 *record, struct MenuCharacterPreviewState *obj
 
 void Menu_InitMenuItemFromDescriptor(MenuBuildEntry *w, MenuBuildItem *d, char **arena, int id, void *arg) {
  int size; char *extra;
- w->index=id; w->type=d->type; w->flags=d->flags|0x1800000;
+ w->index=id; w->type=d->type; w->flags=d->flags|0x1800000u;
  w->x=d->x; w->y=d->y; w->red=d->red; w->green=d->green; w->blue=d->blue; w->alpha=d->alpha;
  w->resource=d->resource; w->definition=d; w->selection=-1; w->menu=arg;
  size=0; if(d->type==3) size=1152;
@@ -151,7 +151,7 @@ void Menu_InitMenuItemFromDescriptor(MenuBuildEntry *w, MenuBuildItem *d, char *
 
 void *Menu_GetWidgetStyle(MenuBuildEntry *widget) {
  s32 index=0;
- switch(widget->flags & 0x3fe0) {
+ switch(widget->flags & 0x3fe0u) {
  case 32: break;
  case 64: index=1; break;
  case 128: index=2; break;
@@ -163,5 +163,5 @@ void *Menu_GetWidgetStyle(MenuBuildEntry *widget) {
  case 0x2000: index=8; break;
  default: index=0; break;
  }
- return g_menuFontStyles+index*28;
+ return g_menuFontStyles+(ptrdiff_t)index*28;
 }

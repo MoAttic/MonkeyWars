@@ -169,6 +169,7 @@ s32 Items_CycleSceneMask(void) {
  case 8: g_gameSettings.sceneMask=32; break;
  case 16: g_gameSettings.sceneMask=8; break;
  case 32: g_gameSettings.sceneMask=16; break;
+ default: break;
  }
  }
  if(Control_IsRightPressed(&g_combinedControllerProfile) || Control_IsAButtonPressed(&g_combinedControllerProfile)) {
@@ -176,6 +177,7 @@ s32 Items_CycleSceneMask(void) {
  case 8: g_gameSettings.sceneMask=16; break;
  case 16: g_gameSettings.sceneMask=32; break;
  case 32: g_gameSettings.sceneMask=8; break;
+ default: break;
  }
  }
  return 0;
@@ -184,9 +186,9 @@ s32 Items_CycleSceneMask(void) {
 /* Sets bit 24 of the item's flags when g_gameSessionMode is 8 (clears it otherwise) and points the item at the text table for the configuration g_gameOptions (8, 0x10 or 0x20); returns 0. */
 s32 Items_SelectSceneMaskText(MenuBuildEntry *item) {
     if (g_gameSession.mode == 8) {
-        item->flags |= 0x01000000;
+        item->flags |= 0x01000000u;
     } else {
-        item->flags &= ~0x01000000;
+        item->flags &= ~0x01000000u;
     }
     switch (g_gameSettings.sceneMask) {
     case 8:
@@ -201,6 +203,8 @@ s32 Items_SelectSceneMaskText(MenuBuildEntry *item) {
         item->resource = (intptr_t)g_sceneMaskLabelTable0x20;
 #line 194
         break;
+    default:
+        break;
     }
     return 0;
 }
@@ -213,7 +217,7 @@ s32 Items_AdjustPlayerOption7B(void *first, MenuBuildState *holder) {
         settings = holder->selectionPlayer->record;
 #line 204
     }
-    settings->profileMode = Menu_AdjustValue(holder, settings->profileMode, 1, 0, 1, 1);
+    settings->profileMode = (s8)Menu_AdjustValue(holder, settings->profileMode, 1, 0, 1, 1);
     return 0;
 }
 
@@ -269,9 +273,9 @@ s32 Items_SelectGameOption1FText(MenuOptionLabelView *textRow) {
     s32 unusedResult;
 
     if ((IsModeThirteen() != 0) && (g_gameSettings.local == 0)) {
-        textRow->flags = textRow->flags & 0xFEFFFFFF;
+        textRow->flags = (s32)((u32)textRow->flags & ~0x01000000u);
     } else {
-        textRow->flags = textRow->flags | 0x01000000;
+        textRow->flags = (s32)((u32)textRow->flags | 0x01000000u);
     }
     switch (G_TwoPlayerColumns() ? 1 : 0) {                                       /* irregular */
     case 0:
@@ -281,6 +285,8 @@ s32 Items_SelectGameOption1FText(MenuOptionLabelView *textRow) {
     case 1:
         ((textRow->label) = (&g_gameOptionOneFOneText));
 #line 352
+        break;
+    default:
         break;
     }
     return 0;

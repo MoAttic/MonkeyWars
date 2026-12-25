@@ -46,7 +46,7 @@ void Items_ResetGameOptions(COptions *options) {
     options->multiTrainingLevel = 0;
     options->multiTrainingNoOfLaps = 3;
     for (i = 0; i < 8; i++) {
-        PlayerOptions_Reset(&options->multiPlayerOptions[i], i);
+        PlayerOptions_Reset(&options->multiPlayerOptions[i], (s8)i);
     }
     PlayerOptions_Reset(&options->singlePlayerOptions, 0);
     options->singlePlayerOptions.active = 1;

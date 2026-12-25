@@ -135,18 +135,18 @@ void Menu_DrawMenuModel(MenuBuildEntry *entry, CItemInfo *cursor, CItemInfo *unu
     }
     widget->size = widget->model.size;
     link = 0;
-    if (!(entry->flags & 0x2000000)) {
+    if ((entry->flags & 0x2000000u) == 0) {
         link = pakLoadModel(entry, def->model, def->variant);
     }
     offset = def->offset;
     offset.y = offset.y - widget->size * scaled.y * 0.8f;
     Graphu64_TransformPoint(&((MenuModelScreen *)(context->context))->camera, &offset, &placed);
-    if (link != 0 && !(entry->flags & 0x2000000)) {
+    if (link != 0 && (entry->flags & 0x2000000u) == 0) {
         Gobjinst_InitializeActor(draw, -1, def->kind, g_defaultCameraSurfaceType, link, -1, 0,
                          ((MenuModelScreen *)(context->context))->heading + RW_PI_F6, placed, 0,
                          def->scale, zero);
         Gobjinst_DispatchActorTypeUpdate(draw);
-        entry->flags |= 0x2000000;
+        entry->flags |= 0x2000000u;
     }
     wobble = sinf((f32)(u32)((u32)g_gameLoopFrameCount * 10U) * (RW_PI_F6 / 180.0f)) + 1.0f;
     opacity = context->openA * context->openB;
@@ -200,7 +200,7 @@ static inline s32 menuItemExtraSize(MenuBuildItem *definition) {
 static inline void initializeMenuEntry(MenuBuildEntry *entry, MenuBuildItem *definition, s32 index, MenuBuildState *menu, u8 **extra) {
     entry->index = index;
     entry->type = definition->type;
-    entry->flags = definition->flags | 0x1800000;
+    entry->flags = definition->flags | 0x1800000u;
     entry->x = definition->x;
     entry->y = definition->y;
     entry->red = definition->red;
@@ -228,7 +228,7 @@ void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefin
     menu->selected = definition->x;
     menu->x = definition->y;
     menu->y = definition->kind;
-    ((menu->allocation) = (allocation));
+    ((menu->allocation) = (void *)(allocation));
     ((menu->entries) = ((MenuBuildEntry *)(menu + 1)));
     menu->count = definition->count;
     extra = (u8 *)(menu + 1);
@@ -255,9 +255,9 @@ void Menu_InitializeMenu(MenuBuildState *menu, void **allocation, MenuBuildDefin
     ((menu->owner) = (owner));
     for (bank = 0; bank < 2; bank++) {
         for (i = 0; i < 8; i++) {
-            menu->vertices[bank][i].ob[0] = g_menuBoxCorners[i].x;
-            menu->vertices[bank][i].ob[1] = g_menuBoxCorners[i].y;
-            menu->vertices[bank][i].ob[2] = g_menuBoxCorners[i].z;
+            menu->vertices[bank][i].ob[0] = (s16)g_menuBoxCorners[i].x;
+            menu->vertices[bank][i].ob[1] = (s16)g_menuBoxCorners[i].y;
+            menu->vertices[bank][i].ob[2] = (s16)g_menuBoxCorners[i].z;
             menu->vertices[bank][i].cn[0] = g_menuBoxCorners[i].red;
             menu->vertices[bank][i].cn[1] = g_menuBoxCorners[i].green;
             menu->vertices[bank][i].cn[2] = g_menuBoxCorners[i].blue;

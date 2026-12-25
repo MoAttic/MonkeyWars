@@ -15,7 +15,7 @@ extern s32 Achieve_CountEarnedAchievements(s32);
 enum { PROFILE_SLOTS = 4, PROFILE_STRIDE = 400, TOTAL_ALL = 40, CODE_BUTTONS = 0x433 };
 
 /* The settings bit of each cheat, and the achievements that unlock it. */
-static const s32 k_cheat_bit[CHEAT_COUNT] = {0x08000000, 0x10000000, 0x8, 0x20000000};
+static const u32 k_cheat_bit[CHEAT_COUNT] = {0x08000000u, 0x10000000u, 0x8u, 0x20000000u};
 static const s32 k_cheat_need[CHEAT_COUNT] = {6, 10, 12, 14};
 
 /* The code was entered since the screen opened. */
@@ -48,7 +48,7 @@ int Cheat_Total(void) {
         return TOTAL_ALL;
     }
     for (i = 0; i < PROFILE_SLOTS; i++) {
-        if (g_profileSlotIndices[i * PROFILE_STRIDE] >= 0) {
+        if (g_profileSlotIndices[(size_t)i * PROFILE_STRIDE] >= 0) {
             total += Achieve_CountEarnedAchievements(i);
         }
     }

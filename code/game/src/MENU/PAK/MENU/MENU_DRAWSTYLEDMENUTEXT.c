@@ -65,7 +65,7 @@ void Menu_DrawStyledMenuText(MenuBuildEntry *option, CItemInfo *entry, CItemInfo
 
     (void)unusedBounds;
     drawShadow = 1;
-    if ((IsModeThirteen() == 0) || !(option->flags & 0x40000000)) {
+    if ((IsModeThirteen() == 0) || (option->flags & 0x40000000u) == 0) {
         if (g_gameSettings.local != 0) {
             if ((s32)option->flags < 0) {
                 if (Defs_GetMemorySize() == 0x400000) {
@@ -77,7 +77,7 @@ void Menu_DrawStyledMenuText(MenuBuildEntry *option, CItemInfo *entry, CItemInfo
 block_5:
         menu->shadowEnabled = 0;
     }
-    if (option->flags & 0x08000000) {
+    if ((option->flags & 0x08000000u) != 0) {
         if (menu->shadowClearRequest != 0) {
             menu->shadowEnabled = 0;
         }
@@ -88,8 +88,7 @@ block_5:
     if (menu->shadowEnabled == 0) {
         drawShadow = 0;
     }
-    styleFlags = option->flags & 0x3FE0;
-    styleIndex = 0;
+    styleFlags = option->flags & 0x3FE0u;
     switch (styleFlags) {
     case 32: styleIndex = 0; break;
     case 64: styleIndex = 1; break;
@@ -125,12 +124,14 @@ block_5:
             OnScreen_LoadTextTileModeOne();
             g_creditsTextDrawingEnabled = 1;
             break;
+        default:
+            break;
         }
         g_multiplayerItemRenderState = renderMode;
     }
     if (entry->entryIndex == menu->selected) {
         colorScale = 1.25f;
-    } else if (!(option->flags & 0x01000000)) {
+    } else if ((option->flags & 0x01000000u) == 0) {
         colorScale = 0.25f;
     } else {
         colorScale = 0.9f;
@@ -174,7 +175,7 @@ void Menu_DrawMenuOptionSprite(MenuBuildEntry *option, CItemInfo *box, CItemInfo
     s32 *active;
 
     (void)unusedBounds;
-    if (((IsModeThirteen() != 0) && (option->flags & 0x40000000)) || ((g_gameSettings.local != 0) && ((s32)option->flags < 0) && (Defs_GetMemorySize() == 0x400000))) {
+    if (((IsModeThirteen() != 0) && (option->flags & 0x40000000u) != 0) ||((g_gameSettings.local != 0) && ((s32)option->flags < 0) && (Defs_GetMemorySize() == 0x400000))) {
         fadeState->shadowClearRequest = 1;
         if (g_multiplayerItemRenderState != 3) {
             g_multiplayerItemRenderState = 3;

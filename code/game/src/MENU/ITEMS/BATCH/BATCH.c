@@ -44,7 +44,7 @@ void Batch_InitEntryBatch(EntryBlock *batch, s32 *entries, s32 count) {
     ((batch->entries) = (entries));
     batch->half = count / 2;
     for (i = 0; i < count; i++) {
-        Graphu64_IdentityMatrix(&entries[i * 16]);
+        Graphu64_IdentityMatrix(&entries[(size_t)i * 16]);
     }
     Map_ResetFramePool(batch);
 }
@@ -99,6 +99,8 @@ void Batch_InitSlotPool(SlotPool *pool, void *resource) {
             v->y = -1;
             v->s = -0x8000;
             v->t = 0;
+            break;
+        default:
             break;
         }
         v->z = 0;

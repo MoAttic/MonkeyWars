@@ -79,7 +79,7 @@ static int devices(int id, int delta)
     if (row < 0 || row >= Players_DeviceRows())
         return MOTECH_ERR_NOT_FOUND;
     if (!Players_DeviceAdjust(row, delta < 0 ? -1 : 1)) {
-        fprintf(stderr, "players menu setting %d of player %d refused: %s\n", row + 1, Players_Player() + 1, UI_BindingError());
+        (void)fprintf(stderr, "players menu setting %d of player %d refused: %s\n", row + 1, Players_Player() + 1, UI_BindingError());
         return MOTECH_ERR_INVALID;
     }
     return MOTECH_OK;
@@ -115,7 +115,7 @@ static int reset(int id)
     if (id != PLAYERS_ID_YES && id != PLAYERS_ID_NO)
         return MOTECH_ERR_NOT_FOUND;
     if (id == PLAYERS_ID_YES && !UI_BindingReset()) {
-        fprintf(stderr, "players menu reset refused: %s\n", UI_BindingError());
+        (void)fprintf(stderr, "players menu reset refused: %s\n", UI_BindingError());
         return MOTECH_ERR_INVALID;
     }
     return UI_ScreenClose(PLAYERS_SCREEN_RESET);

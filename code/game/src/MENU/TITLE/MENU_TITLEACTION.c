@@ -374,7 +374,7 @@ void G_MenuTitleTick(void) {
         status = title_tick_prompt();
     }
     if (status != MOTECH_OK) {
-        fprintf(stderr, "title tick failed: status %d\n", status);
+        (void)fprintf(stderr, "title tick failed: status %d\n", status);
         abort();
     }
 }

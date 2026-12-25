@@ -34,18 +34,18 @@ void Player_ConfigureAndProbeControllerPak(MenuBuildState *menu) {
     void *player;
     s32 controllerIndex;
     MenuBuildEntry *entries = (MenuBuildEntry *)menu->entries;
-    entries[14].flags |= 0x01800000;
-    entries[15].flags |= 0x01800000;
-    entries[11].flags &= 0xFE7FFFFF;
-    entries[2].flags &= 0xFE7FFFFF;
-    entries[13].flags &= 0xFE7FFFFF;
+    entries[14].flags |= 0x01800000u;
+    entries[15].flags |= 0x01800000u;
+    entries[11].flags &= 0xFE7FFFFFu;
+    entries[2].flags &= 0xFE7FFFFFu;
+    entries[13].flags &= 0xFE7FFFFFu;
     g_pakUseScannedChannel[0] = 0;
     g_pakPlayerMessagePending[0] = 0;
     controllerIndex = 0;
     if (g_gameSettings.counters.m_bFragTagOn != 0) {
-        entries[7].flags |= 0x01000000;
+        entries[7].flags |= 0x01000000u;
     } else {
-        entries[7].flags &= 0xFEFFFFFF;
+        entries[7].flags &= 0xFEFFFFFFu;
     }
     player = menu->selectionPlayer;
     if (player != 0) {
@@ -69,14 +69,14 @@ void Player_ConfigureControllerPakMenu(MenuBuildState *menu) {
         controllerIndex = Player_GetPlayerIndex(&g_gameSession.menu[0], player);
     }
     Control_EnableControllerPak(controllerIndex);
-    entries[14].flags |= 0x01800000;
-    entries[15].flags |= 0x01800000;
-    entries[11].flags &= 0xFE7FFFFF;
-    entries[2].flags &= 0xFE7FFFFF;
-    entries[13].flags &= 0xFE7FFFFF;
+    entries[14].flags |= 0x01800000u;
+    entries[15].flags |= 0x01800000u;
+    entries[11].flags &= 0xFE7FFFFFu;
+    entries[2].flags &= 0xFE7FFFFFu;
+    entries[13].flags &= 0xFE7FFFFFu;
     if (g_gameSettings.counters.m_bFragTagOn != 0) {
-        entries[7].flags |= 0x01000000;
+        entries[7].flags |= 0x01000000u;
         return;
     }
-    entries[7].flags &= 0xFEFFFFFF;
+    entries[7].flags &= 0xFEFFFFFFu;
 }

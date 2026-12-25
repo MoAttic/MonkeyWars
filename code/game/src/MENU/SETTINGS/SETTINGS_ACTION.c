@@ -251,6 +251,9 @@ int G_PauseCompactSetLevel(int id, float level) {
  * @return MOTECH_OK or the status of the screen it opened or closed.
  */
 int G_PauseCompactAction(const MwuiAction *action) {
+    if (!action) {
+        return MOTECH_ERR_INVALID;
+    }
     if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_COMPACT_BACK)) {
         Random_SetMenuChoiceResult(-1);
         return UI_ScreenClose(PAUSE_SCREEN_COMPACT);
@@ -305,6 +308,9 @@ static int pause_match_close(int result) {
  * @return MOTECH_OK or the status of the screen it closed.
  */
 int G_PauseMatchAction(const MwuiAction *action) {
+    if (!action) {
+        return MOTECH_ERR_INVALID;
+    }
     pause_match_load();
     if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_MATCH_BACK)) {
         return pause_match_close(-1);
@@ -341,21 +347,23 @@ int G_PauseMatchAction(const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ADJUST) {
         return MOTECH_OK;
     }
+    /* A step past the range of a row ends at the range, so no sum with it overflows. */
+    const int delta = pause_clamp(action->delta, -PAUSE_MATCH_VALUE_MAX, PAUSE_MATCH_VALUE_MAX);
     switch (action->id) {
     case PAUSE_ROW_LAPS:
-        g_gameSettings.laps = (s8)pause_clamp(g_gameSettings.laps + action->delta, 0, PAUSE_MATCH_VALUE_MAX);
+        g_gameSettings.laps = (s8)pause_clamp(g_gameSettings.laps + delta, 0, PAUSE_MATCH_VALUE_MAX);
         break;
     case PAUSE_ROW_PLAYERS:
-        g_gameSettings.players = (s8)pause_clamp(g_gameSettings.players + action->delta, 0, PAUSE_MATCH_VALUE_MAX);
+        g_gameSettings.players = (s8)pause_clamp(g_gameSettings.players + delta, 0, PAUSE_MATCH_VALUE_MAX);
         break;
     case PAUSE_ROW_OTHER:
-        g_gameSettings.trialOther = (s8)pause_clamp(g_gameSettings.trialOther + action->delta, 0, PAUSE_MATCH_VALUE_MAX);
+        g_gameSettings.trialOther = (s8)pause_clamp(g_gameSettings.trialOther + delta, 0, PAUSE_MATCH_VALUE_MAX);
         break;
     case PAUSE_ROW_SCORE:
-        g_gameSettings.trialScore = (s8)pause_clamp(g_gameSettings.trialScore + action->delta, 0, PAUSE_MATCH_VALUE_MAX);
+        g_gameSettings.trialScore = (s8)pause_clamp(g_gameSettings.trialScore + delta, 0, PAUSE_MATCH_VALUE_MAX);
         break;
     case PAUSE_ROW_COUNT:
-        s_match_count = pause_clamp(s_match_count + action->delta, Join_CountOpenPlayerSlots() == 3 ? 1 : 0,
+        s_match_count = pause_clamp(s_match_count + delta,Join_CountOpenPlayerSlots() == 3 ? 1 : 0,
                                     Join_CountOpenPlayerSlots());
         break;
     default:
@@ -370,6 +378,9 @@ int G_PauseMatchAction(const MwuiAction *action) {
  * @return MOTECH_OK or the status of the screen it closed.
  */
 int G_PauseRulesAction(const MwuiAction *action) {
+    if (!action) {
+        return MOTECH_ERR_INVALID;
+    }
     if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_RULES_BACK)) {
         Random_SetMenuChoiceResult(-1);
         return UI_ScreenClose(PAUSE_SCREEN_RULES);

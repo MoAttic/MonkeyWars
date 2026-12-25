@@ -191,6 +191,9 @@ void Menu_DrawCharacterPreviews(void) {
         return;
     }
     Hud_TargetSize(&target_w, &target_h);
+    if (target_w == 0 || target_h == 0) {
+        return; /* a minimized window has no bay */
+    }
     const float to_grid_x = (float)g_hudReferenceViewportWidth / (float)target_w;
     const float to_grid_y = (float)g_hudReferenceViewportHeight / (float)target_h;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
@@ -225,7 +228,7 @@ void Menu_DrawCharacterPreviews(void) {
             (R_Scissor){(int32_t)bays[i].x0, (int32_t)bays[i].y0, (uint32_t)(bays[i].x1 - bays[i].x0),
                         (uint32_t)(bays[i].y1 - bays[i].y0), true};
         g_selectPreviewState.preview = true;
-        g_selectPreviewState.owner = (uint64_t)(i + 1);
+        g_selectPreviewState.owner = (uint64_t)i + 1u;
         preview_fill(flash != NULL && *flash > 0);
         if (flash != NULL && *flash > 0) {
             (*flash)--;
@@ -309,12 +312,12 @@ static void character_unlock_bits(u8 bits[4]) {
     for (i = 0; i < 17; i++) {
         found = 0;
         for (j = 0; j < 4 && !found; j++) {
-            if (g_profileSlotIndices[j * 400] >= 0) {
+            if (g_profileSlotIndices[(size_t)j * 400] >= 0) {
                 found = found || Player_TestAchievementFlag7(&g_localPlayerProfiles[j], g_frontendKeyEntries[i].characterIndex);
             }
         }
         if (g_gameSettings.controllerMode == 0 || g_gameSettings.controllerMode == 2) {
-            if (g_gameSettings.flags & 0x8000000) {
+            if (g_gameSettings.flags & 0x8000000u) {
                 found = 1;
             }
         }
@@ -394,6 +397,9 @@ int Menu_ChoosePlayerCharacter(s32 player, s32 row) {
 
 s32 Menu_CountCostumes(s32 player, s32 key) {
     /* A profile counts no costume for a character it never earned one for: the first costume is always there. */
+    if (player < 0 || player >= UI_SELECT_PLAYERS) {
+        return 1;
+    }
     const s32 earned = g_profileCharacterUnlockCounts[player][Key_GetCharacterPreviewModel(key)];
 
     return earned > 0 ? earned : 1;
@@ -433,7 +439,7 @@ static void seat_roster(const SelectionScreenState *menu) {
         slot->character = (s8)character;
         slot->variant = (u8)menu->players[i].choice;
         if (g_gameSettings.controllerMode == SELECT_MODE_ONE_PLAYER_TRIAL) {
-            g_profileCharacterSelections[i * 400] = (unsigned char)character;
+            g_profileCharacterSelections[(size_t)i * 400] = (unsigned char)character;
         }
     }
 }
@@ -498,11 +504,14 @@ void Menu_RandomizeCharacterPreview(s32 player) {
 
     u8 unlocked[4];
 
+    if (g_characterSelectionMenu == nullptr || player < 0 || player >= UI_SELECT_PLAYERS) {
+        return;
+    }
     tries = 0;
     done = 0;
     character_unlock_bits(unlocked);
     do {
-        const s32 roster = Graphu64_NextRandom() % 17;
+        const s32 roster = (s32)((u32)Graphu64_NextRandom() % 17u);
 
         id = g_frontendKeyEntries[roster].key;
         if (Defs_TestBit(unlocked, roster) && ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].kind != id) {
@@ -531,14 +540,15 @@ void Menu_RandomizeCharacterPreview(s32 player) {
     if (costumes <= 0) {
         costumes = 1;
     }
-    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice = Graphu64_NextRandom() % costumes;
+    ((SelectionScreenState *)(g_characterSelectionMenu))->players[player].choice =
+        (s32)((u32)Graphu64_NextRandom() % (u32)costumes);
 }
 
 s32 Menu_CountPendingCharacterSelections(void) {
     s32 count = 0;
     s32 i;
 
-    for (i = 0; i < 4; i++) {
+    for (i = 0; g_characterSelectionMenu != nullptr && i < 4; i++) {
         if ((u32) (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].selectionState - 1) < 2) {
             count++;
         }

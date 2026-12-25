@@ -54,9 +54,12 @@ void *Menu_OpenDialog(void *owner, void *list, intptr_t b, intptr_t c, intptr_t 
 s32 CMenuProfile_ToggleProfileMode(void *menuItem, MenuBuildState *menuContext) {
     Shared_PlayerSettingsRecord *profileOptions;
 
+    if (menuContext->selectionPlayer == NULL || menuContext->selectionPlayer->record == NULL) {
+        return 0;
+    }
     profileOptions = menuContext->selectionPlayer->record;
 #line 56
-    profileOptions->profileMode = Menu_AdjustValue(menuContext, profileOptions->profileMode, 1, 0, 1, 1);
+    profileOptions->profileMode = (s8)Menu_AdjustValue(menuContext, profileOptions->profileMode, 1, 0, 1, 1);
     return 0;
 }
 
@@ -73,6 +76,9 @@ s32 CMenuProfile_OpenSecondaryProfileMenu(void *unused0, void *menuOwner, void *
 }
 
 s32 CMenuProfile_UpdateProfileModeLabel(MenuBuildEntry *modeLabel, MenuBuildState *menu) {
+    if (menu->selectionPlayer == NULL || menu->selectionPlayer->record == NULL) {
+        return 0;
+    }
     switch (menu->selectionPlayer->record->profileMode) {
 #line 79
     case 0:
@@ -82,6 +88,8 @@ s32 CMenuProfile_UpdateProfileModeLabel(MenuBuildEntry *modeLabel, MenuBuildStat
     case 1:
         modeLabel->resource = (intptr_t)&g_profileModeOneLabel;
 #line 84
+        break;
+    default:
         break;
     }
     return 0;

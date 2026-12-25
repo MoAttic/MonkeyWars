@@ -60,7 +60,7 @@ static void track_build_resource_splines(uintptr_t unusedArgument, struct Resour
     SplineSourceCursor p,q,r,s;
     s32 count, i, size, sa, sb, sc, np, nr, byteP, byteR;
     void *dp, *dr;
-    if (!Ppdecom_UnpackResource((void **)handle, 1)) return;
+    if (!Ppdecom_UnpackResource((void ***)handle, 1)) return;
     source = ((void *)(((struct CacheResourceBlockView *)(*(void **)handle))->pack));
 #line 63
     parts = GetPackSection(source, 0);
@@ -68,7 +68,7 @@ static void track_build_resource_splines(uintptr_t unusedArgument, struct Resour
     b = GetPackSection(source, 2);
     c = GetPackSection(source, 3);
     count = parts->count;
-    size = (count * 4 + 15) & ~7;
+    size = (s32)(((u32)count * 4u + 15u) & ~7u);
     for (i = 0; i < parts->count; i++) {
         SplineSource *firstP,*firstR;
         void *firstPart;
@@ -81,7 +81,7 @@ static void track_build_resource_splines(uintptr_t unusedArgument, struct Resour
     sc = GetRecordBlockSize(c);
     sa = GetRecordBlockSize(a);
     sb = GetRecordBlockSize(b);
-    output = Cache_AllocResourceBlock(0, handle, size + sa + sb + sc + 24);
+    output = Cache_AllocResourceBlock(0, (void *)handle, size + sa + sb + sc + 24);
     if (output == 0) return;
     pack = ((Pack *)(output->pack));
 #line 84
@@ -145,12 +145,14 @@ s32 Track_LoadTrackSequence(s32 index) {
         return 0;
     }
     else {
+        /* The first word of the bundle counts its sections: the directory and then one for each track. */
+        if(index<0 || index>=*((const s32 *)(resources->trackBundle))-1)goto failed;
         if(((Shared_MenuContext *)(g_cinemaSequenceState))->active!=0)Cinema_ReleaseSequenceContext();
         loaded=LocatePackSection(((void *)(resources->trackBundle)),resources->trackLookup,index+1,&size);
 #line 144
-        owner=Cache_RequestResource(0,loaded,loaded,size,51,0,track_build_resource_splines,s_cinemaText,1);
+        owner=(void **)Cache_RequestResource(0,loaded,loaded,size,51,0,track_build_resource_splines,s_cinemaText,1);
         if(owner==0)goto failed;
-        ((((Shared_MenuContext *)(g_cinemaSequenceState))->owner) = (owner));
+        ((((Shared_MenuContext *)(g_cinemaSequenceState))->owner) = (void *)(owner));
 #line 147
         ((((Shared_MenuContext *)(g_cinemaSequenceState))->resource) = (void *)(((uintptr_t)(*(void **)owner))));
 #line 148
@@ -187,7 +189,7 @@ s32 Track_LoadTrackSequence(s32 index) {
         previous=((Shared_MenuContext *)(g_cinemaSequenceState))->spec.id8;
         loaded=LocatePackSection(((s32 *)(g_world.trackBundle)),g_world.trackLookup,0,&size2);
         if(loaded==0)table=0;
-        else table=Cache_RequestResource(0,loaded,loaded,size2,51,0,0,g_cinemaDirectoryText,1);
+        else table=(void **)Cache_RequestResource(0,loaded,loaded,size2,51,0,0,g_cinemaDirectoryText,1);
         if(table==0)G_Fatal("the cinema directory at %#x of %d bytes did not load",(unsigned)loaded,(int)size2);
          {
             Shared_TrackTable *entries=((Shared_TrackTable *)(*(void **)table));
@@ -202,14 +204,14 @@ s32 Track_LoadTrackSequence(s32 index) {
         ((Shared_MenuContext *)(g_cinemaSequenceState))->initialized44=0;
         ((Shared_MenuContext *)(g_cinemaSequenceState))->closed=0;
         ((Shared_MenuContext *)(g_cinemaSequenceState))->requestE0=((Shared_MenuContext *)(g_cinemaSequenceState))->spec.id8;
-        if((((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags&1) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!=0) {
+        if(((u32)((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags&1u) &&((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!=0) {
 #line 195
             ((Shared_MenuContext *)(g_cinemaSequenceState))->position=((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->position0;
 #line 196
             ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw=((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->yaw+g_trackInitialYawOffset;
 #line 197
         }
-        if(((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags&2) {
+        if((u32)((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags&2u) {
             if(captured!=0) {
                 ((Shared_MenuContext *)(g_cinemaSequenceState))->position=captured->position0;
                 ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw=captured->yaw;
@@ -236,7 +238,7 @@ s32 Track_LoadTrackSequence(s32 index) {
 #line 220
             ((context->callbackE8) = (void *)(0));
 #line 221
-            context->mode=context->spec.flags&8;
+            context->mode=(s32)((u32)context->spec.flags&8u);
             ((context->onClose) = (first));
 #line 223
             ((context->callback10) = (second));
@@ -284,11 +286,12 @@ CVector3 Track_EvaluateCameraSpline(SplineNode *nodes, s32 count, f32 w) {
 
     a = 0;
     b = 0;
-    if (count == 0) {
+    if (count <= 0) {
         out.x = 0.0f;
         out.y = 0.0f;
         out.z = 0.0f;
-    } else if (count == 1 || w <= nodes[0].w) {
+    } else if (count == 1 || !(w > nodes[0].w)) {
+        /* A weight that is no number takes the first node, like one before the path. */
         out.x = nodes[0].p.x;
         out.y = nodes[0].p.y;
         out.z = nodes[0].p.z;

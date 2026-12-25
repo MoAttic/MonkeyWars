@@ -11,7 +11,7 @@
 #include "MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "SYSTEM/LIST.H"
-#include "SYSTEM/LIST.H"
+#include "PORT/GAME_FAIL.H"
 
 /* Initializes camera transforms, viewport state, clipping records, and resource lists. */
 
@@ -81,7 +81,8 @@ void Pools_InitializeGameplayCamera(GameplayCamera *camera) {
     camera->shakeVertical = zero;
     memset(&camera->shake, 0, sizeof(camera->shake));
     Gsky_SetGameplayMode(camera, 0);
-    viewportExtent = g_hudReferenceViewportWidth * 2;
+    /* The viewport words are 16 bit: a target wider than they hold saturates. */
+    viewportExtent = (s16)(g_hudReferenceViewportWidth > 16383 ? 32767 : g_hudReferenceViewportWidth * 2);
     for (viewportIndex = 0; viewportIndex < 2; viewportIndex++) {
         ((GameplayCamera *)camera)->viewports[viewportIndex].vscale[0] = viewportExtent;
         ((GameplayCamera *)camera)->viewports[viewportIndex].vscale[1] = viewportExtent;
@@ -127,6 +128,7 @@ void Pools_ResetPlayers(struct ScreenMessageOwner *owner) {
 void Pools_ResetActorPools(struct ScreenMessageOwner *owner, s32 actorCount) {
     s32 i;
     if (actorCount > 4) actorCount = 4;
+    if (actorCount < 0) actorCount = 0;
     owner->word34 = 0;
     owner->word38 = 2;
     owner->rendering.index = 0;
@@ -145,10 +147,13 @@ void Pools_ResetActorPools(struct ScreenMessageOwner *owner, s32 actorCount) {
     Gsky_ReleaseMessageBuffer(owner);
     if (actorCount) {
         owner->count = actorCount;
-        s32 bytes = actorCount * sizeof(*owner->actors);
-        owner->allocation = Cache_AllocateResource(0, bytes, 35, g_camerasText);
+        const s32 bytes = (s32)((size_t)actorCount * sizeof(*owner->actors));
+        owner->allocation = (void **)Cache_AllocateResource(0, bytes, 35, g_camerasText);
+        if (owner->allocation == NULL) {
+            G_Fatal("no memory for %d cameras", (int)actorCount);
+        }
         owner->actors = *owner->allocation;
-        memset(owner->actors, 0, bytes);
+        memset(owner->actors, 0, (size_t)bytes);
         for (i = 0; i < actorCount; i++) {
             owner->actors[i].index = i;
             List_AppendIntrusive(&owner->available, &owner->actors[i]);

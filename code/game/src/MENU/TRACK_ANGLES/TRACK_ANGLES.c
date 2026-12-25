@@ -78,22 +78,13 @@ extern int g_cinemaPlaybackFlag;
 
 extern s32 Track_RequestTrackByKey(int);
 
-static inline int test_bit(unsigned char *bits, int index) {
-    int offset = index >> 3;
-    int mask;
-    index &= 7;
-    mask = 1;
-    bits += offset;
-    return *bits & (mask << index);
+/* The event index is 0 to 5 at both callers. */
+static inline int test_bit(const unsigned char *bits, u32 index) {
+    return (bits[index >> 3u] & (1u << (index & 7u))) != 0;
 }
 
-static inline void set_bit(unsigned char *bits, int index) {
-    int offset = index >> 3;
-    int mask;
-    index &= 7;
-    mask = 1;
-    bits += offset;
-    *bits |= mask << index;
+static inline void set_bit(unsigned char *bits, u32 index) {
+    bits[index >> 3u] |= (unsigned char)(1u << (index & 7u));
 }
 
 /* Returns the initial track vector or the configured fallback when no track is active. */
@@ -142,8 +133,8 @@ void Menu_TriggerTrackEvent(int event) {
     if (g_cinemaPlaybackFlag != 0) {
         index = event - 601;
         if ((unsigned int)index < 6 && bits != 0) {
-            if (test_bit((u8 *)&((SharedPlayer *)bits)->trackEventBits, index)) return;
-            set_bit((u8 *)&((SharedPlayer *)bits)->trackEventBits, index);
+            if (test_bit((u8 *)&((SharedPlayer *)bits)->trackEventBits, (u32)index)) return;
+            set_bit((u8 *)&((SharedPlayer *)bits)->trackEventBits, (u32)index);
         }
         Track_RequestTrackByKey(event);
     }
@@ -232,24 +223,24 @@ void *CTrackResource_GetRecordPayload(void *value) {
 /** Return the selected bit from a packed byte array. */
 u32 Menu_TestBit(u8 *bits, s32 index)
 {
-    s32 byte = index >> 3;
-    u32 mask;
-
-    index &= 7;
-    mask = 1;
-    bits += byte;
-    return *bits & (mask << index);
+    if (index < 0) {
+        return 0;
+    }
+    return (u32)bits[(u32)index >> 3u] & (1u << ((u32)index & 7u));
 }
 
 /* Sets or clears bit n of a bitmap according to the third argument. */
 void Menu_AssignBit(u8 *bits, s32 n, s32 set) {
-    s32 index = n >> 3;
-    s32 mask = 1 << (n & 7);
+    if (n < 0) {
+        return;
+    }
+    const u32 index = (u32)n >> 3u;
+    const u8 mask = (u8)(1u << ((u32)n & 7u));
 
     if (set) {
         bits[index] |= mask;
     } else {
-        bits[index] &= ~mask;
+        bits[index] &= (u8)~(u32)mask;
     }
 }
 

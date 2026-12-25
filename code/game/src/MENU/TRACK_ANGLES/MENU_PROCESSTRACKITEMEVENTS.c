@@ -99,7 +99,7 @@ void Menu_ProcessTrackItemEvents(void) {
             Link_ActivateTrigger(item);
         }
         entry[i].time = -20000.0f;
-        item->flags = (item->flags | 1) & 0xEF;
+        item->flags = (u8)(((u32)item->flags | 1u) & 0xEFu);
         Scene_SetTriggerStateBit(&g_world, item, 0);
     }
 }

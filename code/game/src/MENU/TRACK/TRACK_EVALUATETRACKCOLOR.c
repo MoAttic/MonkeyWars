@@ -28,12 +28,12 @@ CVector3 Track_EvaluateTrackColor(f32 t) {
 #line 28
     count = track[1];
     key = (PositionKey *)(track + 2);
-    if (count == 0) {
+    if (count <= 0) {
         result.x = 0.0f;
         result.y = 0.0f;
         result.z = 0.0f;
         return result;
-    } else if (t <= key[0].time) {
+    } else if (!(t > key[0].time)) {
         result.x = key[0].x;
         result.y = key[0].y;
         result.z = key[0].z;

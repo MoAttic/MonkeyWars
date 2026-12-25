@@ -24,7 +24,8 @@ void Bound_DrawActorWithRedMenuEffect(LevelActor *object, struct Dest *context, 
  g_menuModelFillColor[1]=0;
  g_menuModelFillColor[2]=0;
  g_menuModelFillColor[4]=0;
- g_menuModelFillColor[3]=(float)(g_menuTintAlpha/2);
+ const s32 alpha=g_menuTintAlpha/2;
+ g_menuModelFillColor[3]=(float)alpha;
  Gobjinst_DrawActorModelWithViewEffects(object,context,lookup);
  g_menuModelFillEnabled=0;
 }

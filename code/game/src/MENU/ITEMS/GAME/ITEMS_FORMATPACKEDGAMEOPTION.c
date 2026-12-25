@@ -40,19 +40,23 @@ extern s32 Menu_CountLineChars(LayeredText *);
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
 s32 Items_FormatPackedGameOption(LayeredText *field) {
     char *text;
-    s32 value = g_gameSettings.packedOptions >> 4;
+    s32 value = (s32)((u32)g_gameSettings.packedOptions >> 4u);
 
     if (value == 0) {
-        ((field->text) = (g_packedGameOptionZeroText));
+        ((field->text) = (void *)(g_packedGameOptionZeroText));
 #line 47
     } else if (value == 16) {
-        ((field->text) = (g_packedGameOptionSixteenText));
+        ((field->text) = (void *)(g_packedGameOptionSixteenText));
 #line 49
     } else {
-        ((field->text) = ((u8 **)&g_packedGameOptionValueText));
+        ((field->text) = (void *)&g_packedGameOptionValueText);
 #line 51
         text = ((char *)(*(void **)&g_packedGameOptionValueText));
-        Defs_FormatIntegerValue(text + (Menu_CountLineChars(field) - 2), g_fmtDec2Pad, value);
+        const s32 chars = Menu_CountLineChars(field);
+        /* The number takes the last two columns: a shorter line has none for it. */
+        if (chars >= 2) {
+            Defs_FormatIntegerValue(text + (chars - 2), g_fmtDec2Pad, value);
+        }
     }
     return 0;
 }

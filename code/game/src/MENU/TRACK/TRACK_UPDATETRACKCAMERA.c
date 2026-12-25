@@ -18,18 +18,15 @@ f32 Track_EvaluateTrackScalar(f32 t) {
     s32 *track;
     ScalarPair *key;
     s32 count;
-    s32 i;
     f32 u;
     track = GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 3);
 #line 23
     key = (ScalarPair *)(track + 2);
     count = track[1];
-    for (i = 0; i < count; i++) {
-    }
-    if (count == 0) {
+    if (count <= 0) {
         return g_trackSplineOutputBounds[1];
     }
-    if (t <= key[0].second) {
+    if (!(t > key[0].second)) {
         return key[0].first;
     }
     if (key[count - 1].second <= t) {
@@ -86,18 +83,18 @@ void Track_UpdateTrackCamera(GameplayCamera *camera) {
     Graphu64_ScaleVector(&eye, &eye, scale);
     Graphu64_ScaleVector(&target, &target, scale);
     Graphu64_SubtractVectors(&delta, &target, &eye);
-    if (((((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 1) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!= 0) || (((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 2)) {
+    if ((((u32)((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 1u) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!= 0) || ((u32)((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 2u)) {
 #line 90
         actor = ((LevelActor *)(g_transientPlayerList));
 #line 91
-        if ((((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 1) && ((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!= 0) {
+        if (((u32)((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 1u) &&((uintptr_t)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))!= 0) {
 #line 92
             ((Shared_MenuContext *)(g_cinemaSequenceState))->position = ((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->position0;
 #line 93
             ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw = ((LevelActor *)(((Shared_MenuContext *)(g_cinemaSequenceState))->target))->yaw + g_trackCameraScaleAndYawOffset[1];
 #line 94
         }
-        if (((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 2) {
+        if ((u32)((Shared_MenuContext *)(g_cinemaSequenceState))->spec.flags & 2u) {
             if (actor != 0) {
                 ((Shared_MenuContext *)(g_cinemaSequenceState))->position = actor->position0;
                 ((Shared_MenuContext *)(g_cinemaSequenceState))->yaw = actor->yaw;

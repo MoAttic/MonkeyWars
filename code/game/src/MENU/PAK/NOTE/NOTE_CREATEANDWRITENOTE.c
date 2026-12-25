@@ -10,7 +10,6 @@
 #include "COMMON/PAKQUEUESTATE.H"
 #include "COMMON/RECORDRECAT1C.H"
 #include "MENU/PAK/NOTE_REFRESHNOTES.H"
-#include "COMMON/ENTRYRECAT0V3.H"
 #include "COMMON/CONTROLLER_STATUS.H"
 #include "input/in_pfs.h"
 
@@ -19,11 +18,8 @@
    and clearing the cached note when it does not exist (5), then reads the free space through
    IN_PfsFreeBytes into the buffer on success and returns that result. */
 
-
-
-
-
-
+/* Ports of the console, notes of a card and the bytes of its 123 user pages. */
+enum { PAK_CHANNELS = 4, PAK_NOTES = 16, PAK_NOTE_BYTES_MAX = 123 * 256 };
 
 extern void *g_controllerPakNoteLists;
 
@@ -35,11 +31,6 @@ extern s32 Note_UpdateStatus(s32);
 
 extern u8 g_controllerPakFilenameAlphabet[];
 
-
-
-
-
-
 static inline void Note_EncodeUppercaseFilename(u8 *dst, u8 *src, s32 n) {
     s32 i;
     s32 j;
@@ -48,7 +39,7 @@ static inline void Note_EncodeUppercaseFilename(u8 *dst, u8 *src, s32 n) {
         src[i] = (u8)toupper(src[i]);
         for (j = 0; j < 66; j++) {
             if (src[i] == g_controllerPakFilenameAlphabet[j]) {
-                dst[i] = j;
+                dst[i] = (u8)j;
                 break;
             }
         }
@@ -62,28 +53,30 @@ extern s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, 
                          u8 *company, u8 *code);
 
 s32 Note_RefreshNotes(s32 ch) {
+    PakDirectory *directories = (PakDirectory *)g_controllerPakNoteLists;
     s32 i;
     s32 result;
     s32 free;
 
-    if (((PakDirectory *)(g_controllerPakNoteLists)) != 0) {
-        for (i = 0; i < 16; i++) {
-            result = IN_PfsFileState(ch, i, (IN_PfsState *)&((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i]);
-            if (result != 0 && result != 5) {
-                result = IN_PfsFileState(ch, i, (IN_PfsState *)&((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i]);
-            }
-            if (result == 5) {
-                ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i].file_size = 0;
-                ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i].game_code = 0;
-                ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i].company_code = 0;
-                ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i].ext_name[0] = 0;
-                ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i].game_name[0] = 0;
-            }
+    if (directories == 0 || ch < 0 || ch >= PAK_CHANNELS) {
+        return -2;
+    }
+    for (i = 0; i < PAK_NOTES; i++) {
+        result = IN_PfsFileState(ch, i, (IN_PfsState *)&directories[ch].notes[i]);
+        if (result != 0 && result != 5) {
+            result = IN_PfsFileState(ch, i, (IN_PfsState *)&directories[ch].notes[i]);
+        }
+        if (result == 5) {
+            directories[ch].notes[i].file_size = 0;
+            directories[ch].notes[i].game_code = 0;
+            directories[ch].notes[i].company_code = 0;
+            directories[ch].notes[i].ext_name[0] = 0;
+            directories[ch].notes[i].game_name[0] = 0;
         }
     }
     result = IN_PfsFreeBytes(ch, &free);
     if (result == 0) {
-        ((PakDirectory *)(g_controllerPakNoteLists))[ch].free = free;
+        directories[ch].free = free;
     }
     return result;
 }
@@ -91,38 +84,43 @@ s32 Note_RefreshNotes(s32 ch) {
 s32 Note_UpdateStatus(s32 ch) {
     s32 tries;
     s32 result;
-    if(g_controllerQueryStatus[ch].errno_ != 0) {
-        g_controllerPakChannelStatuses[ch]=-2;
+    if (ch < 0 || ch >= PAK_CHANNELS) {
         return 0;
     }
-    tries=0;
+    if (g_controllerQueryStatus[ch].errno_ != 0) {
+        g_controllerPakChannelStatuses[ch] = -2;
+        return 0;
+    }
+    tries = 0;
     do {
-        result=IN_PfsInit(ch);
-        switch(result) {
+        result = IN_PfsInit(ch);
+        switch (result) {
         case 0: case 2:
-            g_controllerPakChannelStatuses[ch]=-5;
+            g_controllerPakChannelStatuses[ch] = -5;
             break;
         case 1:
-            g_controllerPakChannelStatuses[ch]=-2;
+            g_controllerPakChannelStatuses[ch] = -2;
             break;
         case 4: case 11:
-            g_controllerPakChannelStatuses[ch]=-3;
+            g_controllerPakChannelStatuses[ch] = -3;
             break;
         case 10:
-            g_controllerPakChannelStatuses[ch]=-4;
+            g_controllerPakChannelStatuses[ch] = -4;
+            break;
+        default:
             break;
         }
-        if(g_controllerPakChannelStatuses[ch]==-5) goto ready;
-        if(g_controllerPakChannelStatuses[ch]==-2) break;
+        if (g_controllerPakChannelStatuses[ch] == -5) goto ready;
+        if (g_controllerPakChannelStatuses[ch] == -2) break;
         tries++;
-    } while(tries<4);
+    } while (tries < 4);
     goto finish;
 ready:
-    g_controllerPakChannelStates[ch]=3;
-    if(Note_RefreshNotes(ch)!=0) g_controllerPakChannelStatuses[ch]=-4;
-    else g_controllerPakChannelStatuses[ch]=0;
+    g_controllerPakChannelStates[ch] = 3;
+    if (Note_RefreshNotes(ch) != 0) g_controllerPakChannelStatuses[ch] = -4;
+    else g_controllerPakChannelStatuses[ch] = 0;
 finish:
-    return g_controllerPakChannelStatuses[ch]==0 || g_controllerPakChannelStatuses[ch]==-4;
+    return g_controllerPakChannelStatuses[ch] == 0 || g_controllerPakChannelStatuses[ch] == -4;
 }
 
 void Note_ProbeAllChannels(void) {
@@ -132,7 +130,7 @@ void Note_ProbeAllChannels(void) {
     Control_AcquireControllerLock(1);
     Control_ReadControllerStates();
     g_controllerPakFrontendState = 2;
-    for (channel = 0; channel < 4; channel++) {
+    for (channel = 0; channel < PAK_CHANNELS; channel++) {
         record = &g_controllerPakChannelRecords[channel];
         if (g_controllerQueryStatus[channel].errno_ != 0) {
             present = 0;
@@ -148,11 +146,8 @@ void Note_ProbeAllChannels(void) {
     Control_ReleasePakLock();
 }
 
-s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *file_no, u8 *ext_name, u8 *company, u8 *code);
-
 s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *file_no, u8 *ext_name,
                   u8 *company, u8 *code) {
-    extern s32 Note_UpdateStatus(s32 ch);
     s32 result;
     u8 name[16];
     u8 ext[4];
@@ -160,8 +155,11 @@ s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *fi
     u32 game_code;
     s32 offset;
 
-    if (g_controllerPakChannelStates[ch] != 3) {
+    if (ch < 0 || ch >= PAK_CHANNELS || g_controllerPakChannelStates[ch] != 3) {
         return -2;
+    }
+    if (size <= 0 || size > PAK_NOTE_BYTES_MAX) {
+        return -1;
     }
     (void)Control_AcquireControllerLock(1);
     Control_ReadControllerStates();
@@ -169,11 +167,11 @@ s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *fi
     g_controllerPakFrontendState = 2;
     if (result == 0) {
         Note_EncodeUppercaseFilename(ext, ext_name, 4);
-        size = (size + 0xFF) & ~0xFF;
+        size = (s32)(((u32)size + 0xFFu) & ~0xFFu);
         memcpy(name, game_name, 16);
         Note_EncodeUppercaseFilename(name, game_name, 16);
-        company_code = (company[0] << 8) | company[1];
-        game_code = (code[0] << 24) | (code[1] << 16) | (code[2] << 8) | code[3];
+        company_code = (u16)(((u32)company[0] << 8u) | (u32)company[1]);
+        game_code = ((u32)code[0] << 24u) | ((u32)code[1] << 16u) | ((u32)code[2] << 8u) | (u32)code[3];
         result = IN_PfsAllocateFile(ch, company_code, game_code, name, ext, size, file_no);
         if (result != 0) {
             result = -1;

@@ -42,7 +42,7 @@ CVector3 Track_GetTrackEyePosition(f32 t) {
         count = clip[1];
         keys = (TrackTransformKey *)(clip + 2);
         start = end;
-        end = start + keys[count - 1].time;
+        end = start + (count > 0 ? keys[count - 1].time : 0.0f);
         if (idx == 0 && t <= start) {
             break;
         }

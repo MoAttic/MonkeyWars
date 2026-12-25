@@ -513,6 +513,14 @@ int Pack_Pk3ListDir(const Pack_Pk3 *pk3, const char *rel_dir, MoTechFsNameFn fn,
         const size_t seg = slash ? (size_t)(slash - rest) : strlen(rest);
         if (seg == 0 || seg >= sizeof last) continue;
         if (seg == strlen(last) && memcmp(last, rest, seg) == 0) continue;
+        if (slash) {
+            /* A file of this name was already listed. Names such as name-x may sort between. */
+            char file[sizeof prefix + sizeof last];
+            memcpy(file, name, plen + seg);
+            file[plen + seg] = '\0';
+            if (find_entry(pk3, file))
+                continue;
+        }
         memcpy(last, rest, seg);
         last[seg] = '\0';
         const int rc = fn(user, last);

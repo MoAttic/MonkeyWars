@@ -84,8 +84,15 @@ int main(void) {
     Test_Check(takes(registry, SYS_CVAR_VSYNC, "0") && !takes(registry, SYS_CVAR_VSYNC, "2"), "vsync is a toggle");
     Test_Check(takes(registry, SYS_CVAR_RENDERER, "vulkan") && !takes(registry, SYS_CVAR_RENDERER, "directx"),
                "the renderer is one of the listed words");
-    Test_Check(takes(registry, SYS_CVAR_AUDIO_CHANNELS, "5.1") && !takes(registry, SYS_CVAR_AUDIO_CHANNELS, "quad"),
-               "the speaker layout is one of the listed words");
+    Test_Check(takes(registry, MOTECH_CVAR_S_SPEAKERS, "surround51") && !takes(registry, MOTECH_CVAR_S_SPEAKERS, "5.1"),
+               "the speaker layout is one of the keys of the audio options table");
+    Test_Check(takes(registry, MOTECH_CVAR_S_SPATIAL, "1") && !takes(registry, MOTECH_CVAR_S_SPATIAL, "hrtf"),
+               "spatial audio is a toggle");
+    Test_Check(takes(registry, MOTECH_CVAR_S_LATENCY, "safe") && !takes(registry, MOTECH_CVAR_S_LATENCY, "slow"),
+               "the audio buffer is one of the listed words");
+    Test_Check(motech_cvar_find(registry, MOTECH_CVAR_S_SFXVOLUME) && motech_cvar_find(registry, MOTECH_CVAR_S_VOICEVOLUME) &&
+                   !motech_cvar_find(registry, "s_channels"),
+               "the class volumes are registered and the old layout setting is gone");
     Test_Check(takes(registry, SYS_CVAR_ADAPTER, "NVIDIA RTX") && !takes(registry, SYS_CVAR_ADAPTER, ""),
                "an adapter is a printable name");
     Test_Check(takes(registry, SYS_CVAR_FPS_CAP, "144") && takes(registry, SYS_CVAR_FPS_CAP, "max") &&

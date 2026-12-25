@@ -278,6 +278,11 @@ bool S_CuesAbsent(uint32_t id)
     return false;
 }
 
+bool S_CuesVoice(uint32_t id)
+{
+    return id >= 5000 && id < 7000;
+}
+
 /**
  * Finds a music track.
  *

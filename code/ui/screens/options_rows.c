@@ -43,10 +43,6 @@ static const char *const k_lighting[] = {"AUTHENTIC", "DYNAMIC", nullptr};
 static const char *const k_fog[] = {"OFF", "ON", "VOLUMETRIC", nullptr};
 static const char *const k_shadow[] = {"OFF", "LOW", "MEDIUM", "HIGH", nullptr};
 static const char *const k_weapons[] = {"HIGH", "ORIGINAL", "LOW", nullptr};
-static const char *const k_channels[] = {"AUTO", "MONO", "STEREO", "5.1", "7.1", nullptr};
-static const char *const k_channel_values[] = {"auto", "mono", "stereo", "5.1", "7.1", nullptr};
-static const char *const k_spatial[] = {"OFF", "HRTF", "SURROUND", nullptr};
-static const char *const k_spatial_values[] = {"off", "hrtf", "surround", nullptr};
 /* Tab names of the Video options (20002) and Game options (20005) pages: port words, the cartridge has no tab strings. */
 static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "PICTURE", "INTERFACE"};
 static const char *const k_game_tabs[] = {"MATCH", "GENERAL", "N64"};
@@ -60,7 +56,7 @@ static const char *const k_rates[] = {"AUTO", "30 FPS (ORIGINAL)", "60 FPS", "12
 static const char *const k_rate_caps[] = {"auto", "30", "60", "120", "max"};
 enum { RATE_COUNT = sizeof k_rates / sizeof k_rates[0], RATE_AUTO = 0, RATE_UNLIMITED = RATE_COUNT - 1 };
 static_assert(sizeof k_rates == sizeof k_rate_caps, "a cap for each frame rate");
-/** Most characters of a monitor or device name a row shows. A longer name ends in three dots. */
+/** Most characters of a monitor or audio device name a row shows. A longer name ends in three dots. */
 enum { OUTPUT_SHOWN = 20 };
 
 /* The text argument of a row macro is either a string literal, a port word the cartridge has no string for, or ROM(id) for
@@ -75,11 +71,10 @@ enum { OUTPUT_SHOWN = 20 };
 #define OPT_TOGGLE(text, name) {.kind = OPT_ROW_TOGGLE, .caption = {text}, .cvar = (name), .labels = k_onoff, .section = -1}
 #define OPT_RANGE(text, name, lo, hi, by) \
     {.kind = OPT_ROW_RANGE, .caption = {text}, .cvar = (name), .min = (lo), .max = (hi), .step = (by), .section = -1}
-#define FRACTION(text, name) {.kind = OPT_ROW_FRACTION, .caption = {text}, .cvar = (name), .section = -1}
+#define LEVEL(text, id) {.kind = OPT_ROW_AUDIO_LEVEL, .caption = {text}, .cvar = (id), .section = -1}
+#define AUDIO(text, id) {.kind = OPT_ROW_AUDIO, .caption = {text}, .cvar = (id), .section = -1}
 #define OPT_CHOICE(text, name, list) \
     {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .section = -1}
-#define CHOICE_TEXT(text, name, list, texts) \
-    {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .values = (texts), .section = -1}
 #define SEC_LABEL(sec, text) {.kind = OPT_ROW_LABEL, .caption = {text}, .section = (sec)}
 #define SEC_TOGGLE(sec, text, name) \
     {.kind = OPT_ROW_TOGGLE, .caption = {text}, .cvar = (name), .labels = k_onoff, .section = (sec)}
@@ -94,6 +89,7 @@ enum { OUTPUT_SHOWN = 20 };
 #define CHEAT(text, index) {.kind = OPT_ROW_CHEAT, .caption = {text}, .target = (index), .labels = k_onoff, .section = -1}
 #define LINK(text, owner) {.kind = OPT_ROW_LINK, .caption = {text}, .target = (owner), .section = -1}
 #define SEC_OUTPUT(sec, what, text, name) {.kind = (what), .caption = {text}, .cvar = (name), .section = (sec)}
+/* The audio rows show the options of MoTech's table, so their values and refusals are the table's own. */
 #define CREDIT(line) {.kind = OPT_ROW_CREDIT, .target = (line), .section = -1}
 #define SAVE(text) {.kind = OPT_ROW_SAVE, .caption = {text}, .section = -1}
 #define BACK {.kind = OPT_ROW_BACK, .caption = {ROM(ROM_TEXT_GO_BACK)}, .section = -1}
@@ -110,13 +106,13 @@ static const OptRow k_archive_rows[] = {
     BACK,
 };
 static const OptRow k_volume_rows[] = {
-    FRACTION("SOUND:", MOTECH_CVAR_S_VOLUME),
-    FRACTION("MUSIC:", MOTECH_CVAR_S_MUSICVOLUME),
+    LEVEL("SOUND:", MOTECH_CVAR_S_VOLUME),
+    LEVEL("MUSIC:", MOTECH_CVAR_S_MUSICVOLUME),
     BACK,
 };
 static const OptRow k_popup_rows[] = {
-    FRACTION("SOUND:", MOTECH_CVAR_S_VOLUME),
-    FRACTION("MUSIC:", MOTECH_CVAR_S_MUSICVOLUME),
+    LEVEL("SOUND:", MOTECH_CVAR_S_VOLUME),
+    LEVEL("MUSIC:", MOTECH_CVAR_S_MUSICVOLUME),
     SAVE("APPLY"),
     BACK,
 };
@@ -191,15 +187,19 @@ static const OptRow k_game_rows[] = {
     BACK,
 };
 static const OptRow k_sound_rows[] = {
-    FRACTION("MUSIC:", MOTECH_CVAR_S_MUSICVOLUME),
-    FRACTION("SOUND:", MOTECH_CVAR_S_VOLUME),
+    LEVEL("MASTER:", MOTECH_CVAR_S_VOLUME),
+    LEVEL("EFFECTS:", MOTECH_CVAR_S_SFXVOLUME),
+    LEVEL("MUSIC:", MOTECH_CVAR_S_MUSICVOLUME),
+    LEVEL("VOICE:", MOTECH_CVAR_S_VOICEVOLUME),
     LINK("AUDIO OUTPUT", 20034),
     BACK,
 };
 static const OptRow k_sound_output_rows[] = {
-    SEC_OUTPUT(-1, OPT_ROW_AUDIO_DEVICE, "AUDIO DEVICE:", SYS_CVAR_AUDIO_DEVICE),
-    CHOICE_TEXT("SPEAKER LAYOUT:", SYS_CVAR_AUDIO_CHANNELS, k_channels, k_channel_values),
-    CHOICE_TEXT("SPATIAL AUDIO:", SYS_CVAR_AUDIO_SPATIAL, k_spatial, k_spatial_values),
+    AUDIO("AUDIO DEVICE:", MOTECH_CVAR_S_DEVICE),
+    AUDIO("SPEAKERS:", MOTECH_CVAR_S_SPEAKERS),
+    AUDIO("SPATIAL AUDIO:", MOTECH_CVAR_S_SPATIAL),
+    AUDIO("MUTE IN BACKGROUND:", MOTECH_CVAR_S_MUTEUNFOCUSED),
+    AUDIO("AUDIO BUFFER:", MOTECH_CVAR_S_LATENCY),
     BACK,
 };
 static const OptRow k_cheats_rows[] = {
@@ -264,7 +264,7 @@ static int s_credits_top, s_credits_ticks;
 
 int Options_Bind(const OptBinding *binding) {
     if (!binding || !binding->cvars || !binding->config || !binding->cheat_is_on || !binding->cheat_set ||
-        !binding->cheat_is_locked || !binding->outputs || !binding->credits_line)
+        !binding->cheat_is_locked || !binding->outputs || !binding->credits_line || !binding->audio)
         return MOTECH_ERR_INVALID;
     s_bind = *binding;
     s_bound = true;
@@ -340,22 +340,6 @@ static bool parse_whole(const char *text, long *out) {
 }
 
 /**
- * Parses a decimal fraction and refuses trailing text.
- * @param text Cvar text.
- * @param out Receives the number.
- * @return True when the text is a number.
- */
-static bool parse_fraction(const char *text, double *out) {
-    char *end = nullptr;
-    errno = 0;
-    double number = strtod(text, &end);
-    if (!text[0] || *end || errno)
-        return false;
-    *out = number;
-    return true;
-}
-
-/**
  * Finds the choice index of a cvar text.
  * @param row Choice row.
  * @param text Cvar text.
@@ -380,11 +364,30 @@ static int choice_index(const OptRow *row, const char *text) {
 /**
  * Tells whether a row steps through a list the machine or the port gives, not through labels of its table.
  * @param row Row table entry.
- * @return True for the resolution, frame rate, monitor and audio device rows.
+ * @return True for the resolution, frame rate and monitor rows.
  */
 static bool is_output(const OptRow *row) {
-    return row->kind == OPT_ROW_RESOLUTION || row->kind == OPT_ROW_FRAME_RATE || row->kind == OPT_ROW_MONITOR ||
-           row->kind == OPT_ROW_AUDIO_DEVICE;
+    return row->kind == OPT_ROW_RESOLUTION || row->kind == OPT_ROW_FRAME_RATE || row->kind == OPT_ROW_MONITOR;
+}
+
+/**
+ * Tells whether a row shows an option of the audio options table.
+ * @param row Row table entry.
+ * @return True for the audio rows.
+ */
+static bool is_audio(const OptRow *row) {
+    return row->kind == OPT_ROW_AUDIO_LEVEL || row->kind == OPT_ROW_AUDIO;
+}
+
+/**
+ * Finds the option of an audio row.
+ * @param row Audio row.
+ * @param table Receives the table when the option is found.
+ * @return The option, or nullptr while no audio is open.
+ */
+static const MoTechAudioOptionDesc *row_option(const OptRow *row, MoTechAudioOptions **table) {
+    *table = s_bound ? s_bind.audio() : nullptr;
+    return *table ? motech_audio_options_find(*table, row->cvar) : nullptr;
 }
 
 /**
@@ -434,6 +437,11 @@ static bool row_disabled(const OptRow *row) {
         return !windowed();
     case OPT_ROW_MONITOR:
         return windowed() || s_outputs.monitor_count < 2;
+    case OPT_ROW_AUDIO_LEVEL:
+    case OPT_ROW_AUDIO: {
+        MoTechAudioOptions *table;
+        return !row_option(row, &table);
+    }
     default:
         return false;
     }
@@ -450,10 +458,8 @@ static int output_count(const OptRow *row) {
         return SIZE_COUNT;
     case OPT_ROW_FRAME_RATE:
         return RATE_COUNT;
-    case OPT_ROW_MONITOR:
-        return s_outputs.monitor_count;
     default:
-        return s_outputs.device_count + 1; /* AUTO, the system default, comes first */
+        return s_outputs.monitor_count;
     }
 }
 
@@ -480,15 +486,8 @@ static int output_index(const OptRow *row, const char *text) {
             if (!strcmp(text, k_rate_caps[i]))
                 return i;
         return strcmp(text, "0") ? -1 : RATE_UNLIMITED;
-    case OPT_ROW_MONITOR:
-        return parse_whole(text, &number) && number >= 0 && number < s_outputs.monitor_count ? (int)number : -1;
     default:
-        if (!strcmp(text, "auto"))
-            return 0;
-        for (int i = 0; i < s_outputs.device_count; ++i)
-            if (!strcmp(text, s_outputs.device[i]))
-                return i + 1;
-        return -1;
+        return parse_whole(text, &number) && number >= 0 && number < s_outputs.monitor_count ? (int)number : -1;
     }
 }
 
@@ -512,11 +511,9 @@ static int output_store(const OptRow *row, int index) {
     case OPT_ROW_FRAME_RATE:
         status = motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_UNLOCK, "1"); /* a cap holds only with the unlock on */
         return status != MOTECH_OK ? status : motech_cvar_set(s_bind.cvars, SYS_CVAR_FPS_CAP, k_rate_caps[index]);
-    case OPT_ROW_MONITOR:
+    default:
         snprintf(text, sizeof text, "%d", index);
         return motech_cvar_set(s_bind.cvars, SYS_CVAR_DISPLAY, text);
-    default:
-        return motech_cvar_set(s_bind.cvars, SYS_CVAR_AUDIO_DEVICE, index ? s_outputs.device[index - 1] : "auto");
     }
 }
 
@@ -593,7 +590,7 @@ static int output_value(const OptRow *row, const char *set, char *out, size_t ca
         else
             snprintf(out, capacity, "%s FPS", set); /* a cap set outside the menu */
         return MOTECH_OK;
-    case OPT_ROW_MONITOR:
+    default:
         if (!parse_whole(set, &number))
             return MOTECH_ERR_INVALID;
         if (!s_outputs.monitor_count) {
@@ -603,10 +600,74 @@ static int output_value(const OptRow *row, const char *set, char *out, size_t ca
         output_label(name, sizeof name, index < 0 ? "NOT CONNECTED" : s_outputs.monitor[index]);
         snprintf(out, capacity, "%ld: %s", number + 1, name);
         return MOTECH_OK;
-    default:
-        output_label(out, capacity, set); /* the setting is the name itself, and auto reads AUTO */
+    }
+}
+
+/**
+ * Writes the value text of an audio row.
+ * @param row Audio row.
+ * @param out Destination text.
+ * @param capacity Byte capacity of out.
+ * @return MOTECH_OK, or the status of the table.
+ */
+static int audio_value(const OptRow *row, char *out, size_t capacity) {
+    MoTechAudioOptions *table;
+    const MoTechAudioOptionDesc *option = row_option(row, &table);
+    if (!option) {
+        snprintf(out, capacity, "NO AUDIO");
         return MOTECH_OK;
     }
+    if (option->kind == MOTECH_AUDIO_OPTION_CHOICE) {
+        const size_t index = option->choice.get(option->user);
+        const char *words = nullptr;
+        if (index < option->choice.count(option->user)) {
+            words = option->choice.label(option->user, index);
+        } else {
+            const MoTechCvar *var = row_cvar(row); /* an absent device still shows the name it saved */
+            words = var ? var->string : nullptr;
+        }
+        if (!words)
+            return MOTECH_ERR_NOT_FOUND;
+        output_label(out, capacity, words);
+        return MOTECH_OK;
+    }
+    float value = 0.0f;
+    const int status = motech_audio_options_value(table, row->cvar, &value);
+    if (status != MOTECH_OK)
+        return status;
+    if (option->kind == MOTECH_AUDIO_OPTION_TOGGLE)
+        snprintf(out, capacity, "%s", value != 0.0f ? "ON" : "OFF");
+    else
+        snprintf(out, capacity, "%d%%", (int)(value * 100.0f + 0.5f));
+    return MOTECH_OK;
+}
+
+/**
+ * Sets an audio row straight to a level of its control.
+ * @param row Audio row.
+ * @param level A level from 0 to 1.
+ * @return MOTECH_OK, MOTECH_ERR_UNSUPPORTED while no audio is open, or the status of the table.
+ */
+static int audio_set_level(const OptRow *row, float level) {
+    MoTechAudioOptions *table;
+    const MoTechAudioOptionDesc *option = row_option(row, &table);
+    if (!option)
+        return MOTECH_ERR_UNSUPPORTED;
+    float value;
+    if (option->kind == MOTECH_AUDIO_OPTION_SLIDER) {
+        const MoTechAudioSlider *slider = &option->slider;
+        const float steps = level * (slider->max - slider->min) / slider->step;
+        value = slider->min + (float)(int)(steps + 0.5f) * slider->step;
+        value = value > slider->max ? slider->max : value;
+    } else if (option->kind == MOTECH_AUDIO_OPTION_TOGGLE) {
+        value = level >= 0.5f ? 1.0f : 0.0f;
+    } else {
+        const size_t count = option->choice.count(option->user);
+        if (!count)
+            return MOTECH_ERR_NOT_FOUND;
+        value = (float)(int)(level * (float)(count - 1) + 0.5f);
+    }
+    return motech_audio_options_set(table, row->cvar, value);
 }
 
 int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
@@ -630,6 +691,8 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
     }
     if (!row->cvar)
         return MOTECH_OK;
+    if (is_audio(row))
+        return audio_value(row, out, capacity);
     const MoTechCvar *var = row_cvar(row);
     if (!var)
         return MOTECH_ERR_NOT_FOUND;
@@ -640,11 +703,6 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
         if (!parse_whole(var->string, &number))
             return MOTECH_ERR_INVALID;
         snprintf(out, capacity, row->percent ? "%ld%%" : "%ld", number);
-    } else if (row->kind == OPT_ROW_FRACTION) {
-        double number;
-        if (!parse_fraction(var->string, &number))
-            return MOTECH_ERR_INVALID;
-        snprintf(out, capacity, "%d%%", (int)(number * 100.0 + 0.5));
     } else if (!var->string[0]) {
         /* A choice the player never made reads as unset, the first turn picks the first label. */
         snprintf(out, capacity, "UNSET");
@@ -658,13 +716,17 @@ int Options_RowValue(const OptRow *row, char *out, size_t capacity) {
 }
 
 float Options_RowLevel(const OptRow *row) {
+    if (row->kind == OPT_ROW_AUDIO_LEVEL) {
+        MoTechAudioOptions *table;
+        const MoTechAudioOptionDesc *option = row_option(row, &table);
+        float value = 0.0f;
+        if (!option || motech_audio_options_value(table, row->cvar, &value) != MOTECH_OK)
+            return 0.0f;
+        return (value - option->slider.min) / (option->slider.max - option->slider.min);
+    }
     const MoTechCvar *var = row_cvar(row);
     if (!var)
         return 0.0f;
-    if (row->kind == OPT_ROW_FRACTION) {
-        double number;
-        return parse_fraction(var->string, &number) ? (float)number : 0.0f;
-    }
     long number;
     if (row->kind != OPT_ROW_RANGE || row->max <= row->min || !parse_whole(var->string, &number))
         return 0.0f;
@@ -710,6 +772,12 @@ int Options_RowAdjust(const OptRow *row, int delta) {
     }
     if (row->preset)
         return preset_apply(row->preset);
+    if (is_audio(row)) {
+        MoTechAudioOptions *table;
+        if (!row_option(row, &table))
+            return MOTECH_ERR_UNSUPPORTED;
+        return motech_audio_options_nudge(table, row->cvar, delta);
+    }
     const MoTechCvar *var = row_cvar(row);
     if (!var)
         return MOTECH_ERR_NOT_FOUND;
@@ -732,15 +800,6 @@ int Options_RowAdjust(const OptRow *row, int delta) {
         number += (long)delta * row->step;
         number = number < row->min ? row->min : number > row->max ? row->max : number;
         snprintf(text, sizeof text, "%ld", number);
-        return row_store(row, text);
-    }
-    if (row->kind == OPT_ROW_FRACTION) {
-        double number;
-        if (!parse_fraction(var->string, &number))
-            return MOTECH_ERR_INVALID;
-        number += delta * 0.1;
-        number = number < 0.0 ? 0.0 : number > 1.0 ? 1.0 : number;
-        snprintf(text, sizeof text, "%.1f", number);
         return row_store(row, text);
     }
     if (row->kind != OPT_ROW_TOGGLE && row->kind != OPT_ROW_CHOICE)
@@ -772,8 +831,10 @@ int Options_RowSetLevel(const OptRow *row, float level) {
         s_bind.cheat_set(row->target, level >= 0.5f ? 1 : 0);
         return MOTECH_OK;
     }
-    if (row->preset || (row->kind != OPT_ROW_RANGE && row->kind != OPT_ROW_FRACTION && row->kind != OPT_ROW_TOGGLE &&
-                        row->kind != OPT_ROW_CHOICE && !is_output(row)))
+    if (is_audio(row))
+        return audio_set_level(row, level);
+    if (row->preset || (row->kind != OPT_ROW_RANGE && row->kind != OPT_ROW_TOGGLE && row->kind != OPT_ROW_CHOICE &&
+                        !is_output(row)))
         return MOTECH_ERR_INVALID;
     if (!row_cvar(row))
         return MOTECH_ERR_NOT_FOUND;
@@ -789,10 +850,6 @@ int Options_RowSetLevel(const OptRow *row, float level) {
         long number = row->min + (long)(level * (float)(row->max - row->min) / (float)row->step + 0.5f) * row->step;
         number = number > row->max ? row->max : number;
         snprintf(text, sizeof text, "%ld", number);
-        return row_store(row, text);
-    }
-    if (row->kind == OPT_ROW_FRACTION) {
-        snprintf(text, sizeof text, "%.1f", (double)(int)(level * 10.0f + 0.5f) / 10.0);
         return row_store(row, text);
     }
     int count = 0;
@@ -867,7 +924,7 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
             node->id = 0;
             break;
         case OPT_ROW_RANGE:
-        case OPT_ROW_FRACTION:
+        case OPT_ROW_AUDIO_LEVEL:
             node->kind = MWUI_SLIDER;
             node->value_key = built->vkey[i];
             break;
@@ -877,7 +934,7 @@ const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {
         case OPT_ROW_RESOLUTION:
         case OPT_ROW_FRAME_RATE:
         case OPT_ROW_MONITOR:
-        case OPT_ROW_AUDIO_DEVICE:
+        case OPT_ROW_AUDIO:
             node->kind = row->preset ? MWUI_BUTTON : MWUI_CHOICE;
             node->value_key = row->preset ? nullptr : built->vkey[i];
             break;

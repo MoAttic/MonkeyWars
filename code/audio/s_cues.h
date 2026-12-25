@@ -85,6 +85,15 @@ const S_Cue *S_CuesCue(const S_CueTable *table, uint32_t id);
 bool S_CuesAbsent(uint32_t id);
 
 /**
+ * Tells whether a sound id is a character's voice line, which s_voicevolume scales. The cartridge gives each character a
+ * block of a hundred ids from 5000 on: the game adds the character's block to 5005 for a cry of pain and to 5015 for the
+ * death cry, and asks for the 6305, 6405 and 6505 calls of the frag tag skins.
+ * @param id The cue id.
+ * @return True for an id of the voice blocks, 5000 to 6999. A pack cue is never one.
+ */
+bool S_CuesVoice(uint32_t id);
+
+/**
  * Finds a music track.
  * @param table The table.
  * @param id The track id.

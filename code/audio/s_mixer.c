@@ -96,8 +96,7 @@ typedef struct RecentStart {
 
 struct S_Mixer {
     uint32_t rate;
-    const MoTechCvar *volume;
-    const MoTechCvar *music_volume;
+    S_MixerVolumes volumes;
     S_CommandRing ring;
     _Atomic int next_id;                         /* producer only */
     _Atomic int slot_id[MOTECH_AUDIO_MAX_VOICES]; /* shared: 0 when the slot is free */
@@ -251,20 +250,19 @@ static int find_slot(const S_Mixer *m, int id)
  * Creates a mixer.
  *
  * @param sample_rate The output rate in Hz.
- * @param volume The live s_volume cvar.
- * @param music_volume The live s_musicvolume cvar.
+ * @param volumes The live volume cvars, copied.
  * @return The mixer, or null.
  */
-S_Mixer *S_MixerCreate(uint32_t sample_rate, const MoTechCvar *volume, const MoTechCvar *music_volume)
+S_Mixer *S_MixerCreate(uint32_t sample_rate, const S_MixerVolumes *volumes)
 {
-    if (sample_rate < MIN_RATE || sample_rate > MAX_RATE || !volume || !music_volume)
+    if (sample_rate < MIN_RATE || sample_rate > MAX_RATE || !volumes || !volumes->master || !volumes->sfx ||
+        !volumes->music || !volumes->voice)
         return nullptr;
     S_Mixer *m = calloc(1, sizeof *m);
     if (!m)
         return nullptr;
     m->rate = sample_rate;
-    m->volume = volume;
-    m->music_volume = music_volume;
+    m->volumes = *volumes;
     m->effect_dry = 1.0f;
     m->player = S_MidiPlayerCreate(sample_rate);
     m->reverb = S_ReverbCreate(sample_rate);
@@ -332,7 +330,7 @@ int S_MixerPlayLoop(S_Mixer *mixer, const MoTechPlayDesc *d, uint32_t loop_start
 {
     if (!mixer || !d || !d->pcm || !d->pcm->samples || d->pcm->frames == 0 || d->pcm->frames >= MAX_FRAMES ||
         (d->pcm->channels != 1 && d->pcm->channels != 2) || d->pcm->sample_rate == 0 ||
-        d->pcm->sample_rate > 4 * MAX_RATE || d->audio_class > MOTECH_AUDIO_MUSIC || !isfinite(d->gain) ||
+        d->pcm->sample_rate > 4 * MAX_RATE || d->audio_class > MOTECH_AUDIO_VOICE || !isfinite(d->gain) ||
         !isfinite(d->pan) || (d->loop && (loop_start >= loop_end || loop_end > d->pcm->frames)))
         return MOTECH_ERR_INVALID;
     const int last = atomic_load_explicit(&mixer->next_id, memory_order_relaxed);
@@ -755,7 +753,9 @@ static void apply(S_Mixer *m, const S_Command *command)
 static void aim(const S_Mixer *m, Voice *v)
 {
     const bool music = v->audio_class == MOTECH_AUDIO_MUSIC;
-    const float g = v->gain * unit(m->volume->value) * (music ? unit(m->music_volume->value) : 1.0f);
+    const MoTechCvar *own = music ? m->volumes.music
+                                  : (v->audio_class == MOTECH_AUDIO_VOICE ? m->volumes.voice : m->volumes.sfx);
+    const float g = v->gain * unit(m->volumes.master->value) * unit(own->value);
     const float dry = music ? 1.0f : m->effect_dry;
     const float wet = music ? 0.0f : m->effect_wet;
     const Weights w = {g * v->pan_l * dry, g * v->pan_r * dry, g * (v->pan_l + v->pan_r) * HALF_POWER * wet};
@@ -879,7 +879,7 @@ int S_MixerMix(S_Mixer *mixer, int16_t *out, size_t frames)
     S_Command command;
     while (S_CommandRingPop(&mixer->ring, &command) == MOTECH_OK)
         apply(mixer, &command);
-    const float music = unit(mixer->volume->value) * unit(mixer->music_volume->value);
+    const float music = unit(mixer->volumes.master->value) * unit(mixer->volumes.music->value);
     float mix[CHUNK_FRAMES * 2];
     float send[CHUNK_FRAMES];
     for (size_t done = 0; done < frames;) {

@@ -70,9 +70,7 @@ static void test_every_cvar_owner(void) {
         {"r_fog", SYS_LIVE_GRAPHICS},
         {"r_fov", SYS_LIVE_GRAPHICS},             {"r_renderer", SYS_LIVE_BACKEND},
         {"r_adapter", SYS_LIVE_BACKEND},          {"r_smp", SYS_LIVE_THREADING},
-        {"com_workerThreads", SYS_LIVE_THREADING}, {"s_device", SYS_LIVE_AUDIO},
-        {"s_channels", SYS_LIVE_AUDIO},           {"s_spatial", SYS_LIVE_AUDIO},
-        {"fs_game", SYS_LIVE_VFS_MODS},
+        {"com_workerThreads", SYS_LIVE_THREADING}, {"fs_game", SYS_LIVE_VFS_MODS},
     };
     for (size_t i = 0; i < sizeof expected / sizeof *expected; ++i) {
         SysLiveDomain owner;
@@ -80,6 +78,8 @@ static void test_every_cvar_owner(void) {
     }
     SysLiveDomain none;
     Test_Check(!SysLive_DomainOf("g_language", &none), "a cvar outside the seam has no domain");
+    Test_Check(!SysLive_DomainOf("s_device", &none) && !SysLive_DomainOf("s_spatial", &none),
+               "the audio settings belong to the audio options table");
     Test_Check(!SysLive_DomainOf(nullptr, &none), "no name has no domain");
 }
 
@@ -102,9 +102,7 @@ static void test_write_marks_domain_and_applies(void) {
         {"r_fog", "2", SYS_LIVE_GRAPHICS},
         {"r_fov", "90", SYS_LIVE_GRAPHICS},          {"r_renderer", "vulkan", SYS_LIVE_BACKEND},
         {"r_adapter", "Test GPU", SYS_LIVE_BACKEND}, {"r_smp", "1", SYS_LIVE_THREADING},
-        {"com_workerThreads", "4", SYS_LIVE_THREADING}, {"s_device", "Speakers", SYS_LIVE_AUDIO},
-        {"s_channels", "5.1", SYS_LIVE_AUDIO},       {"s_spatial", "hrtf", SYS_LIVE_AUDIO},
-        {"fs_game", "testmod", SYS_LIVE_VFS_MODS},
+        {"com_workerThreads", "4", SYS_LIVE_THREADING}, {"fs_game", "testmod", SYS_LIVE_VFS_MODS},
     };
     for (size_t i = 0; i < sizeof writes / sizeof *writes; ++i) {
         Fake fake;
@@ -147,7 +145,6 @@ static void test_order_and_folding(void) {
     MoTechCvarRegistry *registry;
     begin(&fake, &live, &registry);
     (void)motech_cvar_set(registry, "fs_game", "m");
-    (void)motech_cvar_set(registry, "s_spatial", "surround");
     (void)motech_cvar_set(registry, "r_msaa", "2");
     (void)motech_cvar_set(registry, "r_msaa", "4");
     (void)motech_cvar_set(registry, "r_vsync", "0");
@@ -155,9 +152,9 @@ static void test_order_and_folding(void) {
     (void)motech_cvar_set(registry, "r_smp", "1");
     Test_Check(SysLive_Reconcile(&live) == 0, "everything applies");
     static const SysLiveDomain want[] = {SYS_LIVE_THREADING, SYS_LIVE_DISPLAY, SYS_LIVE_PRESENTATION, SYS_LIVE_GRAPHICS,
-                                         SYS_LIVE_AUDIO, SYS_LIVE_VFS_MODS};
-    Test_Check(fake.order_count == 6, "six domains applied once each");
-    for (int i = 0; i < 6; ++i)
+                                         SYS_LIVE_VFS_MODS};
+    Test_Check(fake.order_count == 5, "five domains applied once each");
+    for (int i = 0; i < 5; ++i)
         Test_Check(fake.order[i] == want[i], "the domains apply in the fixed order");
     Test_Check(!strcmp(fake.seen_msaa, "4"), "the apply saw the last of the folded writes");
     motech_cvar_registry_destroy(registry);
@@ -209,7 +206,6 @@ static void test_rollback_every_domain(void) {
         {"r_msaa", "8", "0", SYS_LIVE_GRAPHICS, "MSAA 8x is not supported by this device"},
         {"r_renderer", "vulkan", "auto", SYS_LIVE_BACKEND, "the vulkan device did not open: no driver"},
         {"r_smp", "1", "0", SYS_LIVE_THREADING, "the render thread did not start"},
-        {"s_channels", "7.1", "auto", SYS_LIVE_AUDIO, "the device opened with 2 channels, not the 8 asked for"},
         {"fs_game", "broken", "", SYS_LIVE_VFS_MODS, "the packs did not remount: invalid"},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; ++i) {
@@ -261,12 +257,12 @@ static void test_rollback_refused(void) {
     MoTechCvarRegistry *registry;
     begin(&fake, &live, &registry);
     (void)motech_cvar_set(registry, "r_renderer", "vulkan");
-    (void)motech_cvar_set(registry, "s_spatial", "hrtf");
+    (void)motech_cvar_set(registry, "fs_game", "m");
     fake.refuse[SYS_LIVE_BACKEND] = true; /* always: the old backend does not open again either */
     snprintf(fake.text[SYS_LIVE_BACKEND], SYS_LIVE_ERROR, "the device did not open");
     Test_Check(SysLive_Reconcile(&live) == -1, "the seam reports an unknown state");
     Test_Check(live.failed, "the failed mark is set");
-    Test_Check(fake.applied[SYS_LIVE_AUDIO] == 0, "no later domain applies on an unknown state");
+    Test_Check(fake.applied[SYS_LIVE_VFS_MODS] == 0, "no later domain applies on an unknown state");
     motech_cvar_registry_destroy(registry);
 }
 
@@ -302,7 +298,7 @@ static void test_domain_lists(void) {
         }
         total += count;
     }
-    Test_Check(total == 35, "thirty five cvars are owned, one field of view per seat of the contract");
+    Test_Check(total == 32, "thirty two cvars are owned, one field of view per seat of the contract");
     motech_cvar_registry_destroy(registry);
 }
 

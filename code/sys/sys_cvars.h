@@ -51,12 +51,6 @@ extern "C" {
 #define SYS_CVAR_ADAPTER "r_adapter"
 /** Monitor index that fullscreen and borderless modes cover. */
 #define SYS_CVAR_DISPLAY "r_display"
-/** Playback device name or auto. */
-#define SYS_CVAR_AUDIO_DEVICE "s_device"
-/** Speaker layout: auto, mono, stereo, 5.1 or 7.1. */
-#define SYS_CVAR_AUDIO_CHANNELS "s_channels"
-/** Spatial processing: off, hrtf or surround. */
-#define SYS_CVAR_AUDIO_SPATIAL "s_spatial"
 /** Seconds of silence from the frame loop before the crash watchdog reports a hang, 0 turns it off. */
 #define SYS_CVAR_HANG_SECONDS "com_hangSeconds"
 

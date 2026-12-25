@@ -45,11 +45,9 @@ static void missing_arguments(void) {
     MoTechCvarRegistry *cvars = registry();
     SysDisplay display;
     SysPresentation presentation;
-    SysLiveAudio audio;
     Test_Check(!SysLive_ReadDisplay(NULL, &display) && !SysLive_ReadDisplay(cvars, NULL), "display arguments");
     Test_Check(!SysLive_ReadPresentation(NULL, &presentation) && !SysLive_ReadPresentation(cvars, NULL),
                "presentation arguments");
-    Test_Check(!SysLive_ReadAudio(NULL, &audio) && !SysLive_ReadAudio(cvars, NULL), "audio arguments");
     char error[SYS_LIVE_ERROR] = "";
     Test_Check(!SysLive_Apply(NULL, SYS_LIVE_DISPLAY, cvars, error, sizeof error) && error[0], "no platform");
     motech_cvar_registry_destroy(cvars);

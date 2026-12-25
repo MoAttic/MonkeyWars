@@ -8,7 +8,7 @@
 #include "audio/s_events.h"
 #include "audio/s_midi.h"
 #include "audio/s_mixer.h"
-#include "audio/s_out_sdl.h"
+#include "audio/s_output.h"
 #include "motech/status.h"
 
 /* The mixer runs at the cartridge synth's own rate, and the SDL stream resamples to the device. Each
@@ -26,11 +26,9 @@ typedef struct CachedSound {
 typedef struct AudioState {
     const MoTechHost *host;
     S_Mixer *mixer;
-    S_OutSdl *device;
+    S_Output *output;
+    MoTechAudioOptions *options;
     S_MidiBank *music_bank; /* the cartridge instruments, loaded when the first song plays */
-    char device_name[CACHE_PATH]; /* the playback device in force, auto for the default */
-    int channels;                 /* the speaker layout in force, 0 for the device's own */
-    int spatial;                  /* the spatial mode in force */
     size_t cached;
     CachedSound *cache[CACHE_MAX];
     size_t retired_count; /* flushed sounds that voices may still play, freed once no voice plays */
@@ -188,12 +186,13 @@ static int cache_wav(const char *path, const MoTechPcm **out)
  * Plays a WAV from the pack.
  *
  * @param wav_path The virtual path.
+ * @param audio_class The MoTechAudioClass.
  * @param gain The linear gain.
  * @param pan The pan.
  * @param loop True to loop.
  * @return A voice id or a negative MoTechStatus.
  */
-int S_PlayFile(const char *wav_path, float gain, float pan, bool loop)
+int S_PlayFile(const char *wav_path, uint32_t audio_class, float gain, float pan, bool loop)
 {
     if (!state.mixer)
         return MOTECH_ERR_CONTRACT;
@@ -203,7 +202,7 @@ int S_PlayFile(const char *wav_path, float gain, float pan, bool loop)
     const int rc = cache_wav(wav_path, &pcm);
     if (rc != MOTECH_OK)
         return rc;
-    const MoTechPlayDesc desc = {.pcm = pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = gain, .pan = pan, .loop = loop};
+    const MoTechPlayDesc desc = {.pcm = pcm, .audio_class = audio_class, .gain = gain, .pan = pan, .loop = loop};
     return S_MixerPlay(state.mixer, &desc);
 }
 
@@ -211,13 +210,15 @@ int S_PlayFile(const char *wav_path, float gain, float pan, bool loop)
  * Plays a WAV from the pack whose loop repeats a part of it.
  *
  * @param wav_path The virtual path.
+ * @param audio_class The MoTechAudioClass.
  * @param gain The linear gain.
  * @param pan The pan.
  * @param loop_start The first frame of the loop.
  * @param loop_end The frame after the last one of the loop.
  * @return A voice id or a negative MoTechStatus.
  */
-int S_PlayFileLoop(const char *wav_path, float gain, float pan, uint32_t loop_start, uint32_t loop_end)
+int S_PlayFileLoop(const char *wav_path, uint32_t audio_class, float gain, float pan, uint32_t loop_start,
+                   uint32_t loop_end)
 {
     if (!state.mixer)
         return MOTECH_ERR_CONTRACT;
@@ -227,7 +228,7 @@ int S_PlayFileLoop(const char *wav_path, float gain, float pan, uint32_t loop_st
     const int rc = cache_wav(wav_path, &pcm);
     if (rc != MOTECH_OK)
         return rc;
-    const MoTechPlayDesc desc = {.pcm = pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = gain, .pan = pan, .loop = true};
+    const MoTechPlayDesc desc = {.pcm = pcm, .audio_class = audio_class, .gain = gain, .pan = pan, .loop = true};
     return S_MixerPlayLoop(state.mixer, &desc, loop_start, loop_end);
 }
 
@@ -497,7 +498,7 @@ static void cmd_playsound(MoTechConsole *console, void *user, int argc, const ch
         motech_console_print(console, "usage: playsound <path.wav> [gain] [pan]");
         return;
     }
-    const int rc = S_PlayFile(argv[1], gain, pan, false);
+    const int rc = S_PlayFile(argv[1], MOTECH_AUDIO_SFX, gain, pan, false);
     if (rc < 0)
         print_failure(console, argv[0], rc);
 }
@@ -518,25 +519,25 @@ int S_Open(const MoTechHost *host)
         return MOTECH_ERR_CONTRACT;
     state.host = host;
     S_EventsAttach(host);
-    const MoTechCvar *volume = host->cvar_register(host, MOTECH_CVAR_S_VOLUME, S_MIXER_DEFAULT_VOLUME, MOTECH_CVAR_ARCHIVE);
-    const MoTechCvar *music =
-        host->cvar_register(host, MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME, MOTECH_CVAR_ARCHIVE);
-    if (!volume || !music) {
+    const S_MixerVolumes volumes = {
+        .master = host->cvar_register(host, MOTECH_CVAR_S_VOLUME, S_MIXER_DEFAULT_VOLUME, MOTECH_CVAR_ARCHIVE),
+        .sfx = host->cvar_register(host, MOTECH_CVAR_S_SFXVOLUME, S_MIXER_DEFAULT_SFX_VOLUME, MOTECH_CVAR_ARCHIVE),
+        .music =
+            host->cvar_register(host, MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME, MOTECH_CVAR_ARCHIVE),
+        .voice =
+            host->cvar_register(host, MOTECH_CVAR_S_VOICEVOLUME, S_MIXER_DEFAULT_VOICE_VOLUME, MOTECH_CVAR_ARCHIVE),
+    };
+    if (!volumes.master || !volumes.sfx || !volumes.music || !volumes.voice) {
         state.host = nullptr;
         return MOTECH_ERR_CONTRACT;
     }
-    state.mixer = S_MixerCreate(OUTPUT_RATE, volume, music);
+    state.mixer = S_MixerCreate(OUTPUT_RATE, &volumes);
     if (!state.mixer) {
         state.host = nullptr;
         return MOTECH_ERR_NOMEM;
     }
-    /* The first open takes the default device and layout. The live apply seam reconfigures it to s_device, s_channels and
-     * s_spatial on the first frame when they differ, and a refusal there reverts the cvars. */
-    const S_OutSdlConfig first = {.device = "auto", .channels = 0, .spatial = S_OUT_SPATIAL_OFF};
-    int rc = S_OutSdlOpen(&state.device, OUTPUT_RATE, &first, api_mix_frames, &state);
-    (void)snprintf(state.device_name, sizeof state.device_name, "auto");
-    state.channels = 0;
-    state.spatial = S_OUT_SPATIAL_OFF;
+    /* The first open takes the default device and layout. S_OptionsOpen puts the saved output live. */
+    int rc = S_OutputOpen(&state.output, OUTPUT_RATE, api_mix_frames, &state);
     if (rc != MOTECH_OK) {
         char line[320];
         (void)snprintf(line, sizeof line, "audio: playback device failed: %s", S_OutSdlError());
@@ -558,62 +559,43 @@ int S_Open(const MoTechHost *host)
 }
 
 /**
- * Reconfigures the SDL3 stream: the playback device, the speaker layout and the spatial mode. The old stream closes and
- * the new one opens on the same mixer, so the music position, the playing voices and the volume cvars are untouched. A
- * refused open opens the previous stream again and reports the exact cause.
+ * Builds the audio options table over the stream and puts the saved values live.
  *
- * @param config The device, layout and spatial mode wanted.
- * @param error Receives the exact refusal.
- * @param capacity Size of the error buffer.
- * @return MOTECH_OK, MOTECH_ERR_CONTRACT when the plugin is closed, or the status of the refused open. When even the
- * previous stream did not open again, the error says so and the plugin has no device.
+ * @param cvars The registry of the host.
+ * @param focused Whether the window has the focus now.
+ * @param refused Hears of a refused value.
+ * @param user Context of refused.
+ * @return MOTECH_OK or a negative MoTechStatus.
  */
-int S_OutputReconfigure(const S_OutSdlConfig *config, char *error, size_t capacity)
+int S_OptionsOpen(MoTechCvarRegistry *cvars, bool focused, MoTechAudioRefusedFn refused, void *user)
 {
-    if (!state.mixer || !state.device) {
-        (void)snprintf(error, capacity, "the audio plugin is not open");
+    if (!state.mixer)
         return MOTECH_ERR_CONTRACT;
-    }
-    if (!config || !config->device || strlen(config->device) >= sizeof state.device_name) {
-        (void)snprintf(error, capacity, "the audio output request is not valid");
-        return MOTECH_ERR_INVALID;
-    }
-    if (!strcmp(config->device, state.device_name) && config->channels == state.channels &&
-        config->spatial == state.spatial)
-        return MOTECH_OK;
-    S_OutSdlClose(state.device);
-    state.device = nullptr;
-    int rc = S_OutSdlOpen(&state.device, OUTPUT_RATE, config, api_mix_frames, &state);
-    if (rc == MOTECH_OK) {
-        (void)snprintf(state.device_name, sizeof state.device_name, "%s", config->device);
-        state.channels = config->channels;
-        state.spatial = config->spatial;
-        return MOTECH_OK;
-    }
-    (void)snprintf(error, capacity, "%s", S_OutSdlError()[0] ? S_OutSdlError() : "the device did not open");
-    const S_OutSdlConfig previous = {.device = state.device_name, .channels = state.channels, .spatial = state.spatial};
-    const int again = S_OutSdlOpen(&state.device, OUTPUT_RATE, &previous, api_mix_frames, &state);
-    if (again != MOTECH_OK) {
-        char met[256];
-        (void)snprintf(met, sizeof met, "%s", error);
-        (void)snprintf(error, capacity, "%s, and the previous output did not open again: %s", met, S_OutSdlError());
-        state.device = nullptr;
-    }
-    return rc;
+    if (state.options)
+        return MOTECH_ERR_EXISTS;
+    const MoTechAudioOptionsDesc desc = {.cvars = cvars,
+                                         .output = S_OutputApi(state.output),
+                                         .opened = S_OutputConfig(state.output),
+                                         .focused = focused,
+                                         .mute_unfocused = false,
+                                         .refused = refused,
+                                         .refused_user = user};
+    int status = motech_audio_options_create(&desc, &state.options);
+    if (status != MOTECH_OK)
+        return status;
+    /* Every refusal reaches the refused callback, so the count says nothing new. */
+    status = motech_audio_options_load(state.options);
+    return status < 0 ? status : MOTECH_OK;
 }
 
 /**
- * Tells the playback device in force.
+ * Gives the table.
  *
- * @param config Receives the device name, layout and spatial mode. The name points into the plugin.
- * @return True when the plugin has a device.
+ * @return The table or null.
  */
-bool S_OutputGet(S_OutSdlConfig *config)
+MoTechAudioOptions *S_Options(void)
 {
-    if (!state.device)
-        return false;
-    *config = (S_OutSdlConfig){.device = state.device_name, .channels = state.channels, .spatial = state.spatial};
-    return true;
+    return state.options;
 }
 
 /**
@@ -657,8 +639,10 @@ int S_CacheFlush(void)
 void S_Close(void)
 {
     S_EventsDetach();
-    S_OutSdlClose(state.device);
-    state.device = nullptr;
+    motech_audio_options_destroy(state.options);
+    state.options = nullptr;
+    S_OutputClose(state.output);
+    state.output = nullptr;
     S_MixerDestroy(state.mixer);
     state.mixer = nullptr;
     S_MidiBankFree(state.music_bank);

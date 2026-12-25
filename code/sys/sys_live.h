@@ -24,7 +24,6 @@ typedef enum SysLiveDomain {
     SYS_LIVE_DISPLAY,
     SYS_LIVE_PRESENTATION,
     SYS_LIVE_GRAPHICS,
-    SYS_LIVE_AUDIO,
     SYS_LIVE_VFS_MODS,
     SYS_LIVE_DOMAIN_COUNT
 } SysLiveDomain;

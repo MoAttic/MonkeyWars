@@ -24,7 +24,6 @@
 #include "assets/pack_texture.h"
 #include "audio/s_cues.h"
 #include "audio/s_events.h"
-#include "audio/s_out_sdl.h"
 #include "audio/s_plugin.h"
 #include "client/cl_capture.h"
 #include "client/cl_runner.h"
@@ -1062,18 +1061,11 @@ static void live_fov(void *user, int player, int degrees) {
         Camera_SetPlayerFov(player, degrees);
 }
 
-/** Reconfigures the SDL3 stream and keeps the mixer, the music and the volumes. */
-static bool live_audio(void *user, const SysLiveAudio *want, char *error, size_t capacity) {
+/** An audio setting could not go live: it is shown on the expansions screen as well as on stderr. */
+static void audio_refused(void *user, const char *id, const char *text, int status) {
     (void)user;
-    if (!audio_open) {
-        if (!strcmp(want->device, "auto") && want->channels == SYS_LIVE_CHANNELS_AUTO &&
-            want->spatial == SYS_LIVE_SPATIAL_OFF)
-            return true;
-        snprintf(error, capacity, "the audio output is not open in this run");
-        return false;
-    }
-    const S_OutSdlConfig config = {.device = want->device, .channels = want->channels, .spatial = want->spatial};
-    return S_OutputReconfigure(&config, error, capacity) == MOTECH_OK;
+    fprintf(stderr, "audio: %s \"%s\" refused: %s\n", id, text, motech_status_name(status));
+    snprintf(expansion_notice, sizeof expansion_notice, "REFUSED %s %s: %s", id, text, motech_status_name(status));
 }
 
 /** Remounts the packs, overrides and the mod, and flushes the UI, audio and model caches. */
@@ -1099,6 +1091,12 @@ static void live_textures_dirty(void *user) {
  */
 static int live_reconcile(void *user) {
     (void)user;
+    MoTechAudioOptions *audio = S_Options();
+    if (audio) {
+        const int muted = motech_audio_options_set_focus(audio, !Sys_VideoPaused());
+        if (muted != MOTECH_OK)
+            fprintf(stderr, "audio: the output did not follow the window focus: %s\n", motech_status_name(muted));
+    }
     const int refused = SysLive_Reconcile(&live);
     if (refused < 0)
         return MOTECH_ERR_UNSUPPORTED;
@@ -1117,7 +1115,7 @@ static int live_reconcile(void *user) {
 
 /**
  * Starts the live seam on the engine cvars. The settings that were never applied to the live state, the graphics
- * uniforms, a chosen backend and a chosen audio output, start dirty so the first frame applies them.
+ * uniforms and a chosen backend, start dirty so the first frame applies them.
  *
  * @return True when the seam started.
  */
@@ -1134,19 +1132,15 @@ static bool live_start(void) {
                                       .lighting = live_lighting,
                                       .fog = live_fog,
                                       .fov = live_fov,
-                                      .audio = live_audio,
                                       .mods = live_mods,
                                       .textures_dirty = live_textures_dirty};
     MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
     if (!SysLive_Init(&live, cvars, SysLive_Apply, &live_platform))
         return false;
-    /* Startup opened the default GPU backend, audio stream, and unscaled graphics targets before live_start, so seed
-     * the rollback baseline with those live defaults instead of the unapplied startup cvar values. */
+    /* Startup opened the default GPU backend and unscaled graphics targets before live_start, so seed the rollback
+     * baseline with those live defaults instead of the unapplied startup cvar values. */
     (void)SysLive_SetGood(&live, SYS_CVAR_RENDERER, "auto");
     (void)SysLive_SetGood(&live, SYS_CVAR_ADAPTER, "auto");
-    (void)SysLive_SetGood(&live, SYS_CVAR_AUDIO_DEVICE, "auto");
-    (void)SysLive_SetGood(&live, SYS_CVAR_AUDIO_CHANNELS, "auto");
-    (void)SysLive_SetGood(&live, SYS_CVAR_AUDIO_SPATIAL, "off");
     (void)SysLive_SetGood(&live, "r_brightness", "50");
     (void)SysLive_SetGood(&live, "r_textureFilter", "0");
     (void)SysLive_SetGood(&live, "r_msaa", "0");
@@ -1157,12 +1151,6 @@ static bool live_start(void) {
         return false;
     if (strcmp(renderer, "auto") || strcmp(adapter, "auto"))
         SysLive_MarkDirty(&live, SYS_LIVE_BACKEND);
-    SysLiveAudio audio;
-    if (!SysLive_ReadAudio(cvars, &audio))
-        return false;
-    if (audio_open && (strcmp(audio.device, "auto") || audio.channels != SYS_LIVE_CHANNELS_AUTO ||
-                       audio.spatial != SYS_LIVE_SPATIAL_OFF))
-        SysLive_MarkDirty(&live, SYS_LIVE_AUDIO);
     Sys_FrameReconcileSet(live_reconcile, nullptr);
     return true;
 }
@@ -1487,10 +1475,8 @@ static void menu_poll_inputs(void) {
         menu_send(MWUI_IN_ACCEPT, 0);
 }
 
-static_assert((int)OPT_OUTPUT_NAME == (int)S_OUT_DEVICE_NAME, "a device name fits its options row");
-
 /**
- * Fills the monitors and playback devices the options rows name. A run with no window or no audio has none.
+ * Fills the monitors the options rows name. A run with no window has none.
  *
  * @param out Receives the outputs, zeroed by the caller.
  */
@@ -1508,7 +1494,6 @@ static void options_outputs(OptOutputs *out) {
         out->display_w = info.desktop_width;
         out->display_h = info.desktop_height;
     }
-    out->device_count = S_OutSdlDevices(out->device, OPT_OUTPUT_MAX);
 }
 
 /**
@@ -1538,7 +1523,8 @@ static int bind_assets(void) {
                            .cheat_set = Cheat_Set,
                            .cheat_is_locked = Cheat_Locked,
                            .outputs = options_outputs,
-                           .credits_line = Credits_Line};
+                           .credits_line = Credits_Line,
+                           .audio = S_Options};
     status = Options_Bind(&options);
     if (status != MOTECH_OK) {
         fprintf(stderr, "plugins: the options rows were refused: %s\n", motech_status_name(status));
@@ -1837,8 +1823,16 @@ static int run_engine(const SysOptions *options, const char *base) {
     }
     const int audio_rc = S_Open(motech_engine_host(engine));
     audio_open = audio_rc == MOTECH_OK;
-    if (!audio_open)
+    if (!audio_open) {
         fprintf(stderr, "audio: open failed: %s\n", motech_status_name(audio_rc));
+    } else {
+        /* config.cfg and the run line ran, so the saved audio settings go live here. */
+        const int status = S_OptionsOpen(motech_engine_cvars(engine), !Sys_VideoPaused(), audio_refused, nullptr);
+        if (status != MOTECH_OK) {
+            fprintf(stderr, "audio: the options did not open: %s\n", motech_status_name(status));
+            goto done;
+        }
+    }
     if (!live_start()) {
         fprintf(stderr, "live: the live apply seam did not start\n");
         goto done;

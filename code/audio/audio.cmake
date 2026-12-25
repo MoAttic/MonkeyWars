@@ -10,6 +10,7 @@ add_library(rw_audio STATIC
     "${rw_audio_dir}/s_midi.c"
     "${rw_audio_dir}/s_mixer.c"
     "${rw_audio_dir}/s_out_sdl.c"
+    "${rw_audio_dir}/s_output.c"
     "${rw_audio_dir}/s_pack_cues.c"
     "${rw_audio_dir}/s_plugin.c"
     "${rw_audio_dir}/s_reverb.c"

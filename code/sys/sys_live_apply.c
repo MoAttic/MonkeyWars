@@ -69,43 +69,6 @@ bool SysLive_ReadPresentation(const MoTechCvarRegistry *cvars, SysPresentation *
 }
 
 /**
- * Reads the audio cvars into an audio output.
- *
- * @param cvars Registry that holds them.
- * @param out Receives the output.
- * @return True when every cvar is registered and holds a known value.
- */
-bool SysLive_ReadAudio(const MoTechCvarRegistry *cvars, SysLiveAudio *out) {
-    if (!cvars || !out)
-        return false;
-    const char *device = Sys_CvarText(cvars, SYS_CVAR_AUDIO_DEVICE);
-    const char *channels = Sys_CvarText(cvars, SYS_CVAR_AUDIO_CHANNELS);
-    const char *spatial = Sys_CvarText(cvars, SYS_CVAR_AUDIO_SPATIAL);
-    if (!device || !channels || !spatial)
-        return false;
-    static const struct {
-        const char *text;
-        int value;
-    } layouts[] = {{"auto", SYS_LIVE_CHANNELS_AUTO}, {"mono", SYS_LIVE_CHANNELS_MONO}, {"stereo", SYS_LIVE_CHANNELS_STEREO},
-                   {"5.1", SYS_LIVE_CHANNELS_5_1},   {"7.1", SYS_LIVE_CHANNELS_7_1}};
-    static const struct {
-        const char *text;
-        int value;
-    } modes[] = {{"off", SYS_LIVE_SPATIAL_OFF}, {"hrtf", SYS_LIVE_SPATIAL_HRTF}, {"surround", SYS_LIVE_SPATIAL_SURROUND}};
-    int layout = -1, mode = -1;
-    for (size_t i = 0; i < sizeof layouts / sizeof *layouts; ++i)
-        if (!strcmp(layouts[i].text, channels))
-            layout = layouts[i].value;
-    for (size_t i = 0; i < sizeof modes / sizeof *modes; ++i)
-        if (!strcmp(modes[i].text, spatial))
-            mode = modes[i].value;
-    if (layout < 0 || mode < 0)
-        return false;
-    *out = (SysLiveAudio){.device = device, .channels = layout, .spatial = mode};
-    return true;
-}
-
-/**
  * Applies the threading domain: the render thread and the worker pool.
  *
  * @param platform The platform calls.
@@ -260,30 +223,6 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
 }
 
 /**
- * Applies the audio domain: the playback device, the speaker layout and the spatial mode.
- *
- * @param platform The platform calls.
- * @param cvars Registry that holds the settings.
- * @param error Receives the refusal.
- * @param capacity Size of the buffer.
- * @return True when the stream is in force.
- */
-static bool apply_audio(const SysLivePlatform *platform, const MoTechCvarRegistry *cvars, char *error,
-                        size_t capacity) {
-    SysLiveAudio want;
-    if (!SysLive_ReadAudio(cvars, &want))
-        return refuse(error, capacity, "audio", "an audio cvar is missing or holds an unknown value");
-    char cause[SYS_LIVE_ERROR] = "";
-    if (platform->audio(platform->user, &want, cause, sizeof cause))
-        return true;
-    char what[SYS_LIVE_TEXT + 64];
-    (void)snprintf(what, sizeof what, "%s %s, %s %s, %s %s", SYS_CVAR_AUDIO_DEVICE, want.device, SYS_CVAR_AUDIO_CHANNELS,
-             Sys_CvarText(cvars, SYS_CVAR_AUDIO_CHANNELS), SYS_CVAR_AUDIO_SPATIAL,
-             Sys_CvarText(cvars, SYS_CVAR_AUDIO_SPATIAL));
-    return refuse(error, capacity, what, cause);
-}
-
-/**
  * Applies the VFS and mods domain, then marks the texture table dirty since the textures may differ.
  *
  * @param platform The platform calls.
@@ -332,8 +271,6 @@ bool SysLive_Apply(void *user, SysLiveDomain domain, const MoTechCvarRegistry *c
         return apply_presentation(platform, cvars, error, capacity);
     case SYS_LIVE_GRAPHICS:
         return apply_graphics(platform, cvars, error, capacity);
-    case SYS_LIVE_AUDIO:
-        return apply_audio(platform, cvars, error, capacity);
     case SYS_LIVE_VFS_MODS:
         return apply_mods(platform, cvars, error, capacity);
     case SYS_LIVE_DOMAIN_COUNT:

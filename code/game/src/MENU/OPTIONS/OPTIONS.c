@@ -22,7 +22,9 @@ static int volume_changed(const OptRow *row) {
     const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f};
     int status;
     const bool music = row->cvar && !strcmp(row->cvar, MOTECH_CVAR_S_MUSICVOLUME);
-    const bool effects = row->cvar && !strcmp(row->cvar, MOTECH_CVAR_S_VOLUME);
+    const bool effects = row->cvar && (!strcmp(row->cvar, MOTECH_CVAR_S_VOLUME) ||
+                                       !strcmp(row->cvar, MOTECH_CVAR_S_SFXVOLUME) ||
+                                       !strcmp(row->cvar, MOTECH_CVAR_S_VOICEVOLUME));
     if (!music && !effects)
         return MOTECH_OK;
     if (music && !G_MatchPaused()) {
@@ -124,7 +126,7 @@ int G_MenuOptionsAction(int owner, const MwuiAction *action) {
     case OPT_ROW_BACK:
         return action->kind == MWUI_ACT_ACTIVATE ? page_leave(owner) : MOTECH_OK;
     case OPT_ROW_RANGE:
-    case OPT_ROW_FRACTION:
+    case OPT_ROW_AUDIO_LEVEL:
         return action->kind == MWUI_ACT_ADJUST ? row_turn(owner, row, action->delta) : MOTECH_OK;
     case OPT_ROW_TOGGLE:
     case OPT_ROW_CHOICE:
@@ -132,7 +134,7 @@ int G_MenuOptionsAction(int owner, const MwuiAction *action) {
     case OPT_ROW_RESOLUTION:
     case OPT_ROW_FRAME_RATE:
     case OPT_ROW_MONITOR:
-    case OPT_ROW_AUDIO_DEVICE:
+    case OPT_ROW_AUDIO:
         return row_turn(owner, row, action->kind == MWUI_ACT_ADJUST ? action->delta : 1);
     default:
         return MOTECH_OK;

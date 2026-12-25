@@ -22,29 +22,26 @@ typedef int (*S_OutPullFn)(void *self, int16_t *out, size_t frames);
  */
 typedef struct S_OutSdl S_OutSdl;
 
-/** The spatial modes of s_spatial. */
-enum {
-    S_OUT_SPATIAL_OFF = 0,      /* the mixer's stereo as it is */
-    S_OUT_SPATIAL_HRTF = 1,     /* a crossfeed of the far ear for headphones, needs a stereo device */
-    S_OUT_SPATIAL_SURROUND = 2  /* stereo spread over the speakers of a 5.1 or 7.1 device */
-};
-
 /** What an open asks of the device. */
 typedef struct S_OutSdlConfig {
     const char *device; /* a playback device name, or auto for the default device */
     int channels;       /* 0 for the device's own layout, else 1, 2, 6 or 8 that the device must open with */
-    int spatial;        /* S_OUT_SPATIAL_* */
+    /* Spatial audio: a crossfeed of the far ear on a stereo device, the stereo spread over the speakers of a 5.1 or 7.1
+     * device. Any other device refuses it. */
+    bool spatial;
+    int frames; /* the device's buffer in sample frames, 0 for the system's own */
 } S_OutSdlConfig;
 
 /**
  * Opens a playback device in 16 bit at the given rate and starts it. The device must open with the layout asked for and
- * must suit the spatial mode, or the open is refused: nothing is swapped for another layout.
+ * must suit spatial audio, or the open is refused: nothing is swapped for another layout.
  * @param out Receives the device, null on failure.
  * @param sample_rate The stream rate in Hz.
- * @param config The device, layout and spatial mode.
+ * @param config The device, layout, spatial audio and buffer.
  * @param pull The pull function.
  * @param context The pull context.
- * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_IO. S_OutSdlError then names the cause.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_UNSUPPORTED for a layout or spatial audio the device cannot play,
+ * or MOTECH_ERR_IO. S_OutSdlError then names the cause.
  */
 [[nodiscard]] int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *config, S_OutPullFn pull,
                                void *context);
@@ -67,6 +64,28 @@ int S_OutSdlDevices(char names[][S_OUT_DEVICE_NAME], int capacity);
  * @return The channel count, 0 for no device.
  */
 int S_OutSdlChannels(const S_OutSdl *device);
+
+/**
+ * Reports the channels the system reported for the device before this open asked for a layout.
+ * @param device The device.
+ * @return The channel count, 0 for no device.
+ */
+int S_OutSdlNativeChannels(const S_OutSdl *device);
+
+/**
+ * Sets the gain of the whole stream. The voices keep playing under a gain of 0.
+ * @param device The device.
+ * @param gain 0 for silence, 1 for the mix as it is.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID with no device or MOTECH_ERR_IO.
+ */
+[[nodiscard]] int S_OutSdlSetGain(S_OutSdl *device, float gain);
+
+/**
+ * Reads the gain of the whole stream.
+ * @param device The device.
+ * @return The gain, -1 for no device.
+ */
+float S_OutSdlGain(const S_OutSdl *device);
 
 /**
  * Closes the device and waits for the callback to end.

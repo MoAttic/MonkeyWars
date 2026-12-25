@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_audio_table.h"
 #include "PORT/MENU_SEAM.H"
 #include "in_control_labels.h"
 #include "in_life.h"
@@ -204,7 +205,7 @@ static void no_cheat_set(int index, int on)
 }
 
 /**
- * Names no monitor and no playback device.
+ * Names no monitor.
  * @param out The outputs, zeroed by the caller.
  */
 static void no_outputs(OptOutputs *out)
@@ -234,13 +235,15 @@ int main(void)
     const MoTechPluginInfo info = IN_Plugin();
     TEST_CHECK(info.kind == MOTECH_PLUGIN_INPUT && motech_engine_register_plugin(engine, &info) == MOTECH_OK);
     (void)InTest_Frame();
+    TEST_CHECK(test_audio_table_open(motech_engine_cvars(engine)) == MOTECH_OK);
     const OptBinding binding = {.cvars = motech_engine_cvars(engine),
                                 .config = motech_engine_config(engine),
                                 .cheat_is_on = no_cheat,
                                 .cheat_set = no_cheat_set,
                                 .cheat_is_locked = no_cheat,
                                 .outputs = no_outputs,
-                                .credits_line = no_credits};
+                                .credits_line = no_credits,
+                                .audio = test_audio_table};
     TEST_CHECK(Options_Bind(&binding) == MOTECH_OK);
     UI_ScreensRegisterAll();
 
@@ -268,6 +271,7 @@ int main(void)
 
     UI_ScreenReset();
     IN_Shutdown();
+    test_audio_table_close();
     InTest_Destroy();
     (void)printf("player options navigation passed\n");
     return 0;

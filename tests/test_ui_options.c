@@ -6,6 +6,7 @@
 #include "motech/cvar.h"
 #include "qcommon/com_threads.h"
 #include "sys/sys_cvars.h"
+#include "test_audio_table.h"
 #include "test_check.h"
 #include "test_matrix.h"
 
@@ -377,23 +378,61 @@ static void check_picture(MoTechCvarRegistry *cvars) {
 static void check_audio_device(MoTechCvarRegistry *cvars) {
     int id = 0, focus = 0;
     const OptRow *device = row_named(20034, "AUDIO DEVICE:", &id);
-    s_machine = (OptOutputs){.device_count = 2};
-    set_name(s_machine.device[0], "USB Headset");
-    set_name(s_machine.device[1], "Caf\xC3\xA9 Speakers");
+    s_test_devices[0] = "USB Headset";
+    s_test_devices[1] = "Caf\xC3\xA9 Speakers";
+    s_test_device_count = 2;
     Test_Check(device && id == 1 && node_of(20034, id, &focus)->kind == MWUI_CHOICE, "the audio device leads its page");
     reads(device, "AUTO");
     Test_Check(turn(20034, id, 1) == MOTECH_OK, "the device turns");
-    holds(cvars, SYS_CVAR_AUDIO_DEVICE, "USB Headset");
+    holds(cvars, MOTECH_CVAR_S_DEVICE, "USB Headset");
     reads(device, "USB HEADSET");
     Test_Check(turn(20034, id, 1) == MOTECH_OK, "the device turns again");
-    holds(cvars, SYS_CVAR_AUDIO_DEVICE, "Caf\xC3\xA9 Speakers");
+    holds(cvars, MOTECH_CVAR_S_DEVICE, "Caf\xC3\xA9 Speakers");
     reads(device, "CAF? SPEAKERS");
-    s_machine.device_count = 0;
+    s_test_device_count = 0;
     reads(device, "CAF? SPEAKERS");
     Test_Check(turn(20034, id, 1) == MOTECH_OK, "an unplugged device turns to AUTO");
-    holds(cvars, SYS_CVAR_AUDIO_DEVICE, "auto");
+    holds(cvars, MOTECH_CVAR_S_DEVICE, "auto");
     Test_Check(turn(20034, id, -1) == MOTECH_OK, "with no device AUTO is the one entry");
-    holds(cvars, SYS_CVAR_AUDIO_DEVICE, "auto");
+    holds(cvars, MOTECH_CVAR_S_DEVICE, "auto");
+}
+
+/**
+ * Every audio row applies at once through the table, and without open audio each one is greyed and refused.
+ * @param cvars Registry.
+ */
+static void check_audio_rows(MoTechCvarRegistry *cvars) {
+    static const struct {
+        const char *caption, *cvar, *before, *after, *stored;
+    } rows[] = {
+        {"SPEAKERS:", MOTECH_CVAR_S_SPEAKERS, "AUTO", "HEADPHONES", "headphones"},
+        {"MUTE IN BACKGROUND:", MOTECH_CVAR_S_MUTEUNFOCUSED, "OFF", "ON", "1"},
+        {"AUDIO BUFFER:", MOTECH_CVAR_S_LATENCY, "BALANCED", "SAFE", "safe"},
+    };
+    int id = 0, focus = 0;
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+        const OptRow *row = row_named(20034, rows[i].caption, &id);
+        Test_Check(row != nullptr, "the audio output page shows the row");
+        reads(row, rows[i].before);
+        Test_Check(turn(20034, id, 1) == MOTECH_OK, "the row turns");
+        reads(row, rows[i].after);
+        holds(cvars, rows[i].cvar, rows[i].stored);
+    }
+    static const char *const levels[] = {"MASTER:", "EFFECTS:", "MUSIC:", "VOICE:"};
+    for (size_t i = 0; i < sizeof levels / sizeof levels[0]; ++i) {
+        const OptRow *row = row_named(20028, levels[i], &id);
+        Test_Check(row && node_of(20028, id, &focus)->kind == MWUI_SLIDER, "each volume is a slider");
+        Test_Check(Options_RowSetLevel(row, 0.62f) == MOTECH_OK, "a level sets the volume");
+        reads(row, "60%");
+    }
+    MoTechAudioOptions *table = s_test_table;
+    s_test_table = nullptr;
+    const OptRow *master = row_named(20028, "MASTER:", &id);
+    Test_Check(node_of(20028, id, &focus)->disabled && turn(20028, id, 1) == MOTECH_ERR_UNSUPPORTED &&
+                   Options_RowSetLevel(master, 1.0f) == MOTECH_ERR_UNSUPPORTED && Options_RowLevel(master) == 0.0f,
+               "with no audio open a volume is greyed and refused");
+    reads(master, "NO AUDIO");
+    s_test_table = table;
 }
 
 /** The rows, cursor and locks of Cheats, and the credits roll it opens. */
@@ -500,12 +539,14 @@ static void check_menus(bool threaded) {
     Test_Check(motech_cvar_set(cvars, MOTECH_CVAR_S_VOLUME, "1") == MOTECH_OK &&
                    motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "1") == MOTECH_OK,
                "the table holds the volume cvars with no audio open");
+    s_test_device_count = 0;
+    Test_Check(test_audio_table_open(cvars) == MOTECH_OK, "the audio options table opens on the registry");
     /* Every real option of every page is backed by a cvar of the table, so no page refuses its frame for a missing setting. */
     for (int p = 0; p < Options_PageCount(); ++p) {
         for (int r = 0; r < Options_PageAt(p)->count; ++r) {
             const OptRow *row = &Options_PageAt(p)->rows[r];
-            const bool valued = row->kind == OPT_ROW_TOGGLE || row->kind == OPT_ROW_RANGE || row->kind == OPT_ROW_FRACTION ||
-                                row->kind == OPT_ROW_CHOICE;
+            const bool valued = row->kind == OPT_ROW_TOGGLE || row->kind == OPT_ROW_RANGE || row->kind == OPT_ROW_CHOICE ||
+                                row->kind == OPT_ROW_AUDIO_LEVEL || row->kind == OPT_ROW_AUDIO;
             Test_Check(!valued || row->preset || (row->cvar && motech_cvar_find(cvars, row->cvar)),
                        "every option row but a preset has a cvar");
         }
@@ -515,10 +556,13 @@ static void check_menus(bool threaded) {
     static int config_stand_in;
     OptBinding binding = {.cvars = cvars, .config = (MoTechConfig *)&config_stand_in,
                           .cheat_is_on = cheat_is_on, .cheat_set = cheat_set, .cheat_is_locked = cheat_is_locked,
-                          .outputs = outputs, .credits_line = credits_line};
+                          .outputs = outputs, .credits_line = credits_line, .audio = test_audio_table};
     OptBinding partial = binding;
     partial.outputs = nullptr;
     Test_Check(Options_Bind(&partial) == MOTECH_ERR_INVALID, "a binding with no outputs is refused");
+    partial = binding;
+    partial.audio = nullptr;
+    Test_Check(Options_Bind(&partial) == MOTECH_ERR_INVALID, "a binding with no audio hook is refused");
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
 
     UI_ScreensOptions();
@@ -533,9 +577,9 @@ static void check_menus(bool threaded) {
         Test_Check(root && root->child_count >= 1 && focus >= 1, "each page builds a tree with a focus");
         for (int r = 0; r < page->count; ++r) {
             const OptRow *row = &page->rows[r];
-            if (!row->preset && (row->kind == OPT_ROW_RANGE || row->kind == OPT_ROW_FRACTION ||
-                                 row->kind == OPT_ROW_TOGGLE || row->kind == OPT_ROW_CHOICE ||
-                                 row->kind == OPT_ROW_CHEAT)) {
+            if (!row->preset && (row->kind == OPT_ROW_RANGE || row->kind == OPT_ROW_AUDIO_LEVEL ||
+                                 row->kind == OPT_ROW_AUDIO || row->kind == OPT_ROW_TOGGLE ||
+                                 row->kind == OPT_ROW_CHOICE || row->kind == OPT_ROW_CHEAT)) {
                 Test_Check(Options_RowValue(row, text, sizeof text) == MOTECH_OK && text[0],
                            "each value row reads its cvar");
             }
@@ -681,8 +725,8 @@ static void check_menus(bool threaded) {
                "sound opens audio output");
     const OptRow *spatial = row_named(20034, "SPATIAL AUDIO:", &id);
     Test_Check(spatial && G_MenuOptionsAction(20034, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
-                   !strcmp(motech_cvar_find(cvars, SYS_CVAR_AUDIO_SPATIAL)->string, "hrtf"),
-               "spatial audio moves to hrtf");
+                   !strcmp(motech_cvar_find(cvars, MOTECH_CVAR_S_SPATIAL)->string, "1"),
+               "spatial audio turns on at once");
     const OptRow *blood = row_named(4, "BLOOD COLOR:", &id);
     Test_Check(Options_RowValue(blood, text, sizeof text) == MOTECH_OK && !strcmp(text, "UNSET"),
                "an unmade choice reads unset");
@@ -706,7 +750,7 @@ static void check_menus(bool threaded) {
     Test_Check(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.5") == MOTECH_OK, "music volume sets");
     Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK && s_cues == 1 && s_tracks == 1,
                "music turns, ticks and plays the menu track");
-    Test_Check(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.1") == MOTECH_OK, "music volume lowers");
+    Test_Check(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.05") == MOTECH_OK, "music volume lowers");
     Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK && s_fades == 1,
                "music at zero fades out");
 
@@ -724,6 +768,7 @@ static void check_menus(bool threaded) {
     check_display(cvars);
     check_picture(cvars);
     check_audio_device(cvars);
+    check_audio_rows(cvars);
     check_cheats_page();
     check_no_menu_style(cvars);
 
@@ -731,6 +776,7 @@ static void check_menus(bool threaded) {
     const OptRow ghost = {.kind = OPT_ROW_TOGGLE, .caption = {.text = "GHOST"}, .cvar = "no_such_cvar", .labels = k_onoff};
     Test_Check(Options_RowAdjust(&ghost, 1) == MOTECH_ERR_NOT_FOUND, "a missing cvar is named, never defaulted");
     holds(cvars, SYS_CVAR_SMP, threaded ? "1" : "0"); /* no other row moved it */
+    test_audio_table_close();
     motech_cvar_registry_destroy(cvars);
 }
 

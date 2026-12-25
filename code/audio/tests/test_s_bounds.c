@@ -16,6 +16,7 @@
 #include "check.h"
 #include "motech/cvar.h"
 #include "motech/status.h"
+#include "test_mixer.h"
 
 /**
  * Checks that no part of the audio runs at a rate under or over its range.
@@ -27,7 +28,7 @@ static void check_rates(const MoTechCvar *volume, const MoTechCvar *music)
 {
     static const uint32_t refused[] = {0, 37, 984, 7999, 192001};
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) {
-        CHECK(S_MixerCreate(refused[i], volume, music) == nullptr);
+        CHECK(test_mixer(refused[i], volume, music) == nullptr);
         CHECK(S_MidiPlayerCreate(refused[i]) == nullptr);
         CHECK(S_ReverbCreate(refused[i]) == nullptr);
         CHECK(S_MidiPitchStep(22050, refused[i], 0) == 0);
@@ -57,7 +58,7 @@ static void check_pitch(const MoTechCvar *volume, const MoTechCvar *music)
     const MoTechPcm pcm = {wave, 64, 1, 192000};
     const MoTechPlayDesc loop = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
     const MoTechPlayDesc once = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
-    S_Mixer *m = S_MixerCreate(8000, volume, music);
+    S_Mixer *m = test_mixer(8000, volume, music);
     CHECK(m != nullptr);
     const int held = S_MixerPlay(m, &loop);
     const int shot = S_MixerPlay(m, &once);

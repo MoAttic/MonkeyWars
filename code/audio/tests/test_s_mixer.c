@@ -3,6 +3,7 @@
  * @module Unit test of the pull mixer: the MoTech audio conformance on a cvar registry, and MIDI music scaled by the volume cvars.
  */
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "audio/s_mixer.h"
@@ -10,6 +11,7 @@
 #include "motech/conformance.h"
 #include "motech/cvar.h"
 #include "test_bank.h"
+#include "test_mixer.h"
 
 /**
  * Table play_pcm over the mixer.
@@ -87,6 +89,43 @@ static bool audible(S_Mixer *mixer)
     return false;
 }
 
+/** The loudest left sample of one looping voice of a class at the volumes the cvars hold now. */
+static int class_level(const S_MixerVolumes *volumes, uint32_t audio_class)
+{
+    static int16_t tone[64];
+    for (size_t i = 0; i < 64; i++)
+        tone[i] = 8000;
+    const MoTechPcm pcm = {tone, 64, 1, 48000};
+    const MoTechPlayDesc desc = {&pcm, audio_class, 1.0f, -1.0f, true};
+    S_Mixer *mixer = S_MixerCreate(48000, volumes);
+    CHECK(mixer != nullptr);
+    CHECK(S_MixerPlay(mixer, &desc) > 0);
+    static int16_t block[512];
+    CHECK(S_MixerMix(mixer, block, 256) == 256);
+    int loudest = 0;
+    for (size_t i = 0; i < 256; i++)
+        loudest = abs(block[2 * i]) > loudest ? abs(block[2 * i]) : loudest;
+    S_MixerDestroy(mixer);
+    return loudest;
+}
+
+/** s_sfxvolume scales effects only, s_voicevolume voices only and s_volume both. */
+static void check_class_volumes(MoTechCvarRegistry *cvars, const S_MixerVolumes *volumes)
+{
+    CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_VOLUME, "1") == MOTECH_OK);
+    const int full = class_level(volumes, MOTECH_AUDIO_SFX);
+    CHECK(full > 4000 && class_level(volumes, MOTECH_AUDIO_VOICE) == full);
+    CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_SFXVOLUME, "0") == MOTECH_OK);
+    CHECK(class_level(volumes, MOTECH_AUDIO_SFX) == 0 && class_level(volumes, MOTECH_AUDIO_VOICE) == full);
+    CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_SFXVOLUME, "1") == MOTECH_OK);
+    CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_VOICEVOLUME, "0") == MOTECH_OK);
+    CHECK(class_level(volumes, MOTECH_AUDIO_VOICE) == 0 && class_level(volumes, MOTECH_AUDIO_SFX) == full);
+    CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_VOICEVOLUME, "0.5") == MOTECH_OK);
+    const int half = class_level(volumes, MOTECH_AUDIO_VOICE);
+    CHECK(half > full / 2 - 100 && half < full / 2 + 100);
+    CHECK(motech_cvar_set(cvars, MOTECH_CVAR_S_VOICEVOLUME, "1") == MOTECH_OK);
+}
+
 /**
  * Measures the power of one frequency in the left channel of an interleaved block with the Goertzel recurrence.
  *
@@ -126,7 +165,7 @@ static void check_resample_images(const MoTechCvar *volume, const MoTechCvar *mu
         sine[i] = (int16_t)lrint(16000.0 * sin(2.0 * 3.14159265358979323846 * 2000.0 * (double)i / 22050.0));
     const MoTechPcm pcm = {sine, SOURCE, 1, 22050};
     const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
-    S_Mixer *m = S_MixerCreate(48000, volume, music);
+    S_Mixer *m = test_mixer(48000, volume, music);
     CHECK(m != nullptr);
     CHECK(S_MixerPlay(m, &desc) > 0);
     static int16_t buf[OUT * 2];
@@ -161,13 +200,13 @@ static void check_limiter(const MoTechCvar *volume, const MoTechCvar *music)
     const MoTechPlayDesc loud_desc = {&loud_pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
     const MoTechPlayDesc quiet_desc = {&quiet_pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
     int16_t out[2 * 32];
-    S_Mixer *q = S_MixerCreate(48000, volume, music);
+    S_Mixer *q = test_mixer(48000, volume, music);
     CHECK(q != nullptr);
     CHECK(S_MixerPlay(q, &quiet_desc) > 0);
     CHECK(S_MixerMix(q, out, 32) == 32);
     CHECK(out[10] == 10000 && out[11] == 10000);
     S_MixerDestroy(q);
-    S_Mixer *m = S_MixerCreate(48000, volume, music);
+    S_Mixer *m = test_mixer(48000, volume, music);
     CHECK(m != nullptr);
     for (int i = 0; i < 3; i++)
         CHECK(S_MixerPlay(m, &loud_desc) > 0);
@@ -194,7 +233,7 @@ static void check_restart_guard(const MoTechCvar *volume, const MoTechCvar *musi
     constexpr size_t FRAME = 800; /* one game frame at 60 Hz, 48000 Hz output */
     constexpr size_t SECOND = 48000;
     static int16_t out[SECOND * 2];
-    S_Mixer *m = S_MixerCreate(48000, volume, music);
+    S_Mixer *m = test_mixer(48000, volume, music);
     CHECK(m != nullptr);
     for (size_t f = 0; f < 60; f++) {
         CHECK(S_MixerPlay(m, &desc) > 0);
@@ -230,9 +269,11 @@ static void check_music_pcm_at_default_volumes(void)
     const MoTechCvar *music =
         motech_cvar_register(cvars, MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME, MOTECH_CVAR_ARCHIVE);
     CHECK(volume && music);
-    S_Mixer *mixer = S_MixerCreate(48000, volume, music);
+    S_Mixer *mixer = test_mixer(48000, volume, music);
     CHECK(mixer != nullptr);
     S_MidiSong *song = nullptr;
+    /* the effects and voices a fresh install starts with are at full volume */
+    CHECK(strcmp(S_MIXER_DEFAULT_SFX_VOLUME, "1") == 0 && strcmp(S_MIXER_DEFAULT_VOICE_VOLUME, "1") == 0);
     CHECK(S_MidiParse(SONG, sizeof SONG, &song) == MOTECH_OK);
     S_MidiBank *bank = bank_make();
     S_MidiSongSetBank(song, bank);
@@ -294,7 +335,7 @@ static void check_no_clicks(const MoTechCvar *volume, const MoTechCvar *music)
         flat[i] = 16000;
     const MoTechPcm pcm = {flat, 256, 1, 22050};
     const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
-    S_Mixer *m = S_MixerCreate(22050, volume, music);
+    S_Mixer *m = test_mixer(22050, volume, music);
     CHECK(m != nullptr);
     const int voice = S_MixerPlay(m, &desc);
     CHECK(voice > 0);
@@ -335,7 +376,7 @@ static void check_loop_region(const MoTechCvar *volume, const MoTechCvar *music)
         sound[i] = (int16_t)(i < 100 ? 1000 : (i < 200 ? 2000 : 3000));
     const MoTechPcm pcm = {sound, 300, 1, 22050};
     const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
-    S_Mixer *m = S_MixerCreate(22050, volume, music);
+    S_Mixer *m = test_mixer(22050, volume, music);
     CHECK(m != nullptr);
     CHECK(S_MixerPlayLoop(m, &desc, 200, 100) == MOTECH_ERR_INVALID);
     CHECK(S_MixerPlayLoop(m, &desc, 0, 301) == MOTECH_ERR_INVALID);
@@ -362,7 +403,7 @@ static void check_effect_mix(MoTechCvarRegistry *cvars, const MoTechCvar *volume
     S_MidiBank *bank = bank_make();
     static int16_t dry[2 * 4096], level[2 * 4096];
     for (int pass = 0; pass < 2; pass++) {
-        S_Mixer *m = S_MixerCreate(22050, volume, music);
+        S_Mixer *m = test_mixer(22050, volume, music);
         CHECK(m != nullptr);
         S_MidiSong *song = nullptr;
         CHECK(S_MidiParse(SONG, sizeof SONG, &song) == MOTECH_OK);
@@ -380,7 +421,7 @@ static void check_effect_mix(MoTechCvarRegistry *cvars, const MoTechCvar *volume
         click[i] = 20000;
     const MoTechPcm pcm = {click, 64, 1, 22050};
     const MoTechPlayDesc desc = {&pcm, MOTECH_AUDIO_SFX, 1.0f, 0.0f, false};
-    S_Mixer *m = S_MixerCreate(22050, volume, music);
+    S_Mixer *m = test_mixer(22050, volume, music);
     CHECK(m != nullptr);
     CHECK(S_MixerSetEffect(m, 1.5f) == MOTECH_ERR_INVALID);
     CHECK(S_MixerSetEffect(m, 1.0f) == MOTECH_OK);
@@ -411,7 +452,7 @@ static void check_effect_mix(MoTechCvarRegistry *cvars, const MoTechCvar *volume
 static void check_song_change(const MoTechCvar *volume, const MoTechCvar *music)
 {
     S_MidiBank *bank = bank_make();
-    S_Mixer *m = S_MixerCreate(22050, volume, music);
+    S_Mixer *m = test_mixer(22050, volume, music);
     CHECK(m != nullptr);
     S_MidiSong *song[2] = {nullptr, nullptr};
     for (size_t i = 0; i < 2; i++) {
@@ -475,7 +516,7 @@ static S_MidiSong *song_at(S_MidiBank *bank, uint8_t key)
  */
 static void render_alone(const MoTechCvar *volume, const MoTechCvar *music, S_MidiBank *bank, uint8_t key, int16_t *out)
 {
-    S_Mixer *m = S_MixerCreate(22050, volume, music);
+    S_Mixer *m = test_mixer(22050, volume, music);
     CHECK(m != nullptr);
     CHECK(S_MixerMusicPlay(m, song_at(bank, key), 1.0f, true, 0) == MOTECH_OK);
     CHECK(S_MixerMix(m, out, LEAD + TAIL) == (int)(LEAD + TAIL));
@@ -498,7 +539,7 @@ static void check_one_song(const MoTechCvar *volume, const MoTechCvar *music)
     render_alone(volume, music, bank, 72, third);
     CHECK(memcmp(first, second, sizeof first) != 0 && memcmp(second, third, sizeof second) != 0);
 
-    S_Mixer *m = S_MixerCreate(22050, volume, music);
+    S_Mixer *m = test_mixer(22050, volume, music);
     CHECK(m != nullptr);
     for (uint8_t i = 0; i < 3; i++)
         CHECK(S_MixerMusicPlay(m, song_at(bank, (uint8_t[]){60, 67, 72}[i]), 1.0f, true, 0) == MOTECH_OK);
@@ -506,7 +547,7 @@ static void check_one_song(const MoTechCvar *volume, const MoTechCvar *music)
     CHECK(memcmp(out, third, sizeof out) == 0);
     S_MixerDestroy(m);
 
-    m = S_MixerCreate(22050, volume, music);
+    m = test_mixer(22050, volume, music);
     CHECK(m != nullptr);
     CHECK(S_MixerMusicPlay(m, song_at(bank, 60), 1.0f, true, 0) == MOTECH_OK);
     CHECK(S_MixerMix(m, out, LEAD) == (int)LEAD);
@@ -517,7 +558,7 @@ static void check_one_song(const MoTechCvar *volume, const MoTechCvar *music)
     S_MixerDestroy(m);
 
     /* two requests during one fade: the song asked for in between is never heard */
-    m = S_MixerCreate(22050, volume, music);
+    m = test_mixer(22050, volume, music);
     CHECK(m != nullptr);
     CHECK(S_MixerMusicPlay(m, song_at(bank, 60), 1.0f, true, 0) == MOTECH_OK);
     CHECK(S_MixerMix(m, out, LEAD) == (int)LEAD);
@@ -545,10 +586,19 @@ int main(void)
         motech_cvar_register(cvars, MOTECH_CVAR_S_VOLUME, S_MIXER_DEFAULT_VOLUME, MOTECH_CVAR_ARCHIVE);
     const MoTechCvar *music =
         motech_cvar_register(cvars, MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME, MOTECH_CVAR_ARCHIVE);
-    CHECK(volume && music);
-    CHECK(S_MixerCreate(100, volume, music) == nullptr);
-    CHECK(S_MixerCreate(48000, nullptr, music) == nullptr);
-    S_Mixer *mixer = S_MixerCreate(48000, volume, music);
+    const MoTechCvar *sfx =
+        motech_cvar_register(cvars, MOTECH_CVAR_S_SFXVOLUME, S_MIXER_DEFAULT_SFX_VOLUME, MOTECH_CVAR_ARCHIVE);
+    const MoTechCvar *voice =
+        motech_cvar_register(cvars, MOTECH_CVAR_S_VOICEVOLUME, S_MIXER_DEFAULT_VOICE_VOLUME, MOTECH_CVAR_ARCHIVE);
+    CHECK(volume && sfx && music && voice);
+    const S_MixerVolumes volumes = {volume, sfx, music, voice};
+    CHECK(S_MixerCreate(100, &volumes) == nullptr);
+    CHECK(S_MixerCreate(48000, &(S_MixerVolumes){nullptr, sfx, music, voice}) == nullptr);
+    CHECK(S_MixerCreate(48000, &(S_MixerVolumes){volume, nullptr, music, voice}) == nullptr);
+    CHECK(S_MixerCreate(48000, &(S_MixerVolumes){volume, sfx, music, nullptr}) == nullptr);
+    CHECK(S_MixerCreate(48000, nullptr) == nullptr);
+    check_class_volumes(cvars, &volumes);
+    S_Mixer *mixer = S_MixerCreate(48000, &volumes);
     CHECK(mixer != nullptr);
 
     const MoTechAudioApi api = {mixer, t_play, t_stop, t_gain, t_mix};
@@ -578,7 +628,7 @@ int main(void)
     check_one_song(volume, music);
 
     /* music is silent at music volume 0 and heard at 1 */
-    S_Mixer *songs = S_MixerCreate(48000, volume, music);
+    S_Mixer *songs = test_mixer(48000, volume, music);
     CHECK(songs != nullptr);
     S_MidiSong *song = nullptr;
     CHECK(S_MidiParse(SONG, sizeof SONG, &song) == MOTECH_OK);

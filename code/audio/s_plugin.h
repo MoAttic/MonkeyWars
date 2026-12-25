@@ -8,8 +8,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#include "audio/s_out_sdl.h"
 #include "motech/audio.h"
+#include "motech/audio_options.h"
 #include "motech/engine.h"
 #include "motech/plugin.h"
 
@@ -30,7 +30,7 @@ MoTechPluginInfo S_Plugin(void);
 const MoTechAudioApi *S_AudioApi(void);
 
 /**
- * Opens the audio plugin on a host: registers the archived cvars s_volume and s_musicvolume and the commands
+ * Opens the audio plugin on a host: registers the four archived volume cvars of MoTech and the commands
  * music, stopmusic and playsound, builds the mixer and starts the SDL playback device.
  * Call it once after the engine exists and before motech_engine_boot. There is no silent mode: a missing
  * device fails.
@@ -41,21 +41,22 @@ const MoTechAudioApi *S_AudioApi(void);
 [[nodiscard]] int S_Open(const MoTechHost *host);
 
 /**
- * Reconfigures the SDL3 playback stream live: the device, the speaker layout and the spatial mode. The mixer stays, so the
- * music, the voices and the volumes are intact. A refused open opens the previous stream again.
- * @param config The device name or auto, the layout (0, 1, 2, 6 or 8 channels) and the spatial mode.
- * @param error Receives the exact refusal.
- * @param capacity Size of the error buffer.
- * @return MOTECH_OK, MOTECH_ERR_CONTRACT when the plugin is closed, MOTECH_ERR_INVALID or the status of the refused open.
+ * Builds the audio options table over the open plugin and puts the saved values live. Call it once after config.cfg and
+ * the run line ran.
+ * @param cvars The registry of the host that opened the plugin.
+ * @param focused Whether the window has the focus now.
+ * @param refused Hears of a saved or typed value that could not go live.
+ * @param user Context of refused.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT while the plugin is closed, MOTECH_ERR_EXISTS when the table is open, or the
+ * status of motech_audio_options_create.
  */
-[[nodiscard]] int S_OutputReconfigure(const S_OutSdlConfig *config, char *error, size_t capacity);
+[[nodiscard]] int S_OptionsOpen(MoTechCvarRegistry *cvars, bool focused, MoTechAudioRefusedFn refused, void *user);
 
 /**
- * Reads the playback stream settings in force.
- * @param config Receives the device name, layout and spatial mode. The name points into the plugin.
- * @return True when the plugin has a device.
+ * Gives the audio options table.
+ * @return The table, or null while it is not open.
  */
-bool S_OutputGet(S_OutSdlConfig *config);
+MoTechAudioOptions *S_Options(void);
 
 /**
  * Flushes the decoded sound cache so the next play reads from the mounted packs again. Voices that play keep their old
@@ -71,15 +72,16 @@ bool S_OutputGet(S_OutSdlConfig *config);
 void S_Close(void);
 
 /**
- * Plays a WAV from the mounted VFS as a sound effect voice. The decoded PCM is cached for the life of the plugin.
+ * Plays a WAV from the mounted VFS as a voice. The decoded PCM is cached for the life of the plugin.
  * @param wav_path Virtual pack path such as audio/hit.wav.
+ * @param audio_class MOTECH_AUDIO_SFX, or MOTECH_AUDIO_VOICE for a voice line.
  * @param gain Linear gain, 0 to 1.
  * @param pan Pan from -1 left to 1 right.
  * @param loop True to loop.
  * @return A positive voice id, or a negative MoTechStatus: MOTECH_ERR_NOT_FOUND for a missing file,
  * MOTECH_ERR_FORMAT for a bad WAV, MOTECH_ERR_FULL when no voice or cache slot is free.
  */
-int S_PlayFile(const char *wav_path, float gain, float pan, bool loop);
+int S_PlayFile(const char *wav_path, uint32_t audio_class, float gain, float pan, bool loop);
 
 /**
  * Plays a WAV from the mounted VFS as a voice whose loop repeats a part of the sound.
@@ -90,7 +92,8 @@ int S_PlayFile(const char *wav_path, float gain, float pan, bool loop);
  * @param loop_end Frame after the last one of the loop.
  * @return The answers of S_PlayFile, and MOTECH_ERR_INVALID for a loop outside the sound.
  */
-int S_PlayFileLoop(const char *wav_path, float gain, float pan, uint32_t loop_start, uint32_t loop_end);
+int S_PlayFileLoop(const char *wav_path, uint32_t audio_class, float gain, float pan, uint32_t loop_start,
+                   uint32_t loop_end);
 
 /**
  * Releases a live voice: it falls to silence over a few milliseconds, so the cut makes no click.

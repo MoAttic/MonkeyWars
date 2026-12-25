@@ -12,6 +12,7 @@
 #include "ui/mwui_theme.h"
 #include "ui/ui_scene.h"
 #include "../split_combos.h"
+#include "../test_audio_table.h"
 #include "../test_check.h"
 
 #include "sys/sys_cvars.c"
@@ -109,16 +110,17 @@ int main(void) {
                "the table holds the volume cvars with no audio open");
     OptBinding binding = {.cvars = cvars, .config = (MoTechConfig *)&config_stand_in, .cheat_is_on = cheat_is_on,
                           .cheat_set = cheat_set, .cheat_is_locked = cheat_is_locked, .outputs = outputs,
-                          .credits_line = credits_line};
+                          .credits_line = credits_line, .audio = test_audio_table};
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
+    Test_Check(test_audio_table_open(cvars) == MOTECH_OK, "the audio options table opens on the registry");
 
     /* Every option row has a registered cvar and no row of any page is a touch row. */
     for (int p = 0; p < Options_PageCount(); ++p) {
         const OptPage *page = Options_PageAt(p);
         for (int r = 0; r < page->count; ++r) {
             const OptRow *row = &page->rows[r];
-            const bool valued = row->kind == OPT_ROW_TOGGLE || row->kind == OPT_ROW_RANGE ||
-                                row->kind == OPT_ROW_FRACTION || row->kind == OPT_ROW_CHOICE;
+            const bool valued = row->kind == OPT_ROW_TOGGLE || row->kind == OPT_ROW_RANGE || row->kind == OPT_ROW_CHOICE ||
+                                row->kind == OPT_ROW_AUDIO_LEVEL || row->kind == OPT_ROW_AUDIO;
             Test_Check(!valued || row->preset || (row->cvar && motech_cvar_find(cvars, row->cvar)),
                        "every option row but a preset has a cvar");
             for (const OptPresetValue *at = row->preset; at && at->cvar; ++at)
@@ -146,11 +148,11 @@ int main(void) {
                    !strcmp(text, "50%"),
                "half brightness is fifty percent");
 
-    /* A fraction slider lands on a tenth. */
+    /* A volume slider lands on a step of the audio options table. */
     const OptRow *music = row_of(20028, MOTECH_CVAR_S_MUSICVOLUME);
     Test_Check(music && Options_RowSetLevel(music, 0.73f) == MOTECH_OK && Options_RowValue(music, text, sizeof text) == MOTECH_OK &&
-                   !strcmp(text, "70%"),
-               "a fraction lands on the nearest tenth");
+                   !strcmp(text, "75%"),
+               "a volume lands on the nearest step");
 
     /* A choice row lands on the nearest label, and a cheat is on from one half. */
     const OptRow *fog = row_of(20002, "r_fog");
@@ -197,5 +199,6 @@ int main(void) {
     Options_TabReset(video);
 
     check_split_combos();
+    test_audio_table_close();
     return 0;
 }

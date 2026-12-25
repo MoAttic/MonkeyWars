@@ -22,9 +22,10 @@ struct S_OutSdl {
     S_OutPullFn pull;
     void *context;
     _Atomic int status;
-    int spatial;       /* S_OUT_SPATIAL_* */
+    bool spatial;
     int src_channels;  /* channels of the stream the callback feeds: 2, or the device's for surround */
     int device_channels;
+    int native_channels;
     int16_t delay[2][CROSSFEED_ROOM]; /* the crossfeed's delay lines, left then right */
     int delay_frames;  /* how much of the delay lines the stream's rate uses */
     float low_step;    /* how far the crossfeed's low pass moves each sample */
@@ -136,11 +137,11 @@ static void SDLCALL pull_audio(void *userdata, SDL_AudioStream *stream, int addi
             return;
         }
         const void *data = stereo;
-        if (device->spatial == S_OUT_SPATIAL_HRTF) {
-            crossfeed(device, stereo, count);
-        } else if (device->spatial == S_OUT_SPATIAL_SURROUND) {
+        if (device->src_channels != 2) {
             surround(stereo, count, device->src_channels, wide);
             data = wide;
+        } else if (device->spatial) {
+            crossfeed(device, stereo, count);
         }
         if (!SDL_PutAudioStreamData(stream, data, (int)(count * frame_bytes))) {
             atomic_store_explicit(&device->status, MOTECH_ERR_IO, memory_order_release);
@@ -189,15 +190,15 @@ int S_OutSdlDevices(char names[][S_OUT_DEVICE_NAME], int capacity)
 }
 
 /**
- * Opens a playback device with a layout and a spatial mode and starts it. The mixer behind the pull function is not
- * touched, so a caller that reopens the device keeps its music, voices and volumes.
+ * Opens a playback device with a layout, spatial audio and a buffer and starts it. The mixer behind the pull function is
+ * not touched, so a caller that reopens the device keeps its music, voices and volumes.
  *
  * @param out Receives the device.
  * @param sample_rate The stream rate in Hz.
- * @param config The device, layout and spatial mode.
+ * @param config The device, layout, spatial audio and buffer.
  * @param pull The pull function.
  * @param context The pull context.
- * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_IO.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_UNSUPPORTED or MOTECH_ERR_IO.
  */
 int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *config, S_OutPullFn pull, void *context)
 {
@@ -205,8 +206,8 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
         return MOTECH_ERR_INVALID;
     *out = nullptr;
     last_error[0] = '\0';
-    if (!pull || sample_rate == 0 || sample_rate > (uint32_t)INT32_MAX || !config || config->channels < 0 || config->channels > (int)MAX_CHANNELS ||
-        config->spatial < S_OUT_SPATIAL_OFF || config->spatial > S_OUT_SPATIAL_SURROUND)
+    if (!pull || sample_rate == 0 || sample_rate > (uint32_t)INT32_MAX || !config || !config->device ||
+        config->channels < 0 || config->channels > (int)MAX_CHANNELS || config->frames < 0)
         return MOTECH_ERR_INVALID;
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         note_error("SDL_InitSubSystem(audio)");
@@ -224,9 +225,23 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
     device->delay_frames = delay < 1 ? 1 : (delay > (uint32_t)CROSSFEED_ROOM ? CROSSFEED_ROOM : (int)delay);
     device->low_step = 1.0f - powf(CROSSFEED_KEEP, 48000.0f / (float)sample_rate);
     atomic_init(&device->status, MOTECH_OK);
+    int refusal = MOTECH_ERR_IO;
     const SDL_AudioDeviceID wanted = find_device(config->device);
     if (!wanted) {
         (void)snprintf(last_error, sizeof last_error, "no playback device is named %s", config->device);
+        goto failed;
+    }
+    SDL_AudioSpec native;
+    if (!SDL_GetAudioDeviceFormat(wanted, &native, nullptr)) {
+        note_error("SDL_GetAudioDeviceFormat");
+        goto failed;
+    }
+    device->native_channels = native.channels;
+    char frames[16] = "";
+    if (config->frames)
+        (void)snprintf(frames, sizeof frames, "%d", config->frames);
+    if (!SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, config->frames ? frames : nullptr)) {
+        note_error("SDL_SetHint(sample frames)");
         goto failed;
     }
     const SDL_AudioSpec layout = {.format = SDL_AUDIO_S16, .channels = config->channels, .freq = (int)sample_rate};
@@ -245,19 +260,16 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
     if (config->channels && actual.channels != config->channels) {
         (void)snprintf(last_error, sizeof last_error, "the device opened with %d channels, not the %d asked for",
                        actual.channels, config->channels);
+        refusal = MOTECH_ERR_UNSUPPORTED;
         goto failed;
     }
-    if (config->spatial == S_OUT_SPATIAL_HRTF && actual.channels != 2) {
-        (void)snprintf(last_error, sizeof last_error, "hrtf needs a stereo device, this one has %d channels",
-                       actual.channels);
+    if (config->spatial && actual.channels != 2 && actual.channels != 6 && actual.channels != 8) {
+        (void)snprintf(last_error, sizeof last_error,
+                       "spatial audio needs a stereo, 5.1 or 7.1 device, this one has %d channels", actual.channels);
+        refusal = MOTECH_ERR_UNSUPPORTED;
         goto failed;
     }
-    if (config->spatial == S_OUT_SPATIAL_SURROUND && actual.channels != 6 && actual.channels != 8) {
-        (void)snprintf(last_error, sizeof last_error, "surround needs a 5.1 or 7.1 device, this one has %d channels",
-                       actual.channels);
-        goto failed;
-    }
-    device->src_channels = config->spatial == S_OUT_SPATIAL_SURROUND ? actual.channels : 2;
+    device->src_channels = config->spatial && actual.channels > 2 ? actual.channels : 2;
     const SDL_AudioSpec source = {.format = SDL_AUDIO_S16, .channels = device->src_channels, .freq = (int)sample_rate};
     if (!SDL_SetAudioStreamFormat(device->stream, &source, nullptr)) {
         note_error("SDL_SetAudioStreamFormat");
@@ -278,7 +290,28 @@ failed:
         SDL_DestroyAudioStream(device->stream);
     free(device);
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
-    return MOTECH_ERR_IO;
+    return refusal;
+}
+
+int S_OutSdlNativeChannels(const S_OutSdl *device)
+{
+    return device ? device->native_channels : 0;
+}
+
+int S_OutSdlSetGain(S_OutSdl *device, float gain)
+{
+    if (!device)
+        return MOTECH_ERR_INVALID;
+    if (!SDL_SetAudioStreamGain(device->stream, gain)) {
+        note_error("SDL_SetAudioStreamGain");
+        return MOTECH_ERR_IO;
+    }
+    return MOTECH_OK;
+}
+
+float S_OutSdlGain(const S_OutSdl *device)
+{
+    return device ? SDL_GetAudioStreamGain(device->stream) : -1.0f;
 }
 
 /**

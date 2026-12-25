@@ -30,13 +30,11 @@ typedef struct Platform {
     int light_mode, shadow;
     int fog_level;
     int fov_all, fov_player[COM_SEAT_MAX];
-    SysLiveAudio audio;
-    char device[64];
     char fs_game[64];
     int texture_dirty;
     int backend_swaps, drains, remounts;
     /* refusals */
-    const char *refuse_display, *refuse_swap, *refuse_backend, *refuse_msaa, *refuse_audio, *refuse_mods,
+    const char *refuse_display, *refuse_swap, *refuse_backend, *refuse_msaa, *refuse_mods,
         *refuse_threading, *refuse_monitor, *refuse_filter, *refuse_brightness;
     unsigned refuse_display_width; /* refuse only a display of this width, 0 for every display */
     const char *refuse_backend_name; /* refuse only this renderer, nullptr for every swap */
@@ -162,16 +160,6 @@ static void p_fov(void *user, int player, int degrees) {
     }
 }
 
-static bool p_audio(void *user, const SysLiveAudio *want, char *error, size_t capacity) {
-    Platform *p = user;
-    if (p->refuse_audio)
-        return refused_with(p->refuse_audio, error, capacity);
-    snprintf(p->device, sizeof p->device, "%s", want->device);
-    p->audio = *want;
-    p->audio.device = p->device;
-    return true;
-}
-
 static bool p_mods(void *user, const char *fs_game, char *error, size_t capacity) {
     Platform *p = user;
     if (p->refuse_mods)
@@ -199,7 +187,6 @@ static SysLivePlatform table(Platform *p) {
                              .lighting = p_lighting,
                              .fog = p_fog,
                              .fov = p_fov,
-                             .audio = p_audio,
                              .mods = p_mods,
                              .textures_dirty = p_textures_dirty};
 }
@@ -383,24 +370,6 @@ static void test_threading_live_smp_both(void) {
     }
 }
 
-static void test_audio_live(void) {
-    Rig rig;
-    rig_open(&rig);
-    set(&rig, "s_device", "USB Headset");
-    set(&rig, "s_channels", "5.1");
-    set(&rig, "s_spatial", "surround");
-    Test_Check(SysLive_Reconcile(&rig.live) == 0, "applies");
-    Test_Check(!strcmp(rig.platform.audio.device, "USB Headset") && rig.platform.audio.channels == SYS_LIVE_CHANNELS_5_1 &&
-                   rig.platform.audio.spatial == SYS_LIVE_SPATIAL_SURROUND,
-               "the device, layout and spatial mode reached the platform");
-    set(&rig, "s_channels", "mono");
-    set(&rig, "s_spatial", "hrtf");
-    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.audio.channels == SYS_LIVE_CHANNELS_MONO &&
-                   rig.platform.audio.spatial == SYS_LIVE_SPATIAL_HRTF,
-               "a second reconfigure");
-    rig_close(&rig);
-}
-
 static void test_mods_live(void) {
     Rig rig;
     rig_open(&rig);
@@ -518,11 +487,6 @@ static void test_refusal_text_for_each_domain(void) {
     rig.platform.refuse_threading = "the render thread did not start";
     Test_Check(!SysLive_Apply(&rig.table, SYS_LIVE_THREADING, rig.cvars, error, sizeof error), "threading refused");
     Test_Check(!strcmp(error, "r_smp 0 and com_workerThreads -1: the render thread did not start"), "threading text");
-    rig.platform.refuse_audio = "no playback device is named Missing";
-    set(&rig, "s_device", "Missing");
-    Test_Check(!SysLive_Apply(&rig.table, SYS_LIVE_AUDIO, rig.cvars, error, sizeof error), "audio refused");
-    Test_Check(!strcmp(error, "s_device Missing, s_channels auto, s_spatial off: no playback device is named Missing"),
-               "audio text");
     rig.platform.refuse_mods = "the packs did not remount: invalid";
     Test_Check(!SysLive_Apply(&rig.table, SYS_LIVE_VFS_MODS, rig.cvars, error, sizeof error), "mods refused");
     Test_Check(!strcmp(error, "fs_game (base game): the packs did not remount: invalid"), "mods text");
@@ -542,7 +506,6 @@ static void test_readers(void) {
     Test_Check(Sys_CvarsRegister(cvars) == MOTECH_OK, "registers");
     SysDisplay display;
     SysPresentation presentation;
-    SysLiveAudio audio;
     Test_Check(SysLive_ReadDisplay(cvars, &display) && display.width == 0 && display.height == 0 &&
                    display.mode == SYS_FRAME_BORDERLESS && display.render_scale == 100,
                "display defaults");
@@ -553,13 +516,6 @@ static void test_readers(void) {
     Test_Check(SysLive_ReadPresentation(cvars, &presentation) && presentation.vsync && !presentation.vrr &&
                    presentation.cap_policy == SYS_CAP_AUTO,
                "presentation defaults");
-    Test_Check(SysLive_ReadAudio(cvars, &audio) && !strcmp(audio.device, "auto") && audio.channels == 0 &&
-                   audio.spatial == SYS_LIVE_SPATIAL_OFF,
-               "audio defaults");
-    (void)motech_cvar_set(cvars, "s_channels", "7.1");
-    (void)motech_cvar_set(cvars, "s_spatial", "surround");
-    Test_Check(SysLive_ReadAudio(cvars, &audio) && audio.channels == 8 && audio.spatial == SYS_LIVE_SPATIAL_SURROUND,
-               "audio layouts");
     motech_cvar_registry_destroy(cvars);
 }
 
@@ -571,7 +527,6 @@ int main(void) {
     test_fog_live();
     test_backend_live();
     test_threading_live_smp_both();
-    test_audio_live();
     test_mods_live();
     test_refusals_roll_back();
     test_backend_refusal_exact();

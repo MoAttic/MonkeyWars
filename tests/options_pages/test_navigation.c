@@ -34,6 +34,8 @@ static const char *credits_line(int index) {
     static const char *const lines[] = {"TEAM", "ONE", nullptr};
     return lines[index < 2 ? index : 2];
 }
+/* The walks open no sound page, so no audio is open. */
+static MoTechAudioOptions *no_audio(void) { return nullptr; }
 
 /**
  * Gives the row id of a caption.
@@ -154,7 +156,8 @@ int main(void) {
                                 .cheat_set = cheat_set,
                                 .cheat_is_locked = cheat_is_locked,
                                 .outputs = outputs,
-                                .credits_line = credits_line};
+                                .credits_line = credits_line,
+                                .audio = no_audio};
     Test_Check(Options_Bind(&binding) == MOTECH_OK, "the rows bind");
     UI_ScreensOptions();
     check_cheats();

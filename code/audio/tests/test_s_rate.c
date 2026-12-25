@@ -10,6 +10,7 @@
 #include "motech/cvar.h"
 #include "motech/status.h"
 #include "test_bank.h"
+#include "test_mixer.h"
 
 constexpr uint32_t RATE = 8000;
 constexpr size_t FRAMES = 4000; /* half a second */
@@ -79,7 +80,7 @@ static void run(const MoTechCvar *volume, const MoTechCvar *music, const S_MidiB
     const MoTechPcm pcm = {wave, 256, 1, 11025};
     const MoTechPlayDesc loop = {&pcm, MOTECH_AUDIO_SFX, 0.8f, -0.25f, true};
     const MoTechPlayDesc once = {&pcm, MOTECH_AUDIO_SFX, 0.6f, 0.5f, false};
-    S_Mixer *m = S_MixerCreate(RATE, volume, music);
+    S_Mixer *m = test_mixer(RATE, volume, music);
     CHECK(m != nullptr);
     const int voice = S_MixerPlay(m, &loop);
     CHECK(voice > 0);

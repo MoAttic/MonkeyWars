@@ -16,6 +16,22 @@
 #define S_MIXER_DEFAULT_VOLUME "0.8"
 /** The default of the archived music volume cvar s_musicvolume, as the cvar text. */
 #define S_MIXER_DEFAULT_MUSIC_VOLUME "0.5"
+/** The default of the archived effects volume cvar s_sfxvolume, as the cvar text. */
+#define S_MIXER_DEFAULT_SFX_VOLUME "1"
+/** The default of the archived voice volume cvar s_voicevolume, as the cvar text. */
+#define S_MIXER_DEFAULT_VOICE_VOLUME "1"
+
+/**
+ * The live volume cvars. The master scales every voice, the others one class each.
+ * @behavior Read at every mix, so a change is heard at once.
+ * @invariant No member is null.
+ */
+typedef struct S_MixerVolumes {
+    const MoTechCvar *master; /* s_volume */
+    const MoTechCvar *sfx;    /* s_sfxvolume */
+    const MoTechCvar *music;  /* s_musicvolume */
+    const MoTechCvar *voice;  /* s_voicevolume */
+} S_MixerVolumes;
 
 /**
  * The mixer.
@@ -28,11 +44,10 @@ typedef struct S_Mixer S_Mixer;
 /**
  * Creates a mixer.
  * @param sample_rate The output rate in Hz, 8000 to 192000.
- * @param volume The live s_volume cvar, never null.
- * @param music_volume The live s_musicvolume cvar, never null.
+ * @param volumes The live volume cvars, copied. They outlive the mixer.
  * @return The mixer, or null on bad input or no memory.
  */
-[[nodiscard]] S_Mixer *S_MixerCreate(uint32_t sample_rate, const MoTechCvar *volume, const MoTechCvar *music_volume);
+[[nodiscard]] S_Mixer *S_MixerCreate(uint32_t sample_rate, const S_MixerVolumes *volumes);
 
 /**
  * Destroys a mixer and every pending song.

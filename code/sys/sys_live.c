@@ -45,9 +45,6 @@ static const struct {
     {SYS_CVAR_ADAPTER, SYS_LIVE_BACKEND},
     {SYS_CVAR_SMP, SYS_LIVE_THREADING},
     {SYS_CVAR_WORKER_THREADS, SYS_LIVE_THREADING},
-    {SYS_CVAR_AUDIO_DEVICE, SYS_LIVE_AUDIO},
-    {SYS_CVAR_AUDIO_CHANNELS, SYS_LIVE_AUDIO},
-    {SYS_CVAR_AUDIO_SPATIAL, SYS_LIVE_AUDIO},
     {SYS_CVAR_FS_GAME, SYS_LIVE_VFS_MODS},
 };
 enum { OWNER_COUNT = sizeof owners / sizeof *owners };
@@ -60,7 +57,7 @@ enum { OWNER_COUNT = sizeof owners / sizeof *owners };
  */
 const char *SysLive_DomainName(SysLiveDomain domain) {
     static const char *const names[SYS_LIVE_DOMAIN_COUNT] = {"Threading", "RendererBackend", "Display",    "Presentation",
-                                                             "Graphics",  "Audio",           "VfsMods"};
+                                                             "Graphics",  "VfsMods"};
     return (unsigned)domain < SYS_LIVE_DOMAIN_COUNT ? names[domain] : "Unknown";
 }
 

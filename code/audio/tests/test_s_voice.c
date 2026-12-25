@@ -9,6 +9,7 @@
 #include "check.h"
 #include "motech/cvar.h"
 #include "motech/status.h"
+#include "test_mixer.h"
 
 /**
  * Mixes a block and returns the largest absolute sample of one channel.
@@ -40,7 +41,7 @@ int main(void)
     const MoTechCvar *volume = motech_cvar_register(cvars, MOTECH_CVAR_S_VOLUME, "1", MOTECH_CVAR_ARCHIVE);
     const MoTechCvar *music = motech_cvar_register(cvars, MOTECH_CVAR_S_MUSICVOLUME, "1", MOTECH_CVAR_ARCHIVE);
     CHECK(volume && music);
-    S_Mixer *mixer = S_MixerCreate(48000, volume, music);
+    S_Mixer *mixer = test_mixer(48000, volume, music);
     CHECK(mixer != nullptr);
 
     static int16_t tone[4096];

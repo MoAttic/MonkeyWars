@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The apply side of the live seam: reads the cvars of one domain and drives the platform calls that put the
- * values in force. The platform is a table of calls, so the real window, device, thread and audio calls and a test double
+ * values in force. The platform is a table of calls, so the real window, device and thread calls and a test double
  * answer the same way. Every call that refuses fills the exact cause, and the first refusal ends the domain.
  */
 #ifndef SYS_LIVE_APPLY_H
@@ -16,29 +16,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-/** The speaker layouts of s_channels. Zero asks the device for its own layout. */
-typedef enum SysLiveChannels {
-    SYS_LIVE_CHANNELS_AUTO = 0,
-    SYS_LIVE_CHANNELS_MONO = 1,
-    SYS_LIVE_CHANNELS_STEREO = 2,
-    SYS_LIVE_CHANNELS_5_1 = 6,
-    SYS_LIVE_CHANNELS_7_1 = 8
-} SysLiveChannels;
-
-/** The values of s_spatial. */
-typedef enum SysLiveSpatial {
-    SYS_LIVE_SPATIAL_OFF = 0,
-    SYS_LIVE_SPATIAL_HRTF = 1,
-    SYS_LIVE_SPATIAL_SURROUND = 2
-} SysLiveSpatial;
-
-/** The audio output the three s_ cvars describe. */
-typedef struct SysLiveAudio {
-    const char *device; /* a device name or auto */
-    int channels;       /* SysLiveChannels */
-    int spatial;        /* SysLiveSpatial */
-} SysLiveAudio;
 
 /**
  * The platform calls the apply side drives. A false answer is a refusal and carries the exact cause in error. A refusing
@@ -70,8 +47,6 @@ typedef struct SysLivePlatform {
     void (*fog)(void *user, int level);
     /** Sets a field of view in degrees for one player, or for all when player is -1. Zero is the scene default. */
     void (*fov)(void *user, int player, int degrees);
-    /** Reconfigures the audio stream and keeps the mixer, the music and the volumes. */
-    bool (*audio)(void *user, const SysLiveAudio *want, char *error, size_t capacity);
     /** Remounts the packs, overrides and the mod and flushes the UI, font, texture, model and audio caches. */
     bool (*mods)(void *user, const char *fs_game, char *error, size_t capacity);
     /** Marks the texture table of the renderer plugin dirty so every active texture uploads again on the next frame. */
@@ -93,14 +68,6 @@ typedef struct SysLivePlatform {
  * @return True when every cvar is registered and holds a valid value.
  */
 [[nodiscard]] bool SysLive_ReadPresentation(const MoTechCvarRegistry *cvars, SysPresentation *out);
-
-/**
- * Reads the audio cvars into an audio output.
- * @param cvars Registry that holds them.
- * @param out Receives the output, whose device text points into the cvar.
- * @return True when every cvar is registered and holds a known value.
- */
-[[nodiscard]] bool SysLive_ReadAudio(const MoTechCvarRegistry *cvars, SysLiveAudio *out);
 
 /**
  * Applies one domain from the cvars through the platform. This is the SysLiveApplyFn of the real seam, with the

@@ -11,6 +11,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "motech/audio_options.h"
 #include "motech/config.h"
 #include "motech/cvar.h"
 #include "ui/mwui_menu.h"
@@ -33,9 +34,9 @@ extern "C" {
 #define OPT_CREDITS_SHOWN 10
 /** Game frames a credits line stands before the roll moves up by one. */
 #define OPT_CREDITS_TICKS 36
-/** Most monitors or playback devices the rows list. */
+/** Most monitors the rows list. */
 #define OPT_OUTPUT_MAX 16
-/** Most bytes of a monitor or playback device name. */
+/** Most bytes of a monitor name. */
 #define OPT_OUTPUT_NAME 128
 /** Music track the options pages play. */
 #define OPT_TRACK_MENU 52u
@@ -45,13 +46,13 @@ typedef enum OptRowKind {
     OPT_ROW_LABEL = 0, /**< Caption only, never focused. */
     OPT_ROW_TOGGLE,    /**< A cvar of 0 or 1 shown as OFF or ON. */
     OPT_ROW_RANGE,     /**< A whole number cvar from min to max in steps, drawn as a slider. */
-    OPT_ROW_FRACTION,  /**< A cvar from 0 to 1 in tenths, drawn as a slider shown in percent. */
+    OPT_ROW_AUDIO_LEVEL, /**< A slider of the audio options table, shown in percent. */
     OPT_ROW_CHOICE,    /**< A cvar that takes one of the labels, by index or by the matching values text. */
     OPT_ROW_CHEAT,     /**< One of the game cheats, read and written through the bound cheat hooks. */
     OPT_ROW_RESOLUTION, /**< The window size over the two size cvars, greyed with the display's size outside a window. */
     OPT_ROW_FRAME_RATE, /**< The frame cap over its cvar and the unlock that lets it hold. */
     OPT_ROW_MONITOR,    /**< The monitor by number and name, greyed in a window and with one monitor. */
-    OPT_ROW_AUDIO_DEVICE, /**< The playback device by name, AUTO for the system default. */
+    OPT_ROW_AUDIO,      /**< A toggle or choice of the audio options table. */
     OPT_ROW_CREDIT,    /**< One line of the credits roll, target lines below its top. Never focused. */
     OPT_ROW_LINK,      /**< Opens the options screen named by target. */
     OPT_ROW_SAVE,      /**< Writes config.cfg and closes the page. */
@@ -78,7 +79,7 @@ typedef struct OptPresetValue {
 typedef struct OptRow {
     OptRowKind kind;
     OptCaption caption;             /**< The words of the row. */
-    const char *cvar;               /**< The cvar the row binds, or nullptr. */
+    const char *cvar;               /**< The cvar the row binds, or nullptr. An audio row names its option id. */
     int min, max, step;             /**< Range limits and step. */
     const char *const *labels;      /**< Choice labels, nullptr terminated. */
     const char *const *values;      /**< Choice cvar texts, or nullptr when the cvar holds the label index. */
@@ -108,8 +109,6 @@ typedef struct OptOutputs {
     int monitor_count;                             /**< Monitors named, 0 with no window. */
     char monitor[OPT_OUTPUT_MAX][OPT_OUTPUT_NAME]; /**< Names in the order the display cvar counts. */
     unsigned display_w, display_h;                 /**< Size of the display the window is on, 0 when unknown. */
-    int device_count;                              /**< Playback devices named, 0 with no audio. */
-    char device[OPT_OUTPUT_MAX][OPT_OUTPUT_NAME];  /**< Names the audio device cvar takes, each once. */
 } OptOutputs;
 
 /** Hooks and stores the options rows read and write. Every member is required. */
@@ -123,6 +122,8 @@ typedef struct OptBinding {
     void (*outputs)(OptOutputs *out);
     /** Gives a line of the credits, or nullptr for the one past the last. No call goes further. */
     const char *(*credits_line)(int index);
+    /** Gives the audio options table, or nullptr while no audio is open, which greys every audio row. */
+    MoTechAudioOptions *(*audio)(void);
 } OptBinding;
 
 /**

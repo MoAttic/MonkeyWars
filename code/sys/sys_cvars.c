@@ -9,6 +9,7 @@
 #include <strings.h>
 
 #include "audio/s_mixer.h"
+#include "motech/audio_options.h"
 #include "motech/session.h"
 #include "motech/status.h"
 
@@ -42,8 +43,8 @@ typedef struct SysCvarRow {
 } SysCvarRow;
 
 static const char *const renderer_choices[] = {"auto", "opengl", "vulkan", "software", nullptr};
-static const char *const channel_choices[] = {"auto", "mono", "stereo", "5.1", "7.1", nullptr};
-static const char *const spatial_choices[] = {"off", "hrtf", "surround", nullptr};
+static const char *const speaker_choices[] = {"auto", "headphones", "stereo", "surround51", "surround71", nullptr};
+static const char *const latency_choices[] = {"low", "balanced", "safe", nullptr};
 static const char *const scope_choices[] = {"lan", "direct", nullptr};
 /* The lines the picture is rendered at, 0 for the window's own size times r_renderScale. */
 static const char *const render_lines_choices[] = {"0", "240", "480", "720", "1080", nullptr};
@@ -73,12 +74,17 @@ static const SysCvarRow table[] = {
     CHOICE(SYS_CVAR_RENDERER, "auto", renderer_choices),
     {SYS_CVAR_ADAPTER, "auto", ARCHIVE, SYS_KIND_HARDWARE, 0, 0, nullptr},
     RANGE(SYS_CVAR_DISPLAY, "0", 0, SYS_DISPLAY_MAX),
-    {SYS_CVAR_AUDIO_DEVICE, "auto", ARCHIVE, SYS_KIND_HARDWARE, 0, 0, nullptr},
-    CHOICE(SYS_CVAR_AUDIO_CHANNELS, "auto", channel_choices),
-    CHOICE(SYS_CVAR_AUDIO_SPATIAL, "off", spatial_choices),
-    /* The Sound page shows both volumes in a run that never opens audio too, so they do not wait for the audio plugin. */
+    /* The audio settings of MoTech's options table, which adopts them once the audio plugin is open. They are registered
+     * here so config.cfg finds them, also in a run that never opens audio. */
+    {MOTECH_CVAR_S_DEVICE, "auto", ARCHIVE, SYS_KIND_HARDWARE, 0, 0, nullptr},
+    CHOICE(MOTECH_CVAR_S_SPEAKERS, "auto", speaker_choices),
+    TOGGLE(MOTECH_CVAR_S_SPATIAL, "0"),
+    TOGGLE(MOTECH_CVAR_S_MUTEUNFOCUSED, "0"),
+    CHOICE(MOTECH_CVAR_S_LATENCY, "balanced", latency_choices),
     {MOTECH_CVAR_S_VOLUME, S_MIXER_DEFAULT_VOLUME, ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {MOTECH_CVAR_S_SFXVOLUME, S_MIXER_DEFAULT_SFX_VOLUME, ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     {MOTECH_CVAR_S_MUSICVOLUME, S_MIXER_DEFAULT_MUSIC_VOLUME, ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {MOTECH_CVAR_S_VOICEVOLUME, S_MIXER_DEFAULT_VOICE_VOLUME, ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     RANGE("r_brightness", "50", 0, 100),
     RANGE("r_textureFilter", "0", 0, 2),
     CHOICE("r_msaa", "0", aa_level_choices),

@@ -56,11 +56,13 @@ static int silent(uint32_t cue)
     return MOTECH_OK;
 }
 
-/** Steps the menus until the screen on top stands open. */
+/** Steps the menus, and the sweep that leads from the pause bay to a page, until the screen on top stands open. */
 static void settle(void)
 {
-    for (int i = 0; i < SETTLE_TICKS; ++i)
+    for (int i = 0; i < SETTLE_TICKS; ++i) {
         TEST_CHECK(UI_ScreenTick(silent) == MOTECH_OK);
+        G_PauseStartTick();
+    }
 }
 
 /**

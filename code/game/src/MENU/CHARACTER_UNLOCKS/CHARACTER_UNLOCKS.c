@@ -128,6 +128,23 @@ static void preview_fill(bool flash) {
     }
 }
 
+/** Characters of the roster table. */
+static constexpr s32 SELECT_ROSTER = 17;
+
+/**
+ * How the bay's camera is pulled back for each roster row, so that the whole head with its hat, horns or crest stands inside
+ * the bay in every seat. The cartridge's placement cuts the heads of the rows that have a scale under 1. Measured on
+ * captures of all four seats: the scale comes from the widest and the tallest seat, and the anchor keeps the top of the head
+ * under the top of the bay. A model that ends inside the bay has a larger anchor, which lowers it over the gap.
+ */
+static const struct {
+    f32 scale, anchor;
+} k_portrait_pull[SELECT_ROSTER] = {
+    {1.00f, 0.00f}, {0.85f, 0.59f}, {0.94f, 0.44f}, {0.82f, 0.22f}, {0.52f, 0.45f}, {0.90f, 0.73f},
+    {0.85f, 0.41f}, {0.53f, 0.22f}, {0.64f, 0.30f}, {0.83f, 1.05f}, {0.78f, 0.34f}, {0.90f, 0.62f},
+    {1.00f, 0.00f}, {0.68f, 0.14f}, {0.59f, 0.24f}, {0.68f, 0.04f}, {0.55f, 0.40f},
+};
+
 /** One portrait to draw: the model of a seated player, and the frames its flash has left. */
 typedef struct Portrait {
     ModelPreview *model;
@@ -225,11 +242,16 @@ void Menu_DrawCharacterPreviews(void) {
         if (!preview_fit((float)target_w, (float)target_h, cells, bays[i], &g_selectPreviewFit)) {
             continue; /* the target is so small that the bay holds no pixel */
         }
-        const ModelPreview *model = portraits[i].model;
-        if (!preview_fit_pull_back(&g_selectPreviewFit, (float)target_w, (float)target_h, bays[i], model->pullScale,
-                                   model->pullAnchor)) {
-            G_Fatal("the portrait of player %d has no framing: scale %f anchor %f", i, (double)model->pullScale,
-                    (double)model->pullAnchor);
+        /* A pack character stands where the base body it plays as stands, so it takes the pull back of that row. */
+        f32 scale = portraits[i].model->pullScale;
+        f32 anchor = portraits[i].model->pullAnchor;
+        if (portraits[i].pack != 0) {
+            const s32 row = Key_FindKeyIndex(FIGHTER_BODY_CHARACTER);
+            scale = k_portrait_pull[row].scale;
+            anchor = k_portrait_pull[row].anchor;
+        }
+        if (!preview_fit_pull_back(&g_selectPreviewFit, (float)target_w, (float)target_h, bays[i], scale, anchor)) {
+            G_Fatal("the portrait of player %d has no framing: scale %f anchor %f", i, (double)scale, (double)anchor);
         }
         g_selectPreviewState.scissor =
             (R_Scissor){(int32_t)bays[i].x0, (int32_t)bays[i].y0, (uint32_t)(bays[i].x1 - bays[i].x0),
@@ -251,23 +273,6 @@ void Menu_DrawCharacterPreviews(void) {
     preview_fill(false);
     g_selectPreviewState = (R_ModelState){0};
 }
-
-/** Characters of the roster table. */
-static constexpr s32 SELECT_ROSTER = 17;
-
-/**
- * How the bay's camera is pulled back for each roster row, so that the whole head with its hat, horns or crest stands inside
- * the bay in every seat. The cartridge's placement cuts the heads of the rows that have a scale under 1. Measured on
- * captures of all four seats: the scale comes from the widest and the tallest seat, and the anchor keeps the top of the head
- * under the top of the bay. A model that ends inside the bay has a larger anchor, which lowers it over the gap.
- */
-static const struct {
-    f32 scale, anchor;
-} k_portrait_pull[SELECT_ROSTER] = {
-    {1.00f, 0.00f}, {0.85f, 0.59f}, {0.94f, 0.44f}, {0.82f, 0.22f}, {0.52f, 0.45f}, {0.90f, 0.73f},
-    {0.85f, 0.41f}, {0.53f, 0.22f}, {0.64f, 0.30f}, {0.83f, 1.05f}, {0.78f, 0.34f}, {0.90f, 0.62f},
-    {1.00f, 0.00f}, {0.68f, 0.14f}, {0.59f, 0.24f}, {0.68f, 0.04f}, {0.55f, 0.40f},
-};
 
 /**
  * Loads the preview model of a roster row, placed by the roster table for a player's panel.

@@ -267,15 +267,19 @@ static void check_scanlines(void) {
                "the scanlines of the glass and of every free bay are blended in half");
 }
 
-/** Checks that a 3D box lies in the scene where the game is told to draw. */
-static void check_view(int id) {
+/** Checks that a 3D box lies in the scene where the game is told to draw, for a page last drawn at w by h. */
+static void check_view_at(int id, float w, float h) {
     UI_SceneRow row;
     MwuiRect rect;
     Test_Check(row_of(id, &row) && row.kind == MWUI_VIEWPORT, "the page leaves room for the 3D");
-    Test_Check(UI_SelectViewportRect(id, 1920.0f, 1080.0f, &rect) == MOTECH_OK && fabsf(row.x0 * 1920.0f - rect.x0) < 0.5f &&
-                   fabsf(row.y0 * 1080.0f - rect.y0) < 0.5f && fabsf(row.x1 * 1920.0f - rect.x1) < 0.5f &&
-                   fabsf(row.y1 * 1080.0f - rect.y1) < 0.5f,
+    Test_Check(UI_SelectViewportRect(id, w, h, &rect) == MOTECH_OK && fabsf(row.x0 * w - rect.x0) < 0.5f &&
+                   fabsf(row.y0 * h - rect.y0) < 0.5f && fabsf(row.x1 * w - rect.x1) < 0.5f && fabsf(row.y1 * h - rect.y1) < 0.5f,
                "the game draws its 3D where the page leaves the room");
+}
+
+/** The same for a page that draw_everywhere left at 1920 by 1080. */
+static void check_view(int id) {
+    check_view_at(id, 1920.0f, 1080.0f);
 }
 
 /**
@@ -613,9 +617,9 @@ static void check_cast(const UI_Assets *assets) {
                 Test_Check(mark.x0 <= at.x0 && mark.x1 >= at.x1 && mark.y0 <= at.y0 && mark.y1 >= at.y1,
                            "a seat's cursor frames its pack character");
             }
+            for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+                check_view_at(UI_SELECT_ID_CHARACTER_VIEW + i, w, h);
         }
-        for (int i = 0; i < UI_SELECT_PLAYERS; i++)
-            check_view(UI_SELECT_ID_CHARACTER_VIEW + i);
     }
     memset(&s_drawn, 0, sizeof s_drawn);
     Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws");

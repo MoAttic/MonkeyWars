@@ -54,6 +54,30 @@ enum {
 };
 
 extern char g_sceneCollisionStorage;
+
+/**
+ * Stops the game unless a root pack table lies inside its section: the section count, that many offsets and the total
+ * size, none of them backwards or past the section.
+ * @param table Start of the section.
+ * @param size Size of the section in bytes.
+ * @param section Root section number.
+ */
+static void checkRootTable(const void *table, s32 size, s32 section) {
+    const u32 *words = table;
+    u32 previous = 0;
+    u32 i;
+
+    if (words == NULL || size < 8 || words[0] > (u32)size / 4 - 2) {
+        G_Fatal("root world section %d of %d bytes is not a pack table", section, size);
+    }
+    for (i = 0; i <= words[0]; i++) {
+        if (words[1 + i] < previous || words[1 + i] > (u32)size) {
+            G_Fatal("root world section %d of %d bytes is cut off", section, size);
+        }
+        previous = words[1 + i];
+    }
+}
+
 /**
  * Loads the root world sections a scene reads for every level.
  * The sections come from data/world in the pack through the section layer, which Scene_LevelsBind wired at startup.
@@ -130,9 +154,12 @@ void Scene_LoadSceneResources(Shared_World *sceneToLoad, s32 cartridgeBankKey) {
     world->records = sectionTwelveData;
     world->noteCount = Cache_SectionSize(root, ROOT_SECTION_SIX);
     /* Root sections six and seven are pack tables the scene reads in place: the level bit sets and the secondary levels. */
+    checkRootTable(root->root_data[ROOT_SECTION_SIX], world->noteCount, ROOT_SECTION_SIX);
+    checkRootTable(root->root_data[ROOT_SECTION_SEVEN], Cache_SectionSize(root, ROOT_SECTION_SEVEN), ROOT_SECTION_SEVEN);
     world->bitSections = root->root_data[ROOT_SECTION_SIX];
     world->secondaryLevels = root->root_data[ROOT_SECTION_SEVEN];
     warpDestinationsResource = Cache_RequestSection(root, ROOT_WARP_DESTS, sceneToLoad, &CResource_UnpackRequest, &g_warpDests);
+    checkRootTable(*(void **)warpDestinationsResource, Cache_SectionSize(root, ROOT_WARP_DESTS), ROOT_WARP_DESTS);
     world->placedObjectTable = ((uintptr_t)(*(void **)warpDestinationsResource));
     world->stridedRecords = ((uintptr_t)(*(void **)Cache_RequestSection(root, ROOT_CURVES, sceneToLoad, &CResource_UnpackRequest, &g_curves)));
     world->rumbleLabels = ((uintptr_t)(*(void **)Cache_RequestSection(root, ROOT_RUMBLE_LABELS, sceneToLoad, &CResource_UnpackRequest, &g_rumbleLabels)));

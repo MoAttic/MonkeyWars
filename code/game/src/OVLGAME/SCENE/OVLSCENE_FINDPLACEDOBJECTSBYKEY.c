@@ -30,10 +30,15 @@ extern int Control_IsSnapshotActive(void);
 void Scene_LoadPreviewBufferB(Shared_World *state) {
  void **resource;
  int id;
+ s32 size;
  if(Control_IsSnapshotActive()==0) {
   resource=(void **)Cache_RequestResource(0,Cache_SectionKey(Cache_RootSections(), 7),Cache_SectionKey(Cache_RootSections(), 7),Cache_SectionSize(Cache_RootSections(), 7),0,0,CResource_UnpackRequest,g_gamePersistentData,1);
   if(resource==0)G_Fatal("the persistent data at %#x of %d bytes did not load",(unsigned)Cache_SectionKey(Cache_RootSections(), 7),(int)Cache_SectionSize(Cache_RootSections(), 7));
-  memcpy(g_sceneCollisionStorage,((const void *)(*resource)),0x5000);
+  /* The section may be shorter than the buffer: the rest of the buffer is zero. */
+  size=Cache_SectionSize(Cache_RootSections(), 7);
+  if(size<0 || size>0x5000)size=0x5000;
+  memcpy(g_sceneCollisionStorage,((const void *)(*resource)),(size_t)size);
+  memset(g_sceneCollisionStorage+size,0,(size_t)(0x5000-size));
 #line 30
   Cache_ReleaseResource(0,(void *)resource);
  }
@@ -65,6 +70,35 @@ void Scene_ResetSelectionState(char *state) {
 /* One key matches at most this many candidates. Later ones in the key's range are not considered. */
 enum { PLACED_MATCH_LIMIT = 64 };
 
+/* The stored count of a placed object table, cut to what its key section (0) and its object section (1) both hold.
+   A pack table is the section count N, N offsets from the table start and the total size. */
+static s32 placed_count(const void *table, const s32 *keys) {
+    const u32 *words = table;
+    u32 keyBytes;
+    u32 objectBytes;
+    s32 count;
+
+    if (words == NULL) {
+        return keys[1];
+    }
+    keyBytes = words[2] > words[1] ? words[2] - words[1] : 0;
+    objectBytes = words[3] > words[2] ? words[3] - words[2] : 0;
+    if (keyBytes < 8 || objectBytes < 8) {
+        return 0;
+    }
+    count = keys[1];
+    if (count < 0) {
+        return 0;
+    }
+    if ((u32)count > (keyBytes - 8) / sizeof(s32)) {
+        count = (s32)((keyBytes - 8) / sizeof(s32));
+    }
+    if ((u32)count > (objectBytes - 8) / sizeof(Shared_Placed)) {
+        count = (s32)((objectBytes - 8) / sizeof(Shared_Placed));
+    }
+    return count;
+}
+
 s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *out, s32 max) {
     Shared_World *track = world;
     ListRec list;
@@ -81,7 +115,8 @@ s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *
     s32 count;
 
     found = 0;
-    count = (keys = GetPackSection(((void *)(track->placedObjectTable)), 0))[1];
+    keys = GetPackSection(((void *)(track->placedObjectTable)), 0);
+    count = placed_count((const void *)(track->placedObjectTable), keys);
 #line 87
     keys += 2;
     objectTable = GetPackSection(((void *)(track->placedObjectTable)), 1);
@@ -147,7 +182,7 @@ s32 Scene_FindNearestPlacedObject(Shared_World *world, f32 *position, s32 kind, 
     f32 nearestDistance;
     keys = GetPackSection(((void *)(world->placedObjectTable)), 0);
 #line 142
-    count = keys->count;
+    count = placed_count((const void *)(world->placedObjectTable), (const s32 *)keys);
     key = keys->keys;
     list = GetPackSection(((void *)(world->placedObjectTable)), 1);
 #line 145

@@ -106,13 +106,31 @@ void Scene_ScaleDefinitionFields(uintptr_t unusedArgument, struct ResourceLoadRe
     Ent *ent;
     s32 count;
     s32 i;
+    u32 offset;
+    size_t fields;
+    /* The size of the pack, read from the stored block before the unpack replaces it. */
+    const s32 packSize = ((ResourcePayloadSizeView *)(*(void **)handle))->byteCount;
 
     scale = k_sceneDefinitionFieldScale_de;
     if (Ppdecom_UnpackResource(handle, 0) != 0) {
         obj = ((void *)(*((void **)(*(void **)handle))));
+        /* The count, one offset for each record and the total size come first. */
+        if (packSize < 8 || *(s32 *) obj < 0 || *(s32 *) obj > packSize / 4 - 2) {
+            G_Fatal("the actor definitions of %d bytes do not hold their table", packSize);
+        }
         count = *(s32 *) obj;
         for (i = 0; i < count; i++) {
+            offset = ((const u32 *) obj)[1 + i];
+            if (offset > (u32)packSize - 4U) {
+                G_Fatal("actor definition %d starts past the %d bytes of the definitions", i, packSize);
+            }
             ent = GetPackSection(obj, i);
+            fields = ent->kind == 1    ? offsetof(struct Ent, scaledValueF) + sizeof(f32)
+                     : ent->kind == 11 ? offsetof(struct Ent, scaledKind11ValueB) + sizeof(f32)
+                                       : sizeof(ent->kind);
+            if (fields > (size_t)((u32)packSize - offset)) {
+                G_Fatal("actor definition %d ends past the %d bytes of the definitions", i, packSize);
+            }
             switch (ent->kind) {
             case 1:
                 ent->scaledValueA = ent->scaledValueA * scale;

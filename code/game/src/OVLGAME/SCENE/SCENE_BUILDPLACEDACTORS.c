@@ -126,10 +126,19 @@ void Scene_BuildPlacedActors(uintptr_t argument, struct ResourceLoadRequest *loa
     Shared_Placed *spawn;
     f32 best;
     f32 dist;
+    s32 packSize;
 
     if (Ppdecom_UnpackResource((void ***)(void *)handle, 1) != 0) {
         mode = Scene_GetModelSectionTwoRecord(world, 0);
         node = ((LevelNode *)(((struct CacheResourceBlockView *)(*(void **)handle))->data));
+        /* The section holds its record size, its count and the records. The actors built from them fit one block. */
+        packSize = ((struct CacheResourceBlockView *)(*(void **)handle))->second;
+        if (packSize < 8 || node->count < 0 ||
+            (size_t)node->count > (size_t)(packSize - 8) / sizeof(LevelPlacedActorRecord) ||
+            (size_t)node->count > (size_t)(INT32_MAX - 8) / sizeof(LevelActor) ||
+            (node->count > 0 && node->size != (s32)sizeof(LevelPlacedActorRecord))) {
+            G_Fatal("the placed actor section of %d bytes does not hold its records", packSize);
+        }
 #line 106
         n = node->count;
         block = Cache_AllocResourceBlock(0, (void *)handle, (s32)(n * (sizeof(LevelActor)) + 8));
@@ -272,7 +281,13 @@ void Scene_LoadPreviewBufferA(Shared_World *previewToLoad) {
         if (persistentDataResource == 0) {
             G_Fatal("the persistent data at %#x of %d bytes did not load", (unsigned)Cache_SectionKey(Cache_RootSections(), 6), (int)Cache_SectionSize(Cache_RootSections(), 6));
         }
-        memcpy(&g_worldSnapshotNoteData, ((const void *)(*persistentDataResource)), 22528);
+        /* The section may be shorter than the buffer: the rest of the buffer is zero. */
+        bufferSize = Cache_SectionSize(Cache_RootSections(), 6);
+        if (bufferSize < 0 || bufferSize > 22528) {
+            bufferSize = 22528;
+        }
+        memcpy(&g_worldSnapshotNoteData, ((const void *)(*persistentDataResource)), (size_t)bufferSize);
+        memset(&g_worldSnapshotNoteData + bufferSize, 0, (size_t)(22528 - bufferSize));
 #line 332
         Cache_ReleaseResource(0, (void *)persistentDataResource);
     }

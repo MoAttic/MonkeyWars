@@ -14,6 +14,7 @@
 #include "COMMON/OBJB.H"
 #include "MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "PORT/GAME_FAIL.H"
 struct CacheResourceBlockView;
 extern struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 cache, void *handle, s32 total);
 extern void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **handle, struct CacheResourceBlockView *replacement);
@@ -41,6 +42,35 @@ static inline s32 testBit(s32 n, const u8 *bits, s32 size) {
         return 0;
     }
     return (s32)(bits[n / 8] & mask);
+}
+
+/* Stops the game unless the size bytes of a collision mesh hold its four sections: each starts inside the mesh after
+   the one before it, and holds the two dimensions and the rows times columns bytes they name. A vertex and a face have
+   the size of their records. */
+static void checkMesh(const void *mesh, s32 size) {
+    const u32 *words = mesh;
+    const s32 *dimensions;
+    u32 end;
+    s32 i;
+
+    if (size < 24 || words[0] < 4 || words[0] > (u32)size / 4 - 2) {
+        G_Fatal("the collision mesh of %d bytes does not hold its sections", size);
+    }
+    for (i = 0; i < 4; i++) {
+        end = (u32)i + 1U < words[0] ? words[2 + i] : words[1 + words[0]];
+        if (words[1 + i] > end || end > (u32)size || end - words[1 + i] < 8U) {
+            G_Fatal("collision section %d does not fit the mesh of %d bytes", i, size);
+        }
+        dimensions = (const s32 *)((const u8 *)mesh + words[1 + i]);
+        if (dimensions[0] < 0 || dimensions[1] < 0 ||
+            (s64)dimensions[0] * dimensions[1] > (s64)(end - words[1 + i] - 8U)) {
+            G_Fatal("collision section %d is shorter than its records", i);
+        }
+        if (dimensions[1] > 0 && ((i == 1 && dimensions[0] != (s32)sizeof(CollisionBuildVertex)) ||
+                                  (i == 2 && dimensions[0] != (s32)sizeof(CollisionBuildFace)))) {
+            G_Fatal("collision section %d has records of %d bytes", i, dimensions[0]);
+        }
+    }
 }
 
 void Scene_BuildCollisionGeometry(uintptr_t argument, struct ResourceLoadRequest *loadRequest) {
@@ -80,12 +110,17 @@ void Scene_BuildCollisionGeometry(uintptr_t argument, struct ResourceLoadRequest
 
     if (Ppdecom_UnpackResource((void ***)(void *)handle, 1) != 0) {
         node = ((void *)(((CollisionBuildMeshHandle *)(*(void **)handle))->payload.data));
+        checkMesh(node, ((CollisionBuildMeshHandle *)(*(void **)handle))->payload.size);
         first = ((void *)(GetSizedPackSection(node, 0, &size0)));
         vlist = ((void *)(GetSizedPackSection(node, 1, &size1)));
         flist = (void*)GetPackSection(node, 2);
         ntris = flist->count;
         chunk = ((void *)(GetSizedPackSection(node, 3, &size3)));
         tableSize = (s32)(ntris * sizeof(*tris) + 8);
+        /* The sections fit the mesh, but the built triangles are larger than the packed faces. */
+        if ((s64)ntris * (s64)sizeof(*tris) + size0 + size1 + size3 > (s64)INT32_MAX - 32) {
+            G_Fatal("the collision mesh of %d faces is too large", ntris);
+        }
         block = (void*)Cache_AllocResourceBlock(0, (void *)handle, size0 + 24 + size1 + tableSize + size3);
         if (block != 0) {
             offset = 24;
@@ -118,6 +153,12 @@ void Scene_BuildCollisionGeometry(uintptr_t argument, struct ResourceLoadRequest
             }
             for (j = 0; j < ntris; j++) {
                 tri = &tris[j];
+                /* A face names three vertices and up to three neighbours, 0xFFFF for none. */
+                for (i = 0; i < 3; i++) {
+                    if (face[j].first[i] >= nverts || (face[j].second[i] != 0xFFFF && face[j].second[i] >= ntris)) {
+                        G_Fatal("collision face %d names a vertex or a neighbour the mesh has not", j);
+                    }
+                }
                 Region_DecodePackedRegion(&tri->canonical, &face[j], (char*)verts, nverts, (char*)tris);
                 for (i = 0; i < 3; i++) {
                     y = ((CollisionBuildVertex *)(tri->fields.v[i]))->y;

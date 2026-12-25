@@ -542,12 +542,27 @@ static void test_lights(void) {
                "the shadow caster travels with the pass");
     Test_Check(near(world->lights->camera[2], 10.0f), "the camera of the highlight travels with the pass");
     Test_Check(weapon->lit && weapon->weapon_pass, "the weapon pass is lit by every light");
+    Test_Check(world->body && !weapon->body, "a boned model rolls its light off and the weapon has its own highlight");
     for (uint32_t i = 0; i < world->mesh.vertex_count; ++i) {
         const float *n = world->mesh.normals[i];
         Test_Check(near(sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]), 1.0f) && near(n[2], 1.0f),
                    "normals are unit and face the triangle");
     }
     R_FramePacketFree(&packet);
+
+    /* A model with no bones is scenery or an item and keeps the whole light. */
+    f.model.bone_count = 0;
+    f.parts[1].bone = 0;
+    const R_ModelHandle item = R_ModelRegister(&f.model);
+    float world_matrix[16];
+    translation(world_matrix, 0.0f, 0.0f, 0.0f);
+    frame_open();
+    Test_Check(R_ModelDrawStatic(item, world_matrix, &s) == MOTECH_OK, "an item pass");
+    frame_close(&packet);
+    for (size_t i = 0; i < packet.list.pass_count; ++i)
+        Test_Check(packet.list.passes[i].lit && !packet.list.passes[i].body, "an item pass is lit and is no body");
+    R_FramePacketFree(&packet);
+    R_ModelRelease(item);
 
     /* With dynamic lighting off a pass is not lit. */
     R_LightsSetEnabled(0);

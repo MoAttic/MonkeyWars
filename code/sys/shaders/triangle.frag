@@ -42,7 +42,7 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 parameters;
     vec4 fog_color;
     vec4 combiner;
-    vec4 light_info;  /* x lit, y the noise seed of this frame, w weapon pass */
+    vec4 light_info;  /* x lit, y the noise seed of this frame, z body pass, w weapon pass */
     vec4 camera_pos;
     vec4 counts;      /* the lights that shine on this pass, then the casters, each as low 16 bits then high bits */
     vec4 extra;       /* x fog mix, y two cycle combiner, z and w the tile shift scale of s and t */
@@ -239,6 +239,14 @@ vec3 apply_lights(vec3 baseColor, vec3 worldPos, vec3 worldNrm) {
             litFlash *= (flSoft / flPeak);
         }
         return clamp(baseColor * backShadow + (baseColor * 0.90 + vec3(0.08)) * (litAdd + litFlash), 0.0, 1.0);
+    }
+    /* A body stands inside its own muzzle flash. Without a ceiling the flash clips its texture to flat yellow. */
+    if (material.light_info.z > 0.5) {
+        float bodyPeak = max(litAdd.r, max(litAdd.g, litAdd.b));
+        if (bodyPeak > 0.0001) {
+            float bodyCap = 0.5;
+            litAdd *= bodyCap / (bodyCap + bodyPeak);
+        }
     }
     return clamp(baseColor * backShadow + (baseColor * 0.85 + vec3(0.15)) * litAdd, 0.0, 1.0);
 }

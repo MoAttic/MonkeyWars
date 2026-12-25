@@ -105,6 +105,8 @@ typedef struct {
     bool world_lit;
     /* A lit draw of the first person weapon: it is shaded by every light, with its own highlight. */
     bool weapon_pass;
+    /* A lit draw of a boned body, whose dynamic light rolls off (R_Pass body). */
+    bool body;
     /* A draw between the first person weapon's begin and end tags, lit or not. A weapon draw keeps its place at the
      * right hand edge of the picture on any surface shape (R_WeaponAnchor) instead of sliding toward the middle. */
     bool weapon;

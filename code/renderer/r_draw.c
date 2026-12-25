@@ -968,6 +968,7 @@ bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *dra
             /* The lights are in the space the model matrix writes, so the pass keeps it beside the folded one. */
             pass.lit = true;
             pass.weapon_pass = draw->lit && draw->weapon_pass;
+            pass.body = draw->lit && draw->body;
             memcpy(pass.model, draw->model, sizeof(pass.model));
             pass.lights = build->lights;
             pass.mesh.normals = normals;

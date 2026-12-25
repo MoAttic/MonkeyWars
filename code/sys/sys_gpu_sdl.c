@@ -1578,7 +1578,7 @@ static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, s
                                       sys_brightness,
                                       light_set ? 1.0f : 0.0f,
                                       noise_seed,
-                                      0.0f,
+                                      light_set && p_desc->body ? 1.0f : 0.0f,
                                       light_set && p_desc->weapon_pass ? 1.0f : 0.0f,
                                       light_set ? light_set->camera[0] : 0.0f,
                                       light_set ? light_set->camera[1] : 0.0f,

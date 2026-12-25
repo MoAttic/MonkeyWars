@@ -118,6 +118,7 @@ typedef struct DrawArgs {
     bool sky;              /* the view keeps its rotation and loses its translation, and nothing writes depth */
     const R_ModelState *state;
     bool inward; /* the normals are the turned round ones of a mirrored placement */
+    bool body;   /* the mesh is a part of a boned model */
 } DrawArgs;
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -1191,6 +1192,7 @@ static int submit(const DrawArgs *args) {
         if (frame_lights.set.light_count > 0 || pass.rig) {
             pass.lit = true;
             pass.weapon_pass = weapon_pass;
+            pass.body = args->body && !weapon_pass;
             pass.lights = &frame_lights.set;
             pass.mesh.normals = args->normals;
         }
@@ -1344,7 +1346,8 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
                            .sky = false,
                            .state = state,
                            /* The bones of one part share their handedness, so the first vertex speaks for all. */
-                           .inward = p->mirrored && at->mirrored[at->bones ? at->bones[0] : 0u]};
+                           .inward = p->mirrored && at->mirrored[at->bones ? at->bones[0] : 0u],
+                           .body = model->bone_count != 0};
     return submit(&args);
 }
 

@@ -459,6 +459,34 @@ int main(int argc, char **argv) {
             free(pixels);
         }
     }
+    /* A flash at arm's length, intensity 30, puts 5.354 on the quad. That clips a plain lit surface to white. A body rolls
+     * it off to 5.354 * 0.5 / 5.854 = 0.457, so an olive 0.30, 0.35, 0.15 becomes 124, 141, 71 and stays olive. */
+    const R_PointLight flash = {{0, 0, 100}, 0.005f, {1, 1, 1}, 30.0f, 2.0f, 0.0f, 0.22f, 0.42f};
+    const R_LightSet flashed = {.lights = &flash, .light_count = 1, .world_light_count = 1};
+    const float olive[4] = {0.30f, 0.35f, 0.15f, 1.0f};
+    Quad skin;
+    make_quad(&skin, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, olive);
+    R_Draw skin_draw = lit_draw;
+    fill_draw(&skin_draw, &skin, flat);
+    skin_draw.normals = up;
+    skin_draw.lit = true;
+    memcpy(skin_draw.model, lit_draw.model, sizeof skin_draw.model);
+    memcpy(skin_draw.projection, lit_draw.projection, sizeof skin_draw.projection);
+    const R_Draw *skin_only[1] = {&skin_draw};
+    R_BuildSetLights(&build, &flashed);
+    snprintf(path, sizeof(path), "%s-flash.ppm", argv[1]);
+    pixels = render(&build, skin_only, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
+    if (pixels) {
+        expect_pixel(pixels, w, 64, 128, 255, 255, 255, 1, "a plain lit surface clips under a close flash");
+        free(pixels);
+    }
+    skin_draw.body = true;
+    snprintf(path, sizeof(path), "%s-body.ppm", argv[1]);
+    pixels = render(&build, skin_only, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
+    if (pixels) {
+        expect_pixel(pixels, w, 64, 128, 124, 141, 71, 3, "a body keeps its colour under a close flash");
+        free(pixels);
+    }
     R_BuildSetLights(&build, NULL);
 
     /* Present modes. A window the device presents to offers some and an offscreen target none. Whatever is offered must

@@ -259,6 +259,9 @@ typedef struct R_Pass {
      * before the lights see them. weapon_pass shades the first person weapon by all the lights, with its own highlight. */
     bool lit;
     bool weapon_pass;
+    /* A lit pass of a boned body. It rolls its dynamic light off toward a ceiling, so a flash at arm's length warms the
+     * body and keeps its texture. A weapon pass has its own highlight and does not set it. */
+    bool body;
     /* A pass of the level's world under the light set's rig. Only a lit pass may set it. */
     bool rig;
     /* The pass's normals point into its faces, as a mirrored placement turns a flat face normal: the rig reads them

@@ -173,7 +173,8 @@ game_launch() { # ARGUMENT...
     done
     cp "$MW_USER/config/config.cfg" "$work/user/config/config.cfg"
     [ -z "${MW_CARD:-}" ] || { cp "$MW_CARD" "$work/card.mpk"; set -- "$@" +set in_pak1 "$work/card.mpk"; }
-    PULSE_SINK=$sink SDL_AUDIODRIVER=pulseaudio "$MW_EXE" --user-dir "$work/user" +set com_noDialog 1 \
+    # SDL opens the default sink by its name, so PULSE_SINK has no effect: the game is told the scene's sink.
+    SDL_AUDIO_DRIVER=pulseaudio "$MW_EXE" --user-dir "$work/user" +set com_noDialog 1 +set s_device "$sink" \
         +set r_fullscreen 1 +set r_smp 0 +set g_skipIntro 1 +set g_rngSeed "$seed" +set g_badgeSeed "$seed" \
         +set cl_shotDir "$work/shots" "$@" > "$log" 2>&1 &
     game=$!
@@ -248,7 +249,9 @@ record_one() {
     printf '<?xml version="1.0"?>\n<labwc_config>\n</labwc_config>\n' > "$work/labwc/rc.xml"
     export PATH="$work/bin:$PATH" XDG_RUNTIME_DIR="$work/run"
     sink=capture_$$
-    sink_module=$(pactl load-module module-null-sink "sink_name=$sink") || fail "no audio sink"
+    # The game knows a sink by its description.
+    sink_module=$(pactl load-module module-null-sink "sink_name=$sink" "sink_properties=device.description=$sink") ||
+        fail "no audio sink"
     WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1 labwc -C "$work/labwc" \
         > "$work/labwc.log" 2>&1 &
     labwc=$!
@@ -304,14 +307,15 @@ record_one() {
     mv "$work/clip.mp4" "$MW_OUT/clips/$name.mp4"
     trap - EXIT INT TERM
     rm -rf "$work"
-    check_clip "$MW_OUT/clips/$name.mp4" || { echo "FAIL $name the clip has the wrong format"; return 1; }
+    check_clip "$MW_OUT/clips/$name.mp4" || { echo "FAIL $name the clip is wrong"; return 1; }
     printf '%s\n' "$now_key" > "$MW_OUT/keys/$name"
     echo "DONE $name $(($(date +%s) - began))s"
 }
 
 # ---- checks
 
-# check_clip FILE: H.264 720p60 yuv420p, AAC stereo at 48 kHz and the index in front. Leaves the facts in $facts.
+# check_clip FILE: H.264 720p60 yuv420p, AAC stereo at 48 kHz, the index in front and sound that is not digital
+# silence. Leaves the facts in $facts.
 check_clip() {
     video=$(ffprobe -v error -select_streams v:0 -of csv=p=0 \
         -show_entries stream=codec_name,width,height,pix_fmt,r_frame_rate "$1")
@@ -320,6 +324,10 @@ check_clip() {
     facts="$video $sound $first"
     [ "$facts" = "h264,${CLIP%:*},${CLIP#*:},yuv420p,60/1 aac,48000,2 type:'moov'" ] ||
         { echo "capture: $1 is $facts" >&2; return 1; }
+    peak=$(ffmpeg -hide_banner -nostats -i "$1" -vn -af volumedetect -f null - 2>&1 |
+        sed -n 's/.*max_volume: \(.*\) dB$/\1/p')
+    awk -v peak="$peak" 'BEGIN { exit !(peak != "" && peak + 0 > -90) }' ||
+        { echo "capture: $1 is silent, max_volume $peak dB" >&2; return 1; }
 }
 verify() {
     bad=0

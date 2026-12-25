@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The SDL3 playback stream reconfigured live on the dummy audio driver: the device reopens with a layout and a spatial
  * mode over the same pull context, so what the pull holds (the mixer, its music and volumes) is untouched, and a layout
- * or mode the device does not suit is refused with its cause and opens nothing. */
+ * or mode the device does not suit is refused with its cause and opens nothing. The disk audio driver shows that what a
+ * device is handed has no hole. Both drivers run unpaced, so no check waits on real playback time. */
 #include "audio/s_out_sdl.h"
 #include "motech/status.h"
 
@@ -10,6 +11,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 
 /** Ends the test with the description of the first check that did not hold. */
 #define check(condition, description)                                  \
@@ -23,6 +27,8 @@
 /** The pull context stands in for the mixer: it counts frames and keeps a value that must survive a reopen. */
 typedef struct Mixer {
     _Atomic uint64_t frames;
+    _Atomic uint64_t awaited; /* the frame count the test waits to see passed */
+    SDL_Semaphore *passed;    /* signalled by every pull past the awaited count */
     int music_position;
     float volume;
 } Mixer;
@@ -31,67 +37,97 @@ static int pull(void *self, int16_t *out, size_t frames) {
     Mixer *mixer = self;
     for (size_t i = 0; i < frames * 2; ++i)
         out[i] = (int16_t)((i & 1u) ? 1000 : 2000);
-    atomic_fetch_add(&mixer->frames, frames);
+    if (atomic_fetch_add(&mixer->frames, frames) + frames > atomic_load(&mixer->awaited)) {
+        SDL_SignalSemaphore(mixer->passed);
+        /* the drivers run unpaced: once the test has what it waits for, hold the device thread back so the disk file
+         * stays small and the close gets the device lock */
+        SDL_Delay(1);
+    }
     return (int)frames;
 }
 
 /**
- * Waits until the stream has pulled more frames than before, up to two seconds.
+ * Waits until the stream has pulled more frames than before, giving up after two seconds without a pull.
  *
  * @param mixer The pull context.
  * @param before The frame count to pass.
  * @return True when the stream pulled.
  */
 static bool pulled_past(Mixer *mixer, uint64_t before) {
-    for (int i = 0; i < 200; ++i) {
-        if (atomic_load(&mixer->frames) > before)
-            return true;
-        SDL_Delay(10);
-    }
-    return false;
+    atomic_store(&mixer->awaited, before);
+    while (atomic_load(&mixer->frames) <= before)
+        if (!SDL_WaitSemaphoreTimeout(mixer->passed, 2000))
+            return false;
+    return true;
 }
 
 /**
  * Plays a constant sound at the mixer's rate through SDL's disk driver and checks what the device was handed: after the first
- * sound no sample is silent. SDL mixes silence into every frame the stream comes up short.
+ * sound no sample is silent. SDL mixes silence into every frame the stream comes up short. The file is read while the device
+ * still plays and the device is left open for the process exit to take: SDL sleeps two device blocks of real time on every
+ * close, up to 46 ms. Closing is checked on the dummy driver.
  *
  * @param block The frames the device asks for at a time.
  */
 static void check_no_hole(const char *block) {
-    const char *path = "s_test_out.raw";
+    char path[64];
+    (void)snprintf(path, sizeof path, "s_test_out_%s.raw", block);
     (void)SDL_setenv_unsafe("SDL_AUDIODRIVER", "disk", 1);
     SDL_SetHint(SDL_HINT_AUDIO_DISK_OUTPUT_FILE, path);
-    SDL_SetHint(SDL_HINT_AUDIO_DISK_TIMESCALE, "0.1");
+    SDL_SetHint(SDL_HINT_AUDIO_DISK_TIMESCALE, "0");
     SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, block);
-    Mixer mixer = {0};
+    Mixer mixer = {.awaited = 40000, .passed = SDL_CreateSemaphore(0)};
+    check(mixer.passed, "the disk run has its semaphore");
     S_OutSdl *device = nullptr;
     const S_OutSdlConfig stereo = {.device = "auto", .channels = 2};
     check(S_OutSdlOpen(&device, 22050, &stereo, pull, &mixer) == MOTECH_OK && device, "the disk stream opens");
     check(pulled_past(&mixer, 40000), "the disk stream pulls two seconds");
-    S_OutSdlClose(device);
     size_t bytes = 0;
     int16_t *samples = SDL_LoadFile(path, &bytes);
-    check(samples && bytes > (size_t)40000 * 4,"the device wrote its sound");
+    check(samples && bytes > (size_t)40000 * 4, "the device wrote its sound");
     const size_t frames = bytes / 4;
     size_t first = 0, holes = 0;
     while (first < frames && samples[2 * first] < 1900)
         ++first;
     for (size_t i = first; i < frames; ++i)
         holes += samples[2 * i] < 1900 || samples[2 * i + 1] < 900;
-    if (first > 64 || holes)
+    /* the device writes whole blocks of silence until the stream is resumed, the stream's own lead in is what is left */
+    const size_t device_block = (size_t)strtoul(block, nullptr, 10);
+    check(device_block > 0, "the block size is a number");
+    const size_t lead = first % device_block;
+    if (first == frames || lead > 64 || holes)
         (void)fprintf(stderr, "block %s: sound from frame %zu, %zu of %zu frames silent after it\n", block, first, holes, frames);
-    check(first <= 64 && holes == 0, "the device never runs short of sound");
+    check(first < frames && lead <= 64 && holes == 0, "the device never runs short of sound");
     SDL_free(samples);
     (void)SDL_RemovePath(path);
-    SDL_ResetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES);
 }
 
-int main(void) {
-    static const char *const blocks[] = {"128", "441", "512", "1024"};
-    for (size_t i = 0; i < sizeof blocks / sizeof blocks[0]; ++i)
-        check_no_hole(blocks[i]);
+/** The device block sizes the disk driver is run with, each in its own process since SDL holds one driver at a time. */
+static const char *const BLOCKS[] = {"128", "441", "512", "1024"};
+enum { BLOCK_COUNT = sizeof BLOCKS / sizeof BLOCKS[0] };
+
+int main(int argc, char **argv) {
+#ifdef __linux__
+    /* an unpaced driver still sleeps 0 ms a block, which Linux rounds up by the timer slack, 50 us unless set: the device
+     * threads started later take this one's */
+    (void)prctl(PR_SET_TIMERSLACK, 1UL, 0UL, 0UL, 0UL);
+#endif
+    if (argc == 2) {
+        check_no_hole(argv[1]);
+        _Exit(0); /* the device still plays: nothing is torn down under its thread */
+    }
+    SDL_Process *runs[BLOCK_COUNT];
+    for (size_t i = 0; i < BLOCK_COUNT; ++i) {
+        const char *const args[] = {argv[0], BLOCKS[i], nullptr};
+        runs[i] = SDL_CreateProcess(args, false);
+        check(runs[i], "a disk run starts");
+    }
+    SDL_Semaphore *passed = SDL_CreateSemaphore(0);
+    check(passed, "the test has its semaphore");
     (void)SDL_setenv_unsafe("SDL_AUDIODRIVER", "dummy", 1);
-    Mixer mixer = {.music_position = 4242, .volume = 0.8f};
+    SDL_SetHint(SDL_HINT_AUDIO_DUMMY_TIMESCALE, "0");
+    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "32"); /* a block under 1 ms: a close sleeps two of them */
+    Mixer mixer = {.passed = passed, .music_position = 4242, .volume = 0.8f};
     S_OutSdl *device = nullptr;
     const S_OutSdlConfig first = {.device = "auto", .channels = 0};
     check(S_OutSdlOpen(&device, 48000, &first, pull, &mixer) == MOTECH_OK && device, "the default stream opens");
@@ -101,6 +137,7 @@ int main(void) {
     const int named = S_OutSdlDevices(names, 4);
     check(named >= 1 && named <= 4 && names[0][0], "the open audio names its playback devices");
     check(S_OutSdlDevices(names, 0) == 0, "no room takes no name");
+    check(S_OutSdlDevices(nullptr, 4) == 0, "no list takes no name");
     S_OutSdlClose(device);
     check(S_OutSdlDevices(names, 4) == 0, "closed audio names no device");
     const S_OutSdlConfig by_name = {.device = names[0], .channels = 0};
@@ -161,6 +198,9 @@ int main(void) {
     check(S_OutSdlOpen(&device, 48000, nullptr, pull, &mixer) == MOTECH_ERR_INVALID, "no config is invalid");
     const S_OutSdlConfig odd = {.device = "auto", .channels = 9};
     check(S_OutSdlOpen(&device, 48000, &odd, pull, &mixer) == MOTECH_ERR_INVALID, "too many channels are invalid");
+    const S_OutSdlConfig quad = {.device = "auto", .channels = 4};
+    check(S_OutSdlOpen(&device, 48000, &quad, pull, &mixer) == MOTECH_ERR_INVALID && !device,
+          "a layout that is not offered is invalid");
     check(S_OutSdlOpen(&device, 0, &first, pull, &mixer) == MOTECH_ERR_INVALID, "a zero rate is invalid");
     check(S_OutSdlOpen(&device, UINT32_MAX, &first, pull, &mixer) == MOTECH_ERR_INVALID, "a rate past int is invalid");
 
@@ -169,5 +209,12 @@ int main(void) {
     check(S_OutSdlOpen(&device, 48000, &first, pull, &mixer) == MOTECH_OK && pulled_past(&mixer, before),
           "the stream opens again after the refusals");
     S_OutSdlClose(device);
+    SDL_DestroySemaphore(passed);
+
+    for (size_t i = 0; i < BLOCK_COUNT; ++i) {
+        int code = -1;
+        check(SDL_WaitProcess(runs[i], true, &code) && code == 0, "every disk run finds no hole");
+        SDL_DestroyProcess(runs[i]);
+    }
     return 0;
 }

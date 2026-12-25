@@ -35,7 +35,7 @@ void S_ReverbDestroy(S_Reverb *reverb);
  * Runs the bus for one frame.
  *
  * @param reverb The bus.
- * @param send The sum of the voices' effect sends.
+ * @param send The sum of the voices' effect sends. A value that is not finite enters as silence.
  * @return The sample to add to both channels.
  */
 float S_ReverbSample(S_Reverb *reverb, float send);

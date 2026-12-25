@@ -107,8 +107,8 @@ bool S_MidiSongHasBank(const S_MidiSong *song);
  * @param data The file bytes.
  * @param size The byte count.
  * @param out Receives the song.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for null input, MOTECH_ERR_FORMAT for any malformed or unsupported file
- * or MOTECH_ERR_NOMEM. No read goes past size.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for null input, MOTECH_ERR_FORMAT for any malformed or unsupported file,
+ * a tempo under one microsecond a tick included, or MOTECH_ERR_NOMEM. No read goes past size.
  */
 [[nodiscard]] int S_MidiParse(const void *data, size_t size, S_MidiSong **out);
 
@@ -173,7 +173,7 @@ bool S_MidiPlayerActive(const S_MidiPlayer *player);
  * @param mix Interleaved stereo frames in 16 bit units, the music is added to what is there.
  * @param send One effect send sample a frame, the music's share is added to what is there.
  * @param frames The frame count.
- * @param gain Linear gain, 1 is unity.
+ * @param gain Linear gain, 1 is unity. A gain that is not finite renders nothing and leaves the song where it is.
  */
 void S_MidiRender(S_MidiPlayer *player, float *mix, float *send, size_t frames, float gain);
 

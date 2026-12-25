@@ -82,7 +82,8 @@ float S_ReverbSample(S_Reverb *reverb, float send)
     float *line = reverb->line;
     const size_t length = reverb->length;
     const size_t cursor = reverb->cursor;
-    line[cursor] = send;
+    /* one send that is not finite would circulate in the feedback lines for good */
+    line[cursor] = isfinite(send) ? send : 0.0f;
     float wet = 0.0f;
     for (size_t i = 0; i < SECTIONS; i++) {
         Section *s = &reverb->sections[i];

@@ -76,6 +76,25 @@ static void check_pitch(const MoTechCvar *volume, const MoTechCvar *music)
 }
 
 /**
+ * Checks that a send that is not finite leaves no trace in the effect bus.
+ */
+static void check_reverb_send(void)
+{
+    S_Reverb *reverb = S_ReverbCreate(8000);
+    CHECK(reverb != nullptr);
+    CHECK(S_ReverbSample(reverb, NAN) == 0.0f);
+    CHECK(S_ReverbSample(reverb, INFINITY) == 0.0f);
+    float heard = 0.0f;
+    for (size_t i = 0; i < 4000; i++) {
+        const float wet = S_ReverbSample(reverb, i == 0 ? 1000.0f : 0.0f);
+        CHECK(isfinite(wet));
+        heard += fabsf(wet);
+    }
+    CHECK(heard > 0.0f);
+    S_ReverbDestroy(reverb);
+}
+
+/**
  * Checks that a ring that is null, released or too large to hold answers without reading anything.
  */
 static void check_ring(void)
@@ -155,6 +174,7 @@ int main(void)
     check_rates(volume, music);
     check_pitch(volume, music);
     check_ring();
+    check_reverb_send();
     check_cue_gain();
     check_listener();
     motech_cvar_registry_destroy(cvars);

@@ -641,7 +641,8 @@ static int parse_track(S_MidiSong *song, Track *track, OpenNotes *open, const ui
                 if (len != 3)
                     return MOTECH_ERR_FORMAT;
                 const uint32_t us = ((uint32_t)b[pos] << 16u) | ((uint32_t)b[pos + 1] << 8u) | b[pos + 2];
-                if (us == 0)
+                /* under a microsecond a tick, one output frame would have to run thousands of ticks */
+                if (us < song->division)
                     return MOTECH_ERR_FORMAT;
                 rc = push_event(song, track, (Event){.tick = (uint32_t)tick, .value = us, .type = EV_TEMPO});
             } else if (type == 0x7f) {
@@ -1129,7 +1130,11 @@ static void follow_loop(S_MidiPlayer *p, const Track *track, Cursor *cursor, con
         if (--*left == 0)
             return;
     }
-    cursor->base += ev->tick - track->events[ev->value].tick;
+    const uint32_t span = ev->tick - track->events[ev->value].tick;
+    /* a loop over no time adds nothing to hear, and nested ones would multiply their repeats inside one output frame */
+    if (span == 0)
+        return;
+    cursor->base += span;
     cursor->next = ev->value;
 }
 
@@ -1362,7 +1367,7 @@ static float voice_sample(const S_MidiPlayer *p, Voice *v)
  */
 void S_MidiRender(S_MidiPlayer *player, float *mix, float *send, size_t frames, float gain)
 {
-    if (!player || !mix || !send || !S_MidiPlayerActive(player))
+    if (!player || !mix || !send || !isfinite(gain) || !S_MidiPlayerActive(player))
         return;
     for (size_t f = 0; f < frames; f++) {
         if (player->playing)

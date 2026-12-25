@@ -42,7 +42,11 @@ static const uint8_t DRUM_SONG[] = {
     0x60, 0xff, 0x2f, 0x00,
 };
 
-constexpr size_t BLOCK = 4800; /* 0.1 second at 48000 Hz */
+constexpr size_t BLOCK = 4800;      /* 0.1 second at 48000 Hz */
+constexpr uint32_t SLOW_RATE = 8000; /* the lowest output rate, for checks of song time that no rate changes */
+constexpr size_t SLOW_BLOCK = 800;  /* 0.1 second at SLOW_RATE */
+
+static size_t s_frames = BLOCK; /* the frames of one rendered block, 0.1 second of the player's rate */
 
 /**
  * Sums the absolute sample values of a block.
@@ -65,13 +69,13 @@ static float s_send[BLOCK]; /* the effect send of the last render */
  * Renders one block of the direct mix, and the effect send into s_send.
  *
  * @param player The player.
- * @param block Receives 2 * BLOCK samples.
+ * @param block Receives 2 * s_frames samples.
  */
 static void render(S_MidiPlayer *player, float *block)
 {
-    memset(block, 0, 2 * BLOCK * sizeof *block);
+    memset(block, 0, 2 * s_frames * sizeof *block);
     memset(s_send, 0, sizeof s_send);
-    S_MidiRender(player, block, s_send, BLOCK, 1.0f);
+    S_MidiRender(player, block, s_send, s_frames, 1.0f);
 }
 
 /**
@@ -107,7 +111,7 @@ static double block_peak(const float *block, size_t channel)
  *
  * @param events The track bytes, the end of track mark included.
  * @param size Their count.
- * @param skip The 0.1 second blocks to play first.
+ * @param skip The 0.01 second steps to play first.
  * @param block Receives the block.
  */
 static void play_events(const uint8_t *events, size_t size, int skip, float *block)
@@ -123,7 +127,9 @@ static void play_events(const uint8_t *events, size_t size, int skip, float *blo
     S_MidiPlayer *player = S_MidiPlayerCreate(48000);
     CHECK(player != nullptr);
     CHECK(S_MidiPlayerStart(player, song, false) == MOTECH_OK);
+    s_frames = BLOCK / 10; /* a skipped step only has to get past the 2 ms attack */
     run_blocks(player, skip);
+    s_frames = BLOCK;
     render(player, block);
     S_MidiPlayerDestroy(player);
     S_MidiFree(song);
@@ -187,12 +193,14 @@ static void percussion_checks(void)
     S_MidiSong *song = nullptr;
     CHECK(S_MidiParse(DRUM_SONG, sizeof DRUM_SONG, &song) == MOTECH_OK);
     S_MidiSongSetBank(song, bank);
-    S_MidiPlayer *player = S_MidiPlayerCreate(48000);
+    S_MidiPlayer *player = S_MidiPlayerCreate(SLOW_RATE);
     CHECK(S_MidiPlayerStart(player, song, false) == MOTECH_OK);
-    static float block[2 * BLOCK];
+    static float block[2 * SLOW_BLOCK];
+    s_frames = SLOW_BLOCK;
     run_blocks(player, 2);
     render(player, block);
-    CHECK(energy(block, 2 * BLOCK) > 0.0);
+    CHECK(energy(block, 2 * SLOW_BLOCK) > 0.0);
+    s_frames = BLOCK;
     S_MidiPlayerDestroy(player);
     S_MidiFree(song);
     S_MidiBankFree(bank);
@@ -218,16 +226,17 @@ static void loop_checks(void)
     CHECK(S_MidiEventCount(song) == 3);
     S_MidiBank *bank = bank_make();
     S_MidiSongSetBank(song, bank);
-    S_MidiPlayer *player = S_MidiPlayerCreate(48000);
+    S_MidiPlayer *player = S_MidiPlayerCreate(SLOW_RATE);
     CHECK(S_MidiPlayerStart(player, song, false) == MOTECH_OK);
-    static float block[2 * BLOCK];
+    static float block[2 * SLOW_BLOCK];
+    s_frames = SLOW_BLOCK;
     /* 0.5 second a repeat: the first tenth of each holds the note and the fourth is silent, for ten seconds and more */
     for (int repeat = 0; repeat < 25; repeat++) {
         render(player, block);
-        CHECK(energy(block, 2 * BLOCK) > 0.0);
+        CHECK(energy(block, 2 * SLOW_BLOCK) > 0.0);
         run_blocks(player, 2);
         render(player, block);
-        CHECK(energy(block, 2 * BLOCK) == 0.0);
+        CHECK(energy(block, 2 * SLOW_BLOCK) == 0.0);
         run_blocks(player, 1);
     }
     CHECK(S_MidiPlayerActive(player));
@@ -241,9 +250,10 @@ static void loop_checks(void)
     CHECK(S_MidiPlayerStart(player, song, false) == MOTECH_OK);
     for (int repeat = 0; repeat < 4; repeat++) {
         render(player, block);
-        CHECK((energy(block, 2 * BLOCK) > 0.0) == (repeat < 3));
+        CHECK((energy(block, 2 * SLOW_BLOCK) > 0.0) == (repeat < 3));
         run_blocks(player, 4);
     }
+    s_frames = BLOCK;
     S_MidiPlayerDestroy(player);
     S_MidiFree(song);
 
@@ -306,14 +316,57 @@ static void measure(const S_MidiSong *song, int *changes, double *ratio)
  */
 static bool sounds_after(const S_MidiSong *song, int skip)
 {
-    static float block[2 * BLOCK];
-    S_MidiPlayer *player = S_MidiPlayerCreate(48000);
+    static float block[2 * SLOW_BLOCK];
+    S_MidiPlayer *player = S_MidiPlayerCreate(SLOW_RATE);
     CHECK(player != nullptr);
     CHECK(S_MidiPlayerStart(player, song, false) == MOTECH_OK);
+    s_frames = SLOW_BLOCK;
     run_blocks(player, skip);
     render(player, block);
+    s_frames = BLOCK;
     S_MidiPlayerDestroy(player);
-    return energy(block, 2 * BLOCK) > 0;
+    return energy(block, 2 * SLOW_BLOCK) > 0;
+}
+
+/**
+ * Checks the refusals that keep the audio thread bounded: a gain that is not finite renders nothing, a tempo under a
+ * microsecond a tick is refused, and counted loops over no time, nested four deep, do not multiply their repeats.
+ */
+static void bound_checks(void)
+{
+    uint8_t tempo[sizeof SONG];
+    memcpy(tempo, SONG, sizeof SONG);
+    tempo[26] = 0;
+    tempo[27] = 0;
+    tempo[28] = 95; /* the division is 96 */
+    S_MidiSong *song = nullptr;
+    CHECK(S_MidiParse(tempo, sizeof tempo, &song) == MOTECH_ERR_FORMAT);
+    tempo[28] = 96;
+    CHECK(S_MidiParse(tempo, sizeof tempo, &song) == MOTECH_OK);
+    S_MidiFree(song);
+
+#define ZERO_LOOP 0x00, 0xff, 0x7f, 12, 'M', 'W', 'S', 'Q', 0x2d, 0, 254, 0, 0, 0, 0, 0
+    static const uint8_t nested[] = {
+        'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0, 96, 'M', 'T', 'r', 'k', 0, 0, 0, 76,
+        0x00, 0x90, 60, 100, ZERO_LOOP, ZERO_LOOP, ZERO_LOOP, ZERO_LOOP, 0x60, 0x80, 60, 0, 0x00, 0xff, 0x2f, 0x00};
+#undef ZERO_LOOP
+    CHECK(S_MidiParse(nested, sizeof nested, &song) == MOTECH_OK);
+    CHECK(S_MidiEventCount(song) == 5);
+    S_MidiBank *bank = bank_make();
+    S_MidiSongSetBank(song, bank);
+    S_MidiPlayer *player = S_MidiPlayerCreate(SLOW_RATE);
+    CHECK(S_MidiPlayerStart(player, song, false) == MOTECH_OK);
+
+    static float mix[2 * SLOW_BLOCK];
+    S_MidiRender(player, mix, s_send, SLOW_BLOCK, NAN);
+    S_MidiRender(player, mix, s_send, SLOW_BLOCK, INFINITY);
+    CHECK(energy(mix, 2 * SLOW_BLOCK) == 0.0);
+    S_MidiRender(player, mix, s_send, SLOW_BLOCK, 1.0f);
+    CHECK(energy(mix, 2 * SLOW_BLOCK) > 0.0);
+
+    S_MidiPlayerDestroy(player);
+    S_MidiFree(song);
+    S_MidiBankFree(bank);
 }
 
 /**
@@ -442,6 +495,7 @@ int main(void)
     control_checks();
     percussion_checks();
     loop_checks();
+    bound_checks();
 
     S_MidiSong *song = nullptr;
     CHECK(S_MidiParse(SONG, sizeof SONG, &song) == MOTECH_OK);
@@ -491,14 +545,20 @@ int main(void)
     S_MidiRender(twin, quiet, s_send, 480, 0.0f);
     CHECK(energy(quiet, sizeof quiet / sizeof quiet[0]) == 0);
 
-    run_blocks(player, 40);
-    CHECK(!S_MidiPlayerActive(player));
+    /* four seconds of a one second song */
+    S_MidiPlayer *slow = S_MidiPlayerCreate(SLOW_RATE);
+    CHECK(S_MidiPlayerStart(slow, song, false) == MOTECH_OK);
+    s_frames = SLOW_BLOCK;
+    run_blocks(slow, 40);
+    CHECK(!S_MidiPlayerActive(slow));
 
-    CHECK(S_MidiPlayerStart(player, song, true) == MOTECH_OK);
-    run_blocks(player, 40);
-    CHECK(S_MidiPlayerActive(player));
-    S_MidiPlayerStop(player);
-    CHECK(!S_MidiPlayerActive(player));
+    CHECK(S_MidiPlayerStart(slow, song, true) == MOTECH_OK);
+    run_blocks(slow, 40);
+    CHECK(S_MidiPlayerActive(slow));
+    S_MidiPlayerStop(slow);
+    CHECK(!S_MidiPlayerActive(slow));
+    s_frames = BLOCK;
+    S_MidiPlayerDestroy(slow);
 
     /* the root key plays the sample at its own pitch at the 22050 Hz synth rate: a 689.0625 Hz sine, 137.8 sign changes in
      * 0.1 second, and a sine's shape */

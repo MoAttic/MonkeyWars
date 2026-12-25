@@ -177,7 +177,7 @@ int S_OutSdlDevices(char names[][S_OUT_DEVICE_NAME], int capacity)
 {
     int count = 0, written = 0;
     SDL_AudioDeviceID *devices = SDL_WasInit(SDL_INIT_AUDIO) ? SDL_GetAudioPlaybackDevices(&count) : nullptr;
-    for (int i = 0; devices && i < count && written < capacity; ++i) {
+    for (int i = 0; names && devices && i < count && written < capacity; ++i) {
         const char *name = SDL_GetAudioDeviceName(devices[i]);
         bool skip = !name || !name[0] || strlen(name) >= S_OUT_DEVICE_NAME || strchr(name, '"');
         for (int seen = 0; seen < written && !skip; ++seen)
@@ -187,6 +187,17 @@ int S_OutSdlDevices(char names[][S_OUT_DEVICE_NAME], int capacity)
     }
     SDL_free(devices);
     return written;
+}
+
+/**
+ * Tells whether a channel count is a layout a caller may ask for.
+ *
+ * @param channels The count.
+ * @return True for 0, the device's own, and for mono, stereo, 5.1 and 7.1.
+ */
+static bool known_layout(int channels)
+{
+    return channels == 0 || channels == 1 || channels == 2 || channels == 6 || channels == (int)MAX_CHANNELS;
 }
 
 /**
@@ -207,7 +218,7 @@ int S_OutSdlOpen(S_OutSdl **out, uint32_t sample_rate, const S_OutSdlConfig *con
     *out = nullptr;
     last_error[0] = '\0';
     if (!pull || sample_rate == 0 || sample_rate > (uint32_t)INT32_MAX || !config || !config->device ||
-        config->channels < 0 || config->channels > (int)MAX_CHANNELS || config->frames < 0)
+        !known_layout(config->channels) || config->frames < 0)
         return MOTECH_ERR_INVALID;
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         note_error("SDL_InitSubSystem(audio)");

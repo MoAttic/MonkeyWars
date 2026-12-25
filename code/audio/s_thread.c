@@ -95,9 +95,11 @@ size_t S_CommandRingCount(const S_CommandRing *ring)
 {
     if (!ring || !ring->slots)
         return 0;
-    const size_t tail = atomic_load_explicit(&ring->tail, memory_order_acquire);
+    /* head first: a tail read after it is never behind it, so the difference cannot wrap for a third thread */
     const size_t head = atomic_load_explicit(&ring->head, memory_order_acquire);
-    return tail - head;
+    const size_t tail = atomic_load_explicit(&ring->tail, memory_order_acquire);
+    const size_t waiting = tail - head;
+    return waiting > ring->mask ? ring->mask + 1 : waiting;
 }
 
 /**

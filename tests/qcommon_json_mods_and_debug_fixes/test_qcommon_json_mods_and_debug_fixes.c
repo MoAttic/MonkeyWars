@@ -307,13 +307,21 @@ static void probe(int slot, int count) {
     probed += slot + count;
 }
 
+/* A switch with any number, as a corrupted caller would pass it. */
+static const char *switch_numbered(int number) {
+    DbgSwitch option;
+    static_assert(sizeof option == sizeof number, "a switch is as wide as an int");
+    memcpy(&option, &number, sizeof option);
+    return dbg_env(option);
+}
+
 static void switch_edges(void) {
     Test_Check(!unsetenv("RAGE_DEBUG_SWITCHES") && !setenv("DBG_AMMO_LOG", "1", 1), "environment");
     Dbg_Boot();
     Test_Check(!Dbg_AmmoProbe && !dbg_env(Dbg_DebugAmmoLog), "no gate, no probe");
     Test_Check(!setenv("RAGE_DEBUG_SWITCHES", "1", 1), "gate set");
-    Test_Check(!dbg_env((DbgSwitch)-1) && !dbg_env((DbgSwitch)INT_MAX) &&
-                   !dbg_env((DbgSwitch)(IN_DebugVpadScript + 1)),
+    Test_Check(!switch_numbered(-1) && !switch_numbered(INT_MAX) &&
+                   !switch_numbered(IN_DebugVpadScript + 1),
                "no switch outside the table");
     DBG_AMMO_PROBE(1, 2);
     Dbg_AmmoProbe = probe;

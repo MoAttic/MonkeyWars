@@ -54,7 +54,7 @@ The 1.1 cycle retires all remaining console hardware shims, replaces legacy bina
 - Retire console controller translation for direct native input while keeping console references strictly to genuine game features (Frag Tag Bug, Censored Models, Flyover Running, Controller Pak, Rumble Pak, Expansion Pak, 3 point texture filtering, Weapon Detail, and the one time ROM importer).
 
 #### Phase 6: Pure Native Engine (Post-1.1 and Future Milestones)
-- Remove the `shim/` layer completely, retire fixed 8 MiB RDRAM and TLB arena constraints, and eliminate cosmetic renames or generic `native_` filler prefixes in favor of clean subsystem boundaries (`R_`, `S_`, `IN_`, `UI_`, `Sys_`, `Com_`, `FS_`, `Pack_`).
+- Retire fixed 8 MiB RDRAM and TLB arena constraints, and eliminate cosmetic renames or generic `native_` filler prefixes in favor of clean subsystem boundaries (`R_`, `S_`, `IN_`, `UI_`, `Sys_`, `Com_`, `FS_`, `Pack_`).
 - Continue gradual cleanup of remaining decompilation cruft into clean, readable, unit tested C modules linked back to [RageWarsDecomp](https://github.com/MoAttic/RageWarsDecomp).
 - **Real Dynamic Shadows:** Geometric shadow maps for level lights, muzzle flashes, explosions, lava, and first person weapons with Off, Low, and High tiers.
 - **Enhanced Bot AI:** Mode aware team and arena behavior, weapon selection hysteresis, and melee reach tuning.

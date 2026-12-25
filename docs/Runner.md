@@ -2,8 +2,7 @@
 
 The scenario runner plays the game on four scripted pads and measures its frame times. It lives in
 `code/client` and builds into `monkeywars_runner`, a test variant of the game that is never installed or
-packaged. Every other program links `cl_runner_off.c`, so a shipped game reads no runner option and starts no match on
-its own.
+packaged. Every program links `cl_runner.c`, which runs no scenario unless `--runner` asks for one.
 
 ## Running it
 

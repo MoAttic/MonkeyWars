@@ -36,15 +36,12 @@ Baseline for this page: `6217116`.
 - VI coupled tick and frame unlock: the retired port layer.
 - 4 bit `LoadTile` crop and pitch: `ComputeLoadTileMetrics` in
   the retired port layer.
-- Upfront soundbank decode: `code/audio/s_bank.c` decodes on first play.
+- Upfront soundbank decode: the retired port layer.
 
 ## Open
 
 - Nested `Cache_RequestResource` from `Scene_BuildPlacedActors`
   (`code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c`).
-- `Weapon_DrawWeaponLookupModel` skips the model when `selectedAction >= 18`
-  and `Playerai_GetWeaponAmmo` is 0 or less (`code/game/src/AI/WEAPON/WEAPON.c`).
-- `COM_COMMANDS` is 32 (`code/qcommon/com_public.h`).
 
 ## Preserved
 
@@ -52,9 +49,11 @@ Baseline for this page: `6217116`.
 - Game clock of 15 units a second, VI paced ticks:
   `code/game/src/ENGINE/GAMEFLOW/UPDATEFRAMETIMING.c`.
 - Display rate interpolation between ticks: the retired port layer.
-- Three point texture filter: `Fast::FILTER_THREE_POINT` in the Fast3D glue
-  under the retired port layer.
+- Three point texture filter: `R_TEXFILTER_THREE_POINT` in
+  `code/renderer/r_public.h`.
 - Weapon behavior: `code/game/src/AI/WEAPON/WEAPON.c`.
+- `Weapon_DrawWeaponLookupModel` skips the model when `selectedWeapon >= 18`
+  and `Playerai_GetWeaponAmmo` is 0 or less (same file).
 - Arena and Trials structure: `docs/Runner.md`.
 - Canonical game font and console framing: `SOURCES.md`,
   the retired port layer.

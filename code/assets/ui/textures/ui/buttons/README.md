@@ -4,8 +4,8 @@ Steel cap icon set in the game's palette. Generated from the icon pack assets.
 
 ## What is here
 
-- `icons/<name>.png`: 193 icons, one file each, RGBA. Every icon is 13 rows tall on the 320x240 grid. Widths differ.
-- `atlas.png` with `data/ui/buttons/atlas.json` (JSON files live under `data/`): the same icons in one picture. `icons.<name>` gives x, y, w, h.
+- `atlas.png`: 193 icons in one RGBA picture. Every icon is 13 rows tall on the 320x240 grid. Widths differ.
+- `atlas.json`, under [data/ui/buttons](../../../data/ui/buttons/atlas.json): `icons.<name>` gives x, y, w, h.
 - `font.png`: the cap font, 5 rows tall, cream on clear. `atlas.json` gives each glyph's column and width under `font.glyphs`.
 - `cap-left.png` (4 columns), `cap-middle.png` (1 column), `cap-right.png` (4 columns): the blank cap in three slices.
 
@@ -41,12 +41,12 @@ Fallback rule: use the steel cap with a code of the input, cut to 5 characters.
 4. Lay the text centred, its top on row 3 of the 13. First lay it one row lower in the shade tone (30, 27, 24),
    then in the ink tone (236, 228, 208).
 
-`code_label()` implements this rule for fallback caps.
+`steel_cap_blank()` and `steel_cap_render()` in `code/ui/steel_caps.c` implement this rule.
 
 ## Size on screen
 
 One icon pixel is one pixel of the 240 line picture: 4.5 screen pixels at 1080 rows. Draw icons through the same
-smoothing as the game's own textures, as the two sheets show on Character Select and Game Bindings.
+smoothing as the game's own textures.
 
 ## Tones, sampled from Character Select
 

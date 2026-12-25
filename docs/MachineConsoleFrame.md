@@ -17,27 +17,20 @@ Loadout. This is its canonical name in code, comments and docs.
 - Screen: the columns between the consoles, where the rock screen and its map live.
 - Upper bay, strap and lower bay of each console. The strap is the OPTIONS or SKINS bar and never leaves its console.
 - Title band over the screen, such as TRIAL OF TUROK or GAUNTLET.
-- Label band under the screen, such as PROVING GROUNDS or CROSSROADS. It ends a margin above the frame's bottom edge.
+- Label band under the screen, such as PROVING GROUNDS or CROSSROADS.
 
 ## Layout rules
 
-- The frame lives on the cartridge's 284 column by 222 row menu grid. The grid covers one centred 4:3 rect of the
-  window, the fit, whatever the window shape.
-- Every box is a span of grid cells mapped to pixels by the fit alone. No fixed pixel size appears in the layout, so it
-  holds from a 1 pixel window to a 100000 pixel one.
+- The frame lives on the cartridge's 284 column by 222 row menu grid. The grid covers the whole page, so it stretches
+  with a wide window.
+- Every box is a span of grid cells mapped to pixels by `mwui_page_box`. No fixed pixel size appears in the layout.
 - Boxes that share a cell edge share the pixel edge. No gap and no overlap.
-- Title and label text start four columns inside the screen's left edge.
-- The cover is the rock behind the frame. It fills the window at one uniform scale and never moves a box.
+- The rock behind the frame fills the window and never moves a box.
 
 ## Code and tests
 
-- `code/ui/container.h` and `code/ui/container.c` hold the layout.
-- The console frame fit function answers the fit as four floats for native placement code.
-- `tests/test_console_frame.c` runs every part over 4:3, 16:9, 16:10, 20:9, 21:9, 32:9, square, portrait, odd shapes
-  and windows up to 100000 pixels. It pins three regressions: a label clipped at the bottom edge, strap wings that ran
-  past the console toward the window edge, and a bay that left its opening.
-
-## Known gap
-
-- The Fast3D menu cover still draws the frame art on screen. It is frozen. The native renderer places the
-  frame against this layout when it replaces that cover.
+- `code/ui/screens/console_page.h` holds the parts every console page shares, as cells of the grid.
+- `code/ui/screens/console_frame.c` puts the console around an options page opened over a match or the Trials tree.
+- `code/ui/screens/select_screens.c`, `trials_screens.c` and `match_screens.c` place the consoles of their pages.
+- `code/ui/mwui_menu.c` maps cells to pixels.
+- `code/ui/tests/test_create_match.c` checks the consoles on wide, odd and tall windows up to 20000x10984.

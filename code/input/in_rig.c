@@ -157,7 +157,11 @@ static bool add_pad_line(char *const words[], int count)
         entry.button = (int)button;
         entry.down = strcmp(words[3], "down") == 0;
     }
-    pad_script[pad_count++] = entry;
+    /* The tick reads in order, so a line goes behind every waiting line of its frame or an earlier one. */
+    int at = pad_count++;
+    for (; at > pad_next && pad_script[at - 1].frame > frame; --at)
+        pad_script[at] = pad_script[at - 1];
+    pad_script[at] = entry;
     return true;
 }
 
@@ -175,7 +179,10 @@ static bool add_key_line(char *const words[], int count)
     if (key_count >= KEY_SCRIPT_MAX || count != 3 || !parse_number(words[0], 0, LONG_MAX, &frame) ||
         !parse_number(words[1], 1, SDL_SCANCODE_COUNT - 1, &scancode) || !parse_number(words[2], 0, 1, &down))
         return false;
-    key_script[key_count++] = (KeyLine){frame, (int)scancode, (int)down};
+    int at = key_count++;
+    for (; at > key_next && key_script[at - 1].frame > frame; --at)
+        key_script[at] = key_script[at - 1];
+    key_script[at] = (KeyLine){frame, (int)scancode, (int)down};
     return true;
 }
 
@@ -232,7 +239,7 @@ static bool read_line(FILE *f, char line[LINE_BYTES], bool *whole)
 
 /**
  * Reads a script file line by line. Blank lines and lines starting with # are skipped. Every other line the taker refuses,
- * and every line too long to read whole, is named on the log.
+ * and every such line too long to read whole, is named on the log.
  * @param path File to read.
  * @param what Name of the script for the log.
  * @param take Takes the words of a line.
@@ -251,7 +258,8 @@ static int load_script(const char *path, const char *what, ScriptLineFn take)
     for (unsigned long number = 1; read_line(f, line, &whole); ++number) {
         char *words[WORDS_MAX] = {0};
         const int count = split(line, words);
-        if (whole && (count == 0 || words[0][0] == '#'))
+        /* A comment of any length says nothing. */
+        if ((count > 0 && words[0][0] == '#') || (whole && count == 0))
             continue;
         if (!whole || !take(words, count)) {
             IN_Log(MOTECH_LOG_ERROR, "%s script line %lu refused", what, number);

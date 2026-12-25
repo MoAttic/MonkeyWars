@@ -172,6 +172,22 @@ static void replacing_a_key(void)
 }
 
 /**
+ * A caught modifier key binds by its name, takes the place of the one it replaces and is saved. Restores the factory binds.
+ */
+static void modifier_capture(void)
+{
+    MoTechConfig *config = IN_Config();
+    TEST_CHECK(UI_BindingCapture(0, IN_ACT_WALK, "lshift"));
+    capture_key(SDL_SCANCODE_RSHIFT);
+    TEST_CHECK(motech_config_binding(config, "lshift") == nullptr &&
+               !strcmp(motech_config_binding(config, "rshift"), "+p1_walk"));
+    char *text = saved_config();
+    TEST_CHECK(text && strstr(text, "bind rshift \"+p1_walk\"") != nullptr);
+    free(text);
+    TEST_CHECK(UI_BindingReset());
+}
+
+/**
  * Labels name pad buttons by position, mouse buttons by number and keys in capitals.
  */
 static void labels_are_display_text(void)
@@ -246,6 +262,7 @@ int main(void)
     pad_and_menu_capture();
     unbind_and_reset();
     replacing_a_key();
+    modifier_capture();
     labels_are_display_text();
     bad_targets_are_refused();
     tuning_rows_edit_cvars();

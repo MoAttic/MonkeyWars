@@ -333,6 +333,13 @@ static void test_binding_caps(void) {
     check(steel_cap_for_binding("", &c) == -1 && !c.icon[0] && !c.code[0], "an empty key is nothing");
     check(steel_cap_for_binding(NULL, &c) == -1, "a missing key is nothing");
     check(steel_cap_for_binding("g", NULL) == -1, "a missing output is refused");
+    /* Each side of each modifier has a keycap of its own in the pack, named after the key. */
+    static const char *const modifiers[] = {"lshift", "lctrl", "lalt", "rshift", "rctrl", "ralt"};
+    for (size_t i = 0; i < sizeof modifiers / sizeof *modifiers; ++i) {
+        char icon[STEEL_NAME_MAX];
+        (void)snprintf(icon, sizeof icon, "kb_%s", modifiers[i]);
+        check(steel_cap_for_binding(modifiers[i], &c) == 1 && is_icon(&c, icon), modifiers[i]);
+    }
 }
 
 static void test_emit(void) {

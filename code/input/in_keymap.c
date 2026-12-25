@@ -35,7 +35,9 @@ static const struct {
     {SDL_SCANCODE_DOWN, "down"}, {SDL_SCANCODE_LEFT, "left"}, {SDL_SCANCODE_RIGHT, "right"},
     {SDL_SCANCODE_F1, "f1"}, {SDL_SCANCODE_F2, "f2"}, {SDL_SCANCODE_F3, "f3"}, {SDL_SCANCODE_F4, "f4"},
     {SDL_SCANCODE_F5, "f5"}, {SDL_SCANCODE_F6, "f6"}, {SDL_SCANCODE_F7, "f7"}, {SDL_SCANCODE_F8, "f8"},
-    {SDL_SCANCODE_F9, "f9"}, {SDL_SCANCODE_F10, "f10"}, {SDL_SCANCODE_F11, "f11"}, {SDL_SCANCODE_F12, "f12"}};
+    {SDL_SCANCODE_F9, "f9"}, {SDL_SCANCODE_F10, "f10"}, {SDL_SCANCODE_F11, "f11"}, {SDL_SCANCODE_F12, "f12"},
+    {SDL_SCANCODE_LSHIFT, "lshift"}, {SDL_SCANCODE_LCTRL, "lctrl"}, {SDL_SCANCODE_LALT, "lalt"},
+    {SDL_SCANCODE_RSHIFT, "rshift"}, {SDL_SCANCODE_RCTRL, "rctrl"}, {SDL_SCANCODE_RALT, "ralt"}};
 
 #define KEYBOARD_KEY_COUNT (sizeof keyboard_keys / sizeof keyboard_keys[0])
 #define NAME_COUNT (KEYBOARD_KEY_COUNT + MOUSE_BUTTONS + PAD_KEYS)
@@ -373,7 +375,7 @@ static const struct {
 } factory[] = {
     {"w", "+p1_stick_up; +menu_up"}, {"s", "+p1_stick_down; +menu_down"}, {"a", "+p1_stick_left; +menu_left"},
     {"d", "+p1_stick_right; +menu_right"}, {"space", "+p1_r"}, {"tab", "+p1_a; +menu_options"}, {"q", "+p1_dright"},
-    {"e", "+p1_ddown"}, {"f", "+p1_dleft"}, {"c", "+p1_walk"}, {"escape", "+p1_start; +menu_back"},
+    {"e", "+p1_ddown"}, {"f", "+p1_dleft"}, {"lshift", "+p1_walk"}, {"lctrl", "+p1_z"}, {"escape", "+p1_start; +menu_back"},
     {"enter", "+menu_confirm"}, {"backspace", "+menu_back"}, {"up", "+menu_up"}, {"down", "+menu_down"},
     {"left", "+menu_left"}, {"right", "+menu_right"}, {"mouse1", "+p1_z; +menu_confirm"},
     {"mouse2", "+p1_b; +menu_back"}, {"pad0", "+r; +menu_confirm"}, {"pad1", "+dright; +menu_back"},

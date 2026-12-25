@@ -92,6 +92,58 @@ static void keyboard_moves_the_player(void)
 }
 
 /**
+ * Left Shift walks and Left Ctrl fires from the factory. Every modifier key binds, reaches the map and saves by its name.
+ */
+static void modifier_keys_bind_and_drive(void)
+{
+    static const struct {
+        int scancode;
+        const char *name;
+    } keys[] = {{SDL_SCANCODE_LSHIFT, "lshift"}, {SDL_SCANCODE_LCTRL, "lctrl"}, {SDL_SCANCODE_LALT, "lalt"},
+                {SDL_SCANCODE_RSHIFT, "rshift"}, {SDL_SCANCODE_RCTRL, "rctrl"}, {SDL_SCANCODE_RALT, "ralt"}};
+    IN_PadFrame frame;
+    InTest_Key(SDL_SCANCODE_W, true);
+    InTest_Key(SDL_SCANCODE_LSHIFT, true);
+    (void)InTest_Frame();
+    read_player(0, &frame);
+    TEST_CHECK(frame.stick_y == IN_STICK_MAX / 2);
+    InTest_Key(SDL_SCANCODE_LSHIFT, false);
+    InTest_Key(SDL_SCANCODE_W, false);
+    (void)InTest_Frame();
+    InTest_Key(SDL_SCANCODE_LCTRL, true);
+    (void)InTest_Frame();
+    read_player(0, &frame);
+    TEST_CHECK((frame.buttons & (unsigned)IN_PAD_Z) != 0 && IN_ActionDown(0, IN_ACT_Z));
+    InTest_Key(SDL_SCANCODE_LCTRL, false);
+    (void)InTest_Frame();
+    TEST_CHECK(!IN_ActionDown(0, IN_ACT_Z));
+    for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i) {
+        TEST_CHECK(IN_KeymapAssign(IN_Config(), keys[i].name, 0, IN_ACT_CUP) == MOTECH_OK);
+        InTest_Key(keys[i].scancode, true);
+        (void)InTest_Frame();
+        TEST_CHECK(IN_ActionDown(0, IN_ACT_CUP));
+        InTest_Key(keys[i].scancode, false);
+        (void)InTest_Frame();
+        TEST_CHECK(!IN_ActionDown(0, IN_ACT_CUP));
+        const char *bound[8];
+        const size_t count = IN_KeymapKeysFor(IN_Config(), 0, IN_ACT_CUP, bound, 8);
+        bool listed = false;
+        for (size_t k = 0; k < count; ++k)
+            listed = listed || !strcmp(bound[k], keys[i].name);
+        TEST_CHECK(listed);
+        char line[32];
+        (void)snprintf(line, sizeof line, "bind %s ", keys[i].name);
+        char *text = nullptr;
+        TEST_CHECK(motech_config_render(IN_Config(), &text) == MOTECH_OK && strstr(text, line) != nullptr);
+        free(text);
+        TEST_CHECK(IN_KeymapRelease(IN_Config(), keys[i].name, 0, IN_ACT_CUP) == MOTECH_OK);
+    }
+    TEST_CHECK(IN_KeymapFactory(IN_Config()) == MOTECH_OK);
+    (void)InTest_Frame();
+    IN_ClearMenuInputs();
+}
+
+/**
  * Mouse buttons and menu actions follow the factory binds.
  */
 static void mouse_and_menu_follow_binds(void)
@@ -503,6 +555,7 @@ int main(void)
 {
     builds_and_registers();
     keyboard_moves_the_player();
+    modifier_keys_bind_and_drive();
     mouse_and_menu_follow_binds();
     each_pad_has_its_own_menu();
     rebinding_follows_the_config();

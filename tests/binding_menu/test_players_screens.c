@@ -221,7 +221,12 @@ static void bindings_cells(void)
     TEST_CHECK(!strcmp(Players_CellKey(0, 0), "w") && Players_CellKey(0, 1) == nullptr);
     TEST_CHECK(!strcmp(words("bind.cell.0"), MWUI_CAP_MARK "cap/kb_w" MWUI_CAP_MARK));
     TEST_CHECK(!strcmp(words("bind.cell.1"), "NONE") && words("bind.cell.12") == nullptr);
+    TEST_CHECK(!strcmp(Players_CellKey(4, 0), "lshift") &&
+               !strcmp(words("bind.cell.8"), MWUI_CAP_MARK "cap/kb_lshift" MWUI_CAP_MARK));
     Players_CategoryTurn(1);
+    /* Fire is on Left Ctrl and on the left mouse button. */
+    TEST_CHECK(!strcmp(Players_CellKey(2, 0), "lctrl") && !strcmp(Players_CellKey(2, 1), "mouse1") &&
+               !strcmp(words("bind.cell.4"), MWUI_CAP_MARK "cap/kb_lctrl" MWUI_CAP_MARK));
     /* Previous and Next Weapon are on the mouse wheel beside their key. */
     TEST_CHECK(!strcmp(Players_CellKey(4, 0), "f") && !strcmp(words("bind.cell.9"), MWUI_CAP_MARK "cap/mouse_wheel_up" MWUI_CAP_MARK));
     Players_CategoryTurn(1);

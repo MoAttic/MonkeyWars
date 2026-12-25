@@ -51,6 +51,11 @@ _Static_assert(PACK_CULL_NONE == R_CULL_NONE && PACK_CULL_BACK == R_CULL_BACK, "
 /** Room for one image path of a material, its end included. */
 enum { PACK_IMAGE_PATH_BYTES = 128 };
 
+/** Game frames each image of a level material shows, as a level file holds no time of its own. */
+enum { PACK_LEVEL_FRAME_TICKS = 4 };
+
+typedef struct Com_Json Com_Json;
+
 /**
  * Material description parsed from a pack GLB model.
  * images holds the pack path of every variation of the texture, image_count of them, null for an untextured material.
@@ -161,6 +166,19 @@ int Pack_ModelLoadVariant(MoTechVfs *vfs, uint32_t id, uint32_t variant, Pack_Mo
  * @return The statuses of Pack_ModelLoad.
  */
 int Pack_ModelLoadPath(MoTechVfs *vfs, const char *path, Pack_Model *out);
+
+/**
+ * Builds one model for each mesh of a level GLB held in memory. A level material names its images in its extras and
+ * has no prim, env or glTF texture: it gets white prim and black env, and a plain one puts its baseColorFactor into
+ * the vertex colours.
+ * @param bytes The file.
+ * @param size The file length.
+ * @param models Receives the models, one for each mesh. Each is freed with Pack_ModelFree, the array with free.
+ * @param count Receives their number.
+ * @param doc Receives the glTF document for the nodes, freed with Com_JsonFree.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM. All outputs are empty on failure.
+ */
+int Pack_ModelLoadLevel(const void *bytes, size_t size, Pack_Model **models, uint32_t *count, Com_Json **doc);
 
 /**
  * Releases all heap arrays owned by a Pack_Model and zeros the struct.

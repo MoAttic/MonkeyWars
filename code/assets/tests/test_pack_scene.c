@@ -1,0 +1,104 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The level GLB reader: nested nodes, world boxes, the two material lists, plain materials and the refusals. */
+#include "assets/pack_scene.h"
+
+#include "pack_fixture.h"
+#include "renderer/r_model.h"
+
+/* One triangle of u32 indices used by two meshes: a plain tinted one and one with images. */
+#define SCENE_JSON(materials, nodes)                                                                               \
+    "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":48}],"                                          \
+    "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},"                                          \
+    "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":12}],"                                                         \
+    "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"                      \
+    "{\"bufferView\":1,\"componentType\":5125,\"count\":3,\"type\":\"SCALAR\"}],"                                  \
+    "\"materials\":[" materials "],\"meshes\":["                                                                   \
+    "{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1,\"material\":0}]},"                           \
+    "{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1,\"material\":1}]}],"                          \
+    "\"nodes\":[" nodes "]}"
+
+#define PLAIN "{\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.5,1,0,1]}}"
+#define IMAGES(list) "{\"extras\":{\"image\":\"a.png\"," list ":[\"a.png\",\"b.png\"],\"mirror_s\":true}}"
+#define MOVED "[1,0,0,0,0,1,0,0,0,0,1,0,10,0,0,1]"
+#define TREE                                                                                                       \
+    "{\"mesh\":0,\"matrix\":" MOVED "},{\"mesh\":1,\"name\":\"lift1\",\"extras\":{\"variation\":1}},"               \
+    "{\"children\":[0,1],\"matrix\":" MOVED "}"
+
+/**
+ * Writes one level file and loads it.
+ * @param json The glTF JSON.
+ * @param scene Receives the scene.
+ * @return The status of Pack_SceneLoad.
+ */
+static int load(const char *json, Pack_Scene *scene)
+{
+    uint8_t bin[48] = {0}, file[4096];
+    const float vertices[9] = {0, 0, 0, 1, 0, 0, 0, 2, 0};
+    const uint32_t indices[3] = {0, 1, 2};
+    memcpy(bin, vertices, sizeof vertices);
+    memcpy(bin + 36, indices, sizeof indices);
+    char root[64], why[256] = "";
+    fx_tree(root, sizeof root);
+    fx_write(root, "base", "level.glb", file, fx_glb(file, json, bin, sizeof bin));
+    MoTechVfs *vfs = fx_mount(root, nullptr);
+    const int status = Pack_SceneLoad(vfs, "level.glb", scene, why, sizeof why);
+    CHECK((status == MOTECH_OK) == (why[0] == '\0'));
+    motech_vfs_destroy(vfs);
+    fx_drop(root);
+    return status;
+}
+
+/** Checks the models, the multiplied matrices, the boxes and the variations. */
+static void test_load(void)
+{
+    Pack_Scene scene;
+    CHECK(load(SCENE_JSON(PLAIN "," IMAGES("\"variations\""), TREE), &scene) == MOTECH_OK);
+    CHECK(scene.model_count == 2 && scene.node_count == 2);
+    if (scene.node_count != 2) return;
+    CHECK(scene.nodes[0].matrix[12] == 20.0f && scene.nodes[1].matrix[12] == 10.0f);
+    CHECK(scene.nodes[0].low[0] == 20.0f && scene.nodes[0].high[0] == 21.0f && scene.nodes[0].high[1] == 2.0f);
+    CHECK(scene.nodes[0].variation == R_VARIATION_CYCLE && scene.nodes[1].variation == 1);
+    CHECK(scene.nodes[0].name[0] == '\0' && strcmp(scene.nodes[1].name, "lift1") == 0);
+    const R_MaterialDef *plain = &scene.models[0].materials[0];
+    CHECK(scene.models[0].material_count == 1 && plain->image_count == 0 && plain->prim[0] == 255);
+    CHECK(plain->env[0] == 0 && plain->env[3] == 255);
+    CHECK(scene.models[0].vertices[0].color[0] == 0.5f && scene.models[0].vertices[0].color[2] == 0.0f);
+    const R_MaterialDef *textured = &scene.models[1].materials[0];
+    CHECK(textured->image_count == 2 && textured->frame_ticks == PACK_LEVEL_FRAME_TICKS);
+    CHECK(textured->wrap_u == PACK_WRAP_MIRROR && textured->wrap_v == PACK_WRAP_REPEAT);
+    Pack_SceneFree(&scene);
+    CHECK(load(SCENE_JSON(PLAIN "," IMAGES("\"frames\""), TREE), &scene) == MOTECH_OK);
+    CHECK(scene.node_count == 2 && scene.nodes[1].variation == R_VARIATION_CYCLE);
+    Pack_SceneFree(&scene);
+}
+
+/** Checks that each defect refuses the file and leaves the scene empty. */
+static void test_refusals(void)
+{
+    static const char *const bad[] = {
+        SCENE_JSON(PLAIN ",{\"extras\":{\"prim\":[1,2,3,4]}}", TREE),
+        SCENE_JSON(PLAIN ",{\"extras\":{\"image\":\"a.png\"}}", TREE),
+        SCENE_JSON(PLAIN ",{\"extras\":{\"frames\":[\"a.png\"]}}", TREE),
+        SCENE_JSON(PLAIN ",{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}", TREE),
+        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":2}"),
+        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":0,\"translation\":[1,0,0]}"),
+        SCENE_JSON(PLAIN "," PLAIN, "{\"mesh\":0,\"children\":[1]},{\"children\":[0]}"),
+        SCENE_JSON(PLAIN "," PLAIN, "{\"name\":\"empty\"}"),
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        Pack_Scene scene;
+        CHECK(load(bad[i], &scene) == MOTECH_ERR_FORMAT);
+        CHECK(scene.models == nullptr && scene.nodes == nullptr);
+    }
+}
+
+/**
+ * Runs the scene reader tests.
+ * @return 0 when every check passed.
+ */
+int main(void)
+{
+    test_load();
+    test_refusals();
+    return failures ? 1 : 0;
+}

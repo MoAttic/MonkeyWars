@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file pack_model.c
- * @brief The GLB reader of the pack: meshes, one skin, materials by image URI and animation cues in the root extras.
+ * @brief The GLB reader of the pack: meshes, one skin, materials by image URI and animation cues in the root extras,
+ *        and the one model for each mesh of a level file, whose materials name their images in their extras.
  *        The JSON chunk is read with com_json and the binary chunk is read in place. Every defect of the file is
  *        MOTECH_ERR_FORMAT, there is no default model.
  */
@@ -317,6 +318,29 @@ static bool wrap_of(uint32_t code, uint32_t *out)
 }
 
 /**
+ * Reads the image list of a material.
+ * @param list The paths.
+ * @param base The path that must stand first.
+ * @param def The material being filled.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
+ */
+static int read_images(const Com_Json *list, const char *base, R_MaterialDef *def)
+{
+    const size_t count = Com_JsonIsArray(list) ? Com_JsonSize(list) : 0;
+    if (!count || count > UINT32_MAX) return MOTECH_ERR_FORMAT;
+    def->images = calloc(count, sizeof *def->images);
+    if (!def->images) return MOTECH_ERR_NOMEM;
+    for (size_t i = 0; i < count; ++i) {
+        size_t length = 0;
+        const char *path = Com_JsonGetString(Com_JsonAt(list, i), &length);
+        if (!path || length >= sizeof def->images[i] || !motech_pack_path_valid(path)) return MOTECH_ERR_FORMAT;
+        memcpy(def->images[i], path, length + 1);
+        def->image_count = (uint32_t)(i + 1);
+    }
+    return strcmp(def->images[0], base) == 0 ? MOTECH_OK : MOTECH_ERR_FORMAT;
+}
+
+/**
  * Reads the texture variations of a textured material: the image paths and how long each shows when a draw cycles them.
  * A pack from before the variations has no list, and its walls would all wear the first image, so it is refused.
  * @param material The glTF material object.
@@ -329,19 +353,9 @@ static int read_variations(const Com_Json *material, const char *base, R_Materia
     const Com_Json *extras = Com_JsonMember(material, "extras");
     const Com_Json *list = Com_JsonMember(extras, "variations");
     const size_t count = Com_JsonIsArray(list) ? Com_JsonSize(list) : 0;
-    if (!count || count > UINT32_MAX || !get_uint(extras, "frame_ticks", &def->frame_ticks) ||
-        (count > 1 && def->frame_ticks == 0))
+    if (!get_uint(extras, "frame_ticks", &def->frame_ticks) || (count > 1 && def->frame_ticks == 0))
         return MOTECH_ERR_FORMAT;
-    def->images = calloc(count, sizeof *def->images);
-    if (!def->images) return MOTECH_ERR_NOMEM;
-    for (size_t i = 0; i < count; ++i) {
-        size_t length = 0;
-        const char *path = Com_JsonGetString(Com_JsonAt(list, i), &length);
-        if (!path || length >= sizeof def->images[i] || !motech_pack_path_valid(path)) return MOTECH_ERR_FORMAT;
-        memcpy(def->images[i], path, length + 1);
-        def->image_count = (uint32_t)(i + 1);
-    }
-    return strcmp(def->images[0], base) == 0 ? MOTECH_OK : MOTECH_ERR_FORMAT;
+    return read_images(list, base, def);
 }
 
 /**
@@ -398,6 +412,93 @@ static int read_material_image(const Com_Json *doc, const Com_Json *material, R_
 }
 
 /**
+ * Sets the glTF defaults of a material.
+ * @param def The material.
+ */
+static void material_defaults(R_MaterialDef *def)
+{
+    def->wrap_u = PACK_WRAP_REPEAT;
+    def->wrap_v = PACK_WRAP_REPEAT;
+    def->filter = PACK_FILTER_LINEAR;
+    def->alpha_mode = PACK_ALPHA_OPAQUE;
+    def->alpha_cutoff = 0.5f;
+}
+
+/**
+ * Reads the alpha mode, the alpha cutoff and the face culling of a material.
+ * @param material The glTF material object.
+ * @param def The material being filled.
+ * @return MOTECH_OK or MOTECH_ERR_FORMAT.
+ */
+static int read_material_state(const Com_Json *material, R_MaterialDef *def)
+{
+    if (Com_JsonContains(material, "alphaMode")) {
+        const char *mode = Com_JsonGetString(Com_JsonMember(material, "alphaMode"), nullptr);
+        if (mode && strcmp(mode, "OPAQUE") == 0) def->alpha_mode = PACK_ALPHA_OPAQUE;
+        else if (mode && strcmp(mode, "MASK") == 0) def->alpha_mode = PACK_ALPHA_MASK;
+        else if (mode && strcmp(mode, "BLEND") == 0) def->alpha_mode = PACK_ALPHA_BLEND;
+        else return MOTECH_ERR_FORMAT;
+    }
+    if (Com_JsonContains(material, "alphaCutoff")) {
+        const Com_Json *cutoff = Com_JsonMember(material, "alphaCutoff");
+        if (!Com_JsonIsNumber(cutoff)) return MOTECH_ERR_FORMAT;
+        def->alpha_cutoff = (float)Com_JsonGetNumber(cutoff);
+    }
+    def->cull_mode = Com_JsonGetBool(Com_JsonMember(material, "doubleSided")) ? PACK_CULL_NONE : PACK_CULL_BACK;
+    return MOTECH_OK;
+}
+
+/**
+ * Reads one material of a level file.
+ * @param material The glTF material object.
+ * @param def The material being filled.
+ * @param tint Receives the colour factor of the vertices, white for a textured material.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
+ */
+static int read_level_material(const Com_Json *material, R_MaterialDef *def, float tint[4])
+{
+    static const char *const known[] = {"image", "frames", "variations", "mirror_s", "source_flags"};
+    const Com_Json *pbr = Com_JsonMember(material, "pbrMetallicRoughness");
+    const Com_Json *extras = Com_JsonMember(material, "extras");
+    if (!Com_JsonIsObject(material) || Com_JsonContains(pbr, "baseColorTexture") ||
+        (Com_JsonContains(material, "extras") && !Com_JsonIsObject(extras)))
+        return MOTECH_ERR_FORMAT;
+    for (size_t i = 0; i < Com_JsonSize(extras); ++i) {
+        const char *key = Com_JsonKeyAt(extras, i, nullptr);
+        size_t k = 0;
+        while (k < sizeof known / sizeof *known && strcmp(key, known[k]) != 0) ++k;
+        if (k == sizeof known / sizeof *known) return MOTECH_ERR_FORMAT;
+    }
+    material_defaults(def);
+    memset(def->prim, 255, sizeof def->prim);
+    def->env[3] = 255;
+    const Com_Json *factor = Com_JsonMember(pbr, "baseColorFactor");
+    if (factor && (!Com_JsonIsArray(factor) || Com_JsonSize(factor) != 4)) return MOTECH_ERR_FORMAT;
+    for (size_t c = 0; c < 4; ++c) {
+        const Com_Json *channel = Com_JsonAt(factor, c);
+        const double value = !factor ? 1.0 : Com_JsonIsNumber(channel) ? Com_JsonGetNumber(channel) : -1.0;
+        if (!(value >= 0.0 && value <= 1.0)) return MOTECH_ERR_FORMAT;
+        tint[c] = (float)value;
+    }
+    if (Com_JsonContains(extras, "mirror_s")) {
+        const Com_Json *mirror = Com_JsonMember(extras, "mirror_s");
+        if (!Com_JsonIsBool(mirror)) return MOTECH_ERR_FORMAT;
+        if (Com_JsonGetBool(mirror)) def->wrap_u = PACK_WRAP_MIRROR;
+    }
+    const bool frames = Com_JsonContains(extras, "frames"), variations = Com_JsonContains(extras, "variations");
+    if (Com_JsonContains(extras, "image")) {
+        const char *image = Com_JsonGetString(Com_JsonMember(extras, "image"), nullptr);
+        if (!image || frames == variations) return MOTECH_ERR_FORMAT;
+        const int status = read_images(Com_JsonMember(extras, frames ? "frames" : "variations"), image, def);
+        if (status != MOTECH_OK) return status;
+        if (def->image_count > 1) def->frame_ticks = PACK_LEVEL_FRAME_TICKS;
+    } else if (frames || variations) {
+        return MOTECH_ERR_FORMAT;
+    }
+    return read_material_state(material, def);
+}
+
+/**
  * Reads every material of the document.
  * @param doc The glTF document.
  * @param model Receives materials and material_count.
@@ -415,29 +516,13 @@ static int read_materials(const Com_Json *doc, Pack_Model *model)
     for (size_t i = 0; i < count; ++i) {
         const Com_Json *material = Com_JsonAt(list, i);
         R_MaterialDef *def = &model->materials[i];
-        def->wrap_u = PACK_WRAP_REPEAT;
-        def->wrap_v = PACK_WRAP_REPEAT;
-        def->filter = PACK_FILTER_LINEAR;
-        def->alpha_mode = PACK_ALPHA_OPAQUE;
-        def->alpha_cutoff = 0.5f;
+        material_defaults(def);
         if (!Com_JsonIsObject(material) || !read_color(material, "prim", def->prim) ||
             !read_color(material, "env", def->env))
             return MOTECH_ERR_FORMAT;
-        const int status = read_material_image(doc, material, def);
+        int status = read_material_image(doc, material, def);
+        if (status == MOTECH_OK) status = read_material_state(material, def);
         if (status != MOTECH_OK) return status;
-        if (Com_JsonContains(material, "alphaMode")) {
-            const char *mode = Com_JsonGetString(Com_JsonMember(material, "alphaMode"), nullptr);
-            if (mode && strcmp(mode, "OPAQUE") == 0) def->alpha_mode = PACK_ALPHA_OPAQUE;
-            else if (mode && strcmp(mode, "MASK") == 0) def->alpha_mode = PACK_ALPHA_MASK;
-            else if (mode && strcmp(mode, "BLEND") == 0) def->alpha_mode = PACK_ALPHA_BLEND;
-            else return MOTECH_ERR_FORMAT;
-        }
-        if (Com_JsonContains(material, "alphaCutoff")) {
-            const Com_Json *cutoff = Com_JsonMember(material, "alphaCutoff");
-            if (!Com_JsonIsNumber(cutoff)) return MOTECH_ERR_FORMAT;
-            def->alpha_cutoff = (float)Com_JsonGetNumber(cutoff);
-        }
-        def->cull_mode = Com_JsonGetBool(Com_JsonMember(material, "doubleSided")) ? PACK_CULL_NONE : PACK_CULL_BACK;
         if (!get_uint_or(Com_JsonMember(material, "extras"), "blend_mode", 0, &def->blend_mode)) return MOTECH_ERR_FORMAT;
     }
     return MOTECH_OK;
@@ -448,19 +533,21 @@ static int read_materials(const Com_Json *doc, Pack_Model *model)
  * @param doc The glTF document.
  * @param glb The chunks.
  * @param primitive The glTF primitive object.
+ * @param material The material of the model that the part wears.
  * @param model The model being built.
  * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
  */
-static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *primitive, Pack_Model *model)
+static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *primitive, uint32_t material,
+                         Pack_Model *model)
 {
     const Com_Json *attributes = Com_JsonMember(primitive, "attributes");
     uint32_t position_index = 0, uv_index = 0, color_index = 0, joints_index = 0, index_index = 0, normal_index = 0;
-    uint32_t material = 0, mode = 0, bone = 0;
+    uint32_t mode = 0, bone = 0;
     Accessor position, uv = {0}, color = {0}, joints = {0}, indices, normal = {0};
     if (!Com_JsonIsObject(primitive) || !get_uint(attributes, "POSITION", &position_index) ||
         !get_uint_or(primitive, "mode", GLTF_TRIANGLES, &mode) || mode != GLTF_TRIANGLES ||
-        !get_uint(primitive, "indices", &index_index) || !get_uint(primitive, "material", &material) ||
-        material >= model->material_count || accessor_open(doc, glb, position_index, &position) != MOTECH_OK ||
+        !get_uint(primitive, "indices", &index_index) || material >= model->material_count ||
+        accessor_open(doc, glb, position_index, &position) != MOTECH_OK ||
         accessor_open(doc, glb, index_index, &indices) != MOTECH_OK)
         return MOTECH_ERR_FORMAT;
     if (position.components != 3 || position.type != GLTF_FLOAT || indices.components != 1 ||
@@ -593,11 +680,55 @@ static int read_meshes(const Com_Json *doc, const Glb *glb, Pack_Model *model)
         const Com_Json *primitives = Com_JsonMember(Com_JsonAt(meshes, m), "primitives");
         if (!Com_JsonIsArray(primitives)) return MOTECH_ERR_FORMAT;
         for (size_t p = 0; p < Com_JsonSize(primitives); ++p) {
-            const int status = add_primitive(doc, glb, Com_JsonAt(primitives, p), model);
+            const Com_Json *primitive = Com_JsonAt(primitives, p);
+            uint32_t material = 0;
+            if (!get_uint(primitive, "material", &material)) return MOTECH_ERR_FORMAT;
+            const int status = add_primitive(doc, glb, primitive, material, model);
             if (status != MOTECH_OK) return status;
         }
     }
     return model->part_count ? MOTECH_OK : MOTECH_ERR_FORMAT;
+}
+
+/**
+ * Builds the model of one mesh of a level file. It holds the materials its primitives use and no others.
+ * @param doc The glTF document.
+ * @param glb The chunks.
+ * @param mesh The glTF mesh object.
+ * @param model The model being built.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
+ */
+static int read_level_mesh(const Com_Json *doc, const Glb *glb, const Com_Json *mesh, Pack_Model *model)
+{
+    const Com_Json *primitives = Com_JsonMember(mesh, "primitives");
+    const size_t count = Com_JsonIsArray(primitives) ? Com_JsonSize(primitives) : 0;
+    if (!count) return MOTECH_ERR_FORMAT;
+    uint32_t *used = calloc(count, sizeof *used); /* the file material of each model material */
+    float (*tint)[4] = calloc(count, sizeof *tint);
+    model->materials = calloc(count, sizeof *model->materials);
+    int status = used && tint && model->materials ? MOTECH_OK : MOTECH_ERR_NOMEM;
+    for (size_t p = 0; status == MOTECH_OK && p < count; ++p) {
+        const Com_Json *primitive = Com_JsonAt(primitives, p);
+        uint32_t source = 0, local = 0;
+        if (!get_uint(primitive, "material", &source)) {
+            status = MOTECH_ERR_FORMAT;
+            break;
+        }
+        while (local < model->material_count && used[local] != source) ++local;
+        if (local == model->material_count) {
+            used[local] = source;
+            ++model->material_count;
+            status = read_level_material(item(Com_JsonMember(doc, "materials"), source), &model->materials[local],
+                                         tint[local]);
+        }
+        const uint32_t first = model->vertex_count;
+        if (status == MOTECH_OK) status = add_primitive(doc, glb, primitive, local, model);
+        for (uint32_t v = first; status == MOTECH_OK && v < model->vertex_count; ++v)
+            for (uint32_t c = 0; c < 4; ++c) model->vertices[v].color[c] *= tint[local][c];
+    }
+    free(used);
+    free(tint);
+    return status;
 }
 
 /**
@@ -653,6 +784,33 @@ static int model_parse(const uint8_t *bytes, size_t size, Pack_Model *model)
     Com_JsonFree(doc);
     if (status != MOTECH_OK) Pack_ModelFree(model);
     return status;
+}
+
+int Pack_ModelLoadLevel(const void *bytes, size_t size, Pack_Model **models, uint32_t *count, Com_Json **doc)
+{
+    *models = nullptr;
+    *count = 0;
+    *doc = nullptr;
+    Glb glb;
+    int status = glb_split(bytes, size, &glb);
+    if (status != MOTECH_OK) return status;
+    Com_Json *json = Com_JsonParse(glb.json, glb.json_size);
+    const Com_Json *meshes = Com_JsonMember(json, "meshes");
+    const size_t total = Com_JsonIsArray(meshes) ? Com_JsonSize(meshes) : 0;
+    Pack_Model *built = total && total <= UINT32_MAX ? calloc(total, sizeof *built) : nullptr;
+    if (!built) status = total ? MOTECH_ERR_NOMEM : MOTECH_ERR_FORMAT;
+    for (size_t m = 0; status == MOTECH_OK && m < total; ++m)
+        status = read_level_mesh(json, &glb, Com_JsonAt(meshes, m), &built[m]);
+    if (status != MOTECH_OK) {
+        for (size_t m = 0; built && m < total; ++m) Pack_ModelFree(&built[m]);
+        free(built);
+        Com_JsonFree(json);
+        return status;
+    }
+    *models = built;
+    *count = (uint32_t)total;
+    *doc = json;
+    return MOTECH_OK;
 }
 
 int Pack_ModelLoadPath(MoTechVfs *vfs, const char *path, Pack_Model *out)

@@ -1,0 +1,126 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The arena reader: level.json, the solid mesh, one lift and the refusals. */
+#include "assets/pack_arena.h"
+
+#include "pack_fixture.h"
+
+#define ARENA "levels/fixture/yard"
+#define LIFT                                                                                                       \
+    "{\"object\":1,\"actor\":2,\"instance\":0,\"node\":\"lift1\",\"collision\":\"" ARENA "/lift1.bin\","           \
+    "\"stops\":[[0,0,0],[0,3,0]],\"speed\":1.5,\"rest\":[2,4]}"
+#define LEVEL(surfaces, lifts, more)                                                                               \
+    "{\"schema\":\"motech.level/1\",\"name\":\"yard\",\"geometry\":\"" ARENA "/level.glb\","                       \
+    "\"collision\":\"" ARENA "/collision.bin\",\"surfaces\":[" surfaces "],\"starts\":[],\"instances\":[],"        \
+    "\"pickups\":[],\"lifts\":[" lifts "]" more "}"
+#define SURFACES "{\"solid\":true},{\"solid\":false,\"water_y\":-0.5,\"damage\":2}"
+
+static const char *const GLB_JSON =
+    "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":44}],"
+    "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},"
+    "{\"buffer\":0,\"byteOffset\":36,\"byteLength\":6}],"
+    "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
+    "{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"}],\"materials\":[{}],"
+    "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1,\"material\":0}]}],"
+    "\"nodes\":[{\"mesh\":0},{\"mesh\":0,\"name\":\"lift1\"}]}";
+
+/**
+ * Builds a mesh of one triangle, padded to four bytes as the writer pads it.
+ * @param out At least 68 bytes.
+ * @param last The third vertex number.
+ * @param surface The surface of the triangle.
+ * @return The file size.
+ */
+static size_t mtlm(uint8_t *out, uint32_t last, uint16_t surface)
+{
+    const uint32_t header[3] = {1, 3, 1}, triangle[3] = {0, 1, last};
+    const float vertices[9] = {0, 0, 0, 0, 0, 1, 1, 0, 0};
+    memset(out, 0, 68);
+    memcpy(out, "MTLM", 4);
+    memcpy(out + 4, header, sizeof header);
+    memcpy(out + 16, vertices, sizeof vertices);
+    memcpy(out + 52, triangle, sizeof triangle);
+    memcpy(out + 64, &surface, sizeof surface);
+    return 68;
+}
+
+/**
+ * Writes an arena and loads it.
+ * @param level The text of level.json.
+ * @param last The third vertex number of the solid mesh.
+ * @param surface The surface of its triangle.
+ * @param file Receives the arena.
+ * @return The status of Pack_ArenaLoad.
+ */
+static int load(const char *level, uint32_t last, uint16_t surface, Pack_ArenaFile *file)
+{
+    uint8_t mesh[68], bin[44] = {0}, glb[2048];
+    const uint16_t indices[3] = {0, 1, 2};
+    memcpy(bin + 36, indices, sizeof indices);
+    char root[64], why[256] = "";
+    fx_tree(root, sizeof root);
+    fx_write(root, "base", ARENA "/level.json", level, strlen(level));
+    fx_write(root, "base", ARENA "/level.glb", glb, fx_glb(glb, GLB_JSON, bin, sizeof bin));
+    fx_write(root, "base", ARENA "/collision.bin", mesh, mtlm(mesh, last, surface));
+    fx_write(root, "base", ARENA "/lift1.bin", mesh, mtlm(mesh, 2, 0));
+    MoTechVfs *vfs = fx_mount(root, nullptr);
+    const int status = Pack_ArenaLoad(vfs, ARENA, file, why, sizeof why);
+    CHECK((status == MOTECH_OK) == (why[0] == '\0'));
+    motech_vfs_destroy(vfs);
+    fx_drop(root);
+    return status;
+}
+
+/** Checks every field of a whole arena. */
+static void test_load(void)
+{
+    Pack_ArenaFile file;
+    CHECK(load(LEVEL(SURFACES, LIFT, ",\"nav\":{}"), 2, 1, &file) == MOTECH_OK);
+    CHECK(file.surface_count == 2 && file.lift_count == 1);
+    if (file.surface_count != 2 || file.lift_count != 1) return;
+    CHECK(file.surfaces[0].solid && !file.surfaces[0].wet && file.surfaces[0].damage == 0.0f);
+    CHECK(!file.surfaces[1].solid && file.surfaces[1].wet && file.surfaces[1].water_y == -0.5f);
+    CHECK(file.surfaces[1].damage == 2.0f);
+    CHECK(file.solid.vert_count == 3 && file.solid.tri_count == 1 && file.solid.size == 68);
+    CHECK(file.solid.verts[2][0] == 1.0f && file.solid.tris[0][2] == 2 && file.solid.surface[0] == 1);
+    CHECK(memcmp(file.solid.bytes, "MTLM", 4) == 0);
+    const Pack_Lift *lift = &file.lifts[0];
+    CHECK(lift->node == 1 && lift->stops[1][1] == 3.0f && lift->speed == 1.5f);
+    CHECK(lift->rest[0] == 2.0f && lift->rest[1] == 4.0f && lift->mesh.tri_count == 1);
+    CHECK(file.scene.model_count == 1 && file.scene.node_count == 2);
+    Pack_ArenaFree(&file);
+    CHECK(file.surfaces == nullptr && file.lifts == nullptr && file.solid.bytes == nullptr);
+}
+
+/** Checks that each defect refuses the arena and leaves it empty. */
+static void test_refusals(void)
+{
+    static const struct {
+        const char *level;
+        uint32_t last;
+        uint16_t surface;
+    } bad[] = {
+        {LEVEL(SURFACES, "", ",\"extra\":1"), 2, 0},
+        {LEVEL(SURFACES ",{\"solid\":true,\"ice\":true}", "", ""), 2, 0},
+        {LEVEL("{\"damage\":1}", "", ""), 2, 0},
+        {LEVEL(SURFACES, "{\"node\":\"lift1\"}", ""), 2, 0},
+        {LEVEL(SURFACES, LIFT, ""), 3, 0},
+        {LEVEL(SURFACES, LIFT, ""), 2, 2},
+        {"{\"schema\":\"motech.level/2\"}", 2, 0},
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        Pack_ArenaFile file;
+        CHECK(load(bad[i].level, bad[i].last, bad[i].surface, &file) == MOTECH_ERR_FORMAT);
+        CHECK(file.surfaces == nullptr && file.solid.bytes == nullptr && file.scene.nodes == nullptr);
+    }
+}
+
+/**
+ * Runs the arena reader tests.
+ * @return 0 when every check passed.
+ */
+int main(void)
+{
+    test_load();
+    test_refusals();
+    return failures ? 1 : 0;
+}

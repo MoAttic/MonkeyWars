@@ -1,0 +1,252 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file pack_arena.c
+ * @brief The reader of one arena directory. level.json is motech.level/1: a member outside its schema refuses the file,
+ *        the members the game does not read are skipped. The solid mesh and the lift meshes are MTLM version 1, their
+ *        surface numbers are those of level.json. Nothing has a default that the schema does not give.
+ */
+#include "assets/pack_arena.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "qcommon/com_json.h"
+
+enum { MTLM_HEADER_BYTES = 16, ARENA_PATH_BYTES = 256 };
+
+/**
+ * Writes the one line of a refusal.
+ * @param why Receives the line.
+ * @param capacity Size of why.
+ * @param path The file.
+ * @param reason What is wrong with it.
+ * @param status The status to hand back.
+ * @return status.
+ */
+static int refuse(char *why, size_t capacity, const char *path, const char *reason, int status)
+{
+    (void)snprintf(why, capacity, "%s: %s", path, reason);
+    return status;
+}
+
+/**
+ * Tells whether a value is an object that holds no member outside a list.
+ * @param object The value.
+ * @param names The members of the schema, separated and closed by spaces.
+ * @return true for such an object.
+ */
+static bool members_within(const Com_Json *object, const char *names)
+{
+    if (!Com_JsonIsObject(object)) return false;
+    for (size_t i = 0; i < Com_JsonSize(object); ++i) {
+        size_t length = 0;
+        const char *key = Com_JsonKeyAt(object, i, &length);
+        const char *at = strstr(names, key);
+        while (at && !((at == names || at[-1] == ' ') && at[length] == ' ')) at = strstr(at + 1, key);
+        if (!length || !at || strchr(key, ' ')) return false;
+    }
+    return true;
+}
+
+/**
+ * Reads a finite number.
+ * @param value The value.
+ * @param out Receives it.
+ * @return true for a finite number.
+ */
+static bool number(const Com_Json *value, float *out)
+{
+    *out = (float)Com_JsonGetNumber(value);
+    return Com_JsonIsNumber(value) && isfinite(*out);
+}
+
+/**
+ * Reads an array of a fixed count of finite numbers.
+ * @param list The array.
+ * @param out Receives them.
+ * @param count How many it must hold.
+ * @return true when it holds exactly those.
+ */
+static bool numbers(const Com_Json *list, float *out, size_t count)
+{
+    if (!Com_JsonIsArray(list) || Com_JsonSize(list) != count) return false;
+    for (size_t i = 0; i < count; ++i)
+        if (!number(Com_JsonAt(list, i), &out[i])) return false;
+    return true;
+}
+
+/**
+ * Reads a pack path.
+ * @param object The object.
+ * @param key The member.
+ * @return The path, nullptr when the member holds no valid one.
+ */
+static const char *path_member(const Com_Json *object, const char *key)
+{
+    const char *path = Com_JsonGetString(Com_JsonMember(object, key), nullptr);
+    return path && motech_pack_path_valid(path) ? path : nullptr;
+}
+
+/**
+ * Reads a solid mesh. The arrays point into the file bytes.
+ * @param vfs The file system.
+ * @param path The file.
+ * @param surfaces The number of surfaces a triangle may name.
+ * @param mesh Receives the mesh. Its bytes are freed by Pack_ArenaFree, also after a refusal.
+ * @param why Receives a refusal.
+ * @param capacity Size of why.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int load_mesh(MoTechVfs *vfs, const char *path, uint32_t surfaces, Pack_CollisionMesh *mesh, char *why,
+                     size_t capacity)
+{
+    const int status = motech_vfs_read(vfs, path, &mesh->bytes, &mesh->size);
+    if (status != MOTECH_OK) return refuse(why, capacity, path, motech_status_name(status), status);
+    uint8_t *bytes = mesh->bytes;
+    uint32_t header[4] = {0};
+    if (mesh->size >= MTLM_HEADER_BYTES) memcpy(header, bytes, sizeof header);
+    const uint64_t need = MTLM_HEADER_BYTES + 12u * (uint64_t)header[2] + 14u * (uint64_t)header[3];
+    /* The writer pads the file to four bytes. */
+    if (mesh->size < MTLM_HEADER_BYTES || memcmp(bytes, "MTLM", 4) != 0 || header[1] != 1 || !header[2] || !header[3] ||
+        mesh->size < need || mesh->size - need > 3)
+        return refuse(why, capacity, path, "not a whole MTLM of version 1", MOTECH_ERR_FORMAT);
+    mesh->vert_count = header[2];
+    mesh->tri_count = header[3];
+    mesh->verts = (float (*)[3])(bytes + MTLM_HEADER_BYTES);
+    mesh->tris = (uint32_t (*)[3])(bytes + MTLM_HEADER_BYTES + 12u * (size_t)header[2]);
+    mesh->surface = (uint16_t *)(mesh->tris + header[3]);
+    for (uint32_t v = 0; v < mesh->vert_count; ++v)
+        for (int axis = 0; axis < 3; ++axis)
+            if (!isfinite(mesh->verts[v][axis]))
+                return refuse(why, capacity, path, "a vertex is not finite", MOTECH_ERR_FORMAT);
+    for (uint32_t t = 0; t < mesh->tri_count; ++t) {
+        for (int corner = 0; corner < 3; ++corner)
+            if (mesh->tris[t][corner] >= mesh->vert_count)
+                return refuse(why, capacity, path, "a triangle names a vertex past the end", MOTECH_ERR_FORMAT);
+        if (mesh->surface[t] >= surfaces)
+            return refuse(why, capacity, path, "a triangle names a surface level.json lacks", MOTECH_ERR_FORMAT);
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Reads the surfaces.
+ * @param list The surfaces array.
+ * @param out Receives them.
+ * @return MOTECH_OK, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
+ */
+static int read_surfaces(const Com_Json *list, Pack_ArenaFile *out)
+{
+    const size_t count = Com_JsonIsArray(list) ? Com_JsonSize(list) : 0;
+    if (!count || count > UINT16_MAX + 1u) return MOTECH_ERR_FORMAT;
+    out->surfaces = calloc(count, sizeof *out->surfaces);
+    if (!out->surfaces) return MOTECH_ERR_NOMEM;
+    out->surface_count = (uint32_t)count;
+    for (size_t i = 0; i < count; ++i) {
+        const Com_Json *entry = Com_JsonAt(list, i);
+        const Com_Json *solid = Com_JsonMember(entry, "solid");
+        Pack_Surface *surface = &out->surfaces[i];
+        surface->wet = Com_JsonContains(entry, "water_y");
+        if (!members_within(entry, "solid water_y damage ") || !Com_JsonIsBool(solid) ||
+            (surface->wet && !number(Com_JsonMember(entry, "water_y"), &surface->water_y)) ||
+            (Com_JsonContains(entry, "damage") &&
+             (!number(Com_JsonMember(entry, "damage"), &surface->damage) || surface->damage < 0.0f)))
+            return MOTECH_ERR_FORMAT;
+        surface->solid = Com_JsonGetBool(solid);
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Reads one lift and its mesh.
+ * @param vfs The file system.
+ * @param json level.json, for the refusals.
+ * @param entry The lift.
+ * @param out The arena, whose scene is loaded.
+ * @param why Receives a refusal.
+ * @param capacity Size of why.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int read_lift(MoTechVfs *vfs, const char *json, const Com_Json *entry, Pack_ArenaFile *out, char *why,
+                     size_t capacity)
+{
+    Pack_Lift *lift = &out->lifts[out->lift_count++];
+    const char *node = Com_JsonGetString(Com_JsonMember(entry, "node"), nullptr);
+    const char *mesh = path_member(entry, "collision");
+    const Com_Json *stops = Com_JsonMember(entry, "stops");
+    if (!members_within(entry, "object actor instance node collision stops speed rest ") || !node || !node[0] ||
+        !mesh || !Com_JsonIsArray(stops) || Com_JsonSize(stops) != 2 ||
+        !numbers(Com_JsonAt(stops, 0), lift->stops[0], 3) || !numbers(Com_JsonAt(stops, 1), lift->stops[1], 3) ||
+        !number(Com_JsonMember(entry, "speed"), &lift->speed) || lift->speed < 0.0f ||
+        !numbers(Com_JsonMember(entry, "rest"), lift->rest, 2) || lift->rest[0] < 0.0f || lift->rest[1] < 0.0f)
+        return refuse(why, capacity, json, "a lift is not as the schema has it", MOTECH_ERR_FORMAT);
+    while (lift->node < out->scene.node_count && strcmp(out->scene.nodes[lift->node].name, node) != 0) ++lift->node;
+    if (lift->node == out->scene.node_count)
+        return refuse(why, capacity, json, "a lift names a node the geometry lacks", MOTECH_ERR_FORMAT);
+    return load_mesh(vfs, mesh, out->surface_count, &lift->mesh, why, capacity);
+}
+
+/**
+ * Reads what a parsed level.json names.
+ * @param vfs The file system.
+ * @param json Its path.
+ * @param doc The document.
+ * @param out Receives the arena.
+ * @param why Receives a refusal.
+ * @param capacity Size of why.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int read_level(MoTechVfs *vfs, const char *json, const Com_Json *doc, Pack_ArenaFile *out, char *why,
+                      size_t capacity)
+{
+    const char *schema = Com_JsonGetString(Com_JsonMember(doc, "schema"), nullptr);
+    const char *geometry = path_member(doc, "geometry"), *collision = path_member(doc, "collision");
+    if (!members_within(doc, "schema name geometry collision surfaces starts instances pickups lifts nav ") ||
+        !schema || strcmp(schema, "motech.level/1") != 0 || !geometry || !collision)
+        return refuse(why, capacity, json, "not a motech.level/1 document", MOTECH_ERR_FORMAT);
+    int status = read_surfaces(Com_JsonMember(doc, "surfaces"), out);
+    if (status != MOTECH_OK) return refuse(why, capacity, json, "bad surfaces", status);
+    status = load_mesh(vfs, collision, out->surface_count, &out->solid, why, capacity);
+    if (status == MOTECH_OK) status = Pack_SceneLoad(vfs, geometry, &out->scene, why, capacity);
+    if (status != MOTECH_OK || !Com_JsonContains(doc, "lifts")) return status;
+    const Com_Json *lifts = Com_JsonMember(doc, "lifts");
+    if (!Com_JsonIsArray(lifts)) return refuse(why, capacity, json, "lifts is no array", MOTECH_ERR_FORMAT);
+    const size_t count = Com_JsonSize(lifts);
+    if (!count) return MOTECH_OK;
+    out->lifts = calloc(count, sizeof *out->lifts);
+    if (!out->lifts) return refuse(why, capacity, json, "out of memory", MOTECH_ERR_NOMEM);
+    for (size_t i = 0; status == MOTECH_OK && i < count; ++i)
+        status = read_lift(vfs, json, Com_JsonAt(lifts, i), out, why, capacity);
+    return status;
+}
+
+int Pack_ArenaLoad(MoTechVfs *vfs, const char *directory, Pack_ArenaFile *out, char *why, size_t capacity)
+{
+    *out = (Pack_ArenaFile){0};
+    char path[ARENA_PATH_BYTES];
+    const int length = snprintf(path, sizeof path, "%s/level.json", directory);
+    if (length < 0 || (size_t)length >= sizeof path)
+        return refuse(why, capacity, directory, "the path is too long", MOTECH_ERR_INVALID);
+    void *bytes = nullptr;
+    size_t size = 0;
+    int status = motech_vfs_read(vfs, path, &bytes, &size);
+    if (status != MOTECH_OK) return refuse(why, capacity, path, motech_status_name(status), status);
+    Com_Json *doc = Com_JsonParse(bytes, size);
+    motech_vfs_free(bytes);
+    status = read_level(vfs, path, doc, out, why, capacity);
+    Com_JsonFree(doc);
+    if (status != MOTECH_OK) Pack_ArenaFree(out);
+    return status;
+}
+
+void Pack_ArenaFree(Pack_ArenaFile *file)
+{
+    for (uint32_t i = 0; i < file->lift_count; ++i) motech_vfs_free(file->lifts[i].mesh.bytes);
+    motech_vfs_free(file->solid.bytes);
+    free(file->surfaces);
+    free(file->lifts);
+    Pack_SceneFree(&file->scene);
+    *file = (Pack_ArenaFile){0};
+}

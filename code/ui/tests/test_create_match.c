@@ -581,6 +581,66 @@ static void check_racks(int first, int column) {
     }
 }
 
+/**
+ * The wire of one seat that chooses, at one size: it leaves the rack of its console, bends within the straight piece of the
+ * cartridge from that rack at every width, and its slope ends at the anchor dot in the middle.
+ * @param seat The only seat that chooses.
+ * @param w Window width.
+ * @param h Window height.
+ */
+static void check_wire(int seat, float w, float h) {
+    static const char *const slopes[] = {"0017", "0018", "0019", "0037", "0038", "0039", "0040", "0049", "0050", "0051", "0052",
+                                         "0064", "0065", "0066", "0068", "0076", "0089", "0186"};
+    /* The longest straight piece of a bent wire is 23 cells, and a slope ends within 2 cells of the middle column 142. */
+    const float cell = fminf(w / 284.0f, h / 222.0f);
+    const bool right = seat % 2 != 0;
+    const float rack = right ? square_of((MwuiCells){199, 0, 0, 0}, SIDE_RIGHT, w, h).x0
+                             : square_of((MwuiCells){85, 0, 0, 0}, SIDE_LEFT, w, h).x0;
+    const float middle = square_of((MwuiCells){142, 0, 0, 0}, SIDE_MIDDLE, w, h).x0;
+    const MwuiRect straight = s_drawn.span[picture_of(UI_ART_WIRE)];
+    const float leaves = right ? straight.x1 : straight.x0;
+    Test_Check(right ? fabsf(leaves - rack) <= 2.0f * cell + 1.0f : fabsf(leaves - rack) <= 1.0f, "a wire leaves its rack");
+
+    int bent = 0;
+    for (size_t i = 0; i < sizeof slopes / sizeof slopes[0]; i++) {
+        if (!shows(slopes[i]))
+            continue;
+        const MwuiRect slope = s_drawn.span[picture_of(slopes[i])];
+        const float elbow = right ? slope.x1 : slope.x0, end = right ? slope.x0 : slope.x1;
+        bent++;
+        Test_Check(fabsf(elbow - rack) <= 25.0f * cell + 1.0f, "a wire bends beside its rack");
+        Test_Check(fabsf(end - middle) <= 2.0f * cell + 1.0f, "the slope of a wire ends at the dot in the middle");
+        Test_Check(straight.x1 - straight.x0 <= 23.0f * cell + 1.0f && straight.x0 <= slope.x1 + 1.0f &&
+                       slope.x0 <= straight.x1 + 1.0f,
+                   "the two pieces of a bent wire meet at the elbow");
+    }
+    if (bent == 0)
+        Test_Check(fabsf((right ? straight.x0 : straight.x1) - middle) <= 4.0f * cell + 1.0f,
+                   "a straight wire reaches the dot in the middle");
+}
+
+/** Every seat and column of weapon select on 4:3, wide, very wide and tall windows. */
+static void check_wires(const UI_Assets *assets) {
+    static const float sizes[][2] = {{640, 480}, {1337, 777}, {1920, 1080}, {3440, 1440}, {3840, 1080}, {1080, 1920}, {419, 1999}};
+    for (int seat = 0; seat < UI_SELECT_PLAYERS; seat++) {
+        for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
+            memset(&s_game, 0, sizeof s_game);
+            for (int i = 0; i < UI_SELECT_PLAYERS; i++)
+                s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = i == seat, .column = column,
+                                                       .badge = {169, 171, 179, 154, 152}};
+            open_page(UI_SELECT_OWNER_EQUIPMENT);
+            for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
+                const float w = sizes[s][0], h = sizes[s][1];
+                memset(&s_drawn, 0, sizeof s_drawn);
+                Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
+                Test_Check(s_drawn.picture[picture_of(UI_ART_DOT)] == UI_SELECT_PLAYERS,
+                           "every seat has its anchor dot, the one that chooses too");
+                check_wire(seat, w, h);
+            }
+        }
+    }
+}
+
 /** The loadout page: the badge, the name and the wire of the item under the cursor in every seat and column. */
 static void check_loadouts(const UI_Assets *assets) {
     /* The longest name of the loadout tables. */
@@ -837,6 +897,7 @@ int main(void) {
     check_bay_crop();
     check_widescreen(assets);
     check_loadouts(assets);
+    check_wires(assets);
     check_arenas(assets);
     check_options(assets);
     check_steel(assets);

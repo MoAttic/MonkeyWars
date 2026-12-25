@@ -433,9 +433,10 @@ static MwuiNode build_racks(const UI_SelectState *state) {
 }
 
 /**
- * Builds what stands between the consoles: the dot of a seat with no item in hand, and for a player who chooses the wire
- * from the slot under the cursor, the room of the 3D item and its name. The straight piece of the wire reaches from the
- * rack to the middle, so it is longer in a wide window.
+ * Builds what stands between the consoles: the anchor dot of every seat, and for a player who chooses the wire from the
+ * slot under the cursor to the dot, the room of the 3D item and its name. A wire bends beside its rack at every window
+ * width: the straight piece stays with the console and the slope widens from the elbow to the middle. A wire with no
+ * slope widens as a whole.
  * @param state The select state.
  * @return The page.
  */
@@ -445,16 +446,19 @@ static MwuiNode build_items(const UI_SelectState *state) {
     page.count = 0;
     for (int i = 0; i < UI_SELECT_PLAYERS; i++) {
         const UI_SelectLoadout *loadout = &state->loadout[i];
+        add(&page, picture(UI_ART_DOT, (MwuiCells){138, k_dot_y[i], 6, 6}, ITEM_NAME_ALPHA));
         if (!loadout->choosing || loadout->fixed || loadout->column < 0 || loadout->column >= UI_SELECT_EQUIP_COLUMNS) {
-            add(&page, picture(UI_ART_DOT, (MwuiCells){138, k_dot_y[i], 6, 6}, ITEM_NAME_ALPHA));
             continue;
         }
         const Wire *wire = &k_wires[i][loadout->column];
+        const MwuiHold to_middle = seat_is_right(i) ? MWUI_HOLD_CENTRE_RIGHT : MWUI_HOLD_LEFT_CENTRE;
         MwuiNode straight = picture(UI_ART_WIRE, wire->straight, ITEM_NAME_ALPHA);
-        straight.hold = seat_is_right(i) ? MWUI_HOLD_CENTRE_RIGHT : MWUI_HOLD_LEFT_CENTRE;
+        straight.hold = wire->slope ? seat_hold(i) : to_middle;
         add(&page, straight);
         if (wire->slope) {
-            add(&page, picture(wire->slope, wire->bent, ITEM_NAME_ALPHA));
+            MwuiNode slope = picture(wire->slope, wire->bent, ITEM_NAME_ALPHA);
+            slope.hold = to_middle;
+            add(&page, slope);
         }
         add(&page, (MwuiNode){.kind = MWUI_LABEL, .text_key = names[i], .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
                               .align = MWUI_ALIGN_CENTRE, .alpha = ITEM_NAME_ALPHA, .cells = {103, k_item_name_y[i], 79, 13}});

@@ -61,8 +61,8 @@ static const char *const aa_level_choices[] = {"0", "2", "4", "8", nullptr};
  * missing cvar after that point is a defect that is named, never defaulted. */
 static const SysCvarRow table[] = {
     /* 0 by 0 is the automatic window size (Sys_WindowAutoSize). */
-    RANGE(SYS_CVAR_WINDOW_WIDTH, "0", 0, 16384),
-    RANGE(SYS_CVAR_WINDOW_HEIGHT, "0", 0, 16384),
+    RANGE(SYS_CVAR_WINDOW_WIDTH, "0", 0, 100000),
+    RANGE(SYS_CVAR_WINDOW_HEIGHT, "0", 0, 100000),
     RANGE(SYS_CVAR_FULLSCREEN, "1", 0, 2),
     RANGE(SYS_CVAR_RENDER_SCALE, "100", 1, 200),
     RANGE(SYS_CVAR_ASPECT_RATIO, "0", 0, 4),

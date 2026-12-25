@@ -29,12 +29,13 @@ static inline int Boot_ModeIsIntro(int mode)
 /* The picture of a boot screen has no image resource of its own: its picture is the reference viewport. */
 #define BOOT_IMAGE_NONE (-1)
 
-/* A boot screen drawn as one picture: the first and second logo, the legal text and the expansion notice. The frame
+/* A boot screen drawn as one picture: the first and second logo, the legal text, the expansion notice and the
+ * intermission picture. The frame
  * draw of every session mode asks this one question and draws such a mode in the contain frame of its picture. */
 static inline int Boot_ModeIsFramed(int mode)
 {
     return mode == BOOT_MODE_FIRST_LOGO || mode == BOOT_MODE_LEGAL || mode == BOOT_MODE_MEMORY_NOTICE ||
-           mode == BOOT_MODE_SECOND_LOGO;
+           mode == BOOT_MODE_SECOND_LOGO || mode == BOOT_MODE_INTERMISSION;
 }
 
 /* The image resource whose intrinsic aspect a framed boot screen keeps, or BOOT_IMAGE_NONE when the screen is text or a

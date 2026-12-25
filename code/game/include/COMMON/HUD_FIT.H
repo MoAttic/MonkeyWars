@@ -70,4 +70,30 @@ static inline float Hud_FitSquareWidth(float scaleX, float scaleY) {
     return scaleX > 0.0f ? scaleY / scaleX : 1.0f;
 }
 
+/**
+ * Gives the target pixels one reference row of HUD art covers. The art is drawn for a 4:3 picture: a target at least
+ * that wide sizes it by the rows, a narrower one by the width of a 4:3 picture as wide as the target, so the art keeps
+ * square pixels and stays inside the sides.
+ * @param scaleX Target pixels per reference column.
+ * @param scaleY Target pixels per reference row.
+ * @param referenceWidth Reference viewport width, above zero.
+ * @param referenceHeight Reference viewport height, above zero.
+ * @return The pixels per row of art, never more than scaleY.
+ */
+static inline float Hud_FitUnit(float scaleX, float scaleY, int referenceWidth, int referenceHeight) {
+    const float across = scaleX * (3.0f * (float)referenceWidth) / (4.0f * (float)referenceHeight);
+    return scaleY > across ? across : scaleY;
+}
+
+/**
+ * Gives the target rows above HUD art that centres a panel inside the rows the panel covers.
+ * @param panelHeight Height of the panel in reference rows.
+ * @param scaleY Target pixels per reference row.
+ * @param unit Target pixels per row of art, from Hud_FitUnit.
+ * @return The rows, 0 on a target no taller than the reference.
+ */
+static inline float Hud_FitPad(float panelHeight, float scaleY, float unit) {
+    return panelHeight * (scaleY - unit) * 0.5f;
+}
+
 #endif

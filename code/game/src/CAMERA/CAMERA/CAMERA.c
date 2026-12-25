@@ -715,12 +715,13 @@ static void camera_update_frustum_bounds(GameplayCamera *camera, int custom_fov)
         return;
     }
     if (g_gameSettings.local == 0 && !custom_fov) {
-        radius = camera->farPlane /
-                 cosf(camera->verticalFieldOfView * camera->aspect * g_cameraFrustumAngleConstants[0]);
+        const float half = Camera_CullHalfAngle(camera->verticalFieldOfView * camera->aspect *
+                                                g_cameraFrustumAngleConstants[0]);
+        radius = camera->farPlane / cosf(half);
         pts[0].x = 0.0f;
         pts[0].y = 0.0f;
         pts[0].z = 0.0f;
-        pts[1].x = radius * sinf(camera->verticalFieldOfView * camera->aspect * g_cameraFrustumAngleConstants[0]);
+        pts[1].x = radius * sinf(half);
         pts[1].y = pts[1].x / camera->aspect;
         pts[1].z = -camera->farPlane;
         pts[2].x = -pts[1].x;

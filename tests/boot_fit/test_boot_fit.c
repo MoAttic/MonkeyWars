@@ -110,6 +110,7 @@ int main(void) {
     Test_Check(Boot_ModeIsFramed(BOOT_MODE_FIRST_LOGO) && Boot_ModeIsFramed(BOOT_MODE_SECOND_LOGO), "both logos are framed");
     Test_Check(Boot_ModeIsFramed(BOOT_MODE_LEGAL), "the legal text is framed");
     Test_Check(Boot_ModeIsFramed(BOOT_MODE_MEMORY_NOTICE), "the expansion notice is framed");
+    Test_Check(Boot_ModeIsFramed(BOOT_MODE_INTERMISSION), "the intermission picture is framed");
     Test_Check(!Boot_ModeIsFramed(BOOT_MODE_PAK_PROBE) && !Boot_ModeIsFramed(BOOT_MODE_TITLE) &&
                    !Boot_ModeIsFramed(BOOT_MODE_FIRST_CINEMATIC) && !Boot_ModeIsFramed(BOOT_MODE_TRANSITION),
                "no other mode is framed");

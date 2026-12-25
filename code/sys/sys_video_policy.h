@@ -5,6 +5,7 @@
  * the sizes those modes take and when the system cursor shows. */
 #ifndef SYS_VIDEO_POLICY_H
 #define SYS_VIDEO_POLICY_H
+#include "motech/viewport.h"
 #include "renderer/r_public.h"
 #include "sys_public.h"
 #include <math.h>
@@ -31,9 +32,47 @@ static inline uint32_t Sys_EffectiveTextureFilter(Sys_TextureFilter chosen, uint
  * they differ and the world is smooth. Off, a scaled target keeps its hard pixels. */
 static inline bool Sys_ScaleLinear(bool same_size, bool world_smooth) { return !same_size && world_smooth; }
 
+/* The most pixels a render target holds: its RGBA8 bytes stay inside a 32 bit signed size, so the readback, the capture
+ * and every size product hold on a 32 bit build. */
+enum { SYS_TARGET_PIXELS_MAX = 0x1FFFFFFF };
+/* The largest window edge the windowing layers take. */
+enum { SYS_WINDOW_EDGE_MAX = 32767 };
+
+/* What a render target takes on a device: no side past max_edge (0 when the device does not say) and no more than
+ * SYS_TARGET_PIXELS_MAX pixels. motech_viewport_clamp cuts a size to it with its shape kept, and the present scales the
+ * smaller picture up to the window. */
+static inline MoTechViewportLimit Sys_TargetLimit(uint32_t max_edge) {
+    return (MoTechViewportLimit){.max_side = max_edge ? max_edge : UINT32_MAX, .max_pixels = SYS_TARGET_PIXELS_MAX};
+}
+
+/* The kinds of a graphics device, ranked as the GPU layer picks among them. */
+typedef enum { SYS_DEVICE_OTHER, SYS_DEVICE_CPU, SYS_DEVICE_VIRTUAL, SYS_DEVICE_INTEGRATED, SYS_DEVICE_DISCRETE } Sys_DeviceRank;
+
+/* One device's kind and the largest edge of an image and framebuffer it makes. */
+typedef struct {
+    Sys_DeviceRank rank;
+    uint32_t edge;
+} Sys_DeviceEdge;
+
+/* The edge every device the GPU layer may pick can make: the smallest among those of the best rank present. 0 when no
+ * device names one. */
+static inline uint32_t Sys_PickedDeviceEdge(const Sys_DeviceEdge *devices, size_t count) {
+    Sys_DeviceRank best = SYS_DEVICE_OTHER;
+    uint32_t edge = 0;
+    for (size_t i = 0; devices && i < count; ++i) {
+        if (!devices[i].edge || (edge && devices[i].rank < best))
+            continue;
+        if (!edge || devices[i].rank > best || devices[i].edge < edge)
+            edge = devices[i].edge;
+        best = devices[i].rank;
+    }
+    return edge;
+}
+
 /* The part of the window the render target is drawn into. A window of another aspect than the target takes the target
  * whole, scaled to the largest size that fits, centered, with the rest cleared to black: bars at the sides of a window
- * wider than the target and bars above and below a window taller than it. The picture is never stretched. */
+ * wider than the target and bars above and below a window taller than it. The picture is never stretched. A target
+ * within one of its own pixels of the window's aspect is that window cut to a device limit, and fills it. */
 typedef struct {
     uint32_t x, y, width, height;
 } Sys_PresentRect;
@@ -44,7 +83,10 @@ static inline bool Sys_PresentFit(uint32_t source_width, uint32_t source_height,
     const uint64_t wide = (uint64_t)source_width * window_height; /* source aspect over window aspect, cross multiplied */
     const uint64_t tall = (uint64_t)window_width * source_height;
     uint32_t width = window_width, height = window_height;
-    if (wide > tall) { /* the source is wider: it fills the width */
+    const uint64_t apart = wide > tall ? wide - tall : tall - wide;
+    if (apart < (window_width > window_height ? window_width : window_height)) {
+        /* the rounding of a cut target: the whole window */
+    } else if (wide > tall) { /* the source is wider: it fills the width */
         height = (uint32_t)(((uint64_t)window_width * source_height + source_width / 2) / source_width);
         if (height < 1)
             height = 1;
@@ -54,6 +96,24 @@ static inline bool Sys_PresentFit(uint32_t source_width, uint32_t source_height,
             width = 1;
     }
     *rect = (Sys_PresentRect){(window_width - width) / 2, (window_height - height) / 2, width, height};
+    return true;
+}
+
+/* The part of a swapchain the render target is drawn into. A surface may make its swapchain smaller than its window
+ * and scale it to the window, so the target is fitted to the window and that rectangle mapped into the swapchain. */
+static inline bool Sys_PresentInto(uint32_t source_width, uint32_t source_height, uint32_t window_width,
+                                   uint32_t window_height, uint32_t swap_width, uint32_t swap_height,
+                                   Sys_PresentRect *rect) {
+    Sys_PresentRect shown;
+    if (!swap_width || !swap_height || !rect ||
+        !Sys_PresentFit(source_width, source_height, window_width, window_height, &shown))
+        return false;
+    const uint32_t x = (uint32_t)((uint64_t)shown.x * swap_width / window_width);
+    const uint32_t y = (uint32_t)((uint64_t)shown.y * swap_height / window_height);
+    const uint32_t right = (uint32_t)(((uint64_t)(shown.x + shown.width) * swap_width + window_width / 2u) / window_width);
+    const uint32_t bottom =
+        (uint32_t)(((uint64_t)(shown.y + shown.height) * swap_height + window_height / 2u) / window_height);
+    *rect = (Sys_PresentRect){x, y, right > x ? right - x : 1u, bottom > y ? bottom - y : 1u};
     return true;
 }
 

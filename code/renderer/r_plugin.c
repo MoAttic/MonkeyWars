@@ -1221,7 +1221,8 @@ static int apply_picture(uint32_t *width, uint32_t *height) {
     }
     if (*width == frame.width && *height == frame.height)
         return MOTECH_OK;
-    if (!frame.sys->set_render_size(*width, *height))
+    /* The platform cuts a size past the device limit, so the size it holds is the one the passes move to. */
+    if (!frame.sys->set_render_size(*width, *height) || !frame.sys->render_target_size(width, height))
         return fail(MOTECH_ERR_UNSUPPORTED, "the platform refused the render resolution");
     scale_commands(*width, *height);
     return MOTECH_OK;

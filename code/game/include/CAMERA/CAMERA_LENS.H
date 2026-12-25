@@ -5,6 +5,9 @@
  */
 #include <stdint.h>
 
+/** The widest half angle of the cull pyramid in radians, about 80 degrees. */
+#define CAMERA_CULL_ANGLE_MAX 1.4f
+
 /**
  * Sets the horizontal frustum cull widening factor for widescreen viewports.
  * @param widening Factor >= 1.0 applied to horizontal frustum half-extents.
@@ -58,6 +61,17 @@ int Camera_GameplayFovy(int player, float zoom_blend, float zoom_fov, float *fov
  * @return Effective vertical FOV in degrees for projection.
  */
 float Camera_ApplyFov(float custom_fovy, float neutral_slope, float *vertical_slope, float *horizontal_slope);
+
+/**
+ * Gives the half angle of the cartridge's cull pyramid, which grows in a straight line with the aspect. It is held under
+ * a right angle, past which a very wide view would turn the pyramid inside out. Camera_CullExtents still covers the
+ * whole projected picture.
+ * @param angle Vertical field of view times aspect times the cartridge's half angle constant.
+ * @return The angle in radians, at most CAMERA_CULL_ANGLE_MAX.
+ */
+static inline float Camera_CullHalfAngle(float angle) {
+    return angle < CAMERA_CULL_ANGLE_MAX ? angle : CAMERA_CULL_ANGLE_MAX;
+}
 
 /**
  * Expands frustum half-extents for the projected lens and Hor+/Vert+ viewport ratio.

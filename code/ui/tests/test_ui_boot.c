@@ -15,6 +15,7 @@
 #include "../ui_boot.h"
 #include "../ui_fade.h"
 #include "ui_test_pack.h"
+#include "motech/render.h"
 
 enum { CELL_W = 4, CELL_H = 8, MAX_QUADS = 256, OVERLAY_HEAD = 3 };
 
@@ -213,7 +214,9 @@ static void check_bar_inputs(const UI_Assets *assets)
     Test_Check(frame(assets, &rec, 640.0f, 480.0f) == MOTECH_OK && rec.quads == OVERLAY_HEAD + 2 * 4,
                "a fraction past the end is a full bar at 100%");
 
-    static const float bad[] = {0.0f, -640.0f, NAN, INFINITY, 70000.0f};
+    Test_Check(frame(assets, &rec, 100000.0f, 18750.0f) == MOTECH_OK && rec.quads > 0, "a 100000 wide target draws");
+
+    static const float bad[] = {0.0f, -640.0f, NAN, INFINITY, 2.0f * (float)MOTECH_RENDER_MAX_DIMENSION};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         Test_Check(frame(assets, &rec, bad[i], 480.0f) == MOTECH_ERR_INVALID && rec.quads == 0, "a bad width is refused");
         Test_Check(frame(assets, &rec, 640.0f, bad[i]) == MOTECH_ERR_INVALID && rec.quads == 0, "a bad height is refused");

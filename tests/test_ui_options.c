@@ -23,7 +23,7 @@ static int s_registered, s_opened, s_closed, s_refreshed, s_cues, s_fades, s_tra
 static UI_ScreenDef s_defs[16];
 static int s_cheats[4];
 /* The longest window side the window size cvars take. */
-enum { WINDOW_SIDE_MAX = 16384 };
+enum { WINDOW_SIDE_MAX = 100000 };
 
 /* Writes a monitor or device name into an output slot, whole or as a failed check. */
 static void set_name(char slot[OPT_OUTPUT_NAME], const char *name) {
@@ -235,17 +235,14 @@ static void check_display(MoTechCvarRegistry *cvars) {
     }
 
     /* Every size of the matrix reads on the row. A side past the window limit is refused and changes nothing. */
+    char past[16];
+    (void)snprintf(past, sizeof past, "%d", WINDOW_SIDE_MAX + 1);
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, past) != MOTECH_OK, "a side too long is refused");
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
-        char width[16], height[16], before[16];
+        char width[16], height[16];
         const TestMatrixSize *entry = &test_matrix_sizes[i];
         (void)snprintf(width, sizeof width, "%u", entry->width);
         (void)snprintf(height, sizeof height, "%u", entry->height);
-        (void)snprintf(before, sizeof before, "%s", motech_cvar_find(cvars, SYS_CVAR_WINDOW_WIDTH)->string);
-        if (entry->width > WINDOW_SIDE_MAX) {
-            Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, width) != MOTECH_OK, "a side too long is refused");
-            holds(cvars, SYS_CVAR_WINDOW_WIDTH, before);
-            continue;
-        }
         char want[32];
         (void)snprintf(want, sizeof want, "%sX%s", width, height);
         Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, width) == MOTECH_OK &&

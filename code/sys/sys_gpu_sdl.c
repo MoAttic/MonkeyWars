@@ -23,6 +23,9 @@
 #include "triangle_lit_frag.h"
 #include "triangle_plain_frag.h"
 #include "triangle_vert.h"
+#define VK_NO_PROTOTYPES
+#include <vulkan/vulkan.h>
+#include <SDL3/SDL_vulkan.h>
 #include <math.h>
 #include <stdatomic.h>
 #include <stddef.h>
@@ -30,6 +33,8 @@
 #include <string.h>
 
 static SDL_GPUDevice *device;
+/* The largest image and framebuffer edge the open device makes. */
+static uint32_t max_edge;
 static SDL_GPUShader *vertex_shader;
 /* The mesh fragment stage in the four sizes of triangle.frag: the whole body, the plain body, the glyph body and the lit
  * body (lights without shadow casters). */
@@ -1011,6 +1016,58 @@ static bool create_fixed_resources(void) {
 }
 
 /**
+ * Reads the image and framebuffer edge of the Vulkan devices the GPU layer may pick. SDL_GPU reports no limit, so the
+ * loader it already holds is asked directly.
+ *
+ * @return The edge, or 0 when no device answered.
+ */
+static uint32_t vulkan_edge(void) {
+    enum { kDevices = 16 };
+    if (!SDL_Vulkan_LoadLibrary(NULL))
+        return 0;
+    const PFN_vkGetInstanceProcAddr resolve = (PFN_vkGetInstanceProcAddr)SDL_Vulkan_GetVkGetInstanceProcAddr();
+    const PFN_vkCreateInstance create = resolve ? (PFN_vkCreateInstance)resolve(VK_NULL_HANDLE, "vkCreateInstance") : NULL;
+    const VkApplicationInfo app = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .apiVersion = VK_API_VERSION_1_0};
+    const VkInstanceCreateInfo wanted = {.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &app};
+    VkInstance instance = VK_NULL_HANDLE;
+    Sys_DeviceEdge found[kDevices];
+    uint32_t count = 0;
+    if (create && create(&wanted, NULL, &instance) == VK_SUCCESS) {
+        const PFN_vkDestroyInstance destroy = (PFN_vkDestroyInstance)resolve(instance, "vkDestroyInstance");
+        const PFN_vkEnumeratePhysicalDevices enumerate =
+            (PFN_vkEnumeratePhysicalDevices)resolve(instance, "vkEnumeratePhysicalDevices");
+        const PFN_vkGetPhysicalDeviceProperties describe =
+            (PFN_vkGetPhysicalDeviceProperties)resolve(instance, "vkGetPhysicalDeviceProperties");
+        VkPhysicalDevice physical[kDevices];
+        uint32_t listed = kDevices;
+        const VkResult result = enumerate && describe ? enumerate(instance, &listed, physical) : VK_ERROR_UNKNOWN;
+        if (result == VK_SUCCESS || result == VK_INCOMPLETE) {
+            static const Sys_DeviceRank ranks[] = {
+                [VK_PHYSICAL_DEVICE_TYPE_OTHER] = SYS_DEVICE_OTHER,
+                [VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU] = SYS_DEVICE_INTEGRATED,
+                [VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU] = SYS_DEVICE_DISCRETE,
+                [VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU] = SYS_DEVICE_VIRTUAL,
+                [VK_PHYSICAL_DEVICE_TYPE_CPU] = SYS_DEVICE_CPU};
+            for (uint32_t i = 0; i < listed; ++i) {
+                VkPhysicalDeviceProperties properties;
+                describe(physical[i], &properties);
+                const VkPhysicalDeviceLimits *limits = &properties.limits;
+                uint32_t edge = limits->maxImageDimension2D;
+                edge = limits->maxFramebufferWidth < edge ? limits->maxFramebufferWidth : edge;
+                edge = limits->maxFramebufferHeight < edge ? limits->maxFramebufferHeight : edge;
+                const uint32_t type = (uint32_t)properties.deviceType;
+                found[count++] = (Sys_DeviceEdge){
+                    .rank = type < sizeof ranks / sizeof ranks[0] ? ranks[type] : SYS_DEVICE_OTHER, .edge = edge};
+            }
+        }
+        if (destroy)
+            destroy(instance, NULL);
+    }
+    SDL_Vulkan_UnloadLibrary();
+    return Sys_PickedDeviceEdge(found, count);
+}
+
+/**
  * Makes the device, its shaders, the white texture and the samplers. Pipelines are built when first asked for.
  *
  * @param win The window the device presents to.
@@ -1035,6 +1092,14 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     SDL_DestroyProperties(properties);
     if (!device)
         return Sys_VideoFail("create GPU device");
+    /* Direct3D 12 and Metal fix the edge of a 2D texture at 16384. */
+    const char *api = SDL_GetGPUDeviceDriver(device);
+    max_edge = api && !strcmp(api, "vulkan") ? vulkan_edge() : 16384u;
+    if (!max_edge)
+        return Sys_VideoFail("read the GPU size limit");
+    char limit[96];
+    (void)snprintf(limit, sizeof limit, "video: the GPU makes targets up to %u pixels a side", max_edge);
+    Sys_Log(limit);
     /* An offscreen window has no presentation surface. Render and read back the same targets without asking the Vulkan
      * driver for a swapchain. */
     if (!driver || strcmp(driver, "offscreen")) {
@@ -1849,7 +1914,9 @@ static bool gpu_present(Sys_PresentMode mode) {
     if (swapchain) {
         /* The target keeps its aspect: a swapchain of another aspect gets bars cleared to black, never a stretch. */
         Sys_PresentRect fit;
-        if (!Sys_PresentFit(target_width, target_height, width, height, &fit)) {
+        int window_w = 0, window_h = 0;
+        if (!SDL_GetWindowSizeInPixels(window, &window_w, &window_h) || window_w < 1 || window_h < 1 ||
+            !Sys_PresentInto(target_width, target_height, (uint32_t)window_w, (uint32_t)window_h, width, height, &fit)) {
             (void)SDL_CancelGPUCommandBuffer(buffer);
             return Sys_VideoFail("fit the target to the swapchain of an empty size");
         }
@@ -1899,8 +1966,7 @@ static bool gpu_frames_in_flight(uint32_t frames) {
 }
 
 /**
- * Describes the device. SDL_GPU reports no texture limit and names no adapter or software device, so a target the device
- * cannot make fails at creation.
+ * Describes the device. SDL_GPU names no adapter or software device.
  *
  * @param out Receives the description.
  * @return True when described.
@@ -1908,7 +1974,7 @@ static bool gpu_frames_in_flight(uint32_t frames) {
 static bool gpu_info(Sys_GpuInfo *out) {
     if (!out)
         return false;
-    *out = (Sys_GpuInfo){0};
+    *out = (Sys_GpuInfo){.max_texture = device ? max_edge : 0u};
     const char *driver = device ? SDL_GetGPUDeviceDriver(device) : NULL;
     (void)snprintf(out->renderer, sizeof(out->renderer), "%s", driver ? driver : "");
     return true;

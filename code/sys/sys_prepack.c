@@ -11,6 +11,7 @@
 #include "motech/rom_screen.h"
 #include "motech/status.h"
 #include "sys/sys_public.h"
+#include "sys/sys_video_policy.h"
 
 /* The widest and tallest frame drawn: pixel coordinates and the row pitch stay well inside an int. */
 enum { PREPACK_MAX_SIDE = 32768 };
@@ -768,13 +769,28 @@ static void presenter_close(Presenter *p) {
 }
 
 static bool presenter_size(const Presenter *p, uint32_t *w, uint32_t *h) {
-    if (p->in_game)
-        return Sys_VideoSize(w, h) && *w >= 64u && *h >= 64u;
-    int pw = 0, ph = 0;
-    if (!SDL_GetWindowSizeInPixels(p->window, &pw, &ph) || pw < 64 || ph < 64)
+    uint32_t edge = 0;
+    if (p->in_game) {
+        Sys_DisplayInfo info;
+        if (!Sys_VideoSize(w, h) || *w < 64u || *h < 64u || !Sys_GetDisplayInfo(&info))
+            return false;
+        edge = info.max_texture;
+    } else {
+        int pw = 0, ph = 0;
+        if (!SDL_GetWindowSizeInPixels(p->window, &pw, &ph) || pw < 64 || ph < 64)
+            return false;
+        *w = (uint32_t)pw;
+        *h = (uint32_t)ph;
+        const Sint64 most = SDL_GetNumberProperty(SDL_GetRendererProperties(p->renderer),
+                                                  SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 0);
+        edge = most > 0 && most <= UINT32_MAX ? (uint32_t)most : 0u;
+    }
+    /* A window past the texture limit takes a smaller frame of its own aspect, scaled up to fill it. */
+    MoTechViewportSize cut;
+    if (motech_viewport_clamp((MoTechViewportSize){*w, *h}, Sys_TargetLimit(edge), &cut) != MOTECH_OK)
         return false;
-    *w = (uint32_t)pw;
-    *h = (uint32_t)ph;
+    *w = cut.width;
+    *h = cut.height;
     return true;
 }
 

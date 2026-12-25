@@ -40,6 +40,9 @@ static float s_panelWidth;
 static float s_panelHeight;
 static float s_scaleX = 1.0f;
 static float s_scaleY = 1.0f;
+/* The rows of art of the open pass and the rows left above it, from Hud_FitUnit and Hud_FitPad. */
+static float s_unitY = 1.0f;
+static float s_padY;
 static float s_originX;
 static float s_originY;
 static bool s_fitOpen;
@@ -59,7 +62,7 @@ static float toViewX(float x) {
  * @return Panel-local target pixel Y.
  */
 static float toViewY(float y) {
-    return (y - s_panelTop) * s_scaleY;
+    return s_padY + (y - s_panelTop) * s_unitY;
 }
 
 /**
@@ -87,6 +90,11 @@ static void passOpen(int player, float left, float top, float width, float heigh
     if (s_passOpen) {
         G_Fatal("a HUD pass is opened inside another");
     }
+    /* A contain frame already holds one picture at its own aspect and is never refitted. */
+    s_unitY = s_fitOpen ? s_scaleY
+                        : Hud_FitUnit(s_scaleX, s_scaleY, (int)g_hudReferenceViewportWidth,
+                                      (int)g_hudReferenceViewportHeight);
+    s_padY = Hud_FitPad(height, s_scaleY, s_unitY);
     check(R_HudBegin(player, &view), "R_HudBegin");
     s_passOpen = true;
     s_passPlayer = player;
@@ -297,11 +305,18 @@ void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint
     if (a == 0 || !(x1 > x0) || !(y1 > y0)) {
         return;
     }
-    check(R_HudFill(toViewX(x0), toViewY(y0), toViewX(x1), toViewY(y1), rgba), "R_HudFill");
+    float top = toViewY(y0);
+    float bottom = toViewY(y1);
+    /* A wash over the whole panel covers every row of it, the rows beside fitted art included. */
+    if (y0 <= s_panelTop && y1 >= s_panelTop + s_panelHeight) {
+        top = 0.0f;
+        bottom = s_panelHeight * s_scaleY;
+    }
+    check(R_HudFill(toViewX(x0), top, toViewX(x1), bottom, rgba), "R_HudFill");
 }
 
 float Hud_TextAspectScale(void) {
-    return Hud_FitSquareWidth(s_scaleX, s_scaleY);
+    return Hud_FitSquareWidth(s_scaleX, s_unitY);
 }
 
 float Hud_PanelWidth(void) {
@@ -312,7 +327,7 @@ float Hud_PanelWidth(void) {
 }
 
 int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, const uint8_t rgba[4]) {
-    return R_HudTextXY(utf8, toViewX(x), toViewY(y), scaleX * s_scaleY, scaleY * s_scaleY, rgba);
+    return R_HudTextXY(utf8, toViewX(x), toViewY(y), scaleX * s_unitY, scaleY * s_unitY, rgba);
 }
 
 int Hud_Text(const char *utf8, float x, float y, float scale, const uint8_t rgba[4]) {

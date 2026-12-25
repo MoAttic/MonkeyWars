@@ -34,6 +34,8 @@ void Sys_VideoStageSet(const char *stage) { atomic_store(&video_stage, stage); }
 /* The device, and whether it holds a GPU (a window on the dummy video driver has none). */
 static const Sys_GpuDevice *gpu;
 static bool gpu_ready;
+/* The largest target edge the open device makes, 0 when there is none. */
+static uint32_t device_edge;
 /* Render scale and MSAA. The render target is the window times the scale, or the fixed size. */
 static float render_scale = 1.0f;
 static uint32_t fixed_width, fixed_height;
@@ -204,9 +206,21 @@ static bool SDLCALL video_event_watch(void *userdata, SDL_Event *event) {
     return true;
 }
 
+/* Cuts a window request to what the windowing layer and the device take, keeping its aspect. */
+static void window_within(int *width, int *height) {
+    const uint32_t edge = device_edge && device_edge < SYS_WINDOW_EDGE_MAX ? device_edge : SYS_WINDOW_EDGE_MAX;
+    MoTechViewportSize cut;
+    if (*width > 0 && *height > 0 &&
+        motech_viewport_clamp((MoTechViewportSize){(uint32_t)*width, (uint32_t)*height}, Sys_TargetLimit(edge), &cut) ==
+            MOTECH_OK) {
+        *width = (int)cut.width;
+        *height = (int)cut.height;
+    }
+}
+
 /**
  * Gives the render target size for a swapchain of width by height. Done in double and cut to the API's 32 bit edge, so a
- * scale that overflows is refused and never wraps.
+ * scale that overflows is refused and never wraps. A size past the device limit is cut to it with its aspect kept.
  *
  * @param width The window width in pixels.
  * @param height The window height in pixels.
@@ -220,7 +234,14 @@ static bool render_size_for(uint32_t width, uint32_t height, uint32_t *out_w, ui
         *out_h = fixed_height;
         return true;
     }
-    return Sys_ScaledTargetSize(width, height, (double)render_scale, out_w, out_h);
+    uint32_t w = 0, h = 0;
+    MoTechViewportSize cut;
+    if (!Sys_ScaledTargetSize(width, height, (double)render_scale, &w, &h) ||
+        motech_viewport_clamp((MoTechViewportSize){w, h}, Sys_TargetLimit(device_edge), &cut) != MOTECH_OK)
+        return false;
+    *out_w = cut.width;
+    *out_h = cut.height;
+    return true;
 }
 
 /**
@@ -437,9 +458,11 @@ SDL_Window *Sys_Window(void) { return sys_headless ? NULL : sys_window; }
 bool Sys_SetWindowSize(uint32_t width, uint32_t height) {
     if (sys_headless || !sys_window || !width || !height || width > INT32_MAX || height > INT32_MAX)
         return false;
-    const bool ok = SDL_SetWindowSize(sys_window, (int)width, (int)height) && SDL_SyncWindow(sys_window);
+    int w = (int)width, h = (int)height;
+    window_within(&w, &h);
+    const bool ok = SDL_SetWindowSize(sys_window, w, h) && SDL_SyncWindow(sys_window);
     if (ok)
-        cache_window_size((int)width, (int)height);
+        cache_window_size(w, h);
     return ok;
 }
 
@@ -465,6 +488,13 @@ bool Sys_SetRenderSize(uint32_t width, uint32_t height) {
         return false;
     if ((uint64_t)width * height > UINT64_MAX / 16u)
         return false;
+    if (width) {
+        MoTechViewportSize cut;
+        if (motech_viewport_clamp((MoTechViewportSize){width, height}, Sys_TargetLimit(device_edge), &cut) != MOTECH_OK)
+            return false;
+        width = cut.width;
+        height = cut.height;
+    }
     fixed_width = width;
     fixed_height = height;
     failed_width = 0;
@@ -1256,9 +1286,12 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, c
         const uint32_t old_fixed_w = fixed_width, old_fixed_h = fixed_height;
         /* A window size only takes while windowed, so leave fullscreen first and enter it last. */
         ok = SDL_SetWindowFullscreen(sys_window, false) && SDL_SyncWindow(sys_window);
-        if (ok && request->width && request->height)
-            ok = request->width <= INT32_MAX && request->height <= INT32_MAX &&
-                 SDL_SetWindowSize(sys_window, (int)request->width, (int)request->height) && SDL_SyncWindow(sys_window);
+        if (ok && request->width && request->height) {
+            ok = request->width <= INT32_MAX && request->height <= INT32_MAX;
+            int wanted_w = ok ? (int)request->width : 0, wanted_h = ok ? (int)request->height : 0;
+            window_within(&wanted_w, &wanted_h);
+            ok = ok && SDL_SetWindowSize(sys_window, wanted_w, wanted_h) && SDL_SyncWindow(sys_window);
+        }
         if (ok && plan.fullscreen) {
             SDL_DisplayMode wanted;
             const SDL_DisplayID display = SDL_GetDisplayForWindow(sys_window);
@@ -1374,6 +1407,7 @@ void Sys_VideoShutdown(void) {
     target_msaa = 1;
     msaa_samples = 1;
     render_scale = 1.0f;
+    device_edge = 0;
     fixed_width = fixed_height = 0;
     failed_width = 0;
     has_frame = false;
@@ -1439,6 +1473,7 @@ static bool video_init_masked(const char *title, int width, int height) {
         width = (int)auto_w;
         height = (int)auto_h;
     }
+    window_within(&width, &height);
     sys_window = SDL_CreateWindow(title, width, height, Sys_GpuWindowFlags());
     if (!sys_window)
         return Sys_VideoFail("create window");
@@ -1450,6 +1485,8 @@ static bool video_init_masked(const char *title, int width, int height) {
     char error[512] = "";
     if (!gpu->open(sys_window, dummy, error, sizeof error))
         return false;
+    Sys_GpuInfo opened = {0};
+    device_edge = !dummy && gpu->info(&opened) ? opened.max_texture : 0u;
     /* Input and audio need a window, but the dummy driver has no GPU surface. */
     if (dummy)
         return run_startup_task();

@@ -68,7 +68,7 @@ static void sizes_and_rates(void) {
         Test_Check(SysLive_ReadDisplay(cvars, &display) && display.width == sizes[i].w && display.height == sizes[i].h,
                    "the window size is read");
     }
-    Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, "20000") == MOTECH_ERR_INVALID, "20000 wide is refused");
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, "100001") == MOTECH_ERR_INVALID, "100001 wide is refused");
 
     static const struct {
         const char *text;

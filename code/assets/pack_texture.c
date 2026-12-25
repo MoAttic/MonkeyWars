@@ -21,7 +21,7 @@ enum { PACK_PNG_LIMIT = 256 * 1024 * 1024 };
  */
 static void report_missing(const char *path)
 {
-    fprintf(stderr, "pack: %s is not in the pack\n", path);
+    (void)fprintf(stderr, "pack: %s is not in the pack\n", path);
 }
 
 int Pack_ImageLoad(MoTechVfs *vfs, const char *path, Pack_Image *out)
@@ -36,7 +36,7 @@ int Pack_ImageLoad(MoTechVfs *vfs, const char *path, Pack_Image *out)
     if (read != MOTECH_OK) return read;
     const int status = size > PACK_PNG_LIMIT ? MOTECH_ERR_FORMAT : Pack_PngDecode(bytes, size, out);
     motech_vfs_free(bytes);
-    if (status != MOTECH_OK) fprintf(stderr, "pack: %s is not a readable PNG (%s)\n", path, motech_status_name(status));
+    if (status != MOTECH_OK) (void)fprintf(stderr,"pack: %s is not a readable PNG (%s)\n", path, motech_status_name(status));
     return status;
 }
 

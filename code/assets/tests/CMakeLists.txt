@@ -38,6 +38,21 @@ target_link_libraries(assets_test_pack_model PRIVATE motech_pack m)
 assets_test(assets_test_pack_level test_pack_level.c ../pack_level.c ../pack_model.c ../../qcommon/com_json.c)
 target_link_libraries(assets_test_pack_level PRIVATE motech_pack m)
 
+# Malformed and odd sized inputs of the same readers over a faked VFS: only the MoTech headers, none of its code.
+assets_test(assets_test_pack_bounds test_pack_bounds.c ../pack_png.c ../pack_texture.c ../pack_model.c ../pack_level.c
+    ../../qcommon/com_json.c)
+target_include_directories(assets_test_pack_bounds PRIVATE
+    "$<TARGET_PROPERTY:motech_pack,INTERFACE_INCLUDE_DIRECTORIES>"
+    "$<TARGET_PROPERTY:motech_core,INTERFACE_INCLUDE_DIRECTORIES>")
+target_link_libraries(assets_test_pack_bounds PRIVATE m)
+
+# Malformed .pk3 archives and concurrent reads without a mapping.
+assets_test(assets_test_pk3_bounds test_pk3_bounds.c)
+target_link_libraries(assets_test_pk3_bounds PRIVATE rage_pk3 Threads::Threads)
+
+# Hostile counts and offsets for the clip decoder and the pack repairs.
+assets_test(assets_test_repair_bounds test_repair_bounds.c ../anim_clip.c ../model_events.c ../particle_sounds.c)
+
 # The animation clip decoder, alone so the test needs no game objects.
 assets_test(assets_test_anim_clip test_anim_clip.c ../anim_clip.c)
 target_link_libraries(assets_test_anim_clip PRIVATE m)

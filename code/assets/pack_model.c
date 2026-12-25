@@ -62,7 +62,7 @@ typedef struct {
  */
 static uint32_t le32(const uint8_t *p)
 {
-    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8u | (uint32_t)p[2] << 16u | (uint32_t)p[3] << 24u;
 }
 
 /**
@@ -205,7 +205,8 @@ static int accessor_open(const Com_Json *doc, const Glb *glb, uint32_t index, Ac
     const uint64_t element = (uint64_t)csize * components;
     if (!stride) stride = (uint32_t)element;
     if (stride < element || (uint64_t)view_offset + view_length > glb->bin_size) return MOTECH_ERR_FORMAT;
-    if (count && (uint64_t)offset + (uint64_t)(count - 1) * stride + element > view_length) return MOTECH_ERR_FORMAT;
+    if (offset > view_length || (count && (uint64_t)offset + (uint64_t)(count - 1) * stride + element > view_length))
+        return MOTECH_ERR_FORMAT;
     *accessor = (Accessor){glb->bin + view_offset + offset, stride, count, components, type,
                            Com_JsonGetBool(Com_JsonMember(entry, "normalized"))};
     return MOTECH_OK;
@@ -239,7 +240,7 @@ static float accessor_float(const Accessor *accessor, uint32_t element, uint32_t
         return value;
     }
     if (accessor->type == GLTF_UNSIGNED_BYTE) return (float)p[0] / 255.0f;
-    return (float)((unsigned)p[0] | (unsigned)p[1] << 8) / 65535.0f;
+    return (float)((unsigned)p[0] | (unsigned)p[1] << 8u) / 65535.0f;
 }
 
 /**
@@ -252,7 +253,7 @@ static uint32_t accessor_index(const Accessor *accessor, uint32_t element)
 {
     const uint8_t *p = accessor->data + (size_t)element * accessor->stride;
     if (accessor->type == GLTF_UNSIGNED_BYTE) return p[0];
-    if (accessor->type == GLTF_UNSIGNED_SHORT) return (uint32_t)p[0] | (uint32_t)p[1] << 8;
+    if (accessor->type == GLTF_UNSIGNED_SHORT) return (uint32_t)p[0] | (uint32_t)p[1] << 8u;
     return le32(p);
 }
 
@@ -268,7 +269,7 @@ static uint32_t accessor_joint(const Accessor *accessor, uint32_t element, uint3
     const size_t csize = component_size(accessor->type);
     const uint8_t *p = accessor->data + (size_t)element * accessor->stride + (size_t)component * csize;
     if (accessor->type == GLTF_UNSIGNED_BYTE) return p[0];
-    return (uint32_t)p[0] | (uint32_t)p[1] << 8;
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8u;
 }
 
 /**
@@ -288,7 +289,8 @@ static int read_skin(const Com_Json *doc, const Glb *glb, Pack_Model *model)
     Accessor accessor;
     if (!Com_JsonIsObject(skin) || !Com_JsonIsArray(joints) || !Com_JsonSize(joints) ||
         !get_uint(skin, "inverseBindMatrices", &matrices) || accessor_open(doc, glb, matrices, &accessor) != MOTECH_OK ||
-        accessor.components != 16 || accessor.type != GLTF_FLOAT || accessor.count != Com_JsonSize(joints))
+        accessor.components != 16 || accessor.type != GLTF_FLOAT || !accessor.count ||
+        accessor.count > MODEL_VERTEX_LIMIT || accessor.count != Com_JsonSize(joints))
         return MOTECH_ERR_FORMAT;
     model->bind = malloc((size_t)accessor.count * sizeof *model->bind);
     if (!model->bind) return MOTECH_ERR_NOMEM;
@@ -376,19 +378,18 @@ static int read_material_image(const Com_Json *doc, const Com_Json *material, R_
     if (!Com_JsonContains(Com_JsonMember(material, "pbrMetallicRoughness"), "baseColorTexture"))
         return Com_JsonContains(Com_JsonMember(material, "extras"), "variations") ? MOTECH_ERR_FORMAT : MOTECH_OK;
     uint32_t texture_index = 0, source = 0, sampler = 0;
-    const Com_Json *texture = nullptr;
-    if (!get_uint(base, "index", &texture_index) || !(texture = item(Com_JsonMember(doc, "textures"), texture_index)) ||
-        !get_uint(texture, "source", &source))
-        return MOTECH_ERR_FORMAT;
+    if (!get_uint(base, "index", &texture_index)) return MOTECH_ERR_FORMAT;
+    const Com_Json *texture = item(Com_JsonMember(doc, "textures"), texture_index);
+    if (!texture || !get_uint(texture, "source", &source)) return MOTECH_ERR_FORMAT;
     const char *uri = Com_JsonGetString(Com_JsonMember(item(Com_JsonMember(doc, "images"), source), "uri"), nullptr);
     if (!uri) return MOTECH_ERR_FORMAT;
     const int status = read_variations(material, uri, def);
     if (status != MOTECH_OK) return status;
     if (!Com_JsonContains(texture, "sampler")) return MOTECH_OK;
-    const Com_Json *entry = nullptr;
     uint32_t wrap_s = GLTF_REPEAT, wrap_t = GLTF_REPEAT, mag = GLTF_LINEAR;
-    if (!get_uint(texture, "sampler", &sampler) || !(entry = item(Com_JsonMember(doc, "samplers"), sampler)) ||
-        !get_uint_or(entry, "wrapS", GLTF_REPEAT, &wrap_s) || !get_uint_or(entry, "wrapT", GLTF_REPEAT, &wrap_t) ||
+    if (!get_uint(texture, "sampler", &sampler)) return MOTECH_ERR_FORMAT;
+    const Com_Json *entry = item(Com_JsonMember(doc, "samplers"), sampler);
+    if (!entry || !get_uint_or(entry, "wrapS", GLTF_REPEAT, &wrap_s) || !get_uint_or(entry, "wrapT", GLTF_REPEAT, &wrap_t) ||
         !get_uint_or(entry, "magFilter", GLTF_LINEAR, &mag) || !wrap_of(wrap_s, &def->wrap_u) ||
         !wrap_of(wrap_t, &def->wrap_v) || (mag != GLTF_NEAREST && mag != GLTF_LINEAR))
         return MOTECH_ERR_FORMAT;
@@ -464,7 +465,8 @@ static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *pr
         return MOTECH_ERR_FORMAT;
     if (position.components != 3 || position.type != GLTF_FLOAT || indices.components != 1 ||
         (indices.type != GLTF_UNSIGNED_BYTE && indices.type != GLTF_UNSIGNED_SHORT && indices.type != GLTF_UNSIGNED_INT) ||
-        indices.count % 3 != 0 || position.count > MODEL_VERTEX_LIMIT - model->vertex_count)
+        !indices.count || indices.count % 3 != 0 || indices.count > UINT32_MAX - model->index_count || !position.count ||
+        position.count > MODEL_VERTEX_LIMIT - model->vertex_count)
         return MOTECH_ERR_FORMAT;
     if (Com_JsonContains(attributes, "TEXCOORD_0") &&
         (!get_uint(attributes, "TEXCOORD_0", &uv_index) || accessor_open(doc, glb, uv_index, &uv) != MOTECH_OK ||
@@ -508,7 +510,7 @@ static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *pr
             accessor_open(doc, glb, baked_index, &baked) != MOTECH_OK || baked.components != 4 ||
             baked.type != GLTF_FLOAT || baked.count != position.count)
             return MOTECH_ERR_FORMAT;
-    } else if ((flags & PACK_PART_CPU_LIT) && !(flags & PACK_PART_UNSHADED)) {
+    } else if ((flags & (uint32_t)PACK_PART_CPU_LIT) != 0u && (flags & (uint32_t)PACK_PART_UNSHADED) == 0u) {
         return MOTECH_ERR_FORMAT;
     }
 
@@ -661,11 +663,11 @@ int Pack_ModelLoadPath(MoTechVfs *vfs, const char *path, Pack_Model *out)
     void *bytes = nullptr;
     size_t size = 0;
     const int read = motech_vfs_read(vfs, path, &bytes, &size);
-    if (read == MOTECH_ERR_NOT_FOUND) fprintf(stderr, "pack: %s is not in the pack\n", path);
+    if (read == MOTECH_ERR_NOT_FOUND) (void)fprintf(stderr,"pack: %s is not in the pack\n", path);
     if (read != MOTECH_OK) return read;
     const int status = model_parse(bytes, size, out);
     motech_vfs_free(bytes);
-    if (status != MOTECH_OK) fprintf(stderr, "pack: %s is not a valid model (%s)\n", path, motech_status_name(status));
+    if (status != MOTECH_OK) (void)fprintf(stderr,"pack: %s is not a valid model (%s)\n", path, motech_status_name(status));
     return status;
 }
 

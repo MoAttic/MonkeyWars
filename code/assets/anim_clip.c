@@ -43,7 +43,7 @@ long pack_anim_live_blocks(void) {
 
 static uint32_t rd32(const uint8_t *p, Pack_AnimByteOrder order) {
     if (order == PACK_ANIM_ORDER_BIG) {
-        return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+        return ((uint32_t)p[0] << 24u) | ((uint32_t)p[1] << 16u) | ((uint32_t)p[2] << 8u) | (uint32_t)p[3];
     }
     uint32_t v;
     memcpy(&v, p, sizeof v);
@@ -52,7 +52,7 @@ static uint32_t rd32(const uint8_t *p, Pack_AnimByteOrder order) {
 
 static uint16_t rd16(const uint8_t *p, Pack_AnimByteOrder order) {
     if (order == PACK_ANIM_ORDER_BIG) {
-        return (uint16_t)(((uint32_t)p[0] << 8) | (uint32_t)p[1]);
+        return (uint16_t)(((uint32_t)p[0] << 8u) | (uint32_t)p[1]);
     }
     uint16_t v;
     memcpy(&v, p, sizeof v);
@@ -204,7 +204,7 @@ Pack_AnimClip *pack_anim_clip_decode(const uint8_t *data, size_t length, Pack_An
         goto fail;
     }
     uint64_t sampleBytes = ((uint64_t)rotations + translations) * frames * SAMPLE_RECORD_BYTES;
-    if (sampleBytes > PACK_ANIM_MAX_SAMPLE_BYTES) {
+    if (sampleBytes > (uint64_t)PACK_ANIM_MAX_SAMPLE_BYTES) {
         st = PACK_ANIM_BAD_HEADER;
         goto fail;
     }

@@ -6,7 +6,7 @@
 static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the native packs are little endian");
 
 enum {
-    MAX_SECTIONS = 1u << 16,
+    MAX_SECTIONS = 65536,
     BUNDLE_ANIMATIONS = 2, /* section of a model bundle that holds its animations */
     ANIMATION_EVENTS = 4,  /* section of an animation that holds its event table */
     ANIMATION_MIN_SECTIONS = 5,
@@ -177,7 +177,7 @@ static int apply(const uint8_t *in, size_t size, const Rule *r, uint8_t **out, s
     } else if (targets != 1 || sources != 1) {
         return -1;
     } else if (target.count == 1) {
-        if (memcmp(target.record, source.record, EVENT_STRIDE)) return -1;
+        if (memcmp(target.record, source.record, EVENT_STRIDE) != 0) return -1;
         *status = PACK_MEVENT_ALREADY;
     } else {
         *status = PACK_MEVENT_APPLIED;

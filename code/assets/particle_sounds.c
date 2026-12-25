@@ -27,13 +27,13 @@ typedef struct {
 } Rule;
 
 static const Rule rules[PACK_PSOUND_RULES] = {
-    {1029, RULE_MOVE, 0, 3, 200, 1u << 3 | 1u << 4, "freeze-gun-1p-primary"},
-    {1051, RULE_MOVE, 0, 3, 200, 1u << 3 | 1u << 4, "freeze-gun-1p-alternate"},
-    {1004, RULE_COPY, 1204, 70, 70, 1u << 3, "scorpion-launcher-1p"},
-    {1233, RULE_COPY, 1023, 4000, 4000, 1u << 3 | 1u << 4, "chest-burster-mp-primary"},
-    {1235, RULE_COPY, 1049, 4000, 4000, 1u << 3 | 1u << 4, "chest-burster-mp-alternate"},
-    {1081, RULE_COPY, 1219, 90, 90, 1u << 4, "shotgun-1p-alternate"},
-    {1220, RULE_COPY, 1219, 90, 90, 1u << 4, "shotgun-mp-alternate"},
+    {1029, RULE_MOVE, 0, 3, 200, 1u << 3u | 1u << 4u, "freeze-gun-1p-primary"},
+    {1051, RULE_MOVE, 0, 3, 200, 1u << 3u | 1u << 4u, "freeze-gun-1p-alternate"},
+    {1004, RULE_COPY, 1204, 70, 70, 1u << 3u, "scorpion-launcher-1p"},
+    {1233, RULE_COPY, 1023, 4000, 4000, 1u << 3u | 1u << 4u, "chest-burster-mp-primary"},
+    {1235, RULE_COPY, 1049, 4000, 4000, 1u << 3u | 1u << 4u, "chest-burster-mp-alternate"},
+    {1081, RULE_COPY, 1219, 90, 90, 1u << 4u, "shotgun-1p-alternate"},
+    {1220, RULE_COPY, 1219, 90, 90, 1u << 4u, "shotgun-mp-alternate"},
 };
 
 typedef struct {
@@ -66,7 +66,7 @@ static void wr16(const Pack *p, size_t at, uint16_t v)
 static int parse(Pack *p, const char **why)
 {
     *why = "directory";
-    if (!p->pack || p->size < (SECTIONS + 2) * 4 || p->size > UINT32_MAX) return -1;
+    if (!p->pack || p->size < ((size_t)SECTIONS + 2u) * 4u ||p->size > UINT32_MAX) return -1;
     if (rd32(p, 0) != SECTIONS) return -1;
     uint32_t off[SECTIONS + 1], previous = (SECTIONS + 2) * 4;
     for (unsigned i = 0; i <= SECTIONS; i++) {
@@ -110,7 +110,7 @@ static int life_of(const Pack *p, uint32_t i)
 }
 static uint16_t sound_at(const Pack *p, uint32_t model, unsigned slot)
 {
-    return rd16(p, (size_t)p->s0 + model + EVENTS_SOUNDS + 2u * slot);
+    return rd16(p, (size_t)p->s0 + model + EVENTS_SOUNDS + (size_t)slot * 2u);
 }
 static unsigned references(const Pack *p, uint32_t model)
 {
@@ -176,8 +176,8 @@ static int apply(Pack *p, const Rule *r, Pack_ParticleSoundStatus *status, const
         if (source.model == target.model || references(p, source.model) != 1 || references(p, target.model) != 1) return -1;
         for (unsigned s = 0; s < SOUND_SLOTS; s++) {
             if (!(r->slots & 1u << s)) continue;
-            wr16(p, (size_t)p->s0 + target.model + EVENTS_SOUNDS + 2u * s, sound_at(p, source.model, s));
-            wr16(p, (size_t)p->s0 + source.model + EVENTS_SOUNDS + 2u * s, SOUND_NONE);
+            wr16(p, (size_t)p->s0 + target.model + EVENTS_SOUNDS + (size_t)s * 2u, sound_at(p, source.model, s));
+            wr16(p, (size_t)p->s0 + source.model + EVENTS_SOUNDS + (size_t)s * 2u, SOUND_NONE);
         }
     } else {
         if (!source.model || !slots_all(p, source.model, r->slots, 1)) return -1;
@@ -191,7 +191,7 @@ static int apply(Pack *p, const Rule *r, Pack_ParticleSoundStatus *status, const
         if (!slots_all(p, target.model, r->slots, 0) || references(p, target.model) != 1) return -1;
         for (unsigned s = 0; s < SOUND_SLOTS; s++)
             if (r->slots & 1u << s)
-                wr16(p, (size_t)p->s0 + target.model + EVENTS_SOUNDS + 2u * s, sound_at(p, source.model, s));
+                wr16(p, (size_t)p->s0 + target.model + EVENTS_SOUNDS + (size_t)s * 2u, sound_at(p, source.model, s));
     }
     *status = PACK_PSOUND_APPLIED;
     return 0;

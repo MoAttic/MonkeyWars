@@ -35,14 +35,14 @@ static int read_section(MoTechVfs *vfs, const char *directory, const char *name,
     void *bytes = nullptr;
     size_t size = 0;
     const int status = motech_vfs_read(vfs, path, &bytes, &size);
-    if (status == MOTECH_ERR_NOT_FOUND) fprintf(stderr, "pack: %s is not in the pack\n", path);
+    if (status == MOTECH_ERR_NOT_FOUND) (void)fprintf(stderr, "pack: %s is not in the pack\n", path);
     if (status != MOTECH_OK) return status;
     section->bytes = malloc(size ? size : 1);
     if (!section->bytes) {
         motech_vfs_free(bytes);
         return MOTECH_ERR_NOMEM;
     }
-    memcpy(section->bytes, bytes, size);
+    if (size) memcpy(section->bytes, bytes, size);
     motech_vfs_free(bytes);
     section->size = size;
     memcpy(section->name, name, strlen(name) + 1);
@@ -64,14 +64,17 @@ static int read_sections(MoTechVfs *vfs, const char *directory, uint32_t id, Pac
     void *bytes = nullptr;
     size_t size = 0;
     int status = motech_vfs_read(vfs, path, &bytes, &size);
-    if (status == MOTECH_ERR_NOT_FOUND) fprintf(stderr, "pack: %s is not in the pack\n", path);
+    if (status == MOTECH_ERR_NOT_FOUND) (void)fprintf(stderr, "pack: %s is not in the pack\n", path);
     if (status != MOTECH_OK) return status;
     Com_Json *doc = size <= LEVEL_JSON_LIMIT ? Com_JsonParse(bytes, size) : nullptr;
     motech_vfs_free(bytes);
     const Com_Json *named = Com_JsonMember(doc, "sections");
     const Com_Json *number = Com_JsonMember(doc, "id");
     char geometry[LEVEL_PATH_BYTES];
-    snprintf(geometry, sizeof geometry, "%s/level.glb", directory);
+    if (snprintf(geometry, sizeof geometry, "%s/level.glb", directory) >= (int)sizeof geometry) {
+        Com_JsonFree(doc);
+        return MOTECH_ERR_INVALID;
+    }
     const Com_Json *geometry_key = Com_JsonMember(doc, "geometry");
     const char *named_geometry = Com_JsonGetString(geometry_key, nullptr);
     if (!Com_JsonIsObject(doc) || !Com_JsonIsInteger(number) || Com_JsonGetInteger(number) != (long long)id ||

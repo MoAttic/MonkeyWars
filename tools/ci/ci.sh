@@ -74,7 +74,7 @@ fi
 # (a USA v1.1 ROM) with RAGE_RUN_ROOT (the runner's shared packs and run folders) and RAGE_INSTALL_ROM_DIR
 # (baserom.<id>.z64 files) for the real ROM tests, which skip without them.
 . tools/ci/require-llvm.sh
-set -- -DRAGE_DECOMP_ROM="${RAGE_DECOMP_ROM:-}" -DRAGE_RUN_ROOT="${RAGE_RUN_ROOT:-}"-DRAGE_INSTALL_ROM_DIR="${RAGE_INSTALL_ROM_DIR:-}" "$@"
+set -- -DRAGE_DECOMP_ROM="${RAGE_DECOMP_ROM:-}" -DRAGE_RUN_ROOT="${RAGE_RUN_ROOT:-}" -DRAGE_INSTALL_ROM_DIR="${RAGE_INSTALL_ROM_DIR:-}" "$@"
 if [ -n "${RAGE_DEPS_DIR:-}" ]; then
     set -- -DRAGE_DEPS_DIR="$RAGE_DEPS_DIR" "$@"
 fi

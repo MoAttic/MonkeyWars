@@ -35,6 +35,8 @@ u32 Weapon_UpdateShakeAxis(CShakeAxis *state) {
             state->m_Amp = Graphu64_DecayToZero(state->m_Amp, g_weaponShakeIdleDecay);
         }
         break;
+    default:
+        break;
     }
 
     return state->m_Amp == 0.0f;

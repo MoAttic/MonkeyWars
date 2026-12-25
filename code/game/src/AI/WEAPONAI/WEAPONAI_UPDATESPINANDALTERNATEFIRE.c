@@ -103,14 +103,14 @@ static inline s32 released(void *actor, char *player) {
     if (((SharedPlayer *)player)->jumpCooldown > g_weaponAlternateStunLimit) {
         return 1;
     }
-    if ((((LevelActor *)actor)->flags & 0x300000) && ((SharedPlayer *)player)->computerControlled != 0) {
+    if (((u32)((LevelActor *)actor)->flags & 0x300000u) &&((SharedPlayer *)player)->computerControlled != 0) {
         control = ((char *)(((SharedPlayer *)player)->aiController));
 #line 105
         latch = ((AiController *)control)->fireRequested;
         ((AiController *)control)->fireRequested = 0;
         return latch == 0;
     }
-    if (!(((SharedPlayer *)player)->inputFlags & 0x2000)) {
+    if (!((u32)((SharedPlayer *)player)->inputFlags & 0x2000u)) {
         return 1;
     }
     if (((SharedPlayer *)player)->locked != 0) {
@@ -127,9 +127,9 @@ void Weaponai_UpdateSpinAndAlternateFire(LevelActor *actor, struct Dest *fire) {
 #line 123
     action = g_weaponActionRecords[((SharedPlayer *)(player))->actionState].action;
     if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->selectedWeapon) == 0) {
-        ((SharedPlayer *)(player))->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
+        ((SharedPlayer *)(player))->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
     }
-    if ((((SharedPlayer *)(player))->actionFlags & 0x4000) && can_fire(player) && fire->fireMode == 1) {
+    if (((u32)((SharedPlayer *)(player))->actionFlags & 0x4000u) &&can_fire(player) && fire->fireMode == 1) {
         if (((SharedPlayer *)(player))->ammo[1] >= 50) {
             Actor_RequestActorState(actor, fire, 5);
             fire->fireMode = 2;
@@ -146,7 +146,7 @@ void Weaponai_UpdateSpinAndAlternateFire(LevelActor *actor, struct Dest *fire) {
         return;
     }
     if (Weaponai_TryRequestFiringState(actor, fire) == 0) {
-        if (!(actor->flags & 0x400)) {
+        if (!((u32)actor->flags & 0x400u)) {
             Actor_RequestActorState(actor, fire, action);
         }
     } else {
@@ -178,7 +178,7 @@ void Weaponai_SelectReleasedFireState(struct LevelActor *actor, struct Dest *sta
 
     value = (SharedPlayer *)(((LevelActor *)actor)->behavior.animation);
 #line 169
-    if (!(value->inputFlags & 0x2000)) {
+    if (!((u32)value->inputFlags & 0x2000u)) {
         weaponMode = value->selectedWeapon;
         if (weaponMode != 0) {
             if (weaponMode == 2) {

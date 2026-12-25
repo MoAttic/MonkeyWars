@@ -67,10 +67,10 @@ void Weaponai_TryEnterAmmoCostState(LevelActor *actor, struct Dest *fireState) {
     action = g_weaponActionRecords[((SharedPlayer *)(player))->actionState].action;
     fireState->fireMode = 1;
     if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->selectedWeapon) == 0) {
-        ((SharedPlayer *)(player))->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
+        ((SharedPlayer *)(player))->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
         return;
     }
-    if ((((SharedPlayer *)(player))->inputFlags & 0x4000) && can_fire(player) && ((SharedPlayer *)(player))->health != 0) {
+    if (((u32)((SharedPlayer *)(player))->inputFlags & 0x4000u) &&can_fire(player) && ((SharedPlayer *)(player))->health != 0) {
         if (((SharedPlayer *)(player))->ammo[0] >= 25) {
             {
                 /* the three position words are f32 bits: the callee takes them as one CVector3 in XMM registers. */
@@ -80,7 +80,7 @@ void Weaponai_TryEnterAmmoCostState(LevelActor *actor, struct Dest *fireState) {
             }
 #line 74
             Actor_RequestActorState(actor, fireState, 11);
-        } else if (((SharedPlayer *)(player))->actionFlags & 0x4000) {
+        } else if ((u32)((SharedPlayer *)(player))->actionFlags & 0x4000u) {
             G_SoundFlat(3405);
             if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 78
@@ -91,7 +91,7 @@ void Weaponai_TryEnterAmmoCostState(LevelActor *actor, struct Dest *fireState) {
         }
         return;
     }
-    if (Weaponai_TryRequestFiringState(actor, fireState) == 0 && !(actor->flags & 0x400)) {
+    if (Weaponai_TryRequestFiringState(actor, fireState) == 0 && !((u32)actor->flags & 0x400u)) {
         Actor_RequestActorState(actor, fireState, action);
     }
 }

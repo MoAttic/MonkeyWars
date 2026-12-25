@@ -148,24 +148,24 @@ void Player_InitializeProfileSlot(s32 profileSlot) {
     u8 *entry;
     u8 *config;
 
-    offset = profileSlot * sizeof(Profile);
+    offset = profileSlot * (s32)sizeof(Profile);
     entry = (u8 *)g_localPlayerProfiles + offset;
     Player_InitializeProfile(entry);
     *(s32 *)(g_profileSlotResetWord + offset) = 0;
-    g_profileSlotIndices[offset] = profileSlot;
+    g_profileSlotIndices[offset] = (s8)profileSlot;
     g_profileSlotResetFlags[offset] = 0;
     g_profileSlotEnabledFlags[offset] = 1;
     {
         char profileName[9];
-        snprintf(profileName, sizeof profileName, "PLAYER%d", profileSlot + 1);
+        (void)snprintf(profileName, sizeof profileName, "PLAYER%d", profileSlot + 1);
         memcpy(entry, profileName, 8);
     }
     config = (u8 *)&g_gameSettings.playerSettings[profileSlot];
-    g_profileSlotSettingsByte7B[offset] = config[123];
-    g_profileSlotSettingsByte7D[offset] = config[125];
-    g_profileSlotSettingsByte79[offset] = config[121];
-    g_profileSlotSettingsByte7A[offset] = config[122];
-    g_profileSlotSettingsByte82[offset] = config[130];
+    g_profileSlotSettingsByte7B[offset] = (s8)config[123];
+    g_profileSlotSettingsByte7D[offset] = (s8)config[125];
+    g_profileSlotSettingsByte79[offset] = (s8)config[121];
+    g_profileSlotSettingsByte7A[offset] = (s8)config[122];
+    g_profileSlotSettingsByte82[offset] = (s8)config[130];
     Capture_SeedProfile(profileSlot, entry);
 }
 
@@ -182,9 +182,15 @@ void Player_SetProfileValue14(void *profileStorage, unsigned char value) {
     ((Profile *)profileStorage)->bonus2 = value;
 }
 
+/* A bonus is one byte. An award past its end holds it full, where a wrapped byte would take the bonus away. */
+static u8 Player_RaiseBonus(u8 bonus, int amount) {
+    const int raised = bonus + amount;
+    return (u8)(raised > UINT8_MAX ? UINT8_MAX : raised);
+}
+
 /** Advance the second bonus byte by ten. */
 void Player_AddTenToProfileValue14(void *object) {
-    ((Profile *)object)->bonus2 += 10;
+    ((Profile *)object)->bonus2 = Player_RaiseBonus(((Profile *)object)->bonus2, 10);
 }
 
 /** Read the second bonus byte. */
@@ -198,9 +204,8 @@ void Player_SetProfileValue15(void *object, unsigned char value) {
 }
 
 int Player_AddFiftyToProfileValue15(void *player) {
-    int v = ((Profile *)player)->bonus0 + 50;
-    ((Profile *)player)->bonus0 = (unsigned char)v;
-    return v;
+    ((Profile *)player)->bonus0 = Player_RaiseBonus(((Profile *)player)->bonus0, 50);
+    return ((Profile *)player)->bonus0;
 }
 
 unsigned char Player_GetProfileValue15(Profile *profileStorage) {
@@ -213,9 +218,8 @@ void Player_SetProfileValue16(void *object, unsigned char value) {
 }
 
 int Player_AddFiftyToProfileValue16(void *player) {
-    int v = ((Profile *)player)->bonus1 + 50;
-    ((Profile *)player)->bonus1 = (unsigned char)v;
-    return v;
+    ((Profile *)player)->bonus1 = Player_RaiseBonus(((Profile *)player)->bonus1, 50);
+    return ((Profile *)player)->bonus1;
 }
 
 /** Read the third bonus byte. */
@@ -356,20 +360,9 @@ void Player_SetAchievementFlag2F(Profile *player, s32 achievementIndex) {
 
 s32 Player_HasProfileUnlockFlag(u8 *profileBytes, s32 unlockIndex)
 {
-  if (unlockIndex == 16)
+  if (unlockIndex == 16 || unlockIndex == 17)
   {
     return 1;
-  }
-  if (unlockIndex == 17)
-  {
-    if (unlockIndex || profileBytes)
-    {
-      return 1;
-    }
-    else
-    {
-      return 1;
-    }
   }
   return Defs_TestBit(((Profile *)profileBytes)->unlockFlags, unlockIndex);
 }
@@ -478,7 +471,7 @@ void Player_BuildWeaponHandTransform(struct LevelActor *levelActor, struct Dest 
 enum { AWARD_PROFILE_STRIDE = 400, AWARD_BADGES = 36, AWARD_MEDALS = 14, AWARD_ICONS = 36, AWARD_UNLOCKS = 32 };
 
 int Award_Present(int profile) {
-    return profile >= 0 && profile < AWARD_PROFILES && g_profileSlotIndices[profile * AWARD_PROFILE_STRIDE] >= 0;
+    return profile >= 0 && profile < AWARD_PROFILES && g_profileSlotIndices[(ptrdiff_t)profile * AWARD_PROFILE_STRIDE] >= 0;
 }
 
 static u8 *Award_Bits(int profile, int bank, int index, int *bit) {
@@ -487,7 +480,7 @@ static u8 *Award_Bits(int profile, int bank, int index, int *bit) {
     if (profile < 0 || profile >= AWARD_PROFILES || index < 0 || !Award_Present(profile)) {
         return 0;
     }
-    record = (Profile *)((u8 *)g_localPlayerProfiles + profile * AWARD_PROFILE_STRIDE);
+    record = (Profile *)((u8 *)g_localPlayerProfiles + (ptrdiff_t)profile * AWARD_PROFILE_STRIDE);
     *bit = index;
     switch (bank) {
     case AWARD_BADGE:
@@ -499,8 +492,9 @@ static u8 *Award_Bits(int profile, int bank, int index, int *bit) {
         return index < AWARD_ICONS ? record->kindFlags : 0;
     case AWARD_UNLOCK:
         return index < AWARD_UNLOCKS ? record->unlockFlags : 0;
+    default:
+        return 0;
     }
-    return 0;
 }
 
 int Award_Get(int profile, int bank, int index) {

@@ -56,9 +56,9 @@ void Player_DrawTintedPlayer(LevelActor *actor, void *animationContext, Lookup *
         if (player != 0) {
             if (g_matchRoundCounters.m_bFragTagOn != 0 && ((Shared_PlayerSettingsRecord *)(player->record))->fragTagEnabled != 0) {
 #line 60
-                actor->team = MatchRules_GetFragTagPalette(&g_matchRoundCounters);
+                actor->team = (s8)MatchRules_GetFragTagPalette(&g_matchRoundCounters);
             } else {
-                actor->team = (u8)((struct ActorDefinitionHeader *)(actor->definition))->first;
+                actor->team = (s8)((struct ActorDefinitionHeader *)(actor->definition))->first;
 #line 63
             }
             if (player->fxStage == 0) {
@@ -130,8 +130,8 @@ void Playerai_UpdateDamageTimers(void *actor) {
             }
             damageSource = damageEffect->m_pDamageSource;
             if (damageSource != 0 && *(u8 *)damageSource == 1 &&
-                (((SharedPlayer *)(damageSource))->actor.flags & 0x300000) &&
-                (((SharedPlayer *)(damageSource))->fxFlags & 0x200)) {
+                ((u32)((SharedPlayer *)(damageSource))->actor.flags & 0x300000u) &&
+                ((u32)((SharedPlayer *)(damageSource))->fxFlags & 0x200u)) {
                 frameDamage *= g_playerDamageTimerFrameScale.value;
             }
             if (damageEffect->m_bIsInflator != 0) {
@@ -157,13 +157,14 @@ void Player_GiveAmmoWithMessage(SharedPlayer *player, s32 type, s32 amount) {
     char number[8];
     char message[32];
 
-    if (amount != 0) {
+    /* A type outside the ammunition slots gives nothing. */
+    if (amount != 0 && type >= 0 && type < (s32)(sizeof player->ammo / sizeof player->ammo[0])) {
         const s32 total = player->ammo[type] + amount;
         const s32 capacity = Player_GetAmmoCapacity(player, type);
 
         player->ammo[type] = (s16)(total < capacity ? total : capacity);
-        snprintf(number, sizeof number, "%d", amount);
-        snprintf(message, sizeof message, "%s%s%s%s", number, (const char *)s_ammoPickupMessageSeparator,
+        (void)snprintf(number, sizeof number, "%d", amount);
+        (void)snprintf(message, sizeof message,"%s%s%s%s", number, (const char *)s_ammoPickupMessageSeparator,
                  Weapon_GetIndexedTableValue(type), amount >= 2 ? (const char *)s_ammoPickupPluralSuffix : "");
         Playerai_PostMessageHistoryEntry(player, message, 1.0f);
     }

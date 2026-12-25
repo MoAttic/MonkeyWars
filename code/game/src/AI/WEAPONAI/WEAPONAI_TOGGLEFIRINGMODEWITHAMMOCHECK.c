@@ -67,16 +67,16 @@ void Weaponai_ToggleFiringModeWithAmmoCheck(LevelActor *actor, struct Dest *fire
     action = g_weaponActionRecords[((SharedPlayer *)(player))->actionState].action;
     if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->selectedWeapon) == 0) {
         if (fireState->fireMode != 2) {
-            ((SharedPlayer *)(player))->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
+            ((SharedPlayer *)(player))->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
             return;
         }
         fireState->fireMode = 1;
         if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->selectedWeapon) == 0) {
-            ((SharedPlayer *)(player))->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
+            ((SharedPlayer *)(player))->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
             return;
         }
     }
-    if ((((SharedPlayer *)(player))->actionFlags & 0x4000) && can_fire(player)) {
+    if (((u32)((SharedPlayer *)(player))->actionFlags & 0x4000u) && can_fire(player)) {
         if (fireState->fireMode == 1 && can_fire(player)) {
             fireState->fireMode = 2;
             if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->selectedWeapon) == 0) {
@@ -93,7 +93,7 @@ void Weaponai_ToggleFiringModeWithAmmoCheck(LevelActor *actor, struct Dest *fire
             fireState->fireMode = 1;
         }
     }
-    if (Weaponai_TryRequestFiringState(actor, fireState) == 0 && !(actor->flags & 0x400)) {
+    if (Weaponai_TryRequestFiringState(actor, fireState) == 0 && !((u32)actor->flags & 0x400u)) {
         Actor_RequestActorState(actor, fireState, action);
     }
 }

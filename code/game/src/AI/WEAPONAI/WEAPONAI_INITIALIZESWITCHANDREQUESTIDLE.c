@@ -39,7 +39,7 @@ void Weaponai_InitializeSwitchAndRequestIdle(void *actor, void *weaponFireState)
         } else if (Weapon_IsSpecialSwitchGroup(index) != 0) {
             ((SharedPlayer *)state)->specialChanged = 1;
         }
-        ((SharedPlayer *)state)->selectedWeapon = unsigned_index;
+        ((SharedPlayer *)state)->selectedWeapon = (s16)unsigned_index;
         ((struct Dest *)weaponFireState)->table = g_weaponInfoByType[(s16)unsigned_index]->states;
         ((struct Dest *)weaponFireState)->updateAngle = g_weaponInfoByType[(s16)unsigned_index]->update;
         owner = ((void *)(((SharedPlayer *)state)->view));
@@ -75,7 +75,7 @@ void Weaponai_InitializeSwitchForSingleRound(struct LevelActor *actor, struct De
         } else if (Weapon_IsSpecialSwitchGroup(nextWeapon) != 0) {
             ((SharedPlayer *)player)->specialChanged = 1;
         }
-        ((SharedPlayer *)player)->selectedWeapon = nextWeaponUnsigned;
+        ((SharedPlayer *)player)->selectedWeapon = (s16)nextWeaponUnsigned;
         fireState->table = g_weaponInfoByType[(s16)nextWeaponUnsigned]->states;
         fireState->updateAngle = g_weaponInfoByType[(s16)nextWeaponUnsigned]->update;
         messageOwner = ((void *)(((SharedPlayer *)player)->view));
@@ -106,7 +106,7 @@ s32 Weaponai_CanStartFiring(void *owner, void *slot) {
 #line 110
     switch ((s16)(player->selectedWeapon - 1)) {
     case 10:
-        if (player->inputFlags & 0x4000) return 0;
+        if ((u32)player->inputFlags & 0x4000u) return 0;
         break;
     case 17:
         if (player->icons != 2) return 0;
@@ -123,6 +123,8 @@ s32 Weaponai_CanStartFiring(void *owner, void *slot) {
         break;
     case 0:
         if (weaponSlot->fireEnabled == 0) return 0;
+        break;
+    default:
         break;
     }
     return 1;

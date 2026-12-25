@@ -70,7 +70,7 @@ void Weaponai_TryEnterChargedAlternateMode(LevelActor *actor, struct Dest *fireS
 #line 68
     action = g_weaponActionRecords[((SharedPlayer *)(player))->actionState].action;
     if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->selectedWeapon) == 0) {
-        ((SharedPlayer *)(player))->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
+        ((SharedPlayer *)(player))->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
     }
     if (((uintptr_t)(((SharedPlayer *)(player))->view))!= 0) {
 #line 73
@@ -79,7 +79,8 @@ void Weaponai_TryEnterChargedAlternateMode(LevelActor *actor, struct Dest *fireS
     } else {
         pos = (s32 *)&((SharedPlayer *)(player))->actor.position0;
     }
-    if ((((SharedPlayer *)(player))->actionFlags & 0x4000) && can_fire(player) && (type = fireState->fireMode) == 1) {
+    if (((u32)((SharedPlayer *)(player))->actionFlags & 0x4000u) && can_fire(player) && fireState->fireMode == 1) {
+        type = fireState->fireMode;
         fireState->fireMode = 2;
         if (((SharedPlayer *)(player))->ammo[1] >= 50) {
             {
@@ -103,7 +104,7 @@ void Weaponai_TryEnterChargedAlternateMode(LevelActor *actor, struct Dest *fireS
         return;
     }
     if (Weaponai_TryRequestFiringState(actor, fireState) == 0) {
-        if (!(actor->flags & 0x400)) {
+        if (!((u32)actor->flags & 0x400u)) {
             Actor_RequestActorState(actor, fireState, action);
         }
         return;

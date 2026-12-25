@@ -82,11 +82,11 @@ void Weaponai_UpdateForceMarkerTrigger(LevelActor *actor, struct Dest *attack) {
 #line 78
     action = g_weaponActionRecords[((SharedPlayer *)(player))->actionState].action;
     if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->selectedWeapon) == 0) {
-        ((SharedPlayer *)(player))->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
+        ((SharedPlayer *)(player))->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
     }
-    if ((((SharedPlayer *)(player))->inputFlags & 0x4000) && can_fire(player, &k_forceMarkerLockedNoticeScale)) {
+    if (((u32)((SharedPlayer *)(player))->inputFlags & 0x4000u) && can_fire(player, &k_forceMarkerLockedNoticeScale)) {
         attack->triggered = 1;
-        if (((SharedPlayer *)(player))->actionFlags & 0x2000) {
+        if ((u32)((SharedPlayer *)(player))->actionFlags & 0x2000u) {
 
 #if defined(VERSION_EU_X)
             Playerai_ToggleForceMarkerEuropean(player, 0);
@@ -110,7 +110,7 @@ void Weaponai_UpdateForceMarkerTrigger(LevelActor *actor, struct Dest *attack) {
         }
         attack->triggered = 0;
     }
-    if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !(actor->flags & 0x400)) {
+    if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !((u32)actor->flags & 0x400u)) {
         Actor_RequestActorState(actor, attack, action);
     }
 }
@@ -126,11 +126,11 @@ void Weaponai_UpdateHeldFire(LevelActor *actor, struct Dest *attack) {
             goto no;
         }
         if (state->selectedWeapon == 10) {
-            if (!(state->inputFlags & 0x4000)) goto no;
+            if (!((u32)state->inputFlags & 0x4000u)) goto no;
             if (state->ammo[2] == 0) goto no;
             goto yes;
         } else if (state->selectedWeapon == 3) {
-            if ((state->inputFlags & 0x6000) != 0x6000) goto no;
+            if (((u32)state->inputFlags & 0x6000u) != 0x6000u) goto no;
             if (state->ammo[0] == 0) goto no;
             if (state->ammo[1] != 0) goto yes;
         no:

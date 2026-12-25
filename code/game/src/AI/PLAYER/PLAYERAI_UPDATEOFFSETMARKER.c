@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "COMMON/INTEGERSTATE244.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
@@ -36,13 +37,9 @@ extern f32 Gobjinst_GetActorHeight(void *);
 #include "COMMON/RESOURCELOADSTATE.H"
 
 u8 Playerai_GetImpactSoundEnabled(s32 unused0, s32 soundId) {
-    u8 *ptr;
-
-    if (soundId == 730) {
-        ptr = &g_gameSettings.local;
-        if (*ptr != 0) {
-            return ptr[14];
-        }
+    if (soundId == 730 && g_gameSettings.local != 0) {
+        /* The enable byte of this sound lies 14 bytes past the local match flag. */
+        return ((const u8 *)&g_gameSettings)[offsetof(Shared_Game, local) + 14];
     }
     return 1;
 }
@@ -67,9 +64,9 @@ void Playerai_UpdateOffsetMarker(SharedPlayer *actor, CDLight **slot, void *kind
     Gobjinst_TransformVectorByActorAim(&pos, actor, offset);
     Graphu64_AddVec3(&pos, &pos, &actor->actor.position0);
     marker->m_bEnabled = 1;
-    marker->x = pos.x;
-    marker->y = pos.y + Gobjinst_GetActorHeight(actor) * g_playerOutOfBoundsAndMarkerHeightConstants[1];
-    marker->z = pos.z;
+    marker->x = (s16)pos.x;
+    marker->y = (s16)(pos.y + Gobjinst_GetActorHeight(actor) * g_playerOutOfBoundsAndMarkerHeightConstants[1]);
+    marker->z = (s16)pos.z;
     marker->m_ColorFade = g_playerOffsetMarkerScale;
 }
 
@@ -87,14 +84,16 @@ void Playerai_ReleaseMarkerSlot(void *unused0, void **markerSlot) {
 int Playerai_HasWeaponModeFlag(short id, int mode) {
     switch (mode) {
     case 0:
-        if (!(g_weaponInfoByType[id]->flags & 1)) {
+        if (!((u32)g_weaponInfoByType[id]->flags & 1u)) {
             break;
         }
         return 1;
     case 1:
-        if (g_weaponInfoByType[id]->flags & 2) {
+        if ((u32)g_weaponInfoByType[id]->flags & 2u) {
             return 1;
         }
+        break;
+    default:
         break;
     }
     return 0;

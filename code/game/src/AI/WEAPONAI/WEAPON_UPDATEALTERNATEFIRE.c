@@ -81,12 +81,12 @@ s32 Weaponai_TryRequestFiringState(void *actor, void *attack) {
     if (((SharedPlayer *)(player))->jumpCooldown > g_weaponTriggerCooldownLimit) {
         return 0;
     }
-    if ((((LevelActor *)(actor))->flags & 0x300000) && ((SharedPlayer *)(player))->computerControlled != 0) {
+    if (((u32)((LevelActor *)(actor))->flags & 0x300000u) &&((SharedPlayer *)(player))->computerControlled != 0) {
         control = (AiController *)(((SharedPlayer *)(player))->aiController);
         trigger = control->fireRequested;
         control->fireRequested = 0;
     } else {
-        trigger = ((SharedPlayer *)(player))->inputFlags & 0x2000;
+        trigger = (s32)((u32)((SharedPlayer *)(player))->inputFlags & 0x2000u);
     }
     if (trigger != 0 && Weaponai_CanStartFiring(actor, attack) != 0) {
         if (((struct Dest *)(attack))->fireMode == 2 && can_fire(player)) {
@@ -132,17 +132,17 @@ void Weaponai_UpdateAlternateFire(struct LevelActor *actor, struct Dest *attack)
     WeaponRecord *info = g_weaponInfoByType[player->selectedWeapon];
     if (!Player_HasAmmoForMode(player, player->selectedWeapon)) {
         if (fireState->fireMode != 2) {
-            player->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
+            player->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
             return;
         }
         fireState->fireMode = 1;
-        if (info->flags & 0x20) player->zoomed = 0;
+        if ((u32)info->flags & 0x20u) player->zoomed = 0;
         if (!Player_HasAmmoForMode(player, player->selectedWeapon)) {
-            player->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
+            player->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
             return;
         }
     }
-    if ((player->actionFlags & 0x4000) && player->selectedWeapon < 18 && can_toggle_mode(player)) {
+    if (((u32)player->actionFlags & 0x4000u) &&player->selectedWeapon < 18 && can_toggle_mode(player)) {
         if (fireState->fireMode == 1) {
             fireState->fireMode = 2;
             if (!Player_HasAmmoForMode(player, player->selectedWeapon)) {
@@ -155,15 +155,15 @@ void Weaponai_UpdateAlternateFire(struct LevelActor *actor, struct Dest *attack)
                                                      Player_GetPlayerIndex(&g_gameSession.menu[0], player), 1.0f);
                 }
                 fireState->fireMode = 1;
-            } else if (info->flags & 0x20) {
+            } else if ((u32)info->flags & 0x20u) {
                 player->zoomed = 1;
             }
         } else {
             fireState->fireMode = 1;
-            if (info->flags & 0x20) player->zoomed = 0;
+            if ((u32)info->flags & 0x20u) player->zoomed = 0;
         }
     }
-    if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !(((LevelActor *)actor)->flags & 0x400)) {
+    if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !((u32)((LevelActor *)actor)->flags & 0x400u)) {
         Actor_RequestActorState(actor, attack, action);
     }
 }

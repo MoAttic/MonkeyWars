@@ -79,11 +79,11 @@ void Weaponai_DecaySpinAndActivateEffect(LevelActor *actor, struct Dest *weapon)
             ((ControllerProfile *)(model))->effectPool.baseLevel = 1.0f;
         }
     }
-    if ((((SharedPlayer *)(player))->inputFlags & 0x4000) && can_fire(player) && ((SharedPlayer *)(player))->ammo[1] > 0) {
-        if (!(((SharedPlayer *)(player))->fxFlags & 0x18400)) {
+    if (((u32)((SharedPlayer *)(player))->inputFlags & 0x4000u) && can_fire(player) && ((SharedPlayer *)(player))->ammo[1] > 0) {
+        if (!((u32)((SharedPlayer *)(player))->fxFlags & 0x18400u)) {
             G_SoundFlat(1980);
         }
-        ((SharedPlayer *)(player))->fxFlags |= 0x18400;
+        ((SharedPlayer *)(player))->fxFlags = (s32)((u32)((SharedPlayer *)(player))->fxFlags | 0x18400u);
         ((SharedPlayer *)(player))->fxTime = 25.0f;
     }
 }

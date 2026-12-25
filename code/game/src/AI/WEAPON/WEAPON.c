@@ -69,38 +69,18 @@ s32 Weapon_IsPrimarySwitchGroup(s32 weaponType) {
 
 /** Return whether the encoded type belongs to this caller's accepted set. */
 s32 Weapon_IsSecondarySwitchGroup(s32 weaponType) {
-    {
-        weaponType -= 2;
-        if ((unsigned int)weaponType >= 14) {
-            goto case_default;
-        }
-        switch (weaponType) {
-        case 0: goto case_2;
-        case 1: goto case_default;
-        case 2: goto case_default;
-        case 3: goto case_default;
-        case 4: goto case_default;
-        case 5: goto case_2;
-        case 6: goto case_2;
-        case 7: goto case_2;
-        case 8: goto case_default;
-        case 9: goto case_default;
-        case 10: goto case_default;
-        case 11: goto case_2;
-        case 12: goto case_2;
-        case 13: goto case_2;
-        }
+    switch (weaponType) {
+    case 2:
+    case 7:
+    case 8:
+    case 9:
+    case 13:
+    case 14:
+    case 15:
+        return 1;
+    default:
+        return 0;
     }
-case_2:
-case_7:
-case_8:
-case_9:
-case_13:
-case_14:
-case_15:
-    return 1;
-case_default:
-    return 0;
 }
 
 s32 Weapon_IsSpecialSwitchGroup(s32 weaponType) {
@@ -356,14 +336,14 @@ s32 Weapon_IsTriggerReleasedOrBlocked(LevelActor *actor, void *unusedFireState, 
             return 1;
         }
     }
-    if ((actor->flags & 0x300000) && (actorView->computerControlled != 0)) {
+    if (((u32)actor->flags & 0x300000u) && (actorView->computerControlled != 0)) {
         control = actorView->aiController;
 #line 337
         wasFireRequested = control->fireRequested;
         control->fireRequested = 0;
         return wasFireRequested == 0;
     }
-    if (actorView->inputFlags & 0x2000) {
+    if ((u32)actorView->inputFlags & 0x2000u) {
         if (actorView->locked != 0) {
             return 1;
         }
@@ -418,7 +398,7 @@ void Weapon_UpdateTriggerReleaseState(struct LevelActor *actor, struct Dest *att
         state->icons = 1;
         state->controllerTimer = 0;
     } else if ((state->selectedWeapon == 12) &&
-               ((state->inputFlags & 0x4000) != 0)) {
+               (((u32)state->inputFlags & 0x4000u) != 0)) {
         Player_ReleasePlayerParticleEmitters(state);
 #line 394
     }
@@ -514,10 +494,10 @@ void Weapon_UpdateNormalFireAction(struct LevelActor *actor, struct Dest *attack
     action = g_weaponActionRecords[idx].action;
 
     if (Player_HasAmmoForMode(weaponOwner, ((SharedPlayer *)weaponOwner)->selectedWeapon) == 0) {
-        ((SharedPlayer *)weaponOwner)->requestedWeapon = Weaponai_FindNextUsableWeapon(weaponOwner);
+        ((SharedPlayer *)weaponOwner)->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(weaponOwner);
     } else {
         attack->fireMode = 1;
-        if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !(((SharedPlayer *)o)->actor.flags & 0x400)) {
+        if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !((u32)((SharedPlayer *)o)->actor.flags & 0x400u)) {
             Actor_RequestActorState(actor, attack, action);
         }
     }
@@ -568,6 +548,8 @@ void Weapon_ApplySideDependentYaw(float (*object)[4], Shared_PoseContext *event)
             break;
         case 2:
             YawMatrixLocal(object, speed * 2.0f);
+            break;
+        default:
             break;
         }
     } else if (event->index == 0) {
@@ -642,7 +624,7 @@ void Weapon_UpdateHeldAlternateFire(struct LevelActor *weaponActor, struct Dest 
 #line 595
     ((struct Dest *)attack)->fireMode = 2;
     if (Player_HasAmmoForMode(actor, ((SharedPlayer *)actor)->selectedWeapon) == 0) {
-        ((SharedPlayer *)actor)->requestedWeapon = Weaponai_FindNextUsableWeapon(actor);
+        ((SharedPlayer *)actor)->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(actor);
         return;
     }
 
@@ -652,7 +634,7 @@ void Weapon_UpdateHeldAlternateFire(struct LevelActor *weaponActor, struct Dest 
         }
     }
 
-    if (!((((SharedPlayer *)actor)->inputFlags & 0x4000) &&
+    if (!(((u32)((SharedPlayer *)actor)->inputFlags & 0x4000u) &&
           (((SharedPlayer *)actor)->health != 0))) {
         Actor_RequestActorState(weaponActor, attack, 2);
         Playerai_EndHeldAlternateFire(actor);
@@ -678,7 +660,7 @@ void Weapon_UpdateSpecialFireAndAmmo(struct LevelActor *weaponActor, struct Dest
         if ((((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->fragTagEnabled == 0 ||
 #line 630
              g_gameSettings.counters.m_bFragTagOn == 0) &&
-            (((SharedPlayer *)(actor))->inputFlags & 0x4000)) {
+            ((u32)((SharedPlayer *)(actor))->inputFlags & 0x4000u)) {
             Player_ReleasePlayerParticleEmitters(actor);
 #line 633
         }
@@ -686,10 +668,10 @@ void Weapon_UpdateSpecialFireAndAmmo(struct LevelActor *weaponActor, struct Dest
 
     if (Player_HasAmmoForMode(actor, ((SharedPlayer *)(actor))->selectedWeapon) == 0) {
         if (Particle_CountOwnerListOneEffects(&g_world.batchSlotPool, actor) == 0) {
-            ((SharedPlayer *)(actor))->requestedWeapon = Weaponai_FindNextUsableWeapon(actor);
+            ((SharedPlayer *)(actor))->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(actor);
         }
     } else if (Weaponai_TryRequestFiringState(weaponActor, attack) == 0 &&
-               !(((LevelActor *)weaponActor)->flags & 0x400)) {
+               !((u32)((LevelActor *)weaponActor)->flags & 0x400u)) {
         Actor_RequestActorState(weaponActor, attack, value);
     }
 }

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# What a weapon aims at, how far its projectile reaches, what size it and a scene effect have and how its effect ends.
-foreach(name aim_candidates particle_reach particle_extent effect_extent particle_finish)
+# What a weapon aims at, how far its projectile reaches, what size it and a scene effect have, how its effect ends and
+# the edges of the player code behind it.
+foreach(name aim_candidates particle_reach particle_extent effect_extent particle_finish player_bounds)
     add_executable(test_${name} test_${name}.c)
     rw_warnings(test_${name})
     target_include_directories(test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
@@ -11,7 +12,8 @@ foreach(name aim_candidates particle_reach particle_extent effect_extent particl
     add_test(NAME ${name} COMMAND test_${name})
     set_tests_properties(${name} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
-# The first two run the real game library over the real world record.
+# These run the real game library over the real world record.
+target_link_libraries(test_player_bounds PRIVATE rw_engine)
 target_link_libraries(test_aim_candidates PRIVATE rw_engine)
 target_link_libraries(test_particle_reach PRIVATE rw_engine)
 # The extent test runs the real pool setup and the real readers with the data the game ships.

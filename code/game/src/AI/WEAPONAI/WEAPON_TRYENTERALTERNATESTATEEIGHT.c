@@ -72,14 +72,14 @@ void Weaponai_TryEnterAlternateStateEight(LevelActor *actor, struct Dest *attack
 #line 69
     action = g_weaponActionRecords[((SharedPlayer *)(player))->actionState].action;
     if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->selectedWeapon) == 0) {
-        ((SharedPlayer *)(player))->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
+        ((SharedPlayer *)(player))->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
         return;
     }
-    if ((((SharedPlayer *)(player))->actionFlags & 0x4000) && can_fire(player)) {
+    if (((u32)((SharedPlayer *)(player))->actionFlags & 0x4000u) && can_fire(player)) {
         Actor_RequestActorState(actor, attack, 8);
         return;
     }
-    if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !(actor->flags & 0x400)) {
+    if (Weaponai_TryRequestFiringState(actor, attack) == 0 && !((u32)actor->flags & 0x400u)) {
         Actor_RequestActorState(actor, attack, action);
     }
 }

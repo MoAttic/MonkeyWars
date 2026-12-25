@@ -60,14 +60,14 @@ static inline s32 released(void *actor, SharedPlayer *player) {
     if (player->jumpCooldown > g_weaponChargeCooldownLimit) {
         return 1;
     }
-    if ((((LevelActor *)actor)->flags & 0x300000) && player->computerControlled != 0) {
+    if (((u32)((LevelActor *)actor)->flags & 0x300000u) && player->computerControlled != 0) {
         control = ((AiController *)(player->aiController));
 #line 59
         latch = control->fireRequested;
         control->fireRequested = 0;
         return latch == 0;
     }
-    if (!(player->inputFlags & 0x2000)) {
+    if (!((u32)player->inputFlags & 0x2000u)) {
         return 1;
     }
     if (player->locked != 0) {
@@ -223,11 +223,11 @@ void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, struct Dest *fireState
         fireState->fireMode = 1;
         if (Player_HasAmmoForMode(player, player->selectedWeapon) == 0) {
         idle:
-            player->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
+            player->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
             return;
         }
     }
-    if ((player->actionFlags & 0x4000) && can_fire(player) && fireState->fireEnabled > 0) {
+    if (((u32)player->actionFlags & 0x4000u) &&can_fire(player) && fireState->fireEnabled > 0) {
         single = 1;
         if (fireState->fireMode == single) {
             fireState->fireMode = 2;
@@ -264,7 +264,7 @@ spin:
         }
     }
     player->spinFrame = (player->spinFrame + (s32)player->spin) % 8;
-    if (Weaponai_TryRequestFiringState(actor, fireState) == 0 && !(actor->flags & 0x400)) {
+    if (Weaponai_TryRequestFiringState(actor, fireState) == 0 && !((u32)actor->flags & 0x400u)) {
         Actor_RequestActorState(actor, fireState, action);
     }
 }

@@ -89,35 +89,29 @@ void Playerai_ResetControllerMotion(void *player) {
 }
 
 s32 Playerai_HasWeaponClassType(SharedPlayer *player, s32 weaponId, s32 classType) {
-    s16 **entry;
-    s16 **scan;
-    WeaponRecord *resource;
-    s16 *item;
-    s32 i;
+    const WeaponRecordClasses *classes = &g_weaponInfoByType[weaponId]->classes;
+    const void *entries[3];
+    bool ownClasses;
 
-    resource = g_weaponInfoByType[weaponId];
-    {
-        void **gentry;
-        void **gscan;
-        if (player->computerControlled != 0) {
-            if (use_hd_actor_weapon_models(player->computerControlled, g_gameSession.players->active.count)) gentry = &resource->classes.weaponClass;
-            else gentry = resource->classes.computerClasses;
-        } else if (g_gameSession.players->active.count != 1) {
-            gentry = resource->classes.computerClasses;
-        } else {
-            gentry = &resource->classes.weaponClass;
-        }
-        i = 0;
-        gscan = gentry;
-        while (i < 3) {
-            item = ((s16 *)(*gscan));
-            if (item == 0) return 0;
-            if (item[2] == classType) return 1;
-            i += 1;
-            gscan += 1;
-        }
-        return 0;
+    if (player->computerControlled != 0) {
+        ownClasses = use_hd_actor_weapon_models(player->computerControlled, g_gameSession.players->active.count) != 0;
+    } else {
+        ownClasses = g_gameSession.players->active.count == 1;
     }
+    for (s32 i = 0; i < 3; i++) {
+        entries[i] = classes->computerClasses[i];
+    }
+    if (ownClasses) {
+        entries[0] = classes->weaponClass;
+        entries[1] = classes->alternateClass;
+        entries[2] = classes->thirdClass;
+    }
+    for (s32 i = 0; i < 3 && entries[i] != 0; i++) {
+        if (((const s16 *)entries[i])[2] == classType) {
+            return 1;
+        }
+    }
+    return 0;
 #line 129
 }
 

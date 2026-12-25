@@ -32,7 +32,7 @@ void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, struct Dest *weapo
             if (((Dest *)weaponFireState)->fireMode == 2) {
                 ((Dest *)weaponFireState)->fireMode = 1;
                 if (Player_HasAmmoForMode(actor, ((SharedPlayer *)actor)->selectedWeapon) == 0) {
-                    ((SharedPlayer *)actor)->requestedWeapon = Weaponai_FindNextUsableWeapon(actor);
+                    ((SharedPlayer *)actor)->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(actor);
                 }
             }
         }
@@ -49,7 +49,7 @@ void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, struct Dest *weapo
     if ((audio->m_bFragTagOn != 0) &&
         (((Shared_PlayerSettingsRecord *)(((SharedPlayer *)actor)->record))->fragTagEnabled != 0)) {
 #line 50
-        if (((SharedPlayer *)actor)->actionFlags & 0x2000) {
+        if ((u32)((SharedPlayer *)actor)->actionFlags & 0x2000u) {
             mode = audio->m_nFragTagSkin;
             switch (mode) {
             case 0:
@@ -63,6 +63,8 @@ void Weapon_UpdateIdleWeaponSelection(LevelActor *levelActor, struct Dest *weapo
             case 2:
                 G_SoundAt(6405, ((SharedPlayer *)actor)->actor.position0, -1);
 #line 67
+                break;
+            default:
                 break;
             }
         }

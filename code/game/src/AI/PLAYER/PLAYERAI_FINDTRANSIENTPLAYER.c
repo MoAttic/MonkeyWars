@@ -105,6 +105,8 @@ s32 Playerai_FindHighestScoringPlayerIndex(struct CPlayerPool_t *game) {
             case 4:
                 total4 += ((Shared_PlayerSettingsRecord *) stats)->deathsNormal[other];
                 break;
+            default:
+                break;
             }
         }
     }
@@ -128,7 +130,6 @@ s32 Playerai_FindHighestScoringPlayerIndex(struct CPlayerPool_t *game) {
         leader = 3;
     }
     if (best < total4) {
-        best = total4;
         leader = 4;
     }
     return leader;
@@ -312,7 +313,7 @@ void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDam
                 projectileOwner = ((Shared_Particle *)damageSource)->owner;
 #line 315
                 if ((projectileOwner != 0) && (projectileOwner->actor.kind == 1)) {
-                    if (projectileOwner->actor.flags & 0x300000) {
+                    if ((u32)projectileOwner->actor.flags & 0x300000u) {
                         creditedPlayer = projectileOwner;
                         if (creditedPlayer == damagedPlayer) {
                             damagePacket->amount = (s32) ((f32) damagePacket->amount * g_playerDamageFixedPointScale * g_playerDamageBaseScale * g_playerDamageDifficultyScale);
@@ -323,7 +324,7 @@ void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDam
                     }
                 }
             }
-        } else if (damageSource->actor.flags & 0x300000) {
+        } else if ((u32)damageSource->actor.flags & 0x300000u) {
             creditedPlayer = ((SharedPlayer *)(damageSource->actor.behavior.animation));
 #line 328
         }
@@ -354,7 +355,7 @@ void Playerai_CreditDamageSource(SharedPlayer *damagedPlayer, TransientPlayerDam
             }
         }
         { CGameStatus *state=(&g_gameSettings.counters);
-        if ((state->teams != 0) && (((Shared_Game *)((u8 *)state - ((ptrdiff_t)offsetof(Shared_Game, counters))))->multiplayerRuleBytes[0] == 0) && ((creditedPlayer->computerControlled == 0) || (damagedPlayer->computerControlled == 0)) && (((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank == ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->rank)) {
+        if ((state->teams != 0) && (g_gameSettings.multiplayerRuleBytes[0] == 0) && ((creditedPlayer->computerControlled == 0) || (damagedPlayer->computerControlled == 0)) && (((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->rank == ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->rank)) {
 #line 355
             damagePacket->amount = 0;
         }}
@@ -433,7 +434,6 @@ void Playerai_DrawViewPlayer(void *world, void *view) {
 
 #if defined(VERSION_US_REV1)
     if (g_playerViewRenderingEnabled != 0) {
-        object = world;
         object = world;
     viewPlayer = ((SharedPlayer *)(object->m_ActiveList.head));
 #line 451

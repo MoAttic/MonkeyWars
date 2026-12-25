@@ -65,9 +65,9 @@ void Weaponai_TryEnterAlternateAmmoMode(LevelActor *actor, struct Dest *fireStat
 #line 63
     action = g_weaponActionRecords[((SharedPlayer *)(player))->actionState].action;
     if (Player_HasAmmoForMode(player, ((SharedPlayer *)(player))->selectedWeapon) == 0) {
-        ((SharedPlayer *)(player))->requestedWeapon = Weaponai_FindNextUsableWeapon(player);
+        ((SharedPlayer *)(player))->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
     }
-    if ((((SharedPlayer *)(player))->actionFlags & 0x4000) && can_fire(player) && fireState->fireMode == 1) {
+    if (((u32)((SharedPlayer *)(player))->actionFlags & 0x4000u) && can_fire(player) && fireState->fireMode == 1) {
         if (((SharedPlayer *)(player))->ammo[0] >= 48 || ((SharedPlayer *)(player))->selectedWeapon != 4) {
             Actor_RequestActorState(actor, fireState, 5);
             fireState->fireMode = 2;
@@ -84,7 +84,7 @@ void Weaponai_TryEnterAlternateAmmoMode(LevelActor *actor, struct Dest *fireStat
         return;
     }
     if (Weaponai_TryRequestFiringState(actor, fireState) == 0) {
-        if (!(actor->flags & 0x400)) {
+        if (!((u32)actor->flags & 0x400u)) {
             Actor_RequestActorState(actor, fireState, action);
         }
         return;

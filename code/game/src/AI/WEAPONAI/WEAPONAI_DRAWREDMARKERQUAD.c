@@ -102,11 +102,9 @@ s32 Weaponai_FindNextUsableWeapon(void *player)
     s32 category;
     s32 special;
     SharedPlayer *actor;
-    char *indexed;
-    char *scan;
 
     actor = player;
-    category = actor->slots[actor->selectedWeapon].category;
+    category = (s32)actor->slots[actor->selectedWeapon].category;
     if (category < 0) {
         category = 0;
     }
@@ -131,11 +129,10 @@ s32 Weaponai_FindNextUsableWeapon(void *player)
                 }
             }
             category++;
-            slot = 0;
         } while (category < 8);
     }
 
-    category = actor->slots[actor->selectedWeapon].category;
+    category = (s32)actor->slots[actor->selectedWeapon].category;
     if (category < 0) {
         category = 0;
     }
@@ -158,7 +155,6 @@ s32 Weaponai_FindNextUsableWeapon(void *player)
                 }
             }
             category--;
-            slot = 0;
         } while (category > 0);
     }
     return 0;
@@ -170,7 +166,7 @@ s32 Weaponai_NextAvailableWeapon(SharedPlayer *player) {
     s32 index;
     s32 result;
 
-    value = player->slots[player->selectedWeapon].category;
+    value = (s32)player->slots[player->selectedWeapon].category;
     if (value < 0) {
         value = 0;
     }
@@ -188,7 +184,7 @@ s32 Weaponai_NextAvailableWeapon(SharedPlayer *player) {
         }
         value++;
     }
-    value = player->slots[player->selectedWeapon].category;
+    value = (s32)player->slots[player->selectedWeapon].category;
     number = 1;
     while (number < value) {
         index = 0;
@@ -228,7 +224,7 @@ void Weaponai_UpdateCallbacksAndTimers(struct LevelActor *actorStorage, struct D
 
     old_delta = g_frameElapsedTime;
     scaled_delta = old_delta * g_weaponMarkerDeltaScale;
-    if (actor != 0 && (((SharedPlayer *)(actor))->fxFlags & 0x2000)) {
+    if (actor != 0 && ((u32)((SharedPlayer *)(actor))->fxFlags & 0x2000u)) {
         g_frameElapsedTime = scaled_delta;
     } else {
         g_frameElapsedTime = old_delta;
@@ -316,7 +312,7 @@ void Weaponai_ApplyWeaponSwitch(void *part, void *body) {
         } else if (Weapon_IsSpecialSwitchGroup(index) != 0) {
             ((SharedPlayer *)state)->specialChanged = 1;
         }
-        ((SharedPlayer *)state)->selectedWeapon = unsigned_index;
+        ((SharedPlayer *)state)->selectedWeapon = (s16)unsigned_index;
         ((struct Dest *)body)->table = g_weaponInfoByType[(s16)unsigned_index]->states;
         ((struct Dest *)body)->updateAngle = g_weaponInfoByType[(s16)unsigned_index]->update;
         owner = ((void *)(((SharedPlayer *)state)->view));

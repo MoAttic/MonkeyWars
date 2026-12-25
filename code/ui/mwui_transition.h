@@ -11,7 +11,7 @@
  *  UNFOLD  the same for a panel that lands on its size with no spring, as the main menu does: 5 ticks to open. Both are
  *          measured frame by frame on the original: a change of panels takes 24 frames at 60 a second, 26 with the spring.
  *  DOORS   the steel consoles of a cartridge page. They leave past the two sides of the screen in 4 ticks and come back in
- *          3, measured on a native capture.
+ *          3, every tick by the same way, measured on a native capture.
  *  INSTANT a pause panel over the running match, which the cartridge puts up and takes down in one frame.
  */
 #ifndef MWUI_TRANSITION_H

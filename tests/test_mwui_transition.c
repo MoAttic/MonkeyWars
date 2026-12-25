@@ -38,15 +38,38 @@ static void panel_opening_curve(void)
     Test_Check(mwui_transition_open(&t) == MWUI_EVENT_OPEN_SOUND && mwui_transition_pose(&t).visible,
                "opening plays the open sound and shows the panel");
     Test_Check(mwui_transition_open(&t) == 0, "a second open asks for no second sound");
-    const float x[MWUI_OPEN_TICKS] = {1.0f / 3.0f, 2.0f / 3.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
-    const float y[MWUI_OPEN_TICKS] = {0.05f, 0.05f, 0.05f, 0.05f + 1.0f / 3.0f, 0.05f + 2.0f / 3.0f, 1.2f, 1.0f};
+    const float x[MWUI_OPEN_TICKS] = {2.0f / 3.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+    const float y[MWUI_OPEN_TICKS] = {0.05f, 0.05f, 0.05f + 1.0f / 3.0f, 0.05f + 2.0f / 3.0f, 1.2f, 1.0f};
     for (int tick = 0; tick < MWUI_OPEN_TICKS; ++tick) {
         const int events = mwui_transition_step(&t);
         const MwuiPose pose = mwui_transition_pose(&t);
-        Test_Check(near(pose.x, x[tick]) && near(pose.y, y[tick]), "each tick of the opening follows the cartridge's curve");
-        Test_Check(events == (tick == MWUI_OPEN_TICKS - 1 ? MWUI_EVENT_OPENED : 0), "the opening ends on its seventh tick");
+        Test_Check(near(pose.x, x[tick]) && near(pose.y, y[tick]), "each tick of the opening follows the original's curve");
+        Test_Check(events == (tick == MWUI_OPEN_TICKS - 1 ? MWUI_EVENT_OPENED : 0), "the opening ends on its sixth tick");
     }
     Test_Check(mwui_transition_step(&t) == 0 && !mwui_transition_pose(&t).moving, "an open panel stays and says so once");
+}
+
+/* A calm panel takes five ticks, lands on its size with no spring and closes as any panel does. */
+static void calm_panel_opening_curve(void)
+{
+    MwuiTransition t = made(MWUI_MOTION_UNFOLD);
+    Test_Check(mwui_transition_open(&t) == MWUI_EVENT_OPEN_SOUND, "a calm panel opens with the sound of any panel");
+    const float x[MWUI_UNFOLD_TICKS] = {2.0f / 3.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+    const float y[MWUI_UNFOLD_TICKS] = {0.05f, 0.05f, 0.5f, 0.86f, 1.0f};
+    for (int tick = 0; tick < MWUI_UNFOLD_TICKS; ++tick) {
+        const int events = mwui_transition_step(&t);
+        const MwuiPose pose = mwui_transition_pose(&t);
+        Test_Check(near(pose.x, x[tick]) && near(pose.y, y[tick]), "each tick of the calm opening follows its curve");
+        Test_Check(events == (tick == MWUI_UNFOLD_TICKS - 1 ? MWUI_EVENT_OPENED : 0), "the calm opening ends on its fifth tick");
+    }
+    Test_Check(mwui_transition_close(&t) == MWUI_EVENT_CLOSE_SOUND && mwui_transition_hold_ticks(&t) == MWUI_SWITCH_HOLD_TICKS,
+               "a calm panel closes with the sound and holds the rock as any panel does");
+    int ticks = 0;
+    while (ticks < 16 && mwui_transition_pose(&t).visible) {
+        (void)mwui_transition_step(&t);
+        ++ticks;
+    }
+    Test_Check(ticks == MWUI_CLOSE_TICKS, "it closes in the ticks of any panel");
 }
 
 static void panel_closing_curve(void)
@@ -55,15 +78,15 @@ static void panel_closing_curve(void)
     mwui_transition_show(&t);
     Test_Check(mwui_transition_close(&t) == MWUI_EVENT_CLOSE_SOUND, "closing plays the close sound");
     Test_Check(mwui_transition_close(&t) == 0, "a second close asks for no second sound");
-    const float x[MWUI_CLOSE_TICKS - 1] = {1.0f, 1.0f, 1.0f, 2.0f / 3.0f, 1.0f / 3.0f, 0.0f};
-    const float y[MWUI_CLOSE_TICKS - 1] = {2.0f / 3.0f, 1.0f / 3.0f, 0.05f, 0.05f, 0.05f, 0.05f};
+    const float x[MWUI_CLOSE_TICKS - 1] = {1.0f, 1.0f, 1.0f, 2.0f / 3.0f, 1.0f / 3.0f};
+    const float y[MWUI_CLOSE_TICKS - 1] = {2.0f / 3.0f, 1.0f / 3.0f, 0.05f, 0.05f, 0.05f};
     for (int tick = 0; tick < MWUI_CLOSE_TICKS - 1; ++tick) {
         Test_Check(mwui_transition_step(&t) == 0, "the closing is still under way");
         const MwuiPose pose = mwui_transition_pose(&t);
-        Test_Check(near(pose.x, x[tick]) && near(pose.y, y[tick]), "each tick of the closing follows the cartridge's curve");
+        Test_Check(near(pose.x, x[tick]) && near(pose.y, y[tick]), "each tick of the closing follows the original's curve");
     }
     Test_Check(mwui_transition_step(&t) == MWUI_EVENT_CLOSED && !mwui_transition_pose(&t).visible,
-               "the closing ends on its seventh tick and nothing is left to draw");
+               "the closing ends on its sixth tick and nothing is left to draw");
     Test_Check(mwui_transition_close(&t) == 0, "a closed panel asks for no close sound");
 }
 
@@ -76,7 +99,7 @@ static void doors_slide_out_and_back(void)
     for (int tick = 0; tick < MWUI_DOOR_OPEN_TICKS; ++tick) {
         (void)mwui_transition_step(&t);
         const float doors = mwui_transition_pose(&t).doors;
-        Test_Check(doors > last, "each tick brings the doors further in");
+        Test_Check(near(doors - last, 1.0f / (float)MWUI_DOOR_OPEN_TICKS), "each tick brings the doors in by the same way");
         last = doors;
     }
     Test_Check(near(last, 1.0f) && !mwui_transition_pose(&t).moving, "the doors are at rest after their ticks");
@@ -158,6 +181,7 @@ int main(void)
 {
     bad_motion_is_refused();
     panel_opening_curve();
+    calm_panel_opening_curve();
     panel_closing_curve();
     doors_slide_out_and_back();
     pause_panel_is_instant();

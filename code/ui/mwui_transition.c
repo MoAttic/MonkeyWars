@@ -125,7 +125,7 @@ MwuiPose mwui_transition_pose(const MwuiTransition *t)
     } else {
         pose.x = 1.0f;
         pose.y = 1.0f;
-        pose.doors = motech_ui_page_value(&t->page);
+        pose.doors = (float)t->page.progress;
     }
     return pose;
 }

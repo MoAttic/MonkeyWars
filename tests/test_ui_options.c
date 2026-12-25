@@ -596,11 +596,15 @@ static void check_menus(bool threaded) {
     /* Options root has no header and has the native rows plus EXPANSIONS. */
     const OptPage *opt_root = Options_PageFind(20001);
     const MwuiNode *opt_tree = Options_PageBuild(opt_root, &focus);
-    Test_Check(opt_tree->child_count == 7, "options root has no header and seven rows");
+    Test_Check(opt_tree->child_count == 8 && opt_tree->children[6].kind == MWUI_SPACER && opt_tree->children[7].id == 7,
+               "options root has no header and seven rows, the last one set apart");
+    for (int i = 0; i < opt_tree->child_count; ++i)
+        Test_Check(i == 6 || (opt_tree->children[i].min_h == opt_root->row_h && opt_tree->children[i].letters > 1.0f),
+                   "its rows are taller and its words larger than those of a page of settings");
     for (int i = 0; i < Options_PageCount(); ++i) {
         const OptPage *any = Options_PageAt(i);
         const MwuiNode *any_tree = any ? Options_PageBuild(any, &focus) : nullptr;
-        Test_Check(any_tree && (any->tab_count > 0 || any_tree->child_count == any->count),
+        Test_Check(any_tree && (any->tab_count > 0 || any_tree->child_count == any->count + (any->back_gap > 0.0f)),
                    "an untabbed options page builds its rows and no invented header");
     }
 

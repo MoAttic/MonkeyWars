@@ -959,7 +959,15 @@ static void check_arrows_and_closing(const UI_Assets *assets) {
  * Runs the checks of the four pages and the notice after them.
  * @return 0 when every check passed.
  */
-int main(void) {
+/**
+ * Runs the Create Match checks, or with the argument "cast" the pages that hold pack characters.
+ * @param argc The argument count.
+ * @param argv The arguments.
+ * @return 0 when every check passed.
+ */
+int main(int argc, char **argv) {
+    const bool cast = argc == 2 && strcmp(argv[1], "cast") == 0;
+    Test_Check(argc == 1 || cast, "the one argument this test takes is cast");
     ui_test_pack_load();
     Test_Check(InTest_Engine() != nullptr, "the test engine builds before the plugin that reads it");
     const MoTechPluginInfo info = IN_Plugin();
@@ -970,8 +978,15 @@ int main(void) {
     UI_ScreensSelect();
     UI_ScreensMatch();
     UI_ScreensPause();
+    if (cast) {
+        check_cast(assets);
+        UI_ScreenReset();
+        UI_SceneClearAll();
+        UI_AssetsFree(assets);
+        IN_Shutdown();
+        return 0;
+    }
     check_characters(assets);
-    check_cast(assets);
     check_paired_bays();
     check_bay_crop();
     check_widescreen(assets);

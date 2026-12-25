@@ -40,6 +40,8 @@ if(TARGET rw_ui)
     ui_unit(pause_overlay test_pause_overlay.c)
     ui_unit(pak_boot test_pak_boot.c)
     ui_unit(create_match test_create_match.c)
+    add_test(NAME ui_test_create_cast COMMAND ui_test_create_match cast)
+    set_tests_properties(ui_test_create_cast PROPERTIES TIMEOUT 10)
     ui_unit(arena_page test_arena_page.c)
     foreach(name scene boot assets console text screen prompt_marks steel_caps button_icons prompt_line hud_flash cursor fade menu_parity players_options pause_overlay pak_boot create_match arena_page)
         target_link_libraries(ui_test_${name} PRIVATE "$<LINK_GROUP:RESCAN,rw_ui,rw_input,rw_assets,rw_sys>"

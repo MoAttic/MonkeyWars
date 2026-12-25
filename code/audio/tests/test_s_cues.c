@@ -79,9 +79,10 @@ int main(void)
     S_CuesFree(&table);
 
     /* the ids the game asks for and no cartridge has, and the ids of the cartridge next to them */
-    static const uint32_t absent[] = {0, 1, 416, 1032, 1120, 1610, 1622, 1840, 1930};
-    static const uint32_t present[] = {256, 530, 1030, 1040, 1110, 1130, 1600, 1620, 1621,
-                                       1623, 1820, 1850, 1920, 1940, 2220};
+    static const uint32_t absent[] = {0,    1,    416,  420,  552,  1032, 1120, 1610,
+                                      1622, 1840, 1930, 2510, 2524, 2622, 2960};
+    static const uint32_t present[] = {256,  530,  560,  1030, 1040, 1110, 1130, 1600, 1620, 1621, 1623, 1820,
+                                       1850, 1920, 1940, 2220, 2500, 2520, 2523, 2530, 2620, 2630, 2920, 2980};
     for (size_t i = 0; i < sizeof absent / sizeof absent[0]; i++)
         CHECK(S_CuesAbsent(absent[i]));
     for (size_t i = 0; i < sizeof present / sizeof present[0]; i++)

@@ -74,7 +74,7 @@ static void keep_table(const MoTechHost *host, void *data)
  */
 static void check_missing_cues(void)
 {
-    static const uint32_t absent[] = {0, 1, 416, 1032, 1120, 1610, 1622, 1930};
+    static const uint32_t absent[] = {0, 1, 416, 420, 552, 1032, 1120, 1610, 1622, 1930, 2510, 2524, 2622, 2960};
     static const MoTechHost host = {.log = count_error, .pack_read = read_table, .pack_free = keep_table};
     const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
     /* no listener is set: a positioned sound that starts nothing needs none */

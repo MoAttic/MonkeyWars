@@ -673,20 +673,23 @@ static bool has_sound(const char *json, unsigned id)
 /**
  * Holds the cue table and the whole sound bank to the ids the cartridge has. The game asks for the loops 2220 of the Razor
  * Wind and 1840 of the Cerebral Bore. Every bank has the first and none the second, so the cartridge's Bore flies without
- * a loop. The import must not make one up or borrow a neighbour, which are 1820 and 1850. The same holds for 1, 416, 1610 and
- * 1622, which a match asks for in combat and no bank has. S_CuesAbsent lists all five.
+ * a loop. The import must not make one up or borrow a neighbour, which are 1820 and 1850. The same holds for the ids a match
+ * asks for in combat and no bank has: 1, 416, 420, 552, 1610, 1622, 2510, 2524, 2622 and 2960. S_CuesAbsent lists them.
  * @param pk3 The pack.
  */
 static void sound_ids(const Pack_Pk3 *pk3)
 {
     static const char *const tables[] = {INST_CUES_FILE, INST_CUES_BANK_FILE};
-    static const unsigned absent[] = {1, 416, 1610, 1622, 1840};
+    static const unsigned absent[] = {1, 416, 420, 552, 1610, 1622, 1840, 2510, 2524, 2622, 2960};
+    static const unsigned near[] = {530, 560, 2500, 2520, 2523, 2530, 2620, 2630, 2920, 2980};
     for (size_t i = 0; i < sizeof tables / sizeof *tables; ++i) {
         size_t size = 0;
         char *json = pack_text(pk3, tables[i], &size);
         Test_Check(has_sound(json, 1820) && has_sound(json, 1850) && has_sound(json, 2220), "the bank's own ids are written");
         Test_Check(has_sound(json, 1600) && has_sound(json, 1620) && has_sound(json, 1621) && has_sound(json, 1623),
                    "the bank's ids around the absent ones are written");
+        for (size_t k = 0; k < sizeof near / sizeof *near; ++k)
+            Test_Check(has_sound(json, near[k]), "the bank's ids around the absent ones are written");
         for (size_t k = 0; k < sizeof absent / sizeof *absent; ++k)
             Test_Check(!has_sound(json, absent[k]), "an id no cartridge bank holds is not made up");
         free(json);

@@ -32,7 +32,7 @@ extern void Geometry_QueueModelInstance(void **, void *, s32, void *, struct Lit
 
 static inline int select_key(StaticModelAnimationDescriptor *descriptor, u32 timer) {
  int key;
-    if (timer >= (u32)(descriptor->period * 2)) {
+    if (timer >= (u32)descriptor->period * 2u) {
         key = descriptor->key2;
     } else {
         key = descriptor->key;
@@ -81,7 +81,7 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
     descriptor = ((StaticModelAnimationDescriptor *)(owner->model));
 #line 86
     owner->animationTimer = unsignedDistanceSquared;
-    if ((u32)unsignedDistanceSquared >= (u32)(descriptor->period * 2)) {
+    if ((u32)unsignedDistanceSquared >= (u32)descriptor->period * 2u) {
         selectedResourceKey = descriptor->key2;
     } else {
         selectedResourceKey = descriptor->key;
@@ -225,7 +225,14 @@ void Statinst_DispatchAttachmentEvents(void *object, s32 all) {
     if (table != 0) {
         header = ((s32 *)(*(void **)table));
 #line 288
-        count = header[1];
+        /* The section holds two header words and then the records the second word counts: take no more than fit. */
+        count = 0;
+        if (size >= 8) {
+            count = header[1];
+            if (count > (size - 8) / (s32)sizeof(Attachment)) {
+                count = (size - 8) / (s32)sizeof(Attachment);
+            }
+        }
         entries = (Attachment *)(header + 2);
         for (i = 0; i < count; i++) {
             attachment = &entries[i];

@@ -75,6 +75,8 @@ rage_test_layer(audit .
     # These compile C with Clang or scan the repository in a shell, around 100 ms on a busy host: audit work, not unit work.
     ci_release_scan ci_proof_build ci_playing_roms build_host_tools dep_archive
     pointer_truncation rw_game_gate controller_pak_write_order
+    # The MoTech guard reads every source file of the repository.
+    motech_guard
     # Runs the scene rules over every tracked file under code/: a whole repository scanner.
     capture_scene_map
     # Runs capture.sh verify three times over stand-in tools: a self test of a script, well over 100 ms.

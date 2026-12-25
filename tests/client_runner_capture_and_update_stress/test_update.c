@@ -189,6 +189,8 @@ static void http_answers(void) {
     static char big[100000];
     memset(big, 'b', sizeof big - 1);
     memcpy(big, head, sizeof head - 1);
+    Test_Check(!fetch_answer(big, 2000, body, sizeof body, &length), "an answer past the receive buffer");
+    big[2000] = 0;
     for (size_t i = 0; i < sizeof capacities / sizeof capacities[0]; ++i) {
         char *cut = malloc(capacities[i]);
         Test_Check(cut != NULL, "memory");
@@ -197,6 +199,7 @@ static void http_answers(void) {
                    "an oversized body is cut to the buffer");
         free(cut);
     }
+    big[2000] = 'b';
     /* Headers that fill the whole receive buffer never reach the body. */
     memset(big + sizeof head - 5, 'h', 4000);
     Test_Check(!fetch_answer(big, 2000, body, sizeof body, &length), "endless headers");

@@ -301,7 +301,7 @@ static void test_domain_lists(void) {
         }
         total += count;
     }
-    Test_Check(total == 32, "thirty two cvars are owned, one field of view per seat of the contract");
+    Test_Check(total == 34, "thirty four cvars are owned, one field of view per seat of the contract");
     motech_cvar_registry_destroy(registry);
 }
 

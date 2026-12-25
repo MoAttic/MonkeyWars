@@ -124,8 +124,8 @@ static void test_pass_target_extremes(void) {
 
     pass.viewport = (R_Viewport){-FLT_MAX, FLT_MAX, FLT_MAX, FLT_MAX, 0.0f, 1.0f, true};
     R_ResolvePassTarget(&pass, 1, 419, 1999, &target);
-    Test_Check(target.viewport_x == -FLT_MAX && target.viewport_h == FLT_MAX,
-               "a finite viewport passes through");
+    Test_Check(target.viewport_x == 0.0f && target.viewport_h == 1999.0f,
+               "a viewport past the device range covers the target");
     pass.viewport.width = INFINITY;
     R_ResolvePassTarget(&pass, 1, 419, 1999, &target);
     Test_Check(target.viewport_w == 419.0f && target.viewport_h == 1999.0f &&

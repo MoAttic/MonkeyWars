@@ -145,14 +145,30 @@ static const R_Pass *frame_close(size_t passes, const char *what)
     return passes ? &packet.list.passes[passes - 1] : nullptr;
 }
 
-/** Gives the number of the frame a pass shows. */
-static int shown(const R_Pass *pass)
+/* Draws of one view join into one pass, where each draw unlike the one before it keeps a batch of its own. */
+static const R_Material *batch_material(const R_Pass *pass, size_t batch)
 {
-    const uint32_t texture = pass->mesh.materials[0].texture_index;
-    Test_Check(texture < pass->mesh.texture_count, "the pass has a texture");
-    Test_Check(pass->mesh.materials[0].filter == R_FILTER_LINEAR, "every animated texture is filtered");
-    return pass->mesh.textures[texture].rgba8[0];
+    Test_Check(batch < pass->mesh.batch_count, "the pass has the batch");
+    return &pass->mesh.materials[pass->mesh.batches[batch].material_index];
 }
+
+static const R_DrawState *batch_state(const R_Pass *pass, size_t batch)
+{
+    Test_Check(batch < pass->mesh.batch_count, "the pass has the batch");
+    return &pass->draw_states[pass->mesh.batches[batch].draw_state_index];
+}
+
+/** Gives the number of the frame a batch of a pass shows. */
+static int shown_in(const R_Pass *pass, size_t batch)
+{
+    const R_Material *material = batch_material(pass, batch);
+    Test_Check(material->texture_index < pass->mesh.texture_count, "the batch has a texture");
+    Test_Check(material->filter == R_FILTER_LINEAR, "every animated texture is filtered");
+    return pass->mesh.textures[material->texture_index].rgba8[0];
+}
+
+/** Gives the number of the frame a pass of one batch shows. */
+static int shown(const R_Pass *pass) { return shown_in(pass, 0); }
 
 static uint8_t block[GEOMETRY_MODEL_BLOCK_BYTES];
 static struct CMemEntry blade = {.resource = block};
@@ -208,10 +224,12 @@ static void check_flicker(void)
             frame_open();
             Geometry_DrawModelResource((void **)&blade, &placement, 0, nullptr, nullptr, GEOMETRY_VARIATION_FLICKER);
             Geometry_DrawModelResource((void **)&blade, &placement, 0, nullptr, nullptr, GEOMETRY_VARIATION_FLICKER);
-            const R_Pass *both = frame_close(1, "two draws of one view are one pass");
-            const int image = shown(both);
-            Test_Check(both->mesh.batch_count == 1 && both->mesh.index_count == 6,
-                       "every draw of one game frame flickers alike, so the two are one batch");
+            const R_Pass *pass = frame_close(1, "two draws of one view are one pass");
+            /* unlike images would keep two batches */
+            Test_Check(pass->mesh.batch_count == 1 && pass->mesh.batches[0].index_count == 6 &&
+                           pass->mesh.vertex_count == 6,
+                       "every draw of one game frame flickers alike");
+            const int image = shown(pass);
             Test_Check(image >= 0 && image < FRAMES, "a flicker shows an image of the material");
             if (tick != 0) {
                 Test_Check(image == (int)(step % FRAMES), "a later game frame of a step shows the counted image");
@@ -344,16 +362,18 @@ static void check_ribbon(void)
     ribbons_open();
     ribbon_draw(0, 0.0f, true);
     ribbon_draw(1, 1.0f, true);
-    const R_Pass *both = frame_close(1, "two ribbons of one view are one pass");
-    Test_Check(both->mesh.batch_count == 2 && both->mesh.textures[both->mesh.materials[1].texture_index].rgba8[0] == 21 &&
-                   combiner_shows(&both->draw_states[1], white, shade, (const float[4]){51, 102, 153, 127.5f}),
+    const R_Pass *pass = frame_close(1, "two ribbons are one pass");
+    Test_Check(pass->mesh.batch_count == 2 && shown_in(pass, 0) == 10, "each ribbon keeps its own batch");
+    Test_Check(shown_in(pass, 1) == 21 &&
+                   combiner_shows(batch_state(pass, 1), white, shade, (const float[4]){51, 102, 153, 127.5f}),
                "a coloured texture after a two colour one takes its vertex colours and no colour of the first");
     ribbons_open();
     ribbon_draw(0, 0.0f, true);
     ribbon_draw(0, 0.0f, false);
-    both = frame_close(1, "a textured and a plain ribbon are one pass");
-    Test_Check(both->mesh.batch_count == 2 && both->mesh.materials[1].texture_index == R_TEXTURE_NONE &&
-                   combiner_shows(&both->draw_states[1], white, shade, (const float[4]){51, 102, 153, 127.5f}),
+    pass = frame_close(1, "a textured and a plain ribbon are one pass");
+    Test_Check(pass->mesh.batch_count == 2 && shown_in(pass, 0) == 10, "the textured ribbon keeps its own batch");
+    Test_Check(batch_material(pass, 1)->texture_index == R_TEXTURE_NONE &&
+                   combiner_shows(batch_state(pass, 1), white, shade, (const float[4]){51, 102, 153, 127.5f}),
                "a ribbon with no texture after a textured one shows its vertex colours alone");
 }
 

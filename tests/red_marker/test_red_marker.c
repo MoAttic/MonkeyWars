@@ -101,14 +101,29 @@ static void check_beam(void *floor)
     g_lightingBufferIndex = 0;
 }
 
-/** A beam that ends on an actor also draws the dot. */
+/** A beam that ends on an actor also draws the dot, joined into the beam's pass as a batch of its own. */
 static void check_dot(void)
 {
     static LevelActor target;
     reset_player(NULL);
+    const R_Mesh *lone = &draw(&own_view, 1, "a marker with no target is the beam alone")->mesh;
+    const size_t beam_indices = lone->index_count, beam_vertices = lone->vertex_count;
+    reset_player(NULL);
     player.aimTarget = &target;
-    const R_Pass *both = draw(&own_view, 1, "the beam and the dot of one view are one pass");
-    Test_Check(both->mesh.index_count > 6, "a marker on a target is the beam and the dot");
+    const R_Mesh *mesh = &draw(&own_view, 1, "a marker on a target is one pass")->mesh;
+    Test_Check(mesh->batch_count == 2 && mesh->batches[0].index_count == beam_indices &&
+                   mesh->batches[1].index_count > 0 && mesh->index_count == beam_indices + mesh->batches[1].index_count &&
+                   mesh->vertex_count > beam_vertices,
+               "the pass holds the whole beam and then the dot");
+    Test_Check(mesh->materials[mesh->batches[0].material_index].texture_index == R_TEXTURE_NONE &&
+                   mesh->materials[mesh->batches[1].material_index].texture_index != R_TEXTURE_NONE,
+               "the beam has no texture and the dot has its mask");
+    for (size_t i = 0; i < mesh->index_count; ++i) {
+        const float x = mesh->vertices[mesh->indices[i]].position[0];
+        /* the test leaves the particle quad empty, so every corner of the dot is at the dot's own place */
+        Test_Check(i < beam_indices ? fabsf(x - 100.0f) < 15.001f : fabsf(x - 200.0f) < 0.001f,
+                   "the beam and the dot stand at their own matrices");
+    }
     Test_Check(published(BEAM, 100.0f) && published(DOT, 200.0f), "the player owns the beam and the dot");
 }
 

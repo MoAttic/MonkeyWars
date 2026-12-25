@@ -144,8 +144,8 @@ static const MwuiWiden k_badges_widen = {.from = MWUI_PAGE_COLUMNS, .left = 102,
 
 static const MwuiNode k_badges_glass[] = {
     PAGE_WIDE_GLASS(90, 18, 187, 183),
-    PAGE_WIDE_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 18, 0, 183),
-    PAGE_WIDE_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, 255, 18, 0, 183),
+    PAGE_WIDE_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 18, 0, 183, 18, 201),
+    PAGE_WIDE_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, 255, 18, 0, 183, 18, 201),
 };
 static const MwuiNode k_badges_steel[] = {
     PAGE_PICTURE(UI_ART_CONSOLE_LEFT, 2, 2, 100, 217),

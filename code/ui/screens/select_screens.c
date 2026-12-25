@@ -80,15 +80,21 @@ static MwuiWiden character_widen(int packs) {
 static const float k_item_name_y[UI_SELECT_PLAYERS] = {53, 96, 137, 177};
 static const float k_dot_y[UI_SELECT_PLAYERS] = {46, 88, 130, 170};
 
+/** The cell rows the pane of both pages starts and ends at. */
+enum { GLASS_TOP = 8, GLASS_END = 212 };
+
+/** Some rows of a glow of that pane. */
+#define SELECT_GLOW(key, side, bx, by, row, rows) PAGE_WIDE_GLOW(key, side, bx, by, row, rows, GLASS_TOP, GLASS_END)
+
 /** The glass both pages share, as tall as the portrait grid. The bands of the glows run on into the rows above and under. */
 static const MwuiNode k_glass[] = {
-    PAGE_WIDE_GLASS(90, 8, 105, 204),
-    PAGE_WIDE_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 8, 2, 10),
-    PAGE_WIDE_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 18, 0, 183),
-    PAGE_WIDE_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 201, 171, 11),
-    PAGE_WIDE_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, 173, 8, 2, 10),
-    PAGE_WIDE_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, 173, 18, 0, 183),
-    PAGE_WIDE_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, 173, 201, 171, 11),
+    PAGE_WIDE_GLASS(90, GLASS_TOP, 105, GLASS_END - GLASS_TOP),
+    SELECT_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 8, 2, 10),
+    SELECT_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 18, 0, 183),
+    SELECT_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 201, 171, 11),
+    SELECT_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, 173, 8, 2, 10),
+    SELECT_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, 173, 18, 0, 183),
+    SELECT_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, 173, 201, 171, 11),
 };
 
 /** The steel of each side. */

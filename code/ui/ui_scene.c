@@ -1391,12 +1391,89 @@ static int draw_tiled_down(const MoTechRendererApi *r, const MoTechImage *image,
     return MOTECH_OK;
 }
 
+/** The steps of alpha each end of a pane clears in, fine enough that no one step shows. */
+enum { SOFT_STEPS = 24 };
+
+/** The renderer a layer of a pane draws through, with the ends of the pane in window pixels. */
+typedef struct SoftPane {
+    const MoTechRendererApi *r;
+    float top, bottom, depth;
+} SoftPane;
+
+/**
+ * Finds a pixel row where the alpha of a pane changes: the steps of the top end come first, then those of the bottom end.
+ * @return the row, on a whole pixel
+ * @param pane the pane
+ * @param cut the cut, 0 at the top of the pane and 2 * SOFT_STEPS + 1 at its bottom
+ */
+static float soft_cut(const SoftPane *pane, int cut)
+{
+    const float step = pane->depth / (float)SOFT_STEPS;
+    const float y = cut <= SOFT_STEPS ? pane->top + (float)cut * step
+                                      : pane->bottom - (float)(2 * SOFT_STEPS + 1 - cut) * step;
+    return floorf(y + 0.5f);
+}
+
+/**
+ * Draws a quad as the bands of a pane it crosses, each with its share of the quad's alpha and its part of the picture: clear
+ * at the two ends of the pane, whole between them. What lies past an end is not drawn.
+ * @return a MoTechStatus
+ * @param self the SoftPane
+ * @param quad the quad
+ */
+static int draw_softened(void *self, const MoTechQuad *quad)
+{
+    const SoftPane *pane = self;
+    const float y0 = quad->dst.y, y1 = y0 + quad->dst.h;
+    for (int i = 0; i <= 2 * SOFT_STEPS; ++i) {
+        const float from = soft_cut(pane, i), to = soft_cut(pane, i + 1);
+        const float a = fmaxf(from, y0), b = fminf(to, y1);
+        if (!(b > a))
+            continue;
+        const int step = i < SOFT_STEPS ? i : 2 * SOFT_STEPS - i;
+        const float share = step < SOFT_STEPS ? ((float)step + 0.5f) / (float)SOFT_STEPS : 1.0f;
+        MoTechQuad band = *quad;
+        band.dst.y = a;
+        band.dst.h = b - a;
+        band.src.y = quad->src.y + (a - y0) / quad->dst.h * quad->src.h;
+        band.src.h = (b - a) / quad->dst.h * quad->src.h;
+        band.color.a = (uint8_t)lroundf((float)quad->color.a * share);
+        if (band.color.a == 0)
+            continue;
+        const int status = pane->r->draw_quad(pane->r->self, &band);
+        if (status != MOTECH_OK)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Places the pane of a layer in the window.
+ * @return a MoTechStatus, MOTECH_ERR_CONTRACT for a layer with no cells or a pane too short for its two ends
+ * @param box the solved layer
+ * @param out receives the ends of the pane in window pixels
+ */
+static int place_pane(const MwuiBox *box, SoftPane *out)
+{
+    const MwuiSoft soft = box->node->soft;
+    const MwuiCells cells = box->node->cells;
+    if (!(cells.h > 0.0f) || !(soft.bottom - soft.top >= 2.0f * soft.rows))
+        return MOTECH_ERR_CONTRACT;
+    const float cell = (box->rect.y1 - box->rect.y0) / cells.h;
+    out->top = box->rect.y0 + (soft.top - cells.y) * cell;
+    out->bottom = box->rect.y0 + (soft.bottom - cells.y) * cell;
+    out->depth = soft.rows * cell;
+    return MOTECH_OK;
+}
+
 /**
  * Draws every MWUI_IMAGE and MWUI_FILL node in tree order: contained images fitted inside their box and centred, covering
  * images zoomed to fill their box, both keeping the picture's aspect, stretched and tiled ones over the whole box, and fills
  * as rectangles of the fade color or as a pane of the rock. A silhouette image is drawn black through its own alpha. An image with the id of a row is
- * a part of that row: while the row has the focus the image is lit, whatever its own alpha.
- * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND for a key the assets do not hold
+ * a part of that row: while the row has the focus the image is lit, whatever its own alpha. A layer of a soft pane clears
+ * toward the ends of that pane.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a key the assets do not hold, or MOTECH_ERR_CONTRACT for a pane that does not
+ * fit its two ends
  * @param assets the assets
  * @param r the r
  * @param scene the scene, its focus already set
@@ -1409,15 +1486,27 @@ static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, cons
                        int n, uint8_t lit, MwuiRect whole)
 {
     for (int i = 0; i < n; ++i) {
+        if (boxes[i].node->kind != MWUI_FILL && boxes[i].node->kind != MWUI_IMAGE)
+            continue;
+        /* The drawing of one node asks its renderer for quads alone, so a layer of a pane takes a copy that cuts them. */
+        SoftPane pane = {.r = r};
+        MoTechRendererApi softened = *r;
+        const MoTechRendererApi *to = r;
+        if (boxes[i].node->soft.rows > 0.0f) {
+            const int placed = place_pane(&boxes[i], &pane);
+            if (placed != MOTECH_OK)
+                return placed;
+            softened.self = &pane;
+            softened.draw_quad = draw_softened;
+            to = &softened;
+        }
         if (boxes[i].node->kind == MWUI_FILL) {
-            const int filled = boxes[i].node->rock ? draw_rock_in(assets, r, whole, boxes[i].rect)
-                                                   : draw_fill(r, scene->theme, &boxes[i]);
+            const int filled = boxes[i].node->rock ? draw_rock_in(assets, to, whole, boxes[i].rect)
+                                                   : draw_fill(to, scene->theme, &boxes[i]);
             if (filled != MOTECH_OK)
                 return filled;
             continue;
         }
-        if (boxes[i].node->kind != MWUI_IMAGE)
-            continue;
         const MoTechImage *image = UI_AssetsImage(assets, boxes[i].node->text_key);
         if (!image || image->width == 0 || image->height == 0)
             return MOTECH_ERR_NOT_FOUND;
@@ -1429,17 +1518,17 @@ static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, cons
         const MoTechColor tint = {tone, tone, tone, focused ? lit : node_alpha(boxes[i].node)};
         int status;
         if (boxes[i].node->fit == MWUI_FIT_COVER) {
-            status = draw_part(r, image, cover_part((float)image->width, (float)image->height, bw, bh, 0.5f), boxes[i].rect,
+            status = draw_part(to, image, cover_part((float)image->width, (float)image->height, bw, bh, 0.5f), boxes[i].rect,
                                tint);
         } else if (boxes[i].node->fit == MWUI_FIT_STRETCH) {
             const MwuiCells part = boxes[i].node->part;
             const float iw = (float)image->width, ih = (float)image->height;
-            status = draw_part(r, image,
+            status = draw_part(to, image,
                                part.w > 0.0f ? (MoTechRect){part.x / iw, part.y / ih, part.w / iw, part.h / ih}
                                              : (MoTechRect){0.0f, 0.0f, 1.0f, 1.0f},
                                boxes[i].rect, tint);
         } else if (boxes[i].node->fit == MWUI_FIT_TILE_DOWN) {
-            status = draw_tiled_down(r, image, &boxes[i], tint);
+            status = draw_tiled_down(to, image, &boxes[i], tint);
         } else {
             const float px_aspect = boxes[i].node->pixel_aspect > 0.0f ? boxes[i].node->pixel_aspect : 1.0f;
             const float disp_w = (float)image->width * px_aspect;
@@ -1450,7 +1539,7 @@ static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, cons
                                   .src = {0.0f, 0.0f, (float)image->width, (float)image->height},
                                   .image = image,
                                   .color = tint};
-            status = r->draw_quad(r->self, &q);
+            status = to->draw_quad(to->self, &q);
         }
         if (status != MOTECH_OK)
             return status;

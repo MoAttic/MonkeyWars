@@ -21,6 +21,12 @@
  * widens between them up to 16:9. A wider window leaves the rest free on both sides. */
 [[maybe_unused]] static const MwuiWiden k_console_widen = {.from = MWUI_PAGE_COLUMNS, .most = MWUI_PAGE_ROWS * 16.0f / 9.0f};
 
+/** The cell rows over which each end of a pane of glass clears into what is behind it. */
+#define PAGE_SOFT_ROWS 10
+
+/** Marks a layer of the pane that reaches from one cell row to another. */
+#define PAGE_SOFT(top_row, bottom_row) .soft = {(top_row), (bottom_row), PAGE_SOFT_ROWS}
+
 /** Scanlines over a box. */
 #define PAGE_SCANLINES(bx, by, bw, bh)                                                                                  \
     {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA,              \
@@ -40,29 +46,31 @@
     {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .cells = {(bx), (by), (bw), (bh)}},                                  \
     PAGE_SCANLINES(bx, by, bw, bh)
 
-/** The glass between the consoles, from bx, bw cells wide: a shade that clears downward, scanlines and the gold edges. */
+/** The glass between the consoles, from bx, bw cells wide: a shade that clears downward, scanlines and the gold edges.
+ * The pane is soft at both ends. */
 #define PAGE_SCREEN_GLASS(bx, bw)                                                                                       \
     {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .fade_down = 1, .hold = MWUI_HOLD_SPAN,                              \
-     .cells = {(bx), 18, (bw), 184}},                                                                                   \
+     .cells = {(bx), 18, (bw), 184}, PAGE_SOFT(18, 202)},                                                               \
     {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA,              \
-     .hold = MWUI_HOLD_SPAN, .cells = {(bx) + 22, 18, (bw) - 44, 184}},                                                 \
-    PAGE_WIDE_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, (bx), 18, 0, 183),                                                \
-    PAGE_WIDE_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, (bx) + (bw) - 22, 18, 0, 183)
+     .hold = MWUI_HOLD_SPAN, .cells = {(bx) + 22, 18, (bw) - 44, 184}, PAGE_SOFT(18, 202)},                             \
+    PAGE_WIDE_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, (bx), 18, 0, 183, 18, 202),                                       \
+    PAGE_WIDE_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, (bx) + (bw) - 22, 18, 0, 183, 18, 202)
 
 /** The glass between two consoles that stand apart, on a square page: a pane of the rock, the shade over it that clears
- * downward, the scanlines and the gold edges, from bx, bw cells wide, by down and bh high. */
+ * downward, the scanlines and the gold edges, from bx, bw cells wide, by down and bh high. The pane is soft at both ends. */
 #define PAGE_WIDE_GLASS(bx, by, bw, bh)                                                                                 \
-    {.kind = MWUI_FILL, .rock = 1, .hold = MWUI_HOLD_SPAN, .cells = {(bx), (by), (bw), (bh)}},                          \
+    {.kind = MWUI_FILL, .rock = 1, .hold = MWUI_HOLD_SPAN, .cells = {(bx), (by), (bw), (bh)},                           \
+     PAGE_SOFT(by, (by) + (bh))},                                                                                       \
     {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .fade_down = 1, .hold = MWUI_HOLD_SPAN,                              \
-     .cells = {(bx), (by), (bw), (bh)}},                                                                                \
+     .cells = {(bx), (by), (bw), (bh)}, PAGE_SOFT(by, (by) + (bh))},                                                    \
     {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA,              \
-     .hold = MWUI_HOLD_SPAN, .cells = {(bx) + 22, (by), (bw) - 44, (bh)}}
+     .hold = MWUI_HOLD_SPAN, .cells = {(bx) + 22, (by), (bw) - 44, (bh)}, PAGE_SOFT(by, (by) + (bh))}
 
-/** Some rows of a glow at an edge of a glass, on the side hold names. It carries scanlines of its own, so it is blended as
- * they are and runs on into them. */
-#define PAGE_WIDE_GLOW(key, side, bx, by, row, rows)                                                                    \
+/** Some rows of a glow at an edge of a glass, on the side hold names, of the pane from the row top to the row end. It
+ * carries scanlines of its own, so it is blended as they are and runs on into them. */
+#define PAGE_WIDE_GLOW(key, side, bx, by, row, rows, top, end)                                                          \
     {.kind = MWUI_IMAGE, .text_key = (key), .fit = MWUI_FIT_STRETCH, .alpha = PAGE_SCAN_ALPHA, .hold = (side),          \
-     .pane = 1, .cells = {(bx), (by), 22, (rows)}, .part = {0, (row), 22, (rows)}}
+     .pane = 1, .cells = {(bx), (by), 22, (rows)}, .part = {0, (row), 22, (rows)}, PAGE_SOFT(top, end)}
 
 /** The columns of empty squares a wide window shows on each side of the grid of a page, the nearest first: how strongly each
  * is drawn beside the grid itself, out of 100. The last one stands for every column past it. */
@@ -107,7 +115,8 @@ enum { PAGE_CHROME_FIGHTERS = 1, PAGE_CHROME_ARMOURY, PAGE_CHROME_SETUP, PAGE_CH
 
 /** The glass of a match setup page: a pane of the rock under it. The page around it is black, as on the cartridge. */
 #define PAGE_SETUP_GLASS                                                                                                \
-    {.kind = MWUI_FILL, .rock = 1, .hold = MWUI_HOLD_SPAN, .cells = {90, 18, 187, 184}}, PAGE_SCREEN_GLASS(90, 187)
+    {.kind = MWUI_FILL, .rock = 1, .hold = MWUI_HOLD_SPAN, .cells = {90, 18, 187, 184}, PAGE_SOFT(18, 202)},            \
+        PAGE_SCREEN_GLASS(90, 187)
 
 /** The chrome of the match setup pages: the glass, the left side and the narrow bar. */
 #define PAGE_SETUP_CONSOLE(left)                                                                                        \

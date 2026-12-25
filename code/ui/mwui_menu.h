@@ -82,6 +82,12 @@ typedef struct {
     int right, left, up, down;
 } MwuiStep;
 
+/* A pane of glass that clears at its two ends: top and bottom are its ends in cell rows of the page, and each end clears over
+ * rows cell rows inward from it. Every layer of one pane names the same ends, so they clear together. No rows, no clearing. */
+typedef struct {
+    float top, bottom, rows;
+} MwuiSoft;
+
 typedef struct MwuiNode MwuiNode;
 struct MwuiNode {
     const char *text_key; /* the string table key of the text, or NULL */
@@ -127,12 +133,13 @@ struct MwuiNode {
                              children take */
     int spare;            /* a child of a square page: 1 gives it no area while it does not fit between the two edges */
     int rock;             /* a fill: 1 draws the healed rock of the wallpaper in its box, at the place it has in the window */
-    int chrome;           /* the root page of a screen: the set of steel consoles it wears, 0 for none. Its boxes held to a
+    int chrome;          /* the root page of a screen: the set of steel consoles it wears, 0 for none. Its boxes held to a
                              side slide as doors when the set changes, and two screens of one set change in place */
     int pane;             /* a picture of the glass held to a side of a wide page: 1 keeps it with the glass, hidden while the
                              doors move, and not with the console on that side */
     MwuiCells cells;      /* a child of a page: its box. A page inside a page groups children on the same grid and has none */
     MwuiCells part;       /* a stretched image: the part of the picture to draw in its own pixels, no width for the whole */
+    MwuiSoft soft;        /* a fill or an image on a page: the pane it is a layer of, whose ends clear into what is behind */
 };
 
 /* A text key that begins with '=' is literal text: the words after the '=' are drawn as they are and the scene's text

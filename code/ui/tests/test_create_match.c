@@ -38,6 +38,7 @@ static struct {
     int picture[RECORDS]; /* the quads that drew each archive picture */
     int part[RECORDS];    /* the alpha of the last of them */
     int opaque[RECORDS];  /* those drawn at full alpha */
+    int most[RECORDS];    /* the strongest alpha of any of them */
     MwuiRect span[RECORDS]; /* the box around every quad of each archive picture */
     MwuiRect rock;          /* the box around every quad of the rock */
     MwuiRect icon[UI_SELECT_PACKS]; /* the box of the portrait of each pack character */
@@ -122,6 +123,7 @@ static int r_quad(void *self, const MoTechQuad *quad) {
             s_drawn.picture[i]++;
             s_drawn.part[i] = quad->color.a;
             s_drawn.opaque[i] += quad->color.a == 255;
+            s_drawn.most[i] = quad->color.a > s_drawn.most[i] ? quad->color.a : s_drawn.most[i];
             cover(&s_drawn.span[i], quad);
         }
     }
@@ -263,7 +265,7 @@ static bool shows(const char *key) {
 /** Checks that the scanlines are drawn and that every one of them is blended in half over the glass under it. */
 static void check_scanlines(void) {
     const long scanline = strtol(UI_ART_SCANLINE, nullptr, 10);
-    Test_Check(shows(UI_ART_SCANLINE) && s_drawn.opaque[scanline] == 0 && s_drawn.part[scanline] == 128,
+    Test_Check(shows(UI_ART_SCANLINE) && s_drawn.opaque[scanline] == 0 && s_drawn.most[scanline] == 128,
                "the scanlines of the glass and of every free bay are blended in half");
 }
 

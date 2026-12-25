@@ -659,6 +659,67 @@ static void check_static(const MwuiTheme *theme, const UI_Assets *assets, const 
 }
 
 /**
+ * Checks that every layer of the shared panes names the ends of its pane, that a picture on a pane is cut into bands that
+ * clear toward both ends with no gap in the picture, and that a pane too short for its two ends is refused.
+ * @param theme the theme
+ * @param assets the assets, holding the image "portrait"
+ * @param api the renderer
+ * @param image_px the pixels of that image
+ */
+static void check_soft_pane(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api,
+                            const uint8_t *image_px)
+{
+    static const MwuiNode screen[] = {PAGE_SCREEN_GLASS(90, 187)};
+    static const MwuiNode wide[] = {PAGE_WIDE_GLASS(90, 8, 105, 204)};
+    for (size_t i = 0; i < sizeof screen / sizeof screen[0]; ++i)
+        Test_Check(screen[i].soft.top == 18.0f && screen[i].soft.bottom == 202.0f &&
+                       screen[i].soft.rows == (float)PAGE_SOFT_ROWS,
+                   "every layer of the glass between the consoles clears at the same two ends");
+    for (size_t i = 0; i < sizeof wide / sizeof wide[0]; ++i)
+        Test_Check(wide[i].soft.top == 8.0f && wide[i].soft.bottom == 212.0f && wide[i].soft.rows == (float)PAGE_SOFT_ROWS,
+                   "every layer of the wide glass clears at the same two ends");
+
+    static const MwuiNode layer = {.kind = MWUI_IMAGE, .text_key = "portrait", .fit = MWUI_FIT_STRETCH, .alpha = 200,
+                                   .cells = {0, 0, 284, 222}, .soft = {0, 222, 10}};
+    static const MwuiNode page = {.kind = MWUI_PAGE, .children = &layer, .child_count = 1};
+    const UI_Scene scene = {.root = &page, .theme = theme, .design_w = theme->design_w, .design_h = theme->design_h,
+                            .text = words};
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &scene), "a soft pane sets");
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, 1920, 1080) == MOTECH_OK, "a soft pane draws");
+    const float depth = 10.0f * 1080.0f / 222.0f;
+    float end = 0.0f, src_end = 0.0f;
+    int alpha = 0;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+        const Draw *d = &rec.log[i];
+        if (d->pixels != image_px)
+            continue;
+        Test_Check(near(d->dst.y, end, 1e-3f) && near(d->src.y, src_end, 1e-3f), "the bands leave no gap in the picture");
+        const float middle = d->dst.y + d->dst.h * 0.5f;
+        if (middle < depth)
+            Test_Check(d->color[3] >= alpha && d->color[3] < 200, "the top end clears upward");
+        else if (middle > 1080.0f - depth)
+            Test_Check(d->color[3] <= alpha && d->color[3] < 200, "the bottom end clears downward");
+        else
+            Test_Check(d->color[3] == 200, "the pane is whole between its ends");
+        alpha = d->color[3];
+        end = d->dst.y + d->dst.h;
+        src_end = d->src.y + d->src.h;
+    }
+    Test_Check(near(end, 1080.0f, 1e-3f) && alpha < 16 && drawn(image_px) > 2 * 16, "the pane reaches its end in fine steps");
+
+    static const MwuiNode stub = {.kind = MWUI_FILL, .cells = {0, 0, 284, 19}, .soft = {0, 19, 10}};
+    static const MwuiNode stub_page = {.kind = MWUI_PAGE, .children = &stub, .child_count = 1};
+    const UI_Scene short_scene = {.root = &stub_page, .theme = theme, .design_w = theme->design_w,
+                                  .design_h = theme->design_h, .text = words};
+    UI_SceneClearAll();
+    Test_Check(open_scene(UI_LAYER_MENU, &short_scene) && UI_SceneEmit(assets, api, 640, 480) == MOTECH_ERR_CONTRACT,
+               "a pane too short for its two ends is refused");
+    UI_SceneClearAll();
+}
+
+/**
  * Checks that every backdrop covers the target and the rock leaves no pixel uncovered at three window shapes.
  * @param theme the theme
  * @param assets the assets
@@ -1674,14 +1735,21 @@ static void check_awards(const UI_Assets *assets, const MoTechRendererApi *api)
         const float w = sizes[s].w, h = sizes[s].h, cell = h / 222.0f, wider = w / cell - 284.0f;
         int sockets = 0, rings[RINGS] = {0};
         float first = INFINITY, last = 0.0f;
+        float rock_end = 18.0f * cell;
+        int rock_first = -1, rock_last = -1, rock_most = 0;
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "Player Awards draws");
         for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
             const Draw *d = &rec.log[i];
-            if (d->pixels == rock)
+            if (d->pixels == rock) {
                 Test_Check(near(d->dst.x, 90.0f * cell, 1.0f) && near(d->dst.x + d->dst.w, (277.0f + wider) * cell, 1.0f) &&
-                               near(d->dst.y, 18.0f * cell, 1.0f) && near(d->dst.h, 183.0f * cell, 1.0f),
-                           "the rock shows in the glass alone");
+                               near(d->dst.y, rock_end, 1.0f),
+                           "the rock shows in the glass alone, band under band");
+                rock_end = d->dst.y + d->dst.h;
+                rock_first = rock_first < 0 ? d->color[3] : rock_first;
+                rock_last = d->color[3];
+                rock_most = d->color[3] > rock_most ? d->color[3] : rock_most;
+            }
             if (!d->pixels || d->pixels == rock)
                 continue;
             if (d->pixels == socket && d->color[3] == SOCKET_ALPHA) {
@@ -1700,6 +1768,8 @@ static void check_awards(const UI_Assets *assets, const MoTechRendererApi *api)
                            "a side socket has the size and the row of a medal socket");
             }
         }
+        Test_Check(near(rock_end, 201.0f * cell, 1.0f) && rock_first < 16 && rock_last < 16 && rock_most == 255,
+                   "the glass reaches both its ends, clear at each and whole between them");
         Test_Check(sockets == SOCKETS && near((first + last) * 0.5f, (183.0f + wider * 0.5f) * cell, 1.0f) &&
                        near(last - first, 5.0f * 27.0f * cell, 1.01f),
                    "the 50 sockets keep their distance in the middle of the glass");
@@ -2049,6 +2119,7 @@ int main(void)
     check_still(assets, &api, &scene, skin_px);
     check_presented_hold(assets, &api, &scene, skin_px[MWUI_SKIN_SIDEBAR]);
     check_silhouette_and_fill(theme, assets, &api, image_px);
+    check_soft_pane(theme, assets, &api, image_px);
     check_pause_rows(theme, assets, &api, white_px, skin_px);
     check_consoles(theme, assets, &api);
     check_row_words(theme, assets, &api);

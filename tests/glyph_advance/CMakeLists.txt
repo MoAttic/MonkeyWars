@@ -35,17 +35,17 @@ set(engine_bounds_units
 set_source_files_properties(${engine_bounds_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include;${PROJECT_SOURCE_DIR}/code/game"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(test_engine_bounds test_engine_bounds.c ${engine_bounds_units})
-target_compile_features(test_engine_bounds PRIVATE c_std_23)
-target_include_directories(test_engine_bounds PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
-target_compile_definitions(test_engine_bounds PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
-target_compile_options(test_engine_bounds PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections -UNDEBUG
+add_executable(test_engine_unit_bounds test_engine_bounds.c ${engine_bounds_units})
+target_compile_features(test_engine_unit_bounds PRIVATE c_std_23)
+target_include_directories(test_engine_unit_bounds PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+target_compile_definitions(test_engine_unit_bounds PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+target_compile_options(test_engine_unit_bounds PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections -UNDEBUG
     -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
 if(RAGE_SANITIZERS)
-    target_compile_options(test_engine_bounds PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
-    target_link_options(test_engine_bounds PRIVATE -fsanitize=address,undefined)
+    target_compile_options(test_engine_unit_bounds PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(test_engine_unit_bounds PRIVATE -fsanitize=address,undefined)
 endif()
-target_link_options(test_engine_bounds PRIVATE -Wl,--gc-sections)
-target_link_libraries(test_engine_bounds PRIVATE motech_core motech_render m)
-add_test(NAME engine_bounds COMMAND test_engine_bounds)
-set_tests_properties(engine_bounds PROPERTIES LABELS unit TIMEOUT 10)
+target_link_options(test_engine_unit_bounds PRIVATE -Wl,--gc-sections)
+target_link_libraries(test_engine_unit_bounds PRIVATE motech_core motech_render m)
+add_test(NAME engine_unit_bounds COMMAND test_engine_unit_bounds)
+set_tests_properties(engine_unit_bounds PROPERTIES LABELS unit TIMEOUT 10)

@@ -87,7 +87,10 @@ uint64_t Sys_ThreadClock(void) {
  */
 Sys_Mutex *Sys_MutexCreate(void) {
     Sys_Mutex *mutex = SDL_calloc(1, sizeof *mutex);
-    if (mutex && !(mutex->mutex = SDL_CreateMutex())) {
+    if (!mutex)
+        return NULL;
+    mutex->mutex = SDL_CreateMutex();
+    if (!mutex->mutex) {
         SDL_free(mutex);
         return NULL;
     }
@@ -131,7 +134,10 @@ void Sys_MutexUnlock(Sys_Mutex *mutex) {
  */
 Sys_Cond *Sys_CondCreate(void) {
     Sys_Cond *cond = SDL_calloc(1, sizeof *cond);
-    if (cond && !(cond->cond = SDL_CreateCondition())) {
+    if (!cond)
+        return NULL;
+    cond->cond = SDL_CreateCondition();
+    if (!cond->cond) {
         SDL_free(cond);
         return NULL;
     }
@@ -196,9 +202,11 @@ void Sys_CondBroadcast(Sys_Cond *cond) {
  *
  * @param fence The fence.
  * @param value The value it starts at.
- * @return False, with nothing held, when the OS gave no mutex or condition.
+ * @return False, with nothing held, for a NULL fence or when the OS gave no mutex or condition.
  */
 bool Sys_FenceInit(Sys_Fence *fence, uint64_t value) {
+    if (!fence)
+        return false;
     atomic_init(&fence->completed, value);
     fence->mutex = Sys_MutexCreate();
     fence->cond = Sys_CondCreate();
@@ -211,9 +219,11 @@ bool Sys_FenceInit(Sys_Fence *fence, uint64_t value) {
 /**
  * Releases a fence no thread waits on.
  *
- * @param fence The fence.
+ * @param fence The fence, may be NULL.
  */
 void Sys_FenceClose(Sys_Fence *fence) {
+    if (!fence)
+        return;
     Sys_CondDestroy(fence->cond);
     Sys_MutexDestroy(fence->mutex);
     fence->cond = NULL;

@@ -18,7 +18,7 @@
  * @return Always false, so a caller can return it.
  */
 static bool refuse(char *error, size_t capacity, const char *what, const char *cause) {
-    snprintf(error, capacity, "%s: %s", what, cause[0] ? cause : "the platform refused without a reason");
+    (void)snprintf(error, capacity, "%s: %s", what, cause[0] ? cause : "the platform refused without a reason");
     return false;
 }
 
@@ -27,13 +27,14 @@ static bool refuse(char *error, size_t capacity, const char *what, const char *c
  *
  * @param cvars Registry that holds them.
  * @param out Receives the display.
- * @return True when every cvar is registered.
+ * @return True when every cvar is registered and the window size is positive.
  */
 bool SysLive_ReadDisplay(const MoTechCvarRegistry *cvars, SysDisplay *out) {
     int width, height, mode, scale, aspect;
-    if (Sys_CvarInt(cvars, SYS_CVAR_WINDOW_WIDTH, &width) || Sys_CvarInt(cvars, SYS_CVAR_WINDOW_HEIGHT, &height) ||
-        Sys_CvarInt(cvars, SYS_CVAR_FULLSCREEN, &mode) || Sys_CvarInt(cvars, SYS_CVAR_RENDER_SCALE, &scale) ||
-        Sys_CvarInt(cvars, SYS_CVAR_ASPECT_RATIO, &aspect))
+    if (!cvars || !out || Sys_CvarInt(cvars, SYS_CVAR_WINDOW_WIDTH, &width) ||
+        Sys_CvarInt(cvars, SYS_CVAR_WINDOW_HEIGHT, &height) || Sys_CvarInt(cvars, SYS_CVAR_FULLSCREEN, &mode) ||
+        Sys_CvarInt(cvars, SYS_CVAR_RENDER_SCALE, &scale) || Sys_CvarInt(cvars, SYS_CVAR_ASPECT_RATIO, &aspect) ||
+        width <= 0 || height <= 0)
         return false;
     *out = (SysDisplay){.width = (unsigned)width,
                         .height = (unsigned)height,
@@ -51,6 +52,8 @@ bool SysLive_ReadDisplay(const MoTechCvarRegistry *cvars, SysDisplay *out) {
  * @return True when every cvar is registered and holds a valid value.
  */
 bool SysLive_ReadPresentation(const MoTechCvarRegistry *cvars, SysPresentation *out) {
+    if (!cvars || !out)
+        return false;
     int unlock, vsync, vrr;
     const char *cap = Sys_CvarText(cvars, SYS_CVAR_FPS_CAP);
     unsigned hz;
@@ -73,6 +76,8 @@ bool SysLive_ReadPresentation(const MoTechCvarRegistry *cvars, SysPresentation *
  * @return True when every cvar is registered and holds a known value.
  */
 bool SysLive_ReadAudio(const MoTechCvarRegistry *cvars, SysLiveAudio *out) {
+    if (!cvars || !out)
+        return false;
     const char *device = Sys_CvarText(cvars, SYS_CVAR_AUDIO_DEVICE);
     const char *channels = Sys_CvarText(cvars, SYS_CVAR_AUDIO_CHANNELS);
     const char *spatial = Sys_CvarText(cvars, SYS_CVAR_AUDIO_SPATIAL);
@@ -118,7 +123,7 @@ static bool apply_threading(const SysLivePlatform *platform, const MoTechCvarReg
     if (platform->threading(platform->user, workers, smp != 0, cause, sizeof cause))
         return true;
     char what[96];
-    snprintf(what, sizeof what, "%s %d and %s %d", SYS_CVAR_SMP, smp, SYS_CVAR_WORKER_THREADS, workers);
+    (void)snprintf(what, sizeof what, "%s %d and %s %d", SYS_CVAR_SMP, smp, SYS_CVAR_WORKER_THREADS, workers);
     return refuse(error, capacity, what, cause);
 }
 
@@ -144,7 +149,7 @@ static bool apply_backend(const SysLivePlatform *platform, const MoTechCvarRegis
     if (ok)
         return true;
     char what[160];
-    snprintf(what, sizeof what, "%s %s and %s %s", SYS_CVAR_RENDERER, renderer, SYS_CVAR_ADAPTER, adapter);
+    (void)snprintf(what, sizeof what, "%s %s and %s %s", SYS_CVAR_RENDERER, renderer, SYS_CVAR_ADAPTER, adapter);
     return refuse(error, capacity, what, cause);
 }
 
@@ -163,18 +168,18 @@ static bool apply_display(const SysLivePlatform *platform, const MoTechCvarRegis
     int monitor, smooth;
     if (!SysLive_ReadDisplay(cvars, &want) || Sys_CvarInt(cvars, SYS_CVAR_DISPLAY, &monitor) ||
         Sys_CvarInt(cvars, "r_renderScaleSmooth", &smooth))
-        return refuse(error, capacity, "display", "a display cvar is not registered");
+        return refuse(error, capacity, "display", "a display cvar is missing or holds an invalid value");
     char cause[SYS_LIVE_ERROR] = "";
     char what[128];
     if (!platform->monitor(platform->user, (unsigned)monitor, cause, sizeof cause)) {
-        snprintf(what, sizeof what, "%s %d", SYS_CVAR_DISPLAY, monitor);
+        (void)snprintf(what, sizeof what, "%s %d", SYS_CVAR_DISPLAY, monitor);
         return refuse(error, capacity, what, cause);
     }
     if (!platform->display(platform->user, &want, &got, cause, sizeof cause)) {
-        snprintf(what, sizeof what, "display %s %ux%u scale %d", want.mode == 0 ? "windowed"
-                                                                : want.mode == 1 ? "borderless"
-                                                                                  : "fullscreen",
-                 want.width, want.height, want.render_scale);
+        (void)snprintf(what, sizeof what, "display %s %ux%u scale %d", want.mode == 0 ? "windowed"
+                                                                      : want.mode == 1 ? "borderless"
+                                                                                       : "fullscreen",
+                       want.width, want.height, want.render_scale);
         return refuse(error, capacity, what, cause);
     }
     platform->scale_smooth(platform->user, smooth != 0);
@@ -199,7 +204,7 @@ static bool apply_presentation(const SysLivePlatform *platform, const MoTechCvar
     if (platform->presentation(platform->user, &want, &got, cause, sizeof cause))
         return true;
     char what[96];
-    snprintf(what, sizeof what, "%s %d, %s %d, %s %d", SYS_CVAR_VSYNC, want.vsync, SYS_CVAR_VRR, want.vrr,
+    (void)snprintf(what, sizeof what, "%s %d, %s %d, %s %d", SYS_CVAR_VSYNC, want.vsync, SYS_CVAR_VRR, want.vrr,
              SYS_CVAR_FPS_CAP, want.cap_policy);
     return refuse(error, capacity, what, cause);
 }
@@ -232,15 +237,15 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
     char cause[SYS_LIVE_ERROR] = "";
     char what[64];
     if (!platform->msaa(platform->user, msaa <= 1 ? 1u : (unsigned)msaa, cause, sizeof cause)) {
-        snprintf(what, sizeof what, "r_msaa %d", msaa);
+        (void)snprintf(what, sizeof what, "r_msaa %d", msaa);
         return refuse(error, capacity, what, cause);
     }
     if (!platform->texture_filter(platform->user, filter, cause, sizeof cause)) {
-        snprintf(what, sizeof what, "r_textureFilter %d", filter);
+        (void)snprintf(what, sizeof what, "r_textureFilter %d", filter);
         return refuse(error, capacity, what, cause);
     }
     if (!platform->brightness(platform->user, brightness, cause, sizeof cause)) {
-        snprintf(what, sizeof what, "r_brightness %d", brightness);
+        (void)snprintf(what, sizeof what, "r_brightness %d", brightness);
         return refuse(error, capacity, what, cause);
     }
     platform->lighting(platform->user, dynamic != 0, mode, shadow);
@@ -270,7 +275,7 @@ static bool apply_audio(const SysLivePlatform *platform, const MoTechCvarRegistr
     if (platform->audio(platform->user, &want, cause, sizeof cause))
         return true;
     char what[SYS_LIVE_TEXT + 64];
-    snprintf(what, sizeof what, "%s %s, %s %s, %s %s", SYS_CVAR_AUDIO_DEVICE, want.device, SYS_CVAR_AUDIO_CHANNELS,
+    (void)snprintf(what, sizeof what, "%s %s, %s %s, %s %s", SYS_CVAR_AUDIO_DEVICE, want.device, SYS_CVAR_AUDIO_CHANNELS,
              Sys_CvarText(cvars, SYS_CVAR_AUDIO_CHANNELS), SYS_CVAR_AUDIO_SPATIAL,
              Sys_CvarText(cvars, SYS_CVAR_AUDIO_SPATIAL));
     return refuse(error, capacity, what, cause);
@@ -293,7 +298,7 @@ static bool apply_mods(const SysLivePlatform *platform, const MoTechCvarRegistry
     char cause[SYS_LIVE_ERROR] = "";
     if (!platform->mods(platform->user, game, cause, sizeof cause)) {
         char what[SYS_LIVE_TEXT + 16];
-        snprintf(what, sizeof what, "fs_game %s", game[0] ? game : "(base game)");
+        (void)snprintf(what, sizeof what, "fs_game %s", game[0] ? game : "(base game)");
         return refuse(error, capacity, what, cause);
     }
     platform->textures_dirty(platform->user);
@@ -312,6 +317,8 @@ static bool apply_mods(const SysLivePlatform *platform, const MoTechCvarRegistry
  */
 bool SysLive_Apply(void *user, SysLiveDomain domain, const MoTechCvarRegistry *cvars, char *error, size_t capacity) {
     const SysLivePlatform *platform = user;
+    if (!platform || !cvars)
+        return refuse(error, capacity, "live apply", "no platform or cvar registry");
     switch (domain) {
     case SYS_LIVE_THREADING:
         return apply_threading(platform, cvars, error, capacity);

@@ -60,8 +60,8 @@ void Sys_CrashSetPeripherals(const char *peripherals);
 void Sys_CrashSetConfigExtra(const char *extra);
 /* The archived settings, secrets redacted (Sys_CrashFormatCvars). */
 void Sys_CrashRecordCvars(const MoTechCvarRegistry *vars);
-/* Writes "name = value" lines of the archived cvars; a name holding pass, token, secret or key reads <REDACTED>.
- * Answers the length written. */
+/* Writes "name = value" lines of the archived cvars; a name holding a secret word (pass, token, secret, apikey, _key,
+ * auth, cookie, credential, session) reads <REDACTED>. Answers the length written. */
 size_t Sys_CrashFormatCvars(const MoTechCvarRegistry *vars, char *output, size_t capacity);
 
 #endif /* SYS_CRASH_H */

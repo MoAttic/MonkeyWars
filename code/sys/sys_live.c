@@ -70,7 +70,7 @@ const char *SysLive_DomainName(SysLiveDomain domain) {
  * @return True when a domain owns the cvar.
  */
 bool SysLive_DomainOf(const char *name, SysLiveDomain *domain) {
-    for (size_t i = 0; name && i < OWNER_COUNT; ++i)
+    for (size_t i = 0; name && domain && i < OWNER_COUNT; ++i)
         if (!strcmp(owners[i].name, name)) {
             *domain = owners[i].domain;
             return true;
@@ -87,7 +87,7 @@ bool SysLive_DomainOf(const char *name, SysLiveDomain *domain) {
  */
 size_t SysLive_DomainCvars(SysLiveDomain domain, const char *names[SYS_LIVE_DOMAIN_CVARS]) {
     size_t count = 0;
-    for (size_t i = 0; i < OWNER_COUNT; ++i)
+    for (size_t i = 0; names && i < OWNER_COUNT; ++i)
         if (owners[i].domain == domain && count < SYS_LIVE_DOMAIN_CVARS)
             names[count++] = owners[i].name;
     return count;
@@ -104,8 +104,27 @@ static void snapshot(SysLive *live, SysLiveDomain domain) {
     const size_t count = SysLive_DomainCvars(domain, names);
     for (size_t i = 0; i < count; ++i) {
         const MoTechCvar *cvar = motech_cvar_find(live->cvars, names[i]);
-        snprintf(live->good[domain][i], SYS_LIVE_TEXT, "%s", cvar ? cvar->string : "");
+        (void)snprintf(live->good[domain][i], SYS_LIVE_TEXT, "%s", cvar ? cvar->string : "");
     }
+}
+
+/**
+ * Finds a value of a domain that the rollback snapshot cannot keep whole. A cut value restored later would be another
+ * setting, so such a value is never taken.
+ *
+ * @param cvars Registry that holds the settings.
+ * @param domain The domain.
+ * @return The name of the first cvar whose text is too long, or nullptr when every one fits.
+ */
+static const char *oversize(const MoTechCvarRegistry *cvars, SysLiveDomain domain) {
+    const char *names[SYS_LIVE_DOMAIN_CVARS];
+    const size_t count = SysLive_DomainCvars(domain, names);
+    for (size_t i = 0; i < count; ++i) {
+        const MoTechCvar *cvar = motech_cvar_find(cvars, names[i]);
+        if (cvar && strlen(cvar->string) >= SYS_LIVE_TEXT)
+            return names[i];
+    }
+    return nullptr;
 }
 
 /**
@@ -121,7 +140,7 @@ static bool restore(SysLive *live, SysLiveDomain domain) {
     bool ok = true;
     for (size_t i = 0; i < count; ++i) {
         if (motech_cvar_set(live->cvars, names[i], live->good[domain][i]) != MOTECH_OK) {
-            fprintf(stderr, "live: %s cannot take back %s\n", names[i], live->good[domain][i]);
+            (void)fprintf(stderr, "live: %s cannot take back %s\n", names[i], live->good[domain][i]);
             ok = false;
         }
         motech_cvar_clear_modified(live->cvars, names[i]);
@@ -136,7 +155,7 @@ static bool restore(SysLive *live, SysLiveDomain domain) {
  * @param cvars Registry that holds every domain cvar.
  * @param apply The domain apply call.
  * @param user Context passed to apply.
- * @return False when a domain cvar is not registered.
+ * @return False when a domain cvar is not registered or holds a value too long to keep.
  */
 bool SysLive_Init(SysLive *live, MoTechCvarRegistry *cvars, SysLiveApplyFn apply, void *user) {
     if (!live || !cvars || !apply)
@@ -144,9 +163,16 @@ bool SysLive_Init(SysLive *live, MoTechCvarRegistry *cvars, SysLiveApplyFn apply
     *live = (SysLive){.cvars = cvars, .apply = apply, .user = user};
     for (size_t i = 0; i < OWNER_COUNT; ++i)
         if (!motech_cvar_find(cvars, owners[i].name)) {
-            fprintf(stderr, "live: %s is not registered\n", owners[i].name);
+            (void)fprintf(stderr, "live: %s is not registered\n", owners[i].name);
             return false;
         }
+    for (int domain = 0; domain < SYS_LIVE_DOMAIN_COUNT; ++domain) {
+        const char *name = oversize(cvars, (SysLiveDomain)domain);
+        if (name) {
+            (void)fprintf(stderr, "live: %s is longer than %d bytes\n", name, SYS_LIVE_TEXT - 1);
+            return false;
+        }
+    }
     for (int domain = 0; domain < SYS_LIVE_DOMAIN_COUNT; ++domain)
         snapshot(live, (SysLiveDomain)domain);
     for (size_t i = 0; i < OWNER_COUNT; ++i)
@@ -160,10 +186,11 @@ bool SysLive_Init(SysLive *live, MoTechCvarRegistry *cvars, SysLiveApplyFn apply
  * @param live The seam.
  * @param name Domain cvar name.
  * @param value Last working value text.
- * @return True when the cvar belongs to a domain and its rollback value was updated.
+ * @return True when the cvar belongs to a domain and its rollback value was updated. A value too long to keep whole is
+ * refused.
  */
 bool SysLive_SetGood(SysLive *live, const char *name, const char *value) {
-    if (!live || !name || !value)
+    if (!live || !name || !value || strlen(value) >= SYS_LIVE_TEXT)
         return false;
     SysLiveDomain domain;
     if (!SysLive_DomainOf(name, &domain))
@@ -172,7 +199,7 @@ bool SysLive_SetGood(SysLive *live, const char *name, const char *value) {
     const size_t count = SysLive_DomainCvars(domain, names);
     for (size_t i = 0; i < count; ++i) {
         if (!strcmp(names[i], name)) {
-            snprintf(live->good[domain][i], SYS_LIVE_TEXT, "%s", value);
+            (void)snprintf(live->good[domain][i], SYS_LIVE_TEXT, "%s", value);
             return true;
         }
     }
@@ -186,7 +213,7 @@ bool SysLive_SetGood(SysLive *live, const char *name, const char *value) {
  * @param domain The domain.
  */
 void SysLive_MarkDirty(SysLive *live, SysLiveDomain domain) {
-    if ((unsigned)domain < SYS_LIVE_DOMAIN_COUNT)
+    if (live && (unsigned)domain < SYS_LIVE_DOMAIN_COUNT)
         live->dirty[domain] = true;
 }
 
@@ -198,7 +225,7 @@ void SysLive_MarkDirty(SysLive *live, SysLiveDomain domain) {
  * @return True when the domain waits for a reconcile.
  */
 bool SysLive_IsDirty(const SysLive *live, SysLiveDomain domain) {
-    return (unsigned)domain < SYS_LIVE_DOMAIN_COUNT && live->dirty[domain];
+    return live && (unsigned)domain < SYS_LIVE_DOMAIN_COUNT && live->dirty[domain];
 }
 
 /**
@@ -208,6 +235,8 @@ bool SysLive_IsDirty(const SysLive *live, SysLiveDomain domain) {
  * @return How many domains are dirty.
  */
 size_t SysLive_Collect(SysLive *live) {
+    if (!live)
+        return 0;
     for (size_t i = 0; i < OWNER_COUNT; ++i) {
         const MoTechCvar *cvar = motech_cvar_find(live->cvars, owners[i].name);
         if (cvar && cvar->modified) {
@@ -230,22 +259,25 @@ size_t SysLive_Collect(SysLive *live) {
  */
 static int reconcile_one(SysLive *live, SysLiveDomain domain) {
     char error[SYS_LIVE_ERROR] = "";
-    if (live->apply(live->user, domain, live->cvars, error, sizeof error)) {
+    const char *long_name = oversize(live->cvars, domain);
+    if (long_name) {
+        (void)snprintf(error, sizeof error, "%s is longer than %d bytes", long_name, SYS_LIVE_TEXT - 1);
+    } else if (live->apply(live->user, domain, live->cvars, error, sizeof error)) {
         snapshot(live, domain);
         return 0;
     }
     if (!error[0])
-        snprintf(error, sizeof error, "the platform refused the change without a reason");
+        (void)snprintf(error, sizeof error, "the platform refused the change without a reason");
     if (live->refusal_count < SYS_LIVE_REFUSALS) {
         SysLiveRefusal *refusal = &live->refusals[live->refusal_count++];
         refusal->domain = domain;
-        snprintf(refusal->error, sizeof refusal->error, "%s", error);
+        (void)snprintf(refusal->error, sizeof refusal->error, "%s", error);
     }
-    fprintf(stderr, "live: %s refused: %s\n", SysLive_DomainName(domain), error);
+    (void)fprintf(stderr, "live: %s refused: %s\n", SysLive_DomainName(domain), error);
     const bool back = restore(live, domain);
     char again[SYS_LIVE_ERROR] = "";
     if (!back || !live->apply(live->user, domain, live->cvars, again, sizeof again)) {
-        fprintf(stderr, "live: %s rollback refused: %s\n", SysLive_DomainName(domain), again[0] ? again : "no reason");
+        (void)fprintf(stderr, "live: %s rollback refused: %s\n", SysLive_DomainName(domain), again[0] ? again : "no reason");
         live->failed = true;
         return -1;
     }
@@ -259,6 +291,8 @@ static int reconcile_one(SysLive *live, SysLiveDomain domain) {
  * @return The number of refusals, or -1 when a rollback was refused too.
  */
 int SysLive_Reconcile(SysLive *live) {
+    if (!live)
+        return -1;
     live->refusal_count = 0;
     (void)SysLive_Collect(live);
     int refused = 0;

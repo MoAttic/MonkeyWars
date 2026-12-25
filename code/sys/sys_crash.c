@@ -20,7 +20,7 @@
 #endif
 
 /* The alternate stack each armed thread gets, so a stack overflow still reaches Shimmy's handler. */
-#define CRASH_ALT_STACK_BYTES (128u * 1024u)
+#define CRASH_ALT_STACK_BYTES ((size_t)128 * 1024)
 #define CRASH_TEXT_MAX 8192
 
 static ShimmyCrashConfig g_shimmy;
@@ -57,6 +57,8 @@ static ShimmyCrashConfig shimmy_config(const Sys_CrashConfig *config) {
 }
 
 int Sys_CrashHelperMain(int argc, char **argv, const Sys_CrashConfig *config) {
+    if (!config)
+        return -1;
     const ShimmyCrashConfig cfg = shimmy_config(config);
     return shimmy_crash_helper_main(argc, argv, &cfg);
 }
@@ -65,7 +67,7 @@ bool Sys_CrashInstall(const Sys_CrashConfig *config) {
     if (g_installed)
         return true;
     if (!config || !config->game || !config->crash_dir || !config->crash_dir[0]) {
-        fprintf(stderr, "crash: no crash folder: the capture is off\n");
+        (void)fprintf(stderr, "crash: no crash folder: the capture is off\n");
         return false;
     }
     g_shimmy = shimmy_config(config);
@@ -74,7 +76,7 @@ bool Sys_CrashInstall(const Sys_CrashConfig *config) {
         (void)shimmy_crash_check_pending(&g_shimmy);
     char err[512] = "";
     if (!shimmy_crash_install(&g_shimmy, err, sizeof err)) {
-        fprintf(stderr, "crash: capture refused: %s\n", err);
+        (void)fprintf(stderr, "crash: capture refused: %s\n", err);
         return false;
     }
     g_installed = true;
@@ -106,7 +108,7 @@ void Sys_CrashSetStage(const char *(*stage)(void)) { g_stage = stage; }
 
 static void abort_hang(void) {
     const char *stage = g_stage ? g_stage() : NULL;
-    fprintf(stderr, "crash: hang: no frame completed for %u seconds%s%s\n", g_hang_seconds,
+    (void)fprintf(stderr, "crash: hang: no frame completed for %u seconds%s%s\n", g_hang_seconds,
             stage ? ", the video path is in: " : "", stage ? stage : "");
 #if !defined(_WIN32)
     if (g_frame_thread_known && pthread_kill(g_frame_thread, SIGABRT) == 0)
@@ -129,7 +131,9 @@ static int SDLCALL watch_main(void *unused) {
         }
         const uint64_t now = SDL_GetTicks();
         if (now < last + limit_ms) {
-            (void)SDL_WaitConditionTimeout(g_watch_wake, g_watch_lock, (Sint32)(last + limit_ms - now));
+            const uint64_t left = last + limit_ms - now;
+            (void)SDL_WaitConditionTimeout(g_watch_wake, g_watch_lock,
+                                           left > SDL_MAX_SINT32 ? SDL_MAX_SINT32 : (Sint32)left);
             continue;
         }
         if (g_traced && g_traced()) {
@@ -172,7 +176,7 @@ void Sys_CrashWatchHangs(unsigned seconds, bool (*traced)(void)) {
     if (g_watch_lock && g_watch_wake)
         g_watch_thread = SDL_CreateThread(watch_main, "crash-watchdog", NULL);
     if (!g_watch_thread) {
-        fprintf(stderr, "crash: hang watchdog refused: %s\n", SDL_GetError());
+        (void)fprintf(stderr, "crash: hang watchdog refused: %s\n", SDL_GetError());
         SDL_DestroyCondition(g_watch_wake);
         SDL_DestroyMutex(g_watch_lock);
         g_watch_wake = NULL;
@@ -216,7 +220,7 @@ void Sys_CrashArmThread(void) {
     (void)SetThreadStackGuarantee(&bytes);
 #else
     stack_t current;
-    if (sigaltstack(NULL, &current) == 0 && !(current.ss_flags & SS_DISABLE))
+    if (sigaltstack(NULL, &current) == 0 && ((unsigned)current.ss_flags & (unsigned)SS_DISABLE) == 0u)
         return;
     void *alt = mmap(NULL, CRASH_ALT_STACK_BYTES, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (alt == MAP_FAILED)
@@ -245,17 +249,18 @@ static void put_field(CrashField *field, const char *label, const char *value) {
         return;
     while (atomic_flag_test_and_set_explicit(&field->busy, memory_order_acquire)) {
     }
-    if (strcmp(field->last, value) != 0) {
-        snprintf(field->last, sizeof field->last, "%s", value);
+    /* The kept copy is cut at its size, so only that much is compared: a long value is written once, not every call. */
+    if (strncmp(field->last, value, sizeof field->last - 1) != 0) {
+        (void)snprintf(field->last, sizeof field->last, "%s", value);
         if (!strchr(value, '\n')) {
-            fprintf(stderr, "crash: %s: %s\n", label, value);
+            (void)fprintf(stderr, "crash: %s: %s\n", label, value);
         } else {
-            fprintf(stderr, "crash: %s:\n", label);
+            (void)fprintf(stderr, "crash: %s:\n", label);
             for (const char *line = value; *line;) {
                 const char *end = strchr(line, '\n');
                 const int len = end ? (int)(end - line) : (int)strlen(line);
                 if (len)
-                    fprintf(stderr, "  %.*s\n", len, line);
+                    (void)fprintf(stderr, "  %.*s\n", len, line);
                 line += len + (end ? 1 : 0);
             }
         }
@@ -265,7 +270,7 @@ static void put_field(CrashField *field, const char *label, const char *value) {
 
 void Sys_CrashSetGraphics(const char *sdl_driver, const char *gpu_renderer) {
     char text[512];
-    snprintf(text, sizeof text, "SDL=%s GPU=%s", sdl_driver && sdl_driver[0] ? sdl_driver : "(none)",
+    (void)snprintf(text, sizeof text, "SDL=%s GPU=%s", sdl_driver && sdl_driver[0] ? sdl_driver : "(none)",
              gpu_renderer && gpu_renderer[0] ? gpu_renderer : "(unknown)");
     put_field(&g_graphics, "graphics", text);
 }
@@ -287,9 +292,8 @@ void Sys_CrashSetConfigExtra(const char *extra) {
 }
 
 static bool secret_name(const char *name) {
-    static const char *const patterns[] = {"token",  "secret", "password", "passwd",     "apikey",
-                                           "api_key", "auth",  "cookie",   "credential", "private_key",
-                                           "session"};
+    static const char *const patterns[] = {"token", "secret", "pass",       "apikey",  "_key",
+                                           "auth",  "cookie", "credential", "session"};
     for (size_t p = 0; p < sizeof patterns / sizeof patterns[0]; ++p) {
         const size_t plen = strlen(patterns[p]);
         for (const char *at = name; *at && strlen(at) >= plen; ++at) {

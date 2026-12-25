@@ -18,8 +18,9 @@ bool Sys_BootFontSet(const uint8_t *rgba, uint32_t width, uint32_t height, const
     /* The widths are signed in the archive: a glyph with no width has no ink. */
     uint8_t widths[SYS_BOOT_FONT_COUNT];
     for (unsigned i = 0; i < SYS_BOOT_FONT_COUNT; ++i)
-        widths[i] = (int8_t)metrics[i] > 0 ? metrics[i] : 0;
-    const int spacing = (int16_t)(uint16_t)(metrics[192] | metrics[193] << 8);
+        widths[i] = metrics[i] <= INT8_MAX ? metrics[i] : 0;
+    const unsigned raw_spacing = (unsigned)metrics[192] | ((unsigned)metrics[193] << 8u);
+    const int spacing = (int16_t)(uint16_t)raw_spacing;
     const size_t bytes = (size_t)width * height * 4u;
     uint8_t *copy = malloc(bytes);
     if (!copy)

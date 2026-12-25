@@ -191,7 +191,7 @@ void Sys_Log(const char *message) {
     char text[2048];
     va_list args;
     va_start(args, format);
-    vsnprintf(text, sizeof(text), format, args);
+    (void)vsnprintf(text, sizeof(text), format, args);
     va_end(args);
     SDL_LogCritical(SDL_LOG_CATEGORY_APPLICATION, "%s", text);
     Sys_Shutdown();

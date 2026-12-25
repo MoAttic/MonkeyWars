@@ -104,5 +104,20 @@ int main(void) {
     (void)Sys_ThreadJoin(thread);
     Sys_FenceClose(&fence);
     Test_Check(Sys_ThreadCurrent() != 0, "the calling thread has an identifier");
+
+    Test_Check(!Sys_FenceInit(NULL, 0), "no fence is refused");
+    Sys_FenceClose(NULL);
+    /* A timed wait lasts at least one period of the rate. */
+    static const uint32_t rates[] = {984, 37};
+    Test_Check(Sys_FenceInit(&fence, 0), "the paced fence starts");
+    for (size_t i = 0; i < sizeof rates / sizeof *rates; ++i) {
+        const uint32_t period_ms = 1000u / rates[i];
+        const uint64_t start = Sys_ThreadClock();
+        Test_Check(!Sys_FenceWaitFor(&fence, 1, period_ms), "an unsignalled period times out");
+        Test_Check(Sys_ThreadClock() - start >= (uint64_t)(period_ms - 1u) * 1000000u, "the period passed");
+    }
+    Sys_FenceSignal(&fence, UINT64_MAX);
+    Test_Check(Sys_FenceWaitFor(&fence, UINT64_MAX, UINT32_MAX), "the last value is reached");
+    Sys_FenceClose(&fence);
     return 0;
 }

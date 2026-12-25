@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The native file pickers: while com_noDialog refuses them they return false at once and never reach the OS dialog, and
- * once allowed again they open it. The SDL dialog call is wrapped, so no desktop portal is needed. */
+/* The native file pickers and the first run screen loop: while com_noDialog refuses them they return false at once and
+ * never reach the OS dialog, a path that does not fit is refused, and a quit during a dialog stays on the event queue
+ * while a late answer is still safe. The SDL dialog call is wrapped, so no desktop portal is needed. */
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_dialog.h>
 #include <stdio.h>
@@ -13,46 +14,75 @@
 static int failures;
 static int dialog_calls;
 static const char *answer;
+static bool answer_late;
+static SDL_DialogFileCallback late_callback;
+static void *late_userdata;
 
 static void check(bool ok, const char *what) {
     if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
+        (void)fprintf(stderr, "FAIL: %s\n", what);
         ++failures;
     }
 }
 
-/* The wrapped SDL call: counts the dialogs and answers like a user who picked answer, or cancelled when it is null. */
-void __wrap_SDL_ShowOpenFileDialog(SDL_DialogFileCallback callback, void *userdata, SDL_Window *window,
-                                   const SDL_DialogFileFilter *filters, int nfilters, const char *default_location,
-                                   bool allow_many) {
+/* The wrapped SDL call: counts the dialogs and answers like a user who picked answer, or cancelled when it is null. A
+ * late answer holds the callback and closes the window instead. */
+void fake_dialog(SDL_DialogFileCallback callback, void *userdata, SDL_Window *window,
+                 const SDL_DialogFileFilter *filters, int nfilters, const char *default_location,
+                 bool allow_many) __asm__("__wrap_SDL_ShowOpenFileDialog");
+void fake_dialog(SDL_DialogFileCallback callback, void *userdata, SDL_Window *window,
+                 const SDL_DialogFileFilter *filters, int nfilters, const char *default_location, bool allow_many) {
     (void)window;
     (void)filters;
     (void)nfilters;
     (void)default_location;
     (void)allow_many;
     ++dialog_calls;
+    if (answer_late) {
+        late_callback = callback;
+        late_userdata = userdata;
+        SDL_Event quit = {.type = SDL_EVENT_QUIT};
+        check(SDL_PushEvent(&quit), "the quit is queued");
+        return;
+    }
     const char *const picked[] = {answer, nullptr};
     const char *const none[] = {nullptr};
     callback(userdata, answer ? picked : none, -1);
 }
 
-/* The window and the prepack screen the picker file links against, which these checks never reach. */
+/* The window and the prepack screen the picker file links against. The screen presses the scripted buttons. */
+static SysPrepackAction script[4];
+static int script_length, shown;
+static char last_notice[512], last_detail[1024];
+
 SDL_Window *Sys_Window(void) { return nullptr; }
 void Sys_PrepackAscii(char *out, size_t capacity, const char *text) {
-    snprintf(out, capacity, "%s", text);
+    (void)snprintf(out, capacity, "%s", text);
 }
 SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
-    (void)screen;
-    return SYS_PREPACK_SECONDARY;
+    (void)snprintf(last_notice, sizeof last_notice, "%s", screen->notice ? screen->notice : "");
+    (void)snprintf(last_detail, sizeof last_detail, "%s", screen->detail ? screen->detail : "");
+    return shown < script_length ? script[shown++] : SYS_PREPACK_SECONDARY;
 }
 
-int main(void) {
+static int imports;
+
+static bool import_second(const char *rom_path, char *err, size_t err_cap, void *ctx) {
+    (void)ctx;
+    check(!strcmp(rom_path, "/tmp/pick.z64"), "the picked ROM is imported");
+    if (++imports > 1)
+        return true;
+    (void)snprintf(err, err_cap, "bad ROM");
+    return false;
+}
+
+static void pickers(void) {
     char path[256] = "stale";
     answer = "/tmp/pick.z64";
 
     Sys_DialogsRefuse(true);
     check(!Sys_PickRomDialog(path, sizeof path) && !path[0] && dialog_calls == 0, "a refused ROM picker opens no dialog");
-    strcpy(path, "stale");
+    (void)snprintf(path, sizeof path, "stale");
     check(!Sys_PickControllerPakDialog(path, sizeof path) && !path[0] && dialog_calls == 0,
           "a refused pak picker opens no dialog");
 
@@ -64,10 +94,59 @@ int main(void) {
 
     Sys_DialogsRefuse(true);
     check(!Sys_PickRomDialog(path, sizeof path) && dialog_calls == 2, "refusing again stops the dialog again");
+    Sys_DialogsRefuse(false);
+    check(!Sys_PickRomDialog(nullptr, sizeof path) && !Sys_PickRomDialog(path, 0) && dialog_calls == 2, "no buffer");
+}
+
+static void long_paths(void) {
+    static char long_path[8192], out[8192];
+    memset(long_path, 'a', sizeof long_path - 1);
+    answer = long_path;
+    long_path[4095] = '\0';
+    check(Sys_PickRomDialog(out, sizeof out) && strlen(out) == 4095, "the longest path is returned whole");
+    check(!Sys_PickRomDialog(out, 4095) && !out[0], "a path that does not fit the caller is refused");
+    long_path[4095] = 'a';
+    long_path[4096] = '\0';
+    check(!Sys_PickRomDialog(out, sizeof out) && !out[0], "a path past the picker's limit is refused, never cut");
+}
+
+static void quit_during_a_dialog(void) {
+    char path[256];
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    answer_late = true;
+    check(!Sys_PickRomDialog(path, sizeof path) && !path[0], "a quit ends the pick");
+    answer_late = false;
+    check(SDL_HasEvent(SDL_EVENT_QUIT), "the quit is still queued");
+    const char *const picked[] = {"/tmp/late.z64", nullptr};
+    late_callback(late_userdata, picked, -1);
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+}
+
+static void first_run_loop(void) {
+    check(!Sys_FirstRunPromptRom("/games", nullptr, nullptr, nullptr), "no import call is refused");
+    for (int i = 0; i < 3; ++i)
+        script[i] = SYS_PREPACK_PRIMARY;
+    script_length = 3;
+    shown = 0;
+    answer = "/tmp/pick.z64";
+    check(Sys_FirstRunPromptRom("/games", "old notice", import_second, nullptr) && imports == 2 && shown == 2,
+          "a refused ROM shows the screen again until one imports");
+    check(!strcmp(last_notice, "bad ROM") && !strcmp(last_detail, "/games/roms"), "the screen names the cause");
+    shown = script_length = 0;
+    check(!Sys_FirstRunPromptRom(nullptr, nullptr, import_second, nullptr) && !last_detail[0], "quit ends the screen");
+}
+
+int main(void) {
+    check(SDL_Init(SDL_INIT_EVENTS), "the event queue starts");
+    pickers();
+    long_paths();
+    quit_during_a_dialog();
+    first_run_loop();
+    SDL_Quit();
 
     if (failures)
-        fprintf(stderr, "%d checks failed\n", failures);
+        (void)fprintf(stderr, "%d checks failed\n", failures);
     else
-        puts("sys dialog: all checks passed");
+        (void)puts("sys dialog: all checks passed");
     return failures ? 1 : 0;
 }

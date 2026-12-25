@@ -100,6 +100,8 @@ bool Sys_DiscoverControllers(Sys_ControllerDevices *devices)
  */
 bool Sys_PollInput(Sys_Input *input)
 {
+    if (!input)
+        return false;
     *input = (Sys_Input){0};
     if (sys_headless)
         return true;
@@ -145,10 +147,12 @@ bool Sys_PollInput(Sys_Input *input)
  * Reads one console line from standard input without blocking.
  * @param line Receives the line without its newline.
  * @param capacity Size of line.
- * @return True when a whole line was read.
+ * @return True when a whole line was read. False for no buffer.
  */
 bool Sys_ConsolePoll(char *line, size_t capacity)
 {
+    if (!line || capacity == 0)
+        return false;
 #if defined(__linux__)
     static char pending[256];
     static size_t length;

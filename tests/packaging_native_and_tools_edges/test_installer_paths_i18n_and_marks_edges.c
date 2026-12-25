@@ -16,16 +16,16 @@
 
 static uint32_t next_random(uint32_t *state) {
     uint32_t x = *state;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
+    x ^= x << 13u;
+    x ^= x >> 17u;
+    x ^= x << 5u;
     return *state = x;
 }
 
 static void be32_put(uint8_t *p, uint32_t v) {
-    p[0] = (uint8_t)(v >> 24);
-    p[1] = (uint8_t)(v >> 16);
-    p[2] = (uint8_t)(v >> 8);
+    p[0] = (uint8_t)(v >> 24u);
+    p[1] = (uint8_t)(v >> 16u);
+    p[2] = (uint8_t)(v >> 8u);
     p[3] = (uint8_t)v;
 }
 
@@ -68,7 +68,7 @@ static void path_edges(void) {
     FILE *f = fopen(USER "/logs/plain", "wb");
     Test_Check(f && !fclose(f), "a plain file");
     Test_Check(inst_user_prepare(USER "/logs/plain") == -1, "a file is no user folder");
-    remove(USER "/logs/plain");
+    Test_Check(!remove(USER "/logs/plain"), "the plain file goes");
     inst_log_rotate(overlong, "x", 3);
     inst_log_rotate(USER "/logs", overlong, 3);
     inst_log_rotate(USER "/logs", "x", 0);
@@ -96,7 +96,7 @@ static void path_edges(void) {
  */
 static long load_one(const char *file, const void *bytes, size_t size) {
     char path[256];
-    snprintf(path, sizeof path, LANGUAGES "/%s", file);
+    Test_Check(snprintf(path, sizeof path, LANGUAGES "/%s", file) < (int)sizeof path, "a path");
     FILE *f = fopen(path, "wb");
     Test_Check(f && fwrite(bytes, 1, size, f) == size && !fclose(f), "the fixture writes");
     InstI18nSet *set = inst_i18n_set_new();
@@ -105,7 +105,7 @@ static long load_one(const char *file, const void *bytes, size_t size) {
                "damage is no error");
     const long result = skipped ? -1 : (long)inst_i18n_set_size(set, "fr");
     inst_i18n_set_free(set);
-    remove(path);
+    Test_Check(!remove(path), "the fixture goes");
     return result;
 }
 
@@ -230,7 +230,7 @@ static void archive_edges(void) {
                "French");
     Test_Check(!inst_i18n_translate(locale, "zz", 3, &text),
                "an unknown language keeps the cartridge text");
-    const int ids[] = {-1, 1, 2, 4, 1 << 30};
+    const int ids[] = {-1, 1, 2, 4, 0x40000000};
     for (size_t i = 0; i < 5; ++i)
         Test_Check(!inst_i18n_translate(locale, "fr", ids[i], &text), "no text for a bad id");
     Test_Check(!inst_i18n_translate_key(locale, NULL, NULL, &text), "no key");
@@ -366,7 +366,7 @@ static void mark_edges(void) {
     Test_Check(mark_of("BUTTON", &row) && row.word_to == 6 && !strcmp(row.key_word, "KEY"),
                "the word alone");
 
-    enum { LONG = 1 << 16 };
+    enum { LONG = 0x10000 };
     char *text = malloc(LONG + 1);
     Test_Check(text != NULL, "memory for a long string");
     memset(text, ' ', LONG);
@@ -385,8 +385,13 @@ static void mark_edges(void) {
     for (int round = 0; round < 5000; ++round) {
         char mixed[128] = "";
         const unsigned parts = next_random(&seed) % 12;
-        for (unsigned i = 0; i < parts; ++i)
-            strcat(mixed, pieces[next_random(&seed) % (sizeof pieces / sizeof *pieces)]);
+        size_t used = 0;
+        for (unsigned i = 0; i < parts; ++i) {
+            const char *piece = pieces[next_random(&seed) % (sizeof pieces / sizeof *pieces)];
+            const size_t n = strlen(piece);
+            memcpy(mixed + used, piece, n + 1); /* eleven pieces of six bytes at most */
+            used += n;
+        }
         (void)mark_of(mixed, &row);
     }
 
@@ -403,10 +408,10 @@ static void mark_edges(void) {
     FILE *out = tmpfile();
     Test_Check(out != NULL, "a scratch file");
     render_carts(out, carts, 3);
-    rewind(out);
+    Test_Check(!fseek(out, 0, SEEK_SET), "back to the start");
     char written[2048];
     written[fread(written, 1, sizeof written - 1, out)] = 0;
-    fclose(out);
+    Test_Check(!fclose(out), "the scratch file closes");
     Test_Check(strstr(written, "static const PromptMark k_marks_[] = {"), "an empty cart name");
     Test_Check(strstr(written, "{\"eu-x\", k_marks________"),
                "equal carts share one array of a safe name");

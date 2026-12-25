@@ -18,9 +18,9 @@
 
 static uint32_t next_random(uint32_t *state) {
     uint32_t x = *state;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
+    x ^= x << 13u;
+    x ^= x >> 17u;
+    x ^= x << 5u;
     return *state = x;
 }
 
@@ -33,20 +33,20 @@ static uint8_t *exact_copy(const void *bytes, size_t size) {
 }
 
 static void be32_put(uint8_t *p, uint32_t v) {
-    p[0] = (uint8_t)(v >> 24);
-    p[1] = (uint8_t)(v >> 16);
-    p[2] = (uint8_t)(v >> 8);
+    p[0] = (uint8_t)(v >> 24u);
+    p[1] = (uint8_t)(v >> 16u);
+    p[2] = (uint8_t)(v >> 8u);
     p[3] = (uint8_t)v;
 }
 
 static void le16_put(uint8_t *p, uint32_t v) {
     p[0] = (uint8_t)v;
-    p[1] = (uint8_t)(v >> 8);
+    p[1] = (uint8_t)(v >> 8u);
 }
 
 static void le32_put(uint8_t *p, uint32_t v) {
     le16_put(p, v);
-    le16_put(p + 2, v >> 16);
+    le16_put(p + 2, v >> 16u);
 }
 
 /* ---- PNG ---- */
@@ -194,9 +194,10 @@ static void png_hostile(void) {
     for (size_t n = 0; n < f.size; ++n)
         Test_Check(png_try(f.bytes, n) == -1, "every truncation is refused");
     for (size_t i = 0; i < f.size; ++i) {
-        f.bytes[i] ^= 0x40;
+        const uint8_t kept = f.bytes[i];
+        f.bytes[i] = (uint8_t)(kept ^ 0x40u);
         Test_Check(png_try(f.bytes, f.size) == -1, "every flipped byte is refused");
-        f.bytes[i] ^= 0x40;
+        f.bytes[i] = kept;
     }
     Test_Check(png_try(f.bytes, f.size + 1) == -1, "trailing bytes are refused");
     be32_put(f.bytes + 8, 0xffffffffu);
@@ -224,8 +225,8 @@ static void png_hostile(void) {
 
     uint8_t zlib[sizeof k_zlib_pixel];
     memcpy(zlib, k_zlib_pixel, sizeof zlib);
-    zlib[7] = 5; /* filter type past Paeth, with the checksum redone */
-    be32_put(zlib + 9, (uint32_t)(((1 + 5 + 1 + 5 + 0x7f) << 16) | (1 + 5 + 0x7f)));
+    zlib[7] = 5;                              /* filter type past Paeth, with the checksum redone */
+    be32_put(zlib + 9, (139u << 16u) | 133u); /* Adler-32 of the bytes 05 7f */
     png_start(&f, 1, 1, 8, INST_PNG_GRAY);
     chunk(&f, "IDAT", zlib, sizeof zlib);
     chunk(&f, "IEND", NULL, 0);
@@ -291,6 +292,9 @@ static void wav_edges(void) {
     Test_Check(wav_try(file, size, 40, (uint8_t[360]){0}) == 0,
                "a short file is padded with silence");
 
+    /* 44 bytes of head, 96 of samples, then the kept chunk's 8 byte head and 27 frame bytes and one
+     * pad */
+    Test_Check(size == 176, "the file's layout");
     uint8_t *edit = exact_copy(file, size);
     le32_put(edit + 40, 0xffffffffu);
     Test_Check(wav_try(edit, size, 3, back) == 0, "a data length past the file is cut");
@@ -419,7 +423,9 @@ static void midi_edges(void) {
 /* ---- ZIP ---- */
 
 static void file_put(const void *bytes, size_t size) {
-    remove(ZIP_PATH); /* a new file: rewriting one in place makes some file systems flush it */
+    /* A new file: rewriting one in place makes some file systems flush it. None there yet is fine.
+     */
+    (void)remove(ZIP_PATH);
     FILE *f = fopen(ZIP_PATH, "wb");
     Test_Check(f && fwrite(bytes, 1, size, f) == size && !fclose(f), "the fixture writes");
 }
@@ -482,7 +488,7 @@ static void zip_writer(void) {
     for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i)
         Test_Check(inst_zip_writer_add(w, bad[i], "x", 1) == -1, "a hostile name is refused");
     Test_Check(inst_zip_writer_add(w, "a", NULL, 1) == -1, "no data with a size");
-    const size_t big = 1337 * 77;
+    const size_t big = (size_t)1337 * 77;
     uint8_t *data = malloc(big);
     Test_Check(data != NULL, "memory for an entry");
     uint32_t seed = 7;
@@ -571,7 +577,7 @@ static void zip_hostile(void) {
                    "noise is refused");
     }
     Test_Check(!inst_zip_open("no_such_archive.zip", NULL, 0), "a missing file");
-    remove(ZIP_PATH);
+    Test_Check(!remove(ZIP_PATH), "the fixture goes");
 }
 
 /* ---- textures ---- */
@@ -590,7 +596,8 @@ static void texture_round_trip(unsigned bits, unsigned width, unsigned height, u
         uint8_t *tail = pixels + y * row + used;
         size_t n = row - used;
         if ((size_t)width * bits % 8) {
-            *tail++ &= 0xf0;
+            *tail = (uint8_t)(*tail & 0xf0u);
+            ++tail;
             --n;
         }
         memset(tail, 0, n);

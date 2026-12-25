@@ -140,6 +140,10 @@ float G_ShowcaseIntroTime(float time, float step, float start, float end) {
     return Com_ShowcaseBounce(time, step, start, end - step, &s_introDirection);
 }
 
+int G_ShowcaseTitleAlpha(void) {
+    return G_ShowcaseIntroLoop() ? Com_ShowcaseTitleAlpha(&s_clock, FRAMES_PER_SECOND) : 255;
+}
+
 uint32_t G_ShowcaseViewCut(void) {
     return s_viewCut;
 }

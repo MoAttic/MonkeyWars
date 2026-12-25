@@ -1,6 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "com_showcase.h"
 
+enum { TITLE_HOLD_SECONDS = 3, TITLE_OPAQUE = 255 };
+
+int Com_ShowcaseTitleAlpha(const Com_Showcase *clock, uint32_t frames_per_second) {
+    const uint32_t hold = TITLE_HOLD_SECONDS * frames_per_second;
+    const uint32_t fade = frames_per_second / 2U;
+    if (clock->scene != COM_SHOWCASE_INTRO || clock->frame <= hold)
+        return TITLE_OPAQUE;
+    const uint32_t past = clock->frame - hold;
+    return past >= fade ? 0 : (int)(TITLE_OPAQUE * (fade - past) / fade);
+}
+
 Com_ShowcaseStep Com_ShowcaseAdvance(Com_Showcase *clock, Com_ShowcaseScene scene, int lighting_seconds,
                                      int view_seconds, uint32_t frames_per_second) {
     Com_ShowcaseStep step = {.started = false, .lighting = -1, .pass_view = false};

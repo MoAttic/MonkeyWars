@@ -48,6 +48,24 @@ static void check_scenes(void) {
     check(step.started && step.lighting == -1 && !step.pass_view, "switched off cycles leave everything alone");
 }
 
+/** A looped intro holds its title for three seconds, fades it over half a second and never brings it back. */
+static void check_title(void) {
+    Com_Showcase clock = {0};
+    check(Com_ShowcaseTitleAlpha(&clock, 30) == 255, "the title is full before the intro starts");
+    int last = 255;
+    for (uint32_t frame = 0; frame < 900; ++frame) {
+        (void)Com_ShowcaseAdvance(&clock, COM_SHOWCASE_INTRO, 3, 0, 30);
+        const int alpha = Com_ShowcaseTitleAlpha(&clock, 30);
+        check(alpha <= last, "the title never comes back");
+        check(frame > 90 || alpha == 255, "the title is full for three seconds");
+        check(frame < 105 || alpha == 0, "the title is gone half a second later");
+        check(frame <= 90 || frame >= 105 || (alpha > 0 && alpha < 255), "the title fades between the two");
+        last = alpha;
+    }
+    (void)Com_ShowcaseAdvance(&clock, COM_SHOWCASE_PLAY, 3, 0, 30);
+    check(Com_ShowcaseTitleAlpha(&clock, 30) == 255, "a match leaves its messages full");
+}
+
 /** Seats are visited in rising order and wrap. */
 static void check_seats(void) {
     const uint32_t seats = (1U << 4U) | (1U << 5U) | (1U << 6U) | (1U << 7U);
@@ -73,6 +91,7 @@ static void check_bounce(void) {
 int main(void) {
     check_match();
     check_scenes();
+    check_title();
     check_seats();
     check_bounce();
     return failures ? 1 : 0;

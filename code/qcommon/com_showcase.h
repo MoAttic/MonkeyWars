@@ -46,6 +46,14 @@ Com_ShowcaseStep Com_ShowcaseAdvance(Com_Showcase *clock, Com_ShowcaseScene scen
                                      int view_seconds, uint32_t frames_per_second);
 
 /**
+ * Gives the opacity of the title of a looped intro: full for three seconds, then down to nothing over half a second.
+ * @param clock The showcase clock. Before the intro starts its clock the title is full.
+ * @param frames_per_second Built frames in one second of play, 2 or more.
+ * @return The opacity, 0 to 255.
+ */
+int Com_ShowcaseTitleAlpha(const Com_Showcase *clock, uint32_t frames_per_second);
+
+/**
  * Picks the seat after another in rising order, wrapping at the last.
  * @param seats One bit for every seat that can hold the view.
  * @param current The seat that holds it, 0 to 31.

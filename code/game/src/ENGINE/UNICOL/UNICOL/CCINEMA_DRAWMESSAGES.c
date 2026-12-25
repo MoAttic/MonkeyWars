@@ -5,6 +5,7 @@
 #include "COMMON/TRACK_REQUESTTRACKBYKEY.H"
 #include "COMMON/OBJRECAT4V6.H"
 #include "PORT/CINEMA_MESSAGE_FIT.H"
+#include "PORT/SHOWCASE.H"
 
 void CCinema_DrawMessages(void)
 {
@@ -19,7 +20,8 @@ void CCinema_DrawMessages(void)
   s32 messageY;
   s32 firstMessageIndex;
   void *sequenceContext;
-  if ((((Shared_MenuContext *)(g_cinemaSequenceState))->messageCount) > 0)
+  const s32 alpha = G_ShowcaseTitleAlpha();
+  if (alpha > 0 && (((Shared_MenuContext *)(g_cinemaSequenceState))->messageCount) > 0)
   {
     s32 messageLineHeight;
     s32 messageCenterX;
@@ -54,7 +56,7 @@ void CCinema_DrawMessages(void)
       followingMessageScale = g_cinemaFollowingMessageScale;
       do
       {
-        Onscrn_DrawText(((Shared_MenuContext *)sequenceContext)->messages[messageIndex], messageCenterX, messageY, 0xFF, 1, 1, messageDrawScale, messageDrawScale);
+        Onscrn_DrawText(((Shared_MenuContext *)sequenceContext)->messages[messageIndex], messageCenterX, messageY, alpha, 1, 1, messageDrawScale, messageDrawScale);
         messageLineAdvance = ((f32) messageLineHeight) * messageScaleY;
         screenScaleX = fit.scale_x;
         messageScaleY = fit.scale_y * followingMessageScale;

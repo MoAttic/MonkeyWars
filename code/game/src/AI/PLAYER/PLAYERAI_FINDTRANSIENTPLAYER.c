@@ -18,6 +18,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "AI/PLAYER/PLAYER_MODEL_AND_HELD_WEAPON_RENDERING.H"
 #include "renderer/r_interp.h"
+#include "PORT/SHOWCASE.H"
 
 /* Draws the marker over a player that is alive at 0x5E4: loads the player's matrix from its table at
    0x1640 (the first entry while G_FrontendActive reports a shared view, otherwise the entry for the current
@@ -406,6 +407,11 @@ void Playerai_DrawPlayersForView(void *world, void *view) {
     GameplayCamera *argument;
     SharedPlayer *cur;
 
+    /* The looped level flyover runs for as long as it is asked, through wherever the players stand. They are left out,
+     * with their weapons and shadows, so the camera never passes through one. */
+    if (G_ShowcaseIntroLoop()) {
+        return;
+    }
     Geometry_BeginModelBatch();
     object = world;
     cur = ((SharedPlayer *)(object->m_ActiveList.head));

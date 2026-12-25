@@ -62,7 +62,7 @@
  * they are and runs on into them. */
 #define PAGE_WIDE_GLOW(key, side, bx, by, row, rows)                                                                    \
     {.kind = MWUI_IMAGE, .text_key = (key), .fit = MWUI_FIT_STRETCH, .alpha = PAGE_SCAN_ALPHA, .hold = (side),          \
-     .cells = {(bx), (by), 22, (rows)}, .part = {0, (row), 22, (rows)}}
+     .pane = 1, .cells = {(bx), (by), 22, (rows)}, .part = {0, (row), 22, (rows)}}
 
 /** The columns of empty squares a wide window shows on each side of the grid of a page, the nearest first: how strongly each
  * is drawn beside the grid itself, out of 100. The last one stands for every column past it. */

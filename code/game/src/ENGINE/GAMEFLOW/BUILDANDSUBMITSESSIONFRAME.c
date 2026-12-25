@@ -42,6 +42,7 @@ extern u32 osVirtualToPhysical(void *);
 #include "MENU/MENU_MODELS.H"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_fade.h"
+#include "ui/ui_scene.h"
 #include <math.h>
 #line 35
 extern void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *);
@@ -108,8 +109,11 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
             Hud_FitEnd();
         }
     }
-    Menu_DrawCharacterPreviews();
-    Menu_DrawModels();
+    /* The 3D of a menu page waits for its consoles to shut: a layer that moves shows none. */
+    if (UI_SceneSettled(UI_LAYER_MENU)) {
+        Menu_DrawCharacterPreviews();
+        Menu_DrawModels();
+    }
 #line 77
     {
         /* The veil is not drawn into the built frame, which would step it at the build rate: the build reports its alpha

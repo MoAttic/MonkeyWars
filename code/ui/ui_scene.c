@@ -185,7 +185,7 @@ static int slide_doors(MwuiBox *boxes, int n, float shown, MwuiRect whole)
         const int depth = boxes[i].depth;
         const MwuiNode *node = boxes[i].node;
         held[depth] = node->hold != MWUI_HOLD_PAGE ? node->hold : depth > 0 ? held[depth - 1] : MWUI_HOLD_CENTRE;
-        if (node->kind == MWUI_PAGE || (held[depth] != MWUI_HOLD_LEFT && held[depth] != MWUI_HOLD_RIGHT))
+        if (node->kind == MWUI_PAGE || node->pane || (held[depth] != MWUI_HOLD_LEFT && held[depth] != MWUI_HOLD_RIGHT))
             continue;
         const int door = held[depth] == MWUI_HOLD_RIGHT;
         low[door] = fminf(low[door], boxes[i].rect.x0);

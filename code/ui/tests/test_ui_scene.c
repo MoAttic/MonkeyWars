@@ -1715,6 +1715,7 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
         {.kind = MWUI_FILL, .gold = 1, .hold = MWUI_HOLD_LEFT, .cells = {0, 0, 71, 222}},
         {.kind = MWUI_FILL, .gold = 1, .hold = MWUI_HOLD_RIGHT, .cells = {213, 0, 71, 222}},
         {.kind = MWUI_FILL, .gold = 1, .cells = {100, 50, 40, 100}},
+        {.kind = MWUI_FILL, .gold = 1, .hold = MWUI_HOLD_LEFT, .pane = 1, .cells = {71, 0, 22, 222}},
     };
     static const MwuiNode first_root = {.kind = MWUI_PAGE, .chrome = 1, MWUI_CHILDREN(body)};
     static const MwuiNode same_root = {.kind = MWUI_PAGE, .chrome = 1, MWUI_CHILDREN(body)};
@@ -1737,6 +1738,7 @@ static void check_consoles(const MwuiTheme *theme, const UI_Assets *assets, cons
     Test_Check(UI_SceneEmit(assets, api, tw, th) == MOTECH_OK && fills_of(middle, nullptr) == 0,
                "the middle stays hidden while the doors move");
     Test_Check(fills_of(side, &left) == 2 && !UI_SceneSettled(UI_LAYER_MENU), "both doors are on their way");
+    Test_Check(fills_of(22.0f * 4.0f, nullptr) == 0, "a pane of glass held to a side stays off the door of that side");
     for (int tick = 1; tick < MWUI_DOOR_OPEN_TICKS; ++tick)
         UI_SceneTick(&events);
     reset(-1);

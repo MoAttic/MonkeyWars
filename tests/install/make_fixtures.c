@@ -11,7 +11,12 @@
 #include <unistd.h>
 #include <zlib.h>
 
-enum { ROM_SIZE = 8 * 1024 * 1024 };
+enum {
+    ROM_SIZE = 8 * 1024 * 1024,
+    TRUNCATED_SIZE = 1024 * 1024,
+    OVERSIZE_SIZE = 65 * 1024 * 1024,
+    PATH_LIMIT = 4096
+};
 
 typedef struct {
     uint8_t *data;
@@ -25,7 +30,7 @@ static void buf_reserve(Buf *b, size_t extra) {
     while (ncap < b->len + extra) ncap *= 2u;
     uint8_t *p = realloc(b->data, ncap);
     if (!p) {
-        fprintf(stderr, "make_fixtures: out of memory\n");
+        (void)fprintf(stderr, "make_fixtures: out of memory\n");
         exit(1);
     }
     b->data = p;
@@ -39,15 +44,21 @@ static void buf_append(Buf *b, const void *src, size_t n) {
     b->len += n;
 }
 
+/* Appends the low bytes of a value, least significant first. */
+static void buf_le(Buf *b, uint32_t v, size_t bytes) {
+    for (size_t i = 0; i < bytes; ++i) {
+        const uint8_t byte = (uint8_t)(v % 256u);
+        buf_append(b, &byte, 1);
+        v /= 256u;
+    }
+}
+
 static void buf_u16(Buf *b, uint16_t v) {
-    uint8_t tmp[2] = {(uint8_t)(v & 0xffu), (uint8_t)((v >> 8) & 0xffu)};
-    buf_append(b, tmp, 2);
+    buf_le(b, v, 2);
 }
 
 static void buf_u32(Buf *b, uint32_t v) {
-    uint8_t tmp[4] = {(uint8_t)(v & 0xffu), (uint8_t)((v >> 8) & 0xffu),
-                      (uint8_t)((v >> 16) & 0xffu), (uint8_t)((v >> 24) & 0xffu)};
-    buf_append(b, tmp, 4);
+    buf_le(b, v, 4);
 }
 
 static void mkdir_p(const char *path) {
@@ -67,36 +78,41 @@ static void mkdir_p(const char *path) {
 static void mkdir_parent(const char *path) {
     const char *slash = strrchr(path, '/');
     if (!slash || slash == path) return;
-    size_t n = (size_t)(slash - path);
-    char *dir = malloc(n + 1u);
+    const size_t n = (size_t)(slash - path);
+    if (n >= PATH_LIMIT) {
+        (void)fprintf(stderr, "make_fixtures: path too long: %s\n", path);
+        exit(1);
+    }
+    char *dir = strndup(path, n);
     if (!dir) exit(1);
-    memcpy(dir, path, n);
-    dir[n] = '\0';
     mkdir_p(dir);
     free(dir);
 }
 
-static void write_file_if_changed(const char *path, const void *data, size_t len) {
+static bool file_matches(const char *path, const uint8_t *data, size_t len) {
     FILE *in = fopen(path, "rb");
-    if (in) {
-        fseek(in, 0, SEEK_END);
-        long sz = ftell(in);
-        if (sz == (long)len) {
-            rewind(in);
-            uint8_t *cur = malloc(len + 1u);
-            if (cur && (len == 0 || fread(cur, 1, len, in) == len) && memcmp(cur, data, len) == 0) {
-                free(cur);
-                fclose(in);
-                return;
-            }
-            free(cur);
-        }
-        fclose(in);
+    if (!in) return false;
+    uint8_t chunk[4096];
+    size_t off = 0, n = 0;
+    bool same = true;
+    while (same && !feof(in) && !ferror(in)) {
+        n = fread(chunk, 1, sizeof chunk, in);
+        same = n <= len - off && memcmp(chunk, data + off, n) == 0;
+        off += n;
     }
+    same = same && off == len && !ferror(in);
+    (void)fclose(in);
+    return same;
+}
+
+static void write_file_if_changed(const char *path, const void *data, size_t len) {
+    if (file_matches(path, data, len)) return;
     mkdir_parent(path);
     FILE *f = fopen(path, "wb");
-    if (!f || (len > 0 && fwrite(data, 1, len, f) != len) || fclose(f) != 0) {
-        fprintf(stderr, "make_fixtures: write failed for %s: %s\n", path, strerror(errno));
+    bool ok = f && (len == 0 || fwrite(data, 1, len, f) == len);
+    if (f && fclose(f) != 0) ok = false;
+    if (!ok) {
+        (void)fprintf(stderr, "make_fixtures: write failed for %s: %s\n", path, strerror(errno));
         exit(1);
     }
 }
@@ -128,7 +144,7 @@ static void zip_add(ZipWriter *z, const char *name, const void *data, size_t len
         z_stream strm;
         memset(&strm, 0, sizeof strm);
         if (deflateInit2(&strm, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY) != Z_OK) {
-            fprintf(stderr, "make_fixtures: deflateInit2 failed\n");
+            (void)fprintf(stderr, "make_fixtures: deflateInit2 failed\n");
             exit(1);
         }
         size_t bound = (size_t)deflateBound(&strm, (uLong)len) + 64u;
@@ -140,11 +156,11 @@ static void zip_add(ZipWriter *z, const char *name, const void *data, size_t len
         strm.avail_out = (uInt)bound;
         int rc = deflate(&strm, Z_FINISH);
         if (rc != Z_STREAM_END) {
-            fprintf(stderr, "make_fixtures: deflate failed (%d)\n", rc);
+            (void)fprintf(stderr, "make_fixtures: deflate failed (%d)\n", rc);
             exit(1);
         }
         payload_len = (size_t)strm.total_out;
-        deflateEnd(&strm);
+        (void)deflateEnd(&strm);
     }
 
     uint32_t lfh_offset = (uint32_t)z->out.len;
@@ -166,11 +182,14 @@ static void zip_add(ZipWriter *z, const char *name, const void *data, size_t len
 
     if (z->count == z->cap) {
         z->cap = z->cap ? z->cap * 2u : 16u;
-        z->entries = realloc(z->entries, z->cap * sizeof *z->entries);
-        if (!z->entries) exit(1);
+        ZipEntryRec *grown = realloc(z->entries, z->cap * sizeof *z->entries);
+        if (!grown) exit(1);
+        z->entries = grown;
     }
+    char *copy = strdup(name);
+    if (!copy) exit(1);
     z->entries[z->count++] = (ZipEntryRec){
-        .name = strdup(name),
+        .name = copy,
         .method = method,
         .crc = crc,
         .comp_size = (uint32_t)payload_len,
@@ -225,9 +244,9 @@ static void fill_seeded(uint8_t *dst, size_t size, uint64_t seed) {
     while (i < size) {
         state += 0x9e3779b97f4a7c15ULL;
         uint64_t z = state;
-        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
-        z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
-        z = z ^ (z >> 31);
+        z = (z ^ (z >> 30u)) * 0xbf58476d1ce4e5b9ULL;
+        z = (z ^ (z >> 27u)) * 0x94d049bb133111ebULL;
+        z = z ^ (z >> 31u);
         size_t chunk = size - i < 8u ? size - i : 8u;
         for (size_t k = 0; k < chunk; ++k) {
             dst[i + k] = (uint8_t)((z >> (k * 8u)) & 0xffu);
@@ -245,12 +264,15 @@ static uint8_t *make_rom_image(uint64_t seed, const char *title, const char *car
     data[2] = 0x12;
     data[3] = 0x40;
     memset(data + 0x20, ' ', 20);
-    size_t tlen = strlen(title);
-    if (tlen > 20) tlen = 20;
-    memcpy(data + 0x20, title, tlen);
+    for (size_t i = 0; i < 20 && title[i]; ++i) data[0x20 + i] = (uint8_t)title[i];
     memcpy(data + 0x3b, cart, 4);
     data[0x3f] = rev;
     return data;
+}
+
+static int usage(void) {
+    (void)fprintf(stderr, "usage: make_fixtures fake-rom --kind KIND --out FILE\n");
+    return 2;
 }
 
 static int cmd_fake_rom(int argc, char **argv) {
@@ -262,26 +284,22 @@ static int cmd_fake_rom(int argc, char **argv) {
         } else if (strcmp(argv[i], "--out") == 0 && i + 1 < argc) {
             out_path = argv[++i];
         } else {
-            fprintf(stderr, "usage: make_fixtures fake-rom --kind KIND --out FILE\n");
-            return 2;
+            return usage();
         }
     }
-    if (!kind || !out_path) {
-        fprintf(stderr, "usage: make_fixtures fake-rom --kind KIND --out FILE\n");
-        return 2;
-    }
+    if (!kind || !out_path) return usage();
 
     if (strcmp(kind, "oversize") == 0) {
         uint8_t *good = make_rom_image(1, "RAGEWARS FAKE", "NRWE", 1, 64);
         mkdir_parent(out_path);
         FILE *f = fopen(out_path, "wb");
-        if (!f || fwrite(good, 1, 64, f) != 64 || fflush(f) != 0 ||
-            ftruncate(fileno(f), 65 * 1024 * 1024) != 0 || fclose(f) != 0) {
-            fprintf(stderr, "make_fixtures: failed writing oversize fixture\n");
-            free(good);
+        bool ok = f && fwrite(good, 1, 64, f) == 64 && fflush(f) == 0 && ftruncate(fileno(f), OVERSIZE_SIZE) == 0;
+        if (f && fclose(f) != 0) ok = false;
+        free(good);
+        if (!ok) {
+            (void)fprintf(stderr, "make_fixtures: failed writing oversize fixture\n");
             return 1;
         }
-        free(good);
         return 0;
     }
 
@@ -322,8 +340,8 @@ static int cmd_fake_rom(int argc, char **argv) {
         write_file_if_changed(out_path, d, ROM_SIZE);
         free(d);
     } else if (strcmp(kind, "truncated") == 0) {
-        uint8_t *d = make_rom_image(1, "RAGEWARS FAKE", "NRWE", 1, 1024 * 1024);
-        write_file_if_changed(out_path, d, 1024 * 1024);
+        uint8_t *d = make_rom_image(1, "RAGEWARS FAKE", "NRWE", 1, TRUNCATED_SIZE);
+        write_file_if_changed(out_path, d, TRUNCATED_SIZE);
         free(d);
     } else if (strcmp(kind, "game2") == 0) {
         uint8_t *d = make_rom_image(7, "FAKE GAME TWO", "NG2E", 0, ROM_SIZE);
@@ -350,9 +368,7 @@ static int cmd_fake_rom(int argc, char **argv) {
             zip_add(&zw, "dumps/", "", 0, false);
             zip_add(&zw, "__MACOSX/._rom.z64", "junk", 4, false);
             zip_add(&zw, "dumps/rom.z64", rom, ROM_SIZE, true);
-        } else if (strcmp(kind, "zipstored") == 0) {
-            zip_add(&zw, "rom.z64", rom, ROM_SIZE, false);
-        } else if (strcmp(kind, "zipcrc") == 0) {
+        } else if (strcmp(kind, "zipstored") == 0 || strcmp(kind, "zipcrc") == 0) {
             zip_add(&zw, "rom.z64", rom, ROM_SIZE, false);
         } else if (strcmp(kind, "zipmulti") == 0) {
             zip_add(&zw, "a.z64", rom, ROM_SIZE, true);
@@ -366,7 +382,7 @@ static int cmd_fake_rom(int argc, char **argv) {
         } else if (strcmp(kind, "zipempty") == 0) {
             /* no entries */
         } else {
-            fprintf(stderr, "make_fixtures: unknown kind %s\n", kind);
+            (void)fprintf(stderr, "make_fixtures: unknown kind %s\n", kind);
             free(rom);
             return 2;
         }
@@ -378,7 +394,7 @@ static int cmd_fake_rom(int argc, char **argv) {
         free(zw.out.data);
         free(rom);
     } else {
-        fprintf(stderr, "make_fixtures: unknown kind %s\n", kind);
+        (void)fprintf(stderr, "make_fixtures: unknown kind %s\n", kind);
         return 2;
     }
     return 0;
@@ -386,10 +402,10 @@ static int cmd_fake_rom(int argc, char **argv) {
 
 int main(int argc, char **argv) {
     if (argc < 2) {
-        fprintf(stderr, "usage: make_fixtures fake-rom ...\n");
+        (void)fprintf(stderr, "usage: make_fixtures fake-rom ...\n");
         return 2;
     }
     if (strcmp(argv[1], "fake-rom") == 0) return cmd_fake_rom(argc - 2, argv + 2);
-    fprintf(stderr, "make_fixtures: unknown command %s\n", argv[1]);
+    (void)fprintf(stderr, "make_fixtures: unknown command %s\n", argv[1]);
     return 2;
 }

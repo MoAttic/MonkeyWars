@@ -245,16 +245,16 @@ static void test_graph(void) {
     drop(&built);
 }
 
-/* A dense arena: more points than one byte can number. Every walk link must still join two near points. */
+/* A dense arena: more points than one byte can number, each past the 0.8 metres that merge two. Every walk link must still join two near points. */
 static void test_dense(void) {
     static char waypoints[32768];
     size_t used = (size_t)snprintf(waypoints, sizeof(waypoints), "{\"schema\":\"motech.waypoints/1\",\"points\":[");
     int listed = 0;
-    for (int ix = 0; ix < 22; ix++)
-        for (int iz = 0; iz < 13; iz++)
+    for (int ix = 0; ix < 23; ix++)
+        for (int iz = 0; iz < 12; iz++)
             used += (size_t)snprintf(waypoints + used, sizeof(waypoints) - used,
                                      "%s{\"kind\":\"roam\",\"position\":[%g,0,%g]}", listed++ ? "," : "",
-                                     0.2 + 0.9 * ix, 0.2 + 0.75 * iz);
+                                     0.2 + 0.85 * ix, 0.2 + 0.85 * iz);
     used += (size_t)snprintf(waypoints + used, sizeof(waypoints) - used, "]}");
     CHECK(used < sizeof(waypoints));
     Built built = build_with(CONS, "health", sizeof(collision_bytes), waypoints);

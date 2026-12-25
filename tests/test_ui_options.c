@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The options row tables over the real cvar table: every page registers and builds, tabbed pages switch sections cleanly,
  * frame interpolation is absent from Video Options, anti-aliasing formats OFF/2X/4X/8X, percentages show %, and r_smp
- * stays an Experimental toggle that defaults to 0 under Enhanced Options. */
+ * stays an Experimental toggle that defaults to 0 under Enhanced Options. Every check runs with r_smp 0 and again with 1. */
 #include "motech/audio.h"
 #include "motech/cvar.h"
+#include "qcommon/com_threads.h"
 #include "sys/sys_cvars.h"
 #include "test_check.h"
+#include "test_matrix.h"
 
 #include <string.h>
 
@@ -20,6 +22,8 @@
 static int s_registered, s_opened, s_closed, s_refreshed, s_cues, s_fades, s_tracks;
 static UI_ScreenDef s_defs[16];
 static int s_cheats[4];
+/* The longest window side the window size cvars take. */
+enum { WINDOW_SIDE_MAX = 16384 };
 
 int UI_ScreenRegister(const UI_ScreenDef *def) {
     s_defs[s_registered++] = *def;
@@ -207,6 +211,36 @@ static void check_display(MoTechCvarRegistry *cvars) {
     reads(rate, "UNLIMITED");
     Test_Check(turn(20002, rate_id, 1) == MOTECH_OK, "unlimited wraps");
     reads(rate, "AUTO");
+
+    /* Every rate of the matrix holds as a cap and reads on the row. */
+    for (size_t i = 0; i < TEST_MATRIX_RATE_COUNT; ++i) {
+        char cap[16], want[32];
+        const unsigned hz = test_matrix_rates[i].hz;
+        (void)snprintf(cap, sizeof cap, "%u", hz);
+        (void)snprintf(want, sizeof want, hz == 30 ? "%u FPS (ORIGINAL)" : "%u FPS", hz);
+        Test_Check(motech_cvar_set(cvars, SYS_CVAR_FPS_CAP, cap) == MOTECH_OK, "a matrix rate sets");
+        reads(rate, want);
+    }
+
+    /* Every size of the matrix reads on the row. A side past the window limit is refused and changes nothing. */
+    for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
+        char width[16], height[16], before[16];
+        const TestMatrixSize *entry = &test_matrix_sizes[i];
+        (void)snprintf(width, sizeof width, "%u", entry->width);
+        (void)snprintf(height, sizeof height, "%u", entry->height);
+        (void)snprintf(before, sizeof before, "%s", motech_cvar_find(cvars, SYS_CVAR_WINDOW_WIDTH)->string);
+        if (entry->width > WINDOW_SIDE_MAX) {
+            Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, width) != MOTECH_OK, "a side too long is refused");
+            holds(cvars, SYS_CVAR_WINDOW_WIDTH, before);
+            continue;
+        }
+        char want[32];
+        (void)snprintf(want, sizeof want, "%sX%s", width, height);
+        Test_Check(motech_cvar_set(cvars, SYS_CVAR_WINDOW_WIDTH, width) == MOTECH_OK &&
+                       motech_cvar_set(cvars, SYS_CVAR_WINDOW_HEIGHT, height) == MOTECH_OK,
+                   "a matrix size sets");
+        reads(size, want);
+    }
 }
 
 /**
@@ -293,12 +327,49 @@ static void check_no_menu_style(const MoTechCvarRegistry *cvars) {
         Test_Check(!row_named(Options_PageAt(p)->owner, "ENHANCED MENUS:", &id), "no page shows ENHANCED MENUS");
 }
 
-int main(void) {
+/**
+ * THREADED PRESENT turns both ways from its start setting, and the threading settings follow each turn.
+ * @param cvars Registry.
+ * @param threaded The setting the run started with.
+ * @param id Row id on Video Options.
+ * @param row The row.
+ */
+static void check_smp_turns(MoTechCvarRegistry *cvars, bool threaded, int id, const OptRow *row) {
+    static const char *const values[] = {"0", "1"};
+    static const char *const shown[] = {"OFF", "ON"};
+    static const MwuiActionKind kinds[] = {MWUI_ACT_ACTIVATE, MWUI_ACT_ADJUST};
+    reads(row, shown[threaded]);
+    bool state = threaded;
+    for (int i = 0; i < 2; ++i) {
+        state = !state;
+        Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){kinds[i], id, -1, 0, 0}) == MOTECH_OK, "r_smp turns");
+        holds(cvars, SYS_CVAR_SMP, values[state]);
+        reads(row, shown[state]);
+        Com_ThreadingSettings settings;
+        Test_Check(Com_ThreadingSettingsRead(cvars, &settings) && settings.smp == state,
+                   "the threading settings follow the menu");
+    }
+}
+
+/**
+ * Runs every menu check with r_smp at one setting.
+ * @param threaded r_smp for the run.
+ */
+static void check_menus(bool threaded) {
     static const int owners[] = {4, 6, 13, 28, 20001, 20002, 20005, 20007, 20028, 20029, 20030, 20032, 20033, 20034};
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     char text[OPT_VALUE_BYTES];
     int id = 0, focus = 0;
+    s_registered = s_opened = s_closed = s_refreshed = s_cues = s_fades = s_tracks = s_locked = 0;
+    memset(s_cheats, 0, sizeof s_cheats);
+    s_paused = false;
+    s_mirrored = nullptr;
+    s_machine = (OptOutputs){0};
+    for (int p = 0; p < Options_PageCount(); ++p)
+        Options_TabReset(Options_PageAt(p));
     Test_Check(Sys_CvarsRegister(cvars) == MOTECH_OK, "the cvar table registers");
+    holds(cvars, SYS_CVAR_SMP, "0"); /* the default of a fresh table */
+    Test_Check(motech_cvar_set(cvars, SYS_CVAR_SMP, threaded ? "1" : "0") == MOTECH_OK, "r_smp sets for the run");
     Test_Check(motech_cvar_set(cvars, MOTECH_CVAR_S_VOLUME, "1") == MOTECH_OK &&
                    motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "1") == MOTECH_OK,
                "the table holds the volume cvars with no audio open");
@@ -438,17 +509,14 @@ int main(void) {
                    "weapon models reads HIGH, ORIGINAL, LOW");
     }
 
-    /* r_smp is the one Experimental toggle under Enhanced Options on Graphics and defaults to 0. */
+    /* r_smp is the one Experimental toggle under Enhanced Options on Graphics. */
     const OptRow *smp = row_named(20002, "THREADED PRESENT (EXPERIMENTAL)", &id);
     Test_Check(smp && smp->experimental && smp->kind == OPT_ROW_TOGGLE && !strcmp(smp->cvar, "r_smp"),
                "r_smp is an Experimental toggle");
     Test_Check(id > 1 && video->rows[id - 2].kind == OPT_ROW_LABEL &&
                    !strcmp(Options_RowCaption(&video->rows[id - 2]), "ENHANCED OPTIONS"),
                "r_smp sits under the Enhanced Options label");
-    Test_Check(!strcmp(motech_cvar_find(cvars, "r_smp")->string, "0"), "r_smp defaults to 0");
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK &&
-                   !strcmp(motech_cvar_find(cvars, "r_smp")->string, "1"),
-               "r_smp turns on");
+    check_smp_turns(cvars, threaded, id, smp);
     for (int p = 0; p < Options_PageCount(); ++p)
         for (int r = 0; r < Options_PageAt(p)->count; ++r)
             if (Options_PageAt(p)->rows[r].cvar && !strcmp(Options_PageAt(p)->rows[r].cvar, "r_smp"))
@@ -514,6 +582,12 @@ int main(void) {
     /* An unregistered cvar fails fast. */
     const OptRow ghost = {.kind = OPT_ROW_TOGGLE, .caption = {.text = "GHOST"}, .cvar = "no_such_cvar", .labels = k_onoff};
     Test_Check(Options_RowAdjust(&ghost, 1) == MOTECH_ERR_NOT_FOUND, "a missing cvar is named, never defaulted");
+    holds(cvars, SYS_CVAR_SMP, threaded ? "1" : "0"); /* no other row moved it */
     motech_cvar_registry_destroy(cvars);
+}
+
+int main(void) {
+    check_menus(false);
+    check_menus(true);
     return 0;
 }

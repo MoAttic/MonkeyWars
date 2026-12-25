@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Hosted release names of MonkeyWars under Playbook Releases.
 #
-# Tags: vMAJOR.MINOR.PATCH, vMAJOR.MINOR.PATCH-CHANNEL.N, nightly and nightly-YYYYMMDD publish with Prerelease false.
+# Tags: vMAJOR.MINOR.PATCH and vMAJOR.MINOR.PATCH-CHANNEL.N publish with Prerelease false. nightly and nightly-YYYYMMDD
+# publish with Prerelease true, so a nightly never becomes the latest release.
 # The title is the product and the tag without its v. Assets are <Product>-<Version>-<Platform>-<Arch>.<Extension>.
 # Portable: windows-x64.zip, linux-x86_64.tar.gz, linux-x86_64.AppImage, android-universal.apk.
 # Standalone Shimmy setup: windows-x86_64.exe and linux-x86_64.run. A release may carry both kinds.
@@ -48,7 +49,7 @@ parse_tag() {
             exit 0
         }
         if (tag == "nightly") {
-            printf "%s\tfalse\n", tag
+            printf "%s\ttrue\n", tag
             exit 0
         }
         if (tag ~ /^nightly-[0-9]{8}$/) {
@@ -56,7 +57,7 @@ parse_tag() {
                 printf "release_names: release tag \047%s\047 names no real date\n", tag > "/dev/stderr"
                 exit 2
             }
-            printf "%s\tfalse\n", tag
+            printf "%s\ttrue\n", tag
             exit 0
         }
         printf "release_names: \047%s\047 is not a release tag: use vMAJOR.MINOR.PATCH, vMAJOR.MINOR.PATCH-CHANNEL.N, nightly or nightly-YYYYMMDD\n", tag > "/dev/stderr"

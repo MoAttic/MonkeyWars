@@ -36,9 +36,15 @@ die() { echo "capture: $*" >&2; exit 2; }
 #   weapon ID MODELS                            four bots that hold one weapon, one camera, g_weaponModels MODELS
 #                                               (0 high, 1 original, 2 low)
 #   flyover ARENA                               the camera flight before a match
-#   menu STEP...                                KEY pressed, =STILL taken, @SECONDS waited
+#   menu STEP...                                KEY pressed, =STILL taken, @SECONDS waited, from the main menu
+#   boot STEP...                                the same steps from the start of the game, the intro played
+#   runner SCENARIO SECONDS                     a scripted scenario of the game, one still every SECONDS until it ends
 scenes() {
     cat <<'EOF'
+boot boot @3 =legal @8 =expansion_pak @7 =acclaim @15 =title Return @8 =main_menu BackSpace @8 =back_to_title
+opt_av menu Down Down Down =main_options Return =options_root Return =video_display Up Right =video_graphics Right =video_picture Right =video_interface BackSpace Down Return =sound_volume Down Down Return =sound_output
+opt_player menu Down Down Down Return Down Down Return =player_hub Return =player_select BackSpace Down Return =player_settings BackSpace Down Down Down Return =input_devices
+select_2p runner create-match-2p 3
 split_1p_1cam demo 4 1 8 0 0
 split_2p_horizontal demo 2 2 8 1 0
 split_2p_vertical demo 2 2 8 0 0
@@ -123,7 +129,8 @@ console() { # LINE...: opens the console, types each line and closes it
     key grave
 }
 rec_start() {
-    wf-recorder "-a$sink.monitor" -D -r 60 -c libx264 -p preset=veryfast -p crf=14 -f "$work/clip.mkv" \
+    # zerolatency: the file grows from the first frame, also while the screen is still black.
+    wf-recorder "-a$sink.monitor" -D -r 60 -c libx264 -p preset=veryfast -p crf=14 -p tune=zerolatency -f "$work/clip.mkv" \
         > "$work/recorder.log" 2>&1 &
     recorder=$!
     wait_for 10 recording || fail "the recorder did not start"
@@ -145,6 +152,7 @@ fail() {
     trap - EXIT
     [ -z "$game" ] || kill -0 "$game" 2>/dev/null || set -- "the game died:" "$@"
     cleanup
+    [ ! -f "$work/recorder.log" ] || cp "$work/recorder.log" "$MW_OUT/logs/$name.recorder.log"
     if [ -d "$work/user/crashes" ]; then
         rm -rf "$MW_OUT/logs/$name.crashes"
         cp -r "$work/user/crashes" "$MW_OUT/logs/$name.crashes"
@@ -155,7 +163,7 @@ fail() {
     exit 1
 }
 
-game_start() { # ARGUMENT...
+game_launch() { # ARGUMENT...
     mkdir -p "$work/user/config" "$work/shots"
     for part in "$MW_USER"/*; do
         case "${part##*/}" in
@@ -169,8 +177,24 @@ game_start() { # ARGUMENT...
         +set r_fullscreen 1 +set r_smp 0 +set g_skipIntro 1 +set g_rngSeed "$seed" +set g_badgeSeed "$seed" \
         +set cl_shotDir "$work/shots" "$@" > "$log" 2>&1 &
     game=$!
-    wait_for 60 lit || fail "the game never drew, see $log"
+}
+
+drawn() { wait_for 60 lit || fail "the game never drew, see $log"; }
+
+game_start() { # ARGUMENT...
+    game_launch "$@"
+    drawn
     sleep 2
+}
+
+run_steps() { # STEP...
+    for step in "$@"; do
+        case "$step" in
+        =*) grim -t ppm "$work/shots/${step#=}.ppm" || fail "no still ${step#=}" ;;
+        @*) sleep "${step#@}" ;;
+        *) key "$step"; sleep 1.5 ;;
+        esac
+    done
 }
 
 # match_scene TICK_CVAR TICKS LINE... -- ARGUMENT...: types the lines at the title and waits until every still is written.
@@ -248,16 +272,25 @@ record_one() {
     menu)
         game_start
         rec_start
-        for step in "$@"; do
-            case "$step" in
-            =*) grim -t ppm "$work/shots/${step#=}.ppm" || fail "no still ${step#=}" ;;
-            @*) sleep "${step#@}" ;;
-            *) key "$step"; sleep 1.5 ;;
-            esac
-        done ;;
+        run_steps "$@" ;;
+    boot)
+        game_launch +set g_skipIntro 0
+        rec_start
+        run_steps "$@" ;;
+    runner)
+        game_launch --runner "$1" --runner-speed 1
+        drawn
+        rec_start
+        shot=0
+        while sleep "$2" && kill -0 "$game" 2>/dev/null; do
+            shot=$((shot + 1))
+            [ "$shot" -le 60 ] || fail "the scenario did not end, see $log"
+            grim -t ppm "$work/shots/$(printf '%02d' "$shot").ppm" || fail "no still $shot"
+        done
+        wait "$game" || fail "the scenario failed, see $log" ;;
     *) fail "unknown kind $kind" ;;
     esac
-    kill -0 "$game" 2>/dev/null || fail "the game died, see $log"
+    [ "$kind" = runner ] || kill -0 "$game" 2>/dev/null || fail "the game died, see $log"
 
     cleanup
     rm -f "$MW_OUT/stills/$name"_*.png

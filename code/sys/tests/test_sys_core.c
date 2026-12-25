@@ -58,8 +58,16 @@ static void ticks_at(uint32_t rate) {
     Sys_Shutdown();
 }
 
+static void the_wall_clock_reads_milliseconds(void) {
+    const int64_t year_2020 = 1577836800000, year_2200 = 7258118400000;
+    int64_t now = -1;
+    Test_Check(Sys_WallMilliseconds(&now) && now > year_2020 && now < year_2200, "the wall clock counts milliseconds since 1970");
+    Test_Check(!Sys_WallMilliseconds(NULL), "a time needs a place to go");
+}
+
 int main(void) {
     malformed_configs_are_refused();
+    the_wall_clock_reads_milliseconds();
     Test_Check(!Sys_StartTicks(984), "ticks need a started platform");
     sizes_start_and_stop();
     ticks_at(984);

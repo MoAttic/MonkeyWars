@@ -209,6 +209,13 @@ void Sys_Assert(bool condition, const char *expression, const char *file, int li
 uint64_t Sys_Nanoseconds(void) {
     return SDL_GetTicksNS();
 }
+bool Sys_WallMilliseconds(int64_t *milliseconds) {
+    SDL_Time now = 0;
+    if (!milliseconds || !SDL_GetCurrentTime(&now))
+        return false;
+    *milliseconds = SDL_NS_TO_MS(now);
+    return true;
+}
 void Sys_Sleep(uint32_t milliseconds) {
     SDL_Delay(milliseconds);
 }

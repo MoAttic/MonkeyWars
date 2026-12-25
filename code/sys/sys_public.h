@@ -77,6 +77,9 @@ void Sys_Log(const char *message);
 [[noreturn]] void Sys_AssertFailed(const char *expression, const char *file, int line);
 void Sys_Assert(bool condition, const char *expression, const char *file, int line);
 uint64_t Sys_Nanoseconds(void);
+/* The wall clock in milliseconds since 1970, UTC. False, with *milliseconds unchanged, when the system gives no time. The user
+ * may set this clock, so it stamps a log line and never times anything. */
+bool Sys_WallMilliseconds(int64_t *milliseconds);
 void Sys_Sleep(uint32_t milliseconds);
 void *Sys_Alloc(size_t size);
 void Sys_Free(void *memory);

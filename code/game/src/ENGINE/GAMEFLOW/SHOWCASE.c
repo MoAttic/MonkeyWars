@@ -2,10 +2,11 @@
 /**
  * @module The game side of the showcase controls (PORT/SHOWCASE.H). The timing lives in qcommon/com_showcase.h.
  */
+#include <stdint.h>
 #include <stdio.h>
-#include <time.h>
 
 #include "qcommon/com_showcase.h"
+#include "sys/sys_public.h"
 
 #include "TYPES.H"
 #include "COMMON/FIXED_STEP.H"
@@ -112,12 +113,11 @@ void G_ShowcaseFrame(void) {
     if (step.started) {
         s_introDirection = 1;
         /* The wall clock places the scene in a screen recording. It never steers the game. */
-        struct timespec now;
-        if (timespec_get(&now, TIME_UTC) != TIME_UTC)
+        int64_t now = 0;
+        if (!Sys_WallMilliseconds(&now))
             G_Fatal("the showcase could not read the time");
-        (void)printf("showcase: %s started at %lld.%03ld\n",
-                     s_clock.scene == COM_SHOWCASE_INTRO ? "intro" : "play", (long long)now.tv_sec,
-                     now.tv_nsec / 1000000L);
+        (void)printf("showcase: %s started at %lld.%03d\n",
+                     s_clock.scene == COM_SHOWCASE_INTRO ? "intro" : "play", (long long)(now / 1000), (int)(now % 1000));
     }
     if (step.lighting >= 0)
         show_lighting(step.lighting);

@@ -445,7 +445,7 @@ int main(int argc, char **argv) {
         R_BuildSetLights(&build, &rigged);
         rig_marks.on = true;
         rig_marks.self_lit = rig_rows[i].self_lit;
-        snprintf(path, sizeof(path), "%s-rig%zu.ppm", argv[1], i);
+        (void)snprintf(path, sizeof(path), "%s-rig%zu.ppm", argv[1], i);
         pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
         rig_marks.on = false;
         if (pixels) {

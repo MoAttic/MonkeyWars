@@ -152,10 +152,10 @@ typedef struct Portrait {
     int pack;   /* the number of a pack character, drawn from its look and not from the model, 0 for none */
 } Portrait;
 
-/** The fighters of the mission tree in its upper and lower bay, nullptr for a bay with none. */
-static ModelPreview *s_tree_fighters[2];
+/** The fighters of the mission tree or of a paused match, in the upper and the lower bay. */
+static BayFighter s_tree_fighters[2];
 
-void Menu_ShowTreeFighters(ModelPreview *upper, ModelPreview *lower) {
+void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower) {
     s_tree_fighters[0] = upper;
     s_tree_fighters[1] = lower;
 }
@@ -192,9 +192,9 @@ static int collect_portraits(Portrait out[UI_SELECT_PLAYERS]) {
         }
         return UI_SELECT_ID_EQUIP_VIEW;
     }
-    if (s_tree_fighters[0] != NULL || s_tree_fighters[1] != NULL) {
-        out[0].model = s_tree_fighters[0];
-        out[2].model = s_tree_fighters[1];
+    if (s_tree_fighters[0].model != NULL || s_tree_fighters[1].model != NULL) {
+        out[0] = (Portrait){.model = s_tree_fighters[0].model, .pack = s_tree_fighters[0].pack};
+        out[2] = (Portrait){.model = s_tree_fighters[1].model, .pack = s_tree_fighters[1].pack};
         return UI_SELECT_ID_TREE_VIEW;
     }
     return UI_SELECT_ID_NONE;

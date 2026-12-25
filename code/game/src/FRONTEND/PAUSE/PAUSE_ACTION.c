@@ -18,6 +18,7 @@
 #include "TYPES.H"
 #include "FRONTEND/FRONTEND_OPENGAMEPLAYFRONTEND.H"
 #include "FRONTEND/SCREEN.H"
+#include "MENU/MENU_MODELS.H"
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/MUSIC_TRACKS.H"
 #include "PORT/MENU_SEAM.H"
@@ -62,31 +63,37 @@ bool G_MatchPaused(void) {
 }
 
 /**
- * Runs the match clock again. The options pages take the pause's console off with it.
+ * Runs the match clock again. The options pages take the pause's console off with it, and its bay lets the fighter go.
  */
 static void pause_end(void) {
     g_gameSession.clockPaused = 0;
     ConsoleFrame_Set(nullptr);
+    Menu_ShowPauseFighter(nullptr);
 }
 
 /**
- * Opens the pause bay over the running match. Every options page opened from it wears the steel console, with the portrait and
- * the loadout of the player who paused in its upper bay and the match in its lower one.
+ * Opens the pause bay over the running match. Every options page opened from it wears the steel console, with the turning
+ * fighter and the loadout of the player who paused in its upper bay and the match in its lower one.
+ * @param record The settings of the player who paused.
  * @return MOTECH_OK or the status of UI_ScreenOpen.
  */
-int G_PauseOpen(void) {
-    ConsoleFrame frame = {.up = true, .portrait = -1};
+int G_PauseOpen(const Shared_PlayerSettingsRecord *record) {
+    ConsoleFrame frame = {.up = true};
     pause_music_gain(0.0f);
     Control_SaveControllerSetup();
     g_gameSession.clockPaused = 1;
-    frame.badges = UI_Options_GetPauseLoadout(&frame.portrait, frame.badge, CONSOLE_FRAME_BADGES);
+    frame.badges = UI_Options_GetPauseLoadout(record, frame.badge, CONSOLE_FRAME_BADGES);
     ConsoleFrame_Set(&frame);
+    Menu_ShowPauseFighter(record);
     return UI_ScreenOpen(PAUSE_SCREEN_ROOT);
 }
 
-/** Opens the pause bay when the match asks for its pause menu. */
-void Frontend_OpenGameplayFrontend(void) {
-    (void)G_PauseOpen();
+/**
+ * Opens the pause bay when a player of the match asks for the pause menu.
+ * @param record The settings of the player.
+ */
+void Frontend_OpenGameplayFrontend(const Shared_PlayerSettingsRecord *record) {
+    (void)G_PauseOpen(record);
 }
 
 /** Stops the match's objects, frees the match level resources and wakes the resource cache when it sits idle. */

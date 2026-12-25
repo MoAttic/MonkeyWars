@@ -123,7 +123,7 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
                     TeamSelect_EmptyWeaponWheelHook();
                     player->selection = -1;
                     player->choice = -1;
-                    Frontend_OpenGameplayFrontend();
+                    Frontend_OpenGameplayFrontend(player->record);
                 }
             }
         }

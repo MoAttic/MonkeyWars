@@ -119,12 +119,15 @@ typedef struct PauseView {
  */
 void G_PauseSnapshot(PauseView *view);
 
+struct Shared_PlayerSettingsRecord;
+
 /**
  * Opens the pause bay over the running match.
  * @behavior Stops the match audio, saves the controller setup, pauses the match clock and opens screen 1.
+ * @param record The settings of the player who paused.
  * @return MOTECH_OK or the status of UI_ScreenOpen.
  */
-int G_PauseOpen(void);
+int G_PauseOpen(const struct Shared_PlayerSettingsRecord *record);
 
 /**
  * Opens the Rumble Pak notice, screen 25.

@@ -18,8 +18,10 @@
 #include "PORT/MENU_SEAM.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
+#include "MENU/MENU_MODELS.H"
 #include "MENU/PAUSELOADOUT.H"
 #include "ui/screens/console_frame.h"
+#include "ui/screens/console_page.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
@@ -58,12 +60,21 @@ _Noreturn void G_Fatal(const char *format, ...) {
     exit(EXIT_FAILURE);
 }
 
-/** The archive pictures of the seat that paused: its portrait and the first of its two items. */
-enum { PORTRAIT = 26, BADGE = 205 };
+/** The seat that paused and the archive picture of the first of its two items. */
+enum { SEAT = 1, BADGE = 205 };
 
-int UI_Options_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons) {
+/** The player whose fighter the bay of the pause shows. */
+static const Shared_PlayerSettingsRecord *s_fighter;
+/** The player whose loadout the rack holds. */
+static const Shared_PlayerSettingsRecord *s_loadout;
+
+void Menu_ShowPauseFighter(const Shared_PlayerSettingsRecord *record) {
+    s_fighter = record;
+}
+
+int UI_Options_GetPauseLoadout(const Shared_PlayerSettingsRecord *record, int *weapons_out, int max_weapons) {
+    s_loadout = record;
     Test_Check(max_weapons == CONSOLE_FRAME_BADGES, "the pause asks for as many items as the console shows");
-    *portrait_out = PORTRAIT;
     weapons_out[0] = BADGE;
     weapons_out[1] = BADGE + 1;
     return 2;
@@ -313,30 +324,75 @@ static void options_keeps_the_clock_stopped(void) {
                "leaving the bay runs the clock");
 
     s_log[0] = '\0';
-    Test_Check(G_PauseOpen() == MOTECH_OK && strcmp(s_log, "gain0 open1 ") == 0 && G_MatchPaused(),
+    Test_Check(G_PauseOpen(&g_gameSettings.playerSettings[SEAT]) == MOTECH_OK && strcmp(s_log, "gain0 open1 ") == 0 && G_MatchPaused(),
                "opening the bay stops the clock");
 }
 
-/** The options pages of a paused match wear the console with the portrait and the loadout, and lose it with the pause. */
+/**
+ * Checks the left side of the console: a window on the turning fighter with a rack of framed slots, and one on the match.
+ * @param bays The page of the bays.
+ */
+static void check_bays(const MwuiNode *bays) {
+    static const MwuiCells fighter = CONSOLE_BAY_FIGHTER, arena = CONSOLE_BAY_ARENA;
+    const MwuiNode *node = bays->children;
+    Test_Check(bays->child_count == CONSOLE_RACK_NODES + 2, "the console holds the two bays and the rack");
+    Test_Check(node[0].kind == MWUI_VIEWPORT && node[0].window == 1 && memcmp(&node[0].cells, &fighter, sizeof fighter) == 0,
+               "the upper bay is a window on the turning fighter");
+    Test_Check(strcmp(node[1].text_key, UI_ART_RACK_LEFT_UPPER) == 0 && strcmp(node[2].text_key, "0205") == 0 &&
+                   strcmp(node[3].text_key, "0206") == 0,
+               "the steel rack beside it holds the two items");
+    for (int slot = 4; slot <= CONSOLE_RACK_NODES; slot++) {
+        Test_Check(node[slot].kind == MWUI_IMAGE && node[slot].text_key != nullptr, "a steel plate covers every other slot");
+    }
+    Test_Check(node[CONSOLE_RACK_NODES + 1].kind == MWUI_VIEWPORT && node[CONSOLE_RACK_NODES + 1].window == 1 &&
+                   memcmp(&node[CONSOLE_RACK_NODES + 1].cells, &arena, sizeof arena) == 0,
+               "the lower bay is a window on the match");
+}
+
+/**
+ * Checks that every layer of the glass clears softly at the top and at the foot, as on every other console page.
+ * @param glass The page of the glass.
+ */
+static void check_glass_ends(const MwuiNode *glass) {
+    static const MwuiNode setup[] = {PAGE_SETUP_GLASS};
+    const int layers = (int)(sizeof setup / sizeof setup[0]) - 1; /* the setup pages have a pane of the rock under theirs */
+    Test_Check(glass->child_count == layers, "the glass has the layers of a setup page");
+    for (int i = 0; i < layers; i++) {
+        const MwuiSoft ends = glass->children[i].soft;
+        Test_Check(ends.rows == (float)PAGE_SOFT_ROWS && ends.top == setup[i + 1].soft.top && ends.bottom == setup[i + 1].soft.bottom,
+                   "a layer is soft at both ends over the rows of the other consoles");
+        Test_Check(glass->children[i].cells.y >= ends.top && glass->children[i].cells.y + glass->children[i].cells.h <= ends.bottom,
+                   "no layer reaches past the soft ends");
+    }
+}
+
+/** The options pages of a paused match wear the console with the turning fighter and the loadout, and lose it with the pause. */
 static void the_console_stands_with_the_pause(void) {
     static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = 5, .text_key = "=ROW"}};
     static const MwuiNode panel = {.kind = MWUI_PANEL, MWUI_CHILDREN(rows)};
     paused_match(0, 0);
     ConsoleFrame_Set(nullptr);
     Test_Check(ConsoleFrame_Wrap(&panel) == &panel, "a page of the main menu wears no console");
-    Test_Check(G_PauseOpen() == MOTECH_OK, "the pause opens");
+    Test_Check(G_PauseOpen(&g_gameSettings.playerSettings[SEAT]) == MOTECH_OK, "the pause opens");
     const ConsoleFrame *frame = ConsoleFrame_Get();
-    Test_Check(frame->up && !frame->turning && frame->portrait == PORTRAIT && frame->badges == 2 && frame->badge[1] == BADGE + 1,
-               "the console holds the portrait and the loadout of the player who paused");
+    Test_Check(frame->up && frame->badges == 2 && frame->badge[1] == BADGE + 1 && s_fighter == &g_gameSettings.playerSettings[SEAT] &&
+                   s_loadout == s_fighter,
+               "the console holds the fighter and the loadout of the player who paused");
     const MwuiNode *framed = ConsoleFrame_Wrap(&panel);
     Test_Check(framed && framed != &panel && framed->kind == MWUI_PAGE && ConsoleFrame_Wrap(&panel) == framed,
                "a page of the pause stands on the glass and keeps its nodes over a rebuild");
-    Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && !ConsoleFrame_Get()->up,
-               "leaving the pause takes the console off");
+    check_glass_ends(&framed->children[0]);
+    check_bays(&framed->children[2]);
+    Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && !ConsoleFrame_Get()->up && s_fighter == nullptr,
+               "leaving the pause takes the console off and lets the fighter go");
+    paused_match(0, 0);
+    Test_Check(G_PauseOpen(&g_gameSettings.defaults) == MOTECH_OK && s_fighter == &g_gameSettings.defaults && s_loadout == s_fighter,
+               "a lone player pauses with the default record");
     paused_match(1, 0);
-    Test_Check(G_PauseOpen() == MOTECH_OK && ConsoleFrame_Get()->up, "the pause opens again");
+    Test_Check(G_PauseOpen(&g_gameSettings.playerSettings[SEAT]) == MOTECH_OK && ConsoleFrame_Get()->up && s_fighter != nullptr,
+               "the pause opens again");
     G_PauseReleaseMatch();
-    Test_Check(!ConsoleFrame_Get()->up, "a match that is torn down takes the console off");
+    Test_Check(!ConsoleFrame_Get()->up && s_fighter == nullptr, "a match that is torn down takes the console and the fighter off");
 }
 
 /** A turned blood color reaches the running match, and a row with no cvar changes nothing. */
@@ -404,7 +460,7 @@ static void quit(void) {
 static void quit_without_an_audio_device(void) {
     s_audio = MOTECH_ERR_CONTRACT;
     paused_match(1, 0);
-    Test_Check(G_PauseOpen() == MOTECH_OK && G_MatchPaused(), "the pause opens in silence");
+    Test_Check(G_PauseOpen(&g_gameSettings.playerSettings[SEAT]) == MOTECH_OK && G_MatchPaused(), "the pause opens in silence");
     s_log[0] = '\0';
     Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_ACTIVATE, PAUSE_ROW_QUIT, 0) == MOTECH_OK &&
                    act(PAUSE_SCREEN_QUIT, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK,

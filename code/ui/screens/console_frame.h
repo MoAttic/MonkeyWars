@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The steel console an options page wears when it opens over a page that has one: the pause of a running match and
- * the mission tree of the Trials. The rows of the page stand on the glass, the player's fighter and loadout show in the upper
- * bay and the arena shows through the lower one. An options page opened from the main menu wears no console.
+ * the mission tree of the Trials. The rows of the page stand on the glass, the player's fighter turns in the upper bay beside a
+ * rack with the loadout, and the arena shows through the lower bay. An options page opened from the main menu wears no console.
  */
 #ifndef UI_SCREENS_CONSOLE_FRAME_H
 #define UI_SCREENS_CONSOLE_FRAME_H
@@ -21,8 +21,6 @@ enum { CONSOLE_FRAME_BADGES = 5, CONSOLE_FRAME_WORDS = 72 };
 /** What the console shows. */
 typedef struct ConsoleFrame {
     bool up;       /* the options pages wear the console */
-    bool turning;  /* the fighter stands in 3D in the upper bay beside a rack, else the bay holds the portrait picture */
-    int portrait;  /* the archive picture of the fighter, negative for none */
     int badge[CONSOLE_FRAME_BADGES]; /* the archive pictures of the loadout */
     int badges;    /* how many of them there are */
     char heading[CONSOLE_FRAME_WORDS]; /* the literal words over the glass, empty for none */

@@ -23,9 +23,11 @@
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "ONSCRN/HUD_DRAW.H"
+#include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "assets/pack_additive.h"
+#include "assets/pack_cast.h"
 #include "assets/pack_plan.h"
 #include "motech/status.h"
 #include "renderer/r_model.h"
@@ -105,6 +107,10 @@ static const s32 k_fighter_placement[TRIALS_FIGHTERS] = {0, 2};
 /** The fighters of the mission tree, and which of them the loaded world has given a model. */
 static ModelPreview s_fighters[TRIALS_FIGHTERS];
 static bool s_fighter_loaded[TRIALS_FIGHTERS];
+/** The player who paused the running match, nullptr while none has, and that player's fighter. */
+static const Shared_PlayerSettingsRecord *s_paused;
+static ModelPreview s_paused_fighter;
+static bool s_paused_loaded;
 
 /**
  * Places a turning model.
@@ -253,30 +259,63 @@ void Menu_CloseArenaView(void) {
     if (s_view_open) {
         s_view_open = false;
         s_view_tree = false;
-        Menu_ShowTreeFighters(nullptr, nullptr);
+        Menu_ShowTreeFighters((BayFighter){}, (BayFighter){});
         Menu_ReleaseOptionsScene();
     }
 }
 
 /**
+ * Loads the fighter of a player into a preview, unless it is there, and stands it in a bay.
+ * @param model The preview.
+ * @param loaded Whether the preview holds the fighter. A model the world does not hold yet is asked for again at the next step.
+ * @param record The settings of the player.
+ * @param placement The roster placement of the bay.
+ * @return The fighter, with no model while it is not loaded.
+ */
+static BayFighter stand_fighter(ModelPreview *model, bool *loaded, const Shared_PlayerSettingsRecord *record, s32 placement) {
+    if (!*loaded) {
+        *loaded = Menu_LoadLoadoutPreview(model, record->character, placement) == MOTECH_OK;
+    }
+    const int number = Fighter_Number(record);
+    return *loaded ? (BayFighter){model, number >= PACK_CHARACTER_FIRST ? number : 0} : (BayFighter){};
+}
+
+void Menu_ShowPauseFighter(const Shared_PlayerSettingsRecord *record) {
+    s_paused = record;
+    s_paused_loaded = false;
+    Menu_ShowTreeFighters((BayFighter){}, (BayFighter){});
+}
+
+/**
+ * Stands the fighter of the player who paused in the upper bay of the options pages over the match. The pause bay and its
+ * confirmations have no console, and the bot configuration has a bay of its own there. The match keeps its actors, its cameras
+ * and its scene: only the preview is loaded, from the definitions every level holds.
+ * @param top The screen on top.
+ */
+static void step_pause(int top) {
+    const bool console = !PauseShowsHud(top) && top != UI_SELECT_OWNER_JOIN;
+    Menu_ShowTreeFighters(console ? stand_fighter(&s_paused_fighter, &s_paused_loaded, s_paused, k_fighter_placement[0])
+                                  : (BayFighter){},
+                          (BayFighter){});
+}
+
+/**
  * Shows the fighters of the mission tree: the first seated player in the upper bay, and in a two player trial the second one
- * in the lower. A model the world does not hold yet is asked for again at the next step.
+ * in the lower.
  */
 static void show_fighters(void) {
     const int wanted = g_gameSettings.controllerMode == 2 ? TRIALS_FIGHTERS : 1;
+    BayFighter fighters[TRIALS_FIGHTERS] = {};
     int shown = 0;
     for (int seat = 0; seat < TREE_SEATS && shown < wanted; seat++) {
         if (g_gameSettings.playerSettings[seat].enabled != 1) {
             continue;
         }
-        if (!s_fighter_loaded[shown]) {
-            s_fighter_loaded[shown] = Menu_LoadLoadoutPreview(&s_fighters[shown], g_gameSettings.playerSettings[seat].character,
-                                                              k_fighter_placement[shown]) == MOTECH_OK;
-        }
+        fighters[shown] = stand_fighter(&s_fighters[shown], &s_fighter_loaded[shown], &g_gameSettings.playerSettings[seat],
+                                        k_fighter_placement[shown]);
         shown++;
     }
-    Menu_ShowTreeFighters(shown > 0 && s_fighter_loaded[0] ? &s_fighters[0] : nullptr,
-                          shown > 1 && s_fighter_loaded[1] ? &s_fighters[1] : nullptr);
+    Menu_ShowTreeFighters(fighters[0], fighters[1]);
 }
 
 /**
@@ -357,8 +396,12 @@ static void step_plan(int top) {
 
 void Menu_StepArenaView(void) {
     const int top = UI_ScreenTop(UI_LAYER_MENU);
+    if (s_paused) {
+        step_pause(top);
+        return;
+    }
     /* The options that open over the mission tree wear its console and keep its fighter and its arena in the bays. */
-    const bool tree = top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS || ConsoleFrame_Get()->turning;
+    const bool tree = top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS || ConsoleFrame_Get()->up;
     const bool notice = trial_notice();
 
     if (!tree && !setup_page(top) && !notice) {
@@ -377,7 +420,7 @@ void Menu_StepArenaView(void) {
         memset(s_fighter_loaded, 0, sizeof s_fighter_loaded);
     }
     if (notice) {
-        Menu_ShowTreeFighters(nullptr, nullptr); /* the notice of a trial has glass where the tree has its fighter */
+        Menu_ShowTreeFighters((BayFighter){}, (BayFighter){}); /* the notice of a trial has glass where the tree has its fighter */
     } else if (tree) {
         show_fighters();
     }

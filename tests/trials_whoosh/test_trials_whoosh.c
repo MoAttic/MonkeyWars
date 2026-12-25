@@ -395,7 +395,7 @@ static void tree_options(void) {
     g_gameSettings.playerSettings[0].enabled = 1;
     check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTIONS, 0) == MOTECH_OK && top() == TRIALS_NEXT_OPTIONS && open_count == 2,
           "the strap opens the options over the tree");
-    check(ConsoleFrame_Get()->up && ConsoleFrame_Get()->turning && ConsoleFrame_Get()->badges == 2 &&
+    check(ConsoleFrame_Get()->up && ConsoleFrame_Get()->badges == 2 &&
               strcmp(ConsoleFrame_Get()->heading, "=TRIAL OF BASTILLE") == 0 &&
               strcmp(ConsoleFrame_Get()->name, "=LEVEL 0") == 0 && strcmp(ConsoleFrame_Get()->strap, "=OPTIONS") == 0 &&
               ConsoleFrame_Wrap(&panel) != &panel,

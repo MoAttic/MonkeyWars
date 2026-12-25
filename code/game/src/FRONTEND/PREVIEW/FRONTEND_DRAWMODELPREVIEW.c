@@ -120,6 +120,19 @@ s32 PitchMatrixLocal(void *, f32);
 extern float g_frameElapsedTime;
 extern s32 g_gameLoopFrameCount;
 static PreviewIdle s_preview_idle;
+
+/** The actor flag of a model that keeps the lights it was given: its pose samples none from the level around it. */
+static constexpr s32 PREVIEW_OWN_LIGHTS = 0x8;
+
+/**
+ * Stands in for the transform builder of a preview while it is drawn.
+ * @param actor The actor of the preview.
+ * @param behavior Its behavior.
+ */
+static void keep_transform(struct LevelActor *actor, struct Dest *behavior) {
+    (void)actor;
+    (void)behavior;
+}
 void Preview_DrawModelPreview(ModelPreview *self) {
     CVector3 local10;
     CVector3 local20;
@@ -159,11 +172,18 @@ void Preview_DrawModelPreview(ModelPreview *self) {
         draw->yaw = self->angleDegrees * 0.017453294f;
         draw->position0 = local20;
         draw->behavior.previousPosition = local20;
-        Geometry_BeginModelBatch();
-        Gobjinst_DrawVisibleCachedActor(draw, view);
+        /* The draw reads the lights at once, where the cartridge read them when its display list ran. So the lights of the
+         * menu stand before the draw, and the pose takes none from the level, which would light it as the spot it is in. */
         __builtin_memcpy(&draw->lighting[0], &g_menuModelPreviewLighting, sizeof(draw->lighting[0]));
         __builtin_memcpy(&draw->lighting[1], &g_menuModelPreviewLighting, sizeof(draw->lighting[1]));
+        draw->flags |= PREVIEW_OWN_LIGHTS;
+        /* Over a paused match the drawer builds the transform of an actor again, which drops the tilt put on it above. */
+        ActorStateCallback *const build = draw->behavior.callback11C;
+        draw->behavior.callback11C = keep_transform;
+        Geometry_BeginModelBatch();
+        Gobjinst_DrawVisibleCachedActor(draw, view);
         Geometry_FlushModelBatch();
+        draw->behavior.callback11C = build;
         g_geometryFogEffectEnabled = saved;
     }
 }

@@ -1,6 +1,6 @@
 /**
  * @module What the pause bay and the options pages read from the game settings: the blood and screen layout bytes, the
- * game mode, the seated bots and the loadout of the seat the pause bay shows.
+ * game mode, the seated bots and the loadout of a seat.
  */
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 #include "PORT/GAME_OPTIONS.H"
@@ -13,7 +13,6 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "FRONTEND/RESULTS_GETWEAPONICONVALUE.H"
 #include "MENU/PAUSELOADOUT.H"
-#include "PORT/FIGHTER_SEAT.H"
 
 extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern s32 Player_HasProfileUnlockFlag(char *, s32);
@@ -71,57 +70,16 @@ static int pause_loadout_append_icon(int *weapons_out, int count, int max_weapon
 }
 
 /**
- * The seat the pause page shows.
- * @return The first enabled human, else the first enabled seat, else seat 0.
- */
-static int pause_loadout_player(void) {
-    int player = -1;
-    int i;
-    for (i = 0; i < 8; i++) {
-        if (g_gameSettings.playerSettings[i].enabled == 1 && g_gameSettings.playerSettings[i].locked == 0) {
-            player = i;
-            break;
-        }
-    }
-    if (player < 0) {
-        for (i = 0; i < 8; i++) {
-            if (g_gameSettings.playerSettings[i].enabled == 1) {
-                player = i;
-                break;
-            }
-        }
-    }
-    if (player < 0) {
-        player = 0;
-    }
-    return player;
-}
-
-/**
- * The character of the seat the pause page shows.
- * @param row_out Receives the character row, or nullptr.
- * @return The character key, or -1 when it has no row.
- */
-int UI_Options_GetPauseCharacter(int *row_out) {
-    const int character = (int)g_gameSettings.playerSettings[pause_loadout_player()].character;
-    const int row = Key_FindKeyIndex(character);
-    if (row_out) {
-        *row_out = row;
-    }
-    return row >= 0 ? character : -1;
-}
-
-/**
- * The icons of the weapons a seat carries.
- * @param player The seat.
+ * The icons of the weapons a player carries.
+ * @param record The settings of the player.
  * @param weapons_out Receives the icons.
  * @param max_weapons The most icons it takes.
  * @return How many icons were written.
  */
-static int carried_weapons(int player, int *weapons_out, int max_weapons) {
+static int carried_weapons(const Shared_PlayerSettingsRecord *record, int *weapons_out, int max_weapons) {
     int count = 0;
     for (int i = 1; i < 22 && count < max_weapons; i++) {
-        if (g_gameSettings.playerSettings[player].weapons[i] == 1) {
+        if (record->weapons[i] == 1) {
             count = pause_loadout_append_icon(weapons_out, count, max_weapons, Results_GetWeaponIconValue(i));
         }
     }
@@ -129,15 +87,16 @@ static int carried_weapons(int player, int *weapons_out, int max_weapons) {
 }
 
 /**
- * The icons of the weapons the character of a seat starts with. In a one player trial those are the ones the player's profile
- * has unlocked.
- * @param player The seat.
+ * The icons of the weapons the character of a player starts with. In a one player trial those are the ones the player's
+ * profile has unlocked.
+ * @param record The settings of the player.
+ * @param player The place of the player's profile.
  * @param weapons_out Receives the icons.
  * @param max_weapons The most icons it takes.
  * @return How many icons were written.
  */
-static int character_weapons(int player, int *weapons_out, int max_weapons) {
-    struct Model *model = Scene_FindActorDefinition(&g_world, 11, g_gameSettings.playerSettings[player].character);
+static int character_weapons(const Shared_PlayerSettingsRecord *record, int player, int *weapons_out, int max_weapons) {
+    struct Model *model = Scene_FindActorDefinition(&g_world, 11, record->character);
     /* Seats past the profile records, which only bots hold, have nothing unlocked. */
     const bool has_profile = (size_t)player < sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0];
     int count = 0;
@@ -152,29 +111,12 @@ static int character_weapons(int player, int *weapons_out, int max_weapons) {
 }
 
 int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons) {
-    return g_gameSettings.controllerMode == 2 ? carried_weapons(player, weapons_out, max_weapons)
-                                              : character_weapons(player, weapons_out, max_weapons);
+    const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
+    return g_gameSettings.controllerMode == 2 ? carried_weapons(record, weapons_out, max_weapons)
+                                              : character_weapons(record, player, weapons_out, max_weapons);
 }
 
-/**
- * The portrait and weapon icons of the seat the pause page shows.
- * @param portrait_out Receives the portrait, or -1.
- * @param weapons_out Receives the weapon icons.
- * @param max_weapons The most icons it takes.
- * @return How many icons were written.
- */
-int UI_Options_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons) {
-    const int player = pause_loadout_player();
-
-    if (portrait_out) {
-        *portrait_out = Fighter_Portrait(&g_gameSettings.playerSettings[player]);
-    }
-    if (max_weapons < 0) {
-        max_weapons = 0;
-    }
-    if (!weapons_out || max_weapons == 0) {
-        return 0;
-    }
-    const int carried = carried_weapons(player, weapons_out, max_weapons);
-    return carried > 0 ? carried : character_weapons(player, weapons_out, max_weapons);
+int UI_Options_GetPauseLoadout(const Shared_PlayerSettingsRecord *record, int *weapons_out, int max_weapons) {
+    const int carried = carried_weapons(record, weapons_out, max_weapons);
+    return carried > 0 ? carried : character_weapons(record, record->slot, weapons_out, max_weapons);
 }

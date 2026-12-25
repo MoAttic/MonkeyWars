@@ -20,14 +20,17 @@
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "MENU/MENU_MODELS.H"
 #include "ONSCRN/HUD_DRAW.H"
+#include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "assets/pack_additive.h"
+#include "assets/pack_cast.h"
 #include "assets/pack_plan.h"
 #include "motech/status.h"
 #include "renderer/r_model.h"
 #include "ui/preview_fit.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/match_ids.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
 
@@ -53,6 +56,10 @@ static int s_top;
 static int s_draws;
 static MatchState s_match;
 static int s_loads, s_adds, s_refreshes, s_views;
+static int s_resets;     /* how often the actors of the world were taken down */
+static int s_previews;   /* how often a fighter was loaded */
+static bool s_no_model;  /* the world holds no model yet */
+static BayFighter s_upper, s_lower;
 
 static const Pack_Arena s_yard = {.level = PACK_LEVEL_FIRST + 1, .name = "fixture:yard", .directory = "levels/fixture/yard"};
 
@@ -231,6 +238,7 @@ void Cinema_ReleaseSequenceContext(void) {
 void Pools_ResetActorPools(void *players, s32 count) {
     (void)players;
     (void)count;
+    ++s_resets;
 }
 
 void Player_InitializePlayerPool(void *menu, s32 count, s32 flags) {
@@ -258,15 +266,18 @@ void Cache_SetResourceActivityState(unsigned int state) {
 }
 
 int Menu_LoadLoadoutPreview(struct ModelPreview *model, s32 character, s32 player) {
-    (void)model;
-    (void)character;
-    (void)player;
-    return MOTECH_OK;
+    Test_Check(model != nullptr && character == 7 && player == 0, "the bay loads the fighter of the player at its own place");
+    ++s_previews;
+    return s_no_model ? MOTECH_ERR_NOT_FOUND : MOTECH_OK;
 }
 
-void Menu_ShowTreeFighters(struct ModelPreview *upper, struct ModelPreview *lower) {
-    (void)upper;
-    (void)lower;
+int Fighter_Number(const Shared_PlayerSettingsRecord *record) {
+    return record->look != 0 ? PACK_CHARACTER_FIRST + record->look - 1 : record->character;
+}
+
+void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower) {
+    s_upper = upper;
+    s_lower = lower;
 }
 
 void Menu_ReleaseOptionsScene(void) {
@@ -296,6 +307,47 @@ static void check_plan(void) {
     Menu_StepArenaView();
     Test_Check(s_loads == 1 && s_adds == 2 && s_refreshes == 2 && s_match.plan[0] != '\0', "it is kept for the next visit");
     Test_Check(s_views == 0, "a pack arena asks for no live view");
+}
+
+/** The options over a paused match show the fighter of the player who paused, and nothing of the match is taken down for it. */
+static void check_pause(void) {
+    Shared_PlayerSettingsRecord *player = &g_gameSettings.playerSettings[1];
+    s_top = -1;
+    Menu_StepArenaView(); /* the match starts with every view closed */
+    s_resets = s_previews = s_views = 0;
+    player->character = 7;
+    Menu_ShowPauseFighter(player);
+    s_top = PAUSE_SCREEN_ROOT;
+    Menu_StepArenaView();
+    Test_Check(s_upper.model == nullptr && s_previews == 0, "the pause bay itself has no fighter");
+    s_top = PAUSE_PAGE_OPTIONS;
+    s_no_model = true;
+    Menu_StepArenaView();
+    Test_Check(s_upper.model == nullptr && s_previews == 1, "a model that is not there leaves the bay empty");
+    s_no_model = false;
+    for (int frame = 0; frame < 3 * 30; frame++) {
+        Menu_StepArenaView();
+    }
+    Test_Check(s_upper.model != nullptr && s_upper.pack == 0 && s_lower.model == nullptr && s_previews == 2,
+               "the fighter is asked for until it is there, and loaded once");
+    player->look = 1;
+    Menu_StepArenaView();
+    Test_Check(s_upper.pack == PACK_CHARACTER_FIRST, "a pack character shows its own look");
+    static const int bare[] = {PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, PAUSE_SCREEN_SKIP, UI_SELECT_OWNER_JOIN, -1};
+    for (size_t i = 0; i < sizeof bare / sizeof bare[0]; i++) {
+        s_top = PAUSE_PAGE_OPTIONS;
+        Menu_StepArenaView();
+        Test_Check(s_upper.model != nullptr, "the fighter is back on an options page");
+        s_top = bare[i];
+        Menu_StepArenaView();
+        Test_Check(s_upper.model == nullptr, "a screen with no console shows no fighter");
+    }
+    s_top = PAUSE_PAGE_OPTIONS;
+    Menu_StepArenaView();
+    Menu_ShowPauseFighter(nullptr);
+    Test_Check(s_upper.model == nullptr, "the end of the pause lets the fighter go at once");
+    Test_Check(s_resets == 0 && s_views == 0, "the paused match keeps its actors, its cameras and its scene");
+    memset(player, 0, sizeof *player);
 }
 
 /** Draws the item of the one player who chooses a loadout, and the four heads of the arena page. */
@@ -336,6 +388,7 @@ int main(void) {
         }
     }
     check_plan();
+    check_pause();
     s_match = (MatchState){0};
     s_width = 0;
     s_height = 0;

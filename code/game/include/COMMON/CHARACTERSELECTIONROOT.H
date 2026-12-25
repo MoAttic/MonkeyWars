@@ -110,12 +110,20 @@ int Menu_ConfirmPlayerCharacter(s32 player);
  */
 int Menu_ReopenPlayerCharacter(s32 player);
 
+/** A fighter in a bay: its loaded preview, nullptr for an empty bay, and the number of a pack character, whose look is drawn in
+ * the place of the preview, 0 for a character of the cartridge. */
+typedef struct BayFighter {
+    struct ModelPreview *model;
+    int pack;
+} BayFighter;
+
 /**
- * Sets the fighters Menu_DrawCharacterPreviews draws in the bays of the mission tree, until it is set again.
- * @param upper The fighter of the upper bay, or nullptr for none.
- * @param lower The fighter of the lower bay, or nullptr for none.
+ * Sets the fighters Menu_DrawCharacterPreviews draws in the bays of the mission tree and of a paused match, until it is set
+ * again.
+ * @param upper The fighter of the upper bay.
+ * @param lower The fighter of the lower bay.
  */
-void Menu_ShowTreeFighters(struct ModelPreview *upper, struct ModelPreview *lower);
+void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower);
 
 /**
  * Draws the bays of the character and loadout pages into the open frame: the bay of each seated player black, then the

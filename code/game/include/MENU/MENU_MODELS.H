@@ -8,6 +8,14 @@
 #include "TYPES.H"
 
 struct MenuModelItem;
+struct Shared_PlayerSettingsRecord;
+
+/**
+ * Names the player who paused the running match. The fighter of that player turns in the upper bay of every options page over
+ * the pause, and the match under it is left as it stands.
+ * @param record The settings of the player, or nullptr when the pause ends.
+ */
+void Menu_ShowPauseFighter(const struct Shared_PlayerSettingsRecord *record);
 
 /**
  * Places the item a player turns on the loadout page, with no model yet.

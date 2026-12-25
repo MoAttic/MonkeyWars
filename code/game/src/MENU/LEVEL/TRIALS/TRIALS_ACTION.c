@@ -195,7 +195,7 @@ static int trials_seats(int seats[TRIALS_FIGHTERS]) {
  * @return MOTECH_OK or the refusal of the options page, which leaves the tree as it was.
  */
 static int trials_options(void) {
-    ConsoleFrame frame = {.up = true, .turning = true, .portrait = -1};
+    ConsoleFrame frame = {.up = true};
     int seats[TRIALS_FIGHTERS];
     if (trials_seats(seats) > 0) {
         frame.badges = Menu_TrialLoadout(seats[0], frame.badge, CONSOLE_FRAME_BADGES);

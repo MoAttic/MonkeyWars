@@ -5,14 +5,16 @@
 #ifndef MENU_PAUSELOADOUT_H
 #define MENU_PAUSELOADOUT_H
 
+struct Shared_PlayerSettingsRecord;
+
 /**
- * Reads the portrait and the weapon icons of the seat the pause shows: the first human of the match, else its first seat.
- * @param portrait_out Receives the archive picture of the portrait or -1, or nullptr.
- * @param weapons_out Receives the archive pictures of the weapons, or nullptr.
+ * Reads the weapon icons of the player who paused: the weapons the settings name, else those the character starts with.
+ * @param record The settings of the player: a seat of the match, or the default record a lone player has.
+ * @param weapons_out Receives the archive pictures of the weapons.
  * @param max_weapons The most icons it takes.
  * @return How many icons were written.
  */
-int UI_Options_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons);
+int UI_Options_GetPauseLoadout(const struct Shared_PlayerSettingsRecord *record, int *weapons_out, int max_weapons);
 
 /**
  * Reads the weapon icons of a seat on the mission tree: the loadout it chose for a two player trial, else the weapons of its

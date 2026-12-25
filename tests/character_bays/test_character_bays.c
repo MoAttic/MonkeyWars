@@ -267,13 +267,21 @@ static void check_draw(void) {
     static ModelPreview upper, lower;
     frame(&upper, 1.0f);
     frame(&lower, 1.0f);
-    Menu_ShowTreeFighters(&upper, &lower);
+    Menu_ShowTreeFighters((BayFighter){&upper, 0}, (BayFighter){&lower, 0});
     s_top = 3;
     reset();
     Menu_DrawCharacterPreviews();
     Test_Check(s_portraits == 2 && s_portrait[0].model == &upper && s_portrait[1].model == &lower && s_view == UI_SELECT_ID_TREE_VIEW,
                "the mission tree asks for its own bays");
-    Menu_ShowTreeFighters(NULL, NULL);
+    Menu_ShowTreeFighters((BayFighter){&upper, PACK_CHARACTER_FIRST}, (BayFighter){0});
+    reset();
+    Menu_DrawCharacterPreviews();
+    Test_Check(s_looks.count == 1 && s_looks.number == PACK_CHARACTER_FIRST && s_looks.seat == 0 && s_portraits == 0 && s_fills == 1,
+               "a pack character of a bay is drawn from its look and the empty bay keeps what is under it");
+    Menu_ShowTreeFighters((BayFighter){0}, (BayFighter){0});
+    reset();
+    Menu_DrawCharacterPreviews();
+    Test_Check(s_looks.count == 0 && s_portraits == 0 && s_fills == 0, "bays with no fighter draw nothing");
 }
 
 /** The loader takes the model and the placement of the character's row, and stops on a character it cannot load. */

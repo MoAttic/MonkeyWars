@@ -14,6 +14,7 @@
 
 static char root[512];
 static size_t taken_at_check = 99;
+static const char *schema = "motech.pack/2";
 
 static void add(InstZipWriter *zip, const char *path, const char *text)
 {
@@ -33,11 +34,11 @@ static void pack(const char *user, const char *rel, const char *id, int arenas, 
     Test_Check(zip != nullptr, error);
     static char json[16384];
     int n = snprintf(json, sizeof json,
-                     "{\"schema\":\"motech.pack/2\",\"id\":\"%s\",\"kind\":\"rompack\",\"title\":\"Fixture\","
+                     "{\"schema\":\"%s\",\"id\":\"%s\",\"kind\":\"rompack\",\"title\":\"Fixture\","
                      "\"characters\":[{\"id\":\"scout\",\"title\":\"Scout\",\"order\":1,"
                      "\"model\":\"models/%s/scout.glb\",\"moves\":[\"idle_breath\"],"
                      "\"portrait\":\"images/%s/scout.png\"}],\"weapons\":[],\"arenas\":[",
-                     id, id, id);
+                     schema, id, id, id);
     for (int i = 0; i < arenas; ++i) {
         char arena[16] = "yard", level[128];
         if (i) (void)snprintf(arena, sizeof arena, "yard%d", i);
@@ -126,6 +127,9 @@ int main(void)
     pack(root, "mods/disc/disc.modpak", "disc", 1, nullptr); /* its pack.json calls it a rompack */
     pack(root, "mods/picky/picky.rompack", "picky", 1, nullptr);
     pack(root, "mods/plain/plain.pk3", "plain", 0, nullptr); /* an override mod */
+    schema = "motech.pack/1"; /* the version before is refused, never read as it was */
+    pack(root, "mods/old/old.rompack", "old", 1, nullptr);
+    schema = "motech.pack/2";
 
     char path[1024], error[160] = "";
     (void)snprintf(path, sizeof path, "%s/base.pk3", root);

@@ -73,9 +73,6 @@ void Track_BuildWeightedSpline(s32 count, CVector3 *points, f32 *weights, Spline
     f32 length;
     s32 i;
 
-    ys = Cache_AllocateMemory(count * 4);
-    xs = Cache_AllocateMemory(count * 4);
-    d2 = Cache_AllocateMemory(count * 4);
     nodes = spline->nodes;
     length = 0.0f;
     spline->nodeSize = 36;
@@ -91,6 +88,9 @@ void Track_BuildWeightedSpline(s32 count, CVector3 *points, f32 *weights, Spline
         nodes->w = 0.0f;
         return;
     }
+    ys = Cache_AllocateMemory(count * 4);
+    xs = Cache_AllocateMemory(count * 4);
+    d2 = Cache_AllocateMemory(count * 4);
     for (i = 0; i < count; i++) {
         nodes[i].p.x = points[i].x;
         nodes[i].p.y = points[i].y;

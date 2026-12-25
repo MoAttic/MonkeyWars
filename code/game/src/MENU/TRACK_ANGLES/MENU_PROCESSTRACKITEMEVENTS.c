@@ -64,6 +64,12 @@ void Menu_ProcessTrackItemEvents(void) {
         if (time < entry[i].time && late == 0) {
             continue;
         }
+        /* An entry past the world's records is spent with nothing to release. */
+        if (entry[i].index < 0 ||
+            entry[i].index >= (entry[i].side == 0 ? tables->recordCount : tables->alternateRecordCount)) {
+            entry[i].time = -20000.0f;
+            continue;
+        }
         if (entry[i].side == 0) {
             item = &(((Record14 *)(tables->recordArray)))[entry[i].index];
 #line 66

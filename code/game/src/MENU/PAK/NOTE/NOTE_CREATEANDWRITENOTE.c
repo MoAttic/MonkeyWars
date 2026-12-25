@@ -153,7 +153,9 @@ s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *fi
     u8 ext[4];
     u16 company_code;
     u32 game_code;
-    s32 offset;
+    u8 last_page[256] = {0};
+    s32 whole;
+    s32 rest;
 
     if (ch < 0 || ch >= PAK_CHANNELS || g_controllerPakChannelStates[ch] != 3) {
         return -2;
@@ -167,6 +169,10 @@ s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *fi
     g_controllerPakFrontendState = 2;
     if (result == 0) {
         Note_EncodeUppercaseFilename(ext, ext_name, 4);
+        /* The note takes whole pages. The caller's data ends inside the last one, which is padded with zeros. */
+        whole = (s32)((u32)size & ~0xFFu);
+        rest = size - whole;
+        memcpy(last_page, (const u8 *)data + whole, (size_t)rest);
         size = (s32)(((u32)size + 0xFFu) & ~0xFFu);
         memcpy(name, game_name, 16);
         Note_EncodeUppercaseFilename(name, game_name, 16);
@@ -176,9 +182,13 @@ s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *fi
         if (result != 0) {
             result = -1;
         }
-        offset = 0;
         if (result == 0) {
-            result = IN_PfsReadWriteFile(ch, *file_no, 1, offset, size, data);
+            if (whole > 0) {
+                result = IN_PfsReadWriteFile(ch, *file_no, 1, 0, whole, data);
+            }
+            if (result == 0 && rest > 0) {
+                result = IN_PfsReadWriteFile(ch, *file_no, 1, whole, (s32)sizeof last_page, last_page);
+            }
             if (result != 0) {
                 IN_PfsDeleteFile(ch, company_code, game_code, name, ext);
                 result = -1;

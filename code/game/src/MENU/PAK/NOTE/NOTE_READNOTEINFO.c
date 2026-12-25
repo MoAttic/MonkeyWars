@@ -226,6 +226,8 @@ s32 Note_SaveNote(s32 ch, s32 size, void *data, u8 *name, u8 *ext, u8 *code) {
         if (Note_ReadFileIntoBuffer(ch, file_no, buf, blocks) == 0 && Defs_CompareMemory(buf, data, size) == 0) {
             break;
         }
+        /* The note did not read back: the save has failed unless a later try succeeds. */
+        result = -1;
         if (Note_DeleteNote(ch, file_no) != 0) {
             break;
         }

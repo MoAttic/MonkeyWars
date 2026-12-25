@@ -185,10 +185,13 @@ loop_1:
 #line 190
         finalKey = GetPackSection(GetPackSection(GetPackSection(((void *)(((Shared_MenuContext *)(g_cinemaSequenceState))->resource)), 0), index), 0);
 #line 191
-        finalKey = (s32 *)((char *)finalKey + finalKey[1] * sizeof(TrackTransformKey));
-        clipDuration = *(f32 *)finalKey;
+        /* A clip with no keys lasts no time. */
+        if (finalKey[1] > 0) {
+            finalKey = (s32 *)((char *)finalKey + finalKey[1] * sizeof(TrackTransformKey));
+            clipDuration = *(f32 *)finalKey;
+            result += clipDuration;
+        }
         index += 1;
-        result += clipDuration;
         goto loop_1;
     }
     return result;

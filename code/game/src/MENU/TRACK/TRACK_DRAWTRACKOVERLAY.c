@@ -249,6 +249,10 @@ s32 Track_HasNoTrackRequestItems(void) {
     refs = (Triple *)(track + 2);
     for (i = 0; i < n; i++) {
         tables = &g_world;
+        /* A reference past the world's records names no item. */
+        if (refs[i].z < 0 || refs[i].z >= (refs[i].y == 0 ? tables->recordCount : tables->alternateRecordCount)) {
+            continue;
+        }
         if (refs[i].y == 0) {
             item = &(((struct Record14 *)(tables->recordArray)))[refs[i].z];
 #line 236

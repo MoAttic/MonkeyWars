@@ -33,7 +33,7 @@ f32 Menu_GetGlyphAdvance(s32 ch, u8 next_ch, f32 scale, f32 special_advance) {
     s32 next_a;
     s32 next_b;
 
-    cur = ch & 0xFF;
+    cur = (u8)ch;
     factor = 1.0f;
     switch (cur) {
     case 36:
@@ -47,14 +47,14 @@ f32 Menu_GetGlyphAdvance(s32 ch, u8 next_ch, f32 scale, f32 special_advance) {
         break;
     case 76:
     case 108:
-        next_a = next_ch & 0xFF;
+        next_a = next_ch;
         if ((next_a == 116) || (next_a == 84)) {
             factor = 0.7f;
         }
         break;
     case 65:
     case 97:
-        next_b = next_ch & 0xFF;
+        next_b = next_ch;
         if ((next_b == 116) || (next_b == 84)) {
             factor = 0.8f;
         }

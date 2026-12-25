@@ -5,6 +5,7 @@
 #include "COMMON/CACHE_RELEASERESOURCE.H"
 #include "MENU/PAK/MENU_INITIALIZEMENU.H"
 #include "MENU/BUILD/NATIVE.H"
+#include "MENU/MENU_BUILD_STATE.H"
 #include "SYSTEM/LIST.H"
 #include "MENU/ITEMS/ITEMS_CREATEMENU.H"
 
@@ -14,18 +15,16 @@ extern void **Cache_AllocateResource(s32, s32, s32, char *);
 extern char g_menuText[];
 
 void *Items_CreateMenu(MessageList *owner, MenuBuildDefinition *list, s32 a, s32 b, void *c, s32 d) {
-    s32 size = list->count * 40 + 472;
+    /* The block holds the native menu state and entries, which are larger than the cartridge's. */
+    s32 size = (s32)(sizeof(MenuBuildState) + (size_t)list->count * sizeof(MenuBuildEntry));
     s32 i;
     void **block;
     void *first;
 
     for (i = 0; i < list->count; i++) {
-        s32 extra = 0;
-        if (((MenuBuildItem *)(list->items))[i].type == 3) {
-#line 41
-            extra = 1152;
+        if (list->items[i].type == 3) {
+            size += 1152;
         }
-        size += extra;
     }
     block = Cache_AllocateResource(0, size, 59, g_menuText);
     if (block == 0) {

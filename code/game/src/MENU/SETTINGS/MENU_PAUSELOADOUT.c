@@ -10,13 +10,13 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "COMMON/REQUESTRECAT10.H"
+#include "COMMON/RUNTIME_GLOBALS.H"
 #include "FRONTEND/RESULTS_GETWEAPONICONVALUE.H"
 #include "MENU/PAUSELOADOUT.H"
 
 extern struct PlayerSettingsOptionRow g_characterPortraitRecords[];
 extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern s32 Player_HasProfileUnlockFlag(char *, s32);
-extern unsigned char g_localPlayerProfiles[];
 
 /** The blood color byte of the game settings. */
 int UI_Options_GetBloodColor(void) {
@@ -138,11 +138,13 @@ static int carried_weapons(int player, int *weapons_out, int max_weapons) {
  */
 static int character_weapons(int player, int *weapons_out, int max_weapons) {
     struct Model *model = Scene_FindActorDefinition(&g_world, 11, g_gameSettings.playerSettings[player].character);
+    /* Seats past the profile records, which only bots hold, have nothing unlocked. */
+    const bool has_profile = (size_t)player < sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0];
     int count = 0;
     for (int i = 0; model && i < 8 && count < max_weapons; i++) {
         const s32 id = model->slots[i] - 1219;
         if (id > 0 && (g_gameSettings.controllerMode != 1 ||
-                       Player_HasProfileUnlockFlag((char *)&g_localPlayerProfiles[(size_t)player * 400], id) == 1)) {
+                       (has_profile && Player_HasProfileUnlockFlag((char *)&g_localPlayerProfiles[player], id) == 1))) {
             count = pause_loadout_append_icon(weapons_out, count, max_weapons, Results_GetWeaponIconValue(id));
         }
     }

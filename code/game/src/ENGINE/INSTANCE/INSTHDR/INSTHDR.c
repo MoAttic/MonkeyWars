@@ -97,7 +97,7 @@ CQuatern Insthdr_BuildActorGroundRotation(char *obj) {
                 up.y = 1.0f;
                 up.z = 0.0f;
                 Graphu64_CrossVectors(&axis, &up, &normal);
-                Graphu64_NormalizeVec3(&axis);
+                Graphu64_NormalizeVec3(&axis.x);
                 slope = Graphu64_ArcCos(up.x * normal.x + up.y * normal.y + up.z * normal.z);
                 g_turretAimSine = sinf(RW_MIN(slope, 0.43633235f) * 0.375f);
                 tilt.x = axis.x * g_turretAimSine;
@@ -148,7 +148,7 @@ void Insthdr_PlayActorGraphSound(void *actor, CVector3 pos, s32 sound, f32 volum
         at = *emitter;
     }
     dir.x = dir.y = dir.z = 0.0f;
-    Graphu64_NormalizeVec3(&dir);
+    Graphu64_NormalizeVec3(&dir.x);
     velocity.x = 0.0f;
     velocity.y = 0.0f;
     velocity.z = 0.0f;

@@ -31,12 +31,12 @@
 extern int Cinema_IsSequenceInWindow(void);
 
 
-extern void Rumble_FreeAllPoolNodes(s32 *);
+extern void Rumble_FreeAllPoolNodes(void *effectPool);
 
 
 extern void Gobjinst_UpdateActorController(void *base);
 
-extern void Gobjinst_UpdateActorRootDisplacement(char *);
+extern void Gobjinst_UpdateActorRootDisplacement(LevelActor *actor);
 
 
 

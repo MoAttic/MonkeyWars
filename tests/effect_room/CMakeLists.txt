@@ -5,13 +5,12 @@ set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(effect_room_units "${game}/ENGINE/GAMEFLOW/GAMEFLOW.c" "${game}/ENGINE/INSTANCE/INSTHDR/INSTHDR.c"
     "${game}/ENGINE/INSTANCE/SIMPINST/BARREL_SPAWNACTOREFFECT_DATA.c" "${game}/AI/PLAYER/PLAYER_GETAMMOCAPACITY.c")
 set_source_files_properties(${effect_room_units} PROPERTIES
-    INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
-    COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
+    INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include")
 add_executable(test_effect_room test_effect_room.c ${effect_room_units})
 target_include_directories(test_effect_room PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_effect_room PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 # The game headers are older C than the test's own unit.
-target_compile_options(test_effect_room PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG -fno-strict-aliasing
+target_compile_options(test_effect_room PRIVATE -Werror=incompatible-pointer-types -UNDEBUG -fno-strict-aliasing
     -ffunction-sections -fdata-sections -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
 target_link_libraries(test_effect_room PRIVATE motech_pack)
 if(RAGE_SANITIZERS)

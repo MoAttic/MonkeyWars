@@ -161,7 +161,7 @@ void *GetChunkPayload(int *chunk, int *sizeOut) {
 
 void TransposeRecords(void *sourceBlock, void *destinationBlock, s32 copyBack)
 {
-  char *data = &((ResidentDataChunk *)(sourceBlock))->data[0];
+  u8 *data = &((ResidentDataChunk *)(sourceBlock))->data[0];
   s32 columnCount;
   int first_column;
   s32 rowCount;
@@ -272,12 +272,12 @@ void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 modelId, CVec
 #line 188
   ((((SceneEffect *)(effectActor))->next) = (next)); }
 #line 189
-  ((((EffectSlotPool *)(container))->head) = (effectActor));
+  ((((EffectSlotPool *)(container))->head) = (SceneEffect *)(effectActor));
 #line 190
   if (((uintptr_t)((((EffectSlotPool *)(container))->tail)))== 0)
 #line 191
   {
-    ((((EffectSlotPool *)(container))->tail) = (effectActor));
+    ((((EffectSlotPool *)(container))->tail) = (SceneEffect *)(effectActor));
 #line 193
   }
   ((SceneEffect *)(effectActor))->state = (s32) ((u32)(((SceneEffect *)(effectActor))->state) | 1U);

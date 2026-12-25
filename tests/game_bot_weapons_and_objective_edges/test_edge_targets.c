@@ -1,0 +1,334 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Bot target collection, scoring and selection, and the flag marker decision, at the edges: no
+ * candidates, one, a full match, ties, teams, dead players, hostile coordinates. */
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "COMMON/GAME_SESSION.H"
+#include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/NAVIGATION_GRAPH.H"
+#include "COMMON/SHAREDCALLBACK5.H"
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "TYPES.H"
+#include "test_check.h"
+
+extern s32 Target_UpdateTargetSelection(void *object);
+extern s32 Target_IsPreferredTargetAccepted(AiController *controller);
+extern s32 Target_CountAcceptedTargets(AiController *controller);
+extern s32 Target_FindNearestFlaggedTarget(AiController *controller);
+extern s32 Nav_CollectEnemyTargets(AiController *self);
+extern s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index);
+extern s32 Nav_ShouldSeekUnclaimedTeamMarker(void **controller);
+
+enum { SEATS = 8, SLOTS = 10, PLAYER_ACTOR = 0x300000 };
+
+GameSession g_gameSession;
+struct Shared_Game g_gameSettings;
+struct CNavData_t g_navigationGraph;
+float g_teamMarkerSeekRandomRange = 1.0f;
+float g_teamMarkerAggressionScale = 0.2f;
+float g_teamMarkerSeekBaseThreshold = 0.6f;
+
+static SharedPlayer s_players[SEATS];
+static AiController s_brains[SEATS];
+static int s_seated;
+static f32 s_angle;
+static f32 s_aggression;
+static f32 s_roll;
+static int s_routed;
+static int s_filtered;
+static void *s_marker_holder;
+static CVector3 s_here;
+
+SharedPlayer *Playerai_GetPlayerByIndex(void *pool, u32 index) {
+    (void)pool;
+    return index < (u32)s_seated ? &s_players[index] : NULL;
+}
+f32 Graphu64_GetPointDistance(void *first, void *second) {
+    const f32 *a = first, *b = second;
+    return sqrtf((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) +
+                 (a[2] - b[2]) * (a[2] - b[2]));
+}
+f32 Scaled_GetScaledAttackRange(AiController *brain) {
+    (void)brain;
+    return 1.0f;
+}
+f32 Scaled_GetScaledAggression(AiController *brain) {
+    (void)brain;
+    return s_aggression;
+}
+f32 Barrel_GetSignedAngleToPoint(SharedPlayer *actor, CVector3 point) {
+    (void)actor;
+    (void)point;
+    return s_angle;
+}
+s32 Route_GetRouteRelation(void *table, s32 from, s32 to) {
+    (void)table;
+    (void)from;
+    (void)to;
+    return s_routed;
+}
+CVector3 *Scaled_GetControllerPosition(AiController *brain) {
+    (void)brain;
+    return &s_here;
+}
+s32 Scaled_MatchesBehaviorStateFilter(AiController *brain) {
+    (void)brain;
+    return s_filtered;
+}
+void *Playerai_FindPlayerWithMarker(char *pool) {
+    (void)pool;
+    return s_marker_holder;
+}
+f32 Graphu64_RandomBetween(f32 low, f32 high) {
+    return low + (high - low) * s_roll;
+}
+
+/** Seats a number of living players in a row along x, a hundred units apart, each its own team. */
+static void seat(int players) {
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    memset(s_players, 0, sizeof s_players);
+    memset(s_brains, 0, sizeof s_brains);
+    s_seated = players;
+    s_angle = 0.0f;
+    s_aggression = 0.0f;
+    s_roll = 0.0f;
+    s_routed = 1;
+    s_filtered = 1;
+    s_marker_holder = NULL;
+    s_here = (CVector3){0.0f, 0.0f, 0.0f};
+    for (int i = 0; i < SEATS; ++i) {
+        s_players[i].record = &g_gameSettings.playerSettings[i];
+        s_players[i].record->rank = (u8)i;
+        s_players[i].aiController = &s_brains[i];
+        s_players[i].health = 100 * 256; /* 8.8 fixed point */
+        s_players[i].computerControlled = 1;
+        s_players[i].actor.behavior.animation = &s_players[i];
+        s_players[i].actor.flags = PLAYER_ACTOR;
+        s_players[i].actor.position0.x = 100.0f * (f32)i;
+        s_brains[i].player = &s_players[i];
+    }
+}
+
+static void collection_counts(void) {
+    const struct {
+        int players, enemies;
+    } sizes[] = {{0, 0}, {1, 0}, {2, 1}, {4, 3}, {SEATS, SEATS - 1}};
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
+        seat(sizes[i].players);
+        for (int slot = 0; slot < SLOTS; ++slot) {
+            s_brains[0].candidates[slot] = &s_players[0];
+        }
+        Test_Check(Nav_CollectEnemyTargets(&s_brains[0]) == 1, "collection always reports done");
+        Test_Check(s_brains[0].candidateCount == sizes[i].enemies,
+                   "every other player is a candidate");
+        for (int slot = sizes[i].enemies; slot < SLOTS; ++slot) {
+            Test_Check(s_brains[0].candidates[slot] == NULL &&
+                           s_brains[0].candidateDistances[slot] == -1,
+                       "a stale candidate slot is cleared");
+        }
+    }
+    seat(SEATS);
+    g_gameSettings.counters.teams = 1;
+    for (int i = 0; i < SEATS; ++i) {
+        s_players[i].record->rank = (u8)(i % 2);
+    }
+    (void)Nav_CollectEnemyTargets(&s_brains[0]);
+    Test_Check(s_brains[0].candidateCount == 4, "a full team match has four enemies");
+    for (int i = 0; i < SEATS; ++i) {
+        s_players[i].record->rank = 0;
+    }
+    (void)Nav_CollectEnemyTargets(&s_brains[0]);
+    Test_Check(s_brains[0].candidateCount == 0, "one team alone has no enemy");
+
+    seat(4);
+    s_players[1].health = 255; /* below one whole point of 8.8 health */
+    s_players[2].health = -256;
+    s_players[3].health = 256;
+    (void)Nav_CollectEnemyTargets(&s_brains[0]);
+    Test_Check(s_brains[0].candidateCount == 1 && s_brains[0].candidates[0] == &s_players[3],
+               "dead players are skipped and the list has no hole");
+}
+
+static void scoring_bands(void) {
+    const struct {
+        f32 angle;
+        s32 distance, accepted, weighted;
+    } cases[] = {
+        {0.0f, 1535, 1, 1535}, {0.0f, 1536, 0, 1536}, {-0.7f, 1000, 1, 1000},
+        {1.5f, 920, 1, 1012},  {-1.5f, 921, 0, 921},  {3.14f, 500, 1, 600},
+        {-3.14f, 512, 0, 512}, {100.0f, 500, 1, 600}, {INFINITY, 512, 0, 512},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        seat(2);
+        s_angle = cases[i].angle;
+        s_brains[0].candidates[0] = &s_players[1];
+        s_brains[0].candidateDistances[0] = cases[i].distance;
+        Test_Check(Nav_EvaluateAttackTarget(&s_brains[0], 0) == cases[i].accepted,
+                   "the angle picks the cutoff");
+        Test_Check(abs(s_brains[0].candidateDistances[0] - cases[i].weighted) <= 1,
+                   "the angle weighs the distance");
+    }
+    seat(2);
+    s_brains[0].candidates[0] = &s_players[1];
+    s_players[1].fxFlags = 0x20;
+    Test_Check(Nav_EvaluateAttackTarget(&s_brains[0], 0) == 0, "a hidden target is never accepted");
+
+    seat(2);
+    s_brains[0].candidates[0] = &s_players[1];
+    s_brains[0].candidateDistances[0] = 1000;
+    s_players[1].computerControlled = 0;
+    (void)Nav_EvaluateAttackTarget(&s_brains[0], 0);
+    Test_Check(abs(s_brains[0].candidateDistances[0] - 800) <= 1,
+               "a human target counts as nearer");
+
+    seat(2);
+    s_routed = 0;
+    s_brains[0].candidates[0] = &s_players[1];
+    s_brains[0].candidateDistances[0] = 3000;
+    s_brains[0].lastAttacker = &s_players[1];
+    s_brains[0].attackedTimer = 451;
+    Test_Check(Nav_EvaluateAttackTarget(&s_brains[0], 0) == 1,
+               "a recent attacker is accepted without a route");
+    s_brains[0].candidateDistances[0] = 3072;
+    Test_Check(Nav_EvaluateAttackTarget(&s_brains[0], 0) == 0,
+               "an attacker past twice the near cutoff is not");
+    s_brains[0].candidateDistances[0] = 100;
+    s_brains[0].attackedTimer = 450;
+    Test_Check(Nav_EvaluateAttackTarget(&s_brains[0], 0) == 0, "an old attack no longer counts");
+}
+
+/** Fills one candidate slot of the first brain with a seated player. */
+static void offer(int slot, int player, s32 distance, int accepted) {
+    s_brains[0].candidates[slot] = &s_players[player];
+    s_brains[0].candidateDistances[slot] = distance;
+    s_brains[0].candidateAccepted[slot] = accepted;
+    s_brains[0].candidateCount = slot + 1;
+}
+
+static void nearest_and_ties(void) {
+    seat(SEATS);
+    AiController *brain = &s_brains[0];
+    Test_Check(Target_FindNearestFlaggedTarget(brain) == -1, "no candidate has no nearest");
+    Test_Check(Target_CountAcceptedTargets(brain) == 0, "no candidate is counted");
+    brain->candidateCount = -5;
+    Test_Check(Target_FindNearestFlaggedTarget(brain) == -1, "a negative count has no nearest");
+
+    for (int slot = 0; slot < SEATS - 1; ++slot) {
+        offer(slot, slot + 1, 700, 1);
+    }
+    Test_Check(Target_FindNearestFlaggedTarget(brain) == 0, "the first of equal distances wins");
+    Test_Check(Target_CountAcceptedTargets(brain) == SEATS - 1, "a full match is counted");
+    brain->candidateDistances[5] = 699;
+    Test_Check(Target_FindNearestFlaggedTarget(brain) == 5, "a nearer candidate wins");
+    brain->candidateAccepted[5] = 0;
+    Test_Check(Target_FindNearestFlaggedTarget(brain) == 0,
+               "an unaccepted candidate is passed over");
+    for (int slot = 0; slot < SEATS - 1; ++slot) {
+        s_players[slot + 1].actor.flags = 0;
+    }
+    Test_Check(Target_FindNearestFlaggedTarget(brain) == -1,
+               "an actor that is no player is not targeted");
+
+    Test_Check(Target_IsPreferredTargetAccepted(brain) == 0, "no preferred target");
+    brain->preferred = &s_players[6];
+    Test_Check(Target_IsPreferredTargetAccepted(brain) == 0, "an unaccepted preferred target");
+    brain->preferred = &s_players[1];
+    Test_Check(Target_IsPreferredTargetAccepted(brain) == 1, "an accepted preferred target");
+}
+
+static void selection(void) {
+    seat(4);
+    AiController *brain = &s_brains[0];
+    Test_Check(Target_UpdateTargetSelection(brain) == 1 && brain->target == NULL,
+               "nothing to select");
+
+    offer(0, 1, 500, 1);
+    offer(1, 2, 500, 1);
+    (void)Target_UpdateTargetSelection(brain);
+    Test_Check(brain->target == &s_players[1], "a tie goes to the first candidate");
+    Test_Check(brain->targetPosition.x == 100.0f, "the target position is copied");
+
+    brain->candidateDistances[1] = 100;
+    (void)Target_UpdateTargetSelection(brain);
+    Test_Check(brain->target == &s_players[1], "a candidate no nearer than the target keeps it");
+
+    s_players[1].health = 0;
+    brain->candidateAccepted[0] = 0;
+    (void)Target_UpdateTargetSelection(brain);
+    Test_Check(brain->target == &s_players[2], "a dead target is dropped");
+
+    s_players[2].fxFlags = 0x20;
+    brain->candidateAccepted[1] = 0;
+    (void)Target_UpdateTargetSelection(brain);
+    Test_Check(brain->target == NULL, "a hidden target is dropped with nothing left");
+
+    seat(4);
+    g_gameSettings.counters.teams = 1;
+    s_players[1].record->rank = s_players[0].record->rank;
+    brain->target = &s_players[1];
+    (void)Target_UpdateTargetSelection(brain);
+    Test_Check(brain->target == NULL, "a team mate is dropped");
+
+    seat(4);
+    offer(0, 1, 100, 1);
+    offer(1, 2, 200, 1);
+    brain->target = &s_players[1];
+    brain->preferred = &s_players[2];
+    s_players[2].actor.position0.x = 100.0f;
+    (void)Target_UpdateTargetSelection(brain);
+    Test_Check(brain->target == &s_players[2], "the preferred target wins an equal distance");
+
+    seat(2);
+    offer(0, 1, 5000, 0);
+    brain->candidateAccepted[0] = 1;
+    s_players[1].actor.position0.x = 4000.0f;
+    brain->target = &s_players[1];
+    brain->state = 1;
+    (void)Target_UpdateTargetSelection(brain);
+    Test_Check(brain->target == NULL, "a pursued target past 3072 units is given up");
+
+    seat(2);
+    offer(0, 1, 100, 1);
+    brain->target = &s_players[1];
+    s_players[1].actor.position0 = (CVector3){NAN, INFINITY, -INFINITY};
+    (void)Target_UpdateTargetSelection(brain);
+    Test_Check(brain->target == &s_players[1], "hostile coordinates keep the only target");
+    Test_Check(isnan(brain->targetPosition.x) && isinf(brain->targetPosition.y),
+               "and are copied as they are");
+}
+
+static void flag_marker(void) {
+    seat(4);
+    void *brain[1] = {&s_players[0]};
+    s_roll = 1.0f;
+    Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(brain) == 0,
+               "no marker is sought outside a flag match");
+    g_gameSettings.counters.m_bCTFOn = 1;
+    Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(brain) == 1, "a high roll seeks the free marker");
+    s_players[0].record->fragTagEnabled = 1;
+    Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(brain) == 0, "a tagged player does not seek");
+    s_players[0].record->fragTagEnabled = 0;
+    s_marker_holder = &s_players[1];
+    Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(brain) == 0, "a carried marker is not sought");
+    s_marker_holder = NULL;
+    s_roll = g_teamMarkerSeekBaseThreshold;
+    Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(brain) == 0,
+               "a roll on the threshold does not seek");
+    s_roll = 1.0f;
+    s_aggression = NAN;
+    Test_Check(Nav_ShouldSeekUnclaimedTeamMarker(brain) == 0, "a NaN aggression does not seek");
+}
+
+int main(void) {
+    collection_counts();
+    scoring_bands();
+    nearest_and_ties();
+    selection();
+    flag_marker();
+    (void)printf("bot_edges_targets: collection, scoring, selection and the flag marker\n");
+    return 0;
+}

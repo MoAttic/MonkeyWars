@@ -66,6 +66,7 @@ void Player_ReleaseObjectHandles(void *player) {
     (void)player;
 }
 void G_SoundStopAll(void) {}
+void R_RigClear(void) {}
 void Cache_ReleaseResource(void *cache, void *resource) {
     (void)cache;
     (void)resource;

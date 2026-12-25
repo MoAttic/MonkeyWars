@@ -76,6 +76,12 @@ int UI_ScreenClose(int owner) {
     return MOTECH_ERR_NOT_FOUND;
 }
 
+int UI_ScreenCut(int owner, UI_CutHow how) {
+    (void)how;
+    s_depth = 0;
+    return UI_ScreenOpen(owner);
+}
+
 int UI_ScreenRefresh(int owner) {
     (void)owner;
     return MOTECH_OK;
@@ -148,9 +154,6 @@ int Players_InputTurn(int delta) {
     return MOTECH_OK;
 }
 void Players_InputsRefresh(void) {}
-int Players_HudTurn(void) {
-    return MOTECH_OK;
-}
 void Players_DeviceTurn(void) {}
 int Players_VibrationTest(void) {
     return MOTECH_OK;
@@ -188,6 +191,9 @@ int Frontend_HasPlayedLevels(void) {
 }
 int Frontend_BeginModeFade(int target) {
     (void)target;
+    return 0;
+}
+int Frontend_EndTitleFade(void) {
     return 0;
 }
 void G_BootPress(void) {}

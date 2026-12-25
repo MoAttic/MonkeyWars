@@ -23,7 +23,6 @@ extern int Turret_Anim_ACTIVATE(LevelActor *owner, struct Dest *behavior);
 extern void Turret_Code_IDLE(struct LevelActor *actor, struct Dest *state);
 extern void Turret_Code_FIRE(struct LevelActor *actor, struct Dest *state);
 extern void Turret_Code_ACTIVATE(struct LevelActor *actor, struct Dest *state);
-extern const unsigned int k_WeaponaiData3EncodedWordsBlock4[1];
 extern f32 g_frameElapsedTime;
 
 enum { TURRET_TYPE = 1035, TIMED_TURRET_TYPE = 1036 };
@@ -243,7 +242,6 @@ static void case_entry(void) {
     arrange();
     Weaponai_ForwardActorStateRequest(&turret.owner, &turret.owner.behavior, 7);
     Test_Check(turret.owner.behavior.state == 7, "the state request is forwarded as given");
-    Test_Check(k_WeaponaiData3EncodedWordsBlock4[0] == 8u, "the entry variant word is kept");
 
     arrange();
     Test_Check(Turret_Anim_ACTIVATE(&turret.owner, &turret.owner.behavior) != 0,

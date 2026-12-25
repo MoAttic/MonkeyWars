@@ -97,6 +97,9 @@ void ClearDepthRect(void *, s32, s32, s32, s32, s32) {}
 void UI_FadeBuilt(u8 alpha) {
     s_veil = alpha;
 }
+bool UI_SceneSettled(int) {
+    return true;
+}
 int G_PauseStartBlack(void) {
     return 0;
 }

@@ -78,9 +78,12 @@ static int wav_of(uint32_t id, void **data, size_t *size)
     const size_t bytes = frames * sizeof *pcm;
     uint8_t *wav = calloc(1, WAV_HEAD + bytes);
     CHECK(wav != nullptr);
-    memcpy(wav, "RIFF", 4);
+    static const uint8_t riff[4] = {'R', 'I', 'F', 'F'};
+    static const uint8_t wave_fmt[8] = {'W', 'A', 'V', 'E', 'f', 'm', 't', ' '};
+    static const uint8_t data_tag[4] = {'d', 'a', 't', 'a'};
+    memcpy(wav, riff, sizeof riff);
     bank_put32(wav + 4, (uint32_t)(WAV_HEAD - 8 + bytes));
-    memcpy(wav + 8, "WAVEfmt ", 8);
+    memcpy(wav + 8, wave_fmt, sizeof wave_fmt);
     bank_put32(wav + 16, 16);
     wav[20] = 1; /* PCM */
     wav[22] = 1; /* mono */
@@ -88,7 +91,7 @@ static int wav_of(uint32_t id, void **data, size_t *size)
     bank_put32(wav + 28, rate * 2);
     wav[32] = 2;
     wav[34] = 16;
-    memcpy(wav + 36, "data", 4);
+    memcpy(wav + 36, data_tag, sizeof data_tag);
     bank_put32(wav + 40, (uint32_t)bytes);
     for (size_t i = 0; i < frames; i++) {
         wav[WAV_HEAD + 2 * i] = (uint8_t)(uint16_t)pcm[i];
@@ -125,10 +128,12 @@ static int read_pack(const MoTechHost *host, const char *path, void **data, size
         results_songs += !menu;
         return copy_of(SONG, sizeof SONG, data, size);
     }
-    unsigned id = 0;
-    if (sscanf(path, "audio/sfx/%x.wav", &id) == 1)
-        return wav_of(id, data, size);
-    return MOTECH_ERR_NOT_FOUND;
+    static const char samples[] = "audio/sfx/";
+    if (strncmp(path, samples, sizeof samples - 1) != 0)
+        return MOTECH_ERR_NOT_FOUND;
+    char *end = nullptr;
+    const unsigned long id = strtoul(path + sizeof samples - 1, &end, 16);
+    return strcmp(end, ".wav") == 0 ? wav_of((uint32_t)id, data, size) : MOTECH_ERR_NOT_FOUND;
 }
 
 static void free_pack(const MoTechHost *host, void *data)

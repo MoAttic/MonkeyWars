@@ -866,6 +866,49 @@ static void test_multibone_part(void) {
 }
 
 /**
+ * Two cartridge wall pieces, placed a cell apart, miss each other by 0.2 units: a half width of 146 at scale 0.35 is 51.1
+ * against the lattice's 51.2. As level props their shared edge is one position, bit for bit, and a corner far from the
+ * lattice stays where the placement put it.
+ */
+static void test_level_weld(void) {
+    Fixture f;
+    fixture_init(&f);
+    const float corner[3][3] = {{-146.0f, 0.0f, 0.0f}, {146.0f, 0.0f, 0.0f}, {-146.0f, 77.0f, 0.0f}};
+    for (int i = 0; i < 3; ++i)
+        memcpy(f.vertices[i].position, corner[i], sizeof corner[i]);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    Test_Check(model != R_MODEL_INVALID, "the wall piece registers");
+    view_with(0, 0.0f, 0.0f);
+    float west[1][16], east[1][16];
+    translation(west[0], 0.0f, 0.0f, 0.0f);
+    translation(east[0], 102.4f, 0.0f, 0.0f);
+    west[0][0] = west[0][5] = west[0][10] = 0.35f;
+    east[0][0] = east[0][5] = east[0][10] = 0.35f;
+
+    for (int level = 0; level <= 1; ++level) {
+        R_ModelState s = plain_state(0);
+        s.level = level != 0;
+        frame_open();
+        Test_Check(R_ModelDraw(model, 0, west, 1, &s) == MOTECH_OK && R_ModelDraw(model, 0, east, 1, &s) == MOTECH_OK,
+                   "two wall pieces draw");
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        Test_Check(packet.list.pass_count == 1 && packet.list.passes[0].mesh.vertex_count == 6, "as one pass");
+        const R_Vertex *v = packet.list.passes[0].mesh.vertices;
+        const float west_edge = fmaxf(v[0].position[0], fmaxf(v[1].position[0], v[2].position[0]));
+        const float east_edge = fminf(v[3].position[0], fminf(v[4].position[0], v[5].position[0]));
+        const float top = fmaxf(v[0].position[1], fmaxf(v[1].position[1], v[2].position[1]));
+        if (level)
+            Test_Check(west_edge == east_edge, "level pieces share their edge exactly, so no pixel falls between");
+        else
+            Test_Check(east_edge - west_edge > 0.19f, "a model that is no level prop is drawn where it is placed");
+        Test_Check(near(top, 77.0f * 0.35f), "a corner far from the lattice stays");
+        R_FramePacketFree(&packet);
+    }
+    R_ModelRelease(model);
+}
+
+/**
  * Fills a column major bone: a quarter turn about z, then a translation.
  *
  * @param m Receives the matrix.
@@ -1205,6 +1248,7 @@ static void run(bool smp) {
     test_register_and_views();
     test_draw_and_refusals();
     test_mixes();
+    test_level_weld();
     test_multibone_part();
     test_multibone_rotation();
     test_lights();

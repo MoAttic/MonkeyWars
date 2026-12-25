@@ -211,6 +211,25 @@ int main(int argc, char **argv) {
         free(pixels);
     }
 
+    /* No post pass paints over the world: a one pixel gap between two depth tested quads at one depth shows the clear
+     * colour. Level seams are closed by the geometry weld (renderer/r_weld.h), never by a pass over the frame. */
+    const float column = 2.0f / (float)SIZE;
+    Quad west, east;
+    make_quad(&west, -0.5f, -0.5f, 0.0f, 0.5f, 0.0f, white);
+    make_quad(&east, column, -0.5f, 0.5f, 0.5f, 0.0f, white);
+    R_Draw west_draw, east_draw;
+    fill_draw(&west_draw, &west, flat);
+    fill_draw(&east_draw, &east, flat);
+    const R_Draw *gap[2] = {&west_draw, &east_draw};
+    snprintf(path, sizeof(path), "%s-gap.ppm", argv[1]);
+    pixels = render(&build, gap, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
+    if (pixels) {
+        expect_pixel(pixels, w, w / 2 - 1, h / 2, 255, 255, 255, 2, "the quad left of the gap draws");
+        expect_pixel(pixels, w, w / 2, h / 2, 0, 0, 0, 0, "the gap column keeps the clear colour");
+        expect_pixel(pixels, w, w / 2 + 1, h / 2, 255, 255, 255, 2, "the quad right of the gap draws");
+        free(pixels);
+    }
+
     /* Vertex factor fog: the vertex alpha is the factor and the quad draws opaque. Half way from red to blue. */
     const float fogged[4] = {1, 0, 0, 0.5f};
     Quad fog_quad;

@@ -35,9 +35,9 @@ Status `open` means the symbol is still in the source as shipped.
 
 ## 2x world target scaling
 
-- `r_renderScale` draws each 3D view into the world target at that scale,
-  seals it, and filters it back over its own clip (`docs/Runner.md`).
-- A single view at 2X draws, seals and filters 4 times the pixels of native.
+- `r_renderScale` draws each 3D view into the world target at that scale
+  and filters it back over its own clip (`docs/Runner.md`).
+- A single view at 2X draws and filters 4 times the pixels of native.
 - Split screen views used to skip the scale. Commit `e64f79f` draws each view
   at the render scale. Commit `5310626` seals the world target before a region
   depth clear at any scale.

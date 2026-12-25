@@ -69,8 +69,8 @@ match that reaches it prints it once. Unpinned, it counts from boot. Use it to c
   times, the peak resident memory and every screen the run showed.
 - The report's `render` entry sums the items, fills, texture rectangles, draws, passes and skipped draws of the
   measured window, read through `cl_runner_render.h`.
-- `r_renderScale` draws every 3D view, alone or in a split screen, into the world target at that scale, seals it there
-  and filters it back over its own clip. A scaled run costs the same per picture whatever the view count.
+- `r_renderScale` draws every 3D view, alone or in a split screen, into the world target at that scale and filters it
+  back over its own clip. A scaled run costs the same per picture whatever the view count.
 
 ## The default set
 

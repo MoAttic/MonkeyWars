@@ -91,6 +91,7 @@ typedef struct R_ModelState {
     bool zbuffer;
     bool preview; /* the game's mark of a menu portrait or model, which the renderer draws as any other */
     bool overlay; /* draws over the 2D of the frame, among parts that share a depth of their own */
+    bool level;   /* a placed level prop, whose corners are welded to the level lattice (r_weld.h) */
     uint64_t owner;
 } R_ModelState;
 

@@ -50,12 +50,9 @@ static void test_join_and_order(void) {
 
 /* Each change keeps the second pass apart from the first. */
 static void test_boundaries(void) {
-    static R_DrawState untested;
-    untested = R_DrawStateFromMaterial(&flat);
-    untested.depth_test = false;
     static const float normals[3][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
     static const R_LightSet lights = {0};
-    enum { CLEAR, VIEWPORT, SCISSOR, PROJECTION, FOG, OVERLAY, LIT, FILTER, DEPTH, TABLE, NO_MESH, CHANGES };
+    enum { CLEAR, VIEWPORT, SCISSOR, PROJECTION, FOG, OVERLAY, LIT, FILTER, TABLE, NO_MESH, CHANGES };
     for (int change = 0; change < CHANGES; ++change) {
         R_CommandList list = {0};
         const R_Pass first = pass_with(&flat);
@@ -73,10 +70,6 @@ static void test_boundaries(void) {
             next.mesh.normals = normals;
             break;
         case FILTER: next.texture_filter = R_TEXFILTER_POINT; break;
-        case DEPTH:
-            next.draw_states = &untested;
-            next.draw_state_count = 1;
-            break;
         case TABLE: next.mesh.textures = other_table; break;
         default: next.has_mesh = false; break;
         }
@@ -84,6 +77,24 @@ static void test_boundaries(void) {
                    "a changed pass state keeps two passes");
         R_Free(&list);
     }
+}
+
+/* A pass that tests depth and one that does not join: each batch keeps its own draw state. */
+static void test_depth_join(void) {
+    static R_DrawState untested;
+    untested = R_DrawStateFromMaterial(&flat);
+    untested.depth_test = false;
+    R_CommandList list = {0};
+    const R_Pass first = pass_with(&flat);
+    R_Pass next = pass_with(&flat);
+    next.draw_states = &untested;
+    next.draw_state_count = 1;
+    Test_Check(R_SubmitPass(&list, &first) && R_SubmitPass(&list, &next) && list.pass_count == 1 && R_Validate(&list),
+               "passes that differ only in depth test join");
+    const R_Pass *joined = &list.passes[0];
+    Test_Check(joined->mesh.batch_count == 2 && joined->draw_states[0].depth_test && !joined->draw_states[1].depth_test,
+               "each batch keeps its depth test");
+    R_Free(&list);
 }
 
 static void test_lit_join(void) {
@@ -182,6 +193,7 @@ static void test_built_draws(void) {
 int main(void) {
     test_join_and_order();
     test_boundaries();
+    test_depth_join();
     test_lit_join();
     test_rewind();
     test_large_frames();

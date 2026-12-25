@@ -46,6 +46,7 @@ typedef struct GeometryDraw {
     bool blend_forced;      /* true to use blend, false to take it from the part flags */
     bool zbuffer;           /* depth test */
     uint64_t owner;         /* interpolation owner key */
+    bool level;             /* a placed level prop, welded to the level lattice (renderer/r_weld.h) */
 } GeometryDraw;
 
 /**

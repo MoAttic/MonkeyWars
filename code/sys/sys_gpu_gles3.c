@@ -18,8 +18,6 @@
 #include "sys_video_policy.h"
 #include "renderer/r_present.h"
 #include "renderer/r_public.h"
-#include "seal_frag.h"
-#include "seal_vert.h"
 #include "triangle_frag.h"
 #include "triangle_vert.h"
 #include <GLES3/gl3.h>
@@ -37,12 +35,6 @@ static GLuint samplers[3][3][2];
 /* target_fbo holds the resolved colour (and a depth renderbuffer for the unsampled case). msaa_fbo holds the multisampled
  * colour and depth the passes draw into when MSAA is on. */
 static GLuint target_fbo, target_color, target_depth;
-/* The world seal (sys_world_seal.h): its program, and the copy of the colour target it reads while it writes the target.
- * A single sampled target keeps its depth in a texture the seal samples (target_depth_texture); a multisampled one
- * resolves partly covered pixels itself and keeps the renderbuffer. */
-static GLuint seal_program, seal_copy;
-static GLint seal_color_location, seal_depth_location;
-static bool target_depth_texture;
 static GLuint msaa_fbo, msaa_color_rb, msaa_depth_rb;
 static GLuint white_texture;
 static GLuint light_texture, caster_texture;
@@ -209,14 +201,8 @@ static GLuint link_program(const unsigned char *vertex_bytes, size_t vertex_size
 static void delete_target(void) {
     if (target_color)
         glDeleteTextures(1, &target_color);
-    if (target_depth && target_depth_texture)
-        glDeleteTextures(1, &target_depth);
-    else if (target_depth)
+    if (target_depth)
         glDeleteRenderbuffers(1, &target_depth);
-    if (seal_copy)
-        glDeleteTextures(1, &seal_copy);
-    seal_copy = 0;
-    target_depth_texture = false;
     if (msaa_color_rb)
         glDeleteRenderbuffers(1, &msaa_color_rb);
     if (msaa_depth_rb)
@@ -226,7 +212,7 @@ static void delete_target(void) {
 }
 
 /**
- * Makes the resolved target, the seal's copy and the multisampled target.
+ * Makes the resolved target and the multisampled target.
  *
  * @param width Target width.
  * @param height Target height.
@@ -248,27 +234,10 @@ static bool target_held(uint32_t width, uint32_t height, uint32_t msaa) {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)width, (GLsizei)height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
     glBindFramebuffer(GL_FRAMEBUFFER, target_fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_color, 0);
-    if (msaa == 1 && seal_program) {
-        /* The world seal samples this depth and reads a copy of the colour. */
-        glGenTextures(1, &target_depth);
-        glBindTexture(GL_TEXTURE_2D, target_depth);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, (GLsizei)width, (GLsizei)height, 0, GL_DEPTH_COMPONENT,
-                     GL_UNSIGNED_INT, NULL);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, target_depth, 0);
-        target_depth_texture = true;
-        glGenTextures(1, &seal_copy);
-        glBindTexture(GL_TEXTURE_2D, seal_copy);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)width, (GLsizei)height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-    } else {
-        glGenRenderbuffers(1, &target_depth);
-        glBindRenderbuffer(GL_RENDERBUFFER, target_depth);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, (GLsizei)width, (GLsizei)height);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, target_depth);
-    }
+    glGenRenderbuffers(1, &target_depth);
+    glBindRenderbuffer(GL_RENDERBUFFER, target_depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, (GLsizei)width, (GLsizei)height);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, target_depth);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         delete_target();
         return Sys_VideoFail("offscreen target incomplete");
@@ -468,14 +437,6 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
     color_location = glGetUniformLocation(program, "color_texture");
     light_location = glGetUniformLocation(program, "light_data");
     caster_location = glGetUniformLocation(program, "caster_data");
-    /* The world seal is an addition: a driver that refuses it draws every frame unsealed. */
-    seal_program = link_program(seal_vert, sizeof(seal_vert), seal_frag, sizeof(seal_frag));
-    if (seal_program) {
-        seal_color_location = glGetUniformLocation(seal_program, "color_image");
-        seal_depth_location = glGetUniformLocation(seal_program, "depth_image");
-    } else {
-        Sys_Log("video: the world seal program was refused, frames draw unsealed");
-    }
     glGenVertexArrays(1, &vao);
     glGenBuffers(1, &vertex_buffer);
     glGenBuffers(1, &index_buffer);
@@ -584,50 +545,12 @@ static GLenum blend_factor_dst(uint32_t mode, bool color) {
 }
 
 /**
- * Seals one run of world passes on the single sampled target (sys_world_seal.h): the colour is copied, the depth texture
- * is taken off the framebuffer so sampling it is no feedback loop, and the seal writes the target inside the run's
- * scissor. The mesh program and its data textures are bound again after it.
- *
- * @param run The run.
- * @param width Target width.
- * @param height Target height.
- */
-static void encode_seal(const SysSealRange *run, int width, int height) {
-    enum { COLOR_UNIT = 0, DEPTH_UNIT = 1, LIGHT_UNIT = 1, FULL_SCREEN_TRIANGLE = 3 };
-    glActiveTexture(GL_TEXTURE0 + COLOR_UNIT);
-    glBindTexture(GL_TEXTURE_2D, seal_copy);
-    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
-    glBindSampler(COLOR_UNIT, 0);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
-    glActiveTexture(GL_TEXTURE0 + DEPTH_UNIT);
-    glBindTexture(GL_TEXTURE_2D, target_depth);
-    glBindSampler(DEPTH_UNIT, 0);
-    glUseProgram(seal_program);
-    glUniform1i(seal_color_location, COLOR_UNIT);
-    glUniform1i(seal_depth_location, DEPTH_UNIT);
-    glDisable(GL_DEPTH_TEST);
-    glDepthMask(GL_FALSE);
-    glDisable(GL_BLEND);
-    glDisable(GL_CULL_FACE);
-    glViewport(0, 0, width, height);
-    glScissor(run->x0, height - run->y1, run->x1 - run->x0, run->y1 - run->y0);
-    glDrawArrays(GL_TRIANGLES, 0, FULL_SCREEN_TRIANGLE);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, target_depth, 0);
-    glUseProgram(program);
-    glActiveTexture(GL_TEXTURE0 + LIGHT_UNIT);
-    glBindTexture(GL_TEXTURE_2D, light_texture);
-    glActiveTexture(GL_TEXTURE0 + COLOR_UNIT);
-}
-
-/**
  * Draws the frame into the target under the context.
  *
  * @param commands The frame.
- * @param seals The runs of world passes to seal.
- * @param seal_count The runs.
  * @return True when drawn.
  */
-static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, size_t seal_count) {
+static bool draw_held(const R_CommandList *commands) {
     const uint64_t start_ns = Sys_Nanoseconds();
     /* One noise seed for the whole frame, so every pass of it shows the same static. */
     const float noise_seed = (float)Sys_NoiseSeed();
@@ -736,11 +659,6 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
     glActiveTexture(GL_TEXTURE0);
     glBindFramebuffer(GL_FRAMEBUFFER, multisampled ? msaa_fbo : target_fbo);
     glEnable(GL_SCISSOR_TEST);
-    /* The runs of world passes the seal follows: none on a multisampled target or with no seal program. */
-    const bool seal_on = !multisampled && target_depth_texture && seal_copy && seal_program;
-    const SysSealRange *seal_ranges = seal_on ? seals : NULL;
-    const size_t seal_range_count = seal_on ? seal_count : 0;
-    size_t next_seal = 0;
     GLuint bound_texture = 0, bound_sampler = 0;
     /* The bytes of the last material block, compared as words so no float is compared through memory. */
     uint32_t bound_uniforms[68];
@@ -924,16 +842,6 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
             glDrawElements(GL_TRIANGLES, (GLsizei)batch->index_count, GL_UNSIGNED_INT,
                            (const void *)((size_t)index_offsets[p] + (size_t)batch->first_index * sizeof(uint32_t)));
         }
-        /* A run of world passes ends here: seal its T junction gaps before the weapon's depth clear or the HUD draws. */
-        if (next_seal < seal_range_count && seal_ranges[next_seal].last_pass == p) {
-            encode_seal(&seal_ranges[next_seal], width, height);
-            ++next_seal;
-            bound_texture = seal_copy;
-            bound_sampler = 0;
-            have_uniforms = false;
-            glBindBufferBase(GL_UNIFORM_BUFFER, 0, camera_block);
-            glBindBufferBase(GL_UNIFORM_BUFFER, 1, material_block);
-        }
     }
     glDisable(GL_SCISSOR_TEST);
     glDepthMask(GL_TRUE);
@@ -983,15 +891,13 @@ static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, 
  * Draws the frame into the target.
  *
  * @param commands The frame.
- * @param seals The runs of world passes to seal.
- * @param seal_count The runs.
  * @return True when drawn.
  */
-static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, size_t seal_count) {
+static bool gpu_draw(const R_CommandList *commands) {
     ContextHold hold;
     if (!hold_begin(&hold))
         return false;
-    const bool ok = draw_held(commands, seals, seal_count);
+    const bool ok = draw_held(commands);
     hold_end(&hold);
     return ok;
 }
@@ -1274,8 +1180,6 @@ static void gpu_close(void) {
             glDeleteVertexArrays(1, &vao);
             if (program)
                 glDeleteProgram(program);
-            if (seal_program)
-                glDeleteProgram(seal_program);
             glDeleteTextures(1, &light_texture);
             glDeleteTextures(1, &caster_texture);
             delete_target();
@@ -1292,7 +1196,6 @@ static void gpu_close(void) {
     window = NULL;
     atomic_store(&context_owner, 0);
     program = vao = vertex_buffer = index_buffer = normal_buffer = camera_block = material_block = 0;
-    seal_program = 0;
     light_texture = caster_texture = 0;
     light_rows = caster_rows = 0;
     target_fbo = target_color = target_depth = msaa_fbo = msaa_color_rb = msaa_depth_rb = 0;

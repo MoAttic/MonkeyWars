@@ -83,7 +83,7 @@ function(rage_define_slices sdl_target)
     set(qcommon_assets "code/qcommon/(pack_mods|com_fs|com_file|com_json)")
     rage_slice_library(rw_sys
         GLOB code/sys/*.c code/qcommon/*.c code/debug/*.c
-        EXCLUDE "code/sys/sys_(video|gpu|world_seal|input|audio)[^/]*$" "code/sys/sys_(game_entry|profiler)\\.c$" "${qcommon_assets}"
+        EXCLUDE "code/sys/sys_(video|gpu|input|audio)[^/]*$" "code/sys/sys_(game_entry|profiler)\\.c$" "${qcommon_assets}"
         LINK ${sdl_target} shimmy motech_netudp Threads::Threads)
     rage_slice_library(rw_assets
         GLOB code/assets/*.c code/qcommon/pack_mods*.c code/qcommon/com_fs*.c code/qcommon/com_file.c
@@ -97,7 +97,7 @@ function(rage_define_slices sdl_target)
         set(gpu_backend code/sys/sys_gpu_sdl.c)
     endif()
     rage_slice_library(rw_renderer
-        GLOB code/renderer/*.c code/sys/sys_video*.c ${gpu_backend} code/sys/sys_world_seal*.c
+        GLOB code/renderer/*.c code/sys/sys_video*.c ${gpu_backend}
         LINK ${sdl_target} shimmy Threads::Threads)
     rage_slice_library(rw_ui GLOB code/ui/*.c code/ui/screens/*.c)
     rage_slice_library(rw_input

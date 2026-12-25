@@ -26,6 +26,7 @@ typedef struct QueuedDraw {
     const void *lights;
     struct LitModel *lit;
     int8_t variation; /* the game queues it as one signed byte */
+    bool level;       /* a placed level prop */
 } QueuedDraw;
 
 static QueuedDraw *s_queue;
@@ -45,9 +46,10 @@ void Geometry_QueueReset(void) { s_queue_count = 0; }
  * @param lights Light record or null.
  * @param lit Light of the placed model, which lives to the flush, or null.
  * @param variation Texture variation: from 0 up, or R_VARIATION_CYCLE or GEOMETRY_VARIATION_FLICKER.
+ * @param level True for a placed level prop, welded to the level lattice.
  */
 void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void *lights, struct LitModel *lit,
-                       int32_t variation) {
+                       int32_t variation, bool level) {
     /* A draw without a placement draws nothing, as Geometry_DrawModelResource has it. */
     if (matrix == NULL)
         return;
@@ -59,7 +61,7 @@ void Geometry_QueueKey(uint32_t key, const void *matrix, int segment, const void
         s_queue = moved;
         s_queue_capacity = grown;
     }
-    s_queue[s_queue_count++] = (QueuedDraw){key, matrix, segment, lights, lit, (int8_t)variation};
+    s_queue[s_queue_count++] = (QueuedDraw){key, matrix, segment, lights, lit, (int8_t)variation, level};
 }
 
 /**
@@ -71,7 +73,7 @@ void Geometry_DrawMaterialGroups(void) {
         for (size_t i = 0; i < s_queue_count; ++i) {
             const QueuedDraw *q = &s_queue[i];
             GeometryDraw draw = {.matrix = q->matrix, .bones = q->bones != 0, .lights = q->lights, .lit = q->lit,
-                                 .variation = q->variation, .owner = 0};
+                                 .variation = q->variation, .owner = 0, .level = q->level};
             Geometry_BlendCurrent(&draw);
             Geometry_DrawKeySweep(q->key, &draw, sweep, 0, 0);
         }
@@ -120,7 +122,7 @@ void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 tex
     Geometry_ModelKeyRegisterIndexedVariant((uint32_t)modelResourceKey, modelIndex, variantIndex);
     resource = (s32 **)Cache_RequestResource(0, modelResourceKey,modelResourceKey, modelResourceSize, 0, 0, &Geometry_ExpandModelWithSentinel, &s_simpModelText, direct);
     if (resource != 0) {
-        Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, 0, lights, NULL, variation);
+        Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, 0, lights, NULL, variation, false);
         Cache_UnlockResource(0, (void *)resource);
     }
 }

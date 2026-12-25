@@ -103,7 +103,7 @@ set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
-# The mesh shaders and the world seal's, compiled from shared bodies via cmake/shaders.cmake.
+# The mesh shaders, compiled from shared bodies via cmake/shaders.cmake.
 include(cmake/shaders.cmake)
 include(cmake/overlays.cmake)
 

@@ -998,7 +998,6 @@ assets code/qcommon/pack_mods*
 
 video code/sys/sys_video*
 video code/sys/sys_gpu*
-video code/sys/sys_world_seal*
 video code/sys/shaders/*
 video code/sys/android/*
 video cmake/shaders.cmake

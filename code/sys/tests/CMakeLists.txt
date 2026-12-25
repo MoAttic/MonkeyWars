@@ -80,7 +80,7 @@ if(RAGE_PROFILER)
 endif()
 
 # The malformed input and boundary tests of the host utility units. They need the whole engine group.
-foreach(module commands file frame_pace options prepack world_seal)
+foreach(module commands file frame_pace options prepack)
     add_executable(sys_test_${module} test_sys_${module}.c)
     target_link_libraries(sys_test_${module} PRIVATE rw_engine)
     target_include_directories(sys_test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests")

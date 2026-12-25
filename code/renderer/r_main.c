@@ -373,14 +373,6 @@ static R_DrawState batch_state(const R_Pass *pass, const R_Batch *batch) {
                                       : R_DrawStateFromMaterial(&pass->mesh.materials[batch->material_index]);
 }
 
-/* True when every batch of the pass has this depth test, so a join never changes which passes the world seal follows. */
-static bool depth_uniform(const R_Pass *pass, bool depth_test) {
-    for (size_t i = 0; i < pass->mesh.batch_count; ++i)
-        if (batch_state(pass, &pass->mesh.batches[i]).depth_test != depth_test)
-            return false;
-    return true;
-}
-
 static bool is_joined(const PassBlock *block, const R_Pass *last) {
     return block->used && last->has_mesh && last->mesh.vertices == block->slots[block->used - 1].vertices;
 }
@@ -399,11 +391,7 @@ static bool joins(const PassBlock *block, const R_Pass *last, const R_Pass *next
         !viewport_equal(&last->viewport, &next->viewport) || !scissor_equal(&last->scissor, &next->scissor) ||
         !fog_equal(&last->fog, &next->fog))
         return false;
-    if (next->lit && (last->lights != next->lights || !floats_equal(last->model, next->model, 16)))
-        return false;
-    const bool depth_test = batch_state(last, &last->mesh.batches[0]).depth_test;
-    /* A joined pass is uniform already, so only a pass still on its caller's arrays is walked. */
-    return (is_joined(block, last) || depth_uniform(last, depth_test)) && depth_uniform(next, depth_test);
+    return !next->lit || (last->lights == next->lights && floats_equal(last->model, next->model, 16));
 }
 
 static bool reserve(void **items, size_t *capacity, size_t need, size_t item_size) {

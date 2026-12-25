@@ -472,6 +472,7 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
     memcpy(state.env, look.env, sizeof state.env);
     state.zbuffer = draw->zbuffer;
     state.owner = draw->owner;
+    state.level = draw->level;
     state.variation = draw->variation == GEOMETRY_VARIATION_FLICKER
                           ? flicker_image(&pack->materials[material], &entry->flicker[material])
                           : draw->variation;

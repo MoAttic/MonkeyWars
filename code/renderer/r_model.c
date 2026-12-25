@@ -20,6 +20,7 @@
 #include "renderer/r_lights.h"
 #include "renderer/r_plugin.h"
 #include "renderer/r_rig.h"
+#include "renderer/r_weld.h"
 #include "sys/sys_engine.h"
 
 #include <math.h>
@@ -1337,6 +1338,8 @@ static int draw_placed(const Model *model, uint32_t part, const Placement *at, c
         const float *m = at->matrices[b];
         placed[v] = p->vertices[v];
         place(m, p->vertices[v].position, placed[v].position);
+        if (state->level)
+            R_Weld(placed[v].position);
         if (lit)
             turn(m, p->mirrored && at->mirrored[b] ? p->mirrored[v] : p->normals[v], normals[v]);
         vertex_shade(p, v, m, state, placed[v].color);

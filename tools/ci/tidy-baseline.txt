@@ -512,7 +512,6 @@ code/sys/sys_prepack.c 22
 code/sys/sys_process.c 12
 code/sys/sys_thread.c 2
 code/sys/sys_video.c 10
-code/sys/sys_world_seal.c 1
 code/sys/tests/probe_sys_frames.c 6
 code/sys/tests/test_capture_policy.c 1
 code/sys/tests/test_config_io.c 12
@@ -624,7 +623,6 @@ tests/test_geometry_part_look.c 3
 tests/test_menu_fire.c 2
 tests/test_prepack.c 4
 tests/test_ui_options.c 9
-tests/test_world_seal.c 4
 tests/text_color/test_text_color.c 2
 tests/texture_animation/test_texture_animation.c 2
 tests/track_camera/test_track_camera.c 1

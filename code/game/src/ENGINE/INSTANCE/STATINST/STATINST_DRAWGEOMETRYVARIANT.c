@@ -36,7 +36,6 @@ extern void Cache_MarkResourceInUse(s32, void *);
 extern void Cache_ReplaceResourcePairFirst(s32 unusedCache, void *resourcePair, void *replacementResource);
 
 struct LitModel;
-extern void Geometry_QueueModelInstance(void **, void *, s32, void *, struct LitModel *, s32);
 
 extern void Cache_UnlockResource(void *, void *);
 
@@ -152,9 +151,9 @@ void Statinst_DrawGeometryVariant(PlacedProp *owner, s32 unused, s32 variation, 
     }
     LitModel *light = Statinst_RequestLight(owner, instance);
     if (g_menuModelFillEnabled != 0) {
-        Geometry_DrawModelResource(instance, owner->transform, 0, 0, light, variation);
+        Geometry_DrawLevelModel(instance, owner->transform, light, variation);
     } else {
-        Geometry_QueueModelInstance(instance, owner->transform, 0, 0, light, variation);
+        Geometry_QueueLevelModel(instance, owner->transform, light, variation);
     }
     Cache_UnlockResource(0, instance);
     owner->colorFrame = (u8)g_gameFrameCounter;

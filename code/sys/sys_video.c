@@ -17,7 +17,6 @@
 #include "sys_prewarm_pace.h"
 #include "sys_boot_bar.h"
 #include "sys_video_policy.h"
-#include "sys_world_seal.h"
 #include <fenv.h>
 #include <math.h>
 #include <stdatomic.h>
@@ -53,8 +52,6 @@ static bool resources_ready;
 static size_t resources_count;
 static R_RenderStats headless_stats;
 static bool headless_has_stats;
-static SysSealRange *seal_ranges;
-static size_t seal_range_count, seal_range_capacity;
 static Sys_PresentMode present_mode = SYS_PRESENT_VSYNC;
 static Sys_LifecycleHook lifecycle_hook;
 static void *lifecycle_context;
@@ -349,8 +346,8 @@ bool Sys_GetRenderStats(R_RenderStats *stats) {
 }
 
 /**
- * Draws one command list: validates it, sizes the target from the window, finds the runs of world passes to seal and
- * hands the frame to the device. A headless run only counts the frame.
+ * Draws one command list: validates it, sizes the target from the window and hands the frame to the device. A headless
+ * run only counts the frame.
  *
  * @param commands The frame.
  * @return True when the frame was drawn, or skipped for the loading bar.
@@ -391,13 +388,7 @@ static bool render_masked(const R_CommandList *commands) {
     Sys_VideoStageSet("prepare render targets");
     if (!ensure_target(width, height))
         return Sys_VideoFail("prepare render targets");
-    /* The runs of world passes the seal follows: none when the frame is multisampled. The device seals only a run it can. */
-    seal_range_count = 0;
-    if (msaa_samples == 1 && commands->pass_count &&
-        !Sys_WorldSealRanges(commands->passes, commands->pass_count, width, height, &seal_ranges, &seal_range_count,
-                             &seal_range_capacity, SDL_realloc))
-        return Sys_VideoFail("find the world runs to seal");
-    if (!gpu->draw(commands, seal_ranges, seal_range_count))
+    if (!gpu->draw(commands))
         return false;
     if (!frame_skipped)
         has_frame = true;
@@ -1425,9 +1416,6 @@ void Sys_VideoShutdown(void) {
     sys_window = NULL;
     SDL_SetAtomicInt(&cached_window_w, 0);
     SDL_SetAtomicInt(&cached_window_h, 0);
-    SDL_free(seal_ranges);
-    seal_ranges = NULL;
-    seal_range_count = seal_range_capacity = 0;
     target_valid = false;
     target_width = target_height = 0;
     target_msaa = 1;

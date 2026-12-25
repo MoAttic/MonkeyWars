@@ -8,5 +8,9 @@ void Geometry_DrawTintedModelParts(void **resource, void *owner, void *matrix, s
 /* lit is the light of the placed model (Lighting_RequestLitModel), or null for a model its light record lights. */
 struct LitModel;
 void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit, s32 variation);
+/* A placed level prop, drawn at once or queued for the next flush. Its corners are welded to the level lattice
+ * (renderer/r_weld.h), so neighbouring props meet with no seam. */
+void Geometry_DrawLevelModel(void **resource, void *matrix, struct LitModel *lit, s32 variation);
+void Geometry_QueueLevelModel(void **resource, void *matrix, struct LitModel *lit, s32 variation);
 void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 variation);
 #endif

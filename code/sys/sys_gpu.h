@@ -16,7 +16,6 @@
 
 #include "renderer/r_public.h"
 #include "sys/sys_public.h"
-#include "sys/sys_world_seal.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -53,8 +52,8 @@ typedef struct Sys_GpuDevice {
     bool (*target)(uint32_t width, uint32_t height, uint32_t msaa);
     /** Replaces the texture set with mesh's textures, keeping the first keep. */
     bool (*upload)(const R_Mesh *mesh, size_t keep);
-    /** Draws the frame into the target. The seals are the runs of world passes to seal, none when the frame is not sealed. */
-    bool (*draw)(const R_CommandList *commands, const SysSealRange *seals, size_t seal_count);
+    /** Draws the frame into the target. */
+    bool (*draw)(const R_CommandList *commands);
     /** Shows the target in the window with the present mode. */
     bool (*present)(Sys_PresentMode mode);
     /** Reads the target as tightly packed RGB rows from the top, in memory freed with SDL_free. */

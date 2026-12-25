@@ -28,7 +28,6 @@ extern LitModel *Statinst_RequestLight(PlacedProp *owner, void **geometry);
 
 
 struct LitModel;
-extern void Geometry_QueueModelInstance(void **, void *, s32, void *, struct LitModel *, s32);
 
 static inline int select_key(StaticModelAnimationDescriptor *descriptor, u32 timer) {
  int key;
@@ -165,9 +164,9 @@ void Statinst_DrawDistanceFadedModel(PlacedProp *owner) {
     if (instance != 0) {
         LitModel *light = Statinst_RequestLight(owner, instance);
         if (g_menuModelFillEnabled != 0) {
-            Geometry_DrawModelResource(instance, owner->transform, 0, 0, light, variation);
+            Geometry_DrawLevelModel(instance, owner->transform, light, variation);
         } else {
-            Geometry_QueueModelInstance(instance, owner->transform, 0, 0, light, variation);
+            Geometry_QueueLevelModel(instance, owner->transform, light, variation);
         }
         Cache_UnlockResource(0, instance);
         owner->colorFrame = (u8)g_gameFrameCounter;
@@ -194,9 +193,9 @@ void Statinst_DrawModel(PlacedProp *owner) {
     }
     LitModel *light = Statinst_RequestLight(owner, instance);
     if (g_menuModelFillEnabled != 0) {
-        Geometry_DrawModelResource(instance, owner->transform, 0, 0, light, variation);
+        Geometry_DrawLevelModel(instance, owner->transform, light, variation);
     } else {
-        Geometry_QueueModelInstance(instance, owner->transform, 0, 0, light, variation);
+        Geometry_QueueLevelModel(instance, owner->transform, light, variation);
     }
     Cache_UnlockResource(0, instance);
     owner->colorFrame = (u8)g_gameFrameCounter;

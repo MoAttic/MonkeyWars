@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The prewarm states, the sampler slots and the seal's copy region (sys/sys_pipeline_states.h), each branch. */
+/* The prewarm states and the sampler slots (sys/sys_pipeline_states.h), each branch. */
 #include "renderer/r_public.h"
 #include "sys/sys_pipeline_states.h"
 #include <stdio.h>
@@ -21,12 +21,6 @@ static bool has_state(uint32_t combiner, bool test, bool write, uint32_t blend) 
             return true;
     }
     return false;
-}
-
-static bool region_is(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t w, uint32_t h, SysCopyRegion want) {
-    SysCopyRegion got;
-    return sys_seal_copy_region(x0, y0, x1, y1, w, h, &got) && got.x == want.x && got.y == want.y &&
-           got.width == want.width && got.height == want.height;
 }
 
 int main(void) {
@@ -68,19 +62,6 @@ int main(void) {
                 seen |= 1u << slot;
             }
     check(seen == (1u << (uint32_t)SYS_PIPELINE_SAMPLERS) - 1u, "the slots have no gap");
-
-    /* four players on a 20000 by 10984 target: each run copies its own panel and the seal's reach, not the whole target */
-    check(region_is(0, 0, 10000, 5492, 20000, 10984, (SysCopyRegion){0, 0, 10002, 5494}), "the top left panel");
-    check(region_is(10000, 5492, 20000, 10984, 20000, 10984, (SysCopyRegion){9998, 5490, 10002, 5494}),
-          "the bottom right panel");
-    check(region_is(0, 0, 1337, 777, 1337, 777, (SysCopyRegion){0, 0, 1337, 777}), "a whole target run is the target");
-    check(region_is(100, 200, 101, 201, 419, 1999, (SysCopyRegion){98, 198, 5, 5}), "one pixel and its reach");
-    check(region_is(INT32_MIN, INT32_MIN, INT32_MAX, INT32_MAX, 419, 1999, (SysCopyRegion){0, 0, 419, 1999}),
-          "edges at the integer limits are cut to the target");
-    SysCopyRegion region = {7, 7, 7, 7};
-    check(!sys_seal_copy_region(500, 0, 600, 10, 419, 1999, &region) && region.x == 7, "a run right of the target");
-    check(!sys_seal_copy_region(0, 3000, 10, 3010, 419, 1999, &region), "a run below the target");
-    check(!sys_seal_copy_region(0, 0, 10, 10, 0, 0, &region), "an empty target");
 
     if (failures)
         return EXIT_FAILURE;

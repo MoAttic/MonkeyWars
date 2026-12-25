@@ -32,6 +32,8 @@ extern void Weapon_DrawWeaponLookupModel(struct LevelActor *, struct Dest *, str
 extern void Particle_DrawSprite(Shared_Particle *, GameplayCamera *);
 extern void Fx_DrawTexturedRibbon(RibbonWorld *, ItemMenuRenderNode *, GameplayCamera *);
 extern void Fx_DrawColoredRibbon(RibbonWorld *, ItemMenuRenderNode *, GameplayCamera *);
+extern void Geometry_BeginModelBatch(void);
+extern void Geometry_FlushModelBatch(void);
 extern void Effect_Begin(void);
 extern void Effect_SetVertexColor(bool);
 extern u32 g_gameLoopFrameCount;
@@ -211,6 +213,31 @@ static void check_weapon(void)
     Test_Check(combiner_shows(ds, black, white, (const float[4]){60, 0, 0, 255}), "a black texel is the dark red");
     Test_Check(combiner_shows(ds, half_clear, white, (const float[4]){255, 40, 20, 127.5f}), "the texel gives the alpha");
     Test_Check(ds->blend_mode == R_BLEND_ALPHA, "the blade blends");
+}
+
+/** A level prop draw welds its corners to the level lattice, at once or queued. Any other draw keeps the placement. */
+static void check_level_weld(void)
+{
+    const float shifted[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.2f, 0, 0, 1};
+    static PackedMatrixWords off;
+    Graphu64_ConvertMatrixToFixed((void *)shifted, &off);
+
+    frame_open();
+    Geometry_DrawModelResource((void **)&blade, &off, 0, nullptr, nullptr, 0);
+    const float kept = frame_close(1, "a model draw is one pass")->mesh.vertices[0].position[0];
+    Test_Check(kept > 0.19f && kept < 0.21f, "a model draw keeps the corner where the placement puts it");
+
+    frame_open();
+    Geometry_DrawLevelModel((void **)&blade, &off, nullptr, 0);
+    Test_Check(frame_close(1, "a level draw is one pass")->mesh.vertices[0].position[0] == 0.0f,
+               "a level draw welds the corner to the lattice");
+
+    frame_open();
+    Geometry_BeginModelBatch();
+    Geometry_QueueLevelModel((void **)&blade, &off, nullptr, 0);
+    Geometry_FlushModelBatch();
+    Test_Check(frame_close(1, "a queued level draw is one pass")->mesh.vertices[0].position[0] == 0.0f,
+               "a queued level draw welds the corner too");
 }
 
 /** A flickering draw shows a random image on the first game frame of a step and the counted one after it. */
@@ -425,6 +452,7 @@ int main(void)
     Graphu64_ConvertMatrixToFixed(identity, &placement);
 
     check_weapon();
+    check_level_weld();
     check_flicker();
     check_sprite();
     check_ribbon();

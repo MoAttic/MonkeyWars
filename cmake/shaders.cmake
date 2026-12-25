@@ -19,7 +19,7 @@ file(READ "${shader_prologue}" shader_prologue_text)
 file(MAKE_DIRECTORY "${shader_gen}")
 
 foreach(stage vert frag)
-    foreach(shader triangle seal)
+    foreach(shader triangle)
         set(body "${shader_dir}/${shader}.${stage}")
         set(joined "${shader_gen}/${shader}.${stage}.glsl")
         set(output "${shader_gen}/${shader}_${stage}.h")

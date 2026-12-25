@@ -51,7 +51,7 @@ static const char TABLE[] =
                                                                                                            "a.wav",
                                                                                                            1,
                                                                                                            true,
-                                                                                                           63, 64, 32767, 3) "," CUE(36, "a.wav", 1, true, 0, 1, -32768, 3) "," CUE(4294967295, "a.wav", 1, true, 0, 64, 0, 3) "],\"tracks\":[" TRACK(1, "song.mid", 1, 0) "," TRACK(2,
+                                                                                                           63, 64, 32767, 3) "," CUE(36, "a.wav", 1, true, 0, 1, -32768, 3) "," CUE(65535, "a.wav", 1, true, 0, 64, 0, 3) "],\"tracks\":[" TRACK(1, "song.mid", 1, 0) "," TRACK(2,
                                                                                                                                                                                                                                                                                      "song.mid",
                                                                                                                                                                                                                                                                                      0.5, 4294967295) "," TRACK(3,
                                                                                                                                                                                                                                                                                                                 "cut.mid",
@@ -291,7 +291,7 @@ static void check_cue_documents(void) {
     for (size_t i = 0; i < table.cue_count; i++)
         CHECK(S_CuesCue(&table, table.cues[i].id) == &table.cues[i]);
     CHECK(S_CuesCue(&table, 0) == nullptr && S_CuesCue(&table, 15) == nullptr);
-    CHECK(S_CuesCue(&table, INT32_MAX) == nullptr && S_CuesCue(&table, UINT32_MAX) != nullptr);
+    CHECK(S_CuesCue(&table, INT32_MAX) == nullptr && S_CuesCue(&table, 65535) != nullptr);
     CHECK(S_CuesTrack(&table, 0) == nullptr && S_CuesTrack(&table, 5) == nullptr);
     CHECK(S_CuesTrack(&table, UINT32_MAX) == nullptr && S_CuesTrack(&table, 4) != nullptr);
     CHECK(S_CuesCue(nullptr, 1) == nullptr && S_CuesTrack(nullptr, 1) == nullptr);
@@ -474,7 +474,7 @@ static void check_routing(void) {
     CHECK(S_EventPlay(32, &flat, &voice) == MOTECH_ERR_INVALID);
     CHECK(S_EventPlay(999, &flat, &voice) == MOTECH_ERR_NOT_FOUND);
     CHECK(voice == 37 && errors == 4);
-    static const uint32_t playable[] = {33, 34, 35, 36, UINT32_MAX};
+    static const uint32_t playable[] = {33, 34, 35, 36, 65535};
     for (size_t i = 0; i < sizeof playable / sizeof playable[0]; i++) {
         CHECK(S_EventPlay(playable[i], &flat, &voice) == MOTECH_OK);
         cut(voice);

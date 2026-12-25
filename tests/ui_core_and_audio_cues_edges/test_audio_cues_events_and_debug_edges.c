@@ -48,11 +48,11 @@ static int parse(const char *json) {
 }
 
 static void check_cue_table(void) {
-    static const char text[] = TABLE(CUE("4294967295") "," CUE("0") "," CUE(
-        "2147483647") "," CUE_AT("7", "quiet.wav", "0", "false", "0", "0", "0", "4"));
+    static const char text[] = TABLE(CUE("65535") "," CUE("0") "," CUE(
+        "32767") "," CUE_AT("7", "quiet.wav", "0", "false", "0", "0", "0", "4"));
     S_CueTable table;
     CHECK(S_CuesParse(text, strlen(text), &table, nullptr, 0) == MOTECH_OK && table.cue_count == 4);
-    static const uint32_t ids[] = {0, 7, INT32_MAX, UINT32_MAX};
+    static const uint32_t ids[] = {0, 7, INT16_MAX, UINT16_MAX};
     for (size_t i = 0; i < COUNT(ids); i++) {
         const S_Cue *cue = S_CuesCue(&table, ids[i]);
         CHECK(cue && cue->id == ids[i]);
@@ -75,6 +75,7 @@ static void check_cue_table(void) {
         "{\"cues\":[]}",
         TABLE("7"),
         TABLE(CUE("-1")),
+        TABLE(CUE("65536")),
         TABLE(CUE("4294967296")),
         TABLE(CUE("1.5")),
         TABLE(CUE("\"1\"")),

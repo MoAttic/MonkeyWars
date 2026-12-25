@@ -132,7 +132,7 @@ static void check_hostile_descriptions(void) {
         CHECK(S_MixerPlay(m, &gain) == MOTECH_ERR_INVALID);
         CHECK(S_MixerPlay(m, &pan) == MOTECH_ERR_INVALID);
     }
-    const MoTechPlayDesc class_over = {&good, MOTECH_AUDIO_MUSIC + 1, 1.0f, 0.0f, true};
+    const MoTechPlayDesc class_over = {&good, MOTECH_AUDIO_VOICE + 1, 1.0f, 0.0f, true};
     const MoTechPlayDesc class_max = {&good, UINT32_MAX, 1.0f, 0.0f, true};
     const MoTechPlayDesc no_pcm = {nullptr, MOTECH_AUDIO_SFX, 1.0f, 0.0f, true};
     CHECK(S_MixerPlay(m, &class_over) == MOTECH_ERR_INVALID);

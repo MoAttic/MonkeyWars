@@ -69,7 +69,8 @@ static void check_limits(void)
     char why[160];
     S_CueTable table;
 
-    CHECK(parse_row("4294967295", "a", "0") == MOTECH_OK);
+    CHECK(parse_row("65535", "a", "0") == MOTECH_OK);
+    CHECK(parse_row("65536", "a", "1") == MOTECH_ERR_FORMAT);
     CHECK(parse_row("4294967296", "a", "1") == MOTECH_ERR_FORMAT);
     CHECK(parse_row("1.5", "a", "1") == MOTECH_ERR_FORMAT);
     CHECK(parse_row("1", "a", "1e39") == MOTECH_ERR_FORMAT);

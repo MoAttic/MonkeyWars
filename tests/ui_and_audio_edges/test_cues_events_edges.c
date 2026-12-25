@@ -52,6 +52,7 @@ static void parser_refuses_malformed_documents(void) {
         TABLE("null"),
         TABLE("{}"),
         TABLE(CUE(-1)),
+        TABLE(CUE(65536)),
         TABLE(CUE(4294967296)),
         TABLE(CUE(1.5)),
         TABLE(CUE("1")),
@@ -127,7 +128,7 @@ static void parser_holds_each_bound(void) {
 }
 
 static void parser_takes_arguments_and_lookups_at_the_edges(void) {
-    static const char good[] = "{\"cues\":[" CUE(4294967295) "," CUE(0) "," CUE(
+    static const char good[] = "{\"cues\":[" CUE(65535) "," CUE(0) "," CUE(
         37) "],\"tracks\":["
             "{\"id\":37,\"path\":\"t\",\"gain\":1,\"loop\":false,\"fade_ms\":0}]}";
     S_CueTable table;
@@ -145,8 +146,8 @@ static void parser_takes_arguments_and_lookups_at_the_edges(void) {
     CHECK(S_CuesParse("{}", 2, &table, tight, 0) == MOTECH_ERR_FORMAT && tight[3] == 'x');
 
     CHECK(parsed(good, &table) == MOTECH_OK && table.cue_count == 3 && table.track_count == 1);
-    CHECK(S_CuesCue(&table, 0) && S_CuesCue(&table, 37) && S_CuesCue(&table, UINT32_MAX));
-    CHECK(!S_CuesCue(&table, 1) && !S_CuesCue(&table, 36) && !S_CuesCue(&table, UINT32_MAX - 1));
+    CHECK(S_CuesCue(&table, 0) && S_CuesCue(&table, 37) && S_CuesCue(&table, UINT16_MAX));
+    CHECK(!S_CuesCue(&table, 1) && !S_CuesCue(&table, 36) && !S_CuesCue(&table, UINT16_MAX - 1));
     CHECK(S_CuesTrack(&table, 37) && !S_CuesTrack(&table, 0));
     S_CuesFree(&table);
     S_CuesFree(&table);
@@ -381,7 +382,7 @@ static void listeners_are_checked(void) {
 static void voices_and_music_refuse_bad_values(void) {
     static const uint32_t handles[] = {0, 1, 984, INT32_MAX, (uint32_t)INT32_MAX + 1u, UINT32_MAX};
     const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
-    attach("{\"cues\":[],\"tracks\":[{\"id\":4294967295,\"path\":\"t\",\"gain\":1,\"loop\":false,"
+    attach("{\"cues\":[],\"tracks\":[{\"id\":65535,\"path\":\"t\",\"gain\":1,\"loop\":false,"
            "\"fade_ms\":4294967295}]}");
     for (size_t i = 0; i < COUNT(handles); i++) {
         CHECK(S_EventStop(handles[i]) == MOTECH_ERR_NOT_FOUND);
@@ -395,7 +396,7 @@ static void voices_and_music_refuse_bad_values(void) {
     CHECK(S_MusicTrack(0, -0.0f, false) == MOTECH_ERR_NOT_FOUND);
     CHECK(S_MusicTrack(37, 1.0f, true) == MOTECH_ERR_NOT_FOUND && pack.errors == 2);
     /* the closed mixer refuses the song, so no track comes into force */
-    CHECK(S_MusicTrack(UINT32_MAX, 1.0f, false) == MOTECH_ERR_CONTRACT);
+    CHECK(S_MusicTrack(UINT16_MAX, 1.0f, false) == MOTECH_ERR_CONTRACT);
     CHECK(S_MusicEnd() == MOTECH_OK);
     CHECK(S_MusicFade(NAN, UINT32_MAX) == MOTECH_ERR_CONTRACT);
     CHECK(S_EffectMix(INFINITY) == MOTECH_ERR_CONTRACT);

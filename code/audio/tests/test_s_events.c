@@ -184,12 +184,14 @@ static void check_hostile(void)
     CHECK(S_EventSet(UINT32_MAX, &flat) == MOTECH_ERR_NOT_FOUND);
     CHECK(S_EventSet(0, &flat) == MOTECH_ERR_NOT_FOUND);
 
-    static const float pans[] = {2.0f, -2.0f, INFINITY, -INFINITY, NAN};
+    static const float pans[] = {2.0f, -2.0f, INFINITY, -INFINITY};
+    float loud = NAN, balance = NAN;
     for (size_t i = 0; i < sizeof pans / sizeof pans[0]; i++) {
-        float loud = NAN, balance = NAN;
         S_EventBalance(pans[i], &loud, &balance);
         CHECK(near(loud, 1.0f) && near(fabsf(balance), 1.0f));
     }
+    S_EventBalance(NAN, &loud, &balance);
+    CHECK(near(loud, sinf(0.78539816f)) && balance == 0.0f);
     CHECK(near(S_EventFalloff(INFINITY, S_FALLOFF_PLAIN), 0.0f));
     CHECK(near(S_EventFalloff(-INFINITY, S_FALLOFF_PLAIN), 1.0f));
     CHECK(near(S_EventFalloff(0.0f, S_FALLOFF_COUNT), 0.0f));

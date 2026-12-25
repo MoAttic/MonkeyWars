@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "audio/s_events.h"
+#include "audio/s_out_sdl.h"
 #include "audio/s_plugin.h"
 #include "audio/s_thread.h"
 #include "det.h"

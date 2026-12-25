@@ -516,13 +516,15 @@ static void * credits[] = {
     "", "VISIT OUR WEBSITE AT WWW.ACCLAIM.NET", NULL,
 };
 
-void *g_creditsLocalizedLines[] = {credits};
-static void * characterNames[] = {
-    "TUROK", "MANTID DRONE", "CAMPAIGNER", "FIREBORN",
-    "MANTID SOLDIER", "ADON", "LORD OF THE DEAD", "ELITE GUARD",
-    "GUARDIAN", "JUGGERNAUT", "OBLIVION SPAWN", "BASTILLE",
-    "SYRA", "SYMBIONT", "TAL SET", "RAPTOR",
-    "MANTID MITES",
+void *g_creditsLocalizedLines[] = {(void *)credits};
+/* One name pointer. A record that keeps a name list points at its first slot. */
+struct NameSlot { void *text; };
+static struct NameSlot characterNames[] = {
+    {"TUROK"}, {"MANTID DRONE"}, {"CAMPAIGNER"}, {"FIREBORN"},
+    {"MANTID SOLDIER"}, {"ADON"}, {"LORD OF THE DEAD"}, {"ELITE GUARD"},
+    {"GUARDIAN"}, {"JUGGERNAUT"}, {"OBLIVION SPAWN"}, {"BASTILLE"},
+    {"SYRA"}, {"SYMBIONT"}, {"TAL SET"}, {"RAPTOR"},
+    {"MANTID MITES"},
 };
 
 struct ResultsHeadingCharacter g_resultCharacterHeadings[] = {
@@ -720,13 +722,13 @@ static uintptr_t weaponStates[] = {
     0, 0, 0, 0, 0,
 };
 
-static void * weaponNames[] = {
-    "WARHAMMER", "BOOMERANG", "TEK CROSSBOW", "MAG 60",
-    "SHOTGUN", "ASSAUlT RIFLE", "MINIGUN", "PLASMA RIFLE",
-    "FREEZE GUN", "FLARE GUN", "GRENADES", "SCORPION",
-    "NAPALM GEL", "EMACIATOR", "INFLATOR", "CHEST BURSTER",
-    "RAPTOR CLAW", "MITE BITE", "CEREBRAL BORE", "PFM MINE",
-    "IRON CLAW", "SENTRY TURRET",
+static struct NameSlot weaponNames[] = {
+    {"WARHAMMER"}, {"BOOMERANG"}, {"TEK CROSSBOW"}, {"MAG 60"},
+    {"SHOTGUN"}, {"ASSAUlT RIFLE"}, {"MINIGUN"}, {"PLASMA RIFLE"},
+    {"FREEZE GUN"}, {"FLARE GUN"}, {"GRENADES"}, {"SCORPION"},
+    {"NAPALM GEL"}, {"EMACIATOR"}, {"INFLATOR"}, {"CHEST BURSTER"},
+    {"RAPTOR CLAW"}, {"MITE BITE"}, {"CEREBRAL BORE"}, {"PFM MINE"},
+    {"IRON CLAW"}, {"SENTRY TURRET"},
 };
 
 static WeaponRecord weapons[] = {

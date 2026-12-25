@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include <stdint.h>
 #include "include_asm.h"
 #include "COMMON/OBJRECAT4V7.H"
@@ -179,10 +180,14 @@ void Graphu64_ComputeViewMatrix(MatrixF *mtx, CVector3 *eye, CVector3 *target, C
     }
 
     Graphu64_CrossVectors(&upward, &forward, &right);
-    length = 1.0f / sqrtf(upward.x * upward.x + upward.y * upward.y + upward.z * upward.z);
-    upward.x *= length;
-    upward.y *= length;
-    upward.z *= length;
+    /* The fallback axes can be parallel, which leaves a zero cross product: keep it instead of dividing by zero. */
+    length = sqrtf(upward.x * upward.x + upward.y * upward.y + upward.z * upward.z);
+    if (length != 0.0f) {
+        length = 1.0f / length;
+        upward.x *= length;
+        upward.y *= length;
+        upward.z *= length;
+    }
 
     mtx->m[0][0] = right.x;
     mtx->m[1][0] = right.y;
@@ -205,15 +210,15 @@ void Graphu64_ComputeViewMatrix(MatrixF *mtx, CVector3 *eye, CVector3 *target, C
 /** Multiply two affine 4x4 matrices into the output matrix. */
 void Graphu64_MultiplyAffineMatrices(f32 *out, f32 *left, f32 *right)
 {
-    out[(0) * 4 + (0)] = (left[(0) * 4] * right[(0)]) + (left[(0) * 4 + 1] * right[4 + (0)]) + (left[(0) * 4 + 2] * right[8 + (0)]);
-    out[(0) * 4 + (1)] = (left[(0) * 4] * right[(1)]) + (left[(0) * 4 + 1] * right[4 + (1)]) + (left[(0) * 4 + 2] * right[8 + (1)]);
-    out[(0) * 4 + (2)] = (left[(0) * 4] * right[(2)]) + (left[(0) * 4 + 1] * right[4 + (2)]) + (left[(0) * 4 + 2] * right[8 + (2)]);
-    out[(1) * 4 + (0)] = (left[(1) * 4] * right[(0)]) + (left[(1) * 4 + 1] * right[4 + (0)]) + (left[(1) * 4 + 2] * right[8 + (0)]);
-    out[(1) * 4 + (1)] = (left[(1) * 4] * right[(1)]) + (left[(1) * 4 + 1] * right[4 + (1)]) + (left[(1) * 4 + 2] * right[8 + (1)]);
-    out[(1) * 4 + (2)] = (left[(1) * 4] * right[(2)]) + (left[(1) * 4 + 1] * right[4 + (2)]) + (left[(1) * 4 + 2] * right[8 + (2)]);
-    out[(2) * 4 + (0)] = (left[(2) * 4] * right[(0)]) + (left[(2) * 4 + 1] * right[4 + (0)]) + (left[(2) * 4 + 2] * right[8 + (0)]);
-    out[(2) * 4 + (1)] = (left[(2) * 4] * right[(1)]) + (left[(2) * 4 + 1] * right[4 + (1)]) + (left[(2) * 4 + 2] * right[8 + (1)]);
-    out[(2) * 4 + (2)] = (left[(2) * 4] * right[(2)]) + (left[(2) * 4 + 1] * right[4 + (2)]) + (left[(2) * 4 + 2] * right[8 + (2)]);
+    out[0] = (left[0] * right[0]) + (left[1] * right[4]) + (left[2] * right[8]);
+    out[1] = (left[0] * right[1]) + (left[1] * right[5]) + (left[2] * right[9]);
+    out[2] = (left[0] * right[2]) + (left[1] * right[6]) + (left[2] * right[10]);
+    out[4] = (left[4] * right[0]) + (left[5] * right[4]) + (left[6] * right[8]);
+    out[5] = (left[4] * right[1]) + (left[5] * right[5]) + (left[6] * right[9]);
+    out[6] = (left[4] * right[2]) + (left[5] * right[6]) + (left[6] * right[10]);
+    out[8] = (left[8] * right[0]) + (left[9] * right[4]) + (left[10] * right[8]);
+    out[9] = (left[8] * right[1]) + (left[9] * right[5]) + (left[10] * right[9]);
+    out[10] = (left[8] * right[2]) + (left[9] * right[6]) + (left[10] * right[10]);
     out[12] = (left[12] * right[0]) + (left[13] * right[4]) +
               (left[14] * right[8]) + right[12];
     out[13] = (left[12] * right[1]) + (left[13] * right[5]) +
@@ -226,22 +231,22 @@ void Graphu64_MultiplyAffineMatrices(f32 *out, f32 *left, f32 *right)
 /** Multiply two column-addressed 4x4 matrices into the output matrix. */
 void Graphu64_MultiplyMatrices(f32 *out, f32 *left, f32 *right)
 {
-    out[(0) * 4 + (0)] = (left[(0) * 4] * right[(0)]) + (left[(0) * 4 + 1] * right[4 + (0)]) + (left[(0) * 4 + 2] * right[8 + (0)]) + (left[(0) * 4 + 3] * right[12 + (0)]);
-    out[(0) * 4 + (1)] = (left[(0) * 4] * right[(1)]) + (left[(0) * 4 + 1] * right[4 + (1)]) + (left[(0) * 4 + 2] * right[8 + (1)]) + (left[(0) * 4 + 3] * right[12 + (1)]);
-    out[(0) * 4 + (2)] = (left[(0) * 4] * right[(2)]) + (left[(0) * 4 + 1] * right[4 + (2)]) + (left[(0) * 4 + 2] * right[8 + (2)]) + (left[(0) * 4 + 3] * right[12 + (2)]);
-    out[(0) * 4 + (3)] = (left[(0) * 4] * right[(3)]) + (left[(0) * 4 + 1] * right[4 + (3)]) + (left[(0) * 4 + 2] * right[8 + (3)]) + (left[(0) * 4 + 3] * right[12 + (3)]);
-    out[(1) * 4 + (0)] = (left[(1) * 4] * right[(0)]) + (left[(1) * 4 + 1] * right[4 + (0)]) + (left[(1) * 4 + 2] * right[8 + (0)]) + (left[(1) * 4 + 3] * right[12 + (0)]);
-    out[(1) * 4 + (1)] = (left[(1) * 4] * right[(1)]) + (left[(1) * 4 + 1] * right[4 + (1)]) + (left[(1) * 4 + 2] * right[8 + (1)]) + (left[(1) * 4 + 3] * right[12 + (1)]);
-    out[(1) * 4 + (2)] = (left[(1) * 4] * right[(2)]) + (left[(1) * 4 + 1] * right[4 + (2)]) + (left[(1) * 4 + 2] * right[8 + (2)]) + (left[(1) * 4 + 3] * right[12 + (2)]);
-    out[(1) * 4 + (3)] = (left[(1) * 4] * right[(3)]) + (left[(1) * 4 + 1] * right[4 + (3)]) + (left[(1) * 4 + 2] * right[8 + (3)]) + (left[(1) * 4 + 3] * right[12 + (3)]);
-    out[(2) * 4 + (0)] = (left[(2) * 4] * right[(0)]) + (left[(2) * 4 + 1] * right[4 + (0)]) + (left[(2) * 4 + 2] * right[8 + (0)]) + (left[(2) * 4 + 3] * right[12 + (0)]);
-    out[(2) * 4 + (1)] = (left[(2) * 4] * right[(1)]) + (left[(2) * 4 + 1] * right[4 + (1)]) + (left[(2) * 4 + 2] * right[8 + (1)]) + (left[(2) * 4 + 3] * right[12 + (1)]);
-    out[(2) * 4 + (2)] = (left[(2) * 4] * right[(2)]) + (left[(2) * 4 + 1] * right[4 + (2)]) + (left[(2) * 4 + 2] * right[8 + (2)]) + (left[(2) * 4 + 3] * right[12 + (2)]);
-    out[(2) * 4 + (3)] = (left[(2) * 4] * right[(3)]) + (left[(2) * 4 + 1] * right[4 + (3)]) + (left[(2) * 4 + 2] * right[8 + (3)]) + (left[(2) * 4 + 3] * right[12 + (3)]);
-    out[(3) * 4 + (0)] = (left[(3) * 4] * right[(0)]) + (left[(3) * 4 + 1] * right[4 + (0)]) + (left[(3) * 4 + 2] * right[8 + (0)]) + (left[(3) * 4 + 3] * right[12 + (0)]);
-    out[(3) * 4 + (1)] = (left[(3) * 4] * right[(1)]) + (left[(3) * 4 + 1] * right[4 + (1)]) + (left[(3) * 4 + 2] * right[8 + (1)]) + (left[(3) * 4 + 3] * right[12 + (1)]);
-    out[(3) * 4 + (2)] = (left[(3) * 4] * right[(2)]) + (left[(3) * 4 + 1] * right[4 + (2)]) + (left[(3) * 4 + 2] * right[8 + (2)]) + (left[(3) * 4 + 3] * right[12 + (2)]);
-    out[(3) * 4 + (3)] = (left[(3) * 4] * right[(3)]) + (left[(3) * 4 + 1] * right[4 + (3)]) + (left[(3) * 4 + 2] * right[8 + (3)]) + (left[(3) * 4 + 3] * right[12 + (3)]);
+    out[0] = (left[0] * right[0]) + (left[1] * right[4]) + (left[2] * right[8]) + (left[3] * right[12]);
+    out[1] = (left[0] * right[1]) + (left[1] * right[5]) + (left[2] * right[9]) + (left[3] * right[13]);
+    out[2] = (left[0] * right[2]) + (left[1] * right[6]) + (left[2] * right[10]) + (left[3] * right[14]);
+    out[3] = (left[0] * right[3]) + (left[1] * right[7]) + (left[2] * right[11]) + (left[3] * right[15]);
+    out[4] = (left[4] * right[0]) + (left[5] * right[4]) + (left[6] * right[8]) + (left[7] * right[12]);
+    out[5] = (left[4] * right[1]) + (left[5] * right[5]) + (left[6] * right[9]) + (left[7] * right[13]);
+    out[6] = (left[4] * right[2]) + (left[5] * right[6]) + (left[6] * right[10]) + (left[7] * right[14]);
+    out[7] = (left[4] * right[3]) + (left[5] * right[7]) + (left[6] * right[11]) + (left[7] * right[15]);
+    out[8] = (left[8] * right[0]) + (left[9] * right[4]) + (left[10] * right[8]) + (left[11] * right[12]);
+    out[9] = (left[8] * right[1]) + (left[9] * right[5]) + (left[10] * right[9]) + (left[11] * right[13]);
+    out[10] = (left[8] * right[2]) + (left[9] * right[6]) + (left[10] * right[10]) + (left[11] * right[14]);
+    out[11] = (left[8] * right[3]) + (left[9] * right[7]) + (left[10] * right[11]) + (left[11] * right[15]);
+    out[12] = (left[12] * right[0]) + (left[13] * right[4]) + (left[14] * right[8]) + (left[15] * right[12]);
+    out[13] = (left[12] * right[1]) + (left[13] * right[5]) + (left[14] * right[9]) + (left[15] * right[13]);
+    out[14] = (left[12] * right[2]) + (left[13] * right[6]) + (left[14] * right[10]) + (left[15] * right[14]);
+    out[15] = (left[12] * right[3]) + (left[13] * right[7]) + (left[14] * right[11]) + (left[15] * right[15]);
 }
 
 /** Converts one matrix element to signed 16.16 fixed point, truncating toward zero and saturating at the s32 limits. */
@@ -254,12 +259,11 @@ static s32 Graphu64_ElementToFixed(f32 value) {
 
 /** Writes a float matrix as the split whole and fraction words of a 16.16 fixed matrix. */
 static void Graphu64_MatrixToFixedWords(f32 mf[4][4], PackedMatrixWords *dst) {
-    u32 *words = (u32 *)dst;
     for (int index = 0; index < 16; index += 2) {
         u32 even = (u32)Graphu64_ElementToFixed(mf[index / 4][index % 4]);
         u32 odd = (u32)Graphu64_ElementToFixed(mf[index / 4][index % 4 + 1]);
-        words[index / 2] = (even & 0xFFFF0000u) | (odd >> 16);
-        words[index / 2 + 8] = (even << 16) | (odd & 0xFFFFu);
+        dst->upper[index / 2] = (even & 0xFFFF0000U) | (odd >> 16U);
+        dst->lower[index / 2] = (even << 16U) | (odd & 0xFFFFU);
     }
 }
 
@@ -290,42 +294,35 @@ void Graphu64_ConvertMatrixToFixed(f32 *src, PackedMatrixWords *dst) {
     Graphu64_MatrixToFixedWords(affine, dst);
 }
 
+/** One pair of fixed elements: the signed 16.16 value made of the upper halves of both words, then of the lower halves. */
+static void Graphu64_UnpackPair(f32 *pair, u32 upper, u32 lower, f32 scale) {
+    pair[0] = (f32)(s32)((upper & 0xFFFF0000U) | (lower >> 16U)) * scale;
+    pair[1] = (f32)(s32)((upper << 16U) | (lower & 0xFFFFU)) * scale;
+}
+
 void Graphu64_UnpackFixedMatrix(f32 *dst, PackedMatrixWords *src) {
-    u32 upper;
-    u32 lower;
     f32 scale = g_quaternionMatrixUnitScale;
 
-    upper = src->upper[0]; lower = src->lower[0]; dst[(0) * 2] = (f32)(s32)((upper & 0xFFFF0000) | (lower >> 16)) * scale; dst[(0) * 2 + 1] = (f32)(s32)((upper << 16) | (lower & 0xFFFF)) * scale;
-    upper = src->upper[1]; lower = src->lower[1]; dst[(1) * 2] = (f32)(s32)((upper & 0xFFFF0000) | (lower >> 16)) * scale; dst[(1) * 2 + 1] = (f32)(s32)((upper << 16) | (lower & 0xFFFF)) * scale;
-    upper = src->upper[2]; lower = src->lower[2]; dst[(2) * 2] = (f32)(s32)((upper & 0xFFFF0000) | (lower >> 16)) * scale; dst[(2) * 2 + 1] = (f32)(s32)((upper << 16) | (lower & 0xFFFF)) * scale;
-    upper = src->upper[3]; lower = src->lower[3]; dst[(3) * 2] = (f32)(s32)((upper & 0xFFFF0000) | (lower >> 16)) * scale; dst[(3) * 2 + 1] = (f32)(s32)((upper << 16) | (lower & 0xFFFF)) * scale;
-    upper = src->upper[4]; lower = src->lower[4]; dst[(4) * 2] = (f32)(s32)((upper & 0xFFFF0000) | (lower >> 16)) * scale; dst[(4) * 2 + 1] = (f32)(s32)((upper << 16) | (lower & 0xFFFF)) * scale;
-    upper = src->upper[5]; lower = src->lower[5]; dst[(5) * 2] = (f32)(s32)((upper & 0xFFFF0000) | (lower >> 16)) * scale; dst[(5) * 2 + 1] = (f32)(s32)((upper << 16) | (lower & 0xFFFF)) * scale;
-    upper = src->upper[6]; lower = src->lower[6]; dst[(6) * 2] = (f32)(s32)((upper & 0xFFFF0000) | (lower >> 16)) * scale; dst[(6) * 2 + 1] = (f32)(s32)((upper << 16) | (lower & 0xFFFF)) * scale;
-    upper = src->upper[7]; lower = src->lower[7]; dst[(7) * 2] = (f32)(s32)((upper & 0xFFFF0000) | (lower >> 16)) * scale; dst[(7) * 2 + 1] = (f32)(s32)((upper << 16) | (lower & 0xFFFF)) * scale;
+    for (size_t pair = 0; pair < 8; pair++) {
+        Graphu64_UnpackPair(&dst[pair * 2], src->upper[pair], src->lower[pair], scale);
+    }
 }
 
 /* Unpacks a fixed-point 4x4 matrix held as separate integer and fraction halves into floats scaled by g_quaternionInterpolationUnitScale, zeroing the fourth column and setting the last element to g_matrixAndSlerpUnitConstants. Adapted from Graphu64_UnpackFixedMatrix with the fourth column replaced by zeros and the constant at g_matrixAndSlerpUnitConstants, the third-column integer word used unmasked in the first three rows, the scale constant changed, and the last row computed into a local before the corner store. */
 
 void Graphu64_ConvertMatrixToFloat(f32 *dst, PackedMatrixWords *src) {
-    u32 upper;
-    u32 lower;
     f32 scale = g_quaternionInterpolationUnitScale;
-    upper = src->upper[0]; lower = src->lower[0]; dst[(0) * 2] = (f32)(s32)((upper & 0xFFFF0000) | (lower >> 16)) * scale; dst[(0) * 2 + 1] = (f32)(s32)((upper << 16) | (lower & 0xFFFF)) * scale;
-    upper = src->upper[1]; lower = src->lower[1]; dst[(1) * 2] = (f32)(s32)(upper | (lower >> 16)) * scale; dst[(1) * 2 + 1] = 0.0f;
-    upper = src->upper[2]; lower = src->lower[2]; dst[(2) * 2] = (f32)(s32)((upper & 0xFFFF0000) | (lower >> 16)) * scale; dst[(2) * 2 + 1] = (f32)(s32)((upper << 16) | (lower & 0xFFFF)) * scale;
-    upper = src->upper[3]; lower = src->lower[3]; dst[(3) * 2] = (f32)(s32)(upper | (lower >> 16)) * scale; dst[(3) * 2 + 1] = 0.0f;
-    upper = src->upper[4]; lower = src->lower[4]; dst[(4) * 2] = (f32)(s32)((upper & 0xFFFF0000) | (lower >> 16)) * scale; dst[(4) * 2 + 1] = (f32)(s32)((upper << 16) | (lower & 0xFFFF)) * scale;
-    upper = src->upper[5]; lower = src->lower[5]; dst[(5) * 2] = (f32)(s32)(upper | (lower >> 16)) * scale; dst[(5) * 2 + 1] = 0.0f;
-    upper = src->upper[6]; lower = src->lower[6]; dst[(6) * 2] = (f32)(s32)((upper & 0xFFFF0000) | (lower >> 16)) * scale; dst[(6) * 2 + 1] = (f32)(s32)((upper << 16) | (lower & 0xFFFF)) * scale;
-    {
-        f32 last;
-        upper = src->upper[7];
-        lower = src->lower[7];
-        last = (f32)(s32)((upper & 0xFFFF0000) | (lower >> 16)) * scale;
-        dst[15] = g_matrixAndSlerpUnitConstants[0];
-        dst[14] = last;
+    f32 last;
+
+    for (size_t pair = 0; pair < 6; pair += 2) {
+        Graphu64_UnpackPair(&dst[pair * 2], src->upper[pair], src->lower[pair], scale);
+        dst[pair * 2 + 2] = (f32)(s32)(src->upper[pair + 1] | (src->lower[pair + 1] >> 16U)) * scale;
+        dst[pair * 2 + 3] = 0.0f;
     }
+    Graphu64_UnpackPair(&dst[12], src->upper[6], src->lower[6], scale);
+    last = (f32)(s32)((src->upper[7] & 0xFFFF0000U) | (src->lower[7] >> 16U)) * scale;
+    dst[15] = g_matrixAndSlerpUnitConstants[0];
+    dst[14] = last;
 }
 
 

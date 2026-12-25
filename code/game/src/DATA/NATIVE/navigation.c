@@ -33,20 +33,20 @@ extern PlayerBehaviorCallback Nav_UpdateVisiblePursuit;
 
 AiBehaviourTable g_playerDefaultBehaviorTable = {
     .entries = {
-        {0, Nav_ResetPatrolRouteSelection, Nav_UpdatePatrolRoute, {0}, 1.0f, 5, 0},
-        {1, Nav_InitTargetFollowing, Nav_UpdateTargetRouteFollow, {0}, 1.0f, 5, 0},
-        {2, Nav_InitRoamingWithJumps, Nav_UpdateRoamingWithJumps, {0}, 1.0f, 5, 0},
-        {3, Nav_InitPursuitStrafe, Nav_UpdatePursuitStrafe, {0}, 1.0f, 5, 0},
-        {4, Nav_InitRangedCombat, Nav_UpdateRangedCombat, {0}, 1.0f, 5, 0},
-        {5, Nav_InitCloseCombat, Nav_UpdateCloseCombat, {0}, 1.0f, 5, 0},
-        {6, Nav_InitCombatTargetApproach, Nav_ApproachCombatTargetAlongRoute, {0}, 1.0f, 5, 0},
-        {7, Nav_InitRetreatMovement, Nav_UpdateRetreatMovement, {0}, 1.0f, 5, 0},
-        {8, Nav_ResetObjectArrivalChase, Nav_UpdateObjectArrivalChase, {0}, 1.0f, 5, 0},
-        {9, Nav_InitUnclaimedMarkerSearch, Nav_SeekUnclaimedMarker, {0}, 1.0f, 5, 0},
-        {10, Nav_InitCarrierRoute, Nav_FollowMarkerCarrierRoute, {0}, 1.0f, 5, 0},
-        {11, Nav_InitTimedJumpRoute, Nav_UpdateTransientJumpRoute, {0}, 1.0f, 5, 0},
-        {12, Nav_InitNearbyUnrestrictedGoal, Nav_SeekNearbyUnrestrictedGoal, {0}, 1.0f, 5, 0},
-        {13, Nav_InitVisiblePursuit, Nav_UpdateVisiblePursuit, {0}, 1.0f, 5, 0},
+        {0, Nav_ResetPatrolRouteSelection, Nav_UpdatePatrolRoute, 0.0f, 1, 5},
+        {1, Nav_InitTargetFollowing, Nav_UpdateTargetRouteFollow, 0.0f, 1, 5},
+        {2, Nav_InitRoamingWithJumps, Nav_UpdateRoamingWithJumps, 0.0f, 1, 5},
+        {3, Nav_InitPursuitStrafe, Nav_UpdatePursuitStrafe, 0.0f, 1, 5},
+        {4, Nav_InitRangedCombat, Nav_UpdateRangedCombat, 0.0f, 1, 5},
+        {5, Nav_InitCloseCombat, Nav_UpdateCloseCombat, 0.0f, 1, 5},
+        {6, Nav_InitCombatTargetApproach, Nav_ApproachCombatTargetAlongRoute, 0.0f, 1, 5},
+        {7, Nav_InitRetreatMovement, Nav_UpdateRetreatMovement, 0.0f, 1, 5},
+        {8, Nav_ResetObjectArrivalChase, Nav_UpdateObjectArrivalChase, 0.0f, 1, 5},
+        {9, Nav_InitUnclaimedMarkerSearch, Nav_SeekUnclaimedMarker, 0.0f, 1, 5},
+        {10, Nav_InitCarrierRoute, Nav_FollowMarkerCarrierRoute, 0.0f, 1, 5},
+        {11, Nav_InitTimedJumpRoute, Nav_UpdateTransientJumpRoute, 0.0f, 1, 5},
+        {12, Nav_InitNearbyUnrestrictedGoal, Nav_SeekNearbyUnrestrictedGoal, 0.0f, 1, 5},
+        {13, Nav_InitVisiblePursuit, Nav_UpdateVisiblePursuit, 0.0f, 1, 5},
         {.id = -1}
     }
 };

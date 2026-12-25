@@ -72,31 +72,6 @@ static void test_key_lines_run_at_their_frame(void) {
     CHECK(tick(got, 4) == 0);
 }
 
-static int joysticks(void) {
-    int count = 0;
-    SDL_free(SDL_GetJoysticks(&count));
-    return count;
-}
-
-static void test_pad_lines_run_at_their_frame(void) {
-    MoTechInputEvent got[1];
-    IN_RigStop();
-    (void)SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
-    if (!SDL_Init(SDL_INIT_JOYSTICK)) {
-        CHECK(!"SDL joystick init");
-        return;
-    }
-    const int before = joysticks();
-    write_file(pad_file, "2 1 unplug\n1 1 plug xbox\n");
-    CHECK(IN_RigLoad(pad_file, nullptr) == MOTECH_OK);
-    (void)tick(got, 1);
-    CHECK(joysticks() == before + 1);
-    (void)tick(got, 1);
-    CHECK(joysticks() == before);
-    IN_RigStop();
-    SDL_Quit();
-}
-
 static void test_long_comment_lines(void) {
     char script[512];
     char words[201];
@@ -199,7 +174,6 @@ static void test_installer(void) {
 int main(void) {
     CHECK(IN_KeymapInit() == MOTECH_OK);
     test_key_lines_run_at_their_frame();
-    test_pad_lines_run_at_their_frame();
     test_long_comment_lines();
     test_capture();
     test_log();

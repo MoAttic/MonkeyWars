@@ -1,3 +1,4 @@
 # Reviewed exceptions to tools/ci/layer-audit.sh mocking, one per line: "rom <test>", "hardware <path>" or "disk <path>".
 # A line says why in the comment above it.
-# The test reads its own program image (ELF header) to check the fixed link address: no external file.
+# The test plugs a virtual pad into SDL's own joystick subsystem, in the slice layer.
+hardware tests/input_rig_assets_and_installer_fixes/test_input_rig_pads.c

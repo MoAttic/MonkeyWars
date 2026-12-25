@@ -389,7 +389,7 @@ void Nav_SteerAlongRoute(AiController *controller) {
     }
     if (controller->queue[0] != -1) {
         point = Portal_GetGraphPoint(graph, controller->queue[0]);
-        if (navigation_point_flags(point) & 2) {
+        if ((u32)navigation_point_flags(point) & 2U) {
             controller->destination = controller->home;
             return;
         }

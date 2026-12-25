@@ -60,7 +60,6 @@ void DrawCreditsLines(void) {
             if (y >= top) {
                 /* The margin is a whole number of pixels. */
                 const s32 left = g_hudReferenceViewportWidth * HUD_CREDITS_LEFT_MARGIN / HUD_REF_W;
-                const s32 grid = HUD_CREDITS_GRID_W;
 
 #if defined(VERSION_EU_X)
                 OnScreen_DrawTextWithShadow(text,
@@ -69,7 +68,7 @@ void DrawCreditsLines(void) {
 #endif
                               (f32)left,
                               y,
-                              (f32)g_hudReferenceViewportWidth / (f32)grid,(f32)g_hudReferenceViewportHeight * HUD_PER_REF_H, 1, alpha,
+                              (f32)g_hudReferenceViewportWidth * HUD_PER_CREDITS_GRID_W, (f32)g_hudReferenceViewportHeight * HUD_PER_REF_H, 1, alpha,
                               g_creditsTextDrawingEnabled);
 #line 56
             }

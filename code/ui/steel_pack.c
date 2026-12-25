@@ -27,6 +27,10 @@ typedef struct Loaded {
 } Loaded;
 
 static Loaded *g_loaded;
+
+/* The emitter of steel_caps.c keeps pictures composed from the pack, which a new pack outdates. */
+void steel_cap_emit_forget(void);
+
 /**
  * Reads one text file through the VFS.
  * @return a MoTechStatus, the text in *text is NUL terminated and freed with motech_vfs_free
@@ -378,6 +382,7 @@ int SteelPack_Load(MoTechVfs *vfs)
     l->pack.right_w = (int)l->right.width;
     SteelPack_Unload();
     g_loaded = l;
+    steel_cap_emit_forget();
     return MOTECH_OK;
 }
 /**

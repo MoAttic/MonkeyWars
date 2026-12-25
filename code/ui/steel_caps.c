@@ -52,8 +52,15 @@ void steel_cap_blank(const char *text, SteelCap *out) {
     if (!out)
         return;
     memset(out, 0, sizeof *out);
+    int follow = 0; /* UTF-8 bytes still owed to the character already counted */
     for (const char *p = text ? text : ""; *p && n < STEEL_CODE_MAX; ++p) {
-        char ch = (char)toupper((unsigned char)*p);
+        const unsigned char byte = (unsigned char)*p;
+        if (follow > 0 && (byte & 0xC0u) == 0x80u) {
+            --follow;
+            continue;
+        }
+        follow = byte >= 0xF0u ? 3 : byte >= 0xE0u ? 2 : byte >= 0xC0u ? 1 : 0;
+        char ch = (char)toupper(byte);
         out->code[n++] = glyph_of(ch) ? ch : '?';
     }
     if (!n)
@@ -467,6 +474,20 @@ typedef struct {
 enum { EMIT_SCALE = 4 };
 static EmitSlot emit_slots[STEEL_EMIT_SLOTS];
 static int emit_used;
+
+/* Declared here and in steel_pack.c, its one caller. */
+void steel_cap_emit_forget(void);
+
+/**
+ * Drops every composed cap, so the next draw of each composes it from the pack in use.
+ */
+void steel_cap_emit_forget(void)
+{
+    for (int i = 0; i < emit_used; ++i)
+        free(emit_slots[i].px);
+    memset(emit_slots, 0, sizeof emit_slots);
+    emit_used = 0;
+}
 
 /**
  * Finds or composes the kept picture of a cap.

@@ -61,6 +61,10 @@ int UI_ConsoleEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, c
                        (float)spec->inset_bottom},
         .color = {255, 255, 255, 255},
     };
+    /* Finite sizes can still scale a border past a float: a target far taller than the design height. */
+    if (!isfinite(drawer.dst_border.left) || !isfinite(drawer.dst_border.top) || !isfinite(drawer.dst_border.right) ||
+        !isfinite(drawer.dst_border.bottom))
+        return MOTECH_ERR_INVALID;
     int status = renderer->draw_9slice(renderer->self, &drawer);
     if (status != MOTECH_OK)
         return status;

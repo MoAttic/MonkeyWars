@@ -129,9 +129,6 @@ void Control_CycleActorSnapshotMode(void) {
     if (g_sessionOptionResetMode == 0) {
         enabled = 0;
     }
-    if (&g_world.mode == 0) {
-        enabled = 0;
-    }
     if (enabled) {
         switch (snapshot->mode) {
         case 0:

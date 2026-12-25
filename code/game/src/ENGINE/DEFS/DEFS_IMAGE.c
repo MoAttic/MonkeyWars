@@ -6,7 +6,7 @@
  * A unit of its own: windows.h defines near and far, which the game headers use as field names.
  */
 #ifndef _GNU_SOURCE
-#define _GNU_SOURCE
+#define _GNU_SOURCE /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
 #endif
 #include <stddef.h>
 #include <stdint.h>
@@ -43,17 +43,17 @@ static int segment_flags(struct dl_phdr_info *image, size_t size, void *value) {
         const ElfW(Phdr) *segment = &image->dlpi_phdr[i];
         uintptr_t start = image->dlpi_addr + segment->p_vaddr;
         if (segment->p_type == PT_LOAD && address >= start && address - start < segment->p_memsz)
-            return segment->p_flags;
+            return (int)segment->p_flags;
     }
     return 0;
 }
 
 int Defs_IsAddressInStaticRanges(uintptr_t address) {
-    int flags = dl_iterate_phdr(segment_flags, &address);
-    return (flags & (PF_R | PF_X)) == PF_R;
+    const unsigned flags = (unsigned)dl_iterate_phdr(segment_flags, &address);
+    return (flags & (unsigned)PF_R) != 0U && (flags & (unsigned)PF_X) == 0U;
 }
 
 int Defs_IsAddressInCodeRanges(uintptr_t address) {
-    return (dl_iterate_phdr(segment_flags, &address) & PF_X) != 0;
+    return ((unsigned)dl_iterate_phdr(segment_flags, &address) & (unsigned)PF_X) != 0U;
 }
 #endif

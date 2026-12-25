@@ -807,15 +807,12 @@ static MoTechGameModApi game_api;
 static const MoTechGameModApi *game_inner;
 
 /**
- * Gives the model renderer the interpolation alpha of the frame, then runs the game's render.
+ * Draws the menus at the phase of the build period over the frame up now, then runs the game's render.
  *
  * @param self The game's own state.
  * @param alpha Fraction from 0 to 1 between the previous and the newest tick.
  */
 static void game_render(void *self, double alpha) {
-    int status = R_ModelAlphaSet((float)alpha);
-    if (status != MOTECH_OK)
-        fprintf(stderr, "render: the model alpha %.3f was refused: %s\n", alpha, motech_status_name(status));
     /* The cartridge builds a frame every second retrace, yet every render presents: a render with no built frame open
      * repeats the 3D and HUD of the last one and draws the menus afresh at the phase the build period stands at. */
     const double phase = G_FramePhase(alpha);
@@ -827,8 +824,8 @@ static void game_render(void *self, double alpha) {
     /* The game's render ends and publishes the open frame, so the menus and the console are drawn into it first. */
     uint32_t width, height;
     if (Hud_FrameIsOpen() && Sys_RenderTargetSize(&width, &height)) {
-        status = UI_Draw(R_RendererApi(), motech_engine_console(engine), (float)width, (float)height,
-                         mwui_theme_shared()->design_h);
+        const int status = UI_Draw(R_RendererApi(), motech_engine_console(engine), (float)width, (float)height,
+                                   mwui_theme_shared()->design_h);
         if (status != MOTECH_OK)
             fprintf(stderr, "render: the menus were refused: %s\n", motech_status_name(status));
     }

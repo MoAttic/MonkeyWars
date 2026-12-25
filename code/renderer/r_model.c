@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Native model, ribbon and sky submission over R_FramePass, with R_Interp owner interpolation.
+ * @module Native model, ribbon and sky submission over R_FramePass, with R_Interp owner poses.
  *
  * R_ModelRegister copies a Pack_Model into one compact mesh per part and registers the material images. The dynamic lights
  * read the authored normals of a part its draw lights. A part the game lights itself or no light shades has the flat
@@ -9,8 +9,9 @@
  * caller computed (vertex_light) or with the ambient and directional term of its R_LightState.
  * A material keeps the image of every texture variation, and each draw names the one it shows.
  * Every draw submits one R_Pass of the open frame with its vertices already placed in the world, so the draws of one view
- * share one camera matrix and the command list joins them. A draw whose owner is not zero reads the poses the game published for that owner (R_InterpGlobalRecord) and evaluates them at the alpha of R_ModelAlphaSet, so
- * the picture is the same at any display rate and for any number of viewports. The frame's dynamic point lights and shadow
+ * share one camera matrix and the command list joins them. A draw whose owner is not zero draws the newest pose the game
+ * published for that owner (R_InterpGlobalRecord), so the built frame is the same at any display rate and for any number
+ * of viewports. The frame's dynamic point lights and shadow
  * casters of r_lights.c travel with every lit pass. All storage a pass points at lives until the next R_FrameBegin.
  */
 #include "renderer/r_model.h"
@@ -129,7 +130,6 @@ static R_ModelImageSource images;
 static Loaded *loaded;
 static size_t loaded_count, loaded_capacity;
 static uint64_t loaded_epoch; /* the registry epoch the handles of loaded belong to */
-static float frame_alpha = 1.0f;
 static bool weapon_pass;
 static Chunk *chunks;
 static size_t chunk_count, chunk_capacity, chunk_current;
@@ -791,7 +791,6 @@ void R_ModelShutdown(void) {
     chunk_count = chunk_capacity = chunk_current = 0;
     images = (R_ModelImageSource){0};
     loaded_drop();
-    frame_alpha = 1.0f;
     weapon_pass = false;
     frame_lights.ready = false;
     pthread_mutex_unlock(&lock);
@@ -817,21 +816,6 @@ void R_ModelImagesForget(void) {
     pthread_mutex_lock(&lock);
     loaded_drop();
     pthread_mutex_unlock(&lock);
-}
-
-/**
- * Sets the interpolation fraction of every model draw.
- *
- * @param alpha Fraction from 0 to 1 between the previous and the newest simulation tick.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for a value that is not finite or lies outside 0 to 1.
- */
-int R_ModelAlphaSet(float alpha) {
-    if (!isfinite(alpha) || alpha < 0.0f || alpha > 1.0f)
-        return fail(MOTECH_ERR_INVALID, "the interpolation alpha is outside 0 to 1");
-    pthread_mutex_lock(&lock);
-    frame_alpha = alpha;
-    pthread_mutex_unlock(&lock);
-    return MOTECH_OK;
 }
 
 /**
@@ -1003,7 +987,8 @@ static void lights_fill(void) {
 
 /**
  * Turns a pose into the matrix to draw with. An owner of zero draws the given matrix as it is. A tracked owner draws the
- * poses it published, evaluated at the alpha of the frame, so the given matrix is not read.
+ * newest pose it published, so the given matrix is not read. A frame is built once and shown until the next one, so no
+ * pose in it depends on a picture's place between two ticks.
  *
  * @param owner Engine identity of the draw, or zero for an untracked draw.
  * @param kind R_InterpKind the owner published the pose under.
@@ -1020,7 +1005,7 @@ static int pose_for(uint64_t owner, uint32_t kind, uint32_t sub, const float giv
     R_InterpSample sample;
     if (!R_InterpGlobalLookupOwner(owner, kind, sub, &sample))
         return fail(MOTECH_ERR_NOT_FOUND, "the owner of a model draw published no pose");
-    R_InterpEvalMatrix(sample.prev, sample.curr, frame_alpha, kind, out);
+    memcpy(out, sample.curr, sizeof sample.curr);
     return MOTECH_OK;
 }
 
@@ -1371,8 +1356,8 @@ static int draw_part(const Model *model, uint32_t part, const float world[16], c
 
 /**
  * Draws one skinned or articulated part of a registered model. The part is placed by the matrix of its bone. A state with
- * an owner draws the pose the owner published for that bone (R_INTERP_ACTOR_BONE, sub = bone) at the alpha of
- * R_ModelAlphaSet, and the bones the caller passed only have to cover the part's bone.
+ * an owner draws the newest pose the owner published for that bone (R_INTERP_ACTOR_BONE, sub = bone), and the bones the
+ * caller passed only have to cover the part's bone.
  *
  * @param model Registered model handle.
  * @param part Part index within the model.
@@ -1439,8 +1424,8 @@ int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], ui
 }
 
 /**
- * Draws all parts of a static registered model under one world transform. A state with an owner draws the pose the owner
- * published (R_INTERP_SIMPLE, sub 0) at the alpha of R_ModelAlphaSet.
+ * Draws all parts of a static registered model under one world transform. A state with an owner draws the newest pose the
+ * owner published (R_INTERP_SIMPLE, sub 0).
  *
  * @param model Registered model handle.
  * @param world Column-major 4x4 world transform matrix.

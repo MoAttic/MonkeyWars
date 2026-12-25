@@ -27,7 +27,7 @@ typedef struct TestMatrixSize {
 static const TestMatrixRate test_matrix_rates[] = {
     {24, "24 Hz"},   {30, "30 Hz"},   {37, "37 Hz"},   {50, "50 Hz"},   {60, "60 Hz"},   {75, "75 Hz"},
     {90, "90 Hz"},   {120, "120 Hz"}, {144, "144 Hz"}, {165, "165 Hz"}, {240, "240 Hz"}, {360, "360 Hz"},
-    {984, "984 Hz"},
+    {984, "984 Hz"}, {500, "500 Hz"}, {1000, "1000 Hz"}, {2000, "2000 Hz"},
 };
 
 static const TestMatrixSize test_matrix_sizes[] = {

@@ -68,8 +68,9 @@ IN_ModernInput IN_ModernInputRead(int player)
         input.turn = IN_LookMouseAngles(input.mouse);
         look[player].input.mouse = (NativeMouseLook){0};
         look[player].step = (NativeMouseLook){0};
-        /* The step of this tick holds every count so far, so the pictures after it start from its pose. */
-        motech_look_tick(&look[player].late);
+        /* The frame this read builds holds every count so far and is not interpolated, so nothing of the offset shown
+         * before stays on the pictures after it. */
+        look[player].late = (MoTechLook){0};
         pthread_mutex_unlock(&look_lock);
     }
     return input;
@@ -87,13 +88,14 @@ void IN_LookDeferMouse(int player, NativeMouseLook mouse)
     pthread_mutex_unlock(&look_lock);
 }
 
-NativeMouseLook IN_LookLateOffset(int player, double alpha)
+NativeMouseLook IN_LookLateOffset(int player)
 {
     NativeMouseLook offset = {0};
     if ((unsigned)player < IN_PLAYERS) {
         MoTechLookOffset shown = {0};
         pthread_mutex_lock(&look_lock);
-        const int status = motech_look_picture(&look[player].late, alpha, &shown);
+        /* No carry is ever held, so the alpha of the picture plays no part. */
+        const int status = motech_look_picture(&look[player].late, 1.0, &shown);
         pthread_mutex_unlock(&look_lock);
         if (status != MOTECH_OK) {
             (void)fprintf(stderr, "in_look: late offset of player %d refused\n", player);
@@ -104,12 +106,12 @@ NativeMouseLook IN_LookLateOffset(int player, double alpha)
     return offset;
 }
 
-int IN_LookLatePrimary(NativeMouseLook *offset, double alpha)
+int IN_LookLatePrimary(NativeMouseLook *offset)
 {
     if (!offset)
         return 0;
     for (int i = 0; i < IN_PLAYERS; i++) {
-        const NativeMouseLook each = IN_LookLateOffset(i, alpha);
+        const NativeMouseLook each = IN_LookLateOffset(i);
         if (each.x != 0.0 || each.y != 0.0) {
             *offset = each;
             return 1;

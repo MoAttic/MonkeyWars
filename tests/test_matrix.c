@@ -51,7 +51,9 @@ static bool has_size(unsigned width, unsigned height) {
  * @return Zero when every check held.
  */
 int main(void) {
-    Test_Check(has_rate(60) && has_rate(144) && has_rate(37) && has_rate(984), "the standard and the awkward rates");
+    Test_Check(has_rate(60) && has_rate(144) && has_rate(240) && has_rate(500) && has_rate(1000) && has_rate(2000),
+               "the display rates up to 2000 Hz");
+    Test_Check(has_rate(37) && has_rate(984), "the awkward rates");
     Test_Check(has_size(1920, 1080) && has_size(640, 480) && has_size(20000, 10984) && has_size(1337, 777) &&
                    has_size(419, 1999),
                "the standard and the awkward sizes");

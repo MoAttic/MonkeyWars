@@ -41,6 +41,14 @@ void Sys_WakeRequest(void);
 void Sys_WakeReset(void);
 
 /**
+ * Gives the next slice of a wait that must stay able to end early.
+ * @param now_ns The time now on the Sys_Nanoseconds clock.
+ * @param deadline_ns The deadline on the same clock.
+ * @return The nanoseconds left, at most 1 ms, or 0 once the deadline is reached.
+ */
+uint64_t Sys_SleepSlice(uint64_t now_ns, uint64_t deadline_ns);
+
+/**
  * Sleeps until a monotonic deadline or until a quit is asked.
  * @param deadline_ns Deadline in nanoseconds on the Sys_Nanoseconds clock.
  */

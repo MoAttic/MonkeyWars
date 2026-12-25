@@ -211,7 +211,7 @@ static void look_refuses_bad_values(void)
     TEST_CHECK(IN_LookCurrentScheme(-1) == 0 && IN_LookCurrentScheme(IN_PLAYERS) == 0);
     IN_LookClear(-1);
     IN_LookClear(IN_PLAYERS);
-    TEST_CHECK(IN_LookLatePrimary(nullptr, 1.0) == 0);
+    TEST_CHECK(IN_LookLatePrimary(nullptr) == 0);
     IN_ModernInputSample(IN_PLAYERS, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){1.0, 1.0});
     TEST_CHECK(IN_LookScheme(0, 2));
     IN_ModernInputSample(0, (IN_Stick){NAN, 0.0f}, (IN_Stick){0.0f, INFINITY}, (NativeMouseLook){5.0, NAN});

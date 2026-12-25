@@ -180,13 +180,6 @@ int R_ModelBindImages(const R_ModelImageSource *source);
 void R_ModelImagesForget(void);
 
 /**
- * Sets the interpolation fraction every model draw uses until the next call. 1 draws the newest tick exactly.
- * @param alpha Fraction from 0 to 1 between the previous and the newest simulation tick.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for a value that is not finite or lies outside 0 to 1.
- */
-int R_ModelAlphaSet(float alpha);
-
-/**
  * Marks the following draws as the first person weapon, lit by every light and not only the world lights.
  * @param weapon True to start the weapon pass, false to end it.
  */

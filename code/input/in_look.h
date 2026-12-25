@@ -57,13 +57,12 @@ void IN_LookDeferMouse(int player, NativeMouseLook mouse);
  * the MoTech look tune and nothing else. A count that is not finite turns nothing, after saying so on stderr. */
 NativeMouseLook IN_LookMouseAngles(NativeMouseLook units);
 
-/* Late latch, for the renderer. The mouse turn in radians since the last game tick read the mouse, with every count up to this
- * call in it: yaw (right is positive) in x, pitch (up is positive) in y. Each render picture calls it once with its alpha
- * between the ticks. It is an offset from the pose the interpolation builds, plus what the window before showed, which falls
- * away as alpha rises, so the camera does not step back at a tick and a turn is never doubled. */
-NativeMouseLook IN_LookLateOffset(int player, double alpha);
+/* Late latch, for the renderer. The mouse turn in radians sampled since the game last read the mouse for a frame it builds:
+ * yaw (right is positive) in x, pitch (up is positive) in y. It is an offset from the pose of the built frame, which is not
+ * interpolated, so it is exactly the counts that frame lacks at any picture rate and a turn is never doubled. */
+NativeMouseLook IN_LookLateOffset(int player);
 /* The offset of the first player whose offset is not zero, 1 when there is one, else 0 with a zero offset. */
-int IN_LookLatePrimary(NativeMouseLook *offset, double alpha);
+int IN_LookLatePrimary(NativeMouseLook *offset);
 
 /* The turn damping of the marker spring. The raw look has none, so it is always 1. */
 float IN_TurnSpringScaleNow(void);

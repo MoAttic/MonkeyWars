@@ -19,15 +19,14 @@ the open frame. Nothing here has a fixed count. Storage grows with the frame.
 R_ModelBindImages(&source);                   /* where material images come from, once at start */
 R_ModelHandle m = R_ModelRegister(&pack);     /* one compact mesh per part, normals derived, images registered */
 R_ViewSet(player, projection, modelview);     /* the view the next draws use */
-R_ModelAlphaSet(alpha);                       /* the picture's place between two ticks */
 R_ModelDraw(m, part, bones, bone_count, &state);
 R_ModelDrawStatic(m, world, &state);
 ```
 
-A draw with `state.owner` zero draws the matrices it was given. A draw with an owner draws the pose that owner published
-with `R_InterpGlobalRecord` (kind actor bone and the bone as sub for a part, kind simple for a static model, kind ribbon
-for a ribbon), evaluated at the alpha, so the picture is the same at any display rate and for 1 to 32 viewports. An owner
-that published nothing is refused. A paused game replays the same bytes at one alpha.
+A draw with `state.owner` zero draws the matrices it was given. A draw with an owner draws the newest pose that owner
+published with `R_InterpGlobalRecord` (kind actor bone and the bone as sub for a part, kind simple for a static model,
+kind ribbon for a ribbon), so the built frame is the same at any display rate and for 1 to 32 viewports. An owner that
+published nothing is refused. A paused game replays the same bytes.
 
 A draw whose state carries an `R_LightState` shades the model's lit vertices by ambient plus diffuse (`R_LightShadeVertex`)
 before the pass is built. A zero authored normal takes the ambient term alone, except in a part the game lights or no

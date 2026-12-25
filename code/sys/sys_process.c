@@ -28,6 +28,13 @@
  * wakes at once with no timer: the byte is never read back, so every later wait returns at once too. */
 static atomic_int quit_requested;
 
+uint64_t Sys_SleepSlice(uint64_t now_ns, uint64_t deadline_ns) {
+    if (now_ns >= deadline_ns)
+        return 0u;
+    const uint64_t left = deadline_ns - now_ns;
+    return left < 1000000u ? left : 1000000u;
+}
+
 #ifdef _WIN32
 
 /**
@@ -68,13 +75,15 @@ void Sys_WakeReset(void) {
 }
 
 /**
- * Sleeps until the deadline in 1 ms slices, so a quit request ends the wait.
+ * Sleeps until the deadline in slices of at most 1 ms, so a quit request ends the wait. The last slice is the time left,
+ * and the precise delay keeps a wait under a millisecond from becoming a whole one.
  *
  * @param deadline_ns Deadline on the SDL tick clock.
  */
 void Sys_SleepUntil(uint64_t deadline_ns) {
-    while (!Sys_WakeRequested() && SDL_GetTicksNS() < deadline_ns)
-        SDL_DelayNS(1000000);
+    uint64_t slice;
+    while (!Sys_WakeRequested() && (slice = Sys_SleepSlice(SDL_GetTicksNS(), deadline_ns)) != 0u)
+        SDL_DelayPrecise(slice);
 }
 
 /**

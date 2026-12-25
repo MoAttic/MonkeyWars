@@ -2,8 +2,8 @@
 /**
  * @module Unit test of the native model, ribbon and sky draws on a fake platform, run with r_smp 0 and again with r_smp 1.
  *
- * Covers registration and its refusals, bone placement, the dynamic light and shadow set of lit passes, owner
- * interpolation for 1 to 32 players with one view each, the freeze of a paused frame and the sky and ribbon draws.
+ * Covers registration and its refusals, bone placement, the dynamic light and shadow set of lit passes, owner poses
+ * for 1 to 32 players with one view each, the freeze of a paused frame and the sky and ribbon draws.
  */
 #include "renderer/r_interp.h"
 #include "renderer/r_lights.h"
@@ -169,6 +169,17 @@ typedef struct Fixture {
 } Fixture;
 
 /**
+ * Names the wall image of the fixture's textured material.
+ *
+ * @param f Fixture to name it in.
+ * @param path Image path, shorter than a pack image path.
+ */
+static void wall_name(Fixture *f, const char *path) {
+    const int length = snprintf(f->wall[0], sizeof f->wall[0], "%s", path);
+    Test_Check(length > 0 && (size_t)length < sizeof f->wall[0], "the image path fits");
+}
+
+/**
  * Fills the fixture: part 0 uses the flat material and bone 0, part 1 the textured material and bone 1.
  *
  * @param f Fixture to fill.
@@ -186,7 +197,7 @@ static void fixture_init(Fixture *f) {
     memcpy(f->indices, index, sizeof index);
     f->parts[0] = (Pack_ModelPart){.first_index = 0, .index_count = 3, .material = 0, .bone = 0, .flags = 0};
     f->parts[1] = (Pack_ModelPart){.first_index = 3, .index_count = 3, .material = 1, .bone = 1, .flags = 0};
-    strcpy(f->wall[0], "images/world/wall.png");
+    wall_name(f, "images/world/wall.png");
     f->materials[1].images = f->wall;
     f->materials[1].image_count = 1;
     f->materials[0].wrap_u = f->materials[0].wrap_v = R_WRAP_REPEAT;
@@ -262,9 +273,9 @@ static void test_register_and_views(void) {
     Test_Check(R_ModelBindImages(&(R_ModelImageSource){nullptr, image_release, nullptr}) == MOTECH_ERR_INVALID,
                "a source without load is refused");
     Test_Check(R_ModelBindImages(&source) == MOTECH_OK, "an image source binds");
-    strcpy(f.wall[0], "images/world/missing.png");
+    wall_name(&f, "images/world/missing.png");
     Test_Check(R_ModelRegister(&f.model) == R_MODEL_INVALID, "a missing image is refused, never a white texture");
-    strcpy(f.wall[0], "images/world/wall.png");
+    wall_name(&f, "images/world/wall.png");
     f.materials[1].image_count = 2;
     Test_Check(R_ModelRegister(&f.model) == R_MODEL_INVALID, "several images with no time to show are refused");
     f.materials[1].image_count = 1;
@@ -313,9 +324,6 @@ static void test_register_and_views(void) {
     Test_Check(R_ViewSet(5, projection, modelview) == MOTECH_OK && R_ViewGet(5, back_p, back_m) == MOTECH_OK &&
                    near(back_m[12], 3.0f),
                "a view reads back");
-    Test_Check(R_ModelAlphaSet(NAN) == MOTECH_ERR_INVALID && R_ModelAlphaSet(1.5f) == MOTECH_ERR_INVALID &&
-                   R_ModelAlphaSet(0.5f) == MOTECH_OK && R_ModelAlphaSet(1.0f) == MOTECH_OK,
-               "alpha takes 0 to 1 only");
 }
 
 /**
@@ -623,9 +631,9 @@ static void test_vertex_lighting(void) {
 }
 
 /**
- * Owner interpolation for 1 to 32 players, each with its own view, and the freeze of a paused frame.
+ * Owner poses for 1 to 32 players, each with its own view: a built frame draws the newest one, and a paused frame holds.
  */
-static void test_owner_interpolation(void) {
+static void test_owner_poses(void) {
     Fixture f;
     fixture_init(&f);
     const R_ModelHandle model = R_ModelRegister(&f.model);
@@ -642,7 +650,6 @@ static void test_owner_interpolation(void) {
     float given[2][16];
     translation(given[0], -999.0f, 0.0f, 0.0f);
     translation(given[1], -999.0f, 0.0f, 0.0f);
-    Test_Check(R_ModelAlphaSet(0.25f) == MOTECH_OK, "alpha is set");
 
     for (int players = 1; players <= PLAYERS; players = players < 4 ? players + 1 : players * 2) {
         R_FramePacket packet = {0};
@@ -656,25 +663,17 @@ static void test_owner_interpolation(void) {
         Test_Check(packet.list.pass_count == (size_t)players, "one pass per player");
         for (int p = 1; p <= players; ++p) {
             const float *m = packet.list.passes[p - 1].projection.matrix;
-            Test_Check(near(packet.list.passes[p - 1].mesh.vertices[0].position[0], (float)p * 10.0f + 2.5f),
-                       "the pose is the quarter way between the two ticks");
+            Test_Check(near(packet.list.passes[p - 1].mesh.vertices[0].position[0], (float)p * 10.0f + 10.0f),
+                       "the pose is the newest one, never a blend with the one before");
             Test_Check(near(m[13], -(float)p), "the pass uses the view of its own player");
         }
         R_FramePacketFree(&packet);
     }
 
-    /* Exact endpoints, and a draw with no published pose is refused. */
+    /* A draw with no published pose is refused. */
     const R_ModelState s1 = plain_state(1001);
     R_FramePacket packet = {0};
     view_with(0, 0.0f, 0.0f);
-    for (int end = 0; end < 2; ++end) {
-        Test_Check(R_ModelAlphaSet((float)end) == MOTECH_OK, "alpha at an end");
-        frame_open();
-        Test_Check(R_ModelDraw(model, 0, given, 2, &s1) == MOTECH_OK, "a draw at an end");
-        frame_close(&packet);
-        Test_Check(near(packet.list.passes[0].mesh.vertices[0].position[0], 10.0f + (float)end * 10.0f), "the end is exact");
-        R_FramePacketFree(&packet);
-    }
     frame_open();
     const R_ModelState nobody = plain_state(777);
     Test_Check(R_ModelDraw(model, 0, given, 2, &nobody) == MOTECH_ERR_NOT_FOUND, "an owner with no pose is refused");
@@ -684,9 +683,8 @@ static void test_owner_interpolation(void) {
     Test_Check(near(packet.list.passes[0].mesh.vertices[0].position[0], -999.0f), "an untracked draw is not interpolated");
     R_FramePacketFree(&packet);
 
-    /* A paused game runs no tick. The same alpha draws the same bytes on every picture, and a held tick that publishes
-     * the pose again changes nothing. */
-    Test_Check(R_ModelAlphaSet(0.37f) == MOTECH_OK, "a pause alpha");
+    /* A paused game runs no tick. Every frame draws the same bytes, and a held tick that publishes the pose again
+     * changes nothing. */
     unsigned char first[3 * sizeof(R_Vertex)];
     for (int picture = 0; picture < 64; ++picture) {
         if (picture == 32) {
@@ -712,14 +710,12 @@ static void test_owner_interpolation(void) {
     float far_pose[16];
     translation(far_pose, 5000.0f, 0.0f, 0.0f);
     R_InterpGlobalRecord(1002, R_INTERP_ACTOR_BONE, 0, 1, 0, far_pose, R_INTERP_FLAG_NONE);
-    Test_Check(R_ModelAlphaSet(0.5f) == MOTECH_OK, "alpha at the middle");
     frame_open();
     const R_ModelState cut = plain_state(1002);
     Test_Check(R_ModelDraw(model, 0, given, 2, &cut) == MOTECH_OK, "a cut owner draws");
     frame_close(&packet);
     Test_Check(near(packet.list.passes[0].mesh.vertices[0].position[0], 5000.0f), "a cut owner shows no smear");
     R_FramePacketFree(&packet);
-    Test_Check(R_ModelAlphaSet(1.0f) == MOTECH_OK, "alpha back to the newest tick");
 }
 
 /**
@@ -1122,7 +1118,7 @@ static void run(bool smp) {
     test_crease_smoothing();
     test_level_rig();
     test_rig_reads_mirrored_faces_outward();
-    test_owner_interpolation();
+    test_owner_poses();
     test_sky_and_ribbon();
     R_ModelShutdown();
     R_PluginShutdown();

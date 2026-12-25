@@ -179,9 +179,9 @@ void G_Render(void *self, double alpha) {
     if (!Hud_FrameIsOpen()) {
         return;
     }
-    /* Late latch: the turn of the view since the last tick is put on the frame at present, on top of the world as built. */
+    /* Late latch: the turn the built frame lacks is put on it at present, on top of the world as built. */
     NativeMouseLook turn;
-    if (IN_LookLatePrimary(&turn, window.alpha) != 0) {
+    if (IN_LookLatePrimary(&turn) != 0) {
         const int latched = R_FrameLatch(turn.x, turn.y);
         if (latched != MOTECH_OK) {
             G_Fatal("the late latch turn %.6f, %.6f was refused with status %d", turn.x, turn.y, latched);

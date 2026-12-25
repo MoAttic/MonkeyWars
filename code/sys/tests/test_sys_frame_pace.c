@@ -1,10 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The pacing of the frame loop (sys/sys_frame.h) at 984 Hz and 37 Hz over a faked clock and engine: each picture gets
- * its own slot one period after the last, a late picture is shown at once without a catch up burst, and the loop's
- * calls refuse what they cannot take. The fakes are linked over the real calls with --wrap. */
+/* The pacing of the frame loop (sys/sys_frame.h) from 60 Hz to 2000 Hz, and at 984 Hz and 37 Hz, over a faked clock and
+ * engine: each picture gets its own slot one period after the last, a late picture is shown at once without a catch up
+ * burst, a wait under a millisecond stays under one, and the loop's calls refuse what they cannot take. The fakes are
+ * linked over the real calls with --wrap. */
 #include "motech/status.h"
 #include "sys/sys_frame.h"
 #include "sys/sys_live_apply.h"
+#include "sys/sys_process.h"
 #include "sys/sys_public.h"
 #include "test_check.h"
 
@@ -143,7 +145,28 @@ static void run_at(unsigned hz, bool lockstep) {
     Sys_FrameClose();
 }
 
+/* A wait of one picture at a rate: no slice of it is empty or longer than 1 ms, and the slices end on the deadline. */
+static void sleep_slices(unsigned hz) {
+    const uint64_t period = UINT64_C(1000000000) / hz, deadline = UINT64_C(5000000000) + period;
+    uint64_t at = UINT64_C(5000000000), slice;
+    unsigned slices = 0;
+    while ((slice = Sys_SleepSlice(at, deadline)) != 0u && slices <= 1000u) {
+        Test_Check(slice <= UINT64_C(1000000) && slice <= deadline - at, "a slice never passes 1 ms or the deadline");
+        at += slice;
+        slices++;
+    }
+    Test_Check(at == deadline, "the slices end on the deadline");
+    Test_Check(Sys_SleepSlice(deadline + 1u, deadline) == 0u, "a deadline behind takes no slice");
+}
+
 int main(void) {
+    static const unsigned rates[] = {60, 144, 240, 500, 1000, 2000};
+    for (size_t i = 0; i < sizeof rates / sizeof *rates; ++i) {
+        run_at(rates[i], false);
+        run_at(rates[i], true);
+        sleep_slices(rates[i]);
+    }
+    Test_Check(Sys_SleepSlice(0u, UINT64_C(500000)) == UINT64_C(500000), "a 2000 Hz picture waits half a millisecond");
     run_at(984, false);
     run_at(37, false);
     run_at(984, true);

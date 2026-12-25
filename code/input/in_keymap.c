@@ -61,28 +61,28 @@ int IN_KeymapInit(void)
             return MOTECH_ERR_CONTRACT;
         }
         scancode_code[keyboard_keys[i].scancode] = source.code;
-        snprintf(names[next++], KEY_NAME_MAX, "%s", keyboard_keys[i].name);
+        (void)snprintf(names[next++], KEY_NAME_MAX, "%s", keyboard_keys[i].name);
     }
     for (unsigned button = 1; button <= MOUSE_BUTTONS; ++button) {
         char name[KEY_NAME_MAX];
-        snprintf(name, sizeof name, "mouse%u", button);
+        (void)snprintf(name, sizeof name, "mouse%u", button);
         MoTechInputSource source;
         if (motech_config_key_parse(name, &source) != MOTECH_OK || source.device != MOTECH_DEVICE_MOUSE) {
             IN_Log(MOTECH_LOG_ERROR, "MoTech refuses the key name %s", name);
             return MOTECH_ERR_CONTRACT;
         }
         mouse_code[button] = source.code;
-        snprintf(names[next++], KEY_NAME_MAX, "%s", name);
+        (void)snprintf(names[next++], KEY_NAME_MAX, "%s", name);
     }
     for (unsigned pad = 0; pad < PAD_KEYS; ++pad) {
         char name[KEY_NAME_MAX];
-        snprintf(name, sizeof name, "pad%u", pad);
+        (void)snprintf(name, sizeof name, "pad%u", pad);
         MoTechInputSource source;
         if (motech_config_key_parse(name, &source) != MOTECH_OK || source.device != MOTECH_DEVICE_GAMEPAD || source.code != pad) {
             IN_Log(MOTECH_LOG_ERROR, "MoTech refuses the key name %s", name);
             return MOTECH_ERR_CONTRACT;
         }
-        snprintf(names[next++], KEY_NAME_MAX, "%s", name);
+        (void)snprintf(names[next++], KEY_NAME_MAX, "%s", name);
     }
     ready = true;
     return MOTECH_OK;
@@ -267,12 +267,14 @@ static void clear_all(MoTechInputMap *map, const IN_MapIds *ids)
  * @param command The command text of one key.
  * @param fn Callback taking the trimmed statement.
  * @param user Opaque pointer passed to fn.
- * @return The first nonzero value fn returned, else 0.
+ * @return The first nonzero value fn returned, else 0, or MOTECH_ERR_FULL for a command too long to split whole.
  */
 static int each_statement(const char *command, int (*fn)(void *user, const char *statement), void *user)
 {
     char text[256];
-    snprintf(text, sizeof text, "%s", command);
+    const int copied = snprintf(text, sizeof text, "%s", command);
+    if (copied < 0 || (size_t)copied >= sizeof text)
+        return MOTECH_ERR_FULL;
     char *cursor = text;
     while (cursor) {
         char *end = strchr(cursor, ';');
@@ -408,10 +410,26 @@ typedef struct Rebuild {
 } Rebuild;
 
 /**
+ * Appends one statement to the rebuilt command.
+ * @param rebuild The command being rebuilt.
+ * @param statement One trimmed statement.
+ * @return 0, or MOTECH_ERR_FULL when the rebuilt command does not fit.
+ */
+static int append_statement(Rebuild *rebuild, const char *statement)
+{
+    const int written = snprintf(rebuild->text + rebuild->length, sizeof rebuild->text - rebuild->length, "%s%s",
+                                 rebuild->length ? "; " : "", statement);
+    if (written < 0 || rebuild->length + (size_t)written >= sizeof rebuild->text)
+        return MOTECH_ERR_FULL;
+    rebuild->length += (size_t)written;
+    return 0;
+}
+
+/**
  * Appends one statement to the rebuilt command unless it is of the class being replaced.
  * @param user The Rebuild.
  * @param statement One trimmed statement.
- * @return 0.
+ * @return 0, or MOTECH_ERR_FULL when the rebuilt command does not fit.
  */
 static int keep_statement(void *user, const char *statement)
 {
@@ -420,11 +438,7 @@ static int keep_statement(void *user, const char *statement)
     int target = 0;
     if (IN_CommandParse(statement, &player, &target) && (player == IN_PLAYER_MENU) == rebuild->menu_class)
         return 0;
-    const int written = snprintf(rebuild->text + rebuild->length, sizeof rebuild->text - rebuild->length, "%s%s",
-                                 rebuild->length ? "; " : "", statement);
-    if (written > 0 && rebuild->length + (size_t)written < sizeof rebuild->text)
-        rebuild->length += (size_t)written;
-    return 0;
+    return append_statement(rebuild, statement);
 }
 
 /**
@@ -439,13 +453,10 @@ static int replace_statement(MoTechConfig *config, const char *key, const char *
 {
     Rebuild rebuild = {.menu_class = menu_class};
     const char *current = motech_config_binding(config, key);
-    if (current)
-        each_statement(current, keep_statement, &rebuild);
-    const int written = snprintf(rebuild.text + rebuild.length, sizeof rebuild.text - rebuild.length, "%s%s",
-                                 rebuild.length ? "; " : "", statement);
-    if (written < 0 || rebuild.length + (size_t)written >= sizeof rebuild.text)
-        return MOTECH_ERR_FULL;
-    return motech_config_bind(config, key, rebuild.text);
+    int status = current ? each_statement(current, keep_statement, &rebuild) : 0;
+    if (status == 0)
+        status = append_statement(&rebuild, statement);
+    return status < 0 ? status : motech_config_bind(config, key, rebuild.text);
 }
 
 /**
@@ -535,13 +546,7 @@ static int release_statement(void *user, const char *statement)
         state->dropped = true;
         return 0;
     }
-    Rebuild *rebuild = &state->rebuild;
-    const int written = snprintf(rebuild->text + rebuild->length, sizeof rebuild->text - rebuild->length, "%s%s",
-                                 rebuild->length ? "; " : "", statement);
-    if (written < 0 || rebuild->length + (size_t)written >= sizeof rebuild->text)
-        return MOTECH_ERR_FULL;
-    rebuild->length += (size_t)written;
-    return 0;
+    return append_statement(&state->rebuild, statement);
 }
 
 /**

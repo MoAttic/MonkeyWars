@@ -29,7 +29,7 @@ enum { TRIAL_ONE_PLAYER = 1, TRIAL_TWO_PLAYER = 2, TRIAL_TIMED = 3, TRIAL_CAMPAI
 /** Seats that can hold a player with a profile, and the last trial of the ladder. */
 enum { TRIAL_SEATS = 4, TRIAL_LAST = 35 };
 /** Achievements of the four boss trials, on levels 4, 9, 22 and 35. */
-enum { BADGE_NONE = -1, BADGE_BASTILLE = 45, BADGE_MANTID, BADGE_SYMBIONT, BADGE_TAL_SET };
+enum { BADGE_NONE = -1, BADGE_BASTILLE = 45, BADGE_MANTID = 46, BADGE_SYMBIONT = 47, BADGE_TAL_SET = 48 };
 /** Achievement counts that open the second and third unlock group. */
 enum { GROUP_TWO_COUNT = 18, GROUP_THREE_COUNT = 36 };
 
@@ -101,7 +101,10 @@ static void record_one_player(int seat) {
         Defs_SetBitValue(&profile->groupFlags, 2, 1);
     }
     if (g_selectedLevelId >= TRIAL_LAST) {
-        Defs_SetBitValue(profile->kindFlags, g_gameSettings.playerSettings[seat].character, 1);
+        const s32 character = g_gameSettings.playerSettings[seat].character;
+        if (character >= 0) {
+            Defs_SetBitValue(profile->kindFlags, character, 1);
+        }
         memset(profile->levelFlags[0], 0, sizeof profile->levelFlags[0]);
         (void)Achieve_AwardCharacterCompletionUnlock(seat);
     }
@@ -127,6 +130,10 @@ static void record_two_players(void) {
  * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a trial with no preset.
  */
 static int record_timed(int seat) {
+    const s32 levels = (s32)(sizeof g_localPlayerProfiles[seat].times / sizeof g_localPlayerProfiles[seat].times[0]);
+    if (g_selectedLevelId < 0 || g_selectedLevelId >= levels) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
     s32 *best = &g_localPlayerProfiles[seat].times[g_selectedLevelId];
     const Preset *preset = Achieve_CopyPreset(g_selectedLevelId, 3, 0);
 

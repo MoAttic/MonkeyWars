@@ -36,6 +36,9 @@ void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
     s32 value;
     s32 result;
     Shared_PlayerSettingsRecord *rec;
+    if (playerIndex < 0 || playerIndex >= (s32)(sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0])) {
+        return;
+    }
     if (g_profileAchievementProgressRows[playerIndex][0] == 1) {
         return;
     }
@@ -65,7 +68,7 @@ void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex) {
         }
         result = eligible;
     }
-    if (result == 1) {
+    if (result == 1 && counterIndex >= 0 && counterIndex < (s32)sizeof g_localPlayerProfiles[0].plays) {
         if (g_gameSettings.laps >= 10 || g_gameSettings.players >= 10) {
             value = g_profileAchievementCounters[counterIndex + playerIndex * 400] + 1;
             if (value >= 6) {
@@ -110,7 +113,7 @@ char *Match_UpdateRankText(s32 index) {
     s32 i;
     char *text;
     s32 rank;
-    if (index >= 4) {
+    if (index < 0 || index >= 4) {
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
         return (((char *)(g_profileRankTitles[0])));
 #elif defined(VERSION_EU) || defined(VERSION_EU_X)

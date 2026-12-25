@@ -15,17 +15,6 @@
 #include "COMMON/PLAYERPROFILES.H"
 extern s32 Player_GetLevelProgress(Profile *, s32);
 
-/* Applies event *g_currentStagePreset to player record g_localPlayerProfiles[index] once per g_selectedLevelId: when that bit
-   of the record's current slot flags is already set it returns -1; otherwise it sets the bit and,
-   for an event code below 58, dispatches through k_matchRewardEffectJumpTable to the effect for that code and
-   returns the code plus 5000 (5001 when the second effect's test clears bit 0), or -1 for a code
-   the table marks unknown. The dispatch and return sit in a one-pass loop; that weighting gives
-   the result its saved register ahead of the key pointer, as the cartridge has it. */
-
-
-
-
-
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 
 extern void Defs_SetBitValue(u8 *, s32, s32);
@@ -44,212 +33,115 @@ extern void Player_AddFiftyToProfileValue16(Profile *);
 
 extern void Player_AdvanceProfileProgress(Profile *);
 
-/* Returns the message text for an event result from Match_ApplyLevelCompletionReward: for results 5001 to 5057 the
-   text pointer k_matchResultTextJumpTable selects for the result, where result 5002 picks between two texts by
-   bit 0 of Player_GetLevelProgress_MatchGetresulttext for the first player's current slot; zero for any other result. The
-   dispatch and return sit in a one-pass loop, whose weighting gives the text its register as the
-   cartridge has it. */
+/** What a reward code does to the profile. A code with no row is unknown. */
+typedef enum RewardKind {
+    REWARD_UNKNOWN,
+    REWARD_NOTHING,
+    REWARD_PROGRESS_TWICE,
+    REWARD_PROGRESS_ONCE,
+    REWARD_UNLOCK_FLAG,
+    REWARD_ACHIEVEMENT_FLAG,
+    REWARD_AMMO_TEN,
+    REWARD_AMMO_FIFTY_15,
+    REWARD_AMMO_FIFTY_16,
+    REWARD_COUNT,
+    REWARD_ADVANCE
+} RewardKind;
 
+typedef struct Reward {
+    u8 kind;
+    u8 flag;
+} Reward;
 
+enum {
+    REWARD_CODES = 58,
+    REWARD_PROFILES = sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0],
+    REWARD_SAVE_SLOTS = sizeof((Profile *)0)->slotLevels / sizeof((Profile *)0)->slotLevels[0],
+    REWARD_LEVEL_BITS = 8 * sizeof((Profile *)0)->slotLevels[0]
+};
 
+static const Reward k_rewards[REWARD_CODES] = {
+    [1] = {REWARD_PROGRESS_TWICE, 0},     [2] = {REWARD_PROGRESS_ONCE, 0},      [3] = {REWARD_UNLOCK_FLAG, 4},
+    [4] = {REWARD_ACHIEVEMENT_FLAG, 2},   [5] = {REWARD_UNLOCK_FLAG, 14},       [6] = {REWARD_ACHIEVEMENT_FLAG, 6},
+    [7] = {REWARD_UNLOCK_FLAG, 7},        [8] = {REWARD_ACHIEVEMENT_FLAG, 16},  [9] = {REWARD_ACHIEVEMENT_FLAG, 5},
+    [10] = {REWARD_ACHIEVEMENT_FLAG, 17}, [11] = {REWARD_UNLOCK_FLAG, 6},       [12] = {REWARD_ACHIEVEMENT_FLAG, 14},
+    [13] = {REWARD_ACHIEVEMENT_FLAG, 4},  [14] = {REWARD_UNLOCK_FLAG, 12},      [15] = {REWARD_UNLOCK_FLAG, 10},
+    [16] = {REWARD_AMMO_TEN, 0},          [17] = {REWARD_ACHIEVEMENT_FLAG, 8},  [18] = {REWARD_UNLOCK_FLAG, 8},
+    [19] = {REWARD_UNLOCK_FLAG, 15},      [20] = {REWARD_ACHIEVEMENT_FLAG, 11}, [21] = {REWARD_ACHIEVEMENT_FLAG, 10},
+    [22] = {REWARD_ACHIEVEMENT_FLAG, 3},  [23] = {REWARD_AMMO_FIFTY_16, 0},     [24] = {REWARD_AMMO_FIFTY_15, 0},
+    [25] = {REWARD_UNLOCK_FLAG, 13},      [26] = {REWARD_UNLOCK_FLAG, 9},       [27] = {REWARD_ACHIEVEMENT_FLAG, 1},
+    [28] = {REWARD_ACHIEVEMENT_FLAG, 9},  [29] = {REWARD_ACHIEVEMENT_FLAG, 7},  [30] = {REWARD_ACHIEVEMENT_FLAG, 13},
+    [31] = {REWARD_UNLOCK_FLAG, 5},       [33] = {REWARD_UNLOCK_FLAG, 1},       [34] = {REWARD_ACHIEVEMENT_FLAG, 0},
+    [37] = {REWARD_UNLOCK_FLAG, 11},      [52] = {REWARD_NOTHING, 0},           [53] = {REWARD_COUNT, 0},
+    [57] = {REWARD_ADVANCE, 0},
+};
 
-
-
+/**
+ * Gives a profile the reward of the current trial, once for each trial and save slot.
+ * @param index Profile of the player.
+ * @return 5000 plus the reward code (5001 when the single progress step leaves an even count), or -1 when nothing was
+ *         given.
+ */
 s32 Match_ApplyLevelCompletionReward(s32 index) {
-    s32 result = -1;
-    Profile *player = &g_localPlayerProfiles[index];
-    s32 *key = &g_selectedLevelId;
-    u32 code;
-
-    if (Defs_TestBit(player->slotLevels[player->slot], *key) != 0) {
-        goto done;
+    if (index < 0 || index >= REWARD_PROFILES || g_currentStagePreset == nullptr || g_selectedLevelId < 0 ||
+        g_selectedLevelId >= REWARD_LEVEL_BITS) {
+        return -1;
     }
-    Defs_SetBitValue(player->slotLevels[player->slot], *key, 1);
-    code = *((u8 *)(g_currentStagePreset));
-    result = code + 5000;
-    do {
-        if (code >= 58) {
-            goto unknown;
-        }
-        switch (code) {
-        case 0: goto unknown;
-        case 1: goto effect_0;
-        case 2: goto effect_1;
-        case 3: goto effect_2;
-        case 4: goto effect_3;
-        case 5: goto effect_4;
-        case 6: goto effect_5;
-        case 7: goto effect_6;
-        case 8: goto effect_7;
-        case 9: goto effect_8;
-        case 10: goto effect_9;
-        case 11: goto effect_10;
-        case 12: goto effect_11;
-        case 13: goto effect_12;
-        case 14: goto effect_13;
-        case 15: goto effect_14;
-        case 16: goto effect_15;
-        case 17: goto effect_16;
-        case 18: goto effect_17;
-        case 19: goto effect_18;
-        case 20: goto effect_19;
-        case 21: goto effect_20;
-        case 22: goto effect_21;
-        case 23: goto effect_22;
-        case 24: goto effect_23;
-        case 25: goto effect_24;
-        case 26: goto effect_25;
-        case 27: goto effect_26;
-        case 28: goto effect_27;
-        case 29: goto effect_28;
-        case 30: goto effect_29;
-        case 31: goto effect_30;
-        case 32: goto unknown;
-        case 33: goto effect_31;
-        case 34: goto effect_32;
-        case 35: goto unknown;
-        case 36: goto unknown;
-        case 37: goto effect_33;
-        case 38: goto unknown;
-        case 39: goto unknown;
-        case 40: goto unknown;
-        case 41: goto unknown;
-        case 42: goto unknown;
-        case 43: goto unknown;
-        case 44: goto unknown;
-        case 45: goto unknown;
-        case 46: goto unknown;
-        case 47: goto unknown;
-        case 48: goto unknown;
-        case 49: goto unknown;
-        case 50: goto unknown;
-        case 51: goto unknown;
-        case 52: goto done;
-        case 53: goto effect_34;
-        case 54: goto unknown;
-        case 55: goto unknown;
-        case 56: goto unknown;
-        case 57: goto effect_35;
-        }
-    effect_0:
+    Profile *player = &g_localPlayerProfiles[index];
+    if (player->slot >= REWARD_SAVE_SLOTS || Defs_TestBit(player->slotLevels[player->slot], g_selectedLevelId) != 0) {
+        return -1;
+    }
+    Defs_SetBitValue(player->slotLevels[player->slot], g_selectedLevelId, 1);
+    const u32 code = *((const u8 *)(g_currentStagePreset));
+    if (code >= REWARD_CODES) {
+        return -1;
+    }
+    const Reward reward = k_rewards[code];
+    s32 result = (s32)code + 5000;
+    switch ((RewardKind)reward.kind) {
+    case REWARD_PROGRESS_TWICE:
         Player_IncrementLevelProgress(player, player->slot);
         Player_IncrementLevelProgress(player, player->slot);
-        goto done;
-    effect_1:
+        break;
+    case REWARD_PROGRESS_ONCE:
         Player_IncrementLevelProgress(player, player->slot);
-        if ((Player_GetLevelProgress(player, player->slot) & 1) == 0) {
+        if ((u32)Player_GetLevelProgress(player, player->slot) % 2U == 0) {
             result = 5001;
         }
-        goto done;
-    effect_2:
-        Player_SetAchievementFlag2F(player, 4);
-        goto done;
-    effect_3:
-        Player_SetAchievementFlagByIndex(player, 2);
-        goto done;
-    effect_4:
-        Player_SetAchievementFlag2F(player, 14);
-        goto done;
-    effect_5:
-        Player_SetAchievementFlagByIndex(player, 6);
-        goto done;
-    effect_6:
-        Player_SetAchievementFlag2F(player, 7);
-        goto done;
-    effect_7:
-        Player_SetAchievementFlagByIndex(player, 16);
-        goto done;
-    effect_8:
-        Player_SetAchievementFlagByIndex(player, 5);
-        goto done;
-    effect_9:
-        Player_SetAchievementFlagByIndex(player, 17);
-        goto done;
-    effect_10:
-        Player_SetAchievementFlag2F(player, 6);
-        goto done;
-    effect_11:
-        Player_SetAchievementFlagByIndex(player, 14);
-        goto done;
-    effect_12:
-        Player_SetAchievementFlagByIndex(player, 4);
-        goto done;
-    effect_13:
-        Player_SetAchievementFlag2F(player, 12);
-        goto done;
-    effect_14:
-        Player_SetAchievementFlag2F(player, 10);
-        goto done;
-    effect_15:
+        break;
+    case REWARD_UNLOCK_FLAG:
+        Player_SetAchievementFlag2F(player, reward.flag);
+        break;
+    case REWARD_ACHIEVEMENT_FLAG:
+        Player_SetAchievementFlagByIndex(player, reward.flag);
+        break;
+    case REWARD_AMMO_TEN:
         Player_AddTenToProfileValue14(player);
-        goto done;
-    effect_16:
-        Player_SetAchievementFlagByIndex(player, 8);
-        goto done;
-    effect_17:
-        Player_SetAchievementFlag2F(player, 8);
-        goto done;
-    effect_18:
-        Player_SetAchievementFlag2F(player, 15);
-        goto done;
-    effect_19:
-        Player_SetAchievementFlagByIndex(player, 11);
-        goto done;
-    effect_20:
-        Player_SetAchievementFlagByIndex(player, 10);
-        goto done;
-    effect_21:
-        Player_SetAchievementFlagByIndex(player, 3);
-        goto done;
-    effect_22:
-        Player_AddFiftyToProfileValue16(player);
-        goto done;
-    effect_23:
+        break;
+    case REWARD_AMMO_FIFTY_15:
         Player_AddFiftyToProfileValue15(player);
-        goto done;
-    effect_24:
-        Player_SetAchievementFlag2F(player, 13);
-        goto done;
-    effect_25:
-        Player_SetAchievementFlag2F(player, 9);
-        goto done;
-    effect_26:
-        Player_SetAchievementFlagByIndex(player, 1);
-        goto done;
-    effect_27:
-        Player_SetAchievementFlagByIndex(player, 9);
-        goto done;
-    effect_28:
-        Player_SetAchievementFlagByIndex(player, 7);
-        goto done;
-    effect_29:
-        Player_SetAchievementFlagByIndex(player, 13);
-        goto done;
-    effect_30:
-        Player_SetAchievementFlag2F(player, 5);
-        goto done;
-    effect_31:
-        Player_SetAchievementFlag2F(player, 1);
-        goto done;
-    effect_32:
-        Player_SetAchievementFlagByIndex(player, 0);
-        goto done;
-    effect_33:
-        Player_SetAchievementFlag2F(player, 11);
-        goto done;
-    effect_34:
+        break;
+    case REWARD_AMMO_FIFTY_16:
+        Player_AddFiftyToProfileValue16(player);
+        break;
+    case REWARD_COUNT:
         player->count++;
-        goto done;
-    effect_35:
+        break;
+    case REWARD_ADVANCE:
         Player_AdvanceProfileProgress(player);
-        goto done;
-    unknown:
+        break;
+    case REWARD_NOTHING:
+        break;
+    case REWARD_UNKNOWN:
+    default:
         result = -1;
-    done:
-        return result;
-    } while (0);
+        break;
+    }
+    return result;
 }
 
+/* Returns the message text for a result of Match_ApplyLevelCompletionReward. Result 5002 picks between two texts by the
+   parity of the first player's level progress. Any other result has no text. */
 char *Match_GetResultText(s32 result) {
     Profile *player = g_localPlayerProfiles;
     char *text = 0;
@@ -262,8 +154,8 @@ char *Match_GetResultText(s32 result) {
         text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5001TextDe)), g_matchResult5001TextEu, g_matchResult5001TextEu, g_languageIndex);
         break;
     case 5002:
-        if ((Player_GetLevelProgress(player, player->slot) & 1) == 0) {
-            text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5002UnplayedTextDe)), g_matchResult5002UnplayedTextEu, g_matchResult5002UnplayedTextEu, g_languageIndex);
+        if ((u32)Player_GetLevelProgress(player, player->slot) % 2U == 0) {
+            text =RW_LOCALIZED_TEXT(((char *)(g_matchResult5002UnplayedTextDe)), g_matchResult5002UnplayedTextEu, g_matchResult5002UnplayedTextEu, g_languageIndex);
         } else {
             text = RW_LOCALIZED_TEXT(((char *)(g_matchResult5002PlayedTextDe)), g_matchResult5002PlayedTextEu, g_matchResult5002PlayedTextEu, g_languageIndex);
         }

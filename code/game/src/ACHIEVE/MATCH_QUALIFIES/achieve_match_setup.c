@@ -12,42 +12,47 @@
 #include "TYPES.H"
 #include "ACHIEVE/achieve_match_setup.H"
 
+enum { LEVEL_WEAPON_COUNT = 8, LEVEL_WEAPON_FIRST = 3, LEVEL_WEAPON_BASE = 1219 };
+
+enum { SETUP_PLAYER_WEAPONS = sizeof((SharedPlayer *)0)->slots / sizeof((SharedPlayer *)0)->slots[0] };
+
 void Achieve_ApplyPlayerOptionOverrides(SharedPlayer *player) {
+    if (player == nullptr || player->record == nullptr) {
+        return;
+    }
     const Shared_PlayerSettingsRecord *info = player->record;
-    if (info->locked == 1 || !info->enabled) return;
-    for (int i = 0; i < 22; i++) {
+    if (info->locked == 1 || !info->enabled) {
+        return;
+    }
+    for (int i = 0; i < SETUP_PLAYER_WEAPONS; i++) {
         if (info->weapons[i] == 1) {
             player->slots[i].kind = 1;
-            player->slots[i].category = info->loadout[i];
+            player->slots[i].category = (s8)info->loadout[i];
         }
     }
 }
 
 extern void *Scene_GetBlLevelData(void *, s32);
 
+/* The level record names its eight weapons by resource id from the fourth halfword. */
 void Achieve_EnableLevelWeapons(SharedPlayer *player) {
-    Shared_PlayerSettingsRecord *status = ((Shared_PlayerSettingsRecord *)(player->record));
-#line 39
-    s32 i;
-    u16 *entries;
-    s32 id;
-    s32 active;
-
-    if (status->locked != 1 && status->enabled != 0) {
-        void *table = Scene_GetBlLevelData(&g_world, g_selectedLevelId);
-        i = 0;
-        active = 1;
-        entries = table;
-        do {
-            id = entries[3];
-            if (id >= 1219) {
-                id -= 1219;
-                player->slots[id].kind = active;
-                player->slots[id].category = i;
-            }
-            i++;
-            entries++;
-        } while (i < 8);
+    if (player == nullptr || player->record == nullptr) {
+        return;
+    }
+    const Shared_PlayerSettingsRecord *status = player->record;
+    if (status->locked == 1 || status->enabled == 0) {
+        return;
+    }
+    const u16 *entries = Scene_GetBlLevelData(&g_world, g_selectedLevelId);
+    if (entries == nullptr) {
+        return;
+    }
+    for (s32 i = 0; i < LEVEL_WEAPON_COUNT; i++) {
+        const s32 weapon = entries[LEVEL_WEAPON_FIRST + i] - LEVEL_WEAPON_BASE;
+        if (weapon >= 0 && weapon < SETUP_PLAYER_WEAPONS) {
+            player->slots[weapon].kind = 1;
+            player->slots[weapon].category = (s8)i;
+        }
     }
 }
 

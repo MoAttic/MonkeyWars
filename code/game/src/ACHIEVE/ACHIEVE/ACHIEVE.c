@@ -22,272 +22,157 @@ extern void Defs_SetBitValue(u8 *, s32, s32);
 extern s32 Player_HasProfileUnlockFlag(u8 *, s32);
 extern s32 Player_TestAchievementFlag7(Profile *, s32);
 extern void Player_SetAchievementFlag7(Profile *, s32);
+extern PresetTable *Scene_GetBlLevelData(void *table, s32 key);
 
-/* Upgrades the thirteen weapon levels of player record g_localPlayerProfiles[index] from the number of its 50
-   achievement flags Defs_TestBit reports set: every two achievements from 2 raise one more weapon
-   to level 2 and, from 28, one more of twelve to level 3, in a fixed weapon order. */
+enum {
+    ACHIEVE_PROFILES = sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0],
+    ACHIEVE_FLAGS = 50,
+    ACHIEVE_PRESET_ROWS = 4,
+    ACHIEVE_PRESET_COLUMNS = sizeof((PresetRow *)0)->presets / sizeof((PresetRow *)0)->presets[0],
+    ACHIEVE_PLAY_MODES = sizeof((Profile *)0)->levelFlags / sizeof((Profile *)0)->levelFlags[0],
+    ACHIEVE_LEVEL_BITS = 8 * sizeof((Profile *)0)->levelFlags[0],
+    ACHIEVE_PLAYER_WEAPONS = sizeof((SharedPlayer *)0)->slots / sizeof((SharedPlayer *)0)->slots[0]
+};
 
+/** Whether an index names one of the profiles held in memory. */
+static inline int is_profile(s32 index) {
+    return index >= 0 && index < ACHIEVE_PROFILES;
+}
 
-
+/** The number of the fifty achievement flags a profile has set. */
 static inline s32 count_achievements(s32 index) {
-    s32 count;
-    s32 i;
+    s32 count = 0;
 
-    count = 0;
-    i = 0;
-    do {
+    for (s32 i = 0; i < ACHIEVE_FLAGS; i++) {
         if (Defs_TestBit(g_localPlayerProfiles[index].achievementFlags, i) == 1) {
             count++;
         }
-        i++;
-    } while (i < 50);
+    }
     return count;
 }
 
-extern PresetTable *Scene_GetBlLevelData(void *table, s32 key);
+/** The achievement a character's finished ladder sets, or -1 for a character with none. */
+static s32 character_flag(s32 character) {
+    switch (character) {
+    case 0:
+        return 17;
+    case 1:
+        return 6;
+    case 2:
+        return 3;
+    case 3:
+        return 4;
+    case 4:
+        return 14;
+    case 5:
+        return 1;
+    case 6:
+        return 18;
+    case 7:
+        return 8;
+    case 8:
+        return 9;
+    case 9:
+        return 10;
+    case 17:
+        return 2;
+    default:
+        return -1;
+    }
+}
 
+/** Three character flags and the group achievement they open. */
+typedef struct FlagGroup {
+    u8 members[3];
+    u8 award;
+} FlagGroup;
 
+/** Sets each group achievement once all three of its members are set. */
+static void award_groups(Profile *record) {
+    static const FlagGroup groups[] = {{{17, 1, 8}, 11}, {{2, 6, 9}, 12}, {{3, 18, 10}, 13}};
 
-/* Announces the current arena's entry for a slot: selects one of four five-byte name tables from the
-   mode byte g_gameControllerMode, indexes it by the argument times 400 and hands that entry to Defs_SetBitValue
-   together with the current handle g_selectedLevelId and flag 1; an unrecognised mode does nothing. */
-
-
-#include "COMMON/PROFILE_FIELDS.H"
-#define g_profileModeOnePlayedLevels ((u8 *)(ProfileStorage() + 0x7e))
-
-
-/* Starts the ambient track for the current stage g_selectedLevelId (stage 4, 9, 22 and 35 select tracks
-   0 to 3): returns -1 when the stage has no track or when Defs_TestBit reports the slot busy,
-   otherwise starts it on profileIndex's 400-byte slot of g_profileMilestoneCompletionBits through Defs_SetBitValue and returns
-   0x13BC. */
-
-
-/* Awards player p flag 0x31: when the player's 150-byte record in g_playerSettings_Achieve has its byte at
-   0x78 equal to one and its byte at 0x91 clear, and the flag set at 0x4A of the player's 400-byte
-   record in g_localPlayerProfiles lacks bit 0x31 while the set at 0x124 has bits 0 to 3, it sets bit 0x31
-   through Defs_SetBitValue and stores 0x31 through the second argument. */
-
-
-/* Counts the enabled entries in a fifty-entry player table. */
-#include "COMMON/PROFILE_FIELDS.H"
-#define g_profileUnlockFlagBase ProfileAchievementBytes()
-
-/* Marks available inventory entries with their slot indices. */
-
- /* extern */
-
-
-s32 Achieve_AwardCharacterCompletionUnlock(s32 p) {
-    Profile *record;
-    Shared_Game *settings;
-    s32 given;
-
-    record = &g_localPlayerProfiles[p];
-    settings = &g_gameSettings;
-    given = -1;
-    if (settings->controllerMode == 1 && settings->counters.humanWon == 1 && g_selectedLevelId >= 35) {
-        switch (settings->playerSettings[p].character) {
-        case 0:
-            if (Player_TestAchievementFlag7(record, 17) == 0) {
-                Player_SetAchievementFlag7(record, 17);
-                given = 17;
-            }
-            break;
-        case 1:
-            if (Player_TestAchievementFlag7(record, 6) == 0) {
-                Player_SetAchievementFlag7(record, 6);
-                given = 6;
-            }
-            break;
-        case 2:
-            if (Player_TestAchievementFlag7(record, 3) == 0) {
-                Player_SetAchievementFlag7(record, 3);
-                given = 3;
-            }
-            break;
-        case 3:
-            if (Player_TestAchievementFlag7(record, 4) == 0) {
-                Player_SetAchievementFlag7(record, 4);
-                given = 4;
-            }
-            break;
-        case 4:
-            if (Player_TestAchievementFlag7(record, 14) == 0) {
-                Player_SetAchievementFlag7(record, 14);
-            }
-            break;
-        case 5:
-            if (Player_TestAchievementFlag7(record, 1) == 0) {
-                Player_SetAchievementFlag7(record, 1);
-                given = 1;
-            }
-            break;
-        case 6:
-            if (Player_TestAchievementFlag7(record, 18) == 0) {
-                Player_SetAchievementFlag7(record, 18);
-                given = 18;
-            }
-            break;
-        case 7:
-            if (Player_TestAchievementFlag7(record, 8) == 0) {
-                Player_SetAchievementFlag7(record, 8);
-                given = 8;
-            }
-            break;
-        case 8:
-            if (Player_TestAchievementFlag7(record, 9) == 0) {
-                Player_SetAchievementFlag7(record, 9);
-                given = 9;
-            }
-            break;
-        case 9:
-            if (Player_TestAchievementFlag7(record, 10) == 0) {
-                Player_SetAchievementFlag7(record, 10);
-                given = 10;
-            }
-            break;
-        case 17:
-            if (Player_TestAchievementFlag7(record, 2) == 0) {
-                Player_SetAchievementFlag7(record, 2);
-                given = 2;
-            }
-            break;
-        case 18:
-            break;
-        }
-        if (Player_TestAchievementFlag7(record, 17) == 1 && Player_TestAchievementFlag7(record, 1) == 1 &&
-            Player_TestAchievementFlag7(record, 8) == 1 && Player_TestAchievementFlag7(record, 11) == 0) {
-            Player_SetAchievementFlag7(record, 11);
-        }
-        if (Player_TestAchievementFlag7(record, 2) == 1 && Player_TestAchievementFlag7(record, 6) == 1 &&
-            Player_TestAchievementFlag7(record, 9) == 1 && Player_TestAchievementFlag7(record, 12) == 0) {
-            Player_SetAchievementFlag7(record, 12);
-        }
-        if (Player_TestAchievementFlag7(record, 3) == 1 && Player_TestAchievementFlag7(record, 18) == 1 &&
-            Player_TestAchievementFlag7(record, 10) == 1 && Player_TestAchievementFlag7(record, 13) == 0) {
-            Player_SetAchievementFlag7(record, 13);
+    for (size_t i = 0; i < sizeof groups / sizeof groups[0]; i++) {
+        const FlagGroup *group = &groups[i];
+        if (Player_TestAchievementFlag7(record, group->members[0]) == 1 &&
+            Player_TestAchievementFlag7(record, group->members[1]) == 1 &&
+            Player_TestAchievementFlag7(record, group->members[2]) == 1 &&
+            Player_TestAchievementFlag7(record, group->award) == 0) {
+            Player_SetAchievementFlag7(record, group->award);
         }
     }
+}
+
+s32 Achieve_AwardCharacterCompletionUnlock(s32 p) {
+    s32 given = -1;
+
+    if (!is_profile(p)) {
+        return given;
+    }
+    Profile *record = &g_localPlayerProfiles[p];
+    if (g_gameSettings.controllerMode != 1 || g_gameSettings.counters.humanWon != 1 || g_selectedLevelId < 35) {
+        return given;
+    }
+    const s32 character = g_gameSettings.playerSettings[p].character;
+    const s32 flag = character_flag(character);
+    if (flag >= 0 && Player_TestAchievementFlag7(record, flag) == 0) {
+        Player_SetAchievementFlag7(record, flag);
+        /* Character 4 sets its flag without reporting an award. */
+        if (character != 4) {
+            given = flag;
+        }
+    }
+    award_groups(record);
     return given;
 }
 
+/* Upgrades the thirteen weapon levels of a profile from the number of its 50 achievement flags: every two achievements
+   from 2 raise one more weapon to level 2 and, from 28, one more of twelve to level 3, in a fixed weapon order. */
 void Achieve_UpdateUnlockTiers(s32 index) {
+    static const u8 order[] = {13, 18, 14, 22, 15, 16, 23, 19, 30, 20, 17, 21, 31,
+                               13, 18, 14, 22, 15, 16, 23, 30, 20, 17, 21, 31};
+    enum { SECOND_LEVEL_STEPS = 13 };
+
+    if (!is_profile(index)) {
+        return;
+    }
     /* The levels lie past the achievement bits, so they are reached from the start of the profile. */
     u8 *levels = (u8 *)&g_localPlayerProfiles[index] + offsetof(Profile, achievementFlags);
     const s32 count = count_achievements(index);
 
-    if (count >= 2) {
-        levels[13] = 2;
-    }
-    if (count >= 4) {
-        levels[18] = 2;
-    }
-    if (count >= 6) {
-        levels[14] = 2;
-    }
-    if (count >= 8) {
-        levels[22] = 2;
-    }
-    if (count >= 10) {
-        levels[15] = 2;
-    }
-    if (count >= 12) {
-        levels[16] = 2;
-    }
-    if (count >= 14) {
-        levels[23] = 2;
-    }
-    if (count >= 16) {
-        levels[19] = 2;
-    }
-    if (count >= 18) {
-        levels[30] = 2;
-    }
-    if (count >= 20) {
-        levels[20] = 2;
-    }
-    if (count >= 22) {
-        levels[17] = 2;
-    }
-    if (count >= 24) {
-        levels[21] = 2;
-    }
-    if (count >= 26) {
-        levels[31] = 2;
-    }
-    if (count >= 28) {
-        levels[13] = 3;
-    }
-    if (count >= 30) {
-        levels[18] = 3;
-    }
-    if (count >= 32) {
-        levels[14] = 3;
-    }
-    if (count >= 34) {
-        levels[22] = 3;
-    }
-    if (count >= 36) {
-        levels[15] = 3;
-    }
-    if (count >= 38) {
-        levels[16] = 3;
-    }
-    if (count >= 40) {
-        levels[23] = 3;
-    }
-    if (count >= 42) {
-        levels[30] = 3;
-    }
-    if (count >= 44) {
-        levels[20] = 3;
-    }
-    if (count >= 46) {
-        levels[17] = 3;
-    }
-    if (count >= 48) {
-        levels[21] = 3;
-    }
-    if (count >= 50) {
-        levels[31] = 3;
+    for (s32 step = 0; step < (s32)sizeof order && count >= (step + 1) * 2; step++) {
+        levels[order[step]] = step < SECOND_LEVEL_STEPS ? 2 : 3;
     }
 }
 
 Preset *Achieve_CopyPreset(s32 key, s32 row, s32 column) {
-    PresetTable *table;
-
-    table = Scene_GetBlLevelData(&g_world, key);
-    if (table == 0) {
-        return 0;
+    if (row < 0 || row >= ACHIEVE_PRESET_ROWS || column < 0 || column >= ACHIEVE_PRESET_COLUMNS) {
+        return nullptr;
     }
-    memcpy(&g_achievementPresetCopy, &table->rows[row].presets[column], sizeof(Preset));
+    const PresetTable *table = Scene_GetBlLevelData(&g_world, key);
+    if (table == nullptr) {
+        return nullptr;
+    }
+    /* The record holds one row per play mode. The declared array names only the first. */
+    const u8 *rows = (const u8 *)table + offsetof(PresetTable, rows);
+    const PresetRow *selected = (const PresetRow *)rows + row;
+    memcpy(&g_achievementPresetCopy, &selected->presets[column], sizeof(Preset));
     return &g_achievementPresetCopy;
 }
 
 void Achieve_MarkLevelPlayed(s32 slot) {
-    switch (g_gameSettings.controllerMode) {
-    case 1:
-        Defs_SetBitValue(&g_profileModeOnePlayedLevels[slot * 400], g_selectedLevelId, 1);
-        return;
-    case 2:
-        Defs_SetBitValue(&g_profileModeTwoPlayedLevels[slot * 400], g_selectedLevelId, 1);
-        return;
-    case 3:
-        Defs_SetBitValue(&g_profileModeThreePlayedLevels[slot * 400], g_selectedLevelId, 1);
-        return;
-    case 4:
-        Defs_SetBitValue(&g_profileModeFourPlayedLevels[slot * 400], g_selectedLevelId, 1);
+    const s32 mode = g_gameSettings.controllerMode;
+
+    if (!is_profile(slot) || mode < 1 || mode > ACHIEVE_PLAY_MODES || g_selectedLevelId < 0 ||
+        g_selectedLevelId >= ACHIEVE_LEVEL_BITS) {
         return;
     }
+    Defs_SetBitValue(g_localPlayerProfiles[slot].levelFlags[mode - 1], g_selectedLevelId, 1);
 }
 
+/* The boss trials on stages 4, 9, 22 and 35 are tracks 0 to 3. The first win of a track reports award 5052. */
 s32 Achieve_AwardMilestoneCompletion(s32 profileIndex) {
-    s32 result;
     s32 track;
-    u8 *slot;
 
-    result = -1;
     switch (g_selectedLevelId) {
     case 4:
         track = 0;
@@ -302,62 +187,40 @@ s32 Achieve_AwardMilestoneCompletion(s32 profileIndex) {
         track = 3;
         break;
     default:
-        track = -1;
-        break;
+        return -1;
     }
-    if (track != -1) {
-        slot = &g_profileMilestoneCompletionBits[profileIndex * 400];
-        if (Defs_TestBit(slot, track) == 0) {
-            result = 5052;
-            Defs_SetBitValue(slot, track, 1);
-        }
+    if (!is_profile(profileIndex)) {
+        return -1;
     }
-    return result;
+    u8 *flags = &g_localPlayerProfiles[profileIndex].trackFlags;
+    if (Defs_TestBit(flags, track) != 0) {
+        return -1;
+    }
+    Defs_SetBitValue(flags, track, 1);
+    return 5052;
 }
 
+/* Awards achievement 49 to an enabled human seat whose profile has all four boss tracks. */
 void Achieve_AwardAllMilestoneAchievement(s32 player, s32 *award) {
-    u8 *record;
-    s32 all;
-    s32 i;
-
-    record = (u8 *)&g_gameSettings.playerSettings[player];
-    all = 1;
-    if (record[120] == 1 && record[145] == 0) {
-        if (Defs_TestBit(g_localPlayerProfiles[player].achievementFlags, 49) == 0) {
-            for (i = 0; i < 4; i++) {
-                if (all != 1) {
-                    return;
-                }
-                if (Defs_TestBit(&g_localPlayerProfiles[player].trackFlags, i) == 0) {
-                    all = 0;
-                }
-            }
-            if (all == 1) {
-                Defs_SetBitValue(g_localPlayerProfiles[player].achievementFlags, 49, 1);
-                *award = 49;
-            }
+    if (!is_profile(player) || award == nullptr) {
+        return;
+    }
+    const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
+    Profile *profile = &g_localPlayerProfiles[player];
+    if (record->enabled != 1 || record->locked != 0 || Defs_TestBit(profile->achievementFlags, 49) != 0) {
+        return;
+    }
+    for (s32 i = 0; i < 4; i++) {
+        if (Defs_TestBit(&profile->trackFlags, i) == 0) {
+            return;
         }
     }
+    Defs_SetBitValue(profile->achievementFlags, 49, 1);
+    *award = 49;
 }
 
- /* extern */
 s32 Achieve_CountEarnedAchievements(s32 index) {
-    s32 recordOffset;
-    s32 slot;
-    s32 count;
-    void *record;
-    count = 0;
-    slot = 0;
-    recordOffset = index * 400;
-    record = recordOffset + g_profileUnlockFlagBase;
-    do {
-        if (Defs_TestBit(recordOffset + g_profileUnlockFlagBase, slot) == 1) {
-            count += 1;
-        }
-        slot += 1;
-        record = recordOffset + g_profileUnlockFlagBase;
-    } while (slot < 50);
-    return count;
+    return is_profile(index) ? count_achievements(index) : 0;
 }
 
 /** Resource id of weapon 0. A model names its weapons by resource id. */
@@ -368,16 +231,19 @@ enum { ACHIEVE_WEAPON_BASE = 1219 };
  * @param player Player with a definition and a settings record. A bot and an empty seat are left as they are.
  */
 void Achieve_ApplyProfileWeaponUnlocks(SharedPlayer *player) {
-    const Shared_PlayerSettingsRecord *settings = player->record;
-
-    if (settings->locked == 1 || settings->enabled == 0) {
+    if (player == nullptr || player->record == nullptr) {
         return;
     }
+    const Shared_PlayerSettingsRecord *settings = player->record;
     const Model *model = player->actor.definition;
+
+    if (settings->locked == 1 || settings->enabled == 0 || model == nullptr || !is_profile(settings->slot)) {
+        return;
+    }
     u8 *profile = (u8 *)&g_localPlayerProfiles[settings->slot];
     for (s32 i = 0; i < (s32)(sizeof model->slots / sizeof model->slots[0]); i++) {
         const s32 weapon = model->slots[i] - ACHIEVE_WEAPON_BASE;
-        if (weapon >= 0 && Player_HasProfileUnlockFlag(profile, weapon) == 1) {
+        if (weapon >= 0 && weapon < ACHIEVE_PLAYER_WEAPONS && Player_HasProfileUnlockFlag(profile, weapon) == 1) {
             player->slots[weapon].kind = 1;
             player->slots[weapon].category = (s8)i;
         }

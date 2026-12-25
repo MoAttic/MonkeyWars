@@ -12,6 +12,7 @@ mkdir -p "$tmp/bin" "$tmp/repo/tests/x" "$tmp/repo/tools/ci" "$tmp/build/CMakeFi
 cat > "$tmp/bin/ctest" <<'EOF'
 #!/bin/sh
 cat -- "$LISTING"
+exit "${CTEST_RC:-0}"
 EOF
 chmod +x "$tmp/bin/ctest"
 PATH="$tmp/bin:$PATH"
@@ -77,4 +78,42 @@ printf 'set(CMAKE_C_COMPILER_ID "Clang")\n' > "$tmp/build/CMakeFiles/3.0/CMakeCC
 sh "$AUDIT" compiler "$tmp/build" sanitizers > "$tmp/out" 2>&1 || { cat "$tmp/out"; echo "FAIL: Clang with sanitizers failed" >&2; exit 1; }
 printf 'RAGE_SANITIZERS:BOOL=OFF\nCMAKE_COMPILE_WARNING_AS_ERROR:BOOL=ON\n' > "$tmp/build/CMakeCache.txt"
 if sh "$AUDIT" compiler "$tmp/build" sanitizers > "$tmp/out" 2>&1; then echo "FAIL: sanitizers off passed" >&2; exit 1; fi
+# A misspelt third argument must not skip the sanitizer checks.
+if sh "$AUDIT" compiler "$tmp/build" sanitizer > "$tmp/out" 2>&1; then echo "FAIL: a misspelt argument passed" >&2; exit 1; fi
+
+# 7. A ctest that fails after it listed some tests stops the audit.
+rm -f -- "$tmp/repo/tests/x/run.sh" "$tmp/repo/tools/ci/mock-audit-allow.txt"
+printf 'add_test(NAME fast_ok COMMAND t)\n' > "$tmp/repo/tests/x/CMakeLists.txt"
+repo
+listing fast_ok unit > "$LISTING"
+ok "the reset tree failed"
+if (CTEST_RC=8; export CTEST_RC; sh "$AUDIT" mocking "$tmp/build" > "$tmp/out" 2>&1); then echo "FAIL: a failing ctest passed" >&2; exit 1; fi
+
+# 8. Paths with spaces and non ASCII names are audited.
+printf 'void f(void) { SDL_Init(SDL_INIT_VIDEO); }\n' > "$tmp/repo/tests/x/my test.c"
+repo
+nok "a test source with a space" "my test.c touches real hardware"
+printf 'hardware tests/x/my test.c\n' > "$tmp/repo/tools/ci/mock-audit-allow.txt"
+ok "a listed file with a space failed"
+mv -- "$tmp/repo/tests/x/my test.c" "$tmp/repo/tests/x/té.c"
+repo
+nok "a non ASCII test source" "té.c touches real hardware"
+rm -f -- "$tmp/repo/tests/x/té.c" "$tmp/repo/tools/ci/mock-audit-allow.txt"
+mkdir -p "$tmp/repo/tests/a b"
+printf 'add_test(NAME other COMMAND t)\n' > "$tmp/repo/tests/a b/CMakeLists.txt"
+printf 'add_test(NAME rom_t COMMAND t "${RAGE_DECOMP_ROM}")\n' > "$tmp/repo/tests/x/CMakeLists.txt"
+repo
+listing rom_t unit > "$LISTING"
+nok "a ROM test after a directory with a space" "rom_t reaches a real ROM"
+
+# 9. A test name with a dash or a dot is matched whole.
+printf 'add_test(NAME rom-t.usa COMMAND t "${RAGE_DECOMP_ROM}")\n' > "$tmp/repo/tests/x/CMakeLists.txt"
+repo
+listing rom-t.usa unit > "$LISTING"
+nok "a dashed ROM test name" "rom-t.usa reaches a real ROM"
+
+# 10. A root that is no git checkout lists no source, so it is refused.
+rm -rf -- "$tmp/repo/.git"
+listing fast_ok unit > "$LISTING"
+if sh "$AUDIT" mocking "$tmp/build" > "$tmp/out" 2>&1; then echo "FAIL: a tree without git passed" >&2; exit 1; fi
 echo "layer-audit: ok"

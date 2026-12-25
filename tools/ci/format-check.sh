@@ -4,7 +4,14 @@
 set -eu
 cd "$(dirname "$0")/../.."
 strict=0
-[ "${1:-}" = "--strict" ] && strict=1
+case "$#:${1:-}" in
+    0:) ;;
+    1:--strict) strict=1 ;;
+    *) echo "usage: tools/ci/format-check.sh [--strict]" >&2; exit 2 ;;
+esac
+git rev-parse -q --verify HEAD >/dev/null || { echo "format: not a git checkout with a commit" >&2; exit 1; }
+# Raw names, one per line: git quotes a non ASCII name otherwise, and no extension pattern matches the quoted form.
+tracked() { git ls-files -z "$@" | tr '\0' '\n'; }
 fail=0
 bad() { echo "format: $*" >&2; fail=1; }
 pending() { [ -f tools/ci/format-pending ] && grep -q "^$1 " tools/ci/format-pending; }
@@ -16,7 +23,7 @@ done
 grep -q '"format": *1' port.json 2>/dev/null || bad "port.json: no \"format\": 1"
 
 # Top level: only the format's entries (plus dotfiles and the usual root files).
-for entry in $(git ls-tree --name-only HEAD); do
+while IFS= read -r entry; do
     case "$entry" in
         .*|port.json|recomplauncher.json|code|packaging|tests|tools|recordings|examples|cmake|ci|docs|Documentation|wiki|CMakeLists.txt|CMakePresets.json|LICENSE|README.md|ROADMAP.md|SOURCES.md|PROVENANCE.md) ;;
         *) if pending "$entry"; then
@@ -24,7 +31,9 @@ for entry in $(git ls-tree --name-only HEAD); do
                echo "format: pending $entry ($(grep "^$entry " tools/ci/format-pending | cut -d' ' -f2-))" >&2
            else bad "unexpected top-level entry $entry"; fi ;;
     esac
-done
+done <<EOF
+$(git ls-tree -z --name-only HEAD | tr '\0' '\n')
+EOF
 
 # Standard GitHub workflows: ci.yml, tag-driven release.yml and the wiki mirror wiki.yml only.
 for wf in .github/workflows/*.yml; do
@@ -36,7 +45,7 @@ for wf in .github/workflows/*.yml; do
 done
 
 # No cartridge bytes in the repository.
-if git ls-files | grep -Eiq '\.(z64|n64|v64)$'; then bad "ROM image tracked"; fi
+if tracked | grep -Ei '\.(z64|n64|v64)$' >/dev/null; then bad "ROM image tracked"; fi
 
 # Zero Python files, ruff config, or Python shebangs in the repository.
 if [ -n "$(git ls-files '*.py' '.ruff.toml')" ]; then
@@ -58,7 +67,7 @@ if [ -n "$py_build" ]; then
 fi
 
 # One language family: C, C++, CMake and shell with awk. No second language beside them.
-foreign=$(git ls-files | grep -Ei '\.(java|kt|kts|gradle|groovy|js|mjs|cjs|ts|tsx|rb|pl|pm|lua|go|rs|php|cs|swift)$' || true)
+foreign=$(tracked | grep -Ei '\.(java|kt|kts|gradle|groovy|js|mjs|cjs|ts|tsx|rb|pl|pm|lua|go|rs|php|cs|swift)$' || true)
 if [ -n "$foreign" ]; then
     bad "foreign language file tracked: $(printf '%s' "$foreign" | tr '\n' ' ')"
 fi

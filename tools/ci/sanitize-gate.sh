@@ -27,9 +27,19 @@ echo "sanitize: unit tests under AddressSanitizer and UndefinedBehaviorSanitizer
 ctest --test-dir "$build" -L '^unit$' -E "^($names)\$" --no-tests=error --output-on-failure -j "$jobs"
 echo "sanitize: known findings must still fail"
 fixed=""
+gone=""
 for name in $(sed -e 's/#.*//' "$known"); do
+    # A renamed or removed test selects nothing, which must not count as a finding that still fails.
+    listed=$(ctest --test-dir "$build" -N -R "^$name\$")
+    case $listed in
+        *"Total Tests: 0"*) gone="$gone $name"; continue ;;
+    esac
     if ctest --test-dir "$build" -R "^$name\$" --no-tests=error > /dev/null 2>&1; then fixed="$fixed $name"; fi
 done
+if [ -n "$gone" ]; then
+    echo "sanitize: no test has these names, delete them from $known:$gone" >&2
+    exit 1
+fi
 if [ -n "$fixed" ]; then
     echo "sanitize: these tests are clean now, delete them from $known:$fixed" >&2
     exit 1

@@ -24,6 +24,8 @@ ICON="$ROOT/packaging/linux/monkeywars.png"
 [ -f "$ICON" ] || { echo "pack-appimage: missing $ICON" >&2; exit 1; }
 [ -x "$src/monkeywars" ] || { echo "pack-appimage: missing executable $src/monkeywars" >&2; exit 1; }
 [ -f "$src/default.cfg" ] || { echo "pack-appimage: missing $src/default.cfg" >&2; exit 1; }
+[ -f "$src/VERSION" ] || { echo "pack-appimage: missing $src/VERSION" >&2; exit 1; }
+[ -f "$src/licenses/sdl3/LICENSE" ] || { echo "pack-appimage: missing $src/licenses/sdl3/LICENSE" >&2; exit 1; }
 
 out_dir=$(dirname -- "$out")
 mkdir -p "$out_dir"

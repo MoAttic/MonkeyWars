@@ -6,7 +6,8 @@ cd "$(dirname "$0")/../.."
 F=tests/runtime_overlay_lint
 WIRE=$F/wire_records.txt
 tmp=$(mktemp)
-trap 'rm -f -- "$tmp"' EXIT
+work=$(mktemp -d)
+trap 'rm -rf -- "$tmp" "$work"' EXIT
 
 sh tools/ci/runtime-overlay-lint.sh "$F/clean" "$WIRE" >/dev/null 2>"$tmp" || {
     echo "FAIL: the clean fixture was refused:" >&2
@@ -37,4 +38,41 @@ if sh tools/ci/runtime-overlay-lint.sh "$F/clean" "$F/missing.txt" >/dev/null 2>
     echo "FAIL: a missing wire list was accepted" >&2
     exit 1
 fi
+refused() { # expected-text, command...
+    want=$1
+    shift
+    if "$@" >"$tmp" 2>&1; then
+        echo "FAIL: passed, '$want' was expected" >&2
+        exit 1
+    fi
+    grep -q -- "$want" "$tmp" || {
+        echo "FAIL: no '$want':" >&2
+        cat "$tmp" >&2
+        exit 1
+    }
+}
+
+# A path with a space is still scanned, by the file walk rule and by the line rules.
+mkdir -p "$work/a dir"
+cp -- "$F/l1/l1.c" "$work/a dir/my view.c"
+refused "L1 $work/a dir/my view.c" sh tools/ci/runtime-overlay-lint.sh "$work" "$WIRE"
+printf 'int x = STORAGE_VIEW;\n' >"$work/a dir/my view.c"
+refused "L3 $work/a dir/my view.c" sh tools/ci/runtime-overlay-lint.sh "$work" "$WIRE"
+
+# The tracked scan of a throwaway repository.
+repo=$work/repo
+mkdir -p "$repo/tools/ci" "$repo/code/game"
+cp tools/ci/runtime-overlay-lint.sh "$repo/tools/ci/"
+git -C "$repo" init -q
+printf '# none\n' >"$repo/tools/ci/wire_records.txt"
+printf 'int a;\n' >"$repo/code/game/a.c"
+cp -- "$F/l1/l1.c" "$repo/code/game/vué.c"
+git -C "$repo" add -A
+refused "L1 code/game/vué.c" sh "$repo/tools/ci/runtime-overlay-lint.sh"
+# A tracked file that is deleted or renamed away does not stop the scan of the files after it.
+rm -- "$repo/code/game/a.c"
+refused "L1 code/game/vué.c" sh "$repo/tools/ci/runtime-overlay-lint.sh"
+# A wire record that names no file of the scan is refused, not skipped.
+printf 'Lost code/gmae/lost.h\n' >"$repo/tools/ci/wire_records.txt"
+refused "wire record Lost" sh "$repo/tools/ci/runtime-overlay-lint.sh"
 echo "test_runtime_overlay_lint: ok"

@@ -29,7 +29,12 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 
 if [ "$#" -eq 0 ]; then
-    git ls-files -- "$scan" | grep -E '\.(c|h|C|H|inc)$' > "$tmp/files" || true
+    git ls-files -z -- "$scan" > "$tmp/tracked"
+    # A tracked file that is deleted in the work tree has nothing to scan.
+    tr '\0' '\n' < "$tmp/tracked" | grep -E '\.(c|h|C|H|inc)$' |
+        while IFS= read -r f; do
+            if [ -f "$f" ]; then printf '%s\n' "$f"; fi
+        done > "$tmp/files" || true
 else
     find "$scan" -type f \( -name '*.c' -o -name '*.h' -o -name '*.C' -o -name '*.H' -o -name '*.inc' \) | sort > "$tmp/files"
 fi
@@ -52,8 +57,15 @@ hit() {
     sed "s|^|$1 |" >> "$tmp/hits"
 }
 
+scan_files() {
+    # scan_files LIST COMMAND...: runs COMMAND over the files named one per line in LIST, spaces included.
+    list=$1
+    shift
+    tr '\n' '\0' < "$list" | xargs -0 "$@"
+}
+
 # L1: walk each file once and name the top level struct or union holding a pad like array member.
-xargs awk '
+scan_files "$tmp/files" awk '
     FNR == 1 { depth = 0; name = ""; pending = "" }
     {
         line = $0
@@ -85,7 +97,7 @@ xargs awk '
         }
         if (depth == 0) name = ""
     }
-' < "$tmp/files" > "$tmp/l1" || true
+' > "$tmp/l1"
 awk -F '\t' -v names="$tmp/wire_names" '
     BEGIN { while ((getline n < names) > 0) wire[n] = 1 }
     !($1 in wire) { print $2 " [struct " $1 "]" }
@@ -95,7 +107,12 @@ awk -F '\t' -v names="$tmp/wire_names" '
 while read -r name path; do
     case "$path" in
         "$scan"/*) ;;
-        *) continue ;;
+        *)
+            # The fixtures share one wire list across their directories. The tracked scan must hold every record.
+            if [ "$#" -eq 0 ]; then
+                echo "$path:0: wire record $name: file is not under $scan" | hit L2
+            fi
+            continue ;;
     esac
     if [ ! -f "$path" ]; then
         echo "$path:0: wire record $name: file does not exist" | hit L2
@@ -129,12 +146,12 @@ while read -r name path; do
 done < "$tmp/wire"
 
 # L3 to L7 are line rules.
-xargs grep -nH -E 'STORAGE_VIEW' < "$tmp/files" | hit L3 || true
-xargs grep -nH -E '\bview[0-9A-Fa-f]+_[0-9]+\b' < "$tmp/files" | hit L4 || true
+scan_files "$tmp/files" grep -nH -E 'STORAGE_VIEW' | hit L3 || true
+scan_files "$tmp/files" grep -nH -E '\bview[0-9A-Fa-f]+_[0-9]+\b' | hit L4 || true
 # L5 checks every file, including a wire file, and exempts only the lines inside a wire record body.
 l5='\(((const|unsigned)[[:space:]]+)?(char|u8|s8)[[:space:]]*\*[[:space:]]*\)|\(uintptr_t\)'
 l5="($l5)[[:space:]]*([A-Za-z_][A-Za-z0-9_]*((->|\.)[A-Za-z_][A-Za-z0-9_]*)*|\([^()]*\))[[:space:]]*\+[[:space:]]*(0[xX][0-9A-Fa-f]+|[0-9]+)\b"
-xargs grep -nH -E "$l5" < "$tmp/files" |
+scan_files "$tmp/files" grep -nH -E "$l5" |
     awk -F: -v ranges="$tmp/wire_ranges" '
         BEGIN { while ((getline r < ranges) > 0) { split(r, f, " "); n++; rp[n] = f[1]; ra[n] = f[2]; rb[n] = f[3] } }
         { for (i = 1; i <= n; i++) if ($1 == rp[i] && $2 + 0 >= ra[i] + 0 && $2 + 0 <= rb[i] + 0) next; print }
@@ -143,10 +160,10 @@ xargs grep -nH -E "$l5" < "$tmp/files" |
 # a global that is an initializer element, optionally plus a literal. A value cast such as a stamp age stays legal.
 l6a='\((unsigned int|u32)\)[[:space:]]*\(?[[:space:]]*&'
 l6b='(^|[{,])[[:space:]]*\((unsigned int|u32)\)[[:space:]]*\(?[[:space:]]*g_[A-Za-z0-9_]+[[:space:]]*(\+[[:space:]]*(0[xX][0-9A-Fa-f]+|[0-9]+)[[:space:]]*)?\)?[[:space:]]*([,}]|$)'
-xargs grep -nH -E "$l6a|$l6b" < "$tmp/files" | hit L6 || true
-xargs grep -lE '\b(Shared_World|g_world)\b' < "$tmp/files" > "$tmp/l7files" || true
+scan_files "$tmp/files" grep -nH -E "$l6a|$l6b" | hit L6 || true
+scan_files "$tmp/files" grep -lE '\b(Shared_World|g_world)\b' > "$tmp/l7files" || true
 if [ -s "$tmp/l7files" ]; then
-    xargs grep -nH -E '[-+[][[:space:]]*0[xX]1[0-9A-Fa-f]{4}[uUlL]*\b' < "$tmp/l7files" | hit L7 || true
+    scan_files "$tmp/l7files" grep -nH -E '[-+[][[:space:]]*0[xX]1[0-9A-Fa-f]{4}[uUlL]*\b' | hit L7 || true
 fi
 
 if [ -s "$tmp/hits" ]; then

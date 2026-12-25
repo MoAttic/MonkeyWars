@@ -30,6 +30,8 @@ case "$platform" in
     linux)
         [ -x "$src/monkeywars" ] || { echo "pack-portable: missing executable $src/monkeywars" >&2; exit 1; }
         [ -f "$src/default.cfg" ] || { echo "pack-portable: missing $src/default.cfg" >&2; exit 1; }
+        [ -f "$src/VERSION" ] || { echo "pack-portable: missing $src/VERSION" >&2; exit 1; }
+        [ -f "$src/licenses/sdl3/LICENSE" ] || { echo "pack-portable: missing $src/licenses/sdl3/LICENSE" >&2; exit 1; }
         cp -R -- "$src/." "$stage/"
         rm -f -- "$stage/launch" "$stage/LINUX-INSTALL.md"
         cp -- "$MANIFEST" "$stage/recomplauncher.json"

@@ -148,4 +148,22 @@ exec 3<&-
 # 9. Wipe of missing directory succeeds.
 sh "$SCRIPT" wipe "$tmp/key"
 
+# 10. A value that is only a line end is refused, not written as an empty file.
+fresh_keydir
+blank=$(printf '%s' "$FULL_JSON" | jq '."mo/MonkeyWars/AndroidReleaseStorePassToken" = "\r\n"')
+rc=0
+CI_ANDROID_SECRETS="$fake" FAKE_SECRETS="$blank" sh "$SCRIPT" fetch "$tmp/key" >/dev/null 2>&1 || rc=$?
+[ "$rc" -eq 1 ] || { echo "FAIL: expected rc=1 for a blank password, got $rc" >&2; exit 1; }
+assert_empty_dir "$tmp/key"
+
+# 11. Wipe zeroes a read only file too.
+fresh_keydir
+printf 'secret' > "$tmp/key/storepass"
+chmod 400 "$tmp/key/storepass"
+exec 3< "$tmp/key/storepass"
+sh "$SCRIPT" wipe "$tmp/key"
+nz=$(tr -d '\000' <&3 | wc -c | tr -d '[:space:]')
+exec 3<&-
+[ "$nz" -eq 0 ] || { echo "FAIL: a read only file was removed without being zeroed" >&2; exit 1; }
+
 echo "test_android_signing: ok"

@@ -74,4 +74,14 @@ if run FULL 0; then die "a missing runner program passed"; fi
 
 # 7. A base that names no commit stops the run.
 if run no-such-commit 0; then die "a bad base passed"; fi
+
+# 8. A full argument other than 0 or 1 is a usage error, not a silent skip.
+git -C "$repo" checkout -q -- code
+if run "$base" yes; then die "a bad full argument passed"; fi
+
+# 9. A new file that no commit holds yet is a change.
+printf 'runner three\n' > "$repo/build/monkeywars_runner"
+printf 'int b;\n' > "$repo/code/new.c"
+run "$base" 0 || die "a run for a new file failed"
+ran || die "a new untracked source did not run the scenarios"
 echo "runner-slice: ok"

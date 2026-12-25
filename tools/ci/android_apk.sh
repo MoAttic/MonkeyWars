@@ -74,8 +74,14 @@ verify_apk() {
     got_sha=$(printf '%s\n' "$report" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ':[:space:]' | tr 'A-F' 'a-f')
     [ "$got_subject" = "$want_subject" ] || fail "signer subject is '$got_subject', expected '$want_subject'"
     [ "$got_sha" = "$want_sha" ] || fail "signer SHA-256 is $got_sha, expected $want_sha"
-    if [ -n "${ANDROID_APK_DENY:-}" ] && printf '%s\n' "$got_subject" | grep -Eq -- "$ANDROID_APK_DENY"; then
-        fail "signer subject '$got_subject' matches the deny list"
+    if [ -n "${ANDROID_APK_DENY:-}" ]; then
+        denied=0
+        printf '%s\n' "$got_subject" | grep -Eq -- "$ANDROID_APK_DENY" || denied=$?
+        case $denied in
+            0) fail "signer subject '$got_subject' matches the deny list" ;;
+            1) ;;
+            *) fail "ANDROID_APK_DENY is not a usable extended regex: $ANDROID_APK_DENY" ;;
+        esac
     fi
     echo "android_apk: $apk is signed by $got_subject ($got_sha)"
 }

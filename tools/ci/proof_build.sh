@@ -22,7 +22,7 @@ proof_preset() {
 # The stamp of a configure: the preset, the deps dir and the text of every CMakeLists.txt, *.cmake and CMakePresets.json outside build/.
 proof_stamp() {
     { printf '%s\n%s\n' "$1" "$RAGE_DEPS_DIR"
-      find . -path ./build -prune -o -type f \( -name CMakeLists.txt -o -name '*.cmake' -o -name 'CMakePresets.json' \) -print | sort | xargs -r cat
+      find . -path ./build -prune -o -type f \( -name CMakeLists.txt -o -name '*.cmake' -o -name 'CMakePresets.json' \) -print0 | sort -z | xargs -0 -r cat
     } | cksum
 }
 
@@ -40,6 +40,8 @@ proof_build() {
         if command -v ccache >/dev/null 2>&1; then
             launcher="-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
         fi
+        # A configure that fails leaves no stamp of an older one behind.
+        rm -f -- "$dir/.proof-configure-stamp"
         # shellcheck disable=SC2086
         cmake --preset "$preset" -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=ON -DRAGE_DEPS_DIR="$RAGE_DEPS_DIR" \
             -DRAGE_DEPS_OFFLINE=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DRAGE_DECOMP_ROM= $launcher -B "$dir" || return 1

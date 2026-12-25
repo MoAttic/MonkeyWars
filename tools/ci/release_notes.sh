@@ -69,6 +69,7 @@ check_notes_file() {
         trimmed = line
         gsub(/^[[:space:]]+|[[:space:]]+$/, "", trimmed)
         if (trimmed == "") next
+        text_lines++
         if (line ~ /^[[:space:]]*(#|=+$|-{3,}$)/) {
             printf "release_notes: release notes line %d holds a heading: %s\n", NR, line > "/dev/stderr"
             exit 1
@@ -103,6 +104,12 @@ check_notes_file() {
         first = substr(line, 1, 1)
         if (first ~ /[[:space:]]/ || first == "-" || first == "*" || first == "+" || line !~ /[.!?]$/) {
             printf "release_notes: release notes line %d is not a plain sentence or dash bullet: %s\n", NR, line > "/dev/stderr"
+            exit 1
+        }
+    }
+    END {
+        if (!text_lines) {
+            print "release_notes: the release notes are empty" > "/dev/stderr"
             exit 1
         }
     }' "$f"
@@ -204,7 +211,9 @@ read_tag_contents() {
     if [ "$obj" != "tag" ]; then
         return 0
     fi
-    git -C "$repo" for-each-ref --format='%(contents)' "refs/tags/$tag" 2>/dev/null || true
+    # A signed tag ends with its signature block, which is no part of the message.
+    git -C "$repo" for-each-ref --format='%(contents)' "refs/tags/$tag" 2>/dev/null |
+        sed -E '/^-----BEGIN [A-Z0-9 ]*(SIGNATURE|SIGNED MESSAGE)-----$/,$d'
 }
 
 # Build a concise truthful component summary bullet from changed paths of one commit.
@@ -626,6 +635,9 @@ else
     if [ -n "$(printf '%s' "$tag_text" | tr -d '[:space:]')" ]; then
         printf '%s\n' "$tag_text" | parse_human_bullets 1 > "$tmp_bullets" || exit 1
     else
+        if [ -n "$prev_tag" ] && ! git -C "$repo" rev-parse --verify -q "${prev_tag}^{commit}" >/dev/null 2>&1; then
+            die "--prev-tag $prev_tag names no commit in $repo"
+        fi
         bullets_from_git "$repo" "$tag" "$prev_tag" "$tmp_inst" > "$tmp_bullets" || exit 1
         if [ ! -s "$tmp_bullets" ] && [ -n "$(printf '%s' "$fallback_summary" | tr -d '[:space:]')" ]; then
             printf '%s\n' "$fallback_summary" | parse_human_bullets 0 > "$tmp_bullets" || exit 1

@@ -12,12 +12,17 @@ build=$1
 base=$2
 full=$3
 jobs=$4
+case $full in
+    0 | 1) ;;
+    *) echo "runner-slice: full is 0 or 1, not '$full'" >&2; exit 2 ;;
+esac
 cd "$(dirname "$0")/../.."
 ctest=${CTEST:-ctest}
 
 if [ "$full" != 1 ] && [ "$base" != FULL ]; then
     changed=$(git diff --name-only --no-renames "$base" -- code cmake tests CMakeLists.txt)
-    if [ -z "$changed" ]; then
+    added=$(git ls-files --others --exclude-standard -- code cmake tests CMakeLists.txt)
+    if [ -z "$changed$added" ]; then
         echo "runner-slice: skipped, no render, audio or layout file changed"
         exit 0
     fi

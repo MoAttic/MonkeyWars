@@ -17,6 +17,7 @@ while [ "$#" -gt 0 ]; do
     if [ "$1" = "-B" ]; then mkdir -p "$2"; touch "$2/CMakeCache.txt"; fi
     shift
 done
+exit "${CMAKE_RC:-0}"
 FAKE
 chmod +x "$tmp/bin/cmake"
 . "$ci/proof_build.sh"
@@ -36,3 +37,19 @@ for pair in i386:linux-i386-release x86_64:linux-x86_64-release; do
 done
 grep '^--build .*i386.*--target monkeywars' "$PROOF_LOG"
 if grep -E '^--build .*x86_64.*--target|RAGE_DEBUG_SWITCHES=OFF' "$PROOF_LOG"; then exit 1; fi
+
+# A CMake file with a space in its name is part of the stamp.
+echo one >'my module.cmake'
+proof_build x86_64 1
+echo two >'my module.cmake'
+: >"$PROOF_LOG"
+proof_build x86_64 1
+grep -q -- '--preset' "$PROOF_LOG"
+
+# A failed configure is not skipped later, also when the inputs are put back.
+echo three >'my module.cmake'
+if (export CMAKE_RC=1; proof_build x86_64 1); then exit 1; fi
+echo two >'my module.cmake'
+: >"$PROOF_LOG"
+proof_build x86_64 1
+grep -q -- '--preset' "$PROOF_LOG"

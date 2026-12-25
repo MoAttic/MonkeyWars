@@ -16,6 +16,7 @@ clear_dir() {
     for entry in "$dir"/* "$dir"/.[!.]* "$dir"/..?*; do
         [ -e "$entry" ] || [ -L "$entry" ] || continue
         if [ -f "$entry" ] && [ ! -L "$entry" ]; then
+            chmod u+w -- "$entry"
             size=$(wc -c < "$entry" | tr -d '[:space:]')
             if [ "${size:-0}" -gt 0 ]; then
                 dd if=/dev/zero of="$entry" bs=1 count="$size" conv=notrunc,fsync 2>/dev/null ||
@@ -98,6 +99,9 @@ fetch_key() {
                 fi
             else
                 printf '%s' "$payload" | jq -jr '.Response.Value | sub("[\r\n]+$"; "")' > "$target"
+                if [ ! -s "$target" ]; then
+                    die_fetch "$dir" "Secrets returned an empty value for $subject"
+                fi
             fi
             chmod 600 "$target"
         else

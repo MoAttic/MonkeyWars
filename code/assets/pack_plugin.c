@@ -4,10 +4,6 @@
  * underneath loose overrides and active mod layers behind a single virtual root in MoTechVfs,
  * enabling O(1) archive lookups and thread-safe atomic live hot-swap (Pack_Reload).
  */
-#if !defined(_WIN32)
-#define _POSIX_C_SOURCE 200809L
-#endif
-
 #include "assets/pack_plugin.h"
 
 #include <ctype.h>
@@ -121,11 +117,19 @@ static int stack_push(PackStack *stack, const PackLayer *layer)
     return MOTECH_OK;
 }
 
+/* A heap copy of the string, nullptr when there is no memory. */
+static char *copy_string(const char *s)
+{
+    const size_t size = strlen(s) + 1u;
+    char *copy = malloc(size);
+    if (copy) memcpy(copy, s, size);
+    return copy;
+}
+
 static int stack_add_dir(PackStack *stack, const char *dir, bool skip_top_pk3)
 {
-    char *copy = malloc(strlen(dir) + 1u);
+    char *copy = copy_string(dir);
     if (!copy) return MOTECH_ERR_NOMEM;
-    strcpy(copy, dir);
     const PackLayer layer = {.kind = PACK_LAYER_DIR, .skip_top_pk3 = skip_top_pk3, .dir = copy};
     const int rc = stack_push(stack, &layer);
     if (rc != MOTECH_OK) free(copy);
@@ -137,11 +141,11 @@ static int stack_add_pk3(PackStack *stack, const char *path, bool is_edition, co
     char err[256] = "";
     Pack_Pk3 *pk3 = Pack_Pk3Open(path, err, sizeof err);
     if (!pk3) {
-        fprintf(stderr, "pack: cannot open %s: %s\n", path, err[0] ? err : "invalid pk3");
+        (void)fprintf(stderr, "pack: cannot open %s: %s\n", path, err[0] ? err : "invalid pk3");
         return MOTECH_ERR_FORMAT;
     }
     PackLayer layer = {.kind = PACK_LAYER_PK3, .is_game_edition = is_edition, .pk3 = pk3};
-    if (edition_stem && *edition_stem) snprintf(layer.edition, sizeof layer.edition, "%s", edition_stem);
+    if (edition_stem && *edition_stem) (void)snprintf(layer.edition, sizeof layer.edition, "%s", edition_stem);
     const int rc = stack_push(stack, &layer);
     if (rc != MOTECH_OK) Pack_Pk3Close(pk3);
     return rc;
@@ -156,7 +160,7 @@ typedef struct {
 static void namevec_free(NameVec *v)
 {
     for (size_t i = 0; i < v->count; ++i) free(v->items[i]);
-    free(v->items);
+    free((void *)v->items);
     *v = (NameVec){0};
 }
 
@@ -177,7 +181,7 @@ static int collect_pk3_names(const char *dir, NameVec *out)
         if (!is_file_path(full)) continue;
         if (out->count == out->cap) {
             const size_t next = out->cap ? out->cap * 2u : 8u;
-            char **grown = realloc(out->items, next * sizeof *grown);
+            char **grown = (char **)realloc((void *)out->items, next * sizeof *grown);
             if (!grown) {
                 closedir(d);
                 namevec_free(out);
@@ -186,17 +190,16 @@ static int collect_pk3_names(const char *dir, NameVec *out)
             out->items = grown;
             out->cap = next;
         }
-        char *copy = malloc(strlen(e->d_name) + 1u);
+        char *copy = copy_string(e->d_name);
         if (!copy) {
             closedir(d);
             namevec_free(out);
             return MOTECH_ERR_NOMEM;
         }
-        strcpy(copy, e->d_name);
         out->items[out->count++] = copy;
     }
     closedir(d);
-    if (out->count > 1u) qsort(out->items, out->count, sizeof *out->items, cmp_str_ptr);
+    if (out->count > 1u) qsort((void *)out->items, out->count, sizeof *out->items, cmp_str_ptr);
     return MOTECH_OK;
 }
 
@@ -280,7 +283,7 @@ static int build_stack(const char *user_dir, const char *game_id, const char *fs
         namevec_free(&game_pk3s);
         return MOTECH_ERR_NOT_FOUND;
     }
-    if (game_pk3s.count > 1u) qsort(game_pk3s.items, game_pk3s.count, sizeof *game_pk3s.items, cmp_game_pk3_bottom_up);
+    if (game_pk3s.count > 1u) qsort((void *)game_pk3s.items,game_pk3s.count, sizeof *game_pk3s.items, cmp_game_pk3_bottom_up);
     for (size_t i = 0; rc == MOTECH_OK && i < game_pk3s.count; ++i) {
         char path[PACK_PATH_MAX];
         char stem[64];
@@ -435,7 +438,7 @@ static int collect_name_cb(void *user, const char *name)
     if (c->skip_pk3 && ends_with_pk3(name)) return MOTECH_OK;
     if (c->names.count == c->names.cap) {
         const size_t next = c->names.cap ? c->names.cap * 2u : 32u;
-        char **grown = realloc(c->names.items, next * sizeof *grown);
+        char **grown = (char **)realloc((void *)c->names.items, next * sizeof *grown);
         if (!grown) {
             c->err = MOTECH_ERR_NOMEM;
             return MOTECH_ERR_NOMEM;
@@ -443,12 +446,11 @@ static int collect_name_cb(void *user, const char *name)
         c->names.items = grown;
         c->names.cap = next;
     }
-    char *copy = malloc(strlen(name) + 1u);
+    char *copy = copy_string(name);
     if (!copy) {
         c->err = MOTECH_ERR_NOMEM;
         return MOTECH_ERR_NOMEM;
     }
-    strcpy(copy, name);
     c->names.items[c->names.count++] = copy;
     return MOTECH_OK;
 }
@@ -481,7 +483,7 @@ static int vfs_fs_list(void *self, const char *dir, MoTechFsNameFn fn, void *use
 
     int rc = col.err;
     if (rc == MOTECH_OK && col.names.count > 1u)
-        qsort(col.names.items, col.names.count, sizeof *col.names.items, cmp_str_ptr);
+        qsort((void *)col.names.items,col.names.count, sizeof *col.names.items, cmp_str_ptr);
     for (size_t i = 0; rc == MOTECH_OK && i < col.names.count; ++i) {
         if (i > 0 && strcmp(col.names.items[i - 1], col.names.items[i]) == 0) continue;
         rc = fn(user, col.names.items[i]);
@@ -616,7 +618,7 @@ size_t Pack_MountedEditions(const MoTechVfs *vfs, char out[][64], size_t cap)
     for (size_t i = ctx->stack.count; i-- > 0;) {
         const PackLayer *l = &ctx->stack.layers[i];
         if (!l->is_game_edition || !l->edition[0]) continue;
-        if (out && total < cap) snprintf(out[total], 64u, "%s", l->edition);
+        if (out && total < cap) (void)snprintf(out[total], 64u, "%s", l->edition);
         ++total;
     }
     pack_mutex_unlock(&ctx->mutex);
@@ -658,7 +660,8 @@ MoTechPluginInfo Pack_Plugin(MoTechVfs *vfs)
         motech_vfs_pack_api(vfs, &pack_api);
     }
     return (MoTechPluginInfo){
-        .table = MOTECH_TABLE_HEADER(MoTechPluginInfo),
+        /* MOTECH_TABLE_HEADER spelled with unsigned operands only: MOTECH_ABI_VERSION shifts by a signed count. */
+        .table = {(uint32_t)sizeof(MoTechPluginInfo), MOTECH_ABI_MAJOR * 65536u | MOTECH_ABI_MINOR},
         .kind = MOTECH_PLUGIN_PACK,
         .api_size = sizeof pack_api,
         .name = "monkeywars-pack",

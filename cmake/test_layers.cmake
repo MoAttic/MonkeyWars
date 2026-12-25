@@ -54,6 +54,8 @@ rage_test_layer(slice code/sys/tests sys_test_jobs_stress)
 rage_test_layer(slice code/level/tests level_test_level_nav_dense)
 rage_test_layer(slice code/renderer/tests r_test_framequeue_stress r_test_plugin_smp)
 rage_test_layer(slice code/audio/tests s_test_thread_stress)
+# Three seconds of mouse motion stepped by the microsecond, twice for every rate of the matrix.
+rage_test_layer(slice code/input/tests in_test_look_math)
 rage_test_layer(slice code/common/tests com_test_simloop_stress)
 # The tests that read a real ROM (RAGE_INSTALL_ROM_DIR) are slice tests: a fast test mocks the ROM.
 rage_test_layer(slice tests/install install_game install_game2 install_module install_world_pack install_media_pack
